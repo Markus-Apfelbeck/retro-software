@@ -2,7 +2,7 @@
 
 **How the museum is reconstructing an 8008 BASIC of which only a design report and its bought-in floating-point package survive, and the machine for it to run on.**
 
-*A living article: it grows with the work. This version covers the method, the report, the 8008 processor, the toolchain, the Micral N and the replica display card. The interpreter, its floating point and the results follow as they are built.*
+*A living article: it grows with the work. This version, of 7 December 2026, covers the whole reconstruction to its first complete build: the method, the report, the 8008 processor, the toolchain, the Micral N, the replica display card, the interpreter, the original floating point and the first results.*
 
 In 1974 three members of a minicomputer seminar at the University of Illinois designed a BASIC interpreter for the Intel 8008. That was a year before the first BASIC for the Altair 8800, on a processor with seven registers, an eight-level internal stack, and 16 K of address space. Their report survives: Alfred C. Weaver, Michael H. Tindall and Ronald L. Danielson, *A BASIC language interpreter for the Intel 8008 microprocessor*, Department of Computer Science, University of Illinois at Urbana-Champaign, report UIUCDCS-R-74-658, June 1974. The interpreter's code does not survive: it ran only on an 8008 simulator on the university's IBM 360/75.
 
@@ -160,7 +160,40 @@ The report's operating system needs a memory-mapped screen: the program text is 
 
 ## 7. The interpreter
 
-*In progress.* The interpreter is being written in 8008 assembly against the machine contract.
+The interpreter is new code, written in 2026 from the report and in the report's own design. The source is in the
+MCS-8 assembly language and is assembled with the project's assembler.
+- **The operating system and editor** follow section 2: the program text lives in the user area, the cursor is a
+  stored `@`, and a typed character is inserted before it.
+- **Every line is parsed** when the cursor passes its end, and unparsed when it passes back.
+- **RUN** clears the variables, moves the screen to the data page and runs the program line by line, polling the
+  keyboard for STOP IMMEDIATE after every line.
+- **The syntax analyser** is the table-driven push-down automaton of section 3. Its table is rebuilt state by state
+  from the diagrams of Appendix C, in the entry format of Appendix B: HEADER, VALUE, 18-bit CONTROL and ERROR. The
+  same table checks a line as it is typed (PARSE), undoes it (UNPARSE) and runs it (EXECUTE).
+- **The lexical analyser and symbol table** follow section 4: the token codes of pp. 15–16, the hash of p. 18 and a
+  256-byte table of 32 eight-byte entries.
+
+![The editor in BASIC mode on the replica display card: a program typed with the keyword keys. REM, FOR, TO, PRINT, SQR, NEXT and END are single bytes in memory, drawn as words; @ is the cursor. Drawn by the card's Signetics 2513](shots/basic-editor.png)
+
+![RUN: the program's output on the data page, in the floating-point package's own number forms](shots/basic-run.png)
+
+**Design choices.** The report leaves many details open. The interpreter records 58 choices, each against the page
+it relates to. Some examples:
+- **Error messages.** The report numbers errors 1 to 17 in its diagrams and gives no texts. The replica's texts are
+  short, to fit the 14 K. A run-time error is numbered from 18 and shows the program page with the message under the
+  line.
+- **Two precedences.** The token table prints two precedence values that contradict the report's own grammar. With
+  them, `A+1 < B` would compare `1 < B`. The replica follows the grammar.
+- **FOR depth.** It is 4, as p. 11 describes the implementation; p. 2 says 5.
+- **Array storage,** which the report does not describe, grows down from the top of the user area.
+
+![A syntax error while typing: the line is checked when the cursor passes its end, and the message is inserted on the next line, as the report describes (pp. 7–8)](shots/basic-err.png)
+
+![A run-time error: the floating-point package's overflow branch, wired to error 18](shots/basic-rterr.png)
+
+**The call depth** decided the interpreter's structure. The 8008 holds only seven return addresses, and the
+package's functions need all seven. Every routine whose formula may call a function is therefore entered by a jump,
+not a call, so that the functions always run from the top level.
 
 ## 8. Floating point on the 8008
 
@@ -265,18 +298,75 @@ L108C  HL     FACM       FAC mantissa, high byte
 KE1    DC     0,0130,0271,013,0374 = 0.693147180602  (EXP c1 (ln 2))
 ```
 
-*The full chapter, with the arithmetic's exact rules, the function methods and their coefficients, the error
-behaviour and the port, follows as the package is linked into 8008 Basic.*
+**Linked into 8008 Basic.**
+- The package sits at its original addresses, 0200 to 17DD hex, and 8008 Basic's own code fills four of its unused
+  ranges.
+- The package's error branches are jump slots in RAM; 8008 Basic wires them to its error numbers: too large, division
+  by zero, not a number, argument out of range, too small.
+- The power operator ↑ is computed as BASCAL computes it with the package: EXP(b · LOG a).
+- The comparison is 8008 Basic's own, exact on the values, because the package has none.
+
+**The package running.** 8008 Basic prints in the package's forms, quirks included: trailing zeros kept, no leading
+zero, an E with no plus sign.
+
+![The package's number forms on 8008 Basic: 1/3, SQR(2), 1E6; 3.25, −1234.5, 1.5E−5; 4·ATN(1), EXP(1), 2↑10](shots/basic-fp.png)
+
+**Checked against the original.** The ported package, linked in 8008 Basic, gives the same results as the original
+running on the Datapoint 2200's instruction set: 6,827 of 6,827 lines of the oracle's operation corpus are identical
+(7 December 2026).
+
 
 ## 9. Results
 
-*To come:*
-- the answer to the 16 K question: whether the interpreter fits in the report's 14 K, measured on the real code.
-  A yardstick: Datapoint's own BASIC of 1974 takes 12,660 bytes of a 16 K Datapoint 2200, about 4 K of it
-  arithmetic, and leaves at most about 3.7 K for programs. The Illinois plan of about 3 K of system and editor and
-  2 K for the user, in 16 K, was realistic;
-- the speed of BASIC on a 500 kHz 8008;
-- the editor and the report's screens.
+### The 16 K question
+
+The image fills **13,564 of the 13,568 bytes** available below the interpreter's RAM pages (0000–34FB hex). The
+report's 2 K user area stays free, at 14 K–16 K−1 as on p. 5. Four bytes are left.
+
+| Part | Bytes |
+|---|---|
+| The original Datapoint floating-point package (ported) | 5,308 |
+| 8008 Basic's own code: operating system and editor, syntax analyser and its table, lexical analyser and symbol table, semantic routines, glue and compare | 8,256 |
+| **Image** | **13,564** |
+| RAM pages: work variables, stacks, symbol table | 768 |
+| User area (program page, data page, arrays) | 2,048 |
+
+**So the report's design fits the 8008's 16 K, with no room to spare.** Two features of a first version were dropped
+to fit: typed relational characters as an alternative to the keys, and passing a FOR whose start is beyond its limit.
+The restart instructions RST 1–7 serve as one-byte calls of the commonest routines.
+
+**A yardstick from the time:** Datapoint's own BASIC of 1974 takes 12,660 bytes of a 16 K Datapoint 2200, about 4 K of
+them arithmetic, and leaves at most about 3.7 K for programs. The Illinois plan of about 3 K of system and editor, the
+floating point bought in, and 2 K for the user, in 16 K, was realistic. It was also tight.
+
+### Speed
+
+All times are machine time on the emulated Micral N: an 8008 at 500 kHz with no wait states, the states of Intel's
+tables (7 December 2026).
+
+| Program | Time |
+|---|---|
+| `PRINT 12345` (RUN to the number on the screen) | 2.2 s |
+| An empty FOR … NEXT loop, 100 times | 21 s (about 0.19 s an iteration) |
+| `LET X = I*I` in a FOR loop, 100 times | 54 s |
+| `LET X = SQR(I)` in a FOR loop, 100 times | 181 s |
+| `LET X = SIN(I)` in a FOR loop, 100 times | 332 s |
+| The squares-and-roots program above, 5 lines of output | 18 s |
+
+**Why it is slow.** An interpreter that parses every line through a table, on a processor that runs 50,000
+instructions a second, is slow. Two more costs come from the report's design:
+- **Output is inserted.** Each printed character is inserted into the data page, so the rest of the user area moves
+  by one byte. That is the cost the report itself computes on p. 6, (50 + 20n) instructions at 20 µs.
+- **The functions are long.** SQR, for example, makes three divisions.
+
+The report expected the machine to keep up with a typist (p. 6), and on average it does. The squares-and-roots program
+is 68 keystrokes, each line checked as its end is passed, and it takes 4.9 s of machine time to type: about 14 keys a
+second, against the report's typing rates of 3 a second on average and 10 in bursts.
+
+### Still to come
+
+- the Micral N exhibit in the museum, with an on-screen keyboard carrying the keyword keys;
+- Intel's timing question (§5), still open.
 
 ## Sources
 
