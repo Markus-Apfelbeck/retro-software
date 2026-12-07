@@ -1,0 +1,18 @@
+[package]
+name = "asm8008"
+description = "asm8008: an Intel 8008 assembler for the MCS-8 assembly language of Intel's 1973 manual (mnemonics, pseudo operations and listing format of Appendix II). Output: a binary image and a listing."
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "asm8008"
+path = "src/main.rs"
+
+# A pinned copy of the calcsim project's assembler (calcsim-native tools/asm8008 at ba45be79), so that this
+# repository builds from itself. Written from Intel's MCS-8 user's manual (Rev 4, Nov 1973), Appendix II.
+[workspace]
