@@ -1,6 +1,6 @@
 # retro-software
 
-Programs written for old machines, by the calcsim project. Every program here also runs on the real hardware.
+Programs written for old machines, by the calcsim project. Every program here also runs on the real hardware, or on the documented machine with a documented replica part (see *Reconstructions and analyses*).
 
 ## Layout
 
@@ -8,11 +8,30 @@ One folder per machine (`altair/`, `poly88/`, `t100/`, `c64/`, ...), one folder 
 
 ## Rules
 
-- Only our own work. No ROMs, no third-party code, no manufacturer software, no scans.
+- Only our own work. No ROMs, no third-party code, no manufacturer software, no scans. The one exception is set out under *Reconstructions and analyses*.
 - Every program builds from this repository alone, and the build reproduces the published image byte for byte.
 - A release is a tag. Consumers pin a release by sha256.
 - Changes arrive as pull requests.
 
+## Reconstructions and analyses (project decision of 7 Dec 2026)
+
+Some programs here reconstruct historic software, and some folders analyse it.
+
+**Historic third-party code** may appear only:
+- as a labelled scientific analysis of a historic work, or as a component of a reconstruction;
+- credited to its owner, and under its owner's copyright, not the MIT licence.
+
+Where it appears:
+- a `NOTICE` file in its folder names the files, the owner, the source it was recovered from and its status;
+- the reconstruction that uses it names it in its README.
+
+The project's annotations to such code are CC BY 4.0.
+
+**A replica part** (a card or device designed by the project where no original survives or was documented) is allowed
+when two conditions hold:
+- the program runs on the documented machine fitted with that part, and on the emulator;
+- the part is documented in the program's folder and labelled as a replica wherever it appears.
+
 ## Licence
 
-Code is MIT (see `LICENSE`). Documentation and write-ups are CC BY 4.0. Recorded test vectors and traces are CC0.
+Code is MIT (see `LICENSE`). Documentation and write-ups are CC BY 4.0. Recorded test vectors and traces are CC0. Historic third-party code keeps its owner's copyright, as its folder's `NOTICE` says.
