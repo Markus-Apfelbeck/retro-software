@@ -1,0 +1,16 @@
+NOTICE: historic third-party code in this folder
+
+fp-package.asm and fp-package-8008.asm reproduce the floating-point package of the Datapoint 2200: very probably
+FPAK 2.2 and FCON 1.5, with FTRANS (Datapoint Software Catalog, October 1972).
+
+- Original work (c) Datapoint Corporation, 1971-72; reproduced and annotated as a scientific analysis of a historic
+  work (project decision of 7 Dec 2026).
+- These two files are NOT covered by this repository's MIT licence.
+- Source: BASCAL, CTOS file 7 on cassette 0000435 side A of the Dansk Datahistorisk Forening (DDHF) collection,
+  mirrored on bitsavers (bits/Datapoint/cassetteDumps_DDHF), tape image SHA-256
+  ab25800e57b26f961a5c0d6bb019526b69f1245d1426dddb72843d5e9a200149. The tape image is not included.
+- The annotations (routine headers, block comments, decoded constants, xref.txt) are the calcsim project's work,
+  CC BY 4.0.
+- The tools (tools/*.py) and tests are the calcsim project's work, MIT.
+
+The 8008 port is used, unchanged, by micral-n/8008-basic of this repository (see its NOTICE).
