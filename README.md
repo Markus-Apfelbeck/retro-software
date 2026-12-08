@@ -13,7 +13,7 @@ One folder per machine (`altair/`, `poly88/`, `t100/`, `c64/`, ...), one folder 
 - A release is a tag. Consumers pin a release by sha256.
 - Changes arrive as pull requests.
 
-## Reconstructions and analyses (project decision of 7 Dec 2026)
+## Reconstructions and analyses
 
 Some programs here reconstruct historic software, and some folders analyse it.
 
@@ -27,7 +27,7 @@ Where it appears:
 
 The project's annotations to such code are CC BY 4.0.
 
-**Historic programs printed as listings** (project decision of 8 Dec 2026): a program its publisher printed in full
+**Historic programs printed as listings**: a program its publisher printed in full
 as an object or source listing may be transcribed from the printed pages and published for its history, under its
 owner's copyright, when its folder:
 - quotes every copyright notice of the publications verbatim and states the rights situation neutrally;
@@ -41,7 +41,7 @@ when two conditions hold:
 - the program runs on the documented machine fitted with that part, and on the emulator;
 - the part is documented in the program's folder and labelled as a replica wherever it appears.
 
-## Free third-party data in our programs (project decision of 8 Dec 2026)
+## Free third-party data in our programs
 
 A program may include third-party **data** (score data, type, pictures, texts) under a free licence that permits
 redistribution, such as CC BY, CC BY-SA or the SIL Open Font Licence:
