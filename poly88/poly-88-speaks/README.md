@@ -1,64 +1,73 @@
 # Poly-88 Speaks
 
-(Formerly "Poly Speaks"; the program's own title line still says POLY SPEAKS in this version.)
+Type English and the Votrax SC-01 on PAiA's SS-100 speech synthesizer says it, each word on the screen as it is
+spoken. Two voices on the same chip: the 1976 rules (NRL Report 7948, as published) and the project's 2026 rules
+(a dictionary, numbers in words, stress, the vowels' timing variants, inflection and pauses). New 8080 machine code
+of 2026 for the PolyMorphic Poly-88 and the System 8813. Formerly "Poly Speaks"; the program's title line still
+says POLY SPEAKS in this version. The same engine speaks on the Altair 8800 (`../../altair/altair-speaks`).
 
-**Run online:** [https://exhibit.nullo.de/exhibit/poly88?software=poly88.program.poly-speaks&do=start](https://exhibit.nullo.de/exhibit/poly88?software=poly88.program.poly-speaks&do=start) (opens the exhibit with the program loaded and started; checked as a visitor on 25 Nov 2026).
+## Run it
 
-## What it is
+**Needs:** PAiA's SS-100 with its data port at 30H and its parameter port at 31H, its interrupt on VI6 (which the
+Poly-88's encoder makes RST 1). The Poly-88 with Monitor 4.0 and 32 KB (the program is 17,124 bytes at 2000H, plus
+its buffers), or the System 8813 with Exec and an Exec system disk in drive 1.
 
-Type English and the Votrax SC-01 on PAiA's SS-100 says it, the words on screen as they are spoken: two
-voices, the 1976 rules (NRL Report 7948) and our 2026 rules on the same chip. New 8080 code of 2026 for the
-PolyMorphic Poly-88 and the System 8813.
+**In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/poly88?software=poly88.program.poly-speaks&do=start)
+opens the Poly-88 with the SS-100 attached and 32 KB, loads the tape and starts it; or the Library's *Poly-88
+Speaks* and *Run* (on the System 8813 model *Run* boots Exec 96 and starts the disk). Browsers keep the sound off
+until the page is touched once. By hand on the Poly-88: Machine › Hardware add-ons, attach the PAiA SS-100; memory
+32 KB; insert `poly-speaks-1.2.0.cas`; at the Monitor type `PSPEAKS` RETURN. On the 8813: attach the SS-100, the
+Exec system disk in drive 1, `poly-speaks-1.2.0.dsk` in drive 2, and at Exec's `$` type `<2>Speaks` RETURN.
 
-| Library pack (id, version) | Ready files |
+**On the real machine:**
+- **Cassette:** play `poly-speaks-1.2.0.wav` (Polyphase, 2400 baud) into the cassette interface; at the Monitor
+  4.0 type `P` `SPEAKS` RETURN. The comment record `POLY SPEAKS (2026)` is echoed; the program loads at 2000H and
+  starts by itself.
+- **Disk (System 8813):** write `poly-speaks-1.2.0.dsk` (89,600 bytes, single density, track by track; disk name
+  `SPEAKS26`) to a disk; under Exec, with it in drive 2, type `<2>Speaks` RETURN (`Speaks.GO` at 3200H).
+
+**What it shows:** `* POLY SPEAKS *  PAiA's SS-100 and the SC-01 on the Poly-88`, the voice line (`Voice: 2026,
+the rules improved on the same chip.   ESC: 1976`), and the opening "HI, MY NAME IS POLY. HOW CAN I HELP?" spoken
+word by word under `Spoken:`, with the SC-01's phoneme names. Type a line and RETURN to hear it; RETURN alone
+repeats it; ESC changes the voice; CTRL-C stops.
+
+## Build it
+
+**Tools (pinned):** Node.js 22.18 or newer; from `package-lock.json` at the repository's root the ASM80 assembler
+1.11.14 and vite-node 3.2.4; the tape and disk writers of `../poly-88-sings-christmas-carols/src` and
+`shared/poly88-tape`.
+
+**One command** (from the repository's root): `npm ci` once, then `sh poly88/build.sh`.
+
+`npm run build` in this folder (= `vite-node build.ts dist 1.2.0`) writes `dist/poly-speaks-1.2.0.cas`, `.wav`,
+`.dsk` and the listings:
+
+| Image (`../images/`) | SHA-256 |
 |---|---|
-| `poly88.program.poly-speaks` 1.2.0 | `ready/poly-speaks-1.2.0.cas`, `.wav`, `.dsk` |
+| `poly-speaks-1.2.0.cas` | `25dc88db3fd98dd058e055cc0009e1ad93e97b8b45852723cd88e92830a37e59` |
+| `poly-speaks-1.2.0.wav` | `d0bd4381ab8ec0afbb29d5bd52cadb2e8bd1504aa62c7b92fcf22efe8edce443` |
+| `poly-speaks-1.2.0.dsk` | `40d35e95f058d949d0a89426fc9ab2ebefc68f3ea6ef0eb741e899ffc8d9e44f` |
 
-The library also has a bundle that starts it on the System 8813 (`poly88.bundle.poly-speaks-8813`).
+**Verify:** `sh poly88/build.sh` (each built file `cmp`ared with its image, then `sha256sum -c` on
+`../images/SHA256SUMS`).
 
-## Ready to run
+**Linux, macOS, Windows:** as for the other Node-built programs: the build is the same everywhere; `build.sh`
+needs a POSIX shell (macOS: `shasum -a 256 -c`; Windows: Git Bash or WSL).
 
-| File | sha256 |
-|---|---|
-| `ready/poly-speaks-1.2.0.cas` | `25dc88db3fd98dd058e055cc0009e1ad93e97b8b45852723cd88e92830a37e59` |
-| `ready/poly-speaks-1.2.0.dsk` | `40d35e95f058d949d0a89426fc9ab2ebefc68f3ea6ef0eb741e899ffc8d9e44f` |
-| `ready/poly-speaks-1.2.0.wav` | `d0bd4381ab8ec0afbb29d5bd52cadb2e8bd1504aa62c7b92fcf22efe8edce443` |
-
-Each file is listed in `../READY.sha256` too. `npm run verify` at the repository's root builds the program
-and checks that the ready files are byte for byte what the build writes.
-
-## How to build
-
-```sh
-npm ci                     # once, at the repository's root
-cd poly88/poly-88-speaks
-npm run build              # = vite-node build.ts dist 1.2.0
-```
-The Poly-88 tape and Exec disk writers are those of Poly-88 Sings Christmas Carols (`../poly-88-sings-christmas-carols/src`). `tools/` holds
-the dictionary tools used while the rules were made.
-
-The build is reproducible: the same sources give the same bytes, on any machine with Node 22.18 or newer.
-
-## How to run it
-
-- **Machine:** a Poly-88 with Monitor 4.0 and 32 KB (the program is 17,124 bytes at 2000H), or a System 8813 under Exec; PAiA's SS-100 speech
-  board (the Votrax SC-01).
-- **Tape:** play `poly-speaks-1.2.0.wav` into the cassette interface and load it with the Monitor's tape load;
-  it starts by itself. **Disk:** write `poly-speaks-1.2.0.dsk` to a single-density disk and run it under Exec.
-- **In our emulator:** the link below loads the tape and starts it with the SS-100 plugged in. Browsers keep
-  the sound off until the page is touched once.
+`tools/` holds the dictionary tools used while the rules were made (`npx vite-node tools/dict-need.ts` and others);
+the build does not need them. How the 2026 voice was made and measured: `../docs/poly-88-speaks-voice.md`.
 
 ## Licence
 
-MIT (`LICENSE`), our own work of 2026, except:
+MIT (`LICENSE`), the project's own work of 2026, except:
 
-- **Letter-to-sound rules** (`rules/eng_to_ipa.json`, `rules/ipa_to_votrax.json`): NRL Report 7948 (Elovitz
-  et al., 1976, a US government work), as transcribed by Greg Kennedy (p5-NRL-TextToPhoneme), **the
-  Unlicense**.
+- **Letter-to-sound rules** (`rules/eng_to_ipa.json`, `rules/ipa_to_votrax.json`): NRL Report 7948 (Elovitz,
+  Johnson, McHugh, Shore, 1976, a US government work), as transcribed by Greg Kennedy (p5-NRL-TextToPhoneme),
+  **the Unlicense**.
 - **The word list** in `src/dictionary-ngsl.ts`: the New General Service List (Browne, Culligan, Phillips),
   **CC BY-SA 4.0**; that file is under CC BY-SA 4.0.
-- ASM80 1.11.14 (Martin Maly, MIT), installed from npm at build time.
 
 ## Provenance
 
-Imported on 25 Nov 2026 from the calculator and computer museum project's repository (`tools/poly88-speaks` at main 4498714c9); the ready files are byte for byte the library pack's media.
+`PROVENANCE`. The images are byte for byte the media of the library pack `poly88.program.poly-speaks` 1.2.2
+(program version 1.2.0).

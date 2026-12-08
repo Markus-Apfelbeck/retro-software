@@ -1,0 +1,11 @@
+[Event "CHESS8080-2026 v CHESS8080, showdown"]
+[Site "Two Poly-88 exhibits (16K and 32K), 1.8432 MHz"]
+[Date "2026.12.01"]
+[Round "1"]
+[White "CHESS8080-2026"]
+[Black "CHESS8080"]
+[Result "1-0"]
+[TimeControl "CHESS8080-2026 mode N; CHESS8080 mode N"]
+[Termination "checkmate"]
+
+1. e4 { 1.0 s (opening book) } 1... e5 { 51.5 s } 2. Nf3 { 1.5 s (opening book) } 2... Qf6 { 76.0 s } 3. Nc3 { 46.5 s depth 3, nodes 5120, 45.1 s, score +0.60 } 3... Bb4 { 104.5 s } 4. Nd5 { 24.0 s depth 3, nodes 2537, 22.6 s, score +1.05 } 4... Qd6 { 137.0 s } 5. a3 { 46.0 s depth 3, nodes 5724, 44.6 s, score +1.20 } 5... Ba5 { 117.5 s } 6. b4 { 46.5 s depth 2, nodes 5632, 45.1 s, score +0.80 } 6... Bb6 { 98.0 s } 7. Nxb6 { 47.0 s depth 2+, nodes 5056, 45.5 s, score +1.20 } 7... axb6 { 98.5 s } 8. Bb2 { 32.0 s depth 3, nodes 3714, 30.4 s, score +0.85 } 8... Nc6 { 102.0 s } 9. d4 { 47.0 s depth 2, nodes 5632, 45.5 s, score +0.45 } 9... exd4 { 109.0 s } 10. b5 { 28.0 s depth 2, nodes 3417, 26.6 s, score +1.00 } 10... Nce7 { 124.5 s } 11. e5 { 46.5 s depth 3, nodes 5184, 45.1 s, score +1.05 } 11... Qd5 { 95.5 s } 12. Qxd4 { 45.0 s depth 3, nodes 4636, 43.7 s, score +1.20 } 12... Qe6 { 119.0 s } 13. O-O-O { 46.5 s depth 2, nodes 5312, 45.3 s, score +1.15 } 13... Qh6+ { 128.0 s } 14. Kb1 { 46.5 s depth 3, nodes 4992, 45.1 s, score +1.50 } 14... c5 { 123.5 s } 15. bxc6 { 47.0 s depth 3, nodes 5312, 45.5 s, score +1.70 } 15... Nxc6 { 123.5 s } 16. Qxb6 { 24.5 s depth 3, nodes 2810, 22.9 s, score +2.25 } 16... d5 { 144.5 s } 17. exd6 { 46.5 s depth 2, nodes 5568, 45.0 s, score +2.85 } 17... Bf5 { 157.0 s } 18. Qxb7 { 47.0 s depth 2, nodes 4800, 45.5 s, score +4.25 } 18... Bxc2+ { 184.5 s } 19. Kxc2 { 47.0 s depth 3, nodes 4096, 45.2 s, score +9.40 } 19... Qg6+ { 141.0 s } 20. Bd3 { 47.0 s depth 3, nodes 4288, 45.4 s, score +9.70 } 20... Nd4+ { 180.0 s } 21. Nxd4 { 47.5 s depth 3, nodes 4288, 45.8 s, score +13.20 } 21... Rc8+ { 112.0 s } 22. Qxc8# { 2.5 s depth 2, nodes 46, 0.9 s, score +mate } 1-0

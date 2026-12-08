@@ -1,0 +1,430 @@
+;
+;*** START (1979 H0000, CHANGED) ***
+START	LXI	SP,STKTOP
+	CALL	INITT		;2026: tables
+	MVI	A,1
+	STA	AUTO
+	LXI	H,900		;Blitz: 15 seconds
+	SHLD	MODE
+	CALL	CROUT
+	LXI	H,H0B6D
+	CALL	H01DA
+	LXI	H,H0B93
+	CALL	H01DA
+	LXI	H,H0BB9
+	CALL	H01DA
+	LXI	H,EDTXT1	;2026: edition notice
+	CALL	H01DA
+	LXI	H,EDTXT2
+	CALL	H01DA
+;*** H0018: new game (CHANGED) ***
+H0018	CALL	CROUT
+	CALL	NEWPOS		;2026: start position
+	LXI	H,H0BF5		;Do you want WHITE ?
+	CALL	STRG
+	CALL	WH0
+	CALL	WH1
+	MOV	A,B
+	CPI	'Y'
+	MVI	A,0
+	JZ	HUMW
+	MVI	A,8
+HUMW	STA	HUMAN
+H0072	CALL	CROUT
+	CALL	H0242
+;*** H0075: command loop (CHANGED: new commands) ***
+H0075	LXI	SP,STKTOP
+	LXI	H,H0C10		;CMD:
+	CALL	STRG
+	CALL	H0320
+	CALL	CROUT
+	CALL	SETXM
+	LXI	H,INBUF
+	MOV	A,M
+	ORI	20H
+	CPI	'f'
+	JNZ	H0075F
+	LDA	INBUF+1
+	CPI	' '
+	JZ	FENCMD		;2026: F fen
+H0075F	CALL	UPCASE		;2026
+	CALL	ISALG		;2026: e2e4 ?
+	JZ	ALGMV
+	LDA	INBUF+1
+	CPI	0DH
+	JNZ	H0075A		;not a one-letter command
+	LDA	INBUF
+	CPI	'G'
+	JZ	H00D7
+	CPI	'D'
+	JZ	H0342
+	CPI	'E'
+	JZ	H022C
+	CPI	'S'
+	JZ	H01E1
+	CPI	'R'
+	JZ	H0220
+	CPI	'A'
+	JZ	H02F1
+	CPI	'N'
+	JZ	H0305
+	CPI	'B'
+	JZ	TBACK		;2026
+	CPI	'H'
+	JZ	HELP		;2026
+	JMP	H012C
+H0075A	LDA	INBUF+1
+	CPI	'-'
+	JNZ	H0075B
+	LDA	INBUF
+	CPI	'O'
+	JZ	H03D1		;castling O-O / O-O-O
+	CPI	'0'
+	JZ	H03D1
+H0075B	LDA	INBUF
+	CPI	'P'
+	JZ	PERFC		;2026
+	CALL	MCPARS		;2026: check the digits
+	CALL	H0168		;FF-TT (1979 squares)
+	LXI	H,INBUF+5
+	JMP	HUMV
+;
+;*** H00D7: G command, the computer moves (CHANGED) ***
+H00D7	CALL	ENDCHK		;2026: game already over?
+	JNZ	H013E
+	CALL	THINK		;2026: completes H047D
+	CALL	ELAPS
+	SHLD	RTIME
+	LXI	H,RBEST
+	CALL	GAMEMV
+H0120	LDA	AUTO
+	ORA	A
+	CNZ	H0242
+	CALL	SHOWMV		;MC : 14-34 (d2-d4) + search
+	CALL	ENDCHK		;mate, stalemate, draw?
+	JNZ	H013E
+	CALL	CHKME		;check?
+	JZ	H0075
+	LXI	H,H0CAE		;CHECK!
+	CALL	H01DA
+	JMP	H0075
+;
+;*** H012C: input error (KEPT) ***
+H012C	LXI	H,H0C23
+	CALL	STRG
+	CALL	CROUT
+	JMP	H0075
+;*** H0138/H013E: game over, play again (KEPT) ***
+H0138	LXI	H,H0C30
+	CALL	H01DA
+H013E	CALL	CROUT
+	LXI	H,H0C47
+	CALL	STRG
+	CALL	WH0
+	CALL	WH1
+	MOV	A,B
+	CPI	'Y'
+	JNZ	H01C8
+	CALL	CROUT
+	JMP	H0018
+;*** STRG: show text to 0DH (KEPT) ***
+STRG	MOV	A,M
+	CPI	0DH
+	RZ
+	MOV	B,A
+	CALL	WH1
+	INX	H
+	JMP	STRG
+;*** H0168: read FF-TT (CHANGED: board squares) ***
+H0168	LHLD	INBUF
+	CALL	H0199
+	LXI	H,XMASK
+	XRA	M
+	STA	PFROM
+	LHLD	INBUF+3
+	CALL	H0199
+	LXI	H,XMASK
+	XRA	M
+	STA	PTO
+	RET
+;*** H0199: two digits to a square (KEPT) ***
+H0199	MOV	A,L
+	ANI	0FH
+	RAL
+	RAL
+	RAL
+	RAL
+	MOV	B,A
+	MOV	A,H
+	ANI	0FH
+	ORA	B
+	MOV	B,A
+	ANI	88H
+	JNZ	H012C
+	MOV	A,B
+	RET
+;*** H01C8: end of game (KEPT) ***
+H01C8	CALL	CROUT
+	CALL	CROUT
+	LXI	H,H0C5B
+	CALL	H01DA
+	CALL	WH0
+	JMP	0
+;*** H01DA: text and new line (KEPT) ***
+H01DA	CALL	STRG
+	CALL	CROUT
+	RET
+;*** H01E1: S command, mode (CHANGED: time limits) ***
+H01E1	CALL	CROUT
+	LXI	H,H0BDF
+	CALL	STRG
+	CALL	WH0
+	CALL	WH1
+	MOV	A,B
+	LXI	H,300		;Super blitz: 5 s
+	CPI	'S'
+	JZ	H0215
+	LXI	H,900		;Blitz: 15 s
+	CPI	'B'
+	JZ	H0215
+	LXI	H,2700		;Normal: 45 s
+	CPI	'N'
+	JNZ	H012C
+H0215	SHLD	MODE
+	JMP	H0072
+;*** H0220: R command, resign (KEPT) ***
+H0220	CALL	CROUT
+	LXI	H,H0C7E
+	CALL	STRG
+	JMP	H013E
+;*** H022C: E command, exchange sides (CHANGED) ***
+H022C	LDA	HUMAN
+	XRI	8
+	STA	HUMAN
+	JMP	H0072
+;
+;*** H0242: show the board (CHANGED: pieces, labels) ***
+H0242	CALL	CROUT
+	CALL	SETXM
+	MVI	D,0		;display square: row, column
+	LXI	H,H0CB6		;+------ MicroChess -------+
+	CALL	H01DA
+H0250	MVI	B,21H
+	CALL	WH1
+	MVI	B,20H
+	CALL	WH1
+H0265	LDA	XMASK
+	XRA	D
+	MOV	L,A
+	MVI	H,BRDH
+	MOV	A,M
+	ORA	A
+	JNZ	H02B8
+	MOV	A,D
+	ANI	0FH
+	MOV	E,A
+	MOV	A,D
+	ANI	0F0H
+	RRC
+	RRC
+	RRC
+	RRC
+	ADD	E
+	RAR
+	JC	H0289
+	MVI	B,20H
+	JMP	H028B
+H0289	MVI	B,3AH
+H028B	CALL	WH1
+	CALL	WH1
+H0291	MVI	B,20H
+	CALL	WH1
+	INR	D
+	MOV	A,D
+	ANI	0FH
+	CPI	8
+	JNZ	H0265
+	MVI	B,21H
+	CALL	WH1
+	MVI	B,20H		;2026: row digit and rank
+	CALL	WH1
+	MOV	A,D
+	RRC
+	RRC
+	RRC
+	RRC
+	ANI	7
+	ADI	'0'
+	MOV	B,A
+	CALL	WH1
+	MVI	B,20H
+	CALL	WH1
+	LDA	XMASK
+	XRA	D
+	RRC
+	RRC
+	RRC
+	RRC
+	ANI	7
+	ADI	'1'
+	MOV	B,A
+	CALL	WH1
+	CALL	CROUT
+	MOV	A,D
+	ADI	8
+	MOV	D,A
+	JP	H0250
+	LXI	H,H0CEE		;+------ Challenger -------+
+	CALL	H01DA
+	LXI	H,COLDIG	;2026: column digits, files
+	CALL	H01DA
+	MVI	D,0
+H02A0	MVI	B,20H
+	CALL	WH1
+	CALL	WH1
+	LDA	XMASK
+	XRA	D
+	ANI	7
+	ADI	'a'
+	MOV	B,A
+	CALL	WH1
+	INR	D
+	MOV	A,D
+	CPI	8
+	JNZ	H02A0
+	CALL	CROUT
+	RET
+H02B8	MOV	C,A		;a piece: colour, letter
+	ANI	8
+	MVI	B,'W'
+	JZ	H02DD
+	MVI	B,'B'
+H02DD	CALL	WH1
+	MOV	A,C
+	ANI	7
+	LXI	H,PLET
+	ADD	L
+	MOV	L,A
+	MOV	B,M
+	CALL	WH1
+	JMP	H0291
+;*** H02F1/H0305: A, N commands (CHANGED: a flag) ***
+H02F1	MVI	A,1
+	STA	AUTO
+	JMP	H0072
+H0305	XRA	A
+	STA	AUTO
+	JMP	H0072
+;*** H0320: read a line (CHANGED: raw keys, length) ***
+H0320	LXI	H,INBUF
+	MVI	C,0
+H0325	CALL	RAWKEY
+	MOV	A,B
+	MOV	M,A
+	CPI	0DH
+	JZ	H033C
+	CPI	07FH
+	JZ	RUBOUT
+	MOV	A,C
+	CPI	100		;2026: buffer limit
+	JNC	H0325
+	CALL	WH1
+	INX	H
+	INR	C
+	JMP	H0325
+H033C	XRA	A
+	CMP	C
+	JZ	H0325
+	RET
+RUBOUT	MOV	A,C
+	CPI	0
+	JZ	H0325
+	DCR	C
+	DCX	H
+	MVI	A,07FH
+	CALL	WH1
+	JMP	H0325
+;*** H0342: D command (KEPT) ***
+H0342	CALL	H0242
+	JMP	H0075
+;*** H03D1: O command, castling (1979 TEMP; 2026) ***
+H03D1	CALL	SETXM
+	LDA	STM
+	ORA	A
+	MVI	A,E1
+	JZ	H03D2
+	MVI	A,E8
+H03D2	STA	PFROM
+	MOV	B,A
+	LXI	H,INBUF+3
+	MOV	A,M
+	CPI	'-'
+	JZ	H03D3
+	INR	B		;O-O: king to the g file
+	INR	B
+	MOV	A,B
+	STA	PTO
+	LXI	H,INBUF+3
+	JMP	HUMV
+H03D3	DCR	B		;O-O-O: to the c file
+	DCR	B
+	MOV	A,B
+	STA	PTO
+	LXI	H,INBUF+5
+	JMP	HUMV
+;
+;*** WH1: show B (KEPT) ***
+WH1	MOV	A,B
+	JMP	0C24H
+;*** WH0: key, upper case (KEPT) ***
+WH0	CALL	0C20H
+	ANI	7FH
+	CPI	07FH
+	JZ	WH0END
+	CPI	60H
+	JC	WH0END
+	SUI	20H
+WH0END	MOV	B,A
+	RET
+;
+;*** texts (KEPT, 1979) ***
+H0B6D	DB	0CH,'MicroChess                 (C) 1977.',13
+H0B93	DB	'Written by: P. Jennings & T. O',27H,'Brien.',13
+H0BB9	DB	'-------------------------------------',13
+H0BDF	DB	'Which mode ? (S,B,N) ',13
+H0BF5	DB	'Do you want WHITE ? (Y,N) ',13
+H0C10	DB	'CMD: ',13
+H0C23	DB	'Input error.',13
+H0C30	DB	'CHECKMATE - YOU WIN!!!',13
+H0C47	DB	'Play again ? (Y,N) ',13
+H0C5B	DB	'Thanks for the game... MicroChess.',13
+H0C7E	DB	'You resigned - I WIN!!!',13
+H0C96	DB	'  CHECKMATE - I WIN!!!!',13
+H0CAE	DB	' CHECK!',13
+H0CB6	DB	'+------ MicroChess -------+',13
+H0CEE	DB	'+------ Challenger -------+',13
+;*** texts (2026) ***
+EDTXT1	DB	'Completed edition 2026-12-01: search finished,',13
+EDTXT2	DB	'modern search added. Not a 1970s original. H=help',13
+COLDIG	DB	'  0  1  2  3  4  5  6  7',13
+TXSTAL	DB	'STALEMATE - DRAW.',13
+TXD50	DB	'DRAW - 50 MOVES WITHOUT CAPTURE OR PAWN MOVE.',13
+TXDREP	DB	'DRAW - SAME POSITION THREE TIMES.',13
+TXDMAT	DB	'DRAW - NOT ENOUGH MATERIAL TO MATE.',13
+TXILL	DB	'Illegal move.',13
+TXMC	DB	'MC : ',13
+TXDEP	DB	'  depth ',13
+TXNOD	DB	', nodes ',13
+TXSEC	DB	' s, score ',13
+TXBOOK	DB	'  (opening book)',13
+TXONLY	DB	'  (only move)',13
+TXMATE	DB	'mate',13
+TXPART	DB	'+',13
+TXNODES	DB	' nodes, ',13
+TXS	DB	' s',13
+TXFULL	DB	'Game too long.',13
+TXHELP	DB	'Moves: 64-44 or e2e4 (add M: no reply), O-O, O-O-O,',13
+	DB	'promote: 16-06=N or e7e8n. Commands (then RETURN):',13
+	DB	'G you move  D board  E exchange  S speed  B take back',13
+	DB	'A/N board on/off  R resign  F fen  P n perft',13
+	DB	0

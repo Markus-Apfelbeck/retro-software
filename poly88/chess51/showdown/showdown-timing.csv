@@ -1,0 +1,44 @@
+ply,side,move,uci,machine_seconds,search
+1,CHESS8080-2026,e4,e2e4,1.0,(opening book)
+2,CHESS8080,e5,e7e5,51.5,
+3,CHESS8080-2026,Nf3,g1f3,1.5,(opening book)
+4,CHESS8080,Qf6,d8f6,76.0,
+5,CHESS8080-2026,Nc3,b1c3,46.5,"depth 3, nodes 5120, 45.1 s, score +0.60"
+6,CHESS8080,Bb4,f8b4,104.5,
+7,CHESS8080-2026,Nd5,c3d5,24.0,"depth 3, nodes 2537, 22.6 s, score +1.05"
+8,CHESS8080,Qd6,f6d6,137.0,
+9,CHESS8080-2026,a3,a2a3,46.0,"depth 3, nodes 5724, 44.6 s, score +1.20"
+10,CHESS8080,Ba5,b4a5,117.5,
+11,CHESS8080-2026,b4,b2b4,46.5,"depth 2, nodes 5632, 45.1 s, score +0.80"
+12,CHESS8080,Bb6,a5b6,98.0,
+13,CHESS8080-2026,Nxb6,d5b6,47.0,"depth 2+, nodes 5056, 45.5 s, score +1.20"
+14,CHESS8080,axb6,a7b6,98.5,
+15,CHESS8080-2026,Bb2,c1b2,32.0,"depth 3, nodes 3714, 30.4 s, score +0.85"
+16,CHESS8080,Nc6,b8c6,102.0,
+17,CHESS8080-2026,d4,d2d4,47.0,"depth 2, nodes 5632, 45.5 s, score +0.45"
+18,CHESS8080,exd4,e5d4,109.0,
+19,CHESS8080-2026,b5,b4b5,28.0,"depth 2, nodes 3417, 26.6 s, score +1.00"
+20,CHESS8080,Nce7,c6e7,124.5,
+21,CHESS8080-2026,e5,e4e5,46.5,"depth 3, nodes 5184, 45.1 s, score +1.05"
+22,CHESS8080,Qd5,d6d5,95.5,
+23,CHESS8080-2026,Qxd4,d1d4,45.0,"depth 3, nodes 4636, 43.7 s, score +1.20"
+24,CHESS8080,Qe6,d5e6,119.0,
+25,CHESS8080-2026,O-O-O,e1c1,46.5,"depth 2, nodes 5312, 45.3 s, score +1.15"
+26,CHESS8080,Qh6+,e6h6,128.0,
+27,CHESS8080-2026,Kb1,c1b1,46.5,"depth 3, nodes 4992, 45.1 s, score +1.50"
+28,CHESS8080,c5,c7c5,123.5,
+29,CHESS8080-2026,bxc6,b5c6,47.0,"depth 3, nodes 5312, 45.5 s, score +1.70"
+30,CHESS8080,Nxc6,e7c6,123.5,
+31,CHESS8080-2026,Qxb6,d4b6,24.5,"depth 3, nodes 2810, 22.9 s, score +2.25"
+32,CHESS8080,d5,d7d5,144.5,
+33,CHESS8080-2026,exd6,e5d6,46.5,"depth 2, nodes 5568, 45.0 s, score +2.85"
+34,CHESS8080,Bf5,c8f5,157.0,
+35,CHESS8080-2026,Qxb7,b6b7,47.0,"depth 2, nodes 4800, 45.5 s, score +4.25"
+36,CHESS8080,Bxc2+,f5c2,184.5,
+37,CHESS8080-2026,Kxc2,b1c2,47.0,"depth 3, nodes 4096, 45.2 s, score +9.40"
+38,CHESS8080,Qg6+,h6g6,141.0,
+39,CHESS8080-2026,Bd3,f1d3,47.0,"depth 3, nodes 4288, 45.4 s, score +9.70"
+40,CHESS8080,Nd4+,c6d4,180.0,
+41,CHESS8080-2026,Nxd4,f3d4,47.5,"depth 3, nodes 4288, 45.8 s, score +13.20"
+42,CHESS8080,Rc8+,a8c8,112.0,
+43,CHESS8080-2026,Qxc8#,b7c8,2.5,"depth 2, nodes 46, 0.9 s, score +mate"

@@ -1,11 +1,10 @@
 # Changelog
 
-## 25 Nov 2026: moved to retro-software
+## 8 Dec 2026: imported into this repository
 
-- The sources, the build and the ready files moved here from the museum's repository, unchanged in
-  behaviour: the ready files are byte for byte the current library pack's media (see README.md).
-- The build needs nothing outside this repository: tests that run the program in the museum's emulator stay
-  with the emulator; the Poly-88 tape writer is `shared/poly88-tape`.
+- The sources and the build, unchanged in behaviour: the images in the machine's `images/` folder are byte for
+  byte the current library pack's media (README.md, Provenance).
+- The build needs nothing outside this repository but the pinned build tools of `package-lock.json`; the tests
+  that run the program in the emulator stay with the emulator.
 
-Earlier history: the build notes of the library pack, and the museum repository's history of the old path
-(README.md, Provenance).
+Earlier history: the build notes in the machine's `docs/` folder.

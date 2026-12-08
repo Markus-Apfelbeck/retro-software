@@ -1,0 +1,21 @@
+back-rank mate           mate in 1  solutions ['d1d8']
+mate on f7               mate in 1  solutions ['h5f7']
+rook mate                mate in 1  solutions ['h1h8']
+back-rank mate, black    mate in 1  solutions ['d8d1']
+smothered mate           mate in 1  solutions ['g5f7']
+rook ladder              mate in 2  solutions ['a2a7', 'b1b7']
+queen and rook           mate in 1  solutions ['a2a8', 'b1b8']
+rook and king            mate in 1  solutions ['a7a8']
+win the queen            material   solutions ['d2d5']
+knight fork              material   solutions ['b5d6']
+back-rank mate         mate in 1  2026: d1d8 ok   0.5 s | 1977: d1d8 ok   11.7 s
+mate on f7             mate in 1  2026: h5f7 ok   1.9 s | 1977: h5f7 ok  120.6 s
+rook mate              mate in 1  2026: h1h8 ok   0.4 s | 1977: h1h8 ok    3.5 s
+back-rank mate, black  mate in 1  2026: d8d1 ok   0.4 s | 1977: d8d1 ok    8.3 s
+smothered mate         mate in 1  2026: g5f7 ok   1.0 s | 1977: g5f7 ok   20.4 s
+rook ladder            mate in 2  2026: a2a7 ok  45.2 s | 1977: b1b8 --    6.5 s
+queen and rook         mate in 1  2026: a2a8 ok   1.0 s | 1977: b1b8 ok   27.3 s
+rook and king          mate in 1  2026: a7a8 ok   0.5 s | 1977: a7a8 ok    4.5 s
+win the queen          material   2026: d2d5 ok  45.1 s | 1977: d2d5 ok   15.4 s
+knight fork            material   2026: b5d6 ok  29.0 s | 1977: b5d6 ok    4.8 s
+solved: 2026 10 / 10 ; 1977 9 / 10

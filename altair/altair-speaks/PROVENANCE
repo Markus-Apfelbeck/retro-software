@@ -1,0 +1,5 @@
+Altair Speaks, 2026: Poly-88 Speaks' engine on the Altair 8800 with PAiA's SS-100 speech synthesizer (the Votrax SC-01).
+new (MIT): asm/altair.a80, asm/loader.a80, build.ts, src/build.ts (written 25 Nov 2026 from PAiA's SS-100 documentation and the MITS manuals)
+shared (MIT): the engine of ../../poly88/poly-88-speaks (asm/normal.inc, engine.inc, isr.inc and the tables its build writes), unchanged
+rules: the NRL letter-to-sound rules (Elovitz, Johnson, McHugh, Shore 1976) as transcribed by Greg Kennedy (the Unlicense), via ../../poly88/poly-88-speaks/rules
+imported 8 Dec 2026 from the project's source of the library pack; the tape is byte for byte the pack's media (altair.program.altair-speaks 1.0.1)

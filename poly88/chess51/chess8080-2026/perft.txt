@@ -1,0 +1,25 @@
+start        d1 expected      20 got      20 ok      0.0 s on the Poly-88 clock
+start        d2 expected     400 got     400 ok      1.0 s on the Poly-88 clock
+start        d3 expected    8902 got    8902 ok     22.5 s on the Poly-88 clock
+start        d4 expected  197281 got  197281 ok    504.9 s on the Poly-88 clock
+kiwipete     d1 expected      48 got      48 ok      0.1 s on the Poly-88 clock
+kiwipete     d2 expected    2039 got    2039 ok      5.2 s on the Poly-88 clock
+kiwipete     d3 expected   97862 got   97862 ok    238.9 s on the Poly-88 clock
+kiwipete     d4 expected 4085603 got 4085603 ok    580.5 s on the Poly-88 clock
+position 3   d1 expected      14 got      14 ok      0.0 s on the Poly-88 clock
+position 3   d2 expected     191 got     191 ok      0.6 s on the Poly-88 clock
+position 3   d3 expected    2812 got    2812 ok      8.1 s on the Poly-88 clock
+position 3   d4 expected   43238 got   43238 ok    132.4 s on the Poly-88 clock
+position 4   d1 expected       6 got       6 ok      0.1 s on the Poly-88 clock
+position 4   d2 expected     264 got     264 ok      0.8 s on the Poly-88 clock
+position 4   d3 expected    9467 got    9467 ok     25.3 s on the Poly-88 clock
+position 4   d4 expected  422333 got  422333 ok      5.7 s on the Poly-88 clock
+position 5   d1 expected      44 got      44 ok      0.1 s on the Poly-88 clock
+position 5   d2 expected    1486 got    1486 ok      3.7 s on the Poly-88 clock
+position 5   d3 expected   62379 got   62379 ok    170.2 s on the Poly-88 clock
+position 5   d4 expected 2103487 got 2103487 ok   1032.2 s on the Poly-88 clock
+position 6   d1 expected      46 got      46 ok      0.1 s on the Poly-88 clock
+position 6   d2 expected    2079 got    2079 ok      4.5 s on the Poly-88 clock
+position 6   d3 expected   89890 got   89890 ok    194.1 s on the Poly-88 clock
+position 6   d4 expected 3894594 got 3894594 ok    838.2 s on the Poly-88 clock
+24 of 24 runs; ALL OK (60 s host)

@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""Builds CHESS51-1977-RESTORED.ASM from the recovered transcription (unchanged file on the tape) by filling
+its gaps. Every replacement is listed here and in CHANGES.TXT. usage: mkrestored.py ORIGINAL.txt OUT.asm"""
+import os
+import sys
+src = open(sys.argv[1], "rb").read().decode("latin-1").replace("\r\n", "\n").replace("\r", "\n")
+HEAD = """; CHESS8080 - CHESS51, restored edition: missing routines
+; reconstructed 2026-12-01 after the original Microchess
+; algorithm; original transcription kept unchanged alongside.
+;
+; Source: tape CHESS51 (VER 0.51 02/24/79), an unfinished 8080
+; transcription of MicroChess (P. Jennings, T. O'Brien, 1977).
+; Every line of it is kept; changed lines end in ;was ...
+; Routines marked [R] are reconstructed after the published
+; 6502 MicroChess (P. Jennings 1976), as in the Apple I source
+; listing (D. Rictor 2002 port): same algorithm, same tables,
+; same weaknesses. No 8080 MicroChess listing was available.
+; [8080] marks routines the 8080 shell needs that the 6502
+; listing lacks (O-O entry, move text, check/mate test).
+;
+"""
+R = []
+R.append(("\tLDA\tH0075+3\n", "\tLDA\tH0A78\t;was H0075+3\n"))
+R.append(("H00F4\tDB\t0,0,0\t;*** TEMP ***\n\tDB\t0,0,0\t;*** TEMP ***\n",
+          "H00F4\tCALL\tMVTXT\t;was TEMP\n\tCALL\tCHKTST\t;was TEMP\n"))
+G1 = r"""H03D1	LDA	H09FD	** O Command: O-O O-O-O **
+	MOV	B,A
+	ANI	0FH
+	MVI	C,0FFH
+	CPI	3
+	JZ	H03D2
+	MVI	C,1
+H03D2	LDA	H0D0A+3
+	CPI	'-'
+	MOV	A,B
+	JNZ	H03D4
+	MOV	A,C
+	CMA
+	INR	A
+	MOV	C,A
+	MOV	A,B
+	ADD	C
+H03D4	ADD	C
+	ADD	C
+	ADD	C
+	LXI	H,H09FF
+	MVI	D,18
+	CMP	M
+	JZ	H03D5
+	INX	H
+	INR	D
+	CMP	M
+	JNZ	H012C
+H03D5	MOV	A,D
+	STA	H0A4D
+	MOV	A,B
+	ADD	C
+	STA	H0A4E
+	PUSH	B
+	CALL	H086D
+	POP	B
+	MVI	A,16
+	STA	H0A4D
+	MOV	A,B
+	ADD	C
+	ADD	C
+	STA	H0A4E
+	STA	H0A51
+	CALL	H086D
+	JMP	H00D4
+MVTXT	LXI	H,H0C10+0BH	** move to text **
+	LDA	H0A50
+	CALL	HEXSQ
+	MVI	M,'-'
+	INX	H
+	LDA	H0A51
+HEXSQ	MOV	B,A
+	RRC
+	RRC
+	RRC
+	RRC
+	CALL	HEXD
+	MOV	A,B
+HEXD	ANI	0FH
+	ADI	'0'
+	MOV	M,A
+	INX	H
+	RET
+"""
+R.append(("H03D1\tJMP\tH012C\t** O Command ** TEMP **\n", G1))
+G2 = r"""H047D	LHLD	H0A7F	** GO **
+	MOV	A,H
+	ORA	L
+	JZ	NOOPEN
+	LDA	H0A82
+	ORA	A
+	JNZ	ENDBK
+	LDA	H0A4E
+	CMP	M
+	JNZ	ENDBK
+	INX	H
+	MOV	A,M
+	STA	H0A4F
+	INX	H
+	MOV	A,M
+	STA	H0A51
+	INX	H
+	SHLD	H0A7F
+	MOV	A,M
+	CPI	99H
+	JNZ	MV2
+ENDBK	LXI	H,0
+	SHLD	H0A7F
+NOOPEN	MVI	A,0CH
+	STA	H0A54
+	STA	H0A50
+	MVI	C,14H
+	CALL	GNMX
+	MVI	A,4
+	STA	H0A54
+	CALL	GNMZ
+	LDA	H0A50
+	CPI	0FH
+	JC	MATE
+MV2	LDA	H0A4F
+	STA	H0A4D
+	MOV	E,A
+	MVI	D,0
+	LXI	H,H09ED
+	DAD	D
+	MOV	A,M
+	STA	H0A50
+	LDA	H0A51
+	STA	H0A4E
+	CALL	H086D
+	LDA	H0A4F
+	ORA	A
+	RNZ
+	LDA	H0A50
+	MOV	B,A
+	LDA	H0A51
+	SUB	B
+	CPI	0FEH
+	RNZ
+	MVI	A,2
+	STA	H0A4D
+	STA	H0A4E
+	CALL	H086D
+	MVI	A,1
+	STA	H0A78
+	RET
+MATE	MVI	A,0FFH
+	STA	H0A4F
+	STA	H0A50
+	STA	H0A51
+	RET
+STRATG	MVI	A,80H	** STRATGY **
+	LXI	H,H0A6A
+	ADD	M
+	INX	H
+	ADC	M
+	INX	H
+	ADC	M
+	LXI	H,H0A60
+	ADC	M
+	LXI	H,H0A5E
+	ADC	M
+	LXI	H,H0A6F
+	SUB	M
+	INX	H
+	SBB	M
+	LXI	H,H0A61
+	SBB	M
+	LXI	H,H0A5F
+	SBB	M
+	LXI	H,H0A5D
+	SBB	M
+	LXI	H,H0A6E
+	SBB	M
+	LXI	H,H0A62
+	SBB	M
+	JNC	POS
+	XRA	A
+POS	ORA	A
+	RAR
+	ADI	40H
+	LXI	H,H0A6B
+	ADC	M
+	INX	H
+	ADC	M
+	LXI	H,H0A63
+	SUB	M
+	ORA	A
+	RAR
+	ADI	90H
+	LXI	H,H0A5C
+	ADC	M
+	ADC	M
+	ADC	M
+	ADC	M
+	LXI	H,H0A60
+	ADC	M
+	LXI	H,H0A63
+	SUB	M
+	SBB	M
+	INX	H
+	SBB	M
+	SBB	M
+	LXI	H,H0A5F
+	SBB	M
+	MOV	B,A
+	LDA	H0A4E
+	CPI	33H
+	JZ	POSN
+	CPI	34H
+	JZ	POSN
+	CPI	22H
+	JZ	POSN
+	CPI	25H
+	JZ	POSN
+	LDA	H0A4D
+	ORA	A
+	JZ	NOPOSN
+	MOV	E,A
+	MVI	D,0
+	LXI	H,H09ED
+	DAD	D
+	MOV	A,M
+	CPI	10H
+	JNC	NOPOSN
+POSN	INR	B
+	INR	B
+NOPOSN	JMP	CKMATE
+"""
+R.append(("H047D\tRET\t\t** TEMP **\n", G2))
+G3 = r"""	ORG	START+05DDH
+JANUS	LDA	H0A54	** JANUS **
+	ORA	A
+	JM	NOCNT
+	CPI	7
+	JNZ	COUNTS
+	LXI	H,H0A75
+	INR	M
+	RET
+COUNTS	MOV	C,A
+	LDA	H0A4D
+	ORA	A
+	JZ	OVER
+	MOV	A,C
+	CPI	8
+	JNZ	OVER
+	LDA	H0A65
+	MOV	B,A
+	LDA	H0A4D
+	CMP	B
+	RZ
+OVER	MVI	B,0
+	LXI	H,H0A62
+	DAD	B
+	INR	M
+	LDA	H0A4D
+	CPI	1
+	JNZ	NOQ
+	INR	M
+NOQ	LDA	H0A52
+	ORA	A
+	JZ	NOCAP
+	LDA	H0A4E
+	LXI	H,H0A0C
+	MVI	E,0FH
+ELOOP	CMP	M
+	JZ	FOUN
+	DCX	H
+	DCR	E
+	JP	ELOOP
+FOUN	MVI	D,0
+	LXI	H,H0A3D
+	DAD	D
+	MOV	A,M
+	LXI	H,H0A63
+	DAD	B
+	CMP	M
+	JC	LESS
+	MOV	M,A
+	INX	H
+	INX	H
+	MOV	M,E
+LESS	LXI	H,H0A64
+	DAD	B
+	ADD	M
+	MOV	M,A
+NOCAP	MOV	A,C
+	CPI	4
+	JZ	ON4
+	JC	TREE
+	RET
+NOCNT	CPI	0F9H
+	JNZ	TREE
+	LDA	H09FD
+	MOV	B,A
+	LDA	H0A4E
+	CMP	B
+	RNZ
+	XRA	A
+	STA	H0A53
+	RET
+ON4	LDA	H0A67	** ON4 **
+	STA	H0A5C
+	XRA	A
+	STA	H0A54
+	CALL	H086D
+	CALL	H05C3
+	CALL	GNMZ
+	CALL	H05C3
+	JMP	ON4B
+GNMZ	MVI	C,10H	** GNM **
+GNMX	XRA	A
+	LXI	H,H0A5D
+CLEAR	MOV	M,A
+	INX	H
+	DCR	C
+	JP	CLEAR
+GNM	MVI	A,10H
+	STA	H0A4D
+NEWP	LXI	H,H0A4D
+	DCR	M
+	RM
+	CALL	RESET
+	MVI	A,8
+	STA	H0A55
+	LDA	H0A4D
+	CPI	8
+	JNC	PAWN
+	CPI	6
+	JNC	KNIGHT
+	CPI	4
+	JNC	BISHOP
+	CPI	1
+	JZ	QUEEN
+	JNC	ROOK
+KING	CALL	SNGMV
+	JNZ	KING
+	JMP	NEWP
+QUEEN	CALL	LINE
+	JNZ	QUEEN
+	JMP	NEWP
+ROOK	MVI	A,4
+	STA	H0A55
+AGNR	CALL	LINE
+	JNZ	AGNR
+	JMP	NEWP
+BISHOP	CALL	LINE
+	LDA	H0A55
+	CPI	4
+	JNZ	BISHOP
+	JMP	NEWP
+KNIGHT	MVI	A,10H
+	STA	H0A55
+AGNN	CALL	SNGMV
+	LDA	H0A55
+	CPI	8
+	JNZ	AGNN
+	JMP	NEWP
+	ORG	START+071DH
+ON4B	MVI	A,08H	;S command: 0 or 8
+H071E	EQU	START+071EH
+	ORA	A
+	JZ	ON4C
+	STA	H0A54
+	CALL	GNM
+ON4C	CALL	UMOVE
+	JMP	STRATG
+PAWN	MVI	A,6
+	STA	H0A55
+P1	CALL	CMOVE
+	JM	P2
+	LDA	H0A52
+	ORA	A
+	CNZ	JANUS
+P2	CALL	RESET
+	LXI	H,H0A55
+	DCR	M
+	MOV	A,M
+	CPI	5
+	JZ	P1
+P3	CALL	CMOVE
+	JM	NEWP
+	LDA	H0A52
+	ORA	A
+	JNZ	NEWP
+	CALL	JANUS
+	LDA	H0A4E
+	ANI	0F0H
+	CPI	20H
+	JZ	P3
+	JMP	NEWP
+SNGMV	CALL	CMOVE
+	JM	ILL1
+	CALL	JANUS
+ILL1	CALL	RESET
+	LXI	H,H0A55
+	DCR	M
+	RET
+LINE	CALL	CMOVE
+	JNC	OVL
+	LDA	H0A52
+	ORA	A
+	JZ	LINE
+	JMP	ILL
+OVL	JM	ILL
+	LDA	H0A52
+	PUSH	PSW
+	CALL	JANUS
+	POP	PSW
+	ORA	A
+	JZ	LINE
+ILL	CALL	RESET
+	LXI	H,H0A55
+	DCR	M
+	RET
+TREE	LDA	H0A52	** TREE **
+	ORA	A
+	RZ
+	LDA	H0A4E
+	LXI	H,H0A04
+	MVI	E,7
+LOOPX	CMP	M
+	JZ	FOUNX
+	DCX	H
+	DCR	E
+	RZ
+	JMP	LOOPX
+FOUNX	MVI	D,0
+	LXI	H,H0A3D
+	DAD	D
+	MOV	B,M
+	LDA	H0A54
+	MOV	E,A
+	ORA	A
+	JP	TREE1
+	MVI	D,0FFH
+TREE1	LXI	H,H0A61
+	DAD	D
+	MOV	A,B
+	CMP	M
+	JC	NOMAX
+	MOV	M,A
+NOMAX	LXI	H,H0A54
+	DCR	M
+	JMP	TREE2
+CKMATE	LDA	H0A63	** CKMATE **
+	LXI	H,H0A3D
+	CMP	M
+	JNZ	NOCHEK
+	XRA	A
+	JMP	RETV
+NOCHEK	MOV	A,B
+	LXI	H,H0A62
+	MOV	C,M
+	INR	C
+	DCR	C
+	JNZ	RETV
+	LXI	H,H0A6D
+	MOV	C,M
+	INR	C
+	DCR	C
+	JNZ	RETV
+	MVI	A,0FFH
+RETV	MVI	B,4
+	LXI	H,H0A54
+	MOV	M,B
+	LXI	H,H0A50
+	CMP	M
+	RC
+	RZ
+	MOV	M,A
+	LDA	H0A4D
+	STA	H0A4F
+	LDA	H0A4E
+	STA	H0A51
+	RET
+	ORG	START+0860H
+TREE2	MVI	A,0FBH	;S command: FF or FB
+H0861	EQU	START+0861H
+	CMP	M
+	CNZ	GENRM
+	LXI	H,H0A54
+	INR	M
+	RET
+"""
+R.append(("\tORG\tSTART+071EH\nH071E\tDS\t0\n;\n\tORG\tSTART+0861H\nH0861\tDS\t0\n", G3))
+G4 = r"""CMOVE	LDA	H0A55	** CMOVE **
+	MOV	E,A
+	MVI	D,0
+	LXI	H,H0A2C
+	DAD	D
+	LDA	H0A4E
+	ADD	M
+	STA	H0A4E
+	ANI	88H
+	JNZ	ILLEGL
+	LDA	H0A4E
+	LXI	H,H0A0C
+	MVI	C,20H
+CMLOOP	DCR	C
+	JM	CMNO
+	CMP	M
+	DCX	H
+	JNZ	CMLOOP
+	MOV	A,C
+	CPI	10H
+	JC	ILLEGL
+	MVI	A,1
+	JMP	SPX
+CMNO	XRA	A
+SPX	STA	H0A52
+	LDA	H0A54
+	ORA	A
+	JM	RETL
+	CPI	8
+	JNC	RETL
+	LDA	H0A52	** CHKCHK **
+	PUSH	PSW
+	LDA	H0A54
+	PUSH	PSW
+	MVI	A,0F9H
+	STA	H0A54
+	STA	H0A53
+	CALL	H086D
+	CALL	H05C3
+	CALL	GNM
+	CALL	RUM
+	POP	PSW
+	STA	H0A54
+	POP	PSW
+	STA	H0A52
+	LDA	H0A53
+	ORA	A
+	JM	RETL
+	MVI	A,0FFH
+	ORA	A
+	STC
+	RET
+RETL	XRA	A
+	RET
+ILLEGL	XRA	A
+	STA	H0A52
+	DCR	A
+	ORA	A
+	RET
+RESET	LDA	H0A4D	** RESET **
+	MOV	E,A
+	MVI	D,0
+	LXI	H,H09ED
+	DAD	D
+	MOV	A,M
+	STA	H0A4E
+	RET
+GENRM	CALL	H086D	** GENRM **
+	CALL	H05C3
+	CALL	GNM
+RUM	CALL	H05C3
+UMOVE	LXI	H,0	** UMOVE **
+	DAD	SP
+	SHLD	H0A57
+	LHLD	H0A59
+	SPHL
+	POP	D
+	MOV	A,D
+	STA	H0A55
+	POP	B
+	POP	H
+	MOV	M,C
+	MOV	A,L
+	SUI	0EDH
+	STA	H0A4D
+	POP	H
+	MOV	M,B
+	MOV	A,B
+	STA	H0A4E
+	LXI	H,0
+	DAD	SP
+	SHLD	H0A59
+	LHLD	H0A57
+	SPHL
+	RET
+CHKTST	XRA	A	** check, mate? **
+	STA	H0A74
+	MVI	A,0F9H
+	STA	H0A54
+	STA	H0A53
+	CALL	GNM
+	LDA	H0A53
+	ORA	A
+	JNZ	CHKT2
+	INR	A
+	STA	H0A74
+	CALL	H05C3
+	XRA	A
+	STA	H0A75
+	MVI	A,7
+	STA	H0A54
+	CALL	GNM
+	CALL	H05C3
+	LDA	H0A75
+	ORA	A
+	JNZ	CHKT2
+	DCR	A
+	STA	H0A81
+CHKT2	MVI	A,4
+	STA	H0A54
+	RET
+;
+"""
+R.append(("\tSPHL\n\tRET\n;\n\tORG\tSTART+09BFH\n", "\tSPHL\n\tRET\n;\n" + G4 + "\tORG\tSTART+09BFH\n"))
+BOOK = ("H0ACB\tDB\t0EEH,0FH,33H,43H,06H,22H,55H,04H,35H\n"
+        "\tDB\t45H,0DH,25H,52H,0EH,34H,34H,0DH,34H\n"
+        "\tDB\t36H,07H,25H,33H,00H,01H,25H,0BH,25H,99H\n")
+R.append(("H0ACB\tDS\t0\n", BOOK))
+out = src
+for old, new in R:
+    assert out.count(old) == 1, old
+    out = out.replace(old, new)
+EQUS = ";Work cells inside the 1979 data block, by address\n" + "".join(
+    f"H{a}\tEQU\tSTART+{a}H\n" for a in ("09FF","0A04","0A2C","0A3D","0A52","0A53","0A54","0A5C","0A5D",
+    "0A5E","0A5F","0A60","0A61","0A62","0A63","0A64","0A65","0A67","0A6A","0A6B","0A6D","0A6E","0A6F"))
+NOTES = {'H03D1\\tLDA': ';[8080] O command: O-O / O-O-O for the player (king+rook)', 'MVTXT\\tLXI': ";[8080] MVTXT: best move into 'MC : FF-TT' (was TEMP)", 'H047D\\tLHLD': ';[R] GO: book, then STATE C and STATE 4 passes (6502 GO)', 'MATE\\tMVI': ';[R] MATE: no move worth 0FH: resign (6502 MATE)', 'STRATG\\tMVI': ';[R] STRATGY: weighted counts (6502 STRATGY, same sums)', 'JANUS\\tLDA': ';[R] JANUS/COUNTS: what follows each move (6502 JANUS)', 'NOCNT\\tCPI': ';[R] NOCOUNT: king capture test for CHKCHK (6502)', 'ON4\\tLDA': ';[R] ON4: replies and continuation (6502 ON4)', 'GNMZ\\tMVI': ';[R] GNMZ/GNMX/GNM: all moves of one side (6502 GNM)', 'ON4B\\tMVI': ';[R] ON4 (cont.); operand 071EH set by S (KIM levels)', 'PAWN\\tMVI': ';[R] PAWN: captures, step, double step (6502 PAWN)', 'SNGMV\\tCALL': ';[R] SNGMV: one-step moves for K, N (6502 SNGMV)', 'LINE\\tCALL': ';[R] LINE: sliding moves for Q, R, B (6502 LINE)', 'TREE\\tLDA': ';[R] TREE: capture exchanges (6502 TREE)', 'CKMATE\\tLDA': ';[R] CKMATE/RETV/PUSH: value, keep best (6502 CKMATE)', 'TREE2\\tMVI': ';[R] TREE (cont.); operand 0861H set by S (KIM levels)', 'CMOVE\\tLDA': ';[R] CMOVE+CHKCHK: next square, legality (6502, J. Butterfield)', 'RESET\\tLDA': ';[R] RESET: piece back to its square (6502 RESET)', 'GENRM\\tCALL': ';[R] GENRM/RUM/UMOVE: unmake from 2nd stack (6502)', 'CHKTST\\tXRA': ';[8080] CHKTST: CHECK! and CHECKMATE - I WIN (was TEMP)'}
+for k, v in NOTES.items():
+    k = k.replace("\\t", "\t")
+    assert out.count("\n" + k) == 1, k
+    out = out.replace("\n" + k, "\n" + v + "\n" + k)
+BOOKN = ";[R] book: the published MicroChess opening (Giuoco Piano),\n;    stored forward; EE = new game (H0018 sets EE)\n"
+out = out.replace("\nH0ACB\tDB", "\n" + BOOKN + "H0ACB\tDB")
+out = HEAD + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mit.inc")).read() + out.rstrip("\n") + "\n" + EQUS
+open(sys.argv[2], "w", encoding="utf-8").write(out)
+print(len(out.encode("latin-1", "replace")), "bytes,", out.count("\n"), "lines")
