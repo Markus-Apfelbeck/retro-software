@@ -1,0 +1,2517 @@
+0000                BOARD   EQU   X'2800'
+0000                VARS    EQU   X'2880'
+0000                SIDE    EQU   X'2880'          ; byte: 0 white, 8 black (the side to move)
+0000                EPSQ    EQU   X'2881'          ; byte: en passant square or 0
+0000                CASTLE  EQU   X'2882'          ; byte: 1 WK, 2 WQ, 4 BK, 8 BQ
+0000                KSQ     EQU   X'2884'          ; bytes: KSQ+0 white king square, KSQ+8 black king square
+0000                MSP     EQU   X'2890'          ; word: move stack write pointer
+0000                UNDOP   EQU   X'2892'          ; word: undo stack pointer
+0000                NODES   EQU   X'2894'          ; word, word: perft count (high word first)
+0000                PDEPTH  EQU   X'2898'          ; byte: perft depth
+0000                CAPONLY EQU   X'2899'          ; byte: 1 = generate captures (and queening) only
+0000                EVAL    EQU   X'289A'          ; word: material + position, White's view
+0000                DTMP    EQU   X'289C'          ; word: scratch
+0000                PLY     EQU   X'289E'          ; byte: the search ply
+0000                MODE    EQU   X'289F'          ; byte: 0 perft, 1 search (host harness)
+0000                RESULT  EQU   X'28A0'          ; word: the value SEARCH returns
+0000                BESTF   EQU   X'28A2'          ; bytes: the root's best move: from, to, flags
+0000                BESTT   EQU   X'28A3'
+0000                BESTFL  EQU   X'28A4'
+0000                BESTS   EQU   X'28A6'          ; word: its value
+0000                CMASK   EQU   X'2900'          ; 120 bytes: castling rights kept when a move touches the square
+0000                MOVES   EQU   X'3100'          ; the move stack
+0000                UNDO    EQU   X'3900'          ; the undo stack, 16 bytes a ply
+0000                FRAMES  EQU   X'3A00'          ; search frames, 16 bytes a ply: 0 alpha, 2 beta, 4 best, 6 first, 8 end,
+0000                STACK   EQU   X'3FFE'          ; the call stack's first halfword
+0000                MATE    EQU   30000
+0000                INF     EQU   32000
+0000                        ORG   X'1000'
+1000  D008208C      START   JMP   GAME             ; BR MEM@ 1000 starts the game
+1004  DF01          ENTRY    LDHI  R15,R0,+2   ; the host harness's entry (perft / search)
+1006  3FFE                  DW    STACK
+1008  D201                   LDHI  R2,R0,+2
+100A  1010                  DW    PP1
+100C  D0081014              JMP   INIT
+1010                PP1
+1010  D0082366              JMP   MAIN
+1014  D901          INIT     LDHI  R9,R0,+2
+1016  2900                  DW    CMASK
+1018  8878                  EMIT  R8,120
+101A  8DFF                  EMIT  R13,X'FF'
+101C  7D90          IN1     STBI  R13,R9,+1
+101E  F800                  SUBI  R8,0
+1020  C803                   JNO   R8
+1022  F007                  JR    IN1
+1024  D901                   LDHI  R9,R0,+2
+1026  2915                  DW    CMASK+21
+1028  8DFD                  EMIT  R13,X'FD'
+102A  7D98                  STBI  R13,R9
+102C  D901                   LDHI  R9,R0,+2
+102E  2919                  DW    CMASK+25
+1030  8DFC                  EMIT  R13,X'FC'
+1032  7D98                  STBI  R13,R9
+1034  D901                   LDHI  R9,R0,+2
+1036  291C                  DW    CMASK+28
+1038  8DFE                  EMIT  R13,X'FE'
+103A  7D98                  STBI  R13,R9
+103C  D901                   LDHI  R9,R0,+2
+103E  295B                  DW    CMASK+91
+1040  8DF7                  EMIT  R13,X'F7'
+1042  7D98                  STBI  R13,R9
+1044  D901                   LDHI  R9,R0,+2
+1046  295F                  DW    CMASK+95
+1048  8DF3                  EMIT  R13,X'F3'
+104A  7D98                  STBI  R13,R9
+104C  D901                   LDHI  R9,R0,+2
+104E  2962                  DW    CMASK+98
+1050  8DFB                  EMIT  R13,X'FB'
+1052  7D98                  STBI  R13,R9
+1054  0024                   MOVE  R0,R2
+1056  EBEDF4F8080C  KNIGHTD DB    256-21,256-19,256-12,256-8,8,12,19,21
+105E  F5F7090BF6FF  KINGD   DB    256-11,256-9,9,11,256-10,256-1,1,10
+1066                        EVEN
+1066  52F5          GEN      STHI  R2,R15,-2
+1068  DC01                   LDHI  R12,R0,+2
+106A  0028                  DW    X'0028'
+106C  D901                   LDHI  R9,R0,+2
+106E  2880                  DW    SIDE
+1070  6B98                  LDBI  R11,R9           ; R11 lo = side
+1072  D901                   LDHI  R9,R0,+2
+1074  2890                  DW    MSP
+1076  DA98                  LDHI  R10,R9           ; R10 = move write pointer
+1078  8315                  EMIT  R3,21            ; from = a1
+107A  03CD                  LTH   R3,R12
+107C  6538          GLOOP   LDBI  R5,R3            ; R5 = piece on the from square
+107E  C50B                   JSB   R5
+1080  A047                  JR    GNEXTSQ
+1082  C50C                   JSN   R5
+1084  A043                  JR    GNEXTSQ
+1086  0954                  MOVE  R9,R5
+1088  09B7                  XOR   R9,R11
+108A  8D08                  EMIT  R13,X'08'
+108C  C9D6                   JNOM  R9,R13   ; not the side's piece
+108E  A039                  JR    GNEXTSQ
+1090  0954                  MOVE  R9,R5
+1092  99F8                  CLRI  R9,X'F8'         ; R9 = piece type 1-6
+1094  8D01                  EMIT  R13,1
+1096  C9D2                   JEQ   R9,R13
+1098  A003                  JR    PP2
+109A  D00811C2              JMP   GPAWN
+109E                PP2
+109E  8D02                  EMIT  R13,2
+10A0  C9D2                   JEQ   R9,R13
+10A2  A003                  JR    PP3
+10A4  D00810DE              JMP   GKNIGHT
+10A8                PP3
+10A8  8D06                  EMIT  R13,6
+10AA  C9D2                   JEQ   R9,R13
+10AC  A003                  JR    PP4
+10AE  D00810E8              JMP   GKING
+10B2                PP4
+10B2  8D03                  EMIT  R13,3
+10B4  C9D2                   JEQ   R9,R13
+10B6  A003                  JR    PP5
+10B8  D0081142              JMP   GBISHOP
+10BC                PP5
+10BC  8D04                  EMIT  R13,4
+10BE  C9D2                   JEQ   R9,R13
+10C0  A003                  JR    PP6
+10C2  D008114A              JMP   GROOK
+10C6                PP6
+10C6  D0081152              JMP   GQUEEN
+10CA  0332          GNEXTSQ MVP1  R3,R3
+10CC  8D63                  EMIT  R13,99
+10CE  C3D9                   JHE   R3,R13
+10D0  F055                  JR    GLOOP
+10D2  D901                   LDHI  R9,R0,+2
+10D4  2890                  DW    MSP
+10D6  5A98                  STHI  R10,R9
+10D8  0FF3                   MVP2  R15,R15
+10DA  D2F8                  LDHI  R2,R15
+10DC  0024                   MOVE  R0,R2
+10DE  D701          GKNIGHT  LDHI  R7,R0,+2
+10E0  1056                  DW    KNIGHTD
+10E2  8808                  EMIT  R8,8
+10E4  D00810FA              JMP   GSTEP
+10E8  D701          GKING    LDHI  R7,R0,+2
+10EA  105E                  DW    KINGD
+10EC  8808                  EMIT  R8,8
+10EE  D201                   LDHI  R2,R0,+2
+10F0  10F6                  DW    PP7
+10F2  D0081106              JMP   GSTEPS
+10F6                PP7
+10F6  D0081312              JMP   GCASTLE
+10FA  D201          GSTEP    LDHI  R2,R0,+2
+10FC  1102                  DW    PP8
+10FE  D0081106              JMP   GSTEPS
+1102                PP8
+1102  D00810CA              JMP   GNEXTSQ
+1106  52F5          GSTEPS   STHI  R2,R15,-2
+1108  6970          GST1    LDBI  R9,R7,+1         ; direction
+110A  0434                  MOVE  R4,R3
+110C  0498                  ADD   R4,R9
+110E  04CD                  LTH   R4,R12
+1110  6648                  LDBI  R6,R4            ; target
+1112  C60C                   JSN   R6
+1114  A01F                  JR    GST2
+1116  C60B                   JSB   R6
+1118  A013                  JR    GSTQ
+111A  0964                  MOVE  R9,R6
+111C  09B7                  XOR   R9,R11
+111E  8D08                  EMIT  R13,X'08'
+1120  C9DE                   JSM   R9,R13   ; own piece
+1122  A011                  JR    GST2
+1124  D201                   LDHI  R2,R0,+2
+1126  112C                  DW    PP9
+1128  D00811A8              JMP   ADDCAP
+112C                PP9
+112C  A007                  JR    GST2
+112E  D201          GSTQ     LDHI  R2,R0,+2
+1130  1136                  DW    PP10
+1132  D0081192              JMP   ADDQUIET
+1136                PP10
+1136  F800          GST2    SUBI  R8,0
+1138  C803                   JNO   R8
+113A  F033                  JR    GST1
+113C  0FF3                   MVP2  R15,R15
+113E  D2F8                  LDHI  R2,R15
+1140  0024                   MOVE  R0,R2
+1142  D701          GBISHOP  LDHI  R7,R0,+2
+1144  105E                  DW    KINGD
+1146  8804                  EMIT  R8,4
+1148  A00D                  JR    GSLIDE
+114A  D701          GROOK    LDHI  R7,R0,+2
+114C  1062                  DW    KINGD+4
+114E  8804                  EMIT  R8,4
+1150  A005                  JR    GSLIDE
+1152  D701          GQUEEN   LDHI  R7,R0,+2
+1154  105E                  DW    KINGD
+1156  8808                  EMIT  R8,8
+1158  6E70          GSLIDE  LDBI  R14,R7,+1        ; R14 = direction
+115A  0434                  MOVE  R4,R3
+115C  04E8          GSL1    ADD   R4,R14
+115E  04CD                  LTH   R4,R12
+1160  6648                  LDBI  R6,R4
+1162  C60C                   JSN   R6
+1164  A021                  JR    GSL3
+1166  C60B                   JSB   R6
+1168  A013                  JR    GSL2
+116A  0964                  MOVE  R9,R6
+116C  09B7                  XOR   R9,R11
+116E  8D08                  EMIT  R13,X'08'
+1170  C9DE                   JSM   R9,R13   ; own piece: stop
+1172  A013                  JR    GSL3
+1174  D201                   LDHI  R2,R0,+2
+1176  117C                  DW    PP11
+1178  D00811A8              JMP   ADDCAP
+117C                PP11
+117C  A009                  JR    GSL3
+117E  D201          GSL2     LDHI  R2,R0,+2
+1180  1186                  DW    PP12
+1182  D0081192              JMP   ADDQUIET
+1186                PP12
+1186  F02B                  JR    GSL1
+1188  F800          GSL3    SUBI  R8,0
+118A  C803                   JNO   R8
+118C  F035                  JR    GSLIDE
+118E  D00810CA              JMP   GNEXTSQ
+1192  D901          ADDQUIET LDHI  R9,R0,+2
+1194  2899                  DW    CAPONLY
+1196  6998                  LDBI  R9,R9
+1198  C903                   JNO   R9
+119A  A009                  JR    ADQ9
+119C  73A0                  STBI  R3,R10,+1
+119E  74A0                  STBI  R4,R10,+1
+11A0  8900                  EMIT  R9,0
+11A2  79A0                  STBI  R9,R10,+1
+11A4  79A0                  STBI  R9,R10,+1
+11A6  0024          ADQ9     MOVE  R0,R2
+11A8  73A0          ADDCAP  STBI  R3,R10,+1
+11AA  74A0                  STBI  R4,R10,+1
+11AC  8900                  EMIT  R9,0
+11AE  79A0                  STBI  R9,R10,+1
+11B0  0964                  MOVE  R9,R6            ; score: 128 + 16 x victim type + (8 - mover type)
+11B2  99F8                  CLRI  R9,X'F8'
+11B4  E09F                  ROTR  R9,4             ; x 16 (rotate right 4 of a value below 16)
+11B6  B988                  SETI  R9,X'88'
+11B8  0D54                  MOVE  R13,R5
+11BA  9DF8                  CLRI  R13,X'F8'
+11BC  09D9                  SUB   R9,R13
+11BE  79A0                  STBI  R9,R10,+1
+11C0  0024                   MOVE  R0,R2
+11C2  8E0A          GPAWN   EMIT  R14,10
+11C4  8D08                  EMIT  R13,8
+11C6  CBD2                   JEQ   R11,R13
+11C8  A001                  JR    GP1
+11CA  8EF6                  EMIT  R14,256-10
+11CC  0434          GP1     MOVE  R4,R3
+11CE  04E8                  ADD   R4,R14
+11D0  04CD                  LTH   R4,R12
+11D2  6648                  LDBI  R6,R4
+11D4  C603                   JNO   R6   ; blocked
+11D6  A049                  JR    GPCAPS
+11D8  D201                   LDHI  R2,R0,+2   ; R9 = 1 if R4 is on the last rank
+11DA  11E0                  DW    PP13
+11DC  D008129A              JMP   PROMOK
+11E0                PP13
+11E0  C90B                   JSB   R9
+11E2  A009                  JR    GP2
+11E4  D201                   LDHI  R2,R0,+2   ; queening even in CAPONLY
+11E6  11EC                  DW    PP14
+11E8  D00812D4              JMP   ADDPROMO
+11EC                PP14
+11EC  A033                  JR    GPCAPS
+11EE  D201          GP2      LDHI  R2,R0,+2
+11F0  11F6                  DW    PP15
+11F2  D0081192              JMP   ADDQUIET
+11F6                PP15
+11F6  D201                   LDHI  R2,R0,+2   ; R9 = 1 if R3 is on the start rank
+11F8  11FE                  DW    PP16
+11FA  D00812AC              JMP   STARTRK
+11FE                PP16
+11FE  C90B                   JSB   R9
+1200  A01F                  JR    GPCAPS
+1202  04E8                  ADD   R4,R14
+1204  04CD                  LTH   R4,R12
+1206  6648                  LDBI  R6,R4
+1208  C603                   JNO   R6
+120A  A015                  JR    GPCAPS
+120C  D901                   LDHI  R9,R0,+2
+120E  2899                  DW    CAPONLY
+1210  6998                  LDBI  R9,R9
+1212  C903                   JNO   R9
+1214  A00B                  JR    GPCAPS
+1216  73A0                  STBI  R3,R10,+1
+1218  74A0                  STBI  R4,R10,+1
+121A  8910                  EMIT  R9,X'10'         ; double step
+121C  79A0                  STBI  R9,R10,+1
+121E  8900                  EMIT  R9,0
+1220  79A0                  STBI  R9,R10,+1
+1222  8701          GPCAPS  EMIT  R7,1             ; the two diagonals: forward -1 and +1
+1224  D201                   LDHI  R2,R0,+2
+1226  122C                  DW    PP17
+1228  D008123A              JMP   GPC
+122C                PP17
+122C  87FF                  EMIT  R7,256-1
+122E  D201                   LDHI  R2,R0,+2
+1230  1236                  DW    PP18
+1232  D008123A              JMP   GPC
+1236                PP18
+1236  D00810CA              JMP   GNEXTSQ
+123A  52F5          GPC      STHI  R2,R15,-2
+123C  0434                  MOVE  R4,R3
+123E  04E8                  ADD   R4,R14
+1240  04CD                  LTH   R4,R12
+1242  0478                  ADD   R4,R7
+1244  04CD                  LTH   R4,R12
+1246  6648                  LDBI  R6,R4
+1248  C60C                   JSN   R6
+124A  A047                  JR    GPC9
+124C  C60B                   JSB   R6
+124E  A029                  JR    GPCEP
+1250  0964                  MOVE  R9,R6
+1252  09B7                  XOR   R9,R11
+1254  8D08                  EMIT  R13,X'08'
+1256  C9DE                   JSM   R9,R13   ; own piece
+1258  A039                  JR    GPC9
+125A  D201                   LDHI  R2,R0,+2
+125C  1262                  DW    PP19
+125E  D008129A              JMP   PROMOK
+1262                PP19
+1262  C90B                   JSB   R9
+1264  A009                  JR    GPC1
+1266  D201                   LDHI  R2,R0,+2
+1268  126E                  DW    PP20
+126A  D00812D4              JMP   ADDPROMO
+126E                PP20
+126E  A023                  JR    GPC9
+1270  D201          GPC1     LDHI  R2,R0,+2
+1272  1278                  DW    PP21
+1274  D00811A8              JMP   ADDCAP
+1278                PP21
+1278  A019                  JR    GPC9
+127A  D901          GPCEP    LDHI  R9,R0,+2
+127C  2881                  DW    EPSQ
+127E  6998                  LDBI  R9,R9
+1280  C90B                   JSB   R9
+1282  A00F                  JR    GPC9
+1284  C942                   JEQ   R9,R4
+1286  A00B                  JR    GPC9
+1288  73A0                  STBI  R3,R10,+1        ; en passant: scored as a pawn capture
+128A  74A0                  STBI  R4,R10,+1
+128C  8940                  EMIT  R9,X'40'
+128E  79A0                  STBI  R9,R10,+1
+1290  899F                  EMIT  R9,X'9F'
+1292  79A0                  STBI  R9,R10,+1
+1294  0FF3          GPC9     MVP2  R15,R15
+1296  D2F8                  LDHI  R2,R15
+1298  0024                   MOVE  R0,R2
+129A  8900          PROMOK  EMIT  R9,0
+129C  8D5A                  EMIT  R13,90
+129E  C4D0                   JLE   R4,R13
+12A0  A005                  JR    PRK1
+12A2  8D1D                  EMIT  R13,29
+12A4  C4D1                   JLO   R4,R13
+12A6  A001                  JR    PRK9
+12A8  8901          PRK1    EMIT  R9,1
+12AA  0024          PRK9     MOVE  R0,R2
+12AC  8900          STARTRK EMIT  R9,0
+12AE  8608                  EMIT  R6,8
+12B0  CB6A                   JHL   R11,R6
+12B2  A00F                  JR    STK2
+12B4  861E                  EMIT  R6,30
+12B6  C368                   JHI   R3,R6
+12B8  A017                  JR    STK9
+12BA  8627                  EMIT  R6,39
+12BC  C361                   JLO   R3,R6
+12BE  A011                  JR    STK9
+12C0  8901                  EMIT  R9,1
+12C2  0024                   MOVE  R0,R2
+12C4  8650          STK2    EMIT  R6,80
+12C6  C368                   JHI   R3,R6
+12C8  A007                  JR    STK9
+12CA  8659                  EMIT  R6,89
+12CC  C361                   JLO   R3,R6
+12CE  A001                  JR    STK9
+12D0  8901                  EMIT  R9,1
+12D2  0024          STK9     MOVE  R0,R2
+12D4  52F5          ADDPROMO STHI  R2,R15,-2
+12D6  8D05                  EMIT  R13,5
+12D8  89FF                  EMIT  R9,255
+12DA  D201                   LDHI  R2,R0,+2
+12DC  12E2                  DW    PP22
+12DE  D0081308              JMP   ADDP1
+12E2                PP22
+12E2  8D02                  EMIT  R13,2
+12E4  8900                  EMIT  R9,0
+12E6  D201                   LDHI  R2,R0,+2
+12E8  12EE                  DW    PP23
+12EA  D0081308              JMP   ADDP1
+12EE                PP23
+12EE  8D04                  EMIT  R13,4
+12F0  D201                   LDHI  R2,R0,+2
+12F2  12F8                  DW    PP24
+12F4  D0081308              JMP   ADDP1
+12F8                PP24
+12F8  8D03                  EMIT  R13,3
+12FA  D201                   LDHI  R2,R0,+2
+12FC  1302                  DW    PP25
+12FE  D0081308              JMP   ADDP1
+1302                PP25
+1302  0FF3                   MVP2  R15,R15
+1304  D2F8                  LDHI  R2,R15
+1306  0024                   MOVE  R0,R2
+1308  73A0          ADDP1   STBI  R3,R10,+1
+130A  74A0                  STBI  R4,R10,+1
+130C  7DA0                  STBI  R13,R10,+1
+130E  79A0                  STBI  R9,R10,+1
+1310  0024                   MOVE  R0,R2
+1312  D901          GCASTLE  LDHI  R9,R0,+2
+1314  2899                  DW    CAPONLY
+1316  6998                  LDBI  R9,R9
+1318  C90B                   JSB   R9
+131A  A003                  JR    PP26
+131C  D00810CA              JMP   GNEXTSQ
+1320                PP26
+1320  D901                   LDHI  R9,R0,+2
+1322  2882                  DW    CASTLE
+1324  6E98                  LDBI  R14,R9           ; R14 = rights
+1326  8919                  EMIT  R9,25            ; e1
+1328  8D08                  EMIT  R13,8
+132A  CBD2                   JEQ   R11,R13
+132C  A005                  JR    GC1
+132E  895F                  EMIT  R9,95            ; e8
+1330  E0ED                  ROTR  R14,1            ; the black rights to bits 0-1 (rotate right 2)
+1332  E0ED                  ROTR  R14,1
+1334  C39A          GC1      JHL   R3,R9
+1336  A003                  JR    PP27
+1338  D00810CA              JMP   GNEXTSQ
+133C                PP27
+133C  09E4                  MOVE  R9,R14
+133E  99FC                  CLRI  R9,X'FC'
+1340  C903                   JNO   R9   ; no right left
+1342  A003                  JR    PP28
+1344  D00810CA              JMP   GNEXTSQ
+1348                PP28
+1348  D201                   LDHI  R2,R0,+2   ; R9 = 1 if the side's king is attacked
+134A  1350                  DW    PP29
+134C  D00813E8              JMP   INCHECK
+1350                PP29
+1350  C90B                   JSB   R9
+1352  A003                  JR    PP30
+1354  D00810CA              JMP   GNEXTSQ
+1358                PP30
+1358  8901                  EMIT  R9,1
+135A  CE9E                   JSM   R14,R9   ; no king's side right
+135C  A031                  JR    GC5
+135E  0434                  MOVE  R4,R3
+1360  0442                  MVP1  R4,R4
+1362  6648                  LDBI  R6,R4
+1364  C603                   JNO   R6
+1366  A027                  JR    GC5
+1368  0442                  MVP1  R4,R4
+136A  6648                  LDBI  R6,R4
+136C  C603                   JNO   R6
+136E  A01F                  JR    GC5
+1370  0434                  MOVE  R4,R3            ; the crossed square f1/f8 not attacked
+1372  0442                  MVP1  R4,R4
+1374  D201                   LDHI  R2,R0,+2
+1376  137C                  DW    PP31
+1378  D0081408              JMP   ATTBYOPP
+137C                PP31
+137C  C903                   JNO   R9
+137E  A00F                  JR    GC5
+1380  0434                  MOVE  R4,R3
+1382  0443                  MVP2  R4,R4
+1384  73A0                  STBI  R3,R10,+1
+1386  74A0                  STBI  R4,R10,+1
+1388  8920                  EMIT  R9,X'20'
+138A  79A0                  STBI  R9,R10,+1
+138C  8900                  EMIT  R9,0
+138E  79A0                  STBI  R9,R10,+1
+1390  8902          GC5     EMIT  R9,2
+1392  CE96                   JNOM  R14,R9   ; no queen's side right
+1394  A003                  JR    PP32
+1396  D00810CA              JMP   GNEXTSQ
+139A                PP32
+139A  0434                  MOVE  R4,R3
+139C  0441                  MVM1  R4,R4
+139E  6648                  LDBI  R6,R4
+13A0  C60B                   JSB   R6
+13A2  A003                  JR    PP33
+13A4  D00810CA              JMP   GNEXTSQ
+13A8                PP33
+13A8  0441                  MVM1  R4,R4
+13AA  6648                  LDBI  R6,R4
+13AC  C60B                   JSB   R6
+13AE  A003                  JR    PP34
+13B0  D00810CA              JMP   GNEXTSQ
+13B4                PP34
+13B4  0441                  MVM1  R4,R4
+13B6  6648                  LDBI  R6,R4
+13B8  C60B                   JSB   R6
+13BA  A003                  JR    PP35
+13BC  D00810CA              JMP   GNEXTSQ
+13C0                PP35
+13C0  0434                  MOVE  R4,R3
+13C2  0441                  MVM1  R4,R4
+13C4  D201                   LDHI  R2,R0,+2
+13C6  13CC                  DW    PP36
+13C8  D0081408              JMP   ATTBYOPP
+13CC                PP36
+13CC  C90B                   JSB   R9
+13CE  A003                  JR    PP37
+13D0  D00810CA              JMP   GNEXTSQ
+13D4                PP37
+13D4  0434                  MOVE  R4,R3
+13D6  0440                  MVM2  R4,R4
+13D8  73A0                  STBI  R3,R10,+1
+13DA  74A0                  STBI  R4,R10,+1
+13DC  8920                  EMIT  R9,X'20'
+13DE  79A0                  STBI  R9,R10,+1
+13E0  8900                  EMIT  R9,0
+13E2  79A0                  STBI  R9,R10,+1
+13E4  D00810CA              JMP   GNEXTSQ
+13E8  54F5          INCHECK  STHI  R4,R15,-2
+13EA  D401                   LDHI  R4,R0,+2
+13EC  2884                  DW    KSQ
+13EE  04B8                  ADD   R4,R11
+13F0  6448                  LDBI  R4,R4
+13F2  04CD                  LTH   R4,R12
+13F4  52F5                   STHI  R2,R15,-2
+13F6  D201                   LDHI  R2,R0,+2
+13F8  13FE                  DW    PP38
+13FA  D0081408              JMP   ATTBYOPP
+13FE                PP38
+13FE  0FF3                   MVP2  R15,R15
+1400  D2F8                  LDHI  R2,R15
+1402  0FF3                   MVP2  R15,R15
+1404  D4F8                  LDHI  R4,R15
+1406  0024                   MOVE  R0,R2
+1408  52F5          ATTBYOPP STHI  R2,R15,-2
+140A  53F5                   STHI  R3,R15,-2
+140C  57F5                   STHI  R7,R15,-2
+140E  58F5                   STHI  R8,R15,-2
+1410  5EF5                   STHI  R14,R15,-2
+1412  0DB4                  MOVE  R13,R11          ; R13 = the attacker's colour bit
+1414  8608                  EMIT  R6,8
+1416  0D67                  XOR   R13,R6
+1418  D701                   LDHI  R7,R0,+2
+141A  1056                  DW    KNIGHTD
+141C  8808                  EMIT  R8,8
+141E  0ED4                  MOVE  R14,R13
+1420  BE02                  SETI  R14,2            ; an attacking knight
+1422  6970          AT1     LDBI  R9,R7,+1
+1424  0344                  MOVE  R3,R4
+1426  0398                  ADD   R3,R9
+1428  03CD                  LTH   R3,R12
+142A  6638                  LDBI  R6,R3
+142C  C6E2                   JEQ   R6,R14
+142E  A003                  JR    PP39
+1430  D00814C2              JMP   ATYES
+1434                PP39
+1434  F800                  SUBI  R8,0
+1436  C803                   JNO   R8
+1438  F017                  JR    AT1
+143A  D701                   LDHI  R7,R0,+2
+143C  105E                  DW    KINGD
+143E  8808                  EMIT  R8,8
+1440  6970          AT2     LDBI  R9,R7,+1         ; direction
+1442  0344                  MOVE  R3,R4
+1444  0398                  ADD   R3,R9
+1446  03CD                  LTH   R3,R12
+1448  6638                  LDBI  R6,R3
+144A  0ED4                  MOVE  R14,R13
+144C  BE06                  SETI  R14,6
+144E  C6E2                   JEQ   R6,R14   ; the king next to it
+1450  A003                  JR    PP40
+1452  D00814C2              JMP   ATYES
+1456                PP40
+1456  C603          AT3      JNO   R6
+1458  A007                  JR    AT4
+145A  0398                  ADD   R3,R9            ; slide over empty squares
+145C  03CD                  LTH   R3,R12
+145E  6638                  LDBI  R6,R3
+1460  F00B                  JR    AT3
+1462  0ED4          AT4     MOVE  R14,R13
+1464  BE05                  SETI  R14,5
+1466  C6E2                   JEQ   R6,R14   ; queen
+1468  A003                  JR    PP41
+146A  D00814C2              JMP   ATYES
+146E                PP41
+146E  0ED4                  MOVE  R14,R13
+1470  BE03                  SETI  R14,3            ; bishop on the first four (diagonal) directions
+1472  8904                  EMIT  R9,4
+1474  C890                   JLE   R8,R9
+1476  A003                  JR    AT5
+1478  0ED4                  MOVE  R14,R13
+147A  BE04                  SETI  R14,4
+147C  C6E2          AT5      JEQ   R6,R14
+147E  A003                  JR    PP42
+1480  D00814C2              JMP   ATYES
+1484                PP42
+1484  F800                  SUBI  R8,0
+1486  C80B                   JSB   R8
+1488  A003                  JR    PP43
+148A  D0081440              JMP   AT2
+148E                PP43
+148E  0ED4                  MOVE  R14,R13
+1490  BE01                  SETI  R14,1
+1492  89F7                  EMIT  R9,256-9
+1494  87F5                  EMIT  R7,256-11
+1496  CD0B                   JSB   R13
+1498  A003                  JR    AT6
+149A  8909                  EMIT  R9,9
+149C  870B                  EMIT  R7,11
+149E  0344          AT6     MOVE  R3,R4
+14A0  0398                  ADD   R3,R9
+14A2  03CD                  LTH   R3,R12
+14A4  6638                  LDBI  R6,R3
+14A6  C6E2                   JEQ   R6,R14
+14A8  A003                  JR    PP44
+14AA  D00814C2              JMP   ATYES
+14AE                PP44
+14AE  0344                  MOVE  R3,R4
+14B0  0378                  ADD   R3,R7
+14B2  03CD                  LTH   R3,R12
+14B4  6638                  LDBI  R6,R3
+14B6  C6E2                   JEQ   R6,R14
+14B8  A003                  JR    PP45
+14BA  D00814C2              JMP   ATYES
+14BE                PP45
+14BE  8900                  EMIT  R9,0
+14C0  A001                  JR    ATRET
+14C2  8901          ATYES   EMIT  R9,1
+14C4  0FF3          ATRET    MVP2  R15,R15
+14C6  DEF8                  LDHI  R14,R15
+14C8  0FF3                   MVP2  R15,R15
+14CA  D8F8                  LDHI  R8,R15
+14CC  0FF3                   MVP2  R15,R15
+14CE  D7F8                  LDHI  R7,R15
+14D0  0FF3                   MVP2  R15,R15
+14D2  D3F8                  LDHI  R3,R15
+14D4  0FF3                   MVP2  R15,R15
+14D6  D2F8                  LDHI  R2,R15
+14D8  0024                   MOVE  R0,R2
+14DA  52F5          MAKE     STHI  R2,R15,-2
+14DC  DC01                   LDHI  R12,R0,+2
+14DE  0028                  DW    X'0028'
+14E0  D901                   LDHI  R9,R0,+2
+14E2  2880                  DW    SIDE
+14E4  6B98                  LDBI  R11,R9
+14E6  DD01                   LDHI  R13,R0,+2
+14E8  2892                  DW    UNDOP
+14EA  DED8                  LDHI  R14,R13          ; R14 = undo record
+14EC  09A4                  MOVE  R9,R10
+14EE  6390                  LDBI  R3,R9,+1         ; from
+14F0  6490                  LDBI  R4,R9,+1         ; to
+14F2  6798                  LDBI  R7,R9            ; flags
+14F4  73E0                  STBI  R3,R14,+1
+14F6  74E0                  STBI  R4,R14,+1
+14F8  77E0                  STBI  R7,R14,+1
+14FA  03CD                  LTH   R3,R12
+14FC  04CD                  LTH   R4,R12
+14FE  6538                  LDBI  R5,R3            ; moved piece
+1500  6648                  LDBI  R6,R4            ; captured piece (0 if none)
+1502  0844                  MOVE  R8,R4            ; captured square
+1504  8940                  EMIT  R9,X'40'
+1506  C79E                   JSM   R7,R9
+1508  A013                  JR    MK1
+150A  890A                  EMIT  R9,10            ; en passant: the pawn behind the target square
+150C  CB0B                   JSB   R11
+150E  A001                  JR    MKEP
+1510  89F6                  EMIT  R9,256-10
+1512  0844          MKEP    MOVE  R8,R4
+1514  0899                  SUB   R8,R9
+1516  08CD                  LTH   R8,R12
+1518  6688                  LDBI  R6,R8
+151A  8900                  EMIT  R9,0
+151C  7988                  STBI  R9,R8
+151E  76E0          MK1     STBI  R6,R14,+1        ; captured piece
+1520  78E0                  STBI  R8,R14,+1        ; captured square
+1522  D901                   LDHI  R9,R0,+2
+1524  2881                  DW    EPSQ
+1526  6D98                  LDBI  R13,R9
+1528  7DE0                  STBI  R13,R14,+1       ; old EPSQ
+152A  8D00                  EMIT  R13,0
+152C  7D98                  STBI  R13,R9           ; EPSQ = 0
+152E  D901                   LDHI  R9,R0,+2
+1530  2882                  DW    CASTLE
+1532  6D98                  LDBI  R13,R9
+1534  7DE0                  STBI  R13,R14,+1       ; old CASTLE
+1536  75E0                  STBI  R5,R14,+1        ; moved piece
+1538  D901                   LDHI  R9,R0,+2
+153A  289A                  DW    EVAL
+153C  DD98                  LDHI  R13,R9
+153E  5DE1                  STHI  R13,R14,+2       ; old EVAL
+1540  D901                   LDHI  R9,R0,+2
+1542  2884                  DW    KSQ
+1544  09B8                  ADD   R9,R11
+1546  6D98                  LDBI  R13,R9
+1548  7DE0                  STBI  R13,R14,+1       ; old king square
+154A  AE04                  ADDI  R14,4            ; to the record's end (16 bytes)
+154C  D901                   LDHI  R9,R0,+2
+154E  2892                  DW    UNDOP
+1550  5E98                  STHI  R14,R9
+1552  0954                  MOVE  R9,R5
+1554  0D74                  MOVE  R13,R7
+1556  9DF8                  CLRI  R13,X'F8'
+1558  CD0B                   JSB   R13
+155A  A003                  JR    MK2
+155C  09D4                  MOVE  R9,R13           ; promotion: the new piece in the side's colour
+155E  09B6                  ORB   R9,R11
+1560  7948          MK2     STBI  R9,R4
+1562  8900                  EMIT  R9,0
+1564  7938                  STBI  R9,R3
+1566  D201                   LDHI  R2,R0,+2
+1568  156E                  DW    PP46
+156A  D008177C              JMP   EVALMV
+156E                PP46
+156E  0954                  MOVE  R9,R5
+1570  99F8                  CLRI  R9,X'F8'
+1572  8D06                  EMIT  R13,6
+1574  C9D2                   JEQ   R9,R13
+1576  A029                  JR    MK4
+1578  D901                   LDHI  R9,R0,+2
+157A  2884                  DW    KSQ
+157C  09B8                  ADD   R9,R11
+157E  7498                  STBI  R4,R9
+1580  8920                  EMIT  R9,X'20'
+1582  C79E                   JSM   R7,R9
+1584  A01B                  JR    MK4
+1586  0844                  MOVE  R8,R4            ; castling: rook from h (to+1) to f (to-1), or from a (to-2) to d (to+1)
+1588  0882                  MVP1  R8,R8
+158A  0944                  MOVE  R9,R4
+158C  0991                  MVM1  R9,R9
+158E  C430                   JLE   R4,R3
+1590  A007                  JR    MK3
+1592  0844                  MOVE  R8,R4
+1594  0880                  MVM2  R8,R8
+1596  0944                  MOVE  R9,R4
+1598  0992                  MVP1  R9,R9
+159A  6D88          MK3     LDBI  R13,R8
+159C  7D98                  STBI  R13,R9
+159E  8D00                  EMIT  R13,0
+15A0  7D88                  STBI  R13,R8
+15A2  8910          MK4     EMIT  R9,X'10'         ; double step: the en passant square between
+15A4  C79E                   JSM   R7,R9
+15A6  A00B                  JR    MK5
+15A8  0934                  MOVE  R9,R3
+15AA  0948                  ADD   R9,R4
+15AC  E09C                  SHFTR R9,1
+15AE  DD01                   LDHI  R13,R0,+2
+15B0  2881                  DW    EPSQ
+15B2  79D8                  STBI  R9,R13
+15B4  D901          MK5      LDHI  R9,R0,+2   ; rights: AND the masks of both squares
+15B6  2900                  DW    CMASK
+15B8  0936                  ORB   R9,R3
+15BA  6898                  LDBI  R8,R9
+15BC  D901                   LDHI  R9,R0,+2
+15BE  2900                  DW    CMASK
+15C0  0946                  ORB   R9,R4
+15C2  6698                  LDBI  R6,R9
+15C4  0865                  AND   R8,R6
+15C6  D901                   LDHI  R9,R0,+2
+15C8  2882                  DW    CASTLE
+15CA  6698                  LDBI  R6,R9
+15CC  0685                  AND   R6,R8
+15CE  7698                  STBI  R6,R9
+15D0  D901                   LDHI  R9,R0,+2   ; the other side to move
+15D2  2880                  DW    SIDE
+15D4  8D08                  EMIT  R13,8
+15D6  0BD7                  XOR   R11,R13
+15D8  7B98                  STBI  R11,R9
+15DA  0FF3                   MVP2  R15,R15
+15DC  D2F8                  LDHI  R2,R15
+15DE  0024                   MOVE  R0,R2
+15E0  DC01          UNMAKE   LDHI  R12,R0,+2
+15E2  0028                  DW    X'0028'
+15E4  DD01                   LDHI  R13,R0,+2
+15E6  2892                  DW    UNDOP
+15E8  DED8                  LDHI  R14,R13
+15EA  FE0F                  SUBI  R14,15           ; back 16 bytes
+15EC  5ED8                  STHI  R14,R13
+15EE  D901                   LDHI  R9,R0,+2
+15F0  2880                  DW    SIDE
+15F2  6B98                  LDBI  R11,R9
+15F4  8D08                  EMIT  R13,8
+15F6  0BD7                  XOR   R11,R13
+15F8  7B98                  STBI  R11,R9           ; the mover again
+15FA  63E0                  LDBI  R3,R14,+1        ; from
+15FC  64E0                  LDBI  R4,R14,+1        ; to
+15FE  67E0                  LDBI  R7,R14,+1        ; flags
+1600  03CD                  LTH   R3,R12
+1602  04CD                  LTH   R4,R12
+1604  66E0                  LDBI  R6,R14,+1        ; captured piece
+1606  68E0                  LDBI  R8,R14,+1        ; captured square
+1608  08CD                  LTH   R8,R12
+160A  69E0                  LDBI  R9,R14,+1
+160C  DD01                   LDHI  R13,R0,+2
+160E  2881                  DW    EPSQ
+1610  79D8                  STBI  R9,R13
+1612  69E0                  LDBI  R9,R14,+1
+1614  DD01                   LDHI  R13,R0,+2
+1616  2882                  DW    CASTLE
+1618  79D8                  STBI  R9,R13
+161A  65E0                  LDBI  R5,R14,+1        ; moved piece
+161C  D9E1                  LDHI  R9,R14,+2
+161E  DD01                   LDHI  R13,R0,+2
+1620  289A                  DW    EVAL
+1622  59D8                  STHI  R9,R13
+1624  69E0                  LDBI  R9,R14,+1        ; old king square
+1626  DD01                   LDHI  R13,R0,+2
+1628  2884                  DW    KSQ
+162A  0DB8                  ADD   R13,R11
+162C  79D8                  STBI  R9,R13
+162E  7538                  STBI  R5,R3            ; the piece back
+1630  8900                  EMIT  R9,0
+1632  7948                  STBI  R9,R4
+1634  7688                  STBI  R6,R8            ; the captured piece back (en passant: its own square)
+1636  8920                  EMIT  R9,X'20'         ; castling: the rook back
+1638  C79E                   JSM   R7,R9
+163A  A01B                  JR    UM9
+163C  0844                  MOVE  R8,R4
+163E  0882                  MVP1  R8,R8
+1640  0944                  MOVE  R9,R4
+1642  0991                  MVM1  R9,R9
+1644  C430                   JLE   R4,R3
+1646  A007                  JR    UM3
+1648  0844                  MOVE  R8,R4
+164A  0880                  MVM2  R8,R8
+164C  0944                  MOVE  R9,R4
+164E  0992                  MVP1  R9,R9
+1650  6D98          UM3     LDBI  R13,R9
+1652  7D88                  STBI  R13,R8
+1654  8D00                  EMIT  R13,0
+1656  7D98                  STBI  R13,R9
+1658  0024          UM9      MOVE  R0,R2
+165A  52F5          PERFT    STHI  R2,R15,-2
+165C  D901                   LDHI  R9,R0,+2
+165E  2894                  DW    NODES
+1660  8D00                  EMIT  R13,0
+1662  0DDD                  LTH   R13,R13
+1664  5D91                  STHI  R13,R9,+2
+1666  5D98                  STHI  R13,R9
+1668  D901                   LDHI  R9,R0,+2
+166A  2890                  DW    MSP
+166C  DD01                   LDHI  R13,R0,+2
+166E  3100                  DW    MOVES
+1670  5D98                  STHI  R13,R9
+1672  D901                   LDHI  R9,R0,+2
+1674  2892                  DW    UNDOP
+1676  DD01                   LDHI  R13,R0,+2
+1678  3900                  DW    UNDO
+167A  5D98                  STHI  R13,R9
+167C  D901                   LDHI  R9,R0,+2
+167E  2899                  DW    CAPONLY
+1680  8D00                  EMIT  R13,0
+1682  7D98                  STBI  R13,R9
+1684  D901                   LDHI  R9,R0,+2
+1686  2898                  DW    PDEPTH
+1688  6898                  LDBI  R8,R9
+168A  D201                   LDHI  R2,R0,+2
+168C  1692                  DW    PP47
+168E  D0081698              JMP   PF
+1692                PP47
+1692  0FF3                   MVP2  R15,R15
+1694  D2F8                  LDHI  R2,R15
+1696  0024                   MOVE  R0,R2
+1698  52F5          PF       STHI  R2,R15,-2
+169A  D901                   LDHI  R9,R0,+2
+169C  2890                  DW    MSP
+169E  DA98                  LDHI  R10,R9           ; the first move of this ply
+16A0  5AF5                   STHI  R10,R15,-2   ; kept to free the ply's moves at the end
+16A2  5AF5                   STHI  R10,R15,-2   ; the current move
+16A4  58F5                   STHI  R8,R15,-2
+16A6  D201                   LDHI  R2,R0,+2
+16A8  16AE                  DW    PP48
+16AA  D0081066              JMP   GEN
+16AE                PP48
+16AE  0FF3                   MVP2  R15,R15
+16B0  D8F8                  LDHI  R8,R15
+16B2  D901                   LDHI  R9,R0,+2
+16B4  2890                  DW    MSP
+16B6  DD98                  LDHI  R13,R9
+16B8  5DF5                   STHI  R13,R15,-2   ; the end of this ply's moves
+16BA  0FF3          PF1      MVP2  R15,R15
+16BC  DDF8                  LDHI  R13,R15
+16BE  0FF3                   MVP2  R15,R15
+16C0  DAF8                  LDHI  R10,R15
+16C2  5AF5                   STHI  R10,R15,-2
+16C4  5DF5                   STHI  R13,R15,-2
+16C6  CAD2                   JEQ   R10,R13
+16C8  A00B                  JR    PF2
+16CA  09A4                  MOVE  R9,R10           ; compare the high bytes too
+16CC  099C                  HTL   R9,R9
+16CE  06D4                  MOVE  R6,R13
+16D0  066C                  HTL   R6,R6
+16D2  C96A                   JHL   R9,R6
+16D4  A071                  JR    PF9
+16D6  58F5          PF2      STHI  R8,R15,-2
+16D8  D201                   LDHI  R2,R0,+2
+16DA  16E0                  DW    PP49
+16DC  D00814DA              JMP   MAKE
+16E0                PP49
+16E0  D901                   LDHI  R9,R0,+2   ; legal if the mover's king is not attacked: R11 = mover
+16E2  2880                  DW    SIDE
+16E4  6B98                  LDBI  R11,R9
+16E6  8D08                  EMIT  R13,8
+16E8  0BD7                  XOR   R11,R13
+16EA  D201                   LDHI  R2,R0,+2
+16EC  16F2                  DW    PP50
+16EE  D00813E8              JMP   INCHECK
+16F2                PP50
+16F2  C903                   JNO   R9
+16F4  A033                  JR    PF5
+16F6  0FF3                   MVP2  R15,R15
+16F8  D8F8                  LDHI  R8,R15
+16FA  58F5                   STHI  R8,R15,-2
+16FC  F800                  SUBI  R8,0
+16FE  C803                   JNO   R8
+1700  A01F                  JR    PF4
+1702  D901                   LDHI  R9,R0,+2   ; count
+1704  2896                  DW    NODES+2
+1706  DD98                  LDHI  R13,R9
+1708  0DD2                  MVP1  R13,R13
+170A  5D98                  STHI  R13,R9
+170C  CD03                   JNO   R13
+170E  A019                  JR    PF5
+1710  06DC                  HTL   R6,R13
+1712  C603                   JNO   R6
+1714  A013                  JR    PF5
+1716  D901                   LDHI  R9,R0,+2
+1718  2894                  DW    NODES
+171A  DD98                  LDHI  R13,R9
+171C  0DD2                  MVP1  R13,R13
+171E  5D98                  STHI  R13,R9
+1720  A007                  JR    PF5
+1722  D201          PF4      LDHI  R2,R0,+2
+1724  172A                  DW    PP51
+1726  D0081698              JMP   PF
+172A                PP51
+172A  D201          PF5      LDHI  R2,R0,+2
+172C  1732                  DW    PP52
+172E  D00815E0              JMP   UNMAKE
+1732                PP52
+1732  0FF3                   MVP2  R15,R15
+1734  D8F8                  LDHI  R8,R15
+1736  0FF3                   MVP2  R15,R15   ; next move
+1738  DDF8                  LDHI  R13,R15
+173A  0FF3                   MVP2  R15,R15
+173C  DAF8                  LDHI  R10,R15
+173E  AA03                  ADDI  R10,3
+1740  5AF5                   STHI  R10,R15,-2
+1742  5DF5                   STHI  R13,R15,-2
+1744  D00816BA              JMP   PF1
+1748  0FF3          PF9      MVP2  R15,R15
+174A  DDF8                  LDHI  R13,R15
+174C  0FF3                   MVP2  R15,R15
+174E  DAF8                  LDHI  R10,R15
+1750  0FF3                   MVP2  R15,R15   ; the first move
+1752  DAF8                  LDHI  R10,R15
+1754  D901                   LDHI  R9,R0,+2   ; free this ply's moves
+1756  2890                  DW    MSP
+1758  5A98                  STHI  R10,R9
+175A  0FF3                   MVP2  R15,R15
+175C  D2F8                  LDHI  R2,R15
+175E  0024                   MOVE  R0,R2
+1760  0E94          PSTVAL  MOVE  R14,R9
+1762  9EF7                  CLRI  R14,X'F7'        ; the colour bit
+1764  CE0B                   JSB   R14
+1766  A005                  JR    PV1
+1768  8E77                  EMIT  R14,119          ; black reads the turned board
+176A  0ED9                  SUB   R14,R13
+176C  0DE4                  MOVE  R13,R14
+176E  0DD8          PV1     ADD   R13,R13          ; 2 x square
+1770  99F8                  CLRI  R9,X'F8'
+1772  8E2A                  EMIT  R14,X'2A'
+1774  0E98                  ADD   R14,R9           ; the table's page
+1776  0DED                  LTH   R13,R14
+1778  D9D8                  LDHI  R9,R13
+177A  0024                   MOVE  R0,R2
+177C  52F5          EVALMV   STHI  R2,R15,-2
+177E  57F5                   STHI  R7,R15,-2
+1780  6948                  LDBI  R9,R4            ; the piece now standing on the to square (a promotion's new piece)
+1782  0D44                  MOVE  R13,R4
+1784  D201                   LDHI  R2,R0,+2
+1786  178C                  DW    PP53
+1788  D0081760              JMP   PSTVAL
+178C                PP53
+178C  0794                  MOVE  R7,R9            ; R7 = its new value
+178E  0954                  MOVE  R9,R5
+1790  0D34                  MOVE  R13,R3
+1792  D201                   LDHI  R2,R0,+2
+1794  179A                  DW    PP54
+1796  D0081760              JMP   PSTVAL
+179A                PP54
+179A  0799                  SUB   R7,R9            ; R7 -= the old value (16 bits)
+179C  0D9C                  HTL   R13,R9
+179E  0E7C                  HTL   R14,R7
+17A0  0ED9                  SUB   R14,R13
+17A2  07ED                  LTH   R7,R14
+17A4  C60B                   JSB   R6
+17A6  A015                  JR    EV1
+17A8  0964                  MOVE  R9,R6            ; + the captured piece's value
+17AA  0D84                  MOVE  R13,R8
+17AC  D201                   LDHI  R2,R0,+2
+17AE  17B4                  DW    PP55
+17B0  D0081760              JMP   PSTVAL
+17B4                PP55
+17B4  0798                  ADD   R7,R9
+17B6  0D9C                  HTL   R13,R9
+17B8  0E7C                  HTL   R14,R7
+17BA  0ED8                  ADD   R14,R13
+17BC  07ED                  LTH   R7,R14
+17BE  DD01          EV1      LDHI  R13,R0,+2
+17C0  289A                  DW    EVAL
+17C2  D9D8                  LDHI  R9,R13
+17C4  CB03                   JNO   R11
+17C6  A00B                  JR    EV2
+17C8  0978                  ADD   R9,R7            ; White moved: EVAL += D
+17CA  0D7C                  HTL   R13,R7
+17CC  0E9C                  HTL   R14,R9
+17CE  0ED8                  ADD   R14,R13
+17D0  09ED                  LTH   R9,R14
+17D2  A009                  JR    EV3
+17D4  0979          EV2     SUB   R9,R7            ; Black moved: EVAL -= D
+17D6  0D7C                  HTL   R13,R7
+17D8  0E9C                  HTL   R14,R9
+17DA  0ED9                  SUB   R14,R13
+17DC  09ED                  LTH   R9,R14
+17DE  DD01          EV3      LDHI  R13,R0,+2
+17E0  289A                  DW    EVAL
+17E2  59D8                  STHI  R9,R13
+17E4  0FF3                   MVP2  R15,R15
+17E6  D7F8                  LDHI  R7,R15
+17E8  0FF3                   MVP2  R15,R15
+17EA  D2F8                  LDHI  R2,R15
+17EC  0024                   MOVE  R0,R2
+17EE  52F5          EVALALL  STHI  R2,R15,-2
+17F0  DC01                   LDHI  R12,R0,+2
+17F2  0028                  DW    X'0028'
+17F4  8700                  EMIT  R7,0
+17F6  077D                  LTH   R7,R7            ; R7 = 0: the sum
+17F8  8315                  EMIT  R3,21
+17FA  03CD                  LTH   R3,R12
+17FC  6938          EA1     LDBI  R9,R3
+17FE  C90B                   JSB   R9
+1800  A02B                  JR    EA3
+1802  C90C                   JSN   R9
+1804  A027                  JR    EA3
+1806  0594                  MOVE  R5,R9
+1808  0D34                  MOVE  R13,R3
+180A  D201                   LDHI  R2,R0,+2
+180C  1812                  DW    PP56
+180E  D0081760              JMP   PSTVAL
+1812                PP56
+1812  8D08                  EMIT  R13,8
+1814  C5D6                   JNOM  R5,R13
+1816  A00B                  JR    EA2
+1818  0798                  ADD   R7,R9
+181A  0D9C                  HTL   R13,R9
+181C  0E7C                  HTL   R14,R7
+181E  0ED8                  ADD   R14,R13
+1820  07ED                  LTH   R7,R14
+1822  A009                  JR    EA3
+1824  0799          EA2     SUB   R7,R9
+1826  0D9C                  HTL   R13,R9
+1828  0E7C                  HTL   R14,R7
+182A  0ED9                  SUB   R14,R13
+182C  07ED                  LTH   R7,R14
+182E  0332          EA3     MVP1  R3,R3
+1830  8D63                  EMIT  R13,99
+1832  C3D9                   JHE   R3,R13
+1834  F039                  JR    EA1
+1836  DD01                   LDHI  R13,R0,+2
+1838  289A                  DW    EVAL
+183A  57D8                  STHI  R7,R13
+183C  0FF3                   MVP2  R15,R15
+183E  D2F8                  LDHI  R2,R15
+1840  0024                   MOVE  R0,R2
+1842  DD01          SCORE    LDHI  R13,R0,+2
+1844  289A                  DW    EVAL
+1846  D9D8                  LDHI  R9,R13
+1848  DD01                   LDHI  R13,R0,+2
+184A  2880                  DW    SIDE
+184C  6DD8                  LDBI  R13,R13
+184E  CD0B                   JSB   R13
+1850  A00B                  JR    SC9
+1852  8EFF          NEG9    EMIT  R14,X'FF'        ; R9 = -R9
+1854  09E7                  XOR   R9,R14
+1856  0D9C                  HTL   R13,R9
+1858  0DE7                  XOR   R13,R14
+185A  09DD                  LTH   R9,R13
+185C  0992                  MVP1  R9,R9
+185E  0024          SC9      MOVE  R0,R2
+1860  56F5          CMPGT    STHI  R6,R15,-2
+1862  57F5                   STHI  R7,R15,-2
+1864  069C                  HTL   R6,R9
+1866  8D80                  EMIT  R13,X'80'
+1868  06D7                  XOR   R6,R13
+186A  07EC                  HTL   R7,R14
+186C  07D7                  XOR   R7,R13
+186E  8D00                  EMIT  R13,0
+1870  C670                   JLE   R6,R7
+1872  A007                  JR    CG1
+1874  C679                   JHE   R6,R7
+1876  A005                  JR    CG9
+1878  C9E8                   JHI   R9,R14
+187A  A001                  JR    CG9
+187C  8D01          CG1     EMIT  R13,1
+187E  0FF3          CG9      MVP2  R15,R15
+1880  D7F8                  LDHI  R7,R15
+1882  0FF3                   MVP2  R15,R15
+1884  D6F8                  LDHI  R6,R15
+1886  0024                   MOVE  R0,R2
+1888  D901          GETFP    LDHI  R9,R0,+2
+188A  289E                  DW    PLY
+188C  6998                  LDBI  R9,R9
+188E  E09F                  ROTR  R9,4             ; x 16 (ply < 16)
+1890  DD01                   LDHI  R13,R0,+2
+1892  3A00                  DW    FRAMES
+1894  0D96                  ORB   R13,R9
+1896  0024                   MOVE  R0,R2
+1898  52F5          SEARCH   STHI  R2,R15,-2
+189A  D201                   LDHI  R2,R0,+2
+189C  18A2                  DW    PP57
+189E  D0081888              JMP   GETFP
+18A2                PP57
+18A2  03D4                  MOVE  R3,R13           ; R3 = frame
+18A4  8900                  EMIT  R9,0
+18A6  0434                  MOVE  R4,R3
+18A8  A40D                  ADDI  R4,13            ; +14
+18AA  7948                  STBI  R9,R4            ; quiescence flag = 0
+18AC  0434                  MOVE  R4,R3
+18AE  A40B                  ADDI  R4,11            ; +12 depth
+18B0  6948                  LDBI  R9,R4
+18B2  D601                   LDHI  R6,R0,+2   ; count the node
+18B4  2896                  DW    NODES+2
+18B6  D768                  LDHI  R7,R6
+18B8  0772                  MVP1  R7,R7
+18BA  5768                  STHI  R7,R6
+18BC  C90B                   JSB   R9
+18BE  A003                  JR    PP58
+18C0  D0081926              JMP   SFULL
+18C4                PP58
+18C4  8901                  EMIT  R9,1
+18C6  0434                  MOVE  R4,R3
+18C8  A40D                  ADDI  R4,13
+18CA  7948                  STBI  R9,R4            ; quiescence flag = 1
+18CC  D201                   LDHI  R2,R0,+2
+18CE  18D4                  DW    PP59
+18D0  D0081842              JMP   SCORE
+18D4                PP59
+18D4  0434                  MOVE  R4,R3
+18D6  A403                  ADDI  R4,3             ; +4 best = stand pat
+18D8  5948                  STHI  R9,R4
+18DA  D601                   LDHI  R6,R0,+2   ; deep enough: the stand pat value
+18DC  289E                  DW    PLY
+18DE  6668                  LDBI  R6,R6
+18E0  870E                  EMIT  R7,14
+18E2  C679                   JHE   R6,R7
+18E4  A003                  JR    PP60
+18E6  D0081B46              JMP   SRET
+18EA                PP60
+18EA  0434                  MOVE  R4,R3
+18EC  0443                  MVP2  R4,R4            ; +2 beta
+18EE  DE48                  LDHI  R14,R4
+18F0  D201                   LDHI  R2,R0,+2   ; stand pat > beta - 1 ... (>= beta): cut
+18F2  18F8                  DW    PP61
+18F4  D0081860              JMP   CMPGT
+18F8                PP61
+18F8  CD0B                   JSB   R13
+18FA  A003                  JR    PP62
+18FC  D0081B46              JMP   SRET
+1900                PP62
+1900  DD48                  LDHI  R13,R4           ; equal to beta also cuts
+1902  C9D2                   JEQ   R9,R13
+1904  A00B                  JR    SQ1
+1906  069C                  HTL   R6,R9
+1908  07DC                  HTL   R7,R13
+190A  C672                   JEQ   R6,R7
+190C  A003                  JR    PP63
+190E  D0081B46              JMP   SRET
+1912                PP63
+1912  DE38          SQ1     LDHI  R14,R3           ; alpha
+1914  D201                   LDHI  R2,R0,+2
+1916  191C                  DW    PP64
+1918  D0081860              JMP   CMPGT
+191C                PP64
+191C  CD0B                   JSB   R13
+191E  A001                  JR    SQ2
+1920  5938                  STHI  R9,R3            ; alpha = stand pat
+1922  8901          SQ2     EMIT  R9,1
+1924  A00B                  JR    SGEN
+1926  D901          SFULL    LDHI  R9,R0,+2   ; best = -infinity
+1928  8300                  DW    -INF
+192A  0434                  MOVE  R4,R3
+192C  A403                  ADDI  R4,3
+192E  5948                  STHI  R9,R4
+1930  8900                  EMIT  R9,0
+1932  D601          SGEN     LDHI  R6,R0,+2
+1934  2899                  DW    CAPONLY
+1936  7968                  STBI  R9,R6
+1938  8900                  EMIT  R9,0
+193A  0434                  MOVE  R4,R3
+193C  A40C                  ADDI  R4,12            ; +13 legal = 0
+193E  7948                  STBI  R9,R4
+1940  D601                   LDHI  R6,R0,+2
+1942  2890                  DW    MSP
+1944  DA68                  LDHI  R10,R6
+1946  0434                  MOVE  R4,R3
+1948  A405                  ADDI  R4,5             ; +6 first
+194A  5A41                  STHI  R10,R4,+2        ; and +8 ...
+194C  5A41                  STHI  R10,R4,+2        ; ... (overwritten below) and +10 current
+194E  5A48                  STHI  R10,R4
+1950  53F5                   STHI  R3,R15,-2
+1952  D201                   LDHI  R2,R0,+2
+1954  195A                  DW    PP65
+1956  D0081066              JMP   GEN
+195A                PP65
+195A  0FF3                   MVP2  R15,R15
+195C  D3F8                  LDHI  R3,R15
+195E  D601                   LDHI  R6,R0,+2
+1960  2890                  DW    MSP
+1962  DA68                  LDHI  R10,R6
+1964  0434                  MOVE  R4,R3
+1966  A407                  ADDI  R4,7             ; +8 end
+1968  5A48                  STHI  R10,R4
+196A  D201          SLOOP    LDHI  R2,R0,+2
+196C  1972                  DW    PP66
+196E  D0081888              JMP   GETFP
+1972                PP66
+1972  03D4                  MOVE  R3,R13
+1974  0434                  MOVE  R4,R3
+1976  A409                  ADDI  R4,9             ; +10 current
+1978  DA48                  LDHI  R10,R4
+197A  0434                  MOVE  R4,R3
+197C  A407                  ADDI  R4,7             ; +8 end
+197E  D748                  LDHI  R7,R4
+1980  CA72                   JEQ   R10,R7
+1982  A00B                  JR    SL1
+1984  06AC                  HTL   R6,R10
+1986  097C                  HTL   R9,R7
+1988  C692                   JEQ   R6,R9
+198A  A003                  JR    PP67
+198C  D0081AF0              JMP   SDONE
+1990                PP67
+1990  D201          SL1      LDHI  R2,R0,+2   ; the best-scored remaining move to the current place
+1992  1998                  DW    PP68
+1994  D0081B60              JMP   PICK
+1998                PP68
+1998  D201                   LDHI  R2,R0,+2
+199A  19A0                  DW    PP69
+199C  D00814DA              JMP   MAKE
+19A0                PP69
+19A0  D901                   LDHI  R9,R0,+2
+19A2  2880                  DW    SIDE
+19A4  6B98                  LDBI  R11,R9
+19A6  8D08                  EMIT  R13,8
+19A8  0BD7                  XOR   R11,R13          ; the mover
+19AA  D201                   LDHI  R2,R0,+2
+19AC  19B2                  DW    PP70
+19AE  D00813E8              JMP   INCHECK
+19B2                PP70
+19B2  C90B                   JSB   R9
+19B4  A003                  JR    PP71
+19B6  D0081AC2              JMP   SILLEG
+19BA                PP71
+19BA  D201                   LDHI  R2,R0,+2
+19BC  19C2                  DW    PP72
+19BE  D0081888              JMP   GETFP
+19C2                PP72
+19C2  03D4                  MOVE  R3,R13
+19C4  0434                  MOVE  R4,R3
+19C6  A40C                  ADDI  R4,12            ; legal + 1
+19C8  6948                  LDBI  R9,R4
+19CA  0992                  MVP1  R9,R9
+19CC  7948                  STBI  R9,R4
+19CE  0434                  MOVE  R4,R3
+19D0  A40B                  ADDI  R4,11
+19D2  6848                  LDBI  R8,R4            ; depth
+19D4  C80B                   JSB   R8
+19D6  A001                  JR    SC1
+19D8  F800                  SUBI  R8,0
+19DA  0534          SC1     MOVE  R5,R3
+19DC  A50F                  ADDI  R5,15            ; the child frame
+19DE  0454                  MOVE  R4,R5
+19E0  A40B                  ADDI  R4,11
+19E2  7848                  STBI  R8,R4
+19E4  0434                  MOVE  R4,R3
+19E6  0443                  MVP2  R4,R4
+19E8  D948                  LDHI  R9,R4            ; beta
+19EA  D201                   LDHI  R2,R0,+2
+19EC  19F2                  DW    PP73
+19EE  D0081852              JMP   NEG9
+19F2                PP73
+19F2  5958                  STHI  R9,R5            ; child alpha
+19F4  D938                  LDHI  R9,R3            ; alpha
+19F6  D201                   LDHI  R2,R0,+2
+19F8  19FE                  DW    PP74
+19FA  D0081852              JMP   NEG9
+19FE                PP74
+19FE  0454                  MOVE  R4,R5
+1A00  0443                  MVP2  R4,R4
+1A02  5948                  STHI  R9,R4            ; child beta
+1A04  D901                   LDHI  R9,R0,+2
+1A06  289E                  DW    PLY
+1A08  6D98                  LDBI  R13,R9
+1A0A  0DD2                  MVP1  R13,R13
+1A0C  7D98                  STBI  R13,R9
+1A0E  D201                   LDHI  R2,R0,+2
+1A10  1A16                  DW    PP75
+1A12  D0081898              JMP   SEARCH
+1A16                PP75
+1A16  D901                   LDHI  R9,R0,+2
+1A18  289E                  DW    PLY
+1A1A  6D98                  LDBI  R13,R9
+1A1C  0DD1                  MVM1  R13,R13
+1A1E  7D98                  STBI  R13,R9
+1A20  D201                   LDHI  R2,R0,+2
+1A22  1A28                  DW    PP76
+1A24  D0081888              JMP   GETFP
+1A28                PP76
+1A28  03D4                  MOVE  R3,R13
+1A2A  0434                  MOVE  R4,R3
+1A2C  A409                  ADDI  R4,9
+1A2E  DA48                  LDHI  R10,R4           ; the move just searched
+1A30  D201                   LDHI  R2,R0,+2
+1A32  1A38                  DW    PP77
+1A34  D00815E0              JMP   UNMAKE
+1A38                PP77
+1A38  D901                   LDHI  R9,R0,+2
+1A3A  28A0                  DW    RESULT
+1A3C  D998                  LDHI  R9,R9
+1A3E  D201                   LDHI  R2,R0,+2   ; v = -child
+1A40  1A46                  DW    PP78
+1A42  D0081852              JMP   NEG9
+1A46                PP78
+1A46  0594                  MOVE  R5,R9
+1A48  D201                   LDHI  R2,R0,+2   ; (GETFP uses R9)
+1A4A  1A50                  DW    PP79
+1A4C  D0081888              JMP   GETFP
+1A50                PP79
+1A50  03D4                  MOVE  R3,R13
+1A52  0954                  MOVE  R9,R5
+1A54  0434                  MOVE  R4,R3
+1A56  A403                  ADDI  R4,3
+1A58  DE48                  LDHI  R14,R4           ; best
+1A5A  D201                   LDHI  R2,R0,+2
+1A5C  1A62                  DW    PP80
+1A5E  D0081860              JMP   CMPGT
+1A62                PP80
+1A62  CD0B                   JSB   R13
+1A64  A021                  JR    SN2
+1A66  5948                  STHI  R9,R4            ; best = v
+1A68  D601                   LDHI  R6,R0,+2
+1A6A  289E                  DW    PLY
+1A6C  6668                  LDBI  R6,R6
+1A6E  C603                   JNO   R6
+1A70  A015                  JR    SN2
+1A72  0434                  MOVE  R4,R3            ; at the root: the best move
+1A74  A409                  ADDI  R4,9
+1A76  D648                  LDHI  R6,R4
+1A78  6760                  LDBI  R7,R6,+1
+1A7A  DD01                   LDHI  R13,R0,+2
+1A7C  28A2                  DW    BESTF
+1A7E  77D0                  STBI  R7,R13,+1
+1A80  6760                  LDBI  R7,R6,+1
+1A82  77D0                  STBI  R7,R13,+1
+1A84  6768                  LDBI  R7,R6
+1A86  77D8                  STBI  R7,R13
+1A88  DE38          SN2     LDHI  R14,R3           ; alpha
+1A8A  D201                   LDHI  R2,R0,+2
+1A8C  1A92                  DW    PP81
+1A8E  D0081860              JMP   CMPGT
+1A92                PP81
+1A92  CD0B                   JSB   R13
+1A94  A043                  JR    SNEXT
+1A96  5938                  STHI  R9,R3            ; alpha = v
+1A98  0434                  MOVE  R4,R3
+1A9A  0443                  MVP2  R4,R4
+1A9C  DE48                  LDHI  R14,R4           ; beta
+1A9E  D201                   LDHI  R2,R0,+2
+1AA0  1AA6                  DW    PP82
+1AA2  D0081860              JMP   CMPGT
+1AA6                PP82
+1AA6  CD0B                   JSB   R13   ; v > beta: cut
+1AA8  A003                  JR    PP83
+1AAA  D0081AF0              JMP   SDONE
+1AAE                PP83
+1AAE  DD48                  LDHI  R13,R4
+1AB0  C9D2                   JEQ   R9,R13   ; v = beta: cut too
+1AB2  A025                  JR    SNEXT
+1AB4  069C                  HTL   R6,R9
+1AB6  07DC                  HTL   R7,R13
+1AB8  C672                   JEQ   R6,R7
+1ABA  A003                  JR    PP84
+1ABC  D0081AF0              JMP   SDONE
+1AC0                PP84
+1AC0  A017                  JR    SNEXT
+1AC2  D201          SILLEG   LDHI  R2,R0,+2
+1AC4  1ACA                  DW    PP85
+1AC6  D0081888              JMP   GETFP
+1ACA                PP85
+1ACA  03D4                  MOVE  R3,R13
+1ACC  0434                  MOVE  R4,R3
+1ACE  A409                  ADDI  R4,9
+1AD0  DA48                  LDHI  R10,R4
+1AD2  D201                   LDHI  R2,R0,+2
+1AD4  1ADA                  DW    PP86
+1AD6  D00815E0              JMP   UNMAKE
+1ADA                PP86
+1ADA  D201          SNEXT    LDHI  R2,R0,+2
+1ADC  1AE2                  DW    PP87
+1ADE  D0081888              JMP   GETFP
+1AE2                PP87
+1AE2  04D4                  MOVE  R4,R13
+1AE4  A409                  ADDI  R4,9
+1AE6  DA48                  LDHI  R10,R4
+1AE8  AA03                  ADDI  R10,3            ; the next move
+1AEA  5A48                  STHI  R10,R4
+1AEC  D008196A              JMP   SLOOP
+1AF0  D201          SDONE    LDHI  R2,R0,+2
+1AF2  1AF8                  DW    PP88
+1AF4  D0081888              JMP   GETFP
+1AF8                PP88
+1AF8  03D4                  MOVE  R3,R13
+1AFA  0434                  MOVE  R4,R3
+1AFC  A40D                  ADDI  R4,13
+1AFE  6948                  LDBI  R9,R4
+1B00  C903                   JNO   R9   ; quiescence: no mate test
+1B02  A035                  JR    SD2
+1B04  0434                  MOVE  R4,R3
+1B06  A40C                  ADDI  R4,12
+1B08  6948                  LDBI  R9,R4
+1B0A  C903                   JNO   R9   ; a legal move was found
+1B0C  A02B                  JR    SD2
+1B0E  D901                   LDHI  R9,R0,+2   ; no legal move: mate or stalemate
+1B10  2880                  DW    SIDE
+1B12  6B98                  LDBI  R11,R9
+1B14  DC01                   LDHI  R12,R0,+2
+1B16  0028                  DW    X'0028'
+1B18  D201                   LDHI  R2,R0,+2
+1B1A  1B20                  DW    PP89
+1B1C  D00813E8              JMP   INCHECK
+1B20                PP89
+1B20  8D00                  EMIT  R13,0
+1B22  0DDD                  LTH   R13,R13          ; stalemate: 0
+1B24  C90B                   JSB   R9
+1B26  A00B                  JR    SD1
+1B28  DD01                   LDHI  R13,R0,+2   ; mated: -MATE + ply
+1B2A  8AD0                  DW    -MATE
+1B2C  D901                   LDHI  R9,R0,+2
+1B2E  289E                  DW    PLY
+1B30  6998                  LDBI  R9,R9
+1B32  0D98                  ADD   R13,R9
+1B34  0434          SD1     MOVE  R4,R3
+1B36  A403                  ADDI  R4,3
+1B38  5D48                  STHI  R13,R4
+1B3A  0434          SD2     MOVE  R4,R3            ; free the moves
+1B3C  A405                  ADDI  R4,5
+1B3E  DA48                  LDHI  R10,R4
+1B40  D901                   LDHI  R9,R0,+2
+1B42  2890                  DW    MSP
+1B44  5A98                  STHI  R10,R9
+1B46  D201          SRET     LDHI  R2,R0,+2
+1B48  1B4E                  DW    PP90
+1B4A  D0081888              JMP   GETFP
+1B4E                PP90
+1B4E  04D4                  MOVE  R4,R13
+1B50  A403                  ADDI  R4,3
+1B52  D948                  LDHI  R9,R4
+1B54  DD01                   LDHI  R13,R0,+2
+1B56  28A0                  DW    RESULT
+1B58  59D8                  STHI  R9,R13
+1B5A  0FF3                   MVP2  R15,R15
+1B5C  D2F8                  LDHI  R2,R15
+1B5E  0024                   MOVE  R0,R2
+1B60  52F5          PICK     STHI  R2,R15,-2
+1B62  04A4                  MOVE  R4,R10           ; best so far
+1B64  05A4                  MOVE  R5,R10
+1B66  A502                  ADDI  R5,2             ; +3 its score
+1B68  6658                  LDBI  R6,R5            ; best score
+1B6A  03A4                  MOVE  R3,R10
+1B6C  D201                   LDHI  R2,R0,+2
+1B6E  1B74                  DW    PP91
+1B70  D0081888              JMP   GETFP
+1B74                PP91
+1B74  AD07                  ADDI  R13,7
+1B76  D7D8                  LDHI  R7,R13           ; end
+1B78  A303          PK1     ADDI  R3,3             ; next candidate
+1B7A  C372                   JEQ   R3,R7
+1B7C  A007                  JR    PK2
+1B7E  083C                  HTL   R8,R3
+1B80  097C                  HTL   R9,R7
+1B82  C89A                   JHL   R8,R9
+1B84  A00F                  JR    PK5
+1B86  0534          PK2     MOVE  R5,R3
+1B88  A502                  ADDI  R5,2
+1B8A  6858                  LDBI  R8,R5
+1B8C  C868                   JHI   R8,R6
+1B8E  F017                  JR    PK1
+1B90  0684                  MOVE  R6,R8
+1B92  0434                  MOVE  R4,R3
+1B94  F01D                  JR    PK1
+1B96  C4A2          PK5      JEQ   R4,R10   ; the best is the current one: nothing to do
+1B98  A005                  JR    PK6
+1B9A  0FF3                   MVP2  R15,R15
+1B9C  D2F8                  LDHI  R2,R15
+1B9E  0024                   MOVE  R0,R2
+1BA0  D848          PK6     LDHI  R8,R4            ; swap the 4 bytes
+1BA2  D9A8                  LDHI  R9,R10
+1BA4  58A8                  STHI  R8,R10
+1BA6  5948                  STHI  R9,R4
+1BA8  0443                  MVP2  R4,R4
+1BAA  05A4                  MOVE  R5,R10
+1BAC  0553                  MVP2  R5,R5
+1BAE  D848                  LDHI  R8,R4
+1BB0  D958                  LDHI  R9,R5
+1BB2  5858                  STHI  R8,R5
+1BB4  5948                  STHI  R9,R4
+1BB6  0FF3                   MVP2  R15,R15
+1BB8  D2F8                  LDHI  R2,R15
+1BBA  0024                   MOVE  R0,R2
+1BBC  52F5          SEARCHROOT STHI  R2,R15,-2
+1BBE  D901                   LDHI  R9,R0,+2
+1BC0  2894                  DW    NODES
+1BC2  8D00                  EMIT  R13,0
+1BC4  0DDD                  LTH   R13,R13
+1BC6  5D91                  STHI  R13,R9,+2
+1BC8  5D98                  STHI  R13,R9
+1BCA  D901                   LDHI  R9,R0,+2
+1BCC  28A2                  DW    BESTF
+1BCE  5D98                  STHI  R13,R9
+1BD0  D901                   LDHI  R9,R0,+2
+1BD2  289E                  DW    PLY
+1BD4  7D98                  STBI  R13,R9
+1BD6  D901                   LDHI  R9,R0,+2
+1BD8  2890                  DW    MSP
+1BDA  DD01                   LDHI  R13,R0,+2
+1BDC  3100                  DW    MOVES
+1BDE  5D98                  STHI  R13,R9
+1BE0  D901                   LDHI  R9,R0,+2
+1BE2  2892                  DW    UNDOP
+1BE4  DD01                   LDHI  R13,R0,+2
+1BE6  3900                  DW    UNDO
+1BE8  5D98                  STHI  R13,R9
+1BEA  D201                   LDHI  R2,R0,+2
+1BEC  1BF2                  DW    PP92
+1BEE  D00817EE              JMP   EVALALL
+1BF2                PP92
+1BF2  D301          SRT2     LDHI  R3,R0,+2
+1BF4  3A00                  DW    FRAMES
+1BF6  D901                   LDHI  R9,R0,+2
+1BF8  8300                  DW    -INF
+1BFA  5938                  STHI  R9,R3            ; alpha
+1BFC  D901                   LDHI  R9,R0,+2
+1BFE  7D00                  DW    INF
+1C00  0434                  MOVE  R4,R3
+1C02  0443                  MVP2  R4,R4
+1C04  5948                  STHI  R9,R4            ; beta
+1C06  D901                   LDHI  R9,R0,+2
+1C08  2898                  DW    PDEPTH
+1C0A  6998                  LDBI  R9,R9
+1C0C  0434                  MOVE  R4,R3
+1C0E  A40B                  ADDI  R4,11
+1C10  7948                  STBI  R9,R4
+1C12  D201                   LDHI  R2,R0,+2
+1C14  1C1A                  DW    PP93
+1C16  D0081898              JMP   SEARCH
+1C1A                PP93
+1C1A  D901                   LDHI  R9,R0,+2
+1C1C  28A0                  DW    RESULT
+1C1E  D998                  LDHI  R9,R9
+1C20  DD01                   LDHI  R13,R0,+2
+1C22  28A6                  DW    BESTS
+1C24  59D8                  STHI  R9,R13
+1C26  0FF3                   MVP2  R15,R15
+1C28  D2F8                  LDHI  R2,R15
+1C2A  0024                   MOVE  R0,R2
+1C2C                SCREEN  EQU   X'0200'
+1C2C                KEYST   EQU   X'00A4'
+1C2C                KEYC    EQU   X'00A1'
+1C2C                LEVEL   EQU   X'28A8'          ; byte: search depth 1-5
+1C2C                CSIDE   EQU   X'28A9'          ; byte: the side the 5100 plays (0, 8, or X'FF' none)
+1C2C                INBUF   EQU   X'28B0'          ; 8 bytes: the typed move
+1C2C                INLEN   EQU   X'28B8'          ; byte
+1C2C  6960          PUTS    LDBI  R9,R6,+1
+1C2E  C90C                   JSN   R9
+1C30  A003                  JR    PU9
+1C32  7950                  STBI  R9,R5,+1
+1C34  F009                  JR    PUTS
+1C36  0024          PU9      MOVE  R0,R2
+1C38  D501          ROWADR   LDHI  R5,R0,+2
+1C3A  0200                  DW    SCREEN
+1C3C  0D94                  MOVE  R13,R9           ; row x 64 = (row x 4) x 16
+1C3E  0DD8                  ADD   R13,R13
+1C40  0DD8                  ADD   R13,R13
+1C42  E0DF                  ROTR  R13,4            ; x 16 within the byte: the low nibble goes up, the high nibble down
+1C44  0ED4                  MOVE  R14,R13
+1C46  9D0F                  CLRI  R13,X'0F'        ; (row x 64) low byte
+1C48  9EF0                  CLRI  R14,X'F0'        ; (row x 64) high byte
+1C4A  05D8                  ADD   R5,R13
+1C4C  0D5C                  HTL   R13,R5
+1C4E  0DE8                  ADD   R13,R14
+1C50  05DD                  LTH   R5,R13
+1C52  0024                   MOVE  R0,R2
+1C54  52F5          CLRROW   STHI  R2,R15,-2
+1C56  D201                   LDHI  R2,R0,+2
+1C58  1C5E                  DW    PP94
+1C5A  D0081C38              JMP   ROWADR
+1C5E                PP94
+1C5E  8D00                  EMIT  R13,0
+1C60  DE01                   LDHI  R14,R0,+2
+1C62  0600                  DW    X'0600'
+1C64  7D50          CR1     STBI  R13,R5,+1
+1C66  C5E2                   JEQ   R5,R14
+1C68  F005                  JR    CR1
+1C6A  085C                  HTL   R8,R5
+1C6C  09EC                  HTL   R9,R14
+1C6E  C892                   JEQ   R8,R9
+1C70  F00D                  JR    CR1
+1C72  0FF3                   MVP2  R15,R15
+1C74  D2F8                  LDHI  R2,R15
+1C76  0024                   MOVE  R0,R2
+1C78  52F5          SHOWB    STHI  R2,R15,-2
+1C7A  8900                  EMIT  R9,0
+1C7C  D201                   LDHI  R2,R0,+2
+1C7E  1C84                  DW    PP95
+1C80  D0081C54              JMP   CLRROW
+1C84                PP95
+1C84  835B                  EMIT  R3,91            ; a8
+1C86  DC01                   LDHI  R12,R0,+2
+1C88  0028                  DW    X'0028'
+1C8A  03CD                  LTH   R3,R12
+1C8C  8700                  EMIT  R7,0             ; row
+1C8E  0974          SB1     MOVE  R9,R7
+1C90  D201                   LDHI  R2,R0,+2
+1C92  1C98                  DW    PP96
+1C94  D0081C38              JMP   ROWADR
+1C98                PP96
+1C98  8908                  EMIT  R9,8             ; the rank digit: 8 - row
+1C9A  0979                  SUB   R9,R7            ; rank = 8 - row
+1C9C  A91A                  ADDI  R9,X'1A'         ; + X'1B' - 0 ... display code of the digit
+1C9E  7950                  STBI  R9,R5,+1
+1CA0  8900                  EMIT  R9,0
+1CA2  7950                  STBI  R9,R5,+1
+1CA4  8808                  EMIT  R8,8
+1CA6  6930          SB2     LDBI  R9,R3,+1         ; the piece
+1CA8  8D00                  EMIT  R13,0
+1CAA  7D50                  STBI  R13,R5,+1        ; a blank
+1CAC  C90B                   JSB   R9
+1CAE  A019                  JR    SB4
+1CB0  0E94                  MOVE  R14,R9
+1CB2  9EF7                  CLRI  R14,X'F7'
+1CB4  8D00                  EMIT  R13,0
+1CB6  CE0B                   JSB   R14
+1CB8  A001                  JR    SB3
+1CBA  8D3C                  EMIT  R13,X'3C'        ; '*' marks Black
+1CBC  7D50          SB3     STBI  R13,R5,+1
+1CBE  99F8                  CLRI  R9,X'F8'
+1CC0  DE01                   LDHI  R14,R0,+2
+1CC2  1D13                  DW    PCODES-1
+1CC4  0E98                  ADD   R14,R9
+1CC6  6DE8                  LDBI  R13,R14
+1CC8  A005                  JR    SB5
+1CCA  8D00          SB4     EMIT  R13,0
+1CCC  7D50                  STBI  R13,R5,+1
+1CCE  8D2C                  EMIT  R13,X'2C'        ; '.' for an empty square
+1CD0  7D50          SB5     STBI  R13,R5,+1
+1CD2  F800                  SUBI  R8,0
+1CD4  C803                   JNO   R8
+1CD6  F031                  JR    SB2
+1CD8  F311                  SUBI  R3,17            ; back 8, down a rank: -18 ... (+1 x 8 = 8 forward, then -18)
+1CDA  0772                  MVP1  R7,R7
+1CDC  8D08                  EMIT  R13,8
+1CDE  C7D2                   JEQ   R7,R13
+1CE0  F053                  JR    SB1
+1CE2  8908                  EMIT  R9,8
+1CE4  D201                   LDHI  R2,R0,+2
+1CE6  1CEC                  DW    PP97
+1CE8  D0081C38              JMP   ROWADR
+1CEC                PP97
+1CEC  D601                   LDHI  R6,R0,+2
+1CEE  1D1A                  DW    FILESTX
+1CF0  D201                   LDHI  R2,R0,+2
+1CF2  1CF8                  DW    PP98
+1CF4  D0081C2C              JMP   PUTS
+1CF8                PP98
+1CF8  8909                  EMIT  R9,9
+1CFA  D201                   LDHI  R2,R0,+2
+1CFC  1D02                  DW    PP99
+1CFE  D0081C38              JMP   ROWADR
+1D02                PP99
+1D02  D601                   LDHI  R6,R0,+2
+1D04  1D35                  DW    DIGITSTX
+1D06  D201                   LDHI  R2,R0,+2
+1D08  1D0E                  DW    PP100
+1D0A  D0081C2C              JMP   PUTS
+1D0E                PP100
+1D0E  0FF3                   MVP2  R15,R15
+1D10  D2F8                  LDHI  R2,R15
+1D12  0024                   MOVE  R0,R2
+1D14  100E0212110B  PCODES  DB    X'10',X'0E',X'02',X'12',X'11',X'0B'   ; P N B R Q K
+1D1A  000000000100  FILESTX DB    0,0,0,0,X'01',0,0,X'02',0,0,X'03',0,0,X'04',0,0,X'05',0,0,X'06',0,0,X'07',0,0,X'08',X'FF'
+1D35  000000001C00  DIGITSTX DB   0,0,0,0,X'1C',0,0,X'1D',0,0,X'1E',0,0,X'1F',0,0,X'20',0,0,X'21',0,0,X'22',0,0,X'23',X'FF'
+1D50                        EVEN
+1D50  52F5          MSG      STHI  R2,R15,-2
+1D52  890B                  EMIT  R9,11
+1D54  D201                   LDHI  R2,R0,+2
+1D56  1D5C                  DW    PP101
+1D58  D0081C54              JMP   CLRROW
+1D5C                PP101
+1D5C  890B                  EMIT  R9,11
+1D5E  D201                   LDHI  R2,R0,+2
+1D60  1D66                  DW    PP102
+1D62  D0081C38              JMP   ROWADR
+1D66                PP102
+1D66  D201                   LDHI  R2,R0,+2
+1D68  1D6E                  DW    PP103
+1D6A  D0081C2C              JMP   PUTS
+1D6E                PP103
+1D6E  0FF3                   MVP2  R15,R15
+1D70  D2F8                  LDHI  R2,R15
+1D72  0024                   MOVE  R0,R2
+1D74  52F5          MSG2     STHI  R2,R15,-2
+1D76  890C                  EMIT  R9,12
+1D78  D201                   LDHI  R2,R0,+2
+1D7A  1D80                  DW    PP104
+1D7C  D0081C38              JMP   ROWADR
+1D80                PP104
+1D80  D201                   LDHI  R2,R0,+2
+1D82  1D88                  DW    PP105
+1D84  D0081C2C              JMP   PUTS
+1D88                PP105
+1D88  0FF3                   MVP2  R15,R15
+1D8A  D2F8                  LDHI  R2,R15
+1D8C  0024                   MOVE  R0,R2
+1D8E  DD01          GETKEY   LDHI  R13,R0,+2
+1D90  00A1                  DW    KEYC
+1D92  89FF                  EMIT  R9,X'FF'
+1D94  79D8                  STBI  R9,R13
+1D96  69D8          GK1     LDBI  R9,R13
+1D98  C90C                   JSN   R9
+1D9A  F005                  JR    GK1
+1D9C  0024                   MOVE  R0,R2
+1D9E  52F5          READMV   STHI  R2,R15,-2
+1DA0  890E                  EMIT  R9,14
+1DA2  D201                   LDHI  R2,R0,+2
+1DA4  1DAA                  DW    PP106
+1DA6  D0081C54              JMP   CLRROW
+1DAA                PP106
+1DAA  890E                  EMIT  R9,14
+1DAC  D201                   LDHI  R2,R0,+2
+1DAE  1DB4                  DW    PP107
+1DB0  D0081C38              JMP   ROWADR
+1DB4                PP107
+1DB4  D601                   LDHI  R6,R0,+2
+1DB6  1DF4                  DW    PROMPT
+1DB8  D201                   LDHI  R2,R0,+2
+1DBA  1DC0                  DW    PP108
+1DBC  D0081C2C              JMP   PUTS
+1DC0                PP108
+1DC0  D301                   LDHI  R3,R0,+2
+1DC2  28B0                  DW    INBUF
+1DC4  8700                  EMIT  R7,0
+1DC6  55F5          RM1      STHI  R5,R15,-2
+1DC8  D201                   LDHI  R2,R0,+2
+1DCA  1DD0                  DW    PP109
+1DCC  D0081D8E              JMP   GETKEY
+1DD0                PP109
+1DD0  0FF3                   MVP2  R15,R15
+1DD2  D5F8                  LDHI  R5,R15
+1DD4  8DE3                  EMIT  R13,X'E3'
+1DD6  C9DA                   JHL   R9,R13
+1DD8  A00D                  JR    RM9
+1DDA  8D06                  EMIT  R13,6
+1DDC  C7D1                   JLO   R7,R13   ; full: ignore
+1DDE  F019                  JR    RM1
+1DE0  7930                  STBI  R9,R3,+1
+1DE2  7950                  STBI  R9,R5,+1         ; echo
+1DE4  0772                  MVP1  R7,R7
+1DE6  F021                  JR    RM1
+1DE8  DD01          RM9      LDHI  R13,R0,+2
+1DEA  28B8                  DW    INLEN
+1DEC  77D8                  STBI  R7,R13
+1DEE  0FF3                   MVP2  R15,R15
+1DF0  D2F8                  LDHI  R2,R15
+1DF2  0024                   MOVE  R0,R2
+1DF4  190F1512000D  PROMPT  DB    X'19',X'0F',X'15',X'12',0,X'0D',X'0F',X'16',X'05',X'4C',0,X'FF'  ; YOUR MOVE=
+1E00                        EVEN
+1E00  6D30          SQIN    LDBI  R13,R3,+1        ; the file
+1E02  8E1C                  EMIT  R14,X'1C'
+1E04  CDE9                   JHE   R13,R14   ; a letter (A-H = 1-8)
+1E06  A001                  JR    SQ1L
+1E08  FD1A                  SUBI  R13,X'1A'        ; a digit '1'-'8' (X'1C'-X'23') -> 1-8: - X'1B'
+1E0A  CD0B          SQ1L     JSB   R13
+1E0C  A01F                  JR    SQBAD
+1E0E  8E09                  EMIT  R14,9
+1E10  CDE1                   JLO   R13,R14
+1E12  A019                  JR    SQBAD
+1E14  6E30                  LDBI  R14,R3,+1        ; the rank digit
+1E16  FE1B                  SUBI  R14,X'1B'        ; X'1C' -> 0 ... - X'1C'
+1E18  8908                  EMIT  R9,8
+1E1A  CE91                   JLO   R14,R9
+1E1C  A00F                  JR    SQBAD
+1E1E  8914                  EMIT  R9,20            ; square = 21 + file - 1 + 10 x rank = 20 + file + 10 x rank
+1E20  09D8                  ADD   R9,R13
+1E22  CE0B          SQ2L     JSB   R14
+1E24  A005                  JR    SQ3L
+1E26  A909                  ADDI  R9,9             ; + 10
+1E28  FE00                  SUBI  R14,0
+1E2A  F009                  JR    SQ2L
+1E2C  0024          SQ3L     MOVE  R0,R2
+1E2E  8900          SQBAD   EMIT  R9,0
+1E30  0024                   MOVE  R0,R2
+1E32  0D94          SQOUT   MOVE  R13,R9
+1E34  8E00                  EMIT  R14,0            ; rank counter
+1E36  891E          SO1     EMIT  R9,30
+1E38  CD99                   JHE   R13,R9
+1E3A  A005                  JR    SO2
+1E3C  FD09                  SUBI  R13,9            ; - 10
+1E3E  0EE2                  MVP1  R14,R14
+1E40  F00B                  JR    SO1
+1E42  FD13          SO2     SUBI  R13,X'13'        ; file letter: square 21-28 -> 1-8: - 20
+1E44  7D50                  STBI  R13,R5,+1
+1E46  AE1B                  ADDI  R14,X'1B'        ; rank digit: + X'1C'
+1E48  7E50                  STBI  R14,R5,+1
+1E4A  0024                   MOVE  R0,R2
+1E4C  52F5          LEGALS   STHI  R2,R15,-2
+1E4E  D901                   LDHI  R9,R0,+2
+1E50  2890                  DW    MSP
+1E52  DA98                  LDHI  R10,R9
+1E54  5AF5                   STHI  R10,R15,-2   ; the first (to free the list)
+1E56  5AF5                   STHI  R10,R15,-2   ; the current
+1E58  D901                   LDHI  R9,R0,+2
+1E5A  2899                  DW    CAPONLY
+1E5C  8D00                  EMIT  R13,0
+1E5E  7D98                  STBI  R13,R9
+1E60  D201                   LDHI  R2,R0,+2
+1E62  1E68                  DW    PP110
+1E64  D0081066              JMP   GEN
+1E68                PP110
+1E68  D901                   LDHI  R9,R0,+2
+1E6A  2890                  DW    MSP
+1E6C  DD98                  LDHI  R13,R9
+1E6E  5DF5                   STHI  R13,R15,-2
+1E70  8700                  EMIT  R7,0
+1E72  0FF3          LG1      MVP2  R15,R15
+1E74  DDF8                  LDHI  R13,R15
+1E76  0FF3                   MVP2  R15,R15
+1E78  DAF8                  LDHI  R10,R15
+1E7A  CAD2                   JEQ   R10,R13
+1E7C  A007                  JR    LG2
+1E7E  06AC                  HTL   R6,R10
+1E80  09DC                  HTL   R9,R13
+1E82  C69A                   JHL   R6,R9
+1E84  A047                  JR    LG9
+1E86  5AF5          LG2      STHI  R10,R15,-2
+1E88  5DF5                   STHI  R13,R15,-2
+1E8A  57F5                   STHI  R7,R15,-2
+1E8C  D201                   LDHI  R2,R0,+2
+1E8E  1E94                  DW    PP111
+1E90  D00814DA              JMP   MAKE
+1E94                PP111
+1E94  D901                   LDHI  R9,R0,+2
+1E96  2880                  DW    SIDE
+1E98  6B98                  LDBI  R11,R9
+1E9A  8D08                  EMIT  R13,8
+1E9C  0BD7                  XOR   R11,R13
+1E9E  D201                   LDHI  R2,R0,+2
+1EA0  1EA6                  DW    PP112
+1EA2  D00813E8              JMP   INCHECK
+1EA6                PP112
+1EA6  0FF3                   MVP2  R15,R15
+1EA8  D7F8                  LDHI  R7,R15
+1EAA  C903                   JNO   R9
+1EAC  A001                  JR    LG3
+1EAE  0772                  MVP1  R7,R7
+1EB0  57F5          LG3      STHI  R7,R15,-2
+1EB2  D201                   LDHI  R2,R0,+2
+1EB4  1EBA                  DW    PP113
+1EB6  D00815E0              JMP   UNMAKE
+1EBA                PP113
+1EBA  0FF3                   MVP2  R15,R15
+1EBC  D7F8                  LDHI  R7,R15
+1EBE  0FF3                   MVP2  R15,R15
+1EC0  DDF8                  LDHI  R13,R15
+1EC2  0FF3                   MVP2  R15,R15
+1EC4  DAF8                  LDHI  R10,R15
+1EC6  AA03                  ADDI  R10,3
+1EC8  5AF5                   STHI  R10,R15,-2
+1ECA  5DF5                   STHI  R13,R15,-2
+1ECC  F05B                  JR    LG1
+1ECE  0FF3          LG9      MVP2  R15,R15   ; the first: free the list
+1ED0  DAF8                  LDHI  R10,R15
+1ED2  D901                   LDHI  R9,R0,+2
+1ED4  2890                  DW    MSP
+1ED6  5A98                  STHI  R10,R9
+1ED8  0FF3                   MVP2  R15,R15
+1EDA  D2F8                  LDHI  R2,R15
+1EDC  0024                   MOVE  R0,R2
+1EDE  52F5          FINDMV   STHI  R2,R15,-2
+1EE0  53F5                   STHI  R3,R15,-2
+1EE2  54F5                   STHI  R4,R15,-2
+1EE4  58F5                   STHI  R8,R15,-2
+1EE6  D901                   LDHI  R9,R0,+2
+1EE8  2890                  DW    MSP
+1EEA  DA98                  LDHI  R10,R9
+1EEC  5AF5                   STHI  R10,R15,-2
+1EEE  D901                   LDHI  R9,R0,+2
+1EF0  2899                  DW    CAPONLY
+1EF2  8D00                  EMIT  R13,0
+1EF4  7D98                  STBI  R13,R9
+1EF6  D201                   LDHI  R2,R0,+2
+1EF8  1EFE                  DW    PP114
+1EFA  D0081066              JMP   GEN
+1EFE                PP114
+1EFE  0FF3                   MVP2  R15,R15   ; the first
+1F00  DAF8                  LDHI  R10,R15
+1F02  0FF3                   MVP2  R15,R15
+1F04  D8F8                  LDHI  R8,R15
+1F06  0FF3                   MVP2  R15,R15
+1F08  D4F8                  LDHI  R4,R15
+1F0A  0FF3                   MVP2  R15,R15
+1F0C  D3F8                  LDHI  R3,R15
+1F0E  D901                   LDHI  R9,R0,+2
+1F10  2890                  DW    MSP
+1F12  D798                  LDHI  R7,R9            ; the end
+1F14  CA72          FM1      JEQ   R10,R7
+1F16  A007                  JR    FM2
+1F18  06AC                  HTL   R6,R10
+1F1A  097C                  HTL   R9,R7
+1F1C  C69A                   JHL   R6,R9
+1F1E  A02B                  JR    FM8
+1F20  06A4          FM2     MOVE  R6,R10
+1F22  6960                  LDBI  R9,R6,+1
+1F24  C932                   JEQ   R9,R3
+1F26  A019                  JR    FM5
+1F28  6960                  LDBI  R9,R6,+1
+1F2A  C942                   JEQ   R9,R4
+1F2C  A013                  JR    FM5
+1F2E  6968                  LDBI  R9,R6            ; promotion: the piece must match (Q if none given)
+1F30  99F8                  CLRI  R9,X'F8'
+1F32  C90B                   JSB   R9
+1F34  A00F                  JR    FM7
+1F36  0D84                  MOVE  R13,R8
+1F38  CD03                   JNO   R13
+1F3A  A001                  JR    FM3
+1F3C  8D05                  EMIT  R13,5
+1F3E  C9DA          FM3      JHL   R9,R13
+1F40  A003                  JR    FM7
+1F42  AA03          FM5     ADDI  R10,3
+1F44  F031                  JR    FM1
+1F46  0FF3          FM7      MVP2  R15,R15
+1F48  D2F8                  LDHI  R2,R15
+1F4A  0024                   MOVE  R0,R2
+1F4C  8A00          FM8     EMIT  R10,0
+1F4E  0AAD                  LTH   R10,R10
+1F50  0FF3                   MVP2  R15,R15
+1F52  D2F8                  LDHI  R2,R15
+1F54  0024                   MOVE  R0,R2
+1F56  52F5          NEWGAME  STHI  R2,R15,-2
+1F58  D901                   LDHI  R9,R0,+2
+1F5A  2800                  DW    BOARD
+1F5C  8878                  EMIT  R8,120
+1F5E  8DFF                  EMIT  R13,X'FF'
+1F60  7D90          NG1     STBI  R13,R9,+1
+1F62  F800                  SUBI  R8,0
+1F64  C803                   JNO   R8
+1F66  F007                  JR    NG1
+1F68  D901                   LDHI  R9,R0,+2
+1F6A  2815                  DW    BOARD+21
+1F6C  D601                   LDHI  R6,R0,+2
+1F6E  1FF4                  DW    BACKRANK
+1F70  D201                   LDHI  R2,R0,+2
+1F72  1F78                  DW    PP115
+1F74  D0081FE6              JMP   NGROW
+1F78                PP115
+1F78  D901                   LDHI  R9,R0,+2
+1F7A  281F                  DW    BOARD+31
+1F7C  D601                   LDHI  R6,R0,+2
+1F7E  1FFC                  DW    PAWNS
+1F80  D201                   LDHI  R2,R0,+2
+1F82  1F88                  DW    PP116
+1F84  D0081FE6              JMP   NGROW
+1F88                PP116
+1F88  8704                  EMIT  R7,4
+1F8A  0694          NG2     MOVE  R6,R9
+1F8C  A901                  ADDI  R9,1             ; next rank (+2: the two off-board squares)
+1F8E  D601                   LDHI  R6,R0,+2
+1F90  2004                  DW    EMPTY8
+1F92  57F5                   STHI  R7,R15,-2
+1F94  D201                   LDHI  R2,R0,+2
+1F96  1F9C                  DW    PP117
+1F98  D0081FE6              JMP   NGROW
+1F9C                PP117
+1F9C  0FF3                   MVP2  R15,R15
+1F9E  D7F8                  LDHI  R7,R15
+1FA0  F700                  SUBI  R7,0
+1FA2  C703                   JNO   R7
+1FA4  F01B                  JR    NG2
+1FA6  A901                  ADDI  R9,1
+1FA8  D601                   LDHI  R6,R0,+2
+1FAA  200C                  DW    BPAWNS
+1FAC  D201                   LDHI  R2,R0,+2
+1FAE  1FB4                  DW    PP118
+1FB0  D0081FE6              JMP   NGROW
+1FB4                PP118
+1FB4  A901                  ADDI  R9,1
+1FB6  D601                   LDHI  R6,R0,+2
+1FB8  2014                  DW    BBACK
+1FBA  D201                   LDHI  R2,R0,+2
+1FBC  1FC2                  DW    PP119
+1FBE  D0081FE6              JMP   NGROW
+1FC2                PP119
+1FC2  D901                   LDHI  R9,R0,+2
+1FC4  2880                  DW    SIDE
+1FC6  8D00                  EMIT  R13,0
+1FC8  7D90                  STBI  R13,R9,+1        ; SIDE = 0
+1FCA  7D90                  STBI  R13,R9,+1        ; EPSQ = 0
+1FCC  8D0F                  EMIT  R13,15
+1FCE  7D98                  STBI  R13,R9           ; CASTLE = all
+1FD0  D901                   LDHI  R9,R0,+2
+1FD2  2884                  DW    KSQ
+1FD4  8D19                  EMIT  R13,25
+1FD6  7D98                  STBI  R13,R9
+1FD8  D901                   LDHI  R9,R0,+2
+1FDA  288C                  DW    KSQ+8
+1FDC  8D5F                  EMIT  R13,95
+1FDE  7D98                  STBI  R13,R9
+1FE0  0FF3                   MVP2  R15,R15
+1FE2  D2F8                  LDHI  R2,R15
+1FE4  0024                   MOVE  R0,R2
+1FE6  8708          NGROW   EMIT  R7,8             ; 8 bytes from R6 to R9 (R9 moves on 8)
+1FE8  6D60          NR1     LDBI  R13,R6,+1
+1FEA  7D90                  STBI  R13,R9,+1
+1FEC  F700                  SUBI  R7,0
+1FEE  C703                   JNO   R7
+1FF0  F009                  JR    NR1
+1FF2  0024                   MOVE  R0,R2
+1FF4  040203050603  BACKRANK DB   4,2,3,5,6,3,2,4
+1FFC  010101010101  PAWNS   DB    1,1,1,1,1,1,1,1
+2004  000000000000  EMPTY8  DB    0,0,0,0,0,0,0,0
+200C  090909090909  BPAWNS  DB    9,9,9,9,9,9,9,9
+2014  0C0A0B0D0E0B  BBACK   DB    12,10,11,13,14,11,10,12
+201C                        EVEN
+201C  030805131300  TTITLE  DB    X'03',X'08',X'05',X'13',X'13',0,X'20',X'1C',X'1B',X'1B',0,X'10',X'01',X'0C',X'0D',X'FF'  ; CHESS 5100 PALM
+202C  090C0C050701  TILLEG  DB    X'09',X'0C',X'0C',X'05',X'07',X'01',X'0C',0,X'0D',X'0F',X'16',X'05',X'FF'                 ; ILLEGAL MOVE
+2039  1408090E0B09  TTHINK  DB    X'14',X'08',X'09',X'0E',X'0B',X'09',X'0E',X'07',X'FF'                                      ; THINKING
+2042  09000D0F1605  TIMOVE  DB    X'09',0,X'0D',X'0F',X'16',X'05',0,X'FF'                                                   ; I MOVE
+204A  030805030B0D  TMATE   DB    X'03',X'08',X'05',X'03',X'0B',X'0D',X'01',X'14',X'05',X'FF'                                ; CHECKMATE
+2054  1314010C050D  TSTALE  DB    X'13',X'14',X'01',X'0C',X'05',X'0D',X'01',X'14',X'05',X'FF'                                ; STALEMATE
+205E  030805030BFF  TCHECK  DB    X'03',X'08',X'05',X'03',X'0B',X'FF'                                                        ; CHECK
+2064  051D051F000F  THELP   DB    X'05',X'1D',X'05',X'1F',0,X'0F',X'12',0,X'20',X'1D',X'20',X'1F',X'52',X'10',X'0C',X'01',X'19',0
+2076  1B52070F001C          DB    X'1B',X'52',X'07',X'0F',0,X'1C',X'52',X'20',X'52',X'0C',X'05',X'16',X'05',X'0C',0
+2085  0E520E0517FF          DB    X'0E',X'52',X'0E',X'05',X'17',X'FF'          ; E2E4 OR 5254-PLAY 0-GO 1-5-LEVEL N-NEW
+208B  00                    EVEN
+208C  DF01          GAME     LDHI  R15,R0,+2
+208E  3FFE                  DW    STACK
+2090  D901                   LDHI  R9,R0,+2   ; BASIC's keyboard state: the ROS routine leaves each key in X'00A1'
+2092  00A4                  DW    KEYST
+2094  DD01                   LDHI  R13,R0,+2
+2096  1004                  DW    X'1004'
+2098  5D98                  STHI  R13,R9
+209A  D201                   LDHI  R2,R0,+2
+209C  20A2                  DW    PP120
+209E  D0081014              JMP   INIT
+20A2                PP120
+20A2  D901                   LDHI  R9,R0,+2
+20A4  28A8                  DW    LEVEL
+20A6  8D03                  EMIT  R13,3
+20A8  7D98                  STBI  R13,R9
+20AA  D901                   LDHI  R9,R0,+2
+20AC  28A9                  DW    CSIDE
+20AE  8D08                  EMIT  R13,8
+20B0  7D98                  STBI  R13,R9
+20B2  D201          GNEW     LDHI  R2,R0,+2
+20B4  20BA                  DW    PP121
+20B6  D0081F56              JMP   NEWGAME
+20BA                PP121
+20BA  D901                   LDHI  R9,R0,+2
+20BC  2890                  DW    MSP
+20BE  DD01                   LDHI  R13,R0,+2
+20C0  3100                  DW    MOVES
+20C2  5D98                  STHI  R13,R9
+20C4  D901                   LDHI  R9,R0,+2
+20C6  2892                  DW    UNDOP
+20C8  DD01                   LDHI  R13,R0,+2
+20CA  3900                  DW    UNDO
+20CC  5D98                  STHI  R13,R9
+20CE  D201                   LDHI  R2,R0,+2
+20D0  20D6                  DW    PP122
+20D2  D00817EE              JMP   EVALALL
+20D6                PP122
+20D6  D201                   LDHI  R2,R0,+2
+20D8  20DE                  DW    PP123
+20DA  D0081C78              JMP   SHOWB
+20DE                PP123
+20DE  D601                   LDHI  R6,R0,+2
+20E0  201C                  DW    TTITLE
+20E2  D201                   LDHI  R2,R0,+2
+20E4  20EA                  DW    PP124
+20E6  D0081D50              JMP   MSG
+20EA                PP124
+20EA  890D                  EMIT  R9,13
+20EC  D201                   LDHI  R2,R0,+2
+20EE  20F4                  DW    PP125
+20F0  D0081C38              JMP   ROWADR
+20F4                PP125
+20F4  D601                   LDHI  R6,R0,+2
+20F6  2064                  DW    THELP
+20F8  D201                   LDHI  R2,R0,+2
+20FA  2100                  DW    PP126
+20FC  D0081C2C              JMP   PUTS
+2100                PP126
+2100  D201          GTURN    LDHI  R2,R0,+2   ; mate or stalemate?
+2102  2108                  DW    PP127
+2104  D0081E4C              JMP   LEGALS
+2108                PP127
+2108  C703                   JNO   R7
+210A  A031                  JR    GT1
+210C  D901                   LDHI  R9,R0,+2
+210E  2880                  DW    SIDE
+2110  6B98                  LDBI  R11,R9
+2112  DC01                   LDHI  R12,R0,+2
+2114  0028                  DW    X'0028'
+2116  D201                   LDHI  R2,R0,+2
+2118  211E                  DW    PP128
+211A  D00813E8              JMP   INCHECK
+211E                PP128
+211E  D601                   LDHI  R6,R0,+2
+2120  2054                  DW    TSTALE
+2122  C90B                   JSB   R9
+2124  A003                  JR    GT0
+2126  D601                   LDHI  R6,R0,+2
+2128  204A                  DW    TMATE
+212A  D201          GT0      LDHI  R2,R0,+2
+212C  2132                  DW    PP129
+212E  D0081D50              JMP   MSG
+2132                PP129
+2132  D901                   LDHI  R9,R0,+2   ; game over: the 5100 stops playing
+2134  28A9                  DW    CSIDE
+2136  8DFF                  EMIT  R13,X'FF'
+2138  7D98                  STBI  R13,R9
+213A  D00821DA              JMP   GHUMAN
+213E  D901          GT1      LDHI  R9,R0,+2
+2140  2880                  DW    SIDE
+2142  6B98                  LDBI  R11,R9
+2144  D901                   LDHI  R9,R0,+2
+2146  28A9                  DW    CSIDE
+2148  6998                  LDBI  R9,R9
+214A  CB9A                   JHL   R11,R9
+214C  A003                  JR    PP130
+214E  D00821DA              JMP   GHUMAN
+2152                PP130
+2152  D601                   LDHI  R6,R0,+2
+2154  2039                  DW    TTHINK
+2156  D201                   LDHI  R2,R0,+2
+2158  215E                  DW    PP131
+215A  D0081D50              JMP   MSG
+215E                PP131
+215E  D901                   LDHI  R9,R0,+2
+2160  28A8                  DW    LEVEL
+2162  6D98                  LDBI  R13,R9
+2164  D901                   LDHI  R9,R0,+2
+2166  2898                  DW    PDEPTH
+2168  7D98                  STBI  R13,R9
+216A  D201                   LDHI  R2,R0,+2
+216C  2172                  DW    PP132
+216E  D0082348              JMP   SEARCHROOT2
+2172                PP132
+2172  D901                   LDHI  R9,R0,+2
+2174  28A2                  DW    BESTF
+2176  6398                  LDBI  R3,R9
+2178  D901                   LDHI  R9,R0,+2
+217A  28A3                  DW    BESTT
+217C  6498                  LDBI  R4,R9
+217E  D901                   LDHI  R9,R0,+2
+2180  28A4                  DW    BESTFL
+2182  6898                  LDBI  R8,R9
+2184  98F8                  CLRI  R8,X'F8'
+2186  D201                   LDHI  R2,R0,+2
+2188  218E                  DW    PP133
+218A  D0081EDE              JMP   FINDMV
+218E                PP133
+218E  D201                   LDHI  R2,R0,+2
+2190  2196                  DW    PP134
+2192  D00814DA              JMP   MAKE
+2196                PP134
+2196  D201                   LDHI  R2,R0,+2
+2198  219E                  DW    PP135
+219A  D00822E2              JMP   RESETST
+219E                PP135
+219E  D201                   LDHI  R2,R0,+2
+21A0  21A6                  DW    PP136
+21A2  D0081C78              JMP   SHOWB
+21A6                PP136
+21A6  D601                   LDHI  R6,R0,+2
+21A8  2042                  DW    TIMOVE
+21AA  D201                   LDHI  R2,R0,+2
+21AC  21B2                  DW    PP137
+21AE  D0081D50              JMP   MSG
+21B2                PP137
+21B2  D901                   LDHI  R9,R0,+2
+21B4  28A2                  DW    BESTF
+21B6  6998                  LDBI  R9,R9
+21B8  D201                   LDHI  R2,R0,+2
+21BA  21C0                  DW    PP138
+21BC  D0081E32              JMP   SQOUT
+21C0                PP138
+21C0  D901                   LDHI  R9,R0,+2
+21C2  28A3                  DW    BESTT
+21C4  6998                  LDBI  R9,R9
+21C6  D201                   LDHI  R2,R0,+2
+21C8  21CE                  DW    PP139
+21CA  D0081E32              JMP   SQOUT
+21CE                PP139
+21CE  D201                   LDHI  R2,R0,+2
+21D0  21D6                  DW    PP140
+21D2  D008231E              JMP   CHKMSG
+21D6                PP140
+21D6  D0082100              JMP   GTURN
+21DA  D201          GHUMAN   LDHI  R2,R0,+2
+21DC  21E2                  DW    PP141
+21DE  D0081D9E              JMP   READMV
+21E2                PP141
+21E2  D901                   LDHI  R9,R0,+2
+21E4  28B8                  DW    INLEN
+21E6  6798                  LDBI  R7,R9
+21E8  D301                   LDHI  R3,R0,+2
+21EA  28B0                  DW    INBUF
+21EC  6938                  LDBI  R9,R3
+21EE  8D01                  EMIT  R13,1
+21F0  C7DA                   JHL   R7,R13   ; one character: a command
+21F2  A003                  JR    PP142
+21F4  D0082230              JMP   GH4
+21F8                PP142
+21F8  8D1B                  EMIT  R13,X'1B'        ; 0: the 5100 plays the side to move
+21FA  C9D2                   JEQ   R9,R13
+21FC  A00F                  JR    GH1
+21FE  DD01                   LDHI  R13,R0,+2
+2200  2880                  DW    SIDE
+2202  6DD8                  LDBI  R13,R13
+2204  DE01                   LDHI  R14,R0,+2
+2206  28A9                  DW    CSIDE
+2208  7DE8                  STBI  R13,R14
+220A  D0082100              JMP   GTURN
+220E  8D0E          GH1     EMIT  R13,X'0E'        ; N: new game
+2210  C9D2                   JEQ   R9,R13
+2212  A003                  JR    PP143
+2214  D00820B2              JMP   GNEW
+2218                PP143
+2218  8D1C                  EMIT  R13,X'1C'        ; 1-5: level
+221A  C9D9                   JHE   R9,R13
+221C  A0B3                  JR    GHBAD
+221E  8D21                  EMIT  R13,X'21'
+2220  C9D1                   JLO   R9,R13
+2222  A0AD                  JR    GHBAD
+2224  F91A                  SUBI  R9,X'1A'
+2226  DD01                   LDHI  R13,R0,+2
+2228  28A8                  DW    LEVEL
+222A  79D8                  STBI  R9,R13
+222C  D00821DA              JMP   GHUMAN
+2230  8D04          GH4     EMIT  R13,4
+2232  C7D9                   JHE   R7,R13
+2234  A09B                  JR    GHBAD
+2236  D201                   LDHI  R2,R0,+2
+2238  223E                  DW    PP144
+223A  D0081E00              JMP   SQIN
+223E                PP144
+223E  C90B                   JSB   R9
+2240  A08F                  JR    GHBAD
+2242  0494                  MOVE  R4,R9
+2244  54F5                   STHI  R4,R15,-2
+2246  D201                   LDHI  R2,R0,+2
+2248  224E                  DW    PP145
+224A  D0081E00              JMP   SQIN
+224E                PP145
+224E  0FF3                   MVP2  R15,R15
+2250  D4F8                  LDHI  R4,R15
+2252  C90B                   JSB   R9
+2254  A07B                  JR    GHBAD
+2256  0D44                  MOVE  R13,R4           ; R3 = from, R4 = to
+2258  03D4                  MOVE  R3,R13
+225A  0494                  MOVE  R4,R9
+225C  8800                  EMIT  R8,0             ; a promotion letter or digit (Q R B N or 5 4 3 2)
+225E  8D05                  EMIT  R13,5
+2260  C7D9                   JHE   R7,R13
+2262  A00D                  JR    GH6
+2264  DD01                   LDHI  R13,R0,+2
+2266  28B4                  DW    INBUF+4
+2268  6DD8                  LDBI  R13,R13
+226A  D201                   LDHI  R2,R0,+2
+226C  2272                  DW    PP146
+226E  D00822F8              JMP   PROMOIN
+2272                PP146
+2272  D201          GH6      LDHI  R2,R0,+2
+2274  227A                  DW    PP147
+2276  D0081EDE              JMP   FINDMV
+227A                PP147
+227A  CA0B                   JSB   R10
+227C  A049                  JR    GHNO
+227E  5AF5                   STHI  R10,R15,-2
+2280  D201                   LDHI  R2,R0,+2
+2282  2288                  DW    PP148
+2284  D00814DA              JMP   MAKE
+2288                PP148
+2288  D901                   LDHI  R9,R0,+2
+228A  2880                  DW    SIDE
+228C  6B98                  LDBI  R11,R9
+228E  8D08                  EMIT  R13,8
+2290  0BD7                  XOR   R11,R13
+2292  D201                   LDHI  R2,R0,+2
+2294  229A                  DW    PP149
+2296  D00813E8              JMP   INCHECK
+229A                PP149
+229A  0FF3                   MVP2  R15,R15
+229C  DAF8                  LDHI  R10,R15
+229E  C90B                   JSB   R9
+22A0  A009                  JR    GH8
+22A2  D201                   LDHI  R2,R0,+2
+22A4  22AA                  DW    PP150
+22A6  D00815E0              JMP   UNMAKE
+22AA                PP150
+22AA  A01D                  JR    GHFREE
+22AC  D201          GH8      LDHI  R2,R0,+2
+22AE  22B4                  DW    PP151
+22B0  D00822E2              JMP   RESETST
+22B4                PP151
+22B4  D201                   LDHI  R2,R0,+2
+22B6  22BC                  DW    PP152
+22B8  D0081C78              JMP   SHOWB
+22BC                PP152
+22BC  D201                   LDHI  R2,R0,+2
+22BE  22C4                  DW    PP153
+22C0  D008231E              JMP   CHKMSG
+22C4                PP153
+22C4  D0082100              JMP   GTURN
+22C8  0AA4          GHNO    MOVE  R10,R10
+22CA  D201          GHFREE   LDHI  R2,R0,+2
+22CC  22D2                  DW    PP154
+22CE  D00822E2              JMP   RESETST
+22D2                PP154
+22D2  D601          GHBAD    LDHI  R6,R0,+2
+22D4  202C                  DW    TILLEG
+22D6  D201                   LDHI  R2,R0,+2
+22D8  22DE                  DW    PP155
+22DA  D0081D50              JMP   MSG
+22DE                PP155
+22DE  D00821DA              JMP   GHUMAN
+22E2  D901          RESETST  LDHI  R9,R0,+2
+22E4  2890                  DW    MSP
+22E6  DD01                   LDHI  R13,R0,+2
+22E8  3100                  DW    MOVES
+22EA  5D98                  STHI  R13,R9
+22EC  D901                   LDHI  R9,R0,+2
+22EE  2892                  DW    UNDOP
+22F0  DD01                   LDHI  R13,R0,+2
+22F2  3900                  DW    UNDO
+22F4  5D98                  STHI  R13,R9
+22F6  0024                   MOVE  R0,R2
+22F8  8805          PROMOIN EMIT  R8,5
+22FA  8911                  EMIT  R9,X'11'
+22FC  CD9A                   JHL   R13,R9
+22FE  A01B                  JR    PI9
+2300  8804                  EMIT  R8,4
+2302  8912                  EMIT  R9,X'12'
+2304  CD9A                   JHL   R13,R9
+2306  A013                  JR    PI9
+2308  8803                  EMIT  R8,3
+230A  8902                  EMIT  R9,X'02'
+230C  CD9A                   JHL   R13,R9
+230E  A00B                  JR    PI9
+2310  8802                  EMIT  R8,2
+2312  890E                  EMIT  R9,X'0E'
+2314  CD9A                   JHL   R13,R9
+2316  A003                  JR    PI9
+2318  08D4                  MOVE  R8,R13
+231A  F81A                  SUBI  R8,X'1A'         ; a digit 2-5
+231C  0024          PI9      MOVE  R0,R2
+231E  52F5          CHKMSG   STHI  R2,R15,-2
+2320  D901                   LDHI  R9,R0,+2
+2322  2880                  DW    SIDE
+2324  6B98                  LDBI  R11,R9
+2326  DC01                   LDHI  R12,R0,+2
+2328  0028                  DW    X'0028'
+232A  D201                   LDHI  R2,R0,+2
+232C  2332                  DW    PP156
+232E  D00813E8              JMP   INCHECK
+2332                PP156
+2332  C90B                   JSB   R9
+2334  A00B                  JR    CK9
+2336  D601                   LDHI  R6,R0,+2
+2338  205E                  DW    TCHECK
+233A  D201                   LDHI  R2,R0,+2
+233C  2342                  DW    PP157
+233E  D0081D74              JMP   MSG2
+2342                PP157
+2342  0FF3          CK9      MVP2  R15,R15
+2344  D2F8                  LDHI  R2,R15
+2346  0024                   MOVE  R0,R2
+2348  52F5          SEARCHROOT2 STHI  R2,R15,-2
+234A  D901                   LDHI  R9,R0,+2
+234C  2894                  DW    NODES
+234E  8D00                  EMIT  R13,0
+2350  0DDD                  LTH   R13,R13
+2352  5D91                  STHI  R13,R9,+2
+2354  5D98                  STHI  R13,R9
+2356  D901                   LDHI  R9,R0,+2
+2358  28A2                  DW    BESTF
+235A  5D98                  STHI  R13,R9
+235C  D901                   LDHI  R9,R0,+2
+235E  289E                  DW    PLY
+2360  7D98                  STBI  R13,R9
+2362  D0081BF2              JMP   SRT2
+2366  D901          MAIN     LDHI  R9,R0,+2
+2368  289F                  DW    MODE
+236A  6998                  LDBI  R9,R9
+236C  C903                   JNO   R9
+236E  A009                  JR    MAIN2
+2370  D201                   LDHI  R2,R0,+2
+2372  2378                  DW    PP158
+2374  D008165A              JMP   PERFT
+2378                PP158
+2378  A007                  JR    DONE
+237A  D201          MAIN2    LDHI  R2,R0,+2
+237C  2382                  DW    PP159
+237E  D0081BBC              JMP   SEARCHROOT
+2382                PP159
+2382  F001          DONE    JR    DONE
+2384                        ORG   X'2B00'
+2B00  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2B10  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2B20  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0064',X'0064',X'0064'
+2B30  006400640064          DW    X'0064',X'0064',X'0064',X'0064',X'0064',X'0000',X'0000',X'0069'
+2B40  00690069006E          DW    X'0069',X'0069',X'006E',X'006E',X'0069',X'0069',X'0069',X'0000'
+2B50  0000006E006E          DW    X'0000',X'006E',X'006E',X'006E',X'0078',X'0078',X'006E',X'006E'
+2B60  006E00000000          DW    X'006E',X'0000',X'0000',X'0073',X'0073',X'0073',X'0082',X'0082'
+2B70  007300730073          DW    X'0073',X'0073',X'0073',X'0000',X'0000',X'0078',X'0078',X'0078'
+2B80  008C008C0078          DW    X'008C',X'008C',X'0078',X'0078',X'0078',X'0000',X'0000',X'007D'
+2B90  007D007D0096          DW    X'007D',X'007D',X'0096',X'0096',X'007D',X'007D',X'007D',X'0000'
+2BA0  000000A000A0          DW    X'0000',X'00A0',X'00A0',X'00A0',X'00BE',X'00BE',X'00A0',X'00A0'
+2BB0  00A000000000          DW    X'00A0',X'0000',X'0000',X'0087',X'0087',X'0087',X'00AA',X'00AA'
+2BC0  008700870087          DW    X'0087',X'0087',X'0087',X'0000',X'0000',X'0000',X'0000',X'0000'
+2BD0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2BE0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2BF0                        ORG   X'2C00'
+2C00  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2C10  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2C20  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'010E',X'011A',X'0126'
+2C30  013201320126          DW    X'0132',X'0132',X'0126',X'011A',X'010E',X'0000',X'0000',X'011A'
+2C40  01260132013E          DW    X'0126',X'0132',X'013E',X'013E',X'0132',X'0126',X'011A',X'0000'
+2C50  000001260132          DW    X'0000',X'0126',X'0132',X'013E',X'014A',X'014A',X'013E',X'0132'
+2C60  012600000000          DW    X'0126',X'0000',X'0000',X'0132',X'013E',X'014A',X'0156',X'0156'
+2C70  014A013E0132          DW    X'014A',X'013E',X'0132',X'0000',X'0000',X'0132',X'013E',X'014A'
+2C80  01560156014A          DW    X'0156',X'0156',X'014A',X'013E',X'0132',X'0000',X'0000',X'0126'
+2C90  0132013E014A          DW    X'0132',X'013E',X'014A',X'014A',X'013E',X'0132',X'0126',X'0000'
+2CA0  0000011A0126          DW    X'0000',X'011A',X'0126',X'0132',X'013E',X'013E',X'0132',X'0126'
+2CB0  011A00000000          DW    X'011A',X'0000',X'0000',X'010E',X'011A',X'0126',X'0132',X'0132'
+2CC0  0126011A010E          DW    X'0126',X'011A',X'010E',X'0000',X'0000',X'0000',X'0000',X'0000'
+2CD0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2CE0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2CF0                        ORG   X'2D00'
+2D00  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2D10  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2D20  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0136',X'013B',X'0140'
+2D30  014501450140          DW    X'0145',X'0145',X'0140',X'013B',X'0136',X'0000',X'0000',X'013B'
+2D40  01400145014A          DW    X'0140',X'0145',X'014A',X'014A',X'0145',X'0140',X'013B',X'0000'
+2D50  000001400145          DW    X'0000',X'0140',X'0145',X'014A',X'014F',X'014F',X'014A',X'0145'
+2D60  014000000000          DW    X'0140',X'0000',X'0000',X'0145',X'014A',X'014F',X'0154',X'0154'
+2D70  014F014A0145          DW    X'014F',X'014A',X'0145',X'0000',X'0000',X'0145',X'014A',X'014F'
+2D80  01540154014F          DW    X'0154',X'0154',X'014F',X'014A',X'0145',X'0000',X'0000',X'0140'
+2D90  0145014A014F          DW    X'0145',X'014A',X'014F',X'014F',X'014A',X'0145',X'0140',X'0000'
+2DA0  0000013B0140          DW    X'0000',X'013B',X'0140',X'0145',X'014A',X'014A',X'0145',X'0140'
+2DB0  013B00000000          DW    X'013B',X'0000',X'0000',X'0136',X'013B',X'0140',X'0145',X'0145'
+2DC0  0140013B0136          DW    X'0140',X'013B',X'0136',X'0000',X'0000',X'0000',X'0000',X'0000'
+2DD0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2DE0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2DF0                        ORG   X'2E00'
+2E00  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2E10  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2E20  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'01F4',X'01F4',X'01F4'
+2E30  01F401F401F4          DW    X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'0000',X'0000',X'01F4'
+2E40  01F401F401F4          DW    X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'0000'
+2E50  000001F401F4          DW    X'0000',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4'
+2E60  01F400000000          DW    X'01F4',X'0000',X'0000',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4'
+2E70  01F401F401F4          DW    X'01F4',X'01F4',X'01F4',X'0000',X'0000',X'01F4',X'01F4',X'01F4'
+2E80  01F401F401F4          DW    X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'0000',X'0000',X'01F4'
+2E90  01F401F401F4          DW    X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4',X'0000'
+2EA0  000001FE01FE          DW    X'0000',X'01FE',X'01FE',X'01FE',X'01FE',X'01FE',X'01FE',X'01FE'
+2EB0  01FE00000000          DW    X'01FE',X'0000',X'0000',X'01F4',X'01F4',X'01F4',X'01F4',X'01F4'
+2EC0  01F401F401F4          DW    X'01F4',X'01F4',X'01F4',X'0000',X'0000',X'0000',X'0000',X'0000'
+2ED0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2EE0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2EF0                        ORG   X'2F00'
+2F00  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2F10  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2F20  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0370',X'0374',X'0378'
+2F30  037C037C0378          DW    X'037C',X'037C',X'0378',X'0374',X'0370',X'0000',X'0000',X'0374'
+2F40  0378037C0380          DW    X'0378',X'037C',X'0380',X'0380',X'037C',X'0378',X'0374',X'0000'
+2F50  00000378037C          DW    X'0000',X'0378',X'037C',X'0380',X'0384',X'0384',X'0380',X'037C'
+2F60  037800000000          DW    X'0378',X'0000',X'0000',X'037C',X'0380',X'0384',X'0388',X'0388'
+2F70  03840380037C          DW    X'0384',X'0380',X'037C',X'0000',X'0000',X'037C',X'0380',X'0384'
+2F80  038803880384          DW    X'0388',X'0388',X'0384',X'0380',X'037C',X'0000',X'0000',X'0378'
+2F90  037C03800384          DW    X'037C',X'0380',X'0384',X'0384',X'0380',X'037C',X'0378',X'0000'
+2FA0  000003740378          DW    X'0000',X'0374',X'0378',X'037C',X'0380',X'0380',X'037C',X'0378'
+2FB0  037400000000          DW    X'0374',X'0000',X'0000',X'0370',X'0374',X'0378',X'037C',X'037C'
+2FC0  037803740370          DW    X'0378',X'0374',X'0370',X'0000',X'0000',X'0000',X'0000',X'0000'
+2FD0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2FE0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+2FF0                        ORG   X'3000'
+3000  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+3010  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+3020  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'001E',X'0014',X'000A'
+3030  00000000000A          DW    X'0000',X'0000',X'000A',X'0014',X'001E',X'0000',X'0000',X'000A'
+3040  0000FFF6FFEC          DW    X'0000',X'FFF6',X'FFEC',X'FFEC',X'FFF6',X'0000',X'000A',X'0000'
+3050  0000FFF6FFEC          DW    X'0000',X'FFF6',X'FFEC',X'FFE2',X'FFD8',X'FFD8',X'FFE2',X'FFEC'
+3060  FFF600000000          DW    X'FFF6',X'0000',X'0000',X'FFE2',X'FFD8',X'FFCE',X'FFCE',X'FFCE'
+3070  FFCEFFD8FFE2          DW    X'FFCE',X'FFD8',X'FFE2',X'0000',X'0000',X'FFCE',X'FFCE',X'FFCE'
+3080  FFCEFFCEFFCE          DW    X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'0000',X'0000',X'FFCE'
+3090  FFCEFFCEFFCE          DW    X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'0000'
+30A0  0000FFCEFFCE          DW    X'0000',X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'FFCE'
+30B0  FFCE00000000          DW    X'FFCE',X'0000',X'0000',X'FFCE',X'FFCE',X'FFCE',X'FFCE',X'FFCE'
+30C0  FFCEFFCEFFCE          DW    X'FFCE',X'FFCE',X'FFCE',X'0000',X'0000',X'0000',X'0000',X'0000'
+30D0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
+30E0  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'

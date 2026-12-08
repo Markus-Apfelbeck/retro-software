@@ -1,0 +1,62 @@
+booted 16 KiB BASIC at 6.20 s
+----- screen at 14.55 s
+LOAD 0                                                          
+UTIL DIR 1                                                      
+001 CHESS 5100         3 014,001 0 0010,9080                    
+----- screen at 20.53 s
+DIAG          DCP1                            DCP1              
+C LOAD  MEM@  1000                                              
+        FILE# 0003                                              
+        SELT  0000                                              
+        EXEC ←                                                  
+LOAD 0                                                          
+UTIL DIR 1                                                      
+001 CHESS 5100         3 014,001 0 0010,9080                    
+MARK -: 14.33 s machine time (wall 0.3 s)
+----- screen at 50.73 s
+DIAG          DCP1                            DCP1              
+001 CHESS 5100         3 014,001 0 0010,9080                    
+A B C B _       N A C B  QE⌊09                   C R ¨ AOØEP    
+MARK load: 30.20 s machine time (wall 0.8 s)
+----- screen at 54.13 s
+8  *R *N *B *Q *K *B *N *R                                      
+7  *P *P *P *P *P *P *P *P                                      
+6   .  .  .  .  .  .  .  .                                      
+5   .  .  .  .  .  .  .  .                                      
+4   .  .  .  .  .  .  .  .                                      
+3   .  .  .  .  .  .  .  .                                      
+2   P  P  P  P  P  P  P  P                                      
+1   R  N  B  Q  K  B  N  R                                      
+    A  B  C  D  E  F  G  H                                      
+    1  2  3  4  5  6  7  8                                      
+CHESS 5100 PALM                                                 
+E2E4 OR 5254-PLAY 0-GO 1-5-LEVEL N-NEW                          
+YOUR MOVE=                                                      
+MARK -: 5.40 s machine time (wall 0.9 s)
+MARK think: 90.00 s machine time (wall 2.2 s)
+----- screen at 146.13 s
+8  *R  . *B *Q *K *B *N *R                                      
+7  *P *P *P *P *P *P *P *P                                      
+6   .  . *N  .  .  .  .  .                                      
+5   .  .  .  .  .  .  .  .                                      
+4   .  .  .  P  .  .  .  .                                      
+3   .  .  .  .  .  .  .  .                                      
+2   P  P  P  .  P  P  P  P                                      
+1   R  N  B  Q  K  B  N  R                                      
+    A  B  C  D  E  F  G  H                                      
+    1  2  3  4  5  6  7  8                                      
+I MOVE B8C6                                                     
+YOUR MOVE=                                                      
+----- screen at 267.13 s
+8  *R  . *B *Q *K *B  . *R                                      
+7  *P *P *P *P *P *P *P *P                                      
+6   .  . *N  .  . *N  .  .                                      
+5   .  .  .  .  .  .  .  .                                      
+4   .  .  P  P  .  .  .  .                                      
+3   .  .  .  .  .  .  .  .                                      
+2   P  P  .  .  P  P  P  P                                      
+1   R  N  B  Q  K  B  N  R                                      
+    A  B  C  D  E  F  G  H                                      
+    1  2  3  4  5  6  7  8                                      
+I MOVE G8F6                                                     
+YOUR MOVE=                                                      

@@ -10,10 +10,12 @@ BASIC; the storage they need is given per program.
 |---|---|---|---|
 | CHESS 5100: chess in 5100 BASIC (alpha-beta, legal chess, three levels) | `chess-basic/` | file 1 `CHESS 5100` | 32 KiB |
 | CHESS 5100 TEST: the same engine plus position set-up and perft | `chess-basic/` | file 2 `CHESS 5100 TEST` | 64 KiB |
+| CHESS 5100 PALM: the engine in PALM machine code, started through DCP1 | `chess-palm/` | file 3 (DCP1 storage dump) | 16 KiB |
 
-The cartridge image is `images/CHESS5100.tape`, its SHA-256 in `images/SHA256SUMS`. On the 5100, insert the
-cartridge, type `LOAD 1` and then `RUN`. `sh chess-basic/build.sh` rebuilds the cartridge from the program text and
-checks it byte for byte.
+The cartridge image is `images/CHESS5100.tape`, its SHA-256 in `images/SHA256SUMS`, its records listed in
+`images/CHESS5100.records`. On the 5100, insert the cartridge, type `LOAD 1` and then `RUN` for the BASIC program.
+For the machine-code program, follow `chess-palm/README.md` (DCP1, C CMD 8, Branch). `sh build.sh` rebuilds every
+program and the cartridge from this repository and checks them byte for byte.
 
 ## Documents
 

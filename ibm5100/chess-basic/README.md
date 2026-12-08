@@ -42,9 +42,9 @@ eight-line opening book.
 ## Building
 
 `src/CHESS.LBAS` is the source with labels instead of line numbers. `tools/lbas` numbers it into
-`build/CHESS.BAS` (the play build) and `build/CHESST.BAS` (the test build). `tools/mktape5100` writes both onto the
-cartridge as BASIC source files, record for record as the 5100's own `SAVE n,SOURCE` writes them. `sh build.sh`
-repeats all of it and compares the results byte for byte.
+`build/CHESS.BAS` (the play build) and `build/CHESST.BAS` (the test build). `sh build.sh` repeats it and compares
+the results byte for byte. `tools/mktape5100` writes both programs onto the cartridge as BASIC source files, record
+for record as the 5100's own `SAVE n,SOURCE` writes them (`sh ../build.sh`).
 
 To type the program in instead: `LOAD 0`, then the lines of `build/CHESS.BAS`. The `DIM` lines must come first, so
 type them in line-number order. Typing takes about 47 minutes.

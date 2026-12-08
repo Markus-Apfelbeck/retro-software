@@ -18,7 +18,9 @@ each track's recorded stretches as (first cell, cell count, the cells' bits pack
 big-endian. The format track and the data track are FM cells laid out from the load point, one format record and its
 data record after another.
 
-usage: mktape5100.py OUT.tape [--records OUT.txt] FILE.BAS:ID[:K] ...
+usage: mktape5100.py OUT.tape [--records OUT.txt] FILE.BAS:ID[:K] ... [IMAGE.bin:DUMP[:K]] ...
+
+A FILE.bin:DUMP entry is a storage dump file (type X'48') of a machine-code image, as DCP1's C CMD 9 writes it.
 """
 import sys
 
@@ -68,6 +70,28 @@ def listed(line):
     if stmt in ('RETURN', 'STOP', 'PRINT') or (words[0] == 'NEXT' and len(stmt) == 6):
         out.append(0x00)
     return bytes(CODE[c] for c in num) + b'\x00' + bytes(out)
+
+
+def dump_records(image, number, kb):
+    """A DCP1 storage dump file (type X'48', as C CMD 9 writes it): the image's bytes in 512-byte data records
+    (the image is a whole number of records), the last record once more as the end-of-data record, MARK's records
+    for the rest. C CMD 8 loads it at the MEM@ the user gives."""
+    assert len(image) % 512 == 0, "a storage dump image is a whole number of 512-byte records"
+    data = [image[i:i + 512] for i in range(0, len(image), 512)]
+    n_rec = 2 * kb
+    if len(data) + 1 > n_rec:
+        raise SystemExit(f"file {number}: {len(data) + 1} records do not fit in {kb} KB")
+    head = bytearray(512)
+    head[0], head[1:3], head[3:5] = 0x48, number.to_bytes(2, 'big'), kb.to_bytes(2, 'big')
+    marked = bytearray(512)
+    marked[1:3], marked[3:5] = number.to_bytes(2, 'big'), kb.to_bytes(2, 'big')
+    recs = [(HEADER, 0, HEADER, bytes(head), None)]
+    for k, d in enumerate(data, 1):
+        recs.append((DATA, k, DATA, d, None))
+    recs.append((DATA, len(data) + 1, END, data[-1], None))
+    for k in range(len(data) + 2, n_rec + 1):
+        recs.append((DATA, k, DATA, bytes(marked), HEADER))
+    return recs
 
 
 def source_records(text, number, kb, ident):
@@ -155,6 +179,12 @@ def main():
     for n, spec in enumerate(a, 1):
         parts = spec.split(':')
         path, ident = parts[0], parts[1]
+        if ident == 'DUMP':
+            image = open(path, 'rb').read()
+            kb = int(parts[2]) if len(parts) > 2 else (len(image) // 512 + 2) // 2
+            recs += dump_records(image, n, kb)
+            last_kb = kb
+            continue
         text = open(path).read()
         kb = int(parts[2]) if len(parts) > 2 else None
         if kb is None:

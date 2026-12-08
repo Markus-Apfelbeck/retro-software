@@ -1,0 +1,27 @@
+d2 mate in 1 (back rank)          a1a8    29999 ok 0.25 s
+d2 mate in 1 (queen)              b1b7    29999 ok 0.22 s
+d2 win the hanging queen          c3e4      786 ok 0.18 s
+d2 take the free rook             c3d5      332 ok 0.10 s
+d2 save the attacked knight       d5e3      190 ok 0.17 s
+d2 promote                        e7e8      882 ok 0.19 s
+d2 black mates in 1               a8a1    29999 ok 0.19 s
+d2 recapture                      d5e4      130 ok 0.06 s
+d2 mate in 2 (two rooks)          b1b8     1010 ok 0.40 s
+d3 mate in 1 (back rank)          a1a8    29999 ok 1.42 s
+d3 mate in 1 (queen)              b1b7    29999 ok 2.04 s
+d3 win the hanging queen          c3e4      787 ok 1.47 s
+d3 take the free rook             c3d5      342 ok 0.35 s
+d3 save the attacked knight       d5c3      202 ok 0.90 s
+d3 promote                        e7e8      894 ok 0.53 s
+d3 black mates in 1               a8a1    29999 ok 1.13 s
+d3 recapture                      d5e4      140 ok 0.19 s
+d3 mate in 2 (two rooks)          b1b8     1020 ok 4.59 s
+d4 mate in 1 (back rank)          a1a8    29999 ok 13.56 s
+d4 mate in 1 (queen)              b1b7    29999 ok 6.81 s
+d4 win the hanging queen          c3e4      766 ok 12.55 s
+d4 take the free rook             c3d5      332 ok 1.09 s
+d4 save the attacked knight       d5c3      192 ok 1.60 s
+d4 promote                        e7e8      908 ok 1.29 s
+d4 black mates in 1               a8a1    29999 ok 10.15 s
+d4 recapture                      d5e4      130 ok 0.56 s
+d4 mate in 2 (two rooks)          b1b7    29997 ok 14.20 s

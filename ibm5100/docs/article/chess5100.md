@@ -163,8 +163,34 @@ The only cost is IBM's own rule: once DCP1's diagnostic mode is entered, the mac
 RESTART.
 
 A machine-code version of the chess engine can therefore ship the way IBM shipped its diagnostics: as a tape file,
-loaded and started with the service program every 5100 carries. Its PALM assembler, the exact inverse of the
-project's disassembler, is tested on all 65,536 instruction words.
+loaded and started with the service program every 5100 carries.
+
+## The engine in PALM
+
+CHESS 5100 PALM is file 3 of the same cartridge, a storage dump in the format DCP1's CMD 9 writes. CMD 8 loads it
+at X'1000' on a 16 KiB machine, and Branch starts it. The project's PALM assembler uses IBM's mnemonics; it is the
+exact inverse of the project's disassembler, tested on all 65,536 instruction words. A small macro step adds `CALL`,
+`PUSH`, `POP` and conditional branches. They are needed because a taken PALM jump skips just one word, so every
+branch is a test followed by a one-word jump.
+
+PALM's arithmetic works on bytes. The board therefore sits in one 256-byte page, and a square pointer carries the
+page in its high byte. After a step in a negative direction, written as 256 - d, one instruction puts the page back.
+The evaluation's 16-bit sums are built from byte additions with the carry; signed comparisons turn the sign bits over
+and then compare without sign.
+
+The engine follows the BASIC design:
+- a 10 x 12 board and pseudo-legal moves;
+- an incremental material-and-position evaluation;
+- alpha-beta with a real quiescence search.
+
+One problem was the machine's, not chess's. After DCP1's Branch, the ROS's keyboard routine treats every key except
+CMD+ATTN as a request to stop, and holds the processor's level 3 in a wait loop. The program therefore first puts the
+routine into the state BASIC uses for its input line. From then on the routine translates each key and leaves its
+display code at X'00A1', where the program picks it up.
+
+Perft on the PALM model gives all 21 counts at depth 3 on seven positions. At depth 4 it gives 197,281 from the
+start and 4,085,603 for kiwipete. On the 5100's clock, depth 4 from the start position takes 34 seconds, where the
+BASIC program needs 7.9 hours for perft at depth 3.
 
 ## Sources
 
