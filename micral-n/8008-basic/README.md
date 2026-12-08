@@ -14,7 +14,7 @@ diagrams of appendix C, its lexical analyser and symbol table (section 4), its s
 format (p. 2). Where the report leaves a point open, the choice is recorded in [DESIGN-CHOICES.md](DESIGN-CHOICES.md)
 with the page it relates to.
 
-8008 Basic was suggested to the project by Steve, who contacted Alfred C. Weaver. In December 2026 Weaver confirmed
+In December 2026 Alfred C. Weaver confirmed
 that the 1974 project existed and was carried out, and that none of its code survives.
 
 ## Status

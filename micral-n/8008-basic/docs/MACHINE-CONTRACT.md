@@ -14,8 +14,8 @@ its headless harness implement it.
 with an ASCII keyboard and a memory-mapped television display. It ran only on a simulator, and none of its code
 survives.
 
-**Credit.** 8008 Basic was suggested to the project by Steve, who contacted Alfred C. Weaver. In December 2026
-Weaver confirmed that the 1974 project existed and was carried out, and that none of its code survives.
+**Credit.** In December 2026
+Alfred C. Weaver confirmed that the 1974 project existed and was carried out, and that none of its code survives.
 
 **Sections.**
 - **Documented**: the Micral N as R2E's manual describes it. It does not change.

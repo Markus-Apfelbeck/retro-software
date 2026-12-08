@@ -6,7 +6,7 @@
 
 In 1974 three members of a minicomputer seminar at the University of Illinois designed a BASIC interpreter for the Intel 8008. That was a year before the first BASIC for the Altair 8800, on a processor with seven registers, an eight-level internal stack, and 16 K of address space. Their report survives: Alfred C. Weaver, Michael H. Tindall and Ronald L. Danielson, *A BASIC language interpreter for the Intel 8008 microprocessor*, Department of Computer Science, University of Illinois at Urbana-Champaign, report UIUCDCS-R-74-658, June 1974. The interpreter's code does not survive: it ran only on an 8008 simulator on the university's IBM 360/75.
 
-8008 Basic was suggested to the project by Steve, who contacted Alfred C. Weaver. In December 2026 Weaver confirmed that the 1974 project existed and was carried out, and that none of its code survives.
+In December 2026 Alfred C. Weaver confirmed that the 1974 project existed and was carried out, and that none of its code survives.
 
 The museum is reconstructing the interpreter from the report. Original material is used wherever it survives: the floating point is the original Datapoint package the report bought. New code fills only the gaps, and is labelled as the project's. It will run on an emulated **R2E Micral N**, the French 8008 microcomputer of 1973. No code of the 1974 interpreter itself survives, so its own code is new, written to the report's design.
 

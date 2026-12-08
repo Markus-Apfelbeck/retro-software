@@ -2,4 +2,4 @@
 new (MIT): src/00-head.asm src/05-low.asm src/50h-hole.asm src/51-gap.asm src/52g-hole3.asm src/52m-hole2.asm src/60-os.asm src/61-syna.asm src/62-table.asm src/63-lexi.asm src/64-sem.asm src/65-glue.asm src/99-end.asm (written 2026 from the report)
 original (c) Datapoint Corporation 1971-72, ported (two instructions): src/50-fpak-a.asm src/50p-fpak-a2.asm src/52-fpak-b.asm src/52k-fpak-b2.asm src/53-fpak-c.asm (see NOTICE)
 replica part: the display card and keyboard of the 8008 Basic machine contract (docs/MACHINE-CONTRACT.md)
-credit: 8008 Basic was suggested to the project by Steve, who contacted Alfred C. Weaver. In December 2026 Weaver confirmed that the 1974 project existed and was carried out, and that none of its code survives.
+credit: In December 2026 Alfred C. Weaver confirmed that the 1974 project existed and was carried out, and that none of its code survives.
