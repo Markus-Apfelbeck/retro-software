@@ -75,156 +75,162 @@
 00033  121                       OUT 10B
 00034  007                       RET
 00035                   *
-00035                   * checksum: A added into C; A and D keep the byt
-                        e (Z when the sum is zero)
-00035  330              SUM      LDA
-00036  202                       ADC
-00037  320                       LCA
-00040  303                       LAD
-00041  007                       RET
-00042                   * two hex digits of A to the line, summed into t
-                        he checksum C (B, D change)
-00042  106 035 000      HEX      CAL SUM
-00045  012                       RRC
-00046  012                       RRC
-00047  012                       RRC
-00050  012                       RRC
-00051  106 055 000               CAL NIB
-00054  303                       LAD
-00055  044 017          NIB      NDI 17B
-00057  004 060                   ADI 60B               '0'
-00061  074 072                   CPI 72B
-00063  140 022 000               JTC USROUT
-00066  004 007                   ADI 7                 'A' - '9' - 1
-00070  104 022 000               JMP USROUT
-00073                   * one block: E bytes from H,L (E = 0: the end-of
-                        -file block); C is 0 before and 
-00073  006 072          BLOCK    LAI 72B               ':'
-00075  106 022 000               CAL USROUT
-00100  304                       LAE
-00101  106 042 000               CAL HEX
-00104  305                       LAH
-00105  106 042 000               CAL HEX
-00110  306                       LAL
-00111  106 042 000               CAL HEX
-00114  250                       XRA                   type 00
-00115  106 042 000               CAL HEX
-00120  041              BLK1     DCE
-00121  160 140 000               JTS BLKEND
-00124  307                       LAM
-00125  106 042 000               CAL HEX
-00130  060                       INL
-00131  110 120 000               JFZ BLK1
-00134  050                       INH
-00135  104 120 000               JMP BLK1
-00140  250              BLKEND   XRA                   checksum: minus t
-                        he sum
-00141  222                       SUC
-00142  106 042 000               CAL HEX
-00145  006 015                   LAI 15B               CR, LF
-00147  106 022 000               CAL USROUT
-00152  006 012                   LAI 12B
-00154  104 022 000               JMP USROUT
-00157                   *
-00157                   * SAVE (11 104 jumps here): blocks of 16 from 33
-                         000 until past the end pointer 
-00157                   * 26 364 (page) and 26 365 (S 11-5), then the po
-                        inter itself, then the end of fi
-00157                   * The punch is switched on by hand before SAVE; 
-                        SCELBAL's READY message begins w
-00157                   * DC4 (01 353), which switches an ASR-33's punch
-                         off where the set has that opti
-00157  056 033          SAVE     LHI 33B
-00161  066 000                   LLI 0
-00163  326                       LCL                   the checksum star
-                        ts at 0
-00164  046 020          SAV1     LEI 20B
-00166  106 073 000               CAL BLOCK
-00171  335                       LDH                   D,E: the next add
-                        ress
-00172  346                       LEL
-00173  056 026                   LHI 26B
-00175  066 365                   LLI 365B
-00177  307                       LAM                   the end pointer m
-                        inus D,E: a borrow when past it
-00200  224                       SUE
-00201  061                       DCL
-00202  307                       LAM
-00203  233                       SBD
-00204  140 214 000               JTC SAV3
-00207  353                       LHD
-00210  364                       LLE
-00211  104 164 000               JMP SAV1
-00214  046 002          SAV3     LEI 2                 H,L is 26 364 alr
-                        eady: the pointer, 2 bytes
-00216  106 073 000               CAL BLOCK
-00221  046 000                   LEI 0
-00223  106 073 000               CAL BLOCK
-00226  104 266 010               JMP EXEC              (S 11-6)
-00231                   *
-00231                   * LOAD (11 122 jumps here): the reader is starte
-                        d by hand; blocks go into memory
-00231                   * the end-of-file block, whose line is read to i
-                        ts LF; then DC3 stops the reader
-00231                   * ASR-33's automatic reader control, where the s
-                        et has it). A block whose checks
-00231                   * not come to zero ends in the error TE (tape er
-                        ror: this glue's code).
-00231  106 003 000      GNIB     CAL GETC
-00234  024 060                   SUI 60B
-00236  074 012                   CPI 12B
-00240  043                       RTC
-00241  024 007                   SUI 7
-00243  007                       RET
-00244                   * two hex digits from the line into A, summed in
+00035                   * one hex digit from the line (the tape) as a ni
+                        bble
+00035  106 003 000      GNIB     CAL GETC
+00040  024 060                   SUI 60B
+00042  074 012                   CPI 12B
+00044  043                       RTC
+00045  024 007                   SUI 7
+00047  007                       RET
+00050                   * two hex digits from the line into A, summed in
                         to C; Z when the sum is zero
-00244  106 231 000      GHEX     CAL GNIB
-00247  002                       RLC
-00250  002                       RLC
-00251  002                       RLC
-00252  002                       RLC
-00253  330                       LDA
-00254  106 231 000               CAL GNIB
-00257  203                       ADD
-00260  104 035 000               JMP SUM
-00263  026 000          LOAD     LCI 0                 the checksum star
+00050  106 035 000      GHEX     CAL GNIB
+00053  002                       RLC
+00054  002                       RLC
+00055  002                       RLC
+00056  002                       RLC
+00057  330                       LDA
+00060  106 035 000               CAL GNIB
+00063  203                       ADD
+00064                   *        falls through: the checksum
+00064                   * checksum: A added into C; A and D keep the byt
+                        e (Z when the sum is zero)
+00064  330              SUM      LDA
+00065  202                       ADC
+00066  320                       LCA
+00067  303                       LAD
+00070  007                       RET
+00071                   * two hex digits of A to the line, summed into t
+                        he checksum C (B, D change)
+00071  106 064 000      HEX      CAL SUM
+00074  012                       RRC
+00075  012                       RRC
+00076  012                       RRC
+00077  012                       RRC
+00100  106 104 000               CAL NIB
+00103  303                       LAD
+00104  044 017          NIB      NDI 17B
+00106  004 060                   ADI 60B               '0'
+00110  074 072                   CPI 72B
+00112  140 022 000               JTC USROUT
+00115  004 007                   ADI 7                 'A' - '9' - 1
+00117  104 022 000               JMP USROUT
+00122                   * one block: E bytes from H,L (E = 0: the end-of
+                        -file block); C is 0 before and 
+00122  006 072          BLOCK    LAI 72B               ':'
+00124  106 022 000               CAL USROUT
+00127  304                       LAE
+00130  106 071 000               CAL HEX
+00133  305                       LAH
+00134  106 071 000               CAL HEX
+00137  306                       LAL
+00140  106 071 000               CAL HEX
+00143  250                       XRA                   type 00
+00144  106 071 000               CAL HEX
+00147  041              BLK1     DCE
+00150  160 167 000               JTS BLKEND
+00153  307                       LAM
+00154  106 071 000               CAL HEX
+00157  060                       INL
+00160  110 147 000               JFZ BLK1
+00163  050                       INH
+00164  104 147 000               JMP BLK1
+00167  250              BLKEND   XRA                   checksum: minus t
+                        he sum
+00170  222                       SUC
+00171  106 071 000               CAL HEX
+00174  006 015                   LAI 15B               CR, LF
+00176  106 022 000               CAL USROUT
+00201  006 012                   LAI 12B
+00203  104 022 000               JMP USROUT
+00206                   *
+00206                   * SAVE (11 104 jumps here): blocks of 16 from 33
+                         000 until past the end pointer 
+00206                   * 26 364 (page) and 26 365 (S 11-5), then the po
+                        inter itself, then the end of fi
+00206                   * The punch is switched on by hand before SAVE; 
+                        SCELBAL's READY message begins w
+00206                   * DC4 (01 353), which switches an ASR-33's punch
+                         off where the set has that opti
+00206  056 033          SAVE     LHI 33B
+00210  066 000                   LLI 0
+00212  326                       LCL                   the checksum star
+                        ts at 0
+00213  046 020          SAV1     LEI 20B
+00215  106 122 000               CAL BLOCK
+00220  335                       LDH                   D,E: the next add
+                        ress
+00221  346                       LEL
+00222  056 026                   LHI 26B
+00224  066 365                   LLI 365B
+00226  307                       LAM                   the end pointer m
+                        inus D,E: a borrow when past it
+00227  224                       SUE
+00230  061                       DCL
+00231  307                       LAM
+00232  233                       SBD
+00233  140 243 000               JTC SAV3
+00236  353                       LHD
+00237  364                       LLE
+00240  104 213 000               JMP SAV1
+00243  046 002          SAV3     LEI 2                 H,L is 26 364 alr
+                        eady: the pointer, 2 bytes
+00245  106 122 000               CAL BLOCK
+00250  040                       INE                   E is 377 after a 
+                        block: count 00, the end of file
+00251  106 122 000               CAL BLOCK
+00254  104 266 010               JMP EXEC              (S 11-6)
+00257                   *
+00257                   * LOAD (11 122 jumps here): the reader is starte
+                        d by hand; blocks go into memory
+00257                   * the end-of-file block, whose line is read to i
+                        ts LF; then DC3 stops the reader
+00257                   * ASR-33's automatic reader control, where the s
+                        et has it). A block whose checks
+00257                   * not come to zero ends in the error TE (tape er
+                        ror: this glue's code).
+00257  026 000          LOAD     LCI 0                 the checksum star
                         ts at 0 (a good block leaves 0)
-00265  106 003 000      LOAD1    CAL GETC
-00270  074 072                   CPI 72B               ':'
-00272  110 265 000               JFZ LOAD1
-00275  106 244 000               CAL GHEX
-00300  340                       LEA                   count
-00301  106 244 000               CAL GHEX
-00304  350                       LHA                   address
-00305  106 244 000               CAL GHEX
-00310  360                       LLA
-00311  106 244 000               CAL GHEX              type
-00314  304                       LAE
-00315  240                       NDA
-00316  150 345 000               JTZ LOAD4             count 00: end of 
+00261  106 003 000      LOAD1    CAL GETC
+00264  074 072                   CPI 72B               ':'
+00266  110 261 000               JFZ LOAD1
+00271  106 050 000               CAL GHEX
+00274  340                       LEA                   count
+00275  106 050 000               CAL GHEX
+00300  350                       LHA                   address
+00301  106 050 000               CAL GHEX
+00304  360                       LLA
+00305  106 050 000               CAL GHEX              type
+00310  304                       LAE
+00311  240                       NDA
+00312  150 356 000               JTZ LOAD4             count 00: end of 
                         file
-00321  106 244 000      LOAD2    CAL GHEX
-00324  370                       LMA
-00325  060                       INL                   a block never cro
+00315  106 050 000      LOAD2    CAL GHEX
+00320  370                       LMA
+00321  060                       INL                   a block never cro
                         sses a page (SAVE's are 16 from 
-00326  041                       DCE
-00327  110 321 000               JFZ LOAD2
-00332  106 244 000               CAL GHEX              checksum
-00335  150 265 000               JTZ LOAD1
-00340  026 305                   LCI 305B              'E' of TE
-00342  104 357 000               JMP LOADX
-00345  106 003 000      LOAD4    CAL GETC              the rest of the e
+00322  041                       DCE
+00323  110 315 000               JFZ LOAD2
+00326  106 050 000               CAL GHEX              checksum
+00331  150 261 000               JTZ LOAD1
+00334  006 023                   LAI 23B               DC3: reader off
+00336  106 022 000               CAL USROUT
+00341  056 026                   LHI 26B               no line number af
+                        ter the message (the core's
+00343  066 340                   LLI 340B              ERROR adds AT LIN
+                        E n when 26 340 is not 0)
+00345  076 000                   LMI 0
+00347  006 324                   LAI 324B              'T'
+00351  026 305                   LCI 305B              'E'
+00353  104 226 002               JMP ERROR
+00356  106 003 000      LOAD4    CAL GETC              the rest of the e
                         nd-of-file line
-00350  074 012                   CPI 12B
-00352  110 345 000               JFZ LOAD4
-00355  026 000                   LCI 0
-00357  006 023          LOADX    LAI 23B               DC3: reader off
-00361  106 022 000               CAL USROUT
-00364  302                       LAC
-00365  240                       NDA
-00366  150 266 010               JTZ EXEC              (S 11-6)
-00371  006 324                   LAI 324B              'T'
-00373  104 226 002               JMP ERROR
+00361  074 012                   CPI 12B
+00363  110 356 000               JFZ LOAD4
+00366  006 023                   LAI 23B               DC3: reader off
+00370  106 022 000               CAL USROUT
+00373  104 266 010               JMP EXEC              (S 11-6)
 
  SYMBOL  VALUE
   1: EXEC   04266
@@ -233,29 +239,28 @@
   4: USRIN  00015
   5: USROUT 00022
   6: TTYOW  00023
-  7: SUM    00035
-  8: HEX    00042
-  9: NIB    00055
- 10: BLOCK  00073
- 11: BLK1   00120
- 12: BLKEND 00140
- 13: SAVE   00157
- 14: SAV1   00164
- 15: SAV3   00214
- 16: GNIB   00231
- 17: GHEX   00244
- 18: LOAD   00263
- 19: LOAD1  00265
- 20: LOAD2  00321
- 21: LOAD4  00345
- 22: LOADX  00357
+  7: GNIB   00035
+  8: GHEX   00050
+  9: SUM    00064
+ 10: HEX    00071
+ 11: NIB    00104
+ 12: BLOCK  00122
+ 13: BLK1   00147
+ 14: BLKEND 00167
+ 15: SAVE   00206
+ 16: SAV1   00213
+ 17: SAV3   00243
+ 18: LOAD   00257
+ 19: LOAD1  00261
+ 20: LOAD2  00315
+ 21: LOAD4  00356
 
 ==== src/core.asm
 00000                   * symbols of the other parts
-00000                   SAVE     EQU 00157B
 00000                   USRIN    EQU 00015B
+00000                   SAVE     EQU 00206B
+00000                   LOAD     EQU 00257B
 00000                   USROUT   EQU 00022B
-00000                   LOAD     EQU 00263B
 00000                   * SCELBAL: the memory layout of this build for a
                          16 K Micral N (a project choice
 00000                   *   00        the glue (src/glue-micral-n.asm)
@@ -1504,13 +1509,13 @@
 04475  056 026                   LHI 026B          **
 04477  066 000                   LLI 000B
 04501  106 332 002               CAL STRCP
-04504  150 157 000               JTZ SAVE          tt
+04504  150 206 000               JTZ SAVE          tt
 04507  066 277                   LLI 277B
 04511  056 001                   LHI 001B          **
 04513  036 026                   LDI 026B          **
 04515  046 000                   LEI 000B
 04517  106 332 002               CAL STRCP
-04522  150 263 000               JTZ LOAD          tt
+04522  150 257 000               JTZ LOAD          tt
 04525  066 360                   LLI 360B
 04527  056 026                   LHI 026B          **
 04531                   * S 12-27
@@ -4244,10 +4249,10 @@
 27346                            END
 
  SYMBOL  VALUE
-  1: SAVE   00157
-  2: USRIN  00015
-  3: USROUT 00022
-  4: LOAD   00263
+  1: USRIN  00015
+  2: SAVE   00206
+  3: LOAD   00257
+  4: USROUT 00022
   5: MSORG  30000
   6: MSPAGE 00060
   7: SSORG  32400
@@ -5306,18 +5311,18 @@
 
 ==== src/strings-patches.asm
 00000                   * symbols of the other parts
-00000                   SFAPCH   EQU 37415B
-00000                   PPRINT   EQU 37124B
+00000                   SCRPCH   EQU 37265B
+00000                   STORP    EQU 36470B
 00000                   POUTSF   EQU 37157B
+00000                   PINPUT   EQU 37315B
 00000                   INPUTS   EQU 37325B
 00000                   SCANCP   EQU 36405B
-00000                   SCRPCH   EQU 37265B
-00000                   PINPUT   EQU 37315B
-00000                   INSTRP   EQU 37347B
-00000                   STORP    EQU 36470B
-00000                   ARRAYP   EQU 37177B
-00000                   EVALPC   EQU 36370B
 00000                   PPRIN7   EQU 37137B
+00000                   INSTRP   EQU 37347B
+00000                   EVALPC   EQU 36370B
+00000                   ARRAYP   EQU 37177B
+00000                   SFAPCH   EQU 37415B
+00000                   PPRINT   EQU 37124B
 00000                   * SCELBAL: the memory layout of this build for a
                          16 K Micral N (a project choice
 00000                   *   00        the glue (src/glue-micral-n.asm)
@@ -5429,18 +5434,18 @@
 26640                            END
 
  SYMBOL  VALUE
-  1: SFAPCH 37415
-  2: PPRINT 37124
+  1: SCRPCH 37265
+  2: STORP  36470
   3: POUTSF 37157
-  4: INPUTS 37325
-  5: SCANCP 36405
-  6: SCRPCH 37265
-  7: PINPUT 37315
+  4: PINPUT 37315
+  5: INPUTS 37325
+  6: SCANCP 36405
+  7: PPRIN7 37137
   8: INSTRP 37347
-  9: STORP  36470
+  9: EVALPC 36370
  10: ARRAYP 37177
- 11: EVALPC 36370
- 12: PPRIN7 37137
+ 11: SFAPCH 37415
+ 12: PPRINT 37124
  13: MSORG  30000
  14: MSPAGE 00060
  15: SSORG  32400
@@ -5461,8 +5466,8 @@
 
 ==== src/strings.asm
 00000                   * symbols of the other parts
-00000                   EVALQ    EQU 01627B
 00000                   SCAN61   EQU 02024B
+00000                   EVALQ    EQU 01627B
 00000                   STORP1   EQU 04060B
 00000                   * SCELBAL: the memory layout of this build for a
                          16 K Micral N (a project choice
@@ -6592,8 +6597,8 @@
 37701                            END
 
  SYMBOL  VALUE
-  1: EVALQ  01627
-  2: SCAN61 02024
+  1: SCAN61 02024
+  2: EVALQ  01627
   3: STORP1 04060
   4: MSORG  30000
   5: MSPAGE 00060
@@ -6908,8 +6913,8 @@
 
 ==== src/fixes/S01-hjlfix.asm
 00000                   * symbols of the other parts
-00000                   SSORG    EQU 32400B
 00000                   SWITCH   EQU 11356B
+00000                   SSORG    EQU 32400B
 00000                   SSTRCL   EQU 35712B
 00000                   * S01  HJLFIX: the Strings Supplement's string c
                         omparison
@@ -6929,8 +6934,8 @@
 37707                            END
 
  SYMBOL  VALUE
-  1: SSORG  32400
-  2: SWITCH 11356
+  1: SWITCH 11356
+  2: SSORG  32400
   3: SSTRCL 35712
   4: HJLFIX 37701
 

@@ -1,0 +1,9 @@
+# S 2-1: the calculator mode; the book gives the value 29 for both (it prints 29.0)
+# images: scelbal scelbal-as-printed
+> PRINT 2*2 + 3*3 + 4*4
+~ 29
+> LET A = 2
+> LET B = 3
+> LET C = 4
+> PRINT A*A + B*B + C*C
+~ 29

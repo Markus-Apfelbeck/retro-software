@@ -45,6 +45,23 @@ TTYOW    LAI 1
          OUT 10B
          RET
 *
+* one hex digit from the line (the tape) as a nibble
+GNIB     CAL GETC
+         SUI 60B
+         CPI 12B
+         RTC
+         SUI 7
+         RET
+* two hex digits from the line into A, summed into C; Z when the sum is zero
+GHEX     CAL GNIB
+         RLC
+         RLC
+         RLC
+         RLC
+         LDA
+         CAL GNIB
+         ADD
+*        falls through: the checksum
 * checksum: A added into C; A and D keep the byte (Z when the sum is zero)
 SUM      LDA
          ADC
@@ -116,7 +133,7 @@ SAV1     LEI 20B
          JMP SAV1
 SAV3     LEI 2                 H,L is 26 364 already: the pointer, 2 bytes
          CAL BLOCK
-         LEI 0
+         INE                   E is 377 after a block: count 00, the end of file
          CAL BLOCK
          JMP EXEC              (S 11-6)
 *
@@ -124,22 +141,6 @@ SAV3     LEI 2                 H,L is 26 364 already: the pointer, 2 bytes
 * the end-of-file block, whose line is read to its LF; then DC3 stops the reader (the
 * ASR-33's automatic reader control, where the set has it). A block whose checksum does
 * not come to zero ends in the error TE (tape error: this glue's code).
-GNIB     CAL GETC
-         SUI 60B
-         CPI 12B
-         RTC
-         SUI 7
-         RET
-* two hex digits from the line into A, summed into C; Z when the sum is zero
-GHEX     CAL GNIB
-         RLC
-         RLC
-         RLC
-         RLC
-         LDA
-         CAL GNIB
-         ADD
-         JMP SUM
 LOAD     LCI 0                 the checksum starts at 0 (a good block leaves 0)
 LOAD1    CAL GETC
          CPI 72B               ':'
@@ -161,16 +162,17 @@ LOAD2    CAL GHEX
          JFZ LOAD2
          CAL GHEX              checksum
          JTZ LOAD1
-         LCI 305B              'E' of TE
-         JMP LOADX
+         LAI 23B               DC3: reader off
+         CAL USROUT
+         LHI 26B               no line number after the message (the core's
+         LLI 340B              ERROR adds AT LINE n when 26 340 is not 0)
+         LMI 0
+         LAI 324B              'T'
+         LCI 305B              'E'
+         JMP ERROR
 LOAD4    CAL GETC              the rest of the end-of-file line
          CPI 12B
          JFZ LOAD4
-         LCI 0
-LOADX    LAI 23B               DC3: reader off
+         LAI 23B               DC3: reader off
          CAL USROUT
-         LAC
-         NDA
-         JTZ EXEC              (S 11-6)
-         LAI 324B              'T'
-         JMP ERROR
+         JMP EXEC              (S 11-6)

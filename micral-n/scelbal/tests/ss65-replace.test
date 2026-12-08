@@ -1,0 +1,27 @@
+# Strings Supplement pp. 65-66: the search-and-replace program and its run as printed
+# images: scelbal scelbal-as-printed
+> 10 PRINT 'INPUT STRING';
+> 15 INPUT I$
+> 30 PRINT 'SEARCH STRING';
+> 40 INPUT S$
+> 50 PRINT 'REPLACE STRING';
+> 55 INPUT R$
+> 60 L=LEN(I$)
+> 70 L1=LEN(S$)
+> 80 FOR N=1 TO L-L1+1
+> 90 IF I$(:N;L1)=S$ GOTO 130
+> 100 NEXT N
+> 110 PRINT 'NOT FOUND'
+> 120 GOTO 10
+> 130 I$=I$(:1;N-1)+R$+I$(:N+L1)
+> 140 PRINT I$
+> 150 END
+> RUN
+> THIS IS A TEST OF SCELBAL.
+> SCELBAL.
+> STRING SCELBAL!
+= RUN
+= INPUT STRING?THIS IS A TEST OF SCELBAL.
+= SEARCH STRING?SCELBAL.
+= REPLACE STRING?STRING SCELBAL!
+= THIS IS A TEST OF STRING SCELBAL!

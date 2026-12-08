@@ -1,0 +1,21 @@
+# The glue's LOAD (not from the book): the tape of glue-save.test read back after power on, then a bad
+# checksum ends in the glue's error TE
+# images: scelbal
+> LOAD
+>> :101B000010B1B0A0D2C5CDA0D3C1D6C5A0D4C5D385
+>> :101B1000D406B2B0A0C1BDB50CB3B0A0D0D2C9CE6E
+>> :101B2000D4A0C1AAC1000000000000000000000015
+>> :0216F4001B25B4
+>> :0016F600F4
+> LIST
+> RUN
+> LOAD
+>> :101B000010B1B0A0D2C5CDA0D3C1D6C5A0D4C5D386
+= LIST
+= 10 REM SAVE TEST
+= 20 A=5
+= 30 PRINT A*A
+= RUN
+~ 25
+= LOAD
+= TE
