@@ -9,7 +9,8 @@ The Messiah suite for the MSX2+: notice on the parts of this program and their t
    (https://creativecommons.org/licenses/by-sa/4.0/). The music data the
    build makes from them (the driver streams in the cartridge) is an
    adaptation and is licensed CC BY-SA 4.0 as well: "after the edition by
-   Nicolas Sceaux". Handel's music itself is in the public domain.
+   Nicolas Sceaux". Handel's music itself is in the public domain. The
+   licence's text: ../../shared/messiah-score/src-nsceaux/LICENSE.CC-BY-SA-4.0.
 
 2. The chorale
 
@@ -26,8 +27,9 @@ The Messiah suite for the MSX2+: notice on the parts of this program and their t
    credits "In Memoriam Roland". It is used with the permission of its rights
    holders and is NOT covered by the MIT licence; it may be copied only as
    part of this program. The photograph is not part of this repository. The
-   lettering in both pictures is set in DejaVu (Bitstream Vera licence, which
-   allows embedding the type in a picture).
+   lettering in both pictures is set in DejaVu (Copyright (c) 2003 Bitstream,
+   Inc.; Bitstream Vera licence, text in data/LICENSE.DejaVu); the fonts
+   themselves are not in this repository.
 
 4. The assembler
 
