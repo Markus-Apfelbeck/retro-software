@@ -1,0 +1,421 @@
+; Milestone A1: "hello" in the machine's own type, a tune played by a timer interrupt, and a
+; small shape that moves while it plays. Toshiba T100 and Pasopia PA7010, 64 KB, no options.
+;
+; Loaded by asm/boot.z80 to 0100h with the ROM switched out; BC carries two ROM bytes that tell
+; the two models apart.
+;
+; Time comes from CTC channel 2 alone (100 interrupts a second): the tune's note lengths and the
+; shape's steps are counted in its ticks, never in instructions, so the program behaves the same
+; on a faster or slower Z80. The video memory is written one byte per horizontal retrace, as the
+; Technical Reference describes (pp.39-43).
+        .include hw.inc
+
+ROWLEN   EQU 81             ; a text row in video memory: the colour byte, then 80 characters
+BIGROW   EQU 2              ; the large letters: rows 2 to 8
+BIGCOL   EQU 12             ; 58 cells wide, centred
+TRACKROW EQU 19             ; the row the shape moves on
+TRACKCOL EQU 11
+TRACKLEN EQU 60             ; cells; the shape is two cells wide
+MAXPOS   EQU TRACKLEN-2
+TRACK    EQU TRACKROW*ROWLEN+TRACKCOL
+
+        ORG 0100h
+start:  di
+        ld sp,stack
+
+        ; which machine: the ROM bytes at 0327h and 0328h are 00 00 in the T100's ROM and
+        ; CA 12 in the Pasopia's T-BASIC 1.1 (the boot sector passes them in BC)
+        ld hl,model
+        ld (hl),0           ; neither
+        ld a,c
+        or b
+        jr nz,start_nott100
+        ld (hl),1
+start_nott100:
+        ld a,c
+        cp 0CAh
+        jr nz,start_known
+        ld a,b
+        cp 12h
+        jr nz,start_known
+        ld (hl),2
+start_known:
+        ; the PIO: port A all outputs (speaker and keyboard scan), port B all inputs, no interrupt
+        ld a,0CFh
+        out (PIO_AC),a
+        xor a
+        out (PIO_AC),a
+        ld a,07h
+        out (PIO_AC),a
+        ld a,0CFh
+        out (PIO_BC),a
+        ld a,0FFh
+        out (PIO_BC),a
+        ld a,07h
+        out (PIO_BC),a
+        xor a
+        out (PIO_A),a       ; speaker off
+
+        ; the CTC: all four channels stopped, then the program's vector table
+        ld a,CTC_STOP
+        out (CTC0),a
+        out (CTC1),a
+        out (CTC2),a
+        out (CTC3),a
+        ld a,vectors/256
+        ld i,a
+        im 2
+        ld a,vectors&255
+        out (CTC0),a        ; the vector base; the CTC adds twice the channel number
+
+        ; the two video 8255s as the ROM sets them, then 80 x 25 text with the picture off
+        ld a,82h
+        out (V_PPI1),a
+        ld a,89h
+        out (V_PPI2),a
+        ld hl,crtc80
+        ld b,0
+start_crtc:  ld a,b
+        out (CRTC_REG),a
+        ld a,(hl)
+        out (CRTC_DATA),a
+        inc hl
+        inc b
+        ld a,b
+        cp 16
+        jr nz,start_crtc
+        ld a,V_80COL+BLACK
+        out (V_MODE),a
+
+        ; clear the text block, give each row its colour
+        ld hl,0
+        ld c,0
+start_clear: ld a,' '
+        call vput
+        inc hl
+        ld a,h
+        cp 08h
+        jr nz,start_clear
+        ld hl,0
+        ld de,colours
+        ld b,25
+start_colour:
+        ld a,(de)
+        or V_COLOUR
+        call vput
+        inc de
+        push de
+        ld de,ROWLEN
+        add hl,de
+        pop de
+        djnz start_colour
+
+        ; the picture on
+        ld a,8
+        out (CRTC_REG),a
+        ld a,50h
+        out (CRTC_DATA),a
+
+        ; the tick: channel 2, timer, prescaler 256, constant 156: 100 interrupts a second
+        ld hl,tune
+        ld (noteptr),hl
+        ld a,1
+        ld (noteleft),a
+        ld a,CTC_T256+CTC_INT
+        out (CTC2),a
+        ld a,156
+        out (CTC2),a
+        ei
+
+        ; from here on the tune plays; everything below is drawn under it
+        call big
+        ld a,(model)
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,modeltext
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (line2+2),hl     ; the model's own line
+        ld ix,lines
+start_line:  ld l,(ix+0)
+        ld h,(ix+1)
+        ld a,h
+        or l
+        jr z,start_lines_done
+        ld e,(ix+2)
+        ld d,(ix+3)
+        call puts_centred
+        ld de,4
+        add ix,de
+        jr start_line
+start_lines_done:
+        ; the track and the shape at its left end
+        ld hl,TRACK
+        ld b,TRACKLEN
+        ld c,0
+start_dots:  ld a,'.'
+        call vput
+        inc hl
+        djnz start_dots
+        ld hl,TRACK
+        ld c,V_BIT8
+        ld a,' '
+        call vput
+        inc hl
+        call vput2
+static_done:
+
+; The shape moves one cell every four ticks. `shown` counts the steps drawn; the shape's place
+; depends on that count alone.
+main:   ld hl,(ticks)
+        srl h
+        rr l
+        srl h
+        rr l
+        ld de,(shown)
+        or a
+        sbc hl,de
+        jr nz,main_step
+        halt                ; nothing to do until the next tick
+        jr main
+main_step:  inc de
+        ld (shown),de
+        ld a,(pos)
+        ld e,a
+        ld d,0
+        ld hl,TRACK
+        add hl,de           ; the shape's left cell
+        ld a,(dir)
+        or a
+        jp m,main_left
+        ; to the right: a new cell at +2, the dot back at +0
+        push hl
+        inc hl
+        inc hl
+        ld c,V_BIT8
+        ld a,' '
+        call vput
+        pop hl
+        ld c,0
+        ld a,'.'
+        call vput
+        ld a,(pos)
+        inc a
+        ld (pos),a
+        cp MAXPOS
+        jr nz,step_done
+        ld a,0FFh
+        ld (dir),a
+        jr step_done
+main_left:  ; to the left: a new cell at -1, the dot back at +1
+        push hl
+        dec hl
+        ld c,V_BIT8
+        ld a,' '
+        call vput
+        pop hl
+        inc hl
+        ld c,0
+        ld a,'.'
+        call vput
+        ld a,(pos)
+        dec a
+        ld (pos),a
+        jr nz,step_done
+        ld a,1
+        ld (dir),a
+step_done:
+        jr main
+
+; The large letters: seven rows of five letters, each dot two reversed spaces.
+big:    ld ix,bigdata
+        ld hl,BIGROW*ROWLEN+BIGCOL
+        ld c,V_BIT8
+        ld b,7
+big_row:   push bc
+        ld b,5
+big_letter:
+        ld e,(ix+0)
+        inc ix
+        push bc
+        ld b,5
+big_dot:   sla e
+        jr nc,big_skip
+        ld a,' '
+        call vput
+        inc hl
+        call vput2
+        jr big_next
+big_skip:  inc hl
+big_next:  inc hl
+        djnz big_dot
+        inc hl
+        inc hl
+        pop bc
+        djnz big_letter
+        ld de,ROWLEN-60
+        add hl,de
+        pop bc
+        djnz big_row
+        ret
+
+; Writes the text at DE (it ends with 0) centred on the row that starts at HL.
+puts_centred:
+        push de
+        ld b,0
+puts_centred_len:   ld a,(de)
+        or a
+        jr z,puts_centred_got
+        inc de
+        inc b
+        jr puts_centred_len
+puts_centred_got:   pop de
+        ld a,82             ; column 1 + (80 - length) / 2
+        sub b
+        srl a
+        ld c,a
+        ld b,0
+        add hl,bc
+        ld c,0
+puts_centred_char:  ld a,(de)
+        or a
+        ret z
+        call vput
+        inc hl
+        inc de
+        jr puts_centred_char
+
+; Writes A to the video memory at HL with the ninth bit from C (0 or V_BIT8): one access in the
+; next horizontal retrace. vput2 writes a space. Keeps BC DE HL.
+vput2:  ld a,' '
+vput:   push af
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a     ; the read signal while address and data change: an access that
+        ld a,l              ;   came now would write nothing
+        out (V_ADDRL),a
+        pop af
+        out (V_DATA),a
+        ld a,h
+        or c
+        out (V_ADDRH),a     ; the write signal: everything is set
+        in a,(V_STAT)       ; this read forces "busy"; the access is made in the next retrace
+vput_wait:  in a,(V_STAT)
+        and V_BUSY
+        jr nz,vput_wait         ; until that retrace
+vput_over:  in a,(V_STAT)
+        and V_BUSY
+        jr z,vput_over          ; and until it is over
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a     ; the write signal off
+        ret
+
+; The tick, 100 times a second: counts, and plays the tune. A note sounds for its length less
+; one tick and is silent for the last one.
+tick:   push af
+        push hl
+        ld hl,(ticks)
+        inc hl
+        ld (ticks),hl
+        ld a,(noteleft)
+        dec a
+        ld (noteleft),a
+        jr z,tick_note
+        dec a
+        jr nz,tick_out
+        out (PIO_A),a       ; the last tick of a note: speaker off (A is 0)
+        jr tick_out
+tick_note:  ld hl,(noteptr)
+        ld a,(hl)
+        cp 0FFh
+        jr nz,tick_play
+        ld hl,tune          ; the end: once more
+        ld a,(hl)
+tick_play:  inc hl
+        or a
+        jr z,tick_rest
+        out (CTC1),a        ; the control word, then the time constant
+        ld a,(hl)
+        out (CTC1),a
+        ld a,SPEAKER
+        out (PIO_A),a
+tick_rest:  inc hl
+        ld a,(hl)
+        ld (noteleft),a
+        inc hl
+        ld (noteptr),hl
+tick_out:   pop hl
+        pop af
+        ei
+        reti
+
+; An interrupt nobody asked for.
+stray:  ei
+        reti
+
+        .align 8
+vectors:
+        dw stray            ; CTC channel 0
+        dw stray            ; channel 1
+        dw tick             ; channel 2
+        dw stray            ; channel 3
+
+; HD46505S registers 0 to 15 for 80 x 25 characters (TR p.38; the same values the ROM writes for
+; WIDTH 80, observed). Register 8 is F0h, picture off, until the screen is cleared; register 10
+; is 20h, no cursor.
+crtc80: db 113,81,93,38h,31,6,25,28,0F0h,7,20h,7,0,0,0,0
+
+; The colour of each of the 25 rows.
+colours:
+        db WHITE,WHITE
+        db CYAN,CYAN,WHITE,WHITE,WHITE,YELLOW,YELLOW
+        db WHITE,WHITE
+        db WHITE,WHITE,GREEN,WHITE,CYAN,WHITE,WHITE,WHITE
+        db YELLOW,WHITE,WHITE,CYAN,WHITE,WHITE
+
+; H E L L O, five dots wide (the high five bits), seven rows.
+bigdata:
+        db 10001000b,11111000b,10000000b,10000000b,01110000b
+        db 10001000b,10000000b,10000000b,10000000b,10001000b
+        db 10001000b,10000000b,10000000b,10000000b,10001000b
+        db 11111000b,11110000b,10000000b,10000000b,10001000b
+        db 10001000b,10000000b,10000000b,10000000b,10001000b
+        db 10001000b,10000000b,10000000b,10000000b,10001000b
+        db 10001000b,11111000b,11111000b,11111000b,01110000b
+
+; The text lines: the row's address in video memory, the text.
+lines:  dw 11*ROWLEN,text1
+line2:  dw 13*ROWLEN,0
+        dw 15*ROWLEN,text3
+        dw 22*ROWLEN,text4
+        dw 0
+modeltext:
+        dw textother,textt100,textpasopia
+text1:  db "Hello from 2026.",0
+textt100:
+        db "This is a Toshiba T100.",0
+textpasopia:
+        db "This is a Toshiba Pasopia PA7010.",0
+textother:
+        db "This is a Toshiba of the PA7010 family.",0
+text3:  db "New software in Z80 machine code, started by the machine's own IPL.",0
+text4:  db "The tune is played by a timer interrupt while the picture moves.",0
+
+tune:
+        .include tune.inc
+
+ticks:  dw 0
+shown:  dw 0
+pos:    db 0
+dir:    db 1
+noteptr: dw 0
+noteleft: db 0
+model:  db 0
+        ds 64
+stack:
+theend:

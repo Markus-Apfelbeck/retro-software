@@ -1,0 +1,199 @@
+; loader.z80: the first stage of the demo disk. The boot sector (boot.z80) loads this one track
+; and enters it; it shows the loading screen at once and then reads the program, track by track,
+; through the shared loader (progload.inc), with a progress line that grows with every track.
+;
+; The screen is the one the machine's IPL leaves, used as it stands: 36 columns by 24 rows of
+; text in the machine's own large type, already blank. Nothing is cleared and no mode is set, so
+; the title stands a few milliseconds after this stage is entered (a byte in one or two scan lines). What is
+; relied on (REAL-HARDWARE.md, 9a and 30): a text row there is 37 video memory cells, a colour
+; byte and 36 characters, from cell 0 (observed black-box: before it reads the disk the ROM
+; writes exactly the cells 0 to 887 = 24 x 37, with the CRT controller's register 1 at 37 and
+; its start address 0); a character with the ninth bit set is shown reversed (TR pp.27-39), so
+; a reversed blank is a solid block on both machines' character generators.
+;
+; Entered as the boot sector enters every program: BC = the model's two ROM bytes, the ROM
+; switched out, interrupts off, the motor just switched off, the stack under the boot sector.
+; It hands the same on to the program. It lies in the program's picture buffer, memory the
+; program uses only when it unpacks its first picture: nothing of this stage remains afterwards.
+        .include hw.inc
+
+STAGE   EQU 0B000h
+COLS    EQU 37              ; cells of a row of the 36-column screen
+TITLEAT EQU 9*COLS+1+5      ; row 9, column 5: the title's 25 characters in the middle
+WORDAT  EQU 12*COLS+1+13    ; row 12, column 13: LOADING, and DISK ERROR over it
+CODEAT  EQU 16*COLS+1+9     ; row 16, column 9: after DISK ERROR, the track that was not read
+
+        ORG STAGE
+begin:  ld a,40h
+        out (FD_CTRL),a     ; the motor on again: the boot sector switched it off a moment ago,
+                            ;   the disk still turns
+        ld (sig),bc
+        ld a,10             ; the cursor off (HD46505S register 10, bit 5)
+        out (CRTC_REG),a
+        ld a,20h
+        out (CRTC_DATA),a
+        ld c,0              ; (no ninth bit)
+        ld de,texts
+        call tlist          ; the title, its colour and LOADING
+        ld hl,(pbar)        ; the progress line, empty: a dot for each of its cells
+        ld a,(pwidth)
+        ld b,a
+begin_dots:
+        ld a,'.'
+        call vput
+        inc hl
+        djnz begin_dots     ; the loading screen stands: 64 bytes, 4 to 7 ms
+        ld hl,(pload)
+        ld a,(ptrack)
+        ld e,a
+        ld a,(pcount)
+        ld b,a
+        ld ix,progress
+shown:  call PROGLOAD
+        jr nc,loaded
+        ; A track was not read in the boot sector's five tries (each with its own seek). A real
+        ; drive may not have been up to speed or may have missed a step: wait half a second by
+        ; the screen's retraces (8192 scan lines; the read signal is on, nothing is written) and
+        ; take the same track again from where the loader stopped, three rounds in all.
+        ld a,(rounds)
+        dec a
+        ld (rounds),a
+        jr z,failed
+        push bc
+        ld bc,2000h
+settle: in a,(V_STAT)
+        and V_BUSY
+        jr nz,settle
+        dec bc
+        ld a,b
+        or c
+        jr nz,settle
+        pop bc
+        jr shown
+loaded: xor a
+        out (FD_CTRL),a     ; the motor off, as the boot sector hands a program over
+        ld bc,(sig)
+        ld hl,(pentry)
+        jp (hl)
+
+; A track could not be read in three rounds of the boot sector's five tries: DISK ERROR where
+; LOADING stood and, two rows under the line, where: the cylinder and the side of the track
+; (E, the boot sector's numbering: cylinder 1 + E / 2, side E mod 2). The motor off, stop. The
+; progress line stays as far as it came.
+failed: ld a,e
+        and 1
+        add a,'0'
+        ld (errside),a
+        ld a,e
+        srl a
+        inc a
+        ld b,'0'-1
+failed_tens:
+        inc b
+        sub 10
+        jr nc,failed_tens
+        add a,'0'+10
+        ld (errcyl+1),a
+        ld a,b
+        ld (errcyl),a
+        xor a
+        out (FD_CTRL),a
+        ld c,a
+        ld de,errtext
+        call tlist
+failed_stop:
+        jr failed_stop
+
+; progress: called by PROGLOAD after each track: `pstep` more cells of the line become blocks.
+progress:
+        ld a,(pstep)
+        ld b,a
+        ld hl,(pbar)
+        ld c,V_BIT8
+progress_next:
+        ld a,' '
+        call vput
+        inc hl
+        djnz progress_next
+        ld (pbar),hl
+        ret
+
+; tlist: the texts at DE: for each the cell of its first byte (a word; FFxxh ends the list) and
+; its bytes up to a zero. The ninth bit from C.
+tlist:  ld a,(de)
+        ld l,a
+        inc de
+        ld a,(de)
+        ld h,a
+        inc de
+        inc a
+        ret z
+tlist_next:
+        ld a,(de)
+        inc de
+        or a
+        jr z,tlist
+        call vput
+        inc hl
+        jr tlist_next
+
+; vput: byte A to video memory cell HL, the ninth bit from C (0 or V_BIT8): one access in the
+; next horizontal retrace (TR pp.39-43: the address and the data are set under the read signal,
+; then the write signal, a read of the status port forces "busy", and the access is over when
+; busy has gone and come back). Keeps BC, DE, HL.
+vput:   push af
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a
+        ld a,l
+        out (V_ADDRL),a
+        pop af
+        out (V_DATA),a
+        ld a,h
+        or c
+        out (V_ADDRH),a     ; the write signal: everything is set
+        in a,(V_STAT)       ; forces busy
+vput_wait:
+        in a,(V_STAT)
+        and V_BUSY
+        jr nz,vput_wait
+vput_over:
+        in a,(V_STAT)
+        and V_BUSY
+        jr z,vput_over
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a     ; the write signal off
+        ret
+
+        .include progload.inc
+
+; --- written by the disk builder (src/build.ts)
+ptrack: db 2                ; the program's first track (the boot sector's numbering)
+pcount: db 1                ; its tracks
+pload:  dw 0100h            ; where it goes
+pentry: dw 0100h            ; where it starts
+pstep:  db 1                ; cells of the progress line for one track
+pwidth: db 1                ; cells of the whole line: pstep x pcount
+pbar:   dw 0                ; the line's first cell; then the cell it has reached
+sig:    dw 0                ; the boot sector's BC: which machine
+
+; The loading screen. The first byte of a row is its colour (TR p.39); the title comes first.
+texts:  dw TITLEAT
+        db "THE MACHINE AND ITS STORY",0
+        dw 9*COLS
+        db V_COLOUR+YELLOW,0
+        dw WORDAT
+        db " LOADING  ",0
+        dw 0FFFFh
+errtext:
+        dw WORDAT
+        db "DISK ERROR",0
+        dw CODEAT
+        db "CYLINDER "
+errcyl: db "00 SIDE "
+errside: db "0",0
+        dw 0FFFFh
+rounds: db 3
+codeend:
+theend:

@@ -1,0 +1,192 @@
+; The boot sector of the opening disks for the Toshiba T100 and Pasopia PA7010.
+;
+; What the machine's IPL does with a disk in FD1 (observed black-box on both ROMs,
+; tools/observe-ipl.ts): it resets the controller, sends SPECIFY (03 3F 03), switches the motor
+; on, recalibrates, seeks cylinder 1 and reads ONE sector, cylinder 1, side 0, record 1, 256
+; bytes, double density (READ DATA 46 00 01 00 01 01 10 0E FF), to D000h-D0FFh, ends the command
+; with terminal count and, if the sector's first byte is F3h (the DI instruction), jumps to D000h
+; with interrupts off, interrupt mode 2, the ROM mapped and the motor running. Any other first
+; byte and it tries the other drives and goes on to BASIC. Cylinder 0 is not read, and there is
+; no checksum.
+;
+; This sector then loads the program: `count` whole tracks from the next track on, to `load`,
+; switches the motor off and the ROM out (64 KB of RAM) and jumps to `entry` with
+;   BC = the ROM's bytes at 0327h and 0328h (they tell the models apart: 0000h in the T100's
+;        ROM, 12CAh in the Pasopia's T-BASIC 1.1),
+;   interrupts off, the stack under this sector (the program sets its own).
+; If a track cannot be read in five tries it stops the motor, writes "DISK ERROR" at the top
+; left of the screen (the 36-column text screen the IPL leaves) and halts.
+;
+; Tracks are numbered from 0 = cylinder 1 side 0 (this sector is its first record; the other
+; fifteen are free), 1 = cylinder 1 side 1, 2 = cylinder 2 side 0 and so on: track t is 4096
+; bytes at 8192 + 4096 t of a raw disk image. A track is read record by record, one READ DATA
+; command for each, ended by terminal count after its 256 bytes: the way the IPL and Toshiba's own
+; CP/M and T-DISK BASIC loaders were seen to read (never more than one record a command).
+; The read routine stays callable at BOOT_READ while D000h-D0FFh is left alone (the motor must be
+; running and up to speed, the stack the caller's).
+;
+; The controller is driven as its data sheet says (uPD765, non-DMA mode: one status poll per
+; byte) and as the ROM was seen to do it: terminal count off before a command (port E0h), on
+; after the last byte (E2h), SENSE INTERRUPT STATUS repeated until the seek has ended.
+        .include hw.inc
+
+        ORG BOOT
+        di                  ; F3h: the byte the IPL looks for
+        jr start
+        jp read             ; BOOT_READ, at D003h
+
+; The disk builder writes three values into the instructions below: where the program goes
+; (`load`), its length in tracks of 4096 bytes (`count`) and where it starts (`entry`).
+start:  ld sp,BOOT          ; the stack lies under this sector until the program sets its own
+load    EQU $+1
+        ld hl,0100h
+count   EQU $+1
+        ld b,1
+        ld e,1
+        call read
+        ld a,0
+        out (FD_CTRL),a     ; motor off (the flags stay)
+        jr c,failed
+        ld bc,(0327h)       ; the model's signature, while the ROM can be read
+        ld a,MEM_RAM
+        out (MEMMODE),a     ; the ROM out: 64 KB of RAM
+entry   EQU $+1
+        jp 0100h
+
+; The disk could not be read: the message into the first text row (video memory 1 to 10; cell 0
+; is the row's colour byte), one character per horizontal retrace (TR pp.39-43), then stop.
+failed: out (V_ADDRH),a     ; A is 0: address high 0, write signal
+        ld hl,message
+        ld bc,0A01h         ; ten characters, from cell 1
+failed_next:
+        ld a,c
+        out (V_ADDRL),a
+        ld a,(hl)
+        out (V_DATA),a
+        in a,(V_STAT)       ; forces busy: the access is made in the next retrace
+failed_wait:
+        in a,(V_STAT)
+        and V_BUSY
+        jr nz,failed_wait
+        inc hl
+        inc c
+        djnz failed_next
+failed_stop:
+        jr failed_stop
+
+; Reads B tracks from track E on to HL. Returns carry set if a track could not be read in five
+; tries. Changes AF BC DE HL.
+read:   ld a,5
+        ld (tries),a
+read_track:
+        push hl             ; kept for another try
+        push de
+        push bc
+        ld a,e
+        srl a               ; side into carry
+        inc a               ; cylinder (track 0 is cylinder 1, side 0)
+        ld (cmd+2),a
+        ld a,0
+        rla
+        ld (cmd+3),a        ; H
+        add a,a
+        add a,a
+        ld (cmd+1),a        ; head select, drive 0
+        ld a,0Fh            ; SEEK, then the same head, drive and cylinder bytes
+        call put
+        ld de,cmd+1
+        ld b,2
+        call send
+        call sense
+        ld a,1              ; records 1 to 16
+read_record:
+        ld (cmd+4),a
+        out (FD_TCOFF),a
+        ld de,cmd
+        ld b,9
+        call send
+        ld bc,FD_DATA       ; B = 0: 256 bytes
+read_wait:
+        in a,(FD_STAT)
+        rla
+        jr nc,read_wait     ; no byte yet
+        and 40h             ; (bit 5 before the shift) still in the execution phase?
+        jr z,read_over      ; no: the controller ended the command itself, an error
+        ini
+        jr nz,read_wait
+        out (FD_TCON),a     ; terminal count: the command ends with this record
+read_over:
+        call get            ; ST0
+        and 0C0h            ; 0 = normal termination
+        push af
+        ld b,6
+read_rest:
+        call get            ; ST1, ST2, C, H, R, N
+        djnz read_rest
+        pop af
+        jr nz,read_again
+        ld a,(cmd+4)
+        inc a
+        cp 17
+        jr nz,read_record
+        pop bc
+        pop de
+        pop af              ; (the kept destination is not needed)
+        inc e
+        djnz read_track
+        or a                ; carry clear
+        ret
+read_again:
+        ld hl,tries
+        dec (hl)
+        pop bc
+        pop de
+        pop hl
+        scf
+        ret z
+        jr read_track
+
+; Waits for a seek to end: SENSE INTERRUPT STATUS until ST0 has "seek end".
+sense:  ld a,08h
+        call put
+        call get
+        cp 80h              ; "invalid command": no interrupt is waiting yet
+        jr z,sense
+        ld c,a
+        call get            ; the present cylinder
+        bit 5,c
+        jr z,sense
+        ret
+
+; Sends B command bytes from DE.
+send:   ld a,(de)
+        inc de
+        call put
+        djnz send
+        ret
+
+; Sends A when the controller asks for a byte.
+put:    push af
+put_wait:
+        in a,(FD_STAT)
+        and 0C0h
+        cp 80h
+        jr nz,put_wait
+        pop af
+        out (FD_DATA),a
+        ret
+
+; Takes a byte when the controller offers one.
+get:    in a,(FD_STAT)
+        and 0C0h
+        cp 0C0h
+        jr nz,get
+        in a,(FD_DATA)
+        ret
+
+cmd:    db 46h,0,0,0,1,1,16,0Eh,0FFh ; READ DATA (MFM), head and drive, C, H, R, N, EOT, GPL, DTL
+tries:  db 0
+message: db "DISK ERROR"
+codeend:
+        DS BOOT+100h-codeend
+theend:

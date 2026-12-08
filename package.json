@@ -9,12 +9,14 @@
     "altair/altair-programs",
     "altair/altair-speaks",
     "poly88/poly-88-sings-christmas-carols",
-    "poly88/poly-88-speaks"
+    "poly88/poly-88-speaks",
+    "t100/t100-sings-christmas-carols",
+    "t100/the-machine-and-its-story"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "verify": "sh altair/build.sh && sh poly88/build.sh"
+    "verify": "sh altair/build.sh && sh poly88/build.sh && sh t100/build.sh"
   },
   "engines": {
     "node": ">=22.18"
