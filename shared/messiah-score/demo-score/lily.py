@@ -2,7 +2,7 @@
 """Read the note text of Nicolas Sceaux's LilyPond edition of Handel's Messiah (CC BY-SA 4.0).
 
 Shared by the C64 and the MSX2+ Messiah demos (machine-neutral). Written for the C64 demo
-(c64/demos/messiah/tools/score.py), moved here unchanged except for this header and PARTS.
+(c64/messiah/demo/tools/score.py), moved here unchanged except for this header and PARTS.
 
 Our own small reader for the subset the edition's part files use: italiano note names in absolute octaves,
 durations with dots, rests, whole-bar rests (R1*n), ties (~), beams, articulations and dynamics.
@@ -137,7 +137,7 @@ if __name__ == '__main__':
 
 
 # ---------------------------------------------------------------------------------------------- 32nds (12/8)
-# the C64 demo's reader for the Pifa (c64/demos/pifa/tools/arrange.py): time in 32nds, whole-bar rests of a dotted
+# the C64 demo's reader for the Pifa (c64/messiah/pifa/tools/arrange.py): time in 32nds, whole-bar rests of a dotted
 # whole (12/8), trills and fermatas kept. Moved here unchanged except for the names.
 U32 = 32
 TOK32 = re.compile(

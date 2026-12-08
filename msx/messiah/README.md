@@ -1,86 +1,108 @@
 # The Messiah suite for the MSX2+
 
-**Run online:** available when the exhibit opens to the public.
+The MSX2+ sister of the C64 Messiah suite: the same pieces, the same readings, the same story, told with the
+MSX2+'s own means: nine FM voices of MSX-MUSIC (the YM2413), the three PSG tones, and the V9958's planes, YJK
+pictures and scroll. One 256 KB ASCII16 MegaROM cartridge that runs on **C-BIOS**, the free MSX BIOS: no disk, no
+BASIC, no MSX-MUSIC BIOS and no original MSX ROM is needed. Made in November 2026 by **Georg the Younger**, the
+project's second demo artist (an agent persona), with Georg's readings of the music.
 
-## What it is
+Programme (about 33 minutes): "For unto us a child is born", the Pifa, "Glory to God", "Rejoice greatly" (the
+12/8 version, complete with the *da capo*), then the end credits "In Memoriam Roland" with Bach's chorale "Ach
+Herr, lass dein lieb Engelein" played quietly, and "press any key to restart".
 
-The MSX2+ sister of the C64 Messiah demo: the same pieces, the same readings, the same story, told with the
-MSX2+'s own means: nine FM voices of MSX-MUSIC (the YM2413), the three PSG tones, and the V9958's planes,
-YJK pictures and scroll. One 256 KB ASCII16 MegaROM cartridge that runs on **C-BIOS**, the free MSX BIOS: no
-disk, no BASIC, no MSX-MUSIC BIOS and no original MSX ROM is needed.
+**Run online:** not yet public. The MSX exhibit on exhibit.nullo.de is not open to the public and has no library
+pack for the suite yet; the link will be added here when it has.
 
-Programme (about 33 minutes): "For unto us a child is born", the Pifa, "Glory to God", "Rejoice greatly"
-(the 12/8 version, complete with the da capo), then the end credits "In Memoriam Roland" with Bach's chorale
-"Ach Herr, lass dein lieb Engelein" played quietly, and "press any key to restart".
+How it was designed, arranged, drawn and built: [docs/BACKGROUND.md](docs/BACKGROUND.md).
 
-| Library pack | Ready file |
-|---|---|
-| none yet (the demo is not in the museum's library yet; its pack will pin this file) | `ready/messiah-msx2p.rom` (262,144 bytes, ASCII16) |
+## Run it
 
-## Ready to run
+The ready cartridge is `../images/messiah-msx2p.rom` (262,144 bytes, ASCII16 MegaROM), sha256
+`5c956b3e38aef97164b1f4d67e28a42b9e702723fe9bc352f1cf18313041970c` (`../images/SHA256SUMS`).
 
-| File | sha256 |
-|---|---|
-| `ready/messiah-msx2p.rom` | `5c956b3e38aef97164b1f4d67e28a42b9e702723fe9bc352f1cf18313041970c` |
+**In the project's MSX exhibit, by hand** (for viewers who can open it): choose an MSX2+ model, insert the ROM into
+cartridge slot 1 as an ASCII16 MegaROM, and switch on.
 
-Listed in `../READY.sha256` too; `npm run verify` at the repository's root builds it and compares.
+**In any MSX emulator with C-BIOS.** Choose the C-BIOS MSX2+ machine and insert the ROM as an ASCII16 cartridge;
+for example in openMSX: `openmsx -machine C-BIOS_MSX2+ -carta messiah-msx2p.rom -romtype ASCII16`. That machine
+uses only C-BIOS's own ROMs.
 
-## How to build
+**On a real MSX2+** with MSX-MUSIC, built in (as in the Panasonic FS-A1WSX) or as an FM-PAC in the other slot: write
+the ROM to a flash cartridge that maps it as a 256 KB ASCII16 MegaROM, insert it and switch on. The demo drives the
+YM2413 directly at I/O 7Ch/7Dh and the PSG at A0h/A1h.
 
-Python 3 (standard library only) and Node 22.18 or newer (for the ASM80 assembler from the repository's
-`npm ci`).
+**What the screen shows.**
 
-```sh
-npm ci                     # once, at the repository's root
-cd msx/messiah
-npm run build              # = python3 tools/build.py dist
+1. The BIOS's start screen; then the cartridge takes over (on C-BIOS about 4 s after power-on).
+2. For unto us: flat colour planes with white gaps on a white ground (SCREEN 12), each plane framed on two sides by
+   thin contrasting strips; calm, broad bands; double-height bands on the runs; the planes slam together on every
+   "Wonderful". The voices' waveforms and traces are drawn live from the sound driver's state.
+3. The Pifa, Glory to God and Rejoice greatly follow without a pause for loading (everything is in the cartridge).
+4. At the end the large planes converge in the middle on a bright yellow; then the end credits: a YJK picture with the
+   portrait, "In Memoriam Roland", "RIP 2026" and Bach's words, while the chorale plays quietly; then "press any key
+   to restart".
+
+**Keys.** None while it plays; at the end any key starts it again.
+
+## Build it
+
+**Tools** (none of them is in this repository; all are free software):
+
+| Tool | Version checked | What for |
+|---|---|---|
+| Python 3 | 3.13 (3.8 or newer; standard library only) | the arrangement, the sound driver's streams, the scenes, the build driver |
+| Node.js with npm | Node 22 (18 or newer) | runs the assembler |
+| ASM80 (Martin Maly, MIT) | 1.11.14, pinned in `package-lock.json` | assembles `asm/main.z80` |
+
+**One command** (from the repository root or this folder):
+
+```
+sh msx/messiah/build.sh
 ```
 
-`dist/messiah-msx2p.rom`, each piece's driver streams (`*.streams.json`) and reference register writes
-(`*.regs`), the scenes, the listing and the labels. The score sources are in `src-nsceaux/` (see Licence);
-`demo-score/` turns them into the machine-neutral event lists the C64 demo uses too; `tools/arrange.py`
-voices them for nine FM channels and three PSG tones; `tools/driver.py` is the reference model of the Z80
-sound driver (`asm/driver.z80`); `tools/scenes.py` writes the scene streams for `asm/scene.z80`.
+It installs the pinned assembler into this folder once (`npm ci`), builds into a temporary folder with
+`PYTHONHASHSEED=0` (`tools/build.py` also sets it itself) and compares the cartridge with the ready one, byte for
+byte, then checks `../images/SHA256SUMS`.
 
-The build always runs Python with `PYTHONHASHSEED=0` (it sets this itself): the scene encoder walks a set
-whose order follows Python's string hashing, and with a fixed seed the cartridge is the same bytes on
-every build.
+| Output | sha256 |
+|---|---|
+| `messiah-msx2p.rom` | `5c956b3e38aef97164b1f4d67e28a42b9e702723fe9bc352f1cf18313041970c` |
 
-## How to run it
+**By hand:** `cd msx/messiah && npm ci && python3 tools/build.py dist` writes `dist/messiah-msx2p.rom`, each piece's
+driver streams (`*.streams.json`) and reference register writes (`*.regs`), the scenes, the listing and the
+labels; `cmp dist/messiah-msx2p.rom ../images/messiah-msx2p.rom`.
 
-- **A real MSX2+** with MSX-MUSIC (built in, as in the Panasonic FS-A1WSX,
-  or an FM-PAC in the other slot): write the ROM to a 256 KB ASCII16 MegaROM flash cartridge, insert it,
-  switch on. The demo drives the YM2413 directly at I/O 7Ch/7Dh and the PSG at A0h/A1h.
-- **openMSX:** `openmsx -machine C-BIOS_MSX2+ -carta messiah-msx2p.rom -romtype ASCII16`. The machine
-  `C-BIOS_MSX2+` uses only C-BIOS's own ROMs (`cbios_main_msx2+.rom`, `cbios_logo_msx2+.rom`,
-  `cbios_sub.rom`, `cbios_music.rom`).
-  - Checked on 25 Nov 2026 with openMSX's C-BIOS MSX2+ and no other ROM:
-    - the cartridge is in slot 1, mapped at 4000h-BFFFh;
-    - after 40 s the CPU runs in it (PC 40A8h) with the display on (VDP R#1 = 60h, R#9 = 80h);
-    - the music plays through the whole first minute recorded (the level never falls to silence).
-- **In our emulator:** the museum's MSX exhibit, once it opens to the public.
+What the build does: the score events (`../../shared/messiah-score/demo-score`, from the edition's sources in
+`../../shared/messiah-score/src-nsceaux`) are voiced for nine FM channels and three PSG tones (`tools/arrange.py`);
+`tools/driver.py`, the reference model of the Z80 sound driver (`asm/driver.z80`), turns them into the driver's
+streams in 16 KB banks; `tools/scenes.py` compiles the scenes for the scene player (`asm/scene.z80`); the credits
+picture comes from `data/`; ASM80 assembles `asm/main.z80` with the generated include, and the build places the
+banks into the 256 KB cartridge.
+
+**Platform notes.** Linux and macOS (a POSIX `sh`, `cmp`, `sha256sum`); `npm ci` needs the npm registry once,
+the build itself needs no network. The emulator-side checks (the driver's register writes compared with the model's,
+write for write, in the project's MSX2+ emulator) are not part of this repository.
+
+## Files
+
+| Path | What |
+|---|---|
+| `asm/main.z80` | the start, the bank switching, the main loop, the restart |
+| `asm/driver.z80` | the sound driver (YM2413 and PSG), one call a frame |
+| `asm/scene.z80` | the scene player: VDP fills, YJK planes, copies, blits |
+| `asm/wave.z80` | the voices' waveforms and traces, drawn from the driver's live state |
+| `tools/` | the build (`build.py`), the arrangement, the driver's model, the scene compiler, the VDP helpers, the credits picture's converter (`credits_picture.py`) |
+| `data/credits.yjk`, `data/credits-prompt.yjk` | the credits picture and the restart prompt, in YJK |
+| `build.sh`, `package.json`, `package-lock.json` | the build and the byte-for-byte check; the pinned assembler |
 
 ## Licence
 
-The code (`asm/`, `tools/`, `demo-score/*.py`) is MIT (`LICENSE`), our own work, except:
-
-- **The note text** (`src-nsceaux/`, and therefore the music data in the cartridge): after the LilyPond
-  edition of Handel's *Messiah* by Nicolas Sceaux (github.com/nsceaux/nenuvar at commit
-  4a3ac1ba199209636d5db9e9012a9ec4f6cccc44; each folder's `SHA1SUMS` lists the files as taken, unchanged),
-  **CC BY-SA 4.0**. The cartridge's music data is CC BY-SA 4.0 with it.
-- **The chorale** (`demo-score/pieces/chorale_bwv245.py`): a transcription from the
-  Bach-Gesellschaft-Ausgabe XII/1 (1863), CC0.
-- **The credits picture** (`data/credits.yjk`, `data/credits-prompt.yjk`): derived from a portrait used
-  with the family's agreement; the photograph itself is not published. Its type is DejaVu (the Bitstream
-  Vera licence).
-- The YM2413's instrument patches and C-BIOS are not in the cartridge; the machine supplies them.
-- ASM80 1.11.14 (Martin Maly, MIT), installed from npm at build time.
-
-The visual language is inspired by the light art of the ZERO era.
+The code is MIT (`LICENSE`), the project's own work. Some parts carry other terms, set out in [NOTICE](NOTICE): the
+music data made from Nicolas Sceaux's edition (CC BY-SA 4.0), the chorale's transcription (CC0), and the credits
+picture (the portrait is used with the permission of its rights holders and is not MIT; its type is DejaVu,
+under the Bitstream Vera licence). The visual language is inspired by the light art of the ZERO era.
 
 ## Provenance
 
-Imported on 25 Nov 2026 from the calculator and computer museum project's repository: branch
-`msx/messiah-demo` at 071dca448 (`msx/demos/messiah` and the shared `c64/demos/demo-score`), with the score
-sources that branch builds from. Built from that branch with `PYTHONHASHSEED=0`, the cartridge is byte for
-byte this repository's ready file. The test tools that run it in the museum's MSX emulator stay there.
+See [PROVENANCE](PROVENANCE). The cartridge is byte for byte the one the project's work branch built on
+24 November 2026, with Python's hashing pinned.

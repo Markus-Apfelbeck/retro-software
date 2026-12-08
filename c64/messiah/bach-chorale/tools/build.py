@@ -3,7 +3,7 @@
 (../sid-player/player.asm, assembled with ACME) and a PSID v2 header. Song 1 is voiced for the 8580,
 song 2 is the 6581 fallback.
 
-    python3 tools/build.py [--out build/chorale.sid]      (run in c64/demos/bach-chorale)
+    python3 tools/build.py [--out build/chorale.sid]      (run in c64/messiah/bach-chorale)
 """
 import os
 import subprocess
@@ -37,8 +37,8 @@ def main():
     h[0x10:0x12] = (1).to_bytes(2, 'big')
     h[0x12:0x16] = (3).to_bytes(4, 'big')            # both songs on the CIA timer (100 Hz)
     h[0x16:0x36] = field('Ach Herr lass dein lieb Engelein')
-    h[0x36:0x56] = field('J. S. Bach, arr. calcsim')
-    h[0x56:0x76] = field('2026 calcsim, BWV 245/40, BGA')
+    h[0x36:0x56] = field('J. S. Bach, arr. Georg')
+    h[0x56:0x76] = field('2026 Georg, BWV 245/40, BGA')
     h[0x76:0x78] = ((1 << 2) | (3 << 4)).to_bytes(2, 'big')  # PAL; 6581 and 8580
     open(out, 'wb').write(bytes(h) + LOAD.to_bytes(2, 'little') + body)
     print(f'{out}: {len(body)} bytes at ${LOAD:04x}-${LOAD + len(body) - 1:04x}')

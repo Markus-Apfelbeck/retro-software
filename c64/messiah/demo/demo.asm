@@ -112,8 +112,8 @@ dSid8580
         lda HDRFAM          ; the movement's colour family for the light
         sta dSlamI
 dSync   lda $d012           ; the music's timer starts at raster line 0: the ticks fall on the same frames on
-        bne dSync           ; every machine (23 Nov 2026: started wherever the beam was, a run on x64sc and one
-        lda $d011           ; on ours stood a tick apart)
+        bne dSync           ; every machine (23 Nov 2026: started wherever the beam was, two runs could
+        lda $d011           ; stand a tick apart)
         bmi dSync
         jsr init            ; (it clears the SID)
         lda #$7f

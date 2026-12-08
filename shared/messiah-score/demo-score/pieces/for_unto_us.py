@@ -1,6 +1,6 @@
 """The interpretation of "For unto us a child is born" (Handel, Messiah HWV 56, No. 12), draft 3.
 
-the C64 demo's tables from c64/demos/messiah/tools/arrange.py (draft 3, 22 Nov 2026; INTERPRETATION.md explains
+the C64 demo's tables from c64/messiah/demo/tools/arrange.py (draft 3, 22 Nov 2026; INTERPRETATION.md explains
 every choice): the home tempo (crotchet 82), the relative tempo map, the dynamics map (level 0-15) and the
 five acclamations of every "Wonderful, Counsellor" block. Copied, not changed: both demos play the same reading.
 """

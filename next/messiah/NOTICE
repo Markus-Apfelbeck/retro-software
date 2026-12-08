@@ -1,0 +1,37 @@
+Messiah.app (NeXT): notice on the parts of this program and their terms
+
+1. The score data
+
+   The movements' message tables (movements.c, made by gen.sh) are built from
+   the shared score events (../../shared/messiah-score), whose note text is
+   after Nicolas Sceaux's LilyPond edition of Handel's Messiah
+   (https://github.com/nsceaux/nenuvar, commit
+   4a3ac1ba199209636d5db9e9012a9ec4f6cccc44), licensed CC BY-SA 4.0
+   (https://creativecommons.org/licenses/by-sa/4.0/). The music data made
+   from it is CC BY-SA 4.0 as well: "after the edition by Nicolas Sceaux".
+   lyrics_fuu.py aligns Charles Jennens's text (public domain) to the parts.
+
+2. The Bach transcriptions
+
+   score/bwv244_68.py (St Matthew Passion BWV 244/68, the A section) and the
+   shared chorale BWV 245/40: transcribed for this project from the
+   Bach-Gesellschaft edition (public domain); dedicated to the public domain
+   under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+3. Two facts from NeXT's Music Kit
+
+   The noise generator in dsp/messiah44.asm uses the multiplier of a linear
+   congruential generator (5609937) as the Music Kit's unoise unit generator
+   does (Copyright 1989/1990 NeXT, Inc.; the Music Kit's licence allows use
+   with the attribution kept); the DSP's external memory map (external RAM
+   from $2000) follows the Music Kit's memory map files. No Music Kit or
+   Motorola source code is in this repository.
+
+4. Everything else
+
+   All other files (the application, the DSP engine, the generators, the
+   stage map, the documents) are the project's own work, licensed under the
+   MIT licence in LICENSE; the documents in docs/ are licensed CC BY 4.0.
+
+OPENSTEP, its frameworks and its Developer tools are not part of this
+repository; the program is built with them and runs on them.

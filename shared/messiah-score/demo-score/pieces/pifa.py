@@ -1,7 +1,7 @@
 """Handel, Messiah HWV 56, No. 13, Pifa (Pastoral Symphony): Larghetto e mezzo piano, 12/8, A (11 bars),
 B (10 bars), A da capo ending on the fermata.
 
-The reading is the C64 demo's draft 1 (c64/demos/pifa/tools/arrange.py; not yet heard by the project's ear, may change):
+The reading is the C64 demo's draft 1 (c64/messiah/pifa/tools/arrange.py; not yet heard by the project's ear, may change):
 dotted crotchet about 44 (quavers 132), a breath before each fermata, the B part's small swell, the da capo softer
 and slower into the last fermata. Copied unchanged: TEMPO (quavers a minute) and DYNAMICS at bar breakpoints of
 the performance (A B A, floats allowed), FERMATA_STRETCH. Time in 32nds (the trills); a beat is a quaver.

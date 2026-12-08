@@ -1,0 +1,8 @@
+Messiah: a Christmas suite (Commodore 64), 2026, by Georg, the project's demo artist (arrangement, 6502 code, pictures).
+new (MIT): demo/demo.asm demo/loader.asm demo/tools/ pifa/tools/ suite/tools/ bach-chorale/tools/ sid-player/player.asm (written 2026)
+data (MIT, made by the tools): demo/data/credits.asm (demo/tools/credits.py; lettering in the C64's own character set, see NOTICE)
+after Nicolas Sceaux's edition (CC BY-SA 4.0): demo/src-nsceaux/ ../../shared/messiah-score/src-nsceaux/ (unchanged, SHA1SUMS)
+transcription (CC0): bach-chorale/chorale.py (Bach-Gesellschaft-Ausgabe XII/1, 1863)
+used with permission (not MIT): demo/data/portrait.asm (from a photograph that is not published)
+release: ../images/messiah-suite-2026-11-25c.d64, the suite's release of 25 Nov 2026, built from the project's source of that day (the source archive the exhibit's library pack holds differs from it only in two comments); imported here on 8 Dec 2026.
+credit: arrangement, code and pictures by Georg; notes after the edition by Nicolas Sceaux; inspired by the light art of the ZERO era.

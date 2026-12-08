@@ -3,7 +3,7 @@
 
     python3 arrange.py <events.json> <out.json>
 
-The event list comes from c64/demos/demo-score/events.py (the C64 demo's interpretation: tempo, dynamics, accents).
+The event list comes from shared/messiah-score/demo-score/events.py (the C64 demo's interpretation: tempo, dynamics, accents).
 Here every line of the score gets its own voice: no arpeggios, no line dropped. The output holds the twelve
 channel streams and the level stream in the driver's format (driver.py), and a summary.
 

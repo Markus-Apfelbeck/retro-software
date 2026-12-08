@@ -1,9 +1,9 @@
 """J. S. Bach, Johannes-Passion BWV 245, No. 40, the closing chorale "Ach Herr, lass dein lieb Engelein".
 
 The note text and the form are the C64 demo's transcription from the Bach-Gesellschaft-Ausgabe XII/1 (1863),
-pp. 131-132 (c64/demos/bach-chorale/chorale.py; CC0 1.0), copied unchanged; so are his draft-2 reading
+pp. 131-132 (c64/messiah/bach-chorale/chorale.py; CC0 1.0), copied unchanged; so are his draft-2 reading
 (TEMPO and DYNAMICS at beat indexes, the fermatas a breath: 1.25 beats, the last chord 1.67) from
-c64/demos/bach-chorale/tools/arrange.py. In the demos it is the end credits "In Memoriam Roland", played quietly.
+c64/messiah/bach-chorale/tools/arrange.py. In the demos it is the end credits "In Memoriam Roland", played quietly.
 """
 
 TITLE = 'Ach Herr, lass dein lieb Engelein (BWV 245/40)'

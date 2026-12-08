@@ -3,7 +3,7 @@
 Engelein" (BWV 245/40), for the shared player (../sid-player/player.asm). MIT (the code); the note text
 is our transcription of the Bach-Gesellschaft edition (public domain; chorale.py, CC0).
 
-    python3 tools/arrange.py <out music.asm> [--json out.json]        (run in c64/demos/bach-chorale)
+    python3 tools/arrange.py <out music.asm> [--json out.json]        (run in c64/messiah/bach-chorale)
 
 Four voices on three: the soprano on voice 1, the bass on voice 3, and on voice 2 one held inner voice,
 the alto or the tenor, chosen beat by beat (the one that completes the chord, a dissonance first, with

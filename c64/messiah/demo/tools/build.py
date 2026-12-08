@@ -39,8 +39,8 @@ def main():
     h[0x10:0x12] = (1).to_bytes(2, 'big')
     h[0x12:0x16] = (3).to_bytes(4, 'big')            # both songs on the CIA timer (100 Hz)
     h[0x16:0x36] = field('For unto us a child is born')
-    h[0x36:0x56] = field('G. F. Handel, arr. calcsim')
-    h[0x56:0x76] = field('2026 calcsim, CC BY-SA 4.0')
+    h[0x36:0x56] = field('G. F. Handel, arr. Georg')
+    h[0x56:0x76] = field('2026 Georg, CC BY-SA 4.0')
     h[0x76:0x78] = ((1 << 2) | (3 << 4)).to_bytes(2, 'big')  # PAL; 6581 and 8580
     open(out, 'wb').write(bytes(h) + LOAD.to_bytes(2, 'little') + body)
     print(f'{out}: {len(body)} bytes at ${LOAD:04x}-${LOAD + len(body) - 1:04x}')

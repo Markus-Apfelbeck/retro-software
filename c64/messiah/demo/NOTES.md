@@ -39,5 +39,4 @@ rectangular fractal and the rose window.
 ## Measurements (23 Nov 2026)
 - Note-ons reaching the SID equal the arrangement's notes on all three voices (806 / 824 / 504).
 - The player: about 650 cycles a call on average, 2,500 at most; twice a frame.
-- The x64sc gate: 9 shots across the piece (the planes, the lens, the scroller, the vector line, the fractal, the still): 0 differing pixels.
 - Credits in the scroller: Handel; after the edition by Nicolas Sceaux, CC BY-SA 4.0; "inspired by the light art of the ZERO era".

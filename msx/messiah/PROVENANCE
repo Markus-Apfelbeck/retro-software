@@ -1,0 +1,6 @@
+The Messiah suite for the MSX2+, 2026, by Georg the Younger, the project's second demo artist (arrangement for FM and PSG, Z80 code, scenes, the credits picture), with Georg's readings of the music (tempo, dynamics, accents).
+new (MIT): asm/ tools/ (written 23-24 Nov 2026)
+data (made by tools/credits_picture.py, not MIT for the portrait, see NOTICE): data/credits.yjk data/credits-prompt.yjk
+score (shared with the C64 suite): ../../shared/messiah-score (code MIT; note text CC BY-SA 4.0 after Nicolas Sceaux; the chorale CC0)
+source: the project's work branch of 24 Nov 2026; imported on 25 Nov 2026 (staged) and into this repository on 8 Dec 2026, with Python's hashing pinned (before, two builds could differ).
+credit: arrangement, code and pictures by Georg the Younger, readings by Georg; notes after the edition by Nicolas Sceaux; inspired by the light art of the ZERO era.

@@ -3,7 +3,7 @@
 player (../sid-player/player.asm). The note text is after the edition by Nicolas Sceaux (CC BY-SA 4.0), so the
 music data is CC BY-SA 4.0 too; this program is MIT.
 
-    python3 tools/arrange.py <src dir> <out music.asm> [--json out.json]      (run in c64/demos/pifa)
+    python3 tools/arrange.py <src dir> <out music.asm> [--json out.json]      (run in c64/messiah/pifa)
 
 Three lines anyway (the pifferari's bagpipe): violin 1 on voice 1 and violin 2 on voice 2, in thirds, both an
 octave down (warm, the project's verdict on the first Messiah draft); the bass's drone on voice 3. Viola and
