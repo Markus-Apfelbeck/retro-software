@@ -269,8 +269,8 @@ look at.
 - IBM 5100 APL Reference Manual, SA21-9213 (third edition, May 1976).
 - IBM 5100 Maintenance Information Manual, SY31-0405-3 (Oct 1979): pp. 3-17 to 3-27 (DCP1), pp. 4-31 to 4-37 (tape),
   Appendix C (PALM microinstructions).
-- *Personal Computing*, January/February 1977, p. 34: "What Your Wife Doesn't Know ... An interview with Bruce
-  Lomasky".
+- *Personal Computing*, January/February 1977, p. 34: "What Your Wife Doesn't Know ...", an interview
+  with an owner of a 32K APL and BASIC 5100.
 - Scientific Research Instruments, *BASIC Software Library, Volume VII: Professional Programs* (R. W. Brown, 1977).
 - T. Michniewski, "Simplified Evaluation Function", chessprogramming wiki; "Perft Results", chessprogramming wiki.
 
