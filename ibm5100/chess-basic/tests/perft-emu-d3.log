@@ -1,0 +1,5 @@
+IBM 5100 (the project's emulator with IBM's ROS), 64 KiB, test build CHESST.BAS, set-up (6) + perft (7); expected counts: chessprogramming wiki "Perft Results", python-chess
+start       d3 expected   8902 got 8902 ok    28552.4 s (7.93 h) on the 5100 clock
+position 3  d3 expected   2812 got 2812 ok    10828.0 s (3.01 h) on the 5100 clock
+position 4  d3 expected   9467 got 9467 ok    31118.5 s (8.64 h) on the 5100 clock
+ep black    d3 expected    863 got 863 ok     3913.2 s (1.09 h) on the 5100 clock

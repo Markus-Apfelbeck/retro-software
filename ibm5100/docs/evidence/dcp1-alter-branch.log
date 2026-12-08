@@ -1,0 +1,73 @@
+booted 32 KiB BASIC at 7.10 s
+----- screen at 28.34 s
+              DCP1                            DCP1              
+                                                                
+A 1000                                                          
+  LOC@                                                          
+  1010    C603  F009  F001  0000  0000  0000  0000  0000        
+                                                                
+  1020    0308  0513  1300  201C  1B1B                          
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+LOAD 0                                                          
+                                                                
+                                                           28385
+
+----- screen at 30.26 s
+DIAG          DCP1                            DCP1              
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+LOAD 0                                                          
+                                                                
+                                                           28385
+
+----- screen at 31.96 s
+DIAG          DCP1                            DCP1              
+                                                                
+BR  MEM@    1000                                                
+    EXEC ←                                                      
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+LOAD 0                                                          
+                                                                
+                                                           28385
+
+----- screen at 33.16 s
+CHESS 5100    DCP1                            DCP1              
+                                                                
+BR  MEM@    1000                                                
+    EXEC ←                                                      
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+LOAD 0                                                          
+                                                                
+                                                                
+
