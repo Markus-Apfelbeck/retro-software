@@ -1624,8 +1624,10 @@ GH4     EMIT  R13,4
         LDBI  R13,R13
         CALL  PROMOIN
 GH6     CALL  FINDMV
-        B.Z   R10,GHNO
-        PUSH  R10
+        B.NZ  R10,GH7          ; found: a move's address (B.Z tests the low byte only, and the list starts at
+        HTL   R13,R10          ; X'3100': the first move's address has a zero low byte, so the high byte decides)
+        B.Z   R13,GHNO
+GH7     PUSH  R10
         CALL  MAKE
         LI    R9,SIDE
         LDBI  R11,R9

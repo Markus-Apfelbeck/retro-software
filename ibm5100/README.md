@@ -31,8 +31,8 @@ end-of-marked-tape header. `images/SHA256SUMS` holds the SHA-256 of the image an
 
 | Image | SHA-256 |
 |---|---|
-| `images/CHESS5100.tape` | `60d73ecc1848a4955917eda362546e33661ad69efc6767dcfb5124bc54337d50` |
-| `images/CHESS5100.records` | `486b10e3f7addd8a5ca696caf11dc4aefcda1cdefa05426b81d128fd7fbfa9f0` |
+| `images/CHESS5100.tape` | `bfa60cf5070f0f9053401cba04cb743687b0f6ee5f7fb49e098c4b4dd729f517` |
+| `images/CHESS5100.records` | `8c26e7db0f38889f2f748e829b6fec19a85036c70794366cdf0deec8753093fe` |
 
 `sh build.sh` rebuilds every program and the cartridge from this repository and checks them byte for byte: files 1
 to 3 are generated from the sources; file 4, an APL workspace that only APL can write, is copied record for record
