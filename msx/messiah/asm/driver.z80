@@ -1,0 +1,618 @@
+; The sound driver of the MSX2+ Messiah demo: nine YM2413 channels and three PSG tones, one call a frame.
+; It plays the format of tools/driver.py, whose reference model it must match write for write
+; (tools/driver-check.ts). Our own code, MIT. Music data after the edition by Nicolas Sceaux (CC BY-SA 4.0).
+;
+; Channel record (CH_SIZE bytes, at chans + 16 * k):
+CH_PTR:     EQU 0           ; the stream pointer (8000h-BFFFh, in the bank below)
+CH_BANK:    EQU 2
+CH_WAIT:    EQU 3
+CH_GATE:    EQU 4
+CH_FLAGS:   EQU 5           ; bit 0 on, bit 1 ended, bit 2 accent next
+CH_INST:    EQU 6
+CH_BASE:    EQU 7
+CH_ACC:     EQU 8
+CH_ACCT:    EQU 9
+CH_NOTE:    EQU 10          ; n (midi - 12)
+CH_ENVT:    EQU 11          ; the attack index; FFh: past the attack
+CH_RELT:    EQU 12          ; the release index; FFh: not releasing
+CH_ENV:     EQU 13          ; the envelope's amplitude
+CH_FALLC:   EQU 14          ; the sustain's fall counter
+CH_K:       EQU 15          ; the channel number
+CH_LVSEL:   EQU 16          ; the level track (0, 1)
+CH_SIZE:    EQU 32
+
+F_ON:       EQU 1
+F_END:      EQU 2
+F_ACCNEXT:  EQU 4
+
+ACCENT_STEPS: EQU 2
+ACCENT_DECAY: EQU 6
+
+; ---------------------------------------------------------------------------------------------------
+; snd_start: HL = the piece's table (13 entries of bank, pointer: 12 channels, then the level stream).
+snd_start:
+            push hl
+            ld hl,chans
+            ld de,chans+1
+            ld bc,12*CH_SIZE-1
+            ld (hl),0
+            ldir
+            pop hl
+            ld ix,chans
+            ld c,0
+snd_start_ch:
+            ld a,(hl)
+            ld (ix+CH_BANK),a
+            inc hl
+            ld a,(hl)
+            ld (ix+CH_PTR),a
+            inc hl
+            ld a,(hl)
+            ld (ix+CH_PTR+1),a
+            inc hl
+            ld (ix+CH_K),c
+            ld (ix+CH_RELT),0FFh
+            ld de,CH_SIZE
+            add ix,de
+            inc c
+            ld a,c
+            cp 12
+            jr nz,snd_start_ch
+            ld a,(hl)
+            ld (lv_bank),a
+            inc hl
+            ld a,(hl)
+            ld (lv_ptr),a
+            inc hl
+            ld a,(hl)
+            ld (lv_ptr+1),a
+            xor a
+            ld (lv_wait),a
+            ld (level),a
+            ld (level+1),a
+            ; the init: every register this driver uses, written unconditionally, the shadows set
+            ld hl,user_patch
+            ld b,0
+snd_init_patch:
+            ld a,(hl)
+            ld c,a
+            ld a,b
+            call fm_force
+            inc hl
+            inc b
+            ld a,b
+            cp 8
+            jr nz,snd_init_patch
+            ld a,0Eh
+            ld c,0
+            call fm_force
+            ld b,10h
+snd_init_fm:
+            ld a,b
+            and 0F0h
+            cp 30h
+            ld c,0
+            jr nz,snd_init_fm1
+            ld c,0FFh
+snd_init_fm1:
+            ld a,b
+            call fm_force
+            inc b
+            ld a,b
+            and 0Fh
+            cp 9
+            jr nz,snd_init_fm
+            ld a,b
+            add a,7
+            ld b,a
+            cp 39h+7
+            jr nz,snd_init_fm
+            ld b,0
+snd_init_psg:
+            ld a,b
+            cp 7
+            ld c,0B8h
+            jr z,snd_init_psg1
+            ld c,0
+snd_init_psg1:
+            call psg_force
+            inc b
+            ld a,b
+            cp 11
+            jr nz,snd_init_psg
+            ld a,1
+            ld (snd_on),a
+            ret
+
+snd_stop:
+            xor a
+            ld (snd_on),a
+            ret
+
+; ---------------------------------------------------------------------------------------------------
+; snd_frame: one frame (called from the vertical-blank hook). Keeps the page-2 bank as it was.
+snd_frame:
+            ld a,(snd_on)
+            or a
+            ret z
+            ; the level stream
+            ld a,(lv_wait)
+            or a
+            jr nz,snd_lv_dec
+            ld a,(lv_bank)
+            call bank2
+            ld hl,(lv_ptr)
+            ld a,(hl)
+            or a
+            jr z,snd_lv_done
+            ld (lv_wait),a
+            inc hl
+            ld a,(hl)
+            ld (level),a
+            inc hl
+            ld a,(hl)
+            ld (level+1),a
+            inc hl
+            ld (lv_ptr),hl
+snd_lv_dec:
+            ld hl,lv_wait
+            dec (hl)
+snd_lv_done:
+            ld ix,chans
+            ld b,12
+snd_frame_ch:
+            push bc
+            call step_channel
+            call volume
+            pop bc
+            ld de,CH_SIZE
+            add ix,de
+            djnz snd_frame_ch
+            ld a,(cur_bank2)
+            jp bank2_set
+
+; bank2: select the page-2 bank A for the driver (cur_bank2 stays the main program's bank)
+bank2:
+            ld (7000h),a
+            ret
+bank2_set:
+            ld (7000h),a
+            ret
+
+; ---------------------------------------------------------------------------------------------------
+step_channel:
+            bit 1,(ix+CH_FLAGS)
+            ret nz
+            ld a,(ix+CH_WAIT)
+            or a
+            jr z,step_read
+            dec (ix+CH_WAIT)
+            ld a,(ix+CH_GATE)
+            or a
+            jr z,step_nogate
+            dec (ix+CH_GATE)
+            jr nz,step_nogate
+            bit 0,(ix+CH_FLAGS)
+            call nz,key_off
+step_nogate:
+            ld a,(ix+CH_WAIT)
+            or a
+            ret nz
+step_read:
+            ld a,(ix+CH_BANK)
+            call bank2
+            ld l,(ix+CH_PTR)
+            ld h,(ix+CH_PTR+1)
+step_cmd:
+            ld a,(hl)
+            inc hl
+            bit 7,a
+            jr nz,step_op
+            ; a note
+            ld (ix+CH_NOTE),a
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_GATE),a
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_WAIT),a
+            ld (ix+CH_PTR),l
+            ld (ix+CH_PTR+1),h
+            bit 2,(ix+CH_FLAGS)
+            jr z,step_note1
+            res 2,(ix+CH_FLAGS)
+            ld (ix+CH_ACC),ACCENT_STEPS
+            ld (ix+CH_ACCT),0
+step_note1:
+            jp key_on
+step_op:
+            cp 80h
+            jr nz,step_op81
+            ld (ix+CH_GATE),0
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_WAIT),a
+            ld (ix+CH_PTR),l
+            ld (ix+CH_PTR+1),h
+            bit 0,(ix+CH_FLAGS)
+            ret z
+            jp key_off
+step_op81:
+            cp 81h
+            jr nz,step_op82
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_INST),a
+            jr step_cmd
+step_op82:
+            cp 82h
+            jr nz,step_op83
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_GATE),a
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_WAIT),a
+            ld (ix+CH_PTR),l
+            ld (ix+CH_PTR+1),h
+            ret
+step_op83:
+            cp 83h
+            jr nz,step_op84
+            set 2,(ix+CH_FLAGS)
+            jr step_cmd
+step_op84:
+            cp 84h
+            jr nz,step_op85
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_BASE),a
+            jr step_cmd
+step_op85:
+            cp 86h
+            jr nz,step_op85b
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_LVSEL),a
+            jp step_cmd
+step_op85b:
+            cp 85h
+            jp nz,step_end
+            ; a slurred note: as a note, but no new key on when the channel sounds
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_NOTE),a
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_GATE),a
+            ld a,(hl)
+            inc hl
+            ld (ix+CH_WAIT),a
+            ld (ix+CH_PTR),l
+            ld (ix+CH_PTR+1),h
+            bit 2,(ix+CH_FLAGS)
+            jr z,step_slur1
+            res 2,(ix+CH_FLAGS)
+            ld (ix+CH_ACC),ACCENT_STEPS
+            ld (ix+CH_ACCT),0
+step_slur1:
+            bit 0,(ix+CH_FLAGS)
+            jp z,key_on
+            ld a,(ix+CH_K)
+            cp 9
+            jr nc,step_slur_psg
+            call note_entry
+            ld c,(hl)
+            inc hl
+            push hl
+            ld a,(ix+CH_K)
+            add a,10h
+            call fm_write
+            pop hl
+            ld a,(hl)
+            or 30h
+            ld c,a
+            ld a,(ix+CH_K)
+            add a,20h
+            jp fm_write
+step_slur_psg:
+            call note_entry
+            inc hl
+            inc hl
+            ld a,(ix+CH_K)
+            sub 9
+            add a,a
+            ld b,a
+            ld c,(hl)
+            inc hl
+            push hl
+            call psg_write
+            pop hl
+            inc b
+            ld c,(hl)
+            jp psg_write
+step_end:
+            set 1,(ix+CH_FLAGS)
+            ld (ix+CH_PTR),l
+            ld (ix+CH_PTR+1),h
+            bit 0,(ix+CH_FLAGS)
+            ret z
+            jp key_off
+
+; ---------------------------------------------------------------------------------------------------
+; the note's table entry: HL = notes + 4 * n (FM low, FM high = block << 1 | fnum 8, PSG low, PSG high)
+note_entry:
+            ld l,(ix+CH_NOTE)
+            ld h,0
+            add hl,hl
+            add hl,hl
+            ld de,note_tab
+            add hl,de
+            ret
+
+key_off:
+            res 0,(ix+CH_FLAGS)
+            ld a,(ix+CH_K)
+            cp 9
+            jr nc,key_off_psg
+            call note_entry
+            inc hl
+            ld a,(hl)
+            or 20h
+            ld c,a
+            ld a,(ix+CH_K)
+            add a,20h
+            jp fm_write
+key_off_psg:
+            ld (ix+CH_RELT),0
+            ret
+
+key_on:
+            ld a,(ix+CH_K)
+            cp 9
+            jr nc,key_on_psg
+            bit 0,(ix+CH_FLAGS)
+            call nz,key_off
+            call note_entry
+            ld c,(hl)
+            inc hl
+            push hl
+            ld a,(ix+CH_K)
+            add a,10h
+            call fm_write
+            pop hl
+            ld a,(hl)
+            or 30h
+            ld c,a
+            ld a,(ix+CH_K)
+            add a,20h
+            call fm_write
+            set 0,(ix+CH_FLAGS)
+            ret
+key_on_psg:
+            call note_entry
+            inc hl
+            inc hl
+            ld a,(ix+CH_K)
+            sub 9
+            add a,a
+            ld b,a
+            ld c,(hl)
+            inc hl
+            push hl
+            call psg_write
+            pop hl
+            inc b
+            ld c,(hl)
+            call psg_write
+            ld (ix+CH_ENVT),0
+            ld (ix+CH_RELT),0FFh
+            ld (ix+CH_FALLC),0
+            set 0,(ix+CH_FLAGS)
+            ret
+
+; ---------------------------------------------------------------------------------------------------
+volume:
+            ld a,(ix+CH_ACC)
+            or a
+            jr z,vol_noacc
+            inc (ix+CH_ACCT)
+            ld a,(ix+CH_ACCT)
+            cp ACCENT_DECAY
+            jr c,vol_noacc
+            ld (ix+CH_ACCT),0
+            dec (ix+CH_ACC)
+vol_noacc:
+            ld a,(ix+CH_LVSEL)
+            ld e,a
+            ld d,0
+            ld hl,level
+            add hl,de
+            ld a,(hl)
+            ld e,a
+            ld d,0
+            ld hl,latt
+            add hl,de
+            ld d,(hl)               ; D = the level's attenuation
+            ld a,(ix+CH_K)
+            cp 9
+            jr nc,vol_psg
+            ld a,(ix+CH_BASE)
+            add a,d
+            sub (ix+CH_ACC)
+            jr nc,vol_fm1
+            xor a
+vol_fm1:
+            cp 16
+            jr c,vol_fm2
+            ld a,15
+vol_fm2:
+            ld c,a
+            ld a,(ix+CH_INST)
+            add a,a
+            add a,a
+            add a,a
+            add a,a
+            or c
+            ld c,a
+            ld a,(ix+CH_K)
+            add a,30h
+            jp fm_write
+vol_psg:
+            ; the envelope: E = its amplitude this frame
+            ld l,(ix+CH_INST)
+            ld h,0
+            add hl,hl
+            ld bc,psg_envs
+            add hl,bc
+            ld a,(hl)
+            inc hl
+            ld h,(hl)
+            ld l,a                  ; HL = the envelope: n_att, att..., sus, fall, n_rel, rel...
+            bit 0,(ix+CH_FLAGS)
+            jr z,vol_psg_off
+            ld a,(ix+CH_ENVT)
+            cp 0FFh
+            jr z,vol_psg_sus
+            cp (hl)
+            jr nc,vol_psg_sus0
+            inc (ix+CH_ENVT)
+            inc hl
+            ld c,a
+            ld b,0
+            add hl,bc
+            ld e,(hl)
+            jr vol_psg_env
+vol_psg_sus0:
+            ; the first frame after the attack: the sustain amplitude
+            ld (ix+CH_ENVT),0FFh
+            ld c,(hl)
+            ld b,0
+            inc hl
+            add hl,bc
+            ld e,(hl)
+            ld (ix+CH_FALLC),0
+            jr vol_psg_env
+vol_psg_sus:
+            ld c,(hl)
+            ld b,0
+            inc hl
+            add hl,bc
+            inc hl                  ; the fall
+            ld e,(ix+CH_ENV)
+            ld a,(hl)
+            or a
+            jr z,vol_psg_env
+            inc (ix+CH_FALLC)
+            cp (ix+CH_FALLC)
+            jr nz,vol_psg_env
+            ld (ix+CH_FALLC),0
+            ld a,e
+            or a
+            jr z,vol_psg_env
+            dec e
+            jr vol_psg_env
+vol_psg_off:
+            ld a,(ix+CH_RELT)
+            cp 0FFh
+            ld e,0
+            jr z,vol_psg_amp
+            ld c,(hl)
+            ld b,0
+            inc hl
+            add hl,bc
+            inc hl
+            inc hl                  ; n_rel
+            inc (ix+CH_RELT)
+            cp (hl)
+            jr nc,vol_psg_amp       ; past the release table: 0
+            inc hl
+            ld c,a
+            add hl,bc
+            ld a,(hl)
+            cp (ix+CH_ENV)
+            jr c,vol_psg_rel1
+            ld a,(ix+CH_ENV)
+vol_psg_rel1:
+            ld e,a
+            jr vol_psg_amp
+vol_psg_env:
+            ld (ix+CH_ENV),e
+vol_psg_amp:
+            ; amp = clamp(E - base - latt + accent, 0, 15), 0 when E = 0
+            ld a,e
+            or a
+            jr z,vol_psg_w
+            sub (ix+CH_BASE)
+            sub d
+            add a,(ix+CH_ACC)       ; -23 .. 17: the sign bit tells
+            bit 7,a
+            jr z,vol_psg_clamp
+            xor a
+vol_psg_clamp:
+            cp 16
+            jr c,vol_psg_w
+            ld a,15
+vol_psg_w:
+            ld c,a
+            ld a,(ix+CH_K)
+            sub 9-8
+            ld b,a
+            jp psg_write
+
+; ---------------------------------------------------------------------------------------------------
+; fm_write: register A, value C; only when it differs from the shadow. fm_force: always.
+fm_write:
+            ld e,a
+            ld d,0
+            ld hl,fm_shadow
+            add hl,de
+            ld a,(hl)
+            cp c
+            ret z
+            ld a,e
+fm_force:
+            push hl
+            push de
+            ld e,a
+            ld d,0
+            ld hl,fm_shadow
+            add hl,de
+            ld (hl),c
+            out (7Ch),a
+            push af
+            pop af                  ; 21 T: the address settles (12 clocks needed)
+            ld a,c
+            out (7Dh),a
+            ld a,6                  ; 84 clocks before the next access
+fm_wait:
+            dec a
+            jr nz,fm_wait
+            pop de
+            pop hl
+            ret
+
+; psg_write: register B, value C; only when it differs from the shadow. psg_force: register A (B kept).
+psg_write:
+            ld e,b
+            ld d,0
+            ld hl,psg_shadow
+            add hl,de
+            ld a,(hl)
+            cp c
+            ret z
+            ld a,b
+psg_force:
+            push hl
+            push de
+            ld e,a
+            ld d,0
+            ld hl,psg_shadow
+            add hl,de
+            ld (hl),c
+            out (0A0h),a
+            ld a,c
+            out (0A1h),a
+            pop de
+            pop hl
+            ret

@@ -1,0 +1,410 @@
+; The scene player: executes the scene command stream of tools/vdp.py (fills, planes, copies, register
+; writes, blits, waits), in the main program, between the vertical-blank interrupts. Our own code, MIT.
+
+; sc_start: HL = the stream's (bank, address) entry
+sc_start:
+            ld a,(hl)
+            ld (sc_bank),a
+            inc hl
+            ld a,(hl)
+            inc hl
+            ld h,(hl)
+            ld l,a
+            ld (sc_ptr),hl
+            ld hl,0
+            ld (sc_target),hl
+            ld a,1
+            ld (sc_on),a
+            ret
+
+; sc_get: the next stream byte in A (the bank follows the stream across 16 KB banks). Keeps BC, DE.
+sc_get:
+            push hl
+            ld a,(sc_bank)
+            ld (cur_bank2),a
+            ld (7000h),a
+            ld hl,(sc_ptr)
+            ld a,(hl)
+            inc hl
+            bit 6,h
+            jr z,sc_get1
+            ld h,80h                ; C000h: on into the next bank
+            push af
+            ld a,(sc_bank)
+            inc a
+            ld (sc_bank),a
+            pop af
+sc_get1:
+            ld (sc_ptr),hl
+            pop hl
+            ret
+
+sc_get16:
+            call sc_get
+            ld l,a
+            call sc_get
+            ld h,a
+            ret
+
+; sc_run: runs the stream until it waits for a frame still to come (returns) or ends (sc_on = 0)
+sc_run:
+            ld a,(sc_on)
+            or a
+            ret z
+            ; a pending wait?
+            ld hl,(frame_count)
+            ld de,(sc_target)
+            or a
+            sbc hl,de
+            ret c
+sc_next:
+            call sc_get
+            or a
+            jr z,sc_wait
+            cp 1
+            jp z,sc_fill
+            cp 2
+            jp z,sc_plane
+            cp 3
+            jp z,sc_copy
+            cp 4
+            jp z,sc_reg
+            cp 5
+            jp z,sc_blit
+            cp 6
+            jr z,sc_mark
+            cp 7
+            jr z,sc_waves
+            xor a
+            ld (sc_on),a
+            ret
+sc_wait:
+            call sc_get
+            ld e,a
+            ld d,0
+            ld hl,(sc_target)
+            add hl,de
+            ld (sc_target),hl
+            jr sc_run
+sc_mark:
+            call sc_get
+            ld (sc_markv),a
+            jr sc_next
+sc_waves:
+            call sc_get
+            push af
+            call sc_get             ; the piece's wave table
+            ld l,a
+            ld h,0
+            add hl,hl
+            ld de,wave_tables
+            add hl,de
+            ld a,(hl)
+            inc hl
+            ld h,(hl)
+            ld l,a
+            ld (wave_ptr),hl
+            pop af
+            ld (wave_mask),a
+            jp sc_next
+
+; the common destination block: x, y.w, w-1, h.w -> cmd_dx, cmd_dy, cmd_nx, cmd_ny
+sc_dest:
+            call sc_get
+            ld (cmd_dx),a
+            call sc_get16
+            ld (cmd_dy),hl
+            call sc_get
+            ld l,a
+            ld h,0
+            inc hl
+            ld (cmd_nx),hl
+            call sc_get16
+            ld (cmd_ny),hl
+            ret
+
+sc_fill:
+            call sc_dest
+            call sc_get
+            ld (cmd_clr),a
+            ld a,0C0h               ; HMMV
+            call vdp_cmd_dest
+            jp sc_next
+
+sc_plane:
+            call sc_dest
+            ld b,4
+            ld hl,cmd_group
+sc_plane1:
+            call sc_get
+            ld (hl),a
+            inc hl
+            djnz sc_plane1
+            ; the first line by the CPU (HMMC), the group repeated
+            ld hl,(cmd_ny)
+            push hl
+            ld hl,1
+            ld (cmd_ny),hl
+            ld a,(cmd_group)
+            ld (cmd_clr),a
+            ld a,0F0h               ; HMMC
+            call vdp_cmd_dest
+            ld hl,(cmd_nx)
+            dec hl                  ; the first byte went with the command
+            ld c,1                  ; the group index of the next byte
+            call vdp_feed_group
+            pop hl
+            ; then down: the line above copied one line down, h - 1 times (HMMM)
+            dec hl
+            ld a,h
+            or l
+            jp z,sc_next
+            ld (cmd_ny),hl
+            ld a,(cmd_dx)
+            ld (cmd_sx),a
+            ld hl,(cmd_dy)
+            ld (cmd_sy),hl
+            inc hl
+            ld (cmd_dy),hl
+            ld a,0D0h               ; HMMM
+            call vdp_cmd_src
+            jp sc_next
+
+sc_copy:
+            call sc_get
+            ld (cmd_sx),a
+            call sc_get16
+            ld (cmd_sy),hl
+            call sc_dest
+            ld a,0D0h
+            call vdp_cmd_src
+            jp sc_next
+
+sc_reg:
+            call sc_get
+            ld b,a
+            call sc_get
+            call vdp_reg
+            jp sc_next
+
+sc_blit:
+            call sc_dest
+            call sc_get
+            ld (cmd_bank),a
+            call sc_get16
+            ld (cmd_src),hl
+            ; the bytes come from another bank: the stream's bank is restored by sc_get
+            ld a,(cmd_bank)
+            ld (cur_bank2),a
+            ld (7000h),a
+            ld hl,(cmd_src)
+            ld a,(hl)
+            inc hl
+            ld (cmd_src),hl
+            ld (cmd_clr),a
+            ld a,0F0h
+            call vdp_cmd_dest
+            ; the count: nx * ny - 1
+            ld hl,(cmd_nx)
+            ld de,(cmd_ny)
+            call mul16
+            dec hl
+            ex de,hl
+            ld hl,(cmd_src)
+            call vdp_feed_mem
+            jp sc_next
+
+; ---------------------------------------------------------------------------------------------------
+; vdp_reg: VDP register B := A (interrupts off around the pair)
+vdp_reg:
+            di
+            out (99h),a
+            ld a,b
+            or 80h
+            out (99h),a
+            ei
+            ret
+
+; vdp_wait: until the command engine is free (S#2 CE); interrupts on between the polls
+vdp_wait:
+            di
+            ld a,2
+            out (99h),a
+            ld a,8Fh
+            out (99h),a
+            in a,(99h)
+            ld b,a
+            xor a
+            out (99h),a
+            ld a,8Fh
+            out (99h),a
+            ei
+            rr b
+            jr c,vdp_wait
+            ret
+
+; vdp_cmd_src: a copy command A from cmd_sx/sy to the destination block
+vdp_cmd_src:
+            push af
+            call vdp_wait
+            di
+            ld a,32
+            out (99h),a
+            ld a,17+80h
+            out (99h),a
+            ld a,(cmd_sx)
+            out (9Bh),a
+            xor a
+            out (9Bh),a
+            ld hl,(cmd_sy)
+            ld a,l
+            out (9Bh),a
+            ld a,h
+            out (9Bh),a
+            jr vdp_cmd_common
+; vdp_cmd_dest: a command A to the destination block (HMMV, HMMC)
+vdp_cmd_dest:
+            push af
+            call vdp_wait
+            di
+            ld a,36
+            out (99h),a
+            ld a,17+80h
+            out (99h),a
+vdp_cmd_common:
+            ld a,(cmd_dx)
+            out (9Bh),a
+            xor a
+            out (9Bh),a
+            ld hl,(cmd_dy)
+            ld a,l
+            out (9Bh),a
+            ld a,h
+            out (9Bh),a
+            ld hl,(cmd_nx)
+            ld a,l
+            out (9Bh),a
+            ld a,h
+            out (9Bh),a
+            ld hl,(cmd_ny)
+            ld a,l
+            out (9Bh),a
+            ld a,h
+            out (9Bh),a
+            ld a,(cmd_clr)
+            out (9Bh),a
+            ld a,(cmd_arg)
+            out (9Bh),a             ; ARG (0: down, right; 08h: up)
+            pop af
+            out (9Bh),a             ; CMD
+            ei
+            ret
+
+; vdp_feed_group: HL more bytes of an HMMC, the 4-byte group repeated from index C
+vdp_feed_group:
+            ld a,h
+            or l
+            ret z
+            di
+            ld a,44+80h             ; R#17 = 44, no auto-increment
+            out (99h),a
+            ld a,17+80h
+            out (99h),a
+            ld a,2
+            out (99h),a
+            ld a,8Fh
+            out (99h),a
+vdp_feed_group1:
+            in a,(99h)              ; S#2: TR (bit 7) when the VDP takes a byte
+            rlca
+            jr nc,vdp_feed_group1
+            ld a,c
+            and 3
+            ld e,a
+            ld d,0
+            push hl
+            ld hl,cmd_group
+            add hl,de
+            ld a,(hl)
+            pop hl
+            out (9Bh),a
+            inc c
+            dec hl
+            ld a,h
+            or l
+            jr nz,vdp_feed_group1
+            xor a
+            out (99h),a
+            ld a,8Fh
+            out (99h),a
+            ei
+            ret
+
+; vdp_feed_mem: DE more bytes of an HMMC from HL (in the bank selected)
+vdp_feed_mem:
+            ld a,d
+            or e
+            ret z
+            di
+            ld a,44+80h
+            out (99h),a
+            ld a,17+80h
+            out (99h),a
+            ld a,2
+            out (99h),a
+            ld a,8Fh
+            out (99h),a
+vdp_feed_mem1:
+            in a,(99h)
+            rlca
+            jr nc,vdp_feed_mem1
+            ld a,(hl)
+            out (9Bh),a
+            inc hl
+            dec de
+            ld a,e
+            or a
+            jr nz,vdp_feed_mem2
+            ; every 256 bytes a window for the vertical-blank interrupt (S#0 back for the BIOS)
+            xor a
+            out (99h),a
+            ld a,8Fh
+            out (99h),a
+            ei
+            nop
+            nop
+            di
+            ld a,(cmd_bank)
+            ld (7000h),a
+            ld a,2
+            out (99h),a
+            ld a,8Fh
+            out (99h),a
+vdp_feed_mem2:
+            ld a,d
+            or e
+            jr nz,vdp_feed_mem1
+            xor a
+            out (99h),a
+            ld a,8Fh
+            out (99h),a
+            ei
+            ret
+
+; mul16: HL = HL * DE (low 16 bits)
+mul16:
+            ld b,h
+            ld c,l
+            ld hl,0
+            ld a,16
+mul16_1:
+            add hl,hl
+            ex de,hl
+            add hl,hl
+            ex de,hl
+            jr nc,mul16_2
+            add hl,bc
+mul16_2:
+            dec a
+            jr nz,mul16_1
+            ret

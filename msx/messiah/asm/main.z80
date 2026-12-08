@@ -1,0 +1,232 @@
+; The MSX2+ Messiah demo: a 16 KB-bank ASCII16 MegaROM cartridge, started by the BIOS (C-BIOS or any MSX2+).
+; Bank 0 at 4000h-7FFFh holds the code and the tables (gen.inc, written by tools/build.py); page 2
+; (8000h-BFFFh) switches between the data banks (the music streams, the pictures).
+; Our own code, MIT. Music data after the edition by Nicolas Sceaux (CC BY-SA 4.0).
+
+RSLREG:     EQU 0138h
+ENASLT:     EQU 0024h
+EXPTBL:     EQU 0FCC1h
+H_TIMI:     EQU 0FD9Fh
+
+            ORG 4000h
+            DB "AB"
+            DW start
+            DW 0,0,0,0,0,0
+
+start:
+            di
+            ld sp,0F380h
+            ; page 2: our own slot (the same as page 1's)
+            call RSLREG
+            rrca
+            rrca
+            and 3
+            ld c,a
+            ld b,0
+            ld hl,EXPTBL
+            add hl,bc
+            ld a,(hl)
+            and 80h
+            or c
+            ld c,a
+            jp p,start_noexp
+            inc hl
+            inc hl
+            inc hl
+            inc hl
+            ld a,(hl)
+            and 0Ch
+            or c
+            ld c,a
+start_noexp:
+            ld a,c
+            ld h,80h
+            call ENASLT
+            di
+            ld a,1
+            ld (cur_bank2),a
+            ld (7000h),a
+            call vdp_init
+            ; the vertical-blank hook
+            ld a,0C3h
+            ld (H_TIMI),a
+            ld hl,vblank
+            ld (H_TIMI+1),hl
+restart:
+            ld hl,programme
+            ld (prog_ptr),hl
+prog_next:
+            ld hl,(prog_ptr)
+            ld e,(hl)
+            inc hl
+            ld d,(hl)
+            inc hl
+            ld a,d
+            or e
+            jr z,prog_end
+            ld c,(hl)
+            inc hl
+            ld b,(hl)
+            inc hl
+            ld (prog_ptr),hl
+            ; music and scenes start in the same frame (frame 0)
+            di
+            push bc
+            ex de,hl
+            call snd_start
+            pop hl
+            call sc_start
+            ld hl,0
+            ld (frame_count),hl
+            xor a
+            ld (wave_mask),a
+            ld (wave_turn),a
+            ld (cmd_arg),a
+            ld hl,wave_h
+            ld b,N_WAVES
+prog_clear_h:
+            ld (hl),a
+            inc hl
+            djnz prog_clear_h
+            ei
+prog_loop:
+            call sc_run
+            call wave_step
+            halt
+            ld a,(sc_on)
+            or a
+            jr nz,prog_loop
+            call snd_stop
+            jr prog_next
+prog_end:
+            ; the prompt is on the screen: wait for every key up, then for any key down
+            call silence
+prog_up:
+            halt
+            call any_key
+            jr nz,prog_up
+prog_down:
+            halt
+            call any_key
+            jr z,prog_down
+            jp restart
+
+; any_key: NZ when a key of the matrix rows 0-10 is down (the PPI: port AAh row, A9h columns, low = down)
+any_key:
+            ld b,11
+            ld c,0
+any_key1:
+            in a,(0AAh)
+            and 0F0h
+            or c
+            out (0AAh),a
+            in a,(0A9h)
+            cp 0FFh
+            ret nz
+            inc c
+            djnz any_key1
+            xor a
+            ret
+
+; silence: every FM key off and the PSG quiet (the shadows kept true)
+silence:
+            ld b,9
+            ld a,20h
+silence1:
+            push af
+            push bc
+            ld c,0
+            call fm_force
+            pop bc
+            pop af
+            inc a
+            djnz silence1
+            ld b,8
+silence2:
+            ld a,b
+            push bc
+            ld c,0
+            call psg_force
+            pop bc
+            inc b
+            ld a,b
+            cp 11
+            jr nz,silence2
+            ret
+
+vblank:
+            push ix
+            push iy
+            call snd_frame
+            ld hl,(frame_count)
+            inc hl
+            ld (frame_count),hl
+            pop iy
+            pop ix
+            ret
+
+; ---------------------------------------------------------------------------------------------------
+; the screen: SCREEN 8 (G7, 256 x 212, 256 colours), a calm dark plane for now
+vdp_init:
+            ld hl,vdp_regs
+            ld b,0
+vdp_init1:
+            ld a,(hl)
+            out (99h),a
+            ld a,b
+            or 80h
+            out (99h),a
+            inc hl
+            inc b
+            ld a,b
+            cp 24
+            jr nz,vdp_init1
+            ret
+vdp_regs:
+            ; R0: M5 M4 M3 = 1 1 1 (G7)  R1: display on, IE0, M1 M2 0   R2: pattern name 0  R3-R6
+            ; R7: the border (in G7 and YJK a G7 byte): white
+            DB 0Eh, 60h, 1Fh, 0FFh, 03h, 0EFh, 0Fh, 0FFh
+            ; R8: VR = 1 (64K DRAM), SPD (sprites off)   R9: LN (212 lines), NT = 0 (60 Hz)   R10-R15
+            DB 0Ah, 80h, 00h, 00h, 00h, 00h, 00h, 00h
+            ; R16-R23 (R23: no vertical scroll)
+            DB 00h, 00h, 00h, 00h, 00h, 00h, 00h, 00h
+
+            .include "driver.z80"
+            .include "scene.z80"
+            .include "wave.z80"
+            .include "gen.inc"
+
+theend:
+            ; the RAM (page 3)
+cur_bank2:  EQU 0C000h
+snd_on:     EQU 0C001h
+level:      EQU 0C00Ah          ; two bytes: the choir's track, the orchestra's
+lv_wait:    EQU 0C003h
+lv_bank:    EQU 0C004h
+lv_ptr:     EQU 0C005h
+frame_count: EQU 0C007h
+fm_shadow:  EQU 0C010h
+psg_shadow: EQU 0C050h
+chans:      EQU 0C200h          ; 12 x 32 bytes
+sc_on:      EQU 0C120h
+sc_bank:    EQU 0C121h
+sc_ptr:     EQU 0C122h
+sc_target:  EQU 0C124h
+sc_markv:   EQU 0C126h
+cmd_sx:     EQU 0C128h
+cmd_sy:     EQU 0C12Ah
+cmd_dx:     EQU 0C12Ch
+cmd_dy:     EQU 0C12Eh
+cmd_nx:     EQU 0C130h
+cmd_ny:     EQU 0C132h
+cmd_clr:    EQU 0C134h
+cmd_bank:   EQU 0C135h
+cmd_src:    EQU 0C136h
+cmd_group:  EQU 0C138h
+prog_ptr:   EQU 0C13Ch
+wave_mask:  EQU 0C140h
+wave_turn:  EQU 0C141h
+wave_cur:   EQU 0C142h
+wave_h:     EQU 0C148h          ; N_WAVES bytes
+wave_ptr:   EQU 0C150h
+cmd_arg:    EQU 0C152h
