@@ -13,6 +13,6 @@ path = "src/lib.rs"
 name = "asm8008"
 path = "src/main.rs"
 
-# A pinned copy of the calcsim project's assembler (calcsim-native tools/asm8008 at ba45be79), so that this
+# A pinned copy of the calcsim project's assembler (its development tree of 7 Dec 2026), so that this
 # repository builds from itself. Written from Intel's MCS-8 user's manual (Rev 4, Nov 1973), Appendix II.
 [workspace]

@@ -1,8 +1,9 @@
 * ================================================================================================
 * The Datapoint 2200 floating-point package (FPAK, FTRANS, FCON): Intel 8008 port
 * ================================================================================================
-* Original work (c) Datapoint Corporation, 1971-72; reproduced and annotated as a scientific
-* analysis of a historic work. Ported to the Intel 8008 for 8008 Basic.
+* Original work © Datapoint Corporation, 1971–72; included as a reconstruction component
+* (not covered by the MIT licence of 8008 Basic; see NOTICE). Ported to the Intel 8008 for
+* 8008 Basic.
 *
 * This file is the same program as fp-package.asm, written in the MCS-8 assembly language of the
 * 8008 (asm8008, Intel MCS-8 user's manual Rev 4, Appendix II): LrI for LA/LB.., ADI..CPI for the

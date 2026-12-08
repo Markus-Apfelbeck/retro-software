@@ -5,9 +5,8 @@ arithmetic package utilized by the Datapoint 2200" (p. 20). A copy of that packa
 BASIC-style desk calculator (CTOS file 7 on cassette 0000435 side A of the Dansk Datahistorisk Forening collection,
 mirrored on bitsavers). By project decision 8008 Basic links **the original package**, ported to the 8008: the same
 program, at the same addresses, with two parity-conditional instructions inverted (the 2200 sets its parity flag for
-odd parity, the 8008 for even). The port is `src/50-fpak-a.asm`, `src/50p-fpak-a2.asm`, `src/52-fpak-b.asm` and
-`src/53-fpak-c.asm`;
-their headers carry the original's copyright notice. This file describes the interface 8008 Basic uses and what it
+odd parity, the 8008 for even). The port is `src/50-fpak-a.asm`, `src/50p-fpak-a2.asm`, `src/52-fpak-b.asm`, `src/52k-fpak-b2.asm`, `src/53-fpak-c.asm`;
+their headers carry the original's copyright notice (see NOTICE). This file describes the interface 8008 Basic uses and what it
 adds.
 
 **Sources.** The report (A. C. Weaver, M. H. Tindall, R. L. Danielson, UIUCDCS-R-74-658, University of Illinois, June
@@ -54,7 +53,7 @@ pp. 24–25); the package itself.
 counting the caller's call. 8008 Basic calls the arithmetic from at most one level of its own, and the functions only
 from the top level of the statement routines (DESIGN-CHOICES.MD #34).
 
-## 4. What 8008 Basic adds (`src/05-low.asm`, `src/50h-hole.asm`, `src/51-gap.asm`, `src/52h-hole2.asm`, `src/65-glue.asm`)
+## 4. What 8008 Basic adds (`src/05-low.asm`, `src/50h-hole.asm`, `src/51-gap.asm`, `src/52g-hole3.asm`, `src/52m-hole2.asm`, `src/65-glue.asm`)
 
 | Routine | Purpose |
 |---|---|
@@ -65,10 +64,17 @@ from the top level of the statement routines (DESIGN-CHOICES.MD #34).
 | `POWER` | the operator ↑ as BASCAL computes it with the package: EXP(b · LOG a) |
 | `NFAST` | a number of up to four digits without a point (every sequence number) is converted with the package's FLOAT instead of its slower FIN: for 0–32767 the two give the same bytes (checked for every value) |
 
-The package's output routine reads five bytes past its tables (17FD–1801 hex) for some values (all with the exponents
-−123, −100, 103 and 126, a quarter of those with −128), which then print wrong digits: a defect of the original. 8008
-Basic keeps those five addresses holding the bytes a Datapoint 2200 holds there after loading the tape (41 07 00 20 20
-hex), so that such values print as they did on the 2200.
+The package's output routine reads past its tables, anywhere in 17DE–1801 hex, for some values (all with the
+exponents −123, −100, 103 and 126, a quarter of those with −128; 1E31 is one), which then print wrong digits: a defect
+of the original. 8008 Basic puts none of its code there: 17DE–1801 hold the bytes a real Datapoint 2200 holds there
+after loading BASCAL, taken from a live 2200's memory (17DE–17FF the end of the tape's boot block, data left over from
+loading; 1800–1801 two blanks of BASCAL). These bytes are not part of the package.
+
+With them, every value with the exponents −123, −100, 103 or 126 prints exactly as BASCAL prints it on a 2200 (all
+1,024 values of a sweep; `PRINT 5E-38` gives `0.00002E-48`). Values with the exponent −128 (below 2^−128, about
+1.5–2.9 × 10^−39) are different: there the routine also reads its own workspace and the caller's buffer, so even BASCAL
+prints 2,817 of 4,096 such values differently depending on its run-time state. No single 2200 output exists for them;
+8008 Basic gives what the package gives in its own state (or error 37 where the package takes its underflow branch).
 
 ## 5. Verification
 

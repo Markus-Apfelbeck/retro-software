@@ -3,10 +3,12 @@
 * ================================================================================================
 * Original work (c) Datapoint Corporation, 1971-72; reproduced and annotated as a scientific
 * analysis of a historic work. Ported to the Intel 8008 for 8008 Basic.
+* Analysis, comments and port: the Calculator SIM project, December 2026.
 *
 * This file is the same program as fp-package.asm, written in the MCS-8 assembly language of the
-* 8008 (asm8008, Intel MCS-8 user's manual Rev 4, Appendix II): LrI for LA/LB.., ADI..CPI for the
-* immediates, RLC/RRC for SLC/SRC, CAL and RET. It assembles to the original bytes with exactly two
+* 8008 (Intel MCS-8 user's manual Rev 4, Appendix II; assembled with asm8008, the Calculator SIM
+* project's 8008 assembler): LrI for LA/LB.., ADI..CPI for the immediates, RLC/RRC for SLC/SRC,
+* CAL and RET. It assembles to the original bytes with exactly two
 * changes, both parity-conditional instructions:
 *   1093 hex  JTP -> JFP   (the normalisation test in NORM)
 *   16BE hex  RTP -> RFP   (the normalisation test in FCON)

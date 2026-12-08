@@ -31,9 +31,9 @@ that the 1974 project existed and was carried out, and that none of its code sur
 The report's interpreter used "the floating point arithmetic package utilized by the Datapoint 2200" (p. 20). That
 package survives inside BASCAL, Datapoint's desk calculator program, on a cassette of the Dansk Datahistorisk Forening
 collection. 8008 Basic links it, ported to the 8008: the same program at the same addresses, with two
-parity-conditional instructions inverted. Those files (`src/50-fpak-a.asm`, `src/50p-fpak-a2.asm`,
-`src/52-fpak-b.asm`, `src/53-fpak-c.asm`) are **Datapoint Corporation's original work (1971–72), reproduced as a scientific analysis of a
-historic work; they are not covered by this package's MIT licence.** [FP-INTERFACE.md](FP-INTERFACE.md) describes the
+parity-conditional instructions inverted. Those files (`src/50-fpak-a.asm`, `src/50p-fpak-a2.asm`, `src/52-fpak-b.asm`, `src/52k-fpak-b2.asm`, `src/53-fpak-c.asm`) are
+**original work © Datapoint Corporation, 1971–72, included as a reconstruction component; they are not covered by this
+package's MIT licence** (see [NOTICE](NOTICE)). [FP-INTERFACE.md](FP-INTERFACE.md) describes the
 package, its interface and what 8008 Basic adds to it (a comparison, the error branches, the power operator).
 
 ## The machine
@@ -50,8 +50,8 @@ map, ports and key codes are those of the machine's contract: code from address 
 |---|---|
 | `src/00-head.asm` | the memory map, RAM variables, token codes, error numbers |
 | `src/05-low.asm` | page 0: the cold start, RST 1–7, the error messages, small routines |
-| `src/50-fpak-a.asm`, `src/50p-fpak-a2.asm`, `src/52-fpak-b.asm`, `src/53-fpak-c.asm` | the original Datapoint floating point package, 8008 port (not MIT) |
-| `src/50h-hole.asm`, `src/51-gap.asm`, `src/52h-hole2.asm` | 8008 Basic code in the package's unused ranges |
+| `src/50-fpak-a.asm`, `src/50p-fpak-a2.asm`, `src/52-fpak-b.asm`, `src/52k-fpak-b2.asm`, `src/53-fpak-c.asm` | the original Datapoint floating point package, 8008 port (not MIT, see NOTICE) |
+| `src/50h-hole.asm`, `src/51-gap.asm`, `src/52g-hole3.asm`, `src/52m-hole2.asm` | 8008 Basic code in the package's unused ranges |
 | `src/60-os.asm` | the operating system (report section 2) |
 | `src/61-syna.asm`, `src/62-table.asm` | the syntax analyser's driver and table (section 3, appendices B and C) |
 | `src/63-lexi.asm` | LEXI and LOOKUP (section 4) |
@@ -64,14 +64,14 @@ map, ports and key codes are those of the machine's contract: code from address 
 
 The source is in the assembly language of Intel's *MCS-8* manual (Rev 4, November 1973, appendix II): the 8008's
 own mnemonics (`LAB`, `LMI`, `CAL`, `JTZ` …), symbols of up to six characters, octal numbers with a `B` suffix. The
-modules are assembled as one source, in file-name order:
+modules are assembled as one source, in file-name order (byte order):
 
 ```
-cat src/*.asm > 8008basic.asm
+LC_ALL=C; cat src/*.asm > 8008basic.asm
 asm8008 8008basic.asm -o build/8008basic.bin -l build/8008basic.lst
 ```
 
-`asm8008` is the project's assembler for that language. The image runs from RAM: it fills 0000–34FB hex (13.2 KB,
+`asm8008` is the project's assembler for that language. The image runs from RAM: it fills 0000–34E6 hex (13.2 KB,
 the floating point package included), with RAM at 3500–37FF and the user area at 3800–3FFF.
 
 ## Running
@@ -99,5 +99,7 @@ prints
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE), except the four floating point package files named above, which are Datapoint
-Corporation's original work. The report is not part of this package; it is cited by page.
+The code of 8008 Basic is MIT, see [LICENSE](LICENSE). The five floating point package files named above are original
+work © Datapoint Corporation, 1971–72, included as a reconstruction component and not covered by the MIT licence; the
+annotations in them are CC BY 4.0. [NOTICE](NOTICE) has the details. The report is not part of this package; it is cited
+by page.

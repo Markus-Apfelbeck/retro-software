@@ -5,31 +5,57 @@
 * the floating point package (0200 hex).
        ORG 0
        JMP COLD           cold start: INIT is level 0, RST 0
+* The rest of each 8-byte restart entry holds a pointer load
+* (H:L := the pointer, LDPTR in 60-OS.ASM).
+LDDPG  LAI DPGL
+       JMP LDPTR
 * RST 1: H := the work page.  The restart entries are free (the machine
 * contract's interrupt levels 1-7 are never raised), so RST 1 serves as
 * a one-byte call for the most common instruction of the program.
        ORG 8
        LHI WPG
        RET
+LDEOM  LAI EOML
+       JMP LDPTR
 * RST 2-7: one-byte calls of the routines called most often.
+* RST 2: H:L := the cursor.  HSET: D:E := H:L.
        ORG 16
-       JMP LDCUR
+LDCUR  LAI CURL
+       JMP LDPTR
+HSET   LDH
+       LEL
+       RET
        ORG 24
        JMP FMOVE
+LDPCU  LAI PCUL
+       JMP LDPTR
        ORG 32
        JMP STLP
+LDDB   LAI DBL
+       JMP LDPTR
        ORG 40
        JMP OUTCH
+LDRLP  LAI RLPL
+       JMP LDPTR
        ORG 48
        JMP LSTART
+LDERP  LAI ERPL
+       JMP LDPTR
+* RST 7: H:L := LEXI's pointer LPTR.
        ORG 56
-       JMP LDLP
+LDLP   RST 1
+       LLI LPTH
+       LAM
+       DCL
+       LLM
+       LHA
+       RET
        ORG 64
 *
-* The messages (were 69-MSG): the word ERROR, then the error messages in the order of
-* their numbers.  The report
-* numbers the syntax errors err 1 - err 17 in its state diagrams
-* (appendix C) but gives no texts; these texts, and the run-time errors
+* The messages: the word ERROR, then the error messages in the order
+* of their numbers.  The report numbers the syntax errors err 1 - err
+* 17 in its state diagrams (appendix C) but gives no texts; these
+* texts, and the run-time errors
 * from 18 on, are the replica's (DESIGN-CHOICES.MD).  "SYMBOL TABLE
 * FULL" is the report's (p. 18).  Keyword codes stand for their words;
 * the display draws them as text.
@@ -128,3 +154,6 @@ HLDEC  LAL
        RFC
        DCH
        RET
+* Pointer store (pointer := H:L), STPTR in 60-OS.ASM.
+STRLP  LAI RLPL
+       JMP STPTR

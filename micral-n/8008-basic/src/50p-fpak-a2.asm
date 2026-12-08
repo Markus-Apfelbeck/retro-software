@@ -1,5 +1,6 @@
 * The Datapoint 2200 floating-point package (FPAK, FTRANS, FCON), Intel 8008 port: continued.
-* Original work (c) Datapoint Corporation, 1971-72; see the header of 50-FPAK-A.ASM.
+* Original work © Datapoint Corporation, 1971–72; included as a reconstruction component
+* (not MIT; see NOTICE and the header of 50-FPAK-A.ASM).
        ORG    4400B      0900 hex
 * ------------------------------------------------------------------------------------------------
 * VFADD: Vector: ADD

@@ -1,13 +1,13 @@
 * 8008 Basic: a replica of the 1974 Illinois 8008 BASIC interpreter.
 * Copyright (c) 2026 the 8008 Basic authors. MIT licence, see LICENSE.
 *
-* 20-SYNA: the syntax analyser's table driver (report section 3,
+* 61-SYNA: the syntax analyser's table driver (report section 3,
 * appendix B).  "A fairly small table driver routine causes new tokens
 * to be input when required by a lexical analysis routine, moves the
 * analyzer through the state table, manipulates the analyzer's stack,
 * and invokes a set of execution routines" (p. 10).
 *
-* The table (21-TABLE) has the report's four entry types (pp. 27-30):
+* The table (62-TABLE) has the report's four entry types (pp. 27-30):
 *   HEADER   TYPE (bits 7-6), QUAN (bits 5-2), FAIL (bits 1-0)
 *   VALUE    one byte, compared with SYMB (type 1) or SEM (type 2)
 *   CONTROL  three bytes: unparse bit, POP, push state (6 bits);
@@ -22,10 +22,10 @@
 *** SYNA: one statement from LPTR.  A = the first state: STMNT for a
 * numbered statement, ST1 for an immediately executed one.  SYNAJ is
 * entered by a jump, with the continuation in H:L; SYNA leaves through
-* it.  SYNA calls the semantic routines through SROUT, which returns
-* to SC5 by a jump: so a routine that calls the package's functions,
-* whose calls reach the routine's own return address, ends by jumping
-* to SC5 (DESIGN-CHOICES.MD).
+* it.  SYNA runs the semantic routines through SROUT.  The package's
+* functions need all seven call levels of the 8008, so a routine that
+* may call them must not be called: SROUT enters it by a jump, and it
+* goes back to SC5 by a jump (DESIGN-CHOICES.MD).
 SYNAJ  LDH
        LEL
        LBA

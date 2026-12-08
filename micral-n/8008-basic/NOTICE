@@ -1,22 +1,37 @@
-NOTICE: third-party historic code in this folder
+8008 Basic: notice on the parts of this package and their terms
 
-The following files are Datapoint Corporation's original work, 1971-72: the floating-point package of the
-Datapoint 2200 (FPAK, FTRANS and FCON), ported to the Intel 8008 with two parity-conditional instructions inverted
-(1093 hex JTP -> JFP, 16BE hex RTP -> RFP):
+1. The floating point package
 
-    src/50-fpak-a.asm
-    src/50p-fpak-a2.asm
-    src/52-fpak-b.asm
-    src/53-fpak-c.asm
+   src/50-fpak-a.asm, src/50p-fpak-a2.asm, src/52-fpak-b.asm,
+   src/52k-fpak-b2.asm, src/53-fpak-c.asm
 
-- Source: recovered from BASCAL, CTOS file 7 on cassette 0000435 side A of the Dansk Datahistorisk Forening (DDHF)
-  collection, mirrored on bitsavers (bits/Datapoint/cassetteDumps_DDHF). The 1972 Datapoint Software Catalog says
-  BASCAL is built on FPAK and FCON; the code carries no name string, so it is very probably FPAK 2.2 and FCON 1.5.
-- Status: original work (c) Datapoint Corporation, 1971-72; reproduced and annotated as a scientific analysis of a
-  historic work, and used as a component of the 8008 Basic reconstruction (project decision of 7 Dec 2026). These
-  files are NOT covered by this folder's MIT licence.
-- The project's annotations in them are CC BY 4.0.
-- The full annotated analysis is in datapoint2200/fp-package-analysis/ of this repository.
+   Original work © Datapoint Corporation, 1971–72; included as a
+   reconstruction component.
 
-Everything else in this folder is the 8008 Basic project's own work: MIT (see LICENSE) for code, CC BY 4.0 for
-documentation.
+   These files hold the floating point package of the Datapoint 2200
+   (FPAK, FTRANS, FCON), as it survives inside Datapoint's BASCAL program,
+   ported to the Intel 8008 (two parity-conditional instructions changed;
+   FP-INTERFACE.md). The program itself is Datapoint Corporation's work and
+   remains under Datapoint's copyright. It is NOT covered by the MIT licence
+   in LICENSE.
+
+   The annotations in these files (the comments added to the program) are
+   licensed under the Creative Commons Attribution 4.0 International licence
+   (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/.
+
+2. Everything else
+
+   All other files of this package (the interpreter's source code, the
+   build output's 8008 Basic parts, the documents) are licensed under the
+   MIT licence in LICENSE.
+
+   The bytes at 17DE–1801 hex are not part of the package: they are the
+   state a real Datapoint 2200 leaves there after loading BASCAL (the end
+   of the tape's boot block, then two blanks; FP-INTERFACE.md, section 4).
+
+3. The report
+
+   The report this package reconstructs (A. C. Weaver, M. H. Tindall,
+   R. L. Danielson, "A BASIC language interpreter for the Intel 8008
+   microprocessor", UIUCDCS-R-74-658, University of Illinois, June 1974) is
+   not part of this package; it is cited by page.

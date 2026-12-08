@@ -4,12 +4,13 @@
 * 65-GLUE: 8008 Basic's side of the floating point package.
 *
 * The report's interpreter used Datapoint's package (p. 20).  8008
-* Basic links that package itself, ported to the 8008 (50-FPAK-A,
-* 52-FPAK-B): one accumulator FAC, the second operand in memory at
-* H:L, stored values of 4 bytes, exponent first, mantissa in two's
+* Basic links that package itself, ported to the 8008 (the five
+* 5?-FPAK-* files): one accumulator FAC, the second operand in memory
+* at H:L, stored values of 4 bytes, exponent first, mantissa in two's
 * complement.  The interpreter calls its entries FLOAD FSTO4 FADD FSUB
-* FMUL FDIV FIX FLOAT FIN FOUT and the functions directly; this module
-* adds what the package does not have:
+* FMUL FDIV FIX FLOAT FIN FOUT and the functions directly.  What the
+* package does not have, 8008 Basic adds (here and in the package's
+* free ranges, 05-LOW, 50H-HOLE, 51-GAP and 52M-HOLE2):
 *   FCMPS  the comparison (the package has none: the replica's own),
 *   FTEST FNEGM FSZERO FMOVE  stored values in memory,
 *   FINIT  the constant 1 and the error branches.

@@ -1,7 +1,7 @@
 * 8008 Basic: a replica of the 1974 Illinois 8008 BASIC interpreter.
 * Copyright (c) 2026 the 8008 Basic authors. MIT licence, see LICENSE.
 *
-* 10-OS: the operating system (report section 2): master control,
+* 60-OS: the operating system (report section 2): master control,
 * the text editor on the display buffer, BASIC and TEXT modes, the run
 * monitor, immediately executable statements, input and output on the
 * data page, and the error handler.
@@ -43,30 +43,19 @@ KPROG  EQU 198
 KDATA  EQU 199
 *
        ORG 6110           after the floating point package (17DE hex)
-*
-*** KEYIN: wait for a key (the keyboard strobe, p. 7).  A := its code.
-KEYIN  LAI 1
-       INP KBGRP
-       RAR
-       JFC KEYIN
-       LAI 0
-       INP KBGRP
-       RET
-*** POLLK: carry set and A := the key, if one waits.
-POLLK  LAI 1
-       INP KBGRP
-       RAR
-       RFC
-       LAI 0
-       INP KBGRP
-       RET
-*
-*** 17FD-1801 hex: five bytes the package's output routine reads past
-* its tables for some values (a defect of the original, FP-INTERFACE.MD):
-* the bytes a Datapoint 2200 holds there after loading the tape (three
-* of its boot block, then two blanks of BASCAL), so that such values
-* print the same digits as on the 2200.
-       ORG 6141
+*** 17DE-1801 hex: the package's output routine reads past its tables
+* here for some values (all with the exponents -123, -100, 103 and 126,
+* a quarter of those with -128): a defect of the original
+* (FP-INTERFACE.MD).  These bytes therefore hold no code of 8008 Basic
+* but the state a real Datapoint 2200 leaves after loading BASCAL, so
+* that such values print the same digits as on the 2200: 17DE-17FF the
+* end of the tape's boot block (data left over from loading; taken from
+* a live 2200's memory after loading BASCAL), 1800-1801 two blanks of
+* BASCAL.
+       DEF 1B,66B,377B,56B,1B,307B,24B,1B
+       DEF 370B,7B,66B,377B,56B,1B,6B,3B
+       DEF 370B,7B,123B,101B,44B,24B,150B,360B
+       DEF 1B,2B,2B,2B,2B,43B,125B
        DEF 101B,7B,0,40B,40B
 *
 *** COLD: power-on.  The display is initialised as on p. 5:
@@ -1458,33 +1447,30 @@ OPENG  RST 1
        LEM
        INL
        LDM
-       LLI EOML           copy down from the end
-       LAM
-       INL
-       LHM
-       LLA
+       CAL LDEOM          copy down from the end, B places up
 OPG1   LCM
        LAL
        ADB
        LLA
-       LAH
-       ACI 0
-       LHA
+       JTC OPG4           (the new place is on the next page)
        LMC
-       LAL
-       SUB
+OPG5   SUB
        LLA
-       LAH
-       SBI 0
-       LHA
-       LAL
        CPE
-       JFZ OPG2
-       LAH
-       CPD
-       JTZ OPG3
-OPG2   CAL HLDEC
+       JTZ OPG6
+OPG2   SUI 1              H:L := H:L - 1
+       LLA
+       JFC OPG1
+       DCH
        JMP OPG1
+OPG4   INH
+       LMC
+       DCH
+       JMP OPG5
+OPG6   LAH                the place itself has moved: done
+       CPD
+       LAL
+       JFZ OPG2
 OPG3   RST 1
        LLI FLGS
        LMI 0
@@ -1720,20 +1706,8 @@ LDDPGC LDH
        SBM
        RET
 * Pointer loads (H:L := pointer) and stores (pointer := H:L).
-LDCUR  LAI CURL
-       JMP LDPTR
-LDDPG  LAI DPGL
-       JMP LDPTR
-LDEOM  LAI EOML
-       JMP LDPTR
-LDPCU  LAI PCUL
-       JMP LDPTR
-LDDB   LAI DBL
-       JMP LDPTR
-LDRLP  LAI RLPL
-       JMP LDPTR
-LDERP  LAI ERPL
-       JMP LDPTR
+* (LDCUR LDDPG LDEOM LDPCU LDDB LDRLP LDERP: in the restart entries,
+* 05-LOW.ASM.)
 LDLN   LAI LINEL
 LDPTR  RST 1
        LLA
@@ -1742,18 +1716,30 @@ LDPTR  RST 1
        LHM
        LLA
        RET
-STCUR  LAI CURL
-       JMP STPTR
-STPCU  LAI PCUL
-       JMP STPTR
-STDB   LAI DBL
-       JMP STPTR
-STRLP  LAI RLPL
-       JMP STPTR
+*** KEYIN: wait for a key (the keyboard strobe, p. 7).  A := its code.
+KEYIN  LAI 1
+       INP KBGRP
+       RAR
+       JFC KEYIN
+       LAI 0
+       INP KBGRP
+       RET
+*** POLLK: carry set and A := the key, if one waits.
+POLLK  LAI 1
+       INP KBGRP
+       RAR
+       RFC
+       LAI 0
+       INP KBGRP
+       RET
+*
+* Pointer stores (pointer := H:L), STPTR below.
 STERP  LAI ERPL
        JMP STPTR
 STEOM  LAI EOML
        JMP STPTR
+* (STCUR STPCU STDB STRLP: in free ranges of the package
+* and page 0.)
 STLN   LAI LINEL
 STPTR  LDH
        LEL
@@ -1765,9 +1751,3 @@ STPTR  LDH
        LHD
        LLE
        RET
-*** CURDEL: take the cursor out of the text.
-CURDEL RST 2
-       LDH
-       LEL
-       LBI 1
-       JMP DELBLK

@@ -1,7 +1,7 @@
 * 8008 Basic: a replica of the 1974 Illinois 8008 BASIC interpreter.
 * Copyright (c) 2026 the 8008 Basic authors. MIT licence, see LICENSE.
 *
-* 21-TABLE: the syntax table, from the state diagrams of appendix C
+* 62-TABLE: the syntax table, from the state diagrams of appendix C
 * (pp. 31-36), in the entry format of appendix B (pp. 27-30).  The
 * state numbers and the routine numbers (e1-e44, with their u, p and e
 * mode letters) are the report's.  State 48 is the replica's: the

@@ -39,3 +39,28 @@ POWER  LDH
        CAL ETOP
        CAL FSTOR
        JMP APLX
+*
+*** FORTST: Z := the loop is over: the variable is beyond the limit
+* in the direction of the step.  The variable is FORV, the limit at
+* LIMT, the step at STPV.
+FORTST RST 1
+       LLI FORV
+       LAM
+       ADI 3
+       LEA
+       LDI SYMPG
+       LLI LIMT
+       CAL FCMPS
+       LBA
+       RST 1
+       LLI STPV
+       CAL FTEST
+       LAB
+       JTS FTS1
+       CPI 1
+       RET
+FTS1   CPI 377B
+       RET
+* Pointer stores (pointer := H:L), STPTR in 60-OS.ASM.
+STCUR  LAI CURL
+       JMP STPTR

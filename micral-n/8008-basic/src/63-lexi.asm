@@ -1,7 +1,7 @@
 * 8008 Basic: a replica of the 1974 Illinois 8008 BASIC interpreter.
 * Copyright (c) 2026 the 8008 Basic authors. MIT licence, see LICENSE.
 *
-* 30-LEXI: the lexical analyser LEXI and the symbol table manager
+* 63-LEXI: the lexical analyser LEXI and the symbol table manager
 * LOOKUP (report section 4, pp. 15-19).
 *
 *** LEXI: the next token at LPTR.  "LEXI isolates the next non-blank
@@ -164,7 +164,37 @@ LX23   CPI 46
        JTZ LXPUN
        CPI TEOL
        JTZ LXPUN
-       JMP LXUNK
+       SUI 60             = # < > and the pairs <= >= <>: the relational
+       LBI TEQ            keys' ASCII forms (DESIGN-CHOICES.MD)
+       CPI 1
+       JTZ LXA6           =
+       LBI TNE
+       CPI 35-60
+       JTZ LXA6           #
+       CPI 3
+       JFC LXUNK
+       ADI TLT            < or >
+       LBA
+       RST 7
+       LAM
+       CPI 61
+       JTZ LXA5           <= >=
+       SUI 62
+       JFZ LXA6
+       LAB
+       CPI TLT
+       JFZ LXA6
+       LBI TNE-1          <>
+LXA5   INB
+       INL
+       JFZ LXA4
+       INH
+LXA4   RST 4
+LXA6   LAB
+       RST 1
+       LLI SEM
+       LMA
+       JMP LXREL
 LXADD  LAI CADD
        LBI 9
        LCI 8
@@ -234,7 +264,8 @@ LXID6  RST 1
        JTZ LXSET
        LAI CARR
        JMP LXSET
-* A number: the FP package reads it (p. 20) into LEXV.
+* A number: the FP package reads it (p. 20) into LEXV; an integer of
+* up to four digits goes through FLOAT instead (NFAST, 65-GLUE).
 * The package's ASCII-to-FP routine stops at any character below 200B
 * but not at a keyword code, so the number is copied, with a blank
 * after it, to OBUF first.
@@ -305,13 +336,7 @@ LXN7   LAL                LPTR := the token's start + the characters read
        JMP LXSET
 *
 *** LDLP: H:L := LPTR.  LDTP: H:L := the token's start.
-LDLP   RST 1
-       LLI LPTH
-       LAM
-       DCL
-       LLM
-       LHA
-       RET
+* (LDLP: in restart entry 7, 05-LOW.ASM.)
 LDTP   RST 1
        LLI TOKPH
        LAM

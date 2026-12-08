@@ -1,6 +1,7 @@
 # The Datapoint 2200 floating-point package: annotated listing and Intel 8008 port
 
 Original work © Datapoint Corporation, 1971–72; reproduced and annotated as a scientific analysis of a historic work.
+Analysis, comments and 8008 port: the calcsim project, December 2026.
 
 ## What it is
 
@@ -15,7 +16,7 @@ catalogue says was built on FPAK and FCON. This directory holds that code as sou
 | File | What |
 |---|---|
 | `fp-package.asm` | The annotated listing in Datapoint 2200 assembler syntax (Programmers' Manual, August 1971, Section 4, pp. 4-1 to 4-4). Routine headers, block comments, decoded constant tables. It reassembles to the original bytes. |
-| `fp-package-8008.asm` | The same program in Intel MCS-8 assembler syntax (this repository's `tools/asm8008`, a pinned copy of calcsim-native's). It assembles to the original bytes except two parity-conditional instructions (below). |
+| `fp-package-8008.asm` | The same program in Intel MCS-8 assembler syntax (this repository's `tools/asm8008`, a pinned copy of the project's assembler). It assembles to the original bytes except two parity-conditional instructions (below). |
 | `xref.txt` | Every label with its address and the addresses that refer to it |
 | `tools/dp2200asm.py` | A two-pass Datapoint 2200 assembler, written from the Programmers' Manual for this analysis |
 | `tools/mkasm.py`, `tools/annotations.py`, `tools/header*.txt` | The generator of both sources from BASCAL's load image, and the names and comments it uses |
@@ -98,8 +99,8 @@ coefficients and text formats.
 | `fp-package-8008.asm` | `asm8008` | the same ranges with exactly the two parity bytes changed, SHA-256 `1bd09132f7683a6337c3a7fe4d7296407300aa27474bb69329fab358a0640f6e` |
 
 **Behaviour check on chip-i8008.**
-- The assembled 8008 port gives the same results as the original bytes with the two changes, run on calcsim-native's
-  chip-i8008: 1035 cases replayed, and 43,064 arithmetic, function and conversion operations through the oracle (43,063 identical; the exception is below).
+- The assembled 8008 port gives the same results as the original bytes with the two changes, run on the project's
+  Intel 8008 model, chip-i8008: 1035 cases replayed, and 43,064 arithmetic, function and conversion operations through the oracle (43,063 identical; the exception is below).
 - The original bytes with the two changes in turn give the same bytes as a Datapoint 2200 processor model, on all
   1035 cases.
 - One exception: output conversion below 10^−38 reads past the package's tables into BASCAL's memory. That case is

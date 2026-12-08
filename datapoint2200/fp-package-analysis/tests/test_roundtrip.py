@@ -4,7 +4,7 @@
 1. fp-package.asm, assembled with tools/dp2200asm.py (written from the Datapoint 2200 Programmers' Manual,
    Section 4), gives exactly the original bytes of the package as loaded from the tape: 5164 bytes in the
    ranges below, SHA-256 ORIGINAL.
-2. fp-package-8008.asm, assembled with asm8008 (calcsim-native tools/asm8008), gives the same ranges with
+2. fp-package-8008.asm, assembled with asm8008 (the Calculator SIM project's 8008 assembler), gives the same ranges with
    exactly two bytes changed: the parity conditionals at 1093 hex (JTP 170 -> JFP 130) and 16BE hex
    (RTP 073 -> RFP 033). SHA-256 PORT. Skipped when no asm8008 binary is found (set ASM8008=path).
 

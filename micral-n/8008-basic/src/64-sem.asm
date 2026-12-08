@@ -1,7 +1,7 @@
 * 8008 Basic: a replica of the 1974 Illinois 8008 BASIC interpreter.
 * Copyright (c) 2026 the 8008 Basic authors. MIT licence, see LICENSE.
 *
-* 40-SEM: the semantic and execution routines e1-e44 of appendix C,
+* 64-SEM: the semantic and execution routines e1-e44 of appendix C,
 * and the stacks of p. 11: the address stack (2 bytes wide), the
 * expression stack (4 bytes) and operator stack (2 bytes: the operator
 * and its F precedence), the FOR-loop stack and the user function
@@ -242,7 +242,7 @@ OPPOW  CAL OPLD
 OPST   CAL ETOP
        CAL FSTOR
        JMP APLX
-* OPLD: FA := the value below the top; H:L := the top value, popped.
+* OPLD: FAC := the value below the top; H:L := the top value, popped.
 OPLD   RST 1
        LLI ESP
        LAM
@@ -418,7 +418,8 @@ E9A    CAL EPOP
        CAL VADR
        RST 3
        JMP SC5
-*** e10 (STEP, or end of line): the limit; the step is 1 for now.
+*** e10 (STEP, or end of line): the limit, and the step 1 (e11 sets
+* another if STEP follows).
 E10    CAL EVTOP
        JTZ E10A
        SHL E10
@@ -447,8 +448,8 @@ E11A   CAL EPOP
        LLI STPV
        RST 3
        JMP SC5
-*** e12 (FOR6): enter the loop.  Its body runs at least once; NEXT tests
-* the limit (DESIGN-CHOICES.MD).
+*** e12 (FOR6): enter the loop, or pass it by if the first value is
+* already beyond the limit (DESIGN-CHOICES.MD).
 E12    RST 7           the loop starts on the next line
        LDH
        LEL
@@ -464,7 +465,9 @@ E12    RST 7           the loop starts on the next line
        RST 1
        LLI FSP
        LMA
-E12A   RST 1            push the entry
+E12A   CAL FORTST
+       JTZ E12S
+       RST 1            push the entry
        LLI FSP
        LAM
        CPI FSBASE+FORMAX+FORMAX+FORMAX+FORMAX+FORMAX+FORMAX+FORMAX+FORMAX+FORMAX+FORMAX+FORMAX+FORMAX
@@ -472,50 +475,38 @@ E12A   RST 1            push the entry
        ADI 12
        LMA
        SUI 12
-       LEA
-       LLI FORV
-       LBM
-       INL
-       LCM
-       INL
-       LDM
-       LHI SPG
-       LLE
-       LMB
-       INL
-       LMC
-       INL
-       LMD
-       LAE
-       ADI 4
-       LLA
+       LLA                the entry := FORV..STPV, 12 bytes (FORV FORP
+       LHI SPG            at 0-2, LIMT at 4, STPV at 8 in both)
        LDI WPG
-       LEI LIMT
+       LEI FORV
        RST 3
-       LDI WPG
-       LEI STPV
+       RST 3
        JMP FMOVE
-*** FORTST: Z := the loop is over: the variable is beyond the limit
-* in the direction of the step.  The variable is FORV, the limit at
-* LIMT, the step at STPV.
-FORTST RST 1
-       LLI FORV
-       LAM
-       ADI 3
-       LEA
-       LDI SYMPG
-       LLI LIMT
-       CAL FCMPS
-       LBA
-       RST 1
-       LLI STPV
-       CAL FTEST
-       LAB
-       JTS FTS1
-       CPI 1
-       RET
-FTS1   CPI 377B
-       RET
+* Pass the loop by: the run goes on after the NEXT that closes it (FOR
+* and NEXT nest, p. 12).  A line's first code of 200B or more is its
+* keyword (or a marker); C counts the FORs met on the way.
+E12S   RST 7
+       LCI 0
+SKF1   LAM
+       NDA
+       JTS SKF2
+       INL
+       JFZ SKF1
+       INH
+       JMP SKF1
+SKF2   CPI MBOT
+       JFC E13ER          the end of the program: no NEXT
+       CPI TFOR
+       JFZ SKF3
+       INC
+SKF3   CPI TNEXT
+       JFZ SKF4
+       DCC
+       JTS SKF5
+SKF4   CAL LNEXT
+       JMP SKF1
+SKF5   CAL LNEXT
+       JMP SETNX
 *** FSFND: find the FOR-loop stack entry of variable A, from the top.
 * Found: carry clear, A := the entry's offset.  Not found: carry set.
 FSFND  LBA
@@ -566,34 +557,12 @@ E13    RST 1
        LLI FSP
        LMA
        SUI 12
-       LLA                copy the entry to FORV, FORP, LIMT, STPV
-       LHI SPG
-       LBM
-       INL
-       LCM
-       INL
-       LDM
+       LEA                copy the entry to FORV, FORP, LIMT, STPV
+       LDI SPG
        RST 1
        LLI FORV
-       LMB
-       INL
-       LMC
-       INL
-       LMD
-       LLI FSP
-       LAM
-       SUI 8
-       LEA
-       LDI SPG
-       LLI LIMT
        RST 3
-       RST 1
-       LLI FSP
-       LAM
-       SUI 4
-       LEA
-       LDI SPG
-       LLI STPV
+       RST 3
        RST 3
        RST 1            the variable plus the step
        LLI FORV
@@ -1012,7 +981,8 @@ E26ER  LAI ERRDIM
 *** e27 (a comma between bounds).
 E27    JMP E19
 *** e28 (DIM's right parenthesis): in EXECUTE mode the bounds are
-* stored and the array's storage taken from the heap, zeroed.
+* stored and the array's storage taken from the free user area, below
+* the arrays already there (HEAPL), and zeroed.
 E28    CAL ISEXE
        JFZ E28X
 E28Y   CAL EVTOP

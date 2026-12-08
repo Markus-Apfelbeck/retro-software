@@ -7,7 +7,7 @@
 . Source: BASCAL, CTOS file 7 on the DDHF collection's (Dansk Datahistorisk Forening) cassette
 . 0000435 side A ("Demo"), bitsavers bits/Datapoint/cassetteDumps_DDHF, tape image SHA-256
 . ab25800e57b26f961a5c0d6bb019526b69f1245d1426dddb72843d5e9a200149. Load addresses as on the tape.
-. Analysis and comments: calcsim, December 2026. See README.md.
+. Analysis and comments: the Calculator SIM project, December 2026. See README.md.
 .
 . Syntax: Datapoint 2200 assembler, Programmers' Manual (August 1971), Section 4, pp. 4-1 to 4-4:
 . "." starts a comment line; labels of up to six characters in column 1; numbers with a leading
