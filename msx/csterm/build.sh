@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds CSTERM from this repository alone and checks that the images are the published ones, byte for byte.
 #   sh msx/csterm/build.sh             (from the repository root or from this folder)
-# Needs: Rust (cargo; checked with 1.100, stable; no crates from outside). It builds the project's assembler (asm/) and the
+# Needs: Rust (cargo; checked with 1.100, stable; no crates from outside); Python 3 for the tables' check. It builds the project's assembler (asm/) and the
 # image builder (build/), runs their tests and the assembler's cross-check corpus, then:
 #   - the images without the PETSCII mode (no font from any ROM): CSTERMNP.ROM, CSTMGNP.ROM, compared with
 #     ../images/ and ../images/SHA256SUMS;
@@ -24,5 +24,14 @@ cmp "$TMP/np/CSTMGNP.ROM" "$ROOT/msx/images/CSTMGNP.ROM"
 if [ -n "${C64_CHARGEN:-}" ]; then
   "$BIN/csterm-build" "$TMP/full" "$C64_CHARGEN" > /dev/null
   (cd "$TMP/full" && sha256sum -c "$HERE/FULL-IMAGES.sha256")
+fi
+# the generated tables (src/*.inc) from their generators in msg/ (Python 3, standard library)
+if command -v python3 > /dev/null; then
+  mkdir "$TMP/gen" && cp -R "$HERE/msg" "$HERE/src" "$TMP/gen/"
+  for g in gen gen_cp437 gen_crc16 gen_crc32 gen_kanji gen_n8; do
+    (cd "$TMP/gen" && PYTHONHASHSEED=0 python3 "msg/$g.py" > /dev/null)
+  done
+  for f in msg.inc cp437.inc crc16.inc crc32.inc kanji_extra.inc n8tab.inc; do cmp "$TMP/gen/src/$f" "$HERE/src/$f"; done
+  echo "the generated tables: the same"
 fi
 echo "CSTERM: the build reproduces the published images byte for byte"

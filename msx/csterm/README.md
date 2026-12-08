@@ -2,12 +2,95 @@
 
 The project's terminal program for the MSX: MSX1 to the turbo R, at its fullest on the turbo R.
 It speaks ANSI-BBS and VT100/VT102, shows Shift-JIS with kanji from the machine's own kanji ROM,
-transfers files by XMODEM, YMODEM and ZMODEM, and talks through the standard MSX RS-232C cartridge
+transfers files by XMODEM (with CRC and 1 KB blocks) and ZMODEM, and talks through the standard MSX RS-232C cartridge
 (its extended BIOS, MSX-Datapack Vol. 2 part 7). Its menus speak English, Japanese, German and French.
 
-Status: **in development**. Working now on the turbo R: the escape and Shift-JIS core with kanji from the
-machine's kanji ROM and its own JIS row-8 box drawing, the line through the standard RS-232C extended
-BIOS, ZMODEM and XMODEM receive, both cartridge forms.
+Written in December 2026 by the project. Status: everything described here works on the emulated turbo R (the
+Panasonic FS-A1GT); the source is that of 7 December 2026. How it was designed and built, and how it is tested: [docs/BUILD-NOTE.md](docs/BUILD-NOTE.md) (the build note)
+and [docs/GRID.md](docs/GRID.md) (the character grid in RAM, for checks from outside).
+
+**Run online:** not yet public. On exhibit.nullo.de CSTERM is in the MSX exhibit's library as a gated pack (it needs
+the RS-232C cartridge and the modem's network); the link will be added here when it opens to the public.
+
+## The images
+
+| Image | Size | sha256 | What |
+|---|---|---|---|
+| `../images/CSTMGNP.ROM` | 131,072 | `745644552eea4e387bb08bdd3e0d8b1d2591592aff107ee9f58828af77347608` | the 128 KB ASCII16 MegaROM, everything but PETSCII |
+| `../images/CSTERMNP.ROM` | 32,768 | `011acdd3f19c62551c4cc697babe3f02fcd815839bf5ad8e052c4faeed48a416` | the 32 KB cartridge, everything but PETSCII and ZMODEM send |
+
+These two are ready to run and are built with no ROM content at all. The PETSCII mode draws the Commodore 64's
+screen in the C64's own font, from its character ROM 901225-01; that ROM is not ours to publish, so the published
+images are the same program without the PETSCII mode (`PETFONT 0`: CTRL+F1 then goes between Shift-JIS and code
+page 437 only). Most of the project's checks on the emulated turbo R run builds of exactly this kind.
+
+The full images, with PETSCII, are built by anyone who has that ROM (*Build it*); this source gives these bytes:
+
+| Image | sha256 (`FULL-IMAGES.sha256`) |
+|---|---|
+| `CSTERM.ROM` (32 KB) | `8bb99d137a6fdc2c960ae5b46be6d4e513b2003af88a1f26dbad2ab989068a30` |
+| `CSTERMMG.ROM` (MegaROM) | `16f5b14be9cc51cb4fd28e9e8671d9fc5d37f750a91416d03f0bae4bd0189f00` |
+
+## Run it
+
+CSTERM needs an MSX with the standard MSX RS-232C cartridge (its extended BIOS) and, to reach a board, a modem on
+the cartridge's port. Without an RS-232C cartridge it says so. It starts by itself once the MSX has set up every
+cartridge (the H.STKE hook), so the RS-232C cartridge may be in any slot.
+
+**In the exhibit, from the library** (for viewers who can open the gated pack): open the MSX exhibit on the
+FS-A1GT, then its library, and choose *CSTERM*; *Run* puts the RS-232C cartridge into slot 1 with the modem on its
+port, CSTERM into slot 2 and a blank disk into drive A:, and switches the machine on. The modem calls real boards only
+once its Network is turned on (the modem's own tab).
+
+**In the exhibit, by hand:** insert the ROM into a cartridge slot (the MegaROM as ASCII16, the 32 KB image as a plain
+ROM), attach the RS-232C cartridge and the modem, and switch on.
+
+**On a real MSX:** write the MegaROM to a flash cartridge that maps it as a 128 KB ASCII16 MegaROM, or the 32 KB
+image to a plain 32 KB ROM cartridge (4000h-BFFFh); put it and an RS-232C cartridge into the slots, and switch on. The line runs at 9600 bit/s at the
+start; CTRL+F4 changes it.
+
+**What the screen shows.** After the BIOS's start, the screen turns to 80 columns by 24 rows plus the key line at
+the bottom (SCREEN 7 with interlace, so kanji keep their full height): the character set, the flags and the labels
+of F1-F5. The menus follow the machine's language (Japanese on a Japanese MSX). F2 dials (a number, RETURN); what the
+board sends appears in colour; ZMODEM downloads start by themselves and go to drive A:.
+
+CSTERM contains no credentials of any kind: no board's number, name or password is in the program or this
+repository.
+
+## Build it
+
+**Tools** (free software; none is needed from outside this folder but Rust itself):
+
+| Tool | Version checked | What for |
+|---|---|---|
+| Rust (`cargo`, `rustc`) | 1.100, stable | builds `asm/` (z80asm) and `build/` (csterm-build); no crates from outside (`Cargo.lock`) |
+| Python 3 | 3.13 (standard library) | only to check the generated tables (`msg/*.py` write `src/*.inc`) |
+
+**One command** (from the repository root or this folder):
+
+```
+sh msx/csterm/build.sh
+C64_CHARGEN=/path/to/901225-01.bin sh msx/csterm/build.sh     # also the full images, with PETSCII
+```
+
+It builds the assembler and the builder (offline, locked), runs their tests and the assembler's cross-check corpus
+(`asm/xcheck`), builds the images without PETSCII into a temporary folder and compares them with `../images/`, byte
+for byte, checks `../images/SHA256SUMS`, and makes the generated tables again from `msg/` and compares them. With
+`C64_CHARGEN` (the C64 character ROM 901225-01, sha256
+`fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420`) it also builds the full images and checks them
+against `FULL-IMAGES.sha256`.
+
+**By hand:**
+
+```
+cargo run --release -p csterm-build -- --no-petscii out    # out/CSTERMNP.ROM, out/CSTMGNP.ROM, out/SHA256SUMS
+cargo run --release -p csterm-build -- out FONT            # out/CSTERM.ROM, out/CSTERMMG.ROM (FONT: the C64 character ROM)
+cargo test                                                 # the assembler's and the builder's tests
+```
+
+**Platform notes.** Linux, macOS and Windows (with a POSIX shell for `build.sh`; `cargo` alone builds everywhere).
+No network is needed. The emulator checks of CSTERM (the turbo R runs, the test boards, the transfers) are not part
+of this repository.
 
 ## The tree
 
@@ -17,7 +100,8 @@ BIOS, ZMODEM and XMODEM receive, both cartridge forms.
 | `build/` | `csterm-build`: the release images and their SHA256SUMS |
 | `src/` | the program, in Z80 / R800 assembly (English comments) |
 | `msg/` | the messages in English, Japanese, German and French, and their generator |
-| `docs/BUILD-NOTE.md` | how it was built: sources, design, tests, history (draft) |
+| `docs/BUILD-NOTE.md` | how it was built: sources, design, tests, history |
+| `build.sh`, `FULL-IMAGES.sha256` | the build and the byte-for-byte check; the full images' sha256 |
 | `LICENSE` | MIT |
 
 This directory is a Cargo workspace of its own and builds as it stands. It never contains system ROMs, kanji ROM dumps, MSX-DOS, or BBS credentials of any kind.
@@ -68,26 +152,15 @@ Generated tables (each script writes its `src/*.inc`; run from `tools/csterm`):
 What CSTERM shows is also kept in a character grid in RAM, for checks from outside:
 `docs/GRID.md`.
 
-## Building
+## The two forms
 
-```
-cargo run -p csterm-build -- out FONT    # out/CSTERM.ROM, out/CSTERMMG.ROM, out/SHA256SUMS
-cargo test                          # the assembler's and the builder's tests
-```
-
-| Image | What |
+| Form | What |
 |---|---|
-| `CSTERM.ROM` | the 32 KB cartridge (4000h-BFFFh): everything but ZMODEM send (XMODEM send stays), 55 bytes left |
-| `CSTERMMG.ROM` | the 128 KB ASCII16 MegaROM: the core in bank 0 (4000h-7FFFh), the other banks through the window at 8000h-BFFFh; ZMODEM send and the 16 KB ZMODEM window are here only |
+| 32 KB cartridge (4000h-BFFFh) | everything but ZMODEM send (XMODEM send stays); a ZMODEM receiver is stopped and told so |
+| 128 KB ASCII16 MegaROM | the core in bank 0 (4000h-7FFFh), the other banks through the window at 8000h-BFFFh; ZMODEM send and the 16 KB ZMODEM window are here only |
 
-Both carry PETSCII with the font of the Commodore 64's character ROM 901225-01 (project decision
-5 Dec 2026: the C64 character ROM font is used in the public CSTERM builds). No ROM image is part of
-this source: `FONT` is that ROM's file or its media pack's folder (`c64.rom.characters-901225-01`);
-without it csterm-build searches the folders of `CSTERM_FONT_PATH`. The file is used only when its sha256
-is fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420.
-
-Both start once the MSX has set up every cartridge (the H.STKE hook), so an RS-232C cartridge in
-any slot is ready. The same sources and font always give the same bytes.
+The PETSCII mode, where built in, keeps the C64 font in bank 2 of the MegaROM and after the program in the 32 KB
+form. The same sources (and font) always give the same bytes.
 
 ## The assembler
 
@@ -106,4 +179,9 @@ corpus (every documented instruction form, every directive), and that the output
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE); the documents in `docs/` are CC BY 4.0. See [NOTICE](NOTICE) for the C64 character
+ROM, which is never part of this repository.
+
+## Provenance
+
+See [PROVENANCE](PROVENANCE).

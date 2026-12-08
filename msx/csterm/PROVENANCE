@@ -1,0 +1,4 @@
+CSTERM, 2026, the project's terminal program for the MSX (Shift-JIS, ANSI-BBS, VT100/VT102, PETSCII, XMODEM and ZMODEM over the MSX RS-232C cartridge).
+new (MIT): src/ msg/ asm/ build/ build.sh (written 4-7 Dec 2026, from the documents in docs/BUILD-NOTE.md §2; no other terminal program's source was read)
+source: the project's CSTERM line at 7 Dec 2026 (the program with the stacked work of 5-7 Dec merged: keys, MSX-JE, PETSCII, code page 437 menus, ANSI functions, speed, line speeds, ZMODEM 16 KB window, uploads, disk capture); imported on 8 Dec 2026, with the comments' references to the project's tracker removed, and with one addition: csterm-build --no-petscii (the images published here).
+images: ../images/CSTERMNP.ROM ../images/CSTMGNP.ROM (no ROM content); full images with the C64 character ROM: FULL-IMAGES.sha256 (not published).

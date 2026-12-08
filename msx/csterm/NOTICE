@@ -1,0 +1,28 @@
+CSTERM: notice on its parts and their terms
+
+1. The program
+
+   The source (src/, msg/), the assembler (asm/), the image builder (build/),
+   the scripts and the documents are the project's own work. Code: MIT
+   (LICENSE). Documents in docs/: CC BY 4.0
+   (https://creativecommons.org/licenses/by/4.0/). The glyphs CSTERM draws
+   itself (msg/cp437-glyphs.txt, msg/kanji-extra.txt, msg/symbols12.py) were
+   drawn for it and are MIT with the code.
+
+2. The C64 character ROM (PETSCII)
+
+   The PETSCII mode uses the font of the Commodore 64's character ROM
+   901225-01. That ROM is not part of this repository and not part of the
+   published images (../images/CSTERMNP.ROM, ../images/CSTMGNP.ROM, built
+   without the PETSCII mode). Whoever builds the full images supplies the
+   ROM (C64_CHARGEN or FONT, README); the builder uses it only when its
+   sha256 is fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420.
+
+3. What CSTERM uses at run time
+
+   The MSX's own BIOS, its kanji ROM (the kanji are drawn from it), the
+   RS-232C cartridge's extended BIOS and, with MSX-JE, the machine's
+   Japanese input: all the machine's own, none of it in this repository.
+
+No credentials of any kind (board numbers, names, passwords) are in this
+repository or in the images.
