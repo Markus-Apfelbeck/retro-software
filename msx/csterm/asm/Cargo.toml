@@ -1,0 +1,13 @@
+[package]
+name = "z80asm"
+description = "A small two-pass Z80 / R800 assembler: the language of the collection's tools/z80asm, plus CPU R800, macros, REPT and banks"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "z80asm"
+path = "src/main.rs"
