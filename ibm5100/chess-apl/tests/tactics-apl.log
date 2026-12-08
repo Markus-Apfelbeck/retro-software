@@ -1,0 +1,15 @@
+# CHESS 5100 APL, tactics on the IBM 5100 emulator with IBM's ROS (32 KiB, workspace loaded from the cartridge):
+# SETUP, then GO; the move the 5100 chose; the time on the 5100's clock. 8 Dec 2026.
+# position (FEN) and the expected move: see tactics.tsv
+level 1: hanging queen (Nxd5)                                               E3D5     96.1 s
+level 1: queen attacked by a defended pawn (move away, not Qxe5)            D4D6    113.9 s
+level 1: defended pawn (not Qxd5)                                           E1F1    111.7 s
+level 1: promotion (a8=Q)                                                   A7A8Q    96.0 s
+level 1: hanging rook for Black (Bxa1)                                      B2A1    118.2 s
+level 1: recapture (exd5)                                                   E4D5     87.7 s
+level 2: hanging queen (Nxd5)                                               E3D5    253.7 s
+level 2: queen attacked by a defended pawn (move away, not Qxe5)            D4D6    277.4 s
+level 2: defended pawn (not Qxd5)                                           E1F1    274.7 s
+level 2: promotion (a8=Q)                                                   A7A8Q   240.6 s
+level 2: hanging rook for Black (Bxa1)                                      B2A1    311.1 s
+level 2: recapture (exd5)                                                   E4D5    210.7 s

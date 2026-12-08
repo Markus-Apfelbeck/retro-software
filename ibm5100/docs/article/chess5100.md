@@ -1,7 +1,7 @@
 # Chess on the IBM 5100
 
-*A chess program for a 1975 portable computer, written in 2026 in the machine's own BASIC; and how the same machine
-can run machine code without any modification.*
+*A chess program for a 1975 portable computer, written in 2026 in the machine's own BASIC, then in its machine code
+and in its APL; and how the same machine can run machine code without any modification.*
 
 ## A machine without a chess program
 
@@ -192,9 +192,81 @@ Perft on the PALM model gives all 21 counts at depth 3 on seven positions. At de
 start and 4,085,603 for kiwipete. On the 5100's clock, depth 4 from the start position takes 34 seconds, where the
 BASIC program needs 7.9 hours for perft at depth 3.
 
+## The engine in APL
+
+CHESS 5100 APL is file 4 of the cartridge: a workspace that `)LOAD 4 CHESSAPL` brings in on a 32 KiB 5100 with the
+switch at APL, and that starts itself. It was written as a showcase of array programming, and it is deliberately small
+and shallow.
+
+APL on the 5100 is an interpreter in IBM's ROS, as BASIC is. Measured on the emulator, a primitive costs about 3.5 to
+4 ms an element, and a function line about 0.1 s. Finding the knights by comparing the 120-cell board with 2 and
+compressing its indices takes 1.5 seconds. Every design decision follows from that number: keep arrays short, never
+loop over squares.
+
+The board is a 120-element vector, always seen from the side to move. After each move one expression, `B←-B[FL]`,
+turns it over for the other side: it mirrors the ranks and changes the signs. One move generator therefore serves
+both colours. The generator itself has no loop over pieces:
+
+- the knights' and the king's targets are one outer product of their squares with the eight offsets;
+- all rooks, bishops and queens step along their rays together, one step per pass of a short loop, and only the rays
+  that still stand on an empty square go on;
+- pawns push and capture all at once.
+
+Legality comes from one look along the king's eight rays: the first piece on a ray may be a checker, an own piece
+followed by an enemy slider is pinned. One expression then filters all moves:
+
+    J←(~X)∧(NC<2)∧BL[T]∧(PR[F]=0)∨PR[F]=PL[T]
+
+An attack map gives, for every square, the value of its cheapest attacker and the number of attackers. From the two
+maps of a position the program scores every legal move in a single expression: what it captures, what it rescues
+from attack, what it puts en prise. That is level 1. Level 2 makes the six best of those moves, and from the maps of
+each new position takes the opponent's best capture, again for all replies at once.
+
+The functions take about 12 KB of the 32 KiB machine's 25,924-byte workspace, more than twice their text. In a first
+version, the set-up function still in the workspace made the machine run out of workspace in the third move.
+Without it, a 30-ply game ends with 10,064 bytes free.
+
+A saved workspace is APL's own storage image, so no tool can write it from the source. The program was typed into the
+emulated 5100 (about 21 minutes), and the 5100 itself saved it with `)MARK` and `)SAVE`. The project's cartridge tool
+copies those records unchanged, and the cartridge it builds has the same 121 records, with the same CRCs, as the
+one the 5100 wrote. One detail turned up: APL's `)MARK` leaves the records it marks with the CRC X'0000', where
+BASIC's MARK gives them the CRC of a header.
+
+Perft at depths 1 and 2 matches the published counts from the start position and on three test positions (kiwipete,
+positions 3 and 4), 8 of 8: 400 from the start in 15.9 minutes, 2,039 for kiwipete in 46.8 minutes. At both levels
+it takes a hanging queen and rook, saves an attacked queen, leaves a defended pawn alone, promotes and recaptures.
+
+![CHESS 5100 APL after 1.e4 e5 2.Nf3 Nc6; Black's pieces are underscored letters](chess5100a-game.png)
+
+## Three versions compared
+
+All three versions run on the same machine with IBM's ROS; the times are on the 5100's clock.
+
+| | BASIC | PALM | APL |
+|---|---|---|---|
+| Storage | 32 KiB (test build 64 KiB) | 16 KiB | 32 KiB |
+| Started by | `LOAD 1`, `RUN` | DCP1: C CMD 8, `BR 1000` | `)LOAD 4 CHESSAPL` |
+| Program | 677 lines, 18 KB of work area | 8,704-byte image | 16 functions, about 12 KB of workspace |
+| Board | 10 x 12, piece lists | 10 x 12 in one 256-byte page | 10 x 12 vector, turned over after each move |
+| Legality | pseudo-legal moves, the king capture refutes | each move made, then the own king tested for attack | all moves at once, by checks and pins along the king's rays |
+| Search | alpha-beta, levels 1 to 3, recapture test | alpha-beta, depths 1 to 5, quiescence | one ply, or two with capture replies by static exchange |
+| A move | level 1: 1 to 3.5 minutes; level 2: 7 to 15 minutes | depth 4: about 34 seconds from the start | level 1: 1.5 to 2 minutes; level 2: 3.5 to 6 minutes |
+| Perft from the start | depth 2: 21.6 minutes; depth 3: 7.9 hours | depth 4 (197,281): 3.6 minutes | depth 2: 15.9 minutes |
+
+The APL version is the slowest of the three for the depth it searches. A level-2 move of 3.5 to 6 minutes looks at
+seven positions. In 7 to 15 minutes the BASIC version's level 2 searches two full plies with alpha-beta and a
+recapture test, and the PALM version searches four plies in about half a minute.
+
+The reason is the interpreter's cost per element, not the array style. APL does the most work per line and the
+least bookkeeping per move: it filters every move of a position for legality at once, where the BASIC and PALM
+engines test a move only when the search reaches it.
+For a game tree, which branches and stops early, that whole-array work is spent on moves the search would never
+look at.
+
 ## Sources
 
 - IBM 5100 BASIC Reference Manual, SA21-9217-3 (July 1977).
+- IBM 5100 APL Reference Manual, SA21-9213 (third edition, May 1976).
 - IBM 5100 Maintenance Information Manual, SY31-0405-3 (Oct 1979): pp. 3-17 to 3-27 (DCP1), pp. 4-31 to 4-37 (tape),
   Appendix C (PALM microinstructions).
 - *Personal Computing*, January/February 1977, p. 34: "What Your Wife Doesn't Know ... An interview with Bruce

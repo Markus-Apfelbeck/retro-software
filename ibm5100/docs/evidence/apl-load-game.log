@@ -1,0 +1,59 @@
+booted 32 KiB APL at 10.50 s
+MARK -: 0.00 s machine time (wall 0.0 s)
+MARK loaded: 81.97 s machine time (wall 1.4 s)
+----- screen at 92.47 s
+CLEAR WS                                                        
+      )LOAD 4 CHESSAPL                                          
+LOADED 1004 CHESSAPL                                            
+CHESS 5100 APL. MOVE 'E2E4' ENTERS A MOVE, GO LETS THE 5100     
+MOVE. LV←1 OR LV←2: SEARCH DEPTH (PLIES). NEW: A NEW GAME.      
+8 r n b q k b n r                                               
+7 p p p p p p p p                                               
+6 . . . . . . . .                                               
+5 . . . . . . . .                                               
+4 . . . . . . . .                                               
+3 . . . . . . . .                                               
+2 P P P P P P P P                                               
+1 R N B Q K B N R                                               
+  A B C D E F G H                                               
+                                                                
+                                                                
+
+MARK move1: 414.30 s machine time (wall 8.3 s)
+MARK move2: 393.55 s machine time (wall 14.8 s)
+----- screen at 900.32 s
+2 P P P P . P P P                                               
+1 R N B Q K B N R                                               
+  A B C D E F G H                                               
+      MOVE 'G1F3'                                               
+MY MOVE B8C6                                                    
+8 r . b q k b n r                                               
+7 p p p p . p p p                                               
+6 . . n . . . . .                                               
+5 . . . . p . . .                                               
+4 . . . . P . . .                                               
+3 . . . . . N . .                                               
+2 P P P P . P P P                                               
+1 R N B Q K B . R                                               
+  A B C D E F G H                                               
+                                                                
+                                                                
+
+----- screen at 901.49 s
+  A B C D E F G H                                               
+      MOVE 'G1F3'                                               
+MY MOVE B8C6                                                    
+8 r . b q k b n r                                               
+7 p p p p . p p p                                               
+6 . . n . . . . .                                               
+5 . . . . p . . .                                               
+4 . . . . P . . .                                               
+3 . . . . . N . .                                               
+2 P P P P . P P P                                               
+1 R N B Q K B . R                                               
+  A B C D E F G H                                               
+      ⎕WA                                                       
+10096                                                           
+                                                                
+                                                                
+

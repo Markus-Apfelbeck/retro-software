@@ -18,9 +18,14 @@ each track's recorded stretches as (first cell, cell count, the cells' bits pack
 big-endian. The format track and the data track are FM cells laid out from the load point, one format record and its
 data record after another.
 
-usage: mktape5100.py OUT.tape [--records OUT.txt] FILE.BAS:ID[:K] ... [IMAGE.bin:DUMP[:K]] ...
+usage: mktape5100.py OUT.tape [--records OUT.txt] FILE.BAS:ID[:K] ... [IMAGE.bin:DUMP[:K]] ... [FILE.rec:RECORDS] ...
 
 A FILE.bin:DUMP entry is a storage dump file (type X'48') of a machine-code image, as DCP1's C CMD 9 writes it.
+
+A FILE.rec:RECORDS entry is a file the 5100 wrote itself, copied record for record: one line a record,
+`KIND SEQ DATAKIND CRC HEX` (hexadecimal; CRC is the record's CRC as the 5100 wrote it: APL's `)MARK` leaves its
+filler records with X'0000'). An APL workspace saved with `)SAVE` is such a file: its content is the APL
+interpreter's own storage image, which only the 5100 itself can produce.
 """
 import sys
 
@@ -94,6 +99,17 @@ def dump_records(image, number, kb):
     return recs
 
 
+def verbatim_records(path, number):
+    """A file the 5100 wrote, record for record (see the module notes). Returns the records and the size in KB."""
+    recs = []
+    for line in open(path):
+        kind, seq, dk, c, data = line.split()
+        recs.append((int(kind, 16), int(seq, 16), int(dk, 16), bytes.fromhex(data), ('=', int(c, 16))))
+    head = recs[0][3]
+    assert recs[0][0] == HEADER and int.from_bytes(head[1:3], 'big') == number, "the header of file %d" % number
+    return recs, int.from_bytes(head[3:5], 'big')
+
+
 def source_records(text, number, kb, ident):
     lines = [l for l in text.splitlines() if l.strip()]
     stream = b''.join(listed(l) + b'\xe3' for l in lines)
@@ -137,7 +153,10 @@ class Tape:
         f = b'\x55' * 251 + bytes([0, 0, SYNC, kind]) + seq.to_bytes(2, 'big') + bytes(29) + bytes([kind, SYNC, 0, 0])
         end = self.write(0, at, f)
         body = data[:512] + bytes(512 - len(data[:512]))
-        c = crc(bytes([crc_kind if crc_kind is not None else data_kind]) + body)
+        if isinstance(crc_kind, tuple):
+            c = crc_kind[1]   # a record the 5100 wrote: its CRC as written
+        else:
+            c = crc(bytes([crc_kind if crc_kind is not None else data_kind]) + body)
         d = bytes([0, 0, SYNC, data_kind]) + body + c.to_bytes(2, 'big') + bytes(2)
         d_end = self.write(1, end - 16, d)
         return d_end + 64
@@ -179,6 +198,11 @@ def main():
     for n, spec in enumerate(a, 1):
         parts = spec.split(':')
         path, ident = parts[0], parts[1]
+        if ident == 'RECORDS':
+            r, kb = verbatim_records(path, n)
+            recs += r
+            last_kb = kb
+            continue
         if ident == 'DUMP':
             image = open(path, 'rb').read()
             kb = int(parts[2]) if len(parts) > 2 else (len(image) // 512 + 2) // 2
