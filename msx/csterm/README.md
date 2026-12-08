@@ -9,8 +9,8 @@ Written in December 2026 by the project. Status: everything described here works
 Panasonic FS-A1GT); the source is that of 7 December 2026. How it was designed and built, and how it is tested: [docs/BUILD-NOTE.md](docs/BUILD-NOTE.md) (the build note)
 and [docs/GRID.md](docs/GRID.md) (the character grid in RAM, for checks from outside).
 
-**Run online:** not yet public. On exhibit.nullo.de CSTERM is in the MSX exhibit's library as a gated pack (it needs
-the RS-232C cartridge and the modem's network); the link will be added here when it opens to the public.
+**Run online:** coming soon. CSTERM will be in the library of the MSX exhibit on exhibit.nullo.de (it needs the
+RS-232C cartridge and the modem's network); the link will be added here then.
 
 ## The images
 
@@ -37,7 +37,7 @@ CSTERM needs an MSX with the standard MSX RS-232C cartridge (its extended BIOS) 
 the cartridge's port. Without an RS-232C cartridge it says so. It starts by itself once the MSX has set up every
 cartridge (the H.STKE hook), so the RS-232C cartridge may be in any slot.
 
-**In the exhibit, from the library** (for viewers who can open the gated pack): open the MSX exhibit on the
+**In the exhibit, from the library** (once CSTERM is in the library): open the MSX exhibit on the
 FS-A1GT, then its library, and choose *CSTERM*; *Run* puts the RS-232C cartridge into slot 1 with the modem on its
 port, CSTERM into slot 2 and a blank disk into drive A:, and switches the machine on. The modem calls real boards only
 once its Network is turned on (the modem's own tab).
