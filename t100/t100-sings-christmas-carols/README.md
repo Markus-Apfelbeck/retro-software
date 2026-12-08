@@ -10,7 +10,7 @@ version.
 
 **Needs:** a Toshiba T100 or Pasopia PA7010 with a 5.25-inch drive as drive A, and its speaker.
 
-**In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/t100?software=t100.disk.christmas-player&do=start)
+**In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/t100-rust?software=t100.disk.christmas-player&do=start)
 opens the T100 with the disk in drive A and switches it on; or the Library's *T100 Sings Christmas Carols* and
 *Run*. By hand: insert `christmas-player-1.0.0.d88.bin` into drive A and switch the machine off and on. Browsers keep
 the sound off until the page is touched once.

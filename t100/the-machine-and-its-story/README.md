@@ -12,7 +12,7 @@ test on a real machine. `ASSEMBLER.md` says how the assembler is pinned and test
 **Needs:** a Toshiba T100 or Pasopia PA7010 with a 5.25-inch drive as drive A; colour display for the
 demonstrations.
 
-**In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/t100?software=t100.disk.opening-demo&do=start) opens
+**In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/t100-rust?software=t100.disk.opening-demo&do=start) opens
 the T100 with the disk in drive A and switches it on; or the Library's *The Machine and Its Story* and *Run*. By
 hand: insert `the-machine-and-its-story-1.5.0.d88.bin` into drive A and switch the machine off and on.
 

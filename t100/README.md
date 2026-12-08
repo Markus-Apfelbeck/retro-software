@@ -12,7 +12,7 @@ disk does the rest.
 | T100 Sings Christmas Carols | six carols on the machine's one square-wave voice, Handel's "For unto us" among them | `christmas-player-1.0.0.d88.bin`, `.imd` | [Run it](t100-sings-christmas-carols/README.md#run-it) | [Build it](t100-sings-christmas-carols/README.md#build-it) |
 | The Machine and Its Story (the T100 Tour) | the machines' history in six chapters, English and Japanese, with music and demonstrations | `the-machine-and-its-story-1.5.0.d88.bin`, `.imd` | [Run it](the-machine-and-its-story/README.md#run-it) | [Build it](the-machine-and-its-story/README.md#build-it) |
 
-Both run in the browser on the public T100 exhibit at exhibit.nullo.de: each *Run it* section has a link that opens
+Both run in the browser on the public T100 exhibit at exhibit.nullo.de (`/exhibit/t100-rust`): each *Run it* section has a link that opens
 the exhibit with the disk inserted and the machine started.
 
 ## Images
