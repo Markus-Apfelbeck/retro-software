@@ -1,0 +1,32 @@
+CHESS51, CHESS8080, CHESS8080-2026: notice on the parts of this folder and their terms
+
+1. The historic transcription
+
+   original/CHESS51.ASM
+
+   MicroChess, Copyright 1976 Peter Jennings benlo.com. The file is an
+   unfinished 8080 transcription of MicroChess (";** CHESS **  VER 0.51
+   02/24/79"; its title reads "Written by: P. Jennings & T. O'Brien."),
+   recovered in December 2026 from a contributed Poly-88 cassette (tape 999,
+   side A; all 31 records with both checksums holding) and kept byte for byte.
+   It is included as the component the restoration is built from.
+
+   Status: Peter Jennings' "History of Microchess"
+   (https://www.benlo.com/microchess/index.html) states: "Derivations from the
+   original code are now open source and subject to the MIT license and should
+   contain the reference Copyright 1976 Peter Jennings benlo.com and the MIT
+   License text." The transcription is such a derivation; it is distributed
+   under that MIT License (LICENSE), with that reference.
+
+2. The editions of 2026
+
+   chess8080/, chess8080-2026/, tools/
+
+   Derivations of the same work, by the project, December 2026: under the same
+   MIT License (LICENSE), with the reference in their header comments.
+
+3. Everything else
+
+   media/ and the article (../docs/chess51-article.md): CC BY 4.0, the
+   project's. The test logs and game records (chess8080/perft-*.txt,
+   chess8080-2026/perft.txt, showdown/): CC0.

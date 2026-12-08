@@ -1,7 +1,7 @@
 {
   "name": "retro-software",
   "private": true,
-  "description": "Programs written for old machines: sources, builds and ready-to-run media (the Node-built programs).",
+  "description": "Programs written for old machines: the shared build tools of the Node-built programs (Altair and Poly-88).",
   "license": "MIT",
   "type": "module",
   "workspaces": [
@@ -14,7 +14,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "verify": "node tools/verify.mjs"
+    "verify": "sh altair/build.sh && sh poly88/build.sh"
   },
   "engines": {
     "node": ">=22.18"

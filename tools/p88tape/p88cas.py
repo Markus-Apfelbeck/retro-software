@@ -24,7 +24,7 @@ def records_to_cas(records, sync=64):
 
 
 def parse_cas(d):
-    """Every record of a .CAS (as our tools write it: data part present on every record)."""
+    """Every record of a .CAS (as the project's tools write it: data part present on every record)."""
     i, out = 0, []
     while i < len(d):
         j = i

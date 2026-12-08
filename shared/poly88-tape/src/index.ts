@@ -1,6 +1,6 @@
 // The Poly-88 tape writer the programs' builds use: POLYFORMAT records as a signal (Polyphase or
 // Byte Standard, as PolyMorphic's interface manual describes them) and that signal as a WAV.
-// Our own code (MIT), taken unchanged in behaviour from the calculator and computer museum project's
+// The project's own code (MIT), taken unchanged in behaviour from the calculator and computer museum project's
 // tape components: periph.tape-codec-poly88 1.2.11 (synth.ts, output.ts and the two interval
 // constants of poly88.ts) and periph.tape-restore 3.7.0 (signal.ts: makeSignal and TapeSignal).
 // Only the writing half is here; the reader and the restoration stay in the museum's components.

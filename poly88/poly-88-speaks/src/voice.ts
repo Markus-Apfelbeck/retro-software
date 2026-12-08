@@ -3,7 +3,7 @@
 //
 // "1976": the NRL report's own IPA-to-Votrax rules (Kennedy's transcription, rules/ipa_to_votrax.json),
 // one after the other, inflection 0 and the clock as PAiA's driver sets it (setting 8). Nothing added.
-// "2026": the same chip, what we know now:
+// "2026": the same chip, what is known now:
 //   - an exception dictionary for common words the rules get wrong, with their stress (dictionary.ts);
 //   - numbers read as numbers;
 //   - a double consonant inside a word is one sound (NRL's "little" has two T's);

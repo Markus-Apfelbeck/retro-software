@@ -1,4 +1,4 @@
-// An Exec disk for the System 8813, written by our own code from PolyMorphic's System 88 System
+// An Exec disk for the System 8813, written by the project's own code from PolyMorphic's System 88 System
 // Programmer's Guide, Section 2 "The System 88 File System" (pp. 7-12; the RML pack
 // poly88.doc.system-programmers-guide):
 //   - "The system treats each disk as a sequential collection of 256 byte sectors"; "The first four

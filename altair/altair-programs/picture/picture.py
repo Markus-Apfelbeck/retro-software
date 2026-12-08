@@ -9,8 +9,8 @@ New software of 2026 by the calculator and computer museum project; MIT licence.
 Technique after Hugh Pyle (https://hughpyle.com/ASR33/ and his ASR33 "asciiart" write-up, read
 22 Nov 2026): each cell of the picture is a character or a few characters struck on the same spot;
 the darkness of every candidate ("ink") is measured from its printed shape and the image's cells are
-matched to the inks; the characters' weights are not a linear scale, so a small subset is used. Our
-own code: the measurement here renders the glyphs with a monospaced font (DejaVu Sans Mono), an
+matched to the inks; the characters' weights are not a linear scale, so a small subset is used. The
+project's own code: the measurement here renders the glyphs with a monospaced font (DejaVu Sans Mono), an
 approximation of the 33's typewheel (a scanned table of a real 33's strikes is a desideratum).
 
 The Teletype's cell is 0.1 in wide (10 characters an inch) and 1/6 in high (6 lines an inch), TOV

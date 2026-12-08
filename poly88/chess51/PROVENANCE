@@ -1,0 +1,7 @@
+CHESS51, CHESS8080 and CHESS8080-2026 for the Poly-88: MicroChess (Peter Jennings, 1976) as an unfinished 1979 8080 transcription, restored and completed in 2026.
+recovered (MIT per the MicroChess notice in LICENSE): original/CHESS51.ASM, the source CHESS51 (VER 0.51, 02/24/79; "Written by: P. Jennings & T. O'Brien") from a contributed cassette, tape 999 side A, recovered December 2026 with both checksums of all 31 records holding; kept byte for byte (CR line ends)
+restored (MIT, MicroChess derivation): chess8080/CHESS8080.ASM, written by tools/mkrestored.py from original/CHESS51.ASM; the reconstructed routines ([R]) follow the published 6502 MicroChess (the Apple I source listing, D. Rictor's port, 2002); no 8080 MicroChess listing was available; every change in chess8080/CHANGES.txt
+new (MIT, MicroChess derivation): chess8080-2026/src/*.asm (December 2026), the engine new, the face and tables of CHESS51; piece-square values after T. Michniewski, "Simplified Evaluation Function" (chessprogramming wiki); every routine kept, changed or new in chess8080-2026/CHANGES.txt
+new (MIT): tools/mkrestored.py, tools/mkpst.py, tools/mit.inc
+CC BY 4.0: media/*, ../docs/chess51-article.md; CC0: chess8080/perft-microchess-rules.txt, chess8080-2026/perft.txt, showdown/*
+the tapes CHESS8080.cas and CHESS8080-2026.cas are byte for byte the media of the library packs poly88.software.chess8080 1.0.4 and poly88.software.chess8080-2026 1.0.5

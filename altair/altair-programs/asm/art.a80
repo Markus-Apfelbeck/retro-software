@@ -6,7 +6,7 @@
 ; In the spirit of ART 1 (Richard Williams and Katherine Nash, 1970), as Hugh Pyle describes his and
 ; Sher Minn Chong's recreation (https://hughpyle.com/ASR33/): "a small vocabulary of characters and
 ; a set of rules for their arrangement", the computer composing within them, intention and chance.
-; Our own rules and vocabulary, written for the Altair:
+; The program's own rules and vocabulary, written for the Altair:
 ; - the composition's number n is the sense switches A15-A8 (IN 0FFh) when RETURN is pressed; the
 ;   same switches as last time give the next number, so every run differs and every composition can
 ;   be printed again from its number;
