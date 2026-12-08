@@ -6,9 +6,6 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vite-node build.ts dist 1.0.1"
-  },
-  "dependencies": {
-    "asm80": "1.11.14"
+    "build": "node build.ts dist 1.0.1"
   }
 }

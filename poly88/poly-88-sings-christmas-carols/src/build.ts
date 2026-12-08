@@ -3,17 +3,16 @@
 // the package root) writes the files; the tests build the same way and compare.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CAROLS, type Carol } from "./carols";
-import { execDisk } from "./execdisk";
-import { bars, compile, parse, RANGE, stepName } from "./score";
-import { tapeCas, tapeWav, type TapeProgram } from "./tape";
+import { CAROLS, type Carol } from "./carols.ts";
+import { execDisk } from "./execdisk.ts";
+import { bars, compile, parse, RANGE, stepName } from "./score.ts";
+import { tapeCas, tapeWav, type TapeProgram } from "./tape.ts";
 
-/** ASM80 by Martin Maly, MIT licence, pinned to 1.11.14 (package.json); run as its README describes. */
-const ASM80 = createRequire(import.meta.url).resolve("asm80/asm80.js");
+/** ASM80 by Martin Maly, MIT licence, pinned to 1.11.14 (a copy in tools/asm80); run as its README describes. */
+const ASM80 = fileURLToPath(new URL("../../../tools/asm80/asm80.js", import.meta.url));
 
 export interface Assembled {
   bytes: Uint8Array;

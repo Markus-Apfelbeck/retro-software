@@ -1,7 +1,7 @@
 {
   "name": "retro-software",
   "private": true,
-  "description": "Programs written for old machines: the shared build tools of the Node-built programs (Altair and Poly-88).",
+  "description": "Programs written for old machines. The builds need only Node.js 22.18+ (and Python 3); npm ci installs the test tools.",
   "license": "MIT",
   "type": "module",
   "workspaces": [
@@ -20,7 +20,6 @@
     "node": ">=22.18"
   },
   "devDependencies": {
-    "vite-node": "3.2.4",
     "vitest": "4.1.12",
     "@types/node": "22.20.5",
     "vite": "6.4.5"

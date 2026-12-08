@@ -3,9 +3,9 @@
 // the Teletype tape bootstrap's format (altair/altair-programs) carrying the loader (asm/loader.a80, at
 // 0100h), then the program with its length and check byte.
 import { readFileSync } from "node:fs";
-import { asm, type Assembled } from "../../../poly88/poly-88-sings-christmas-carols/src/build";
-import { LEADER } from "../../altair-programs/src/build";
-import { engineTableLines, fit, str } from "../../../poly88/poly-88-speaks/src/build";
+import { asm, type Assembled } from "../../../poly88/poly-88-sings-christmas-carols/src/build.ts";
+import { LEADER } from "../../altair-programs/src/build.ts";
+import { engineTableLines, fit, str } from "../../../poly88/poly-88-speaks/src/build.ts";
 
 export const ORIGIN = 0x0200;
 export const OPENING = "Hi, my name is Altair. How can I help?";

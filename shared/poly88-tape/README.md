@@ -4,7 +4,7 @@ POLYFORMAT records as a cassette signal, in Polyphase (2400 baud) or Byte Standa
 PolyMorphic's interface manual describes them, and that signal as a 16-bit mono WAV. The Poly-88
 programs' builds use it to write their `.wav` tapes, and `cas2wav.ts` turns any `.cas` image into one:
 
-    node_modules/.bin/vite-node shared/poly88-tape/cas2wav.ts IN.cas OUT.wav [NAME ...]
+    node shared/poly88-tape/cas2wav.ts IN.cas OUT.wav [NAME ...]
 
 (64 sync characters a record, one second of silence around each, 44.1 kHz, 16-bit mono; only the files NAME
 when given).

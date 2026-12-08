@@ -1,4 +1,4 @@
-// node_modules/.bin/vite-node build.ts <out dir> [version] [--score <file> --title <T> --credit <C> --source <S> --id <id>]
+// node build.ts <out dir> [version] [--score <file> --title <T> --credit <C> --source <S> --id <id>]
 // Writes the Christmas player's media for the RML pack: christmas-player-<version>.cas (the Poly-88
 // tape), .wav (the same records in Polyphase for a real recorder), .dsk (the Exec disk for the
 // System 8813, 350 sectors of 256 bytes), and the two programs' listings. With --score, one more
@@ -6,8 +6,8 @@
 // that carries its own melody; the public pack never uses it.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { build } from "./src/build";
-import { CAROLS, type Carol } from "./src/carols";
+import { build } from "./src/build.ts";
+import { CAROLS, type Carol } from "./src/carols.ts";
 
 const args = process.argv.slice(2);
 const opt = (k: string) => {

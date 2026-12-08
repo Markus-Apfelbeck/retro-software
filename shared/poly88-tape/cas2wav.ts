@@ -1,10 +1,10 @@
-// vite-node shared/poly88-tape/cas2wav.ts IN.cas OUT.wav [NAME ...]
+// node shared/poly88-tape/cas2wav.ts IN.cas OUT.wav [NAME ...]
 // A .cas tape image (POLYFORMAT records one after another, as tools/p88tape writes them) as a Polyphase
 // (2400 baud) WAV for a real cassette recorder or an emulator's tape deck: the records of the files NAME
 // (all files without a NAME), each with 64 sync characters, one second of silence before, between and
 // after them; 44.1 kHz, 16-bit mono. The same writer and settings as the Christmas player's tape.
 import { readFileSync, writeFileSync } from "node:fs";
-import { poly88Synth, poly88Wav, type Poly88Record } from "./src/index";
+import { poly88Synth, poly88Wav, type Poly88Record } from "./src/index.ts";
 
 /** The records of a .cas: sync characters (E6h), SOH, a 15-byte header with its sum, the data and its sum. */
 export function parseCas(d: Uint8Array): Poly88Record[] {

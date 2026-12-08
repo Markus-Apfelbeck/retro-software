@@ -120,18 +120,17 @@ Type a message: the Altair punches it along the paper tape in letters of holes, 
 
 ## Build it
 
-**Tools (pinned):** Node.js 22.18 or newer; from `package-lock.json` at the repository's root, the ASM80 assembler
-1.11.14 (Martin Maly, MIT) and vite-node 3.2.4, which runs the TypeScript build. For the picture data only:
-Python 3 with Pillow (see below).
+**Tools (pinned, in this repository):** Node.js 22.18 or newer (it runs the TypeScript build as it is, by type stripping); the ASM80 assembler 1.11.14 (Martin Maly, MIT), a pinned copy in `tools/asm80` with its three small dependencies. Nothing is installed. For the picture data only:
+Python 3 with Pillow (see below). `npm ci` is needed only for the tests (vitest; see `tools/asm80/README.md` for
+why it is not copied here).
 
 **One command** (from the repository's root):
 
 ```sh
-npm ci                 # once: the pinned build tools into node_modules/
 sh altair/build.sh     # builds every Altair program and checks every image byte for byte
 ```
 
-`npm run build` in this folder (= `vite-node build.ts dist`) writes `dist/<name>.tap` (the tape), `.bin` (the image
+`node build.ts dist` in this folder (also `npm run build`) writes `dist/<name>.tap` (the tape), `.bin` (the image
 at 0100H) and `.lst` (the assembler's listing) for each program, and `boot.bin`, `boot.lst`, `boot.txt` for the
 bootstrap. The products and their SHA-256 (also in `../images/SHA256SUMS`):
 
@@ -149,11 +148,11 @@ bootstrap. The products and their SHA-256 (also in `../images/SHA256SUMS`):
 `cd altair/images && sha256sum -c SHA256SUMS`.
 
 **Generated sources:** `asm/play.inc` (the carol's note events) is written from the Poly-88 player's score by
-`npx vite-node play-inc.ts`, byte for byte the same file. The pictures' data (`asm/picture.inc`, `asm/tree.inc`,
+`node play-inc.ts`, byte for byte the same file. The pictures' data (`asm/picture.inc`, `asm/tree.inc`,
 `asm/font.inc`, `asm/overstrike.inc`) are written by `picture/*.py` (Python 3 with Pillow; the glyph measurement
 uses the DejaVu Sans Mono font installed on the system). Both are committed, so the build itself needs neither.
 
-**Linux, macOS, Windows:** the Node build runs the same on all three. `build.sh` needs a POSIX shell with `cmp`
+**Linux, macOS, Windows:** the Node build runs the same on all three (`node build.ts dist` works in any shell). `build.sh` needs a POSIX shell with `cmp`
 and `sha256sum`: on macOS use `shasum -a 256 -c` if `sha256sum` is missing; on Windows run it in Git Bash or WSL,
 or run `npm run build` here and compare with `certutil -hashfile <file> SHA256`.
 
@@ -162,8 +161,8 @@ or run `npm run build` here and compare with `certutil -hashfile <file> SHA256`.
 MIT (`LICENSE`), the project's own work of 2026, except the note events of the carol in `asm/play.inc` (and the
 carol as built into `altair-play.tap`): derived from Nicolas Sceaux's LilyPond edition of Handel's *Messiah*
 (github.com/nsceaux/nenuvar, commit 4a3ac1ba1992), licensed **CC BY-SA 4.0**. The overstrike picture technique
-follows Hugh Pyle's ASR-33 write-up (an idea; no code taken). ASM80 is installed from npm at build time, not
-shipped here.
+follows Hugh Pyle's ASR-33 write-up (an idea; no code taken). ASM80 (MIT) is
+in `tools/asm80` with its licence (`tools/asm80/NOTICE`).
 
 ## Provenance
 

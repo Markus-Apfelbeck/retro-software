@@ -1,12 +1,12 @@
 // What the rules (with the dictionary as it is) say for the NGSL's words by rank, for reviewing them:
-//   vite-node tools/ngsl-review.ts <NGSL_12_stats.csv> <from rank> <to rank>
+//   node tools/ngsl-review.ts <NGSL_12_stats.csv> <from rank> <to rank>
 // A word marked * is in the dictionary; the others are the rules' (src/dictionary-ngsl.ts lists the
 // ones reviewed and found wrong).
 import { readFileSync } from "node:fs";
-import { engineTables } from "../src/build";
-import { convert, normalize, WORD } from "../src/engine";
-import { DICTIONARY } from "../src/dictionary";
-import { NRL, STRESS } from "../src/voice";
+import { engineTables } from "../src/build.ts";
+import { convert, normalize, WORD } from "../src/engine.ts";
+import { DICTIONARY } from "../src/dictionary.ts";
+import { NRL, STRESS } from "../src/voice.ts";
 const [csv, a, b] = process.argv.slice(2);
 const [from, to] = [Number(a), Number(b)];
 const rows = readFileSync(csv, "utf8").trim().split(/\r?\n/).slice(1).map((l) => l.split(","));

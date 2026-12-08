@@ -30,13 +30,12 @@ RETURN alone repeats, ESC changes the voice, CTRL-C stops.
 
 ## Build it
 
-**Tools (pinned):** Node.js 22.18 or newer; ASM80 1.11.14 and vite-node 3.2.4 from `package-lock.json` at the
-repository's root. The build reads Poly-88 Speaks' engine and tables (`../../poly88/poly-88-speaks`), the Poly-88
+**Tools (pinned, in this repository):** Node.js 22.18 or newer (it runs the TypeScript build as it is, by type stripping); the ASM80 assembler 1.11.14 (Martin Maly, MIT), a pinned copy in `tools/asm80` with its three small dependencies. The build reads Poly-88 Speaks' engine and tables (`../../poly88/poly-88-speaks`), the Poly-88
 player's assembler wrapper and the Teletype tape format of `../altair-programs`.
 
-**One command** (from the repository's root): `npm ci` once, then `sh altair/build.sh`.
+**One command** (from the repository's root): `sh altair/build.sh`.
 
-`npm run build` in this folder (= `vite-node build.ts dist 1.0.1`) writes `dist/altair-speaks-1.0.1.tap` and the
+`node build.ts dist 1.0.1` in this folder (also `npm run build`) writes `dist/altair-speaks-1.0.1.tap` and the
 two listings (program and loader):
 
 | Built file | Image (`../images/`) | SHA-256 |

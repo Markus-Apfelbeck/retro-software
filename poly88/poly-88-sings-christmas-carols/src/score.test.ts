@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CAROLS } from "./carols";
-import { ARP, BAR, compile, END, GATE, LOWEST, parse, REST, TEMPO, TIE, tempoByte, timeline } from "./score";
+import { CAROLS } from "./carols.ts";
+import { ARP, BAR, compile, END, GATE, LOWEST, parse, REST, TEMPO, TIE, tempoByte, timeline } from "./score.ts";
 
 const notes = (text: string) => parse(text).flatMap((i) => (i.kind === "note" ? [i.note] : []));
 

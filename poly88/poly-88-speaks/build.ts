@@ -1,10 +1,10 @@
-// node_modules/.bin/vite-node poly88/poly-88-speaks/build.ts <out dir> [version]
+// node poly88/poly-88-speaks/build.ts <out dir> [version]
 // Writes Poly Speaks' media for its RML pack: poly-speaks-<version>.cas (the Poly-88 tape), .wav (the
 // same records in Polyphase for a real recorder), .dsk (the Exec disk for the System 8813) and the
 // two programs' listings.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { build } from "./src/build";
+import { build } from "./src/build.ts";
 
 const [out, version = "1.0.0"] = process.argv.slice(2);
 if (!out) throw new Error("usage: build.ts <out dir> [version]");

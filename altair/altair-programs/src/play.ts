@@ -1,11 +1,11 @@
 // play.inc for Altair Play (asm/play.a80): the carol "For unto us" from the Poly-88's Christmas Player
 // (poly88/poly-88-sings-christmas-carols/src/carols.ts, the same score and arrangement, compiled to the same note events by its
 // score.ts), and its title, credit and source in capitals for the Teletype.
-// node_modules/.bin/vite-node altair/altair-programs/play-inc.ts   writes asm/play.inc
+// node altair/altair-programs/play-inc.ts   writes asm/play.inc
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CAROLS } from "../../../poly88/poly-88-sings-christmas-carols/src/carols";
-import { compile, parse } from "../../../poly88/poly-88-sings-christmas-carols/src/score";
+import { CAROLS } from "../../../poly88/poly-88-sings-christmas-carols/src/carols.ts";
+import { compile, parse } from "../../../poly88/poly-88-sings-christmas-carols/src/score.ts";
 
 export const CAROL = "for-unto-us";
 

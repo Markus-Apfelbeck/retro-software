@@ -1,10 +1,10 @@
-// node_modules/.bin/vite-node altair/altair-programs/build.ts <out dir> [program ...]
+// node altair/altair-programs/build.ts <out dir> [program ...]
 // Writes, for each program, <file>.tap (the paper tape for the Teletype tape bootstrap), <file>.lst
 // (the assembler's listing) and <file>.bin (the image at 0100h); and boot.bin, boot.lst, boot.txt (the
 // bootstrap's 39 bytes, its listing, and the octal listing for keying it in).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { asm, bootstrap, build, loadSeconds, octalListing, PROGRAMS, type Program } from "./src/build";
+import { asm, bootstrap, build, loadSeconds, octalListing, PROGRAMS, type Program } from "./src/build.ts";
 
 const [out, ...which] = process.argv.slice(2);
 if (!out) throw new Error("usage: build.ts <out dir> [program ...]");

@@ -28,8 +28,8 @@ link that opens the exhibit with the program loaded and started.
 `images/` holds the ready-to-run paper tapes (`.tap`: the bytes as punched, blank leader and trailer included) and
 the bootstrap (`.bin`: 39 bytes for 0000H). Their SHA-256 are in `images/SHA256SUMS`.
 
-`sh build.sh` builds every program from this repository and checks every image byte for byte (run `npm ci` at the
-repository's root once first; Node.js 22.18 or newer).
+`sh build.sh` builds every program from this repository and checks every image byte for byte (Node.js 22.18 or newer; nothing
+to install: the assembler is in `../tools/asm80`).
 
 ## Documents
 

@@ -2,11 +2,11 @@
 // one of them is written in 8080 code (asm/engine.inc) and src/engine.ts. Each takes the phoneme
 // codes convert() makes (NRL's phonemes and the marks) and gives the cues for the card. They are
 // tuned on the Harvard lists 1-5 and reported on lists 6-10, which no choice here looks at.
-import { END, WORD } from "../src/engine";
-import { COMMON } from "./common-words";
-import { NGSL_DICTIONARY } from "../src/dictionary-ngsl";
-import { inflect } from "./inflect";
-import { COMMA, DASH, GAP, NRL, PERIOD, QUEST, sc, STRESS, VOWEL_LAST, type Cue, type MapRule } from "../src/voice";
+import { END, WORD } from "../src/engine.ts";
+import { COMMON } from "./common-words.ts";
+import { NGSL_DICTIONARY } from "../src/dictionary-ngsl.ts";
+import { inflect } from "./inflect.ts";
+import { COMMA, DASH, GAP, NRL, PERIOD, QUEST, sc, STRESS, VOWEL_LAST, type Cue, type MapRule } from "../src/voice.ts";
 
 export type Variant = (phon: number[], map: MapRule[], vtab: number[][][], line: string) => Cue[];
 

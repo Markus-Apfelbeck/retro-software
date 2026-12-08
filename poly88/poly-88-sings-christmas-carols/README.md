@@ -51,19 +51,17 @@ themselves, all six in turn, then again.
 
 ## Build it
 
-**Tools (pinned):** Node.js 22.18 or newer; from `package-lock.json` at the repository's root the ASM80 assembler
-1.11.14 (Martin Maly, MIT) and vite-node 3.2.4; the tape writer `shared/poly88-tape` (in this repository). The
+**Tools (pinned, in this repository):** Node.js 22.18 or newer (it runs the TypeScript build as it is, by type stripping); the ASM80 assembler 1.11.14 (Martin Maly, MIT), a pinned copy in `tools/asm80` with its three small dependencies; the tape writer `shared/poly88-tape`. The
 Messiah arrangement tools (`tools/messiah-*.py`) need Python 3 only to make the score again; the build does not run
 them.
 
 **One command** (from the repository's root):
 
 ```sh
-npm ci                 # once
 sh poly88/build.sh     # every Poly-88 program, each image checked byte for byte
 ```
 
-`npm run build` in this folder (= `vite-node build.ts dist 1.1.1`) writes `dist/christmas-player-1.1.1.cas`,
+`node build.ts dist 1.1.1` in this folder (also `npm run build`) writes `dist/christmas-player-1.1.1.cas`,
 `.wav`, `.dsk` and the tape and disk listings:
 
 | Image (`../images/`) | SHA-256 |

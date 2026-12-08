@@ -1,0 +1,35 @@
+tools/asm80: third-party build tools, copied unchanged
+
+This folder holds pinned copies of the build tools the Node-built programs of
+this repository use. They are NOT the project's work and are NOT covered by the
+repository's LICENSE; each keeps its own licence, whose text is beside it.
+
+1. ASM80 1.11.14 (npm package "asm80"), the 8080 assembler
+   Copyright (c) 2013-2016 Martin Maly. MIT License: LICENSE.
+   Files: asm80.js, asm.js, monolith.js, parser.js, lfsnode.js, hextools.js,
+   core.json, package.json, README.upstream.md (the package's README.md).
+
+2. commander 2.20.3 (npm package "commander"), the command-line parser ASM80 uses
+   Copyright (c) 2011 TJ Holowaychuk. MIT License: node_modules/commander/LICENSE.
+   Files: node_modules/commander/index.js, package.json.
+
+3. atob 2.1.2 and btoa 1.2.1 (npm packages "atob", "btoa"), base64 helpers ASM80 uses
+   By AJ ONeal. Each package states its licence as "MIT OR Apache-2.0"
+   (package.json). atob's LICENSE carries both texts; btoa's LICENSE carries the
+   Apache License 2.0, under which it is redistributed here unchanged.
+   node_modules/atob/LICENSE, node_modules/btoa/LICENSE (and LICENSE.DOCS).
+   Files: node_modules/atob/node-atob.js, node_modules/btoa/index.js, package.json.
+
+The copies are files of the packages as published on npm, unchanged, with the
+packages' tests, minified builds and editor files left out. SHA256SUMS lists every
+copied file. The published packages and their npm integrity values:
+
+   asm80 1.11.14: https://registry.npmjs.org/asm80/-/asm80-1.11.14.tgz
+     sha512-wKYee2fhnnyljaqE7KTjd5LhOfUrumHRHg6xGqY2qsHvv87rya1eQOKhOSHdJMMD5CDm2/hO9dtejjh9SW4ung==
+   commander 2.20.3: https://registry.npmjs.org/commander/-/commander-2.20.3.tgz
+     sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==
+   atob 2.1.2: https://registry.npmjs.org/atob/-/atob-2.1.2.tgz
+     sha512-Wm6ukoaOGJi/73p/cl2GvLjTI5JM1k/O14isD73YML8StrH/7/lRFgmg8nICZgD3bZZvjwCGxtMOD3wWNAu8cg==
+   btoa 1.2.1: https://registry.npmjs.org/btoa/-/btoa-1.2.1.tgz
+     sha512-SB4/MIGlsiVkMcHmT+pSmIPoNDoHg+7cMzmt3Uxt628MTz2487DKSqK/fuhFBrkuqrYv5UCEnACpF4dTFNKc/g==
+

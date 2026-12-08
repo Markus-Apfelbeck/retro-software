@@ -33,13 +33,12 @@ repeats it; ESC changes the voice; CTRL-C stops.
 
 ## Build it
 
-**Tools (pinned):** Node.js 22.18 or newer; from `package-lock.json` at the repository's root the ASM80 assembler
-1.11.14 and vite-node 3.2.4; the tape and disk writers of `../poly-88-sings-christmas-carols/src` and
+**Tools (pinned, in this repository):** Node.js 22.18 or newer (it runs the TypeScript build as it is, by type stripping); the ASM80 assembler 1.11.14 (Martin Maly, MIT), a pinned copy in `tools/asm80` with its three small dependencies; the tape and disk writers of `../poly-88-sings-christmas-carols/src` and
 `shared/poly88-tape`.
 
-**One command** (from the repository's root): `npm ci` once, then `sh poly88/build.sh`.
+**One command** (from the repository's root): `sh poly88/build.sh`.
 
-`npm run build` in this folder (= `vite-node build.ts dist 1.2.0`) writes `dist/poly-speaks-1.2.0.cas`, `.wav`,
+`node build.ts dist 1.2.0` in this folder (also `npm run build`) writes `dist/poly-speaks-1.2.0.cas`, `.wav`,
 `.dsk` and the listings:
 
 | Image (`../images/`) | SHA-256 |
@@ -54,7 +53,7 @@ repeats it; ESC changes the voice; CTRL-C stops.
 **Linux, macOS, Windows:** as for the other Node-built programs: the build is the same everywhere; `build.sh`
 needs a POSIX shell (macOS: `shasum -a 256 -c`; Windows: Git Bash or WSL).
 
-`tools/` holds the dictionary tools used while the rules were made (`npx vite-node tools/dict-need.ts` and others);
+`tools/` holds the dictionary tools used while the rules were made (`node tools/dict-need.ts` and others);
 the build does not need them. How the 2026 voice was made and measured: `../docs/poly-88-speaks-voice.md`.
 
 ## Licence

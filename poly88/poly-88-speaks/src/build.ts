@@ -2,13 +2,13 @@
 // Exec disk (the Christmas player's writers, poly88/poly-88-sings-christmas-carols). The tables are written here
 // from the rules (rules/), the dictionary and the vowel table, as include files for ASM80.
 import { readFileSync } from "node:fs";
-import { asm, type Assembled } from "../../poly-88-sings-christmas-carols/src/build";
-import { execDisk } from "../../poly-88-sings-christmas-carols/src/execdisk";
-import { tapeCas, tapeWav, type TapeProgram } from "../../poly-88-sings-christmas-carols/src/tape";
-import { DICTIONARY } from "./dictionary";
-import { NGSL_DICTIONARY } from "./dictionary-ngsl";
-import { tables, VOWELS_2026, type Tables } from "./engine";
-import { NRL, sc, SC01, token, votraxRules, type MapRule } from "./voice";
+import { asm, type Assembled } from "../../poly-88-sings-christmas-carols/src/build.ts";
+import { execDisk } from "../../poly-88-sings-christmas-carols/src/execdisk.ts";
+import { tapeCas, tapeWav, type TapeProgram } from "../../poly-88-sings-christmas-carols/src/tape.ts";
+import { DICTIONARY } from "./dictionary.ts";
+import { NGSL_DICTIONARY } from "./dictionary-ngsl.ts";
+import { tables, VOWELS_2026, type Tables } from "./engine.ts";
+import { NRL, sc, SC01, token, votraxRules, type MapRule } from "./voice.ts";
 
 const RULES = JSON.parse(readFileSync(new URL("../rules/eng_to_ipa.json", import.meta.url), "utf8"));
 const VOTRAX = JSON.parse(readFileSync(new URL("../rules/ipa_to_votrax.json", import.meta.url), "utf8"));

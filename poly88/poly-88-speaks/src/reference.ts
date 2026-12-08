@@ -1,8 +1,8 @@
 // What engine.ts makes of a line: the bytes the program must write to the SC-01's data port, and
 // their names. The tests and the render tool share it.
-import { engineTables, OPENING } from "./build";
-import { convert, normalize, voice1976, voice2026, type Mode } from "./engine";
-import { SC01 } from "./voice";
+import { engineTables, OPENING } from "./build.ts";
+import { convert, normalize, voice1976, voice2026, type Mode } from "./engine.ts";
+import { SC01 } from "./voice.ts";
 
 export const SENTENCES = [
   OPENING,

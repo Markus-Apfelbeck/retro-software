@@ -4,7 +4,7 @@
 #   chess8080-2026/src/*.asm + tools/mkpst.py --> chess8080-2026/CHESS8080-2026.ASM --asm88 at 2000H--> CHESS8080-2026.BIN
 #   the tapes (tools/p88tape): ../images/CHESS8080.cas, CHESS8080-2026.cas, CHESS51.cas;
 #   the program files as Polyphase audio (shared/poly88-tape/cas2wav.ts): ../images/CHESS8080.wav, CHESS8080-2026.wav
-#   sh poly88/chess51/build.sh            (from the repository root or from this folder; `npm ci` at the root first)
+#   sh poly88/chess51/build.sh            (from the repository root or from this folder; Python 3, and Node.js 22.18 or newer for the WAVs)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -12,7 +12,7 @@ IMG="$ROOT/poly88/images"
 PY="python3 -B"
 ASM="$PY $ROOT/tools/asm88/asm88.py"
 TAPE="$PY $ROOT/tools/p88tape/mktape.py"
-WAV="$ROOT/node_modules/.bin/vite-node $ROOT/shared/poly88-tape/cas2wav.ts"
+WAV="node $ROOT/shared/poly88-tape/cas2wav.ts"
 TMP=$(mktemp -d)
 trap 'rm -r "$TMP"' EXIT
 

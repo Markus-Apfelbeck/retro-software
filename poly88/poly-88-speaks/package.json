@@ -6,11 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vite-node build.ts dist 1.2.0",
+    "build": "node build.ts dist 1.2.0",
     "test": "vitest run --passWithNoTests"
-  },
-  "dependencies": {
-    "asm80": "1.11.14",
-    "@retro-software/poly88-tape": "1.0.0"
   }
 }

@@ -31,8 +31,8 @@ link that opens the exhibit with the program loaded and started.
   mono, to play into a real cassette interface or record onto a cassette;
 - `.dsk`: an Exec disk for the System 8813, 89,600 bytes (35 tracks of 10 sectors of 256 bytes, track by track).
 
-`sh build.sh` builds every program from this repository and checks every image byte for byte (run `npm ci` at the
-repository's root once first; Node.js 22.18 or newer and Python 3).
+`sh build.sh` builds every program from this repository and checks every image byte for byte (Node.js 22.18 or newer and
+Python 3; nothing to install: the assembler is in `../tools/asm80`).
 
 ## Documents
 

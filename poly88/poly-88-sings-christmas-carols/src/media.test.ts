@@ -2,10 +2,10 @@
 // the disk by the directory reader. (The read-back of the tape's audio through a tape decoder is tested
 // in the museum's own repository, where the decoder lives.)
 import { describe, expect, it } from "vitest";
-import { poly88Synth } from "@retro-software/poly88-tape";
-import { build, DISK_FILE, DISK_NAME, TAPE_NAME } from "./build";
-import { execDisk, execFileBytes, readExecDirectory, SBUFL, SECTOR } from "./execdisk";
-import { dataChecksum, SYNC, tapeRecords } from "./tape";
+import { poly88Synth } from "../../../shared/poly88-tape/src/index.ts";
+import { build, DISK_FILE, DISK_NAME, TAPE_NAME } from "./build.ts";
+import { execDisk, execFileBytes, readExecDirectory, SBUFL, SECTOR } from "./execdisk.ts";
+import { dataChecksum, SYNC, tapeRecords } from "./tape.ts";
 
 describe("the Exec disk", () => {
   it("holds the program as Christmas.GO from sector 4, runnable at 3200H, with a holding directory", () => {

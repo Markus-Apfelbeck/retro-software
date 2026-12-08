@@ -2,10 +2,10 @@
 // matchers alike, the voices' bytes for the opening, and that both builds assemble.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { build, OPENING } from "./build";
-import { numberWords } from "./engine";
-import { parseRules, translate, translateRegex } from "./nrl";
-import { expected, names, SENTENCES } from "./reference";
+import { build, OPENING } from "./build.ts";
+import { numberWords } from "./engine.ts";
+import { parseRules, translate, translateRegex } from "./nrl.ts";
+import { expected, names, SENTENCES } from "./reference.ts";
 
 const rules = parseRules(JSON.parse(readFileSync(new URL("../rules/eng_to_ipa.json", import.meta.url), "utf8")));
 const flat = (x: string[]) => x.filter((t) => t !== " " && t !== "< >").join(" ");

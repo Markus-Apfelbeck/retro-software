@@ -1,14 +1,14 @@
 #!/bin/sh
 # Builds every Poly-88 program from this repository alone and checks every image byte for byte:
-#   poly-88-sings-christmas-carols and poly-88-speaks (ASM80 1.11.14 through vite-node): .cas, .wav, .dsk
+#   poly-88-sings-christmas-carols and poly-88-speaks (ASM80 1.11.14, tools/asm80, run by Node): .cas, .wav, .dsk
 #   chess51: CHESS8080 and CHESS8080-2026 (tools/asm88) and their tapes (tools/p88tape, shared/poly88-tape)
 #   fpbench: BASIC listings, checked against their SHA256SUMS
-#   sh poly88/build.sh            (from anywhere; run `npm ci` at the repository's root once first)
+#   sh poly88/build.sh            (from anywhere; Node.js 22.18 or newer, which runs TypeScript as it is; no npm install needed)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
-VN="$ROOT/node_modules/.bin/vite-node"
-[ -x "$VN" ] || { echo "run npm ci at the repository's root first" >&2; exit 1; }
+VN=node
+node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=18)?0:1)' || { echo "Node.js 22.18 or newer is needed (it runs the TypeScript build directly)" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -r "$TMP"' EXIT
 (cd "$HERE/poly-88-sings-christmas-carols" && "$VN" build.ts "$TMP/carols" 1.1.1 > /dev/null)

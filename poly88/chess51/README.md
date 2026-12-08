@@ -69,10 +69,10 @@ The article on the whole work, with the measurements and the showdown between th
 
 **Tools (pinned, in this repository):** Python 3 (standard library only); `tools/asm88/asm88.py`, a host
 assembler for the Poly-88 assembler's source dialect whose output equals ASM G03's on CHESS51 and on CHESS8080;
-`tools/p88tape/mktape.py` (POLYFORMAT tape images); for the WAVs Node.js 22.18 or newer with vite-node 3.2.4 from
-`package-lock.json` and `shared/poly88-tape/cas2wav.ts`.
+`tools/p88tape/mktape.py` (POLYFORMAT tape images); for the WAVs Node.js 22.18 or newer, which runs
+`shared/poly88-tape/cas2wav.ts` as it is. Nothing is installed.
 
-**One command** (from the repository's root): `npm ci` once, then `sh poly88/build.sh` (or `sh
+**One command** (from the repository's root): `sh poly88/build.sh` (or `sh
 poly88/chess51/build.sh` for the chess editions alone). The chain:
 
 1. `original/CHESS51.ASM` → `tools/mkrestored.py` → `chess8080/CHESS8080.ASM` (every replacement is listed in the

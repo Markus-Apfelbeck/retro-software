@@ -5,7 +5,7 @@
 // The records' bytes come from the tape codec (components/tape-codec-poly88, poly88RecordBytes); the
 // .CAS file is those bytes one record after another, the form of the library's other Poly-88 tapes;
 // the WAV is the same records in Polyphase (2400 baud), for a real recorder.
-import { poly88RecordBytes, poly88Synth, poly88Wav, type Poly88Record } from "@retro-software/poly88-tape";
+import { poly88RecordBytes, poly88Synth, poly88Wav, type Poly88Record } from "../../../shared/poly88-tape/src/index.ts";
 
 /** Sync characters before each record (the manual's 16 and some to spare for a real recorder). */
 export const SYNC = 32;

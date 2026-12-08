@@ -1,10 +1,10 @@
 // The words of tools/common-words.ts that the program needs in its dictionary: those the NRL rules
 // (with the dictionary as it is) say otherwise, stress included. Prints them as dictionary entries.
-//   vite-node tools/dict-need.ts
-import { engineTables } from "../src/build";
-import { DICTIONARY } from "../src/dictionary";
-import { convert, normalize } from "../src/engine";
-import { COMMON } from "./common-words";
+//   node tools/dict-need.ts
+import { engineTables } from "../src/build.ts";
+import { DICTIONARY } from "../src/dictionary.ts";
+import { convert, normalize } from "../src/engine.ts";
+import { COMMON } from "./common-words.ts";
 
 const plain = engineTables();
 const withc = engineTables(COMMON);

@@ -1,9 +1,9 @@
-// node_modules/.bin/vite-node altair/altair-speaks/build.ts <out dir> [version]
+// node altair/altair-speaks/build.ts <out dir> [version]
 // Writes Altair Speaks' media for its RML pack: altair-speaks-<version>.tap (the paper tape) and the
 // two listings.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { build } from "./src/build";
+import { build } from "./src/build.ts";
 
 const [out, version = "1.0.0"] = process.argv.slice(2);
 if (!out) throw new Error("usage: build.ts <out dir> [version]");

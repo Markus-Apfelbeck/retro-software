@@ -3,13 +3,12 @@
 // New software of 2026 by the calculator and computer museum project; MIT licence.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** ASM80 by Martin Maly, MIT licence, pinned to 1.11.14 (package.json). */
-const ASM80 = createRequire(import.meta.url).resolve("asm80/asm80.js");
+/** ASM80 by Martin Maly, MIT licence, pinned to 1.11.14 (a copy in tools/asm80). */
+const ASM80 = fileURLToPath(new URL("../../../tools/asm80/asm80.js", import.meta.url));
 const ASM_DIR = fileURLToPath(new URL("../asm/", import.meta.url));
 
 /** The programs: their source in asm/ and the name of their media. */
