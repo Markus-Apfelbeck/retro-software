@@ -1,0 +1,31 @@
+; The Teletype tape bootstrap: 39 bytes keyed in on the front panel at 0000h. It loads one of the
+; Altair Teletype programs of 2026 from paper tape through the Teletype's reader on the 88-SIO and
+; starts it at 0100h. New software of 2026 by the calculator and computer museum project; MIT licence.
+;
+; The tape (raw bytes as punched): blank leader (NUL), one byte n = the number of 16-byte blocks,
+; 16 * n bytes for 0100h upwards, blank trailer. The image's last byte makes the 8-bit sum of the
+; image zero; the program checks it (this loader has no room to).
+; 88-SIO, Rev 1 status: IN 00h bit 0 = 0 when a byte has come in (88-SIO manual p. 5).
+
+        .ORG 0000h
+start:  LXI H,0100h             ; where the program goes
+skip:   IN 00h                  ; the leader: wait for a byte that is not blank
+        RRC
+        JC skip
+        IN 01h
+        ORA A
+        JZ skip
+        MOV B,A                 ; the number of 16-byte blocks
+load:   IN 00h
+        RRC
+        JC load
+        IN 01h
+        MOV M,A
+        INX H
+        MOV A,L
+        ANI 0Fh
+        JNZ load                ; to the end of a block
+        DCR B
+        JNZ load                ; to the last block
+        JMP 0100h               ; and run it
+theend:

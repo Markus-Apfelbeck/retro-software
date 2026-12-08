@@ -1,0 +1,9 @@
+{
+  "name": "@retro-software/poly88-tape",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Poly-88 tape writer the programs' builds use: POLYFORMAT records in Polyphase or Byte Standard, and their WAV.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}

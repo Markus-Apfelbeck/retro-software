@@ -1,0 +1,28 @@
+{
+  "name": "retro-software",
+  "private": true,
+  "description": "Programs written for old machines: sources, builds and ready-to-run media (the Node-built programs).",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "shared/*",
+    "altair/altair-programs",
+    "altair/altair-speaks",
+    "poly88/poly-88-sings-christmas-carols",
+    "poly88/poly-88-speaks"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "verify": "node tools/verify.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "vite-node": "3.2.4",
+    "vitest": "4.1.12",
+    "@types/node": "22.20.5",
+    "vite": "6.4.5"
+  }
+}

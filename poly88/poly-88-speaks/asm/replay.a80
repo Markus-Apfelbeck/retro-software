@@ -1,0 +1,96 @@
+; REPLAY: a measuring tool for Poly Speaks, not a program for visitors. It speaks prepared cue lists
+; through PAiA's SS-100 on the Poly-88 with Poly Speaks' own interrupt handler (the same cue format:
+; 0 phoneme, 1 clock, 2 word mark, FFh the end of an utterance; FEh after the last utterance), one
+; utterance after another with 2.5 s of silence between them (the card's filter settles, so the same
+; bytes give the same sound whatever came before). tools/wer-loop.ts writes cues.inc from
+; the engine's reference (src/engine.ts), so a voice can be heard and measured on the card's model
+; before it is written in 8080 code; the program itself is then measured the same way.
+; 8080 machine code, assembled by ASM80 1.11.14.
+
+SPORT   EQU 30h                 ; SS-100 data port
+PPORT   EQU 31h                 ; SS-100 parameter port
+PARAM   EQU 0A0h                ; interrupt on, medium power, speech; OR the clock
+SRA1    EQU 0C10h               ; the RST 1 vector in RAM (the ROM's stub pushes PSW, B, D, H)
+TIMER   EQU 0C00h
+ENDB    EQU 0FFh
+LASTU   EQU 0FEh
+
+        .ORG 2000h
+start:  LXI SP,stack
+        DI
+        XRA A
+        OUT PPORT               ; the card's interrupt off
+        LXI H,isr
+        SHLD SRA1
+        EI
+        LXI H,cues
+        SHLD qp
+next:   LHLD qp
+        MOV A,M
+        CPI LASTU
+        JZ fin
+        XRA A
+        STA done
+        DI
+        MVI A,PARAM+8
+        OUT PPORT               ; the interrupt on: the idle chip asks at once
+        EI
+waitu:  LDA done
+        ORA A
+        JZ waitu
+        LXI H,150               ; 2.5 s of silence between utterances
+        CALL pause
+        JMP next
+fin:    JMP fin
+
+; the interrupt: the next cue(s), one phoneme to the chip at most (as Poly Speaks' isr)
+isr:    LHLD qp
+isrl:   MOV A,M
+        INX H
+        CPI ENDB
+        JZ isrend
+        MOV B,M
+        INX H
+        ORA A
+        JZ isrph
+        CPI 1
+        JNZ isrl                ; a word mark: nothing to say
+        MOV A,B
+        ORI PARAM
+        OUT PPORT
+        JMP isrl
+isrph:  MOV A,B
+        OUT SPORT
+        SHLD qp
+        JMP isrx
+isrend: SHLD qp                 ; past the end: the next utterance
+        XRA A
+        OUT PPORT               ; the interrupt off
+        INR A
+        STA done
+isrx:   POP H
+        POP D
+        POP B
+        POP PSW
+        EI
+        RET
+
+; HL ticks of the 60 Hz clock
+pause:  LDA TIMER
+        MOV B,A
+pausw:  LDA TIMER
+        CMP B
+        JZ pausw
+        MOV B,A
+        DCX H
+        MOV A,H
+        ORA L
+        JNZ pausw
+        RET
+
+qp:     DW 0
+done:   DB 0
+        DS 64
+stack:
+        .include cues.inc
+theend:
