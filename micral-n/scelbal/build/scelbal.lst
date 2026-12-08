@@ -1,7 +1,7 @@
 ==== src/glue-micral-n.asm
 00000                   * symbols of the other parts
-00000                   EXEC     EQU 04266B
 00000                   ERROR    EQU 01226B
+00000                   EXEC     EQU 04266B
 00000                   * ----------------------------------------------
                         --------------------------------
 00000                   * PROJECT GLUE FOR THE R2E MICRAL N - NOT PART O
@@ -233,8 +233,8 @@
 00373  104 266 010               JMP EXEC              (S 11-6)
 
  SYMBOL  VALUE
-  1: EXEC   04266
-  2: ERROR  01226
+  1: ERROR  01226
+  2: EXEC   04266
   3: GETC   00003
   4: USRIN  00015
   5: USROUT 00022
@@ -257,9 +257,9 @@
 
 ==== src/core.asm
 00000                   * symbols of the other parts
-00000                   USRIN    EQU 00015B
-00000                   SAVE     EQU 00206B
 00000                   LOAD     EQU 00257B
+00000                   SAVE     EQU 00206B
+00000                   USRIN    EQU 00015B
 00000                   USROUT   EQU 00022B
 00000                   * SCELBAL: the memory layout of this build for a
                          16 K Micral N (a project choice
@@ -4249,9 +4249,9 @@
 27346                            END
 
  SYMBOL  VALUE
-  1: USRIN  00015
+  1: LOAD   00257
   2: SAVE   00206
-  3: LOAD   00257
+  3: USRIN  00015
   4: USROUT 00022
   5: MSORG  30000
   6: MSPAGE 00060
@@ -5311,18 +5311,18 @@
 
 ==== src/strings-patches.asm
 00000                   * symbols of the other parts
-00000                   SCRPCH   EQU 37265B
-00000                   STORP    EQU 36470B
-00000                   POUTSF   EQU 37157B
-00000                   PINPUT   EQU 37315B
-00000                   INPUTS   EQU 37325B
-00000                   SCANCP   EQU 36405B
-00000                   PPRIN7   EQU 37137B
-00000                   INSTRP   EQU 37347B
-00000                   EVALPC   EQU 36370B
 00000                   ARRAYP   EQU 37177B
-00000                   SFAPCH   EQU 37415B
+00000                   EVALPC   EQU 36370B
+00000                   INPUTS   EQU 37325B
+00000                   INSTRP   EQU 37347B
+00000                   PINPUT   EQU 37315B
+00000                   POUTSF   EQU 37157B
+00000                   PPRIN7   EQU 37137B
 00000                   PPRINT   EQU 37124B
+00000                   SCANCP   EQU 36405B
+00000                   SCRPCH   EQU 37265B
+00000                   SFAPCH   EQU 37415B
+00000                   STORP    EQU 36470B
 00000                   * SCELBAL: the memory layout of this build for a
                          16 K Micral N (a project choice
 00000                   *   00        the glue (src/glue-micral-n.asm)
@@ -5434,18 +5434,18 @@
 26640                            END
 
  SYMBOL  VALUE
-  1: SCRPCH 37265
-  2: STORP  36470
-  3: POUTSF 37157
-  4: PINPUT 37315
-  5: INPUTS 37325
-  6: SCANCP 36405
+  1: ARRAYP 37177
+  2: EVALPC 36370
+  3: INPUTS 37325
+  4: INSTRP 37347
+  5: PINPUT 37315
+  6: POUTSF 37157
   7: PPRIN7 37137
-  8: INSTRP 37347
-  9: EVALPC 36370
- 10: ARRAYP 37177
+  8: PPRINT 37124
+  9: SCANCP 36405
+ 10: SCRPCH 37265
  11: SFAPCH 37415
- 12: PPRINT 37124
+ 12: STORP  36470
  13: MSORG  30000
  14: MSPAGE 00060
  15: SSORG  32400
@@ -5466,8 +5466,8 @@
 
 ==== src/strings.asm
 00000                   * symbols of the other parts
-00000                   SCAN61   EQU 02024B
 00000                   EVALQ    EQU 01627B
+00000                   SCAN61   EQU 02024B
 00000                   STORP1   EQU 04060B
 00000                   * SCELBAL: the memory layout of this build for a
                          16 K Micral N (a project choice
@@ -6597,8 +6597,8 @@
 37701                            END
 
  SYMBOL  VALUE
-  1: SCAN61 02024
-  2: EVALQ  01627
+  1: EVALQ  01627
+  2: SCAN61 02024
   3: STORP1 04060
   4: MSORG  30000
   5: MSPAGE 00060
@@ -6913,9 +6913,9 @@
 
 ==== src/fixes/S01-hjlfix.asm
 00000                   * symbols of the other parts
-00000                   SWITCH   EQU 11356B
 00000                   SSORG    EQU 32400B
 00000                   SSTRCL   EQU 35712B
+00000                   SWITCH   EQU 11356B
 00000                   * S01  HJLFIX: the Strings Supplement's string c
                         omparison
 00000                   * Source: SCELBAL UPDATE Issue 05, p. 3 (scan PD
@@ -6934,8 +6934,8 @@
 37707                            END
 
  SYMBOL  VALUE
-  1: SWITCH 11356
-  2: SSORG  32400
-  3: SSTRCL 35712
+  1: SSORG  32400
+  2: SSTRCL 35712
+  3: SWITCH 11356
   4: HJLFIX 37701
 

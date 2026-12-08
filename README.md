@@ -27,6 +27,15 @@ Where it appears:
 
 The project's annotations to such code are CC BY 4.0.
 
+**Historic programs printed as listings** (project decision of 8 Dec 2026): a program its publisher printed in full
+as an object or source listing may be transcribed from the printed pages and published for its history, under its
+owner's copyright, when its folder:
+- quotes every copyright notice of the publications verbatim and states the rights situation neutrally;
+- marks every change to the printed program with its source and reason;
+- offers withdrawal to any rights holder who objects.
+
+The first is SCELBAL (Scelbi, 1976–77) in `micral-n/scelbal/`.
+
 **A replica part** (a card or device designed by the project where no original survives or was documented) is allowed
 when two conditions hold:
 - the program runs on the documented machine fitted with that part, and on the emulator;

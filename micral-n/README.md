@@ -15,6 +15,7 @@ documented. It is labelled as a replica wherever it appears.
 | Program | Folder | Image |
 |---|---|---|
 | 8008 Basic: a reconstruction of the 1974 Illinois BASIC for the 8008, with the original Datapoint floating-point package | `8008-basic/` | `images/8008basic.bin` (load at 0000, then power on) |
+| SCELBAL (Scelbi, 1976–77) with its Mathematical Functions and Strings Supplements, transcribed from the printed listings, on the TTY coupler with a Teletype (paper-tape SAVE and LOAD); not under the MIT licence (`scelbal/NOTICE`) | `scelbal/` | `images/scelbal.bin` (load at 0000, then power on) |
 
-The images and their SHA-256 are in `images/SHA256SUMS`. `sh 8008-basic/build.sh` rebuilds the image from this
-repository and checks it byte for byte.
+The images and their SHA-256 are in `images/SHA256SUMS`. `sh 8008-basic/build.sh` and `sh scelbal/build.sh` rebuild the
+images from this repository and check them byte for byte.

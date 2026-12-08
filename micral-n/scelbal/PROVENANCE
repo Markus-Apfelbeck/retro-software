@@ -1,0 +1,3 @@
+SCELBAL (c) 1976-77 Scelbi Computer Consulting, Inc. (Mark Arnold, Nat Wadsworth): transcribed in December 2026 from scans of the printed 8008 listings (book ch. 12; Mathematical Functions Supplement pp. 16-25; Strings Supplement pp. 45-65); not taken from any electronic copy. Every printed byte reassembles (6,733 + 942 + 1,828; none differs). See NOTICE.
+corrections (published by Scelbi): src/fixes/C01-C07 (book NOTES pages, SCELBAL UPDATE 01, 03, 04, 06), src/fixes/S01 (UPDATE 05). See CORRECTIONS.md.
+new (MIT): src/glue-micral-n.asm (page 00: TTY console, SAVE/LOAD on paper tape in Scelbi's hexadecimal format), src/layout-*.asm, tools/, tests/ (written 2026).

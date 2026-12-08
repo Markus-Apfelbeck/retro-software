@@ -83,7 +83,7 @@ def assemble_with(name, text, *tables):
     """Assemble, supplying each undefined symbol from the tables (first match) as an EQU at the top."""
     hdr = {}
     for _ in range(50):
-        h = ''.join(f'{k:<8} EQU {v:05o}B\n' for k, v in hdr.items())
+        h = ''.join(f'{k:<8} EQU {hdr[k]:05o}B\n' for k in sorted(hdr))
         img, lst, syms, wrote = assemble(name, (f'* symbols of the other parts\n{h}' if h else '') + text)
         if img is not None:
             return img, lst, syms, wrote
