@@ -10,12 +10,14 @@ The Messiah score (shared): notice on its parts and their terms
    International licence (CC BY-SA 4.0,
    https://creativecommons.org/licenses/by-sa/4.0/). Event lists and music
    data made from them are adaptations, licensed CC BY-SA 4.0 as well.
+   The licence's text: src-nsceaux/LICENSE.CC-BY-SA-4.0.
 
 2. demo-score/pieces/chorale_bwv245.py
 
    J. S. Bach, St John Passion BWV 245, No. 40, transcribed for the project
    from the Bach-Gesellschaft-Ausgabe XII/1 (1863, public domain); the
-   transcription is dedicated to the public domain under CC0 1.0.
+   transcription is dedicated to the public domain under CC0 1.0
+   (LICENSE.CC0-1.0).
 
 3. Everything else
 

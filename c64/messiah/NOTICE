@@ -13,7 +13,9 @@ Messiah: a Christmas suite (Commodore 64): notice on the parts of this program a
    https://creativecommons.org/licenses/by-sa/4.0/). The music data the
    build makes from them (each movement's data part on the disk) is an
    adaptation and is licensed CC BY-SA 4.0 as well: "after the edition by
-   Nicolas Sceaux". Handel's music itself is in the public domain.
+   Nicolas Sceaux". Handel's music itself is in the public domain. The
+   licence's text is next to the files: LICENSE.CC-BY-SA-4.0 in each
+   src-nsceaux folder.
 
 2. The chorale
 
