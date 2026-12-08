@@ -55,9 +55,9 @@ builds every program of the cartridge and the cartridge itself and checks each b
 
 | Output | From | SHA-256 | Check |
 |---|---|---|---|
-| `build/CHESS.ASM`, the expanded source | `src/CHESS.PASM` and the tables of `src/mkpst.py` by `tools/palmpp` | `66c2ba0cbca828c98f87f6b4534ecd741688608f2d9467904e7125478758fa40` | rebuilt and compared byte for byte |
-| `build/CHESS.LST`, the listing | `build/CHESS.ASM` by `tools/palmasm` | `bfa98898d72cee1f94f8a5e2c01deb8a179bcab8b8a526d2296ecde48dfc78c0` | rebuilt and compared byte for byte |
-| `build/CHESS5100P.IMG`, X'1000'-X'31FF' (8,704 bytes) | the assembled program, padded with zeros | `99e0f727d5cff33d8f01aa5e9d0b1d5af9078f5a436f8ed3f9f7f17bd0f3a9d2` | rebuilt and compared byte for byte |
+| `build/CHESS.ASM`, the expanded source | `src/CHESS.PASM` and the tables of `src/mkpst.py` by `tools/palmpp` | `8833572042f444cab7efe3a44e8fbd3a362a2353c6be8d31aa2007bd14956a61` | rebuilt and compared byte for byte |
+| `build/CHESS.LST`, the listing | `build/CHESS.ASM` by `tools/palmasm` | `b6a134e2b0c259480baf5c0f25bfcb1f6c006922a677232ddd9d61742be62cfe` | rebuilt and compared byte for byte |
+| `build/CHESS5100P.IMG`, X'1000'-X'31FF' (8,704 bytes) | the assembled program, padded with zeros | `32af25cfb7bfd8a9dc5ef00ad9158ac12ffdebb92d49326d97cd98bc0924a06c` | rebuilt and compared byte for byte |
 | `../images/CHESS5100.tape`, file 3 | the image by `tools/mktape5100`, a DCP1 storage dump (type X'48') as C CMD 9 writes it | see `../README.md` | rebuilt and compared byte for byte by `../build.sh` |
 
 ## Verification

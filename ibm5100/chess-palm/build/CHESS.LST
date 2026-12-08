@@ -33,7 +33,7 @@
 100A  1010                  DW    PP1
 100C  D0081014              JMP   INIT
 1010                PP1
-1010  D0082366              JMP   MAIN
+1010  D008236C              JMP   MAIN
 1014  D901          INIT     LDHI  R9,R0,+2
 1016  2900                  DW    CMASK
 1018  8878                  EMIT  R8,120
@@ -2158,7 +2158,7 @@
 2168  7D98                  STBI  R13,R9
 216A  D201                   LDHI  R2,R0,+2
 216C  2172                  DW    PP132
-216E  D0082348              JMP   SEARCHROOT2
+216E  D008234E              JMP   SEARCHROOT2
 2172                PP132
 2172  D901                   LDHI  R9,R0,+2
 2174  28A2                  DW    BESTF
@@ -2180,7 +2180,7 @@
 2196                PP134
 2196  D201                   LDHI  R2,R0,+2
 2198  219E                  DW    PP135
-219A  D00822E2              JMP   RESETST
+219A  D00822E8              JMP   RESETST
 219E                PP135
 219E  D201                   LDHI  R2,R0,+2
 21A0  21A6                  DW    PP136
@@ -2208,7 +2208,7 @@
 21CE                PP139
 21CE  D201                   LDHI  R2,R0,+2
 21D0  21D6                  DW    PP140
-21D2  D008231E              JMP   CHKMSG
+21D2  D0082324              JMP   CHKMSG
 21D6                PP140
 21D6  D0082100              JMP   GTURN
 21DA  D201          GHUMAN   LDHI  R2,R0,+2
@@ -2243,10 +2243,10 @@
 2218                PP143
 2218  8D1C                  EMIT  R13,X'1C'        ; 1-5: level
 221A  C9D9                   JHE   R9,R13
-221C  A0B3                  JR    GHBAD
+221C  A0B9                  JR    GHBAD
 221E  8D21                  EMIT  R13,X'21'
 2220  C9D1                   JLO   R9,R13
-2222  A0AD                  JR    GHBAD
+2222  A0B3                  JR    GHBAD
 2224  F91A                  SUBI  R9,X'1A'
 2226  DD01                   LDHI  R13,R0,+2
 2228  28A8                  DW    LEVEL
@@ -2254,13 +2254,13 @@
 222C  D00821DA              JMP   GHUMAN
 2230  8D04          GH4     EMIT  R13,4
 2232  C7D9                   JHE   R7,R13
-2234  A09B                  JR    GHBAD
+2234  A0A1                  JR    GHBAD
 2236  D201                   LDHI  R2,R0,+2
 2238  223E                  DW    PP144
 223A  D0081E00              JMP   SQIN
 223E                PP144
 223E  C90B                   JSB   R9
-2240  A08F                  JR    GHBAD
+2240  A095                  JR    GHBAD
 2242  0494                  MOVE  R4,R9
 2244  54F5                   STHI  R4,R15,-2
 2246  D201                   LDHI  R2,R0,+2
@@ -2270,7 +2270,7 @@
 224E  0FF3                   MVP2  R15,R15
 2250  D4F8                  LDHI  R4,R15
 2252  C90B                   JSB   R9
-2254  A07B                  JR    GHBAD
+2254  A081                  JR    GHBAD
 2256  0D44                  MOVE  R13,R4           ; R3 = from, R4 = to
 2258  03D4                  MOVE  R3,R13
 225A  0494                  MOVE  R4,R9
@@ -2283,143 +2283,146 @@
 2268  6DD8                  LDBI  R13,R13
 226A  D201                   LDHI  R2,R0,+2
 226C  2272                  DW    PP146
-226E  D00822F8              JMP   PROMOIN
+226E  D00822FE              JMP   PROMOIN
 2272                PP146
 2272  D201          GH6      LDHI  R2,R0,+2
 2274  227A                  DW    PP147
 2276  D0081EDE              JMP   FINDMV
 227A                PP147
-227A  CA0B                   JSB   R10
-227C  A049                  JR    GHNO
-227E  5AF5                   STHI  R10,R15,-2
-2280  D201                   LDHI  R2,R0,+2
-2282  2288                  DW    PP148
-2284  D00814DA              JMP   MAKE
-2288                PP148
-2288  D901                   LDHI  R9,R0,+2
-228A  2880                  DW    SIDE
-228C  6B98                  LDBI  R11,R9
-228E  8D08                  EMIT  R13,8
-2290  0BD7                  XOR   R11,R13
-2292  D201                   LDHI  R2,R0,+2
-2294  229A                  DW    PP149
-2296  D00813E8              JMP   INCHECK
-229A                PP149
-229A  0FF3                   MVP2  R15,R15
-229C  DAF8                  LDHI  R10,R15
-229E  C90B                   JSB   R9
-22A0  A009                  JR    GH8
-22A2  D201                   LDHI  R2,R0,+2
-22A4  22AA                  DW    PP150
-22A6  D00815E0              JMP   UNMAKE
-22AA                PP150
-22AA  A01D                  JR    GHFREE
-22AC  D201          GH8      LDHI  R2,R0,+2
-22AE  22B4                  DW    PP151
-22B0  D00822E2              JMP   RESETST
-22B4                PP151
-22B4  D201                   LDHI  R2,R0,+2
-22B6  22BC                  DW    PP152
-22B8  D0081C78              JMP   SHOWB
-22BC                PP152
-22BC  D201                   LDHI  R2,R0,+2
-22BE  22C4                  DW    PP153
-22C0  D008231E              JMP   CHKMSG
-22C4                PP153
-22C4  D0082100              JMP   GTURN
-22C8  0AA4          GHNO    MOVE  R10,R10
-22CA  D201          GHFREE   LDHI  R2,R0,+2
-22CC  22D2                  DW    PP154
-22CE  D00822E2              JMP   RESETST
-22D2                PP154
-22D2  D601          GHBAD    LDHI  R6,R0,+2
-22D4  202C                  DW    TILLEG
-22D6  D201                   LDHI  R2,R0,+2
-22D8  22DE                  DW    PP155
-22DA  D0081D50              JMP   MSG
-22DE                PP155
-22DE  D00821DA              JMP   GHUMAN
-22E2  D901          RESETST  LDHI  R9,R0,+2
-22E4  2890                  DW    MSP
-22E6  DD01                   LDHI  R13,R0,+2
-22E8  3100                  DW    MOVES
-22EA  5D98                  STHI  R13,R9
-22EC  D901                   LDHI  R9,R0,+2
-22EE  2892                  DW    UNDOP
-22F0  DD01                   LDHI  R13,R0,+2
-22F2  3900                  DW    UNDO
-22F4  5D98                  STHI  R13,R9
-22F6  0024                   MOVE  R0,R2
-22F8  8805          PROMOIN EMIT  R8,5
-22FA  8911                  EMIT  R9,X'11'
-22FC  CD9A                   JHL   R13,R9
-22FE  A01B                  JR    PI9
-2300  8804                  EMIT  R8,4
-2302  8912                  EMIT  R9,X'12'
-2304  CD9A                   JHL   R13,R9
-2306  A013                  JR    PI9
-2308  8803                  EMIT  R8,3
-230A  8902                  EMIT  R9,X'02'
-230C  CD9A                   JHL   R13,R9
-230E  A00B                  JR    PI9
-2310  8802                  EMIT  R8,2
-2312  890E                  EMIT  R9,X'0E'
-2314  CD9A                   JHL   R13,R9
-2316  A003                  JR    PI9
-2318  08D4                  MOVE  R8,R13
-231A  F81A                  SUBI  R8,X'1A'         ; a digit 2-5
-231C  0024          PI9      MOVE  R0,R2
-231E  52F5          CHKMSG   STHI  R2,R15,-2
-2320  D901                   LDHI  R9,R0,+2
-2322  2880                  DW    SIDE
-2324  6B98                  LDBI  R11,R9
-2326  DC01                   LDHI  R12,R0,+2
-2328  0028                  DW    X'0028'
-232A  D201                   LDHI  R2,R0,+2
-232C  2332                  DW    PP156
-232E  D00813E8              JMP   INCHECK
-2332                PP156
-2332  C90B                   JSB   R9
-2334  A00B                  JR    CK9
-2336  D601                   LDHI  R6,R0,+2
-2338  205E                  DW    TCHECK
-233A  D201                   LDHI  R2,R0,+2
-233C  2342                  DW    PP157
-233E  D0081D74              JMP   MSG2
-2342                PP157
-2342  0FF3          CK9      MVP2  R15,R15
-2344  D2F8                  LDHI  R2,R15
-2346  0024                   MOVE  R0,R2
-2348  52F5          SEARCHROOT2 STHI  R2,R15,-2
-234A  D901                   LDHI  R9,R0,+2
-234C  2894                  DW    NODES
-234E  8D00                  EMIT  R13,0
-2350  0DDD                  LTH   R13,R13
-2352  5D91                  STHI  R13,R9,+2
-2354  5D98                  STHI  R13,R9
-2356  D901                   LDHI  R9,R0,+2
-2358  28A2                  DW    BESTF
+227A  CA03                   JNO   R10   ; found: a move's address (B.Z tests the low byte only, and the list starts at
+227C  A005                  JR    GH7
+227E  0DAC                  HTL   R13,R10          ; X'3100': the first move's address has a zero low byte, so the high byte decides)
+2280  CD0B                   JSB   R13
+2282  A049                  JR    GHNO
+2284  5AF5          GH7      STHI  R10,R15,-2
+2286  D201                   LDHI  R2,R0,+2
+2288  228E                  DW    PP148
+228A  D00814DA              JMP   MAKE
+228E                PP148
+228E  D901                   LDHI  R9,R0,+2
+2290  2880                  DW    SIDE
+2292  6B98                  LDBI  R11,R9
+2294  8D08                  EMIT  R13,8
+2296  0BD7                  XOR   R11,R13
+2298  D201                   LDHI  R2,R0,+2
+229A  22A0                  DW    PP149
+229C  D00813E8              JMP   INCHECK
+22A0                PP149
+22A0  0FF3                   MVP2  R15,R15
+22A2  DAF8                  LDHI  R10,R15
+22A4  C90B                   JSB   R9
+22A6  A009                  JR    GH8
+22A8  D201                   LDHI  R2,R0,+2
+22AA  22B0                  DW    PP150
+22AC  D00815E0              JMP   UNMAKE
+22B0                PP150
+22B0  A01D                  JR    GHFREE
+22B2  D201          GH8      LDHI  R2,R0,+2
+22B4  22BA                  DW    PP151
+22B6  D00822E8              JMP   RESETST
+22BA                PP151
+22BA  D201                   LDHI  R2,R0,+2
+22BC  22C2                  DW    PP152
+22BE  D0081C78              JMP   SHOWB
+22C2                PP152
+22C2  D201                   LDHI  R2,R0,+2
+22C4  22CA                  DW    PP153
+22C6  D0082324              JMP   CHKMSG
+22CA                PP153
+22CA  D0082100              JMP   GTURN
+22CE  0AA4          GHNO    MOVE  R10,R10
+22D0  D201          GHFREE   LDHI  R2,R0,+2
+22D2  22D8                  DW    PP154
+22D4  D00822E8              JMP   RESETST
+22D8                PP154
+22D8  D601          GHBAD    LDHI  R6,R0,+2
+22DA  202C                  DW    TILLEG
+22DC  D201                   LDHI  R2,R0,+2
+22DE  22E4                  DW    PP155
+22E0  D0081D50              JMP   MSG
+22E4                PP155
+22E4  D00821DA              JMP   GHUMAN
+22E8  D901          RESETST  LDHI  R9,R0,+2
+22EA  2890                  DW    MSP
+22EC  DD01                   LDHI  R13,R0,+2
+22EE  3100                  DW    MOVES
+22F0  5D98                  STHI  R13,R9
+22F2  D901                   LDHI  R9,R0,+2
+22F4  2892                  DW    UNDOP
+22F6  DD01                   LDHI  R13,R0,+2
+22F8  3900                  DW    UNDO
+22FA  5D98                  STHI  R13,R9
+22FC  0024                   MOVE  R0,R2
+22FE  8805          PROMOIN EMIT  R8,5
+2300  8911                  EMIT  R9,X'11'
+2302  CD9A                   JHL   R13,R9
+2304  A01B                  JR    PI9
+2306  8804                  EMIT  R8,4
+2308  8912                  EMIT  R9,X'12'
+230A  CD9A                   JHL   R13,R9
+230C  A013                  JR    PI9
+230E  8803                  EMIT  R8,3
+2310  8902                  EMIT  R9,X'02'
+2312  CD9A                   JHL   R13,R9
+2314  A00B                  JR    PI9
+2316  8802                  EMIT  R8,2
+2318  890E                  EMIT  R9,X'0E'
+231A  CD9A                   JHL   R13,R9
+231C  A003                  JR    PI9
+231E  08D4                  MOVE  R8,R13
+2320  F81A                  SUBI  R8,X'1A'         ; a digit 2-5
+2322  0024          PI9      MOVE  R0,R2
+2324  52F5          CHKMSG   STHI  R2,R15,-2
+2326  D901                   LDHI  R9,R0,+2
+2328  2880                  DW    SIDE
+232A  6B98                  LDBI  R11,R9
+232C  DC01                   LDHI  R12,R0,+2
+232E  0028                  DW    X'0028'
+2330  D201                   LDHI  R2,R0,+2
+2332  2338                  DW    PP156
+2334  D00813E8              JMP   INCHECK
+2338                PP156
+2338  C90B                   JSB   R9
+233A  A00B                  JR    CK9
+233C  D601                   LDHI  R6,R0,+2
+233E  205E                  DW    TCHECK
+2340  D201                   LDHI  R2,R0,+2
+2342  2348                  DW    PP157
+2344  D0081D74              JMP   MSG2
+2348                PP157
+2348  0FF3          CK9      MVP2  R15,R15
+234A  D2F8                  LDHI  R2,R15
+234C  0024                   MOVE  R0,R2
+234E  52F5          SEARCHROOT2 STHI  R2,R15,-2
+2350  D901                   LDHI  R9,R0,+2
+2352  2894                  DW    NODES
+2354  8D00                  EMIT  R13,0
+2356  0DDD                  LTH   R13,R13
+2358  5D91                  STHI  R13,R9,+2
 235A  5D98                  STHI  R13,R9
 235C  D901                   LDHI  R9,R0,+2
-235E  289E                  DW    PLY
-2360  7D98                  STBI  R13,R9
-2362  D0081BF2              JMP   SRT2
-2366  D901          MAIN     LDHI  R9,R0,+2
-2368  289F                  DW    MODE
-236A  6998                  LDBI  R9,R9
-236C  C903                   JNO   R9
-236E  A009                  JR    MAIN2
-2370  D201                   LDHI  R2,R0,+2
-2372  2378                  DW    PP158
-2374  D008165A              JMP   PERFT
-2378                PP158
-2378  A007                  JR    DONE
-237A  D201          MAIN2    LDHI  R2,R0,+2
-237C  2382                  DW    PP159
-237E  D0081BBC              JMP   SEARCHROOT
-2382                PP159
-2382  F001          DONE    JR    DONE
-2384                        ORG   X'2B00'
+235E  28A2                  DW    BESTF
+2360  5D98                  STHI  R13,R9
+2362  D901                   LDHI  R9,R0,+2
+2364  289E                  DW    PLY
+2366  7D98                  STBI  R13,R9
+2368  D0081BF2              JMP   SRT2
+236C  D901          MAIN     LDHI  R9,R0,+2
+236E  289F                  DW    MODE
+2370  6998                  LDBI  R9,R9
+2372  C903                   JNO   R9
+2374  A009                  JR    MAIN2
+2376  D201                   LDHI  R2,R0,+2
+2378  237E                  DW    PP158
+237A  D008165A              JMP   PERFT
+237E                PP158
+237E  A007                  JR    DONE
+2380  D201          MAIN2    LDHI  R2,R0,+2
+2382  2388                  DW    PP159
+2384  D0081BBC              JMP   SEARCHROOT
+2388                PP159
+2388  F001          DONE    JR    DONE
+238A                        ORG   X'2B00'
 2B00  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
 2B10  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000',X'0000'
 2B20  000000000000          DW    X'0000',X'0000',X'0000',X'0000',X'0000',X'0064',X'0064',X'0064'

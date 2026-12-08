@@ -2403,9 +2403,12 @@ GH6      LDHI  R2,R0,+2
         DW    PP147
         JMP   FINDMV
 PP147
-         JSB   R10
+         JNO   R10   ; found: a move's address (B.Z tests the low byte only, and the list starts at
+        JR    GH7
+        HTL   R13,R10          ; X'3100': the first move's address has a zero low byte, so the high byte decides)
+         JSB   R13
         JR    GHNO
-         STHI  R10,R15,-2
+GH7      STHI  R10,R15,-2
          LDHI  R2,R0,+2
         DW    PP148
         JMP   MAKE
