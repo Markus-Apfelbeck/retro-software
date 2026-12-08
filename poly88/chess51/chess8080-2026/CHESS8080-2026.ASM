@@ -1,0 +1,3602 @@
+; CHESS8080-2026 - CHESS51, completed edition 2026-12-01: move
+; search finished and modern search added (alpha-beta, move
+; ordering, ...). Original 1970s port kept unchanged alongside.
+; Copyright 1976 Peter Jennings benlo.com
+; MIT License (MicroChess derivation; 2026 additions too):
+; Permission is hereby granted, free of charge, to any person
+; obtaining a copy of this software and associated
+; documentation files (the "Software"), to deal in the
+; Software without restriction, including without limitation
+; the rights to use, copy, modify, merge, publish, distribute,
+; sublicense, and/or sell copies of the Software, and to
+; permit persons to whom the Software is furnished to do so,
+; subject to the following conditions:
+; The above copyright notice and this permission notice shall
+; be included in all copies or substantial portions of the
+; Software.
+; THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+; KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+; WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+; PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+; COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+; LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+; OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+; SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+;
+;** CHESS **  VER 0.51  02/24/79
+;
+; The 1979 tape holds an unfinished 8080
+; port of MicroChess (1977): title, command loop, board
+; display and move entry are there; the move generator and
+; the search (GO, H047D) are not. This edition completes it.
+; Every routine is listed in CHANGES.TXT: KEPT (as in 1979),
+; CHANGED (1979 routine, new insides) or NEW (2026).
+;
+; 2026 enhancements (marked ";2026" below):
+;  - legal chess: castling, en passant, all promotions,
+;    check, checkmate, stalemate, 50-move rule, repetition
+;  - alpha-beta search (negamax) with iterative deepening,
+;    a time limit per move (S/B/N = 5/15/45 seconds),
+;    quiescence search of captures, check extension
+;  - futility pruning of quiet moves one ply from the leaves
+;  - move ordering: best move of the last iteration first,
+;    captures by MVV-LVA, two killer moves per ply
+;  - evaluation: material plus piece-square tables
+;  - a small opening book (main lines, both colours)
+;  - commands B (take back), F (set up FEN), P (perft),
+;    H (help); algebraic entry (e2e4) besides 64-44
+;
+; Sources: MicroChess by P. Jennings (1976), the published
+; algorithm and Apple I source listing (piece tables, the
+; MOVEX directions, the S/B/N modes); piece-square values
+; from T. Michniewski, Simplified Evaluation Function
+; (chessprogramming wiki). The code is new 8080 code.
+;
+; Memory: program 2000H-3FFFH (tape), work area 4000H-5FFFH.
+; Runs on a 16K, 32K or 48K Poly-88. Start: 2000H.
+;
+CROUT	EQU	038DH		;monitor: new line (1979)
+TIMER	EQU	0C00H		;monitor: 60 Hz tick count
+;
+; work area (not on tape), 2026
+RAM	EQU	4000H
+BRD	EQU	RAM		;board: [sq] piece, [sq+8] slot
+BRDH	EQU	40H
+DIRT	EQU	RAM+100H	;line direction of a difference
+DIRTH	EQU	41H
+PLIST	EQU	RAM+200H	;32 slots: square or 0CCH
+PLISTH	EQU	42H
+STM	EQU	RAM+220H	;side to move: 0 white, 8 black
+CASTL	EQU	RAM+221H	;1 W O-O 2 W O-O-O 4 B O-O 8 B O-O-O
+EPSQ	EQU	RAM+222H	;en passant square or 0CCH
+HMC	EQU	RAM+223H	;half moves since capture/pawn
+SCORE	EQU	RAM+224H	;material+tables, white's view
+POSLEN	EQU	38		;PLIST..SCORE+1
+SNAP	EQU	RAM+300H	;start position: board + block
+VARS	EQU	RAM+440H
+GFROM	EQU	VARS		;generator: from square
+GCODE	EQU	VARS+1		;generator: piece
+CAPONL	EQU	VARS+2		;1: captures and queening only
+MVPUT	EQU	VARS+3		;next free move entry
+UNDOP	EQU	VARS+5		;next free undo record
+KIL1	EQU	VARS+7		;killers of this ply (from,to)
+KIL2	EQU	VARS+9
+ATBY	EQU	VARS+11		;attacking colour
+AKCNT	EQU	VARS+12
+AKDIR	EQU	VARS+13
+ALPHA	EQU	VARS+14		;search window (biased)
+BETA	EQU	VARS+16
+DEPTH	EQU	VARS+18		;remaining depth
+LEGAL	EQU	VARS+19		;legal moves tried (with DEPTH)
+INCHK	EQU	VARS+20		;1 in check, +80H rest unsorted
+PLY	EQU	VARS+21		;(with INCHK)
+MVCUR	EQU	VARS+22		;current move entry
+MVHI	EQU	VARS+24		;end of this node's moves
+NODES	EQU	VARS+26		;4 bytes
+TSTART	EQU	VARS+30
+TLIMIT	EQU	VARS+32
+ABORT	EQU	VARS+34
+ENDG	EQU	VARS+35		;king table: 08H middle 80H end
+MFROM	EQU	VARS+36		;MAKE: from (8 bytes saved)
+MTO	EQU	VARS+37
+MFLAG	EQU	VARS+38
+MPC	EQU	VARS+39		;moving piece
+MSLOT	EQU	VARS+40
+MCAP	EQU	VARS+41		;captured piece or 0
+MCSL	EQU	VARS+42
+MCSQ	EQU	VARS+43
+MTMP	EQU	VARS+44
+PKBEST	EQU	VARS+45
+GCRT	EQU	VARS+47
+GCBS	EQU	VARS+48
+RMLO	EQU	VARS+49		;root moves
+RMHI	EQU	VARS+51
+RIDX	EQU	VARS+53
+RBI	EQU	VARS+55
+RALPHA	EQU	VARS+57
+CDEP	EQU	VARS+59
+RBEST	EQU	VARS+60		;chosen move (from,to,flag)
+RSC	EQU	VARS+64		;its score
+RDEP	EQU	VARS+66		;depth completed (0 book)
+RKIND	EQU	VARS+67		;0 search 1 book 2 only move
+HUMAN	EQU	VARS+68		;human's colour (board view)
+AUTO	EQU	VARS+69		;show board after moves
+MODE	EQU	VARS+70		;ticks per move (2)
+NPLY	EQU	VARS+72		;moves in GAME (2)
+BOOKOK	EQU	VARS+74		;game began at the start
+PCNT	EQU	VARS+75		;perft count (4)
+INP	EQU	VARS+79		;parser pointer (2)
+PFROM	EQU	VARS+81
+PTO	EQU	VARS+82
+PPRO	EQU	VARS+83
+PSUF	EQU	VARS+84
+XMASK	EQU	VARS+85		;display <-> board squares
+TMPW	EQU	VARS+86		;2
+DIGF	EQU	VARS+88
+NCAND	EQU	VARS+89
+CAND	EQU	VARS+90		;16 book candidates (2 each)
+RAWIN	EQU	VARS+122
+RLAST	EQU	VARS+123	;1: last iteration not complete
+SPSAV	EQU	VARS+124	;2
+FUTV	EQU	VARS+126	;futility bound (2)
+FUTON	EQU	VARS+128
+RTIME	EQU	VARS+129	;think time in ticks (2)
+INBUF	EQU	RAM+500H	;input line (1979: H0D0A)
+KILLS	EQU	RAM+580H	;killers, 4 bytes a ply
+GAME	EQU	RAM+680H	;moves played: from,to,flag
+GKEYS	EQU	RAM+0B40H	;position keys of the game (2)
+UNDO	EQU	RAM+0E00H	;undo records, 16 bytes each
+MVSTK	EQU	RAM+1100H	;move entries: from,to,flag,score
+MVLIM	EQU	RAM+1B00H	;no new node above this
+STKTOP	EQU	RAM+2000H	;stack, down to RAM+1C00H
+MAXPLY	EQU	40
+MAXNP	EQU	400		;game length limit (plies)
+LOWB	EQU	0AD0H		;-30000 biased
+HIGHB	EQU	0F530H		;+30000 biased
+MATEL	EQU	64A8H		;mated (-7000 biased) + ply
+;
+; squares (rank 1 = 0, file a = 0), for the opening book
+A1	EQU	00H
+B1	EQU	01H
+C1	EQU	02H
+D1	EQU	03H
+E1	EQU	04H
+F1	EQU	05H
+G1	EQU	06H
+H1	EQU	07H
+A2	EQU	10H
+B2	EQU	11H
+C2	EQU	12H
+D2	EQU	13H
+E2	EQU	14H
+F2	EQU	15H
+G2	EQU	16H
+H2	EQU	17H
+A3	EQU	20H
+B3	EQU	21H
+C3	EQU	22H
+D3	EQU	23H
+E3	EQU	24H
+F3	EQU	25H
+G3	EQU	26H
+H3	EQU	27H
+A4	EQU	30H
+B4	EQU	31H
+C4	EQU	32H
+D4	EQU	33H
+E4	EQU	34H
+F4	EQU	35H
+G4	EQU	36H
+H4	EQU	37H
+A5	EQU	40H
+B5	EQU	41H
+C5	EQU	42H
+D5	EQU	43H
+E5	EQU	44H
+F5	EQU	45H
+G5	EQU	46H
+H5	EQU	47H
+A6	EQU	50H
+B6	EQU	51H
+C6	EQU	52H
+D6	EQU	53H
+E6	EQU	54H
+F6	EQU	55H
+G6	EQU	56H
+H6	EQU	57H
+A7	EQU	60H
+B7	EQU	61H
+C7	EQU	62H
+D7	EQU	63H
+E7	EQU	64H
+F7	EQU	65H
+G7	EQU	66H
+H7	EQU	67H
+A8	EQU	70H
+B8	EQU	71H
+C8	EQU	72H
+D8	EQU	73H
+E8	EQU	74H
+F8	EQU	75H
+G8	EQU	76H
+H8	EQU	77H
+;
+	ORG	2000H
+	JMP	START
+;
+; small tables (2026); kept inside page 20H
+DIRS	DB	01H,0FFH,10H,0F0H	;rook (MOVEX, 1977)
+	DB	11H,0FH,0EFH,0F1H	;bishop
+	DB	0
+KNOFF	DB	21H,1FH,12H,0EH,0F2H,0EEH,0E1H,0DFH,0
+; per piece type: table offset, page, material (2)
+PSTIX	DB	0,0,0,0			;-
+	DB	0,21H,100,0		;1 P   100
+	DB	8,21H,40H,1		;2 N   320
+	DB	8,22H,0,0		;3 K (EVAL)
+	DB	0,0,0,0			;-
+	DB	80H,21H,4AH,1		;5 B   330
+	DB	88H,21H,0F4H,1		;6 R   500
+	DB	0,22H,84H,3		;7 Q   900
+GTAB	DW	GPAWN,GKNI,GKING,0,GBIS,GROOK,GQUEEN
+PLET	DB	' PNK BRQ'		;letters by type
+; castling rights lost when a move touches a square
+CRTAB	DB	A1,0FDH,E1,0FCH,H1,0FEH
+	DB	A8,0F7H,E8,0F3H,H8,0FBH,0FFH
+; start position: piece, square (white; black mirrored)
+SETUP	DB	3,E1,7,D1,6,A1,6,H1,5,C1,5,F1,2,B1,2,G1
+	DB	1,A2,1,B2,1,C2,1,D2,1,E2,1,F2,1,G2,1,H2
+;
+; piece-square tables (Michniewski), 0x88 layout
+	ORG	2100H
+PST	DS	0
+	DB	0,0,0,0,0,0,0,0	;P 1
+	DB	-50,-40,-30,-30,-30,-30,-40,-50	;N 1
+	DB	5,10,10,-20,-20,10,10,5	;P 2
+	DB	-40,-20,0,5,5,0,-20,-40	;N 2
+	DB	5,-5,-10,0,0,-10,-5,5	;P 3
+	DB	-30,5,10,15,15,10,5,-30	;N 3
+	DB	0,0,0,20,20,0,0,0	;P 4
+	DB	-30,0,15,20,20,15,0,-30	;N 4
+	DB	5,5,10,25,25,10,5,5	;P 5
+	DB	-30,5,15,20,20,15,5,-30	;N 5
+	DB	10,10,20,30,30,20,10,10	;P 6
+	DB	-30,0,10,15,15,10,0,-30	;N 6
+	DB	50,50,50,50,50,50,50,50	;P 7
+	DB	-40,-20,0,0,0,0,-20,-40	;N 7
+	DB	0,0,0,0,0,0,0,0	;P 8
+	DB	-50,-40,-30,-30,-30,-30,-40,-50	;N 8
+	DB	-20,-10,-10,-10,-10,-10,-10,-20	;B 1
+	DB	0,0,0,5,5,0,0,0	;R 1
+	DB	-10,5,0,0,0,0,5,-10	;B 2
+	DB	-5,0,0,0,0,0,0,-5	;R 2
+	DB	-10,10,10,10,10,10,10,-10	;B 3
+	DB	-5,0,0,0,0,0,0,-5	;R 3
+	DB	-10,0,10,10,10,10,0,-10	;B 4
+	DB	-5,0,0,0,0,0,0,-5	;R 4
+	DB	-10,5,5,10,10,5,5,-10	;B 5
+	DB	-5,0,0,0,0,0,0,-5	;R 5
+	DB	-10,0,5,10,10,5,0,-10	;B 6
+	DB	-5,0,0,0,0,0,0,-5	;R 6
+	DB	-10,0,0,0,0,0,0,-10	;B 7
+	DB	5,10,10,10,10,10,10,5	;R 7
+	DB	-20,-10,-10,-10,-10,-10,-10,-20	;B 8
+	DB	0,0,0,0,0,0,0,0	;R 8
+	DB	-20,-10,-10,-5,-5,-10,-10,-20	;Q 1
+	DB	20,30,10,0,0,10,30,20	;K 1
+	DB	-10,0,5,0,0,0,0,-10	;Q 2
+	DB	20,20,0,0,0,0,20,20	;K 2
+	DB	-10,5,5,5,5,5,0,-10	;Q 3
+	DB	-10,-20,-20,-20,-20,-20,-20,-10	;K 3
+	DB	0,0,5,5,5,5,0,-5	;Q 4
+	DB	-20,-30,-30,-40,-40,-30,-30,-20	;K 4
+	DB	-5,0,5,5,5,5,0,-5	;Q 5
+	DB	-30,-40,-40,-50,-50,-40,-40,-30	;K 5
+	DB	-10,0,5,5,5,5,0,-10	;Q 6
+	DB	-30,-40,-40,-50,-50,-40,-40,-30	;K 6
+	DB	-10,0,0,0,0,0,0,-10	;Q 7
+	DB	-30,-40,-40,-50,-50,-40,-40,-30	;K 7
+	DB	-20,-10,-10,-5,-5,-10,-10,-20	;Q 8
+	DB	-30,-40,-40,-50,-50,-40,-40,-30	;K 8
+	DB	-50,-30,-30,-30,-30,-30,-30,-50	;KE 1
+	DB	0,0,0,0,0,0,0,0	;- 1
+	DB	-30,-30,0,0,0,0,-30,-30	;KE 2
+	DB	0,0,0,0,0,0,0,0	;- 2
+	DB	-30,-10,20,30,30,20,-10,-30	;KE 3
+	DB	0,0,0,0,0,0,0,0	;- 3
+	DB	-30,-10,30,40,40,30,-10,-30	;KE 4
+	DB	0,0,0,0,0,0,0,0	;- 4
+	DB	-30,-10,30,40,40,30,-10,-30	;KE 5
+	DB	0,0,0,0,0,0,0,0	;- 5
+	DB	-30,-10,20,30,30,20,-10,-30	;KE 6
+	DB	0,0,0,0,0,0,0,0	;- 6
+	DB	-30,-20,-10,0,0,-10,-20,-30	;KE 7
+	DB	0,0,0,0,0,0,0,0	;- 7
+	DB	-50,-40,-30,-20,-20,-30,-40,-50	;KE 8
+	DB	0,0,0,0,0,0,0,0	;- 8
+;
+	ORG	2300H
+;
+;*** START (1979 H0000, CHANGED) ***
+START	LXI	SP,STKTOP
+	CALL	INITT		;2026: tables
+	MVI	A,1
+	STA	AUTO
+	LXI	H,900		;Blitz: 15 seconds
+	SHLD	MODE
+	CALL	CROUT
+	LXI	H,H0B6D
+	CALL	H01DA
+	LXI	H,H0B93
+	CALL	H01DA
+	LXI	H,H0BB9
+	CALL	H01DA
+	LXI	H,EDTXT1	;2026: edition notice
+	CALL	H01DA
+	LXI	H,EDTXT2
+	CALL	H01DA
+;*** H0018: new game (CHANGED) ***
+H0018	CALL	CROUT
+	CALL	NEWPOS		;2026: start position
+	LXI	H,H0BF5		;Do you want WHITE ?
+	CALL	STRG
+	CALL	WH0
+	CALL	WH1
+	MOV	A,B
+	CPI	'Y'
+	MVI	A,0
+	JZ	HUMW
+	MVI	A,8
+HUMW	STA	HUMAN
+H0072	CALL	CROUT
+	CALL	H0242
+;*** H0075: command loop (CHANGED: new commands) ***
+H0075	LXI	SP,STKTOP
+	LXI	H,H0C10		;CMD:
+	CALL	STRG
+	CALL	H0320
+	CALL	CROUT
+	CALL	SETXM
+	LXI	H,INBUF
+	MOV	A,M
+	ORI	20H
+	CPI	'f'
+	JNZ	H0075F
+	LDA	INBUF+1
+	CPI	' '
+	JZ	FENCMD		;2026: F fen
+H0075F	CALL	UPCASE		;2026
+	CALL	ISALG		;2026: e2e4 ?
+	JZ	ALGMV
+	LDA	INBUF+1
+	CPI	0DH
+	JNZ	H0075A		;not a one-letter command
+	LDA	INBUF
+	CPI	'G'
+	JZ	H00D7
+	CPI	'D'
+	JZ	H0342
+	CPI	'E'
+	JZ	H022C
+	CPI	'S'
+	JZ	H01E1
+	CPI	'R'
+	JZ	H0220
+	CPI	'A'
+	JZ	H02F1
+	CPI	'N'
+	JZ	H0305
+	CPI	'B'
+	JZ	TBACK		;2026
+	CPI	'H'
+	JZ	HELP		;2026
+	JMP	H012C
+H0075A	LDA	INBUF+1
+	CPI	'-'
+	JNZ	H0075B
+	LDA	INBUF
+	CPI	'O'
+	JZ	H03D1		;castling O-O / O-O-O
+	CPI	'0'
+	JZ	H03D1
+H0075B	LDA	INBUF
+	CPI	'P'
+	JZ	PERFC		;2026
+	CALL	MCPARS		;2026: check the digits
+	CALL	H0168		;FF-TT (1979 squares)
+	LXI	H,INBUF+5
+	JMP	HUMV
+;
+;*** H00D7: G command, the computer moves (CHANGED) ***
+H00D7	CALL	ENDCHK		;2026: game already over?
+	JNZ	H013E
+	CALL	THINK		;2026: completes H047D
+	CALL	ELAPS
+	SHLD	RTIME
+	LXI	H,RBEST
+	CALL	GAMEMV
+H0120	LDA	AUTO
+	ORA	A
+	CNZ	H0242
+	CALL	SHOWMV		;MC : 14-34 (d2-d4) + search
+	CALL	ENDCHK		;mate, stalemate, draw?
+	JNZ	H013E
+	CALL	CHKME		;check?
+	JZ	H0075
+	LXI	H,H0CAE		;CHECK!
+	CALL	H01DA
+	JMP	H0075
+;
+;*** H012C: input error (KEPT) ***
+H012C	LXI	H,H0C23
+	CALL	STRG
+	CALL	CROUT
+	JMP	H0075
+;*** H0138/H013E: game over, play again (KEPT) ***
+H0138	LXI	H,H0C30
+	CALL	H01DA
+H013E	CALL	CROUT
+	LXI	H,H0C47
+	CALL	STRG
+	CALL	WH0
+	CALL	WH1
+	MOV	A,B
+	CPI	'Y'
+	JNZ	H01C8
+	CALL	CROUT
+	JMP	H0018
+;*** STRG: show text to 0DH (KEPT) ***
+STRG	MOV	A,M
+	CPI	0DH
+	RZ
+	MOV	B,A
+	CALL	WH1
+	INX	H
+	JMP	STRG
+;*** H0168: read FF-TT (CHANGED: board squares) ***
+H0168	LHLD	INBUF
+	CALL	H0199
+	LXI	H,XMASK
+	XRA	M
+	STA	PFROM
+	LHLD	INBUF+3
+	CALL	H0199
+	LXI	H,XMASK
+	XRA	M
+	STA	PTO
+	RET
+;*** H0199: two digits to a square (KEPT) ***
+H0199	MOV	A,L
+	ANI	0FH
+	RAL
+	RAL
+	RAL
+	RAL
+	MOV	B,A
+	MOV	A,H
+	ANI	0FH
+	ORA	B
+	MOV	B,A
+	ANI	88H
+	JNZ	H012C
+	MOV	A,B
+	RET
+;*** H01C8: end of game (KEPT) ***
+H01C8	CALL	CROUT
+	CALL	CROUT
+	LXI	H,H0C5B
+	CALL	H01DA
+	CALL	WH0
+	JMP	0
+;*** H01DA: text and new line (KEPT) ***
+H01DA	CALL	STRG
+	CALL	CROUT
+	RET
+;*** H01E1: S command, mode (CHANGED: time limits) ***
+H01E1	CALL	CROUT
+	LXI	H,H0BDF
+	CALL	STRG
+	CALL	WH0
+	CALL	WH1
+	MOV	A,B
+	LXI	H,300		;Super blitz: 5 s
+	CPI	'S'
+	JZ	H0215
+	LXI	H,900		;Blitz: 15 s
+	CPI	'B'
+	JZ	H0215
+	LXI	H,2700		;Normal: 45 s
+	CPI	'N'
+	JNZ	H012C
+H0215	SHLD	MODE
+	JMP	H0072
+;*** H0220: R command, resign (KEPT) ***
+H0220	CALL	CROUT
+	LXI	H,H0C7E
+	CALL	STRG
+	JMP	H013E
+;*** H022C: E command, exchange sides (CHANGED) ***
+H022C	LDA	HUMAN
+	XRI	8
+	STA	HUMAN
+	JMP	H0072
+;
+;*** H0242: show the board (CHANGED: pieces, labels) ***
+H0242	CALL	CROUT
+	CALL	SETXM
+	MVI	D,0		;display square: row, column
+	LXI	H,H0CB6		;+------ MicroChess -------+
+	CALL	H01DA
+H0250	MVI	B,21H
+	CALL	WH1
+	MVI	B,20H
+	CALL	WH1
+H0265	LDA	XMASK
+	XRA	D
+	MOV	L,A
+	MVI	H,BRDH
+	MOV	A,M
+	ORA	A
+	JNZ	H02B8
+	MOV	A,D
+	ANI	0FH
+	MOV	E,A
+	MOV	A,D
+	ANI	0F0H
+	RRC
+	RRC
+	RRC
+	RRC
+	ADD	E
+	RAR
+	JC	H0289
+	MVI	B,20H
+	JMP	H028B
+H0289	MVI	B,3AH
+H028B	CALL	WH1
+	CALL	WH1
+H0291	MVI	B,20H
+	CALL	WH1
+	INR	D
+	MOV	A,D
+	ANI	0FH
+	CPI	8
+	JNZ	H0265
+	MVI	B,21H
+	CALL	WH1
+	MVI	B,20H		;2026: row digit and rank
+	CALL	WH1
+	MOV	A,D
+	RRC
+	RRC
+	RRC
+	RRC
+	ANI	7
+	ADI	'0'
+	MOV	B,A
+	CALL	WH1
+	MVI	B,20H
+	CALL	WH1
+	LDA	XMASK
+	XRA	D
+	RRC
+	RRC
+	RRC
+	RRC
+	ANI	7
+	ADI	'1'
+	MOV	B,A
+	CALL	WH1
+	CALL	CROUT
+	MOV	A,D
+	ADI	8
+	MOV	D,A
+	JP	H0250
+	LXI	H,H0CEE		;+------ Challenger -------+
+	CALL	H01DA
+	LXI	H,COLDIG	;2026: column digits, files
+	CALL	H01DA
+	MVI	D,0
+H02A0	MVI	B,20H
+	CALL	WH1
+	CALL	WH1
+	LDA	XMASK
+	XRA	D
+	ANI	7
+	ADI	'a'
+	MOV	B,A
+	CALL	WH1
+	INR	D
+	MOV	A,D
+	CPI	8
+	JNZ	H02A0
+	CALL	CROUT
+	RET
+H02B8	MOV	C,A		;a piece: colour, letter
+	ANI	8
+	MVI	B,'W'
+	JZ	H02DD
+	MVI	B,'B'
+H02DD	CALL	WH1
+	MOV	A,C
+	ANI	7
+	LXI	H,PLET
+	ADD	L
+	MOV	L,A
+	MOV	B,M
+	CALL	WH1
+	JMP	H0291
+;*** H02F1/H0305: A, N commands (CHANGED: a flag) ***
+H02F1	MVI	A,1
+	STA	AUTO
+	JMP	H0072
+H0305	XRA	A
+	STA	AUTO
+	JMP	H0072
+;*** H0320: read a line (CHANGED: raw keys, length) ***
+H0320	LXI	H,INBUF
+	MVI	C,0
+H0325	CALL	RAWKEY
+	MOV	A,B
+	MOV	M,A
+	CPI	0DH
+	JZ	H033C
+	CPI	07FH
+	JZ	RUBOUT
+	MOV	A,C
+	CPI	100		;2026: buffer limit
+	JNC	H0325
+	CALL	WH1
+	INX	H
+	INR	C
+	JMP	H0325
+H033C	XRA	A
+	CMP	C
+	JZ	H0325
+	RET
+RUBOUT	MOV	A,C
+	CPI	0
+	JZ	H0325
+	DCR	C
+	DCX	H
+	MVI	A,07FH
+	CALL	WH1
+	JMP	H0325
+;*** H0342: D command (KEPT) ***
+H0342	CALL	H0242
+	JMP	H0075
+;*** H03D1: O command, castling (1979 TEMP; 2026) ***
+H03D1	CALL	SETXM
+	LDA	STM
+	ORA	A
+	MVI	A,E1
+	JZ	H03D2
+	MVI	A,E8
+H03D2	STA	PFROM
+	MOV	B,A
+	LXI	H,INBUF+3
+	MOV	A,M
+	CPI	'-'
+	JZ	H03D3
+	INR	B		;O-O: king to the g file
+	INR	B
+	MOV	A,B
+	STA	PTO
+	LXI	H,INBUF+3
+	JMP	HUMV
+H03D3	DCR	B		;O-O-O: to the c file
+	DCR	B
+	MOV	A,B
+	STA	PTO
+	LXI	H,INBUF+5
+	JMP	HUMV
+;
+;*** WH1: show B (KEPT) ***
+WH1	MOV	A,B
+	JMP	0C24H
+;*** WH0: key, upper case (KEPT) ***
+WH0	CALL	0C20H
+	ANI	7FH
+	CPI	07FH
+	JZ	WH0END
+	CPI	60H
+	JC	WH0END
+	SUI	20H
+WH0END	MOV	B,A
+	RET
+;
+;*** texts (KEPT, 1979) ***
+H0B6D	DB	0CH,'MicroChess                 (C) 1977.',13
+H0B93	DB	'Written by: P. Jennings & T. O',27H,'Brien.',13
+H0BB9	DB	'-------------------------------------',13
+H0BDF	DB	'Which mode ? (S,B,N) ',13
+H0BF5	DB	'Do you want WHITE ? (Y,N) ',13
+H0C10	DB	'CMD: ',13
+H0C23	DB	'Input error.',13
+H0C30	DB	'CHECKMATE - YOU WIN!!!',13
+H0C47	DB	'Play again ? (Y,N) ',13
+H0C5B	DB	'Thanks for the game... MicroChess.',13
+H0C7E	DB	'You resigned - I WIN!!!',13
+H0C96	DB	'  CHECKMATE - I WIN!!!!',13
+H0CAE	DB	' CHECK!',13
+H0CB6	DB	'+------ MicroChess -------+',13
+H0CEE	DB	'+------ Challenger -------+',13
+;*** texts (2026) ***
+EDTXT1	DB	'Completed edition 2026-12-01: search finished,',13
+EDTXT2	DB	'modern search added. Not a 1970s original. H=help',13
+COLDIG	DB	'  0  1  2  3  4  5  6  7',13
+TXSTAL	DB	'STALEMATE - DRAW.',13
+TXD50	DB	'DRAW - 50 MOVES WITHOUT CAPTURE OR PAWN MOVE.',13
+TXDREP	DB	'DRAW - SAME POSITION THREE TIMES.',13
+TXDMAT	DB	'DRAW - NOT ENOUGH MATERIAL TO MATE.',13
+TXILL	DB	'Illegal move.',13
+TXMC	DB	'MC : ',13
+TXDEP	DB	'  depth ',13
+TXNOD	DB	', nodes ',13
+TXSEC	DB	' s, score ',13
+TXBOOK	DB	'  (opening book)',13
+TXONLY	DB	'  (only move)',13
+TXMATE	DB	'mate',13
+TXPART	DB	'+',13
+TXNODES	DB	' nodes, ',13
+TXS	DB	' s',13
+TXFULL	DB	'Game too long.',13
+TXHELP	DB	'Moves: 64-44 or e2e4 (add M: no reply), O-O, O-O-O,',13
+	DB	'promote: 16-06=N or e7e8n. Commands (then RETURN):',13
+	DB	'G you move  D board  E exchange  S speed  B take back',13
+	DB	'A/N board on/off  R resign  F fen  P n perft',13
+	DB	0
+;
+;=====================================================
+; 2026: THE ENGINE. Board: 0x88 mailbox (BRD) plus a
+; piece list (PLIST) with absolute colours; the side
+; to move is STM. Piece codes: P1 N2 K3 B5 R6 Q7, +8
+; black, so "slides diagonally" is (code AND 5)=5 and
+; "slides straight" is (code AND 6)=6.
+;=====================================================
+;
+;*** INITT: line-direction table, undo pointer ***
+; DIRT[a-b+77H] = the step from square b towards a.
+INITT	LXI	H,DIRT
+	XRA	A
+IT1	MOV	M,A
+	INR	L
+	JNZ	IT1
+	LXI	D,DIRS
+	MVI	C,8
+IT2	LDAX	D
+	MOV	B,A
+	MVI	L,77H
+	MVI	A,7
+	STA	MTMP
+IT3	MOV	A,L
+	ADD	B
+	MOV	L,A
+	MOV	M,B
+	LDA	MTMP
+	DCR	A
+	STA	MTMP
+	JNZ	IT3
+	INX	D
+	DCR	C
+	JNZ	IT2
+	LXI	H,UNDO
+	SHLD	UNDOP
+	RET
+;
+;*** NEWPOS: start position (replaces 1979 H05AF) ***
+NEWPOS	CALL	CLRPOS
+	LXI	D,SETUP
+	MVI	C,0
+NP1	LDAX	D
+	MOV	B,A
+	INX	D
+	LDAX	D
+	INX	D
+	PUSH	D
+	MOV	E,A
+	CALL	PUTPC
+	MOV	A,B
+	ORI	8
+	MOV	B,A
+	MOV	A,E
+	XRI	70H
+	MOV	E,A
+	MOV	A,C
+	ADI	16
+	MOV	C,A
+	CALL	PUTPC
+	MOV	A,C
+	SUI	15
+	MOV	C,A
+	POP	D
+	CPI	16
+	JNZ	NP1
+	XRA	A
+	STA	STM
+	STA	HMC
+	MVI	A,0FH
+	STA	CASTL
+	MVI	A,1
+	STA	BOOKOK
+NEWGM	CALL	CALCSC
+	LXI	H,0
+	SHLD	NPLY
+	LXI	H,UNDO
+	SHLD	UNDOP
+	CALL	SNAPSV
+	JMP	KEYREC
+;
+; PUTPC: piece B on square E as slot C (keeps B-E)
+PUTPC	MVI	H,BRDH
+	MOV	L,E
+	MOV	M,B
+	MOV	A,L
+	ADI	8
+	MOV	L,A
+	MOV	M,C
+	MVI	H,PLISTH
+	MOV	L,C
+	MOV	M,E
+	RET
+CLRPOS	LXI	H,BRD
+	XRA	A
+CP1	MOV	M,A
+	INR	L
+	JNZ	CP1
+	LXI	H,PLIST
+	MVI	B,32
+CP2	MVI	M,0CCH
+	INX	H
+	DCR	B
+	JNZ	CP2
+	MVI	A,0CCH
+	STA	EPSQ
+	RET
+;
+; CALCSC: SCORE from scratch (material + tables)
+CALCSC	LXI	H,0
+	SHLD	SCORE
+	MVI	C,0
+CS1	MVI	H,PLISTH
+	MOV	L,C
+	MOV	A,M
+	CPI	0CCH
+	JZ	CS2
+	MOV	B,A
+	MVI	H,BRDH
+	MOV	L,A
+	MOV	A,M
+	CALL	SCADD
+CS2	INR	C
+	MOV	A,C
+	CPI	32
+	JNZ	CS1
+	RET
+;
+; SNAPSV/SNAPLD: keep or restore the game's start
+SNAPSV	LXI	H,BRD
+	LXI	D,SNAP
+	LXI	B,256
+	CALL	COPY
+	LXI	H,PLIST
+	LXI	D,SNAP+100H
+	LXI	B,POSLEN
+	JMP	COPY
+SNAPLD	LXI	H,SNAP
+	LXI	D,BRD
+	LXI	B,256
+	CALL	COPY
+	LXI	H,SNAP+100H
+	LXI	D,PLIST
+	LXI	B,POSLEN
+COPY	MOV	A,M
+	STAX	D
+	INX	H
+	INX	D
+	DCX	B
+	MOV	A,B
+	ORA	C
+	JNZ	COPY
+	RET
+COPYC	MOV	A,M
+	STAX	D
+	INX	H
+	INX	D
+	DCR	C
+	JNZ	COPYC
+	RET
+;
+;*** POSKEY: a 16-bit key of the position (DE) ***
+; used for the threefold repetition rule (game level)
+POSKEY	LXI	D,0
+	LXI	H,BRD
+PY1	MOV	A,L
+	ANI	88H
+	JNZ	PY3
+	MOV	A,M
+	ORA	A
+	JZ	PY3
+	XCHG
+	DAD	H
+	JNC	PY2
+	INX	H
+PY2	XRA	L
+	MOV	L,A
+	MOV	A,E
+	XRA	H
+	MOV	H,A
+	XCHG
+PY3	INR	L
+	MOV	A,L
+	CPI	78H
+	JNZ	PY1
+	LDA	STM
+	XRA	E
+	MOV	E,A
+	LDA	CASTL
+	XRA	D
+	MOV	D,A
+	LDA	EPSQ
+	ADD	E
+	MOV	E,A
+	RET
+KEYREC	CALL	POSKEY
+	LHLD	NPLY
+	DAD	H
+	LXI	B,GKEYS
+	DAD	B
+	MOV	M,E
+	INX	H
+	MOV	M,D
+	RET
+; REPCNT: A = earlier positions equal to this one
+REPCNT	LHLD	NPLY
+	DAD	H
+	LXI	D,GKEYS
+	DAD	D
+	MOV	E,M
+	INX	H
+	MOV	D,M
+	LHLD	NPLY
+	MOV	B,H
+	MOV	C,L
+	LXI	H,GKEYS
+	XRA	A
+	STA	MTMP
+RC1	MOV	A,B
+	ORA	C
+	JZ	RC3
+	MOV	A,M
+	INX	H
+	CMP	E
+	JNZ	RC2
+	MOV	A,M
+	CMP	D
+	JNZ	RC2
+	LDA	MTMP
+	INR	A
+	STA	MTMP
+RC2	INX	H
+	DCX	B
+	JMP	RC1
+RC3	LDA	MTMP
+	RET
+;
+;*** input helpers (2026) ***
+SETXM	LDA	HUMAN
+	ORA	A
+	MVI	A,70H
+	JZ	SX1
+	MVI	A,07H
+SX1	STA	XMASK
+	RET
+UPCASE	LXI	H,INBUF
+UC1	MOV	A,M
+	CPI	0DH
+	RZ
+	CPI	'a'
+	JC	UC2
+	CPI	'z'+1
+	JNC	UC2
+	SUI	20H
+	MOV	M,A
+UC2	INX	H
+	JMP	UC1
+ISALG	LXI	H,INBUF
+	CALL	ISFILE
+	RNZ
+	INX	H
+	CALL	ISRANK
+	RNZ
+	INX	H
+	CALL	ISFILE
+	RNZ
+	INX	H
+	JMP	ISRANK
+ISFILE	MOV	A,M
+	CPI	'A'
+	JC	NOTZ
+	CPI	'H'+1
+	JNC	NOTZ
+	XRA	A
+	RET
+ISRANK	MOV	A,M
+	CPI	'1'
+	JC	NOTZ
+	CPI	'9'
+	JNC	NOTZ
+	XRA	A
+	RET
+NOTZ	MVI	A,1
+	ORA	A
+	RET
+ALGMV	LXI	H,INBUF
+	CALL	ALGSQ
+	STA	PFROM
+	CALL	ALGSQ
+	STA	PTO
+	JMP	HUMV
+ALGSQ	MOV	A,M
+	SUI	'A'
+ALGS2	MOV	B,A
+	INX	H
+	MOV	A,M
+	SUI	'1'
+	RLC
+	RLC
+	RLC
+	RLC
+	ORA	B
+	INX	H
+	RET
+ALGSQL	MOV	A,M
+	SUI	'a'
+	JMP	ALGS2
+MCPARS	LXI	H,INBUF
+	CALL	ISDIG
+	INX	H
+	CALL	ISDIG
+	INX	H
+	MOV	A,M
+	CPI	'-'
+	JNZ	H012C
+	INX	H
+	CALL	ISDIG
+	INX	H
+ISDIG	MOV	A,M
+	CPI	'0'
+	JC	H012C
+	CPI	'8'
+	JNC	H012C
+	RET
+SKIPSP	MOV	A,M
+	CPI	' '
+	RNZ
+	INX	H
+	JMP	SKIPSP
+RAWKEY	CALL	0C20H
+	ANI	7FH
+	MOV	B,A
+	RET
+;
+;*** HUMV: the player's move PFROM-PTO, HL: rest ***
+; (1979: H086D moved any piece; 2026: only legal
+; moves are accepted, promotion =Q/R/B/N, default Q)
+HUMV	XRA	A
+	STA	PPRO
+	MOV	A,M
+	CPI	'='
+	JNZ	HV1
+	INX	H
+	MOV	A,M
+HV1	CALL	PROLET
+	JNZ	HV2
+	STA	PPRO
+	INX	H
+	MOV	A,M
+HV2	STA	PSUF
+	CALL	GENLEG
+	LXI	H,MVSTK
+HV3	XCHG
+	LHLD	MVHI
+	MOV	A,L
+	CMP	E
+	JNZ	HV4
+	MOV	A,H
+	CMP	D
+	JZ	HVBAD
+HV4	XCHG
+	LDA	PFROM
+	CMP	M
+	JNZ	HV5
+	INX	H
+	LDA	PTO
+	CMP	M
+	DCX	H
+	JNZ	HV5
+	INX	H
+	INX	H
+	MOV	A,M
+	DCX	H
+	DCX	H
+	ANI	7
+	JZ	HVOK
+	MOV	B,A
+	LDA	PPRO
+	ORA	A
+	JNZ	HV6
+	MVI	A,7
+HV6	CMP	B
+	JZ	HVOK
+HV5	INX	H
+	INX	H
+	INX	H
+	INX	H
+	JMP	HV3
+HVOK	CALL	GAMEMV
+	LDA	AUTO
+	ORA	A
+	CNZ	H0242
+	CALL	ENDCHK
+	JNZ	H013E
+	LDA	PSUF
+	CPI	'M'
+	JZ	H0075
+	JMP	H00D7
+HVBAD	LXI	H,TXILL
+	CALL	H01DA
+	JMP	H0075
+PROLET	CPI	'Q'
+	MVI	B,7
+	JZ	PL1
+	CPI	'R'
+	MVI	B,6
+	JZ	PL1
+	CPI	'B'
+	MVI	B,5
+	JZ	PL1
+	CPI	'N'
+	MVI	B,2
+	RNZ
+PL1	MOV	A,B
+	RET
+;
+;*** GAMEMV: play move (HL) in the game ***
+GAMEMV	PUSH	H
+	LHLD	NPLY
+	PUSH	H
+	LXI	D,-MAXNP
+	DAD	D
+	POP	H
+	JC	GMFULL
+	MOV	D,H
+	MOV	E,L
+	DAD	H
+	DAD	D
+	LXI	D,GAME
+	DAD	D
+	XCHG
+	POP	H
+	PUSH	H
+	MVI	C,3
+	CALL	COPYC
+	POP	H
+	CALL	MAKE
+	LXI	H,UNDO
+	SHLD	UNDOP
+	LHLD	NPLY
+	INX	H
+	SHLD	NPLY
+	JMP	KEYREC
+GMFULL	POP	H
+	LXI	H,TXFULL
+	CALL	H01DA
+	JMP	H013E
+;
+;*** TBACK: B command, take back a move (2026) ***
+; replays the game from its start without the last
+; two half moves
+TBACK	LHLD	NPLY
+	MOV	A,H
+	ORA	L
+	JZ	H012C
+	DCX	H
+	MOV	A,H
+	ORA	L
+	JZ	TB1
+	DCX	H
+TB1	SHLD	TMPW
+	CALL	SNAPLD
+	LXI	H,0
+	SHLD	NPLY
+	LXI	H,UNDO
+	SHLD	UNDOP
+	CALL	KEYREC
+	LXI	H,GAME
+	SHLD	INP
+TB2	LHLD	TMPW
+	MOV	A,H
+	ORA	L
+	JZ	H0072
+	DCX	H
+	SHLD	TMPW
+	LHLD	INP
+	PUSH	H
+	CALL	GAMEMV
+	POP	H
+	INX	H
+	INX	H
+	INX	H
+	SHLD	INP
+	JMP	TB2
+;
+;*** ENDCHK: is the game over? NZ + message if so ***
+ENDCHK	CALL	GENLEG
+	LHLD	MVHI
+	LXI	D,MVSTK
+	MOV	A,L
+	CMP	E
+	JNZ	EC2
+	MOV	A,H
+	CMP	D
+	JNZ	EC2
+	CALL	CHKME
+	LXI	H,TXSTAL
+	JZ	ECMSG
+	LDA	STM
+	LXI	H,HUMAN
+	CMP	M
+	LXI	H,H0C96		;CHECKMATE - I WIN
+	JZ	ECMSG
+	LXI	H,H0C30		;CHECKMATE - YOU WIN
+	JMP	ECMSG
+EC2	LDA	HMC
+	CPI	100
+	LXI	H,TXD50
+	JNC	ECMSG
+	CALL	INSUF
+	LXI	H,TXDMAT
+	JZ	ECMSG
+	CALL	REPCNT
+	CPI	2
+	LXI	H,TXDREP
+	JNC	ECMSG
+	XRA	A
+	RET
+ECMSG	CALL	H01DA
+	MVI	A,1
+	ORA	A
+	RET
+; INSUF: Z if neither side can mate (K, K+N, K+B)
+INSUF	MVI	C,0
+	MVI	B,0
+	LXI	H,PLIST
+IS1	MOV	A,M
+	CPI	0CCH
+	JZ	IS2
+	PUSH	H
+	MOV	L,A
+	MVI	H,BRDH
+	MOV	A,M
+	ANI	7
+	POP	H
+	CPI	3
+	JZ	IS2
+	MOV	B,A
+	INR	C
+IS2	INR	L
+	MOV	A,L
+	CPI	32
+	JNZ	IS1
+	MOV	A,C
+	ORA	A
+	RZ
+	DCR	A
+	RNZ
+	MOV	A,B
+	CPI	2
+	RZ
+	CPI	5
+	RET
+;
+;*** GENLEG: the legal moves, MVSTK..MVHI ***
+GENLEG	LXI	H,MVSTK
+	SHLD	MVPUT
+	CALL	CHKME
+	STA	INCHK
+	XRA	A
+	STA	CAPONL
+	CALL	NOKILL
+	CALL	GEN
+	LXI	H,MVSTK
+	SHLD	MVCUR
+	SHLD	TMPW
+	LHLD	MVPUT
+	SHLD	MVHI
+GL1	CALL	ATEND
+	JZ	GL3
+	CALL	MAKE
+	CALL	ILLEG
+	PUSH	PSW
+	CALL	UNMAKE
+	POP	PSW
+	JNZ	GL2
+	LHLD	TMPW
+	XCHG
+	LHLD	MVCUR
+	MVI	C,4
+	CALL	COPYC
+	XCHG
+	SHLD	TMPW
+GL2	CALL	NEXTMV
+	JMP	GL1
+GL3	LHLD	TMPW
+	SHLD	MVHI
+	SHLD	MVPUT
+	RET
+NOKILL	LXI	H,0FFFFH
+	SHLD	KIL1
+	SHLD	KIL2
+	RET
+NEXTMV	LHLD	MVCUR
+	LXI	D,4
+	DAD	D
+	SHLD	MVCUR
+	RET
+; ATEND: Z if MVCUR = MVHI (HL = MVCUR)
+ATEND	LHLD	MVHI
+	XCHG
+	LHLD	MVCUR
+	MOV	A,L
+	CMP	E
+	RNZ
+	MOV	A,H
+	CMP	D
+	RET
+;
+;*** ATTKD: is square A attacked by colour ATBY? ***
+; NZ (A=1) yes, Z (A=0) no. Pawns, knights, king by
+; table; sliders by walking the eight lines.
+CHKME	LDA	STM
+	ADD	A
+	MOV	L,A
+	MVI	H,PLISTH
+	MOV	C,M
+	LDA	STM
+	XRI	8
+	STA	ATBY
+	MOV	A,C
+	JMP	ATTKD
+ATTOPP	MOV	C,A
+	LDA	STM
+	XRI	8
+	STA	ATBY
+	MOV	A,C
+ATTKD	MOV	C,A
+	MVI	H,BRDH
+	LDA	ATBY
+	ORI	1
+	MOV	B,A
+	ANI	8
+	MOV	A,C
+	JZ	AKW
+	ADI	0FH
+	JMP	AK0
+AKW	SUI	11H
+AK0	MOV	L,A
+	ANI	88H
+	JNZ	AK1
+	MOV	A,M
+	CMP	B
+	JZ	AKYES
+AK1	MOV	A,L
+	ADI	2
+	MOV	L,A
+	ANI	88H
+	JNZ	AK2
+	MOV	A,M
+	CMP	B
+	JZ	AKYES
+AK2	LDA	ATBY
+	ORI	2
+	MOV	B,A
+	LXI	D,KNOFF
+	CALL	AKSTEP
+	RNZ
+	LDA	ATBY
+	ORI	3
+	MOV	B,A
+	LXI	D,DIRS
+	CALL	AKSTEP
+	RNZ
+	LDA	ATBY
+	ORI	6
+	MOV	B,A
+	LXI	D,DIRS
+	MVI	A,4
+	STA	AKCNT
+AK3	LDAX	D
+	STA	AKDIR
+	MOV	L,C
+AK4	LDA	AKDIR
+	ADD	L
+	MOV	L,A
+	ANI	88H
+	JNZ	AK5
+	MOV	A,M
+	ORA	A
+	JZ	AK4
+	ANI	0EH
+	CMP	B
+	JZ	AKYES
+AK5	INX	D
+	LDA	AKCNT
+	DCR	A
+	STA	AKCNT
+	JNZ	AK3
+	LDA	ATBY
+	ORI	5
+	MOV	B,A
+	MVI	A,4
+	STA	AKCNT
+AK6	LDAX	D
+	STA	AKDIR
+	MOV	L,C
+AK7	LDA	AKDIR
+	ADD	L
+	MOV	L,A
+	ANI	88H
+	JNZ	AK8
+	MOV	A,M
+	ORA	A
+	JZ	AK7
+	ANI	0DH
+	CMP	B
+	JZ	AKYES
+AK8	INX	D
+	LDA	AKCNT
+	DCR	A
+	STA	AKCNT
+	JNZ	AK6
+	XRA	A
+	RET
+AKSTEP	LDAX	D
+	ORA	A
+	RZ
+	INX	D
+	ADD	C
+	MOV	L,A
+	ANI	88H
+	JNZ	AKSTEP
+	MOV	A,M
+	CMP	B
+	JNZ	AKSTEP
+AKYES	MVI	A,1
+	ORA	A
+	RET
+;
+;*** ILLEG: after MAKE, NZ if the mover's king is
+; attacked. 2026 shortcut: when the mover was not in
+; check and did not move the king (nor capture en
+; passant), only the line from the king through the
+; square left can have opened: one lookup in DIRT and
+; one walk along that line instead of a full test.
+ILLEG	LDA	STM
+	STA	ATBY
+	XRI	8
+	ADD	A
+	MOV	L,A
+	MVI	H,PLISTH
+	MOV	C,M
+	LDA	MFLAG
+	ORA	A
+	JM	ILFULL
+	LDA	MPC
+	ANI	7
+	CPI	3
+	JZ	ILFULL
+	LDA	INCHK
+	ANI	1
+	JNZ	ILFULL
+	LDA	MFROM
+	SUB	C
+	ADI	77H
+	MOV	L,A
+	MVI	H,DIRTH
+	MOV	A,M
+	ORA	A
+	RZ
+	MOV	D,A
+	MVI	H,BRDH
+	MOV	L,C
+IL1	MOV	A,L
+	ADD	D
+	MOV	L,A
+	ANI	88H
+	JNZ	ILOK
+	MOV	A,M
+	ORA	A
+	JZ	IL1
+	MOV	E,A
+	MOV	A,D
+	CPI	1
+	JZ	ILORTH
+	CPI	0FFH
+	JZ	ILORTH
+	CPI	10H
+	JZ	ILORTH
+	CPI	0F0H
+	JZ	ILORTH
+	LDA	ATBY
+	ORI	5
+	MOV	B,A
+	MOV	A,E
+	ANI	0DH
+	JMP	ILCMP
+ILORTH	LDA	ATBY
+	ORI	6
+	MOV	B,A
+	MOV	A,E
+	ANI	0EH
+ILCMP	CMP	B
+	JZ	AKYES
+ILOK	XRA	A
+	RET
+ILFULL	MOV	A,C
+	JMP	ATTKD
+;
+;*** GEN: pseudo-legal moves of STM at MVPUT ***
+; entry: from, to, flag, order score. Flag: promotion
+; piece (bits 0-2), 20H double step, 40H castling,
+; 80H en passant. CAPONL=1: captures and queening.
+GEN	LDA	STM
+	ADD	A
+	MOV	C,A
+GEN1	MVI	H,PLISTH
+	MOV	L,C
+	MOV	A,M
+	CPI	0CCH
+	JZ	GENX
+	STA	GFROM
+	MOV	L,A
+	MVI	H,BRDH
+	MOV	A,M
+	STA	GCODE
+	PUSH	B
+	ANI	7
+	DCR	A
+	ADD	A
+	LXI	H,GTAB
+	ADD	L
+	MOV	L,A
+	MOV	E,M
+	INX	H
+	MOV	D,M
+	XCHG
+	LXI	D,GENRET
+	PUSH	D
+	PCHL
+GENRET	POP	B
+GENX	INR	C
+	MOV	A,C
+	ANI	0FH
+	JNZ	GEN1
+	RET
+GBIS	LXI	D,DIRS+4
+	MVI	C,4
+	JMP	SLIDE
+GROOK	LXI	D,DIRS
+	MVI	C,4
+	JMP	SLIDE
+GQUEEN	LXI	D,DIRS
+	MVI	C,8
+SLIDE	MVI	H,BRDH
+SL1	LDA	GFROM
+	MOV	B,A
+SL2	LDAX	D
+	ADD	B
+	MOV	B,A
+	ANI	88H
+	JNZ	SL4
+	MOV	L,B
+	MOV	A,M
+	ORA	A
+	JNZ	SL3
+	LDA	CAPONL
+	ORA	A
+	JNZ	SL2
+	CALL	ADD0
+	JMP	SL2
+SL3	MOV	L,A
+	LDA	GCODE
+	XRA	L
+	ANI	8
+	CNZ	ADD0
+SL4	INX	D
+	DCR	C
+	JNZ	SL1
+	RET
+GKNI	LXI	D,KNOFF
+	MVI	C,8
+	JMP	STEP
+GKING	LXI	D,DIRS
+	MVI	C,8
+	CALL	STEP
+	JMP	GCAST
+STEP	MVI	H,BRDH
+ST1	LDA	GFROM
+	MOV	B,A
+	LDAX	D
+	ADD	B
+	MOV	B,A
+	ANI	88H
+	JNZ	ST3
+	MOV	L,B
+	MOV	A,M
+	ORA	A
+	JZ	ST2
+	MOV	L,A
+	LDA	GCODE
+	XRA	L
+	ANI	8
+	CNZ	ADD0
+	JMP	ST3
+ST2	LDA	CAPONL
+	ORA	A
+	CZ	ADD0
+ST3	INX	D
+	DCR	C
+	JNZ	ST1
+	RET
+; castling: rights, empty squares, rook at home, the
+; king not in check and not crossing an attacked square
+GCAST	LDA	CAPONL
+	ORA	A
+	RNZ
+	LDA	STM
+	ORA	A
+	LDA	CASTL
+	MVI	B,0
+	JZ	GC1
+	RRC
+	RRC
+	MVI	B,70H
+GC1	ANI	3
+	RZ
+	STA	GCRT
+	MOV	A,B
+	STA	GCBS
+	ADI	4
+	CALL	ATTOPP
+	RNZ
+	LDA	GCRT
+	RRC
+	JNC	GC4
+	LDA	GCBS
+	ADI	5
+	MOV	L,A
+	MVI	H,BRDH
+	MOV	A,M
+	INR	L
+	ORA	M
+	JNZ	GC4
+	INR	L
+	LDA	STM
+	ORI	6
+	CMP	M
+	JNZ	GC4
+	LDA	GCBS
+	ADI	5
+	CALL	ATTOPP
+	JNZ	GC4
+	LDA	GCBS
+	ADI	6
+	MOV	B,A
+	MVI	A,40H
+	CALL	ADDMV
+GC4	LDA	GCRT
+	ANI	2
+	RZ
+	LDA	GCBS
+	INR	A
+	MOV	L,A
+	MVI	H,BRDH
+	MOV	A,M
+	INR	L
+	ORA	M
+	INR	L
+	ORA	M
+	RNZ
+	LDA	GCBS
+	MOV	L,A
+	LDA	STM
+	ORI	6
+	CMP	M
+	RNZ
+	LDA	GCBS
+	ADI	3
+	CALL	ATTOPP
+	RNZ
+	LDA	GCBS
+	ADI	2
+	MOV	B,A
+	MVI	A,40H
+	JMP	ADDMV
+GPAWN	LDA	STM
+	ORA	A
+	MVI	C,10H
+	JZ	GP0
+	MVI	C,0F0H
+GP0	LDA	GFROM
+	ADD	C
+	DCR	A
+	CALL	GPCAP
+	LDA	GFROM
+	ADD	C
+	INR	A
+	CALL	GPCAP
+	LDA	GFROM
+	ADD	C
+	MOV	B,A
+	MVI	H,BRDH
+	MOV	L,A
+	MOV	A,M
+	ORA	A
+	RNZ
+	CALL	PROMRK
+	JZ	GPPRO
+	LDA	CAPONL
+	ORA	A
+	RNZ
+	CALL	ADD0
+	LDA	STM
+	ORA	A
+	MVI	E,10H
+	JZ	GP1
+	MVI	E,60H
+GP1	LDA	GFROM
+	ANI	0F0H
+	CMP	E
+	RNZ
+	MOV	A,B
+	ADD	C
+	MOV	B,A
+	MOV	L,A
+	MOV	A,M
+	ORA	A
+	RNZ
+	MVI	A,20H
+	JMP	ADDMV
+GPCAP	MOV	B,A
+	ANI	88H
+	RNZ
+	MVI	H,BRDH
+	MOV	L,B
+	MOV	A,M
+	ORA	A
+	JZ	GPEP
+	MOV	L,A
+	LDA	GCODE
+	XRA	L
+	ANI	8
+	RZ
+	CALL	PROMRK
+	JZ	GPPRO
+	JMP	ADD0
+GPEP	LDA	EPSQ
+	CMP	B
+	RNZ
+	MVI	A,80H
+	JMP	ADDMV
+GPPRO	MVI	A,7
+	CALL	ADDMV
+	LDA	CAPONL
+	ORA	A
+	RNZ
+	MVI	A,6
+	CALL	ADDMV
+	MVI	A,5
+	CALL	ADDMV
+	MVI	A,2
+	JMP	ADDMV
+PROMRK	LDA	STM
+	ORA	A
+	MOV	A,B
+	JNZ	PRB
+	ANI	0F0H
+	CPI	70H
+	RET
+PRB	ANI	0F0H
+	RET
+;
+;*** ADDMV: store GFROM->B, flag A, with its order
+; score (2026 move ordering): captures 40H+8*victim
+; -attacker (MVV-LVA), killers 38H/37H, queening
+; +60H, under-promotions 1, other moves 0.
+ADD0	XRA	A
+ADDMV	PUSH	D
+	MOV	D,A
+	LHLD	MVPUT
+	LDA	GFROM
+	MOV	M,A
+	INX	H
+	MOV	M,B
+	INX	H
+	MOV	M,D
+	INX	H
+	PUSH	H
+	MOV	L,B
+	MVI	H,BRDH
+	MOV	A,M
+	ANI	7
+	MOV	E,A
+	MOV	A,D
+	ORA	A
+	JP	AM1
+	MVI	E,1
+AM1	MOV	A,E
+	ORA	A
+	JZ	AMQ
+	ADD	A
+	ADD	A
+	ADD	A
+	ADI	40H
+	MOV	E,A
+	LDA	GCODE
+	ANI	7
+	MOV	L,A
+	MOV	A,E
+	SUB	L
+	JMP	AMP
+AMQ	LDA	GFROM
+	MOV	L,A
+	LDA	KIL1
+	CMP	L
+	JNZ	AMK2
+	LDA	KIL1+1
+	CMP	B
+	MVI	A,38H
+	JZ	AMP
+AMK2	LDA	KIL2
+	CMP	L
+	MVI	A,0
+	JNZ	AMP
+	LDA	KIL2+1
+	CMP	B
+	MVI	A,0
+	JNZ	AMP
+	MVI	A,37H
+AMP	MOV	E,A
+	MOV	A,D
+	ANI	7
+	JZ	AMS
+	CPI	7
+	JZ	AMPQ
+	MVI	E,1
+	JMP	AMS
+AMPQ	MOV	A,E
+	ADI	60H
+	MOV	E,A
+AMS	POP	H
+	MOV	M,E
+	INX	H
+	SHLD	MVPUT
+	POP	D
+	MVI	H,BRDH
+	RET
+;
+;*** MAKE: play move (HL); 16-byte undo record ***
+; The score is kept up to date as the move is made
+; (2026 incremental evaluation).
+MAKE	MOV	A,M
+	STA	MFROM
+	INX	H
+	MOV	A,M
+	STA	MTO
+	INX	H
+	MOV	A,M
+	STA	MFLAG
+	MVI	H,BRDH
+	LDA	MFROM
+	MOV	L,A
+	MOV	A,M
+	STA	MPC
+	MOV	A,L
+	ADI	8
+	MOV	L,A
+	MOV	A,M
+	STA	MSLOT
+	LDA	MFLAG
+	ORA	A
+	LDA	MTO
+	JP	MK1
+	ANI	0FH
+	MOV	B,A
+	LDA	MFROM
+	ANI	0F0H
+	ORA	B
+MK1	STA	MCSQ
+	MOV	L,A
+	MOV	A,M
+	STA	MCAP
+	ORA	A
+	JZ	MK2
+	MOV	A,L
+	ADI	8
+	MOV	L,A
+	MOV	A,M
+	STA	MCSL
+; the undo record is written with PUSH (fast on the
+; 8080; interrupts off for these few microseconds)
+MK2	LHLD	UNDOP
+	LXI	D,14
+	DAD	D
+	DI
+	XCHG
+	LXI	H,0
+	DAD	SP
+	SHLD	SPSAV
+	XCHG
+	SPHL
+	LHLD	SCORE+1
+	PUSH	H
+	LHLD	HMC
+	PUSH	H
+	LHLD	CASTL
+	PUSH	H
+	LHLD	MCSL
+	PUSH	H
+	LHLD	MSLOT
+	PUSH	H
+	LHLD	MFLAG
+	PUSH	H
+	LHLD	MFROM
+	PUSH	H
+	LHLD	SPSAV
+	SPHL
+	EI
+	LHLD	UNDOP
+	LXI	D,16
+	DAD	D
+	SHLD	UNDOP
+	LDA	MCAP
+	ORA	A
+	JZ	MK3
+	MVI	H,PLISTH
+	LDA	MCSL
+	MOV	L,A
+	MVI	M,0CCH
+	MVI	H,BRDH
+	LDA	MCSQ
+	MOV	L,A
+	MVI	M,0
+	MOV	B,A
+	LDA	MCAP
+	CALL	SCSUB
+	XRA	A
+	STA	HMC
+	JMP	MK4
+MK3	LDA	MPC
+	ANI	7
+	CPI	1
+	LXI	H,HMC
+	JZ	MK3P
+	INR	M
+	JMP	MK4
+MK3P	MVI	M,0
+MK4	LDA	MFROM
+	MOV	B,A
+	LDA	MPC
+	CALL	SCSUB
+	MVI	H,BRDH
+	LDA	MFROM
+	MOV	L,A
+	MVI	M,0
+	LDA	MFLAG
+	ANI	7
+	JZ	MK5
+	MOV	B,A
+	LDA	MPC
+	ANI	8
+	ORA	B
+	JMP	MK6
+MK5	LDA	MPC
+MK6	MOV	D,A
+	LDA	MTO
+	MOV	L,A
+	MOV	M,D
+	ADI	8
+	MOV	L,A
+	LDA	MSLOT
+	MOV	M,A
+	MOV	L,A
+	MVI	H,PLISTH
+	LDA	MTO
+	MOV	M,A
+	MOV	B,A
+	MOV	A,D
+	CALL	SCADD
+	LDA	MFLAG
+	ANI	40H
+	JZ	MK8
+	LDA	MTO
+	MOV	C,A
+	ANI	0FH
+	CPI	6
+	MOV	A,C
+	JNZ	MK7
+	INR	A
+	MOV	B,A
+	DCR	C
+	JMP	MKR
+MK7	SUI	2
+	MOV	B,A
+	INR	C
+MKR	CALL	MOVPC
+	MOV	A,D
+	STA	MTMP
+	CALL	SCSUB
+	LDA	MTMP
+	MOV	B,C
+	CALL	SCADD
+MK8	MVI	A,0CCH
+	STA	EPSQ
+	LDA	MFLAG
+	ANI	20H
+	JZ	MK9
+	LDA	MFROM
+	MOV	B,A
+	LDA	MTO
+	ADD	B
+	RAR
+	STA	EPSQ
+MK9	LDA	CASTL
+	ORA	A
+	JZ	MK11
+	LDA	MFROM		;only moves from or to the
+	ANI	70H		;first or last rank matter
+	JZ	MK9A
+	CPI	70H
+	JZ	MK9A
+	LDA	MTO
+	ANI	70H
+	JZ	MK9A
+	CPI	70H
+	JNZ	MK11
+MK9A	LXI	D,CRTAB
+MK10	LDAX	D
+	CPI	0FFH
+	JZ	MK11
+	MOV	B,A
+	INX	D
+	LDA	MFROM
+	CMP	B
+	JZ	MKC
+	LDA	MTO
+	CMP	B
+	JNZ	MKN
+MKC	LDAX	D
+	LXI	H,CASTL
+	ANA	M
+	MOV	M,A
+MKN	INX	D
+	JMP	MK10
+MK11	LDA	STM
+	XRI	8
+	STA	STM
+	RET
+;*** UNMAKE: take back the last MAKE ***
+UNMAKE	LHLD	UNDOP
+	LXI	D,-16
+	DAD	D
+	SHLD	UNDOP
+	DI
+	XCHG
+	LXI	H,0
+	DAD	SP
+	SHLD	SPSAV
+	XCHG
+	SPHL
+	POP	H
+	SHLD	MFROM
+	POP	H
+	SHLD	MFLAG
+	POP	H
+	SHLD	MSLOT
+	POP	H
+	SHLD	MCSL
+	POP	H
+	SHLD	CASTL
+	POP	H
+	SHLD	HMC
+	POP	H
+	MOV	A,L
+	STA	SCORE+1
+	LHLD	SPSAV
+	SPHL
+	EI
+	MVI	H,BRDH
+	LDA	MTO
+	MOV	L,A
+	MVI	M,0
+	LDA	MFROM
+	MOV	L,A
+	LDA	MPC
+	MOV	M,A
+	MOV	A,L
+	ADI	8
+	MOV	L,A
+	LDA	MSLOT
+	MOV	M,A
+	MOV	L,A
+	MVI	H,PLISTH
+	LDA	MFROM
+	MOV	M,A
+	LDA	MCAP
+	ORA	A
+	JZ	UM1
+	MVI	H,BRDH
+	LDA	MCSQ
+	MOV	L,A
+	LDA	MCAP
+	MOV	M,A
+	MOV	A,L
+	ADI	8
+	MOV	L,A
+	LDA	MCSL
+	MOV	M,A
+	MOV	L,A
+	MVI	H,PLISTH
+	LDA	MCSQ
+	MOV	M,A
+UM1	LDA	MFLAG
+	ANI	40H
+	CNZ	UNCAST
+	LDA	STM
+	XRI	8
+	STA	STM
+	RET
+UNCAST	LDA	MTO
+	MOV	B,A
+	ANI	0FH
+	CPI	6
+	MOV	A,B
+	JNZ	UCQ
+	DCR	A
+	MOV	B,A
+	ADI	2
+	MOV	C,A
+	JMP	MOVPC
+UCQ	INR	A
+	MOV	B,A
+	SUI	3
+	MOV	C,A
+; MOVPC: piece on B to empty C; D = piece, E = slot
+MOVPC	MVI	H,BRDH
+	MOV	L,B
+	MOV	D,M
+	MVI	M,0
+	MOV	A,L
+	ADI	8
+	MOV	L,A
+	MOV	E,M
+	MOV	L,C
+	MOV	M,D
+	MOV	A,L
+	ADI	8
+	MOV	L,A
+	MOV	M,E
+	MOV	L,E
+	MVI	H,PLISTH
+	MOV	M,C
+	RET
+;
+;*** evaluation (2026): material + piece-square
+; tables, kept in SCORE by MAKE; the kings' tables
+; (middle game or end game) are added by EVAL.
+; PSQV: value of piece A on square B, owner's view
+PSQV	MOV	D,A
+	ANI	7
+	CPI	3
+	JZ	PSQK
+	ADD	A
+	ADD	A
+	LXI	H,PSTIX
+	ADD	L
+	MOV	L,A
+	MOV	A,D
+	ANI	8
+	MOV	A,B
+	JZ	PSQ1
+	XRI	70H
+PSQ1	ADD	M
+	INX	H
+	MOV	E,M
+	INX	H
+	PUSH	H
+	MOV	L,A
+	MOV	H,E
+	MOV	A,M
+	POP	H
+	MOV	E,M
+	INX	H
+	MOV	D,M
+	MOV	H,A
+	ADD	E
+	MOV	E,A
+	MOV	A,D
+	ACI	0
+	MOV	D,A
+	MOV	A,H
+	ORA	A
+	RP
+	DCR	D
+	RET
+PSQK	LXI	D,0
+	RET
+SCADD	PUSH	PSW
+	CALL	PSQV
+	POP	PSW
+	ANI	8
+	JZ	SCPLUS
+SCMIN	LHLD	SCORE
+	MOV	A,L
+	SUB	E
+	MOV	L,A
+	MOV	A,H
+	SBB	D
+	MOV	H,A
+	SHLD	SCORE
+	RET
+SCPLUS	LHLD	SCORE
+	DAD	D
+	SHLD	SCORE
+	RET
+SCSUB	PUSH	PSW
+	CALL	PSQV
+	POP	PSW
+	ANI	8
+	JZ	SCMIN
+	JMP	SCPLUS
+; EVAL: HL = 8000H + value for the side to move
+; (scores are kept biased by 8000H so that an
+; unsigned compare orders them and 0-x negates)
+EVAL	LDA	ENDG
+	MOV	C,A
+	LHLD	SCORE
+	XCHG
+	LDA	PLIST
+	ADD	C
+	MOV	L,A
+	MVI	H,22H
+	MOV	A,M
+	CALL	ADDSX
+	LDA	PLIST+16
+	XRI	70H
+	ADD	C
+	MOV	L,A
+	MOV	A,M
+	CMA
+	INR	A
+	CALL	ADDSX
+	LDA	STM
+	ORA	A
+	CNZ	NEGDE
+	LXI	H,8000H
+	DAD	D
+	RET
+ADDSX	MOV	B,A
+	ADD	E
+	MOV	E,A
+	MOV	A,D
+	ACI	0
+	MOV	D,A
+	MOV	A,B
+	ORA	A
+	RP
+	DCR	D
+	RET
+NEGDE	MOV	A,E
+	CMA
+	MOV	E,A
+	MOV	A,D
+	CMA
+	MOV	D,A
+	INX	D
+	RET
+NEGHL	MOV	A,L
+	CMA
+	MOV	L,A
+	MOV	A,H
+	CMA
+	MOV	H,A
+	INX	H
+	RET
+; SETEND: king tables for the end game when each
+; side has no queen or a queen and at most a minor
+; piece (Michniewski's rule)
+SIDEOK	MVI	D,0
+	MVI	E,0
+	MVI	B,16
+SO1	MVI	H,PLISTH
+	MOV	L,C
+	MOV	A,M
+	CPI	0CCH
+	JZ	SO3
+	MOV	L,A
+	MVI	H,BRDH
+	MOV	A,M
+	ANI	7
+	CPI	7
+	JNZ	SO2
+	INR	D
+	JMP	SO3
+SO2	CPI	6
+	JNZ	SO2B
+	MOV	A,E
+	ADI	5
+	MOV	E,A
+	JMP	SO3
+SO2B	CPI	2
+	JZ	SO2C
+	CPI	5
+	JNZ	SO3
+SO2C	MOV	A,E
+	ADI	3
+	MOV	E,A
+SO3	INR	C
+	DCR	B
+	JNZ	SO1
+	MOV	A,D
+	ORA	A
+	MVI	A,1
+	RZ
+	MOV	A,E
+	CPI	4
+	MVI	A,1
+	RC
+	XRA	A
+	RET
+SETEND	MVI	C,0
+	CALL	SIDEOK
+	STA	MTMP
+	MVI	C,16
+	CALL	SIDEOK
+	LXI	H,MTMP
+	ANA	M
+	MVI	A,08H
+	JZ	SE1
+	MVI	A,80H
+SE1	STA	ENDG
+	RET
+;
+;*** SEARCH (2026, completes 1979 H047D): negamax
+; alpha-beta. In: ALPHA, BETA, DEPTH, PLY. Out: HL.
+; The node's state lives in fixed cells and is pushed
+; on the stack around each child (8080 style).
+; DEPTH 0 = quiescence: stand pat, then captures.
+SEARCH	CALL	NODEC
+	LDA	ABORT
+	ORA	A
+	JNZ	SRRET
+	LDA	PLY
+	CPI	MAXPLY
+	JNC	EVAL
+	LHLD	MVPUT
+	LXI	D,-MVLIM
+	DAD	D
+	JC	EVAL
+	LDA	DEPTH
+	ORA	A
+	JZ	QS
+	CALL	CHKME
+	STA	INCHK
+	ORA	A
+	JZ	SR1
+	LXI	H,DEPTH		;check extension
+	INR	M
+SR1	XRA	A		;futility (2026): one ply from
+	STA	FUTON		;the leaves, quiet moves cannot
+	LDA	DEPTH		;lift a score far below alpha
+	CPI	1
+	JNZ	SR1B
+	LDA	INCHK
+	ORA	A
+	JNZ	SR1B
+	CALL	EVAL
+	LXI	D,150		;margin: 1.5 pawns
+	DAD	D
+	SHLD	FUTV
+	MVI	A,1
+	STA	FUTON
+SR1B	CALL	SETKIL
+	XRA	A
+	STA	CAPONL
+	JMP	SRGEN
+QS	CALL	EVAL		;stand pat
+	XCHG
+	LHLD	BETA
+	MOV	A,E
+	SUB	L
+	MOV	A,D
+	SBB	H
+	JC	QS1
+	RET
+QS1	LHLD	ALPHA
+	MOV	A,L
+	SUB	E
+	MOV	A,H
+	SBB	D
+	JNC	QS2
+	XCHG
+	SHLD	ALPHA
+QS2	CALL	CHKME		;(only when not cut off)
+	STA	INCHK
+	CALL	NOKILL
+	MVI	A,1
+	STA	CAPONL
+SRGEN	LHLD	MVPUT
+	SHLD	MVCUR
+	CALL	GEN
+	LHLD	MVPUT
+	SHLD	MVHI
+	XRA	A
+	STA	LEGAL
+SRLOOP	CALL	PICK
+	JZ	SREND
+	LDA	DEPTH
+	CPI	1
+	JNZ	SRMK
+	LDA	FUTON
+	ORA	A
+	JZ	SRMK
+	LDA	LEGAL
+	ORA	A
+	JZ	SRMK
+	LHLD	MVCUR
+	INX	H
+	INX	H
+	MOV	A,M
+	INX	H
+	MOV	B,M
+	ANI	87H
+	JNZ	SRMK
+	MOV	A,B
+	CPI	40H
+	JNC	SRMK
+	LHLD	ALPHA
+	XCHG
+	LHLD	FUTV
+	MOV	A,E
+	SUB	L
+	MOV	A,D
+	SBB	H
+	JNC	SRNEXT		;pruned
+SRMK	LHLD	MVCUR
+	CALL	MAKE
+	CALL	ILLEG
+	JNZ	SRSKIP
+	LXI	H,LEGAL
+	INR	M
+	LHLD	ALPHA
+	PUSH	H
+	LHLD	BETA
+	PUSH	H
+	LHLD	DEPTH
+	PUSH	H
+	LHLD	INCHK
+	PUSH	H
+	LHLD	MVCUR
+	PUSH	H
+	LHLD	MVHI
+	PUSH	H
+	LHLD	ALPHA
+	CALL	NEGHL
+	XCHG
+	LHLD	BETA
+	CALL	NEGHL
+	SHLD	ALPHA
+	XCHG
+	SHLD	BETA
+	LXI	H,DEPTH
+	MOV	A,M
+	ORA	A
+	JZ	SR2
+	DCR	M
+SR2	LXI	H,PLY
+	INR	M
+	CALL	SEARCH
+	CALL	NEGHL
+	XCHG
+	POP	H
+	SHLD	MVHI
+	SHLD	MVPUT
+	POP	H
+	SHLD	MVCUR
+	POP	H
+	SHLD	INCHK
+	POP	H
+	SHLD	DEPTH
+	POP	H
+	SHLD	BETA
+	POP	H
+	SHLD	ALPHA
+	PUSH	D
+	CALL	UNMAKE
+	POP	D
+	LDA	ABORT
+	ORA	A
+	JNZ	SRRET
+	LHLD	ALPHA
+	MOV	A,L
+	SUB	E
+	MOV	A,H
+	SBB	D
+	JNC	SRNEXT
+	LHLD	BETA
+	MOV	A,E
+	SUB	L
+	MOV	A,D
+	SBB	H
+	JNC	SRCUT
+	XCHG
+	SHLD	ALPHA
+	JMP	SRNEXT
+SRCUT	CALL	KILUPD		;beta cut-off
+	LHLD	BETA
+	RET
+SRSKIP	CALL	UNMAKE
+SRNEXT	CALL	NEXTMV
+	JMP	SRLOOP
+SREND	LDA	DEPTH
+	ORA	A
+	JZ	SRRET
+	LDA	LEGAL
+	ORA	A
+	JNZ	SRRET
+	LDA	INCHK
+	ANI	1
+	LXI	H,8000H		;stalemate: draw
+	RZ
+	LDA	PLY		;mated: shorter is worse
+	MOV	E,A
+	MVI	D,0
+	LXI	H,MATEL
+	DAD	D
+	RET
+SRRET	LHLD	ALPHA
+	RET
+;
+; PICK: best-scored move left to MVCUR (selection);
+; once only 0-scored moves are left, INCHK+80H stops
+; the scanning. Z if no move is left.
+PICK	CALL	ATEND
+	RZ
+	LDA	INCHK
+	ORA	A
+	JM	PKNZ
+	SHLD	PKBEST
+	INX	H
+	INX	H
+	INX	H
+	MOV	B,M
+	INX	H
+PK2	MOV	A,L
+	CMP	E
+	JNZ	PK3
+	MOV	A,H
+	CMP	D
+	JZ	PK5
+PK3	INX	H
+	INX	H
+	INX	H
+	MOV	A,M
+	CMP	B
+	JC	PK4
+	JZ	PK4
+	MOV	B,A
+	DCX	H
+	DCX	H
+	DCX	H
+	SHLD	PKBEST
+	INX	H
+	INX	H
+	INX	H
+PK4	INX	H
+	JMP	PK2
+PK5	MOV	A,B
+	ORA	A
+	JNZ	PK6
+	LDA	INCHK
+	ORI	80H
+	STA	INCHK
+PK6	LHLD	PKBEST
+	XCHG
+	LHLD	MVCUR
+	MOV	A,L
+	CMP	E
+	JNZ	PK7
+	MOV	A,H
+	CMP	D
+	JZ	PKNZ
+PK7	MVI	C,4
+PK8	LDAX	D
+	MOV	B,M
+	MOV	M,A
+	MOV	A,B
+	STAX	D
+	INX	H
+	INX	D
+	DCR	C
+	JNZ	PK8
+PKNZ	MVI	A,1
+	ORA	A
+	RET
+; killer moves: two quiet moves per ply that caused
+; a cut-off, tried right after the captures
+SETKIL	CALL	KILPTR
+	MOV	E,M
+	INX	H
+	MOV	D,M
+	INX	H
+	XCHG
+	SHLD	KIL1
+	XCHG
+	MOV	E,M
+	INX	H
+	MOV	D,M
+	XCHG
+	SHLD	KIL2
+	RET
+KILPTR	LDA	PLY
+	ADD	A
+	ADD	A
+	MOV	E,A
+	MVI	D,0
+	LXI	H,KILLS
+	DAD	D
+	RET
+KILUPD	LDA	MCAP
+	ORA	A
+	RNZ
+	LDA	MFLAG
+	ANI	87H
+	RNZ
+	CALL	KILPTR
+	LDA	MFROM
+	CMP	M
+	JNZ	KU1
+	INX	H
+	LDA	MTO
+	CMP	M
+	RZ
+	DCX	H
+KU1	MOV	E,M
+	INX	H
+	MOV	D,M
+	INX	H
+	MOV	M,E
+	INX	H
+	MOV	M,D
+	DCX	H
+	DCX	H
+	DCX	H
+	LDA	MFROM
+	MOV	M,A
+	INX	H
+	LDA	MTO
+	MOV	M,A
+	RET
+; NODEC: count a node; every 64 nodes check the clock
+NODEC	LXI	H,NODES
+	INR	M
+	MOV	A,M
+	JNZ	NC0
+	INX	H
+	INR	M
+	JNZ	NC1
+	INX	H
+	INR	M
+	JNZ	NC1
+	INX	H
+	INR	M
+	JMP	NC1
+NC0	ANI	3FH
+	RNZ
+NC1	CALL	ELAPS
+	XCHG
+	LHLD	TLIMIT
+	MOV	A,E
+	SUB	L
+	MOV	A,D
+	SBB	H
+	RC
+	MVI	A,1
+	STA	ABORT
+	RET
+; ELAPS: HL = ticks (1/60 s) since TSTART
+ELAPS	DI
+	LHLD	TIMER
+	EI
+	XCHG
+	LHLD	TSTART
+	MOV	A,E
+	SUB	L
+	MOV	L,A
+	MOV	A,D
+	SBB	H
+	MOV	H,A
+	RET
+;
+;*** THINK (2026, completes 1979 GO H047D) ***
+; legal root moves, opening book, then iterative
+; deepening: depth 1, 2, 3 ... until the time for
+; the move (S/B/N) runs out; each iteration starts
+; with the best move of the one before.
+THINK	LXI	H,0
+	SHLD	NODES
+	SHLD	NODES+2
+	XRA	A
+	STA	ABORT
+	STA	RKIND
+	STA	RDEP
+	STA	RLAST
+	DI
+	LHLD	TIMER
+	EI
+	SHLD	TSTART
+	LHLD	MODE
+	SHLD	TLIMIT
+	CALL	SETEND
+	LXI	H,KILLS
+	MVI	B,0
+TK0	MVI	M,0FFH
+	INX	H
+	DCR	B
+	JNZ	TK0
+	CALL	GENLEG
+	LHLD	MVHI
+	SHLD	RMHI
+	LXI	H,MVSTK
+	SHLD	RMLO
+	CALL	RSORT
+	LXI	H,MVSTK
+	CALL	SETBST
+	LXI	H,MVSTK+4
+	XCHG
+	LHLD	RMHI
+	MOV	A,L
+	CMP	E
+	JNZ	TK1
+	MOV	A,H
+	CMP	D
+	JNZ	TK1
+	MVI	A,2		;only one move
+	STA	RKIND
+	RET
+TK1	CALL	BOOK
+	RNZ
+	MVI	A,1
+	STA	CDEP
+ID1	LXI	H,LOWB
+	SHLD	RALPHA
+	LHLD	RMLO
+	SHLD	RIDX
+	SHLD	RBI
+ID2	LHLD	RIDX
+	CALL	MAKE
+	LXI	H,LOWB
+	SHLD	ALPHA
+	LHLD	RALPHA
+	CALL	NEGHL
+	SHLD	BETA
+	LDA	CDEP
+	DCR	A
+	STA	DEPTH
+	MVI	A,1
+	STA	PLY
+	LHLD	RMHI
+	SHLD	MVPUT
+	CALL	SEARCH
+	CALL	NEGHL
+	PUSH	H
+	CALL	UNMAKE
+	POP	D
+	LDA	ABORT
+	ORA	A
+	JNZ	IDAB
+	LHLD	RALPHA
+	MOV	A,L
+	SUB	E
+	MOV	A,H
+	SBB	D
+	JNC	ID3
+	XCHG
+	SHLD	RALPHA
+	LHLD	RIDX
+	SHLD	RBI
+ID3	LHLD	RIDX
+	LXI	D,4
+	DAD	D
+	SHLD	RIDX
+	XCHG
+	LHLD	RMHI
+	MOV	A,L
+	CMP	E
+	JNZ	ID2
+	MOV	A,H
+	CMP	D
+	JNZ	ID2
+	CALL	RFRONT		;best first next time
+	LHLD	RMLO
+	CALL	SETBST
+	LHLD	RALPHA
+	SHLD	RSC
+	LDA	CDEP
+	STA	RDEP
+	LHLD	RSC		;a mate found: stop
+	LXI	D,9770H
+	MOV	A,L
+	SUB	E
+	MOV	A,H
+	SBB	D
+	RNC
+	LXI	D,6891H
+	MOV	A,L
+	SUB	E
+	MOV	A,H
+	SBB	D
+	RC
+	CALL	ELAPS		;half the time used: stop
+	DAD	H
+	XCHG
+	LHLD	TLIMIT
+	MOV	A,E
+	SUB	L
+	MOV	A,D
+	SBB	H
+	RNC
+	LDA	CDEP
+	CPI	30
+	RNC
+	INR	A
+	STA	CDEP
+	JMP	ID1
+IDAB	LHLD	RBI		;time out in an iteration
+	XCHG
+	LHLD	RMLO
+	MOV	A,L
+	CMP	E
+	JNZ	IDAB1
+	MOV	A,H
+	CMP	D
+	RZ
+IDAB1	XCHG
+	CALL	SETBST
+	LHLD	RALPHA
+	SHLD	RSC
+	MVI	A,1
+	STA	RLAST
+	RET
+SETBST	LXI	D,RBEST
+	MVI	C,3
+	JMP	COPYC
+RSORT	LHLD	RMLO
+	SHLD	MVCUR
+	LHLD	RMHI
+	SHLD	MVHI
+	XRA	A
+	STA	INCHK
+RS1	CALL	PICK
+	RZ
+	CALL	NEXTMV
+	JMP	RS1
+; RFRONT: move entry RBI to RMLO, the others down
+RFRONT	LHLD	RBI
+	MOV	E,M
+	INX	H
+	MOV	D,M
+	INX	H
+	MOV	C,M
+	INX	H
+	MOV	B,M
+	PUSH	B
+	PUSH	D
+	LHLD	RMLO
+	XCHG
+	LHLD	RBI
+	MOV	A,L
+	SUB	E
+	MOV	C,A
+	MOV	A,H
+	SBB	D
+	MOV	B,A
+	LHLD	RBI
+	DCX	H
+	MOV	D,H
+	MOV	E,L
+	INX	D
+	INX	D
+	INX	D
+	INX	D
+RF1	MOV	A,B
+	ORA	C
+	JZ	RF2
+	MOV	A,M
+	STAX	D
+	DCX	H
+	DCX	D
+	DCX	B
+	JMP	RF1
+RF2	LHLD	RMLO
+	POP	D
+	MOV	M,E
+	INX	H
+	MOV	M,D
+	INX	H
+	POP	B
+	MOV	M,C
+	INX	H
+	MOV	M,B
+	RET
+;
+;*** BOOK (2026): lines from the start position; all
+; lines whose first moves are the game's moves offer
+; their next move; one is picked by the clock.
+BOOK	LDA	BOOKOK
+	ORA	A
+	RZ
+	LHLD	NPLY
+	MOV	A,H
+	ORA	A
+	JNZ	BKNO
+	MOV	A,L
+	CPI	16
+	JNC	BKNO
+	STA	TMPW
+	XRA	A
+	STA	NCAND
+	LXI	H,BOOKT
+BK1	MOV	A,M
+	CPI	0FEH
+	JZ	BK5
+	PUSH	H
+	LXI	D,GAME
+	LDA	TMPW
+	MOV	C,A
+BK2	MOV	A,C
+	ORA	A
+	JZ	BK3
+	MOV	A,M
+	CPI	0FFH
+	JZ	BKSKIP
+	LDAX	D
+	CMP	M
+	JNZ	BKSKIP
+	INX	H
+	INX	D
+	LDAX	D
+	CMP	M
+	JNZ	BKSKIP
+	INX	H
+	INX	D
+	INX	D
+	DCR	C
+	JMP	BK2
+BK3	MOV	A,M
+	CPI	0FFH
+	JZ	BKSKIP
+	XCHG
+	LDA	NCAND
+	CPI	16
+	JNC	BKSKIP
+	MOV	L,A
+	INR	A
+	STA	NCAND
+	MVI	H,0
+	DAD	H
+	LXI	B,CAND
+	DAD	B
+	MOV	M,E
+	INX	H
+	MOV	M,D
+BKSKIP	POP	H
+BK4	MOV	A,M
+	INX	H
+	CPI	0FFH
+	JNZ	BK4
+	JMP	BK1
+BK5	LDA	NCAND
+	ORA	A
+	JZ	BKNO
+	MOV	B,A
+	LDA	TIMER
+BK6	CMP	B
+	JC	BK7
+	SUB	B
+	JMP	BK6
+BK7	MOV	L,A
+	MVI	H,0
+	DAD	H
+	LXI	D,CAND
+	DAD	D
+	MOV	E,M
+	INX	H
+	MOV	D,M
+	LHLD	RMLO
+BK8	PUSH	D
+	XCHG
+	LHLD	RMHI
+	MOV	A,L
+	CMP	E
+	JNZ	BK8A
+	MOV	A,H
+	CMP	D
+	JZ	BKNOP
+BK8A	XCHG
+	POP	D
+	LDAX	D
+	CMP	M
+	JNZ	BK9
+	INX	D
+	INX	H
+	LDAX	D
+	CMP	M
+	DCX	D
+	DCX	H
+	JNZ	BK9
+	CALL	SETBST
+	MVI	A,1
+	STA	RKIND
+	ORA	A
+	RET
+BK9	INX	H
+	INX	H
+	INX	H
+	INX	H
+	JMP	BK8
+BKNOP	POP	D
+BKNO	XRA	A
+	RET
+;
+;*** SHOWMV: MC : 64-44 (e2-e4) and the search ***
+SHOWMV	LXI	H,TXMC
+	CALL	STRG
+	LDA	RBEST+2
+	ANI	40H
+	JZ	SM1
+	LXI	H,TXOO
+	LDA	RBEST+1
+	ANI	0FH
+	CPI	6
+	JZ	SM0
+	LXI	H,TXOOO
+SM0	CALL	STRG
+	JMP	SM2
+SM1	LDA	RBEST
+	CALL	PRMC
+	MVI	B,'-'
+	CALL	WH1
+	LDA	RBEST+1
+	CALL	PRMC
+SM2	MVI	B,' '
+	CALL	WH1
+	MVI	B,'('
+	CALL	WH1
+	LDA	RBEST
+	CALL	PRALG
+	MVI	B,'-'
+	CALL	WH1
+	LDA	RBEST+1
+	CALL	PRALG
+	LDA	RBEST+2
+	ANI	7
+	JZ	SM3
+	MOV	C,A
+	MVI	B,'='
+	CALL	WH1
+	MOV	A,C
+	LXI	H,PLET
+	ADD	L
+	MOV	L,A
+	MOV	B,M
+	CALL	WH1
+SM3	MVI	B,')'
+	CALL	WH1
+	CALL	CROUT
+	LDA	RKIND
+	LXI	H,TXBOOK
+	CPI	1
+	JZ	H01DA
+	LXI	H,TXONLY
+	CPI	2
+	JZ	H01DA
+	LXI	H,TXDEP
+	CALL	STRG
+	LDA	RDEP
+	MOV	L,A
+	MVI	H,0
+	CALL	PRDEC
+	LDA	RLAST
+	ORA	A
+	LXI	H,TXPART
+	CNZ	STRG
+	LXI	H,TXNOD
+	CALL	STRG
+	LXI	H,NODES
+	CALL	PRD32
+	MVI	B,','
+	CALL	WH1
+	MVI	B,' '
+	CALL	WH1
+	LHLD	RTIME
+	CALL	PRTIM
+	LXI	H,TXSEC
+	CALL	STRG
+	CALL	PRSCR
+	JMP	CROUT
+PRMC	LXI	H,XMASK
+	XRA	M
+	MOV	C,A
+	RRC
+	RRC
+	RRC
+	RRC
+	ANI	7
+	ADI	'0'
+	MOV	B,A
+	CALL	WH1
+	MOV	A,C
+	ANI	7
+	ADI	'0'
+	MOV	B,A
+	JMP	WH1
+PRALG	MOV	C,A
+	ANI	7
+	ADI	'a'
+	MOV	B,A
+	CALL	WH1
+	MOV	A,C
+	RRC
+	RRC
+	RRC
+	RRC
+	ANI	7
+	ADI	'1'
+	MOV	B,A
+	JMP	WH1
+; PRSCR: the score in pawns from the mover's view
+PRSCR	LHLD	RSC
+	LXI	D,8000H
+	MOV	A,L
+	SUB	E
+	MOV	L,A
+	MOV	A,H
+	SBB	D
+	MOV	H,A
+	ORA	A
+	MVI	B,'+'
+	JP	PS1
+	CALL	NEGHL
+	MVI	B,'-'
+PS1	CALL	WH1
+	PUSH	H
+	LXI	D,-6000
+	DAD	D
+	POP	H
+	JNC	PS2
+	LXI	H,TXMATE
+	JMP	STRG
+PS2	LXI	D,100
+	CALL	DIV16
+	PUSH	D
+	CALL	PRDEC
+	MVI	B,'.'
+	CALL	WH1
+	POP	H
+	MOV	A,L
+	CPI	10
+	JNC	PRDEC
+	MVI	B,'0'
+	CALL	WH1
+; PRDEC: HL in decimal
+PRDEC	LXI	D,10
+	CALL	DIV16
+	PUSH	D
+	MOV	A,H
+	ORA	L
+	CNZ	PRDEC
+	POP	D
+	MOV	A,E
+	ADI	'0'
+	MOV	B,A
+	JMP	WH1
+; PRTIM: HL ticks as seconds with one decimal
+PRTIM	LXI	D,60
+	CALL	DIV16
+	PUSH	D
+	CALL	PRDEC
+	MVI	B,'.'
+	CALL	WH1
+	POP	H
+	LXI	D,6
+	CALL	DIV16
+	JMP	PRDEC
+; DIV16: HL/DE: HL quotient, DE remainder
+DIV16	MOV	B,D
+	MOV	C,E
+	LXI	D,0
+	MVI	A,16
+DV1	PUSH	PSW
+	DAD	H
+	MOV	A,E
+	RAL
+	MOV	E,A
+	MOV	A,D
+	RAL
+	MOV	D,A
+	MOV	A,E
+	SUB	C
+	MOV	A,D
+	SBB	B
+	JC	DV2
+	MOV	A,E
+	SUB	C
+	MOV	E,A
+	MOV	A,D
+	SBB	B
+	MOV	D,A
+	INX	H
+DV2	POP	PSW
+	DCR	A
+	JNZ	DV1
+	RET
+; PRD32: the 4-byte number at HL in decimal
+PRD32	LXI	D,CAND
+	MVI	C,4
+	CALL	COPYC
+	MVI	A,0FFH
+	PUSH	PSW
+PR1	LXI	H,CAND+3
+	MVI	C,4
+	LXI	D,0
+PR2	PUSH	H
+	MOV	A,M
+	MOV	H,E
+	MOV	L,A
+	LXI	D,10
+	PUSH	B
+	CALL	DIV16
+	POP	B
+	MOV	A,L
+	POP	H
+	MOV	M,A
+	DCX	H
+	DCR	C
+	JNZ	PR2
+	MOV	A,E
+	ADI	'0'
+	PUSH	PSW
+	LXI	H,CAND
+	MOV	A,M
+	INX	H
+	ORA	M
+	INX	H
+	ORA	M
+	INX	H
+	ORA	M
+	JNZ	PR1
+PR3	POP	PSW
+	CPI	0FFH
+	RZ
+	MOV	B,A
+	CALL	WH1
+	JMP	PR3
+;
+;*** P n: perft (2026), counts the leaf positions
+; of the legal move tree n plies deep (a test of
+; the move generator, as in modern engines)
+PERFC	LDA	INBUF+2
+	SUI	'1'
+	CPI	9
+	JNC	H012C
+	INR	A
+	STA	DEPTH
+	LXI	H,0
+	SHLD	PCNT
+	SHLD	PCNT+2
+	DI
+	LHLD	TIMER
+	EI
+	SHLD	TSTART
+	LXI	H,MVSTK
+	SHLD	MVPUT
+	CALL	NOKILL
+	CALL	PERFT
+	LXI	H,PCNT
+	CALL	PRD32
+	LXI	H,TXNODES
+	CALL	STRG
+	CALL	ELAPS
+	CALL	PRTIM
+	LXI	H,TXS
+	CALL	H01DA
+	JMP	H0075
+PERFT	CALL	CHKME
+	STA	INCHK
+	XRA	A
+	STA	CAPONL
+	LHLD	MVPUT
+	SHLD	MVCUR
+	CALL	GEN
+	LHLD	MVPUT
+	SHLD	MVHI
+PF1	CALL	ATEND
+	RZ
+	CALL	MAKE
+	CALL	ILLEG
+	JNZ	PF3
+	LDA	DEPTH
+	CPI	1
+	JNZ	PF2
+	LXI	H,PCNT
+	INR	M
+	JNZ	PF3
+	INX	H
+	INR	M
+	JNZ	PF3
+	INX	H
+	INR	M
+	JNZ	PF3
+	INX	H
+	INR	M
+	JMP	PF3
+PF2	LHLD	DEPTH
+	PUSH	H
+	LHLD	INCHK
+	PUSH	H
+	LHLD	MVCUR
+	PUSH	H
+	LHLD	MVHI
+	PUSH	H
+	LXI	H,DEPTH
+	DCR	M
+	CALL	PERFT
+	POP	H
+	SHLD	MVHI
+	SHLD	MVPUT
+	POP	H
+	SHLD	MVCUR
+	POP	H
+	SHLD	INCHK
+	POP	H
+	SHLD	DEPTH
+PF3	CALL	UNMAKE
+	CALL	NEXTMV
+	JMP	PF1
+;
+;*** F fen: set up a position (2026) ***
+FENCMD	LXI	H,INBUF+1
+	CALL	SKIPSP
+	PUSH	H
+	CALL	CLRPOS
+	MVI	A,1
+	STA	PFROM
+	MVI	A,17
+	STA	PTO
+	MVI	D,70H
+	POP	H
+FN1	MOV	A,M
+	INX	H
+	CPI	' '
+	JZ	FN5
+	CPI	0DH
+	JZ	FNBAD
+	CPI	'/'
+	JNZ	FN2
+	MOV	A,D
+	ANI	0F0H
+	SUI	10H
+	MOV	D,A
+	JMP	FN1
+FN2	CPI	'1'
+	JC	FNBAD
+	CPI	'9'
+	JNC	FN3
+	SUI	'0'
+	ADD	D
+	MOV	D,A
+	JMP	FN1
+FN3	PUSH	H
+	CALL	FENPC
+	JNZ	FNBADP
+	MOV	A,D
+	ANI	88H
+	JNZ	FNBADP
+	MOV	A,B
+	ANI	7
+	CPI	3
+	JNZ	FN4
+	MOV	A,B
+	ANI	8
+	ADD	A
+	MOV	C,A
+	JMP	FN4B
+FN4	MOV	A,B
+	ANI	8
+	LXI	H,PFROM
+	JZ	FN4A
+	LXI	H,PTO
+FN4A	MOV	C,M
+	INR	M
+	MOV	A,C
+	ANI	0FH
+	JZ	FNBADP
+FN4B	MOV	E,D
+	CALL	PUTPC
+	INR	D
+	POP	H
+	JMP	FN1
+FN5	CALL	SKIPSP
+	MOV	A,M
+	ORI	20H
+	MVI	B,0
+	CPI	'w'
+	JZ	FN6
+	MVI	B,8
+	CPI	'b'
+	JNZ	FNBAD
+FN6	MOV	A,B
+	STA	STM
+	INX	H
+	CALL	SKIPSP
+	MVI	C,0
+FN7	MOV	A,M
+	INX	H
+	CPI	'K'
+	MVI	B,1
+	JZ	FN8
+	CPI	'Q'
+	MVI	B,2
+	JZ	FN8
+	CPI	'k'
+	MVI	B,4
+	JZ	FN8
+	CPI	'q'
+	MVI	B,8
+	JZ	FN8
+	CPI	'-'
+	JZ	FN7
+	DCX	H
+	JMP	FN9
+FN8	MOV	A,C
+	ORA	B
+	MOV	C,A
+	JMP	FN7
+FN9	MOV	A,C
+	STA	CASTL
+	CALL	SKIPSP
+	MOV	A,M
+	CPI	'a'
+	JC	FN10
+	CPI	'i'
+	JNC	FN10
+	CALL	ALGSQL
+	STA	EPSQ
+FN10	LDA	PLIST
+	CPI	0CCH
+	JZ	FNBAD
+	LDA	PLIST+16
+	CPI	0CCH
+	JZ	FNBAD
+	CALL	FIXCR
+	XRA	A
+	STA	HMC
+	STA	BOOKOK
+	CALL	NEWGM
+	JMP	H0072
+FNBADP	POP	H
+FNBAD	CALL	NEWPOS
+	JMP	H012C
+FENPC	MVI	C,0
+	CPI	'a'
+	JC	FP1
+	SUI	20H
+	MVI	C,8
+FP1	MVI	B,1
+	CPI	'P'
+	JZ	FP2
+	MVI	B,2
+	CPI	'N'
+	JZ	FP2
+	MVI	B,3
+	CPI	'K'
+	JZ	FP2
+	MVI	B,5
+	CPI	'B'
+	JZ	FP2
+	MVI	B,6
+	CPI	'R'
+	JZ	FP2
+	MVI	B,7
+	CPI	'Q'
+	RNZ
+FP2	MOV	A,B
+	ORA	C
+	MOV	B,A
+	XRA	A
+	RET
+; FIXCR: no castling right without king and rook
+FIXCR	LXI	D,CRCHK
+FX1	LDAX	D
+	ORA	A
+	RZ
+	MOV	C,A
+	INX	D
+	LDAX	D
+	MOV	L,A
+	MVI	H,BRDH
+	INX	D
+	LDAX	D
+	INX	D
+	CMP	M
+	JZ	FX1
+	MOV	A,C
+	CMA
+	LXI	H,CASTL
+	ANA	M
+	MOV	M,A
+	JMP	FX1
+HELP	LXI	H,TXHELP
+HL1	MOV	A,M
+	ORA	A
+	JZ	H0075
+	CALL	H01DA
+	INX	H
+	JMP	HL1
+;
+CRCHK	DB	1,H1,6,1,E1,3,2,A1,6,2,E1,3
+	DB	4,H8,0EH,4,E8,0BH,8,A8,0EH,8,E8,0BH,0
+TXOO	DB	'O-O',13
+TXOOO	DB	'O-O-O',13
+;
+;*** opening book (2026): main lines, from-to pairs,
+; 0FFH ends a line, 0FEH the book
+BOOKT	DB	E2,E4,E7,E5,G1,F3,B8,C6,F1,B5,A7,A6
+	DB	B5,A4,G8,F6,E1,G1,F8,E7,0FFH
+	DB	E2,E4,E7,E5,G1,F3,B8,C6,F1,C4,F8,C5
+	DB	C2,C3,G8,F6,D2,D4,E5,D4,0FFH
+	DB	E2,E4,E7,E5,G1,F3,B8,C6,D2,D4,E5,D4
+	DB	F3,D4,G8,F6,0FFH
+	DB	E2,E4,E7,E5,G1,F3,G8,F6,F3,E5,D7,D6
+	DB	E5,F3,F6,E4,0FFH
+	DB	E2,E4,C7,C5,G1,F3,D7,D6,D2,D4,C5,D4
+	DB	F3,D4,G8,F6,B1,C3,A7,A6,0FFH
+	DB	E2,E4,C7,C5,G1,F3,B8,C6,D2,D4,C5,D4
+	DB	F3,D4,G8,F6,B1,C3,E7,E5,0FFH
+	DB	E2,E4,C7,C5,G1,F3,E7,E6,D2,D4,C5,D4
+	DB	F3,D4,G8,F6,0FFH
+	DB	E2,E4,E7,E6,D2,D4,D7,D5,B1,C3,G8,F6
+	DB	C1,G5,F8,E7,0FFH
+	DB	E2,E4,C7,C6,D2,D4,D7,D5,B1,C3,D5,E4
+	DB	C3,E4,C8,F5,0FFH
+	DB	E2,E4,D7,D5,E4,D5,D8,D5,B1,C3,D5,A5,0FFH
+	DB	E2,E4,G8,F6,E4,E5,F6,D5,D2,D4,D7,D6,0FFH
+	DB	E2,E4,D7,D6,D2,D4,G8,F6,B1,C3,G7,G6,0FFH
+	DB	D2,D4,D7,D5,C2,C4,E7,E6,B1,C3,G8,F6
+	DB	C1,G5,F8,E7,0FFH
+	DB	D2,D4,D7,D5,C2,C4,C7,C6,G1,F3,G8,F6
+	DB	B1,C3,D5,C4,0FFH
+	DB	D2,D4,G8,F6,C2,C4,E7,E6,B1,C3,F8,B4
+	DB	E2,E3,E8,G8,0FFH
+	DB	D2,D4,G8,F6,C2,C4,G7,G6,B1,C3,F8,G7
+	DB	E2,E4,D7,D6,G1,F3,E8,G8,0FFH
+	DB	D2,D4,G8,F6,C2,C4,E7,E6,G1,F3,B7,B6,0FFH
+	DB	D2,D4,D7,D5,G1,F3,G8,F6,C2,C4,E7,E6
+	DB	B1,C3,F8,E7,0FFH
+	DB	C2,C4,E7,E5,B1,C3,G8,F6,G1,F3,B8,C6,0FFH
+	DB	G1,F3,D7,D5,D2,D4,G8,F6,C2,C4,E7,E6,0FFH
+	DB	0FEH
+PEND	DS	0
+	END

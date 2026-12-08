@@ -1,0 +1,11 @@
+[Event "CHESS8080-2026 v CHESS8080"]
+[Site "Poly-88 8080 code at 1.8432 MHz (host harness)"]
+[Date "2026.12.01"]
+[Round "1"]
+[White "CHESS8080-2026"]
+[Black "CHESS8080"]
+[Result "1-0"]
+[TimeControl "CHESS8080-2026 mode N (45 s), CHESS8080 mode N"]
+[Termination "checkmate"]
+
+1. d4 { 0.2 s (opening book) } 1... Nc6 { 48.4 s } 2. Nc3 { 45.6 s depth 3, nodes 5312, 45.2 s, score +0.40 } 2... e6 { 55.0 s } 3. Nf3 { 45.5 s depth 3, nodes 5312, 45.0 s, score +0.60 } 3... Qf6 { 89.8 s } 4. Bg5 { 45.8 s depth 3, nodes 4928, 45.3 s, score +1.15 } 4... Qf5 { 122.4 s } 5. e4 { 28.7 s depth 3, nodes 2919, 28.2 s, score +1.30 } 5... Qa5 { 155.7 s } 6. Bc4 { 46.0 s depth 2+, nodes 4992, 45.4 s, score +1.20 } 6... Bd6 { 159.8 s } 7. e5 { 28.3 s depth 2, nodes 3073, 27.7 s, score +1.30 } 7... Bf8 { 153.9 s } 8. d5 { 46.1 s depth 2, nodes 4736, 45.6 s, score +1.35 } 8... exd5 { 143.2 s } 9. Qxd5 { 26.0 s depth 3, nodes 2496, 25.4 s, score +1.40 } 9... Qb6 { 182.6 s } 10. Qxf7# { 3.8 s depth 2, nodes 420, 3.2 s, score +mate } 1-0

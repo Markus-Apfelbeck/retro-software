@@ -1,0 +1,10 @@
+# CSTERM, the project's MSX terminal program, and its build tools. A workspace of its own: it
+# builds as it stands (README.md). No external crates.
+[workspace]
+resolver = "2"
+members = ["asm", "build"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+version = "0.1.0"

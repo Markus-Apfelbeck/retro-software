@@ -1,0 +1,3 @@
+# the image and its listing are part of the package (README.md)
+!build/8008basic.bin
+!build/8008basic.lst

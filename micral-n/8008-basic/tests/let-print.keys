@@ -1,0 +1,1 @@
+10 {LET} A {EQ} 6\n20 {PRINT} A, A*2+1\n{RUN}

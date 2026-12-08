@@ -1,0 +1,62 @@
+; THE ALTAIR'S CHRISTMAS CARD: a tree in overstruck characters, the greeting in big letters, the bell.
+; New software of 2026 by the calculator and computer museum project; MIT licence. 8080 machine code,
+; assembled by ASM80 1.11.14 (altair/altair-programs/build.ts). Loaded at 0100h by the Teletype tape
+; bootstrap (boot.a80); halts when the card is done. tree.inc is written by picture/picture.py from
+; picture/tree.py's drawing; font.inc by picture/font.py.
+
+        .ORG 0100h
+start:  LXI SP,4000h
+        CALL check
+        CALL flush
+        CALL crlf
+        CALL crlf
+        LXI H,picture
+        LXI D,INKS
+        CALL pic
+        CALL crlf
+        LXI H,merry
+        MVI B,1
+        MVI C,21
+        CALL big
+        CALL crlf
+        LXI H,xmas
+        MVI B,1
+        MVI C,9
+        CALL big
+        CALL crlf
+        LXI H,line1
+        CALL print
+        LXI H,year
+        CALL print
+        CALL crlf
+        CALL crlf
+        LXI H,line2
+        CALL print
+        CALL crlf
+        CALL crlf
+        CALL crlf
+        MVI B,3                 ; the bell, three times (TOV 3.18)
+ring:   MVI A,BEL
+        CALL outc
+        XRA A
+        CALL outc
+        CALL outc
+        DCR B
+        JNZ ring
+        HLT
+
+        .include tty.inc
+        .include overstrike.inc
+        .include bigtext.inc
+
+merry:  DB "MERRY",0
+xmas:   DB "CHRISTMAS",0
+line1:  DB "             AND A HAPPY NEW YEAR - CHRISTMAS ",0
+; The year the card is sent: the one line to change for another Christmas (project choice: 2026).
+year:   DB "2026",0
+line2:  DB "       FROM THE ALTAIR 8800 AND THE CALCULATOR AND COMPUTER MUSEUM",0
+
+        .include font.inc
+        .include tree.inc
+
+theend: DB 0                    ; the check byte (the build sets it)

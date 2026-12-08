@@ -1,0 +1,36 @@
+; THE ALTAIR AT TEN CHARACTERS A SECOND: the Altair 8800's front panel printed on the Teletype in
+; overstruck characters. New software of 2026 by the calculator and computer museum project; MIT
+; licence. 8080 machine code, assembled by ASM80 1.11.14 (altair/altair-programs/build.ts).
+; Loaded at 0100h by the Teletype tape bootstrap (boot.a80); halts when the picture is done.
+; picture.inc is written by altair/altair-programs/picture.py from the project's own drawing of the
+; panel (picture/panel.py, from the project's measurements of the panel).
+
+        .ORG 0100h
+start:  LXI SP,4000h
+        CALL check
+        CALL flush
+        CALL crlf
+        LXI H,title
+        CALL print
+        CALL crlf
+        CALL crlf
+        LXI H,picture
+        LXI D,INKS
+        CALL pic
+        CALL crlf
+        LXI H,credit
+        CALL print
+        CALL crlf
+        CALL crlf
+        CALL crlf
+        HLT
+
+        .include tty.inc
+        .include overstrike.inc
+
+title:  DB "      THE ALTAIR 8800, PRINTED BY ITSELF AT TEN CHARACTERS A SECOND",0
+credit: DB "      NEW SOFTWARE OF 2026 - THE CALCULATOR AND COMPUTER MUSEUM - MIT",0
+
+        .include picture.inc
+
+theend: DB 0                    ; the check byte (the build sets it)

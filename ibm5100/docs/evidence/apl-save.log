@@ -1,0 +1,22 @@
+booted 32 KiB APL at 10.50 s
+MARK typed: 1226.84 s machine time (wall 18.6 s)
+MARK marked: 43.57 s machine time (wall 19.4 s)
+MARK saved: 80.77 s machine time (wall 20.9 s)
+----- screen at 1361.69 s
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+      ⎕WA                                                       
+11964                                                           
+      )MARK 20 1 4                                              
+MARKED 0004 0020                                                
+      )SAVE 4 CHESSAPL                                          
+SAVED 1004 CHESSAPL                                             
+                                                                
+                                                                
+

@@ -1,0 +1,53 @@
+Messiah: a Christmas suite (Commodore 64): notice on the parts of this program and their terms
+
+1. The note text of the four Handel movements
+
+   demo/src-nsceaux/ (For unto us), and, shared with the MSX2+ demo,
+   ../../shared/messiah-score/src-nsceaux/ (the Pifa, Glory to God, Rejoice greatly)
+
+   LilyPond parts of G. F. Handel, Messiah HWV 56, from the edition by
+   Nicolas Sceaux (https://github.com/nsceaux/nenuvar, commit
+   4a3ac1ba199209636d5db9e9012a9ec4f6cccc44), unchanged; each folder's
+   SHA1SUMS lists the files as taken. They are licensed under the Creative
+   Commons Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0,
+   https://creativecommons.org/licenses/by-sa/4.0/). The music data the
+   build makes from them (each movement's data part on the disk) is an
+   adaptation and is licensed CC BY-SA 4.0 as well: "after the edition by
+   Nicolas Sceaux". Handel's music itself is in the public domain. The
+   licence's text is next to the files: LICENSE.CC-BY-SA-4.0 in each
+   src-nsceaux folder.
+
+2. The chorale
+
+   bach-chorale/chorale.py and the music data made from it
+
+   J. S. Bach, St John Passion BWV 245, No. 40, transcribed for this program
+   from the Bach-Gesellschaft-Ausgabe XII/1 (1863), which is in the public
+   domain. The transcription and its music data are dedicated to the public
+   domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+3. The portrait
+
+   demo/data/portrait.asm, and the portrait in demo/data/credits.asm
+
+   A C64 hires bitmap made from a photograph, for the end credits "In
+   Memoriam Roland". It is used with the permission of its rights holders
+   and is NOT covered by the MIT licence; it may be copied only as part of
+   this program. The photograph is not part of this repository.
+
+4. The credits' lettering
+
+   The words on the credits screen (demo/data/credits.asm) are drawn with
+   the Commodore 64's own mixed-case character set. The character ROM is not
+   part of this repository; the build uses it only on request (C64_CHARGEN,
+   README) to check the screen.
+
+5. Everything else
+
+   All other files of this program (the player, the scenes, the loader, the
+   arrangements, the tools, the documents) are the project's own work,
+   licensed under the MIT licence in LICENSE; the documents in docs/ are
+   licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+No ROM or other firmware of the machine is on the disk or in this folder; the
+program runs on the C64's own ROMs, as any C64 program does.

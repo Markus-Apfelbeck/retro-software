@@ -1,0 +1,596 @@
+; TELETYPE COMPOSITIONS: generative art on the Teletype, a new composition for every setting of the
+; sense switches. New software of 2026 by the calculator and computer museum project; MIT licence.
+; 8080 machine code, assembled by ASM80 1.11.14 (altair/altair-programs/build.ts). Loaded at 0100h
+; by the Teletype tape bootstrap (boot.a80).
+;
+; In the spirit of ART 1 (Richard Williams and Katherine Nash, 1970), as Hugh Pyle describes his and
+; Sher Minn Chong's recreation (https://hughpyle.com/ASR33/): "a small vocabulary of characters and
+; a set of rules for their arrangement", the computer composing within them, intention and chance.
+; The program's own rules and vocabulary, written for the Altair:
+; - the composition's number n is the sense switches A15-A8 (IN 0FFh) when RETURN is pressed; the
+;   same switches as last time give the next number, so every run differs and every composition can
+;   be printed again from its number;
+; - n seeds a 16-bit shift register (Galois, taps B400h); everything below comes from it;
+; - a vocabulary of four characters: the ground's from four light ones, the figures' from a pool
+;   of sixteen;
+; - a ground: none, rules, a diagonal hatch or a scatter, in the first character;
+; - three to six figures, each in one of the other three characters: a disc, a ring, a band or a
+;   diamond, with its place and size;
+; - where figures overlap their characters are struck on the same spot (up to three strikes: the
+;   carriage returns without a line feed, technique after Hugh Pyle, as in overstrike.inc).
+; Distances are taken with the Teletype's cell in mind (1/6 in high, 1/10 in wide: TOV 3.15-3.16): a
+; row counts as 1.625 columns, so a disc prints round.
+
+WID     EQU 56                  ; columns
+HGT     EQU 18                  ; rows
+MARGIN  EQU 8                   ; (72 - 56) / 2
+NFIG    EQU 6
+FSIZE   EQU 10                  ; a figure: type, char, cx, cy, r, -, r2 (2), rin2 (2)
+
+SQ      EQU 3C00h               ; squares 0..63, 16 bits each
+L1      EQU 3E00h               ; a row's strikes 1, 2, 3
+L2      EQU 3E40h
+L3      EQU 3E80h
+FIG     EQU 3D40h               ; the figures
+VOC     EQU 3D80h               ; the four characters
+lfsr    EQU 3D90h
+num     EQU 3D92h               ; the composition's number
+lastsw  EQU 3D93h               ; the switches last time
+first   EQU 3D94h               ; no composition yet
+ground  EQU 3D95h
+nfig    EQU 3D96h
+cx      EQU 3D97h               ; the cell
+cy      EQU 3D98h
+pass    EQU 3D99h
+moved   EQU 3D9Ah
+cnt     EQU 3D9Bh
+
+        .ORG 0100h
+start:  LXI SP,4000h
+        CALL check
+        CALL flush
+        CALL mksq
+        MVI A,1
+        STA first
+        CALL crlf
+        LXI H,title
+        CALL print
+        CALL crlf
+ask:    CALL crlf
+        LXI H,prompt
+        CALL print
+        CALL crlf
+        CALL getcr
+; the number: the switches, or the next one if they have not moved
+        IN SENSE
+        MOV B,A
+        LDA first
+        ORA A
+        JNZ newsw
+        LDA lastsw
+        CMP B
+        JNZ newsw
+        LDA num
+        INR A
+        JMP setn
+newsw:  MOV A,B
+setn:   STA num
+        MOV A,B
+        STA lastsw
+        XRA A
+        STA first
+        CALL compose
+        CALL crlf
+        CALL crlf
+        LXI H,head
+        CALL print
+        LDA num
+        CALL decimal
+        LXI H,head2
+        CALL print
+        LDA num
+        CALL binary
+        MVI A,')'
+        CALL outc
+        CALL crlf
+        CALL crlf
+        CALL draw
+        CALL crlf
+        JMP ask
+
+; ---- the rules -------------------------------------------------------------------------------
+compose: LDA num
+        MOV L,A
+        MOV H,A
+        MVI A,5Ah
+        XRA H
+        MOV H,A
+        MVI A,3Ch
+        XRA L
+        MOV L,A
+        ORA H
+        JNZ comp1
+        INR L
+comp1:  SHLD lfsr
+        MVI B,16                ; stir
+comp2:  CALL rand
+        DCR B
+        JNZ comp2
+        CALL rand               ; the vocabulary: the ground's character from the light four,
+        ANI 3                   ; the figures' three from the pool
+        LXI H,LIGHT
+        ADD L
+        MOV L,A
+        MVI A,0
+        ADC H
+        MOV H,A
+        MOV A,M
+        STA VOC
+        LXI D,VOC+1
+        MVI C,3
+comp3:  CALL rand
+        ANI 0Fh
+        LXI H,POOL
+        ADD L
+        MOV L,A
+        MVI A,0
+        ADC H
+        MOV H,A
+        MOV A,M
+        STAX D
+        INX D
+        DCR C
+        JNZ comp3
+        CALL rand
+        ANI 3
+        STA ground
+        CALL rand               ; three to six figures
+        ANI 3
+        ADI 3
+        STA nfig
+        MOV C,A
+        LXI H,FIG
+comp4:  CALL rand               ; the type
+        ANI 3
+        MOV M,A
+        INX H
+        CALL rand               ; the character: one of VOC 1..3
+        MVI B,3
+        CALL modb
+        INR A
+        LXI D,VOC
+        ADD E
+        MOV E,A
+        LDAX D
+        MOV M,A
+        INX H
+        CALL rand               ; the centre
+        MVI B,WID
+        CALL modb
+        MOV M,A
+        INX H
+        CALL rand
+        MVI B,HGT
+        CALL modb
+        MOV M,A
+        INX H
+        CALL rand               ; the size: 3 .. 14
+        MVI B,12
+        CALL modb
+        ADI 3
+        MOV M,A
+        INX H
+        INX H
+        PUSH H                  ; r2 = r * r, rin2 = (r - 3) * (r - 3)
+        CALL square
+        XCHG
+        POP H
+        MOV M,E
+        INX H
+        MOV M,D
+        INX H
+        PUSH H
+        DCX H
+        DCX H
+        DCX H
+        DCX H
+        MOV A,M
+        SUI 3
+        CALL square
+        XCHG
+        POP H
+        MOV M,E
+        INX H
+        MOV M,D
+        INX H
+        DCR C
+        JNZ comp4
+        RET
+
+; RAND: one step of the shift register for each of eight bits; A = its low byte. Keeps BC, DE, HL.
+rand:   PUSH H
+        PUSH B
+        LHLD lfsr
+        MVI B,8
+rand1:  MOV A,H
+        ORA A                   ; carry clear
+        RAR
+        MOV H,A
+        MOV A,L
+        RAR
+        MOV L,A
+        JNC rand2
+        MOV A,H
+        XRI 0B4h
+        MOV H,A
+rand2:  DCR B
+        JNZ rand1
+        SHLD lfsr
+        MOV A,L
+        POP B
+        POP H
+        RET
+
+; MODB: A = A mod B (B > 0).
+modb:   CMP B
+        RC
+        SUB B
+        JMP modb
+
+; SQUARE: HL = A * A (A < 64) from the table.
+square: PUSH D
+        ADD A
+        MOV E,A
+        MVI D,0
+        LXI H,SQ
+        DAD D
+        MOV E,M
+        INX H
+        MOV D,M
+        XCHG
+        POP D
+        RET
+
+; MKSQ: the squares, by adding the odd numbers.
+mksq:   LXI H,SQ
+        LXI D,0                 ; the square
+        LXI B,1                 ; the next odd number
+mksq1:  MOV M,E
+        INX H
+        MOV M,D
+        INX H
+        XCHG
+        DAD B
+        XCHG
+        INX B
+        INX B
+        MOV A,L
+        CPI 128                 ; 64 entries (SQ is page aligned)
+        JNZ mksq1
+        RET
+
+; ---- the drawing -----------------------------------------------------------------------------
+draw:   XRA A
+        STA cy
+row:    CALL cells
+        CALL strike
+        LDA cy
+        INR A
+        STA cy
+        CPI HGT
+        JNZ row
+        RET
+
+; CELLS: the row's strikes: the ground, then each figure that covers the cell.
+cells:  XRA A
+        STA cx
+cell:   LDA cx
+        MOV E,A
+        MVI D,0
+        MVI A,' '
+        LXI H,L1
+        DAD D
+        MOV M,A
+        LXI H,L2
+        DAD D
+        MOV M,A
+        LXI H,L3
+        DAD D
+        MOV M,A
+        CALL groundc
+        CC push
+        LXI H,FIG
+        LDA nfig
+        STA cnt
+cell1:  PUSH H
+        CALL covers
+        POP H
+        JNC cell2
+        INX H
+        MOV A,M
+        DCX H
+        CALL push
+cell2:  LXI D,FSIZE
+        DAD D
+        LDA cnt
+        DCR A
+        STA cnt
+        JNZ cell1
+        LDA cx
+        INR A
+        STA cx
+        CPI WID
+        JNZ cell
+        RET
+
+; PUSH: puts the character A on the cell's next free strike (a fourth is dropped).
+push:   PUSH H
+        PUSH D
+        MOV B,A
+        LDA cx
+        MOV E,A
+        MVI D,0
+        LXI H,L1
+        DAD D
+        MOV A,M
+        CPI ' '
+        JZ push1
+        LXI H,L2
+        DAD D
+        MOV A,M
+        CPI ' '
+        JZ push1
+        LXI H,L3
+        DAD D
+        MOV A,M
+        CPI ' '
+        JNZ push2
+push1:  MOV M,B
+push2:  POP D
+        POP H
+        RET
+
+; GROUNDC: carry set and A = the ground's character if the ground marks this cell.
+groundc: LDA ground
+        ORA A
+        RZ                      ; none (ORA clears the carry)
+        CPI 1
+        JZ gr1
+        CPI 2
+        JZ gr2
+        LDA cx                  ; 3: a scatter, (3x + 7y) mod 11 = 0 (8 bits)
+        MOV B,A
+        ADD A
+        ADD B
+        MOV C,A
+        LDA cy
+        MOV B,A
+        ADD A
+        ADD A
+        ADD A
+        SUB B
+        ADD C
+        MVI B,11
+        CALL modb
+        JMP grz
+gr1:    LDA cy                  ; 1: rules on every third row, every other column
+        MVI B,3
+        CALL modb
+        MOV C,A
+        LDA cx
+        ANI 1
+        ORA C
+        JMP grz
+gr2:    LDA cx                  ; 2: a diagonal hatch, (x + y) mod 6 = 0
+        MOV B,A
+        LDA cy
+        ADD B
+        MVI B,6
+        CALL modb
+grz:    ORA A
+        JNZ grno
+        LDA VOC
+        STC
+        RET
+grno:   XRA A                   ; carry clear
+        RET
+
+; COVERS: HL = a figure (type, char, cx, cy, r, -, r2, rin2); carry set if it covers the cell.
+covers: PUSH H
+        INX H
+        INX H
+        LDA cx                  ; dx = |x - cx|
+        SUB M
+        JNC cov1
+        CMA
+        INR A
+cov1:   MOV D,A
+        INX H
+        LDA cy                  ; dy = |y - cy|; a row is 1.625 columns: dyy = dy + dy/2 + dy/8
+        SUB M
+        JNC cov2
+        CMA
+        INR A
+cov2:   MOV B,A
+        ORA A
+        RAR
+        ADD B
+        MOV E,A
+        MOV A,B
+        RRC
+        RRC
+        RRC
+        ANI 1Fh
+        ADD E
+        MOV E,A                 ; D = dx, E = dyy
+        INX H
+        MOV C,M                 ; C = r
+        POP H
+        MOV A,M                 ; the type
+        CPI 2
+        JZ band
+        CPI 3
+        JZ diamond
+        MOV B,A                 ; 0 a disc, 1 a ring: d2 = dx^2 + dyy^2
+        MOV A,D
+        CPI 64
+        RNC                     ; far off: carry clear
+        MOV A,E
+        CPI 64
+        RNC
+        PUSH H
+        MOV A,D
+        CALL square
+        PUSH H
+        MOV A,E
+        CALL square
+        POP D
+        DAD D
+        XCHG                    ; DE = d2
+        POP H
+        PUSH B
+        LXI B,6
+        DAD B                   ; HL = r2
+        POP B
+        MOV A,M                 ; r2 - d2: a borrow is outside
+        SUB E
+        INX H
+        MOV A,M
+        SBB D
+        JC cout
+        MOV A,B
+        ORA A
+        JNZ ring
+        STC                     ; a disc: inside
+        RET
+ring:   INX H                   ; a ring: also outside the inner circle, rin2 - d2 borrows
+        MOV A,M
+        SUB E
+        INX H
+        MOV A,M
+        SBB D
+        RET
+cout:   XRA A
+        RET
+band:   MOV A,C                 ; a band, (r/4 + 1) either side: across for an odd r, else down
+        RRC
+        RRC
+        ANI 3Fh
+        INR A
+        MOV B,A
+        MOV A,C
+        ANI 1
+        MOV A,E
+        JNZ band1
+        MOV A,D
+band1:  CMP B                   ; carry: inside
+        RET
+diamond: MOV A,D                ; a diamond: dx + dyy <= r
+        ADD E
+        JC cout
+        MOV B,A
+        MOV A,C
+        CMP B                   ; carry if r < dx + dyy
+        CMC
+        RET
+
+; STRIKE: prints the row: pass k prints strikes k up to the last one; CR NUL NUL between passes.
+strike: XRA A
+        STA pass
+        STA moved
+        LXI H,L1
+st1:    PUSH H
+        MVI B,0                 ; the last + 1
+        MVI C,0
+st2:    MOV A,M
+        CPI ' '
+        JZ st3
+        MOV B,C
+        INR B
+st3:    INX H
+        INR C
+        MOV A,C
+        CPI WID
+        JNZ st2
+        POP H
+        MOV A,B
+        ORA A
+        JZ st6
+        LDA moved
+        ORA A
+        CNZ cret
+        MVI A,1
+        STA moved
+        MVI C,MARGIN
+st4:    MVI A,' '
+        CALL outc
+        DCR C
+        JNZ st4
+        PUSH H
+st5:    MOV A,M
+        CALL outc
+        INX H
+        DCR B
+        JNZ st5
+        POP H
+st6:    LXI D,40h
+        DAD D
+        LDA pass
+        INR A
+        STA pass
+        CPI 3
+        JNZ st1
+        JMP crlf
+
+; DECIMAL: A in decimal without leading zeros.
+decimal: MVI B,100
+        MVI C,0                 ; a digit printed
+        CALL digit
+        MVI B,10
+        CALL digit
+        ADI '0'
+        JMP outc
+digit:  MVI D,'0'
+dig1:   CMP B
+        JC dig2
+        SUB B
+        INR D
+        JMP dig1
+dig2:   MOV E,A
+        MOV A,D
+        CPI '0'
+        JNZ dig3
+        MOV A,C
+        ORA A
+        MOV A,E
+        RZ
+        MVI A,'0'
+dig3:   CALL outc
+        MVI C,1
+        MOV A,E
+        RET
+
+; BINARY: A as eight switches, A15 first: 1 up, 0 down (the number's switches: set them after
+; other switches and RETURN prints this composition again).
+binary: MVI B,8
+        MOV C,A
+bin1:   MOV A,C
+        RLC
+        MOV C,A
+        MVI A,'0'
+        ACI 0
+        CALL outc
+        DCR B
+        JNZ bin1
+        RET
+
+        .include tty.inc
+
+title:  DB "TELETYPE COMPOSITIONS - THE ALTAIR 8800, 2026",0
+prompt: DB "SET THE SENSE SWITCHES (A15-A8) AND PRESS RETURN.",0
+head:   DB "        COMPOSITION ",0
+head2:  DB " (AGAIN: SENSE SWITCHES ",0
+POOL:   DB ".:+*=O0X#H/-I%@$"
+LIGHT:  DB ".:-'"
+
+theend: DB 0                    ; the check byte (the build sets it)

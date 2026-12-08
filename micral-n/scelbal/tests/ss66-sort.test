@@ -1,0 +1,62 @@
+# Strings Supplement pp. 66-67: the first-character sort and its run as printed (line 90 reads <= on the scan)
+# images: scelbal scelbal-as-printed
+> 10 PRINT 'HOW MANY';
+> 20 INPUT N
+> 30 FOR J=1 TO N
+> 40 INPUT A$(J)
+> 50 NEXT J
+> 55 PRINT 'THE UNSORTED STRINGS ARE:'
+> 60 GOSUB 1000
+> 70 FOR J=1 TO N-1
+> 80 FOR K=J+1 TO N
+> 90 IF A$(J) <= A$(K) GOTO 130
+> 100 T$=A$(J)
+> 110 A$(J)=A$(K)
+> 120 A$(K)=T$
+> 130 NEXT K
+> 140 NEXT J
+> 150 PRINT 'THE SORTED STRINGS ARE:'
+> 160 GOSUB 1000
+> 170 END
+> 1000 FOR J=1 TO N
+> 1010 PRINT A$(J)
+> 1020 NEXT J
+> 1030 RETURN
+> RUN
+> 10
+> TONY
+> BILL
+> JANET
+> ALICE
+> STEVE
+> CHARLIE
+> MARGARET
+> VIRGINIA
+> EUNICE
+> GEORGE
+= RUN
+= HOW MANY?10
+= ?TONY
+= ?GEORGE
+= THE UNSORTED STRINGS ARE:
+= TONY
+= BILL
+= JANET
+= ALICE
+= STEVE
+= CHARLIE
+= MARGARET
+= VIRGINIA
+= EUNICE
+= GEORGE
+= THE SORTED STRINGS ARE:
+= ALICE
+= BILL
+= CHARLIE
+= EUNICE
+= GEORGE
+= JANET
+= MARGARET
+= STEVE
+= TONY
+= VIRGINIA

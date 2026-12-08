@@ -1,0 +1,53 @@
+tape out/CHESS5100.tape
+type UTIL DIR 1
+screen
+run 0.5
+chord cmd hold
+chord cmd num-minus
+run 0.5
+chord cmd num-times
+run 0.5
+key c
+chord cmd num8
+run 0.5
+key num1
+key num0
+key num0
+key num0
+key num0
+key num0
+key num0
+key num3
+key num0
+key num0
+key num0
+key num0
+run 0.5
+screen
+mark -
+key execute
+run 30
+screen
+mark load
+key b
+key r
+key num1
+key num0
+key num0
+key num0
+key execute
+run 2
+screen
+shot out/chess5100p-start.pgm
+raw D2D4
+key execute
+run 1
+mark -
+run 90
+mark think
+screen
+shot out/chess5100p-game.pgm
+raw C2C4
+key execute
+run 120
+screen

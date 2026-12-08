@@ -1,0 +1,9 @@
+{
+  "name": "retro-software-msx-messiah",
+  "version": "1.0.0",
+  "description": "The Messiah suite for the MSX2+: the pinned Z80 assembler its build uses (npm ci, then sh build.sh).",
+  "license": "MIT",
+  "dependencies": {
+    "asm80": "1.11.14"
+  }
+}

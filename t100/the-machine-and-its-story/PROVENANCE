@@ -1,0 +1,4 @@
+The Machine and Its Story (the T100 Tour), 2026: a self-starting demo disk for the Toshiba T100 and Pasopia PA7010 with the machines' history.
+new (MIT): asm/*, build.ts, src/*.ts, NOTES.md, REAL-HARDWARE.md, TESTER.md, ASSEMBLER.md (written November 2026 from the Toshiba T100 Technical Reference and observation of the machine's IPL on the emulator; the ROM was run, never disassembled)
+third-party: font/k8x12/ (k8x12.bdf, k8x12.txt), Copyright (C) 2015-2021 Num Kadoma, under its own free licence (font/k8x12/SOURCE.md); unchanged from https://littlelimit.net/arc/k8x12/k8x12_bdf_2021-05-05.zip
+imported 8 Dec 2026 from the project's source of the library pack; the images are byte for byte the pack's media (t100.disk.opening-demo 1.5.1, disk 1.5.0)

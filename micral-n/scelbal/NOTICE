@@ -1,0 +1,34 @@
+SCELBAL on the Micral N: notice on the parts of this folder and their terms
+
+1. SCELBAL
+
+   transcription/ (all files), src/core.asm, src/math.asm,
+   src/math-patches.asm, src/strings.asm, src/strings-patches.asm,
+   src/fixes/ (all files), and the SCELBAL parts of build/scelbal.bin,
+   build/scelbal-as-printed.bin, build/scelbal.lst and
+   micral-n/images/scelbal.bin
+
+   Original work (c) 1976-77 Scelbi Computer Consulting, Inc., by Mark
+   Arnold and Nat Wadsworth (the book) and Mark Arnold (the Strings
+   Supplement); the corrections in src/fixes/ are those Scelbi published
+   in the book's NOTES pages and in SCELBAL UPDATE (c) 1976-77. All rights
+   reserved by their holders. Reproduced here, as transcribed from the
+   printed listings, for the history of the program; the notices of the
+   publications are quoted in full in README.md. These files are NOT
+   covered by the MIT licence in LICENSE.
+
+   A holder of rights in SCELBAL who objects to this publication can open
+   an issue in this repository or write to its owner; these files will be
+   withdrawn.
+
+2. Everything else
+
+   The calcsim project's work, under the repository's licences:
+   - code, MIT (LICENSE): src/glue-micral-n.asm, src/layout-printed.asm,
+     src/layout-micral-n.asm, tools/, tests/run.py, build.sh, and the
+     glue's bytes (page 00) of the images;
+   - documentation, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/):
+     README.md, CORRECTIONS.md, TRANSCRIPTION.md, PROVENANCE, NOTICE;
+   - test vectors, CC0: tests/*.test and build/overlay.txt, except that the
+     book's example programs and printed runs quoted in tests/ (S 2-1, 14-3,
+     14-21, 14-22; Strings Supplement pp. 65-67) remain part 1.

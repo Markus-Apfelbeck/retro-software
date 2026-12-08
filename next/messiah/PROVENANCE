@@ -1,0 +1,7 @@
+Messiah.app (NeXT, OPENSTEP 4.2), 2026, by Georg, the project's demo artist (stage map, DSP engine, arrangement, light). Work in progress.
+new (MIT): app/ dsp/ data/ gen.sh (written 25-26 Nov 2026)
+transcription (CC0): score/bwv244_68.py (Bach-Gesellschaft edition)
+score data (CC BY-SA 4.0, after Nicolas Sceaux's edition): read from ../../shared/messiah-score at build time
+facts after NeXT's Music Kit (attribution kept, NOTICE 3): the noise multiplier and the DSP memory map in dsp/messiah44.asm
+source: the project's work branch of 26 Nov 2026 (engine version 2, the patches, the choir's vowels); imported here on 8 Dec 2026, with the emulator-side state scripts left out (they belong to the emulator) and the comments' wording made neutral.
+credit: stage, sound and light by Georg; notes after the edition by Nicolas Sceaux; inspired by the light art of the ZERO era.

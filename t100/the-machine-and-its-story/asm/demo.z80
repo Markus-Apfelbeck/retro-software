@@ -1,0 +1,1995 @@
+; The opening demo for the Toshiba T100 and Pasopia PA7010 (milestone A3): the engine and four
+; pages: the language, a title drawn to the music, a chapter of text in English or Japanese, and
+; a picture in the 160 x 200 eight-colour mode that no BASIC statement reaches.
+;
+; The engine:
+;   - one interrupt, CTC channel 2, 100 times a second: it counts the ticks, plays the tune on
+;     the one square-wave voice (CTC channel 1), and reads the keyboard, one scan line a tick;
+;   - the video memory is written one byte per horizontal retrace (TR pp.39-43) by two short
+;     loops, vfill and vcopy;
+;   - everything that moves or appears is paced by the tick (`pace`), never by counted
+;     instructions;
+;   - keys: SPACE, RETURN or the right arrow turn to the next page, the left arrow goes back,
+;     S switches the sound, E and J choose English or Japanese on any page. A key is seen at
+;     any time: drawing a page stops when one arrives;
+;   - Japanese is drawn as glyphs of 24 x 12 dots in the 640 x 200 mode (the machines have no
+;     kanji); the glyphs come from the k8x12 font (font/k8x12).
+;
+; Loaded to 0100h by the first stage (asm/loader.z80: the loading screen), which the boot sector
+; loads; entered with the ROM switched out and BC = two ROM bytes that tell the models apart.
+; The first stage lies in PICBUF and is gone when the first picture is unpacked. The picture is unpacked to PICBUF, a copy of what is in video memory.
+        .include hw.inc
+
+ROWLEN  EQU 81              ; a text row in video memory: the colour byte, then 80 characters
+PICBUF  EQU 9100h           ; 200 rasters of 80 bytes (to CF7Fh; the program ends below)
+MQLIST  EQU PICBUF            ; the passing letters' list of a step (PICBUF is free on that page)
+BARTAB  EQU 0CF80h          ; the bars' table of 104 scan lines (between PICBUF and the boot sector)
+TRACK   EQU 18*ROWLEN+11    ; the title's moving block: row 18, 60 cells from column 11
+MAXPOS  EQU 58
+KEYNEXT EQU 1
+KEYBACK EQU 2
+KEYENG  EQU 4
+KEYJAP  EQU 8
+KEYMODE EQU 16
+SCROLLWIN EQU 13           ; the scroll page shows 13 text rows of its 25
+SCROLLMAX EQU 12
+
+        ORG 0100h
+start:  di
+        ld sp,stack
+
+        ; which machine: ROM bytes 0327h/0328h are 00 00 (T100) or CA 12 (Pasopia T-BASIC 1.1)
+        ld hl,model
+        ld (hl),0
+        ld a,c
+        or b
+        jr nz,start_nott100
+        ld (hl),1
+start_nott100:
+        ld a,c
+        cp 0CAh
+        jr nz,start_known
+        ld a,b
+        cp 12h
+        jr nz,start_known
+        ld (hl),2
+start_known:
+        ; the PIO: port A all outputs (speaker and keyboard scan), port B all inputs, no interrupt
+        ld a,0CFh
+        out (PIO_AC),a
+        xor a
+        out (PIO_AC),a
+        ld a,07h
+        out (PIO_AC),a
+        ld a,0CFh
+        out (PIO_BC),a
+        ld a,0FFh
+        out (PIO_BC),a
+        ld a,07h
+        out (PIO_BC),a
+        xor a
+        out (PIO_A),a
+
+        ; the CTC: all channels stopped, the program's vector table
+        ld a,CTC_STOP
+        out (CTC0),a
+        out (CTC1),a
+        out (CTC2),a
+        out (CTC3),a
+        ld a,vectors/256
+        ld i,a
+        im 2
+        ld a,vectors&255
+        out (CTC0),a
+
+        ; the video 8255s as the ROM sets them; 80 x 25 with the picture off
+        ld a,82h
+        out (V_PPI1),a
+        ld a,89h
+        out (V_PPI2),a
+        ld hl,crtc80
+        ld b,0
+start_crtc:
+        ld a,b
+        out (CRTC_REG),a
+        ld a,(hl)
+        out (CRTC_DATA),a
+        inc hl
+        inc b
+        ld a,b
+        cp 16
+        jr nz,start_crtc
+        ld a,V_80COL
+        out (V_MODE),a
+
+        ; the tick: channel 2, timer, prescaler 256, constant 156: 100 interrupts a second
+        ld hl,tune
+        ld (noteptr),hl
+        ld a,1
+        ld (noteleft),a
+        ld hl,scantab
+        ld (scanptr),hl
+        ld a,CTC_T256+CTC_INT
+        out (CTC2),a
+        ld a,156
+        out (CTC2),a
+        ei
+
+        ; (The video memory is not cleared here: every page writes all it shows before it
+        ; switches the picture on: textscreen the 2025 cells of the text rows, hiresscreen and
+        ; the pictures every raster of every row. A clear of all 16 K took 1.04 s before the
+        ; first page. The 23 cells behind the last row in each 2 K block are never shown.)
+
+; ---------------------------------------------------------------- pages
+
+; The pages are listed per language (pagetab_en, pagetab_ja in gen.inc): a routine, its argument,
+; the number of the place in the story and the time the page stands when nobody presses a key,
+; 6 bytes each. `page` counts in the present list.
+;
+; The disk runs by itself: until the first key that turns a page or chooses a language, the tick
+; turns to the next page when the present one has stood for its time (the language page goes on
+; in English, the last page back to the language page). After such a key only keys turn pages.
+showpage:
+        ld sp,stack
+        di
+        xor a
+        ld (keyevt),a
+        ei
+        call crtcnormal
+        ld a,3
+        ld (bigpace),a
+        ld a,(page)
+        call entry
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld (pagearg),bc
+        inc hl
+        ld h,(hl)           ; how long the page stands by itself, in units of 64 ticks
+        ld l,0
+        srl h
+        rr l
+        srl h
+        rr l
+        di
+        ld (autoleft),hl
+        ei
+        ex de,hl
+        jp (hl)
+
+; HL -> the entry of page A in the present language's list (six bytes each). Changes DE.
+entry:  ld l,a
+        ld h,0
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de
+        ex de,hl
+        ld hl,(pagetab)
+        add hl,de
+        ret
+
+; Waits for the next tick, then looks at the keys.
+pace:   halt
+; Returns if no key for the pages was pressed; otherwise turns the page or changes the language
+; (and does not return: every page starts with a fresh stack).
+key:    ld a,(keyevt)
+        or a
+        ret z
+        ld b,a
+        cp KEYMODE
+        jr nz,key_notmode
+        ; R: counted for the page that listens to it (the scroll); the others go on
+        xor a
+        ld (keyevt),a
+        push hl
+        ld hl,modekey
+        inc (hl)
+        pop hl
+        ret
+key_notmode:
+        and KEYENG+KEYJAP
+        jr z,key_page
+        ; E or J: the same place in the other language's list (from the language page: the title)
+        ld a,(page)
+        call entry
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld c,(hl)           ; the place
+        ld a,c
+        or a
+        jr nz,key_lang
+        inc c
+key_lang:
+        ld hl,pagetab_en
+        xor a
+        bit 3,b
+        jr z,key_langset
+        ld hl,pagetab_ja
+        inc a
+key_langset:
+        ld (lang),a
+        ld (pagetab),hl
+        xor a
+        ld (page),a
+key_find:
+        ld a,(page)
+        call entry
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        cp c
+        jp z,showpage
+        ld hl,page
+        inc (hl)
+        jr key_find
+key_page:
+        bit 1,b
+        jr nz,key_back
+        ld a,(page)         ; forward: the next entry, or the first after the last
+        inc a
+        ld c,a
+        call entry
+        ld a,(hl)
+        inc hl
+        or (hl)
+        ld a,c
+        jr nz,key_set
+        xor a
+        jr key_set
+key_back:
+        ld a,(page)
+        or a
+        jr nz,key_dec
+        ld c,0              ; from the first to the last: count the entries
+key_count:
+        ld a,c
+        call entry
+        ld a,(hl)
+        inc hl
+        or (hl)
+        jr z,key_counted
+        inc c
+        jr key_count
+key_counted:
+        ld a,c
+key_dec:
+        dec a
+key_set:
+        ld (page),a
+        jp showpage
+
+; --- page 1: the language
+
+page_language:
+        ld hl,tune
+        call settune
+        call hiresscreen
+        ld de,ja_language
+        call glyphtext
+language_idle:
+        call pace
+        jr language_idle
+
+; --- page 2: the title, drawn to the music
+
+page_title:
+        ld hl,tune
+        call settune
+        call textscreen
+        ld de,title_colours
+        call rowcolours
+        ld hl,BIGT_AT
+        ld de,big_t100
+        ld a,(model)
+        cp 2
+        jr nz,title_big
+        ld hl,BIGP_AT
+        ld de,big_pasopia
+title_big:
+        call bigdraw
+        ld de,title_text
+        ld a,(model)        ; on the Pasopia, with Japanese chosen: its own katakana
+        cp 2
+        jr nz,title_type
+        ld a,(lang)
+        or a
+        jr z,title_type
+        ld de,title_text_kana
+title_type:
+        call typelines
+        ; the track and the block at its left end
+        ld hl,TRACK
+        ld c,0
+        ld a,'.'
+        ld b,60
+        call vfill
+        ld hl,TRACK
+        ld c,V_BIT8
+        ld a,' '
+        ld b,2
+        call vfill
+        xor a
+        ld (pos),a
+        inc a
+        ld (dir),a
+title_idle:
+        call pace
+        ld a,(subtick)
+        inc a
+        and 3
+        ld (subtick),a
+        jr nz,title_idle
+        call blockstep      ; every four ticks
+title_stepped:
+        jr title_idle
+
+title_colours:
+        dw 3*ROWLEN
+        db CYAN
+        dw 4*ROWLEN
+        db CYAN
+        dw 7*ROWLEN
+        db YELLOW
+        dw 8*ROWLEN
+        db YELLOW
+        dw 9*ROWLEN
+        db YELLOW
+        dw 18*ROWLEN
+        db YELLOW
+        dw 0FFFFh
+
+; The block moves one cell: a new cell in front, the dot back behind.
+blockstep:
+        ld a,(pos)
+        ld e,a
+        ld d,0
+        ld hl,TRACK
+        add hl,de
+        ld a,(dir)
+        or a
+        jp m,block_left
+        push hl
+        inc hl
+        inc hl
+        ld c,V_BIT8
+        ld a,' '
+        ld b,1
+        call vfill
+        pop hl
+        ld c,0
+        ld a,'.'
+        ld b,1
+        call vfill
+        ld a,(pos)
+        inc a
+        ld (pos),a
+        cp MAXPOS
+        ret nz
+        ld a,0FFh
+        ld (dir),a
+        ret
+block_left:
+        push hl
+        dec hl
+        ld c,V_BIT8
+        ld a,' '
+        ld b,1
+        call vfill
+        pop hl
+        inc hl
+        ld c,0
+        ld a,'.'
+        ld b,1
+        call vfill
+        ld a,(pos)
+        dec a
+        ld (pos),a
+        ret nz
+        ld a,1
+        ld (dir),a
+        ret
+
+; --- a chapter of text in Japanese: one screen of drawn glyphs (the argument is its bytes)
+
+page_chapter_ja:
+        ld hl,tune2
+        call settune
+        call hiresscreen
+        ld de,(pagearg)
+        call glyphtext
+        ld de,foot_ascii
+        ld a,(model)
+        cp 2
+        jr nz,chapter_foot
+        ld de,foot_kana
+chapter_foot:
+        ld hl,FOOT_AT
+        call hirestext
+        jr chapter_idle
+
+; --- a chapter of text in English, in the machine's own type (the argument is the page:
+; the address of its large digit's dots, then its lines as typelines takes them)
+
+page_chapter_en:
+        ld hl,tune2
+        call settune
+        call textscreen
+        ld de,chapter_colours
+        call rowcolours
+        ld hl,(pagearg)     ; the argument: the large digit's dots, then the page's lines
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ld hl,2*ROWLEN+6
+        call bigdraw
+        pop de
+        call typelines
+        ; the closing page while the disk runs by itself: say that it begins again
+        ld a,(auto)
+        or a
+        jr z,chapter_idle
+        ld a,(page)
+        call entry
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        cp CLOSING_PLACE
+        jr nz,chapter_idle
+        ld de,closing_auto
+        call typelines
+chapter_idle:
+        call pace
+        jr chapter_idle
+
+chapter_colours:
+        dw 2*ROWLEN
+        db YELLOW
+        dw 3*ROWLEN
+        db YELLOW
+        dw 4*ROWLEN
+        db YELLOW
+        dw 5*ROWLEN
+        db YELLOW
+        dw 6*ROWLEN
+        db YELLOW
+        dw 7*ROWLEN
+        db YELLOW
+        dw 8*ROWLEN
+        db YELLOW
+        dw 0FFFFh
+
+; --- page 4: 160 x 200 dots in eight colours
+
+page_picture:
+        ld hl,tune2
+        call settune
+        ld hl,picrle
+        call showpicture
+        ld a,150
+        ld (boatx),a
+        ld a,5
+        ld (boatwait),a
+        jr picture_idle
+
+; Shows the picture packed at HL in the 160 x 200 mode: unpacked to PICBUF, then written to the
+; video memory with the picture off, and shown whole. (Until 1.5.0 the picture was switched on
+; first and written from the top: for a second the rasters not yet written showed what an older
+; page had left in blocks 1 to 7 of the video memory.)
+showpicture:
+        push hl
+        call picoff
+        pop hl
+        call unpack
+; Shows the 200 rasters in PICBUF: every cell the 160 x 200 mode shows is written (each raster's
+; column 0 as two black dots, then its 80 bytes) while the picture is off, then the picture is
+; switched on. 16,200 writes, 1.06 s of a black screen.
+showbuf:
+        call picoff
+        ld a,V_HIRES+V_GRAPH+V_80COL
+        out (V_MODE),a      ; both graphics bits: one byte a raster, two dots of any colour each
+        ld ix,rastab
+        ld de,PICBUF
+        ld a,200
+picture_raster:
+        push af
+        ld l,(ix+0)
+        ld h,(ix+1)
+        inc ix
+        inc ix
+        dec hl              ; the raster's column 0 (the text row's colour cell): black dots
+        push de
+        xor a
+        ld b,1
+        ld c,V_BIT8
+        call vfill
+        pop de
+        ld b,80
+        ld c,V_BIT8
+        call vcopy
+        call key
+        pop af
+        dec a
+        jr nz,picture_raster
+        jp picon
+
+picture_idle:
+        call pace
+        ld hl,boatwait
+        dec (hl)
+        jr nz,picture_glint
+        ld (hl),5
+        call boatstep       ; every five ticks
+picture_glint:
+        ld a,(subtick)
+        inc a
+        ld (subtick),a
+        and 7
+        call z,glitter      ; every eight ticks
+        jr picture_idle
+
+; The boat sails one dot to the left; at the left edge it starts again on the right.
+boatstep:
+        ld a,(boatx)
+        dec a
+        cp 2
+        jr nc,boat_draw
+        ; gone: the sea back where it was, and from the right again
+        ld a,1
+        ld de,boat_none
+        call sprite
+        ld a,150
+boat_draw:
+        ld (boatx),a
+        ld de,boat_a
+        srl a               ; the byte column; the odd dot chooses the form
+        jr nc,sprite
+        ld de,boat_b
+; Draws a form of 4 bytes by BOATH rasters from DE at byte column A, rasters BOATY on.
+sprite: ld (spritecol),a
+        ld ix,rastab+2*BOATY
+        ld a,BOATH
+sprite_row:
+        push af
+        ld l,(ix+0)
+        ld h,(ix+1)
+        inc ix
+        inc ix
+        ld a,(spritecol)
+        add a,l
+        ld l,a
+        jr nc,sprite_copy
+        inc h
+sprite_copy:
+        ld b,4
+        ld c,V_BIT8
+        call vcopy
+        pop af
+        dec a
+        jr nz,sprite_row
+        ret
+
+; One place on the sun's path goes dark, or the one that was dark comes back.
+glitter:
+        ld a,(glintphase)
+        xor 1
+        ld (glintphase),a
+        jr z,glitter_back
+        ld a,(glintat)
+        add a,GSTEP
+        cp GCOUNT
+        jr c,glitter_new
+        sub GCOUNT
+glitter_new:
+        ld (glintat),a
+        call glintaddr
+        ld a,SEABYTE
+        jr glitter_put
+glitter_back:
+        ld a,(glintat)
+        call glintaddr
+        ld a,GLINT
+glitter_put:
+        ld b,1
+        ld c,V_BIT8
+        jp vfill
+glintaddr:
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,glit
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ret
+
+; Unpacks the picture at HL (count and value pairs, a count of 0 ends them) to PICBUF.
+unpack: ld de,PICBUF
+unpack_run:
+        ld a,(hl)
+        or a
+        ret z
+        ld b,a
+        inc hl
+        ld a,(hl)
+        inc hl
+unpack_put:
+        ld (de),a
+        inc de
+        djnz unpack_put
+        jr unpack_run
+
+; --- the machine itself in the 160 x 200 mode, and what moves on it: a list of small writes
+; (gen.inc, animops), each after a number of ticks: the ticks to wait (FFh ends the list, which
+; then begins again), the address, the number of bytes, their value, and on how many rasters.
+
+page_machine:
+        ld hl,tune2
+        call settune
+        ld hl,pic2rle
+        call showpicture
+machine_again:
+        ld hl,animops
+machine_op:
+        ld (animptr),hl
+        ld a,(hl)
+        cp 0FFh
+        jr z,machine_again
+        or a
+        jr z,machine_now
+        ld b,a
+machine_wait:
+        push bc
+        call pace
+        pop bc
+        djnz machine_wait
+machine_now:
+        ld hl,(animptr)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)           ; how many bytes
+        inc hl
+        ld c,(hl)           ; their value
+        inc hl
+        ld a,(hl)           ; on how many rasters
+        inc hl
+        push hl
+        ex de,hl
+machine_raster:
+        push af
+        push bc
+        push hl
+        ld a,c
+        ld c,V_BIT8
+        call vfill
+        pop hl
+        ld bc,2048          ; the same place on the next raster: the next block of video memory,
+        add hl,bc           ; or, after the eighth, the first block one text row on
+        ld a,h
+        cp 40h
+        jr c,machine_same
+        sub 40h
+        ld h,a
+        ld bc,ROWLEN
+        add hl,bc
+machine_same:
+        pop bc
+        pop af
+        dec a
+        jr nz,machine_raster
+        pop hl
+        jr machine_op
+
+; --- the list of chapters and the credits, scrolled by the CRT controller's start address
+; (HD46505S registers 12 and 13) through the 25 text rows of block 0: the picture is 13 rows
+; high (register 6) and begins 81 cells later at each step; nothing is written to the video
+; memory. R switches to the same list redrawn row by row under a fixed first row, and back: on
+; a real machine one sees which of the two works. The picture stays within the first 2025
+; cells, so it does not matter how a machine treats addresses beyond a block.
+
+page_scroll:
+        ld hl,tune2
+        call settune
+        call textscreen
+        call picoff
+        ld a,6
+        out (CRTC_REG),a
+        ld a,SCROLLWIN
+        out (CRTC_DATA),a
+        ld a,7              ; the vertical sync six rows earlier: the 13 rows stand in the middle
+        out (CRTC_REG),a
+        ld a,22
+        out (CRTC_DATA),a
+        xor a
+        ld (scrollstep),a
+        ld (scrollmode),a
+        inc a
+        ld (scrolldir),a
+        ld a,(modekey)
+        ld (modeseen),a
+scroll_draw:
+        ld a,(scrollmode)
+        or a
+        jr nz,scroll_drawn
+        ; by the CRT controller: all 25 rows once; from now on only the start address moves
+        ld hl,0
+        ld ix,scrollrows
+        ld a,25
+        call rows
+        call scrollstart
+        jr scroll_shown
+scroll_drawn:
+        ; redrawn: the start address stays 0; a fixed first row and the list's rows under it
+        ld hl,0
+        call setstart
+        ld hl,0
+        ld ix,scrollfixed
+        ld a,1
+        call rows
+        call scrollwindow
+scroll_shown:
+        call picon
+        ld hl,150
+        ld (scrollwait),hl
+scroll_idle:
+        call pace
+        ld a,(modekey)
+        ld hl,modeseen
+        cp (hl)
+        jr z,scroll_same
+        ld (hl),a           ; R: the other way of scrolling, from the same step
+        ld a,(scrollmode)
+        xor 1
+        ld (scrollmode),a
+        jr scroll_draw
+scroll_same:
+        ld hl,(scrollwait)
+        dec hl
+        ld (scrollwait),hl
+        ld a,h
+        or l
+        jr nz,scroll_idle
+        ld hl,40            ; a step every 0.4 s; at the top it turns round after 1.5 s, at the
+        ld (scrollwait),hl  ;   bottom (the credits in view) after 3 s
+        ld a,(scrolldir)
+        ld b,a
+        ld a,(scrollstep)
+        add a,b
+        ld (scrollstep),a
+        ld hl,150
+        jr z,scroll_turn
+        cp SCROLLMAX
+        jr nz,scroll_move
+        ld hl,300
+scroll_turn:
+        ld (scrollwait),hl
+        ld a,b
+        neg
+        ld (scrolldir),a
+scroll_move:
+        ld a,(scrollmode)
+        or a
+        jr nz,scroll_redraw
+        call scrollstart
+        jr scroll_idle
+scroll_redraw:
+        call scrollwindow
+        jr scroll_idle
+
+; The start address for the present step: step x 81.
+scrollstart:
+        ld a,(scrollstep)
+        ld l,a
+        ld h,0
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld b,h
+        ld c,l              ; 16 x
+        add hl,hl
+        add hl,hl
+        add hl,bc           ; 80 x
+        add hl,de
+; Sets the CRT controller's start address to HL, in the vertical retrace if its flag comes
+; within three ticks (the picture then changes between two frames), otherwise at once.
+setstart:
+        ld a,(ticks)
+        add a,3
+        ld c,a
+setstart_wait:
+        in a,(V_STAT)
+        and V_VSYNC
+        jr nz,setstart_now
+        ld a,(ticks)
+        cp c
+        jr nz,setstart_wait
+setstart_now:
+        ld a,12
+        out (CRTC_REG),a
+        ld a,h
+        out (CRTC_DATA),a
+        ld a,13
+        out (CRTC_REG),a
+        ld a,l
+        out (CRTC_DATA),a
+        ret
+
+; The redrawn scroll: text rows 1 to 12 get the list's rows from the present step + 1 on.
+scrollwindow:
+        ld a,(scrollstep)
+        inc a
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,scrollrows
+        add hl,de
+        push hl
+        pop ix
+        ld hl,ROWLEN
+        ld a,SCROLLWIN-1
+; Writes A whole text rows from the cell at HL on; IX -> the addresses of the rows' data. A row
+; is: its colour byte, the number of blanks before the text, the text's length, the text, the
+; number of blanks after it (81 cells together).
+rows:   push af
+        ld e,(ix+0)
+        ld d,(ix+1)
+        inc ix
+        inc ix
+        call row
+        pop af
+        dec a
+        jr nz,rows
+        ret
+row:    ld c,0
+        ld a,(de)
+        inc de
+        push de
+        ld b,1
+        call vfill
+        pop de
+        ld a,(de)
+        inc de
+        or a
+        jr z,row_text
+        ld b,a
+        push de
+        ld a,' '
+        call vfill
+        pop de
+row_text:
+        ld a,(de)
+        inc de
+        or a
+        jr z,row_rest
+        ld b,a
+        call vcopy
+row_rest:
+        ld a,(de)
+        or a
+        ret z
+        ld b,a
+        ld a,' '
+        jp vfill
+
+; The CRT controller's rows and start address as every other page needs them.
+crtcnormal:
+        ld hl,crtcnormal_tab
+        ld b,4
+crtcnormal_next:
+        ld a,(hl)
+        out (CRTC_REG),a
+        inc hl
+        ld a,(hl)
+        out (CRTC_DATA),a
+        inc hl
+        djnz crtcnormal_next
+        ret
+crtcnormal_tab:
+        db 6,25,7,28,12,0,13,0
+
+; ---------------------------------------------------------------- the three demonstrations of 15 Nov 2026
+
+; --- bars of colour: the background colour (port 08h bits 2-0, TR p.35), which a text screen
+; has once for the whole picture, is set anew in the horizontal retrace of every scan line of
+; the upper thirteen text rows. The retrace is found as the video writer finds it: port 09h
+; bit 6 falls when it begins (TR pp.39-43); the read signal is on meanwhile, so the access that
+; each of these readings asks for writes nothing. The frame is found by the vertical sync's
+; flag (port 09h bit 5): its beginning with the interrupts on, its end with them off, so that
+; the tick cannot come between; they stay off for the 35 border lines and the 104 lines of the
+; bars (9.4 ms: the tick is served late, never lost), and the rest of the frame belongs to the
+; tune, the keys and the next frame's table. Nothing is counted in instructions. If the flag
+; never comes (three ticks) the bars are shown without it: they then roll.
+page_bars:
+        ld hl,tune2
+        call settune
+        call textscreen
+        ld de,bars_colours
+        call rowcolours
+        xor a
+        ld (bigpace),a
+        ld hl,BARS_AT
+        ld de,big_bars
+        call bigdraw
+        ld de,bars_text
+        call typelines
+        ld hl,barinit
+        ld de,barstate
+        ld bc,12
+        ldir
+bars_frame:
+        call bars_build
+        call key
+        ld a,(ticks)
+        add a,3
+        ld c,a
+bars_sync:
+        in a,(V_STAT)
+        and V_VSYNC
+        jr nz,bars_insync
+        ld a,(ticks)
+        cp c
+        jr nz,bars_sync
+bars_insync:
+        di
+        ld b,0              ; its end; given up after 256 readings (more than 30 scan lines)
+bars_end:
+        in a,(V_STAT)
+        and V_VSYNC
+        jr z,bars_top
+        djnz bars_end
+bars_top:
+        ld b,BARTOP         ; the border stays black
+bars_border:
+        in a,(V_STAT)
+        add a,a             ; bit 6 into the sign
+        jp m,bars_border
+        djnz bars_border
+        ld hl,BARTAB
+        ld b,BARLINES
+        ld c,V_MODE
+bars_line:
+        ld e,(hl)
+        inc hl
+bars_wait:
+        in a,(V_STAT)
+        add a,a
+        jp m,bars_wait
+        out (c),e
+        djnz bars_line
+bars_last:
+        in a,(V_STAT)
+        add a,a
+        jp m,bars_last
+        ld a,V_80COL
+        out (V_MODE),a      ; black below the bars
+        ei
+        jr bars_frame
+
+; The table of the frame: the base colour, and each bar's twelve lines where its sine has come.
+bars_build:
+        ld hl,BARTAB
+        ld de,BARTAB+1
+        ld (hl),BARBASE
+        ld bc,BARLINES-1
+        ldir
+        ld ix,barstate
+        ld b,3
+bars_bar:
+        push bc
+        ld a,(ix+0)
+        add a,(ix+1)
+        ld (ix+0),a
+        ld l,a
+        ld h,0
+        ld de,sintab
+        add hl,de
+        ld a,(hl)           ; 0 to 199
+        srl a
+        ld c,a              ; 0 to 99
+        srl a
+        srl a
+        srl a
+        ld b,a
+        ld a,c
+        sub b               ; 0 to 87: the bar's first line
+        ld e,a
+        ld d,0
+        ld hl,BARTAB
+        add hl,de
+        ex de,hl
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld bc,BARH
+        ldir
+        ld de,4
+        add ix,de
+        pop bc
+        djnz bars_bar
+        ret
+
+; --- large letters that pass: a dot is two cells wide, the letters move one cell a step. A
+; cell changes only where two neighbouring dot columns differ: only those cells are written.
+; The message (gen.inc, marquee) is a byte per dot column, bit r the dot of row r, with its
+; first 41 columns once more behind its end.
+;
+; So that no frame shows a step half made, a step's changes are first listed (in
+; PICBUF, free on this page: the cell's address and its ninth bit, top row first), and the list
+; is written in one burst from the start of the vertical sync: one write a scan line, so the
+; burst (93 writes on average, 140 at most) is over before the beam comes back to the letters'
+; first row 38 + 8 x MARQUEE_ROW scan lines later, and a row's writes are done before the beam
+; reaches that row. A step every second frame: 30 steps a second. (The list is made after the sync
+; that follows a burst: made right after the burst it could end inside the next sync, and the
+; step would then take three frames.)
+page_marquee:
+        ld hl,tune2
+        call settune
+        call textscreen
+        ld de,marquee_colours
+        call rowcolours
+        ld de,marquee_text
+        call typelines
+        ld hl,0
+        ld (marqcol),hl
+marquee_idle:
+        call vsyncstart     ; the frame after the last burst (which ends in the frame it began after)
+        call marquee_step   ; the next step's list: about 130 scan lines, so it ends before
+        call key            ;   the next vertical sync
+        call vsyncstart     ; and that sync: the burst
+        call marquee_burst
+        jr marquee_idle
+
+; Waits for the vertical sync to begin (port 09h bit 5 rising); after three ticks without it, goes
+; on (a machine without the flag then shows the letters as before, possibly torn).
+vsyncstart:
+        ld a,(ticks)
+        add a,3
+        ld c,a
+vsyncstart_low:
+        in a,(V_STAT)
+        and V_VSYNC
+        jr z,vsyncstart_high
+        ld a,(ticks)
+        cp c
+        jr nz,vsyncstart_low
+        ret
+vsyncstart_high:
+        in a,(V_STAT)
+        and V_VSYNC
+        ret nz
+        ld a,(ticks)
+        cp c
+        jr nz,vsyncstart_high
+        ret
+
+; The list of the next step: for each changed cell its address, the high byte with the ninth bit
+; in bit 7; FFh ends it. Top row first, left to right.
+marquee_step:
+        ld hl,(marqcol)
+        inc hl
+        ld de,2*MARQLEN
+        or a
+        sbc hl,de
+        jr z,marquee_wrapped
+        add hl,de
+marquee_wrapped:
+        ld (marqcol),hl
+        ld a,l
+        and 1
+        ld c,a
+        ld b,0
+        add hl,bc
+        srl h
+        rr l
+        ld de,marquee-1
+        add hl,de
+        push hl
+        pop ix
+        ld hl,MARQ_AT
+        add hl,bc
+        ld iy,MQLIST
+        ld d,1
+marquee_row:
+        push hl
+        push ix
+        ld b,40
+marquee_cell:
+        ld a,(ix+0)
+        xor (ix+1)
+        and d
+        jr z,marquee_same
+        ld (iy+0),l
+        ld a,(ix+1)
+        and d
+        ld a,h
+        jr z,marquee_put
+        or V_BIT8
+marquee_put:
+        ld (iy+1),a
+        inc iy
+        inc iy
+marquee_same:
+        inc hl
+        inc hl
+        inc ix
+        djnz marquee_cell
+        pop ix
+        pop hl
+        ld bc,ROWLEN
+        add hl,bc
+        sla d
+        bit 7,d
+        jr z,marquee_row
+        ld (iy+1),0FFh
+        ret
+
+; Writes the list: a blank, reversed or not, into each cell; one access a horizontal retrace, as
+; vfill does it.
+marquee_burst:
+        ld hl,MQLIST
+marquee_write:
+        ld e,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        cp 0FFh
+        jr z,marquee_done
+        ld d,a
+        and 3Fh
+        or V_RD
+        out (V_ADDRH),a
+        ld a,e
+        out (V_ADDRL),a
+        ld a,' '
+        out (V_DATA),a
+        ld a,d
+        and V_BIT8+3Fh
+        out (V_ADDRH),a     ; the write signal, with the ninth bit
+        in a,(V_STAT)
+marquee_wait:
+        in a,(V_STAT)
+        and V_BUSY
+        jr nz,marquee_wait
+marquee_over:
+        in a,(V_STAT)
+        and V_BUSY
+        jr z,marquee_over
+        jr marquee_write
+marquee_done:
+        ld a,V_RD
+        out (V_ADDRH),a
+        ret
+
+; --- a curve plotted dot by dot in the 160 x 200 mode: two sines whose phases advance by a
+; figure's two steps for every dot. PICBUF is the copy of the video memory in which a byte's
+; other dot is kept. TICKDOTS dots a tick; a colour for COLTICKS ticks, blue to white; then the
+; next figure on a black screen. The speaker plays the note of the pen's height (plotnotes: a
+; note for every 16 rasters), set anew only when it changes: the curve is its own tune.
+page_plot:
+        ld hl,tune_none
+        call settune
+        xor a
+plot_figure:
+        ld (plotfig),a
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,plotfigs
+        add hl,de
+        ld de,plotdx
+        ld bc,4
+        ldir
+        ld hl,0
+        ld (plotpx),hl
+        ld h,40h            ; a quarter of a wave ahead
+        ld (plotpy),hl
+        ld hl,PICBUF        ; a black screen
+        ld de,PICBUF+1
+        ld (hl),0
+        ld bc,200*80-1
+        ldir
+        call showbuf
+        ld a,0FFh
+        ld (plotnote),a
+        ld a,1
+plot_colour:
+        ld (plotcol),a
+        ld a,COLTICKS
+        ld (plotticks),a
+plot_tick:
+        ld b,TICKDOTS
+plot_dots:
+        push bc
+        call plot_dot
+        pop bc
+        djnz plot_dots
+        ld a,(ploty)        ; the note of the pen's height
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        ld hl,plotnote
+        cp (hl)
+        jr z,plot_sounding
+        ld (hl),a
+        ld e,a
+        ld d,0
+        ld hl,plotnotes
+        add hl,de
+        di                  ; (the tick writes the same channel when a tune plays)
+        ld a,CTC_T16
+        out (CTC1),a
+        ld a,(hl)
+        out (CTC1),a
+        ei
+plot_sounding:
+        ld a,SPEAKER
+        ld (spkon),a
+        call pace
+        ld hl,plotticks
+        dec (hl)
+        jr nz,plot_tick
+        ld a,(plotcol)
+        inc a
+        cp 8
+        jp nz,plot_colour
+        ld a,(plotfig)
+        inc a
+        cp NFIGS
+        jp nz,plot_figure
+        xor a
+        jp plot_figure
+
+plot_dot:
+        ld hl,(plotpx)
+        ld de,(plotdx)
+        add hl,de
+        ld (plotpx),hl
+        ld l,h
+        ld h,0
+        ld de,sintab
+        add hl,de
+        ld a,(hl)           ; 0 to 199
+        ld c,a
+        srl a
+        srl a
+        ld b,a
+        ld a,c
+        sub b
+        add a,5             ; three quarters of it, in the middle: dot columns 5 to 155
+        ld (plotx),a
+        ld hl,(plotpy)
+        ld de,(plotdy)
+        add hl,de
+        ld (plotpy),hl
+        ld l,h
+        ld h,0
+        ld de,sintab
+        add hl,de
+        ld a,(hl)
+        ld (ploty),a
+        ld l,a              ; the byte in PICBUF: 80 x raster + column / 2
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ld a,(plotx)
+        srl a               ; carry: the right dot of the byte
+        ld e,a
+        ld d,0
+        ld a,(plotcol)
+        ld b,0F0h           ; what stays: the left dot
+        jr c,plot_right
+        rlca
+        rlca
+        rlca
+        rlca
+        ld b,0Fh
+plot_right:
+        ld c,a
+        add hl,de
+        ld de,PICBUF
+        add hl,de
+        ld a,(hl)
+        and b
+        or c
+        ld (hl),a
+        ld (plotbyte),a
+        ld a,(ploty)        ; the same byte in the video memory
+        call rasteraddr
+        ld a,(plotx)
+        srl a
+        add a,l
+        ld l,a
+        jr nc,plot_write
+        inc h
+plot_write:
+        ld a,(plotbyte)
+        ld b,1
+        ld c,V_BIT8
+        jp vfill
+
+; ---------------------------------------------------------------- text and large letters
+
+; 80 x 25 text, every row blank and white. The picture is off while the screen changes.
+textscreen:
+        call picoff
+        ld a,V_80COL
+        out (V_MODE),a
+        ld hl,0
+        ld c,0
+        ld d,25
+textscreen_row:
+        ld a,V_COLOUR+WHITE
+        ld b,1
+        call vfill
+        ld a,' '
+        ld b,80
+        call vfill
+        dec d
+        jr nz,textscreen_row
+; The picture on (HD46505S register 8).
+picon:  ld a,50h
+        jr picset
+; The picture off.
+picoff: ld a,0F0h
+picset: push af
+        ld a,8
+        out (CRTC_REG),a
+        pop af
+        out (CRTC_DATA),a
+        ret
+
+; Gives rows their colours: DE -> address of the row's first cell and a colour, FFFFh ends.
+rowcolours:
+        ld a,(de)
+        ld l,a
+        inc de
+        ld a,(de)
+        ld h,a
+        inc de
+        and l
+        inc a
+        ret z
+        ld a,(de)
+        inc de
+        or V_COLOUR
+        ld b,1
+        ld c,0
+        push de
+        call vfill
+        pop de
+        jr rowcolours
+
+; Large letters at HL from the dots at DE (1 or 0; FFh ends a row, FEh the word): a dot is two
+; reversed spaces. A dot every three ticks: the word is drawn to the music, row by row.
+bigdraw:
+        push hl
+bigdraw_dot:
+        ld a,(de)
+        inc de
+        cp 0FFh
+        jr z,bigdraw_row
+        cp 0FEh
+        jr z,bigdraw_end
+        or a
+        jr z,bigdraw_skip
+        ld a,' '
+        ld b,2
+        ld c,V_BIT8
+        push de
+        call vfill
+        pop de
+        ld a,(bigpace)      ; three ticks a dot: four dots to a sixteenth note of the tune
+        or a                ; (the bars' page draws its word at once: 0)
+        jr z,bigdraw_dot
+bigdraw_pace:
+        push af
+        call pace
+        pop af
+        dec a
+        jr nz,bigdraw_pace
+        jr bigdraw_dot
+bigdraw_skip:
+        inc hl
+        inc hl
+        jr bigdraw_dot
+bigdraw_row:
+        pop hl
+        ld bc,ROWLEN
+        add hl,bc
+        push hl
+        jr bigdraw_dot
+bigdraw_end:
+        pop hl
+        ret
+
+; Types lines: DE -> the address of a line's first cell, its bytes, 0; an address of 0 ends
+; them. Two characters a tick.
+typelines:
+        ld a,(de)
+        ld l,a
+        inc de
+        ld a,(de)
+        ld h,a
+        inc de
+        or l
+        ret z
+typelines_char:
+        ld a,(de)
+        inc de
+        or a
+        jr z,typelines
+        ld b,1
+        ld c,0
+        push de
+        call vfill
+        pop de
+        ld a,(typed)
+        inc a
+        ld (typed),a
+        rra
+        call c,pace
+        jr typelines_char
+
+; ---------------------------------------------------------------- Japanese text: drawn glyphs
+
+; 640 x 200 dots, empty: every raster gets its colour byte (white) and 80 bytes without a dot.
+; The picture is off meanwhile (about a second).
+hiresscreen:
+        call picoff
+        ld a,V_HIRES+V_80COL
+        out (V_MODE),a
+        ld ix,rastab
+        ld d,200
+hiresscreen_raster:
+        ld l,(ix+0)
+        ld h,(ix+1)
+        inc ix
+        inc ix
+        dec hl              ; the cell before the raster's first byte
+        ld a,V_COLOUR+WHITE
+        ld b,1
+        ld c,0
+        call vfill
+        xor a
+        ld b,80
+        ld c,V_BIT8
+        call vfill
+        dec d
+        jr nz,hiresscreen_raster
+        jp picon
+
+; Draws a page of Japanese text from the bytes at DE:
+;   FDh, raster    a line begins at that raster, at the left margin
+;   0 to EFh       a drawn glyph: 24 x 12 dots, 3 bytes on each of 12 rasters, from `glyphs`
+;                  (0 is the blank cell and is only stepped over)
+;   F0h-F7h, low   a drawn glyph with a number above EFh: (first byte - F0h) x 256 + low
+;   FCh, address, text, 0   a line in the machine's own type from that cell of a text row
+;   FAh, code      one of the machine's own characters, one byte wide, in the text row that
+;                  begins 4 rasters below the line's first: it stands on the glyphs' baseline
+;   F9h            one byte of space
+;   FBh, raster    a rule across the page on that raster
+;   FEh            the end
+; One glyph or character a tick; a key is looked for after every cell.
+glyphtext:
+        ld a,(de)
+        inc de
+        cp 0FEh
+        ret z
+        cp 0FDh
+        jr nz,glyphtext_notline
+        ld a,(de)
+        inc de
+        ld (glyphy),a
+        ld a,1
+        ld (glyphcol),a
+        jr glyphtext
+glyphtext_notline:
+        cp 0FBh
+        jr nz,glyphtext_notrule
+        ld a,(de)
+        inc de
+        push de
+        call rasteraddr
+        inc hl
+        ld a,0FFh
+        ld b,78
+        ld c,V_BIT8
+        call vfill
+        pop de
+        jr glyphtext
+glyphtext_notrule:
+        cp 0FCh
+        jr nz,glyphtext_nottype
+        ld a,(de)
+        ld l,a
+        inc de
+        ld a,(de)
+        ld h,a
+        inc de
+        call hirestext      ; (DE ends behind the text's 0)
+        jr glyphtext
+glyphtext_nottype:
+        ld b,1
+        cp 0F9h
+        jp z,glyphtext_step
+        cp 0FAh
+        jr nz,glyphtext_glyph
+        ; a machine character: its code into the same cell of all eight blocks
+        ld a,(de)
+        inc de
+        ld (hireschar),a
+        push de
+        ld a,(glyphy)
+        add a,4
+        call rasteraddr
+        ld a,(glyphcol)
+        ld e,a
+        ld d,0
+        add hl,de
+        ld d,8
+glyphtext_block:
+        ld a,(hireschar)
+        ld b,1
+        ld c,0
+        call vfill
+        ld bc,2047
+        add hl,bc
+        dec d
+        jr nz,glyphtext_block
+        pop de
+        halt
+        ld b,1
+        jp glyphtext_step
+glyphtext_glyph:
+        ld h,0
+        cp 0F0h
+        jr c,glyphtext_number
+        sub 0F0h            ; a number of two bytes
+        ld h,a
+        ld a,(de)
+        inc de
+glyphtext_number:
+        ld l,a
+        ld b,3
+        or h
+        jp z,glyphtext_step
+        push de
+        add hl,hl
+        add hl,hl
+        ld d,h
+        ld e,l              ; 4 x
+        add hl,hl           ; 8 x
+        add hl,de           ; 12 x
+        ld de,glyphs
+        add hl,de           ; HL -> the glyph's 12 rows of font dots
+        ; each font dot becomes three screen dots: a row's byte to its 3 bytes from widetab, into
+        ; glyphbuf (36 bytes); the disk holds 12 bytes a glyph instead of 36
+        ld de,glyphbuf
+        ld b,12
+glyphtext_widen:
+        push bc
+        push hl
+        ld l,(hl)
+        ld h,0
+        ld b,h
+        ld c,l
+        add hl,hl
+        add hl,bc           ; 3 x the row's byte
+        ld bc,widetab
+        add hl,bc
+        ldi
+        ldi
+        ldi
+        pop hl
+        inc hl
+        pop bc
+        djnz glyphtext_widen
+        ld de,glyphbuf      ; DE -> the glyph's 36 screen bytes
+        ld a,(glyphy)
+        call rasteraddr     ; (IX -> the table's entry for the first raster)
+        ld a,12
+glyphtext_row:
+        push af
+        ld l,(ix+0)
+        ld h,(ix+1)
+        inc ix
+        inc ix
+        ld a,(glyphcol)
+        add a,l
+        ld l,a
+        jr nc,glyphtext_copy
+        inc h
+glyphtext_copy:
+        ld b,3
+        ld c,V_BIT8
+        call vcopy
+        pop af
+        dec a
+        jr nz,glyphtext_row
+        pop de
+        halt                ; a glyph a tick: the text appears at a reader's pace, in step with the tune
+        ld b,3
+glyphtext_step:
+        ld a,(glyphcol)
+        add a,b
+        ld (glyphcol),a
+        call key
+        jp glyphtext
+
+; IX -> the raster table's entry for raster A; HL = that raster's first byte less one (the
+; cell of the margin's byte is HL + 1).
+rasteraddr:
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld bc,rastab
+        add hl,bc
+        push hl
+        pop ix
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ret
+
+; Writes the machine's own characters into a 640 x 200 screen: the text at DE (0 ends it) from
+; the cell at HL of a text row. A character is shown where the ninth bit is 0, one raster of it
+; from each of the eight blocks of video memory.
+hirestext:
+        ld a,(de)
+        inc de
+        or a
+        ret z
+        ld (hireschar),a
+        push de
+        push hl
+        ld d,8
+hirestext_block:
+        ld a,(hireschar)
+        ld b,1
+        ld c,0
+        call vfill
+        ld bc,2047
+        add hl,bc           ; the same cell, one block on
+        dec d
+        jr nz,hirestext_block
+        pop hl
+        pop de
+        inc hl
+        jr hirestext
+
+; Chooses the tune at HL, unless it is already playing.
+settune:
+        ld de,(tunestart)
+        or a
+        sbc hl,de
+        ret z
+        add hl,de
+        di
+        ld (tunestart),hl
+        ld (noteptr),hl
+        ld a,1
+        ld (noteleft),a
+        ei
+        ret
+
+; ---------------------------------------------------------------- the video memory
+
+; Both loops make one access per horizontal retrace, as the Technical Reference describes it
+; (pp.39-43): set address and data, read port 09h to force "busy", wait until bit 6 is 0 (the
+; retrace, in which the access is made) and until it is 1 again. While address and data change
+; the read signal is on, so that an access which fell in between would write nothing.
+
+; vfill: writes A to B cells from HL on (B = 0: 256), the ninth bit from C (0 or V_BIT8).
+; HL ends behind the last cell. Changes AF, B, E.
+vfill:  ld e,a
+vfill_next:
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a
+        ld a,l
+        out (V_ADDRL),a
+        ld a,e
+        out (V_DATA),a
+        ld a,h
+        or c
+        out (V_ADDRH),a     ; the write signal: everything is set
+        in a,(V_STAT)       ; forces busy
+vfill_wait:
+        in a,(V_STAT)
+        and V_BUSY
+        jr nz,vfill_wait
+vfill_over:
+        in a,(V_STAT)
+        and V_BUSY
+        jr z,vfill_over
+        inc hl
+        djnz vfill_next
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a     ; the write signal off
+        ret
+
+; vcopy: writes B bytes from DE to the cells from HL on, the ninth bit from C. DE and HL end
+; behind the last byte. Changes AF, B.
+vcopy:  ld a,h
+        or V_RD
+        out (V_ADDRH),a
+        ld a,l
+        out (V_ADDRL),a
+        ld a,(de)
+        out (V_DATA),a
+        ld a,h
+        or c
+        out (V_ADDRH),a
+        in a,(V_STAT)
+vcopy_wait:
+        in a,(V_STAT)
+        and V_BUSY
+        jr nz,vcopy_wait
+vcopy_over:
+        in a,(V_STAT)
+        and V_BUSY
+        jr z,vcopy_over
+        inc de
+        inc hl
+        djnz vcopy
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a
+        ret
+
+; ---------------------------------------------------------------- the tick
+
+; 100 times a second: the tick count, the keyboard, the tune.
+tick:   push af
+        push bc
+        push hl
+        ld hl,(ticks)
+        inc hl
+        ld (ticks),hl
+
+        ; the keyboard: the scan line selected at the last tick is read now (low = key down)
+        in a,(PIO_B)
+        cpl
+        ld c,a
+        ld hl,(scanptr)
+        inc hl
+        ld a,(hl)           ; what was down on this line before
+        cpl
+        and c
+        ld (hl),c
+        ld c,a              ; the keys that went down
+        ld b,0              ; what they mean
+        inc hl
+        ld a,(hl)
+        and c
+        jr z,tick_notnext
+        ld b,KEYNEXT
+tick_notnext:
+        inc hl
+        ld a,(hl)
+        and c
+        jr z,tick_notback
+        ld b,KEYBACK
+tick_notback:
+        inc hl
+        ld a,(hl)
+        and c
+        jr z,tick_notsound
+        ld a,(soundmask)
+        xor SPEAKER
+        ld (soundmask),a
+tick_notsound:
+        inc hl
+        ld a,(hl)
+        and c
+        jr z,tick_noteng
+        ld b,KEYENG
+tick_noteng:
+        inc hl
+        ld a,(hl)
+        and c
+        jr z,tick_notjap
+        ld b,KEYJAP
+tick_notjap:
+        inc hl
+        ld a,(hl)
+        and c
+        jr z,tick_notmode
+        ld b,KEYMODE
+tick_notmode:
+        inc hl
+        ld a,(hl)
+        or a
+        jr nz,tick_scan
+        ld hl,scantab
+tick_scan:
+        ld (scanptr),hl
+        ld a,b
+        or a
+        jr z,tick_nokey
+        ld (keyevt),a
+        cp KEYMODE          ; a key that turns a page or chooses a language: the disk no longer
+        jr z,tick_auto      ; runs by itself (R only changes the scroll's way)
+        xor a
+        ld (auto),a
+        jr tick_auto
+tick_nokey:
+        ld a,(auto)
+        or a
+        jr z,tick_auto
+        ld hl,(autoleft)    ; by itself: the page's time runs
+        dec hl
+        ld (autoleft),hl
+        ld a,h
+        or l
+        jr nz,tick_auto
+        ld a,KEYNEXT
+        ld (keyevt),a
+tick_auto:
+
+        ; the tune: a note sounds for its length less one tick, the last tick is silent
+        ld a,(noteleft)
+        dec a
+        ld (noteleft),a
+        jr z,tick_note
+        dec a
+        jr nz,tick_out
+        ld (spkon),a      ; A is 0
+        jr tick_out
+tick_note:
+        ld hl,(noteptr)
+        ld a,(hl)
+        cp 0FFh
+        jr nz,tick_play
+        ld hl,(tunestart)   ; the end: once more
+        ld a,(hl)
+tick_play:
+        inc hl
+        or a
+        jr z,tick_rest
+        out (CTC1),a        ; the control word, then the time constant
+        ld a,(hl)
+        out (CTC1),a
+        ld a,SPEAKER
+        ld (spkon),a
+tick_rest:
+        inc hl
+        ld a,(hl)
+        ld (noteleft),a
+        inc hl
+        ld (noteptr),hl
+tick_out:
+        ; port A: the speaker (if the sound is on) and the next scan line
+        ld hl,(scanptr)
+        ld a,(spkon)
+        ld b,a
+        ld a,(soundmask)
+        and b
+        or (hl)
+        out (PIO_A),a
+        pop hl
+        pop bc
+        pop af
+        ei
+        reti
+
+stray:  ei
+        reti
+
+        .align 8
+vectors:
+        dw stray
+        dw stray
+        dw tick
+        dw stray
+
+; The scan lines that are read, one a tick: the value for PIO port A (block and line, TR pp.16,
+; 18-22), what was down at the last reading, and the keys of the line that mean "next page",
+; "back", "sound", "English", "Japanese" and "the other way" (R, on the scroll page). 0 ends the table.
+scantab:
+        db 18h,0,01h,00h,00h,00h,00h,00h    ; KS3: right arrow
+        db 21h,0,80h,20h,00h,00h,00h,00h    ; KS4: SPACE, left arrow
+        db 14h,0,80h,00h,00h,00h,00h,00h    ; KS2: RETURN
+        db 44h,0,00h,00h,02h,00h,00h,00h    ; KSA: S
+        db 42h,0,00h,00h,00h,04h,10h,00h    ; KS9: E, J
+        db 24h,0,00h,00h,00h,00h,00h,08h    ; KS6: R
+        db 0
+
+; HD46505S registers 0 to 15 for 80 x 25 (TR p.38); register 8 F0h: picture off; 10: no cursor.
+crtc80: db 113,81,93,38h,31,6,25,28,0F0h,7,20h,7,0,0,0,0
+
+tune:
+        .include tune.inc
+tune2:
+        .include tune2.inc
+tune_none:                  ; silence (the plotted curve makes its own sound)
+        db 0,0,200
+        db 0FFh
+        .include gen.inc
+
+ticks:  dw 0
+tunestart: dw tune
+lang:   db 0
+glyphy: db 0
+glyphcol: db 0
+glyphwidth: db 0
+hireschar: db 0
+page:   db 0
+pagetab: dw pagetab_en
+pagearg: dw 0
+keyevt: db 0
+soundmask: db SPEAKER
+spkon:  db 0
+scanptr: dw 0
+noteptr: dw 0
+noteleft: db 0
+model:  db 0
+subtick: db 0
+typed:  db 0
+pos:    db 0
+dir:    db 1
+boatx:  db 0
+boatwait: db 0
+spritecol: db 0
+glintphase: db 0
+glintat: db 0
+animptr: dw 0
+modekey: db 0
+modeseen: db 0
+scrollstep: db 0
+scrolldir: db 1
+scrollmode: db 0
+scrollwait: dw 0
+auto:   db 1
+glyphbuf: ds 36
+autoleft: dw 0
+bigpace: db 3
+barstate: ds 12
+marqcol: dw 0
+plotpx: dw 0
+plotpy: dw 0
+plotdx: dw 0
+plotdy: dw 0
+plotx:  db 0
+ploty:  db 0
+plotcol: db 0
+plotbyte: db 0
+plotnote: db 0
+plotfig: db 0
+plotticks: db 0
+        ds 96
+stack:
+theend:

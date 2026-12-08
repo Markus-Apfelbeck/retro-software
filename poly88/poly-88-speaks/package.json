@@ -1,0 +1,12 @@
+{
+  "name": "@retro-software/poly88-speaks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Poly-88 Speaks: PAiA's SS-100 (the Votrax SC-01) on the Poly-88 and the System 8813, in 8080 machine code: letter-to-sound rules, two voices and the build.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts dist 1.2.0",
+    "test": "vitest run --passWithNoTests"
+  }
+}

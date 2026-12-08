@@ -1,0 +1,14 @@
+# The glue's SAVE (not from the book): the program buffer from 33 000 and the end pointer at 26 364, in
+# Scelbi's hexadecimal paper-tape format (Update 01, pp. 2-3), as the teleprinter prints and punches it
+# images: scelbal
+> 10 REM SAVE TEST
+> 20 A=5
+> 30 PRINT A*A
+> SAVE
+= SAVE
+= :101B000010B1B0A0D2C5CDA0D3C1D6C5A0D4C5D385
+= :101B1000D406B2B0A0C1BDB50CB3B0A0D0D2C9CE6E
+= :101B2000D4A0C1AAC1000000000000000000000015
+= :0216F4001B25B4
+= :0016F600F4
+= READY

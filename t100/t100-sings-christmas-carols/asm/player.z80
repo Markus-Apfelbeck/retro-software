@@ -1,0 +1,1366 @@
+; THE CHRISTMAS PLAYER for the Toshiba T100 and Pasopia PA7010.
+; New software of 2026 by the calculator and computer museum project; MIT licence (carol 6's note
+; events in gen.inc are after the edition by Nicolas Sceaux, CC BY-SA 4.0).
+; Z80 machine code, assembled by ASM80 1.11.14 (t100/the-machine-and-its-story/ASSEMBLER.md). gen.inc (written by
+; the build from src/data.ts) holds the carols as the Poly-88 player's note events, the pitch
+; table and the screens' texts.
+;
+; The machine as the program uses it (hw.inc names the source of each port):
+; - the voice: CTC channel 1 as a timer (control word 27h: prescaler 256, 07h: prescaler 16, then
+;   the time constant), its zero-count output halved by a flip-flop, gated by PIO port A bit 7
+;   (TR pp.16, 25); the settings are T-BASIC's ranges with the constant nearest pitch (pitch.ts);
+; - the tick: CTC channel 2 a timer (prescaler 256, constant 130: 120 Hz, no interrupt), channel 3
+;   a counter of channel 2's pulses (TR: channel 3's CLK/TRG is channel 2's ZC/TO), constant 2,
+;   with an interrupt: exactly 60 a second (3 993 600 / 256 / 130 / 2). The machine has no
+;   vertical-retrace interrupt;
+; - the keyboard: the matrix scanned through the PIO, every line the program needs at every tick;
+; - the screen: 80 x 25 text, written one byte per horizontal retrace (TR pp.39-43).
+;
+; The interrupt does all the music: it reads the note events, sets the CTC, opens and closes the
+; gate and turns the arpeggio, so the time of a note never depends on the drawing. It hands each
+; note to the main program through a ring of 16 entries, and the main program draws it.
+;
+; Loaded to 0100h by the boot sector (t100/the-machine-and-its-story/asm/boot.z80) and entered at `start` with
+; the ROM switched out and BC = the ROM bytes at 0327h/0328h (0000h T100, 12CAh Pasopia).
+
+        .include hw.inc
+        .include genequ.inc
+
+ROWLEN  EQU 81
+GATE    EQU 40h                 ; the note events' flags (the Poly-88 player's): slurred / tied
+STACC   EQU 80h                 ; staccato
+REST    EQU 3Fh
+CDSECS  EQU 20                  ; the menu's countdown in seconds
+SHADOW  EQU 0E000h              ; what the bars' cells show now: 8 rows of 40
+HEIGHTS EQU 0E200h              ; the heights of the 40 bars shown, in eighths of a cell
+RING    EQU 0E300h              ; 16 entries of 4 bytes: flags, length, partner, bar
+
+        ORG 0100h
+start:  di
+        ld sp,stack
+        ld hl,model             ; which machine (as the demo disk tells them apart)
+        ld (hl),0
+        ld a,c
+        or b
+        jr nz,st_n1
+        ld (hl),1
+st_n1:  ld a,c
+        cp 0CAh
+        jr nz,st_n2
+        ld a,b
+        cp 12h
+        jr nz,st_n2
+        ld (hl),2
+st_n2:
+        ; the PIO: port A all outputs (the gate and the keyboard's scan lines), B all inputs
+        ld a,0CFh
+        out (PIO_AC),a
+        xor a
+        out (PIO_AC),a
+        ld a,07h
+        out (PIO_AC),a
+        ld a,0CFh
+        out (PIO_BC),a
+        ld a,0FFh
+        out (PIO_BC),a
+        ld a,07h
+        out (PIO_BC),a
+        xor a
+        out (PIO_A),a
+        ; the CTC: every channel stopped, the program's vectors
+        ld a,CTC_STOP
+        out (CTC0),a
+        out (CTC1),a
+        out (CTC2),a
+        out (CTC3),a
+        ld a,vectors/256
+        ld i,a
+        im 2
+        ld a,vectors&255
+        out (CTC0),a
+        ; the video 8255s as the ROM sets them, 80 x 25 with the picture off
+        ld a,82h
+        out (V_PPI1),a
+        ld a,89h
+        out (V_PPI2),a
+        ld hl,crtc80
+        ld b,0
+st_crtc:
+        ld a,b
+        out (CRTC_REG),a
+        ld a,(hl)
+        out (CRTC_DATA),a
+        inc hl
+        inc b
+        ld a,b
+        cp 16
+        jr nz,st_crtc
+        ld a,V_80COL
+        out (V_MODE),a
+        ; the tick: channel 2 at 120 Hz without interrupt, channel 3 counting two of its pulses
+        ld a,CTC_T256
+        out (CTC2),a
+        ld a,130
+        out (CTC2),a
+        ld a,0D7h               ; interrupt, counter, rising edge, constant follows, reset
+        out (CTC3),a
+        ld a,2
+        out (CTC3),a
+        ld a,8
+        ld (scale),a
+        ld a,SPEAKER
+        ld (soundmask),a
+        ei
+
+; ---- the menu ---------------------------------------------------------------------------------
+menu:   call stopplay
+        ld de,menu_colours
+        ld hl,menu_lines
+        call page
+        call modelline
+        ld a,1                  ; the countdown: CDSECS s with no key, then every carol in turn
+        ld (cdon),a
+        ld a,CDSECS
+        ld (cdsec),a
+        call cdshow
+        ld hl,60
+        ld (timer),hl
+menuw:  halt
+        call keyget
+        or a
+        jr nz,menuk
+        ld a,(cdon)
+        or a
+        jr z,menuw              ; stopped by a key: the menu waits for a choice
+        ld hl,(timer)
+        ld a,h
+        or l
+        jr nz,menuw
+        ld hl,60
+        ld (timer),hl
+        ld a,(cdsec)
+        dec a
+        ld (cdsec),a
+        jp z,all
+        call cdshow
+        jr menuw
+menuk:  cp 'M'                  ; M: the menu afresh, its countdown again
+        jr z,menu
+        cp 1Bh
+        jr z,menu
+        ld b,a
+        ld a,(cdon)             ; any other key stops the countdown
+        or a
+        jr z,menuk2
+        xor a
+        ld (cdon),a
+        push bc
+        ld b,L_COUNTROW
+        ld c,L_COUNTCOL
+        call pos
+        ld de,cdstop
+        ld c,0
+        call vstr
+        pop bc
+menuk2: ld a,b
+        cp 'A'
+        jp z,all
+        cp 'H'
+        jp z,howmade
+        cp 'S'
+        jr nz,menuk3
+        call soundkey
+        jr menuw
+menuk3: sub '1'
+        jr c,menuw
+        cp NSONGS
+        jr nc,menuw
+mplay:  ld b,0
+        call play               ; one carol, then the menu
+        ld a,(action)
+        cp 3                    ; a carol's number pressed while it played: that carol
+        jp nz,menu
+        ld a,(pick)
+        jr mplay
+
+all:    xor a
+        ld (cdon),a
+alln:   ld (cursong),a
+        ld b,1
+        call play
+        ld a,(action)
+        cp 2                    ; M: back to the menu
+        jp z,menu
+        cp 3                    ; a carol's number: that carol alone, then the menu
+        jr z,allpick
+        ld hl,120               ; two seconds between carols
+        ld (timer),hl
+allw:   halt
+        call keyget
+        or a
+        jr z,allw2
+        sub '1'
+        jr c,allw2
+        cp NSONGS
+        jr c,allpk
+allw2:  ld hl,(timer)
+        ld a,h
+        or l
+        jr nz,allw
+        ld a,(cursong)
+        inc a
+        cp NSONGS
+        jr c,alln
+        jp howmade              ; the round ends with how the program was made
+allpk:  ld (pick),a
+allpick:
+        ld a,(pick)
+        jr mplay
+
+; the countdown's seconds on the menu's line
+cdshow: ld b,L_COUNTROW
+        ld c,L_COUNTCOL
+        call pos
+        ld de,cdtext
+        ld c,0
+        call vstr
+        ld a,(cdsec)
+        call dec3
+        ld b,L_COUNTROW
+        ld c,L_COUNTCOL+32
+        call pos
+        ld de,numbuf
+        ld c,0
+        jp vstr
+
+; the machine's name at the right of the header
+modelline:
+        ld a,(model)
+        ld e,a                  ; x 25
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        add a,a
+        add a,d
+        add a,e
+        ld e,a
+        ld d,0
+        ld hl,modelname
+        add hl,de
+        push hl
+        ld b,0
+        ld c,L_MODELCOL
+        call pos
+        pop de
+        ld c,0
+        jp vstr
+
+; S: the sound off or on (the gate is kept closed while it is off)
+soundkey:
+        di
+        ld a,(soundmask)
+        xor SPEAKER
+        ld (soundmask),a
+        jr nz,snd_on
+        xor a
+        ld (pioa),a
+        out (PIO_A),a
+snd_on: ei
+        ret
+
+; ---- how it was made --------------------------------------------------------------------------
+howmade:
+        call stopplay
+        ld de,how_colours
+        ld hl,how_lines
+        call page
+        call modelline
+        ld hl,1200              ; 20 s, or a key
+        ld (timer),hl
+howw:   halt
+        call keyget
+        or a
+        jr z,howi
+        cp '1'                  ; a carol's number plays it; S the sound; any other key the menu
+        jr c,howk
+        cp '1'+NSONGS
+        jr nc,howk
+        sub '1'
+        jp mplay
+howk:   cp 'S'
+        jp nz,menu
+        call soundkey
+howi:   ld hl,(timer)
+        ld a,h
+        or l
+        jr nz,howw
+        jp menu
+
+; ---- one carol --------------------------------------------------------------------------------
+; A = the carol (0 ...), B = 1 when playing every carol in turn. Returns with `action`: 0 the carol
+; ended, 1 SPACE (the next one), 2 the menu, 3 the carol in `pick`.
+play:   ld (cursong),a
+        call stopplay
+        xor a
+        ld (action),a
+        ld (shownarp),a
+        ld de,carol_colours
+        ld hl,carol_lines
+        call page
+        call modelline
+        ; the carol's entry: events, title, credit, source
+        ld a,(cursong)
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,songs
+        add hl,de
+        ld de,songev            ; its four pointers
+        ld bc,8
+        ldir
+        ld b,L_TITLEROW
+        ld c,6
+        call pos
+        ld de,(ptitle)
+        ld c,80h                ; the title reversed
+        call vstr
+        ld b,L_CREDITROW
+        ld c,6
+        call pos
+        ld de,(pcredit)
+        ld c,0
+        call vstr
+        ld b,L_FOOTROW          ; the source at the foot
+        ld c,1
+        call pos
+        ld de,(psource)
+        ld c,0
+        call vstr
+        ld a,(cursong)          ; the carol's number
+        add a,'1'
+        ld (numbuf),a
+        xor a
+        ld (numbuf+1),a
+        ld b,L_TITLEROW
+        ld c,2
+        call pos
+        ld de,numbuf
+        ld c,0
+        call vstr
+        ; the bars: none yet
+        ld hl,SHADOW
+        ld de,SHADOW+1
+        ld bc,8*40-1
+        ld (hl),' '
+        ldir
+        ld hl,HEIGHTS
+        ld de,HEIGHTS+1
+        ld bc,39
+        ld (hl),0
+        ldir
+        ld a,1
+        ld (shownbar),a
+        call status
+        call soundline
+        ; the interrupt takes over: the first event on the next tick
+        di
+        ld hl,(songev)
+        ld (evp),hl
+        xor a
+        ld (carry),a
+        ld (arp),a
+        ld (done),a
+        ld (rhead),a
+        ld (rtail),a
+        ld a,0FFh
+        ld (curtone),a
+        ld a,1
+        ld (bar),a
+        ld hl,1
+        ld (left),hl
+        ld a,2
+        ld (phase),a
+        ld a,1
+        ld (playing),a
+        ei
+pl_loop:
+        halt
+        call drain
+        ld a,(done)
+        or a
+        jr nz,pl_end
+        call keyget
+        or a
+        jr z,pl_loop
+        cp ' '
+        jr z,pl_next
+        cp 'M'
+        jr z,pl_menu
+        cp 1Bh
+        jr z,pl_menu
+        cp '+'
+        jr z,pl_fast
+        cp '-'
+        jr z,pl_slow
+        cp 'S'
+        jr z,pl_sound
+        sub '1'                 ; a carol's number: that carol, now
+        jr c,pl_loop
+        cp NSONGS
+        jr nc,pl_loop
+        ld (pick),a
+        ld a,3
+        jr pl_act
+pl_next:
+        ld a,1
+        jr pl_act
+pl_menu:
+        ld a,2
+pl_act: ld (action),a
+        jp stopplay
+pl_end: call drain
+        jp stopplay
+pl_fast:
+        ld a,(scale)
+        cp 5
+        jr c,pl_loop
+        dec a
+        jr pl_set
+pl_slow:
+        ld a,(scale)
+        cp 12
+        jr nc,pl_loop
+        inc a
+pl_set: di
+        ld (scale),a
+        call settpu
+        ei
+        call status
+        jr pl_loop
+pl_sound:
+        call soundkey
+        call soundline
+        jr pl_loop
+
+; the music stops: no event, the gate closed
+stopplay:
+        di
+        xor a
+        ld (playing),a
+        ld (pioa),a
+        out (PIO_A),a
+        ei
+        ret
+
+; ---- what the interrupt hands over, drawn ---------------------------------------------------------
+drain:  ld a,(rtail)
+        ld hl,rhead
+        cp (hl)
+        ret z
+        ld e,a
+        ld d,0
+        ld hl,RING
+        add hl,de
+        ld a,(hl)
+        ld (nflag),a
+        inc hl
+        ld a,(hl)
+        ld (nunits),a
+        inc hl
+        ld a,(hl)
+        ld (narp),a
+        inc hl
+        ld a,(hl)
+        ld (nbar),a
+        ld a,e
+        add a,4
+        and 3Fh
+        ld (rtail),a
+        call shownote
+        jr drain
+
+; the note now sounding: its name, length, articulation and the CTC's setting; the bass; the bar;
+; and a new bar at the right of the bars
+shownote:
+        ld a,(nbar)
+        ld hl,shownbar
+        cp (hl)
+        jr z,sn_bar
+        ld (hl),a
+        call status
+sn_bar: ld b,L_NOTEROW
+        ld c,L_NOTECOL
+        call pos
+        ld de,notetxt
+        ld c,0
+        call vstr               ; "Note "
+        ld a,(nflag)
+        and REST
+        cp REST
+        jr z,sn_rest
+        add a,LOWEST
+        call namefor
+        call vstr
+        ; the length
+        call lenname
+        ; the articulation
+        ld a,(nflag)
+        ld de,artleg
+        and GATE
+        jr nz,sn_art
+        ld a,(nflag)
+        ld de,artsta
+        and STACC
+        jr nz,sn_art
+        ld de,artnon
+sn_art: push de
+        ld b,L_NOTEROW
+        ld c,L_ARTCOL
+        call pos
+        pop de
+        ld c,0
+        call vstr
+        ; the CTC's setting
+        ld b,L_NOTEROW
+        ld c,L_CTCCOL
+        call pos
+        ld a,(nflag)
+        and REST
+        add a,LOWEST
+        ld e,a                  ; x TONEW (31)
+        ld d,0
+        push hl
+        ld h,d
+        ld l,e
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        or a
+        sbc hl,de
+        ld de,tonetxt
+        add hl,de
+        ex de,hl
+        pop hl
+        ld c,0
+        call vstr
+        call bassline
+        ld a,(nflag)            ; the bar's height
+        and REST
+        ld b,a
+        add a,a
+        add a,b
+        srl a
+        add a,8
+        jp roll
+sn_rest:
+        ld de,resttxt
+        call vstr
+        call lenname
+        ld b,L_NOTEROW
+        ld c,L_ARTCOL
+        call pos
+        ld de,artnon
+        ld c,0
+        call vstr
+        ld b,L_NOTEROW
+        ld c,L_CTCCOL
+        call pos
+        ld de,ctcoff
+        ld c,0
+        call vstr
+        call bassline
+        xor a
+        jp roll
+
+; the length's name at its place
+lenname:
+        ld b,L_NOTEROW
+        ld c,L_LENCOL
+        call pos
+        ld a,(nunits)
+        ld e,a                  ; x LENW (16)
+        ld d,0
+        push hl
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,lennames
+        add hl,de
+        ex de,hl
+        pop hl
+        ld c,0
+        jp vstr
+
+; DE = the three-character name of the card's step A (and a 0 after it in namebuf)
+namefor:
+        ld e,a
+        add a,a
+        add a,e
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,names
+        add hl,de
+        ld de,namebuf
+        ld bc,3
+        ldir
+        xor a
+        ld (de),a
+        pop hl
+        ld de,namebuf
+        ld c,0
+        ret
+
+; the bass (the arpeggio's partner), when it changes
+bassline:
+        ld a,(narp)
+        ld hl,shownarp
+        cp (hl)
+        ret z
+        ld (hl),a
+        ld b,L_BASSROW
+        ld c,L_NOTECOL
+        call pos
+        ld a,(shownarp)
+        or a
+        jr z,bl_none
+        ld de,basstxt
+        ld c,0
+        call vstr
+        ld a,(shownarp)
+        call namefor
+        call vstr
+        ld de,arptxt
+        jp vstr
+bl_none:
+        ld de,nobass
+        ld c,0
+        jp vstr
+
+; bar n of m, the speed
+status: ld a,(shownbar)
+        call dec3
+        ld b,L_STATUSROW
+        ld c,L_BARCOL
+        call pos
+        ld de,numbuf
+        ld c,0
+        call vstr
+        ld a,(cursong)
+        ld e,a
+        ld d,0
+        ld hl,nbars
+        add hl,de
+        ld a,(hl)
+        call dec3
+        ld b,L_STATUSROW
+        ld c,L_BARCOL+7
+        call pos
+        ld de,numbuf
+        ld c,0
+        call vstr
+        ld a,(scale)
+        sub 4
+        ld e,a
+        add a,a
+        add a,a
+        add a,e                 ; x 5
+        ld e,a
+        ld d,0
+        ld hl,speeds
+        add hl,de
+        push hl
+        ld b,L_STATUSROW
+        ld c,L_SPEEDCOL
+        call pos
+        pop de
+        ld c,0
+        jp vstr
+
+soundline:
+        ld b,L_STATUSROW
+        ld c,L_SOUNDCOL
+        call pos
+        ld de,sndon
+        ld a,(soundmask)
+        or a
+        jr nz,sl_on
+        ld de,sndoff
+sl_on:  ld c,0
+        jp vstr
+
+; A in decimal, three characters in numbuf (leading zeros as spaces)
+dec3:   ld hl,numbuf
+        ld b,' '
+        ld c,100
+        call decd
+        ld c,10
+        call decd
+        ld b,'0'
+        ld c,1
+        call decd
+        ld (hl),0
+        ret
+decd:   ld d,0
+decl:   cp c
+        jr c,decw
+        sub c
+        inc d
+        jr decl
+decw:   ld e,a
+        ld a,d
+        or a
+        jr z,decz
+        add a,'0'
+        ld b,'0'                ; digits from here on
+        jr decs
+decz:   ld a,b
+decs:   ld (hl),a
+        inc hl
+        ld a,e
+        ret
+
+; the bars move one place to the left and the new one (A = its height in eighths, 0 none) comes
+; in at the right; only the cells that change are written
+roll:   ld hl,HEIGHTS+1
+        ld de,HEIGHTS
+        ld bc,39
+        ldir
+        ld (de),a
+        ld ix,SHADOW
+        xor a
+        ld (rrow),a
+roll_row:
+        ld a,(rrow)
+        add a,L_BARTOP
+        ld b,a
+        ld c,0
+        call pos                ; HL = the row's first cell
+        ld a,(rrow)
+        ld b,a
+        ld a,7
+        sub b
+        add a,a
+        add a,a
+        add a,a
+        ld (rbase),a            ; the eighths below this row
+        ld de,HEIGHTS
+        ld b,40
+roll_cell:
+        push bc
+        ld a,(rbase)
+        ld c,a
+        ld a,(de)
+        sub c
+        jr c,rc_space
+        jr z,rc_space
+        cp 8
+        jr nc,rc_full
+        add a,7Fh               ; 80h-86h: the lower 1/8 to 7/8 of the cell
+        jr rc_have
+rc_full:
+        ld a,87h                ; the whole cell
+        jr rc_have
+rc_space:
+        ld a,' '
+rc_have:
+        cp (ix+0)
+        jr z,rc_same
+        ld (ix+0),a
+        push de
+        ld b,1
+        ld c,0
+        call vfill
+        dec hl
+        pop de
+rc_same:
+        pop bc
+        inc ix
+        inc de
+        inc hl
+        inc hl
+        djnz roll_cell
+        ld a,(rrow)
+        inc a
+        ld (rrow),a
+        cp 8
+        jr nz,roll_row
+        ret
+
+; ---- pages ------------------------------------------------------------------------------------
+; A page: the screen cleared, the rows' colours (DE: row, colour; FFh ends), the lines (HL: row,
+; column, ninth bit, the text, 0; FFh ends), the picture on.
+page:   push hl
+        push de
+        call textscreen
+        pop de
+        call rowcolours
+        pop hl
+        call lines
+        jp picon
+
+lines:  ld a,(hl)
+        cp 0FFh
+        ret z
+        ld b,a
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        push af
+        push hl
+        call pos
+        pop de
+        pop af
+        ld c,a
+        call vstr               ; DE ends at the text's 0
+        ex de,hl
+        inc hl
+        jr lines
+
+rowcolours:
+        ld a,(de)
+        cp 0FFh
+        ret z
+        inc de
+        push de
+        call rowaddr
+        dec hl                  ; the row's colour cell
+        pop de
+        ld a,(de)
+        inc de
+        or V_COLOUR
+        ld b,1
+        ld c,0
+        push de
+        call vfill
+        pop de
+        jr rowcolours
+
+; 80 x 25 text, every row blank and white, the picture off while it is written
+textscreen:
+        call picoff
+        ld a,V_80COL
+        out (V_MODE),a
+        ld hl,0
+        ld c,0
+        ld d,25
+ts_row: ld a,V_COLOUR+WHITE
+        ld b,1
+        call vfill
+        ld a,' '
+        ld b,80
+        call vfill
+        dec d
+        jr nz,ts_row
+        ret
+picon:  ld a,50h
+        jr picset
+picoff: ld a,0F0h
+picset: push af
+        ld a,8
+        out (CRTC_REG),a
+        pop af
+        out (CRTC_DATA),a
+        ret
+
+; HL = the cell of row B, column C. Changes AF, DE.
+pos:    push bc
+        ld a,b
+        call rowaddr
+        pop bc
+        ld e,c
+        ld d,0
+        add hl,de
+        ret
+
+; HL = the first character cell of row A (row x 81 + 1). Changes AF, BC, DE.
+rowaddr:
+        ld l,a
+        ld h,0
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld b,h
+        ld c,l
+        add hl,hl
+        add hl,hl
+        add hl,bc
+        add hl,de
+        inc hl
+        ret
+
+; ---- the video memory (as the demo disk's vfill and vcopy: one access per horizontal retrace) ----
+; vfill: A to B cells from HL on (B = 0: 256), the ninth bit from C. HL ends behind the last cell.
+; Changes AF, B, E.
+vfill:  ld e,a
+vf_next:
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a
+        ld a,l
+        out (V_ADDRL),a
+        ld a,e
+        out (V_DATA),a
+        ld a,h
+        or c
+        out (V_ADDRH),a         ; the write signal: everything is set
+        in a,(V_STAT)           ; forces busy
+vf_wait:
+        in a,(V_STAT)
+        and V_BUSY
+        jr nz,vf_wait
+vf_over:
+        in a,(V_STAT)
+        and V_BUSY
+        jr z,vf_over
+        inc hl
+        djnz vf_next
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a
+        ret
+
+; vstr: the bytes from DE to their 0 into the cells from HL on, the ninth bit from C. DE ends at
+; the 0, HL behind the last cell. Changes AF, B.
+vstr:   ld a,(de)
+        or a
+        jr z,vs_end
+        ld b,a
+        ld a,h
+        or V_RD
+        out (V_ADDRH),a
+        ld a,l
+        out (V_ADDRL),a
+        ld a,b
+        out (V_DATA),a
+        ld a,h
+        or c
+        out (V_ADDRH),a
+        in a,(V_STAT)
+vs_wait:
+        in a,(V_STAT)
+        and V_BUSY
+        jr nz,vs_wait
+vs_over:
+        in a,(V_STAT)
+        and V_BUSY
+        jr z,vs_over
+        inc de
+        inc hl
+        jr vstr
+vs_end: ld a,h
+        or V_RD
+        out (V_ADDRH),a
+        ret
+
+; A = the key that went down since the last call (in capitals), or 0
+keyget: di
+        ld a,(keyevt)
+        ld b,a
+        xor a
+        ld (keyevt),a
+        ld a,b
+        ei
+        ret
+
+; ---- the tick: 60 times a second ----------------------------------------------------------------
+tick:   push af
+        push bc
+        push de
+        push hl
+        ld hl,(timer)           ; the main program's timer counts down to 0
+        ld a,h
+        or l
+        jr z,tk_timer
+        dec hl
+        ld (timer),hl
+tk_timer:
+        call keyscan
+        ld a,(playing)
+        or a
+        call nz,seq
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ei
+        reti
+
+stray:  ei
+        reti
+
+; The keyboard: every line of scantab is driven in turn and its return lines read (low = down);
+; a key that went down since the last tick leaves its character in keyevt. The gate's bit goes
+; out with every scan line.
+keyscan:
+        ld hl,scantab
+ks_line:
+        ld a,(hl)
+        or a
+        jr z,ks_end
+        ld b,a
+        ld a,(pioa)
+        or b
+        out (PIO_A),a
+        ld b,6                  ; about 20 us for the lines to settle
+ks_wait:
+        djnz ks_wait
+        in a,(PIO_B)
+        cpl
+        inc hl
+        ld c,a                  ; down now
+        ld a,(hl)
+        cpl
+        and c                   ; went down
+        ld (hl),c
+        inc hl
+        ld b,8
+ks_bit: rrca
+        jr nc,ks_nb
+        ld e,a
+        ld a,(hl)
+        or a
+        jr z,ks_z
+        ld (keyevt),a
+ks_z:   ld a,e
+ks_nb:  inc hl
+        djnz ks_bit
+        jr ks_line
+ks_end: ld a,(pioa)
+        out (PIO_A),a
+        ret
+
+; The music, one tick: the note sounding goes on (the arpeggio turns), or its release begins, or
+; the next event is read. The same timeline as the Poly-88 player's (score.ts `timeline`): a note
+; sounds its length less one tick and is released for that tick; a slurred note sounds its whole
+; length; a staccato note half of it, at least one tick; a rest closes the gate.
+seq:    ld hl,(left)
+        dec hl
+        ld (left),hl
+        ld a,h
+        or l
+        jr z,sq_turn
+        ld a,(phase)
+        dec a
+        ret nz
+        jp arpstep              ; a tick inside a sounding note
+sq_turn:
+        ld a,(phase)
+        dec a
+        jr nz,sq_ev
+        ld hl,(rel)             ; the sounding part is over: the release, if any
+        ld a,h
+        or l
+        jr z,sq_ev
+        ld (left),hl
+        ld a,2
+        ld (phase),a
+        jp gateoff
+sq_ev:  ld hl,(evp)
+sq_ev1: ld a,(hl)
+        inc hl
+        cp 0FFh
+        jp z,sq_end
+        cp 0FEh
+        jr z,sq_tempo
+        cp 0FDh
+        jp z,sq_bar
+        cp 0FCh
+        jp z,sq_arp
+        ld b,a                  ; a note or a rest: its flags, its length in thirty-seconds
+        ld c,(hl)
+        inc hl
+        ld (evp),hl
+        ld (evflag),a
+        call length
+        ld (nticks),hl
+        call post
+        ld a,(evflag)
+        and REST
+        cp REST
+        jr z,sq_rest
+        add a,LOWEST
+        ld (pitch),a
+        call settone
+        call gateon
+        xor a
+        ld (arpph),a
+        ld hl,(nticks)
+        ld a,(evflag)
+        bit 7,a
+        jr nz,sq_stac
+        bit 6,a
+        jr nz,sq_on
+        ld a,h                  ; a plain note: its length less one tick
+        or a
+        jr nz,sq_less
+        ld a,l
+        cp 2
+        jr c,sq_on
+sq_less:
+        dec hl
+        jr sq_on
+sq_stac:
+        srl h                   ; staccato: half, at least one tick
+        rr l
+        ld a,h
+        or l
+        jr nz,sq_on
+        inc hl
+sq_on:  ld (left),hl
+        ex de,hl
+        ld hl,(nticks)
+        or a
+        sbc hl,de
+        ld (rel),hl
+        ld a,1
+        ld (phase),a
+        ret
+sq_rest:
+        call gateoff
+        ld hl,(nticks)
+        ld (left),hl
+        ld a,2
+        ld (phase),a
+        ret
+sq_tempo:
+        ld a,(hl)
+        inc hl
+        ld (tempo),a
+        push hl
+        call settpu
+        pop hl
+        jp sq_ev1
+sq_bar: ld a,(bar)
+        inc a
+        ld (bar),a
+        jp sq_ev1
+sq_arp: ld a,(hl)               ; FCh n: the arpeggio's partner from here on (the card's step), 0 none
+        inc hl
+        ld (arp),a
+        jp sq_ev1
+sq_end: ld (evp),hl
+        call gateoff
+        xor a
+        ld (playing),a
+        inc a
+        ld (done),a
+        ret
+
+; the arpeggio: while a note sounds and a partner is set, the turns run tune, tune, partner (the
+; partner a third of the time); the CTC is set only when the pitch changes
+arpstep:
+        ld a,(arp)
+        or a
+        ret z
+        ld a,(arpph)
+        inc a
+        cp 3
+        jr c,arp1
+        xor a
+arp1:   ld (arpph),a
+        cp 2
+        ld a,(arp)
+        jr z,settone
+        ld a,(pitch)
+; the CTC for the card's step A, unless it is set to it already
+settone:
+        ld hl,curtone
+        cp (hl)
+        ret z
+        ld (hl),a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,pitchtab
+        add hl,de
+        ld a,(hl)
+        out (CTC1),a            ; the control word: the range
+        inc hl
+        ld a,(hl)
+        out (CTC1),a            ; the time constant
+        ret
+
+gateon: ld a,(soundmask)
+        jr gateset
+gateoff:
+        xor a
+gateset:
+        ld (pioa),a
+        out (PIO_A),a
+        ret
+
+; HL = the ticks of a note of C thirty-seconds: (C x tpu + carry) / 16, the carry kept
+length: ld a,(tpu)
+        ld e,a
+        ld d,0
+        ld hl,0
+        ld a,c
+        or a
+        jr z,len_d
+        ld b,c
+len_l:  add hl,de
+        djnz len_l
+len_d:  ld a,(carry)
+        ld e,a
+        add hl,de
+        ld a,l
+        and 0Fh
+        ld (carry),a
+        ld b,4
+len_s:  srl h
+        rr l
+        djnz len_s
+        ld a,h
+        or l
+        ret nz
+        inc hl                  ; (never 0: at least one tick)
+        ret
+
+; tpu = tempo x scale / 8
+settpu: ld a,(tempo)
+        ld e,a
+        ld d,0
+        ld hl,0
+        ld a,(scale)
+        ld b,a
+stp_l:  add hl,de
+        djnz stp_l
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        ld (tpu),a
+        ret
+
+; the note to the ring for the main program: flags, length, partner, bar
+post:   ld a,(rhead)
+        ld e,a
+        ld d,0
+        ld hl,RING
+        add hl,de
+        ld a,(evflag)
+        ld (hl),a
+        inc hl
+        ld (hl),c
+        inc hl
+        ld a,(arp)
+        ld (hl),a
+        inc hl
+        ld a,(bar)
+        ld (hl),a
+        ld a,e
+        add a,4
+        and 3Fh
+        ld (rhead),a
+        ret
+
+        .align 8
+vectors:
+        dw stray                ; channel 0
+        dw stray                ; channel 1
+        dw stray                ; channel 2
+        dw tick                 ; channel 3: the tick
+
+; The scan lines the program reads (TR pp.16, 18-22; t100/src/machine/keyboard.ts): the value for
+; PIO port A (block bit A4/A5/A6, line bit A0-A3), what was down at the last tick, and the
+; character of each return line KR0 to KR7: the keys the program uses, 1 for any other key (it
+; stops the menu's countdown), 0 for no key. KS0 (SHIFT, CTRL, GRAPH, CAPS LOCK) is not read. 0
+; ends the table.
+scantab:
+        db 12h,0, 1,'1','2','3','4','5','6',1     ; KS1: the pad's 0 to 7
+        db 14h,0, 1,1,'-',1,1,1,1,1               ; KS2: the pad's 8 9 -, the arrows, CLS, the pad's ., RETURN
+        db 18h,0, 1,1Bh,1,1,0,0,0,0               ; KS3: right arrow, ESC, DEL, TAB
+        db 21h,0, 1,1,1,1,1,1,0,' '               ; KS4: LABEL, (KANJI), COPY, BREAK, INS, left arrow, SPACE
+        db 22h,0, 1,1,1,1,1,1,1,1                 ; KS5: PF1 to PF8
+        db 24h,0, '1',1,'4',1,1,1,'+',1           ; KS6: 1, 0, 4, R, Y, backslash, = + (the plus key), backquote
+        db 28h,0, '2','3',1,1,1,1,1,1             ; KS7: 2, 3, 8, T, U, 7, [, ]
+        db 41h,0, '-','5','6',1,'H',1,1,1         ; KS8: - _, 5, 6, F, H, 9, quote, < >
+        db 42h,0, 1,1,1,1,1,1,1,1                 ; KS9: Q W E G J I O P
+        db 44h,0, 'A','S',1,1,1,1,1,1             ; KSA: A, S, D, V, N, K, L, ;
+        db 48h,0, 1,1,1,1,'M',1,1,1               ; KSB: Z X C B, M, comma, period, slash
+        db 0
+
+; HD46505S registers 0 to 15 for 80 x 25 (TR p.38); register 8 F0h: picture off; 10: no cursor.
+crtc80: db 113,81,93,38h,31,6,25,28,0F0h,7,20h,7,0,0,0,0
+
+; ---- the texts --------------------------------------------------------------------------------
+cdtext: db "The carols play automatically in    s", 0
+cdstop: db "Stopped: choose a carol              ", 0
+notetxt: db "Note ", 0
+resttxt: db "-- ", 0
+artleg: db "legato  ", 0
+artsta: db "staccato", 0
+artnon: db "        ", 0
+ctcoff: db "gate closed                   ", 0
+basstxt: db "Bass ", 0
+arptxt: db " under it: the tune two ticks, the bass one", 0
+nobass: db "                                                     ", 0
+sndon:  db "Sound on ", 0
+sndoff: db "Sound off", 0
+speeds: db "200%", 0, "160%", 0, "133%", 0, "114%", 0, "100%", 0, " 89%", 0, " 80%", 0, " 73%", 0, " 67%", 0
+
+        .include gen.inc
+
+; ---- the program's variables --------------------------------------------------------------------
+model:  db 0
+action: db 0                    ; 1 the next carol, 2 the menu, 3 the carol in pick
+pick:   db 0
+cursong: db 0
+cdon:   db 0
+cdsec:  db 0
+timer:  dw 0
+keyevt: db 0
+soundmask: db 0
+pioa:   db 0                    ; port A's gate bit as it is now
+scale:  db 8
+tempo:  db 0
+tpu:    db 0
+carry:  db 0
+bar:    db 0
+pitch:  db 0
+curtone: db 0
+arp:    db 0
+arpph:  db 0
+phase:  db 0                    ; 1 a note sounds, 2 released or a rest
+playing: db 0
+done:   db 0
+evflag: db 0
+evp:    dw 0
+songev: dw 0
+ptitle: dw 0
+pcredit: dw 0
+psource: dw 0
+left:   dw 0
+rel:    dw 0
+nticks: dw 0
+rhead:  db 0
+rtail:  db 0
+nflag:  db 0
+nunits: db 0
+narp:   db 0
+nbar:   db 0
+shownbar: db 0
+shownarp: db 0
+rrow:   db 0
+rbase:  db 0
+numbuf: ds 4
+namebuf: ds 4
+        ds 128
+stack:
+theend:

@@ -1,0 +1,5 @@
+Poly-88 Sings Christmas Carols (formerly The Christmas Player), 2026: a carol player for PAiA's 8780 D/A on the Poly-88 and the System 8813.
+new (MIT): asm/player.a80, build.ts, src/*.ts, tools/*.py (written November 2026 from PAiA's article on the 8780, the POLY-88 System Volume II and PolyMorphic's System Programmer's Guide)
+derived (CC BY-SA 4.0): carol 6's note events in src/carols.ts (id for-unto-us), from Nicolas Sceaux's LilyPond edition of Handel's Messiah (github.com/nsceaux/nenuvar, commit 4a3ac1ba1992)
+public domain: the melodies of carols 1-5 (sources in src/carols.ts); their transcriptions and arrangements are the project's (MIT)
+imported 8 Dec 2026 from the project's source of the library pack; the images are byte for byte the pack's media (poly88.program.christmas-player 1.1.4, program 1.1.1)

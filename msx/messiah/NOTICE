@@ -1,0 +1,48 @@
+The Messiah suite for the MSX2+: notice on the parts of this program and their terms
+
+1. The note text and the music data
+
+   The score sources the build reads (../../shared/messiah-score/src-nsceaux/)
+   are LilyPond parts of G. F. Handel, Messiah HWV 56, from the edition by
+   Nicolas Sceaux (https://github.com/nsceaux/nenuvar, commit
+   4a3ac1ba199209636d5db9e9012a9ec4f6cccc44), unchanged, licensed CC BY-SA 4.0
+   (https://creativecommons.org/licenses/by-sa/4.0/). The music data the
+   build makes from them (the driver streams in the cartridge) is an
+   adaptation and is licensed CC BY-SA 4.0 as well: "after the edition by
+   Nicolas Sceaux". Handel's music itself is in the public domain. The
+   licence's text: ../../shared/messiah-score/src-nsceaux/LICENSE.CC-BY-SA-4.0.
+
+2. The chorale
+
+   ../../shared/messiah-score/demo-score/pieces/chorale_bwv245.py and the
+   music data made from it: J. S. Bach, BWV 245, No. 40, transcribed from the
+   Bach-Gesellschaft-Ausgabe XII/1 (1863, public domain); CC0 1.0
+   (https://creativecommons.org/publicdomain/zero/1.0/).
+
+3. The credits picture
+
+   data/credits.yjk, data/credits-prompt.yjk
+
+   The portrait in data/credits.yjk is made from a photograph, for the end
+   credits "In Memoriam Roland". It is used with the permission of its rights
+   holders and is NOT covered by the MIT licence; it may be copied only as
+   part of this program. The photograph is not part of this repository. The
+   lettering in both pictures is set in DejaVu (Copyright (c) 2003 Bitstream,
+   Inc.; Bitstream Vera licence, text in data/LICENSE.DejaVu); the fonts
+   themselves are not in this repository.
+
+4. The assembler
+
+   ASM80 1.11.14 (Martin Maly, MIT) is installed by npm from the public npm
+   registry at build time (package-lock.json); it is not part of this
+   repository.
+
+5. Everything else
+
+   All other files (the Z80 code, the tools, the documents) are the
+   project's own work, licensed under the MIT licence in LICENSE; the
+   documents in docs/ are licensed CC BY 4.0
+   (https://creativecommons.org/licenses/by/4.0/).
+
+No ROM is in the cartridge or in this folder: C-BIOS and the YM2413's
+instrument patches come with the machine.

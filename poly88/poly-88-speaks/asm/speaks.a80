@@ -1,0 +1,293 @@
+; POLY SPEAKS: type English, the Votrax SC-01 on PAiA's SS-100 says it, the words appear as they are
+; spoken. New software of 2026 by the calculator and computer museum project; MIT licence.
+; 8080 machine code, assembled by ASM80 1.11.14 (8080 mode). hw.inc (written by the build) says where
+; the program loads and where the screen is; tables.inc (written by the build from the NRL rules, the
+; report's Votrax rules, the dictionary and the vowel table) holds every table.
+;
+; Two voices, chosen with ESC and kept until the machine is reset:
+;   1976: the NRL letter-to-sound rules (Elovitz, Johnson, McHugh, Shore, NRL Report 7948, 1976;
+;         transcription Greg Kennedy, p5-NRL-TextToPhoneme, the Unlicense) and the report's own rules
+;         from its phonemes to the Votrax's, inflection 0, the clock at PAiA's setting;
+;   2026: the same rules with an exception dictionary, numbers in words, stress, the vowels' timing
+;         variants by stress and place, inflection by sentence, and pauses by punctuation.
+;
+; What the program relies on, with its source:
+; - The SS-100 (PAiA SS100-L, Fig. 3 and 5): the data port 30H takes the phoneme (D0-D5) and the
+;   inflection (D6, D7); the parameter port 31H takes the control word (bit 7 the interrupt, bits
+;   6-5 the power, bit 4 speech or effects, bits 3-0 the clock); the chip's A/R raises the interrupt
+;   on VI6, which the Poly-88's encoder makes RST 1.
+; - RST 1 in the Monitor 4.0 and in the 8813's PROMs 8.2 alike: PUSH PSW, B, D, H, then a jump
+;   through the RAM vector at 0C10H (POLY-88 Vol. II; SPG's SRA1). The program puts its handler
+;   there while it runs and gives the old one back when it quits.
+; - The console wormholes WH0 (input, 0C20H) and WH1 (output, 0C24H).
+
+        .include hw.inc
+
+SPORT   EQU 30h                 ; SS-100 data port
+PPORT   EQU 31h                 ; SS-100 parameter port
+PARAM   EQU 0A0h                ; interrupt on, medium power, speech; OR the clock
+SRA1    EQU 0C10h
+WH0     EQU 0C20h
+WH1     EQU 0C24h
+WORD    EQU 80h
+ENDB    EQU 0FFh
+GAP     EQU 41
+COMMA   EQU 42
+PERIOD  EQU 43
+QUEST   EQU 44
+DASH    EQU 45
+STRESS  EQU 46
+VLAST   EQU 15
+PA0     EQU 3
+PA1     EQU 62
+WROW    EQU 4                   ; the words: rows 4 to 8
+WROWS   EQU 5
+PROW    EQU 10                  ; the phonemes: rows 10 to 12
+PROWS   EQU 3
+IROW    EQU 14                  ; the line typed
+
+        .ORG ORIGIN
+start:  JMP init
+        JMP init
+
+init:   LXI SP,stack
+        DI
+        XRA A
+        OUT PPORT               ; the card's interrupt off
+        LHLD SRA1               ; keep the system's RST 1 handler
+        SHLD oldsra
+        LXI H,isr
+        SHLD SRA1
+        EI
+        XRA A
+        STA last
+        CALL drawscr
+        ; the opening, in the 1976 voice and then in the 2026 voice
+        XRA A
+        STA mode
+        CALL modeln
+        LXI H,opening
+        CALL setline
+        CALL say
+        LXI H,120
+        CALL pause
+        MVI A,1
+        STA mode
+        CALL modeln
+        LXI H,opening
+        CALL setline
+        CALL say
+
+; ---- the prompt -------------------------------------------------------------------------------
+prompt: CALL inclr
+        LXI H,0
+        SHLD llen
+pkey:   CALL WH0
+        ANI 7Fh
+        CPI 0Dh
+        JZ penter
+        CPI 1Bh
+        JZ pmode
+        CPI 09h
+        JZ howmade
+        CPI 03h
+        JZ quit
+        CPI 08h
+        JZ pdel
+        CPI 7Fh
+        JZ pdel
+        CPI ' '
+        JC pkey
+        MOV B,A
+        LDA llen
+        CPI 60
+        JNC pkey
+        MOV E,A
+        MVI D,0
+        LXI H,line
+        DAD D
+        MOV M,B
+        INX H
+        MVI M,0
+        INR A
+        STA llen
+        CALL inshow
+        JMP pkey
+pdel:   LDA llen
+        ORA A
+        JZ pkey
+        DCR A
+        STA llen
+        MOV E,A
+        MVI D,0
+        LXI H,line
+        DAD D
+        MVI M,0
+        CALL inshow
+        JMP pkey
+pmode:  LDA mode
+        XRI 1
+        STA mode
+        CALL modeln
+        JMP pkey
+penter: LDA llen
+        ORA A
+        JNZ pent2
+        LDA last                ; RETURN alone: the last line again
+        ORA A
+        JZ pkey
+        LXI H,lastln
+        CALL setline
+        JMP pent3
+pent2:  LXI H,line              ; keep it for RETURN alone
+        LXI D,lastln
+        MVI B,62
+pcopy:  MOV A,M
+        STAX D
+        INX H
+        INX D
+        DCR B
+        JNZ pcopy
+        MVI A,1
+        STA last
+pent3:  CALL say
+        JMP prompt
+
+quit:   DI
+        XRA A
+        OUT PPORT
+        LHLD oldsra
+        SHLD SRA1
+        EI
+        MVI A,0Ch
+        CALL WH1
+        JMP EXIT
+
+; ---- how it was made --------------------------------------------------------------------------
+howmade:
+        CALL cls
+        CALL header
+        LXI H,htext
+        CALL block
+        LXI H,howft
+        LXI D,SCREEN+15*64
+        CALL puts
+        CALL WH0
+        CALL drawscr
+        CALL modeln
+        JMP prompt
+
+; ---- speaking ---------------------------------------------------------------------------------
+; HL = a line (zero at its end) to the line buffer
+setline:
+        LXI D,line
+setl:   MOV A,M
+        STAX D
+        INX H
+        INX D
+        ORA A
+        JNZ setl
+        RET
+
+; the line in `line`: normalize, convert, voice, speak with the words and phonemes on the screen
+say:    CALL areas
+        CALL normal
+        CALL convert
+        LDA mode
+        ORA A
+        JNZ say26
+        CALL voice76
+        JMP say2
+say26:  CALL voice26
+say2:   ; speak: the cue list from its start; the handler takes it from here
+        XRA A
+        STA done
+        STA shown
+        STA sent
+        STA psent
+        DCR A
+        STA curw
+        STA showw
+        LXI H,cues
+        SHLD qp
+        DI
+        MVI A,PARAM+8
+        OUT PPORT               ; the interrupt on: the idle chip asks at once
+        EI
+sayw:   CALL follow
+        LDA done
+        ORA A
+        JZ sayw
+        CALL follow
+        RET
+
+; the screen follows the speaker: the words up to the one being said, the phonemes sent
+follow: LDA curw
+        MOV B,A
+        LDA showw
+        CMP B
+        JZ folp
+        INR A
+        STA showw
+        CALL wshow
+        JMP follow
+folp:   LDA sent
+        MOV B,A
+        LDA psent
+        CMP B
+        RZ
+        INR A
+        STA psent
+        CALL pshow
+        JMP folp
+
+        .include isr.inc
+
+; HL ticks of the 60 Hz clock
+pause:  LDA TIMER
+        MOV B,A
+pausw:  LDA TIMER
+        CMP B
+        JZ pausw
+        MOV B,A
+        DCX H
+        MOV A,H
+        ORA L
+        JNZ pausw
+        RET
+TIMER   EQU 0C00h
+
+        .include normal.inc
+
+        .include engine.inc
+        .include screen.inc
+        .include tables.inc
+
+; ---- the variables ----------------------------------------------------------------------------
+mode:   DB 0
+last:   DB 0
+llen:   DB 0
+done:   DB 0
+curw:   DB 0
+showw:  DB 0
+sent:   DB 0
+psent:  DB 0
+shown:  DB 0
+ntype:  DB 0
+oldsra: DW 0
+qp:     DW 0
+np:     DW 0
+lp:     DW 0
+nval:   DW 0
+nst:    DW 0
+theend:
+line:   DS 64
+lastln: DS 64
+        DB 0
+norm:   DS 400
+        DB 0
+toks:   DS 128
+phon:   DS 600
+cues:   DS 1400
+        DS 128
+stack:

@@ -1,0 +1,9 @@
+[package]
+name = "csterm-build"
+description = "Builds CSTERM's release images from src/ with the project's assembler, reproducibly, with SHA256SUMS"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+z80asm = { path = "../asm" }

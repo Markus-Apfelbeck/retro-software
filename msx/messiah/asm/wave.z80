@@ -1,0 +1,258 @@
+; The voices' waveforms: each voice's plane carries its own pitch contour. Every frame one of the six waves
+; (the four sung voices, violin I hanging from the orchestra's band, the bassi rising from the continuo's band)
+; takes a step: its area moves one 4-pixel group to the left (HMMM) and the newest group, at the right edge,
+; gets the height of the note the sound driver is playing on that channel now (a table per voice: the pitch
+; over the voice's range), or, while the voice rests, sinks 4 lines a step. So the edge is the voice's line
+; as it is sung, the present at the right, the bar before drifting out to the left. The colour comes from the
+; plane's colour swatch, kept out of sight in VRAM page 1 (an HMMM).
+; After the C64 demo's C64 demo (the planes are the voices; the height is the pitch; a rest sinks). Our own code, MIT.
+;
+; wave_desc, 12 bytes an entry (tools/build.py): channel, x (region left), width (bytes), y top, height max,
+; direction (0 rises from the plane below, 1 hangs from the band above), source x, source y (the plane's colour
+; block, low byte), the height table address (word), the source y's high byte, spare.
+WD_CH:      EQU 0
+WD_X:       EQU 1
+WD_W:       EQU 2
+WD_Y:       EQU 3
+WD_HMAX:    EQU 4
+WD_DIR:     EQU 5
+WD_SX:      EQU 6
+WD_SY:      EQU 7
+WD_HTAB:    EQU 8
+WD_SYH:     EQU 10
+WD_TX:      EQU 11          ; direction 2: the x of the trace's tint swatch (page 1, the same line)
+WD_SIZE:    EQU 12
+N_WAVES:    EQU 6
+
+; wave_step: one wave a frame, the enabled ones (wave_mask bit n = wave n)
+wave_step:
+            ld a,(wave_mask)
+            or a
+            ret z
+            ld a,(wave_turn)
+            inc a
+            cp N_WAVES
+            jr c,wave_step1
+            xor a
+wave_step1:
+            ld (wave_turn),a
+            ld b,a
+            ld a,(wave_mask)
+            inc b
+wave_step2:
+            rrca
+            djnz wave_step2
+            ret nc                  ; this wave is off
+            ld a,(wave_turn)
+            ld l,a
+            ld h,0
+            add hl,hl
+            add hl,hl
+            ld d,h
+            ld e,l
+            add hl,hl
+            add hl,de               ; * 12
+            ld de,(wave_ptr)
+            add hl,de
+            push hl
+            pop iy
+            ; the height: the note's while the channel sounds, else sinking
+            ld a,(wave_turn)
+            ld e,a
+            ld d,0
+            ld hl,wave_h
+            add hl,de
+            push hl
+            ld a,(iy+WD_CH)
+            ld l,a
+            ld h,0
+            add hl,hl
+            add hl,hl
+            add hl,hl
+            add hl,hl
+            add hl,hl               ; * 32
+            ld de,chans
+            add hl,de
+            push hl
+            pop ix
+            bit 0,(ix+CH_FLAGS)
+            jr z,wave_sink
+            ld l,(iy+WD_HTAB)
+            ld h,(iy+WD_HTAB+1)
+            ld e,(ix+CH_NOTE)
+            ld d,0
+            add hl,de
+            ld a,(hl)
+            jr wave_have
+wave_sink:
+            pop hl
+            push hl
+            ld a,(hl)
+            sub 4
+            jr nc,wave_have
+            xor a
+wave_have:
+            pop hl
+            ld (hl),a
+            ld (wave_cur),a
+            ld a,(iy+WD_DIR)
+            cp 2
+            jp z,wave_trace
+            ; 1. the area one group to the left
+            ld a,(iy+WD_X)
+            add a,4
+            ld (cmd_sx),a
+            ld l,(iy+WD_Y)
+            ld h,0
+            ld (cmd_sy),hl
+            ld (cmd_dy),hl
+            ld a,(iy+WD_X)
+            ld (cmd_dx),a
+            ld l,(iy+WD_W)
+            ld h,0
+            ld de,4
+            or a
+            sbc hl,de
+            ld (cmd_nx),hl
+            ld l,(iy+WD_HMAX)
+            ld h,0
+            ld (cmd_ny),hl
+            ld a,0D0h
+            call vdp_cmd_src
+            ; 2. the newest group: the plane's colour for the height, white for the rest
+            ld a,(iy+WD_X)
+            add a,(iy+WD_W)
+            sub 4
+            ld (cmd_dx),a
+            ld hl,4
+            ld (cmd_nx),hl
+            ld a,(iy+WD_DIR)
+            or a
+            jr nz,wave_hang
+            ; rising: white at the top (hmax - h), the colour below (h)
+            ld a,(iy+WD_HMAX)
+            ld hl,wave_cur
+            sub (hl)
+            jr z,wave_rise_col
+            ld l,a
+            ld h,0
+            ld (cmd_ny),hl
+            ld l,(iy+WD_Y)
+            ld (cmd_dy),hl
+            ld a,0F8h
+            ld (cmd_clr),a
+            ld a,0C0h
+            call vdp_cmd_dest
+wave_rise_col:
+            ld a,(wave_cur)
+            or a
+            ret z
+            ld l,a
+            ld h,0
+            ld (cmd_ny),hl
+            ld a,(iy+WD_Y)
+            add a,(iy+WD_HMAX)
+            ld hl,wave_cur
+            sub (hl)
+            ld l,a
+            ld h,0
+            ld (cmd_dy),hl
+            jr wave_copy
+wave_hang:
+            ; hanging: the colour at the top (h), white below (hmax - h)
+            ld a,(wave_cur)
+            or a
+            jr z,wave_hang_white
+            ld l,a
+            ld h,0
+            ld (cmd_ny),hl
+            ld l,(iy+WD_Y)
+            ld (cmd_dy),hl
+            call wave_copy
+wave_hang_white:
+            ld a,(iy+WD_HMAX)
+            ld hl,wave_cur
+            sub (hl)
+            ret z
+            ld l,a
+            ld h,0
+            ld (cmd_ny),hl
+            ld hl,wave_cur
+            ld a,(iy+WD_Y)
+            add a,(hl)
+            ld l,a
+            ld h,0
+            ld (cmd_dy),hl
+            ld a,0F8h
+            ld (cmd_clr),a
+            ld a,0C0h
+            jp vdp_cmd_dest
+wave_copy:
+            ld a,(iy+WD_SX)
+            ld (cmd_sx),a
+            ld l,(iy+WD_SY)
+            ld h,(iy+WD_SYH)
+            ld (cmd_sy),hl
+            ld a,0D0h
+            jp vdp_cmd_src
+
+; direction 2: a voice's trace down its stripe (the later pieces): the stripe moves down 4 lines (HMMM upwards,
+; from the bottom), its top 4 lines take the stripe's colour (the swatch, the stripe's width), and while the
+; voice sounds a mark 8 pixels wide in the stripe's lighter tint sits at its pitch (the table gives the x offset).
+wave_trace:
+            ld a,(iy+WD_X)
+            ld (cmd_sx),a
+            ld (cmd_dx),a
+            ld a,(iy+WD_Y)
+            add a,(iy+WD_HMAX)
+            dec a                   ; the bottom line
+            ld l,a
+            ld h,0
+            ld (cmd_dy),hl
+            ld de,4
+            or a
+            sbc hl,de
+            ld (cmd_sy),hl
+            ld l,(iy+WD_W)
+            ld h,0
+            ld (cmd_nx),hl
+            ld l,(iy+WD_HMAX)
+            ld h,0
+            or a
+            sbc hl,de
+            ld (cmd_ny),hl
+            ld a,08h                ; DIY: upwards
+            ld (cmd_arg),a
+            ld a,0D0h
+            call vdp_cmd_src
+            xor a
+            ld (cmd_arg),a
+            ; the top: the stripe's colour
+            ld l,(iy+WD_Y)
+            ld h,0
+            ld (cmd_dy),hl
+            ld hl,4
+            ld (cmd_ny),hl
+            call wave_copy
+            ; the mark
+            ld a,(wave_turn)
+            ld e,a
+            ld d,0
+            ld hl,wave_h
+            add hl,de
+            ld a,(hl)
+            or a
+            ret z
+            bit 0,(ix+CH_FLAGS)
+            ret z
+            add a,(iy+WD_X)
+            ld (cmd_dx),a
+            ld hl,8
+            ld (cmd_nx),hl
+            ld a,(iy+WD_TX)         ; the mark: the stripe's own colour, lifted (the tint swatch)
+            ld (cmd_sx),a
+            ld l,(iy+WD_SY)
+            ld h,(iy+WD_SYH)
+            ld (cmd_sy),hl
+            ld a,0D0h
+            jp vdp_cmd_src

@@ -1,0 +1,18 @@
+{
+ "_comment": "Messiah.app stage map: one table for sound and picture (project decisions 26 Nov 2026). All positions from the audience's view. side: left/centre/right; row: the depth row (front = nearest the audience); pan: -1 left .. +1 right (equal-power); depth: 0 front .. 1 rear (level falls and the reverb send rises with depth); x, y: the centre of the section's light field on the ND screen (1120 x 832, origin top left; the audience is at the bottom), w, h its size; colour, band: names in data/palette.json (the project's palette).",
+ "layout": "Choir (the project's layout): sopranos front left in front of the tenors (back left), altos front right in front of the basses (back right); the soloists at the front of the stage on the left, in front of the first violins. Orchestra behind and around: first violins far left, second violins left-centre, violas centre-right, cellos and basses right, continuo (harpsichord) centre, oboes and trumpets with timpani at the rear centre.",
+ "sections": [
+  {"id": "soli",     "name": "soloists",             "side": "left",   "row": "front of the stage", "pan": -0.75, "depth": 0.00, "x": 175, "y": 735, "w": 150, "h": 80,  "colour": "warm white",   "band": "vermilion"},
+  {"id": "vcanto",   "name": "sopranos",             "side": "left",   "row": "choir front",        "pan": -0.35, "depth": 0.08, "x": 420, "y": 660, "w": 210, "h": 100, "colour": "pink",         "band": "hot pink"},
+  {"id": "valto",    "name": "altos",                "side": "right",  "row": "choir front",        "pan":  0.35, "depth": 0.08, "x": 700, "y": 660, "w": 210, "h": 100, "colour": "yellow",       "band": "orange"},
+  {"id": "vtenore",  "name": "tenors",               "side": "left",   "row": "choir back",         "pan": -0.35, "depth": 0.22, "x": 420, "y": 540, "w": 210, "h": 100, "colour": "turquoise",    "band": "emerald"},
+  {"id": "vbasso",   "name": "basses",               "side": "right",  "row": "choir back",         "pan":  0.35, "depth": 0.22, "x": 700, "y": 540, "w": 210, "h": 100, "colour": "ultramarine",  "band": "royal blue"},
+  {"id": "violino1", "name": "first violins",        "side": "left",   "row": "orchestra front",    "pan": -0.90, "depth": 0.30, "x": 160, "y": 560, "w": 170, "h": 170, "colour": "lemon",        "band": "red"},
+  {"id": "violino2", "name": "second violins",       "side": "left",   "row": "orchestra middle",   "pan": -0.50, "depth": 0.48, "x": 330, "y": 400, "w": 200, "h": 110, "colour": "ice white",    "band": "royal blue"},
+  {"id": "viola",    "name": "violas",               "side": "right",  "row": "orchestra middle",   "pan":  0.45, "depth": 0.48, "x": 790, "y": 400, "w": 200, "h": 110, "colour": "olive yellow", "band": "bright green"},
+  {"id": "bassi",    "name": "cellos and basses",    "side": "right",  "row": "orchestra front",    "pan":  0.85, "depth": 0.35, "x": 960, "y": 560, "w": 170, "h": 170, "colour": "night blue",   "band": "crimson"},
+  {"id": "continuo", "name": "continuo",             "side": "centre", "row": "orchestra middle",   "pan":  0.00, "depth": 0.55, "x": 560, "y": 390, "w": 150, "h": 90,  "colour": "warm white",   "band": "salmon"},
+  {"id": "oboe",     "name": "oboes",                "side": "centre", "row": "orchestra rear",     "pan": -0.15, "depth": 0.72, "x": 440, "y": 250, "w": 170, "h": 90,  "colour": "cream",        "band": "light green"},
+  {"id": "tromba",   "name": "trumpets and timpani", "side": "centre", "row": "orchestra rear",     "pan":  0.10, "depth": 0.90, "x": 680, "y": 230, "w": 190, "h": 90,  "colour": "yellow 3",     "band": "deep navy"}
+ ]
+}

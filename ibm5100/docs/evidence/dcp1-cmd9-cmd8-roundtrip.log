@@ -1,0 +1,163 @@
+booted 32 KiB BASIC at 7.10 s
+----- screen at 16.05 s
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+MARK 2,1,1                                                      
+                                                                
+ READY                                                     28385
+
+----- screen at 40.63 s
+DIAG          DCP1                            DCP1              
+                                                                
+C DUMP  MEM@        END@                                        
+        FILE#       TYPE                                        
+        SELT                                                    
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+MARK 2,1,1                                                      
+                                                                
+                                                           28385
+
+----- screen at 41.93 s
+DIAG          DCP1                            DCP1              
+                                                                
+C DUMP  MEM@  1000  END@                                        
+        FILE#       TYPE                                        
+        SELT                                                    
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+MARK 2,1,1                                                      
+                                                                
+                                                           28385
+
+----- screen at 45.63 s
+DIAG          DCP1                            DCP1              
+                                                                
+C DUMP  MEM@  1000  END@  10FF                                  
+        FILE# 0001  TYPE  0048                                  
+        SELT  0000                                              
+        EXEC ←                                                  
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+MARK 2,1,1                                                      
+                                                                
+                                                           28385
+
+----- screen at 65.83 s
+DIAG          DCP1                            DCP1              
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+MARK 2,1,1                                                      
+A AHC B R       N C C B  AE⌊                     A B ¨ COØ      
+                                                                
+
+----- screen at 78.01 s
+DIAG          DCP1                            DCP1              
+                                                                
+C LOAD  MEM@                                                    
+        FILE#                                                   
+        SELT                                                    
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+LOAD 0                                                          
+                                                                
+                                                           28385
+
+----- screen at 80.91 s
+DIAG          DCP1                            DCP1              
+                                                                
+C LOAD  MEM@  1000                                              
+        FILE# 0001                                              
+        SELT  0000                                              
+        EXEC ←                                                  
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+LOAD 0                                                          
+                                                                
+                                                           28385
+
+----- screen at 101.11 s
+DIAG          DCP1                            DCP1              
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+LOAD 0                                                          
+A B C B R       N A C B  AE⌊09                   A B ¨ AOØEP    
+                                                                
+
+----- screen at 103.51 s
+CHESS 5100    DCP1                            DCP1              
+                                                                
+BR  MEM@    1000                                                
+    EXEC ←                                                      
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+LOAD 0                                                          
+A B C B R       N A C B  AE⌊09                   A B ¨ AOØEP    
+                                                                
+

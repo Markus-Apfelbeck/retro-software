@@ -1,0 +1,19 @@
+The Machine and Its Story (the T100 Tour): notice on its parts and their terms
+
+1. font/k8x12/ (k8x12.bdf, k8x12.txt)
+
+   The Japanese bitmap font k8x12, version 2021-05-05, by Num Kadoma,
+   https://littlelimit.net/k8x12.htm, taken unchanged from
+   https://littlelimit.net/arc/k8x12/k8x12_bdf_2021-05-05.zip.
+   Copyright (C) 2015-2021 Num Kadoma, under its own free licence
+   ("Unlimited permission is granted to use, copy, and distribute them,
+   with or without modification, either commercially or
+   noncommercially."). The licence is quoted in full, with the archive's
+   checksums, in font/k8x12/SOURCE.md. The Japanese pages of the disk use
+   its glyphs.
+
+2. Everything else
+
+   The program, the build and the texts are the project's own work,
+   licensed under the MIT licence in LICENSE. The disk holds nothing of
+   Toshiba's.

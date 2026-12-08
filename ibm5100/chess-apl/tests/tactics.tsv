@@ -1,0 +1,6 @@
+hanging queen (Nxd5)	4k3/8/8/3q4/8/4N3/8/4K3 w - -	E3D5
+queen attacked by a defended pawn (move away, not Qxe5)	4k3/8/3p4/4p3/3Q4/8/8/4K3 w - -	!D4E5,!D4D4
+defended pawn (not Qxd5)	4k3/8/2p5/3p4/8/8/3Q4/4K3 w - -	!D2D5
+promotion (a8=Q)	8/P6k/8/8/8/8/8/K7 w - -	A7A8Q
+hanging rook for Black (Bxa1)	4k3/8/8/8/8/8/1b6/R3K3 b - -	B2A1
+recapture (exd5)	4k3/8/8/3n4/4P3/8/8/4K3 w - -	E4D5

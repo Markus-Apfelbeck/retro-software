@@ -1,0 +1,895 @@
+; THE CHRISTMAS PLAYER for PAiA's 8780 Equally Tempered D/A on the Poly-88 and the System 8813.
+; New software of 2026 by the calculator and computer museum project; MIT licence.
+; 8080 machine code, assembled by ASM80 1.11.14 (see ASSEMBLER.md). Two builds from this source:
+; hw.inc (written by the build) says where the program loads, where the screen is and how a key is
+; seen: the tape for the Poly-88's Monitor 4.0, the disk for the 8813's Exec. songs.inc (written by
+; the build from src/carols.ts) holds the carols as note events and the screen's tables.
+;
+; What the program relies on, with its source:
+; - The 8780 on port FFH: D0-D5 the semitone, D6 trigger flag 1 (the gate), as PAiA's article and
+;   Easy Music (Tape 15) use it; OUT 0 at the end, as Easy Music does.
+; - TIMER, the four bytes at 0C00H that the system's 60 Hz clock routine counts (POLY-88 Vol. II,
+;   Monitor 4.0 listing: "TIME executes 60 times a second automatically, incrementing four byte
+;   location called TIMER"; seen counting up under Exec too). One tick of the player is one step of
+;   its lowest byte.
+; - The console input wormhole WH0 at 0C20H (Vol. II p. 52, the same address under Exec: SPG).
+; - The VTI's screen of 64 x 16 cells: a byte with bit 7 set is a character, without it a graphics
+;   cell of 2 x 3 blocks, a block lit when its bit is 0 (bits 5, 4, 3 the left column from the top,
+;   2, 1, 0 the right).
+
+        .include hw.inc
+
+PAIA    EQU 0FFh                ; PAiA 8780 data port
+TIMER   EQU 0C00h
+WH0     EQU 0C20h
+WH1     EQU 0C24h
+GATE    EQU 40h
+LOWEST  EQU 24                  ; the card's step of the player's step 0 (C3)
+ROLLTOP EQU 6                   ; the bars' first row
+ROLLN   EQU 7                   ; and their rows
+
+        .ORG ORIGIN
+start:  JMP init                ; the program's start
+        JMP init                ; and reentry (Exec's REENTER: USER+3)
+
+init:   LXI SP,stack
+        EI
+        XRA A
+        OUT PAIA
+        STA action
+        MVI A,8
+        STA scale
+        LDA TIMER
+        STA lastt
+
+; ---- the menu ---------------------------------------------------------------------------------
+menu:   CALL cls
+        CALL header
+        LXI H,mtext
+        CALL block
+        LXI H,tree
+        CALL pic
+        LXI H,menuft
+        LXI D,SCREEN+15*64
+        CALL puts
+        MVI A,1                 ; the countdown: CDSECS s with no key, then every carol in turn,
+        STA cdon                ; the seconds shown as they pass (#2070)
+        MVI A,CDSECS
+        STA cdsec
+        MVI A,60
+        STA cdsub
+        CALL cdshow
+menuw:  CALL tick
+        CALL keyget
+        ORA A
+        JNZ menuk
+        LDA cdon
+        ORA A
+        JZ menuw                ; stopped by a key: the menu waits for a choice
+        LDA cdsub
+        DCR A
+        STA cdsub
+        JNZ menuw
+        MVI A,60
+        STA cdsub
+        LDA cdsec
+        DCR A
+        STA cdsec
+        JZ all
+        CALL cdshow
+        JMP menuw
+menuk:  CPI 'M'                 ; M: the menu afresh, its countdown again (a start plan types it
+        JZ menu                 ; once the machine runs at real speed)
+        MOV B,A
+        LDA cdon                ; any other key stops the countdown
+        ORA A
+        JZ menuk2
+        XRA A
+        STA cdon
+        PUSH B
+        LXI H,cdstop
+        LXI D,CDLINE
+        CALL puts
+        POP B
+menuk2: MOV A,B
+        CPI 'A'
+        JZ all
+        CPI 'H'
+        JZ howmade
+        CPI 'Q'
+        JZ quit
+        SUI '1'
+        JC menuw
+        CPI NSONGS
+        JNC menuw
+        MVI B,0
+mplay:  CALL play               ; one carol, then the menu
+        LDA action
+        CPI 3                   ; a carol's number pressed while it played: that carol
+        JNZ menu
+        LDA pick
+        MVI B,0
+        JMP mplay
+
+all:    XRA A
+        STA cdon                ; the menu's countdown is over
+        MVI A,1
+        STA inturn
+        XRA A
+allnx:  STA cursong
+        MVI B,1
+        CALL play
+        LDA action
+        CPI 2                   ; M: back to the menu
+        JZ allend
+        CPI 3                   ; a carol's number: that carol alone, then the menu
+        JZ allpick
+        LXI H,120               ; two seconds between carols
+        CALL waitn
+        LDA action
+        CPI 3                   ; a number in the pause: that carol
+        JZ allpick
+        LDA cursong
+        INR A
+        CPI NSONGS
+        JC allnx
+        XRA A
+        STA inturn
+        JMP howmade             ; the round ends with how the program was made
+allend: XRA A
+        STA inturn
+        JMP menu
+allpick:
+        XRA A
+        STA inturn
+        LDA pick
+        MVI B,0
+        JMP mplay
+
+; the countdown's seconds on the menu's line
+cdshow: LDA cdsec
+        LXI D,CDNUM
+        JMP dec3
+
+quit:   XRA A
+        OUT PAIA
+        MVI A,0Ch               ; form feed through the console: the system's screen afresh
+        CALL WH1
+        JMP EXIT
+
+; ---- how it was made --------------------------------------------------------------------------
+howmade:
+        CALL cls
+        CALL header
+        LXI H,htext
+        CALL block
+        LXI H,howft
+        LXI D,SCREEN+15*64
+        CALL puts
+        LXI H,1200              ; 20 s, or a key
+        SHLD idle
+howw:   CALL tick
+        CALL keyget
+        ORA A
+        JZ howi
+        CPI '1'                 ; a carol's number plays it; any other key, the menu
+        JC menu
+        CPI '1'+NSONGS
+        JNC menu
+        MOV B,A                 ; the carol's number, as the menu takes it
+        JMP menuk2
+howi:
+        LHLD idle
+        DCX H
+        SHLD idle
+        MOV A,H
+        ORA L
+        JNZ howw
+        JMP menu
+
+; ---- one carol --------------------------------------------------------------------------------
+; A = the carol (0 ...), B = 1 when playing every carol in turn.
+play:   STA cursong
+        XRA A
+        STA action
+        STA carry
+        STA bar
+        STA arp                 ; no arpeggio until the score sets one
+        STA sounding
+        INR A
+        STA bar                 ; bar 1
+        MVI A,LOWEST
+        STA pitch
+        CALL cls
+        CALL header
+        ; the song's entry: events, title, credit, source
+        LDA cursong
+        ADD A
+        ADD A
+        ADD A                   ; x 8
+        MOV E,A
+        MVI D,0
+        LXI H,songs
+        DAD D
+        MOV E,M
+        INX H
+        MOV D,M
+        INX H
+        XCHG
+        SHLD evp
+        XCHG
+        PUSH H
+        MOV E,M                 ; the title
+        INX H
+        MOV D,M
+        XCHG
+        LXI D,SCREEN+2*64+4
+        CALL puts
+        POP H
+        INX H
+        INX H
+        PUSH H
+        MOV E,M                 ; the credit
+        INX H
+        MOV D,M
+        XCHG
+        LXI D,SCREEN+3*64+4
+        CALL puts
+        POP H
+        INX H
+        INX H
+        MOV E,M                 ; the source at the foot
+        INX H
+        MOV D,M
+        XCHG
+        LXI D,SCREEN+15*64
+        CALL puts
+        LDA cursong             ; the carol's number
+        ADI '1'
+        ORI 80h
+        STA SCREEN+2*64+1
+        LXI H,arrtxt
+        LXI D,SCREEN+14*64
+        CALL puts
+        LXI H,keytxt
+        LXI D,SCREEN+4*64+33
+        CALL puts
+        LXI H,notetxt
+        LXI D,SCREEN+5*64+4
+        CALL puts
+        CALL baseln
+        CALL status
+        LDA TIMER               ; the first note starts on a tick
+        STA lastt
+        CALL tick
+
+evloop: LHLD evp
+        MOV A,M
+        INX H
+        CPI 0FFh
+        JZ evend
+        CPI 0FEh
+        JZ evtemp
+        CPI 0FDh
+        JZ evbar
+        CPI 0FCh
+        JZ evarp
+        MOV B,A                 ; a note or a rest
+        MOV C,M                 ; its length
+        INX H
+        SHLD evp
+        MOV A,B
+        STA evflag
+        CALL length             ; HL = its ticks
+        SHLD nticks
+        LDA evflag
+        ANI 3Fh
+        CPI 3Fh
+        JZ evrest
+        ADI LOWEST
+        STA pitch
+        ORI GATE
+        OUT PAIA                ; the note starts
+        XRA A
+        STA arpph               ; the partner comes on the second tick
+        CALL shownote
+        ; how long it sounds
+        LHLD nticks
+        LDA evflag
+        ANI 80h
+        JNZ evstac
+        LDA evflag
+        ANI 40h
+        JNZ evfull
+        MOV A,H                 ; a plain note: its length less one tick
+        ORA A
+        JNZ evless
+        MOV A,L
+        CPI 2
+        JC evfull
+evless: DCX H
+        JMP evon
+evstac: MOV A,H                 ; staccato: half, at least a tick
+        RAR
+        MOV H,A
+        MOV A,L
+        RAR
+        MOV L,A
+        MOV A,H
+        ORA L
+        JNZ evon
+        INX H
+        JMP evon
+evfull: LHLD nticks
+evon:   PUSH H
+        MVI A,1
+        STA sounding            ; while it sounds, the arpeggio runs on every tick
+        CALL waitn
+        XRA A
+        STA sounding
+        POP D
+        LDA action
+        ORA A
+        JNZ evstop
+        LHLD nticks             ; what is left of its length, released
+        MOV A,L
+        SUB E
+        MOV L,A
+        MOV A,H
+        SBB D
+        MOV H,A
+        ORA L
+        JZ evloop
+        LDA pitch
+        OUT PAIA                ; the gate off: the note is released
+        CALL waitn
+        LDA action
+        ORA A
+        JNZ evstop
+        JMP evloop
+
+evrest: LDA pitch
+        OUT PAIA                ; a rest: the gate off
+        CALL showrest
+        LHLD nticks
+        CALL waitn
+        LDA action
+        ORA A
+        JNZ evstop
+        JMP evloop
+
+evtemp: MOV A,M
+        INX H
+        SHLD evp
+        STA tempo
+        CALL settpu
+        JMP evloop
+
+evarp:  MOV A,M                 ; FCH n: the arpeggio partner from here on, 0 none
+        INX H
+        SHLD evp
+        STA arp
+        JMP evloop
+
+evbar:  SHLD evp
+        LDA bar
+        INR A
+        STA bar
+        CALL status
+        JMP evloop
+
+evstop: CPI 1                   ; SPACE: the next carol (or the menu when playing one)
+        JNZ evend
+        XRA A
+        STA action
+evend:  XRA A
+        STA sounding            ; a carol stopped by a key: no arpeggio in the menu
+        OUT PAIA
+        RET
+
+; HL = the ticks of a note of C thirty-seconds: (C x tpu + carry) / 16, the carry kept
+length: LDA tpu
+        MOV E,A
+        MVI D,0
+        LXI H,0
+        MOV A,C
+lenl:   ORA A
+        JZ lend
+        DAD D
+        DCR A
+        JMP lenl
+lend:   LDA carry
+        MOV E,A
+        DAD D
+        MOV A,L
+        ANI 0Fh
+        STA carry
+        MVI B,4
+lens:   MOV A,H                 ; HL >> 4
+        ORA A
+        RAR
+        MOV H,A
+        MOV A,L
+        RAR
+        MOV L,A
+        DCR B
+        JNZ lens
+        RET
+
+; tpu = tempo x scale / 8
+settpu: LDA tempo
+        MOV E,A
+        MVI D,0
+        LXI H,0
+        LDA scale
+stl:    DAD D
+        DCR A
+        JNZ stl
+        MOV A,L                 ; HL >> 3
+        MVI B,3
+sts:    MOV A,H
+        ORA A
+        RAR
+        MOV H,A
+        MOV A,L
+        RAR
+        MOV L,A
+        DCR B
+        JNZ sts
+        STA tpu
+        RET
+
+; ---- time -------------------------------------------------------------------------------------
+; one tick: until TIMER has moved past the last tick counted (a tick missed while drawing is
+; counted at once), the keys read meanwhile
+tick:   CALL keyplay
+        LDA lastt
+        MOV B,A
+tickw:  LDA TIMER
+        CMP B
+        JZ tickw
+        MOV A,B
+        INR A
+        STA lastt
+        RET
+
+; HL ticks, or until a key asks to stop
+waitn:  MOV A,H
+        ORA L
+        RZ
+waitl:  PUSH H
+        CALL tick
+        POP H
+        LDA action
+        ORA A
+        RNZ
+        DCX H
+        MOV A,H
+        ORA L
+        RZ
+        CALL arpstep            ; a tick inside the note: the arpeggio's next turn
+        JMP waitl
+
+; the arpeggio: while a note sounds and a partner is set, every tick sets the card's note (the
+; melody two ticks, the partner one, the gate held) (the 8780 is one voice; about 50 cycles of a tick's 30,700)
+arpstep:
+        LDA sounding
+        ORA A
+        RZ
+        LDA arp
+        ORA A
+        RZ
+        LDA arpph               ; the turns run melody, melody, partner: the partner a third of
+        INR A                   ; the time, so the bass is a third less present than the melody
+        CPI 3
+        JNZ arps1
+        XRA A
+arps1:  STA arpph
+        CPI 2
+        JNZ arpme
+        LDA arp
+        JMP arpout
+arpme:  LDA pitch
+arpout: ORI GATE
+        OUT PAIA
+        RET
+
+; the keys while a carol plays: + and - the speed, SPACE the next carol, M the menu, 1-5 that carol
+keyplay:
+        LDA playing
+        ORA A
+        RZ
+        CALL keyget
+        ORA A
+        RZ
+        CPI ' '
+        JZ kspace
+        CPI 'M'
+        JZ kmenu
+        CPI 1Bh
+        JZ kmenu
+        CPI '+'
+        JZ kfast
+        CPI '='
+        JZ kfast
+        CPI '-'
+        JZ kslow
+        CPI '1'                 ; a carol's number: that carol, now
+        RC
+        CPI '1'+NSONGS
+        RNC
+        SUI '1'
+        STA pick
+        MVI A,3
+        STA action
+        RET
+kspace: MVI A,1
+        STA action
+        RET
+kmenu:  MVI A,2
+        STA action
+        RET
+kfast:  LDA scale
+        CPI 5
+        RC
+        DCR A
+        JMP kset
+kslow:  LDA scale
+        CPI 12
+        RNC
+        INR A
+kset:   STA scale
+        CALL settpu
+        JMP status
+
+; A = the key waiting (in capitals), or 0
+keyget: CALL KEYHIT
+        ORA A
+        RZ
+        CALL WH0
+        ANI 7Fh
+        CPI 'a'
+        RC
+        CPI 'z'+1
+        RNC
+        SUI 20h
+        RET
+
+; ---- the screen -------------------------------------------------------------------------------
+cls:    LXI H,SCREEN
+        LXI B,1024
+clsl:   MVI M,0A0h
+        INX H
+        DCX B
+        MOV A,B
+        ORA C
+        JNZ clsl
+        XRA A
+        STA playing
+        RET
+
+; the title and the line under it
+header: LXI H,title
+        LXI D,SCREEN
+        CALL puts
+        LXI H,SCREEN+64
+        MVI B,64
+hdl:    MVI M,1Bh               ; the top blocks of a cell lit
+        INX H
+        DCR B
+        JNZ hdl
+        RET
+
+; the text at HL to the screen at DE, to its zero byte
+puts:   MOV A,M
+        ORA A
+        RZ
+        ORI 80h
+        STAX D
+        INX H
+        INX D
+        JMP puts
+
+; lines: a row byte (FF ends), a column byte, the text, zero
+block:  MOV A,M
+        CPI 0FFh
+        RZ
+        INX H
+        PUSH H
+        MOV L,A                 ; row x 64
+        MVI H,0
+        DAD H
+        DAD H
+        DAD H
+        DAD H
+        DAD H
+        DAD H
+        XCHG
+        POP H
+        MOV A,M
+        INX H
+        PUSH H
+        LXI H,SCREEN
+        DAD D
+        MOV E,A
+        MVI D,0
+        DAD D
+        XCHG
+        POP H
+        CALL puts
+        INX H
+        JMP block
+
+; a picture of graphics cells: row, column, width, height, then the cells row by row
+pic:    MOV A,M                 ; row x 64
+        INX H
+        PUSH H
+        MOV L,A
+        MVI H,0
+        DAD H
+        DAD H
+        DAD H
+        DAD H
+        DAD H
+        DAD H
+        XCHG
+        POP H
+        MOV A,M                 ; + column
+        INX H
+        PUSH H
+        LXI H,SCREEN
+        DAD D
+        MOV E,A
+        MVI D,0
+        DAD D
+        XCHG                    ; DE = the first cell
+        POP H
+        MOV B,M                 ; width
+        INX H
+        MOV C,M                 ; height
+        INX H
+picr:   PUSH B
+        PUSH D
+picc:   MOV A,M
+        STAX D
+        INX H
+        INX D
+        DCR B
+        JNZ picc
+        XCHG                    ; the next row: DE + 64
+        POP H
+        PUSH D
+        LXI D,64
+        DAD D
+        POP D
+        XCHG
+        POP B
+        DCR C
+        JNZ picr
+        RET
+
+; the line under the bars, and the bars cleared
+baseln: LXI H,SCREEN+(ROLLTOP+ROLLN)*64
+        MVI B,64
+bll:    MVI M,36h               ; the bottom blocks lit
+        INX H
+        DCR B
+        JNZ bll
+        MVI A,1
+        STA playing
+        RET
+
+; bar n of m, the speed
+status: LXI H,bartxt
+        LXI D,SCREEN+4*64+4
+        CALL puts
+        LDA bar
+        LXI D,SCREEN+4*64+8
+        CALL dec3
+        LXI H,oftxt
+        LXI D,SCREEN+4*64+12
+        CALL puts
+        LDA cursong
+        MOV E,A
+        MVI D,0
+        LXI H,nbars
+        DAD D
+        MOV A,M
+        LXI D,SCREEN+4*64+15
+        CALL dec3
+        LXI H,spdtxt
+        LXI D,SCREEN+4*64+20
+        CALL puts
+        LDA scale
+        SUI 4
+        MOV E,A
+        ADD A
+        ADD A
+        ADD E                   ; x 5
+        MOV E,A
+        MVI D,0
+        LXI H,speeds
+        DAD D
+        LXI D,SCREEN+4*64+26
+        JMP puts
+
+; A in decimal, three cells at DE (leading zeros as spaces)
+dec3:   MVI B,0A0h
+        MVI C,100
+        CALL decd
+        MVI C,10
+        CALL decd
+        MVI B,0B0h
+        MVI C,1
+decd:   MVI H,0
+decl:   CMP C
+        JC decw
+        SUB C
+        INR H
+        JMP decl
+decw:   PUSH PSW
+        MOV A,H
+        ORA A
+        JZ decz
+        ORI 0B0h
+        MVI B,0B0h              ; digits from here on
+        JMP decs
+decz:   MOV A,B
+decs:   STAX D
+        INX D
+        POP PSW
+        RET
+
+; the note now sounding: its name and length, and a new bar at the right of the bars
+shownote:
+        LDA evflag
+        ANI 3Fh
+        MOV C,A                 ; the step
+        MOV L,A                 ; its name: 3 characters
+        MVI H,0
+        MOV E,L
+        MOV D,H
+        DAD H
+        DAD D
+        LXI D,names
+        DAD D
+        LXI D,SCREEN+5*64+10
+        MVI B,3
+snl:    MOV A,M
+        ORI 80h
+        STAX D
+        INX H
+        INX D
+        DCR B
+        JNZ snl
+        CALL showlen
+        LDA evflag              ; the articulation
+        LXI H,artleg
+        ANI 40h
+        JNZ sna
+        LDA evflag
+        LXI H,artsta
+        ANI 80h
+        JNZ sna
+        LXI H,artnon
+sna:    LXI D,SCREEN+5*64+40
+        CALL puts
+        MOV A,C
+        JMP roll
+
+showrest:
+        LXI H,resttxt
+        LXI D,SCREEN+5*64+10
+        CALL puts
+        CALL showlen
+        LXI H,artnon
+        LXI D,SCREEN+5*64+40
+        CALL puts
+        MVI A,37
+        JMP roll
+
+; the length's name (from the table by thirty-seconds)
+showlen:
+        LHLD evp
+        DCX H
+        MOV L,M                 ; the length
+        MVI H,0
+        DAD H
+        LXI D,lennames
+        DAD D
+        MOV E,M
+        INX H
+        MOV D,M
+        XCHG
+        LXI D,SCREEN+5*64+16
+        JMP puts
+
+; the bars move one cell to the left, and the new one (A = the step, 37 none) is drawn at the right
+roll:   PUSH PSW
+        LXI H,SCREEN+ROLLTOP*64
+        MVI C,ROLLN
+rorow:  MOV D,H
+        MOV E,L
+        INX H
+        MVI B,63
+rocel:  MOV A,M
+        STAX D
+        INX H
+        INX D
+        DCR B
+        JNZ rocel
+        DCR C
+        JNZ rorow
+        POP PSW
+        MOV L,A                 ; the step's column: 7 cells
+        MVI H,0
+        MOV E,L
+        MOV D,H
+        DAD H
+        DAD H
+        DAD H
+        MOV A,L
+        SUB E
+        MOV L,A
+        MOV A,H
+        SBB D
+        MOV H,A                 ; x 7
+        LXI D,columns
+        DAD D
+        LXI D,SCREEN+ROLLTOP*64+63
+        MVI B,ROLLN
+rocol:  MOV A,M
+        STAX D
+        INX H
+        PUSH H
+        LXI H,64
+        DAD D
+        XCHG
+        POP H
+        DCR B
+        JNZ rocol
+        RET
+
+; ---- the texts --------------------------------------------------------------------------------
+notetxt: DB "Note", 0
+bartxt: DB "Bar", 0
+oftxt:  DB "of", 0
+spdtxt: DB "Speed", 0
+keytxt: DB "SPACE next  M menu  + - speed", 0
+resttxt: DB "-- ", 0
+artleg: DB "legato  ", 0
+artsta: DB "staccato", 0
+artnon: DB "        ", 0
+arrtxt: DB "Arranged 2026 by the calculator and computer museum project", 0  ; carol 6's data is CC BY-SA 4.0: no "MIT" on its screen
+speeds: DB "200%", 0, "160%", 0, "133%", 0, "114%", 0, "100%", 0, " 89%", 0, " 80%", 0, " 73%", 0, " 67%", 0
+menuft: DB "Sources: PAiA 8780 article (J. S. Simonton); POLY-88 Vol. II", 0
+howft:  DB "Sources: tools/poly88-christmas; the README of this pack", 0
+
+        .include songs.inc
+
+; ---- the program's variables ------------------------------------------------------------------
+action: DB 0                    ; 1 next carol, 2 the menu, 3 the carol in pick
+pick:   DB 0                    ; the carol a number key chose
+scale:  DB 8
+tempo:  DB 0
+tpu:    DB 0
+carry:  DB 0
+lastt:  DB 0
+bar:    DB 0
+pitch:  DB 0
+cursong: DB 0
+arp:    DB 0                    ; the arpeggio partner (the card's step), 0 none
+arpph:  DB 0                    ; 1 while the card plays the partner
+sounding: DB 0                  ; 1 while a note sounds (not in its release)
+inturn: DB 0
+cdon:   DB 0                    ; 1 while the menu counts down to every carol in turn
+cdsec:  DB 0                    ; its seconds left
+cdsub:  DB 0                    ; and the ticks left of the second
+playing: DB 0
+evflag: DB 0
+evp:    DW 0
+nticks: DW 0
+idle:   DW 0
+        DS 96
+stack:
+theend:

@@ -1,0 +1,12 @@
+{
+  "name": "@retro-software/t100-the-machine-and-its-story",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Machine and Its Story, a demo disk for the Toshiba T100 and Pasopia in Z80 machine code with the machines' history in it.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "test": "vitest run --passWithNoTests"
+  }
+}

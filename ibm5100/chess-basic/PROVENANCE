@@ -1,0 +1,4 @@
+CHESS 5100, 2026: a chess program for the IBM 5100 in IBM 5100 BASIC (SA21-9217-3), written in December 2026. new (MIT): src/CHESS.LBAS (the labelled source), build/CHESS.BAS and build/CHESST.BAS (numbered by tools/lbas from it).
+No historical chess program for the 5100 is known (docs/HISTORY.md); nothing here is derived from third-party code.
+Evaluation: piece-square values by formula, in the spirit of T. Michniewski's "Simplified Evaluation Function" (chessprogramming wiki); the numbers are the project's.
+Perft reference counts: chessprogramming wiki "Perft Results"; cross-checked with python-chess.

@@ -1,0 +1,12 @@
+{
+  "name": "@retro-software/poly88-sings-christmas-carols",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Poly-88 Sings Christmas Carols: PAiA's 8780 D/A on the Poly-88 and the System 8813, in 8080 machine code: the carols, the tape and Exec disk writers and the build.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts dist 1.1.1",
+    "test": "vitest run --passWithNoTests"
+  }
+}

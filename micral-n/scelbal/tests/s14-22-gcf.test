@@ -1,0 +1,32 @@
+# S 14-22: the greatest common factor program and its run as printed
+# images: scelbal scelbal-as-printed
+> 10 INPUT A,B
+> 40 X1 = A
+> 50 IF A>B GOTO 80
+> 60 X1 = B
+> 70 B = A
+> 80 X2 = B
+> 90 X3 = X2
+> 100 X2 = INT(X2*(X1/X2 - INT(X1/X2)))
+> 110 X1 = X3
+> 120 IF X2<>0 GOTO 90
+> 130 PRINT 'THE GCF IS';X1
+> 140 GOTO 10
+> RUN
+> 20
+> 40
+> 112
+> 1143
+> 32
+> 64
+> ^C
+= RUN
+= ?20
+= ?40
+= THE GCF IS 20.0
+= ?112
+= ?1143
+= THE GCF IS 1.0
+= ?32
+= ?64
+= THE GCF IS 32.0

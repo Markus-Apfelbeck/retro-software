@@ -1,0 +1,28 @@
+# S 14-21: the sine program and its run as printed. "The values shown are the actual values that
+# SCELBAL produces." The book's program is the one before PATCH NR. 1, which changes results "in the order
+# of 10 to the minus seventh power" (NOTES page 1): exact on the program as printed, within 5E-7 on the
+# corrected one. The book's up-arrow is ASCII 136 (^); CONTROL/C ends the run.
+# images: scelbal-as-printed
+# images within 5E-7: scelbal
+> 05 PRINT "ENTER NUMBER OF DEGREES:";
+> 10 INPUT D
+> 20 GOSUB 50
+> 25 PRINT 'THE SINE OF';D;" DEGREES IS EQUAL TO:";SN
+> 30 PRINT
+> 35 GOTO 05
+> 50 LET X = D/57.296
+> 55 LET SN = X - ((X^3)/(2*3)) + ((X^5)/(2*3*4*5)) - ((X^7)/(2*3*4*5*6*7))
+> 60 RETURN
+> RUN
+> 30
+> 60
+> 45
+> ^C
+= RUN
+= ENTER NUMBER OF DEGREES:?30
+= THE SINE OF 30.0 DEGREES IS EQUAL TO: 0.4999980
+= ENTER NUMBER OF DEGREES:?60
+= THE SINE OF 60.0 DEGREES IS EQUAL TO: 0.8660190
+= ENTER NUMBER OF DEGREES:?45
+= THE SINE OF 45.0 DEGREES IS EQUAL TO: 0.7071040
+= ENTER NUMBER OF DEGREES:?^C AT LINE 10

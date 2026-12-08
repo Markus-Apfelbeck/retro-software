@@ -1,0 +1,25 @@
+The Messiah score (shared): notice on its parts and their terms
+
+1. src-nsceaux/
+
+   LilyPond part files of G. F. Handel, Messiah HWV 56 (Nos. 12, 13, 17,
+   18), from the edition by Nicolas Sceaux, https://github.com/nsceaux/nenuvar
+   (Haendel/Oratorio/Messiah), commit 4a3ac1ba199209636d5db9e9012a9ec4f6cccc44,
+   taken unchanged (each folder's SHA1SUMS lists them). Copyright Nicolas
+   Sceaux; licensed under the Creative Commons Attribution-ShareAlike 4.0
+   International licence (CC BY-SA 4.0,
+   https://creativecommons.org/licenses/by-sa/4.0/). Event lists and music
+   data made from them are adaptations, licensed CC BY-SA 4.0 as well.
+   The licence's text: src-nsceaux/LICENSE.CC-BY-SA-4.0.
+
+2. demo-score/pieces/chorale_bwv245.py
+
+   J. S. Bach, St John Passion BWV 245, No. 40, transcribed for the project
+   from the Bach-Gesellschaft-Ausgabe XII/1 (1863, public domain); the
+   transcription is dedicated to the public domain under CC0 1.0
+   (LICENSE.CC0-1.0).
+
+3. Everything else
+
+   The readers, the event builder and the readings are the project's own
+   work, licensed under the MIT licence in LICENSE.

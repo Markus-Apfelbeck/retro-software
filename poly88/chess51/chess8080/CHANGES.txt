@@ -1,0 +1,74 @@
+CHESS8080 - CHESS51, restored edition (2026-12-01): every change against the recovered transcription
+=====================================================================================================
+
+Base: CHESS51 (";** CHESS **  VER 0.51  02/24/79"), the assembler source on side A of the cassette,
+7,075 bytes, SHA-256 4f00bfe869b47e2b663c824ccb9979f9249e73fb4a88193081bc26878beabf7e
+The transcription is kept line for line; the edition adds code only where the 1979 text
+has gaps (ORG jumps over empty ranges) or TEMP placeholders, plus two corrected lines. The program keeps
+its addresses: assembled at 7000H it occupies 7000H-7E0FH exactly as the transcription does.
+
+Sources for the reconstruction
+- The published MicroChess algorithm by Peter Jennings (1977), as given in the 6502 source listing
+  "MicroChess (c) 1996-2002 Peter Jennings" (Apple I port by Daryl Rictor, 2002), held in the library's
+  Apple I documentation collection. No 8080 MicroChess listing was available; the 8080 code is written new,
+  routine by routine after the 6502 routines, using the transcription's own tables (BOARD 09EDH, SETW 0A0DH,
+  MOVEX 0A2DH, POINTS 0A3DH) and its 6502 zero-page work cells, which the transcription keeps at
+  0A5BH-0A73H in the 6502 order ($DC-$F4; the leftover mobility counts 15H, 16H, 14H in those cells
+  confirm the order).
+- The MicroChess KIM-1 level settings (Super blitz / Blitz / Normal patch two bytes), which the
+  transcription's S command already writes to 071EH and 0861H.
+
+Corrected lines (2)
+- H00D7 (G command): "LDA H0075+3" became "LDA H0A78". H0075+3 is the byte 21H of an instruction, so the
+  computer always announced "O-O". 0A78H is the castling flag the same routine clears after showing O-O;
+  the transcription dropped the "A" (0078H for 0A78H).
+- H00F4 (G command): the two "DB 0,0,0 ;*** TEMP ***" lines became "CALL MVTXT" and "CALL CHKTST".
+
+Reconstructed routines ([R] in the source: after the 6502 routine of the same name)
+- GO (H047D, was "RET ;TEMP"): opening book, then a pass in STATE 0CH (the present position's counts)
+  and a pass in STATE 4 (every legal move, each judged by ON4); no move worth 0FH -> MATE (resign).
+- STRATG (STRATGY): the weighted sum of the counts, the same additions and subtractions in the same
+  order, carry and borrow as on the 6502 (SBC chains become SUB/SBB chains); +2 for a move to the centre
+  squares 22H, 25H, 33H, 34H or out of the back rank.
+- CKMATE / RETV / PUSHV: a move that lets the king be taken is worth 0, a mate 0FFH; the best value,
+  piece and square are kept in BESTV/BESTP/BESTM (0A50H/0A4FH/0A51H, the 8080 display cells).
+  The Apple I listing reads "LDY BMAXC / CPX POINTS"; the comparison is made on BMAXC as the comments
+  describe.
+- JANUS / COUNTS / NOCOUNT: what happens after each generated move, by STATE.
+- ON4: make the move, generate and count the replies (STATE 0), the continuation (STATE 8), unmake,
+  STRATGY. The instruction at 071DH ("MVI A,08H") holds the continuation state; the S command writes 0
+  (Super blitz, Blitz: no continuation) or 8 (Normal) into its operand 071EH.
+- TREE: the capture exchange, down to the limit in the operand at 0861H ("MVI A,0FBH" at 0860H): 0FBH
+  for Blitz and Normal, 0FFH for Super blitz (no exchange beyond the first capture).
+- GNMZ / GNMX / GNM with KING, QUEEN, ROOK, BISHOP, KNIGHT, PAWN, SNGMV, LINE: the move generator.
+- CMOVE and CHKCHK (Jim Butterfield's CMOVE): next square, capture flag, and the check test by
+  generating all replies. The 6502 V flag (capture) lives in cell 0A52H, because the 8080 has no V flag.
+- RESET, GENRM, RUM, UMOVE: the second stack of moves (the transcription's MOVE at H086D pushes; UMOVE
+  pops in the same order).
+- Book data (0ACBH, a region the transcription leaves empty): the published MicroChess opening (Giuoco
+  Piano, computer white), stored forward as (opponent's last square, piece, square). The first entry
+  expects 0EEH, the value H0018 writes for a new game. As in the 6502 GO, the last entry is not played.
+
+Routines the 8080 shell needs ([8080] in the source; the 6502 listing has no counterpart)
+- H03D1 (O command, was "JMP H012C ;TEMP"): O-O and O-O-O for the player: the king two squares and the
+  rook beside it, as two MOVEs, then the computer replies (H00D4).
+- MVTXT, HEXSQ, HEXD: the computer's move (0A50H, 0A51H) into the "MC : 14-34" text.
+- CHKTST: " CHECK!" when the computer's pieces can take the player's king (STATE 0F9H, as CHKCHK);
+  "CHECKMATE - I WIN" when, in check, the player has no legal reply (STATE 7 counts the replies).
+
+Weaknesses kept on purpose (they are MicroChess's)
+- No castling, en passant or promotion in the computer's own moves (castling only from the book).
+- A pawn of the computer that reaches the last rank stays a pawn and cannot move.
+- The player's moves are not checked (MicroChess trusts the player).
+- A double pawn step is not tried when the single step is refused (for example when it does not answer
+  a check that the double step would block).
+- TREE does not follow pawn captures; the evaluation looks two half moves deep plus captures.
+- Stalemate is not recognised: with no move worth playing the computer gives up ("CHECKMATE - YOU WIN").
+- Think times of 40 to 180 seconds a move at all three levels (S/B/N change little: the cost is the
+  legality test of every reply, as in 1977).
+
+Memory map (32K Poly-88; ASM G03 2000H-3EFFH, its symbol table and the source text above it)
+- Object 7000H-7E0FH: code 7000H-79D5H, MicroChess tables 79DDH-7A94H, opening books 7A95H-7B6CH,
+  texts 7B6DH-7D09H, input buffer 7D0AH, stacks: main 7D82H down, second (moves) 7DE6H down to 7D82H,
+  RUBOUT 7E00H.
+- 48K: ASM G03 stops loading the source with "memory full"; 32K works.

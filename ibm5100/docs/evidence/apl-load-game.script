@@ -1,0 +1,15 @@
+cap 30000
+tape CHESS5100-built.tape
+mark -
+type )LOAD 4 CHESSAPL
+mark loaded
+screen
+shot chess5100a-start.pgm
+type MOVE 'E2E4'
+mark move1
+type MOVE 'G1F3'
+mark move2
+screen
+shot chess5100a-game.pgm
+type ⎕WA
+screen

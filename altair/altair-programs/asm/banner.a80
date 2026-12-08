@@ -1,0 +1,167 @@
+; THE PAPER-TAPE BANNER: a typed message punched along the paper tape in letters of holes, then
+; printed on the paper in big letters. New software of 2026 by the calculator and computer museum
+; project; MIT licence. 8080 machine code, assembled by ASM80 1.11.14 (altair/altair-programs/build.ts).
+; Loaded at 0100h by the Teletype tape bootstrap (boot.a80); asks for the next message when done.
+;
+; Technique after Hugh Pyle (his ASR33 paper-tape patterns write-up): words punched onto 8-level
+; tape with a bitmap font. Ours: the project's 5 x 7 font (font.inc), a letter as five rows of the
+; tape, one column of the letter in each, its row r in channel r + 1 (channel 1 the top: read the
+; tape with channel 1 up and its start on the left); channel 8 is never punched.
+; The 33 prints what it punches (TOV 2.03-2.04): the columns print as junk while the punch runs.
+; The font has no column that is a code the set acts on (WRU, BEL, LF, CR, DC1-DC4; font.py checks)
+; and a message has at most 12 characters, so the junk stays inside the 72 columns. The punch is
+; switched ON and OFF by hand (the automatic punch control is an option, TOV 3.11): the program waits
+; for RETURN before punching and again after, and prints nothing in between.
+
+MAXLEN  EQU 12
+LEADER  EQU 40                  ; blank tape before and after: 4 inches
+MBUF    EQU 3D20h               ; the message, zero-terminated
+CBUF    EQU 3D30h               ; a row of the paper banner
+
+        .ORG 0100h
+start:  LXI SP,4000h
+        CALL check
+        CALL flush
+        CALL crlf
+        LXI H,title
+        CALL print
+        CALL crlf
+again:  CALL crlf
+        LXI H,ask
+        CALL print
+; the message: letters, digits and the 33's signs; RUB OUT or the left arrow takes one back
+        LXI H,MBUF
+        MVI C,0                 ; its length
+key:    CALL getk
+        CPI CR
+        JZ keycr
+        CPI 7Fh
+        JZ keydel
+        CPI '_'
+        JZ keydel
+        CPI 60h
+        JC key1
+        SUI 20h                 ; lower case as upper (the 33's foldover, TOV 3.16)
+key1:   CPI ' '
+        JC key                  ; other control codes: ignored
+        CPI 60h
+        JNC key
+        MOV B,A
+        MOV A,C
+        CPI MAXLEN
+        JNC key                 ; full
+        MOV A,B
+        MOV M,A
+        INX H
+        INR C
+        CALL outc               ; the echo
+        JMP key
+keydel: MOV A,C
+        ORA A
+        JZ key
+        DCX H
+        DCR C
+        MVI A,'_'               ; prints as the 33's left arrow (TTH Figure 3)
+        CALL outc
+        JMP key
+keycr:  MOV A,C
+        ORA A
+        JZ again
+        MVI M,0
+        CALL crlf
+        LXI H,punch1
+        CALL print
+        CALL crlf
+        LXI H,punch2
+        CALL print
+        CALL crlf
+        CALL getcr
+; the tape: leader, the letters, trailer
+        MVI B,LEADER
+        CALL blank
+        LXI H,MBUF
+pchar:  MOV A,M
+        ORA A
+        JZ pend
+        PUSH H
+        SUI 20h
+        MOV L,A
+        MVI H,0
+        MOV E,L
+        MOV D,H
+        DAD H
+        DAD H
+        DAD D                   ; 5 * (letter - 20h)
+        LXI D,FONT
+        DAD D
+        MVI C,5
+pcol:   MOV A,M
+        CALL outc
+        INX H
+        DCR C
+        JNZ pcol
+        MVI B,2                 ; the space between letters
+        CALL blank
+        POP H
+        INX H
+        JMP pchar
+pend:   MVI B,LEADER
+        CALL blank
+        CALL getcr
+; the paper: six letters to a row, each dot two columns wide (the junk's line ended first)
+        CALL crlf
+        CALL crlf
+        LXI H,MBUF
+prow:   MOV A,M
+        ORA A
+        JZ done
+        LXI D,CBUF
+        MVI C,0
+prow1:  MOV A,M
+        ORA A
+        JZ prow2
+        STAX D
+        INX H
+        INX D
+        INR C
+        MOV A,C
+        CPI 6
+        JC prow1
+prow2:  XRA A
+        STAX D
+        PUSH H
+        MOV A,C                 ; the margin: (72 - 12 * n) / 2
+        ADD A
+        MOV B,A
+        ADD A
+        ADD B                   ; 6 n
+        MOV B,A
+        MVI A,36
+        SUB B
+        MOV C,A
+        MVI B,2
+        LXI H,CBUF
+        CALL big
+        CALL crlf
+        POP H
+        JMP prow
+done:   JMP again
+
+; BLANK: B rows of blank tape (NUL: only the feed holes).
+blank:  XRA A
+        CALL outc
+        DCR B
+        JNZ blank
+        RET
+
+        .include tty.inc
+        .include bigtext.inc
+
+title:  DB "THE ALTAIR'S PAPER-TAPE BANNER",0
+ask:    DB "MESSAGE (UP TO 12 CHARACTERS)? ",0
+punch1: DB "TURN THE PUNCH ON, THEN PRESS RETURN.",0
+punch2: DB "WHEN THE PUNCH STOPS, TURN IT OFF AND PRESS RETURN.",0
+
+        .include font.inc
+
+theend: DB 0                    ; the check byte (the build sets it)

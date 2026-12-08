@@ -1,0 +1,10 @@
+# S 14-3: PRINT in the calculator mode; the book gives 1132.544 for both
+# images: scelbal scelbal-as-printed
+> PRINT (412*3.14159/16)*14
+~ 1132.544
+> A = 412
+> B = 3.14159
+> C = 16
+> D = 14
+> PRINT (A*B/C)*D
+~ 1132.544

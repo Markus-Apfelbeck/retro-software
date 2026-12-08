@@ -1,0 +1,6 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+target/
+!/tools/asm80/node_modules/

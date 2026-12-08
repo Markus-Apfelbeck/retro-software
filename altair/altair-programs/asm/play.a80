@@ -1,0 +1,318 @@
+; ALTAIR SINGS CHRISTMAS CAROLS: the Christmas player for PAiA's 8780 Equally Tempered D/A on the Altair 8800.
+; New software of 2026 by the calculator and computer museum project; MIT licence. The score (play.inc, written by
+; src/play.ts from poly88/poly-88-sings-christmas-carols/src/carols.ts) is "For unto us a child is born" from Handel's Messiah,
+; after Nicolas Sceaux's edition (CC BY-SA 4.0), the same score and arrangement as the Poly-88's Christmas Player.
+; 8080 machine code, assembled by ASM80 1.11.14; loaded at 0100h from paper tape by the Teletype tape bootstrap.
+;
+; What the program relies on, with its source:
+; - The 8780 on the output port of a MITS 88-PIO at 004/005 octal (BASIC 4.x's standard address: "Loading Basic
+;   with the 88-PIO Board", note 3): OUT 005 latches the byte for the card (88-PIO manual p. 3, data channel);
+;   D0-D5 the semitone, D6 trigger flag 1 (the gate), as PAiA's article and Easy Music use it; OUT 0 at the end.
+; - No clock: the Altair has no 60 Hz tick of its own, so one tick of the player (a sixtieth of a second, as the
+;   Poly-88's TIMER counts) is a timing loop of the 8080 at 2 MHz: 33,333 states (8080 data sheet: the states of
+;   each instruction), less what the tick's own work took is not counted (a few hundred states, under 1 %).
+; - The Teletype on the 88-SIO (tty.inc): the title is printed, RETURN starts the carol, a key stops the music.
+; The player's events are the Poly-88 player's (player.a80): a note or a rest (its step, flags, its length in
+; thirty-seconds), FEh the tempo, FDh a bar line, FCh the arpeggio partner, FFh the end.
+
+PIOD    EQU 05h                 ; the 88-PIO's data port: the PAiA 8780's inputs
+GATE    EQU 40h
+LOWEST  EQU 24                  ; the card's step of the player's step 0 (C3)
+
+        .ORG 0100h
+start:  LXI SP,4000h
+        CALL check
+        CALL flush
+        XRA A
+        OUT PIOD
+        STA carry
+        STA arp
+        STA sounding
+        MVI A,8
+        STA scale
+        MVI A,LOWEST
+        STA pitch
+        CALL crlf
+        CALL crlf
+        LXI H,head1
+        CALL print
+        CALL crlf
+        LXI H,ti0
+        CALL print
+        LXI H,dash
+        CALL print
+        LXI H,cr0
+        CALL print
+        CALL crlf
+        LXI H,so0
+        CALL print
+        CALL crlf
+        LXI H,head2
+        CALL print
+        CALL crlf
+        CALL crlf
+        LXI H,ready             ; the carol waits for RETURN, so it starts when the listener is ready
+        CALL print
+        CALL flush
+        CALL getcr
+        CALL crlf
+        CALL crlf
+        LXI H,ev0
+        SHLD evp
+
+evloop: LHLD evp
+        MOV A,M
+        INX H
+        CPI 0FFh
+        JZ evend
+        CPI 0FEh
+        JZ evtemp
+        CPI 0FDh
+        JZ evbar
+        CPI 0FCh
+        JZ evarp
+        MOV B,A                 ; a note or a rest
+        MOV C,M                 ; its length
+        INX H
+        SHLD evp
+        MOV A,B
+        STA evflag
+        CALL length             ; HL = its ticks
+        SHLD nticks
+        LDA evflag
+        ANI 3Fh
+        CPI 3Fh
+        JZ evrest
+        ADI LOWEST
+        STA pitch
+        ORI GATE
+        OUT PIOD                ; the note starts
+        XRA A
+        STA arpph
+        LHLD nticks
+        LDA evflag
+        ANI 80h
+        JNZ evstac
+        LDA evflag
+        ANI 40h
+        JNZ evfull
+        MOV A,H                 ; a plain note: its length less one tick
+        ORA A
+        JNZ evless
+        MOV A,L
+        CPI 2
+        JC evfull
+evless: DCX H
+        JMP evon
+evstac: MOV A,H                 ; staccato: half, at least a tick
+        RAR
+        MOV H,A
+        MOV A,L
+        RAR
+        MOV L,A
+        MOV A,H
+        ORA L
+        JNZ evon
+        INX H
+        JMP evon
+evfull: LHLD nticks
+evon:   PUSH H
+        MVI A,1
+        STA sounding
+        CALL waitn
+        XRA A
+        STA sounding
+        POP D
+        LDA stop
+        ORA A
+        JNZ evend
+        LHLD nticks             ; what is left of its length, released
+        MOV A,L
+        SUB E
+        MOV L,A
+        MOV A,H
+        SBB D
+        MOV H,A
+        ORA L
+        JZ evloop
+        LDA pitch
+        OUT PIOD                ; the gate off: the note is released
+        CALL waitn
+        LDA stop
+        ORA A
+        JNZ evend
+        JMP evloop
+
+evrest: LDA pitch
+        OUT PIOD                ; a rest: the gate off
+        LHLD nticks
+        CALL waitn
+        LDA stop
+        ORA A
+        JNZ evend
+        JMP evloop
+
+evtemp: MOV A,M
+        INX H
+        SHLD evp
+        STA tempo
+        CALL settpu
+        JMP evloop
+
+evarp:  MOV A,M                 ; FCH n: the arpeggio partner from here on, 0 none
+        INX H
+        SHLD evp
+        STA arp
+        JMP evloop
+
+evbar:  SHLD evp
+        JMP evloop
+
+evend:  XRA A
+        STA sounding
+        OUT PIOD
+        CALL crlf
+        LXI H,fine
+        CALL print
+        CALL crlf
+        CALL crlf
+        HLT
+
+; HL = the ticks of a note of C thirty-seconds: (C x tpu + carry) / 16, the carry kept
+length: LDA tpu
+        MOV E,A
+        MVI D,0
+        LXI H,0
+        MOV A,C
+lenl:   ORA A
+        JZ lend
+        DAD D
+        DCR A
+        JMP lenl
+lend:   LDA carry
+        MOV E,A
+        MVI D,0
+        DAD D
+        MOV A,L
+        ANI 0Fh
+        STA carry
+        MVI B,4
+lens:   MOV A,H                 ; HL >> 4
+        ORA A
+        RAR
+        MOV H,A
+        MOV A,L
+        RAR
+        MOV L,A
+        DCR B
+        JNZ lens
+        RET
+
+; tpu = tempo x scale / 8
+settpu: LDA tempo
+        MOV E,A
+        MVI D,0
+        LXI H,0
+        LDA scale
+stl:    DAD D
+        DCR A
+        JNZ stl
+        MVI B,3
+sts:    MOV A,H
+        ORA A
+        RAR
+        MOV H,A
+        MOV A,L
+        RAR
+        MOV L,A
+        DCR B
+        JNZ sts
+        MOV A,L
+        STA tpu
+        RET
+
+; ---- time ---------------------------------------------------------------------------------------
+; one tick, a sixtieth of a second at 2 MHz: 33,333 states. The loop below takes 24 states a turn (DCX 5, MOV 5,
+; ORA 4, JNZ 10): 1,385 turns, with the call, the key test and the arpeggio's turn about 33,300.
+tick:   IN TTYS                 ; a key (bit 0 low: a character has come in) stops the music; NUL, the tape's
+        RRC                     ; trailer still running through the reader, is no key (as GETK skips it)
+        JC tickn
+        IN TTYD
+        ANI 7Fh
+        JZ tickn
+        MVI A,1
+        STA stop
+tickn:  LXI B,TICKLEN
+tickl:  DCX B
+        MOV A,B
+        ORA C
+        JNZ tickl
+        RET
+TICKLEN EQU 1385
+
+; HL ticks, or until a key asks to stop
+waitn:  MOV A,H
+        ORA L
+        RZ
+waitl:  PUSH H
+        CALL tick
+        POP H
+        LDA stop
+        ORA A
+        RNZ
+        DCX H
+        MOV A,H
+        ORA L
+        RZ
+        CALL arpstep            ; a tick inside the note: the arpeggio's next turn
+        JMP waitl
+
+; the arpeggio: while a note sounds and a partner is set, every tick sets the card's note (the melody two ticks,
+; the partner one, the gate held): the 8780 is one voice
+arpstep:
+        LDA sounding
+        ORA A
+        RZ
+        LDA arp
+        ORA A
+        RZ
+        LDA arpph
+        INR A
+        CPI 3
+        JNZ arps1
+        XRA A
+arps1:  STA arpph
+        CPI 2
+        JNZ arpme
+        LDA arp
+        JMP arpout
+arpme:  LDA pitch
+arpout: ORI GATE
+        OUT PIOD
+        RET
+
+        .include tty.inc
+
+; ---- the texts and the score --------------------------------------------------------------------
+head1:  DB "ALTAIR SINGS CHRISTMAS CAROLS - THE PAIA 8780 ON THE 88-PIO",0
+head2:  DB "ANY KEY STOPS THE MUSIC.",0
+ready:  DB "LOADED. PRESS RETURN TO PLAY.",0
+dash:   DB " - ",0
+fine:   DB "FINE.",0
+
+        .include play.inc
+
+; ---- the program's variables --------------------------------------------------------------------
+evp:    DW 0
+nticks: DW 0
+evflag: DB 0
+pitch:  DB 0
+arp:    DB 0
+arpph:  DB 0
+sounding: DB 0
+stop:   DB 0
+tempo:  DB 96
+scale:  DB 8
+tpu:    DB 0
+carry:  DB 0
+theend: DB 0                    ; the check byte (the build sets it)

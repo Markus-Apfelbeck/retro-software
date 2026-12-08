@@ -1,0 +1,427 @@
+; ALTAIR SPEAKS: type English, the Votrax SC-01 on PAiA's SS-100 says it, the words print as they are
+; spoken. New software of 2026 by the calculator and computer museum project; MIT licence.
+; 8080 machine code, assembled by ASM80 1.11.14 (8080 mode). Poly Speaks' engine unchanged
+; (poly88/poly-88-speaks/asm: normal.inc, engine.inc, isr.inc and the tables its build writes); this file
+; is the Altair's side: the 88-SIO console, the card's interrupt on RST 7 and a line-by-line output
+; that a Teletype at ten characters a second and an ADM-3A both show.
+;
+; Two voices, chosen with ESC and kept until the machine is reset, as in Poly Speaks:
+;   1976: the NRL letter-to-sound rules as published, the report's rules to the Votrax, inflection 0;
+;   2026: the same rules with a dictionary, numbers in words, stress, the vowels' timing variants,
+;         inflection by sentence and pauses by punctuation.
+;
+; What the program relies on, with its source:
+; - The SS-100 (PAiA SS100-L, Fig. 3 and 5): the data port 30H takes the phoneme (D0-D5) and the
+;   inflection (D6, D7); the parameter port 31H the control word (bit 7 the interrupt, bits 6-5 the
+;   power, bit 4 speech or effects, bits 3-0 the clock). Its interrupt jumper offers VI0-VI7 or PINT;
+;   an Altair without an 88-VI takes PINT, the bus's INT, which the 8800 CPU board answers with RST 7
+;   (the data bus's pull-ups give FFH). RST 7 jumps to 0038H, which the program fills with a JMP.
+; - The 88-SIO at 00H/01H (altair/altair-programs/asm/tty.inc): the console, polled.
+; - 32 KB of memory (the program and its tables are about 17 KB, the buffers 3 KB).
+
+        .include hw.inc
+
+SPORT   EQU 30h                 ; SS-100 data port
+PPORT   EQU 31h                 ; SS-100 parameter port
+PARAM   EQU 0A0h                ; interrupt on, medium power, speech; OR the clock
+RST7    EQU 0038h
+WORD    EQU 80h
+ENDB    EQU 0FFh
+GAP     EQU 41
+COMMA   EQU 42
+PERIOD  EQU 43
+QUEST   EQU 44
+DASH    EQU 45
+STRESS  EQU 46
+VLAST   EQU 15
+PA0     EQU 3
+PA1     EQU 62
+WIDTH   EQU 64                  ; the printed lines' width (the Teletype has 72)
+
+        .ORG ORIGIN
+start:  JMP init
+
+init:   LXI SP,stack
+        DI
+        XRA A
+        OUT PPORT               ; the card's interrupt off
+        MVI A,0C3h              ; RST 7: JMP intr
+        STA RST7
+        LXI H,intr
+        SHLD RST7+1
+        EI
+        XRA A
+        STA last
+        CALL crlf
+        LXI H,title
+        CALL print
+        CALL crlf
+        ; a tape this long is left to run: the program waits for its listener (and a one-click start,
+        ; which loads at full speed, slows to real speed here before the first word)
+        LXI H,ready
+        CALL print
+        CALL flush
+        CALL getcr
+        CALL crlf
+        ; the opening, in the 1976 voice and then in the 2026 voice
+        XRA A
+        STA mode
+        CALL modeln
+        LXI H,opening
+        CALL setline
+        CALL say
+        LXI H,120
+        CALL pause
+        MVI A,1
+        STA mode
+        CALL modeln
+        LXI H,opening
+        CALL setline
+        CALL say
+
+; ---- the prompt -------------------------------------------------------------------------------
+prompt: CALL crlf
+        MVI A,'>'
+        CALL outc
+        MVI A,' '
+        CALL outc
+        LXI H,0
+        SHLD llen
+pkey:   CALL getk
+        CPI 0Dh
+        JZ penter
+        CPI 1Bh
+        JZ pmode
+        CPI 09h
+        JZ howmade
+        CPI 03h
+        JZ quit
+        CPI 08h
+        JZ pdel
+        CPI 7Fh
+        JZ pdel
+        CPI 5Fh                 ; the ASR-33's back arrow: a rubout too
+        JZ pdel
+        CPI ' '
+        JC pkey
+        MOV B,A
+        LDA llen
+        CPI 60
+        JNC pkey
+        MOV E,A
+        MVI D,0
+        LXI H,line
+        DAD D
+        MOV M,B
+        INX H
+        MVI M,0
+        INR A
+        STA llen
+        MOV A,B
+        CALL outc               ; the echo: the Teletype in LINE prints what the computer sends
+        JMP pkey
+pdel:   LDA llen
+        ORA A
+        JZ pkey
+        DCR A
+        STA llen
+        MOV E,A
+        MVI D,0
+        LXI H,line
+        DAD D
+        MVI M,0
+        MVI A,'_'               ; a rubout shown as the back arrow, as MITS BASIC does
+        CALL outc
+        JMP pkey
+pmode:  LDA mode
+        XRI 1
+        STA mode
+        CALL crlf
+        CALL modeln
+        JMP prompt
+penter: LDA llen
+        ORA A
+        JNZ pent2
+        LDA last                ; RETURN alone: the last line again
+        ORA A
+        JZ pkey
+        LXI H,lastln
+        CALL setline
+        JMP pent3
+pent2:  LXI H,line              ; keep it for RETURN alone
+        LXI D,lastln
+        MVI B,62
+pcopy:  MOV A,M
+        STAX D
+        INX H
+        INX D
+        DCR B
+        JNZ pcopy
+        MVI A,1
+        STA last
+pent3:  CALL crlf
+        CALL say
+        JMP prompt
+
+quit:   DI
+        XRA A
+        OUT PPORT
+        CALL crlf
+        HLT
+
+; ---- how it was made --------------------------------------------------------------------------
+howmade:
+        CALL crlf
+        LXI H,htext
+hml:    MOV A,M
+        ORA A
+        JZ hmx
+        CALL print
+        CALL crlf
+        JMP hml
+hmx:    JMP prompt
+
+; the voice's line: "Voice: 1976 ..." or "Voice: 2026 ..."
+modeln: LXI H,m1976
+        LDA mode
+        ORA A
+        JZ mdl
+        LXI H,m2026
+mdl:    CALL print
+        JMP crlf
+
+; ---- speaking ---------------------------------------------------------------------------------
+; HL = a line (zero at its end) to the line buffer
+setline:
+        LXI D,line
+setl:   MOV A,M
+        STAX D
+        INX H
+        INX D
+        ORA A
+        JNZ setl
+        RET
+
+; the line in `line`: normalize, convert, voice, speak; the words print as they start, the phonemes after
+say:    XRA A
+        STA wcol
+        CALL normal
+        CALL convert
+        LDA mode
+        ORA A
+        JNZ say26
+        CALL voice76
+        JMP say2
+say26:  CALL voice26
+say2:   XRA A
+        STA done
+        STA shown
+        STA sent
+        STA psent
+        DCR A
+        STA curw
+        STA showw
+        LXI H,cues
+        SHLD qp
+        DI
+        MVI A,PARAM+8
+        OUT PPORT               ; the interrupt on: the idle chip asks at once
+        EI
+sayw:   CALL follow
+        LDA done
+        ORA A
+        JZ sayw
+        CALL follow
+        CALL crlf
+        JMP phonln
+
+; the paper follows the speaker: each word as it starts
+follow: LDA curw
+        MOV B,A
+        LDA showw
+        CMP B
+        RZ
+        INR A
+        STA showw
+        CALL wprint
+        JMP follow
+
+; RST 7: the registers as Poly's RST 1 pushes them, then the shared handler (isr.inc)
+intr:   PUSH PSW
+        PUSH B
+        PUSH D
+        PUSH H
+        JMP isr
+
+        .include isr.inc
+
+; the word showw printed: its text from norm to the next word's start (a space before punctuation
+; left out), a new line when it does not fit
+wprint: LDA showw
+        MOV C,A
+        ADD A
+        MOV E,A
+        MVI D,0
+        LXI H,toks
+        DAD D
+        MOV E,M
+        INX H
+        MOV D,M                 ; DE: the word in norm
+        LDA ntok
+        DCR A
+        CMP C
+        JZ wpend
+        INX H
+        MOV A,M
+        INX H
+        MOV H,M
+        MOV L,A
+        JMP wpgo
+wpend:  LXI H,0FFFFh
+wpgo:   SHLD wend
+        PUSH D                  ; its length
+        MVI B,0
+wpln:   CALL wpat
+        JZ wpfit
+        INR B
+        INX D
+        JMP wpln
+wpfit:  POP D
+        LDA wcol
+        ADD B
+        CPI WIDTH
+        JC wpput
+        CALL crlf
+        XRA A
+        STA wcol
+wpput:  CALL wpat
+        RZ
+        LDAX D
+        CPI ' '
+        JNZ wpp2
+        PUSH D                  ; a space before punctuation is left out
+        INX D
+        LDAX D
+        POP D
+        CALL alnum
+        JNC wpskip
+        MVI A,' '
+wpp2:   LXI H,wcol
+        MOV B,M
+        INR B
+        MOV M,B
+        CALL outc
+wpskip: INX D
+        JMP wpput
+; Z when DE is at the word's end (wend) or norm's end
+wpat:   LDAX D
+        ORA A
+        RZ
+        LHLD wend
+        MOV A,E
+        CMP L
+        RNZ
+        MOV A,D
+        CMP H
+        RET
+
+; the phonemes spoken, by their SC-01 names, after the words
+phonln: XRA A
+        STA wcol
+        LXI H,cues
+        SHLD pcq
+phl:    LHLD pcq
+        MOV A,M
+        INX H
+        MOV B,M
+        INX H
+        SHLD pcq
+        CPI ENDB
+        JZ crlf
+        ORA A
+        JNZ phl
+        MOV A,B
+        ANI 3Fh
+        MOV E,A                 ; the name: 4 characters a phoneme in scnames
+        MVI D,0
+        LXI H,scnames
+        DAD D
+        DAD D
+        DAD D
+        DAD D
+        LDA wcol                ; room for 5?
+        CPI WIDTH-5
+        JC phput
+        PUSH H
+        CALL crlf
+        POP H
+        XRA A
+        STA wcol
+phput:  MVI B,4
+php:    MOV A,M
+        CPI ' '
+        JZ php2
+        CALL outc
+        PUSH H
+        LXI H,wcol
+        INR M
+        POP H
+php2:   INX H
+        DCR B
+        JNZ php
+        MVI A,' '
+        CALL outc
+        LXI H,wcol
+        INR M
+        JMP phl
+
+; HL sixtieths of a second (33,333 states each at 2 MHz)
+pause:  MVI D,5                 ; 5 x 6,664 states (the inner loop: 1,666 x 4 = 6,664)
+pause1: LXI B,0
+paus2:  INX B                   ; 5 + 7 + 4 + 10 = 26 states a turn: 256 turns 6,656 states
+        MOV A,C
+        CPI 0
+        JNZ paus2
+        DCR D
+        JNZ pause1
+        DCX H
+        MOV A,H
+        ORA L
+        JNZ pause
+        RET
+
+        .include tty.inc
+        .include normal.inc
+        .include engine.inc
+        .include tables.inc
+
+; ---- the variables ----------------------------------------------------------------------------
+mode:   DB 0
+last:   DB 0
+llen:   DB 0
+done:   DB 0
+curw:   DB 0
+showw:  DB 0
+sent:   DB 0
+psent:  DB 0
+shown:  DB 0
+ntype:  DB 0
+wcol:   DB 0
+qp:     DW 0
+np:     DW 0
+lp:     DW 0
+nval:   DW 0
+nst:    DW 0
+wend:   DW 0
+pcq:    DW 0
+theend:
+line:   DS 64
+lastln: DS 64
+        DB 0
+norm:   DS 400
+        DB 0
+toks:   DS 128
+phon:   DS 600
+cues:   DS 1400
+        DS 128
+stack:

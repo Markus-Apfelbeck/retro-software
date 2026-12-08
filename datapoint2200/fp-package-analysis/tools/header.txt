@@ -1,0 +1,22 @@
+================================================================================================
+The Datapoint 2200 floating-point package (FPAK, FTRANS, FCON), as linked into BASCAL
+================================================================================================
+Original work (c) Datapoint Corporation, 1971-72; reproduced and annotated as a scientific
+analysis of a historic work.
+
+Source: BASCAL, CTOS file 7 on the DDHF collection's (Dansk Datahistorisk Forening) cassette
+0000435 side A ("Demo"), bitsavers bits/Datapoint/cassetteDumps_DDHF, tape image SHA-256
+ab25800e57b26f961a5c0d6bb019526b69f1245d1426dddb72843d5e9a200149. Load addresses as on the tape.
+Analysis and comments: the Calculator SIM project, December 2026. See README.md.
+
+Syntax: Datapoint 2200 assembler, Programmers' Manual (August 1971), Section 4, pp. 4-1 to 4-4:
+"." starts a comment line; labels of up to six characters in column 1; numbers with a leading
+zero are octal; HL and DE load L then H (E then D) with a symbol's value; SET sets the location;
+SK skips; DC and DA define bytes and addresses.
+
+Number format: 5-byte working values, exponent first (two's complement), then a 4-byte two's
+complement mantissa with the binary point after the sign bit, normalised so that the sign bit
+and bit 30 differ. Stored values are 4 bytes (the low mantissa byte dropped). Zero: exponent 0200.
+
+Not in this listing: BASCAL's own code inside the package area (06037-06401 octal, 0C1F-0D01 hex),
+reached only through the vector slot VBASC.

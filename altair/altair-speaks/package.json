@@ -1,0 +1,11 @@
+{
+  "name": "@retro-software/altair-speaks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Altair Speaks: Poly-88 Speaks' engine on the Altair 8800 with PAiA's SS-100 (the Votrax SC-01), in 8080 machine code, on paper tape.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts dist 1.0.1"
+  }
+}

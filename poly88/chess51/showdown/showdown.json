@@ -1,0 +1,792 @@
+{
+ "result": "1-0",
+ "termination": "checkmate",
+ "moves": [
+  {
+   "ply": 1,
+   "side": "CHESS8080-2026",
+   "move": "e4",
+   "uci": "e2e4",
+   "secs": 1.0,
+   "info": "(opening book)"
+  },
+  {
+   "ply": 2,
+   "side": "CHESS8080",
+   "move": "e5",
+   "uci": "e7e5",
+   "secs": 51.5,
+   "info": ""
+  },
+  {
+   "ply": 3,
+   "side": "CHESS8080-2026",
+   "move": "Nf3",
+   "uci": "g1f3",
+   "secs": 1.5,
+   "info": "(opening book)"
+  },
+  {
+   "ply": 4,
+   "side": "CHESS8080",
+   "move": "Qf6",
+   "uci": "d8f6",
+   "secs": 76.0,
+   "info": ""
+  },
+  {
+   "ply": 5,
+   "side": "CHESS8080-2026",
+   "move": "Nc3",
+   "uci": "b1c3",
+   "secs": 46.5,
+   "info": "depth 3, nodes 5120, 45.1 s, score +0.60"
+  },
+  {
+   "ply": 6,
+   "side": "CHESS8080",
+   "move": "Bb4",
+   "uci": "f8b4",
+   "secs": 104.5,
+   "info": ""
+  },
+  {
+   "ply": 7,
+   "side": "CHESS8080-2026",
+   "move": "Nd5",
+   "uci": "c3d5",
+   "secs": 24.0,
+   "info": "depth 3, nodes 2537, 22.6 s, score +1.05"
+  },
+  {
+   "ply": 8,
+   "side": "CHESS8080",
+   "move": "Qd6",
+   "uci": "f6d6",
+   "secs": 137.0,
+   "info": ""
+  },
+  {
+   "ply": 9,
+   "side": "CHESS8080-2026",
+   "move": "a3",
+   "uci": "a2a3",
+   "secs": 46.0,
+   "info": "depth 3, nodes 5724, 44.6 s, score +1.20"
+  },
+  {
+   "ply": 10,
+   "side": "CHESS8080",
+   "move": "Ba5",
+   "uci": "b4a5",
+   "secs": 117.5,
+   "info": ""
+  },
+  {
+   "ply": 11,
+   "side": "CHESS8080-2026",
+   "move": "b4",
+   "uci": "b2b4",
+   "secs": 46.5,
+   "info": "depth 2, nodes 5632, 45.1 s, score +0.80"
+  },
+  {
+   "ply": 12,
+   "side": "CHESS8080",
+   "move": "Bb6",
+   "uci": "a5b6",
+   "secs": 98.0,
+   "info": ""
+  },
+  {
+   "ply": 13,
+   "side": "CHESS8080-2026",
+   "move": "Nxb6",
+   "uci": "d5b6",
+   "secs": 47.0,
+   "info": "depth 2+, nodes 5056, 45.5 s, score +1.20"
+  },
+  {
+   "ply": 14,
+   "side": "CHESS8080",
+   "move": "axb6",
+   "uci": "a7b6",
+   "secs": 98.5,
+   "info": ""
+  },
+  {
+   "ply": 15,
+   "side": "CHESS8080-2026",
+   "move": "Bb2",
+   "uci": "c1b2",
+   "secs": 32.0,
+   "info": "depth 3, nodes 3714, 30.4 s, score +0.85"
+  },
+  {
+   "ply": 16,
+   "side": "CHESS8080",
+   "move": "Nc6",
+   "uci": "b8c6",
+   "secs": 102.0,
+   "info": ""
+  },
+  {
+   "ply": 17,
+   "side": "CHESS8080-2026",
+   "move": "d4",
+   "uci": "d2d4",
+   "secs": 47.0,
+   "info": "depth 2, nodes 5632, 45.5 s, score +0.45"
+  },
+  {
+   "ply": 18,
+   "side": "CHESS8080",
+   "move": "exd4",
+   "uci": "e5d4",
+   "secs": 109.0,
+   "info": ""
+  },
+  {
+   "ply": 19,
+   "side": "CHESS8080-2026",
+   "move": "b5",
+   "uci": "b4b5",
+   "secs": 28.0,
+   "info": "depth 2, nodes 3417, 26.6 s, score +1.00"
+  },
+  {
+   "ply": 20,
+   "side": "CHESS8080",
+   "move": "Nce7",
+   "uci": "c6e7",
+   "secs": 124.5,
+   "info": ""
+  },
+  {
+   "ply": 21,
+   "side": "CHESS8080-2026",
+   "move": "e5",
+   "uci": "e4e5",
+   "secs": 46.5,
+   "info": "depth 3, nodes 5184, 45.1 s, score +1.05"
+  },
+  {
+   "ply": 22,
+   "side": "CHESS8080",
+   "move": "Qd5",
+   "uci": "d6d5",
+   "secs": 95.5,
+   "info": ""
+  },
+  {
+   "ply": 23,
+   "side": "CHESS8080-2026",
+   "move": "Qxd4",
+   "uci": "d1d4",
+   "secs": 45.0,
+   "info": "depth 3, nodes 4636, 43.7 s, score +1.20"
+  },
+  {
+   "ply": 24,
+   "side": "CHESS8080",
+   "move": "Qe6",
+   "uci": "d5e6",
+   "secs": 119.0,
+   "info": ""
+  },
+  {
+   "ply": 25,
+   "side": "CHESS8080-2026",
+   "move": "O-O-O",
+   "uci": "e1c1",
+   "secs": 46.5,
+   "info": "depth 2, nodes 5312, 45.3 s, score +1.15"
+  },
+  {
+   "ply": 26,
+   "side": "CHESS8080",
+   "move": "Qh6+",
+   "uci": "e6h6",
+   "secs": 128.0,
+   "info": ""
+  },
+  {
+   "ply": 27,
+   "side": "CHESS8080-2026",
+   "move": "Kb1",
+   "uci": "c1b1",
+   "secs": 46.5,
+   "info": "depth 3, nodes 4992, 45.1 s, score +1.50"
+  },
+  {
+   "ply": 28,
+   "side": "CHESS8080",
+   "move": "c5",
+   "uci": "c7c5",
+   "secs": 123.5,
+   "info": ""
+  },
+  {
+   "ply": 29,
+   "side": "CHESS8080-2026",
+   "move": "bxc6",
+   "uci": "b5c6",
+   "secs": 47.0,
+   "info": "depth 3, nodes 5312, 45.5 s, score +1.70"
+  },
+  {
+   "ply": 30,
+   "side": "CHESS8080",
+   "move": "Nxc6",
+   "uci": "e7c6",
+   "secs": 123.5,
+   "info": ""
+  },
+  {
+   "ply": 31,
+   "side": "CHESS8080-2026",
+   "move": "Qxb6",
+   "uci": "d4b6",
+   "secs": 24.5,
+   "info": "depth 3, nodes 2810, 22.9 s, score +2.25"
+  },
+  {
+   "ply": 32,
+   "side": "CHESS8080",
+   "move": "d5",
+   "uci": "d7d5",
+   "secs": 144.5,
+   "info": ""
+  },
+  {
+   "ply": 33,
+   "side": "CHESS8080-2026",
+   "move": "exd6",
+   "uci": "e5d6",
+   "secs": 46.5,
+   "info": "depth 2, nodes 5568, 45.0 s, score +2.85"
+  },
+  {
+   "ply": 34,
+   "side": "CHESS8080",
+   "move": "Bf5",
+   "uci": "c8f5",
+   "secs": 157.0,
+   "info": ""
+  },
+  {
+   "ply": 35,
+   "side": "CHESS8080-2026",
+   "move": "Qxb7",
+   "uci": "b6b7",
+   "secs": 47.0,
+   "info": "depth 2, nodes 4800, 45.5 s, score +4.25"
+  },
+  {
+   "ply": 36,
+   "side": "CHESS8080",
+   "move": "Bxc2+",
+   "uci": "f5c2",
+   "secs": 184.5,
+   "info": ""
+  },
+  {
+   "ply": 37,
+   "side": "CHESS8080-2026",
+   "move": "Kxc2",
+   "uci": "b1c2",
+   "secs": 47.0,
+   "info": "depth 3, nodes 4096, 45.2 s, score +9.40"
+  },
+  {
+   "ply": 38,
+   "side": "CHESS8080",
+   "move": "Qg6+",
+   "uci": "h6g6",
+   "secs": 141.0,
+   "info": ""
+  },
+  {
+   "ply": 39,
+   "side": "CHESS8080-2026",
+   "move": "Bd3",
+   "uci": "f1d3",
+   "secs": 47.0,
+   "info": "depth 3, nodes 4288, 45.4 s, score +9.70"
+  },
+  {
+   "ply": 40,
+   "side": "CHESS8080",
+   "move": "Nd4+",
+   "uci": "c6d4",
+   "secs": 180.0,
+   "info": ""
+  },
+  {
+   "ply": 41,
+   "side": "CHESS8080-2026",
+   "move": "Nxd4",
+   "uci": "f3d4",
+   "secs": 47.5,
+   "info": "depth 3, nodes 4288, 45.8 s, score +13.20"
+  },
+  {
+   "ply": 42,
+   "side": "CHESS8080",
+   "move": "Rc8+",
+   "uci": "a8c8",
+   "secs": 112.0,
+   "info": ""
+  },
+  {
+   "ply": 43,
+   "side": "CHESS8080-2026",
+   "move": "Qxc8#",
+   "uci": "b7c8",
+   "secs": 2.5,
+   "info": "depth 2, nodes 46, 0.9 s, score +mate"
+  }
+ ],
+ "timeline": [
+  {
+   "machine": "2026",
+   "frames": [
+    298,
+    365
+   ],
+   "typed": "G",
+   "secs": 1.0,
+   "move": "e4"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    128,
+    254
+   ],
+   "typed": "64-44",
+   "secs": 51.5,
+   "move": "e5"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    365,
+    439
+   ],
+   "typed": "e7e5",
+   "secs": 1.5,
+   "move": "Nf3"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    254,
+    404
+   ],
+   "typed": "76-55",
+   "secs": 76.0,
+   "move": "Qf6"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    439,
+    558
+   ],
+   "typed": "d8f6",
+   "secs": 46.5,
+   "move": "Nc3"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    404,
+    583
+   ],
+   "typed": "71-52",
+   "secs": 104.5,
+   "move": "Bb4"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    558,
+    654
+   ],
+   "typed": "f8b4",
+   "secs": 24.0,
+   "move": "Nd5"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    583,
+    794
+   ],
+   "typed": "52-33",
+   "secs": 137.0,
+   "move": "Qd6"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    654,
+    772
+   ],
+   "typed": "f6d6",
+   "secs": 46.0,
+   "move": "a3"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    794,
+    986
+   ],
+   "typed": "60-50",
+   "secs": 117.5,
+   "move": "Ba5"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    772,
+    891
+   ],
+   "typed": "b4a5",
+   "secs": 46.5,
+   "move": "b4"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    986,
+    1158
+   ],
+   "typed": "61-41",
+   "secs": 98.0,
+   "move": "Bb6"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    891,
+    1010
+   ],
+   "typed": "a5b6",
+   "secs": 47.0,
+   "move": "Nxb6"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    1158,
+    1331
+   ],
+   "typed": "33-21",
+   "secs": 98.5,
+   "move": "axb6"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1010,
+    1114
+   ],
+   "typed": "a7b6",
+   "secs": 32.0,
+   "move": "Bb2"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    1331,
+    1507
+   ],
+   "typed": "72-61",
+   "secs": 102.0,
+   "move": "Nc6"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1114,
+    1233
+   ],
+   "typed": "b8c6",
+   "secs": 47.0,
+   "move": "d4"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    1507,
+    1690
+   ],
+   "typed": "63-43",
+   "secs": 109.0,
+   "move": "exd4"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1233,
+    1333
+   ],
+   "typed": "e5d4",
+   "secs": 28.0,
+   "move": "b5"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    1690,
+    1889
+   ],
+   "typed": "41-31",
+   "secs": 124.5,
+   "move": "Nce7"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1333,
+    1452
+   ],
+   "typed": "c6e7",
+   "secs": 46.5,
+   "move": "e5"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    1889,
+    2059
+   ],
+   "typed": "44-34",
+   "secs": 95.5,
+   "move": "Qd5"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1452,
+    1569
+   ],
+   "typed": "d6d5",
+   "secs": 45.0,
+   "move": "Qxd4"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    2059,
+    2252
+   ],
+   "typed": "73-43",
+   "secs": 119.0,
+   "move": "Qe6"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1569,
+    1688
+   ],
+   "typed": "d5e6",
+   "secs": 46.5,
+   "move": "O-O-O"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    2252,
+    2454
+   ],
+   "typed": "O-O-O",
+   "secs": 128.0,
+   "move": "Qh6+"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1688,
+    1807
+   ],
+   "typed": "e6h6",
+   "secs": 46.5,
+   "move": "Kb1"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    2454,
+    2652
+   ],
+   "typed": "72-71",
+   "secs": 123.5,
+   "move": "c5"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1807,
+    1926
+   ],
+   "typed": "c7c5",
+   "secs": 47.0,
+   "move": "bxc6"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    2728,
+    2926
+   ],
+   "typed": "32-22",
+   "secs": 123.5,
+   "move": "Nxc6"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    1926,
+    2023
+   ],
+   "typed": "e7c6",
+   "secs": 24.5,
+   "move": "Qxb6"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    2926,
+    3145
+   ],
+   "typed": "43-21",
+   "secs": 144.5,
+   "move": "d5"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    2023,
+    2142
+   ],
+   "typed": "d7d5",
+   "secs": 46.5,
+   "move": "exd6"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    3221,
+    3452
+   ],
+   "typed": "33-23",
+   "secs": 157.0,
+   "move": "Bf5"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    2142,
+    2261
+   ],
+   "typed": "c8f5",
+   "secs": 47.0,
+   "move": "Qxb7"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    3452,
+    3711
+   ],
+   "typed": "21-11",
+   "secs": 184.5,
+   "move": "Bxc2+"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    2261,
+    2380
+   ],
+   "typed": "f5c2",
+   "secs": 47.0,
+   "move": "Kxc2"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    3711,
+    3926
+   ],
+   "typed": "71-62",
+   "secs": 141.0,
+   "move": "Qg6+"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    2380,
+    2499
+   ],
+   "typed": "h6g6",
+   "secs": 47.0,
+   "move": "Bd3"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    3926,
+    4180
+   ],
+   "typed": "75-53",
+   "secs": 180.0,
+   "move": "Nd4+"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    2499,
+    2619
+   ],
+   "typed": "c6d4",
+   "secs": 47.5,
+   "move": "Nxd4"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    4180,
+    4366
+   ],
+   "typed": "55-43",
+   "secs": 112.0,
+   "move": "Rc8+"
+  },
+  {
+   "machine": "2026",
+   "frames": [
+    2619,
+    2694
+   ],
+   "typed": "a8c8",
+   "secs": 2.5,
+   "move": "Qxc8#"
+  },
+  {
+   "machine": "1977",
+   "frames": [
+    4366,
+    4443
+   ],
+   "typed": "11-02",
+   "secs": 3.0,
+   "final": true
+  }
+ ]
+}

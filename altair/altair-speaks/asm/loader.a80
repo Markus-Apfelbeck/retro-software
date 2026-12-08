@@ -1,0 +1,47 @@
+; Altair Speaks' tape loader (the tape's first stage): the Teletype tape bootstrap (39 bytes keyed in
+; at 0000h, altair.program.teletype-tape-bootstrap) loads it at 0100h and runs it; it reads the
+; program that follows on the same tape: a 16-bit length (low byte first), the bytes for 0200h
+; upwards, and a check byte that makes their 8-bit sum zero. The bootstrap's one-byte block count
+; holds at most 4 KB; Altair Speaks is about 17 KB. New software of 2026 by the calculator and
+; computer museum project; MIT licence.
+
+        .ORG 0100h
+start:  LXI SP,0100h
+        LXI H,0200h             ; where the program goes
+        CALL getb
+        MOV E,A
+        CALL getb
+        MOV D,A                 ; DE: its length
+        MVI C,0                 ; the sum
+load:   CALL getb
+        MOV M,A
+        ADD C
+        MOV C,A
+        INX H
+        DCX D
+        MOV A,D
+        ORA E
+        JNZ load
+        CALL getb               ; the check byte
+        ADD C
+        JZ 0200h                ; the sum is zero: run it
+        LXI H,tapeerr
+bad:    MOV A,M
+        INX H
+        ORA A
+        JZ halt
+        MOV B,A
+badw:   IN 00h
+        ANI 80h
+        JNZ badw
+        MOV A,B
+        OUT 01h
+        JMP bad
+halt:   HLT
+getb:   IN 00h                  ; 88-SIO, Rev 1 status: bit 0 = 0 when a byte has come in
+        RRC
+        JC getb
+        IN 01h
+        RET
+tapeerr: DB 0Dh,0Ah,"TAPE ERROR - LOAD AGAIN",0Dh,0Ah,0
+theend:

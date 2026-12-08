@@ -1,0 +1,47 @@
+# CHESS 5100 APL, the 5100 playing both sides at level 2 for 30 plies, on the IBM 5100 emulator with IBM's ROS, 32 KiB.
+# Each line: the ply, the move, the time on the 5100's clock (ply 1 also includes typing the program, about 21 minutes).
+# The final position and the free workspace (⎕WA) follow. 8 Dec 2026.
+  1  D2D4    1571.2 s
+  2  D7D5     316.9 s
+  3  B1C3     330.4 s
+  4  B8C6     330.9 s
+  5  E2E4     337.8 s
+  6  E7E5     343.9 s
+  7  E4D5     351.2 s
+  8  C6D4     349.7 s
+  9  G1F3     349.3 s
+ 10  G8F6     348.3 s
+ 11  F3E5     347.9 s
+ 12  C7C5     353.4 s
+ 13  D5C6     349.1 s
+ 14  B7C6     352.3 s
+ 15  F2F4     350.7 s
+ 16  A7A5     349.4 s
+ 17  A2A4     348.2 s
+ 18  H7H5     351.2 s
+ 19  G2G4     349.1 s
+ 20  H5G4     349.5 s
+ 21  E5G4     348.6 s
+ 22  C8G4     350.0 s
+ 23  D1D2     345.5 s
+ 24  F8C5     352.7 s
+ 25  F1D3     345.8 s
+ 26  F6D5     345.8 s
+ 27  C3D5     344.9 s
+ 28  C6D5     344.9 s
+ 29  C2C4     341.0 s
+ 30  F7F5     338.7 s
+  A B C D E F G H
+      GO
+MY MOVE F7F5
+8 r . . q k . . r
+7 . . . . . . p .
+6 . . . . . . . .
+5 p . b p . p . .
+4 P . P n . P b .
+3 . . . B . . . .
+2 . P . Q . . . P
+1 R . B . K . . R
+  A B C D E F G H
+      ⎕WA
+10064

@@ -1,0 +1,22 @@
+Poly-88 Speaks: notice on its parts and their terms
+
+1. rules/eng_to_ipa.json, rules/ipa_to_votrax.json
+
+   The letter-to-sound rules of NRL Report 7948 (Elovitz, Johnson, McHugh,
+   Shore, 1976, a US government work), as transcribed by Greg Kennedy in
+   p5-NRL-TextToPhoneme, released under the Unlicense. The Unlicense's
+   text: rules/LICENSE.Unlicense.
+
+2. src/dictionary-ngsl.ts
+
+   Which words the dictionary holds comes from the New General Service List
+   (Browne, Culligan, Phillips), licensed under the Creative Commons
+   Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0,
+   https://creativecommons.org/licenses/by-sa/4.0/). As the licence asks,
+   this file is licensed CC BY-SA 4.0 as a whole. The licence's text:
+   src/LICENSE.CC-BY-SA-4.0.
+
+3. Everything else
+
+   The engine, the build, the tools and the pronunciations are the
+   project's own work, licensed under the MIT licence in LICENSE.

@@ -1,0 +1,15 @@
+# CHESS 5100 APL, PERFT on the IBM 5100 emulator with IBM's ROS: 32 KiB, APL, the workspace loaded from the
+# cartridge with )LOAD 4 CHESSAPL, each position set up with SETUP (src/fen2apl.py). Time on the 5100's clock,
+# including typing the command (about 1.5 s). 8 Dec 2026.
+# start: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -
+# kiwipete: r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -
+# position 3: 8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -
+# position 4: r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq -
+start       depth 1  expected    20  got    20  OK      41.6 s
+start       depth 2  expected   400  got   400  OK     953.8 s
+kiwipete    depth 1  expected    48  got    48  OK      56.0 s
+kiwipete    depth 2  expected  2039  got  2039  OK    2807.2 s
+position 3  depth 1  expected    14  got    14  OK      44.2 s
+position 3  depth 2  expected   191  got   191  OK     712.6 s
+position 4  depth 1  expected     6  got     6  OK      54.8 s
+position 4  depth 2  expected   264  got   264  OK     399.1 s
