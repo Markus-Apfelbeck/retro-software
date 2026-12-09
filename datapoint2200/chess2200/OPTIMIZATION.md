@@ -183,4 +183,7 @@ repetition, many with a large material difference. The search knows nothing abou
 ## Final state (9 Dec, project decision)
 Strength work for the 2026 editions of the 2200 and the 8080 is closed after round 1; it continues with the C64
 edition, which has room for the larger candidates. CHESS2200-2026 as of speed pass 2c and CHESS8080-2026 1.0.5
-(unchanged) are the final 2026 editions; they play the same moves. Tag: chess2200-2026-final.
+(unchanged) are the final 2026 editions; they play the same moves. One correction after the freeze (9 Dec):
+TICK gained an LAA after its BETA (calcsim #3831, PORTING.md): 1 byte and 3.2 µs a millisecond tick (0.3 % of
+the machine's time while the clock runs). The search's trees are unchanged; perft, book, depth 2 and the
+whole-game check were run again. Tag: chess2200-2026-final.

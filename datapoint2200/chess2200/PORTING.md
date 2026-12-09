@@ -20,7 +20,7 @@ dialogue on the right.
 | BC, DE, HL as 16-bit pairs; INX, DCX, DAD, LHLD, SHLD, LDA, STA | H:L is the only memory pointer; no 16-bit arithmetic; no direct-address loads | macros: LHLD_, SHLD_, LDE_, SDE_, DADD_, INXH_, XCHG_ ...; single-page cells reached by LH/LL and LAM/LMA |
 | INR/DCR of registers and memory | none | AD 1 / SU 1 through A (INL_, INRM_ ...); A and the carry change, which the translation checks at every use |
 | `MVI M,n` | undefined on the 2200 | LMI: LA n / LMA |
-| RST and a vectored interrupt | one interrupt, every millisecond, as a CALL 0; not disabled by its own call | 2026: location 0 holds JMP TICK; TICK keeps the clock in the beta set; the console's beta sections run with interrupts off and open a window while they wait |
+| RST and a vectored interrupt | one interrupt, every millisecond, as a CALL 0; not disabled by its own call | 2026: location 0 holds JMP TICK; TICK keeps the clock in the beta set (its BETA is followed by an instruction that uses no H:L address, see below); the console's beta sections run with interrupts off and open a window while they wait |
 | memory-mapped or monitor I/O (Poly-88) | the CRT and keyboard through EX commands, cursor addressing, no read-back | a screen copy in memory; printing changes the copy and marks columns; FLUSH writes the marked cells in scan order |
 
 ## Where the 2026 edition's RAM went
@@ -59,6 +59,18 @@ score and node count. The gates below check that.
   match on the 36 positions.
 - **Tape.** Both editions boot from their cassette images on the chip model and on the gate-level model,
   and the screens agree.
+
+## The register-set switch takes effect one instruction late
+
+The processor drawing (03-1-01-0053) shows that BETA (and ALPHA) selects the new register set only from the
+next instruction's cycle 0, T2. The instruction right after a switch still forms its memory address from the
+old set's H:L. The Reference Manual does not say so. TICK first read `BETA; PUSH`, so its PUSH stored the alpha
+set's H:L, and the handler then wrote the clock through the wrong address. The gate-level board did exactly
+that, and the screen was damaged once the clock ran. The chip model switched at once, and the program seemed
+correct there (calcsim #3831). TICK now reads `BETA; LAA; PUSH`: the LAA takes 3.2 µs a tick. With it, the
+2026 tape gives the same screens, pixel for pixel, on both models. The rule for 2200 code: after a register-set
+switch, the next instruction must not use H:L as an address (no PUSH, LrM, LMr or ALU M form). TICK was the only
+place in either edition that broke it; the soft stack's BETA is followed by POP or by a register load.
 
 ## Build
 

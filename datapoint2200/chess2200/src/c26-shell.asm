@@ -108,6 +108,7 @@ SPOPA                          ; POP PSW, for A (flags kept)
 . 60 Hz; here every 17, 17, 16 ms (50 ms = 3 ticks). BETA set: A, H:L (kept on the PC stack).
 .------------------------------------------------------------------------------------------------
 TICK    BETA
+        LAA                     ; the new set takes effect at the next instruction's cycle 0 T2: no H:L address here (#3831)
         PUSH
         LH      VPG
         LL      LO(TMS)
