@@ -1,0 +1,22 @@
+# name|fen|depth|expected  (from perft-microchess-rules.txt of the Poly-88 pack; FENs from its test script)
+start|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1|1|20
+start|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1|2|400
+start|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1|3|8902
+start|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1|4|197277
+kiwipete, castling rights removed|r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w - - 0 1|1|46
+kiwipete, castling rights removed|r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w - - 0 1|2|1865
+kiwipete, castling rights removed|r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w - - 0 1|3|86585
+position 3|8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1|1|14
+position 3|8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1|2|191
+position 3|8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1|3|2810
+position 3|8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1|4|43087
+italian middlegame|r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 1|1|37
+italian middlegame|r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 1|2|1183
+italian middlegame|r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 1|3|42968
+black to move, pins|r2qk2r/ppp2ppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPP2PPP/R2QK2R b - - 0 1|1|42
+black to move, pins|r2qk2r/ppp2ppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPP2PPP/R2QK2R b - - 0 1|2|1723
+black to move, pins|r2qk2r/ppp2ppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPP2PPP/R2QK2R b - - 0 1|3|69738
+checks and evasions|4k3/8/8/8/1b6/8/3PP3/r3K2R w - - 0 1|1|1
+checks and evasions|4k3/8/8/8/1b6/8/3PP3/r3K2R w - - 0 1|2|27
+checks and evasions|4k3/8/8/8/1b6/8/3PP3/r3K2R w - - 0 1|3|544
+checks and evasions|4k3/8/8/8/1b6/8/3PP3/r3K2R w - - 0 1|4|12742
