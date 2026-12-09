@@ -104,8 +104,11 @@ SPOPA                          ; POP PSW, for A (flags kept)
         POP
         RET
 .------------------------------------------------------------------------------------------------
-. TICK: the 1 ms interrupt (location 0 holds JMP TICK). The Poly-88 monitor counted TIMER at
+. TICK: the 1 ms interrupt (location 0 holds DI, JMP TICK). The Poly-88 monitor counted TIMER at
 . 60 Hz; here every 17, 17, 16 ms (50 ms = 3 ticks). BETA set: A, H:L (kept on the PC stack).
+. Taking an interrupt leaves interrupts on, so a request held late could enter TICK again inside
+. TICK, and the inner ALPHA left the outer TICK writing with the main program's registers (#3862):
+. DI at location 0 shuts that out, and EI before RET opens it again after the return (RM p. 3-3).
 .------------------------------------------------------------------------------------------------
 TICK    BETA
         LAA                     ; the new set takes effect at the next instruction's cycle 0 T2: no H:L address here (#3831)
@@ -138,14 +141,17 @@ TC2     LL      LO(TMS)
         LMA
 TCX     POP
         ALPHA
+        EI                      ; takes effect after the next instruction: the return comes first (#3862)
         RET
-. CLKON: location 0 becomes JMP TICK; interrupts on (DI/EI of the soft stack keep them on)
+. CLKON: location 0 becomes DI, JMP TICK; interrupts on (DI/EI of the soft stack keep them on)
 CLKON   LH      0
         LL      0
-        LMI     044H           ; JMP
+        LMI     020H           ; DI (#3862: TICK is not entered again while it runs)
         LL      1
-        LMI     LO(TICK)
+        LMI     044H           ; JMP
         LL      2
+        LMI     LO(TICK)
+        LL      3
         LMI     HI(TICK)
         LH      VPG
         LL      LO(TMS)

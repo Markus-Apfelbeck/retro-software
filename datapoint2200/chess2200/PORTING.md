@@ -20,7 +20,7 @@ dialogue on the right.
 | BC, DE, HL as 16-bit pairs; INX, DCX, DAD, LHLD, SHLD, LDA, STA | H:L is the only memory pointer; no 16-bit arithmetic; no direct-address loads | macros: LHLD_, SHLD_, LDE_, SDE_, DADD_, INXH_, XCHG_ ...; single-page cells reached by LH/LL and LAM/LMA |
 | INR/DCR of registers and memory | none | AD 1 / SU 1 through A (INL_, INRM_ ...); A and the carry change, which the translation checks at every use |
 | `MVI M,n` | undefined on the 2200 | LMI: LA n / LMA |
-| RST and a vectored interrupt | one interrupt, every millisecond, as a CALL 0; not disabled by its own call | 2026: location 0 holds JMP TICK; TICK keeps the clock in the beta set (its BETA is followed by an instruction that uses no H:L address, see below); the console's beta sections run with interrupts off and open a window while they wait |
+| RST and a vectored interrupt | one interrupt, every millisecond, as a CALL 0; not disabled by its own call | 2026: location 0 holds DI, JMP TICK (r2); TICK keeps the clock in the beta set (its BETA is followed by an instruction that uses no H:L address, see below); the console's beta sections run with interrupts off and open a window while they wait |
 | memory-mapped or monitor I/O (Poly-88) | the CRT and keyboard through EX commands, cursor addressing, no read-back | a screen copy in memory; printing changes the copy and marks columns; FLUSH writes the marked cells in scan order |
 
 ## Where the 2026 edition's RAM went
@@ -72,6 +72,17 @@ correct there (calcsim #3831). TICK now reads `BETA; LAA; PUSH`: the LAA takes 3
 2026 tape gives the same screens, pixel for pixel, on both models. The rule for 2200 code: after a register-set
 switch, the next instruction must not use H:L as an address (no PUSH, LrM, LMr or ALU M form). TICK was the only
 place in either edition that broke it; the soft stack's BETA is followed by POP or by a register load.
+
+## The clock handler must not run twice at once (revision r2, 9 Dec 2026)
+
+Taking the 1 ms interrupt does not disable interrupts. In the first release (r1) TICK ran with them on, so a
+request that was held (by a DI section) and taken late could be followed by the next request while TICK was still
+running. TICK then ran inside TICK; the inner one ended with ALPHA, and the outer one went on in the alpha set: its
+stores went through the main program's H:L and its POP overwrote it (calcsim #3862). On the chip engine it once
+turned a 5-second move limit into 141.9 seconds, and in a tournament on the gate engine three games stopped
+answering. Revision r2 makes TICK impossible to enter twice: location 0 holds `DI; JMP TICK`, and TICK ends with
+`POP; ALPHA; EI; RET`. EI takes effect after the next instruction (Reference Manual p. 3-3), so the return comes
+first. It costs one DI and one EI a tick. The 1976 edition has no clock; its tape is unchanged.
 
 ## Build
 

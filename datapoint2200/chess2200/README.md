@@ -67,6 +67,16 @@ beside it on an 8080 model as the reference:
   count equal), and the opening book's choice for 16 clock values at every ply of a book line.
 - **The tapes:** both editions boot from their tapes. CHESS2200 shows the same screens on the instruction-level
   model and on the gate-level model of the processor board.
+- **Revision r2 of CHESS2200-2026** (below) passed the same checks again: perft on the 24 positions, the 36
+  positions at depths 2 and 3, the book's choice, and six self-play games at depth 3, each equal move for move to
+  the 8080 edition.
+
+## Revisions
+
+- **CHESS2200-2026 r2, 9 December 2026.** The 1 ms clock handler could be entered again while it was running,
+  which corrupted the main program's registers; it can no longer be (`PORTING.md`, "The clock handler must not run
+  twice at once"). No search or evaluation changed. CHESS2200 (1976) has no clock handler; its tape is unchanged.
+- **r1.** The first release of both editions.
 
 ## Licence
 
