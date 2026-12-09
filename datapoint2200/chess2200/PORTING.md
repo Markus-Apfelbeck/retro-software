@@ -64,9 +64,10 @@ score and node count. The gates below check that.
 
 The processor drawing (03-1-01-0053) shows that BETA (and ALPHA) selects the new register set only from the
 next instruction's cycle 0, T2. The instruction right after a switch still forms its memory address from the
-old set's H:L. The Reference Manual does not say so. TICK first read `BETA; PUSH`, so its PUSH stored the alpha
-set's H:L, and the handler then wrote the clock through the wrong address. The gate-level board did exactly
-that, and the screen was damaged once the clock ran. The chip model switched at once, and the program seemed
+old set's H:L. The Reference Manual does not say so. TICK first read `BETA; PUSH`, so its PUSH saved the alpha
+set's H:L, and its closing POP gave that value to the beta set. FLUSH, which keeps its pointer into the
+screen copy in the beta H:L across its interrupt window, then sent the wrong cells to the screen. The gate-level board
+did exactly that, and the screen was damaged once the clock ran. The chip model switched at once, and the program seemed
 correct there (calcsim #3831). TICK now reads `BETA; LAA; PUSH`: the LAA takes 3.2 µs a tick. With it, the
 2026 tape gives the same screens, pixel for pixel, on both models. The rule for 2200 code: after a register-set
 switch, the next instruction must not use H:L as an address (no PUSH, LrM, LMr or ALU M form). TICK was the only
