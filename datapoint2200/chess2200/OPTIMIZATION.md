@@ -163,13 +163,24 @@ varied by -12..+12 % per opening so that repeated openings give new games; mate,
 A change is kept only on a clear gain (the lower 2-sigma bound above 50 %) at both levels, and only if it fits the
 2200. Scores are the new edition's; +- is 2 sigma of the mean game score.
 
-| candidate | bytes 8080 / 2200 | S (200 games) | B | verdict |
+| candidate | bytes 8080 / 2200 | S (200 games) | B (200 games) | verdict |
 |---|---|---|---|---|
 | futility margin 100 (was 150) | 0 / 0 | 50.5 % +- 3.5 | - | rejected: no gain |
 | futility margin 250 | 0 / 0 | 49.8 % +- 3.9 | - | rejected: no gain |
-| root move into a game position seen once scores a draw | 13 / about 14 | 54.0 % +- 4.8 | 43.9 % +- 6.3 (157 games) | rejected: no gain at S, a loss at B |
-| the same, seen twice (a real threefold) | 14 / about 15 | 49.8 % +- 4.6 | (running) | |
-| seen once, scored a draw less 0.5 (contempt) | 13 / about 14 | (running) | (running) | |
+| a root move into a game position seen once scores a draw | 13 / about 14 | 54.0 % +- 4.8 | 44.2 % +- 5.5 | rejected: a loss at B |
+| the same, seen twice (a real threefold) | 14 / about 15 | 49.8 % +- 4.6 | 53.2 % +- 4.8 | rejected: no clear gain |
+| seen once, scored a draw less 0.5 (contempt) | 13 / 14 | 55.8 % +- 5.0 (+40 Elo, 2 sigma +5..+76) | 49.2 % +- 4.7 (300 games) | rejected: a gain at S only |
+| the next iteration while time is left (was: only in the first half) | -1 / about -4 | 52.2 % +- 3.9 | 50.2 % +- 4.0 | rejected: no gain |
+| null move, R = 2, depth >= 3, not in check, not twice in a row, a piece besides pawns | about 185 / over 100 | 50.0 % +- 3.9 | 47.9 % +- 6.3 (73 games, stopped) | rejected: no gain, and too large for either edition (its 8080 test build moved the work area) |
+
+Result of the first round: no candidate kept; both editions stay move-identical. The contempt variant was built for the
+2200 too (14 bytes). Six whole games of it against the unchanged edition at depth 3 were move for move the same on
+the 2200 and on the 8080. That cross-machine game check is now a gate for any kept change.
 
 Observation that started the pass: with the same edition on both sides, 38 of 40 games ended in a threefold
 repetition, many with a large material difference. The search knows nothing about repetitions.
+
+## Final state (9 Dec, project decision)
+Strength work for the 2026 editions of the 2200 and the 8080 is closed after round 1; it continues with the C64
+edition, which has room for the larger candidates. CHESS2200-2026 as of speed pass 2c and CHESS8080-2026 1.0.5
+(unchanged) are the final 2026 editions; they play the same moves. Tag: chess2200-2026-final.
