@@ -1,4 +1,4 @@
-# name|fen  (GO positions: the Poly-88 lane's test positions, the perft positions, and positions from its match games)
+# name|fen  (GO positions: the test positions of the CHESS51 restoration, the perft positions, and positions from its match games)
 back-rank mate|6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1
 mate on f7|r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4
 rook mate|k7/8/1K6/8/8/8/8/7R w - - 0 1
