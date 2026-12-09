@@ -1,0 +1,22 @@
+CHESS2200, CHESS2200-2026: notice on the parts of this folder and their terms
+
+1. The programs
+
+   src/ (both editions), build/ (their images)
+
+   MicroChess, Copyright 1976 Peter Jennings benlo.com. CHESS2200 is a translation of CHESS8080
+   (poly88/chess51/chess8080) to the Datapoint 2200 Version II; CHESS2200-2026 is a translation of
+   CHESS8080-2026 (poly88/chess51/chess8080-2026). Both are derivations of MicroChess and are
+   distributed under the MIT License (LICENSE) with that reference, as Peter Jennings' "History of
+   Microchess" (https://www.benlo.com/microchess/index.html) asks of derivations.
+
+2. The tools
+
+   tools/dp2200asm/dp2200asm.py: an assembler for the Datapoint 2200's own instruction syntax, written
+   from the published documentation only (the Datapoint 2200 Reference Manual); this copy adds macros,
+   expressions, assertions and a stable multi-pass symbol resolution. tools/mktap.py and
+   tools/opt/redund.py are new. All three are under the same MIT License.
+
+3. The documents
+
+   README.md, PORTING.md and OPTIMIZATION.md are new and under the same MIT License.
