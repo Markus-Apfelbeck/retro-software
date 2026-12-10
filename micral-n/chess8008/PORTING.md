@@ -60,6 +60,10 @@ CMOVE's CHKCHK). A call of one of them is `SCALL`:
 and A survive a return (SNGMV and LINE return their result in the flags). CHKCHK leaves CMOVE's return address where
 the 8008 put it and returns with RET.
 
+**CHESS8008's board look-up.** The 1979 code finds the piece on a square by scanning the 32 slots of BOARD. That
+scan took 61 % of the 8008's time. A table of squares (INV) answers it in one load; `OPTIMIZATION.md` has the
+measurements. The moves are unchanged.
+
 The harness follows the 8008's return stack in every gate: the editions never hold more than 5 return addresses,
 the harness's own entry included.
 

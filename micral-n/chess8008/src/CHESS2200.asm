@@ -540,7 +540,8 @@ HEXD    ND      0FH
 .------------------------------------------------------------------------------------------------
 .[R] GO: book, then STATE C and STATE 4 passes (6502 GO)
 .------------------------------------------------------------------------------------------------
-H047D   LH      CPG             ; ** GO **
+H047D   CALL    INVSET          ;[8008 speed] INV from the board GO starts with
+        LH      CPG             ; ** GO **
         LL      LO(H0A7F)
         LEM
         LL      LO(H0A7F+1)
@@ -762,7 +763,7 @@ H05CB   LLE
         SU      1
         LCA
         JFZ     H05CB
-        RET
+        JMP     RVINV           ;[8008 speed] INV follows the board
 .------------------------------------------------------------------------------------------------
 .[R] JANUS/COUNTS: what follows each move (6502 JANUS). A soft-stack routine: ON4, TREE,
 .    STRATGY and CKMATE run in its frame and return through SRET.
@@ -1107,15 +1108,10 @@ RETV    LB      4
 H086D   LH      CPG
         LL      LO(H0A4E)
         LBM                     ; B: the new square
-        LL      LO(H0A0C)
-H0881   LAM
-        CPB
-        JTZ     H088A
-        LAL
-        SU      1
-        LLA
-        CP      LO(H09EC)
-        JFZ     H0881
+        LH      INVPG           ;[8008 speed] the slot on it from INV (the 1979 code scanned BOARD;
+        LLB                     ; none: the byte below BOARD, as at the end of that scan)
+        LLM
+        LH      CPG
 H088A   LMI     0CCH            ; the captured slot (or the byte below BOARD, as in 1979)
         LDL
         LL      LO(H0A4D)
@@ -1125,6 +1121,12 @@ H088A   LMI     0CCH            ; the captured slot (or the byte below BOARD, as
         LLA
         LCM                     ; C: the old square
         LMB
+        LH      INVPG           ;[8008 speed] INV: the old square empty, the new one the piece's (A = its slot)
+        LLC
+        LM      LO(H09EC)
+        LLB
+        LMA
+        LH      CPG
         LL      LO(H0A59)
         LAM
         LH      SS2
@@ -1174,15 +1176,13 @@ CMOVE   LH      CPG             ; ** CMOVE **
         ND      88H
         JFZ     ILLEGL
         LBM                     ; B: the square
-        LL      LO(H0A0C)
-CMLOOP  LAM
-        CPB
-        JTZ     CMFND
+        LH      INVPG           ;[8008 speed] the slot on it from INV, not a scan of BOARD (the 2200:
+        LLB                     ; up to 32 steps of 59 states)
+        LLM
+        LH      CPG
         LAL
-        SU      1
-        LLA
         CP      LO(H09EC)
-        JFZ     CMLOOP
+        JFZ     CMFND
         XRA                     ; CMNO
         JMP     SPX
 CMFND   LAL
@@ -1290,9 +1290,15 @@ UMOVE   LH      CPG             ; ** UMOVE **
         LMB
         LL      LO(H0A4E)
         LMB
+        LH      INVPG           ;[8008 speed] INV: the new square back to the captured slot (or none),
+        LLB                     ; the old square the piece's (A = its slot)
+        LMD
+        LLC
+        LMA
         RET
 .[8080] CHKTST: CHECK! and CHECKMATE - I WIN
-CHKTST  XRA                     ; ** check, mate? **
+CHKTST  CALL    INVSET          ;[8008 speed] INV from the board as the player left it
+        XRA                     ; ** check, mate? **
         STA_    H0A74
         LA      0F9H
         STA_    H0A54
@@ -1365,6 +1371,38 @@ SRET    LH      HI(SSP)
         LL      LO(TRAMP)+2
         LMB
         JMP     TRAMP
+. [8008 speed] INV: for each square (the page's offset) the BOARD slot on it as an offset on CPAGE, or
+. LO(H09EC) for none. CMOVE and MOVE read it in place of the 1979 scan of BOARD; MOVE, UMOVE and
+. REVERSE keep it; GO, CHKTST and the harness entries build it from the board (INVSET).
+INVSET  LH      INVPG           ; every square empty, then the pieces
+        LL      0
+IS1     LM      LO(H09EC)
+        INL
+        JFZ     IS1
+        JMP     RVI2
+RVINV   LE      LO(H09ED)       ; after REVERSE: the old squares (77H - the new ones) empty, then the pieces
+RVI1    LH      CPG
+        LLE
+        LA      77H
+        SUM
+        LLA
+        LH      INVPG
+        LM      LO(H09EC)
+        INE
+        LAE
+        CP      LO(H09ED)+32
+        JFZ     RVI1
+RVI2    LE      LO(H09ED)
+RVI3    LH      CPG
+        LLE
+        LLM
+        LH      INVPG
+        LME
+        INE
+        LAE
+        CP      LO(H09ED)+32
+        JFZ     RVI3
+        RET
 . [8008] SINIT: the soft stack empty; the jump in RAM and the pointer tables (INCT: x + 1, DECT: x - 1)
 SINIT   LH      HI(SSP)
         LL      LO(SSP)
@@ -1385,6 +1423,7 @@ SI1     LAL
         RET
 . Harness entries (gates): TGEN = the generator at STATE 4; TGO = GO with the book off
 TINIT   CALL    SINIT
+        CALL    INVSET          ;[8008 speed]
         LA      0
         STA_    H0A59
         RET
@@ -1529,6 +1568,7 @@ SS2PG   DS      256             ; the second stack (MOVE / UMOVE)
 SSHIPG  DS      256             ; the soft stack: high bytes
 SSLOPG  DS      256             ; low bytes and pushed bytes
 INCTP   DS      256             ;[8008] x + 1 (SINIT)
+INVPGA  DS      256             ;[8008 speed] the square -> slot table (INVSET)
 DECTP   DS      256             ;[8008] x - 1 (SINIT)
 H0D0A   DS      256             ; ** INPUT BUFFER **
 CONPGA  DS      256             ; console cells
@@ -1543,6 +1583,7 @@ CONPG   EQU     HI(CONPGA)
 CONB    EQU     CONPGA          ; the console cells (micral.inc) at the start of their page
 SVPG    EQU     HI(SVPAGE)
 INCTPG  EQU     HI(INCTP)
+INVPG   EQU     HI(INVPGA)
 DECTPG  EQU     HI(DECTP)
 SSP     EQU     CONPGA+40H      ;[8008] the soft stack's index
 TRAMP   EQU     CONPGA+41H      ;[8008] SRET's jump: JMP lo hi

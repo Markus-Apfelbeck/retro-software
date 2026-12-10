@@ -51,7 +51,8 @@ memory-mapped screen, and the clock.
 **Speed** (machine time at 500 kHz, measured on the gate positions):
 - **CHESS8008-2026** searches about 12 nodes a second, a tenth of the Poly-88's. Depth 2 takes 5 seconds to
   4 minutes; depth 3 takes 4 to 16 minutes in a middlegame, so X completes it only in the simpler positions.
-- **CHESS8008** takes about 20 minutes for most moves, at each of its levels, and up to an hour at B and N.
+- **CHESS8008** takes a median of about 9 minutes a move at each of its levels, and up to 28 minutes at B and N
+  (after the speed pass in `OPTIMIZATION.md`; the first translation took 20 minutes).
 
 ## Build it
 
@@ -84,7 +85,8 @@ included.
 - **The same moves:**
   - CHESS8008-2026: THINK at fixed depths 2 and 3, clock frozen and book off, on 36 positions. The move, score and
     node count are equal to CHESS8080-2026's, as CHESS2200-2026's are.
-  - CHESS8008: GO at levels S, B and N on the same 36 positions, 36 of 36 equal to CHESS8080.
+  - CHESS8008: GO at levels S, B and N on the same 36 positions, 36 of 36 equal to CHESS8080, before and after the
+    speed pass.
 - **The book:** the choice for 16 clock values at every ply of a book line equals the 8080 edition's.
 - **Whole games:** four self-play games at depth 2 (25 to 97 plies) are move for move those of CHESS2200-2026.
 - **The machine:** both editions start in the Micral N exhibit and play (screenshots in the library packs).
