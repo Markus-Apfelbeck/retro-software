@@ -106,24 +106,24 @@ BOOKT   DB      E2,E4,E7,E5,G1,F3,B8,C6,F1,B5,A7,A6
         DB      0FEH
 . [2200] the book and the first texts before the aligned tables; the other texts after the piece-square tables (the image a page shorter)
 . texts (1979, 2026, 2200)
-H0B6D   DB      0CH,'MicroChess                 (C) 1977.',13
-H0B93   DB      'Written by: P. Jennings & T. O',27H,'Brien.',13
-H0BB9   DB      '-------------------------------------',13
+H0B6D   DB      0CH,'MicroChess          (C) 1977.',13
+H0B93   DB      'By P. Jennings & T. O',27H,'Brien.',13
+H0BB9   DB      '------------------------------',13
 H0BDF   DB      'Which mode ? (S,B,N,L,X) ',13
 H0BF5   DB      'Do you want WHITE ? (Y,N) ',13
 H0C10   DB      'CMD: ',13
 H0C23   DB      'Input error.',13
 H0C30   DB      'CHECKMATE - YOU WIN!!!',13
 H0C47   DB      'Play again ? (Y,N) ',13
-H0C5B   DB      'Thanks for the game... MicroChess.',13
+H0C5B   DB      'Thanks for the game. MicroChess.',13
 H0C7E   DB      'You resigned - I WIN!!!',13
 H0C96   DB      '  CHECKMATE - I WIN!!!!',13
 H0CAE   DB      ' CHECK!',13
 H0CB6   DB      '+------ MicroChess -------+',13
 H0CEE   DB      '+------ Challenger -------+',13
 .*** texts (2026) ***
-EDTXT1  DB      'Completed edition 2026-12-01: search finished,',13
-EDTXT2  DB      'modern search added. Not a 1970s original.',13
+EDTXT1  DB      'Completed edition of 2026-12-01:',13
+EDTXT2  DB      'not a 1970s original.',13
 COLDIG  DB      '  0  1  2  3  4  5  6  7',13
         ALIGN   256
 TABLES  EQU     *
@@ -154,8 +154,9 @@ CRCHK   DB      1,H1,6,1,E1,3,2,A1,6,2,E1,3
         DB      4,H8,0EH,4,E8,0BH,8,A8,0EH,8,E8,0BH,0
         ASSERT  HI(*-1) = TABPG,"the small tables on one page"
 . [2200] texts in the small tables' page's free bytes (the image a page shorter)
-TXCOPY  DB      'Copyright 1976 Peter Jennings benlo.com (MIT)',13
-TXPORT  DB      'Datapoint 2200 port of CHESS8080-2026. H=help',13
+TXCOPY  DB      'Copyright 1976 Peter Jennings',13   ;[8008] the dialogue: 32 columns
+TXCOP2  DB      'benlo.com (MIT licence)',13
+TXPORT  DB      'Micral N port, 2026 ed. H=help',13
 TXOO    DB      'O-O',13
 TXOOO   DB      'O-O-O',13
         ASSERT  HI(*-1) = TABPG,"the texts on the tables' page"
@@ -230,14 +231,14 @@ PST     DS      0
 PSTH    EQU     HI(PST)
         ASSERT  * = PST+512,"two pages"
 TXSTAL  DB      'STALEMATE - DRAW.',13
-TXD50   DB      'DRAW - 50 MOVES WITHOUT CAPTURE OR PAWN MOVE.',13
-TXDREP  DB      'DRAW - SAME POSITION THREE TIMES.',13
-TXDMAT  DB      'DRAW - NOT ENOUGH MATERIAL TO MATE.',13
+TXD50   DB      'DRAW - THE 50 MOVES RULE.',13
+TXDREP  DB      'DRAW - THREEFOLD REPETITION.',13
+TXDMAT  DB      'DRAW - NOT ENOUGH MATERIAL.',13
 TXILL   DB      'Illegal move.',13
 TXMC    DB      'MC : ',13
-TXDEP   DB      '  depth ',13
-TXNOD   DB      ', nodes ',13
-TXSEC   DB      ' s, score ',13
+TXDEP   DB      '  d',13             ;[8008] the dialogue: 32 columns
+TXNOD   DB      ', n ',13
+TXSEC   DB      ' s, ',13
 TXBOOK  DB      '  (opening book)',13
 TXONLY  DB      '  (only move)',13
 TXMATE  DB      'mate',13
@@ -245,9 +246,12 @@ TXPART  DB      '+',13
 TXNODES DB      ' nodes, ',13
 TXS     DB      ' s',13
 TXFULL  DB      'Game too long.',13
-TXHELP  DB      'Moves: 64-44 or e2e4 (add M: no reply), O-O,',13   ;[2200] lines of at most 48 (the dialogue)
-        DB      'O-O-O; promote 16-06=N or e7e8n. Commands,',13
-        DB      'then RETURN: G you move  D board  E exchange',13
-        DB      'S speed  B take back  A/N board on/off',13
-        DB      'R resign  F fen  P n perft',13
+TXHELP  DB      'Moves: 64-44 or E2E4, O-O, O-O-O',13   ;[8008] lines of at most 32 (the dialogue)
+        DB      'M after a move: no reply.',13
+        DB      'Promote: 16-06=N or E7E8N.',13
+        DB      'Commands, then END OF LINE:',13
+        DB      'G you move  D board  E exchange',13
+        DB      'S speed  B take back  R resign',13
+        DB      'A/N board on/off  P n perft',13
+        DB      'F fen, .P = a black pawn',13
         DB      0

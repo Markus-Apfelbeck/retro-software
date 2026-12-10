@@ -35,7 +35,7 @@ INBUF   EQU     MVSTK+5*256-101 ;input line (1979: H0D0A), 101 bytes: the top of
         ASSERT  HI(INBUF) = HI(INBUF+100),"the input line on one page"
 KILLS   EQU     PG0RAM          ;killers, 4 bytes a ply: page 0 after the clock's vector (MAXPLY plies)
 MVLIM   EQU     MVSTK+256*4     ;no new node above this (64 entries' slack, as the 8080's)
-TNODEV  EQU     1229            ;[8008] a node's machine time in 1/256 of 1/60 s (provisional)
+TNODEV  EQU     1254            ;[8008] a node's machine time in 1/256 of 1/60 s: 81.7 ms (the 36 gate positions, depth 3, 500 kHz)
 MAXPLY  EQU     32              ;[2200: 32; 8080: 40]
 MAXNP   EQU     200             ;game length limit (plies) [2200: 200; 8080: 400]
 LOWB    EQU     0AD0H           ;-30000 biased

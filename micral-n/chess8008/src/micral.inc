@@ -350,21 +350,17 @@ KI2     CP      0B1H            ; LEFT (the host's Backspace: LEFT, DELETE CHARA
         LA      0177
 KI3     CP      80H
         JFC     KI0             ; another command key: ignored
-        LBA
-        LH      CONPG           ; the cursor off
+        LH      CONPG           ; the key in CHAR; the cursor off (SCADR changes A)
+        LL      LO(CHAR)
+        LMA
+        LL      LO(CURC)
+        LBM
         LL      LO(CCOL)
         LCM
         LL      LO(CROW)
         LDM
         CALL    SCADR
-        LAB
-        LH      CONPG
-        LL      LO(CHAR)
-        LMA
-        LL      LO(CURC)
-        LAM
-        CALL    SCADR
-        LMA
+        LMB
         LH      CONPG
         LL      LO(CHAR)
         LAM

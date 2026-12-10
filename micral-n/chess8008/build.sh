@@ -24,3 +24,9 @@ for ed in CHESS8008 CHESS8008-2026; do
   echo "$ed: $end bytes, identical under asm8008"
   rm -f build/$ed.x8008.bin build/$ed.x8008.lst
 done
+(cd build && sha256sum CHESS8008.bin CHESS8008-2026.bin > SHA256SUMS)
+# the published images (micral-n/images) are these, byte for byte
+cmp build/CHESS8008.bin ../images/chess8008.bin
+cmp build/CHESS8008-2026.bin ../images/chess8008-2026.bin
+(cd ../images && sha256sum -c --quiet SHA256SUMS)
+echo "CHESS8008, CHESS8008-2026: the build reproduces the published images byte for byte"

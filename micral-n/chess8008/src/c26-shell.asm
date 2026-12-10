@@ -1,4 +1,6 @@
 . ================================================================================================
+. CHESS8008-2026 - MicroChess for the R2E Micral N (Intel 8008), the completed edition of 2026:
+. CHESS2200-2026 (Datapoint 2200 Version II) translated to the 8008; [8008] marks every change.
 . CHESS2200-2026 - MicroChess for the Datapoint 2200 Version II, the completed edition of 2026.
 . A port of CHESS8080-2026 (CHESS51 completed 2026-12-01: legal chess, alpha-beta search with
 . iterative deepening, quiescence, check extension, futility pruning, MVV-LVA and killer move
@@ -66,6 +68,8 @@ START   CALL    CLKON           ;[8008] the clock
         CELL    H0BB9
         CALL    H01DA
         CELL    TXCOPY          ;[2200] the licence line
+        CALL    H01DA
+        CELL    TXCOP2          ;[8008] its second line
         CALL    H01DA
         CELL    EDTXT1          ;2026: edition notice
         CALL    H01DA

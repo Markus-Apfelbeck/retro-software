@@ -1,4 +1,6 @@
 . ================================================================================================
+. CHESS8008 - MicroChess for the R2E Micral N (Intel 8008), restored edition (the 1976 algorithm):
+. CHESS2200 (Datapoint 2200 Version II) translated to the 8008; [8008] marks every change.
 . CHESS2200 - MicroChess for the Datapoint 2200 Version II, restored edition (the 1976 algorithm).
 . A port of CHESS8080 (CHESS51 restored after the MicroChess algorithm, Poly-88, 1 Dec 2026),
 . routine by routine, keeping its algorithm, its tables, its texts and its weaknesses.
@@ -39,6 +41,8 @@ START   CALL    SINIT
         CELL    H0BB9
         CALL    H01DA
         CELL    TXCOPY          ;[2200] the licence line and the edition line
+        CALL    H01DA
+        CELL    TXCOP2          ;[8008] its second line
         CALL    H01DA
         CELL    TXPORT
         CALL    H01DA
@@ -1494,21 +1498,22 @@ H0ACB   DB      0EEH,0FH,33H,43H,06H,22H,55H,04H,35H
 H0B01   EQU     *               ; (two empty 1979 tables; their pointers are only set)
 H0B37   EQU     *
         ASSERT  HI(H0ACB) = HI(*-1),"the book on one page"
-H0B6D   DB      0CH,'MicroChess                 (C) 1977.',13
-H0B93   DB      'Written by: P. Jennings & T. O',27H,'Brien.',13
-H0BB9   DB      '-------------------------------------',13
-TXCOPY  DB      'Copyright 1976 Peter Jennings benlo.com (MIT)',13
-TXPORT  DB      'Datapoint 2200 port of CHESS8080 (1976).',13
-H0BDF   DB      'Which mode ? (S,B,N) ',13
-H0BF5   DB      'Do you want WHITE ? (Y,N) ',13
 H0C10   DB      'CMD: ',13
         DB      'MC : 14-34'
 H0C20   DB      '  ',13
         ASSERT  HI(H0C10) = HI(H0C20+2),"the move text on one page (MVTXT moves L only)"
+H0B6D   DB      0CH,'MicroChess          (C) 1977.',13
+H0B93   DB      'By P. Jennings & T. O',27H,'Brien.',13
+H0BB9   DB      '------------------------------',13
+TXCOPY  DB      'Copyright 1976 Peter Jennings',13   ;[8008] the dialogue: 32 columns
+TXCOP2  DB      'benlo.com (MIT licence)',13
+TXPORT  DB      'Micral N port of CHESS8080 1976.',13
+H0BDF   DB      'Which mode ? (S,B,N) ',13
+H0BF5   DB      'Do you want WHITE ? (Y,N) ',13
 H0C23   DB      'Input error.',13
 H0C30   DB      'CHECKMATE - YOU WIN!!!',13
 H0C47   DB      'Play again ? (Y,N) ',13
-H0C5B   DB      'Thanks for the game... MicroChess.',13
+H0C5B   DB      'Thanks for the game. MicroChess.',13
 H0C7E   DB      'You resigned - I WIN!!!',13
 H0C96   DB      '  CHECKMATE - I WIN!!!!',13
 H0CAE   DB      ' CHECK!',13

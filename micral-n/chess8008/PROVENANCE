@@ -1,0 +1,5 @@
+CHESS8008 and CHESS8008-2026 for the R2E Micral N (Intel 8008): MicroChess (Copyright 1976 Peter Jennings, benlo.com) translated in December 2026 from the Datapoint 2200 editions.
+derived (MIT, MicroChess derivation): src/CHESS2200.asm, src/c26-*.asm, src/head.inc, src/ed1976.inc, src/ed2026.inc, from datapoint2200/chess2200/src at tag chess2200-2026-final (865d315); every change is marked [8008] in the source and described in PORTING.md
+new (MIT): src/micral.inc (the Micral N's page 0, the console on the replica display card and keyboard, the clock); tools/dp2200asm/dp2200asm.py's CPU 8008 target and its export for asm8008 (the 2200 assembler of datapoint2200/chess2200/tools, extended)
+replica part: the display card and keyboard of the 8008 Basic machine contract 1.2 (../8008-basic/docs/MACHINE-CONTRACT.md)
+CC0: test/*.txt (the gate positions of datapoint2200/chess2200/test)

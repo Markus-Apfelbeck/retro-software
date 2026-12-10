@@ -522,6 +522,47 @@ PF2R    CALL    FLOAD           ; (MVPUT = MVHI, PLY back)
 PF3     CALL    UNMAKE
         CALL    NEXTMV
         JMP     PF1
+. [8008] FENDOT: a FEN typed on the replica keyboard (capitals only, contract 1.2, 6.2). In the board
+. field a period makes the next letter small (.P = p, a black pawn); after the board field every
+. letter but K and Q is small (side W/B, the en passant square), and .K .Q are black's castling.
+. A FEN typed in small letters passes unchanged. In: H:L at the field; the line is rewritten in place.
+FENDOT  LEL                     ; E: where the next character goes (the line is on one page)
+        LC      0               ; C: 0 in the board field
+FD1     LAM
+        CP      ' '
+        JFZ     FD1A
+        LC      1
+FD1A    CP      '.'
+        JFZ     FD2
+        INL
+        LAM
+        OR      20H
+        JMP     FD3
+FD2     CP      'A'
+        JTC     FD3
+        CP      'Z'+1
+        JFC     FD3
+        LBA
+        LAC
+        ORA
+        LAB
+        JTZ     FD3
+        CP      'K'
+        JTZ     FD3
+        CP      'Q'
+        JTZ     FD3
+        OR      20H
+FD3     LBA
+        LAL
+        LLE
+        LMB
+        LLA
+        INL
+        INE
+        LAB
+        CP      015
+        JFZ     FD1
+        RET
 . [8008] PFRET: PERFT's return. The 8008 cannot move a return address to memory (the 2200's
 . SENTER/SRET); a node knows its caller by its ply: PLY 0 is the caller's CALL (RET), a deeper
 . node goes back to its parent's PF2R.
@@ -531,7 +572,10 @@ PFRET   LDA_    PLY
         JMP     PF2R
 .*** F fen: set up a position (2026) ***
 . [2200] the line's pointer is L on the input page (E while PUTPC needs E)
-FENCMD  CELL    INBUF+1
+FENCMD  CELL    INBUF+1         ;[8008] the replica keyboard has no small letters: FENDOT first
+        CALL    SKIPSP
+        CALL    FENDOT
+        CELL    INBUF+1
         CALL    SKIPSP
         LEL
         CALL    CLRPOS
