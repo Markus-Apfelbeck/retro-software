@@ -1,0 +1,92 @@
+T MEMORY LOST, then off, then 0.0000
+= MEMORY LOST
+ok
+= 0.0000
+ok
+T 2 ENTER 3 + gives 5.0000
+= 5.0000
+ok
+T XEQ "SIN" of 30 degrees
+= 0.5000
+ok
+T the keyboard's SIN, 1/x, sqrt, LN, CHS, EEX
+= 0.5000
+ok
+= 2.0000
+ok
+= 1.4142
+ok
+= -6.9078
+ok
+T a program keyed in PRGM mode: LBL "T" X^2; 7 XEQ "T"
+= 01 LBL⊤T
+ok
+= 02 X^2
+ok
+= 49.0000
+ok
+T synthetic programming: the byte grabber and RCL d
+= MEMORY LOST
+ok
+= 00 REG 45
+ok
+= .END. REG 45
+ok
+= 4094 RCL 01
+ok
+= 05 LBL 03
+ok
+= 04 STO 01
+ok
+= XROM 28,63
+ok
+= NULL
+ok
+= 03 AVIEW
+ok
+= 01 ENTER^
+ok
+= 02 RCL d
+ok
+T printer: PRX, PRA and PRSTK
+P 42.0000    ***
+P HELLO
+P T=  0.0000
+P Z=  0.0000
+P Y=  0.0000
+P X=  42.0000
+ok
+T printer: PRP lists a program
+P 01◆LBL "T"
+P 02 X↑2
+P 03 .END.
+ok
+T printer: ADV advances the paper
+P 
+ok
+T Math Pac in port 1: 1 XEQ "SINH"
+= 1.1752
+ok
+T card reader: WDTA writes a data card, RDTA reads it back after CLRG
+= RDY 01 OF 18
+ok
+K written none
+= RDY 02 OF 18
+ok
+= 0.0000
+ok
+= CARD
+ok
+K written none
+= 42.0000
+ok
+= 7.0000
+ok
+T card reader: a program written to a card, read back after CLP, run
+K written none
+= NONEXISTENT
+ok
+K written none
+= 42.0000
+ok
+summary 34 checks, 0 failures

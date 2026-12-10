@@ -1,0 +1,141 @@
+# The HP-41CV test vectors, shared by the browser HP-41 (hp41/src, run by vectors41.test.mjs on
+# Machine41) and the native core (core/selftest41.c, on the host and inside OPENSTEP): each test
+# starts a fresh 41CV with HP's system pages 0-2, plays keys as hp41/src/library/headless.ts does
+# (each key held 3000 instructions, then 60000 run), and checks what the display shows.
+# The browser's own tests these come from: hp41rom.test.ts, cardreader41.test.ts, library.test.ts.
+#
+#   test NAME                     a fresh machine (cold start)
+#   printer | reader | mod FILE PORT | timer Y M D h m s     before the first keys
+#   keys K...                     key ids (hp41/src/machine/keys41.ts), xeq:NAME, alpha:TEXT, a:X
+#   press K | release [K] | run N | until TEXT MAX   finer control (MAX instructions, steps of 100)
+#   when ANN K... | unless ANN K...   keys only if the annunciator (USER, ALPHA, PRGM ...) is (not) lit
+#   expect TEXT                   the LCD's text (trimmed, lit or not), exactly; "~PREFIX" a prefix
+#   printed LINE | LINE ...       the printer's lines so far (trimmed), exactly
+#   card blank | card pass TRACK  a card through the reader (TRACK 0 or 1), run until it is out
+
+test MEMORY LOST, then off, then 0.0000
+keys on
+expect MEMORY LOST
+keys on on
+expect 0.0000
+
+test 2 ENTER 3 + gives 5.0000
+keys on on on 2 enter 3 plus
+expect 5.0000
+
+test XEQ "SIN" of 30 degrees
+keys on on on 3 0 xeq:SIN
+expect 0.5000
+
+test the keyboard's SIN, 1/x, sqrt, LN, CHS, EEX
+keys on on on 3 0 sin
+expect 0.5000
+keys recip
+expect 2.0000
+keys sqrt
+expect 1.4142
+keys 1 eex 3 chs ln
+expect -6.9078
+
+test a program keyed in PRGM mode: LBL "T" X^2; 7 XEQ "T"
+keys on on on prgm shift sto alpha a:T alpha
+expect 01 LBL⊤T
+keys shift sqrt
+expect 02 X^2
+keys prgm 7 xeq alpha a:T alpha
+expect 49.0000
+
+test synthetic programming: the byte grabber and RCL d
+keys on on
+press back
+run 1000
+press on
+run 3000
+release on
+run 20000
+expect MEMORY LOST
+release back
+run 60000
+keys shift xeq alpha shift plus alpha ln
+keys shift xeq alpha a:D a:E a:L alpha log
+keys prgm
+expect 00 REG 45
+keys shift enter
+press 1
+run 3000
+release
+until END 200000
+keys rs
+expect .END. REG 45
+keys alpha back
+expect 4094 RCL 01
+keys alpha shift rcl point 0 0 5
+expect 05 LBL 03
+unless USER user
+keys log 0 0 3
+expect 04 STO 01
+keys alpha a:? a:A a:A a:A a:A a:A a:A prgm
+when ALPHA alpha
+keys shift rcl point point
+press ln
+run 3000
+expect XROM 28,63
+run 400000
+expect NULL
+release
+run 60000
+keys prgm enter sto shift 1 6 alpha shift rs alpha
+expect 03 AVIEW
+keys shift sst shift sst
+expect 01 ENTER^
+keys ln back sst
+expect 02 RCL d
+
+test printer: PRX, PRA and PRSTK
+printer
+keys on on on 4 2 xeq:PRX alpha:HELLO xeq:PRA xeq:PRSTK
+printed 42.0000    *** | HELLO | T=  0.0000 | Z=  0.0000 | Y=  0.0000 | X=  42.0000
+
+test printer: PRP lists a program
+printer
+keys on on on prgm shift sto alpha a:T alpha shift sqrt prgm xeq:PRP alpha a:T alpha
+printed 01◆LBL "T" | 02 X↑2 | 03 .END.
+
+test printer: ADV advances the paper
+printer
+keys on on on xeq:ADV
+printed
+
+test Math Pac in port 1: 1 XEQ "SINH"
+mod MATH.MOD 1
+keys on on on 1 xeq:SINH
+expect 1.1752
+
+test card reader: WDTA writes a data card, RDTA reads it back after CLRG
+reader
+keys on on on 4 2 sto 0 1 7 sto 1 5 xeq:WDTA
+expect ~RDY 01 OF
+card blank
+card pass 0
+expect ~RDY 02 OF
+keys back xeq:CLRG rcl 0 1
+expect 0.0000
+keys xeq:RDTA
+expect CARD
+card pass 0
+keys back rcl 0 1
+expect 42.0000
+keys rcl 1 5
+expect 7.0000
+
+test card reader: a program written to a card, read back after CLP, run
+reader
+keys on on on prgm shift sto alpha a:A a:B alpha 2 plus prgm prgm
+card blank
+card pass 0
+keys prgm xeq:CLP alpha a:A a:B alpha 4 0 xeq alpha a:A a:B alpha
+expect NONEXISTENT
+keys back
+card pass 0
+keys 4 0 xeq alpha a:A a:B alpha
+expect 42.0000
