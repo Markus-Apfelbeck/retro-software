@@ -5,7 +5,12 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build
-ASM8008=${ASM8008:-asm8008}
+# asm8008: given, or built from this repository (tools/asm8008)
+if [ -z "${ASM8008:-}" ]; then
+  ROOT=$(cd ../.. && pwd)
+  cargo build --release --offline --quiet --manifest-path "$ROOT/tools/asm8008/Cargo.toml"
+  ASM8008="${CARGO_TARGET_DIR:-$ROOT/tools/asm8008/target}/release/asm8008"
+fi
 for ed in CHESS8008 CHESS8008-2026; do
   case $ed in
     CHESS8008) parts="src/head.inc src/ed1976.inc src/micral.inc src/CHESS2200.asm";;

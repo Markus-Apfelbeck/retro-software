@@ -60,7 +60,7 @@ memory-mapped screen, and the clock.
   `tools/redund.py`.
 - asm8008 (`../../tools/asm8008`, Rust): the cross-check.
 
-**One command:** `ASM8008=<path to asm8008> sh micral-n/chess8008/build.sh`. For each edition the script:
+**One command:** `sh micral-n/chess8008/build.sh` (it builds asm8008 with cargo, or takes `ASM8008=<path>`). For each edition the script:
 1. joins the parts in `src/`:
    - CHESS8008: `head.inc ed1976.inc micral.inc CHESS2200.asm`;
    - CHESS8008-2026: `head.inc ed2026.inc micral.inc` and the five `c26-*.asm` parts;
