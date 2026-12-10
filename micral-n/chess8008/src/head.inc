@@ -26,17 +26,3 @@ STA_    MACRO   x
         LL      LO(\x)
         LMA
         ENDM
-. PSHA: PUSH PSW for A alone (A through the mailbox MBOX onto the soft stack; H:L changed)
-PSHA    MACRO
-        LH      HI(MBOX)
-        LL      LO(MBOX)
-        LMA
-        CALL    SPSHM
-        ENDM
-. POPA: POP PSW for A alone (A from the soft stack; H:L changed, flags kept)
-POPA    MACRO
-        CALL    SPOPM
-        LH      HI(MBOX)
-        LL      LO(MBOX)
-        LAM
-        ENDM

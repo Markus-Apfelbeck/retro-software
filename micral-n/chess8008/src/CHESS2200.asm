@@ -21,14 +21,16 @@
 . Labels: the 8080 edition's labels are kept (H0xxx = the 1979 transcription's addresses); the
 . MicroChess cells keep their 1979 names and their order, on one page (CPAGE) here, so that every
 . table index of the 8080 code is an 8-bit offset on that page. Routines on the generator's
-. recursion keep their return addresses on the soft stack (io.inc: SENTER/SRET).
+. recursion keep their return addresses on the soft stack ([8008] SCALL/SRET, ed1976.inc).
 . Syntax: dp2200asm, extended dialect (Datapoint mnemonics: LAB = A from B, LA n = A immediate,
 . AD/SU/ND/XR/OR/CP n immediate, JTZ/JFZ = jump if Z true/false, RTC = return if carry ...).
 . ================================================================================================
-. (head.inc, boot.inc and io.inc come before this file; build.sh joins them)
-.       (the code follows io.inc)
+. (head.inc, ed1976.inc and micral.inc come before this file; build.sh joins them)
 START   CALL    SINIT
         CALL    CINIT
+        LH      CONPG           ;[8008] no clock: level 7 stays disabled while KEYIN waits
+        LL      LO(RTCEN)
+        LMI     1
         CALL    CROUT
         CELL    H0B6D
         CALL    H01DA
@@ -82,7 +84,7 @@ H0018   CALL    CROUT
         CALL    H05C3
 H006F   CALL    H0242
 H0072   CALL    CROUT
-H0075   CALL    SINIT           ; LXI SP: the soft stack empty; the PC stack needs no reset
+H0075   CALL    SINIT           ; LXI SP: the soft stack empty; the 8008's stack is a ring
         LA      0               ; the second stack empty (LXI H,H0DE6 / SHLD H0A59)
         STA_    H0A59
         LA      20H
@@ -235,7 +237,7 @@ H01C8   CALL    CROUT           ; ** End of game **
         CELL    H0C5B
         CALL    H01DA
         CALL    WH0
-        HALT                    ;[2200] JMP 0 (the Poly-88 monitor): the processor stops; RUN starts anew
+        HALT                    ;[8008] JMP 0 (the Poly-88 monitor): the processor stops; INIT starts anew
         JMP     START
 H01DA   CALL    STRG
         CALL    CROUT
@@ -586,10 +588,10 @@ NOOPEN  LA      0CH
         LL      LO(H0A50)
         LMA
         LC      14H
-        CALL    GNMX
+        SCALL    GNMX
         LA      4
         STA_    H0A54
-        CALL    GNMZ
+        SCALL    GNMZ
         LDA_    H0A50
         CP      0FH
         JTC     MATE
@@ -761,7 +763,7 @@ H05CB   LLE
 .[R] JANUS/COUNTS: what follows each move (6502 JANUS). A soft-stack routine: ON4, TREE,
 .    STRATGY and CKMATE run in its frame and return through SRET.
 .------------------------------------------------------------------------------------------------
-JANUS   CALL    SENTER          ; ** JANUS **
+JANUS
         LH      CPG
         LL      LO(H0A54)
         LAM
@@ -873,13 +875,13 @@ ON4     LH      CPG             ; ** ON4 **
         LMA
         CALL    H086D
         CALL    H05C3
-        CALL    GNMZ
+        SCALL    GNMZ
         CALL    H05C3
 ON4B    LA      08H             ; S command: 0 or 8 (the operand byte is H071E)
         ORA
         JTZ     ON4C
         STA_    H0A54
-        CALL    GNM
+        SCALL    GNM
 ON4C    CALL    UMOVE
         JMP     STRATG
 H071E   EQU     ON4B+1
@@ -887,7 +889,7 @@ H071E   EQU     ON4B+1
 .[R] GNMZ/GNMX/GNM: all moves of one side (6502 GNM); a soft-stack routine
 .------------------------------------------------------------------------------------------------
 GNMZ    LC      10H             ; ** GNM **
-GNMX    CALL    SENTER
+GNMX
         XRA
         LH      CPG
         LL      LO(H0A5D)
@@ -901,7 +903,7 @@ CLEAR   LMA
         LA      0
         JFS     CLEAR
         JMP     GNM1
-GNM     CALL    SENTER
+GNM
 GNM1    LA      10H
         STA_    H0A4D
 NEWP    LH      CPG
@@ -924,25 +926,25 @@ NEWP    LH      CPG
         CP      1
         JTZ     QUEEN
         JFC     ROOK
-KING    CALL    SNGMV
+KING    SCALL    SNGMV
         JFZ     KING
         JMP     NEWP
-QUEEN   CALL    LINE
+QUEEN   SCALL    LINE
         JFZ     QUEEN
         JMP     NEWP
 ROOK    LA      4
         STA_    H0A55
-AGNR    CALL    LINE
+AGNR    SCALL    LINE
         JFZ     AGNR
         JMP     NEWP
-BISHOP  CALL    LINE
+BISHOP  SCALL    LINE
         LDA_    H0A55
         CP      4
         JFZ     BISHOP
         JMP     NEWP
 KNIGHT  LA      10H
         STA_    H0A55
-AGNN    CALL    SNGMV
+AGNN    SCALL    SNGMV
         LDA_    H0A55
         CP      8
         JFZ     AGNN
@@ -954,7 +956,7 @@ P1      CALL    CMOVE
         JTS     P2
         LDA_    H0A52
         ORA
-        CFZ     JANUS
+        SCFZ    JANUS
 P2      CALL    RESET
         LH      CPG
         LL      LO(H0A55)
@@ -968,17 +970,17 @@ P3      CALL    CMOVE
         LDA_    H0A52
         ORA
         JFZ     NEWP
-        CALL    JANUS
+        SCALL    JANUS
         LDA_    H0A4E
         ND      0F0H
         CP      20H
         JTZ     P3
         JMP     NEWP
 .[R] SNGMV: one-step moves for K, N (6502 SNGMV); a soft-stack routine
-SNGMV   CALL    SENTER
+SNGMV
         CALL    CMOVE
         JTS     ILL1
-        CALL    JANUS
+        SCALL    JANUS
 ILL1    CALL    RESET
         LH      CPG
         LL      LO(H0A55)
@@ -987,7 +989,7 @@ ILL1    CALL    RESET
         LMA
         JMP     SRET
 .[R] LINE: sliding moves for Q, R, B (6502 LINE); a soft-stack routine
-LINE    CALL    SENTER
+LINE
 LINE1   CALL    CMOVE
         JFC     OVL
         LDA_    H0A52
@@ -997,7 +999,7 @@ LINE1   CALL    CMOVE
 OVL     JTS     ILL
         LDA_    H0A52
         PSHA
-        CALL    JANUS
+        SCALL    JANUS
         POPA
         ORA
         JTZ     LINE1
@@ -1048,7 +1050,7 @@ NOMAX   LL      LO(H0A54)
         LMA
 TREE2   LA      0FBH            ; S command: FF or FB (the operand byte is H0861)
         CPM
-        CFZ     GENRM
+        SCFZ    GENRM
         LH      CPG
         LL      LO(H0A54)
         LAM
@@ -1193,7 +1195,7 @@ SPX     LH      CPG
         JTS     RETL
         CP      8
         JFC     RETL
-        CALL    SENTER          ; ** CHKCHK **
+.                               ; ** CHKCHK ** [8008] CMOVE's return address stays on the 8008's stack
         LDA_    H0A52
         PSHA
         LDA_    H0A54
@@ -1204,7 +1206,7 @@ SPX     LH      CPG
         LMA
         CALL    H086D
         CALL    H05C3
-        CALL    GNM
+        SCALL    GNM
         CALL    RUM
         POPA
         STA_    H0A54
@@ -1216,9 +1218,9 @@ SPX     LH      CPG
         JTS     RETLS
         LA      0               ; MVI A,0FFH / ORA A / STC: A = FF, S and C set, Z clear
         SU      1
-        JMP     SRET
+        RET
 RETLS   XRA
-        JMP     SRET
+        RET
 RETL    XRA
         RET
 ILLEGL  XRA                     ; A = FF, S set, C clear
@@ -1240,10 +1242,10 @@ RESET   LH      CPG             ; ** RESET **
         RET
 .[R] GENRM/RUM/UMOVE: unmake from the second stack (6502). GENRM is a soft-stack routine; its
 .    fall-through into RUM became a CALL (RUM is also called from CHKCHK on the PC stack).
-GENRM   CALL    SENTER          ; ** GENRM **
+GENRM
         CALL    H086D
         CALL    H05C3
-        CALL    GNM
+        SCALL    GNM
         CALL    RUM
         JMP     SRET
 RUM     CALL    H05C3
@@ -1292,7 +1294,7 @@ CHKTST  XRA                     ; ** check, mate? **
         STA_    H0A54
         LL      LO(H0A53)
         LMA
-        CALL    GNM
+        SCALL    GNM
         LDA_    H0A53
         ORA
         JFZ     CHKT2
@@ -1303,7 +1305,7 @@ CHKTST  XRA                     ; ** check, mate? **
         STA_    H0A75
         LA      7
         STA_    H0A54
-        CALL    GNM
+        SCALL    GNM
         CALL    H05C3
         LDA_    H0A75
         ORA
@@ -1314,9 +1316,7 @@ CHKT2   LA      4
         STA_    H0A54
         RET
 . WH0: a key into B (the 1979 routine at H09C9: CALL 0C20H, then upper case); H:L kept
-WH0     PUSH
-        CALL    KEYIN
-        POP
+WH0     CALL    KEYIN           ;[8008] (KEYIN keeps H:L)
         ND      07FH
         CP      07FH
         JTZ     WH0END
@@ -1336,6 +1336,49 @@ RUBOUT  LAC
         LA      07FH
         CALL    WH1
         JMP     H0325
+. [8008] SRET: the soft stack's top address into TRAMP (JMP lo hi in RAM), then there; loads only:
+. A and the flags kept, B and H:L changed (ed1976.inc)
+SRET    LH      HI(SSP)
+        LL      LO(SSP)
+        LLM
+        LH      DECTPG
+        LBM                     ; B: SSP - 1
+        LH      HI(SSP)
+        LL      LO(SSP)
+        LMB
+        LLB
+        LH      SSLO
+        LBM
+        LH      HI(TRAMP)
+        LL      LO(TRAMP)+1
+        LMB
+        LH      HI(SSP)
+        LL      LO(SSP)
+        LLM
+        LH      SSHI
+        LBM
+        LH      HI(TRAMP)
+        LL      LO(TRAMP)+2
+        LMB
+        JMP     TRAMP
+. [8008] SINIT: the soft stack empty; the jump in RAM and the pointer tables (INCT: x + 1, DECT: x - 1)
+SINIT   LH      HI(SSP)
+        LL      LO(SSP)
+        LMI     0
+        LL      LO(TRAMP)
+        LMI     44H             ; JMP
+        LH      INCTPG
+        LL      0
+SI1     LAL
+        AD      1
+        LMA
+        LH      DECTPG
+        SU      2
+        LMA
+        LH      INCTPG
+        INL
+        JFZ     SI1
+        RET
 . Harness entries (gates): TGEN = the generator at STATE 4; TGO = GO with the book off
 TINIT   CALL    SINIT
         LA      0
@@ -1344,7 +1387,7 @@ TINIT   CALL    SINIT
 TGEN    CALL    TINIT
         LA      4
         STA_    H0A54
-        CALL    GNMZ
+        SCALL    GNMZ
         RET
 TGO     CALL    TINIT
         LA      0
@@ -1382,7 +1425,6 @@ CPG     EQU     HI(CPAGE)
         DB      'NPPPPPPPP'             ; H0A8C
         DB      0EEH,01FH               ; H0A95
 CPEND   EQU     *
-MBOX    EQU     CPAGE+0C0H              ;[2200] the soft stack's mailbox
 TMPB    EQU     CPAGE+0C1H              ;[2200] PUSH B / POP B of the O command
 TMPC    EQU     CPAGE+0C2H
         ASSERT  CPEND-CPAGE = 0A97H-09DDH,"the 1979 cell block, byte for byte"
@@ -1481,15 +1523,23 @@ LOADEND EQU     *
 SS2PG   DS      256             ; the second stack (MOVE / UMOVE)
 SSHIPG  DS      256             ; the soft stack: high bytes
 SSLOPG  DS      256             ; low bytes and pushed bytes
+INCTP   DS      256             ;[8008] x + 1 (SINIT)
+DECTP   DS      256             ;[8008] x - 1 (SINIT)
 H0D0A   DS      256             ; ** INPUT BUFFER **
 CONPGA  DS      256             ; console cells
-SHADOW  DS      6*256           ; the screen's copy
+SVPAGE  DS      256             ;[8008] SAVEALL's page (micral.inc)
+SCRN    DS      4*256           ;[8008] the screen: 16 rows of 64, read by the display card
 RAMEND  EQU     *
 SS2     EQU     HI(SS2PG)
 SSHI    EQU     HI(SSHIPG)
 SSLO    EQU     HI(SSLOPG)
 SSBASE  EQU     0               ; the soft stack's first index
 CONPG   EQU     HI(CONPGA)
-CONB    EQU     CONPGA          ; the console cells (io.inc) at the start of their page
-SHPG    EQU     HI(SHADOW)
+CONB    EQU     CONPGA          ; the console cells (micral.inc) at the start of their page
+SVPG    EQU     HI(SVPAGE)
+INCTPG  EQU     HI(INCTP)
+DECTPG  EQU     HI(DECTP)
+SSP     EQU     CONPGA+40H      ;[8008] the soft stack's index
+TRAMP   EQU     CONPGA+41H      ;[8008] SRET's jump: JMP lo hi
+TIMER   EQU     CONPGA+44H      ;[8008] (the clock's count: not used by this edition)
         ASSERT  RAMEND <= 4000H,"16K"
