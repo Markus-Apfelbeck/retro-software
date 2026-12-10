@@ -1,0 +1,23 @@
+CHESS8008, CHESS8008-2026: notice on the parts of this folder and their terms
+
+1. The programs
+
+   src/ (both editions), build/ (their images)
+
+   MicroChess, Copyright 1976 Peter Jennings benlo.com. CHESS8008 and CHESS8008-2026 are translations
+   to the Intel 8008 (the R2E Micral N) of CHESS2200 and CHESS2200-2026 (datapoint2200/chess2200),
+   which translate CHESS8080 and CHESS8080-2026 (poly88/chess51). Both are derivations of MicroChess and are
+   distributed under the MIT License (LICENSE) with that reference, as Peter Jennings' "History of
+   Microchess" (https://www.benlo.com/microchess/index.html) asks of derivations.
+
+2. The tools
+
+   tools/dp2200asm/dp2200asm.py: an assembler for the Datapoint 2200's own instruction syntax, written
+   from the published documentation only (the Datapoint 2200 Reference Manual); this copy adds macros,
+   expressions, assertions, a stable multi-pass symbol resolution and an Intel 8008 target (the MCS-8
+   user's manual, Rev 4, 1973) with an export in that manual's syntax. tools/redund.py is new. Both are
+   under the same MIT License.
+
+3. The documents
+
+   README.md and PORTING.md are new and under the same MIT License.
