@@ -117,6 +117,9 @@ your own with the published one:
 cmp HP41CV.app/HP41CV <the published bundle>/HP41CV.app/HP41CV
 ```
 
+On the host, `python3 -I next/hp41cv/tools/mktar.py <folder with HP41CV.app> <archive>` packs a guest build into
+an archive that equals `next/images/HP41CV-1.0.1.tar` byte for byte when the app is the same.
+
 Using the same compiler (OPENSTEP 4.2 Developer with Patch 4) and the same `CFLAGS` matters.
 
 **On the host, without the NeXT tools.** `sh next/hp41cv/check.sh` does three things:
@@ -172,6 +175,7 @@ The vectors need the ROM images (`HP41_ROMS`), and are skipped without them.
 | `ROMs/README.md` | the ROM images the app needs, and where it looks for them |
 | `tests/vectors41.txt`, `tests/vectors41.expected.txt` | the test vectors and their recorded transcript |
 | `check.sh`, `GENERATED.sha256` | the host-side checks |
+| `tools/mktar.py` | packs a built `HP41CV.app` into the published archive, the same bytes for the same app |
 | `docs/screenshots/` | screenshots from the project's NeXT exhibit |
 | `../images/HP41CV-1.0.1.tar` | the prebuilt bundle |
 

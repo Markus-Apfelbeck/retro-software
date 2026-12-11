@@ -5,8 +5,10 @@
 - The application, the core, the test vectors with their recorded transcript, the installer and the icon's
   generator, as of version 1.0.1.
 - The prebuilt bundle `next/images/HP41CV-1.0.1.tar` (m68k), built twice in the guest with equal executables.
-  It holds no ROM: no 16-byte run of any of the ROM images in `ROMs/README.md` occurs in it, in any of the
-  forms the app reads (MOD pages, 16-bit page words, both byte orders).
+  It holds no ROM. No 16-byte run of the ROM images in `ROMs/README.md` occurs in it, in any of these forms:
+  the files as stored, their MOD pages unpacked to 16-bit words in either byte order, and single pages in either
+  byte order. Runs with fewer than six distinct byte values, such as blank fill, were left out of the comparison.
+  The guest's self-test transcript equals `tests/vectors41.expected.txt`. `tools/mktar.py` packs the archive.
 - `check.sh`: the icon, a strict C89 build of the core and the bundle's sha256 checked on any host; the test
   vectors as well, given the user's ROM images.
 
