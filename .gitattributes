@@ -1,4 +1,4 @@
-# tape, disk and program images, and sources kept byte for byte (CHESS51.ASM has CR line ends)
+# tape, disk and program images, app bundles, and sources kept byte for byte (CHESS51.ASM has CR line ends)
 *.tap binary
 *.cas binary
 *.wav binary
@@ -8,3 +8,5 @@
 *.ASM -text
 *.mp4 binary
 *.png binary
+*.tar binary
+*.tiff binary

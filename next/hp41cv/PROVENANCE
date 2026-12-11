@@ -1,0 +1,8 @@
+HP41CV.app 1.0.1 (NeXT, OPENSTEP 4.2), 2026, by the calcsim project: an HP-41CV (Hewlett-Packard, 1980) as a native application, its Nut processor model in portable C89.
+new (MIT): the application (*.m, *.h, Makefile), core/ (a port of the project's browser HP-41 to C89), install/hp41cv.sh, tools/gen-icon.py and the icon it draws, check.sh (written 5-18 Nov 2026)
+test vectors (MIT) and their recorded transcript (CC0): tests/vectors41.txt, tests/vectors41.expected.txt (the transcript of hp41test on the host, equal line for line to the transcript of HP41CV -selftest inside OPENSTEP 4.2)
+prebuilt bundle: next/images/HP41CV-1.0.1.tar, HP41CV.app as built from these sources with OPENSTEP 4.2 Developer (cc, gcc 2.7.2) inside the project's emulated NeXTstation on 10 Dec 2026; built twice, the two executables equal byte for byte; the tar made on the host (sorted names, root, one fixed mtime). Scanned for the ROM images it runs with: none of their bytes are in it (CHANGELOG).
+not included: HP's ROM images and module files (Hewlett-Packard's copyright; supplied by the user, ROMs/README.md). The calcsim project's tests that compare the core with its browser model, and the generator of core/tables41.h, read the browser model's sources and stay with it.
+screenshots: docs/screenshots/, taken in the project's NeXT exhibit (OPENSTEP 4.2 Ultimate disk, 5-6 Nov 2026, version 1.0 of the app, whose face is the same as 1.0.1's).
+source: the project's development tree, next/apps/HP41CV, as of 10 Dec 2026; imported here on 10 Dec 2026, with the installer's comments made neutral and its self-test log moved to /usr/adm.
+credit: the HP-41CV, its firmware and its documentation are Hewlett-Packard's.
