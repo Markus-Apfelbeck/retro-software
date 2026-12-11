@@ -8,7 +8,7 @@ One folder per machine (`altair/`, `poly88/`, `t100/`, `c64/`, ...), one folder 
 
 ## Rules
 
-- Only our own work. No ROMs, no third-party code, no manufacturer software, no scans. The one exception is set out under *Reconstructions and analyses*.
+- Only our own work. No ROMs, no third-party code, no manufacturer software, no scans. The exceptions are set out under *Reconstructions and analyses* and *ROM images in a prebuilt bundle*.
 - Every program builds from this repository alone, and the build reproduces the published image byte for byte.
 - A release is a tag. Consumers pin a release by sha256.
 - Changes arrive as pull requests.
@@ -41,6 +41,18 @@ when two conditions hold:
 - the program runs on the documented machine fitted with that part, and on the emulator;
 - the part is documented in the program's folder and labelled as a replica wherever it appears.
 
+## ROM images in a prebuilt bundle
+
+One prebuilt bundle carries a manufacturer's ROM images, so that it runs out of the box (project decision
+11 Dec 2026): `next/images/HP41CV-1.0.2.tar` holds the HP-41CV ROM images, Hewlett-Packard's copyright, in
+`HP41CV.app/Resources/ROMs`. The rules for it:
+- the ROM images are only in the prebuilt bundle, never in the source tree; a build from the sources needs the
+  user's own;
+- the executable in the bundle builds from this repository alone, byte for byte; the bundle adds the ROM images,
+  each pinned by its sha256 (`next/hp41cv/GENERATED.sha256`);
+- the program's `NOTICE` credits the copyright holder, says the files are not under the MIT licence and offers
+  withdrawal to any rights holder who objects; its `PROVENANCE` names the source and the checksums of every file.
+
 ## Free third-party data in our programs
 
 A program may include third-party **data** (score data, type, pictures, texts) under a free licence that permits
@@ -55,4 +67,4 @@ The rules for code are unchanged.
 
 ## Licence
 
-Code is MIT (see `LICENSE`). Documentation and write-ups are CC BY 4.0. Recorded test vectors and traces are CC0. Historic third-party code keeps its owner's copyright, as its folder's `NOTICE` says.
+Code is MIT (see `LICENSE`). Documentation and write-ups are CC BY 4.0. Recorded test vectors and traces are CC0. Historic third-party code keeps its owner's copyright, as its folder's `NOTICE` says, and so do the HP-41CV ROM images in `next/images/HP41CV-1.0.2.tar`.

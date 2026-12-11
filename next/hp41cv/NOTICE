@@ -5,12 +5,33 @@ HP41CV.app (NeXT, OPENSTEP 4.2): notice on the parts of this program and their t
    The HP-41CV, its system ROMs and its plug-in modules (the 82143A printer,
    the 82104A card reader, the Math Pac, the Stat Pac, the 82182A Time
    Module) are products of Hewlett-Packard Company, who holds their
-   copyright. No ROM image, no part of one and no table taken from one is
-   in this repository or in the prebuilt bundle (next/images/HP41CV-1.0.1.tar).
-   The application loads the ROM images the user supplies at run time
-   (ROMs/README.md). Please obtain the software from a trusted source. You
-   are responsible yourself for checking usage rights and copyright
-   restrictions.
+   copyright.
+
+   The prebuilt bundle (next/images/HP41CV-1.0.2.tar) carries their ROM
+   images, so that the application runs out of the box (project decision
+   11 Dec 2026). They are these six module files, in
+   HP41CV.app/Resources/ROMs:
+
+     NUT-CV.MOD    the HP-41CV system ROMs
+     PRINTER.MOD   the 82143A thermal printer
+     CARD-RDR.MOD  the 82104A card reader
+     MATH.MOD      the Math Pac
+     STAT.MOD      the Stat Pac
+     TIME.MOD      the 82182A Time Module
+
+   Copyright (c) Hewlett-Packard. They are Hewlett-Packard's work, not the
+   project's: the MIT licence in LICENSE does not cover them, and they are
+   included for non-commercial use only. They were taken from the HP-41
+   Archive of hp41.org (Warren Furlow), release 3B; source and checksums
+   are in PROVENANCE. Supported by the great work of Warren Furlow @
+   hp41.org. If a rights holder objects, write to the repository owner;
+   the ROM images will be withdrawn from the bundle.
+
+   The source tree holds no ROM image, no part of one and no table taken
+   from one; a build from the sources loads the ROM images the user
+   supplies at run time (ROMs/README.md). Please obtain the software from a
+   trusted source. You are responsible yourself for checking usage rights
+   and copyright restrictions.
 
 2. What the program was written from
 

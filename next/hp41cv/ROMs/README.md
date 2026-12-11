@@ -1,8 +1,13 @@
 # ROMs for HP41CV.app
 
-This folder holds no ROM. HP41CV.app runs HP's own firmware of the HP-41CV, and that firmware is not part of this
-repository or of the prebuilt bundle in `next/images/`. The HP-41CV, its system ROMs and its plug-in modules are
-products of Hewlett-Packard, who holds their copyright.
+This folder holds no ROM. HP41CV.app runs HP's own firmware of the HP-41CV. The HP-41CV, its system ROMs and its
+plug-in modules are products of Hewlett-Packard, who holds their copyright.
+
+- **The prebuilt app runs out of the box.** The bundle in `next/images/` (`HP41CV-1.0.2.tar`) carries the six
+  module files of the table below in `HP41CV.app/Resources/ROMs`, where the app finds them (project decision
+  11 Dec 2026; source and checksums in [PROVENANCE](../PROVENANCE)).
+- **A build from the sources needs your own ROM images.** The source tree holds none, so a build of your own
+  carries none, and the app looks for them in the folders below.
 
 **Please obtain the software from a trusted source. You are responsible yourself for checking usage rights and
 copyright restrictions.**
@@ -15,7 +20,7 @@ The app reads ROM images in two formats:
   a 729-byte header, then each ROM page as 5120 bytes of packed 10-bit words.
 - **Single ROM pages**, as `page<N>.rom`: 8192 bytes, 4096 16-bit big-endian words.
 
-| File | Contents | Needed for | Size (bytes) | SHA-1 of the copy the app was tested with |
+| File | Contents | Needed for | Size (bytes) | SHA-1 of the copy the app was tested with (the bundle's copy) |
 |---|---|---|---|---|
 | `NUT-CV.MOD` | the HP-41CV system ROMs (pages 0 to 2) | the calculator itself | 16293 | `dfb0aaae041bc1ffe88ec3836d522bfc141ca4cd` |
 | `PRINTER.MOD` | the 82143A thermal printer's ROM | the printer window, PRP, PRX and friends | 5917 | `f1687aa5b3ed088712fb326f6577b80f58128a0c` |
@@ -36,15 +41,24 @@ HP41CV.app takes the first of these folders that holds `NUT-CV.MOD` or `page0.ro
 1. the folder named by the environment variable `HP41_ROMS`, if it is set;
 2. `~/Library/HP41CV/ROMs` (for one user);
 3. `/LocalLibrary/HP41CV/ROMs` (for every user of the machine);
-4. `HP41CV.app/Resources/ROMs` (inside the bundle; the published bundle has no such folder).
+4. `HP41CV.app/Resources/ROMs` (inside the bundle; the prebuilt bundle holds the six module files there, a build
+   from the sources has no such folder).
+
+A folder of your own in 1 to 3 therefore takes precedence over the bundle's ROM images.
 
 The modules that are plugged in are chosen in the app's preferences (*Info*, *Preferences...*). If the system ROM
 is missing, the app says so when it starts. The self-test (`HP41CV.app/HP41CV -selftest`) reads
-`/LocalLibrary/HP41CV/ROMs`, or the folder given as its third argument.
+`/LocalLibrary/HP41CV/ROMs`, or the folder given as its third argument; for the prebuilt bundle's own ROM images:
+
+```
+HP41CV.app/HP41CV -selftest HP41CV.app/Resources/vectors41.txt HP41CV.app/Resources/ROMs
+```
 
 ## With the installer
 
-`install/hp41cv.sh` takes a folder that holds `HP41CV.app` and, next to it, a folder `ROMs/` with the user's own
-files. It copies the app to `/LocalApps` and the `*.MOD` and `*.rom` files to `/LocalLibrary/HP41CV/ROMs`. Then it
-runs the app's self-test, which needs `NUT-CV.MOD` (or `page0.rom` to `page2.rom`), the printer's ROM, `CARD-RDR.MOD`
-and `MATH.MOD`. See the program's [README](../README.md#install-it).
+`install/hp41cv.sh` takes a folder that holds `HP41CV.app` and, optionally next to it, a folder `ROMs/` with the
+user's own files. It copies the app to `/LocalApps` and the `*.MOD` and `*.rom` files of `ROMs/` to
+`/LocalLibrary/HP41CV/ROMs`. Then it runs the app's self-test, which needs `NUT-CV.MOD` (or `page0.rom` to
+`page2.rom`), the printer's ROM, `CARD-RDR.MOD` and `MATH.MOD`: on `/LocalLibrary/HP41CV/ROMs`, or on the bundle's
+own ROM images when that folder holds no system ROM. The prebuilt bundle needs no `ROMs/` folder. See the
+program's [README](../README.md#install-it).

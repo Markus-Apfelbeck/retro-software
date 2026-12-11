@@ -1,5 +1,22 @@
 # Changelog
 
+## 11 Dec 2026: 1.0.2, the prebuilt bundle runs out of the box
+
+- The prebuilt bundle `next/images/HP41CV-1.0.2.tar` carries the HP-41CV ROM images (project decision 11 Dec 2026):
+  `NUT-CV.MOD`, `PRINTER.MOD`, `CARD-RDR.MOD`, `MATH.MOD`, `STAT.MOD` and `TIME.MOD`, Hewlett-Packard's copyright, in
+  `HP41CV.app/Resources/ROMs`. The app already searched that folder last, so the executable is 1.0.1's, unchanged
+  byte for byte; a ROM folder of the user's own still takes precedence. Source and checksums in `PROVENANCE`,
+  copyright and terms in `NOTICE`. The source tree holds no ROM image; a build from the sources needs the user's own.
+- `HP41CV-1.0.1.tar` is replaced by `HP41CV-1.0.2.tar`.
+- `install/hp41cv.sh` no longer needs a `ROMs/` folder: its self-test runs on `/LocalLibrary/HP41CV/ROMs`, or on the
+  bundle's ROM images when that folder holds no system ROM.
+- `GENERATED.sha256` pins every file of the bundle; `tools/mktar.py` packs the app and the ROM images and checks
+  each against it; `check.sh` checks every file of the bundle and runs the test vectors on the bundle's ROM images
+  (34 checks, 0 failures, the transcript as recorded).
+- Tested on the NeXT exhibit's OPENSTEP 4.2 Ultimate disk with every other ROM folder hidden: the unpacked bundle's
+  self-test and the installer's self-test (34 checks, 0 failures each), and the installed app, started from
+  `/LocalApps`, calculating, all on the bundle's ROM images.
+
 ## 10 Dec 2026: imported into retro-software (1.0.1)
 
 - The application, the core, the test vectors with their recorded transcript, the installer and the icon's
