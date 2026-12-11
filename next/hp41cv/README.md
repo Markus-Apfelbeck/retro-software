@@ -33,8 +33,9 @@ On that disk:
 - **In the Dock.** HP41CV.app sits in the Dock of both users, `me` and `root`: one click starts it.
 - **Installed.** The app is in `/LocalApps`. Its module files sit in `/LocalLibrary/HP41CV/ROMs`, so the
   calculator runs at once.
-- **Built in the guest.** The disk's install script built the app from this source with OPENSTEP's own Developer
-  tools, inside the emulated NeXTstation. Its self-test then ran as the gate (see *Tests*).
+- **Built in the guest.** The disk's install script built the app from its source, version 1.0, which is what the
+  screenshots show. It used OPENSTEP's own Developer tools, inside the emulated NeXTstation. Its self-test then ran
+  as the gate (see *Tests*).
 
 ![HP41CV.app started from the Dock on the exhibit's OPENSTEP 4.2 disk; its icon is the last one in the Dock](docs/screenshots/hp41cv-dock.png)
 
@@ -69,10 +70,10 @@ these entries:
 architecture. **It contains no HP ROM** (*Provenance*), so the ROM images are needed exactly as with a build of
 your own.
 
-Copy the archive and the folder `install/` to the NeXT, then as root:
+Copy the archive and the folder `install/` into `/tmp/hp41` on the NeXT, then as root:
 
 ```
-mkdir /tmp/hp41 && cd /tmp/hp41
+cd /tmp/hp41
 gnutar xf HP41CV-1.0.1.tar          # makes HP41CV.app
 mkdir ROMs && cp <your ROM images> ROMs/
 sh install/hp41cv.sh /tmp/hp41      # -> /LocalApps/HP41CV.app, /LocalLibrary/HP41CV/ROMs, self-test
