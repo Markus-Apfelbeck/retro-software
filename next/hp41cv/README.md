@@ -1,8 +1,9 @@
 # HP41CV.app: an HP-41CV for OPENSTEP 4.2
 
 A native OPENSTEP 4.2 application that is an HP-41CV, Hewlett-Packard's programmable calculator of 1980. Its
-processor, the HP-41's "Nut", is modelled in portable C89, one instruction at a time. It runs HP's own firmware,
-which the user supplies (see [ROMs](ROMs/README.md)). The face is drawn in Display PostScript.
+processor, the HP-41's "Nut", is modelled in portable C89, one instruction at a time. It runs HP's own firmware.
+The prebuilt bundle carries HP's ROM images and runs out of the box; a build from the sources needs the user's own
+(see [ROMs](ROMs/README.md)). The face is drawn in Display PostScript.
 
 - **Display.** The LCD has twelve 14-segment characters, slanted as on the calculator, with their punctuation and the
   annunciator row.
@@ -20,7 +21,8 @@ which the user supplies (see [ROMs](ROMs/README.md)). The face is drawn in Displ
 The HP-41CV and its firmware are Hewlett-Packard's. The application is the project's own work, written from HP's
 published documents (MIT).
 
-Version **1.0.1** (18 Nov 2026). See [CHANGELOG.md](CHANGELOG.md).
+Version **1.0.2** (11 Dec 2026): the executable of 1.0.1, and the prebuilt bundle now carries the HP-41CV ROM
+images. See [CHANGELOG.md](CHANGELOG.md).
 
 ![HP41CV.app on OPENSTEP 4.2: the calculator with the 82143A printer's paper after PRSTK](docs/screenshots/hp41cv-printer.png)
 
@@ -44,7 +46,9 @@ Foundation, so it does not run on NeXTSTEP 3.3 or earlier, whose AppKit is a dif
 program `hp41test` are plain C89 and build there as well.
 
 1. **Install the app**, either the prebuilt bundle (*Install it*) or your own build (*Build it*).
-2. **Supply the ROM images** in `~/Library/HP41CV/ROMs` or `/LocalLibrary/HP41CV/ROMs` ([ROMs/README.md](ROMs/README.md)).
+2. **ROM images.** The prebuilt bundle carries them in `HP41CV.app/Resources/ROMs` and needs nothing more. A build
+   of your own needs your own ROM images in `~/Library/HP41CV/ROMs` or `/LocalLibrary/HP41CV/ROMs`
+   ([ROMs/README.md](ROMs/README.md)).
 3. **Start it.** Double-click `HP41CV.app` in the File Viewer, or drag it into the Dock.
 
 **What the screen shows.** The calculator's window shows the LCD on top and the keyboard below it. The menu has
@@ -65,24 +69,28 @@ these entries:
 
 ## Install it
 
-**The prebuilt bundle.** It is `next/images/HP41CV-1.0.1.tar`, a tar archive of `HP41CV.app`, with its sha256 in
+**The prebuilt bundle.** It is `next/images/HP41CV-1.0.2.tar`, a tar archive of `HP41CV.app`, with its sha256 in
 `next/images/SHA256SUMS`. The executable is for the NeXT's 68040 (m68k): the guest build makes no other
-architecture. **It contains no HP ROM** (*Provenance*), so the ROM images are needed exactly as with a build of
-your own.
+architecture. **It carries the HP-41CV ROM images** in `HP41CV.app/Resources/ROMs`: the system ROMs, the printer,
+the card reader, the Math Pac, the Stat Pac and the Time Module, Hewlett-Packard's copyright (*Provenance*,
+[NOTICE](NOTICE)). The app finds them there when no other ROM folder holds a system ROM, so it runs out of the box:
+unpack it anywhere and double-click it.
 
-Copy the archive and the folder `install/` into `/tmp/hp41` on the NeXT, then as root:
+To install it for every user, copy the archive and the folder `install/` into `/tmp/hp41` on the NeXT, then as
+root:
 
 ```
 cd /tmp/hp41
-gnutar xf HP41CV-1.0.1.tar          # makes HP41CV.app
-mkdir ROMs && cp <your ROM images> ROMs/
-sh install/hp41cv.sh /tmp/hp41      # -> /LocalApps/HP41CV.app, /LocalLibrary/HP41CV/ROMs, self-test
+gnutar xf HP41CV-1.0.2.tar          # makes HP41CV.app, with its ROM images inside
+sh install/hp41cv.sh /tmp/hp41      # -> /LocalApps/HP41CV.app, self-test
 ```
 
 The installer:
 1. copies the app to `/LocalApps`;
-2. copies the `*.MOD` and `*.rom` files in `ROMs/` to `/LocalLibrary/HP41CV/ROMs`;
-3. runs the self-test and prints its last line, `summary 34 checks, 0 failures` (log in `/usr/adm/hp41cv-selftest.log`).
+2. copies the `*.MOD` and `*.rom` files of a folder `ROMs/` next to the app, if there is one, to
+   `/LocalLibrary/HP41CV/ROMs` (the bundle needs none; a folder of your own takes precedence over the bundle's);
+3. runs the self-test on `/LocalLibrary/HP41CV/ROMs`, or on the bundle's ROMs when that folder holds no system ROM,
+   and prints its last line, `summary 34 checks, 0 failures` (log in `/usr/adm/hp41cv-selftest.log`).
 
 ## Build it
 
@@ -108,7 +116,11 @@ make install               # as root: copies HP41CV.app to /LocalApps
 
 The Makefile links the icon (`HP41CV.tiff`, with `HP41CV.iconheader`) into the executable's `__ICON` segment, as
 NeXT's `app.make` does: the File Viewer and the Dock read it there. The bundle is `HP41CV.app/HP41CV`, plus
-`HP41CV.app/HP41CV.tiff` and `HP41CV.app/Resources/vectors41.txt`.
+`HP41CV.app/HP41CV.tiff` and `HP41CV.app/Resources/vectors41.txt`. A build from the sources carries no ROM image:
+it needs your own ROM images ([ROMs/README.md](ROMs/README.md)).
+
+**Please obtain the software from a trusted source. You are responsible yourself for checking usage rights and
+copyright restrictions.**
 
 **Reproducibility.** The published bundle was built this way inside the emulated NeXTstation, and was then built a
 second time from the same sources. The two executables are equal byte for byte (CHANGELOG). To compare a build of
@@ -118,8 +130,9 @@ your own with the published one:
 cmp HP41CV.app/HP41CV <the published bundle>/HP41CV.app/HP41CV
 ```
 
-On the host, `python3 -I next/hp41cv/tools/mktar.py <folder with HP41CV.app> <archive>` packs a guest build into
-an archive that equals `next/images/HP41CV-1.0.1.tar` byte for byte when the app is the same.
+On the host, `python3 -I next/hp41cv/tools/mktar.py <folder with HP41CV.app> <ROM folder> <archive>` packs a guest
+build and the six module files into an archive that equals `next/images/HP41CV-1.0.2.tar` byte for byte when the
+app and the ROM images are the same; it checks every member against `GENERATED.sha256`.
 
 Using the same compiler (OPENSTEP 4.2 Developer with Patch 4) and the same `CFLAGS` matters.
 
@@ -127,10 +140,12 @@ Using the same compiler (OPENSTEP 4.2 Developer with Patch 4) and the same `CFLA
 1. it draws the icon again (`tools/gen-icon.py`) and compares it with `GENERATED.sha256`;
 2. it compiles the core and `hp41test` with the host's `cc` as strict C89 (`-std=c89 -pedantic -Werror`, what
    OPENSTEP's compiler accepts);
-3. it verifies the prebuilt bundle against `next/images/SHA256SUMS`.
+3. it verifies the prebuilt bundle against `next/images/SHA256SUMS`, and every file in it against
+   `GENERATED.sha256`;
+4. it runs the test vectors on the bundle's ROM images and compares their transcript with the recorded one, line
+   for line.
 
-With `HP41_ROMS=<folder with your ROM images>` it also runs the test vectors and compares their transcript with the
-recorded one, line for line.
+With `HP41_ROMS=<folder with your ROM images>` the vectors run on those instead.
 
 **Platform notes.**
 - `check.sh` needs a POSIX `sh`, `cc`, `sha256sum` and Python 3. It needs no network.
@@ -156,7 +171,7 @@ Two programs run them on the same core, and both write the same transcript:
 - the host;
 - OPENSTEP 4.2 in the emulated NeXTstation.
 
-The vectors need the ROM images (`HP41_ROMS`), and are skipped without them.
+The vectors need the ROM images: `check.sh` takes those of the prebuilt bundle, or the folder in `HP41_ROMS`.
 
 ## Files
 
@@ -175,10 +190,10 @@ The vectors need the ROM images (`HP41_ROMS`), and are skipped without them.
 | `install/hp41cv.sh` | the installer (OPENSTEP's `sh`) |
 | `ROMs/README.md` | the ROM images the app needs, and where it looks for them |
 | `tests/vectors41.txt`, `tests/vectors41.expected.txt` | the test vectors and their recorded transcript |
-| `check.sh`, `GENERATED.sha256` | the host-side checks |
-| `tools/mktar.py` | packs a built `HP41CV.app` into the published archive, the same bytes for the same app |
+| `check.sh`, `GENERATED.sha256` | the host-side checks; the sha256 of the icon and of every file in the prebuilt bundle |
+| `tools/mktar.py` | packs a built `HP41CV.app` and the ROM images into the published archive, the same bytes for the same inputs |
 | `docs/screenshots/` | screenshots from the project's NeXT exhibit |
-| `../images/HP41CV-1.0.1.tar` | the prebuilt bundle |
+| `../images/HP41CV-1.0.2.tar` | the prebuilt bundle, with the HP-41CV ROM images in `HP41CV.app/Resources/ROMs` |
 
 Comments in the sources name the files of the project's browser HP-41 (for example `hp41/src/cpu/nut.ts`) that
 the native core was ported from. That browser model is not part of this repository.
@@ -186,7 +201,8 @@ the native core was ported from. That browser model is not part of this reposito
 ## Licence
 
 The code is MIT (`LICENSE`), the project's own work. The documents and screenshots are CC BY 4.0. The recorded
-test transcript is CC0. HP's firmware is not included; see [NOTICE](NOTICE).
+test transcript is CC0. The HP-41CV ROM images in the prebuilt bundle are Hewlett-Packard's copyright and not under
+the MIT licence; the source tree holds none. See [NOTICE](NOTICE).
 
 ## Provenance
 
