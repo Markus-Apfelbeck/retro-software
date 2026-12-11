@@ -14,7 +14,8 @@
   each against it; `check.sh` checks every file of the bundle and runs the test vectors on the bundle's ROM images
   (34 checks, 0 failures, the transcript as recorded).
 - Tested on the NeXT exhibit's OPENSTEP 4.2 Ultimate disk with every other ROM folder hidden: the unpacked bundle's
-  self-test, the installer's self-test and the app started from the Dock's folder, all on the bundle's ROM images.
+  self-test and the installer's self-test (34 checks, 0 failures each), and the installed app, started from
+  `/LocalApps`, calculating, all on the bundle's ROM images.
 
 ## 10 Dec 2026: imported into retro-software (1.0.1)
 
