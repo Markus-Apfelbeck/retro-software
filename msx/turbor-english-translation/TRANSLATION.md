@@ -147,6 +147,11 @@ on the Z80 (turbo lamp dark), where without a disk they start Disk BASIC 2.01 on
 MSX-DOS 1 path for this disk, and the program keeps the processor GETCPU reports. Measured headless on the module and
 filed as calcsim #4043; the fix belongs to the chess program (CHGCPU at its start).
 
+**The font, measured on the machine.** BASIC can read its own character set back from video RAM. The Japanese turbo R
+starts BASIC in SCREEN 1 at 29 columns. After `SCREEN 0:WIDTH 40`, character 5CH's eight rows at BASE(2) + 736 read
+`136 80 32 112 32 112 32 0` on the Japanese firmware, the yen sign, and `0 0 128 64 32 16 8 0` on the English one, the
+backslash. The BIOS copies its font from CGTABL into the pattern table, so the copied font is the one on the screen.
+
 ## 12 Dec 2026: one patch, two repositories, three tools
 
 - **The patch's place.** The patch lives in the CalcSim repository (here) and in the public `retro-software`
