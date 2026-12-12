@@ -1,0 +1,28 @@
+CalcSim Chess MSX 2026.1: notice on its parts and their terms
+
+1. The program and the engine
+
+   The source (engine/src, program/src), the tools (engine/tools,
+   program/tools), build.sh and the documents are the project's own work,
+   MIT (LICENSE), derived from MicroChess, Copyright 1976 Peter Jennings,
+   benlo.com. The Latin font, the half-width katakana and the pieces were
+   drawn for this program (program/tools/font.py, kana.py, pieces.py).
+
+2. The opening book
+
+   engine/data/book.bin is CHESS64-2026's opening book in this engine's
+   format. Its lines were taken from lichess-org/chess-openings
+   (https://github.com/lichess-org/chess-openings, commit 48a8c0e7),
+   CC0-1.0.
+
+3. The piece-square tables
+
+   engine/src/pst-t4.asm and pst-t11.asm are CHESS64-2026's tuned tables
+   (the project's own work, MIT); pst-t0.asm holds Tomasz Michniewski's
+   "Simplified Evaluation Function" values as published on the Chess
+   Programming Wiki.
+
+4. What is not here
+
+   No ROM of any machine and no MSX-DOS files. The kanji are read from the
+   machine's own Kanji ROM at run time. sjasmplus is not included.

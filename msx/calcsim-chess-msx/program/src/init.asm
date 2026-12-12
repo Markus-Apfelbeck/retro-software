@@ -1,0 +1,415 @@
+;==============================================================================
+; init.asm - the start-up code that runs once, before STRLOAD
+;
+; Moved out of the resident part (11 Dec 2026: page 2 had 88 bytes left): assembled
+; after the piece shapes in the init-only area of the BLOAD image, which
+; STRLOAD's and ENGLOAD's buffer (C000h-CFFFh) and then the game buffers reuse.
+; So nothing here may be called after STRLOAD starts (main.asm START: VDPMODE,
+; SYSINIT, VDPINIT, ATLAS, THSTRIP). The routines are unchanged; their
+; comments and sources are as they were in sys.asm, vdp.asm, board.asm and
+; engapi.asm.
+;==============================================================================
+
+;------------------------------------------------------------------------------
+; SYSINIT: read the machine facts while the main ROM is in page 0.
+;   Clobbers: all registers (outside code is called).
+;------------------------------------------------------------------------------
+SYSINIT:
+        ld      hl,VARB                 ; all variables 0
+        ld      de,VARB+1
+        ld      bc,VAREND-VARB-1
+        ld      (hl),0
+        ldir
+        ld      a,(ROMVER)              ; 0 MSX1, 1 MSX2, 2 MSX2+, 3 turbo R
+        ld      (MSXV),a
+        ld      a,(RG9SAV)              ; the BIOS's R#9: bit 1 set = 50 Hz
+        and     2
+        rrca
+        ld      (PAL50),a
+        ld      a,60
+        jr      z,.hz
+        ld      a,50
+.hz:    ld      (HZ),a
+        ld      a,(EXPTBL)              ; the main ROM sits in slot 0 on every MSX; only whether
+        and     80h
+        ld      (ROMSLT),a
+        ld      a,(RAMAD0)
+        ld      (RAM0),a
+        ld      a,(RAMAD1)
+        ld      (RAM1),a
+        ld      a,0FFh                  ; 0FFh: no CPU choice (an MSX2 or MSX2+)
+        ld      (CPUM),a
+        ld      a,(MSXV)
+        cp      3
+        jr      c,.nocpu
+        call    GETCPU                  ; turbo R: the mode the firmware chose
+        and     3
+        ld      (CPUM),a
+.nocpu: call    KJPROBE
+        call    FMPROBE
+        ; the default language: Japanese on a Japanese machine with a Kanji ROM,
+        ; German on a German keyboard, else English (the title screen asks)
+        ld      b,0
+        ld      a,(ROMKB)
+        and     0Fh
+        cp      4                       ; ROMKB 4: a German keyboard
+        jr      nz,.l1
+        ld      b,1
+.l1:    ld      a,(ROMID)
+        and     0Fh                     ; ROMID character set 0: a Japanese machine
+        jr      nz,.l2
+        ld      b,2                     ; Japanese (in kana without a Kanji ROM)
+.l2:    ld      a,b
+        ld      (LANG),a
+        ; game settings
+        ld      a,3                     ; level 3 (5 s a move) at the start
+        ld      (LEVEL),a
+        ld      a,1
+        ld      (SOUND),a
+        xor     a
+        ld      (FLIP),a
+        ld      (ENGOK),a
+        ld      (THINKF),a
+        ld      hl,0
+        ld      (FRAMES),hl
+        ret
+
+;------------------------------------------------------------------------------
+; FMPROBE: is MSX-MUSIC there? [ASCII, MSX-Datapack vol. 2, part 3, 3.1.3,
+; table 7.21 and the steps after it] Built in, its ROM holds "APRLOPLL" at
+; 4018h-401Fh; an FM-PAC holds "PAC2OPLL", and its I/O ports are on only after
+; bit 0 of 7FF6h is set. So every slot (each secondary slot of an expanded
+; one) is read at 401Ch for "OPLL"; the first that answers sets FMOK, at 4018h
+; an "A" means built in, else 7FF6h bit 0 is set. Then the YM2413 gets the
+; user voice and the channels 0-2 their volume, rhythm off (registers 00h-07h,
+; 0Eh, 30h-32h; DP2 3.4). Without MSX-MUSIC nothing is written.
+;   Clobbers: all registers (outside code is called).
+;------------------------------------------------------------------------------
+FMPROBE:
+        IFDEF   TMEAS
+        ret                             ; the timing build skips the probe (no RDSLT calls)
+        ELSE
+        ld      c,0                     ; C = the primary slot
+.ps:    ld      a,c
+        add     a,LOW EXPTBL
+        ld      l,a
+        ld      h,HIGH EXPTBL
+        ld      a,(hl)
+        and     80h
+        or      c
+.ss:    ld      (FMSLT),a               ; the slot id (bit 7 expanded, bits 3-2 the secondary)
+        ld      hl,401Ch
+        ld      de,FMSIG
+.cmp:   push    bc
+        push    hl
+        push    de
+        ld      a,(FMSLT)
+        call    RDSLT                   ; (AF, BC, DE changed)
+        pop     de
+        pop     hl
+        pop     bc
+        ex      de,hl
+        cp      (hl)
+        ex      de,hl
+        jr      nz,.next
+        inc     hl
+        inc     de
+        ld      a,l                     ; four bytes compared, 401Ch-401Fh
+        cp      20h
+        jr      nz,.cmp
+        ld      a,1                     ; "OPLL" found
+        ld      (FMOK),a
+        ld      a,(FMSLT)
+        ld      hl,4018h
+        call    RDSLT
+        cp      'A'
+        jr      z,.voice                ; "APRL": built in, the ports are on
+        ld      a,(FMSLT)
+        ld      hl,7FF6h
+        call    RDSLT
+        or      1                       ; an FM-PAC's ports stay off until bit 0 of 7FF6h is set
+        ld      e,a
+        ld      a,(FMSLT)
+        ld      hl,7FF6h
+        call    WRSLT
+.voice: ld      hl,FMREG
+.vl:    ld      e,(hl)                  ; register, value pairs to FFh
+        inc     e
+        ret     z
+        dec     e
+        inc     hl
+        ld      a,(hl)
+        inc     hl
+        call    OPLLW
+        jr      .vl
+.next:  ld      a,(FMSLT)
+        bit     7,a                     ; an expanded slot: try its four secondary slots
+        jr      z,.np
+        add     a,4                     ; the next secondary slot
+        bit     4,a
+        jr      z,.ss
+.np:    inc     c
+        bit     2,c                     ; four primary slots
+        jr      z,.ps
+        ret
+FMSLT:  DB      0
+FMSIG:  DB      "OPLL"
+; the user voice [DP2 3.4]: modulator x 3, carrier x 1, both percussive (the
+; sound dies away with the key on); modulator level 22.5 dB, feedback 2;
+; attack 15 for both, decay 9 / 6, release 8 / 7, sustain level 45 dB
+FMREG:  DB      00h, 03h,  01h, 01h,  02h, 1Eh,  03h, 02h
+        DB      04h, 0F9h, 05h, 0F6h, 06h, 0F8h, 07h, 0F7h
+        DB      0Eh, 00h                ; rhythm off
+        DB      20h, 0, 21h, 0, 22h, 0  ; keys off
+        DB      30h, 03h, 31h, 03h, 32h, 03h  ; channels 0-2: the user voice, volume 3 (-9 dB)
+        DB      0FFh
+        ENDIF
+
+;------------------------------------------------------------------------------
+; KJPROBE: does a Kanji ROM answer on ports D8h/D9h? Character 0 (the
+; ideographic space) reads as 32 zero bytes from a ROM; an empty port answers
+; FFh (the open bus).
+;   Clobbers: AF, BC.
+;------------------------------------------------------------------------------
+KJPROBE:
+        xor     a
+        out     (KJLO),a
+        out     (KJHI),a
+        ld      b,32
+        ld      c,0
+.kp:    in      a,(KJHI)
+        or      c
+        ld      c,a
+        djnz    .kp
+        xor     a
+        cp      c                       ; C = 0: a ROM
+        ld      a,1
+        jr      z,.yes
+        xor     a
+.yes:   ld      (KANJI),a
+        ret
+
+;------------------------------------------------------------------------------
+; VDPINIT: SCREEN 7 by the registers, the palette, the sprite tables, a clear
+; screen in the frame colour. The 50/60 Hz bit of R#9 is kept as the BIOS set it.
+;------------------------------------------------------------------------------
+VDPINIT:
+        call    VDPMODE
+        ld      a,(PAL50)               ; R#9: 212 lines, 50 Hz bit from the BIOS
+        add     a,a
+        or      80h
+        ld      c,9
+        call    VREG
+        ; palette: R#16 = 0, then 2 bytes per colour
+        xor     a
+        ld      c,16
+        call    VREG
+        ld      hl,PALDAT
+        ld      bc,32 * 256 + VDPP      ; R#16 = 0 then 16 colours x 2 bytes through port 9Ah
+        otir                            ; in one OTIR: the palette port auto-increments
+        ei
+        ; the whole of page 0 and the atlas page in the frame colour / transparent
+        ld      a,C_FRAME
+        ld      (FCOL),a
+        ld      hl,0
+        ld      de,0
+        ld      bc,512
+        ld      a,212
+        call    FILLH
+        xor     a
+        ld      (FCOL),a                ; page 1 (y 256-467) transparent: the atlas and the
+        ld      hl,0
+        ld      de,256                  ; save-unders are drawn into a clean page
+        ld      bc,512
+        ld      a,212
+        call    FILLH
+        call    WAITCE
+        jp      SPRINIT
+
+; register, value pairs (end FFh) [V9938 Technical Data Book, register table]
+VREGS:  DB      0,  0Ah                 ; GRAPHIC 6 (M5=1, M4=0, M3=1)
+        DB      1,  62h                 ; display on, frame interrupt on, 16 x 16 sprites
+        DB      2,  1Fh                 ; pattern name table: page 0
+        DB      5,  0F7h                ; sprite attribute table F800h + 200h = FA00h (R#5, R#11)
+        DB      11, 01h
+        DB      6,  1Eh                 ; sprite patterns at F000h
+        DB      7,  C_FRAME             ; border colour
+        DB      8,  28h                 ; colour 0 not transparent (TP), 64K DRAM (VR), sprites on
+        DB      10, 0                   ; colour table high bits
+        DB      14, 0
+        DB      15, 0
+        DB      23, 0                   ; no vertical scroll
+        DB      0FFh
+
+;------------------------------------------------------------------------------
+; VDPMODE: the mode registers (VREGS) only, no variables: START calls it first
+; (before STRLOAD), because GRAPHIC 6 interleaves the VRAM for the CPU, so the
+; tables must be written in the mode they are read in. Interrupts off.
+;   Clobbers: AF, C, HL.
+;------------------------------------------------------------------------------
+VDPMODE:
+        di
+        ld      hl,VREGS
+.r:     ld      c,(hl)
+        inc     hl
+        ld      a,c
+        cp      0FFh
+        ret     z
+        ld      a,(hl)
+        inc     hl
+        call    VREG
+        jr      .r
+
+;------------------------------------------------------------------------------
+; ATLAS: the 12 pieces into VRAM page 1 (y 256): white K Q R B N P at x 0-239,
+; black at x 240-479, each coloured from its 2-bit shape (tools/pieces.py:
+; 0 transparent, 1 outline, 2 fill, 3 inner line, mapped to each side's
+; colours by PMAPW and PMAPB).
+;   Clobbers: AF, BC, DE, HL, IX.
+;------------------------------------------------------------------------------
+ATLAS:  ld      c,0                     ; C = colour (0 white, 1 black)
+.col:   ld      b,0                     ; B = shape 0-5
+.shp:   push    bc
+        ld      hl,PMAPW
+        ld      a,c
+        or      a
+        jr      z,.m
+        ld      hl,PMAPB
+.m:     ld      (ATMAP),hl
+        ld      a,b                     ; 200 bytes a shape: 40 x 20 pixels at 2 bits
+        ld      hl,PIECES
+        ld      de,200
+        or      a
+        jr      z,.s2
+.s1:    add     hl,de
+        dec     a
+        jr      nz,.s1
+.s2:    ld      de,TB                   ; two pixels a byte for SCREEN 7: the 2-bit codes become
+        ld      b,200                   ; 4-bit colours through the side's map (PMAPW, PMAPB)
+.dec:   ld      a,(hl)
+        inc     hl
+        push    bc
+        push    hl
+        ld      c,a
+        rlca
+        rlca
+        call    .map                    ; pixel 0 (bits 7-6)
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      b,a
+        ld      a,c
+        rrca
+        rrca
+        rrca
+        rrca
+        call    .map                    ; pixel 1 (bits 5-4)
+        or      b
+        ld      (de),a
+        inc     de
+        ld      a,c
+        rrca
+        rrca
+        call    .map                    ; pixel 2
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      b,a
+        ld      a,c
+        call    .map                    ; pixel 3
+        or      b
+        ld      (de),a
+        inc     de
+        pop     hl
+        pop     bc
+        djnz    .dec
+        pop     bc
+        push    bc
+        ld      a,c                     ; x = colour x 240 + shape x 40
+        ld      hl,0
+        or      a
+        jr      z,.x1
+        ld      hl,240
+.x1:    ld      a,b
+        ld      de,40
+        or      a
+        jr      z,.x3
+.x2:    add     hl,de
+        dec     a
+        jr      nz,.x2
+.x3:    ld      de,L_ATLAS_Y
+        ld      bc,40
+        ld      a,20
+        ld      ix,TB
+        call    HMMCR                   ; each piece goes to VRAM page 1 once; the board copies
+        pop     bc                      ; it from there with LMMM for the rest of the program
+        inc     b
+        ld      a,b
+        cp      6
+        jr      nz,.shp
+        inc     c
+        ld      a,c
+        cp      2
+        jp      nz,.col
+        jp      WAITCE
+.map:   and     3                       ; A = colour of the 2-bit code in A
+        push    hl
+        ld      hl,(ATMAP)
+        add     a,l
+        ld      l,a
+        jr      nc,.m1
+        inc     h
+.m1:    ld      a,(hl)
+        pop     hl
+        ret
+ATMAP:  DW      0
+
+;------------------------------------------------------------------------------
+; THSTRIP: render the cells of TH_CHARS once, in the status line's colours,
+; each glyph centred in its 12-pixel cell, to VRAM page 1 (0, TH_Y).
+;   Clobbers: AF, BC, DE, HL, IX.
+;------------------------------------------------------------------------------
+THSTRIP:
+        ld      hl,TH_N * TH_CW         ; all 19 cells in one box: one HMMC at the end
+        ld      a,16
+        ld      d,C_WHITE
+        ld      e,C_DARK
+        call    TBOX
+        ld      hl,TH_CHARS
+        ld      bc,0                    ; BC = the cell's x
+.c:     push    hl
+        push    bc
+        ld      a,(hl)
+        ld      (STRB),a
+        xor     a
+        ld      (STRB+1),a
+        ld      hl,STRB
+        call    TWIDTH                  ; DE = the drawn width (with the glyph gap)
+        ld      a,TH_CW
+        sub     e
+        srl     a                       ; centre
+        pop     bc
+        push    bc
+        add     a,c
+        ld      l,a
+        ld      h,b
+        call    TSETX
+        ld      hl,STRB
+        call    TSTR
+        pop     bc
+        ld      hl,TH_CW
+        add     hl,bc
+        ld      b,h
+        ld      c,l
+        pop     hl
+        inc     hl
+        ld      a,l
+        cp      LOW (TH_CHARS + TH_N)
+        jr      nz,.c
+        ld      bc,0
+        ld      de,TH_Y
+        jp      TSHOW
+
+

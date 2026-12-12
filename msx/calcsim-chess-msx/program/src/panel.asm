@@ -1,0 +1,602 @@
+;==============================================================================
+; panel.asm - the screen around the board: menu bar, panel, key block, help
+;
+; Purpose. The menu bar (top), the panel right of the board (Black's clock,
+; the move list, the level and CPU lines, the status bar, White's clock) and
+; the key block (bottom), and the help page (F8). Each part is drawn when its
+; content changes, never per frame.
+;
+; Lineage. The key block and the status line are CHESS64 LEO II's ("F1 Side
+; F5 Level / ? Hint F8 Help", the depth and move after the computer's move),
+; given two full rows here, or one row of kanji; the menu bar and the CPU
+; line (Z80 3.58 MHz or R800 7.16 MHz on a turbo R) are new on the MSX.
+;
+; Speed (11 Dec 2026, frames): the move list's seven lines take 13 on the
+; NMS 8245 and 17 on the FS-A1ST in Japanese, the help page 69 and 95; they
+; were 23 / 29 and 129 / 172 before the text work in text.asm.
+;==============================================================================
+
+; ISJA: NZ (A = 1) when the language is Japanese (16-row boxes), Z (A = 0) otherwise
+;   Clobbers: AF.
+ISJA:   ld      a,(LANG)
+        sub     2                       ; LANG 2 = Japanese; with kanji the boxes are 16 rows
+        jr      z,.j
+        xor     a
+        ret
+.j:     ld      a,(KANJI)               ; Japanese in half-width kana (no Kanji ROM) uses the Latin layout
+        or      a
+        ret
+
+;------------------------------------------------------------------------------
+; FULLDRW: the whole game screen
+;   Clobbers: all registers (outside code is called).
+;------------------------------------------------------------------------------
+FULLDRW:
+        ld      a,C_FRAME               ; the frame colour under everything below the menu bar,
+        ld      (FCOL),a
+        ld      hl,0
+        ld      de,L_MENUH
+        ld      bc,512
+        ld      a,212 - L_MENUH
+        call    FILLH                   ; one HMMV: the VDP fills 512 x 196 pixels by itself
+        call    MENUBAR
+        call    UNDRAWN                 ; forget the drawn board, so REFRESH draws all 64 squares
+        call    LABELS
+        call    REFRESH
+        ld      a,C_PANEL
+        ld      (FCOL),a
+        ld      hl,L_PX
+        ld      de,L_PY
+        ld      bc,L_PW
+        ld      a,L_BH
+        call    FILLH
+        call    DRAWCLKS
+        call    DRAWMVS
+        call    DRAWINFO
+        call    DRAWSTAT
+        jp      KEYBLK
+
+; NEXTLNG: the next language (Japanese in kana without a Kanji ROM), all redrawn
+;   Clobbers: all registers (outside code is called).
+NEXTLNG:
+        ld      a,(LANG)
+        inc     a
+        cp      3                       ; three languages in turn (F2)
+        jr      c,.n1
+        xor     a
+.n1:    ld      (LANG),a
+        jp      FULLDRW                 ; every text changes width: the whole screen again
+
+;------------------------------------------------------------------------------
+; MENUBAR: the menu titles in one 512 x 16 box
+;   Clobbers: AF, BC, DE, HL, IX.
+;------------------------------------------------------------------------------
+MENUBAR:
+        ld      hl,512
+        ld      a,16
+        ld      d,C_BLACK
+        ld      e,C_MENU
+        call    TBOX
+        ld      a,8                     ; 8 pixels in from the left
+        call    TPAD
+        ld      a,S_M_GAME
+        ld      de,MENUX                ; each title's left edge, for the menus
+.m:     push    af
+        ld      hl,(TX)
+        ex      de,hl
+        ld      (hl),e                  ; MENUX[i] = the pen at title i: MNBAR and MNOPEN use
+        inc     hl                      ; the titles' measured places, in any language
+        ld      (hl),d
+        inc     hl
+        ld      (MBXP),hl
+        pop     af
+        push    af
+        call    TSTRID
+        call    ISJA
+        ld      a,14                    ; the gap between titles: 14 pixels in Latin, 8 between
+        jr      z,.m1
+        ld      a,8                     ; kanji titles, which are wider per character
+.m1:    call    TPAD
+        pop     af
+        inc     a
+        ld      de,(MBXP)
+        cp      S_M_HELP + 1
+        jr      nz,.m
+        ld      hl,(TX)                 ; the end of the last title
+        ex      de,hl
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        ld      bc,0
+        ld      de,0
+        call    TSHOW                   ; one HMMC for the whole bar
+        ld      a,C_DGREY               ; a 1-pixel dark-grey rule under the bar
+        ld      (FCOL),a
+        ld      hl,0
+        ld      de,16
+        ld      bc,512
+        ld      a,1
+        jp      FILLH
+
+;------------------------------------------------------------------------------
+; KEYBLK: the key block, yellow, black text
+;   Clobbers: AF, BC, DE, HL, IX.
+;------------------------------------------------------------------------------
+KEYBLK: ld      a,C_YELLOW
+        ld      (FCOL),a
+        ld      hl,0
+        ld      de,L_KEYY
+        ld      bc,512
+        ld      a,L_KEYH
+        call    FILLH
+        ld      a,C_BLACK
+        ld      (TINK),a
+        ld      a,C_YELLOW
+        ld      (TPAP),a
+        ld      a,8
+        ld      (TINDENT),a
+        call    ISJA
+        jr      z,.lat
+        ld      hl,512                  ; the two key lines side by side on one 16-row line:
+        ld      a,16                    ; kanji are tall, Latin text fits two 10-row lines
+        ld      d,C_BLACK
+        ld      e,C_YELLOW
+        call    TBOX
+        ld      a,8
+        call    TPAD
+        ld      a,S_KEY1
+        call    TSTRID
+        ld      a,16
+        call    TPAD
+        ld      a,S_KEY2
+        call    TSTRID
+        ld      bc,0
+        ld      de,L_KEYY + 2
+        call    TSHOW
+        jr      .x
+.lat:   ld      a,S_KEY1
+        call    GETSTR
+        ld      bc,0
+        ld      de,L_KEYY
+        ld      ix,512
+        ld      a,10
+        call    TLINE
+        ld      a,S_KEY2
+        call    GETSTR
+        ld      bc,0
+        ld      de,L_KEYY + 10
+        ld      ix,512
+        ld      a,10
+        call    TLINE
+.x:     ld      a,4
+        ld      (TINDENT),a
+        ret
+
+;------------------------------------------------------------------------------
+; DRAWCLKS: both clocks. DRAWCLK: the clock of side A (0 White, 8 Black)
+;   Clobbers: AF, BC, DE, HL, IX, AF'.
+;------------------------------------------------------------------------------
+DRAWCLKS:
+        xor     a
+        call    DRAWCLK
+        ld      a,8
+DRAWCLK:
+        ld      de,L_WCLKY_V
+        ld      hl,(CLKW)               ; White's clock at the panel's foot, Black's at its head,
+        ld      b,S_WHITE               ; each beside its own side of the board
+        or      a
+        jr      z,.c1
+        ld      de,L_PY
+        ld      hl,(CLKB)
+        ld      b,S_BLACK
+.c1:    ld      (DCY),de
+        push    bc
+        ld      de,STRB                 ; "m:ss"
+        call    MINSEC
+        pop     bc
+        ld      hl,L_PW
+        ld      a,b
+        push    af
+        ld      a,16
+        ld      d,C_BLACK
+        ld      e,C_GREY
+        call    TBOX
+        ld      a,4
+        call    TPAD
+        pop     af
+        call    TSTRID
+        ld      hl,STRB
+        call    TWIDTH
+        ld      hl,L_PW - 4             ; the time right-aligned 4 pixels from the box's edge
+        or      a
+        sbc     hl,de
+        call    TSETX
+        ld      hl,STRB
+        call    TSTR
+        ld      bc,L_PX
+        ld      de,(DCY)
+        jp      TSHOW
+DCY:    DW      0
+MBXP:   DW      0
+L_WCLKY_V EQU L_P_WCLKY
+
+; MINSEC: HL seconds as "m:ss" at DE
+;   Clobbers: AF, BC, DE, HL, IX, AF'.
+MINSEC: ld      bc,0                    ; BC = minutes
+        ld      a,60                    ; minutes by subtraction: at most a few hundred rounds,
+.m:     push    hl                      ; outside the search
+        ld      e,a
+        ld      d,0
+        or      a
+        sbc     hl,de
+        jr      c,.m1
+        pop     de                      ; drop the old value
+        inc     bc
+        jr      .m
+.m1:    pop     hl
+        push    hl                      ; HL = seconds 0-59
+        ld      h,b
+        ld      l,c
+        ld      de,STRB
+        call    DEC16
+        ld      a,':'
+        ld      (de),a
+        inc     de
+        pop     hl
+        ld      a,l
+        jp      DEC2
+
+;------------------------------------------------------------------------------
+; DRAWMVS: the last moves, 7 lines: number, White's SAN, Black's SAN
+;   Clobbers: all registers (outside code is called).
+;------------------------------------------------------------------------------
+DRAWMVS:
+        IFDEF   TMEAS
+        ld      hl,(FRAMES)
+        ld      (TMS+4),hl
+        call    .m
+        ld      hl,(FRAMES)
+        ld      (TMS+6),hl
+        ret
+.m:
+        ENDIF
+        ld      a,(STATSV)
+        or      a
+        jp      nz,DRAWSTS
+        ld      hl,(GPLY)               ; the list scrolls so the last move is on the last of the
+        inc     hl
+        srl     h
+        rr      l
+        ld      de,L_P_MOVEN            ; seven lines (L_P_MOVEN)
+        or      a
+        sbc     hl,de
+        jr      nc,.s1
+        ld      hl,0
+.s1:    ld      (DMFIRST),hl            ; the first line's move index (0-based)
+        xor     a
+        ld      (DMLINE),a
+.line:  ld      hl,L_PW
+        ld      a,11
+        ld      d,C_BLACK
+        ld      e,C_PANEL
+        call    TBOX
+        ld      hl,(DMFIRST)
+        ld      a,(DMLINE)
+        ld      e,a
+        ld      d,0
+        add     hl,de                   ; move index m: plies 2m, 2m+1
+        ld      (DMM),hl
+        add     hl,hl
+        ld      de,(GPLY)
+        or      a
+        sbc     hl,de
+        jr      nc,.show                ; nothing on this line
+        ld      hl,(DMM)
+        inc     hl
+        ld      de,STRB
+        call    DEC16                   ; the move number, 1-based
+        ld      a,4
+        ld      hl,(DMM)
+        ld      de,9                    ; one- and two-digit numbers start at different x so the
+        or      a
+        sbc     hl,de
+        jr      nc,.n2
+        ld      a,10                    ; dots of the numbers stand in one column
+.n2:    ld      l,a
+        ld      h,0
+        call    TSETX
+        ld      hl,STRB
+        call    TSTR
+        ld      hl,30                   ; White's SAN at x 30, Black's at x 94: two fixed columns
+        call    TSETX
+        ld      hl,(DMM)
+        add     hl,hl                   ; ply 2m: White's move of move m + 1
+        call    SANPTR
+        call    TSTR
+        ld      hl,(DMM)
+        add     hl,hl
+        inc     hl
+        ld      de,(GPLY)
+        or      a
+        sbc     hl,de
+        jr      nc,.show
+        ld      hl,94
+        call    TSETX
+        ld      hl,(DMM)
+        add     hl,hl
+        inc     hl
+        call    SANPTR
+        call    TSTR
+.show:  ld      a,(DMLINE)
+        ld      l,a
+        ld      h,0
+        ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,de
+        add     hl,hl
+        add     hl,hl                   ; line y = 12 x the line + the list's top (11-row boxes
+        ld      de,L_P_MOVEY            ; on a 12-pixel pitch)
+        add     hl,de
+        ex      de,hl
+        ld      bc,L_PX
+        call    TSHOW
+        ld      a,(DMLINE)
+        inc     a
+        ld      (DMLINE),a
+        cp      L_P_MOVEN
+        jp      nz,.line
+        ret
+DMFIRST:
+        DW      0
+DMM:    DW      0
+DMLINE: DB      0
+
+;------------------------------------------------------------------------------
+; DRAWINFO: level, sound, players; the CPU
+;   Clobbers: AF, BC, DE, HL, IX.
+;------------------------------------------------------------------------------
+DRAWINFO:
+        ld      de,STRB
+        ld      hl,SLV
+        call    STRCPY
+        ld      a,(LEVEL)
+        ld      l,a
+        ld      h,0
+        push    hl
+        call    DEC16
+        ld      a,' '
+        ld      (de),a
+        inc     de
+        ld      (de),a
+        inc     de
+        pop     hl
+        ld      bc,LEVSEC
+        add     hl,bc                   ; the level's seconds beside its number
+        ld      l,(hl)
+        ld      h,0
+        call    DEC16
+        ld      hl,SSEC
+        call    STRCPY
+        ld      a,(COMPS)
+        cp      0FFh                    ; two players: '2P' instead of the computer's side
+        jr      nz,.i1
+        ld      hl,S2P
+        call    STRCPY
+.i1:    ld      a,(SOUND)
+        or      a
+        jr      nz,.i2
+        ld      hl,SMUTE
+        call    STRCPY
+.i2:    xor     a
+        ld      (de),a
+        ld      a,C_DGREY
+        ld      (TINK),a
+        ld      a,C_PANEL
+        ld      (TPAP),a
+        ld      hl,STRB
+        ld      bc,L_PX
+        ld      de,L_P_INFOY
+        ld      ix,L_PW
+        ld      a,11
+        call    TLINE
+        ld      hl,SZ80                 ; the CPU line
+        ld      a,(CPUM)                ; CPUM 0 Z80, 1/2 R800 (ROM or DRAM mode), 0FFh an MSX2
+        cp      1
+        jr      c,.i3
+        cp      0FFh
+        jr      z,.i3
+        ld      hl,SR800                ; the clock is named with the CPU, the speed the player
+.i3:    ld      bc,L_PX                 ; chose with F10
+        ld      de,L_P_INFOY + L_LINEH
+        ld      ix,L_PW
+        ld      a,11
+        call    TLINE
+        ld      a,C_BLACK
+        ld      (TINK),a
+        ret
+SLV:    DB      "Lv ", 0
+SSEC:   DB      " s", 0
+S2P:    DB      "  2P", 0
+; NAMEF: the help page's title line and the PGN tag of the computer's side (PGNSTR writes the en dash 94h as "-",
+; PGN being Latin-1). "LEO IV+" names the engine of 2026.1; from 2026.2 the engine is called Xaver here too.
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.1 LEO IV+", 0
+SMUTE:  DB      "  ", 93h, 0            ; a down arrow: sound off
+SZ80:   DB      "Z80  3.58 MHz", 0
+SR800:  DB      "R800  7.16 MHz", 0
+
+;------------------------------------------------------------------------------
+; DRAWSTAT: the status bar: STATID, and after the computer's move its depth and
+; move (the CHESS64 LEO II status line)
+;   Clobbers: AF, BC, DE, HL, IX.
+;------------------------------------------------------------------------------
+DRAWSTAT:
+        ld      hl,L_PW
+        ld      a,16
+        ld      d,C_WHITE
+        ld      e,C_DARK
+        call    TBOX
+        ld      a,4
+        call    TPAD
+        ld      a,(STATID)
+        call    TSTRID
+        ld      a,(STATID)              ; depth and move after the computer's move
+        cp      S_THINKING              ; (while it thinks: CBTHINK puts them at THX)
+        jr      nz,.n
+        ld      hl,(TX)
+        ld      de,L_PX + 5             ; 4 pixels after the word, even
+        add     hl,de
+        res     0,l
+        ld      (THX),hl
+        jr      .x
+.n:     cp      S_SAVING                ; the disk messages and the hint and illegal-move lines
+        jr      c,.n1
+        cp      S_SCSAVED + 1
+        jr      c,.x
+.n1:    cp      S_HINTRET
+        jr      z,.x
+        cp      S_ILLEGAL
+        jr      z,.x
+        ld      a,(THDEP)               ; THDEP = 0: no depth to show (a book move, a new game)
+        or      a
+        jr      z,.x
+        call    ISJA                    ; (no room beside the Japanese status words)
+        jr      nz,.x
+        ld      a,8
+        call    TPAD
+        ld      a,(THDEP)
+        ld      l,a
+        ld      h,0
+        ld      de,STRB
+        call    DEC16
+        ld      a,' '
+        ld      (de),a
+        inc     de
+        ld      hl,THMV
+        call    STRCPY
+        xor     a
+        ld      (de),a
+        ld      hl,STRB
+        call    TSTR
+.x:     ld      bc,L_PX
+        ld      de,L_P_STATY
+        jp      TSHOW
+
+;------------------------------------------------------------------------------
+; HELP (F8): the keys and the mouse on one page over board and panel; any key,
+; a mouse button or a trigger goes back
+;   Clobbers: all registers (outside code is called).
+;------------------------------------------------------------------------------
+HELP:
+        IFDEF   TMEAS
+        ld      hl,(FRAMES)
+        ld      (TMS),hl
+        ENDIF
+        ld      a,C_PANEL
+        ld      (FCOL),a
+        ld      hl,0                    ; the help page covers board and panel; the menu bar and
+        ld      de,L_MENUH + 1
+        ld      bc,512
+        ld      a,L_KEYY - L_MENUH - 1  ; the key block stay
+        call    FILLH
+        ld      a,C_PANEL
+        ld      (TPAP),a
+        ld      a,16
+        ld      (TINDENT),a
+        ld      hl,24                   ; HELPY = the line's y (20 in Japanese: 10 rows of 16)
+        call    ISJA
+        jr      z,.y0
+        ld      hl,20
+.y0:    ld      (HELPY),hl
+        ld      a,S_H0
+.l:     push    af                      ; S_H0 (the title line) in the frame colour, S_H9 (the
+        ld      b,C_FRAME
+        cp      S_H0
+        jr      z,.c
+        ld      b,C_BLACK
+        cp      S_H9                    ; mouse line) in grey, the rest black
+        jr      nz,.c
+        ld      b,C_DGREY
+.c:     ld      a,b
+        ld      (TINK),a
+        pop     af
+        push    af
+        call    GETSTR
+        ld      bc,0
+        ld      de,(HELPY)
+        ld      ix,512
+        call    ISJA
+        ld      a,11
+        jr      z,.h
+        ld      a,16
+.h:     call    TLINE
+        ld      hl,(HELPY)
+        call    ISJA
+        ld      de,16
+.s:     add     hl,de                   ; 11 or 16 rows on a 16-pixel pitch
+        ld      (HELPY),hl
+        pop     af
+        inc     a
+        cp      S_H9 + 1
+        jr      nz,.l
+        ld      hl,NAMEF                ; the program's name, release and engine line
+        call    TWIDTH                  ; at the right end of the title line, in grey
+        inc     de                      ; DE = the width, even
+        res     0,e
+        push    de
+        push    hl
+        ex      de,hl
+        ld      de,C_DGREY * 256 + C_PANEL
+        call    ISJA                    ; the title line's height and y, as in the loop
+        ld      a,11
+        ld      bc,24
+        jr      z,.n
+        ld      a,16
+        ld      bc,20
+.n:     push    bc
+        call    TBOX
+        pop     de                      ; DE = y
+        pop     hl
+        push    de
+        call    TSTR
+        pop     de
+        pop     bc                      ; BC = the width
+        ld      hl,512 - 16
+        or      a
+        sbc     hl,bc
+        ld      b,h
+        ld      c,l
+        call    TSHOW
+        ld      a,4
+        ld      (TINDENT),a
+        ld      a,C_BLACK
+        ld      (TINK),a
+        IFDEF   TMEAS
+        call    WAITCE                  ; the last command done
+        ld      hl,(FRAMES)
+        ld      (TMS+2),hl
+        ENDIF
+.w:     halt                            ; until a key, a button or a trigger
+        call    KSCAN
+        ld      hl,KEYNOW
+        ld      de,KEYPRV
+        ld      b,11
+.k:     ld      a,(hl)                  ; a key that went down since the last frame ...
+        cpl
+        ex      de,hl
+        and     (hl)
+        ex      de,hl
+        jr      nz,.x
+        inc     hl
+        inc     de
+        djnz    .k
+        call    MSREAD
+        and     3                       ; ... or a mouse button ...
+        jr      nz,.x
+        ld      a,1
+        call    JOYRD
+        and     30h                     ; ... or a trigger of port 1
+        jr      z,.w
+.x:     call    KQFLUSH                 ; the key that left the page does nothing else
+        jp      FULLDRW
+HELPY:  DW      0
