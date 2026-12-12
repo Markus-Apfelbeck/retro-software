@@ -135,8 +135,11 @@ both sides, Colossus in its average mode "15 s" (which it ran at 25-27 s a move)
 
 On the Z80, at its own clock, the program is about Colossus's equal when both take the same time, and stronger;
 at the nominal setting Colossus thinks longer. The R800 searches 1.3 plies deeper in the same time and won every
-game. The R800's speed comes from the emulator's model of the turbo R's DRAM timing, which has not yet been checked
-against published turbo R timing; the R800 row is therefore given as measured, not as a final rating.
+game. The R800's speed comes from the emulator's model of the turbo R's DRAM timing. Before any R800 game was
+counted, that model was checked against the published R800 timing (Grauw's Z80/R800 instruction table, column
+"R800 + wait", which draws on openMSX's measurements of the real machine): every instruction case tested matched,
+including MULUB, MULUW and the page-break wait. DRAM refresh, which that table leaves out, is modelled from the real
+machine's measured cost. The row is a measurement in the emulator; real-hardware games are welcome.
 
 ## Build it
 
