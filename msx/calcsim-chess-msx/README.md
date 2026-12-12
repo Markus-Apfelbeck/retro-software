@@ -99,7 +99,7 @@ plays without them. MSX1 is not supported.
   in a cartridge slot and switch on: the program starts at BASIC's first "Ok", so it needs no disk drive. With a
   drive, saving games and the PGN export work as on the disk. A disk that starts something of its own (MSX-DOS, an
   `AUTOEXEC.BAS`) keeps its turn.
-- **The one-file edition** (`../images/calcsim-chess-msx-2026.2-CHESS.BIN`, 73 KB): copy it to any disk (or
+- **The one-file edition** (`../images/calcsim-chess-msx-2026.2/CHESS.BIN`, 73 KB): copy it to any disk (or
   hard disk or SD card under Disk BASIC) **as `CHESS.BIN`**, the name the program reads itself by, and type
   `BLOAD"CHESS.BIN",R` at BASIC's prompt. BLOAD loads the program; the program then reads its engine and data from
   the rest of the same file. It needs Disk BASIC's usual memory (HIMEM at DE67h or above, one or two drives).
@@ -155,7 +155,7 @@ against published turbo R timing; the R800 row is therefore given as measured, n
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
 4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.2.dsk` (its file times
    fixed by `SOURCE_DATE_EPOCH`, the release date), the cartridge `calcsim-chess-msx-2026.2.rom`
-   (`program/tools/mkrom.py`) and `calcsim-chess-msx-2026.2-CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
+   (`program/tools/mkrom.py`) and `calcsim-chess-msx-2026.2/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
    bank layout and CHESS.BIN's member offsets are fixed by the assembly as symbols; the two tools place the files
    from them and refuse any length the program would not read;
 5. checks each image against `../images/SHA256SUMS`.

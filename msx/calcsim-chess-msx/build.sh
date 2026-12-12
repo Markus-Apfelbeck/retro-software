@@ -11,8 +11,11 @@
 # (5) the media:
 #       build/calcsim-chess-msx-2026.2.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
 #       build/calcsim-chess-msx-2026.2.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
-#       build/calcsim-chess-msx-2026.2-CHESS.BIN  the one-file edition (program/tools/mkbin.py; on a disk it must
-#                                                 be called CHESS.BIN, the name it opens itself by)
+#       build/calcsim-chess-msx-2026.2/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries its
+#                                                 own name because the program re-opens itself as CHESS.BIN to read
+#                                                 its data; a release folder keeps the versions apart (12 Dec 2026,
+#                                                 renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download can
+#                                                 be copied to a disk as it is).
 # (6) each image's sha256 against ../images/SHA256SUMS when that file names it.
 #
 # sjasmplus writes its SAVEBIN output even when a later pass reports errors, so every output is deleted unless
@@ -53,12 +56,13 @@ data="build/CHESSENG.BIN build/KPKA.BIN build/KPKD.BIN build/BOOK.BIN"
 python3 program/tools/mkdsk.py "build/$rel.dsk" $p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN $data || exit 1
 python3 program/tools/mkrom.py "build/$rel.rom" $p/cart/ui.sym $p/cart/BANK0.BIN $p/cart/CHESSMSX.BIN \
     $p/cart/CHESSSTR.BIN $p/cart/CHESSSTK.BIN $data || exit 1
-python3 program/tools/mkbin.py "build/$rel-CHESS.BIN" $p/bin/ui.sym $p/bin/CHESSMSX.BIN \
+mkdir -p "build/$rel"
+python3 program/tools/mkbin.py "build/$rel/CHESS.BIN" $p/bin/ui.sym $p/bin/CHESSMSX.BIN \
     $p/bin/CHESSSTR.BIN $p/bin/CHESSSTK.BIN $data || exit 1
 
 sums=../images/SHA256SUMS
 rc=0
-for img in "$rel.dsk" "$rel.rom" "$rel-CHESS.BIN"; do
+for img in "$rel.dsk" "$rel.rom" "$rel/CHESS.BIN"; do
     echo "built: build/$img"
     [ -f "$sums" ] && grep -q " $img\$" "$sums" || continue
     want=$(grep " $img\$" "$sums" | cut -d' ' -f1)
