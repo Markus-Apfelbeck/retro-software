@@ -1,0 +1,17 @@
+#!/bin/sh
+# Builds every program in this repository from its sources and checks every published image byte for byte, one
+# machine after another (each machine's build.sh says what it builds and what it needs). Then the repository's
+# own rules: the ROM folders' placeholders match their manifests, and no ROM image is tracked by git.
+#   sh build.sh                      every machine
+#   sh build.sh msx poly88           only these
+# Tools, by machine (README, "Building"): Node.js 22.18 or newer and Python 3 everywhere; Rust (cargo) for
+# ibm5100, micral-n, datapoint2200 and msx; sjasmplus 1.21.0 and Pillow for msx; ACME 0.97 and VICE's c1541 for
+# c64; a C compiler for next.
+set -eu
+ROOT=$(cd "$(dirname "$0")" && pwd)
+MACHINES=${*:-altair poly88 t100 ibm5100 micral-n datapoint2200 msx c64 next}
+for m in $MACHINES; do
+  [ -f "$ROOT/$m/build.sh" ] || { echo "build.sh: no machine folder $m with a build.sh" >&2; exit 2; }
+  sh "$ROOT/$m/build.sh"
+done
+python3 -I -B "$ROOT/tools/rom-check/rom_check.py" lint "$ROOT"

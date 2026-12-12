@@ -1,0 +1,5 @@
+CHESS2200 and CHESS2200-2026, 2026: MicroChess (Peter Jennings, 1976) on the Datapoint 2200 Version II (16 KiB), each edition on a self-loading cassette.
+translated (MIT, MicroChess derivation; NOTICE): src/ (both editions). CHESS2200 instruction by instruction from CHESS8080 (../../poly88/chess51/chess8080), CHESS2200-2026 from CHESS8080-2026 (../../poly88/chess51/chess8080-2026); December 2026.
+new (MIT): tools/dp2200asm/ (the project's 2200 assembler, written from Datapoint's published documentation, extended here with macros, expressions and assertions), tools/mktap.py, tools/opt/, test/, build.sh, README.md, PORTING.md, OPTIMIZATION.md.
+images: build/CHESS2200.bin, build/CHESS2200.tap, build/CHESS2200-2026.bin, build/CHESS2200-2026.tap, pinned in build/SHA256SUMS; build.sh reproduces them byte for byte.
+imported: 9 Dec 2026 (pull requests #10 and #11).

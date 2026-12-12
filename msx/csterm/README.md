@@ -70,15 +70,15 @@ repository.
 
 ```
 sh msx/csterm/build.sh
-C64_CHARGEN=/path/to/901225-01.bin sh msx/csterm/build.sh     # also the full images, with PETSCII
+C64_CHARGEN=/path/to/901225-01.bin sh msx/csterm/build.sh     # also the full images, with PETSCII (or: the ROM in roms/)
 ```
 
 It builds the assembler and the builder (offline, locked), runs their tests and the assembler's cross-check corpus
 (`asm/xcheck`), builds the images without PETSCII into a temporary folder and compares them with `../images/`, byte
 for byte, checks `../images/SHA256SUMS`, and makes the generated tables again from `msg/` and compares them. With
-`C64_CHARGEN` (the C64 character ROM 901225-01, sha256
-`fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420`) it also builds the full images and checks them
-against `FULL-IMAGES.sha256`.
+the C64 character ROM 901225-01 in `roms/` or named in `C64_CHARGEN` (described in
+[`roms/901225-01.bin.REQUIRED.md`](roms/901225-01.bin.REQUIRED.md); `tools/rom-check` verifies it first) it also
+builds the full images and checks them against `FULL-IMAGES.sha256`.
 
 **By hand:**
 

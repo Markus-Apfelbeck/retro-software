@@ -104,9 +104,10 @@ What the build does, in order:
 
 **The credits screen.** The credits' lettering is drawn with the C64's own mixed-case character set, which is
 not in this repository. So the screen is kept as data, `demo/data/credits.asm`, made once by
-`demo/tools/credits.py`. With the machine's character ROM at hand (901225-01, sha256
-`fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420`), `C64_CHARGEN=<its path> sh
-c64/messiah/build.sh` also makes the screen again and checks it against `demo/data/credits.asm`, byte for byte.
+`demo/tools/credits.py`. With the machine's character ROM at hand (901225-01, described in
+[`roms/901225-01.bin.REQUIRED.md`](roms/901225-01.bin.REQUIRED.md)), put in `roms/` or named in `C64_CHARGEN`,
+`sh c64/messiah/build.sh` verifies it with `tools/rom-check`, makes the screen again and checks it against
+`demo/data/credits.asm`, byte for byte.
 
 **Platform notes.** Linux and macOS (a POSIX `sh`, `cmp`, `sha256sum`; on macOS `shasum -a 256 -c` does the same
 as `sha256sum -c`). The build needs no network. The emulator-side checks of the suite (the run in the project's
