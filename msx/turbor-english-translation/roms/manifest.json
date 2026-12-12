@@ -1,0 +1,63 @@
+{
+  "format": "retro-software-roms/1",
+  "project": "msx/turbor-english-translation",
+  "note": "The patch is made against these exact Japanese firmware images; a patch applied to any other bytes would produce something nobody has tested.",
+  "roms": [
+    {
+      "id": "fs-a1st-firmware",
+      "file": "a1stfirm.rom",
+      "also-known-as": [
+        "FIRMWARE.ROM"
+      ],
+      "size": 4194304,
+      "sha256": "9356be1f78e33383a7f9f8e788293f3fbe788d2ee228d00eaad8825b9e005691",
+      "sha1": "c212b11fda13f83dafed688c54d098e7e47ab225",
+      "machine": "Panasonic FS-A1ST (MSX turbo R, Japan, 1990)",
+      "part": "the 4 MB firmware ROM: MSX BASIC 4.0 (main ROM and sub-ROM), MSX-MUSIC, the disk ROM with the MSX-DOS 2 kernel, kanji BASIC, the opening ROM and Panasonic's built-in software (Japanese)",
+      "role": "the Japanese system ROMs that the English translation's byte patch for the FS-A1ST applies to",
+      "required": true,
+      "env": "FSA1ST_FIRMWARE",
+      "catalogued": [
+        "MAME 0.276: machine `fsa1st`, ROM `a1stfirm.rom` (region `firmware`; MAME marks the dump BAD_DUMP)",
+        "openMSX: the machine definition `Panasonic_FS-A1ST`, the first SHA-1 it lists for the firmware"
+      ],
+      "regions": [
+        {
+          "name": "the main ROM (MSX BASIC 4.0); ID bytes 2Bh and 2Ch both 00h: Japanese character set, year-month-day dates, 60 Hz, JIS keyboard",
+          "offset": "0x050000",
+          "size": 32768,
+          "sha256": "d25ec11a437aec55ccd763ca1bec83884456ed88b2c1ff0c4d67c8a54239576f",
+          "catalogued": "TOSEC (2022-07-10), MSX/TurboR/Firmware: `MSX System v4.0 + MSX BASIC (1990)(Microsoft)(US)(TURBO-R ST)[MSXTR.ROM]`; despite its \"(US)\", the same Japanese bytes"
+        }
+      ]
+    },
+    {
+      "id": "fs-a1gt-firmware",
+      "file": "a1gtfirm.rom",
+      "also-known-as": [
+        "FIRMWARE.ROM"
+      ],
+      "size": 4194304,
+      "sha256": "7eeacb763c39de7185b1ab8bbf9c625f1c5717444e20ea03d3ee2172dfeefe9f",
+      "sha1": "e779c338eb91a7dea3ff75f3fde76b8af22c4a3a",
+      "machine": "Panasonic FS-A1GT (MSX turbo R, Japan, 1991)",
+      "part": "the 4 MB firmware ROM: MSX BASIC 4.1 (main ROM and sub-ROM), MSX-MUSIC, the disk ROM with the MSX-DOS 2 kernel, kanji BASIC, the opening ROM and Panasonic's built-in software (Japanese)",
+      "role": "the Japanese system ROMs that the English translation's byte patch for the FS-A1GT applies to",
+      "required": true,
+      "env": "FSA1GT_FIRMWARE",
+      "catalogued": [
+        "MAME 0.276: machine `fsa1gt`, ROM `a1gtfirm.rom` (region `firmware`; MAME marks the dump BAD_DUMP)",
+        "openMSX: the machine definition `Panasonic_FS-A1GT`, the first SHA-1 it lists for the firmware"
+      ],
+      "regions": [
+        {
+          "name": "the main ROM (MSX BASIC 4.1); ID bytes 2Bh and 2Ch both 00h: Japanese character set, year-month-day dates, 60 Hz, JIS keyboard",
+          "offset": "0x050000",
+          "size": 32768,
+          "sha256": "e101bd0f95ab8b566dae60e699cf88d4e3db1f445a28ca195f34b1bf8c5627e8",
+          "catalogued": "TOSEC (2022-07-10), MSX/TurboR/Firmware: `MSX System v4.1 + MSX BASIC (1990)(Microsoft)(TURBO-R GT)(US)[MSXTR.ROM]`; despite its \"(US)\", the same Japanese bytes"
+        }
+      ]
+    }
+  ]
+}

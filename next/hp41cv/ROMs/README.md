@@ -14,6 +14,12 @@ copyright restrictions.**
 
 ## The files the app looks for
 
+`manifest.json` lists them for the checks, and one placeholder each (`NUT-CV.MOD.REQUIRED.md` and the others)
+gives the size, SHA-256, SHA-1 and archive entry of the copy the test vectors were recorded with. `check.sh`
+verifies the bundle's copies against it with `tools/rom-check`, and a folder of your own given in `HP41_ROMS` as
+well (another good copy is used, with a warning). Git ignores every other file in this folder, so a ROM put here
+cannot be committed.
+
 The app reads ROM images in two formats:
 
 - **MOD files**, the module format of the HP-41 community's archives, for example the module library of hp41.org:

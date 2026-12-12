@@ -1,0 +1,63 @@
+# Every program in this repository rebuilt from its sources, and every published image compared byte for byte,
+# one machine per job (each machine's build.sh says what it builds and what it needs); then the repository's
+# rules: the ROM folders' placeholders match their manifests, and no ROM image is tracked under any name.
+# GitHub's own runners only: this is a public repository.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    name: ROM rules and rom-check's tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: rom-check's tests (stand-in ROMs only)
+        run: python3 -m unittest discover -s tools/rom-check -v
+      - name: placeholders current, no ROM tracked
+        run: python3 -I -B tools/rom-check/rom_check.py lint .
+
+  build:
+    name: ${{ matrix.machine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, c64, next]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Pillow (msx)
+        if: matrix.machine == 'msx'
+        run: python3 -m pip install --disable-pip-version-check 'pillow==11.1.0'
+      - name: sjasmplus 1.21.0 (msx)
+        if: matrix.machine == 'msx'
+        run: |
+          git clone --quiet --depth 1 --recurse-submodules --shallow-submodules --branch v1.21.0 https://github.com/z00m128/sjasmplus.git "$RUNNER_TEMP/sjasmplus"
+          make -C "$RUNNER_TEMP/sjasmplus" -j"$(nproc)" > /dev/null
+          echo "$RUNNER_TEMP/sjasmplus" >> "$GITHUB_PATH"
+      - name: ACME and c1541 (c64)
+        if: matrix.machine == 'c64'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq acme vice > /dev/null
+          acme --version | head -1
+      - name: build and compare
+        run: sh ${{ matrix.machine }}/build.sh

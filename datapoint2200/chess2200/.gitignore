@@ -1,0 +1,3 @@
+# the joined sources and the listings the build writes next to its products; build/SHA256SUMS pins the products
+build/*.asm
+build/*.lst

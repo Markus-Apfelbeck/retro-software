@@ -5,8 +5,9 @@
 # image builder (build/), runs their tests and the assembler's cross-check corpus, then:
 #   - the images without the PETSCII mode (no font from any ROM): CSTERMNP.ROM, CSTMGNP.ROM, compared with
 #     ../images/ and ../images/SHA256SUMS;
-#   - with C64_CHARGEN=<the C64 character ROM 901225-01> also the full images, with PETSCII in the C64's own font
-#     (CSTERM.ROM, CSTERMMG.ROM), compared with FULL-IMAGES.sha256. That ROM is never part of this repository.
+#   - with the C64 character ROM 901225-01 in roms/ (or its path in C64_CHARGEN) also the full images, with PETSCII
+#     in the C64's own font (CSTERM.ROM, CSTERMMG.ROM), compared with FULL-IMAGES.sha256. That ROM is never part of
+#     this repository: roms/901225-01.bin.REQUIRED.md says what it is, and tools/rom-check verifies it first.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -21,8 +22,15 @@ trap 'rm -r "$TMP"' EXIT
 cmp "$TMP/np/CSTERMNP.ROM" "$ROOT/msx/images/CSTERMNP.ROM"
 cmp "$TMP/np/CSTMGNP.ROM" "$ROOT/msx/images/CSTMGNP.ROM"
 (cd "$ROOT/msx/images" && sha256sum -c SHA256SUMS)
-if [ -n "${C64_CHARGEN:-}" ]; then
-  "$BIN/csterm-build" "$TMP/full" "$C64_CHARGEN" > /dev/null
+# the character ROM, if the user supplied one: rom-check prints its path (status 0), says it is absent (3) or wrong (1)
+CHARGEN=${C64_CHARGEN:-}
+if command -v python3 > /dev/null; then
+  rc=0
+  CHARGEN=$(python3 -I -B "$ROOT/tools/rom-check/rom_check.py" path "$HERE/roms" c64-character-rom) || rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || exit 1
+fi
+if [ -n "$CHARGEN" ]; then
+  "$BIN/csterm-build" "$TMP/full" "$CHARGEN" > /dev/null
   (cd "$TMP/full" && sha256sum -c "$HERE/FULL-IMAGES.sha256")
 fi
 # the generated tables (src/*.inc) from their generators in msg/ (Python 3, standard library)

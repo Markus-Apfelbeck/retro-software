@@ -1,0 +1,6 @@
+CalcSim Chess MSX 2026.1 (12 Dec 2026): a chess program for the MSX2, MSX2+ and turbo R in Z80 assembly; the engine Xaver (called "LEO IV+" on the 2026.1 disk), derived from the LEO line of CHESS64-2026 and through it from MicroChess (Peter Jennings, 1976).
+new (MIT, MicroChess derivation): engine/src/, program/src/, engine/tools/, program/tools/ (the Latin font, the half-width katakana and the pieces drawn for this program), build.sh, README.md (December 2026).
+taken (NOTICE): engine/data/book.bin, CHESS64-2026's opening book, its lines from lichess-org/chess-openings (CC0-1.0); engine/src/pst-t4.asm and pst-t11.asm, CHESS64-2026's tuned tables (the project's own); engine/src/pst-t0.asm, Tomasz Michniewski's "Simplified Evaluation Function" values.
+source: the released source of 2026.1; only comments differ from it. build.sh reproduces the released disk, ../images/calcsim-chess-msx-2026.1.dsk, byte for byte (pinned in ../images/SHA256SUMS).
+not here: no ROM and no MSX-DOS file; the kanji come from the machine's own Kanji ROM at run time.
+imported: 12 Dec 2026 (pull request #15).

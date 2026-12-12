@@ -4,3 +4,14 @@ __pycache__/
 *.pyc
 target/
 !/tools/asm80/node_modules/
+
+# ROM images are never committed. A ROM folder holds its manifest, its placeholders and a README; the ROMs the
+# user supplies sit next to them, ignored (README, "ROMs and copyrighted material"; tools/rom-check lints this).
+**/roms/*
+!**/roms/manifest.json
+!**/roms/*.REQUIRED.md
+!**/roms/README.md
+/next/hp41cv/ROMs/*
+!/next/hp41cv/ROMs/manifest.json
+!/next/hp41cv/ROMs/*.REQUIRED.md
+!/next/hp41cv/ROMs/README.md

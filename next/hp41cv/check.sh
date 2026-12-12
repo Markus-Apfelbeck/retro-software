@@ -44,8 +44,17 @@ grep ' HP41CV.app/' "$HERE/GENERATED.sha256" | sed 's/.*  //' | sort | cmp "$TMP
   echo "check.sh: a file in the bundle differs from GENERATED.sha256" >&2; exit 1; }
 echo "bundle: $BUNDLE, every file as in GENERATED.sha256"
 
-# 4. the test vectors (the bundle's ROM images, or the user's own in HP41_ROMS)
+# 4. the test vectors (the bundle's ROM images, or the user's own in HP41_ROMS), on ROM images checked first against
+#    ROMs/manifest.json: the bundle's must be exactly the manifest's; a user's other copy is used with a warning
 ROMS=${HP41_ROMS:-$TMP/bundle/HP41CV.app/Resources/ROMs}
+romcheck() { python3 -I -B "$HERE/../../tools/rom-check/rom_check.py" "$@"; }
+if [ -z "${HP41_ROMS:-}" ]; then
+  romcheck check "$HERE/ROMs" --in "$ROMS" --exact
+elif [ -f "$ROMS/NUT-CV.MOD" ] || [ ! -f "$ROMS/page0.rom" ]; then
+  romcheck check "$HERE/ROMs" --in "$ROMS"
+else
+  echo "roms: $ROMS holds single ROM pages, which the manifest does not list; not checked"
+fi
 "$TMP/hp41test" "$HERE/tests/vectors41.txt" "$ROMS" > "$TMP/transcript.txt" || {
   cat "$TMP/transcript.txt" >&2; echo "check.sh: the test vectors failed" >&2; exit 1; }
 cmp "$TMP/transcript.txt" "$HERE/tests/vectors41.expected.txt" || {

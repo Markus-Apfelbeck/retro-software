@@ -16,7 +16,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "verify": "sh altair/build.sh && sh poly88/build.sh && sh t100/build.sh"
+    "verify": "sh build.sh"
   },
   "engines": {
     "node": ">=22.18"
