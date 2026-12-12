@@ -1,0 +1,46 @@
+rompatch/1
+# The English MSX turbo R: the project's translation of Panasonic's FS-A1ST and FS-A1GT firmware (calcsim #4041).
+#
+# A turbo R was never sold outside Japan, so there has never been an English one; this patch makes one out of the
+# Japanese firmware. It holds no byte of any ROM: it names its bases by size and SHA-256, says which bytes it expects to
+# find before it changes them, and takes the international character set from the visitor's (or the builder's) own
+# Toshiba HX-10 ROM at the moment it is applied. The reasoning behind every line is in TRANSLATION.md.
+#
+# The format, rompatch/1, is a table a person can read and check against a disassembly:
+#   base   <name> <size> <sha256> <description>   a file the patch is applied to or reads from; a name may be declared
+#                                                  more than once (one patch for several images of the same layout)
+#   target <name>                                  the base the result is made from (the others are only read)
+#   set    <offset> <old bytes> -> <new bytes>     replace bytes at a target offset, after checking the old ones
+#   copy   <offset> <base>:<offset> <length>       copy bytes from another base into the target
+#          [was <sha256>]                          ... after checking the SHA-256 of the bytes being replaced
+#   result <base sha256> <result sha256>           the image this patch makes from that base, checked after applying
+# Numbers are hexadecimal; a ';' starts a note that runs to the end of the line.
+
+title  "English translation of the MSX turbo R firmware, Phase A (charset, date format, international font)"
+by     "CalcSim, 12 Dec 2026"
+
+base   firmware 400000 9356be1f78e33383a7f9f8e788293f3fbe788d2ee228d00eaad8825b9e005691 "Panasonic FS-A1ST firmware, 4 MiB (pack msx.rom.fsa1st, a1stfirm.rom)"
+base   firmware 400000 7eeacb763c39de7185b1ab8bbf9c625f1c5717444e20ea03d3ee2172dfeefe9f "Panasonic FS-A1GT firmware, 4 MiB (pack msx.rom.fsa1gt, a1gtfirm.rom)"
+base   intl     8000   bbc474afbf3a0a9f8f3ed7ed59a86fa526c3a21487ffa211636c4082a9e61bd5 "Toshiba HX-10 main ROM, 32 KiB (pack msx.rom.hx10, hx10bios.ic2): the international character set"
+target firmware
+
+# ---- the ID byte -----------------------------------------------------------------------------------------------------
+# The main ROM lies at 050000h in both images and runs at 0000h, so its header byte 002BH is image byte 05002Bh.
+# 002BH: bits 0-3 the character set, 4-6 the date format, 7 the interrupt rate. Japanese 00h becomes 11h:
+#   character set 1, international (backed by the font copied below; without it the byte would be a lie);
+#   date format 1, M-D-Y (read only by the disk ROM and MSX-DOS 2, image 0609A5h and 06D8C4h, into F30EH);
+#   interrupt rate 0, 60 Hz, unchanged (NTSC in the US as in Japan).
+# 002CH, the keyboard, stays 00h, Japanese: the key decoder's tables (main ROM 0DE3H) are JIS and so are the keys.
+set    05002B 00 -> 11       ; ID byte 002BH: international character set, M-D-Y dates, 60 Hz
+
+# ---- the character set -----------------------------------------------------------------------------------------------
+# CGTABL (main ROM 0004H) points to 1BBFH in both images, the one font in the firmware: 256 characters of 8 bytes,
+# the Japanese set (the yen sign at 5CH, the card suits from 80H, half-width kana A1H-DFH). The international set of
+# the same layout lies at the same address in the HX-10's ROM (its own CGTABL is 1BBFH too). Nothing in either image
+# addresses the font but through CGTABL, so replacing the table reaches every reader of it: the BIOS's text screens,
+# the sub-ROM's graphic text and the printer. The kanji font, a ROM of its own, is untouched.
+copy   051BBF intl:1BBF 800 was 3a0ac3ec75d57674c4ab89ab1c137fa28b05dda4182db6a0d85293dfbad95000   ; the font, 2 KiB
+
+# ---- the results, written from rompatch-tool.mts --pin ----------------------------------------------------------------
+result 9356be1f78e33383a7f9f8e788293f3fbe788d2ee228d00eaad8825b9e005691 af8b76e95aabd2687bba68c31985f13431f5766e45e1e8f3ac9dbc6f460d19c9   ; FS-A1ST, English
+result 7eeacb763c39de7185b1ab8bbf9c625f1c5717444e20ea03d3ee2172dfeefe9f 49e49f648fb943569e1cf6de1d4c96939b1f3874e6a8d853f93773af85a3114d   ; FS-A1GT, English
