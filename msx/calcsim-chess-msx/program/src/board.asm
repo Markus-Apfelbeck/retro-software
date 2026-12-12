@@ -50,27 +50,27 @@ SQXY:   ld      b,a
         or      a
         ld      a,b                     ; column
         jr      z,.f1
-        cpl
+        cpl                             ; turned: file 7 - f (CPL on 3 bits)
         and     7
 .f1:    ld      hl,L_BX
         ld      de,L_SQW
         or      a
         jr      z,.f3
-.f2:    add     hl,de
+.f2:    add     hl,de                   ; x = L_BX + column x 40 by addition: at most 7 rounds
         dec     a
         jr      nz,.f2
 .f3:    ld      a,(FLIP)
         or      a
         ld      a,c                     ; row = 7 - rank, or rank when turned
         jr      nz,.f4
-        cpl
+        cpl                             ; unturned: rank 8 at the top, so row = 7 - rank
         and     7
 .f4:    push    hl
         ld      hl,L_BY
         ld      de,L_SQH
         or      a
         jr      z,.f6
-.f5:    add     hl,de
+.f5:    add     hl,de                   ; y = L_BY + row x 20
         dec     a
         jr      nz,.f5
 .f6:    ex      de,hl
@@ -84,7 +84,7 @@ SQ88:   push    bc
         and     7
         ld      c,a
         ld      a,b
-        and     38h
+        and     38h                     ; 0-63 -> 0x88: the rank (bits 3-5) moves to bits 4-6
         add     a,a
         or      c
         pop     bc
@@ -97,7 +97,7 @@ SQ64:   push    bc
         ld      c,a
         ld      a,b
         and     70h
-        rrca
+        rrca                            ; 0x88 -> 0-63: the rank back down one bit
         or      c
         pop     bc
         ret
@@ -112,36 +112,36 @@ DRAWSQ: ld      (DSQ),a
         ld      (DSY),de
         ld      a,b
         add     a,c
-        and     1
+        and     1                       ; a1 (file + rank even) is dark, as on every board
         ld      a,C_DARK
         jr      z,.c1
         ld      a,C_LIGHT
 .c1:    ld      b,a
         call    .flags
-        bit     3,a                     ; MK_SEL
+        bit     3,a                     ; the selected piece's square takes its own colour
         jr      z,.c2
         ld      b,C_SEL
 .c2:    ld      a,b
         ld      (FCOL),a
         ld      bc,L_SQW
         ld      a,L_SQH
-        call    FILLH
+        call    FILLH                   ; one HMMV for the whole 40 x 20 square
         call    .piece
         or      a
         jr      z,.np
         call    PIDX                    ; atlas x into IX
-        ld      iy,L_ATLAS_Y
+        ld      iy,L_ATLAS_Y            ; the piece from the atlas in VRAM page 1, by LMMM with
         ld      hl,(DSX)
         ld      de,(DSY)
         ld      bc,L_SQW
         ld      a,L_SQH
-        call    COPYT
+        call    COPYT                   ; TIMP: colour 0 of the atlas lets the square show through
 .np:    call    .flags
-        bit     0,a
+        bit     0,a                     ; the marks on top, in a fixed order: last move, hint,
         jr      z,.m1
         ld      a,C_LBLUE
         call    BRACK
-.m1:    call    .flags
+.m1:    call    .flags                  ; legal target, cursor, check
         bit     1,a
         jr      z,.m2
         ld      a,C_GREEN
@@ -158,7 +158,7 @@ DRAWSQ: ld      (DSQ),a
 .dot:   ld      a,C_GREEN
         ld      (FCOL),a
         ld      hl,(DSX)
-        ld      de,16
+        ld      de,16                   ; a dot of 8 x 4 pixels in the square's middle
         add     hl,de
         ld      de,(DSY)
         ld      a,e
@@ -168,7 +168,7 @@ DRAWSQ: ld      (DSQ),a
         ld      a,4
         call    FILLH
 .m3:    call    .flags
-        bit     4,a
+        bit     4,a                     ; the cursor frame only when the keyboard cursor is shown
         jr      z,.m4
         ld      a,C_CURSOR
         call    FRAME
@@ -206,10 +206,10 @@ PIDX:   push    hl
         jr      nc,.p1
         inc     h
 .p1:    ld      a,(hl)                  ; 0-5
-        bit     3,e
+        bit     3,e                     ; black pieces: the second row of six in the atlas
         jr      z,.p2
         add     a,6
-.p2:    ld      l,a                     ; x 40
+.p2:    ld      l,a                     ; HL = shape x 40: (x 8) + (x 32)
         ld      h,0
         add     hl,hl
         add     hl,hl
@@ -253,7 +253,7 @@ CORNERS:
 ;   Clobbers: AF, BC, DE, HL, IX.
 FRAME:  ld      (FCOL),a
         ld      ix,FRTAB
-        ld      b,4
+        ld      b,4                     ; four bars: top, bottom, left, right
 .f:     push    bc
         call    RECTIX
         pop     bc
@@ -262,7 +262,7 @@ FRAME:  ld      (FCOL),a
 ; RECTIX: fill the rectangle (dx, dy, w, h) at IX relative to (DSX, DSY); IX += 4
 ;   Clobbers: AF, BC, DE, HL, IX.
 RECTIX: ld      hl,(DSX)
-        ld      e,(ix+0)
+        ld      e,(ix+0)                ; a table entry: x offset, y offset, width, height
         ld      d,0
         add     hl,de
         ld      de,(DSY)
@@ -277,6 +277,7 @@ RECTIX: ld      hl,(DSX)
         inc     ix
         inc     ix
         jp      FILLH
+; the marks as rectangles (x, y, width, height in the square): brackets at the corners, corner blocks, the frame
 BRTAB:  DB      0, 0, 8, 2,   0, 0, 4, 6
         DB      32, 0, 8, 2,  36, 0, 4, 6
         DB      0, 18, 8, 2,  0, 14, 4, 6
@@ -288,12 +289,12 @@ FRTAB:  DB      0, 0, 40, 2,  0, 18, 40, 2,  0, 0, 4, 20,  36, 0, 4, 20
 ; BUILDW: what every square should show, from the engine's board and the interface's state.
 ;   Clobbers: AF, BC, HL.
 ;------------------------------------------------------------------------------
-BUILDW: ld      c,0
+BUILDW: ld      c,0                     ; each square: the piece from the mirror of the engine's
 .s:     ld      a,c
         call    SQ88
         ld      l,a
         ld      h,HIGH E_BRD
-        ld      a,(hl)
+        ld      a,(hl)                  ; board (UBRD, kept by EBSYNC), never from engine RAM
         ld      hl,WANTP
         ld      b,0
         add     hl,bc
@@ -311,7 +312,7 @@ BUILDW: ld      c,0
         ld      a,c
         cp      64
         jr      nz,.s
-        ld      a,(LASTF)
+        ld      a,(LASTF)               ; then the marks, ORed in: a square can carry several
         ld      b,MK_LAST
         call    .mark
         ld      a,(LASTT)
@@ -332,7 +333,7 @@ BUILDW: ld      c,0
         call    .mark
 .nc:    ld      a,(CHKSQ)
         ld      b,MK_CHK
-.mark:  cp      64
+.mark:  cp      64                      ; 0FFh (or any value >= 64): no mark
         ret     nc
         ld      hl,WANTF
         add     a,l
@@ -355,7 +356,7 @@ REFRESH:
         call    REFR0
         jp      GLPUT
 REFR0:  call    BUILDW
-        ld      a,(GLHIDE)              ; a gliding piece's source square: empty
+        ld      a,(GLHIDE)              ; a piece in flight is drawn by the glide, not on its square
         cp      64
         jr      nc,.h
         ld      hl,WANTP
@@ -366,9 +367,9 @@ REFR0:  call    BUILDW
 .h0:    ld      (hl),0
 .h:
         ld      c,0
-.r:     ld      b,0
-        ld      hl,WANTP
-        add     hl,bc
+.r:     ld      b,0                     ; draw only where WANTP/WANTF differ from SHADP/SHADF,
+        ld      hl,WANTP                ; what is on the screen: a move redraws a handful of
+        add     hl,bc                   ; squares, never 64
         ld      a,(hl)
         ld      hl,SHADP
         add     hl,bc
@@ -383,7 +384,7 @@ REFR0:  call    BUILDW
         jr      z,.next
 .draw:  push    bc
         ld      a,c
-        call    DRAWSQ
+        call    DRAWSQ                  ; then remember what is now on the screen
         pop     bc
         ld      b,0
         ld      hl,WANTP
@@ -409,7 +410,7 @@ REFR0:  call    BUILDW
 UNDRAWN:
         ld      hl,SHADP
         ld      b,128                   ; SHADP and SHADF are adjacent
-.u:     ld      (hl),0FFh
+.u:     ld      (hl),0FFh               ; 0FFh matches no piece code and no mark set
         inc     hl
         djnz    .u
         ret

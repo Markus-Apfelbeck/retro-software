@@ -94,8 +94,8 @@ ENGLOAD:
 .done:  ld      de,FCB
         ld      c,10h
         call    BDOS
-        ld      a,1
-        ld      (ENGOK),a
+        ld      a,1                     ; the program may now call the engine; without the file
+        ld      (ENGOK),a               ; the title says so and stops (title.asm)
         ret
 ENGNAM: DB      "CHESSENGBIN"
 
@@ -105,7 +105,7 @@ ENGNAM: DB      "CHESSENGBIN"
 ; the BIOS's interrupt routine is gone. All registers but AF kept.
 ;------------------------------------------------------------------------------
 RAMIN:  push    bc
-        ld      a,(RAM0)
+        ld      a,(RAM0)                ; RAMAD0/RAMAD1, as the disk ROM found them at boot
         ld      c,0
         call    SETSLT
         ld      a,(RAM1)
@@ -114,7 +114,7 @@ RAMIN:  push    bc
         pop     bc
         ret
 ROMIN:  push    bc
-        ld      a,(ROMSLT)
+        ld      a,(ROMSLT)              ; the main ROM's slot for page 0, BASIC's for page 1
         ld      c,0
         call    SETSLT
         ld      a,(ROMSLT)
@@ -170,8 +170,8 @@ SETSLT: push    de
         or      h
         out     (PSLOT),a               ; page 3 -> slot P (no stack from here)
         ld      a,(0FFFFh)
-        cpl
-        and     c
+        cpl                             ; the secondary register reads back inverted (MSX2 TH
+        and     c                       ; ch. 2): CPL, then the page's bit pair replaced
         or      d
         ld      (0FFFFh),a
         ld      d,a                     ; D = new secondary register value
@@ -230,7 +230,7 @@ TAKEOVR:
         ld      hl,ISR0SRC              ; the page-0 interrupt
         ld      de,ISR0
         ld      bc,ISR0END - ISR0
-        ldir
+        ldir                            ; the page-0 part of the interrupt, assembled for 0070h
         ld      a,0C3h                  ; JP ISR0 at 0038h
         ld      (0038h),a
         ld      hl,ISR0
@@ -240,7 +240,7 @@ TAKEOVR:
         call    SEGPRB
         ld      hl,TDUMMY               ; ticks go nowhere until ENGSTART asks ENG_TIMER
         ld      (TIMERP),hl
-        im      1
+        im      1                       ; interrupt mode 1: RST 38h, our JP ISR0
         ei
         ret
 
@@ -258,7 +258,7 @@ TAKEOVR:
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
 SEGPRB: ld      hl,4000h
-        ld      de,SEGSAV
+        ld      de,SEGSAV               ; 16 bytes of page 1 saved, a marker written in their place
         ld      bc,16
         ldir
         ld      hl,SEGSIG
@@ -270,7 +270,7 @@ SEGPRB: ld      hl,4000h
         ld      (P1SEG),a
         ld      b,0
 .l:     ld      a,b
-        out     (0FDh),a
+        out     (0FDh),a                ; segment B into page 1 (port FDh), reads only
         ld      a,(P1SEG)
         inc     a
         jr      nz,.s1
@@ -293,7 +293,7 @@ SEGPRB: ld      hl,4000h
         ld      a,(P1SEG)
         inc     a
         jr      nz,.d
-.n:     inc     b
+.n:     inc     b                       ; at most 256 segments (a 4 MB mapper)
         jr      nz,.l
 .d:     ld      a,(P1SEG)               ; page 1 back (always found: the marker is there)
         out     (0FDh),a
@@ -373,8 +373,8 @@ KQSCAN: push    bc
         push    de
         ld      hl,KQPRV
         ld      b,0
-.r:     in      a,(PPIC)
-        and     0F0h
+.r:     in      a,(PPIC)                ; select row B: PPI port C bits 0-3, the upper bits
+        and     0F0h                    ; (CAPS lamp, click, cassette) kept
         or      b
         out     (PPIC),a
         in      a,(PPIB)                ; 0 = down
@@ -392,7 +392,7 @@ KQSCAN: push    bc
         add     a,a
         add     a,a
         ld      e,a
-.b:     srl     d
+.b:     srl     d                       ; each bit that went down queues its key code
         call    c,KQPUT
         inc     e
         ld      a,d
@@ -401,7 +401,7 @@ KQSCAN: push    bc
 .n:     inc     hl
         inc     b
         ld      a,b
-        cp      11
+        cp      11                      ; rows 0-10: the whole MSX matrix
         jr      nz,.r
         pop     de
         pop     bc
@@ -411,11 +411,11 @@ KQSCAN: push    bc
 KQPUT:  push    hl
         ld      a,(KQW)
         ld      l,a
-        inc     a
+        inc     a                       ; a ring of 16 entries: write index + 1 mod 16
         and     15
         ld      h,a
         ld      a,(KQR)
-        cp      h
+        cp      h                       ; full (it would meet the read index): the key is dropped
         jr      z,.f
         ld      a,h
         ld      (KQW),a
@@ -436,7 +436,7 @@ ISR0END:
 ; MSPOLL, so a short click while the program draws is not lost [MSX2 TH 5.6].
 ; Runs inside ISR0, which keeps AF and HL; the rest it uses is saved here.
 ISRUI:  call    KQSCAN
-        ld      a,15
+        ld      a,15                    ; PSG R#15 bit 6 selects port 1 for R#14
         out     (PSGA),a
         in      a,(PSGR)
         ld      l,a
@@ -445,12 +445,12 @@ ISRUI:  call    KQSCAN
         ld      a,14
         out     (PSGA),a
         in      a,(PSGR)
-        cpl
+        cpl                             ; the buttons read 0 when pressed: bits 4-5 after CPL
         and     30h
         ld      h,a
         ld      a,15
         out     (PSGA),a
-        ld      a,l
+        ld      a,l                     ; R#15 as it was (the joystick code expects it)
         out     (PSGW),a
         ld      a,(MSLAT)
         or      h
@@ -498,14 +498,14 @@ KGET:   push    hl
         ELSE
 KGET:   di
         push    hl
-        ld      a,(KQR)
+        ld      a,(KQR)                 ; read index = write index: the queue is empty (0FFh)
         ld      hl,KQW
         cp      (hl)
         ld      a,0FFh
         jr      z,.x
         ld      a,(KQR)
         ld      l,a
-        inc     a
+        inc     a                       ; the ring's next entry, mod 16
         and     15
         ld      (KQR),a
         ld      h,0
@@ -521,7 +521,7 @@ KGET:   di
 KQFLUSH:
         di
         ld      a,(KQW)
-        ld      (KQR),a
+        ld      (KQR),a                 ; read index := write index: everything typed is dropped
         ei
         ret
 
@@ -532,10 +532,10 @@ KQFLUSH:
 ;------------------------------------------------------------------------------
 CPUSET: ld      b,a
         ld      a,(MSXV)
-        cp      3
+        cp      3                       ; an MSX2 or MSX2+ has no CPU switch
         ret     c
         di
-        call    ROMIN
+        call    ROMIN                   ; CHGCPU is a main-ROM entry: the ROM must be in page 0
         ld      a,b
         or      80h                     ; and the turbo LED
         call    CHGCPU
@@ -560,15 +560,15 @@ KSCAN:  ld      hl,KEYNOW
         ld      de,KLAT
         ld      b,0
 .row:   di
-        in      a,(PPIC)
-        and     0F0h
+        in      a,(PPIC)                ; rows by PPI port C as in KQSCAN; interrupts off so the
+        and     0F0h                    ; interrupt's own scan cannot change the row in between
         or      b
         out     (PPIC),a
         in      a,(PPIB)
         ei
         ex      de,hl                   ; a key seen down since the last scan counts as down
-        and     (hl)
-        ld      (hl),0FFh
+        and     (hl)                    ; a key pressed and released during a long drawing still
+        ld      (hl),0FFh               ; reads as down once (KLATCH noted it)
         ex      de,hl
         ld      (hl),a
         inc     hl
@@ -627,7 +627,7 @@ KBIT:   ld      b,a
         rrca
         rrca
         rrca
-        and     0Fh
+        and     0Fh                     ; the row byte: KEYNOW + code / 8
         ld      hl,KEYNOW
         add     a,l
         ld      l,a
@@ -635,7 +635,7 @@ KBIT:   ld      b,a
         inc     h
 .k1:    ld      a,b
         and     7
-        ld      c,1
+        ld      c,1                     ; C = 1 << (code AND 7): the key's bit
         ret     z
 .k2:    sla     c
         dec     a
@@ -663,8 +663,7 @@ PSGRD:  ld      a,e
         ret
 
 ;------------------------------------------------------------------------------
-; MSREAD: the MSX mouse in port 1 [MSX2 TH 5.6; the exhibit's periph-msx-mouse
-; follows the same protocol]: each change of pin 8 (PSG R#15 bit 4) presents the
+; MSREAD: the MSX mouse in port 1 [MSX2 TH 5.6]: each change of pin 8 (PSG R#15 bit 4) presents the
 ; next nibble on R#14 bits 0-3: X high, X low, Y high, Y low; the offsets are
 ; the negative of the motion. Out: D = -dx, E = -dy, A = buttons (bit 0 left,
 ; bit 1 right; pressed = 1).
@@ -703,7 +702,7 @@ MSREAD: di
         rrca
         rrca
         rrca
-        and     3
+        and     3                       ; R#14 bits 4-5 -> buttons bits 0-1, pressed = 1
         ret
 .nib:   ld      a,c                     ; toggle pin 8 and read the nibble
         xor     10h
@@ -730,7 +729,7 @@ JOYRD:  di
         ld      a,15
         out     (PSGA),a
         in      a,(PSGR)
-        and     0BFh
+        and     0BFh                    ; R#15 bit 6 picks the port R#14 reads: 0 port 1, 1 port 2
         bit     0,b
         jr      z,.j1
         or      40h
@@ -739,7 +738,7 @@ JOYRD:  di
         out     (PSGA),a
         in      a,(PSGR)
         ei
-        cpl
+        cpl                             ; the lines read 0 when active: CPL, six lines
         and     3Fh
         ret
 
@@ -754,7 +753,7 @@ SNDGO:  ; HL = tone period, A = envelope period (high byte)
         ld      a,(SOUND)
         or      a
         ret     z
-        ld      e,4
+        ld      e,4                     ; R#4/R#5: channel C's tone period
         ld      a,l
         call    PSGWR
         inc     e
@@ -763,7 +762,7 @@ SNDGO:  ; HL = tone period, A = envelope period (high byte)
         ld      e,7                     ; mixer: tone C on, the rest off; port A in, B out
         ld      a,10111011b
         call    PSGWR
-        ld      e,12
+        ld      e,12                    ; R#12: the envelope's period (coarse), R#11 fine = 0
         ld      a,b
         call    PSGWR
         ld      e,11
@@ -775,17 +774,17 @@ SNDGO:  ; HL = tone period, A = envelope period (high byte)
         ld      e,13
         xor     a                       ; shape: one decay
         jp      PSGWR
-CLICK:  ld      hl,30
+CLICK:  ld      hl,30                   ; a short high tick: tone 30, a quick decay
         ld      a,3
         jr      SNDGO
 CHKSND: ld      hl,120
         ld      a,20
         jr      SNDGO
 MATESND:
-        ld      hl,400
+        ld      hl,400                  ; a low tone with a long decay for the mate
         ld      a,90
         jr      SNDGO
-BEEP:   ld      hl,900
+BEEP:   ld      hl,900                  ; a low buzz for an illegal move
         ld      a,12
         jr      SNDGO
 

@@ -19,7 +19,7 @@
 ; ISJA: NZ (A = 1) when the language is Japanese (16-row boxes), Z (A = 0) otherwise
 ;   Clobbers: AF.
 ISJA:   ld      a,(LANG)
-        sub     2
+        sub     2                       ; LANG 2 = Japanese; with kanji the boxes are 16 rows
         jr      z,.j
         xor     a
         ret
@@ -32,15 +32,15 @@ ISJA:   ld      a,(LANG)
 ;   Clobbers: all registers (outside code is called).
 ;------------------------------------------------------------------------------
 FULLDRW:
-        ld      a,C_FRAME
+        ld      a,C_FRAME               ; the frame colour under everything below the menu bar,
         ld      (FCOL),a
         ld      hl,0
         ld      de,L_MENUH
         ld      bc,512
         ld      a,212 - L_MENUH
-        call    FILLH
+        call    FILLH                   ; one HMMV: the VDP fills 512 x 196 pixels by itself
         call    MENUBAR
-        call    UNDRAWN
+        call    UNDRAWN                 ; forget the drawn board, so REFRESH draws all 64 squares
         call    LABELS
         call    REFRESH
         ld      a,C_PANEL
@@ -61,11 +61,11 @@ FULLDRW:
 NEXTLNG:
         ld      a,(LANG)
         inc     a
-        cp      3
+        cp      3                       ; three languages in turn (F2)
         jr      c,.n1
         xor     a
 .n1:    ld      (LANG),a
-        jp      FULLDRW
+        jp      FULLDRW                 ; every text changes width: the whole screen again
 
 ;------------------------------------------------------------------------------
 ; MENUBAR: the menu titles in one 512 x 16 box
@@ -77,15 +77,15 @@ MENUBAR:
         ld      d,C_BLACK
         ld      e,C_MENU
         call    TBOX
-        ld      a,8
+        ld      a,8                     ; 8 pixels in from the left
         call    TPAD
         ld      a,S_M_GAME
         ld      de,MENUX                ; each title's left edge, for the menus
 .m:     push    af
         ld      hl,(TX)
         ex      de,hl
-        ld      (hl),e
-        inc     hl
+        ld      (hl),e                  ; MENUX[i] = the pen at title i: MNBAR and MNOPEN use
+        inc     hl                      ; the titles' measured places, in any language
         ld      (hl),d
         inc     hl
         ld      (MBXP),hl
@@ -93,9 +93,9 @@ MENUBAR:
         push    af
         call    TSTRID
         call    ISJA
-        ld      a,14
+        ld      a,14                    ; the gap between titles: 14 pixels in Latin, 8 between
         jr      z,.m1
-        ld      a,8
+        ld      a,8                     ; kanji titles, which are wider per character
 .m1:    call    TPAD
         pop     af
         inc     a
@@ -109,8 +109,8 @@ MENUBAR:
         ld      (hl),d
         ld      bc,0
         ld      de,0
-        call    TSHOW
-        ld      a,C_DGREY
+        call    TSHOW                   ; one HMMC for the whole bar
+        ld      a,C_DGREY               ; a 1-pixel dark-grey rule under the bar
         ld      (FCOL),a
         ld      hl,0
         ld      de,16
@@ -137,8 +137,8 @@ KEYBLK: ld      a,C_YELLOW
         ld      (TINDENT),a
         call    ISJA
         jr      z,.lat
-        ld      hl,512                  ; one kanji row: both strings
-        ld      a,16
+        ld      hl,512                  ; the two key lines side by side on one 16-row line:
+        ld      a,16                    ; kanji are tall, Latin text fits two 10-row lines
         ld      d,C_BLACK
         ld      e,C_YELLOW
         call    TBOX
@@ -182,8 +182,8 @@ DRAWCLKS:
         ld      a,8
 DRAWCLK:
         ld      de,L_WCLKY_V
-        ld      hl,(CLKW)
-        ld      b,S_WHITE
+        ld      hl,(CLKW)               ; White's clock at the panel's foot, Black's at its head,
+        ld      b,S_WHITE               ; each beside its own side of the board
         or      a
         jr      z,.c1
         ld      de,L_PY
@@ -207,7 +207,7 @@ DRAWCLK:
         call    TSTRID
         ld      hl,STRB
         call    TWIDTH
-        ld      hl,L_PW - 4
+        ld      hl,L_PW - 4             ; the time right-aligned 4 pixels from the box's edge
         or      a
         sbc     hl,de
         call    TSETX
@@ -223,8 +223,8 @@ L_WCLKY_V EQU L_P_WCLKY
 ; MINSEC: HL seconds as "m:ss" at DE
 ;   Clobbers: AF, BC, DE, HL, IX, AF'.
 MINSEC: ld      bc,0                    ; BC = minutes
-        ld      a,60
-.m:     push    hl
+        ld      a,60                    ; minutes by subtraction: at most a few hundred rounds,
+.m:     push    hl                      ; outside the search
         ld      e,a
         ld      d,0
         or      a
@@ -263,11 +263,11 @@ DRAWMVS:
         ld      a,(STATSV)
         or      a
         jp      nz,DRAWSTS
-        ld      hl,(GPLY)               ; full moves started = (GPLY + 1) / 2
+        ld      hl,(GPLY)               ; the list scrolls so the last move is on the last of the
         inc     hl
         srl     h
         rr      l
-        ld      de,L_P_MOVEN
+        ld      de,L_P_MOVEN            ; seven lines (L_P_MOVEN)
         or      a
         sbc     hl,de
         jr      nc,.s1
@@ -294,23 +294,23 @@ DRAWMVS:
         ld      hl,(DMM)
         inc     hl
         ld      de,STRB
-        call    DEC16
+        call    DEC16                   ; the move number, 1-based
         ld      a,4
         ld      hl,(DMM)
-        ld      de,9
+        ld      de,9                    ; one- and two-digit numbers start at different x so the
         or      a
         sbc     hl,de
         jr      nc,.n2
-        ld      a,10
+        ld      a,10                    ; dots of the numbers stand in one column
 .n2:    ld      l,a
         ld      h,0
         call    TSETX
         ld      hl,STRB
         call    TSTR
-        ld      hl,30
+        ld      hl,30                   ; White's SAN at x 30, Black's at x 94: two fixed columns
         call    TSETX
         ld      hl,(DMM)
-        add     hl,hl
+        add     hl,hl                   ; ply 2m: White's move of move m + 1
         call    SANPTR
         call    TSTR
         ld      hl,(DMM)
@@ -335,8 +335,8 @@ DRAWMVS:
         add     hl,hl
         add     hl,de
         add     hl,hl
-        add     hl,hl                   ; x 12
-        ld      de,L_P_MOVEY
+        add     hl,hl                   ; line y = 12 x the line + the list's top (11-row boxes
+        ld      de,L_P_MOVEY            ; on a 12-pixel pitch)
         add     hl,de
         ex      de,hl
         ld      bc,L_PX
@@ -372,14 +372,14 @@ DRAWINFO:
         inc     de
         pop     hl
         ld      bc,LEVSEC
-        add     hl,bc
+        add     hl,bc                   ; the level's seconds beside its number
         ld      l,(hl)
         ld      h,0
         call    DEC16
         ld      hl,SSEC
         call    STRCPY
         ld      a,(COMPS)
-        cp      0FFh
+        cp      0FFh                    ; two players: '2P' instead of the computer's side
         jr      nz,.i1
         ld      hl,S2P
         call    STRCPY
@@ -401,13 +401,13 @@ DRAWINFO:
         ld      a,11
         call    TLINE
         ld      hl,SZ80                 ; the CPU line
-        ld      a,(CPUM)
+        ld      a,(CPUM)                ; CPUM 0 Z80, 1/2 R800 (ROM or DRAM mode), 0FFh an MSX2
         cp      1
         jr      c,.i3
         cp      0FFh
         jr      z,.i3
-        ld      hl,SR800
-.i3:    ld      bc,L_PX
+        ld      hl,SR800                ; the clock is named with the CPU, the speed the player
+.i3:    ld      bc,L_PX                 ; chose with F10
         ld      de,L_P_INFOY + L_LINEH
         ld      ix,L_PW
         ld      a,11
@@ -449,7 +449,7 @@ DRAWSTAT:
         res     0,l
         ld      (THX),hl
         jr      .x
-.n:     cp      S_SAVING                ; the disk messages stand alone
+.n:     cp      S_SAVING                ; the disk messages and the hint and illegal-move lines
         jr      c,.n1
         cp      S_SCSAVED + 1
         jr      c,.x
@@ -457,7 +457,7 @@ DRAWSTAT:
         jr      z,.x
         cp      S_ILLEGAL
         jr      z,.x
-        ld      a,(THDEP)
+        ld      a,(THDEP)               ; THDEP = 0: no depth to show (a book move, a new game)
         or      a
         jr      z,.x
         call    ISJA                    ; (no room beside the Japanese status words)
@@ -494,10 +494,10 @@ HELP:
         ENDIF
         ld      a,C_PANEL
         ld      (FCOL),a
-        ld      hl,0
+        ld      hl,0                    ; the help page covers board and panel; the menu bar and
         ld      de,L_MENUH + 1
         ld      bc,512
-        ld      a,L_KEYY - L_MENUH - 1
+        ld      a,L_KEYY - L_MENUH - 1  ; the key block stay
         call    FILLH
         ld      a,C_PANEL
         ld      (TPAP),a
@@ -509,12 +509,12 @@ HELP:
         ld      hl,20
 .y0:    ld      (HELPY),hl
         ld      a,S_H0
-.l:     push    af
+.l:     push    af                      ; S_H0 (the title line) in the frame colour, S_H9 (the
         ld      b,C_FRAME
         cp      S_H0
         jr      z,.c
         ld      b,C_BLACK
-        cp      S_H9
+        cp      S_H9                    ; mouse line) in grey, the rest black
         jr      nz,.c
         ld      b,C_DGREY
 .c:     ld      a,b
@@ -533,7 +533,7 @@ HELP:
         ld      hl,(HELPY)
         call    ISJA
         ld      de,16
-.s:     add     hl,de
+.s:     add     hl,de                   ; 11 or 16 rows on a 16-pixel pitch
         ld      (HELPY),hl
         pop     af
         inc     a
@@ -581,7 +581,7 @@ HELP:
         ld      hl,KEYNOW
         ld      de,KEYPRV
         ld      b,11
-.k:     ld      a,(hl)
+.k:     ld      a,(hl)                  ; a key that went down since the last frame ...
         cpl
         ex      de,hl
         and     (hl)
@@ -591,11 +591,11 @@ HELP:
         inc     de
         djnz    .k
         call    MSREAD
-        and     3
+        and     3                       ; ... or a mouse button ...
         jr      nz,.x
         ld      a,1
         call    JOYRD
-        and     30h
+        and     30h                     ; ... or a trigger of port 1
         jr      z,.w
 .x:     call    KQFLUSH                 ; the key that left the page does nothing else
         jp      FULLDRW

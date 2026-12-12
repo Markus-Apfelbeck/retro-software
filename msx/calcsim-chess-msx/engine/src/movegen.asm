@@ -129,7 +129,7 @@ ATEND:  ld      de,(MVHI)
 ;   Cycles:   535 T-states per node on the Z80, 170 cycles on the R800.
 ;------------------------------------------------------------------------------
 CHKME:  ld      a,(STM)
-        add     a,a
+        add     a,a                     ; slot 0 or 16: the king, MicroChess's convention
         ld      l,a
         ld      h,PLISTH
         ld      c,(hl)                  ; own king's square
@@ -146,7 +146,7 @@ ATTOPP: ld      c,a
 ATTKD:  ld      c,a                     ; C = the square
         ld      h,BRDH
         ld      a,(ATBY)
-        or      1
+        or      1                       ; the attacking pawn's code: colour + type 1
         ld      b,a                     ; B = attacking pawn
         and     8
         ld      a,c
@@ -155,13 +155,13 @@ ATTKD:  ld      c,a                     ; C = the square
         jr      .pawn
 .white: sub     11h
 .pawn:  ld      l,a
-        and     88h
+        and     88h                     ; the 0x88 test: an off-board square has bit 3 or 7 set
         jr      nz,.p2
         ld      a,(hl)
         cp      b
         jp      z,AKYES
 .p2:    ld      a,l
-        add     a,2
+        add     a,2                     ; the other capture square: two files to the right
         ld      l,a
         and     88h
         jr      nz,.knight
@@ -249,8 +249,8 @@ RAYO:   ld      l,c
         ld      a,(hl)
         or      a
         jr      z,.walk
-        and     0Eh
-        cp      b
+        and     0Eh                     ; AND 0Eh merges rook (6) and queen (7) of the colour,
+        cp      b                       ; so one compare finds either on a rank or file
         jr      z,AKYES
 .no:    xor     a
         ret
@@ -263,7 +263,7 @@ RAYD:   ld      l,c
         ld      a,(hl)
         or      a
         jr      z,.walk
-        and     0Dh
+        and     0Dh                     ; AND 0Dh merges bishop (5) and queen (7) the same way
         cp      b
         jr      z,AKYES
 .no:    xor     a
@@ -504,8 +504,8 @@ GEN:    ld      a,(STM)
         inc     l
         ld      h,(hl)
         ld      l,a
-        ld      de,.back
-        push    de
+        ld      de,.back                ; the handlers end in RET: a pushed return address turns
+        push    de                      ; the computed JP (HL) into a call
         jp      (hl)
 .back:  pop     bc
 .next:  inc     c
@@ -549,7 +549,7 @@ GENONE: ld      h,PLISTH
         jp      (hl)                    ; (the handler returns to the caller)
         ENDIF
 
-GBIS:   ld      de,DIRS+4
+GBIS:   ld      de,DIRS+4               ; the diagonals are DIRS' second half
         ld      c,4
         jr      SLIDE
 GROOK:  ld      de,DIRS
@@ -563,7 +563,7 @@ SLIDE:  ld      h,BRDH
         jr      nz,SLIDEC
 .dir:   ld      a,(GFROM)
         ld      b,a
-.ray:   ld      a,(de)
+.ray:   ld      a,(de)                  ; walk the ray: one add, the 0x88 test, the look-up
         add     a,b
         ld      b,a
         and     88h
@@ -576,8 +576,8 @@ SLIDE:  ld      h,BRDH
         jr      .ray
 .hit:   ld      l,a
         ld      a,(GCODE)
-        xor     l
-        and     8
+        xor     l                       ; a piece of the other colour (bit 3 differs): a capture;
+        and     8                       ; own pieces stop the ray without a move
         call    nz,ADD0
 .end:   inc     de
         dec     c
@@ -665,16 +665,16 @@ STEPC:  ld      a,(GFROM)
 ; king not in check and not crossing an attacked square (FIDE Laws of Chess,
 ; article 3.8.2).
 GCAST:  ld      a,(CAPONL)
-        or      a
+        or      a                       ; castling is never a capture: not in captures-only lists
         ret     nz
         ld      a,(STM)
         or      a
         ld      a,(CASTL)
         ld      b,0
         jr      z,.side
+        rrca                            ; Black's rights are bits 2-3 of CASTL
         rrca
-        rrca
-        ld      b,70h
+        ld      b,70h                   ; the back rank's base square: a1 (00h) or a8 (70h)
 .side:  and     3
         ret     z
         ld      (GCRT),a
@@ -700,13 +700,13 @@ GCAST:  ld      a,(CAPONL)
         cp      (hl)
         jr      nz,.long
         ld      a,(GCBS)
-        add     a,5
+        add     a,5                     ; f1/f8 must not be attacked (the king crosses it); g1/g8
         call    ATTOPP
-        jr      nz,.long
+        jr      nz,.long                ; is tested after the move by ILLEG, like any king move
         ld      a,(GCBS)
         add     a,6
         ld      b,a
-        ld      a,40h
+        ld      a,40h                   ; flag 40h: castling
         call    ADDMV
 .long:  ld      a,(GCRT)
         and     2
@@ -728,7 +728,7 @@ GCAST:  ld      a,(CAPONL)
         cp      (hl)
         ret     nz
         ld      a,(GCBS)
-        add     a,3
+        add     a,3                     ; d1/d8 crossed: not attacked; c1/c8 is ILLEG's, b1/b8 may be
         call    ATTOPP
         ret     nz
         ld      a,(GCBS)
@@ -740,7 +740,7 @@ GCAST:  ld      a,(CAPONL)
 ; GPAWN - pawn moves: captures (left, right), the push, the double step; promotions to Q, R, B, N
 GPAWN:  ld      a,(STM)
         or      a
-        ld      c,10h
+        ld      c,10h                   ; C = the pawn's forward step: +16 white, -16 black
         jr      z,.fwd
         ld      c,0F0h
 .fwd:   ld      a,(CAPONL)              ; captures only: a push matters only
@@ -759,7 +759,7 @@ GPAWN:  ld      a,(STM)
         jr      nz,GPCAPS
 .all:   ld      a,(GFROM)
         add     a,c
-        dec     a
+        dec     a                       ; the two capture squares: forward and one file aside
         call    GPCAP
         ld      a,(GFROM)
         add     a,c
@@ -773,7 +773,7 @@ GPAWN:  ld      a,(STM)
         ld      a,(hl)
         or      a
         ret     nz
-        call    PROMRK
+        call    PROMRK                  ; a push onto the last rank: the promotions
         jr      z,GPPRO
         ld      a,(CAPONL)
         or      a
@@ -781,7 +781,7 @@ GPAWN:  ld      a,(STM)
         call    ADDQ
         ld      a,(STM)
         or      a
-        ld      e,10h
+        ld      e,10h                   ; the start rank: rank 2 (10h) or rank 7 (60h)
         jr      z,.home
         ld      e,60h
 .home:  ld      a,(GFROM)
@@ -795,7 +795,7 @@ GPAWN:  ld      a,(STM)
         ld      a,(hl)
         or      a
         ret     nz
-        ld      a,20h
+        ld      a,20h                   ; flag 20h: a double step (MAKE sets the e.p. square)
         jp      ADDMV
 ; GPCAPS - the two captures only (captures-only generation, a pawn below its
 ; 7th rank: its push could only have been a queening there)
@@ -813,11 +813,11 @@ GPCAP:  ld      b,a
         ld      l,b
         ld      a,(hl)
         or      a
-        jr      z,.ep
+        jr      z,.ep                   ; an empty diagonal square: only an e.p. capture
         ld      l,a
         ld      a,(GCODE)
         xor     l
-        and     8
+        and     8                       ; own piece: no capture
         ret     z
         call    PROMRK
         jr      z,GPPRO
@@ -825,12 +825,12 @@ GPCAP:  ld      b,a
 .ep:    ld      a,(EPSQ)
         cp      b
         ret     nz
-        ld      a,80h
+        ld      a,80h                   ; flag 80h: en passant
         jp      ADDMV
-GPPRO:  ld      a,7
+GPPRO:  ld      a,7                     ; queen first: a promotion's best guess searched first
         call    ADDMV
         ld      a,(CAPONL)
-        or      a
+        or      a                       ; captures-only lists keep the queening alone
         ret     nz
         ld      a,6
         call    ADDMV
@@ -843,10 +843,10 @@ PROMRK: ld      a,(STM)
         or      a
         ld      a,b
         jr      nz,.black
-        and     0F0h
+        and     0F0h                    ; rank 8 (70h) for White
         cp      70h
         ret
-.black: and     0F0h
+.black: and     0F0h                    ; rank 1 (00h) for Black: Z when the rank bits are 0
         ret
 
 ;------------------------------------------------------------------------------
@@ -871,7 +871,7 @@ ADDQ:   ld      hl,(MVPUT)
         ld      (hl),0
         inc     hl
         push    hl
-        ld      hl,KIL1
+        ld      hl,KIL1                 ; killer 1 matches from and to: order score 38h
         cp      (hl)
         jr      nz,.k2
         inc     hl
@@ -973,8 +973,8 @@ ADDMV:
         or      a
         jr      z,.quiet
         add     a,a
-        add     a,a
-        add     a,a
+        add     a,a                     ; MVV-LVA: 40h + 8 x victim - attacker type, so every
+        add     a,a                     ; capture outranks the killers and quiet moves
         add     a,40h
         ld      e,a
         ld      a,(GCODE)

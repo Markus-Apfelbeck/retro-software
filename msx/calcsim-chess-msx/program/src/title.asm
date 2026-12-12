@@ -24,13 +24,13 @@ TITLE:  call    TDRAW
 TITLEW: ld      a,0A5h                  ; TITLEW: the title already drawn (main.asm)
         ld      (TREADY),a              ; (the test scripts wait for it: a mark, not 1, since
                                         ; the byte may read 1 before BLOAD has put it there)
-        ld      hl,(JIFFY)
-        ld      (TT0),hl
+        ld      hl,(JIFFY)              ; the BIOS's frame counter: the title runs under the BIOS's
+        ld      (TT0),hl                ; interrupt, so the disk ROM can stop its motor
 .w:     halt
         call    KSCAN
         ld      a,K_1
         ld      b,0
-        call    .lang
+        call    .lang                   ; keys 1, 2, 3 redraw the title in that language at once
         ld      a,K_2
         ld      b,1
         call    .lang
@@ -53,7 +53,7 @@ TITLEW: ld      a,0A5h                  ; TITLEW: the title already drawn (main.
         call    .key
         jr      z,.w
         ld      a,1
-        ld      (TGO),a
+        ld      (TGO),a                 ; TGO: an early key is remembered and honoured at 3 s
         jr      .w
 .late:  ld      a,(TGO)
         or      a
@@ -77,10 +77,10 @@ TITLEW: ld      a,0A5h                  ; TITLEW: the title already drawn (main.
 .done:  ld      a,(ENGOK)
         or      a
         ret     nz
-        ld      a,S_NOENG               ; no engine file: the notice, and stop
+        ld      a,S_NOENG               ; without CHESSENG.BIN there is nothing to play against:
         ld      de,194
         call    TLINEC
-        di
+        di                              ; say so and stop rather than show a board that never moves
         halt
 .lang:  push    bc                      ; key A chooses language B
         call    KNEW
@@ -103,10 +103,10 @@ TDRAW:  ld      a,C_FRAME
         ld      a,212
         call    FILLH
         call    ISJA
-        ld      a,13
+        ld      a,13                    ; the line pitch: 13 pixels for 11-row Latin text,
         ld      e,40
         jr      z,.j
-        ld      a,15
+        ld      a,15                    ; 15 for 16-row kanji, which start higher to fit
         ld      e,34
 .j:     ld      (TSTEP),a
         ld      a,e
@@ -114,12 +114,12 @@ TDRAW:  ld      a,C_FRAME
         ld      a,C_YELLOW
         ld      (TINK),a
         ld      a,S_TITLE
-        ld      de,6
+        ld      de,6                    ; y 6: the program's name and release
         call    TLINEC
         ld      a,C_LIGHT
         ld      (TINK),a
         ld      a,S_EDITION
-        ld      de,20
+        ld      de,20                   ; y 20: the edition line
         call    TLINEC
         ld      a,(TSTART)
         ld      e,a
@@ -180,13 +180,13 @@ TLANG:
         ld      a,S_LANGQ
         call    GETSTR
         call    TWIDTH
-        ex      (sp),hl                 ; the line's width: the text + the word
+        ex      (sp),hl                 ; swap: HL = the word's width, (SP) = the text pointer
         add     hl,de
         ex      de,hl
         ld      hl,512
         or      a
         sbc     hl,de
-        srl     h
+        srl     h                       ; x = (512 - width) / 2: centred
         rr      l
         call    TSETX
         pop     hl
@@ -210,8 +210,8 @@ TBAR:   DW      0
 NIHONGO:
         DB      1Fh, HIGH6_NI, LOW6_NI, 1Fh, HIGH6_HON, LOW6_HON, 1Fh, HIGH6_GO, LOW6_GO, 0
 JAPKANA: DB     0C6h, 0CEh, 0DDh, 0BAh, 0DEh, 0      ; ﾆﾎﾝｺﾞ (kana.py codes)
-KJ_NI   EQU 1024 + (46h - 30h) * 96 + (7Ch - 20h)
-KJ_HON  EQU 1024 + (4Bh - 30h) * 96 + (5Ch - 20h)
+KJ_NI   EQU 1024 + (46h - 30h) * 96 + (7Ch - 20h) ; the character numbers measured on the turbo R's Kanji
+KJ_HON  EQU 1024 + (4Bh - 30h) * 96 + (5Ch - 20h) ; ROMs: 1024 + (row - 30h) x 96 + (cell - 20h)
 KJ_GO   EQU 1024 + (38h - 30h) * 96 + (6Ch - 20h)
 HIGH6_NI  EQU KJ_NI >> 6
 LOW6_NI   EQU KJ_NI & 63
@@ -258,12 +258,12 @@ BARRIER:
         ld      hl,(TBAR)
         ld      (BARY),hl
         ld      b,6                     ; six stripes, 8 pixels each, alternating
-        ld      hl,440
+        ld      hl,440                  ; x 440: right of the motto, within the 512 pixels
 .s:     push    bc
         push    hl
         ld      a,b
         and     1
-        ld      a,C_YELLOW
+        ld      a,C_YELLOW              ; yellow and black in turn, by the stripe's parity
         jr      z,.s1
         ld      a,C_BLACK
 .s1:    ld      (FCOL),a

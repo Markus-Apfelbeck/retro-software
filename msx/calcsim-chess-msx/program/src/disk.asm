@@ -57,12 +57,12 @@ DSKCALL:
         di
         call    ROMIN
         ld      hl,(DKVERR)
-        ld      (DKO1),hl
+        ld      (DKO1),hl               ; the disk ROM's three exits saved ...
         ld      hl,(DKVCTC)
         ld      (DKO2),hl
         ld      hl,(DKVABT)
         ld      (DKO3),hl
-        ld      hl,DKEP
+        ld      hl,DKEP                 ; ... and pointed at this program for one BDOS call
         ld      (DKVERR),hl
         ld      hl,DSKABT
         ld      (DKVCTC),hl
@@ -73,7 +73,7 @@ DSKCALL:
         ld      bc,(DKBC)
         ld      de,(DKDE)
         ld      hl,(DKHL)
-        ld      (DKSP),sp
+        ld      (DKSP),sp               ; the stack to come back to if the disk ROM aborts
         call    BDOS
 DKRET:  di
         ld      (DKHL),hl               ; the function's HL (records read)
@@ -103,7 +103,7 @@ DKSTN:  DB      0
         ENDIF
 ; DSKABT: the disk ROM's abort (and CTRL+STOP) exit
 ;   Clobbers: AF, B, HL, SP.
-DSKABT: ld      sp,(DKSP)
+DSKABT: ld      sp,(DKSP)               ; abort: back to DSKCALL's stack, the call failed
         ld      a,0FFh
         jr      DKRET
 ; DSKERR: the disk ROM's error handler (A = drive, C = error): note it, abort
@@ -112,7 +112,7 @@ DSKERR: ld      a,c
         ld      (DKCODE),a
         ld      a,1
         ld      (DKHIT),a
-        ld      c,2
+        ld      c,2                     ; C = 2: abort, never retry and never the BASIC error
         ret
 DKEP:   DW      DSKERR
 
@@ -121,10 +121,10 @@ DKEP:   DW      DSKERR
 ; into pages 0 and 1 and the program's interrupt again.
 ;   Clobbers: AF, B.
 DSKDONE:
-        call    ROMIN
+        call    ROMIN                   ; the ROMs and the BIOS's interrupt for about 3 s (150
         ei
-        ld      b,150
-.w:     halt
+        ld      b,150                   ; frames): the disk ROM stops the motor on its frame
+.w:     halt                            ; hook; without it the drive would run on
         djnz    .w
         di
         call    RAMIN
@@ -144,12 +144,12 @@ DKKINDA:
         ld      a,DK_FULL               ; a logical failure of create/write: full
         ret
 .phys:  ld      a,(DKCODE)
-        and     0Eh
+        and     0Eh                     ; error bits 3-1: 000 write protected
         ld      a,DK_WP
         ret     z
         ld      a,(DKCODE)
         and     0Eh
-        cp      02h
+        cp      02h                     ; 001 not ready: no disk
         ld      a,DK_NONE
         ret     z
         ld      a,DK_OTHER
@@ -174,7 +174,7 @@ DKNAME: push    hl
 ; DKRND: record size 1, random record 0, the DTA = DE
 ;   Clobbers: all registers (outside code is called).
 DKRND:  ld      hl,1
-        ld      (FCB+14),hl
+        ld      (FCB+14),hl             ; record size 1: counts and positions are bytes
         dec     hl
         ld      (FCB+33),hl
         ld      (FCB+35),hl
@@ -200,7 +200,7 @@ DKCREAT:
         push    de
         call    DKNAME
         ld      de,FCB
-        ld      c,16h
+        ld      c,16h                   ; 16h: create (an old file of the name is emptied)
         call    DSKCALL
         call    DKKINDA
         pop     de
@@ -223,7 +223,7 @@ DKROOM:
         xor     a
         ret
         ENDIF
-        ld      hl,511
+        ld      hl,511                  ; sectors = (bytes + 511) / 512
         add     hl,bc
         ld      a,h                     ; the sectors needed (B = HL / 512)
         srl     a
@@ -238,7 +238,7 @@ DKROOM:
         jp      DKKINDA
 .r:     ld      hl,0                    ; HL = free clusters x sectors per cluster
         ld      de,(DKHL)
-.m:     add     hl,de
+.m:     add     hl,de                   ; free sectors by addition: A sectors a cluster, small
         djnz    .m
         ld      a,(DKNEED)
         ld      e,a
@@ -256,7 +256,7 @@ DKNEED: DB      0
 ;   Clobbers: all registers (outside code is called).
 DKWRITE:
         ld      de,FCB
-        ld      c,26h
+        ld      c,26h                   ; 26h: random block write, HL bytes at the DTA
         call    DSKCALL
         jp      DKKINDA
 ; DKFIN: close the written file; A = the first write failure (DK_*) in: then the
@@ -332,22 +332,22 @@ PGNWRT: ld      (PGNSC),a
 ; PGNPRE: the side to move, copied while RAM is in
 ; pages 0 and 1 (the disk calls put the ROMs there)
 ;   Clobbers: A.
-PGNPRE: ld      a,(E_STM)
-        ld      (PGNSTM),a
+PGNPRE: ld      a,(E_STM)               ; the side to move is kept before the move, for the
+        ld      (PGNSTM),a              ; game's result line
         ret
 PGNNAM: DB      "CHESS   PGN"
 
 ; PGNFL: write the buffer (PGNBUF .. PGNP) with a random block write; the
 ; first failure is kept in PGNERR (later writes are skipped)
-PGNFL:  ld      hl,(PGNP)
-        ld      de,PGNBUF
+PGNFL:  ld      hl,(PGNP)               ; the PGN text is written in buffer-sized blocks: the
+        ld      de,PGNBUF               ; whole game never has to fit in RAM at once
         or      a
         sbc     hl,de
         ret     z
         ld      (PGNP),de
         ld      a,(PGNERR)
-        or      a
-        ret     nz
+        or      a                       ; after a write error nothing more is written; DKFIN
+        ret     nz                      ; then deletes the half-written file
         call    DKWRITE
         ld      (PGNERR),a
         ret
@@ -391,9 +391,9 @@ PGNTOK: ld      a,(PGNCOL)
         or      a
         jr      z,.p
         add     a,b
-        cp      79
-        jr      c,.sp
-        call    PGNNL
+        cp      79                      ; PGN's export format keeps lines below 80 characters
+        jr      c,.sp                   ; (PGN standard, 8.2.1): a token that would pass column
+        call    PGNNL                   ; 79 starts a new line
         jr      .p
 .sp:    ld      a,' '
         call    PGNCH
@@ -469,8 +469,8 @@ PGNTEXT:
 .c:     ld      a,(hl)
         or      a
         jr      z,.c2
-        cp      80h
-        jr      c,.c1
+        cp      80h                     ; a figurine (80h-85h) becomes its English letter: PGN
+        jr      c,.c1                   ; uses K Q R B N, whatever the screen's language
         push    hl
         sub     80h
         ld      l,a
@@ -569,12 +569,12 @@ RTCDATE:
         ld      a,13                    ; MODE: block 0, the timer and alarm bits kept
         out     (0B4h),a
         in      a,(0B5h)
-        and     0Ch
+        and     0Ch                     ; keep the timer and alarm enables, select block 0
         out     (0B5h),a
         ld      a,11
         call    RTCBCD                  ; the year - 1980
-        jr      c,.unk
-        ld      l,a
+        jr      c,.unk                  ; CY: the chip answers no digits (no clock chip, or
+        ld      l,a                     ; an unset one): the PGN date becomes ????.??.??
         ld      h,0
         ld      de,1980
         add     hl,de
@@ -603,7 +603,7 @@ RTCDATE:
         pop     de
         ret     c
         or      a
-        scf
+        scf                             ; 0 is no month or day: unknown
         ret     z
         cp      b
         ccf
@@ -614,15 +614,15 @@ RTCDATE:
 ; RTCBCD: A = 10 x register A+1 + register A (0-99); CY = a digit above 9
 ;   Clobbers: AF, DE.
 RTCBCD: ld      e,a
-        inc     a
+        inc     a                       ; the tens digit sits in the next register (E + 1)
         out     (0B4h),a
         in      a,(0B5h)
         and     0Fh
-        cp      10
+        cp      10                      ; a nibble above 9 is not BCD: CY
         ccf
         ret     c
         ld      d,a
-        add     a,a
+        add     a,a                     ; tens x 10: (x 4 + x) x 2
         add     a,a
         add     a,d
         add     a,a

@@ -22,7 +22,7 @@ GLIDE:  ld      (GLPC),a
         ld      (GLTO),a
         ld      a,b
         ld      (GLHIDE),a              ; the source square drawn empty
-        call    REFRESH
+        call    REFRESH                 ; the source drawn empty before the flight starts
         ld      a,(GLHIDE)
         call    SQXY                    ; HL = x, DE = y
         ld      (GLX0),hl
@@ -40,8 +40,8 @@ GLIDE:  ld      (GLPC),a
         ld      de,(GLY0)
         call    GLSTEP
         ld      (GLDY),hl
-        ld      hl,(GLX0)               ; the positions, x 64
-        call    X64
+        ld      hl,(GLX0)               ; fixed point, 6 fraction bits: 512 x 64 still fits 16
+        call    X64                     ; bits, and the steps stay smooth for any distance
         ld      (GLAX),hl
         ld      hl,(GLY0)
         call    X64
@@ -53,7 +53,7 @@ GLIDE:  ld      (GLPC),a
         call    GLSAVE
         ld      b,GLN
 .f:     push    bc
-        halt
+        halt                            ; one step a frame: the glide's speed follows the frame
         ld      hl,(GLAX)               ; the next place
         ld      de,(GLDX)
         add     hl,de
@@ -113,8 +113,8 @@ GLPUT:  call    GLSAVE
 ;------------------------------------------------------------------------------
 DRAG:   push    af
         push    bc
-        cp      EV_MOVED + 1
-        jp      nc,.end
+        cp      EV_MOVED + 1            ; only frames with nothing else to do may drag; any
+        jp      nc,.end                 ; other event (a drop, a key) ends the drag first
         cp      EV_NONE + 1
         jr      c,.go
         cp      EV_MOVED
@@ -159,7 +159,7 @@ DRAG:   push    af
 .m1:    call    GLREST
 .put:   ld      hl,(MSX)
         ld      (DRMX),hl
-        ld      de,L_SQW / 2
+        ld      de,L_SQW / 2            ; the piece centred on the pointer's tip, kept on screen
         ld      bc,512 - L_SQW
         call    .clamp
         res     0,l                     ; even x (HMMM moves bytes)
@@ -226,7 +226,7 @@ GLCOPY: ld      bc,L_SQW
 
 ; GLSTEP: HL = (HL - DE) x 64 / GLN, signed
 ;   Clobbers: AF, BC, DE, HL.
-GLSTEP: or      a
+GLSTEP: or      a                       ; the sign apart: the division below is unsigned
         sbc     hl,de
         push    af                      ; the sign
         jr      nc,.p
@@ -235,7 +235,7 @@ GLSTEP: or      a
         or      a
         sbc     hl,de
 .p:     call    X64
-        ld      bc,GLN                  ; HL / GLN (unsigned, by subtraction)
+        ld      bc,GLN                  ; HL / GLN by subtraction: at most 2,731 rounds, once a glide
         ld      de,0
 .d:     or      a
         sbc     hl,bc

@@ -27,24 +27,24 @@ STCLR:  ld      hl,STN
 ;   Clobbers: AF, B, DE, HL.
 STACC:  ld      a,(RESB+R_KIND)
         cp      1
-        ret     z                       ; a book move
+        ret     z                       ; a book move is no search: it would lower the averages
         ld      hl,(STN)
         inc     hl
         ld      (STN),hl
         ld      a,(RESB+R_DEPTH)
         ld      e,a
         ld      d,0
-        ld      hl,(STDEP)
+        ld      hl,(STDEP)              ; depth sum; the average is STDEP / STN
         add     hl,de
         ld      (STDEP),hl
         ld      hl,NODESL
         ld      de,STNOD
-        call    ADD32
+        call    ADD32                   ; nodes, 32 bits
         ld      hl,(TICKSL)
         ld      de,(STTIK)
         add     hl,de
         ld      (STTIK),hl
-        jr      nc,.t
+        jr      nc,.t                   ; ticks, 32 bits (a long game at 60 s a move passes 65,535)
         ld      hl,(STTIK+2)
         inc     hl
         ld      (STTIK+2),hl
@@ -52,7 +52,7 @@ STACC:  ld      a,(RESB+R_KIND)
         ld      de,(STLONG)
         or      a
         sbc     hl,de
-        ret     c
+        ret     c                       ; the longest single decision, in ticks
         add     hl,de
         ld      (STLONG),hl
         ret
@@ -60,7 +60,7 @@ STACC:  ld      a,(RESB+R_KIND)
 ; ADD32: the 4-byte number at DE += the one at HL
 ;   Clobbers: AF, B, DE, HL.
 ADD32:  ld      b,4
-        or      a
+        or      a                       ; clear the carry: ADC chains the four bytes
 .a:     ld      a,(de)
         adc     a,(hl)
         ld      (de),a
@@ -82,7 +82,7 @@ MUL32A: ld      hl,(D32)
         ld      (M32),hl
         ld      hl,(D32+2)
         ld      (M32+2),hl
-.l:     dec     a
+.l:     dec     a                       ; D32 = D32 x A by A - 1 additions: A is 10, 50 or 60
         ret     z
         push    af
         ld      hl,M32
@@ -93,12 +93,12 @@ MUL32A: ld      hl,(D32)
 
 ; DIV32: D32 = D32 / BC (BC < 8000h), HL = the remainder
 ;   Clobbers: AF, HL.
-DIV32:  ld      hl,0
+DIV32:  ld      hl,0                    ; restoring division, one quotient bit per round:
         ld      a,32
 .l:     push    af
         push    hl
         ld      hl,D32
-        sla     (hl)
+        sla     (hl)                    ; the dividend shifts left into HL ...
         inc     hl
         rl      (hl)
         inc     hl
@@ -108,8 +108,8 @@ DIV32:  ld      hl,0
         pop     hl
         adc     hl,hl
         or      a
-        sbc     hl,bc
-        jr      nc,.one
+        sbc     hl,bc                   ; ... and HL >= BC sets the bit; BC < 8000h keeps HL's
+        jr      nc,.one                 ; shift from losing its top bit
         add     hl,bc
         jr      .n
 .one:   ld      a,(D32)
@@ -127,13 +127,13 @@ D32Q16: ld      hl,(D32+2)
         or      l
         ld      hl,(D32)
         ret     z
-        ld      hl,0FFFFh
+        ld      hl,0FFFFh               ; saturate: the panel shows at most 65535
         ret
 
 ; DECDOT: HL (tenths) as "d.d" at DE (00h-terminated, DE at the 00h)
 ;   Clobbers: AF, BC, DE, HL, IX.
 DECDOT: call    SETD32
-        ld      bc,10
+        ld      bc,10                   ; tenths: D32 / 10, the remainder is the digit after the point
         call    DIV32
         push    hl
         call    D32Q16
@@ -179,7 +179,7 @@ STBODY: ld      a,(STPGN)
         cp      S_MATE
         jr      nz,.r1
         ld      a,(E_STM)               ; the side to move is mated
-        or      a
+        or      a                       ; mated with White to move: Black wins
         ld      b,S_BWINS
         jr      z,.r1
         ld      b,S_WWINS
@@ -191,7 +191,7 @@ STBODY: ld      a,(STPGN)
         ; moves
 .mv:    ld      hl,(GPLY)
         inc     hl
-        srl     h
+        srl     h                       ; full moves started = (GPLY + 1) / 2
         rr      l
         ld      de,STRB
         call    DEC16
@@ -206,7 +206,7 @@ STBODY: ld      a,(STPGN)
         push    hl
         ld      hl,(STDEP)
         call    SETD32
-        ld      a,10
+        ld      a,10                    ; x 10 before the division: one decimal place
         call    MUL32A
         pop     bc
         call    DIV32
@@ -230,9 +230,9 @@ STBODY: ld      a,(STPGN)
         or      l
         jr      nz,.n2
         ld      a,(T32+1)
-        bit     7,a
+        bit     7,a                     ; DIV32 needs the divisor below 8000h; halving both sums
         jr      z,.n3
-.n2:    ld      hl,T32 + 3
+.n2:    ld      hl,T32 + 3              ; keeps their ratio
         call    SHR32
         ld      hl,D32 + 3
         call    SHR32
@@ -243,7 +243,7 @@ STBODY: ld      a,(STPGN)
         jr      z,.n4
         push    bc
         ld      a,(HZ)
-        call    MUL32A
+        call    MUL32A                  ; nodes x frames per second / ticks = nodes per second
         pop     bc
         call    DIV32
         call    D32Q16
@@ -260,7 +260,7 @@ STBODY: ld      a,(STPGN)
         ld      hl,(STLONG)
         call    SETD32
         ld      a,10
-        call    MUL32A
+        call    MUL32A                  ; tenths of a second: ticks x 10 / frame rate
         ld      a,(HZ)
         ld      c,a
         ld      b,0
@@ -277,7 +277,7 @@ STBODY: ld      a,(STPGN)
 
 ; STNONE: STRB = "-" (no search yet)
 ;   Clobbers: HL.
-STNONE: ld      hl,'-'
+STNONE: ld      hl,'-'                  ; '-' and 00h in one store (L, then H)
         ld      (STRB),hl
         ret
 
@@ -300,7 +300,7 @@ STLINE0:
 STLINE: push    af
         ld      a,(STPGN)
         or      a
-        jr      nz,STLPGN
+        jr      nz,STLPGN               ; the score file's path: the line becomes a PGN tag
         call    ISJA
         ld      a,11
         jr      z,.h
@@ -316,7 +316,7 @@ STLINE: push    af
         call    TSTRID
         ld      hl,STRB
         call    TWIDTH
-        ld      hl,L_PW - 6
+        ld      hl,L_PW - 6             ; the value right-aligned 6 pixels from the panel's edge
         or      a
         sbc     hl,de
         call    TSETX

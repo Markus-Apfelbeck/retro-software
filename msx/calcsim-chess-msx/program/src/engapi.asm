@@ -169,7 +169,7 @@ ENGSTART:
         ld      a,(CPUM)
         inc     a
         jr      z,.s2                   ; an MSX2: no R800 paths
-        ld      b,1
+        ld      b,1                     ; B bit 0: R800 paths allowed (a turbo R; none in 2026.1)
 .s2:    ld      a,(XSEGN)
         ld      c,a
         or      a
@@ -177,21 +177,21 @@ ENGSTART:
         set     2,b                     ; the caller's list (HL, C)
 .s1:    ld      hl,XSEGL
         ld      a,(UISEG)
-        ld      d,a
+        ld      d,a                     ; D = the program's page-2 segment, put back by the engine
         inc     a
         jr      nz,.s3
         set     1,b                     ; no program segment found: "keep page 2", no table
 .s3:    ld      a,(HZ)
         ENGCALL A_INIT
-        ld      a,c
+        ld      a,c                     ; the engine's answers: its first segment, their count,
         ld      (ESEG0),a
         ld      a,b
         ld      (ESEGN),a
-        ld      (ENAME),hl
+        ld      (ENAME),hl              ; its name string (the help page), its segment list
         ld      (ESEGLP),de
-        call    EBSYNC
+        call    EBSYNC                  ; the mirror of the start position for the first drawing
         ENGCALL A_TIMER
-        ld      (TIMERP),hl
+        ld      (TIMERP),hl             ; the ISR advances the engine's tick counter directly
         IFDEF   BARE
         ld      hl,0                    ; the A/B build: no iteration callback
         ELSE
@@ -259,14 +259,14 @@ CBDRAW:
         ENDIF
         call    ISJA                    ; Japanese: the word only
         ret     nz
-        ld      a,(ix+R_DEPTH)
+        ld      a,(ix+R_DEPTH)          ; the result block of the completed iteration (IX)
         ld      (THDEP),a
         ld      a,(ix+R_BEST)
         ld      (THB),a
         ld      a,(ix+R_BEST+1)
         ld      (THB+1),a
-        ld      a,C_DARK                ; clear from THX to the box's end
-        ld      (FCOL),a
+        ld      a,C_DARK                ; clear from THX to the box's end; VDP commands only,
+        ld      (FCOL),a                ; since the callback's time counts against the move
         ld      hl,L_PX + L_PW
         ld      de,(THX)
         or      a
@@ -281,7 +281,7 @@ CBDRAW:
         ld      (THCX),hl
         ld      a,(THDEP)               ; the depth, 1 or 2 digits
         ld      b,0
-.t:     cp      10
+.t:     cp      10                      ; tens by subtraction: depths are below 100 (MAXPLY 40)
         jr      c,.o
         sub     10
         inc     b

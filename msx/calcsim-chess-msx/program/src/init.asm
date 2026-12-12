@@ -20,7 +20,7 @@ SYSINIT:
         ld      bc,VAREND-VARB-1
         ld      (hl),0
         ldir
-        ld      a,(ROMVER)
+        ld      a,(ROMVER)              ; 0 MSX1, 1 MSX2, 2 MSX2+, 3 turbo R
         ld      (MSXV),a
         ld      a,(RG9SAV)              ; the BIOS's R#9: bit 1 set = 50 Hz
         and     2
@@ -30,14 +30,14 @@ SYSINIT:
         jr      z,.hz
         ld      a,50
 .hz:    ld      (HZ),a
-        ld      a,(EXPTBL)              ; main ROM: slot 0, or 0-0 when slot 0 is expanded
+        ld      a,(EXPTBL)              ; the main ROM sits in slot 0 on every MSX; only whether
         and     80h
         ld      (ROMSLT),a
         ld      a,(RAMAD0)
         ld      (RAM0),a
         ld      a,(RAMAD1)
         ld      (RAM1),a
-        ld      a,0FFh
+        ld      a,0FFh                  ; 0FFh: no CPU choice (an MSX2 or MSX2+)
         ld      (CPUM),a
         ld      a,(MSXV)
         cp      3
@@ -52,17 +52,17 @@ SYSINIT:
         ld      b,0
         ld      a,(ROMKB)
         and     0Fh
-        cp      4
+        cp      4                       ; ROMKB 4: a German keyboard
         jr      nz,.l1
         ld      b,1
 .l1:    ld      a,(ROMID)
-        and     0Fh
+        and     0Fh                     ; ROMID character set 0: a Japanese machine
         jr      nz,.l2
         ld      b,2                     ; Japanese (in kana without a Kanji ROM)
 .l2:    ld      a,b
         ld      (LANG),a
         ; game settings
-        ld      a,3
+        ld      a,3                     ; level 3 (5 s a move) at the start
         ld      (LEVEL),a
         ld      a,1
         ld      (SOUND),a
@@ -87,7 +87,7 @@ SYSINIT:
 ;------------------------------------------------------------------------------
 FMPROBE:
         IFDEF   TMEAS
-        ret
+        ret                             ; the timing build skips the probe (no RDSLT calls)
         ELSE
         ld      c,0                     ; C = the primary slot
 .ps:    ld      a,c
@@ -114,7 +114,7 @@ FMPROBE:
         jr      nz,.next
         inc     hl
         inc     de
-        ld      a,l
+        ld      a,l                     ; four bytes compared, 401Ch-401Fh
         cp      20h
         jr      nz,.cmp
         ld      a,1                     ; "OPLL" found
@@ -127,13 +127,13 @@ FMPROBE:
         ld      a,(FMSLT)
         ld      hl,7FF6h
         call    RDSLT
-        or      1
+        or      1                       ; an FM-PAC's ports stay off until bit 0 of 7FF6h is set
         ld      e,a
         ld      a,(FMSLT)
         ld      hl,7FF6h
         call    WRSLT
 .voice: ld      hl,FMREG
-.vl:    ld      e,(hl)
+.vl:    ld      e,(hl)                  ; register, value pairs to FFh
         inc     e
         ret     z
         dec     e
@@ -143,13 +143,13 @@ FMPROBE:
         call    OPLLW
         jr      .vl
 .next:  ld      a,(FMSLT)
-        bit     7,a
+        bit     7,a                     ; an expanded slot: try its four secondary slots
         jr      z,.np
         add     a,4                     ; the next secondary slot
         bit     4,a
         jr      z,.ss
 .np:    inc     c
-        bit     2,c
+        bit     2,c                     ; four primary slots
         jr      z,.ps
         ret
 FMSLT:  DB      0
@@ -205,8 +205,8 @@ VDPINIT:
         ld      c,16
         call    VREG
         ld      hl,PALDAT
-        ld      bc,32 * 256 + VDPP
-        otir
+        ld      bc,32 * 256 + VDPP      ; R#16 = 0 then 16 colours x 2 bytes through port 9Ah
+        otir                            ; in one OTIR: the palette port auto-increments
         ei
         ; the whole of page 0 and the atlas page in the frame colour / transparent
         ld      a,C_FRAME
@@ -217,9 +217,9 @@ VDPINIT:
         ld      a,212
         call    FILLH
         xor     a
-        ld      (FCOL),a
+        ld      (FCOL),a                ; page 1 (y 256-467) transparent: the atlas and the
         ld      hl,0
-        ld      de,256
+        ld      de,256                  ; save-unders are drawn into a clean page
         ld      bc,512
         ld      a,212
         call    FILLH
@@ -276,7 +276,7 @@ ATLAS:  ld      c,0                     ; C = colour (0 white, 1 black)
         jr      z,.m
         ld      hl,PMAPB
 .m:     ld      (ATMAP),hl
-        ld      a,b                     ; HL = PIECES + 200 B
+        ld      a,b                     ; 200 bytes a shape: 40 x 20 pixels at 2 bits
         ld      hl,PIECES
         ld      de,200
         or      a
@@ -284,8 +284,8 @@ ATLAS:  ld      c,0                     ; C = colour (0 white, 1 black)
 .s1:    add     hl,de
         dec     a
         jr      nz,.s1
-.s2:    ld      de,TB                   ; decode into TB (400 bytes)
-        ld      b,200
+.s2:    ld      de,TB                   ; two pixels a byte for SCREEN 7: the 2-bit codes become
+        ld      b,200                   ; 4-bit colours through the side's map (PMAPW, PMAPB)
 .dec:   ld      a,(hl)
         inc     hl
         push    bc
@@ -343,8 +343,8 @@ ATLAS:  ld      c,0                     ; C = colour (0 white, 1 black)
         ld      bc,40
         ld      a,20
         ld      ix,TB
-        call    HMMCR
-        pop     bc
+        call    HMMCR                   ; each piece goes to VRAM page 1 once; the board copies
+        pop     bc                      ; it from there with LMMM for the rest of the program
         inc     b
         ld      a,b
         cp      6
@@ -372,7 +372,7 @@ ATMAP:  DW      0
 ;   Clobbers: AF, BC, DE, HL, IX.
 ;------------------------------------------------------------------------------
 THSTRIP:
-        ld      hl,TH_N * TH_CW
+        ld      hl,TH_N * TH_CW         ; all 19 cells in one box: one HMMC at the end
         ld      a,16
         ld      d,C_WHITE
         ld      e,C_DARK

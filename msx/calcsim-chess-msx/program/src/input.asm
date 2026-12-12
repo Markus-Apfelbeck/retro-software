@@ -200,11 +200,11 @@ JUSTSEL:
 
 ; DIRS: A = directions held: arrows, joystick port 2, joystick port 1 without a mouse
 ;   Clobbers: AF, BC, DE.
-DIRS:   ld      a,1
+DIRS:   ld      a,1                     ; port 2 first: the joystick's usual place
         call    JOYRD
         ld      b,a
-        ld      a,(MOUSE)
-        or      a
+        ld      a,(MOUSE)               ; with a mouse in port 1 that port's lines are the
+        or      a                       ; mouse's nibbles, not directions
         jr      nz,.d1
         push    bc
         xor     a
@@ -214,12 +214,12 @@ DIRS:   ld      a,1
         ld      b,a
 .d1:    ld      a,b
         ld      (JOYP),a
-        and     0Fh
+        and     0Fh                     ; bits 0-3 directions; bits 4-5 the triggers stay in JOYP
         ld      e,a
         ld      a,(KEYNOW+8)            ; row 8: bit 4 left, 5 up, 6 down, 7 right (0 = pressed)
         cpl
         ld      d,0
-        bit     5,a
+        bit     5,a                     ; the matrix order (left up down right) is re-sorted to
         jr      z,.a1
         set     0,d
 .a1:    bit     6,a
@@ -230,7 +230,7 @@ DIRS:   ld      a,1
         set     2,d
 .a3:    bit     7,a
         jr      z,.a4
-        set     3,d
+        set     3,d                     ; the joystick's (up down left right), so both OR
 .a4:    ld      a,d
         or      e
         ret
@@ -253,19 +253,19 @@ CURMOVE:
         ld      c,a
         ld      a,b
         rrca                            ; swap up/down and left/right
-        and     55h
+        and     55h                     ; odd bits (up, left) move to the even (down, right) ...
         ld      d,a
         ld      a,b
         add     a,a
-        and     0AAh
+        and     0AAh                    ; ... and even to odd: a 180-degree turn of the board
         or      d
         and     0Fh
         ld      b,a
 .c1:    ld      a,(CURSQ)
         bit     0,b                     ; up: rank + 1
         jr      z,.c2
-        cp      56
-        jr      nc,.c2
+        cp      56                      ; the cursor stops at the edge rather than wrapping:
+        jr      nc,.c2                  ; a wrap would jump across the board unexpectedly
         add     a,8
 .c2:    bit     1,b
         jr      z,.c3
@@ -299,7 +299,7 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
         di                              ; + the presses the interrupt saw since the last poll
         ld      a,(MSLAT)
         ld      b,a
-        xor     a
+        xor     a                       ; read and clear under DI: the interrupt sets it
         ld      (MSLAT),a
         ei
         ld      a,b
@@ -307,11 +307,11 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
         rrca
         rrca
         rrca
-        and     3
+        and     3                       ; MSLAT bits 4-5 -> buttons bits 0-1
         or      c
         ld      c,a
         ld      a,d
-        and     e
+        and     e                       ; both offsets FFh and no button: an empty port
         inc     a                       ; FF FF: no mouse (the joystick lines idle high)
         jr      nz,.there
         ld      a,c
@@ -321,8 +321,8 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
         inc     a
         jr      z,.ab
         ld      (NOMS),a
-.ab:    cp      8
-        jr      c,.there2
+.ab:    cp      8                       ; 8 such frames in a row before the mouse counts as gone,
+        jr      c,.there2               ; so a still mouse is never mistaken for none
         ld      a,(MOUSE)
         or      a
         jr      z,.ret0
@@ -344,9 +344,9 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
         ld      (MSMOV),a
 .m0:    ld      a,c
         ld      (MSBT),a
-        ld      a,d                     ; x -= 2 x (signed) D
-        or      e
-        jr      z,.btn
+        ld      a,d                     ; one mouse count is 2 pixels across and 1 down: SCREEN
+        or      e                       ; 7's pixels are half as wide, so the pointer moves at
+        jr      z,.btn                  ; the same physical speed in both directions
         ld      a,d
         ld      l,a
         add     a,a
@@ -362,7 +362,7 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
         jr      z,.x1
         ld      hl,0
 .x1:    push    af
-        ld      de,510
+        ld      de,510                  ; kept in 0-510 (the arrow is 2 pixels wide at least)
         or      a
         push    hl
         sbc     hl,de
@@ -424,13 +424,13 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
         cp      L_MENUH
         jr      nc,.b11
         ld      hl,(MSX)
-        srl     h
+        srl     h                       ; B = x / 2: MNBAR's coordinates fit a byte
         rr      l
         ld      b,l
         ld      a,EV_MENU
         ret
 .b11:   call    PT2SQ
-        ld      (MSDOWN),a
+        ld      (MSDOWN),a              ; MSDOWN: where the press began (a drag's source)
         cp      64
         jr      nc,.none
         ld      b,a
@@ -448,13 +448,13 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
         jr      nc,.none
         ld      b,a
         call    PT2SQ
-        cp      b
+        cp      b                       ; released on the square it was pressed on: a click
         jr      nz,.b3
         ld      a,0FFh
         ld      (MSDOWN),a
         ld      a,EV_UP
         ret
-.b3:    cp      64
+.b3:    cp      64                      ; released elsewhere on the board: a drag's drop
         jr      nc,.none
         ld      b,a
         ld      a,0FFh
@@ -467,7 +467,7 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
 ; PT2SQ: A = the square under the pointer, 0FFh off the board
 ;   Clobbers: AF, BC, DE, HL.
 PT2SQ:  ld      hl,(MSX)
-        ld      de,L_BX
+        ld      de,L_BX                 ; the column by subtraction: (x - L_BX) / L_SQW
         or      a
         sbc     hl,de
         jr      c,.off

@@ -46,9 +46,9 @@
 TBOX:   ld      (TW),hl
         ld      (TH),a
         ld      b,0
-        cp      16
+        cp      16                      ; 16-row boxes (kanji) lift the 11-row Latin cell by 3
         jr      nz,.o
-        ld      b,3
+        ld      b,3                     ; rows, so mixed lines share one baseline
 .o:     ld      a,b
         ld      (TLOFF),a
         ld      a,d
@@ -72,7 +72,7 @@ TBOX:   ld      (TW),hl
         ld      hl,TB
         ld      a,(TH)
         ld      c,a
-.c:     ld      a,(TBCW)
+.c:     ld      a,(TBCW)                ; TBS bytes a row; only the box's own width is cleared
         ld      b,a
         xor     a
         push    hl
@@ -107,7 +107,7 @@ TSTR:   ld      a,(hl)
         or      a
         ret     z
         inc     hl
-        cp      1Fh
+        cp      1Fh                     ; 1Fh: a full-width character follows (two 6-bit halves)
         jr      z,.kj
         push    hl
         call    TGLYPH
@@ -130,7 +130,7 @@ GETSTR: push    de
         push    bc
         ld      e,a
         ld      a,(LANG)
-        add     a,a
+        add     a,a                     ; the language's pointer table: LANGTAB + 2 x LANG
         ld      l,a
         ld      h,0
         ld      bc,LANGTAB              ; (a VRAM address: DISP in main.asm)
@@ -141,15 +141,15 @@ GETSTR: push    de
         add     hl,de
         call    VRWORD                  ; HL = the string in VRAM
         call    VRADDR
-        ld      a,(GSFLIP)
-        xor     1
+        ld      a,(GSFLIP)              ; two buffers in turn: the caller may hold the previous
+        xor     1                       ; string while it fetches the next
         ld      (GSFLIP),a
         ld      hl,GSB0
         jr      z,.g1
         ld      hl,GSB1
 .g1:    push    hl
         ld      b,GSBLEN
-.c:     in      a,(VDPD)
+.c:     in      a,(VDPD)                ; VRAM -> RAM through port 98h, the address auto-increments
         ld      (hl),a
         inc     hl
         or      a
@@ -177,8 +177,8 @@ GETSTR: push    de
 VRWORD: call    VRADDR
         in      a,(VDPD)
         ld      l,a
-        nop
-        in      a,(VDPD)
+        nop                             ; a NOP between the two reads: time for the VDP to fetch
+        in      a,(VDPD)                ; the next VRAM byte at the Z80's fastest IN rate
         ld      h,a
         ret
 
@@ -195,11 +195,11 @@ TWIDTH: push    hl
         jr      nz,.lat
         inc     hl
         inc     hl
-        ld      a,24
+        ld      a,24                    ; a widened kanji is 24 pixels wide
         jr      .add
 .lat:   call    FIDX
         ld      a,(bc)                  ; FONTW
-        add     a,a
+        add     a,a                     ; Latin: art columns x 2 (doubled) + the glyph gap
         add     a,FONT_GAP
 .add:   add     a,e
         ld      e,a
@@ -212,12 +212,12 @@ TWIDTH: push    hl
 ; FIDX: BC = FONTW + index of code A ('?' for codes without a glyph)
 ;   Clobbers: AF, BC, DE, HL.
 FIDX:   cp      0A1h                    ; A1h-DFh: the own half-width kana (KFIDX)
-        jr      nc,KFIDX
+        jr      nc,KFIDX                ; codes A1h-DFh are kana, drawn by the same renderer
         cp      FONT_FIRST
         jr      c,.q
         cp      FONT_LAST + 1
         jr      c,.ok
-.q:     ld      a,'?'
+.q:     ld      a,'?'                   ; a code with no glyph shows as '?', never as garbage
 .ok:    sub     FONT_FIRST
         ld      c,a
         ld      b,0
@@ -233,7 +233,7 @@ FIDX:   cp      0A1h                    ; A1h-DFh: the own half-width kana (KFID
 ; bytes) from the language file's KANAF in VRAM into KGB; BC = KGB. Read as
 ; GETSTR reads the strings. HL, DE kept.
 KFIDX:  cp      0E0h
-        jr      nc,FIDX.q
+        jr      nc,FIDX.q               ; E0h and up: no kana either
         push    hl
         push    de
         sub     0A1h
@@ -244,7 +244,7 @@ KFIDX:  cp      0E0h
         ld      d,h
         ld      e,l
         add     hl,hl
-        add     hl,de                   ; 12 i
+        add     hl,de                   ; 12 bytes a kana: width and 11 rows
         ld      de,KANAF
         add     hl,de
         call    VRADDR
@@ -351,13 +351,13 @@ TROWA:  ld      hl,TB
         jr      z,.t2
         ld      de,TBS
         ld      b,a
-.t1:    add     hl,de
+.t1:    add     hl,de                   ; the row: TB + TLOFF x TBS (at most 3 additions)
         djnz    .t1
 .t2:    ld      de,(TX)
         ld      a,e
         and     7
         push    af
-        srl     d
+        srl     d                       ; the byte: pen / 8; A keeps the bit offset pen AND 7
         rr      e
         srl     d
         rr      e
@@ -377,7 +377,7 @@ ORSH:   ld      b,a
         ld      a,(OB+3)
         ld      e,a
         ld      a,(OB)
-        inc     b
+        inc     b                       ; shift count + 1: the loop tests before it shifts
 .s:     dec     b
         jr      z,.o
         srl     a
@@ -408,14 +408,14 @@ ORSH:   ld      b,a
 ; was dropped on 11 Dec for room).
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
-TKANJI: di
-        ld      a,c
+TKANJI: di                              ; the Kanji ROM's two ports must not be interleaved
+        ld      a,c                     ; with another reader: interrupts off for the 32 reads
         out     (KJLO),a
         ld      a,b
         out     (KJHI),a
         ld      hl,KBUF
         ld      b,32
-.rd:    in      a,(KJHI)
+.rd:    in      a,(KJHI)                ; the 32 bytes come out of port D9h one after another
         ld      (hl),a
         inc     hl
         djnz    .rd
@@ -430,8 +430,8 @@ TKANJI: di
         ld      a,c
         cp      8
         jr      c,.top
-        add     a,8                     ; rows 8-15: bytes 16-23 and 24-31
-.top:   ld      hl,KBUF
+        add     a,8                     ; the ROM's order: top-left, top-right, bottom-left,
+.top:   ld      hl,KBUF                 ; bottom-right 8 x 8 blocks
         add     a,l
         ld      l,a
         jr      nc,.k1
@@ -446,7 +446,7 @@ TKANJI: di
         ld      a,b
         call    SCALE                   ; DE = 12 bits of the left half
         ld      a,d
-        add     a,a
+        add     a,a                     ; the 24 widened bits are packed into OB..OB+2 for ORSH
         add     a,a
         add     a,a
         add     a,a
@@ -488,7 +488,7 @@ TKANJI: di
         ld      a,c
         cp      16
         jr      nz,.row
-        ld      a,24
+        ld      a,24                    ; the pen moves on by the widened glyph's 24 pixels
         jp      TPAD
 
 ; SCALE: DE = SC15[A]: the byte A widened to 12 bits (D bits 11-8, E bits 7-0)
@@ -496,7 +496,7 @@ TKANJI: di
 SCALE:  push    hl
         ld      l,a
         ld      h,0
-        add     hl,hl
+        add     hl,hl                   ; SC15: one 16-bit word per source byte (assets.py)
         ld      de,SC15
         add     hl,de
         ld      e,(hl)
@@ -561,8 +561,8 @@ TSHOW:
         add     a,a
         add     a,a
         ld      e,a
-        ld      hl,PAIR
-        ld      a,c
+        ld      hl,PAIR                 ; PAIR: the four colour bytes two pixels (one TB bit pair)
+        ld      a,c                     ; can become, for this box's ink and paper
         or      b
         ld      (hl),a
         inc     hl
@@ -579,7 +579,7 @@ TSHOW:
         ld      (hl),a
         ld      hl,NIB2                 ; NIB2[n] = P[n >> 2], P[n & 3]
         ld      c,0
-.t:     ld      a,c
+.t:     ld      a,c                     ; 16 entries of 2 bytes: one TB nibble -> 2 VRAM bytes
         rrca
         rrca
         and     3
@@ -609,11 +609,11 @@ TSHOW:
         ld      d,HIGH NIB2
         ld      a,(de)
         ld      (CMDB+12),a
-        ld      a,0F0h                  ; HMMC
+        ld      a,0F0h                  ; HMMC: the CPU feeds the command one byte at a time
         ld      (CMDB+14),a
         call    VCMD
-        call    HMSET
-        ld      a,(TH)
+        call    HMSET                   ; R#17 = 44 without increment: every OUT to port 9Bh is
+        ld      a,(TH)                  ; the next pixel byte (R#44), no register select between
         ld      (HMROWS),a
         ld      hl,TB
         ld      (TSROW),hl
@@ -653,10 +653,10 @@ TSHOW:
         and     1Eh
         or      LOW NIB2
         ld      e,a
-.o1:    in      a,(VDPC)
-        rla
+.o1:    in      a,(VDPC)                ; wait for TR (S#2 bit 7): the VDP is ready for a byte;
+        rla                             ; port 99h reads S#2 because HMSET selected it
         jr      nc,.o1
-        ld      a,(de)
+        ld      a,(de)                  ; four VRAM bytes per TB byte: two per nibble
         out     (VDPI),a
         dec     b
         jr      z,.eor
@@ -688,8 +688,8 @@ TSHOW:
         out     (VDPI),a
         djnz    .byte
 .eor:   call    HMREL                   ; an interrupt may come in between rows
-        call    HMSET
-        ld      hl,(TSROW)
+        call    HMSET                   ; between rows the interrupt may run (HMREL lets it read
+        ld      hl,(TSROW)              ; S#0); HMSET selects S#2 again
         ld      de,TBS
         add     hl,de
         ld      (TSROW),hl
@@ -745,7 +745,7 @@ TCENT:  ld      (TCA),a                 ; height
         ld      (TCS),hl
         call    TWIDTH                  ; DE = width
         ex      de,hl
-        ld      de,8                    ; box = width + 1, rounded up to 8
+        ld      de,8                    ; a box 8-aligned: TSHOW streams whole TB bytes
         add     hl,de
         ld      a,l
         and     0F8h
@@ -762,7 +762,7 @@ TCENT:  ld      (TCA),a                 ; height
         ld      hl,(TCW)
         or      a
         sbc     hl,de
-        srl     h
+        srl     h                       ; the free space split evenly, x kept even
         rr      l
         res     0,l
         ld      de,(TCX)
@@ -808,8 +808,8 @@ DEC16:  push    bc
         ld      a,'0' - 1
 .d2:    inc     a
         or      a
-        sbc     hl,de
-        jr      nc,.d2
+        sbc     hl,de                   ; each digit by repeated subtraction of its power of ten:
+        jr      nc,.d2                  ; at most 9 rounds a digit, no division routine needed
         add     hl,de
         pop     de
         cp      '0'
@@ -832,10 +832,10 @@ POW10:  DW      10000, 1000, 100, 10, 1
 
 DEC2:   ld      b,'0' - 1
 .t:     inc     b
-        sub     10
+        sub     10                      ; tens by subtraction; the units follow
         jr      nc,.t
         add     a,'0' + 10
-        ex      af,af'
+        ex      af,af'                  ; the units wait in A' while the tens are stored
         ld      a,b
         ld      (de),a
         inc     de

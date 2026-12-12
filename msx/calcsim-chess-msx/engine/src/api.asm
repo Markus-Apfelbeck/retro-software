@@ -412,11 +412,11 @@ ENG_PLAY:
         ld      a,d
         or      a
         jr      nz,.p0
-        ld      a,7
+        ld      a,7                     ; 0 = queen: the usual answer when the program does not ask
 .p0:    ld      (APTMP),a
         push    bc
-        call    ENG_LEGAL
-        pop     de                      ; D = from, E = to
+        call    ENG_LEGAL               ; the move must be in the engine's own legal list: the
+        pop     de                      ; engine never trusts the program's idea of legality
 .p1:    ld      a,b
         or      c
         scf
@@ -456,8 +456,8 @@ ENG_PLAY:
         ret     c
         push    hl
         call    MAKE
-        ld      hl,UNDO                 ; a game move keeps no undo record
-        ld      (UNDOP),hl
+        ld      hl,UNDO                 ; a game move is final: undo records are only for the
+        ld      (UNDOP),hl              ; search, so the stack starts empty again
         ld      hl,(NPLY)               ; GAME[NPLY] = from, to, flag
         ld      d,h
         ld      e,l
@@ -473,7 +473,7 @@ ENG_PLAY:
         ld      hl,(NPLY)
         inc     hl
         ld      (NPLY),hl
-        call    KEYREC
+        call    KEYREC                  ; both keys for the repetition tests (game and search)
         or      a
         ret
 
@@ -491,8 +491,8 @@ ENG_TAKEBACK:
         ret     z
         dec     hl
         ld      (NPLY),hl
-        call    SNAPLD
-        ld      bc,(NPLY)               ; replayed: GAME[0 .. NPLY-1]
+        call    SNAPLD                  ; the game's start position, then every move but the last
+        ld      bc,(NPLY)               ; again: no undo history needs to survive between moves
         ld      hl,GAME
 .t1:    ld      a,b
         or      c

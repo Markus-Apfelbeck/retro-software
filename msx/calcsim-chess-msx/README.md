@@ -67,8 +67,9 @@ and which dated measurement decided its form.
 **Needs:** an MSX2, MSX2+ or MSX turbo R with a 720 KB disk drive. With 128 KB of mapped RAM or more (every turbo R,
 most MSX2) the engine adds its transposition table, opening book and bitbase.
 
-- **In the museum:** the MSX exhibit,
-  <https://exhibit.nullo.de/exhibit/msx-rust?software=msx.software.calcsim-chess-msx-2026>, opens with the program
+- **In the museum:** the program joins the library of the public MSX exhibit with the museum's release of
+  12 December 2026. From then on
+  <https://exhibit.nullo.de/exhibit/msx-rust?software=msx.software.calcsim-chess-msx-2026> opens the exhibit with it
   loaded (Philips NMS 8245, Toshiba HX-34, Panasonic FS-A1WSX, FS-A1ST, FS-A1GT); press Start.
 - **On a real machine or in an emulator:** write `../images/calcsim-chess-msx-2026.1.dsk` to a 720 KB double-sided
   disk (or insert the image), put it in drive A and switch on.

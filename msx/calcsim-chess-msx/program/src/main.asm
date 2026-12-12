@@ -64,6 +64,32 @@
 ;     the MSX-DOS system calls and the FCB; Disk BASIC's entry F37Dh.
 ;==============================================================================
 
+;------------------------------------------------------------------------------
+; The test builds. A few symbols, given on the command line (sjasmplus -DNAME),
+; assemble measurement and test variants; the release build defines none of
+; them. They stay in the source because the figures quoted in its comments
+; were measured with them, and anyone can repeat a measurement with them:
+;   BARE      the interrupt only counts the engine's tick: the A/B build that
+;             measured what the interface costs the search (main.asm header)
+;   ABNODE    both A/B builds search a fixed node budget, so the nodes are equal
+;             by construction and the ticks are the cost
+;   STPHASE   marks each start-up phase done (A5h at STPH + n), so a script can
+;             time the phases frame by frame (the start-up figures)
+;   TMEAS     frame counts around the help page and the move list (text.asm's
+;             speed table)
+;   NOSHOW    draws text without the HMMC stream (rendering against streaming)
+;   STKMEAS   paints the stack below the iteration callback and keeps the
+;             deepest use (the 20-24 bytes measured)
+;   THTEST    the thinking line once with a given depth (its layout at two
+;             digits)
+;   KPKTEST   a K+P v K position instead of the start (the bitbase in play)
+;   KPKVFY    reads each loaded data file back from its segment and sums it
+;   XSEGTEST  a fixed, unordered segment list, as DOS2's ALL_SEG may give it
+;   DKSTEP    counts each disk call and pauses, to image the disk between calls
+;   NOROOM    the free-space check off (how the full-disk defect was found)
+;   NODRAG    no dragged piece
+;------------------------------------------------------------------------------
+
         DEVICE NOSLOT64K
 
         MACRO   PHASE n                 ; test build -DSTPHASE: mark start-up phase n done

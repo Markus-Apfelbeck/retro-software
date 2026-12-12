@@ -66,7 +66,7 @@ NEWGAME:
         ld      (THDEP),a
         ld      (STATSV),a
         ld      (SCDONE),a
-        call    STCLR
+        call    STCLR                   ; the statistics start again
         call    CLRMARK
         ld      a,0FFh
         ld      (LASTF),a
@@ -79,7 +79,7 @@ NEWGAME:
 ; CLRMARK: no selection, no dots, no hint
 ;   Clobbers: A, B, HL.
 CLRMARK:
-        ld      a,0FFh
+        ld      a,0FFh                  ; 0FFh = none (any value >= 64 is off the board)
         ld      (SELSQ),a
         ld      (HINTF),a
         ld      (HINTT),a
@@ -96,8 +96,8 @@ CLRMARK:
 ; the game's end the score file once (save.asm).
 ;   Clobbers: all registers (outside code is called).
 ;------------------------------------------------------------------------------
-MAINLP: halt                            ; one frame
-        call    CLOCKT
+MAINLP: halt                            ; one frame: the loop runs at 50 or 60 Hz and sleeps
+        call    CLOCKT                  ; otherwise; the frame interrupt wakes it
         call    POLL
         IFNDEF  NODRAG
         call    DRAG                    ; the piece under the pointer (glide.asm)
@@ -106,14 +106,14 @@ MAINLP: halt                            ; one frame
         ld      a,(OVER)
         or      a
         jr      nz,.over
-        ld      a,(PAUSE)
-        or      a
+        ld      a,(PAUSE)               ; PAUSE: after a loaded game or a replay the computer
+        or      a                       ; waits for the player's move or F1
         jr      nz,MAINLP
         ld      a,(COMPS)
         ld      b,a
-        ld      a,(E_STM)
+        ld      a,(E_STM)               ; the computer's side (COMPS: 0, 8, or 0FFh for two players)
         cp      b
-        call    z,COMPMV
+        call    z,COMPMV                ; its move: the search, the glide, DOMOVE
         jr      MAINLP
 .over:  ld      a,(SCDONE)              ; the game's end: its score file, once (save.asm)
         or      a
@@ -128,15 +128,15 @@ CLOCKT: ld      a,(OVER)
         ld      a,(PAUSE)
         or      a
         ret     nz
-        ld      a,(HZ)
+        ld      a,(HZ)                  ; CLKF counts frames up to the frame rate: 50 on a PAL
         ld      b,a
         ld      a,(CLKF)
-        inc     a
+        inc     a                       ; machine, 60 on NTSC, so a clock second is a real second
         cp      b
         jr      c,.c1
         xor     a
 .c1:    ld      (CLKF),a
-        ret     nz
+        ret     nz                      ; not yet a whole second
         ld      a,(E_STM)
         or      a
         ld      hl,CLKW
@@ -145,7 +145,7 @@ CLOCKT: ld      a,(OVER)
 .c2:    ld      e,(hl)
         inc     hl
         ld      d,(hl)
-        inc     de
+        inc     de                      ; seconds, 16 bits: 18 hours before it wraps
         ld      (hl),d
         dec     hl
         ld      (hl),e
@@ -162,23 +162,23 @@ CLOCKT: ld      a,(OVER)
 ; EVENT: act on the event A (B = square / key, C = shift)
 ;   Clobbers: all registers (outside code is called).
 ;------------------------------------------------------------------------------
-EVENT:  or      a
+EVENT:  or      a                       ; EV_NONE: nothing to do (most frames)
         ret     z
         cp      EV_MOVED
-        jp      z,REFRESH
+        jp      z,REFRESH               ; the pointer or cursor moved: only changed squares redraw
         cp      EV_CANCEL
         jr      nz,.e1
-        call    CLRMARK
+        call    CLRMARK                 ; right button or trigger B: drop selection and hint
         jp      REFRESH
 .e1:    cp      EV_SEL
         jp      z,SELECT
         cp      EV_DROP
         jp      z,DROP
-        cp      EV_UP
+        cp      EV_UP                   ; a button released on the square it was pressed on
         jr      nz,.e2
         ld      a,(JUSTSEL)             ; a click on the selected piece puts it back
         or      a
-        ld      a,0
+        ld      a,0                     ; (LD keeps the flags of OR A)
         ld      (JUSTSEL),a
         ret     nz
         ld      a,(SELSQ)
@@ -192,14 +192,14 @@ EVENT:  or      a
         call    MNBAR                   ; the pull-down menu under the pointer
         cp      0FFh
         ret     z
-        ld      b,0
+        ld      b,0                     ; B = 0: opened by the mouse, no item lit yet
         jp      MENU
 .e3:
-        ; EV_KEY
+        ; EV_KEY: the function keys; F6-F10 are SHIFT+F1-F5 on the MSX keyboard
         ld      a,b
         cp      K_F1
         jr      nz,.k2
-        bit     0,c
+        bit     0,c                     ; C bit 0 = SHIFT
         jr      z,.f1
         ld      a,(STATSV)              ; F6: statistics <-> move list
         xor     1
@@ -221,10 +221,10 @@ EVENT:  or      a
         jr      nz,.k4
         bit     0,c
         jp      nz,HELP                 ; F8: help
-        ld      a,(FLIP)                ; F3: turn the board
+        ld      a,(FLIP)                ; the board turns, the labels follow; UNDRAWN makes
         xor     1
         ld      (FLIP),a
-        call    UNDRAWN
+        call    UNDRAWN                 ; REFRESH draw all 64 squares in their new places
         call    LABELS
         jp      REFRESH
 .k4:    cp      K_F4
@@ -244,13 +244,13 @@ EVENT:  or      a
         jr      nz,.cpu
         ld      a,(LEVEL)               ; F5: next level
         inc     a
-        cp      7
+        cp      7                       ; levels 1-6 cycle (LEVSEC); level 0 is never chosen here
         jr      c,.l1
         ld      a,1
 .l1:    ld      (LEVEL),a
         jp      DRAWINFO
 .cpu:   ld      a,(CPUM)                ; F10: turbo R CPU Z80 <-> R800
-        cp      0FFh
+        cp      0FFh                    ; an MSX2 has no CPU choice (CPUM 0FFh)
         ret     z
         or      a
         ld      a,1
@@ -258,29 +258,29 @@ EVENT:  or      a
         xor     a
 .cp1:   call    CPUSET
         jp      DRAWINFO
-.k6:    cp      K_SLASH
+.k6:    cp      K_SLASH                 ; '?' shares its key with '/' on the international layout
         jp      z,HINT
         cp      K_MINUS
         jp      z,BACK
-        cp      K_BS
+        cp      K_BS                    ; BS takes back too: the key players look for
         jp      z,BACK
         cp      K_EQU
         jp      z,FORWARD
-        cp      K_SEMI
+        cp      K_SEMI                  ; ';' with SHIFT is '+' on the international layout
         jr      nz,.k7
         bit     0,c
         jp      nz,FORWARD
         ret
 .k7:    cp      K_RET
         jr      nz,.k8
-        ld      a,(HINTF)
+        ld      a,(HINTF)               ; RETURN plays a shown hint (CHESS64 LEO II's rule) ...
         cp      64
         jp      c,PLAYHNT
-        jr      .curs
+        jr      .curs                   ; ... else it acts as SPACE on the cursor
 .k8:    cp      K_SPACE
         jr      nz,.k9
-.curs:  ld      a,(CURV)
-        or      a
+.curs:  ld      a,(CURV)                ; the first SPACE only shows the cursor, so a player who
+        or      a                       ; uses the mouse never sees it until asked
         jr      nz,.cs
         inc     a
         ld      (CURV),a
@@ -333,7 +333,7 @@ SELECT: ld      a,(OVER)
         call    DRAWSTAT
         pop     bc
 .s0:    ld      a,(SELSQ)
-        cp      64
+        cp      64                      ; SELSQ >= 64: nothing selected yet
         jr      nc,.pick
         cp      b
         jr      nz,.other
@@ -343,15 +343,15 @@ SELECT: ld      a,(OVER)
         call    CLRMARK                 ; the same square again: put it back
         jp      REFRESH
 .other: call    OWNPC                   ; another own piece: pick that one
-        jr      z,.pick
-        jp      TRYMV
+        jr      z,.pick                 ; a capture of one's own piece is never a move, so a click
+        jp      TRYMV                   ; on another own piece re-selects; anything else is tried
 .pick:  call    OWNPC
-        ret     nz
+        ret     nz                      ; an empty square or an enemy piece: nothing to pick
         ld      a,b
         ld      (SELSQ),a
         ld      a,(SELSRC)
-        ld      (JUSTSEL),a
-        call    SETDOTS
+        ld      (JUSTSEL),a             ; remembered so the press's own release keeps the piece up
+        call    SETDOTS                 ; the legal targets as dots, from the engine's list
         call    CLICK
         jp      REFRESH
 
@@ -360,7 +360,7 @@ SELECT: ld      a,(OVER)
 DROP:   ld      a,(SELSQ)
         cp      64
         ret     nc
-        cp      b
+        cp      b                       ; dropped where it was picked up: a click, not a move
         ret     z
         jp      TRYMV
 
@@ -373,18 +373,18 @@ OWNPC:  ld      a,b
         ld      a,(hl)
         or      a
         jr      z,.no
-        and     8
+        and     8                       ; the colour bit of the piece code
         ld      c,a
         ld      a,(E_STM)
         cp      c
         ret
-.no:    or      1
+.no:    or      1                       ; NZ: an empty square is nobody's
         ret
 
 ; SETDOTS: DOTS = the legal targets of SELSQ
 ;   Clobbers: all registers (outside code is called).
 SETDOTS:
-        ld      hl,DOTS
+        ld      hl,DOTS                 ; 64 bytes, one per square, 1 = a legal target
         ld      b,64
 .c:     ld      (hl),0
         inc     hl
@@ -392,17 +392,17 @@ SETDOTS:
         ld      a,(SELSQ)
         call    SQ88
         ld      (SDF),a
-        call    ENG_LEGAL
+        call    ENG_LEGAL               ; the engine's legal list: HL = first entry, BC = count
 .l:     ld      a,b
         or      c
         ret     z
         ld      a,(SDF)
-        cp      (hl)
+        cp      (hl)                    ; an entry of the selected piece (from matches) ...
         jr      nz,.n
         inc     hl
         ld      a,(hl)
         dec     hl
-        call    SQ64
+        call    SQ64                    ; ... marks its target; the list's order does not matter
         push    hl
         ld      hl,DOTS
         add     a,l
@@ -411,7 +411,7 @@ SETDOTS:
         inc     h
 .d:     ld      (hl),1
         pop     hl
-.n:     inc     hl
+.n:     inc     hl                      ; 4-byte entries: from, to, flag, order score
         inc     hl
         inc     hl
         inc     hl
@@ -427,31 +427,31 @@ TRYMV:  ld      a,b
         ld      a,(SELSQ)
         call    SQ88
         ld      b,a
-        ld      d,0
+        ld      d,0                     ; D = 0: any promotion type (none expected here)
         call    ISPROM                  ; a pawn to the last rank: which piece?
         jr      nz,.find
         push    bc
         call    PROMSEL
         pop     bc
         ld      d,a
-        or      a
+        or      a                       ; A = 0: ESC in the promotion choice
         jr      nz,.find
         call    CLRMARK                 ; ESC: no move
         call    SETSTAT
         call    DRAWSTAT
         jp      REFRESH
-.find:  call    ENG_FIND
-        jr      z,.ok
+.find:  call    ENG_FIND                ; the engine's list decides legality; the program never
+        jr      z,.ok                   ; keeps chess rules of its own
         call    CLRMARK
-        call    BEEP
-        ld      a,S_ILLEGAL
+        call    BEEP                    ; an illegal move costs a beep and the status line, never
+        ld      a,S_ILLEGAL             ; a dialog: the player just tries again
         ld      (STATID),a
         call    DRAWSTAT
         ld      a,S_YOURMOVE            ; the next status draw shows the normal line
         ld      (STATID),a
         jp      REFRESH
 .ok:    xor     a
-        ld      (PAUSE),a
+        ld      (PAUSE),a               ; a move by the player ends a pause after a game loaded
         call    DOMOVE
         jp      AFTERMV
 
@@ -465,8 +465,8 @@ DOQUIET:
         xor     a
 DOM0:   ld      (DOLOUD),a
         push    hl
-        call    SANPRE                  ; the SAN before the move
-        pop     hl
+        call    SANPRE                  ; SAN must be written before the move: disambiguation and
+        pop     hl                      ; the capture test need the position it is played from
         ld      a,(hl)                  ; the record
         ld      (DMV),a
         inc     hl
@@ -478,10 +478,10 @@ DOM0:   ld      (DOLOUD),a
         dec     hl
         dec     hl
         push    hl
-        ld      hl,(GPLY)
+        ld      hl,(GPLY)               ; GMREC[GPLY] = the move, 3 bytes: the record is the game,
         ld      d,h
         ld      e,l
-        add     hl,hl
+        add     hl,hl                   ; HL = 3 x GPLY
         add     hl,de
         ld      de,GMREC
         add     hl,de
@@ -490,8 +490,8 @@ DOM0:   ld      (DOLOUD),a
         ld      bc,3
         ldir
         pop     hl
-        call    ENG_PLAY
-        call    ENG_STATE
+        call    ENG_PLAY                ; the engine plays it (game move: record, keys, clock)
+        call    ENG_STATE               ; check, mate, stalemate, fifty moves, repetition, material
         ld      (DSTATE),a
         call    SANPOST                 ; + or #
         ld      hl,(GPLY)
@@ -500,8 +500,8 @@ DOM0:   ld      (DOLOUD),a
         ld      a,(DOLOUD)
         or      a
         jr      z,.q
-        ld      (GTOP),hl               ; a new move: no redo
-.q:     ld      a,(DMV)                 ; the last-move marks
+        ld      (GTOP),hl               ; a fresh move discards the moves that could be replayed
+.q:     ld      a,(DMV)                 ; (a replay keeps them: DOQUIET leaves GTOP)
         call    SQ64
         ld      (LASTF),a
         ld      a,(DMV+1)
@@ -513,7 +513,7 @@ DOM0:   ld      (DOLOUD),a
         ld      a,(DSTATE)
         ld      b,a
         xor     a
-        bit     1,b
+        bit     1,b                     ; bit 1: no legal move; with bit 0 (check) it is mate
         jr      z,.g1
         ld      a,S_STALE
         bit     0,b
@@ -521,22 +521,22 @@ DOM0:   ld      (DOLOUD),a
         ld      a,S_MATE
 .g1:    or      a
         jr      nz,.g2
-        bit     2,b
+        bit     2,b                     ; bit 2: fifty moves; bit 3: threefold or no mating material
         jr      nz,.dr
         bit     3,b
         jr      z,.g2
 .dr:    ld      a,S_DRAW
-.g2:    ld      (OVER),a
+.g2:    ld      (OVER),a                ; OVER = the result string, 0 while the game goes on
         call    SETSTAT
         ld      a,(DOLOUD)
         or      a
-        ret     z
+        ret     z                       ; a replay is silent and leaves the panel as it is
         ld      c,3                     ; the cue (sys.asm CUE): 3 the game's end,
         ld      a,(OVER)                ; the game's end: the statistics block
         or      a
         jr      z,.g3
         ld      a,1
-        ld      (STATSV),a
+        ld      (STATSV),a              ; at the end the panel shows the statistics instead of moves
         jp      CUE
 .g3:    ld      a,(DSTATE)              ; 2 check,
         dec     c
@@ -558,15 +558,15 @@ SETCHK: ld      a,0FFh
         ld      (CHKSQ),a
         ld      a,(DSTATE)
         rra
-        ret     nc
+        ret     nc                      ; DSTATE bit 0: the side to move is in check
         ld      a,(E_STM)               ; the king of the side to move: slot 0 or 16
         add     a,a
-        ld      hl,E_PLIST
-        add     a,l
+        ld      hl,E_PLIST              ; slot 0 (white) or 16 (black) holds the king, as in
+        add     a,l                     ; MicroChess's piece list
         ld      l,a
         ld      a,(hl)
         call    SQ64
-        ld      (CHKSQ),a
+        ld      (CHKSQ),a               ; the board draws a red frame there (WANTF bit 5)
         ret
 
 ; SETSTAT: the status line for the state of play
@@ -668,17 +668,17 @@ COMPMV: ld      a,S_THINKING
 LVTICKS:
         ld      a,(LEVEL)
         ld      hl,LEVSEC
-        add     a,l
+        add     a,l                     ; LEVSEC[LEVEL]: seconds a move
         ld      l,a
         jr      nc,.l1
         inc     h
 .l1:    ld      a,(hl)
         ld      e,a
         ld      d,0
-        ld      a,(HZ)
+        ld      a,(HZ)                  ; ticks = seconds x frames per second (50 or 60): the
         ld      hl,0
         ld      b,a
-.l2:    add     hl,de
+.l2:    add     hl,de                   ; engine's clock is the program's frame interrupt
         djnz    .l2
         ret
 
@@ -689,15 +689,15 @@ ADDCLK: ld      hl,(TICKSL)
         ld      e,a
         ld      d,0
         ld      bc,0
-        srl     a                       ; round: + half a second
+        srl     a                       ; + half a second, so 2.6 s show as 3 s
         add     a,l
         ld      l,a
         jr      nc,.a1
         inc     h
 .a1:    or      a
-        sbc     hl,de
+        sbc     hl,de                   ; BC = ticks / HZ by subtraction: at most 60 s of ticks,
         jr      c,.a2
-        inc     bc
+        inc     bc                      ; so at most 60 rounds, after the search
         jr      .a1
 .a2:    ld      a,(E_STM)
         or      a
@@ -730,10 +730,10 @@ HINT:   ld      a,(OVER)
         ld      (THDEP),a
         call    DRAWSTAT
         call    LVTICKS
-        srl     h                       ; half the level's time
-        rr      l
+        srl     h                       ; a hint thinks half the level's time: the player
+        rr      l                       ; asked for help, not for a full computer move
         call    ENG_THINK
-        xor     a                       ; the hint's depth/move are not the last move's
+        xor     a                       ; the status line must not show the hint's search as the
         ld      (THDEP),a
         ld      a,(RESB+R_BEST)
         call    SQ64
@@ -742,7 +742,7 @@ HINT:   ld      a,(OVER)
         call    SQ64
         ld      (HINTT),a
         ld      a,(RESB+R_BEST+2)
-        ld      (HINTG),a
+        ld      (HINTG),a               ; the flag keeps a promotion's piece for PLAYHNT
         ld      a,S_HINTRET
         ld      (STATID),a
         call    DRAWSTAT
@@ -758,8 +758,8 @@ PLAYHNT:
         ld      a,(HINTG)
         and     7
         ld      d,a
-        call    ENG_FIND
-        ret     nz
+        call    ENG_FIND                ; the hint is played through the same legal-list path
+        ret     nz                      ; as a click, so it can never be an illegal move
         call    DOMOVE
         jp      AFTERMV
 
@@ -772,30 +772,30 @@ BACK:   ld      hl,(GPLY)
         or      l
         ret     z
         dec     hl
-        ld      a,(COMPS)               ; against the computer: back to the player's move
-        cp      0FFh
+        ld      a,(COMPS)               ; BACK against the computer takes back a move pair, so
+        cp      0FFh                    ; the player is to move again; with two players one ply
         jr      z,.b1
         ld      a,h
         or      l
         jr      z,.b1
-        ld      a,l                     ; the side to move at ply n: n odd = Black
+        ld      a,l                     ; ply n was played by White when n is even: the mover's
         and     1
-        rlca
+        rlca                            ; colour bit (0 or 8) from bit 0 of the ply number
         rlca
         rlca
         ld      b,a
         ld      a,(COMPS)
         cp      b
         jr      nz,.b1
-        dec     hl
-.b1:    call    REPLAY
-        xor     a
+        dec     hl                      ; the computer's ply too
+.b1:    call    REPLAY                  ; the game is rebuilt from the record: the engine needs
+        xor     a                       ; no undo history, and engine and screen cannot drift
         ld      (PAUSE),a
         jp      FULLUPD
 FORWARD:
         ld      hl,(GPLY)
         ld      de,(GTOP)
-        or      a
+        or      a                       ; GPLY < GTOP: a taken-back move can be replayed
         sbc     hl,de
         ret     nc                      ; nothing recorded ahead
         add     hl,de
@@ -808,8 +808,8 @@ FORWARD:
 ; REPLAY: the game from the start to ply HL
 ;   Clobbers: all registers (outside code is called).
 REPLAY: ld      (RPN),hl
-        call    ENG_NEW
-        ld      hl,0
+        call    ENG_NEW                 ; the start position; every move is checked again by
+        ld      hl,0                    ; ENG_FIND as it is replayed
         ld      (GPLY),hl
         xor     a
         ld      (STATSV),a              ; back to the move list
@@ -826,7 +826,7 @@ REPLAY: ld      (RPN),hl
         add     hl,de
         ld      d,h
         ld      e,l
-        add     hl,hl
+        add     hl,hl                   ; GMREC + 3 x ply
         add     hl,de
         ld      de,GMREC
         add     hl,de
@@ -839,7 +839,7 @@ REPLAY: ld      (RPN),hl
         ld      d,a
         call    ENG_FIND
         jr      nz,.x                   ; (a record that does not replay: stop there)
-        call    DOQUIET
+        call    DOQUIET                 ; silent: no sound, no redo cut, no drawing per ply
         jr      .r
 .x:     call    CLRMARK
         jp      SETSTAT
@@ -858,8 +858,8 @@ FULLUPD:
 ;------------------------------------------------------------------------------
 ; SANPTR: HL = SANBUF + 8 x HL
 ;   Clobbers: F, DE, HL.
-SANPTR: add     hl,hl
-        add     hl,hl
+SANPTR: add     hl,hl                   ; 8 bytes a ply: the longest SAN, 'Qa1xb2+' with the
+        add     hl,hl                   ; figurine as one byte, fits with its 00h
         add     hl,hl
         ld      de,SANBUF
         add     hl,de
@@ -869,7 +869,7 @@ SANPTR: add     hl,hl
 ; its check sign, at SANBUF[GPLY]
 ;   Clobbers: all registers (outside code is called).
 SANPRE: ld      a,(hl)
-        ld      (SF),a
+        ld      (SF),a                  ; from, to, flag of the entry, before the engine plays it
         inc     hl
         ld      a,(hl)
         ld      (ST),a
@@ -893,19 +893,19 @@ SANPRE: ld      a,(hl)
         call    SANPTR
         ex      de,hl                   ; DE = output
         ld      a,(SG)
-        bit     6,a
+        bit     6,a                     ; flag bit 6: castling; the king's file tells which side
         jr      z,.nc
         ld      hl,SOO                  ; castling
         ld      a,(ST)
         and     7
-        cp      6
+        cp      6                       ; the king to the g-file: O-O
         jr      z,.cs
         ld      hl,SOOO
 .cs:    call    STRCPY
         jr      .end
 .nc:    ld      a,(SP0)
         and     7
-        cp      1
+        cp      1                       ; type 1: a pawn has no figurine in SAN
         jr      nz,.pc
         ld      a,(SCAP)                ; a pawn: "exd5", "e8=Q"
         or      a
@@ -916,9 +916,9 @@ SANPRE: ld      a,(hl)
         ld      (de),a
         inc     de
 .p1:    ld      a,(ST)
-        call    .sq
+        call    .sq                     ; the target square
         ld      a,(SG)
-        and     7
+        and     7                       ; flag bits 0-2: the promotion's piece type, 0 for none
         jr      z,.end
         ld      c,a
         ld      a,'='
@@ -982,7 +982,7 @@ SANPRE: ld      a,(hl)
         ld      (de),a
         inc     de
         ret
-FIGTAB: DB      0, 0, 84h, 80h, 0, 83h, 82h, 81h
+FIGTAB: DB      0, 0, 84h, 80h, 0, 83h, 82h, 81h ; engine type 0-7 -> figurine code 80h-85h (font.py: K Q R B N P), 0 for none
 SOO:    DB      "O-O", 0
 SOOO:   DB      "O-O-O", 0
 SF:     DB      0
@@ -995,25 +995,25 @@ SANEND: DW      0
 ; SANAMB: another piece of the same kind can reach the target too?
 ; A = bit 0 the file is needed, bit 1 the rank
 ;   Clobbers: all registers (outside code is called).
-SANAMB: call    ENG_LEGAL
+SANAMB: call    ENG_LEGAL               ; the current legal list: the position before the move
         ld      d,0                     ; D bit 7: ambiguous, bit 0 same file seen, bit 1 same rank seen
 .l:     ld      a,b
         or      c
         jr      z,.x
         ld      a,(ST)
-        inc     hl
+        inc     hl                      ; another entry to the same target ...
         cp      (hl)
         dec     hl
         jr      nz,.n
-        ld      a,(SF)
+        ld      a,(SF)                  ; ... from another square ...
         cp      (hl)
         jr      z,.n
         push    hl
         ld      l,(hl)
         ld      h,HIGH E_BRD
         ld      a,(SP0)
-        cp      (hl)
-        ld      a,l
+        cp      (hl)                    ; ... with the same kind of piece (the code, colour
+        ld      a,l                     ; included) competes for the move
         pop     hl
         jr      nz,.n
         set     7,d
@@ -1050,10 +1050,10 @@ SANAMB: call    ENG_LEGAL
 ;   Clobbers: AF, C, HL.
 SANPOST:
         ld      a,(DSTATE)
-        rra
+        rra                             ; bit 0: check ...
         ret     nc
         ld      c,'+'
-        rra
+        rra                             ; ... bit 1 too: no legal move, mate
         jr      nc,.p
         ld      c,'#'
 .p:     ld      hl,(SANEND)
@@ -1072,8 +1072,8 @@ ISPROM: ld      l,b
         ret     nz
         ld      a,c
         and     70h
-        ret     z                       ; rank 1
-        cp      70h                     ; rank 8
+        ret     z                       ; a black pawn's last rank
+        cp      70h                     ; a white pawn's; Z either way
         ret
 
 ; PROMSEL: A = the promotion type chosen (7 Q, 6 R, 5 B, 2 N; RETURN or a click: queen),
@@ -1083,7 +1083,7 @@ PROMSEL:
         ld      a,S_PROMO
         ld      (STATID),a
         call    DRAWSTAT
-        call    KQFLUSH
+        call    KQFLUSH                 ; keys typed before the question are not the answer
         call    MSREAD                  ; the button that made the move may still be down
         and     1
         ld      (PRBP),a
@@ -1114,14 +1114,14 @@ PROMSEL:
         ld      a,0
         jr      z,.x
         ld      hl,PRKEYS
-        ld      a,(LANG)
-        cp      1
+        ld      a,(LANG)                ; the letters follow the language: German players
+        cp      1                       ; type D(ame) T(urm) L(aeufer) S(pringer)
         jr      nz,.k
         ld      hl,PRKEYD
 .k:     ld      a,(hl)
         inc     hl
         cp      0FFh
-        jr      z,.w
+        jr      z,.w                    ; an unknown key: keep waiting
         cp      b
         ld      a,(hl)
         inc     hl
@@ -1132,6 +1132,6 @@ PROMSEL:
         pop     af
         ret
 PRBP:   DB      0
-; key, type pairs
+; key, type pairs: the keyboard matrix position (row x 8 + bit) of the letter, the engine piece type
 PRKEYS: DB      4*8+6, 7,  4*8+7, 6,  2*8+7, 5,  4*8+3, 2,  0FFh        ; Q R B N
 PRKEYD: DB      3*8+1, 7,  5*8+1, 6,  4*8+1, 5,  5*8+0, 2,  0FFh        ; D T L S

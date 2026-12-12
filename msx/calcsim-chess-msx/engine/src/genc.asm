@@ -59,13 +59,13 @@
         MACRO   CRAY step, base
         ld      l,b
 1:      ld      a,l
-        add     a,step
+        add     a,step                  ; the step is an immediate operand: no direction table
         ld      l,a
-        ld      a,(hl)
-        or      a
+        ld      a,(hl)                  ; the sentinel 80h on off-board squares ends the ray here
+        or      a                       ; too: no separate 0x88 test (it is non-zero)
         jr      z,1B
-        and     88h
-        cp      c
+        and     88h                     ; enemy piece: (byte AND 88h) = C; own pieces and the
+        cp      c                       ; sentinel fail for either colour
         jr      nz,2F
         STC     base
 2:
@@ -104,7 +104,7 @@
         jr      nz,4F
         ld      a,b                     ; en passant: flag 80h, score 47h
         ld      (de),a
-        inc     e
+        inc     e                       ; INC E inside the 4-byte-aligned entry, INC DE at its end
         ld      a,l
         ld      (de),a
         inc     e
@@ -143,8 +143,8 @@
         add     a,a
         add     a,a
         add     a,a
-        add     a,9Fh
-        ld      (de),a
+        add     a,9Fh                   ; 8 x victim + 3Fh + 60h: the capture's score plus the
+        ld      (de),a                  ; queening bonus (3Fh = 40h - pawn type 1)
         inc     de
 1:
         ENDM
@@ -258,14 +258,14 @@ GCSLOT: ld      a,ixl
         ld      l,a
         jp      (hl)
 GCNEXT: inc     ixl
-        ld      a,ixl
-        and     0Fh
+        ld      a,ixl                   ; the side's 16 slots: done when the slot number's low
+        and     0Fh                     ; nibble wraps to 0 (slots 0-15 or 16-31)
         jp      nz,GCSLOT
         ld      (MVPUT),de
         ret
 
 GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
-        CSTEP   21h, 3Eh
+        CSTEP   21h, 3Eh                ; the knight's eight steps, unrolled in DIRS/KNOFF order
         CSTEP   1Fh, 3Eh
         CSTEP   12h, 3Eh
         CSTEP   0Eh, 3Eh
@@ -308,8 +308,8 @@ GCQ:    ld      h,BRDH                  ; queen (40h - 7)
         jp      GCNEXT
 GCPW:   ld      h,BRDH                  ; white pawn
         ld      a,b
-        and     0F0h
-        cp      60h
+        and     0F0h                    ; a pawn on its 7th rank (row 60h): captures queen, and
+        cp      60h                     ; the push is a queening; below it captures only
         jr      z,.p7
         PCAP    0Fh
         PCAP    11h

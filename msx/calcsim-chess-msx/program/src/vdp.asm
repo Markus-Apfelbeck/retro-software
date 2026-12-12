@@ -28,7 +28,7 @@
 ; VREG: VDP register C = A. The caller disables interrupts (R#15 and the
 ; two-byte write must not be split by the interrupt routine's status read).
 ;   Clobbers: AF.
-VREG:   out     (VDPC),a
+VREG:   out     (VDPC),a                ; the value first, then 80h + the register number
         ld      a,c
         or      80h
         out     (VDPC),a
@@ -37,14 +37,14 @@ VREG:   out     (VDPC),a
 ; VSTAT2: A = S#2 (bit 7 TR, bit 0 CE). Interrupts on again afterwards.
 ;   Clobbers: AF.
 VSTAT2: di
-        ld      a,2
+        ld      a,2                     ; R#15 = 2: port 99h reads S#2 ...
         out     (VDPC),a
         ld      a,8Fh
         out     (VDPC),a
         in      a,(VDPC)
         push    af
-        xor     a
-        out     (VDPC),a
+        xor     a                       ; ... and back to S#0, which the BIOS and the interrupt
+        out     (VDPC),a                ; routine expect between calls
         ld      a,8Fh
         out     (VDPC),a
         pop     af
@@ -69,8 +69,8 @@ VCMD:   call    WAITCE
         ld      c,17
         call    VREG
         ld      hl,CMDB
-        ld      bc,15 * 256 + VDPI
-        otir
+        ld      bc,15 * 256 + VDPI      ; R#32-R#46 in one OTIR through port 9Bh: the command
+        otir                            ; starts with the write of R#46
         ei
         ret
 
@@ -90,13 +90,13 @@ SETDST: ld      (CMDB+4),hl
 FILLH:  call    SETDST
         ld      a,(FCOL)
 FILLC:  ld      b,a                     ; (TSHOW: colour A, SETDST done)
-        add     a,a
+        add     a,a                     ; HMMV writes whole bytes: the colour in both nibbles
         add     a,a
         add     a,a
         add     a,a
         or      b
         ld      (CMDB+12),a
-        ld      a,0C0h
+        ld      a,0C0h                  ; HMMV: high-speed fill, two pixels a byte
         ld      (CMDB+14),a
         jp      VCMD
 
@@ -124,7 +124,7 @@ COPYT:  call    SETDST
 COPYH:  call    SETDST
         ld      (CMDB+0),ix
         ld      (CMDB+2),iy
-        ld      a,0D0h
+        ld      a,0D0h                  ; HMMM: high-speed byte copy (even x and width)
         ld      (CMDB+14),a
         jp      VCMD
 
@@ -136,7 +136,7 @@ COPYH:  call    SETDST
 HMMCR:  push    bc
         call    SETDST
         pop     bc
-        ld      a,(ix+0)
+        ld      a,(ix+0)                ; HMMC takes its first byte with the command (R#44)
         inc     ix
         ld      (CMDB+12),a
         srl     b                       ; bytes per row
@@ -204,14 +204,14 @@ HMROWS: DB      0
 ;   Clobbers: AF, BC, HL.
 ;------------------------------------------------------------------------------
 SPRINIT:
-        ld      hl,0F000h               ; patterns 0-7 (two 16 x 16 shapes)
+        ld      hl,0F000h               ; patterns 0-7, two 16 x 16 shapes (tables set by VREGS)
         call    VWADDR
         ld      hl,PTRPAT
         ld      b,64
 .p:     ld      a,(hl)
         out     (VDPD),a
         inc     hl
-        nop
+        nop                             ; a NOP between VRAM writes, the same spacing as the reads
         djnz    .p
         ld      hl,0F800h               ; colours: sprite 0 white, 1 black, 16 lines each
         call    VWADDR
@@ -232,7 +232,7 @@ SPRINIT:
 SPRHIDE:
         ld      hl,0FA00h
         call    VWADDR
-        ld      a,216
+        ld      a,216                   ; Y = 216 ends the sprite list in mode 2: no pointer
         out     (VDPD),a
         ret
 
@@ -241,7 +241,7 @@ SPRHIDE:
 SPRPUT: ld      hl,0FA00h
         call    VWADDR
         ld      hl,(MSX)
-        srl     h
+        srl     h                       ; sprite x counts 256 across the 512-pixel screen
         rr      l
         ld      c,l                     ; C = x / 2
         ld      a,(MSY)
@@ -262,20 +262,20 @@ SPRPUT: ld      hl,0FA00h
         out     (VDPD),a
         xor     a
         out     (VDPD),a
-        ld      a,216
+        ld      a,216                   ; 216 after two sprites: the list ends there
         out     (VDPD),a
         ret
 
 ; VWADDR: VRAM write address HL (page 0, below 10000h)
 ;   Clobbers: AF, C.
 VWADDR: di
-        ld      a,h                     ; R#14 = A16-A14
+        ld      a,h                     ; the 17-bit VRAM address: A16-A14 into R#14, then the
         rlca
         rlca
         and     3
         ld      c,14
         call    VREG
-        ld      a,l
+        ld      a,l                     ; low 14 bits through port 99h, bit 6 set for writing
         out     (VDPC),a
         ld      a,h
         and     3Fh
@@ -296,7 +296,7 @@ VRADDR: di
         ld      a,l
         out     (VDPC),a
         ld      a,h
-        and     3Fh
+        and     3Fh                     ; bit 6 clear: a read address
         out     (VDPC),a
         ei
         ret
@@ -326,8 +326,8 @@ STRLOAD:
         call    BDOS
         or      a
         jr      z,.op
-        di
-        halt
+        di                              ; no language file: the program cannot say anything,
+        halt                            ; so it stops (the disk is incomplete)
 .op:    ld      hl,1
         ld      (FCB+14),hl
         dec     hl

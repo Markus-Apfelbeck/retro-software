@@ -37,8 +37,8 @@ DLBUF   EQU ENGBUF              ; the game buffers and the board mirror, all set
                                 ; afterwards by GAMEINI's ENG_NEW)
 
 ; the files: the ENG_DATA id, the bit in DLIN, the FCB name, the length, the sum
-DLTAB:  DB      1, 1, "KPKA    BIN"
-        DW      KPKLENA, KPKSUMA
+DLTAB:  DB      1, 1, "KPKA    BIN"     ; per file: the ENG_DATA id, its bit in DLIN, the FCB name,
+        DW      KPKLENA, KPKSUMA        ; the expected length and 16-bit byte sum (gen/engine.inc)
         DB      2, 2, "KPKD    BIN"
         DW      KPKLEND, KPKSUMD
         DB      3, 4, "BOOK    BIN"
@@ -47,8 +47,8 @@ DLTABE:
 DLTSZ   EQU 17
 
 DATLOAD:
-        ld      hl,KCOPYS
-        ld      de,KCOPY
+        ld      hl,KCOPYS               ; KCOPY into page 3: it maps a segment over page 2, where
+        ld      de,KCOPY                ; this code lives, so it cannot run from here
         ld      bc,KCOPYE - KCOPYS
         ldir
         ld      hl,DLTAB
@@ -65,7 +65,7 @@ DATLOAD:
 ; DLFILE: the file of the entry at DLENT
 ;   Clobbers: all registers (outside code is called).
 DLFILE: ld      ix,(DLENT)
-        ld      a,(ix+0)
+        ld      a,(ix+0)                ; A = the file id, B = 0: ask
         ld      b,0
         ENGCALL A_DATA                  ; its segment and load address
         ret     c                       ; the engine holds none for it
@@ -76,8 +76,8 @@ DLFILE: ld      ix,(DLENT)
         ld      d,(ix+14)
         add     hl,de
         ret     c
-        ld      a,h
-        cp      0C1h
+        ld      a,h                     ; the file must end at or below C000h: a load address
+        cp      0C1h                    ; from the engine and a length from the table, checked
         ret     nc
         cp      0C0h
         jr      nz,.in
@@ -106,8 +106,8 @@ DLFILE: ld      ix,(DLENT)
         or      a
         jp      nz,.close               ; a disk error: not reported
         ld      bc,(DKHL)
-        ld      a,b
-        or      c
+        ld      a,b                     ; no bytes read: the end of the file
+        or      c                       ; (each block is up to 4 KB, the buffer at C000h)
         jr      z,.eof
         ld      hl,(DLDST)              ; longer than the file should be: stop
         add     hl,bc
@@ -123,7 +123,7 @@ DLFILE: ld      ix,(DLENT)
         ld      a,b
         ld      b,c
         ld      c,a
-        inc     b
+        inc     b                       ; two nested DJNZ counts for up to 4,096 bytes
         ld      a,e
 .sum:   add     a,(hl)                  ; about 40 T a byte (57 before, 11 Dec)
         jr      nc,.s1
@@ -138,27 +138,27 @@ DLFILE: ld      ix,(DLENT)
         ld      hl,DLBUF
         ld      de,(DLDST)
         ld      a,(DLSEG)
-        call    KCOPY                   ; DE moves on with the copy
+        call    KCOPY                   ; page 3 -> the segment, interrupts off (KCOPY)
         ld      (DLDST),de
         jr      .blk
 .eof:   ld      hl,(DLDST)              ; the whole file, and its sum
         ld      de,(DLEND)
         or      a
-        sbc     hl,de
+        sbc     hl,de                   ; exactly the expected length ...
         jr      nz,.close
         ld      ix,(DLENT)
         ld      hl,(DLSUM)
         ld      e,(ix+15)
         ld      d,(ix+16)
         sbc     hl,de                   ; (CY = 0 from the compare above)
-        jr      nz,.close
+        jr      nz,.close               ; ... and the expected sum, or the engine is not told
         ld      a,1
         ld      (DLOKF),a
 .close: ld      de,FCB
         ld      c,10h                   ; close
         call    DSKCALL
 .back:  di
-        call    RAMIN                   ; the engine's page 0 back
+        call    RAMIN                   ; the disk calls left the ROMs in pages 0 and 1
         ei
         ld      a,(DLOKF)
         or      a
@@ -221,9 +221,9 @@ DLVS:   DW      0, 0, 0         ; the sums read back (KPKA, KPKD, BOOK)
 ; DE = to, BC = bytes; interrupts off
 ;   Clobbers: AF, BC, DE, HL.
 KCOPYS: out     (0FEh),a
-        ldir
+        ldir                            ; the segment in page 2 for the copy only, then the
         ld      a,(UISEG)
-        out     (0FEh),a
+        out     (0FEh),a                ; program's own segment back
         ret
 KCOPYE:
         ASSERT  KCOPYE - KCOPYS <= 10

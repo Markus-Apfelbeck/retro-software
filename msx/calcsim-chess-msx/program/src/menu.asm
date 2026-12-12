@@ -40,7 +40,7 @@ MF_BOOL EQU 04h                 ; marked when (variable != 0) == (value != 0)
 ; MNBAR: A = the title under the pointer (0-7), 0FFh past the last
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
-MNBAR:  ld      de,MENUX + 2
+MNBAR:  ld      de,MENUX + 2            ; MENUX + 2: each title's right edge is the next one's left
         ld      b,0
 .l:     ld      a,(de)
         ld      c,a
@@ -50,15 +50,15 @@ MNBAR:  ld      de,MENUX + 2
         push    de
         ld      d,a
         ld      e,c
-        ld      hl,(MSX)
+        ld      hl,(MSX)                ; the first title whose right edge lies beyond the pointer
         or      a
         sbc     hl,de
         pop     de
         ld      a,b
-        ret     c
+        ret     c                       ; is the one under it
         inc     b
         ld      a,b
-        cp      8
+        cp      8                       ; eight titles on the bar
         jr      c,.l
         ld      a,0FFh
         ret
@@ -77,15 +77,15 @@ MENU:   ld      (MNIDX),a
         ld      a,(JOYP)
         ld      (MNJP),a
 .open:  call    MNOPEN
-.loop:  halt
-        call    KSCAN
+.loop:  halt                            ; one frame per round: the menu is modal, the clocks stand
+        call    KSCAN                   ; the matrix for the held arrows; the queue for presses
         call    MNMOUSE                 ; A: 0 nothing, 1 choose, 2 close, 3 another menu
         or      a
         jr      nz,.act
         call    MNKEYS
         or      a
         jr      z,.loop
-.act:   cp      3
+.act:   cp      3                       ; the pointer slid onto another title: that menu instead
         jr      nz,.a1
         call    MNCLOSE
         jr      .open
@@ -98,22 +98,22 @@ MENU:   ld      (MNIDX),a
         cp      1
         ret     nz
         ld      a,(MNHI)                ; the chosen item's handler, A = its value
-        call    MNITP
+        call    MNITP                   ; the item's 9 bytes: id, flags, value, mark, handler, key
         inc     hl
         inc     hl
-        ld      a,(hl)
-        ld      de,3
+        ld      a,(hl)                  ; A = the value
+        ld      de,3                    ; +5: the handler's address
         add     hl,de
         ld      e,(hl)
         inc     hl
         ld      d,(hl)
         ex      de,hl
-        jp      (hl)
+        jp      (hl)                    ; the handler returns to MENU's caller
 
 ; MNOPEN: geometry of menu MNIDX, save the screen under it, draw it
 ;   Clobbers: AF, BC, DE, HL, IX, IY.
 MNOPEN: ld      a,(MNIDX)
-        add     a,a
+        add     a,a                     ; MENUS: one pointer per menu, in the bar's order
         ld      hl,MENUS
         add     a,l
         ld      l,a
@@ -123,7 +123,7 @@ MNOPEN: ld      a,(MNIDX)
         inc     hl
         ld      h,(hl)
         ld      l,a
-        ld      a,(hl)
+        ld      a,(hl)                  ; the item count first, then the items
         ld      (MNCNT),a
         inc     hl
         ld      (MNPTR),hl
@@ -139,14 +139,14 @@ MNOPEN: ld      a,(MNIDX)
 .w:     ld      (MNI),a
         call    MNITP
         push    hl
-        ld      a,(hl)
+        ld      a,(hl)                  ; the label's string id: the width in the current language
         call    GETSTR
         call    TWIDTH
         ld      hl,(MNLW)
         call    MAXHL
         ld      (MNLW),hl
         pop     hl
-        ld      de,7
+        ld      de,7                    ; +7: the key text (0: none)
         add     hl,de
         ld      a,(hl)
         inc     hl
@@ -169,7 +169,7 @@ MNOPEN: ld      a,(MNIDX)
         ld      de,48
         add     hl,de
         ld      a,l
-        and     0FEh
+        and     0FEh                    ; even: HMMM and HMMV address whole bytes (2 pixels)
         ld      l,a
         ld      (MNW),hl
         ld      a,(MNIDX)               ; x = the title's left edge - 4, even, on the screen
@@ -183,7 +183,7 @@ MNOPEN: ld      a,(MNIDX)
         inc     hl
         ld      h,(hl)
         ld      l,a
-        ld      de,4
+        ld      de,4                    ; 4 pixels left of the title, clipped at the left edge ...
         or      a
         sbc     hl,de
         jr      nc,.x2
@@ -192,7 +192,7 @@ MNOPEN: ld      a,(MNIDX)
         push    hl
         ld      de,(MNW)
         add     hl,de
-        ld      de,512 + 1
+        ld      de,512 + 1              ; ... and moved left if it would leave the screen's 512
         or      a
         sbc     hl,de
         pop     hl
@@ -207,11 +207,11 @@ MNOPEN: ld      a,(MNIDX)
         ld      a,(MNRH)
         call    MULAE
         ld      a,l
-        add     a,3
+        add     a,3                     ; 1 pixel above the first row, 2 below the last
         ld      (MNH),a
         ; the screen under it to page 1
-        ld      ix,(MNX)
-        ld      iy,L_MENUH
+        ld      ix,(MNX)                ; one HMMM saves the whole rectangle under the menu in
+        ld      iy,L_MENUH              ; VRAM page 1, so closing redraws nothing
         ld      hl,(MNX)
         ld      de,MN_SAVEY
         ld      bc,(MNW)
@@ -224,7 +224,7 @@ MNOPEN: ld      a,(MNIDX)
         ld      de,L_MENUH
         ld      bc,(MNW)
         ld      a,(MNH)
-        call    FILLH
+        call    FILLH                   ; a 2-pixel frame in dark grey, then the paper
         ld      a,C_MENU                ; the paper inside
         ld      (FCOL),a
         ld      hl,(MNX)
@@ -242,7 +242,7 @@ MNOPEN: ld      a,(MNIDX)
         ld      a,0FFh
         ld      (MNHI),a
         ld      hl,(MSX)                ; the pointer counts as moved at the first look
-        dec     hl
+        dec     hl                      ; MNLX <> MSX: the first MNMOUSE round looks at the pointer
         ld      (MNLX),hl
         xor     a
 .d:     push    af
@@ -255,25 +255,25 @@ MNOPEN: ld      a,(MNIDX)
         ld      a,(MNKB)                ; opened by a key: the first item that can be chosen
         or      a
         ret     z
-        ld      b,1
+        ld      b,1                     ; B = +1: forward from 'none' to the first enabled item
         jp      MNSTEP
 
 ; MNCLOSE: the screen under the menu back
 ;   Clobbers: AF, BC, DE, HL, IX, IY.
 MNCLOSE:
-        ld      ix,(MNX)
+        ld      ix,(MNX)                ; the saved rectangle back: one HMMM, the VDP's work
         ld      iy,MN_SAVEY
         ld      hl,(MNX)
         ld      de,L_MENUH
         ld      bc,(MNW)
         ld      a,(MNH)
         call    COPYH
-        jp      WAITCE
+        jp      WAITCE                  ; and wait for it, so nothing draws over it half-done
 
 ; MNITP: HL = item A of the open menu
 ;   Clobbers: F, DE, HL.
 MNITP:  ld      l,a
-        ld      h,0
+        ld      h,0                     ; HL = 9 x A (MNISZ = 9) + the menu's first item
         ld      d,h
         ld      e,l
         add     hl,hl
@@ -290,7 +290,7 @@ MULAE:  ld      hl,0
         ld      d,0
         or      a
         ret     z
-.m:     add     hl,de
+.m:     add     hl,de                   ; repeated addition: A is a row count (at most 9)
         dec     a
         jr      nz,.m
         ret
@@ -310,10 +310,10 @@ MAXHL:  push    hl
 MNENA:  ld      hl,(MNIP)
         inc     hl
         ld      b,(hl)
-        bit     0,b
+        bit     0,b                     ; MF bit 0: the item needs a turbo R (the CPU items)
         jr      z,.e1
         ld      a,(CPUM)
-        cp      0FFh
+        cp      0FFh                    ; an MSX2 shows them in grey and never chooses them
         jr      z,.no
 .e1:
 .yes:   xor     a
@@ -334,10 +334,10 @@ MNCHK:  ld      hl,(MNIP)
         inc     hl
         ld      h,(hl)
         ld      l,a
-        or      h
+        or      h                       ; no variable: never marked
         jr      z,.no
         ld      a,(hl)
-        bit     2,b
+        bit     2,b                     ; MF bit 2: a flag item, marked when the variable and the
         jr      z,.cmp
         or      a                       ; as booleans
         jr      z,.b0
@@ -349,7 +349,7 @@ MNCHK:  ld      hl,(MNIP)
         ld      a,1
 .b1:    cp      d
         ret
-.cmp:   cp      c
+.cmp:   cp      c                       ; else marked when the variable holds this item's value
         ret
 .no:    ld      a,1
         or      a
@@ -376,7 +376,7 @@ MNDITEM:
         ld      (MNINK),a
         call    MNENA
         jr      z,.c1
-        ld      a,C_GREY
+        ld      a,C_GREY                ; not available here: grey, no bullet
         ld      (MNINK),a
         jr      .nb
 .c1:    call    MNCHK                   ; the current choice: a bullet
@@ -393,7 +393,7 @@ MNDITEM:
         call    GETSTR
         push    hl
         ld      hl,(MNX)
-        ld      bc,20
+        ld      bc,20                   ; the label 20 pixels in, after the bullet's column
         add     hl,bc
         ld      b,h
         ld      c,l
@@ -413,11 +413,11 @@ MNDITEM:
         ld      hl,(MNX)
         ld      bc,(MNW)
         add     hl,bc
-        ld      bc,-12
+        ld      bc,-12                  ; 12 pixels from the right edge, the key's own width left
         add     hl,bc
         or      a
         sbc     hl,de
-        res     0,l
+        res     0,l                     ; even: the text box starts on a whole byte
         ld      b,h
         ld      c,l
         pop     hl
@@ -429,7 +429,7 @@ MNTXT:  push    bc
         call    TWIDTH
         ex      de,hl
         inc     hl
-        inc     hl
+        inc     hl                      ; +2 and even: the box is a whole number of bytes
         res     0,l
         ld      a,(MNINK)
         ld      d,a
@@ -486,11 +486,11 @@ MNXOR:  cp      0FFh
         dec     bc
         ld      a,(MNRH)
         call    SETDST
-        ld      a,C_MENU XOR C_BLACK
+        ld      a,C_MENU XOR C_BLACK    ; XOR 13 swaps paper 12 and ink 1 and leaves other
         ld      (CMDB+12),a
-        ld      a,83h                   ; LMMV, XOR
+        ld      a,83h                   ; colours distinct: the same command unlights the row
         ld      (CMDB+14),a
-        jp      VCMD
+        jp      VCMD                    ; 15 register bytes; the VDP recolours the row alone
 
 ; MNSTEP: B = +1 or -1: the next item that can be chosen, round the end
 ;   Clobbers: AF, BC, DE, HL.
@@ -499,19 +499,19 @@ MNSTEP: ld      a,(MNCNT)
         ld      a,(MNHI)
         cp      0FFh
         jr      nz,.s
-        ld      a,b
+        ld      a,b                     ; nothing lit yet: forward starts before item 0,
         cp      1
         ld      a,0FFh
         jr      z,.s
-        ld      a,c
-.s:     ld      e,c                     ; at most one round
-.l:     add     a,b
+        ld      a,c                     ; backward after the last
+.s:     ld      e,c                     ; E counts the tries: a menu with no enabled item ends
+.l:     add     a,b                     ; after one round instead of looping
         cp      0FFh
-        jr      nz,.l1
+        jr      nz,.l1                  ; below 0: wrap to the last
         ld      a,c
         dec     a
 .l1:    cp      c
-        jr      c,.l2
+        jr      c,.l2                   ; past the last: wrap to 0
         xor     a
 .l2:    push    af
         push    bc
@@ -548,7 +548,7 @@ MNPT:   ld      hl,(MSX)
         ld      a,(MNRH)
         ld      e,a
         ld      a,b
-.d:     sub     e
+.d:     sub     e                       ; the row: (y - top) / row height, by subtraction
         jr      c,.r
         inc     c
         jr      .d
@@ -567,7 +567,7 @@ MNPT:   ld      hl,(MSX)
 ;------------------------------------------------------------------------------
 MNMOUSE:
         call    MSPOLL                  ; moves the pointer (its event is not used here)
-        ld      a,(MOUSE)
+        ld      a,(MOUSE)               ; no mouse in port 1: the keys and the joystick only
         or      a
         ret     z
         call    VSTAT2                  ; the VDP still lighting: look again next frame
@@ -587,14 +587,14 @@ MNMOUSE:
         ld      (MNLX),hl
         ld      a,(MSY)
         ld      (MNLY),a
-        call    MNPT
-        cp      0FFh
+        call    MNPT                    ; only a moved pointer re-lights: a still pointer costs
+        cp      0FFh                    ; no VDP command per frame
         jr      z,.btn
         ld      (MNI),a
         call    MNITP
         ld      (MNIP),hl
         call    MNENA
-        ld      a,0FFh
+        ld      a,0FFh                  ; a disabled item under the pointer lights nothing
         jr      nz,.mv1
         ld      a,(MNI)
 .mv1:   call    MNSETHI
@@ -605,7 +605,7 @@ MNMOUSE:
         ld      a,c
         ld      (MNBP),a
         ld      a,(MSY)
-        cp      L_MENUH
+        cp      L_MENUH                 ; the pointer on the menu bar (y < L_MENUH)
         jr      nc,.nb
         bit     0,c                     ; on the bar with the button down
         jr      z,.zero
@@ -634,7 +634,7 @@ MNMOUSE:
 .nb:    ld      a,b                     ; new presses
         cpl
         and     c
-        and     3
+        and     3                       ; bit 0 left, bit 1 right button
         jr      z,.rel
         bit     1,a                     ; the right button closes
         jr      nz,.cl
@@ -645,15 +645,15 @@ MNMOUSE:
 .cl:    ld      a,2
         ret
 .rel:   ld      a,c                     ; the left button released over an item
-        cpl
-        and     b
+        cpl                             ; a release, not a press, chooses: the mouse habit of
+        and     b                       ; pressing on the title and letting go on the item
         rra
         jr      nc,.zero
         call    MNPT
         cp      0FFh
         jr      z,.zero
         ld      a,(MNHI)
-        cp      0FFh
+        cp      0FFh                    ; the item must be lit (enabled) to be chosen
         jr      z,.zero
         ld      a,1
         ret
@@ -671,7 +671,7 @@ MNKEYS: call    KGET                    ; keys from the queue, one per frame
         jr      z,.ch
         cp      K_SPACE
         jr      z,.ch
-        ld      c,1
+        ld      c,1                     ; the arrows become DIRS bits (1 up, 2 down, 4 left,
         cp      K_UP
         jr      z,.j0
         ld      c,2
@@ -681,7 +681,7 @@ MNKEYS: call    KGET                    ; keys from the queue, one per frame
         cp      K_LEFT
         jr      z,.j0
         ld      c,8
-        cp      K_RIGHT
+        cp      K_RIGHT                 ; 8 right), so keys and joystick share one path
         jr      z,.j0
         ld      c,0
 .j0:    push    bc
@@ -695,15 +695,15 @@ MNKEYS: call    KGET                    ; keys from the queue, one per frame
         ld      (MNJP),a
         ld      a,d
         cpl
-        and     b
+        and     b                       ; D = joystick lines that went down this frame
         ld      d,a
         and     0Fh
         or      c
         ld      c,a                     ; C = the directions (keys or joystick)
         ld      a,d
-        bit     4,a
+        bit     4,a                     ; bit 4: trigger A chooses
         jr      nz,.ch
-        bit     5,a
+        bit     5,a                     ; bit 5: trigger B closes
         jr      nz,.cl
         bit     0,c
         jr      nz,.up
@@ -723,15 +723,15 @@ MNKEYS: call    KGET                    ; keys from the queue, one per frame
         ret
 .lf:    ld      a,(MNIDX)
         dec     a
-        jp      p,.sw
+        jp      p,.sw                   ; left from the first menu wraps to the last
         ld      a,7
         jr      .sw
 .rt:    ld      a,(MNIDX)
         inc     a
-        and     7
+        and     7                       ; right from the last wraps to the first (8 menus)
 .sw:    ld      (MNIDX),a
         ld      a,1
-        ld      (MNKB),a
+        ld      (MNKB),a                ; MNKB = 1: the new menu opens with its first item lit
         ld      a,3
         ret
 .ch:    ld      a,(MNHI)
@@ -748,7 +748,7 @@ MNKEYS: call    KGET                    ; keys from the queue, one per frame
 ; The handlers (A = the item's value). Clobbers: all registers, each (they reach
 ; the engine, the disk and the screen).
 ;------------------------------------------------------------------------------
-MH_KEY: ld      b,a                     ; as the key A
+MH_KEY: ld      b,a                     ; a menu item is its key: one action, one code path
         ld      c,0
         ld      a,EV_KEY
         jp      EVENT
@@ -789,11 +789,11 @@ MH_LOAD:
         ld      hl,GMLOAD
         call    MHDO
         ld      b,S_LOADED
-        or      a
+        or      a                       ; a load that failed leaves the game as it was
         jr      nz,MHDISK
         ld      a,b
         ld      (STATID),a
-        jp      FULLDRW                 ; (the board may be turned)
+        jp      FULLDRW                 ; the loaded game may be turned and in another place
 ; MHDO: status A, then call HL; A = its DK_*. Clobbers all registers.
 MHDO:   ld      (STATID),a
         push    hl
@@ -808,7 +808,7 @@ MHDISK: or      a
         ld      d,0
         ld      hl,MHDKS
         add     hl,de
-        ld      b,(hl)
+        ld      b,(hl)                  ; DK_* -> its message (MHDKS)
 .ok:    ld      a,b
         ld      (STATID),a
         jp      DRAWSTAT
@@ -817,7 +817,8 @@ MH_NAME:
         jp      NAMEIN
 
 ;------------------------------------------------------------------------------
-; The menus, in the order of the menu bar's titles
+; The menus, in the order of the menu bar's titles. Each: the item count, then per item DB string id,
+; flags (bit 0: turbo R only, bit 2: a flag item), value; DW the variable that marks it, the handler, the key text.
 ;------------------------------------------------------------------------------
 MENUS:  DW      MN_GAME, MN_LEVEL, MN_SIDE, MN_MOVE, MN_VIEW, MN_LANG, MN_SOUND, MN_HELP
 

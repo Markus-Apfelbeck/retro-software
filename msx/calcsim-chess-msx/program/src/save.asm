@@ -43,11 +43,11 @@ MUL3:   ld      d,h
 ; GMSAVE: the game to GAME.SAV. Out: A = DK_*
 ;   Clobbers: all registers (outside code is called).
 ;------------------------------------------------------------------------------
-GMSAVE: ld      hl,SVMAG
-        ld      de,DKBUF
+GMSAVE: ld      hl,SVMAG                ; the header is built in DKBUF (the text line buffer):
+        ld      de,DKBUF                ; nothing is drawn while a file is built and written
         ld      bc,5
         ldir
-        ld      hl,GPLY
+        ld      hl,GPLY                 ; GPLY .. CLKB, 13 bytes in the order of the variables
         ld      bc,13
         ldir
         ld      a,(FLIP)
@@ -57,7 +57,7 @@ GMSAVE: ld      hl,SVMAG
         ld      bc,15
         ldir
         ld      hl,(GTOP)
-        call    MUL3
+        call    MUL3                    ; the record with the redo part: 3 x GTOP bytes
         push    hl
         ld      b,h
         ld      c,l
@@ -65,7 +65,7 @@ GMSAVE: ld      hl,SVMAG
         ld      hl,GMREC
         ld      a,b
         or      c
-        jr      z,.c
+        jr      z,.c                    ; an empty record: LDIR with BC = 0 would copy 64 KB
         ldir
 .c:     pop     hl
         push    hl
@@ -75,7 +75,7 @@ GMSAVE: ld      hl,SVMAG
         ld      c,l
         ld      hl,SVNAM
         ld      de,DKBUF
-        call    DKCREAT
+        call    DKCREAT                 ; DKCREAT checks the room first (disk.asm)
         pop     bc
         jp      nz,DKEND
         ld      hl,SVHL
@@ -122,7 +122,7 @@ GMLOAD: ld      hl,SVNAM
         ld      hl,DKBUF
         ld      de,SVMAG
         ld      b,5
-.m:     ld      a,(de)
+.m:     ld      a,(de)                  ; the magic and the version: "CMSX", 1
         cp      (hl)
         jp      nz,.bad
         inc     hl
@@ -146,8 +146,8 @@ GMLOAD: ld      hl,SVNAM
         or      a
         sbc     hl,de
         jp      nz,.bad
-        ld      a,(DKBUF+9)             ; COMPS: 0, 8 or 0FFh
-        or      a
+        ld      a,(DKBUF+9)             ; every header value is range-checked: a damaged or
+        or      a                       ; foreign file must never reach the game's variables
         jr      z,.cm
         cp      8
         jr      z,.cm
@@ -166,8 +166,8 @@ GMLOAD: ld      hl,SVNAM
         xor     a                       ; the name ends in the field
         ld      (DKBUF + SVHL - 1),a
         ; the moves: each the engine's own entry in its position
-        call    ENG_NEW
-        ld      hl,DKBUF + SVHL
+        call    ENG_NEW                 ; every move is checked by the engine in the position it
+        ld      hl,DKBUF + SVHL         ; is played from: a file cannot inject an illegal move
         ld      bc,(DKBUF+7)
 .v:     ld      a,b
         or      c
@@ -186,7 +186,7 @@ GMLOAD: ld      hl,SVNAM
         jr      nz,.badv
         push    hl
         ld      b,3
-.e:     ld      a,(de)
+.e:     ld      a,(de)                  ; all three bytes equal: the flag too (promotion piece)
         cp      (hl)
         jr      nz,.ne
         inc     hl
@@ -201,8 +201,8 @@ GMLOAD: ld      hl,SVNAM
         dec     bc
         jr      .v
 .badv:  pop     bc
-        ld      hl,(GPLY)               ; the current game back into the engine
-        call    REPLAY
+        ld      hl,(GPLY)               ; the game being played goes back into the engine as if
+        call    REPLAY                  ; nothing had been tried
 .bad:   ld      a,DK_BAD
         ret
 .good:  ld      hl,DKBUF+5
@@ -223,13 +223,13 @@ GMLOAD: ld      hl,SVNAM
         ld      de,GMREC
         ld      a,b
         or      c
-        jr      z,.r
+        jr      z,.r                    ; an empty record: no LDIR (BC = 0 would copy 64 KB)
         ldir
 .r:     call    STCLR
         ld      hl,(GPLY)
         call    REPLAY
         ld      a,1
-        ld      (PAUSE),a
+        ld      (PAUSE),a               ; the loaded position waits for the player
         ld      a,(OVER)                ; a finished game: its score file is not written again
         ld      (SCDONE),a
         xor     a
@@ -249,7 +249,7 @@ SCSAVE: ld      a,1
         ld      hl,SCPAT                ; SCORE???.PGN: the highest number
         call    DKNAME
         ld      de,DKBUF                ; (each directory entry found comes here)
-        ld      c,1Ah
+        ld      c,1Ah                   ; the DTA: each directory entry found arrives here
         call    DSKCALL
         ld      hl,0
         ld      (SCNUM),hl
@@ -258,12 +258,12 @@ SCSAVE: ld      a,1
         call    DSKCALL
         or      a
         jr      nz,.e
-        ld      hl,DKBUF+6              ; the entry: drive, then the name; nnn at 5-7
+        ld      hl,DKBUF+6              ; a name like SCORE012: three digits or not a score file
         call    DIG3
         jr      c,.nx
         ld      de,(SCNUM)
         push    hl
-        or      a
+        or      a                       ; keep the highest number found
         sbc     hl,de
         pop     hl
         jr      c,.nx
@@ -283,8 +283,8 @@ SCSAVE: ld      a,1
         ld      a,DK_FULL               ; SCORE999 is there: no number left
         jp      nc,.end
         ld      hl,(SCNUM)              ; the name: 1000 + n as text, its last three digits
-        ld      de,1001
-        add     hl,de
+        ld      de,1001                 ; 1001 + n: DEC16 gives four digits, the last three are
+        add     hl,de                   ; the number with its leading zeros
         ld      de,STRB
         call    DEC16
         ld      hl,SCPAT
@@ -311,12 +311,12 @@ DIG3:   ld      de,0
 .d:     ld      a,(hl)
         sub     '0'
         cp      10
-        ccf
+        ccf                             ; CY: not a digit
         ret     c
         push    hl
         ld      h,d
         ld      l,e
-        add     hl,hl
+        add     hl,hl                   ; DE = DE x 10 + the digit
         add     hl,hl
         add     hl,de
         add     hl,hl
