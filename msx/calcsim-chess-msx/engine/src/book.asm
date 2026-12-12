@@ -186,30 +186,17 @@ BOOK:   ld      a,(BKLD)                ; the file loaded and checked (ENG_DATA)
 .m1:    add     a,a
         add     a,CAND & 0FFh
         ld      e,a
-        ld      d,CAND >> 8             ; DE = the pick (from, to)
-        ld      hl,(RMLO)
-.r1:    push    hl                      ; the end of the root list: not legal
-        ld      bc,(RMHI)
-        or      a
-        sbc     hl,bc
-        pop     hl
-        jr      z,.no
+        ld      d,CAND >> 8             ; the pick (from, to)
         ld      a,(de)
-        cp      (hl)
-        jr      nz,.r2
-        inc     hl
+        ld      c,a
         inc     e
         ld      a,(de)
-        dec     e
-        cp      (hl)
-        dec     hl
-        jr      z,.hit
-.r2:    inc     hl                      ; the next entry (4 bytes)
-        inc     hl
-        inc     hl
-        inc     hl
-        jr      .r1
-.hit:   call    SETBST                  ; HL = the root entry
+        ld      b,a
+        ld      hl,(RMLO)               ; (engine log X-038) in the root list, or not legal
+        ld      de,(RMHI)
+        call    FINDMV
+        jr      nz,.no
+   call    SETBST                  ; HL = the root entry
         ld      a,1
         ld      (RKIND),a
         or      a                       ; NZ

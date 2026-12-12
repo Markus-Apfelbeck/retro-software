@@ -127,6 +127,118 @@ SEARCH: call    NODEC
         ret
 .rf9:
         ENDIF
+        IF FNULL
+;  FNULL: null-move pruning, CHESS64 LEO V's "null2" (E-103, E-108), ported
+;  12 Dec 2026 (engine log X-039).
+;
+;  The idea is old and simple: let the side to move pass. If a reduced search
+;  of the position with the opponent to move still fails high, a real move
+;  would almost surely do at least as well, and the node can be cut without
+;  looking at its moves. D. F. Beal, "Experiments with the null move", in
+;  Advances in Computer Chess 5 (1989); C. Donninger, "Null move and deep
+;  search", ICCA Journal 16/3 (1993), 137-143, for the R = 2 form used here.
+;  CHESS64 tried it twice on the 6510 and dropped it (B6, LEO II's verified
+;  form); LEO V brought it back at NULLD 2 with R = 2 and kept it.
+;
+;  Measured on the 6510 reference (b0core-l5m-null2 against b0core-l5-mop,
+;  same positions): go d3 41,219 -> 32,641 nodes (-21 %), d4 111,630 ->
+;  88,541, d5 272,502 -> 232,906; mates d5 153,845 -> 139,369. The Z80 build
+;  matches every one of those trees node for node.
+;
+;  Guards, in the 6510's order:
+;   - DEPTH >= 2;
+;   - not in check, where a pass would be illegal;
+;   - not directly below another pass (two in a row prove nothing). The 6510
+;     keeps a NULLPLY cell; this port marks the pass with MFLAG = 0C0h,
+;     castling and e.p. at once, a flag no real move can carry. The null child
+;     reads it before its own first MAKE, and CHKQ, seeing a non-zero flag,
+;     falls back to the full CHKME, just as the 6510's MFLAG $40 does;
+;   - the side to move still has a knight, bishop, rook or queen, the usual
+;     hedge against zugzwang. EPCN's per-code piece counts answer in five
+;     reads instead of the 6510's walk over sixteen PLIST slots;
+;   - static eval >= BETA (unsigned on the biased scores).
+;
+;  The pass: NULLK (keys and side), EPSQ = 0CCh, HMC = 0 (REPS then never
+;  looks back across it), MFLAG = 0C0h, and CHILD with LMRP[PLY] =
+;  min(DEPTH - 1, 2), which hands the child max(DEPTH - 3, 0). MVHI = MVPUT
+;  lets CHILD's restore put MVPUT back. The table move and the EPSQ/HMC word
+;  ride on the stack. v >= BETA returns BETA, fail-hard and without a table
+;  store, as on the 6510; on ABORT the node simply carries on.
+;
+;  Two places where the trees could have parted, and why they do not:
+;  the 6510's FNSTK guard (no null move with S below $60) has no counterpart
+;  on a 1 KB Z80 stack and never fires in the gates; and a quiescence null
+;  child counts as QSPL 0 here, from a stale FR_DEP on the 6510, which is
+;  harmless because the side to move after a pass is never in check.
+;
+;  126 bytes here plus NULLK's 24 in ZB2's page 0. When a guard fails early
+;  the node pays 30-60 T.
+        ld      a,(DEPTH)
+        cp      2
+        jr      c,.nm9
+        ld      a,(INCHK)
+        or      a
+        jr      nz,.nm9
+        ld      a,(MFLAG)
+        cp      0C0h
+        jr      z,.nm9
+        ld      a,(STM)                 ; EPCN: N, (K, -), B, R, Q of the side
+        or      EPCNL + 2
+        ld      l,a
+        ld      h,EPCNH
+        ld      a,(hl)
+        inc     l
+        inc     l
+        inc     l
+        or      (hl)
+        inc     l
+        or      (hl)
+        inc     l
+        or      (hl)
+        jr      z,.nm9
+        call    EVAL
+        ld      de,(BETA)
+        or      a
+        sbc     hl,de
+        jr      c,.nm9                  ; eval < BETA
+        ld      hl,(MVPUT)
+        ld      (MVHI),hl
+        ld      a,(PLY)
+        add     a,LMRP & 0FFh
+        ld      l,a
+        ld      h,LMRP >> 8
+        ld      a,(DEPTH)
+        cp      3
+        ld      a,2
+        jr      nc,.nm1
+        dec     a
+.nm1:   ld      (hl),a
+        ld      hl,(TTMF)               ; TTMF, TTMT
+        push    hl
+        ld      hl,(EPSQ)               ; EPSQ, HMC
+        push    hl
+        call    NULLK
+        ld      hl,0CCh                 ; e.p. none, HMC 0
+        ld      (EPSQ),hl
+        ld      a,0C0h
+        ld      (MFLAG),a
+        call    CHILD                   ; DE = v
+        pop     hl
+        ld      (EPSQ),hl
+        call    NULLK
+        pop     hl
+        ld      (TTMF),hl
+        ld      a,(ABORT)
+        or      a
+        jr      nz,.nm9
+        ld      hl,(BETA)
+        ex      de,hl
+        or      a
+        sbc     hl,de
+        ex      de,hl                   ; HL = BETA
+        ret     nc                      ; v >= BETA: cut off
+.nm9:
+        ENDIF
         xor     a                       ; futility: one ply from the leaves,
         ld      (FUTON),a               ; quiet moves cannot lift a score
         ld      a,(DEPTH)               ; far below alpha
@@ -149,15 +261,11 @@ SEARCH: call    NODEC
         ENDIF
         ld      hl,INCHK                ; FSTG: the captures and queening moves first
         set     6,(hl)                  ; (GENC), the quiet stage owed (INCHK bit 6)
-        ld      a,1
-        ld      (CAPONL),a
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
         call    GENC
         jr      SRGEN2
         ELSE
-        xor     a
-        ld      (CAPONL),a
         jr      SRGEN
         ENDIF
 QS:
@@ -187,8 +295,6 @@ QS:
         ld      a,11h                   ; in check (bit 0) | the evasion node (bit 4)
         ld      (INCHK),a
         call    NOKILL
-        xor     a
-        ld      (CAPONL),a
         jp      SRGEN                   ; (QSTG is 0: every move)
 QSN:
         ENDIF
@@ -232,8 +338,6 @@ QSN:
         call    CHKQ
 .qs3:   ld      (INCHK),a
         call    NOKILL
-        ld      a,1
-        ld      (CAPONL),a
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
         call    GENC                    ; GEN's captures-only list, faster
@@ -361,60 +465,7 @@ SRCALL:
         ld      (LMRNO),a
 .lm9:
         ENDIF
-        ld      hl,(ALPHA)              ; save the node
-        push    hl
-        ld      hl,(BETA)
-        push    hl
-        ld      hl,(DEPTH)              ; DEPTH, LEGAL
-        push    hl
-        ld      hl,(INCHK)              ; INCHK, PLY
-        push    hl
-        ld      hl,(MVCUR)
-        push    hl
-        ld      hl,(MVHI)
-        push    hl
-        ld      hl,(ALPHA)              ; the child's window: (-beta, -alpha)
-        NEGM                            ; HL = -HL (inline NEGHL)
-        ex      de,hl
-        ld      hl,(BETA)
-        NEGM                            ; HL = -HL (inline NEGHL)
-        ld      (ALPHA),hl
-        ex      de,hl
-        ld      (BETA),hl
-        ld      hl,DEPTH
-        ld      a,(hl)
-        or      a
-        jr      z,.sr2
-        dec     (hl)
-.sr2:
-        IF FLMR
-        ld      a,(PLY)                 ; FLMR: DEPTH -= R
-        add     a,LMRP & 0FFh
-        ld      l,a
-        ld      h,LMRP >> 8
-        ld      a,(DEPTH)
-        sub     (hl)
-        ld      (DEPTH),a
-        ENDIF
-        ld      hl,PLY
-        inc     (hl)
-        call    SEARCH
-SRCRET:                                 ; (FQSC: a full-width parent, see QS)
-        NEGM                            ; HL = -HL (inline NEGHL)
-        ex      de,hl                   ; DE = the move's score
-        pop     hl
-        ld      (MVHI),hl
-        ld      (MVPUT),hl
-        pop     hl
-        ld      (MVCUR),hl
-        pop     hl
-        ld      (INCHK),hl
-        pop     hl
-        ld      (DEPTH),hl
-        pop     hl
-        ld      (BETA),hl
-        pop     hl
-        ld      (ALPHA),hl
+        call    CHILD                   ; DE = the move's score
         IF FLMR
         ld      a,(PLY)                 ; FLMR: a reduced move above ALPHA is
         add     a,LMRP & 0FFh           ; searched again at full depth, same window
@@ -471,6 +522,96 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
         ld      (de),a
         ENDIF
         jp      SRNEXT
+;------------------------------------------------------------------------------
+; CHILD: search one child of a full-width node.
+;
+; Lineage: the save-negate-recurse-restore pattern is CHESS8080-2026's (itself
+; a negamax recasting of MicroChess's 1976 move loop), carried into this port
+; inline in SRCALL. On 12 Dec 2026 (engine log X-039) it became a subroutine, because
+; LEO V's null move needs exactly the same child call and the 0100h-2FFFh
+; code window had 0 bytes left: sharing it cost 4 bytes instead of ~95.
+;
+; Why the stack: on the Z80, PUSH/POP of a 16-bit cell is the cheapest way to
+; park six words (11 T per push), cheaper than per-ply arrays indexed by PLY,
+; which the 6510 needs because its stack is one 256-byte page.
+;
+; Price: CALL + RET = 27 T per full-width child (MSX M1 wait not counted).
+; Measured on go d3 (12 Dec): 16,266 -> 16,286 T/node, +0.1 %.
+;
+; Xaver (engine log X-047, 12 Dec 2026): the child's window is negated from the words
+; just pushed, and DEPTH - 1 - R and PLY + 1 are formed in registers from the
+; DEPTH and PLY words being saved, so CHILD reads each cell once and writes
+; DEPTH, PLY, ALPHA and BETA once (7 memory accesses fewer per child; on the
+; R800 each costs its own data wait).
+;
+; In:       ALPHA, BETA, DEPTH, LEGAL, INCHK, PLY, MVCUR, MVHI of the node, the
+;           move (or the pass) already made; LMRP[PLY] = R, the reduction.
+; Out:      DE = the child's score from this node's side (biased by 8000h);
+;           ALPHA .. MVHI as on entry; MVPUT = MVHI.
+; Child:    window (-BETA, -ALPHA), DEPTH' = DEPTH - 1 (not below 0) - R,
+;           PLY + 1. SEARCH returns to SRCRET, which FQSC's QS reads as "my
+;           parent is a full-width node".
+; Clobbers: A, BC, HL, flags, and whatever SEARCH clobbers.
+; Stack:    14 bytes per ply (six saved words and the return address).
+;------------------------------------------------------------------------------
+CHILD:
+        ld      hl,(ALPHA)              ; save the node, and form the child's
+        push    hl                      ; window (-beta, -alpha) from the words
+        NEGM                            ; just saved (engine log X-047: no second load)
+        ex      de,hl                   ; DE = -alpha
+        ld      hl,(BETA)
+        push    hl
+        NEGM
+        ld      (ALPHA),hl
+        ld      (BETA),de
+        ld      hl,(DEPTH)              ; DEPTH, LEGAL
+        push    hl
+        ld      a,l                     ; C = DEPTH - 1, not below 0
+        or      a
+        jr      z,.sr2
+        dec     a
+.sr2:   ld      c,a
+        ld      hl,(INCHK)              ; INCHK, PLY
+        push    hl
+        ld      a,h
+        inc     a
+        ld      (PLY),a                 ; the child's PLY
+        IF FLMR
+        ld      a,h                     ; FLMR: DEPTH -= R = LMRP[PLY]
+        add     a,LMRP & 0FFh
+        ld      l,a
+        ld      h,LMRP >> 8
+        ld      a,c
+        sub     (hl)
+        ld      c,a
+        ENDIF
+        ld      a,c
+        ld      (DEPTH),a
+        ld      hl,(MVCUR)
+        push    hl
+        ld      hl,(MVHI)
+        push    hl
+        call    SEARCH
+SRCRET:                                 ; (FQSC: a full-width parent, see QS)
+        NEGM                            ; HL = -HL (inline NEGHL)
+        ex      de,hl                   ; DE = the move's score
+        pop     hl
+        ld      (MVHI),hl
+        ld      (MVPUT),hl
+        pop     hl
+        ld      (MVCUR),hl
+        pop     hl
+        ld      (INCHK),hl
+        pop     hl
+        ld      (DEPTH),hl
+        pop     hl
+        ld      (BETA),hl
+        pop     hl
+        ld      (ALPHA),hl
+        ret
+        IF FNULL && !FSEE
+        INCLUDE "nullk.asm"
+        ENDIF
         IF FQS
 ;------------------------------------------------------------------------------
 ; QSPRN - prune a quiescence capture before it is made
@@ -577,34 +718,38 @@ QSPRN:  ld      a,(INCHK)
 ; after the beta test: the depth-3 bench went from 11,293 to 11,207 T-states
 ; per node (-0.8 %).
 ;------------------------------------------------------------------------------
-SRQMK:  ld      hl,(MVCUR)
-        call    MAKE
+SRQMK:  ld      a,(INCHK)               ; (engine log X-048) an evasion node (bit 4) needs the
+        bit     4,a                     ; key: its moves need not reset HMC
+        ld      hl,(MVCUR)
+        jr      nz,.qm1
+        call    MAKEQ
+        jr      .qm2
+.qm1:   call    MAKE
+.qm2:
         call    ILLEG
         jp      nz,SRSKIP
         ld      hl,LEGAL
         inc     (hl)
-        ld      hl,(ALPHA)              ; save the node
-        push    hl
+        ld      hl,(ALPHA)              ; save the node; the child's window
+        push    hl                      ; (-beta, -alpha) from the words just
+        NEGM                            ; saved, PLY + 1 from the saved word
+        ex      de,hl                   ; (engine log X-049, as CHILD's since engine log X-047)
         ld      hl,(BETA)
         push    hl
+        NEGM
+        ld      (ALPHA),hl
+        ld      (BETA),de
         ld      hl,(DEPTH)              ; DEPTH (0), LEGAL
         push    hl
         ld      hl,(INCHK)              ; INCHK, PLY
         push    hl
+        inc     h
+        ld      a,h
+        ld      (PLY),a
         ld      hl,(MVCUR)
         push    hl
         ld      hl,(MVHI)
         push    hl
-        ld      hl,(ALPHA)              ; the child's window: (-beta, -alpha)
-        NEGM
-        ex      de,hl
-        ld      hl,(BETA)
-        NEGM
-        ld      (ALPHA),hl
-        ex      de,hl
-        ld      (BETA),hl
-        ld      hl,PLY
-        inc     (hl)
         call    SEARCH
 SRQRET:                                 ; (FQSC: a quiescence parent, see QS)
         NEGM
@@ -679,16 +824,15 @@ SREND:
 ;  FSTG: the capture stage is used up. The quiet stage, if owed, unless
 ;  depth-1 futility would prune every quiet move (a legal move searched, ALPHA
 ;  >= FUTV, and no own pawn on the 7th rank: under-promotions are never
-;  pruned). The quiet moves are generated above the tried ones: the full
-;  generator with ADDMV dropping the capture stage's moves (QSTG).
+;  pruned). The quiet moves are generated above the tried ones: GENQ (engine log X-052),
+;  which stores what the full generator stores with ADDMV dropping the
+;  capture stage's moves (QSTG: still set, for GEN's routines GENQ calls).
         IF FTT
         ld      a,(INCHK)               ; FTT: after the TT stage, the capture stage
         bit     5,a                     ; (without the table move)
         jr      z,.c5
         and     41h
         ld      (INCHK),a
-        ld      a,1
-        ld      (CAPONL),a
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
         call    GENC
@@ -744,13 +888,15 @@ SREND:
         ENDIF
         jr      .se0                    ; every quiet move futile: none generated
 .sq:    call    SETKIL                  ; (children overwrote KIL1/KIL2)
-        xor     a
-        ld      (CAPONL),a
-        inc     a
+        ld      a,1
         ld      (QSTG),a
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
+        IF FGENQ
+        call    GENQ
+        ELSE
         call    GEN
+        ENDIF
         ld      hl,(MVPUT)
         ld      (MVHI),hl
         xor     a
@@ -1264,6 +1410,52 @@ IDRET:                                  ; (FQSC: the root, see QS)
         or      a
         sbc     hl,de
         ret     c
+        IF FSOFT
+;  FSOFT (engine log X-041, 12 Dec 2026): the soft stop between iterations, the engine's
+;  half of CHESS64 LEO V's average-time manager (FAVG's THAVG, E-106; kept in
+;  V.1 with FAVGCAP's bounded debt, E-111/E-124). The UI keeps the bank of
+;  saved time and passes two limits: the hard one in MODE (the clock's
+;  TLIMIT, which aborts an iteration) and the soft one in ASOFT. A finished
+;  iteration whose best move is the previous one's and whose score fell by no
+;  more than 30 centipawns is "stable": the search stops once half the soft
+;  limit is gone, otherwise once all of it is. The reasoning is the usual one
+;  for iterative deepening on a slow machine: a deeper iteration costs about
+;  three times the last, so when the answer has settled, starting another
+;  that cannot finish only burns the bank.
+;  Only with ENG_THINK flag bit 2 (ATHFL); the harness's THINK never sets it,
+;  so the fixed-depth gates do not see this code.
+        ld      a,(ATHFL)
+        and     4
+        jr      z,.sf9
+        ld      hl,(RSC)                ; stable score: RSC + 30 >= APSC
+        ld      de,30                   ; (unsigned on the biased scores,
+        add     hl,de                   ; the carry dropped, as the 6510)
+        ld      de,(APSC)
+        or      a
+        sbc     hl,de
+        ld      hl,(ASOFT)
+        jr      c,.sf1                  ; fell further: the whole soft limit
+        ld      de,(APREV)
+        ld      a,(RBEST)
+        cp      e
+        jr      nz,.sf1
+        ld      a,(RBEST+1)
+        cp      d
+        jr      nz,.sf1
+        srl     h                       ; stable: half of it
+        rr      l
+.sf1:   push    hl                      ; HL = this iteration's limit
+        ld      hl,(RBEST)
+        ld      (APREV),hl
+        ld      hl,(RSC)
+        ld      (APSC),hl
+        call    ELAPS                   ; HL = ticks used
+        pop     de
+        or      a
+        sbc     hl,de
+        ret     nc                      ; used >= limit: stop
+.sf9:
+        ENDIF
         IF TUSE = 0
         call    ELAPS                   ; half the time used: stop
         add     hl,hl
@@ -1369,8 +1561,6 @@ BOOK:   xor     a
 ;------------------------------------------------------------------------------
 PERFT:  call    CHKME
         ld      (INCHK),a
-        xor     a
-        ld      (CAPONL),a
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
         call    GEN

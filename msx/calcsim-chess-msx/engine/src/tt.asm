@@ -454,8 +454,6 @@ TTSTAGE:
         jr      nz,.none
         inc     h
         ld      c,(hl)                  ; C = its slot
-        xor     a
-        ld      (CAPONL),a
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
         call    GENONE
@@ -465,26 +463,9 @@ TTSTAGE:
         ld      c,a
         ld      a,(TTMT)
         ld      b,a
-.find:  ld      a,l
-        cp      e
-        jr      nz,.f2
-        ld      a,h
-        cp      d
-        jr      z,.drop                 ; not there: no TT stage
-.f2:    ld      a,(hl)
-        cp      c
-        jr      nz,.f3
+        call    FINDMV                  ; (engine log X-038: the shared list search)
+        jr      nz,.drop                ; not there: no TT stage
         inc     l
-        ld      a,(hl)
-        dec     l
-        cp      b
-        jr      z,.found
-.f3:    inc     hl
-        inc     hl
-        inc     hl
-        inc     hl
-        jr      .find
-.found: inc     l
         inc     l
         ld      a,(hl)                  ; its flag
         ld      hl,(MVCUR)              ; the only entry: from, to, flag, 0FFh
@@ -578,4 +559,31 @@ TTDROP: ld      a,(PLY)
         ldi
         ldi
         ldi
+        ret
+
+;------------------------------------------------------------------------------
+; FINDMV (engine log X-038, size pass): the first 4-byte move entry from HL (below DE)
+; whose from and to are C and B. Z and HL = the entry; NZ if none (HL = DE).
+; Clobbers A. (TTSTAGE, PVWALK, BOOK.)
+;------------------------------------------------------------------------------
+FINDMV: ld      a,l
+        cp      e
+        jr      nz,.f1
+        ld      a,h
+        cp      d
+        jr      z,.no
+.f1:    ld      a,(hl)
+        cp      c
+        jr      nz,.f2
+        inc     l
+        ld      a,(hl)
+        dec     l
+        cp      b
+        ret     z
+.f2:    inc     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        jr      FINDMV
+.no:    or      a                       ; A = H = D, a move-stack page (non-zero): NZ
         ret

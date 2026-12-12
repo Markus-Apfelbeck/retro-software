@@ -30,19 +30,171 @@
 ;==============================================================================
 
 ;------------------------------------------------------------------------------
-; MAKE - play the move entry at HL
+; MAKE: play the move entry at HL.
 ;
-;   In:       HL -> the move entry (from, to, flag); the position.
-;   Out:      the position after the move; the undo record at UNDOP, UNDOP
-;             advanced; MFROM MTO MFLAG MPC MCSQ describe the move (for
-;             ILLEG and the child's CHKQ); ZK, SCORE, SCORE2, PHASE, EPCN,
-;             HMC, EPSQ, CASTL, STM updated; PPOK cleared by a capture or a
-;             pawn move.
-;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
-;   Cycles:   2,467 T-states per search node on the Z80, 922 cycles on the
-;             R800 (about 1.1 MAKEs per node).
+; In:       HL = the move entry (from, to, flag); the position.
+; Out:      the position after the move; the record pushed (UNDOP + 16); the
+;           cells MFROM MTO MFLAG MPC MCAP MCSL MCSQ describe the move.
+;           IXL = the flag, IXH = the mover, IYH = the victim (0: none), IYL =
+;           the victim's square (callers may not rely on them).
+; Clobbers: A, BC, DE, HL, IX, IY, AF', BC', DE', HL', flags.
+; Cycles:   go d4 average (1.1 calls per node): 2,230 Z80 T, 790 R800 c.
+;
+; Registers (Xaver, engine log X-045, 12 Dec 2026). Phases B and C used to read the
+; move back from its cells: up to 20 LD A,(nn) per move (MPC four times, MCAP
+; four, MCSQ three, MFLAG three...). On the R800 each costs 4 cycles plus a
+; data wait against 2 for LD A,IXH (engine log X-042: the waits are 21 % of all cycles);
+; on the Z80 13 T against 8. Phase A now leaves the four in IXL, IXH, IYH and
+; IYL (free in MAKE: GENC and SEE own IX and IY only inside themselves), and
+; phase B copies the record in the alternate set, so B = to and C = from
+; survive it. The cells are still written: the record carries them, and
+; UNMAKE, KILUPD, ILLEG and CHKQ read them. go d4: R800 5,965 -> 5,906 c/n
+; (-1.0 %), Z80 16,421 -> 16,396 T/n (-0.2 %); mates d4 R800 -1.1 %.
 ;------------------------------------------------------------------------------
-MAKE:   ld      c,(hl)                  ; (A) C = from
+MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
+        exx                             ; B2: the key's piece and side terms,
+        ld      bc,(ZK)                 ; summed in the alternate registers
+        ld      de,(ZK+2)
+        ld      a,(MFROM)               ; the mover leaves 'from'
+        ld      l,a
+        ld      a,ixh
+        ZT
+        ld      a,iyh                   ; the victim leaves its square
+        or      a
+        jr      z,.zk1
+        ld      a,iyl
+        ld      l,a
+        ld      a,iyh
+        ZT
+.zk1:   ld      a,(MTO)                 ; the piece arriving on 'to'
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        ZT
+        ld      a,ixl
+        and     40h
+        jr      z,.zk2
+        ld      a,(MTO)                 ; castling: the rook, H -> F or A -> D
+        ld      l,a
+        and     0Fh
+        cp      6
+        jr      nz,.zq
+        inc     l                       ; O-O: h, then f
+        ld      a,l
+        ld      (ZTMP),a
+        dec     a
+        dec     a
+        jr      .zr
+.zq:    dec     l                       ; O-O-O: a, then d
+        dec     l
+        ld      a,l
+        ld      (ZTMP),a
+        add     a,3
+.zr:    ld      (ZTMP+1),a
+        ld      a,ixh
+        and     8
+        or      6
+        push    af
+        ZT
+        ld      a,(ZTMP+1)
+        ld      l,a
+        pop     af
+        ZT
+.zk2:   ld      hl,ZCE4 + 4 * 32        ; the side to move
+        ld      a,(hl)
+        xor     c
+        ld      c,a
+        inc     l
+        ld      a,(hl)
+        xor     b
+        ld      b,a
+        inc     l
+        ld      a,(hl)
+        xor     e
+        ld      e,a
+        inc     l
+        ld      a,(hl)
+        xor     d
+        ld      d,a
+        ld      (ZK),bc
+        ld      (ZK+2),de
+        exx
+        ld      a,0CCh                  ; the en passant square
+        bit     5,l
+        jr      z,.mk8
+        ld      a,c                     ; double step: the square passed
+        add     a,b
+        rra
+.mk8:   ld      hl,EPSQ
+        cp      (hl)
+        jr      z,.mk8b
+        ld      d,(hl)                  ; B2: changed: the old and the new
+        ld      (hl),a                  ; square's keys
+        and     15
+        or      16
+        call    ZCEX
+        ld      a,d
+        and     15
+        or      16
+        call    ZCEX
+.mk8b:  ld      a,(CASTL)               ; castling rights: the masks of the
+        or      a                       ; squares left and entered
+        jr      z,.mk9
+        ld      d,a
+        ld      h,CRMH
+        ld      l,c
+        and     (hl)
+        ld      l,b
+        and     (hl)
+        cp      d
+        jr      z,.mk9
+        ld      (CASTL),a               ; B2: changed: the old and new keys
+        call    ZCEX
+        ld      a,d
+        call    ZCEX
+.mk9:   ld      hl,STM                  ; (FNULL's NULLK too)
+        ld      a,(hl)
+        xor     8
+        ld      (hl),a
+        ret
+
+;------------------------------------------------------------------------------
+; MAKEQ (Xaver, engine log X-048, 12 Dec 2026): MAKE without the Zobrist key, for the
+; quiescence's moves outside an evasion node: captures and queening pushes.
+;
+; Why it is safe. ZK is read by REPS and by the table (TTPRB, TTSTO, the
+; API's PV walk), nothing else. TTPRB runs at full-width nodes only, TTSTO
+; returns at DEPTH 0, and below a quiescence node there are only quiescence
+; nodes. REPS runs at a node only while HMC >= 4; a capture or a pawn move
+; sets HMC to 0, and inside the quiescence only an evasion node (FQSC, right
+; below the frontier) makes moves that do not, so HMC cannot climb back to 4
+; before the tree returns above the move. The record copies ZK as it stands,
+; so UNMAKE puts the parent's key back either way. The e.p. square and the
+; castling rights are still kept: the generators read them.
+; In/Out:   as MAKE, but ZK is not updated (left as the parent's).
+; Cycles:   MAKE less the key work: the three ZT terms (48 instructions, 12
+;           loads) and the e.p./castling key updates (ZCEX).
+;------------------------------------------------------------------------------
+MAKEQ:  call    MKCORE
+        ld      a,0CCh                  ; the en passant square
+        bit     5,l
+        jr      z,.q1
+        ld      a,c                     ; double step: the square passed
+        add     a,b
+        rra
+.q1:    ld      (EPSQ),a
+        ld      a,(CASTL)               ; castling rights: the masks of the
+        or      a                       ; squares left and entered
+        jp      z,MAKE.mk9
+        ld      h,CRMH
+        ld      l,c
+        and     (hl)
+        ld      l,b
+        and     (hl)
+        ld      (CASTL),a
+        jp      MAKE.mk9
+
+MKCORE: ld      c,(hl)                  ; (A) C = from
         inc     hl
         ld      b,(hl)                  ; B = to
         inc     hl
@@ -52,6 +204,8 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         ld      l,c
         ld      d,(hl)                  ; D = the mover
         ld      (MFLAG),de              ; MFLAG, MPC
+        ld      ixl,e                   ; IXL = the flag, IXH = the mover (engine log X-045)
+        ld      ixh,d
         ld      (hl),0                  ; the mover leaves 'from'
         inc     h
         ld      a,(hl)
@@ -62,9 +216,11 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         ld      a,b
         jp      m,.ep
         ld      (MCSQ),a                ; the victim's square is 'to'
+        ld      iyl,a                   ; IYL = the victim's square, IYH = the victim (engine log X-045)
         ld      l,a
         ld      a,(hl)
         ld      (MCAP),a
+        ld      iyh,a
         or      a
         jr      z,.mk2
         inc     h                       ; a capture: the victim leaves its slot
@@ -103,7 +259,9 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         add     a,3
         ld      c,a
 .rook:  call    MOVPC
-.mkb:   ld      hl,(UNDOP)              ; (B) the record
+        ld      bc,(MFROM)              ; (MOVPC took B and C)
+.mkb:   exx                             ; (B) the record, in the alternate set: B = to and C = from stay
+        ld      hl,(UNDOP)
         ld      de,16
         add     hl,de
         ld      (UNDOP),hl
@@ -112,8 +270,9 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         REPT    UNDLEN
         ldi
         ENDR
+        exx
         ld      de,(SCORE)              ; (C) DE = the score
-        ld      a,(MCAP)
+        ld      a,iyh
         or      a
         jr      z,.mk5
         IF FPC
@@ -132,7 +291,7 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         ENDIF
         add     a,VTH                   ; - the victim's value
         ld      h,a
-        ld      a,(MCSQ)
+        ld      a,iyl
         ld      l,a
         ld      a,e
         sub     (hl)
@@ -142,7 +301,7 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         sbc     a,(hl)
         ld      d,a
         jr      .mk6
-.mk5:   ld      a,(MPC)                 ; a quiet move: pawn 0, else + 1
+.mk5:   ld      a,ixh                   ; a quiet move: pawn 0, else + 1
         and     7
         dec     a
         ld      hl,HMC
@@ -153,8 +312,8 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         IF FPP
         ld      (PPOK),a                ; FPP: a pawn move: the kept term is stale (A = 0)
         ENDIF
-.mk6:   ld      bc,(MFROM)              ; C = from, B = to
-        ld      a,(MPC)                 ; - the mover's value on 'from'
+.mk6:
+        ld      a,ixh                   ; - the mover's value on 'from'
         add     a,VTH
         ld      h,a
         ld      l,c
@@ -177,7 +336,7 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         ld      a,d
         adc     a,(hl)
         ld      d,a
-        ld      a,(MFLAG)
+        ld      a,ixl
         ld      l,a                     ; L = flag
         bit     6,l
         jr      z,.mk7
@@ -194,7 +353,7 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         ld      b,a
         add     a,3
 .rk2:   ld      c,a                     ; B = the rook's 'from', C = its 'to'
-        ld      a,(MPC)
+        ld      a,ixh
         and     8                       ; the rook of the mover's colour
         or      6
         add     a,VTH
@@ -224,7 +383,7 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
 ; UNMAKE gets both back from it. B = to and C = from are kept; L = the flag again at the end. The tapered
 ; evaluation, this block and EVAL's blend, cost +7.6 % per node (11 Dec 2026: 11,400 -> 12,261 T on the bench).
         ld      de,(SCORE2)
-        ld      a,(MCAP)
+        ld      a,iyh
         or      a
         jr      z,.s21
         and     7                       ; the phase loses the victim's weight
@@ -234,10 +393,10 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         ld      a,(PHASE)
         sub     (hl)
         ld      (PHASE),a
-        ld      a,(MCAP)                ; - the victim's end-game value
+        ld      a,iyh                   ; - the victim's end-game value
         add     a,VT2H
         ld      h,a
-        ld      a,(MCSQ)
+        ld      a,iyl
         ld      l,a
         ld      a,e
         sub     (hl)
@@ -246,7 +405,7 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         ld      a,d
         sbc     a,(hl)
         ld      d,a
-.s21:   ld      a,(MPC)                 ; - the mover's on 'from'
+.s21:   ld      a,ixh                   ; - the mover's on 'from'
         add     a,VT2H
         ld      h,a
         ld      l,c
@@ -269,7 +428,7 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         ld      a,d
         adc     a,(hl)
         ld      d,a
-        ld      a,(MFLAG)
+        ld      a,ixl
         and     47h
         jr      z,.s23                  ; neither castling nor a promotion
         and     7
@@ -281,7 +440,7 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         add     a,(hl)
         ld      (PHASE),a
         jr      .s23
-.s2c:   ld      a,(MPC)                 ; castling: + the rook's move (the squares as in phase A)
+.s2c:   ld      a,ixh                   ; castling: + the rook's move (the squares as in phase A)
         and     8
         or      6
         add     a,VT2H
@@ -309,121 +468,20 @@ MAKE:   ld      c,(hl)                  ; (A) C = from
         sbc     a,(hl)
         ld      d,a
 .s23:   ld      (SCORE2),de
-        ld      a,(MFLAG)
+        ld      a,ixl
         ld      l,a                     ; L = the flag (phase C reads its bit 5)
         ENDIF
-        exx                             ; the key's piece and side terms,
-        ld      bc,(ZK)                 ; summed in the alternate registers
-        ld      de,(ZK+2)
-        ld      a,(MFROM)               ; the mover leaves 'from'
-        ld      l,a
-        ld      a,(MPC)
-        ZT
-        ld      a,(MCAP)                ; the victim leaves its square
-        or      a
-        jr      z,.zk1
-        ld      a,(MCSQ)
-        ld      l,a
-        ld      a,(MCAP)
-        ZT
-.zk1:   ld      a,(MTO)                 ; the piece arriving on 'to'
-        ld      l,a
-        ld      h,BRDH
-        ld      a,(hl)
-        ZT
-        ld      a,(MFLAG)
-        and     40h
-        jr      z,.zk2
-        ld      a,(MTO)                 ; castling: the rook, H -> F or A -> D
-        ld      l,a
-        and     0Fh
-        cp      6
-        jr      nz,.zq
-        inc     l                       ; O-O: h, then f
-        ld      a,l
-        ld      (ZTMP),a
-        dec     a
-        dec     a
-        jr      .zr
-.zq:    dec     l                       ; O-O-O: a, then d
-        dec     l
-        ld      a,l
-        ld      (ZTMP),a
-        add     a,3
-.zr:    ld      (ZTMP+1),a
-        ld      a,(MPC)
-        and     8
-        or      6
-        push    af
-        ZT
-        ld      a,(ZTMP+1)
-        ld      l,a
-        pop     af
-        ZT
-.zk2:   ld      hl,ZCE4 + 4 * 32        ; the side to move
-        ld      a,(hl)
-        xor     c
-        ld      c,a
-        inc     l
-        ld      a,(hl)
-        xor     b
-        ld      b,a
-        inc     l
-        ld      a,(hl)
-        xor     e
-        ld      e,a
-        inc     l
-        ld      a,(hl)
-        xor     d
-        ld      d,a
-        ld      (ZK),bc
-        ld      (ZK+2),de
-        exx
-        ld      a,0CCh                  ; the en passant square
-        bit     5,l
-        jr      z,.mk8
-        ld      a,c                     ; double step: the square passed
-        add     a,b
-        rra
-.mk8:   ld      hl,EPSQ
-        cp      (hl)
-        jr      z,.mk8b
-        ld      d,(hl)                  ; changed: the old and the new
-        ld      (hl),a                  ; square's keys
-        and     15
-        or      16
-        call    ZCEX
-        ld      a,d
-        and     15
-        or      16
-        call    ZCEX
-.mk8b:  ld      a,(CASTL)               ; castling rights: the masks of the
-        or      a                       ; squares left and entered
-        jr      z,.mk9
-        ld      d,a
-        ld      h,CRMH
-        ld      l,c
-        and     (hl)
-        ld      l,b
-        and     (hl)
-        cp      d
-        jr      z,.mk9
-        ld      (CASTL),a               ; changed: the old and new keys
-        call    ZCEX
-        ld      a,d
-        call    ZCEX
-.mk9:   ld      hl,STM
-        ld      a,(hl)
-        xor     8
-        ld      (hl),a
         ret
+
 .ep:    xor     c                       ; en passant: the victim stands on
         and     0Fh                     ; the target's file, the mover's rank
         xor     c
         ld      (MCSQ),a
+        ld      iyl,a
         ld      l,a
         ld      a,(hl)
         ld      (MCAP),a
+        ld      iyh,a
         ld      (hl),0
         inc     h
         ld      a,(hl)
@@ -492,22 +550,18 @@ UNMAKE:
         inc     hl
         ld      b,(hl)                  ; B = to
         inc     hl
-        ld      a,(hl)
-        push    af                      ; the flag
-        push    bc
+        ld      e,(hl)                  ; E = flag
+        exx                             ; (engine log X-047) the copy in the alternate set
         ld      hl,(UNDOP)
-        push    hl
-        ld      de,-16
-        add     hl,de
-        ld      (UNDOP),hl
-        pop     hl
         ld      de,CASTL                ; the state and the victim back
         REPT    UNDLEN
         ldi
         ENDR
-        pop     bc
-        pop     af
-        ld      e,a                     ; E = flag
+        ld      bc,-(UNDLEN + 16)       ; UNDOP - 16: the record before
+        add     hl,bc
+        ld      (UNDOP),hl
+        exx
+        ld      a,e
         ld      h,BRDH
         ld      l,b
         ld      d,(hl)                  ; D = the piece on 'to'
@@ -649,24 +703,24 @@ EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(bla
         or      08h
         ld      l,a
         ld      a,(hl)
-        call    ADDSX
+        ADDSXM                          ; (engine log X-047: inline)
         ld      a,(PLIST+16)
         xor     78h                     ; (sq XOR 70h) OR 08h: bit 3 of a square is 0
         ld      l,a
         ld      a,(hl)
-        call    SUBSX
+        SUBSXM
         push    de
         ld      de,(SCORE2)             ; eg = SCORE2 + Keg(white king) - Keg(black king, mirrored)
         ld      a,(PLIST)
         or      80h
         ld      l,a
         ld      a,(hl)
-        call    ADDSX
+        ADDSXM                          ; (engine log X-047: inline)
         ld      a,(PLIST+16)
         xor     0F0h                    ; (sq XOR 70h) OR 80h: bit 7 of a square is 0
         ld      l,a
         ld      a,(hl)
-        call    SUBSX
+        SUBSXM
         pop     hl                      ; HL = mg, DE = eg
         ld      a,(PHASE)
         cp      24
@@ -726,18 +780,6 @@ EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(bla
         call    MUEV                    ; FMU: the mop-up
         ENDIF
         jr      EVHM
-; SUBSX - DE -= A, sign-extended (H and L kept; clobbers AF, B)
-SUBSX:  ld      b,a
-        ld      a,e
-        sub     b
-        ld      e,a
-        ld      a,d
-        sbc     a,0
-        ld      d,a
-        bit     7,b
-        ret     z
-        inc     d
-        ret
         ELSE
 EVAL:   ld      a,(ENDG)
         ld      c,a

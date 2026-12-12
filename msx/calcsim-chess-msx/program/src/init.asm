@@ -33,16 +33,89 @@ SYSINIT:
         ld      a,(EXPTBL)              ; the main ROM sits in slot 0 on every MSX; only whether
         and     80h
         ld      (ROMSLT),a
+        IFDEF   CART
+        ; The cartridge edition: BASIC called CREADY (cart.asm) through H.READ with the cartridge in page 1,
+        ; and CINIT left the cartridge's slot in the hook. BASIC goes back into page 1 here, so that the
+        ; BIOS calls below (CHGCPU, RDSLT, EXTBIO) find the machine as Disk BASIC leaves it for BLOAD.
+        ld      a,(HREAD + 1)
+        ld      (CARTSL),a
+        ld      a,(ROMSLT)
+        ld      c,1
+        call    SETSLT
+        ; RAMAD0 and RAMAD1 are written by a disk ROM, which a cartridge machine may lack. The RAM for pages
+        ; 0 and 1 is taken from page 2's slot instead, where the program was copied to: the memory mapper
+        ; whose segment registers (FCh-FFh) the program and the engine switch, so pages 0-2 must be in its
+        ; slot (on every MSX2 with a built-in mapper, one slot holds the mapper for all four pages).
+        in      a,(PSLOT)
+        rrca
+        rrca
+        rrca
+        rrca
+        and     3                       ; A = page 2's primary slot P
+        ld      c,a
+        ld      hl,EXPTBL
+        add     a,l
+        ld      l,a
+        ld      a,(hl)
+        and     80h
+        jr      z,.r2
+        inc     hl                      ; SLTTBL + P = EXPTBL + 4 + P
+        inc     hl
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        and     30h                     ; page 2's secondary slot (bits 5-4) into bits 3-2
+        rrca
+        rrca
+        or      80h
+.r2:    or      c
+        ld      (RAM0),a
+        ld      (RAM1),a
+        ELSE
         ld      a,(RAMAD0)
         ld      (RAM0),a
         ld      a,(RAMAD1)
         ld      (RAM1),a
+        ENDIF
+        ; MSX-DOS 1 or 2 (DSKCALL patches DOS 1's abort cell F1E6h only under DOS 1)? Function 6Fh gives
+        ; the kernel's version in B under DOS 2; DOS 1 does not know it and leaves B as it was (0). [ASCII,
+        ; MSX-DOS 2 Function Specification (1989), function 6Fh "get MSX-DOS version number"] Asked of
+        ; Disk BASIC's entry itself, and only when a disk ROM hooked H.PHYD (a cartridge machine may have none).
+        ld      a,(0FFA7h)
+        cp      0C9h
+        jr      z,.nodos
+        ld      bc,006Fh
+        ld      de,0
+        call    0F37Dh
+        ld      a,b
+        cp      2
+        jr      c,.nodos
+        ld      a,1
+        ld      (DOS2),a
+.nodos:
+        IFDEF   FSHIMON
+        ld      hl,FSHIMS               ; the file shim into page 3 (fshim.asm), before STRLOAD
+        ld      de,FSHIM                ; overwrites this init-only part
+        ld      bc,FSHIME - FSHIM
+        ldir
+        ENDIF
         ld      a,0FFh                  ; 0FFh: no CPU choice (an MSX2 or MSX2+)
         ld      (CPUM),a
         ld      a,(MSXV)
         cp      3
         jr      c,.nocpu
-        call    GETCPU                  ; turbo R: the mode the firmware chose
+        ; (#4043, 12 Dec 2026) Start on the R800. With this disk the turbo R firmware takes its MSX-DOS 1
+        ; compatibility path (the disk is bootable: a jump at byte 0 of its boot sector; measured on the
+        ; FS-A1GT: Disk BASIC 1.0 and the turbo lamp off, Disk BASIC 2.01 and R800 with a non-bootable boot
+        ; sector or no disk), and in that path it leaves the CPU on the Z80. Until then the program kept
+        ; "the mode the firmware chose", so every turbo R game ran at 3.58 MHz unless the player pressed F10.
+        ; CHGCPU mode 1 (R800 with the ROM in place), the mode F10 has always used (CPUSET): the engine runs
+        ; from RAM and never calls the BIOS while it thinks, so the DRAM mode's ROM copy would gain nothing,
+        ; and that copy takes the top 64 KB of the mapper, the segments the engine's probe allocates on a
+        ; DOS 1 path (engine lane engine log X-016: segments 4-15 on the FS-A1ST). F10 still switches to the Z80.
+        ld      a,81h                   ; 80h: the turbo lamp follows; 1: R800, ROM mode
+        call    CHGCPU
+        call    GETCPU                  ; the mode now in force (read back, not assumed)
         and     3
         ld      (CPUM),a
 .nocpu: call    KJPROBE

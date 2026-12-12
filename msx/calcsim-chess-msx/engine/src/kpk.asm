@@ -97,18 +97,16 @@ KPKEV:  push    de
         call    KPKPWN
         cp      1
         jr      z,.pawn
-        or      a
-        jp      z,.dr0                  ; the pawn taken: K v K, a draw
-        cp      6
-        jp      nc,.norm                ; a queen or rook from the pawn: the static score
-        jp      .dr0                    ; a knight or bishop: a draw
+        cp      6                       ; (engine log X-038: 0, the pawn taken, K v K, is below 6 as well)
+        jp      nc,.norm                ; a queen or rook from the pawn (or more pieces): the static score
+        jp      .dr0                    ; K v K, or a knight or bishop: a draw
 .pawn:
         ld      a,(hl)                  ; the pawn's code: colour bit 3
         and     8
         ld      b,a                     ; B = the pawn side's colour (0 / 8)
         ld      a,l
-        call    SQ64
-        ld      c,a                     ; C = the pawn, 0-63
+        call    SQ64F
+        ld      c,a                     ; C = the pawn, 0-63 (ranks flipped for a black pawn)
         ld      a,b
         or      a
         ld      a,(PLIST)               ; the pawn side's king: slot 0 or 16
@@ -116,24 +114,15 @@ KPKEV:  push    de
         ld      a,(PLIST+16)
         ld      d,a                     ; E = white king, D = black king
         jr      z,.w
-        ld      a,e                     ; black pawn: swap the kings,
-        ld      e,d                     ; flip the ranks
+        ld      a,e                     ; black pawn: swap the kings
+        ld      e,d
         ld      d,a
-        ld      a,c
-        xor     38h
-        ld      c,a
 .w:     ld      a,e
-        call    SQ64
-        bit     3,b
-        jr      z,.w1
-        xor     38h
-.w1:    ld      e,a                     ; E = wk (the pawn side's king)
+        call    SQ64F
+        ld      e,a                     ; E = wk (the pawn side's king)
         ld      a,d
-        call    SQ64
-        bit     3,b
-        jr      z,.w2
-        xor     38h
-.w2:    ld      d,a                     ; D = bk
+        call    SQ64F
+        ld      d,a                     ; D = bk
         ld      a,c                     ; files e-h: mirror all three
         and     4
         jr      z,.m0
@@ -206,10 +195,8 @@ KPKEV:  push    de
         ld      de,8000h
         add     hl,de
         ret
-.draw:  ld      hl,8000h
-        ret
 .dr0:   pop     de
-        ld      hl,8000h
+.draw:  ld      hl,8000h
         ret
 .norm:  pop     de
         ld      hl,8000h
@@ -217,6 +204,12 @@ KPKEV:  push    de
         ret
 
 ; SQ64: A = a 0x88 square -> 8 x rank + file
+; SQ64F (engine log X-038): SQ64, the ranks flipped (XOR 38h) when B bit 3 (a black pawn's side)
+SQ64F:  call    SQ64
+        bit     3,b
+        ret     z
+        xor     38h
+        ret
 SQ64:   push    bc
         ld      c,a
         and     70h

@@ -1,16 +1,17 @@
 ;==============================================================================
 ; see2.asm - the helpers of the static exchange evaluation (see.asm)
 ;
-; Three routines: SEELVA finds the next capturer (the least valuable attacker),
-; SEEATK decides whether one piece attacks the target, SEEBK backs the gain
-; list up into the exchange's value. They were carried over from CHESS64-2026's
-; 6510 SEE on 11 Dec 2026 with the rest of SEE, and are tested with it: equal
-; trees on the 6510 and the Z80 (see.asm's header has the measurements).
+; Two routines: SEELVA finds the next capturer (the least valuable attacker),
+; SEEBK backs the gain list up into the exchange's value. They were carried
+; over from CHESS64-2026's 6510 SEE on 11 Dec 2026 with the rest of SEE, and are
+; tested with it: equal trees on the 6510 and the Z80 (see.asm's header has the
+; measurements). A third, SEEATK (does one piece attack the target?), was folded
+; into SEELVA in 2026.2 (below).
 ;
-; Placement. The code fills the gap that genc.asm's ALIGN 256 leaves before
-; its page-aligned table GCT: bytes that were padding before. The engine's
-; program area (0100h-3CFFh) had about 42 bytes left after SEE went in, so
-; every byte of padding that could hold code was used.
+; Placement. Until 2026.2 the code filled the gap that genc.asm's ALIGN 256
+; leaves before its page-aligned table GCT, when the engine's program area had
+; about 42 bytes left; the quiet-stage generator GENQ took that gap (engine log
+; engine log X-052), and these routines now follow tt.asm.
 ;==============================================================================
 
         IF FSEE
@@ -21,18 +22,38 @@
 ; then walks that colour's 16 piece-list slots (PLIST, 0CCh marks a captured
 ; piece) and keeps the cheapest piece that attacks the target SEET on the board
 ; as it now stands (capturers already used are off BRD, which uncovers
-; x-rays). Only pieces cheaper than the best so far are tested with SEEATK, and
-; a pawn ends the walk at once: nothing is cheaper. Ties go to the first slot,
-; as on the 6510, so both engines pick the same capturer.
+; x-rays). A pawn ends the walk at once: nothing is cheaper. Ties go to the
+; lowest slot, as on the 6510, so both engines pick the same capturer. The best
+; value so far rides in IXH, its square in IXL.
 ;
-;   In:       IYH = the side that captured last (0 White, 8 Black); SEET; BRD.
-;   Out:      carry set: C = the attacker's square, A = its value (SEEVAL);
+;   In:       IYH = the side that captured last (0 White, 8 Black); SEET, BRD,
+;             PLIST, ATK, DIRT.
+;   Out:      carry set: C = the attacker's square, A = its value (SEEVS);
 ;             carry clear: no attacker. IYH = the side to capture now.
-;   Clobbers: AF, BC, DE, HL, IX.
-;   Cycles:   on the MSX's Z80, M1 waits included: the victim's slot 45 T, a
-;             captured piece's 61 T; a piece not cheaper than the best so far
-;             164 T plus SEEV's body; a cheaper one adds SEEATK. At most 16
-;             slots are walked.
+;   Clobbers: A, BC, DE, HL, IX, AF', flags (IY kept).
+;   Cycles:   a slot rejected by the vector test: 24 instructions, 4 loads;
+;             go d4: 7.2 slots visited per node, 183 Z80 T or 58 R800 cycles
+;             per slot with entry, exit and hits included.
+;
+; The attack test (Xaver, 12 Dec 2026, engine log X-046). Until then SEELVA
+; looked up each piece's value, skipped the pieces not cheaper than the best so
+; far and called SEEATK (ATK's vector test, then the slider's line walk) for the
+; rest: per SEE call about 35 slots and 26 SEEATK calls, almost all of them
+; answered "not along this vector". The test is now inline and comes first, the
+; value only for a piece that attacks. One table look-up answers the geometry
+; for every piece kind: ATK, indexed by the 0x88 difference from - target +
+; 77h (built by ATKINI and shared with the check test CHKQ), holds a bit for
+; each piece code that can attack along that vector on an empty board;
+; ATK[0F0h + code] gives the code's own bit. That AND rejects at once the
+; victim's own slot (vector 0: ATK[77h] = 0) and a square emptied by the
+; exchange (code 0), so the old explicit tests for both are gone. Pawns,
+; knights and kings are then decided; a slider walks from the target towards
+; the piece through DIRT's step and must find every square between empty (the
+; 6510 walks from the piece; the squares tested are the same). The slot index
+; rides in B (slot AND 0Fh = 0 ends the side), which frees HL for the look-ups
+; and drops SEEATK's CALL/RET and PUSH/POP. The choice is unchanged: the minimum
+; value, the lowest slot of it. go d4: SEELVA + SEEATK 724 -> 418 R800 cycles a
+; node; all: Z80 16,396 -> 15,697 T a node (-4.3 %), R800 5,906 -> 5,599 (-5.2 %).
 SEELVA: ld      ixh,0FFh
         ld      a,(SEET)
         ld      e,a                     ; E = the target
@@ -40,67 +61,16 @@ SEELVA: ld      ixh,0FFh
         xor     8
         ld      iyh,a
         add     a,a
-        ld      l,a                     ; slot 0 or 16
+        ld      b,a                     ; B = slot 0 or 16
+.l1:    ld      l,b
         ld      h,PLISTH
-        ld      b,16
-.l1:    ld      a,(hl)
-        cp      e
-        jr      z,.nx                   ; the victim
+        ld      a,(hl)
         cp      0CCh
         jr      z,.nx                   ; captured
         ld      c,a                     ; C = its square
-        push    hl
         ld      l,a
         ld      h,BRDH
-        ld      a,(hl)
-        or      a
-        jr      z,.nxp                  ; emptied by the exchange
-        ld      d,a                     ; D = its code
-        call    SEEV
-        cp      ixh
-        jr      nc,.nxp                 ; not cheaper than the best so far
-        push    af
-        call    SEEATK
-        pop     hl                      ; H = its value
-        jr      nc,.nxp
-        ld      a,h
-        ld      ixh,a
-        ld      ixl,c
-        dec     h
-        jr      z,.yp                   ; a pawn: none cheaper
-.nxp:   pop     hl
-.nx:    inc     l
-        djnz    .l1
-        ld      a,ixh
-        cp      0FFh
-        ret     z                       ; (NC) none
-        DB      0FEh                    ; (CP n: skips the POP HL)
-.yp:    pop     hl
-        ld      a,ixh
-        ld      c,ixl
-        scf
-        ret
-
-
-;------------------------------------------------------------------------------
-; SEEATK - does the piece of code D on square C attack the target square E?
-;
-; One table look-up answers the geometry for every piece kind: ATK, indexed by
-; the 0x88 difference from - target + 77h (built by ATKINI and shared with the
-; check test CHKQ), holds a bit for each piece code that can attack along that
-; vector on an empty board; ATK[0F0h + code] gives the code's own bit. Pawns,
-; knights and kings are then decided; a slider walks from the target towards C
-; through DIRT's step and must find every square between empty. The 6510 walks
-; from C instead; the squares tested are the same, so the result is the same.
-;
-;   In:       D = the piece code, C = its square, E = the target; BRD.
-;   Out:      carry set if it attacks.
-;   Keeps:    B, C, E.
-;   Clobbers: AF, D, HL.
-;   Cycles:   on the MSX's Z80, M1 waits included: 82 T when the vector does
-;             not fit the piece; 101 T for a pawn, knight or king that attacks;
-;             a slider 151 T plus 57 T per empty square between.
-SEEATK: ld      a,d
+        ld      a,(hl)                  ; its code (0: emptied by the exchange)
         add     a,0F0h
         ld      l,a
         ld      h,ATKH
@@ -108,27 +78,51 @@ SEEATK: ld      a,d
         ld      a,c
         sub     e
         add     a,77h
-        ld      l,a
+        ld      l,a                     ; L = the vector's index (DIRT's too)
         ld      a,(hl)
         and     d
-        ret     z                       ; (NC) not along this vector
+        jr      z,.nx                   ; no attack along this vector
         and     70h
-        scf
-        ret     z                       ; a pawn, knight or king: attacks
-        ld      h,DIRTH
+        jr      z,.hit                  ; a pawn, knight or king: attacks
+        ld      h,DIRTH                 ; a slider: the squares between empty?
         ld      d,(hl)                  ; D = the step from the target towards C
         ld      h,BRDH
         ld      a,e
 .w1:    add     a,d
         cp      c
-        scf
-        ret     z                       ; the line is empty
+        jr      z,.hit                  ; the line is empty
         ld      l,a
         ld      a,(hl)
         or      a
         ld      a,l
         jr      z,.w1
-        ret                             ; (NC: OR A) blocked
+        jr      .nx                     ; blocked
+.hit:   ld      l,c                     ; its value (SEEVS, engine log X-044)
+        ld      h,BRDH
+        ld      a,(hl)
+        or      8
+        ld      l,a
+        inc     h
+        ld      a,(hl)
+        cp      ixh
+        jr      nc,.nx                  ; not cheaper than the best so far
+        ld      ixh,a
+        ld      ixl,c
+        dec     a
+        jr      z,.yp                   ; a pawn: none cheaper
+.nx:    inc     b
+        ld      a,b
+        and     0Fh
+        jr      nz,.l1
+        ld      a,ixh
+        cp      0FFh
+        ret     z                       ; (NC) none
+        ld      c,ixl
+        scf
+        ret
+.yp:    inc     a                       ; A = 1, C = its square
+        scf
+        ret
 
 
 ;------------------------------------------------------------------------------

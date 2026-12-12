@@ -92,6 +92,30 @@
 
         DEVICE NOSLOT64K
 
+; The three editions of release 2026.2 (build.sh assembles this file once for each):
+;   (default)  the disk: CHESSMSX.BIN and its files on a 720 KB disk, started by AUTOEXEC.BAS
+;   -DCART     the ROM cartridge: an ASCII8 MegaROM (cart.asm), the files in its banks
+;   -DBINARC   CHESS.BIN: one file for BLOAD"CHESS.BIN",R, the files packed after the program
+; The program is the same in all three; the two others differ only in where their BDOS calls go
+; (fshim.asm) and, for the cartridge, in how it starts (init.asm SYSINIT).
+        IFDEF   CART
+        DEFINE  FSHIMON
+        DEFINE  OUT_MSX "../build/cart/CHESSMSX.BIN"
+        DEFINE  OUT_STR "../build/cart/CHESSSTR.BIN"
+        DEFINE  OUT_STK "../build/cart/CHESSSTK.BIN"
+        ELSE
+        IFDEF   BINARC
+        DEFINE  FSHIMON
+        DEFINE  OUT_MSX "../build/bin/CHESSMSX.BIN"
+        DEFINE  OUT_STR "../build/bin/CHESSSTR.BIN"
+        DEFINE  OUT_STK "../build/bin/CHESSSTK.BIN"
+        ELSE
+        DEFINE  OUT_MSX "../build/CHESSMSX.BIN"
+        DEFINE  OUT_STR "../build/CHESSSTR.BIN"
+        DEFINE  OUT_STK "../build/CHESSSTK.BIN"
+        ENDIF
+        ENDIF
+
         MACRO   PHASE n                 ; test build -DSTPHASE: mark start-up phase n done
         IFDEF   STPHASE
         ld      a,0A5h
@@ -202,6 +226,7 @@ RESEND:
 ; ---- init-only data: used once at start (ATLAS), then the space is free ----
         INCLUDE "gen/pieces.inc"
         INCLUDE "init.asm"              ; start-up code that runs before STRLOAD
+        INCLUDE "fshim.asm"             ; the cartridge's and CHESS.BIN's file shim (SYSINIT copies it to page 3)
 PIECEND:
 PEND:
         ASSERT  PIECEND <= LOADMAX, "the piece shapes reach the program's variables (ATLAS runs after SYSINIT)"
@@ -211,7 +236,7 @@ PEND:
         ASSERT  DKBUF + DKBSZ <= TBEND, "the disk buffer is the text line buffer"
         ASSERT  SVHL + 3 * MAXGP <= DKBSZ, "a saved game does not fit the disk buffer"
 
-        SAVEBIN "../build/CHESSMSX.BIN", BHEAD, PEND - BHEAD
+        SAVEBIN OUT_MSX, BHEAD, PEND - BHEAD
 
 ; ---- CHESSSTR.BIN: the language tables, assembled for their VRAM address (GETSTR
 ; reads them there, so their labels are VRAM addresses); STRLOAD copies the file
@@ -223,7 +248,7 @@ STRSRC:
 STRSRCE:
         ASSERT  STRSRCE - STRSRC <= 0F000h - STRVRAM, "the language tables reach the sprite patterns"
         ASSERT  STRSRCE - STRSRC <= 2 * ENGCHK, "STRLOAD reads at most two chunks"
-        SAVEBIN "../build/CHESSSTR.BIN", STRSRC, STRSRCE - STRSRC
+        SAVEBIN OUT_STR, STRSRC, STRSRCE - STRSRC
 
 ; ---- CHESSSTK.BIN: the same with the Japanese table in the program's own
 ; half-width kana (tools/strings_kana.py), loaded instead when no Kanji ROM
@@ -236,4 +261,24 @@ STKSRCE:
         ASSERT  K_LANGTAB = LANGTAB && K_KANAF = KANAF, "the kana file's tables moved"
         ASSERT  STKSRCE - STKSRC <= 0F000h - STRVRAM, "the kana language tables reach the sprite patterns"
         ASSERT  STKSRCE - STKSRC <= 2 * ENGCHK, "STRLOAD reads at most two chunks"
-        SAVEBIN "../build/CHESSSTK.BIN", STKSRC, STKSRCE - STKSRC
+        SAVEBIN OUT_STK, STKSRC, STKSRCE - STKSRC
+
+        IFDEF   CART
+; ---- the cartridge's bank 0 (cart.asm), assembled for 4000h, where no file of the
+; program has bytes; tools/mkrom.py puts the other banks behind it ----
+        INCLUDE "cart.asm"
+        SAVEBIN "../build/cart/BANK0.BIN", 4000h, CBANK
+        ENDIF
+
+        IFDEF   BINARC
+; ---- CHESS.BIN: the BLOAD part (the header and the program), then the members in
+; this order, each where the one before ends (tools/mkbin.py packs them and checks
+; these offsets against the file it writes) ----
+A_STR   EQU 7 + PEND - PSTART
+A_STK   EQU A_STR + STRSRCE - STRSRC
+A_ENG   EQU A_STK + STKSRCE - STKSRC
+A_KPKA  EQU A_ENG + E_FILEEND - E_API_TAB
+A_KPKD  EQU A_KPKA + KPKLENA
+A_BOOK  EQU A_KPKD + KPKLEND
+A_END   EQU A_BOOK + BOOKLEN
+        ENDIF

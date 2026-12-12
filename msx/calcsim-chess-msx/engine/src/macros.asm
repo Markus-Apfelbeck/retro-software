@@ -106,3 +106,45 @@
         ld      (HCUR),hl
         ld      a,e
         ENDM
+
+; NOCROSS skip, n (Xaver, engine log X-047, 12 Dec 2026): pad with zeros so that the n bytes that start skip bytes from
+; here lie in one 256-byte page. Put it where the pad is never executed (after a RET or JP). skip and n are
+; numbers, not label differences (forward references in IF are unstable between passes); an ASSERT after the
+; loop names the window by its labels and fails the build if an edit changes its size or place.
+; Why: the turbo R's DRAM runs in page mode with 256-byte rows; an instruction fetch from another row than
+; the last access costs the R800 a wait (chip-r800 DramWaits; MSX turbo R Technical Handbook 1.2.5). A loop
+; whose body crosses a row pays it on every pass. The Z80 has no such cost: the pad only shifts the code.
+        MACRO   NOCROSS skip, n
+        IF      ((($ + skip) & 0FFh) + n) > 100h
+        DS      100h - (($ + skip) & 0FFh), 0
+        ENDIF
+        ENDM
+
+; ADDSXM / SUBSXM (Xaver, engine log X-047, 12 Dec 2026): DE += A or DE -= A, A a signed byte; clobbers A, B, C and the
+; flags, keeps H and L. EVAL's four king terms used CALL ADDSX/SUBSX; inline, the sign is formed first (RLA,
+; SBC A,A) so that the add and its carry need no branch: 10 one-byte register instructions, 50 Z80 T (the call
+; with its RET 70-80 T) and about 10 R800 cycles with no stack access (the call: two stack writes, two reads).
+        MACRO   ADDSXM
+        ld      c,a
+        rla
+        sbc     a,a                     ; A = the sign's byte: 00h or 0FFh
+        ld      b,a
+        ld      a,c
+        add     a,e
+        ld      e,a
+        ld      a,b
+        adc     a,d
+        ld      d,a
+        ENDM
+        MACRO   SUBSXM
+        ld      c,a
+        rla
+        sbc     a,a
+        ld      b,a
+        ld      a,e
+        sub     c
+        ld      e,a
+        ld      a,d
+        sbc     a,b
+        ld      d,a
+        ENDM

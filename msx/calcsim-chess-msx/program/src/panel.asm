@@ -419,8 +419,8 @@ SLV:    DB      "Lv ", 0
 SSEC:   DB      " s", 0
 S2P:    DB      "  2P", 0
 ; NAMEF: the help page's title line and the PGN tag of the computer's side (PGNSTR writes the en dash 94h as "-",
-; PGN being Latin-1). "LEO IV+" names the engine of 2026.1; from 2026.2 the engine is called Xaver here too.
-NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.1 LEO IV+", 0
+; PGN being Latin-1). "Xaver 1" names the engine; the 2026.1 disk named the same engine line LEO IV+.
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.2 Xaver 1", 0
 SMUTE:  DB      "  ", 93h, 0            ; a down arrow: sound off
 SZ80:   DB      "Z80  3.58 MHz", 0
 SR800:  DB      "R800  7.16 MHz", 0

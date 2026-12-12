@@ -46,10 +46,49 @@
 ;==============================================================================
 
 ;------------------------------------------------------------------------------
+; XLEGAL .. XSTATE, XYKEEP (2026.2, engine log X-045): the entries that reach MAKE
+; keep IX and IY for the caller.
+;
+; Why: since then MAKE holds the move's flag, mover, victim and victim square
+; in IXL, IXH, IYH and IYL (the R800 pays 4 cycles and a data wait for each
+; LD A,(nn) it replaces; the Z80 13 T against 8), and SEE has used IX and IY
+; since it came (2026.1). Before 2026.2 only the entries that never reached SEE kept IX
+; and IY, and ENG_THINK did not: the harness's api test checks every entry now.
+; The MSX BIOS's inter-slot calls take IX and IY as arguments, so a UI may
+; well keep values there between engine calls.
+;
+; How: each entry is "call XYKEEP" followed by the jump to its body. XYKEEP
+; swaps the caller's IX with the address of that jump, saves IY, and enters
+; the body with XYBACK as its return address; XYBACK restores both. No other
+; register and no flag is touched (the bodies return results in A, BC, HL
+; and the carry). Cost: about 120 T per API call, never per node.
+; In:       the body's registers.  Out: the body's registers and flags.
+; Clobbers: what the body clobbers, except IX and IY.
+;------------------------------------------------------------------------------
+XLEGAL: call    XYKEEP
+        jp      ENG_LEGAL
+XPLAY:  call    XYKEEP
+        jp      ENG_PLAY
+XTAKE:  call    XYKEEP
+        jp      ENG_TAKEBACK
+XTHINK: call    XYKEEP
+        jp      ENG_THINK
+XSTATE: call    XYKEEP
+        jp      ENG_STATE
+XYKEEP: ex      (sp),ix                 ; IX = the jump to the body, (SP) = the caller's IX
+        push    iy
+        ld      iy,XYBACK
+        push    iy
+        jp      (ix)
+XYBACK: pop     iy
+        pop     ix
+        ret
+
+;------------------------------------------------------------------------------
 ; ENG_INIT (0100h) - start the engine; call once
 ;
 ;   In:   A = the frame rate (50 or 60).
-;         B = flags: bit 0 R800 paths allowed (none exist in 2026.1); bit 1
+;         B = flags: bit 0 R800 paths allowed (none exist in 2026.2); bit 1
 ;             keep page 2: the engine never maps a segment there (for a
 ;             program whose page 2 is not in the mapper's slot), the table
 ;             is off, no segment is taken, B = 0 on return; bit 2 the
@@ -103,6 +142,9 @@ ENG_INIT:
         ld      de,ESEGL
         ld      hl,ANAME
         ret
+        IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
+ANAME:  DB      "Xaver 1", 0                    ; (engine log X-039/engine log X-043, 12 Dec 2026) Xaver, the Z80/R800 engine line, derived from CHESS64's LEO line: LEO IV+ and null2 (b0core-l5m-null2), the soft stop (engine log X-041)
+        ELSE
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8)
 ANAME:  DB      "CHESSMSX-2026 LEO IV+", 0      ; 2026.1: LEO IV + SEE + mop (renamed Xaver from 2026.2)
         ELSE
@@ -110,6 +152,7 @@ ANAME:  DB      "CHESSMSX-2026 LEO IV+", 0      ; 2026.1: LEO IV + SEE + mop (re
 ANAME:  DB      "CHESSMSX-2026 LEO III", 0      ; the whole LEO III set
         ELSE
 ANAME:  DB      "CHESSMSX-2026 C5", 0           ; any other feature set
+        ENDIF
         ENDIF
         ENDIF
 
@@ -227,25 +270,19 @@ ENG_DATA:
         ccf
         ret     c                       ; not a file of this engine
         ld      c,a                     ; C = 0 / 1
-        ld      a,(ETTN)
-        add     a,c
-        ld      e,a                     ; E = its index in ESEGL
-        ld      hl,ESEGN
-        cp      (hl)
-        ccf
-        ret     c                       ; index >= ESEGN: not held (CY)
-        ld      a,b
-        or      a
+        call    SEGIX                   ; (engine log X-038) CY: not held; A = the segment
+        ret     c
+        inc     b
+        dec     b
         jr      nz,.loaded
-        ld      d,0
-        ld      hl,ESEGL
-        add     hl,de
-        ld      a,(hl)                  ; the segment (NC)
-        ld      hl,KPKSA
-        ld      e,c
-        add     hl,de
-        ld      (hl),a                  ; KPKSA / KPKSD
-        ld      hl,8000h                ; the load address
+        ld      e,a
+        ld      a,c
+        add     a,KPKSA & 0FFh
+        ld      l,a
+        ld      h,KPKSA >> 8
+        ld      (hl),e                  ; KPKSA / KPKSD
+        ld      a,e
+        ld      hl,8000h                ; the load address (engine log X-022)
         or      a
         ret
 .loaded:
@@ -262,17 +299,9 @@ ENG_DATA:
 ; the book out of use until B = 1 reports it loaded; B = 1 checks the header's
 ; "FBK2" (the segment mapped under DI, the program's put back) and sets BKLD.
 ;------------------------------------------------------------------------------
-BKDATA: ld      a,(ETTN)
-        inc     a
-        ld      e,a                     ; E = its index in ESEGL
-        ld      hl,ESEGN
-        cp      (hl)
-        ccf
-        ret     c                       ; index >= ESEGN: not held (CY)
-        ld      d,0
-        ld      hl,ESEGL
-        add     hl,de
-        ld      a,(hl)
+BKDATA: ld      c,1
+        call    SEGIX                   ; (engine log X-038) CY: not held
+        ret     c
         ld      (BKSEG),a
         ld      c,a                     ; C = the segment
         xor     a
@@ -291,17 +320,12 @@ BKDATA: ld      a,(ETTN)
         ld      a,(UISEG)
         out     (0FEh),a
         ei
-        ld      a,l
-        cp      'F'
+        ld      bc,'B' * 256 + 'F'      ; (engine log X-038) "FB", then "K2", as two words
+        or      a
+        sbc     hl,bc
         jr      nz,.bad
-        ld      a,h
-        cp      'B'
-        jr      nz,.bad
-        ld      a,e
-        cp      'K'
-        jr      nz,.bad
-        ld      a,d
-        cp      '2'
+        ld      hl,'2' * 256 + 'K'
+        sbc     hl,de                   ; (NC from the equal words above)
         jr      nz,.bad
         ld      a,1
         ld      (BKLD),a
@@ -309,6 +333,21 @@ BKDATA: ld      a,(ETTN)
         ret
 .bad:   scf
         ret
+
+; SEGIX (engine log X-038): A = ESEGL[ETTN + C] with NC; CY when the engine does not hold
+; that index (>= ESEGN). Clobbers HL.
+SEGIX:  ld      a,(ETTN)
+        add     a,c
+        ld      hl,ESEGN
+        cp      (hl)
+        ccf
+        ret     c
+        add     a,ESEGL & 0FFh          ; (ESEGL + ESEGMX in one page: no carry)
+        ld      l,a
+        ld      h,ESEGL >> 8
+        ld      a,(hl)
+        ret
+        ASSERT  ((ESEGL + ESEGMX) >> 8) == (ESEGL >> 8) && (KPKSA & 0FFh) < 0FFh
 
 ;------------------------------------------------------------------------------
 ; MAPPRB - A = the mapper's segment count (4, 8, ..., 128; 0 = 256)
@@ -356,17 +395,10 @@ MAPPRB: di
 ;   read from the FEN.
 ;   Clobbers: AF, BC, DE, HL, BC', DE', HL'.
 ;------------------------------------------------------------------------------
-ENG_NEW:
-        jp      NEWPOS
+ENG_NEW EQU NEWPOS                      ; (engine log X-039: the table jumps there directly)
 ENG_SETFEN:
-        ld      de,INBUF
-        ld      a,'F'
-        ld      (de),a
-        inc     de
-        ld      a,' '
-        ld      (de),a
-        inc     de
-        ld      b,120
+        ld      de,INBUF+1              ; (engine log X-038) FENCMD reads from INBUF+1 (the harness's "F" at INBUF
+        ld      b,120                   ; is not read)
 .s1:    ld      a,(hl)
         or      a
         jr      z,.s2
@@ -385,6 +417,7 @@ ENG_SETFEN:
 ;         80h e.p.
 ;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
 ;------------------------------------------------------------------------------
+; (engine log X-039: moved into GCT's ALIGN gap for code room; engine log X-052: back here, the gap holds GENQ)
 ENG_LEGAL:
         call    GENLEG
         ld      hl,(MVHI)
@@ -525,6 +558,13 @@ ENG_TAKEBACK:
 ;------------------------------------------------------------------------------
 ENG_THINK:
         ld      (ATHFL),a
+        IF FSOFT
+        ld      (ASOFT),bc              ; (read only with bit 2)
+        ld      bc,0FFh                 ; APREV: none yet, so the first
+        ld      (APREV),bc              ; iteration counts as unstable; APSC 0
+        ld      c,b
+        ld      (APSC),bc
+        ENDIF
         rra
         jr      nc,.t0
         ld      hl,7FFFh                ; infinite: the largest budget
@@ -598,6 +638,7 @@ APIIT:  push    af
         ret
 .jhl:   jp      (hl)
 
+        ASSERT  (RSC = RBEST + 4) && (RDEP = RSC + 2) && (RKIND = RDEP + 1)
 ; APIRES - the result block's fields from RBEST, RSC, RDEP, RKIND, NODES, ELAPS
 ; (the PV is left as the last PVWALK made it, or the best move alone). Clobbers AF, BC, DE, HL.
 APIRES: ld      hl,RBEST
@@ -605,14 +646,12 @@ APIRES: ld      hl,RBEST
         ldi
         ldi
         ldi
-        ld      hl,(RSC)
-        ld      (RESBLK+3),hl
-        ld      a,(RDEP)
-        ld      (RESBLK+5),a
-        ld      a,(RKIND)
-        ld      (RESBLK+6),a
-        ld      hl,NODES
-        ld      de,RESBLK+7
+        inc     hl                      ; (engine log X-038) RSC, RDEP, RKIND follow RBEST after one byte
+        ldi
+        ldi
+        ldi
+        ldi
+        ld      hl,NODES                ; DE = RESBLK + 7
         ldi
         ldi
         ldi
@@ -654,7 +693,7 @@ PVWALK: ld      hl,RBEST
         ld      (PVN),a
 .w1:    ld      a,(PVN)
         cp      8
-        jp      nc,.back
+        jr      nc,.back
         ld      a,(TTOFF)
         or      a
         jr      nz,.back
@@ -663,18 +702,17 @@ PVWALK: ld      hl,RBEST
         ld      a,h
         add     a,4
         ld      h,a
-        ld      b,(hl)                  ; B = from
+        ld      c,(hl)                  ; C = from
         inc     h
         inc     h
-        ld      c,(hl)                  ; C = to
-        ld      a,b
+        ld      b,(hl)                  ; B = to
+        ld      a,c
         cp      0FFh
         jr      z,.back
         push    bc
         call    CHKME                   ; the legality check: the pseudo-legal
         ld      (INCHK),a               ; list, then MAKE and ILLEG
         xor     a
-        ld      (CAPONL),a
         ld      (QSTG),a
         call    NOKILL
         ld      hl,(RMHI)
@@ -684,35 +722,16 @@ PVWALK: ld      hl,RBEST
         pop     bc
         ld      hl,(MVCUR)
         ld      de,(MVPUT)
-.w2:    ld      a,l
-        cp      e
-        jr      nz,.w3
-        ld      a,h
-        cp      d
-        jr      z,.back                 ; not a move here
-.w3:    ld      a,(hl)
-        cp      b
-        jr      nz,.w4
-        inc     hl
-        ld      a,(hl)
-        dec     hl
-        cp      c
-        jr      z,.w5
-.w4:    inc     hl
-        inc     hl
-        inc     hl
-        inc     hl
-        jr      .w2
-.w5:    ex      de,hl                   ; the entry to the PV (3 bytes)
+        call    FINDMV                  ; (engine log X-038)
+        jr      nz,.back                ; not a move here
+        ex      de,hl                   ; the entry to the PV (3 bytes)
         ld      a,(PVN)
         ld      l,a
         add     a,a
         add     a,l
         add     a,(RESBLK+14) & 0FFh
         ld      l,a
-        ld      a,0
-        adc     a,RESBLK >> 8
-        ld      h,a
+        ld      h,RESBLK >> 8           ; (engine log X-038: the PV never crosses the page, asserted below)
         ex      de,hl
         push    de
         ldi
@@ -728,26 +747,25 @@ PVWALK: ld      hl,RBEST
         jr      .back
 .w6:    ld      hl,PVN
         inc     (hl)
-        jp      .w1
+        jr      .w1
 .back:  ld      a,(PVN)                 ; take the PV back, last move first
         ld      b,a
 .b1:    ld      a,b
         or      a
         ret     z
         dec     a
-        ld      c,a
+        ld      l,a
         add     a,a
-        add     a,c
+        add     a,l
         add     a,(RESBLK+14) & 0FFh
         ld      l,a
-        ld      a,0
-        adc     a,RESBLK >> 8
-        ld      h,a
+        ld      h,RESBLK >> 8
         push    bc
         call    UNMAKE
         pop     bc
         dec     b
         jr      .b1
+        ASSERT  ((RESBLK + 14 + 3 * 8) >> 8) == (RESBLK >> 8)   ; (engine log X-038) PVWALK's 8 PV moves in RESBLK's page
 
 ;------------------------------------------------------------------------------
 ; NBCHK - ABORT when NODES >= NBUDG (HL, not 0); NODEC calls it at its clock
@@ -774,6 +792,19 @@ NBCHK:  ld      a,(NODES+2)
 ;         within HMC), 5 insufficient material (K-K, K+minor-K, KB-KB with
 ;         bishops on one colour).
 ;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
+;
+; Threefold (2026.2, issue #4042, engine log X-053): the positions are told
+; apart by their 32-bit Zobrist keys in ZGK, the ones the search's REPS uses
+; (KEYREC stores ZK for every game ply). In 2026.1 this test compared the
+; 16-bit keys of CHESS8080-2026 (POSKEY: rotate, XOR the piece, XOR the
+; square), and those collide often: the key is nearly linear in the board, so
+; two queens that swap squares in step can keep it. In a match game against
+; Colossus 4 (12 Dec 2026) 76...Qa4 77.Qb3 gave the key of 76.Qd3 Qe4, and
+; 2026.1 declared a draw after 78.Qd3 at the position's second occurrence.
+; Measured over 200 random games (54,055 positions): the old key hit a key of
+; a different position 17,381 times, ZGK 0 times. The walk also stops at the
+; game's first ply now: a FEN's half-move clock can be larger than the plies
+; played (FHM reads it), and the old walk then read keys below the record.
 ;------------------------------------------------------------------------------
 ENG_STATE:
         call    CHKME
@@ -795,35 +826,43 @@ ENG_STATE:
         jr      c,.s2
         ld      hl,APTMP
         set     3,(hl)
-.s2:    ld      hl,(NPLY)               ; threefold, on the 16-bit game keys
-        ld      a,(HMC)
+.s2:    ld      a,(HMC)                 ; threefold, on the game's Zobrist keys
+        ld      c,a                     ; C = the plies to look back: min(HMC, NPLY)
+        ld      hl,(NPLY)
+        ld      a,h
+        or      a
+        jr      nz,.r0
+        ld      a,l
+        cp      c
+        jr      nc,.r0
         ld      c,a
-        add     hl,hl
-        ld      de,GKEYS
-        add     hl,de
-        ld      e,(hl)
-        inc     hl
-        ld      d,(hl)
-        dec     hl
-        ld      b,0
+.r0:    ld      de,ZGK
+        add     hl,de                   ; HL = byte 0 of this position's key
+        ld      d,h
+        ld      e,l                     ; DE walks back two plies a step
+        ld      b,0                     ; B = earlier occurrences
 .r1:    ld      a,c
         cp      2
         jr      c,.r3
         sub     2
         ld      c,a
-        dec     hl
-        dec     hl
-        dec     hl
-        dec     hl
-        ld      a,(hl)
-        cp      e
-        jr      nz,.r1
-        inc     hl
-        ld      a,(hl)
-        dec     hl
-        cp      d
-        jr      nz,.r1
+        dec     de
+        dec     de
+        push    de
+        push    hl
+        ld      ixl,4                   ; the key's four planes, 200h apart (IX: XSTATE keeps it for the caller)
+.r2:    ld      a,(de)
+        cp      (hl)
+        jr      nz,.r4
+        inc     d
+        inc     d
+        inc     h
+        inc     h
+        dec     ixl
+        jr      nz,.r2
         inc     b
+.r4:    pop     hl
+        pop     de
         jr      .r1
 .r3:    ld      a,b
         cp      2

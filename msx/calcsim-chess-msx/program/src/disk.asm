@@ -13,7 +13,10 @@
 ;     found, 101 write fault, 110 other. It answers C = 0 ignore, 1 retry,
 ;     2 abort. DSKERR notes the error and answers abort.
 ;   - (F1E6h): where the disk ROM goes on "abort": DSKABT puts back the stack
-;     pointer of the call and returns to DSKCALL's caller with A = 0FFh.
+;     pointer of the call and returns to DSKCALL's caller with A = 0FFh. Under
+;     MSX-DOS 1 only: under MSX-DOS 2 the same bytes are the target of a jump in
+;     the kernel's jump table at F1E5h (measured on the FS-A1ST, 12 Dec 2026:
+;     F1E5h C3 D9 ECh), so DSKCALL leaves them alone there (DOS2, from SYSINIT).
 ;   - (F325h), the CTRL+C/CTRL+STOP exit, goes to DSKABT as well.
 ; The three cells are put back after every call. Pages 0 and 1 hold the main
 ; ROM and BASIC for the call (as at start), so the BIOS's interrupt runs and
@@ -60,13 +63,18 @@ DSKCALL:
         ld      (DKO1),hl               ; the disk ROM's three exits saved ...
         ld      hl,(DKVCTC)
         ld      (DKO2),hl
-        ld      hl,(DKVABT)
-        ld      (DKO3),hl
         ld      hl,DKEP                 ; ... and pointed at this program for one BDOS call
         ld      (DKVERR),hl
         ld      hl,DSKABT
         ld      (DKVCTC),hl
+        ld      a,(DOS2)                ; F1E6h is DOS 1's abort cell only: under DOS 2 it is the
+        or      a                       ; address in a JP of the kernel's own jump table (F1E5h),
+        jr      nz,.d2                  ; which this patch once sent to DSKABT (the DOS 2 hang, #4043)
+        ld      hl,(DKVABT)
+        ld      (DKO3),hl
+        ld      hl,DSKABT
         ld      (DKVABT),hl
+.d2:
         xor     a
         ld      (DKHIT),a
         ei
@@ -82,9 +90,12 @@ DKRET:  di
         ld      (DKVERR),hl
         ld      hl,(DKO2)
         ld      (DKVCTC),hl
+        ld      a,(DOS2)
+        or      a
+        jr      nz,.r2
         ld      hl,(DKO3)
         ld      (DKVABT),hl
-        pop     af
+.r2:    pop     af
         IFDEF   DKSTEP                  ; debug: count the call, ~5 s pause (disk images between calls)
         push    af
         ld      a,(DKSTN)
@@ -501,7 +512,7 @@ PGNPC:  DB      "KQRBNP"
 ; when one was entered and the computer plays the other side, else "Player";
 ; then "]"
 ;   Clobbers: all registers (outside code is called).
-PGNWHO: ld      hl,NAMEF                ; "CalcSim Chess MSX - 2026.1 LEO IV+" (panel.asm)
+PGNWHO: ld      hl,NAMEF                ; "CalcSim Chess MSX - 2026.2 Xaver 1" (panel.asm)
         jr      z,.n
         ld      hl,PGNPL
         ld      a,(COMPS)
