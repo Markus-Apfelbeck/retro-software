@@ -1,0 +1,28 @@
+{
+  "format": "retro-software-roms/1",
+  "project": "c64/messiah",
+  "roms": [
+    {
+      "id": "c64-character-rom",
+      "file": "901225-01.bin",
+      "also-known-as": [
+        "901225-01.u5",
+        "chargen-901225-01.bin"
+      ],
+      "size": 4096,
+      "sha256": "fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420",
+      "sha1": "adc7c31e18c7c7413d54802ef2f4193da14711aa",
+      "machine": "Commodore 64",
+      "part": "the character generator ROM, Commodore part number 901225-01",
+      "note": "Two character sets of 256 characters, 8 x 8 dots each: upper case and graphics in the first 2 KB, lower and upper case in the second; in each set, 128 characters and then the same 128 reversed. Danish and other national versions of the C64 carry different character ROMs, which are not accepted.",
+      "catalogued": [
+        "MAME 0.276: machine `c64`, ROM `901225-01.u5` (region `charom`)",
+        "VICE 3.9: the data file `C64/chargen-901225-01.bin`"
+      ],
+      "role": "the lettering of the credits screen: demo/tools/credits.py makes demo/data/credits.asm from its mixed-case set, and the build checks that file against it",
+      "required": false,
+      "env": "C64_CHARGEN",
+      "without": "the disk is built from the kept demo/data/credits.asm, and that file is not made again"
+    }
+  ]
+}

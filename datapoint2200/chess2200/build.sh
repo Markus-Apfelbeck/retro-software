@@ -16,3 +16,6 @@ for ed in CHESS2200 CHESS2200-2026; do
   fi
   python3 -I tools/mktap.py build/$ed.bin build/$ed.sym build/$ed.tap
 done
+# the published images and tapes, byte for byte (the build writes over them, so a difference is also a git diff)
+(cd build && sha256sum -c --quiet SHA256SUMS)
+echo "CHESS2200: the build reproduces the published images and tapes byte for byte"

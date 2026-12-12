@@ -1,0 +1,100 @@
+{
+  "format": "retro-software-roms/1",
+  "project": "next/hp41cv",
+  "note": "The files the app and its checks run on. The prebuilt bundle next/images/HP41CV-1.0.2.tar carries these copies (project decision 11 Dec 2026); check.sh verifies the bundle's copies against this manifest, and the user's own, given in HP41_ROMS, as well.",
+  "roms": [
+    {
+      "id": "hp41-system",
+      "file": "NUT-CV.MOD",
+      "size": 16293,
+      "sha256": "962c2fe1dd048846825dcd74adcc3a17d0a5a8d6581e92d175dca0dbeda6d154",
+      "sha1": "dfb0aaae041bc1ffe88ec3836d522bfc141ca4cd",
+      "machine": "Hewlett-Packard HP-41CV (1980)",
+      "part": "the HP-41CV system ROMs, pages 0 to 2 (the Nut operating system, the HP-41CV's firmware of 1980), as a MOD file (a 729-byte header, then each ROM page as 5120 bytes of packed 10-bit words)",
+      "role": "the calculator itself; the test vectors",
+      "required": true,
+      "identity": "tested-copy",
+      "catalogued": [
+        "the HP-41 Archive of hp41.org (Warren Furlow), release 3B, section Standard Peripherals/Nut Operating System: `NUT-CV.MOD`"
+      ],
+      "note": "Instead of `NUT-CV.MOD`, the three system pages may be given as single ROM pages, `page0.rom` to `page2.rom` (8192 bytes each: 4096 16-bit big-endian words), and the printer's page as `page6.rom`; the app reads both forms (README.md in this folder). The test vectors' transcript was recorded with the MOD files listed here."
+    },
+    {
+      "id": "hp82143a-printer",
+      "file": "PRINTER.MOD",
+      "size": 5917,
+      "sha256": "cffe480a2723e4a2125cd7631e3c63398da6cc42562a5d907091c80515b74fd0",
+      "sha1": "f1687aa5b3ed088712fb326f6577b80f58128a0c",
+      "machine": "Hewlett-Packard HP-41CV (1980)",
+      "part": "the ROM of the HP 82143A thermal printer, as a MOD file (a 729-byte header, then each ROM page as 5120 bytes of packed 10-bit words)",
+      "role": "the printer window (PRP, PRX and the other printer functions); the self-test",
+      "required": true,
+      "identity": "tested-copy",
+      "catalogued": [
+        "the HP-41 Archive of hp41.org (Warren Furlow), release 3B, section Standard Peripherals/82143A Thermal Printer: `PRINTER.MOD`"
+      ]
+    },
+    {
+      "id": "hp82104a-card-reader",
+      "file": "CARD-RDR.MOD",
+      "size": 5917,
+      "sha256": "929449e9bba51a125eaae982afff23d6aedff5edd5f08936c20f80c3f9667a6f",
+      "sha1": "48f782055c537c430fb920bbfc4b35038a4b889e",
+      "machine": "Hewlett-Packard HP-41CV (1980)",
+      "part": "the ROM of the HP 82104A card reader, as a MOD file (a 729-byte header, then each ROM page as 5120 bytes of packed 10-bit words)",
+      "role": "cards (Card menu, Open and Save); the self-test",
+      "required": true,
+      "identity": "tested-copy",
+      "catalogued": [
+        "the HP-41 Archive of hp41.org (Warren Furlow), release 3B, section Standard Peripherals/82104A Card Reader: `CARD-RDR.MOD`"
+      ]
+    },
+    {
+      "id": "hp-math-pac",
+      "file": "MATH.MOD",
+      "size": 5917,
+      "sha256": "2f8394336e3f278176b5acb9ba63a4be57d83ff5618061ddd065b32eab4751fc",
+      "sha1": "4b8bcb0c2d773415efa99531d3890750c52fadbd",
+      "machine": "Hewlett-Packard HP-41CV (1980)",
+      "part": "the Math Pac application module, as a MOD file (a 729-byte header, then each ROM page as 5120 bytes of packed 10-bit words)",
+      "role": "the Math Pac's functions; the self-test",
+      "required": true,
+      "identity": "tested-copy",
+      "catalogued": [
+        "the HP-41 Archive of hp41.org (Warren Furlow), release 3B, section HP Application Pacs/Math Pac: `MATH.MOD`"
+      ]
+    },
+    {
+      "id": "hp-stat-pac",
+      "file": "STAT.MOD",
+      "size": 5917,
+      "sha256": "086cb69834beac663cc994aa2fe327c4214eb6a8666917e812f7c1a8b59c860c",
+      "sha1": "08e4798deada1562b193a0d9cebc68889e60cf08",
+      "machine": "Hewlett-Packard HP-41CV (1980)",
+      "part": "the Stat Pac application module, as a MOD file (a 729-byte header, then each ROM page as 5120 bytes of packed 10-bit words)",
+      "role": "the Stat Pac's functions",
+      "required": false,
+      "identity": "tested-copy",
+      "catalogued": [
+        "the HP-41 Archive of hp41.org (Warren Furlow), release 3B, section HP Application Pacs/Stat Pac: `STAT.MOD`"
+      ],
+      "without": "the app runs without the Stat Pac"
+    },
+    {
+      "id": "hp82182a-time-module",
+      "file": "TIME.MOD",
+      "size": 5917,
+      "sha256": "fb05def52a3e042a74d786ab2f3ed4c1edbaa343b7329108853e25ae92a545df",
+      "sha1": "25d0feba2b8288593368764ec4466d8d03606690",
+      "machine": "Hewlett-Packard HP-41CV (1980)",
+      "part": "the ROM of the HP 82182A Time Module, as a MOD file (a 729-byte header, then each ROM page as 5120 bytes of packed 10-bit words)",
+      "role": "the Time Module's functions",
+      "required": false,
+      "identity": "tested-copy",
+      "catalogued": [
+        "the HP-41 Archive of hp41.org (Warren Furlow), release 3B, section Standard Peripherals/82182A Time Module: `TIME.MOD`"
+      ],
+      "without": "the app runs without the Time Module"
+    }
+  ]
+}
