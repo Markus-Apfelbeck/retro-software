@@ -1,0 +1,458 @@
+;==============================================================================
+; save.asm - save and load the game, the score file, the player's name
+;
+; Every disk call goes through DSKCALL (disk.asm), so that a
+; disk error never leaves the program; the status line names it.
+;
+; GAME.SAV: a 34-byte header, then the game record (3 bytes
+; per ply, GTOP plies, redo included):
+;   0  "CMSX", 1 (the format's version)
+;   5  GPLY, GTOP, COMPS, PAUSE, OVER, LEVEL, SOUND, CLKW, CLKB (13 bytes, as in
+;      the program's variables)
+;   18 FLIP
+;   19 the player's name (15 bytes, 00h-terminated)
+; Loading reads the file whole into DKBUF and checks it before it touches the
+; game: the header's values, the length, and every move, which must be the
+; engine's own legal-move entry in the position before it (ENG_FIND, all three
+; bytes). Only then is the record copied and replayed. On any failure the
+; current game is replayed back into the engine and goes on unchanged.
+;
+; The score file (CHESS64 LEO II's rules for it: one file per game, no append,
+; every error leaves the game usable): at the game's end SCSAVE writes
+; SCOREnnn.PGN, nnn one above the highest number on the disk, as the PGN export
+; plus the statistics block, the level and the seconds per side as extra tags.
+; Once per game (SCDONE).
+;==============================================================================
+
+SVHL    EQU 34                  ; the header's length
+        ASSERT  CLKB + 2 - GPLY = 13, "GAME.SAV: GPLY .. CLKB must stay one block"
+
+SVNAM:  DB      "GAME    SAV"
+SVMAG:  DB      "CMSX", 1
+SVLEN:  DW      0               ; GMLOAD: the bytes read
+
+; MUL3: HL = 3 x HL
+;   Clobbers: F, DE, HL.
+MUL3:   ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,de
+        ret
+
+;------------------------------------------------------------------------------
+; GMSAVE: the game to GAME.SAV. Out: A = DK_*
+;   Clobbers: all registers (outside code is called).
+;------------------------------------------------------------------------------
+GMSAVE: ld      hl,SVMAG
+        ld      de,DKBUF
+        ld      bc,5
+        ldir
+        ld      hl,GPLY
+        ld      bc,13
+        ldir
+        ld      a,(FLIP)
+        ld      (de),a
+        inc     de
+        ld      hl,PNAME
+        ld      bc,15
+        ldir
+        ld      hl,(GTOP)
+        call    MUL3
+        push    hl
+        ld      b,h
+        ld      c,l
+        ld      de,DKBUF + SVHL
+        ld      hl,GMREC
+        ld      a,b
+        or      c
+        jr      z,.c
+        ldir
+.c:     pop     hl
+        push    hl
+        ld      bc,SVHL
+        add     hl,bc
+        ld      b,h
+        ld      c,l
+        ld      hl,SVNAM
+        ld      de,DKBUF
+        call    DKCREAT
+        pop     bc
+        jp      nz,DKEND
+        ld      hl,SVHL
+        add     hl,bc
+        call    DKWRITE
+        jp      DKFIN
+
+;------------------------------------------------------------------------------
+; GMLOAD: GAME.SAV checked, then played into the engine. Out: A = DK_* (DK_NOF:
+; no file, DK_BAD: not a valid saved game); on DK_OK the game is the loaded one,
+; the computer waits (PAUSE) until a move or F1.
+;------------------------------------------------------------------------------
+GMLOAD: ld      hl,SVNAM
+        call    DKNAME
+        ld      de,FCB
+        ld      c,0Fh                   ; open
+        call    DSKCALL
+        or      a
+        jr      z,.op
+        ld      a,(DKHIT)
+        or      a
+        ld      a,DK_NOF
+        jp      z,DKEND
+.phys:  call    DKKINDA                 ; the physical error's kind
+        jp      DKEND
+.op:    ld      de,DKBUF
+        call    DKRND
+        ld      hl,DKBSZ                ; at most the buffer: a longer file is no saved game
+                                        ; (the text line buffer: nothing is drawn until the
+                                        ; record is copied or the current game replayed)
+        ld      de,FCB
+        ld      c,27h                   ; random block read
+        call    DSKCALL
+        ld      a,(DKHIT)
+        or      a
+        jr      nz,.phys
+        ld      hl,(DKHL)               ; the bytes read
+        ld      (SVLEN),hl
+        ld      de,FCB
+        ld      c,10h                   ; close
+        call    DSKCALL
+        call    DSKDONE
+        ; the header
+        ld      hl,DKBUF
+        ld      de,SVMAG
+        ld      b,5
+.m:     ld      a,(de)
+        cp      (hl)
+        jp      nz,.bad
+        inc     hl
+        inc     de
+        djnz    .m
+        ld      hl,(DKBUF+7)            ; GTOP <= MAXGP
+        ld      de,MAXGP + 1
+        or      a
+        sbc     hl,de
+        jp      nc,.bad
+        ld      hl,(DKBUF+7)            ; GPLY <= GTOP
+        ld      de,(DKBUF+5)
+        or      a
+        sbc     hl,de
+        jp      c,.bad
+        ld      hl,(DKBUF+7)            ; the length: header + 3 x GTOP
+        call    MUL3
+        ld      de,SVHL
+        add     hl,de
+        ld      de,(SVLEN)
+        or      a
+        sbc     hl,de
+        jp      nz,.bad
+        ld      a,(DKBUF+9)             ; COMPS: 0, 8 or 0FFh
+        or      a
+        jr      z,.cm
+        cp      8
+        jr      z,.cm
+        inc     a
+        jp      nz,.bad
+.cm:    ld      a,(DKBUF+12)            ; LEVEL 1-6
+        dec     a
+        cp      6
+        jp      nc,.bad
+        ld      a,(DKBUF+13)            ; SOUND, FLIP: 0 or 1
+        ld      b,a
+        ld      a,(DKBUF+18)
+        or      b
+        cp      2
+        jp      nc,.bad
+        xor     a                       ; the name ends in the field
+        ld      (DKBUF + SVHL - 1),a
+        ; the moves: each the engine's own entry in its position
+        call    ENG_NEW
+        ld      hl,DKBUF + SVHL
+        ld      bc,(DKBUF+7)
+.v:     ld      a,b
+        or      c
+        jr      z,.good
+        push    bc
+        push    hl
+        ld      b,(hl)
+        inc     hl
+        ld      c,(hl)
+        inc     hl
+        ld      a,(hl)
+        and     7
+        ld      d,a
+        call    ENG_FIND                ; Z: HL = the entry
+        pop     de
+        jr      nz,.badv
+        push    hl
+        ld      b,3
+.e:     ld      a,(de)
+        cp      (hl)
+        jr      nz,.ne
+        inc     hl
+        inc     de
+        djnz    .e
+.ne:    pop     hl
+        jr      nz,.badv
+        push    de
+        call    ENG_PLAY
+        pop     hl
+        pop     bc
+        dec     bc
+        jr      .v
+.badv:  pop     bc
+        ld      hl,(GPLY)               ; the current game back into the engine
+        call    REPLAY
+.bad:   ld      a,DK_BAD
+        ret
+.good:  ld      hl,DKBUF+5
+        ld      de,GPLY
+        ld      bc,13
+        ldir
+        ld      a,(hl)
+        ld      (FLIP),a
+        inc     hl
+        ld      de,PNAME
+        ld      bc,15
+        ldir
+        ld      hl,(GTOP)
+        call    MUL3
+        ld      b,h
+        ld      c,l
+        ld      hl,DKBUF + SVHL
+        ld      de,GMREC
+        ld      a,b
+        or      c
+        jr      z,.r
+        ldir
+.r:     call    STCLR
+        ld      hl,(GPLY)
+        call    REPLAY
+        ld      a,1
+        ld      (PAUSE),a
+        ld      a,(OVER)                ; a finished game: its score file is not written again
+        ld      (SCDONE),a
+        xor     a
+        ret
+
+;------------------------------------------------------------------------------
+; SCSAVE: the score file at the game's end (once per game). Out: the status
+; line says how it went.
+;   Clobbers: all registers (outside code is called).
+;------------------------------------------------------------------------------
+SCSAVE: ld      a,1
+        ld      (SCDONE),a
+        ld      a,S_SAVING
+        ld      (STATID),a
+        call    DRAWSTAT
+        call    PGNPRE
+        ld      hl,SCPAT                ; SCORE???.PGN: the highest number
+        call    DKNAME
+        ld      de,DKBUF                ; (each directory entry found comes here)
+        ld      c,1Ah
+        call    DSKCALL
+        ld      hl,0
+        ld      (SCNUM),hl
+        ld      c,11h                   ; search first
+.s:     ld      de,FCB
+        call    DSKCALL
+        or      a
+        jr      nz,.e
+        ld      hl,DKBUF+6              ; the entry: drive, then the name; nnn at 5-7
+        call    DIG3
+        jr      c,.nx
+        ld      de,(SCNUM)
+        push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        jr      c,.nx
+        ld      (SCNUM),hl
+.nx:    ld      c,12h                   ; search next
+        jr      .s
+.e:     ld      a,(DKHIT)
+        or      a
+        jr      z,.new
+        call    DKKINDA
+        call    DKEND
+        jr      .msg
+.new:   ld      hl,(SCNUM)
+        ld      de,999
+        or      a
+        sbc     hl,de
+        ld      a,DK_FULL               ; SCORE999 is there: no number left
+        jp      nc,.end
+        ld      hl,(SCNUM)              ; the name: 1000 + n as text, its last three digits
+        ld      de,1001
+        add     hl,de
+        ld      de,STRB
+        call    DEC16
+        ld      hl,SCPAT
+        ld      de,SCNAMB
+        ld      bc,11
+        ldir
+        ld      hl,STRB+1
+        ld      de,SCNAMB+5
+        ld      bc,3
+        ldir
+        ld      hl,SCNAMB
+        ld      a,1
+        call    PGNWRT
+        jr      .msg
+.end:   call    DKEND
+.msg:   ld      b,S_SCSAVED
+        jp      MHDISK
+SCPAT:  DB      "SCORE???PGN"
+
+; DIG3: HL = the three decimal digits at HL; CY = not three digits
+;   Clobbers: AF, B, DE, HL.
+DIG3:   ld      de,0
+        ld      b,3
+.d:     ld      a,(hl)
+        sub     '0'
+        cp      10
+        ccf
+        ret     c
+        push    hl
+        ld      h,d
+        ld      l,e
+        add     hl,hl
+        add     hl,hl
+        add     hl,de
+        add     hl,hl
+        ld      e,a
+        ld      d,0
+        add     hl,de
+        ex      de,hl
+        pop     hl
+        inc     hl
+        djnz    .d
+        ex      de,hl
+        or      a
+        ret
+
+;------------------------------------------------------------------------------
+; NAMEIN: the player's name in the status line (Game menu): letters, digits,
+; space, "-" and "."; SHIFT for capitals; BS deletes, RETURN keeps, ESC keeps
+; the old name. Up to 14 characters. The keyboard matrix's letters and digits
+; sit at the same places on the international and the Japanese layouts.[^1]
+;
+; [^1]: ASCII Corporation, *MSX2 Technical Handbook* (Tokyo: ASCII, 1987),
+;       ch. 5, the keyboard matrix.
+;------------------------------------------------------------------------------
+NAMEIN: ld      hl,PNAME
+        ld      de,NAMOLD
+        ld      bc,15
+        ldir
+        call    KQFLUSH
+.d:     call    NAMDRW
+.w:     halt
+        call    KGET
+        cp      0FFh
+        jr      z,.w
+        cp      K_RET
+        jr      z,.x
+        cp      K_ESC
+        jr      z,.esc
+        ld      hl,PNAME                ; HL = the name's end, B = its length
+        ld      b,0
+.l:     ld      c,a
+        ld      a,(hl)
+        or      a
+        ld      a,c
+        jr      z,.l1
+        inc     hl
+        inc     b
+        jr      .l
+.l1:    cp      K_BS
+        jr      z,.bs
+        push    hl
+        call    KCHAR
+        pop     hl
+        or      a
+        jr      z,.w
+        ld      c,a
+        ld      a,b
+        cp      14
+        jr      nc,.w
+        ld      (hl),c
+        inc     hl
+        ld      (hl),0
+        jr      .d
+.bs:    ld      a,b
+        or      a
+        jr      z,.w
+        dec     hl
+        ld      (hl),0
+        jr      .d
+.esc:   ld      hl,NAMOLD
+        ld      de,PNAME
+        ld      bc,15
+        ldir
+.x:     call    SETSTAT
+        jp      DRAWSTAT
+; NAMDRW: "Name: <name>_" in the status line ("<name>_" when that is too wide)
+;   Clobbers: AF, BC, DE, HL, IX.
+NAMDRW: ld      hl,L_PW
+        ld      a,16
+        ld      d,C_WHITE
+        ld      e,C_DARK
+        call    TBOX
+        ld      a,4
+        call    TPAD
+        ld      hl,PNAME                ; the label only while label, name and cursor
+        call    TWIDTH                  ; fit the line (a 14-character name alone does)
+        push    de
+        ld      a,S_NAMEQ
+        call    GETSTR
+        call    TWIDTH
+        ex      de,hl                   ; HL = the label's width, DE = the label
+        pop     bc
+        add     hl,bc
+        ld      bc,4 + 6 + 10 + 4
+        add     hl,bc
+        ld      bc,L_PW
+        or      a
+        sbc     hl,bc
+        jr      nc,.nl
+        ex      de,hl
+        call    TSTR
+        ld      a,6
+        call    TPAD
+.nl:    ld      hl,PNAME
+        call    TSTR
+        ld      hl,NAMCUR
+        call    TSTR
+        ld      bc,L_PX
+        ld      de,L_P_STATY
+        jp      TSHOW
+NAMCUR: DB      "_", 0
+
+; KCHAR: A = the character of key A (matrix row x 8 + bit), 0 = none
+;   Clobbers: AF, C, DE, HL.
+KCHAR:  cp      K_SPACE
+        ld      c,' '
+        jr      z,.c
+        cp      6*8
+        ld      c,0
+        jr      nc,.c
+        ld      e,a
+        ld      d,0
+        ld      hl,KCTAB
+        add     hl,de
+        ld      c,(hl)
+        ld      a,c
+        cp      'a'
+        jr      c,.c
+        ld      a,(KQPRV+6)             ; SHIFT down (row 6 bit 0 = 0): a capital
+        rra
+        jr      c,.c
+        res     5,c
+.c:     ld      a,c
+        ret
+KCTAB:  DB      "01234567"
+        DB      "89-", 0, 0, 0, 0, 0
+        DB      0, 0, 0, ".", 0, 0, "ab"
+        DB      "cdefghij"
+        DB      "klmnopqr"
+        DB      "stuvwxyz"

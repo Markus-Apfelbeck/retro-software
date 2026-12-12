@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""strings: the language tables of CalcSim Chess MSX (English, German, Japanese).
+
+Each string has an id (S_...), the same in every language. The compiled table (src/gen/strings.inc) holds, per
+language, a table of 2-byte pointers in id order, then the strings, each ending in 00h.
+
+Byte code (the font's code page, font.py): 20h-93h a glyph of the program's own Latin font; 1Fh hi lo a full-width
+character from the machine's Kanji ROM, character number hi x 64 + lo (JIS level 1, read at run time through ports
+D8h and D9h; text.asm). The table holds character numbers only, never font data.
+
+JIS to character number (measured on the FS-A1ST's and FS-A1GT's Kanji ROMs, 10 Dec 2026):
+non-kanji rows 21h-2Fh: (row - 20h) x 96 + (cell - 20h); kanji rows 30h-4Fh: 1024 + (row - 30h) x 96 + (cell - 20h).
+
+Japanese text quality: the Japanese strings are machine-drafted and have not been checked by a native speaker.
+`strings.py OUT.inc SHEET.md` also writes a review sheet with every Japanese string, its context and its limits."""
+
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import font as FT          # noqa: E402
+import kana as KN          # noqa: E402
+import strings_kana as SK  # noqa: E402
+
+LANGS = ('EN', 'DE', 'JA')
+
+# id, English, German, Japanese, context for the reviewer
+STRINGS = [
+    ('S_TITLE',   'CalcSim Chess MSX \u2013 2026.1', 'CalcSim Chess MSX \u2013 2026.1', 'CalcSim Chess MSX \u2013 2026.1', 'program name and release <year>.<release> (not translated; en dash)'),
+    ('S_EDITION', 'LEO IV+ for the MSX2 and the turbo R', 'LEO IV+ für MSX2 und turbo R', 'MSX2・turbo R版 LEO IV+', 'subtitle on the title screen'),
+    ('S_L1', 'Maybe the second-best', 'Vielleicht das zweitbeste', 'たぶん、MSX2で', 'title screen, line 1 of the self-ironic motto'),
+    ('S_L2', 'chess program for the MSX2.', 'Schachprogramm für den MSX2.', '二番目に良いチェスプログラム。', 'title screen, line 2 ("maybe the second-best chess program for the MSX2")'),
+    ('S_L3', 'But still under construction:', 'Aber noch im Bau:', 'でも、まだ工事中です。', 'title screen, line 3 (next to a roadwork sign)'),
+    ('S_L4', 'same 3.58 MHz, but new tricks.', 'dieselben 3,58 MHz, aber neue Tricks.', '同じ3.58MHzに、新しい技。', 'title screen, line 4 ("same clock speed, but new tricks")'),
+    ('S_COPY', '\x8f 2026 Markus Apfelbeck', '\x8f 2026 Markus Apfelbeck', '\x8f 2026 Markus Apfelbeck', 'copyright line (name not translated)'),
+    ('S_L5', 'Inspired by and derived from', 'Inspiriert von und abgeleitet aus', '原点と着想:', 'title screen: credit line 1 ("inspired by and derived from")'),
+    ('S_L6', 'MicroChess \x8f 1976 Peter Jennings', 'MicroChess \x8f 1976 Peter Jennings', 'MicroChess \x8f 1976 Peter Jennings', 'credit line 2 (not translated)'),
+    ('S_L7', 'MIT License: use it, change it, even', 'MIT-Lizenz: benutzen, ändern, sogar', 'MITライセンス:使ってよし、', 'licence line 1'),
+    ('S_L8', 'sell it. If we ever meet, the wine', 'verkaufen. Wenn wir uns je treffen,', '変えてよし、売ってもよし。', 'licence line 2'),
+    ('S_L9', 'is on you.', 'geht der Wein auf dich.', 'いつか会えたら、ワインはおごりで。', 'licence line 3 ("if we ever meet, the wine is on you")'),
+    ('S_LANGQ', '1 English   2 Deutsch   3 ', '1 English   2 Deutsch   3 ', '1 English   2 Deutsch   3 ', 'language choice; the program appends the word Japanese in kanji'),
+    ('S_NIHONGO', 'Japanese', 'Japanisch', '日本語', 'the word "Japanese" for the language choice'),
+    ('S_PRESS', 'Press 1, 2 or 3', 'Taste 1, 2 oder 3', '1・2・3を押してください', 'prompt under the language choice'),
+    ('S_NOKANJI', 'Japanese needs a Kanji ROM.', 'Japanisch braucht ein Kanji-ROM.', '漢字ROMがありません。', 'notice when the machine has no Kanji ROM'),
+    ('S_STARTLD', 'Loading the opening book and the endgame tables …', 'Lade Eröffnungsbuch und Endspieltabellen …', '定跡と終盤データを読み込み中。', 'title screen, while the book and the KPK files load at start'),
+    ('S_NOENG', 'CHESSENG.BIN is missing on the disk.', 'CHESSENG.BIN fehlt auf der Diskette.', 'CHESSENG.BINがありません。', 'notice when the engine file is missing'),
+    # menu bar
+    ('S_M_GAME', 'Game', 'Partie', '対局', 'menu bar: game menu (new, save, load)'),
+    ('S_M_LEVEL', 'Level', 'Stufe', 'レベル', 'menu bar: playing strength by time per move'),
+    ('S_M_SIDE', 'Side', 'Seite', '手番', 'menu bar: which side the computer plays'),
+    ('S_M_MOVE', 'Move', 'Zug', '指し手', 'menu bar: take back, forward, hint'),
+    ('S_M_VIEW', 'View', 'Ansicht', '表示', 'menu bar: flip board, highlights'),
+    ('S_M_LANG', 'Language', 'Sprache', '言語', 'menu bar: language'),
+    ('S_M_SOUND', 'Sound', 'Ton', '音', 'menu bar: sound on/off'),
+    ('S_M_HELP', 'Help', 'Hilfe', 'ヘルプ', 'menu bar: help'),
+    # key block (two rows in Latin, one row in Japanese: S_KEY2 is empty there)
+    ('S_KEY1', 'F1 Side   F5 Level   F7 New   F3 Flip   ESC Menu', 'F1 Seite   F5 Stufe   F7 Neu   F3 Drehen   ESC Menü', 'F1 手番 F5 レベル ? ヒント F8 ヘルプ', 'key block row 1 (function keys; F6-F10 are SHIFT+F1-F5 on the MSX)'),
+    ('S_KEY2', '? Hint   F8 Help   - Back   + Forward   SPACE Move now', '? Tipp   F8 Hilfe   - Zurück   + Vor   SPACE Zug jetzt', '', 'key block row 2'),
+    # panel and status
+    ('S_WHITE', 'White', 'Weiß', '白', 'clock label: White'),
+    ('S_BLACK', 'Black', 'Schwarz', '黒', 'clock label: Black'),
+    ('S_SAVING', 'Saving...', 'Speichern...', '保存中', 'status while the game is written to the disk'),
+    ('S_SAVED', 'Saved', 'Gespeichert', '保存しました', 'status: the game was written to the disk (CHESS.PGN)'),
+    ('S_DWP', 'Write-protected', 'Schreibschutz', '書込禁止', 'status: the disk is write-protected (nothing written)'),
+    ('S_DNONE', 'No disk', 'Keine Diskette', 'ディスクなし', 'status: no disk in the drive'),
+    ('S_DFULL', 'Disk full', 'Diskette voll', 'ディスク満杯', 'status: the disk is full'),
+    ('S_DERR', 'Disk error', 'Diskfehler', 'ディスクエラー', 'status: another disk error'),
+    ('S_DNOF', 'No saved game', 'Kein Spielstand', '保存なし', 'status: no GAME.SAV on the disk (status line: at most ~18 Latin or 6 full-width characters)'),
+    ('S_DBAD', 'Bad save file', 'Datei defekt', 'データ不正', 'status: GAME.SAV is damaged or not this program\'s (the game goes on unchanged)'),
+    ('S_LOADING', 'Loading...', 'Laden...', '読込中', 'status while a saved game is read from the disk'),
+    ('S_LOADED', 'Game loaded', 'Partie geladen', '読込完了', 'status: the saved game was loaded'),
+    ('S_SCSAVED', 'Score file written', 'Ergebnis gesichert', '成績を保存', 'status at the game\'s end: the result and statistics were written to the disk (SCOREnnn.PGN)'),
+    ('S_NAMEQ', 'Name:', 'Name:', '名前:', 'prompt for the player\'s name (typed after it; Latin letters only)'),
+    ('S_YOURMOVE', 'Your move', 'Ihr Zug', 'あなたの番', 'status: the player is to move'),
+    ('S_THINKING', 'Thinking', 'Denke', '考え中', 'status while the computer searches; depth and best move follow'),
+    ('S_BOOK', 'Book move', 'Buchzug', '定跡手', 'status after an opening-book move of the computer'),
+    ('S_CHECK', 'Check', 'Schach', '王手', 'status: king in check'),
+    ('S_MATE', 'Checkmate', 'Schachmatt', '詰み', 'status: checkmate'),
+    ('S_STALE', 'Stalemate', 'Patt', 'ステイルメイト', 'status: stalemate (draw)'),
+    ('S_WWINS', 'White wins', 'Weiß gewinnt', '白の勝ち', 'result'),
+    ('S_BWINS', 'Black wins', 'Schwarz gewinnt', '黒の勝ち', 'result'),
+    ('S_DRAW', 'Draw', 'Remis', '引き分け', 'result'),
+    ('S_ILLEGAL', 'Not a legal move', 'Kein erlaubter Zug', '指せません', 'status after an illegal move attempt'),
+    ('S_HINTRET', 'Hint: RETURN plays it', 'Tipp: RETURN spielt ihn', 'ヒント:RETURNで指す', 'status with a hint shown on the board'),
+    ('S_PROMO', 'Promote: Q R B N', 'Figur: D T L S', '成る駒: Q R B N', 'status: choose the promotion piece by its letter (RETURN = queen)'),
+    ('S_H0', 'Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'help screen title'),
+    ('S_H1', 'Arrows: cursor   SPACE/RETURN: pick up, put down', 'Pfeile: Cursor   SPACE/RETURN: aufnehmen, absetzen', '矢印:カーソル  SPACE:駒を選ぶ・置く', 'help line: keyboard move entry'),
+    ('S_H2', 'Mouse: click or drag a piece; right button cancels', 'Maus: Figur klicken oder ziehen; rechts bricht ab', 'マウス:クリックかドラッグ 右:取消', 'help line: mouse'),
+    ('S_H3', 'F1 computer plays this side   F9 two players', 'F1 Computer spielt diese Seite   F9 zwei Spieler', 'F1:この手番をコンピュータに F9:二人', 'help line (F9 = SHIFT+F4)'),
+    ('S_H4', 'F5 level (1-60 s a move)   F3 turn the board', 'F5 Stufe (1-60 s pro Zug)   F3 Brett drehen', 'F5:レベル(1-60秒) F3:盤を回す', 'help line'),
+    ('S_H5', '? hint (RETURN plays it)   - back   + forward', '? Tipp (RETURN spielt ihn)   - zurück   + vor', '?:ヒント(RETURNで指す) -:戻す +:進む', 'help line'),
+    ('S_H6', 'F2 language   F4 sound   F7 new game', 'F2 Sprache   F4 Ton   F7 neue Partie', 'F2:言語 F4:音 F7:新しい対局', 'help line (F7 = SHIFT+F2)'),
+    ('S_H7', 'SPACE while the computer thinks: move now', 'SPACE während der Computer denkt: sofort ziehen', '考え中にSPACE:すぐ指す', 'help line'),
+    ('S_H8', 'turbo R: F10 switches Z80 / R800', 'turbo R: F10 schaltet Z80 / R800 um', 'turbo R: F10でZ80とR800を切替', 'help line (F10 = SHIFT+F5)'),
+    ('S_H9', 'Press any key', 'Beliebige Taste drücken', '何かキーを押してください', 'help screen: how to leave'),
+    ('S_LEVEL', 'Level', 'Stufe', 'レベル', 'level line in the panel: "Level 3  10 s"'),
+    ('S_SEC', ' s/move', ' s/Zug', '秒/手', 'unit after the seconds per move'),
+    ('S_CPU', 'CPU', 'CPU', 'CPU', 'processor line (not translated)'),
+    ('S_YOU', 'You', 'Sie', 'あなた', 'player name when none is entered'),
+    ('S_COMPUTER', 'Computer', 'Computer', 'コンピュータ', 'the program as a player'),
+    # pull-down menu items (menu.asm); the key shown at the right is not translated
+    ('S_I_PGN', 'Export as PGN', 'Als PGN exportieren', 'PGNで書き出す', 'Game menu: write the game to the disk as CHESS.PGN (a text format for chess games)'),
+    ('S_I_SAVE', 'Save game', 'Partie speichern', '対局を保存', 'Game menu: save the game to the disk (GAME.SAV) to go on later'),
+    ('S_I_LOAD', 'Load game', 'Partie laden', '対局を読み込む', 'Game menu: load the saved game (GAME.SAV)'),
+    ('S_I_NAME', 'Player name', 'Spielername', 'プレイヤー名', 'Game menu: type the player\'s name (used in the PGN and the score file)'),
+    ('S_I_NEW', 'New game', 'Neue Partie', '新しい対局', 'Game menu: start a new game'),
+    ('S_I_STATS', 'Statistics', 'Statistik', '統計', 'Game menu: show the statistics instead of the move list'),
+] + [(f'S_I_LV{n}', f'Level {n}: {t} s a move', f'Stufe {n}: {t} s pro Zug', f'レベル{n}:{t}秒', f'Level menu: level {n}, {t} seconds per move')
+     for n, t in ((1, 1), (2, 2), (3, 5), (4, 10), (5, 30), (6, 60))] + [
+    ('S_I_CBLACK', 'Computer plays Black', 'Computer spielt Schwarz', 'コンピュータが黒', 'Side menu: the computer plays Black'),
+    ('S_I_CWHITE', 'Computer plays White', 'Computer spielt Weiß', 'コンピュータが白', 'Side menu: the computer plays White'),
+    ('S_I_TWOP', 'Two players', 'Zwei Spieler', '二人で対局', 'Side menu: two people play, the computer only watches'),
+    ('S_I_NOW', 'Computer plays this side', 'Computer übernimmt diese Seite', 'この手番をコンピュータに', 'Side menu: the computer takes over the side to move'),
+    ('S_I_BACK', 'Take back', 'Zug zurück', '一手戻す', 'Move menu: take back a move'),
+    ('S_I_FWD', 'Forward', 'Zug vor', '一手進む', 'Move menu: replay a taken-back move'),
+    ('S_I_HINT', 'Hint', 'Tipp', 'ヒント', 'Move menu: the computer suggests a move'),
+    ('S_I_FLIP', 'Turn the board', 'Brett drehen', '盤を回す', 'View menu: Black at the bottom'),
+    ('S_I_Z80', 'CPU Z80  3.58 MHz', 'CPU Z80  3,58 MHz', 'CPU Z80  3.58MHz', 'View menu (turbo R only): the Z80 processor'),
+    ('S_I_R800', 'CPU R800  7.16 MHz', 'CPU R800  7,16 MHz', 'CPU R800  7.16MHz', 'View menu (turbo R only): the R800 processor'),
+    ('S_I_EN', 'English', 'English', 'English', 'Language menu (each language in its own name)'),
+    ('S_I_DE', 'Deutsch', 'Deutsch', 'Deutsch', 'Language menu'),
+    ('S_I_SON', 'Sound on', 'Ton an', '音あり', 'Sound menu'),
+    ('S_I_SOFF', 'Sound off', 'Ton aus', '音なし', 'Sound menu'),
+    # statistics (F6, and at the game's end: CHESS64 LEO II's statistics block)
+    ('S_ST_MOVES', 'Moves', 'Züge', '手数', 'statistics: moves played'),
+    ('S_ST_DEPTH', 'Average depth', 'Mittl. Tiefe', '平均深さ', "statistics: the computer's average search depth"),
+    ('S_ST_NPS', 'Nodes/s', 'Knoten/s', 'ノード/秒', "statistics: the computer's search speed (positions per second)"),
+    ('S_ST_LONG', 'Longest think', 'Längste Denkzeit', '最長思考', "statistics: the computer's longest decision"),
+    ('S_ST_PLAY', 'Game in progress', 'Partie läuft', '対局中', 'statistics: the game has not ended'),
+]
+
+def jis_index(ch):
+    """the Kanji ROM character number of a full-width character (JIS level 1 only)"""
+    e = ch.encode('iso2022_jp')
+    assert e[:3] == b'\x1b$B' and len(e) == 8, (ch, e)
+    hi, lo = e[3], e[4]
+    if hi < 0x30:
+        return (hi - 0x20) * 96 + (lo - 0x20)
+    assert hi <= 0x4F, f'{ch}: JIS level 2 (row {hi:02X}h) is not in a level-1 Kanji ROM'
+    return 1024 + (hi - 0x30) * 96 + (lo - 0x20)
+
+LATIN1 = {'Ä': 0x86, 'Ö': 0x87, 'Ü': 0x88, 'ä': 0x89, 'ö': 0x8A, 'ü': 0x8B, 'ß': 0x8C, '…': 0x8D, '\u2013': 0x94}
+
+def encode(s):
+    out = []
+    for ch in s:
+        o = ord(ch)
+        if KN.code_of(ch) is not None:          # half-width katakana: the own kana font (kana.py, A1h-DFh)
+            out.append(KN.code_of(ch))
+        elif ch in LATIN1:
+            out.append(LATIN1[ch])
+        elif 0x20 <= o <= 0x7E or 0x80 <= o <= 0x93:
+            out.append(o)
+        elif ch == '・' or ch == '、' or ch == '。' or ch == ':' or o > 0x3000:
+            if ch == ':':
+                out.append(ord(':'))
+                continue
+            i = jis_index(ch)
+            out += [0x1F, i >> 6, i & 63]
+        else:
+            raise ValueError(f'no code for {ch!r} in {s!r}')
+    return out
+
+def kana_text(s):
+    """the half-width kana text of string s (strings_kana.py), or the Japanese text when it has no kana or kanji"""
+    if s[0] in SK.KANA:
+        return SK.KANA[s[0]]
+    assert all(ord(ch) < 0x3000 for ch in s[3]), f'{s[0]}: no half-width kana text in strings_kana.py'
+    return s[3]
+
+
+def compile_inc(path, kana=False):
+    """the language tables; kana=True: the Japanese table in half-width kana (CHESSSTK.BIN), labels prefixed K_.
+    Both files start alike: LANGTAB, then the kana font (KANAF), so both sit at the same VRAM addresses."""
+    p = 'K_' if kana else ''
+    lines = ['; generated by tools/strings.py: the language tables (do not edit)', '']
+    ids = [s[0] for s in STRINGS]
+    if not kana:
+        for i, sid in enumerate(ids):
+            lines.append(f'{sid:12} EQU {i}')
+        lines.append(f'S_COUNT      EQU {len(ids)}')
+        lines.append('')
+    lines.append(f'{p}LANGTAB:     DW {p}STR_EN, {p}STR_DE, {p}STR_JA')
+    lines += [f'{p}' + l if l.startswith('KANAF') else l for l in KN.inc_lines()]
+    for li, lang in enumerate(LANGS):
+        lines.append(f'{p}STR_{lang}:')
+        for sid in ids:
+            lines.append(f'        DW {p}{lang}_{sid}')
+    for li, lang in enumerate(LANGS):
+        for s in STRINGS:
+            t = kana_text(s) if kana and lang == 'JA' else s[1 + li]
+            b = encode(t) + [0]
+            assert len(b) <= 100, f'{s[0]} {lang}: {len(b)} bytes, GETSTR buffers hold 100'
+            lines.append(f'{p}{lang}_{s[0]}: DB ' + ','.join(f'0x{v:02X}' for v in b) + f'    ; {t!r}'.replace('\x8f', '(c)'))
+    if kana:   # the kana table is drawn in the Latin layout: report strings much wider than the English one
+        for s in STRINGS:
+            we, wk = width_px(s[1]), width_px(kana_text(s))
+            if wk > we * 1.15 + 8:
+                print(f'strings.py: kana {s[0]} {wk} px, English {we} px')
+    open(path, 'w').write('\n'.join(lines) + '\n')
+
+
+def width_px(t):
+    """the drawn width (SCREEN 7 pixels) of a Latin/kana text"""
+    w = 0
+    for c in encode(t):
+        w += 2 * (KN.width(c) if c >= KN.FIRST else FT.width(c)) + FT.GAP
+    return w
+
+def review_sheet(path):
+    """the Japanese review sheet: every Japanese string with its context and limits, for a reviewer"""
+    L = ['# CalcSim Chess MSX: Japanese UI strings, review sheet', '',
+         'Status: machine-drafted, **not checked by a native speaker**. The reviewer',
+         'marks each line OK or gives a better wording, with the reason. Constraints: JIS level 1 kanji only (the program',
+         'reads glyphs from the machine\'s Kanji ROM); the panel line is at most 7 full-width characters, the menu bar items',
+         'at most 6, the key block one line of about 20 full-width characters; half-width Latin letters and digits are',
+         'allowed. Tone: friendly, short, polite form for prompts; the title-screen motto is self-ironic, as in English.', '',
+         'The column "kana" is the half-width katakana version shown on machines without a Kanji ROM (all-katakana,',
+         'words separated by spaces, as such text is written); it is reviewed the same way.', '',
+         '| id | English (source) | Japanese (draft) | kana (draft) | context | review |', '|---|---|---|---|---|---|']
+    for s in STRINGS:
+        if s[3] == s[1]:
+            continue
+        L.append(f'| {s[0]} | {s[1]} | {s[3]} | {kana_text(s)} | {s[4]} | |')
+    L += ['', 'Generated by tools/strings.py from the same table the program is built from.']
+    open(path, 'w').write('\n'.join(L).replace('\x8f', '©') + '\n')
+
+if __name__ == '__main__':
+    import sys
+    compile_inc(sys.argv[1])
+    compile_inc(sys.argv[1].replace('strings.inc', 'strings-k.inc'), kana=True)
+    if len(sys.argv) > 2:
+        review_sheet(sys.argv[2])

@@ -1,0 +1,956 @@
+;==============================================================================
+; api.asm - the engine's interface to the program around it
+;
+; Purpose. Fifteen entry points behind the jump table at 0100h (core.asm):
+; start-up, positions, moves, the search, the game state, the data files. The
+; program (CHESSMSX.BIN) knows nothing else of the engine: no symbol, no
+; address. The interface was proposed by the program's side on 10 Dec 2026
+; and accepted with precisions; entries were appended twice since (ENG_BOARD,
+; ENG_DATA), and none was ever moved. The test harness drives the engine by
+; its internal symbols instead; nothing here runs in the node-identity tests
+; (APIF = 0, NBUDG = 0 there), so those stay as they were.
+;
+; Memory contract.
+;   - The engine owns 0100h-7FFFh and its stack (STKTOP 7F00h down to 7B00h,
+;     1 KB, switched by ENG_THINK). The search's measured low-water mark is
+;     222 bytes at ply 16 (11 Dec 2026), about 14 bytes a ply, so MAXPLY 40
+;     bounds it near 580 bytes. The program's interrupt handler and the
+;     iteration callback run on that stack too; together they may use at most
+;     256 bytes of it (the callback was measured at 20-24 bytes on the
+;     exhibit's machines).
+;   - The interrupt handler must not use page 2 while ENG_INIT or ENG_THINK
+;     runs (a table segment is mapped there with interrupts on; the callback
+;     gets the program's segment back), and the caller's stack must not be in
+;     page 2 (ENG_INIT clears the table there).
+;
+; Mapper segments. ENG_INIT takes up to 28 segments of 16 KB. With ENG_INIT B
+; bit 2 the caller supplies them (HL = the list, C = the count): a program
+; with the MSX-DOS2 mapper routines allocates user segments with ALL_SEG
+; itself, while the BIOS is in page 0 [1]. Without bit 2, a size probe takes
+; the segments from 4 up (Disk BASIC keeps its 64 KB in segments 0-3). The
+; list is ESEGL (ESEGN entries); the table takes the first ETTN (a power of
+; two, at most 16), the rest is for the bitbase and the book. A table segment
+; is in page 2 only inside ENG_THINK; the program's page-2 segment (ENG_INIT's
+; D) is put back before the iteration callback and before ENG_THINK returns.
+; With no segment (a 64 KB machine) the table is off (TTOFF) and page 2 is
+; never touched.
+;
+; The rule against BIOS calls (11 Dec 2026). The first exhibit run crashed in
+; ENG_INIT's EXTBIO call on a Panasonic FS-A1ST: the hook at FFCAh is RST 30h,
+; an inter-slot call, and ENG_INIT runs with RAM in page 0, where 0030h is not
+; the BIOS's. The engine has never called EXTBIO or any BIOS or RST entry
+; since; the program allocates the segments and hands over the list.
+;
+; [1] ASCII Corporation, MSX-DOS 2 Program Interface Specification, the
+;     chapter "Mapper Support Routines" (the extended BIOS, device 4).
+;==============================================================================
+
+;------------------------------------------------------------------------------
+; ENG_INIT (0100h) - start the engine; call once
+;
+;   In:   A = the frame rate (50 or 60).
+;         B = flags: bit 0 R800 paths allowed (none exist in 2026.1); bit 1
+;             keep page 2: the engine never maps a segment there (for a
+;             program whose page 2 is not in the mapper's slot), the table
+;             is off, no segment is taken, B = 0 on return; bit 2 the
+;             caller's segments: HL = their list, C = the count, taken as
+;             given up to 28, no probe.
+;         D = the program's page-2 segment (ignored with bit 1).
+;   Out:  HL = the name string (00h-terminated), C = the first segment the
+;         engine took, B = how many (0: none, the table off), DE = the list
+;         of the engine's segments (ESEGL, B bytes: with the DOS2 routines
+;         they need not be consecutive). The start position is set.
+;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
+;   Cycles:   measured on 11 Dec 2026 (harness, Z80 T-states, frames at 60
+;             Hz): 2,834,392 (47.5) with 8 segments (a 2-segment table),
+;             3,499,281 (58.7) with 32 (a 16-segment table); 2,738,956 (45.9)
+;             of that is the other tables, the rest the table clear.
+;------------------------------------------------------------------------------
+ENG_INIT:
+        ld      (AFRATE),a
+        ld      a,b
+        ld      (AFLAGS),a
+        ld      (APTMP),hl              ; bit 2: the caller's list and count
+        ld      a,c
+        ld      (APTMP+2),a
+        ld      a,d
+        ld      (UISEG),a
+        xor     a                       ; the API cells (the engine's RAM is not zeroed on a real MSX)
+        ld      (APIF),a
+        ld      (PVN),a
+        ld      (ESEGN),a
+        ld      (KPKOK),a
+        ld      (KPKON),a
+        ld      (BKLD),a
+        ld      h,a
+        ld      l,a
+        ld      (CBADR),hl
+        ld      (NBUDG),hl
+        ld      (TIMER),hl
+        ld      a,(AFLAGS)              ; bit 1, keep page 2: no segment at all
+        and     2
+        call    z,SEGALL                ; ESEGL/ESEGN
+        call    SEGDIV                  ; TTOFF, TTSM, TTJM, ETTN
+        call    INITT                   ; (clears the table's segments)
+        call    NEWPOS
+        ld      a,(AFLAGS)
+        and     2
+        call    z,UIMAP0
+        ld      a,(ESEGN)
+        ld      b,a
+        ld      a,(ESEGL)
+        ld      c,a
+        ld      de,ESEGL
+        ld      hl,ANAME
+        ret
+        IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8)
+ANAME:  DB      "CHESSMSX-2026 LEO IV+", 0      ; 2026.1: LEO IV + SEE + mop (renamed Xaver from 2026.2)
+        ELSE
+        IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && !TTBNDFIX && !FSEE && (EPK1V = 4)
+ANAME:  DB      "CHESSMSX-2026 LEO III", 0      ; the whole LEO III set
+        ELSE
+ANAME:  DB      "CHESSMSX-2026 C5", 0           ; any other feature set
+        ENDIF
+        ENDIF
+
+; UIMAP0 - the program's segment back in page 2 (interrupts on). Clobbers A.
+UIMAP0: ld      a,(UISEG)
+        di
+        out     (0FEh),a
+        ei
+        ret
+
+;------------------------------------------------------------------------------
+; SEGALL - the engine's segments into ESEGL, ESEGN = their count (at most
+; ESEGMX). ENG_INIT B bit 2: the caller's list (APTMP = its address, APTMP+2
+; = the count), copied. Else the probe (MAPPRB): segments 4 .. n-1. No EXTBIO
+; (see the header). Clobbers AF, BC, DE, HL.
+;------------------------------------------------------------------------------
+SEGALL: ld      a,(AFLAGS)
+        and     4
+        jr      z,.probe
+        ld      a,(APTMP+2)             ; the caller's count, at most ESEGMX
+        or      a
+        ret     z
+        cp      ESEGMX
+        jr      c,.c1
+        ld      a,ESEGMX
+.c1:    ld      (ESEGN),a
+        ld      c,a
+        ld      b,0
+        ld      hl,(APTMP)
+        ld      de,ESEGL
+        ldir
+        ret
+.probe: call    MAPPRB                  ; A = segments (4 .. 128; 0 = 256)
+        sub     4                       ; 4 .. n-1 (n = 256: 252)
+        ret     z                       ; 64 KB: none
+        cp      ESEGMX
+        jr      c,.p1
+        ld      a,ESEGMX
+.p1:    ld      (ESEGN),a
+        ld      b,a
+        ld      hl,ESEGL
+        ld      a,4
+.p2:    ld      (hl),a
+        inc     hl
+        inc     a
+        djnz    .p2
+        ret
+
+;------------------------------------------------------------------------------
+; SEGDIV: the table's share of ESEGL. Kept for the others: 4 segments (KPK x
+; 2, book, pawn hash, in that order after the table's) from 8 segments up,
+; else 2 (KPK x 2 on a 128 KB MSX2), none below 3. The table: the largest power of two in what is
+; left, at most 16 (TTSM = count - 1, TTJM = 30h: four sub-tables a segment);
+; none: TTOFF = 1 (TTSM = TTJM = 0).
+;   128 KB MSX2 (4 free):  table 2 segments ( 4,096 entries), 2 others
+;   256 KB turbo R (12):   table 8 segments (16,384 entries), 4 others
+;   512 KB turbo R (28):   table 16 segments (32,768 entries), 12 others
+;------------------------------------------------------------------------------
+SEGDIV: xor     a
+        ld      (TTSM),a
+        ld      (TTJM),a
+        ld      (ETTN),a
+        inc     a
+        ld      (TTOFF),a
+        ld      a,(ESEGN)
+        cp      8
+        jr      c,.v1
+        sub     4
+        jr      .v2
+.v1:    cp      3
+        jr      c,.v2
+        sub     2
+.v2:    or      a
+        ret     z                       ; no segment: no table
+        ld      b,16                    ; the largest power of two <= A, <= 16
+.v3:    cp      b
+        jr      nc,.v4
+        srl     b
+        jr      .v3
+.v4:    ld      a,b
+        ld      (ETTN),a
+        dec     a
+        ld      (TTSM),a
+        ld      a,30h
+        ld      (TTJM),a
+        xor     a
+        ld      (TTOFF),a
+        ret
+
+;------------------------------------------------------------------------------
+; ENG_DATA (0127h) - the data files the program loads into the engine's
+; segments
+;
+;   In:   A = the file: 1 kpk-a.bin, 2 kpk-d.bin (12,288 bytes each, from
+;         tools/kpkgen.py); 3 book.bin (at most 4,096 bytes).
+;         B = 0 (ask): CY = the engine holds no segment for it; else A = the
+;         segment and HL = the load address (8000h for the bitbase files,
+;         B000h for the book). The program maps the segment into page 2,
+;         loads the file at HL and puts its own segment back.
+;         B = 1 (loaded): the file is in place; the bitbase is used from the
+;         next ENG_THINK once both halves are loaded, the book from the next
+;         ENG_THINK at once; for the book CY = its header is wrong (not used).
+;   Segments: the two after the table's (ESEGL[ETTN], ESEGL[ETTN + 1]), when
+;   the engine holds them; the book shares the second with kpk-d.bin (B000h-
+;   BFFFh, after kpk-d's 8000h-AFFFh), so either may be loaded first, and a
+;   128 KB MSX2 (four free segments: table 2, bitbase 2) has the book too.
+;   With keep page 2 (ENG_INIT B bit 1) there are none.
+;   Clobbers: AF, C, DE, HL.
+;------------------------------------------------------------------------------
+ENG_DATA:
+        cp      3
+        jr      z,BKDATA
+        dec     a
+        cp      2
+        ccf
+        ret     c                       ; not a file of this engine
+        ld      c,a                     ; C = 0 / 1
+        ld      a,(ETTN)
+        add     a,c
+        ld      e,a                     ; E = its index in ESEGL
+        ld      hl,ESEGN
+        cp      (hl)
+        ccf
+        ret     c                       ; index >= ESEGN: not held (CY)
+        ld      a,b
+        or      a
+        jr      nz,.loaded
+        ld      d,0
+        ld      hl,ESEGL
+        add     hl,de
+        ld      a,(hl)                  ; the segment (NC)
+        ld      hl,KPKSA
+        ld      e,c
+        add     hl,de
+        ld      (hl),a                  ; KPKSA / KPKSD
+        ld      hl,8000h                ; the load address
+        or      a
+        ret
+.loaded:
+        inc     c                       ; bit 0 or bit 1
+        ld      a,(KPKOK)
+        or      c
+        ld      (KPKOK),a
+        or      a
+        ret
+
+;------------------------------------------------------------------------------
+; BKDATA - ENG_DATA id 3, the book (book.asm). Its segment is the second
+; bitbase segment, ESEGL[ETTN + 1]; B = 0 gives A = it, HL = BKBASE and takes
+; the book out of use until B = 1 reports it loaded; B = 1 checks the header's
+; "FBK2" (the segment mapped under DI, the program's put back) and sets BKLD.
+;------------------------------------------------------------------------------
+BKDATA: ld      a,(ETTN)
+        inc     a
+        ld      e,a                     ; E = its index in ESEGL
+        ld      hl,ESEGN
+        cp      (hl)
+        ccf
+        ret     c                       ; index >= ESEGN: not held (CY)
+        ld      d,0
+        ld      hl,ESEGL
+        add     hl,de
+        ld      a,(hl)
+        ld      (BKSEG),a
+        ld      c,a                     ; C = the segment
+        xor     a
+        ld      (BKLD),a                ; out of use until checked
+        or      b
+        jr      nz,.chk
+        ld      a,c                     ; ask: A = the segment, HL = the address
+        ld      hl,BKBASE
+        or      a
+        ret
+.chk:   ld      a,c
+        di
+        out     (0FEh),a
+        ld      hl,(BKBASE)             ; "FB"
+        ld      de,(BKBASE+2)           ; "K2"
+        ld      a,(UISEG)
+        out     (0FEh),a
+        ei
+        ld      a,l
+        cp      'F'
+        jr      nz,.bad
+        ld      a,h
+        cp      'B'
+        jr      nz,.bad
+        ld      a,e
+        cp      'K'
+        jr      nz,.bad
+        ld      a,d
+        cp      '2'
+        jr      nz,.bad
+        ld      a,1
+        ld      (BKLD),a
+        or      a                       ; NC
+        ret
+.bad:   scf
+        ret
+
+;------------------------------------------------------------------------------
+; MAPPRB - A = the mapper's segment count (4, 8, ..., 128; 0 = 256)
+;
+; Page 2 is used for the probe, under DI: segment 0's first byte is saved, a
+; marker is written to segment k (k = 4, 8, ...) and segment 0 checked for it
+; (k aliases 0: k is the size). Segment 0's byte and the program's page-2
+; segment are put back. Clobbers AF, B, E.
+;------------------------------------------------------------------------------
+MAPPRB: di
+        xor     a
+        out     (0FEh),a
+        ld      a,(8000h)
+        ld      e,a                     ; E = segment 0's byte
+        ld      b,4
+.p1:    xor     a
+        out     (0FEh),a
+        ld      a,0AAh
+        ld      (8000h),a
+        ld      a,b
+        out     (0FEh),a
+        ld      a,55h
+        ld      (8000h),a
+        xor     a
+        out     (0FEh),a
+        ld      a,(8000h)
+        cp      55h
+        jr      z,.p2                   ; k aliases segment 0
+        ld      a,b
+        add     a,a
+        ld      b,a
+        jr      nz,.p1                  ; (k = 256: B = 0)
+.p2:    ld      a,e
+        ld      (8000h),a
+        ld      a,(UISEG)
+        out     (0FEh),a
+        ei
+        ld      a,b
+        ret
+
+;------------------------------------------------------------------------------
+; ENG_NEW (0103h) - the start position, a new game record.
+; ENG_SETFEN (0106h) - HL = a FEN (00h-terminated, at most 120 characters).
+;   CY = refused (the start position is set). With FHM the half-move clock is
+;   read from the FEN.
+;   Clobbers: AF, BC, DE, HL, BC', DE', HL'.
+;------------------------------------------------------------------------------
+ENG_NEW:
+        jp      NEWPOS
+ENG_SETFEN:
+        ld      de,INBUF
+        ld      a,'F'
+        ld      (de),a
+        inc     de
+        ld      a,' '
+        ld      (de),a
+        inc     de
+        ld      b,120
+.s1:    ld      a,(hl)
+        or      a
+        jr      z,.s2
+        ld      (de),a
+        inc     hl
+        inc     de
+        djnz    .s1
+.s2:    ld      a,13
+        ld      (de),a
+        jp      FENCMD                  ; returns through H0072 (NC) or H012C (CY)
+
+;------------------------------------------------------------------------------
+; ENG_LEGAL (0109h) - the legal moves
+;   Out:  HL = the first entry (from, to, flag, -), BC = the count. Flag as
+;         GENLEG: bits 0-2 promotion type, 20h double step, 40h castling,
+;         80h e.p.
+;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
+;------------------------------------------------------------------------------
+ENG_LEGAL:
+        call    GENLEG
+        ld      hl,(MVHI)
+        ld      de,MVSTK
+        or      a
+        sbc     hl,de
+        srl     h
+        rr      l
+        srl     h
+        rr      l
+        ld      b,h
+        ld      c,l
+        ld      hl,MVSTK
+        ret
+
+;------------------------------------------------------------------------------
+; ENG_PLAY (010Ch) - play a game move
+;   In:   B = from, C = to (0x88), D = the promotion type (2 N, 5 B, 6 R, 7 Q;
+;         0 = queen).
+;   Out:  CY = illegal (or the game record is full); else the move is played
+;         as a game move: the game record, the keys, the half-move clock.
+;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
+;------------------------------------------------------------------------------
+ENG_PLAY:
+        ld      a,d
+        or      a
+        jr      nz,.p0
+        ld      a,7
+.p0:    ld      (APTMP),a
+        push    bc
+        call    ENG_LEGAL
+        pop     de                      ; D = from, E = to
+.p1:    ld      a,b
+        or      c
+        scf
+        ret     z                       ; not in the list: illegal
+        ld      a,(hl)
+        cp      d
+        jr      nz,.p2
+        inc     l
+        ld      a,(hl)
+        cp      e
+        jr      nz,.p3
+        inc     l
+        ld      a,(hl)                  ; a promotion: the type asked for
+        dec     l
+        dec     l
+        and     7
+        jr      z,.ok
+        push    hl
+        ld      hl,APTMP
+        cp      (hl)
+        pop     hl
+        jr      z,.ok
+        jr      .p2
+.p3:    dec     l
+.p2:    inc     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        dec     bc
+        jr      .p1
+.ok:    ld      de,(NPLY)               ; room in the game record?
+        push    hl
+        ld      hl,MAXNP - 1
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret     c
+        push    hl
+        call    MAKE
+        ld      hl,UNDO                 ; a game move keeps no undo record
+        ld      (UNDOP),hl
+        ld      hl,(NPLY)               ; GAME[NPLY] = from, to, flag
+        ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,de
+        ld      de,GAME
+        add     hl,de
+        ex      de,hl
+        pop     hl
+        ldi
+        ldi
+        ldi
+        ld      hl,(NPLY)
+        inc     hl
+        ld      (NPLY),hl
+        call    KEYREC
+        or      a
+        ret
+
+;------------------------------------------------------------------------------
+; ENG_TAKEBACK (010Fh) - undo the last game move
+;   Out:  CY = nothing to take back; else the game's start position is
+;         restored and the record replayed, score and key rebuilt.
+;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
+;------------------------------------------------------------------------------
+ENG_TAKEBACK:
+        ld      hl,(NPLY)
+        ld      a,h
+        or      l
+        scf
+        ret     z
+        dec     hl
+        ld      (NPLY),hl
+        call    SNAPLD
+        ld      bc,(NPLY)               ; replayed: GAME[0 .. NPLY-1]
+        ld      hl,GAME
+.t1:    ld      a,b
+        or      c
+        jr      z,.t2
+        push    bc
+        push    hl
+        call    MAKE
+        ld      hl,UNDO
+        ld      (UNDOP),hl
+        pop     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        pop     bc
+        dec     bc
+        jr      .t1
+.t2:    call    CALCSC                  ; the score and the key from scratch
+        or      a
+        ret
+
+;------------------------------------------------------------------------------
+; ENG_THINK (0112h) - search and choose a move
+;   In:   HL = the time budget (ticks of the program's interrupt), DE = a node
+;         budget or 0, A = flags (bit 0 infinite: no time limit; bit 1 no
+;         book randomness).
+;   Out:  HL = the result block (ENG_RESULT). The PV always starts with the
+;         returned move (see RLAST below).
+;   Runs on the engine's stack, with the table's segment in page 2.
+;   Clobbers: AF, BC, DE, HL, IX, IY, AF', BC', DE', HL'.
+;------------------------------------------------------------------------------
+ENG_THINK:
+        ld      (ATHFL),a
+        rra
+        jr      nc,.t0
+        ld      hl,7FFFh                ; infinite: the largest budget
+.t0:    ld      (MODE),hl
+        ld      (NBUDG),de
+        ld      (ETSP),sp
+        ld      sp,STKTOP
+        xor     a
+        ld      (PVN),a
+        inc     a
+        ld      (APIF),a
+        call    TTMAP
+        call    THINK
+        ld      a,(RLAST)               ; a cut-short iteration chose another best move (IDAB):
+        or      a                       ; walk its PV, so that the PV starts with the move returned
+        call    nz,PVWALK               ; (found on 11 Dec 2026: best d2d4 was shown with a PV e2e4 ...)
+        call    UIMAP
+        call    APIRES
+        xor     a
+        ld      (APIF),a
+        ld      sp,(ETSP)
+        ld      hl,RESBLK
+        ret
+
+; TTMAP / UIMAP - the table's segment, or the program's, in page 2. Clobbers AF.
+TTMAP:  ld      a,(TTOFF)               ; (TTFIND maps the segment of each
+        or      a                       ; probe; this only takes the program's
+        ret     nz                      ; segment out of page 2)
+        ld      a,(ESEGL)
+        out     (0FEh),a
+        ret
+UIMAP:  ld      a,(TTOFF)
+        or      a
+        ret     nz
+        ld      a,(UISEG)
+        out     (0FEh),a
+        ret
+
+;------------------------------------------------------------------------------
+; APIIT - at the end of every completed iteration (THINK), only under
+; ENG_THINK (APIF): the result block with the PV, then the callback (page 2 =
+; the program's segment, interrupts on, IX = the result block). Keeps every
+; register.
+;------------------------------------------------------------------------------
+APIIT:  push    af
+        ld      a,(APIF)
+        or      a
+        jr      z,.x0
+        push    bc
+        push    de
+        push    hl
+        push    ix
+        push    iy
+        call    APIRES
+        call    PVWALK
+        ld      hl,(CBADR)
+        ld      a,h
+        or      l
+        jr      z,.x1
+        call    UIMAP
+        ld      ix,RESBLK
+        ei
+        call    .jhl
+        call    TTMAP
+.x1:    pop     iy
+        pop     ix
+        pop     hl
+        pop     de
+        pop     bc
+.x0:    pop     af
+        ret
+.jhl:   jp      (hl)
+
+; APIRES - the result block's fields from RBEST, RSC, RDEP, RKIND, NODES, ELAPS
+; (the PV is left as the last PVWALK made it, or the best move alone). Clobbers AF, BC, DE, HL.
+APIRES: ld      hl,RBEST
+        ld      de,RESBLK
+        ldi
+        ldi
+        ldi
+        ld      hl,(RSC)
+        ld      (RESBLK+3),hl
+        ld      a,(RDEP)
+        ld      (RESBLK+5),a
+        ld      a,(RKIND)
+        ld      (RESBLK+6),a
+        ld      hl,NODES
+        ld      de,RESBLK+7
+        ldi
+        ldi
+        ldi
+        ldi
+        call    ELAPS
+        ld      (RESBLK+11),hl
+        ld      a,(PVN)
+        or      a
+        jr      nz,.r1
+        inc     a                       ; no PV yet: the best move alone
+        ld      (PVN),a
+        ld      hl,RBEST
+        ld      de,RESBLK+14
+        ldi
+        ldi
+        ldi
+.r1:    ld      a,(PVN)
+        ld      (RESBLK+13),a
+        ret
+
+;------------------------------------------------------------------------------
+; PVWALK - the principal variation from the table
+;
+; The best move, then the stored move of each following position while it is
+; legal, at most 8 moves; every move is checked by generation, MAKE and ILLEG
+; and taken back afterwards. The search is not affected (it runs between
+; iterations; the next iteration sets up its own cells). The move list space
+; above the root moves (RMHI) is used for the legality check.
+;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
+;------------------------------------------------------------------------------
+PVWALK: ld      hl,RBEST
+        ld      de,RESBLK+14
+        ldi
+        ldi
+        ldi
+        ld      hl,RESBLK+14
+        call    MAKE
+        ld      a,1
+        ld      (PVN),a
+.w1:    ld      a,(PVN)
+        cp      8
+        jp      nc,.back
+        ld      a,(TTOFF)
+        or      a
+        jr      nz,.back
+        call    TTFIND
+        jr      nc,.back
+        ld      a,h
+        add     a,4
+        ld      h,a
+        ld      b,(hl)                  ; B = from
+        inc     h
+        inc     h
+        ld      c,(hl)                  ; C = to
+        ld      a,b
+        cp      0FFh
+        jr      z,.back
+        push    bc
+        call    CHKME                   ; the legality check: the pseudo-legal
+        ld      (INCHK),a               ; list, then MAKE and ILLEG
+        xor     a
+        ld      (CAPONL),a
+        ld      (QSTG),a
+        call    NOKILL
+        ld      hl,(RMHI)
+        ld      (MVPUT),hl
+        ld      (MVCUR),hl
+        call    GEN
+        pop     bc
+        ld      hl,(MVCUR)
+        ld      de,(MVPUT)
+.w2:    ld      a,l
+        cp      e
+        jr      nz,.w3
+        ld      a,h
+        cp      d
+        jr      z,.back                 ; not a move here
+.w3:    ld      a,(hl)
+        cp      b
+        jr      nz,.w4
+        inc     hl
+        ld      a,(hl)
+        dec     hl
+        cp      c
+        jr      z,.w5
+.w4:    inc     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        jr      .w2
+.w5:    ex      de,hl                   ; the entry to the PV (3 bytes)
+        ld      a,(PVN)
+        ld      l,a
+        add     a,a
+        add     a,l
+        add     a,(RESBLK+14) & 0FFh
+        ld      l,a
+        ld      a,0
+        adc     a,RESBLK >> 8
+        ld      h,a
+        ex      de,hl
+        push    de
+        ldi
+        ldi
+        ldi
+        pop     hl
+        push    hl
+        call    MAKE
+        call    ILLEG
+        pop     hl
+        jr      z,.w6
+        call    UNMAKE                  ; illegal: the PV ends before it
+        jr      .back
+.w6:    ld      hl,PVN
+        inc     (hl)
+        jp      .w1
+.back:  ld      a,(PVN)                 ; take the PV back, last move first
+        ld      b,a
+.b1:    ld      a,b
+        or      a
+        ret     z
+        dec     a
+        ld      c,a
+        add     a,a
+        add     a,c
+        add     a,(RESBLK+14) & 0FFh
+        ld      l,a
+        ld      a,0
+        adc     a,RESBLK >> 8
+        ld      h,a
+        push    bc
+        call    UNMAKE
+        pop     bc
+        dec     b
+        jr      .b1
+
+;------------------------------------------------------------------------------
+; NBCHK - ABORT when NODES >= NBUDG (HL, not 0); NODEC calls it at its clock
+; points, every 64 nodes. Clobbers AF, DE, HL.
+;------------------------------------------------------------------------------
+NBCHK:  ld      a,(NODES+2)
+        ld      e,a
+        ld      a,(NODES+3)
+        or      e
+        jr      nz,.over
+        ld      de,(NODES)
+        ex      de,hl
+        or      a
+        sbc     hl,de
+        ret     c
+.over:  ld      a,1
+        ld      (ABORT),a
+        ret
+
+;------------------------------------------------------------------------------
+; ENG_STATE (0115h) - the game state
+;   Out:  A = bit 0 check, 1 mate, 2 stalemate, 3 fifty moves (HMC >= 100),
+;         4 threefold (this position twice before, every second ply back
+;         within HMC), 5 insufficient material (K-K, K+minor-K, KB-KB with
+;         bishops on one colour).
+;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
+;------------------------------------------------------------------------------
+ENG_STATE:
+        call    CHKME
+        ld      (APTMP),a               ; bit 0
+        call    ENG_LEGAL
+        ld      a,b
+        or      c
+        jr      nz,.s1
+        ld      a,(APTMP)               ; no legal move: mate or stalemate
+        or      a
+        ld      a,02h
+        jr      nz,.s0
+        ld      a,04h
+.s0:    ld      hl,APTMP
+        or      (hl)
+        ld      (hl),a
+.s1:    ld      a,(HMC)
+        cp      100
+        jr      c,.s2
+        ld      hl,APTMP
+        set     3,(hl)
+.s2:    ld      hl,(NPLY)               ; threefold, on the 16-bit game keys
+        ld      a,(HMC)
+        ld      c,a
+        add     hl,hl
+        ld      de,GKEYS
+        add     hl,de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        dec     hl
+        ld      b,0
+.r1:    ld      a,c
+        cp      2
+        jr      c,.r3
+        sub     2
+        ld      c,a
+        dec     hl
+        dec     hl
+        dec     hl
+        dec     hl
+        ld      a,(hl)
+        cp      e
+        jr      nz,.r1
+        inc     hl
+        ld      a,(hl)
+        dec     hl
+        cp      d
+        jr      nz,.r1
+        inc     b
+        jr      .r1
+.r3:    ld      a,b
+        cp      2
+        jr      c,.s3
+        ld      hl,APTMP
+        set     4,(hl)
+.s3:    call    INSUF
+        jr      nz,.s4
+        ld      hl,APTMP
+        set     5,(hl)
+.s4:    ld      a,(APTMP)
+        ret
+
+; INSUF - Z if the material cannot mate (the common cases of FIDE Laws of Chess, article 5.2.2)
+INSUF:  ld      de,0                    ; D = knights, E = bishops
+        ld      (APTMP+1),de            ; the bishops' square colours (white, black)
+        ld      c,1
+.i1:    ld      a,c
+        and     0Fh
+        jr      z,.i4                   ; the kings
+        ld      l,c
+        ld      h,PLISTH
+        ld      a,(hl)
+        cp      0CCh
+        jr      z,.i4
+        ld      b,a                     ; B = the square
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        and     7
+        cp      2
+        jr      z,.kn
+        cp      5
+        ret     nz                      ; a pawn, rook or queen: NZ
+        inc     e                       ; a bishop: its colour (file + rank) bit 0, + 1
+        ld      a,b
+        rrca
+        rrca
+        rrca
+        rrca
+        xor     b
+        and     1
+        inc     a
+        ld      hl,APTMP+1
+        bit     4,c
+        jr      z,.i3
+        inc     hl
+.i3:    ld      (hl),a
+        jr      .i4
+.kn:    inc     d
+.i4:    inc     c
+        ld      a,c
+        cp      32
+        jr      c,.i1
+        ld      a,d
+        add     a,e
+        cp      2
+        jr      c,.yes                  ; at most one minor piece
+        ld      a,d
+        or      a
+        ret     nz
+        ld      a,e
+        cp      2
+        ret     nz                      ; (NZ)
+        ld      a,(APTMP+1)             ; one bishop each, the same colour
+        ld      hl,APTMP+2
+        cp      (hl)
+        ret
+.yes:   xor     a
+        ret
+
+;------------------------------------------------------------------------------
+; ENG_RESULT (0118h) - HL = the result block: best move (from, to, flag),
+;   score (2, biased by 8000h), depth, kind (0 search, 1 book, 2 only move),
+;   nodes (4), ticks used (2), PV length, up to 8 PV moves (from, to, flag).
+; ENG_ABORT (011Bh) - the search stops at its next node (callable from the
+;   interrupt). Clobbers A.
+; ENG_SETCB (011Eh) - HL = the iteration callback or 0.
+; ENG_TIMER (0121h) - HL = the tick counter the program's interrupt advances.
+;------------------------------------------------------------------------------
+ENG_RESULT:
+        ld      hl,RESBLK
+        ret
+ENG_ABORT:
+        push    af
+        ld      a,1
+        ld      (ABORT),a
+        pop     af
+        ret
+ENG_SETCB:
+        ld      (CBADR),hl
+        ret
+ENG_TIMER:
+        ld      hl,TIMER
+        ret
+
+;------------------------------------------------------------------------------
+; ENG_BOARD (0124h) - copies the position to DE (102 bytes) for the program, so it
+; reads no engine symbol: 64 bytes of board, square index 8 x rank + file (a1
+; = 0, h8 = 63), each the piece code or 0 (bit 3 colour: 0 white, 8 black;
+; type 1 pawn, 2 knight, 3 king, 5 bishop, 6 rook, 7 queen); then the position
+; block as the engine holds it (38 bytes): the piece list (32 slots: the 0x88
+; square, 0CCh when captured; slot 0 the white king, 16 the black king), the
+; side to move (0 white, 8 black), the castling rights (1 W O-O, 2 W O-O-O, 4
+; B O-O, 8 B O-O-O), the e.p. target (0x88, 0CCh none), the half-move clock,
+; the score (2, white's view, biased by 8000h). Out: HL = the buffer, BC =
+; 102. Clobbers A, DE.
+;------------------------------------------------------------------------------
+ENG_BOARD:
+        push    de
+        ld      hl,BRD                  ; the 0x88 board's left halves
+        ld      c,8                     ; ranks
+.b1:    ld      b,8
+.b2:    ld      a,(hl)
+        ld      (de),a
+        inc     l
+        inc     de
+        djnz    .b2
+        ld      a,l
+        add     a,8                     ; the next rank (0x88: + 16)
+        ld      l,a
+        dec     c
+        jr      nz,.b1
+        ld      hl,PLIST
+        ld      bc,POSLEN
+        ldir
+        pop     hl
+        ld      bc,64 + POSLEN
+        ret
+

@@ -1,0 +1,273 @@
+;==============================================================================
+; core.asm - the Xaver chess engine of CalcSim Chess MSX 2026.1, top file
+;
+; What this file is. The engine is a self-contained Z80 program that sits at
+; 0100h-3CFFh in the MSX's RAM (15,360 bytes, CHESSENG.BIN on the disk) and
+; talks to the program around it only through the jump table below. This file
+; chooses the feature set, places the code and the tables, and writes the
+; binary. It is assembled on its own (sjasmplus 1.21.0):
+;
+;     cd engine/src && sjasmplus --sym=../build/core.sym core.asm
+;
+; Lineage. Peter Jennings' MicroChess (KIM-1, 6502, 1976) gave the algorithm:
+; a piece list, direction tables and an exchange-counting evaluation. It was
+; carried to the Intel 8080 and, in 2026, completed as CHESS8080-2026 for the
+; PolyMorphic Poly-88 (full rules, alpha-beta, iterative deepening,
+; quiescence). CHESS64-2026 rewrote that engine in 6510 code for the
+; Commodore 64 and grew a modern search, one feature at a time, each kept only
+; after a self-play test; its releases are LEO I to LEO V. This engine began on
+; 10 December 2026 as a native Z80 port of CHESS8080-2026 and took CHESS64's
+; features over one by one. It is called Xaver from release 2026.2; the 2026.1
+; disk still names it "CHESSMSX-2026 LEO IV+" (ENG_INIT's name string).
+;
+; The rule that shaped the code: node identity. A feature was kept only when
+; this engine searched exactly the same trees as the 6510 engine with the same
+; feature set: the same move, score and node count on every test position, on
+; the Z80 and on the R800, in a cycle-counting harness that runs the 6510 core
+; as a black-box reference. The 6510 engine's self-play results therefore hold
+; here by construction, and several defects were found on both sides because
+; two independent codings disagreed (see tt.asm and search.asm).
+;
+; The 2026.1 feature set (the defaults below; CHESS64 calls it "LEO IV+"):
+;   search   negamax alpha-beta with iterative deepening, a root aspiration
+;            window, check extension, reverse futility, futility pruning,
+;            late-move reductions, staged move generation, quiescence with
+;            delta and SEE pruning and evasions, killers, history, a
+;            two-slot transposition table, repetition draws;
+;   eval     tapered piece-square tables (CHESS64's Texel-tuned set t11),
+;            passed pawns, mop-up, 50-move pressure, a K+P v K bitbase;
+;   book     CHESS64's opening book.
+; Measured cost on the depth-5 bench (37 positions, 272,502 nodes, 11 Dec
+; 2026): 15,637 T-states per node on the MSX's Z80 at 3.58 MHz with its M1
+; wait state, 5,707 cycles per node on the R800 at 7.16 MHz with the turbo R's
+; DRAM waits: 229 and 1,254 nodes per second.
+;
+; Why one source serves both processors. The R800 executes the Z80 instruction
+; set (including the undocumented IXH/IXL/IYH/IYL forms that GENC and SEE use)
+; with shorter timings. Nothing in the engine tests the processor; the R800's
+; MULUB/MULUW were assessed and not needed, because the evaluation is
+; table-driven.
+;
+; Memory map (all addresses in the engine's own 32 KB, 0100h-7FFFh):
+;   0100h-0129h   the API jump table (fixed; new entries only at the end)
+;   012Ah-CODEEND the code and its aligned tables (limit ZB2, 3000h)
+;   3000h-3FFFh   ZB2: Zobrist key bytes 2-3 and the tapered end-game values,
+;                 written at ENG_INIT; its piece-free pages carry SEE's code
+;                 and the piece-square source tables in the file
+;   4000h-7FFFh   the position, the move stack, the value pages and the
+;                 engine's 1 KB stack (vars.asm)
+;   8000h-BFFFh   mapper segments paged in only inside an engine call: the
+;                 transposition table, the bitbase and the book
+;
+; Build flags. Each feature can be switched off with -DNAME=0 on the
+; command line; the names are CHESS64-2026's, so a flag here means the same
+; code there. The defaults are the 2026.1 release. Earlier feature sets stay
+; buildable for the reference tests, for example LEO III (the default of
+; 11 Dec 2026): -DTTBNDFIX=0 -DTTFW=0 -DTTBUMP=0 -DFSEE=0 -DEPK1=4 -DEPK2=2.
+;   FQS       quiescence pruning: delta margin and defended victims
+;   FSTG      staged generation: captures first, quiet moves only when owed
+;   FRFP      reverse futility at depth 1-3, margin 100 a ply
+;   FLMR      late-move reductions from a logarithmic table
+;   FTT       the transposition table
+;   TTBNDFIX  the node-end table store with its intended bound (see tt.asm)
+;   TTFW      2: bounds cut at any window, exact entries at a null window
+;   TTBUMP    a replaced depth-preferred entry moves to the second slot
+;   FSEE      static exchange evaluation decides quiescence pruning
+;   TUNED     11: the tapered set t11; 4: the Texel set t4; 0: Michniewski's
+;             simplified tables [1]
+;   FTP       the tapered evaluation (requires TUNED 11 and FMU)
+;   FMU       mop-up in pawnless endings (also keeps the piece counts, FPC);
+;             weights EPK1 and EPK2 (16 and 8 in 2026.1)
+;   FPP       passed pawns in the end game
+;   FHM       50-move progress pressure; the FEN's half-move clock is read
+;   FQSC      evasions at the first quiescence ply when in check
+;   FHIST     the history heuristic
+;   FASP      the root aspiration window (ASPD 3, ASPW 50)
+;   TUSE      no "half the time used" stop between iterations
+;   FKPK      the K+P v K bitbase (MSX only; active once the program loads it)
+;   FBOOK     the opening book (active once the program loads it)
+;
+; Copyright 1976 Peter Jennings, benlo.com (MicroChess); this engine
+; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE).
+;
+; [1] T. Michniewski, "Simplified Evaluation Function", Chess Programming
+;     Wiki, https://www.chessprogramming.org/Simplified_Evaluation_Function
+;==============================================================================
+
+        IFNDEF FQS
+        DEFINE FQS 1                    ; delta and defended-victim pruning in the quiescence (10 Dec 2026)
+        ENDIF
+        IFNDEF FSTG
+        DEFINE FSTG 1                   ; staged generation: captures first, quiet moves only when owed
+        ENDIF
+        IFNDEF FRFP
+        DEFINE FRFP 1                   ; reverse futility, DEPTH 1-3, margin 100 a ply
+        ENDIF
+        IFNDEF FTT
+        DEFINE FTT 1                    ; the transposition table (CHESS64's two-slot buckets, widened into the mapper)
+        ENDIF
+        IFNDEF TTBNDFIX
+        DEFINE TTBNDFIX 1               ; 0 = LEO I-III's node-end bound defect, kept for reference (tt.asm)
+        ENDIF
+        IFNDEF TTFW
+        DEFINE TTFW 2                   ; LEO IV: bounds cut off at any window, exact entries only at a null window
+        ENDIF
+        IFNDEF TTBUMP
+        DEFINE TTBUMP 1                 ; LEO IV: a replaced slot-0 entry (same age, not deeper) moves to slot 1 first
+        ENDIF
+        IF (TTFW || TTBUMP) && !TTBNDFIX
+        DISPLAY "the LEO IV TT schemes need TTBNDFIX=1 (right bounds), as the 6510"
+        ASSERT  0
+        ENDIF
+        IF (TTFW != 0) && (TTFW != 2)
+        DISPLAY "TTFW: 0 or 2 (the 6510's TTFW 1 is not ported)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FSEE
+        DEFINE FSEE 1                   ; LEO V's first feature: the exchange decides QSPRN's rule 2 (see.asm)
+        ENDIF
+        IF FSEE && !FQS
+        DISPLAY "FSEE needs FQS"
+        ASSERT  0
+        ENDIF
+        IFNDEF TUNED
+        DEFINE TUNED 11                  ; the piece-square set: 11 = CHESS64's tapered t11, 4 = Texel t4, 0 = Michniewski
+        ENDIF
+        IFNDEF FKPK
+        DEFINE FKPK 1                   ; MSX only: the K+P v K bitbase in two mapper segments, used once loaded
+        ENDIF
+        IFNDEF FASP
+        DEFINE FASP 1                   ; the root aspiration window, as in LEO III
+        ENDIF
+        IFNDEF ASPD
+        DEFINE ASPD 3                   ; FASP: from this iteration depth
+        ENDIF
+        IFNDEF ASPW
+        DEFINE ASPW 50                  ; FASP: the half width
+        ENDIF
+        IFNDEF FMU
+        DEFINE FMU 1                    ; the mop-up in pawnless endings (no K+B+N v K term, as in CHESS64)
+        ENDIF
+        IFNDEF FTP
+        DEFINE FTP 1                    ; the tapered evaluation: two table sets blended by the game phase
+        ENDIF
+        IFNDEF TUSE
+        DEFINE TUSE 1                   ; no "half the time used" stop between iterations
+        ENDIF
+        IFNDEF FHM
+        DEFINE FHM 1                    ; 50-move progress pressure (threshold 150, 2 a half-move)
+        ENDIF
+        IFNDEF FHIST
+        DEFINE FHIST 1                  ; the history heuristic (depth squared at a quiet cut-off)
+        ENDIF
+        IFNDEF FQSC
+        DEFINE FQSC 1                   ; CHESS64's QSCMODE 2: evasions at the first quiescence ply
+        ENDIF
+        IFNDEF FPP
+        DEFINE FPP 1                    ; passed pawns in the end game (end-game half only, as LEO III)
+        ENDIF
+        IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the
+        DEFINE FPC 1                    ; 6510's FPC: FMU or another feature that reads them)
+        ELSE
+        DEFINE FPC 0
+        ENDIF
+        IFNDEF FBOOK
+        DEFINE FBOOK 1                  ; CHESS64's opening book in a mapper segment, used once loaded
+        ENDIF
+        IFNDEF FLMR
+        DEFINE FLMR 1                   ; late-move reductions by the logarithmic table from DEPTH 2
+        ENDIF
+        IF FQSC && !(FQS && FSTG && FLMR)
+        DISPLAY "FQSC needs FQS, FSTG (as the 6510) and FLMR (SRQMK)"
+        ASSERT  0
+        ENDIF
+
+        IF FPP && !FMU
+        DISPLAY "FPP here uses the piece counts (FPC): build with FMU=1"
+        ASSERT  0
+        ENDIF
+        IF FTP && !FMU
+        DISPLAY "FTP needs the piece counts (FPC): build with FMU=1, as the 6510"
+        ASSERT  0
+        ENDIF
+        IF (TUNED = 11) != (FTP != 0)
+        DISPLAY "TUNED 11 is the tapered set t6 (pst-t11 + pst2-t11): FTP=1 and TUNED=11 go together"
+        ASSERT  0
+        ENDIF
+
+        DEVICE NOSLOT64K
+        INCLUDE "vars.asm"
+        INCLUDE "macros.asm"
+
+        ORG     0100h
+; The engine API's jump table (contracts in api.asm). Its addresses are fixed
+; for good: the program calls them by number, so new entries go only at the end.
+ENTRY:
+API_TAB:
+        jp      ENG_INIT                ; 0100h
+        jp      ENG_NEW                 ; 0103h
+        jp      ENG_SETFEN              ; 0106h
+        jp      ENG_LEGAL               ; 0109h
+        jp      ENG_PLAY                ; 010Ch
+        jp      ENG_TAKEBACK            ; 010Fh
+        jp      ENG_THINK               ; 0112h
+        jp      ENG_STATE               ; 0115h
+        jp      ENG_RESULT              ; 0118h
+        jp      ENG_ABORT               ; 011Bh
+        jp      ENG_SETCB               ; 011Eh
+        jp      ENG_TIMER               ; 0121h
+        jp      ENG_BOARD               ; 0124h (appended 11 Dec 2026)
+        jp      ENG_DATA                ; 0127h (appended 11 Dec 2026)
+        ASSERT  $ = 012Ah
+
+        INCLUDE "position.asm"
+        INCLUDE "movegen.asm"
+        INCLUDE "genc.asm"
+        INCLUDE "makemove.asm"
+        INCLUDE "search.asm"
+        INCLUDE "zobrist.asm"
+        INCLUDE "api.asm"
+        IF FKPK
+        INCLUDE "kpk.asm"
+        ENDIF
+        IF FBOOK
+        INCLUDE "book.asm"
+        ENDIF
+        IF FTT
+        INCLUDE "tt.asm"
+        ENDIF
+        INCLUDE "tables.asm"
+CODEEND:
+        DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"
+        ASSERT  CODEEND <= ZB2, "the program reaches the key tables"
+        IF FSEE
+; SEE lives in ZB2's page 0 after ZCE4 (3000h-3083h: 33 entries of 4 bytes,
+; written by ZINIT). 3084h-30FFh is free because piece code 0 has no key
+; bytes and no end-game values. On 11 Dec 2026 the code had come within 32
+; bytes of ZB2; this placement let SEE in without a byte of the code area.
+        ORG     ZCE4 + 4 * 33
+SEEORG:
+        INCLUDE "see.asm"
+SEEEND:
+        DISPLAY "SEE ", /H, SEEORG, "-", /H, SEEEND, " (limit 3100h)"
+        ASSERT  SEEEND <= ZB2 + 100h, "SEE overflows ZB2's page 0"
+        ENDIF
+
+; The piece-square source pages are read only by VTINIT at ENG_INIT (and by
+; EVAL for the kings), so since 11 Dec 2026 they sit as data in ZB2's
+; piece-free pages (ZINIT writes only the pages of piece codes 1-3, 5-7, 9-11,
+; 13-15): PSTPG1 PSTDAT, PSTPG2 KPST, with FTP PSTPG3 PST2. That move freed
+; about 1 KB of code room for the tapered evaluation. The file therefore runs
+; from 0100h to the last of them; ZB2's other bytes are zeros in the file.
+        IF TUNED = 4
+        INCLUDE "pst-t4.asm"            ; CHESS64's Texel set t4
+        ELSE
+        IF TUNED = 11
+        INCLUDE "pst-t11.asm"           ; CHESS64's tapered set t11 (FTP)
+        ELSE
+        INCLUDE "pst-t0.asm"            ; Michniewski's simplified tables
+        ENDIF
+        ENDIF
+DATAEND:
+
+        SAVEBIN "../build/core.bin", 0100h, DATAEND - 0100h
