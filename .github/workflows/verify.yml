@@ -50,7 +50,7 @@ jobs:
       - name: sjasmplus 1.21.0 (msx)
         if: matrix.machine == 'msx'
         run: |
-          git clone --quiet --depth 1 --branch v1.21.0 https://github.com/z00m128/sjasmplus.git "$RUNNER_TEMP/sjasmplus"
+          git clone --quiet --depth 1 --recurse-submodules --shallow-submodules --branch v1.21.0 https://github.com/z00m128/sjasmplus.git "$RUNNER_TEMP/sjasmplus"
           make -C "$RUNNER_TEMP/sjasmplus" -j"$(nproc)" > /dev/null
           echo "$RUNNER_TEMP/sjasmplus" >> "$GITHUB_PATH"
       - name: ACME and c1541 (c64)
