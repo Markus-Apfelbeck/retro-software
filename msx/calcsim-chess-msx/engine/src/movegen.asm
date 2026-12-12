@@ -58,8 +58,6 @@ GENLEG: ld      hl,MVSTK
         ld      (MVPUT),hl
         call    CHKME
         ld      (INCHK),a
-        xor     a
-        ld      (CAPONL),a
         call    NOKILL
         call    GEN
         ld      hl,MVSTK
@@ -395,10 +393,11 @@ CHKQ:
 ; opened: one DIRT look-up and at most one walk along that line. This is
 ; CHESS8080-2026's shortcut; the other cases take the full test (ILFULL).
 ;
-;   In:       the position after MAKE, MFROM, MPC, MFLAG, INCHK.
+;   In:       right after MAKE or MAKEQ: IXL = the flag, IXH = the mover (read
+;             there since 2026.2, not from MFLAG and MPC: every caller calls
+;             ILLEG next to MAKE); the position after the move, MFROM, INCHK.
 ;   Out:      NZ: illegal (the move must be taken back); Z: legal.
 ;   Clobbers: AF, BC, DE, HL.
-;   Cycles:   335 T-states per node on the Z80, 121 cycles on the R800.
 ;------------------------------------------------------------------------------
 ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         ld      (ATBY),a
@@ -407,10 +406,10 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         ld      l,a
         ld      h,PLISTH
         ld      c,(hl)                  ; C = the mover's king
-        ld      a,(MFLAG)
+        ld      a,ixl
         or      a
         jp      m,ILFULL                ; en passant
-        ld      a,(MPC)
+        ld      a,ixh
         and     7
         cp      3
         jr      z,ILFULL                ; king move
@@ -468,15 +467,15 @@ ILFULL: ld      a,c
 ; GEN - the pseudo-legal moves of the side to move, stored from MVPUT
 ;
 ; Walks the side's 16 slots and dispatches on the piece type through GTAB.
-; CAPONL = 1 gives captures and queening only (the list GENC reproduces
-; entry for entry for the quiescence); QSTG = 1 (FSTG) gives the quiet stage,
-; dropping the moves the capture stage already produced.
+; QSTG = 1 (FSTG) gives the quiet stage, dropping the moves the capture stage
+; already produced. (Its captures-only mode, CAPONL = 1, is gone since 2026.2,
+; engine log X-051: GENC replaced it in the search on 10 Dec 2026, after which
+; no caller set CAPONL before GEN or GENONE; the mode's code was dead, 108
+; bytes.)
 ;
-;   In:       STM, CAPONL, QSTG, KIL1/KIL2 (order scores), MVPUT.
+;   In:       STM, QSTG, KIL1/KIL2 (order scores), MVPUT.
 ;   Out:      the entries from MVPUT on; MVPUT = the new end.
 ;   Clobbers: AF, BC, DE, HL.
-;   Cycles:   GEN's own loop 238 T-states per node on the Z80 (93 cycles on
-;             the R800); SLIDE 213 (72), STEP 151, ADDQ 398 (166).
 ;------------------------------------------------------------------------------
 GEN:    ld      a,(STM)
         add     a,a
@@ -519,11 +518,11 @@ GEN:    ld      a,(STM)
 ; GENONE (FTT) - the moves of the piece in slot C only, as GEN generates them
 ;
 ; The transposition table offers a move; the TT stage checks it by generating
-; the moves of the piece on its from-square, exactly as GEN would (CAPONL as
-; set), and takes it only if it is among them. A stored move is therefore
-; never trusted blindly, which also makes a key collision harmless.
+; the moves of the piece on its from-square, exactly as GEN would, and takes it
+; only if it is among them. A stored move is therefore never trusted blindly,
+; which also makes a key collision harmless.
 ;
-;   In:       C = the slot, CAPONL, MVPUT.  Out: the entries, MVPUT.
+;   In:       C = the slot, MVPUT.  Out: the entries, MVPUT.
 ;   Clobbers: AF, BC, DE, HL (through the piece's generator).
 ;------------------------------------------------------------------------------
 GENONE: ld      h,PLISTH
@@ -549,6 +548,7 @@ GENONE: ld      h,PLISTH
         jp      (hl)                    ; (the handler returns to the caller)
         ENDIF
 
+        NOCROSS 21, 36                  ; the ray loop, SLIDE.dir .. SLIDE.lend, in one DRAM row (2026.2)
 GBIS:   ld      de,DIRS+4               ; the diagonals are DIRS' second half
         ld      c,4
         jr      SLIDE
@@ -558,9 +558,6 @@ GROOK:  ld      de,DIRS
 GQUEEN: ld      de,DIRS
         ld      c,8
 SLIDE:  ld      h,BRDH
-        ld      a,(CAPONL)              ; tested once per piece, not per square
-        or      a
-        jr      nz,SLIDEC
 .dir:   ld      a,(GFROM)
         ld      b,a
 .ray:   ld      a,(de)                  ; walk the ray: one add, the 0x88 test, the look-up
@@ -582,29 +579,8 @@ SLIDE:  ld      h,BRDH
 .end:   inc     de
         dec     c
         jr      nz,.dir
-        ret
-; SLIDEC - captures only: the first piece on each ray (hoisted test of CAPONL, 10 Dec 2026)
-SLIDEC:
-.dir:   ld      a,(GFROM)
-        ld      b,a
-.ray:   ld      a,(de)
-        add     a,b
-        ld      b,a
-        and     88h
-        jr      nz,.end
-        ld      l,b
-        ld      a,(hl)
-        or      a
-        jr      z,.ray
-        ld      l,a
-        ld      a,(GCODE)
-        xor     l
-        and     8
-        call    nz,ADD0
-.end:   inc     de
-        dec     c
-        jr      nz,.dir
-        ret
+.lend:  ret
+        ASSERT  (SLIDE.dir >> 8) == ((SLIDE.lend - 1) >> 8), "SLIDE's ray loop crosses a DRAM row (NOCROSS)"
 
 GKNI:   ld      de,KNOFF
         ld      c,8
@@ -614,9 +590,6 @@ GKING:  ld      de,DIRS
         call    STEP
         jr      GCAST
 STEP:   ld      h,BRDH
-        ld      a,(CAPONL)              ; tested once per piece
-        or      a
-        jr      nz,STEPC
 .st1:   ld      a,(GFROM)
         ld      b,a
         ld      a,(de)
@@ -639,35 +612,10 @@ STEP:   ld      h,BRDH
         dec     c
         jr      nz,.st1
         ret
-; STEPC - knight and king steps, captures only (no per-square flag test, as SLIDEC)
-STEPC:  ld      a,(GFROM)
-        ld      b,a
-        ld      a,(de)
-        add     a,b
-        ld      b,a
-        and     88h
-        jr      nz,.next
-        ld      l,b
-        ld      a,(hl)
-        or      a
-        jr      z,.next
-        ld      l,a
-        ld      a,(GCODE)
-        xor     l
-        and     8
-        call    nz,ADD0
-.next:  inc     de
-        dec     c
-        jr      nz,STEPC
-        ret
 
-; GCAST - castling: the right, empty squares between, the rook at home, the
-; king not in check and not crossing an attacked square (FIDE Laws of Chess,
-; article 3.8.2).
-GCAST:  ld      a,(CAPONL)
-        or      a                       ; castling is never a capture: not in captures-only lists
-        ret     nz
-        ld      a,(STM)
+; GCAST: castling: the right, empty squares, the rook at home, the king not in
+; check and not crossing an attacked square (FIDE 3.8.2).
+GCAST:  ld      a,(STM)
         or      a
         ld      a,(CASTL)
         ld      b,0
@@ -740,23 +688,9 @@ GCAST:  ld      a,(CAPONL)
 ; GPAWN - pawn moves: captures (left, right), the push, the double step; promotions to Q, R, B, N
 GPAWN:  ld      a,(STM)
         or      a
-        ld      c,10h                   ; C = the pawn's forward step: +16 white, -16 black
-        jr      z,.fwd
+        ld      c,10h
+        jr      z,.all
         ld      c,0F0h
-.fwd:   ld      a,(CAPONL)              ; captures only: a push matters only
-        or      a                       ; from the 7th rank (queening)
-        jr      z,.all
-        ld      a,(STM)
-        or      a
-        ld      a,(GFROM)
-        jr      nz,.qb
-        and     0F0h
-        cp      60h
-        jr      z,.all
-        jr      GPCAPS
-.qb:    and     0F0h
-        cp      10h
-        jr      nz,GPCAPS
 .all:   ld      a,(GFROM)
         add     a,c
         dec     a                       ; the two capture squares: forward and one file aside
@@ -775,9 +709,6 @@ GPAWN:  ld      a,(STM)
         ret     nz
         call    PROMRK                  ; a push onto the last rank: the promotions
         jr      z,GPPRO
-        ld      a,(CAPONL)
-        or      a
-        ret     nz
         call    ADDQ
         ld      a,(STM)
         or      a
@@ -797,15 +728,6 @@ GPAWN:  ld      a,(STM)
         ret     nz
         ld      a,20h                   ; flag 20h: a double step (MAKE sets the e.p. square)
         jp      ADDMV
-; GPCAPS - the two captures only (captures-only generation, a pawn below its
-; 7th rank: its push could only have been a queening there)
-GPCAPS: ld      a,(GFROM)
-        add     a,c
-        dec     a
-        call    GPCAP
-        ld      a,(GFROM)
-        add     a,c
-        inc     a
 GPCAP:  ld      b,a
         and     88h
         ret     nz
@@ -829,9 +751,6 @@ GPCAP:  ld      b,a
         jp      ADDMV
 GPPRO:  ld      a,7                     ; queen first: a promotion's best guess searched first
         call    ADDMV
-        ld      a,(CAPONL)
-        or      a                       ; captures-only lists keep the queening alone
-        ret     nz
         ld      a,6
         call    ADDMV
         ld      a,5

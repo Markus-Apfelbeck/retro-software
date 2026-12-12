@@ -1,5 +1,5 @@
 ;==============================================================================
-; core.asm - the Xaver chess engine of CalcSim Chess MSX 2026.1, top file
+; core.asm - the Xaver chess engine of CalcSim Chess MSX 2026.2, top file
 ;
 ; What this file is. The engine is a self-contained Z80 program that sits at
 ; 0100h-3CFFh in the MSX's RAM (15,360 bytes, CHESSENG.BIN on the disk) and
@@ -17,8 +17,9 @@
 ; Commodore 64 and grew a modern search, one feature at a time, each kept only
 ; after a self-play test; its releases are LEO I to LEO V. This engine began on
 ; 10 December 2026 as a native Z80 port of CHESS8080-2026 and took CHESS64's
-; features over one by one. It is called Xaver from release 2026.2; the 2026.1
-; disk still names it "CHESSMSX-2026 LEO IV+" (ENG_INIT's name string).
+; features over one by one. Its line is called Xaver: ENG_INIT's name string
+; reads "Xaver 1" from release 2026.2; the 2026.1 disk named the same line
+; "CHESSMSX-2026 LEO IV+".
 ;
 ; The rule that shaped the code: node identity. A feature was kept only when
 ; this engine searched exactly the same trees as the 6510 engine with the same
@@ -28,19 +29,25 @@
 ; here by construction, and several defects were found on both sides because
 ; two independent codings disagreed (see tt.asm and search.asm).
 ;
-; The 2026.1 feature set (the defaults below; CHESS64 calls it "LEO IV+"):
+; The 2026.2 feature set, Xaver 1 (the defaults below): CHESS64's "LEO IV+"
+; with LEO V's null-move pruning:
 ;   search   negamax alpha-beta with iterative deepening, a root aspiration
-;            window, check extension, reverse futility, futility pruning,
-;            late-move reductions, staged move generation, quiescence with
-;            delta and SEE pruning and evasions, killers, history, a
-;            two-slot transposition table, repetition draws;
+;            window, check extension, null-move pruning (null2), reverse
+;            futility, futility pruning, late-move reductions, staged move
+;            generation, quiescence with delta and SEE pruning and evasions,
+;            killers, history, a two-slot transposition table, repetition
+;            draws on the 32-bit game keys;
 ;   eval     tapered piece-square tables (CHESS64's Texel-tuned set t11),
 ;            passed pawns, mop-up, 50-move pressure, a K+P v K bitbase;
 ;   book     CHESS64's opening book.
-; Measured cost on the depth-5 bench (37 positions, 272,502 nodes, 11 Dec
-; 2026): 15,637 T-states per node on the MSX's Z80 at 3.58 MHz with its M1
-; wait state, 5,707 cycles per node on the R800 at 7.16 MHz with the turbo R's
-; DRAM waits: 229 and 1,254 nodes per second.
+; Measured cost on the depth-4 gate set (36 positions, 88,541 nodes, 12 Dec
+; 2026): 14,765 T-states per node on the MSX's Z80 at 3.58 MHz with its M1
+; wait state, 5,185 cycles per node on the R800 at 7.16 MHz with the turbo R's
+; DRAM waits: 242 and 1,381 nodes per second. The speed work of 2026.2 (MAKE
+; with the move in IX/IY, SEE's inline attack test, the quiet stage's own
+; generator GENQ, the build-once tables moved out of the program area) took
+; 11.5 % off the Z80's time per node and 14.8 % off the R800's, every step
+; searching the same trees.
 ;
 ; Why one source serves both processors. The R800 executes the Z80 instruction
 ; set (including the undocumented IXH/IXL/IYH/IYL forms that GENC and SEE use)
@@ -61,7 +68,7 @@
 ;
 ; Build flags. Each feature can be switched off with -DNAME=0 on the
 ; command line; the names are CHESS64-2026's, so a flag here means the same
-; code there. The defaults are the 2026.1 release. Earlier feature sets stay
+; code there. The defaults are the 2026.2 release. Earlier feature sets stay
 ; buildable for the reference tests, for example LEO III (the default of
 ; 11 Dec 2026): -DTTBNDFIX=0 -DTTFW=0 -DTTBUMP=0 -DFSEE=0 -DEPK1=4 -DEPK2=2.
 ;   FQS       quiescence pruning: delta margin and defended victims
@@ -82,6 +89,12 @@
 ;   FHM       50-move progress pressure; the FEN's half-move clock is read
 ;   FQSC      evasions at the first quiescence ply when in check
 ;   FHIST     the history heuristic
+;   FGENQ     the quiet stage by its own generator GENQ (default where FHIST
+;             and FSTG are on; 2026.2)
+;   FNULL     null-move pruning, CHESS64 LEO V's null2 (2026.2; -DFNULL=0
+;             gives 2026.1's LEO IV+ search)
+;   FSOFT     the soft stop between iterations, asked for by ENG_THINK's flag
+;             bit 2 (2026.2; the program does not ask for it yet)
 ;   FASP      the root aspiration window (ASPD 3, ASPW 50)
 ;   TUSE      no "half the time used" stop between iterations
 ;   FKPK      the K+P v K bitbase (MSX only; active once the program loads it)
@@ -125,6 +138,12 @@
         ENDIF
         IFNDEF FSEE
         DEFINE FSEE 1                   ; LEO V's first feature: the exchange decides QSPRN's rule 2 (see.asm)
+        ENDIF
+        IFNDEF FSOFT
+        DEFINE FSOFT 1                  ; (engine log X-041) the soft stop between iterations (CHESS64 LEO V FAVG's THAVG), asked for by ENG_THINK flag bit 2
+        ENDIF
+        IFNDEF FNULL
+        DEFINE FNULL 1                  ; (2026.2) CHESS64 LEO V null2 (E-103, E-108: NULLD 2, NULLNW 0); -DFNULL=0 = 2026.1's LEO IV+
         ENDIF
         IF FSEE && !FQS
         DISPLAY "FSEE needs FQS"
@@ -177,6 +196,13 @@
         IFNDEF FLMR
         DEFINE FLMR 1                   ; late-move reductions by the logarithmic table from DEPTH 2
         ENDIF
+        IFNDEF FGENQ
+        IF FHIST && FSTG
+        DEFINE FGENQ 1                  ; engine log X-051: the quiet stage by GENQ (genq.asm)
+        ELSE
+        DEFINE FGENQ 0
+        ENDIF
+        ENDIF
         IF FQSC && !(FQS && FSTG && FLMR)
         DISPLAY "FQSC needs FQS, FSTG (as the 6510) and FLMR (SRQMK)"
         ASSERT  0
@@ -196,6 +222,10 @@
         ENDIF
 
         DEVICE NOSLOT64K
+        IF FNULL && !(FPC && FLMR && FTT)
+        DISPLAY "FNULL needs FPC (FMU), FLMR (CHILD's reduction) and FTT"
+        ASSERT  0
+        ENDIF
         INCLUDE "vars.asm"
         INCLUDE "macros.asm"
 
@@ -207,11 +237,11 @@ API_TAB:
         jp      ENG_INIT                ; 0100h
         jp      ENG_NEW                 ; 0103h
         jp      ENG_SETFEN              ; 0106h
-        jp      ENG_LEGAL               ; 0109h
-        jp      ENG_PLAY                ; 010Ch
-        jp      ENG_TAKEBACK            ; 010Fh
-        jp      ENG_THINK               ; 0112h
-        jp      ENG_STATE               ; 0115h
+        jp      XLEGAL                  ; 0109h (engine log X-045: IX, IY kept)
+        jp      XPLAY                   ; 010Ch (engine log X-045)
+        jp      XTAKE                   ; 010Fh (engine log X-045)
+        jp      XTHINK                  ; 0112h (engine log X-045)
+        jp      XSTATE                  ; 0115h (engine log X-045)
         jp      ENG_RESULT              ; 0118h
         jp      ENG_ABORT               ; 011Bh
         jp      ENG_SETCB               ; 011Eh
@@ -236,6 +266,7 @@ API_TAB:
         IF FTT
         INCLUDE "tt.asm"
         ENDIF
+        INCLUDE "see2.asm"               ; (engine log X-037) FSEE's SEELVA and SEEBK (engine log X-052: out of GCT's gap, which holds GENQ)
         INCLUDE "tables.asm"
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"
@@ -248,10 +279,18 @@ CODEEND:
         ORG     ZCE4 + 4 * 33
 SEEORG:
         INCLUDE "see.asm"
+        IF FNULL
+        INCLUDE "nullk.asm"            ; (engine log X-039) FNULL's pass keys
+        ENDIF
 SEEEND:
         DISPLAY "SEE ", /H, SEEORG, "-", /H, SEEEND, " (limit 3100h)"
         ASSERT  SEEEND <= ZB2 + 100h, "SEE overflows ZB2's page 0"
         ENDIF
+
+; The build-once code (INIT1, 2026.2, engine log X-040) sits in the upper halves
+; of ZB2's piece pages, which ZINIT overwrites last: room the program area had
+; used for nothing but zeros.
+        INCLUDE "init1.asm"
 
 ; The piece-square source pages are read only by VTINIT at ENG_INIT (and by
 ; EVAL for the kings), so since 11 Dec 2026 they sit as data in ZB2's

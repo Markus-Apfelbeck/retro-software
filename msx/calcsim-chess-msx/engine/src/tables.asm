@@ -26,15 +26,6 @@ DIRS:   DB 01h, 0FFh, 10h, 0F0h
 KNOFF:  DB 21h, 1Fh, 12h, 0Eh, 0F2h, 0EEh, 0E1h, 0DFh, 0
 
 
-; ---- the bit of each piece code in the CHKQ attack table (ATKINI) ----
-PBITS:  DB 0, 01h, 02h, 04h, 0, 10h, 20h, 40h           ; -, P, N, K, -, B, R, Q
-        DB 0, 08h, 02h, 04h, 0, 10h, 20h, 40h           ;    black (pawn 08h)
-
-; ---- castling rights lost when a move touches a square: square, AND mask ----
-CRTAB:  DB 00h, 0FDh, 04h, 0FCh, 07h, 0FEh      ; a1, e1, h1
-        DB 70h, 0F7h, 74h, 0F3h, 77h, 0FBh      ; a8, e8, h8
-        DB 0FFh
-
 ; ---- FEN check: a right needs its king and rook at home: right, square, piece ----
 CRCHK:  DB 1, 07h, 06h,  1, 04h, 03h,  2, 00h, 06h,  2, 04h, 03h
         DB 4, 77h, 0Eh,  4, 74h, 0Bh,  8, 70h, 0Eh,  8, 74h, 0Bh, 0
@@ -45,24 +36,6 @@ SETUP:  DB 3, 04h,  7, 03h,  6, 00h,  6, 07h,  5, 02h,  5, 05h,  2, 01h,  2, 06h
 
 ; ---- FRFP: the reverse futility margin by DEPTH, 100 centipawns a ply (CHESS64's RFPM 100, to depth 3) ----
 RFPMT:  DW 0, 100, 200, 300
-        IF FSEE
-;------------------------------------------------------------------------------
-; SEEV - SEE's value of a piece, in pawn units
-;   In:  A = piece code.  Out: A = SEEVAL[A AND 7].  Clobbers: F, HL.
-;   Cycles: 48 T on the MSX's Z80 with the RET (M1 waits included), 18 more
-;   for the CALL. On the depth-4 profile (12 Dec 2026, 37 positions, 111,630
-;   nodes) SEEV costs 263 T-states per search node on the Z80 and 108 cycles
-;   on the R800, about half of it CALL and RET.
-; It sits in the pad before VQT's ALIGN 32, which is why it is a subroutine at
-; all: the code area had no room left for inline copies.
-;------------------------------------------------------------------------------
-SEEV:   and     7
-        add     a,SEEVAL & 0FFh
-        ld      l,a
-        ld      h,SEEVAL >> 8
-        ld      a,(hl)
-        ret
-        ENDIF
 ; ---- FQS (QSPRN): per piece type (-, P, N, K, -, B, R, Q) ----
 ; VQT: the delta test's victim value + the margin 200, in centipawns (the material values VALx of the build's
 ; tables; the king and the empty types give the margin alone). QRK: a rank with the same order as those values
@@ -74,38 +47,12 @@ QRK:    DB 0, 2, 3, 1, 0, 4, 5, 6
         IF FSEE
 ; SEEVAL: SEE's exchange values by piece type (0 -, 1 P, 2 N, 3 K: 40, more than any material swing,
 ; 4 -, 5 B, 6 R, 7 Q), in pawns so the gain list fits signed bytes (in the pad before PSTIX's ALIGN 32).
-; CHESS64's values, so the two engines prune the same captures.
+; CHESS64's values, so the two engines prune the same captures. Since 2026.2 (engine log X-044) only the
+; source of INIT1's copy to SEEVS (vars.asm); SEE reads the copy.
 SEEVAL: DB      0, 1, 3, 40, 0, 3, 5, 9
         ASSERT  (SEEVAL >> 8) == ((SEEVAL + 7) >> 8)
         ENDIF
-; ---- PSTIX: per piece type, VTINIT's recipe for the value pages: the column offset of the type's table
-; in its PST page, that page, and the type's material value (2 bytes) ----
-        ALIGN 32
-PSTIX:  DB 0, 0, 0, 0                           ; -
-        DB 00h, PSTH, LOW VALP, HIGH VALP       ; 1 pawn
-        DB 08h, PSTH, LOW VALN, HIGH VALN       ; 2 knight
-        DB 08h, KPSTH, 0, 0                     ; 3 king (EVAL adds it)
-        DB 0, 0, 0, 0                           ; -
-        DB 80h, PSTH, LOW VALB, HIGH VALB       ; 5 bishop
-        DB 88h, PSTH, LOW VALR, HIGH VALR       ; 6 rook
-        DB 00h, KPSTH, LOW VALQ, HIGH VALQ      ; 7 queen
-        IF FTP
-; FTP: the end-game set's index, as the 6510's PSTIX2: the pages of PST2 and KPST's upper half (tools/
-; pstgen.py repacks it: king end game at 80h + sq, queen end game at 88h + sq), the values VALxE (the pawn's
-; VALP shared); the king 0 (EVAL adds its end-game table)
-        ALIGN 32
-PSTIX2: DB 0, 0, 0, 0                           ; -
-        DB 00h, PST2H, LOW VALP, HIGH VALP      ; 1 pawn
-        DB 08h, PST2H, LOW VALNE, HIGH VALNE    ; 2 knight
-        DB 80h, KPSTH, 0, 0                     ; 3 king (EVAL adds it)
-        DB 0, 0, 0, 0                           ; -
-        DB 80h, PST2H, LOW VALBE, HIGH VALBE    ; 5 bishop
-        DB 88h, PST2H, LOW VALRE, HIGH VALRE    ; 6 rook
-        DB 88h, KPSTH, LOW VALQE, HIGH VALQE    ; 7 queen
-PST2H   EQU PSTPG3 >> 8
-; PHWT: the phase weight by type (N, B 1, R 2, Q 4; pawn, king 0), the 6510's PHW; VTINIT copies it to PHW
-PHWT:   DB 0, 0, 1, 0, 0, 1, 2, 4
-        ENDIF
+PST2H   EQU PSTPG3 >> 8                 ; (FTP) the end-game set's page
 
 ; ---- piece-square tables, 0x88 layout: each 16-byte row holds two tables ----
 ; page PSTH:   pawn (00h + sq), knight (08h + sq), bishop (80h + sq), rook (88h + sq)
@@ -116,65 +63,30 @@ PHWT:   DB 0, 0, 1, 0, 0, 1, 2, 4
 PSTH    EQU PSTPG1 >> 8                 ; (= PSTDAT's page; KPST's: KPSTH)
 KPSTH   EQU PSTPG2 >> 8
 
-        IF FLMR
-;------------------------------------------------------------------------------
-; LMRINI - build the late-move reduction table LMRT
-;
-; LMRT[d][m] = floor(0.75 + ln d x ln m / 2.5), CHESS64's table, in the form
-; popularised by Stockfish's logarithmic reductions [1]: d = min(DEPTH, 7) the
-; row, m = min(the move's number among the legal ones, 31) the column. Each row
-; is a step function of m with values 0-3, so 24 bytes of thresholds (LMRTT:
-; per row the first m with a value of at least 1, 2 and 3; 32 = never) rebuild
-; the 256-byte table. On 11 Dec 2026 the code had reached 2DC8h with the
-; table's ALIGN 256 next; building it at ENG_INIT into 7F00h-7FFFh (engine RAM
-; above the stack, unused until then) freed 256 bytes plus the pad. Every
-; entry was checked equal to the former table.
-;
-;   In:       nothing.  Out: LMRT filled.
-;   Clobbers: AF, BC, DE, HL.
-;   Cycles:   runs once per ENG_INIT (cold).
-;
-; [1] Chess Programming Wiki, "Late Move Reductions",
-;     https://www.chessprogramming.org/Late_Move_Reductions
-;------------------------------------------------------------------------------
-LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 32,  2, 6, 24,  2, 5, 19
-LMRINI: ld      hl,LMRT
-        ld      de,LMRTT
-.row:   ld      c,0                     ; C = m
-.col:   ld      b,0                     ; B = the value: how many thresholds m reaches
-        ex      de,hl
-        ld      a,c
-        cp      (hl)
-        jr      c,.n1
-        inc     b
-.n1:    inc     hl
-        cp      (hl)
-        jr      c,.n2
-        inc     b
-.n2:    inc     hl
-        cp      (hl)
-        jr      c,.n3
-        inc     b
-.n3:    dec     hl
-        dec     hl
-        ex      de,hl
-        ld      (hl),b
-        inc     l
-        inc     c
-        ld      a,c
-        cp      32
-        jr      nz,.col
-        inc     de                      ; the next row's thresholds
-        inc     de
-        inc     de
-        ld      a,l
-        or      a
-        jr      nz,.row                 ; 8 rows of 32: L wraps to 0 after the last
-        ret
-        ENDIF
 ; ---- generator entry per piece type 0-7 (types 0, 4 unused), in one page. GEN adds the table's low byte.
 ; Until 11 Dec 2026 GEN indexed it as page-aligned, which it was only by accident; when LMRT left the program
 ; GTAB moved to 2DD0h and perft hung at depth 1. The ASSERT now states the real requirement. ----
         ALIGN 16
 GTAB:   DW 0, GPAWN, GKNI, GKING, 0, GBIS, GROOK, GQUEEN
         ASSERT  (GTAB & 0FFh) <= 0F0h
+        IF FGENQ
+; (engine log X-052) GENQ's handler per piece type 0-7, in one page (GQPIECE adds 2 x type to its low byte); ROOKD: the
+; rook's directions as a 0-terminated list (GQRAYS walks DIRS, DIRS + 4 or ROOKD to the 0)
+GQT:    DW 0, GQPAWN, GQKNI, GQKING, 0, GQBIS, GQROOK, GQQUEEN
+        ASSERT  (GQT >> 8) == ((GQT + 15) >> 8)
+ROOKD:  DB 01h, 0FFh, 10h, 0F0h, 0
+        ENDIF
+        IF FHIST
+; ---- FHIST: the history row of each piece code: bits, page (vars.asm HIST); codes 0, 4, 8, 12 have none
+; (their entries name code 1's row: HCUR's start value, read only before a full generation, which never comes
+; after INITT in a search). engine log X-034 placed HCT and SQT in GCT's ALIGN gap (genc.asm) for code room; engine log X-040 gave
+; HCT an ALIGN 32; engine log X-052 moved both here (the gap holds GENQ) and checks their pages by ASSERT only, which
+; saves the pad. ----
+HCT:    DB 08h, HISTP0, 08h, HISTP0, 80h, HISTP0, 88h, HISTP0      ; 0 (none), 1 P, 2 N, 3 K
+        DB 08h, HISTP0, 08h, HISTP1, 80h, HISTP1, 88h, HISTP1      ; 4 (none), 5 B, 6 R, 7 Q
+        DB 08h, HISTP0, 00h, HISTP0, 00h, HISTP1, 80h, HISTP2      ; 8 (none), 9 p, 10 n, 11 k
+        DB 08h, HISTP0, 88h, HISTP2, 80h, HISTP3, 88h, HISTP3      ; 12 (none), 13 b, 14 r, 15 q
+; SQT: the history bonus by DEPTH, depth squared capped at 54 (the 6510's SQTAB; index min(DEPTH, 8))
+SQT:    DB 0, 1, 4, 9, 16, 25, 36, 49, 54
+        ASSERT  ((HCT + 31) >> 8) == (HCT >> 8) && ((SQT + 8) >> 8) == (SQT >> 8)   ; (one page each: INC L)
+        ENDIF

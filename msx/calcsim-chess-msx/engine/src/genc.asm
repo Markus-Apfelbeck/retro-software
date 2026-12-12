@@ -1,13 +1,13 @@
 ;==============================================================================
 ; genc.asm - the quiescence's move generator
 ;
-; Purpose. GENC stores exactly the moves GEN stores with CAPONL = 1, entry for
-; entry and in the same order: the side's slots in order; per piece the
-; directions in DIRS / KNOFF order; per pawn the left capture, the right
-; capture, then (on its 7th rank) the queening push. PICK swaps entries, so
-; the order of the whole list, not only of equal scores, fixes the node
-; counts; a victim-first generator, faster on paper, was rejected for that
-; reason.
+; Purpose. GENC stores exactly the moves GEN stored with CAPONL = 1 (a mode of
+; GEN that 2026.2 removed as dead code, engine log X-051), entry for entry and
+; in the same order: the side's slots in order; per piece the directions in
+; DIRS / KNOFF order; per pawn the left capture, the right capture, then (on its
+; 7th rank) the queening push. PICK swaps entries, so the order of the whole
+; list, not only of equal scores, fixes the node counts; a victim-first
+; generator, faster on paper, was rejected for that reason.
 ;
 ; Why it exists. In CHESS8080-2026's search 89 % of the nodes are quiescence
 ; nodes, and they generate captures only; the first speed pass on the quiet
@@ -26,8 +26,8 @@
 ;
 ; Registers: H = BRDH, L = the square probed, B = from, C = the enemy's colour
 ; (0 or 8), DE = the next free entry (4-byte entries; INC E inside an entry),
-; IXL = the slot, IXH = 2 x STM (the dispatch table's half). IXH/IXL are the
-; undocumented halves of IX; the Z80 and the R800 both execute them.
+; IXL = the slot. IXL is the undocumented low half of IX; the Z80 and the R800
+; both execute it.
 ; Capture test: the byte on L is an enemy piece iff it is non-zero and
 ; (byte AND 88h) = C: own pieces and the sentinel fail it for either colour.
 ; Order score (ADDMV's): 40h + 8 x victim type - attacker type; a queening
@@ -229,11 +229,11 @@ PQSC:   push    hl
 ;   254 / 83; the handlers GCN 320, GCB 317, GCPB 292, GCQ 287, GCR 285,
 ;   GCPW 278, GCK 191 T on the Z80 (89-101 cycles each on the R800).
 ;------------------------------------------------------------------------------
+        NOCROSS 14, 33                  ; (engine log X-047) the slot loop, GCSLOT .. GCLEND, in one DRAM row
 GENC:   ld      de,(MVPUT)
         ld      a,(STM)
         add     a,a
         ld      ixl,a                   ; IXL = the side's first slot (0, 16)
-        ld      ixh,a                   ; IXH = its half of GCT
         rrca
         xor     8
         ld      c,a                     ; C = the enemy's colour
@@ -247,9 +247,7 @@ GCSLOT: ld      a,ixl
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)
-        and     7
-        add     a,a
-        add     a,ixh
+        add     a,a                     ; 2 x code: an own piece's colour bit picks GCT's half (engine log X-047)
         ld      l,a
         ld      h,GCT >> 8
         ld      a,(hl)
@@ -261,8 +259,9 @@ GCNEXT: inc     ixl
         ld      a,ixl                   ; the side's 16 slots: done when the slot number's low
         and     0Fh                     ; nibble wraps to 0 (slots 0-15 or 16-31)
         jp      nz,GCSLOT
-        ld      (MVPUT),de
+GCLEND: ld      (MVPUT),de
         ret
+        ASSERT  (GCSLOT >> 8) == ((GCLEND - 1) >> 8), "GENC's slot loop crosses a DRAM row (NOCROSS)"
 
 GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
         CSTEP   21h, 3Eh                ; the knight's eight steps, unrolled in DIRS/KNOFF order
@@ -331,22 +330,14 @@ GCPB:   ld      h,BRDH                  ; black pawn
         PPUSHQ  0F0h
         jp      GCNEXT
 
-        IF FHIST
-; ---- FHIST: the history row of each piece code: bits, page (vars.asm HIST). Placed in GCT's ALIGN 256 gap
-; for code room. Codes 0, 4, 8, 12 have none; their entries name code 1's row, HCUR's start value, which is
-; read only before a full generation and never comes after INITT in a search. ----
-HCT:    DB 08h, HISTP0, 08h, HISTP0, 80h, HISTP0, 88h, HISTP0      ; 0 (none), 1 P, 2 N, 3 K
-        DB 08h, HISTP0, 08h, HISTP1, 80h, HISTP1, 88h, HISTP1      ; 4 (none), 5 B, 6 R, 7 Q
-        DB 08h, HISTP0, 00h, HISTP0, 00h, HISTP1, 80h, HISTP2      ; 8 (none), 9 p, 10 n, 11 k
-        DB 08h, HISTP0, 88h, HISTP2, 80h, HISTP3, 88h, HISTP3      ; 12 (none), 13 b, 14 r, 15 q
-; SQT: the history bonus by DEPTH, depth squared capped at 54 (CHESS64's SQTAB; index min(DEPTH, 8))
-SQT:    DB 0, 1, 4, 9, 16, 25, 36, 49, 54
-        ASSERT  ((HCT + 31) >> 8) == (HCT >> 8) && ((SQT + 8) >> 8) == (SQT >> 8)   ; (one page each: INC L)
+        IF FGENQ
+        INCLUDE "genq.asm"               ; the quiet stage's generator (2026.2, engine log X-052), in GCT's ALIGN gap
         ENDIF
-        INCLUDE "see2.asm"               ; FSEE's SEELVA, SEEATK and SEEBK, in the same gap
-        ASSERT  $ <= 1300h, "SEE2 overflows GCT's ALIGN gap"
+GAPEND:                                 ; (engine log X-038) the gap's first free byte (GCT follows at the next page)
+        ASSERT  $ <= GCT, "the code in GCT's ALIGN gap overflows it"
 ; the handler per type (0-7), white's half then black's; page aligned: GCSLOT
-; forms the low byte as 2 x type + IXH
+; forms the low byte as 2 x code (engine log X-047: the code's colour bit 3 is the half,
+; since GENC visits only the side's own pieces; before, 2 x type + IXH)
         ALIGN   256
 GCT:    DW      GCNEXT, GCPW, GCN, GCK, GCNEXT, GCB, GCR, GCQ
         DW      GCNEXT, GCPB, GCN, GCK, GCNEXT, GCB, GCR, GCQ

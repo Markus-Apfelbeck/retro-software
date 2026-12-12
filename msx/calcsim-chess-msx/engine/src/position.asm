@@ -24,19 +24,23 @@
 ;==============================================================================
 
 ;------------------------------------------------------------------------------
-; INITT - the tables that depend on nothing but the program
+; INITT - make the engine ready for a new position
 ;
-; DIRT[a - b + 77h] = the step that leads from square b towards square a, for
-; every a on a line (rank, file, diagonal) through b; 0 otherwise. Then the
-; value pages, the LMR table, the castling-right masks, CHKQ's attack table,
-; the Zobrist keys, the history rows and the undo pointer.
+; The tables that depend only on the build (the line directions DIRT, the
+; value tables VT and VT2, the LMR table, the castling masks CRM, CHKQ's attack
+; table ATK and the Zobrist keys in ZB2) are built once per load by INIT1.
+; Since 2026.2 (engine log X-040) INIT1's code lives in the upper halves of
+; ZB2's piece pages, which ZINIT fills with key bytes as its very last act: the
+; code that builds the tables is overwritten by the tables. I1DONE, a byte
+; that is 0 in the program file, makes every later INITT skip it. Every call:
+; an empty transposition table, the history cleared, the undo pointer reset.
 ;
 ;   In:       TTOFF (the table is cleared only when the engine owns page 2).
-;   Out:      DIRT, VT (and VT2), LMRT, CRM, ATK, the key pages, HIST; UNDOP.
+;   Out:      the tables ready; UNDOP = UNDO.
 ;   Clobbers: AF, BC, DE, HL, AF'.
-;   Cycles:   cold; on 11 Dec 2026 ENG_INIT took 2.74 million T-states
-;             (45.9 frames at 60 Hz) besides the table clear, most of it
-;             ZINIT drawing the 4,352 key bytes in the 6510's order.
+;   Cycles:   the first call about 2.7 million T-states (45 frames at 60 Hz),
+;             most of it ZINIT drawing the 4,352 key bytes in the 6510's
+;             order and VTINIT; later calls only clear the table and history.
 ;------------------------------------------------------------------------------
 INITT:
         IF FTT
@@ -44,51 +48,9 @@ INITT:
         or      a                       ; page 2 is then the program's)
         call    z,TTCLR
         ENDIF
-        ld      hl,DIRT
-        ld      de,DIRT+1
-        ld      bc,255
-        ld      (hl),0
-        ldir
-        ld      de,DIRS
-        ld      c,8                     ; eight directions
-.dir:   ld      a,(de)
-        ld      b,a                     ; B = the step
-        ld      l,77h                   ; the centre of DIRT
-        ld      h,DIRTH
-        ld      a,7                     ; at most seven steps on a board
-.step:  ex      af,af'
-        ld      a,l
-        add     a,b
-        ld      l,a
-        ld      (hl),b
-        ex      af,af'
-        dec     a
-        jr      nz,.step
-        inc     de
-        dec     c
-        jr      nz,.dir
-        call    VTINIT
-        IF FLMR
-        call    LMRINI                  ; the LMR table at 7F00h
-        ENDIF
-        ld      hl,CRMH << 8            ; castling-right masks: 0FFh, and the
-        ld      de,(CRMH << 8) + 1      ; AND mask of CRTAB on its six squares
-        ld      bc,255
-        ld      (hl),0FFh
-        ldir
-        ld      de,CRTAB
-        ld      h,CRMH
-.crm:   ld      a,(de)
-        cp      0FFh
-        jr      z,.crx
-        ld      l,a
-        inc     de
-        ld      a,(de)
-        ld      (hl),a
-        inc     de
-        jr      .crm
-.crx:   call    ATKINI
-        call    ZINIT                   ; the key tables
+        ld      a,(I1DONE)
+        or      a
+        call    z,INIT1                 ; the build-time tables, once per load
         IF FHIST
         call    HCLR                    ; FHIST: after CRM's page fill (rows share its page)
         ld      hl,(HISTP0 << 8) + 08h  ; HCUR: code 1's row (HCT's entry for no code)
@@ -97,6 +59,7 @@ INITT:
         ld      hl,UNDO
         ld      (UNDOP),hl
         ret
+I1DONE: DB      0                       ; 1 after INIT1 (0 in the file)
 
         IF FHIST
 ;------------------------------------------------------------------------------
@@ -135,211 +98,7 @@ HHALF1: srl     (hl)
         ENDIF
 
 ;------------------------------------------------------------------------------
-; ATKINI - the attack-vector table for CHKQ and SEE
-;
-; ATK[d + 77h], for d = (square of a piece) - (square of a king), holds the
-; bits of the piece codes that attack the king from there when the line
-; between is empty: 01h white pawn, 02h knight, 04h king, 08h black pawn, 10h
-; bishop, 20h rook, 40h queen. The bit of each code is at ATK[0F0h + code]
-; (PBITS). One AND of the two bytes answers "can this piece attack that
-; square at all?", which rules out most moves before any ray is walked; it is
-; the 0x88 board's classic difference table [1]. Runs after DIRT exists.
-;
-;   In:       DIRT.  Out: the ATK page.
-;   Clobbers: AF, BC, DE, HL.
-;   Cycles:   cold (once per ENG_INIT).
-;
-; [1] Chess Programming Wiki, "0x88", section "Square Relations",
-;     https://www.chessprogramming.org/0x88
-;------------------------------------------------------------------------------
-ATKINI: ld      hl,ATKH << 8
-        ld      de,(ATKH << 8) + 1
-        ld      bc,255
-        ld      (hl),0
-        ldir
-        ld      de,DIRT                 ; sliders: every line square
-        ld      h,ATKH
-.sl:    ld      a,(de)
-        or      a
-        jr      z,.sl3
-        ld      b,60h                   ; rook and queen on a rank or file
-        cp      1
-        jr      z,.sl2
-        cp      0FFh
-        jr      z,.sl2
-        cp      10h
-        jr      z,.sl2
-        cp      0F0h
-        jr      z,.sl2
-        ld      b,50h                   ; bishop and queen on a diagonal
-.sl2:   ld      l,e
-        ld      (hl),b
-.sl3:   inc     e
-        jr      nz,.sl
-        ld      de,KNOFF                ; knights
-        ld      b,02h
-        call    .vec
-        ld      de,DIRS                 ; kings
-        ld      b,04h
-        call    .vec
-        ld      l,77h - 0Fh             ; a white pawn attacks K from K - 0Fh, K - 11h
-        set     0,(hl)
-        ld      l,77h - 11h
-        set     0,(hl)
-        ld      l,77h + 0Fh             ; a black pawn from K + 0Fh, K + 11h
-        set     3,(hl)
-        ld      l,77h + 11h
-        set     3,(hl)
-        ld      hl,PBITS
-        ld      de,(ATKH << 8) + 0F0h
-        ld      bc,16
-        ldir
-        ret
-.vec:   ld      a,(de)                  ; OR B in at 77h + each step (0-terminated)
-        or      a
-        ret     z
-        add     a,77h
-        ld      l,a
-        ld      a,(hl)
-        or      b
-        ld      (hl),a
-        inc     de
-        jr      .vec
-
-;------------------------------------------------------------------------------
-; VTINIT - the value pages
-;
-; Page VTH + code holds, for every square sq of piece code (1-15), the piece's
-; material + piece-square value in white's view: the low byte at [sq], the
-; high byte at [sq + 8] (the 0x88 right half). Black's values are negated, so
-; MAKE adds and subtracts them without a colour test. Kings are 0: EVAL adds
-; the king tables itself, because they change with the game phase. With FTP a
-; second pass writes the end-game set (PSTIX2) into the lower halves of the
-; pages VT2H + code (ZB2's; ZINIT, which runs after, writes only their upper
-; halves), and PHW gets the phase weights.
-;
-;   In:       PSTIX (PSTIX2), the PST pages.  Out: VT, VT2, PHW.
-;   Clobbers: AF, BC, DE, HL.
-;   Cycles:   cold (once per ENG_INIT).
-;------------------------------------------------------------------------------
-VTINIT: ld      hl,VT
-        ld      de,VT+1
-        ld      bc,1000h-1
-        ld      (hl),0
-        ldir
-        ld      a,VTH                   ; the middle-game set (or the only one)
-        ld      hl,PSTIX
-        IF FTP
-        call    VTSET
-        ld      hl,PHWT                 ; FTP: the phase weights
-        ld      de,PHW
-        ld      bc,8
-        ldir
-        ld      a,VT2H                  ; the end-game set
-        ld      hl,PSTIX2
-        ENDIF
-; VTSET - one set: A = the pages' base, HL = its index (PSTIX layout). Every
-; piece code 1-3, 5-7, 9-11, 13-15 (codes AND 3 = 0 have no piece: 0, 4, 8, 12,
-; whose VT pages hold CRM, ATK and history rows), every square; kings get 0.
-VTSET:  ld      (VTPB),a
-        ld      (VTPIX),hl
-        ld      c,1                     ; C = piece code
-.code:  ld      a,c
-        and     3
-        jr      z,.skip                 ; codes 0, 4, 8, 12: no piece
-        ld      b,0                     ; B = square
-.sq:    ld      a,b
-        and     88h
-        jr      nz,.next
-        push    bc
-        ld      a,c
-        call    PSQV                    ; DE = value, owner's view
-        pop     bc
-        bit     3,c
-        jr      z,.white
-        xor     a                       ; black: negate
-        sub     e
-        ld      e,a
-        sbc     a,a
-        sub     d
-        ld      d,a
-.white: ld      a,(VTPB)
-        add     a,c
-        ld      h,a
-        ld      l,b
-        ld      (hl),e
-        set     3,l
-        ld      (hl),d
-.next:  inc     b
-        ld      a,b
-        cp      78h
-        jr      nz,.sq
-.skip:  inc     c
-        ld      a,c
-        cp      16
-        jr      nz,.code
-        ret
-
-;------------------------------------------------------------------------------
-; PSQV - material + piece-square value of one piece on one square
-;
-;   In:       A = piece code, B = square (0x88), VTPIX = the set's index.
-;   Out:      DE = the value in the owner's view (kings 0).
-;   Clobbers: AF, DE, HL.
-;   Cycles:   cold (only VTSET calls it).
-;------------------------------------------------------------------------------
-PSQV:   ld      d,a
-        and     7
-        cp      3
-        jr      z,.king
-        add     a,a
-        add     a,a
-        ld      hl,(VTPIX)              ; PSTIX, or PSTIX2 for FTP's end-game set
-        add     a,l
-        ld      l,a                     ; HL = PSTIX + 4 x type (one 32-byte block)
-        ld      a,d
-        and     8
-        ld      a,b
-        jr      z,.own
-        xor     70h                     ; black: mirror the rank
-.own:   add     a,(hl)                  ; + the table's column offset
-        inc     hl
-        ld      e,(hl)                  ; E = the table's page
-        inc     hl
-        push    hl
-        ld      l,a
-        ld      h,e
-        ld      a,(hl)                  ; A = the PST byte (signed)
-        pop     hl
-        ld      e,(hl)
-        inc     hl
-        ld      d,(hl)                  ; DE = material
-        ld      h,a
-        add     a,e
-        ld      e,a
-        ld      a,d
-        adc     a,0
-        ld      d,a
-        ld      a,h
-        or      a
-        ret     p
-        dec     d                       ; sign extension of a negative byte
-        ret
-.king:  ld      de,0
-        ret
-
-;------------------------------------------------------------------------------
-; NEWPOS - the start position; NEWGM - a new game from the position on board
-;
-; NEWPOS places MicroChess's 16 white pieces from SETUP and mirrors each into
-; slot + 16 for Black; NEWGM computes score and keys, empties the game record
-; and the undo stack, and keeps the start in SNAP (for take-backs and for the
-; opening book, which plays only from the standard start: BOOKOK).
-;
-;   In:       nothing (NEWGM: the board, slots and block as set up).
-;   Out:      the position, SCORE, ZK, NPLY = 0, UNDOP, SNAP, GKEYS[0], ZGK[0].
-;   Clobbers: AF, BC, DE, HL, BC', DE', HL'.
-;   Cycles:   cold (once per game or set-up).
+; NEWPOS: the start position. NEWGM: a new game from the position on the board.
 ;------------------------------------------------------------------------------
 NEWPOS: call    CLRPOS
         ld      de,SETUP
@@ -572,60 +331,12 @@ SNAPLD: ld      hl,SNAP
         ret
 
 ;------------------------------------------------------------------------------
-; POSKEY - CHESS8080-2026's 16-bit position key; KEYREC - record the keys
-;
-; POSKEY: DE = rotl16(key) XOR piece over the board, then the square into the
-; high byte, then the side, castling and e.p. KEYREC stores it for ply NPLY in
-; GKEYS (the game's threefold-repetition claims, ENG_STATE) and the 32-bit ZK
-; into ZGK (the search's repetition test, REPS), four planes of 512 bytes as
-; CHESS64 keeps them.
-;
-;   In:       the position, NPLY, ZK.  Out: GKEYS[NPLY], ZGK[NPLY].
-;   Clobbers: POSKEY AF, DE, HL; KEYREC AF, BC, DE, HL.
-;   Cycles:   cold (once per game move).
+; KEYREC: ZGK[NPLY] = ZK, the game's key of the position at ply NPLY (read by
+; REPS in the search and by ENG_STATE's threefold test). engine log X-053 (#4042): the
+; 16-bit POSKEY of CHESS8080-2026 and its record GKEYS are gone; their only
+; reader, ENG_STATE, tells positions apart by these keys now.
 ;------------------------------------------------------------------------------
-POSKEY: ld      de,0
-        ld      hl,BRD
-.py1:   ld      a,l
-        and     88h
-        jr      nz,.py3
-        ld      a,(hl)
-        or      a
-        jr      z,.py3
-        ex      de,hl
-        add     hl,hl                   ; key = rotl16(key) XOR piece
-        jr      nc,.py2
-        inc     hl
-.py2:   xor     l
-        ld      l,a
-        ld      a,e                     ; ... XOR square into the high byte
-        xor     h
-        ld      h,a
-        ex      de,hl
-.py3:   inc     l
-        ld      a,l
-        cp      78h
-        jr      nz,.py1
-        ld      a,(STM)
-        xor     e
-        ld      e,a
-        ld      a,(CASTL)
-        xor     d
-        ld      d,a
-        ld      a,(EPSQ)
-        add     a,e
-        ld      e,a
-        ret
-KEYREC: call    POSKEY
-        ld      hl,(NPLY)
-        push    hl
-        add     hl,hl
-        ld      bc,GKEYS
-        add     hl,bc
-        ld      (hl),e
-        inc     hl
-        ld      (hl),d
-        pop     hl                      ; ZK into ZGK (4 planes of 512)
+KEYREC: ld      hl,(NPLY)               ; B2: ZK into ZGK (4 planes of 512)
         ld      bc,ZGK
         add     hl,bc
         ld      de,ZK
@@ -833,35 +544,24 @@ H0072:  or      a                       ; (ENG_SETFEN: NC accepted)
 H012C:  scf                             ; (CY refused)
         ret
 
-; FENPC - letter A -> piece code B, Z if it is one (C, B change).
-FENPC:  ld      c,0
+; FENPC: letter A -> piece code B, Z if it is one. (engine log X-038: the letters as a table searched by CPIR; clobbers
+; C, E, HL, as FENCMD allows: it keeps HL on the stack across the call.)
+FENPC:  ld      e,0                     ; E = the colour
         cp      'a'
         jr      c,.fp1
         sub     20h
-        ld      c,8
-.fp1:   ld      b,1
-        cp      'P'
-        jr      z,.fp2
-        ld      b,2
-        cp      'N'
-        jr      z,.fp2
-        ld      b,3
-        cp      'K'
-        jr      z,.fp2
-        ld      b,5
-        cp      'B'
-        jr      z,.fp2
-        ld      b,6
-        cp      'R'
-        jr      z,.fp2
-        ld      b,7
-        cp      'Q'
-        ret     nz
-.fp2:   ld      a,b
-        or      c
+        ld      e,8
+.fp1:   ld      hl,FPTAB
+        ld      bc,7
+        cpir
+        ret     nz                      ; not a piece letter
+        ld      a,7                     ; the type: 7 - C (P 1 .. Q 7)
+        sub     c
+        or      e
         ld      b,a
-        xor     a
+        cp      a                       ; Z
         ret
+FPTAB:  DB      "PNK", 0, "BRQ"          ; (0 never occurs in INBUF: ENG_SETFEN copies up to the 00h)
 
 ; FIXCR - no castling right without its king and rook at home (CRCHK).
 FIXCR:  ld      de,CRCHK

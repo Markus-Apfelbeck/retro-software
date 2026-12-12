@@ -1,6 +1,16 @@
 ;==============================================================================
 ; see.asm - static exchange evaluation (SEE) for the quiescence search
 ;
+; The exchange values (Xaver, 12 Dec 2026, engine log X-044). Until then a
+; subroutine SEEV returned SEEVAL[code AND 7]; SEELVA called it once per
+; attacker it examined, and on the R800 the CALL/RET pair with its stack
+; accesses cost more than the look-up (131 cycles a node of 6,087). The values
+; now sit in SLT's free right half (SEEVS, 4108h-410Fh, copied there by INIT1):
+; with H = BRDH and the code in A, "or 8 / ld l,a / inc h / ld a,(hl)" is 22 T
+; on the Z80 (SEEV's call: 63 T) and 6 cycles plus one data wait on the R800.
+; go d4: Z80 16,687 -> 16,421 T a node (-1.6 %), R800 6,087 -> 5,965 cycles a
+; node (-2.0 %); the trees are unchanged.
+;
 ; Purpose. Before the quiescence search spends a node on a capture of a
 ; defended piece by a more valuable one, SEE plays the whole exchange on the
 ; target square in its head and reports what the side to move would net.
@@ -65,7 +75,10 @@ SEE:    ld      hl,(MVCUR)
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)
-        call    SEEV
+        or      8                       ; SEEVS (engine log X-044)
+        ld      l,a
+        inc     h
+        ld      a,(hl)
         ld      (SEEG),a                ; gain[0] = the victim
         ld      l,c
         ld      h,BRDH
@@ -75,7 +88,10 @@ SEE:    ld      hl,(MVCUR)
         push    de
         push    bc
         ld      a,b
-        call    SEEV
+        or      8                       ; SEEVS (engine log X-044)
+        ld      l,a
+        inc     h
+        ld      a,(hl)
         ld      iyl,a                   ; SEECUR: the value now on the target
         ld      a,SEEG & 0FFh
         ld      (SEEP),a                ; -> gain[d], d = 0

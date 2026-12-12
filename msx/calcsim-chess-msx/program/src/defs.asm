@@ -49,7 +49,13 @@ CHGCPU  EQU 0180h       ; turbo R: A = 80h + mode (0 Z80, 1 R800 ROM, 2 R800 DRA
 GETCPU  EQU 0183h       ; turbo R: A = the current mode
 RAMAD0  EQU 0F341h      ; slot of the RAM in page 0 (set by the disk ROM)
 RAMAD1  EQU 0F342h      ; ... page 1
+        IFDEF   FSHIMON
+BDOS    EQU FSHIM       ; the cartridge and CHESS.BIN builds: the file shim (fshim.asm) in front of
+FSHIM   EQU 0D880h      ; Disk BASIC's entry DOSENT, at the bottom of the UI's stack area (fshim.asm: why)
+        ELSE
 BDOS    EQU 0F37Dh      ; Disk BASIC's system call entry (C = function)
+        ENDIF
+HREAD   EQU 0FF07h      ; H.READ: BASIC's "Ok"; the cartridge starts from its first call (cart.asm)
 HIMEM   EQU 0FC4Ah
 JIFFY   EQU 0FC9Eh      ; the BIOS's frame counter (before TAKEOVR)
 EXPTBL  EQU 0FCC1h      ; per primary slot: 80h if expanded
@@ -240,5 +246,9 @@ RESB    DS RESLEN      ; the last ENG_THINK's result block (engapi.asm R_*)
 GSFLIP  DS 1           ; GETSTR's two string buffers, used in turn
 GSB0    DS GSBLEN
 GSB1    DS GSBLEN
+DOS2    DS 1           ; 1: the disk system is MSX-DOS 2 (SYSINIT asks BDOS 6Fh); DSKCALL then keeps off F1E6h
+        IFDEF   CART
+CARTSL  DS 1           ; the cartridge's slot id (cart.asm CINIT leaves it in H.READ + 1)
+        ENDIF
 VAREND:
         ASSERT VAREND <= TB
