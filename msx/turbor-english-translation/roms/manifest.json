@@ -1,7 +1,7 @@
 {
   "format": "retro-software-roms/1",
   "project": "msx/turbor-english-translation",
-  "note": "The patch is made against these exact Japanese firmware images; a patch applied to any other bytes would produce something nobody has tested.",
+  "note": "The patch is made against these exact images: the two Japanese firmware images it changes and the Toshiba HX-10 ROM it reads the international character set from. A patch applied to any other bytes would produce something nobody has tested.",
   "roms": [
     {
       "id": "fs-a1st-firmware",
@@ -56,6 +56,30 @@
           "size": 32768,
           "sha256": "e101bd0f95ab8b566dae60e699cf88d4e3db1f445a28ca195f34b1bf8c5627e8",
           "catalogued": "TOSEC (2022-07-10), MSX/TurboR/Firmware: `MSX System v4.1 + MSX BASIC (1990)(Microsoft)(TURBO-R GT)(US)[MSXTR.ROM]`; despite its \"(US)\", the same Japanese bytes"
+        }
+      ]
+    },
+    {
+      "id": "hx10-main-rom",
+      "file": "hx10bios.ic2",
+      "size": 32768,
+      "sha256": "bbc474afbf3a0a9f8f3ed7ed59a86fa526c3a21487ffa211636c4082a9e61bd5",
+      "sha1": "4dad9de7c28b452351cc12910849b51bd9a37ab3",
+      "machine": "Toshiba HX-10 (MSX, Europe, 1984)",
+      "part": "the 32 KB main ROM: the MSX BIOS and MSX BASIC version 1.0 by Microsoft, the international version",
+      "role": "the international character set the English translation copies over the turbo R's Japanese one (the patch's base `intl`); nothing else of it is used",
+      "required": true,
+      "env": "HX10_MAIN_ROM",
+      "catalogued": [
+        "MAME 0.276: machine `hx10` (HX-10AA, Europe), ROM `hx10bios.ic2` (good dump)"
+      ],
+      "regions": [
+        {
+          "name": "the international character set (CGTABL 1BBFh: 256 characters of 8 bytes), the part the patch copies",
+          "offset": "0x001BBF",
+          "size": 2048,
+          "sha256": "e5fe24e2acf5411b22994dff252b4fceb62cdfcd32fea2d70be501eb85784e3a",
+          "catalogued": "the MSX standard's international character set, as Toshiba's European HX-10 has it"
         }
       ]
     }

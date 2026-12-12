@@ -15,3 +15,6 @@ target/
 !/next/hp41cv/ROMs/manifest.json
 !/next/hp41cv/ROMs/*.REQUIRED.md
 !/next/hp41cv/ROMs/README.md
+
+# a translation's output: the patched ROM images, made from the user's own ROMs (never committed)
+/msx/turbor-english-translation/out/

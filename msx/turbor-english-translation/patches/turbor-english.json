@@ -1,0 +1,58 @@
+{
+ "format": "rompatch/1",
+ "title": "English translation of the MSX turbo R firmware, Phase A (charset, date format, international font)",
+ "by": "CalcSim, 12 Dec 2026",
+ "bases": [
+  {
+   "name": "firmware",
+   "size": 4194304,
+   "sha256": "9356be1f78e33383a7f9f8e788293f3fbe788d2ee228d00eaad8825b9e005691",
+   "description": "Panasonic FS-A1ST firmware, 4 MiB (pack msx.rom.fsa1st, a1stfirm.rom)"
+  },
+  {
+   "name": "firmware",
+   "size": 4194304,
+   "sha256": "7eeacb763c39de7185b1ab8bbf9c625f1c5717444e20ea03d3ee2172dfeefe9f",
+   "description": "Panasonic FS-A1GT firmware, 4 MiB (pack msx.rom.fsa1gt, a1gtfirm.rom)"
+  },
+  {
+   "name": "intl",
+   "size": 32768,
+   "sha256": "bbc474afbf3a0a9f8f3ed7ed59a86fa526c3a21487ffa211636c4082a9e61bd5",
+   "description": "Toshiba HX-10 main ROM, 32 KiB (pack msx.rom.hx10, hx10bios.ic2): the international character set"
+  }
+ ],
+ "target": "firmware",
+ "steps": [
+  {
+   "op": "set",
+   "offset": 327723,
+   "old": [
+    0
+   ],
+   "new": [
+    17
+   ],
+   "note": "ID byte 002BH: international character set, M-D-Y dates, 60 Hz"
+  },
+  {
+   "op": "copy",
+   "offset": 334783,
+   "from": "intl",
+   "fromOffset": 7103,
+   "length": 2048,
+   "note": "the font, 2 KiB",
+   "was": "3a0ac3ec75d57674c4ab89ab1c137fa28b05dda4182db6a0d85293dfbad95000"
+  }
+ ],
+ "results": [
+  {
+   "base": "9356be1f78e33383a7f9f8e788293f3fbe788d2ee228d00eaad8825b9e005691",
+   "result": "af8b76e95aabd2687bba68c31985f13431f5766e45e1e8f3ac9dbc6f460d19c9"
+  },
+  {
+   "base": "7eeacb763c39de7185b1ab8bbf9c625f1c5717444e20ea03d3ee2172dfeefe9f",
+   "result": "49e49f648fb943569e1cf6de1d4c96939b1f3874e6a8d853f93773af85a3114d"
+  }
+ ]
+}
