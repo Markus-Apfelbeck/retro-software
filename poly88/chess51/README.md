@@ -112,6 +112,8 @@ records with both checksums holding.
   4, 4 of 4 and 2 of 4; the other two were drawn by repetition.
 - The showdown on two Poly-88s, CHESS8080-2026 white at 45 s: 1-0 after 22.Qxc8# (`showdown/showdown.pgn`, the
   think times in `showdown/showdown-timing.csv`; the video `media/SHOWDOWN.mp4`).
+- The match against CHESS 5100 PALM on an IBM 5100, CHESS8080-2026 at 45 s: 6-4 over ten games, three wins, one
+  loss, six draws (`../../ibm5100/docs/media/chess5100-match.pgn`; see `../../ibm5100/README.md`).
 
 ## Licence
 

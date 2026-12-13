@@ -44,6 +44,24 @@ emulator wrote and the one built here have the same 121 records, with the same C
 - `docs/HISTORY.md`: a search for historical chess programs for the 5100, 5110 and 5120. None is documented.
 - `docs/PALM-FEASIBILITY.md`: how a stock 5100 loads and runs machine code, by IBM's documented service functions
   (DCP1 Alter, Branch, storage dump to tape and back), verified on the emulator.
+- `docs/media/`: the match against the Poly-88 (see below): the twelve games in PGN and the video of game 10.
+
+## The match against the Poly-88
+
+CHESS 5100 PALM (16 KiB, depth 4) played ten games against CHESS8080-2026 on a 16K Poly-88 (mode N, 45 seconds a
+move; `../poly88/chess51/`), both machines emulated, each move typed from one machine into the other: two games from
+the start position and four openings with both colours (Ruy Lopez, Sicilian open, Queen's Gambit Declined, King's
+Indian). The Poly-88 won 6-4: three wins, one loss, six draws, every draw by threefold repetition and every decisive
+game by checkmate. Two further games with CHESS 5100 PALM at depth 5, from the start position, were both drawn by
+repetition after about ten hours of the 5100's thinking each.
+
+- `docs/media/chess5100-match.pgn`: all twelve games, rounds 11 and 12 at depth 5. Each move carries its think time
+  as a comment, measured on the moving machine's own clock from RETURN or EXECUTE to the reply on its screen. Rounds
+  3 to 10 start from the opening position given in their `FEN` tag.
+- `docs/media/chess5100-battle.mp4` (1280 x 720, 66 seconds, H.264): game 10, the 5100's win as White in the King's
+  Indian, time-lapsed. Both machines' own screens, each with its think clock in machine time; a red marker gives the
+  speed-up, and the first and last moves run at real speed. `docs/media/chess5100-battle-poster.png` is a still
+  from its end, after 39.R1d3#.
 
 ## The tape image
 
