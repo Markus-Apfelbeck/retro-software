@@ -2,7 +2,7 @@ CHESS2200, CHESS2200-2026: notice on the parts of this folder and their terms
 
 1. The programs
 
-   src/ (both editions), build/ (their images)
+   src/ (both editions), build/ (their images), history/ (an earlier revision's images)
 
    MicroChess, Copyright 1976 Peter Jennings benlo.com. CHESS2200 is a translation of CHESS8080
    (poly88/chess51/chess8080) to the Datapoint 2200 Version II; CHESS2200-2026 is a translation of
