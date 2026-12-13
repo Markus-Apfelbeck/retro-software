@@ -175,6 +175,9 @@ STBODY: ld      a,(STPGN)
         ld      b,S_ST_PLAY
         or      a
         jr      z,.r1
+        ld      b,a                     ; the length limit says why (calcsim #4068): the
+        cp      S_DRLIM                 ; status line soon shows the score file instead
+        jr      z,.r1
         ld      b,S_DRAW
         cp      S_MATE
         jr      nz,.r1

@@ -364,8 +364,14 @@ PGNFL:  ld      hl,(PGNP)               ; the PGN text is written in buffer-size
         ret
 
 ; PGNCH: one character A to the file
-;   Clobbers: all registers (outside code is called).
+;   Keeps: HL and BC. The buffer's write goes through BDOS, which changes BC, and
+;   PGNTOK still needs B, the token's length, after the space in front of it.
+;   Until 2026.3 B was lost whenever the 512-byte buffer filled on that space,
+;   and the line after it ran past 79 characters (FS-A1ST, the score file of the
+;   400-ply test game: 82; calcsim #4070).
+;   Clobbers: the other registers when the buffer is written (outside code is called).
 PGNCH:  push    hl
+        push    bc
         ld      hl,(PGNP)
         ld      (hl),a
         inc     hl
@@ -375,6 +381,7 @@ PGNCH:  push    hl
         ld      a,h
         sbc     a,HIGH (PGNBUF + PGNBSZ)
         call    nc,PGNFL
+        pop     bc
         pop     hl
         ret
 ; PGNSTR: the string at HL (00h-terminated); PGNNL: CR LF
@@ -474,7 +481,8 @@ PGNTEXT:
         call    PGNTOK
         pop     hl
 .san:   push    hl
-        call    SANPTR                  ; HL = the ply's SAN (figurines 80h-85h)
+        call    SANPTR                  ; HL = the ply's SAN (figurines 80h-85h;
+                                        ; interrupts stay off between the disk calls)
         ld      de,STRB
         ld      b,0
 .c:     ld      a,(hl)
@@ -512,7 +520,7 @@ PGNPC:  DB      "KQRBNP"
 ; when one was entered and the computer plays the other side, else "Player";
 ; then "]"
 ;   Clobbers: all registers (outside code is called).
-PGNWHO: ld      hl,NAMEF                ; "CalcSim Chess MSX - 2026.2 Xaver 1" (panel.asm)
+PGNWHO: ld      hl,NAMEF                ; "CalcSim Chess MSX - 2026.3 Xaver 1" (panel.asm)
         jr      z,.n
         ld      hl,PGNPL
         ld      a,(COMPS)

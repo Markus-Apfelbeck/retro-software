@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh - builds CalcSim Chess MSX 2026.2 from this folder in its three editions and checks the images.
+# build.sh - builds CalcSim Chess MSX 2026.3 from this folder in its three editions and checks the images.
 #
 # Steps: (1) the engine, engine/src/core.asm -> engine/build/core.bin (CHESSENG.BIN);
 # (2) the K+P v K bitbase by retrograde analysis, engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin;
@@ -9,9 +9,9 @@
 #       -DCART, the cartridge  -> program/build/cart/ (the same files and BANK0.BIN, the cartridge's code)
 #       -DBINARC, CHESS.BIN    -> program/build/bin/
 # (5) the media:
-#       build/calcsim-chess-msx-2026.2.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
-#       build/calcsim-chess-msx-2026.2.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
-#       build/calcsim-chess-msx-2026.2/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries its
+#       build/calcsim-chess-msx-2026.3.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
+#       build/calcsim-chess-msx-2026.3.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
+#       build/calcsim-chess-msx-2026.3/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries its
 #                                                 own name because the program re-opens itself as CHESS.BIN to read
 #                                                 its data; a release folder keeps the versions apart (12 Dec 2026,
 #                                                 renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download can
@@ -24,9 +24,9 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
-: "${SOURCE_DATE_EPOCH:=1797033600}"            # 12 December 2026, 00:00 UTC: the release date of 2026.1 and 2026.2
-export SOURCE_DATE_EPOCH
-rel=calcsim-chess-msx-2026.2
+: "${SOURCE_DATE_EPOCH:=1797120000}"            # 13 December 2026, 00:00 UTC: the release date of 2026.3
+export SOURCE_DATE_EPOCH                        # (2026.1 and 2026.2: 1797033600, 12 December, at their tags)
+rel=calcsim-chess-msx-2026.3
 mkdir -p engine/build program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log

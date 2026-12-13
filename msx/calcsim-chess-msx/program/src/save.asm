@@ -11,11 +11,20 @@
 ;      the program's variables)
 ;   18 FLIP
 ;   19 the player's name (15 bytes, 00h-terminated)
-; Loading reads the file whole into DKBUF and checks it before it touches the
-; game: the header's values, the length, and every move, which must be the
-; engine's own legal-move entry in the position before it (ENG_FIND, all three
-; bytes). Only then is the record copied and replayed. On any failure the
+; Saving builds the header in front of the record (GMHDR) and writes both in
+; one piece. Loading reads the file whole into SVBUF and checks it before it
+; touches the game: the header's values, the length, and every move, which must
+; be the engine's own legal-move entry in the position before it (ENG_FIND, all
+; three bytes). Only then is the record copied and replayed. On any failure the
 ; current game is replayed back into the engine and goes on unchanged.
+;
+; The longest game grew from 300 to 400 plies in 2026.3 (calcsim #4068); the
+; format did not change, so the version stays 1. Each program checks GTOP
+; against its own record: 2026.3 loads every 2026.1 and 2026.2 file, and the
+; older programs load every 2026.3 file of up to 300 plies and refuse a longer
+; one as "Bad save file" (GTOP > 300, and the file is longer than their
+; buffer), without touching the game. A new version number would have locked
+; the older programs out of the short files too.
 ;
 ; The score file (CHESS64 LEO II's rules for it: one file per game, no append,
 ; every error leaves the game usable): at the game's end SCSAVE writes
@@ -24,7 +33,7 @@
 ; Once per game (SCDONE).
 ;==============================================================================
 
-SVHL    EQU 34                  ; the header's length
+; SVHL (the header's length), GMHDR, SVBUF: defs.asm
         ASSERT  CLKB + 2 - GPLY = 13, "GAME.SAV: GPLY .. CLKB must stay one block"
 
 SVNAM:  DB      "GAME    SAV"
@@ -43,8 +52,8 @@ MUL3:   ld      d,h
 ; GMSAVE: the game to GAME.SAV. Out: A = DK_*
 ;   Clobbers: all registers (outside code is called).
 ;------------------------------------------------------------------------------
-GMSAVE: ld      hl,SVMAG                ; the header is built in DKBUF (the text line buffer):
-        ld      de,DKBUF                ; nothing is drawn while a file is built and written
+GMSAVE: ld      hl,SVMAG                ; the header is built in GMHDR, right in front of the
+        ld      de,GMHDR                ; record (defs.asm): the file is written in one piece
         ld      bc,5
         ldir
         ld      hl,GPLY                 ; GPLY .. CLKB, 13 bytes in the order of the variables
@@ -56,30 +65,19 @@ GMSAVE: ld      hl,SVMAG                ; the header is built in DKBUF (the text
         ld      hl,PNAME
         ld      bc,15
         ldir
-        ld      hl,(GTOP)
-        call    MUL3                    ; the record with the redo part: 3 x GTOP bytes
-        push    hl
-        ld      b,h
-        ld      c,l
-        ld      de,DKBUF + SVHL
-        ld      hl,GMREC
-        ld      a,b
-        or      c
-        jr      z,.c                    ; an empty record: LDIR with BC = 0 would copy 64 KB
-        ldir
-.c:     pop     hl
-        push    hl
+        ASSERT  GMREC = GMHDR + SVHL
+        ld      hl,(GTOP)               ; the file: the header and the record with its redo part
+        call    MUL3                    ; behind it, SVHL + 3 x GTOP bytes
         ld      bc,SVHL
         add     hl,bc
+        push    hl
         ld      b,h
         ld      c,l
         ld      hl,SVNAM
-        ld      de,DKBUF
+        ld      de,GMHDR
         call    DKCREAT                 ; DKCREAT checks the room first (disk.asm)
-        pop     bc
+        pop     hl
         jp      nz,DKEND
-        ld      hl,SVHL
-        add     hl,bc
         call    DKWRITE
         jp      DKFIN
 
@@ -101,11 +99,9 @@ GMLOAD: ld      hl,SVNAM
         jp      z,DKEND
 .phys:  call    DKKINDA                 ; the physical error's kind
         jp      DKEND
-.op:    ld      de,DKBUF
+.op:    ld      de,SVBUF
         call    DKRND
-        ld      hl,DKBSZ                ; at most the buffer: a longer file is no saved game
-                                        ; (the text line buffer: nothing is drawn until the
-                                        ; record is copied or the current game replayed)
+        ld      hl,SVBSZ                ; at most the buffer: a longer file is no saved game
         ld      de,FCB
         ld      c,27h                   ; random block read
         call    DSKCALL
@@ -119,7 +115,7 @@ GMLOAD: ld      hl,SVNAM
         call    DSKCALL
         call    DSKDONE
         ; the header
-        ld      hl,DKBUF
+        ld      hl,SVBUF
         ld      de,SVMAG
         ld      b,5
 .m:     ld      a,(de)                  ; the magic and the version: "CMSX", 1
@@ -128,17 +124,17 @@ GMLOAD: ld      hl,SVNAM
         inc     hl
         inc     de
         djnz    .m
-        ld      hl,(DKBUF+7)            ; GTOP <= MAXGP
+        ld      hl,(SVBUF+7)            ; GTOP <= MAXGP
         ld      de,MAXGP + 1
         or      a
         sbc     hl,de
         jp      nc,.bad
-        ld      hl,(DKBUF+7)            ; GPLY <= GTOP
-        ld      de,(DKBUF+5)
+        ld      hl,(SVBUF+7)            ; GPLY <= GTOP
+        ld      de,(SVBUF+5)
         or      a
         sbc     hl,de
         jp      c,.bad
-        ld      hl,(DKBUF+7)            ; the length: header + 3 x GTOP
+        ld      hl,(SVBUF+7)            ; the length: header + 3 x GTOP
         call    MUL3
         ld      de,SVHL
         add     hl,de
@@ -146,29 +142,29 @@ GMLOAD: ld      hl,SVNAM
         or      a
         sbc     hl,de
         jp      nz,.bad
-        ld      a,(DKBUF+9)             ; every header value is range-checked: a damaged or
+        ld      a,(SVBUF+9)             ; every header value is range-checked: a damaged or
         or      a                       ; foreign file must never reach the game's variables
         jr      z,.cm
         cp      8
         jr      z,.cm
         inc     a
         jp      nz,.bad
-.cm:    ld      a,(DKBUF+12)            ; LEVEL 1-6
+.cm:    ld      a,(SVBUF+12)            ; LEVEL 1-6
         dec     a
         cp      6
         jp      nc,.bad
-        ld      a,(DKBUF+13)            ; SOUND, FLIP: 0 or 1
+        ld      a,(SVBUF+13)            ; SOUND, FLIP: 0 or 1
         ld      b,a
-        ld      a,(DKBUF+18)
+        ld      a,(SVBUF+18)
         or      b
         cp      2
         jp      nc,.bad
         xor     a                       ; the name ends in the field
-        ld      (DKBUF + SVHL - 1),a
+        ld      (SVBUF + SVHL - 1),a
         ; the moves: each the engine's own entry in its position
         call    ENG_NEW                 ; every move is checked by the engine in the position it
-        ld      hl,DKBUF + SVHL         ; is played from: a file cannot inject an illegal move
-        ld      bc,(DKBUF+7)
+        ld      hl,SVBUF + SVHL         ; is played from: a file cannot inject an illegal move
+        ld      bc,(SVBUF+7)
 .v:     ld      a,b
         or      c
         jr      z,.good
@@ -205,7 +201,7 @@ GMLOAD: ld      hl,SVNAM
         call    REPLAY                  ; nothing had been tried
 .bad:   ld      a,DK_BAD
         ret
-.good:  ld      hl,DKBUF+5
+.good:  ld      hl,SVBUF+5
         ld      de,GPLY
         ld      bc,13
         ldir
@@ -219,7 +215,7 @@ GMLOAD: ld      hl,SVNAM
         call    MUL3
         ld      b,h
         ld      c,l
-        ld      hl,DKBUF + SVHL
+        ld      hl,SVBUF + SVHL
         ld      de,GMREC
         ld      a,b
         or      c

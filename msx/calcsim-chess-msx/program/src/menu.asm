@@ -27,7 +27,9 @@
 ;   +5 DW the handler, +7 DW the key text shown at the right (0: none).
 ;==============================================================================
 
-MN_SAVEY EQU 320                ; the save-under: VRAM page 1, y 320-511
+MN_SAVEY EQU 320                ; the save-under: VRAM page 1, from y 320
+MNMAXI  EQU 6                   ; the most items in one menu (Game, Level): at most 6 x 16 + 3 lines saved
+        ASSERT  MN_SAVEY + MNMAXI * 16 + 3 <= SANV / 256, "the menus' save-under reaches the SAN table (defs.asm)"
 MNISZ   EQU 9
 
 MF_TR   EQU 01h                 ; only on a turbo R (grey elsewhere)
@@ -820,6 +822,7 @@ MH_NAME:
 ; The menus, in the order of the menu bar's titles. Each: the item count, then per item DB string id,
 ; flags (bit 0: turbo R only, bit 2: a flag item), value; DW the variable that marks it, the handler, the key text.
 ;------------------------------------------------------------------------------
+; (no menu holds more than MNMAXI items: the save-under's height, below the SAN table in VRAM)
 MENUS:  DW      MN_GAME, MN_LEVEL, MN_SIDE, MN_MOVE, MN_VIEW, MN_LANG, MN_SOUND, MN_HELP
 
 MN_GAME:

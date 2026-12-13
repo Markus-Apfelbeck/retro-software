@@ -58,6 +58,7 @@ KANA = {
     'S_WWINS': 'ｼﾛﾉ ｶﾁ',
     'S_BWINS': 'ｸﾛﾉ ｶﾁ',
     'S_DRAW': 'ﾋｷﾜｹ',
+    'S_DRLIM': '200ﾃﾃﾞ ﾋｷﾜｹ',
     'S_ILLEGAL': 'ｻｾﾏｾﾝ',
     'S_HINTRET': 'ﾋﾝﾄ: RETURNﾃﾞ ｻｽ',
     'S_PROMO': 'ﾅﾙ ｺﾏ: Q R B N',

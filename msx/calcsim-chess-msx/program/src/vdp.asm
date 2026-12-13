@@ -266,39 +266,36 @@ SPRPUT: ld      hl,0FA00h
         out     (VDPD),a
         ret
 
-; VWADDR: VRAM write address HL (page 0, below 10000h)
+; VWADDR: VRAM write address HL (page 0, below 10000h); VRADDR: the same to read
 ;   Clobbers: AF, C.
-VWADDR: di
-        ld      a,h                     ; the 17-bit VRAM address: A16-A14 into R#14, then the
-        rlca
-        rlca
-        and     3
-        ld      c,14
-        call    VREG
-        ld      a,l                     ; low 14 bits through port 99h, bit 6 set for writing
-        out     (VDPC),a
-        ld      a,h
+; The two share one body since 2026.3 (calcsim #4068): the SAN table moved to
+; VRAM, and game.asm's SANADR needed the same R#14 step, so VA14A is entered from
+; there too. The bytes this saved paid for the length-limit code.
+VWADDR: call    VA14
+        ld      a,h                     ; the high byte's top bits: 01 for writing
         and     3Fh
         or      40h
-        out     (VDPC),a
+        jr      VAHI
+VRADDR: call    VA14
+        ld      a,h                     ; 00 for reading
+        and     3Fh
+VAHI:   out     (VDPC),a
         ei
         ret
-
-; VRADDR: VRAM read address HL (page 0, below 10000h)
+; VA14: R#14 = A16-A14 of HL (page 0: A16 = 0); VA14A: R#14 = A. Then the
+; address's low byte through port 99h; the interrupts stay off until the
+; caller has sent its high byte (an interrupt between the two would take the
+; VDP's address latch).
 ;   Clobbers: AF, C.
-VRADDR: di
-        ld      a,h
+VA14:   ld      a,h                     ; the 17-bit VRAM address: A16-A14 into R#14
         rlca
         rlca
         and     3
+VA14A:  di
         ld      c,14
         call    VREG
-        ld      a,l
+        ld      a,l                     ; low 8 bits
         out     (VDPC),a
-        ld      a,h
-        and     3Fh                     ; bit 6 clear: a read address
-        out     (VDPC),a
-        ei
         ret
 
 ; STRLOAD: CHESSSTR.BIN (the language tables, assembled for VRAM address

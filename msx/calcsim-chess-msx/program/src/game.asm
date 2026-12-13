@@ -458,12 +458,21 @@ TRYMV:  ld      a,b
 ;------------------------------------------------------------------------------
 ; DOMOVE: play legal-list entry HL as the next game move: SAN, record, engine,
 ; state. DOQUIET does the same during a replay (no sound, redo kept).
+; With the record full (GPLY = MAXGP) no move is played: the game is declared
+; drawn again instead. Every path to a move stops at OVER, which the last ply
+; set (.lim below); this guard keeps the records whole even when OVER was
+; cleared from outside (the Lichess client clears it to play on after a draw
+; the program declared) and keeps the computer from searching for ever.
 ;------------------------------------------------------------------------------
 DOMOVE: ld      a,1
         jr      DOM0
 DOQUIET:
         xor     a
 DOM0:   ld      (DOLOUD),a
+        push    hl
+        call    GPFULL                  ; the record full: no move, the draw again (.lim)
+        pop     hl
+        jr      nc,.lim
         push    hl
         call    SANPRE                  ; SAN must be written before the move: disambiguation and
         pop     hl                      ; the capture test need the position it is played from
@@ -479,10 +488,7 @@ DOM0:   ld      (DOLOUD),a
         dec     hl
         push    hl
         ld      hl,(GPLY)               ; GMREC[GPLY] = the move, 3 bytes: the record is the game,
-        ld      d,h
-        ld      e,l
-        add     hl,hl                   ; HL = 3 x GPLY
-        add     hl,de
+        call    MUL3                    ; HL = 3 x GPLY
         ld      de,GMREC
         add     hl,de
         ex      de,hl
@@ -493,7 +499,7 @@ DOM0:   ld      (DOLOUD),a
         call    ENG_PLAY                ; the engine plays it (game move: record, keys, clock)
         call    ENG_STATE               ; check, mate, stalemate, fifty moves, repetition, material
         ld      (DSTATE),a
-        call    SANPOST                 ; + or #
+        call    SANPOST                 ; + or #, and the SAN to VRAM
         ld      hl,(GPLY)
         inc     hl
         ld      (GPLY),hl
@@ -524,7 +530,11 @@ DOM0:   ld      (DOLOUD),a
         bit     2,b                     ; bit 2: fifty moves; bit 3: threefold or no mating material
         jr      nz,.dr
         bit     3,b
-        jr      z,.g2
+        jr      nz,.dr
+        call    GPFULL                  ; (A = 0 kept) the record full: drawn at the limit
+        jr      c,.g2                   ; (mate, stalemate and the rules' draws come first)
+.lim:   ld      a,S_DRLIM
+        jr      .g2
 .dr:    ld      a,S_DRAW
 .g2:    ld      (OVER),a                ; OVER = the result string, 0 while the game goes on
         call    SETSTAT
@@ -551,6 +561,15 @@ DOM0:   ld      (DOLOUD),a
 DOLOUD: DB      0
 DMV:    DS      3
 DSTATE: DB      0
+
+; GPFULL: NC when the game record is full (GPLY >= MAXGP, the engine's own MAXNP
+; plies: defs.asm), C while there is room for another ply
+;   Clobbers: F, DE, HL.
+GPFULL: ld      hl,(GPLY)
+        ld      de,MAXGP
+        or      a
+        sbc     hl,de
+        ret
 
 ; SETCHK: CHKSQ = the square of the king in check, or 0FFh
 ;   Clobbers: AF, HL.
@@ -637,10 +656,8 @@ COMPMV: ld      a,S_THINKING
         call    GLIDE
         pop     hl
         call    DOMOVE
-        ld      hl,(GPLY)               ; the move's SAN for the status line
-        dec     hl
-        call    SANPTR
-        ld      de,THMV
+        ld      hl,SANRB                ; the move's SAN for the status line (DOMOVE
+        ld      de,THMV                 ; leaves it there)
         call    STRCPY
         xor     a
         ld      (de),a
@@ -824,10 +841,7 @@ REPLAY: ld      (RPN),hl
         sbc     hl,de
         jr      nc,.x
         add     hl,de
-        ld      d,h
-        ld      e,l
-        add     hl,hl                   ; GMREC + 3 x ply
-        add     hl,de
+        call    MUL3                    ; GMREC + 3 x ply
         ld      de,GMREC
         add     hl,de
         ld      b,(hl)
@@ -854,19 +868,42 @@ FULLUPD:
         jp      DRAWCLKS
 
 ;------------------------------------------------------------------------------
-; SAN (figurine algebraic) into SANBUF, 8 bytes per ply
+; SAN (figurine algebraic), 8 bytes per ply in VRAM at SANV (defs.asm: why VRAM)
 ;------------------------------------------------------------------------------
-; SANPTR: HL = SANBUF + 8 x HL
-;   Clobbers: F, DE, HL.
-SANPTR: add     hl,hl                   ; 8 bytes a ply: the longest SAN, 'Qa1xb2+' with the
-        add     hl,hl                   ; figurine as one byte, fits with its 00h
+; SANPTR: HL = SANRB, a copy of the SAN of ply HL read from VRAM
+;   Clobbers: AF, BC, HL; leaves the interrupts OFF. PGNTEXT reads the SAN
+;   between two disk calls, where the ROMs are in pages 0 and 1 and must stay
+;   unwatched (DSKCALL); every other reader switches them on again itself.
+SANPTR: xor     a
+        call    SANADR
+        push    hl
+.r:     in      a,(VDPD)
+        ld      (hl),a
+        inc     hl
+        djnz    .r
+        pop     hl
+        ret
+; SANADR: interrupts off, the VDP's VRAM pointer at the SAN of ply HL, to read
+; (A = 0) or to write (A = 40h); out HL = SANRB, B = 8.
+;   Clobbers: AF, C, HL.
+; 8 bytes a ply: the longest SAN, 'Qa1xb2+' with the figurine as one byte, fits
+; with its 00h. 400 plies take 3,200 bytes, under the 4000h that R#14 covers, so
+; SANVB serves every ply and only the low 14 bits change.
+SANADR: add     hl,hl
         add     hl,hl
-        ld      de,SANBUF
-        add     hl,de
+        add     hl,hl
+        push    af
+        ld      a,SANVB
+        call    VA14A
+        pop     af
+        or      h
+        out     (VDPC),a
+        ld      hl,SANRB
+        ld      b,8
         ret
 
 ; SANPRE: the SAN of legal-list entry HL (the list is the current one), without
-; its check sign, at SANBUF[GPLY]
+; its check sign, into SANRB (SANPOST completes it and stores it as ply GPLY's)
 ;   Clobbers: all registers (outside code is called).
 SANPRE: ld      a,(hl)
         ld      (SF),a                  ; from, to, flag of the entry, before the engine plays it
@@ -889,9 +926,7 @@ SANPRE: ld      a,(hl)
         and     80h                     ; en passant counts as a capture
         jr      z,.c0
         ld      (SCAP),a
-.c0:    ld      hl,(GPLY)
-        call    SANPTR
-        ex      de,hl                   ; DE = output
+.c0:    ld      de,SANRB                ; DE = output
         ld      a,(SG)
         bit     6,a                     ; flag bit 6: castling; the king's file tells which side
         jr      z,.nc
@@ -1046,12 +1081,12 @@ SANAMB: call    ENG_LEGAL               ; the current legal list: the position b
         ld      a,3
         ret
 
-; SANPOST: + or # after the SAN just written (DSTATE)
-;   Clobbers: AF, C, HL.
+; SANPOST: + or # after the SAN just written (DSTATE), then SANPUT
+;   Clobbers: AF, BC, HL.
 SANPOST:
         ld      a,(DSTATE)
         rra                             ; bit 0: check ...
-        ret     nc
+        jr      nc,SANPUT
         ld      c,'+'
         rra                             ; ... bit 1 too: no legal move, mate
         jr      nc,.p
@@ -1060,6 +1095,16 @@ SANPOST:
         ld      (hl),c
         inc     hl
         ld      (hl),0
+; SANPUT: SANRB to VRAM as the SAN of ply GPLY (SANRB kept); interrupts on
+;   Clobbers: AF, BC, HL.
+SANPUT: ld      hl,(GPLY)
+        ld      a,40h
+        call    SANADR
+.w:     ld      a,(hl)
+        out     (VDPD),a
+        inc     hl
+        djnz    .w
+        ei
         ret
 
 ; ISPROM: Z if the move B -> C (0x88) is a pawn reaching the last rank
