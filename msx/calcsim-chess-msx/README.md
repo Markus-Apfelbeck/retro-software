@@ -1,14 +1,15 @@
-# CalcSim Chess MSX – 2026.2
+# CalcSim Chess MSX – 2026.3
 
 A chess program for the MSX2, the MSX2+ and the MSX turbo R, written in Z80 assembly in December 2026. One program
 serves every machine, on a 720 KB disk, on a ROM cartridge or as a single file to BLOAD. On a turbo R the same
 engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on the Z80 at 3.58 MHz, and F10
-switches between them during a game. This folder holds the source of release **2026.2** of 12 December 2026.
+switches between them during a game. This folder holds the source of release **2026.3** of 13 December 2026.
 
-The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CHESS64-2026. Release
-2026.2 carries **Xaver 1**, named so on the title screen, the help page and in the PGN tags: CHESS64's "LEO IV+"
-search with LEO V's null-move pruning, 11 to 15 % faster per node than 2026.1 on both processors. (The 2026.1 disk
-named the same engine line "LEO IV+".) During development the program was called CHESSMSX-2026.
+The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CHESS64-2026.
+Releases 2026.2 and 2026.3 carry **Xaver 1**, the same engine bytes in both, named so on the title screen, the help
+page and in the PGN tags: CHESS64's "LEO IV+" search with LEO V's null-move pruning, 11 to 15 % faster per node
+than 2026.1 on both processors. (The 2026.1 disk named the same engine line "LEO IV+".) During development the
+program was called CHESSMSX-2026.
 
 **MSX1 is not supported.** The program needs an MSX2's video chip (the V9938's 512 x 212 mode) and its memory
 mapper; on an MSX1 the cartridge does nothing and BASIC starts as without it.
@@ -53,6 +54,18 @@ needs 11.5 % fewer T-states per node and the R800 14.8 % fewer cycles. In self-p
 threefold test compared 16-bit position keys, which collide, and now compares the search's 32-bit keys (issue
 #4042, found in a match game against Colossus 4).
 
+**2026.3, the long game.** On 13 December a game between two bots on Lichess, both of them programs, reached its
+310th half-move (ply). 2026.1 and 2026.2 kept the game's move list and its readable text side by side in one block
+of memory sized for 300 plies, and nothing stopped a game at the end of it: the text of ply 300 onwards overwrote
+the start of the record, the record ran into the program's copy of the board, and the move typed as f6d7 read back
+as f6a1. 2026.3 keeps 400 plies, exactly as many as the engine keeps in its own record (the program now takes the
+number from the engine's symbols, so the two cannot disagree), and ends the game drawn at the 400th ply with the
+reason on the screen: "Draw: 200 moves". Mate, stalemate and the rules' draws still come first, and no move is
+accepted past the end. To make room, the readable text of every ply moved from main memory into the video chip's
+memory, eight bytes a ply; the record the engine replays stays in main memory (issue #4068). The new long-game test
+found a second defect on the way: a PGN line could run to 82 characters when the write buffer filled exactly on
+the space before a move (issue #4070). The engine did not change.
+
 The source files carry that history where it happened: each file and each routine says what it does, which
 registers it takes and changes, what it costs on the Z80 and the R800 where that was measured, where it came from,
 and which dated measurement decided its form.
@@ -86,20 +99,20 @@ and which dated measurement decided its form.
 adds its transposition table, opening book and K+P v K bitbase; with 64 KB (the Panasonic FS-A1WSX, for one) it
 plays without them. MSX1 is not supported.
 
-- **In the museum:** the program is in the library of the public MSX exhibit (2026.2 with the museum's next
+- **In the museum:** the program is in the library of the public MSX exhibit (2026.3 with the museum's next
   release);
   <https://exhibit.nullo.de/exhibit/msx-rust?software=msx.software.calcsim-chess-msx-2026> opens the exhibit with it
   loaded (Philips NMS 8245, Toshiba HX-34, Panasonic FS-A1WSX, FS-A1ST, FS-A1GT); press Start.
-- **The disk** (`../images/calcsim-chess-msx-2026.2.dsk`, 720 KB): write it to a double-sided disk (or insert the
+- **The disk** (`../images/calcsim-chess-msx-2026.3.dsk`, 720 KB): write it to a double-sided disk (or insert the
   image), put it in drive A and switch on. Disk BASIC runs `AUTOEXEC.BAS`, which starts the program. The boot
   sector is deliberately not bootable, so that a turbo R starts its MSX-DOS 2 kernel rather than its DOS 1
   compatibility mode (issue #4043).
-- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.2.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
+- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.3.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
   (ASCII8)**. Choose that mapper by hand on a flash cartridge or in an emulator; a guess may pick another one. Put it
   in a cartridge slot and switch on: the program starts at BASIC's first "Ok", so it needs no disk drive. With a
   drive, saving games and the PGN export work as on the disk. A disk that starts something of its own (MSX-DOS, an
   `AUTOEXEC.BAS`) keeps its turn.
-- **The one-file edition** (`../images/calcsim-chess-msx-2026.2/CHESS.BIN`, 73 KB): copy it to any disk (or
+- **The one-file edition** (`../images/calcsim-chess-msx-2026.3/CHESS.BIN`, 73 KB): copy it to any disk (or
   hard disk or SD card under Disk BASIC) **as `CHESS.BIN`**, the name the program reads itself by, and type
   `BLOAD"CHESS.BIN",R` at BASIC's prompt. BLOAD loads the program; the program then reads its engine and data from
   the rest of the same file. It needs Disk BASIC's usual memory (HIMEM at DE67h or above, one or two drives).
@@ -108,6 +121,11 @@ plays without them. MSX1 is not supported.
   - Moves: cursor keys and SPACE, the mouse in port 1, or a joystick in port 2.
   - Keys: F1 the computer plays this side, F5 the level (1 to 60 s a move), `?` a hint, `-` and `+` take back and
     replay, F8 help, ESC the menu bar.
+  - A game ends at 200 moves (400 plies) at the latest, drawn. Take back and replay walk the whole game again from
+    its start (issue #4069): near the limit one step takes about a minute on the Z80 and about ten seconds on
+    the R800.
+  - Saved games (GAME.SAV) keep their format: 2026.3 loads those of 2026.1 and 2026.2, and the older releases load
+    a 2026.3 game of up to 300 plies and refuse a longer one with "Bad save file".
   - On a turbo R, F10 switches between the R800 and the Z80.
 
 | Medium | Starts with | Title after power-on (machine seconds) |
@@ -116,28 +134,32 @@ plays without them. MSX1 is not supported.
 | cartridge | BASIC's first "Ok" | NMS 8245 15 s, FS-A1ST 13 s, FS-A1GT 16 s |
 | CHESS.BIN | `BLOAD"CHESS.BIN",R` | NMS 8245 15 s after RETURN, FS-A1ST 14 s |
 
-Measured on the exhibit's machine cores (12 Dec 2026), 50 frames a second on the NMS 8245, 60 on the turbo R.
+Measured on the exhibit's machine cores (2026.2 on 12 Dec 2026, 2026.3 on 13 Dec, the same seconds), 50 frames a
+second on the NMS 8245, 60 on the turbo R.
 
 ## Against Colossus 4
 
 Results against Colossus Chess 4 (CDS 1986, the MSX edition), run as a black box on a Toshiba HX-10 (MSX1, Z80
-3.58 MHz) by the project's match harness: openings from a balanced set, each line with both colours, books off on
-both sides, Colossus in its average mode "15 s" (which it ran at 25-27 s a move). **These games were played by the
-2026.1 engine (LEO IV+)**; Xaver 1 differs from it by null-move pruning and speed, and scored even against it in
-20 self-play games at equal time.
+3.58 MHz) by the project's match harness: ten opening lines from a balanced set, each with both colours, books off
+on both sides, Colossus in its average mode "15 s" (which it ran at 25-27 s a move). **These games were played by
+the released 2026.2 program (Xaver 1, 12 Dec 2026)**; 2026.3 carries the same engine, byte for byte, so the rows
+stand for it.
 
 | Row | CalcSim Chess MSX | Games | Score | Elo, 95 % | Mean time a move, CalcSim / Colossus |
 |---|---|---|---|---|---|
-| Z80 | Philips NMS 8245, 15 s a move | 20 | 8.5 (+7 =3 -10) | -53 [-214, +88] | 15.8 s / 24.8 s |
-| Z80, time-matched | Philips NMS 8245, 25 s a move | 20 | 15.0 (+13 =4 -3) | +191 [+61, +407] | 25.2 s / 25.9 s |
-| Z80 (control) | Panasonic FS-A1ST in Z80 mode, 15 s a move | 19 | 9.5 (+9 =1 -9) | +0 [-163, +163] | 15.7 s / 25.2 s |
-| R800 | Panasonic FS-A1ST, R800, 15 s a move | 20 | 20.0 (+20) | at least +277 | 14.6 s / 27.2 s |
+| Z80 | Philips NMS 8245, 15 s a move | 20 | 12.0 (+11 =2 -7) | +70 [-73, +244] | 15.6 s / 25.4 s |
+| Z80, time-matched | Philips NMS 8245, 25 s a move | 20 | 15.5 (+15 =1 -4) | +215 [+69, +516] | 25.1 s / 26.9 s |
+| R800 | Panasonic FS-A1ST, R800, 15 s a move | 20 | 19.0 (+18 =2 -0) | +512 [+353, +inf] | 14.5 s / 27.6 s |
 
-On the Z80, at its own clock, the program is about Colossus's equal when both take the same time, and stronger;
-at the nominal setting Colossus thinks longer. The R800 searches 1.3 plies deeper in the same time and won every
-game. The R800's speed comes from the emulator's model of the turbo R's DRAM timing. Before any R800 game was
-counted, that model was checked against the published R800 timing (Grauw's Z80/R800 instruction table, column
-"R800 + wait", which draws on openMSX's measurements of the real machine): every instruction case tested matched,
+The intervals are trinomial over the 20 games; the pentanomial ones over the ten pairs agree within a few points.
+At the nominal setting Colossus thinks longer and the result is not yet separated from an even score; with equal
+time on the Z80, at the machine's own clock, the program is clearly ahead. The R800 searches 1.7 plies deeper in
+the same time (5.73 against 4.03, mean over all moves) and lost no game. The 2026.1 engine (LEO IV+) scored 8.5,
+15.0 and 20.0 in the same three rows; 20 games do not separate the two releases in any of them.
+
+The R800's speed comes from the emulator's model of the turbo R's DRAM timing. Before any R800 game was counted,
+that model was checked against the published R800 timing (Grauw's Z80/R800 instruction table, column "R800 +
+wait", which draws on openMSX's measurements of the real machine): every instruction case tested matched,
 including MULUB, MULUW and the page-break wait. DRAM refresh, which that table leaves out, is modelled from the real
 machine's measured cost. The row is a measurement in the emulator; real-hardware games are welcome.
 
@@ -156,18 +178,20 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 3. generates the program's font, pieces, layout and language tables (`program/tools/`) and assembles
    `program/src/main.asm` three times: the disk edition, the cartridge edition (`-DCART`, with the cartridge's own
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
-4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.2.dsk` (its file times
-   fixed by `SOURCE_DATE_EPOCH`, the release date), the cartridge `calcsim-chess-msx-2026.2.rom`
-   (`program/tools/mkrom.py`) and `calcsim-chess-msx-2026.2/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
+4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.3.dsk` (its file times
+   fixed by `SOURCE_DATE_EPOCH`, the release date: 1797120000, 13 December 2026, 00:00 UTC, the script's default),
+   the cartridge `calcsim-chess-msx-2026.3.rom` (`program/tools/mkrom.py`) and
+   `calcsim-chess-msx-2026.3/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
    bank layout and CHESS.BIN's member offsets are fixed by the assembly as symbols; the two tools place the files
    from them and refuse any length the program would not read;
 5. checks each image against `../images/SHA256SUMS`.
 
 The build has no dates or paths in it, so it is byte-reproducible: it gives the released images, sha256
-`2f42d88cd8a5dde65c97aea3acd88a113a842205abafc542d4a8f6953b72a566` (disk),
-`153b11ec654dc5c0a08c4e70f55aa4067a67f2beef144dbb1eb8e9196029fcf7` (cartridge) and
-`74c4656c14bcb22188f4bcd2226ef0573c0d6c03d489c6bb57749f4bed362c63` (CHESS.BIN). The 2026.1 disk stays in
-`../images/` beside them; its source is this folder's history at 2026.1.
+`f5c594f1f5fc9f85626c8f5cf4f343ca006e52a02eb33bdfae39ba9749c0f392` (disk),
+`4fd5827c6ebac4baf85459d1ba86a658f9e120a8549b87b3dcee71e4f03db7d1` (cartridge) and
+`a41dd7e66411f1ac3ca1cc927b5e0a55c05b070540cf0539a062242d8309befa` (CHESS.BIN). The images of 2026.1 and 2026.2
+stay in `../images/` beside them; their source is this folder's history at those releases (2026.2: build with
+`SOURCE_DATE_EPOCH=1797033600`).
 
 Comments in the source that name an "engine log X-nnn" refer to the engine's dated development log, where each
 step's measurements were first written down; the measurements that matter are repeated where the code is.

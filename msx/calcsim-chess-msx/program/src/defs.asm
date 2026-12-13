@@ -68,11 +68,30 @@ RG9SAV  EQU 0FFE8h      ; the BIOS's copy of VDP R#9 (bit 1: 50 Hz)
 GAMEBUF EQU 0C000h
 ENGBUF  EQU 0C000h      ; title time only: the engine file's chunks
 ENGCHK  EQU 1000h       ; chunk size
-SANBUF  EQU 0C000h      ; SAN of every ply, 8 bytes each (MAXGP plies)
-MAXGP   EQU 300
-GMREC   EQU SANBUF + 8 * MAXGP      ; the game's moves: from, to, flag per ply (redo kept above GPLY)
+; The game's two records (calcsim #4068). Every ply is kept twice: as the engine's move (3 bytes: from, to, flag;
+; take back, forward and GAME.SAV replay it) and as its SAN (at most 7 characters and 00h, for the move list and
+; the PGN). 2026.1 and 2026.2 kept both in C000h-CCE3h, 8 + 3 bytes for each of 300 plies, and nothing stopped a
+; game at ply 300. The Lichess game bFSg7QbR (13 Dec 2026, a bot against a bot) reached ply 310: the SAN of ply 300
+; onwards overwrote the first plies of the record, and the record of ply 309 ran into the board mirror at CD00h,
+; so the move typed as f6d7 read back as f6a1.
+; The limit is now the engine's own. Its record (GAME) holds E_MAXNP plies, 400, and ENG_PLAY refuses a move past
+; it; a longer record here would buy nothing without an engine change (its key planes, ZGK, bound it at 511).
+; 400 x 11 bytes do not fit page 3 (C000h-CCFFh, 3,328 bytes), so the SAN moved to VRAM (SANV, read and written
+; 8 bytes at a time: game.asm SANPTR, SANPUT) and the record stays in RAM, where REPLAY walks it once per take
+; back. At ply MAXGP the game ends drawn (S_DRLIM) and DOMOVE refuses any further move (game.asm GPFULL).
+MAXGP   EQU E_MAXNP     ; the longest game in plies: 400 (200 moves)
+        ASSERT MAXGP = 400, "S_DRLIM says 200 moves (tools/strings.py, strings_kana.py)"
+SVHL    EQU 34          ; GAME.SAV's header (save.asm)
+GMHDR   EQU 0C000h      ; GAME.SAV's header is built here, in front of the record: GMSAVE writes both in one piece
+GMREC   EQU GMHDR + SVHL    ; the game's moves: from, to, flag per ply (redo kept above GPLY)
 GMEND   EQU GMREC + 3 * MAXGP
-        ASSERT GMEND <= UBRD
+SVBUF   EQU GMEND       ; GMLOAD reads GAME.SAV here and checks it before the game's own record is touched;
+SVBSZ   EQU SVHL + 3 * MAXGP + 1    ; one byte more than the longest valid file, so that a longer one shows
+        ASSERT SVBUF + SVBSZ <= UBRD
+SANV    EQU 1C000h      ; VRAM page 1, y 448-460: the SAN of every ply, 8 bytes each (below it, y 320-418 at most,
+                        ; the menus' save-under; menu.asm asserts it)
+SANVB   EQU SANV >> 14  ; ... its R#14 (A16-A14), the same for every entry:
+        ASSERT (SANV & 3FFFh) = 0 && 8 * MAXGP <= 4000h, "the SAN table must lie in one 16 KB VRAM bank"
 ; the engine's position as ENG_BOARD gives it, mirrored in page 3 (engapi.asm EBSYNC): the drawing reads these,
 ; never the engine's RAM (the engine's interface is its jump table alone), and they stay readable while the
 ; disk calls hold the ROMs
@@ -92,7 +111,8 @@ SCNAMB  EQU MENUX + 18  ; SCSAVE: the score file's name (11)
 D32     EQU SCNAMB + 11 ; stats.asm: 32-bit work (3 x 4)
 M32     EQU D32 + 4
 T32     EQU M32 + 4
-SCR3END EQU T32 + 4
+SANRB   EQU T32 + 4     ; game.asm: one ply's SAN between VRAM and its reader or writer (8)
+SCR3END EQU SANRB + 8
         ASSERT EBBUF + 64 + UPOSLN <= SCR3
         ASSERT SCR3END <= 0D000h
         ASSERT (NIB2 & 1Fh) = 0

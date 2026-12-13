@@ -312,6 +312,7 @@ DRAWMVS:
         ld      hl,(DMM)
         add     hl,hl                   ; ply 2m: White's move of move m + 1
         call    SANPTR
+        ei                              ; (SANPTR leaves them off)
         call    TSTR
         ld      hl,(DMM)
         add     hl,hl
@@ -326,6 +327,7 @@ DRAWMVS:
         add     hl,hl
         inc     hl
         call    SANPTR
+        ei
         call    TSTR
 .show:  ld      a,(DMLINE)
         ld      l,a
@@ -419,8 +421,9 @@ SLV:    DB      "Lv ", 0
 SSEC:   DB      " s", 0
 S2P:    DB      "  2P", 0
 ; NAMEF: the help page's title line and the PGN tag of the computer's side (PGNSTR writes the en dash 94h as "-",
-; PGN being Latin-1). "Xaver 1" names the engine; the 2026.1 disk named the same engine line LEO IV+.
-NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.2 Xaver 1", 0
+; PGN being Latin-1). "Xaver 1" names the engine (engine/, the same bytes in 2026.2 and 2026.3): change it with the
+; engine. The 2026.1 disk named the same engine line LEO IV+.
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.3 Xaver 1", 0
 SMUTE:  DB      "  ", 93h, 0            ; a down arrow: sound off
 SZ80:   DB      "Z80  3.58 MHz", 0
 SR800:  DB      "R800  7.16 MHz", 0
@@ -457,6 +460,8 @@ DRAWSTAT:
         jr      z,.x
         cp      S_ILLEGAL
         jr      z,.x
+        cp      S_DRLIM                 ; the length-limit draw stands alone: its "200 moves"
+        jr      z,.x                    ; leaves no room for them (calcsim #4068)
         ld      a,(THDEP)               ; THDEP = 0: no depth to show (a book move, a new game)
         or      a
         jr      z,.x

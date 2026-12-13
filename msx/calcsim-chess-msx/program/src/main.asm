@@ -92,7 +92,7 @@
 
         DEVICE NOSLOT64K
 
-; The three editions of release 2026.2 (build.sh assembles this file once for each):
+; The three editions, since release 2026.2 (build.sh assembles this file once for each):
 ;   (default)  the disk: CHESSMSX.BIN and its files on a 720 KB disk, started by AUTOEXEC.BAS
 ;   -DCART     the ROM cartridge: an ASCII8 MegaROM (cart.asm), the files in its banks
 ;   -DBINARC   CHESS.BIN: one file for BLOAD"CHESS.BIN",R, the files packed after the program
@@ -234,7 +234,6 @@ PEND:
         ASSERT  E_CODEEND <= 4000h, "the engine program reaches page 1 (its RAM)"
         ASSERT  E_FILEEND <= 4000h, "the engine file reaches page 1 (its RAM)"
         ASSERT  DKBUF + DKBSZ <= TBEND, "the disk buffer is the text line buffer"
-        ASSERT  SVHL + 3 * MAXGP <= DKBSZ, "a saved game does not fit the disk buffer"
 
         SAVEBIN OUT_MSX, BHEAD, PEND - BHEAD
 

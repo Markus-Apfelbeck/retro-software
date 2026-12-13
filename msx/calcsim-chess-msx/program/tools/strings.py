@@ -25,7 +25,7 @@ LANGS = ('EN', 'DE', 'JA')
 
 # id, English, German, Japanese, context for the reviewer
 STRINGS = [
-    ('S_TITLE',   'CalcSim Chess MSX \u2013 2026.2', 'CalcSim Chess MSX \u2013 2026.2', 'CalcSim Chess MSX \u2013 2026.2', 'program name and release <year>.<release> (not translated; en dash)'),
+    ('S_TITLE',   'CalcSim Chess MSX \u2013 2026.3', 'CalcSim Chess MSX \u2013 2026.3', 'CalcSim Chess MSX \u2013 2026.3', 'program name and release <year>.<release> (not translated; en dash)'),
     ('S_EDITION', 'Xaver 1 for the MSX2 and the turbo R', 'Xaver 1 für MSX2 und turbo R', 'MSX2・turbo R版 Xaver 1', 'subtitle on the title screen'),
     ('S_L1', 'Maybe the second-best', 'Vielleicht das zweitbeste', 'たぶん、MSX2で', 'title screen, line 1 of the self-ironic motto'),
     ('S_L2', 'chess program for the MSX2.', 'Schachprogramm für den MSX2.', '二番目に良いチェスプログラム。', 'title screen, line 2 ("maybe the second-best chess program for the MSX2")'),
@@ -79,6 +79,7 @@ STRINGS = [
     ('S_WWINS', 'White wins', 'Weiß gewinnt', '白の勝ち', 'result'),
     ('S_BWINS', 'Black wins', 'Schwarz gewinnt', '黒の勝ち', 'result'),
     ('S_DRAW', 'Draw', 'Remis', '引き分け', 'result'),
+    ('S_DRLIM', 'Draw: 200 moves', 'Remis: 200 Züge', '200手で引分', 'status and result: the game ends drawn at 200 moves (400 half-moves), the longest game the program can record (calcsim #4068; 手 counted as in the 50手ルール, one move of each side; 引分 as on a scoreboard: 引き分け did not fit the status line, measured on the FS-A1GT)'),
     ('S_ILLEGAL', 'Not a legal move', 'Kein erlaubter Zug', '指せません', 'status after an illegal move attempt'),
     ('S_HINTRET', 'Hint: RETURN plays it', 'Tipp: RETURN spielt ihn', 'ヒント:RETURNで指す', 'status with a hint shown on the board'),
     ('S_PROMO', 'Promote: Q R B N', 'Figur: D T L S', '成る駒: Q R B N', 'status: choose the promotion piece by its letter (RETURN = queen)'),
