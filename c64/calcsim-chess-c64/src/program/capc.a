@@ -1,0 +1,84 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CAPCMP, run at $CBA0 (plain RAM, free: docs/DESIGN.md): chess64.a stores it after the cold input
+; routines; MAIN copies one page there with them
+; CAPCMP: GAMEMV with the record full (MAXNP plies; GMFULL -> H013E): the first CAPK plies leave the
+; record. Their end position becomes the start snapshot (with its trays); GAME, GKEYS, ZGK and SANBUF move down by
+; CAPK plies; MVOFS counts the full moves gone (the list's numbers, the clock levels). The kept MAXNP - CAPK plies
+; cover more than the 75-move rule's 150, so the repetition counts (REPCNT, the search's ZGK) see every position
+; they need. The position is rebuilt by replaying them, then the move (HLp) is played.
+CAPK	= 100
+CAPCMP	ldy #2
+-	lda (HLp),y
+	sta CAPMV,y
+	dey
+	bpl -
+	lda #CAPK
+	sta RPT
+	lda #0
+	sta RPT+1
+	jsr REPL0		; the new start
+	jsr SNAPSV
+	ldx #15
+-	lda LOST,x
+	sta LOST0,x
+	lda PROMO,x
+	sta PROMO0,x
+	dex
+	bpl -
+	ldx #0
+.cs	lda CAPT,x		; dst, src, length
+	sta P1
+	lda CAPT+1,x
+	sta P1+1
+	lda CAPT+2,x
+	sta P0
+	lda CAPT+3,x
+	sta P0+1
+	lda CAPT+4,x
+	sta T0
+	lda CAPT+5,x
+	sta T1
+	ldy #0
+-	lda (P0),y
+	sta (P1),y
+	iny
+	bne +
+	inc P0+1
+	inc P1+1
++	lda T0
+	bne +
+	dec T1
++	dec T0
+	lda T0
+	ora T1
+	bne -
+	txa
+	clc
+	adc #6
+	tax
+	cpx #CAPTE - CAPT
+	bne .cs
+	lda #<(MAXNP - CAPK)
+	sta RPT
+	sta GMAX
+	lda #>(MAXNP - CAPK)
+	sta RPT+1
+	sta GMAX+1
+	lda MVOFS
+	clc
+	adc #CAPK / 2
+	sta MVOFS
+	bcc +
+	inc MVOFS+1
++	jsr REPL0		; the position again
+	lda #<CAPMV
+	sta HLp
+	lda #>CAPMV
+	sta HLp+1
+	jmp GAMEMV
+CAPT	!word GAME, GAME + 3 * CAPK, 3 * (MAXNP - CAPK)
+	!word GKEYS, GKEYS + 2 * CAPK, 2 * (MAXNP + 1 - CAPK)
+	!word SANBUF, SANBUF + 8 * CAPK, 8 * (MAXNP - CAPK)
+	!word ZGK, ZGK + CAPK, $800 - CAPK	; (the 4 planes as one block: each plane's top CAPK entries get junk, never read)
+CAPTE
+CAPMV	!fill 4, 0

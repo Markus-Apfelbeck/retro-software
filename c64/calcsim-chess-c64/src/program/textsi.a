@@ -1,0 +1,28 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; the input's texts printed by PRSTR (STATUS, levels, messages): under I/O with the books when
+; HELPIO, else in place
+MNOLEG	!scr "no such move", 0
+MAMBIG	!scr "ambiguous", 0
+MNOMV	!scr "not a move", 0
+MPROM	!scr "promote: QRBN?", 0
+MF1	!scr "computer plays", 0
+MBKON	!scr "book on", 0
+MBKOFF	!scr "book off", 0
+; (LEO II: the status row has 14 columns)
+MNOCO	!scr "no coprocessor", 0
+MLVL0	!scr "level at start", 0
+MSNDON	!scr "sound on", 0
+MSNDOF	!scr "sound off", 0
+MPOND	!scr "no pondering", 0
+MLATER	!scr "not yet built", 0
+LV0	!scr "5 s a move", 0
+LV1	!scr "15 s a move", 0
+LV2	!scr "60 s a move", 0
+LV3	!scr "game in 5 min", 0
+LV4	!scr "15 min + 10 s", 0
+LV5	!scr "game in 60 min", 0
+LV6	!scr "40/2h, 20/1h", 0
+LV7	!scr "depth 4", 0
+MTHINK	!scr "thinking", 0
+MHINT	!scr "hint: RETURN", 0
+MNOCLM	!scr "no draw claim", 0

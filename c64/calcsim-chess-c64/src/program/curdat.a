@@ -1,0 +1,6 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CURDAT (from program/input.a): the cursor sprite's form, a square frame; MAIN copies it once to its sprite block
+CURDAT	!byte $ff, $ff, $ff
+	!for r, 1, 10 { !byte $c0, $00, $03 }
+	!byte $ff, $ff, $ff
+	!fill 27, 0

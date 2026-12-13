@@ -1,0 +1,1464 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CHESS64-2026: the visitor's side: keyboard and joystick scan (interrupt), the key dispatcher with the
+; Quirkafleeg-convention keys, the typed move line (SAN through SANPARSE, the shared validator) and the cursor.
+; docs/DESIGN.md. MIT, see LICENSE.
+
+!zone input
+; key codes (PETSCII where it has one)
+KRET	= $0d
+KDEL	= $14
+KRIGHT	= $1d
+KLEFT	= $9d
+KDOWN	= $11
+KUP	= $91
+KF1	= $85
+KF3	= $86
+KF5	= $87
+KF7	= $88
+KF2	= $89
+KF4	= $8a
+KF6	= $8b
+KF8	= $8c
+KFIRE	= $f0
+CURBLK	= 34			; sprite block of the cursor frame ($C880)
+
+; ---------------------------------------------------------------- the interrupt part
+; KEYSCAN: once a frame. A new key (or a held cursor key / DEL, repeated) goes into the queue; joystick 2
+; gives the cursor keys and FIRE. While the program thinks, SPACE ends the search (move now).
+KEYSCAN	lda #$ff
+	sta $dc00
+	lda $dc00		; joystick 2, active low: 0 up 1 down 2 left 3 right 4 fire
+	eor #$ff
+	and #$1f
+	bne .joy
+	sta JLAST
+	beq .kb
+.joy	ldx #$ff		; (port A is shared with the keyboard's columns: no key scan while it is used)
+	stx KLAST
+	tax
+	eor JLAST
+	and #$10
+	beq .jdir
+	txa
+	and #$10
+	beq .jdir
+	stx JLAST		; FIRE pressed: once
+	lda #KFIRE
+	jmp KPUT
+.jdir	cpx JLAST
+	beq .jhold
+	stx JLAST
+	lda #0
+	sta JREP
+	beq .jsend
+.jhold	inc JREP
+	lda JREP
+	cmp #18
+	bcs +
+	jmp .kx		; (long branch)
++
+	lda #12			; held: every 6 frames
+	sta JREP
+.jsend	lda JLAST
+	ldx #0
+-	lsr
+	bcs +
+	inx
+	cpx #4
+	bne -
+	rts
++	lda JDIR,x
+	jmp KPUT
+.kb	lda #0			; any key down at all? (all columns at once; none and none before: done)
+	sta $dc00
+	lda $dc01
+	cmp #$ff
+	bne +
+	ldx #$ff
+	stx $dc00
+	cpx KLAST
+	bne +
+	rts
++	lda #$ff
+	sta KNEW
+	lda #0
+	sta KSH
+	ldy #7
+.kc	lda KCOL,y
+	sta $dc00
+	lda $dc01
+	eor #$ff
+	beq .kn
+	sta KT
+	tya
+	asl
+	asl
+	asl
+	tax
+	lda #8
+	sta KI
+.kr	lsr KT
+	bcc .ks
+	cpx #15			; SHIFT left / right
+	beq .ksh
+	cpx #52
+	beq .ksh
+	lda KTAB,x
+	beq .ks
+	lda KNEW
+	bpl .ks
+	stx KNEW
+	bmi .ks
+.ksh	lda #1
+	sta KSH
+.ks	inx
+	dec KI
+	bne .kr
+.kn	dey
+	bpl .kc
+	lda #$ff
+	sta $dc00
+	lda KNEW
+	cmp KLAST
+	beq .khold
+	sta KLAST
+	ldx #0
+	stx KREP
+	cmp #$ff
+	beq .kx
+	jsr KCODE
+	jmp KPUT
+.khold	cmp #$ff
+	beq .kx
+	inc KREP
+	lda KREP
+	cmp #25
+	bcc .kx
+	lda #21			; held: every 4 frames, for the cursor keys and DEL only
+	sta KREP
+	jsr KCODE
+	cmp #KDEL
+	beq KPUT
+	and #$7f
+	cmp #KRIGHT
+	beq +
+	cmp #KDOWN
+	bne .kx
++	jsr KCODE
+	jmp KPUT
+.kx	rts
+KCODE	ldx KLAST
+	lda KSH
+	beq +
+	lda KTABS,x
+	rts
++	lda KTAB,x
+	rts
+; KPUT: A into the key queue (32; full: dropped). SPACE while the program thinks: move now (TLIMIT 0).
+KPUT	cmp #$20
+	bne +
+	ldx THINKC
+	beq +
+	lda #0
+	sta TLIMIT
+	sta TLIMIT+1
+	rts
++
+	cmp #KRET		; (FAVG) the RETURN's frame, as the keyboard scan saw it: the arbiter's T0 (T0SKEY); the
+	bne KPT1		; ponder search takes its keys only every 64 nodes (PONHOOK), far too late for T0
+	ldx TIMER
+	stx KRTS
+	ldx TIMER+1
+	stx KRTS+1
+KPT1
+	ldx KQT
+	sta KEYQ,x
+	inx
+	txa
+	and #31
+	cmp KQH
+	beq +
+	sta KQT
++	rts
+
+; ---------------------------------------------------------------- the main program's part
+; GETKEY: waits for a key (A)
+GETKEY	ldx KQH
+	cpx KQT
+	beq GETKEY
+	lda KEYQ,x
+	pha
+	inx
+	txa
+	and #31
+	sta KQH
+	pla
+	rts
+
+; VISITOR: the visitor plays the side to move. Out: C=1 and MVE = a legal move; C=0: the game changed (a
+; command), TURN starts again.
+VISITOR
+	lda #0			; (FAVG, the full-move clock) no RETURN of this move taken yet
+	sta T0OK
+	lda STM			; the clock of the side to move runs
+	lsr
+	lsr
+	lsr
+	sta CLKSIDE
+	tax
+	inx
+	stx CLKON
+	lda #0
+	sta INLEN
+	sta SANIN
+	lda #$ff
+	sta PICKSQ
+	jsr CURSHOW
+	jsr LINESHOW
+	jsr PONDER		; the program thinks on the expected reply while the visitor types
+	lda PONHIT		; the visitor's RETURN completed the expected reply: that line is the move
+	beq .hk
+	jmp .parse
+.hk
+	jsr HNGET		; (LEO II) the key; a shown hint is discarded by any key but RETURN (program/uimk.a)
+	ldx INLEN
+	bne .text
+	ldy #NCMD - 1		; an empty line: the command keys
+-	cmp CMDK,y
+	beq .cmd
+	dey
+	bpl -
+.text	lda KEY
+	cmp #KRET
+	bne +
+	jmp .ret
++	cmp #KDEL
+	bne +
+	ldx INLEN
+	beq .hk
+	dex
+	stx INLEN
+	lda #0
+	sta SANIN,x
+	jsr LINESHOW
+	jmp .hk
++	jsr MOVECH		; a character of a move?
+	bcc .hk
+	ldx INLEN
+	cpx #SANINL
+	bcs .hk
+	sta SANIN,x
+	inx
+	stx INLEN
+	lda #0
+	sta SANIN,x
+	jsr LINESHOW
+	jmp .hk
+.cmd	lda CMDH,y		; the command's routine; it returns with C=0 (the game changed: leave), or
+	pha			; C=1 and Z=1 (go on with the keys), or C=1 and Z=0 (MVE is the move: leave)
+	lda CMDL,y
+	pha
+	rts
+CMDRET	bcc .leave
+	beq .hk
+	jmp .move
+.ret	; RETURN: a lone square picks up or puts down (as the cursor does); else the line is a move
+	jsr T0SKEY		; (FAVG) the program's move time starts at the RETURN (the first one of this move): its scan frame
+	lda INLEN
+	cmp #2
+	bne .parse
+	lda SANIN
+	sec
+	sbc #'a'
+	cmp #8
+	bcs .parse
+	sta T0
+	lda SANIN+1
+	sec
+	sbc #'1'
+	cmp #8
+	bcs .parse
+	asl
+	asl
+	asl
+	asl
+	ora T0
+	tax
+	lda PICKSQ		; a piece picked: put it down there
+	bpl +
+	lda BRD,x		; else only a piece of the side to move is picked up (e4 alone stays a pawn move)
+	beq .parse
+	and #8
+	cmp STM
+	bne .parse
++	stx CURSQ
+	jsr LINECLR
+	jsr CURSHOW
+	jsr SELECT
+	jmp CMDRET
+.parse	jsr SANPARSE
+	cmp #0
+	beq .move
+	cmp #4
+	bne +
+	jmp .promo		; (long branch)
++
+	tax			; the reason, in the status row; the line stays for editing
+	lda MSGL-1,x
+	ldy MSGH-1,x
+	jsr STATUS
+	jsr SNDNO
+	jmp .hk
+.promo	jsr PROMASK
+	bcs .move
+	jmp .hk
+.move	jsr CUROFF
+	jsr DRAWSTAT
+	lda #0
+	sta CLKON
+	sec
+	rts
+.leave	jsr CUROFF
+	jsr T0STMP		; (FAVG) a command that changes the game (F1: the program moves) starts the move time here
+	lda #0
+	sta CLKON
+	clc
+	rts
+
+; PROMASK: the move needs its promotion piece: "Q R B N ?" in the status row; the letter (either case, or
+; RETURN for a queen) is added to the line and the line parsed again. C=1: MVE is the move.
+PROMASK	lda #<MPROM
+	ldy #>MPROM
+	jsr STATUS
+	jsr GETKEY
+	ldx #'Q'
+	cmp #KRET
+	beq +
+	and #$df		; upper case
+	tax
+	cmp #'Q'
+	beq +
+	cmp #'R'
+	beq +
+	cmp #'B'
+	beq +
+	cmp #'N'
+	beq +
+	jsr STATCLR
+	clc
+	rts
++	txa
+	ldx INLEN
+	cpx #SANINL
+	bcs +
+	sta SANIN,x
+	inx
+	stx INLEN
+	lda #0
+	sta SANIN,x
++	jsr LINESHOW
+	jsr SANPARSE
+	cmp #0
+	bne +
+	sec
+	rts
++	tax
+	lda MSGL-1,x
+	ldy MSGH-1,x
+	jsr STATUS
+	clc
+	rts
+
+; MOVECH: C=1 if A is a character of a move: a-z A-Z 0-9 x : - + # ! ? = . space
+MOVECH	cmp #'0'
+	bcc +
+	cmp #'9'+1
+	bcc .mok
+	cmp #'A'
+	bcc +
+	cmp #'Z'+1
+	bcc .mok
+	cmp #'a'
+	bcc +
+	cmp #'z'+1
+	bcc .mok
++	ldx #SPMRKN-1
+-	cmp SPMRK,x
+	beq .mok
+	dex
+	bpl -
+	clc
+	rts
+.mok	sec
+	rts
+
+; SELECT: CURSQ picked (a piece of the side to move) or, with a piece picked, put down: the move from-to is
+; typed into the line as coordinates and goes through SANPARSE like any typed move.
+; Out as a command: C=1 Z=1 go on; C=1 Z=0 MVE is the move.
+SELECT	ldx CURSQ
+	lda PICKSQ
+	bpl .drop
+	lda BRD,x		; pick up: a piece of the side to move
+	beq .sno
+	and #8
+	cmp STM
+	bne .sno
+	stx PICKSQ
+	jsr PICKSHOW
+	jsr SNDLIFT
+	lda #0
+	sec
+	rts
+.sno	jsr SNDNO
+	lda #0
+	sec
+	rts
+.drop	cpx PICKSQ		; the same square again: put back
+	bne +
+	lda #$ff
+	sta PICKSQ
+	jsr PICKSHOW
+	lda #0
+	sec
+	rts
++	lda PICKSQ
+	pha
+	lda #$ff		; (put down: the line shows the prompt again)
+	sta PICKSQ
+	jsr PICKSHOW
+	pla
+	jsr SQTXT
+	sta SANIN
+	stx SANIN+1
+	lda CURSQ
+	jsr SQTXT
+	sta SANIN+2
+	stx SANIN+3
+	lda #4
+	sta INLEN
+	lda #0
+	sta SANIN+4
+	jsr SANPARSE
+	cmp #0
+	beq .sok
+	cmp #4
+	bne +
+	jsr PROMASK
+	bcs .sok
+	jsr LINECLR
+	lda #0
+	sec
+	rts
++	tax
+	lda MSGL-1,x
+	ldy MSGH-1,x
+	jsr STATUS
+	jsr SNDNO
+	jsr LINECLR
+	lda #0
+	sec
+	rts
+.sok	lda #1			; Z=0: the move
+	sec
+	rts
+; SQTXT: square A -> A = file letter, X = rank digit (ASCII)
+SQTXT	pha
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #'1'
+	tax
+	pla
+	and #7
+	clc
+	adc #'a'
+	rts
+
+; ---------------------------------------------------------------- the commands (empty line)
+; each ends with C=0 (leave VISITOR), C=1 Z=1 (go on), or C=1 Z=0 (MVE is a move); the dispatcher jumps to
+; CMDRET with that.
+CMDK	!byte KF1, KF2, KF3, KF4, KF5, KF6, KF7, KF8, '?', '-', '+', 'l', 'm', 'p', 's', '='
+	!byte KRIGHT, KLEFT, KDOWN, KUP, KFIRE, KRET, ' '
+NCMD	= * - CMDK
+CMDL	!byte <(CF1-1), <(CF2-1), <(CLATER-1), <(CF4-1), <(CF5-1), <(CNONE-1), <(CF7-1), <(CF8-1), <(CHINT-1), <(CBACK-1), <(CFWD-1), <(CLATER-1), <(CSOUND-1), <(CPOND-1), <(CLATER-1), <(CDRAW-1), <(CRIGHT-1), <(CLEFT-1), <(CDOWN-1), <(CUP-1), <(CFIRE-1), <(CFIRE-1), <(CNONE-1)
+CMDH	!byte >(CF1-1), >(CF2-1), >(CLATER-1), >(CF4-1), >(CF5-1), >(CNONE-1), >(CF7-1), >(CF8-1), >(CHINT-1), >(CBACK-1), >(CFWD-1), >(CLATER-1), >(CSOUND-1), >(CPOND-1), >(CLATER-1), >(CDRAW-1), >(CRIGHT-1), >(CLEFT-1), >(CDOWN-1), >(CUP-1), >(CFIRE-1), >(CFIRE-1), >(CNONE-1)
+
+; the routines (each ends "jmp CMDRET" with the flags set)
+CF1	lda STM			; the program plays the side to move
+	sta COMPS
+!if FINC {
+	lda NPLY+1		; (FINC, arbiter rule A) the side's own moves so far earn the increment, as the arbiter
+	lsr			; credits the set opening: PMV = NPLY / 2 (the side to move has made exactly that many)
+	sta PMV+1
+	lda NPLY
+	ror
+	sta PMV
+}
+!if FINC & FINCSU {
+	lda #0			; (FINCSU, 12 Dec 2026) both display clocks restart at F1, so the set opening's entry and the
+	ldx #5			; wait for the rival's set-up are charged to nobody, as the arbiter does (rule A) and as
+-	sta CLKS,x		; FINC's MUSED always did. CLKS (two 16-bit second counts) and CLKSUB (two frame counters) are
+	dex			; contiguous in program/disp.a's data, so one loop over X = 5..0 clears both: 10 B, 63 cycles
+	bpl -
+}
+	lda #<MF1
+	ldy #>MF1
+	jsr STATUS
+	clc
+	jmp CMDRET
+CF2	lda BOOKUSE		; opening book on / off
+	eor #1
+	sta BOOKUSE
+	lda #<MBKON
+	ldy #>MBKON
+	ldx BOOKUSE
+	bne +
+	lda #<MBKOFF
+	ldy #>MBKOFF
++	jsr STATUS
+	jmp GOON
+CF4	lda #<MNOCO		; the compute mode: the C64 alone (no co-processor in this build)
+	ldy #>MNOCO
+	jsr STATUS
+	jmp GOON
+CF5	lda NPLY		; the level, before the first move
+	ora NPLY+1
+	beq +
+	lda #<MLVL0
+	ldy #>MLVL0
+	jsr STATUS
+	jmp GOON
++	ldx LEVEL
+	inx
+	cpx #NLEVEL
+	bcc +
+	ldx #0
++	stx LEVEL
+	jsr LVLSHOW
+	jmp GOON
+CF7	lda #$80		; new game
+	sta NEWREQ
+	clc
+	jmp CMDRET
+CF8	jsr HELP
+	jmp GOON
+CHINT	jsr HINT		; the move the program expects: into the line; RETURN plays it
+	jmp GOON
+CBACK	jsr BACK		; one move back; the program waits
+	bcc +
+	lda #$ff
+	sta COMPS
++	clc
+	jmp CMDRET
+CFWD	jsr FWD
+	clc
+	jmp CMDRET
+CSOUND	lda SNDON
+	eor #1
+	sta SNDON
+	jsr SIDVOL
+	lda #<MSNDON
+	ldy #>MSNDON
+	ldx SNDON
+	bne +
+	lda #<MSNDOF
+	ldy #>MSNDOF
++	jsr STATUS
+	jmp GOON
+CPOND	lda PONON		; pondering on / off (default off; the indicator in the status row)
+	eor #1
+	sta PONON
+	jsr DRAWSTAT
+	jmp GOON
+CLATER	lda #<MLATER
+	ldy #>MLATER
+	jsr STATUS
+	jmp GOON
+CNONE	jmp GOON
+CDRAW	jsr CLAIM		; a draw claim (Art. 9.2, 9.3): checked
+	bcc GOON
+	lda #8			; 1/2 by claim
+	sta GRES
+	clc
+	jmp CMDRET
+CRIGHT	lda CURSQ
+	and #7
+	cmp #7
+	beq GOON
+	inc CURSQ
+	bne .cmv
+CLEFT	lda CURSQ
+	and #7
+	beq GOON
+	dec CURSQ
+	jmp .cmv
+CUP	lda CURSQ
+	cmp #$70
+	bcs GOON
+	adc #$10
+	sta CURSQ
+	bne .cmv
+CDOWN	lda CURSQ
+	cmp #$10
+	bcc GOON
+	sbc #$10
+	sta CURSQ
+.cmv	jsr CURSHOW
+GOON	lda #0
+	sec
+	jmp CMDRET
+CFIRE	jsr SELECT
+	jmp CMDRET
+
+; ---------------------------------------------------------------- the line, the status row, the cursor
+; LINESHOW: the input line: the typed text, or the prompt when it is empty
+LINESHOW
+	ldx #23
+	lda #$20
+-	sta INLINE,x
+	dex
+	bpl -
+	ldx INLEN
+	bne +
+	ldy #0			; the prompt: "white to move" / "black to move"
+	lda STM
+	beq ++
+	ldy #PRBLK - PRWHT
+++	ldx #0
+-	lda PRWHT,y
+	beq .lr
+	sta INLINE,x
+	iny
+	inx
+	bne -
++	dex			; the text, ASCII to screen codes
+-	lda SANIN,x
+	jsr ASC2SCR
+	sta INLINE,x
+	dex
+	bpl -
+	ldx INLEN		; and a cursor mark after it
+	cpx #24
+	bcs .lr
+	lda #$64		; (underline)
+	sta INLINE,x
+.lr	jmp RENDIN
+LINECLR	lda #0
+	sta INLEN
+	sta SANIN
+	jmp LINESHOW
+; ASC2SCR: ASCII -> screen code of the lower-case set
+ASC2SCR	cmp #'a'
+	bcc +
+	cmp #'z'+1
+	bcs +
+	sec
+	sbc #$60
+	rts
++	cmp #'A'
+	bcc +
+	cmp #'Z'+1
+	bcs +
+	rts			; (upper case letters are $41-$5A in this set)
++	cmp #'@'
+	bne +
+	lda #0
++	rts
+; STATUS: the message at A/Y (screen codes, 0-terminated, up to 15) in the status row. STATCLR ends a message: the
+; row shows its resting text again (DRAWSTAT: the 1541 indicator, or the result at the end).
+; (fix: STATUS kept the message pointer in P1 across the blanking, whose PUTCH uses P1 for the glyph, so every
+; message printed nothing and only blanked the row, the "1541 off" with it.)
+STATUS	pha
+	tya
+	pha
+	jsr STATBLK
+	pla
+	sta P1+1
+	pla
+	sta P1
+	lda #PCOL
+	sta DCOL
+	lda #PR_STAT
+	sta DROW
+	jsr PRSTR
+	jmp FRAMER
+STATCLR	jmp DRAWSTAT
+STATBLK	lda #PCOL
+	sta DCOL
+	lda #PR_STAT
+	sta DROW
+	lda #PWID
+	jmp CLRTXT
+; CURSHOW / CUROFF: the cursor frame on CURSQ (sprite 0, Y-expanded, blue)
+CURSHOW	ldy CURSQ
+	jsr SQXY
+	lda T2
+	clc
+	adc #24
+	sta SPSX
+	lda #0
+	adc #0
+	sta T1
+	lda T0
+	clc
+	adc #50
+	sta SPSY
+	lda #CURBLK
+	sta SHP
+	lda #6
+	sta SHC
+	lda SHMSB
+	and #$fe
+	ora T1
+	sta SHMSB
+	lda #1
+	sta SHYX
+	lda SHEN
+	ora #1
+	sta SHEN
+	rts
+CUROFF	lda SHEN
+	and #$fe
+	sta SHEN
+	lda #0
+	sta SHYX
+	rts
+; PICKSHOW: the square of the picked piece in the line ("e2-"), or the prompt
+PICKSHOW
+	lda PICKSQ
+	bpl +
+	jmp LINECLR		; (long branch)
++
+	jsr SQTXT
+	sta SANIN
+	stx SANIN+1
+	lda #'-'
+	sta SANIN+2
+	lda #0
+	sta SANIN+3
+	lda #3
+	sta INLEN
+	jsr LINESHOW
+	lda #0			; (the line is shown, not kept: SELECT builds the move itself)
+	sta INLEN
+	sta SANIN
+	rts
+
+; ---------------------------------------------------------------- data
+KCOL	!byte $fe, $fd, $fb, $f7, $ef, $df, $bf, $7f
+JDIR	!byte KUP, KDOWN, KLEFT, KRIGHT		; joystick bits 0-3
+; the 64 keys in matrix order (column * 8 + row); 0 = no code
+KTAB	!byte KDEL, KRET, KRIGHT, KF7, KF1, KF3, KF5, KDOWN
+	!text "3wa4zse", 0
+	!text "5rd6cftx"
+	!text "7yg8bhuv"
+	!text "9ij0mkon"
+	!text "+pl-.:@,"
+	!byte 0, '*', ';', 0, 0, '=', 0, '/'
+	!byte '1', 0, 0, '2', ' ', 0, 'q', 0
+KTABS	!byte 0, KRET, KLEFT, KF8, KF2, KF4, KF6, KUP
+	!text "#WA$ZSE", 0
+	!text "%RD&CFTX"
+	!text "'YG(BHUV"
+	!text ")IJ0MKON"
+	!text "+PL-.[@,"
+	!byte 0, '*', ']', 0, 0, '=', 0, '?'
+	!byte '!', 0, 0, '"', ' ', 0, 'Q', 0
+SHYX	!byte 0			; $D017 from line 38 (the cursor)
+KEYQ	!fill 32, 0		; (type-ahead while a piece glides or the program thinks)
+!if FTT = 0 { !error "FPON needs the transposition table (FTT)" }
+; PONDER (FPON v2): while the visitor thinks, the program searches the position after the visitor's expected
+; reply. The visitor's keys are handled inside that search: NODEC's time check (every 64 nodes) calls PONHOOK,
+; which moves typed characters into the input line as VISITOR does.
+; - RETURN with the expected reply typed (its SAN or its squares): a hit. The visitor's clock stops, the program's
+;   runs, and the ponder search simply goes on as the program's own think with the normal time for this move
+;   from now (TLIMIT = elapsed + the level's ticks). When it ends, PONDER undoes the move, VISITOR parses the line
+;   (the move is played as typed), and .prog takes the ponder result instead of a new THINK (PONUSE: only if the
+;   position is the ponder root by its key).
+; - Any other key that is not plain move text (RETURN with another move, a command key on an empty line, DEL to an
+;   empty line): a miss. The search ends (TLIMIT = 0), the key stays queued, VISITOR goes on with the line.
+; Steps: 1. the expected reply: THINK for the visitor's side to depth 3 (a key ends it); its SAN and squares are
+; kept as text; 2. the move is made on the board only (MAKE): NPLY, GAME and the game keys never show it;
+; 3. THINK for the program's side, MODE $FFFF until a hit or a miss; 4. undo record 0 restored, UNMAKE;
+; 5. GENLEG / LEGCNT for the visitor's list (the search used the move stack).
+PONDER	lda #0
+	sta PONHIT
+	sta PONVAL
+	lda PONON
+	bne +
+-	rts
++	lda GRES
+	bne -
+	lda COMPS		; the program plays the other side (not both typed by the visitor)
+	cmp #$ff
+	beq -
+	cmp STM
+	beq -
+	lda KQH			; a key already waiting: the visitor is faster
+	cmp KQT
+	bne -
+	lda DLIM
+	sta PONDL
+	lda #2			; 1. the expected reply
+	sta PONING
+!if FPONTT {
+	jsr PONTT		; (FPONTT) the table's move when it holds a legal one: step 1's depth-3 search is skipped
+	bcs ++
+}
+	lda #3
+	sta DLIM
+	jsr PONTH
+	lda KQH
+	cmp KQT
+	beq +
+	jmp .pend
++
+++	ldy #2
+-	lda RBEST,y
+	sta PONMV,y
+	dey
+	bpl -
+	jsr GENLEG		; its text: SAN (as HINT writes it) and squares
+	jsr FINDMV
+	bcs +
+	jmp .pend
++	jsr SANMV
+	ldx #0
+-	cpx SANP
+	beq +
+	lda SANTMP,x
+	stx PONT		; (SCR2ASC changes X for a figurine: a piece move's text was garbled, and a promotion's
+	jsr SCR2ASC		; looped forever, writing past PONSAN; found by the Stockfish gate)
+	ldx PONT
+	sta PONSAN,x
+	inx
+	bne -
++	jsr PONCUT		; without a check or mate sign
+	stx PONSL
+	lda PONMV
+	jsr PONSQ
+	sta PONCRD
+	stx PONCRD+1
+	lda PONMV+1
+	jsr PONSQ
+	sta PONCRD+2
+	stx PONCRD+3
+	lda #<PONMV		; 2. on the board only
+	sta HLp
+	lda #>PONMV
+	sta HLp+1
+	jsr MAKE
+	lda #0			; the search starts at record 0, as after GAMEMV
+	sta UIX
+	ldx #0			; its undo record (index 0): kept
+	jsr PONUX
+	jsr GENLEG		; the program must have a move after the expected reply (THINK needs one: after a
+	lda MVHI		; mating or stalemating reply it would search an empty root list); else no ponder
+	cmp #<MVSTK
+	bne +
+	lda MVHI+1
+	cmp #>MVSTK
+	bne +
+	jmp .pback
++	ldx #3
+-	lda ZK,x		; the ponder root, by its key (PONUSE)
+	sta PONZK,x
+	dex
+	bpl -
+	jsr SETMODE		; the program's time for this move (its side is to move now)
+	lda MODE
+	sta PONMODE
+	lda MODE+1
+	sta PONMODE+1
+	inc PONCNT
+	lda #1			; 3. the ponder search
+	sta PONING
+	lda DLIM
+	jsr PONTH
+	lda PONHIT		; its result counts after a hit, or when it ended by itself (depth, mate)
+	bne +
+	lda ABORT
+	bne ++
++	lda #1
+	sta PONVAL
+	ldx #6
+-	lda RBEST,x		; RBEST, RSC, RDEP, RKIND (VARS+0..6) and RLAST, as THINK leaves them
+	sta PONRES,x
+	dex
+	bpl -
+	lda RLAST
+	sta PONRES+7
+++
+.pback	ldx #1			; 4. back
+	jsr PONUX
+	lda #1
+	sta UIX
+	jsr UNMAKE
+.pend	lda #0
+	sta PONING
+	sta THINKC
+	lda PONDL
+	sta DLIM
+	jsr GENLEG		; 5. the visitor's legal moves again (TURN's list)
+	jmp LEGCNT
+; PONTH: THINK to depth A without a time limit, without the book (a key may end it through PONHOOK)
+PONTH	sta DLIM
+	lda #0
+	sta BOOKOK
+	sta AVGT		; (LEO V, FAVG) the ponder search runs on the hard level
+	sta AVGT+1
+	lda #$ff
+	sta MODE
+	sta MODE+1
+	jmp THINK
+; PONSQ: square A -> file letter in A, rank digit in X
+PONSQ	pha
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #'1'
+	tax
+	pla
+	and #7
+	clc
+	adc #'a'
+	rts
+; PONCUT: X = the length of PONSAN (in X) without a trailing check or mate sign
+PONCUT	dex
+	bmi +
+	lda PONSAN,x
+	cmp #'+'
+	beq PONCUT
+	cmp #'#'
+	beq PONCUT
++	inx
+	rts
+
+; PONHOOK: from NODEC every 64 nodes (A, X, Y free; RV = the ticks since THINK began). PONING 2 (the expected
+; reply's search): any key ends it. PONING 1: the keys go into the line; a hit or a miss as above.
+PONHOOK	lda PONING
+	bne +
+-	rts
++	ldx KQH
+	cpx KQT
+	beq -
+	cmp #2
+	beq .pmiss		; the expected reply's search: the visitor is faster
+	lda PONHIT
+	bne -			; already the program's own think
+.pk	ldx KQH
+	cpx KQT
+	beq -
+	lda KEYQ,x		; the next key, not yet taken
+	cmp #KRET
+	beq .pret
+	ldy INLEN
+	bne .ptext
+	ldy #NCMD - 1		; an empty line: a command key is a miss
+-	cmp CMDK,y
+	beq .pmiss
+	dey
+	bpl -
+.ptext	cmp #KDEL
+	bne +
+	jsr .ptake
+	ldx INLEN
+	beq .pmiss		; (an empty line again: VISITOR shows the prompt)
+	dex
+	stx INLEN
+	lda #0
+	sta SANIN,x
+	bne .pshow
+	beq .pshow
++	jsr MOVECH
+	php
+	jsr .ptake
+	plp
+	bcc .pk			; not a move character: ignored, as VISITOR does
+	ldx INLEN
+	cpx #SANINL
+	bcs .pk
+	sta SANIN,x
+	inx
+	stx INLEN
+	lda #0
+	sta SANIN,x
+.pshow	jsr LINESHOW
+	jmp .pk
+.pmiss	lda #0			; ends the search now (as NODEC's own time-out does); the key stays queued
+	sta TLIMIT
+	sta TLIMIT+1
+	lda #1
+	sta ABORT
+	rts
+.ptake	ldx KQH			; takes the key (A kept)
+	inx
+	pha
+	txa
+	and #31
+	sta KQH
+	pla
+	rts
+.pret
+	jsr T0SKEY		; (FAVG) as .ret: a hit's time from the RETURN's scan frame, a miss keeps it for VISITOR's .ret
+	ldx INLEN		; RETURN: is the line the expected reply?
+	dex
+-	bmi .pmiss
+	lda SANIN,x
+	cmp #'+'
+	beq +
+	cmp #'#'
+	bne ++
++	dex
+	jmp -
+++	inx			; X = the typed length without the sign
+	stx PONT
+	cpx PONSL		; its SAN, exactly
+	bne .pcrd
+	dex
+-	lda SANIN,x
+	cmp PONSAN,x
+	bne .pcrd0
+	dex
+	bpl -
+	bmi .phit
+.pcrd0	ldx PONT
+.pcrd	lda PONMV+2		; its squares (not for a promotion): "e2e4" or "e2-e4"
+	and #7
+	bne .pmiss
+	ldy #0
+	stx PONT
+	cpx #4
+	beq +
+	cpx #5
+	bne .pmiss
+	lda SANIN+2
+	cmp #'-'
+	bne .pmiss
++	ldx #0
+-	lda SANIN,y
+	cpy #2
+	bne +
+	cmp #'-'
+	bne +
+	iny
+	lda SANIN,y
++	cmp PONCRD,x
+	bne .pmiss
+	iny
+	inx
+	cpx #4
+	bne -
+.phit	jsr .ptake		; a hit: the RETURN is taken, the search goes on as the program's think
+	lda #1
+	sta PONHIT
+	sta THINKC		; (SPACE: move now, as in the program's own think)
+	lda COMPS		; the clocks: the visitor's stops, the program's runs
+	lsr
+	lsr
+	lsr
+	sta CLKSIDE
+	tax
+	inx
+	stx CLKON
+	ldx LEVEL		; a fixed time per move: the level's seconds as they are now (a driver, e.g. the Lichess
+	lda LVLSEC,x		; client, sets LVLSEC before it types the reply); a clock level keeps the budget taken at
+	beq +			; the ponder's start (BUDGET reads STM, which the search changes)
+	jsr MULRATE
+	lda MODE
+	sta PONMODE
+	lda MODE+1
+	sta PONMODE+1
++
+	jsr PHCAP		; (FAVG) the average level: a hit's time from here within the bank (or the slack)
+	lda PONMODE+1		; the time for this move from now: with a fixed time per move the whole of it (more
+	sta TLIMIT+1		; depth: measured +1 ply over 4 hits); with a game clock half of it (the ponder search
+	lda PONMODE		; has done the rest; measured: half the time at about the same depth), the saving stays
+	ldx LEVEL		; on the clock. THINK's own rule ends the search at an iteration's end once the elapsed
+	ldy LVLSEC,x		; time, ponder included, is half of TLIMIT.
+	bne +
+	lsr TLIMIT+1
+	ror
++	sec			; less the stop's reserve, as THINK does (TMARG; PONMODE / 2 >= 25 frames)
+	sbc #TMARG
+	bcs +
+	dec TLIMIT+1
++	clc
+	adc RV
+	sta TLIMIT
+	lda TLIMIT+1
+	adc RV+1
+	sta TLIMIT+1
+	bcc +
+	lda #$ff
+	sta TLIMIT
+	sta TLIMIT+1
++	lda #$0f		; the new limit: every 16 nodes again until its last TNEARF frames
+	sta NCMASK
+	rts
+
+; PONUSE: C = 1 when the ponder result is for this position (by key) and may stand for THINK; it is copied back
+PONUSE	lda PONVAL
+	beq +
+	lda #0
+	sta PONVAL
+	ldx #3
+-	lda ZK,x
+	cmp PONZK,x
+	bne +
+	dex
+	bpl -
+	ldx #6
+-	lda PONRES,x
+	sta RBEST,x
+	dex
+	bpl -
+	lda PONRES+7
+	sta RLAST
+	inc PONUSED
+	sec
+	rts
++	clc
+	rts
+; PONUX: undo record 0's UNDOPL + ZKSPL cells (every plane of UNDO as vars.a reserves them, then ZKS's, UPL apart) to PONU (X = 0)
+; or back (X = 1). (A fix: it copied 13 planes; the pawn-key package added planes 13-15, which UNMAKE then read stale.)
+PONUX	stx PONDIR
+	lda #<UNDO
+	sta PT
+	lda #>UNDO
+	sta PT+1
+	ldx #0
+.ux	cpx #UNDOPL
+	bne +
+	lda #<ZKS
+	sta PT
+	lda #>ZKS
+	sta PT+1
++	ldy #0
+	lda PONDIR
+	bne +
+	lda (PT),y
+	sta PONU,x
+	jmp ++
++	lda PONU,x
+	sta (PT),y
+++	lda PT
+	clc
+	adc #UPL
+	sta PT
+	bcc +
+	inc PT+1
++	inx
+	cpx #UNDOPL + ZKSPL
+	bne .ux
+	rts
+PONDIR	!byte 0
+PONON	!byte PONDEF		; 1: pondering on ('p')
+PONING	!byte 0			; 2: the expected reply's search, 1: the ponder search (PONHOOK is active)
+PONHIT	!byte 0			; 1: the visitor typed the expected reply during the ponder search
+PONVAL	!byte 0			; 1: PONRES holds a result for the position PONZK
+PONDL	!byte 0
+PONCNT	!byte 0			; ponder searches started (the gates read it)
+PONUSED	!byte 0			; ponder results played (the gates read it)
+PRGDEP	!byte 0			; the depth of the program's last move (the gates read it)
+PONT	!byte 0
+PONMV	!byte 0, 0, 0		; the expected reply (from, to, flag)
+PONSL	!byte 0
+PONSAN	!fill 8, 0
+PONCRD	!fill 4, 0
+PONMODE	!word 0
+PONZK	!fill 4, 0
+PONRES	!fill 8, 0
+PONU	!fill UNDOPL + ZKSPL, 0
+KQH	!byte 0
+KQT	!byte 0
+KLAST	!byte $ff
+KNEW	!byte $ff
+KSH	!byte 0
+KT	!byte 0
+KI	!byte 0
+KREP	!byte 0
+JLAST	!byte 0
+JREP	!byte 0
+THINKC	!byte 0			; 1 while the program thinks for its side (SPACE: move now)
+KEY	!byte 0
+INLEN	!byte 0
+PICKSQ	!byte $ff		; the picked piece's square ($ff none)
+CURSQ	!byte $14		; the cursor
+COMPS	!byte 8			; the side the program plays: 0 White, 8 Black, $ff none (it waits)
+BOOKUSE	!byte 1
+SNDON	!byte 1
+NEWREQ	!byte 0
+LEVEL	!byte 1
+PRWHT	!scr "White to move", 0
+PRBLK	!scr "Black to move", 0
+MSGL	!byte <MNOLEG, <MAMBIG, <MNOMV
+MSGH	!byte >MNOLEG, >MAMBIG, >MNOMV
+
+; ---------------------------------------------------------------- hint, back, forward, claim, levels, help
+AVGS = 14	; (FAVGCAP) the credit A = 14.0 s
+AVGC = 32	; its cap (seconds of the engine's clock; machine time stays within the rival's 33 s)
+; AVGSET (LEO V, FAVG): after SETMODE, for the program's move: the 15 s level is an average level, AVGT =
+; AVGS + 0.5 s of credit per searched move in frames of this video standard (RATE: PAL 50, NTSC 60; 13.5 s = 675 / 810)
+; and MODE = the cap AVGC s; every other level the hard one (AVGT 0), LEVEL 0 included whatever LVLSEC holds. The ponder
+; and the hint clear AVGT themselves.
+AVGSET	lda #0
+	sta AVGT
+	sta AVGT+1
+	jsr AVG15
+	bne +
+	jsr AVGCR
+	lda MODE
+	sta AVGT
+	lda MODE+1
+	sta AVGT+1
+	jsr LCSET
+	lda #AVGC
+	jmp MULRATE
++	rts
+; AVG15: Z = 1 on the 15 s level (the average level): the exhibit's LEVEL 1 only (LEO VI: a driver's LEVEL 0 with
+; LVLSEC 15, the Lichess client's budget, ran as the average level, up to 18 s against a hard 15 s)
+AVG15	lda LEVEL
+	cmp #1
+	rts
+; AVGCR: MODE = the credit per searched move in frames: AVGS s (FAVGCAP: 14.0 s), else AVGS + 0.5 s (13.5 s)
+AVGCR	lda #AVGS
+	jsr MULRATE
+	rts
+; ---------------------------------------------------------------------------------------------------------------------
+; LCSET (FAVGCAP): LCRED = L, the average level's bound of 14.8 s a move, in frames of this video standard.
+;   The bound comes from the arbiter's running-mean rule: at most 14.9 s a move over the game, with about 0.1 s of
+;   margin. Frames, not seconds, because the raster interrupt is the program's only clock (see FINCR in program/finc.a).
+;   PAL: 740 frames = 14.76 s at the real 50.1245 frames/s, 0.04 s on the safe side.
+;   NTSC: the real rate is 59.826 frames/s, not 60 (Bauer 1996, sec. 3.3: 263 lines x 65 cycles at 1,022,727 Hz).
+;   The original 888 frames (11 Dec 2026) are therefore 14.84 s of arbiter time. The LEO VI clock gate on 12 Dec
+;   measured exactly that: on NTSC the running mean reached 14.85 s in all three games, and the slack drifted -3.2 to
+;   -3.4 frames a move (0.174 x 14.1 s = 2.45 frames from the rate, plus about one frame of reading). FLCNT (12 Dec)
+;   uses 885 frames = 14.79 s.
+;   In RATE. Out LCRED (16 bits, frames). Clobbers A, X, Y. 20 cycles (PAL) or 23 (NTSC) + the rts.
+; ---------------------------------------------------------------------------------------------------------------------
+LCSET	ldx #<740
+	ldy #>740
+	lda RATE
+	cmp #50
+	beq +
+	ldx #<885
+	ldy #>885
++	stx LCRED
+	sty LCRED+1
+	rts
+!if FSTDISK = 0 {
+!source "program/t0k.a"		; T0STMP, T0SKEY (FSTDISK: at $02A7, chess64.a)
+}
+; PHCAP (FAVG): a ponder hit on the average level: PONMODE (the time from the hit) at most the bank's limit less
+; APOSTH, the time after the search until the reply is shown (on a hit that includes the visitor's move made and
+; drawn: measured at most 1.13 s): FAVGCAP: ASLK + L; else (FAVGNB) the credit + BANK
+APOSTH	= 78			; ticks (1.3 s NTSC, 1.56 s PAL)
+PHCAP
+!if FINC & FPON {
+	jsr FINCPH		; (FINC) a hit on the increment level: PONMODE within the clock left less the guard
+}
+	jsr AVG15
+	bne PHC9
+	jsr LCSET
+	lda ASLK
+	clc
+	adc LCRED
+	tax
+	lda ASLK+1
+	adc LCRED+1
+	tay
+	txa
+	sec
+	sbc #APOSTH
+	tax
+	tya
+	sbc #0
+	bpl +
+	ldx #2 * TMARG		; (cannot happen while the bound holds: the shortest search)
+	lda #0
++	cpx PONMODE
+	pha
+	sbc PONMODE+1
+	pla
+	bcs PHC9
+	stx PONMODE
+	sta PONMODE+1
+PHC9	rts
+; PRESET (FAVG): in .prog, after AVGSET: no RETURN stamp (the program's first move, after a command): T0S = now;
+; FAVGCAP: APRE = TIMER - T0S for THINK, ASLK0 = ASLK (T1SET sets the slack from it after the reply is shown)
+PRESET	lda T0OK
+	bne +
+	jsr T0STMP
++	lda #0
+	sta T0OK
+	sta SRCHD		; (T1SET: set after the search for a searched move)
+	lda ASLK
+	sta ASLK0
+	lda ASLK+1
+	sta ASLK0+1
+	sei
+	lda TIMER
+	ldx TIMER+1
+	cli
+	sec
+	sbc T0S
+	sta APRE
+	txa
+	sbc T0S+1
+	sta APRE+1
+!if FINC {
+	jsr FINCMD		; (FINC) the increment level: MODE from the program's machine clock
+}
+	rts
+; T1SET (FAVGCAP): after the reply is shown (ANIM: NPLY counted it), for a searched move on the average level:
+; ASLK = ASLK0 + L - (TIMER - T0S), the move's full machine time from the RETURN taken (saturated at $3FFF)
+T1SET
+!if FINC {
+	jsr FINCT1		; (FINC) every program move: its machine time off the clock, the increment on
+}
+	lda SRCHD
+	beq +
+	lda #0			; once: .made also follows the visitor's moves
+	sta SRCHD
+	sei
+	lda TIMER
+	ldx TIMER+1
+	cli
+	sec
+	sbc T0S
+	sta TDT
+	txa
+	sbc T0S+1
+	sta TDT+1
+	lda ASLK0
+	clc
+	adc LCRED
+	tax
+	lda ASLK0+1
+	adc LCRED+1
+	tay
+	txa
+	sec
+	sbc TDT
+	sta ASLK
+	tya
+	sbc TDT+1
+	bmi ++
+	cmp #$40
+	bcc ++
+	lda #$ff
+	sta ASLK
+	lda #$3f
+++	sta ASLK+1
++	rts
+;
+T0S	!word 0
+T0OK	!byte 0
+SRCHD	!byte 0
+TDT	!word 0
+ASLK0	!word 0
+; HINT: the program thinks for the visitor (2 s, SPACE ends it) and puts its move into the line
+HINT	lda #<MTHINK
+	ldy #>MTHINK
+	jsr STATUS
+	lda #0			; (LEO V, FAVG) the hint runs on the hard level (2 s)
+	sta AVGT
+	sta AVGT+1
+	lda RATE
+	asl
+	sta MODE
+	lda #0
+	rol
+	sta MODE+1
+	lda BOOKUSE
+	sta BOOKOK
+	lda #1
+	sta THINKC
+	jsr THINK
+	lda #0
+	sta THINKC
+	jsr GENLEG
+	jsr FINDMV
+	bcc +
+	jsr SANMV
+	ldx #0
+-	cpx SANP
+	beq ++
+	lda SANTMP,x
+	stx HINTX		; (SCR2ASC changes X for a figurine: the hint of a piece move was garbled ("??N" for
+	jsr SCR2ASC		; Nf3), a promotion's hint looped forever; found by a gate against Stockfish's moves)
+	ldx HINTX
+	sta SANIN,x
+	inx
+	bne -
+++	lda #0
+	sta SANIN,x
+	stx INLEN
+	jsr LINESHOW
+	jsr HNSET		; (LEO II) and on the board: brackets on its from- and to-square (program/uihint.a)
+	lda #<MHINT
+	ldy #>MHINT
+	jmp STATUS
++	jmp STATCLR
+HINTX	!byte 0
+; SCR2ASC: a byte of SANTMP -> ASCII (figurines as piece letters; X is changed for a figurine)
+SCR2ASC	cmp #$80
+	bcc +
+	and #7
+	tax
+	lda SPLETU,x
+	rts
++	cmp #9
+	bcs +
+	adc #'a' - 1
+	rts
++	cmp #$18
+	bne +
+	lda #'x'
++	rts
+
+; BACK / FWD: one move back / forward through the game record (GAME holds GMAX plies)
+BACK	lda NPLY
+	ora NPLY+1
+	bne +
+	rts
++	jsr GMAXUP
+	lda NPLY
+	sec
+	sbc #1
+	sta RPT
+	lda NPLY+1
+	sbc #0
+	sta RPT+1
+	jmp REPLAY
+FWD	jsr GMAXUP
+	lda NPLY
+	cmp GMAX
+	lda NPLY+1
+	sbc GMAX+1
+	bcc +
+	rts
++	lda NPLY
+	clc
+	adc #1
+	sta RPT
+	lda NPLY+1
+	adc #0
+	sta RPT+1
+	jmp REPLAY
+GMAXUP	lda GMAX		; GMAX = max(GMAX, NPLY)
+	cmp NPLY
+	lda GMAX+1
+	sbc NPLY+1
+	bcs +
+	lda NPLY
+	sta GMAX
+	lda NPLY+1
+	sta GMAX+1
++	rts
+; REPLAY and the routines after it, to the level tables: program/inputc.a, run at $0400 (chess64.a)

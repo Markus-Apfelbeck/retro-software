@@ -1,0 +1,9 @@
+# The products of build.sh besides the two images pinned in c64/images/SHA256SUMS (sha256, file in build/).
+# The first five are the release set of 13 December 2026 as built from the development tree; chess64-core.prg is
+# the engine alone, assembled from the same commit as the strength tests' core.
+805e3da6de8f8d8f79bf0c0429ef34101ef6aa47a2726fdc92258011f067d427  chess64-bot.prg
+4b16c1fa4a2b7643143f51bceb7c76998b60984d75583ea2ed832375ac0a9efe  chess64-match.prg
+e5628e295db5569b9b3f46e55a6e3ae61c711f686671b6a7ec530e4c4e830e2c  chess64-boot.prg
+f8a728efb7e30e12c6e719f666a4fcc07ad3074d79b0071e48af678dc25680f1  chess64-sta.prg
+3fc017528d5b8b0d28a1008a1fa69f1de30dad52968b6a06049bbf5e13ff21f1  chess64-sav.prg
+1b3a0fd081770f4b7ebc6155681e6bad73fe3023a9284ea28de39a78cdd36baf  chess64-core.prg

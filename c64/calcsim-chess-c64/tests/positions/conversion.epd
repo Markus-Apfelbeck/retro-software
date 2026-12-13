@@ -1,0 +1,55 @@
+# The conversion suite: 50 won positions. Taken from match games that CHESS64 drew from a won position (the first
+# position with CHESS64 to move that Stockfish 19 at depth 12 scores at +400 or better, then every few plies while it
+# stays there) and from end-game starts (K+R, K+Q, K+B+N against the king, and pawn endings). ce: Stockfish's score
+# for the winning side in centipawns; c1: the winning side. The program plays the winning side at 15 s a move
+# against itself defending, until mate, a draw by the rules, or 300 plies.
+r2qk2r/p2b1pp1/2nb4/4p1N1/3pQ3/3B4/PPPP1PPP/R1B1K2R w KQkq - id "conv01"; c1 "win w"; ce 575; acd 12;
+2kr1b1r/1p4p1/2bp1p2/3NpP1p/4P3/5P2/P1PK3P/1R3B1R w - - id "conv02"; c1 "win w"; ce 405; acd 12;
+8/1R3p1k/6p1/b3N3/b3PK2/4PPPP/3r4/8 w - - id "conv03"; c1 "win w"; ce 431; acd 12;
+4k3/R7/4N3/5K2/b3P3/4PPPP/r2b4/8 w - - id "conv04"; c1 "win w"; ce 482; acd 12;
+4k3/5r2/8/8/4PK2/4PPPP/3N4/8 w - - id "conv05"; c1 "win w"; ce 432; acd 12;
+4k3/4r3/4K3/8/4P3/4PPPP/8/5N2 w - - id "conv06"; c1 "win w"; ce 440; acd 12;
+4k3/8/8/3K4/4P3/4PPPP/7N/7r w - - id "conv07"; c1 "win w"; ce 403; acd 12;
+8/4k3/8/4PP2/r2K1N2/4P3/8/8 w - - id "conv08"; c1 "win w"; ce 427; acd 12;
+8/8/2K1Pk2/p5b1/1r1R4/1P6/1P1p4/3B4 w - - id "conv09"; c1 "win w"; ce 445; acd 12;
+8/8/3K4/p7/4k3/1P6/3p4/3B4 w - - id "conv10"; c1 "win w"; ce 465; acd 12;
+8/8/8/1K1k4/8/1P6/3p4/3B4 w - - id "conv11"; c1 "win w"; ce 591; acd 12;
+8/8/1PK5/8/8/8/3p1k2/3B4 w - - id "conv12"; c1 "win w"; ce 649; acd 12;
+1Q6/8/2K5/8/8/8/3k4/8 w - - id "conv13"; c1 "win w"; ce 650; acd 12;
+8/8/2K5/8/8/8/2Q5/5k2 w - - id "conv14"; c1 "win w"; ce 9996; acd 12;
+r1bq1rk1/1p1nbpp1/1n5p/1N1pp3/8/BR1B1N1P/P1PQ1PP1/4R1K1 b - - id "conv15"; c1 "win b"; ce 622; acd 12;
+2bq1rk1/1p1n1pp1/1n5p/8/4R3/N4N1P/P1PQ1PP1/6K1 b - - id "conv16"; c1 "win b"; ce 587; acd 12;
+5rk1/1p3pp1/1n3N1p/2n5/3R4/N6P/P1Pq1PP1/6K1 b - - id "conv17"; c1 "win b"; ce 545; acd 12;
+6k1/1p3p2/1n3p1p/2n5/3R4/N6P/P1P2PPK/4r3 b - - id "conv18"; c1 "win b"; ce 448; acd 12;
+6k1/1R3p2/5p1p/3n4/2P5/N5KP/P4nP1/7r b - - id "conv19"; c1 "win b"; ce 445; acd 12;
+6k1/5p2/5p1p/6n1/2P5/2n3KP/PRN3P1/r7 b - - id "conv20"; c1 "win b"; ce 435; acd 12;
+r4kn1/q7/1RpPp1p1/P3Q3/5pr1/7K/5P1P/5R2 w - - id "conv21"; c1 "win w"; ce 419; acd 12;
+r4k2/8/1RpPp2n/P4qQ1/4K3/8/5P1P/5R2 w - - id "conv22"; c1 "win w"; ce 617; acd 12;
+8/3Pkn2/1Rp5/r4p2/5K2/8/5P1P/3R4 w - - id "conv23"; c1 "win w"; ce 609; acd 12;
+3n4/3Pk3/1R6/5K2/8/5P2/r7/3R4 w - - id "conv24"; c1 "win w"; ce 602; acd 12;
+3n4/3Pk3/3R4/3R4/8/r3KP2/8/8 w - - id "conv25"; c1 "win w"; ce 558; acd 12;
+3n4/3Pk3/3R4/3R4/5K2/r4P2/8/8 w - - id "conv26"; c1 "win w"; ce 555; acd 12;
+8/8/4k3/8/8/8/8/Q3K3 w - - id "conv27"; c1 "win w"; ce 545; acd 12;
+8/8/4k3/8/8/8/8/R3K3 w - - id "conv28"; c1 "win w"; ce 444; acd 12;
+8/8/8/4K3/7k/8/6R1/8 w - - id "conv29"; c1 "win w"; ce 505; acd 12;
+5k2/8/8/8/8/8/1K6/7R w - - id "conv30"; c1 "win w"; ce 474; acd 12;
+8/6k1/8/8/8/8/R7/3K4 w - - id "conv31"; c1 "win w"; ce 447; acd 12;
+8/8/6R1/8/8/7k/2K5/8 w - - id "conv32"; c1 "win w"; ce 498; acd 12;
+8/8/8/6k1/4R3/8/7K/8 w - - id "conv33"; c1 "win w"; ce 456; acd 12;
+8/8/8/1R6/8/1K6/3k4/8 w - - id "conv34"; c1 "win w"; ce 441; acd 12;
+2R5/8/3K4/8/4k3/8/8/8 w - - id "conv35"; c1 "win w"; ce 433; acd 12;
+3R4/7K/8/8/8/5k2/8/8 w - - id "conv36"; c1 "win w"; ce 442; acd 12;
+8/8/5R2/3k4/8/2K5/8/8 w - - id "conv37"; c1 "win w"; ce 460; acd 12;
+8/8/8/4k3/8/K7/3R4/8 w - - id "conv38"; c1 "win w"; ce 451; acd 12;
+2K5/8/1Q6/8/8/8/6k1/8 w - - id "conv39"; c1 "win w"; ce 675; acd 12;
+8/8/7k/8/8/5KQ1/8/8 w - - id "conv40"; c1 "win w"; ce 9997; acd 12;
+Q7/4k3/6K1/8/8/8/8/8 w - - id "conv41"; c1 "win w"; ce 9997; acd 12;
+K7/8/8/8/8/2Q5/k7/8 w - - id "conv42"; c1 "win w"; ce 684; acd 12;
+8/6k1/4Q3/8/1K6/8/8/8 w - - id "conv43"; c1 "win w"; ce 9994; acd 12;
+6B1/8/5KN1/8/8/8/8/3k4 w - - id "conv44"; c1 "win w"; ce 255; acd 12;
+5K2/8/k7/8/8/N7/8/1B6 w - - id "conv45"; c1 "win w"; ce 248; acd 12;
+1K6/8/5k1B/8/8/8/8/2N5 w - - id "conv46"; c1 "win w"; ce 219; acd 12;
+4k3/8/4K3/4P3/8/8/8/8 w - - id "conv47"; c1 "win w"; ce 538; acd 12;
+4k3/8/4K3/4P3/8/8/8/8 b - - id "conv48"; c1 "win w"; ce 501; acd 12;
+8/1p6/8/8/8/8/6P1/k1K5 w - - id "conv49"; c1 "win w"; ce 478; acd 12;
+7k/ppp5/8/PPP5/8/8/8/7K w - - id "conv50"; c1 "win w"; ce 456; acd 12;

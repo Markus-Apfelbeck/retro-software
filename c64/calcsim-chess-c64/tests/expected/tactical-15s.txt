@@ -1,0 +1,16 @@
+# name|move|score|depth|nodes|loss (cp, Stockfish 19 depth 16)|drop: positions/tactical.txt with 15 s of machine time a
+# move (900 ticks of the clock, the book off) on build/chess64-core.prg. LEO VI.1 drops 11 of the 14.
+g001|g4g6|-108|3|3026|699|drop
+g004|f1d3|95|4|2677|743|drop
+g005|e7e5|-61|3|2705|44|ok
+g006|b3a5|217|3|3307|754|drop
+g009|c7c5|13|4|3028|33|ok
+g018|c3e4|-59|3|2989|261|drop
+g023|g4f3|-49|3|3093|226|drop
+g031|d1f1|306|3|2989|687|drop
+g032|a2a4|72|4|2981|663|drop
+g034|g2h1|198|5|3405|659|drop
+g035|g7h6|27|3|3318|364|drop
+g036|c4c5|71|4|2853|456|drop
+g038|a1a5|41|2|2439|4|ok
+g039|g7f6|18|4|3607|380|drop

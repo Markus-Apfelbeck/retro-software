@@ -1,0 +1,368 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CHESS64-2026 for a stock C64 (edition B): the B0 engine (CHESS8080-2026's algorithm, native 6510) and the C64 shell.
+; MicroChess: Copyright 1976 Peter Jennings benlo.com. 2026 completion and 6510 code: MIT, see LICENSE.
+!cpu 6510
+; the advanced engine features kept by SPRT (docs/HISTORY.md)
+FREP = 1	; +28.2 Elo [+11.0, +45.6]
+FSTG = 1	; +13.8 Elo [+3.1, +24.5]
+FRFP = 1	; +42.2 Elo [+20.3, +64.6]
+FLMR = 1	; +45.0 Elo [+22.0, +68.4] (with FLMRT, from DEPTH 2)
+FLMRT = 1
+LMRD = 2
+LMRMIN = 0
+FTT = 1	; +10.3 Elo [+2.0, +18.6] (TT v2 without PVS)
+FTT2 = 1
+; (LEO II/III cut, 11 Dec) t6 is the exhibit default: the tapered evaluation (FTP, the end-game set PST2 and VTAB2 in the
+; dead tail) with its Texel tables t11. SPRT H1 +79.5 Elo [+56.5, +103.3]. (LEO I's one-set
+; tables t4, +14.4 Elo [+3.3, +25.4] over the hand tables, are not in this release.)
+FTP = 1
+TUNED = 11 - 7 * (1 - FTP)
+; four gains of 10 Dec taken together: passed pawns in the end game (FPP), the checks at the quiescence frontier,
+; the whole move time, the history heuristic (FHIST); +27.4 Elo [+10.3, +44.6] against the reference core before them
+FPP = 1
+PPTAB = 0	; (FHIST owns $AC00)
+FHIST = 1
+; (LEO I) the conversion package: the mop-up for the side with mating material (FMU) and the
+; 50-move progress pressure (FHM). Kept for the rival games: conversion suite 42/50 against 32/50, the
+; 20 rival draws 20/20 on the LEO I base. Self-play at 15 s: no verdict at 4,000 games, -5.6 Elo [-14.5, +3.4].
+FMU = 1
+; (LEO III cut, 11 Dec) the root aspiration window (FASP: from depth ASPD 3, +-ASPW 50 around the last score) is
+; the exhibit default: (t6 + FASP against t6) H1 +15.8 Elo [+6.5, +25.1] at 3,892 games;
+; on the LEO I core H1 +26.3 [+13.8, +38.8].
+FASP = 1
+; (LEO IV cut) the transposition table with the right bounds (TTBNDFIX), bounds cut off at any window and exact
+; entries only at a null window (TTFW 2), and a replaced slot-0 entry kept in slot 1 (TTBUMP): against
+; the LEO III core H1 +15.2 Elo [+6.1, +24.3] at 3,930 games.
+; (LEO V, 11 Dec) The virtual stand-pat child (a DEPTH 1 node answering its child's stand pat without making the
+; move) searched the same trees 1.9 % faster, but its 504 bytes did not fit below VTAB2 in the program; it was left out
+; of the programs and is not in this release.
+FVNULL = 0	; (LEO II) verified null move (engine.a NULLMV); it brings FNULL, so TABREL = 0
+NFIO = 0	; (LEO IV) NF under I/O (engine.a): TABREL stays on beside the null move
+SPIO = FBOOK2	; (LEO V space plan A) the SAN parser as an overlay: stored under I/O at SPIOA, copied to
+				; SPRUN for each call (program/san.a); 0 = resident, as before (byte-identical)
+!ifndef FNOVFLG { FNOVFLG = 0 }	; (match builds) the visitor's flag on the program's own clock does not end the game (the arbiter's clock governs)
+!ifndef FNOFLG { FNOFLG = 0 }	; (the match form) no flag check on the program's clocks, for either side: only the arbiter ends a game on time
+FINCSU = 1	; (FINC) F1 restarts both display clocks: the set opening is charged to nobody, as by the arbiter (rule A)
+!ifndef FT1K { FT1K = 0 }	; (FINC) one frame more per program move on FINC's clock (MUSED): the gap between the relay's last key and A1's T1
+!ifndef FARBEND { FARBEND = 0 }	; (match build) no automatic draw by repetition or the 75-move rule from the program: the arbiter ends them
+TABGEN = FBOOK2	; (LEO V space plan B) GT3, MVVB, CR1/CR8, MUL3, G24AD*, G16AD* made at start in cold RAM
+SPIOA	= $da00		; three pages of the engine's range under I/O ($DA00-$DCFF; NF's home under NFIO, so not with NFIO)
+SPRUN	= $7c00		; MVSTK's top (MVLIM $7F00), as the statistics overlay's run copy: free outside a search
+!if NFIO { !error "SPIO and NFIO both use $DA00-$DCFF" }
+!if FBOOK2 = 0 { !error "SPIO is for FBOOK2 builds (the copy at start rides in the books' $01 = $34 window)" }
+TABREL = (1 - FNULL) | NFIO | FNSTK	; (LEO I) the page-aligned tables outside the code window (below, after the load-image
+			; segments); their RAM is NF's area, so not with the null move
+FCM = 0
+STREL = 1	; (LEO I) MAIN's one-time start runs from the load image, outside the code window (below)
+; (LEO VI.1) the resident high block: the clock (program/finc.a), the hint (program/uihint.a) and the statistics' counting
+; (program/stats.a) run at HIRUN ($8C80-$8F7F), plain RAM between SANBUF's end and HBUF that no build used (the room map of
+; 12 Dec 2026). Stored at the end of the load image and copied there by MAIN; 0 = in the code window, as before
+; (byte-identical). It frees their bytes below VTAB2 for the engine, whose own addresses do not move: engine.a comes first.
+FCONS = 0		; (LEO I) no harness console (PERFT, FENCMD) in the exhibit: the shell calls neither
+; (LEO I) the exhibits take the engine's size levers: the knights of full generation by the king's loop,
+; ATTKD's knight test with the shared exact loop (FKNL 1) and ATTKD's rays as loops (FAKU 0). The cores
+; (chess64-core.a) default to the fastest forms (FKNL 0, FAKU 2).
+FKNL = 1
+FAKU = 0
+BOOKREL = 1		; FBOOK2: the books live in a relocated segment (docs/DESIGN.md)
+BOOKIO = 1		; ... under I/O
+SCHEME = 2	; (LEO II) the look: the LEO II board and panel (program/disp.a; LEO I's scheme 0 is not in this release)
+FTHI = SCHEME = 2	; (LEO II item 4) THINK calls THIUPD after each iteration (the thinking info)
+; (LEO II, FTP) the tapered evaluation's second value table VTAB2 in the exhibit: 3 pages of the load image's dead tail
+; below FONT, written by VTIN2 once MAIN has copied out every segment stored there (program/start.a)
+VTAB2 = $5900
+!source "engine/vars.a"
+	* = $0801
+	!word +, 2026
+	!byte $9e
+	!text "2061", 0
++	!word 0
+	jmp MAIN
+!source "engine/engine.a"
+!source "engine/tables.a"
+!source "program/disp.a"
+!source "program/san.a"
+!source "program/input.a"
+H013E	= CAPCMP		; the record full: its first plies leave it (program/inputc.a)
+; the build id (build.sh passes the commit as BUILDC): "BID", the commit (28 bits, little endian), the feature
+; byte 1: FREP 1, FTT 2, FQS 4, FPVS 8, FTTB 16, and 128 when the build is NOT from a clean commit
+; byte 2: FTT2 1, FROOTPVS 2, FHIST 4, FNULL 8, FLMR 16, FRFP 32, FSEE 64, FNMR3 128; byte 3: TUNED;
+; byte 4: FSTG 1, FKSH 2, FCM 4, FLMRT 8, FCOP 16 (1541 co-processor), FBOOK2 32 (trie book), FPON 64 (pondering)
+FTTB = 0
+!ifndef NOCOPTXT { NOCOPTXT = 0 }	; 1: a build without the co-processor for visitors (the LEO VI.1 exhibit): the
+				; status row's "1541 off" field stays blank (textsd.a) and the help line names no co-processor
+				; (helpt.a). The texts keep their lengths, so no address after them moves.
+!if NOCOPTXT & FCOP { !error "NOCOPTXT is for builds without the co-processor" }
+BUILDID	!text "BID"
+	!byte <BUILDC, >BUILDC, ^BUILDC, (BUILDC >> 24) & $ff
+	!byte FREP + 2 * FTT + 4 * FQS + 8 * FPVS + 16 * FTTB + 128 * BUILDDIRTY
+	!byte FTT2 + 2 * FROOTPVS + 4 * FHIST + 8 * FNULL + 16 * FLMR + 32 * FRFP + 64 * FSEE + 128 * FNMR3
+	!byte TUNED		; 0 = hand tables, n = engine/pst-tn.a
+	!byte FSTG + 2 * FKSH + 4 * FCM + 8 * FLMRT + 16 * FCOP + 32 * FBOOK2 + 64 * FPON	; byte 4
+CODEEND
+!if CODEEND > FONT { !error "code runs into FONT" }
+!if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }
+!if VTAB2 + $300 > FONT { !error "FTP: VTAB2 runs into FONT" }
+; the FBOOK2 books: loaded after the code, copied to BOOKRUN by BKCOPY at start (docs/DESIGN.md): $B000 is the
+; transposition table's area, free while FTT = 0
+BOOKRUN	= $d000		; the RAM under I/O (the TT keeps $B000-$BDFF); the walker reads through BKRDIO
+BOOKLD
+!pseudopc BOOKRUN {
+!source "book/book2.a"
+!source "program/helpt.a"		; the help text rides with the books under I/O
+!source "program/textsi.a"		; and the texts PRSTR prints
+!source "program/textsd.a"
+BOOKEND
+}
+BOOKLEN	= BOOKEND - BOOKRUN
+!if BOOKRUN + BOOKLEN > $e000 { !error "the books exceed $D000-$DFFF" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; G24, the sprite forms: stored after the code, assembled for their run address, the sprite blocks at
+; $C400 (SPRB = 16), and copied there by MAIN before anything else. DRAWSQ reads the forms there (G24ADL).
+GLYLD
+!pseudopc $c400 {
+BOLD = SCHEME = 2	; (LEO II) 1: the bold set (tools/gen_glyphs.py --bold: bold inner lines on
+				; SOLID, 1-pixel OUTLINE), the wood scheme's default (program/disp.a)
+!source "program/gfx/glyph24b.a"
+GLYEND
+}
+GLYLEN	= GLYEND - G24
+!if GLYLEN != 18 * 64 { !error "G24 is 18 sprite blocks" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; the cold input routines (program/inputc.a): run at $0400-$07FF, the C64's default screen (free while the
+; VIC shows bank 3); stored after the code, copied by MAIN after CPAUTO and the books (the KERNAL's interrupt may
+; touch the screen until then) and before FONT is filled over the load image
+COLDLD
+!pseudopc $0400 {
+!source "program/inputc.a"
+!source "program/uimk.a"		; (LEO II) the last move's marks: LMKOFF, LMKON, LMKALL
+COLDEND
+}
+COLDLEN	= COLDEND - $0400
+!if COLDLEN > $400 { !error "the cold input routines exceed $0400-$07FF" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; CAPCMP (program/capc.a): run at $CBA0-$CC9F, copied by MAIN with the cold input routines (one page)
+CAP2LD
+!pseudopc $cba0 {
+!source "program/capc.a"
+!source "program/uifr.a"		; (LEO II) FRAMECOL
+CAP2END
+}
+!if CAP2END - $cba0 > $100 { !error "CAPCMP exceeds $CBA0-$CC9F" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO II) the user interface's cold part (program/uihi.a: the frame cells, the last move's marks): run at $FF40-$FFF9,
+; plain RAM under the KERNAL ROM after the bitmap; copied by MAIN with the cold input routines
+UIHI	= FLMK
+UIHILD
+!pseudopc $ff40 {
+UIHIRUN
+!source "program/uihi.a"
+}
+UIHILEN	= UIHIEND - UIHIRUN
+!if UIHIEND > $fffa { !error "the UI's cold part exceeds $FF40-$FFF9" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO II item 6) the statistics' display STSHOW, an overlay: assembled for $7C00 (the top of MVSTK, free outside a
+; search), stored in the load image, copied by MAIN under I/O to STOIO ($DD00-$DFEF, the UI's range under I/O by
+; project decision of 10 Dec), and copied from there to $7C00 by STSHV at the end of a game, each time
+; before it is drawn (a search may overwrite it afterwards)
+STOIO	= $dd00
+STORUN	= $7c00
+!if FSTDISK {
+; (LEO V, FSTDISK) the play disk's exhibit: the statistics' display is the disk overlay "CHESS64.STA" (assembled for
+; STORUN only in a SAVIMG build, cut out by tools/overlays.py); the load image holds only the resident loader KLOAD
+; (program/kload.a), assembled for KLRUN, copied by MAIN under I/O to STOIO + (KLRUN & $FF), and by STSHV as the two
+; pages STOIO..+$1FF to $7E00-$7FFF (the bytes below KLRUN are the statistics overlay's, loaded afterwards)
+KLRUN	= $7e90
+STOLD
+!pseudopc KLRUN {
+!source "program/kload.a"
+KLEND
+}
+STOLEN	= KLEND - KLRUN
+!if KLEND > $8000 { !error "KLOAD's run copy exceeds MVSTK ($7E80-$7FFF)" }
+} else {
+STOLD
+!pseudopc STORUN {
+!source "program/statsd.a"
+STOEND
+}
+STOLEN	= STOEND - STORUN
+!if STOIO + STOLEN > $dff0 { !error "the statistics overlay exceeds $DD00-$DFEF" }
+!if STOEND > $8000 { !error "the statistics overlay's run copy exceeds MVSTK ($7C00-$7FFF)" }
+}
+!if STOIO < $dd00 { !error "the statistics overlay below $DD00 (the engine's range under I/O)" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO V, SPIO) the SAN parser's overlay: assembled for SPRUN, stored in the load image, copied by MAIN under I/O to
+; SPIOA ($01 = $34 with the books), and from there to SPRUN by SANPARSE (program/san.a) at each call
+SPLD
+!pseudopc SPRUN {
+!zone sanp {
+!source "program/sanp.a"
+!source "program/sanpd.a"
+}
+SPOEND
+}
+SPOLEN	= SPOEND - SPRUN
+!if SPOLEN > $300 { !error "the parser overlay exceeds three pages" }
+!if SPRUN < MVSTK + 220 * 4 { !error "the parser overlay's run copy lies over the visitor's legal moves (GENLEG at MVSTK)" }
+!if SPRUN + $300 > MVLIM { !error "the parser overlay's run copy exceeds MVLIM" }
+!if SPIOA + $300 > $dd00 { !error "the parser overlay under I/O runs into STOIO" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO II item 6) the statistics' helpers in cold RAM, copied by MAIN: NUM16 and the cells at $033C-$03FB, STLD and
+; DIV32 at $02A7-$02FF, MUL10 and STPUT at $C8C0-$C8FF
+STNLD
+!pseudopc $033c {
+STNRUN
+!source "program/statsn.a"
+STNEND
+}
+STNLEN	= STNEND - STNRUN
+!if STNEND > $03fc { !error "the statistics' cells exceed $033C-$03FB" }
+!if FSTDISK {
+; (FAVG, FSTDISK) T0STMP, T0SKEY, KRTS (program/t0k.a) at $02A7: STLD and DIV32 ride in CHESS64.STA (STSHOW and SAVESC only)
+T0KRUN	= $02a7
+T0KLD
+!pseudopc T0KRUN {
+!source "program/t0k.a"
+T0KEND
+}
+T0KLEN	= T0KEND - T0KRUN
+!if T0KEND > $0300 { !error "T0STMP exceeds $02A7-$02FF" }
+} else {
+STHLD
+!pseudopc $02a7 {
+STHRUN
+!source "program/statsh.a"
+STHEND
+}
+STHLEN	= STHEND - STHRUN
+!if STHEND > $0300 { !error "the statistics' arithmetic exceeds $02A7-$02FF" }
+}
+STMLD
+!pseudopc $c8c0 {
+STMRUN
+!source "program/statsm.a"
+STMEND
+}
+STMLEN	= STMEND - STMRUN
+!if STMEND > $c900 { !error "MUL10 and STPUT exceed $C8C0-$C8FF" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO I) the page-aligned tables, outside the code window. PST and PSTK stay here in the load
+; image, page-aligned (the pad costs nothing here): MAIN calls VTINIT once, before anything is written over the
+; image, and INITT does not call it again (nothing rewrites VT but SETEND's king half). PSTK is copied to KTBRUN for
+; SETEND, GTR (assembled for GTRRUN) to its page: both in NF's area ($BE00-$BF67), free while FNULL = 0.
+!if FNULL & (1 - NFIO) & (1 - FNSTK) { !error "TABREL uses NF's area ($BE00-$BF5F): not with FNULL unless NF is under I/O (NFIO) or on the stack (FNSTK)" }
+	!align 255, 0
+!source "engine/tabpst.a"
+; (LEO II, FTP) the end-game set PST2 / PSTK2 and its index PSTIX2, here in the load image like PST: VTIN2 reads them,
+; and MAIN copies PSTK2's high half (the end-game king) into KTBRUN for SETEND
+	!align 255, 0
+PST2
+!source "engine/pst2-t11.a"
+PSTK2	= PST2+$100
+PSTIX2
+	!byte $00,0,$00,$00
+	!byte $00,>PST2,<VALP,>VALP
+	!byte $08,>PST2,<VALNE,>VALNE
+	!byte $08,>PSTK2,$00,$00
+	!byte $00,0,$00,$00
+	!byte $80,>PST2,<VALBE,>VALBE
+	!byte $88,>PST2,<VALRE,>VALRE
+	!byte $00,>PSTK2,<VALQE,>VALQE
+FTPTEND
+!source "engine/psqv.a"		; VTINIT and PSQV run here, in the load image, once (MAIN's first call after the G24 copy)
+!source "engine/vtinit.a"
+VTIEND
+!if (VTIEND > VTAB2) & (PST < VTAB2 + $300) { !error "FTP: VTAB2 lies over the tables or VTINIT that VTIN2 still reads" }
+GTRLD
+!pseudopc GTRRUN {
+!source "engine/tabgtr.a"
+GTREND
+}
+!if GTREND > NF + 9 * 40 { !error "GTR's run copy exceeds NF's area" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO I) G16 (the trays' figurines, 384 B) and G8 (the move list's, 48 B) outside the code window, in plain
+; RAM (reads under I/O lost key presses: docs/LESSONS.md): G16 at $6380-$64FF (CMF, INBUF, CMT: FCM is off and
+; the exhibit has no console), G8 at $CCA0 (after CAPCMP's page). Their run addresses lie inside the load image's
+; range, so MAIN copies them after every other segment has been taken from the image.
+!if * < KILLS {
+	!fill KILLS - *, 0	; (a short image, e.g. without the books: the two segments below must lie from $6500 up)
+}
+!if FCM | FCONS { !error "GLYREL puts G16 into CMF/INBUF/CMT: not with FCM or the console" }
+G16LD
+!pseudopc CMF {
+!source "program/gfx/glyphs.a"
+G16END
+}
+!if G16END - G16 != 384 { !error "G16 is 12 forms of 32 bytes" }
+!if G16END > KILLS { !error "G16's run copy exceeds $6380-$64FF" }
+G8LD
+!pseudopc $cca0 {
+!source "program/gfx/glyph8.a"
+G8END
+}
+!if G8END > VTAB { !error "G8's run copy exceeds $CCA0-$CCFF" }
+!if (G16LD < G16END) | (G8LD < G16END) { !error "G16's run address overlaps its own or G8's load image" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO I) MAIN's one-time start, the cursor form it copies and CPCOPY: assembled here, at the end
+; of the load image, and run in place once (the BASIC stub's jmp MAIN). It ends with jmp NEWGAME, the only re-entry;
+; the engine's RAM under it (GAME, GKEYS, UNDO ...) is first written by NEWGAME's INITT and NEWPOS. While it runs it
+; writes FONT ($5C00-$5FFF), G16's RAM ($6380-$64FF) and addresses outside the load image, so it must lie from $6500 up.
+STARTLD
+!source "program/start.a"
+!if CAP2END > G24ADL { !error "TABGEN: CAPCMP's page runs into G24ADL" }
+!if G8END > GT3 { !error "TABGEN: G8 runs into GT3" }
+!if COLDEND > CR1 { !error "TABGEN: the cold block runs into CR1" }
+!if STNEND > G16ADL { !error "TABGEN: the statistics' cells run into G16ADL" }
+!if G16ADH + 12 > $03e0 { !error "TABGEN: G16ADH runs into NAMEBUF" }
+	jmp NEWGAME
+!source "program/curdat.a"
+!source "engine/zinit.a"		; ZINIT, ZRND: called once by MAIN (INITT does not call it with STREL)
+STARTEND
+!if STARTLD < KILLS { !error "the start-up segment lies below $6500: MAIN would write over itself (FONT, G16)" }
+!if STARTEND > MVEND { !error "the start-up segment exceeds the engine's RAM" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO VI.1, CODEHI) the resident high block: assembled for HIRUN, stored here after the start-up segment (which
+; MAIN runs in place, so nothing before this copy writes over it) and copied by MAIN, three pages, to $8C80-$8F7F. Its
+; code is resident like the code window's: the clock's FINCR/PRESET/FINCT1, the hint, the statistics' counting.
+HIRUN	= $8c80
+HILD
+!pseudopc HIRUN {
+!if FINC {
+!source "program/finc.a"
+}
+!source "program/uihint.a"
+!source "program/stats.a"
+HIEND
+}
+HILEN	= HIEND - HIRUN
+!if HIEND > HBUF { !error "the resident high block runs into HBUF ($8F80)" }
+!if FSEEL & (SLBASE >= HIRUN) & (SLBASE < HIEND) { !error "SLBASE lies in the high block's code" }
+!if FSEEL & (SLBASE >= HIRUN) & (SLBASE + $65 > HBUF) { !error "the SEE lists run into HBUF" }
+!if HIRUN < SANBUF + 8 * 400 { !error "the resident high block lies over SANBUF" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO II) the disk overlay "CHESS64.SAV" (program/scsave.a): only in a SAVIMG build, at the image's very end, so
+; that every address before it is the shipping build's; tools/overlays.py cuts it out into build/chess64-sav.prg
+!ifndef SAVIMG { SAVIMG = 0 }
+!if FSTDISK & SAVIMG {
+; (LEO V, FSTDISK) the disk overlay "CHESS64.STA" (program/statsd.a, its first word BUILDC's low word): only in a SAVIMG
+; build, after every byte of the shipping build; tools/overlays.py cuts it out into build/chess64-sta.prg
+STALD
+!pseudopc STORUN {
+STARUN
+!source "program/statsd.a"
+!source "program/statsh.a"		; (FSTDISK) STLD, DIV32 for STSHOW and SAVESC (formerly at $02A7)
+STAEND
+}
+!if STAEND > KLRUN { !error "CHESS64.STA runs into KLOAD's run copy (KLRUN)" }
+}
+!if FSCORE & SAVIMG {
+SAVLD
+!pseudopc $7900 {
+SAVRUN
+!source "program/scsave.a"
+SAVEND
+}
+!if SAVEND > $7c00 { !error "CHESS64.SAV exceeds $7900-$7BFF" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+}

@@ -1,0 +1,39 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; (LEO II) the hint on the board: "?" marks the move the program expects with corner brackets in the hint colour
+; (HBRKC) on its from- and to-square, beside the text hint in the input line; RETURN plays it as if typed, any other
+; key discards it (the brackets, the line and the status message). Drawn on the key press only (LMKSQ draws the
+; brackets with DRAWSQ), never per frame. In the code window (the cold areas are full; LEO II's
+; code window still ends below LEO I's, see docs/DESIGN.md).
+; HNSET: HINT found its move (SANMV left MFRM, DMTO): mark both squares and draw them
+HNSET	ldx MFRM
+	stx HNF
+	jsr DRAWSQ
+	ldx DMTO
+	stx HNT
+	jmp DRAWSQ
+; HNCLR: the hint's brackets off (both squares redrawn plainly) and the status row's resting text back; nothing
+; when no hint is shown. Clobbers A, X, Y.
+HNCLR	ldx HNF
+	bmi +
+	ldy HNT
+	lda #$ff
+	sta HNF
+	sta HNT
+	sty LMKR
+	jsr DRAWSQ
+	ldx LMKR
+	jsr DRAWSQ
+	jmp STATCLR
++	rts
+; HNGET: VISITOR's key read. A hint shown is discarded by any key but RETURN (brackets, line, status); then the
+; key goes on as usual (a command key on the now empty line acts as a command). Out: A = KEY.
+HNGET	jsr GETKEY
+	sta KEY
+	ldx HNF
+	bmi +
+	cmp #KRET
+	beq +
+	jsr HNCLR
+	jsr LINECLR
++	lda KEY
+	rts

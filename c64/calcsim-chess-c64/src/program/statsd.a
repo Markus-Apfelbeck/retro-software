@@ -1,0 +1,265 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; (LEO II item 6) the end-of-game statistics, the display (program/stats.a counts): STSHOW, in the code window (369 B:
+; no cold area holds it). Called after the game only (ENDG1, F6). Its helpers run in cold RAM: NUM16 and the cells
+; at $033C (statsn.a), STLD and DIV32 at $02A7, MUL10 and STPUT at $C8C0 (statsh.a).
+!if FSTDISK {
+	!word BUILDC & $ffff	; (FSTDISK) CHESS64.STA's mark: KLSTA runs it only with this build's BUILDC
+}
+; STSHOW: the move list's block shows the statistics: row 0 the heading, rows 1-6 a label (MSTL, under I/O, one
+; string per row) and a
+; value each (STV: 16 bits; STFMT: 0 a number, 1 minutes:seconds, 2 tenths "n.n"), the last row the F6 note.
+; The program's rows stay empty when it made no search.
+STSHOW	lda #1
+	sta STSH
+	lda NPLY		; moves: (NPLY + 1) / 2 + MVOFS
+	clc
+	adc #1
+	tay
+	lda NPLY+1
+	adc #0
+	lsr
+	tax
+	tya
+	ror
+	clc
+	adc MVOFS
+	sta STV
+	txa
+	adc MVOFS+1
+	sta STV+1
+	ldx #3			; each side's time used (seconds)
+-	lda CLKS,x
+	sta STV+2,x
+	dex
+	bpl -
+	lda STD			; the average depth in tenths: STD * 10 / STN (0 without a search)
+	ldx STD+1
+	ldy #1
+	jsr STLD
+	lda STN
+	sta DVS
+	ora STN+1
+	beq +
+	jsr MUL10
+	lda STN+1
+	sta DVS+1
+	jsr DIV32
++	ldx #6
+	jsr STPUT
+	lda STF			; nodes per second: STNOD / (STF / RATE)
+	ldx STF+1
+	ldy RATE
+	jsr STLD
+	lda STF+2
+	sta DVD+2
+	jsr DIV32
+	lda DVD
+	sta DVS
+	lda DVD+1
+	sta DVS+1
+	ora DVS
+	beq +			; (no whole second of search: left 0)
+	ldx #3
+-	lda STNOD,x
+	sta DVD,x
+	dex
+	bpl -
+	jsr DIV32
++	ldx #8
+	jsr STPUT
+	lda STMAX		; the longest decision in seconds
+	ldx STMAX+1
+	ldy RATE
+	jsr STLD
+	jsr DIV32
+	ldx #10
+	jsr STPUT
+	; the rows
+	lda #<MSTL
+	sta STPTR
+	lda #>MSTL
+	sta STPTR+1
+	lda #0
+	sta STROW
+.row	clc
+	adc #PR_LIST
+	sta DROW
+	lda #PCOL
+	sta DCOL
+	lda #PWID
+	jsr CLRTXT
+	lda #PCOL
+	sta DCOL
+	lda STPTR
+	sta P1
+	lda STPTR+1
+	sta P1+1
+	jsr PRSTR		; the label (copied from under I/O by PRSTR)
+	ldy #$ff		; STPTR: past the label's 0 (HRD reads under I/O)
+	lda STPTR
+	sta P1
+	lda STPTR+1
+	sta P1+1
+-	iny
+	jsr HRD
+	bne -
+	tya
+	sec
+	adc STPTR
+	sta STPTR
+	bcc +
+	inc STPTR+1
++	ldx STROW		; rows 1-6: the value
+	dex
+	cpx #6
+	bcs .next
+	lda STN			; the program's rows (3-5) only after a search
+	ora STN+1
+	bne +
+	cpx #3
+	bcs .next
++	lda STFMT,x
+	pha
+	txa
+	asl
+	tax
+	lda STV,x
+	sta DVD
+	lda STV+1,x
+	tax
+	lda #34
+	sta DCOL
+	pla
+	beq .num
+	lsr
+	bcs .mmss
+	lda DVD			; tenths: whole "." tenth
+	ldy #10
+	jsr STLD
+	jsr DIV32
+	lda #35			; (one column right: "Avg depth" is 9 characters)
+	sta DCOL
+	lda DVD
+	ldx #0
+	jsr NUMOUT
+	lda #$2e
+	jsr PUTCH
+	lda DVR
+	ora #$30
+	jsr PUTCH
+	jmp .next
+.mmss	lda DVD			; minutes ":" seconds
+	ldy #60
+	jsr STLD
+	jsr DIV32
+	lda DVD
+	ldx #0
+	jsr NUMOUT
+	lda #$3a
+	jsr PUTCH
+	lda DVR
+	jsr DIG2
+	jmp .next
+.num	lda DVD			; a number, 5 places
+	jsr NUM16
+.next	inc STROW
+	lda STROW
+	cmp #PR_LISTN
+	beq +
+	jmp .row		; (long branch)
++
+!if FSCORE {
+	jsr FRAMER
+	jmp SAVESC		; (LEO II) the game's score file, once per game
+} else {
+	jmp FRAMER
+}
+STFMT	!byte 0, 1, 1, 2, 0, 1	; moves, White, Black, depth, nodes/s, longest
+!if FSCORE {
+; ---------------------------------------------------------------- the score file (LEO II)
+; SAVESC (project decision 10 Dec, the disk rules): once per game, after the statistics, one SEQ file
+; per game, "S-<n>", with the player's name (NAMEBUF, from the boot loader), the result, the statistics and the
+; moves; n from the counter file "SCORE.N" (read, then scratched and written again: no append, no "@0:").
+; Only plain KERNAL calls (SETLFS, SETNAM, OPEN, CHKIN, CHKOUT, CHRIN, CHROUT, CLRCHN, CLOSE, READST). Any
+; error (no device, ST, the error channel not "00") ends it with a one-line note in the statistics' block; the game
+; stays usable. While the KERNAL runs (a few seconds), the screen is blank (the border's colour) and the shell's
+; interrupt is replaced by a shim that only acknowledges; the shell's zero page $90-$BC is kept at SCZP. Runs after the game only, from the overlay's run copy at $7C00.
+NAMEBUF	= $03e0			; $A5, the length, 14 characters (chess64-boot.a)
+SCSTMP	= $03f0			; the game (GAMENR) whose file is written: one file per game, F6 does not repeat it
+				; ($03F1 = NAMEBUF + 17: the boot loader's drive)
+SCZP	= $78c0			; the shell's $90-$BC during the KERNAL calls (MVSTK above the root's moves: free after
+				; the game; the root list ends by $7868 at 218 moves)
+SCOVL	= $7900			; the disk overlay "CHESS64.SAV" (program/scsave.a), loaded here with the KERNAL: $7900-$7BFF
+SETLFS	= $ffba
+SETNAM	= $ffbd
+LOAD	= $ffd5
+SAVESC	lda GAMENR
+	cmp SCSTMP
+	bne +
+	rts
++	sta SCSTMP
+	lda GRES		; the result's text to SCRB as ASCII, now (HRD banks I/O; not while the KERNAL is in)
+	asl
+	tax
+	lda RESTXT-2,x
+	sta P1
+	lda RESTXT-1,x
+	sta P1+1
+	ldy #0
+-	jsr HRD
+	sta SCRB,y
+	beq +
+	cmp #$1b		; (screen codes: letters 1-26 to ASCII upper case, the rest as they are)
+	bcs ++
+	ora #$40
+	sta SCRB,y
+++	iny
+	bne -
++
+	lda #SAVNE - SAVN	; (FSTDISK) the disk overlay and its work through the resident KLOAD (program/kload.a): the
+	sta KLNL		; same choreography
+	lda #<SAVN
+	sta KLNP
+	lda #>SAVN
+	sta KLNP+1
+	lda #<SCOVL
+	sta KLAD
+	lda #>SCOVL
+	sta KLAD+1
+	lda #1
+	sta KLCB
+	jsr KLOAD
+	cmp #$ff
+	bne SVK1
+	lda #SCM1 - SCMSG	; (no overlay: "no disk")
+SVK1	sta SCZP + $2f
+	lda #PCOL		; the note, in the block's row 9
+	sta DCOL
+	lda #PR_LIST + 9
+	sta DROW
+	lda SCZP + $2f
+	clc
+	adc #<SCMSG
+	sta P1
+	lda #>SCMSG
+	adc #0
+	sta P1+1
+	jsr PRSTR
+	lda SCZP + $2f		; saved: the file's number after "saved S-"
+	bne +
+	lda SCOVL + 4		; (SCN, at the overlay's fixed offset 3): below 100 without blanks, else 5 places
+	bne ++
+	ldx SCOVL + 3
+	cpx #100
+	bcs ++
+	txa
+	jsr NUMOUT2
+	jmp +
+++	lda SCOVL + 3
+	ldx SCOVL + 4
+	jsr NUM16
++	jmp FRAMER
+SCRB	!fill 16, 0		; the result's text, ASCII (for CHESS64.SAV's record)
+SAVN	!text "CHESS64.SAV"
+SAVNE
+}

@@ -1,0 +1,274 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; (LEO V, FINC) the increment level "15 min + 10 s" (LEVEL FINCL, LVLGL/LVLGH = the base, FINCI the increment) on the
+; program's machine clock, as the arbiter counts it: a move's time runs from T0 (the opponent's last key: T0STMP at the
+; RETURN taken, or at a game-changing command) to T1 (the reply shown: T1SET), every program move, book and only moves
+; included; the increment is credited when the move is complete (Fischer).
+;   C(n) = (base + FINCI n) RATE - MUSED, the clock left after n program moves (frames; MUSED = the sum of T1 - T0).
+; Allotment of a search (PRESET, after APRE = TIMER - T0 for the work before THINK): R = C(n) - APRE - G, G = 3 s;
+;   MODE = min(R / 32 + FINCI s, R), at least 2 TMARG; R < 2 TMARG: MODE = 2 TMARG (the shortest search).
+; A ponder hit (PHCAP): PONMODE <= C(n) - G - APOSTH (T0 at the hit, so APRE = 0; APOSTH covers the visitor's move
+; made and drawn and the reply shown).
+; No flag fall (the proof, generic in base and increment): THINK ends within MODE (TMARG kept back for the stop),
+; and the time after THINK until the reply is shown is post <= APOSTH (78 ticks) < G (150 PAL, 180 NTSC ticks). So a
+; searched move takes T1 - T0 <= APRE + MODE + post <= C(n) - G + post, and C(n+1) = C(n) - (T1 - T0) + FINCI RATE
+; >= G - post + FINCI RATE > 0. A hit takes T1 - T0 <= PONMODE + APOSTH <= C(n) - G: the same. A book or only move takes
+; T1 - T0 = APRE + post, well below FINCI s (measured: under 1.2 s), so C does not fall. Hence C(n) > 0 after every move,
+; for any base >= 0 and increment >= 2 s; the remaining risk is only an R below 2 TMARG (C(n) < G + 0.72 s), which
+; the induction excludes for increment >= 4 s (C(n) >= G - post + FINCI RATE).
+; The first allotment, R / 32 + increment, draws C down geometrically (C(n+1) >= 31/32 C(n) for searched moves): about 38 s
+; for the first search on 15 + 10, 21 s at move 30, 14 s at move 60 (C never below about 2.5 increments in practice).
+; (LEO V.1) The release allots R / 16 + increment, for searched moves and ponder hits alike (a hit: R = C(n) - G -
+; APOSTH, the same allotment from the hit). R / 32 left almost half of the base unspent at the end of a game, R / 21.3
+; still 22 % (PAL) to 38 % (NTSC) at moves 42-51. The bound is unchanged: MODE, PONMODE <= R in every case (FMD1 and
+; FMDMIN below), so the proof above holds for any allotment.
+FINCL	= 4			; the level (program/inputc.a: LVLSEC 0, LVLG 900, BUDGET adds 10 s a move: the display's clock)
+FINCI	= 10			; the increment (s)
+; The guard G is 5 s (3 s in LEO V; two seconds more against long games in a 200-game match, about 0.125 s of
+; thinking a move at R / 16).
+; ---------------------------------------------------------------------------------------------------------------------
+; FINCR: the program's clock C(n) on the increment level, in frames.
+;
+; MicroChess (Jennings, 1976) had no clock at all: the KIM-1 searched a fixed depth and the player waited. CHESS64's
+; clock levels (LEO I) count frames on the VIC-II's raster interrupt, the one timer every C64 already pays for each
+; frame, and the increment level (LEO V, 11 Dec 2026) adds the Fischer increment for the public match, played at
+; 15 min + 10 s after the 12 Dec 2026 decision.
+;
+;   C(n)     = FS x RATE - MUSED, where FS = base + FINCI x PMV seconds (the base plus every increment earned).
+;              PMV counts the program's completed moves, its own set-opening moves included (arbiter rule A, 11 Dec).
+;   In       LVLGL/LVLGH + FINCL (the base, s), PMV (16 bits), MUSED (24 bits, frames), RATE (50/60), NTSC.
+;   Out      FR (24 bits, signed, frames). FS keeps base + FINCI x PMV (16 bits, s); the NTSC step below reads it.
+;   Clobbers A, X, FT.
+;   Cycles   41 per PMV (the FS sum) + 34 per RATE (the product) + 145 on NTSC, counted from the listing:
+;            about 8,400 at PMV 150, under 9 ms, once per program move (FINCMD) or ponder hit (FINCPH).
+; ---------------------------------------------------------------------------------------------------------------------
+FINCR	lda LVLGL + FINCL	; FS = base, then FINCI added once per move: PMV stays under 400 in any real game, and
+	sta FS			; on a 6510 with no multiply the loop costs fewer bytes than a shift-and-add routine
+	lda LVLGH + FINCL
+	sta FS+1
+	lda PMV
+	sta FT
+	lda PMV+1
+	sta FT+1
+FIR1	lda FT
+	ora FT+1
+	beq FIR3
+	lda FS
+	clc
+	adc #FINCI
+	sta FS
+	bcc FIR2
+	inc FS+1
+FIR2	lda FT			; FT -= 1 (16 bits)
+	bne FIR4
+	dec FT+1
+FIR4	dec FT
+	jmp FIR1
+FIR3	sec			; FR = -MUSED (A = 0 on arrival)
+	sbc MUSED
+	sta FR
+	lda #0
+	sbc MUSED+1
+	sta FR+1
+	lda #0
+	sbc MUSED+2
+	sta FR+2
+	ldx RATE		; FR += FS x RATE (RATE additions of FS)
+FIR5	lda FR
+	clc
+	adc FS
+	sta FR
+	lda FR+1
+	adc FS+1
+	sta FR+1
+	bcc FIR6
+	inc FR+2
+FIR6	dex
+	bne FIR5
+; The NTSC frame rate (FINCNT, 12 Dec 2026). TIMER counts frames, while RATE is the nominal rate. The real
+; rates follow from the VIC-II's line timing (C. Bauer, "The MOS 6567/6569 video controller (VIC-II) and its application
+; in the Commodore 64", 1996, sec. 3.3):
+;   PAL  6569:   985,248 Hz / (312 lines x 63 cycles) = 50.1245 frames/s, against RATE 50;
+;   NTSC 6567R8: 1,022,727 Hz / (263 lines x 65 cycles) = 59.826 frames/s, against RATE 60.
+; MUSED adds up real frames, but FS x RATE converts seconds at the nominal rate. On PAL the clock therefore reads
+; 0.25 % short, which is the safe side. On NTSC it reads long by FS x (60 - 59.826) = 0.174 FS frames, about 5 s at
+; FS = 1,700 s, more than the 3 s guard G. The same 0.29 % showed up in the LEO VI clock gate on 12 Dec as a drift
+; of -3.2 to -3.4 frames a move on NTSC (+2.0 on PAL). So on NTSC this subtracts FS / 8 + FS / 16 = 0.1875 FS frames,
+; two shifts and a subtraction instead of a true multiply by 0.174. It holds back 0.0136 FS frames too many, 0.4 s at
+; FS = 1,700 s; the truncations lose at most 2 frames. The low-clock gate (12 Dec, 15 s bank, 20 moves) then read the
+; clock 0.3 to 0.5 s below the real one on NTSC, and no move ran past its bank.
+	lda NTSC
+	beq FIR7
+	lda FS+1		; FT = FS / 8 (16 bits)
+	lsr
+	sta FT+1
+	lda FS
+	ror
+	lsr FT+1
+	ror
+	lsr FT+1
+	ror
+	sta FT
+	jsr FRSUBT		; FR -= FS / 8
+	lsr FT+1		; FT = FS / 16
+	ror FT
+				; falls into FRSUBT: FR -= FS / 16, and its rts returns from FINCR
+; FRSUBT: FR -= FT. In FR (24 bits, signed), FT (16 bits, unsigned). Out FR. Clobbers A. 36 cycles + the rts.
+FRSUBT	lda FR
+	sec
+	sbc FT
+	sta FR
+	lda FR+1
+	sbc FT+1
+	sta FR+1
+	lda FR+2
+	sbc #0
+	sta FR+2
+FIR7	rts
+; FINSUB: FR -= A (0-255)
+FINSUB	sta FT
+	lda FR
+	sec
+	sbc FT
+	sta FR
+	lda FR+1
+	sbc #0
+	sta FR+1
+	lda FR+2
+	sbc #0
+	sta FR+2
+	rts
+; FINGD: FR -= G, the guard, in frames (FINCG x RATE).
+;   FINSUB takes an 8-bit amount. 3 RATE is at most 180, so one call does; 5 RATE is 300 on NTSC, so the 5 s guard is
+;   taken in two calls, 4 RATE (at most 240) and RATE.
+;   In RATE, FR. Out FR. Clobbers A, FT. Bytes 9 (3 s) or 12 (5 s).
+FINGD	lda RATE
+	asl
+	asl
+	jsr FINSUB		; FR -= 4 RATE
+	lda RATE
+	jmp FINSUB
+; FINC4: Z = 1 on the increment level
+FINC4	lda LEVEL
+	cmp #FINCL
+	rts
+; FINCMD (PRESET, every program move on the increment level): FMV = 1 (T1SET charges the move), MODE the allotment
+FINCMD	jsr FINC4
+	beq +
+	jmp FMD9		; (long branch)
++
+	lda #1
+	sta FMV
+	jsr FINCR
+	jsr FINGD
+	lda FR			; FR -= APRE (16 bits)
+	sec
+	sbc APRE
+	sta FR
+	lda FR+1
+	sbc APRE+1
+	sta FR+1
+	lda FR+2
+	sbc #0
+	sta FR+2
+FMDR	lda FR+2		; (FINCQ) the entry for a hit's R (FINCPH)
+	bmi FMDMIN		; R < 0
+	bne FMD1		; R >= 65536: the cap below is soft's
+	lda FR+1
+	bmi FMD1		; (R >= 32768: as large)
+	bne FMD2
+	lda FR
+	cmp #2 * TMARG
+	bcc FMDMIN
+	bcs FMD2		; (always)
+FMD1	lda #$ff		; R as the hard bound: at most $7FFF
+	sta FR
+	lda #$7f
+	sta FR+1
+FMD2	lda FR			; FT = R / 32 (R <= $7FFF here: 10 bits)
+	sta FT
+	lda FR+1
+	ldx #4			; (FINCQ 3) FT = R / 16
+FMD3	lsr
+	ror FT
+	dex
+	bne FMD3
+	sta FT+1
+	lda #FINCI		; MODE = FINCI s + R / 32
+	jsr MULRATE
+	lda MODE
+	clc
+	adc FT
+	sta MODE
+	lda MODE+1
+	adc FT+1
+	sta MODE+1
+	lda FR			; at most R
+	cmp MODE
+	lda FR+1
+	sbc MODE+1
+	bcs FMD9
+	lda FR
+	sta MODE
+	lda FR+1
+	sta MODE+1
+FMD9	rts
+FMDMIN	lda #2 * TMARG		; (excluded by the proof for increments >= 4 s: the shortest search)
+	sta MODE
+	lda #0
+	sta MODE+1
+	rts
+; FINCT1 (T1SET, after the reply is shown; also runs after the visitor's moves): once per program move: MUSED += T1 - T0,
+; PMV += 1 (the increment)
+FINCT1	lda FMV
+	beq FT19
+	lda #0
+	sta FMV
+	sei
+	lda TIMER
+	ldx TIMER+1
+	cli
+	sec
+	sbc T0S
+	sta FT
+	txa
+	sbc T0S+1
+	sta FT+1
+	lda MUSED		; MUSED += T1 - T0, plus one frame under FT1K (carry set). Why the frame (12 Dec 2026):
+; the arbiter's clock starts at the relay's last key and stops when the reply is shown, while
+	sec			; this clock starts at the RETURN taken and, under A1, stops exactly at "shown". The post-move	; (0.020 s PAL, 0.0167 s NTSC) a move cancels it, a little on the safe side, at 0 bytes.
+	adc FT
+	sta MUSED
+	lda MUSED+1
+	adc FT+1
+	sta MUSED+1
+	bcc FT18
+	inc MUSED+2
+FT18	inc PMV
+	bne FT19
+	inc PMV+1
+FT19	rts
+; FINCPH (PHCAP, a ponder hit; T0 was stamped at the hit's RETURN): PONMODE <= C(n) - G - APOSTH
+; (FINCQ) PONMODE = the allotment for R = C(n) - G - APOSTH, at most R (FMD1/FMDMIN): MODE is kept (a search is live)
+FINCPH	jsr FINC4
+	bne FPQ9
+	lda MODE
+	pha
+	lda MODE+1
+	pha
+	jsr FINCR
+	jsr FINGD
+	lda #APOSTH
+	jsr FINSUB
+	jsr FMDR
+	lda MODE
+	sta PONMODE
+	lda MODE+1
+	sta PONMODE+1
+	pla
+	sta MODE+1
+	pla
+	sta MODE
+FPQ9	rts
+FS	!word 0
+FT	!word 0
+FR	!fill 3, 0

@@ -1,0 +1,446 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; the input's cold routines (REPLAY .. the level tables), assembled for $0400: the C64's default
+; screen, free once the VIC shows bank 3. chess64.a stores them after the code; MAIN copies them there at start.
+; REPLAY: the game again from the start to ply RPT, without animation; trays, list and board redrawn
+REPLAY	jsr REPL0
+	lda #0
+	sta GRES
+	jmp DRAWALL
+; REPL0: the same without the drawing: from the game's start (NEWPOS, or after a compaction the start
+; snapshot and its trays) to ply RPT
+REPL0	lda MVOFS
+	ora MVOFS+1
+	bne +
+	jsr NEWPOS
+	jmp ++
++	jsr SNAPLD
+	jsr NEWGM
+	lda #0
+	sta BOOKOK
+++	ldx #15
+-	lda LOST0,x
+	sta LOST,x
+	lda PROMO0,x
+	sta PROMO,x
+	dex
+	bpl -
+	lda #<GAME
+	sta P0
+	lda #>GAME
+	sta P0+1
+	lda #0
+	sta RPI
+	sta RPI+1
+.rl	lda RPI
+	cmp RPT
+	bne +
+	lda RPI+1
+	cmp RPT+1
+	beq .rend
++	ldy #2
+-	lda (P0),y
+	sta RPE,y
+	dey
+	bpl -
+	ldx RPE+1		; the captured piece
+	lda BRD,x
+	ldy RPE+2
+	bpl +
+	lda STM			; en passant: the opponent's pawn
+	eor #8
+	ora #1
++	and #$0f
+	beq +
+	tax
+	inc LOST,x
++	lda RPE+2		; promotion: the pawn to its tray, the new piece counted
+	and #7
+	beq +
+	ora STM
+	tax
+	inc PROMO,x
+	lda STM
+	ora #1
+	tax
+	inc LOST,x
++	lda #<RPE
+	sta HLp
+	lda #>RPE
+	sta HLp+1
+	jsr GAMEMV
+	lda P0
+	clc
+	adc #3
+	sta P0
+	bcc +
+	inc P0+1
++	inc RPI
+	bne .rl
+	inc RPI+1
+	jmp .rl
+.rend	rts
+; CLAIM: a draw claim: the position for the third time (Art. 9.2) or 50 moves (Art. 9.3); C=1 valid
+CLAIM	jsr REPCNT
+	cmp #2
+	bcs +
+	lda HMC
+	cmp #100
+	bcs +
+	lda #<MNOCLM
+	ldy #>MNOCLM
+	jsr STATUS
+	clc
+	rts
++	sec
+	rts
+; LVLSHOW: the level in the status row
+LVLSHOW	ldx LEVEL
+	lda LVLL,x
+	ldy LVLH,x
+	jmp STATUS
+; SETMODE: MODE (frames) and DLIM for the program's move from the level and its clock
+SETMODE	lda #30
+	sta DLIM
+	ldx LEVEL
+	lda LVLSEC,x		; seconds per move
+	beq .tc
+	jsr MULRATE
+	rts
+.tc	cpx #7			; depth 4
+	bne +
+	lda #4
+	sta DLIM
+	lda #$ff
+	sta MODE
+	lda #$7f
+	sta MODE+1
+	rts
++	jsr BUDGET		; R = budget - used (seconds), moves to go in T4
+	lda R16+1
+	bpl +
+	lda #0
+	sta R16
+	sta R16+1
++	jsr DIV16		; R16 / T4
+	lda R16+1		; (at most 255 s a move)
+	beq +
+	lda #$ff
+	sta R16
++	lda R16
+	bne +
+	lda #1
++	jmp MULRATE
+; MULRATE: MODE = A seconds * RATE frames
+MULRATE	sta T4
+	lda #0
+	sta MODE
+	sta MODE+1
+	ldx RATE
+-	lda MODE
+	clc
+	adc T4
+	sta MODE
+	bcc +
+	inc MODE+1
++	dex
+	bne -
+	rts
+; BUDGET: for the clock levels: R16 = the side's time for the game so far minus its used time (seconds);
+; T4 = moves to go (game levels: 30; 40/2h + 20/h: to the next control). Also used by the flag check.
+BUDGET	lda STM			; (16 bits, any game length)
+	lsr
+	lsr
+	lsr
+	tay			; 0 White, 1 Black
+	lda NPLY+1		; moves made by White: NPLY / 2 + MVOFS (T5 low, BUDM high; Black: the same or one less)
+	lsr
+	sta BUDM
+	lda NPLY
+	ror
+	clc
+	adc MVOFS
+	sta T5
+	lda BUDM
+	adc MVOFS+1
+	sta BUDM
+	lda #30
+	sta T4
+	tya			; R16 = the game's base time minus the side's used time (signed seconds); the additions
+	asl			; below saturate at +32767
+	tay
+	ldx LEVEL
+	lda LVLGL,x
+	sec
+	sbc CLKS,y
+	sta R16
+	lda LVLGH,x
+	sbc CLKS+1,y
+	sta R16+1
+	cpx #4			; 15 min + 10 s a move
+	bne .b6
+.b4	lda T5
+	ora BUDM
+	beq .bx
+	lda #10
+	ldx #0
+	jsr SATADD
+	lda T5
+	bne +
+	dec BUDM
++	dec T5
+	jmp .b4
+.b6	cpx #6			; 40 in 2 h, then 20 an hour
+	bne .bx
+	lda BUDM
+	bne .b40
+	lda T5
+	cmp #40
+	bcs .b40
+	lda #40
+	sec
+	sbc T5
+	sta T4
+	bcs .bx			; (always)
+.b40	lda T5			; after move 40: 1 h per 20 moves more
+	sec
+	sbc #40
+	sta T5
+	bcs .bh
+	dec BUDM
+.bh	lda #<3600
+	ldx #>3600
+	jsr SATADD
+	lda BUDM
+	bne +
+	lda T5
+	cmp #20
+	bcc .br
++	lda T5
+	sec
+	sbc #20
+	sta T5
+	bcs .bh
+	dec BUDM
+	bcc .bh			; (always)
+.br	sta T4
+	lda #20
+	sec
+	sbc T4
+	sta T4
+.bx	inc T4			; (a margin of one move)
+	rts
+SATADD	clc			; R16 += X:A (positive), saturating at +32767
+	adc R16
+	sta R16
+	txa
+	adc R16+1
+	sta R16+1
+	bvc +
+	lda #$ff
+	sta R16
+	lsr
+	sta R16+1
++	rts
+; DIV16: R16 = R16 / T4
+DIV16	lda #0
+	ldx #16
+-	asl R16
+	rol R16+1
+	rol
+	cmp T4
+	bcc +
+	sbc T4
+	inc R16
++	dex
+	bne -
+	rts
+!if FNOFLG = 0 {			; (FNOFLG: no caller, see TURN in program/disp.a)
+; FLAGCHK: for the clock levels, the side to move's time is up: C=1 and GRES set
+FLAGCHK	ldx LEVEL
+	lda LVLSEC,x
+	bne +
+	cpx #7
+	beq +
+	jsr BUDGET
+	lda R16+1
+	bmi .fl
++	clc
+	rts
+.fl	lda STM			; the opponent wins, unless it has a bare king or king + one minor piece and the side
+	eor #8			; whose time is up has a bare king (no mate possible: Art. 6.9): drawn
+	sta T0
+	lda #0
+	sta T1			; the opponent's material: minors, others
+	sta T2
+	sta T3			; the flagged side's pieces besides the king
+	ldx #$77
+-	txa
+	and #$88
+	beq +
+	jmp .fn		; (long branch)
++
+	lda BRD,x
+	bne +
+	jmp .fn		; (long branch)
++
+	and #7
+	cmp #3
+	bne +
+	jmp .fn		; (long branch)
++
+	tay
+	lda BRD,x
+	and #8
+	cmp T0
+	bne .fown
+	cpy #2
+	beq .fmin
+	cpy #5
+	beq .fmin
+	inc T2
+	beq +
+	jmp .fn		; (long branch)
++
+.fmin	inc T1
+	beq +
+	jmp .fn		; (long branch)
++
+.fown	inc T3
+.fn	dex
+	bpl -
+	lda T2
+	bne .fwin
+	lda T1
+	beq .fdraw
+	cmp #2
+	bcs .fwin
+	lda T3
+	bne .fwin
+.fdraw	lda #11
+	bne .fres
+.fwin	lda STM			; 9 White wins on time, 10 Black wins on time
+	beq +
+	lda #9
+	bne .fres
++	lda #10
+.fres	sta GRES
+	sec
+	rts
+}
+; HELP: the keys over the board until a key; then the board again
+HELP
+	jsr CUROFF
+	jsr HELPBG
+	lda #<HELPT
+	sta P1
+	lda #>HELPT
+	sta P1+1
+	lda #0
+	sta DROW
+--	lda #1
+	sta DCOL
+	ldy #0			; the line from under I/O into HBUF, one banked read per byte; PRSTR and
+-	jsr HRD			; PUTCH then run with I/O in, as always
+	sta HBUF,y
+	beq +
+	iny
+	bne -
++	tya			; P1 past the line's 0
+	sec
+	adc P1
+	sta P1
+	bcc +
+	inc P1+1
++	lda P1
+	pha
+	lda P1+1
+	pha
+	lda #<HBUF
+	sta P1
+	lda #>HBUF
+	sta P1+1
+	jsr PRSTR
+	pla
+	sta P1+1
+	pla
+	sta P1
+	inc DROW
+	ldy #0
+	jsr HRD
+	cmp #$ff
+	bne --
+	jsr GETKEY
+	jsr DRAWALL
+	jsr FILLSCAN
+	jmp CURSHOW
+; HRD: A = the byte at (P1),y in the RAM under I/O (HELPT at $D000+); keeps X and Y; flags of the byte. The
+; I/O is out for 13 cycles and the interrupt is held for 28 (sei to plp), under the 40-cycle rule (BKRDIO's pattern).
+HRD	php
+	sei
+	lda #$34
+	sta $01
+	lda (P1),y
+	pha
+	lda #$35
+	sta $01
+	pla
+	plp
+	cmp #0
+	rts
+HBUF	= $8f80			; one help line (at most 32 bytes); $8F80-$8FFF is free plain RAM (docs/DESIGN.md)
+; HELPBG: the board's area white, ink black (rows 0-24, columns 0-24)
+HELPBG	lda #0
+	sta DROW
+-	lda #0
+	sta DCOL
+	lda #25
+	jsr CLRTXT
+	ldy DROW
+	lda ROWSL,y
+	sta P2
+	lda ROWSH,y
+	sta P2+1
+	ldy #24
+	lda #(INK << 4) | PAPER
+--	sta (P2),y
+	dey
+	bpl --
+	inc DROW
+	lda DROW
+	cmp #25
+	bne -
+	rts
+SIDVOL	lda #0
+	ldx SNDON
+	beq +
+	lda #$0f
++	sta $d418
+	rts
+SNDNO	lda SNDON		; a low soft "no": triangle, short
+	beq +
+	lda #$00
+	sta $d40e
+	lda #$06
+	sta $d40f
+	lda #$09
+	sta $d413
+	lda #$00
+	sta $d414
+	lda #$10
+	sta $d412
+	lda #$11
+	sta $d412
++	rts
+
+RPT	!word 0
+BUDM	!byte 0		; BUDGET: the moves' high byte
+RPI	!word 0
+RPE	!fill 4, 0
+GMAX	!word 0
+R16	!word 0
+NLEVEL	= 8
+LVLSEC	!byte 5, 15, 60, 0, 0, 0, 0, 0
+LVLGL	!byte 0, 0, 0, <300, <900, <3600, <7200, 0
+LVLGH	!byte 0, 0, 0, >300, >900, >3600, >7200, 0
+LVLL	!byte <LV0, <LV1, <LV2, <LV3, <LV4, <LV5, <LV6, <LV7
+LVLH	!byte >LV0, >LV1, >LV2, >LV3, >LV4, >LV5, >LV6, >LV7

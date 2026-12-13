@@ -1,0 +1,50 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; the display's texts printed by PRSTR: under I/O with the books when HELPIO, else in place
+!if NOCOPTXT {			; (chess64.a)
+S1541	!scr "        ", 0	; blank: the exhibit has no co-processor, so its state is not shown
+} else {
+S1541	!scr "1541 off", 0
+}
+SPON	!scr "pon", 0
+R1	!scr "1-0 mate", 0
+R2	!scr "0-1 mate", 0
+R3	!scr "1/2 stalemate", 0
+R4	!scr "1/2 fivefold", 0
+R5	!scr "1/2 75 moves", 0
+R6	!scr "1/2 dead pos.", 0
+R7	!scr "game end", 0
+R8	!scr "1/2 claimed", 0
+R9	!scr "1-0 on time", 0
+R10	!scr "0-1 on time", 0
+R11	!scr "1/2 time", 0
+; (LEO II) the panel's texts
+; MTITLE, the panel's title row: the release name, as in the loader's title (tools/loadscreen.py) and
+; the score file's header (SCHEAD). The panel holds 14 columns (26-39), so the name has had to fit: LEO III (15 characters
+; as "CHESS64 LEO III") would lose its last I and was cut to "LEO 3"; LEO IV and LEO V followed as "LEO 4" and "LEO 5".
+; The names since LEO V (12 Dec 2026): LEO V (the exhibit engine of 11 Dec) -> LEO V.1 (the panel kept
+; "LEO 5", a point release) -> LEO VI rc1 (LEO VI, the match-build candidate: V.1 + C + A1 + FLCNT + FINC +
+; FPONTT + FT1K + FINCG 5 + FARBEND) -> LEO VI (rc1 chosen and pinned as the public match build after its arbiter
+; gate and the direct SPRT against V.1, +33.0 Elo). "CHESS64 LEO VI" is exactly 14 characters, so the
+; Roman numeral comes back to the panel; the string is one byte longer than "LEO 5" (where the byte went).
+; LEO VI.1 (13 Dec 2026, LEO VI + CODEHI + FSEEL + FCXS + ks): "CHESS64 LEO VI.1" is 16 characters, two more than the
+; panel holds; as with V.1, the point release keeps the panel's name (the loader and SCHEAD carry the full one).
+MTITLE	!scr "CHESS64 LEO VI", 0
+!if FSCORE {			; (LEO II) the score file's notes (SAVESC; offsets from SCMSG)
+SCMSG	!scr "saved S-", 0
+SCM1	!scr "no disk", 0
+SCM2	!scr "disk error", 0
+}
+MKEYS	!scr "F1 Side F5 Lvl", 0, 0	; the key block (project decision 10 Dec): 16 bytes a row, two keys each,
+	!scr "? Hint F8 Help", 0, 0	; 14 columns (the panel's width since the frame column)
+MSYOUR	!scr "Your move", 0
+MSBOOK	!scr "Book move", 0
+MSTHINK	!scr "Thinking", 0
+; the statistics' labels, one per row of the block (STSHOW): PR_LISTN (8) strings
+MSTL	!scr "Statistics", 0
+	!scr "Moves", 0
+	!scr "White", 0
+	!scr "Black", 0
+	!scr "Avg depth", 0
+	!scr "Nodes/s", 0
+	!scr "Longest", 0
+	!scr "F6 move list", 0
