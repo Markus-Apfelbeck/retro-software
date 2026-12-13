@@ -49,8 +49,9 @@ H:L pointer and a 16-level return stack. `OPTIMIZATION.md` holds the measured me
 2. assembles them to `build/<edition>.bin` (from address 0), with listing and symbols;
 3. writes the cassette image `build/<edition>.tap`.
 
-**Verify:** `build/SHA256SUMS` holds the SHA-256 of both images and both tapes (`sha256sum -c` in `build/`). The
-build has no dates or paths in it, so it is byte-reproducible.
+**Verify:** `build/SHA256SUMS` holds the SHA-256 of both images and both tapes (`sha256sum -c` in `build/`), the
+current revision of each edition (CHESS2200 r1, CHESS2200-2026 r2). The build has no dates or paths in it, so it is
+byte-reproducible.
 
 **Linux, macOS, Windows:** Python runs the same on all three. `build.sh` needs a POSIX shell (Windows: Git Bash
 or WSL).
@@ -76,7 +77,10 @@ beside it on an 8080 model as the reference:
 - **CHESS2200-2026 r2, 9 December 2026.** The 1 ms clock handler could be entered again while it was running,
   which corrupted the main program's registers; it can no longer be (`PORTING.md`, "The clock handler must not run
   twice at once"). No search or evaluation changed. CHESS2200 (1976) has no clock handler; its tape is unchanged.
-- **r1.** The first release of both editions.
+- **r1.** The first release of both editions. CHESS2200-2026's r1 image and tape are kept in `history/r1/`
+  (pinned in `history/r1/SHA256SUMS`, with the symbols and the map), since the museum's Library pinned that tape
+  until r2. Its source is this folder as imported (pull request #10, tag `chess2200-2026-final`); `build.sh` builds
+  r2 only.
 
 ## Licence
 
