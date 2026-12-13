@@ -1,0 +1,16 @@
+# The book's first two plies (M-013, a project decision): White's first move and Black's reply are offered
+# only from this list; from ply 3 on, and after a first move not on the list (a visitor's), the book is unfiltered.
+# The weights are the book's own (tools/mzbook.py); the list only removes moves. A position the list would leave
+# empty keeps its best move.
+#
+# The list is a curation, not a statistic: the main lines by which the Encyclopaedia of Chess Openings arranged
+# master practice of its time, 1.e4, 1.d4, 1.c4 and 1.Nf3 with their principal replies.
+#   A. Matanović (ed.), Encyclopaedia of Chess Openings, vols A-E, 1st edn (Belgrade: Šahovski Informator, 1974-79):
+#   vol. A (flank openings: 1.c4, 1.Nf3; 1.d4 f5), vol. B (1.e4 other than 1...e5 and 1...e6: 1...c5, 1...c6,
+#   1...d6, 1...g6, 1...Nf6), vol. C (1.e4 e5, 1.e4 e6), vol. D (1.d4 d5), vol. E (1.d4 Nf6).
+#
+# first move: the replies allowed (coordinate notation)
+e2e4: e7e5 c7c5 e7e6 c7c6 d7d6 g8f6 g7g6
+d2d4: d7d5 g8f6 f7f5
+c2c4: e7e5 g8f6 c7c5 e7e6
+g1f3: d7d5 g8f6 c7c5
