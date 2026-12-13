@@ -1,0 +1,53 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; (LEO II item 6) NUM16 and the statistics' cells, run at $033C-$03FB, the cassette buffer (the exhibit never uses
+; the tape; the KERNAL's disk and serial routines do not touch it); copied there by MAIN. After the game only.
+; NUM16: X:A (16 bits) in decimal, 5 places, blank-padded, at DCOL, DROW
+NUM16	sta DVD
+	stx DVD+1
+	lda #0
+	sta N16F		; a digit printed already: zeros from now on
+	sta N16Y
+.nd	ldx #0			; the digit for 10000, 1000, 100, 10
+-	ldy N16Y
+	lda DVD
+	sec
+	sbc P10L,y
+	pha
+	lda DVD+1
+	sbc P10H,y
+	bcc +
+	sta DVD+1
+	pla
+	sta DVD
+	inx
+	bne -
++	pla
+	cpx #0			; a leading zero is a blank
+	bne .dg
+	lda N16F
+	bne .dg
+	lda #$20
+	bne .put
+.dg	lda #1
+	sta N16F
+	txa
+	ora #$30
+.put	jsr PUTCH
+	inc N16Y
+	lda N16Y
+	cmp #4
+	bne .nd
+	lda DVD
+	ora #$30
+	jmp PUTCH
+P10L	!byte <10000, <1000, <100, <10
+P10H	!byte >10000, >1000, >100, >10
+DVD	!fill 4, 0
+DVS	!word 0
+DVR	!word 0
+N16F	!byte 0
+N16Y	!byte 0
+STSH	!byte 0			; 1 while the block shows the statistics
+STROW	!byte 0
+STPTR	!word 0
+STV	!fill 12, 0		; the values: moves, White's and Black's seconds, depth tenths, nodes/s, longest

@@ -1,0 +1,277 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; (LEO II) the disk overlay "CHESS64.SAV": the score file's disk work, loaded to $7900 by SAVESC (in the
+; statistics overlay, program/statsd.a) with the KERNAL in, after the game only. Assembled with the main program (its
+; symbols), stored in no build: tools/overlays.py cuts it from a SAVIMG build into build/chess64-sav.prg, and
+; build.sh writes it to the play disk. Plain KERNAL calls only (the disk rules of 10 Dec).
+; Layout: $7900 jmp SCWORK, $7903 SCN (the game's number, read by SAVESC for its note).
+SETLFS	= $ffba
+SETNAM	= $ffbd
+OPEN	= $ffc0
+CLOSE	= $ffc3
+CHKIN	= $ffc6
+CHKOUT	= $ffc9
+CLRCHN	= $ffcc
+CHRIN	= $ffcf
+CHROUT	= $ffd2
+READST	= $ffb7
+SCP	= $d0			; zero page: the parser's cells, idle after the game (the KERNAL owns $90-$BC now)
+SCPL	= $d2
+	jmp SCWORK
+SCN	!word 0
+; SCWORK: the disk work with the KERNAL in. Out: A = 0 saved (SCN = n), else the note's offset (an error)
+SCWORK	sta SCDV
+	lda #15			; the command channel, open throughout
+	tay
+	ldx SCDV
+	jsr SETLFS
+	lda #0
+	jsr SETNAM
+	jsr OPEN
+	jsr READST
+	beq +
+	jmp .nodev		; (long branch)
++
+	lda #0			; the counter: "SCORE.N" read, if there is one
+	sta SCN
+	sta SCN+1
+	lda #SCNWE - SCNR	; ("SCORE.N" alone: read)
+	ldx #<SCNR
+	ldy #>SCNR
+	jsr SCOPEN
+	ldx #2
+	jsr CHKIN
+-	jsr CHRIN
+	sec
+	sbc #'0'
+	cmp #10
+	bcs +
+	pha
+	lda SCN
+	ldx SCN+1
+	ldy #0
+	jsr STLD
+	jsr MUL10
+	pla
+	clc
+	adc DVD
+	sta SCN
+	lda DVD+1
+	adc #0
+	sta SCN+1
+	jsr READST
+	beq -
++	jsr SCCLOSE
+	jsr ERRCH		; no counter file yet (62) or a read error: start from 0
+	beq +
+	lda #0
+	sta SCN
+	sta SCN+1
++	inc SCN			; the game's number
+	bne +
+	inc SCN+1
++	lda SCN			; its name "S-n,S,W"
+	ldx SCN+1
+	jsr SCNUM		; the digits to SCFN + 2 ...
+	ldy #0			; ... then ",S,W"
+-	lda SCFNW,y
+	sta SCFN + 2,x
+	inx
+	iny
+	cpy #SCFNE - SCFNW
+	bne -
+	txa
+	clc
+	adc #2
+	ldx #<SCFN
+	ldy #>SCFN
+	jsr SCOPEN
+	ldx #2
+	jsr CHKOUT
+	jsr SCREC		; the record
+	jsr SCCLOSE
+	jsr ERRCH
+	bne .derr
+	ldx #15			; the counter: "S0:SCORE.N" (scratch), then written again
+	jsr CHKOUT
+	ldx #0
+-	lda SCSCR,x
+	jsr CHROUT
+	inx
+	cpx #SCSCRE - SCSCR
+	bne -
+	jsr CLRCHN
+	lda #SCNE - SCNR
+	ldx #<SCNR
+	ldy #>SCNR
+	jsr SCOPEN		; "SCORE.N,S,W"
+	ldx #2
+	jsr CHKOUT
+	lda SCN
+	ldx SCN+1
+	jsr SCDEC
+	jsr SCCLOSE
+	jsr ERRCH
+	bne .derr
+	jsr SCEND
+	lda #0
+	rts
+.nodev	jsr SCEND
+	lda #SCM1 - SCMSG	; "no disk" (offsets into the resident part's SCMSG)
+	rts
+.derr	jsr SCEND
+	lda #SCM2 - SCMSG	; "disk error"
+	rts
+SCEND	jsr CLRCHN
+	lda #15
+	jmp CLOSE
+; SCOPEN: file 2 on device 8, secondary 2, name A bytes at Y:X
+SCOPEN	jsr SETNAM
+	lda #2
+	tay
+	ldx SCDV
+	jsr SETLFS
+	jmp OPEN
+SCCLOSE	jsr CLRCHN
+	lda #2
+	jmp CLOSE
+; ERRCH: the error channel's first two digits; Z set when "00"
+ERRCH	ldx #15
+	jsr CHKIN
+	jsr CHRIN
+	sta SCE
+	jsr CHRIN
+	ora SCE
+	pha
+-	jsr CHRIN		; the rest of the line
+	cmp #13
+	bne -
+	jsr CLRCHN
+	pla
+	cmp #'0'		; ("0" | "0" = "0")
+	rts
+; SCREC: the record to the open output: the header line, then name, result, statistics (STV), then the moves
+SCREC	ldx #0
+-	lda SCHEAD,x
+	jsr CHROUT
+	inx
+	cpx #SCHEADE - SCHEAD
+	bne -
+	lda NAMEBUF		; the name (none without the loader's marker)
+	cmp #$a5
+	bne +
+	ldx #0
+-	cpx NAMEBUF + 1
+	beq +
+	lda NAMEBUF + 2,x
+	jsr CHROUT
+	inx
+	bne -
++	jsr SCCOMMA
+	ldx #0			; the result
+-	lda SCRB,x
+	beq +
+	jsr CHROUT
+	inx
+	bne -
++	ldx #0			; the six values
+-	stx SCI
+	jsr SCCOMMA
+	ldx SCI
+	txa
+	asl
+	tax
+	lda STV,x
+	pha
+	lda STV+1,x
+	tax
+	pla
+	jsr SCDEC
+	ldx SCI
+	inx
+	cpx #6
+	bne -
+	lda #13
+	jsr CHROUT
+	lda #0			; the moves: the record's SAN texts (SANBUF), as ASCII, space-separated (zero page:
+	sta SCPL		; the parser's cells, idle after the game; the KERNAL owns $90-$BC now)
+	sta SCPL+1
+.mv	lda SCPL+1
+	cmp NPLY+1
+	bne +
+	lda SCPL
+	cmp NPLY
+	beq .mvx
++	lda SCPL		; SCP = SANBUF + 8 * ply
+	sta SCP
+	lda SCPL+1
+	asl SCP
+	rol
+	asl SCP
+	rol
+	asl SCP
+	rol
+	adc #>SANBUF
+	sta SCP+1
+	ldy #0
+-	lda (SCP),y
+	beq +
+	jsr SCR2ASC
+	jsr CHROUT
+	iny
+	cpy #8
+	bne -
++	lda #' '
+	jsr CHROUT
+	inc SCPL
+	bne .mv
+	inc SCPL+1
+	bne .mv
+.mvx	lda #13
+	jmp CHROUT
+SCCOMMA	lda #','
+	jmp CHROUT
+; SCDEC: X:A in decimal to the output; SCNUM: ... to SCFN + 2 (X = the digits' count after it)
+SCDEC	ldy #1
+	!byte $2c
+SCNUM	ldy #0
+	sty SCMOD
+	jsr STLD		; (STLD sets DVS from Y: overwritten below)
+	lda #10
+	sta DVS
+	lda #0
+	pha			; the end mark
+-	jsr DIV32
+	lda DVR
+	ora #'0'
+	pha
+	lda DVD
+	ora DVD+1
+	bne -
+	ldx #0
+-	pla
+	beq +
+	ldy SCMOD
+	beq ++
+	jsr CHROUT
+	jmp -
+++	sta SCFN + 2,x
+	inx
+	bne -
++	rts
+SCDV	!byte 8
+SCE	!byte 0
+SCI	!byte 0
+SCMOD	!byte 0			; SCDEC 1 (to the output), SCNUM 0 (to SCFN)
+
+SCFN	!text "S-"
+	!fill 9, 0
+SCFNW	!text ",S,W"
+SCFNE
+SCNR	!text "SCORE.N"
+SCNWE	!text ",S,W"		; (SCNR alone, without ",S,W": read)
+SCNE
+SCSCR	!text "S0:SCORE.N", 13
+SCSCRE
+SCHEAD	!text "CHESS64 LEO VI.1", 13, "name,result,moves,white s,black s,depth x10,nodes/s,longest s", 13
+SCHEADE
+

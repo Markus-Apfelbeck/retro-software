@@ -1,0 +1,17 @@
+# name|fen|move played|Stockfish 19's best move|its score (cp, side to move): the 14 decisive tactical mistakes of
+# LEO III in a 40-game match of 11 Dec 2026 (the position before the losing move, the move it played). A move
+# "drops" when it loses 150 cp or more against Stockfish's best (depth 16, one thread, searchmoves).
+g001|8/6pk/2R3R1/7p/3K1PqP/6P1/8/8 b - - 0 67|g4g6|g4f3|2
+g004|2kr3r/ppp2p1p/2n1b1p1/4P3/4P3/5N2/PP1K1PPP/R4B1R w - - 1 13|f1d3|d2e3|94
+g005|r1bq1rk1/ppp1ppbp/2n3p1/8/2BPP3/2P2N2/P4PPP/R1BQ1RK1 b - - 6 9|c8e6|c6a5|-51
+g006|2rb2k1/5p1p/4b1p1/pP2P2q/P1r2P2/1N2B3/3Q2PP/R4RK1 w - - 3 28|b3a5|f1c1|395
+g009|1r1q1rk1/1pp2pb1/p2pb1pp/n3p3/Q1P1P1n1/2NP1NP1/PP1B1PBP/R4RK1 b - - 5 16|c7c6|a5c6|-20
+g018|r2q1rk1/p1p2pp1/1p2bn1p/2P1p3/3n2PB/P1NP3P/2P2P2/1R1QKB1R w K - 1 15|c3e4|f1g2|-72
+g023|r3kbnr/1pp2ppp/p1np1q2/4P3/B3P1b1/5N2/PPP2PPP/RNBQ1RK1 b kq - 0 7|g4f3|d6e5|-20
+g031|1rb3k1/Qpp2r1p/6p1/8/4P3/R6P/2p1nPPK/R1Bq1N2 b - - 3 39|d1f1|e2c1|-7
+g032|2k1b3/p1p5/1r1r1ppb/2N5/3pPP2/3B2PP/PP6/2KR3R w - - 1 25|a2a4|c1b1|188
+g034|k3r3/p4p2/p1p1r1p1/2Pp2q1/8/1P1B3P/2Q2PK1/3R1R2 w - - 4 39|g2h1|g2h2|0
+g035|1r1qr1k1/1p3pbp/p3pnp1/3pNb2/3P4/BPN1P3/P3QPPP/2R2RK1 b - - 1 16|g7h6|h7h5|-22
+g036|3k1r2/1b1p1B2/1p6/4p3/2PnN3/6Pp/rP1R3P/5RK1 w - - 2 29|c4c5|e4g5|-142
+g038|r4rk1/p4pbp/1q1p1np1/1N6/1P4b1/4PN2/1PP3PP/R1BQ1RK1 w - - 1 16|b5d6|a1a5|30
+g039|2rr2k1/Q4pb1/3p2pp/P3p3/4P2q/1PNR4/2P2P1P/R6K b - - 0 23|c8c5|d6d5|0

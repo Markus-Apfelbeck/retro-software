@@ -1,0 +1,142 @@
+# The exhibit's memory map, checked by tools/memmap.py on every build (build.sh it after each target).
+# Every range the program uses is declared here: code, data, tables, run copies, overlays, the tables MAIN makes at start
+# (TABGEN), and the cells in zero page, the stack page and the cassette buffer. A build fails on any overlap of two
+# ranges that are live at the same time, unless the pair is declared below with "share" and its reason.
+#
+# region NAME START END TIME [main] [when COND]
+#   START, END: expressions over the build's symbols (build/TARGET.sym), $hex allowed; END is exclusive.
+#   TIME: when the range is live after the start-up:
+#     res      the whole program run (code, tables, the engine's RAM, the shell's cells)
+#     search   only while a search runs (THINK, the ponder search)
+#     ui       only between searches (the shell's work outside THINK)
+#     ui:NAME  a ui use that never coexists with another ui:OTHER use (san: the move parser while a move is entered;
+#              end: the statistics, KLOAD, the score file, after the game)
+#     start    MAIN's start-up only (the start-up segment, run in place, and the load-image tables it reads)
+#   Conflicts: res with every run time; search with search; ui with ui and ui:*; ui:X with ui:X. A "start" range is
+#   checked against every range marked "main" (MAIN writes it while the start-up segment still runs).
+#   when COND: the region exists only if COND (a Python expression; an undefined symbol counts 0) is true.
+# load NAME START END [when COND]
+#   a segment of the load image. The load segments must not overlap each other, and every byte of the PRG must lie in
+#   one of them or lie in an alignment pad (one fill value, 0 or $EA, up to a page boundary, or zeros).
+# share A B REASON
+#   A and B may overlap (each NAME may end in * to match a prefix).
+
+# ---------------- zero page, stack, KERNAL pages, cassette buffer
+region zp.engine        $02          $90            res
+region zp.shell         $90          $da            res
+region zp.engine2       $da          $e0            res
+region zp.irq           $fc          $ff            res
+region stack            $0100        $0200          res                     # (FNSTK: the null move's cells on it)
+region kernal.work      $0200        $02a7          res                     # KERNAL input buffer and cells (KLOAD's calls)
+region t0k              T0KRUN       T0KEND         res main when has('T0KLD')
+region stats.arith      $02a7        STHEND         res main when has('STHLD')
+region kernal.vectors   $0300        $033c          res
+region stats.cells      $033c        STNEND         res main when has('STNLD')
+region g16adl           G16ADL       G16ADL+12      res main when TABGEN
+region g16adh           G16ADH       G16ADH+12      res main when TABGEN
+region namebuf          $03e0        $03f0          res                     # the boot loader's marker, length, name
+region scstmp           $03f0        $03f1          res      when FSCORE
+region bootdrive        $03f1        $03f2          res                     # NAMEBUF + 17
+# ---------------- $0400-$5FFF
+region cold             $0400        COLDEND        res main when has('COLDLD')
+region cr1cr8           CR1          CR8+8          res main when TABGEN
+region seel             SLSQ         SLEND+2        search   when FSEEL   # SEELVA's attacker lists in the default screen's unused tail
+region cxs              CXMV         CXMV+2         search   when FCXS   # CXSAFE's two-byte move entry for SEE, after SEELVA's lists
+region orx              ORCNT        ORCNT+1        search   when FORX   # ONEREP's count of legal moves
+region code             $0801        CODEEND        res
+region vtab2            VTAB2        VTAB2+$300     res main when FTP
+region font             FONT         FONT+$400      res main
+# ---------------- the engine's work area $6000-$7FFF
+region brd              BRD          BRD+$100       res
+region dirt             DIRT         DIRT+$100      res
+region snap             SNAP         SNAP+256+POSLEN res
+region vars             VARS         CAND+32        res
+region g16              CMF          G16END         res main when has('G16LD')
+region cmf              CMF          CMF+$80        res      when FCM
+region inbuf            INBUF        INBUF+$80      res      when FCONS
+region cmt              CMT          CMT+$80        res      when FCM
+region kills            KILLS        KILLS+$100     res
+region game             GAME         GAME+1200      res
+region gkeys            GKEYS        GKEYS+802      res
+region undo             UNDO         UNDO+UNDOPL*UPL res
+region frames           FRAMES       FRAMES+11*$40  res
+region fqv              QVC          MVSTK          res                     # FQV / FASP / FCWA cells
+region mvstk.root       MVSTK        MVSTK+220*4    res                     # the root's legal moves (GENLEG, the shell reads them)
+region mvstk.search     MVSTK+220*4  MVEND          search
+region sczp             SCZP         SCZP+$2d       ui:end   when FSCORE|FSTDISK   # the shell's $90-$BC during KERNAL calls
+region scovl            $7900        $7c00          ui:end   when FSCORE    # CHESS64.SAV
+region stats.run        STORUN       STOEND         ui:end   when FSTATS & (FSTDISK == 0)
+region sta.run          STORUN       KLRUN          ui:end   when FSTDISK & (has('STARUN') == 0)   # CHESS64.STA's room
+region sta.code         STARUN       STAEND         ui:end   when has('STARUN')   # CHESS64.STA itself (SAVIMG build, tools/overlays.py)
+region kload.run        KLRUN        KLEND          ui:end   when FSTDISK
+region sanp.run         SPRUN        SPOEND         ui:san   when SPIO   # move entry only: a ponder search compares the line with PONSAN and ends (miss) before VISITOR parses
+# ---------------- $8000-$BFFF
+region sanbuf           SANBUF       SANBUF+$c80    res
+region cpcold           CPCOLD       CPCOLD+CPCOLD1-CPCOLD0 res when FCOP
+region hires            HIRUN        HIEND          res main when CODEHI   # the resident high block (its code)
+region hicopy           HIEND        HIRUN+$300     start main when CODEHI   # MAIN's copy writes all 3 pages; the rest is free after the start-up
+region engcells         $8fa0        $9000          res                     # FEP, FMU, FPP, VK*, KQ, FKZ cells
+region zob              ZOB          ZOB+$1000      res
+region zgk              ZGK          ZGK+$800       res
+region zce              ZCE          ZCE+$100       res
+region zks              ZKS          ZKS+ZKSPL*UPL  res
+region searchcells      $aa00        $ac00          res
+region hist             HIST         HIST+$400      res      when FHIST
+region pptab            PPHA         PPHA+$400      res      when FPP & PPTAB
+region ttb              TTB          TTB+$e00       res      when FTT
+region nf               NF           NF+9*40        res      when FNULL & (NFIO == 0) & (FNSTK == 0)
+region ktb              KTBRUN       KTBRUN+$100    res main when TABREL
+region gtr              GTRRUN       GTREND         res main when TABREL
+region w2cells          $bf68        $bf6b          res
+region see              SEESQ        SEEG+32        res
+region pawncells        $bfe0        $c000          res
+# ---------------- $C000-$FFFF (VIC bank 3; RAM under I/O and the KERNAL)
+region scrm             SCRM         SCRM+$400      res                     # screen matrix and sprite pointers
+region g24              $c400        GLYEND         res main when has('GLYLD')
+region cursor           $c880        $c8c0          res main
+region stats.mul        $c8c0        STMEND         res main when has('STMLD')
+region inputspr         $c900        $cb00          res main
+region lbuf             LBUF         LBUF+80        res
+region ttsf             TTSF         TTSF+40        res
+region ttst             TTST         TTST+40        res
+region cap2             $cba0        CAP2END        res main when has('CAP2LD')
+region g24ad            G24ADL       G24ADH+18      res main when TABGEN
+region g8               $cca0        G8END          res main when has('G8LD')
+region gt3              GT3          GT3+32         res main when TABGEN
+region mvvb             MVVB         MVVB+16        res main when TABGEN
+region vtab             VTAB         VTAB+$300      res main
+region books            BOOKRUN      BOOKEND        res main when FBOOK2
+region spioa            SPIOA        SPIOA+SPOLEN   res main when SPIO
+region nfio             $da00        $da00+9*40     res      when NFIO
+region stoio            STOIO        STOIO+STOLEN   res main when FSTATS & (FSTDISK == 0)
+region stoio.kload      STOIO+(KLRUN&$ff) STOIO+(KLRUN&$ff)+STOLEN res main when FSTDISK
+region bmp              BMP          BMP+8000       res
+region uihi             UIHIRUN      UIHIEND        res main when UIHI
+region vectors          $fffa        $10000         res
+# ---------------- MAIN's start-up (run in place in the load image)
+region startup          STARTLD      STARTEND       start    when STREL
+
+# ---------------- the load image
+load code               $0801        CODEEND
+load cpcold             CPCOLD0      CPCOLD1        when FCOP
+load books              BOOKLD       BOOKLD+BOOKLEN when FBOOK2
+load g24                GLYLD        GLYLD+GLYLEN   when has('GLYLD')
+load cold               COLDLD       COLDLD+COLDLEN when has('COLDLD')
+load cap2               CAP2LD       CAP2LD+CAP2END-$cba0 when has('CAP2LD')
+load uihi               UIHILD       UIHILD+UIHILEN when UIHI
+load stats              STOLD        STOLD+STOLEN   when FSTATS
+load sanp               SPLD         SPLD+SPOLEN    when SPIO
+load stats.cells        STNLD        STNLD+STNLEN   when has('STNLD')
+load t0k                T0KLD        T0KLD+T0KLEN   when has('T0KLD')
+load stats.arith        STHLD        STHLD+STHLEN   when has('STHLD')
+load stats.mul          STMLD        STMLD+STMLEN   when has('STMLD')
+load pst                PST          VTIEND         when TABREL
+load gtr                GTRLD        GTRLD+GTREND-GTRRUN when TABREL
+load g16                G16LD        G16LD+G16END-CMF when has('G16LD')
+load g8                 G8LD         G8LD+G8END-$cca0 when has('G8LD')
+load startup            STARTLD      STARTEND       when STREL
+load hires              HILD         HILD+HILEN     when CODEHI
+load sta                STALD        STALD+STAEND-STARUN when has('STALD')
+load sav                SAVLD        SAVLD+SAVEND-SAVRUN when has('SAVLD')
+
+# ---------------- declared overlaps (none needed so far)

@@ -1,10 +1,12 @@
 # Commodore 64
 
-Programs for the Commodore 64 (PAL, 50 Hz), on a 1541 disk.
+Programs for the Commodore 64 (PAL, 50 Hz; the chess program also NTSC), on a 1541 disk.
 
 | Program | Folder | Image | Run it | Build it |
 |---|---|---|---|---|
 | Messiah: a Christmas suite (Handel's *Messiah* on one SID, with light; Georg, 2026) | `messiah/` | `images/messiah-suite-2026-11-25c.d64` | [Run it](messiah/README.md#run-it), [online](https://exhibit.nullo.de/exhibit/c64?software=c64.software.messiah-christmas-suite-2026&do=start&view=play) | [Build it](messiah/README.md#build-it) |
+| CalcSim Chess C64 – 2026.1 (chess for the stock C64, engine LEO VI.1; derived from MicroChess) | `calcsim-chess-c64/` | `images/calcsim-chess-c64-2026.1.d64`, `images/calcsim-chess-c64-2026.1.prg` | [Run it](calcsim-chess-c64/README.md#run-it), [online](https://exhibit.nullo.de/exhibit/c64-rust?software=c64.software.chess64-2026) | [Build it](calcsim-chess-c64/README.md#build-it) |
 
 The images and their SHA-256 are in `images/SHA256SUMS` (`cd images && sha256sum -c SHA256SUMS`).
-`sh messiah/build.sh` rebuilds the disk from this repository and checks it byte for byte.
+`sh messiah/build.sh` and `sh calcsim-chess-c64/build.sh` rebuild each program's images from this repository and
+check them byte for byte; `sh build.sh` runs both.

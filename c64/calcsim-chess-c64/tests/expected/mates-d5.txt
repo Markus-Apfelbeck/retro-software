@@ -1,0 +1,32 @@
+# name|move|score|nodes: positions/mates.txt at depth 5 (as bench-d4.txt). A score beyond 6000 is a mate found.
+mate in 2, game 1 ply 59|g6f4|6997|260
+mate in 2, game 3 ply 144|c8g4|6997|649
+mate in 2, game 4 ply 48|b7b8|6997|140
+mate in 2, game 5 ply 135|e4d3|6997|3087
+mate in 2, game 7 ply 116|c3c4|6997|271
+mate in 2, game 10 ply 95|f3f7|6997|4012
+mate in 2, game 13 ply 124|g8g6|6995|779
+mate in 2, game 14 ply 72|h8c8|6997|163
+mate in 2, game 16 ply 109|d5c5|6997|377
+mate in 2, game 19 ply 95|d3f1|6997|2788
+mate in 2, game 20 ply 102|a6h6|6997|153
+mate in 2, game 21 ply 124|f6f2|6997|675
+mate in 2, game 24 ply 135|f4h2|6997|3353
+mate in 2, game 25 ply 138|e4e3|6997|236
+mate in 2, game 26 ply 76|g5h6|6997|127
+mate in 3, game 0 ply 37|h4h3|6995|1502
+mate in 3, game 3 ply 142|c7c8|6995|5697
+mate in 3, game 5 ply 131|a4a2|6995|10160
+mate in 3, game 7 ply 96|c7c6|6995|583
+mate in 3, game 10 ply 89|e4a4|1072|3371
+mate in 3, game 13 ply 122|f8f6|6995|3094
+mate in 3, game 17 ply 41|d5f4|532|3375
+mate in 3, game 19 ply 91|e3f3|6995|3157
+mate in 3, game 21 ply 126|c6e4|6993|11114
+mate in 3, game 24 ply 125|b2f2|1648|7192
+mate in 3, game 27 ply 140|a3a4|1355|18187
+mate in 3, game 31 ply 96|f5b1|6993|7057
+mate in 3, game 33 ply 69|g8g7|6995|1136
+mate in 3, game 35 ply 130|b6b7|6995|6734
+mate in 3, game 36 ply 225|e5d5|994|21539
+# total 120968 nodes

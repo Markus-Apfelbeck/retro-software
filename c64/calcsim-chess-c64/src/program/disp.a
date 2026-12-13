@@ -1,0 +1,2123 @@
+; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CHESS64-2026 edition B: the C64 shell. Hires board in the style of the FIDE Laws' diagrams, own figurines,
+; gliding moves with hardware sprites, captured pieces in trays beside the board, move list in figurine
+; notation, clocks, and the input line in the opened lower border. docs/DESIGN.md.
+; Display zero page: $90-$EF (main), $F0-$F7 (interrupt), $FC-$FE (jmp IRQ). The engine keeps $02-$8F.
+
+SCRM	= $c000			; screen matrix: the cells' two colours
+SPRIN	= 36			; sprite blocks of the input line ($C900)
+BMP	= $e000			; bitmap
+FONT	= $5c00			; the character ROM's second set, screen codes 0-127 only (1 KB; codes >= $80 are
+				; figurines), copied at start (frees $5800-$5BFF for code)
+SANBUF	= $8000			; 8 bytes per ply: the move in figurine notation (400 plies: to $8C80)
+IDLEB	= $f9ff			; the ECM idle fetch in bank 3: kept 0 (white below the board)
+
+INK	= 0
+PAPER	= 1
+; The colour scheme (LEO II, project decisions 10 Dec). SCHEME 0 is LEO I's (the FIDE diagram colours of 3.1a: white
+; and light red squares, white page and border, white pieces on dark squares filled by sprites). SCHEME 2 is the
+; LEO II board, draft A "light oak" with style (e): white light squares, orange dark squares, a brown frame round
+; the whole screen with white rank and file letters, the bold piece set, and NO fill sprites: a white piece is a
+; black outline on the white squares and a white silhouette (bold inner lines) on the orange ones. Without the
+; fills the display costs about 6 % fewer cycles per node than LEO I (docs/HISTORY.md). Draft B (yellow,
+; fills under the white pieces on yellow) was picked first and dropped: its fills cost +3.0 % (PAL).
+LIGHTSQ = 1
+DARKSQ = 8
+BORDC = 9
+FRAMEC = (1 << 4) | 9
+INLC = 1
+FLMK = SCHEME = 2	; (LEO II item 1) the program's last move marked with corner brackets
+HBRKC = 5	; the hint's brackets (LEO II, "?"): green
+BRKC = 14	; their colour: light blue (red, purple, green and blue were compared on screen shots)
+DRWALL0	= LMKALL		; the whole screen without marks (new game, moves back or forward)
+P13LINE = 246			; (LEO VI) the input line's raster interrupt: two lines later than the former 244, so its colour
+				; stores fall into the ECM delay (two lines of busy waiting less a frame; see the interrupt)
+; The panel's rows (columns 25-39). PANEL2 (LEO II item 2, project decision 10 Dec): clear blocks, each with its own
+; paper: the title, Black's clock (and "+n"), Black's tray, the move list, the status ("Your move", "Thinking" with
+; the depth and the best move so far, "Book", messages), White's clock, White's tray, and a box with the level, the
+; compute mode and the key help. Without PANEL2 the LEO I layout: Black's clock row 0, tray 1-4, list 5-18, status
+; 19, White's clock 20, tray 21-24.
+PANEL2 = SCHEME = 2
+FSTATS = PANEL2	; (LEO II item 6) the end-of-game statistics (program/stats.a)
+!ifndef FSCORE { FSCORE = FSTATS & FCOP }	; (LEO II) the game's score file: only the play disk's exhibit
+!ifndef FSTDISK { FSTDISK = FSCORE }	; (LEO V) the statistics' display as the disk overlay CHESS64.STA (program/kload.a)
+PR_TITLE = 0
+PR_BCLK	= 1
+PR_BTRAY = 2			; four rows: pieces in the upper two, pawns in the lower two
+PR_LIST	= 6
+PR_LISTN = 11			; full moves shown
+PR_STAT	= 17			; the status; the compute mode and pondering at its right end
+PR_WCLK	= 18
+PR_WTRAY = 19
+PR_BOX	= 23			; the key block, two rows of two keys
+PCOL	= 26			; the panel's text from column 26: column 25 is a frame column (project decision 10 Dec:
+PWID	= 14			; space between board and panel), 14 columns of text
+TRX0	= 8 * PCOL + 4		; the trays' first figurine x; pitch 15 for pieces, 13 for pawns (7 and 8 fit)
+
+P0	= $90			; bitmap pointer
+!source "program/sanzp.a"		; P1, T0-T5 and the move being shown (shared with the SAN module)
+P2	= $94			; colour pointer
+DSQ	= $9c			; square being drawn
+DI	= $9d
+DL	= $9e
+GB0	= $9f
+GB1	= $a0
+GB2	= $a1
+DCOL	= $a2			; text column
+DROW	= $a3			; text row
+VFRAMES	= $a4			; frame counter (interrupt)
+RATE	= $a5			; frames per second: 50 PAL, 60 NTSC
+NTSC	= $a6
+CLKON	= $a7			; 0 stopped, else 1 + the side whose clock runs (0 White, 1 Black)
+GLIDING	= $a8			; 1 while a piece glides (the e2e driver waits on it)
+LEGN	= $b2			; legal moves (2)
+GRES	= $be			; 0 playing, else the end
+GAMENR	= $bf
+TRSIDE	= $c1
+TRX	= $c2			; tray glyph x (2)
+TRY	= $c4
+TRS8	= $ca
+TRPC	= $cb
+TRSQ	= $cc
+IRQZP	= $fc			; 3 bytes: jmp IRQ (the vector's high byte 0, see MAIN)
+ISR0	= $f2
+ISR1	= $f3
+ISR2	= $f4
+
+; ---------------------------------------------------------------- start
+NEWGAME	inc GAMENR
+	jsr INITT
+	jsr NEWPOS
+	lda #1
+	sta BOOKOK
+	lda #8			; the program plays Black; the visitor White
+	sta COMPS
+	lda #$ff
+	sta PICKSQ
+	lda #$14		; the cursor on e2
+	sta CURSQ
+	lda #0
+	sta GRES
+	sta NEWREQ
+	sta GMAX
+	sta GMAX+1
+	ldx #STEND - 1 - LOST	; LOST, PROMO, LOST0, PROMO0, MVOFS, CLKS, CLKSUB (one loop), the statistics
+-	sta LOST,x
+	dex
+	bpl -
+	jsr DRWALL0
+	jsr SHOWIN
+
+; ---------------------------------------------------------------- one move
+TURN	jsr GENLEG
+	jsr LEGCNT
+	lda LEGN
+	ora LEGN+1
+	bne +
+	lda INCHK		; no legal move: mate or stalemate
+	beq ++
+	lda STM
+	beq .bwin
+	lda #1			; White wins
+	jmp ENDG1
+.bwin	lda #2
+	jmp ENDG1
+++	lda #3			; stalemate
+	jmp ENDG1
++
+; The automatic draws (FIDE Laws of Chess, Art. 9.6). The exhibit applies them itself. The match build (FARBEND,
+; 12 Dec 2026) leaves them to the arbiter, which ends a repetition already at the third occurrence (Art. 9.2) and
+; counts the moves on the real game record. CHESS64's own count compares 16-bit POSKEYs, a rotate-and-XOR hash that
+; goes back to the 8080 original, so in a 200-game match a pair of key collisions on top of two real occurrences
+; could end a game on CHESS64's word alone: a void. REPCNT itself counts right (earlier plies 0..NPLY-1, the game ends
+; at 4 earlier = the 5th occurrence); the MSX port's second-occurrence draw has no counterpart here. Mate,
+; stalemate and the dead-position test (material only) stay: none can be wrong.
+!if FARBEND = 0 {
+	jsr REPCNT		; fivefold repetition (Art. 9.6.1)
+	cmp #4
+	bcc +
+	lda #4
+	jmp ENDG1
++	lda HMC			; 75 moves (Art. 9.6.2)
+	cmp #150
+	bcc +
+	lda #5
+	jmp ENDG1
++
+}
+	jsr INSUF		; dead position: K, K+N, K+B against K (Art. 5.2.2)
+	bne +
+	lda #6
+	jmp ENDG1
++
+; The flag check on the program's own clocks (FIDE Laws of Chess, Art. 6.9). The exhibit keeps it. The match builds
+; (FNOFLG, 12 Dec 2026) do not assemble it, because in a match only the arbiter's clock ends a game on time. CHESS64's
+; display clock (CLKS) cannot stand in for the arbiter: it runs from VISITOR on, key to key, so it also charges the
+; set opening's entry and the wait before F1, which the arbiter charges to nobody (rule A). In TC2 game 12 (12 Dec)
+; it ran 46.7 s ahead and ended a rook ending "0-1 on time" with 48.7 s still on the arbiter's clock. The
+; program's own time is FINC's job, and its allotment MODE <= R = C(n) - G - APRE ends every search inside the
+; program's clock (the proof at the head of program/finc.a).
+!if FNOFLG = 0 {
+!if FNOVFLG {
+	lda COMPS		; (match builds, FNOVFLG) the visitor's time is the arbiter's: the program's clock for the
+	cmp STM			; visitor (key to key, the relay's typing included) runs ahead of it, so the visitor's
+	bne FLAGNO		; flag never ends the game here; the clock is still shown, the program's own flag stays
+}
+	jsr FLAGCHK		; the clock levels: time up (Art. 6.9)
+	bcc FLAGNO
+	lda GRES
+	jmp ENDG1
+}
+FLAGNO
+	lda COMPS		; the visitor's move?
+	cmp STM
+	beq .prog
+	jsr DRAWSTAT		; (LEO II) "Your move" (or "Book, your move")
+	jsr VISITOR
+	bcc +
+	jmp .made		; (long branch: the full-move clock hooks)
++
+	lda NEWREQ		; a command changed the game
+	bpl +
+	jmp NEWGAME
++	lda GRES
+	beq +
+	jmp ENDG1
++	jsr DRWALL0
+	jmp TURN
+.prog	; think: the clock of the side to move runs
+	jsr DRAWSTAT		; (LEO II) "Thinking"; THIUPD adds the depth and the best move
+	jsr SHOWIN
+	jsr SETMODE		; MODE (frames) and DLIM from the level
+	jsr AVGSET		; (LEO V, FAVG) the 15 s level as an average (program/input.a)
+	jsr PRESET		; the move's time from the RETURN taken (T0S); FAVGCAP: APRE, ASLK0
+	lda BOOKUSE
+	sta BOOKOK
+	lda STM			; the clock of the side to move (CLKON = 1 + side): the search flips STM, the clock must not
+	lsr
+	lsr
+	lsr
+	sta CLKSIDE
+	tax
+	inx
+	stx CLKON
+	jsr STT0		; (LEO II) the statistics: the decision starts
+	jsr PONUSE		; the ponder search already thought on this position (a hit): its result
+	bcs .ponok
+	lda #1
+	sta THINKC		; SPACE: move now
+	jsr THINK
+.ponok
+	lda AVGT		; (FAVGCAP) a ponder hit on the average level is a searched move too (RKIND 0)
+	ora AVGT+1
+	beq +
+	lda RKIND
+	bne +
+	inc SRCHD
++
+	lda RDEP		; (the depth of the program's own decision, for the gates: RDEP is the ponder's later)
+	sta PRGDEP
+	jsr STACC		; (LEO II) the statistics: depth, nodes, time of this decision
+	lda #0
+	sta THINKC
+	sta CLKON
+	; find the chosen move in the legal list (RKIND: 0 search, 1 book, 2 only move)
+	jsr GENLEG
+	jsr FINDMV
+	bcs +
+	lda #7
+	jmp ENDG1
++
+.made	jsr SANMV		; the move in figurine notation (before it is made)
+	jsr LMKOFF		; (LEO II) the previous move's marks off, before anything moves
+	jsr ANIM		; glide, make, redraw, captured piece to the tray
+	jsr LMKON		; (LEO II) the program's move marked
+	jsr GENLEG		; check or mate sign
+	jsr LEGCNT
+	lda INCHK
+	beq +
+	lda LEGN
+	ora LEGN+1
+	bne ++
+	lda #$23		; #
+	jsr SANADD
+	jmp +
+++	lda #$2b		; +
+	jsr SANADD
++	jsr SANSTORE
+	lda NPLY		; the record ends here
+	sta GMAX
+	lda NPLY+1
+	sta GMAX+1
+	jsr DRAWLIST
+	jsr DRAWMAT
+	jsr DRAWCLK
+	jmp TURN
+
+ENDG1	sta GRES
+	jsr SHOWIN
+	jsr DRAWSTAT
+	jsr STSHV		; (LEO II) the statistics in the move list's block (the overlay, program/stats.a)
+-	jsr GETKEY		; the game is over: F7 a new game, - one move back, F8 help, F6 statistics / list
+	cmp #KF6
+	bne +
+	jsr STTOG
+	jmp -
++
+	cmp #KF7
+	bne +
+	jmp NEWGAME
++	cmp #'-'
+	bne +
+	jsr BACK
+	lda #$ff
+	sta COMPS
+	jsr DRWALL0
+	jmp TURN
++	cmp #KF8
+	bne -
+	jsr HELP
+	jmp -
+	lda #10			; ten seconds, then a new game
+	sta T5
+-	lda RATE
+	jsr WAITF
+	dec T5
+	bne -
+	jmp NEWGAME
+; WAITF: A frames
+WAITF	tax
+--	lda VFRAMES
+-	cmp VFRAMES
+	beq -
+	dex
+	bne --
+	rts
+
+; LEGCNT: LEGN = legal moves in MVSTK..MVHI
+LEGCNT	lda MVHI
+	sec
+	sbc #<MVSTK
+	sta LEGN
+	lda MVHI+1
+	sbc #>MVSTK
+	lsr
+	ror LEGN
+	lsr
+	ror LEGN
+	sta LEGN+1
+	rts
+
+; FINDMV: MVE = the entry equal to RBEST (from, to, flag); C=1 found
+FINDMV	lda #<MVSTK
+	sta MVE
+	lda #>MVSTK
+	sta MVE+1
+-	lda MVE+1
+	cmp MVHI+1
+	bne +
+	lda MVE
+	cmp MVHI
+	bne +
+	clc
+	rts
++	ldy #0
+	lda (MVE),y
+	cmp RBEST
+	bne ++
+	iny
+	lda (MVE),y
+	cmp RBEST+1
+	bne ++
+	iny
+	lda (MVE),y
+	cmp RBEST+2
+	bne ++
+	sec
+	rts
+++	lda MVE
+	clc
+	adc #4
+	sta MVE
+	bcc -
+	inc MVE+1
+	jmp -
+
+; ---------------------------------------------------------------- the move in figurine notation
+SANSTORE			; SANBUF + 8 * (NPLY - 1)
+	lda NPLY
+	sec
+	sbc #1
+	sta P1
+	lda NPLY+1
+	sbc #0
+	sta P1+1
+	asl P1
+	rol P1+1
+	asl P1
+	rol P1+1
+	asl P1
+	rol P1+1
+	lda P1+1
+	clc
+	adc #>SANBUF
+	sta P1+1
+	ldy #7
+-	lda SANTMP,y
+	sta (P1),y
+	dey
+	bpl -
+	rts
+
+; ---------------------------------------------------------------- the move on the board
+ANIM	; from: the piece leaves its square in the bitmap and flies as sprites
+	lda #1			; (FNOGLIDE) GLIDING 1 for two frames before the move is made: the e2e drivers and the tray
+	sta GLIDING		; gate wait on it and sample the board and trays as before the move
+	ldx #2
+--	lda VFRAMES
+-	cmp VFRAMES
+	beq -
+	dex
+	bne --
+	; arrival: the move is made, the squares redrawn
+	lda #0			; (FNOGLIDE) the window before the move ends: board and trays as before it
+	sta GLIDING
+	lda MVE
+	sta HLp
+	lda MVE+1
+	sta HLp+1
+	jsr GAMEMV
+	jsr T1SET		; (A1, LEO VI) T1 where NPLY counts the move: the arbiter's "reply shown". The redraws, fills,	; sound and tray slide below are no longer charged to the program's clock (ANIM's only caller: .made)
+	jsr SPROFF
+	ldx MFRM
+	jsr DRAWSQ
+	ldx DMTO
+	jsr DRAWSQ
+	lda MFLG
+	bpl +
+	ldx CAPSQ		; en passant: the captured pawn's square
+	jsr DRAWSQ
++	lda MFLG
+	and #$40
+	beq +
+	jsr CASROOK
+	ldx T0
+	jsr DRAWSQ
+	ldx T1
+	jsr DRAWSQ
++	lda #$ff		; all fills from the board again
+	sta HIDE1
+	sta HIDE2
+	jsr FILLSCAN
+	lda CAPC
+	beq +
+	jsr SNDCAP
+	lda CAPC		; the captured piece slides off to its tray
+	ldy CAPSQ
+	jsr TOTRAY
+	jmp ++
++	jsr SNDMOVE
+++	lda MFLG		; promotion: the pawn leaves the board for its own tray
+	and #7
+	beq +
+	ora #0			; count the promoted-to piece (tray gate: tray = initial + promoted - board)
+	sta T0
+	lda STM
+	eor #8			; (STM has changed: the mover is the other side)
+	ora T0
+	tax
+	inc PROMO,x
+	lda STM
+	eor #8
+	ora #1
+	ldy DMTO
+	jsr TOTRAY
++	rts
+
+; CASROOK: T0 = the rook's from square, T1 its to square (king's move MFRM -> DMTO)
+CASROOK	lda DMTO
+	and #7
+	cmp #6
+	beq +
+	lda DMTO			; queen side: a -> d
+	and #$70
+	sta T0
+	ora #3
+	sta T1
+	rts
++	lda DMTO			; king side: h -> f
+	and #$70
+	ora #7
+	sta T0
+	and #$70
+	ora #5
+	sta T1
+	rts
+
+; TOTRAY: piece A from square Y glides to its side's tray; the tray is redrawn
+TOTRAY	sta TRPC
+	sty TRSQ
+	and #8			; the side that lost it
+	lsr
+	lsr
+	lsr
+	sta TRSIDE
+	lda TRPC
+	and #$0f		; LOST index: side * 8 + type code
+	tax
+	inc LOST,x
+	jsr DRAWTRAYS
+	jmp SNDTRAY
+
+; ---------------------------------------------------------------- gliding
+; objects: 0 = sprites 1 (top) and 2 (fill), 1 = sprites 3 and 4
+; OBJSQ: object X shows piece A (glyph + colour) at square Y (start)
+; SQXY: square Y -> T2/T3 = x of its left edge, T0 = y of its top
+SQXY	tya
+	and #7
+	sta T0
+	asl
+	adc T0
+	asl
+	asl
+	asl			; 24 * file (<= 168)
+	clc
+	adc #8
+	sta T2
+	lda #0
+	sta T3
+	tya
+	lsr
+	lsr
+	lsr
+	lsr
+	eor #7
+	sta T0
+	asl
+	adc T0
+	asl
+	asl
+	asl
+	sta T0
+	rts
+
+SPROFF	lda #0
+	sta SHEN
+	sta OBJON
+	sta OBJON+1
+	rts
+
+; ---------------------------------------------------------------- white fills (style b)
+; FILLSCAN: for each board row k (0 = rank 8) the white pieces on dark squares: sprite x, MASK pointer, enable bit
+; (sprites 4-7 behind the bitmap's black outline); squares HIDE1/HIDE2 are left out (their piece is in flight)
+FILLSCAN
+	rts
+T0IRQ	!byte 0
+ICLKP	!byte 0		; 1 + the clock to draw at the end of the line-12 stage (0: none)
+HIDE1	!byte $ff
+HIDE2	!byte $ff
+CLKSIDE	!byte 0
+
+; ---------------------------------------------------------------- drawing
+CLRBMP	lda #<BMP
+	sta P0
+	lda #>BMP
+	sta P0+1
+	ldx #31			; $E000-$FF3F: 31 pages and 64 bytes (the vectors at $FFFA stay)
+	ldy #0
+	tya
+-	sta (P0),y
+	iny
+	bne -
+	inc P0+1
+	dex
+	bne -
+-	sta (P0),y
+	iny
+	cpy #$40
+	bne -
+	ldx #0			; all cells paper
+	lda #(INK << 4) | PAPER
+-	sta SCRM,x
+	sta SCRM+$100,x
+	sta SCRM+$200,x
+	sta SCRM+$2e8,x
+	inx
+	bne -
+	rts
+
+DRAWALL	jsr CLRBMP
+	ldx #0			; the squares
+-	txa
+	and #$88
+	bne +
+	jsr DRAWSQ
++	inx
+	cpx #$78
+	bne -
+	ldx #7			; rank digits and file letters
+-	stx T5
+	txa
+	clc
+	adc #$31		; "1" + rank
+	pha
+	lda #0
+	sta DCOL
+	txa
+	eor #7
+	sta T0
+	asl
+	adc T0
+	adc #1
+	sta DROW
+	pla
+	jsr PUTCH
+	ldx T5
+	txa
+	clc
+	adc #1			; "a" + file
+	pha
+	lda #24
+	sta DROW
+	txa
+	sta T0
+	asl
+	adc T0
+	adc #2
+	sta DCOL
+	pla
+	jsr PUTCH
+	ldx T5
+	dex
+	bpl -
+	jsr FRAMECOL		; (LEO II) the frame's colour cells (program/uihi.a)
+	jsr PANELBG		; (LEO II) the panel's blocks
+	jsr DRAWTRAYS
+	jsr DRAWLIST
+	jsr DRAWCLK
+	jsr DRAWMAT
+	jsr DRAWSTAT
+	lda #$ff
+	sta HIDE1
+	sta HIDE2
+	jsr FILLSCAN
+	jmp FRAMER
+
+; FRAMER: the diagram's frame lines: x = 7 and x = 200 over the board's rows, y = 192 under the board
+FRAMER	ldx #0
+-	lda ROWBL,x
+	sta P0
+	lda ROWBH,x
+	sta P0+1
+	ldy #7
+--	lda (P0),y		; column 0: rightmost pixel
+	ora #$01
+	sta (P0),y
+	dey
+	bpl --
+	ldy #200+7		; column 25: leftmost pixel
+--	lda (P0),y
+	ora #$80
+	sta (P0),y
+	dey
+	cpy #200-1
+	bne --
+	inx
+	cpx #24
+	bne -
+	lda ROWBL+24
+	clc
+	adc #8
+	sta P0
+	lda ROWBH+24
+	adc #0
+	sta P0+1
+	ldy #0
+-	lda #$ff		; row 24, line 0, columns 1-24
+	sta (P0),y
+	tya
+	clc
+	adc #8
+	tay
+	cpy #192
+	bne -
+	ldy #0			; the corner pixels at x = 7 and x = 200
+	lda ROWBL+24
+	sta P0
+	lda ROWBH+24
+	sta P0+1
+	lda (P0),y
+	ora #$01
+	sta (P0),y
+	ldy #200
+	lda (P0),y
+	ora #$80
+	sta (P0),y
+	rts
+
+; DRAWEMP: square X empty (the moving piece has left)
+DRAWEMP	lda BRD,x
+	pha
+	lda #0
+	sta BRD,x
+	stx DSQ
+	jsr DRAWSQ
+	ldx DSQ
+	pla
+	sta BRD,x
+	rts
+
+; DRAWSQ: square X (0x88) from BRD; keeps X
+DRAWSQ	stx DSQ
+	txa
+	and #7
+	sta T0
+	asl
+	adc T0
+	adc #1
+	sta T1			; cell column
+	txa
+	lsr
+	lsr
+	lsr
+	lsr
+	sta T2			; rank
+	eor #7
+	sta T3
+	asl
+	adc T3
+	sta T3			; cell row
+	lda T0			; light square: (file + rank) odd
+	clc
+	adc T2
+	and #1
+	sta T4			; 1 light
+	lda BRD,x
+	bne +
+	lda #<ZERO64		; empty
+	sta P1
+	lda #>ZERO64
+	sta P1+1
+	lda T4
+	tax
+	lda SQCOLE,x
+	jmp .col
++	sta T5
+	and #7
+	tax
+	lda TYPEOF,x
+	sta T0
+	asl
+	adc T0			; 3 * type
+	sta T0
+	lda T5
+	and #8
+	bne .blk
+	lda T4			; white piece
+	beq +
+	lda T0			; light square: OUTLINE, black ink
+	ldx #(INK << 4) | LIGHTSQ
+	jmp .glyph
++
+	lda T0			; dark square: SOLID, white ink
+	clc
+	adc #1
+	ldx #(PAPER << 4) | DARKSQ
+	jmp .glyph
+.blk	lda T0			; black piece: SOLID, black ink
+	clc
+	adc #1
+	ldy T4
+	ldx SQCOLE,y
+.glyph	stx T5			; colour
+	tax
+	lda G24ADL,x
+	sta P1
+	lda G24ADH,x
+	sta P1+1
+	lda T5
+.col	sta T5
+	; colours: 3 x 3 cells
+	ldx T3
+	lda ROWSL,x
+	clc
+	adc T1
+	sta P2
+	lda ROWSH,x
+	adc #0
+	sta P2+1
+	ldx #3
+--	ldy #0
+	lda T5
+-	sta (P2),y
+	iny
+	cpy #3
+	bne -
+	lda P2
+	clc
+	adc #40
+	sta P2
+	bcc +
+	inc P2+1
++	dex
+	bne --
+	; bitmap: 24 rows, the glyph on rows 2-22
+	lda #0
+	sta DI
+.row	lda DI
+	lsr
+	lsr
+	lsr
+	clc
+	adc T3
+	tax
+	lda T1			; P0 = row start + 8 * cell column
+	asl
+	asl
+	asl
+	clc
+	adc ROWBL,x
+	sta P0
+	lda ROWBH,x
+	adc #0
+	sta P0+1
+	lda DI
+	and #7
+	sta DL
+	lda DI
+	sec
+	sbc #2
+	bcc .zero
+	cmp #21
+	bcs .zero
+	tax
+	ldy MUL3,x
+	lda (P1),y
+	sta GB0
+	iny
+	lda (P1),y
+	sta GB1
+	iny
+	lda (P1),y
+	sta GB2
+	jmp +
+.zero	lda #0
+	sta GB0
+	sta GB1
+	sta GB2
++	ldy DL
+	lda GB0
+	sta (P0),y
+	tya
+	clc
+	adc #8
+	tay
+	lda GB1
+	sta (P0),y
+	tya
+	adc #8
+	tay
+	lda GB2
+	sta (P0),y
+	inc DI
+	lda DI
+	cmp #24
+	bne .row
+	ldx DSQ
+	jmp LMKSQ		; (LEO II) the last move's brackets, if this square is marked (program/uihi.a)
+
+; PUTCH: screen code A (>= $80: figurine A & 7) at column DCOL, row DROW
+PUTCH	tax
+	bmi .fig
+	lda #0
+	sta P1+1
+	txa
+	asl
+	rol P1+1
+	asl
+	rol P1+1
+	asl
+	rol P1+1
+	clc
+	adc #<FONT
+	sta P1
+	lda P1+1
+	adc #>FONT
+	sta P1+1
+	jmp +
+.fig	txa
+	and #7
+	asl
+	asl
+	asl
+	clc
+	adc #<G8
+	sta P1
+	lda #>G8
+	adc #0
+	sta P1+1
++	jsr TXTADR
+	ldy #7
+-	lda (P1),y
+	sta (P0),y
+	dey
+	bpl -
+	inc DCOL
+	rts
+; TXTADR: P0 = bitmap address of column DCOL, row DROW
+TXTADR	ldx DROW
+	lda DCOL
+	asl
+	asl
+	asl
+	sta P0
+	lda #0
+	rol
+	sta P0+1
+	lda P0
+	clc
+	adc ROWBL,x
+	sta P0
+	lda P0+1
+	adc ROWBH,x
+	sta P0+1
+	rts
+; PRSTR: the string at P1 (0 ends) from DCOL, DROW. A string under I/O (with HELPIO: P1 >= $D000) is
+; first copied into HBUF through HRD; the printing then runs with I/O in, as always.
+PRSTR
+	lda P1+1
+	cmp #$d0
+	bcc PRS1
+	ldy #0
+-	jsr HRD
+	sta HBUF,y
+	beq +
+	iny
+	bne -
++	lda #<HBUF
+	sta P1
+	lda #>HBUF
+	sta P1+1
+PRS1	ldy #0
+	lda (P1),y
+	beq +
+	pha
+	lda P1
+	pha
+	lda P1+1
+	pha
+	ldy #0
+	lda (P1),y
+	jsr PUTCH
+	pla
+	sta P1+1
+	pla
+	sta P1
+	pla
+	inc P1
+	bne PRS1
+	inc P1+1
+	jmp PRS1
++	rts
+!macro print .s, .c, .r {
+	lda #<.s
+	sta P1
+	lda #>.s
+	sta P1+1
+	lda #.c
+	sta DCOL
+	lda #.r
+	sta DROW
+	jsr PRSTR
+}
+; CLRTXT: row DROW from DCOL, A characters, blank
+CLRTXT	sta T5
+-	lda #$20
+	jsr PUTCH
+	dec T5
+	bne -
+	rts
+
+; ---------------------------------------------------------------- panel
+; DRAWLIST: the last 16 full moves
+DRAWLIST
+	lda NPLY		; full moves made or begun: (NPLY + 1) / 2
+	clc
+	adc #1
+	sta T0
+	lda NPLY+1
+	adc #0
+	lsr
+	ror T0
+	sta T1			; T1:T0 = moves
+	lda T0			; first shown: max(1, moves - (PR_LISTN - 1))
+	sec
+	sbc #PR_LISTN - 1
+	sta LISTF
+	lda T1
+	sbc #0
+	sta LISTF+1
+	bcc +
+	lda LISTF
+	ora LISTF+1
+	bne ++
++	lda #1
+	sta LISTF
+	lda #0
+	sta LISTF+1
+++	lda #PR_LIST
+	sta LROW
+.lline	lda LROW		; blank the line
+	sta DROW
+	lda #PCOL
+	sta DCOL
+	lda #PWID
+	jsr CLRTXT
+	; ply index of White's move: 2 * (n - 1)
+	lda LISTF
+	sec
+	sbc #1
+	sta T2
+	lda LISTF+1
+	sbc #0
+	sta T3
+	asl T2
+	rol T3
+	lda T3			; shown when that ply has been made
+	cmp NPLY+1
+	bcc +
+	bne .lend
+	lda T2
+	cmp NPLY
+	bcs .lend
++	lda #PCOL
+	sta DCOL
+	jsr LSTNUM		; move number (1-999), right-aligned in 2 or 3 places (PANEL2: its "." falls under
+				; White's move, which starts at column 28)
+	lda #$2e
+	jsr PUTCH
+	lda #28
+	sta DCOL
+	jsr PLYOUT		; White
+	inc T2
+	bne +
+	inc T3
++	lda T3
+	cmp NPLY+1
+	bcc +
+	bne .lnext
+	lda T2
+	cmp NPLY
+	bcs .lnext
++	lda #34
+	sta DCOL
+	jsr PLYOUT		; Black
+.lnext	inc LISTF
+	bne +
+	inc LISTF+1
++	inc LROW
+	lda LROW
+	cmp #PR_LIST + PR_LISTN
+	bne .lline
+.lend	jmp FRAMER
+LSTNUM	lda LISTF		; the number LISTF + MVOFS
+	clc
+	adc MVOFS
+	pha
+	lda LISTF+1
+	adc MVOFS+1
+	tax
+	pla
+	jmp NUMOUT
+; PLYOUT: the move of ply T3:T2 at DCOL, DROW (at most 6 characters)
+PLYOUT	lda T2
+	sta P1
+	lda T3
+	sta P1+1
+	asl P1
+	rol P1+1
+	asl P1
+	rol P1+1
+	asl P1
+	rol P1+1
+	lda P1+1
+	clc
+	adc #>SANBUF
+	sta P1+1
+	ldy #0
+-	sty T4
+	lda (P1),y
+	beq +
+	pha
+	lda P1
+	pha
+	lda P1+1
+	pha
+	ldy T4
+	lda (P1),y
+	jsr PUTCH
+	pla
+	sta P1+1
+	pla
+	sta P1
+	pla
+	ldy T4
+	iny
+	cpy #6
+	bne -
++	rts
+; NUMOUT: X:A (< 1000) in decimal at DCOL: 2 places (blank-padded) if < 100, else 3
+NUMOUT	sta T4
+	stx T5
+	ldy #0			; hundreds
+-	lda T4
+	sec
+	sbc #100
+	tax
+	lda T5
+	sbc #0
+	bcc +
+	sta T5
+	stx T4
+	iny
+	jmp -
++	tya
+	beq +
+	ora #$30
+	jsr PUTCH
+	lda T4
+	jmp DIG2
++	lda T4
+	cmp #10
+	bcs DIG2
+	pha
+	lda #$20
+	jsr PUTCH
+	pla
+	ora #$30
+	jmp PUTCH
+DIG2	ldy #0			; A (< 100) as two digits
+-	cmp #10
+	bcc +
+	sbc #10
+	iny
+	bne -
++	pha
+	tya
+	ora #$30
+	jsr PUTCH
+	pla
+	ora #$30
+	jmp PUTCH
+
+; DRAWTRAYS: both trays from LOST (Black's at the top, White's at the bottom)
+DRAWTRAYS
+	lda #1
+	sta TRSIDE
+	jsr DRAWTRAY
+	lda #0
+	sta TRSIDE
+	jsr DRAWTRAY
+	jmp FRAMER
+DRAWTRAY			; clear the tray's four cell rows, columns 25-39
+	lda TRSIDE
+	beq +
+	lda #PR_BTRAY
+	jmp ++
++	lda #PR_WTRAY
+++	sta T5
+	lda #4
+	sta T4
+--	ldx T5
+	lda ROWBL,x
+	clc
+	adc #<(PCOL * 8)
+	sta P0
+	lda ROWBH,x
+	adc #>(PCOL * 8)
+	sta P0+1
+	ldy #0
+	lda #0
+-	sta (P0),y
+	iny
+	cpy #PWID * 8
+	bne -
+	inc T5
+	dec T4
+	bne --
+	; pieces: Q R B N in the upper row, pawns in the lower
+	lda TRSIDE
+	asl
+	asl
+	asl
+	sta TRS8
+	lda #0
+	sta T3			; slot
+	sta T2			; index in TRORD
+.tt	ldx T2
+	cpx #4
+	bne +
+	lda #0			; pawns: their own row from slot 0
+	sta T3
++	lda TRORD,x
+	ora TRS8
+	tay
+	lda LOST,y
+	sta T1
+	beq .tn
+-	ldx T2
+	lda TRORD,x
+	jsr TRPOS
+	ldx T2
+	lda TRORD,x
+	jsr PLOT16
+	inc T3
+	dec T1
+	bne -
+.tn	inc T2
+	lda T2
+	cmp #5
+	bne .tt
+	rts
+; TRSLOT: the slot of the piece (code A) just counted in LOST for side TRSIDE -> TRX/TRY
+TRSLOT	and #7
+	sta T2			; its type code
+	lda TRSIDE
+	asl
+	asl
+	asl
+	sta TRS8
+	lda T2
+	cmp #1
+	bne +
+	ora TRS8		; pawn: count - 1 in the pawn row
+	tay
+	ldx LOST,y
+	dex
+	stx T3
+	lda #1
+	jmp TRPOS
++	lda #0			; others: the counts of the types before it, plus its own count - 1
+	sta T3
+	ldx #0
+-	lda TRORD,x
+	cmp T2
+	beq +
+	ora TRS8
+	tay
+	lda LOST,y
+	clc
+	adc T3
+	sta T3
+	inx
+	bne -
++	lda T2
+	ora TRS8
+	tay
+	lda LOST,y
+	clc
+	adc T3
+	sec
+	sbc #1
+	sta T3
+	lda T2
+	jmp TRPOS
+; TRPOS: type code A, slot T3, side TRSIDE -> TRX (16), TRY
+TRPOS	pha
+	cmp #1
+	bne .tpc
+	lda T3			; pawns: 14-px pitch (8 fit)
+	sta T4
+	asl
+	asl
+	asl
+	asl			; 16 * slot
+	sec
+	sbc T4
+	sbc T4			; 14 * slot (no borrow: 16s >= 2s)
+	sbc T4			; (PANEL2: 13 * slot, the trays one column narrower)
+	jmp .tpx
+.tpc	lda T3			; pieces: 16-px pitch for 7, then 4 px (rare: captured promoted pieces)
+	cmp #7
+	bcc +
+	sec
+	sbc #6
+	asl
+	asl
+	clc
+	adc #6 * 15
+	jmp .tpx
++
+	sta T4			; (PANEL2: 15 * slot)
+	asl
+	asl
+	asl
+	asl
+	sec
+	sbc T4
+.tpx	clc
+	adc #<TRX0
+	sta TRX
+	lda #>TRX0
+	adc #0
+	sta TRX+1
+	pla
+	pha
+	cmp #1
+	beq +
+	lda #8 * PR_BTRAY	; pieces row
+	jmp ++
++	lda #8 * PR_BTRAY + 16	; pawns row
+++	ldx TRSIDE
+	bne +
+	clc
+	adc #8 * (PR_WTRAY - PR_BTRAY)	; White's tray
++	sta TRY
+	pla
+	rts
+; PLOT16: the 16 x 16 glyph of type code A for side TRSIDE (White: OUTLINE, Black: SOLID) at TRX, TRY (OR)
+PLOT16	and #7
+	tax
+	lda TYPEOF,x
+	asl
+	ldx TRSIDE
+	beq +
+	ora #1
++	tax			; (type * 2 + form) * 32
+	lda G16ADL,x
+	sta P1
+	lda G16ADH,x
+	sta P1+1
+	lda #0
+	sta DI
+.pr	lda DI
+	clc
+	adc TRY
+	sta T4			; pixel row
+	lsr
+	lsr
+	lsr
+	tax
+	lda TRX+1		; P0 = row + (x & $1f8)
+	sta T5
+	lda TRX
+	and #$f8
+	clc
+	adc ROWBL,x
+	sta P0
+	lda ROWBH,x
+	adc T5
+	sta P0+1
+	lda T4
+	and #7
+	clc
+	adc P0
+	sta P0
+	bcc +
+	inc P0+1
++	lda DI			; the row's 16 bits, shifted right by x & 7
+	asl
+	tay
+	lda (P1),y
+	sta GB0
+	iny
+	lda (P1),y
+	sta GB1
+	lda #0
+	sta GB2
+	lda TRX
+	and #7
+	tax
+	beq +
+-	lsr GB0
+	ror GB1
+	ror GB2
+	dex
+	bne -
++	ldy #0
+	lda (P0),y
+	ora GB0
+	sta (P0),y
+	ldy #8
+	lda (P0),y
+	ora GB1
+	sta (P0),y
+	ldy #16
+	lda (P0),y
+	ora GB2
+	sta (P0),y
+	inc DI
+	lda DI
+	cmp #16
+	bne .pr
+	rts
+
+; DRAWMAT: material balance (P 1, N 3, B 3, R 5, Q 9 on the board) beside the leading side's clock
+DRAWMAT	lda #0
+	sta T0			; White - Black (signed)
+	ldx #0
+-	txa
+	and #$88
+	bne +
+	lda BRD,x
+	beq +
+	tay
+	and #8
+	bne ++
+	lda T0
+	clc
+	adc VALUE,y
+	sta T0
+	jmp +
+++	tya
+	and #7
+	tay
+	lda T0
+	sec
+	sbc VALUE,y
+	sta T0
++	inx
+	cpx #$78
+	bne -
+	lda #36			; clear both
+	sta DCOL
+	lda #PR_BCLK
+	sta DROW
+	lda #4
+	jsr CLRTXT
+	lda #36
+	sta DCOL
+	lda #PR_WCLK
+	sta DROW
+	lda #4
+	jsr CLRTXT
+	lda T0
+	beq .mx
+	bpl +
+	eor #$ff		; Black leads
+	clc
+	adc #1
+	ldx #PR_BCLK
+	jmp ++
++	ldx #PR_WCLK
+++	stx DROW
+	sta T1
+	lda #36
+	sta DCOL
+	lda #$2b		; +
+	jsr PUTCH
+	lda T1
+	ldx #0
+	jsr NUMOUT2
+.mx	jmp FRAMER
+NUMOUT2	ldy #0			; A (< 100) without leading blank
+-	cmp #10
+	bcc +
+	sbc #10
+	iny
+	bne -
++	pha
+	tya
+	beq +
+	ora #$30
+	jsr PUTCH
++	pla
+	ora #$30
+	jmp PUTCH
+
+; DRAWCLK: both clocks (main program); the interrupt keeps them current while a side thinks
+DRAWCLK	lda STM			; (outside the search: STM is the side to move)
+	lsr
+	lsr
+	lsr
+	sta CLKSIDE
+	ldx #0
+	jsr CLKOUT
+	ldx #1
+	jmp CLKOUT
+; DRAWSTAT: status row 20: the 1541 co-processor indicator, the result at the end
+; DRAWSTAT (PANEL2): the status row, the state in words: the result at the end; "Thinking" while the program
+; searches for its side (THIUPD then shows the depth and the best move so far); "Your move", or "Book move" after a
+; book move of the program, with the compute mode and pondering at the row's end (PANTAG). Main program only.
+DRAWSTAT
+	lda #PCOL
+	sta DCOL
+	lda #PR_STAT
+	sta DROW
+	lda #PWID
+	jsr CLRTXT
+	lda #$ff		; the next THIUPD shows the move again
+	sta THIF
+	lda GRES
+	bne .sres
+	lda STM			; the program to move: thinking
+	cmp COMPS
+	bne .syou
+	+print MSTHINK, PCOL, PR_STAT
+	jmp FRAMER
+.syou	lda RKIND		; the visitor to move: after a book move of the program, say so
+	cmp #1
+	bne +
+	+print MSBOOK, PCOL, PR_STAT
+	jmp PANTAG
++	+print MSYOUR, PCOL, PR_STAT
+	jmp PANTAG
+.sres	asl
+	tax
+	lda RESTXT-2,x
+	sta P1
+	lda RESTXT-1,x
+	sta P1+1
+	lda #PCOL
+	sta DCOL
+	lda #PR_STAT
+	sta DROW
+	jsr PRSTR
+	jmp FRAMER
+; PANTAG: the status row's end: "1541" (columns 36-39) while the co-processor is on, else "pon" (37-39) while
+; pondering (the words left of it end at column 34)
+PANTAG
+	lda PONON
+	beq +
+	+print SPON, 37, PR_STAT
++
+	jmp FRAMER
+
+; PANELBG: the panel's blocks (DRAWALL, after CLRBMP): each row's paper and ink (PANCOL), the title, the level
+; and the key help in the box. Colour cells only for the blocks: drawn once per full redraw.
+PANELBG	ldx #24
+-	lda ROWSL,x		; P2 = row x, column 25
+	clc
+	adc #25
+	sta P2
+	lda ROWSH,x
+	adc #0
+	sta P2+1
+	lda PANCOL,x
+	ldy #14
+--	sta (P2),y
+	dey
+	bne --
+	lda #FRAMEC		; column 25: the frame between board and panel
+	sta (P2),y
+	dex
+	bpl -
+	+print MTITLE, PCOL, PR_TITLE
+	lda #<MKEYS		; the key block: four rows of two keys each (MKEYS: four strings under I/O)
+	sta P1
+	lda #>MKEYS
+	sta P1+1
+	lda #PR_BOX
+-	sta DROW
+	lda #PCOL
+	sta DCOL
+	jsr PRSTR		; (PRSTR leaves P1 at HBUF for a string under I/O: the next one from MKEYS + 16 n)
+	lda #16
+	clc
+	adc PKEYP
+	sta PKEYP
+	adc #<MKEYS
+	sta P1
+	lda #>MKEYS
+	adc #0
+	sta P1+1
+	ldx DROW
+	inx
+	txa
+	cmp #PR_BOX + 2
+	bne -
+	lda #0
+	sta PKEYP
+	rts
+PKEYP	!byte 0			; the key block's string offset (16 bytes a row)
+; the panel's blocks: ink << 4 | paper per row (0 title, 1 Black's clock, 2-5 tray, 6-16 list, 17 status, 18 White's
+; clock, 19-22 tray, 23-24 the key block: black on yellow, one solid block)
+PANCOL	!byte $19
+	!byte $0f
+	!fill 4, $01
+	!fill 11, $01
+	!byte $18
+	!byte $0f
+	!fill 4, $01
+	!fill 2, $07
+
+; THIUPD (from THINK, after each finished iteration): while the program thinks for its side (THINKC), the status
+; row "Thinking" (DRAWSTAT, before the search) gets the depth and the best move so far: "Thinking nn Nf3" (the
+; piece's figurine, none for a pawn, and the target square). The depth is two characters per iteration, the move
+; three when it changed: about 1,000 cycles an iteration, nothing per node (project rule: no UI cost in the search;
+; measured with the UI bench of LEO II). The board is the root position here (the iteration's moves are
+; unmade). Clobbers A, X, Y and the display's P0, P1, DCOL, DROW, T4, T5.
+THIUPD	lda THINKC
+	beq .tx
+	lda #PR_STAT
+	sta DROW
+	lda #34
+	sta DCOL
+	lda RDEP
+	ldx #0
+	jsr NUMOUT		; "nn" (blank-padded)
+	lda RBEST		; the move, when it changed
+	cmp THIF
+	bne +
+	lda RBEST+1
+	cmp THIT
+	beq .tx
++	lda RBEST
+	sta THIF
+	lda RBEST+1
+	sta THIT
+	lda #37
+	sta DCOL
+	ldx THIF		; the figurine, or a blank for a pawn
+	lda BRD,x
+	and #7
+	tax
+	lda TYPEOF,x
+	beq +
+	ora #$80
+	!byte $2c		; (bit abs: skips the blank)
++	lda #$20
+	jsr PUTCH
+	lda THIT		; the target square: file, rank
+	and #7
+	clc
+	adc #1			; screen codes 1-8: a-h
+	jsr PUTCH
+	lda THIT
+	lsr
+	lsr
+	lsr
+	lsr
+	adc #$31		; (C is clear after lsr of a 0x88 square < $80)
+	jmp PUTCH
+.tx	rts
+THIF	!byte $ff		; the move shown ($ff: none yet in this think)
+THIT	!byte $ff
+
+; SHOWIN: the input line (the lower border) for the demonstration: who plays, move number
+SHOWIN	ldx #23
+	lda #$20
+-	sta INLINE,x
+	dex
+	bpl -
+	lda GRES
+	beq +
+	ldx #0
+-	lda SGAMEOV,x
+	beq ++
+	sta INLINE,x
+	inx
+	bne -
++	ldx #0
+-	lda SAUTO,x
+	beq ++
+	sta INLINE,x
+	inx
+	bne -
+++	jmp RENDIN
+; RENDIN: INLINE (24 screen codes) into the 8 input-line sprite blocks (3 characters per sprite, 8 rows)
+RENDIN	lda #0
+	sta T3			; character
+.rc	lda T3
+	ldx #0
+-	cmp #3
+	bcc +
+	sbc #3
+	inx
+	bne -
++	sta T4			; byte within the sprite row
+	txa			; P0 = $C900 + 64 * sprite
+	lsr
+	lsr
+	sta P0+1
+	txa
+	asl
+	asl
+	asl
+	asl
+	asl
+	asl
+	clc
+	adc #<$c900
+	sta P0
+	lda P0+1
+	adc #>$c900
+	sta P0+1
+	ldx T3
+	lda INLINE,x
+	sta P1
+	lda #0
+	asl P1
+	rol
+	asl P1
+	rol
+	asl P1
+	rol
+	adc #>FONT
+	sta P1+1
+	lda P1
+	clc
+	adc #<FONT
+	sta P1
+	bcc +
+	inc P1+1
++	ldx #0
+-	txa
+	tay
+	lda (P1),y
+	pha
+	txa			; sprite byte = 3 * row + T4
+	sta T5
+	asl
+	adc T5
+	adc T4
+	tay
+	pla
+	sta (P0),y
+	inx
+	cpx #8
+	bne -
+	inc T3
+	lda T3
+	cmp #24
+	bne .rc
+	lda #<$c900		; INMASK: bit s for each sprite with ink in its 8 rows (24 bytes): a blank
+	sta P0			; sprite shows nothing, so the IRQ leaves it off (no DMA)
+	lda #>$c900
+	sta P0+1
+	ldx #8
+.rm	ldy #23
+	lda #0
+-	ora (P0),y
+	dey
+	bpl -
+	cmp #1
+	ror INMASK
+	lda P0
+	clc
+	adc #64
+	sta P0
+	bcc +
+	inc P0+1
++	dex
+	bne .rm
+	rts
+
+; ---------------------------------------------------------------- sound (SID): wood on wood
+SIDINIT	ldx #$18
+	lda #0
+-	sta $d400,x
+	dex
+	bpl -
+	lda #$0f
+	sta $d418
+	rts
+SNDLIFT	rts
+SNDMOVE	lda #$00		; a short knock: noise, fast decay
+	sta $d400
+	lda #$18
+	sta $d401
+	lda #$03
+	sta $d405
+	lda #$00
+	sta $d406
+	lda #$80
+	sta $d404
+	lda #$81
+	sta $d404
+	rts
+SNDCAP	lda #$00		; two knocks: capture
+	sta $d407
+	lda #$10
+	sta $d408
+	lda #$05
+	sta $d40c
+	lda #$00
+	sta $d40d
+	lda #$80
+	sta $d40b
+	lda #$81
+	sta $d40b
+	jmp SNDMOVE
+SNDTRAY	lda #$00		; the piece set down beside the board: a soft knock
+	sta $d40e
+	lda #$0c
+	sta $d40f
+	lda #$02
+	sta $d413
+	lda #$00
+	sta $d414
+	lda #$80
+	sta $d412
+	lda #$81
+	sta $d412
+	rts
+
+; ---------------------------------------------------------------- PAL or NTSC
+PALNTSC	lda #0
+	sta NTSC
+-	lda $d011		; wait for a line >= 256
+	bpl -
+	lda #0
+	sta T0
+-	lda $d012		; the largest low byte while bit 8 is set
+	cmp T0
+	bcc +
+	sta T0
++	lda $d011
+	bmi -
+	lda T0
+	cmp #$20		; PAL: 311 ($37); NTSC: 262/261 ($06/$05)
+	bcs +
+	lda #1
+	sta NTSC
+	lda #60
+	sta RATE
+	rts
++	lda #50
+	sta RATE
+	rts
+
+; ---------------------------------------------------------------- the interrupt: two raster lines
+; line 249: sprites to the input line, the bottom border stays open, at line 251 ECM text (white idle)
+; line 47: sprites back to the board, at the end of line 50 the bitmap again; clocks, TIMER
+IRQ	pha
+	txa
+	pha
+	tya
+	pha
+	lda #$ff
+	sta $d019
+	lda ISTAGE
+	beq +
+	jmp .top
++	; --- line 244: the input line's sprites (the last fills, rank 1, end at line 241; the cursor at 242)
+; (LEO VI) colours and sprites 0-1's pointers are stored in the ECM delay below
+!for s, 2, 7 {
+	lda #32 + 24 * s
+	sta $d000 + 2 * s
+	lda #252
+	sta $d001 + 2 * s
+	lda #SPRIN + s
+	sta SCRM + $3f8 + s
+}
+!for s, 0, 1 {
+	lda #32 + 24 * s
+	sta $d000 + 2 * s
+	lda #252
+	sta $d001 + 2 * s
+}
+	lda #0
+	sta $d010
+	sta IDLEB
+	sta $d01b
+	sta $d017		; (the cursor's Y expansion: not for the input line)
+	lda INMASK		; only the input line's sprites with ink (the others show nothing)
+	sta $d015
+	ldx #$33		; RSEL 0 after line 247's compare: the bottom border is not set at line 251
+-	lda $d012
+	cmp #248
+	bcc -
+	stx $d011
+	ldx #$53		; ECM text (its idle fetch is white paper) from the right border of line 250: the poll
+-	lda $d012		; sees line 250 at its cycle 0-12, the delay lands the write at cycle 52-64 from there,
+	cmp #250		; which is after line 250's display (cycle 55) and before line 251's (cycle 16) on PAL
+	bcc -			; (63 cycles a line) and NTSC (65); (if ever late: on, never a frame's wait)
+	; (LEO VI) the 46-cycle delay of ECMDLY 9 does the stage's remaining stores instead: no sprite shows
+	; between lines 243 and 252, so the colours and sprites 0-1's pointers can change here. 2 + 8 x 4 + 2 x 6 = 46
+	; cycles: the ECM write lands on the same cycle as with the loop. The stage itself starts two lines later (P13LINE).
+	lda #INLC
+!for s, 0, 7 {
+	sta $d027 + s
+}
+	lda #SPRIN
+	sta SCRM + $3f8
+	lda #SPRIN + 1
+	sta SCRM + $3f9
+	stx $d011
+	lda #12			; next: line 12, when the input line's sprites (21 rows from 252) are done, NTSC too
+	sta $d012
+	lda #1
+	sta ISTAGE
+	jmp .out
+.top	cmp #3
+	bne +
+	jmp .sw		; (long branch)
++
++	; --- line 12: the frame's work (clock, keys), then sprites 0-3 (gliding pieces, cursor) from the shadow
+	; registers and 4-7 = the first listed row's fills; no hurry until line 49
+	inc VFRAMES
+	inc TIMER
+	bne +
+	inc TIMER+1
++	jsr KEYSCAN		; keyboard and joystick, every frame (a release shorter than two frames is still seen)
+	lda CLKON		; the clock of the side to move
+	beq .wdone
+	ldx CLKON
+	dex			; 0 White, 1 Black
+	inc CLKSUB,x
+	lda CLKSUB,x
+	cmp RATE
+	bcc .wdone
+	lda #0
+	sta CLKSUB,x
+	txa
+	asl
+	tay
+	lda CLKS,y
+	clc
+	adc #1
+	sta CLKS,y
+	bcc +
+	lda CLKS+1,y
+	adc #0
+	sta CLKS+1,y
++	inx			; the clock's text later in this interrupt, after line 49 is armed: ICLKP = X + 1
+	stx ICLKP
+.wdone
+	lda SPSX
+	sta $d000
+	lda SPSY
+	sta $d001
+	lda SPSX+1
+	sta $d002
+	lda SPSY+1
+	sta $d003
+	lda SPSX+2
+	sta $d004
+	lda SPSY+2
+	sta $d005
+	lda SPSX+3
+	sta $d006
+	lda SPSY+3
+	sta $d007
+	ldx #3
+-	lda SHP,x
+	sta SCRM+$3f8,x
+	lda SHC,x
+	sta $d027,x
+	lda #PAPER
+	sta $d02b,x
+	dex
+	bpl -
+	lda SHMSB
+	and #$0f
+	sta $d010
+	lda SHYX		; the cursor (sprite 0) Y-expanded
+	sta $d017
+	lda SHEN
+	sta $d015
+	lda #49			; next: line 49, the switch to the bitmap
+	sta $d012
+	lda #3
+	sta ISTAGE
+	ldx ICLKP		; the clock's text (about 36 lines, once a second) with the interrupt open: line
+	beq +			; 49's stage and the rows interrupt it on time. Inside this stage it ran past line 49, the
+	lda #0			; chain lost a frame, and with it a KEYSCAN: a key released for less than two frames
+	sta ICLKP		; was taken for held (one F5 of a quick burst lost, issue)
+	dex
+	cli
+	jsr ICLK
++	jmp .out
+.sw	; --- line 49: bitmap, RSEL 1, from the end of line 50
+	ldx #$3b
+-	lda $d012
+	cmp #50
+	bcc -
+	ldy #10			; to cycle 59-68 of line 50 (the right border, or before line 51's display)
+-	dey
+	bne -
+	nop
+	stx $d011
+	jmp .tobot
+.out	pla
+	tay
+	pla
+	tax
+	pla
+NMI	rti
+.tobot	lda #P13LINE
+	sta $d012
+	lda #0
+	sta ISTAGE
+	jmp .out
+FILLROW				; (style e: no fills; the label stays as a mark for the interrupt-cost measurements)
+ICLK	; the clock X in the interrupt (its own pointers: ISRA, ISR0-ISR2)
+	lda P0
+	pha
+	lda P0+1
+	pha
+	lda P1
+	pha
+	lda P1+1
+	pha
+	lda DCOL
+	pha
+	lda DROW
+	pha
+	lda T4
+	pha
+	lda T5
+	pha
+	lda ISR0		; a clock drawn by the main program may be interrupted half-way
+	pha
+	lda ISR1
+	pha
+	lda ISR2
+	pha
+	jsr CLKOUT
+	pla
+	sta ISR2
+	pla
+	sta ISR1
+	pla
+	sta ISR0
+	pla
+	sta T5
+	pla
+	sta T4
+	pla
+	sta DROW
+	pla
+	sta DCOL
+	pla
+	sta P1+1
+	pla
+	sta P1
+	pla
+	sta P0+1
+	pla
+	sta P0
+	rts
+; CLKOUT: clock X (0 White, row 24; 1 Black, row 0) as "m:ss" or "mm:ss", columns 27-31; figurine king col 25
+CLKOUT	stx ISR2
+	lda CLKROW,x
+	sta DROW
+	lda #PCOL
+	sta DCOL
+	lda CLKSIDE		; the side-to-move mark: ">" on the clock of the side to move (0 White, 1 Black)
+	cmp ISR2
+	bne +
+	lda #$3e
+	bne ++
++	lda #$20
+++	jsr PUTCH
+	lda #$85		; king figurine, then a space: "> K mm:ss"
+	jsr PUTCH
+	lda #$20
+	jsr PUTCH
+	lda ISR2
+	asl
+	tay
+	lda CLKS,y		; seconds -> minutes, seconds
+	sta ISR0
+	lda CLKS+1,y
+	sta ISR1
+	ldy #0
+-	lda ISR0
+	sec
+	sbc #60
+	tax
+	lda ISR1
+	sbc #0
+	bcc +
+	sta ISR1
+	stx ISR0
+	iny
+	bne -
++	tya
+	ldx #0
+-	cmp #10
+	bcc +
+	sbc #10
+	inx
+	bne -
++	pha
+	txa
+	ora #$30
+	jsr PUTCH
+	pla
+	ora #$30
+	jsr PUTCH
+	lda #$3a
+	jsr PUTCH
+	lda ISR0
+	ldx #0
+-	cmp #10
+	bcc +
+	sbc #10
+	inx
+	bne -
++	pha
+	txa
+	ora #$30
+	jsr PUTCH
+	pla
+	ora #$30
+	jmp PUTCH
+
+; ---------------------------------------------------------------- data
+ISTAGE	!byte 0
+OBJON	!byte 0, 0
+OX0L	!byte 0, 0
+OX0H	!byte 0, 0
+OY0	!byte 0, 0
+OX1L	!byte 0, 0
+OX1H	!byte 0, 0
+OY1	!byte 0, 0
+OPTR	!byte 0, 0
+OMSK	!byte 0, 0
+GLIDEP	!byte 0
+SPXL	!byte 0
+SPXH	!byte 0
+SPYY	!byte 0
+SPSX	!fill 8, 0
+SPSY	!fill 8, 0
+SHP	!fill 8, 0
+SHC	!fill 8, 0
+SHMSB	!byte 0
+SHEN	!byte 0
+BITS	!byte 1, 2, 4, 8, 16, 32, 64, 128
+INLX	!for i, 0, 7 { !byte 32 + 24 * i }
+INPTR	!for i, 0, 7 { !byte SPRIN + i }
+INMASK	!byte 0			; the input line's sprites with ink (RENDIN)
+LOST	!fill 16, 0		; captured pieces: side * 8 + type code
+PROMO	!fill 16, 0		; promotions: side * 8 + type code of the new piece
+LOST0	!fill 16, 0		; LOST and PROMO at the record's start (0 until a compaction, CAPCMP)
+PROMO0	!fill 16, 0
+MVOFS	!word 0			; full moves gone from the record (CAPCMP)
+CLKS	!fill 4, 0		; seconds: White, Black
+CLKSUB	!fill 2, 0
+!if FINC {			; (FINC) the program's machine clock on the increment level, cleared with the game
+MUSED	!fill 3, 0		; frames used, every program move from T0 (the opponent's last key) to T1 (the reply shown)
+PMV	!word 0			; program moves completed (one increment each)
+FMV	!byte 0			; 1 from PRESET to T1SET: a program move is under way
+}
+; (LEO II item 6) the statistics, cleared with the game (NEWGAME's loop)
+STN	!word 0			; the program's searches
+STD	!word 0			; the sum of their depths
+STNOD	!fill 4, 0		; the sum of their nodes
+STF	!fill 3, 0		; the sum of their frames
+STMAX	!word 0			; the longest decision (frames)
+STEND
+STT	!word 0			; the decision's start, then its frames (not cleared: STT0 sets it)
+CLKROW	!byte PR_WCLK, PR_BCLK
+LISTF	!word 0
+LROW	!byte 0
+INLINE	!fill 24, $20
+TRORD	!byte 7, 6, 5, 2, 1		; tray order: queen, rooks, bishops, knights, pawns
+VALUE	!byte 0, 1, 3, 0, 0, 3, 5, 9
+SQCOLE	!byte (INK << 4) | DARKSQ, (INK << 4) | LIGHTSQ	; empty / black-piece cells: dark, light
+MUL3	= GT3		; (LEO V, TABGEN) 3 * i: GT3's first 21 entries; the address tables made by MAIN (program/start.a)
+G24ADL	= $cc75		; $CC75-$CC98 (after FRAMECOL in CAPCMP's page)
+G24ADH	= $cc87
+G16ADL	= $03b6		; $03B6-$03CD (the cassette buffer after the statistics' cells; NAMEBUF from $03E0)
+G16ADH	= $03c2
+ROWBL	!for r, 0, 24 { !byte <(BMP + 320 * r) }
+ROWBH	!for r, 0, 24 { !byte >(BMP + 320 * r) }
+ROWSL	!for r, 0, 24 { !byte <(SCRM + 40 * r) }
+ROWSH	!for r, 0, 24 { !byte >(SCRM + 40 * r) }
+ZERO64	!fill 64, 0
+SAUTO	!scr "thinking: SPACE moves", 0
+SGAMEOV	!scr "F7 new game, - back", 0
+RESTXT	!word R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11
