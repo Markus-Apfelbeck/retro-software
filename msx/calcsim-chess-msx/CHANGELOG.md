@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026.3, 13 Dec 2026: the game holds 400 plies and ends drawn at the limit; PGN lines under 80 characters
+
+- **Fixed: a game past 300 plies corrupted itself (#4068).** The program kept the move list's text (8 bytes a
+  ply) and the game record (3 bytes a ply) side by side for 300 plies, and nothing stopped a game there. A Lichess
+  game between two bots reached ply 310: the text of ply 300 onwards overwrote the record's first plies, the record
+  ran into the board's mirror, and the move typed as f6d7 read back as f6a1. The game now holds 400 plies, the
+  engine's own limit (MAXGP is taken from the engine's MAXNP at build time), and ends drawn at the 400th ply:
+  "Draw: 200 moves", "Remis: 200 Züge", "200手で引分" (kana "200ﾃﾃﾞ ﾋｷﾜｹ"), on the status line and in the
+  statistics block. Mate, stalemate and the rules' draws come first. DOMOVE refuses a move past the limit even when
+  the game's end is cleared from outside. The move list's text moved to VRAM (page 1 at 1C000h, one 16 KB bank);
+  the record stays in RAM with GAME.SAV's header built in front of it, so a save is written in one piece.
+- **GAME.SAV keeps format version 1.** 2026.3 loads every saved game of 2026.1 and 2026.2; the older releases load a
+  2026.3 game of up to 300 plies and refuse a longer one with "Bad save file", their own game untouched.
+- **Fixed: a PGN line of more than 79 characters (#4070).** When the 512-byte write buffer filled exactly on the
+  space before a move, the flush through BDOS lost the token's length in B, and the line ran on (82 characters in a
+  score file of the 400-ply test game). PGNCH now keeps BC; Export PGN and the score file both write through it.
+- The name on the title, the help page and in the PGN tags: "CalcSim Chess MSX – 2026.3". The engine is Xaver 1,
+  byte for byte as in 2026.2 (CHESSENG.BIN, KPKA.BIN, KPKD.BIN, BOOK.BIN unchanged).
+- Known, unchanged from 2026.2: take back and replay walk the whole game from its start (#4069), about 54 s a step
+  at ply 300 on the Z80 and 10 s on the R800; in Japanese, the move list can keep remnants of the statistics block
+  after F6 or a take back from a finished game (#4071).
+- The program's resident part now fills its 16 KB to the byte (it ends at C000h).
+- `build.sh` rebuilds the three 2026.3 media byte for byte (`SOURCE_DATE_EPOCH` 1797120000 by default).
+- `docs/shots/`: the draw at the limit in English (NMS 8245) and Japanese (FS-A1GT, kanji).
+
 ## 2026.2, 12 Dec 2026: Xaver 1; the disk, a ROM cartridge and CHESS.BIN
 
 - **Engine Xaver 1**, named so on the title screen, the help page and in the PGN tags (2026.1 showed "LEO IV+"):
