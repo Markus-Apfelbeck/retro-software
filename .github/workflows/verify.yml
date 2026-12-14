@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, c64, next]
+        machine: [altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, c64, nes, next]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,6 +58,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme vice > /dev/null
+          acme --version | head -1
+      - name: ACME (nes)
+        if: matrix.machine == 'nes'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq acme > /dev/null
           acme --version | head -1
       - name: build and compare
         run: sh ${{ matrix.machine }}/build.sh
