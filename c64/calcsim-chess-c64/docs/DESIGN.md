@@ -1,6 +1,6 @@
-# CalcSim Chess C64 – 2026.1: design
+# CalcSim Chess C64 – 2026.2: design
 
-This note describes the program as released: engine LEO VI.1 and the program around it, on a stock C64 (PAL or NTSC)
+This note describes the program as released: engine LEO VII and the program around it, on a stock C64 (PAL or NTSC)
 with a 1541. The sources say the same thing routine by routine; this is the map. `HISTORY.md` says how it came to
 be, `LESSONS.md` what was learned on the way, `BUILD-NOTE.md` how it is built.
 
@@ -67,9 +67,10 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
 - **Reverse futility pruning:** at DEPTH 1 to 3, a node returns BETA when its static score less 100 cp per ply still
   reaches BETA.
 - **Futility pruning** one ply from the leaves (margin 150 cp); the quiet stage is skipped altogether when every one of
-  its moves would be pruned.
-- **Late-move reductions:** quiet moves from the fourth on, from DEPTH 2, not in check and not giving check, are
-  reduced by R = floor(0.75 + ln d × ln m / 2.5) from a table; a reduced move that comes back above ALPHA is searched
+  its moves would be pruned, except, since LEO VII, the moves that give check, which are searched.
+- **Late-move reductions:** quiet moves from the fourth on, from DEPTH 2, not in check, not giving check and (since LEO
+  VII) not threatening a capture that wins material, are reduced by R = floor(0.75 + ln d × ln m / 2.5), since LEO VII
+  read as move-number thresholds per depth; a reduced move that comes back above ALPHA is searched
   again at full depth.
 - **Check extension:** a move that gives check is searched one ply deeper, but since LEO VI.1 only when the checking
   piece cannot simply be won (the static exchange says so) or the check is discovered.
@@ -79,10 +80,12 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
   material by static exchange evaluation are pruned; at the frontier the quiet checks of a futile node are kept and the
   first quiescence ply in check searches every evasion, so a mate in the leaves is seen.
 - **Static exchange evaluation:** the swap algorithm, least valuable attacker first, values P 1, N 3, B 3, R 5, Q 9,
-  K 40; since LEO VI.1 the attackers of each side are listed once per call.
-- **Time:** the 15 s level is an average: 13.5 s of credit a move, at most 32 s for one move, and a debt that may not
-  grow beyond 14.8 s × the moves searched. The clock is the machine's own, counted in frames (50 a second on PAL,
-  59.826 on NTSC). The match form allots R / 16 + the increment on the increment level, with a guard of 5 s.
+  K 40; since LEO VI.1 the attackers of each side are listed once per call, and since LEO VII the attack geometry
+  comes from one table, SATK, indexed by the 0x88 difference of the two squares.
+- **Time:** the 15 s level is an average: 14.0 s of credit a move (13.5 s up to LEO VI.1), at most 32 s for one
+  move, and a debt that may not grow beyond 14.8 s × the moves searched. The clock is the machine's own, counted in frames (50 a second on PAL,
+  59.826 on NTSC). The match form allots R / 16 + the increment on the increment level, from move 40 R / 12.8 + the increment,
+  with a guard of 5 s.
 - **Pondering:** on the visitor's time the program searches the position after its expected reply; when the visitor
   plays that move, the search goes on as the real one (a ponder hit).
 
@@ -92,7 +95,10 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
   2014) on about 81,000 quiet positions labelled by Stockfish 19 as a black box. They started from Tomasz Michniewski's
   "Simplified Evaluation Function". The two scores are blended by the phase (the minor and major pieces left on
   the board). LEO VI.1's middle-game set adds a penalty for pushing the pawns in front of the castled king.
-- **Passed pawns** by rank, in the end game.
+- **Passed pawns** by rank, in the end game; since LEO VII also by the kings' distances to the square in front of the
+  pawn (the defending king's counts twice), with the term cached across king moves.
+- **Pawn endings** (LEO VII): with only kings and pawns on the board, the pawn count, and the rule of the square for a
+  passed pawn the defending king cannot catch.
 - **Mop-up:** with mating material against a lone king, a bonus for driving the king to the edge and bringing the kings
   together.
 - **50-move pressure:** when the score is clearly ahead, a growing penalty with the half-move clock, so the program
@@ -110,7 +116,8 @@ on any two ranges live at once that overlap. In outline:
 |---|---|
 | $0002-$008F | the engine's zero page; $0090-$00F7 the shell's, the tapered score's cells among them |
 | $0400-$07FF | the cold input routines (the C64's default screen, free once the VIC shows bank 3) |
-| $0801-$563D | the code window: engine, shell, tables |
+| $0801-$57E2 | the code window: engine, shell, tables |
+| $5800-$58FF | SATK: the attack geometry of the 0x88 board, one table for the exchange evaluation and the threat test |
 | $5900-$5BFF | VTAB2, the end-game difference table |
 | $5C00-$5FFF | the font (the character ROM's second set, copied at start) |
 | $6000-$74FF | board, line-direction table, game record (400 plies, 3 bytes each), undo planes, search frames |

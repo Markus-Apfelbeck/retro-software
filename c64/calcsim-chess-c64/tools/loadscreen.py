@@ -18,7 +18,7 @@ usage: loadscreen.py OUT.a"""
 import sys
 
 TEXT = [  # (row, text): the approved lines, top to bottom; blank lines are simply not listed
-    (2, "CHESS64 LEO VI.1"),                    # the release name, next to the title (LEO VI 12 Dec 2026; LEO VI.1 13 Dec)
+    (2, "CHESS64 LEO VII"),                     # the release name, next to the title (LEO VI 12 Dec 2026; LEO VI.1 13 Dec; LEO VII 15 Dec)
     (3, "==================="),
     (5, "MAYBE THE SECOND-BEST"),
     (6, "CHESS PROGRAM FOR THE C64."),

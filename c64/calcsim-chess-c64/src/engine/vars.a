@@ -1,4 +1,4 @@
-; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CalcSim Chess C64 - 2026.2 (engine LEO VII). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
 ; CHESS64-2026 edition B0: memory layout and variables.
 ; The algorithm and the data semantics are CHESS8080-2026's (Copyright 1976 Peter Jennings benlo.com, MIT;
 ; 2026 completion); the code is new native 6510 code. Names follow the 8080 edition where the harness and the
@@ -196,7 +196,14 @@ MUA	= $8fdc		; (FMU) MUEV: white's and black's material, the weak king, temporar
 MUB	= $8fdd
 MUWK	= $8fde
 PPOK	= $8fe1		; (LEO I, FPP without PPTAB) 1: PPCV is the current pawns' term
-KQ	= $8ff1		; (LEO V) MAKE skips the key update when HMC < KQ (SRMV sets it, 0 otherwise); $8FF2 FKZ (LEO V), $8FF3-$8FFF free
+PPDF	= $8fe2		; (LEO VII) the pawns' part of the kept term is that of the last full scan (PPOKP)
+KQ	= $8ff1		; (LEO V) MAKE skips the key update when HMC < KQ (SRMV sets it, 0 otherwise); $8FF2 FKZ (LEO V), $8FF3 MTXW, $8FF4-$8FF8 the kings' terms of the passed pawns, $8FF9 the pawn endings, $8FFA-$8FFF free
+PKKW	= $8ff4		; (LEO VII) the kings PPEV's kept term was made for: White's, Black's
+PKKB	= $8ff5
+PKS	= $8ff6		; (LEO VII) PKONE: the stop square
+PKF	= $8ff7		; (LEO VII) the passer's colour (X: 0, 16)
+PKT2	= $8ff8		; (LEO VII) KDIST: the |file difference|
+PEQA	= $8ff9		; (LEO VII) PKONE: the passer's square across the rule of the square
 NCMASK	= NCMK + 1	; NODEC's clock-check mask: $0F every 16 nodes, 0 every node near TLIMIT;
 			; (LEO III) the operand of NODEC's AND #imm itself (engine.a), $8FE5 is free
 VTAB	= $cd00		; piece values (material + table) by type and square, 3 pages (VTINIT): P N | B R | Q K (docs/DESIGN.md)
@@ -222,16 +229,18 @@ FR_RD	= $aba0		; LMR: per ply, the child's reduction R (bits 0-6); bit 7 (FLMRT)
 SEESQ	= $bf80		; SEE: squares emptied by the exchange (32)
 SEEPC	= $bfa0		; their pieces (32)
 SEEG	= $bfc0		; gain list (32, signed, pawn units)
-SEET	= $abe2		; SEE: the target square
+; (LEO VII) SEET and SEEBS in zero page, at $DE/$DF: the engine's two spare bytes after PHASE
+; (memmap's zp.engine2, $DA-$DF; only a rejected experiment ever used them). They are the two most-read absolute cells
+; of the search (a cycle profile at depth 4, 36 positions: SEEBS 0.76 M reads, SEET 0.65 M; SLMAKE's slot loop
+; reads both once per slot); in zero page each access is one cycle and one byte shorter. Node-identical by construction.
+SEET	= $de		; SEE: the target square
 SEEN	= $abe3		; squares emptied
 SEED	= $abe4		; depth of the gain list
 SEESD	= $abe5		; colour to capture next
 SEECUR	= $abe6		; value of the piece on the target
 SEEBV	= $abe7		; SEELVA: best value, square, slot end, saved Y, type, from, difference
-SEEBS	= $abe8
+SEEBS	= $df
 SEEEND	= $abe9
-SEETY	= $abeb
-SEEFR	= $abec
 ; (FSEEL, LEO VI.1) SEELVA's attacker lists, made once per SEE: entries 0-15 white, 16-31 black, in the default
 ; screen's unused tail ($0764-$07E9 is free in the exhibit after the cold input routines; the cores do not use the page)
 ; (LEO VI.1 release) SLBASE moves the block: the bkp and ship builds keep their cold input routines up to $07E9,

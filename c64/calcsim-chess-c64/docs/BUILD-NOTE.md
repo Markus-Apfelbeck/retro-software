@@ -1,6 +1,6 @@
-# CalcSim Chess C64 – 2026.1: build note
+# CalcSim Chess C64 – 2026.2: build note
 
-The build note of release 2026.1 (engine LEO VI.1). It is kept current with the code: a change to the build, a
+The build note of release 2026.2 (engine LEO VII). It is kept current with the code: a change to the build, a
 switch, a memory range or a published hash changes this note in the same commit.
 
 ## 1. Tools
@@ -19,7 +19,7 @@ Nothing is downloaded during the build, and nothing outside this folder is read 
 1. **Assemble** five sources from `src/`, each in one ACME run with the working directory `src/` (every `!source`
    path is relative to it): `chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a`, `chess64-boot.a`,
    `chess64-core.a`, into `build/<name>.prg` with its symbol list `.sym` and listing `.lst`. Two symbols come from the
-   command line: `BUILDC`, the development commit `2fcfd74` as a number, and `BUILDDIRTY` = 0 (section 5).
+   command line: `BUILDC`, the development commit `94f5f1a` as a number, and `BUILDDIRTY` = 0 (section 5).
 2. **Check the memory map** of the three program forms: `tools/memmap.py build/<form> tools/memmap.txt` evaluates
    every declared range over the build's symbols and fails on two ranges live at the same time that overlap (unless
    the pair is declared shared, with its reason), on overlapping load segments, and on a non-zero byte of the PRG
@@ -32,7 +32,7 @@ Nothing is downloaded during the build, and nothing outside this folder is read 
    `build/chess64-sta.prg` (load address $7C00) and `build/chess64-sav.prg` ($7900).
 5. **Write the media:** `c1541 -format "chess64,c6" d64`, then the files in this order: `chess64` (the loader, first,
    so that `LOAD"*",8` finds it), `chess64.main` (the exhibit), `chess64.sav`, `chess64.sta`. The PRG
-   `calcsim-chess-c64-2026.1.prg` is a copy of the exhibit.
+   `calcsim-chess-c64-2026.2.prg` is a copy of the exhibit.
 6. **Regenerate the generated sources** into `build/gen/` and compare them with `src/` byte for byte:
    `tools/book/emit.py src/book/white.lines src/book/black.lines` → `src/book/book2.a`;
    `tools/loadscreen.py` → `src/program/loadscr.a`; `tools/gen_glyphs.py` and `--bold` → `src/program/gfx/glyphs.a`,
@@ -57,50 +57,56 @@ The sources select code with assembly-time switches. The build files in `src/` s
 | FNSTK | 1 | 1 | 1 | 0 | the null move's saved cells on the 6510 stack (the core keeps them at $BE00) |
 | EPK1V, EPK2V | 16, 8 | 16, 8 | 16, 8 | 16, 8 | the mop-up's steps |
 | FSBX, FSENT | 1 | 1 | 1 | 1 | speed, the same trees: SBX rays, the sentinel board |
-| FKNL, FAKU | 1, 0 | 1, 0 | 1, 0 | 0, 2 | the attack test's size levers (the core takes the faster, larger forms; the same results) |
+| FKNL, FAKU | 1, 2 | 1, 1 | 1, 2 | 0, 2 | the attack test's size levers: FAKU 2 unrolls all eight rays of ATTKD, 1 the rooks' only (the bot, for room); the same results |
 | FBOOK2 | 1 | 1 | 1 | 0 | the opening books in RAM |
 | FPON, PONDEF | 1, 1 | 1, 1 | 1, 1 | 0 | pondering, on at start |
 | FPONTT | 0 | 0 | 1 | 1 | the ponder search's expected reply from the transposition table |
 | FAVGCAP, FCAPT | 1, 0 | 1, 0 | 1, 0 | 1, 1 | the average-time level with a bounded debt; who sets its slack (0: the shell) |
 | FINC, FT1K, FNOFLG, FARBEND | 0 | 0 | 1 | 0 | the increment level 15 min + 10 s and the arbiter's rules |
+| TMQ | 0 | 0 | 1 | – | the increment level's allotment from move 40: the remaining time / 12.8 plus the increment |
+| FNOGK | 0 | 0 | 1 | 1 | no 16-bit game keys (repetitions of the game are the arbiter's; the core counts none) |
 | FNOVFLG | 0 | 1 | 1 | – | the opponent's flag on the program's clock does not end the game |
 | FSCORE, FSTDISK | 1 | 0 | 0 | – | the score file and the statistics overlay on the play disk |
 | NOCOPTXT | 1 | 0 | 0 | – | the visitor's texts of a build without the co-processor |
 | CODEHI, SLBASE | 1, $8E00 | 1, $8E00 | 1, $0770 | –, $0770 | the resident high block; where the SEE lists lie |
 | TABREL, STREL, SPIO | 1 | 1 | 1 | 0 | the tables, the start-up code and the SAN parser outside the code window |
 | FCONS, FCAPE | 0 | 0 | 0 | 1 | the test console; the core compacts a full game record itself |
+| LCDEF | 888 | 888 | 888 | 1440 | the default credit of the average level, in 1/100 s (the core's is the strength tests' 24 s level) |
 
 The engine's search switches that are the same everywhere (FREP, FTT, FTT2, TTBNDFIX, TTFW 2, TTBUMP, FSTG, FRFP,
 FLMR, FLMRT, FHIST, FPP, FQSC, FTP with the tables `TUNED` 11, FMU, FHM, FASP) are set in `src/chess64.a` and in
-`src/chess64-core.a`. A handful of switches for features that were measured and not kept stay defined as 0
+`src/chess64-core.a`. LEO VII's steps (the checks at the horizon's futile nodes, the kings' distances to passed pawns,
+no reduction for threatening moves, the pawn endings, the passed-pawn cache, the SATK attack table, the zero-page
+cells, the reduction thresholds) carry no switch in this release: the cut kept their code unconditionally. A handful of switches for features that were measured and not kept stay defined as 0
 (`src/engine/engine.a`, "Features that were built, measured and not kept"): their code is not in this release.
 
 ## 4. The products
 
 | File (build/) | Where it goes | SHA-256 |
 |---|---|---|
-| `calcsim-chess-c64-2026.1.d64` | `../images/` | `4d6a87fff952e080ebcfb60d435f49c5fb89f81887d1e6725bed5dde7ffe7803` |
-| `calcsim-chess-c64-2026.1.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `3fcd368927ec354642c6cbc12411148cceace9ae20f075ddade73559536bf5c8` |
-| `chess64-boot.prg` | `CHESS64` on the disk | `e5628e295db5569b9b3f46e55a6e3ae61c711f686671b6a7ec530e4c4e830e2c` |
-| `chess64-sta.prg` | `CHESS64.STA` on the disk | `f8a728efb7e30e12c6e719f666a4fcc07ad3074d79b0071e48af678dc25680f1` |
-| `chess64-sav.prg` | `CHESS64.SAV` on the disk | `3fc017528d5b8b0d28a1008a1fa69f1de30dad52968b6a06049bbf5e13ff21f1` |
-| `chess64-bot.prg` | the online bot | `805e3da6de8f8d8f79bf0c0429ef34101ef6aa47a2726fdc92258011f067d427` |
-| `chess64-match.prg` | matches under an arbiter | `4b16c1fa4a2b7643143f51bceb7c76998b60984d75583ea2ed832375ac0a9efe` |
-| `chess64-core.prg` | the test harness | `1b3a0fd081770f4b7ebc6155681e6bad73fe3023a9284ea28de39a78cdd36baf` |
+| `calcsim-chess-c64-2026.2.d64` | `../images/` | `491ad3d3c08dfa78bc176bbd59d5f206c62a919b99e0e2bd3fce76e223edc8bb` |
+| `calcsim-chess-c64-2026.2.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `b9c35c053bb77ebed138865a1cccc3c6e5826a4b6d593583b46a235db351d155` |
+| `chess64-boot.prg` | `CHESS64` on the disk | `9cbfb3f889d8cd153d40ff7a0d24b2deebf7b992135e1e1f3aae9470737c87b7` |
+| `chess64-sta.prg` | `CHESS64.STA` on the disk | `de9e119a458becd8b16d1a603e31fb76607ea1073ddd190342cf32dfc766a23d` |
+| `chess64-sav.prg` | `CHESS64.SAV` on the disk | `ed743cd3c8968262083d4292aa123e8d83f732b3331e07c36db4e96702fba9fd` |
+| `chess64-bot.prg` | the online bot | `f31e7f120651e298dda968653e411176a058420f4bbb9104ee958bbf700fe81d` |
+| `chess64-match.prg` | matches under an arbiter (the frozen LEO VII match build) | `223a979eae5ea3844a322a1b828e63b220d257a4baacf5420aa8d78bf8a9094d` |
+| `chess64-core.prg` | the test harness | `cd31ee3f2e40885ba39ed23a8126019eda6707505601e2a58782433d7e452957` |
 
-The exhibit's code window ends at $563D (707 bytes free below VTAB2 at $5900); the resident high block runs from
-$8C80 to $8D66, the SEE lists from $8E00. The memory-map check reports 76 ranges and 17 load segments for the
-exhibit.
+The exhibit's code window ends at $57E2, below the attack table SATK at $5800 (VTAB2 follows at $5900); the resident
+high block runs from $8C80 to $8D87, the SEE lists from $8E00. The memory-map check reports 77 ranges and 17 load
+segments for the exhibit.
 
 ## 5. Reproducibility
 
 - The build reads no clock and no path: ACME writes no dates, and a 1541 directory has no time stamps, so c1541 writes
-  none. `SOURCE_DATE_EPOCH` is exported with the release date (1797120000, 13 December 2026, 00:00 UTC) for any tool
+  none. `SOURCE_DATE_EPOCH` is exported with the release date (1797292800, 15 December 2026, 00:00 UTC) for any tool
   that would look; changing it changes nothing.
 - **The build id.** The program carries four bytes "BID" + the commit + a feature byte (src/chess64.a): during
   development the build script put the current commit there and set bit 7 of the feature byte for a build from a
   changed tree, so that every test game could name its exact source. The release keeps the commit it was cut from,
-  `2fcfd74`, as the constant `DEVCOMMIT` in `build.sh`, and `BUILDDIRTY` 0: that is what the released bytes contain.
+  `94f5f1a`, as the constant `DEVCOMMIT` in `build.sh`, and `BUILDDIRTY` 0: that is what the released bytes contain. The match form was frozen for the
+  match at `693e1d9`; built here with `94f5f1a` it differs from that build in the four BID bytes only.
 - **Long branches.** In development a wrapper around ACME rewrote any branch out of range into the inverse branch over
   a JMP, in the source. The release sources carry every such rewrite already; `build.sh` calls ACME directly and stops
   on any error.

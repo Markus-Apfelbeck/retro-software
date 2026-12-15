@@ -3,7 +3,7 @@
 #   messiah (Python 3, ACME 0.97, c1541 from VICE 3.9): the Messiah suite's disk (and its credits screen again
 #     when the C64 character ROM is supplied: messiah/roms/)
 #   calcsim-chess-c64 (Python 3, ACME 0.97, c1541 from VICE 3.7 or newer; Pillow optional): CalcSim Chess C64
-#     2026.1, the play disk and the PRG, and the program's bot and match forms
+#     2026.2, the play disk and the PRG, and the program's bot and match forms
 #   sh c64/build.sh            (from anywhere)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)

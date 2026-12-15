@@ -1,9 +1,10 @@
 # The products of build.sh besides the two images pinned in c64/images/SHA256SUMS (sha256, file in build/).
-# The first five are the release set of 13 December 2026 as built from the development tree; chess64-core.prg is
-# the engine alone, assembled from the same commit as the strength tests' core.
-805e3da6de8f8d8f79bf0c0429ef34101ef6aa47a2726fdc92258011f067d427  chess64-bot.prg
-4b16c1fa4a2b7643143f51bceb7c76998b60984d75583ea2ed832375ac0a9efe  chess64-match.prg
-e5628e295db5569b9b3f46e55a6e3ae61c711f686671b6a7ec530e4c4e830e2c  chess64-boot.prg
-f8a728efb7e30e12c6e719f666a4fcc07ad3074d79b0071e48af678dc25680f1  chess64-sta.prg
-3fc017528d5b8b0d28a1008a1fa69f1de30dad52968b6a06049bbf5e13ff21f1  chess64-sav.prg
-1b3a0fd081770f4b7ebc6155681e6bad73fe3023a9284ea28de39a78cdd36baf  chess64-core.prg
+# The release set of 15 December 2026 as built from the development tree at 94f5f1a. The match form is the frozen
+# LEO VII match build of that day with its build id from 94f5f1a; built from 693e1d9, the commit it was frozen at, it
+# differs in the four BID bytes only. chess64-core.prg is the engine alone, the same bytes as the strength tests' core.
+f31e7f120651e298dda968653e411176a058420f4bbb9104ee958bbf700fe81d  chess64-bot.prg
+223a979eae5ea3844a322a1b828e63b220d257a4baacf5420aa8d78bf8a9094d  chess64-match.prg
+9cbfb3f889d8cd153d40ff7a0d24b2deebf7b992135e1e1f3aae9470737c87b7  chess64-boot.prg
+de9e119a458becd8b16d1a603e31fb76607ea1073ddd190342cf32dfc766a23d  chess64-sta.prg
+ed743cd3c8968262083d4292aa123e8d83f732b3331e07c36db4e96702fba9fd  chess64-sav.prg
+cd31ee3f2e40885ba39ed23a8126019eda6707505601e2a58782433d7e452957  chess64-core.prg

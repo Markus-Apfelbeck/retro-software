@@ -1,0 +1,42 @@
+; (TMQ) the late draw-down: from the program's move TMMV on, the allotment's share of the clock is R / 12.8
+; instead of R / 16 (FINCQ 3), for normal moves and ponder hits alike (both reach FMD2 in program/finc.a).
+;
+; Why: in the rehearsal games the program ended with much of its clock unspent (a median of 172 s, at least 35 s):
+; after move 40 it used less time a move than the game allowed.
+; R / 16 + R / 64 = 5 R / 64 = R / 12.8: two shifts and an add, no multiply. The proof at the head of program/finc.a is
+; untouched: MODE is still capped at R after the add (FMD2's last test), so the clock cannot fall for any TMMV.
+;
+; TMDIV replaces FMD2's divide loop (FT = R / 16: 11 B in the resident high block, which has 2 B free) by a JSR, so
+; the high block shrinks by 8 B and the routine lives here in the main window.
+;   In       A = FR+1, FT = FR (R <= $7FFF), PMV.
+;   Out      FT = R / 16, plus FT / 4 when PMV >= TMMV. Clobbers A, X.
+TMMV = 40
+TMDIV	ldx #4			; FT = R / 16 (as FMD2's loop)
+-	lsr
+	ror FT
+	dex
+	bne -
+	sta FT+1
+	lda PMV+1		; the late moves only
+	bne +
+	lda PMV
+	cmp #TMMV
+	bcc ++
++	lda FT+1		; X:A = FT / 4
+	lsr
+	tax
+	lda FT
+	ror
+	pha			; (PLA leaves the carry of the high byte's shift for the ROR)
+	txa
+	lsr
+	tax
+	pla
+	ror
+	clc			; FT += FT / 4
+	adc FT
+	sta FT
+	txa
+	adc FT+1
+	sta FT+1
+++	rts

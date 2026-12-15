@@ -1,10 +1,34 @@
 # Changelog
 
-Release 2026.1 is the first public release of the program. Its engine went through six named versions in five
-days, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
+Release 2026.1 was the first public release of the program; 2026.2 brings the engine LEO VII. The engine went
+through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.2, 15 Dec 2026: engine LEO VII
+
+- **Engine LEO VII** (15 Dec): LEO VI.1 with these steps, all in the three forms:
+  - kept after a self-play test that gained: the kings' distances to each passed pawn's stop square in the end
+    game's passed-pawn term (the defender's king counts twice); no late move reduction for a quiet move that
+    threatens a winning capture; the checks of a futile node one ply from the horizon searched;
+  - kept after a self-play test that showed no loss: pawn-ending knowledge (in pure king-and-pawn endings the pawn
+    count, and the rule of the square for a passed pawn the defending king cannot catch);
+  - kept after a check that the search stays the same, node for node: a cache for the passed-pawn term across king
+    moves, the attack geometry from one table of the 0x88 board (SATK) in the exchange evaluation and the threat
+    test, the exchange evaluation's two most-read cells in zero page, and the late move reductions' table as
+    thresholds.
+  Measured figures from the release series follow on Thursday.
+- **The forms.** The exhibit as before (the books in RAM, the 15 s average level, pondering on at start, no 1541
+  co-processor); the panel reads "CHESS64 LEOVII", the loader and the score file "CHESS64 LEO VII". The bot form
+  unrolls ATTKD's rays for the rooks only (all eight do not fit beside its code): the same search, a little slower.
+  The match form is the frozen LEO VII match build of 15 Dec 2026 (with its build id from this release's commit),
+  which also allots its clock differently from move 40 on (the remaining time / 12.8 plus the increment) and keeps
+  no 16-bit game keys (the arbiter counts repetitions).
+- `build.sh` reproduces the play disk `calcsim-chess-c64-2026.2.d64`, the PRG and the other forms byte for byte; the
+  images of 2026.1 stay in `c64/images/`.
+- The loader's line that ranks the program among the C64's chess programs is unchanged here; it is not a measured
+  claim, and it goes in the next release.
 
 ## 2026.1, 13 Dec 2026: the first public release, engine LEO VI.1
 
