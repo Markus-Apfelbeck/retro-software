@@ -1,0 +1,5 @@
+; (E-183) vi1tr = vi1tq + PKPH 1: the passed-pawn term's pawn part (the scan's lists and masks) held when only a king
+; moved since the kept term was made; the passers' test and the king terms are made again (PPM3 on). Search-identical:
+; bench d5 fingerprint 79c61ee3 = vi1tp/vi1tq. Project decision 14 Dec: PKPH 1 (+11 B), PKPH 2 kept behind its flag.
+!ifndef PKPH { PKPH = 1 }	; (E-189: overridable, the C core sets 2)
+!source "b0core-vi1tq.a"

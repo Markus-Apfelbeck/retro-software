@@ -1,0 +1,7 @@
+; (E-178, prepared on pk23-th's run; adopted only at H1) vi1tp = vi1th + slim pk23 (pk23nc, E-156): FPP's kings'
+; distances to each passed pawn's stop square, the defender's king counted twice, no kept term
+FPPK = 1
+PKOFS = 3
+PKRAT = 2
+!ifndef PKNC { PKNC = 1 }	; (E-183) overridable: vi1tq sets 0
+!source "b0core-vi1th.a"

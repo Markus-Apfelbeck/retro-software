@@ -1,0 +1,7 @@
+; (E-189) the core of LEO VI.3 = arm C (chess64-bkp-finc-vi1tr-pe3-nk-p2f2-tm, sha256 61a9fe3d): nk (byte source b,
+; FNOGK) + PKPH 2 (the kept passed-pawn term's pawn part held while only a king moved, also in endgames) + FAKU 2
+; (ATTKD's rays unrolled). PKPH 2 and FAKU 2 are search-identical (bench d5 fingerprint 9086e7ff3e3f2929, E-188).
+; TMQ (the clock's allotment after move 40) belongs to the C64 FINC shell, not to the core.
+PKPH = 2
+FAKU = 2
+!source "b0core-vi1tr-pe3-nk-l24.a"
