@@ -1,0 +1,34 @@
+; CHESS-NES: the engine's clock on the NES (FEASIBILITY.md section 2). MIT, see LICENSE.
+;
+; The engine measures time in TIMER, two bytes that the C64's frame interrupt advances once a frame; ELAPS reads
+; both bytes between sei and cli, so that no tick lands between the two loads. On the NES the frame interrupt is the
+; NMI, which sei does not hold off. NCKTICK, called from the NMI handler, therefore looks at the I flag that the
+; interrupted code pushed: with I clear the tick is added at once; with I set (ELAPS, BKRDIO and THINK's TSTART read
+; are between their sei and cli) it is kept in NCKPEND and added at the next frame whose NMI finds I clear. No tick
+; is lost and none is counted twice: TIMER + NCKPEND is always the frames since TIMER was set. The engine stays
+; unchanged and the clock stays frame-exact: 60.0988 Hz on NTSC, 50.0070 Hz on PAL.
+;
+; The includer defines the cells: NCKON (0: the clock stands, as in the identity runs, which set TIMER themselves),
+; NCKPEND (the ticks waiting), NCKDEF (2: the ticks deferred so far, a measurement).
+
+; NCKTICK: in X the stack pointer as the NMI handler left it after pushing A, X and Y, so that the interrupted
+; code's P is at $0104,x. X and Y are kept.
+NCKTICK	lda NCKON
+	beq .r
+	lda $0104,x
+	and #$04		; I
+	beq .add
+	inc NCKPEND		; the interrupted code reads TIMER (or may): the tick waits
+	inc NCKDEF
+	bne .r
+	inc NCKDEF+1
+.r	rts
+.add	lda NCKPEND		; this frame's tick and the waiting ones
+	sec
+	adc TIMER
+	sta TIMER
+	bcc +
+	inc TIMER+1
++	lda #0
+	sta NCKPEND
+	rts

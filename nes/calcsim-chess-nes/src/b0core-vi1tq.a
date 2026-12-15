@@ -1,0 +1,6 @@
+; (E-183) vi1tq = vi1tp + the search-identical speed bundle of E-182: FTHS (THRT geometry first) and PKNC 0 (the
+; passed-pawn term kept while no pawn moved or was taken and both kings stand where they stood, E-156).
+; Bench d5 fingerprint 79c61ee3 = vi1tp; the identity proof stands in for an SPRT (coordinator, 14 Dec).
+FTHS = 1
+PKNC = 0
+!source "b0core-vi1tp.a"

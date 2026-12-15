@@ -1,0 +1,3 @@
+; (LEO V) the LEO V base core with mop (b0core-l5-mop, E-102) with FAVG, the average-time level (b0/engine.a THINK)
+FAVG = 1
+!source "b0core-l5-mop.a"
