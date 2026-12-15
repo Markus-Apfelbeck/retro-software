@@ -27,7 +27,8 @@ stated. `docs/HISTORY.md` tells the story behind them.
   no 16-bit game keys (the arbiter counts repetitions).
 - `build.sh` reproduces the play disk `calcsim-chess-c64-2026.2.d64`, the PRG and the other forms byte for byte; the
   images of 2026.1 stay in `c64/images/`.
-- The loader still reads "MAYBE THE SECOND-BEST CHESS PROGRAM FOR THE C64."; the line goes in the next release.
+- The loader's line that ranks the program among the C64's chess programs is unchanged here; it is not a measured
+  claim, and it goes in the next release.
 
 ## 2026.1, 13 Dec 2026: the first public release, engine LEO VI.1
 

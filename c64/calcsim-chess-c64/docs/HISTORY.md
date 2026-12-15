@@ -1,7 +1,7 @@
-# CalcSim Chess C64 – 2026.1: history
+# CalcSim Chess C64 – 2026.2: history
 
-How the program came about, from the first design note on 9 December 2026 to the release of LEO VI.1 on
-13 December. The figures are the measured ones; the Elo intervals are 95 % intervals of sequential probability ratio
+How the program came about, from the first design note on 9 December 2026 to the release of LEO VII on
+15 December. The figures are the measured ones; the Elo intervals are 95 % intervals of sequential probability ratio
 tests (SPRT) in self-play unless a match is named. The book about the project's chess programs tells the same story at
 length; this is the condensed record that belongs with the source.
 
@@ -121,10 +121,29 @@ There was no room left for both the new search code and the 1541 helper. The mus
 engine: on 13 December the C64 exhibit switched to LEO VI.1 without the co-processor, with the opening books in RAM
 unchanged. The full release tests passed on PAL and NTSC: twenty boots from the play disk, the key and notation
 tests, a reference game through the interface, the 506-ply game, the score file and the statistics, and two 6-game
-matches at 15 s a move whose clocks stayed at 13.3 and 13.4 s a move on average. That set is release 2026.1, and this
-folder holds its source.
+matches at 15 s a move whose clocks stayed at 13.3 and 13.4 s a move on average. That set is release 2026.1.
 
-## 11. What the method was
+## 11. LEO VII (13-15 December)
+
+LEO VII is LEO VI.1 with ten steps, sorted here by the test that kept each:
+
+- **Kept after a self-play test that gained:** the kings' distances to each passed pawn's stop square in the end
+  game's passed-pawn term (the defender's king counts twice); no late move reduction for a quiet move that threatens
+  a capture winning material; and the checks of a futile node one ply from the horizon searched instead of pruned.
+- **Kept after a self-play test that showed no loss:** pawn-ending knowledge, the pawn count and the rule of the
+  square in endings of kings and pawns alone.
+- **Kept after a check that the search stays the same, node for node:** a cache for the passed-pawn term across king
+  moves; the attack geometry from one table of the 0x88 board (SATK) in the exchange evaluation and in the threat test,
+  with faster attack tests built on it; the exchange evaluation's two most-read cells in zero page; and the late move
+  reductions' table read as thresholds.
+
+A pawn shield for the castled king was tried in this round and is not in LEO VII. The 15 s level gives 14.0 s of
+credit a move instead of 13.5 s, with the bound of 14.8 s a move on average and 32 s for one move unchanged. The
+release tests of 2026.1 ran again on the LEO VII play disk and passed, the two 6-game matches at 15 s a move among
+them: @@CLOCKGATES@@. That set is release 2026.2, and this folder holds its source. The measured figures of the
+release series follow on 17 December 2026.
+
+## 12. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its

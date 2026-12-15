@@ -1,4 +1,4 @@
-# CalcSim Chess C64 – 2026.1: lessons
+# CalcSim Chess C64 – 2026.2: lessons
 
 What the five days of CHESS64 taught, written for the next port of this engine (the MSX edition took many of them
 over). Each lesson names where it holds: **[any CPU]** for the algorithmic ones, **[6502]** for the 6510 code,
@@ -9,7 +9,8 @@ over). Each lesson names where it holds: **[any CPU]** for the algorithmic ones,
 - **[any CPU] Speed changes need no games; they need identity.** A fixed-depth bench (move, score and node count on
   every position, the clock frozen, the book off) proves that the search is unchanged. Then only the machine time
   counts, at about one Elo point per per cent of speed, which a time-odds match measured before the rule was used.
-  `tests/expected/bench-d4.txt` is that bench for LEO VI.1.
+  `tests/expected/bench-d4.txt` is that bench for LEO VII; six of its steps were
+  kept on that proof alone.
 - **[any CPU] A better tuning loss is not strength.** Piece-square tables fitted on 875 games lowered the held-out
   loss and lost 229 Elo: a small corpus lets the fit buy loss with volatility that fixed pruning margins cannot
   absorb. Tune on a large corpus (the released tables: 81,126 positions) and test the result in games.
