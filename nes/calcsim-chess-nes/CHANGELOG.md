@@ -1,6 +1,14 @@
 # Changelog
 
-CalcSim Chess NES is in progress. Each published part is listed here with its version.
+Each published part of CalcSim Chess NES is listed here with its version.
+
+## 2026.1, 14 Dec 2026: the chess program (engine LEO VI.3)
+
+- The first release of the chess program: CHESS64's engine with the core of LEO VI.3, unchanged, on an MMC5
+  cartridge with 64 KB of PRG-ROM, 8 KB of CHR-RAM and 64 KB of work RAM; one image for NTSC and PAL.
+- Played with the joypad: the cursor, pick and place, take-back and replay, a hint, "move now", the program playing
+  either side or both, seven levels from 1 to 60 seconds a move, the opening books of the C64 release 2026.1.
+- Checked in emulation only; no report from a real cartridge yet.
 
 ## MMC5 cartridge self-test 1, 14 Dec 2026: the first public part
 

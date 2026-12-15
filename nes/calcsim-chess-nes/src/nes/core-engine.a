@@ -1,0 +1,10 @@
+; CHESS-NES: the game's engine on the NES map. A b0core flag chain (nes/core-chain.a, written by tools/corepin.py;
+; up to the 2026.1 build the identity core b0core-vi1tr-pe3-nk-l24, the E-188 nk forms' core) with the FBOOK2
+; opening books, which lie in the PRG-ROM bank NESBOOKBANK with SAN (BOOKREL) and are read through BKRDIO (BOOKIO;
+; its NES form maps that bank into slot $C000 for each load: tools/nesport.py, CODE). The search is the chain's:
+; the bench, perft and the games with the book off are unchanged (MEASUREMENTS.md, P2-b). MIT.
+!source "nes/map.a"
+FBOOK2 = 1
+BOOKREL = 1
+BOOKIO = 1
+!source "nes/core-chain.a"	; the flag chain, named on the command line (tools/corepin.py)

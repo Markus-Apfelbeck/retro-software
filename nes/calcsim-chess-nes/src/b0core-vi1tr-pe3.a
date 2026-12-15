@@ -1,0 +1,5 @@
+; (E-185) vi1tr-pe3 = vi1tr + PEND 3: pawn-ending knowledge (PHASE 0 only): the pawn difference +64 cp a pawn
+; and the rule of the square (an uncatchable passer +512 cp), inside the kept passed-pawn term. Project decision
+; 14 Dec: PEND 3 (+117 B in bkp-finc, 28 B left below SATK: a hard limit, anything later needs a byte source first).
+PEND = 3
+!source "b0core-vi1tr.a"

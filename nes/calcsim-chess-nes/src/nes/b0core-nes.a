@@ -1,0 +1,36 @@
+; CHESS-NES: the headless engine core on the NES map (the harness's b0core.a for the NES). MIT, see LICENSE.
+; The generated tree's b0core.a sources this file when NESMAP is defined (tools/nesport.py), so every b0core-*
+; flag chain builds for the NES unchanged. Assembled for its run address NESCODE in PRG-RAM; the boot code copies
+; it there from PRG-ROM (the code modifies itself, so it cannot run from ROM).
+!cpu 6510			; ACME's NMOS 6502 with the undocumented opcodes: the 2A03 runs LAX and SBX alike
+!ifndef FCAPE { FCAPE = 1 }
+!source "b0/vars.a"
+!source "c64/sanzp.a"
+	* = NESCODE
+START	jsr INITT
+	jsr NEWPOS
+	jmp H0072
+H0072	jmp H0072		; command done (the test driver stops here)
+H012C	jmp H012C		; input error
+H013E	jmp H013E		; game over
+!source "b0/engine.a"
+!source "b0/tables.a"
+CODEEND
+!if CODEEND > NESCODEEND { !error "the engine's code runs past $BDFF (into NF, the SEE arrays and the pawn cells)" }
+; SAN (move text and parser) is the shell's, not the engine's: no engine routine calls it. On the C64 it follows
+; the tables; here it lives in the shell's PRG-ROM bank, mapped at $C000 while R3 is out (FEASIBILITY.md 3).
+; Its one buffer SANIN is written, so the shell build gives it a RAM home (P2); this image only places the code.
+	* = NESSHELL
+SANSTART
+!source "c64/san.a"
+SANEND
+!if FBOOK2 {
+; the FBOOK2 books (BOOKREL; BOOK reads them through BKRDIO, which maps this bank into slot $C000 for each load)
+!ifndef BOOKREL { !error "FBOOK2 on the NES needs BOOKREL = 1 and BOOKIO = 1 (the books live in a PRG-ROM bank)" }
+!if BOOKREL = 0 { !error "FBOOK2 on the NES needs BOOKREL = 1" }
+!if BOOKIO = 0 { !error "FBOOK2 on the NES needs BOOKIO = 1" }
+!source "b0/book2.a"
+BOOKEND
+}
+!if * > $e000 { !error "the shell bank's image runs past $DFFF" }
+!if VTAB2 + $300 > $0600 { !error "VTAB2 must lie in console RAM $0300-$05FF" }

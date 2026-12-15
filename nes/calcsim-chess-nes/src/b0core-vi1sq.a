@@ -1,0 +1,3 @@
+; (E-155) the LEO VI.1 reference after FQCK's H1 (+9.2, run 49090783297): vi1s (LEO VI.1 + speed) + FQCK
+FQCK = 1
+!source "b0core-vi1s.a"

@@ -1,0 +1,3 @@
+; (LEO VI.1, E-136) b0core-l6-pt (the LEO VI core) with FSEEL: SEELVA through per-side attacker lists (node-identical)
+FSEEL = 1
+!source "b0core-l6-pt.a"

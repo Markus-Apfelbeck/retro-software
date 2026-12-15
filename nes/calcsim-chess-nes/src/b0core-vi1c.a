@@ -1,0 +1,3 @@
+; (LEO VI.1 candidate, E-144) the speed base core (FSEEL) + FCXS (E-140) + ks (PSTV 2, E-151): both provisionally adopted (E-143)
+PSTV = 2
+!source "b0core-v1-cxs.a"

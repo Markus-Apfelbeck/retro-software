@@ -1,0 +1,5 @@
+; (E-175) vi1th, the new reference core after FTHR 1's H1 (thr-sq, +24.8 Elo [+12.8, +37.0], 2,228 games): vi1sq + LMRC 3
+; (E-162, node-identical thresholds) + FTHR 1 (E-173: no LMR for a quiet move that threatens a winning capture)
+LMRC = 3
+FTHR = 1
+!source "b0core-vi1sq.a"
