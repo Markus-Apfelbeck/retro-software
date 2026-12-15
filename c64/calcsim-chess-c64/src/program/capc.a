@@ -77,7 +77,9 @@ CAPCMP	ldy #2
 	sta HLp+1
 	jmp GAMEMV
 CAPT	!word GAME, GAME + 3 * CAPK, 3 * (MAXNP - CAPK)
+!if FNOGK = 0 {
 	!word GKEYS, GKEYS + 2 * CAPK, 2 * (MAXNP + 1 - CAPK)
+}
 	!word SANBUF, SANBUF + 8 * CAPK, 8 * (MAXNP - CAPK)
 	!word ZGK, ZGK + CAPK, $800 - CAPK	; (the 4 planes as one block: each plane's top CAPK entries get junk, never read)
 CAPTE

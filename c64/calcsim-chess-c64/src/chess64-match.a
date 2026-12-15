@@ -33,4 +33,6 @@ FT1K	= 1	; one frame more charged per program move (the relay's last key to the 
 FNOFLG	= 1	; no flag on either of the program's clocks: only the arbiter ends a game on time
 FNOVFLG	= 1
 FARBEND	= 1	; draws by repetition and by the 75-move rule are the arbiter's
+FNOGK	= 1	; no 16-bit game keys: the fivefold count is the arbiter's (FARBEND), the search keeps its own keys
+TMQ	= 1	; from the program's move 40 on, the allotment is the remaining time / 12.8 + the increment
 !source "chess64.a"

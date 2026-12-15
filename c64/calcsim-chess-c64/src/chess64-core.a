@@ -40,6 +40,8 @@ FCXS	= 1
 ; absolute ply is NPLY + ECAPK * CAPN). Nothing changes below ply MAXNP + 1 = 401: the bench is node-identical.
 ; Without it a core's GMFULL would jump to the H013E stub below and stop at ply 401. The exhibit keeps CAPCMP.
 FCAPE = 1
+FNOGK = 1	; no 16-bit game keys (the harness never claims a repetition)
+LCDEF = 1440	; L = 24 s at 60 Hz: the level of LEO VII's self-play tests, about 24 s a move
 !source "engine/vars.a"
 !source "program/sanzp.a"
 	* = $0801

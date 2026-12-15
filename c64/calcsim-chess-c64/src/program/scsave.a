@@ -272,6 +272,6 @@ SCNWE	!text ",S,W"		; (SCNR alone, without ",S,W": read)
 SCNE
 SCSCR	!text "S0:SCORE.N", 13
 SCSCRE
-SCHEAD	!text "CHESS64 LEO VI.1", 13, "name,result,moves,white s,black s,depth x10,nodes/s,longest s", 13
+SCHEAD	!text "CHESS64 LEO VII", 13, "name,result,moves,white s,black s,depth x10,nodes/s,longest s", 13
 SCHEADE
 

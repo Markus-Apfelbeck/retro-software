@@ -132,6 +132,7 @@ TURN	jsr GENLEG
 ; could end a game on CHESS64's word alone: a void. REPCNT itself counts right (earlier plies 0..NPLY-1, the game ends
 ; at 4 earlier = the 5th occurrence); the MSX port's second-occurrence draw has no counterpart here. Mate,
 ; stalemate and the dead-position test (material only) stay: none can be wrong.
+!if FNOGK & (1 - FARBEND) { !error "FNOGK needs FARBEND (the fivefold count reads GKEYS)" }
 !if FARBEND = 0 {
 	jsr REPCNT		; fivefold repetition (Art. 9.6.1)
 	cmp #4
@@ -1726,19 +1727,6 @@ SNDMOVE	lda #$00		; a short knock: noise, fast decay
 	lda #$81
 	sta $d404
 	rts
-SNDCAP	lda #$00		; two knocks: capture
-	sta $d407
-	lda #$10
-	sta $d408
-	lda #$05
-	sta $d40c
-	lda #$00
-	sta $d40d
-	lda #$80
-	sta $d40b
-	lda #$81
-	sta $d40b
-	jmp SNDMOVE
 SNDTRAY	lda #$00		; the piece set down beside the board: a soft knock
 	sta $d40e
 	lda #$0c

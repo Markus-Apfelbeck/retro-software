@@ -29,4 +29,5 @@ FCAPT	= 0	; ... whose slack the shell sets
 CODEHI	= 1	; the clock, the hint and the statistics' counting in the resident high block at $8C80
 SLBASE	= $8e00	; the SEE lists in the high block's tail
 FNOVFLG	= 1	; the opponent's flag on the program's clock does not end the game
+FAKU	= 1	; ATTKD's rook rays unrolled, the others as loops: the same search; all eight do not fit this form
 !source "chess64.a"

@@ -58,12 +58,12 @@ STREL = 1	; (LEO I) MAIN's one-time start runs from the load image, outside the 
 ; (program/stats.a) run at HIRUN ($8C80-$8F7F), plain RAM between SANBUF's end and HBUF that no build used (the room map of
 ; 12 Dec 2026). Stored at the end of the load image and copied there by MAIN; 0 = in the code window, as before
 ; (byte-identical). It frees their bytes below VTAB2 for the engine, whose own addresses do not move: engine.a comes first.
+!ifndef TMQ { TMQ = 0 }		; 1: the allotment R / 12.8 + inc from the program's move TMMV (40) on (program/tmq.a)
 FCONS = 0		; (LEO I) no harness console (PERFT, FENCMD) in the exhibit: the shell calls neither
 ; (LEO I) the exhibits take the engine's size levers: the knights of full generation by the king's loop,
-; ATTKD's knight test with the shared exact loop (FKNL 1) and ATTKD's rays as loops (FAKU 0). The cores
-; (chess64-core.a) default to the fastest forms (FKNL 0, FAKU 2).
+; ATTKD's knight test with the shared exact loop (FKNL 1). Since LEO VII the forms take ATTKD's unrolled rays
+; (FAKU 2; the bot form FAKU 1). The core (chess64-core.a) takes the fastest forms (FKNL 0, FAKU 2).
 FKNL = 1
-FAKU = 0
 BOOKREL = 1		; FBOOK2: the books live in a relocated segment (docs/DESIGN.md)
 BOOKIO = 1		; ... under I/O
 SCHEME = 2	; (LEO II) the look: the LEO II board and panel (program/disp.a; LEO I's scheme 0 is not in this release)
@@ -83,6 +83,9 @@ VTAB2 = $5900
 !source "program/disp.a"
 !source "program/san.a"
 !source "program/input.a"
+!if TMQ {
+!source "program/tmq.a"		; the late draw-down: R / 12.8 from move TMMV (FINCQ 3)
+}
 H013E	= CAPCMP		; the record full: its first plies leave it (program/inputc.a)
 ; the build id (build.sh passes the commit as BUILDC): "BID", the commit (28 bits, little endian), the feature
 ; byte 1: FREP 1, FTT 2, FQS 4, FPVS 8, FTTB 16, and 128 when the build is NOT from a clean commit
@@ -103,6 +106,7 @@ CODEEND
 !if CODEEND > FONT { !error "code runs into FONT" }
 !if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }
 !if VTAB2 + $300 > FONT { !error "FTP: VTAB2 runs into FONT" }
+!if CODEEND > SATK { !error "FSATK: the code runs into SATK (the page below VTAB2)" }
 ; the FBOOK2 books: loaded after the code, copied to BOOKRUN by BKCOPY at start (docs/DESIGN.md): $B000 is the
 ; transposition table's area, free while FTT = 0
 BOOKRUN	= $d000		; the RAM under I/O (the TT keeps $B000-$BDFF); the walker reads through BKRDIO
@@ -333,6 +337,7 @@ HILD
 }
 !source "program/uihint.a"
 !source "program/stats.a"
+!source "program/sndcap.a"	; 33 B out of the code window
 HIEND
 }
 HILEN	= HIEND - HIRUN

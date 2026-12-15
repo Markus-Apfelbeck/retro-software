@@ -1,0 +1,5 @@
+; (LMRC 3) LMRT as thresholds (tools/lmrth.py 0): for DEPTH d = 3..7, R = 1 + [LEGAL >= LMRT2]
+; + [LEGAL >= LMRT3] + [LEGAL >= LMRT4] (255: never); checked against the table for LEGAL 4-31
+LMRT2	!byte 18,10,7,6,5
+LMRT3	!byte 255,255,255,24,19
+LMRT4	!byte 255,255,255,255,255

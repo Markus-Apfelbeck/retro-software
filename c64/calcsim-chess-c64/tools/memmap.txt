@@ -46,6 +46,7 @@ region orx              ORCNT        ORCNT+1        search   when FORX   # ONERE
 region code             $0801        CODEEND        res
 region vtab2            VTAB2        VTAB2+$300     res main when FTP
 region font             FONT         FONT+$400      res main
+region satk             SATK         SATK+$100      res main   # the attack geometry table, made by INITT (NEWGAME, after every copy out of the image)
 # ---------------- the engine's work area $6000-$7FFF
 region brd              BRD          BRD+$100       res
 region dirt             DIRT         DIRT+$100      res

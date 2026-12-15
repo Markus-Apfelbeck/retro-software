@@ -80,9 +80,12 @@ REPL0	lda MVOFS
 	jmp .rl
 .rend	rts
 ; CLAIM: a draw claim: the position for the third time (Art. 9.2) or 50 moves (Art. 9.3); C=1 valid
-CLAIM	jsr REPCNT
+CLAIM
+!if FNOGK = 0 {
+	jsr REPCNT
 	cmp #2
 	bcs +
+}
 	lda HMC
 	cmp #100
 	bcs +

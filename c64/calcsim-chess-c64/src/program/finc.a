@@ -187,12 +187,7 @@ FMD1	lda #$ff		; R as the hard bound: at most $7FFF
 FMD2	lda FR			; FT = R / 32 (R <= $7FFF here: 10 bits)
 	sta FT
 	lda FR+1
-	ldx #4			; (FINCQ 3) FT = R / 16
-FMD3	lsr
-	ror FT
-	dex
-	bne FMD3
-	sta FT+1
+	jsr TMDIV		; (TMQ) FT = R / 16, R / 12.8 from move TMMV on (program/tmq.a, in the main window)
 	lda #FINCI		; MODE = FINCI s + R / 32
 	jsr MULRATE
 	lda MODE
