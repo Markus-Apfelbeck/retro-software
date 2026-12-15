@@ -1,40 +1,40 @@
 # name|move|score|nodes: positions/bench.txt at depth 4, the clock frozen, the book off, on build/chess64-core.prg.
 # Scores in centipawns for the side to move; beyond +-6000 a mate score. The harness's fingerprint of all 36
-# (FNV-1a over the move, score and node count of each): 7ee4df78ca627a4f.
+# (FNV-1a over the move, score and node count of each): a3c868d61182c9aa.
 back-rank mate|d1d8|6999|59
 mate on f7|h5f7|6999|238
 rook mate|h1h8|6999|79
 back-rank mate, black|d8d1|6999|68
-smothered mate|g5f7|6999|135
-rook ladder|a2a7|6997|490
+smothered mate|g5f7|6999|117
+rook ladder|a2a7|6997|498
 queen and rook|a2a8|6999|120
 rook and king|a7a8|6999|76
 win the queen|d2d5|585|278
 knight fork|b5d6|0|209
-start|d2d4|0|1560
-kiwipete, castling rights removed|e2a6|72|5223
-position 3|b4f4|52|874
-italian middlegame|c3d5|45|3388
-black to move, pins|h7h6|28|3460
+start|d2d4|0|1569
+kiwipete, castling rights removed|e2a6|72|5236
+position 3|b4f4|52|817
+italian middlegame|c3d5|45|3689
+black to move, pins|h7h6|28|3614
 checks and evasions|e1f2|28|0
-game1 ply 4|e2e4|24|3002
-game1 ply 9|f5g6|-145|3383
-game1 ply 14|d4d5|173|5681
-game5 ply 4|d2d4|70|1348
-game5 ply 9|d6b4|-80|507
-game5 ply 14|c2c3|150|1958
-game5 ply 19|c5h5|-146|2152
-game5 ply 24|b2g7|283|2571
-game5 ply 29|h5d1|-231|2141
-game9 ply 4|e2e4|24|3002
-game9 ply 9|f5g6|-145|3383
-game9 ply 14|g5e3|189|3866
-game9 ply 19|e6e5|-180|5362
-game9 ply 24|a2a3|177|9791
-game2 ply 4|h5e5|-43|2821
-game2 ply 9|f6e4|170|3156
-game2 ply 14|d2d4|-133|1922
-game2 ply 19|f8d6|240|3310
-game2 ply 24|c4e2|-528|1699
-game2 ply 29|d8d5|1010|5722
-# total 83034 nodes
+game1 ply 4|e2e4|24|3129
+game1 ply 9|f5g6|-144|3950
+game1 ply 14|d4d5|172|8140
+game5 ply 4|d2d4|70|1404
+game5 ply 9|d6b4|-80|518
+game5 ply 14|a2a3|111|3861
+game5 ply 19|c5h5|-146|2220
+game5 ply 24|b2g7|283|2608
+game5 ply 29|h5d1|-231|2203
+game9 ply 4|e2e4|24|3129
+game9 ply 9|f5g6|-144|3950
+game9 ply 14|g5d2|180|4172
+game9 ply 19|e6e5|-180|5429
+game9 ply 24|a2a3|177|10638
+game2 ply 4|h5e2|-52|3116
+game2 ply 9|f6e4|170|3454
+game2 ply 14|d2d4|-133|1978
+game2 ply 19|f8d6|240|3642
+game2 ply 24|c4e2|-528|1821
+game2 ply 29|d8d5|1010|5859
+# total 91888 nodes
