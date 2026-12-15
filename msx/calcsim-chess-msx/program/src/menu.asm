@@ -815,6 +815,9 @@ MHDISK: or      a
         ld      (STATID),a
         jp      DRAWSTAT
 MHDKS:  DB      0, S_DWP, S_DNONE, S_DFULL, S_DERR, S_DNOF, S_DBAD
+        IFDEF   CART
+        DB      S_DNODRV                ; DK_NODRV
+        ENDIF
 MH_NAME:
         jp      NAMEIN
 

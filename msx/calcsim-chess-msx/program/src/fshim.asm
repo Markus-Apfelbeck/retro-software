@@ -15,8 +15,12 @@
 ;   - -DCART (the ROM cartridge): the files are in the cartridge's banks. The
 ;     shim maps the cartridge into page 1 and calls its file code there
 ;     (cart.asm: R_OPEN, R_READ), which knows the directory. Without a disk
-;     ROM the other calls end as "no disk" (DKHIT 1, error 02h: not ready),
-;     so the save and PGN menus report it instead of jumping into nothing.
+;     ROM there is no BDOS at all (C-BIOS, an MSX2 without a drive): the other
+;     calls are refused with DKHIT = 2, which disk.asm DKKINDA reports as
+;     DK_NODRV, "No disk drive" in the status line (2026.3 cartridge r2;
+;     2026.3 noted DKHIT 1, error 02h, and said "No disk"). Nothing is called
+;     at F37Dh then, which holds no entry (C9h on C-BIOS 0.29a, 00h on the
+;     NMS 8245's BIOS without its disk ROM, measured during the slot scan).
 ;   - -DBINARC (CHESS.BIN): the files follow the program inside CHESS.BIN
 ;     itself, after the part BLOAD reads. An open of a member opens CHESS.BIN
 ;     instead, and each read is moved by the member's offset and kept within
@@ -92,9 +96,7 @@ FSHIMR: ld      a,c
 .dos:   ld      a,(HPHYD)               ; not the cartridge's: the disk's, if there is one
         cp      0C9h
         jp      nz,DOSENT
-        ld      a,02h                   ; no disk ROM: "not ready", as DSKERR would note it
-        ld      (DKCODE),a
-        ld      a,1
+        ld      a,2                     ; no disk ROM, no BDOS: refused (DKHIT 2, DK_NODRV)
         ld      (DKHIT),a
         ld      hl,0
         ld      a,0FFh

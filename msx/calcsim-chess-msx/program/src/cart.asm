@@ -47,6 +47,17 @@
 ;
 ; MSX1 (ROMVER 0) is not supported (the program needs an MSX2's VDP and mapper
 ; RAM): CINIT returns at once, and the machine starts BASIC as without it.
+;
+; Without MSX-BASIC (2026.3 cartridge r2, 15 Dec 2026, calcsim #4176). C-BIOS,
+; the free BIOS the project's desktop app and museum boot when no maker's ROM
+; is installed, is a BIOS without BASIC and without a disk ROM: it calls each
+; cartridge's INIT, and a cartridge that is to run must not return from it. H.READ is
+; never called there, so release 2026.3's cartridge returned from CINIT and
+; C-BIOS reported "No cartridge found" (measured on the desktop app's NMS 8245
+; and HX-34 rows, C-BIOS 0.29a). CINIT now asks first whether the main ROM
+; holds MSX-BASIC (CBASIC below) and, if it does not, starts the program
+; itself through CREADY, which never returns. With BASIC nothing changes: the
+; same hook, set in the same order, and the same first "Ok".
 ;==============================================================================
 
 CWIN    EQU 6000h               ; the data window (6000h-7FFFh)
@@ -81,7 +92,9 @@ R_FS:   jp      RFS
 
 ;------------------------------------------------------------------------------
 ; CINIT: called by the BIOS during its slot scan, page 1 = this cartridge.
-; H.READ := RST 30h, <this slot>, CREADY, RET (an inter-slot call to CREADY).
+; With MSX-BASIC: H.READ := RST 30h, <this slot>, CREADY, RET (an inter-slot
+; call to CREADY at BASIC's first "Ok"). Without it (C-BIOS): H.READ + 1 :=
+; <this slot> only, and CREADY at once; this call then never returns.
 ;------------------------------------------------------------------------------
 CINIT:  xor     a                       ; both page-1 windows to their power-on banks, stated rather
         ld      (CREG4),a               ; than assumed; also the first stores a loader sees when it
@@ -109,7 +122,9 @@ CINIT:  xor     a                       ; both page-1 windows to their power-on 
         and     0Ch
         or      80h
 .p:     or      c
-        ld      (HREAD + 1),a
+        ld      (HREAD + 1),a           ; (SYSINIT reads this slot from here on both paths)
+        call    CBASIC
+        jp      nz,CREADY               ; no BASIC, so no "Ok" will ever come: start now
         ld      hl,CREADY
         ld      (HREAD + 2),hl
         ld      a,0C9h
@@ -119,8 +134,57 @@ CINIT:  xor     a                       ; both page-1 windows to their power-on 
         ret
 
 ;------------------------------------------------------------------------------
-; CREADY: BASIC's first "Ok"; page 1 = this cartridge, pages 2 and 3 = RAM.
-; The hook back to RET (its slot byte stays: the program reads its slot from
+; CBASIC: Z if the main ROM holds MSX-BASIC, NZ if not.
+;
+; The criterion: the three bytes at 4666h of the main ROM's slot are CD 48 FF,
+; CALL 0FF48h. 4666h is CHRGTR, the interpreter's "next character of the
+; program text" routine, one of the BASIC entries the MSX standard fixes
+; [MSX2 Technical Handbook, ASCII 1987, ch. 2, the BASIC interpreter's entry
+; points: CHRGTR 4666H]; every cartridge that extends BASIC with a CALL
+; statement or a device calls it there (CALBAS), so no MSX-BASIC can move it,
+; and it begins with a call of its hook H.CHRG at FF48h [Red Book, Avalon
+; Software 1985, the BASIC interpreter at 4666H and the hook list]. Measured
+; on the project's dumps of the maker's ROMs: CD 48 FF at 4666h in the MSX1
+; Toshiba HX-10 and HX-20, the MSX2 Philips NMS 8245 and Toshiba HX-34, the
+; MSX2+ Panasonic FS-A1WSX and the turbo R FS-A1ST and FS-A1GT (MSX-BASIC
+; 1.0 to 4.0). C-BIOS keeps page 1 of its main ROM empty: 00 00 00 at 4666h in
+; its MSX1 and its European and Japanese MSX2 main ROMs (0.29a), whose first
+; non-zero byte in page 1 is at 6678h. One byte would decide it today; three
+; make the test independent of what a later C-BIOS may put into page 1.
+;
+; The main ROM's slot is slot 0 on every MSX, 0-0 if slot 0 is expanded: the
+; ID is EXPTBL's bit 7 alone (as SYSINIT reads it). RDSLT leaves interrupts
+; off; the BIOS calls INIT by CALSLT with them off already (measured: IFF1 = 0
+; at CINIT on the NMS 8245's own BIOS and on C-BIOS), so that is no change.
+;   Clobbers: AF, BC, DE, HL.
+;------------------------------------------------------------------------------
+CBASIC: ld      hl,4666h
+        ld      de,.chrgtr
+        ld      b,3
+.c:     push    bc
+        push    de
+        push    hl
+        ld      a,(EXPTBL)
+        and     80h
+        call    RDSLT
+        pop     hl
+        pop     de
+        pop     bc
+        ex      de,hl
+        cp      (hl)
+        ex      de,hl
+        ret     nz                      ; not BASIC's CHRGTR
+        inc     hl
+        inc     de
+        djnz    .c
+        ret                             ; Z: MSX-BASIC
+.chrgtr:
+        DB      0CDh, 48h, 0FFh         ; CALL H.CHRG
+
+;------------------------------------------------------------------------------
+; CREADY: BASIC's first "Ok", or CINIT itself without BASIC; page 1 = this
+; cartridge, pages 2 and 3 = RAM (also during C-BIOS's slot scan, which calls
+; INIT with its RAM in both pages). The hook back to RET (its slot byte stays: the program reads its slot from
 ; H.READ + 1, see init.asm SYSINIT), the program to 8000h, then its start. It
 ; never returns; nothing of BASIC's call frame is kept.
 ;------------------------------------------------------------------------------

@@ -10,7 +10,8 @@
 #       -DBINARC, CHESS.BIN    -> program/build/bin/
 # (5) the media:
 #       build/calcsim-chess-msx-2026.3.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
-#       build/calcsim-chess-msx-2026.3.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
+#       build/calcsim-chess-msx-2026.3-r2.rom     the 128 KB ASCII8 MegaROM (program/tools/mkrom.py); revision 2 of
+#                                                 the cartridge (15 Dec 2026) also starts on a BIOS without BASIC
 #       build/calcsim-chess-msx-2026.3/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries its
 #                                                 own name because the program re-opens itself as CHESS.BIN to read
 #                                                 its data; a release folder keeps the versions apart (12 Dec 2026,
@@ -27,6 +28,8 @@ cd "$here" || exit 2
 : "${SOURCE_DATE_EPOCH:=1797120000}"            # 13 December 2026, 00:00 UTC: the release date of 2026.3
 export SOURCE_DATE_EPOCH                        # (2026.1 and 2026.2: 1797033600, 12 December, at their tags)
 rel=calcsim-chess-msx-2026.3
+cart=$rel-r2                                    # the cartridge's revision 2 (15 Dec 2026): it starts without MSX-BASIC
+                                                # too (C-BIOS); the disk and CHESS.BIN are 2026.3's, byte for byte
 mkdir -p engine/build program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log
@@ -54,7 +57,7 @@ cp engine/build/kpk-d.bin build/KPKD.BIN
 cp engine/data/book.bin build/BOOK.BIN
 data="build/CHESSENG.BIN build/KPKA.BIN build/KPKD.BIN build/BOOK.BIN"
 python3 program/tools/mkdsk.py "build/$rel.dsk" $p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN $data || exit 1
-python3 program/tools/mkrom.py "build/$rel.rom" $p/cart/ui.sym $p/cart/BANK0.BIN $p/cart/CHESSMSX.BIN \
+python3 program/tools/mkrom.py "build/$cart.rom" $p/cart/ui.sym $p/cart/BANK0.BIN $p/cart/CHESSMSX.BIN \
     $p/cart/CHESSSTR.BIN $p/cart/CHESSSTK.BIN $data || exit 1
 mkdir -p "build/$rel"
 python3 program/tools/mkbin.py "build/$rel/CHESS.BIN" $p/bin/ui.sym $p/bin/CHESSMSX.BIN \
@@ -62,7 +65,7 @@ python3 program/tools/mkbin.py "build/$rel/CHESS.BIN" $p/bin/ui.sym $p/bin/CHESS
 
 sums=../images/SHA256SUMS
 rc=0
-for img in "$rel.dsk" "$rel.rom" "$rel/CHESS.BIN"; do
+for img in "$rel.dsk" "$cart.rom" "$rel/CHESS.BIN"; do
     echo "built: build/$img"
     [ -f "$sums" ] && grep -q " $img\$" "$sums" || continue
     want=$(grep " $img\$" "$sums" | cut -d' ' -f1)

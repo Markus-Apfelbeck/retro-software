@@ -225,7 +225,7 @@ DKSP    DS 2           ; ... its stack pointer (for the abort exit)
 DKO1    DS 2           ; ... the disk ROM's three exits as they were
 DKO2    DS 2
 DKO3    DS 2
-DKHIT   DS 1           ; ... 1: a physical error came (DKCODE: the disk ROM's error byte)
+DKHIT   DS 1           ; ... 1: a physical error came (DKCODE: the disk ROM's error byte); 2: no BDOS (cartridge)
 DKCODE  DS 1
 PGNERR  DS 1           ; PGNSAVE: the first write failure (DK_*)
 PGNP    DS 2           ; ... the buffer's fill pointer

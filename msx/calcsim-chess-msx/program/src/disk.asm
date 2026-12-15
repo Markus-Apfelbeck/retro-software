@@ -46,6 +46,9 @@ DK_FULL  EQU 3                  ; the disk or its directory is full
 DK_OTHER EQU 4
 DK_NOF   EQU 5                  ; load: no saved game on the disk
 DK_BAD   EQU 6                  ; load: the file is not a valid saved game
+        IFDEF   CART
+DK_NODRV EQU 7                  ; the cartridge on a machine without a disk ROM: no BDOS (fshim.asm)
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; DSKCALL: BDOS function C with DE (and HL) through Disk BASIC's entry, ROMs in
@@ -154,7 +157,13 @@ DKKINDA:
         ret     z                       ; DK_OK
         ld      a,DK_FULL               ; a logical failure of create/write: full
         ret
-.phys:  ld      a,(DKCODE)
+.phys:
+        IFDEF   CART
+        cp      2                       ; DKHIT 2: the file shim found no BDOS to ask
+        ld      a,DK_NODRV
+        ret     z
+        ENDIF
+        ld      a,(DKCODE)
         and     0Eh                     ; error bits 3-1: 000 write protected
         ld      a,DK_WP
         ret     z
