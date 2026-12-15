@@ -1,4 +1,4 @@
-; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CalcSim Chess C64 - 2026.2 (engine LEO VII). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
 ; CHESS64-2026 for a stock C64 (edition B): the B0 engine (CHESS8080-2026's algorithm, native 6510) and the C64 shell.
 ; MicroChess: Copyright 1976 Peter Jennings benlo.com. 2026 completion and 6510 code: MIT, see LICENSE.
 !cpu 6510
@@ -106,7 +106,7 @@ CODEEND
 !if CODEEND > FONT { !error "code runs into FONT" }
 !if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }
 !if VTAB2 + $300 > FONT { !error "FTP: VTAB2 runs into FONT" }
-!if CODEEND > SATK { !error "FSATK: the code runs into SATK (the page below VTAB2)" }
+!if CODEEND > SATK { !error "the code runs into SATK (the page below VTAB2)" }
 ; the FBOOK2 books: loaded after the code, copied to BOOKRUN by BKCOPY at start (docs/DESIGN.md): $B000 is the
 ; transposition table's area, free while FTT = 0
 BOOKRUN	= $d000		; the RAM under I/O (the TT keeps $B000-$BDFF); the walker reads through BKRDIO

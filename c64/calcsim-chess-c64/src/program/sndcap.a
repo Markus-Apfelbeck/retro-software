@@ -1,4 +1,4 @@
-; (byte source a) SNDCAP, the capture's two knocks (SID voice 2, then SNDMOVE's voice 1): 33 B moved out of the
+; (LEO VII) SNDCAP, the capture's two knocks (SID voice 2, then SNDMOVE's voice 1): 33 B moved out of the
 ; code window into the resident high block (CODEHI: copied by MAIN to HIRUN; SNDCAP runs only in play, after the copy).
 ; In place in disp.a's sound block without CODEHI. Freed 33 B below SATK in the match build.
 SNDCAP	lda #$00		; two knocks: capture

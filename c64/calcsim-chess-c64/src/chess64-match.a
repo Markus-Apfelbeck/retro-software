@@ -1,4 +1,4 @@
-; CalcSim Chess C64 - 2026.1, engine LEO VI.1: the match form.
+; CalcSim Chess C64 - 2026.2, engine LEO VII: the match form.
 ; The program for matches under an arbiter at "15 minutes + 10 seconds a move" on the machine clock (the increment
 ; level, program/finc.a), pondering on. The arbiter's clock governs: the program flags neither side and does not end
 ; a game by repetition or by the move-count rules on its own. The ponder search takes the expected reply from the
@@ -8,7 +8,7 @@
 ; The switches below are the ones the sources still read (in the code, in a guard or in tools/memmap.txt); every
 ; other feature of the release is fixed code. docs/BUILD-NOTE.md lists the switches of the three forms side by side.
 ;
-; the engine, LEO VI.1 (the same in the three forms)
+; the engine, LEO VII (the same search in the three forms; LEO VII's own steps are fixed code)
 FQS	= 1	; quiescence pruning: the delta margin and the exchange test
 FSEE	= 1	; static exchange evaluation in the capture search (+35.6 Elo in self-play, 11 Dec 2026)
 FSEEL	= 1	; SEE through per-side attacker lists, built once per call (the same trees, about 3 % less time a node)

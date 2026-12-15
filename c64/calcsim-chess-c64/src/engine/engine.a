@@ -1,4 +1,4 @@
-; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CalcSim Chess C64 - 2026.2 (engine LEO VII). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
 ; CHESS64-2026 edition B0: the engine. CHESS8080-2026's algorithm (MicroChess lineage, Copyright 1976 Peter
 ; Jennings benlo.com, MIT; completed 2026) as native 6510 code. Every routine keeps the 8080 routine's name and
 ; its effect on the board, the lists and the scores, so that the search visits the same nodes in the same order.
@@ -202,7 +202,7 @@ IT3	txa
 	iny
 	cpy #8
 	bne IT2
-; (FSATK 2) X = d -> X = (-d) ^ $80, A kept: where SATK keeps the entry of the difference d (see SLMAKE)
+; (LEO VII) X = d -> X = (-d) ^ $80, A kept: where SATK keeps the entry of the difference d (see SLMAKE)
 !macro SATKX {
 	pha
 	txa
@@ -213,7 +213,7 @@ IT3	txa
 	tax
 	pla
 }
-; (FSATK) SATK[(target - from) & $FF]: which kinds of piece on "from" reach "target" by geometry alone, as one byte of
+; (LEO VII) SATK[(target - from) & $FF]: which kinds of piece on "from" reach "target" by geometry alone, as one byte of
 ; classes (SK* below; KMSK holds each piece code's classes). It is the attack table of the 0x88 board: the difference
 ; of two squares determines the relation between them, so one lookup by that difference replaces a test per piece
 ; kind (B. Moreland, "0x88 Move Generation", Programming Topics; the Chess Programming Wiki's "0x88" (square
@@ -1842,7 +1842,7 @@ MVVB	!for c, 0, 15 { !byte $39 + 8 * (c & 7) }	; $40 + 8 * victim - 7, by the vi
 ; the score in. Cycles: ADDQ 88 and ADDC 92 with the JSR (FHIST on, FCM off). Self-modifying: the search's quiet
 ; stage (SRSTG) patches ADDC's first byte to RTS ($60) so that captures are not stored twice, and back to LDA abs,X
 ; ($BD) afterwards.
-; (FQCK) The BIT ADDQF below is patched to JMP ADDQF ($4C) while a futile node's checks are generated.
+; (LEO VII) The BIT ADDQF below is patched to JMP ADDQF ($4C) while a futile node's checks are generated.
 ADDQ
 	bit ADDQF		; patched to JMP ADDQF ($4C) while the futile node's checks are generated
 	cpx KIL1+1		; (LEO I) the killers by the target first (X): GFROM is loaded only for a match
@@ -2329,7 +2329,7 @@ MK2	lda CASTL
 	sta BRD,x
 	sta HMC			; (LEO V) HMC = 0 (MK3P's work) before SCSUB, whose key-free test reads it
 	sta PPOK
-	lda MPC			; (PKPH 2) the pawns change only if the mover or the victim is a pawn
+	lda MPC			; (LEO VII) the pawns change only if the mover or the victim is a pawn
 	and #7
 	cmp #1
 	beq ++
@@ -2482,7 +2482,7 @@ UNMAKE	dec UIX
 	lda HMC			; (LEO I) the move taken back had reset the clock (HMC is still as its MAKE
 	bne +			; left it: every deeper move and the null move restored it): a capture or a pawn move
 	sta PPOK
-	lda U_PC,x		; (PKPH 2) and the pawns change back if the mover or the victim was a pawn
+	lda U_PC,x		; (LEO VII) and the pawns change back if the mover or the victim was a pawn
 	and #7
 	cmp #1
 	beq ++
@@ -3064,7 +3064,7 @@ PPEV
 	rts
 PPEV1
 	lda PPOK		; (LEO I) the last term is still valid: no capture or pawn move made or taken
-	beq PPPW		; (PKPH 2) not kept: perhaps the pawns' part is
+	beq PPPW		; (LEO VII) not kept: perhaps the pawns' part is
 	lda PLIST
 	cmp PKKW
 	bne PPKM
@@ -3072,9 +3072,9 @@ PPEV1
 	cmp PKKB
 	beq PPADD
 	bne PPKM		; (always)
-PPPW	lda PPOKP		; (PKPH 2) PPOK clear: a capture or pawn move since; the pawns may still be the scan's
+PPPW	lda PPOKP		; (LEO VII) PPOK clear: a capture or pawn move since; the pawns may still be the scan's
 	beq PPNEW
-; (PKPH) PPOK set, a king moved: the pawns are those of the last full computation, so its lists and masks
+; (LEO VII) PPOK set, a king moved: the pawns are those of the last full computation, so its lists and masks
 ; (PPLW/PPLB, PPNW/PPNB, PPW/PPB: written by PPNEW's scan only) still hold; the passers' test, their rank values and
 ; the kings' terms (PKONE) are made again from PPM3, which reads ENDG afresh. The sum is the full computation's term:
 ; the same additions in the same order. The tail sets PPOK, PKKW and PKKB as after a full computation.
@@ -3195,7 +3195,7 @@ PPP1	ldx PPLW-1,y
 	sta PPCV
 	bcc +
 	inc PPCV+1
-+	lda PPLW-1,y		; (FPPK) the kings' distances to its stop square
++	lda PPLW-1,y		; (LEO VII) the kings' distances to its stop square
 	ldx #0
 	jsr PKONE
 PPP1N	dey
@@ -3231,7 +3231,7 @@ PPP3	ldx PPLB-1,y
 	sta PPCV
 	bcs +
 	dec PPCV+1
-+	lda PPLB-1,y		; (FPPK)
++	lda PPLB-1,y
 	ldx #16
 	jsr PKONE
 PPP3N	dey
@@ -3240,15 +3240,14 @@ PPP4
 	lda #1
 	sta PPOK
 	sta PPOKP		; the lists and masks are this position's pawns'
-	lda PLIST		; (FPPK) the kings the kept term was made for
+	lda PLIST		; (LEO VII) the kings the kept term was made for
 	sta PKKW
 	lda PLIST+16
 	sta PKKB
 	jmp PPADD
-; PKONE (FPPK): PPCV (White's view) += the kings' proximity term of one passed pawn, W x k:
-;   PKRAT 1: k = dist(Black's king, S) - dist(White's king, S), the same expression for either colour's passer;
-;   PKRAT 2: the defender's king counts twice: k = 2 dist(Black's king, S) - dist(White's king, S) for a white
-;            passer, dist(Black's king, S) - 2 dist(White's king, S) for a black one;
+; PKONE (LEO VII): PPCV (White's view) += the kings' proximity term of one passed pawn, W x k, where the defender's
+;   king counts twice: k = 2 dist(Black's king, S) - dist(White's king, S) for a white passer,
+;   dist(Black's king, S) - 2 dist(White's king, S) for a black one;
 ;   S the stop square (the square in front of the pawn), dist the king distance (max of the file and the rank
 ;   difference), W = 2^(r - PKOFS) centipawns for S on relative rank r (from the passer's side, 0-7); no term for
 ;   r <= PKOFS.
@@ -3258,10 +3257,10 @@ PPP4
 ; : the end-game bonus gains 5 rr dist(their king, S) - 2 rr dist(our king, S), rr = r'(r' - 1) for the pawn's
 ; rank r' counted from the second rank, and loses rr dist(our king, S + one push) as well; PawnValueEg is 248
 ; (src/types.h). In centipawns, for S on the 5th to the 8th rank, that is 1.6, 4.8, 9.7 and 16.1 per step of our
-; king and 2.5 times as much (4.0 to 40.3) per step of theirs. PKOFS 3 gives 2, 4, 8 and 16 for our king and PKRAT 2
+; king and 2.5 times as much (4.0 to 40.3) per step of theirs. PKOFS 3 gives 2, 4, 8 and 16 for our king and
 ; twice that for theirs: a power-of-two approximation that weighs the enemy king a little less than Stockfish 8 does
 ; and leaves out the second push. (Corrected in the earlier text gave PawnValueEg as 258.)
-; The term depends on the kings, so with FPPK PPEV's kept term also needs both kings where they stood (PKKW, PKKB).
+; The term depends on the kings, so PPEV's kept term also needs both kings where they stood (PKKW, PKKB).
 ; Called from PPNEW for each passed pawn: A = the pawn's square, X = 0 (White's passer) or 16 (Black's). Keeps Y and
 ; TE (PPNEW's loop index and phase); clobbers A, X, TL and the PK* cells. About 150 cycles a passer.
 PKOY	rts			; PKONE's early exits
@@ -3287,8 +3286,8 @@ PKOR	lsr
 ; needs n = 8 - r moves to queen; the defending king, d = dist(its king, the queening square Q), catches it when
 ; d <= n, or d <= n + 1 when the defender is to move (a pawn on its first ranks, r <= PKOFS, is not tested: no
 ; double step to count). Otherwise PPCV's high byte gains PEQH for the pawn's side. The term reads the side to move,
-; which the kept term may: in a pawn ending every move is a pawn move (PPOK cleared) or a king move (PKPH, or a
-; full scan), and no null move is made there (NULLMV needs a piece), so the kept term is never reused across a
+; which the kept term may: in a pawn ending every move is a pawn move (PPOK cleared) or a king move (the kept
+; pawns, or a full scan), and no null move is made there (NULLMV needs a piece), so the kept term is never reused across a
 ; change of the side to move. Keeps PKS (restored), clobbers TL.
 	ldx PHASE
 	bne PEQX
@@ -4062,22 +4061,22 @@ SLYES	ldx SEEBS
 	lda SEEBV
 	sec
 	rts
-; SLMAKE (FSATK form, 13 Dec 2026): the same list as the form below, from one table lookup per piece.
+; SLMAKE (LEO VII): the same list as LEO VI.1's form, from one table lookup per piece.
 ;
-; The profile of the LEO VI.1 core (c26fprof, depth 4, test/go-positions.txt) put 14.9 % of all cycles into this
+; A cycle profile of the LEO VI.1 core (depth 4, 36 positions) put 14.9 % of all cycles into this
 ; loop, 92 cycles per live slot: per piece kind a chain of compares on the square difference (the pawn two, the
 ; knight up to eight against KNOFF, the sliders DIRT and the kind of line), although only one live slot in twelve
 ; turns out to attack the target. Here the difference d = (SEET - from) & $FF indexes SATK, the 0x88 attack table
 ; (INITT), whose byte holds the kinds of piece that reach SEET from "from" by geometry; KMSK holds the kinds the
 ; piece's code belongs to, and the AND of the two is SEEATK's verdict on everything but the squares between:
-;   SWP, SBP  d = +$0F/+$11 (white), -$0F/-$11 (black): the pawn tests of the form below;
+;   SWP, SBP  d = +$0F/+$11 (white), -$0F/-$11 (black): LEO VI.1's pawn tests;
 ;   SKN       d one of KNOFF's eight: its knight loop;
 ;   SKG       DIRT[d] = d, one step on a line: its king test;
 ;   SDN, SON  one step on a diagonal / straight line, for B, Q / R, Q: its slider test with nothing to walk (step 0);
 ;   SDF, SOF  further on such a line: the slider test with DIRT[d] as the step still to walk.
 ; DIRT[0] = 0, so the victim's own slot (d = 0) is refused, as before. The list's entries, their order and the step
-; are therefore the form below's exactly, and SEELVA reads the same list (c26fix and the bench fingerprint check it).
-; Cost of a live slot that does not attack: 43 cycles before the slot loop's own 8 (the form below: 92 on average).
+; are therefore LEO VI.1's exactly, and SEELVA reads the same list (the node-identity bench checks it).
+; Cost of a live slot that does not attack: 43 cycles before the slot loop's own 8 (LEO VI.1's form: 92 on average).
 ; Clobbers A, X, Y, TD, SEEBS.
 SMEND	lda SEESD		; the list is made: its end for this colour
 	lsr
@@ -4536,15 +4535,15 @@ THRT	ldx MTO
 	tax
 	lda SEEVAL,x
 	sta TL			; the mover's exchange value
-; (FTHS) the same test in another order, for speed: the geometry first, from one table read per slot, and the victim's
+; (LEO VII) the same test in another order, for speed: the geometry first, from one table read per slot, and the victim's
 ; value only for a slot whose piece the mover reaches. The read is SATK at $80 + target - from with X = the target
 ; (the base SATK + $80 - MTO patched into THOP once per call): the entry of the reversed difference. Every kind in
 ; SATK but the pawns' is symmetric under the reversal, and a pawn's capture reversed is the other colour's, so the
 ; mover's kinds are KMSK at its code with the colour flipped (KMSK's entries c and c ^ 8 differ only for pawns),
 ; patched into THMK. Both tests are filters of the same slots in the same order, so THRT's answer, THRLS and every
-; ATTKD call are the old form's (bench fingerprint and c26fix check it). Squares are 0..$77, so the read stays in
+; ATTKD call are the old form's (the node-identity bench checks it). Squares are 0..$77, so the read stays in
 ; SATK's page: $80 - MTO + target lies in $09..$F7.
-!if <SATK { !error "FTHS needs SATK page-aligned (THOP's high byte is assembled)" }
+!if <SATK { !error "THRT needs SATK page-aligned (THOP's high byte is assembled)" }
 	lda #$80
 	sec
 	sbc MTO
@@ -4626,13 +4625,13 @@ LMRR				; (LEO I: the caller asks INCK and comes here only when the move gives n
 	rts
 +
 	lda DEPTH
-	cmp #3			; (LMRC 2 and 3) DEPTH 2: R = 1. Row 2 of every table but lmrt-3 is >= 1 from column
-	bcs +			; LMRN (4) on, and the cap below (DEPTH - 1 - LMRMIN) makes it exactly 1 there.
+	cmp #3			; (LEO VII) DEPTH 2: R = 1. The table's row 2 is >= 1 from the 4th legal move on,
+	bcs +			; and the cap below (DEPTH - 1 - LMRMIN) makes it exactly 1 there.
 	lda #1
 	bne LMRRT
 +
-	cmp #8			; (LMRC 3) DEPTH 3-7: R = 1 + one for each threshold LEGAL reaches (engine/lmrth-N.a,
-	bcc +			; tools/lmrth.py, which checks the identity with the table for every LEGAL from LMRN). LEGAL
+	cmp #8			; (LEO VII) DEPTH 3-7: R = 1 + one for each threshold LEGAL reaches (engine/lmrth-0.a,
+	bcc +			; checked against the table for every LEGAL from 4 on). LEGAL
 	lda #7			; above 31 needs no clamp: every threshold is <= 31 or 255.
 +	tax
 	lda LEGAL
@@ -5519,10 +5518,6 @@ SRMV
 ; by at most one below the child: HMC < 4 - DEPTH keeps every node of the subtree below 4. UNMAKE puts the key back
 ; from the record (ZKS), as always. KQ is 0 again for MAKE's other callers (the root, GAMEMV, GENLEG, PERFT, the
 ; harness).
-; (external review 3) FQS2E adds a second evasion ply (quiescence ply 1), so the clock can rise by two below a
-; DEPTH 1 child: a quiet check at DEPTH 1 (HMC 2), a quiet evasion at ply 0 that checks in turn (HMC 3), a quiet
-; evasion at ply 1 (HMC 4), and REPS at ply 2 read the key MAKE never made (c26kq found it). With FQS2E the bound is
-; one lower, KQ = 3 - DEPTH: HMC < 2 - DEPTH + 2 keeps every node below 4 again. Same bytes, same cycles.
 	lda DEPTH
 	cmp #2
 	lda #0
