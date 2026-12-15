@@ -140,8 +140,8 @@ LEO VII is LEO VI.1 with ten steps, sorted here by the test that kept each:
 A pawn shield for the castled king was tried in this round and is not in LEO VII. The 15 s level gives 14.0 s of
 credit a move instead of 13.5 s, with the bound of 14.8 s a move on average and 32 s for one move unchanged. The
 release tests of 2026.1 ran again on the LEO VII play disk and passed, the two 6-game matches at 15 s a move among
-them: @@CLOCKGATES@@. That set is release 2026.2, and this folder holds its source. The measured figures of the
-release series follow on 17 December 2026.
+them: own clock 13.65 s a move on average (PAL) and 13.82 s (NTSC), at most 31.82 s for one move. That set is release
+2026.2, and this folder holds its source. The measured figures of the release series follow on 17 December 2026.
 
 ## 12. What the method was
 
