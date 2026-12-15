@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026.3 cartridge revision 2, 15 Dec 2026: the cartridge starts without MSX-BASIC
+
+Only the cartridge changes (`calcsim-chess-msx-2026.3-r2.rom`); the disk, CHESS.BIN, the engine Xaver 1 and its
+data are 2026.3's byte for byte, and the program the cartridge starts shows the same title, "2026.3".
+
+- **Fixed: on C-BIOS the cartridge did not start (calcsim #4176).** C-BIOS is a free BIOS without MSX-BASIC and
+  without a disk ROM. The cartridge waited for BASIC's first "Ok" (the hook H.READ), which never comes there:
+  INIT returned, and C-BIOS 0.29a reported "Cannot execute a BASIC ROM" and "No cartridge found". INIT now asks
+  whether the main ROM holds MSX-BASIC (BASIC's fixed entry CHRGTR at 4666h begins with CALL H.CHRG, CD 48 FF,
+  on every maker's ROM measured, MSX1 to turbo R; C-BIOS has zeros there) and, without it, starts the program at
+  once. With BASIC the start is as before: on the NMS 8245, FS-A1WSX, FS-A1ST and FS-A1GT the title, the first
+  move and the computer's reply come at the same frame as with the first cartridge, and every frame compared is
+  identical.
+- **Without a disk drive, saving answers "No disk drive"** ("Kein Laufwerk", "ドライブなし", kana "ﾄﾞﾗｲﾌﾞ ﾅｼ")
+  instead of "No disk". Save, load and the PGN export never call the absent disk system: the file shim refuses
+  every file that is not one of the cartridge's own.
+- Measured on C-BIOS 0.29a (the NMS 8245 and HX-34 rows of the project's desktop app): the title after 9 s
+  (NMS 8245, 50 Hz) and 8 s (HX-34, 60 Hz); 1.e4 played and answered from the book. On the HX-34 with C-BIOS,
+  which has no Kanji ROM, Japanese is shown in half-width kana.
+
 ## 2026.3, 13 Dec 2026: the game holds 400 plies and ends drawn at the limit; PGN lines under 80 characters
 
 - **Fixed: a game past 300 plies corrupted itself (#4068).** The program kept the move list's text (8 bytes a

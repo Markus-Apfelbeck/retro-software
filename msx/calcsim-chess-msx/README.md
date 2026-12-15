@@ -14,6 +14,10 @@ program was called CHESSMSX-2026.
 **MSX1 is not supported.** The program needs an MSX2's video chip (the V9938's 512 x 212 mode) and its memory
 mapper; on an MSX1 the cartridge does nothing and BASIC starts as without it.
 
+**The cartridge, revision 2 (15 Dec 2026)** also starts on an MSX2 without MSX-BASIC, such as one running the free
+C-BIOS, which has neither BASIC nor a disk ROM; it is `calcsim-chess-msx-2026.3-r2.rom`. The disk and CHESS.BIN are
+unchanged, and so is the program the cartridge starts: its title still reads 2026.3 (see the changelog).
+
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT).
 
 ## The story
@@ -107,10 +111,11 @@ plays without them. MSX1 is not supported.
   image), put it in drive A and switch on. Disk BASIC runs `AUTOEXEC.BAS`, which starts the program. The boot
   sector is deliberately not bootable, so that a turbo R starts its MSX-DOS 2 kernel rather than its DOS 1
   compatibility mode (issue #4043).
-- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.3.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
+- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.3-r2.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
   (ASCII8)**. Choose that mapper by hand on a flash cartridge or in an emulator; a guess may pick another one. Put it
-  in a cartridge slot and switch on: the program starts at BASIC's first "Ok", so it needs no disk drive. With a
-  drive, saving games and the PGN export work as on the disk. A disk that starts something of its own (MSX-DOS, an
+  in a cartridge slot and switch on: the program starts at BASIC's first "Ok", so it needs no disk drive; on a BIOS
+  without BASIC (C-BIOS) it starts during the BIOS's slot scan. With a drive, saving games and the PGN export work
+  as on the disk; without one they answer "No disk drive". A disk that starts something of its own (MSX-DOS, an
   `AUTOEXEC.BAS`) keeps its turn.
 - **The one-file edition** (`../images/calcsim-chess-msx-2026.3/CHESS.BIN`, 73 KB): copy it to any disk (or
   hard disk or SD card under Disk BASIC) **as `CHESS.BIN`**, the name the program reads itself by, and type
@@ -132,6 +137,7 @@ plays without them. MSX1 is not supported.
 |---|---|---|
 | disk | Disk BASIC's AUTOEXEC.BAS | NMS 8245 21 s, FS-A1ST 20 s, FS-A1GT 21 s |
 | cartridge | BASIC's first "Ok" | NMS 8245 15 s, FS-A1ST 13 s, FS-A1GT 16 s |
+| cartridge (r2) on C-BIOS 0.29a | the BIOS's slot scan | NMS 8245 9 s, HX-34 8 s |
 | CHESS.BIN | `BLOAD"CHESS.BIN",R` | NMS 8245 15 s after RETURN, FS-A1ST 14 s |
 
 Measured on the exhibit's machine cores (2026.2 on 12 Dec 2026, 2026.3 on 13 Dec, the same seconds), 50 frames a
@@ -180,7 +186,7 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
 4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.3.dsk` (its file times
    fixed by `SOURCE_DATE_EPOCH`, the release date: 1797120000, 13 December 2026, 00:00 UTC, the script's default),
-   the cartridge `calcsim-chess-msx-2026.3.rom` (`program/tools/mkrom.py`) and
+   the cartridge `calcsim-chess-msx-2026.3-r2.rom` (`program/tools/mkrom.py`) and
    `calcsim-chess-msx-2026.3/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
    bank layout and CHESS.BIN's member offsets are fixed by the assembly as symbols; the two tools place the files
    from them and refuse any length the program would not read;
@@ -188,9 +194,10 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 
 The build has no dates or paths in it, so it is byte-reproducible: it gives the released images, sha256
 `f5c594f1f5fc9f85626c8f5cf4f343ca006e52a02eb33bdfae39ba9749c0f392` (disk),
-`4fd5827c6ebac4baf85459d1ba86a658f9e120a8549b87b3dcee71e4f03db7d1` (cartridge) and
-`a41dd7e66411f1ac3ca1cc927b5e0a55c05b070540cf0539a062242d8309befa` (CHESS.BIN). The images of 2026.1 and 2026.2
-stay in `../images/` beside them; their source is this folder's history at those releases (2026.2: build with
+`5311f38a064fffd12c9ac85cba1ea8a64de1d313a4de830b5a411334afd0d421` (cartridge, revision 2) and
+`a41dd7e66411f1ac3ca1cc927b5e0a55c05b070540cf0539a062242d8309befa` (CHESS.BIN). The images of 2026.1 and 2026.2,
+and 2026.3's first cartridge (`calcsim-chess-msx-2026.3.rom`, `4fd5827c…`, which needs MSX-BASIC), stay in
+`../images/` beside them; their source is this folder's history at those releases (2026.2: build with
 `SOURCE_DATE_EPOCH=1797033600`).
 
 Comments in the source that name an "engine log X-nnn" refer to the engine's dated development log, where each
