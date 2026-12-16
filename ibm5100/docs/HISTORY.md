@@ -18,7 +18,7 @@ The board games that are documented on these machines are checkers (the 1977 int
 German IBM APL games listing, see below) and the "eight queens" style puzzles common in APL teaching. None of them
 is a chess-playing program.
 
-Consequence for the lane: there is nothing to recover as a tape. The new programs (5100 BASIC, APL, and PALM) are
+Consequence: there is nothing to recover as a tape. The new programs (5100 BASIC, APL, and PALM) are
 original work of 2026 and are labelled so.
 
 ## Sources examined, with findings
