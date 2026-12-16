@@ -243,6 +243,7 @@ H01C8   CALL    CROUT           ; ** End of game **
         CALL    WH0
         HALT                    ;[8008] JMP 0 (the Poly-88 monitor): the processor stops; INIT starts anew
         JMP     START
+. H01DA (1979): print the text at H:L (STRG) and a new line.
 H01DA   CALL    STRG
         CALL    CROUT
         RET
@@ -523,6 +524,7 @@ MVTXT   LDA_    H0A50           ; ** move to text **
         LDA_    H0A51
         LH      HI(H0C10)
         LLD
+. HEXSQ: square A as two characters, row and column, into the text at H:L (the move text of MVTXT).
 HEXSQ   LBA
         SRC
         SRC
@@ -530,6 +532,8 @@ HEXSQ   LBA
         SRC
         CALL    HEXD
         LAB
+. HEXD: the low four bits of A as a digit into the text at H:L; H:L moves on. (MicroChess squares use the
+. digits 0-7 only.)
 HEXD    ND      0FH
         AD      '0'
         LMA
@@ -741,6 +745,9 @@ H05B7   LA      LO(H0A0D)
         JFZ     H05B7
         RET
 H05C0   CALL    H05AF
+. H05C3 (REVERSE in the 6502 MicroChess): turn the board for the other side. Every piece's square becomes
+. 77H minus itself, and the two sides' piece lists change places, since MicroChess always generates the
+. moves of the side kept in the first list.
 H05C3   LH      CPG
         LE      LO(H09ED)
         LC      10H
@@ -1252,6 +1259,7 @@ GENRM
         SCALL    GNM
         CALL    RUM
         JMP     SRET
+. RUM (6502 MicroChess): turn the board back (REVERSE) and take the move back (UMOVE).
 RUM     CALL    H05C3
 UMOVE   LH      CPG             ; ** UMOVE **
         LL      LO(H0A59)

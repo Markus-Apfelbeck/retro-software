@@ -17,6 +17,8 @@ CHKME   LH      VPG
         LMA
         LAC
         JMP     ATTKD
+. ATTOPP: is square A attacked by the side not to move? ATBY becomes the opponent of STM, then ATTKD.
+. GCAST asks it for the king's square and the squares the king crosses (FIDE Laws of Chess, 3.8.2).
 ATTOPP  LCA
         LDA_    STM
         XR      8
@@ -321,6 +323,8 @@ GKING   LE      LO(DIRS)
         LC      LO(DIRS)+8
         CALL    STEP
         JMP     GCAST
+. STEP: the one-step pieces, knight and king: each offset of the table from E up to C, added to GFROM.
+. An empty target is a move (not when CAPONL asks for captures only), an enemy piece a capture (ADD0).
 STEP    LDA_    GFROM
         LDA
 ST1     LH      TABPG
@@ -489,6 +493,8 @@ GP1     LL      LO(GFROM)
         RFZ
         LA      20H
         JMP     ADDMV
+. GPCAP: a pawn's diagonal step to square A: an enemy piece there is a capture, on the last rank with the four
+. promotions (GPPRO); the en passant square EPSQ gives the en passant capture (flag 80H); else nothing.
 GPCAP   LBA
         ND      88H
         RFZ
@@ -521,6 +527,7 @@ GPPRO   LA      7
         CALL    ADDMV
         LA      2
         JMP     ADDMV
+. PROMRK: Z if square B is on the last rank of the side to move (rank 8 for White, rank 1 for Black).
 PROMRK  LDA_    STM
         ORA
         LAB
@@ -534,6 +541,7 @@ PRB     ND      0F0H
 . 40H+8*victim-attacker (MVV-LVA), killers 38H/37H, queening +60H, under-promotions 1, other
 . moves 0. [2200] C, D, E kept through cells (the 8080 kept D:E on the stack, C untouched).
 ADD0    XRA
+. ADDMV: the entry with the flag in A (ADD0 above: flag 0, a plain move).
 ADDMV   LH      VPG
         LL      LO(SVC)
         LMC
@@ -1179,6 +1187,9 @@ SCPLUS  LL      LO(SCORE)
         ACD
         LMA
         RET
+. SCSUB: take piece A's piece-square value on its square (PSQV) out of SCORE, which is kept from White's
+. side: subtract for a white piece, add for a black one. MAKE and UNMAKE keep the score this way, so EVAL
+. never walks the board.
 SCSUB   LH      VPG
         LL      LO(SCPC)
         LMA
@@ -1223,6 +1234,7 @@ EVAL    LH      VPG
         LL      0
         DADD_
         RET
+. ADDSX: D:E += A, A a signed byte (sign-extended); EVAL's king-table terms.
 ADDSX   LBA
         ADE
         LEA
@@ -1244,6 +1256,7 @@ NEGDE   LAE
         LDA
         INXD_
         RET
+. NEGHL: H:L = -H:L (two's complement).
 NEGHL   LAL
         XR      0FFH
         LLA
@@ -1302,6 +1315,7 @@ SO3     LAC
         RTC
         XRA
         RET
+. SETEND: ENDG = 80H (the end-game king table) when both sides qualify by SIDEOK, else 08H (middle game).
 SETEND  LC      0
         CALL    SIDEOK
         STA_    MTMP
@@ -1571,6 +1585,7 @@ FCS1    LH      VPG
         CP      LO(ALPHA)+12
         JFZ     FCS1
         RET
+. FLOAD: the frame of PLY-1 back into ALPHA..MVHI (see FSAVE above).
 FLOAD   LDA_    PLY
         SU      1
         CALL    FIDX
@@ -1727,6 +1742,7 @@ SETKIL  CALL    KILPTR
         LL      LO(KIL2)+1
         LMC
         RET
+. KILPTR: H:L = this ply's killer slots, KILLS + 4 * PLY (two moves of two bytes).
 KILPTR  LDA_    PLY
         ADA
         ADA
@@ -1734,6 +1750,10 @@ KILPTR  LDA_    PLY
         LLA
         LH      HI(KILLS)
         RET
+. KILUPD: after a cut-off by a quiet move (no capture, no promotion, not en passant) that move becomes the
+. ply's first killer and the old first the second; a move that is first already stays. The killer
+. heuristic: S. G. Akl and M. M. Newborn, "The principal continuation and the killer heuristic", ACM
+. Annual Conference 1977.
 KILUPD  LDA_    MCAP
         ORA
         RFZ
@@ -2070,10 +2090,14 @@ IDAB1   LHLD_   RBI
         LL      LO(RLAST)
         LMI     1
         RET
+. SETBST: the root move at H:L (three bytes) to RBEST, the move the program will play.
 SETBST  LD      HI(RBEST)
         LE      LO(RBEST)
         LC      3
         JMP     COPYC
+. RSORT: sort the root moves by their order score once, before the first iteration: the root list becomes
+. the current list and the search's own selection (PICK, the best remaining entry to the front; NEXTMV)
+. runs through it to the end.
 RSORT   LH      VPG
         LL      LO(RMLO)
         LAM

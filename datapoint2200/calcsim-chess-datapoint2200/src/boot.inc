@@ -71,6 +71,7 @@ LDGOT   EX      DATA
 LDEND   INPUT
         ND      020
         JTZ     LDEND
+. LDRDY: wait until the deck reports ready (status bit 0).
 LDRDY   INPUT
         ND      1
         JTZ     LDRDY
