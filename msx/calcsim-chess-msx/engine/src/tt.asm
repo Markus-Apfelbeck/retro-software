@@ -463,7 +463,7 @@ TTSTAGE:
         ld      c,a
         ld      a,(TTMT)
         ld      b,a
-        call    FINDMV                  ; (engine log X-038: the shared list search)
+        call    FINDMV                  ; (the shared list search)
         jr      nz,.drop                ; not there: no TT stage
         inc     l
         inc     l
@@ -562,7 +562,7 @@ TTDROP: ld      a,(PLY)
         ret
 
 ;------------------------------------------------------------------------------
-; FINDMV (engine log X-038, size pass): the first 4-byte move entry from HL (below DE)
+; FINDMV (2026.2's size pass): the first 4-byte move entry from HL (below DE)
 ; whose from and to are C and B. Z and HL = the entry; NZ if none (HL = DE).
 ; Clobbers A. (TTSTAGE, PVWALK, BOOK.)
 ;------------------------------------------------------------------------------

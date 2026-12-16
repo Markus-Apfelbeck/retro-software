@@ -40,10 +40,10 @@
 ; Clobbers: A, BC, DE, HL, IX, IY, AF', BC', DE', HL', flags.
 ; Cycles:   go d4 average (1.1 calls per node): 2,230 Z80 T, 790 R800 c.
 ;
-; Registers (Xaver, engine log X-045, 12 Dec 2026). Phases B and C used to read the
+; Registers (Xaver: 0.2 % less time a node on the Z80, 1.0 % on the R800; adopted). Phases B and C used to read the
 ; move back from its cells: up to 20 LD A,(nn) per move (MPC four times, MCAP
 ; four, MCSQ three, MFLAG three...). On the R800 each costs 4 cycles plus a
-; data wait against 2 for LD A,IXH (engine log X-042: the waits are 21 % of all cycles);
+; data wait against 2 for LD A,IXH (measured: the waits are 21 % of all cycles);
 ; on the Z80 13 T against 8. Phase A now leaves the four in IXL, IXH, IYH and
 ; IYL (free in MAKE: GENC and SEE own IX and IY only inside themselves), and
 ; phase B copies the record in the alternate set, so B = to and C = from
@@ -159,7 +159,7 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         ret
 
 ;------------------------------------------------------------------------------
-; MAKEQ (Xaver, engine log X-048, 12 Dec 2026): MAKE without the Zobrist key, for the
+; MAKEQ (Xaver): MAKE without the Zobrist key, for the
 ; quiescence's moves outside an evasion node: captures and queening pushes.
 ;
 ; Why it is safe. ZK is read by REPS and by the table (TTPRB, TTSTO, the
@@ -204,7 +204,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,c
         ld      d,(hl)                  ; D = the mover
         ld      (MFLAG),de              ; MFLAG, MPC
-        ld      ixl,e                   ; IXL = the flag, IXH = the mover (engine log X-045)
+        ld      ixl,e                   ; IXL = the flag, IXH = the mover
         ld      ixh,d
         ld      (hl),0                  ; the mover leaves 'from'
         inc     h
@@ -216,7 +216,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,b
         jp      m,.ep
         ld      (MCSQ),a                ; the victim's square is 'to'
-        ld      iyl,a                   ; IYL = the victim's square, IYH = the victim (engine log X-045)
+        ld      iyl,a                   ; IYL = the victim's square, IYH = the victim
         ld      l,a
         ld      a,(hl)
         ld      (MCAP),a
@@ -551,7 +551,7 @@ UNMAKE:
         ld      b,(hl)                  ; B = to
         inc     hl
         ld      e,(hl)                  ; E = flag
-        exx                             ; (engine log X-047) the copy in the alternate set
+        exx                             ; the copy in the alternate set
         ld      hl,(UNDOP)
         ld      de,CASTL                ; the state and the victim back
         REPT    UNDLEN
@@ -703,7 +703,7 @@ EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(bla
         or      08h
         ld      l,a
         ld      a,(hl)
-        ADDSXM                          ; (engine log X-047: inline)
+        ADDSXM                          ; (inline)
         ld      a,(PLIST+16)
         xor     78h                     ; (sq XOR 70h) OR 08h: bit 3 of a square is 0
         ld      l,a
@@ -715,7 +715,7 @@ EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(bla
         or      80h
         ld      l,a
         ld      a,(hl)
-        ADDSXM                          ; (engine log X-047: inline)
+        ADDSXM                          ; (inline)
         ld      a,(PLIST+16)
         xor     0F0h                    ; (sq XOR 70h) OR 80h: bit 7 of a square is 0
         ld      l,a

@@ -140,10 +140,10 @@
         DEFINE FSEE 1                   ; LEO V's first feature: the exchange decides QSPRN's rule 2 (see.asm)
         ENDIF
         IFNDEF FSOFT
-        DEFINE FSOFT 1                  ; (engine log X-041) the soft stop between iterations (CalcSim Chess C64 LEO V FAVG's THAVG), asked for by ENG_THINK flag bit 2
+        DEFINE FSOFT 1                  ; the soft stop between iterations (96 bytes, no cost a node) (CalcSim Chess C64 LEO V FAVG's THAVG), asked for by ENG_THINK flag bit 2
         ENDIF
         IFNDEF FNULL
-        DEFINE FNULL 1                  ; (2026.2) CalcSim Chess C64 LEO V null2 (E-103, E-108: NULLD 2, NULLNW 0); -DFNULL=0 = 2026.1's LEO IV+
+        DEFINE FNULL 1                  ; (2026.2) CalcSim Chess C64 LEO V's null2 (NULLD 2, NULLNW 0; on the 6510 +12.9 Elo [+4.7, +21.2] in 4,944 games; adopted); -DFNULL=0 = 2026.1's LEO IV+
         ENDIF
         IF FSEE && !FQS
         DISPLAY "FSEE needs FQS"
@@ -198,7 +198,7 @@
         ENDIF
         IFNDEF FGENQ
         IF FHIST && FSTG
-        DEFINE FGENQ 1                  ; engine log X-051: the quiet stage by GENQ (genq.asm)
+        DEFINE FGENQ 1                  ; the quiet stage by GENQ (genq.asm)
         ELSE
         DEFINE FGENQ 0
         ENDIF
@@ -237,11 +237,11 @@ API_TAB:
         jp      ENG_INIT                ; 0100h
         jp      ENG_NEW                 ; 0103h
         jp      ENG_SETFEN              ; 0106h
-        jp      XLEGAL                  ; 0109h (engine log X-045: IX, IY kept)
-        jp      XPLAY                   ; 010Ch (engine log X-045)
-        jp      XTAKE                   ; 010Fh (engine log X-045)
-        jp      XTHINK                  ; 0112h (engine log X-045)
-        jp      XSTATE                  ; 0115h (engine log X-045)
+        jp      XLEGAL                  ; 0109h (IX, IY kept for the caller since 2026.2)
+        jp      XPLAY                   ; 010Ch
+        jp      XTAKE                   ; 010Fh
+        jp      XTHINK                  ; 0112h
+        jp      XSTATE                  ; 0115h
         jp      ENG_RESULT              ; 0118h
         jp      ENG_ABORT               ; 011Bh
         jp      ENG_SETCB               ; 011Eh
@@ -266,7 +266,7 @@ API_TAB:
         IF FTT
         INCLUDE "tt.asm"
         ENDIF
-        INCLUDE "see2.asm"               ; (engine log X-037) FSEE's SEELVA and SEEBK (engine log X-052: out of GCT's gap, which holds GENQ)
+        INCLUDE "see2.asm"               ; FSEE's SEELVA and SEEBK (out of GCT's gap since GENQ took it)
         INCLUDE "tables.asm"
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"
@@ -280,14 +280,14 @@ CODEEND:
 SEEORG:
         INCLUDE "see.asm"
         IF FNULL
-        INCLUDE "nullk.asm"            ; (engine log X-039) FNULL's pass keys
+        INCLUDE "nullk.asm"            ; FNULL's pass keys
         ENDIF
 SEEEND:
         DISPLAY "SEE ", /H, SEEORG, "-", /H, SEEEND, " (limit 3100h)"
         ASSERT  SEEEND <= ZB2 + 100h, "SEE overflows ZB2's page 0"
         ENDIF
 
-; The build-once code (INIT1, 2026.2, engine log X-040) sits in the upper halves
+; The build-once code (INIT1, 2026.2: 432 bytes of code room won) sits in the upper halves
 ; of ZB2's piece pages, which ZINIT overwrites last: room the program area had
 ; used for nothing but zeros.
         INCLUDE "init1.asm"

@@ -192,7 +192,7 @@ BOOK:   ld      a,(BKLD)                ; the file loaded and checked (ENG_DATA)
         inc     e
         ld      a,(de)
         ld      b,a
-        ld      hl,(RMLO)               ; (engine log X-038) in the root list, or not legal
+        ld      hl,(RMLO)               ; in the root list, or not legal
         ld      de,(RMHI)
         call    FINDMV
         jr      nz,.no

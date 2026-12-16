@@ -47,7 +47,7 @@ QRK:    DB 0, 2, 3, 1, 0, 4, 5, 6
         IF FSEE
 ; SEEVAL: SEE's exchange values by piece type (0 -, 1 P, 2 N, 3 K: 40, more than any material swing,
 ; 4 -, 5 B, 6 R, 7 Q), in pawns so the gain list fits signed bytes (in the pad before PSTIX's ALIGN 32).
-; CalcSim Chess C64's values, so the two engines prune the same captures. Since 2026.2 (engine log X-044) only the
+; CalcSim Chess C64's values, so the two engines prune the same captures. Since 2026.2 only the
 ; source of INIT1's copy to SEEVS (vars.asm); SEE reads the copy.
 SEEVAL: DB      0, 1, 3, 40, 0, 3, 5, 9
         ASSERT  (SEEVAL >> 8) == ((SEEVAL + 7) >> 8)
@@ -70,7 +70,7 @@ KPSTH   EQU PSTPG2 >> 8
 GTAB:   DW 0, GPAWN, GKNI, GKING, 0, GBIS, GROOK, GQUEEN
         ASSERT  (GTAB & 0FFh) <= 0F0h
         IF FGENQ
-; (engine log X-052) GENQ's handler per piece type 0-7, in one page (GQPIECE adds 2 x type to its low byte); ROOKD: the
+; GENQ's handler per piece type 0-7, in one page (GQPIECE adds 2 x type to its low byte); ROOKD: the
 ; rook's directions as a 0-terminated list (GQRAYS walks DIRS, DIRS + 4 or ROOKD to the 0)
 GQT:    DW 0, GQPAWN, GQKNI, GQKING, 0, GQBIS, GQROOK, GQQUEEN
         ASSERT  (GQT >> 8) == ((GQT + 15) >> 8)
@@ -79,8 +79,8 @@ ROOKD:  DB 01h, 0FFh, 10h, 0F0h, 0
         IF FHIST
 ; ---- FHIST: the history row of each piece code: bits, page (vars.asm HIST); codes 0, 4, 8, 12 have none
 ; (their entries name code 1's row: HCUR's start value, read only before a full generation, which never comes
-; after INITT in a search). engine log X-034 placed HCT and SQT in GCT's ALIGN gap (genc.asm) for code room; engine log X-040 gave
-; HCT an ALIGN 32; engine log X-052 moved both here (the gap holds GENQ) and checks their pages by ASSERT only, which
+; after INITT in a search). HCT and SQT first sat in GCT's ALIGN gap (genc.asm) for code room, HCT later with an ALIGN 32;
+; GENQ's arrival moved both here (the gap holds GENQ) and checks their pages by ASSERT only, which
 ; saves the pad. ----
 HCT:    DB 08h, HISTP0, 08h, HISTP0, 80h, HISTP0, 88h, HISTP0      ; 0 (none), 1 P, 2 N, 3 K
         DB 08h, HISTP0, 08h, HISTP1, 80h, HISTP1, 88h, HISTP1      ; 4 (none), 5 B, 6 R, 7 Q

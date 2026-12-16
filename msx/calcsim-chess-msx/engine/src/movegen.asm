@@ -480,7 +480,7 @@ ILFULL: ld      a,c
 ; Walks the side's 16 slots and dispatches on the piece type through GTAB.
 ; QSTG = 1 (FSTG) gives the quiet stage, dropping the moves the capture stage
 ; already produced. (Its captures-only mode, CAPONL = 1, is gone since 2026.2,
-; engine log X-051: GENC replaced it in the search on 10 Dec 2026, after which
+; GENC replaced it in the search in 2026.1, after which
 ; no caller set CAPONL before GEN or GENONE; the mode's code was dead, 108
 ; bytes.)
 ;

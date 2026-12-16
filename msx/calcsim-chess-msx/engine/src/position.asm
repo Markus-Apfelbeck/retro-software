@@ -29,7 +29,7 @@
 ; The tables that depend only on the build (the line directions DIRT, the
 ; value tables VT and VT2, the LMR table, the castling masks CRM, CHKQ's attack
 ; table ATK and the Zobrist keys in ZB2) are built once per load by INIT1.
-; Since 2026.2 (engine log X-040) INIT1's code lives in the upper halves of
+; Since 2026.2 INIT1's code lives in the upper halves of
 ; ZB2's piece pages, which ZINIT fills with key bytes as its very last act: the
 ; code that builds the tables is overwritten by the tables. I1DONE, a byte
 ; that is 0 in the program file, makes every later INITT skip it. Every call:
@@ -339,7 +339,7 @@ SNAPLD: ld      hl,SNAP
 
 ;------------------------------------------------------------------------------
 ; KEYREC: ZGK[NPLY] = ZK, the game's key of the position at ply NPLY (read by
-; REPS in the search and by ENG_STATE's threefold test). engine log X-053: the
+; REPS in the search and by ENG_STATE's threefold test). Since 2026.2 the
 ; 16-bit POSKEY of CalcSim Chess Poly-88 and its record GKEYS are gone; their only
 ; reader, ENG_STATE, tells positions apart by these keys now.
 ;------------------------------------------------------------------------------
@@ -551,7 +551,7 @@ H0072:  or      a                       ; (ENG_SETFEN: NC accepted)
 H012C:  scf                             ; (CY refused)
         ret
 
-; FENPC: letter A -> piece code B, Z if it is one. (engine log X-038: the letters as a table searched by CPIR; clobbers
+; FENPC: letter A -> piece code B, Z if it is one. (the letters as a table searched by CPIR; clobbers
 ; C, E, HL, as FENCMD allows: it keeps HL on the stack across the call.)
 FENPC:  ld      e,0                     ; E = the colour
         cp      'a'

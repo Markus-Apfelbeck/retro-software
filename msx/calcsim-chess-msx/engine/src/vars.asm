@@ -39,7 +39,7 @@ BRD     EQU 4000h       ; board: [sq] = piece code or 0 (0x88 left halves only)
 BRDH    EQU 40h
 SLT     EQU 4100h       ; [sq] = piece-list slot of the piece on sq
 SLTH    EQU 41h
-SEEVS   EQU 4108h   ; (engine log X-044) FSEE: SEE's exchange values, SEEVS[type] = SEEVAL[type] (8 bytes, INIT1's copy).
+SEEVS   EQU 4108h   ; FSEE: SEE's exchange values, SEEVS[type] = SEEVAL[type] (8 bytes, INIT1's copy).
                     ;   SLT's right half (L AND 8) holds no slot, so code OR 8 indexes it straight from the
                     ;   board page by INC H: SEE's value look-up becomes OR / LD L,A / INC H / LD A,(HL).
                     ;   SNAPSV/SNAPLD copy the whole page and so keep it.
@@ -61,7 +61,7 @@ POSLEN  EQU 38          ; PLIST .. SCORE+1
 VARS    EQU 4400h
 GFROM   EQU VARS+0      ; generator: from square
 GCODE   EQU VARS+1      ; generator: moving piece
-                        ; VARS+2 free (engine log X-051: CAPONL, GEN's captures-only switch, removed)
+                        ; VARS+2 free (CAPONL, GEN's captures-only switch, removed in 2026.2)
 MVPUT   EQU VARS+3      ; next free move entry (2)
 UNDOP   EQU VARS+5      ; next free undo record (2)
 KIL1    EQU VARS+7      ; killer 1 of this node (from, to)
@@ -197,7 +197,7 @@ BKSEG   EQU 5F62h       ; FBOOK: the book's segment (ESEGL[ETTN + 1], the file a
 BKLD    EQU 5F63h       ; FBOOK: 1 = the book file is loaded and its header checked (ENG_DATA id 3)
 NCAND   EQU 5F64h       ; FBOOK: the offers kept in CAND
 BKNP    EQU 5F65h       ; FBOOK: the game's plies (NPLY, < 40) during the walk
-ASOFT   EQU 5F66h       ; FSOFT (engine log X-041): the soft time limit in UI ticks, ENG_THINK's BC with flag bit 2 (2)
+ASOFT   EQU 5F66h       ; FSOFT: the soft time limit in UI ticks, ENG_THINK's BC with flag bit 2 (2)
 APREV   EQU 5F68h       ; FSOFT: the last finished iteration's best move (from, to; from 0FFh: none yet) (2)
 APSC    EQU 5F6Ah       ; FSOFT: its score, biased (2)
 CAND    EQU 5F70h       ; FBOOK: up to 16 offers (from, to), 32 bytes
@@ -208,7 +208,7 @@ INBUF   EQU 4500h       ; the FEN being parsed, CR-terminated, 128 bytes
 KILLS   EQU 4600h       ; killers, 4 bytes per ply (one page)
 QSEV    EQU 46A0h       ; FQS: the quiescence node's stand pat per ply, 2 bytes (L = 0A0h + 2 x PLY; KILLS' page)
 GAME    EQU 4700h       ; game record: from, to, flag per ply (MAXNP x 3)
-                        ; 4C00h-4F1Fh: GKEYS until 2026.2 (the 16-bit game keys, replaced by ZGK; engine log X-053): free
+                        ; 4C00h-4F1Fh: GKEYS until 2026.2 (the 16-bit game keys, replaced by ZGK): free
 UNDO    EQU 5000h       ; undo records, 16 bytes apart (64)
 MVSTK   EQU 5400h       ; move entries: from, to, flag, order score
 MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)
@@ -234,7 +234,7 @@ ATKH    EQU VTH+8       ; [to - king + 77h]: the piece bits that attack along th
 ; row is 64 bytes at page P, L = sq OR bits (bits 00h, 08h, 80h or 88h: the 0x88 square leaves bits 3 and 7 free),
 ; P and bits per code from HCT (tables.asm). The rows sit where nothing else is: the VT pages of the unused codes
 ; 0 (6000h) and 12 (6C00h), whole; the upper halves of CRM's page (6480h; INITT fills CRM's whole page with 0FFh
-; first, CRM is read at squares only) and of 4F00h (GKEYS ended at 4F1Fh; free since engine log X-053). HCLR clears them (INITT), HHALF halves
+; first, CRM is read at squares only) and of 4F00h (GKEYS ended at 4F1Fh; free since 2026.2). HCLR clears them (INITT), HHALF halves
 ; them (THINK).
 HISTP0  EQU 60h
 HISTP1  EQU 6Ch

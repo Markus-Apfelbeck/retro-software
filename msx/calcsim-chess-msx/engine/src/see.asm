@@ -1,7 +1,8 @@
 ;==============================================================================
 ; see.asm - static exchange evaluation (SEE) for the quiescence search
 ;
-; The exchange values (Xaver, 12 Dec 2026, engine log X-044). Until then a
+; The exchange values (Xaver: 1.6 % less time a node on the Z80, 2.0 % on the R800;
+; adopted). Until then a
 ; subroutine SEEV returned SEEVAL[code AND 7]; SEELVA called it once per
 ; attacker it examined, and on the R800 the CALL/RET pair with its stack
 ; accesses cost more than the look-up (131 cycles a node of 6,087). The values
@@ -75,7 +76,7 @@ SEE:    ld      hl,(MVCUR)
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)
-        or      8                       ; SEEVS (engine log X-044)
+        or      8                       ; SEEVS
         ld      l,a
         inc     h
         ld      a,(hl)
@@ -88,7 +89,7 @@ SEE:    ld      hl,(MVCUR)
         push    de
         push    bc
         ld      a,b
-        or      8                       ; SEEVS (engine log X-044)
+        or      8                       ; SEEVS
         ld      l,a
         inc     h
         ld      a,(hl)

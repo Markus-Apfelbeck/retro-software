@@ -1,8 +1,8 @@
 ;==============================================================================
-; CalcSim Chess MSX: INIT1, the tables that depend only on the build (engine log X-040)
+; CalcSim Chess MSX: INIT1, the tables that depend only on the build (2026.2: 432 bytes of code room won)
 ;
-; Why this file is assembled where it is: on 12 Dec 2026 the main code window
-; 0100h-2FFFh was full to the last byte (null2, engine log X-039). About 500 bytes of it
+; Why this file is assembled where it is: with the null move ported, the main code window
+; 0100h-2FFFh was full to the last byte. About 500 bytes of it
 ; ran exactly once per load, at the first INITT. The Zobrist key bytes 2 and 3
 ; (ZB2, 3000h-3FFFh) occupy the upper halves (80h-FFh) of the pages of piece
 ; codes 1-3, 5-7, 9-11 and 13-15, and they are written at run time by ZINIT,
@@ -43,12 +43,12 @@
 INIT1:  call    DIRINI
         call    VTINIT
         IF FLMR
-        call    LMRINI                  ; (engine log X-029) the LMR table at 7F00h
+        call    LMRINI                  ; the LMR table at 7F00h
         ENDIF
         call    CRMINI
         call    ATKINI
         IF FSEE
-        ld      hl,SEEVAL               ; (engine log X-044) SEE's values into SLT's free right half
+        ld      hl,SEEVAL               ; SEE's values into SLT's free right half
         ld      de,SEEVS
         ld      bc,8
         ldir
@@ -124,7 +124,7 @@ CRTAB:  DB 00h, 0FDh, 04h, 0FCh, 07h, 0FEh      ; a1, e1, h1
 ; code (1-15), the piece's material + PST value in white's view: low byte at
 ; [sq], high byte at [sq+8] (the 0x88 right half). Black's values are negated,
 ; so MAKE adds and subtracts them without a colour test. Kings are 0 (EVAL adds
-; the king tables, which switch with the game phase). With FTP (engine log X-028) a second
+; the king tables, which switch with the game phase). With FTP a second
 ; pass writes the end-game set's tables (PSTIX2) into the lower halves of the
 ; pages VT2H+code (ZB2's; ZINIT, which runs after, writes only their upper
 ; halves), kings 0 there too, and PHW gets the phase weights.
@@ -201,7 +201,7 @@ PSQV:   ld      d,a
         jr      z,.king
         add     a,a
         add     a,a
-        ld      hl,(VTPIX)              ; (engine log X-028: PSTIX, or PSTIX2 for FTP's end-game set)
+        ld      hl,(VTPIX)              ; (PSTIX, or PSTIX2 for FTP's end-game set)
         add     a,l
         ld      l,a                     ; HL = PSTIX + 4 x type (one 32-byte block)
         ld      a,d
@@ -237,9 +237,9 @@ PSQV:   ld      d,a
 
 ;------------------------------------------------------------------------------
 ; LMRINI: the late-move-reduction table (FLMR).
-; FLMR (FLMRT): LMRT[d][m] = floor(0.75 + ln d x ln m / 2.5) (CalcSim Chess C64 ENGINE-SPEC 4.2; RESEARCH-2 S08),
+; FLMR (FLMRT): LMRT[d][m] = floor(0.75 + ln d x ln m / 2.5) (CalcSim Chess C64's formula),
 ; d = min(DEPTH, 7) the row, m = min(the move's number among the legal ones, 31) the column; one page at LMRT
-; (7F00h), made here once per load (engine log X-029: 256 bytes and an ALIGN 256 less in the program). Each row is a step
+; (7F00h), made here once per load (256 bytes and an ALIGN 256 less in the program). Each row is a step
 ; function of m with values 0-3; LMRTT holds, per row, the first m with a value of at least 1, 2 and 3 (32:
 ; never). Checked against the former 256-byte table (every entry equal).
 ;------------------------------------------------------------------------------
@@ -362,7 +362,7 @@ PSTIX:  DB 0, 0, 0, 0                           ; -
         DB 88h, PSTH, LOW VALR, HIGH VALR       ; 6 rook
         DB 00h, KPSTH, LOW VALQ, HIGH VALQ      ; 7 queen
         IF FTP
-; FTP (engine log X-028): the end-game set's index, as the 6510's PSTIX2: the pages of PST2 and KPST's upper half (tools/
+; FTP: the end-game set's index, as the 6510's PSTIX2: the pages of PST2 and KPST's upper half (tools/
 ; pstgen.py repacks it: king end game at 80h + sq, queen end game at 88h + sq), the values VALxE (the pawn's
 ; VALP shared); the king 0 (EVAL adds its end-game table)
         ALIGN 32

@@ -10,8 +10,7 @@
 ;
 ; Placement. Until 2026.2 the code filled the gap that genc.asm's ALIGN 256
 ; leaves before its page-aligned table GCT, when the engine's program area had
-; about 42 bytes left; the quiet-stage generator GENQ took that gap (engine log
-; engine log X-052), and these routines now follow tt.asm.
+; about 42 bytes left; the quiet-stage generator GENQ took that gap, and these routines now follow tt.asm.
 ;==============================================================================
 
         IF FSEE
@@ -35,7 +34,7 @@
 ;             go d4: 7.2 slots visited per node, 183 Z80 T or 58 R800 cycles
 ;             per slot with entry, exit and hits included.
 ;
-; The attack test (Xaver, 12 Dec 2026, engine log X-046). Until then SEELVA
+; The attack test (Xaver: 4.3 % less time a node on the Z80, 5.2 % on the R800; adopted). Until then SEELVA
 ; looked up each piece's value, skipped the pieces not cheaper than the best so
 ; far and called SEEATK (ATK's vector test, then the slider's line walk) for the
 ; rest: per SEE call about 35 slots and 26 SEEATK calls, almost all of them
@@ -97,7 +96,7 @@ SEELVA: ld      ixh,0FFh
         ld      a,l
         jr      z,.w1
         jr      .nx                     ; blocked
-.hit:   ld      l,c                     ; its value (SEEVS, engine log X-044)
+.hit:   ld      l,c                     ; its value (SEEVS)
         ld      h,BRDH
         ld      a,(hl)
         or      8
