@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the Datapoint 2200 MicroChess editions: joins the parts, assembles (dp2200asm, extended
-# dialect), writes the self-booting cassette image (.tap). Byte-reproducible (no dates, no paths).
+# Builds CalcSim Chess Datapoint 2200 and MicroChess for the Datapoint 2200: joins the parts, assembles (dp2200asm,
+# extended dialect), writes the self-booting cassette image (.tap). Byte-reproducible (no dates, no paths).
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build
@@ -18,4 +18,4 @@ for ed in CHESS2200 CHESS2200-2026; do
 done
 # the published images and tapes, byte for byte (the build writes over them, so a difference is also a git diff)
 (cd build && sha256sum -c --quiet SHA256SUMS)
-echo "CHESS2200: the build reproduces the published images and tapes byte for byte"
+echo "CalcSim Chess Datapoint 2200, MicroChess for the Datapoint 2200: the build reproduces the published images and tapes byte for byte"

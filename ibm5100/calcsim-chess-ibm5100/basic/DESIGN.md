@@ -1,4 +1,4 @@
-# CHESS 5100 (BASIC): design notes
+# CalcSim Chess IBM 5100 (BASIC): design notes
 
 A chess program for the IBM 5100 in its own BASIC (IBM 5100 BASIC Reference Manual SA21-9217-3, July 1977), written
 in December 2026. It plays legal chess (castling, en passant, promotion to any piece), searches with alpha-beta, and
@@ -117,8 +117,8 @@ castling rights and the en passant square), and `7`, perft.
   are in `tests/perft-emu-*.log`, with the time on the 5100's clock.
 - **Tactics** at levels 1 and 2 (`tools/bas5100/tactics_host.py`): mates in one, a hanging queen and rook, an attacked
   knight, promotion, recapture.
-- **Host interpreter** (`tools/bas5100/bas5100.py`): a small interpreter of the BASIC subset used here, for the edit-test loop
-  (perft to depth 3 in seconds). It is not a 5100 BASIC, and the emulator run is the authority.
+- **Host interpreter** (`tools/bas5100/bas5100.py`): a small interpreter of the BASIC subset used here, for the
+  edit-test loop (perft to depth 3 in seconds). It is not a 5100 BASIC, and the emulator run is the authority.
 
 ## Measured times (the 5100 model's clock, 32 KiB)
 

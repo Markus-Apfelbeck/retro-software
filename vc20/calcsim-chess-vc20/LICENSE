@@ -4,7 +4,7 @@ MicroChess was written by Peter Jennings (Benlo Park, https://www.benlo.com/). H
 "History of Microchess" (https://www.benlo.com/microchess/index.html) states: "Derivations from the
 original code are now open source and subject to the MIT license and should contain the reference
 Copyright 1976 Peter Jennings benlo.com and the MIT License text." CalcSim Chess VC 20 carries the
-engine of CalcSim Chess C64 (LEO VII), which descends from MicroChess through CHESS8080-2026; the port
+engine of CalcSim Chess C64 (LEO VII), which descends from MicroChess through CalcSim Chess Poly-88; the port
 of 2026 carries the same licence.
 
 MIT License

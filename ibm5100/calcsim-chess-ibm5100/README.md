@@ -1,20 +1,16 @@
 # CalcSim Chess IBM 5100
 
-Formerly: CHESS 5100, CHESS 5100 TEST, CHESS 5100 PALM and CHESS 5100 APL, the names under which the program was
-published on 8 December 2026. The cartridge's file names, the programs' own screens and the file names below keep
-them, since the published bytes do not change.
-
 A chess program for the IBM 5100, written in December 2026 in the three languages a stock 5100 offers, and
 published as one release, version **2026.1**, on one cartridge (`../images/CHESS5100.tape`). No chess program for
 the 5100 is known from its time (`../docs/HISTORY.md`); this one is new, and nothing in it is derived from
 third-party code.
 
-| Edition | Formerly | Language | Needs | On the cartridge | Folder |
-|---|---|---|---|---|---|
-| BASIC: legal chess, alpha-beta, three levels | CHESS 5100 | IBM 5100 BASIC | 32 KiB | file 1 | [`basic/`](basic/README.md) |
-| BASIC test build: the same engine plus position set-up and perft | CHESS 5100 TEST | IBM 5100 BASIC | 64 KiB | file 2 | [`basic/`](basic/README.md) |
-| PALM: the BASIC edition's engine in machine code, started through IBM's DCP1 | CHESS 5100 PALM | PALM machine code | 16 KiB | file 3 | [`palm/`](palm/README.md) |
-| APL: a small chess as array programming, the slowest edition | CHESS 5100 APL | IBM 5100 APL | 32 KiB | file 4 | [`apl/`](apl/README.md) |
+| Edition | Language | Needs | On the cartridge | Folder |
+|---|---|---|---|---|
+| BASIC: legal chess, alpha-beta, three levels | IBM 5100 BASIC | 32 KiB | file 1 | [`basic/`](basic/README.md) |
+| BASIC test build: the same engine plus position set-up and perft | IBM 5100 BASIC | 64 KiB | file 2 | [`basic/`](basic/README.md) |
+| PALM: the BASIC edition's engine in machine code, started through IBM's DCP1 | PALM machine code | 16 KiB | file 3 | [`palm/`](palm/README.md) |
+| APL: a small chess as array programming, the slowest edition | IBM 5100 APL | 32 KiB | file 4 | [`apl/`](apl/README.md) |
 
 | Version | Published | Image | Tag |
 |---|---|---|---|

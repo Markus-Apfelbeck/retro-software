@@ -1,23 +1,20 @@
 # CalcSim Chess IBM 5100 2026.1, PALM edition
 
-Formerly: CHESS 5100 PALM. The program's own screen and its file on the cartridge keep that name.
-The release and its three editions: `../README.md`.
-
 The same chess engine as `../basic`, written in the IBM 5100's own machine code, PALM. It is loaded and started
 on a stock 5100 with 16 KiB through IBM's service program DCP1, which the executable ROS of every 5100 carries
 (`../../docs/PALM-FEASIBILITY.md`). It searches about two thousand times faster than the BASIC program: depth 4 from the
 start position in 34 seconds on the 5100's clock.
 
-![CHESS 5100 PALM after 1.d4 Nc6](chess5100p-game.png)
+![CalcSim Chess IBM 5100 PALM after 1.d4 Nc6](chess5100p-game.png)
 
 ## Run it
 
-**In the exhibit** (the IBM 5100 in the project's museum): open the Library entry *CHESS 5100* and choose the
-ready-to-run start *CHESS 5100 PALM* (`ibm5100.bundle.chess5100-palm`). It puts the cartridge in the tape unit,
-restarts the 5100, keys IBM's DCP1 steps below and is ready when `YOUR MOVE=` shows. To do it by hand in the exhibit,
-insert `../../images/CHESS5100.tape` into the built-in tape unit and follow the steps for a real 5100. On a PC keyboard,
-Ctrl is CMD, Pause or F12 is HOLD, Enter is EXECUTE, and the number pad gives the numeric keys (Ctrl with the number
-pad's `-`, `*` and `8` for CMD with the numeric `-`, `x` and `8`).
+**In the exhibit** (the IBM 5100 in the project's museum): open the Library entry *CalcSim Chess IBM 5100* and
+choose the ready-to-run start *CalcSim Chess IBM 5100 PALM* (`ibm5100.bundle.chess5100-palm`). It puts the cartridge
+in the tape unit, restarts the 5100, keys IBM's DCP1 steps below and is ready when `YOUR MOVE=` shows. To do it by
+hand in the exhibit, insert `../../images/CHESS5100.tape` into the built-in tape unit and follow the steps for a
+real 5100. On a PC keyboard, Ctrl is CMD, Pause or F12 is HOLD, Enter is EXECUTE, and the number pad gives the
+numeric keys (Ctrl with the number pad's `-`, `*` and `8` for CMD with the numeric `-`, `x` and `8`).
 
 **On a real IBM 5100** with at least 16 KiB, with the cartridge in the tape unit:
 

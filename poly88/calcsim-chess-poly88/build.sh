@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds CHESS51, MicroChess for the Poly-88 (CHESS8080) and CalcSim Chess Poly-88 (CHESS8080-2026) and their
+# Builds CHESS51, MicroChess for the Poly-88 and CalcSim Chess Poly-88 and their
 # tapes from this repository alone, and checks every product byte for byte:
 #   original/CHESS51.ASM --tools/mkrestored.py--> chess8080/CHESS8080.ASM --asm88 at 7000H--> chess8080/CHESS8080.BIN
 #   chess8080-2026/src/*.asm + tools/mkpst.py --> chess8080-2026/CHESS8080-2026.ASM --asm88 at 2000H--> CHESS8080-2026.BIN
@@ -18,13 +18,13 @@ WAV="node $ROOT/shared/poly88-tape/cas2wav.ts"
 TMP=$(mktemp -d)
 trap 'rm -r "$TMP"' EXIT
 
-# MicroChess for the Poly-88 (CHESS8080), the restored edition: the transcription with its gaps filled
+# MicroChess for the Poly-88, the restored edition: the transcription with its gaps filled
 $PY "$HERE/tools/mkrestored.py" "$HERE/original/CHESS51.ASM" "$TMP/CHESS8080.ASM" > /dev/null
 cmp "$TMP/CHESS8080.ASM" "$HERE/chess8080/CHESS8080.ASM"
 $ASM "$TMP/CHESS8080.ASM" 7000 "$TMP/CHESS8080.BIN" > /dev/null
 cmp "$TMP/CHESS8080.BIN" "$HERE/chess8080/CHESS8080.BIN"
 
-# CalcSim Chess Poly-88 (CHESS8080-2026), the enhanced edition: three parts and the piece-square tables
+# CalcSim Chess Poly-88, the enhanced edition: three parts and the piece-square tables
 $PY "$HERE/tools/mkpst.py" > "$TMP/pst.inc"
 $PY - "$HERE/chess8080-2026/src" "$TMP/pst.inc" "$TMP/CHESS8080-2026.ASM" <<'PY'
 import sys

@@ -6,15 +6,16 @@ BASIC, APL and service program DCP1; the storage they need is given per program.
 
 ## Programs
 
-Four programs, three languages, one cartridge. Each folder's README has a **Run it** section (in the exhibit and on
+One chess program, CalcSim Chess IBM 5100 2026.1 ([`calcsim-chess-ibm5100/`](calcsim-chess-ibm5100/README.md)), in three
+languages and four builds on one cartridge. Each folder's README has a **Run it** section (in the exhibit and on
 a real 5100) and a **Build it** section (the tools, the command, each output's SHA-256).
 
 | Program | Language | Needs | On the cartridge | Run it | Build it |
 |---|---|---|---|---|---|
-| CHESS 5100: legal chess, alpha-beta, three levels | BASIC | 32 KiB | file 1 | [basic](calcsim-chess-ibm5100/basic/README.md#run-it) | [basic](calcsim-chess-ibm5100/basic/README.md#build-it) |
-| CHESS 5100 TEST: the same engine plus position set-up and perft | BASIC | 64 KiB | file 2 | [basic](calcsim-chess-ibm5100/basic/README.md#run-it) | [basic](calcsim-chess-ibm5100/basic/README.md#build-it) |
-| CHESS 5100 PALM: the engine in PALM machine code, started through IBM's DCP1 | PALM | 16 KiB | file 3 | [palm](calcsim-chess-ibm5100/palm/README.md#run-it) | [palm](calcsim-chess-ibm5100/palm/README.md#build-it) |
-| CHESS 5100 APL: a small chess as array programming, the slowest version | APL | 32 KiB | file 4 | [apl](calcsim-chess-ibm5100/apl/README.md#run-it) | [apl](calcsim-chess-ibm5100/apl/README.md#build-it) |
+| CalcSim Chess IBM 5100 BASIC: legal chess, alpha-beta, three levels | BASIC | 32 KiB | file 1 | [basic](calcsim-chess-ibm5100/basic/README.md#run-it) | [basic](calcsim-chess-ibm5100/basic/README.md#build-it) |
+| CalcSim Chess IBM 5100 BASIC, test build: the same engine plus position set-up and perft | BASIC | 64 KiB | file 2 | [basic](calcsim-chess-ibm5100/basic/README.md#run-it) | [basic](calcsim-chess-ibm5100/basic/README.md#build-it) |
+| CalcSim Chess IBM 5100 PALM: the engine in PALM machine code, started through IBM's DCP1 | PALM | 16 KiB | file 3 | [palm](calcsim-chess-ibm5100/palm/README.md#run-it) | [palm](calcsim-chess-ibm5100/palm/README.md#build-it) |
+| CalcSim Chess IBM 5100 APL: a small chess as array programming, the slowest edition | APL | 32 KiB | file 4 | [apl](calcsim-chess-ibm5100/apl/README.md#run-it) | [apl](calcsim-chess-ibm5100/apl/README.md#build-it) |
 
 ## The cartridge
 
@@ -36,8 +37,8 @@ end-of-marked-tape header. `images/SHA256SUMS` holds the SHA-256 of the image an
 
 `sh build.sh` rebuilds every program and the cartridge from this repository and checks them byte for byte: files 1
 to 3 are generated from the sources; file 4, an APL workspace that only APL can write, is copied record for record
-from the records the 5100 wrote (`calcsim-chess-ibm5100/apl/build/CHESSAPL.rec`, checked record by record). The cartridge the 5100
-emulator wrote and the one built here have the same 121 records, with the same CRCs.
+from the records the 5100 wrote (`calcsim-chess-ibm5100/apl/build/CHESSAPL.rec`, checked record by record). The
+cartridge the 5100 emulator wrote and the one built here have the same 121 records, with the same CRCs.
 
 ## Documents
 
@@ -48,12 +49,12 @@ emulator wrote and the one built here have the same 121 records, with the same C
 
 ## The match against the Poly-88
 
-CHESS 5100 PALM (16 KiB, depth 4) played ten games against CHESS8080-2026 on a 16K Poly-88 (mode N, 45 seconds a
-move; `../poly88/calcsim-chess-poly88/`), both machines emulated, each move typed from one machine into the other: two games from
-the start position and four openings with both colours (Ruy Lopez, Sicilian open, Queen's Gambit Declined, King's
-Indian). The Poly-88 won 6-4: three wins, one loss, six draws, every draw by threefold repetition and every decisive
-game by checkmate. Two further games with CHESS 5100 PALM at depth 5, from the start position, were both drawn by
-repetition after about ten hours of the 5100's thinking each.
+CalcSim Chess IBM 5100 PALM (16 KiB, depth 4) played ten games against CalcSim Chess Poly-88 on a 16K Poly-88 (mode
+N, 45 seconds a move; `../poly88/calcsim-chess-poly88/`), both machines emulated, each move typed from one machine
+into the other: two games from the start position and four openings with both colours (Ruy Lopez, Sicilian open,
+Queen's Gambit Declined, King's Indian). The Poly-88 won 6-4: three wins, one loss, six draws, every draw by
+threefold repetition and every decisive game by checkmate. Two further games with CalcSim Chess IBM 5100 PALM at
+depth 5, from the start position, were both drawn by repetition after about ten hours of the 5100's thinking each.
 
 - `docs/media/chess5100-match.pgn`: all twelve games, rounds 11 and 12 at depth 5. Each move carries its think time
   as a comment, measured on the moving machine's own clock from RETURN or EXECUTE to the reply on its screen. Rounds

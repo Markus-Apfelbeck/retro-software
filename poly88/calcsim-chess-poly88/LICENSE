@@ -4,7 +4,7 @@ MicroChess was written by Peter Jennings (Benlo Park, https://www.benlo.com/). H
 "History of Microchess" (https://www.benlo.com/microchess/index.html) states: "Derivations from the
 original code are now open source and subject to the MIT license and should contain the reference
 Copyright 1976 Peter Jennings benlo.com and the MIT License text." CHESS51 (the 8080 port as found on
-the cassette), CHESS8080 and CHESS8080-2026 are derivations; the additions of 2026 carry the same licence.
+the cassette), MicroChess for the Poly-88 and CalcSim Chess Poly-88 are derivations; the additions of 2026 carry the same licence.
 
 MIT License
 

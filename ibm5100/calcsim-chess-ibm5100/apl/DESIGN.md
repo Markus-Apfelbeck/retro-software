@@ -1,10 +1,10 @@
-# CHESS 5100 APL: design notes
+# CalcSim Chess IBM 5100 APL: design notes
 
 A small chess program for the IBM 5100 in its own APL (IBM 5100 APL Reference Manual SA21-9213, May 1976), written
-in December 2026 as the third version of CHESS 5100 beside the BASIC and the PALM machine-code versions. Its purpose
-is to show array programming on the 5100: the program has no loop over squares or pieces. Every step works on whole
-arrays: all knights at once, all sliding pieces one step at a time in lockstep, every legal move scored in one
-expression.
+in December 2026 as the third edition of CalcSim Chess IBM 5100 beside the BASIC and the PALM machine-code editions.
+Its purpose is to show array programming on the 5100: the program has no loop over squares or pieces. Every step
+works on whole arrays: all knights at once, all sliding pieces one step at a time in lockstep, every legal move
+scored in one expression.
 
 It is the slowest of the three versions and searches the least: one ply, or two plies in which the opponent's
 replies are captures judged by static exchange. It plays legal chess (castling, en passant, promotion to any piece)

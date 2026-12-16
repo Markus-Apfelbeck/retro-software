@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the PALM chess from this repository alone and checks the image byte for byte:
+# Builds CalcSim Chess IBM 5100 PALM from this repository alone and checks the image byte for byte:
 #   src/CHESS.PASM + the tables of src/mkpst.py -> tools/palmpp (macros) -> tools/palmasm -> the image
 #   X'1000'-X'31FF' (8,704 bytes: the program, its tables, zeros), as C CMD 8 loads it.
 #   sh ibm5100/calcsim-chess-ibm5100/palm/build.sh            (from the repository root or from this folder)
@@ -27,4 +27,4 @@ PY
 cmp "$TMP/CHESS.ASM" "$HERE/build/CHESS.ASM"
 cmp "$TMP/CHESS.LST" "$HERE/build/CHESS.LST"
 cmp "$TMP/CHESS5100P.IMG" "$HERE/build/CHESS5100P.IMG"
-echo "CHESS 5100 PALM: the build reproduces the published image byte for byte"
+echo "CalcSim Chess IBM 5100 PALM: the build reproduces the published image byte for byte"

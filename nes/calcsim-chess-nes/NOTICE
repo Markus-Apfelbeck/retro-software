@@ -6,9 +6,9 @@ CalcSim Chess NES 2026.1: notice on its parts and their terms
    documents are the project's own work, MIT (LICENSE), derived from
    MicroChess, Copyright 1976 Peter Jennings, benlo.com. Peter Jennings
    has given the project his consent to use MicroChess and its
-   derivations. The engine is CHESS64's, the engine of CalcSim Chess C64
+   derivations. The engine is that of CalcSim Chess C64
    (c64/calcsim-chess-c64 in this repository), which descends from
-   MicroChess through CHESS8080-2026 (poly88/calcsim-chess-poly88/chess8080-2026).
+   MicroChess through CalcSim Chess Poly-88 (poly88/calcsim-chess-poly88/chess8080-2026).
 
 2. The opening books
 
@@ -29,7 +29,7 @@ CalcSim Chess NES 2026.1: notice on its parts and their terms
 
 4. The figurines and the font
 
-   The figurines (src/gfx/glyph24b.a) are CHESS64's, drawn for that
+   The figurines (src/gfx/glyph24b.a) are CalcSim Chess C64's, drawn for that
    program from geometric shapes in the style of the diagrams of the FIDE
    Laws of Chess; nothing was copied. The 5x7 font (tools/chess/font5x7.py)
    was drawn for this program.

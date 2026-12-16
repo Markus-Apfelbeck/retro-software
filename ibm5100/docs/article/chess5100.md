@@ -16,8 +16,8 @@ checkers. Then he adds: "I'd like to put in chess also." There was no chess prog
 machine-independent BASIC programs contains a chess game that a modern game database lists under the 5100. It is
 written in a BASIC dialect the 5100 does not accept (`MID$`, double-quoted strings), and the book names no machine.
 
-CHESS 5100 is therefore not a reconstruction. It is a new program for an old machine. It is held to what the machine
-can do, and the machine's limits are measured rather than assumed.
+CalcSim Chess IBM 5100 is therefore not a reconstruction. It is a new program for an old machine. It is held to what
+the machine can do, and the machine's limits are measured rather than assumed.
 
 ## Measuring the machine
 
@@ -167,11 +167,11 @@ loaded and started with the service program every 5100 carries.
 
 ## The engine in PALM
 
-CHESS 5100 PALM is file 3 of the same cartridge, a storage dump in the format DCP1's CMD 9 writes. CMD 8 loads it
-at X'1000' on a 16 KiB machine, and Branch starts it. The project's PALM assembler uses IBM's mnemonics; it is the
-exact inverse of the project's disassembler, tested on all 65,536 instruction words. A small macro step adds `CALL`,
-`PUSH`, `POP` and conditional branches. They are needed because a taken PALM jump skips just one word, so every
-branch is a test followed by a one-word jump.
+CalcSim Chess IBM 5100 PALM is file 3 of the same cartridge, a storage dump in the format DCP1's CMD 9 writes. CMD 8
+loads it at X'1000' on a 16 KiB machine, and Branch starts it. The project's PALM assembler uses IBM's mnemonics; it
+is the exact inverse of the project's disassembler, tested on all 65,536 instruction words. A small macro step adds
+`CALL`, `PUSH`, `POP` and conditional branches. They are needed because a taken PALM jump skips just one word, so
+every branch is a test followed by a one-word jump.
 
 PALM's arithmetic works on bytes. The board therefore sits in one 256-byte page, and a square pointer carries the
 page in its high byte. After a step in a negative direction, written as 256 - d, one instruction puts the page back.
@@ -194,9 +194,9 @@ BASIC program needs 7.9 hours for perft at depth 3.
 
 ## The engine in APL
 
-CHESS 5100 APL is file 4 of the cartridge: a workspace that `)LOAD 4 CHESSAPL` brings in on a 32 KiB 5100 with the
-switch at APL, and that starts itself. It was written as a showcase of array programming, and it is deliberately small
-and shallow.
+CalcSim Chess IBM 5100 APL is file 4 of the cartridge: a workspace that `)LOAD 4 CHESSAPL` brings in on a 32 KiB
+5100 with the switch at APL, and that starts itself. It was written as a showcase of array programming, and it is
+deliberately small and shallow.
 
 APL on the 5100 is an interpreter in IBM's ROS, as BASIC is. Measured on the emulator, a primitive costs about 3.5 to
 4 ms an element, and a function line about 0.1 s. Finding the knights by comparing the 120-cell board with 2 and
@@ -236,7 +236,7 @@ Perft at depths 1 and 2 matches the published counts from the start position and
 positions 3 and 4), 8 of 8: 400 from the start in 15.9 minutes, 2,039 for kiwipete in 46.8 minutes. At both levels
 it takes a hanging queen and rook, saves an attacked queen, leaves a defended pawn alone, promotes and recaptures.
 
-![CHESS 5100 APL after 1.e4 e5 2.Nf3 Nc6; Black's pieces are underscored letters](chess5100a-game.png)
+![CalcSim Chess IBM 5100 APL after 1.e4 e5 2.Nf3 Nc6; Black's pieces are underscored letters](chess5100a-game.png)
 
 ## Three versions compared
 

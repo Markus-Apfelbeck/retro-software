@@ -1,4 +1,4 @@
-# CHESS 5100 PALM: design notes
+# CalcSim Chess IBM 5100 PALM: design notes
 
 ## The machine and the way in
 

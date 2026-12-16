@@ -1,18 +1,14 @@
 # CalcSim Chess Datapoint 2200, and MicroChess for the Datapoint 2200
 
-Formerly: CHESS2200-2026 (now CalcSim Chess Datapoint 2200) and CHESS2200 (now MicroChess for the Datapoint 2200).
-Both were published under those names on 9 December 2026. The tapes, the file names in `build/` and the programs'
-own screens keep them, since the published bytes do not change.
-
 Two chess programs for the Datapoint 2200 Version II with 16 KiB, each on its own self-loading cassette, both
 derivations of MicroChess (Copyright 1976 Peter Jennings benlo.com, MIT License):
 
-- **CalcSim Chess Datapoint 2200 2026.1** (formerly CHESS2200-2026), current revision 2: translated from CalcSim
+- **CalcSim Chess Datapoint 2200 2026.1**, current revision 2: translated from CalcSim
   Chess Poly-88 2026.1 (`../../poly88/calcsim-chess-poly88/chess8080-2026`). It has full rules (castling, en
   passant, promotion, draws), alpha-beta with iterative deepening, quiescence, killer moves, futility pruning, an
   opening book and a time control. It searches the same trees as the 8080 program within the limits in
   `PORTING.md`. The speed passes in `OPTIMIZATION.md` changed no move.
-- **MicroChess for the Datapoint 2200 2026.1** (formerly CHESS2200): the 1976 algorithm, translated instruction by
+- **MicroChess for the Datapoint 2200 2026.1**: the 1976 algorithm, translated instruction by
   instruction from MicroChess for the Poly-88 (`../../poly88/calcsim-chess-poly88/chess8080`). It plays the same
   moves as the 8080 program, with the same weaknesses of the 1977 algorithm: no castling outside its book, no en
   passant, no promotion, and no check of the player's moves.
@@ -20,7 +16,7 @@ derivations of MicroChess (Copyright 1976 Peter Jennings benlo.com, MIT License)
 | Program | Version | Published | Image and tape | Tag |
 |---|---|---|---|---|
 | CalcSim Chess Datapoint 2200 | 2026.1 revision 2 | 13 Dec 2026 | `build/CHESS2200-2026.bin`, `.tap` | `datapoint2200-calcsim-chess-2026.1-r2` |
-| CalcSim Chess Datapoint 2200 | 2026.1 | 9 Dec 2026 | `history/r1/CHESS2200-2026.bin`, `.tap` | `datapoint2200-calcsim-chess-2026.1` (also `chess2200-2026-final`) |
+| CalcSim Chess Datapoint 2200 | 2026.1 | 9 Dec 2026 | `history/r1/CHESS2200-2026.bin`, `.tap` | `datapoint2200-calcsim-chess-2026.1` |
 | MicroChess for the Datapoint 2200 | 2026.1 | 9 Dec 2026 | `build/CHESS2200.bin`, `.tap` | `datapoint2200-microchess-2026.1` |
 
 `PORTING.md` describes how a program for an 8080 with a memory stack became one for a processor with only an
@@ -87,14 +83,14 @@ beside it on an 8080 model as the reference:
 
 ## Revisions
 
-- **CalcSim Chess Datapoint 2200 2026.1 revision 2 (formerly CHESS2200-2026 r2).** The 1 ms clock handler could be
+- **CalcSim Chess Datapoint 2200 2026.1 revision 2.** The 1 ms clock handler could be
   entered again while it was running, which corrupted the main program's registers; it can no longer be
   (`PORTING.md`, "The clock handler must not run twice at once"). No search or evaluation changed. MicroChess for
   the Datapoint 2200 has no clock handler; its tape is unchanged.
-- **2026.1 (formerly r1).** The first release of both programs. CalcSim Chess's first image and tape are kept in
+- **2026.1.** The first release of both programs. CalcSim Chess's first image and tape are kept in
   `history/r1/` (pinned in `history/r1/SHA256SUMS`, with the symbols and the map), since the museum's Library pinned
-  that tape until revision 2. Its source is this folder as imported (pull request #10, tags
-  `datapoint2200-calcsim-chess-2026.1` and `chess2200-2026-final`); `build.sh` builds revision 2 only.
+  that tape until revision 2. Its source is this folder as imported (pull request #10, tag
+  `datapoint2200-calcsim-chess-2026.1`); `build.sh` builds revision 2 only.
 
 ## Licence
 

@@ -6,14 +6,14 @@ CalcSim Chess VC 20 2026.1: notice on its parts and their terms
    the documents are the project's own work, MIT (LICENSE), derived from
    MicroChess, Copyright 1976 Peter Jennings, benlo.com. Peter Jennings has
    given the project his consent to use MicroChess and its derivations. The
-   engine is CHESS64's, the engine of CalcSim Chess C64 (c64/calcsim-chess-c64
+   engine is that of CalcSim Chess C64 (c64/calcsim-chess-c64
    in this repository), which descends from MicroChess through
-   CHESS8080-2026 (poly88/calcsim-chess-poly88/chess8080-2026).
+   CalcSim Chess Poly-88 (poly88/calcsim-chess-poly88/chess8080-2026).
 
 2. The opening table
 
    The table BOOKT in src/b0/tables.a holds the 20 opening lines of
-   CHESS8080-2026 (main lines for both colours), which CHESS64 took over
+   CalcSim Chess Poly-88 (main lines for both colours), which CalcSim Chess C64 took over
    with its tables; the project's own work, MIT. The larger opening books
    of CalcSim Chess C64, chosen from lichess-org/chess-openings, are not
    part of this program.

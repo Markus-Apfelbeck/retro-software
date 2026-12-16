@@ -1,8 +1,5 @@
 # CalcSim Chess IBM 5100 2026.1, APL edition
 
-Formerly: CHESS 5100 APL. The program's own screen and its file on the cartridge keep that name.
-The release and its three editions: `../README.md`.
-
 The third edition of CalcSim Chess IBM 5100: a small chess program in the IBM 5100's own APL, written in December
 2026 as a showcase of array programming on the 5100. It has no loop over squares or pieces. All knights move at
 once, all sliding pieces step together, and every legal move is scored in one expression. It plays legal chess
@@ -13,16 +10,16 @@ replies are captures judged by static exchange. A move takes about 1.5 to 2 minu
 at level 2 on the 5100's clock. The BASIC edition searches deeper, and the PALM edition searches about two thousand
 times faster than the BASIC one.
 
-![CHESS 5100 APL after 1.e4 e5 2.Nf3 Nc6 (Black's pieces underscored)](chess5100a-game.png)
+![CalcSim Chess IBM 5100 APL after 1.e4 e5 2.Nf3 Nc6 (Black's pieces underscored)](chess5100a-game.png)
 
 ## Run it
 
-**In the exhibit** (the IBM 5100 in the project's museum): open the Library entry *CHESS 5100* and choose the
-ready-to-run start *CHESS 5100 APL* (`ibm5100.bundle.chess5100-apl`). It puts the cartridge in the tape unit, sets
-the BASIC/APL switch to APL, restarts the 5100 and types `)LOAD 4 CHESSAPL`; the start is ready when the board
-shows. To do it by hand in the exhibit, insert `../../images/CHESS5100.tape` into the built-in tape unit and follow the
-steps for a real 5100. On a PC keyboard, Ctrl is CMD and Enter is EXECUTE; the APL characters are on the on-screen
-keyboard.
+**In the exhibit** (the IBM 5100 in the project's museum): open the Library entry *CalcSim Chess IBM 5100* and
+choose the ready-to-run start *CalcSim Chess IBM 5100 APL* (`ibm5100.bundle.chess5100-apl`). It puts the cartridge
+in the tape unit, sets the BASIC/APL switch to APL, restarts the 5100 and types `)LOAD 4 CHESSAPL`; the start is
+ready when the board shows. To do it by hand in the exhibit, insert `../../images/CHESS5100.tape` into the built-in
+tape unit and follow the steps for a real 5100. On a PC keyboard, Ctrl is CMD and Enter is EXECUTE; the APL
+characters are on the on-screen keyboard.
 
 **On a real IBM 5100** with APL and at least 32 KiB:
 

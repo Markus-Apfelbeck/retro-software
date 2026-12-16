@@ -1,8 +1,5 @@
 # CalcSim Chess IBM 5100 2026.1, BASIC edition
 
-Formerly: CHESS 5100 (the play build) and CHESS 5100 TEST (the test build). The program's own screen and its file on
-the cartridge keep that name. The release and its three editions: `../README.md`.
-
 Chess for the IBM 5100 in IBM 5100 BASIC, written in December 2026. It plays legal chess (castling, en passant,
 promotion to any piece), searches with alpha-beta at three levels, and runs on a stock 5100 with 32 KiB. No chess
 program for the 5100 is known from its time (`../../docs/HISTORY.md`); this one is new.
@@ -11,12 +8,13 @@ program for the 5100 is known from its time (`../../docs/HISTORY.md`); this one 
 
 ## Run it
 
-**In the exhibit** (the IBM 5100 in the project's museum): open the Library entry *CHESS 5100* and press Run, or
-choose its ready-to-run start *CHESS 5100* (`ibm5100.bundle.chess5100-chess`; the test build:
-*CHESS 5100 TEST*, `ibm5100.bundle.chess5100-test`, on a 64 KiB 5100). The start puts the cartridge in the tape
-unit, sets the switch to BASIC, restarts the 5100, types `LOAD 1` (or `LOAD 2`) and `RUN`, and is ready when the
-board shows with the move prompt. To do it by hand in the exhibit, insert `../../images/CHESS5100.tape` into the
-built-in tape unit and follow the steps for a real 5100 (on a PC keyboard Enter is EXECUTE).
+**In the exhibit** (the IBM 5100 in the project's museum): open the Library entry *CalcSim Chess IBM 5100* and press
+Run, or choose its ready-to-run start *CalcSim Chess IBM 5100 BASIC* (`ibm5100.bundle.chess5100-chess`; the test
+build: *CalcSim Chess IBM 5100 BASIC, test build*, `ibm5100.bundle.chess5100-test`, on a 64 KiB 5100). The start
+puts the cartridge in the tape unit, sets the switch to BASIC, restarts the 5100, types `LOAD 1` (or `LOAD 2`) and
+`RUN`, and is ready when the board shows with the move prompt. To do it by hand in the exhibit, insert
+`../../images/CHESS5100.tape` into the built-in tape unit and follow the steps for a real 5100 (on a PC keyboard
+Enter is EXECUTE).
 
 **On a real IBM 5100** with BASIC and at least 32 KiB (64 KiB for the test build):
 
@@ -42,9 +40,9 @@ chooses the promotion piece: 2 knight, 3 bishop, 4 rook, 5 queen (the default). 
 Black pieces are marked with `*`. The 5100 announces `CHECK.`, `CHECKMATE.`, or, when it has no move,
 `CHECKMATE. YOU WIN.` or `STALEMATE. DRAW.`
 
-**CHESS 5100 TEST** (file 2, 64 KiB) is the same program with two more commands: `6` sets up a position (eight
-ranks of two characters a square, `'WR'`, `'BK'`, `'--'`, each in quotes, then side `1`/`-1`, the four castling
-rights `1`/`0` and the en passant square as file-rank digits or `0`) and `7` counts perft.
+**CalcSim Chess IBM 5100 BASIC, test build** (file 2, 64 KiB) is the same program with two more commands: `6` sets
+up a position (eight ranks of two characters a square, `'WR'`, `'BK'`, `'--'`, each in quotes, then side `1`/`-1`,
+the four castling rights `1`/`0` and the en passant square as file-rank digits or `0`) and `7` counts perft.
 
 ## How it works
 

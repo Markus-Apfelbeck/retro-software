@@ -1,10 +1,5 @@
 # CalcSim Chess Poly-88, MicroChess for the Poly-88, and CHESS51
 
-Formerly: CHESS8080-2026 (now CalcSim Chess Poly-88) and CHESS8080 (now MicroChess for the Poly-88). Both were
-published under those names on 8 December 2026. The tapes, the file and folder names below and the programs' own
-screens keep them, since the published bytes do not change. CHESS51, the recovered transcription, is not the
-project's work and keeps its name.
-
 **CHESS51** (`;** CHESS **  VER 0.51  02/24/79`) is an unfinished 8080 transcription of Peter Jennings'
 MicroChess, recovered in 2026 from a contributed Poly-88 cassette (tape 999, side A, 31 records, all with both
 checksums holding). Its title reads "MicroChess (C) 1977. Written by: P. Jennings & T. O'Brien." It has the
@@ -13,8 +8,8 @@ it answers "O-O" and moves nothing. The work of 2026 completed it twice:
 
 | Program | Version | What it is | Runs at | Folder | Tape (`../images/`) | Tag |
 |---|---|---|---|---|---|---|
-| **CalcSim Chess Poly-88** (formerly CHESS8080-2026) | 2026.1, 8 Dec 2026 | the enhanced edition: the same face, a complete chess engine written in 2026 | 2000H-3FC1H, work area to 5FFFH (16K, 32K or 48K) | `chess8080-2026/` | `CHESS8080-2026.cas`, `CHESS8080-2026.wav` | `poly88-calcsim-chess-2026.1` |
-| **MicroChess for the Poly-88** (formerly CHESS8080) | 2026.1, 8 Dec 2026 | the restored 1977 edition: the gaps filled as MicroChess does it, at the transcription's own addresses | 7000H-7E0FH (32K) | `chess8080/` | `CHESS8080.cas`, `CHESS8080.wav` | `poly88-microchess-2026.1` |
+| **CalcSim Chess Poly-88** | 2026.1, 8 Dec 2026 | the enhanced edition: the same face, a complete chess engine written in 2026 | 2000H-3FC1H, work area to 5FFFH (16K, 32K or 48K) | `chess8080-2026/` | `CHESS8080-2026.cas`, `CHESS8080-2026.wav` | `poly88-calcsim-chess-2026.1` |
+| **MicroChess for the Poly-88** | 2026.1, 8 Dec 2026 | the restored 1977 edition: the gaps filled as MicroChess does it, at the transcription's own addresses | 7000H-7E0FH (32K) | `chess8080/` | `CHESS8080.cas`, `CHESS8080.wav` | `poly88-microchess-2026.1` |
 | **CHESS51** | as recovered | the transcription as recovered, byte for byte | 7000H (32K), through ASM G03 | `original/` | `CHESS51.cas` | none |
 
 The article on the whole work, with the measurements and the showdown between the two editions:
@@ -31,7 +26,7 @@ The article on the whole work, with the measurements and the showdown between th
 
 - **In the exhibit:** [Run
   online](https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080-2026&do=start), or the
-  Library's entry for this program (formerly *CHESS8080-2026*) and *Run*: a 16K Poly-88, the tape in the deck,
+  Library's entry for this program and *Run*: a 16K Poly-88, the tape in the deck,
   `PCH2026` typed at the Monitor. By hand: Machine Settings, memory 16 KB (or more); insert `CHESS8080-2026.cas`
   into the cassette deck; at the Monitor type `PCH2026` RETURN (no space between P and the name).
 - **On the real machine:** play `CHESS8080-2026.wav` (Polyphase, 2400 baud; the program file `CH2026` only) into
@@ -47,7 +42,7 @@ The article on the whole work, with the measurements and the showdown between th
 
 - **In the exhibit:** [Run
   online](https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080&do=start), or the Library's
-  entry for this program (formerly *CHESS8080*) and *Run*: a 32K Poly-88, `PCH8080` at the Monitor. By hand: memory
+  entry for this program and *Run*: a 32K Poly-88, `PCH8080` at the Monitor. By hand: memory
   32 KB; insert `CHESS8080.cas`; type `PCH8080` RETURN.
 - **On the real machine:** play `CHESS8080.wav` (Polyphase; the program file `CH8080` only) and type `PCH8080`
   RETURN at the Monitor. The program loads at 7000H and starts by itself.

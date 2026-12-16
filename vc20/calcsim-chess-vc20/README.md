@@ -44,10 +44,10 @@ SHA-256 in `../images/SHA256SUMS`.
 
 ## How it works
 
-- **The engine** is CHESS64's 6510 engine at LEO VII, unchanged in its search and evaluation: alpha-beta with a
-  transposition table, quiescence search with exchange evaluation, a verified null move, reverse futility pruning,
-  late move reductions, an aspiration window and tuned piece-square tables (`../../c64/calcsim-chess-c64/docs/DESIGN.md`
-  describes them). The 6510 code runs on the VC 20's 6502 as it is.
+- **The engine** is CalcSim Chess C64's 6510 engine at LEO VII, unchanged in its search and evaluation: alpha-beta
+  with a transposition table, quiescence search with exchange evaluation, a verified null move, reverse futility
+  pruning, late move reductions, an aspiration window and tuned piece-square tables
+  (`../../c64/calcsim-chess-c64/docs/DESIGN.md` describes them). The 6510 code runs on the VC 20's 6502 as it is.
 - **The memory map** (`src/vc20/map.a`): the C64 program keeps engine data in pages the VC 20 has elsewhere. The
   port step of the development tree rewrites each such definition as the C64 address plus a relocation per page
   (`RP_pp`), keeping the low bytes, so that every page crossing and alignment the engine relies on holds. With block 5
@@ -112,7 +112,7 @@ src/chess-vc20.a         the program's top file: the engine's flags, the memory 
 src/bench-vc20.a         the bench's top file
 src/vc20/                the VC 20: memory map, screen, keyboard and clock, piece characters, one-time start
 src/cbm/                 the shell shared with the PET port; the bench and its positions
-src/b0/                  CHESS64's engine sources as the build reads them (PROVENANCE)
+src/b0/                  CalcSim Chess C64's engine sources as the build reads them (PROVENANCE)
 tools/vcglyph.py         the piece characters' generator
 tests/                   the checks (README.md) and the bench's expected hash
 docs/images/             screenshots

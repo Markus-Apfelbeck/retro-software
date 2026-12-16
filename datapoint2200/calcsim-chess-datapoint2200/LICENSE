@@ -3,7 +3,7 @@ Copyright 1976 Peter Jennings benlo.com
 MicroChess was written by Peter Jennings (Benlo Park, https://www.benlo.com/). His page
 "History of Microchess" (https://www.benlo.com/microchess/index.html) states: "Derivations from the
 original code are now open source and subject to the MIT license and should contain the reference
-Copyright 1976 Peter Jennings benlo.com and the MIT License text." CHESS2200 and CHESS2200-2026, the Datapoint 2200 ports of CHESS8080 and CHESS8080-2026, are derivations;
+Copyright 1976 Peter Jennings benlo.com and the MIT License text." MicroChess for the Datapoint 2200 and CalcSim Chess Datapoint 2200, the Datapoint 2200 ports of MicroChess for the Poly-88 and CalcSim Chess Poly-88, are derivations;
 the additions of 2026 carry the same licence.
 
 MIT License

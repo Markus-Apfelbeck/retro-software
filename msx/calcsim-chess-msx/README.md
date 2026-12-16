@@ -5,10 +5,10 @@ serves every machine, on a 720 KB disk, on a ROM cartridge or as a single file t
 engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on the Z80 at 3.58 MHz, and F10
 switches between them during a game. This folder holds the source of release **2026.3** of 13 December 2026.
 
-The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CHESS64-2026.
+The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64.
 Releases 2026.2 and 2026.3 carry **Xaver 1**, the same engine bytes in both, named so on the title screen, the help
-page and in the PGN tags: CHESS64's "LEO IV+" search with LEO V's null-move pruning, 11 to 15 % faster per node
-than 2026.1 on both processors. (The 2026.1 disk named the same engine line "LEO IV+".) During development the
+page and in the PGN tags: CalcSim Chess C64's "LEO IV+" search with LEO V's null-move pruning, 11 to 15 % faster per
+node than 2026.1 on both processors. (The 2026.1 disk named the same engine line "LEO IV+".) During development the
 program was called CHESSMSX-2026.
 
 **MSX1 is not supported.** The program needs an MSX2's video chip (the V9938's 512 x 212 mode) and its memory
@@ -27,26 +27,26 @@ is a list of 32 piece squares, not a grid. Its move generator walks each piece's
 its evaluation counts what each side can capture and lose after a short exchange. It played in that memory without
 castling outside its opening book and without en passant or promotion.
 
-**1977-1979, the 8080.** MicroChess was carried to the Intel 8080; on the PolyMorphic Poly-88 that line was
-restored by the project as CHESS8080, and completed in 2026 as CHESS8080-2026: the same algorithm with full FIDE
-rules, alpha-beta search, iterative deepening, quiescence, killer moves, futility pruning, an opening book and a
-time control (`../../poly88/calcsim-chess-poly88/`).
+**1977-1979, the 8080.** MicroChess was carried to the Intel 8080; on the PolyMorphic Poly-88 that line was restored
+by the project as MicroChess for the Poly-88, and completed in 2026 as CalcSim Chess Poly-88: the same algorithm
+with full FIDE rules, alpha-beta search, iterative deepening, quiescence, killer moves, futility pruning, an opening
+book and a time control (`../../poly88/calcsim-chess-poly88/`).
 
-**2026, the C64.** CHESS64-2026 rewrote that engine in native 6510 code for a stock Commodore 64 and grew a modern
+**2026, the C64.** CalcSim Chess C64 rewrote that engine in native 6510 code for a stock Commodore 64 and grew a modern
 search one feature at a time. Every feature had to win a self-play test (a sequential probability ratio test over
 game pairs) before it was kept, and the results were dated and measured: repetition draws +28.2 Elo, quiescence
 pruning +37.3, late-move reductions +45.0, Texel-tuned piece-square tables +14.4, static exchange evaluation +35.6
 (9-11 December 2026). Its releases are named LEO I to LEO V.
 
-**2026, the MSX.** The MSX engine began on 10 December 2026 as a native Z80 port of CHESS8080-2026. On the first
-day it searched the 8080's trees exactly, on the Z80 and on the R800: the same move, score and node count on all 36
-test positions. From then on CHESS64's features were carried over one at a time, and the rule was stricter than a
-self-play test: a feature was kept only when the Z80 engine searched the *same trees* as the 6510 engine with the
-same feature set, move, score and node count equal on every test position. Each gain measured on the C64
-therefore holds on the MSX by construction. The rule also caught defects on both sides: a transposition-table
+**2026, the MSX.** The MSX engine began on 10 December 2026 as a native Z80 port of CalcSim Chess Poly-88. On the
+first day it searched the 8080's trees exactly, on the Z80 and on the R800: the same move, score and node count on
+all 36 test positions. From then on CalcSim Chess C64's features were carried over one at a time, and the rule was
+stricter than a self-play test: a feature was kept only when the Z80 engine searched the *same trees* as the 6510
+engine with the same feature set, move, score and node count equal on every test position. Each gain measured on the
+C64 therefore holds on the MSX by construction. The rule also caught defects on both sides: a transposition-table
 bound in the 6510 code that had been stored wrongly since LEO I, a castling score term in the Z80 code. Release
-2026.1 carried LEO IV with two of LEO V's features, static exchange evaluation and the stronger mop-up:
-CHESS64's "LEO IV+" stage.
+2026.1 carried LEO IV with two of LEO V's features, static exchange evaluation and the stronger mop-up: CalcSim
+Chess C64's "LEO IV+" stage.
 
 **2026.2, Xaver 1.** From here the Z80 engine went its own way: node identity with the 6510 was no longer the rule
 for speed work, only for the search itself. LEO V's null-move pruning ("null2") came over node for node; then a
@@ -209,7 +209,7 @@ step's measurements were first written down; the measurements that matter are re
 |---|---|
 | `engine/src/` | the Xaver engine: `core.asm` (top file, feature flags, memory map), search, move generation, make/unmake and evaluation, transposition table, SEE, bitbase probe, book walker, the API |
 | `engine/tools/kpkgen.py` | the K+P v K bitbase generator |
-| `engine/data/book.bin` | the opening book (CHESS64's lines in the engine's format) |
+| `engine/data/book.bin` | the opening book (CalcSim Chess C64's lines in the engine's format) |
 | `program/src/` | the program around the engine: `main.asm` (top file), screen, text, input, menus, game, disk; `fshim.asm` (the file shim of the cartridge and CHESS.BIN) and `cart.asm` (the cartridge's bank 0) |
 | `program/tools/` | the generators of the program's font, kana, pieces, layout, language tables, and the writers of the disk (`mkdsk.py`), the cartridge (`mkrom.py`) and CHESS.BIN (`mkbin.py`) |
 | `build.sh` | the whole build |

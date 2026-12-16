@@ -3,11 +3,11 @@
 Two editions of MicroChess (Copyright 1976 Peter Jennings, benlo.com; MIT licence) run on the Datapoint 2200
 Version II with 16K of memory:
 
-- **CHESS2200**, the 1976 edition, translated from the Intel 8080 source CHESS8080. Its algorithm, its tables
-  and its choices are unchanged, so it plays the same moves as the 8080 program.
-- **CHESS2200-2026**, from CHESS8080-2026: the completed edition with full rules (castling, en passant,
-  promotion, draws), alpha-beta search with iterative deepening, quiescence, killer moves, futility pruning,
-  a time control and an opening book. Its algorithm is the 8080 edition's, unchanged.
+- **MicroChess for the Datapoint 2200**, the 1976 edition, translated from the Intel 8080 source MicroChess for the
+  Poly-88. Its algorithm, its tables and its choices are unchanged, so it plays the same moves as the 8080 program.
+- **CalcSim Chess Datapoint 2200**, from CalcSim Chess Poly-88: the completed edition with full rules (castling, en
+  passant, promotion, draws), alpha-beta search with iterative deepening, quiescence, killer moves, futility
+  pruning, a time control and an opening book. Its algorithm is the 8080 edition's, unchanged.
 
 Both load from cassette (RESTART) and run in the machine's two screen windows: the board on the left, the
 dialogue on the right.
@@ -36,7 +36,7 @@ about 8.3K (each 16-bit operation becomes a few 8-bit ones). Together they do no
 - The texts and the opening book are placed around the page-aligned tables so that the alignment wastes
   little.
 
-## Port limits (CHESS2200-2026)
+## Port limits (CalcSim Chess Datapoint 2200)
 
 | limit | 8080 edition | 2200 edition | effect |
 |---|---|---|---|
