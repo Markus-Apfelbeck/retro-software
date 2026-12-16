@@ -3,8 +3,8 @@
 Type English and the Votrax SC-01 on PAiA's SS-100 speech synthesizer says it, each word on the screen as it is
 spoken. Two voices on the same chip: the 1976 rules (NRL Report 7948, as published) and the project's 2026 rules
 (a dictionary, numbers in words, stress, the vowels' timing variants, inflection and pauses). New 8080 machine code
-of 2026 for the PolyMorphic Poly-88 and the System 8813. Formerly "Poly Speaks"; the program's title line still
-says POLY SPEAKS in this version. The same engine speaks on the Altair 8800 (`../../altair/altair-speaks`).
+of 2026 for the PolyMorphic Poly-88 and the System 8813. The same engine speaks on the Altair 8800
+(`../../altair/altair-speaks`).
 
 ## Run it
 

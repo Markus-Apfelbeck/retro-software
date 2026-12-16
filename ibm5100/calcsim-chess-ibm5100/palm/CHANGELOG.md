@@ -11,10 +11,8 @@
 
 ## 16 Dec 2026: new name, version and tag
 
-- Project decision of 16 Dec 2026, one naming convention for the project's chess programs: CHESS 5100 PALM is now the
-  PALM edition of **CalcSim Chess IBM 5100** 2026.1. The folder moved from `ibm5100/chess-palm` to
-  `ibm5100/calcsim-chess-ibm5100/palm`. Tag: `ibm5100-calcsim-chess-2026.1`. No program and no file of the cartridge
-  changed.
+- Renamed to CalcSim Chess IBM 5100 PALM (release 2026.1); the folder moved to `ibm5100/calcsim-chess-ibm5100/palm`.
+  Tag: `ibm5100-calcsim-chess-2026.1`. No program and no file of the cartridge changed.
 
 ## 13 Dec 2026: the match against the Poly-88 published
 

@@ -2,14 +2,10 @@
 
 ## 16 Dec 2026: new names, versions and tags
 
-- Project decision of 16 Dec 2026, one naming convention for the project's chess programs: CHESS2200-2026 is now
-  **CalcSim Chess Datapoint 2200**, its first release (r1, 9 Dec) version 2026.1 and its r2 of 13 Dec version
-  2026.1 revision 2; CHESS2200, the faithful translation of the 1977 algorithm, is now **MicroChess for the
-  Datapoint 2200** 2026.1. The folder moved from `datapoint2200/chess2200` to
-  `datapoint2200/calcsim-chess-datapoint2200`. Tags: `datapoint2200-calcsim-chess-2026.1`,
-  `datapoint2200-calcsim-chess-2026.1-r2`, `datapoint2200-microchess-2026.1`; `chess2200-2026-final` stays.
-- No program, image or tape changed: the published bytes, their file names and the programs' screens keep the
-  former names.
+- Renamed to CalcSim Chess Datapoint 2200 (versions 2026.1 of 9 Dec and 2026.1 revision 2 of 13 Dec) and MicroChess
+  for the Datapoint 2200 (2026.1); the folder moved to `datapoint2200/calcsim-chess-datapoint2200`. Tags:
+  `datapoint2200-calcsim-chess-2026.1`, `datapoint2200-calcsim-chess-2026.1-r2`, `datapoint2200-microchess-2026.1`.
+  No program, image or tape changed.
 
 ## 9 Dec 2026: imported into retro-software
 

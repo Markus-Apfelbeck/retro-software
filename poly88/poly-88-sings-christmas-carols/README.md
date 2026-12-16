@@ -2,8 +2,7 @@
 
 Six carols on PAiA's 8780 Equally Tempered D/A converter, Handel's "For unto us a child is born" among them: new
 8080 machine code of 2026 for the PolyMorphic Poly-88 and the System 8813. One build writes the cassette (as a
-`.cas` image and as a playable `.wav`) and an Exec disk. Formerly "The Christmas Player"; the program's own title
-screen still says THE CHRISTMAS PLAYER in this version.
+`.cas` image and as a playable `.wav`) and an Exec disk.
 
 ## What it plays
 

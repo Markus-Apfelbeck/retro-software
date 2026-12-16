@@ -24,11 +24,10 @@ The article on the whole work, with the measurements and the showdown between th
 
 ### CalcSim Chess Poly-88 (run it)
 
-- **In the exhibit:** [Run
-  online](https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080-2026&do=start), or the
-  Library's entry for this program and *Run*: a 16K Poly-88, the tape in the deck,
-  `PCH2026` typed at the Monitor. By hand: Machine Settings, memory 16 KB (or more); insert `CHESS8080-2026.cas`
-  into the cassette deck; at the Monitor type `PCH2026` RETURN (no space between P and the name).
+- **In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080-2026&do=start),
+  or the Library's entry for this program and *Run*: a 16K Poly-88, the tape in the deck, `PCH2026` typed at the
+  Monitor. By hand: Machine Settings, memory 16 KB (or more); insert `CHESS8080-2026.cas` into the cassette deck; at
+  the Monitor type `PCH2026` RETURN (no space between P and the name).
 - **On the real machine:** play `CHESS8080-2026.wav` (Polyphase, 2400 baud; the program file `CH2026` only) into
   the cassette interface and type `PCH2026` RETURN at the Monitor. The program loads at 2000H and starts by itself.
   The full tape (program, then its source `S2026` for ASM G03) is `CHESS8080-2026.cas`.
@@ -40,10 +39,9 @@ The article on the whole work, with the measurements and the showdown between th
 
 ### MicroChess for the Poly-88 (run it)
 
-- **In the exhibit:** [Run
-  online](https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080&do=start), or the Library's
-  entry for this program and *Run*: a 32K Poly-88, `PCH8080` at the Monitor. By hand: memory
-  32 KB; insert `CHESS8080.cas`; type `PCH8080` RETURN.
+- **In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080&do=start),
+  or the Library's entry for this program and *Run*: a 32K Poly-88, `PCH8080` at the Monitor. By hand: memory 32 KB;
+  insert `CHESS8080.cas`; type `PCH8080` RETURN.
 - **On the real machine:** play `CHESS8080.wav` (Polyphase; the program file `CH8080` only) and type `PCH8080`
   RETURN at the Monitor. The program loads at 7000H and starts by itself.
 - **What it shows:** as CalcSim Chess Poly-88, with MicroChess' own commands (G D E S R A N and moves in squares); it
@@ -60,9 +58,8 @@ The article on the whole work, with the measurements and the showdown between th
 
 ### CHESS51 (run it)
 
-- **In the exhibit:** the Library's *CHESS51* holds the recovered tape ([open
-  it](https://exhibit.nullo.de/exhibit/poly88?software=poly88.program.chess51)); load ASM G03 from the Library,
-  insert the CHESS51 tape and continue as below.
+- **In the exhibit:** the Library's *CHESS51* holds the recovered tape ([open it](https://exhibit.nullo.de/exhibit/poly88?software=poly88.program.chess51));
+  load ASM G03 from the Library, insert the CHESS51 tape and continue as below.
 - **On the real machine or by hand:** CHESS51 is a source text for ASM G03. Load ASM G03, insert `CHESS51.cas`,
   then `LOADP /CHESS51/`, `ASMB 7000`, `CALL 7000`. It shows the title, "Do you want WHITE ?", the board and `CMD:`;
   asked to move it answers "O-O" and moves nothing, as found.
