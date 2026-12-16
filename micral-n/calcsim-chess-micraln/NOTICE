@@ -1,0 +1,28 @@
+CalcSim Chess Micral N and MicroChess for the Micral N: notice on the parts of this folder and their terms
+
+1. The programs
+
+   src/ (both editions), build/ (their images)
+
+   MicroChess, Copyright 1976 Peter Jennings benlo.com. MicroChess for the Micral N and CalcSim Chess
+   Micral N are translations to the Intel 8008 (the R2E Micral N) of MicroChess for the Datapoint 2200
+   and CalcSim Chess Datapoint 2200 (datapoint2200/calcsim-chess-datapoint2200), which translate
+   MicroChess for the Poly-88 and CalcSim Chess Poly-88 (poly88/calcsim-chess-poly88). Both are
+   derivations of MicroChess and are distributed under the MIT License (LICENSE) with that reference,
+   as Peter Jennings' "History of Microchess" (https://www.benlo.com/microchess/index.html) asks of
+   derivations.
+
+   MicroChess © 1976 Peter Jennings, benlo.com, used with permission: Peter Jennings has given the
+   project his consent to use MicroChess and its derivations.
+
+2. The tools
+
+   tools/dp2200asm/dp2200asm.py: an assembler for the Datapoint 2200's own instruction syntax, written
+   from the published documentation only (the Datapoint 2200 Reference Manual); this copy adds macros,
+   expressions, assertions, a stable multi-pass symbol resolution and an Intel 8008 target (the MCS-8
+   user's manual, Rev 4, 1973) with an export in that manual's syntax. tools/redund.py is new. Both are
+   under the same MIT License.
+
+3. The documents
+
+   README.md, PORTING.md, OPTIMIZATION.md and CHANGELOG.md are new and under the same MIT License.

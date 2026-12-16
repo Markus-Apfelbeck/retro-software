@@ -19,6 +19,7 @@ keep their licences (`asm80`: see its `NOTICE`); the rest are the project's own 
 | `palmpp/` | a few macros (CALL, RET, PUSH, POP, LI) over the PALM assembler's source; documented in `palmpp.py` itself | Python 3 | `ibm5100/calcsim-chess-ibm5100/palm` |
 | [`rom-check/`](rom-check/README.md) | the ROM manifests and placeholders: verifies a user's ROM by SHA-256 before a build uses it | Python 3 | every folder with a `roms/` (see the top-level README) |
 
-Two programs carry their own copy of a tool, so that their folder stands alone:
-`datapoint2200/calcsim-chess-datapoint2200/tools/` (dp2200asm, extended with macros) and
+Three programs carry their own copy of a tool, so that their folder stands alone:
+`datapoint2200/calcsim-chess-datapoint2200/tools/` (dp2200asm, extended with macros),
+`micral-n/calcsim-chess-micraln/tools/` (the same, with an Intel 8008 target and an export for asm8008) and
 `datapoint2200/fp-package-analysis/tools/dp2200asm.py` (identical to `dp2200asm/`).

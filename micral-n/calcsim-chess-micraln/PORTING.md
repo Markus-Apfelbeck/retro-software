@@ -1,13 +1,13 @@
 # Porting MicroChess from the Datapoint 2200 to the Intel 8008
 
-Both editions of MicroChess (Copyright 1976 Peter Jennings, benlo.com; MIT licence) for the Micral N are translations of
-the Datapoint 2200 editions in `../../datapoint2200/chess2200`, which are themselves translations of the Poly-88
-editions in `../../poly88/chess51`:
+Both chess programs, derived from MicroChess (Copyright 1976 Peter Jennings, benlo.com; MIT licence) for the Micral
+N are translations of the Datapoint 2200 editions in `../../datapoint2200/calcsim-chess-datapoint2200`, which are
+themselves translations of the Poly-88 editions in `../../poly88/calcsim-chess-poly88`:
 
-| Micral N edition | from | algorithm |
+| Micral N program | from | algorithm |
 |---|---|---|
-| **CHESS8008** | CHESS2200 (the 1976 edition, restored) | the 1976 MicroChess algorithm, its tables, its book and every weakness |
-| **CHESS8008-2026** | CHESS2200-2026 (tag `chess2200-2026-final`) | the completed edition: legal chess, alpha-beta with iterative deepening, quiescence, killers, futility pruning, the opening book |
+| **MicroChess for the Micral N** | MicroChess for the Datapoint 2200 (the 1976 algorithm, restored) | the 1976 MicroChess algorithm, its tables, its book and every weakness |
+| **CalcSim Chess Micral N** | CalcSim Chess Datapoint 2200 | the completed edition: legal chess, alpha-beta with iterative deepening, quiescence, killers, futility pruning, the opening book |
 
 The 2200's instruction set became the 8008's. The opcodes the two processors share have the same encoding, and the
 2200 source is written in its own mnemonics (`LAB`, `LA n`, `AD n`, `JTZ` ...), which name the same operations. The
@@ -41,7 +41,7 @@ against the manual's printed object code, `../../tools/asm8008`). Both images mu
 The 2200 editions move a recursive routine's return address from the return stack to memory (SENTER: POP H:L), and
 return through it (SRET: PUSH H:L, RET). The 8008 cannot do that.
 
-**CHESS8008-2026.** Only three routines recursed:
+**CalcSim Chess Micral N.** Only three routines recursed:
 - **SEARCH and PERFT** keep each node's cells in a frame of their ply already. So a node knows its caller by its ply:
   the outermost node (SEARCH at ply 1, PERFT at ply 0) returns by RET to the CALL that started the search, and every
   deeper node jumps back to its parent's continuation (`SRRT`, `PFRET`). The recursive call is a JMP. No return
@@ -50,8 +50,8 @@ return through it (SRET: PUSH H:L, RET). The 8008 cannot do that.
 - The soft stack of words is gone. Its users (the game record, take-back, the legal-move list, the decimal printers)
   keep their words in cells.
 
-**CHESS8008.** The 1976 generator recurses through seven routines (GNM, GNMX, SNGMV, LINE, JANUS, GENRM, and
-CMOVE's CHKCHK). A call of one of them is `SCALL`:
+**MicroChess for the Micral N.** The 1976 generator recurses through seven routines (GNM, GNMX, SNGMV, LINE, JANUS,
+GENRM, and CMOVE's CHKCHK). A call of one of them is `SCALL`:
 1. it writes the address after itself (a label of the macro) onto the soft stack with LMI;
 2. it moves the index with a table look-up;
 3. it jumps.
@@ -60,9 +60,9 @@ CMOVE's CHKCHK). A call of one of them is `SCALL`:
 and A survive a return (SNGMV and LINE return their result in the flags). CHKCHK leaves CMOVE's return address where
 the 8008 put it and returns with RET.
 
-**CHESS8008's board look-up.** The 1979 code finds the piece on a square by scanning the 32 slots of BOARD. That
-scan took 61 % of the 8008's time. A table of squares (INV) answers it in one load; `OPTIMIZATION.md` has the
-measurements. The moves are unchanged.
+**MicroChess for the Micral N's board look-up.** The 1979 code finds the piece on a square by scanning the 32 slots
+of BOARD. That scan took 61 % of the 8008's time. A table of squares (INV) answers it in one load; `OPTIMIZATION.md`
+has the measurements. The moves are unchanged.
 
 The harness follows the 8008's return stack in every gate: the editions never hold more than 5 return addresses,
 the harness's own entry included.
@@ -84,7 +84,7 @@ flush: the 2200's six-page copy is gone.
 - **Where that page is.** In the 2026 edition the page is the frames page of plies 16-31. No output happens while a
   search is that deep, and 16 K has no spare page.
 
-## The clock (CHESS8008-2026)
+## The clock (CalcSim Chess Micral N)
 
 The time control counts TIMER in 1/60 s, as the 8080 and 2200 editions do. The 8008 cannot keep the flags across an
 interrupt (it has no way to store them), so the processor card's clock cannot interrupt a search. TIMER is therefore

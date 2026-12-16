@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Micral N MicroChess editions: joins the parts, assembles them (dp2200asm, extended
+# Builds CalcSim Chess Micral N and MicroChess for the Micral N: joins the parts, assembles them (dp2200asm, extended
 # dialect, CPU 8008), checks every image against asm8008 (the MCS-8 manual's syntax), writes the
 # images loaded at 0000. Byte-reproducible (no dates, no paths).
 set -eu
@@ -26,12 +26,12 @@ for ed in CHESS8008 CHESS8008-2026; do
   rm -f build/$ed.img build/$ed.img.map
   "$ASM8008" build/$ed.x8008.asm -o build/$ed.x8008.bin -l build/$ed.x8008.lst > /dev/null
   cmp -n "$end" build/$ed.bin build/$ed.x8008.bin
-  echo "$ed: $end bytes, identical under asm8008"
+  echo "build/$ed.bin: $end bytes, identical under asm8008"
   rm -f build/$ed.x8008.bin build/$ed.x8008.lst
 done
 (cd build && sha256sum CHESS8008.bin CHESS8008-2026.bin > SHA256SUMS)
 # the published images (micral-n/images) are these, byte for byte
-cmp build/CHESS8008.bin ../images/chess8008.bin
-cmp build/CHESS8008-2026.bin ../images/chess8008-2026.bin
+cmp build/CHESS8008.bin ../images/microchess-micraln-2026.1.bin
+cmp build/CHESS8008-2026.bin ../images/calcsim-chess-micraln-2026.1.bin
 (cd ../images && sha256sum -c --quiet SHA256SUMS)
-echo "CHESS8008, CHESS8008-2026: the build reproduces the published images byte for byte"
+echo "CalcSim Chess Micral N, MicroChess for the Micral N: the build reproduces the published images byte for byte"

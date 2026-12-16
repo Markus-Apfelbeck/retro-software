@@ -1,7 +1,7 @@
-# CHESS8008 (1976) speed pass
+# Speed pass: MicroChess for the Micral N
 
-Project decision of 10 Dec 2026: the 1976 edition is optimised for speed at the machine level only. The algorithm
-and the moves stay the same, with a target of about 10 minutes a move (median).
+Project decision of 10 Dec 2026: MicroChess for the Micral N is optimised for speed at the machine level only. The
+algorithm and the moves stay the same, with a target of about 10 minutes a move (median).
 
 ## Measurement
 
