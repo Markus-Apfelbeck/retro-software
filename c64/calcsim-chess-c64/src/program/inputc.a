@@ -413,6 +413,7 @@ HELPBG	lda #0
 	cmp #25
 	bne -
 	rts
+; SIDVOL: the SID's master volume, 15 with the sound on, 0 with it off.
 SIDVOL	lda #0
 	ldx SNDON
 	beq +

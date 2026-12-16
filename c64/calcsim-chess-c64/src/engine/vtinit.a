@@ -11,9 +11,11 @@
 ; once the load image's segments below FONT are copied out, because VTAB2 lies in the code window's dead tail there.
 VTINIT	jsr VTIN1
 	jmp VTIN2
+; VTIN1: pass 1 alone, the value tables VTAB (VTOF 0).
 VTIN1	lda #0
 	sta VTOF
 	jmp VTI0
+; VTIN2: pass 2 alone, the end-game set VTAB2 (the piece tables swapped, VTOF = VT2D), then back.
 VTIN2	jsr PSWAP
 	lda #VT2D
 	sta VTOF
@@ -32,6 +34,7 @@ PSWAP	ldx #31
 	bpl -
 	rts
 VTOF	!byte 0			; the page offset added to VTPG in this pass: 0 (VTAB) or VT2D (VTAB2)
+; VTI0: one pass: for each piece code the value table at its page plus VTOF, from PSTIX.
 VTI0	ldy #7
 VTI1	cpy #4
 	beq VTI4

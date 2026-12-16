@@ -13,6 +13,8 @@
 !if SPIO {
 SPENTRY			; (LEO V, SPIO) the overlay's entry; SANPARSE (san.a) copies the overlay to SPRUN first
 } else {
+; SANPARSE: read a move typed in standard algebraic notation (SANIN) against the legal moves (see the
+; notes above).
 SANPARSE
 }
 	ldx #0			; length, without a final "e.p." / "ep"

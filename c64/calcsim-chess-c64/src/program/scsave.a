@@ -121,6 +121,7 @@ SCWORK	sta SCDV
 .derr	jsr SCEND
 	lda #SCM2 - SCMSG	; "disk error"
 	rts
+; SCEND: the command channel and file 15 closed (end of a disk session).
 SCEND	jsr CLRCHN
 	lda #15
 	jmp CLOSE
@@ -131,6 +132,7 @@ SCOPEN	jsr SETNAM
 	ldx SCDV
 	jsr SETLFS
 	jmp OPEN
+; SCCLOSE: the score file (file 2) closed.
 SCCLOSE	jsr CLRCHN
 	lda #2
 	jmp CLOSE
@@ -228,11 +230,13 @@ SCREC	ldx #0
 	bne .mv
 .mvx	lda #13
 	jmp CHROUT
+; SCCOMMA: a comma to the output (the score file's field separator).
 SCCOMMA	lda #','
 	jmp CHROUT
 ; SCDEC: X:A in decimal to the output; SCNUM: ... to SCFN + 2 (X = the digits' count after it)
 SCDEC	ldy #1
 	!byte $2c
+; SCNUM: X:A in decimal to SCFN + 2 (the file name's number); SCDEC: the same to the output.
 SCNUM	ldy #0
 	sty SCMOD
 	jsr STLD		; (STLD sets DVS from Y: overwritten below)

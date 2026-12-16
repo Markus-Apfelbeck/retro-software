@@ -502,6 +502,7 @@ SQXY	tya
 	sta T0
 	rts
 
+; SPROFF: every sprite off (the shadow enable bits and both objects).
 SPROFF	lda #0
 	sta SHEN
 	sta OBJON
@@ -547,6 +548,7 @@ CLRBMP	lda #<BMP
 	bne -
 	rts
 
+; DRAWALL: the whole board on a cleared bitmap: every square, then the rank digits and file letters.
 DRAWALL	jsr CLRBMP
 	ldx #0			; the squares
 -	txa
@@ -1713,6 +1715,7 @@ SIDINIT	ldx #$18
 	lda #$0f
 	sta $d418
 	rts
+; SNDLIFT: the sound of lifting a piece: none (kept as a hook for the shell's calls).
 SNDLIFT	rts
 SNDMOVE	lda #$00		; a short knock: noise, fast decay
 	sta $d400

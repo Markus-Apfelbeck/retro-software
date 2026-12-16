@@ -642,6 +642,8 @@ NP1	lda SETUP,y
 	sta CASTL
 	lda #1
 	sta BOOKOK
+; NEWGM: the game record starts at the current position: the transposition table cleared, the score from
+; scratch (CALCSC), no plies, the take-back list empty, the position kept (SNAPSV) and its key recorded.
 NEWGM
 !if FTT {
 	jsr TTCLR
@@ -678,6 +680,7 @@ CLRPOS	ldx #0			; (FSENT) every off-board cell ($x8-$xF, both halves) the sentin
 	inx
 	bne -
 } else {
+; CLRPOS: an empty position: the board cleared, every piece-list slot empty ($CC).
 CLRPOS	lda #0
 	tax
 -	sta BRD,x
@@ -1561,6 +1564,7 @@ ILLEG	lda STM
 	beq ILRET		; Z: not on a line
 ILLN	sta TD			; the step (leo2 s9: SRMV's inline head enters here)
 	ldx TC
+; IL1: the walk along the line from TC with step TD (ILLN's loop).
 IL1	txa
 	clc
 	adc TD
@@ -1593,6 +1597,7 @@ ILCMP	cmp TB
 +
 ILOK	lda #0
 ILRET	rts
+; ILFULL: the full attack test of square TC (ATTKD), where the line test cannot decide.
 ILFULL	lda TC
 	jmp ATTKD
 
@@ -2157,6 +2162,7 @@ GQUF	ldy #0
 GBIF	ldy #4
 	lda #4
 	bne SLF0
+; GROF: a rook's four orthogonal lines (DIRS 0-3) in the full generation; GBIF the bishop's (DIRS 4-7).
 GROF	ldy #0
 	lda #4
 SLF0	sta GCNT
@@ -2189,6 +2195,7 @@ GQUQ	ldy #0
 GBIQ	ldy #4
 	lda #4
 	bne SLQ0
+; GROQ: a rook's lines in the captures-only generation (SLQ); GBIQ the bishop's.
 GROQ	ldy #0
 	lda #4
 SLQ0	sta GCNT
@@ -2452,6 +2459,8 @@ GPBQ	cpx #$20		; ranks 7-3
 GPBC	+PCAP2 -$11, -$0f, $00, 0
 GPWF	+PAWN $10, $10, $70, 0, GPWC
 GPBF	+PAWN $f0, $60, $00, 0, GPBC
+; GPPRO: the promotions of a pawn's move to GTO: the queen always, rook, bishop and knight only in the full
+; generation (CAPONL 0); the captures-only stage keeps the queening alone.
 GPPRO	lda #7
 	jsr ADDMV
 	lda CAPONL
@@ -2538,6 +2547,7 @@ ASH0	sta $ff00,y
 	sta MVPUT
 	bcs ASPN		; (rare: the next entry starts on the next page)
 	rts
+; ASPN: MVPUT crossed a page: its high byte up, then ASCHK patches the four stores' pages.
 ASPN	inc MVPUT+1
 ASCHK	lda MVPUT+1		; ASCHK: the four pages = MVPUT+1 (patched only when they differ). Clobbers A.
 	cmp ASH0+2
@@ -2726,6 +2736,7 @@ LMPN	!byte 255, LMPN1, LMPN2, LMPN3	; (tunable) the legal moves tried before qui
 ; Note (E-051): ordinary quiet moves are stored by ADDQ, which does not pass the QCHK filter. ADD0: flag 0.
 ; Clobbers A, X, GFLG, TE, TL, SAVY; MVPUT advances by 4 when stored.
 ADD0	lda #0
+; ADDMV: the entry with the flag in A (ADD0 above: flag 0, a plain move).
 ADDMV	sta GFLG
 !if FSTG {
 	ldx QSTG		; the quiet stage: drop what the capture stage generated (e.p., queening; plain
@@ -3048,6 +3059,8 @@ MKEP	dey
 	ora TA
 	iny
 	bne MKC			; (always: Y = 1)
+; MAKE: play the move entry at MVCUR (MAKEC: the same with HLp already set): board, piece list, castling,
+; en passant, the incremental score and key, and the undo record UIX for UNMAKE.
 MAKE	+mvw MVCUR, HLp
 MAKEC	ldx UIX			; (MVCUR = the move entry)
 	ldy #2
@@ -3654,6 +3667,8 @@ VBX
 } else {
 	rts
 }
+; SCSUB: take piece A's value on its square out of the score, from White's side: VSUB for a white piece
+; (code < 8), VADD for a black one, so MAKE and UNMAKE keep the score without walking the board.
 SCSUB	cmp #8
 	bcc +
 	jmp VADD		; (long branch)
@@ -4420,7 +4435,9 @@ EVNB	sec			; ... black to move, $8000 - RV in one pass: 0 - RV, the high byte's 
 .x	lda TE
 	rts
 }
+; KSW / KSB: the king-shield term of White's / Black's king (the +KSIDE macro above, by side).
 KSW	+KSIDE PLIST, $00, $10, 1
+; KSB: the same for Black's king (rank 8 first, the shield one rank down).
 KSB	+KSIDE PLIST+16, $70, -$10, 9
 ;(W1: the tunable bytes are symbols; a Texel-tuned set (TUNED = n) may define them in b0/terms-tn.a)
 !ifndef KSV1D { KSV1D = 6 }
@@ -4445,6 +4462,7 @@ PPEV
 	lda ENDG		; (PPMG 0) the end game only
 	bmi PPEV1
 	rts
+; PPEV1: the passed-pawn term, in the end game only; the flags below choose how it is kept between nodes.
 PPEV1
 }
 !if PPTAB {
@@ -4882,6 +4900,7 @@ PPFHX
 !if PEND & 2 {
 PKOY	rts			; (E-185) PKONE's early exits
 }
+; PKONE: the kings' distances to one passer's stop square (see above): the defender's counts twice.
 PKONE
 !if PKRAT = 2 {
 	stx PKF
@@ -6233,6 +6252,7 @@ SO3	inc TC
 	rts
 SOY	lda #1
 	rts
+; SETEND: ENDG = the end-game king table when both sides qualify by SIDEOK, else the middle game's.
 SETEND
 !if FPP & PPTAB {
 	jsr PKINIT		; (w3-pp) the pawn key from the board
@@ -7573,6 +7593,7 @@ QEP	lda EPSQ
 	lda GTO
 	clc
 	adc #$11
+; QEP1: an en passant capture onto EPSQ from square A, if a pawn of the side to move (TD) stands there.
 QEP1	tax
 	and #$88
 	bne QEPX
@@ -7791,6 +7812,8 @@ SMEND	lda SEESD		; the list is made: its end for this colour
 	lda SEEEND
 	sta SLEND,x
 	rts
+; SLMAKE: the exchange evaluation's attacker list of colour X starts empty (SEEEND), after the colour's
+; 16 slots (SEEBS).
 SLMAKE	txa
 	asl
 	asl
@@ -7887,6 +7910,8 @@ SMEND	lda SEESD		; the list is made: its end for this colour
 	lda SEEEND
 	sta SLEND,x
 	rts
+; SLMAKE: the exchange evaluation's attacker list of colour X starts empty (SEEEND), after the colour's
+; 16 slots (SEEBS).
 SLMAKE	txa
 	asl
 	asl
@@ -8259,6 +8284,8 @@ TTPRB	ldx PLY
 	and #TTBM
 	tax
 } else {
+; TTPRB: probe the transposition table for the position's key ZK (the bucket ZK's low byte, then each
+; slot's key bytes), the probe's flags cleared first.
 TTPRB	ldx PLY
 	lda #$ff
 	sta TTBF,x
@@ -8302,6 +8329,8 @@ TP1	lda TTB+TTPS*$1,x		; slot 1
 	lda TTB+TTPS*$d,x
 TPDEP	sta TD			; stored depth >= DEPTH?
 } else {
+; TTPRB: probe the transposition table for the position's key ZK (the bucket ZK's low byte, then each
+; slot's key bytes), the probe's flags cleared first.
 TTPRB	ldx PLY
 	lda #$ff
 	sta TTBF,x
@@ -10273,6 +10302,7 @@ NULLK	lda EPSQ
 	sta STM
 	ldy #32
 	jmp ZCX
+; NULLK2: undo the null move: the side to move back and the key's side and en passant parts restored.
 NULLK2	lda STM
 	eor #8
 	sta STM
@@ -10312,6 +10342,8 @@ NULLK2	lda STM
 	lda MVHI+1
 	sta FR_MHH-1,x
 }
+; FRSV: save the node's cells into the frame of its ply (the +frsv macro); SEARCH below does it around
+; each child.
 FRSV	+frsv
 	rts
 
@@ -11909,6 +11941,8 @@ PKB2	lda TB
 	adc #0
 	sta PKBEST+1
 	jmp PK7
+; PKOLD: the selection's full scan from MVCUR (PICK's slow path): the best-scored entry left becomes
+; PKBEST.
 PKOLD	+mvw PKBEST, MVCUR
 	+mvw PT, MVCUR
 	ldy #3
@@ -12381,8 +12415,11 @@ ACAP9	sta ASLK+1
 THAB	stx BANK
 	sta BANK+1
 +	rts
+; THINK0: a new search: no null move on the path, the table's generation counted on (TTGEN), and the
+; history counters halved, so that old cut-offs fade (the history heuristic, J. Schaeffer, 1989).
 THINK0
 } else {
+; THINK (without the exhibit's entry THINK0): choose a move (see THINK0).
 THINK
 }
 !if FASYM {
@@ -12812,6 +12849,7 @@ RNMAX	lda #255
 RNST	ldy #3
 	sta (RIDX),y
 	rts
+; RSORT2: the same with the first root move left in front (the best move of the last iteration).
 RSORT2	lda RMLO
 	clc
 	adc #4
@@ -12824,6 +12862,8 @@ RSORT2	lda RMLO
 	sta INCHK
 	jmp RS1
 }
+; RSORT: sort the root moves by their order score once, before the first iteration (the search's own
+; selection, PICK and NEXTMV, run through the root list to its end).
 RSORT	+mvw MVCUR, RMLO
 	+mvw MVHI, RMHI
 	lda #0
@@ -12994,6 +13034,7 @@ BK3	lda LBUF,x		; the next move: offered unless path-only
 	sta CAND+1,y
 	inc NCAND
 	jmp BK1
+; BKINC: PT += 1 (the book walk's pointer, 16 bits).
 BKINC	inc PT
 	bne +
 	inc PT+1
@@ -13426,6 +13467,7 @@ FNH9
 }
 	jsr NEWGM
 	jmp H0072
+; SKIPSP: X past any spaces in INBUF (the separators of a FEN's fields).
 SKIPSP	lda INBUF,x
 	cmp #' '
 	bne +
