@@ -125,6 +125,7 @@ PLAYMV	ldy #2
 	dey
 	bpl -
 	jsr GAMEMV
+; SHOWLAST: the line with the last move played (LASTMV), empty before the first move.
 SHOWLAST
 	ldx #LLAST
 	jsr PLINE
@@ -309,6 +310,7 @@ REPLAY	jsr NEWPOS
 	sta RPP+1
 	lda #0
 	sta RPLT
+; RPL1: replay the record's moves up to RPLN, each found in the legal moves (GENLEG, FINDMV) and played.
 RPL1	lda RPLT
 	cmp RPLN
 	beq RPL9
@@ -437,6 +439,8 @@ PROC	!byte 7, 6, 5, 2		; the engine's piece codes
 ; or 50 on a PET whose screen runs at 50 Hz: measured at start).
 NLEVEL	= 7
 LVSEC	!byte 2, 5, 10, 15, 30, 60, 180
+; LVLSET: the engine's time budget for LEVEL (LVSEC seconds a move, in ticks at TPS), as the note above
+; derives it.
 LVLSET	lda #30
 	sta DLIM
 	lda #0
