@@ -1,8 +1,8 @@
 . ================================================================================================
-. CHESS8008 - MicroChess for the R2E Micral N (Intel 8008), restored edition (the 1976 algorithm):
-. CHESS2200 (Datapoint 2200 Version II) translated to the 8008; [8008] marks every change.
-. CHESS2200 - MicroChess for the Datapoint 2200 Version II, restored edition (the 1976 algorithm).
-. A port of CHESS8080 (CHESS51 restored after the MicroChess algorithm, Poly-88, 1 Dec 2026),
+. MicroChess for the Micral N: the 1976 algorithm on the R2E Micral N (Intel 8008):
+. MicroChess for the Datapoint 2200 (Datapoint 2200 Version II) translated to the 8008; [8008] marks every change.
+. MicroChess for the Datapoint 2200: the 1976 algorithm on the Datapoint 2200 Version II.
+. A port of MicroChess for the Poly-88 (CHESS51 restored after the MicroChess algorithm, Poly-88, 1 Dec 2026),
 . routine by routine, keeping its algorithm, its tables, its texts and its weaknesses.
 .
 . Copyright 1976 Peter Jennings benlo.com

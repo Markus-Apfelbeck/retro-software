@@ -8,8 +8,8 @@
 
 ## 13 Dec 2026: the match against the IBM 5100 linked
 
-- `README.md`, "Measured": the ten-game match of CHESS8080-2026 against CHESS 5100 PALM, whose games and video are
-  published under `../../ibm5100/docs/media/`. The programs are unchanged.
+- `README.md`, "Measured": the ten-game match of CalcSim Chess Poly-88 against CalcSim Chess IBM 5100 PALM, whose
+  games and video are published under `../../ibm5100/docs/media/`. The programs are unchanged.
 
 ## 8 Dec 2026: published in retro-software
 

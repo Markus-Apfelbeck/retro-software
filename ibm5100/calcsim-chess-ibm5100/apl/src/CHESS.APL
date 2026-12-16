@@ -1,4 +1,4 @@
-# CHESS 5100 APL: source as typed into IBM 5100 APL (lines starting with # are notes, not typed)
+# CalcSim Chess IBM 5100 APL: source as typed into IBM 5100 APL (lines starting with # are notes, not typed)
 # Board B: 120-vector (10 x 12 mailbox), always seen from the side to move (own pieces 1-6 = P N B R Q K,
 # the opponent's negative, off the board 7 or -7); a1 = 92, h1 = 99, a8 = 22, h8 = 29; "up" is -10.
 ∇INIT;Y

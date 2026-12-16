@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FEN -> the argument of CHESS 5100 APL's SETUP (black pieces as underscored letters, here circled capitals)."""
+"""FEN -> the argument of CalcSim Chess IBM 5100 APL's SETUP (black pieces as underscored letters, here circled capitals)."""
 import sys
 U = {c: chr(0x24B6 + ord(c) - 65) for c in 'PNBRQK'}
 def conv(fen):

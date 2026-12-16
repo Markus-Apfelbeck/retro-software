@@ -8,8 +8,7 @@ switches between them during a game. This folder holds the source of release **2
 The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64.
 Releases 2026.2 and 2026.3 carry **Xaver 1**, the same engine bytes in both, named so on the title screen, the help
 page and in the PGN tags: CalcSim Chess C64's "LEO IV+" search with LEO V's null-move pruning, 11 to 15 % faster per
-node than 2026.1 on both processors. (The 2026.1 disk named the same engine line "LEO IV+".) During development the
-program was called CHESSMSX-2026.
+node than 2026.1 on both processors. (The 2026.1 disk named the same engine line "LEO IV+".)
 
 **MSX1 is not supported.** The program needs an MSX2's video chip (the V9938's 512 x 212 mode) and its memory
 mapper; on an MSX1 the cartridge does nothing and BASIC starts as without it.

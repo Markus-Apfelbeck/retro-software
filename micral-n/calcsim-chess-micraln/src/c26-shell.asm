@@ -1,8 +1,8 @@
 . ================================================================================================
-. CHESS8008-2026 - MicroChess for the R2E Micral N (Intel 8008), the completed edition of 2026:
-. CHESS2200-2026 (Datapoint 2200 Version II) translated to the 8008; [8008] marks every change.
-. CHESS2200-2026 - MicroChess for the Datapoint 2200 Version II, the completed edition of 2026.
-. A port of CHESS8080-2026 (CHESS51 completed 2026-12-01: legal chess, alpha-beta search with
+. CalcSim Chess Micral N: chess for the R2E Micral N (Intel 8008), derived from MicroChess (2026):
+. CalcSim Chess Datapoint 2200 (Datapoint 2200 Version II) translated to the 8008; [8008] marks every change.
+. CalcSim Chess Datapoint 2200: chess for the Datapoint 2200 Version II, derived from MicroChess (2026).
+. A port of CalcSim Chess Poly-88 (CHESS51 completed 2026-12-01: legal chess, alpha-beta search with
 . iterative deepening, quiescence, check extension, futility pruning, MVV-LVA and killer move
 . ordering, piece-square evaluation, an opening book), routine by routine, keeping its algorithm.
 . Not a 1970s original.
