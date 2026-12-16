@@ -1,8 +1,8 @@
 ; CalcSim Chess PET / VC 20 (LEO light): the game shell common to both machines. MIT, see LICENSE.
-; Derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com, through CHESS8080-2026 and CHESS64.
+; Derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com, through CalcSim Chess Poly-88 and CalcSim Chess C64.
 ;
-; The shell plays the game around the unchanged CHESS64 engine (src/b0, through tools/cbmport.py). It calls the
-; engine's own entry points only, as CHESS64's C64 shell does (c64/disp.a): INITT and NEWPOS for a new game, GENLEG
+; The shell plays the game around the unchanged CalcSim Chess C64 engine (src/b0, through tools/cbmport.py). It calls the
+; engine's own entry points only, as CalcSim Chess C64's C64 shell does (c64/disp.a): INITT and NEWPOS for a new game, GENLEG
 ; for the legal moves (and INCHK, set by it, for check), GAMEMV to play a move, THINK for the program's move, INSUF
 ; for a dead position. It never touches the engine's data except the interface cells named in b0/vars.a (VARS) and
 ; the level's cells (AVGT, MODE, LCRED, APRE).
@@ -430,7 +430,7 @@ PROK	!byte $51, $52, $42, $4e	; Q R B N
 PROC	!byte 7, 6, 5, 2		; the engine's piece codes
 
 ; ---------------------------------------------------------------- the level
-; Seven levels, in seconds a move on average: 2, 5, 10, 15, 30, 60, 180. Every level is CHESS64's average level
+; Seven levels, in seconds a move on average: 2, 5, 10, 15, 30, 60, 180. Every level is CalcSim Chess C64's average level
 ; (FAVG, FAVGCAP in the engine): the credit A = 14/15 of the level per searched move, the bound L = 14.8/15 of it on
 ; the running mean, the cap on one move 32/15 of it; at 15 s these are the C64 exhibit's 14.0 s, 14.8 s and 32 s.
 ; The engine keeps the bank and the slack itself (FCAPT). The ticks are the machine's interrupts: TPS a second (60,

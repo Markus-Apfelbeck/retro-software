@@ -1,11 +1,11 @@
 ;==============================================================================
-; pst-t4.asm - CHESS64-2026's Texel-tuned piece-square set t4 (TUNED = 4)
+; pst-t4.asm - CalcSim Chess C64's Texel-tuned piece-square set t4 (TUNED = 4)
 ;
 ; Data, not code. The material values and the two piece-square pages of
-; CHESS64's set t4, whose values were fitted to game results by Texel's
-; tuning method [1] on the C64 side. The file was generated from CHESS64's
+; CalcSim Chess C64's set t4, whose values were fitted to game results by Texel's
+; tuning method [1] on the C64 side. The file was generated from CalcSim Chess C64's
 ; source by a converter that repacks the 6510 layout into 0x88 rows (rank 1
-; first, white's view); the integers are CHESS64's unchanged, which node
+; first, white's view); the integers are CalcSim Chess C64's unchanged, which node
 ; identity requires. Used by the earlier feature sets; 2026.1 uses t11.
 ; The pages are data in ZB2's piece-free pages (core.asm, vars.asm).
 ;

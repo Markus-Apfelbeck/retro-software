@@ -1,6 +1,6 @@
 . ================================================================================================
-. CHESS2200 - MicroChess for the Datapoint 2200 Version II, restored edition (the 1976 algorithm).
-. A port of CHESS8080 (CHESS51 restored after the MicroChess algorithm, Poly-88, 1 Dec 2026),
+. MicroChess for the Datapoint 2200: the 1976 algorithm on the Datapoint 2200 Version II.
+. A port of MicroChess for the Poly-88 (CHESS51 restored after the MicroChess algorithm, Poly-88, 1 Dec 2026),
 . routine by routine, keeping its algorithm, its tables, its texts and its weaknesses.
 .
 . Copyright 1976 Peter Jennings benlo.com

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""neschr.py: the CHESS-NES pattern tables and the board's tile map, from CHESS64's own figurines.
+"""neschr.py: the CalcSim Chess NES pattern tables and the board's tile map, from CalcSim Chess C64's own figurines.
 
     tools/neschr.py GLYPHS OUTDIR
 
-GLYPHS is the generated tree's gfx/glyph24b.a (the bold set CHESS64's board shows: 6 types x OUTLINE, SOLID, MASK,
+GLYPHS is the generated tree's gfx/glyph24b.a (the bold set CalcSim Chess C64's board shows: 6 types x OUTLINE, SOLID, MASK,
 24 x 21 sprite blocks). OUTDIR/chr-pat.a gets CHRBG and CHRSP, OUTDIR/chr-sqt.a NBTILES, FONT0 and SQT:
   CHRBG  the background pattern table (256 tiles, 4 KB): tile 0 the frame (colour 0), the board's square tiles from
          1, the text font (tools/font5x7.py, ASCII $20-$7E) at tile ASCII + $80 in colour 1 on colour 0;
@@ -11,7 +11,7 @@ GLYPHS is the generated tree's gfx/glyph24b.a (the bold set CHESS64's board show
   SQT    26 x 9 tile numbers: square image i, its 3 x 3 tiles row by row. i = 13 * dark + p, p = 0 empty,
          1-6 a white P N B R Q K, 7-12 a black one.
 
-A square is CHESS64's look (c64/disp.a, SCHEME 2, STYLE 2) in one four-colour palette (0 frame, 1 white, 2 the dark
+A square is CalcSim Chess C64's look (c64/disp.a, SCHEME 2, STYLE 2) in one four-colour palette (0 frame, 1 white, 2 the dark
 squares' orange, 3 black): a light square is white with black ink, the white pieces as OUTLINE and the black ones as
 SOLID; a dark square is orange, the white pieces as SOLID in white and the black ones as SOLID in black. The 21 rows
 of a form stand at rows ROW0..ROW0+20 of the 24. Each square image is cut into nine 8 x 8 tiles and identical tiles

@@ -7,10 +7,10 @@
 ; the move just made leave its own king in check (ILLEG).
 ;
 ; Lineage. The generator walks MicroChess's piece list and direction tables
-; (DIRS, KNOFF) in MicroChess's order, as CHESS8080-2026 does. The order is
+; (DIRS, KNOFF) in MicroChess's order, as CalcSim Chess Poly-88 does. The order is
 ; not a detail: PICK chooses among equal order scores by position in the list,
-; so the order decides the node counts, and node identity with CHESS8080-2026
-; (10 Dec 2026) and then with CHESS64 needed it entry for entry. The
+; so the order decides the node counts, and node identity with CalcSim Chess Poly-88
+; (10 Dec 2026) and then with CalcSim Chess C64 needed it entry for entry. The
 ; quiescence uses its own generator with the same output (genc.asm).
 ;
 ; Move entries are 4 bytes, 4-byte aligned: from, to, flag, order score.
@@ -391,7 +391,7 @@ CHKQ:
 ; When the mover was not in check, did not move the king and did not capture
 ; en passant, only the line from the king through the vacated square can have
 ; opened: one DIRT look-up and at most one walk along that line. This is
-; CHESS8080-2026's shortcut; the other cases take the full test (ILFULL).
+; CalcSim Chess Poly-88's shortcut; the other cases take the full test (ILFULL).
 ;
 ;   In:       right after MAKE or MAKEQ: IXL = the flag, IXH = the mover (read
 ;             there since 2026.2, not from MFLAG and MPC: every caller calls
@@ -835,8 +835,8 @@ ADDQ:   ld      hl,(MVPUT)
 ;
 ; Order scores: captures 40h + 8 x victim - attacker (MVV-LVA on the type
 ; codes [1]), killers 38h / 37h, queening + 60h, under-promotions 1, quiet
-; moves the history counter (FHIST) or 0. These are CHESS8080-2026's numbers
-; with CHESS64's history added; PICK takes the highest, the first of equals.
+; moves the history counter (FHIST) or 0. These are CalcSim Chess Poly-88's numbers
+; with CalcSim Chess C64's history added; PICK takes the highest, the first of equals.
 ;
 ;   In:       GFROM, B = to, A = flag, CAPONL, QSTG, MVPUT.
 ;   Out:      the entry at MVPUT, MVPUT + 4 (or nothing, when QSTG drops it);

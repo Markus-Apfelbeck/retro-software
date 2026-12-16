@@ -13,7 +13,7 @@ if [ -z "${ASM8008:-}" ]; then
 fi
 for ed in CHESS8008 CHESS8008-2026; do
   case $ed in
-    CHESS8008) parts="src/head.inc src/ed1976.inc src/micral.inc src/CHESS2200.asm";;
+    CHESS8008) parts="src/head.inc src/ed1976.inc src/micral.inc src/microchess.asm";;
     CHESS8008-2026) parts="src/head.inc src/ed2026.inc src/micral.inc src/c26-shell.asm src/c26-engine.asm src/c26-io.asm src/c26-data-head.asm src/c26-data-tail.asm";;
   esac
   cat $parts > build/$ed.asm

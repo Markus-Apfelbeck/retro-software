@@ -1,7 +1,7 @@
 !ifdef NESMAP {
 !source "nes/b0core-nes.a"
 } else {
-; CHESS64-2026 B0 for the headless 6510 core (harness): the engine with stub entry and exit points.
+; CalcSim Chess C64 B0 for the headless 6510 core (harness): the engine with stub entry and exit points.
 ; Copyright 1976 Peter Jennings benlo.com (MicroChess); 2026 completion and 6510 code: MIT, see LICENSE.
 !cpu 6510
 ; (LEO I, W7 w7-cape) the cores compact a full game record themselves (GCAP drops the first ECAPK plies; the

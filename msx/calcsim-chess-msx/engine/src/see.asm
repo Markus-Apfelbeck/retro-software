@@ -16,7 +16,7 @@
 ; target square in its head and reports what the side to move would net.
 ; A negative result prunes the capture (QSPRN's rule 2 in search.asm).
 ;
-; Lineage and measurement. The routine is CHESS64-2026's 6510 SEE carried over
+; Lineage and measurement. The routine is CalcSim Chess C64's 6510 SEE carried over
 ; step for step on 11 Dec 2026. On the C64 it had won its self-play test at
 ; 15 s a move: +35.6 Elo (95 %: +20.9 to +50.5, 1,732 games), the first
 ; feature of LEO V. On the MSX it was kept only after the Z80 engine searched

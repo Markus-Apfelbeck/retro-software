@@ -1,4 +1,4 @@
-; CalcSim Chess VC 20 (LEO light): the VC 20 memory map over the unchanged CHESS64 engine. MIT, see LICENSE.
+; CalcSim Chess VC 20 (LEO light): the VC 20 memory map over the unchanged CalcSim Chess C64 engine. MIT, see LICENSE.
 ;
 ; The machine: a VC 20 (VIC-20), PAL or NTSC, with 32 KB of expansion RAM in blocks 1, 2 and 3 ($2000-$7FFF) and
 ; block 5 ($A000-$BFFF). The unexpanded 5 KB are $0000-$03FF and $1000-$1FFF; the VIC chip sees only those and the

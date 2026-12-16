@@ -21,7 +21,7 @@
 ; the piece-list slot of each occupied square is the byte at the same L one
 ; page up (SLTH); a piece's value is at L = square in the page VTH + code. One
 ; INC H moves from a square's piece to its slot while L keeps the 0x88 square
-; [1]. MicroChess and CHESS8080 kept only the piece list and searched it; the
+; [1]. MicroChess and MicroChess for the Poly-88 kept only the piece list and searched it; the
 ; 6510 edition steps an index register by 8 between parallel tables. On the
 ; Z80 the page trick is the cheaper form, and every hot routine uses it.
 ;
@@ -56,7 +56,7 @@ HMC     EQU 4323h       ; half-moves since the last capture or pawn move
 SCORE   EQU 4324h       ; material + PST without kings, white's view (2)
 POSLEN  EQU 38          ; PLIST .. SCORE+1
 
-; ---- engine cells (one page; the names are CHESS8080-2026's, so the harness
+; ---- engine cells (one page; the names are CalcSim Chess Poly-88's, so the harness
 ;      drives both engines by the same symbols) ----
 VARS    EQU 4400h
 GFROM   EQU VARS+0      ; generator: from square
@@ -211,7 +211,7 @@ GAME    EQU 4700h       ; game record: from, to, flag per ply (MAXNP x 3)
                         ; 4C00h-4F1Fh: GKEYS until 2026.2 (the 16-bit game keys, replaced by ZGK; engine log X-053): free
 UNDO    EQU 5000h       ; undo records, 16 bytes apart (64)
 MVSTK   EQU 5400h       ; move entries: from, to, flag, order score
-MVLIM   EQU MVSTK+0A00h ; no new node above this (CHESS8080-2026's limit: 640 entries)
+MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)
 VT      EQU 6000h       ; value tables: page VTH+code, [sq] low, [sq+8] high
 VTH     EQU 60h
 ; The Zobrist key tables (zobrist.asm). The key of piece code p on square s: bytes 0 and 1
@@ -230,7 +230,7 @@ ZCE4    EQU ZB2
 CRMH    EQU VTH+4       ; castling-right masks by square (the page of unused code 4)
 ATKH    EQU VTH+8       ; [to - king + 77h]: the piece bits that attack along that vector
                         ; (page of unused code 8); [0F0h + code]: the piece's bit (CHKQ)
-; FHIST: HIST, the history counters, 12 piece codes x 64 squares, CHESS64's 1 KB in 768 bytes. A code's
+; FHIST: HIST, the history counters, 12 piece codes x 64 squares, CalcSim Chess C64's 1 KB in 768 bytes. A code's
 ; row is 64 bytes at page P, L = sq OR bits (bits 00h, 08h, 80h or 88h: the 0x88 square leaves bits 3 and 7 free),
 ; P and bits per code from HCT (tables.asm). The rows sit where nothing else is: the VT pages of the unused codes
 ; 0 (6000h) and 12 (6C00h), whole; the upper halves of CRM's page (6480h; INITT fills CRM's whole page with 0FFh

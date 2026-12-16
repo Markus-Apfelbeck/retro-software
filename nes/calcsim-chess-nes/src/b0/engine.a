@@ -1,4 +1,4 @@
-; CHESS64-2026 edition B0: the engine. CHESS8080-2026's algorithm (MicroChess lineage, Copyright 1976 Peter
+; CalcSim Chess C64 edition B0: the engine. CalcSim Chess Poly-88's algorithm (MicroChess lineage, Copyright 1976 Peter
 ; Jennings benlo.com, MIT; completed 2026) as native 6510 code. Every routine keeps the 8080 routine's name and
 ; its effect on the board, the lists and the scores, so that the search visits the same nodes in the same order.
 ; Board: 0x88 page BRD ([sq] piece, [sq+8] slot) plus the piece list PLIST in zero page. Piece codes:
@@ -8840,7 +8840,7 @@ THRLS	= SAVY			; (E-175) LMRR's one-less mark: ADDMV's cell, free while LMRR run
 ;   (captures, promotions, checks) are exempt by rule (SEARCH's LMR test, INCK). A quiet move that attacks a more
 ;   valuable piece, or an undefended one, is a capture one ply later with SEE >= 1 by construction (the victim is worth
 ;   more than the attacker, or nothing can take back), so it belongs with the forcing moves rather than the quiet ones.
-;   The U06 diagnosis (E-173) found such moves among the refutations CHESS64 failed to see at match depth: 1...Ke7 in
+;   The U06 diagnosis (E-173) found such moves among the refutations CalcSim Chess C64 failed to see at match depth: 1...Ke7 in
 ;   U06 #127 after 1.Bb6 (the king attacks the undefended rook that alone guards b6) is found at depth 4 by the side
 ;   to move but stays hidden from the root at depth 5-6, because at ply 1 it is reduced. Without LMR the root avoids
 ;   1.Bb6 from depth 5. The same reasoning is the null-move threat of Donninger ('Null Move and Deep Search', ICCA
@@ -9441,7 +9441,7 @@ DRWSC	+ldw RV, $8000
 ; ---------------------------------------------------------------------------------------------------------------------
 ; PONTT: the reply to ponder on, read from the transposition table instead of searched.
 ;
-; MicroChess (1976) could not think on the opponent's time: the KIM-1 had one program and one keypad. CHESS64 has
+; MicroChess (1976) could not think on the opponent's time: the KIM-1 had one program and one keypad. CalcSim Chess C64 has
 ; pondered since W5 (LEO II). Its PONDER first guesses the visitor's reply with a depth-3 search (step 1), then thinks
 ; on the position after that reply. On 12 Dec 2026 the replays of about 5,200 program moves against Quirkafleeg showed
 ; that the table's move for the root after the program's own move predicts the reply as often as step 1 (50.7 % against

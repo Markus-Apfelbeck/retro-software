@@ -1,9 +1,9 @@
 ;==============================================================================
 ; pst-t0.asm - Michniewski's simplified piece-square tables (TUNED = 0)
 ;
-; Data, not code: the tables CHESS8080-2026 plays with, Tomasz Michniewski's
+; Data, not code: the tables CalcSim Chess Poly-88 plays with, Tomasz Michniewski's
 ; "Simplified Evaluation Function" [1] in the 0x88 layout, so the first Z80
-; core could search CHESS8080-2026's trees exactly. Page PSTPG1: pawn |
+; core could search CalcSim Chess Poly-88's trees exactly. Page PSTPG1: pawn |
 ; knight, bishop | rook; page PSTPG2: queen | king middle game, king end game
 ; at +80h. 0x88 rows, rank 1 first, white's view.
 ;

@@ -1,4 +1,4 @@
-; CHESS64-2026: the SAN parser (SANPARSE), split from c64/san.a for the parser overlay (LEO V, SPIO). MIT, see LICENSE.
+; CalcSim Chess C64: the SAN parser (SANPARSE), split from c64/san.a for the parser overlay (LEO V, SPIO). MIT, see LICENSE.
 ; With SPIO = 0 it is sourced in place in san.a (byte-identical to before); with SPIO = 1 chess64.a assembles it for
 ; SPRUN ($7C00, the top of MVSTK) and stores it under I/O at SPIOA; the stub SANPARSE in san.a copies it in per call.
 ; ---------------------------------------------------------------- the parser

@@ -3,7 +3,7 @@
 ;
 ; KPKA.BIN (the KPK bitbase, the pawn side to move) and KPKD.BIN (the defender
 ; to move), 12,288 bytes each, computed by engine/tools/kpkgen.py at every
-; build, and BOOK.BIN (the opening book, 1,514 bytes, CHESS64's book in the
+; build, and BOOK.BIN (the opening book, 1,514 bytes, CalcSim Chess C64's book in the
 ; engine's format, engine/data/book.bin). The engine holds two mapper segments for them after
 ; its table's (ENG_DATA 0127h): A = 1 / 2 / 3, B = 0 asks (CY: no segment, e.g.
 ; with "keep page 2"; else A = the segment, HL = the load address: 8000h for

@@ -3,7 +3,7 @@
 ;
 ; Two routines: SEELVA finds the next capturer (the least valuable attacker),
 ; SEEBK backs the gain list up into the exchange's value. They were carried
-; over from CHESS64-2026's 6510 SEE on 11 Dec 2026 with the rest of SEE, and are
+; over from CalcSim Chess C64's 6510 SEE on 11 Dec 2026 with the rest of SEE, and are
 ; tested with it: equal trees on the 6510 and the Z80 (see.asm's header has the
 ; measurements). A third, SEEATK (does one piece attack the target?), was folded
 ; into SEELVA in 2026.2 (below).

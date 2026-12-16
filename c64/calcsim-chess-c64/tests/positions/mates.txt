@@ -1,4 +1,4 @@
-# name|fen: 30 positions in which the side to move mates in 2 or 3, taken from CHESS64's own self-play games
+# name|fen: 30 positions in which the side to move mates in 2 or 3, taken from CalcSim Chess C64's own self-play games
 # ("game g ply p"), the mates confirmed by Stockfish 19 as a black box.
 mate in 2, game 1 ply 59|2r1r3/1p4p1/p2P2np/3k4/3P2P1/3K4/PP5P/3R3R b - - 0 30
 mate in 2, game 3 ply 144|2Q5/6k1/3K4/3P4/8/8/PP4P1/5R2 w - - 1 73

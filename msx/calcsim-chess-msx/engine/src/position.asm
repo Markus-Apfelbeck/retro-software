@@ -9,12 +9,12 @@
 ;
 ; Lineage. The position block is MicroChess's: a list of 32 piece slots
 ; (slot 0 the white king, 16 the black king) with the board as a second view.
-; CHESS8080-2026 added the board array, castling rights, the e.p. square and
+; CalcSim Chess Poly-88 added the board array, castling rights, the e.p. square and
 ; the half-move clock; this file keeps that block byte for byte (PLIST ..
 ; SCORE, 38 bytes) and its routine names, so one harness drives the 8080
 ; engine, the 6510 engine and this one by symbol.
 ;
-; Why value pages. CHESS8080-2026 looks up material and piece-square bonus
+; Why value pages. CalcSim Chess Poly-88 looks up material and piece-square bonus
 ; through a table index per move. Here VTINIT folds both into one 16-bit value
 ; per (piece code, square), black's negated, so MAKE adds the arriving and
 ; subtracts the leaving value with no colour test and no multiplication: two
@@ -68,7 +68,7 @@ I1DONE: DB      0                       ; 1 after INIT1 (0 in the file)
 ; The rows sit in the pages HISTP0 and HISTP1 whole and in the upper halves of
 ; HISTP2 and HISTP3 (vars.asm). Bytes that belong to no row are 0 and stay 0,
 ; so the sweep needs no row map. Halving at every THINK ages the counters, as
-; CHESS64 does: old cut-offs fade over a few moves.
+; CalcSim Chess C64 does: old cut-offs fade over a few moves.
 ;
 ;   In:       nothing.  Out: the rows cleared or halved.
 ;   Clobbers: F, DE, HL.
@@ -248,7 +248,7 @@ CALCSC: ld      hl,0
 
         IF FTP
 ; PHSUM (FTP) - PHASE = N + B + 2 R + 4 Q of both sides from the counts EPCN,
-; uncapped, as CHESS64's PHSUM (EVAL caps it at 24). Clobbers AF, B, HL.
+; uncapped, as CalcSim Chess C64's PHSUM (EVAL caps it at 24). Clobbers AF, B, HL.
 PHSUM:  ld      h,EPCNH
         ld      l,EPCNL+6
         ld      a,(hl)                  ; 2 x (the rooks)
@@ -333,7 +333,7 @@ SNAPLD: ld      hl,SNAP
 ;------------------------------------------------------------------------------
 ; KEYREC: ZGK[NPLY] = ZK, the game's key of the position at ply NPLY (read by
 ; REPS in the search and by ENG_STATE's threefold test). engine log X-053 (#4042): the
-; 16-bit POSKEY of CHESS8080-2026 and its record GKEYS are gone; their only
+; 16-bit POSKEY of CalcSim Chess Poly-88 and its record GKEYS are gone; their only
 ; reader, ENG_STATE, tells positions apart by these keys now.
 ;------------------------------------------------------------------------------
 KEYREC: ld      hl,(NPLY)               ; B2: ZK into ZGK (4 planes of 512)
@@ -353,9 +353,9 @@ KEYREC: ld      hl,(NPLY)               ; B2: ZK into ZGK (4 planes of 512)
 ; FENCMD - set up a position from a FEN string [1]
 ;
 ; INBUF holds "F <fen>", CR-terminated (ENG_SETFEN puts it there). The slots
-; are filled as CHESS8080-2026 fills them: kings 0 and 16, the other pieces in
+; are filled as CalcSim Chess Poly-88 fills them: kings 0 and 16, the other pieces in
 ; board order (a8 .. h1) from 1 and 17. With FHM the half-move clock is read
-; (as CHESS64 does in its FHM builds), otherwise it is 0; the move number is
+; (as CalcSim Chess C64 does in its FHM builds), otherwise it is 0; the move number is
 ; ignored. Castling rights without their king and rook at home are dropped.
 ;
 ;   In:       INBUF.
@@ -538,7 +538,7 @@ FENCMD: ld      hl,INBUF+1
 .bad:   call    NEWPOS
         jp      H012C
 
-; the set-up's two exits. The names are CHESS8080-2026's command-loop addresses; the harness stops on them.
+; the set-up's two exits. The names are CalcSim Chess Poly-88's command-loop addresses; the harness stops on them.
 H0072:  or      a                       ; (ENG_SETFEN: NC accepted)
         ret
 H012C:  scf                             ; (CY refused)

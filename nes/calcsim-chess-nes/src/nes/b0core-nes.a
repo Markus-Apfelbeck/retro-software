@@ -1,4 +1,4 @@
-; CHESS-NES: the headless engine core on the NES map (the harness's b0core.a for the NES). MIT, see LICENSE.
+; CalcSim Chess NES: the headless engine core on the NES map (the harness's b0core.a for the NES). MIT, see LICENSE.
 ; The generated tree's b0core.a sources this file when NESMAP is defined (tools/nesport.py), so every b0core-*
 ; flag chain builds for the NES unchanged. Assembled for its run address NESCODE in PRG-RAM; the boot code copies
 ; it there from PRG-ROM (the code modifies itself, so it cannot run from ROM).

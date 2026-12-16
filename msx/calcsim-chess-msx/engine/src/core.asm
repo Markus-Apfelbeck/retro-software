@@ -11,12 +11,12 @@
 ;
 ; Lineage. Peter Jennings' MicroChess (KIM-1, 6502, 1976) gave the algorithm:
 ; a piece list, direction tables and an exchange-counting evaluation. It was
-; carried to the Intel 8080 and, in 2026, completed as CHESS8080-2026 for the
+; carried to the Intel 8080 and, in 2026, completed as CalcSim Chess Poly-88 for the
 ; PolyMorphic Poly-88 (full rules, alpha-beta, iterative deepening,
-; quiescence). CHESS64-2026 rewrote that engine in 6510 code for the
+; quiescence). CalcSim Chess C64 rewrote that engine in 6510 code for the
 ; Commodore 64 and grew a modern search, one feature at a time, each kept only
 ; after a self-play test; its releases are LEO I to LEO V. This engine began on
-; 10 December 2026 as a native Z80 port of CHESS8080-2026 and took CHESS64's
+; 10 December 2026 as a native Z80 port of CalcSim Chess Poly-88 and took CalcSim Chess C64's
 ; features over one by one. Its line is called Xaver: ENG_INIT's name string
 ; reads "Xaver 1" from release 2026.2; the 2026.1 disk named the same line
 ; "CHESSMSX-2026 LEO IV+".
@@ -29,7 +29,7 @@
 ; here by construction, and several defects were found on both sides because
 ; two independent codings disagreed (see tt.asm and search.asm).
 ;
-; The 2026.2 feature set, Xaver 1 (the defaults below): CHESS64's "LEO IV+"
+; The 2026.2 feature set, Xaver 1 (the defaults below): CalcSim Chess C64's "LEO IV+"
 ; with LEO V's null-move pruning:
 ;   search   negamax alpha-beta with iterative deepening, a root aspiration
 ;            window, check extension, null-move pruning (null2), reverse
@@ -37,9 +37,9 @@
 ;            generation, quiescence with delta and SEE pruning and evasions,
 ;            killers, history, a two-slot transposition table, repetition
 ;            draws on the 32-bit game keys;
-;   eval     tapered piece-square tables (CHESS64's Texel-tuned set t11),
+;   eval     tapered piece-square tables (CalcSim Chess C64's Texel-tuned set t11),
 ;            passed pawns, mop-up, 50-move pressure, a K+P v K bitbase;
-;   book     CHESS64's opening book.
+;   book     CalcSim Chess C64's opening book.
 ; Measured cost on the depth-4 gate set (36 positions, 88,541 nodes, 12 Dec
 ; 2026): 14,765 T-states per node on the MSX's Z80 at 3.58 MHz with its M1
 ; wait state, 5,185 cycles per node on the R800 at 7.16 MHz with the turbo R's
@@ -67,7 +67,7 @@
 ;                 transposition table, the bitbase and the book
 ;
 ; Build flags. Each feature can be switched off with -DNAME=0 on the
-; command line; the names are CHESS64-2026's, so a flag here means the same
+; command line; the names are CalcSim Chess C64's, so a flag here means the same
 ; code there. The defaults are the 2026.2 release. Earlier feature sets stay
 ; buildable for the reference tests, for example LEO III (the default of
 ; 11 Dec 2026): -DTTBNDFIX=0 -DTTFW=0 -DTTBUMP=0 -DFSEE=0 -DEPK1=4 -DEPK2=2.
@@ -91,7 +91,7 @@
 ;   FHIST     the history heuristic
 ;   FGENQ     the quiet stage by its own generator GENQ (default where FHIST
 ;             and FSTG are on; 2026.2)
-;   FNULL     null-move pruning, CHESS64 LEO V's null2 (2026.2; -DFNULL=0
+;   FNULL     null-move pruning, CalcSim Chess C64 LEO V's null2 (2026.2; -DFNULL=0
 ;             gives 2026.1's LEO IV+ search)
 ;   FSOFT     the soft stop between iterations, asked for by ENG_THINK's flag
 ;             bit 2 (2026.2; the program does not ask for it yet)
@@ -117,7 +117,7 @@
         DEFINE FRFP 1                   ; reverse futility, DEPTH 1-3, margin 100 a ply
         ENDIF
         IFNDEF FTT
-        DEFINE FTT 1                    ; the transposition table (CHESS64's two-slot buckets, widened into the mapper)
+        DEFINE FTT 1                    ; the transposition table (CalcSim Chess C64's two-slot buckets, widened into the mapper)
         ENDIF
         IFNDEF TTBNDFIX
         DEFINE TTBNDFIX 1               ; 0 = LEO I-III's node-end bound defect, kept for reference (tt.asm)
@@ -140,17 +140,17 @@
         DEFINE FSEE 1                   ; LEO V's first feature: the exchange decides QSPRN's rule 2 (see.asm)
         ENDIF
         IFNDEF FSOFT
-        DEFINE FSOFT 1                  ; (engine log X-041) the soft stop between iterations (CHESS64 LEO V FAVG's THAVG), asked for by ENG_THINK flag bit 2
+        DEFINE FSOFT 1                  ; (engine log X-041) the soft stop between iterations (CalcSim Chess C64 LEO V FAVG's THAVG), asked for by ENG_THINK flag bit 2
         ENDIF
         IFNDEF FNULL
-        DEFINE FNULL 1                  ; (2026.2) CHESS64 LEO V null2 (E-103, E-108: NULLD 2, NULLNW 0); -DFNULL=0 = 2026.1's LEO IV+
+        DEFINE FNULL 1                  ; (2026.2) CalcSim Chess C64 LEO V null2 (E-103, E-108: NULLD 2, NULLNW 0); -DFNULL=0 = 2026.1's LEO IV+
         ENDIF
         IF FSEE && !FQS
         DISPLAY "FSEE needs FQS"
         ASSERT  0
         ENDIF
         IFNDEF TUNED
-        DEFINE TUNED 11                  ; the piece-square set: 11 = CHESS64's tapered t11, 4 = Texel t4, 0 = Michniewski
+        DEFINE TUNED 11                  ; the piece-square set: 11 = CalcSim Chess C64's tapered t11, 4 = Texel t4, 0 = Michniewski
         ENDIF
         IFNDEF FKPK
         DEFINE FKPK 1                   ; MSX only: the K+P v K bitbase in two mapper segments, used once loaded
@@ -165,7 +165,7 @@
         DEFINE ASPW 50                  ; FASP: the half width
         ENDIF
         IFNDEF FMU
-        DEFINE FMU 1                    ; the mop-up in pawnless endings (no K+B+N v K term, as in CHESS64)
+        DEFINE FMU 1                    ; the mop-up in pawnless endings (no K+B+N v K term, as in CalcSim Chess C64)
         ENDIF
         IFNDEF FTP
         DEFINE FTP 1                    ; the tapered evaluation: two table sets blended by the game phase
@@ -180,7 +180,7 @@
         DEFINE FHIST 1                  ; the history heuristic (depth squared at a quiet cut-off)
         ENDIF
         IFNDEF FQSC
-        DEFINE FQSC 1                   ; CHESS64's QSCMODE 2: evasions at the first quiescence ply
+        DEFINE FQSC 1                   ; CalcSim Chess C64's QSCMODE 2: evasions at the first quiescence ply
         ENDIF
         IFNDEF FPP
         DEFINE FPP 1                    ; passed pawns in the end game (end-game half only, as LEO III)
@@ -191,7 +191,7 @@
         DEFINE FPC 0
         ENDIF
         IFNDEF FBOOK
-        DEFINE FBOOK 1                  ; CHESS64's opening book in a mapper segment, used once loaded
+        DEFINE FBOOK 1                  ; CalcSim Chess C64's opening book in a mapper segment, used once loaded
         ENDIF
         IFNDEF FLMR
         DEFINE FLMR 1                   ; late-move reductions by the logarithmic table from DEPTH 2
@@ -299,10 +299,10 @@ SEEEND:
 ; about 1 KB of code room for the tapered evaluation. The file therefore runs
 ; from 0100h to the last of them; ZB2's other bytes are zeros in the file.
         IF TUNED = 4
-        INCLUDE "pst-t4.asm"            ; CHESS64's Texel set t4
+        INCLUDE "pst-t4.asm"            ; CalcSim Chess C64's Texel set t4
         ELSE
         IF TUNED = 11
-        INCLUDE "pst-t11.asm"           ; CHESS64's tapered set t11 (FTP)
+        INCLUDE "pst-t11.asm"           ; CalcSim Chess C64's tapered set t11 (FTP)
         ELSE
         INCLUDE "pst-t0.asm"            ; Michniewski's simplified tables
         ENDIF

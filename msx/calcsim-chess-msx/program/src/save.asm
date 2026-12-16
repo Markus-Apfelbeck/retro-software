@@ -26,7 +26,7 @@
 ; buffer), without touching the game. A new version number would have locked
 ; the older programs out of the short files too.
 ;
-; The score file (CHESS64 LEO II's rules for it: one file per game, no append,
+; The score file (CalcSim Chess C64 LEO II's rules for it: one file per game, no append,
 ; every error leaves the game usable): at the game's end SCSAVE writes
 ; SCOREnnn.PGN, nnn one above the highest number on the disk, as the PGN export
 ; plus the statistics block, the level and the seconds per side as extra tags.

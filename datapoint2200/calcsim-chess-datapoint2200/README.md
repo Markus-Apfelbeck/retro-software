@@ -52,7 +52,7 @@ H:L pointer and a 16-level return stack. `OPTIMIZATION.md` holds the measured me
   page must find it there on every straight-line path.
 
 **One command:** `sh datapoint2200/calcsim-chess-datapoint2200/build.sh`. For each program the script:
-1. joins the parts in `src/` (MicroChess: `head.inc ed1976.inc boot.inc io.inc CHESS2200.asm`; CalcSim Chess:
+1. joins the parts in `src/` (MicroChess: `head.inc ed1976.inc boot.inc io.inc microchess.asm`; CalcSim Chess:
    `head.inc ed2026.inc boot.inc io.inc` and the five `c26-*.asm` parts);
 2. assembles them to `build/<name>.bin` (`CHESS2200` or `CHESS2200-2026`, from address 0), with listing and
    symbols;

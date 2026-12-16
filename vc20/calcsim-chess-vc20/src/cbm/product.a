@@ -1,5 +1,5 @@
 ; CalcSim Chess PET / VC 20 (LEO light): the program's layout, common to both machines. MIT, see LICENSE.
-; Derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com, through CHESS8080-2026 and CHESS64.
+; Derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com, through CalcSim Chess Poly-88 and CalcSim Chess C64.
 ;
 ; The top file (tools/mkprod.sh writes it) holds the machine's map (pet/map.a or vc20/map.a), LEO VII's flag chain
 ; written flat, and the product's flags (FCONS 0, TABREL 1, STREL 1, FTHI 1); then this file. The load image is:

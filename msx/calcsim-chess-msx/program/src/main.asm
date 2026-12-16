@@ -9,7 +9,7 @@
 ; The engine (CHESSENG.BIN, engine/) is a separate file reached only through
 ; its jump table at 0100h.
 ;
-; Lineage. The look, the keys and the tone are CHESS64 LEO II's on the
+; Lineage. The look, the keys and the tone are CalcSim Chess C64 LEO II's on the
 ; Commodore 64: the white and orange board in a brown frame, light-blue
 ; last-move brackets, green hint brackets, F1 "the computer plays", F5 the
 ; level, F8 help, the self-ironic title and the MIT licence line with Peter
