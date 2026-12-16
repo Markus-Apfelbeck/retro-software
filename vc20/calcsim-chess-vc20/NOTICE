@@ -1,0 +1,47 @@
+CalcSim Chess VC 20 2026.1: notice on its parts and their terms
+
+1. The program and the engine
+
+   The source (src/), the tools (tools/), the tests (tests/), build.sh and
+   the documents are the project's own work, MIT (LICENSE), derived from
+   MicroChess, Copyright 1976 Peter Jennings, benlo.com. Peter Jennings has
+   given the project his consent to use MicroChess and its derivations. The
+   engine is CHESS64's, the engine of CalcSim Chess C64 (c64/calcsim-chess-c64
+   in this repository), which descends from MicroChess through
+   CHESS8080-2026 (poly88/chess51/chess8080-2026).
+
+2. The opening table
+
+   The table BOOKT in src/b0/tables.a holds the 20 opening lines of
+   CHESS8080-2026 (main lines for both colours), which CHESS64 took over
+   with its tables; the project's own work, MIT. The larger opening books
+   of CalcSim Chess C64, chosen from lichess-org/chess-openings, are not
+   part of this program.
+
+3. The piece-square tables
+
+   src/b0/pst-t11ks.a and pst2-t11.a are CalcSim Chess C64's, fitted by
+   the project's Texel tuner (the project's own work, MIT) on positions
+   from the program's own games and its matches, labelled by Stockfish 19
+   run as a black box. The tables the engine started from were Tomasz
+   Michniewski's "Simplified Evaluation Function" values as published on
+   the Chess Programming Wiki.
+
+4. The figurines
+
+   The piece characters were drawn for this program as dot patterns in
+   tools/vcglyph.py, which writes src/vc20/glyphs.a; nothing was copied.
+
+5. The tape writer
+
+   ../../tools/cbmtap/cbmtap.py is the project's own work, MIT. It writes
+   the tape as the VC 20's KERNAL SAVEs a program; the pulse lengths were
+   measured on the project's emulator running Commodore's KERNAL as a
+   black box.
+
+6. What is not here
+
+   No ROM of any machine, no KERNAL or BASIC code, no disk-operating-system
+   files, and no code, image or data of any other chess program. The disk
+   and the tape hold only this program. ACME and VICE's c1541 are not
+   included.

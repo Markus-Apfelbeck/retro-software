@@ -1,0 +1,57 @@
+; CalcSim Chess PET / VC 20: the panel's texts, in screen codes (ACME's !scr: lower case in the source is shown in
+; capitals by the machines' upper-case character sets). MIT, see LICENSE.
+; Each string ends with 0; STRL/STRH index them by the constants below. The panel is 14 characters wide on the
+; 4032 and the VC 20, so every text keeps to 14.
+!macro str .t {
+	!scr .t
+	!byte 0
+}
+STITLE	= 0
+SYOUR	= 1
+SCHECK	= 2
+STHINK	= 3
+SBOOK	= 4
+SLAST	= 5
+SILLEG	= 6
+SLEVEL	= 7
+RMATEW	= 8
+RMATEB	= 9
+RSTALE	= 10
+RD75	= 11
+RDEAD	= 12
+RNOMV	= 13
+SBENCH	= 14
+SNODES	= 15
+STICKS	= 16
+SNPS	= 17
+RLONG	= 18
+SCORE0	= 19
+NSTR	= 20
+T00	+str "calcsim chess"
+T01	+str "your move"
+T02	+str "check"
+T03	+str "thinking"
+T04	+str "book move"
+T05	+str "last "
+T06	+str "illegal move"
+!if CBMVC20 {
+T07	+str "lv "
+} else {
+T07	+str "level "
+}
+T08	+str "white mates"
+T09	+str "black mates"
+T10	+str "stalemate"
+T11	+str "draw: 75 moves"
+T12	+str "dead position"
+T13	+str "no move"
+T14	+str "bench "
+T15	+str "nodes "
+T16	+str "ticks "
+T17	+str "n/s "
+T18	+str "game too long"
+T19	+str "score "
+STRL	!byte <T00, <T01, <T02, <T03, <T04, <T05, <T06, <T07, <T08, <T09
+	!byte <T10, <T11, <T12, <T13, <T14, <T15, <T16, <T17, <T18, <T19
+STRH	!byte >T00, >T01, >T02, >T03, >T04, >T05, >T06, >T07, >T08, >T09
+	!byte >T10, >T11, >T12, >T13, >T14, >T15, >T16, >T17, >T18, >T19

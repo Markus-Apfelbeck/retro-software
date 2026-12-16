@@ -10,6 +10,7 @@ keep their licences (`asm80`: see its `NOTICE`); the rest are the project's own 
 | [`asm8008/`](asm8008/PINNED.md) | the project's Intel 8008 assembler ([syntax](asm8008/SYNTAX.md)) | Rust | `micral-n/`, `datapoint2200/fp-package-analysis` |
 | [`asm88/`](asm88/README.md) | an assembler for the dialect of PolyMorphic's own 8080 assembler (ASM G03) | Python 3 | `poly88/chess51` |
 | [`bas5100/`](bas5100/README.md) | a fast host interpreter for the subset of IBM 5100 BASIC that CHESS 5100 uses; for development, not for the build | Python 3 | `ibm5100/chess-basic` |
+| [`cbmtap/`](cbmtap/README.md) | a Commodore PRG as a TAP tape image (version 1), as the PET's or the VC 20's KERNAL SAVEs it | Python 3 | `pet/`, `vc20/` |
 | [`dp2200asm/`](dp2200asm/PINNED.md) | the project's Datapoint 2200 assembler, written from the 1971 Programmers' Manual | Python 3 | `datapoint2200/` |
 | [`lbas/`](lbas/README.md) | labelled BASIC to the numbered BASIC the 5100 wants | Python 3 | `ibm5100/chess-basic` |
 | [`mktape5100/`](mktape5100/README.md) | BASIC files, storage dumps and APL workspaces onto an IBM 5100 data cartridge image | Python 3 | `ibm5100/` |
