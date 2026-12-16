@@ -1,4 +1,4 @@
-; (E-154) the LEO VI.1 reference with the speed (wf/speed: FSATK 2 + FSZP, node-identical, -6.6 % node time): the core of
+; the LEO VI.1 reference with the speed (wf/speed: FSATK 2 + FSZP, node-identical, -6.6 % node time): the core of
 ; LEO VI.1 + speed, the OLD side of the SPRTs after FQCK
 FSATK = 2
 FSZP = 1

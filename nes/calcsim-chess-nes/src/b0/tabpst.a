@@ -39,21 +39,21 @@ VALQ = 900
 !source "b0/pst-t4.a"
 }
 !if TUNED = 11 {
-!ifndef PSTV { PSTV = 0 }	; (E-151) an opening variant of t11's middle-game set (tools/pstdelta.py; 0 bytes of code)
+!ifndef PSTV { PSTV = 0 }	; an opening variant of t11's middle-game set (tools/pstdelta.py; 0 bytes of code)
 !if PSTV = 0 {
 !source "b0/pst-t11.a"	; (W1 t6) the tapered fit's middle-game set (FTP; the end-game set is b0/pst2-t11.a)
 }
 !if PSTV = 1 {
-!source "b0/pst-t11od.a"	; (E-151) development: the bishops' home squares c1 -20, f1 -10
+!source "b0/pst-t11od.a"	; development: the bishops' home squares c1 -20, f1 -10
 }
 !if PSTV = 2 {
-!source "b0/pst-t11ks.a"	; (E-151) king-side pawns: g3 -12, g4, g5, h4, h5 -20
+!source "b0/pst-t11ks.a"	; king-side pawns: g3 -12, g4, g5, h4, h5 -20
 }
 !if PSTV = 3 {
-!source "b0/pst-t11odks.a"	; (E-151) both
+!source "b0/pst-t11odks.a"	; both
 }
 !if PSTV = 4 {
-!source "b0/pst-t11ksr7.a"	; (E-148) ks + the rook on the seventh rank +10 (screen)
+!source "b0/pst-t11ksr7.a"	; ks + the rook on the seventh rank +10 (inert on the screens, not adopted)
 }
 }
 !if TUNED = 12 {
