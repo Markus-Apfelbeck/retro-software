@@ -1,7 +1,7 @@
 ;==============================================================================
 ; menu.asm - the pull-down menus
 ;
-; Why a menu bar on an 8-bit chess program. CHESS64 had only function keys;
+; Why a menu bar on an 8-bit chess program. CalcSim Chess C64 had only function keys;
 ; on the MSX, with a mouse and three languages, a menu shows what the keys
 ; do, in the player's language, and needs no manual. Every item does what a
 ; key does, and the key is shown at the item's right, so the menu also

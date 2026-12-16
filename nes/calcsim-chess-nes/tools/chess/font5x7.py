@@ -1,4 +1,4 @@
-"""The CHESS-NES text font: 5 x 7 glyphs drawn for this cartridge (MIT, see LICENSE), each in an 8 x 8 cell
+"""The CalcSim Chess NES text font: 5 x 7 glyphs drawn for this cartridge (MIT, see LICENSE), each in an 8 x 8 cell
 (columns 1-5, rows 0-6; row 7 and columns 0, 6, 7 blank, so text needs no spacing). ASCII $20-$7E.
 '#' is ink, '.' is paper. Lower case has its x-height at row 2 and descenders (g j p q y) end at row 7."""
 

@@ -1,4 +1,4 @@
-; CHESS-NES: the engine's clock on the NES (FEASIBILITY.md section 2). MIT, see LICENSE.
+; CalcSim Chess NES: the engine's clock on the NES (FEASIBILITY.md section 2). MIT, see LICENSE.
 ;
 ; The engine measures time in TIMER, two bytes that the C64's frame interrupt advances once a frame; ELAPS reads
 ; both bytes between sei and cli, so that no tick lands between the two loads. On the NES the frame interrupt is the

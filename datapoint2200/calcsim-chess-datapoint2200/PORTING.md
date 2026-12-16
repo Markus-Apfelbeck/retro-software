@@ -68,19 +68,19 @@ old set's H:L. The Reference Manual does not say so. TICK first read `BETA; PUSH
 set's H:L, and its closing POP gave that value to the beta set. FLUSH, which keeps its pointer into the
 screen copy in the beta H:L across its interrupt window, then sent the wrong cells to the screen. The gate-level board
 did exactly that, and the screen was damaged once the clock ran. The chip model switched at once, and the program seemed
-correct there (calcsim #3831). TICK now reads `BETA; LAA; PUSH`: the LAA takes 3.2 µs a tick. With it, the
+correct there. TICK now reads `BETA; LAA; PUSH`: the LAA takes 3.2 µs a tick. With it, the
 2026 tape gives the same screens, pixel for pixel, on both models. The rule for 2200 code: after a register-set
 switch, the next instruction must not use H:L as an address (no PUSH, LrM, LMr or ALU M form). TICK was the only
 place in either edition that broke it; the soft stack's BETA is followed by POP or by a register load.
 
-## The clock handler must not run twice at once (revision r2, 9 Dec 2026)
+## The clock handler must not run twice at once (2026.1 revision 2, 9 Dec 2026)
 
-Taking the 1 ms interrupt does not disable interrupts. In the first release (r1) TICK ran with them on, so a
+Taking the 1 ms interrupt does not disable interrupts. In the first release (2026.1) TICK ran with them on, so a
 request that was held (by a DI section) and taken late could be followed by the next request while TICK was still
 running. TICK then ran inside TICK; the inner one ended with ALPHA, and the outer one went on in the alpha set: its
-stores went through the main program's H:L and its POP overwrote it (calcsim #3862). On the chip engine it once
+stores went through the main program's H:L and its POP overwrote it. On the chip engine it once
 turned a 5-second move limit into 141.9 seconds, and in a tournament on the gate engine three games stopped
-answering. Revision r2 makes TICK impossible to enter twice: location 0 holds `DI; JMP TICK`, and TICK ends with
+answering. Revision 2 makes TICK impossible to enter twice: location 0 holds `DI; JMP TICK`, and TICK ends with
 `POP; ALPHA; EI; RET`. EI takes effect after the next instruction (Reference Manual p. 3-3), so the return comes
 first. It costs one DI and one EI a tick. The 1976 edition has no clock; its tape is unchanged.
 

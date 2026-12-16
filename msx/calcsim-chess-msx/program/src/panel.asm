@@ -6,7 +6,7 @@
 ; the key block (bottom), and the help page (F8). Each part is drawn when its
 ; content changes, never per frame.
 ;
-; Lineage. The key block and the status line are CHESS64 LEO II's ("F1 Side
+; Lineage. The key block and the status line are CalcSim Chess C64 LEO II's ("F1 Side
 ; F5 Level / ? Hint F8 Help", the depth and move after the computer's move),
 ; given two full rows here, or one row of kanji; the menu bar and the CPU
 ; line (Z80 3.58 MHz or R800 7.16 MHz on a turbo R) are new on the MSX.
@@ -430,7 +430,7 @@ SR800:  DB      "R800  7.16 MHz", 0
 
 ;------------------------------------------------------------------------------
 ; DRAWSTAT: the status bar: STATID, and after the computer's move its depth and
-; move (the CHESS64 LEO II status line)
+; move (the CalcSim Chess C64 LEO II status line)
 ;   Clobbers: AF, BC, DE, HL, IX.
 ;------------------------------------------------------------------------------
 DRAWSTAT:

@@ -1,4 +1,4 @@
-; CHESS-NES: the NES memory map over the unchanged CHESS64 engine (MMC5, PRG mode 3; FEASIBILITY.md section 3).
+; CalcSim Chess NES: the NES memory map over the unchanged CalcSim Chess C64 engine (MMC5, PRG mode 3; FEASIBILITY.md section 3).
 ; MIT, see LICENSE. The engine's data definitions in moved pages read `$xxxx + RP_pp` in the generated tree
 ; (tools/nesport.py); these are the page relocations. Each keeps the page number's low nibble, so the 4-page
 ; alignments (HIST, TT) and ZOB's page bits 2-3 hold, and every low byte is the C64's.

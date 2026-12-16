@@ -1,10 +1,10 @@
 ;==============================================================================
 ; book.asm - the opening book, read from a memory-mapper segment
 ;
-; History. The book came to the MSX engine on 11 Dec 2026, CHESS64-2026's disk
+; History. The book came to the MSX engine on 11 Dec 2026, CalcSim Chess C64's disk
 ; book byte for byte (1,514 bytes: BOOK.BIN on the play disk). Its lines are
 ; taken from the ECO list of lichess-org/chess-openings (CC0-1.0, commit
-; 48a8c0e7), chosen and shaped for CHESS64 with a black-box evaluator; the
+; 48a8c0e7), chosen and shaped for CalcSim Chess C64 with a black-box evaluator; the
 ; book's data is in this repository as engine/data/book.bin. The walker below
 ; was then checked move for move against the 6510's: on the real books (564
 ; line prefixes, each at 19 clock values) and on a synthetic stress book (277
@@ -16,7 +16,7 @@
 ; into 8000h-BFFFh only while BOOK runs; TTMAP puts the transposition table's
 ; segment back afterwards.
 ;
-; Layout. The books are CHESS64-2026's FBOOK2 books: BOOKW when White is to move,
+; Layout. The books are CalcSim Chess C64's FBOOK2 books: BOOKW when White is to move,
 ; BOOKB when Black is. A book is a list of lines from the start position,
 ; front-coded: a byte k (plies shared with the line before), the line's further
 ; moves as (from, to) 0x88 bytes, FFh; FEh ends the book. A from byte with bit 3

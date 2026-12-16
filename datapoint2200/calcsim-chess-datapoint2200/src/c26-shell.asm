@@ -1,6 +1,6 @@
 . ================================================================================================
-. CHESS2200-2026 - MicroChess for the Datapoint 2200 Version II, the completed edition of 2026.
-. A port of CHESS8080-2026 (CHESS51 completed 2026-12-01: legal chess, alpha-beta search with
+. CalcSim Chess Datapoint 2200: chess for the Datapoint 2200 Version II, derived from MicroChess (2026).
+. A port of CalcSim Chess Poly-88 (CHESS51 completed 2026-12-01: legal chess, alpha-beta search with
 . iterative deepening, quiescence, check extension, futility pruning, MVV-LVA and killer move
 . ordering, piece-square evaluation, an opening book), routine by routine, keeping its algorithm.
 . Not a 1970s original.

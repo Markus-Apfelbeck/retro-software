@@ -83,7 +83,7 @@
 ; piece and then reads HCUR for every target square. The 6510 edition patches
 ; the row's address into its own instructions instead (self-modifying code);
 ; the Z80 keeps it in HCUR, one memory word, which GEN reads per move. Added
-; with CHESS64's LEO III history heuristic on 11 Dec 2026 (search trees equal
+; with CalcSim Chess C64's LEO III history heuristic on 11 Dec 2026 (search trees equal
 ; to the 6510's).
 ;
 ;   In:       A = piece code.   Out: HCUR = the row's address.

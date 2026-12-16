@@ -1,4 +1,4 @@
-; CHESS64-2026: zero page shared by the shell and the SAN module (san.a). MIT, see LICENSE.
+; CalcSim Chess C64: zero page shared by the shell and the SAN module (san.a). MIT, see LICENSE.
 P1	= $92			; source pointer
 T0	= $96
 T1	= $97

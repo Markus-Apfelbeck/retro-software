@@ -5,7 +5,7 @@ algorithm and the moves stay the same, with a target of about 10 minutes a move 
 
 ## Measurement
 
-GO on the 36 positions of `test/go-positions.txt` at levels S, B and N. The times are 8008 machine time at 500 kHz on
+GO on the 36 positions of `tests/go-positions.txt` at levels S, B and N. The times are 8008 machine time at 500 kHz on
 chip-i8008. Before the pass, a profile at level S over the 36 positions put 61 % of the time in CMOVE's search of
 BOARD (CMLOOP) and 8 % in SRET.
 

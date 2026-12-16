@@ -1,5 +1,5 @@
 ;==============================================================================
-; CHESSMSX-2026: the null move's key and side update (FNULL, engine log X-039)
+; CalcSim Chess MSX: the null move's key and side update (FNULL, engine log X-039)
 ;
 ; Assembled in ZB2's page 0 after SEE when FSEE is on (core.asm: the main code
 ; window 0100h-2FFFh is full), else after CHILD in search.asm.
@@ -8,7 +8,7 @@
 ;------------------------------------------------------------------------------
 ; NULLK: apply (or take back) a pass to the Zobrist key and the side to move.
 ;
-; A pass touches three of ZCE4's key components (zobrist.asm, the CHESS64 key
+; A pass touches three of ZCE4's key components (zobrist.asm, the CalcSim Chess C64 key
 ; layout since B2): the old e.p. file leaves the key, the "no e.p." entry
 ; (16 + 12, since 0CCh AND 15 = 12) enters it, and the side entry (32)
 ; toggles. Because XOR is its own inverse, one routine does and undoes the

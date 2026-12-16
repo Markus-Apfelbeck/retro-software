@@ -1,7 +1,7 @@
 ;==============================================================================
-; CHESSMSX-2026 / Xaver: GENQ, the quiet stage's generator (engine log X-052, 12 Dec 2026)
+; CalcSim Chess MSX, engine Xaver: GENQ, the quiet stage's generator (engine log X-052, 12 Dec 2026)
 ;
-; Purpose. At a full-width node the staged search (FSTG, CHESS64 E-023) tries
+; Purpose. At a full-width node the staged search (FSTG, CalcSim Chess C64 E-023) tries
 ; the table move, then the captures (GENC), and only then, if owed, the quiet
 ; moves. Until engine log X-052 the quiet stage ran the full generator GEN with QSTG = 1,
 ; ADDMV throwing the capture stage's moves away again. GENQ stores the same

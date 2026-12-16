@@ -3,7 +3,7 @@
 
 Each piece is drawn from simple shapes (circles, ellipses, polygons) in a 20 x 20 unit box with square units, on a
 large canvas, outlined by erosion, and reduced to the board's 40 x 20 pixels (SCREEN 7 pixels are half as wide as
-tall, so one unit is 2 x 1 pixels). The bold outline of CHESS64 LEO II is kept: 1 physical pixel (2 x 1 screen
+tall, so one unit is 2 x 1 pixels). The bold outline of CalcSim Chess C64 LEO II is kept: 1 physical pixel (2 x 1 screen
 pixels) of black round every piece, light inner lines on the black pieces.
 
 Each shape is stored once with 2 bits per pixel: 0 transparent, 1 outline, 2 fill, 3 inner line. The program

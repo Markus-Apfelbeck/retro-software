@@ -1,7 +1,7 @@
 ;==============================================================================
 ; stats.asm - the statistics (F6, and at the game's end)
 ;
-; Lineage: CHESS64 LEO II's statistics block on the C64: the result, the moves,
+; Lineage: CalcSim Chess C64 LEO II's statistics block on the C64: the result, the moves,
 ; the computer's average depth, its nodes per second (its searches' nodes over
 ; their time) and its longest decision. Counted once per decision of the
 ; computer, after the search (STACC in COMPMV), never inside it; book moves are

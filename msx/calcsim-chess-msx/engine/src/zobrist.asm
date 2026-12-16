@@ -8,7 +8,7 @@
 ; 15); "none", 0CCh, is entry 28) and, with Black to move, of the side
 ; (entry 32).
 ;
-; The keys are CHESS64's, byte for byte: the same generator, seed and drawing
+; The keys are CalcSim Chess C64's, byte for byte: the same generator, seed and drawing
 ; order (ZINIT), so a key here equals the 6510 engine's key of the same
 ; position. Only the storage differs (vars.asm). That choice made the book and
 ; the transposition table testable against the 6510 engine, and an
@@ -18,7 +18,7 @@
 ; MAKE updates ZK incrementally (makemove.asm, phase C) and the undo record
 ; restores it. REPS: at every search node with HMC >= 4, a position equal to
 ; one 4, 6, ... plies back (as far as HMC reaches; the path, then the game) is
-; a draw: the node returns 8000h. In CHESS64's self-play this feature won
+; a draw: the node returns 8000h. In CalcSim Chess C64's self-play this feature won
 ; +28.2 Elo.
 ;
 ; The incremental check. A harness command plays random legal walks and
@@ -38,7 +38,7 @@
 ; (the ZT macro, a key term in the alternate registers: macros.asm)
 
 ;------------------------------------------------------------------------------
-; ZRND - A = the next byte of CHESS64's key generator
+; ZRND - A = the next byte of CalcSim Chess C64's key generator
 ;
 ; An 8-bit form of Marsaglia's xorshift [1] on four bytes x, y, z, w (ZK ..
 ; ZK+3 during ZINIT), output w + y: t = x ^ (x << 3), t ^= t >> 2; x = y,
@@ -83,7 +83,7 @@ ZRND:   ld      a,(ZK)                  ; t = x ^ (x << 3)
 ;------------------------------------------------------------------------------
 ; ZINIT - the key tables from the fixed seed (5Ah, C3h, 1Dh, E7h)
 ;
-; The bytes are drawn in CHESS64's order: its 16 key pages q = 0-15 (key byte
+; The bytes are drawn in CalcSim Chess C64's order: its 16 key pages q = 0-15 (key byte
 ; q >> 2, code group q AND 3), each indexed by the square with the code's bits
 ; 0 and 1 folded into index bits 3 and 7; then its ZCE block (4 planes of 64
 ; entries). Each byte is stored at this engine's place for it; bytes of no

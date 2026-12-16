@@ -28,7 +28,7 @@ FINCI	= 10			; the increment (s)
 ; ---------------------------------------------------------------------------------------------------------------------
 ; FINCR: the program's clock C(n) on the increment level, in frames.
 ;
-; MicroChess (Jennings, 1976) had no clock at all: the KIM-1 searched a fixed depth and the player waited. CHESS64's
+; MicroChess (Jennings, 1976) had no clock at all: the KIM-1 searched a fixed depth and the player waited. CalcSim Chess C64's
 ; clock levels (LEO I) count frames on the VIC-II's raster interrupt, the one timer every C64 already pays for each
 ; frame, and the increment level (LEO V, 11 Dec 2026) adds the Fischer increment for the public match, played at
 ; 15 min + 10 s after the 12 Dec 2026 decision.

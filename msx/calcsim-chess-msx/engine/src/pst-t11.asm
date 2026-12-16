@@ -1,13 +1,13 @@
 ;==============================================================================
-; pst-t11.asm - CHESS64-2026's tapered piece-square set t11 (TUNED = 11, FTP)
+; pst-t11.asm - CalcSim Chess C64's tapered piece-square set t11 (TUNED = 11, FTP)
 ;
 ; Data, not code: the set 2026.1 plays with. Middle-game and end-game material
-; values and piece-square pages of CHESS64's set t11, Texel-tuned [1] on the
+; values and piece-square pages of CalcSim Chess C64's set t11, Texel-tuned [1] on the
 ; C64 side for its tapered evaluation (LEO III onwards). The file was
-; generated from CHESS64's source by a converter that repacks the 6510 layout
+; generated from CalcSim Chess C64's source by a converter that repacks the 6510 layout
 ; into 0x88 rows (rank 1 first, white's view) and moves the king's and the
 ; queen's end-game tables into KPST's upper half, where FTP reads them; the
-; integers are CHESS64's unchanged, which node identity requires. The pages
+; integers are CalcSim Chess C64's unchanged, which node identity requires. The pages
 ; are data in ZB2's piece-free pages (core.asm, vars.asm).
 ;
 ; [1] Chess Programming Wiki, "Texel's Tuning Method",

@@ -72,7 +72,7 @@ memory-mapped screen, and the clock.
 **One command:** `sh micral-n/calcsim-chess-micraln/build.sh` (it builds asm8008 with cargo, or takes
 `ASM8008=<path>`). For each program the script:
 1. joins the parts in `src/`:
-   - MicroChess: `head.inc ed1976.inc micral.inc CHESS2200.asm`;
+   - MicroChess: `head.inc ed1976.inc micral.inc microchess.asm`;
    - CalcSim Chess: `head.inc ed2026.inc micral.inc` and the five `c26-*.asm` parts;
 2. assembles them for the 8008 to `build/CHESS8008.bin` and `build/CHESS8008-2026.bin` (from address 0), with the
    symbols;
@@ -103,7 +103,7 @@ entry included.
   Datapoint 2200.
 - **The machine:** both programs start in the Micral N exhibit and play (screenshots in the Library entries).
 
-The gate logs of 10 Dec 2026 are in `test/` (`gates-2026-12-10.txt`, `gates-1976-speed-2026-12-10.txt`).
+The gate logs of 10 Dec 2026 are in `tests/` (`gates-2026-12-10.txt`, `gates-1976-speed-2026-12-10.txt`).
 
 ## Licence
 

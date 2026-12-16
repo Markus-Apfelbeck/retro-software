@@ -6,16 +6,16 @@
 ; out. SEARCH is the recursive negamax alpha-beta (fail-hard) node, QS its
 ; quiescence.
 ;
-; Lineage. The skeleton is CHESS8080-2026's: negamax alpha-beta with
+; Lineage. The skeleton is CalcSim Chess Poly-88's: negamax alpha-beta with
 ; iterative deepening, quiescence of captures and queening, a check
 ; extension, futility pruning of quiet moves one ply from the leaves (margin
 ; 150), and move ordering by selection (the last iteration's best root move
 ; first, MVV-LVA captures, two killers per ply). On 10 Dec 2026 this file
-; searched CHESS8080-2026's trees exactly: the same move, score and node count
+; searched CalcSim Chess Poly-88's trees exactly: the same move, score and node count
 ; on 36 of 36 test positions at depth 3 (102,608 nodes), on the Z80 and the
-; R800. CHESS64's features then came in one at a time, each with the same
+; R800. CalcSim Chess C64's features then came in one at a time, each with the same
 ; test against the 6510 engine with the same feature set:
-;   10 Dec  repetition draws in the search (+28.2 Elo in CHESS64's self-play)
+;   10 Dec  repetition draws in the search (+28.2 Elo in CalcSim Chess C64's self-play)
 ;   10 Dec  quiescence pruning, delta and defended victims (FQS): per search
 ;           -37 % machine time on the depth-3 bench (712.7 against 1,127
 ;           million T-states)
@@ -26,10 +26,10 @@
 ;           -13.2 % at depth 4
 ;   11 Dec  evasions at the first quiescence ply (FQSC), the history
 ;           heuristic (FHIST), no half-time stop (TUSE): LEO III complete
-;   11 Dec  LEO IV's table rules and SEE (+35.6 Elo in CHESS64's self-play)
+;   11 Dec  LEO IV's table rules and SEE (+35.6 Elo in CalcSim Chess C64's self-play)
 ;
 ; Frames. The node's state lives in fixed cells (ALPHA .. MVHI) and is pushed
-; on the Z80 stack around each child, as in CHESS8080-2026: six PUSH/POP
+; on the Z80 stack around each child, as in CalcSim Chess Poly-88: six PUSH/POP
 ; pairs are cheaper on the Z80 than an indexed frame, and IX/IY stay free for
 ; the generator and SEE. Scores are 16-bit, biased by 8000h, so an unsigned
 ; compare orders them and negation is 0 - x (NEGM).
@@ -87,7 +87,7 @@ SEARCH: call    NODEC
         IF FRFP
 ;  FRFP: reverse futility at 1 <= DEPTH <= 3, not in check, BETA inside
 ;  -6000..+6000: static eval - 100 x DEPTH >= BETA returns BETA. Before the
-;  futility set-up (FUTON is left alone on a cut, as in CHESS64).
+;  futility set-up (FUTON is left alone on a cut, as in CalcSim Chess C64).
         ld      a,(DEPTH)
         cp      4
         jr      nc,.rf9
@@ -128,7 +128,7 @@ SEARCH: call    NODEC
 .rf9:
         ENDIF
         IF FNULL
-;  FNULL: null-move pruning, CHESS64 LEO V's "null2" (E-103, E-108), ported
+;  FNULL: null-move pruning, CalcSim Chess C64 LEO V's "null2" (E-103, E-108), ported
 ;  12 Dec 2026 (engine log X-039).
 ;
 ;  The idea is old and simple: let the side to move pass. If a reduced search
@@ -137,7 +137,7 @@ SEARCH: call    NODEC
 ;  looking at its moves. D. F. Beal, "Experiments with the null move", in
 ;  Advances in Computer Chess 5 (1989); C. Donninger, "Null move and deep
 ;  search", ICCA Journal 16/3 (1993), 137-143, for the R = 2 form used here.
-;  CHESS64 tried it twice on the 6510 and dropped it (B6, LEO II's verified
+;  CalcSim Chess C64 tried it twice on the 6510 and dropped it (B6, LEO II's verified
 ;  form); LEO V brought it back at NULLD 2 with R = 2 and kept it.
 ;
 ;  Measured on the 6510 reference (b0core-l5m-null2 against b0core-l5-mop,
@@ -270,18 +270,18 @@ SEARCH: call    NODEC
         ENDIF
 QS:
         IF FQSC
-;  FQSC (CHESS64's QSCMODE 2, as LEO III): CHESS64 counts the quiescence ply
+;  FQSC (CalcSim Chess C64's QSCMODE 2, as LEO III): CalcSim Chess C64 counts the quiescence ply
 ;  QSPL from the full-width frontier, per ply from the parent's FR_DEP. Mode 2
 ;  asks one thing of it: is this node right below a full-width node (QSPL 0)?
 ;  Here the return address answers: SRCRET is the only call of SEARCH from a
 ;  node with DEPTH >= 1 (SRQMK's children have a quiescence parent; the root's
-;  children at iteration depth 1 count as ply 1, as in CHESS64, whose root
+;  children at iteration depth 1 count as ply 1, as in CalcSim Chess C64, whose root
 ;  never writes FR_DEP[0] and QSPL[0]: both stay 0, so QSPL = 1 there). A
 ;  QSPL 0 node in check (the reply to a check made at the frontier) searches
 ;  every evasion with no stand pat: the full generator, killers cleared, INCHK
 ;  bit 4 marks the evasion node for SREND (no legal move: mated). Not in check:
 ;  the stand pat as before, and the second in-check test at .qs2 is skipped
-;  (CHESS64 skips it too; the answer is 0). Ported on 11 Dec 2026: with it the
+;  (CalcSim Chess C64 skips it too; the answer is 0). Ported on 11 Dec 2026: with it the
 ;  mate set at depth 5 finds 27 of 30 mates instead of 23, in 212,289 nodes
 ;  instead of 374,814.
         pop     hl                      ; (the return address, kept on the stack)
@@ -525,7 +525,7 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
 ;------------------------------------------------------------------------------
 ; CHILD: search one child of a full-width node.
 ;
-; Lineage: the save-negate-recurse-restore pattern is CHESS8080-2026's (itself
+; Lineage: the save-negate-recurse-restore pattern is CalcSim Chess Poly-88's (itself
 ; a negamax recasting of MicroChess's 1976 move loop), carried into this port
 ; inline in SRCALL. On 12 Dec 2026 (engine log X-039) it became a subroutine, because
 ; LEO V's null move needs exactly the same child call and the 0100h-2FFFh
@@ -621,7 +621,7 @@ SRCRET:                                 ; (FQSC: a full-width parent, see QS)
 ;  (2) the capturing piece is worth more than the victim, the victim's square
 ;      is defended, and (FSEE) the static exchange is negative (see.asm).
 ; Never in check, never a promotion; e.p. takes a pawn. The 16-bit sum wraps
-; and the compare is unsigned on the biased scores, as in CHESS64. CHESS64
+; and the compare is unsigned on the biased scores, as in CalcSim Chess C64. CalcSim Chess C64
 ; kept rule (1) and (2) after its self-play tests; without FSEE rule (2) prunes
 ; on the defence alone.
 ;
@@ -873,7 +873,7 @@ SREND:
         jr      z,.sq
         inc     l
         djnz    .p7l
-;  FQSC: here CHESS64 (QSCMODE 2, QSCFUT 1) generates the quiet stage
+;  FQSC: here CalcSim Chess C64 (QSCMODE 2, QSCFUT 1) generates the quiet stage
 ;  anyway, keeping only the double steps that give check plus its quiet moves
 ;  unfiltered, then prunes every one of them at once (DEPTH 1, FUTON, ALPHA >=
 ;  FUTV, order scores below 40h, no flag in 87h): no node and no cell of the
@@ -881,7 +881,7 @@ SREND:
 ;  checked on the 6510 engine itself (its diagnostic QSCFUT 0 against 1: move,
 ;  score and nodes of every position at depths 3 and 4 and of the mate set).
 ;  With FHIST one trace is left: GEN's last piece leaves its history row in
-;  CHESS64's operand (HCUR), which a later GENC queening push reads (PQSC):
+;  CalcSim Chess C64's operand (HCUR), which a later GENC queening push reads (PQSC):
 ;  HLAST sets it.
         IF FQSC && FHIST
         call    HLAST
@@ -944,7 +944,7 @@ SREND:
         ld      a,1
 .se2:   ld      hl,(ALPHA)
         IF TTBNDFIX = 0
-        ld      a,h                     ; (LEO I-III's defect, for the reference builds: CHESS64's "+mvw RV, ALPHA"
+        ld      a,h                     ; (LEO I-III's defect, for the reference builds: CalcSim Chess C64's "+mvw RV, ALPHA"
         ENDIF                           ; leaves ALPHA's high byte in A as TTSTO's bound; see tt.asm)
         call    TTSTO
         jr      SRRET
@@ -968,7 +968,7 @@ SRRET:  ld      hl,(ALPHA)
         IF FQSC && FHIST
 ;------------------------------------------------------------------------------
 ; HLAST (FQSC + FHIST) - HCUR = the history row of the side to move's last
-; live slot, the row CHESS64's full GEN leaves in its operand (see SREND).
+; live slot, the row CalcSim Chess C64's full GEN leaves in its operand (see SREND).
 ; Slot 0/16 is the king: the scan stops there at the latest. Clobbers AF, E, HL.
 ;------------------------------------------------------------------------------
 HLAST:  ld      a,(STM)
@@ -1237,7 +1237,7 @@ THINK:
         inc     (hl)
         ENDIF
         IF FHIST
-        call    HHALF                   ; FHIST: old cut-offs fade (as CHESS64's THINK)
+        call    HHALF                   ; FHIST: old cut-offs fade (as CalcSim Chess C64's THINK)
         ENDIF
         ld      hl,0
         ld      (NODES),hl
@@ -1294,7 +1294,7 @@ ID1:    ld      hl,LOWB
 ;  the last complete iteration). A root move at or above RBETA (a fail high)
 ;  is searched again at once with the bound open; when no root move passes the
 ;  lower edge (a fail low) the iteration runs again with the full window.
-;  16-bit wrap-around arithmetic on the biased scores, as CHESS64.
+;  16-bit wrap-around arithmetic on the biased scores, as CalcSim Chess C64.
         ld      hl,HIGHB                ; RBETA open
         ld      (RBETA),hl
         xor     a
@@ -1412,7 +1412,7 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ret     c
         IF FSOFT
 ;  FSOFT (engine log X-041, 12 Dec 2026): the soft stop between iterations, the engine's
-;  half of CHESS64 LEO V's average-time manager (FAVG's THAVG, E-106; kept in
+;  half of CalcSim Chess C64 LEO V's average-time manager (FAVG's THAVG, E-106; kept in
 ;  V.1 with FAVGCAP's bounded debt, E-111/E-124). The UI keeps the bank of
 ;  saved time and passes two limits: the hard one in MODE (the clock's
 ;  TLIMIT, which aborts an iteration) and the soft one in ASOFT. A finished

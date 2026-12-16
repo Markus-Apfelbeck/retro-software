@@ -143,7 +143,7 @@ ENG_INIT:
         ld      hl,ANAME
         ret
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
-ANAME:  DB      "Xaver 1", 0                    ; (engine log X-039/engine log X-043, 12 Dec 2026) Xaver, the Z80/R800 engine line, derived from CHESS64's LEO line: LEO IV+ and null2 (b0core-l5m-null2), the soft stop (engine log X-041)
+ANAME:  DB      "Xaver 1", 0                    ; (engine log X-039/engine log X-043, 12 Dec 2026) Xaver, the Z80/R800 engine line, derived from CalcSim Chess C64's LEO line: LEO IV+ and null2 (b0core-l5m-null2), the soft stop (engine log X-041)
         ELSE
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8)
 ANAME:  DB      "CHESSMSX-2026 LEO IV+", 0      ; 2026.1: LEO IV + SEE + mop (renamed Xaver from 2026.2)
@@ -796,7 +796,7 @@ NBCHK:  ld      a,(NODES+2)
 ; Threefold (2026.2, issue #4042, engine log X-053): the positions are told
 ; apart by their 32-bit Zobrist keys in ZGK, the ones the search's REPS uses
 ; (KEYREC stores ZK for every game ply). In 2026.1 this test compared the
-; 16-bit keys of CHESS8080-2026 (POSKEY: rotate, XOR the piece, XOR the
+; 16-bit keys of CalcSim Chess Poly-88 (POSKEY: rotate, XOR the piece, XOR the
 ; square), and those collide often: the key is nearly linear in the board, so
 ; two queens that swap squares in step can keep it. In a match game against
 ; Colossus 4 (12 Dec 2026) 76...Qa4 77.Qb3 gave the key of 76.Qd3 Qe4, and

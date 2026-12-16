@@ -1,5 +1,5 @@
 ; CalcSim Chess PET / VC 20: the bench, a program of its own (CBMBENCH 1; tools/mkprod.sh MACHINE CBMBENCH=1). MIT.
-; CHESS64's fixed-depth search on eight positions (cbm/benchpos.a), each from a fresh INITT and the start position,
+; CalcSim Chess C64's fixed-depth search on eight positions (cbm/benchpos.a), each from a fresh INITT and the start position,
 ; its moves played through GAMEMV, as the lane's harness runs them (c26seq): the nodes must equal the harness's,
 ; position by position, since the engine's bytes and its data map are the machine's own. The time is the machine's
 ; clock (TIMER, its interrupt), so the nodes a second are the machine's. The same bench, on the same eight

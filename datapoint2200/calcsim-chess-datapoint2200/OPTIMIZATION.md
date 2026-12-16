@@ -37,9 +37,9 @@ edition takes only move-identical speed/size passes. Every entry records before/
   subroutines, the small-tables page's 114 free bytes.
 
 ### Correctness baseline for the passes (9 Dec, 11:03 UTC; host load 8-13)
-- Perft (test/perft-2026.txt, 24 lines up to depth 4, the expected values checked with an independent perft):
+- Perft (tests/perft-2026.txt, 24 lines up to depth 4, the expected values checked with an independent perft):
   the 2200 and the 8080 agree on every line.
-- Fixed-depth THINK (test/go-positions.txt, 36 positions; clock frozen, book off): depth 2 gives the same
+- Fixed-depth THINK (tests/go-positions.txt, 36 positions; clock frozen, book off): depth 2 gives the same
   move, score and node count on all 36. Depth 3 gives the same on 32. In the other 4 the moves and scores
   agree, but the node counts differ (12181 vs 12192, 4383 vs 4386, 11688 vs 11725, 11589 vs 12121).
 - The 4 differences are the port limits, not the translation: with its move-entry limit patched to 192
@@ -102,7 +102,7 @@ Gates after the step: perft quick set, book, and fixed-depth THINK depth 2 (36/3
 11.4 s).
 
 ### Pass 2 (speed), step a (9 Dec, 11:41 UTC; host load 21-27)
-Measured on the chip model, clock frozen, book off: THINK to depth 3 on the 8 positions of test/prof-set.txt
+Measured on the chip model, clock frozen, book off: THINK to depth 3 on a profile set of 8 positions
 (23,738 nodes; the node counts are unchanged, so every cycle saved is a cycle per identical tree).
 
 A harness fix first: the profiler stepped past the depth test, so its THINK ran on until the clock stopped
@@ -140,7 +140,7 @@ Gates: perft (24 positions), book, THINK depth 2 (36/36) equal to the 8080; dept
 Speed pass 2 so far: -9.1 % cycles for identical trees (+10.1 % nodes/s). The attack test's result is a yes or
 no, so the order of its tests does not change the search.
 
-Gates after 2b: perft 24/24 ALL OK, book equal, THINK depth 2 36/36 equal; depth 3 running (test/c26go-d3-pass2b.log).
+Gates after 2b: perft 24/24 ALL OK, book equal, THINK depth 2 36/36 equal; depth 3 was still running at this step.
 
 ### Pass 2 (speed), step c (9 Dec, 12:14 UTC; host load 21-22)
 | routine | change | cycles before (2b) | after |
@@ -184,6 +184,6 @@ repetition, many with a large material difference. The search knows nothing abou
 Strength work for the 2026 editions of the 2200 and the 8080 is closed after round 1; it continues with the C64
 edition, which has room for the larger candidates. CalcSim Chess Datapoint 2200 as of speed pass 2c and CalcSim
 Chess Poly-88 2026.1 (unchanged) are the final 2026 editions; they play the same moves. One correction after the
-freeze (9 Dec): TICK gained an LAA after its BETA (calcsim #3831, PORTING.md): 1 byte and 3.2 µs a millisecond tick
+freeze (9 Dec): TICK gained an LAA after its BETA (PORTING.md): 1 byte and 3.2 µs a millisecond tick
 (0.3 % of the machine's time while the clock runs). The search's trees are unchanged; perft, book, depth 2 and the
 whole-game check were run again. Tag: datapoint2200-calcsim-chess-2026.1.

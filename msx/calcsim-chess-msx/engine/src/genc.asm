@@ -9,7 +9,7 @@
 ; list, not only of equal scores, fixes the node counts; a victim-first
 ; generator, faster on paper, was rejected for that reason.
 ;
-; Why it exists. In CHESS8080-2026's search 89 % of the nodes are quiescence
+; Why it exists. In CalcSim Chess Poly-88's search 89 % of the nodes are quiescence
 ; nodes, and they generate captures only; the first speed pass on the quiet
 ; moves (10 Dec 2026) gained 3.9 % and showed that the quiescence generator
 ; was the real cost. GENC (written the same evening) took the depth-3 bench
@@ -173,15 +173,15 @@
         ENDM
 
 ;------------------------------------------------------------------------------
-; PQSC - the order score of a queening push, as CHESS64 gives it
+; PQSC - the order score of a queening push, as CalcSim Chess C64 gives it
 ;
-; CHESS64 stores a queening push found by its captures-only loop through the
+; CalcSim Chess C64 stores a queening push found by its captures-only loop through the
 ; quiet path: killer 1 (from, to) 38h, killer 2 37h, else (FHIST) the history
 ; byte of the row HCUR names, else 0; then + 60h. HCUR is not this pawn's
-; row: CHESS64's captures-only loop does not patch its history operand, so it
+; row: CalcSim Chess C64's captures-only loop does not patch its history operand, so it
 ; reads the row of the last piece of the last full generation (GEN, GENONE).
 ; Until 11 Dec 2026 GENC stored a flat 60h without the killer test, a latent
-; difference from every CHESS64 core since staged generation that no test
+; difference from every CalcSim Chess C64 core since staged generation that no test
 ; position had reached; porting the history heuristic exposed it.
 ;
 ;   In:       B = from, L = to, H = BRDH, KIL1/KIL2, HCUR.

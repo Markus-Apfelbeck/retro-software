@@ -13,7 +13,7 @@
 ; of VDP commands, never a full redraw; this is how the program keeps its
 ; screen out of the search's way ("strength before comfort", main.asm).
 ;
-; Lineage of the look: CHESS64 LEO II's scheme A on the C64 (white and orange
+; Lineage of the look: CalcSim Chess C64 LEO II's scheme A on the C64 (white and orange
 ; squares in a brown frame, bold pieces, light-blue last-move brackets, green
 ; hint brackets). New on the MSX: legal-target dots, the selected square's
 ; colour, the keyboard cursor, the check frame and the turned board (F3).

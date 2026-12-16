@@ -121,7 +121,7 @@ STRINGS = [
     ('S_I_DE', 'Deutsch', 'Deutsch', 'Deutsch', 'Language menu'),
     ('S_I_SON', 'Sound on', 'Ton an', '音あり', 'Sound menu'),
     ('S_I_SOFF', 'Sound off', 'Ton aus', '音なし', 'Sound menu'),
-    # statistics (F6, and at the game's end: CHESS64 LEO II's statistics block)
+    # statistics (F6, and at the game's end: CalcSim Chess C64 LEO II's statistics block)
     ('S_ST_MOVES', 'Moves', 'Züge', '手数', 'statistics: moves played'),
     ('S_ST_DEPTH', 'Average depth', 'Mittl. Tiefe', '平均深さ', "statistics: the computer's average search depth"),
     ('S_ST_NPS', 'Nodes/s', 'Knoten/s', 'ノード/秒', "statistics: the computer's search speed (positions per second)"),

@@ -273,7 +273,7 @@ EVENT:  or      a                       ; EV_NONE: nothing to do (most frames)
         ret
 .k7:    cp      K_RET
         jr      nz,.k8
-        ld      a,(HINTF)               ; RETURN plays a shown hint (CHESS64 LEO II's rule) ...
+        ld      a,(HINTF)               ; RETURN plays a shown hint (CalcSim Chess C64 LEO II's rule) ...
         cp      64
         jp      c,PLAYHNT
         jr      .curs                   ; ... else it acts as SPACE on the cursor

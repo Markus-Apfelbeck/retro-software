@@ -3,7 +3,7 @@
 ; their alignment pads
 ;
 ; Sources. The move directions, the piece codes and the start position are
-; MicroChess's (Peter Jennings, 1976) as CHESS8080-2026 uses them; the
+; MicroChess's (Peter Jennings, 1976) as CalcSim Chess Poly-88 uses them; the
 ; integers must be the same, because node identity with that engine was the
 ; first test this one passed (10 Dec 2026). The piece-square values come from
 ; the set chosen by TUNED (pst-t0/t4/t11.asm), all in the 0x88 layout.
@@ -34,12 +34,12 @@ CRCHK:  DB 1, 07h, 06h,  1, 04h, 03h,  2, 00h, 06h,  2, 04h, 03h
 SETUP:  DB 3, 04h,  7, 03h,  6, 00h,  6, 07h,  5, 02h,  5, 05h,  2, 01h,  2, 06h
         DB 1, 10h,  1, 11h,  1, 12h,  1, 13h,  1, 14h,  1, 15h,  1, 16h,  1, 17h
 
-; ---- FRFP: the reverse futility margin by DEPTH, 100 centipawns a ply (CHESS64's RFPM 100, to depth 3) ----
+; ---- FRFP: the reverse futility margin by DEPTH, 100 centipawns a ply (CalcSim Chess C64's RFPM 100, to depth 3) ----
 RFPMT:  DW 0, 100, 200, 300
 ; ---- FQS (QSPRN): per piece type (-, P, N, K, -, B, R, Q) ----
 ; VQT: the delta test's victim value + the margin 200, in centipawns (the material values VALx of the build's
 ; tables; the king and the empty types give the margin alone). QRK: a rank with the same order as those values
-; (K < P < N < B < R < Q, no ties in any of the three sets) for the defended-victim test, as CHESS64 compares
+; (K < P < N < B < R < Q, no ties in any of the three sets) for the defended-victim test, as CalcSim Chess C64 compares
 ; its value words.
         ALIGN 32                        ; (VQT and QRK in one page)
 VQT:    DW 200, VALP + 200, VALN + 200, 200, 200, VALB + 200, VALR + 200, VALQ + 200
@@ -47,7 +47,7 @@ QRK:    DB 0, 2, 3, 1, 0, 4, 5, 6
         IF FSEE
 ; SEEVAL: SEE's exchange values by piece type (0 -, 1 P, 2 N, 3 K: 40, more than any material swing,
 ; 4 -, 5 B, 6 R, 7 Q), in pawns so the gain list fits signed bytes (in the pad before PSTIX's ALIGN 32).
-; CHESS64's values, so the two engines prune the same captures. Since 2026.2 (engine log X-044) only the
+; CalcSim Chess C64's values, so the two engines prune the same captures. Since 2026.2 (engine log X-044) only the
 ; source of INIT1's copy to SEEVS (vars.asm); SEE reads the copy.
 SEEVAL: DB      0, 1, 3, 40, 0, 3, 5, 9
         ASSERT  (SEEVAL >> 8) == ((SEEVAL + 7) >> 8)

@@ -666,20 +666,20 @@ MOVPC:  ld      h,BRDH
 ;
 ; SCORE plus the kings' tables (middle or end game by ENDG), signed for the
 ; side to move. Scores are biased by 8000h, so an unsigned compare orders them
-; and 0 - x negates them, as in CHESS8080-2026.
+; and 0 - x negates them, as in CalcSim Chess Poly-88.
 ;------------------------------------------------------------------------------
         IF FTP
 ;------------------------------------------------------------------------------
-; EVAL (FTP, the 2026.1 build) - the tapered evaluation, bit for bit CHESS64's
+; EVAL (FTP, the 2026.1 build) - the tapered evaluation, bit for bit CalcSim Chess C64's
 ;
 ; Middle game mg = SCORE + the kings' middle-game table (KPST + 08h + sq); end
 ; game eg = SCORE2 + the kings' end-game table (KPST + 80h + sq, t11's second
-; set, repacked by tools/pstgen.py). CHESS64 keeps the kings inside both
+; set, repacked by tools/pstgen.py). CalcSim Chess C64 keeps the kings inside both
 ; scores; here they are added at EVAL: the 16-bit sums are the same. Then,
 ; with the phase p = PHASE (N + B + 2 R + 4 Q of both sides) and
 ; q = min(p, 24) div 3 (0-8) [1]:
 ;   RV = eg + floor((mg - eg) x q / 8)
-; computed as CHESS64 computes it, so that every intermediate is the same
+; computed as CalcSim Chess C64 computes it, so that every intermediate is the same
 ; 16-bit value (exact while 3 x |mg - eg| < 32768): q = 8 is mg, q = 0 is eg;
 ; q = 1, 2, 4 shift d = mg - eg right by 3, 2, 1 bits and q = 3 shifts 3d by
 ; 3; q = 5, 6, 7 use the mirror identity eg + floor(d q / 8) = mg + floor(-d
@@ -853,7 +853,7 @@ NEGHL:  xor     a
 
         IF FHM
 ;------------------------------------------------------------------------------
-; HMEV (FHM) - 50-move progress pressure, CHESS64's term
+; HMEV (FHM) - 50-move progress pressure, CalcSim Chess C64's term
 ;
 ; The last step of EVAL in white's view. With the half-move clock HMC > 0, a
 ; score of +HMT or more loses HMC x 2^HMS but never drops below +HMT;
@@ -922,7 +922,7 @@ HMEV:   ld      a,(HMC)
 
         IF FPP
 ;------------------------------------------------------------------------------
-; PPEV (FPP) - passed pawns in the end game, CHESS64's term as LEO III has it
+; PPEV (FPP) - passed pawns in the end game, CalcSim Chess C64's term as LEO III has it
 ;
 ; EVAL calls it in the end game only (ENDG = 80h). DE (white's view) +=
 ; PPV[r] for each passed white pawn on rank r (1-6), -= PPV[7 - r] for each
@@ -934,7 +934,7 @@ HMEV:   ld      a,(HMC)
 ; The kept term. The value depends only on the pawns (ENDG is fixed for a
 ; search), so PPEV keeps it (PPCV) while PPOK = 1; MAKE clears PPOK at a
 ; capture or a pawn move, UNMAKE when the move it takes back was one (HMC = 0
-; before the record comes back), CALCSC and THINK always. CHESS64 has the
+; before the record comes back), CALCSC and THINK always. CalcSim Chess C64 has the
 ; same cache. Added on 11 Dec 2026: the mate set, mostly endings, went from
 ; 15,215 to 11,594 T-states per node (-24 %) with every node count unchanged.
 ; No pawn on the board (EPCN): 0, nothing kept.
@@ -1104,7 +1104,7 @@ PPVE:   DB      0, 0, 10, 15, 25, 40, 60, 0                   ; (tunable) by rel
 
         IF FMU
 ;------------------------------------------------------------------------------
-; MUEV (FMU) - the mop-up, CHESS64's term
+; MUEV (FMU) - the mop-up, CalcSim Chess C64's term
 ;
 ; EVAL calls it in the end game only (ENDG = 80h). DE (white's view) += the
 ; bonus of a side that
@@ -1116,8 +1116,8 @@ PPVE:   DB      0, 0, 10, 15, 25, 40, 60, 0                   ; (tunable) by rel
 ;       + EPK2 x (14 - the kings' distance, |file difference| + |rank
 ;         difference|): the strong side drives the king to the edge and
 ;         brings its own king closer, which a shallow search cannot see.
-; Order as CHESS64: nothing when both sides have pawns; white is tried first,
-; black only when white does not qualify. CHESS64's K+B+N v K corner term is
+; Order as CalcSim Chess C64: nothing when both sides have pawns; white is tried first,
+; black only when white does not qualify. CalcSim Chess C64's K+B+N v K corner term is
 ; not in LEO III or LEO IV and not here.
 ;
 ; The weights. LEO III used EPK1 4, EPK2 2. On 11 Dec 2026 a K+P v K game at
@@ -1126,14 +1126,14 @@ PPVE:   DB      0, 0, 10, 15, 25, 40, 60, 0                   ; (tunable) by rel
 ; was the evaluation, not the port. Measured at 1,400 nodes a move (about 5 s
 ; on the MSX's Z80) on 40 random K+Q v K and 40 K+R v K positions, mate length
 ; in plies, mean / max: 4, 2 gave KQK 20.9 / 61 and KRK 24.9 / 49; 16, 8 gave
-; 12.9 / 23 and 21.3 / 41, and the game mated on ply 23. CHESS64 then adopted
+; 12.9 / 23 and 21.3 / 41, and the game mated on ply 23. CalcSim Chess C64 then adopted
 ; 16, 8 after its own self-play test, and 2026.1 ships them (with them, at most
 ; 6 x 16 + 14 x 8 = 208, still an 8-bit sum: MUBON).
 ;
 ;   In:       DE, EPCN, the kings' squares.  Out: DE.
 ;   Clobbers: AF, BC, HL.
 ;------------------------------------------------------------------------------
-; EPK1/EPK2 can be set on the command line (-DEPK1=n -DEPK2=n), as CHESS64's tunable symbols (the same
+; EPK1/EPK2 can be set on the command line (-DEPK1=n -DEPK2=n), as CalcSim Chess C64's tunable symbols (the same
 ; product tables, 8 bits: 6 x EPK1 + 14 x EPK2 must stay below 256). LEO III: 4, 2.
         IFDEF EPK1
 EPK1V   EQU     EPK1
@@ -1344,7 +1344,7 @@ MUT2:
 ; SETEND - which king table: the end game when each side has no queen, or a
 ; queen and at most one minor piece (Michniewski's rule [1]). ENDG = 80h (end
 ; game) or 08h (middle game): the column offset of the king's table in KPST.
-; Decided once per THINK at the root, as in CHESS8080-2026. SIDEOK tests one
+; Decided once per THINK at the root, as in CalcSim Chess Poly-88. SIDEOK tests one
 ; side (C = its first slot). Clobbers AF, BC, DE, HL.
 ;
 ; [1] T. Michniewski, "Simplified Evaluation Function", Chess Programming Wiki.

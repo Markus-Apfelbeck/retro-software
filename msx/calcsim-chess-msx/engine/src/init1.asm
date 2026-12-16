@@ -1,5 +1,5 @@
 ;==============================================================================
-; CHESSMSX-2026: INIT1, the tables that depend only on the build (engine log X-040)
+; CalcSim Chess MSX: INIT1, the tables that depend only on the build (engine log X-040)
 ;
 ; Why this file is assembled where it is: on 12 Dec 2026 the main code window
 ; 0100h-2FFFh was full to the last byte (null2, engine log X-039). About 500 bytes of it
@@ -60,7 +60,7 @@ INIT1:  call    DIRINI
 ;------------------------------------------------------------------------------
 ; DIRINI: DIRT[a - b + 77h] = the step that leads from square b towards
 ; square a, for every a on a rank, file or diagonal through b; 0 otherwise.
-; (From CHESS8080-2026's INITT; ILLEG and CHKQ walk their lines with it.)
+; (From CalcSim Chess Poly-88's INITT; ILLEG and CHKQ walk their lines with it.)
 ;------------------------------------------------------------------------------
 DIRINI:
         ld      hl,DIRT
@@ -237,7 +237,7 @@ PSQV:   ld      d,a
 
 ;------------------------------------------------------------------------------
 ; LMRINI: the late-move-reduction table (FLMR).
-; FLMR (FLMRT): LMRT[d][m] = floor(0.75 + ln d x ln m / 2.5) (CHESS64 ENGINE-SPEC 4.2; RESEARCH-2 S08),
+; FLMR (FLMRT): LMRT[d][m] = floor(0.75 + ln d x ln m / 2.5) (CalcSim Chess C64 ENGINE-SPEC 4.2; RESEARCH-2 S08),
 ; d = min(DEPTH, 7) the row, m = min(the move's number among the legal ones, 31) the column; one page at LMRT
 ; (7F00h), made here once per load (engine log X-029: 256 bytes and an ALIGN 256 less in the program). Each row is a step
 ; function of m with values 0-3; LMRTT holds, per row, the first m with a value of at least 1, 2 and 3 (32:

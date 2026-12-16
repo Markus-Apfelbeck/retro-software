@@ -2,7 +2,7 @@
 ; glide.asm - the piece glide (the computer's move) and the dragged piece
 ;
 ; After the search, before the move is played, the moving piece glides from
-; its square to the target in GLN frames (CHESS64's glide, here in SCREEN 7's
+; its square to the target in GLN frames (CalcSim Chess C64's glide, here in SCREEN 7's
 ; full resolution). Each frame the VDP alone does the work, three block
 ; commands of 40 x 20 [V9938 Technical Data Book, HMMM and LMMM]:
 ;   1. HMMM: the save-under (VRAM page 1, y L_SAVE_Y) back to the old place;

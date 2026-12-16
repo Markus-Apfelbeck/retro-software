@@ -1,4 +1,4 @@
-; CHESS64-2026: standard algebraic notation (FIDE Laws, Appendix C): the move text for the list (SANMV) and the
+; CalcSim Chess C64: standard algebraic notation (FIDE Laws, Appendix C): the move text for the list (SANMV) and the
 ; parser for typed moves (SANPARSE), both against the engine's legal-move list. MIT, see LICENSE.
 ; Needs: the engine (BRD, STM, MVSTK, MVHI) and c64/sanzp.a. DESIGN-v2 3.5 and 3.6.
 

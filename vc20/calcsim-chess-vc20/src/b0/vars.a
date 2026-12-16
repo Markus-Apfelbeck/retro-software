@@ -89,8 +89,8 @@
 !ifndef RN_GTRRUN { RN_GTRRUN = 0 }
 !ifndef RN_TTSF { RN_TTSF = 0 }
 !ifndef RN_TTST { RN_TTST = 0 }
-; CHESS64-2026 edition B0: memory layout and variables.
-; The algorithm and the data semantics are CHESS8080-2026's (Copyright 1976 Peter Jennings benlo.com, MIT;
+; CalcSim Chess C64 edition B0: memory layout and variables.
+; The algorithm and the data semantics are CalcSim Chess Poly-88's (Copyright 1976 Peter Jennings benlo.com, MIT;
 ; 2026 completion); the code is new native 6510 code. Names follow the 8080 edition where the harness and the
 ; identity gates use them.
 ;

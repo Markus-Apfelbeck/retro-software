@@ -54,8 +54,8 @@ trees: MAKE keeping the move in IX and IY instead of memory, SEE's attack test i
 own (GENQ), the build-once tables moved out of the program area. On the 36 test positions at depth 4 the Z80 now
 needs 11.5 % fewer T-states per node and the R800 14.8 % fewer cycles. In self-play at equal time Xaver 1 searched
 0.35 plies deeper than 2026.1 (20 games, an even score). The same release fixed a draw claimed too early: the
-threefold test compared 16-bit position keys, which collide, and now compares the search's 32-bit keys (issue
-#4042, found in a match game against Colossus 4).
+threefold test compared 16-bit position keys, which collide, and now compares the search's 32-bit keys (the fault
+showed in a match game against Colossus 4).
 
 **2026.3, the long game.** On 13 December a game between two bots on Lichess, both of them programs, reached its
 310th half-move (ply). 2026.1 and 2026.2 kept the game's move list and its readable text side by side in one block
@@ -65,9 +65,9 @@ as f6a1. 2026.3 keeps 400 plies, exactly as many as the engine keeps in its own 
 number from the engine's symbols, so the two cannot disagree), and ends the game drawn at the 400th ply with the
 reason on the screen: "Draw: 200 moves". Mate, stalemate and the rules' draws still come first, and no move is
 accepted past the end. To make room, the readable text of every ply moved from main memory into the video chip's
-memory, eight bytes a ply; the record the engine replays stays in main memory (issue #4068). The new long-game test
+memory, eight bytes a ply; the record the engine replays stays in main memory. The new long-game test
 found a second defect on the way: a PGN line could run to 82 characters when the write buffer filled exactly on
-the space before a move (issue #4070). The engine did not change.
+the space before a move. The engine did not change.
 
 The source files carry that history where it happened: each file and each routine says what it does, which
 registers it takes and changes, what it costs on the Z80 and the R800 where that was measured, where it came from,
@@ -109,7 +109,7 @@ plays without them. MSX1 is not supported.
 - **The disk** (`../images/calcsim-chess-msx-2026.3.dsk`, 720 KB): write it to a double-sided disk (or insert the
   image), put it in drive A and switch on. Disk BASIC runs `AUTOEXEC.BAS`, which starts the program. The boot
   sector is deliberately not bootable, so that a turbo R starts its MSX-DOS 2 kernel rather than its DOS 1
-  compatibility mode (issue #4043).
+  compatibility mode.
 - **The ROM cartridge** (`../images/calcsim-chess-msx-2026.3-r2.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
   (ASCII8)**. Choose that mapper by hand on a flash cartridge or in an emulator; a guess may pick another one. Put it
   in a cartridge slot and switch on: the program starts at BASIC's first "Ok", so it needs no disk drive; on a BIOS
@@ -126,7 +126,7 @@ plays without them. MSX1 is not supported.
   - Keys: F1 the computer plays this side, F5 the level (1 to 60 s a move), `?` a hint, `-` and `+` take back and
     replay, F8 help, ESC the menu bar.
   - A game ends at 200 moves (400 plies) at the latest, drawn. Take back and replay walk the whole game again from
-    its start (issue #4069): near the limit one step takes about a minute on the Z80 and about ten seconds on
+    its start: near the limit one step takes about a minute on the Z80 and about ten seconds on
     the R800.
   - Saved games (GAME.SAV) keep their format: 2026.3 loads those of 2026.1 and 2026.2, and the older releases load
     a 2026.3 game of up to 300 plies and refuse a longer one with "Bad save file".

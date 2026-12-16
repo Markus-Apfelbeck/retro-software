@@ -8,7 +8,7 @@
 ; X high, X low, Y high, Y low, each presented by a change of pin 8) and the
 ; joystick through the same ports [1].
 ;
-; Why three devices. CHESS64 had the keyboard and a joystick; the MSX2
+; Why three devices. CalcSim Chess C64 had the keyboard and a joystick; the MSX2
 ; standard adds the mouse on the same general-purpose ports, and pointing at
 ; a square is the natural way to move a piece. All three stay usable at once: the pointer hides the keyboard
 ; cursor, the cursor reappears at the next arrow press. A port that answers

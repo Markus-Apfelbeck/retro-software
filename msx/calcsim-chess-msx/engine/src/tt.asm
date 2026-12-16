@@ -7,7 +7,7 @@
 ; depth is too small for a cut-off, which is most of the table's value at the
 ; short depths an 8-bit machine reaches.
 ;
-; Layout (CHESS64's "TT v2"). 256 buckets of two slots: slot 0
+; Layout (CalcSim Chess C64's "TT v2"). 256 buckets of two slots: slot 0
 ; depth-preferred, slot 1 always replaced. Seven byte planes; plane f of slot
 ; s at page B + 2 f + s, the bucket (key byte 0) is L, so one INC H INC H
 ; steps to the next plane of the same slot and no address is ever multiplied.
@@ -17,14 +17,14 @@
 ; 9770h) are stored relative to the node (score -/+ PLY) and turned back on a
 ; probe.
 ;
-; Widened into the mapper (10-11 Dec 2026). Key byte 1, unused by CHESS64's
+; Widened into the mapper (10-11 Dec 2026). Key byte 1, unused by CalcSim Chess C64's
 ; table, picks the mapper segment and the sub-table:
 ;   segment = ESEGL[key byte 1 AND TTSM]       (TTSM = 0, 1, 3, 7 or 15; the
 ;             engine's segment list, api.asm SEGALL)
 ;   B       = TTBH + (key byte 1 AND TTJM)     (TTJM = 0 or 30h: four
 ;             sub-tables of 16 pages in the segment; 14 used, 2 spare)
 ; TTFIND selects the segment (one OUT (FEh), about 40 T a probe: +0.2 % per
-; node) and leaves B in TTHB. With TTSM = TTJM = 0 this is CHESS64's table
+; node) and leaves B in TTHB. With TTSM = TTJM = 0 this is CalcSim Chess C64's table
 ; byte for byte in behaviour: one table of 3.5 KB at 8000h, node-identical to
 ; the 6510 engine. ENG_INIT widens it on a real mapper: each segment holds
 ; 2,048 entries (4 x 256 buckets x 2), up to 16 segments (32,768 entries,
@@ -34,7 +34,7 @@
 ; compared at 3.5 KB, 30 at 16 segments). A false hit can only offer a wrong
 ; move, which the TT stage rejects (GENONE), or a wrong bound.
 ;
-; The bound defect (found 10 Dec 2026). Node identity with CHESS64 failed on
+; The bound defect (found 10 Dec 2026). Node identity with CalcSim Chess C64 failed on
 ; one mate position: same move and score, 40,932 nodes against 46,101.
 ; Tracing both engines move by move led to a table cut-off in the 6510 child
 ; where the Z80 searched; the stored entries differed only in the bound bits.
@@ -53,7 +53,7 @@
 ;------------------------------------------------------------------------------
 ; TTCLR - an empty table (a new game)
 ;
-; The 6510 geometry (TTJM = 0): all 14 pages, as CHESS64 clears them. Widened:
+; The 6510 geometry (TTJM = 0): all 14 pages, as CalcSim Chess C64 clears them. Widened:
 ; only the depth planes (pages B + 12 and B + 13 of each sub-table, 2 KB a
 ; segment): a slot is empty when its depth byte is 0, so TTPRB never cuts on
 ; it and TTSTO treats it as free; the other planes may keep old bytes, whose
@@ -244,7 +244,7 @@ TTPRB:  ld      a,(PLY)
         jr      c,.up
         IF TTFW = 2
         ld      de,(ALPHA)              ; (TTFW 2) bounds at any window, an exact entry only at a
-        inc     de                      ; null window (BETA = ALPHA + 1); CHESS64 tests the window
+        inc     de                      ; null window (BETA = ALPHA + 1); CalcSim Chess C64 tests the window
         ld      a,(BETA)                ; before the draw and mate steps, which have no side
         cp      e                       ; effect: the same misses
         jp      nz,.miss
@@ -369,9 +369,9 @@ TTSTO:  ld      b,a
         ld      h,a
         jr      .w
         IF TTBUMP
-; (TTBUMP, LEO IV; CHESS64's TSBMP) slot 0 (same age, not deeper) is replaced by another position: its
+; (TTBUMP, LEO IV; CalcSim Chess C64's TSBMP) slot 0 (same age, not deeper) is replaced by another position: its
 ; seven planes move to slot 1 first (plane f of slot 1 is one page above slot 0's). An empty slot 0 of the same
-; age is copied too, as CHESS64 does. L = the bucket.
+; age is copied too, as CalcSim Chess C64 does. L = the bucket.
 .bump:  ld      a,(TTHB)
         ld      h,a
         ld      e,7

@@ -1,5 +1,5 @@
-# The conversion suite: 50 won positions. Taken from match games that CHESS64 drew from a won position (the first
-# position with CHESS64 to move that Stockfish 19 at depth 12 scores at +400 or better, then every few plies while it
+# The conversion suite: 50 won positions. Taken from match games that CalcSim Chess C64 drew from a won position (the first
+# position with CalcSim Chess C64 to move that Stockfish 19 at depth 12 scores at +400 or better, then every few plies while it
 # stays there) and from end-game starts (K+R, K+Q, K+B+N against the king, and pawn endings). ce: Stockfish's score
 # for the winning side in centipawns; c1: the winning side. The program plays the winning side at 15 s a move
 # against itself defending, until mate, a draw by the rules, or 300 plies.
