@@ -9,11 +9,11 @@ be, `LESSONS.md` what was learned on the way, `BUILD-NOTE.md` how it is built.
 - **The machine as sold.** A 6510 at 0.985 MHz (PAL) or 1.023 MHz (NTSC), 64 KB of RAM, the VIC-II, the SID, two
   CIAs, one 1541. No memory expansion, no cartridge, no fast loader. The KERNAL loads the program and, after a game,
   its two overlays.
-- **Native code, not a translation.** The engine started from CHESS8080-2026's algorithm (the Poly-88 edition of
-  MicroChess's line, `../../../poly88/chess51/`), rewritten for the 6510. A mechanical 8080-to-6502 translation was
-  drafted and dropped on the first day: every 8080 instruction becomes a zero-page sequence three to five times
-  slower, and the hard parts (the undo records, the generator's dispatch) needed hand work anyway.
-- **Identity first, then strength.** The first 6510 engine (B0) had to search CHESS8080-2026's trees exactly: the
+- **Native code, not a translation.** The engine started from CalcSim Chess Poly-88's algorithm (the Poly-88 edition
+  of MicroChess's line, `../../../poly88/calcsim-chess-poly88/`), rewritten for the 6510. A mechanical 8080-to-6502
+  translation was drafted and dropped on the first day: every 8080 instruction becomes a zero-page sequence three to
+  five times slower, and the hard parts (the undo records, the generator's dispatch) needed hand work anyway.
+- **Identity first, then strength.** The first 6510 engine (B0) had to search CalcSim Chess Poly-88's trees exactly: the
   same move, score and node count on every test position. Only then was it allowed to diverge, and every divergence
   had to win a sequential probability ratio test in self-play before it was kept.
 - **One source, three forms.** The museum's exhibit, the online bot and the match program are built from the same
@@ -83,9 +83,9 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
   K 40; since LEO VI.1 the attackers of each side are listed once per call, and since LEO VII the attack geometry
   comes from one table, SATK, indexed by the 0x88 difference of the two squares.
 - **Time:** the 15 s level is an average: 14.0 s of credit a move (13.5 s up to LEO VI.1), at most 32 s for one
-  move, and a debt that may not grow beyond 14.8 s × the moves searched. The clock is the machine's own, counted in frames (50 a second on PAL,
-  59.826 on NTSC). The match form allots R / 16 + the increment on the increment level, from move 40 R / 12.8 + the increment,
-  with a guard of 5 s.
+  move, and a debt that may not grow beyond 14.8 s × the moves searched. The clock is the machine's own, counted in
+  frames (50 a second on PAL, 59.826 on NTSC). The match form allots R / 16 + the increment on the increment level,
+  from move 40 R / 12.8 + the increment, with a guard of 5 s.
 - **Pondering:** on the visitor's time the program searches the position after its expected reply; when the visitor
   plays that move, the search goes on as the real one (a ponder hit).
 

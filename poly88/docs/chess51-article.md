@@ -1,6 +1,6 @@
 # MicroChess on the Poly-88: an unfinished 1979 port, restored as in 1977, and completed with 2026 techniques
 
-> **In short.** A Poly-88 cassette from 1979 held CHESS51, an unfinished 8080 transcription of MicroChess: board and commands, but no move generator and no search. **CHESS8080** completes it as MicroChess itself did, after the published MicroChess algorithm of 1976, at the same addresses; it assembles with the period assembler ASM G03 once a one-byte symbol-table limit is raised from the front panel. **CHESS8080-2026** keeps the face and adds a complete engine (legal chess, alpha-beta, iterative deepening, move ordering, piece-square tables, an opening book) in 8 KB of 8080 code. On the Poly-88's 1.8 MHz it searches about 110 positions a second, passes every perft test, and beat the MicroChess algorithm in 10 of 12 games (2 draws), and in a side-by-side showdown by 22.Qxc8#.
+> **In short.** A Poly-88 cassette from 1979 held CHESS51, an unfinished 8080 transcription of MicroChess: board and commands, but no move generator and no search. **MicroChess for the Poly-88** completes it as MicroChess itself did, after the published MicroChess algorithm of 1976, at the same addresses; it assembles with the period assembler ASM G03 once a one-byte symbol-table limit is raised from the front panel. **CalcSim Chess Poly-88** keeps the face and adds a complete engine (legal chess, alpha-beta, iterative deepening, move ordering, piece-square tables, an opening book) in 8 KB of 8080 code. On the Poly-88's 1.8 MHz it searches about 110 positions a second, passes every perft test, and beat the MicroChess algorithm in 10 of 12 games (2 draws), and in a side-by-side showdown by 22.Qxc8#.
 
 > **Background.** MicroChess was written by Peter Jennings for the KIM-1 in 1976; 8080 versions followed. His own account, "History of Microchess", is at [benlo.com/microchess](https://www.benlo.com/microchess/index.html); his site is [Benlo Park](https://www.benlo.com/).
 
@@ -8,7 +8,7 @@
 
 A collector shared recordings of PolyMorphic Systems Poly-88 cassettes (contributed tape 999). One side holds a file named **CHESS51**, an assembler source of 7,075 bytes whose first line reads `;** CHESS **  VER 0.51  02/24/79`. All 31 tape records were read with both checksums holding. The source assembles with the period assembler ASM G03 (`LOADP /CHESS51/`, `ASMB 7000`, `CALL 7000`) and shows the MicroChess title, "Written by: P. Jennings & T. O'Brien.", the question "Do you want WHITE ?", the board and the prompt `CMD:`. Asked to move, it answers "O-O" and moves nothing.
 
-![Poly-88 screen: a text chess board framed by '+------ MicroChess -------+' and '+------ Challenger -------+'.](../chess51/media/CHESS51-board.png)
+![Poly-88 screen: a text chess board framed by '+------ MicroChess -------+' and '+------ Challenger -------+'.](../calcsim-chess-poly88/media/CHESS51-board.png)
 
 *Fig. 1 — The CHESS51 transcription assembled with ASM G03 and started: MicroChess' board on the Poly-88's 64 x 16 screen.*
 
@@ -29,18 +29,18 @@ The work produced two completions. The recovered transcription stays unchanged b
 | Program | What it is | Runs at | Size |
 |---|---|---|---|
 | **CHESS51** | the transcription as recovered, byte for byte | 7000H (32K) | 1,643 bytes assembled, gaps empty |
-| **CHESS8080** | restored 1977 edition: the gaps filled as MicroChess does it | 7000H–7E0FH (32K), the transcription's own footprint | 2,863 bytes assembled |
-| **CHESS8080-2026** | enhanced edition: the same face, a complete engine written in 2026 | 2000H–3FC1H, work area 4000H–5FFFH (16K, 32K or 48K) | 7,994 bytes assembled |
+| **MicroChess for the Poly-88** | restored 1977 edition: the gaps filled as MicroChess does it | 7000H–7E0FH (32K), the transcription's own footprint | 2,863 bytes assembled |
+| **CalcSim Chess Poly-88** | enhanced edition: the same face, a complete engine written in 2026 | 2000H–3FC1H, work area 4000H–5FFFH (16K, 32K or 48K) | 7,994 bytes assembled |
 
-![Poly-88 screen with the MicroChess board, black pieces at the top, white at the bottom.](../chess51/media/CHESS8080-start.png)
+![Poly-88 screen with the MicroChess board, black pieces at the top, white at the bottom.](../calcsim-chess-poly88/media/CHESS8080-start.png)
 
-*Fig. 2 — CHESS8080, the restored 1977 edition, after "Do you want WHITE ? Y": the player's pieces at the bottom.*
+*Fig. 2 — MicroChess for the Poly-88, the restored 1977 edition, after "Do you want WHITE ? Y": the player's pieces at the bottom.*
 
-![Poly-88 screen with the chess board seen from black, digits 0-7 and files h to a under it, prompt CMD:.](../chess51/media/CHESS8080-2026-start.png)
+![Poly-88 screen with the chess board seen from black, digits 0-7 and files h to a under it, prompt CMD:.](../calcsim-chess-poly88/media/CHESS8080-2026-start.png)
 
-*Fig. 3 — CHESS8080-2026 after "N" and mode N: the same frames, with row digits and ranks on the right, column digits and files below.*
+*Fig. 3 — CalcSim Chess Poly-88 after "N" and mode N: the same frames, with row digits and ranks on the right, column digits and files below.*
 
-## CHESS8080: the restoration
+## MicroChess for the Poly-88: the restoration
 
 No 8080 MicroChess listing was available. The reconstruction follows the published 6502 MicroChess by Peter Jennings (written for the KIM-1 in 1976) as given in the Apple I source listing (port by Daryl Rictor, 2002), routine by routine, in new 8080 code that uses the transcription's own tables and work cells. Each reconstructed routine carries an `[R]` comment naming the 6502 routine it follows.
 
@@ -50,7 +50,7 @@ No 8080 MicroChess listing was available. The reconstruction follows the publish
 - **STRATGY, CKMATE:** the weighted sum of the counts with the same additions and subtractions in the same order; the 6502 `SBC` chains become `SUB`/`SBB` chains.
 - **8080 specifics:** the 8080 has no overflow flag, so the capture flag that the 6502 code passes in V lives in the work cell 0A52H.
 
-*CHESS8080: CMOVE and CHKCHK, after the 6502 routine by Jim Butterfield (excerpt), lines 964–1015:*
+*MicroChess for the Poly-88: CMOVE and CHKCHK, after the 6502 routine by Jim Butterfield (excerpt), lines 964–1015:*
 
 ```asm
 CMOVE	LDA	H0A55	** CMOVE **
@@ -113,7 +113,7 @@ The `S` command of the transcription already wrote two bytes, at 071EH and 0861H
 
 **Test against its own rules.** The move generator was run on the 8080 core and compared with a reference that applies MicroChess' rules (no castling, no en passant, no promotion, and no double step where the single step is refused). Every count agrees:
 
-| Position | Depth | Reference | CHESS8080 | Equal |
+| Position | Depth | Reference | MicroChess for the Poly-88 | Equal |
 |---|---|---|---|---|
 | start | 1 | 20 | 20 | yes |
 | start | 2 | 400 | 400 | yes |
@@ -137,11 +137,11 @@ The `S` command of the transcription already wrote two bytes, at 071EH and 0861H
 | checks and evasions | 3 | 544 | 544 | yes |
 | checks and evasions | 4 | 12,742 | 12,742 | yes |
 
-*Table 1 — CHESS8080's own move generator (GNM, CMOVE, CHKCHK at STATE 4) against a reference under MicroChess' rules.*
+*Table 1 — MicroChess for the Poly-88's own move generator (GNM, CMOVE, CHKCHK at STATE 4) against a reference under MicroChess' rules.*
 
 ## The ASM G03 finding: 128 symbols
 
-ASM G03 assembled the original CHESS51 (126 symbols) without complaint. CHESS8080 stopped with **"Symbol table overflow - assembly aborted!"**. The table's size is a single byte in the assembler: **2006H = 80H, 128 entries of 10 bytes each**. ASM G03 reads it once, when it starts (code at 204FH multiplies it by ten to place the source text above the table). CHESS8080 has **217 symbols**. The assembler's manual allows values up to 254 (FEH) and says to restart at 2000H after changing it.
+ASM G03 assembled the original CHESS51 (126 symbols) without complaint. MicroChess for the Poly-88 stopped with **"Symbol table overflow - assembly aborted!"**. The table's size is a single byte in the assembler: **2006H = 80H, 128 entries of 10 bytes each**. ASM G03 reads it once, when it starts (code at 204FH multiplies it by ten to place the source text above the table). MicroChess for the Poly-88 has **217 symbols**. The assembler's manual allows values up to 254 (FEH) and says to restart at 2000H after changing it.
 
 On a real Poly-88 the change takes four front-panel commands (steps 1–4) and is undone by reloading ASM G03. The whole build runs as follows:
 
@@ -152,25 +152,25 @@ On a real Poly-88 the change takes four front-panel commands (steps 1–4) and i
 5. `LOADP /S8080/`, then `ASMB 7000 9000`: assembled for 7000H; the object goes to 9000H, because the source text now reaches past 7000H.
 6. A 22-byte copy routine typed in at 0C80H (`21 00 90 11 00 70 01 10 0E 7E 12 23 13 0B 78 B1 C2 89 0C C3 00 70`) moves the object to 7000H and jumps there.
 
-![Hex memory dump on the Poly-88 screen; the arrow points at address 2006 holding 80.](../chess51/media/G03-2006-before.png)
+![Hex memory dump on the Poly-88 screen; the arrow points at address 2006 holding 80.](../calcsim-chess-poly88/media/G03-2006-before.png)
 
 *Fig. 4 — The ASM G03 front panel with the memory window at 2006H, before the change: 80H, a symbol table of 128 entries.*
 
-![Hex memory dump; the arrow at address 2006 now shows FE.](../chess51/media/G03-2006-after.png)
+![Hex memory dump; the arrow at address 2006 now shows FE.](../calcsim-chess-poly88/media/G03-2006-after.png)
 
 *Fig. 5 — The same window after "FE" RETURN: 2006H holds FEH, 254 entries; ASM G03 is then restarted at 2000H.*
 
-![Poly-88 screen with the MicroChess board after the computer's first move.](../chess51/media/CHESS8080-G03-first-move.png)
+![Poly-88 screen with the MicroChess board after the computer's first move.](../calcsim-chess-poly88/media/CHESS8080-G03-first-move.png)
 
-*Fig. 6 — CHESS8080 as assembled by ASM G03, copied to 7000H and started: the computer (white) opens from its book, MC : 13-33, that is e2-e4.*
+*Fig. 6 — MicroChess for the Poly-88 as assembled by ASM G03, copied to 7000H and started: the computer (white) opens from its book, MC : 13-33, that is e2-e4.*
 
-The object ASM G03 writes this way is byte for byte the object of the shipped CHESS8080 binary. The original CHESS51, at 126 symbols, sits just under the limit. A completed program in one file needs more. The two-part draft CHESS03/CHESS03A suggests the porter was already working around the assembler's limits.
+The object ASM G03 writes this way is byte for byte the object of the shipped MicroChess for the Poly-88 binary. The original CHESS51, at 126 symbols, sits just under the limit. A completed program in one file needs more. The two-part draft CHESS03/CHESS03A suggests the porter was already working around the assembler's limits.
 
-[![Video 1: poster frame](../chess51/media/CHESS8080-build-G03-poster.png)](../chess51/media/CHESS8080-build-G03.mp4)
+[![Video 1: poster frame](../calcsim-chess-poly88/media/CHESS8080-build-G03-poster.png)](../calcsim-chess-poly88/media/CHESS8080-build-G03.mp4)
 
-*Video 1 — Assembling CHESS8080 with ASM G03 on a 32K Poly-88: ASM G03 loads from tape, the front-panel change at 2006H, LOADP /S8080/, ASMB 7000 9000 with its listing, the copy routine at 0C80H, the start and the first move. Time-lapsed: tape loading and the listing x60, typing x4, marked in the picture.*
+*Video 1 — Assembling MicroChess for the Poly-88 with ASM G03 on a 32K Poly-88: ASM G03 loads from tape, the front-panel change at 2006H, LOADP /S8080/, ASMB 7000 9000 with its listing, the copy routine at 0C80H, the start and the first move. Time-lapsed: tape loading and the listing x60, typing x4, marked in the picture.*
 
-## CHESS8080-2026: the enhanced edition
+## CalcSim Chess Poly-88: the enhanced edition
 
 The 2026 edition keeps the program's face: the title, "Do you want WHITE ?", `CMD:`, the board with its MicroChess and Challenger frames, the two-digit squares and the commands. Underneath, the engine is new. It plays legal chess: castling, en passant, all promotions, check, checkmate, stalemate, the 50-move rule, threefold repetition and insufficient material. Moves can also be entered in algebraic form (`e2e4`, `e7e8q`). New commands are B (take back), F (set up a position in FEN), P (perft) and H (help).
 
@@ -178,7 +178,7 @@ The 2026 edition keeps the program's face: the title, "Do you want WHITE ?", `CM
 
 A 0x88 board holds the piece on `[square]` and its piece-list slot on `[square+8]` of the same 256-byte page, so one register pair reaches both. The piece codes P1 N2 K3 B5 R6 Q7 (+8 for black) make the slider tests single masks: a diagonal slider is `(code AND 5) = 5`, a straight one `(code AND 6) = 6`.
 
-*CHESS8080-2026: the attack test's knight, king and straight-line part (excerpt), lines 1401–1463:*
+*CalcSim Chess Poly-88: the attack test's knight, king and straight-line part (excerpt), lines 1401–1463:*
 
 ```asm
 AK2	LDA	ATBY
@@ -250,7 +250,7 @@ AK8	INX	D
 
 After a move, the side that moved must not be in check. The full test walks eight lines and checks knights, pawns and the king. Most moves avoid it: if the mover was not in check, did not move the king and did not capture en passant, only the line from the king through the square just left can have opened. A 256-byte table built at start-up (`DIRT`) gives the direction of any square difference, so the test becomes one lookup and one walk.
 
-*CHESS8080-2026: ILLEG, legality with one table lookup (excerpt), lines 1479–1545:*
+*CalcSim Chess Poly-88: ILLEG, legality with one table lookup (excerpt), lines 1479–1545:*
 
 ```asm
 ;*** ILLEG: after MAKE, NZ if the mover's king is
@@ -332,7 +332,7 @@ The search is negamax alpha-beta with the node's state in fixed cells, pushed on
 - **Evaluation:** material plus piece-square tables (values after Tomasz Michniewski's "Simplified Evaluation Function"), kept up to date move by move; king tables for middle game and endgame.
 - **Opening book:** 20 main lines from the start position, for both colours; one is chosen by the clock.
 
-*CHESS8080-2026: the move loop of SEARCH: futility, make, legality, recursion (excerpt), lines 2446–2545:*
+*CalcSim Chess Poly-88: the move loop of SEARCH: futility, make, legality, recursion (excerpt), lines 2446–2545:*
 
 ```asm
 SRLOOP	CALL	PICK
@@ -443,7 +443,7 @@ SR2	LXI	H,PLY
 
 The generator was checked with **perft**: the number of positions after n plies, compared with the published reference counts for the standard test positions. The edition's own `P n` command counted them on the 8080 core. All 24 counts agree:
 
-| Position | Depth | Reference | CHESS8080-2026 | Seconds |
+| Position | Depth | Reference | CalcSim Chess Poly-88 | Seconds |
 |---|---|---|---|---|
 | start | 1 | 20 | 20 | 0.0 |
 | start | 2 | 400 | 400 | 1.0 |
@@ -470,15 +470,15 @@ The generator was checked with **perft**: the number of positions after n plies,
 | position 6 | 3 | 89,890 | 89,890 | 194.1 |
 | position 6 | 4 | 3,894,594 | 3,894,594 | - |
 
-*Table 2 — Perft of CHESS8080-2026 (its P command on the 8080 core) against the published counts; time on the Poly-88 clock (depth 4 runs exceed the 16-bit tick counter and are not timed).*
+*Table 2 — Perft of CalcSim Chess Poly-88 (its P command on the 8080 core) against the published counts; time on the Poly-88 clock (depth 4 runs exceed the 16-bit tick counter and are not timed).*
 
-[![Video 2: poster frame](../chess51/media/CHESS8080-2026-game-poster.png)](../chess51/media/CHESS8080-2026-game.mp4)
+[![Video 2: poster frame](../calcsim-chess-poly88/media/CHESS8080-2026-game-poster.png)](../calcsim-chess-poly88/media/CHESS8080-2026-game.mp4)
 
-*Video 2 — CHESS8080-2026 on a 16K Poly-88 plays the whole showdown game as white, to 22.Qxc8# and "CHECKMATE - I WIN!!!!". Time-lapsed: think time x60, typing x4, marked in the picture.*
+*Video 2 — CalcSim Chess Poly-88 on a 16K Poly-88 plays the whole showdown game as white, to 22.Qxc8# and "CHECKMATE - I WIN!!!!". Time-lapsed: think time x60, typing x4, marked in the picture.*
 
 ## Measured: the MicroChess algorithm against the 2026 engine
 
-**Think times.** CHESS8080 takes 40 to 180 seconds a move, at all three levels. The cost is MicroChess' legality test: every reply is itself tested by generating all of its replies. CHESS8080-2026 uses its time limit (5, 15 or 45 s).
+**Think times.** MicroChess for the Poly-88 takes 40 to 180 seconds a move, at all three levels. The cost is MicroChess' legality test: every reply is itself tested by generating all of its replies. CalcSim Chess Poly-88 uses its time limit (5, 15 or 45 s).
 
 **Test positions.** Ten positions with known answers: seven mates in one, one mate in two, and two material wins (each answer checked by brute force).
 
@@ -495,36 +495,36 @@ The generator was checked with **perft**: the number of positions after n plies,
 | win the queen | material | d2d5 ✓ | 45.1 | d2d5 ✓ | 15.4 |
 | knight fork | material | b5d6 ✓ | 29.0 | b5d6 ✓ | 4.8 |
 
-*Table 3 — Test positions: the move each edition chose and its think time on the Poly-88 clock (CHESS8080-2026 in mode N, CHESS8080 at Normal). Solved: 10 of 10 and 9 of 10.*
+*Table 3 — Test positions: the move each edition chose and its think time on the Poly-88 clock (CalcSim Chess Poly-88 in mode N, MicroChess for the Poly-88 at Normal). Solved: 10 of 10 and 9 of 10.*
 
-**Head-to-head.** Twelve games on the 8080 core at the Poly-88's clock rate, with colours alternating and CHESS8080 always at its Normal level. Both programs are deterministic, so each pairing of colour and level repeats its game; there are six distinct games.
+**Head-to-head.** Twelve games on the 8080 core at the Poly-88's clock rate, with colours alternating and MicroChess for the Poly-88 always at its Normal level. Both programs are deterministic, so each pairing of colour and level repeats its game; there are six distinct games.
 
 | Game | 2026 level | White | Black | Result | End | 2026 s/move | 1977 s/move |
 |---|---|---|---|---|---|---|---|
-| 1 | N (45 s) | CHESS8080-2026 | CHESS8080 | 1-0 | checkmate | 32 | 123 |
-| 2 | N (45 s) | CHESS8080 | CHESS8080-2026 | 0-1 | checkmate | 40 | 55 |
-| 3 | N (45 s) | CHESS8080-2026 | CHESS8080 | 1-0 | checkmate | 32 | 123 |
-| 4 | N (45 s) | CHESS8080 | CHESS8080-2026 | 0-1 | checkmate | 40 | 55 |
-| 5 | B (15 s) | CHESS8080-2026 | CHESS8080 | 1-0 | checkmate | 12 | 112 |
-| 6 | B (15 s) | CHESS8080 | CHESS8080-2026 | 0-1 | checkmate | 12 | 96 |
-| 7 | B (15 s) | CHESS8080-2026 | CHESS8080 | 1-0 | checkmate | 12 | 112 |
-| 8 | B (15 s) | CHESS8080 | CHESS8080-2026 | 0-1 | checkmate | 12 | 96 |
-| 9 | S (5 s) | CHESS8080-2026 | CHESS8080 | ½–½ | threefold repetition | 5 | 141 |
-| 10 | S (5 s) | CHESS8080 | CHESS8080-2026 | 0-1 | checkmate | 4 | 60 |
-| 11 | S (5 s) | CHESS8080-2026 | CHESS8080 | ½–½ | threefold repetition | 5 | 141 |
-| 12 | S (5 s) | CHESS8080 | CHESS8080-2026 | 0-1 | checkmate | 4 | 60 |
+| 1 | N (45 s) | CalcSim Chess Poly-88 | MicroChess for the Poly-88 | 1-0 | checkmate | 32 | 123 |
+| 2 | N (45 s) | MicroChess for the Poly-88 | CalcSim Chess Poly-88 | 0-1 | checkmate | 40 | 55 |
+| 3 | N (45 s) | CalcSim Chess Poly-88 | MicroChess for the Poly-88 | 1-0 | checkmate | 32 | 123 |
+| 4 | N (45 s) | MicroChess for the Poly-88 | CalcSim Chess Poly-88 | 0-1 | checkmate | 40 | 55 |
+| 5 | B (15 s) | CalcSim Chess Poly-88 | MicroChess for the Poly-88 | 1-0 | checkmate | 12 | 112 |
+| 6 | B (15 s) | MicroChess for the Poly-88 | CalcSim Chess Poly-88 | 0-1 | checkmate | 12 | 96 |
+| 7 | B (15 s) | CalcSim Chess Poly-88 | MicroChess for the Poly-88 | 1-0 | checkmate | 12 | 112 |
+| 8 | B (15 s) | MicroChess for the Poly-88 | CalcSim Chess Poly-88 | 0-1 | checkmate | 12 | 96 |
+| 9 | S (5 s) | CalcSim Chess Poly-88 | MicroChess for the Poly-88 | ½–½ | threefold repetition | 5 | 141 |
+| 10 | S (5 s) | MicroChess for the Poly-88 | CalcSim Chess Poly-88 | 0-1 | checkmate | 4 | 60 |
+| 11 | S (5 s) | CalcSim Chess Poly-88 | MicroChess for the Poly-88 | ½–½ | threefold repetition | 5 | 141 |
+| 12 | S (5 s) | MicroChess for the Poly-88 | CalcSim Chess Poly-88 | 0-1 | checkmate | 4 | 60 |
 
-*Table 4 — Head-to-head: twelve games, colours alternating; mean think time per move in machine seconds. Result: 10 wins and 2 draws for CHESS8080-2026.*
+*Table 4 — Head-to-head: twelve games, colours alternating; mean think time per move in machine seconds. Result: 10 wins and 2 draws for CalcSim Chess Poly-88.*
 
 The two draws at 5 seconds come from repetition. At that speed the 2026 edition reaches depth 1–2, and it sees repetitions only at the game level, not inside the search.
 
 ### The showdown
 
-One game was played on two Poly-88 exhibits, side by side: CHESS8080-2026 (white, 16K machine, 45 s) against CHESS8080 (black, 32K machine, Normal). Each machine's move was typed into the other.
+One game was played on two Poly-88 exhibits, side by side: CalcSim Chess Poly-88 (white, 16K machine, 45 s) against MicroChess for the Poly-88 (black, 32K machine, Normal). Each machine's move was typed into the other.
 
 **1. e4 e5 2. Nf3 Qf6 3. Nc3 Bb4 4. Nd5 Qd6 5. a3 Ba5 6. b4 Bb6 7. Nxb6 axb6 8. Bb2 Nc6 9. d4 exd4 10. b5 Nce7 11. e5 Qd5 12. Qxd4 Qe6 13. O-O-O Qh6+ 14. Kb1 c5 15. bxc6 e.p. Nxc6 16. Qxb6 d5 17. exd6 e.p. Bf5 18. Qxb7 Bxc2+ 19. Kxc2 Qg6+ 20. Bd3 Nd4+ 21. Nxd4 Rc8+ 22. Qxc8# 1–0**
 
-| Move | CHESS8080-2026 | s | depth | CHESS8080 | s |
+| Move | CalcSim Chess Poly-88 | s | depth | MicroChess for the Poly-88 | s |
 |---|---|---|---|---|---|
 | 1 | e4 | 1 (book) | - | e5 | 52 |
 | 2 | Nf3 | 2 (book) | - | Qf6 | 76 |
@@ -549,20 +549,20 @@ One game was played on two Poly-88 exhibits, side by side: CHESS8080-2026 (white
 | 21 | Nxd4 | 48 | 3 | Rc8+ | 112 |
 | 22 | Qxc8# | 2 | 2 |  |  |
 
-*Table 5 — The showdown move by move: think time in seconds on each machine's clock and the depth CHESS8080-2026 completed. Totals: CHESS8080-2026 13.6 min (mean 37 s), CHESS8080 42.1 min (mean 120 s).*
+*Table 5 — The showdown move by move: think time in seconds on each machine's clock and the depth CalcSim Chess Poly-88 completed. Totals: CalcSim Chess Poly-88 13.6 min (mean 37 s), MicroChess for the Poly-88 42.1 min (mean 120 s).*
 
-[![Video 3: poster frame](../chess51/media/SHOWDOWN-poster.png)](../chess51/media/SHOWDOWN.mp4)
+[![Video 3: poster frame](../calcsim-chess-poly88/media/SHOWDOWN-poster.png)](../calcsim-chess-poly88/media/SHOWDOWN.mp4)
 
-*Video 3 — The showdown: CHESS8080-2026 (left, white) against CHESS8080 (right, black) on two Poly-88 exhibits; each move is typed into the other machine. The real think times are in Table 5. Time-lapsed: think time x120, marked in the picture; the first and the last moves at real speed.*
+*Video 3 — The showdown: CalcSim Chess Poly-88 (left, white) against MicroChess for the Poly-88 (right, black) on two Poly-88 exhibits; each move is typed into the other machine. The real think times are in Table 5. Time-lapsed: think time x120, marked in the picture; the first and the last moves at real speed.*
 
-[![Video 4: poster frame](../chess51/media/CHESS8080-game-poster.png)](../chess51/media/CHESS8080-game.mp4)
+[![Video 4: poster frame](../calcsim-chess-poly88/media/CHESS8080-game-poster.png)](../calcsim-chess-poly88/media/CHESS8080-game.mp4)
 
-*Video 4 — The same game from CHESS8080's machine: its long thinking, and at the end "CHECKMATE - YOU WIN!!!". Time-lapsed: think time x120, typing x4, marked in the picture.*
+*Video 4 — The same game from MicroChess for the Poly-88's machine: its long thinking, and at the end "CHECKMATE - YOU WIN!!!". Time-lapsed: think time x120, typing x4, marked in the picture.*
 
 ## Start it in the emulator
 
-- CHESS8080 (restored 1977 edition) in the public Poly-88 exhibit: <https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080&do=start>
-- CHESS8080-2026 (enhanced edition) in the public Poly-88 exhibit: <https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080-2026&do=start>
+- MicroChess for the Poly-88 (restored 1977 edition) in the public Poly-88 exhibit: <https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080&do=start>
+- CalcSim Chess Poly-88 (enhanced edition) in the public Poly-88 exhibit: <https://exhibit.nullo.de/exhibit/poly88?software=poly88.software.chess8080-2026&do=start>
 
 ## Sources
 
@@ -576,12 +576,12 @@ One game was played on two Poly-88 exhibits, side by side: CHESS8080-2026 (white
 
 ## The three listings
 
-All three are derivations of MicroChess. The MicroChess history page states: "Derivations from the original code are now open source and subject to the MIT license and should contain the reference Copyright 1976 Peter Jennings benlo.com and the MIT License text." CHESS8080 and CHESS8080-2026 carry that line and the MIT License text in their header comments; the 2026 additions carry the same licence. CHESS51 is kept byte for byte as found, so its notice sits beside it in [LICENSE](../chess51/LICENSE).
+All three are derivations of MicroChess. The MicroChess history page states: "Derivations from the original code are now open source and subject to the MIT license and should contain the reference Copyright 1976 Peter Jennings benlo.com and the MIT License text." MicroChess for the Poly-88 and CalcSim Chess Poly-88 carry that line and the MIT License text in their header comments; the 2026 additions carry the same licence. CHESS51 is kept byte for byte as found, so its notice sits beside it in [LICENSE](../calcsim-chess-poly88/LICENSE).
 
-- **CHESS51**, the transcription as recovered (byte for byte, CR line ends): [`original/CHESS51.ASM`](../chess51/original/CHESS51.ASM).
-- **CHESS8080**, the restored 1977 edition: [`chess8080/CHESS8080.ASM`](../chess51/chess8080/CHESS8080.ASM), written from CHESS51 by [`tools/mkrestored.py`](../chess51/tools/mkrestored.py); every change in [`chess8080/CHANGES.txt`](../chess51/chess8080/CHANGES.txt).
-- **CHESS8080-2026**, the enhanced edition: [`chess8080-2026/CHESS8080-2026.ASM`](../chess51/chess8080-2026/CHESS8080-2026.ASM), joined from [`chess8080-2026/src/`](../chess51/chess8080-2026/src); every routine in [`chess8080-2026/CHANGES.txt`](../chess51/chess8080-2026/CHANGES.txt).
+- **CHESS51**, the transcription as recovered (byte for byte, CR line ends): [`original/CHESS51.ASM`](../calcsim-chess-poly88/original/CHESS51.ASM).
+- **MicroChess for the Poly-88**, the restored 1977 edition: [`chess8080/CHESS8080.ASM`](../calcsim-chess-poly88/chess8080/CHESS8080.ASM), written from CHESS51 by [`tools/mkrestored.py`](../calcsim-chess-poly88/tools/mkrestored.py); every change in [`chess8080/CHANGES.txt`](../calcsim-chess-poly88/chess8080/CHANGES.txt).
+- **CalcSim Chess Poly-88**, the enhanced edition: [`chess8080-2026/CHESS8080-2026.ASM`](../calcsim-chess-poly88/chess8080-2026/CHESS8080-2026.ASM), joined from [`chess8080-2026/src/`](../calcsim-chess-poly88/chess8080-2026/src); every routine in [`chess8080-2026/CHANGES.txt`](../calcsim-chess-poly88/chess8080-2026/CHANGES.txt).
 
-How to load, play and rebuild each edition: [`../chess51/README.md`](../chess51/README.md).
+How to load, play and rebuild each edition: [`../calcsim-chess-poly88/README.md`](../calcsim-chess-poly88/README.md).
 
 *This article is licensed CC BY 4.0. The program listings it quotes are MIT, as above.*

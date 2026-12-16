@@ -10,14 +10,14 @@ CalcSim Chess MSX 2026.3: notice on its parts and their terms
 
 2. The opening book
 
-   engine/data/book.bin is CHESS64-2026's opening book in this engine's
+   engine/data/book.bin is CalcSim Chess C64's opening book in this engine's
    format. Its lines were taken from lichess-org/chess-openings
    (https://github.com/lichess-org/chess-openings, commit 48a8c0e7),
    CC0-1.0.
 
 3. The piece-square tables
 
-   engine/src/pst-t4.asm and pst-t11.asm are CHESS64-2026's tuned tables
+   engine/src/pst-t4.asm and pst-t11.asm are CalcSim Chess C64's tuned tables
    (the project's own work, MIT); pst-t0.asm holds Tomasz Michniewski's
    "Simplified Evaluation Function" values as published on the Chess
    Programming Wiki.

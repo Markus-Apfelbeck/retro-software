@@ -1,11 +1,11 @@
-# CalcSim Chess C64 – 2026.2
+# CalcSim Chess C64 2026.2
 
 A chess program for a stock Commodore 64, PAL or NTSC, written in 6510 assembly in December 2026: a hires board in
 the style of the diagrams in the FIDE Laws of Chess, its own figurines, captured pieces in trays beside the board, a
 move list in figurine notation, two clocks, moves typed in standard notation or made with the cursor or a joystick,
 and pondering on the visitor's time. No memory expansion, no cartridge, no fast loader: the machine as it left the
 shop, with one 1541. This folder holds the source of release **2026.2** of 15 December 2026, whose engine is
-**LEO VII**. During development the program was called CHESS64-2026, and its title screen still says CHESS64.
+**LEO VII**.
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
 The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so that its players feel at home.
@@ -17,7 +17,7 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
 
 - **In the museum:** <https://exhibit.nullo.de/exhibit/c64-rust?software=c64.software.chess64-2026> opens the public
   C64 exhibit with the program loaded; the title screen appears, then the board. The museum's library entry
-  "CHESS64-2026: chess for the Commodore 64" offers the same disk.
+  "CalcSim Chess C64 (calcsim, 2026)" offers the same disk.
 - **On a real C64:** write the play disk (`../images/calcsim-chess-c64-2026.2.d64`) to a 5.25" disk, put it in the
   1541 and type `LOAD"CHESS64",8` (or `LOAD"*",8`) and `RUN`. The title screen asks for your name (RETURN skips),
   then loads the program from the same drive with the KERNAL and starts it (`docs/images/title-loading-pal.png`).
@@ -32,8 +32,9 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
   - moves: `e4`, `Nf3`, `exd5`, `0-0`, `e8=Q`, or `g1f3`, or a square and RETURN twice; the cursor keys or a joystick
     in port 2 move a cursor over the board.
 - **Levels (F5):** 5, 15 (the default) and 60 seconds a move, where 15 s is an average (14.0 s of credit a move, at
-  most 32 s for one move, at most 14.8 s a move of machine time on average); and the clock levels 5 minutes, 15 minutes + 10 seconds, 60 minutes, and 40 moves in 2 hours
-  then 20 an hour. The time is the machine's own, PAL or NTSC.
+  most 32 s for one move, at most 14.8 s a move of machine time on average); and the clock levels 5 minutes, 15
+  minutes + 10 seconds, 60 minutes, and 40 moves in 2 hours then 20 an hour. The time is the machine's own, PAL or
+  NTSC.
 
 ## Take it home
 
@@ -50,24 +51,25 @@ hashes. The bot and match forms of the program (below) are built by `build.sh` a
 
 ## How it works
 
-The engine is MicroChess's descendant in the fourth generation. Peter Jennings's MicroChess (KIM-1, 1976) was carried
-to the 8080 in the 1970s; the project restored that line on the PolyMorphic Poly-88 as CHESS8080 and completed it in
-2026 as CHESS8080-2026 (`../../poly88/chess51/`): full FIDE rules, alpha-beta, iterative deepening, quiescence,
-killers, futility pruning. CHESS64 began on 9 December 2026 as a native 6510 rewrite of CHESS8080-2026, not a
-translation, and its first engine had to search the 8080's trees exactly: the same move, score and node count on
-36 test positions. From there it grew a modern search one feature at a time, each kept only when it won a
-sequential probability ratio test (SPRT) in self-play. The releases of that line are LEO I to LEO VII
-(`CHANGELOG.md`).
+The engine is MicroChess's descendant in the fourth generation. Peter Jennings's MicroChess (KIM-1, 1976) was
+carried to the 8080 in the 1970s; the project restored that line on the PolyMorphic Poly-88 as MicroChess for the
+Poly-88 and completed it in 2026 as CalcSim Chess Poly-88 (`../../poly88/calcsim-chess-poly88/`): full FIDE rules,
+alpha-beta, iterative deepening, quiescence, killers, futility pruning. CalcSim Chess C64 began on 9 December 2026
+as a native 6510 rewrite of CalcSim Chess Poly-88, not a translation, and its first engine had to search the 8080's
+trees exactly: the same move, score and node count on 36 test positions. From there it grew a modern search one
+feature at a time, each kept only when it won a sequential probability ratio test (SPRT) in self-play. The releases
+of that line are LEO I to LEO VII (`CHANGELOG.md`).
 
 LEO VII searches with iterative deepening and a root aspiration window, a two-tier transposition table (14 pages),
 null-move pruning (R = 2), reverse futility pruning, late-move reductions from a logarithmic table, staged move
-generation (captures first), killers and history, a check extension limited to checks that cannot simply be won,
-no reduction for a quiet move that threatens a winning capture, and a quiescence search with delta pruning, static exchange evaluation and the checks at its frontier. It evaluates
-with Texel-tuned piece-square tables in two sets, middle game and end game, blended by the material on the board,
-plus passed pawns with the kings' distances to their path, pawn endings by the pawn count and the rule of the
-square, the mop-up of a lone king and a pressure against the 50-move rule. Repetitions in the search are
-draws. The program around it (the "shell") draws the board on the hires bitmap and moves the pieces with sprites,
-keeps the visitor's keys in an interrupt-driven queue, and thinks on the visitor's time.
+generation (captures first), killers and history, a check extension limited to checks that cannot simply be won, no
+reduction for a quiet move that threatens a winning capture, and a quiescence search with delta pruning, static
+exchange evaluation and the checks at its frontier. It evaluates with Texel-tuned piece-square tables in two sets,
+middle game and end game, blended by the material on the board, plus passed pawns with the kings' distances to their
+path, pawn endings by the pawn count and the rule of the square, the mop-up of a lone king and a pressure against
+the 50-move rule. Repetitions in the search are draws. The program around it (the "shell") draws the board on the
+hires bitmap and moves the pieces with sprites, keeps the visitor's keys in an interrupt-driven queue, and thinks on
+the visitor's time.
 
 The 64 KB are used to the last page: the board, the move stack, the undo records and the search frames sit on
 page-aligned tables between $6000 and $C000; the transposition table and the history under the BASIC ROM; the font

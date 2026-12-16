@@ -3,8 +3,7 @@
 Six carols on the machine's one square-wave voice, Handel's "For unto us" among them: new Z80 machine code of 2026
 on a self-starting disk for the Toshiba T100 and the Pasopia PA7010. The scores and the note events are those of
 Poly-88 Sings Christmas Carols (`../../poly88/poly-88-sings-christmas-carols/src/carols.ts`), tuned as T-BASIC tunes
-its SOUND statement. Formerly "The Christmas Player"; the disk's own title still says THE CHRISTMAS PLAYER in this
-version.
+its SOUND statement.
 
 ## Run it
 

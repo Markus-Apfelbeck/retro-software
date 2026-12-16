@@ -8,13 +8,13 @@ length; this is the condensed record that belongs with the source.
 ## 1. The lineage
 
 MicroChess was written by Peter Jennings for the MOS KIM-1 in 1976: a 6502 at 1 MHz with 1 KB of RAM, a board kept
-as a list of 32 piece squares, a move generator walking each piece's directions, and an evaluation that counted
-what each side could capture and lose. Its line reached the Intel 8080; the project found an incomplete 8080 copy,
-CHESS51, on collector tapes of a PolyMorphic Poly-88, restored it after the 1976 algorithm as CHESS8080, and completed
-it in 2026 as CHESS8080-2026: full FIDE rules, alpha-beta with iterative deepening, quiescence, check extension,
-futility pruning, killer moves, Michniewski's piece-square tables, a small opening book (`poly88/chess51/` in this
-repository). The same algorithm went on to the Datapoint 2200 and the Micral N. On those machines the memory ran out
-before the strength did; the C64 was the first target with room.
+as a list of 32 piece squares, a move generator walking each piece's directions, and an evaluation that counted what
+each side could capture and lose. Its line reached the Intel 8080; the project found an incomplete 8080 copy,
+CHESS51, on collector tapes of a PolyMorphic Poly-88, restored it after the 1976 algorithm as MicroChess for the
+Poly-88, and completed it in 2026 as CalcSim Chess Poly-88: full FIDE rules, alpha-beta with iterative deepening,
+quiescence, check extension, futility pruning, killer moves, Michniewski's piece-square tables, a small opening book
+(`poly88/calcsim-chess-poly88/` in this repository). The same algorithm went on to the Datapoint 2200 and the Micral
+N. On those machines the memory ran out before the strength did; the C64 was the first target with room.
 
 ## 2. Design and the first engine (9 December)
 
@@ -24,10 +24,10 @@ graphics of a tournament diagram, an opening library, and Elo as the measure. In
 concrete: Quirkafleeg (Anders Strange, 2026), a current chess program for the stock C64, to be beaten in a match. Its
 key layout was adopted as a convention the same day, so that its players would feel at home.
 
-The design note chose a native 6510 engine over a translation of the 8080 code and kept CHESS8080-2026 as the oracle:
-the first 6510 engine, B0, had to search exactly the same trees. It did so the same afternoon: perft 24 of 24, and on
-36 positions at depths 2 and 3 the same move, score and node count as the 8080 (102,608 nodes at depth 3). At equal
-machine time the 6510 at 0.985 MHz searched 182 nodes a second against the 8080's 127 at 1.84 MHz.
+The design note chose a native 6510 engine over a translation of the 8080 code and kept CalcSim Chess Poly-88 as the
+oracle: the first 6510 engine, B0, had to search exactly the same trees. It did so the same afternoon: perft 24 of
+24, and on 36 positions at depths 2 and 3 the same move, score and node count as the 8080 (102,608 nodes at depth
+3). At equal machine time the 6510 at 0.985 MHz searched 182 nodes a second against the 8080's 127 at 1.84 MHz.
 
 ## 3. The first night: from the oracle to a modern search (9-10 December)
 
@@ -53,7 +53,7 @@ of the second evening.
 
 ## 4. LEO I (10 December)
 
-On 10 December the releases got names: CHESS64 LEO I, then LEO II and so on. LEO I was cut after a code-efficiency
+On 10 December the engine's releases got names: LEO I, then LEO II and so on. LEO I was cut after a code-efficiency
 pass that searched the same trees with 27.1 % fewer cycles a node, worth +60.3 Elo [+40.6, +80.5] at 15 s (about one
 Elo point per per cent of speed, as a time-odds measurement had predicted). It added the conversion package (the
 mop-up of a lone king and a pressure against the 50-move rule when ahead: 45 of 50 won positions converted), a clock

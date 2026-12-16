@@ -1,4 +1,4 @@
-# name|fen: the bench positions (36): the test positions of the CHESS51 restoration (poly88/chess51), the perft
+# name|fen: the bench positions (36): the test positions of the CHESS51 restoration (poly88/calcsim-chess-poly88), the perft
 # positions, and positions from CHESS51's match games. The node-identity bench searches each to a fixed depth.
 back-rank mate|6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1
 mate on f7|r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4
