@@ -6,9 +6,10 @@ BASIC, APL and service program DCP1; the storage they need is given per program.
 
 ## Programs
 
-One chess program, CalcSim Chess IBM 5100 2026.1 ([`calcsim-chess-ibm5100/`](calcsim-chess-ibm5100/README.md)), in three
-languages and four builds on one cartridge. Each folder's README has a **Run it** section (in the exhibit and on
-a real 5100) and a **Build it** section (the tools, the command, each output's SHA-256).
+One chess program, CalcSim Chess IBM 5100 2026.2 ([`calcsim-chess-ibm5100/`](calcsim-chess-ibm5100/README.md)),
+in three languages: four builds on one cartridge for the 5100, and two diskettes for the IBM 5110 (below). Each
+edition's README has a **Run it** section (in the exhibit and on a real machine) and a **Build it** section (the
+tools, the command, each output's SHA-256).
 
 | Program | Language | Needs | On the cartridge | Run it | Build it |
 |---|---|---|---|---|---|
