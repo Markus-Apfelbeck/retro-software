@@ -17,7 +17,7 @@ for e in cas wav dsk; do
   cmp "$TMP/carols/christmas-player-1.1.1.$e" "$HERE/images/christmas-player-1.1.1.$e"
   cmp "$TMP/speaks/poly-speaks-1.2.0.$e" "$HERE/images/poly-speaks-1.2.0.$e"
 done
-sh "$HERE/chess51/build.sh" > /dev/null
+sh "$HERE/calcsim-chess-poly88/build.sh" > /dev/null
 (cd "$HERE/fpbench" && sha256sum -c --quiet SHA256SUMS)
 (cd "$HERE/images" && sha256sum -c --quiet SHA256SUMS)
 echo "Poly-88: the programs and their tapes and disks are reproduced byte for byte"

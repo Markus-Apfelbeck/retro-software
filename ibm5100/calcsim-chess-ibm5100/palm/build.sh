@@ -2,10 +2,10 @@
 # Builds the PALM chess from this repository alone and checks the image byte for byte:
 #   src/CHESS.PASM + the tables of src/mkpst.py -> tools/palmpp (macros) -> tools/palmasm -> the image
 #   X'1000'-X'31FF' (8,704 bytes: the program, its tables, zeros), as C CMD 8 loads it.
-#   sh ibm5100/chess-palm/build.sh            (from the repository root or from this folder)
+#   sh ibm5100/calcsim-chess-ibm5100/palm/build.sh            (from the repository root or from this folder)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-ROOT=$(cd "$HERE/../.." && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
 cargo build --release --offline --quiet --manifest-path "$ROOT/tools/palmasm/Cargo.toml"
 ASM="${CARGO_TARGET_DIR:-$ROOT/tools/palmasm/target}/release/palmasm"
 TMP=$(mktemp -d)

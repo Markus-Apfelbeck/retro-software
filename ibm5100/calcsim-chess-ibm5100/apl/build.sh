@@ -3,8 +3,8 @@
 #   src/CHESS.APL -> build/CHESS.typed (the lines typed into 5100 APL, then the commands that save the workspace)
 #   build/CHESSAPL.rec: the workspace file as the 5100 wrote it with )SAVE 4 CHESSAPL, record for record; its
 #   structure and every CRC are checked, and its SHA-256 against the published one
-#   (the cartridge with all programs: ../build.sh)
-#   sh ibm5100/chess-apl/build.sh            (from the repository root or from this folder)
+#   (the cartridge with all programs: ../../build.sh)
+#   sh ibm5100/calcsim-chess-ibm5100/apl/build.sh            (from the repository root or from this folder)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 TMP=$(mktemp -d)

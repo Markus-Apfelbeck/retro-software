@@ -5,6 +5,6 @@
 #   sh datapoint2200/build.sh            (from anywhere)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-sh "$HERE/chess2200/build.sh" > /dev/null
+sh "$HERE/calcsim-chess-datapoint2200/build.sh" > /dev/null
 sh "$HERE/fp-package-analysis/verify.sh" > /dev/null
 echo "Datapoint 2200: the chess tapes and the floating-point package are reproduced byte for byte"

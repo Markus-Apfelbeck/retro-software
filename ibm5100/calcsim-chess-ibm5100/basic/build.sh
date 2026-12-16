@@ -1,11 +1,11 @@
 #!/bin/sh
 # Builds CHESS 5100 from this repository alone and checks every product byte for byte:
 #   src/CHESS.LBAS -> build/CHESS.BAS (play build) and build/CHESST.BAS (test build)   (tools/lbas)
-#   (the cartridge with all programs: ../build.sh)
-#   sh ibm5100/chess-basic/build.sh            (from the repository root or from this folder)
+#   (the cartridge with all programs: ../../build.sh)
+#   sh ibm5100/calcsim-chess-ibm5100/basic/build.sh            (from the repository root or from this folder)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-ROOT=$(cd "$HERE/../.." && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -r "$TMP"' EXIT
 python3 "$ROOT/tools/lbas/lbas.py" "$HERE/src/CHESS.LBAS" "$TMP/CHESS.BAS" > /dev/null
