@@ -355,6 +355,9 @@ REFRESH:
         call    GLREST
         call    REFR0
         jp      GLPUT
+; REFR0: REFRESH's work without the glide's save and restore: the wanted picture
+; (BUILDW), the square of a piece in flight left empty, then every changed
+; square drawn.
 REFR0:  call    BUILDW
         ld      a,(GLHIDE)              ; a piece in flight is drawn by the glide, not on its square
         cp      64

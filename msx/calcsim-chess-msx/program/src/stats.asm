@@ -175,7 +175,7 @@ STBODY: ld      a,(STPGN)
         ld      b,S_ST_PLAY
         or      a
         jr      z,.r1
-        ld      b,a                     ; the length limit says why (calcsim #4068): the
+        ld      b,a                     ; the length limit says why (2026.3): the
         cp      S_DRLIM                 ; status line soon shows the score file instead
         jr      z,.r1
         ld      b,S_DRAW
@@ -300,6 +300,8 @@ SHR32:  srl     (hl)
 ;   Clobbers: all registers (outside code is called).
 STLINE0:
         ld      b,C_BLACK
+; STLINE: one statistics line, label A in the ink B, the value STRB
+; right-aligned (a PGN tag when the score file is written).
 STLINE: push    af
         ld      a,(STPGN)
         or      a

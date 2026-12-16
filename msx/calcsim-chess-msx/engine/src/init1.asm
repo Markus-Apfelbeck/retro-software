@@ -244,6 +244,8 @@ PSQV:   ld      d,a
 ; never). Checked against the former 256-byte table (every entry equal).
 ;------------------------------------------------------------------------------
 LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 32,  2, 6, 24,  2, 5, 19
+; LMRINI: build the late-move-reduction table LMRT from the thresholds LMRTT
+; (the counts above).
 LMRINI: ld      hl,LMRT
         ld      de,LMRTT
 .row:   ld      c,0                     ; C = m

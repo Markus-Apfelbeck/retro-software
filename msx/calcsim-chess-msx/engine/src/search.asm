@@ -1101,6 +1101,8 @@ SETKIL: call    KILPTR
         ld      d,(hl)
         ld      (KIL2),de
         ret
+; KILPTR: HL = this ply's killer slots, KILLS + 4 x PLY (two moves of two
+; bytes).
 KILPTR: ld      a,(PLY)
         add     a,a
         add     a,a
@@ -1209,6 +1211,8 @@ NODEC:  ld      hl,NODES
         ld      a,1
         ld      (ABORT),a
         ret
+; ELAPS: HL = the frames since TSTART (TIMER read with interrupts off, so both
+; bytes belong together).
 ELAPS:  di
         ld      hl,(TIMER)
         ei
@@ -1487,11 +1491,17 @@ IDAB:   ld      hl,(RBI)                ; time out inside an iteration
         ld      a,1
         ld      (RLAST),a
         ret
+; SETBST: the root move at HL (three bytes) to RBEST, the move the program will
+; play.
 SETBST: ld      de,RBEST
         ldi
         ldi
         ldi
         ret
+; RSORT: sort the root moves by their order score once, before the first
+; iteration: the root list becomes the current list and the search's own
+; selection (PICK, the best remaining entry to the front; NEXTMV) runs through
+; it to the end.
 RSORT:  ld      hl,(RMLO)
         ld      (MVCUR),hl
         ld      hl,(RMHI)

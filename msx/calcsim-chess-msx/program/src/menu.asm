@@ -470,6 +470,8 @@ MNSETHI:
         call    MNXOR
         pop     bc
         ld      a,b
+; MNXOR: invert menu item A (0FFh: none) with the VDP's XOR, so the same call
+; lights and unlights it.
 MNXOR:  cp      0FFh
         ret     z
         ld      e,a

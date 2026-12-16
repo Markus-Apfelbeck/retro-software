@@ -260,6 +260,7 @@ X64:    add     hl,hl
         add     hl,hl
         add     hl,hl
         ret
+; D64: HL / 64, unsigned (HL:A shifted left twice, then the high bytes).
 D64:    ld      a,l
         ld      l,h
         ld      h,0

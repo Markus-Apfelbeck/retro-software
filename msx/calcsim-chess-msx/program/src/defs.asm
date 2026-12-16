@@ -68,7 +68,8 @@ RG9SAV  EQU 0FFE8h      ; the BIOS's copy of VDP R#9 (bit 1: 50 Hz)
 GAMEBUF EQU 0C000h
 ENGBUF  EQU 0C000h      ; title time only: the engine file's chunks
 ENGCHK  EQU 1000h       ; chunk size
-; The game's two records (calcsim #4068). Every ply is kept twice: as the engine's move (3 bytes: from, to, flag;
+; The game's two records (2026.3). Every ply is kept twice: as the engine's move
+; (3 bytes: from, to, flag;
 ; take back, forward and GAME.SAV replay it) and as its SAN (at most 7 characters and 00h, for the move list and
 ; the PGN). 2026.1 and 2026.2 kept both in C000h-CCE3h, 8 + 3 bytes for each of 300 plies, and nothing stopped a
 ; game at ply 300. The Lichess game bFSg7QbR (13 Dec 2026, a bot against a bot) reached ply 310: the SAN of ply 300

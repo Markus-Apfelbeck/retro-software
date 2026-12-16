@@ -180,6 +180,7 @@ DRAWCLKS:
         xor     a
         call    DRAWCLK
         ld      a,8
+; DRAWCLK: the clock of side A (0 White, 8 Black) beside its side of the board.
 DRAWCLK:
         ld      de,L_WCLKY_V
         ld      hl,(CLKW)               ; White's clock at the panel's foot, Black's at its head,
@@ -461,7 +462,7 @@ DRAWSTAT:
         cp      S_ILLEGAL
         jr      z,.x
         cp      S_DRLIM                 ; the length-limit draw stands alone: its "200 moves"
-        jr      z,.x                    ; leaves no room for them (calcsim #4068)
+        jr      z,.x                    ; leaves no room for them (2026.3)
         ld      a,(THDEP)               ; THDEP = 0: no depth to show (a book move, a new game)
         or      a
         jr      z,.x

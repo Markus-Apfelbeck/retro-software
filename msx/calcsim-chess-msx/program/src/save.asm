@@ -18,7 +18,7 @@
 ; three bytes). Only then is the record copied and replayed. On any failure the
 ; current game is replayed back into the engine and goes on unchanged.
 ;
-; The longest game grew from 300 to 400 plies in 2026.3 (calcsim #4068); the
+; The longest game grew from 300 to 400 plies in 2026.3 (2026.3); the
 ; format did not change, so the version stays 1. Each program checks GTOP
 ; against its own record: 2026.3 loads every 2026.1 and 2026.2 file, and the
 ; older programs load every 2026.3 file of up to 300 plies and refuse a longer

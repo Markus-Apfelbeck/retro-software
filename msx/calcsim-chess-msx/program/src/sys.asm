@@ -113,6 +113,7 @@ RAMIN:  push    bc
         call    SETSLT
         pop     bc
         ret
+; ROMIN: pages 0 and 1 back to the main ROM's slot (see RAMIN above).
 ROMIN:  push    bc
         ld      a,(ROMSLT)              ; the main ROM's slot for page 0, BASIC's for page 1
         ld      c,0
@@ -369,6 +370,8 @@ ISR0K:
         call    KQSCAN
         ENDIF
         jr      ISR0X
+; KQSCAN: scan the keyboard matrix row by row (PPI port C selects the row, port
+; B reads it) and queue every key that went down since the last scan.
 KQSCAN: push    bc
         push    de
         ld      hl,KQPRV
@@ -496,6 +499,8 @@ KGET:   push    hl
         pop     hl
         ret
         ELSE
+; KGET: the oldest queued key in A (0FFh: none), interrupts off while the ring's
+; indices are read.
 KGET:   di
         push    hl
         ld      a,(KQR)                 ; read index = write index: the queue is empty (0FFh)
@@ -518,6 +523,7 @@ KGET:   di
         ei
         ret
         ENDIF
+; KQFLUSH: empty the key queue (read index := write index).
 KQFLUSH:
         di
         ld      a,(KQW)
@@ -613,6 +619,7 @@ KDOWN:  call    KBIT
         cpl
         and     c
         ret
+; KNEW: NZ if key A went down since the last scan (down now, up before).
 KNEW:   call    KBIT
         ld      a,(hl)                  ; now: 0 = pressed
         cpl
@@ -623,6 +630,8 @@ KNEW:   call    KBIT
         ld      a,(hl)                  ; before: 1 = up
         and     c
         ret
+; KBIT: HL = the row byte of key A in KEYNOW (A / 8), C = its bit mask (A mod
+; 8).
 KBIT:   ld      b,a
         rrca
         rrca

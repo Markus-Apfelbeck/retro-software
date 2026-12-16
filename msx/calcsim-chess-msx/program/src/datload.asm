@@ -46,6 +46,8 @@ DLTAB:  DB      1, 1, "KPKA    BIN"     ; per file: the ENG_DATA id, its bit in 
 DLTABE:
 DLTSZ   EQU 17
 
+; DATLOAD: load the data files of DLTAB (the KPK bitbase halves, the opening
+; book), as described above.
 DATLOAD:
         ld      hl,KCOPYS               ; KCOPY into page 3: it maps a segment over page 2, where
         ld      de,KCOPY                ; this code lives, so it cannot run from here

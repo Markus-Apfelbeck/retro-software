@@ -222,6 +222,8 @@ TH_Y     EQU 304                ; the strip: VRAM page 1, y 304-319 (below the g
 TH_CHARS: DB    "0123456789abcdefgh-"
 TH_N     EQU $ - TH_CHARS
 
+; CBTHINK: the engine's callback after each completed iteration: depth, best
+; move and score into the thinking box (CBDRAW), as described above.
 CBTHINK:
         IFDEF   STKMEAS
         ld      hl,0
@@ -255,6 +257,8 @@ CBTHINK:
         ret
 CBSP:   DW      0
 CBDEEP: DW      0
+; CBDRAW: draw the thinking box from the result block at IX (the word only in
+; Japanese).
 CBDRAW:
         ENDIF
         call    ISJA                    ; Japanese: the word only

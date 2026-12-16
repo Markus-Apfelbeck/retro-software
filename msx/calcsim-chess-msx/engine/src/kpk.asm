@@ -210,6 +210,8 @@ SQ64F:  call    SQ64
         ret     z
         xor     38h
         ret
+; SQ64: a 0x88 square in A to its 0-63 index, 8 x rank + file (the bitbase's
+; numbering).
 SQ64:   push    bc
         ld      c,a
         and     70h

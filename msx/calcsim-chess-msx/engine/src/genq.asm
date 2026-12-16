@@ -229,6 +229,8 @@ GQGEN:  ld      (MVPUT),de
 GQKNI:  exx
         ld      de,KNOFF
         exx
+; GQSTEP: the quiet steps of a knight or king (the list at DE', see the
+; handlers' note above).
 GQSTEP: ld      h,BRDH
 .st:    exx
         ld      a,(de)

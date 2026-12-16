@@ -52,6 +52,8 @@ GAMEINI:
         ld      (MSX),hl
         ld      a,100
         ld      (MSY),a
+; NEWGAME: a new game: the engine's start position, the record, the clocks and
+; the marks cleared.
 NEWGAME:
         call    ENG_NEW
         ld      hl,0
@@ -466,6 +468,8 @@ TRYMV:  ld      a,b
 ;------------------------------------------------------------------------------
 DOMOVE: ld      a,1
         jr      DOM0
+; DOQUIET: play the move at HL without the move sound (DOMOVE plays it with the
+; sound).
 DOQUIET:
         xor     a
 DOM0:   ld      (DOLOUD),a

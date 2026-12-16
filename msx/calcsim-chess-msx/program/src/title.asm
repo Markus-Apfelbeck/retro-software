@@ -196,6 +196,8 @@ TLANG:
         ld      bc,0
         ld      de,194
         jp      TSHOW
+; TDLN: one line of the title page (TLINEC), then E moves down by TSTEP pixels
+; to the next line.
 TDLN:   push    de
         call    TLINEC
         pop     de

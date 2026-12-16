@@ -596,6 +596,9 @@ TTMAP:  ld      a,(TTOFF)               ; (TTFIND maps the segment of each
         ld      a,(ESEGL)
         out     (0FEh),a
         ret
+; UIMAP: the program's segment (UISEG) back into page 2, unless the
+; transposition table is off (TTOFF), in which case page 2 never left the
+; program.
 UIMAP:  ld      a,(TTOFF)
         or      a
         ret     nz
@@ -793,7 +796,7 @@ NBCHK:  ld      a,(NODES+2)
 ;         bishops on one colour).
 ;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
 ;
-; Threefold (2026.2, issue #4042, engine log X-053): the positions are told
+; Threefold (2026.2, engine log X-053): the positions are told
 ; apart by their 32-bit Zobrist keys in ZGK, the ones the search's REPS uses
 ; (KEYREC stores ZK for every game ply). In 2026.1 this test compared the
 ; 16-bit keys of CalcSim Chess Poly-88 (POSKEY: rotate, XOR the piece, XOR the

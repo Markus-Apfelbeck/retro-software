@@ -77,6 +77,7 @@ I1DONE: DB      0                       ; 1 after INIT1 (0 in the file)
 ;------------------------------------------------------------------------------
 HCLR:   ld      de,HCLR1
         jr      HSWEEP
+; HHALF: halve every history counter (once per THINK, see above).
 HHALF:  ld      de,HHALF1
 HSWEEP: ld      hl,HISTP0 << 8
         call    .run
@@ -134,6 +135,9 @@ NEWPOS: call    CLRPOS
         ld      (CASTL),a
         ld      a,1
         ld      (BOOKOK),a
+; NEWGM: the game record starts at the current position: the score from scratch
+; (CALCSC), no plies, the take-back list empty, the position kept for take-back
+; (SNAPSV) and its key recorded (KEYREC).
 NEWGM:  call    CALCSC
         ld      hl,0
         ld      (NPLY),hl
@@ -284,6 +288,7 @@ VTGET:  add     a,VTH
         set     3,l
         ld      d,(hl)
         ret
+; SCADDV: SCORE += VT[piece A][square L] (see VTGET above).
 SCADDV: call    VTGET
         ld      hl,(SCORE)
         add     hl,de
@@ -316,6 +321,8 @@ SNAPSV: ld      hl,BRD
         ld      bc,POSLEN
         ldir
         ret
+; SNAPLD: the position SNAPSV kept, back: the board, the slot page and the other
+; position cells.
 SNAPLD: ld      hl,SNAP
         ld      de,BRD
         ld      bc,256
@@ -332,7 +339,7 @@ SNAPLD: ld      hl,SNAP
 
 ;------------------------------------------------------------------------------
 ; KEYREC: ZGK[NPLY] = ZK, the game's key of the position at ply NPLY (read by
-; REPS in the search and by ENG_STATE's threefold test). engine log X-053 (#4042): the
+; REPS in the search and by ENG_STATE's threefold test). engine log X-053: the
 ; 16-bit POSKEY of CalcSim Chess Poly-88 and its record GKEYS are gone; their only
 ; reader, ENG_STATE, tells positions apart by these keys now.
 ;------------------------------------------------------------------------------
