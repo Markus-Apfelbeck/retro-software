@@ -54,6 +54,7 @@ KLSF	lda #0			; the move list, and the note
 	ldy #>KLM2
 	jsr KLPR
 	jmp FRAMER
+; KLPR: print the text at Y:X in row A of the panel.
 KLPR	sta DROW
 	stx P1
 	sty P1+1
@@ -62,6 +63,7 @@ KLPR	sta DROW
 	jmp PRSTR
 KLM1	!scr "insert the    ", 0	; (14 columns: the move list's row is overwritten in full)
 KLM2	!scr "CHESS64 disk  ", 0
+; KLOAD: load the file KLNP/KLNL to KLAD from the boot drive with the KERNAL (see the head of this file).
 KLOAD
 -	lda $d012		; enter at line 100, then the screen blank and no sprites while the KERNAL talks to the
 	cmp #100		; drive: no bad lines, no sprite DMA (they made the KERNAL's serial timing fail on NTSC,

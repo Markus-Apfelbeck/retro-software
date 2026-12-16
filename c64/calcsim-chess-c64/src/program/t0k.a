@@ -11,6 +11,8 @@ T0STMP	sei
 	lda TIMER+1
 	sta KRTS+1
 	cli
+; T0SKEY: the move's time starts at the frame of the RETURN just taken (KRTS), if no stamp is set yet
+; (see the head of this file).
 T0SKEY	lda T0OK
 	bne T0K9
 	sei

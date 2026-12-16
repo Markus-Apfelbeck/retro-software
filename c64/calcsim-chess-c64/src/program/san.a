@@ -15,6 +15,8 @@ SANADD	ldx SANP
 	sta SANTMP,x
 	inc SANP
 +	rts
+; SANMV: the move entry at MVE in standard algebraic notation (FIDE Laws of Chess, Appendix C) into
+; SANTMP: piece, disambiguation, capture, destination, promotion, check or mate.
 SANMV	lda #0
 	sta SANP
 	ldx #7
@@ -161,9 +163,11 @@ SANMV	lda #0
 	lda #$18
 	jsr SANADD
 +	jmp SANDEST
+; SANDEST: the destination square DMTO, file and rank.
 SANDEST	lda DMTO
 	jsr SANFILE
 	lda DMTO
+; SANRANK: the rank digit of square A (1-8).
 SANRANK	lsr
 	lsr
 	lsr
@@ -171,6 +175,7 @@ SANRANK	lsr
 	clc
 	adc #$31
 	jmp SANADD
+; SANFILE: the file letter of square A (a-h, screen codes).
 SANFILE	and #7
 	clc
 	adc #1			; a = 1 (screen code, lower case set)

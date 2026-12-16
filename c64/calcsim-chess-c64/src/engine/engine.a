@@ -317,6 +317,8 @@ NP1	lda SETUP,y
 	sta CASTL
 	lda #1
 	sta BOOKOK
+; NEWGM: the game record starts at the current position: the transposition table cleared, the score from
+; scratch (CALCSC), no plies, the take-back list empty, the position kept (SNAPSV) and its key recorded.
 NEWGM
 	jsr TTCLR
 	jsr CALCSC
@@ -412,6 +414,8 @@ SNAPSV	ldx #0
 	dex
 	bpl -
 	rts
+; SNAPLD: the position SNAPSV kept, back: the board and the position cells (PLIST onwards). Take-back
+; replays the game from it.
 SNAPLD	ldx #0
 -	lda SNAP,x
 	sta BRD,x
@@ -1155,6 +1159,7 @@ ILLEG	lda STM
 	beq ILRET		; Z: not on a line
 ILLN	sta TD			; the step (LEO II: SRMV's inline head enters here)
 	ldx TC
+; IL1: the walk along the line from TC with step TD (ILLN's loop).
 IL1	txa
 	clc
 	adc TD
@@ -1187,6 +1192,7 @@ ILCMP	cmp TB
 +
 ILOK	lda #0
 ILRET	rts
+; ILFULL: the full attack test of square TC (ATTKD), where the line test cannot decide.
 ILFULL	lda TC
 	jmp ATTKD
 
@@ -1809,6 +1815,8 @@ GPBQ	cpx #$20		; ranks 7-3
 GPBC	+PCAP2 -$11, -$0f, $00, 0
 GPWF	+PAWN $10, $10, $70, 0, GPWC
 GPBF	+PAWN $f0, $60, $00, 0, GPBC
+; GPPRO: the promotions of a pawn's move to GTO: the queen always, rook, bishop and knight only in the full
+; generation (CAPONL 0); the captures-only stage keeps the queening alone.
 GPPRO	lda #7
 	jsr ADDMV
 	lda CAPONL
@@ -1872,6 +1880,7 @@ ASH0	sta $ff00,y
 	sta MVPUT
 	bcs ASPN		; (rare: the next entry starts on the next page)
 	rts
+; ASPN: MVPUT crossed a page: its high byte up, then ASCHK patches the four stores' pages.
 ASPN	inc MVPUT+1
 ASCHK	lda MVPUT+1		; ASCHK: the four pages = MVPUT+1 (patched only when they differ). Clobbers A.
 	cmp ASH0+2
@@ -1982,6 +1991,7 @@ QCKY	sec
 ; Note: ordinary quiet moves are stored by ADDQ, which does not pass the QCHK filter. ADD0: flag 0.
 ; Clobbers A, X, GFLG, TE, TL, SAVY; MVPUT advances by 4 when stored.
 ADD0	lda #0
+; ADDMV: the entry with the flag in A (ADD0 above: flag 0, a plain move).
 ADDMV	sta GFLG
 	ldx QSTG		; the quiet stage: drop what the capture stage generated (e.p., queening; plain
 	beq AMGO		; captures go to ADDC, which the quiet stage turns into an RTS); keep under-promotions
@@ -2257,6 +2267,8 @@ MKEP	dey
 	ora TA
 	iny
 	bne MKC			; (always: Y = 1)
+; MAKE: play the move entry at MVCUR (MAKEC: the same with HLp already set): board, piece list, castling,
+; en passant, the incremental score and key, and the undo record UIX for UNMAKE.
 MAKE	+mvw MVCUR, HLp
 MAKEC	ldx UIX			; (MVCUR = the move entry)
 	ldy #2
@@ -2721,6 +2733,8 @@ VBX
 	rts
 +
 	+ztail ~ZA0, ~ZA1, ~ZA2, ~ZA3
+; SCSUB: take piece A's value on its square out of the score, from White's side: VSUB for a white piece
+; (code < 8), VADD for a black one, so MAKE and UNMAKE keep the score without walking the board.
 SCSUB	cmp #8
 	bcc +
 	jmp VADD		; (long branch)
@@ -3062,6 +3076,8 @@ PPEV
 	lda ENDG		; (PPMG 0) the end game only
 	bmi PPEV1
 	rts
+; PPEV1: the passed-pawn term in the end game: the kept term when no capture or pawn move changed it and
+; the kings stand where they stood (LEO I, LEO VII), else computed again (PPNEW).
 PPEV1
 	lda PPOK		; (LEO I) the last term is still valid: no capture or pawn move made or taken
 	beq PPPW		; (LEO VII) not kept: perhaps the pawns' part is
@@ -3264,6 +3280,7 @@ PPP4
 ; Called from PPNEW for each passed pawn: A = the pawn's square, X = 0 (White's passer) or 16 (Black's). Keeps Y and
 ; TE (PPNEW's loop index and phase); clobbers A, X, TL and the PK* cells. About 150 cycles a passer.
 PKOY	rts			; PKONE's early exits
+; PKONE: the kings' distances to one passer's stop square (see above): the defender's counts twice.
 PKONE
 	stx PKF
 	cpx #16
@@ -3620,6 +3637,7 @@ SO3	inc TC
 	rts
 SOY	lda #1
 	rts
+; SETEND: ENDG = the end-game king table when both sides qualify by SIDEOK, else the middle game's.
 SETEND
 	lda #0
 	sta TC
@@ -4086,6 +4104,8 @@ SMEND	lda SEESD		; the list is made: its end for this colour
 	lda SEEEND
 	sta SLEND,x
 	rts
+; SLMAKE: the exchange evaluation's attacker list of colour X starts empty (SEEEND), after the colour's
+; 16 slots (SEEBS).
 SLMAKE	txa
 	asl
 	asl
@@ -5103,6 +5123,7 @@ NULLK	lda EPSQ
 	sta STM
 	ldy #32
 	jmp ZCX
+; NULLK2: undo the null move: the side to move back and the key's side and en passant parts restored.
 NULLK2	lda STM
 	eor #8
 	sta STM
@@ -5141,6 +5162,8 @@ NULLK2	lda STM
 	lda MVHI+1
 	sta FR_MHH-1,x
 }
+; FRSV: save the node's cells into the frame of its ply (the +frsv macro); SEARCH below does it around
+; each child.
 FRSV	+frsv
 	rts
 
@@ -6120,6 +6143,8 @@ PKB2	lda TB
 	adc #0
 	sta PKBEST+1
 	jmp PK7
+; PKOLD: the selection's full scan from MVCUR (PICK's slow path): the best-scored entry left becomes
+; PKBEST.
 PKOLD	+mvw PKBEST, MVCUR
 	+mvw PT, MVCUR
 	ldy #3
@@ -6522,6 +6547,8 @@ ACAP9	sta ASLK+1
 THAB	stx BANK
 	sta BANK+1
 +	rts
+; THINK0: a new search: no null move on the path, the table's generation counted on (TTGEN), and the
+; history counters halved, so that old cut-offs fade (the history heuristic, J. Schaeffer, 1989).
 THINK0
 	lda #$ff
 	sta NULLPLY
@@ -6966,6 +6993,7 @@ BK3	lda LBUF,x		; the next move: offered unless path-only
 	sta CAND+1,y
 	inc NCAND
 	jmp BK1
+; BKINC: PT += 1 (the book walk's pointer, 16 bits).
 BKINC	inc PT
 	bne +
 	inc PT+1
@@ -7392,6 +7420,7 @@ FNH1	lda INBUF,x
 FNH9
 	jsr NEWGM
 	jmp H0072
+; SKIPSP: X past any spaces in INBUF (the separators of a FEN's fields).
 SKIPSP	lda INBUF,x
 	cmp #' '
 	bne +

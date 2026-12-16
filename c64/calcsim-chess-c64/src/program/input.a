@@ -684,7 +684,9 @@ STATUS	pha
 	sta DROW
 	jsr PRSTR
 	jmp FRAMER
+; STATCLR: the status line drawn again in full (DRAWSTAT).
 STATCLR	jmp DRAWSTAT
+; STATBLK: the status line blank (its row cleared over the panel's width).
 STATBLK	lda #PCOL
 	sta DCOL
 	lda #PR_STAT
@@ -719,6 +721,7 @@ CURSHOW	ldy CURSQ
 	ora #1
 	sta SHEN
 	rts
+; CUROFF: the cursor frame off (sprite 0).
 CUROFF	lda SHEN
 	and #$fe
 	sta SHEN
@@ -1436,6 +1439,7 @@ BACK	lda NPLY
 	sbc #0
 	sta RPT+1
 	jmp REPLAY
+; FWD: one move forward in the game record (the + key): replay to NPLY + 1 if the record goes on.
 FWD	jsr GMAXUP
 	lda NPLY
 	cmp GMAX
