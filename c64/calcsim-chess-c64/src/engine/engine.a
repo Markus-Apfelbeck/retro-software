@@ -4537,8 +4537,8 @@ MVREST	ldx UIX			; (the last record)
 ;   (captures, promotions, checks) are exempt by rule (SEARCH's LMR test, INCK). A quiet move that attacks a more
 ;   valuable piece, or an undefended one, is a capture one ply later with SEE >= 1 by construction (the victim is worth
 ;   more than the attacker, or nothing can take back), so it belongs with the forcing moves rather than the quiet ones.
-;   The U06 diagnosis found such moves among the refutations CalcSim Chess C64 failed to see at match depth: 1...Ke7 in
-;   U06 #127 after 1.Bb6 (the king attacks the undefended rook that alone guards b6) is found at depth 4 by the side
+;   A benchmark of 200 positions from Stockfish self-play found such moves among the refutations CalcSim Chess C64 failed to see at match depth: 1...Ke7 in
+;   its position 127 after 1.Bb6 (the king attacks the undefended rook that alone guards b6) is found at depth 4 by the side
 ;   to move but stays hidden from the root at depth 5-6, because at ply 1 it is reduced. Without LMR the root avoids
 ;   1.Bb6 from depth 5. The same reasoning is the null-move threat of Donninger ('Null Move and Deep Search', ICCA
 ;   Journal 16/3 (1993), 137-43): a move that creates a threat is the one a selective search must not cut short;

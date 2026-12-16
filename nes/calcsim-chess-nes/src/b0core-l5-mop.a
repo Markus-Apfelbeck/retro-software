@@ -1,4 +1,4 @@
-; (LEO V base line) LEO IV + SEE (b0core-l4c-see, H1 +35.6, E-100) + EPK1V = 16, EPK2V = 8 (mop-up); SPRT against l4c-see
+; (LEO V base line) LEO IV + SEE (b0core-l4c-see, +35.6 Elo, adopted) + EPK1V = 16, EPK2V = 8 (mop-up: +2.5 Elo [-4.2, +9.2] in 6,698 games, adopted as a non-regression); SPRT against l4c-see
 FREP = 1
 FQS = 1
 FSTG = 1
@@ -24,7 +24,7 @@ FTP = 1
 TUNED = 11
 FASP = 1
 TTBNDFIX = 1
-!ifndef TTFW { TTFW = 2 }	; (E-159) overridable for the FTTEX screen (TTFW 1); 2 as before
+!ifndef TTFW { TTFW = 2 }	; overridable for the FTTEX screen (TTFW 1); 2 as before
 TTBUMP = 1
 FVSP = 0
 FSEE = 1

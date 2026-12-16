@@ -189,7 +189,7 @@ SANPARSE	lda #>SPIOA
 	jsr IOCOPY
 	jmp SPENTRY
 ; IOCOPY: X whole pages from page A (RAM under I/O) to page Y, byte by byte: I/O out for 9 cycles, the interrupt held
-; for 23 (php to plp), under the 40-cycle rule (ENGINE-SPEC 11)
+; for 23 (php to plp), under the 40-cycle rule
 IOCOPY	sta .ics+2
 	sty .icd+2
 	stx .icn

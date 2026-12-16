@@ -10,7 +10,7 @@ TTPAGES	= (14 * TTPS + $ff) >> 8
 ; Board: 0x88 page BRD ([sq] piece, [sq+8] slot) plus the piece list PLIST in zero page. Piece codes:
 ; P1 N2 K3 B5 R6 Q7, +8 black: "slides diagonally" is (code AND 5) = 5, "slides straight" (code AND 6) = 6.
 ;
-; Reading guide (conventions used throughout this file; M-024 source edition)
+; Reading guide (conventions used throughout this file)
 ; - Squares are 0x88 indices: rank in the high nibble (0-7), file in the low nibble (0-7); a square is off the board
 ;   when (sq AND $88) <> 0. BRD is a page: BRD[sq] = the piece code (0 empty), BRD[sq+8] = the piece's slot in PLIST
 ;   (the "+8" half of each 16-byte rank is off the board, so it doubles as the slot column).
@@ -54,7 +54,7 @@ TTPAGES	= (14 * TTPS + $ff) >> 8
 ;*** Feature flags (assembly time) ***
 ; Each flag defaults to 0 (off) unless the build file sets it; the !error lines reject combinations that cannot work.
 ;*** INITT: line-direction table, undo pointer ***
-; DIRT[(a-b) & $ff] = the step from square b towards a (eff G4: indexed by the 8-bit difference itself; 0x88
+; DIRT[(a-b) & $ff] = the step from square b towards a (indexed by the 8-bit difference itself, 0.49 % fewer cycles a node, 15 bytes less; 0x88
 ; differences are distinct modulo 256, so no bias is needed).
 !ifndef DLIM0 { DLIM0 = 30 }
 !ifndef TUNED { TUNED = 0 }	; W1: Texel-tuned sets; TUNED = 5, 6 also set the tunable term bytes (KSV*, EP*)
@@ -94,9 +94,9 @@ TTPAGES	= (14 * TTPS + $ff) >> 8
 !if (TTFW | TTUP1 | TTKEEP | TTNOUP | TTBUMP) & (1 - FTT2) { !error "the LEO IV TT schemes are written for FTT2" }
 !ifndef FBOOK2 { FBOOK2 = 0 }	; front-coded White/Black repertoire books (tools/book/mkbook.py)
 !ifndef FQS { FQS = 0 }		; B4: quiescence pruning: delta, and captures of a defended lesser piece
-!ifndef QSR2 { QSR2 = 1 }	; W3 (E-056): B4's rule 2 (defended lesser piece) in QSPRN; 0: off
-!ifndef QSDLT { QSDLT = 1 }	; W3 (E-056): B4's delta rule in QSPRN; 0: off (the stand-pat cells stay for FQSC)
-!ifndef QSDM { QSDM = 200 }	; W3 (E-056): the delta margin (B4: 200)
+!ifndef QSR2 { QSR2 = 1 }	; W3: B4's rule 2 (defended lesser piece) in QSPRN; 0: off
+!ifndef QSDLT { QSDLT = 1 }	; W3: B4's delta rule in QSPRN; 0: off (the stand-pat cells stay for FQSC)
+!ifndef QSDM { QSDM = 200 }	; W3: the delta margin (B4: 200)
 !ifndef QSLM { QSLM = 0 }	; W3 (w3-qsfix): the defended-lesser-piece rule prunes only when the attacker is worth
 				; more than the victim + QSLM (0: B4's rule; 50: BxN of a defended knight is searched)
 !ifndef FQSF { FQSF = 0 }	; (wf/qsearch) SEE futility in the quiescence: when the stand pat + QSFM cannot reach
@@ -154,7 +154,7 @@ FTPPH = FTP & FPC		; (leo2 eval-ftp) FTP's phase kept in PHASE by MAKE/UNMAKE be
 !ifndef FRCX { FRCX = 0 }	; W7 (w7-rcx): recapture extension: a full-width node reached by a capture on the square of
 				; the capture just before, both victims of the same value class, searches one ply deeper
 !ifndef RCXD { RCXD = 255 }	; (LEO VI B2, 4ceff70) FRCX only where DEPTH <= RCXD (255: at every depth, as W7)
-!ifndef RCXC { RCXC = 9 }	; (LEO VI.1, E-141) FRCX only for victims of value class <= RCXC (1 pawns, 3 minors, 5 rooks; 9: all, as W7)
+!ifndef RCXC { RCXC = 9 }	; (LEO VI.1; the recapture variants gave up depth everywhere on the screens, not adopted) FRCX only for victims of value class <= RCXC (1 pawns, 3 minors, 5 rooks; 9: all, as W7)
 !ifndef FP7X { FP7X = 0 }	; W7 (w7-p7x): pawn extension: a full-width node reached by a pawn move to its 7th rank
 				; searches one ply deeper
 !ifndef FASP { FASP = 0 }	; W7 (w7-asp): aspiration window at the root from depth ASPD, +-ASPW around the last score
@@ -164,10 +164,10 @@ FTPPH = FTP & FPC		; (leo2 eval-ftp) FTP's phase kept in PHASE by MAKE/UNMAKE be
 !ifndef FQCK { FQCK = 0 }	; W7 (w7-qck): the checks of a futile DEPTH 1 node (FQSC mode 2) really searched: the check
 				; filter also on ADDQ's quiet moves, and no futility pruning in that stage
 !if FQCK & ((1 - FQSC) | (QSCMODE - 2)) { !error "FQCK needs FQSC with QSCMODE 2" }
-!ifndef FQDC { FQDC = 0 }	; (E-165, external review 3) the check filter (ADDMV, QCHK) also keeps quiet moves that discover a
+!ifndef FQDC { FQDC = 0 }	; (external review; exact on 794,910 quiet moves, 0 changed moves on every screen: a reserve) the check filter (ADDMV, QCHK) also keeps quiet moves that discover a
 				; check (QDCT); QCKT sees direct checks only. Acts in FQSC's quiescence check stage and FQCK's futile nodes.
 !if FQDC & (1 - FQSC) { !error "FQDC needs FQSC" }
-!ifndef QDCTW { QDCTW = 0 }	; (E-165) test cores: QDCW and QCTW, QDCT and QCKT with the answer in TA (c26qdc)
+!ifndef QDCTW { QDCTW = 0 }	; test cores: QDCW and QCTW, QDCT and QCKT with the answer in TA (c26qdc)
 !ifndef FCWA { FCWA = 0 }	; W7 (w7-cwa): contempt when ahead: when the root's static score is at least CWAT for the
 !ifndef CWAT { CWAT = 150 }	; side to move, a repetition or a 50-move draw in the search scores -CWAV for that side
 !ifndef CWAV { CWAV = 150 }	; (+CWAV for the other); 0 otherwise. With FCWA the search also knows the 50-move rule
@@ -195,10 +195,10 @@ FTPPH = FTP & FPC		; (leo2 eval-ftp) FTP's phase kept in PHASE by MAKE/UNMAKE be
 !if FPPK & (1 - FPP * (1 - PPTAB) * (1 - PPMG)) { !error "FPPK is written for FPP's end-game-only form without the table (PPMG 0, PPTAB 0)" }
 !if FPPK & FPH { !error "FPPK is written for the slot scan, not FPH's masks" }
 !if (PKRAT < 1) | (PKRAT > 2) { !error "PKRAT is 1 or 2" }
-!ifndef PKNC { PKNC = 0 }	; (E-156, slim pk23) 1: with FPPK, no kept term at all: PPEV computes the passers' term on every call
-!ifndef PKPH { PKPH = 0 }	; (E-183) with the kept term (PPCA, FPPK, PKNC 0): when the pawns are unchanged but a king moved, keep
+!ifndef PKNC { PKNC = 0 }	; (slim pk23: 143 bytes, end-game node rate 12.5 % lower) 1: with FPPK, no kept term at all: PPEV computes the passers' term on every call
+!ifndef PKPH { PKPH = 0 }	; (PKPH 1: 2.1 % less time on the end-game speed set, PKPH 2: 5.9 %) with the kept term (PPCA, FPPK, PKNC 0): when the pawns are unchanged but a king moved, keep
 				; the pawn scan (lists PPLW/PPLB, masks PPW/PPB) and recompute only the passers' test and terms (PPM3 on)
-!ifndef FRBP { FRBP = 0 }	; (E-179) Tarrasch's rule in the end game: a rook behind a passed pawn (either side's) on its file,
+!ifndef FRBP { FRBP = 0 }	; Tarrasch's rule in the end game: a rook behind a passed pawn (either side's) on its file,
 				; the nearest piece behind the pawn, earns RBV cp for the rook's side (RBONE, from PPNEW after PKONE)
 !ifndef RBV { RBV = 16 }	; FRBP: the bonus in centipawns
 !if FRBP & (1 - FPPK * PKNC) { !error "FRBP is written for the slim pk23 (FPPK with PKNC: no kept term)" }
@@ -209,8 +209,8 @@ PPCA = FPP & (1 - PPTAB)	; (eff ppev-dirty-cache) without the table: PPEV's last
 				; clears PPOK where it resets HMC (a capture or a pawn move), UNMAKE when the move it takes back
 				; had reset HMC, CALCSC (so SETEND, every THINK) at every position set from outside
 !if PKPH & ((1 - PPCA) | (1 - FPPK) | PKNC | PPCADBG) { !error "PKPH needs PPCA, FPPK, PKNC 0 and no PPCADBG" }
-!if PKPH > 1 { PPOKP = PPDF }	; (E-183, PKPH 2) 1: the pawns are those of the last full scan (PPDF's cell: PPCADBG is off)
-!ifndef PEND { PEND = 0 }	; (E-185) pawn endings (PHASE 0: kings and pawns only), inside PPEV's kept term (the phase and
+!if PKPH > 1 { PPOKP = PPDF }	; (PKPH 2) 1: the pawns are those of the last full scan (PPDF's cell: PPCADBG is off)
+!ifndef PEND { PEND = 0 }	; (diagnosis: of 37 decisive errors against Stockfish 19, three were misjudged pawn endings) pawn endings (PHASE 0: kings and pawns only), inside PPEV's kept term (the phase and
 				; the pawn counts change only where PPOK is cleared): bit 0, the pawn difference earns 2^PESS cp
 				; a pawn on top of its material value; bit 1, the rule of the square (PKONE, a passer whose stop
 				; square lies beyond relative rank PKOFS): a passer the defending king cannot catch, the side to
@@ -219,7 +219,7 @@ PPCA = FPP & (1 - PPTAB)	; (eff ppev-dirty-cache) without the table: PPEV's last
 !ifndef PEQH { PEQH = 2 }
 !if (PEQH != 1) & (PEQH != 2) & (PEQH != 4) { !error "PEQH is 1, 2 or 4" }
 !if PEND & ((1 - FPPK) | (1 - FTPPH) | (2 - PKRAT)) { !error "PEND is written for FPPK with PKRAT 2 and FTPPH (PHASE)" }
-!ifndef FNOGK { FNOGK = 0 }	; (E-188, byte source b) 1: no 16-bit game keys (GKEYS, POSKEY, GKADR, REPCNT): they serve only
+!ifndef FNOGK { FNOGK = 0 }	; (191 bytes freed; nothing else reads them) 1: no 16-bit game keys (GKEYS, POSKEY, GKADR, REPCNT): they serve only
 				; the shell's fivefold count (off with FARBEND) and the visitor's threefold claim (the harness
 				; never sends it; CLAIM keeps the 50-move test). The search's REPS reads ZK, ZKS and ZGK only.
 !if FNOGK & (1 - FREP) { !error "FNOGK needs FREP (ZGK is then the game's only key list)" }
@@ -231,7 +231,7 @@ PPCA = FPP & (1 - PPTAB)	; (eff ppev-dirty-cache) without the table: PPEV's last
 !ifndef NRED { NRED = 4 }	; FNRE: the least DEPTH for R = 3 (below 4 it changes nothing: DEPTH - 4 and DEPTH - 3 both reach
 				; the quiescence at DEPTH 3)
 !ifndef NREM { NREM = 200 }	; FNRE: the margin (centipawns) of the static score over BETA
-!ifndef FNZW { FNZW = 0 }	; (E-160, external review 3) the null search with the zero window (-BETA, -BETA + 1)
+!ifndef FNZW { FNZW = 0 }	; (external review) the null search with the zero window (-BETA, -BETA + 1)
 !ifndef VND { VND = 0 }		; (wf/null) FVNULL: 0 = the paper's form everywhere (R = VNR, every fail high verified); n > 0 =
 				; R = VNR and verification only from DEPTH >= n, plain null move with R = 2 below it
 !ifndef FUTM { FUTM = 150 }	; the futility margin one ply from the leaves (W1: tunable)
@@ -250,7 +250,7 @@ PPCA = FPP & (1 - PPTAB)	; (eff ppev-dirty-cache) without the table: PPEV's last
 !ifndef LMRHB { LMRHB = 0 }	; FLMRT: R + 1 for a move whose history order score is < LMRHB (0: off)
 !if (LMRHT | LMRHB) & (1 - FLMRT) { !error "LMRHT and LMRHB need FLMRT" }
 !if (LMRN < 2) | (LMRN > 31) { !error "LMRN out of range" }
-!ifndef LMRC { LMRC = 0 }	; (E-162, external review 3) LMR table compression: 0 = 8 rows (256 B); 1 = rows 0 and 1 dropped
+!ifndef LMRC { LMRC = 0 }	; (external review; 232 bytes freed, node-identical) LMR table compression: 0 = 8 rows (256 B); 1 = rows 0 and 1 dropped
 				; (never read: LMRR runs at DEPTH >= LMRD >= 2), 192 B, no code change; 2 = row 2 too, DEPTH 2
 				; takes R = 1 in code (160 B + 8 B of code); 3 = thresholds for DEPTH 3-7 (15 B, tools/lmrth.py).
 				; Node-identical to LMRC 0 by construction.
@@ -260,9 +260,9 @@ PPCA = FPP & (1 - PPTAB)	; (eff ppev-dirty-cache) without the table: PPEV's last
 !ifndef TTAX { TTAX = 1 }	; (leo5 s9) TTPRB/TTSTO (FTT2) address the table's planes by TTB + offset, X = ZK, not through TTP
 !if (TTNB > 1) & TTAX { !error "TTNB > 1 is written for the TTP path (TTAX = 0)" }
 !if (TTUP1 | TTKEEP) & TTAX { !error "TTUP1 and TTKEEP are written for the TTP path (TTAX = 0)" }
-!ifndef FTTDP { FTTDP = 0 }	; (E-163, external review 3) TTSTO (TTAX): a deeper entry of the same position is not replaced
+!ifndef FTTDP { FTTDP = 0 }	; (external review; such a store happens in 0.15 % of the stores at 15 s, 0.30 % at 30 s: not adopted) TTSTO (TTAX): a deeper entry of the same position is not replaced
 				; by a shallower one (any bound, either age); the store is dropped. TTKEEP did this for upper bounds only.
-!ifndef TTDPI { TTDPI = 0 }	; (E-163) test cores only: count those replacements (labels TDD0/TDD1 ..., c26prof C26PROFLAB)
+!ifndef TTDPI { TTDPI = 0 }	; test cores only: count those replacements (labels TDD0/TDD1 ..., c26prof C26PROFLAB)
 !if (FTTDP | TTDPI) & (1 - TTAX) { !error "FTTDP and TTDPI are written for the TTAX store" }
 !ifndef SRPKI { SRPKI = 1 }	; (leo5 s7) PICK inline in the search's move loop (SRLOOP); 0: JSR PICK
 !ifndef LMRSP { LMRSP = FLMR & FLMRT & (1 - FPVS) & (1 - LMRPV) }	; (leo5 s16) the reduced child's own call site
@@ -274,15 +274,15 @@ PPCA = FPP & (1 - PPTAB)	; (eff ppev-dirty-cache) without the table: PPEV's last
 				; (FR_BL/FR_BH) and does not restore it after a child; not with PVS or LMRPV (they read BETA)
 !ifndef NULLD { NULLD = 3 }	; FNULL: the least DEPTH for a null move (2: the pass may go straight to the quiescence)
 !ifndef NULLNW { NULLNW = FPVS }
-!ifndef FASYM { FASYM = 0 }	; (LEO V, RESEARCH-8BIT-TACTICS 3.1) asymmetric selectivity, bits: 1 no LMR where the opponent
+!ifndef FASYM { FASYM = 0 }	; (LEO V) asymmetric selectivity, bits: 1 no LMR where the opponent
 				; moved (A1), 2 R - 1 there (A2), 4 QSR2 off at the opponent's QS nodes (A3), 8 R + 1 for our own
 				; moves from the 8th legal one (A4). US = the side to move at THINK's root.
 !if FASYM { US = $ab9d + RP_AB }
 !ifndef FAVG { FAVG = 0 }	; (LEO V) the average-time level (THINK; LEDGER 11 Dec, AVERAGE TIME)
-!ifndef FAVGNB { FAVGNB = 0 }	; (LEO V, E-111) FAVG without borrowing: a move's hard limit at most AVGT + BANK
+!ifndef FAVGNB { FAVGNB = 0 }	; (LEO V) FAVG without borrowing: a move's hard limit at most AVGT + BANK
 !ifndef FAVGHK { FAVGHK = FAVG }	; (FAVG) the shell's full-move clock hooks (T0 at the RETURN taken, ponder hits charged)
 !ifndef FAVGCAP { FAVGCAP = 0 }
-!ifndef FPONTT { FPONTT = 0 }	; (LEO VI, E-126/E-129) PONDER takes the expected reply from the TT when it holds a legal one (PONTT), else step 1's depth-3 search
+!ifndef FPONTT { FPONTT = 0 }	; (LEO VI; +18.3 Elo [+8.2, +28.5] in 2,982 games, adopted) PONDER takes the expected reply from the TT when it holds a legal one (PONTT), else step 1's depth-3 search
 !ifndef FINC { FINC = 0 }	; (FINC) the increment level "15 min + 10 s" on the machine clock (c64/finc.a); needs the FAVGCAP hooks
 !if FINC & (1 - FAVGCAP) { !error "FINC needs FAVGCAP (APRE, T1SET)" }
 !ifndef FCAPT { FCAPT = 1 }	; (FAVGCAP) THINK sets the slack from its own time (the harness); the exhibit's shell sets it
@@ -303,31 +303,31 @@ ATMP	= $ab8a + RP_AB		; 2: ASLK + L - APRE for this move
 MTXMB	= $6891		; (FMTX 3) the lowest non-mate score (biased); below it: mated
 MTXW	= $8ff3 + RP_8F		; (FMTX 3) the ply whose mate-window re-search runs ($FF none; INITT and THINK set it)
 }
-!ifndef FIIR { FIIR = 0 }	; (LEO VI.1, E-134) internal iterative reduction: a node without a table move searches one ply less
+!ifndef FIIR { FIIR = 0 }	; (LEO VI.1; rejected on the screens, kept at 0) internal iterative reduction: a node without a table move searches one ply less
 !ifndef IIRD { IIRD = 4 }	; (FIIR) the least DEPTH (after the check extension) at which the reduction applies
 !if FIIR & (IIRD < 2) { !error "FIIR: IIRD >= 2 (the reduced node must stay a full-width node)" }
 !if FIIR & (1 - FTT) { !error "FIIR needs FTT (the table move)" }
-!ifndef FCXS { FCXS = 0 }	; (LEO VI.1, E-140) the check extension only for a check whose piece the side in check cannot win
+!ifndef FCXS { FCXS = 0 }	; (LEO VI.1; 9.1 % fewer nodes on the bench, adopted) the check extension only for a check whose piece the side in check cannot win
 				; by exchange (SEE), or a discovered check (CXSAFE)
 !if FCXS & (1 - FSEE) { !error "FCXS needs FSEE (the exchange evaluation)" }
-!ifndef FORX { FORX = 0 }	; (LEO VI.1, E-140) one-reply extension: a node in check with exactly one legal move gains a ply
+!ifndef FORX { FORX = 0 }	; (LEO VI.1; worse on the screens, kept at 0) one-reply extension: a node in check with exactly one legal move gains a ply
 				; (ONEREP), while PLY < 2 x the iteration depth; 2 (with FCXS): only a check CXSAFE refused
 				; earns its ply back when it leaves one reply (one ply at most per node in check)
 !if (FORX = 2) & (1 - FCXS) { !error "FORX 2 needs FCXS" }
-!ifndef FNOCX { FNOCX = 0 }	; (E-173, diagnosis only) 1: no check extension at all (the U06 blind-spot ablation); 0: as before
-!ifndef FTHR { FTHR = 0 }	; (E-173) LMR leaves a quiet move unreduced when it threatens a winning capture (THRT); 1: an attack
+!ifndef FNOCX { FNOCX = 0 }	; (diagnosis only) 1: no check extension at all (the blind-spot ablation of the 200-position benchmark); 0: as before
+!ifndef FTHR { FTHR = 0 }	; (+24.8 Elo [+12.8, +37.0] in 2,228 games, adopted) LMR leaves a quiet move unreduced when it threatens a winning capture (THRT); 1: an attack
 				; on a more valuable piece or on an undefended piece (not a pawn); 2: on a more valuable piece only
-				; 3 (E-175): as 1, but a threat on an undefended piece only one ply less (THRLS)
-!ifndef FESC { FESC = 0 }	; (E-175) LMR one ply less for an escape: a quiet move whose piece stood attacked by a cheaper
+				; 3: as 1, but a threat on an undefended piece only one ply less (THRLS)
+!ifndef FESC { FESC = 0 }	; (not adopted) LMR one ply less for an escape: a quiet move whose piece stood attacked by a cheaper
 				; piece of the side now to move (ESCT; the defender's side of FTHR)
 !ifndef FTHS { FTHS = 0 }	; (speed proposal, 14 Dec) THRT's slot loop with the geometry first, from a patched base: node-identical
 !if FTHS & (FTHR = 0) { !error "FTHS is a form of FTHR's THRT" }
 !if FESC & (FTHR = 0) { !error "FESC needs FTHR (THRT's tables and its cell THRLS)" }
 !if FTHR & ((1 - FLMRT) | (1 - FSEE) | (FSATK < 2)) { !error "FTHR needs FLMRT, FSEE (SEEVAL) and FSATK 2 (SATK)" }
-!ifndef FQS2E { FQS2E = 0 }	; (E-159, external review 2) check evasions at quiescence ply 1 as well as ply 0 (QSEVP 0 only):
+!ifndef FQS2E { FQS2E = 0 }	; (external review; never in a strength test, kept at 0) check evasions at quiescence ply 1 as well as ply 0 (QSEVP 0 only):
 				; a side in check there gets every evasion and no stand pat, and SREND finds the mate
 !if FQS2E & ((1 - FQSC) | QSEVP) { !error "FQS2E is written for FQSC with QSEVP 0" }
-!ifndef FROOTN { FROOTN = 0 }	; (E-159, external review 2) root moves after the best ordered by the previous iteration's node
+!ifndef FROOTN { FROOTN = 0 }	; (external review; 93 bytes) root moves after the best ordered by the previous iteration's node
 				; effort (RNSTO, RSORT2)
 !ifndef FNSTK { FNSTK = 0 }	; (LEO V, exhibit space) 1: the null move's saved cells on the 6510 stack instead of NF (no RAM;
 				; 11 bytes per active null move: the 8 NF cells, ALPHA, EPSQ), with a guard: no null move while S < NSMIN
@@ -361,13 +361,13 @@ MTXW	= $8ff3 + RP_8F		; (FMTX 3) the ply whose mate-window re-search runs ($FF n
 !ifndef RFPD { RFPD = 3 }
 !ifndef RFPM { RFPM = 100 }	; its margin per ply (centipawns)
 !ifndef FSEE { FSEE = 0 }	; W3: static exchange evaluation replaces B4's defended-lesser-piece rule (with FQS)
-!ifndef FSEEL { FSEEL = 0 }	; (LEO VI.1, E-136) SEELVA through per-side attacker lists, made once per SEE (node-identical)
+!ifndef FSEEL { FSEEL = 0 }	; (LEO VI.1; 3.2 % less machine time, adopted) SEELVA through per-side attacker lists, made once per SEE (node-identical)
 !ifndef FSATK { FSATK = 0 }	; (wf/speed, 13 Dec) SLMAKE's geometry from one table lookup (SATK, node-identical; see SLMAKE)
 !if FSATK & (1 - FSEEL) { !error "FSATK is a form of FSEEL's SLMAKE" }
 !if FSATK & (1 - FTP) { !error "FSATK places SATK in the page below VTAB2 (FTP builds)" }
 !if FNMR3 & (1 - FNULL) { !error "FNMR3 needs FNULL" }
 ; FVNULL's parameters (NULLMV): VNR, the null search's depth reduction R (2 or 3; the paper's form is 3); NULLD (above)
-; is the least DEPTH; VNGRD 1 adds S07's static guard (static score >= BETA) to the paper's guards, 0 leaves it out.
+; is the least DEPTH; VNGRD 1 adds a static guard (static score >= BETA) to the paper's guards, 0 leaves it out.
 !ifndef VNR { VNR = 3 }
 !ifndef VNGRD { VNGRD = 1 }
 !if FVNULL & (1 - FNULL) { !error "FVNULL needs FNULL" }
@@ -418,7 +418,7 @@ VKOK = FKQ * VKLM * FQS * FQSC * (1 - QSEVP) * (1 - FPVS) * (1 - FCWA) * (1 - FQ
 ; Clears or fills every table that outlives a search (TT, history, killers, countermoves, the pawn table), builds the
 ; Zobrist key tables and the value table (not with STREL / TABREL: MAIN made them once), and fills DIRT:
 ; DIRT[(a - b) & $FF] = the step from square b towards a along a queen line (0 if a and b share no line).
-; (eff G4) The index is the raw 8-bit difference, no +$77 bias: on the 0x88 board two squares' difference is unique
+; The index (0.49 % fewer cycles a node, 15 bytes less) is the raw 8-bit difference, no +$77 bias: on the 0x88 board two squares' difference is unique
 ; in 8 bits as well (-$77..+$77 wraps to $89..$FF and $00..$77, which never overlap), so every lookup saves its
 ; "clc; adc #$77". EVERY DIRT lookup must index with the plain difference (finding 1 of the code-efficiency audit:
 ; a merged lookup with the old bias silently searched another tree; grep 'adc #$77' when adding one).
@@ -801,7 +801,7 @@ SNAPLD	ldx #0
 ;*** POSKEY: a 16-bit key of the position (PT: low E, high D) ***
 ; key = rol16(key) xor (square << 8 | piece) over the occupied squares, then E ^= STM, D ^= CASTL, E += EPSQ
 ; This is the 8080 edition's key, kept bit for bit: it feeds the shell's repetition count (GKEYS, REPCNT) only;
-; the book matches the move list GAME, the search the Zobrist key ZK (E-188). Scans squares 0..$77 (the last rank's last square).
+; the book matches the move list GAME, the search the Zobrist key ZK . Scans squares 0..$77 (the last rank's last square).
 ; Out: PT (2). Clobbers A, X, TA. Not on a hot path (once per game move).
 POSKEY	lda #0
 	sta PT
@@ -1144,7 +1144,7 @@ ATEND	lda MVCUR
 ; ATTKD (A = square, ATBY = the attacking colour 0/8). In: the board. Out: A and Z as above. Clobbers A, X, Y, TB,
 ; TC, AKCNT. Order of tests: pawns (2 squares), knights (8 squares), king (one DIRT lookup), then the four straight
 ; rays (rook or queen), then the four diagonals (bishop or queen).
-; Cycles (6510): the pawn and knight squares 9-10 each when the cell does not hold the attacker's code (eff G19,
+; Cycles (6510): the pawn and knight squares 9-10 each when the cell does not hold the attacker's code (0.74 % fewer cycles a node,
 ; fixed offsets); the king one DIRT lookup (G27); an empty square on a ray costs less in the unrolled forms (FAKU
 ; 1/2: immediate steps, no CLC; about 15) and 21 in the loops (FAKU 0, the exhibits). A full "no" on an open board is a few
 ; hundred cycles. Hot path: ILLEG's fallback, castling, SEE, the quiescence's defended test (QSPRN).
@@ -1165,13 +1165,13 @@ ATTOPP	tay
 	eor #8
 	sta ATBY
 	tya
-!ifndef FKNL { FKNL = 0 }	; (eff G8) size lever, knight and king steps by loops (same steps, same order):
+!ifndef FKNL { FKNL = 0 }	; size lever (272 bytes less, 0.36 % more cycles a node), knight and king steps by loops (same steps, same order):
 				; 1 the knights of full generation through the king's loop (about -230 B, about
 				; +0.3 % cycles); 2 also the captures-only knight and king by a loop, ATTKD's
 				; knight test by its loop alone and no piece-count gates there (the smallest)
-!ifndef FAKU { FAKU = 2 }	; (eff G11) ATTKD's rays unrolled with immediate steps: 1 the rook's four (about +50 B),
+!ifndef FAKU { FAKU = 2 }	; ATTKD's rays unrolled with immediate steps: 1 the rook's four (about +50 B),
 				; 2 all eight (about +110 B); 0 the two loops (the exhibits, chess64.a)
-; (eff G19) the pawn and knight tests read the board at fixed offsets from X = TC without an on-board test first:
+; the pawn and knight tests read the board at fixed offsets from X = TC without an on-board test first:
 ; a cell off the board holds a slot number, 0, or (below BRD) any byte, so a match needs confirming: by the 0x88
 ; test of the square (AKP), or, with FKNL = 1, a knight's code seen at any of the eight offsets runs the exact
 ; test (AKNL, the loop over KNOFF: 39 B less, the slot cells of the rooks' slots 2 and 10 make it run in about
@@ -1226,7 +1226,7 @@ AKBL	+AKP $0f, AKY0
 	+AKP $11, AKY0
 AK2
 !if FPC & (FKNL < 2) {
-	ldy ATBY		; (eff G9) piece classes the attacker no longer has are skipped (the counts EPCN are
+	ldy ATBY		; piece classes (0.73 % fewer cycles a node) the attacker no longer has are skipped (the counts EPCN are
 	lda EPCN+2,y		; current wherever ATTKD runs: MAKE has counted, UNMAKE has counted back)
 	beq AKKG		; no knight
 }
@@ -1257,14 +1257,14 @@ AK2
 	+AKNL AKY0
 }
 AKKG	lda ATBY		; (w4-m2) the king: one per side, at PLIST slot 0 or 16 ($CC once captured in the search).
-	asl			; (eff G27) It attacks TC iff TC - its square is itself a line step: DIRT[d] = d. A
+	asl			; It attacks TC iff TC - its square is itself a line step: DIRT[d] = d. A
 	tax			; captured king gives a difference of $34-$AB, never a step; 0 (its own square) is
 	lda TC			; excluded.
 	sec
 	sbc PLIST,x
 	beq AKK9
 	tax
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	cmp DIRT,x
 	bne AKK9
 AKY1	jmp AKYES
@@ -1434,7 +1434,7 @@ INCK	lda MFLAG
 	asl
 	tax
 	lda PLIST,x
-	sta TC			; the king in question (eff G29: the mover's colour ATBY is set only where the
+	sta TC			; the king in question (the mover's colour ATBY is set only where the
 	lda MPC			; line test ILPC needs it)
 	and #7
 	cmp #3
@@ -1451,11 +1451,11 @@ INCK	lda MFLAG
 	sec
 	sbc MTO
 	tax
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	lda DIRT,x
 	beq INDISC
 	sta TD
-	lsr			; (eff G23) a rook's line: the step is even (+-$10), or +-1
+	lsr			; a rook's line: the step is even (+-$10), or +-1
 	bcc INOR
 	adc #3			; (carry set) odd: bit 3 of (step >> 1) + 4 is clear for +-1 only
 	and #8
@@ -1477,7 +1477,7 @@ INWALK	ldx MTO
 	lda BRD,x
 	beq -
 	bne INDISC
-INKN	lda TC			; (eff G6) a knight: |TC - MTO| is one of $21, $1f, $12, $0e (no scan of KNOFF)
+INKN	lda TC			; a knight: |TC - MTO| is one of $21, $1f, $12, $0e (no scan of KNOFF)
 	sec
 	sbc MTO
 	bcs +			; (a 0x88 difference is negative exactly when it borrows)
@@ -1510,7 +1510,7 @@ INDISC	lda MFROM		; discovered: the first piece on the line from the king throug
 	sec
 	sbc TC
 	tax
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	lda DIRT,x
 	beq INNO
 	sta TD
@@ -1559,7 +1559,7 @@ ILLEG	lda STM
 	sec
 	sbc TC
 	tax
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	lda DIRT,x
 	beq ILRET		; Z: not on a line
 ILLN	sta TD			; the step (leo2 s9: SRMV's inline head enters here)
@@ -1575,7 +1575,7 @@ IL1	txa
 	beq IL1
 	sta TE
 ILPC	lda TD
-	lsr			; (eff G23) a rook's line: the step is even (+-$10), or +-1
+	lsr			; a rook's line: the step is even (+-$10), or +-1
 	bcc ILORTH
 	adc #3			; (carry set) odd: bit 3 of (step >> 1) + 4 is clear for +-1 only
 	and #8
@@ -1626,7 +1626,7 @@ GEN	lda MVPUT+1		; (leo3 s3-5) AST's pages = MVPUT's page (ASCHK inline)
 	cmp ASH0+2
 	beq +
 	jsr ASPGA
-+	lda STM			; (eff G5) the slot stays in X over captured slots; GSLOT is written for a live piece only
++	lda STM			; the slot stays in X over captured slots; GSLOT is written for a live piece only
 	asl
 !if FLAX {
 	tay			; (leo5 P3, FLAX) the slot in Y: LAX PLIST,Y gives A = X = the square (no TAX)
@@ -1653,7 +1653,7 @@ GNC1	lda PLIST,x
 	sta GFROM
 	tax
 }
-	ldy BRD,x		; (eff G27: the code straight into Y)
+	ldy BRD,x		; (the code straight into Y)
 	sty GCODE
 	lda GT3+16,y		; the captures-only half
 	sta GNCJ+1
@@ -1690,7 +1690,7 @@ GNF1	lda PLIST,x
 	cpy GCODE		; (leo3 s3-10) the same code as the last piece of this loop (the start position's
 	beq GJSR		; slots run K Q R R B B N N P x 8): AMH, AQH, GJSR and GCODE hold it already (29
 	sty GCODE		; cycles less; 5 more for a new code)
-	lda GHOR,y		; (eff G3) the ZORM bits go into the low operand byte of the history lookups:
+	lda GHOR,y		; the ZORM bits go into the low operand byte of the history lookups:
 	sta AMH+1		; HIST is page-aligned and a square has bits 3 and 7 clear, so HIST + bits + square
 	sta AQH+1		; is the entry
 	lda GHPG,y
@@ -1774,7 +1774,7 @@ GENONE	jsr ASCHK		; (leo3 s3-5) AST's pages
 	tya
 	dey
 } else {
-	ldx GSLOT		; (eff G14) one pass of GEN's full loop: the slot after GSLOT ends it
+	ldx GSLOT		; one pass of GEN's full loop: the slot after GSLOT ends it
 	inx
 	txa			; (leo2 s4) GENE's immediate; (leo3 s3-10) through GNF0, which also marks the loop's
 	dex			; patched code invalid (GCODE = $FF)
@@ -1849,7 +1849,7 @@ GJS1	jmp GTR			; (patched low byte, as GJSR; the piece routine's RTS returns to 
 ; one ray of a slider: SLF stores every empty square (ADDQ) and the first enemy piece (ADDC), then stops at the
 ; first piece or the board's edge; SLQ (captures only) skips the empty squares without a store
 ; one ray of a slider
-; (eff G18) the rook's steps are cheaper than the general one: +1 and -1 as INX/DEX, and after a step of +$10 or
+; the rook's steps are cheaper than the general one: +1 and -1 as INX/DEX, and after a step of +$10 or
 ; -$10 the square is off the board exactly when bit 7 is set (TAX sets N), so no AND #$88
 ; (leo3 s3-2) SLF/SLQ load X = GFROM and run the ray (SLFB/SLQB); the first ray of a piece routine uses the body
 ; alone, because GEN's dispatch enters every routine with X = GFROM already (3 cycles and 2 bytes per routine)
@@ -2066,7 +2066,7 @@ GKNF	+STF $21
 	+STF $df
 	rts
 GKGF	ldy #0			; the king (one per side: a loop over DIRS; the direction index stays in Y and is
-GKF1	lda GFROM		; saved in GCNT only around a stored move: eff G2)
+GKF1	lda GFROM		; saved in GCNT only around a stored move)
 	clc
 	adc DIRS,y
 	tax
@@ -2111,7 +2111,7 @@ GKQ3	iny
 	bne GKQ1		; (always)
 GKQ9	rts
 } else {
-; (eff G21) one captures-only step read at a fixed offset from X = GFROM, without an on-board test first: an empty
+; one captures-only step read at a fixed offset from X = GFROM, without an on-board test first: an empty
 ; cell (7 cycles) or one that looks like an own piece (16) is passed; anything else is confirmed by GSTC, which
 ; tests the square (a cell off the board holds a slot number, 0 or any byte)
 !macro STQP .d {
@@ -2142,7 +2142,7 @@ GSTC	clc			; the capture GFROM -> GFROM + A when that square is on the board; X 
 	jsr ADDC
 +	ldx GFROM
 	rts
-GKGQ	+STQP $01		; (eff G22) the king's captures as the knight's (DIRS' order)
+GKGQ	+STQP $01		; the king's captures as the knight's (DIRS' order)
 	+STQP -$01
 	+STQP $10
 	+STQP -$10
@@ -2251,7 +2251,7 @@ GROQ	+SLQB $01		; (X = GFROM: GEN's captures-only dispatch)
 ; rank's square a1/a8 ($00/$70). The king's square is GCBS + 4; O-O needs f, g empty, the rook on h, e and f not
 ; attacked (g is tested after the move by ILLEG); O-O-O needs b, c, d empty, the rook on a, e and d not attacked.
 ; The move is stored with flag $40 through ADDMV (its order score: a quiet move's). Clobbers A, X, Y, GCRT, GCBS, TC.
-GCRA	rts			; (eff G13: local exits, no long branches to GCR)
+GCRA	rts			; (local exits, no long branches to GCR)
 GCAST	lda CASTL
 	ldx #0
 	ldy STM
@@ -2357,7 +2357,7 @@ GCRB	rts
 	jmp GPPRO
 }
 ; (w4-m3) both captures of a pawn in one pass: X = GFROM (as GEN enters); the targets read at fixed offsets from X.
-; (eff G24) No file test first: an empty cell or one that looks like an own piece is passed as it is, and a
+; No file test first: an empty cell or one that looks like an own piece is passed as it is, and a
 ; candidate capture is confirmed by the 0x88 test of its square (a cell off the board holds a slot number, 0 or
 ; any byte). The e.p. square compared only for an empty target while EPSQ is set (bit 7 clear); a square off the
 ; board never equals it. Same moves, same order. X is not kept.
@@ -2366,7 +2366,7 @@ GCRB	rts
 ; GCODE, AND #8 and BEQ (9): 5 cycles and 3 bytes per target tested. On the board the answer is the same as the
 ; colour bit's (no piece code is 0, 7, 8 or 15); a cell off the board goes on to the 0x88 test as before.
 !macro PCAP2 .tl, .tr, .pr, .w {
-	ldy BRD + .tl, x	; (eff G25) the path of two empty targets and no e.p. square falls straight through
+	ldy BRD + .tl, x	; the path of two empty targets and no e.p. square falls straight through
 	bne .lo
 	bit EPSQ
 	bpl .le
@@ -2428,7 +2428,7 @@ GCRB	rts
 	jsr ADDMV
 	jmp .lz
 }
-; (eff G1) the captures-only pawn entry tests the rank first and falls into the colour's captures, whose RTS
+; the captures-only pawn entry tests the rank first and falls into the colour's captures, whose RTS
 ; returns to GEN; only a pawn on the rank before the last takes the slow path (captures, then the queening step)
 !macro PAWNQ7 .st, .c {
 	jsr .c
@@ -2481,7 +2481,7 @@ GPR
 ; the entry of each piece code (+16: captures only) in GTR (tables.a): 3 * index
 !ifndef TABGEN { TABGEN = 0 }	; (LEO V space plan B, exhibit only) GT3, MVVB, CR1/CR8 made at start (c64/start.a) in cold RAM
 !if TABGEN {
-GT3	= $ccd0 + RP_CC		; ($CCD0-$CCFF: free plain RAM after G8, ENGINE-SPEC 11 rev. 9)
+GT3	= $ccd0 + RP_CC		; ($CCD0-$CCFF: free plain RAM)
 MVVB	= $ccf0 + RP_CC
 } else {
 !if CBMLIGHT {
@@ -2490,8 +2490,8 @@ GT3	!for .i, 0, 31 { !byte <GTR + 3 * .i }	; (cbmport) GTR within one page, at a
 } else {
 GT3	!for .i, 0, 31 { !byte 3 * .i }
 }
-MVVB	!for c, 0, 15 { !byte $39 + 8 * (c & 7) }	; $40 + 8 * victim - 7, by the victim's piece code (eff G17)
-}	; $40 + 8 * victim - 7, by the victim's piece code (eff G17)
+MVVB	!for c, 0, 15 { !byte $39 + 8 * (c & 7) }	; $40 + 8 * victim - 7, by the victim's piece code 
+}	; $40 + 8 * victim - 7, by the victim's piece code 
 
 ;*** ADDQ: store the quiet move GFROM -> X (flag 0, the target empty) with ADDMV's score: killer $38/$37, else
 ; the history score (FHIST) or 0. ADDC: the capture GFROM -> X (flag 0) with $40 + 8 * victim - attacker. Both
@@ -2506,7 +2506,7 @@ ADDQ
 !if FQCK {
 	bit ADDQF		; (W7) patched to JMP ADDQF ($4C) while the futile node's checks are generated
 }
-	cpx KIL1+1		; (eff G28) the killers by the target first (X): GFROM is loaded only for a match
+	cpx KIL1+1		; the killers by the target first (X): GFROM is loaded only for a match
 	beq AQK1
 AQB	cpx KIL2+1
 	beq AQK2
@@ -2574,7 +2574,7 @@ ADDQF	stx GTO			; (W7) a quiet move of the check stage: through ADDMV (QCHK: kep
 	ldx GTO			; (ADDQ keeps X)
 	rts
 }
-ADDC	ldy BRD,x		; (eff G17) MVVB[victim's code] + (7 - attacker); the quiet stage patches this opcode (SRGEN)
+ADDC	ldy BRD,x		; MVVB[victim's code] + (7 - attacker); the quiet stage patches this opcode (SRGEN)
 	lda GCODE
 	and #7
 	eor #7
@@ -2625,11 +2625,11 @@ QCK3	cmp #5
 	sec
 	sbc GTO
 	tax
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	lda DIRT,x
 	beq QCKN
 	sta TL
-	lsr			; (eff G23) a rook's line: the step is even (+-$10), or +-1
+	lsr			; a rook's line: the step is even (+-$10), or +-1
 	bcc QCKO
 	adc #3			; (carry set) odd: bit 3 of (step >> 1) + 4 is clear for +-1 only
 	and #8
@@ -2655,7 +2655,7 @@ QCKN	clc
 QCKY	sec
 	rts
 !if FQDC {
-; (E-165, FQDC; external review 3) QDCT: C set when the quiet move GFROM -> GTO discovers a check on the king QCKS:
+; (FQDC) QDCT: C set when the quiet move GFROM -> GTO discovers a check on the king QCKS:
 ; GFROM lies on a queen line from the king (the cheap pre-check, one DIRT lookup: most moves end here), the move
 ; leaves that ray (a piece moving along it still blocks; no jump can land on it beyond the slider), nothing stands
 ; between the king and GFROM, and the first piece behind GFROM is a slider of the mover's colour (STM) that moves
@@ -2665,7 +2665,7 @@ QDCT	lda GFROM
 	sec
 	sbc QCKS
 	tax
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	lda DIRT,x
 	beq QCKN		; GFROM on no line from the king
 	sta TD			; the step from the king towards GFROM
@@ -2696,7 +2696,7 @@ QDC2	txa			; behind GFROM: the first piece
 	beq QDC2
 	sta TL
 	lda TD
-	lsr			; (eff G23) a rook's line: the step is even (+-$10), or +-1
+	lsr			; a rook's line: the step is even (+-$10), or +-1
 	bcc QDCO
 	adc #3			; (carry set) odd: bit 3 of (step >> 1) + 4 is clear for +-1 only
 	and #8
@@ -2714,7 +2714,7 @@ QDCC	cmp STM			; colour bit 3 = STM (0 or 8), kind bits equal
 	rts
 }
 !if FQDC & QDCTW {
-QDCW	jsr QDCT		; (E-165, test cores only) the harness's c26qdc reads each answer from TA (1 = C set)
+QDCW	jsr QDCT		; (test cores only) the harness's c26qdc reads each answer from TA (1 = C set)
 	lda #0
 	rol
 	sta TA
@@ -2733,7 +2733,7 @@ LMPN	!byte 255, LMPN1, LMPN2, LMPN3	; (tunable) the legal moves tried before qui
 ; killers $38/$37, queening +$60, under-promotions 1, other moves 0. Keeps Y.
 ; The general store (every flagged move, and all moves of the 8080-identical paths). Filters, by assembly flag:
 ; FSTG's quiet stage (drop what the capture stage stored), FQSC's check stage (keep only direct checks, QCKT).
-; Note (E-051): ordinary quiet moves are stored by ADDQ, which does not pass the QCHK filter. ADD0: flag 0.
+; Note: ordinary quiet moves are stored by ADDQ, which does not pass the QCHK filter. ADD0: flag 0.
 ; Clobbers A, X, GFLG, TE, TL, SAVY; MVPUT advances by 4 when stored.
 ADD0	lda #0
 ; ADDMV: the entry with the flag in A (ADD0 above: flag 0, a plain move).
@@ -2762,12 +2762,12 @@ AMGO
 	jsr QCKT
 !if FQDC {
 	bcs +
-	jsr QDCT		; (E-165, FQDC) no direct check: a discovered one?
+	jsr QDCT		; (FQDC) no direct check: a discovered one?
 +
 }
 	lda GFLG		; (keeps the carry)
 	bcs AMQC9
-AMQC8	rts			; (eff G26: a local exit, no long branches)
+AMQC8	rts			; (a local exit, no long branches)
 AMQC9
 }
 	sty SAVY
@@ -3156,7 +3156,7 @@ MK2	lda CASTL
 !if PPCA {
 	sta PPOK
 !if PKPH > 1 {
-	lda MPC			; (E-183, PKPH 2) the pawns change only if the mover or the victim is a pawn
+	lda MPC			; (PKPH 2) the pawns change only if the mover or the victim is a pawn
 	and #7
 	cmp #1
 	beq ++
@@ -3188,7 +3188,7 @@ MK3P	lda #0
 !if PPCA {
 	sta PPOK
 !if PKPH > 1 {
-	sta PPOKP		; (E-183) a pawn moved (with FKQ only pawn moves come here)
+	sta PPOKP		; a pawn moved (with FKQ only pawn moves come here)
 }
 }
 MK4	ldx MFROM
@@ -3350,7 +3350,7 @@ UNMAKE	dec UIX
 	bne +			; left it: every deeper move and the null move restored it): a capture or a pawn move
 	sta PPOK
 !if PKPH > 1 {
-	lda U_PC,x		; (E-183, PKPH 2) and the pawns change back if the mover or the victim was a pawn
+	lda U_PC,x		; (PKPH 2) and the pawns change back if the mover or the victim was a pawn
 	and #7
 	cmp #1
 	beq ++
@@ -3823,7 +3823,7 @@ ZIX	!byte 0, 8, $80, $88, 0, 8, $80, $88, 0, 8, $80, $88, 0, 8, $80, $88	; ZORM
 ; orders them and 0-x negates)
 !if FTP {
 ; EVAL with FTP (W1 t6): the tapered evaluation, one blend of two table sets per node (not one set per search,
-; E-054). SCORE is the middle-game score mg (VTAB); SCOREE is eg - mg (leo5 e8: VTAB2 holds the difference of
+; which lost 81.4 Elo [-114.2, -49.9] in 400 games). SCORE is the middle-game score mg (VTAB); SCOREE is eg - mg (leo5 e8: VTAB2 holds the difference of
 ; the end-game set to the middle-game set per square, see SCADD). Both include the kings (eff eval-king-in-vtab:
 ; SETEND writes the middle-game king table into VTAB's king half and the kings' differences into VTAB2's; scmove
 ; keeps both scores with every king move).
@@ -4388,7 +4388,7 @@ EVNB	sec			; ... black to move, $8000 - RV in one pass: 0 - RV, the high byte's 
 !if FKS {
 ; KSW / KSB: A = the shield penalty of the white / black king (Z if 0): a king on its back rank on files a-c or
 ; f-h; for its file and the files beside it (on the board): an own pawn one rank ahead 0, two ranks ahead KSV1,
-; none KSV2. ENGINE-SPEC 5 (w4-ks); tools/texel/model.py mirrors it.
+; none KSV2. tools/texel/model.py mirrors it.
 ; KSF: one shield file: the own pawn .pc one rank ahead (offset .o1 from the king) costs 0, two ranks ahead (.o2)
 ; KSV1, none KSV2; added to TE. KSIDE: the king on .ksq (its back rank .rank, .d the step forward) on files a-c or
 ; f-h: KSF for its file and the files beside it that are on the board; A = TE (Z if 0).
@@ -4453,7 +4453,7 @@ KSV2	!byte KSV2D	; (tunable) no shield pawn on the file
 ; The term depends only on the pawns and ENDG. With PPTAB, results are kept in a table of 256 entries (4 planes at
 ; $AC00): index PK byte 0, check PK byte 1 and PK byte 2 ^ ENDG. PK is the pawn key: the XOR of the Zobrist keys'
 ; bytes 0-2 of every pawn, kept by SCADD/SCSUB/SCMOVE, saved in the undo record and set by SETEND (PKINIT).
-; ENGINE-SPEC 5 (w3-pp); tools/texel/model.py mirrors the term (the table changes no value but on a key collision).
+; tools/texel/model.py mirrors the term (the table changes no value but on a key collision).
 ; Hot path: PPEV runs inside every EVAL. Without PPTAB (the reference build) it rebuilds the pawn lists from the
 ; 32 slots and tests each pawn against the enemy pawns of three files on every call; PPMG 0 skips it all outside
 ; the end game. Clobbers A, X, Y and the PP* cells; RV is updated in place.
@@ -4503,7 +4503,7 @@ PPEV1
 } else {
 !if FPPK {
 !if PKPH > 1 {
-	beq PPPW		; (E-183, PKPH 2) not kept: perhaps the pawns' part is
+	beq PPPW		; (PKPH 2) not kept: perhaps the pawns' part is
 } else {
 	beq PPNEW		; (FPPK) the term depends on the kings as well: a hit needs both kings where they stood
 }
@@ -4516,10 +4516,10 @@ PPEV1
 	beq PPADD
 !if PKPH > 1 {
 	bne PPKM		; (always)
-PPPW	lda PPOKP		; (E-183, PKPH 2) PPOK clear: a capture or pawn move since; the pawns may still be the scan's
+PPPW	lda PPOKP		; (PKPH 2) PPOK clear: a capture or pawn move since; the pawns may still be the scan's
 	beq PPNEW
 }
-; (E-183, PKPH) PPOK set, a king moved: the pawns are those of the last full computation, so its lists and masks
+; (PKPH) PPOK set, a king moved: the pawns are those of the last full computation, so its lists and masks
 ; (PPLW/PPLB, PPNW/PPNB, PPW/PPB: written by PPNEW's scan only) still hold; the passers' test, their rank values and
 ; the kings' terms (PKONE) are made again from PPM3, which reads ENDG afresh. The sum is the full computation's term:
 ; the same additions in the same order. The tail sets PPOK, PKKW and PKKB as after a full computation.
@@ -4670,7 +4670,7 @@ PPM3	lda ENDG		; $08 -> 0 (middle game), $80 -> 8 (end game)
 	lsr
 	sta TE
 !if PEND & 1 {
-	lda PHASE		; (E-185) a pawn ending: PPCV (0 here) = (white's pawns - black's) x 2^PESS
+	lda PHASE		; a pawn ending: PPCV (0 here) = (white's pawns - black's) x 2^PESS
 	bne PEN0
 	lda EPCN+1
 	sec
@@ -4720,7 +4720,7 @@ PPP1	ldx PPLW-1,y
 	ldx #0
 	jsr PKONE
 !if FRBP {
-	lda PPLW-1,y		; (E-179) a rook behind it
+	lda PPLW-1,y		; a rook behind it
 	ldx #0
 	jsr RBONE
 }
@@ -4766,7 +4766,7 @@ PPP3	ldx PPLB-1,y
 	ldx #16
 	jsr PKONE
 !if FRBP {
-	lda PPLB-1,y		; (E-179)
+	lda PPLB-1,y		; 
 	ldx #16
 	jsr RBONE
 }
@@ -4852,7 +4852,7 @@ PPFHX
 	lda #1
 	sta PPOK
 !if PKPH > 1 {
-	sta PPOKP		; (E-183) the lists and masks are this position's pawns'
+	sta PPOKP		; the lists and masks are this position's pawns'
 }
 !if FPPK {
 	lda PLIST		; (FPPK) the kings the kept term was made for
@@ -4888,17 +4888,17 @@ PPFHX
 ; The idea is the classical one: a passed pawn is worth most when its own king escorts it and the enemy king is far
 ; from its path (R. Fine, Basic Chess Endings, Philadelphia, 1941). The form is Stockfish 8's evaluate_passed_pawns
 ; (T. Romstad, M. Costalba, J. Kiiski, G. Linscott, src/evaluate.cpp at the tag sf_8, 2016; checked 14 Dec 2026,
-; E-178): the end-game bonus gains 5 rr dist(their king, S) - 2 rr dist(our king, S), rr = r'(r' - 1) for the pawn's
+; re-checked later): the end-game bonus gains 5 rr dist(their king, S) - 2 rr dist(our king, S), rr = r'(r' - 1) for the pawn's
 ; rank r' counted from the second rank, and loses rr dist(our king, S + one push) as well; PawnValueEg is 248
 ; (src/types.h). In centipawns, for S on the 5th to the 8th rank, that is 1.6, 4.8, 9.7 and 16.1 per step of our
 ; king and 2.5 times as much (4.0 to 40.3) per step of theirs. PKOFS 3 gives 2, 4, 8 and 16 for our king and PKRAT 2
 ; twice that for theirs: a power-of-two approximation that weighs the enemy king a little less than Stockfish 8 does
-; and leaves out the second push. (Corrected in E-178: the earlier text gave PawnValueEg as 258.)
+; and leaves out the second push. (Corrected: the earlier text gave PawnValueEg as 258.)
 ; The term depends on the kings, so with FPPK PPEV's kept term also needs both kings where they stood (PKKW, PKKB).
 ; Called from PPNEW for each passed pawn: A = the pawn's square, X = 0 (White's passer) or 16 (Black's). Keeps Y and
 ; TE (PPNEW's loop index and phase); clobbers A, X, TL and the PK* cells. About 150 cycles a passer.
 !if PEND & 2 {
-PKOY	rts			; (E-185) PKONE's early exits
+PKOY	rts			; PKONE's early exits
 }
 ; PKONE: the kings' distances to one passer's stop square (see above): the defender's counts twice.
 PKONE
@@ -4927,7 +4927,7 @@ PKOR	lsr
 }
 	pha			; the shift r - PKOFS, kept on the stack across KDIST
 !if PEND & 2 {
-; (E-185) the rule of the square in a pawn ending. A = r - PKOFS, r the stop square's relative rank, so the pawn
+; the rule of the square in a pawn ending. A = r - PKOFS, r the stop square's relative rank, so the pawn
 ; needs n = 8 - r moves to queen; the defending king, d = dist(its king, the queening square Q), catches it when
 ; d <= n, or d <= n + 1 when the defender is to move (a pawn on its first ranks, r <= PKOFS, is not tested: no
 ; double step to count). Otherwise PPCV's high byte gains PEQH for the pawn's side. The term reads the side to move,
@@ -5046,13 +5046,13 @@ KABS	sec			; A = |A - 8|
 	adc #1			; (C clear: the two's complement)
 +	rts
 !if FRBP {
-; RBONE (E-179, FRBP): PPCV (White's view) += RBV when the nearest piece behind the passed pawn on its file is a white
+; RBONE (FRBP): PPCV (White's view) += RBV when the nearest piece behind the passed pawn on its file is a white
 ; rook, -= RBV when it is a black one; "behind" is towards the passer's own first rank.
 ;   Why. Tarrasch's rule: "The Rook's place is behind the passed pawn; behind the enemy pawn in order to hold it up,
 ;   behind one's own in order to support its advance" (S. Tarrasch, The Game of Chess, 1938, p. 57, as quoted in the
 ;   English Wikipedia article 'Tarrasch rule', read 14 Dec 2026; also St. Petersburg 1914, tr. R. Maxham (Yorklyn,
 ;   1993), p. 83; the primary texts not checked). A rook behind a passer gains scope as the pawn advances; one in
-;   front loses it. The U06 position #43 (E-177) is the motive: with pk23 the search parks a rook passively in front
+;   front loses it. Position 43 of the 200-position benchmark is the motive: with pk23 the search parks a rook passively in front
 ;   of the enemy's a-passer (Rf6, 298 cp) where Stockfish plays Rc6 and then the rooks behind and beside it.
 ;   Not modelled: the rule's known exceptions (a defending rook in front of a pawn that has not yet reached the fifth
 ;   rank, or one cut off by a king), a rook behind a blocked pawn, x-rays through a piece.
@@ -5232,7 +5232,7 @@ PPSQ	tax			; (eff: Y is kept by not using it)
 PPBIT	!byte 1, 2, 4, 8, 16, 32, 64, 128
 PPAHD	!byte $fe, $fc, $f8, $f0, $e0, $c0, $80, $00	; the ranks above r
 PPBEH	!byte $00, $01, $03, $07, $0f, $1f, $3f, $7f	; the ranks below r
-; (tunable) the bonus by relative rank 0-7: the middle game, then the end game. (LEO VI.1, E-134) The end-game row's
+; (tunable) the bonus by relative rank 0-7: the middle game, then the end game. (LEO VI.1) The end-game row's
 ; ranks 3-7 are symbols PPE3..PPE7 so a screen can scale it without editing the table; the defaults are W3's values
 ; (9 Dec), byte-identical. Why: the rehearsal's g007 (12 Dec, 37...Kf8, -716 cp by Stockfish 19) lost to a passed
 ; pawn on the sixth rank with a rook behind it on the seventh, worth only 40 cp here; LEO VI still chose Kf8 at
@@ -5247,7 +5247,7 @@ PPV	!byte 0, 0, 5, 10, 15, 25, 40, 0
 }
 !if FEP {
 ; ---- w4-ep: EPCN[code] counts the pieces by code; EPFC[colour (0/8) + file] the pawns by file. Kept by
-; MAKE/UNMAKE (captures and promotions only change them), made from scratch by CALCSC. ENGINE-SPEC 5;
+; MAKE/UNMAKE (captures and promotions only change them), made from scratch by CALCSC.
 ; tools/texel/model.py mirrors the terms.
 ; EPCNT1: count the piece on square X
 EPCNT1	lda BRD,x
@@ -5658,7 +5658,7 @@ EPK2	!byte EPK2D	; (tunable) mop-up: per step the kings are closer than 14
 ; (eff) MAKE and UNMAKE keep the counts inline, on their capture and promotion paths (PCMK/PCUM are gone).
 }
 !if FBP {
-!ifndef BPVV { BPVV = 40 }	; (E-145) BPV's value in centipawns (W4's 40 by default)
+!ifndef BPVV { BPVV = 40 }	; (screened better in every column but one) BPV's value in centipawns (W4's 40 by default)
 BPV	!byte BPVV		; (tunable, w4-bp) the bishop pair
 }
 !if FKC {
@@ -7400,7 +7400,7 @@ QAK	lda STM			; the king (one; its line step from DIRT lands on S)
 	sec
 	sbc TC
 	tax
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	lda DIRT,x
 	beq QAR
 	clc
@@ -8092,7 +8092,7 @@ SAT2	cpx #2
 	clc
 	rts
 SAT3	tax
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	lda DIRT,x
 	beq SATNO
 	sta TD
@@ -8106,7 +8106,7 @@ SAT3	tax
 SATNO	clc
 	rts
 SAT4	lda TD			; slider: the right kind of line
-	lsr			; (eff G23) a rook's line: the step is even (+-$10), or +-1
+	lsr			; a rook's line: the step is even (+-$10), or +-1
 	bcc SATOR
 	adc #3			; (carry set) odd: bit 3 of (step >> 1) + 4 is clear for +-1 only
 	and #8
@@ -8557,7 +8557,7 @@ TS1	lda TTB+TTPS*$1,x
 TSN	lda TTB+TTPS*$c,x		; slot 0: another age?
 	eor TB
 !if FTTDP | TTDPI {
-	bpl +			; (E-163) TSS0/TSS1 grew: TSW0 is out of branch range
+	bpl +			; TSS0/TSS1 grew: TSW0 is out of branch range
 	jmp TSW0
 +
 } else {
@@ -8590,7 +8590,7 @@ TSV1	lda TV
 	rts
 TSS1
 !if TTDPI {
-	lda TTB+TTPS*$d,x		; (E-163, TTDPI) counters for c26prof (C26PROFLAB): is the stored entry of this position
+	lda TTB+TTPS*$d,x		; (TTDPI) counters for c26prof (C26PROFLAB): is the stored entry of this position
 	and #$1f		; deeper than the new one? TDD1 counts those stores, TDD12 a loss of 2 plies or more,
 	cmp DEPTH		; TDE1 an exact new entry, TDO1 a stored entry of the other age. A only; X = ZK kept.
 	beq TDN1
@@ -8611,7 +8611,7 @@ TDO1	nop
 TDN1
 }
 !if FTTDP {
-	lda TTB+TTPS*$d,x		; (E-163, FTTDP) the stored entry of this position is deeper: it stays, the store is dropped
+	lda TTB+TTPS*$d,x		; (FTTDP) the stored entry of this position is deeper: it stays, the store is dropped
 	and #$1f
 	cmp DEPTH
 	beq +
@@ -8624,7 +8624,7 @@ TDN1
 	beq TSV1
 TSS0
 !if TTDPI {
-	lda TTB+TTPS*$c,x		; (E-163, TTDPI) counters for c26prof (C26PROFLAB): is the stored entry of this position
+	lda TTB+TTPS*$c,x		; (TTDPI) counters for c26prof (C26PROFLAB): is the stored entry of this position
 	and #$1f		; deeper than the new one? TDD0 counts those stores, TDD02 a loss of 2 plies or more,
 	cmp DEPTH		; TDE0 an exact new entry, TDO0 a stored entry of the other age. A only; X = ZK kept.
 	beq TDN0
@@ -8645,7 +8645,7 @@ TDO0	nop
 TDN0
 }
 !if FTTDP {
-	lda TTB+TTPS*$c,x		; (E-163, FTTDP) the stored entry of this position is deeper: it stays, the store is dropped
+	lda TTB+TTPS*$c,x		; (FTTDP) the stored entry of this position is deeper: it stays, the store is dropped
 	and #$1f
 	cmp DEPTH
 	beq +
@@ -8889,15 +8889,15 @@ MVREST	ldx UIX			; (the last record)
 ; In: DEPTH, LEGAL, MTO/MPC (the move made), ALPHA, BETA. Out: A = R. Clobbers A, X, Y, TL, TA (more with FLMRX).
 ; Index: DEPTH (0-7) x 32 + LEGAL (0-31), the "asl x5" and "ora" building it in one byte.
 !if FTHR {
-THRLS	= SAVY			; (E-175) LMRR's one-less mark: ADDMV's cell, free while LMRR runs (no move generation)
-; THRT (E-173): C set when the move just made threatens a winning capture: the piece now on MTO attacks a piece of the
+THRLS	= SAVY			; LMRR's one-less mark: ADDMV's cell, free while LMRR runs (no move generation)
+; THRT: C set when the move just made threatens a winning capture: the piece now on MTO attacks a piece of the
 ; side to move (STM) that is worth more than itself (SEEVAL), or one that is not a pawn and has no defender at all.
 ;   Why. LMR rests on the observation that a late quiet move rarely changes the score of a node; the moves that do
 ;   (captures, promotions, checks) are exempt by rule (SEARCH's LMR test, INCK). A quiet move that attacks a more
 ;   valuable piece, or an undefended one, is a capture one ply later with SEE >= 1 by construction (the victim is worth
 ;   more than the attacker, or nothing can take back), so it belongs with the forcing moves rather than the quiet ones.
-;   The U06 diagnosis (E-173) found such moves among the refutations CalcSim Chess C64 failed to see at match depth: 1...Ke7 in
-;   U06 #127 after 1.Bb6 (the king attacks the undefended rook that alone guards b6) is found at depth 4 by the side
+;   A benchmark of 200 positions from Stockfish self-play found such moves among the refutations CalcSim Chess C64 failed to see at match depth: 1...Ke7 in
+;   its position 127 after 1.Bb6 (the king attacks the undefended rook that alone guards b6) is found at depth 4 by the side
 ;   to move but stays hidden from the root at depth 5-6, because at ply 1 it is reduced. Without LMR the root avoids
 ;   1.Bb6 from depth 5. The same reasoning is the null-move threat of Donninger ('Null Move and Deep Search', ICCA
 ;   Journal 16/3 (1993), 137-43): a move that creates a threat is the one a selective search must not cut short;
@@ -9026,7 +9026,7 @@ THRAT	ldx TC			; attacked: worth more than the mover?
 	txa
 	bne THR0		; defended
 !if FTHR = 3 {
-	lda #1			; (E-175, FTHR 3) undefended: one ply less (LMRRT), and look on for a more valuable victim
+	lda #1			; (FTHR 3) undefended: one ply less (LMRRT), and look on for a more valuable victim
 	sta THRLS
 	jmp THR0
 }
@@ -9036,7 +9036,7 @@ THRYES	sec
 THRNO	clc
 	rts
 !if FESC {
-; ESCT (E-175, FESC): THRLS = 1 when the piece just moved left a square (MFROM) that a cheaper piece of the side now
+; ESCT (FESC): THRLS = 1 when the piece just moved left a square (MFROM) that a cheaper piece of the side now
 ; to move attacked: an escape, the defender's side of THRT. LMRRT then reduces it one ply less.
 ;   Why. The capture that the move escapes is the threat a reduced search would answer too late: Stockfish reduced such
 ;   moves less ('Decrease reduction for moves that escape a capture', search.cpp, versions 8-10), measuring the escape
@@ -9108,10 +9108,10 @@ ESCN	rts
 LMRR				; (eff: the caller asks INCK and comes here only when the move gives no check)
 !if FTHR {
 !if (FTHR = 3) | FESC {
-	lda #0			; (E-175) THRLS: one ply less (THRT's undefended victim, ESCT's escape)
+	lda #0			; THRLS: one ply less (THRT's undefended victim, ESCT's escape)
 	sta THRLS
 }
-	jsr THRT		; (E-173) a threat of a winning capture: no reduction
+	jsr THRT		; a threat of a winning capture: no reduction
 	bcc +
 	lda #0
 	rts
@@ -9119,7 +9119,7 @@ LMRR				; (eff: the caller asks INCK and comes here only when the move gives no 
 !if FESC {
 	lda THRLS
 	bne +
-	jsr ESCT		; (E-175) an escape from a cheaper attacker: one ply less
+	jsr ESCT		; an escape from a cheaper attacker: one ply less
 +
 }
 }
@@ -9254,14 +9254,14 @@ LMRXE1
 }
 	lda DEPTH
 !if LMRC >= 2 {
-	cmp #3			; (E-162, LMRC 2 and 3) DEPTH 2: R = 1. Row 2 of every table but lmrt-3 is >= 1 from column
+	cmp #3			; (LMRC 2 and 3) DEPTH 2: R = 1. Row 2 of every table but lmrt-3 is >= 1 from column
 	bcs +			; LMRN (4) on, and the cap below (DEPTH - 1 - LMRMIN) makes it exactly 1 there.
 	lda #1
 	bne LMRRT
 +
 }
 !if LMRC = 3 {
-	cmp #8			; (E-162, LMRC 3) DEPTH 3-7: R = 1 + one for each threshold LEGAL reaches (b0/lmrth-N.a,
+	cmp #8			; (LMRC 3) DEPTH 3-7: R = 1 + one for each threshold LEGAL reaches (b0/lmrth-N.a,
 	bcc +			; tools/lmrth.py, which checks the identity with the table for every LEGAL from LMRN). LEGAL
 	lda #7			; above 31 needs no clamp: every threshold is <= 31 or 255.
 +	tax
@@ -9298,7 +9298,7 @@ LMRXE1
 }
 LMRRT	sta TL
 !if (FTHR = 3) | FESC {
-	lda THRLS		; (E-175) a threat on an undefended piece or an escape: one ply less
+	lda THRLS		; a threat on an undefended piece or an escape: one ply less
 	beq +
 	dec TL
 	bne +
@@ -9379,7 +9379,7 @@ LMRRX	rts
 !if LMRTV = 9 { !source "b0/lmrth-9.a" }
 } else {
 !if LMRTV = 0 {
-; LMRT[d][m] = floor(0.75 + ln d x ln m / 2.5) (RESEARCH-2 S08; generated, d < 8, m < 32)
+; LMRT[d][m] = floor(0.75 + ln d x ln m / 2.5) (generated, d < 8, m < 32)
 ; 8 rows of 32 bytes (256 B); row d = DEPTH, column m = the move's number among the legal ones.
 !if LMRC = 0 {
 LMRT
@@ -9405,7 +9405,7 @@ LMRT
 !if LMRTV = 6 { !source "b0/lmrt-6.a" }	; (leo3/search) offset 1.0, divisor 1.5: more reduction again
 !if LMRTV = 7 { !source "b0/lmrt-7.a" }	; (wf/lmr) rows d < 4 as shipped, d >= 4 offset 0.75, divisor 2.0
 !if LMRTV = 8 { !source "b0/lmrt-8.a" }	; (wf/lmr) rows d < 4 as shipped, d >= 4 offset 1.0, divisor 2.0
-!if LMRTV = 9 { !source "b0/lmrt-9.a" }	; (E-160, FLMRC) rows d < 5 as shipped, d >= 5 as lmrt-5 (offset 1.0, divisor 2.0)
+!if LMRTV = 9 { !source "b0/lmrt-9.a" }	; (FLMRC) rows d < 5 as shipped, d >= 5 as lmrt-5 (offset 1.0, divisor 2.0)
 }
 }
 }
@@ -9414,7 +9414,7 @@ LMRT
 !if FRFP {
 ; RFPRN: at a null-window node with 1 <= DEPTH <= RFPD, not in check, BETA not a mate score: C set (RV = BETA)
 ; if the static score - RFPM x DEPTH >= BETA.
-; Shipped (E-024) with RFPNW 0: the null-window test is left out, so it applies at any node, RFPD 3, RFPM 100.
+; Shipped (+42.2 Elo [+20.3, +64.6] in 496 games) with RFPNW 0: the null-window test is left out, so it applies at any node, RFPD 3, RFPM 100.
 ; In: DEPTH, INCHK, ALPHA, BETA. Out: C, RV. Clobbers A, X, Y, EVAL's cells. Costs one EVAL when it runs.
 ; The margins come from RFPML/RFPMH (RFPM x DEPTH, built at assembly time) so no multiply is needed.
 RFPRN	lda DEPTH
@@ -9501,10 +9501,10 @@ DRWSC	+ldw RV, $8000
 ; pondered since W5 (LEO II). Its PONDER first guesses the visitor's reply with a depth-3 search (step 1), then thinks
 ; on the position after that reply. On 12 Dec 2026 the replays of about 5,200 program moves against Quirkafleeg showed
 ; that the table's move for the root after the program's own move predicts the reply as often as step 1 (50.7 % against
-; 51.4 %; Lichess 33.8 % against 35.7 %, E-125). But it costs nothing, while step 1 took a median 2.3 s of machine time
-; (p90 6.2 s, E-126). So the gain is time: on the 87 % of moves where the table holds a legal move, the ponder search
-; starts about 2.3 s earlier. The ponder-on SPRT p2-l6pt-l6c-pon (run 48940513707, 12 Dec, 2,982 games) measured
-; +18.3 Elo [+8.2, +28.5] for it (E-129).
+; 51.4 %; Lichess 33.8 % against 35.7 %). But it costs nothing, while step 1 took a median 2.3 s of machine time
+; (p90 6.2 s). So the gain is time: on the 87 % of moves where the table holds a legal move, the ponder search
+; starts about 2.3 s earlier. The ponder-on SPRT (2,982 games) measured
+; +18.3 Elo [+8.2, +28.5] for it in 2,982 games.
 ;
 ;   In       the position after the program's move, the visitor to move, ZK valid.
 ;   Out      C = 1: RBEST = the legal move entry (from, to, flag) with the table move's from and to; promotions are
@@ -9559,7 +9559,7 @@ PTNO	clc
 	rts
 }
 
-;*** LEO VI.1 (E-140): which checks earn a ply ***
+;*** LEO VI.1: which checks earn a ply ***
 !if FCXS {
 ; CXSAFE: C set when the check just made (MTO: the piece that moved; INCHK bit 0 set) earns the check extension.
 ;   Every check has earned one ply since B0, after the practice of the earliest programs, which followed forcing
@@ -9713,7 +9713,7 @@ MXP9
 	tay
 	lda RCXCL,y
 !if RCXC < 9 {
-	cmp #RCXC + 1		; (E-141) a dear exchange is left to the quiescence: only cheap victims earn the ply
+	cmp #RCXC + 1		; a dear exchange is left to the quiescence: only cheap victims earn the ply
 	bcs MXNO
 }
 	sta TL
@@ -9764,7 +9764,7 @@ RCXCL	!byte 0, 1, 3, 0, 0, 3, 5, 9	; the value class by piece type (P1 N2 K3 B5 
 ;     running, $FF while verification is on. The cell is the frame of that one node (its ply); VNVER sets and
 ;     clears it around its JSR, so every exit of the reduced search (a cut-off, the end of the moves, ABORT) comes
 ;     back through VNVER and restores it. Ordinary nodes pay nothing for it.
-;   Guards (the paper's null_ok(), and S07's): not in check, not directly below a null move (NULLPLY), a piece
+;   Guards (the paper's null_ok(), and the static one): not in check, not directly below a null move (NULLPLY), a piece
 ;     other than pawns and the king for the side to move, DEPTH >= NULLD (>= 2, so a verified node always has a
 ;     ply to verify with: the paper's "verify and depth = 1: no null move"), and with VNGRD = 1 the static score
 ;     >= BETA. Never at the root (ID2's own loop calls SEARCH below it). PV nodes are not told apart: the engine
@@ -9908,7 +9908,7 @@ NMSAV				; (FMTX 3) the mate-window re-search enters here with the window set
 	sbc BETA+1
 	sta TA
 !if FNZW {
-; FNZW (E-160; proposed by the external review of 13 Dec 2026): the null search asks only whether the pass still
+; FNZW (proposed by an external review): the null search asks only whether the pass still
 ; reaches BETA, so it gets the zero window (-BETA, -BETA + 1) instead of (-BETA, -ALPHA). In a plain fail-hard
 ; alpha-beta search the answer (v >= BETA or not) is the same (the table, futility and the reductions read the window,
 ; so here it can differ); the tree is smaller wherever ALPHA < BETA - 1, which without PVS is nearly every node. The null-window test is the form of Goetsch and Campbell's null move ('Experiments with the null-move
@@ -9935,25 +9935,25 @@ NMSAV				; (FMTX 3) the mate-window re-search enters here with the window set
 	lda TA
 	sta ALPHA+1
 !if FNMR3 {
-; (FNMR3, rewritten for LEO VI.1, E-133) R = 3 from DEPTH >= NMR3D, else 2, by the carry of one compare: SBC
+; (FNMR3, rewritten for LEO VI.1) R = 3 from DEPTH >= NMR3D, else 2, by the carry of one compare: SBC
 ; subtracts one more when C is clear, and NMR3D - 1 < DEPTH clears it exactly when DEPTH >= NMR3D. W3's form
 ; (11 Dec: SBC #3, then CPX #NMR3D and SBC #1) was written for NULLD 3, where DEPTH - 3 never borrows; under null2
 ; (NULLD 2) its CPX replaced the borrow that the underflow test below reads, so every null move below NMR3D went
 ; straight to the quiescence. At DEPTH 2 and 3 that is the right answer anyway (DEPTH - 3 <= 0); from NMR3D 5 on
-; it also cut DEPTH 4's null search from one ply to none (found by the E-134 screen: NMR3D 4 and 5 searched
+; it also cut DEPTH 4's null search from one ply to none (found by a screen: NMR3D 4 and 5 searched
 ; identical trees). 8 B, 3 more than the plain form.
 	lda #NMR3D - 1
 	cmp DEPTH		; C = 0 exactly when DEPTH >= NMR3D: the SBC below then takes 4
 	lda DEPTH
 } else if FNRE {
 ; (FNRE, wf/null, 13 Dec) R = 3 where the static score clears BETA by NREM and DEPTH >= NRED, else R = 2.
-; Why: E-134's n3d4 (R = 3 at every DEPTH >= 4) bought 17.8 % of the bench tree and lost 2.5 Elo; its two changed screen
+; Why: n3d4 (R = 3 at every DEPTH >= 4) bought 17.8 % of the bench tree and lost 2.5 Elo; its two changed screen
 ; moves were both worse. A null search that is reduced further is the less trustworthy, so the extra ply is taken only
 ; where the pass is least likely to be refuted: the static score already far above BETA. The margin form is Stockfish's
 ; (the null move's R grows with (eval - beta) / 200 since Stockfish 1.x; Romstad, Costalba and Kiiski, search.cpp), and
 ; the general idea of an R that depends on the position goes back to Heinz's adaptive null move ("Adaptive Null-Move
 ; Pruning", ICCA Journal 22/3 (1999), 123-132), whose R depends on the remaining depth and the material.
-; Invariant (E-133): the C that reaches the SBC below is the borrow of DEPTH - 1 - R, i.e. C = 0 exactly when R = 3,
+; Invariant: the C that reaches the SBC below is the borrow of DEPTH - 1 - R, i.e. C = 0 exactly when R = 3,
 ; and the underflow test after it reads SBC's own borrow.
 ; RV still holds EVAL's static score (the static guard above): the save, NULLK (ZCX: A, Y) and the window swap (TL, TA)
 ; leave it. ALPHA is already the child's, -BETA. Both are biased by $8000, so RV + ALPHA = (static - BETA) mod 2^16,
@@ -10128,7 +10128,7 @@ NMX0
 	lda RV+1		; (LEO VI, FMTX 1) v < BETA and the pass is mated (v below the non-mate range $6891..):
 	cmp #$66		; a mate threat: the node one ply deeper, at plies below the iteration's depth (CDEP), so
 	bcs +			; a path holds fewer extensions than plies. NOTE: the search is fail-hard, so the null
-	lda PLY			; search's value stays in its window (BETA - 1, BETA): this never fires (E-110)
+	lda PLY			; search's value stays in its window (BETA - 1, BETA): this never fires (measured: it never did)
 	cmp CDEP
 	bcs +
 	inc DEPTH
@@ -10379,7 +10379,7 @@ FRSV	+frsv
 ;   cut-off) costs no save. FR_LEG = 0 marks "not saved" (a saved LEGAL is never 0). The eager form cost about 170
 ;   cycles a child (w4-design-m6). FR_RD (the LMR reduction, bit 7: no check) and FR_PV (PVS) ride along.
 ; Self-modifying: the quiet stage patches ADDC's first byte to RTS ($60) so GEN adds no captures, and back to
-;   LDY abs,X ($BC, eff G17: ADDC's first instruction is now LDY BRD,x) afterwards; GEN's dispatch (GJSR) and
+;   LDY abs,X ($BC: ADDC's first instruction is now LDY BRD,x) afterwards; GEN's dispatch (GJSR) and
 ;   ZPATCH patch operands the same way.
 ; (eff) The node count's and the repetition test's fast paths are inline. NODEC stays the address of the count (the
 ; harness's abort hook sits on it).
@@ -10458,10 +10458,10 @@ SRCKX
 	beq SR1
 }
 !if FCXS {
-	jsr CXSAFE		; (E-140) C: the check does not hand the side in check material
+	jsr CXSAFE		; C: the check does not hand the side in check material
 !if FORX = 2 {
 	bcs SRCX1
-	jsr ONEREP		; (E-140, FORX 2) a losing check still earns the ply when it leaves a single reply
+	jsr ONEREP		; (FORX 2) a losing check still earns the ply when it leaves a single reply
 	bcc SR1
 SRCX1
 } else {
@@ -10473,7 +10473,7 @@ SRCX1
 }
 +
 !if FORX = 1 {
-	jsr ONEREP		; (E-140) C: the only legal reply to the check: one more ply (after CXSAFE, which reads MTO:
+	jsr ONEREP		; C: the only legal reply to the check: one more ply (after CXSAFE, which reads MTO:
 	bcc SR1			; ONEREP's trial moves leave MAKE's cells at the last trial)
 	inc DEPTH
 }
@@ -10484,7 +10484,7 @@ SR1
 	rts
 +
 !if FIIR {
-; FIIR (LEO VI.1, E-134): internal iterative reduction. A node that the table knows nothing useful about (no
+; FIIR (LEO VI.1; rejected on the screens): internal iterative reduction. A node that the table knows nothing useful about (no
 ; move: a miss, or an entry whose search raised nothing) is searched one ply shallower when DEPTH >= IIRD.
 ; Lineage: internal iterative deepening (IID) searched such a node first at reduced depth only to find a move to
 ; try first; its reduction form (IIR, in alpha-beta engines since about 2020) simply keeps the shallower search,
@@ -10494,7 +10494,7 @@ SR1
 ; overwrites, so this is the only place where it still belongs to this node; RFPRN and NULLMV then see the reduced
 ; DEPTH. A node in check keeps its depth: the check extension was given above for a reason, and cancelling it in
 ; exactly the nodes without a table move would undo it where the tactics are least known.
-; Cost: 16 B, 9 cycles on the common path (a table move present). Measured: see E-134.
+; Cost: 16 B, 9 cycles on the common path (a table move present). Measured: 0.19 plies deeper at IIRD 3, but 6.6 cp worse a move and three more blunders.
 	lda INCHK		; in check (bit 0; the stage bits are not set yet): no reduction
 	bne +
 	bit TTMF		; N: no table move ($FF); a move is a 0x88 square, bit 7 clear
@@ -10563,7 +10563,7 @@ QS
 	adc #1
 	sta QSPL,x
 !if FQS2E {
-; FQS2E (E-159; proposed by the external review of 13 Dec 2026): the reply to a check at quiescence ply 1 is searched
+; FQS2E (proposed by an external review): the reply to a check at quiescence ply 1 is searched
 ; like one at ply 0: every evasion, no stand pat. Below QSEVP 0 a side in check could otherwise stand pat on a static
 ; score that the check is about to change: the quiescence's classical weakness of trusting the stand pat in check
 ; (Beal, 'A generalised quiescence search algorithm', Artificial Intelligence, 43/1 (1990), 85-98). Ply 1's parent is a
@@ -10925,8 +10925,8 @@ SRLP9
 	tay
 	sec
 	sbc TC
-	tax			; (eff G4: DIRT is indexed by the 8-bit difference itself, no +$77 bias)
-; (DIRT index: the plain 8-bit difference to - from, no +$77 bias; eff G4, audit finding 1)
+	tax			; (DIRT is indexed by the 8-bit difference itself, no +$77 bias)
+; (DIRT index: the plain 8-bit difference to - from, no +$77 bias)
 	lda DIRT,x
 	bne SRRW
 	lda BRD,y
@@ -10979,7 +10979,7 @@ SRMV
 ; by at most one below the child: HMC < 4 - DEPTH keeps every node of the subtree below 4. UNMAKE puts the key back
 ; from the record (ZKS), as always. KQ is 0 again for MAKE's other callers (the root, GAMEMV, GENLEG, PERFT, the
 ; harness).
-; (E-160, external review 3) FQS2E adds a second evasion ply (quiescence ply 1), so the clock can rise by two below a
+; (external review) FQS2E adds a second evasion ply (quiescence ply 1), so the clock can rise by two below a
 ; DEPTH 1 child: a quiet check at DEPTH 1 (HMC 2), a quiet evasion at ply 0 that checks in turn (HMC 3), a quiet
 ; evasion at ply 1 (HMC 4), and REPS at ply 2 read the key MAKE never made (c26kq found it). With FQS2E the bound is
 ; one lower, KQ = 3 - DEPTH: HMC < 2 - DEPTH + 2 keeps every node below 4 again. Same bytes, same cycles.
@@ -11635,7 +11635,7 @@ SRQGC	lda STM			; (entry with QCHK owed: X = 1 from SRQGF)
 	+mvw MVCUR, MVPUT
 	jsr GEN
 	+mvw MVHI, MVPUT
-	lda #$bc		; ADDC: LDY abs,X again (eff G17: ADDC starts with LDY BRD,x)
+	lda #$bc		; ADDC: LDY abs,X again (ADDC starts with LDY BRD,x)
 	sta ADDC
 !if FQCK {
 	lda #$2c		; (W7) ADDQ: BIT abs again
@@ -11803,7 +11803,7 @@ SREND	lda DEPTH
 	ldx PLY			; (w3-qsc) an evasion node of the quiescence without a legal move: mated
 	lda QSPL,x
 !if FQS2E {
-	cmp #2			; (E-159) evasion nodes at quiescence plies 0 and 1
+	cmp #2			; evasion nodes at quiescence plies 0 and 1
 	bcs SRRET
 } else {
 	cmp #QSEVP
@@ -12064,7 +12064,7 @@ KILUPD	lda MCAP
 	and #$87
 	bne KURET
 !if FHIST {
-				; (leo3 s3-14) no ABORT test (E-013's "no store from a search cut short by the clock"): the
+				; (no ABORT test: no store from a search cut short by the clock): the
 				; only caller, SRCUT, is reached only after SEARCH's ABORT test following the UNMAKE
 	lda MPC			; history[piece][to] += depth^2, at most $36
 	and #3
@@ -12312,7 +12312,7 @@ THAL	stx ASOFT
 	sta MODE+1
 +
 !if FAVGNB {
-	lda AVGT		; (LEO V, FAVGNB, E-111) no borrowing: hard <= AVGT + BANK, so BANK stays >= 0 (up to the
+	lda AVGT		; (LEO V, FAVGNB) no borrowing: hard <= AVGT + BANK, so BANK stays >= 0 (up to the
 	clc			; stop's own overshoot, which TMARG covers), and the own clock over N searched moves stays
 	adc BANK		; <= N x AVGT after every move
 	tax
@@ -12614,7 +12614,7 @@ ID2B	sec			; BETA = -RALPHA
 }
 	+mvw MVPUT, RMHI
 !if FROOTN {
-	ldx #2			; (E-159) the node count before this root move
+	ldx #2			; the node count before this root move
 -	lda NODES,x
 	sta RNB,x
 	dex
@@ -12647,7 +12647,7 @@ ID2B	sec			; BETA = -RALPHA
 	jsr UNMAKE		; (leo5 s17) UNMAKE writes neither RV nor RV+1 (as noted at SEARCH's own UNMAKE): the
 				; push and pull of RV around it are gone (8 bytes, 14 cycles per root move)
 !if FROOTN {
-	jsr RNSTO		; (E-159) this move's node effort into its order byte
+	jsr RNSTO		; this move's node effort into its order byte
 }
 	lda ABORT
 	beq +
@@ -12701,7 +12701,7 @@ ID3	lda RIDX
 }
 	jsr RFRONT		; best first next time
 !if FROOTN {
-	jsr RSORT2		; (E-159) the others by their node effort in this iteration
+	jsr RSORT2		; the others by their node effort in this iteration
 }
 	+mvw HLp, RMLO
 	jsr SETBST
@@ -12816,7 +12816,7 @@ SETBST	ldy #2
 	rts
 ;  RSORT: sorts the root list RMLO..RMHI by PICK's order scores (a full selection sort, done once per THINK).
 !if FROOTN {
-; FROOTN (E-159; proposed by the external review of 13 Dec 2026): after an iteration, the root moves behind the best
+; FROOTN (proposed by an external review): after an iteration, the root moves behind the best
 ; are ordered by the nodes each one cost in that iteration, largest first. A move whose refutation was hard to find is
 ; the likeliest to become best at the next depth: the root ordering of Hyatt's Crafty (node counts per root move) and
 ; of Stockfish (ordering by the previous iteration's effort). RNSTO keeps the effort in the move entry's order byte
@@ -12909,7 +12909,7 @@ RF2	ldy #3
 
 !if FBOOK2 {
 ;*** BOOK (FBOOK2)
-; BKRD: A = (PT),y from the books; with BOOKIO the books lie in the RAM under I/O ($D000, ENGINE-SPEC 11): read with
+; BKRD: A = (PT),y from the books; with BOOKIO the books lie in the RAM under I/O ($D000): read with
 ; I/O banked out for a few cycles, interrupts held (php/sei ... plp); X and Y are kept
 !ifndef BOOKIO { BOOKIO = 0 }
 !macro BKRD {

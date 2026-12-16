@@ -3,7 +3,7 @@
 ; front-coded by emit.py. Format, read by BOOK in engine.a: per line a byte k (plies shared with the line
 ; before), then the further moves as (from, to) 0x88 bytes, from | $08 marking a path-only move (matched, never
 ; offered), then $FF; $FE ends the book. BOOKW is used when the program plays White, BOOKB when it plays Black.
-; In the exhibit the books are relocated under I/O (BOOKREL, BOOKIO; ENGINE-SPEC 11).
+; In the exhibit the books are relocated under I/O (BOOKREL, BOOKIO).
 BOOKW
 	!byte $00,$1b,$33,$6b,$43,$1a,$32,$6a,$52,$0e,$25,$7e,$55,$09,$22,$4b
 	!byte $32,$14,$24,$ff,$03,$6c,$54,$09,$22,$7e,$55,$0a,$46,$7d,$64,$06

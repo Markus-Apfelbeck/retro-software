@@ -10,7 +10,7 @@
 ; 2026 completion); the code is new native 6510 code. Names follow the 8080 edition where the harness and the
 ; identity gates use them.
 ;
-; Memory map of the engine (the C64 shell's cells are in c64/disp.a and c64/input.a; ENGINE-SPEC 11 has the
+; Memory map of the engine (the C64 shell's cells are in c64/disp.a and c64/input.a; the memory map has the
 ; whole map and its history). All tables are page-aligned where an index register addresses them by page.
 ;
 ;   $02-$8F   zero page: the engine's pointers and hot cells (below)
@@ -18,7 +18,7 @@
 ;   $DB-$DD   (FTP, leo5 e3) SCOREE (2), PHASE
 ;   $6000     BRD: the board, 0x88. BRD[sq] = the piece (0 empty; bit 3 = black; bits 0-2: 1 P, 2 N, 3 K, 5 B,
 ;             6 R, 7 Q), BRD[sq + 8] = its PLIST slot (the 0x88 off-board half of each rank row).
-;   $6100     DIRT: the line step for a square difference, indexed by (a - b) & $FF (eff G4: no +$77 bias); 0: no line
+;   $6100     DIRT: the line step for a square difference, indexed by (a - b) & $FF (no +$77 bias); 0: no line
 ;   $6200     SNAP: the game's start position (board 256 + the PLIST..SCORE block, 38)
 ;   $6340     VARS: the root's results and the shell's interface cells (RBEST ... DLIM), CAND at $6360
 ;   $6380     CMF (FCM), $6400 INBUF (128; the console's, FCONS), $6480 CMT (FCM), $6500 KILLS (4 bytes x 64 plies);
@@ -247,10 +247,10 @@ PKKB	= $8ff5 + RP_8F
 PKS	= $8ff6 + RP_8F		; (FPPK) PKONE: the stop square
 PKF	= $8ff7 + RP_8F		; (FPPK, PKRAT 2) the passer's colour (X: 0, 16)
 PKT2	= $8ff8 + RP_8F		; (FPPK) KDIST: the |file difference|
-PEQA	= $8ff9 + RP_8F		; (E-185, PEND bit 1) PKONE: the passer's square across the rule of the square
+PEQA	= $8ff9 + RP_8F		; (PEND bit 1) PKONE: the passer's square across the rule of the square
 NCMASK	= NCMK + 1	; (w4-tcap2, #3900) NODEC's clock-check mask: $0F every 16 nodes, 0 every node near TLIMIT;
 			; (leo3 s3-8) the operand of NODEC's AND #imm itself (engine.a), $8FE5 is free
-VTAB	= $cd00 + RP_CD		; W4: piece values (material + table) by type and square, 3 pages (VTINIT): P N | B R | Q K (ENGINE-SPEC 11, M-006)
+VTAB	= $cd00 + RP_CD		; W4: piece values (material + table) by type and square, 3 pages (VTINIT): P N | B R | Q K
 ZOB	= $9000 + RP_90		; Zobrist keys of piece p on square s: byte b at page $90 + 4b + (p >> 2), index s | ZORM[p & 3]
 ZGK	= $a000 + RP_A0		; the game's position keys: 4 planes of 512 (byte b of position n at ZGK + $200 b + n)
 ZCE	= $a800 + RP_A0		; castling rights 0-15, e.p. 16 + (EPSQ & 15), side to move 32: 4 planes of 64
@@ -282,7 +282,7 @@ SEESQ	= $bf80		; SEE (W3): squares emptied by the exchange (32)
 SEEPC	= $bfa0		; their pieces (32)
 SEEG	= $bfc0		; gain list (32, signed, pawn units)
 ; (wf/speed FSZP, 13 Dec 2026) SEET and SEEBS in zero page, at $DE/$DF: the engine's two spare bytes after PHASE
-; (memmap's zp.engine2, $DA-$DF; only FKZ, rejected in E-139, ever used them). They are the two most-read absolute cells
+; (memmap's zp.engine2, $DA-$DF; only FKZ, rejected at -5.8 Elo [-13.2, +1.5] in 5,292 games, ever used them). They are the two most-read absolute cells
 ; of the search (c26fprof, depth 4, the go positions, with FSATK: SEEBS 0.76 M reads, SEET 0.65 M; SLMAKE's slot loop
 ; reads both once per slot); in zero page each access is one cycle and one byte shorter. Node-identical by construction.
 !ifndef FSZP { FSZP = 0 }
@@ -308,7 +308,7 @@ SEEFR	= $abec + RP_A0
 SEEDF	= $abed + RP_A0
 ; (FSEEL, LEO VI.1) SEELVA's attacker lists, made once per SEE: entries 0-15 white, 16-31 black, in the default
 ; screen's unused tail ($0764-$07E9 is free in the exhibit after the cold input routines; the cores do not use the page)
-; (LEO VI.1 release, E-146) SLBASE moves the block: the bkp and ship builds keep their cold input routines up to $07E9,
+; (LEO VI.1 release) SLBASE moves the block: the bkp and ship builds keep their cold input routines up to $07E9,
 ; so they place it in KLOAD's run room at $7F00 (ui:end: KLOAD is copied there afresh at the game's end; the move
 ; parser's overlay, live during a ponder search, ends at $7ECB)
 !ifndef SLBASE { SLBASE = $0770 }
@@ -316,9 +316,9 @@ SLSQ	= SLBASE	; the attacker's square (32)
 SLVA	= SLBASE + $20	; its exchange value, SEEVAL (32)
 SLST	= SLBASE + $40	; the line step still to walk, 0 none (32)
 SLEND	= SLBASE + $60	; per colour: the list's end, $FF not made yet (2)
-CXMV	= SLBASE + $62	; (FCXS, E-140) CXSAFE's two-byte move entry for SEE: the taker's square, the checker's (2)
-ORCNT	= SLBASE + $64	; (FORX, E-140) ONEREP's count of legal moves (1)
-RNB	= SLBASE + $65	; (FROOTN, E-159) the node count before the current root move (3; root only)
+CXMV	= SLBASE + $62	; (FCXS) CXSAFE's two-byte move entry for SEE: the taker's square, the checker's (2)
+ORCNT	= SLBASE + $64	; (FORX) ONEREP's count of legal moves (1)
+RNB	= SLBASE + $65	; (FROOTN) the node count before the current root move (3; root only)
 TTB	= $b000 + RP_A0		; transposition table: 512 entries in 8 planes of 512 bytes: key byte 2, key byte 3, from,
 			; to, score (2), depth, generation << 2 | bound (1 upper, 2 lower, 3 exact)
 			; (that is v1; v2, FTT2, the shipped one: 256 buckets x 2 slots in 7 planes, see engine.a B3c)
