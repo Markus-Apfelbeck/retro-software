@@ -556,6 +556,7 @@ KEYFOR	lda BANK
 FILL	ldx SLOT
 	lda SLOTHI,x
 	sta FILLHI
+; FILLAT: FILL from page FILLHI (see above).
 FILLAT	lda FILLHI
 	sta PTR+1
 	lda #0
@@ -576,9 +577,11 @@ FILLAT	lda FILLHI
 	bne .fp
 	rts
 
+; VERIFY: check slot SLOT's pages against the pattern FILL wrote (see above).
 VERIFY	ldx SLOT
 	lda SLOTHI,x
 	sta FILLHI
+; VERIFYAT: VERIFY from page FILLHI.
 VERIFYAT lda FILLHI
 	sta PTR+1
 	lda #0
@@ -644,6 +647,7 @@ PICOFF	jsr WAITNMI
 	lda #0
 	sta PPUMASK
 	rts
+; PICON: the picture on (see PICOFF above): the sprite table cleared, the corner marks set.
 PICON	ldx #0
 	lda #$ff
 -	sta OAM,x

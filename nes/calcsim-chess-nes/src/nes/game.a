@@ -375,6 +375,7 @@ FINDFT	lda #<MVSTK
 	lda #>MVSTK
 	sta HLp+1
 	bne .cmp
+; NEXTFT: the next entry after HLp with the same from and to (see FINDFT above).
 NEXTFT	jsr .adv
 .cmp	lda HLp
 	cmp MVHI
@@ -466,6 +467,7 @@ CURSHOW	lda sCur
 	cpx #32
 	bne -
 	rts
+; CUROFF: the cursor's and the pick's brackets off the screen (sprites 0-7).
 CUROFF	lda #$ff
 	ldx #31
 -	sta OAMBUF,x
@@ -544,6 +546,7 @@ GMAXSET	lda NPLY		; a new move: the record ends here
 	sta sGmax+1
 	rts
 !zone back
+; BACK: one move back (B with Left): replay the game to ply NPLY - 1; the program then waits.
 BACK	lda NPLY
 	ora NPLY+1
 	beq .r
@@ -718,6 +721,7 @@ MSHOW	ldx sMenu
 	ldx #<TXLINE
 	ldy #>TXLINE
 	jmp STATUS
+; PUTC: character A to TXLINE at sCnt, the count up.
 PUTC	ldy sCnt
 	sta TXLINE,y
 	inc sCnt
