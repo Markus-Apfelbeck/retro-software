@@ -1,5 +1,5 @@
 ;==============================================================================
-; CHESSMSX-2026: the null move's key and side update (FNULL, engine log X-039)
+; CalcSim Chess MSX: the null move's key and side update (FNULL, engine log X-039)
 ;
 ; Assembled in ZB2's page 0 after SEE when FSEE is on (core.asm: the main code
 ; window 0100h-2FFFh is full), else after CHILD in search.asm.

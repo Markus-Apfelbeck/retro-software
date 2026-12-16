@@ -1,5 +1,5 @@
 ;==============================================================================
-; CHESSMSX-2026: INIT1, the tables that depend only on the build (engine log X-040)
+; CalcSim Chess MSX: INIT1, the tables that depend only on the build (engine log X-040)
 ;
 ; Why this file is assembled where it is: on 12 Dec 2026 the main code window
 ; 0100h-2FFFh was full to the last byte (null2, engine log X-039). About 500 bytes of it

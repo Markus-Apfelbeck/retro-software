@@ -102,7 +102,7 @@ Gates after the step: perft quick set, book, and fixed-depth THINK depth 2 (36/3
 11.4 s).
 
 ### Pass 2 (speed), step a (9 Dec, 11:41 UTC; host load 21-27)
-Measured on the chip model, clock frozen, book off: THINK to depth 3 on the 8 positions of tests/prof-set.txt
+Measured on the chip model, clock frozen, book off: THINK to depth 3 on a profile set of 8 positions
 (23,738 nodes; the node counts are unchanged, so every cycle saved is a cycle per identical tree).
 
 A harness fix first: the profiler stepped past the depth test, so its THINK ran on until the clock stopped
@@ -140,7 +140,7 @@ Gates: perft (24 positions), book, THINK depth 2 (36/36) equal to the 8080; dept
 Speed pass 2 so far: -9.1 % cycles for identical trees (+10.1 % nodes/s). The attack test's result is a yes or
 no, so the order of its tests does not change the search.
 
-Gates after 2b: perft 24/24 ALL OK, book equal, THINK depth 2 36/36 equal; depth 3 running (tests/c26go-d3-pass2b.log).
+Gates after 2b: perft 24/24 ALL OK, book equal, THINK depth 2 36/36 equal; depth 3 was still running at this step.
 
 ### Pass 2 (speed), step c (9 Dec, 12:14 UTC; host load 21-22)
 | routine | change | cycles before (2b) | after |
