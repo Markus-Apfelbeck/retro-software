@@ -31,7 +31,7 @@ ZINIT	lda #0
 	iny
 	bne -
 !ifdef ZS0 {
-	; (leo3 s3-3) MAKE's scmove XORs the side-to-move key (ZCE entry 32, 4 planes) into ZK on every move: as
+	; (LEO III) MAKE's scmove XORs the side-to-move key (ZCE entry 32, 4 planes) into ZK on every move: as
 	; immediates (2 cycles each instead of 4 for an absolute read, 8 per MAKE), written here once the table exists.
 	; ZCE is never written after ZINIT, so the patched operands stay equal to the table that ZCX (null move, the
 	; promotion path) reads.
@@ -45,7 +45,7 @@ ZINIT	lda #0
 	sta ZS3+1
 }
 !ifdef ZSB0 {
-	; (leo5 e1) the same immediates in scmove's black copy (SCMB, or SCMOVE's second copy)
+	; (LEO V) the same immediates in scmove's black copy (SCMB, or SCMOVE's second copy)
 	lda ZCE+32
 	sta ZSB0+1
 	lda ZCE+64+32

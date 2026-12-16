@@ -1,7 +1,7 @@
 ; the piece-square tables (from b0/tables.a): PST and PSTK, two pages; the page must be aligned by the includer
 PST	; piece-square tables (Michniewski), 0x88 layout: P/N, B/R on page PST; Q/K, KE on PSTK
 ; Signed bytes in centipawns, white's view, rank 1 first (rows $00-$70); black's squares are mirrored (eor $70)
-; and the value negated. VTINIT (W4) folds them with the material values into VTAB ($CD00), which MAKE reads.
+; and the value negated. VTINIT folds them with the material values into VTAB ($CD00), which MAKE reads.
 !ifndef TUNED { TUNED = 0 }	; Texel-tuned tables: TUNED = n takes b0/pst-tn.a (written by tools/texel/tune.py)
 !if TUNED = 0 {
 VALP = 100
@@ -41,7 +41,7 @@ VALQ = 900
 !if TUNED = 11 {
 !ifndef PSTV { PSTV = 0 }	; an opening variant of t11's middle-game set (tools/pstdelta.py; 0 bytes of code)
 !if PSTV = 0 {
-!source "b0/pst-t11.a"	; (W1 t6) the tapered fit's middle-game set (FTP; the end-game set is b0/pst2-t11.a)
+!source "b0/pst-t11.a"	; the tapered fit's middle-game set (FTP; the end-game set is b0/pst2-t11.a)
 }
 !if PSTV = 1 {
 !source "b0/pst-t11od.a"	; development: the bishops' home squares c1 -20, f1 -10
@@ -57,19 +57,19 @@ VALQ = 900
 }
 }
 !if TUNED = 12 {
-!source "b0/pst-t12.a"	; (leo3 eval) t6 refit, rival and error positions weighted: middle-game set (FTP; b0/pst2-t12.a)
+!source "b0/pst-t12.a"	; (LEO III) t6 refit, rival and error positions weighted: middle-game set (FTP; b0/pst2-t12.a)
 }
 !if TUNED = 13 {
-!source "b0/pst-t13.a"	; (leo3 eval) one-set refit on t6's corpus, rival and error positions weighted (no FTP)
+!source "b0/pst-t13.a"	; (LEO III) one-set refit on t6's corpus, rival and error positions weighted (no FTP)
 }
 !if TUNED = 14 {
-!source "b0/pst-t14.a"	; (leo3 eval) as t13, fitted jointly with FTEMPO's TEMPOV (the build sets TEMPOV = 20)
+!source "b0/pst-t14.a"	; (LEO III) as t13, fitted jointly with FTEMPO's TEMPOV (the build sets TEMPOV = 20)
 }
 !if TUNED = 15 {
 !source "b0/pst-t15.a"	; (LEO IV, h14 port) t12's data and row weights on the t6 tables (t11 start), fitted
 				; jointly with FTEMPO's TEMPOV (FTP; end-game set b0/pst2-t15.a)
 }
-; (leo5 s1) QSDCUT relies on the piece values rising with the piece codes the capture order uses (P 1, N 2, B 5, R 6,
+; (LEO V) QSDCUT relies on the piece values rising with the piece codes the capture order uses (P 1, N 2, B 5, R 6,
 ; Q 7): a delta-pruned victim is then worth at least as much as any victim scored below it
 !if (VALP > VALN) | (VALN > VALB) | (VALB > VALR) | (VALR > VALQ) { !error "QSDCUT: the piece values must rise with the codes" }
 PSTK	= PST+$100

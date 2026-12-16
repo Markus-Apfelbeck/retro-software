@@ -1,9 +1,9 @@
 ; VTINIT (from b0/engine.a): VT from PSQV for the white piece types. Included by engine.a (TABREL 0) or, in the
 ; exhibit, by chess64.a into the load image, where MAIN calls it once (TABREL 1).
 !if FTP {
-; (W1 t6, FTP) VTINIT in two passes. Pass 1 (VTOF 0): VTAB from the middle-game set, as without FTP. Pass 2:
+; (FTP) VTINIT in two passes. Pass 1 (VTOF 0): VTAB from the middle-game set, as without FTP. Pass 2:
 ; PSTIX2 swapped into PSTIX (PSQV reads the tables and values only through PSTIX), VTOF = VT2D, so the same loop
-; writes VTAB2 from the end-game set (leo5 e8: as the difference to VTAB, one biased byte per square, the end-game
+; writes VTAB2 from the end-game set (LEO V: as the difference to VTAB, one biased byte per square, the end-game
 ; value minus pass 1's entry plus 128); then PSTIX swapped back. The kings' halves stay 0 here, as without FTP:
 ; SETEND writes the middle-game king table into VTAB's and the end-game one into VTAB2's. In: the tables; out:
 ; VTAB, VTAB2; clobbers A, X, Y, TD, PT2, VD and PSQV's cells. Cold: at INITT (about 180,000 cycles).
@@ -44,7 +44,7 @@ VTI1	cpy #4
 	sty TD
 	lda VTPG,y
 !if FTP {
-	clc			; (W1 t6, FTP) pass 2 writes VTAB2
+	clc			; (FTP) pass 2 writes VTAB2
 	adc VTOF
 }
 	sta PT2+1
@@ -59,7 +59,7 @@ VTI2	txa
 	txa
 	tay
 !if FTP {
-	lda VTOF		; (leo5 e8) pass 2 writes the difference table: U = (VD - VT) XOR $80, one byte, where
+	lda VTOF		; (LEO V) pass 2 writes the difference table: U = (VD - VT) XOR $80, one byte, where
 	beq VTIM		; VT is pass 1's entry at the same index (VTAB, VT2D pages below PT2); every difference lies
 	lda PT2+1		; in -127..127 (tools/check_ftpe.py), so its low byte is exact; the high column stays unused
 	sec

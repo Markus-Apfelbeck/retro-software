@@ -2,7 +2,7 @@
 ; material values VALP ... VALQ, then page PST (P | N, B | R) and page PSTK (Q | K middle game, K end game at +$80),
 ; 0x88 rows rank 1 first, signed centipawn bytes from white's view. TUNED = n in the build selects pst-tn.a.
 ; (tools/pstdelta.py ks; with FSEEL and FCXS +13.2 Elo [+4.8, +21.5] in 4,332 games, adopted) pst-t11.a with the opening deltas ks: Pg3 -12, Pg4 -20, Pg5 -20, Ph4 -20, Ph5 -20; the end-game set (pst2-t11.a) and the values are t11's
-; W1 t6 tapered fit (mg set), allqj.pos, vol 1e-05, reg 1e-08, best 3400
+; Texel-tuned tapered fit (mg set), allqj.pos, vol 1e-05, reg 1e-08, best 3400
 VALP = 100
 VALN = 357
 VALB = 384

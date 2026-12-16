@@ -1,7 +1,7 @@
 ; Piece-square tables tuned by tools/texel/tune.py (generated; do not edit by hand). Layout as in tables.a: the
 ; material values VALP ... VALQ, then page PST (P | N, B | R) and page PSTK (Q | K middle game, K end game at +$80),
 ; 0x88 rows rank 1 first, signed centipawn bytes from white's view. TUNED = n in the build selects pst-tn.a.
-; W1 t6 tapered fit (eg set), allqj.pos, vol 1e-05, reg 1e-08, best 3400
+; Texel-tuned tapered fit (eg set), allqj.pos, vol 1e-05, reg 1e-08, best 3400
 VALNE = 285
 VALBE = 294
 VALRE = 498
