@@ -45,6 +45,7 @@ SRET    DIX
         ALPHA
         EIX
         RET
+. SPSHM: push the byte in MBOX onto the soft stack (its pointer is register E of the BETA set).
 SPSHM   DIX
         BETA                    ; push the byte in MBOX
         LH      HI(MBOX)
@@ -59,6 +60,7 @@ SPSHM   DIX
         ALPHA
         EIX
         RET
+. SPOPM: pop a byte from the soft stack into MBOX.
 SPOPM   DIX
         BETA                    ; pop a byte into MBOX
         LAE
@@ -73,6 +75,7 @@ SPOPM   DIX
         ALPHA
         EIX
         RET
+. SINIT: the soft stack empty (BETA's E = SSBASE).
 SINIT   DIX
         BETA                    ; the soft stack empty
         LE      SSBASE

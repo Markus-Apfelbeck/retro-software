@@ -217,6 +217,8 @@ SM3     LB      ')'
         CALL    STRG
         CALL    PRSCR
         JMP     CROUT
+. PRMC: print square A in MicroChess's notation, two digits, row and column as the board shows them
+. (XMASK turns the square with the board), as the 1979 program printed its moves.
 PRMC    LH      VPG
         LL      LO(XMASK)
         XRM
@@ -234,6 +236,8 @@ PRMC    LH      VPG
         AD      '0'
         LBA
         JMP     WH1
+. PRALG: print square A (0x88: the rank in the high nibble, the file in the low) as a file letter a-h and a
+. rank digit 1-8.
 PRALG   LCA
         ND      7
         AD      'a'
@@ -438,6 +442,8 @@ PERFC   LDA_    INBUF+2
         CELL    TXS
         CALL    H01DA
         JMP     H0075
+. PERFT: count the leaves of the move tree to DEPTH from the position (perft), the check of the generator,
+. MAKE and UNMAKE against published counts (Chess Programming Wiki, "Perft Results"). Recursive.
 PERFT   CALL    SENTER
         CALL    CHKME
         STA_    INCHK
@@ -640,6 +646,9 @@ FN10    LDA_    PLIST
         JMP     H0072
 FNBAD   CALL    NEWPOS          ; (FNBADP's POP H: nothing was pushed here)
         JMP     H012C
+. FENPC: the piece code of the FEN letter in A (Forsyth-Edwards Notation, as specified by S. J. Edwards in
+. the PGN standard, 1994): B = 1 P, 2 N, 3 K, 5 B, 6 R, 7 Q, plus 8 for a black (lower-case) piece; Z on a
+. piece letter, NZ on any other character.
 FENPC   LC      0
         CP      'a'
         JTC     FP1

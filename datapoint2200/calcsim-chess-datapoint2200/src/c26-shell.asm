@@ -646,6 +646,8 @@ NP1     LH      TABPG
         LMI     0FH
         LL      LO(BOOKOK)
         LMI     1
+. NEWGM: the game record starts at the current position: the score from scratch (CALCSC), no plies, the
+. take-back list empty, the position kept for take-back (SNAPSV) and its key recorded (KEYREC).
 NEWGM   CALL    CALCSC
         LH      VPG
         LL      LO(NPLY)
@@ -738,6 +740,8 @@ SV2     LH      PLISTH
         CP      POSLEN
         JFZ     SV2
         RET
+. SNAPLD: the position SNAPSV kept, back: the board from the upper half of its page (rows the 0x88 board
+. never uses), then the other cells from SNAP2. Take-back replays the game from this position.
 SNAPLD  LH      BRDH
         LL      80H
 SL1X    LAM
@@ -882,6 +886,7 @@ SETXM   LDA_    HUMAN
 SX1     LL      LO(XMASK)
         LMA
         RET
+. UPCASE: the input line (INBUF, up to its CR) in capitals, so that e2e4 and E2E4 read alike.
 UPCASE  CELL    INBUF
 UC1     LAM
         CP      015
@@ -894,6 +899,7 @@ UC1     LAM
         LMA
 UC2     INL_
         JMP     UC1
+. ISALG: Z if the line starts with two algebraic squares (file letter, rank digit, twice), as in E2E4.
 ISALG   CELL    INBUF
         CALL    ISFILE
         RFZ
@@ -905,6 +911,7 @@ ISALG   CELL    INBUF
         RFZ
         INL_
         JMP     ISRANK
+. ISFILE: Z if the character at H:L is a file letter A-H.
 ISFILE  LAM
         CP      'A'
         JTC     NOTZ
@@ -912,6 +919,7 @@ ISFILE  LAM
         JFC     NOTZ
         XRA
         RET
+. ISRANK: Z if the character at H:L is a rank digit 1-8.
 ISRANK  LAM
         CP      '1'
         JTC     NOTZ
@@ -934,6 +942,8 @@ ALGMV   CELL    INBUF
         LME
         CELL    INBUF+4         ; (where the 8080's H:L stood after the two squares)
         JMP     HUMV
+. ALGSQ: the algebraic square at H:L (capital file letter, rank digit) as a 0x88 square in A and B; H:L
+. moves past it.
 ALGSQ   LAM
         SU      'A'
 ALGS2   LBA
@@ -949,9 +959,12 @@ ALGS2   LBA
         INL_
         LAB
         RET
+. ALGSQL: the same for a lower-case file letter (the en passant field of a FEN).
 ALGSQL  LAM
         SU      'a'
         JMP     ALGS2
+. MCPARS: check the shape of a MicroChess move (two digits 0-7, a minus, two digits 0-7) before the 1979
+. code reads it; any other line is an input error (H012C).
 MCPARS  CELL    INBUF
         CALL    ISDIG
         INL_
@@ -963,12 +976,14 @@ MCPARS  CELL    INBUF
         INL_
         CALL    ISDIG
         INL_
+. ISDIG: the character at H:L must be a digit 0-7 (a MicroChess row or column); else the input error H012C.
 ISDIG   LAM
         CP      '0'
         JTC     H012C
         CP      '8'
         JFC     H012C
         RET
+. SKIPSP: H:L past any spaces (the separators of a FEN's fields).
 SKIPSP  LAM
         CP      ' '
         RFZ
@@ -1061,6 +1076,7 @@ HVOK    LHD
 HVBAD   CELL    TXILL
         CALL    H01DA
         JMP     H0075
+. PROLET: the piece code of promotion letter A (Q 7, R 6, B 5, N 2); NZ for any other letter.
 PROLET  CP      'Q'
         LB      7
         JTZ     PL1
@@ -1291,6 +1307,8 @@ GL3     LH      VPG
         LL      LO(MVPUT)+1
         LMA
         RET
+. NOKILL: no killer moves (0FFH matches no move): perft and the list of legal moves run the generator
+. without the search's move ordering.
 NOKILL  LH      VPG
         LA      0FFH
         LL      LO(KIL1)
