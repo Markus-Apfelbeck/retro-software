@@ -16,6 +16,10 @@ puts the cartridge in the tape unit, sets the switch to BASIC, restarts the 5100
 `../../images/CHESS5100.tape` into the built-in tape unit and follow the steps for a real 5100 (on a PC keyboard
 Enter is EXECUTE).
 
+**On the IBM 5110** (in the exhibit: the ready-to-run starts `ibm5100.bundle.chess5110-chess` and
+`ibm5100.bundle.chess5110-test`): insert `../../images/CHESS5110.imd` into drive 1 of the 5114, set the switch to
+BASIC, and type `LOAD 'CHESS',D80` (the test build: `LOAD 'CHESST',D80`) and `RUN`. The 5110 plays as the 5100 does.
+
 **On a real IBM 5100** with BASIC and at least 32 KiB (64 KiB for the test build):
 
 1. Write the cartridge image to a data cartridge (DC300), or type the program in (below). Insert the cartridge, set

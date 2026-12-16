@@ -21,6 +21,9 @@ ready when the board shows. To do it by hand in the exhibit, insert `../../image
 tape unit and follow the steps for a real 5100. On a PC keyboard, Ctrl is CMD and Enter is EXECUTE; the APL
 characters are on the on-screen keyboard.
 
+**On the IBM 5110** (in the exhibit: the ready-to-run start `ibm5100.bundle.chess5110-apl`): insert
+`../../images/CHESS5110.imd` into drive 1 of the 5114, set the switch to APL, and type `)LOAD 11003 CHESSAPL`.
+
 **On a real IBM 5100** with APL and at least 32 KiB:
 
 1. Write the cartridge image to a data cartridge (DC300), or type the program in (below). Insert the cartridge.

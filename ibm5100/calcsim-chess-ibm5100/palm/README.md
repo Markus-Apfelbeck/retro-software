@@ -36,6 +36,18 @@ Moves are typed as `E2E4` or `5254`, then EXECUTE. A fifth character chooses the
 | `1` to `5` | the search depth (3 at first) |
 | `N` | a new game |
 
+**On the IBM 5110** with 32 KiB or more (the program's shadow screen ends at X'43FF'; measured on 64 KiB), the
+edition's 5110 build from `../../images/CHESSP5110.imd` (in the exhibit: the Library entry's start for the 5110),
+loaded the way IBM loads its diagnostic diskette:
+
+1. Hold CMD and press HOLD, hold CMD and press the numeric `-`, hold CMD and press the numeric `x`. `DIAG DCP`
+   appears.
+2. Type `C`, `0` and press EXECUTE. The diskette read test asks for the diagnostic diskette: remove any diskette
+   from drive 1, press `C`, insert `CHESSP5110.imd`, press `C`.
+3. File 1 loads into storage from X'0800' and starts; `YOUR MOVE=` shows, and the game is as on the 5100.
+
+The 5110 build differs from the 5100 build only in its screen and keyboard adapter (`DESIGN-5110.md`).
+
 ## How it works
 
 `DESIGN.md` describes the data layout, the register conventions, move generation, the evaluation, the search and

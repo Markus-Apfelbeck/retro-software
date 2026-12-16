@@ -40,6 +40,24 @@ to 3 are generated from the sources; file 4, an APL workspace that only APL can 
 from the records the 5100 wrote (`calcsim-chess-ibm5100/apl/build/CHESSAPL.rec`, checked record by record). The
 cartridge the 5100 emulator wrote and the one built here have the same 121 records, with the same CRCs.
 
+## The IBM 5110 diskettes
+
+The IBM 5110 runs the same programs from two diskettes for its 5114 drive (IBM diskette 2D, ImageDisk images):
+
+| Image | Volume | Files | What it is | Start |
+|---|---|---|---|---|
+| `images/CHESS5110.imd` | `CHESS` | `CHESS`, `CHESST`, `CHESSAPL` | the BASIC play and test builds and the APL workspace, typed into a 5110 and saved by it (`SAVE n,'NAME',D80`, `)SAVE 11003 CHESSAPL`) on the project's labelled empty diskette | BASIC: `LOAD 'CHESS',D80`, `RUN`; APL: `)LOAD 11003 CHESSAPL` |
+| `images/CHESSP5110.imd` | `DIAG01` | `CHESSP`, `README` | the PALM edition's 5110 build, loaded and started the way IBM starts its diagnostic diskette (`calcsim-chess-ibm5100/palm/DESIGN-5110.md`) | DCP diagnostic mode, `C 0` EXECUTE |
+
+| Image | SHA-256 |
+|---|---|
+| `images/CHESS5110.imd` | `53661b604cce3107dbfb03104b8d46eb5b828e96d316e1bde1f3f86009d73bab` |
+| `images/CHESSP5110.imd` | `4d62ed526e3048fafee3f3a09983f34fdc5b8e48c62094b965ddabd6372a8c87` |
+
+`sh build.sh` rebuilds `CHESSP5110.imd` byte for byte from the PALM source, the 5110 adapter and the empty diskette
+(`calcsim-chess-ibm5100/palm/build.sh`). `CHESS5110.imd` holds the files as the 5110 itself wrote them; like the APL
+workspace on the cartridge it is not made again, and `build.sh` checks it against its SHA-256.
+
 ## Documents
 
 - `docs/HISTORY.md`: a search for historical chess programs for the 5100, 5110 and 5120. None is documented.
