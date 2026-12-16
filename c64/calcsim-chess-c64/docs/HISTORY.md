@@ -48,8 +48,8 @@ Many were rejected: principal variation search lost in every form tried (−23.2
 lost 37, countermoves and killers kept between searches showed nothing at the depths a 1 MHz machine reaches. The
 1541 got a job too: its own 6502 and 2 KB ran a helper program that served a deeper opening book from the disk.
 
-The first matches against Quirkafleeg were sobering: 0 of 20 for the early engine, and still −209 Elo for the build
-of the second evening.
+The first matches against Quirkafleeg beta 11 were sobering: 0 of 20 for the early engine, and in a later match of
+80 games the build of the second evening still stood at −209 Elo.
 
 ## 4. LEO I (10 December)
 
@@ -57,8 +57,8 @@ On 10 December the engine's releases got names: LEO I, then LEO II and so on. LE
 pass that searched the same trees with 27.1 % fewer cycles a node, worth +60.3 Elo [+40.6, +80.5] at 15 s (about one
 Elo point per per cent of speed, as a time-odds measurement had predicted). It added the conversion package (the
 mop-up of a lone king and a pressure against the 50-move rule when ahead: 45 of 50 won positions converted), a clock
-check at every node, the title screen and the 1541 helper. Against Quirkafleeg it stood at −231 [−260, −204] over 800
-games on a held-out set of openings, used once.
+check at every node, the title screen and the 1541 helper. Against Quirkafleeg beta 11 it stood at −231 [−260, −204]
+over 800 games on a held-out set of openings, used once.
 
 ## 5. The interface, and LEO II that was never released (10-11 December)
 
@@ -71,13 +71,14 @@ planned "LEO II" became LEO III when it took the next real gains.
 
 ## 6. The table defect and LEO III (10-11 December)
 
-The MSX edition's engine, ported from this one and held to the same trees node for node, found a defect that had been
-in every build with a transposition table: the routine that stored an entry took its bound from the wrong byte, and
-part of the score's high byte also landed in the entry's age bit. The fix alone lost (−8.5): the other prunings had
-been tuned with the defect present. LEO III carried the fix with two gains that paid for it: the Texel-tuned tapered
-evaluation (+79.5 [+56.5, +103.3]; middle-game and end-game tables fitted on 81,126 quiet positions labelled by
-Stockfish as a black box) and the root's aspiration window (+15.8 [+6.5, +25.1]). Against Quirkafleeg: −203 in 40
-games. Half of the losses were tactics within four plies; those 14 positions became the tactical set in `tests/`.
+The MSX edition's engine, ported from this one and held to the same trees node for node, found a defect that had
+been in every build with a transposition table: the routine that stored an entry took its bound from the wrong byte,
+and part of the score's high byte also landed in the entry's age bit. The fix alone lost (−8.5): the other prunings
+had been tuned with the defect present. LEO III carried the fix with two gains that paid for it: the Texel-tuned
+tapered evaluation (+79.5 [+56.5, +103.3]; middle-game and end-game tables fitted on 81,126 quiet positions labelled
+by Stockfish as a black box) and the root's aspiration window (+15.8 [+6.5, +25.1]). Against Quirkafleeg beta 11:
+−203 in 40 games. Half of the losses were tactics within four plies; those 14 positions became the tactical set in
+`tests/`.
 
 ## 7. LEO IV (11 December)
 
@@ -90,18 +91,18 @@ next.
 ## 8. LEO V and V.1 (11 December)
 
 Static exchange evaluation in the capture search, which had cost too much depth on the first try, now gained +35.6
-[+20.9, +50.5]; with it LEO IV drew level with Quirkafleeg in a 40-game match (an even score). LEO V added null-move
-pruning from depth 2 (+12.9), a stronger mop-up, speed work that kept the trees, and the 15 s level as an
-average with a bounded debt. The gliding pieces gave their bytes to the engine. LEO V.1 turned pondering on by
-default (+12.2 [+4.3, +20.2] with pondering) and tuned the increment level "15 minutes + 10 seconds" for matches
-under an arbiter.
+[+20.9, +50.5]; with it LEO IV drew level with Quirkafleeg beta 11 in a 40-game match (an even score; LEO IV
+without it had scored −127 [−254, −27] in 40 games). LEO V added null-move pruning from depth 2 (+12.9), a stronger mop-up, speed
+work that kept the trees, and the 15 s level as an average with a bounded debt. The gliding pieces gave their bytes
+to the engine. LEO V.1 turned pondering on by default (+12.2 [+4.3, +20.2] with pondering) and tuned the increment
+level "15 minutes + 10 seconds" for matches under an arbiter.
 
 ## 9. LEO VI (12 December)
 
 A speed bundle (a sentinel board, SBX steps for the rays, an inline move pick) and a ponder search that takes the
 expected reply from the transposition table (+18.3 [+8.2, +28.5]) made LEO VI +33.0 [+18.9, +47.2] stronger than
 LEO V.1. The program's move time now ends when its reply is on the board, and NTSC machines count their real frame
-rate. A 100-game rehearsal against Quirkafleeg under the announced match conditions (15 min + 10 s, books and
+rate. A 100-game rehearsal against Quirkafleeg beta 11 under the announced match conditions (15 min + 10 s, books and
 pondering on, emulated PAL machines with a 1541) ended 44 of 100, −42 Elo [−108, +21], and the public match was
 postponed.
 

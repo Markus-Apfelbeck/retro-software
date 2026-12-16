@@ -56,8 +56,8 @@ stated. `docs/HISTORY.md` tells the story behind them.
   NTSC machines count the clock at 59.826 frames a second.
 - The ponder search takes the expected reply from the transposition table when it holds a legal one: **+18.3 Elo
   [+8.2, +28.5]** in self-play with pondering on.
-- Against LEO V.1 in self-play: **+33.0 Elo [+18.9, +47.2]**. In a 100-game rehearsal against Quirkafleeg at
-  15 min + 10 s it scored 44 of 100.
+- Against LEO V.1 in self-play: **+33.0 Elo [+18.9, +47.2]**. In a 100-game rehearsal against Quirkafleeg beta 11
+  at 15 min + 10 s it scored 44 of 100.
 
 ### LEO V.1, 11 Dec 2026
 

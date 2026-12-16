@@ -104,7 +104,7 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
 |---|---|---|
 | LEO VII | the figures of its release series follow on 17 Dec 2026 | |
 | LEO VI.1 against LEO VI | +13.2 Elo [+4.8, +21.5] | self-play SPRT, 4,332 games, at a time control like the match's, 95 % interval |
-| LEO VI against Quirkafleeg | 44 of 100, −42 Elo [−108, +21] | a 100-game rehearsal on 12 Dec 2026: 50 set openings of 8 moves, each with both colours; 15 min + 10 s; books and pondering on; emulated PAL C64s with a 1541, machine time (the match form) |
+| LEO VI against Quirkafleeg beta 11 | 44 of 100, −42 Elo [−108, +21] | a 100-game rehearsal on 12 Dec 2026: 50 set openings of 8 moves, each with both colours; 15 min + 10 s; books and pondering on; emulated PAL C64s with a 1541, machine time (the match form) |
 | Engine speed | 242 nodes a second (LEO VI.1: 239) | the bench at depth 4 on the bare engine (`chess64-core.prg`), machine time of the 0.985 MHz PAL 6510; the program gives part of that to its display (about a fifth, measured on LEO I) |
 | Depth at 15 s | 3.1 plies on average (LEO VI.1: 3.4) | the tactical set's 14 middle-game positions, on the bare engine |
 
