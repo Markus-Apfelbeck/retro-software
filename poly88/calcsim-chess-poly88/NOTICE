@@ -1,4 +1,5 @@
-CHESS51, CHESS8080, CHESS8080-2026: notice on the parts of this folder and their terms
+CHESS51, MicroChess for the Poly-88 (formerly CHESS8080) and CalcSim Chess Poly-88
+(formerly CHESS8080-2026): notice on the parts of this folder and their terms
 
 1. The historic transcription
 
@@ -18,12 +19,16 @@ CHESS51, CHESS8080, CHESS8080-2026: notice on the parts of this folder and their
    License text." The transcription is such a derivation; it is distributed
    under that MIT License (LICENSE), with that reference.
 
-2. The editions of 2026
+2. The programs of 2026
 
-   chess8080/, chess8080-2026/, tools/
+   chess8080/ (MicroChess for the Poly-88), chess8080-2026/ (CalcSim Chess
+   Poly-88), tools/
 
    Derivations of the same work, by the project, December 2026: under the same
    MIT License (LICENSE), with the reference in their header comments.
+   MicroChess © 1976 Peter Jennings, benlo.com, used with permission: Peter
+   Jennings has given the project his consent to use MicroChess and its
+   derivations.
 
 3. Everything else
 

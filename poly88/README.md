@@ -13,9 +13,9 @@ and PAiA's SS-100 with the Votrax SC-01 (speech, ports 30H/31H).
 |---|---|---|---|---|
 | Poly-88 Sings Christmas Carols | six carols on PAiA's 8780, Handel's "For unto us" among them | `christmas-player-1.1.1.cas`, `.wav`, `.dsk` | [Run it](poly-88-sings-christmas-carols/README.md#run-it) | [Build it](poly-88-sings-christmas-carols/README.md#build-it) |
 | Poly-88 Speaks | English to speech on PAiA's SS-100, two voices (1976 and 2026) | `poly-speaks-1.2.0.cas`, `.wav`, `.dsk` | [Run it](poly-88-speaks/README.md#run-it) | [Build it](poly-88-speaks/README.md#build-it) |
-| CHESS8080-2026 | CHESS51 completed with a 2026 chess engine | `CHESS8080-2026.cas`, `.wav` | [Run it](chess51/README.md#chess8080-2026-run-it) | [Build it](chess51/README.md#build-it) |
-| CHESS8080 | CHESS51 restored after the 1977 MicroChess algorithm | `CHESS8080.cas`, `.wav` | [Run it](chess51/README.md#chess8080-run-it) | [Build it](chess51/README.md#build-it) |
-| CHESS51 | the 1979 MicroChess transcription as recovered (a source for ASM G03) | `CHESS51.cas` | [Run it](chess51/README.md#chess51-run-it) | [Build it](chess51/README.md#build-it) |
+| CalcSim Chess Poly-88 2026.1 (formerly CHESS8080-2026) | CHESS51 completed with a 2026 chess engine | `CHESS8080-2026.cas`, `.wav` | [Run it](calcsim-chess-poly88/README.md#calcsim-chess-poly-88-run-it) | [Build it](calcsim-chess-poly88/README.md#build-it) |
+| MicroChess for the Poly-88 2026.1 (formerly CHESS8080) | CHESS51 restored after the 1977 MicroChess algorithm | `CHESS8080.cas`, `.wav` | [Run it](calcsim-chess-poly88/README.md#microchess-for-the-poly-88-run-it) | [Build it](calcsim-chess-poly88/README.md#build-it) |
+| CHESS51 | the 1979 MicroChess transcription as recovered (a source for ASM G03) | `CHESS51.cas` | [Run it](calcsim-chess-poly88/README.md#chess51-run-it) | [Build it](calcsim-chess-poly88/README.md#build-it) |
 | FPBENCH 1.0 | a floating-point benchmark for PolyMorphic BASIC (C04 with and without the FPB-A, A00, 8V27) | the listings in `fpbench/` | [Run it](fpbench/README.md#run-it) | [Build it](fpbench/README.md#build-it) |
 
 Every program runs in the browser on the public Poly-88 exhibit at exhibit.nullo.de: each *Run it* section has a
@@ -36,8 +36,8 @@ Python 3; nothing to install: the assembler is in `../tools/asm80`).
 
 ## Documents
 
-- `docs/chess51-article.md`: MicroChess on the Poly-88: the unfinished 1979 port, restored as in 1977, and
-  completed with 2026 techniques; the ASM G03 symbol-table finding; the measurements and the showdown.
+- `docs/chess51-article.md`: MicroChess on the Poly-88: the unfinished 1979 port, restored as in 1977 (MicroChess
+  for the Poly-88), and completed with 2026 techniques (CalcSim Chess Poly-88); the ASM G03 symbol-table finding; the measurements and the showdown.
 - `docs/poly88-cassettes.md`: how Poly-88 cassettes are read, restored and written: the two recording methods,
   POLYFORMAT, what real tapes taught, how the tapes here are made.
 - `docs/poly-88-speaks-voice.md`: Poly-88 Speaks from the 1976 rules to the 2026 voice, iteration by iteration,
@@ -48,6 +48,7 @@ Python 3; nothing to install: the assembler is in `../tools/asm80`).
 The programs are MIT; the documents CC BY 4.0. Each program's README names what it carries under another licence:
 the note events of Handel's chorus (after Nicolas Sceaux's edition, CC BY-SA 4.0) in Poly-88 Sings Christmas Carols;
 the NRL letter-to-sound rules (the Unlicense) and the New General Service List (CC BY-SA 4.0) in Poly-88 Speaks; the
-MicroChess notice (Copyright 1976 Peter Jennings benlo.com, MIT) for the three chess editions (`chess51/NOTICE`).
+MicroChess notice (Copyright 1976 Peter Jennings benlo.com, MIT; used with permission) for the three chess programs
+(`calcsim-chess-poly88/NOTICE`).
 No ROM and no PolyMorphic software is in this repository: the programs run on the machine's own Monitor, Exec and
 BASIC.
