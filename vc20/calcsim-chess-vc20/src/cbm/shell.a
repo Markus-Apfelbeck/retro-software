@@ -1,0 +1,657 @@
+; CalcSim Chess PET / VC 20 (LEO light): the game shell common to both machines. MIT, see LICENSE.
+; Derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com, through CHESS8080-2026 and CHESS64.
+;
+; The shell plays the game around the unchanged CHESS64 engine (src/b0, through tools/cbmport.py). It calls the
+; engine's own entry points only, as CHESS64's C64 shell does (c64/disp.a): INITT and NEWPOS for a new game, GENLEG
+; for the legal moves (and INCHK, set by it, for check), GAMEMV to play a move, THINK for the program's move, INSUF
+; for a dead position. It never touches the engine's data except the interface cells named in b0/vars.a (VARS) and
+; the level's cells (AVGT, MODE, LCRED, APRE).
+;
+; With CBMBENCH the program is the bench instead (cbm/bench.a): the game's routines are left out, the panel's
+; routines, REPLAY and THIUPD stay.
+;
+; The machine file (pet/disp.a, vc20/disp.a) supplies the screen: SCRCLR, DRAWBRD, PLINE (the cursor to the start
+; of a panel line, cleared), PCHR (one screen code at the cursor), and the constants of its panel. Text is held in
+; screen codes (ACME's !scr, lower case in the source, shown as capitals by both machines' upper-case sets).
+;
+; The shell's own zero page is SP ($00/$01, the USR vector of BASIC, which never runs while the program does). Every
+; routine that THINK can reach (THIUPD) uses SP and absolute cells only, never the engine's zero page.
+
+; ---------------------------------------------------------------- the panel's lines
+LTITLE	= 0			; the program's name
+LLEVEL	= 1			; the level and the side the program plays
+LSTAT	= 2			; whose move, check, the result
+LINPUT	= 3			; the visitor's move as typed
+LLAST	= 4			; the last move played
+LINFO	= 5			; the search: depth and move (THIUPD); the bench's figures
+LSCORE	= 6			; the search: the score in pawns, White's view
+NLINES	= 7
+
+!if CBMBENCH = 0 {
+; ---------------------------------------------------------------- start of a game
+NEWGAME	jsr INITT		; the engine's tables (TT, history, killers; DLIM = 30)
+	jsr NEWPOS		; the start position; the game record empty
+	lda #1
+	sta BOOKOK		; the opening book (the old MicroChess-style table, BOOKT) while the game follows it
+	lda #8
+	sta COMPS		; the program plays Black
+	lda #0
+	sta GOVER
+	jsr SCRCLR
+	jsr SHOWLVL
+	jsr SHOWLAST
+
+; ---------------------------------------------------------------- one move
+TURN	jsr DRAWBRD
+	jsr GENLEG		; the legal moves of the side to move at MVSTK..MVHI; INCHK
+	lda MVHI
+	cmp #<MVSTK
+	bne TU1
+	lda MVHI+1
+	cmp #>MVSTK
+	bne TU1
+	ldx #RSTALE		; no legal move: stalemate, or mate (the side not to move has won)
+	lda INCHK
+	beq +
+	ldx #RMATEB		; White to move and mated
+	lda STM
+	beq +
+	ldx #RMATEW
++	jmp GOEND
+TU1	lda HMC			; 75 moves without a capture or a pawn move (FIDE Laws of Chess, Art. 9.6.2)
+	cmp #150
+	bcc +
+	ldx #RD75
+	jmp GOEND
++	jsr INSUF		; a dead position: K, K+N, K+B against K (Art. 5.2.2)
+	bne +
+	ldx #RDEAD
+	jmp GOEND
++	lda COMPS		; the program's turn: its side, or both ($10)
+	cmp #$10
+	beq +
+	cmp STM
+	bne VISIT
++	jmp PROG
+
+; ---------------------------------------------------------------- the visitor's move
+VISIT	ldx #SYOUR
+	lda INCHK
+	beq +
+	ldx #SCHECK
++	jsr STATUS
+	jsr INPUT		; C set: a move at HLp; else a command was done (TURN again)
+	bcs +
+	jmp TURN
++	jsr PLAYMV
+	jmp TURN
+
+; ---------------------------------------------------------------- the program's move
+PROG	ldx #STHINK
+	jsr STATUS
+	ldx #LINFO
+	jsr PLINE
+	ldx #LSCORE
+	jsr PLINE
+	jsr LVLSET		; AVGT, MODE, LCRED for the level; APRE 0; DLIM 30
+	jsr THINK
+	jsr GENLEG		; the chosen move in the legal list
+	jsr FINDBST
+	bcs +
+	ldx #RNOMV		; (cannot happen: THINK returns one of GENLEG's moves)
+	jmp GOEND
++	lda RKIND
+	cmp #1
+	bne +
+	ldx #LINFO		; a book move: say so where the search's figures would stand
+	jsr PLINE
+	ldx #SBOOK
+	jsr PSTR
++	jsr PLAYMV
+	lda COMPS		; playing both sides: any key ends it (the visitor has the side to move)
+	cmp #$10
+	bne +
+	jsr GETKEY
+	beq +
+	lda #$ff
+	sta COMPS
++	jmp TURN
+
+; PLAYMV: plays the move entry at HLp (GAMEMV) and shows it as the last move. The entry is copied to LASTMV first,
+; since GAMEMV moves on. Clobbers everything the engine's GAMEMV clobbers.
+PLAYMV	ldy #2
+-	lda (HLp),y
+	sta LASTMV,y
+	dey
+	bpl -
+	jsr GAMEMV
+SHOWLAST
+	ldx #LLAST
+	jsr PLINE
+	lda NPLY		; nothing played yet: the line stays empty
+	ora NPLY+1
+	beq +
+	ldx #SLAST
+	jsr PSTR
+	lda LASTMV
+	ldx LASTMV+1
+	jsr PMOVE
++	rts
+
+; FINDBST: C set and HLp = the entry of GENLEG's list equal to RBEST (from, to, flag); C clear if there is none.
+FINDBST	lda RBEST
+	sta FMV
+	lda RBEST+1
+	sta FMV+1
+	lda RBEST+2
+	sta FMV+2
+; FINDMV: C set and HLp = the entry of GENLEG's list equal to FMV (from, to, flag); C clear if none.
+}			; (CBMBENCH = 0: the game)
+FINDMV	lda #<MVSTK
+	sta HLp
+	lda #>MVSTK
+	sta HLp+1
+FM1	lda HLp
+	cmp MVHI
+	lda HLp+1
+	sbc MVHI+1
+	bcs FM9			; past the end: none (C set by the compare; cleared below)
+	ldy #0
+	lda (HLp),y
+	cmp FMV
+	bne FM2
+	iny
+	lda (HLp),y
+	cmp FMV+1
+	bne FM2
+	iny
+	lda (HLp),y
+	cmp FMV+2
+	bne FM2
+	sec
+	rts
+FM2	lda HLp
+	clc
+	adc #4
+	sta HLp
+	bcc FM1
+	inc HLp+1
+	bne FM1
+FM9	clc
+	rts
+
+!if CBMBENCH = 0 {
+; ---------------------------------------------------------------- the end of a game
+; GOEND: X = the result's string. The program waits for N (a new game) or T (a move back); the others are refused.
+GOEND	stx GOVER
+	jsr STATUS
+-	jsr INPUT		; a move cannot be typed now (GOVER: INPUT takes commands only)
+	lda GOVER
+	bne -
+	jmp TURN
+
+; ---------------------------------------------------------------- the visitor's input
+; INPUT: the visitor's keys. A move is typed as four characters, from-square and to-square ("e2e4"), and RETURN;
+; a promotion adds the piece ("e7e8n"; Q when none is typed). DEL takes a character back. With an empty line the
+; letters that are not files are commands:
+;   N  a new game                       T  take a move back (the program then plays no side until S)
+;   S  the program plays the side to move   L  the next level
+;   V  turn the board                   P  the program plays both sides (any key stops it)
+; (The bench is a program of its own, CBMBENCH: cbm/bench.a.)
+; Out: C set with HLp at the move's entry in GENLEG's list; C clear after a command (the caller redraws).
+INPUT	lda #0
+	sta INLEN
+IN0	jsr SHOWIN
+IN1	jsr GETKEY		; PETSCII, 0 = none
+	beq IN1
+	cmp #$0d		; RETURN
+	beq INRET
+	cmp #$14		; DEL
+	bne +
+	lda INLEN
+	beq IN1
+	dec INLEN
+	jmp IN0
++	and #$7f		; shifted letters as unshifted
+	ldx INLEN
+	bne INCH		; a move in progress: characters only
+	ldx #CMDN - 1		; a command key?
+-	cmp CMDK,x
+	beq INCMD
+	dex
+	bpl -
+	ldx GOVER		; the game is over: commands only
+	bne IN1
+INCH	ldx INLEN
+	cpx #5
+	bcs IN1
+	sta INBUFL,x
+	inc INLEN
+	jmp IN0
+INCMD	lda CMDH,x		; the command's routine (each ends with clc; rts)
+	pha
+	lda CMDL,x
+	pha
+	rts
+INRET	lda GOVER
+	bne IN1
+	jsr PARSE		; C set: a legal move at HLp
+	bcs +
+	ldx #SILLEG
+	jsr STATUS
+	jmp INPUT
++	rts
+
+CMDK	!byte $4e, $54, $53, $4c, $56, $50	; N T S L V P (no file letter: a move starts with one)
+CMDN	= * - CMDK
+CMDL	!byte <(CNEW - 1), <(CBACK - 1), <(CSIDE - 1), <(CLEVEL - 1), <(CVIEW - 1), <(CBOTH - 1)
+CMDH	!byte >(CNEW - 1), >(CBACK - 1), >(CSIDE - 1), >(CLEVEL - 1), >(CVIEW - 1), >(CBOTH - 1)
+
+CNEW	pla			; (out of INPUT: the game starts again)
+	pla
+	jmp NEWGAME
+CBOTH	lda #$10		; the program plays both sides, until a key is pressed
+	!byte $2c		; (BIT abs: skips the next instruction)
+CSIDE	lda STM			; the program plays the side to move, at once
+	sta COMPS
+	lda #0
+	sta GOVER
+	clc
+	rts
+CLEVEL	ldx LEVEL
+	inx
+	cpx #NLEVEL
+	bcc +
+	ldx #0
++	stx LEVEL
+	jsr SHOWLVL
+	jmp INPUT		; (the move typed so far is dropped: INPUT starts again)
+CVIEW	lda FLIP
+	eor #1
+	sta FLIP
+	jsr DRAWBRD
+	clc
+	rts
+; CBACK: the last ply taken back: the game is replayed from its start without it (REPLAY). The program then plays
+; no side until S. Refused at the start, and after the game record was compacted (CAPN, at 255 plies), whose first
+; plies are gone.
+CBACK	lda NPLY
+	ora NPLY+1
+	beq CB9
+	lda CAPN
+	bne CB9
+	lda NPLY
+	sec
+	sbc #1
+	sta RPLN
+	jsr REPLAY
+	lda #$ff
+	sta COMPS
+	lda #0
+	sta GOVER
+	lda FMV			; the last move shown: the last one REPLAY played (FMV)
+	sta LASTMV
+	lda FMV+1
+	sta LASTMV+1
++	jsr SHOWLAST
+CB9	clc
+	rts
+
+; REPLAY: the game from its start again up to RPLN plies of the record GAME (RPLN <= NPLY): NEWPOS, then each ply
+; through GENLEG and GAMEMV, so every cell of the engine (keys, score, the record) is as if the moves had just been
+; played. GAMEMV writes each ply back where it was read. The record is read through RPP (zero page: SP, which
+; nothing prints through while REPLAY runs). Out: FMV = the last ply replayed.
+}			; (CBMBENCH = 0: the game)
+REPLAY	jsr NEWPOS
+	lda #<GAME
+	sta RPP
+	lda #>GAME
+	sta RPP+1
+	lda #0
+	sta RPLT
+RPL1	lda RPLT
+	cmp RPLN
+	beq RPL9
+	ldy #2
+-	lda (RPP),y
+	sta FMV,y
+	dey
+	bpl -
+	jsr GENLEG
+	jsr FINDMV
+	bcc RPL9			; (cannot happen: the record holds legal moves)
+	jsr GAMEMV
+	lda RPP
+	clc
+	adc #3
+	sta RPP
+	bcc +
+	inc RPP+1
++	inc RPLT
+	jmp RPL1
+RPL9	rts
+
+; PARSE: INBUFL (INLEN characters) as a move of GENLEG's list. C set and HLp = its entry, else C clear.
+!if CBMBENCH = 0 {
+PARSE	lda INLEN
+	cmp #4
+	bcs +
+PA0	clc
+	rts
++	ldx #0
+	jsr PSQ			; from
+	bcc PA0
+	sta FMV
+	ldx #2
+	jsr PSQ			; to
+	bcc PA0
+	sta FMV+1
+	lda #7			; the promotion piece: Q unless one is typed
+	ldx INLEN
+	cpx #5
+	bcc +
+	lda INBUFL+4
+	ldx #3
+-	cmp PROK,x
+	beq ++
+	dex
+	bpl -
+	bmi PA9
+++	lda PROC,x
++	sta FMVP
+	jsr GENLEG
+	lda #<MVSTK		; the first entry with this from and to; a promotion: the one with the piece
+	sta HLp
+	lda #>MVSTK
+	sta HLp+1
+PA1	lda HLp
+	cmp MVHI
+	lda HLp+1
+	sbc MVHI+1
+	bcs PA9
+	ldy #0
+	lda (HLp),y
+	cmp FMV
+	bne PA2
+	iny
+	lda (HLp),y
+	cmp FMV+1
+	bne PA2
+	iny			; a promotion (a pawn reaching the last rank) must carry the piece asked for
+	ldx #0
+	lda (HLp,x)
+	tax
+	lda BRD,x
+	and #7
+	cmp #1
+	bne PA8
+	lda FMV+1
+	and #$70
+	beq +
+	cmp #$70
+	bne PA8
++	lda (HLp),y
+	and #7
+	cmp FMVP
+	bne PA2
+PA8	sec
+	rts
+PA2	lda HLp
+	clc
+	adc #4
+	sta HLp
+	bcc PA1
+	inc HLp+1
+	bne PA1
+PA9	clc
+	rts
+; PSQ: INBUFL[X], INBUFL[X+1] as a square ("a"-"h", "1"-"8"): C set and A = the 0x88 square
+PSQ	lda INBUFL,x
+	sec
+	sbc #$41		; "A"
+	cmp #8
+	bcs PSQN
+	sta FMVP
+	lda INBUFL+1,x
+	sec
+	sbc #$31		; "1"
+	cmp #8
+	bcs PSQN
+	asl
+	asl
+	asl
+	asl
+	ora FMVP
+	sec
+	rts
+PSQN	clc
+	rts
+PROK	!byte $51, $52, $42, $4e	; Q R B N
+PROC	!byte 7, 6, 5, 2		; the engine's piece codes
+
+; ---------------------------------------------------------------- the level
+; Seven levels, in seconds a move on average: 2, 5, 10, 15, 30, 60, 180. Every level is CHESS64's average level
+; (FAVG, FAVGCAP in the engine): the credit A = 14/15 of the level per searched move, the bound L = 14.8/15 of it on
+; the running mean, the cap on one move 32/15 of it; at 15 s these are the C64 exhibit's 14.0 s, 14.8 s and 32 s.
+; The engine keeps the bank and the slack itself (FCAPT). The ticks are the machine's interrupts: TPS a second (60,
+; or 50 on a PET whose screen runs at 50 Hz: measured at start).
+NLEVEL	= 7
+LVSEC	!byte 2, 5, 10, 15, 30, 60, 180
+LVLSET	lda #30
+	sta DLIM
+	lda #0
+	sta APRE
+	sta APRE+1
+	lda LEVEL
+	asl
+	tax
+	lda TPS50		; 0: 60 ticks a second; 1: 50
+	beq +
+	txa
+	clc
+	adc #NLEVEL * 2
+	tax
++	lda LVA,x
+	sta AVGT
+	lda LVA+1,x
+	sta AVGT+1
+	lda LVM,x
+	sta MODE
+	lda LVM+1,x
+	sta MODE+1
+	lda LVL,x
+	sta LCRED
+	lda LVL+1,x
+	sta LCRED+1
+	rts
+!macro lvrow .tps, .num, .den {
+	!word .tps * 2 * .num / .den, .tps * 5 * .num / .den, .tps * 10 * .num / .den, .tps * 15 * .num / .den
+	!word .tps * 30 * .num / .den, .tps * 60 * .num / .den, .tps * 180 * .num / .den
+}
+LVA	+lvrow 60, 14, 15		; the credit per searched move
+	+lvrow 50, 14, 15
+LVM	+lvrow 60, 32, 15		; the cap on one move
+	+lvrow 50, 32, 15
+LVL	+lvrow 60, 148, 150		; L, the bound on the running mean
+	+lvrow 50, 148, 150
+
+}			; (CBMBENCH = 0: the game)
+; ---------------------------------------------------------------- the panel
+; STATUS: the status line, string X
+!if CBMBENCH = 0 {
+STATUS	txa
+	pha
+	ldx #LSTAT
+	jsr PLINE
+	pla
+	tax
+	jmp PSTR
+; SHOWLVL: the level line: "level 15s" and the side the program plays
+SHOWLVL	ldx #LLEVEL
+	jsr PLINE
+	ldx #SLEVEL
+	jsr PSTR
+	ldx LEVEL
+	lda LVSEC,x
+	jsr PDEC8
+	lda #$13		; s
+	jmp PCHR
+; SHOWIN: the input line: ">" and what is typed
+SHOWIN	ldx #LINPUT
+	jsr PLINE
+	lda #$3e		; >
+	jsr PCHR
+	ldx #0
+-	cpx INLEN
+	beq +
+	lda INBUFL,x
+	and #$3f		; PETSCII letters and digits to screen codes
+	jsr PCHR
+	inx
+	bne -
++	lda #$64		; the cursor: a low bar
+	jmp PCHR
+; PMOVE: the squares A (from) and X (to) as "e2-e4"
+}			; (CBMBENCH = 0: the game)
+PMOVE	stx PMT
+	jsr PSQR
+	lda #$2d		; -
+	jsr PCHR
+	lda PMT
+; PSQR: the square A as "e2"
+PSQR	pha
+	and #7
+	clc
+	adc #$01		; a
+	jsr PCHR
+	pla
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #$31		; 1
+	jmp PCHR
+; PSTR: the string X (an index into STRL/STRH) at the cursor
+PSTR	lda STRL,x
+	sta PSP+1
+	lda STRH,x
+	sta PSP+2
+	ldx #0
+PSP	lda $ffff,x		; (operand: the string)
+	beq +
+	jsr PCHR
+	inx
+	bne PSP
++	rts
+; PDEC8: A as a decimal number without leading zeros
+PDEC8	ldx #0
+	stx NUMV+1
+	stx NUMV+2
+	stx NUMV+3
+	sta NUMV
+; PDEC32: NUMV (32 bits) as a decimal number without leading zeros. Clobbers A, X, Y and NUMV.
+PDEC32	lda #0
+	sta NDIG
+PD1	lda #0			; NUMV /= 10, the remainder in A (bit by bit)
+	ldx #32
+-	asl NUMV
+	rol NUMV+1
+	rol NUMV+2
+	rol NUMV+3
+	rol
+	cmp #10
+	bcc +
+	sbc #10
+	inc NUMV
++	dex
+	bne -
+	pha
+	inc NDIG
+	lda NUMV
+	ora NUMV+1
+	ora NUMV+2
+	ora NUMV+3
+	bne PD1
+-	pla
+	ora #$30
+	jsr PCHR
+	dec NDIG
+	bne -
+	rts
+
+; THIUPD: the engine's call after each finished iteration (FTHI): "d5 e2-e4" on the info line, "score +0.25" below. Only SP and
+; the shell's own cells are used: the engine's zero page is live here.
+THIUPD	ldx #LINFO
+	jsr PLINE
+	lda #$04		; d
+	jsr PCHR
+	lda RDEP
+	jsr PDEC8
+	lda #$20
+	jsr PCHR
+	lda RBEST
+	ldx RBEST+1
+	jsr PMOVE
+	ldx #LSCORE
+	jsr PLINE
+	ldx #SCORE0
+	jsr PSTR
+	lda RSC			; the score in pawns, White's view: RSC is the side to move's, biased by $8000
+	sec
+	sbc #0
+	sta NUMV
+	lda RSC+1
+	sbc #$80
+	sta NUMV+1
+	ldx STM			; the program's side: STM is the side to move at the root during THINK
+	beq +
+	lda #0			; Black to move: negate
+	sec
+	sbc NUMV
+	sta NUMV
+	lda #0
+	sbc NUMV+1
+	sta NUMV+1
++	lda #$2b		; +
+	ldx NUMV+1
+	bpl +
+	lda #0			; |score|
+	sec
+	sbc NUMV
+	sta NUMV
+	lda #0
+	sbc NUMV+1
+	sta NUMV+1
+	lda #$2d		; -
++	jsr PCHR
+	lda NUMV+1		; a mate score (|v| >= 6000): "m"
+	cmp #>6000
+	bcc +
+	lda #$0d		; m
+	jmp PCHR
++	ldy #0			; pawns . hundredths: v / 100 by subtraction (|v| < 6000: Y < 60)
+-	lda NUMV
+	sec
+	sbc #100
+	tax
+	lda NUMV+1
+	sbc #0
+	bcc +
+	sta NUMV+1
+	stx NUMV
+	iny
+	bne -
++	lda NUMV
+	sta PMT
+	tya
+	jsr PDEC8
+	lda #$2e		; .
+	jsr PCHR
+	lda PMT
+	cmp #10
+	bcs +
+	lda #$30
+	jsr PCHR
+	lda PMT
++	jmp PDEC8

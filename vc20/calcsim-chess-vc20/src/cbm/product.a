@@ -1,0 +1,187 @@
+; CalcSim Chess PET / VC 20 (LEO light): the program's layout, common to both machines. MIT, see LICENSE.
+; Derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com, through CHESS8080-2026 and CHESS64.
+;
+; The top file (tools/mkprod.sh writes it) holds the machine's map (pet/map.a or vc20/map.a), LEO VII's flag chain
+; written flat, and the product's flags (FCONS 0, TABREL 1, STREL 1, FTHI 1); then this file. The load image is:
+;   the BASIC line "SYS" to the start, the resident part (the engine, its tables, the shell, the machine's screen
+;   code), the shell's cells, and the one-time start (MAIN and the tables it reads once).
+; The one-time start lies above the resident part, in RAM that the engine's move stack, UNDO and FRAMES take over
+; afterwards (the C64 exhibit's STREL/TABREL scheme, chess64.a): it makes the value tables (VTIN1, VTIN2), the
+; kings' table copy (KTBRUN), GTR's run copy and the Zobrist keys (ZINIT), sets the machine up and jumps to NEWGAME.
+!cpu 6510
+!ifndef CBMPET { CBMPET = 0 }
+!ifndef CBMVC20 { CBMVC20 = 0 }
+!ifndef CBMC64 { CBMC64 = 0 }		; (measurement only: the C64 bench, c64bench/map.a)
+!ifndef CLRLO { CLRLO = LDATA }		; MSTART's clear (below)
+!ifndef CLRHI { CLRHI = INITTOP }
+!ifndef CBMBENCH { CBMBENCH = 0 }	; 1: the bench program (cbm/bench.a) instead of the game
+!ifndef RP_64 { RP_64 = 0 }		; (page $64: INBUF, CMF, CMT, the console's; FCONS 0 reads none of them)
+!source "b0/vars.a"
+!ifndef SP { SP = $00 }		; the shell's pointer (BASIC's USR vector, $00-$02 on both machines: unused while the
+RPP	= SP			; program runs; the engine's zero page starts at $02, HLp); REPLAY's record pointer
+
+; ---------------------------------------------------------------- the BASIC line
+	* = BASSTART
+	!word STUBEND, 2026	; 2026 SYS 1037 (PET) / SYS 4621 (VC 20): the address of the jmp below
+	!byte $9e
+	!text STUBSYS
+	!byte 0
+STUBEND	!word 0
+	jmp MAIN
+
+; ---------------------------------------------------------------- the resident part
+; The VC 20: the screen code, the shell and its texts first, below the characters' hole at $1C00-$1DFF
+; (vc20/map.a), then the engine. The PET: the engine first.
+!if CBMVC20 {
+CELLBASE = *
+!source "cbm/cells.a"
+	!fill CELLSIZE, 0
+!source "vc20/disp.a"
+!source "cbm/shell.a"
+!source "cbm/text.a"
+!if CBMBENCH {
+!source "cbm/bench.a"
+!source "cbm/benchpos.a"
+}
+!if * > HOLELO { !error "the VC 20's low part runs into the characters at HOLELO" }
+	!fill HOLEHI - *, 0
+}
+!if CBMPET | CBMC64 {
+!source "cbm/cells.a"			; (equates: CELLBASE in low RAM, pet/map.a, c64bench/map.a)
+}
+!source "b0/engine.a"
+!source "b0/tables.a"
+!if CBMPET | CBMC64 {
+!source "cbm/shell.a"
+!source "cbm/text.a"
+!if CBMBENCH {
+!source "cbm/bench.a"
+!source "cbm/benchpos.a"
+}
+!if CBMPET {
+!source "pet/disp.a"
+} else {
+!source "c64bench/disp.a"
+}
+}
+; The engine's continuations for the console (FENCMD; not called without it) and the full game record (not reached
+; with GCAP, FCAPE): the result "game too long", from a clean stack.
+H0072
+H012C
+H013E	ldx #$ff
+	txs
+!if CBMBENCH {
+-	jmp -
+} else {
+	ldx #RLONG
+	jmp GOEND
+}
+
+; MSTART: the end of the one-time start, resident because it clears the RAM the one-time start was loaded into.
+; From CLRLO up to CLRHI (on the PET and the VC 20 LDATA to INITTOP: the move stack, UNDO, FRAMES, GAME, the board
+; and the engine's cells, all made again by INITT and NEWPOS, and the one-time start itself) the RAM is set to zero,
+; as the lane's harness starts with it. Two cells need it: the root's frame cells FR_DEP[0] and QSPL[0], which no
+; part of the engine writes and QS reads at ply 1 (b0/engine.a, QS: "lda FR_DEP-1,x", then "lda QSPL-1,x"). Any
+; other value there changes the depth-1 iteration's quiescence (measured: one node more in the bench's 31,319 at
+; depth 4 with $FF in either cell; LEDGER.md). They are zeroed by name as well, since QSPL lies outside the
+; cleared range. With zeros the program searches exactly as LEO VII's core does in the harness.
+MSTART	lda #>CLRLO
+	sta SP+1
+	ldy #0
+	sty SP
+	tya
+-	sta (SP),y
+	iny
+	bne -
+	inc SP+1
+	ldx SP+1
+	cpx #>CLRHI
+	bne -
+	lda #0
+	sta FR_DEP		; FR_DEP[0], QSPL[0]: see above
+	sta QSPL
+!if CBMBENCH {
+	jmp BENCH
+} else {
+	jmp NEWGAME
+}
+
+RESEND
+!if RESEND > LDATA { !error "the resident part runs into the engine's data at LDATA" }
+
+; ---------------------------------------------------------------- the one-time start
+; PST, PSTK, PST2, PSTK2 (the piece-square tables, page-aligned) and PSTIX2 are read once by VTIN1 and VTIN2; PSQV and
+; VTINIT, ZINIT and ZRND run once; GTR is assembled for its run address and copied there. The whole segment must lie
+; below the lowest address MAIN writes (KTBRUN, SATK, VTAB2, VTAB, ZOB and the planes are all above it: the guard).
+	!align 255, 0
+!source "b0/tabpst.a"
+	!align 255, 0
+PST2
+!source "b0/pst2-t11.a"
+PSTK2	= PST2+$100
+PSTIX2
+	!byte $00,0,$00,$00
+	!byte $00,>PST2,<VALP,>VALP
+	!byte $08,>PST2,<VALNE,>VALNE
+	!byte $08,>PSTK2,$00,$00
+	!byte $00,0,$00,$00
+	!byte $80,>PST2,<VALBE,>VALBE
+	!byte $88,>PST2,<VALRE,>VALRE
+	!byte $00,>PSTK2,<VALQE,>VALQE
+!source "b0/psqv.a"
+!source "b0/vtinit.a"
+!source "b0/zinit.a"
+GTRLD
+!pseudopc GTRRUN {
+!source "b0/tabgtr.a"
+GTREND
+}
+!if >GTRRUN != >(GTREND - 1) { !error "GTR's 32 jumps must lie within one page (GEN patches only the low byte)" }
+; MAIN: the one-time start
+MAIN	sei
+	cld
+	ldx #$ff
+	txs
+!if CBMC64 {
+	lda #$36		; (the C64 bench) BASIC's ROM out: the core's data reach $A000-$CFFF; KERNAL and I/O stay
+	sta $01
+}
+	jsr VTIN1		; VTAB from PST (FTP's pass 1)
+	ldx #0			; KTBRUN for SETEND: PSTK's low half (the middle-game king), PSTK2's high half (the
+-	lda PSTK,x		; end-game king), as c64/start.a copies them
+	cpx #$80
+	bcc +
+	lda PSTK2,x
++	sta KTBRUN,x
+	inx
+	bne -
+	ldx #GTREND - GTRRUN - 1
+-	lda GTRLD,x
+	sta GTRRUN,x
+	dex
+	bpl -
+	jsr ZINIT		; the Zobrist keys, once (a fixed seed: the same tables every time)
+	jsr VTIN2		; VTAB2 (FTP's pass 2)
+	ldx #CELLSIZE - 1	; the shell's cells: zero, the level 15 s
+	lda #0
+-	sta CELLBASE,x
+	dex
+	bpl -
+	lda #3
+	sta LEVEL
+	jsr MINIT		; the machine: screen, interrupt, clock (pet/init.a, vc20/init.a); returns with I clear
+	jmp MSTART
+!if CBMPET {
+!source "pet/init.a"
+}
+!if CBMVC20 {
+!source "vc20/init.a"
+}
+!if CBMC64 {
+!source "c64bench/init.a"
+}
+INITEND
+!if (<CLRLO != 0) | (<CLRHI != 0) { !error "MSTART clears whole pages" }
+!if INITEND > INITTOP { !error "the one-time start runs into the RAM it writes (INITTOP)" }
+!if TUNED != 11 { !error "LEO VII's tables are TUNED 11 (b0/pst2-t11.a above)" }
+!if (FTP = 0) | (FREP = 0) { !error "LEO VII builds with FTP and FREP" }

@@ -1,0 +1,49 @@
+; CalcSim Chess PET / VC 20: the shell's cells. MIT, see LICENSE.
+; Equates from CELLBASE on (the PET: BASIC 4's input buffer $0200-$0250, free while the program runs; the VC 20: a
+; block in its load image), cleared by MAIN, which also sets LEVEL to 15 s. CELLSIZE is their size.
+!macro cell ~.l, .n {
+	.l = CELLP
+	!set CELLP = CELLP + .n
+}
+!set CELLP = CELLBASE
+	+cell ~COMPS, 1		; the side the program plays: 0 White, 8 Black, $FF none
+	+cell ~GOVER, 1		; 0 while the game runs, else the result's string
+	+cell ~LEVEL, 1		; the level: index into LVSEC (MAIN: 3, 15 s)
+	+cell ~FLIP, 1		; 1: Black at the bottom
+	+cell ~INLEN, 1		; characters typed
+	+cell ~INBUFL, 5		; the move as typed
+	+cell ~LASTMV, 3		; the last move played (from, to, flag)
+	+cell ~FMV, 3		; the move searched for in GENLEG's list (from, to, flag)
+	+cell ~FMVP, 1		; PARSE: the promotion piece; PSQ: the file
+	+cell ~RPLN, 1		; REPLAY: plies to replay
+	+cell ~RPLT, 1		; REPLAY: plies replayed
+	+cell ~PMT, 1		; PMOVE's to-square; THIUPD's hundredths
+	+cell ~NUMV, 5		; PDEC32's number; BNPSC's quotient
+	+cell ~NDIG, 1		; PDEC32's digits
+	+cell ~BNOD, 4		; the bench: nodes of all positions
+	+cell ~BTIC, 4		; the bench: ticks of all positions (BNOD + 4: BENCH clears both)
+	+cell ~BT0, 2		; the bench: TIMER at a search's start, then its ticks
+	+cell ~BPOS, 1		; the bench: the position
+	+cell ~BDONE, 1		; the bench: 1 when its figures are shown (for a test driver)
+	+cell ~BMUL, 1		; BNPSC: the multiplier; a byte of the trial remainder
+	+cell ~BPRD, 5		; BNPSC: the product
+	+cell ~BREM, 3		; BNPSC: the remainder
+	+cell ~TPS50, 1		; 1: the clock ticks 50 times a second, else 60
+	+cell ~W80, 1		; 1: 80 columns (the 8032)
+	+cell ~CROW, 1		; SCRCLR's row
+	+cell ~PCX, 1		; the panel's cursor column
+	+cell ~PCY, 1		; PCHR's Y
+	+cell ~DR, 1		; DRAWBRD: the screen row of squares (0 top)
+	+cell ~DF, 1		; DRAWBRD: the screen column of squares (0 left)
+	+cell ~DSQ, 1		; DRAWSQ: the 0x88 square
+	+cell ~DPC, 1		; DRAWSQ: the piece's character
+	+cell ~DSH, 1		; DRAWSQ: the square's fill
+	+cell ~DT, 1		; scratch
+	+cell ~DT2, 1		; DRAWSQ: the square's top row
+	+cell ~PCOL0, 1		; the panel's first column
+	+cell ~PWID, 1		; the panel's width
+	+cell ~SQW, 1		; a square's width in characters
+	+cell ~SQH, 1		; the piece's column within its square
+	+cell ~LWM1, 1		; the last column of a screen row
+CELLSIZE = CELLP - CELLBASE
+!ifdef CELLTOP { !if CELLBASE + CELLSIZE > CELLTOP { !error "the shell's cells exceed CELLTOP" } }
