@@ -136,6 +136,10 @@ CHKME:  ld      a,(STM)
         ld      (ATBY),a
         ld      a,c
         jr      ATTKD
+; ATTOPP: is square A attacked by the side not to move? ATBY becomes the
+; opponent of STM, then ATTKD.
+; GCAST asks it for the king's square and the squares the king crosses (FIDE
+; Laws of Chess, 3.8.2).
 ATTOPP: ld      c,a
         ld      a,(STM)
         xor     8
@@ -252,6 +256,7 @@ RAYO:   ld      l,c
         jr      z,AKYES
 .no:    xor     a
         ret
+; RAYD: as RAYO along a diagonal step D, for a bishop or queen of the code in B.
 RAYD:   ld      l,c
 .walk:  ld      a,l
         add     a,d
@@ -304,8 +309,14 @@ CHKQ:   call    CHKQ0
         add     hl,de
         ld      (NODES+1),hl
         ret
+; CHKQ0 / CHKQ: is the side to move in check after the move just made? Only the
+; moved piece and the lines through its from-square can give a new check, so
+; CHKQ tests those instead of every attacker (CHKME); a special move (MFLAG)
+; takes CHKME's full test.
 CHKQ0:
         ELSE
+; CHKQ: the fast check test (see CHKQ0); under CHKVERIFY the entry that compares
+; it with CHKME.
 CHKQ:
         ENDIF
         ld      a,(MFLAG)
@@ -589,6 +600,9 @@ GKING:  ld      de,DIRS
         ld      c,8
         call    STEP
         jr      GCAST
+; STEP: the one-step pieces, knight and king: each of the C offsets at DE from
+; GFROM. An empty target is a move (not when CAPONL asks for captures only), an
+; enemy piece a capture (ADD0).
 STEP:   ld      h,BRDH
 .st1:   ld      a,(GFROM)
         ld      b,a
@@ -728,6 +742,9 @@ GPAWN:  ld      a,(STM)
         ret     nz
         ld      a,20h                   ; flag 20h: a double step (MAKE sets the e.p. square)
         jp      ADDMV
+; GPCAP: a pawn's diagonal step to square A: an enemy piece there is a capture,
+; on the last rank with the promotions; the en passant square gives the en
+; passant capture (flag 80h); else nothing.
 GPCAP:  ld      b,a
         and     88h
         ret     nz
@@ -846,6 +863,7 @@ ADDQ:   ld      hl,(MVPUT)
 ; [1] Chess Programming Wiki, "MVV-LVA", https://www.chessprogramming.org/MVV-LVA
 ;------------------------------------------------------------------------------
 ADD0:   xor     a
+; ADDMV: the entry with the flag in A (ADD0 above: flag 0, a plain move).
 ADDMV:
         IF FSTG
         push    af                      ; FSTG's quiet stage (QSTG): drop the capture

@@ -781,6 +781,9 @@ EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(bla
         ENDIF
         jr      EVHM
         ELSE
+; EVAL without FTP: the untapered evaluation (the note before IF FTP above):
+; SCORE plus the two kings' table values for ENDG's phase, from the side to
+; move's view, biased by 8000h (HL).
 EVAL:   ld      a,(ENDG)
         ld      c,a
         ld      de,(SCORE)
@@ -836,6 +839,7 @@ ADDSX:  ld      b,a
         ret     p
         dec     d
         ret
+; NEGDE: DE = -DE (two's complement).
 NEGDE:  xor     a
         sub     e
         ld      e,a
@@ -843,6 +847,7 @@ NEGDE:  xor     a
         sub     d
         ld      d,a
         ret
+; NEGHL: HL = -HL.
 NEGHL:  xor     a
         sub     l
         ld      l,a
@@ -1390,6 +1395,8 @@ SIDEOK: ld      d,0                     ; D = queens
         ret     c
         xor     a
         ret
+; SETEND: ENDG = 80h (the end-game king table) when both sides qualify by
+; SIDEOK, else 08h.
 SETEND: ld      c,0
         call    SIDEOK
         ld      (MTMP),a

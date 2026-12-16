@@ -187,6 +187,8 @@ HMSET:  di
         ld      a,17 | 80h
         out     (VDPC),a
         ret
+; HMREL: R#15 = 0 (status register 0 readable again) and interrupts on (see
+; HMSET above).
 HMREL:  xor     a
         out     (VDPC),a
         ld      a,8Fh
@@ -268,7 +270,7 @@ SPRPUT: ld      hl,0FA00h
 
 ; VWADDR: VRAM write address HL (page 0, below 10000h); VRADDR: the same to read
 ;   Clobbers: AF, C.
-; The two share one body since 2026.3 (calcsim #4068): the SAN table moved to
+; The two share one body since 2026.3 (2026.3): the SAN table moved to
 ; VRAM, and game.asm's SANADR needed the same R#14 step, so VA14A is entered from
 ; there too. The bytes this saved paid for the length-limit code.
 VWADDR: call    VA14
@@ -276,6 +278,7 @@ VWADDR: call    VA14
         and     3Fh
         or      40h
         jr      VAHI
+; VRADDR: the VRAM read address HL (see VWADDR above).
 VRADDR: call    VA14
         ld      a,h                     ; 00 for reading
         and     3Fh
@@ -291,6 +294,7 @@ VA14:   ld      a,h                     ; the 17-bit VRAM address: A16-A14 into 
         rlca
         rlca
         and     3
+; VA14A: R#14 = A, then the address's low byte (see VA14 above).
 VA14A:  di
         ld      c,14
         call    VREG

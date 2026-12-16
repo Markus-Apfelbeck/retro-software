@@ -72,7 +72,7 @@ DSKCALL:
         ld      (DKVCTC),hl
         ld      a,(DOS2)                ; F1E6h is DOS 1's abort cell only: under DOS 2 it is the
         or      a                       ; address in a JP of the kernel's own jump table (F1E5h),
-        jr      nz,.d2                  ; which this patch once sent to DSKABT (the DOS 2 hang, #4043)
+        jr      nz,.d2                  ; which this patch once sent to DSKABT (the DOS 2 hang)
         ld      hl,(DKVABT)
         ld      (DKO3),hl
         ld      hl,DSKABT
@@ -323,6 +323,7 @@ PGNSAVE:
         call    PGNPRE
         ld      hl,PGNNAM
         xor     a
+; PGNWRT: the game as PGN to the file named at HL (see above).
 PGNWRT: ld      (PGNSC),a
         push    hl                      ; at most 640 + 10 bytes a ply (a ply's SAN
         ld      hl,(GPLY)               ; is at most 7 characters, a space, every
@@ -377,7 +378,7 @@ PGNFL:  ld      hl,(PGNP)               ; the PGN text is written in buffer-size
 ;   PGNTOK still needs B, the token's length, after the space in front of it.
 ;   Until 2026.3 B was lost whenever the 512-byte buffer filled on that space,
 ;   and the line after it ran past 79 characters (FS-A1ST, the score file of the
-;   400-ply test game: 82; calcsim #4070).
+;   400-ply test game: 82; 2026.3).
 ;   Clobbers: the other registers when the buffer is written (outside code is called).
 PGNCH:  push    hl
         push    bc
@@ -404,6 +405,7 @@ PGNSTR: ld      a,(hl)
 .c:     call    PGNCH
         inc     hl
         jr      PGNSTR
+; PGNNL: end a PGN line (CR LF) and start the column count again.
 PGNNL:  ld      a,13
         call    PGNCH
         ld      a,10

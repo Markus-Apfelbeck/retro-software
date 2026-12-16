@@ -94,6 +94,7 @@ TPAD:   ld      hl,(TX)
         ld      l,a
         jr      nc,TSETX
         inc     h
+; TSETX: the pen to x = HL.
 TSETX:  ld      (TX),hl
         ret
 
@@ -103,6 +104,8 @@ TSETX:  ld      (TX),hl
 ;   Clobbers: AF, BC, DE, HL, IX.
 ;------------------------------------------------------------------------------
 TSTRID: call    GETSTR
+; TSTR: draw the string at HL (ends with 00h) at the pen; 1Fh marks a full-width
+; character.
 TSTR:   ld      a,(hl)
         or      a
         ret     z
@@ -346,6 +349,7 @@ TGSH:   DB      0
 ; TROW0: HL = TB + TLOFF x TBS + pen / 8, A = pen AND 7
 ;   Clobbers: AF, B, DE, HL.
 TROW0:  ld      a,(TLOFF)
+; TROWA: as TROW0 with the line offset in A.
 TROWA:  ld      hl,TB
         or      a
         jr      z,.t2
@@ -830,6 +834,8 @@ DEC16:  push    bc
         ret
 POW10:  DW      10000, 1000, 100, 10, 1
 
+; DEC2: A (0-99) as two decimal digits at DE, then a 00h; the tens by repeated
+; subtraction.
 DEC2:   ld      b,'0' - 1
 .t:     inc     b
         sub     10                      ; tens by subtraction; the units follow

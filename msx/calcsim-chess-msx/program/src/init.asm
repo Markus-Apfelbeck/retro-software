@@ -104,7 +104,7 @@ SYSINIT:
         ld      a,(MSXV)
         cp      3
         jr      c,.nocpu
-        ; (#4043, 12 Dec 2026) Start on the R800. With this disk the turbo R firmware takes its MSX-DOS 1
+        ; (12 Dec 2026) Start on the R800. With this disk the turbo R firmware takes its MSX-DOS 1
         ; compatibility path (the disk is bootable: a jump at byte 0 of its boot sector; measured on the
         ; FS-A1GT: Disk BASIC 1.0 and the turbo lamp off, Disk BASIC 2.01 and R800 with a non-bootable boot
         ; sector or no disk), and in that path it leaves the CPU on the Z80. Until then the program kept
