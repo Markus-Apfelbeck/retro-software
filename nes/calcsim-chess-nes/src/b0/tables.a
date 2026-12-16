@@ -43,7 +43,7 @@ CRCHK
 !if FBOOK2 & (1 - BOOKREL) {
 !source "b0/book2.a"
 }
-!if FBOOK2 = 0 {		; (w4-i02) the old book table: only the old BOOK reads it, dead with FBOOK2
+!if FBOOK2 = 0 {		; the old book table: only the old BOOK reads it, dead with FBOOK2
 BOOKT
 	!byte $14,$34,$64,$44,$06,$25,$71,$52,$05,$41,$60,$50
 	!byte $41,$30,$76,$55,$04,$06,$75,$64,$ff,$14,$34,$64
@@ -76,7 +76,7 @@ BOOKT
 	!byte $fe
 }
 ; The page-aligned tables. TABREL 0 (the cores and every build but the exhibit): in line here, after a pad.
-; TABREL 1 (chess64.a, eff size-aligned-tables): outside the code window: PST and PSTK stay in the load image
+; TABREL 1 (chess64.a): outside the code window: PST and PSTK stay in the load image
 ; (read there once by VTINIT at start), the king halves of PSTK and GTR run in RAM (KTBRUN, GTRRUN).
 !ifndef TABREL { TABREL = 0 }
 !if TABREL = 0 {
@@ -85,8 +85,8 @@ BOOKT
 	!align 255, 0
 !source "b0/tabgtr.a"
 !if FTP {
-; (W1 t6) the end-game set of the tapered evaluation: its table pages PST2 / PSTK2 (PST's layout; the king's
-; end-game table at PSTK2 + $80), its index PSTIX2 (VTINIT's second pass swaps it in). (leo2 eval-ftp:
+; the end-game set of the tapered evaluation: its table pages PST2 / PSTK2 (PST's layout; the king's
+; end-game table at PSTK2 + $80), its index PSTIX2 (VTINIT's second pass swaps it in). (LEO II:
 ; the phase table QTAB is gone: EVAL maps the phase to q by a compare tree.)
 	!align 255, 0
 PST2
@@ -94,7 +94,7 @@ PST2
 !source "b0/pst2-t11.a"
 }
 !if TUNED = 12 {
-!source "b0/pst2-t12.a"		; (leo3 eval) the t6 refit's end-game set
+!source "b0/pst2-t12.a"		; (LEO III) the t6 refit's end-game set
 }
 !if TUNED = 15 {
 !source "b0/pst2-t15.a"		; (LEO IV, h14 port) t6 refit fitted jointly with FTEMPO's TEMPOV: end-game set

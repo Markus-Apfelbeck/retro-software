@@ -1,5 +1,5 @@
 ; (LEO V) null2 on the LEO V base with mop and FAVG (b0core-l5-avgm): FNULL = 1, NULLD = 2, NULLNW = 0 (+12.9 Elo [+4.7, +21.2] in 4,944 games, adopted)
 FNULL = 1
-!ifndef NULLD { NULLD = 2 }	; (wf/null) overridable by a screen target; the default keeps every core byte-identical
+!ifndef NULLD { NULLD = 2 }	; overridable by a screen target; the default keeps every core byte-identical
 NULLNW = 0
 !source "b0core-l5-avgm.a"
