@@ -1,9 +1,11 @@
 ;==============================================================================
-; CalcSim Chess MSX, engine Xaver: GENQ, the quiet stage's generator (engine log X-052, 12 Dec 2026)
+; CalcSim Chess MSX, engine Xaver: GENQ, the quiet stage's generator (2026.2: go depth 4
+; 2.4 % less time a node on the Z80, 3.3 % on the R800, the same trees; adopted)
 ;
-; Purpose. At a full-width node the staged search (FSTG, CalcSim Chess C64 E-023) tries
+; Purpose. At a full-width node the staged search (FSTG, CalcSim Chess C64's: +13.8 Elo [+3.1, +24.5] in
+; 2,090 games; adopted) tries
 ; the table move, then the captures (GENC), and only then, if owed, the quiet
-; moves. Until engine log X-052 the quiet stage ran the full generator GEN with QSTG = 1,
+; moves. Until GENQ the quiet stage ran the full generator GEN with QSTG = 1,
 ; ADDMV throwing the capture stage's moves away again. GENQ stores the same
 ; entries in the same order (the identity gates compare node counts, and PICK
 ; swaps entries, so the order of the whole list counts) at about a third of
@@ -17,9 +19,10 @@
 ;     7th rank (GPAWN: its under-promotions survive the quiet stage, scored 1),
 ;     both through GQGEN with GEN's cells set as GEN sets them.
 ;
-; Lineage. GENC (engine log X-006c, 10 Dec) showed the method on the captures: the move
+; Lineage. GENC (2026.1: with it a node cost 10,363 Z80 T instead of 12,451) showed the method on the captures: the move
 ; pointer in DE for the whole list, the off-board sentinel 80h in BRD (CLRPOS)
-; so that a ray step is add, load, test. engine log X-050 measured why the old quiet path
+; so that a ray step is add, load, test. A trial without ADDQ's PUSH/POP (no gain
+; beyond the noise, rejected) showed why the old quiet path
 ; could not be tuned in place: per quiet move one CALL ADDQ with five cell
 ; reads (MVPUT, GFROM, KIL1, KIL2, HCUR) and the write of MVPUT, 268 Z80 T
 ; (295 with the MSX's M1 wait) on top of the ray step. In GENQ a quiet move

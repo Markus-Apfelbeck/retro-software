@@ -128,8 +128,9 @@ SEARCH: call    NODEC
 .rf9:
         ENDIF
         IF FNULL
-;  FNULL: null-move pruning, CalcSim Chess C64 LEO V's "null2" (E-103, E-108), ported
-;  12 Dec 2026 (engine log X-039).
+;  FNULL: null-move pruning, CalcSim Chess C64 LEO V's "null2" (on the 6510 +12.9 Elo
+;  [+4.7, +21.2] in 4,944 games; adopted), ported in 2026.2: 126 bytes in SEARCH and 24 in
+;  NULLK; time to depth 5 12.1 % less on the Z80, 11.4 % less on the R800.
 ;
 ;  The idea is old and simple: let the side to move pass. If a reduced search
 ;  of the position with the opponent to move still fails high, a real move
@@ -527,7 +528,7 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
 ;
 ; Lineage: the save-negate-recurse-restore pattern is CalcSim Chess Poly-88's (itself
 ; a negamax recasting of MicroChess's 1976 move loop), carried into this port
-; inline in SRCALL. On 12 Dec 2026 (engine log X-039) it became a subroutine, because
+; inline in SRCALL. With the null move's port it became a subroutine, because
 ; LEO V's null move needs exactly the same child call and the 0100h-2FFFh
 ; code window had 0 bytes left: sharing it cost 4 bytes instead of ~95.
 ;
@@ -536,9 +537,9 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
 ; which the 6510 needs because its stack is one 256-byte page.
 ;
 ; Price: CALL + RET = 27 T per full-width child (MSX M1 wait not counted).
-; Measured on go d3 (12 Dec): 16,266 -> 16,286 T/node, +0.1 %.
+; Measured on go d3: 16,266 -> 16,286 T/node, +0.1 %.
 ;
-; Xaver (engine log X-047, 12 Dec 2026): the child's window is negated from the words
+; Xaver: the child's window is negated from the words
 ; just pushed, and DEPTH - 1 - R and PLY + 1 are formed in registers from the
 ; DEPTH and PLY words being saved, so CHILD reads each cell once and writes
 ; DEPTH, PLY, ALPHA and BETA once (7 memory accesses fewer per child; on the
@@ -557,7 +558,7 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
 CHILD:
         ld      hl,(ALPHA)              ; save the node, and form the child's
         push    hl                      ; window (-beta, -alpha) from the words
-        NEGM                            ; just saved (engine log X-047: no second load)
+        NEGM                            ; just saved (no second load)
         ex      de,hl                   ; DE = -alpha
         ld      hl,(BETA)
         push    hl
@@ -718,7 +719,7 @@ QSPRN:  ld      a,(INCHK)
 ; after the beta test: the depth-3 bench went from 11,293 to 11,207 T-states
 ; per node (-0.8 %).
 ;------------------------------------------------------------------------------
-SRQMK:  ld      a,(INCHK)               ; (engine log X-048) an evasion node (bit 4) needs the
+SRQMK:  ld      a,(INCHK)               ; an evasion node (bit 4) needs the
         bit     4,a                     ; key: its moves need not reset HMC
         ld      hl,(MVCUR)
         jr      nz,.qm1
@@ -733,7 +734,7 @@ SRQMK:  ld      a,(INCHK)               ; (engine log X-048) an evasion node (bi
         ld      hl,(ALPHA)              ; save the node; the child's window
         push    hl                      ; (-beta, -alpha) from the words just
         NEGM                            ; saved, PLY + 1 from the saved word
-        ex      de,hl                   ; (engine log X-049, as CHILD's since engine log X-047)
+        ex      de,hl                   ; (as CHILD's)
         ld      hl,(BETA)
         push    hl
         NEGM
@@ -824,7 +825,7 @@ SREND:
 ;  FSTG: the capture stage is used up. The quiet stage, if owed, unless
 ;  depth-1 futility would prune every quiet move (a legal move searched, ALPHA
 ;  >= FUTV, and no own pawn on the 7th rank: under-promotions are never
-;  pruned). The quiet moves are generated above the tried ones: GENQ (engine log X-052),
+;  pruned). The quiet moves are generated above the tried ones: GENQ,
 ;  which stores what the full generator stores with ADDMV dropping the
 ;  capture stage's moves (QSTG: still set, for GEN's routines GENQ calls).
         IF FTT
@@ -1415,9 +1416,9 @@ IDRET:                                  ; (FQSC: the root, see QS)
         sbc     hl,de
         ret     c
         IF FSOFT
-;  FSOFT (engine log X-041, 12 Dec 2026): the soft stop between iterations, the engine's
-;  half of CalcSim Chess C64 LEO V's average-time manager (FAVG's THAVG, E-106; kept in
-;  V.1 with FAVGCAP's bounded debt, E-111/E-124). The UI keeps the bank of
+;  FSOFT: the soft stop between iterations, the engine's half of CalcSim Chess C64 LEO V's
+;  average-time manager (FAVG's THAVG: +36.0 Elo [+21.2, +51.0] in 1,606 games; adopted;
+;  kept in V.1 with FAVGCAP's bounded debt: +12.2 [+4.3, +20.2] in 3,780 games; adopted). The UI keeps the bank of
 ;  saved time and passes two limits: the hard one in MODE (the clock's
 ;  TLIMIT, which aborts an iteration) and the soft one in ASOFT. A finished
 ;  iteration whose best move is the previous one's and whose score fell by no

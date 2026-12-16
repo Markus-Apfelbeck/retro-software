@@ -107,7 +107,8 @@
         ld      a,e
         ENDM
 
-; NOCROSS skip, n (Xaver, engine log X-047, 12 Dec 2026): pad with zeros so that the n bytes that start skip bytes from
+; NOCROSS skip, n (Xaver; together with UNMAKE's copy in the alternate set, MAKEQ and ILLEG
+; from IX: 15,697 -> 15,175 Z80 T a node, 5,599 -> 5,365 R800 cycles; adopted): pad with zeros so that the n bytes that start skip bytes from
 ; here lie in one 256-byte page. Put it where the pad is never executed (after a RET or JP). skip and n are
 ; numbers, not label differences (forward references in IF are unstable between passes); an ASSERT after the
 ; loop names the window by its labels and fails the build if an edit changes its size or place.
@@ -120,7 +121,7 @@
         ENDIF
         ENDM
 
-; ADDSXM / SUBSXM (Xaver, engine log X-047, 12 Dec 2026): DE += A or DE -= A, A a signed byte; clobbers A, B, C and the
+; ADDSXM / SUBSXM (Xaver): DE += A or DE -= A, A a signed byte; clobbers A, B, C and the
 ; flags, keeps H and L. EVAL's four king terms used CALL ADDSX/SUBSX; inline, the sign is formed first (RLA,
 ; SBC A,A) so that the add and its carry need no branch: 10 one-byte register instructions, 50 Z80 T (the call
 ; with its RET 70-80 T) and about 10 R800 cycles with no stack access (the call: two stack writes, two reads).

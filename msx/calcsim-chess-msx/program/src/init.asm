@@ -112,7 +112,7 @@ SYSINIT:
         ; CHGCPU mode 1 (R800 with the ROM in place), the mode F10 has always used (CPUSET): the engine runs
         ; from RAM and never calls the BIOS while it thinks, so the DRAM mode's ROM copy would gain nothing,
         ; and that copy takes the top 64 KB of the mapper, the segments the engine's probe allocates on a
-        ; DOS 1 path (engine lane engine log X-016: segments 4-15 on the FS-A1ST). F10 still switches to the Z80.
+        ; DOS 1 path (segments 4-15 on the FS-A1ST, measured). F10 still switches to the Z80.
         ld      a,81h                   ; 80h: the turbo lamp follows; 1: R800, ROM mode
         call    CHGCPU
         call    GETCPU                  ; the mode now in force (read back, not assumed)

@@ -2,7 +2,7 @@
 ; genc.asm - the quiescence's move generator
 ;
 ; Purpose. GENC stores exactly the moves GEN stored with CAPONL = 1 (a mode of
-; GEN that 2026.2 removed as dead code, engine log X-051), entry for entry and
+; GEN that 2026.2 removed as dead code), entry for entry and
 ; in the same order: the side's slots in order; per piece the directions in
 ; DIRS / KNOFF order; per pawn the left capture, the right capture, then (on its
 ; 7th rank) the queening push. PICK swaps entries, so the order of the whole
@@ -229,7 +229,7 @@ PQSC:   push    hl
 ;   254 / 83; the handlers GCN 320, GCB 317, GCPB 292, GCQ 287, GCR 285,
 ;   GCPW 278, GCK 191 T on the Z80 (89-101 cycles each on the R800).
 ;------------------------------------------------------------------------------
-        NOCROSS 14, 33                  ; (engine log X-047) the slot loop, GCSLOT .. GCLEND, in one DRAM row
+        NOCROSS 14, 33                  ; the slot loop, GCSLOT .. GCLEND, in one DRAM row
 GENC:   ld      de,(MVPUT)
         ld      a,(STM)
         add     a,a
@@ -247,7 +247,7 @@ GCSLOT: ld      a,ixl
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)
-        add     a,a                     ; 2 x code: an own piece's colour bit picks GCT's half (engine log X-047)
+        add     a,a                     ; 2 x code: an own piece's colour bit picks GCT's half
         ld      l,a
         ld      h,GCT >> 8
         ld      a,(hl)
@@ -331,12 +331,12 @@ GCPB:   ld      h,BRDH                  ; black pawn
         jp      GCNEXT
 
         IF FGENQ
-        INCLUDE "genq.asm"               ; the quiet stage's generator (2026.2, engine log X-052), in GCT's ALIGN gap
+        INCLUDE "genq.asm"               ; the quiet stage's generator (2026.2), in GCT's ALIGN gap
         ENDIF
-GAPEND:                                 ; (engine log X-038) the gap's first free byte (GCT follows at the next page)
+GAPEND:                                 ; the gap's first free byte (GCT follows at the next page)
         ASSERT  $ <= GCT, "the code in GCT's ALIGN gap overflows it"
 ; the handler per type (0-7), white's half then black's; page aligned: GCSLOT
-; forms the low byte as 2 x code (engine log X-047: the code's colour bit 3 is the half,
+; forms the low byte as 2 x code (the code's colour bit 3 is the half,
 ; since GENC visits only the side's own pieces; before, 2 x type + IXH)
         ALIGN   256
 GCT:    DW      GCNEXT, GCPW, GCN, GCK, GCNEXT, GCB, GCR, GCQ

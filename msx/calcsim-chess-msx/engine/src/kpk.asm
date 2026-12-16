@@ -97,7 +97,7 @@ KPKEV:  push    de
         call    KPKPWN
         cp      1
         jr      z,.pawn
-        cp      6                       ; (engine log X-038: 0, the pawn taken, K v K, is below 6 as well)
+        cp      6                       ; (0, the pawn taken, K v K, is below 6 as well)
         jp      nc,.norm                ; a queen or rook from the pawn (or more pieces): the static score
         jp      .dr0                    ; K v K, or a knight or bishop: a draw
 .pawn:
@@ -204,7 +204,7 @@ KPKEV:  push    de
         ret
 
 ; SQ64: A = a 0x88 square -> 8 x rank + file
-; SQ64F (engine log X-038): SQ64, the ranks flipped (XOR 38h) when B bit 3 (a black pawn's side)
+; SQ64F: SQ64, the ranks flipped (XOR 38h) when B bit 3 (a black pawn's side)
 SQ64F:  call    SQ64
         bit     3,b
         ret     z

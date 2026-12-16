@@ -199,8 +199,8 @@ and 2026.3's first cartridge (`calcsim-chess-msx-2026.3.rom`, `4fd5827c…`, whi
 `../images/` beside them; their source is this folder's history at those releases (2026.2: build with
 `SOURCE_DATE_EPOCH=1797033600`).
 
-Comments in the source that name an "engine log X-nnn" refer to the engine's dated development log, where each
-step's measurements were first written down; the measurements that matter are repeated where the code is.
+The source's comments carry each design step's measurement where the code is: what was tried, its cost or gain in
+time a node or in Elo with the number of games, and whether it was adopted.
 
 ## Layout
 

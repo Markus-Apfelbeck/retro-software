@@ -46,7 +46,7 @@
 ;==============================================================================
 
 ;------------------------------------------------------------------------------
-; XLEGAL .. XSTATE, XYKEEP (2026.2, engine log X-045): the entries that reach MAKE
+; XLEGAL .. XSTATE, XYKEEP (2026.2): the entries that reach MAKE
 ; keep IX and IY for the caller.
 ;
 ; Why: since then MAKE holds the move's flag, mover, victim and victim square
@@ -143,7 +143,7 @@ ENG_INIT:
         ld      hl,ANAME
         ret
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
-ANAME:  DB      "Xaver 1", 0                    ; (engine log X-039/engine log X-043, 12 Dec 2026) Xaver, the Z80/R800 engine line, derived from CalcSim Chess C64's LEO line: LEO IV+ and null2 (b0core-l5m-null2), the soft stop (engine log X-041)
+ANAME:  DB      "Xaver 1", 0                    ; Xaver, the Z80/R800 engine line, derived from CalcSim Chess C64's LEO line: LEO IV+, the null move and the soft stop
         ELSE
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8)
 ANAME:  DB      "CHESSMSX-2026 LEO IV+", 0      ; 2026.1: LEO IV + SEE + mop (renamed Xaver from 2026.2)
@@ -270,7 +270,7 @@ ENG_DATA:
         ccf
         ret     c                       ; not a file of this engine
         ld      c,a                     ; C = 0 / 1
-        call    SEGIX                   ; (engine log X-038) CY: not held; A = the segment
+        call    SEGIX                   ; CY: not held; A = the segment
         ret     c
         inc     b
         dec     b
@@ -282,7 +282,7 @@ ENG_DATA:
         ld      h,KPKSA >> 8
         ld      (hl),e                  ; KPKSA / KPKSD
         ld      a,e
-        ld      hl,8000h                ; the load address (engine log X-022)
+        ld      hl,8000h                ; the load address
         or      a
         ret
 .loaded:
@@ -300,7 +300,7 @@ ENG_DATA:
 ; "FBK2" (the segment mapped under DI, the program's put back) and sets BKLD.
 ;------------------------------------------------------------------------------
 BKDATA: ld      c,1
-        call    SEGIX                   ; (engine log X-038) CY: not held
+        call    SEGIX                   ; CY: not held
         ret     c
         ld      (BKSEG),a
         ld      c,a                     ; C = the segment
@@ -320,7 +320,7 @@ BKDATA: ld      c,1
         ld      a,(UISEG)
         out     (0FEh),a
         ei
-        ld      bc,'B' * 256 + 'F'      ; (engine log X-038) "FB", then "K2", as two words
+        ld      bc,'B' * 256 + 'F'      ; "FB", then "K2", as two words (2026.2's size pass)
         or      a
         sbc     hl,bc
         jr      nz,.bad
@@ -334,7 +334,7 @@ BKDATA: ld      c,1
 .bad:   scf
         ret
 
-; SEGIX (engine log X-038): A = ESEGL[ETTN + C] with NC; CY when the engine does not hold
+; SEGIX (2026.2's size pass, which freed 100 bytes of cold code for the null move): A = ESEGL[ETTN + C] with NC; CY when the engine does not hold
 ; that index (>= ESEGN). Clobbers HL.
 SEGIX:  ld      a,(ETTN)
         add     a,c
@@ -395,9 +395,9 @@ MAPPRB: di
 ;   read from the FEN.
 ;   Clobbers: AF, BC, DE, HL, BC', DE', HL'.
 ;------------------------------------------------------------------------------
-ENG_NEW EQU NEWPOS                      ; (engine log X-039: the table jumps there directly)
+ENG_NEW EQU NEWPOS                      ; (since the null move's port: the table jumps there directly)
 ENG_SETFEN:
-        ld      de,INBUF+1              ; (engine log X-038) FENCMD reads from INBUF+1 (the harness's "F" at INBUF
+        ld      de,INBUF+1              ; FENCMD reads from INBUF+1 (the harness's "F" at INBUF
         ld      b,120                   ; is not read)
 .s1:    ld      a,(hl)
         or      a
@@ -417,7 +417,7 @@ ENG_SETFEN:
 ;         80h e.p.
 ;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
 ;------------------------------------------------------------------------------
-; (engine log X-039: moved into GCT's ALIGN gap for code room; engine log X-052: back here, the gap holds GENQ)
+; (moved into GCT's ALIGN gap for the null move's code room; back here since GENQ took the gap)
 ENG_LEGAL:
         call    GENLEG
         ld      hl,(MVHI)
@@ -649,7 +649,7 @@ APIRES: ld      hl,RBEST
         ldi
         ldi
         ldi
-        inc     hl                      ; (engine log X-038) RSC, RDEP, RKIND follow RBEST after one byte
+        inc     hl                      ; RSC, RDEP, RKIND follow RBEST after one byte
         ldi
         ldi
         ldi
@@ -725,7 +725,7 @@ PVWALK: ld      hl,RBEST
         pop     bc
         ld      hl,(MVCUR)
         ld      de,(MVPUT)
-        call    FINDMV                  ; (engine log X-038)
+        call    FINDMV
         jr      nz,.back                ; not a move here
         ex      de,hl                   ; the entry to the PV (3 bytes)
         ld      a,(PVN)
@@ -734,7 +734,7 @@ PVWALK: ld      hl,RBEST
         add     a,l
         add     a,(RESBLK+14) & 0FFh
         ld      l,a
-        ld      h,RESBLK >> 8           ; (engine log X-038: the PV never crosses the page, asserted below)
+        ld      h,RESBLK >> 8           ; (the PV never crosses the page, asserted below)
         ex      de,hl
         push    de
         ldi
@@ -768,7 +768,7 @@ PVWALK: ld      hl,RBEST
         pop     bc
         dec     b
         jr      .b1
-        ASSERT  ((RESBLK + 14 + 3 * 8) >> 8) == (RESBLK >> 8)   ; (engine log X-038) PVWALK's 8 PV moves in RESBLK's page
+        ASSERT  ((RESBLK + 14 + 3 * 8) >> 8) == (RESBLK >> 8)   ; PVWALK's 8 PV moves in RESBLK's page
 
 ;------------------------------------------------------------------------------
 ; NBCHK - ABORT when NODES >= NBUDG (HL, not 0); NODEC calls it at its clock
@@ -796,7 +796,7 @@ NBCHK:  ld      a,(NODES+2)
 ;         bishops on one colour).
 ;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
 ;
-; Threefold (2026.2, engine log X-053): the positions are told
+; Threefold (2026.2): the positions are told
 ; apart by their 32-bit Zobrist keys in ZGK, the ones the search's REPS uses
 ; (KEYREC stores ZK for every game ply). In 2026.1 this test compared the
 ; 16-bit keys of CalcSim Chess Poly-88 (POSKEY: rotate, XOR the piece, XOR the
