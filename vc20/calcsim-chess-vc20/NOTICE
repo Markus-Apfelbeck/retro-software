@@ -8,7 +8,7 @@ CalcSim Chess VC 20 2026.1: notice on its parts and their terms
    given the project his consent to use MicroChess and its derivations. The
    engine is CHESS64's, the engine of CalcSim Chess C64 (c64/calcsim-chess-c64
    in this repository), which descends from MicroChess through
-   CHESS8080-2026 (poly88/chess51/chess8080-2026).
+   CHESS8080-2026 (poly88/calcsim-chess-poly88/chess8080-2026).
 
 2. The opening table
 

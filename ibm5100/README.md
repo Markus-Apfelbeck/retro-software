@@ -11,10 +11,10 @@ a real 5100) and a **Build it** section (the tools, the command, each output's S
 
 | Program | Language | Needs | On the cartridge | Run it | Build it |
 |---|---|---|---|---|---|
-| CHESS 5100: legal chess, alpha-beta, three levels | BASIC | 32 KiB | file 1 | [chess-basic](chess-basic/README.md#run-it) | [chess-basic](chess-basic/README.md#build-it) |
-| CHESS 5100 TEST: the same engine plus position set-up and perft | BASIC | 64 KiB | file 2 | [chess-basic](chess-basic/README.md#run-it) | [chess-basic](chess-basic/README.md#build-it) |
-| CHESS 5100 PALM: the engine in PALM machine code, started through IBM's DCP1 | PALM | 16 KiB | file 3 | [chess-palm](chess-palm/README.md#run-it) | [chess-palm](chess-palm/README.md#build-it) |
-| CHESS 5100 APL: a small chess as array programming, the slowest version | APL | 32 KiB | file 4 | [chess-apl](chess-apl/README.md#run-it) | [chess-apl](chess-apl/README.md#build-it) |
+| CHESS 5100: legal chess, alpha-beta, three levels | BASIC | 32 KiB | file 1 | [basic](calcsim-chess-ibm5100/basic/README.md#run-it) | [basic](calcsim-chess-ibm5100/basic/README.md#build-it) |
+| CHESS 5100 TEST: the same engine plus position set-up and perft | BASIC | 64 KiB | file 2 | [basic](calcsim-chess-ibm5100/basic/README.md#run-it) | [basic](calcsim-chess-ibm5100/basic/README.md#build-it) |
+| CHESS 5100 PALM: the engine in PALM machine code, started through IBM's DCP1 | PALM | 16 KiB | file 3 | [palm](calcsim-chess-ibm5100/palm/README.md#run-it) | [palm](calcsim-chess-ibm5100/palm/README.md#build-it) |
+| CHESS 5100 APL: a small chess as array programming, the slowest version | APL | 32 KiB | file 4 | [apl](calcsim-chess-ibm5100/apl/README.md#run-it) | [apl](calcsim-chess-ibm5100/apl/README.md#build-it) |
 
 ## The cartridge
 
@@ -24,10 +24,10 @@ end-of-marked-tape header. `images/SHA256SUMS` holds the SHA-256 of the image an
 
 | File | Type | ID | Size | What it is | Start |
 |---|---|---|---|---|---|
-| 1 | 3, BASIC source | `CHESS 5100` | 14 KB | the play build of `chess-basic` (677 lines), as `SAVE 1,SOURCE` writes it | BASIC: `LOAD 1`, `RUN` |
+| 1 | 3, BASIC source | `CHESS 5100` | 14 KB | the play build of `calcsim-chess-ibm5100/basic` (677 lines), as `SAVE 1,SOURCE` writes it | BASIC: `LOAD 1`, `RUN` |
 | 2 | 3, BASIC source | `CHESS 5100 TEST` | 15 KB | the test build (731 lines: set-up and perft added) | BASIC, 64 KiB: `LOAD 2`, `RUN` |
-| 3 | X'48', storage dump | (none) | 9 KB | `chess-palm`'s image X'1000'-X'31FF', as DCP1's C CMD 9 writes it | DCP1: C CMD 8 (1000, 0003, 0000), `BR 1000` |
-| 4 | 7, APL workspace | `CHESSAPL` | 20 KB | `chess-apl`'s workspace, as `)SAVE 4 CHESSAPL` wrote it (it starts itself through `⎕LX`) | APL: `)LOAD 4 CHESSAPL` |
+| 3 | X'48', storage dump | (none) | 9 KB | `calcsim-chess-ibm5100/palm`'s image X'1000'-X'31FF', as DCP1's C CMD 9 writes it | DCP1: C CMD 8 (1000, 0003, 0000), `BR 1000` |
+| 4 | 7, APL workspace | `CHESSAPL` | 20 KB | `calcsim-chess-ibm5100/apl`'s workspace, as `)SAVE 4 CHESSAPL` wrote it (it starts itself through `⎕LX`) | APL: `)LOAD 4 CHESSAPL` |
 
 | Image | SHA-256 |
 |---|---|
@@ -36,7 +36,7 @@ end-of-marked-tape header. `images/SHA256SUMS` holds the SHA-256 of the image an
 
 `sh build.sh` rebuilds every program and the cartridge from this repository and checks them byte for byte: files 1
 to 3 are generated from the sources; file 4, an APL workspace that only APL can write, is copied record for record
-from the records the 5100 wrote (`chess-apl/build/CHESSAPL.rec`, checked record by record). The cartridge the 5100
+from the records the 5100 wrote (`calcsim-chess-ibm5100/apl/build/CHESSAPL.rec`, checked record by record). The cartridge the 5100
 emulator wrote and the one built here have the same 121 records, with the same CRCs.
 
 ## Documents
@@ -49,7 +49,7 @@ emulator wrote and the one built here have the same 121 records, with the same C
 ## The match against the Poly-88
 
 CHESS 5100 PALM (16 KiB, depth 4) played ten games against CHESS8080-2026 on a 16K Poly-88 (mode N, 45 seconds a
-move; `../poly88/chess51/`), both machines emulated, each move typed from one machine into the other: two games from
+move; `../poly88/calcsim-chess-poly88/`), both machines emulated, each move typed from one machine into the other: two games from
 the start position and four openings with both colours (Ruy Lopez, Sicilian open, Queen's Gambit Declined, King's
 Indian). The Poly-88 won 6-4: three wins, one loss, six draws, every draw by threefold repetition and every decisive
 game by checkmate. Two further games with CHESS 5100 PALM at depth 5, from the start position, were both drawn by

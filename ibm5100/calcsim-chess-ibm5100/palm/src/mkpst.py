@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The piece-square tables of the PALM chess as assembler data: page X'2A00' + type x X'100', the entry of square s
 (10x12 board, a1 = 21) at 2s, material + position from White's view; Black reads square 119 - s. The same formulas
-as the BASIC program (chess-basic/DESIGN.md)."""
+as the BASIC program (../basic/DESIGN.md)."""
 import sys
 def val(t, s):
     f = s % 10 - 1; r = s // 10 - 2

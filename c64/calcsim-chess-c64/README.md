@@ -52,7 +52,7 @@ hashes. The bot and match forms of the program (below) are built by `build.sh` a
 
 The engine is MicroChess's descendant in the fourth generation. Peter Jennings's MicroChess (KIM-1, 1976) was carried
 to the 8080 in the 1970s; the project restored that line on the PolyMorphic Poly-88 as CHESS8080 and completed it in
-2026 as CHESS8080-2026 (`../../poly88/chess51/`): full FIDE rules, alpha-beta, iterative deepening, quiescence,
+2026 as CHESS8080-2026 (`../../poly88/calcsim-chess-poly88/`): full FIDE rules, alpha-beta, iterative deepening, quiescence,
 killers, futility pruning. CHESS64 began on 9 December 2026 as a native 6510 rewrite of CHESS8080-2026, not a
 translation, and its first engine had to search the 8080's trees exactly: the same move, score and node count on
 36 test positions. From there it grew a modern search one feature at a time, each kept only when it won a

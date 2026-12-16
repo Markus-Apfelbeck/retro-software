@@ -1,8 +1,11 @@
-# CHESS 5100 PALM
+# CalcSim Chess IBM 5100 2026.1, PALM edition
 
-The same chess engine as `../chess-basic`, written in the IBM 5100's own machine code, PALM. It is loaded and started
+Formerly: CHESS 5100 PALM. The program's own screen and its file on the cartridge keep that name.
+The release and its three editions: `../README.md`.
+
+The same chess engine as `../basic`, written in the IBM 5100's own machine code, PALM. It is loaded and started
 on a stock 5100 with 16 KiB through IBM's service program DCP1, which the executable ROS of every 5100 carries
-(`../docs/PALM-FEASIBILITY.md`). It searches about two thousand times faster than the BASIC program: depth 4 from the
+(`../../docs/PALM-FEASIBILITY.md`). It searches about two thousand times faster than the BASIC program: depth 4 from the
 start position in 34 seconds on the 5100's clock.
 
 ![CHESS 5100 PALM after 1.d4 Nc6](chess5100p-game.png)
@@ -12,7 +15,7 @@ start position in 34 seconds on the 5100's clock.
 **In the exhibit** (the IBM 5100 in the project's museum): open the Library entry *CHESS 5100* and choose the
 ready-to-run start *CHESS 5100 PALM* (`ibm5100.bundle.chess5100-palm`). It puts the cartridge in the tape unit,
 restarts the 5100, keys IBM's DCP1 steps below and is ready when `YOUR MOVE=` shows. To do it by hand in the exhibit,
-insert `../images/CHESS5100.tape` into the built-in tape unit and follow the steps for a real 5100. On a PC keyboard,
+insert `../../images/CHESS5100.tape` into the built-in tape unit and follow the steps for a real 5100. On a PC keyboard,
 Ctrl is CMD, Pause or F12 is HOLD, Enter is EXECUTE, and the number pad gives the numeric keys (Ctrl with the number
 pad's `-`, `*` and `8` for CMD with the numeric `-`, `x` and `8`).
 
@@ -51,14 +54,14 @@ PALM assembler with IBM's mnemonics, Rust; `tools/palmasm/PINNED.md` names its p
     sh ibm5100/build.sh
 
 builds every program of the cartridge and the cartridge itself and checks each byte for byte (this program alone:
-`sh ibm5100/chess-palm/build.sh`; it needs `cargo`, offline). What it does here:
+`sh ibm5100/calcsim-chess-ibm5100/palm/build.sh`; it needs `cargo`, offline). What it does here:
 
 | Output | From | SHA-256 | Check |
 |---|---|---|---|
 | `build/CHESS.ASM`, the expanded source | `src/CHESS.PASM` and the tables of `src/mkpst.py` by `tools/palmpp` | `8833572042f444cab7efe3a44e8fbd3a362a2353c6be8d31aa2007bd14956a61` | rebuilt and compared byte for byte |
 | `build/CHESS.LST`, the listing | `build/CHESS.ASM` by `tools/palmasm` | `b6a134e2b0c259480baf5c0f25bfcb1f6c006922a677232ddd9d61742be62cfe` | rebuilt and compared byte for byte |
 | `build/CHESS5100P.IMG`, X'1000'-X'31FF' (8,704 bytes) | the assembled program, padded with zeros | `32af25cfb7bfd8a9dc5ef00ad9158ac12ffdebb92d49326d97cd98bc0924a06c` | rebuilt and compared byte for byte |
-| `../images/CHESS5100.tape`, file 3 | the image by `tools/mktape5100`, a DCP1 storage dump (type X'48') as C CMD 9 writes it | see `../README.md` | rebuilt and compared byte for byte by `../build.sh` |
+| `../../images/CHESS5100.tape`, file 3 | the image by `tools/mktape5100`, a DCP1 storage dump (type X'48') as C CMD 9 writes it | see `../../README.md` | rebuilt and compared byte for byte by `../../build.sh` |
 
 ## Verification
 
@@ -70,8 +73,8 @@ builds every program of the cartridge and the cartridge itself and checks each b
 - **On the emulator with IBM's ROS**, 16 KiB:
   - DCP1 C CMD 8 loads file 3 of the cartridge;
   - `BR MEM@ 1000` shows the board;
-  - `D2D4` and `C2C4` are answered with Nc6 and Nf6 (`../docs/evidence/`).
+  - `D2D4` and `C2C4` are answered with Nc6 and Nf6 (`../../docs/evidence/`).
 
 ## Licence
 
-MIT (`../chess-basic/LICENSE`). `DESIGN.md` CC BY 4.0, the test logs CC0.
+MIT (`../basic/LICENSE`). `DESIGN.md` CC BY 4.0, the test logs CC0.

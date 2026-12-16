@@ -12,7 +12,7 @@ as a list of 32 piece squares, a move generator walking each piece's directions,
 what each side could capture and lose. Its line reached the Intel 8080; the project found an incomplete 8080 copy,
 CHESS51, on collector tapes of a PolyMorphic Poly-88, restored it after the 1976 algorithm as CHESS8080, and completed
 it in 2026 as CHESS8080-2026: full FIDE rules, alpha-beta with iterative deepening, quiescence, check extension,
-futility pruning, killer moves, Michniewski's piece-square tables, a small opening book (`poly88/chess51/` in this
+futility pruning, killer moves, Michniewski's piece-square tables, a small opening book (`poly88/calcsim-chess-poly88/` in this
 repository). The same algorithm went on to the Datapoint 2200 and the Micral N. On those machines the memory ran out
 before the strength did; the C64 was the first target with room.
 

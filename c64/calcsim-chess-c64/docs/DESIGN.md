@@ -10,7 +10,7 @@ be, `LESSONS.md` what was learned on the way, `BUILD-NOTE.md` how it is built.
   CIAs, one 1541. No memory expansion, no cartridge, no fast loader. The KERNAL loads the program and, after a game,
   its two overlays.
 - **Native code, not a translation.** The engine started from CHESS8080-2026's algorithm (the Poly-88 edition of
-  MicroChess's line, `../../../poly88/chess51/`), rewritten for the 6510. A mechanical 8080-to-6502 translation was
+  MicroChess's line, `../../../poly88/calcsim-chess-poly88/`), rewritten for the 6510. A mechanical 8080-to-6502 translation was
   drafted and dropped on the first day: every 8080 instruction becomes a zero-page sequence three to five times
   slower, and the hard parts (the undo records, the generator's dispatch) needed hand work anyway.
 - **Identity first, then strength.** The first 6510 engine (B0) had to search CHESS8080-2026's trees exactly: the

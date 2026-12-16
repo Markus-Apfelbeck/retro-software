@@ -1,8 +1,11 @@
-# CHESS 5100
+# CalcSim Chess IBM 5100 2026.1, BASIC edition
+
+Formerly: CHESS 5100 (the play build) and CHESS 5100 TEST (the test build). The program's own screen and its file on
+the cartridge keep that name. The release and its three editions: `../README.md`.
 
 Chess for the IBM 5100 in IBM 5100 BASIC, written in December 2026. It plays legal chess (castling, en passant,
 promotion to any piece), searches with alpha-beta at three levels, and runs on a stock 5100 with 32 KiB. No chess
-program for the 5100 is known from its time (`../docs/HISTORY.md`); this one is new.
+program for the 5100 is known from its time (`../../docs/HISTORY.md`); this one is new.
 
 ![The 5100 after 1.e4 e5 2.d4 Bb4+](chess5100-game.png)
 
@@ -12,7 +15,7 @@ program for the 5100 is known from its time (`../docs/HISTORY.md`); this one is 
 choose its ready-to-run start *CHESS 5100* (`ibm5100.bundle.chess5100-chess`; the test build:
 *CHESS 5100 TEST*, `ibm5100.bundle.chess5100-test`, on a 64 KiB 5100). The start puts the cartridge in the tape
 unit, sets the switch to BASIC, restarts the 5100, types `LOAD 1` (or `LOAD 2`) and `RUN`, and is ready when the
-board shows with the move prompt. To do it by hand in the exhibit, insert `../images/CHESS5100.tape` into the
+board shows with the move prompt. To do it by hand in the exhibit, insert `../../images/CHESS5100.tape` into the
 built-in tape unit and follow the steps for a real 5100 (on a PC keyboard Enter is EXECUTE).
 
 **On a real IBM 5100** with BASIC and at least 32 KiB (64 KiB for the test build):
@@ -60,13 +63,13 @@ Python 3, no packages. From the repository root:
     sh ibm5100/build.sh
 
 builds every program of the cartridge and the cartridge itself and checks each byte for byte (this program alone:
-`sh ibm5100/chess-basic/build.sh`). What it does here:
+`sh ibm5100/calcsim-chess-ibm5100/basic/build.sh`). What it does here:
 
 | Output | From | SHA-256 | Check |
 |---|---|---|---|
 | `build/CHESS.BAS`, the play build (file 1) | `src/CHESS.LBAS` by `tools/lbas` | `f21b6429e50781833d4048026920d991284ecaf9287df545f7817da176d971c0` | rebuilt and compared byte for byte |
 | `build/CHESST.BAS`, the test build (file 2) | `src/CHESS.LBAS` by `tools/lbas --build test` | `762863f26bdd24cf7ff2818a23f0c22d3153c0bbe2ad71b8a2fcc1e5dc5e65a4` | rebuilt and compared byte for byte |
-| `../images/CHESS5100.tape`, files 1 and 2 | both builds by `tools/mktape5100`, as BASIC source files, record for record as the 5100's own `SAVE n,SOURCE` writes them | see `../README.md` | rebuilt and compared byte for byte by `../build.sh`, and against `../images/SHA256SUMS` |
+| `../../images/CHESS5100.tape`, files 1 and 2 | both builds by `tools/mktape5100`, as BASIC source files, record for record as the 5100's own `SAVE n,SOURCE` writes them | see `../../README.md` | rebuilt and compared byte for byte by `../../build.sh`, and against `../../images/SHA256SUMS` |
 
 To type the program in instead: `LOAD 0`, then the lines of `build/CHESS.BAS`. The `DIM` lines must come first, so
 type them in line-number order. Typing takes about 47 minutes.
@@ -82,4 +85,4 @@ type them in line-number order. Typing takes about 47 minutes.
 
 ## Licence
 
-The program is MIT (`LICENSE`). `DESIGN.md` and the documents in `../docs/` are CC BY 4.0. The test logs are CC0.
+The program is MIT (`LICENSE`). `DESIGN.md` and the documents in `../../docs/` are CC BY 4.0. The test logs are CC0.

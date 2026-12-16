@@ -30,7 +30,7 @@ castling outside its opening book and without en passant or promotion.
 **1977-1979, the 8080.** MicroChess was carried to the Intel 8080; on the PolyMorphic Poly-88 that line was
 restored by the project as CHESS8080, and completed in 2026 as CHESS8080-2026: the same algorithm with full FIDE
 rules, alpha-beta search, iterative deepening, quiescence, killer moves, futility pruning, an opening book and a
-time control (`../../poly88/chess51/`).
+time control (`../../poly88/calcsim-chess-poly88/`).
 
 **2026, the C64.** CHESS64-2026 rewrote that engine in native 6510 code for a stock Commodore 64 and grew a modern
 search one feature at a time. Every feature had to win a self-play test (a sequential probability ratio test over

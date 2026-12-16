@@ -43,7 +43,7 @@ byte. After adding a direction byte (a negative direction is 256 - d), `LTH Rx,R
 
 ## Moves, evaluation, search
 
-The engine follows the BASIC program's design (`../chess-basic/DESIGN.md`); PALM's speed lets it search deeper.
+The engine follows the BASIC program's design (`../basic/DESIGN.md`); PALM's speed lets it search deeper.
 
 - **Generation** is pseudo-legal and covers castling (rights, empty squares, king and crossed square not attacked),
   en passant and promotion to any piece. The order score of a capture is 128 + 16 x victim - attacker.

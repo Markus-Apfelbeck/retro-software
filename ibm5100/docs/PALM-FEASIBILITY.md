@@ -104,9 +104,9 @@ dump) are on pp. 4-34 and 4-35.
 
 ## Result
 
-The proposal below was carried out on 8 Dec 2026. `../chess-palm` is the chess engine in PALM, built with the
+The proposal below was carried out on 8 Dec 2026. `../calcsim-chess-ibm5100/palm` is the chess engine in PALM, built with the
 project's assembler. It is file 3 of the cartridge, a DCP1 storage dump, and runs on a 16 KiB 5100 after C CMD 8 and
-Branch. Its keyboard path is described in `../chess-palm/DESIGN.md`. In DCP1's branch state a key halts level 0, so
+Branch. Its keyboard path is described in `../calcsim-chess-ibm5100/palm/DESIGN.md`. In DCP1's branch state a key halts level 0, so
 the program first puts the ROS keyboard routine into BASIC's state and then reads the key codes the routine leaves at
 X'00A1'.
 
