@@ -79,3 +79,6 @@ Same nodes, 17 Dec 2026: check information, the quiet legality test and the lega
 generated lists in assembly, 68000 instructions for both sets (`ASM68K_CHECKINFO`,
 `ASM68K_LEGALNIC`, `ASM68K_LEGALFILT`); the 68000 quiescence calls the legality test by register.
 The filter is one C function for both generators (`legal_filter_c`), as it was the same code twice.
+
+Same nodes, 17 Dec 2026: the 68000 quiescence orders its captures with 68000 forms (pointers,
+byte cells, word operations).
