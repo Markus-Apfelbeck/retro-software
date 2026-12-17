@@ -914,11 +914,11 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
          * quiescence stands pat in front of a mate or a forking check one move away, and
          * the main search's last ply then reports a quiet position. Checks are the one kind of
          * quiet move whose answers are few and forced (the child searches every evasion), so
-         * the tree stays small; restricted to the first ply, as in the classic designs that
-         * included checks in the quiescence (Slate and Atkin's CHESS 4.5, cited at the top;
-         * D. F. Beal, "A Generalised Quiescence Search Algorithm", Artificial Intelligence
-         * 43/1 (1990), 85-98, treats such forcing quiet moves in general). A check that loses
-         * the checking piece (SEE < 0) is not tried.
+         * the tree stays small; and only at the first ply, where the main search's horizon
+         * lies. D. F. Beal, "A Generalised Quiescence Search Algorithm", Artificial
+         * Intelligence 43/1 (1990), 85-98, treats the quiescence as a search over a class of
+         * forcing moves rather than over captures alone; checks are the class added here. A
+         * check that loses the checking piece (SEE < 0) is not tried.
          */
         if (OPT.qs_checks && ply == qs_root && best < beta && !stop) {
             CheckInfo ci;
