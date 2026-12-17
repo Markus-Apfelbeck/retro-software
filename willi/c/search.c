@@ -213,7 +213,7 @@ static void pick_stable(u32 *moves, int *scores, int n, int i)
  * next_move in pick_stable, most of it in the quiet stages of nodes that try every move). The
  * order, and so the search, is the same; -DPICK_CHECK compares it with the picks on a copy.
  */
-static void sort_stable(u32 *moves, int *scores, int n)
+static void sort_stable_c(u32 *moves, int *scores, int n)
 {
     static u32 tm[MAX_MOVES];
     static int ts[MAX_MOVES];
@@ -258,6 +258,35 @@ static void sort_stable(u32 *moves, int *scores, int n)
         }
 #endif
 }
+
+/*
+ * sort_stable(): the C above or, with ASM68K_SORT, m68k/sortstable.s (17 Dec 2026; 68000
+ * instructions in both sets). A stable sort's order is unique; with ASM68K_CHECK both sort a copy
+ * of the same lists, and the moves and scores must agree.
+ */
+#ifdef ASM68K_SORT
+void sort_stable_68k(u32 *moves, int *scores, int n);
+#ifdef ASM68K_CHECK
+static void sort_stable(u32 *moves, int *scores, int n)
+{
+    u32 cm[MAX_MOVES];
+    int cs[MAX_MOVES], i;
+    for (i = 0; i < n; i++)
+        cm[i] = moves[i], cs[i] = scores[i];
+    sort_stable_c(cm, cs, n);
+    sort_stable_68k(moves, scores, n);
+    for (i = 0; i < n; i++)
+        if (cm[i] != moves[i] || cs[i] != scores[i]) {
+            fprintf(stderr, "sort_stable: 68k and C differ at %d of %d\n", i, n);
+            abort();
+        }
+}
+#else
+#define sort_stable sort_stable_68k
+#endif
+#else
+#define sort_stable sort_stable_c
+#endif
 
 /* Quiet moves picked one by one before the rest is sorted at once: a cut-off usually comes
  * among the first. */

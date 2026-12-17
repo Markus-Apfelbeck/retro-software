@@ -87,3 +87,6 @@ Same nodes, 17 Dec 2026: the full generator for the 68000 and 68010 is written f
 instead of translated from the 68020-040 routine.
 
 Same nodes, 17 Dec 2026: gives-check has a register entry on the 68000, which the quiescence calls.
+
+Same nodes, 17 Dec 2026: the move picker's stable sort in assembly, 68000 instructions for both
+sets (`ASM68K_SORT`).
