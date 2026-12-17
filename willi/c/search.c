@@ -32,8 +32,11 @@
  *   4. Under threat, every other quiet move is reduced one ply less than the table says:
  *      a counter-attack or an in-between move is the kind of resource that study's losses
  *      missed, and it is quiet.
- *   5. No late-move pruning (move-count pruning) at all in this first version: it discards
- *      quiet moves by their index alone, which is exactly the blind-spot class above.
+ *   5. Willi I had no late-move (move-count) pruning at all: it discards quiet moves by their
+ *      index alone, which is the blind-spot class above. Willi II prunes by move count, but
+ *      only within three plies of the horizon, never at a PV node, never under a threat and
+ *      never an answer or any move of rule 3 (search(), "Late-move pruning", gives the
+ *      reasoning why this does not reopen the study's blind spot).
  *
  * Every technique can be switched off on its own (SearchOptions), for the correctness gate
  * (no selectivity: the root value must equal plain alpha-beta's) and for diagnosing a
@@ -74,7 +77,7 @@
 #include "perft.h"
 #include "lmr.h"
 
-SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0 };
+SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1 };
 #define OPT search_options
 
 /* ---- state of one search ---- */
@@ -818,6 +821,32 @@ static int safe_check(Board *b)
     return discovered;
 }
 
+/* Late-move pruning's reach and move counts (search()): at d plies from the horizon, the
+ * first lmp_count[d] moves of a node are searched (3, 5 and 8 for d = 1, 2, 3), the later
+ * quiet ones may be pruned. The counts are a first setting, about two thirds of the
+ * 3 + d * d often described; at depth 8 on the bench positions they search 12 % fewer nodes
+ * than Willi I, against 3 % for 3 + d * d (17 Dec 2026). */
+#define LMP_DEPTH 3
+static const unsigned char lmp_count[LMP_DEPTH + 1] = { 0, 3, 5, 8 };
+
+/* A pawn push to the mover's 6th or 7th rank (rule 3 of the threat policy), asked before the move. */
+static int advanced_pawn_push(const Board *b, u32 m)
+{
+    int to = M_TO(m), rel = b->side == WHITE ? RANK_OF(to) : 7 - RANK_OF(to);
+    return KIND(SQUARES(b)[M_FROM(m)]) == PAWN && rel >= 5;
+}
+
+/* FTHR's question for a move not yet made: does the moved piece attack a more valuable or an
+ * undefended enemy piece from its new square? Made and unmade for threatens() (see.c). */
+static int threatens_after(Board *b, u32 m)
+{
+    int t;
+    make_move(b, m);
+    t = threatens(b, M_TO(m));
+    unmake_move(b);
+    return t;
+}
+
 /* ---- the main search ---- */
 
 static int search(int alpha, int beta, int depth, int ply, int verify, int do_null, int check)
@@ -948,11 +977,38 @@ research:
             int may_prune = OPT.futility && !is_pv && legal > 0 && depth <= 2
                 && alpha > -MATE_BOUND && eval + (depth == 1 ? 150 : 350) <= alpha;
             int may_reduce = OPT.lmr && depth >= 3 && legal >= 3;
-            if (may_prune || may_reduce) {
+            /*
+             * Late-move pruning (move-count pruning). Near the horizon, once the table move,
+             * the good captures, the killers, the countermove and the first quiet moves by
+             * history have been searched, the quiet moves left rarely change the value: in a
+             * well-ordered tree a cut node cuts with one of its first moves, and an all node
+             * is an all node whatever its late quiet moves are. The idea is the forward
+             * pruning of the earliest selective programs (R. D. Greenblatt, D. E. Eastlake
+             * and S. D. Crocker, "The Greenblatt Chess Program", AFIPS Fall Joint Computer
+             * Conference 31 (1967), 801-810, searched a fixed number of plausible moves
+             * per ply), here only near the horizon and only after the moves that the
+             * ordering ranks first (lmp_count[]): with history ordering, a late quiet move
+             * is late because it failed elsewhere.
+             *
+             * Why this does not reopen LEO's blind spot (rule 5 of the threat policy): that
+             * study's saving moves were lost at every iteration because a rule hid them at
+             * every depth. This rule acts only within LMP_DEPTH plies of the horizon, so a
+             * move at a given distance from the root leaves its reach as the iterations
+             * deepen, and the next iteration searches it. Inside the reach it never touches a
+             * PV node, a node under a static threat or a null-move threat, a move that
+             * answers a threat, a check, a promotion, a capture or a pawn push to the 6th or
+             * 7th rank, and it waits until one move has been searched without a mate score.
+             */
+            int may_lmp = OPT.lmp && !is_pv && depth <= LMP_DEPTH && n > lmp_count[depth]
+                && legal > 0 && best > -MATE_BOUND;
+            if (may_prune || may_reduce || may_lmp) {
                 NEED_THREATS();
                 if (OPT.threat_policy && answers_threat(&th, m))
                     special = 1;
                 if (may_prune && !special && th.n == 0)
+                    continue;
+                if (may_lmp && !special && th.n == 0 && !th.nullthreat && !advanced_pawn_push(B, m)
+                    && !(OPT.threat_moves && threatens_after(B, m)))
                     continue;
             }
         }

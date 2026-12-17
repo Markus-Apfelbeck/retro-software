@@ -18,6 +18,7 @@ typedef struct {
     int iid;
     int threat_moves;           /* FTHR: no LMR for a quiet move that threatens a winning capture (off) */
     int safe_checks;            /* FCXS: extend a check only if the checker cannot be won (off) */
+    int lmp;                    /* Willi II: late-move (move-count) pruning near the leaves */
 } SearchOptions;
 
 typedef struct {
