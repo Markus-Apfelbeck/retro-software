@@ -268,6 +268,23 @@ KJPROBE:
 ;------------------------------------------------------------------------------
 VDPINIT:
         call    VDPMODE
+        ; (2026.3 r3) An MSX2+ or turbo R has the V9958, whose R#25-R#27 the V9938 lacks: R#25 the YJK and YAE
+        ; colour modes, the left-border mask, the two-page horizontal scroll and WAIT (CMD, VDS, YAE, YJK, WTE, MSK,
+        ; SP2), R#26 and R#27 the horizontal scroll [Yamaha, V9958 MSX-VIDEO Technical Data Book (1988), the
+        ; register table]. A loader or a program before this one can leave them set (a YJK picture, a scroll), and
+        ; SCREEN 7 would then show wrong colours or shifted; all three to 0. ROMVER 2 or 3 (SYSINIT) tells the
+        ; V9958: the MSX2+ standard requires it, and a V9938 is not written past R#23.
+        ld      a,(MSXV)
+        cp      2
+        jr      c,.v38
+        ld      c,25
+.r58:   xor     a
+        call    VREG
+        inc     c
+        ld      a,c
+        cp      28
+        jr      nz,.r58
+.v38:
         ld      a,(PAL50)               ; R#9: 212 lines, 50 Hz bit from the BIOS
         add     a,a
         or      80h

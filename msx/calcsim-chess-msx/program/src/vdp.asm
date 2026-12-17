@@ -239,6 +239,16 @@ SPRHIDE:
         ret
 
 ; SPRPUT: the pointer at (MSX, MSY)
+; No two VRAM writes closer than 15 T-states (90 VDP clocks; one T-state of
+; the 3.58 MHz Z80 is six of the VDP's 21.48 MHz): a CPU access waits for one
+; of the VDP's access slots, and with sprites on in a bitmap mode the wait can
+; reach 86 VDP clocks; the VDP keeps one waiting request, and a newer one
+; replaces it [the V9938's VRAM access slots as measured with a logic analyser
+; on a Philips NMS 8250, openmsx.org, "VDP VRAM timing"]. Until 2026.3 r3 two
+; writes here followed each other at 12 T (OUT (n),A with the MSX's M1 wait:
+; 72 VDP clocks), so on a real chip the pointer's attribute byte could be
+; lost. A NOP now parts them (17 T), as in SPRINIT; the byte it costs came
+; from a second LD A,B (A held B already).
 ;   Clobbers: AF, BC, HL.
 SPRPUT: ld      hl,0FA00h
         call    VWADDR
@@ -248,13 +258,13 @@ SPRPUT: ld      hl,0FA00h
         ld      c,l                     ; C = x / 2
         ld      a,(MSY)
         dec     a                       ; a sprite shows one line below its Y
-        ld      b,a
-        ld      a,b                     ; sprite 0: white arrow, pattern 0
+        ld      b,a                     ; sprite 0: white arrow, pattern 0
         out     (VDPD),a
         ld      a,c
         out     (VDPD),a
         xor     a
         out     (VDPD),a
+        nop
         out     (VDPD),a
         ld      a,b                     ; sprite 1: outline, pattern 4
         out     (VDPD),a

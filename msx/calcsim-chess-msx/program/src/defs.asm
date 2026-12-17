@@ -56,6 +56,7 @@ FSHIM   EQU 0D880h      ; Disk BASIC's entry DOSENT, at the bottom of the UI's s
 BDOS    EQU 0F37Dh      ; Disk BASIC's system call entry (C = function)
         ENDIF
 HREAD   EQU 0FF07h      ; H.READ: BASIC's "Ok"; the cartridge starts from its first call (cart.asm)
+HSTKE   EQU 0FEDAh      ; H.STKE: a loader pushes its address as the return of a cartridge's INIT (cart.asm CLOADR)
 HIMEM   EQU 0FC4Ah
 JIFFY   EQU 0FC9Eh      ; the BIOS's frame counter (before TAKEOVR)
 EXPTBL  EQU 0FCC1h      ; per primary slot: 80h if expanded
