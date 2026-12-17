@@ -110,23 +110,27 @@ typedef struct {
 typedef struct {
     int squares[SQ_MARGIN + 128 + SQ_MARGIN];  /* piece on each 0x88 square, SQUARES(b)[s] */
     int side;                   /* side to move */
-    int castle;                 /* CASTLE_* rights */
-    int ep;                     /* en-passant target square or NO_SQ */
-    int fifty;                  /* half-moves since the last capture or pawn move */
     int fullmove;
     int king[2];                /* king squares, kept current by make/unmake */
     int plist[2][16];           /* squares of each side's pieces */
     int pcount[2];
     int pidx[128];              /* slot of the piece on a square in its plist */
+    /*
+     * The state an undo record keeps, together and in the record's order (castle .. rook_files,
+     * twelve words; 17 Dec 2026): the 68000's make and unmake copy it with one MOVEM each way.
+     */
+    int castle;                 /* CASTLE_* rights */
+    int ep;                     /* en-passant target square or NO_SQ */
+    int fifty;                  /* half-moves since the last capture or pawn move */
     u32 key_lo, key_hi;         /* 64-bit Zobrist key as two 32-bit halves */
     /* Kept current by the piece primitives for the evaluation (eval.c), so that it does not
      * walk the board for what changes a little each move: */
     int psq_mg, psq_eg;         /* material + piece-square values, White minus Black */
     int phase;                  /* game phase: the sum of phase_weight_of[] over the pieces */
-    int count[16];              /* pieces on the board by piece code */
     u32 pkey_lo, pkey_hi;       /* Zobrist key of the pawns alone (the pawn table's key) */
     u32 rook_files[2];          /* rooks per file, a 4-bit count per file (file f at bits 4f..4f+3),
                                  * for the rook-file terms without a piece-list scan */
+    int count[16];              /* pieces on the board by piece code */
     int ply;                    /* number of moves made since set_fen */
     Undo hist[MAX_HIST];
 } Board;

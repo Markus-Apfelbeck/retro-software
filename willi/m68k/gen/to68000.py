@@ -135,6 +135,11 @@ class Insn:
         if op == "moveml":
             if p[1][0] == "mem" and p[1][2] == "-":
                 uses |= set(mask_regs(self.ops[0], True)) | {"a7"}
+            elif p[1][0] == "mem":             # a block store: registers to memory
+                uses |= set(mask_regs(self.ops[0], False)) | regs_in(p[1])
+            elif p[0][0] == "mem" and p[0][2] != "+":   # a block load from memory
+                defs |= set(mask_regs(self.ops[1], False))
+                uses |= regs_in(p[0])
             else:
                 defs |= set(mask_regs(self.ops[1], False))
                 uses.add("a7")
@@ -270,8 +275,12 @@ def translate_insn(ins, live_out, insns, succ, i, spare=None):
     if op.startswith("tst") and ins.p and ins.p[0][0] == "reg" and ins.p[0][1].startswith("a"):
         raise Refused("tst of an address register is 68020+")
     if op == "moveml":
-        if ins.p[1][0] == "mem":
+        if ins.p[1][0] == "mem" and ins.p[1][2] == "-":
             return ["\tmoveml #<%s>,-(a7)" % dcc_list(mask_regs(ins.ops[0], True))]
+        if ins.p[1][0] == "mem":                 # a block store (17 Dec 2026)
+            return ["\tmoveml #<%s>,%s" % (dcc_list(mask_regs(ins.ops[0], False)), fmt(ins.p[1]))]
+        if ins.p[0][2] != "+":                   # a block load
+            return ["\tmoveml %s,#<%s>" % (fmt(ins.p[0]), dcc_list(mask_regs(ins.ops[1], False)))]
         return ["\tmoveml (a7)+,#<%s>" % dcc_list(mask_regs(ins.ops[1], False))]
     if op in ("jra",) and ins.ops and not ins.ops[0].startswith("L"):
         return ["\tjmp %s" % ins.ops[0]]

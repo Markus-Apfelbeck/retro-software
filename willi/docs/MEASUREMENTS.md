@@ -105,6 +105,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | promotions made and unmade in assembly (C makes 4,716 -> 724 a bench; only en passant and castling stay in C) | 24,515 | +0.1 % |
 | each routine saves only the registers it uses (unmake 8 instead of 11, pawn_fill 10) | 24,467 | +0.2 % |
 | make and unmake written for the 68000 (scaled square indexes, base registers within the 8-bit index range, the piece-square address by `ROR.W #5`, the key's changes combined in a register): make 2,571 -> about 2,200 clocks a call, unmake 1,436 -> 1,290 | 24,002 | +1.9 % |
+| the board's undo state (castle .. rook_files, twelve words) laid out together in the record's order, copied by one MOVEM each way in the 68000's make and unmake (212 clocks against 336, each way) | 23,791 | +0.9 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
@@ -118,7 +119,8 @@ through a spare address register with three additions, and the piece-square reco
 took a shift by eleven (30 clocks). Written for the 68000, the pair costs about 3,490 clocks
 instead of 4,007 (measured per call, bench d4). What is left is mostly the board state's copy
 into and out of the undo record, twelve long words each way at 28 clocks a word, which the next
-step takes on by laying those fields out together for one MOVEM.
+step took on by laying those fields out together for one MOVEM (the Board structure's
+order changed; the search did not).
 
 ## Identity
 

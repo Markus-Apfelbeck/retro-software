@@ -29,10 +29,12 @@ import re
 M68K = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # willi/m68k
 
 # Board layout (c/board.h), bytes; checked by asm68k_layout_ok().
-LAYOUT = {"B_SQ": 192, "B_SIDE": 896, "B_CASTLE": 900, "B_EP": 904, "B_FIFTY": 908,
-          "B_FULLMOVE": 912, "B_KING": 916, "B_PLIST": 924, "B_PCOUNT": 1052, "B_PIDX": 1060,
-          "B_KEY": 1572, "B_PSQ": 1580, "B_PHASE": 1588, "B_COUNT": 1592, "B_PKEY": 1656,
-          "B_ROOKF": 1664, "B_PLY": 1672, "B_HIST": 1676, "UNDO_SIZE": 60}
+# Since 17 Dec 2026 the undo record's state (castle .. rook_files, twelve words) lies together,
+# in the record's order, from B_CASTLE on: one MOVEM copies it on the 68000.
+LAYOUT = {"B_SQ": 192, "B_SIDE": 896, "B_FULLMOVE": 900, "B_KING": 904, "B_PLIST": 912,
+          "B_PCOUNT": 1040, "B_PIDX": 1048, "B_CASTLE": 1560, "B_EP": 1564, "B_FIFTY": 1568,
+          "B_KEY": 1572, "B_PSQ": 1580, "B_PHASE": 1588, "B_PKEY": 1592, "B_ROOKF": 1600,
+          "B_COUNT": 1608, "B_PLY": 1672, "B_HIST": 1676, "UNDO_SIZE": 60}
 # EvalWeights (eval.h), bytes; PawnEntry (eval.c) as NeXT cc lays it out (ints 2-aligned:
 # 38 bytes; a host compiler makes it 40). Both checked by eval_asm_layout_ok() in eval.c.
 W_OFF = {"doubled_mg": 28, "doubled_eg": 32, "isolated_mg": 36, "isolated_eg": 40,
@@ -904,6 +906,9 @@ def unmakemove():
     return "\n".join(L) + "\n"
 
 
+STATE = "#0x7af7"   # MOVEM: d0-d2, d4-d7, a1, a3-a6, twelve registers (not a0, a2, d3)
+
+
 def makemove000():
     """void make_move_68k(Board *b, u32 m) for the 68000 and 68010, written for them (17 Dec
     2026) rather than translated from the 68020-040 routine: board.c make_move_c() for every move
@@ -963,6 +968,16 @@ def makemove000():
     a("\tmoveml %s,sp@-" % SAVE)
     a("\tmovel sp@(%d),a0" % (4 + 4 * NSAVE))
     a("\tmovel sp@(%d),d3" % (8 + 4 * NSAVE))
+    a("\tmovel a0@(%d),d0" % Lo["B_PLY"])       # u = &hist[ply]
+    a("\tmuluw #%d,d0" % Lo["UNDO_SIZE"])
+    a("\tlea a0@(%d),a2" % Lo["B_HIST"])
+    a("\taddl d0,a2")
+    a("\tmovel d3,a2@")
+    a("\tclrl a2@(4)")
+    # the board's state, twelve words from castle to rook_files, into the record by one MOVEM
+    # each way (12 + 8n and 8 + 8n clocks: 212 for twelve words, against 336 one by one)
+    a("\tmoveml a0@(%d),%s" % (Lo["B_CASTLE"], STATE))
+    a("\tmoveml %s,a2@(12)" % STATE)
     a("\tlea a0@(%d),a1" % Lo["B_SQ"])
     a("\tlea a0@(%d),a6" % Lo["B_PIDX"])
     a("\tlea a0@(%d),a0" % R)
@@ -975,17 +990,6 @@ def makemove000():
     a("\tlsrl #5,d2")
     a("\tandl #0x1fc,d2")                       # to*4
     a("\tmovel a0@(%d),d4" % (Lo["B_SIDE"] - R))
-    a("\tmovel a0@(%d),d0" % (Lo["B_PLY"] - R))   # u = &hist[ply]
-    a("\tmuluw #%d,d0" % Lo["UNDO_SIZE"])
-    a("\tlea a0@(%d),a2" % (Lo["B_HIST"] - R))
-    a("\taddl d0,a2")
-    a("\tmovel d3,a2@")
-    a("\tclrl a2@(4)")
-    for src, dst in ((Lo["B_CASTLE"], 12), (Lo["B_EP"], 16), (Lo["B_FIFTY"], 20), (Lo["B_KEY"], 24),
-                     (Lo["B_KEY"] + 4, 28), (Lo["B_PSQ"], 32), (Lo["B_PSQ"] + 4, 36), (Lo["B_PHASE"], 40),
-                     (Lo["B_PKEY"], 44), (Lo["B_PKEY"] + 4, 48), (Lo["B_ROOKF"], 52),
-                     (Lo["B_ROOKF"] + 4, 56)):
-        a("\tmovel a0@(%d),a2@(%d)" % (src - R, dst))
     # the en passant square of the position before: out of the key
     a("\tmovel a0@(%d),d0" % (Lo["B_EP"] - R))
     a("\tcmpl #127,d0")
@@ -1355,11 +1359,9 @@ def unmakemove000():
     a("\tmovel a2@(8),a6@(0,d2:l)")             # pidx[to] = slot
     a("\tmovel d5,a1@(0,d2:l)")
     a("Lum_state:")
-    for dst, src in ((Lo["B_PSQ"], 32), (Lo["B_PSQ"] + 4, 36), (Lo["B_PHASE"], 40),
-                     (Lo["B_PKEY"], 44), (Lo["B_PKEY"] + 4, 48), (Lo["B_ROOKF"], 52),
-                     (Lo["B_ROOKF"] + 4, 56), (Lo["B_CASTLE"], 12), (Lo["B_EP"], 16),
-                     (Lo["B_FIFTY"], 20), (Lo["B_KEY"], 24), (Lo["B_KEY"] + 4, 28)):
-        a("\tmovel a2@(%d),a0@(%d)" % (src, dst - R))
+    # the board's state back from the record, twelve words by one MOVEM each way
+    a("\tmoveml a2@(12),%s" % STATE)
+    a("\tmoveml %s,a0@(%d)" % (STATE, Lo["B_CASTLE"] - R))
     a("\tmoveml sp@+,%s" % RESTORE)
     a("\trts")
     return "\n".join(L) + "\n"
@@ -2366,6 +2368,8 @@ def diag_test(a, reg, label):
 
 
 CALLEE_SAVED = ["d2", "d3", "d4", "d5", "d6", "d7", "a2", "a3", "a4", "a5", "a6"]
+# MOVEM's mask to and from memory other than by predecrement: bit k is d0..d7, a0..a7.
+CALLEE_SAVED_ALL = ["d%d" % k for k in range(8)] + ["a%d" % k for k in range(8)]
 
 
 def regs_used(text):
@@ -2374,6 +2378,9 @@ def regs_used(text):
     for line in text.splitlines():
         code = line.split("|")[0]
         if "moveml" in code:
+            if "sp@" not in code:               # a block copy: its registers are the routine's
+                mask = re.search(r"#(0x[0-9a-f]+)", code).group(1)
+                used.update(r for k, r in enumerate(CALLEE_SAVED_ALL) if int(mask, 16) >> k & 1)
             continue
         used.update(re.findall(r"\b([ad][2-7])\b", code))
     return used - {"a7"}

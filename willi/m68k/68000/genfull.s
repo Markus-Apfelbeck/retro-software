@@ -13,8 +13,8 @@ _gen_full_68k:
 	movl 52(a7),a1
 	lea 192(a4),a0
 	movl 896(a4),d0
-	movl 904(a4),d3
-	lea 1052(a4),a2
+	movl 1564(a4),d3
+	lea 1040(a4),a2
 	movl d0,d7
 	asll #2,d7
 	movl 0(a2,d7),d7
@@ -22,7 +22,7 @@ _gen_full_68k:
 	asll #6,d1
 	movl d1,a2
 	addl a4,a2
-	lea 924(a2),a2
+	lea 912(a2),a2
 	movl d0,d6
 	eorw #1,d6
 	asll #3,d6

@@ -29,19 +29,19 @@ _make_move_68k:
 	lea a0@(1676,d0:l),a2
 	movel d3,a2@
 	clrl a2@(4)
-	movel a0@(900),a2@(12)
-	movel a0@(904),a2@(16)
-	movel a0@(908),a2@(20)
+	movel a0@(1560),a2@(12)
+	movel a0@(1564),a2@(16)
+	movel a0@(1568),a2@(20)
 	movel a0@(1572),a2@(24)
 	movel a0@(1576),a2@(28)
 	movel a0@(1580),a2@(32)
 	movel a0@(1584),a2@(36)
 	movel a0@(1588),a2@(40)
-	movel a0@(1656),a2@(44)
-	movel a0@(1660),a2@(48)
-	movel a0@(1664),a2@(52)
-	movel a0@(1668),a2@(56)
-	movel a0@(904),d0
+	movel a0@(1592),a2@(44)
+	movel a0@(1596),a2@(48)
+	movel a0@(1600),a2@(52)
+	movel a0@(1604),a2@(56)
+	movel a0@(1564),d0
 	cmpl #127,d0
 	jeq Lmm_noep
 	moveq #7,d6
@@ -53,14 +53,14 @@ _make_move_68k:
 	movel a4@(0,d0:l:4),d6
 	eorl d6,a0@(1576)
 	moveq #127,d6
-	movel d6,a0@(904)
+	movel d6,a0@(1564)
 Lmm_noep:
-	addql #1,a0@(908)
+	addql #1,a0@(1568)
 	btst #17,d3
 	jeq Lmm_nocap
 	movel a1@(0,d2:l:4),d5
 	movel d5,a2@(4)
-	movel a0@(1060,d2:l:4),d7
+	movel a0@(1048,d2:l:4),d7
 	movel d7,a2@(8)
 	movel d5,d0
 	moveq #11,d6
@@ -80,15 +80,15 @@ Lmm_noep:
 	lea _phase_weight_of,a5
 	movel a5@(0,d5:l:4),d6
 	subl d6,a0@(1588)
-	subql #1,a0@(1592,d5:l:4)
+	subql #1,a0@(1608,d5:l:4)
 	moveq #7,d6
 	andl d5,d6
 	cmpl #1,d6
 	jne Lmm_cr
 	movel a4@,d6
-	eorl d6,a0@(1656)
+	eorl d6,a0@(1592)
 	movel a4@(4),d6
-	eorl d6,a0@(1660)
+	eorl d6,a0@(1596)
 	jra Lmm_cl
 Lmm_cr:
 	cmpl #4,d6
@@ -100,20 +100,20 @@ Lmm_cr:
 	asll d0,d6
 	movel d5,d0
 	lsrl #3,d0
-	subl d6,a0@(1664,d0:l:4)
+	subl d6,a0@(1600,d0:l:4)
 Lmm_cl:
 	movel d5,d0
 	lsrl #3,d0
-	subql #1,a0@(1052,d0:l:4)
-	movel a0@(1052,d0:l:4),d6
+	subql #1,a0@(1040,d0:l:4)
+	movel a0@(1040,d0:l:4),d6
 	asll #4,d0
 	addl d0,d6
-	movel a0@(924,d6:l:4),d6
+	movel a0@(912,d6:l:4),d6
 	addl d7,d0
-	movel d6,a0@(924,d0:l:4)
-	movel d7,a0@(1060,d6:l:4)
+	movel d6,a0@(912,d0:l:4)
+	movel d7,a0@(1048,d6:l:4)
 	clrl a1@(0,d2:l:4)
-	clrl a0@(908)
+	clrl a0@(1568)
 Lmm_nocap:
 	movel a1@(0,d1:l:4),d5
 	movel d5,d0
@@ -149,14 +149,14 @@ Lmm_nocap:
 	cmpl #1,d7
 	jne Lmm_mr
 	movel a4@(0),d6
-	eorl d6,a0@(1656)
+	eorl d6,a0@(1592)
 	movel a5@(0),d6
-	eorl d6,a0@(1656)
+	eorl d6,a0@(1592)
 	movel a4@(4),d6
-	eorl d6,a0@(1660)
+	eorl d6,a0@(1596)
 	movel a5@(4),d6
-	eorl d6,a0@(1660)
-	clrl a0@(908)
+	eorl d6,a0@(1596)
+	clrl a0@(1568)
 	movel d3,d0
 	andl #114688,d0
 	jeq Lmm_nopromo
@@ -177,13 +177,13 @@ Lmm_nocap:
 	movel a4@(0),d6
 	eorl d6,a0@(1572)
 	movel a5@(0),d6
-	eorl d6,a0@(1656)
+	eorl d6,a0@(1592)
 	movel a5@(4),d6
 	eorl d6,a0@(1576)
 	movel a4@(4),d6
 	eorl d6,a0@(1576)
 	movel a5@(4),d6
-	eorl d6,a0@(1660)
+	eorl d6,a0@(1596)
 	movel a4@(8),d6
 	subl a5@(8),d6
 	addl d6,a0@(1580)
@@ -194,8 +194,8 @@ Lmm_nocap:
 	movel a4@(0,d7:l:4),d6
 	subl a4@(0,d5:l:4),d6
 	addl d6,a0@(1588)
-	subql #1,a0@(1592,d5:l:4)
-	addql #1,a0@(1592,d7:l:4)
+	subql #1,a0@(1608,d5:l:4)
+	addql #1,a0@(1608,d7:l:4)
 	moveq #7,d0
 	andl d7,d0
 	cmpl #4,d0
@@ -207,7 +207,7 @@ Lmm_nocap:
 	asll d0,d6
 	movel d5,d0
 	lsrl #3,d0
-	addl d6,a0@(1664,d0:l:4)
+	addl d6,a0@(1600,d0:l:4)
 Lmm_pq:
 	movel d7,d5
 	jra Lmm_list
@@ -217,7 +217,7 @@ Lmm_nopromo:
 	movel d1,d0
 	addl d2,d0
 	asrl #1,d0
-	movel d0,a0@(904)
+	movel d0,a0@(1564)
 	moveq #7,d6
 	andl d6,d0
 	lea _z_ep_lo,a4
@@ -243,23 +243,23 @@ Lmm_mr:
 	subl d7,d6
 	movel d5,d0
 	lsrl #3,d0
-	addl d6,a0@(1664,d0:l:4)
+	addl d6,a0@(1600,d0:l:4)
 	jra Lmm_list
 Lmm_mk:
 	cmpl #6,d7
 	jne Lmm_list
-	movel d2,a0@(916,d4:l:4)
+	movel d2,a0@(904,d4:l:4)
 Lmm_list:
-	movel a0@(1060,d1:l:4),d7
+	movel a0@(1048,d1:l:4),d7
 	movel d5,a1@(0,d2:l:4)
 	clrl a1@(0,d1:l:4)
-	movel d7,a0@(1060,d2:l:4)
+	movel d7,a0@(1048,d2:l:4)
 	movel d5,d0
 	lsrl #3,d0
 	asll #4,d0
 	addl d7,d0
-	movel d2,a0@(924,d0:l:4)
-	movel a0@(900),d6
+	movel d2,a0@(912,d0:l:4)
+	movel a0@(1560),d6
 	jeq Lmm_side
 	lea _castle_mask,a4
 	movel d6,d0
@@ -277,7 +277,7 @@ Lmm_list:
 	eorl d7,a0@(1576)
 	movel a4@(0,d0:l:4),d7
 	eorl d7,a0@(1576)
-	movel d0,a0@(900)
+	movel d0,a0@(1560)
 Lmm_side:
 	moveq #1,d0
 	eorl d0,a0@(896)
@@ -287,7 +287,7 @@ Lmm_side:
 	eorl d0,a0@(1576)
 	tstl d4
 	jeq Lmm_white
-	addql #1,a0@(912)
+	addql #1,a0@(900)
 Lmm_white:
 	addql #1,a0@(1672)
 	moveml sp@+,#0x3cfc
@@ -326,69 +326,69 @@ _unmake_move_68k:
 	eorl d0,a0@(896)
 	movel a0@(896),d4
 	jeq Lum_white
-	subql #1,a0@(912)
+	subql #1,a0@(900)
 Lum_white:
 	movel d3,d0
 	andl #114688,d0
 	jeq Lum_move
 	movel a1@(0,d2:l:4),d5
-	subql #1,a0@(1592,d5:l:4)
+	subql #1,a0@(1608,d5:l:4)
 	movel d4,d5
 	asll #3,d5
 	addql #1,d5
-	addql #1,a0@(1592,d5:l:4)
+	addql #1,a0@(1608,d5:l:4)
 	movel d5,a1@(0,d2:l:4)
 Lum_move:
 	movel a1@(0,d2:l:4),d5
-	movel a0@(1060,d2:l:4),d7
+	movel a0@(1048,d2:l:4),d7
 	movel d5,a1@(0,d1:l:4)
 	clrl a1@(0,d2:l:4)
-	movel d7,a0@(1060,d1:l:4)
+	movel d7,a0@(1048,d1:l:4)
 	movel d5,d0
 	lsrl #3,d0
 	asll #4,d0
 	addl d7,d0
-	movel d1,a0@(924,d0:l:4)
+	movel d1,a0@(912,d0:l:4)
 	moveq #7,d0
 	andl d5,d0
 	cmpl #6,d0
 	jne Lum_cap
-	movel d1,a0@(916,d4:l:4)
+	movel d1,a0@(904,d4:l:4)
 Lum_cap:
 	movel a2@(4),d5
 	jeq Lum_state
 	movel a2@(8),d7
 	movel d5,d0
 	lsrl #3,d0
-	movel a0@(1052,d0:l:4),d6
-	addql #1,a0@(1052,d0:l:4)
-	addql #1,a0@(1592,d5:l:4)
+	movel a0@(1040,d0:l:4),d6
+	addql #1,a0@(1040,d0:l:4)
+	addql #1,a0@(1608,d5:l:4)
 	asll #4,d0
 	cmpl d7,d6
 	jeq Lum_same
 	movel d0,d1
 	addl d7,d1
-	movel a0@(924,d1:l:4),d3
+	movel a0@(912,d1:l:4),d3
 	addl d0,d6
-	movel d3,a0@(924,d6:l:4)
+	movel d3,a0@(912,d6:l:4)
 	subl d0,d6
-	movel d6,a0@(1060,d3:l:4)
+	movel d6,a0@(1048,d3:l:4)
 Lum_same:
 	addl d7,d0
-	movel d2,a0@(924,d0:l:4)
-	movel d7,a0@(1060,d2:l:4)
+	movel d2,a0@(912,d0:l:4)
+	movel d7,a0@(1048,d2:l:4)
 	movel d5,a1@(0,d2:l:4)
 Lum_state:
 	movel a2@(32),a0@(1580)
 	movel a2@(36),a0@(1584)
 	movel a2@(40),a0@(1588)
-	movel a2@(44),a0@(1656)
-	movel a2@(48),a0@(1660)
-	movel a2@(52),a0@(1664)
-	movel a2@(56),a0@(1668)
-	movel a2@(12),a0@(900)
-	movel a2@(16),a0@(904)
-	movel a2@(20),a0@(908)
+	movel a2@(44),a0@(1592)
+	movel a2@(48),a0@(1596)
+	movel a2@(52),a0@(1600)
+	movel a2@(56),a0@(1604)
+	movel a2@(12),a0@(1560)
+	movel a2@(16),a0@(1564)
+	movel a2@(20),a0@(1568)
 	movel a2@(24),a0@(1572)
 	movel a2@(28),a0@(1576)
 	moveml sp@+,#0x4fc

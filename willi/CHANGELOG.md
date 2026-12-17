@@ -49,3 +49,7 @@ castling still by the C); the generator saves in each routine only the registers
 
 Same nodes, 17 Dec 2026: make and unmake for the 68000 and 68010 are written for those processors
 instead of translated from the 68020-040 routines.
+
+Same nodes, 17 Dec 2026: the board's fields that an undo record keeps (castle, en passant, fifty,
+the keys, the sums, the pawn key, the rook files) lie together in the record's order; the 68000's
+make and unmake copy them with one MOVEM each way.

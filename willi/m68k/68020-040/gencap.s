@@ -17,11 +17,11 @@ _gen_captures_68k:
 	movel a1,a5
 	lea a4@(192),a0
 	movel a4@(896),d0
-	movel a4@(904),d3
-	movel a4@(1052,d0:l:4),d7
+	movel a4@(1564),d3
+	movel a4@(1040,d0:l:4),d7
 	movel d0,d1
 	asll #6,d1
-	lea a4@(924,d1:l),a2
+	lea a4@(912,d1:l),a2
 	movel d0,d6
 	eorw #1,d6
 	asll #3,d6

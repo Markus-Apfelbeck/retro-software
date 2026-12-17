@@ -33,8 +33,8 @@ _pawn_fill_68k:
 	moveb d0,a1@(20)
 	lea a5@(192),a0
 	lea _W,a3
-	movel a5@(1052),d7
-	lea a5@(924),a2
+	movel a5@(1040),d7
+	lea a5@(912),a2
 	subql #1,d7
 	jmi Lpf_a0_done
 Lpf_a0:
@@ -60,8 +60,8 @@ Lpf_a0_rear:
 Lpf_a0_next:
 	dbra d7,Lpf_a0
 Lpf_a0_done:
-	movel a5@(1056),d7
-	lea a5@(988),a2
+	movel a5@(1044),d7
+	lea a5@(976),a2
 	subql #1,d7
 	jmi Lpf_a1_done
 Lpf_a1:
@@ -90,8 +90,8 @@ Lpf_a1_next:
 Lpf_a1_done:
 	moveq #0,d4
 	moveq #0,d5
-	movel a5@(1052),d7
-	lea a5@(924),a2
+	movel a5@(1040),d7
+	lea a5@(912),a2
 	subql #1,d7
 	jmi Lpf_b0_done
 Lpf_b0:
@@ -162,8 +162,8 @@ Lpf_b0_done:
 	addl d5,a1@(12)
 	moveq #0,d4
 	moveq #0,d5
-	movel a5@(1056),d7
-	lea a5@(988),a2
+	movel a5@(1044),d7
+	lea a5@(976),a2
 	subql #1,d7
 	jmi Lpf_b1_done
 Lpf_b1:
@@ -230,8 +230,8 @@ Lpf_b1_next:
 Lpf_b1_done:
 	subl d4,a1@(8)
 	subl d5,a1@(12)
-	movel a5@(1656),a1@(0)
-	movel a5@(1660),a1@(4)
+	movel a5@(1592),a1@(0)
+	movel a5@(1596),a1@(4)
 	moveb #1,a1@(18)
 	lea sp@(40),sp
 	moveml sp@+,#0x3cfc

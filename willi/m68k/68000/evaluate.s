@@ -15,12 +15,12 @@ _evaluate_68k:
 	jne _evaluate_c
 	tstl _eval_pawn_endings
 	jne _evaluate_c
-	tstl 1596(a0)
+	tstl 1612(a0)
 	jeq _evaluate_c
-	tstl 1628(a0)
+	tstl 1644(a0)
 	jeq _evaluate_c
 	moveml #<a2,a3,a4,d2,d3,d4,d5,d6,d7>,-(a7)
-	movl 1656(a0),d0
+	movl 1592(a0),d0
 	andl #16383,d0
 	movl d0,d1
 	asll #5,d0
@@ -32,10 +32,10 @@ _evaluate_68k:
 	addl d0,a2
 	tstb 18(a2)
 	jeq Lev_fill
-	movl 1656(a0),d0
+	movl 1592(a0),d0
 	cmpl (a2),d0
 	jne Lev_fill
-	movl 1660(a0),d0
+	movl 1596(a0),d0
 	cmpl 4(a2),d0
 	jeq Lev_hit
 Lev_fill:
@@ -53,7 +53,7 @@ Lev_hit:
 	addl 12(a2),d7
 	clrl d4
 	clrl d5
-	movl 1664(a0),d3
+	movl 1600(a0),d3
 	jeq Lev0_bp
 	clrl d0
 	movb 16(a2),d0
@@ -114,12 +114,12 @@ Lev0_bp:
 	tstl _eval_bishop_pair
 	jeq Lev0_sh
 	moveq #2,d0
-	cmpl 1604(a0),d0
+	cmpl 1620(a0),d0
 	jgt Lev0_sh
 	addl 108(a3),d4
 	addl 112(a3),d5
 Lev0_sh:
-	movl 916(a0),d0
+	movl 904(a0),d0
 	movl d0,d1
 	asrl #4,d1
 	cmpl #0,d1
@@ -174,7 +174,7 @@ Lev0_end:
 	addl d5,d7
 	clrl d4
 	clrl d5
-	movl 1668(a0),d3
+	movl 1604(a0),d3
 	jeq Lev1_bp
 	clrl d0
 	movb 17(a2),d0
@@ -235,12 +235,12 @@ Lev1_bp:
 	tstl _eval_bishop_pair
 	jeq Lev1_sh
 	moveq #2,d0
-	cmpl 1636(a0),d0
+	cmpl 1652(a0),d0
 	jgt Lev1_sh
 	addl 108(a3),d4
 	addl 112(a3),d5
 Lev1_sh:
-	movl 920(a0),d0
+	movl 908(a0),d0
 	movl d0,d1
 	asrl #4,d1
 	cmpl #7,d1
