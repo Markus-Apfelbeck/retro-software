@@ -10,12 +10,14 @@
 #       -DBINARC, CHESS.BIN    -> program/build/bin/
 # (5) the media:
 #       build/calcsim-chess-msx-2026.3-r3.dsk     the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
-#       build/calcsim-chess-msx-2026.3-r3.rom     the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
+#       build/calcsim-chess-msx-2026.3-r4.rom     the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
 #       build/calcsim-chess-msx-2026.3-r3/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
 #                                                 its own name because the program re-opens itself as CHESS.BIN to
 #                                                 read its data; a release folder keeps the versions apart (12 Dec
 #                                                 2026, renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download
 #                                                 can be copied to a disk as it is).
+#     Revision 4 (17 Dec 2026, calcsim #4361) is the cartridge's alone: after a loader's start it reads its files
+#     into VRAM before it takes the memory, so it also runs from SofaROM's "Memory mapper" device.
 #     Revision 3 (17 Dec 2026, calcsim #4359) is a revision of all three: the cartridge also starts from a loader
 #     (SofaROM), and the program writes VRAM with real-chip spacing and clears the V9958's R#25-R#27. Revision 2
 #     (15 Dec 2026) was the cartridge's alone (it starts on a BIOS without BASIC); the 2026.3 disk and CHESS.BIN
@@ -30,8 +32,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
 : "${SOURCE_DATE_EPOCH:=1797465600}"            # 17 December 2026, 00:00 UTC: the date of 2026.3 revision 3
 export SOURCE_DATE_EPOCH                        # (2026.3: 1797120000, 13 December; 2026.1 and 2026.2: 1797033600)
-rel=calcsim-chess-msx-2026.3-r3                 # revision 3 of 2026.3 (17 Dec 2026), all three media
-cart=$rel
+rel=calcsim-chess-msx-2026.3-r3                 # revision 3 of 2026.3 (17 Dec 2026): the disk and CHESS.BIN
+cart=calcsim-chess-msx-2026.3-r4                # the cartridge's revision 4 (17 Dec 2026): a loader's start
+                                                # stages its files in VRAM (calcsim #4361); disk and CHESS.BIN as r3
 mkdir -p engine/build program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log

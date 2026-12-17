@@ -14,7 +14,9 @@ node than 2026.1 on both processors. (The 2026.1 disk named the same engine line
 **MSX1 is not supported.** The program needs an MSX2's video chip (the V9938's 512 x 212 mode) and its memory
 mapper; on an MSX1 the cartridge does nothing and BASIC starts as without it.
 
-**Revision 3 (17 Dec 2026)** is a revision of all three media. The cartridge now also starts when a loader starts
+**The cartridge's revision 4 (17 Dec 2026)** also runs from SofaROM's "Memory mapper" device: after a loader's
+start it reads its files into VRAM before it takes the memory (see the changelog). **Revision 3 (17 Dec 2026)** is a
+revision of all three media. The cartridge now also starts when a loader starts
 it, such as SofaROM on a Carnivore2, and not only when the BIOS does. The program spaces two VRAM writes as real
 video chips need, and on an MSX2+ or turbo R it clears the V9958's scroll and colour-mode registers. **Revision 2
 (15 Dec 2026)** made the cartridge start on an MSX2 without MSX-BASIC, such as one running the free C-BIOS, which has
@@ -113,15 +115,15 @@ plays without them. MSX1 is not supported.
   image), put it in drive A and switch on. Disk BASIC runs `AUTOEXEC.BAS`, which starts the program. The boot
   sector is deliberately not bootable, so that a turbo R starts its MSX-DOS 2 kernel rather than its DOS 1
   compatibility mode.
-- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.3-r3.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
+- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.3-r4.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
   (ASCII8)**. Choose that mapper by hand on a flash cartridge or in an emulator; a guess may pick another one.
   - **Starting it:** put it in a cartridge slot and switch on. The program starts at BASIC's first "Ok", so it needs
     no disk drive. On a BIOS without BASIC (C-BIOS) it starts during the BIOS's slot scan. A disk that starts
     something of its own (MSX-DOS, an `AUTOEXEC.BAS`) keeps its turn.
-  - **From a loader:** SofaROM 3.2 starts it on a Carnivore2 with the device "Carnivore 2 - RAM", the one SofaROM
-    picks when a Carnivore2 is present (`/D14`), or "Carnivore 2 - Flash" (`/D10`). SofaROM's RAM devices
-    ("turboR mapper" `/D1`, "Memory mapper" `/D0`) do not run it: they keep the cartridge in the memory mapper the
-    program itself uses.
+  - **From a loader:** SofaROM 3.2 starts it with every device measured: "Carnivore 2 - RAM" (`/D14`, the one
+    SofaROM picks when a Carnivore2 is present), "turboR mapper" (`/D1`) and "Memory mapper" (`/D0`), on the
+    FS-A1ST, FS-A1GT and FS-A1WSX in openMSX. After a loader's start the cartridge reads all its files at once and
+    then takes over the memory, so the loader cannot be returned to, and saving answers "No disk drive".
   - **Disk use:** with a drive, saving games and the PGN export work as on the disk; without one they answer
     "No disk drive".
 - **The one-file edition** (`../images/calcsim-chess-msx-2026.3-r3/CHESS.BIN`, 73 KB): copy it to any disk (or
@@ -193,17 +195,17 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
 4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.3-r3.dsk` (its file times
    fixed by `SOURCE_DATE_EPOCH`, the revision's date: 1797465600, 17 December 2026, 00:00 UTC, the script's
-   default), the cartridge `calcsim-chess-msx-2026.3-r3.rom` (`program/tools/mkrom.py`) and
+   default), the cartridge `calcsim-chess-msx-2026.3-r4.rom` (`program/tools/mkrom.py`) and
    `calcsim-chess-msx-2026.3-r3/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
    bank layout and CHESS.BIN's member offsets are fixed by the assembly as symbols; the two tools place the files
    from them and refuse any length the program would not read;
 5. checks each image against `../images/SHA256SUMS`.
 
-The build has no dates or paths in it, so it is byte-reproducible: it gives the released images of revision 3, sha256
+The build has no dates or paths in it, so it is byte-reproducible: it gives the released images (the disk and CHESS.BIN of revision 3, the cartridge of revision 4), sha256
 `e011909979c3d6fec7bd54a0b4bbb071b8148707a24cdd2dd735611ea39e950c` (disk),
-`f8866cfa3d506f299774e2b7f4f28f7bb24b9aa86dbf212f9d1ac2676a9f5cc9` (cartridge) and
+`ba74541127ac33c1fdc1a9704ba3cd43b7182d8637a450cdb6a50f4ba0ab9c28` (cartridge, revision 4) and
 `7aebebd3af812e4dd701362f204bb6daee02f84943ed202a3f59eca7f549c095` (CHESS.BIN). The images of 2026.1, 2026.2 and
-2026.3, 2026.3's first cartridge (`calcsim-chess-msx-2026.3.rom`, which needs MSX-BASIC) and its revision 2
+2026.3, the cartridge's revision 3 (`calcsim-chess-msx-2026.3-r3.rom`), 2026.3's first cartridge (`calcsim-chess-msx-2026.3.rom`, which needs MSX-BASIC) and its revision 2
 (`calcsim-chess-msx-2026.3-r2.rom`, which a loader cannot start) stay in `../images/` beside them. Their source is
 this folder's history at those releases (2026.3 and r2: build with `SOURCE_DATE_EPOCH=1797120000`; 2026.2 with
 `1797033600`).

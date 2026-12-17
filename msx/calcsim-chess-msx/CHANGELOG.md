@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026.3 cartridge revision 4, 17 Dec 2026: the cartridge also runs from SofaROM's "Memory mapper" device
+
+Only the cartridge changes (`calcsim-chess-msx-2026.3-r4.rom`). The disk and CHESS.BIN are revision 3's byte for
+byte, and so are the engine Xaver 1 and its data; the title still reads "2026.3".
+
+- **Fixed: SofaROM's "Memory mapper" device (calcsim#4361).** This device is also SofaROM's choice for
+  "turboR mapper" on a 256 KB turbo R. Revision 3 started there but stopped at the title or before it.
+  - Measured in openMSX 20.0 used as a black box (SofaROM 3.2 under Nextor 2.1).
+  - SofaROM keeps the cartridge in the machine's own memory mapper and reads its banks from the disk while the
+    program runs. Its bank cache is in segments 4 and up, and MSX-DOS 2 has no free segment left: the mapper
+    routines answer "0 free" with every SofaROM device.
+  - The program needs that memory for its engine. The engine's copy to 0100h took the TPA's page 0, and the next
+    bank SofaROM read from the disk never arrived.
+  - After a loader's start the cartridge therefore reads everything it needs while the loader still works: the
+    engine, the bitbase and the book, 41 KB, go into VRAM page 1 (`program/src/fshim.asm` gives the map). This
+    happens at the engine's open, before anything is written to RAM.
+  - Only then does it take the memory: the program moves into the TPA's page-2 segment, the engine gets the TPA's
+    page 0 and page 1, and its table probes segments 4 and up, as on a machine without MSX-DOS 2. From then on the
+    three data files are read from VRAM, and DATLOAD checks their length and sum as for a disk.
+- **After a loader's start, saving answers "No disk drive".** The loader's memory is gone by then, and with it
+  possibly the disk system's segments, so the disk is not called. A start by the BIOS (a flash cartridge without a
+  loader, a real cartridge) saves as before.
+- **Measured in openMSX:** the game comes up and plays 1.e4 c5 2.Ne2 Nc6 from the book. The bitbase tables lie
+  byte for byte in the engine's segments, and the engine reports both loaded. This holds with SofaROM `/D0` (also
+  `/O0` and `/O2`) on the 256 KB FS-A1ST, `/D0` and `/D1` on the FS-A1GT, `/D14` (Carnivore2) on the FS-A1ST and
+  the FS-A1WSX (MSX2+), and `/D0` on the FS-A1WSX.
+- **The BIOS's start is unchanged** (the project's core, NMS 8245, FS-A1WSX, FS-A1ST on R800 and Z80).
+  - TAKEOVR and the title's wait come on the same frames as with revision 3; the program's palette comes one frame
+    later on three of the five rows.
+  - A disk whose AUTOEXEC.BAS never ends keeps its turn.
+  - GAME.SAV is written to disk.
+  - C-BIOS, a second 1 MB mapper, a Nextor IDE and an expanded slot start as before.
+  - The V9958's R#25-R#27 are cleared.
+
 ## 2026.3 revision 3, 17 Dec 2026: the cartridge starts from a loader; VRAM writes spaced for real chips
 
 All three media are revision 3 (`calcsim-chess-msx-2026.3-r3.dsk`, `calcsim-chess-msx-2026.3-r3.rom`,

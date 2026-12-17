@@ -233,7 +233,8 @@ CBASIC: ld      hl,4666h
 ;------------------------------------------------------------------------------
 CREADY: ld      a,0FFh                  ; the BIOS's or BASIC's start (LDRFLG, defs.asm)
         jr      CREADA
-CLDRGO: ld      a,1                     ; a loader's start (2026.3 r4: fshim.asm STAGEP, RAMINP)
+CLDRGO: ld      a,1                     ; a loader's start: LDRFLG 1 (2026.3 r4: the files staged in
+                                        ; VRAM before the memory is taken; fshim.asm, STAGEP, RAMINP)
 CREADA: ld      (LDRFLG),a
         di
         ld      sp,STACKT               ; the program's own stack (this call never returns)
