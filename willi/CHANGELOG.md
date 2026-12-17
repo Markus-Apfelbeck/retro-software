@@ -53,3 +53,7 @@ instead of translated from the 68020-040 routines.
 Same nodes, 17 Dec 2026: the board's fields that an undo record keeps (castle, en passant, fifty,
 the keys, the sums, the pawn key, the rook files) lie together in the record's order; the 68000's
 make and unmake copy them with one MOVEM each way.
+
+Same nodes, 17 Dec 2026: the quiescence search in assembly (`ASM68K_QSEARCH`), 68000 instructions
+for both sets; an equivalence build compares its whole tree (score, nodes, selective depth) with
+the C's from every call of the search.

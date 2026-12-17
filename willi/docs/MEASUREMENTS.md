@@ -106,6 +106,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | each routine saves only the registers it uses (unmake 8 instead of 11, pawn_fill 10) | 24,467 | +0.2 % |
 | make and unmake written for the 68000 (scaled square indexes, base registers within the 8-bit index range, the piece-square address by `ROR.W #5`, the key's changes combined in a register): make 2,571 -> about 2,200 clocks a call, unmake 1,436 -> 1,290 | 24,002 | +1.9 % |
 | the board's undo state (castle .. rook_files, twelve words) laid out together in the record's order, copied by one MOVEM each way in the 68000's make and unmake (212 clocks against 336, each way) | 23,791 | +0.9 % |
+| the quiescence in assembly (`qsearch.s`, 68000 instructions in both sets): its own recursion without a C frame, the captures taken in the C's order by a stable selection instead of a full insertion sort, the routines reached through search.c's `qs_env`; the evasions in check stay in C. The body: 2,365 clocks a node in C (qsearch and qsearch_move), 1,890 now | 23,408 | +1.6 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
