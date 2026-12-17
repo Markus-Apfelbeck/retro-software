@@ -102,6 +102,14 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 |---|---|---|
 | the nine routines of Willi I | 25,027 | |
 | the pawn structure (`pawn_fill`, 17,390 clocks a call in C) in assembly: 9,622 a call | 24,545 | +2.0 % |
+| promotions made and unmade in assembly (C makes 4,716 -> 724 a bench; only en passant and castling stay in C) | 24,515 | +0.1 % |
+| each routine saves only the registers it uses (unmake 8 instead of 11, pawn_fill 10) | 24,467 | +0.2 % |
+
+The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
+clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
+the test for a promotion now runs on every pawn move. Most routines use all eleven
+callee-saved registers, so the smaller saves touch two of them. Both steps are kept: the first
+takes promotions off the C path that the assembly core is to replace, the second is free.
 
 ## Identity
 

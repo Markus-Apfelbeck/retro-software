@@ -43,3 +43,6 @@ Same nodes, 17 Dec 2026: the pawn structure (`pawn_fill`) in assembly, written w
 instructions for both sets, behind its own switch (`ASM68K_PAWNFILL`): the first routine of the
 68000 baseline, 2.0 % more nodes a second on the exact 68000 model. `m68k-run --profile` and
 `tools/m68kprof.py` give an exact profile by function.
+
+Same nodes, 17 Dec 2026: promotions are made and unmade by the assembly routines (en passant and
+castling still by the C); the generator saves in each routine only the registers it uses.

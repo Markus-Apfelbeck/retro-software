@@ -9,9 +9,9 @@
 	.align 1
 	.globl _pawn_fill_68k
 _pawn_fill_68k:
-	moveml #<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>,-(a7)
-	movl 48(a7),a5
-	movl 52(a7),a1
+	moveml #<a2,a3,a4,a5,d2,d3,d4,d5,d6,d7>,-(a7)
+	movl 44(a7),a5
+	movl 48(a7),a1
 	lea -40(a7),a7
 	movl a7,a4
 	moveq #0,d0
@@ -235,5 +235,5 @@ Lpf_b1_done:
 	movl 1660(a5),4(a1)
 	movb #1,18(a1)
 	lea 40(a7),a7
-	moveml (a7)+,#<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>
+	moveml (a7)+,#<a2,a3,a4,a5,d2,d3,d4,d5,d6,d7>
 	rts
