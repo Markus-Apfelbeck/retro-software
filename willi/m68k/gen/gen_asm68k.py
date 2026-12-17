@@ -546,6 +546,69 @@ def slider_tests(a, tag, dirs, kind, value):
         a(lab + ":")
 
 
+def swap_regs(text, pairs):
+    """Rename registers in routine text, all pairs at once (a2<->a4 etc.), comments too."""
+    tmp = {}
+    for k, (x, y) in enumerate(pairs):
+        tmp["@R%dX@" % k], tmp["@R%dY@" % k] = y, x
+        text = re.sub(r"\b%s\b" % x, "@R%dX@" % k, text)
+        text = re.sub(r"\b%s\b" % y, "@R%dY@" % k, text)
+    for k, v in tmp.items():
+        text = text.replace(k, v)
+    return text
+
+
+def seeatt000():
+    """see_attacker_68k for the 68000, under the register convention of docs/ABI.md (17 Dec
+    2026): the C entry _see_attacker_68k loads the convention's registers and calls the
+    register entry _see_attacker_68k_r (a4 board, a3 squares, d0 s, d1 by, a0 rays; the square
+    back in d0), which keeps to d0-d3 and a0-a2 and saves only d4-d7. The body is seeatt()'s
+    68000 form with its registers renamed: rays a1 -> a0, cell of s a2 -> a1, ray cell and the
+    count base a3 -> a2, squares a0 -> a3."""
+    body = seeatt()
+    body = swap_regs(body, [])
+    # rename squares a0->a3, rays a1->a0, cell a2->a1, ray cell a3->a2 at once
+    for k, (x, y) in enumerate((("a0", "a3"), ("a1", "a0"), ("a2", "a1"), ("a3", "a2"))):
+        body = re.sub(r"\b%s\b" % x, "@N%d@" % k, body)
+    for k, y in enumerate(("a3", "a0", "a1", "a2")):
+        body = body.replace("@N%d@" % k, y)
+    lines = body.splitlines()
+    # the old prologue: moveml, four argument loads, the count base, the squares, the cell of s
+    start = next(n for n, l in enumerate(lines) if l.startswith("_see_attacker_68k:"))
+    head = lines[:start]
+    rest = lines[start + 1:]
+    assert rest[0].strip().startswith("moveml") and rest[5].strip().startswith("lea a3@(%d),a2" % LAYOUT["B_COUNT"])
+    assert rest[6].strip() == "lea a3@(%d),a3" % LAYOUT["B_SQ"], rest[6]
+    rest = rest[8:] if rest[7].strip().startswith("lea a3@(0,d1:l:4),a1") else None
+    assert rest is not None
+    out = [l for l in head if not l.startswith("\t.globl")]
+    out[0:0] = []
+    out += ["\t.globl _see_attacker_68k",
+            "\t.globl _see_attacker_68k_r",
+            "| the C entry: the convention's registers from the arguments",
+            "_see_attacker_68k:",
+            "\tmoveml #0x3038,sp@-",                        # d2-d3, a2-a4
+            "\tmovel sp@(24),a4",
+            "\tmovel sp@(28),d0",
+            "\tmovel sp@(32),d1",
+            "\tmovel sp@(36),a0",
+            "\tlea a4@(%d),a3" % LAYOUT["B_SQ"],
+            "\tjbsr _see_attacker_68k_r",
+            "\tmoveml sp@+,#0x1c0c",
+            "\trts",
+            "| the register entry",
+            "_see_attacker_68k_r:",
+            "\tmoveml #0x0f00,sp@-",                        # d4-d7
+            "\tmovel d1,d3",
+            "\tmovel d0,d1",
+            "\tlea a4@(%d),a2" % LAYOUT["B_COUNT"],
+            "\tlea a3@(0,d1:l:4),a1"]
+    text = "\n".join(out + rest) + "\n"
+    text = text.replace("\tmoveml sp@+,#0x0cfc\n", "\tmoveml sp@+,#0xf0\n")
+    assert "#0x0cfc" not in text
+    return text
+
+
 def seeatt():
     """int see_attacker_68k(const Board *b, int s, int by, SeeRays *r): see.c's see_attacker().
 
@@ -2356,6 +2419,17 @@ def seege68k():
             a("%s_%d:" % (tag, i))
 
     def attacker(side_reg):
+        if T68000:
+            # The register convention (docs/ABI.md): s in d0, by in d1, the rays in a0, the
+            # board in a4 and the squares in a3 (after the a2/a4 exchange below); the callee
+            # may change d0-d3 and a0-a2, so to, the side and the rays are kept across it.
+            a("\tmovel d2,d0")
+            a("\tmovel %s,d1" % side_reg)
+            a("\tmovel a4,a0")
+            a("\tmoveml @SAVE3@,sp@-")
+            a("\tjbsr _see_attacker_68k_r")
+            a("\tmoveml sp@+,@REST3@")
+            return
         a("\tpea a4@")
         a("\tmovel %s,sp@-" % side_reg)
         a("\tmovel d2,sp@-")
@@ -2451,7 +2525,13 @@ def seege68k():
     a("\tlea sp@(%d),sp" % FRAME)
     a("\tmoveml sp@+,%s" % RESTORE)
     a("\trts")
-    return "\n".join(L) + "\n"
+    text = "\n".join(L) + "\n"
+    if T68000:
+        # the board in a4 and the rays in a2, as the convention has it; d2, d3 and the rays
+        # (a2 after the exchange) saved around each call of the attacker scan
+        text = swap_regs(text, [("a2", "a4")])
+        text = text.replace("@SAVE3@", "#0x3020").replace("@REST3@", "#0x040c")
+    return text
 
 
 def attacked68k():
@@ -2903,7 +2983,7 @@ def main_68000(m68k):
     # (The translator's rebasing of the board register, see to68000.translate(), served the
     # translated make/unmake until 17 Dec 2026; the 68000's own routines base it themselves.)
     rebase = {}
-    for name, text, spare in (("gencap", minimal_save(gencap000), None), ("seeatt", seeatt(), None),
+    for name, text, spare in (("gencap", minimal_save(gencap000), None), ("seeatt", seeatt000(), None),
                               ("enprise", enprise(), None), ("attacked", attacked68k(), None),
                               ("givescheck", giveschk(), "a3"),
                               ("genfull", minimal_save(genfull), None),
