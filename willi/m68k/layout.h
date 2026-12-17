@@ -1,4 +1,4 @@
-/* Board offsets the 68040 routines assume (tools/gen_asm68k.py; do not edit). */
+/* Board offsets the 68k routines assume (m68k/gen/gen_asm68k.py; do not edit). */
 #define ASM_B_SQ 192
 #define ASM_B_SIDE 896
 #define ASM_B_CASTLE 900

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write engine/lmr.h: the late-move-reduction table of the LEO lineage (CHESS64 ENGINE-SPEC 4.2),
+"""Write c/lmr.h: the late-move-reduction table of LEO, the project's 6502 engine,
 R[d][m] = floor(0.75 + ln(d) * ln(m) / 2.5) for depth d and move number m (1-based), 0 where d or m < 1.
 
 The table is computed here, once, and compiled in as integers: the engine must not call log() at run

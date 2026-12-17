@@ -209,7 +209,7 @@ static void pick_stable(u32 *moves, int *scores, int n, int i)
 /*
  * The rest of a list in pick_stable() order at once: by score, highest first, equal scores in
  * list order. That is a stable sort, and a bottom-up merge sort is one, in n log n steps where
- * picking every move costs n * n / 2 (15 Dec 2026: profile A4 had a third of
+ * picking every move costs n * n / 2 (15 Dec 2026: a profile on the 68040 had a third of
  * next_move in pick_stable, most of it in the quiet stages of nodes that try every move). The
  * order, and so the search, is the same; -DPICK_CHECK compares it with the picks on a copy.
  */
@@ -822,7 +822,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         }
     }
 
-    /* Internal iterative deepening: a PV node without a table move finds one first. */
+    /* Iterative deepening inside the node (IID): a PV node without a table move finds one first. */
     if (OPT.iid && is_pv && !ttmove && depth >= 5) {
         search(alpha, beta, depth - 2, ply, verify, 0, incheck);
         if (stop)

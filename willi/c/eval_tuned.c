@@ -1,6 +1,7 @@
 /*
  * eval_tuned.c -- Willi: the Texel-fitted weights behind the TunedEval option.
- * WRITTEN BY tools/texel.py; do not edit by hand. Our own code, MIT licence.
+ * Written by the project's Texel tuner, which joins tools/ with the first fitted set; do not
+ * edit by hand. Our own code, MIT licence.
  *
  * IDENTITY: the hand weights of eval.c, unchanged (no fit yet). With these,
  * TunedEval=true must give the hand evaluation's bench signatures exactly.

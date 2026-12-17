@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""kpkgen: the KPK bitbase for CHESSMSX-2026 (X-019), by retrograde analysis written for this lane.
+"""kpkgen: the KPK bitbase of the project's chess engines (Xaver on the Z80, Willi on the 68k), by retrograde analysis.
 
 Normal form: the pawn side is "white" (a black pawn is mirrored rank-wise with the colours swapped), the pawn on
 files a-d (files e-h mirrored), ranks 2-7. Index = p * 4096 + wk * 64 + bk, p = file * 6 + (rank - 2), squares
 0-63 as 8 * rank + file (a1 = 0). Two tables of 98,304 bits (12,288 bytes): kpk-a.bin with the pawn side to move,
 kpk-d.bin with the defender to move. Bit set = the pawn side wins; clear = draw or an illegal position. Byte
-index >> 3, bit index & 7 (bit 0 first) - the Z80 probe (src/kpk.asm) reads the byte at p * 512 + wk * 8 +
+index >> 3, bit index & 7 (bit 0 first) - Xaver's Z80 probe reads the byte at p * 512 + wk * 8 +
 (bk >> 3), bit bk & 7.
 
 Rules. The pawn side to move wins if one of its moves reaches a won position with the defender to move; a
@@ -13,7 +13,7 @@ promotion wins unless the defender can take the new piece (next to it and the at
 it) or is stalemated by both a queen and a rook. The defender to move loses if every legal move reaches a won position with the
 pawn side to move and the pawn survives; with no legal move it is mated (in check) or stalemated (draw).
 Won counts (pawn on ranks 2-7, files a-h): 124,960 with the pawn side to move, 97,604 with the defender to move,
-equal to H. G. Muller's published KPK generator (TalkChess, 21 Mar 2013, post 511771; ENGINEERING-LOG X-024). The
+equal to H. G. Muller's published KPK generator (TalkChess, 21 Mar 2013, post 511771). The
 legal totals printed here (163,328 and 168,024) are this generator's own counts.
 usage: tools/kpkgen.py OUTDIR [NTEST]   (NTEST random legal positions with their results to OUTDIR/kpk-test.txt)"""
 import os, random, sys

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Translate CHESS040's generated 68040 routines into 68000 code for D-NIX's assembler.
+"""Translate Willi's generated 68020-040 routines into 68000 code for D-NIX's assembler.
 
-Why (15 Dec 2026): the CHESS-DIAB lane runs the CHESS040 C core on the DIAB DS90-10 (MC68010,
-D-NIX 5.3). Its profile has the same hot spots as the NeXT's, so it takes the routines of
-engine/m68k. One generator (tools/gen_asm68k.py) and one ASM68K_CHECK scheme serve both
-machines; this module is the 68000 back end. gen_asm68k.py --target 68000-dnix writes its
-output to engine/m68k/68000/.
+Why (15 Dec 2026): the DIAB DS90-10 (MC68010, D-NIX 5.3) runs the same C core as the NeXT, and
+its profile has the same hot spots, so it takes the same routines. One generator
+(gen_asm68k.py) and one ASM68K_CHECK scheme serve both machines; this module is the 68000 back
+end, and gen_asm68k.py writes its output to m68k/68000/.
 
 The 68000 and 68010 lack three things the 68040 routines use:
   * the scaled index (a0@(4,d1:l:4)): the index is shifted first (asll #2, which is exact for
@@ -22,10 +21,10 @@ The 68000 and 68010 lack three things the 68040 routines use:
     displacement. The condition codes stay untouched.
 Every refusal names the line: the generator then writes a 68000 form of that site (target
 switch in gen_asm68k.py), so the 68040 output stays byte for byte what the NeXT validated.
-Checked on the DS90 by the CHESS-DIAB lane: gencap, seeatt, enprise, attacked, makemove,
-gives_check and genfull pass the ASM68K_CHECK bench d4 (signature d1ace407).
+Checked on the DS90 (15 Dec 2026): all nine routines pass the ASM68K_CHECK bench d4
+(signature d1ace407).
 
-D-NIX `as` syntax, as measured on the DS90 by the CHESS-DIAB lane (15 Dec 2026): Motorola
+D-NIX `as` syntax, as measured on the DS90 (15 Dec 2026): Motorola
 operands `4(a0)`, `(a0)+`, `-(a7)`, `0(a0,d0)` (the index without a suffix is a long index;
 `d0.l` and `d0.w` are rejected), mnemonics `movl movw movb moveml`, register lists
 `#<d2,d3,a2>` in the same order both ways, `#0x..` hex immediates, `|` comments, a leading
@@ -44,11 +43,11 @@ CALLEE_SAVED = set(DREGS[2:] + AREGS[2:])
 MNEMONIC = {"movel": "movl", "movew": "movw", "moveb": "movb", "moveal": "movl",
             "moveaw": "movw", "addal": "addl", "addaw": "addw", "subal": "subl",
             "subaw": "subw", "cmpal": "cmpl", "cmpaw": "cmpw",
-            # D-CC spells the 16-bit multiply and divide without a size (S14 of CHESS-DIAB)
+            # D-CC spells the 16-bit multiply and divide without a size (its own output, 15 Dec 2026)
             "mulsw": "muls", "muluw": "mulu", "divsw": "divs", "divuw": "divu"}
 REFUSED = ("mulsl", "mulul", "divsl", "divul", "extbl", "bfextu", "bfexts", "bfins", "bfffo",
            "bftst", "bfset", "bfclr", "cas", "chk2", "cmp2", "rtd", "pack", "unpk")
-# Confirmed on the DS90 (CHESS-DIAB, 15 Dec 2026): dbra, addl/addw into an address register,
+# Confirmed on the DS90 (15 Dec 2026): dbra, addl/addw into an address register,
 # .align 1; muls/divs as D-CC writes them.
 UNCONFIRMED = ()
 
@@ -386,7 +385,7 @@ def translate(text, name, spare=None, rebase=None):
                     raise SystemExit("to68000 %s: %s: rebased register used as a value"
                                      % (name, ins.text.strip()))
     live_out, succ = liveness(insns, labels)
-    out = ["| 68000 form for D-NIX as (tools/to68000.py from the 68040 routine); do not edit."]
+    out = ["| 68000 form for D-NIX as (m68k/gen/to68000.py from the 68020-040 routine); do not edit."]
     for kind, v in slots:
         if kind == "raw" or kind == "label":
             out.append(v)

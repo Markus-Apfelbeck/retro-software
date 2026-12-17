@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Write engine/kpk_data.c from the KPK bitbase files of tools/kpkgen.py (the generator shared
-with the Xaver lane, X-019; our own retrograde analysis, MIT).
+"""Write c/kpk_data.c from the KPK bitbase files of tools/kpkgen.py (the project's own
+retrograde analysis, also used by Xaver, the Z80 engine; MIT).
 
-usage: tools/kpk_c.py KPKDIR OUT.c   (KPKDIR holds kpk-a.bin and kpk-d.bin)
+usage: python3 tools/kpk_c.py KPKDIR OUT.c   (KPKDIR holds kpk-a.bin and kpk-d.bin)
 
 The tables go into the binary as constant arrays (24,576 bytes), so the engine needs no data
 file in the guest. The C file names both tables' sha256, which must equal the generator's output.
