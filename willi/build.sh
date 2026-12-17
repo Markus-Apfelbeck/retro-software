@@ -62,7 +62,7 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   cargo build --release --offline --quiet --manifest-path ../tools/m68k-run/Cargo.toml
   python3 -I -B tests/m68k/run.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run \
     --host build/willi > build/m68k.txt || { cat build/m68k.txt; exit 1; }
-  tail -4 build/m68k.txt
+  tail -6 build/m68k.txt   # the five models and the verdict
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
   exit 1
