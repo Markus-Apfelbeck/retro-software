@@ -640,12 +640,13 @@ static void piece_term_counts(const Board *b, int r7[2], int q7[2], int outpost[
 {
     const int *sq = SQUARES(b);
     int c, i;
+    for (c = 0; c < 2; c++)
+        r7[c] = q7[c] = outpost[c][0] = outpost[c][1] = threat[c] = 0;
     for (c = 0; c < 2; c++) {
         int o = c ^ 1, own = MAKE_PIECE(c, PAWN), their = MAKE_PIECE(o, PAWN);
         int fwd = c == WHITE ? 16 : -16;
         int seventh = c == WHITE ? 6 : 1, eighth = c == WHITE ? 7 : 0;
         int on7 = RANK_OF(b->king[o]) == eighth;
-        r7[c] = q7[c] = outpost[c][0] = outpost[c][1] = threat[c] = 0;
         if (!on7) {
             int f;
             for (f = 0; f < 8 && !on7; f++)
