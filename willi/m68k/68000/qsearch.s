@@ -226,11 +226,8 @@ Lqs_legal:
 	jbsr _legal_not_in_check_68k_r
 	tstl d0
 	jeq Lqs_loop
-	movl a6,-(a7)
-	movl a4,-(a7)
-	movl 24(a5),a0
-	jsr (a0)
-	addql #8,a7
+	movl a6,d0
+	jbsr _gives_check_68k_r
 	movl d0,-(a7)
 	movl a6,d0
 	jbsr _make_move_68k_r
