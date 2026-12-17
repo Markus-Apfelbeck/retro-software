@@ -1,0 +1,92 @@
+# Willi: history
+
+How the engine came about, from the feasibility study of 13 December 2026 to Willi I on 17 December.
+The figures are measured ones; where a figure comes from an emulated machine, the text says so. The
+engine's development name was CHESS040.
+
+## 1. The question (13 December)
+
+The project's NeXT exhibits run OPENSTEP 4.2 on an emulated NeXTstation Color Turbo (68040 at 33 MHz,
+128 MB) and NeXTcube with NeXTdimension. The question was what a chess program written for that
+machine could use: the 68040, its FPU, the megabytes of RAM, the DSP56001, the NeXTdimension's i860.
+A feasibility study measured each before anything was built:
+
+- **The 68040.** A plain C perft (0x88 board, legality by make and attack test) counted 27,700
+  leaves a second on the emulated 68040, NeXT cc 2.7.2.1 with `-O2`.
+- **The DSP56001.** The only documented path for a user program under OPENSTEP is the sound
+  driver's DSP-message protocol. Its round trip is 1.215 ms, and a fixed 0.81 ms of it remains
+  once the DSP has real work to do: worth a few dozen nodes of a designed engine. Evaluation,
+  exchange evaluation and leaf work on the DSP lose outright; only coarse work of more than
+  about ten milliseconds, a second searcher at the root or during pondering, could pay. (A first
+  probe with the raw protocol hung whenever the DSP took longer than the driver's first poll;
+  NeXT's *Reference* documents exactly that behaviour.)
+- **The display.** A full redraw of a 2D board took 0.29 s on the NeXTstation Color, a one-move
+  redraw 25 ms; a software-rendered 3D frame took about a second. The program therefore draws a
+  flat board for play and a prerendered diorama for the 3D view.
+
+## 2. The engine (14 December)
+
+The engine was written in C89 from the design of the project's 6502 engine LEO and its Z80 engine
+Xaver: the same search frame, the same threat policy, the same late-move-reduction table, the same
+starting evaluation (Michniewski's tables), in a 0x88 board with piece lists. Its first search ran
+at 1,715 nodes a second on the emulated 68040; a first round of speed work brought it to 4,370 by
+the next morning, node for node the same search. Every step since has been checked the same way:
+bench signatures, the perft suite, a tree self-test that compares the generators, the legality
+filter and the board at every node, and an A/B test of the main search, its selectivity switched off, against plain alpha-beta.
+
+## 3. Ports behind switches (15 December)
+
+LEO's measured improvements were brought over one at a time, each behind its own UCI option and off
+by default, so that the default search stayed the one that had been measured: the threat-move rule,
+the kings' distances to passed pawns, safe checks, pawn-ending knowledge, the bishop pair's switch
+and an exact KPK bitbase from the retrograde analysis written for Xaver. Each option has its own
+bench signature in `tests/signatures.json`.
+
+## 4. Speed (15 December)
+
+A profile on the emulated 68040 (the kernel's own PC sampler, no instrumentation) found no single
+culprit: a node cost about 7,970 cycles, spread over a dozen functions. The largest single gain was
+a compiler switch: NeXT cc compiles position-independent code by default, and telling it that the
+engine is a plain program gave 13.7 % more nodes a second. The rest was slow work: one ray scan
+where there were three, rook counts kept by the board instead of a search of the piece list, a
+capture generator of its own for the quiescence search, an exchange evaluation that remembers its
+rays and stops as soon as the threshold is decided. Then nine routines went into hand-scheduled
+68040 assembly, each first beside its C on every call:
+
+| Step | Nodes a second (bench d6) |
+|---|---|
+| start of the day | 4,246 |
+| position-independent code off | 4,827 |
+| work cuts in generation, exchange and evaluation | 5,599 |
+| capture generator and en-prise test in assembly | 5,942 |
+| exchange evaluation's attacker scan in assembly, threshold test | 6,305 |
+| evaluation's side sums without a multiply per term | 6,358 |
+| make and unmake in assembly | 6,590 |
+| full generator in assembly | 6,677 |
+| evaluation in assembly | 7,034 |
+| attack test and gives-check in assembly | 7,134 |
+| evasion legality inline, 16-bit blend, threshold scan in assembly | 7,524 |
+
+The emulated 68040 is the project's model of the processor (Motorola's instruction timings and a
+model of its 4 KB caches), not the chip. On it, a change of a few instructions moves the whole
+engine by up to about 4 % through cache placement, in either direction; a gain below about 5 % on
+one bench is therefore not attributed to its step.
+
+## 5. The DIAB DS90 (15 December)
+
+The same C was built on a DIAB DS90-10 (68010 at 10 MHz, D-NIX 5.3) with the 1989 Diab D-CC, the
+system's own compiler, run on the machine itself. Two findings shaped `c/config.h`: D-CC accepts
+`unsigned long long` but makes it 32 bits without a warning, so the key generator runs on two
+32-bit words there and gives the host's keys bit for bit; and every 32-bit multiply is a library
+call of about 320 cycles, so the evaluation's blend multiplies 16-bit values where they fit. The
+C alone ran at 257 nodes a second, node for node the host's search at a 1 MB table. A translator
+then turned the 68040 routines into 68000 code for the D-NIX assembler; all nine passed the
+equivalence build on the machine, and the program reached 367 nodes a second (+43 %).
+
+## 6. One tree (17 December)
+
+By then the engine existed in three copies: the development tree, the DS90's snapshot with a
+patch step, and the NeXT application's sources. On 17 December the project decided that the 68k
+machines share one engine, developed in the open in this repository, and named it Willi. Willi I
+is the state the two shipped programs run; the DS90's patches became settings, and the copies stop
+here.

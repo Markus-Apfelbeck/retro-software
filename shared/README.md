@@ -1,6 +1,7 @@
 # Shared
 
-Code and data that programs on more than one machine use. Each folder has its own README and licence.
+Code and data that programs on more than one machine use. Each folder has its own README and licence. The chess
+engine of the 68k machines, Willi, has a top-level folder of its own: [`../willi/`](../willi/README.md).
 
 | Folder | What | Used by | Licence |
 |---|---|---|---|

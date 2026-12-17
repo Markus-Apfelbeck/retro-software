@@ -41,7 +41,9 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [Messiah.app](next/messiah/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | *Messiah* on the DSP56001 with light on the NeXTdimension; work in progress | Objective-C, DSP56001 assembly | MIT; score data CC BY-SA 4.0 (`NOTICE`) | in OPENSTEP; on a host `sh next/messiah/gen.sh` |
 | [HP41CV.app](next/hp41cv/README.md) | NeXT, OPENSTEP 4.2 | an HP-41CV with printer, card reader and modules, its processor modelled in portable C89 | Objective-C, C89 (m68k) | MIT; the prebuilt bundle's ROM images © Hewlett-Packard | in OPENSTEP (`make`); on a host `sh next/hp41cv/check.sh` |
 
-Shared parts: [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
+Shared parts: [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
+68000 and 68020-040 assembly; one source tree for the NeXT, the DIAB DS90 and the planned Amiga and Falcon
+programs), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
 tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and `rom-check`).
 
 ## Repository layout
@@ -61,6 +63,7 @@ README.md, LICENSE, build.sh        this overview, the MIT licence, the build of
     CHANGELOG.md                    its versions
     build.sh (or build.ts)          the build entry point; it compares its products with the published images
     roms/                           only if the program needs a ROM: the manifest and the placeholders
+willi/                              Willi, the 68k chess engine: one tree for every 68k machine's chess program
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
 ```
@@ -68,8 +71,9 @@ tools/                              the host tools the builds run, pinned
 `sh build.sh` builds every machine in turn (`sh build.sh msx c64` builds those two) and ends with the ROM rules'
 check. The tools each machine needs are listed at the top of its `build.sh`: Node.js 22.18 or newer and Python 3
 everywhere; Rust for the IBM 5100, the Micral N, the Datapoint 2200 and the MSX; sjasmplus 1.21.0 and Pillow for the
-MSX; ACME 0.97 and VICE's `c1541` for the C64; ACME 0.97 for the NES; a C compiler for the NeXT host checks.
-Continuous integration (`.github/workflows/verify.yml`) runs the same builds, one machine per job.
+MSX; ACME 0.97 and VICE's `c1541` for the C64; ACME 0.97 for the NES; a C compiler for the NeXT host checks and for Willi (`sh willi/build.sh`; with GNU
+binutils for m68k it also assembles the engine's routines). Continuous integration (`.github/workflows/verify.yml`)
+runs the same builds, one machine (and Willi) per job.
 
 Where a program differs from the pattern, its README says so: the Datapoint 2200 tapes are in
 `datapoint2200/calcsim-chess-datapoint2200/build/` with their `SHA256SUMS`, the T100, Altair and Poly-88 programs
