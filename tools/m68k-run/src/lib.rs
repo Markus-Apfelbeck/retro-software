@@ -26,6 +26,7 @@ pub mod memsys040;
 pub mod mmu;
 pub mod ops;
 pub mod spec040;
+pub mod timing020;
 pub mod timing040;
 
 pub use cpu::{Acc, Bus, BusFault, CpuModel, M68k, Pins, R};

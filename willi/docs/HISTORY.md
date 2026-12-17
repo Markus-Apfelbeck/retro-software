@@ -115,3 +115,15 @@ quiet stage in assembly then took it to 19,376. Two lessons from the way: conver
 profile suggests, because most of its time lies in the routines it calls; and a register convention
 pays only for routines that fit its scratch registers, which the evaluation, written for it, was the
 first to do.
+
+## 8. The 68020 and 68030 measured (17 December)
+
+Until then the project's processor models counted clocks exactly on the 68000 and 68010 and by a
+cost model on the 68040; the 68020 and 68030, the processors of the Amiga 1200 and 3000 and the
+Atari Falcon, ran Willi node for node but could not time it. On 17 December the project's
+68020/68030 core got its cost model, built from the two processors' user's manuals (Motorola,
+MC68020 User's Manual, 1984, section 9; MC68030 User's Manual, third edition, 1990, section 11),
+and `tools/m68k-run` took it over. The first figures: the C at 11,918 clocks a node on the 68030
+and the routines of the 68020-040 set at 9,299, a gain of 28 %, against 44 % on the 68040
+(MEASUREMENTS.md). The routines had been scheduled on the 68040; the older processors are the
+next target of the speed work.

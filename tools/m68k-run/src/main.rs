@@ -6,12 +6,18 @@
 //! answers its system calls until it exits.
 //!
 //!   m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] [--profile FILE]
-//!            PROGRAM [ARG...]
+//!            [--icache on|off] [--wait N] [--burst] PROGRAM [ARG...]
 //!
 //! --profile FILE writes, for every instruction address the run executed, the number of times
 //! and the clocks spent there ("ADDR COUNT CLOCKS", hexadecimal address, sorted by address):
-//! an exact profile on the models that count their clocks (the 68000, the 68010, the 68040's
-//! cost model), with no sampling error and no effect on the run.
+//! an exact profile on the models that count their clocks (the 68000, the 68010, the cost models
+//! of the 68020, 68030 and 68040), with no sampling error and no effect on the run.
+//!
+//! The 68020 and 68030 run under their cost model (timing020: the MC68020 and MC68030 User's
+//! Manuals' instruction timing tables, with the instruction cache, head and tail overlap and bus
+//! cycles). --icache (default on) sets the CACR's instruction-cache enable before the program
+//! starts, as an operating system does; --wait N adds N wait states to every bus cycle; --burst
+//! lets the 68030 fill a whole cache line (CACR IBE).
 //!
 //! Memory, from address 0:
 //!   0x000-0x3ff   the exception vectors: vector 32 (TRAP #0) points at 0x400, every other one at
@@ -111,17 +117,31 @@ struct Options {
     limit: u64,
     stats: bool,
     profile: Option<String>,
+    icache: bool,
+    wait: u32,
+    burst: bool,
     program: String,
     args: Vec<String>,
 }
 
 fn usage() -> ! {
-    eprintln!("usage: m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] [--profile FILE] PROGRAM [ARG...]");
+    eprintln!("usage: m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] [--profile FILE] [--icache on|off] [--wait N] [--burst] PROGRAM [ARG...]");
     std::process::exit(2);
 }
 
 fn parse_args() -> Options {
-    let mut o = Options { cpu: CpuModel::M68000, ram_mb: 16, limit: u64::MAX, stats: false, profile: None, program: String::new(), args: Vec::new() };
+    let mut o = Options {
+        cpu: CpuModel::M68000,
+        ram_mb: 16,
+        limit: u64::MAX,
+        stats: false,
+        profile: None,
+        icache: true,
+        wait: 0,
+        burst: false,
+        program: String::new(),
+        args: Vec::new(),
+    };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -139,6 +159,15 @@ fn parse_args() -> Options {
             "--limit" => o.limit = it.next().and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()),
             "--stats" => o.stats = true,
             "--profile" => o.profile = Some(it.next().unwrap_or_else(|| usage())),
+            "--icache" => {
+                o.icache = match it.next().as_deref() {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => usage(),
+                }
+            }
+            "--wait" => o.wait = it.next().and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()),
+            "--burst" => o.burst = true,
             _ if a.starts_with("--") => usage(),
             _ => {
                 o.program = a;
@@ -337,7 +366,12 @@ fn main() -> ExitCode {
     let mut cpu = match o.cpu {
         CpuModel::M68000 | CpuModel::M68010 => M68k::new(ram, o.cpu),
         _ => {
-            let mut c = M68k::new_family(ram, o.cpu, FamilyOptions::default());
+            let opts = FamilyOptions {
+                timing020: true,
+                timing020_opts: chip_m68k::timing020::Timing020Options { wait: o.wait, burst: o.burst },
+                ..FamilyOptions::default()
+            };
+            let mut c = M68k::new_family(ram, o.cpu, opts);
             if o.cpu == CpuModel::M68040 {
                 c.attach_mmu040();
                 c.attach_fpu(FpuMode::M040);
@@ -353,6 +387,12 @@ fn main() -> ExitCode {
     if cpu.reset().is_err() {
         eprintln!("m68k-run: the reset failed");
         return ExitCode::from(2);
+    }
+    if o.icache && (o.cpu == CpuModel::M68020 || o.cpu == CpuModel::M68030) {
+        // CACR: the instruction cache enabled (EI), and the 68030's burst fill (IBE) if asked for
+        if let Some(f) = cpu.fam.as_mut() {
+            f.cacr = 1 | if o.burst && o.cpu == CpuModel::M68030 { 0x10 } else { 0 };
+        }
     }
 
     let mut files = Files { open: HashMap::new(), next: 2 };
@@ -414,6 +454,9 @@ fn main() -> ExitCode {
             CpuModel::M68040 => "68040",
         };
         let secs = started.elapsed().as_secs_f64();
+        if let Some(t) = cpu.timing020() {
+            eprintln!("m68k-run: instruction cache: {} long words fetched, {} missed", t.fetches, t.misses);
+        }
         eprintln!(
             "m68k-run: {}: {} instructions, {:.0} clocks, {:.1} s ({:.1} M instructions a second on this host)",
             name,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run: the engine on the 68000, 68010, 68030 and 68040, node for node the same as on the host.
+"""run: the engine on the 68000, 68010, 68020, 68030 and 68040, node for node the same as on the host.
 
 Builds Willi freestanding with a cross compiler (identity.c, libc.c, crt0.s, link.ld) and runs it
 on tools/m68k-run's processor models:
@@ -7,7 +7,8 @@ on tools/m68k-run's processor models:
   68000, 68010   the DIAB DS90's configuration (-DDNIX) and the 68000 routine set
                  (m68k/68000, read by GNU as through m68k/gen/dnix2gas.py); one program for both
                  processors, as the DS90-10's 68010 runs 68000 code
-  68030, 68040   the default configuration and the 68020-040 routine set, compiled for each
+  68020, 68030,  the default configuration and the 68020-040 routine set, compiled for each
+  68040
 
 Each processor runs three builds of the same sources:
   c      the C alone                                           bench d4
@@ -16,9 +17,10 @@ Each processor runs three builds of the same sources:
   asm    the routines alone (-DASM68K)                         bench d4 and d5, verify d2
 Every bench must give the version's signatures for a 1 MB table (tests/signatures.json), every
 verify the host build's leaf counts and checksums. The clocks a node of the searches alone
-(the table clears between the bench positions left out) are printed for the models that have
-a cost model (the 68000 and 68010 exactly, the 68040 without its caches); they are reported,
-not checked.
+(the table clears between the bench positions left out) are printed for every model: the 68000
+and 68010 count exactly; the 68020 and 68030 count by their cost model (the manuals' timing
+tables, the instruction cache on), the 68040 by its cost model without its caches. They are
+reported, not checked.
 
   python3 tests/m68k/run.py --cc m68k-linux-gnu-gcc --runner PATH --host build/willi [--out DIR]
 
@@ -46,10 +48,11 @@ VERIFY_FENS = [
 # address error; -fno-store-merging keeps the stores as written.
 TARGETS = {
     "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000"},
+    "68020": {"flags": ["-m68020"], "set": "68020-040"},
     "68030": {"flags": ["-m68030"], "set": "68020-040"},
     "68040": {"flags": ["-m68040"], "set": "68020-040"},
 }
-RUNS = [("68000", "68000"), ("68010", "68000"), ("68030", "68030"), ("68040", "68040")]
+RUNS = [("68000", "68000"), ("68010", "68000"), ("68020", "68020"), ("68030", "68030"), ("68040", "68040")]
 COMMON = ["-O2", "-ffreestanding", "-nostdinc", "-isystem", os.path.join(HERE, "inc"),
           "-fleading-underscore", "-fno-pic", "-fno-pie", "-Wall", "-Wno-unused-function"]
 VARIANTS = {"c": [], "check": ["-DASM68K", "-DASM68K_CHECK"], "asm": ["-DASM68K"]}
@@ -164,13 +167,14 @@ def main():
                 print("    " + err.strip().replace("\n", "\n    "))
 
     print("clocks a node of the searches, bench d4 (reported, not checked):")
-    for cpu, model in (("68000", "exact"), ("68010", "exact"), ("68040", "cost model, no caches")):
+    for cpu, model in (("68000", "exact"), ("68010", "exact"), ("68020", "cost model, instruction cache"),
+                       ("68030", "cost model, instruction cache"), ("68040", "cost model, no caches")):
         c, s = clocks.get((cpu, "c", "4")), clocks.get((cpu, "asm", "4"))
         if c and s:
-            n = len(os.listdir(os.path.join(WILLI, "m68k", "68000")))
+            n = len(os.listdir(os.path.join(WILLI, "m68k", TARGETS[dict(RUNS)[cpu]]["set"])))
             print("  %s (%s): C %.0f, with the %d routines %.0f (%+.0f %% nodes a second)"
                   % (cpu, model, c, n, s, (c / s - 1) * 100))
-    print("m68k: %s on the 68000, 68010, 68030 and 68040: %s" %
+    print("m68k: %s on the 68000, 68010, 68020, 68030 and 68040: %s" %
           (version, "every build node for node the host's" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
 

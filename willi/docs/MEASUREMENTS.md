@@ -61,8 +61,8 @@ DS90's time per node.
 The same bench (depth 4, ten positions, 1 MB table, 49,091 nodes), compiled freestanding by GCC 13.3
 with `-O2` and run by `tests/m68k/run.py`; the clocks of the searches alone, without the clears of
 the tables between the positions (a game does not repeat them). The 68000 and 68010 count their
-bus cycles exactly, the 68040 counts by its cost model without its caches; the 68030 has no cost
-model. GCC's builds for the CI's runner (Ubuntu) and for Debian differ by a few clocks a node; the
+bus cycles exactly, the 68040 counts by its cost model without its caches, the 68020 and 68030 by
+theirs (below). GCC's builds for the CI's runner (Ubuntu) and for Debian differ by a few clocks a node; the
 nodes do not differ.
 
 | Processor | Configuration | C | Nine routines | Ten routines (with pawn_fill) |
@@ -76,6 +76,40 @@ The C here is GCC's, with the project's own multiply and divide helpers for the 
 DS90's D-CC build; the gain of the nine routines on the 68000 model (+42 %) is close to the one
 measured on the DS90 (+43 % with nine routines and two C changes). The first figures of 17 Dec
 (43,784 and 33,344 clocks a node on the 68000) counted the table clears as well.
+
+## The 68020 and 68030
+
+Since 17 Dec 2026 `tools/m68k-run` times the 68020 and 68030 by the project's cost model of the two
+processors (`tools/m68k-run/src/timing020.rs`), built from Motorola's instruction timing tables:
+the MC68030 User's Manual (third edition, 1990), section 11, gives each instruction's head, tail
+and instruction-cache-case time, and an instruction costs its cache-case time less its overlap
+with the instruction before (the lesser of that one's tail and its own head); the MC68020 User's
+Manual (1984), section 9, gives best and cache cases, from which the model takes the 68020's
+times and heads. Both have a 256-byte instruction cache, on in these runs as an operating system
+turns it on; an instruction fetch the cache does not hold is a bus cycle (two clocks on the
+68030, three on the 68020), which a branch waits for and a straight run of code mostly hides
+behind the clocks the instructions spend without the bus. The manual's own worked examples come out at its
+figures (40 and 12 clocks for the two 68030 streams of section 11.3.4). The 68030's data cache is
+not modelled (the tables assume it off), nor wait states (none here). Like the 68040's model,
+it is documented and plausible, not cycle-exact; it ranks code, which is its use here.
+
+| Processor | Program | C | Fifteen routines |
+|---|---|---|---|
+| 68020 | default, 68020-040 routines, `-m68020` | 13,240 clocks a node | 10,377 (+28 % nodes a second) |
+| 68030 | default, 68020-040 routines, `-m68030` | 11,918 | 9,299 (+28 %) |
+| 68040 | the same, `-m68040` (for comparison) | 4,766 | 3,310 (+44 %) |
+
+The routines gain less on the 68020 and 68030 than on the 68040: they were scheduled on the
+68040's model, and the older processors spend more of a node in the instructions both the C and
+the routines need (an indexed read costs 6 clocks in the 68030's cache case against 3 on the
+68040, a taken branch 6 against 2). The instruction cache matters little in this model: with it
+off, the 68030 needs 9,454 clocks a node (+1.7 %), since the manual's tables let a sequential
+prefetch overlap execution and the engine's loops are longer than the cache (a third of the
+fetched long words hit). Where the 68030's clocks go with the eleven routines (`m68k-run
+--profile`, bench d4, the whole run): capture generator 1,466 clocks a node, attacker scan 990,
+evaluation 984, quiescence 845, search (C) 815, make 797, en-prise test 557, threshold scan 449,
+unmake 419, gives-check 314, pawn structure 269, full generator 254, legality filter 217, check
+information 168, attack test 146, the move picker's sort 104.
 
 ## The 68000 baseline: where a node's clocks go
 
@@ -174,5 +208,5 @@ options), the perft suite to depth 5 (30 positions, sum 7b4f5cdc), the tree self
 on Kiwipete (4,085,603 leaves, every node checked) and the A/B test on fourteen positions (the
 main search with its selectivity off against plain alpha-beta). Each assembly routine was in addition run beside its C on every call (`-DASM68K_CHECK`)
 on the emulated 68040 and on the DS90, with no difference; CI does the same on every change, on
-the 68000, 68010, 68030 and 68040 models of `tools/m68k-run` (bench d4 with the check, bench d4
+the 68000, 68010, 68020, 68030 and 68040 models of `tools/m68k-run` (bench d4 with the check, bench d4
 and d5 and the tree self-test with the routines alone).

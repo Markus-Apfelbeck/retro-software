@@ -2,14 +2,14 @@
 
 Runs a 680x0 program on the CalcSim project's processor models, from the command line: the 68000
 (with its prefetch queue and its clocks, cycle for cycle), the 68010, and the 68020, 68030 and
-68040 integer cores with their FPUs; the 68040 with its cost model. It is how this repository
+68040 integer cores with their FPUs, each of the three with its cost model. It is how this repository
 checks that Willi's assembly routines search the same tree as its C on every 68k processor
 (`willi/tests/m68k/`), without the real machines.
 
 ```
 cargo build --release --offline --manifest-path tools/m68k-run/Cargo.toml
 tools/m68k-run/target/release/m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats]
-                                       [--profile FILE] PROGRAM [ARG...]
+                                       [--profile FILE] [--icache on|off] [--wait N] [--burst] PROGRAM [ARG...]
 ```
 
 The program is a static, big-endian ELF executable for the 68k, linked to run from address
@@ -38,8 +38,17 @@ clocks spent there: an exact profile on the models that count their clocks
 
 **The clocks.** The 68000 and 68010 count their bus cycles as the processors do (MC68000UM
 section 8). The 68040 counts by its cost model (Motorola's instruction timings), here without
-the model of its caches. The 68020 and 68030 have no cost model: their clock counts are not
-measurements.
+the model of its caches. The 68020 and 68030 count by theirs: the instruction timing tables of
+the MC68020 User's Manual (1984, section 9) and the MC68030 User's Manual (third edition, 1990,
+section 11), each instruction's cache-case time less its overlap with the one before (the
+68030 manual's head and tail times), plus the bus cycles of the instruction fetches that miss
+the instruction cache (256 bytes on both: 64 long words on the 68020, 16 lines of four long
+words on the 68030). The cache is on unless `--icache off`, as an operating system turns it on;
+`--wait N` adds wait states to every bus cycle; `--burst` lets the 68030 fill a whole line. The
+68030's data cache and its MMU's table searches are not modelled (the manual's tables assume the
+data cache off). Like the 68040's, these models are documented and plausible, not cycle-exact:
+the manuals themselves give the times as estimates for a stream of instructions
+(`src/timing020.rs` says how each figure is taken).
 
 **Where it comes from.** The interpreter is a pinned copy of the one the project's emulators
 run, with its translator and its state snapshots left out (`NOTICE` says what was copied and
