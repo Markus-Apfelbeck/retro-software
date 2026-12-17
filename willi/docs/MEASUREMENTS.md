@@ -56,6 +56,26 @@ in bench d4, 49,091 nodes):
 Weighted by calls, the assembly needs 0.64 of the C's cycles; the routines are about half of the
 DS90's time per node.
 
+## On the emulated processors of `tools/m68k-run`
+
+The same bench (depth 4, ten positions, 1 MB table, 49,091 nodes), compiled freestanding by GCC 13.3
+(Ubuntu's m68k cross compiler, as in CI) with `-O2` and run by `tests/m68k/run.py`. The 68000 and 68010 count their bus cycles exactly, the
+68040 counts by its cost model without its caches; the 68030 has no cost model.
+
+| Processor | Configuration | C | With the nine routines | Nodes a second |
+|---|---|---|---|---|
+| 68000 | DS90 (`-DDNIX`), 68000 routines | 43,784 clocks a node | 33,344 | +31 % |
+| 68010 | the same program | 43,691 | 33,254 | +31 % |
+| 68040 | default, 68020-040 routines | 6,127 | 4,838 | +27 % |
+
+Debian's build of GCC 13.3 gives a few clocks less a node, GCC 14.2 about 2 % more (44,583 on
+the 68000 in C): the figures follow the compiler, the nodes do not.
+
+The C here is GCC's, with the project's own multiply and divide helpers for the 68000 (a
+32-bit product from three 16-bit `mulu`, a quotient by shift and subtract), so it is not the
+DS90's D-CC build; the gain of the routines on the 68000 model (+31 %) is close to the one
+measured on the DS90 (+33 % with eight routines, +43 % with nine and two C changes).
+
 ## Identity
 
 Every figure above is for the same search. The checks behind that statement, for every build:
@@ -63,4 +83,6 @@ the bench signatures of `tests/signatures.json` (sixteen bench lines over two ta
 options), the perft suite to depth 5 (30 positions, sum 7b4f5cdc), the tree self-test to depth 4
 on Kiwipete (4,085,603 leaves, every node checked) and the A/B test on fourteen positions (the
 main search with its selectivity off against plain alpha-beta). Each assembly routine was in addition run beside its C on every call (`-DASM68K_CHECK`)
-on the emulated 68040 and on the DS90, with no difference.
+on the emulated 68040 and on the DS90, with no difference; CI does the same on every change, on
+the 68000, 68010, 68030 and 68040 models of `tools/m68k-run` (bench d4 with the check, bench d4
+and d5 and the tree self-test with the routines alone).

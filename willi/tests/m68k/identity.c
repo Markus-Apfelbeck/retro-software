@@ -1,0 +1,115 @@
+/*
+ * identity.c -- the engine on a 680x0 model, for the node-identity runs of tests/m68k/run.py.
+ *
+ * Built freestanding (libc.c, crt0.s, link.ld) and run by tools/m68k-run on its 68000, 68010,
+ * 68030 and 68040 models, once in C alone, once with the assembly routines and each one's C
+ * beside it on every call (-DASM68K_CHECK: the first difference stops the run), and once with
+ * the routines alone. The output lines have the host program's form, so that the same numbers
+ * of tests/signatures.json judge them:
+ *
+ *   identity bench D        the bench positions to depth D: "bench total dD nodes N signature S"
+ *   identity verify D       the tree self-test (perft.c) to depth D on four perft positions:
+ *                           "verify dD N sum 00000000" per position, or "verify dD FAILED: ..."
+ *
+ * The bench positions are the host program's (uci/main.c), and the signature is computed as it
+ * computes it. Our own code, MIT licence.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "board.h"
+#include "movegen.h"
+#include "perft.h"
+#include "search.h"
+#include "eval.h"
+
+#define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+static const char *const bench_fens[] = {
+    START_FEN,
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+    "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+    "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+    "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
+    "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+    "r2q1rk1/ppp2ppp/2n1bn2/2bpp3/4P3/2PP1NN1/PP2BPPP/R1BQ1RK1 w - - 0 9",
+    "8/8/4k3/3p4/3P4/4K3/8/8 w - - 0 1",
+    "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+    0
+};
+
+/* The four perft positions of the tree self-test: Kiwipete and positions 3, 4 and 5 of the
+ * Chess Programming Wiki's list, which between them have every special move. */
+static const char *const verify_fens[] = {
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+    "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+    "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+    0
+};
+
+static int bench(int depth)
+{
+    static Board b;
+    SearchLimits lim;
+    SearchResult res;
+    u64 total = 0;
+    u32 sig = 0;
+    char num[24];
+    int i;
+
+    memset(&lim, 0, sizeof lim);
+    lim.max_depth = depth;
+    lim.quiet = 1;
+    for (i = 0; bench_fens[i]; i++) {
+        set_fen(&b, bench_fens[i]);
+        search_clear();
+        think(&b, &lim, &res);
+        total += res.nodes;
+        sig = sig * 31u + (u32)res.nodes;
+        sig = sig * 31u + res.best;
+        sig = sig * 31u + (u32)res.score;
+    }
+    u64_to_str(total, num);
+    printf("bench total d%d nodes %s signature %08x\n", depth, num, sig);
+    return 0;
+}
+
+static int verify(int depth)
+{
+    static Board b;
+    const char *err = 0;
+    char num[24];
+    int i;
+
+    for (i = 0; verify_fens[i]; i++) {
+        u64 n;
+        set_fen(&b, verify_fens[i]);
+        n = verify_tree(&b, depth, &err);
+        if (err) {
+            printf("verify d%d FAILED: %s at position %d\n", depth, err, i + 1);
+            return 1;
+        }
+        u64_to_str(n, num);
+        printf("verify d%d %s sum %08x\n", depth, num, perft_sum);
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (!asm68k_layout_ok() || !eval_asm_layout_ok()) {
+        fprintf(stderr, "identity: the assembly routines' structure offsets do not match this build\n");
+        return 3;
+    }
+    init_tables();
+    eval_init();
+    search_init();
+    if (argc == 3 && strcmp(argv[1], "bench") == 0)
+        return bench(atoi(argv[2]));
+    if (argc == 3 && strcmp(argv[1], "verify") == 0)
+        return verify(atoi(argv[2]));
+    fprintf(stderr, "usage: identity bench D | verify D\n");
+    return 2;
+}

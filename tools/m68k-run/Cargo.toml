@@ -1,0 +1,28 @@
+[package]
+name = "m68k-run"
+description = "m68k-run: runs a 680x0 program (a static ELF executable) on the CalcSim project's 68000, 68010, 68020, 68030 or 68040 interpreter, with a small system-call interface for its output, its input files and its clock."
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+name = "chip_m68k"
+path = "src/lib.rs"
+
+[[bin]]
+name = "m68k-run"
+path = "src/main.rs"
+
+[features]
+# The interpreter's test-only step mutations (timing040.rs); never on in a build that runs programs.
+step-mutate = []
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+panic = "abort"
+
+# A pinned copy of the CalcSim project's 680x0 interpreter (NOTICE), so that this repository builds
+# from itself; no dependencies.
+[workspace]

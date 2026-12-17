@@ -34,3 +34,7 @@ first release in this repository.
   (68010, 10 MHz) with all nine, 257 in C alone (`docs/MEASUREMENTS.md`).
 - **Signatures:** bench d6 369,953 nodes d9cad803 (8 MB table), 370,311 nodes 0f00bca1 (1 MB);
   bench d8 1f5e20b3; perft suite to depth 5 7b4f5cdc (`tests/signatures.json` has the full set).
+
+Same nodes, 17 Dec 2026: the engine and its routines run on every change on the 68000, 68010,
+68030 and 68040 models of `tools/m68k-run` (`tests/m68k/`), in C, with each routine checked
+against its C on every call, and with the routines alone.

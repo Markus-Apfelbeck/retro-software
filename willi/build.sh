@@ -1,13 +1,17 @@
 #!/bin/sh
 # Builds Willi, the 68k chess engine, on the host and checks it against its version's signatures:
-#   - the public-text rules (tools/lint_public.py, with its self-test);
+#   - the public-text rules (tools/lint_public.py, with its self-test), here and in tools/m68k-run;
 #   - the generated files are the generators' output, byte for byte: both 68k routine sets and
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX);
 #   - each build against tests/signatures.json: bench positions to fixed depths, the perft suite,
 #     the tree self-test and the search's A/B test, node for node;
-#   - if GNU as for m68k is installed (binutils-m68k-linux-gnu), both routine sets assemble.
+#   - if GNU as for m68k is installed (binutils-m68k-linux-gnu), both routine sets assemble;
+#   - if the m68k cross compiler (gcc-m68k-linux-gnu) and cargo are installed, the engine runs on
+#     the 68000, 68010, 68030 and 68040 models of tools/m68k-run, in C, with each routine beside its
+#     C on every call, and with the routines alone, node for node the host's (tests/m68k/run.py).
+#     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
 #   sh willi/build.sh            (from anywhere)
 set -eu
@@ -18,6 +22,7 @@ CC=${CC:-cc}
 python3 -I -B tools/lint_public.py --self-test > /dev/null
 mkdir -p build
 python3 -I -B tools/lint_public.py > build/lint.txt || { cat build/lint.txt; exit 1; }
+python3 -I -B tools/lint_public.py ../tools/m68k-run > build/lint-m68k-run.txt || { cat build/lint-m68k-run.txt; exit 1; }
 
 G=build/gen
 mkdir -p "$G/kpk"
@@ -52,5 +57,16 @@ if command -v m68k-linux-gnu-as > /dev/null 2>&1; then
   echo "willi: both 68k routine sets assemble with $(m68k-linux-gnu-as --version | head -1)"
 else
   echo "willi: GNU as for m68k not installed; the routine sets were not assembled"
+fi
+if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/null 2>&1; then
+  cargo build --release --offline --quiet --manifest-path ../tools/m68k-run/Cargo.toml
+  python3 -I -B tests/m68k/run.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run \
+    --host build/willi > build/m68k.txt || { cat build/m68k.txt; exit 1; }
+  tail -4 build/m68k.txt
+elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
+  echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
+  exit 1
+else
+  echo "willi: no m68k cross compiler or no cargo; the 68k identity runs were skipped"
 fi
 echo "Willi: the generated files are current, and both configurations reproduce their signatures"

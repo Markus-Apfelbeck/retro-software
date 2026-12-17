@@ -1,0 +1,29 @@
+m68k-run: notice on its parts and their terms
+
+1. The interpreter (src/ except main.rs, js.rs and jit/mod.rs)
+
+   A pinned copy of chip-m68k, the Motorola 680x0 interpreter of the CalcSim project's native
+   emulators (the project's own work, MIT, Copyright (c) 2026 Markus Apfelbeck), as of the main
+   line of the project's native emulator tree on 16 December 2026 (commit
+   429e3cff657884a221739e6203144aaefd9e4779). The modules copied: cpu, ops, family,
+   family_ops, m68010, timing040, memsys040, mmu, fpu, fpu_conv, fpu_exec, fpu_trans, big,
+   guestram, spec040 and jit/flight.
+
+   Changes in the copy: the three JavaScript number functions it took from the project's
+   framework (floor, round, ToInt32) are in src/js.rs, with the same definitions; comments no
+   longer carry the development tree's issue numbers and path names; two identifiers were
+   renamed (an exception's clock parameter, a byte-position local). With comments removed and
+   those renames applied, the code of every copied module is the original's, token for token.
+
+   Left out: the translator (jit, apart from its flight recorder, which the family core can
+   keep), the state snapshots and the framework they need, the SingleStepTests reader, the
+   benchmark workloads and the tests.
+
+   The interpreter is a clean-room implementation: it was written from Motorola's manuals and
+   data sheets (MC68000UM, the MC68010/MC68012 data sheet, MC68020UM, MC68030UM, MC68040UM,
+   MC68881/MC68882UM and the M68000 Programmer's Reference Manual) and ported from the
+   project's own TypeScript model; no other emulator's source was read.
+
+2. The program (src/main.rs) and the rest of this folder
+
+   The project's own work, MIT (LICENSE).

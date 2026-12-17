@@ -14,6 +14,7 @@ keep their licences (`asm80`: see its `NOTICE`); the rest are the project's own 
 | [`dp2200asm/`](dp2200asm/PINNED.md) | the project's Datapoint 2200 assembler, written from the 1971 Programmers' Manual | Python 3 | `datapoint2200/` |
 | [`lbas/`](lbas/README.md) | labelled BASIC to the numbered BASIC the 5100 wants | Python 3 | `ibm5100/calcsim-chess-ibm5100/basic` |
 | [`mktape5100/`](mktape5100/README.md) | BASIC files, storage dumps and APL workspaces onto an IBM 5100 data cartridge image | Python 3 | `ibm5100/` |
+| [`m68k-run/`](m68k-run/README.md) | runs a 680x0 program on the project's 68000, 68010, 68020, 68030 and 68040 models (a pinned copy of its interpreter) | Rust | `willi/` (the 68k identity runs) |
 | [`p88tape/`](p88tape/README.md) | Poly-88 tape images: POLYFORMAT records to and from `.cas` | Python 3 | `poly88/calcsim-chess-poly88`, `shared/poly88-tape` |
 | [`palmasm/`](palmasm/PINNED.md) | the project's assembler and disassembler for IBM's PALM processor | Rust | `ibm5100/calcsim-chess-ibm5100/palm` |
 | `palmpp/` | a few macros (CALL, RET, PUSH, POP, LI) over the PALM assembler's source; documented in `palmpp.py` itself | Python 3 | `ibm5100/calcsim-chess-ibm5100/palm` |

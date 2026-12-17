@@ -29,6 +29,8 @@ m68k/
   gen/              gen_asm68k.py, which writes both sets; to68000.py, the 68000 back end;
                     dnix2gas.py, which lets GNU as read the 68000 set
 tests/              signatures.json (the versions' signatures), check.py, the perft suite, the A/B positions
+  m68k/             the engine freestanding on the 680x0 models of tools/m68k-run: run.py, identity.c,
+                    a small C library (libc.c), the start-up code and the linker script
 tools/              the KPK and late-move-reduction table generators, the profile mapper, lint_public.py
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it)
 build.sh, Makefile  the host build and every check
@@ -83,6 +85,14 @@ It checks the public-text rules, generates the routines, the KPK bitbase and the
 again and compares them with the committed files, builds the C as strict C89 in the default and
 in the DS90's configuration, and runs both against `tests/signatures.json` (about a minute). With
 GNU as for m68k installed (`binutils-m68k-linux-gnu`) it also assembles both routine sets.
+
+With the m68k cross compiler (`gcc-m68k-linux-gnu`) and Rust's cargo as well, it runs the engine on
+the 68000, 68010, 68030 and 68040 models of [`tools/m68k-run`](../tools/m68k-run/README.md), the
+project's own processor models (about three minutes more): each processor runs a build in C, a
+build with every assembly routine checked against its C on every call, and a build with the
+routines alone, and every one must search the host's tree node for node (`tests/m68k/run.py`).
+The 68000 and 68010 run the DIAB DS90's configuration and the 68000 routines, the 68030 and
+68040 the default configuration and the 68020-040 routines. CI runs all of it.
 
 The program alone: `make -C willi` builds `willi/build/willi`; `make -C willi B=build-dnix
 CFLAGS="-O2 -DDNIX"` the DS90's configuration. On a NeXT, inside OPENSTEP 4.2 with its Developer
