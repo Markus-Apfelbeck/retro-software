@@ -144,10 +144,20 @@ def emit(weights, path, header):
 
 
 def load(paths, nparams):
-    """The dumps as (R, X csr N x (P+1), the last column the tempo sign), in file order."""
+    """The dumps as (R, X csr N x (P+1), the last column the tempo sign), in file order. The
+    triplets are gathered in blocks of 100,000 positions and packed into arrays, so that the
+    Python lists stay small (two million positions of about 90 counts each would take tens of
+    gigabytes as Python integers)."""
     import numpy as np
     import scipy.sparse as sp
-    res, rows, cols, vals = [], [], [], []
+    res, parts = [], []
+    rows, cols, vals = [], [], []
+
+    def pack():
+        parts.append((np.asarray(rows, dtype=np.int64), np.asarray(cols, dtype=np.int32),
+                      np.asarray(vals, dtype=np.float64)))
+        del rows[:], cols[:], vals[:]
+
     n = 0
     for path in paths:
         with open(path) as f:
@@ -174,8 +184,11 @@ def load(paths, nparams):
                         vals.append(v)
                 res.append(float(r))
                 n += 1
-    X = sp.csr_matrix((np.asarray(vals, dtype=np.float64), (np.asarray(rows, dtype=np.int64),
-                       np.asarray(cols, dtype=np.int32))), shape=(n, nparams + 1))
+                if n % 100000 == 0:
+                    pack()
+    pack()
+    X = sp.csr_matrix((np.concatenate([p[2] for p in parts]), (np.concatenate([p[0] for p in parts]),
+                       np.concatenate([p[1] for p in parts]))), shape=(n, nparams + 1))
     return np.asarray(res), X
 
 
