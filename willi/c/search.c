@@ -168,6 +168,17 @@ static WILLI_INLINE int quiet_history(const Board *b, u32 m, int ply)
     return h;
 }
 
+/*
+ * The history of a quiet move, for rules outside the move ordering (the reductions): Willi I's
+ * sum (unbounded; halved when one entry passes 400,000) or, with History2, the sum of the three
+ * bounded terms above (each within +-HIST_MAX, so within +-3 * HIST_MAX). Read it at the node
+ * whose picker was set up for this ply (the continuation context is the picker's).
+ */
+static WILLI_INLINE int search_history(const Board *b, u32 m, int ply)
+{
+    return OPT.history2 ? quiet_history(b, m, ply) : history[SQUARES(b)[M_FROM(m)] & 15][M_TO(m)];
+}
+
 /* One step towards the bound. |h| <= HIST_MAX and |bonus| <= 3,872 both fit in 16 bits, so the
  * product is the 68000's single MULS. */
 static WILLI_INLINE int gravity(int h, int bonus)
