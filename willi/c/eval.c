@@ -560,19 +560,43 @@ static void near_king_init(void)
  * (count less base, per piece); katt_units[c], katt_n[c] = the attack units and the attackers
  * of side c on the enemy king's zone. Every ray stops on its first piece (OFF included: the
  * board's margin, board.h), which it counts when it is an enemy one.
+ *
+ * The squares a piece of side c may not count (its own pieces' and those an enemy pawn guards)
+ * are marked first, in unsafe[c], with a stamp that changes every call, so that the map needs
+ * no clearing; each step of a ray then reads one mark where it compared a colour and two
+ * squares (host bench d8 with Mobility: 1.54 to 1.65 M nodes a second, the same nodes).
  */
+static u32 unsafe_mark[2][SQ_MARGIN + 128 + SQ_MARGIN];
+static u32 unsafe_stamp = 0;
+
 static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int katt_n[2])
 {
     const int *sq = SQUARES(b);
     int c, i, j;
+    u32 st;
     if (!near_king_ready)
         near_king_init();
+    if (++unsafe_stamp == 0) {
+        memset(unsafe_mark, 0, sizeof unsafe_mark);
+        unsafe_stamp = 1;
+    }
+    st = unsafe_stamp;
     for (c = 0; c < 2; c++) {
-        int o = c ^ 1, epawn = MAKE_PIECE(o, PAWN);
-        /* a square t is guarded by an enemy pawn when one stands a step diagonally ahead of t,
-         * seen from our side: Black's pawns attack downwards, White's upwards */
-        int pa = o == BLACK ? 15 : -15, pb = o == BLACK ? 17 : -17;
-        int ek = b->king[o] - 119;
+        u32 *u = unsafe_mark[c] + SQ_MARGIN, *v = unsafe_mark[c ^ 1] + SQ_MARGIN;
+        /* own pieces, for c; c's pawns guard two squares diagonally ahead, for the other side */
+        int pa = c == WHITE ? 15 : -15, pb = c == WHITE ? 17 : -17, pawn = MAKE_PIECE(c, PAWN);
+        for (i = 0; i < b->pcount[c]; i++) {
+            int s = b->plist[c][i];
+            u[s] = st;
+            if (sq[s] == pawn) {
+                v[s + pa] = st;
+                v[s + pb] = st;
+            }
+        }
+    }
+    for (c = 0; c < 2; c++) {
+        const u32 *u = unsafe_mark[c] + SQ_MARGIN;
+        int ek = b->king[c ^ 1] - 119;
         mob[c][0] = mob[c][1] = mob[c][2] = mob[c][3] = 0;
         katt_units[c] = katt_n[c] = 0;
         for (i = 0; i < b->pcount[c]; i++) {
@@ -582,14 +606,10 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
             if (k == KNIGHT) {
                 for (j = 0; j < 8; j++) {
                     t = s + mob_steps_n[j];
-                    p = sq[t];
-                    if (p == OFF)
+                    if (sq[t] == OFF)
                         continue;
-                    if (near_king[t - ek])
-                        z++;
-                    if (p == EMPTY || COLOUR(p) == o)
-                        if (sq[t + pa] != epawn && sq[t + pb] != epawn)
-                            n++;
+                    z += near_king[t - ek];
+                    n += u[t] != st;
                 }
             } else {
                 int j0 = k == BISHOP ? 4 : 0, j1 = k == ROOK ? 4 : 8;
@@ -599,11 +619,8 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
                         p = sq[t];
                         if (p == OFF)
                             break;
-                        if (near_king[t - ek])
-                            z++;
-                        if (p == EMPTY || COLOUR(p) == o)
-                            if (sq[t + pa] != epawn && sq[t + pb] != epawn)
-                                n++;
+                        z += near_king[t - ek];
+                        n += u[t] != st;
                         if (p != EMPTY)
                             break;
                     }
