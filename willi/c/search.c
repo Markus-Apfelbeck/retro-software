@@ -157,7 +157,7 @@ static void cont_context(const Board *b, int ply)
 
 /* The order key of a quiet move under the Willi II history; also the accessor for the
  * search's reductions. */
-static int quiet_history(const Board *b, u32 m, int ply)
+static WILLI_INLINE int quiet_history(const Board *b, u32 m, int ply)
 {
     int piece = SQUARES(b)[M_FROM(m)], to = M_TO(m), k = CONT_KEY(piece, to);
     int h = history[piece & 15][to];
