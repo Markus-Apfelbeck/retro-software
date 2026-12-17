@@ -93,23 +93,23 @@ figures (40 and 12 clocks for the two 68030 streams of section 11.3.4). The 6803
 not modelled (the tables assume it off), nor wait states (none here). Like the 68040's model,
 it is documented and plausible, not cycle-exact; it ranks code, which is its use here.
 
-| Processor | Program | C | Eleven routines |
+| Processor | Program | C | Fifteen routines |
 |---|---|---|---|
-| 68020 | default, 68020-040 routines, `-m68020` | 13,219 clocks a node | 10,534 (+25 % nodes a second) |
-| 68030 | default, 68020-040 routines, `-m68030` | 11,899 | 9,450 (+26 %) |
-| 68040 | the same, `-m68040` (for comparison) | 4,764 | 3,391 (+41 %) |
+| 68020 | default, 68020-040 routines, `-m68020` | 13,240 clocks a node | 10,377 (+28 % nodes a second) |
+| 68030 | default, 68020-040 routines, `-m68030` | 11,918 | 9,299 (+28 %) |
+| 68040 | the same, `-m68040` (for comparison) | 4,766 | 3,310 (+44 %) |
 
 The routines gain less on the 68020 and 68030 than on the 68040: they were scheduled on the
 68040's model, and the older processors spend more of a node in the instructions both the C and
 the routines need (an indexed read costs 6 clocks in the 68030's cache case against 3 on the
 68040, a taken branch 6 against 2). The instruction cache matters little in this model: with it
-off, the 68030 needs 9,613 clocks a node (+1.7 %), since the manual's tables let a sequential
+off, the 68030 needs 9,454 clocks a node (+1.7 %), since the manual's tables let a sequential
 prefetch overlap execution and the engine's loops are longer than the cache (a third of the
 fetched long words hit). Where the 68030's clocks go with the eleven routines (`m68k-run
---profile`, bench d4, the whole run): capture generator 1,465 clocks a node, search (C) 999,
-attacker scan 990, evaluation 984, quiescence 846, make 797, en-prise test 557, threshold scan
-449, unmake 419, gives-check 314, pawn structure 269, full generator 253, check information (C)
-202, the legality tests (C) about 300.
+--profile`, bench d4, the whole run): capture generator 1,466 clocks a node, attacker scan 990,
+evaluation 984, quiescence 845, search (C) 815, make 797, en-prise test 557, threshold scan 449,
+unmake 419, gives-check 314, pawn structure 269, full generator 254, legality filter 217, check
+information 168, attack test 146, the move picker's sort 104.
 
 ## The 68000 baseline: where a node's clocks go
 
@@ -146,6 +146,12 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the en-prise test, gives-check and the attack test in 68000 forms (the same three: piece codes on the cell's low byte, LEA ray steps, word compares of small values) | 21,985 | +0.7 % |
 | the register convention (`docs/ABI.md`), first stage: the threshold scan calls the attacker scan by its register entry (the attacker scan saves d4-d7 instead of eight registers, and loads no arguments from the stack; the caller keeps three registers across the call) | 21,872 | +0.5 % |
 | the convention, second stage: the quiescence calls the capture generator, make and unmake by register entries (the quiescence's count, count left and stand pat move from registers to its frame) | 21,805 | +0.3 % |
+| the evaluation written for the 68000 instead of translated (the rook terms from two `file_nibbles` words read once for both sides, the files without own pawns first, the counts summed only when not zero; each side's terms added to the sums or subtracted at once; small values read as bytes and words; the pawn-table index by one MULU), and a register entry that changes only the scratch registers, which the quiescence calls: 2,403 -> 1,474 clocks a node | 20,868 | +4.5 % |
+| check information and the legality tests in assembly (68000 instructions in both sets): `check_info` (536 -> 339 clocks a node), the quiet legality test `legal_not_in_check` with a register entry that the quiescence calls (197 -> 106, and the quiescence's call through `qs_env` gone), and the legality filter of the generated lists, `legal_filter` (the not-in-check loop and the in-check test, about 640 -> 514) | 20,452 | +2.0 % |
+| the quiescence's capture ordering in 68000 forms: the moves and their keys walked by pointers instead of an index scaled twice per move, the attacker's and the victim's kinds from their cells' low bytes with word operations (the key as the attacker's kind + 80 - 16 x (the victim's kind - 1), the same number), the selection scan counted by DBRA: the quiescence 1,871 -> 1,602 clocks a node | 20,183 | +1.3 % |
+| the full generator written for the 68000 instead of translated, as the capture generator was (a loop per side with the pawn's step, start and promotion ranks and the piece codes as constants; cells tested as their low byte, the enemy test by BTST in a mask of the enemy's codes; a piece's move word built once, each step's move one LEA from it; the en passant square less the pawn step taken once a call): 598 -> 431 clocks a node | 20,016 | +0.8 % |
+| gives-check with a register entry (a second copy of its body that saves d4-d7 and the translation's spare a3 instead of eight registers and loads no arguments), which the quiescence calls instead of going through `qs_env` | 19,968 | +0.2 % |
+| the move picker's stable sort of the quiet moves (`sort_stable`, the C's bottom-up merge sort) in assembly, 68000 instructions in both sets: the two lists merged as (score, move) records on the stack, a record moved by two MOVE.L with postincrement; the search's C 2,896 -> 2,318 clocks a node, the routine 250 | 19,640 | +1.7 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
@@ -161,6 +167,30 @@ instead of 4,007 (measured per call, bench d4). What is left is mostly the board
 into and out of the undo record, twelve long words each way at 28 clocks a word, which the next
 step took on by laying those fields out together for one MOVEM (the Board structure's
 order changed; the search did not).
+
+The evaluation was the 68020-040 routine translated, and its largest part, the rook terms (about
+900 clocks a node), did on the 68000 what costs little on a 68040: for each side, two file masks
+built with long NOT and AND operations, two `file_nibbles` lookups through shifted indexes, and
+two nibble sums of about 90 clocks each, whether or not a rook stood on such a file (it stands on
+an open file in about 3 % of the calls). Written for the 68000, a side's rooks are first reduced
+to those on files without own pawns, which is zero in about half the calls, and the sums run only
+for counts that are not zero. The phase blend (two `MULS` and a `DIVS`, about 240 clocks a call)
+is now the routine's largest single cost.
+
+Check information and the legality tests were C on the hot path, about 1,300 clocks a node with
+their callers' loops. In assembly the check information takes 339, of which about 200 is its walk
+over the enemy pieces (some 80 clocks a piece: its kind, its line through the king, the walk) and
+about 55 its saves of eleven registers. The filter's remaining cost is the evasions: a side in
+check filters the full pseudo-legal list, about 37 moves, nearly all of which fail the test that
+the move takes the checker or stands between it and the king, at about 140 clocks a move. The 68040
+gains as well (3,391 -> 3,346 clocks a node on its cost model): the three routines carry the same
+68000 instructions in both sets.
+
+The search's own C was profiled by source line (a build with `-g`, the exact profile mapped by
+`addr2line`): most of its 2,896 clocks a node were the move picker inlined into it, and the
+largest single part, about 470, the stable merge sort of the quiet moves. The sort's result is
+unique (a stable sort by score), so the routine is checked against the C on every call. The 68040
+gains too (3,346 -> 3,310 on its cost model).
 
 ## Identity
 

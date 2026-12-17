@@ -33,13 +33,20 @@ drift apart: there is one body.
 | `_gen_captures_68k_r` | a0 = where the moves go; the count back in d0 | `_qsearch_68k` |
 | `_make_move_68k_r` | d0 = the move | `_qsearch_68k` |
 | `_unmake_move_68k_r` | none | `_qsearch_68k` |
+| `_evaluate_68k_r` | none; the score back in d0 | `_qsearch_68k` |
+| `_legal_not_in_check_68k_r` | d0 = the move; 1 (legal) or 0 back in d0 | `_qsearch_68k` |
+| `_gives_check_68k_r` | d0 = the move; 1 (check) or 0 back in d0 | `_qsearch_68k` |
 
-Make and unmake keep a second copy of their body for the register entry, beside the C entry's own, because the
-search's C calls them as often as the quiescence does and a C entry that calls the register entry would cost those
+Make, unmake and gives-check keep a second copy of their body for the register entry, beside the C entry's own, because the
+search's C calls them as often as the quiescence does (gives-check more often) and a C entry that calls the register entry would cost those
 calls more than the register entry saves. Their register entries hand en passant and castling to the C functions
-by the C convention. The quiescence's C entry keeps d2, d3 and a2 for its C caller; its recursion keeps what it
+by the C convention. The evaluation and the quiet legality test live in the scratch registers alone
+(d0-d3, a0-a2): their register entries save nothing (the legality test calls the attack test and
+legal_by_make() by the C convention, which keeps everything else), and their C entries keep the C
+caller's registers around one call of them. The quiescence's C entry keeps d2, d3 and a2 for its C caller; its recursion keeps what it
 needs across a call in d4-d7, a5, a6 and its frame.
 
-The 68020-040 set has no register entries yet. Its routines keep the C convention, which costs a 68040 far less
+The 68020-040 set carries the legality test's register entry (its routines with 68000 instructions are the same in both sets), but
+its quiescence calls the routines through `qs_env`. Its routines keep the C convention, which costs a 68040 far less
 (MOVEM there is about a clock a register). A port that adopts the convention for the 68020-040 set, or a front end
 that calls routines directly (Amiga, Falcon), follows the table above.

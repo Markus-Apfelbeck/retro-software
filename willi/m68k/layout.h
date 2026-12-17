@@ -60,3 +60,9 @@
 #define ASM_QS_IN_CHECK 60
 #define ASM_QS_OPT_DELTA 64
 #define ASM_QS_OPT_SEE_QS 68
+#define ASM_CI_CHECKERS 0
+#define ASM_CI_CHECKER 4
+#define ASM_CI_NPINS 8
+#define ASM_CI_PIN_SQ 12
+#define ASM_CI_PIN_DIR 44
+#define ASM_CI_SIZE 76

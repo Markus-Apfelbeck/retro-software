@@ -91,14 +91,39 @@ machines share one engine, developed in the open in this repository, and named i
 is the state the two shipped programs run; the DS90's patches became settings, and the copies stop
 here.
 
-## 7. The 68020 and 68030 measured (17 December)
+## 7. The 68000 baseline (17 December)
+
+The 68000 routines had been the 68040 routines translated: correct, but shaped for a processor with
+a 32-bit bus, scaled indexes and cheap register saves. On the 68000 every long operand costs a second
+bus cycle, a square index is shifted at each use, and saving and restoring eleven registers by MOVEM
+costs about 200 clocks (Motorola, *M68000 Family Programmer's Reference Manual* and *MC68000 8-/16-/32-Bit
+Microprocessors User's Manual*, instruction execution times). With the processor models of
+`tools/m68k-run`, which count the 68000's bus cycles exactly, every step could be measured to the
+clock on the same bench (depth 4, ten positions, 49,091 nodes), and an exact profile by function
+showed where the clocks went (`docs/MEASUREMENTS.md`).
+
+The work went routine by routine, by the size of the profile's entries, and each step searched the
+same tree: the pawn structure into assembly; make and unmake written for the 68000, then the board's
+undo state laid out for one MOVEM; the quiescence search into assembly; the capture generator, the
+exchange's scans, the en-prise test, gives-check and the attack test written for the 68000; a
+register convention for calls between routines (`docs/ABI.md`); the evaluation written for the
+68000; check information and the legality tests in assembly; the quiescence's capture ordering in 68000
+forms; the full generator written for the 68000; gives-check by register from the quiescence. The
+search's clocks a node on the 68000 went from 25,027 with the nine translated routines to 19,968,
+below the 20,000 set as the 68000 baseline's aim; the move picker's sort in assembly then took it
+to 19,640. Two lessons from the way: converting a C body into assembly gains less than its share of the
+profile suggests, because most of its time lies in the routines it calls; and a register convention
+pays only for routines that fit its scratch registers, which the evaluation, written for it, was the
+first to do.
+
+## 8. The 68020 and 68030 measured (17 December)
 
 Until then the project's processor models counted clocks exactly on the 68000 and 68010 and by a
 cost model on the 68040; the 68020 and 68030, the processors of the Amiga 1200 and 3000 and the
 Atari Falcon, ran Willi node for node but could not time it. On 17 December the project's
 68020/68030 core got its cost model, built from the two processors' user's manuals (Motorola,
 MC68020 User's Manual, 1984, section 9; MC68030 User's Manual, third edition, 1990, section 11),
-and `tools/m68k-run` took it over. The first figures: the C at 11,899 clocks a node on the 68030
-and the routines of the 68020-040 set at 9,450, a gain of 26 %, against 41 % on the 68040
+and `tools/m68k-run` took it over. The first figures: the C at 11,918 clocks a node on the 68030
+and the routines of the 68020-040 set at 9,299, a gain of 28 %, against 44 % on the 68040
 (MEASUREMENTS.md). The routines had been scheduled on the 68040; the older processors are the
 next target of the speed work.
