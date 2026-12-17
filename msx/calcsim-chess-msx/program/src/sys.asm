@@ -104,6 +104,9 @@ ENGNAM: DB      "CHESSENGBIN"
 ; main ROM's slot (BASIC in page 1). Interrupts must be off: with RAM in page 0
 ; the BIOS's interrupt routine is gone. All registers but AF kept.
 ;------------------------------------------------------------------------------
+        IFDEF   CART
+RAMIN:  jp      RAMINP                  ; (2026.3 r4) in page 3 (fshim.asm), for a loader's start
+        ELSE
 RAMIN:  push    bc
         ld      a,(RAM0)                ; RAMAD0/RAMAD1, as the disk ROM found them at boot
         ld      c,0
@@ -113,6 +116,7 @@ RAMIN:  push    bc
         call    SETSLT
         pop     bc
         ret
+        ENDIF
 ; ROMIN: pages 0 and 1 back to the main ROM's slot (see RAMIN above).
 ROMIN:  push    bc
         ld      a,(ROMSLT)              ; the main ROM's slot for page 0, BASIC's for page 1

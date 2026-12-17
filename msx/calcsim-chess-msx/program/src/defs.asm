@@ -56,6 +56,10 @@ FSHIM   EQU 0D880h      ; Disk BASIC's entry DOSENT, at the bottom of the UI's s
 BDOS    EQU 0F37Dh      ; Disk BASIC's system call entry (C = function)
         ENDIF
 HREAD   EQU 0FF07h      ; H.READ: BASIC's "Ok"; the cartridge starts from its first call (cart.asm)
+LDRFLG  EQU 0DB40h      ; (2026.3 r4) how the cartridge started (cart.asm): 0FFh by the BIOS or BASIC, 1 by a
+                        ; loader, 2 by a loader and its files are in VRAM (fshim.asm STAGEP). In the stack's
+                        ; room above the file shim and below the stack's deepest measured use (DC6Eh); CREADY
+                        ; writes it before anything else of the program runs, and SYSINIT does not clear it.
 HSTKE   EQU 0FEDAh      ; H.STKE: a loader pushes its address as the return of a cartridge's INIT (cart.asm CLOADR)
 HIMEM   EQU 0FC4Ah
 JIFFY   EQU 0FC9Eh      ; the BIOS's frame counter (before TAKEOVR)

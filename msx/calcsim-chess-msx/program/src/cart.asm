@@ -143,7 +143,7 @@ CINIT:  xor     a                       ; both page-1 windows to their power-on 
         call    CBASIC
         jp      nz,CREADY               ; no BASIC, so no "Ok" will ever come: start now
         call    CLOADR
-        jp      z,CREADY                ; a loader's start: nothing to return to, start now
+        jp      z,CLDRGO                ; a loader's start: nothing to return to, start now
         ld      hl,CREADY
         ld      (HREAD + 2),hl
         ld      a,0C9h
@@ -231,7 +231,11 @@ CBASIC: ld      hl,4666h
 ; init.asm SYSINIT), the program to 8000h, then its start. It never returns;
 ; nothing of the caller's frame is kept.
 ;------------------------------------------------------------------------------
-CREADY: di
+CREADY: ld      a,0FFh                  ; the BIOS's or BASIC's start (LDRFLG, defs.asm)
+        jr      CREADA
+CLDRGO: ld      a,1                     ; a loader's start (2026.3 r4: fshim.asm STAGEP, RAMINP)
+CREADA: ld      (LDRFLG),a
+        di
         ld      sp,STACKT               ; the program's own stack (this call never returns)
         ld      a,0C9h
         ld      (HREAD),a
