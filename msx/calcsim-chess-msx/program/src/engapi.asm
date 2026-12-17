@@ -133,6 +133,11 @@ SEGPRE:
         ld      h,a
         ld      l,a
         ld      (XALL+1),hl
+        IFDEF   CART
+        ld      a,(LDRFLG)              ; (2026.3 r4) a loader's start: no EXTBIO, the engine probes
+        inc     a                       ; (fshim.asm, the loader's start)
+        ret     nz
+        ENDIF
         ld      a,(HOKVLD)
         rra
         ret     nc                      ; no extended BIOS
