@@ -1,0 +1,825 @@
+/*
+ * eval.c -- Willi: static evaluation (the design of LEO, the project's 6502 engine,
+ * and Xaver, its Z80 engine).
+ *
+ * Terms, all in centipawns, tapered between middle game (mg) and end game (eg) by the
+ * non-pawn material on the board (phase 24 = all minor and major pieces present):
+ *   - material and piece-square tables: Michniewski's "simplified evaluation function"
+ *     tables, the base tables of LEO, with his separate king tables for the
+ *     middle and the end game;[^simp]
+ *   - pawn structure: doubled, isolated, and passed pawns by rank (larger in the end game);
+ *   - bishop pair; rooks on open and half-open files;
+ *   - king shield in the middle game (an own pawn one or two ranks in front of a castled
+ *     king, on its file and the two beside it);
+ *   - mop-up for a pawnless side far behind: drive its king to the edge and bring the other
+ *     king near (as in LEO, after the mop-up idea of the chess programming
+ *     literature);
+ *   - a small bonus for the side to move (tempo).
+ * Every weight is in the table W below, so that a Texel tuning run can rewrite it in
+ * one place.[^texel] Integer arithmetic only: the result is bit-identical on the host and on
+ * the 68040, which the search identity gate relies on.
+ *
+ * [^simp]: Tomasz Michniewski, "Simplified evaluation function" (2005), as published on the
+ *   chess programming wiki.
+ * [^texel]: Peter Österlund, "Texel's tuning method" (2014), ibid.
+ *
+ * Our own code, MIT licence.
+ */
+#include <stdio.h>
+#include <string.h>
+#include "eval.h"
+
+/* Tables from White's side, rank 8 first, as Michniewski prints them; index by
+ * (7 - rank) * 8 + file for White and rank * 8 + file for Black. */
+static const short hand_pawn[64] = {
+      0,  0,  0,  0,  0,  0,  0,  0,
+     50, 50, 50, 50, 50, 50, 50, 50,
+     10, 10, 20, 30, 30, 20, 10, 10,
+      5,  5, 10, 25, 25, 10,  5,  5,
+      0,  0,  0, 20, 20,  0,  0,  0,
+      5, -5,-10,  0,  0,-10, -5,  5,
+      5, 10, 10,-20,-20, 10, 10,  5,
+      0,  0,  0,  0,  0,  0,  0,  0 };
+static const short hand_knight[64] = {
+    -50,-40,-30,-30,-30,-30,-40,-50,
+    -40,-20,  0,  0,  0,  0,-20,-40,
+    -30,  0, 10, 15, 15, 10,  0,-30,
+    -30,  5, 15, 20, 20, 15,  5,-30,
+    -30,  0, 15, 20, 20, 15,  0,-30,
+    -30,  5, 10, 15, 15, 10,  5,-30,
+    -40,-20,  0,  5,  5,  0,-20,-40,
+    -50,-40,-30,-30,-30,-30,-40,-50 };
+static const short hand_bishop[64] = {
+    -20,-10,-10,-10,-10,-10,-10,-20,
+    -10,  0,  0,  0,  0,  0,  0,-10,
+    -10,  0,  5, 10, 10,  5,  0,-10,
+    -10,  5,  5, 10, 10,  5,  5,-10,
+    -10,  0, 10, 10, 10, 10,  0,-10,
+    -10, 10, 10, 10, 10, 10, 10,-10,
+    -10,  5,  0,  0,  0,  0,  5,-10,
+    -20,-10,-10,-10,-10,-10,-10,-20 };
+static const short hand_rook[64] = {
+      0,  0,  0,  0,  0,  0,  0,  0,
+      5, 10, 10, 10, 10, 10, 10,  5,
+     -5,  0,  0,  0,  0,  0,  0, -5,
+     -5,  0,  0,  0,  0,  0,  0, -5,
+     -5,  0,  0,  0,  0,  0,  0, -5,
+     -5,  0,  0,  0,  0,  0,  0, -5,
+     -5,  0,  0,  0,  0,  0,  0, -5,
+      0,  0,  0,  5,  5,  0,  0,  0 };
+static const short hand_queen[64] = {
+    -20,-10,-10, -5, -5,-10,-10,-20,
+    -10,  0,  0,  0,  0,  0,  0,-10,
+    -10,  0,  5,  5,  5,  5,  0,-10,
+     -5,  0,  5,  5,  5,  5,  0, -5,
+      0,  0,  5,  5,  5,  5,  0, -5,
+    -10,  5,  5,  5,  5,  5,  0,-10,
+    -10,  0,  5,  0,  0,  0,  0,-10,
+    -20,-10,-10, -5, -5,-10,-10,-20 };
+static const short hand_king_mg[64] = {
+    -30,-40,-40,-50,-50,-40,-40,-30,
+    -30,-40,-40,-50,-50,-40,-40,-30,
+    -30,-40,-40,-50,-50,-40,-40,-30,
+    -30,-40,-40,-50,-50,-40,-40,-30,
+    -20,-30,-30,-40,-40,-30,-30,-20,
+    -10,-20,-20,-20,-20,-20,-20,-10,
+     20, 20,  0,  0,  0,  0, 20, 20,
+     20, 30, 10,  0,  0, 10, 30, 20 };
+static const short hand_king_eg[64] = {
+    -50,-40,-30,-20,-20,-30,-40,-50,
+    -30,-20,-10,  0,  0,-10,-20,-30,
+    -30,-10, 20, 30, 30, 20,-10,-30,
+    -30,-10, 30, 40, 40, 30,-10,-30,
+    -30,-10, 30, 40, 40, 30,-10,-30,
+    -30,-10, 20, 30, 30, 20,-10,-30,
+    -30,-30,  0,  0,  0,  0,-30,-30,
+    -50,-30,-30,-30,-30,-30,-30,-50 };
+
+/*
+ * The tables in use: the hand tables above, or the Texel-tuned ones of eval_tuned.c when the
+ * TunedEval option is on (eval_use_tuned()). Only eval_init() and the Texel code read them;
+ * the evaluation itself reads piece_sq[], which eval_init() builds from them.
+ */
+static const short *pst[7] = {
+    0, hand_pawn, hand_knight, hand_bishop, hand_rook, hand_queen, 0 };
+static const short *pst_king_mg = hand_king_mg, *pst_king_eg = hand_king_eg;
+
+EvalWeights W = {
+    { 0, 100, 320, 330, 500, 900, 0 },              /* material */
+    10, 20,                                          /* doubled mg, eg */
+    10, 15,                                          /* isolated mg, eg */
+    { 0, 5, 10, 20, 35, 60, 100, 0 },                /* passed mg by relative rank */
+    { 0, 10, 20, 40, 70, 120, 200, 0 },              /* passed eg */
+    30, 50,                                          /* bishop pair mg, eg */
+    20, 10,                                          /* rook on open file mg, eg */
+    10, 5,                                           /* rook on half-open file mg, eg */
+    10, 20,                                          /* king shield: pawn two ahead, none */
+    10, 4,                                           /* mop-up: centre distance, king distance */
+    10                                               /* tempo */
+};
+
+int eval_tuned = 0;
+int eval_bishop_pair = 1;
+int eval_passer_kings = 0;
+int eval_pawn_endings = 0;
+int eval_kpk = 0;
+
+extern const unsigned char kpk_attacker_to_move[12288], kpk_defender_to_move[12288];
+
+/*
+ * The KPK bitbase (kpk_data.c; generator tools/kpkgen.py, the project's
+ * retrograde analysis, also used by Xaver):
+ * exact win/draw for king and pawn against king. The position is brought into the tables'
+ * normal form: the pawn side White (a black pawn side mirrored by rank), the pawn on files
+ * a-d (files e-h mirrored); squares counted 8 * rank + file.
+ */
+int kpk_probe(const Board *b)
+{
+    int c, s, pawn = -1, wk, bk, pf, pr, idx;
+    const unsigned char *t;
+    if (b->pcount[WHITE] + b->pcount[BLACK] != 3)
+        return -1;
+    c = b->pcount[WHITE] == 2 ? WHITE : BLACK;
+    for (s = 0; s < b->pcount[c]; s++)
+        if (KIND(SQUARES(b)[b->plist[c][s]]) == PAWN)
+            pawn = b->plist[c][s];
+    if (pawn < 0)
+        return -1;
+#define SQ64(x) (RANK_OF(x) * 8 + FILE_OF(x))
+    wk = SQ64(b->king[c]);
+    bk = SQ64(b->king[c ^ 1]);
+    pawn = SQ64(pawn);
+#undef SQ64
+    if (c == BLACK) {
+        wk ^= 56;
+        bk ^= 56;
+        pawn ^= 56;
+    }
+    if ((pawn & 7) > 3) {
+        wk ^= 7;
+        bk ^= 7;
+        pawn ^= 7;
+    }
+    pf = pawn & 7;
+    pr = pawn >> 3;
+    idx = (pf * 6 + pr - 1) * 4096 + wk * 64 + bk;
+    t = b->side == c ? kpk_attacker_to_move : kpk_defender_to_move;
+    return (t[idx >> 3] >> (idx & 7)) & 1;
+}
+
+static const int phase_weight[7] = { 0, 0, 1, 1, 2, 4, 0 };
+
+/*
+ * The tables the board's piece primitives add up (board.h): for each piece code and square,
+ * material plus piece-square value, White's positive and Black's negative, so that the
+ * running sums are White minus Black at once. Called once before the first position is set,
+ * and again whenever W changes (a tuning run).
+ */
+/* file_nibbles[m]: 0xF in nibble f for every file f in the 8-bit mask m (filled by eval_init). */
+u32 file_nibbles[256];             /* not static: m68k/evaluate.s reads it */
+
+/* The sum of the eight 4-bit counts in x, when it is below 16 (at most ten rooks a side): the
+ * partial sums never carry into the next nibble. */
+static WILLI_INLINE int nibble_sum(u32 x)
+{
+    x += x >> 16;
+    x += x >> 8;
+    x += x >> 4;
+    return (int)(x & 15);
+}
+
+void eval_init(void)
+{
+    int c, k, s;
+    for (s = 0; s < 256; s++)
+        for (k = 0, file_nibbles[s] = 0; k < 8; k++)
+            if (s & (1 << k))
+                file_nibbles[s] |= (u32)15 << (4 * k);
+    for (c = 0; c < 2; c++)
+        for (k = PAWN; k <= KING; k++) {
+            int p = MAKE_PIECE(c, k), sign = c == WHITE ? 1 : -1;
+            phase_weight_of[p] = phase_weight[k];
+            for (s = 0; s < 128; s++) {
+                int rel, idx;
+                if (OFFBOARD(s))
+                    continue;
+                rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+                idx = (7 - rel) * 8 + FILE_OF(s);
+                if (k == KING) {
+                    piece_sq[p][s].mg = sign * pst_king_mg[idx];
+                    piece_sq[p][s].eg = sign * pst_king_eg[idx];
+                } else {
+                    piece_sq[p][s].mg = sign * (W.material[k] + pst[k][idx]);
+                    piece_sq[p][s].eg = sign * (W.material[k] + pst[k][idx]);
+                }
+            }
+        }
+}
+
+/*
+ * The pawn table. Doubled, isolated and passed pawns depend on the pawns alone, which change
+ * on few moves, so their sum is kept per pawn structure (the board's pawn key) together with
+ * the files each side has pawns on, which the rook terms ask. A table of 16,384 entries hits in
+ * about every probe of a search; a miss costs one walk over the pawns.
+ */
+typedef struct {
+    u32 lo, hi;                 /* pawn key; valid only if 'used' */
+    int mg, eg;                 /* pawn terms, White minus Black */
+    unsigned char files[2];     /* bit f: the side has a pawn on file f */
+    unsigned char used;
+    unsigned char npass[2];     /* passed pawns per side ... */
+    unsigned char passer[2][8]; /* ... and their squares (for the king terms, which the
+                                 * pawn key cannot cover: they depend on the kings) */
+} PawnEntry;
+
+#define PAWN_TABLE 16384
+PawnEntry pawn_table[PAWN_TABLE];  /* not static: m68k/evaluate.s reads it */
+
+/* Fill pawn-table entry e for the board's pawns (a miss of pawn_entry()). */
+static void pawn_fill(const Board *b, PawnEntry *e)
+{
+    int pawns[2][10];                   /* pawn count per file, files 0..7 at index 1..8 */
+    int rearmost[2][10];                /* rank of the rearmost own pawn per file (relative) */
+    int c, i, f, s, rel;
+
+    for (c = 0; c < 2; c++)
+        for (f = 0; f < 10; f++) {
+            pawns[c][f] = 0;
+            rearmost[c][f] = 8;
+        }
+    e->mg = e->eg = 0;
+    e->files[WHITE] = e->files[BLACK] = 0;
+    e->npass[WHITE] = e->npass[BLACK] = 0;
+    for (c = 0; c < 2; c++)
+        for (i = 0; i < b->pcount[c]; i++) {
+            s = b->plist[c][i];
+            if (KIND(SQUARES(b)[s]) != PAWN)
+                continue;
+            f = FILE_OF(s);
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            pawns[c][f + 1]++;
+            if (rel < rearmost[c][f + 1])
+                rearmost[c][f + 1] = rel;
+            e->files[c] |= (unsigned char)(1 << f);
+        }
+    /* Each side's terms summed, then added for White and subtracted for Black (15 Dec
+     * 2026), as evaluate_c() does; NeXT cc multiplied every term by the sign. */
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, smg = 0, seg = 0;
+        for (i = 0; i < b->pcount[c]; i++) {
+            int passed = 1, ff;
+            s = b->plist[c][i];
+            if (KIND(SQUARES(b)[s]) != PAWN)
+                continue;
+            f = FILE_OF(s) + 1;
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            if (pawns[c][f] > 1 && rel != rearmost[c][f]) {    /* charge each extra pawn once */
+                smg -= W.doubled_mg;
+                seg -= W.doubled_eg;
+            }
+            if (pawns[c][f - 1] == 0 && pawns[c][f + 1] == 0) {
+                smg -= W.isolated_mg;
+                seg -= W.isolated_eg;
+            }
+            /* Passed: no enemy pawn ahead on this file or the two beside it. The enemy pawn
+             * nearest to its own back rank on a file is its rearmost one (relative rank ro,
+             * absolute rank 7 - ro for an enemy of White, ro for an enemy of Black, with no
+             * pawn as ro = 8); it is ahead of ours exactly when that rank lies beyond ours. */
+            for (ff = f - 1; ff <= f + 1 && passed; ff++) {
+                int ro = rearmost[o][ff];
+                if (ro < 8 && (c == WHITE ? 7 - ro > RANK_OF(s) : ro < RANK_OF(s)))
+                    passed = 0;
+            }
+            if (passed) {
+                smg += W.passed_mg[rel];
+                seg += W.passed_eg[rel];
+                if (e->npass[c] < 8)
+                    e->passer[c][e->npass[c]++] = (unsigned char)s;
+            }
+        }
+        if (c == WHITE) {
+            e->mg += smg;
+            e->eg += seg;
+        } else {
+            e->mg -= smg;
+            e->eg -= seg;
+        }
+    }
+    e->lo = b->pkey_lo;
+    e->hi = b->pkey_hi;
+    e->used = 1;
+}
+
+/* pawn_fill() for the 68040 evaluate (m68k/evaluate.s), which does the hit test itself. */
+void eval_pawn_fill(const Board *b, PawnEntry *e)
+{
+    pawn_fill(b, e);
+}
+
+/* The layout m68k/evaluate.s assumes (m68k/layout.h): checked at start-up with ASM68K_EVALUATE. */
+#ifdef ASM68K_EVALUATE
+#include <stddef.h>
+#include "m68k/layout.h"
+int eval_asm_layout_ok(void)
+{
+    return sizeof(PawnEntry) == ASM_PE_SIZE && offsetof(PawnEntry, mg) == ASM_PE_MG
+        && offsetof(PawnEntry, eg) == ASM_PE_EG && offsetof(PawnEntry, files) == ASM_PE_FILES
+        && offsetof(PawnEntry, used) == ASM_PE_USED && offsetof(PawnEntry, hi) == ASM_PE_HI
+        && offsetof(EvalWeights, bishop_pair_mg) == ASM_W_BISHOP_PAIR_MG
+        && offsetof(EvalWeights, rook_open_mg) == ASM_W_ROOK_OPEN_MG
+        && offsetof(EvalWeights, rook_half_mg) == ASM_W_ROOK_HALF_MG
+        && offsetof(EvalWeights, shield_two) == ASM_W_SHIELD_TWO
+        && offsetof(EvalWeights, shield_none) == ASM_W_SHIELD_NONE
+        && offsetof(EvalWeights, tempo) == ASM_W_TEMPO && PAWN_TABLE == 16384;
+}
+#else
+int eval_asm_layout_ok(void)
+{
+    return 1;
+}
+#endif
+
+/* The pawn table's entry for the board's pawns; a hit costs no call (15 Dec 2026). */
+static WILLI_INLINE const PawnEntry *pawn_entry(const Board *b)
+{
+    PawnEntry *e = &pawn_table[b->pkey_lo & (PAWN_TABLE - 1)];
+    if (!(e->used && e->lo == b->pkey_lo && e->hi == b->pkey_hi))
+        pawn_fill(b, e);
+    return e;
+}
+
+/* Manhattan distance of a square from the centre: 0 (d4-e5) .. 6 (corners). */
+static int centre_distance(int s)
+{
+    int f = FILE_OF(s), r = RANK_OF(s);
+    int df = f < 4 ? 3 - f : f - 4, dr = r < 4 ? 3 - r : r - 4;
+    return df + dr;
+}
+
+/*
+ * All terms are summed as White minus Black. Material and piece-square values come from the
+ * board's running sums, the pawn terms from the pawn table; what is left to do per call is
+ * the rooks, the bishop pair, the king shield and the rare mop-up.
+ */
+/*
+ * The middle- and end-game sums, White minus Black, before the phase blend: evaluate_c() up
+ * to the blend (split off on 15 Dec 2026 so that the Texel tuner's feature dump can check its
+ * linear form against the evaluation itself, term for term: eval_features() below).
+ */
+void eval_sums(const Board *b, int *mg_out, int *eg_out)
+{
+    const PawnEntry *pe = pawn_entry(b);
+    int mg = b->psq_mg + pe->mg, eg = b->psq_eg + pe->eg;
+    int c, i;
+
+    /*
+     * The side terms, summed per side and added or subtracted once: until 15 Dec 2026
+     * each term was multiplied by the side's sign, a 32-bit multiply per term on the 68040
+     * (and n x weight where n, the rooks on a file kind, is almost always 1). Same sums.
+     */
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, smg = 0, seg = 0;
+        /*
+         * Rooks on files without own pawns: open, or half-open against enemy pawns. The
+         * board keeps a 4-bit count of rooks per file (rook_files); the files that score are
+         * a mask from the pawn table, widened to a nibble mask by file_nibbles[]; the rooks
+         * on them are the sum of the masked nibbles. Until 15 Dec 2026 this scanned the
+         * piece list for rooks: 36 % of evaluate()'s time on the emulated 68040. Same sum, cut work.
+         */
+        if (b->rook_files[c]) {
+            int own = pe->files[c], their = pe->files[o];
+            int n_open = nibble_sum(b->rook_files[c] & file_nibbles[~(own | their) & 0xff]);
+            int n_half = nibble_sum(b->rook_files[c] & file_nibbles[~own & their & 0xff]);
+            if (n_open) {
+                smg += n_open == 1 ? W.rook_open_mg : n_open * W.rook_open_mg;
+                seg += n_open == 1 ? W.rook_open_eg : n_open * W.rook_open_eg;
+            }
+            if (n_half) {
+                smg += n_half == 1 ? W.rook_half_mg : n_half * W.rook_half_mg;
+                seg += n_half == 1 ? W.rook_half_eg : n_half * W.rook_half_eg;
+            }
+        }
+        if (eval_bishop_pair && b->count[MAKE_PIECE(c, BISHOP)] >= 2) {
+            smg += W.bishop_pair_mg;
+            seg += W.bishop_pair_eg;
+        }
+        /* King shield (middle game only): a king on its back rank, castled to either wing. */
+        {
+            int ks = b->king[c], kf = FILE_OF(ks), kr = RANK_OF(ks);
+            int back = c == WHITE ? 0 : 7, fwd = c == WHITE ? 16 : -16;
+            if (kr == back && (kf <= 2 || kf >= 5)) {
+                int ff, pawn = MAKE_PIECE(c, PAWN);
+                for (ff = kf - 1; ff <= kf + 1; ff++) {
+                    if (ff < 0 || ff > 7)
+                        continue;
+                    if (SQUARES(b)[SQ(ff, back) + fwd] == pawn)
+                        continue;
+                    if (SQUARES(b)[SQ(ff, back) + 2 * fwd] == pawn)
+                        smg -= W.shield_two;
+                    else
+                        smg -= W.shield_none;
+                }
+            }
+        }
+        if (c == WHITE) {
+            mg += smg;
+            eg += seg;
+        } else {
+            mg -= smg;
+            eg -= seg;
+        }
+    }
+
+    /*
+     * Kings and passed pawns (LEO's term; +12.3 Elo [+4.4, +20.3] in LEO's self-play test). For each passed
+     * pawn with its stop square S on the 5th rank or beyond (relative rank r = 4..7), the end
+     * game gains 2^(r-3) cp per step of (2 x the defending king's distance to S - the own
+     * king's distance to S): the escorting king near, the enemy king far. LEO adds it only
+     * in its end-game phase; here it goes into the end-game half of the tapered sum, so it
+     * fades in with the material leaving the board. The form is LEO's power-of-two
+     * approximation of a passed-pawn term known from the literature (R. Fine, Basic Chess
+     * Endings (Philadelphia, 1941), on the escorting king).
+     */
+    if (eval_passer_kings)
+        for (c = 0; c < 2; c++) {
+            int sign = c == WHITE ? 1 : -1, fwd = c == WHITE ? 16 : -16;
+            int own = b->king[c], their = b->king[c ^ 1];
+            for (i = 0; i < pe->npass[c]; i++) {
+                int s = pe->passer[c][i] + fwd, r = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+                int dt, du, f1, r1;
+                if (r < 4)
+                    continue;
+                f1 = FILE_OF(their) - FILE_OF(s); r1 = RANK_OF(their) - RANK_OF(s);
+                if (f1 < 0) f1 = -f1;
+                if (r1 < 0) r1 = -r1;
+                dt = f1 > r1 ? f1 : r1;
+                f1 = FILE_OF(own) - FILE_OF(s); r1 = RANK_OF(own) - RANK_OF(s);
+                if (f1 < 0) f1 = -f1;
+                if (r1 < 0) r1 = -r1;
+                du = f1 > r1 ? f1 : r1;
+                eg += sign * (1 << (r - 3)) * (2 * dt - du);
+            }
+        }
+
+    /*
+     * Pawn endings (LEO's term; +6.7 Elo [-1.0, +14.5] in LEO's non-regression test; it fixed
+     * real losses in which the engine traded into, or misplayed, a lost king-and-pawn ending).
+     * Only with no piece but kings and pawns on the board (phase 0):
+     *   - each pawn of the difference is worth 64 cp more than its material value;
+     *   - the rule of the square: a passer whose stop square is on the 5th rank or beyond
+     *     (relative rank r = 4..7, counted from 0) needs n = 8 - r moves to queen; the
+     *     defending king catches it when its distance to the queening square is at most n, or
+     *     n + 1 when it is the defender's move. An uncatchable passer is worth 512 cp.
+     * The rule ignores the own king and pawns in the way, as LEO's does; the KPK bitbase
+     * (below, option KPK) is exact where the rule is not.
+     */
+    if (eval_pawn_endings && b->phase == 0) {
+        eg += 64 * (b->count[MAKE_PIECE(WHITE, PAWN)] - b->count[MAKE_PIECE(BLACK, PAWN)]);
+        for (c = 0; c < 2; c++) {
+            int sign = c == WHITE ? 1 : -1, fwd = c == WHITE ? 16 : -16, their = b->king[c ^ 1];
+            for (i = 0; i < pe->npass[c]; i++) {
+                int s = pe->passer[c][i] + fwd, r = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+                int q = SQ(FILE_OF(s), c == WHITE ? 7 : 0), n = 8 - r, f1, r1, d;
+                if (r < 4)
+                    continue;
+                f1 = FILE_OF(their) - FILE_OF(q); r1 = RANK_OF(their) - RANK_OF(q);
+                if (f1 < 0) f1 = -f1;
+                if (r1 < 0) r1 = -r1;
+                d = f1 > r1 ? f1 : r1;
+                if (d > n + (b->side != c ? 1 : 0))
+                    eg += sign * 512;
+            }
+        }
+    }
+
+    /* Mop-up: a pawnless side at least a rook behind in pieces is driven to the edge. */
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1;
+        if (b->count[MAKE_PIECE(o, PAWN)] == 0) {
+            int k, nonpawn_c = 0, nonpawn_o = 0;
+            for (k = KNIGHT; k <= QUEEN; k++) {
+                nonpawn_c += W.material[k] * b->count[MAKE_PIECE(c, k)];
+                nonpawn_o += W.material[k] * b->count[MAKE_PIECE(o, k)];
+            }
+            if (nonpawn_c - nonpawn_o >= W.material[ROOK]) {
+                int wk = b->king[o], sk = b->king[c];
+                int fd = FILE_OF(wk) - FILE_OF(sk), rd = RANK_OF(wk) - RANK_OF(sk);
+                if (fd < 0) fd = -fd;
+                if (rd < 0) rd = -rd;
+                eg += (c == WHITE ? 1 : -1) * (W.mop_centre * centre_distance(wk) + W.mop_kings * (14 - fd - rd));
+            }
+        }
+    }
+
+    *mg_out = mg;
+    *eg_out = eg;
+}
+
+int evaluate_c(const Board *b)
+{
+    int kpk = eval_kpk ? kpk_probe(b) : -1;
+    int mg, eg, phase, score;
+
+    eval_sums(b, &mg, &eg);
+    phase = b->phase > 24 ? 24 : b->phase;
+#if WILLI_MUL16
+    /* 16-bit products where the values fit (config.h); the same score. */
+    if (mg == (short)mg && eg == (short)eg)
+        score = ((long)(short)mg * (short)phase + (long)(short)eg * (short)(24 - phase)) / 24;
+    else
+#endif
+    score = (mg * phase + eg * (24 - phase)) / 24;
+    if (kpk == 0)
+        return 0;                   /* a drawn KPK position, by the table */
+    if (kpk == 1)                   /* won: the static score plus 600 for the pawn side (Xaver's KPK weight) */
+        score += b->count[MAKE_PIECE(WHITE, PAWN)] ? 600 : -600;
+    if (b->side == BLACK)
+        score = -score;
+    return score + W.tempo;
+}
+
+/*
+ * Dead positions (FIDE Art. 5.2.2) that the search scores as draws at once: K-K, K+minor-K,
+ * and K+B-K+B with bishops on squares of one colour.
+ */
+int insufficient_material(const Board *b)
+{
+    int c, i, minors[2] = { 0, 0 }, bishop_colour[2] = { -1, -1 };
+    if (b->pcount[WHITE] + b->pcount[BLACK] > 4)
+        return 0;
+    for (c = 0; c < 2; c++)
+        for (i = 0; i < b->pcount[c]; i++) {
+            int s = b->plist[c][i], k = KIND(SQUARES(b)[s]);
+            if (k == KING)
+                continue;
+            if (k != KNIGHT && k != BISHOP)
+                return 0;
+            minors[c]++;
+            if (k == BISHOP)
+                bishop_colour[c] = (FILE_OF(s) + RANK_OF(s)) & 1;
+        }
+    if (minors[WHITE] + minors[BLACK] <= 1)
+        return 1;
+    /* One bishop each, on squares of the same colour. */
+    return minors[WHITE] == 1 && minors[BLACK] == 1 && bishop_colour[WHITE] >= 0
+        && bishop_colour[WHITE] == bishop_colour[BLACK];
+}
+
+#if defined(ASM68K_CHECK) && defined(ASM68K_EVALUATE)
+#include <stdio.h>
+#include <stdlib.h>
+int evaluate_68k(const Board *b);
+
+/* The 68040 evaluate and the C side by side on every call. */
+int evaluate(const Board *b)
+{
+    int a = evaluate_68k(b), c = evaluate_c(b);
+    if (a != c) {
+        char fen[100];
+        get_fen(b, fen);
+        fprintf(stderr, "evaluate: 68k %d, C %d, %s\n", a, c, fen);
+        abort();
+    }
+    return a;
+}
+#endif
+
+/*
+ * ---- The evaluation as a linear form, for Texel tuning (15 Dec 2026) ----
+ *
+ * Texel's method (Österlund 2014, see the head of this file) fits the weights so that a
+ * logistic function of the evaluation predicts the game results of a set of quiet positions.
+ * Every term above is a weight times a count that depends on the position only: the sums of
+ * eval_sums() are linear in the weights. eval_features() writes those counts, White minus
+ * Black, one per weight: fmg[] for the middle-game sum, feg[] for the end-game sum. The
+ * dump command (main.c, texeldump) multiplies them out against the weights in use and
+ * compares with eval_sums() for every position it writes, so the form cannot drift from the
+ * evaluation unnoticed. The tempo bonus is outside the blend and has no slot here.
+ *
+ * The weights, in this order (eval_param_name() gives each its name):
+ *   material[pawn..queen]; the PSTs of pawn..queen (64 each, mg and eg alike); the king's
+ *   mg and eg PSTs; doubled, isolated (mg, eg); passed mg[0..7], eg[0..7]; bishop pair,
+ *   rook open, rook half-open (mg, eg); shield two ahead, none (mg); mop-up centre, kings (eg).
+ */
+#define TX_MAT 0
+#define TX_PST (TX_MAT + 5)
+#define TX_KMG (TX_PST + 5 * 64)
+#define TX_KEG (TX_KMG + 64)
+#define TX_DBL (TX_KEG + 64)            /* doubled mg, eg; isolated mg, eg */
+#define TX_PMG (TX_DBL + 4)
+#define TX_PEG (TX_PMG + 8)
+#define TX_BP (TX_PEG + 8)              /* bishop pair mg, eg; rook open mg, eg; half mg, eg */
+#define TX_SH (TX_BP + 6)               /* shield two, none */
+#define TX_MOP (TX_SH + 2)              /* mop-up centre, kings */
+#define TX_N (TX_MOP + 2)
+
+int eval_nparams(void)
+{
+    return TX_N;
+}
+
+int eval_param(int i, char *name)
+{
+    static const char *const kn[6] = { "", "pawn", "knight", "bishop", "rook", "queen" };
+    static const char *const misc[] = { "doubled_mg", "doubled_eg", "isolated_mg", "isolated_eg" };
+    static const char *const misc2[] = { "bishop_pair_mg", "bishop_pair_eg", "rook_open_mg",
+        "rook_open_eg", "rook_half_mg", "rook_half_eg", "shield_two", "shield_none",
+        "mop_centre", "mop_kings" };
+    const int *bp = &W.bishop_pair_mg;
+    if (i < TX_PST) {
+        sprintf(name, "material_%s", kn[i + 1]);
+        return W.material[i + 1];
+    }
+    if (i < TX_KMG) {
+        int k = (i - TX_PST) / 64 + 1, idx = (i - TX_PST) % 64;
+        sprintf(name, "pst_%s_%d", kn[k], idx);
+        return pst[k][idx];
+    }
+    if (i < TX_KEG) {
+        sprintf(name, "pst_king_mg_%d", i - TX_KMG);
+        return pst_king_mg[i - TX_KMG];
+    }
+    if (i < TX_DBL) {
+        sprintf(name, "pst_king_eg_%d", i - TX_KEG);
+        return pst_king_eg[i - TX_KEG];
+    }
+    if (i < TX_PMG) {
+        sprintf(name, "%s", misc[i - TX_DBL]);
+        return (&W.doubled_mg)[i - TX_DBL];
+    }
+    if (i < TX_PEG) {
+        sprintf(name, "passed_mg_%d", i - TX_PMG);
+        return W.passed_mg[i - TX_PMG];
+    }
+    if (i < TX_BP) {
+        sprintf(name, "passed_eg_%d", i - TX_PEG);
+        return W.passed_eg[i - TX_PEG];
+    }
+    if (i < TX_N) {
+        sprintf(name, "%s", misc2[i - TX_BP]);
+        return bp[i - TX_BP];
+    }
+    return 0;
+}
+
+/* The counts; 0, or -1 for a position whose evaluation is not this linear form (a term
+ * under test on that the form does not cover: PasserKings, PawnEndings). */
+int eval_features(const Board *b, int *fmg, int *feg)
+{
+    const int *sq = SQUARES(b);
+    int pawns[2][10], rearmost[2][10], files[2] = { 0, 0 };
+    int c, i, f, s, rel;
+
+    if (eval_passer_kings || eval_pawn_endings)
+        return -1;
+    for (i = 0; i < TX_N; i++)
+        fmg[i] = feg[i] = 0;
+    for (c = 0; c < 2; c++)
+        for (f = 0; f < 10; f++) {
+            pawns[c][f] = 0;
+            rearmost[c][f] = 8;
+        }
+    /* material and piece-square values; the pawn census */
+    for (c = 0; c < 2; c++) {
+        int sign = c == WHITE ? 1 : -1;
+        for (i = 0; i < b->pcount[c]; i++) {
+            int k, idx;
+            s = b->plist[c][i];
+            k = KIND(sq[s]);
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            idx = (7 - rel) * 8 + FILE_OF(s);
+            if (k == KING) {
+                fmg[TX_KMG + idx] += sign;
+                feg[TX_KEG + idx] += sign;
+                continue;
+            }
+            fmg[TX_MAT + k - 1] += sign;
+            feg[TX_MAT + k - 1] += sign;
+            fmg[TX_PST + (k - 1) * 64 + idx] += sign;
+            feg[TX_PST + (k - 1) * 64 + idx] += sign;
+            if (k == PAWN) {
+                f = FILE_OF(s);
+                pawns[c][f + 1]++;
+                if (rel < rearmost[c][f + 1])
+                    rearmost[c][f + 1] = rel;
+                files[c] |= 1 << f;
+            }
+        }
+    }
+    /* pawn structure, as pawn_fill() */
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, sign = c == WHITE ? 1 : -1;
+        for (i = 0; i < b->pcount[c]; i++) {
+            int passed = 1, ff;
+            s = b->plist[c][i];
+            if (KIND(sq[s]) != PAWN)
+                continue;
+            f = FILE_OF(s) + 1;
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            if (pawns[c][f] > 1 && rel != rearmost[c][f]) {
+                fmg[TX_DBL] -= sign;
+                feg[TX_DBL + 1] -= sign;
+            }
+            if (pawns[c][f - 1] == 0 && pawns[c][f + 1] == 0) {
+                fmg[TX_DBL + 2] -= sign;
+                feg[TX_DBL + 3] -= sign;
+            }
+            for (ff = f - 1; ff <= f + 1 && passed; ff++) {
+                int ro = rearmost[o][ff];
+                if (ro < 8 && (c == WHITE ? 7 - ro > RANK_OF(s) : ro < RANK_OF(s)))
+                    passed = 0;
+            }
+            if (passed) {
+                fmg[TX_PMG + rel] += sign;
+                feg[TX_PEG + rel] += sign;
+            }
+        }
+    }
+    /* rooks on files, bishop pair, king shield, as eval_sums() */
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, sign = c == WHITE ? 1 : -1;
+        for (i = 0; i < b->pcount[c]; i++) {
+            s = b->plist[c][i];
+            if (KIND(sq[s]) != ROOK)
+                continue;
+            f = FILE_OF(s);
+            if (!(files[c] & (1 << f))) {
+                if (!(files[o] & (1 << f))) {
+                    fmg[TX_BP + 2] += sign;
+                    feg[TX_BP + 3] += sign;
+                } else {
+                    fmg[TX_BP + 4] += sign;
+                    feg[TX_BP + 5] += sign;
+                }
+            }
+        }
+        if (eval_bishop_pair && b->count[MAKE_PIECE(c, BISHOP)] >= 2) {
+            fmg[TX_BP] += sign;
+            feg[TX_BP + 1] += sign;
+        }
+        {
+            int ks = b->king[c], kf = FILE_OF(ks), kr = RANK_OF(ks);
+            int back = c == WHITE ? 0 : 7, fwd = c == WHITE ? 16 : -16;
+            if (kr == back && (kf <= 2 || kf >= 5)) {
+                int ff, pawn = MAKE_PIECE(c, PAWN);
+                for (ff = kf - 1; ff <= kf + 1; ff++) {
+                    if (ff < 0 || ff > 7)
+                        continue;
+                    if (sq[SQ(ff, back) + fwd] == pawn)
+                        continue;
+                    if (sq[SQ(ff, back) + 2 * fwd] == pawn)
+                        fmg[TX_SH] -= sign;
+                    else
+                        fmg[TX_SH + 1] -= sign;
+                }
+            }
+        }
+    }
+    /* mop-up, as eval_sums() (the condition read with the material weights in use) */
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, sign = c == WHITE ? 1 : -1;
+        if (b->count[MAKE_PIECE(o, PAWN)] == 0) {
+            int k, nonpawn_c = 0, nonpawn_o = 0;
+            for (k = KNIGHT; k <= QUEEN; k++) {
+                nonpawn_c += W.material[k] * b->count[MAKE_PIECE(c, k)];
+                nonpawn_o += W.material[k] * b->count[MAKE_PIECE(o, k)];
+            }
+            if (nonpawn_c - nonpawn_o >= W.material[ROOK]) {
+                int wk = b->king[o], sk = b->king[c];
+                int fd = FILE_OF(wk) - FILE_OF(sk), rd = RANK_OF(wk) - RANK_OF(sk);
+                if (fd < 0) fd = -fd;
+                if (rd < 0) rd = -rd;
+                feg[TX_MOP] += sign * centre_distance(wk);
+                feg[TX_MOP + 1] += sign * (14 - fd - rd);
+            }
+        }
+    }
+    return 0;
+}
+
+/*
+ * TunedEval: switch between the hand weights and the Texel fit of eval_tuned.c
+ * (tools/texel.py writes that file, with the data and the fit it came from). Everything the
+ * evaluation derives from the weights is rebuilt: piece_sq[] by eval_init(), and the pawn
+ * table, whose entries hold pawn terms summed with the old weights. The caller clears the
+ * search tables (a new game follows an option change in every harness of this project).
+ */
+void eval_use_tuned(int on)
+{
+    static EvalWeights hand;
+    static int saved = 0;
+    int k;
+    if (!saved) {
+        hand = W;
+        saved = 1;
+    }
+    W = on ? eval_tuned_weights : hand;
+    for (k = PAWN; k <= QUEEN; k++)
+        pst[k] = on ? eval_tuned_pst[k - 1] : (k == PAWN ? hand_pawn : k == KNIGHT ? hand_knight
+                 : k == BISHOP ? hand_bishop : k == ROOK ? hand_rook : hand_queen);
+    pst_king_mg = on ? eval_tuned_king[0] : hand_king_mg;
+    pst_king_eg = on ? eval_tuned_king[1] : hand_king_eg;
+    eval_tuned = on;
+    eval_init();
+    memset(pawn_table, 0, sizeof pawn_table);
+}

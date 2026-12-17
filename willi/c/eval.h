@@ -1,0 +1,62 @@
+/*
+ * eval.h -- Willi: static evaluation. Our own code, MIT licence.
+ */
+#ifndef WILLI_EVAL_H
+#define WILLI_EVAL_H
+
+#include "board.h"
+
+typedef struct {
+    int material[7];
+    int doubled_mg, doubled_eg;
+    int isolated_mg, isolated_eg;
+    int passed_mg[8], passed_eg[8];
+    int bishop_pair_mg, bishop_pair_eg;
+    int rook_open_mg, rook_open_eg;
+    int rook_half_mg, rook_half_eg;
+    int shield_two, shield_none;
+    int mop_centre, mop_kings;
+    int tempo;
+} EvalWeights;
+
+extern EvalWeights W;
+
+/* Evaluation switches (UCI check options), each a term under test; the defaults give the
+ * evaluation as it was before the switch existed (15 Dec 2026). */
+extern int eval_tuned;                   /* TunedEval: the Texel-fitted weights of eval_tuned.c (off) */
+extern const EvalWeights eval_tuned_weights;
+extern const short eval_tuned_pst[5][64];     /* pawn..queen, as the hand tables */
+extern const short eval_tuned_king[2][64];    /* king mg, eg */
+void eval_use_tuned(int on);
+extern int eval_bishop_pair;             /* the bishop pair bonus (on; LEO's self-play test measured it at -9.4) */
+extern int eval_passer_kings;            /* the kings' distances to each passer's stop square (off) */
+extern int eval_pawn_endings;            /* extra pawn value and the rule of the square, kings and pawns only (off) */
+extern int eval_kpk;                     /* KPK bitbase: K+P v K scored exactly (off) */
+int kpk_probe(const Board *b);           /* 1 pawn side wins, 0 draw, -1 not a KPK position */
+
+void eval_init(void);                    /* the board's evaluation tables, from W */
+/* evaluate(): centipawns, from the side to move's view. The C (evaluate_c) or, on the NeXT
+ * built with ASM68K, the 68040 routine of m68k/evaluate.s for the common case; with
+ * ASM68K_CHECK both on every call. */
+int evaluate_c(const Board *b);
+#if defined(ASM68K_EVALUATE) && defined(ASM68K_CHECK)
+int evaluate(const Board *b);
+#elif defined(ASM68K_EVALUATE)
+int evaluate_68k(const Board *b);
+#define evaluate evaluate_68k
+#else
+#define evaluate evaluate_c
+#endif
+int eval_asm_layout_ok(void);
+/* Texel tuning: the sums before the blend, and the evaluation as a linear form. */
+void eval_sums(const Board *b, int *mg, int *eg);   /* White minus Black */
+int eval_nparams(void);
+int eval_param(int i, char *name);                  /* weight i's value; its name (>= 32 bytes) */
+int eval_features(const Board *b, int *fmg, int *feg);  /* counts per weight; -1: not linear */            /* the 68040 evaluate's offsets hold (1 without ASM68K) */
+int insufficient_material(const Board *b);
+/* The same answer without a call in the common case (more than four pieces on the board, where
+ * insufficient_material() returns 0 at once): the search asks at every node (15 Dec 2026). */
+#define INSUFFICIENT_MATERIAL(b) \
+    ((b)->pcount[WHITE] + (b)->pcount[BLACK] <= 4 && insufficient_material(b))
+
+#endif
