@@ -57,3 +57,6 @@ make and unmake copy them with one MOVEM each way.
 Same nodes, 17 Dec 2026: the quiescence search in assembly (`ASM68K_QSEARCH`), 68000 instructions
 for both sets; an equivalence build compares its whole tree (score, nodes, selective depth) with
 the C's from every call of the search.
+
+Same nodes, 17 Dec 2026: the capture generator for the 68000 and 68010 is written for those
+processors instead of translated from the 68020-040 routine.
