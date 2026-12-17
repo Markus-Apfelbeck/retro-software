@@ -108,6 +108,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the board's undo state (castle .. rook_files, twelve words) laid out together in the record's order, copied by one MOVEM each way in the 68000's make and unmake (212 clocks against 336, each way) | 23,791 | +0.9 % |
 | the quiescence in assembly (`qsearch.s`, 68000 instructions in both sets): its own recursion without a C frame, the captures taken in the C's order by a stable selection instead of a full insertion sort, the routines reached through search.c's `qs_env`; the evasions in check stay in C. The body: 2,365 clocks a node in C (qsearch and qsearch_move), 1,890 now | 23,408 | +1.6 % |
 | the capture generator written for the 68000 (a loop per side with the pawn's direction, promotion rank and piece codes as constants and its targets as fixed displacements; the enemy test as a byte and `BTST` in a mask of the enemy's codes; a pawn's move word built only when it captures): 3,401 -> 2,360 clocks a node | 22,366 | +4.7 % |
+| the exchange's attacker scan and threshold scan in 68000 forms (piece codes compared on the cell's low byte, the rays stepped with LEA, small kinds and values compared as words, the promotion kind by SWAP): see_attacker 2,359 -> about 2,170, see_ge_scan 1,197 -> about 1,165 clocks a node | 22,141 | +1.0 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and

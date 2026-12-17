@@ -554,7 +554,8 @@ def seeatt():
     eight rays in king_steps order (four lines, four diagonals; a bishop on a diagonal returns
     at once, otherwise the first rook, else the first queen), then the king. A front below 0 is
     walked from its start, as in the C (a front on the lower margin is walked again: the same
-    square, as there).
+    square, as there). The 68000 form (17 Dec 2026) compares piece codes on the cell's low byte,
+    steps the rays with LEA and compares the small kind and value registers as words.
     """
     L = []
     a = L.append
@@ -582,7 +583,7 @@ def seeatt():
     a("\ttstl d3")
     a("\tjne Lsa_pb")
     for off in (-15, -17):
-        a("\tcmpl a2@(%d),d0" % (4 * off))
+        a(("\tcmpb a2@(%d),d0" % (4 * off + 3)) if T68000 else ("\tcmpl a2@(%d),d0" % (4 * off)))
         a("\tjne Lsa_pw%d" % (-off))
         a("\tmoveq #%d,d0" % off)
         a("\tjra Lsa_rel")
@@ -590,7 +591,7 @@ def seeatt():
     a("\tjra Lsa_kn")
     a("Lsa_pb:")
     for off in (15, 17):
-        a("\tcmpl a2@(%d),d0" % (4 * off))
+        a(("\tcmpb a2@(%d),d0" % (4 * off + 3)) if T68000 else ("\tcmpl a2@(%d),d0" % (4 * off)))
         a("\tjne Lsa_pb%d" % off)
         a("\tmoveq #%d,d0" % off)
         a("\tjra Lsa_rel")
@@ -600,7 +601,7 @@ def seeatt():
     a("\tjeq Lsa_rays")
     a("\taddql #1,d0")                         # own knight code
     for i, st in enumerate(KNIGHT):
-        a("\tcmpl a2@(%d),d0" % (4 * st))
+        a(("\tcmpb a2@(%d),d0" % (4 * st + 3)) if T68000 else ("\tcmpl a2@(%d),d0" % (4 * st)))
         a("\tjne Lsa_n%d" % i)
         a("\tmovel #%d,d0" % st)
         a("\tjra Lsa_rel")
@@ -622,7 +623,7 @@ def seeatt():
         a("\tmovel a1@(%d),d0" % (32 + 4 * i))
         a("\tlea a0@(0,d0:l:4),a3")
         a(walk + ":")
-        a("\taddaw #%d,a3" % (4 * d))
+        a(("\tlea a3@(%d),a3" % (4 * d)) if T68000 else ("\taddaw #%d,a3" % (4 * d)))
         a("\ttstl a3@")
         a("\tjeq %s" % walk)
         a("\tmovel a3,d0")
@@ -633,31 +634,31 @@ def seeatt():
         a("\tmovel a0@(0,d0:l:4),d2")
         a("\tsubl d3,d2")                      # own kind, if own (enemy and margin never 3-5)
         if diagonal:
-            a("\tcmpl #3,d2")
+            a("\tcmp%s #3,d2" % ("w" if T68000 else "l"))
             a("\tjeq Lsa_ret")                 # a bishop on a diagonal: at once
         else:
-            a("\tcmpl #4,d2")
+            a("\tcmp%s #4,d2" % ("w" if T68000 else "l"))
             a("\tjne %s_q" % skip)
-            a("\tcmpl #4,d7")
+            a("\tcmp%s #4,d7" % ("w" if T68000 else "l"))
             a("\tjle %s" % skip)
             a("\tmoveq #4,d7")
             a("\tmovel d0,d6")
             a("\tjra %s" % skip)
             a("%s_q:" % skip)
-        a("\tcmpl #5,d2")
+        a("\tcmp%s #5,d2" % ("w" if T68000 else "l"))
         a("\tjne %s" % skip)
-        a("\tcmpl #5,d7")
+        a("\tcmp%s #5,d7" % ("w" if T68000 else "l"))
         a("\tjle %s" % skip)
         a("\tmoveq #5,d7")
         a("\tmovel d0,d6")
         a(skip + ":")
     a("\tmovel d6,d0")
-    a("\tcmpl #127,d0")
+    a("\tcmp%s #127,d0" % ("w" if T68000 else "l"))
     a("\tjne Lsa_ret")
     a("\tmovel d3,d0")
     a("\taddql #6,d0")                         # own king code
     for i, st in enumerate(KING):
-        a("\tcmpl a2@(%d),d0" % (4 * st))
+        a(("\tcmpb a2@(%d),d0" % (4 * st + 3)) if T68000 else ("\tcmpl a2@(%d),d0" % (4 * st)))
         a("\tjne Lsa_k%d" % i)
         a("\tmoveq #%d,d0" % st)
         a("\tjra Lsa_rel")
@@ -2263,7 +2264,8 @@ def evaluate68k():
 def seege68k():
     """int see_ge_scan_68k(Board *b, u32 m, int t): see.c see_ge_scan_c(), step for step
     (its quirks included: a king that may take is lifted twice, and the value of the piece
-    on the square after it is read from the emptied square, as the C reads it)."""
+    on the square after it is read from the emptied square, as the C reads it). The 68000 form
+    (17 Dec 2026) takes the promotion kind with a SWAP and compares small values as words."""
     L = []
     a = L.append
     FRAME = 64 + 34 * 8                                 # SeeRays, then 34 lifted pairs
@@ -2300,9 +2302,14 @@ def seege68k():
     a("\tmovel a6@(0,d0:l:4),d4")                       # gain0
     a("Lsg_g1:")
     a("\tmovel d7,d0")
-    a("\tmoveq #14,d5")
-    a("\tlsrl d5,d0")
-    a("\tandl d1,d0")                                   # promo
+    if T68000:                                          # (m << 2) >> 16: 24 clocks, not 48
+        a("\tlsll #2,d0")
+        a("\tswap d0")
+        a("\tandl d1,d0")                               # promo
+    else:
+        a("\tmoveq #14,d5")
+        a("\tlsrl d5,d0")
+        a("\tandl d1,d0")                               # promo
     a("\tjeq Lsg_np")
     a("\tmovel a6@(0,d0:l:4),d5")
     a("\taddl d5,d4")
@@ -2372,22 +2379,22 @@ def seege68k():
     a("\tmoveq #0,d7")                                  # k
     a("Lsg_loop:")
     a("\tmoveq #127,d0")
-    a("\tcmpl #31,d7")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "31,d7")
     a("\tjge Lsg_have")
     attacker("d3")
     a("Lsg_have:")
-    a("\tcmpl #127,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "127,d0")
     a("\tjeq Lsg_up")
     a("\tmovel a3@(0,d0:l:4),d1")
     a("\tandl #7,d1")
-    a("\tcmpl #6,d1")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "6,d1")
     a("\tjne Lsg_nk")
     lift("d0")                                          # a king: may it take?
     see_lift("d0", "Lsg_kl")
     a("\tmovel d3,d1")
     a("\teorw #1,d1")
     attacker("d1")
-    a("\tcmpl #127,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "127,d0")
     a("\tjne Lsg_up")                                   # defended: the sequence ends
     a("\tmovel a5@(-8),d0")                             # s again
     a("Lsg_nk:")
@@ -2410,7 +2417,7 @@ def seege68k():
     a("Lsg_c:")
     a("\tmovel a3@(0,d0:l:4),d1")
     a("\tandl #7,d1")
-    a("\tcmpl #6,d1")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "6,d1")
     a("\tjeq Lsg_nx")
     lift("d0")
     see_lift("d0", "Lsg_sl")

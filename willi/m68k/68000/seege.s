@@ -34,8 +34,8 @@ Lsg_g:
 	movl 0(a6,d0),d4
 Lsg_g1:
 	movl d7,d0
-	moveq #14,d5
-	lsrl d5,d0
+	lsll #2,d0
+	swap d0
 	andl d1,d0
 	jeq Lsg_np
 	asll #2,d0
@@ -104,7 +104,7 @@ Lsg_lf:
 	moveq #0,d7
 Lsg_loop:
 	moveq #127,d0
-	cmpl #31,d7
+	cmpw #31,d7
 	jge Lsg_have
 	pea (a4)
 	movl d3,-(a7)
@@ -113,13 +113,13 @@ Lsg_loop:
 	jbsr _see_attacker_68k
 	lea 16(a7),a7
 Lsg_have:
-	cmpl #127,d0
+	cmpw #127,d0
 	jeq Lsg_up
 	movl d0,d1
 	asll #2,d1
 	movl 0(a3,d1),d1
 	andl #7,d1
-	cmpl #6,d1
+	cmpw #6,d1
 	jne Lsg_nk
 	movl d0,(a5)+
 	movl d0,a0
@@ -177,7 +177,7 @@ Lsg_kl_7:
 	movl a2,-(a7)
 	jbsr _see_attacker_68k
 	lea 16(a7),a7
-	cmpl #127,d0
+	cmpw #127,d0
 	jne Lsg_up
 	movl -8(a5),d0
 Lsg_nk:
@@ -205,7 +205,7 @@ Lsg_c:
 	asll #2,d1
 	movl 0(a3,d1),d1
 	andl #7,d1
-	cmpl #6,d1
+	cmpw #6,d1
 	jeq Lsg_nx
 	movl d0,(a5)+
 	movl d0,a0

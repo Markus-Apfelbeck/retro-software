@@ -60,3 +60,6 @@ the C's from every call of the search.
 
 Same nodes, 17 Dec 2026: the capture generator for the 68000 and 68010 is written for those
 processors instead of translated from the 68020-040 routine.
+
+Same nodes, 17 Dec 2026: the exchange evaluation's attacker scan and threshold scan take 68000
+forms for their piece tests, ray steps and small comparisons.
