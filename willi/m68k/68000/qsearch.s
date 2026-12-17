@@ -66,10 +66,7 @@ Lqs_mat:
 	moveq #126,d0
 	cmpl d0,d6
 	jlt Lqs_ply
-	movl a4,-(a7)
-	movl 20(a5),a0
-	jsr (a0)
-	addql #4,a7
+	jbsr _evaluate_68k_r
 	jra Lqs_out
 Lqs_ply:
 	tstl d7
@@ -90,10 +87,7 @@ Lqs_ck:
 	lea 12(a7),a7
 	jra Lqs_out
 Lqs_quiet:
-	movl a4,-(a7)
-	movl 20(a5),a0
-	jsr (a0)
-	addql #4,a7
+	jbsr _evaluate_68k_r
 	cmpl d5,d0
 	jge Lqs_out
 	cmpl d4,d0

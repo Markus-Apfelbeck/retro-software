@@ -1221,6 +1221,14 @@ def qsearch68k():
         if args:
             a("\taddql #%d,sp" % (4 * len(args)) if 4 * len(args) <= 8 else "\tlea sp@(%d),sp" % (4 * len(args)))
 
+    def evaluate():
+        """d0 = evaluate(B): the 68000's register entry (docs/ABI.md; it changes d0-d3 and
+        a0-a2 only), the 68020-040 set's routine through qs_env"""
+        if T68000:
+            a("\tjbsr _evaluate_68k_r")
+        else:
+            call("evaluate", "a4")
+
     def victim_kind(m, dst, tag):
         """dst = the kind of the piece m captures: a pawn for en passant, else the kind on 'to'."""
         a("\tbtst #18,%s" % m)
@@ -1320,7 +1328,7 @@ def qsearch68k():
     a("\tmoveq #126,d0")                          # MAX_PLY - 2
     a("\tcmpl d0,d6")
     a("\tjlt Lqs_ply")
-    call("evaluate", "a4")
+    evaluate()
     a("\tjra Lqs_out")
     a("Lqs_ply:")
     a("\ttstl d7")
@@ -1333,7 +1341,7 @@ def qsearch68k():
     call("evasions", "d4", "d5", "d6")
     a("\tjra Lqs_out")
     a("Lqs_quiet:")
-    call("evaluate", "a4")                          # stand pat
+    evaluate()                                      # stand pat
     a("\tcmpl d5,d0")
     a("\tjge Lqs_out")
     a("\tcmpl d4,d0")
@@ -2424,6 +2432,238 @@ def evaluate68k():
     return "\n".join(L) + "\n"
 
 
+def nibble_sum000(a, r, t):
+    """r = eval.c nibble_sum(r), r nonzero, with t as scratch; 68000 word and byte forms. The
+    eight 4-bit counts add up to at most 15 (ten rooks a side at most), so no partial sum
+    carries into the next count: the two words are added, then the two bytes of the sum, then
+    its two nibbles. The upper word of r is left undefined; the count is its low word."""
+    a("\tmovel %s,%s" % (r, t))
+    a("\tswap %s" % t)
+    a("\taddw %s,%s" % (t, r))                     # the high word's counts onto the low word's
+    a("\tmovew %s,%s" % (r, t))
+    a("\tlsrw #8,%s" % t)
+    a("\taddw %s,%s" % (t, r))                     # the high byte's onto the low byte's
+    a("\tmovew %s,%s" % (r, t))
+    a("\tlsrw #4,%s" % t)
+    a("\taddw %s,%s" % (t, r))                     # the high nibble's onto the low nibble's
+    a("\tandw #15,%s" % r)
+
+
+def evaluate000():
+    """evaluate_68k for the 68000 and 68010 (17 Dec 2026): eval.c evaluate_c() in the same
+    common case as the 68020-040 routine, written for the 68000 instead of translated from it.
+    A register entry, _evaluate_68k_r (docs/ABI.md: a4 the board, the score back in d0), that
+    lives in the convention's scratch registers alone (d0-d3, a0-a2), so that it saves nothing,
+    and a C entry that calls it. The quiescence calls the register entry.
+
+    What is done differently from the translated routine, each for a measured cost:
+      - the rook terms (about 900 clocks a node, the largest part): the files without own pawns
+        are taken once per side as (rooks) AND NOT file_nibbles[own]; the open and half-open
+        files then split it by file_nibbles[their] (AND for half-open, the rest for open). Each
+        side's open and half-open counts are summed only when they are not zero: an open file
+        holds a rook in about 3 % of the calls, a half-open one in about half. The two
+        file_nibbles words are read once and serve both sides. Same counts: file_nibbles of a
+        file mask is the OR of its files' nibbles, so (rooks & ~F[own]) & ~F[their] is
+        rooks & F[~(own | their)] and (rooks & ~F[own]) & F[their] is rooks & F[their & ~own];
+      - each side's terms are added to (White) or subtracted from (Black) the middle- and
+        end-game sums at once instead of through a side sum: the same values, the 68000's
+        additions being exact modulo 2^32 in any order;
+      - small values (pawn and bishop counts, the side, the king's square) are read and compared
+        as the low byte or word of their int, the bishop-pair switch is tested once, the king's
+        wing by BTST in a mask of the files a-c and f-h, the pawn-table index by one MULU;
+      - the weights by absolute address (no base register to save)."""
+    Lo = LAYOUT
+    L = []
+    a = L.append
+    SQ = Lo["B_SQ"]
+    a("| evaluate_68k(b): eval.c evaluate_c() for the common case (no term under test on, pawns")
+    a("| on both sides); every other position goes to the C. Written for the 68000 by")
+    a("| m68k/gen/gen_asm68k.py; do not edit.")
+    a("| Register entry _evaluate_68k_r (docs/ABI.md): a4 the board, the score back in d0; it")
+    a("| changes only d0-d3 and a0-a2. d2 mg, d3 eg (White minus Black), a2 the pawn entry;")
+    a("| a0, a1 the file_nibbles words of White's and Black's pawn files; d0 d1 scratch.")
+    a("\t.text")
+    a("\t.align 1")
+    a("\t.globl _evaluate_68k")
+    a("| the C entry: d2, d3, a2 and a4 kept for the C caller")
+    a("_evaluate_68k:")
+    a("\tmoveml #0x3028,sp@-")                          # d2-d3, a2, a4
+    a("\tmovel sp@(20),a4")
+    a("\tjbsr _evaluate_68k_r")
+    a("\tmoveml sp@+,#0x140c")
+    a("\trts")
+    a("\t.globl _evaluate_68k_r")
+    a("| the register entry")
+    a("_evaluate_68k_r:")
+    a("\ttstl _eval_kpk")
+    a("\tjne Lev_c")
+    a("\ttstl _eval_passer_kings")
+    a("\tjne Lev_c")
+    a("\ttstl _eval_pawn_endings")
+    a("\tjne Lev_c")
+    a("\ttstb a4@(%d)" % (Lo["B_COUNT"] + 4 * 1 + 3))   # white pawns (at most 8: the low byte)
+    a("\tjeq Lev_c")
+    a("\ttstb a4@(%d)" % (Lo["B_COUNT"] + 4 * 9 + 3))   # black pawns
+    a("\tjeq Lev_c")
+    # the pawn entry: pawn_table[pkey_lo & 16383], 38 bytes an entry
+    a("\tmovew a4@(%d),d0" % (Lo["B_PKEY"] + 2))
+    a("\tandw #%d,d0" % (PAWN_TABLE - 1))
+    a("\tmulu #%d,d0" % PE["size"])
+    a("\tlea _pawn_table,a2")
+    a("\taddal d0,a2")
+    a("\ttstb a2@(%d)" % PE["used"])
+    a("\tjeq Lev_fill")
+    a("\tmovel a4@(%d),d0" % Lo["B_PKEY"])
+    a("\tcmpl a2@(%d),d0" % PE["lo"])
+    a("\tjne Lev_fill")
+    a("\tmovel a4@(%d),d0" % (Lo["B_PKEY"] + 4))
+    a("\tcmpl a2@(%d),d0" % PE["hi"])
+    a("\tjne Lev_fill")
+    a("Lev_hit:")
+    a("\tmovel a4@(%d),d2" % Lo["B_PSQ"])
+    a("\taddl a2@(%d),d2" % PE["mg"])
+    a("\tmovel a4@(%d),d3" % (Lo["B_PSQ"] + 4))
+    a("\taddl a2@(%d),d3" % PE["eg"])
+    # file_nibbles[] of each side's pawn files: White's to a0, Black's to a1
+    a("\tlea _file_nibbles,a0")
+    for c, dst in ((0, "d1"), (1, "a1")):
+        a("\tmoveq #0,d0")
+        a("\tmoveb a2@(%d),d0" % (PE["files"] + c))
+        a("\taddw d0,d0")
+        a("\taddw d0,d0")
+        a("\tmovel a0@(0,d0:l),%s" % dst)
+    a("\tmovel d1,a0")
+    # rooks on open and half-open files
+    for c in (0, 1):
+        t = "Lev%d" % c
+        own, their = ("a0", "a1") if c == 0 else ("a1", "a0")
+        add = "addl" if c == 0 else "subl"
+        a("\tmovel a4@(%d),d0" % (Lo["B_ROOKF"] + 4 * c))
+        a("\tjeq %s_r" % t)
+        a("\tmovel %s,d1" % own)
+        a("\tnotl d1")
+        a("\tandl d1,d0")                                # rooks on files without own pawns
+        a("\tjeq %s_r" % t)
+        a("\tmovel %s,d1" % their)
+        a("\tandl d0,d1")                                # d1: those on half-open files
+        a("\teorl d1,d0")                                # d0: those on open files
+        a("\tjne %s_open" % t)
+        a("%s_half:" % t)
+        a("\ttstl d1")
+        a("\tjeq %s_r" % t)
+        nibble_sum000(a, "d1", "d0")
+        a("\tsubqw #1,d1")
+        a("%s_hl:" % t)
+        a("\t%s _W+%d,d2" % (add, W_OFF["rook_half_mg"]))
+        a("\t%s _W+%d,d3" % (add, W_OFF["rook_half_eg"]))
+        a("\tdbra d1,%s_hl" % t)
+        a("%s_r:" % t)
+    # the bishop pair
+    a("\ttstl _eval_bishop_pair")
+    a("\tjeq Lev_sh")
+    for c in (0, 1):
+        add = "addl" if c == 0 else "subl"
+        a("\tmoveq #2,d0")
+        a("\tcmpb a4@(%d),d0" % (Lo["B_COUNT"] + 4 * (c * 8 + 3) + 3))   # bishops (low byte)
+        a("\tjgt Lev%d_bp" % c)
+        a("\t%s _W+%d,d2" % (add, W_OFF["bishop_pair_mg"]))
+        a("\t%s _W+%d,d3" % (add, W_OFF["bishop_pair_eg"]))
+        a("Lev%d_bp:" % c)
+    a("Lev_sh:")
+    # king shield (middle game): the king on its back rank, on files a-c or f-h
+    for c in (0, 1):
+        t = "Lev%d" % c
+        sub = "subl" if c == 0 else "addl"
+        back = 0 if c == 0 else 0x70
+        fwd = 16 if c == 0 else -16
+        pawn = c * 8 + 1
+        a("\tmovel a4@(%d),d1" % (Lo["B_KING"] + 4 * c))   # a square: its upper word is 0
+        if back:
+            a("\tsubw #%d,d1" % back)
+        a("\tcmpw #8,d1")
+        a("\tjcc %s_end" % t)                            # not on the back rank
+        a("\tmoveq #-25,d0")                             # 0xe7: the files a, b, c, f, g, h
+        a("\tbtst d1,d0")
+        a("\tjeq %s_end" % t)
+        a("\tmovel d1,d0")                               # kf
+        a("\taddw d0,d0")
+        a("\taddw d0,d0")
+        a("\tlea a4@(0,d0:l),a0")                        # the cells from a0 at the offsets below
+        for i, df in enumerate((-1, 0, 1)):
+            nxt = "%s_f%d" % (t, i)
+            if df == -1:
+                a("\ttstw d1")
+                a("\tjeq %s" % nxt)                      # no file to the left of a
+            if df == 1:
+                a("\tcmpw #7,d1")
+                a("\tjeq %s" % nxt)                      # none to the right of h
+            cell = SQ + 3 + 4 * (back + df)             # the low byte of the back-rank cell
+            a("\tcmpb #%d,a0@(%d)" % (pawn, cell + 4 * fwd))
+            a("\tjeq %s" % nxt)
+            a("\tcmpb #%d,a0@(%d)" % (pawn, cell + 8 * fwd))
+            a("\tjne %s_n" % nxt)
+            a("\t%s _W+%d,d2" % (sub, W_OFF["shield_two"]))
+            a("\tjra %s" % nxt)
+            a("%s_n:" % nxt)
+            a("\t%s _W+%d,d2" % (sub, W_OFF["shield_none"]))
+            a(nxt + ":")
+        a("%s_end:" % t)
+    # (mg * phase + eg * (24 - phase)) / 24, phase capped at 24, by the 68000's 16-bit multiply
+    # and 32-by-16-bit divide where mg and eg fit in 16 bits (in any position a game reaches);
+    # otherwise the C answers the call. The quotient lies between mg and eg: no overflow.
+    for r in ("d2", "d3"):
+        a("\tmovew %s,d0" % r)
+        a("\textl d0")
+        a("\tcmpl %s,d0" % r)
+        a("\tjne Lev_c")
+    a("\tmovel a4@(%d),d0" % Lo["B_PHASE"])
+    a("\tmoveq #24,d1")
+    a("\tcmpl d1,d0")
+    a("\tjle Lev_ph")
+    a("\tmovel d1,d0")
+    a("Lev_ph:")
+    a("\tsubl d0,d1")
+    a("\tmulsw d0,d2")
+    a("\tmulsw d1,d3")
+    a("\taddl d3,d2")
+    a("\tdivsw #24,d2")
+    a("\tjvs Lev_c")
+    a("\textl d2")
+    a("\ttstb a4@(%d)" % (Lo["B_SIDE"] + 3))
+    a("\tjeq Lev_white")
+    a("\tnegl d2")
+    a("Lev_white:")
+    a("\taddl _W+%d,d2" % W_OFF["tempo"])
+    a("\tmovel d2,d0")
+    a("\trts")
+    # out of line: a pawn-table miss; rooks on open files (rare); the C for everything else
+    a("Lev_fill:")
+    a("\tmovel a2,sp@-")
+    a("\tmovel a4,sp@-")
+    a("\tjbsr _eval_pawn_fill")
+    a("\taddql #8,sp")
+    a("\tjra Lev_hit")
+    for c in (0, 1):
+        t = "Lev%d" % c
+        add = "addl" if c == 0 else "subl"
+        a("%s_open:" % t)
+        a("\tmovel d1,sp@-")                             # the half-open ones, kept
+        nibble_sum000(a, "d0", "d1")
+        a("\tsubqw #1,d0")
+        a("%s_ol:" % t)
+        a("\t%s _W+%d,d2" % (add, W_OFF["rook_open_mg"]))
+        a("\t%s _W+%d,d3" % (add, W_OFF["rook_open_eg"]))
+        a("\tdbra d0,%s_ol" % t)
+        a("\tmovel sp@+,d1")
+        a("\tjra %s_half" % t)
+    a("Lev_c:")
+    a("\tmovel a4,sp@-")
+    a("\tjbsr _evaluate_c")
+    a("\taddql #4,sp")
+    a("\trts")
+    return "\n".join(L) + "\n"
+
+
 def seege68k():
     """int see_ge_scan_68k(Board *b, u32 m, int t): see.c see_ge_scan_c(), step for step
     (its quirks included: a king that may take is lifted twice, and the value of the piece
@@ -3087,7 +3327,7 @@ def main_68000(m68k):
                               ("enprise", enprise(), None), ("attacked", attacked68k(), None),
                               ("givescheck", giveschk(), "a3"),
                               ("genfull", minimal_save(genfull), None),
-                              ("evaluate", evaluate68k(), None),
+                              ("evaluate", evaluate000(), None),
                               ("seege", minimal_save(seege68k), None),
                               ("makemove", makemove000_r(), None),
                               ("pawnfill", minimal_save(pawnfill), None),
