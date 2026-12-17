@@ -82,3 +82,6 @@ The filter is one C function for both generators (`legal_filter_c`), as it was t
 
 Same nodes, 17 Dec 2026: the 68000 quiescence orders its captures with 68000 forms (pointers,
 byte cells, word operations).
+
+Same nodes, 17 Dec 2026: the full generator for the 68000 and 68010 is written for those processors
+instead of translated from the 68020-040 routine.
