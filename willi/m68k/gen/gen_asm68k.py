@@ -4302,9 +4302,16 @@ def main_68000(m68k):
 
 
 def main_68020(m68k):
-    """The 68020-040 set: M68K/68020-040/*.s, and M68K/layout.h."""
+    """The 68020-040 set: M68K/68020-040/*.s; the 68020-030 set, M68K/68020-030/*.s, the same
+    routines in the forms the 68020 and 68030 run faster (to68030.py, 17 Dec 2026); and
+    M68K/layout.h."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import to68030
     out = os.path.join(m68k, "68020-040")
+    out030 = os.path.join(m68k, "68020-030")
     os.makedirs(out, exist_ok=True)
+    os.makedirs(out030, exist_ok=True)
     for name, parts in (("gencap", (gencap020,)), ("enprise", (enprise,)), ("seeatt", (seeatt,)),
                         ("givescheck", (giveschk,)), ("seege", (seege68k,)),
                         ("attacked", (attacked68k,)), ("evaluate", (evaluate68k,)),
@@ -4312,10 +4319,16 @@ def main_68020(m68k):
                         ("pawnfill", (pawnfill,)), ("qsearch", (qsearch68k,)),
                         ("checkinfo", (checkinfo68k,)), ("legalfilt", (legalfilt68k,)),
                         ("sortstable", (sortstable68k,)), ("pickcap", (pickcap68k,))):
+        text = "".join(check(minimal_save(g)) for g in parts)
         with open(os.path.join(out, name + ".s"), "w") as f:
-            f.write("".join(check(minimal_save(g)) for g in parts))
-    with open(os.path.join(out, "legalnic.s"), "w") as f:      # a register entry: no saves to fit
-        f.write(check(legalnic68k()))
+            f.write(text)
+        with open(os.path.join(out030, name + ".s"), "w") as f:
+            f.write(check(to68030.transform(text, name)))
+    text = check(legalnic68k())                                 # a register entry: no saves to fit
+    with open(os.path.join(out, "legalnic.s"), "w") as f:
+        f.write(text)
+    with open(os.path.join(out030, "legalnic.s"), "w") as f:
+        f.write(check(to68030.transform(text, "legalnic")))
     with open(os.path.join(m68k, "layout.h"), "w") as f:
         f.write("/* Board offsets the 68k routines assume (m68k/gen/gen_asm68k.py; do not edit). */\n")
         for k, v in LAYOUT.items():
