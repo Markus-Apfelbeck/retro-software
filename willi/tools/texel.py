@@ -6,9 +6,10 @@
       TunedEval=true must reproduce the hand evaluation's bench signatures exactly.
 
   python3 tools/texel.py fit BINARY OUT.c DUMP [DUMP ...] [--lambdas L,L,...] [--report R.json]
-                             [--source TEXT]
+                             [--source TEXT] [--weights-out W.txt]
       fit the weights to the quiet positions of the dumps (written by "BINARY texeldump", from
-      "BINARY texelgames" games) and write eval_tuned.c. Needs numpy and scipy.
+      "BINARY texelgames" games) and write eval_tuned.c. Needs numpy and scipy. The check of the
+      written file: a build with it prints W.txt for "texeldump weights TunedEval=true".
 
 The method. Each quiet position p of a self-play game carries the game's result R_p (1, 1/2 or
 0 for White). Willi's evaluation is linear in its weights w (eval.c, eval_features()): before the
@@ -220,7 +221,7 @@ def fit_w(K, X, R, w0, free, lam, maxiter):
 
     bounds = [(-LIMIT, LIMIT) if fr else (v, v) for v, fr in zip(w0, free)]
     r = minimize(f, w0.copy(), jac=True, method='L-BFGS-B', bounds=bounds,
-                 options={'maxiter': maxiter, 'maxcor': 20})
+                 options={'maxiter': maxiter, 'maxcor': 20, 'ftol': 1e-15, 'gtol': 1e-12})
     return r.x, r
 
 
@@ -273,6 +274,11 @@ def cmd_fit(a):
     if a.source:
         header += ['Data: ' + a.source]
     emit(fitted, a.out, header)
+    if a.weights_out:
+        # the form of "texeldump weights": a build with OUT.c and TunedEval=true must print it
+        with open(a.weights_out, 'w') as f:
+            for i, (n, v) in enumerate(fitted):
+                f.write('%d %s %d\n' % (i, n, v))
     if a.report:
         with open(a.report, 'w') as f:
             json.dump(rep, f, indent=1)
@@ -293,6 +299,7 @@ def main():
     p.add_argument('--maxiter', type=int, default=500)
     p.add_argument('--report')
     p.add_argument('--source', default='')
+    p.add_argument('--weights-out', help='the fitted weights as texeldump prints them (a check of OUT.c)')
     a = ap.parse_args()
     if a.cmd == 'identity':
         emit(read_weights(a.binary), a.out,

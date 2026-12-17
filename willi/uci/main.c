@@ -533,6 +533,28 @@ static int cmd_flagdump(int games, unsigned seed)
     return 0;
 }
 
+/* argv[from..]: NAME=VALUE with the UCI option names; 0 when all are known. */
+static int set_options(int argc, char **argv, int from)
+{
+    int i;
+    for (i = from; i < argc; i++) {
+        char name[64];
+        const char *eq = strchr(argv[i], '=');
+        size_t len = eq ? (size_t)(eq - argv[i]) : 0;
+        if (!eq || len >= sizeof name) {
+            fprintf(stderr, "%s: not NAME=VALUE: %s\n", argv[1], argv[i]);
+            return 2;
+        }
+        memcpy(name, argv[i], len);
+        name[len] = 0;
+        if (uci_set_option(name, eq + 1) != 0) {
+            fprintf(stderr, "%s: unknown option %s\n", argv[1], name);
+            return 2;
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static Board b;
@@ -552,10 +574,15 @@ int main(int argc, char **argv)
         return uci_loop();
     if (strcmp(argv[1], "evaldump") == 0)
         return cmd_evaldump();
+    /* The Texel commands take options too (17 Dec 2026), after their arguments: the games of an
+     * evaluation under test, the weights and the linear form of the tuned set. */
     if (strcmp(argv[1], "texelgames") == 0 && argc > 5)
-        return cmd_texelgames(atoi(argv[2]), atol(argv[3]), (unsigned)atol(argv[4]), argv[5]);
-    if (strcmp(argv[1], "texeldump") == 0)
-        return cmd_texeldump(argc > 2 ? argv[2] : "positions");
+        return set_options(argc, argv, 6) ? 2
+             : cmd_texelgames(atoi(argv[2]), atol(argv[3]), (unsigned)atol(argv[4]), argv[5]);
+    if (strcmp(argv[1], "texeldump") == 0) {
+        int opt = argc > 2 && !strchr(argv[2], '=') ? 3 : 2;
+        return set_options(argc, argv, opt) ? 2 : cmd_texeldump(opt == 3 ? argv[2] : "positions");
+    }
     if (argc < 3) {
         fprintf(stderr, "usage: %s perft|divide|verify D [FEN] | suite FILE [MAXD [MAXN]]\n",
                 argv[0]);
@@ -571,22 +598,8 @@ int main(int argc, char **argv)
         return cmd_flagdump(atoi(argv[2]), argc > 3 ? (unsigned)atol(argv[3]) : 1215u);
     if (strcmp(argv[1], "bench") == 0) {
         /* Options after the depth, NAME=VALUE with the UCI names: the bench of a flag under test. */
-        int i;
-        for (i = 3; i < argc; i++) {
-            char name[64];
-            const char *eq = strchr(argv[i], '=');
-            size_t len = eq ? (size_t)(eq - argv[i]) : 0;
-            if (!eq || len >= sizeof name) {
-                fprintf(stderr, "bench: not NAME=VALUE: %s\n", argv[i]);
-                return 2;
-            }
-            memcpy(name, argv[i], len);
-            name[len] = 0;
-            if (uci_set_option(name, eq + 1) != 0) {
-                fprintf(stderr, "bench: unknown option %s\n", name);
-                return 2;
-            }
-        }
+        if (set_options(argc, argv, 3) != 0)
+            return 2;
         return cmd_bench(atoi(argv[2]));
     }
     if (strcmp(argv[1], "abtest") == 0 && argc > 3)
