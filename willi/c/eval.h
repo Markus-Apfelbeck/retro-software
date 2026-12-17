@@ -26,6 +26,9 @@ typedef struct {
     int connected_mg[8], connected_eg[8];  /* pawn with a neighbour or a defender, by relative rank */
     int backward_mg, backward_eg;          /* backward pawn */
     int backward_open_mg;                  /* ... and on a file without enemy pawns */
+    int rook7_mg, rook7_eg, queen7_mg, queen7_eg;   /* rook, queen on the 7th rank */
+    int outpost_mg[2], outpost_eg[2];      /* knight, bishop on an outpost */
+    int pawn_threat_mg, pawn_threat_eg;    /* an enemy piece attacked by a pawn */
 } EvalWeights;
 
 extern EvalWeights W;
@@ -44,6 +47,7 @@ extern int eval_kpk;                     /* KPK bitbase: K+P v K scored exactly 
 extern int eval_mobility;                /* Mobility: safe squares per piece, mg and eg (off; Willi II) */
 extern int eval_king_attack;             /* KingAttack: attack units on the king zone (off; Willi II) */
 extern int eval_pawn_structure;          /* PawnStructure: connected and backward pawns (off; Willi II) */
+extern int eval_piece_terms;             /* PieceTerms: 7th rank, outposts, pawn threats (off; Willi II) */
 void eval_clear_pawn_table(void);        /* after a change of the pawn terms */
 int kpk_probe(const Board *b);           /* 1 pawn side wins, 0 draw, -1 not a KPK position */
 

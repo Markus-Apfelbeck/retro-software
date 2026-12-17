@@ -17,7 +17,8 @@
  *   - a small bonus for the side to move (tempo);
  *   - Willi II (17 Dec 2026), each behind its check option while it is measured: mobility and
  *     the attack on the king (mobility_scan() below); connected and backward pawns
- *     (pawn_structure_counts()).
+ *     (pawn_structure_counts()); rooks on the 7th, outposts and pawn threats
+ *     (piece_term_counts()).
  * Every weight is in the table W below, so that a Texel tuning run can rewrite it in
  * one place.[^texel] Integer arithmetic only: the result is bit-identical on the host and on
  * the 68040, which the search identity gate relies on.
@@ -127,7 +128,10 @@ EvalWeights W = {
     { 0, 4, 6, 8, 14, 24, 40, 0 },                   /* connected pawn mg by relative rank */
     { 0, 2, 4, 6, 12, 20, 32, 0 },                   /* connected pawn eg */
     8, 10,                                           /* backward pawn mg, eg */
-    6                                                /* backward pawn on a half-open file, mg */
+    6,                                               /* backward pawn on a half-open file, mg */
+    20, 30, 10, 15,                                  /* rook on the 7th mg, eg; queen mg, eg */
+    { 15, 8 }, { 10, 4 },                            /* outpost mg, eg: knight, bishop */
+    30, 20                                           /* a piece attacked by an enemy pawn */
 };
 
 int eval_tuned = 0;
@@ -138,6 +142,7 @@ int eval_kpk = 0;
 int eval_mobility = 0;
 int eval_king_attack = 0;
 int eval_pawn_structure = 0;
+int eval_piece_terms = 0;
 
 extern const unsigned char kpk_attacker_to_move[12288], kpk_defender_to_move[12288];
 
@@ -613,6 +618,66 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
     }
 }
 
+/*
+ * ---- Willi II: piece terms (17 Dec 2026) ----
+ *
+ * Three textbook judgements of the pieces:[^pieces]
+ *   - a rook (or queen) on the 7th rank, while the enemy king is on its back rank or enemy
+ *     pawns stand on the 7th: it attacks the pawns from the side and confines the king;
+ *   - an outpost: a knight (less so a bishop) on the 4th to 6th rank of the enemy's side of the
+ *     board, defended by an own pawn and out of reach of every enemy pawn (none on a
+ *     neighbouring file ahead of it): it cannot be driven away but by a piece;
+ *   - a pawn threat: an enemy knight, bishop, rook or queen attacked by a pawn. At the depths
+ *     Willi searches at a few thousand nodes a move such a threat is often seen only at the
+ *     horizon; the static term credits it.
+ * piece_term_counts() writes the counts per side, White and Black, for eval_sums() and for
+ * the Texel form alike.
+ *
+ * [^pieces]: A. Nimzowitsch, My System (1925; English edition London, 1929), on the
+ *   7th rank and on outposts; L. Pachman, Modern Chess Strategy (London, 1963).
+ */
+static void piece_term_counts(const Board *b, int r7[2], int q7[2], int outpost[2][2], int threat[2])
+{
+    const int *sq = SQUARES(b);
+    int c, i;
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, own = MAKE_PIECE(c, PAWN), their = MAKE_PIECE(o, PAWN);
+        int fwd = c == WHITE ? 16 : -16;
+        int seventh = c == WHITE ? 6 : 1, eighth = c == WHITE ? 7 : 0;
+        int on7 = RANK_OF(b->king[o]) == eighth;
+        r7[c] = q7[c] = outpost[c][0] = outpost[c][1] = threat[c] = 0;
+        if (!on7) {
+            int f;
+            for (f = 0; f < 8 && !on7; f++)
+                on7 = sq[SQ(f, seventh)] == their;
+        }
+        for (i = 0; i < b->pcount[c]; i++) {
+            int s = b->plist[c][i], k = KIND(sq[s]), rel;
+            if (k == PAWN || k == KING)
+                continue;
+            /* attacked by an enemy pawn: one diagonally ahead of the piece, from our side */
+            if (sq[s + fwd - 1] == their || sq[s + fwd + 1] == their)
+                threat[o]++;
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            if ((k == ROOK || k == QUEEN) && rel == 6 && on7) {
+                if (k == ROOK)
+                    r7[c]++;
+                else
+                    q7[c]++;
+            }
+            if ((k == KNIGHT || k == BISHOP) && rel >= 3 && rel <= 5
+                && (sq[s - fwd - 1] == own || sq[s - fwd + 1] == own)) {
+                int t, safe = 1;
+                for (t = s + fwd; safe && !OFFBOARD(t); t += fwd)
+                    if (sq[t - 1] == their || sq[t + 1] == their)
+                        safe = 0;
+                if (safe)
+                    outpost[c][k == BISHOP]++;
+            }
+        }
+    }
+}
+
 /* The king-attack score of 'units' from 'n' attackers (see above). */
 static int king_attack_score(int units, int n)
 {
@@ -772,6 +837,18 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
             mg += king_attack_score(ku[WHITE], kn[WHITE]) - king_attack_score(ku[BLACK], kn[BLACK]);
     }
 
+    /* Willi II: the piece terms (piece_term_counts()). */
+    if (eval_piece_terms) {
+        int r7[2], q7[2], op[2][2], th[2];
+        piece_term_counts(b, r7, q7, op, th);
+        mg += W.rook7_mg * (r7[WHITE] - r7[BLACK]) + W.queen7_mg * (q7[WHITE] - q7[BLACK])
+            + W.outpost_mg[0] * (op[WHITE][0] - op[BLACK][0]) + W.outpost_mg[1] * (op[WHITE][1] - op[BLACK][1])
+            + W.pawn_threat_mg * (th[WHITE] - th[BLACK]);
+        eg += W.rook7_eg * (r7[WHITE] - r7[BLACK]) + W.queen7_eg * (q7[WHITE] - q7[BLACK])
+            + W.outpost_eg[0] * (op[WHITE][0] - op[BLACK][0]) + W.outpost_eg[1] * (op[WHITE][1] - op[BLACK][1])
+            + W.pawn_threat_eg * (th[WHITE] - th[BLACK]);
+    }
+
     /* Mop-up: a pawnless side at least a rook behind in pieces is driven to the edge. */
     for (c = 0; c < 2; c++) {
         int o = c ^ 1;
@@ -893,7 +970,8 @@ int evaluate(const Board *b)
 #define TX_MOP (TX_SH + 2)              /* mop-up centre, kings */
 #define TX_MOB (TX_MOP + 2)             /* Willi II, Mobility on: mobility mg knight..queen, eg knight..queen */
 #define TX_PS (TX_MOB + 8)              /* Willi II, PawnStructure on: connected mg[8], eg[8]; backward mg, eg, open mg */
-#define TX_N (TX_PS + 19)
+#define TX_PT (TX_PS + 19)              /* Willi II, PieceTerms on: rook7, queen7, outpost N, B, pawn threat; mg then eg */
+#define TX_N (TX_PT + 10)
 
 int eval_nparams(void)
 {
@@ -950,6 +1028,14 @@ int eval_param(int i, char *name)
         int r = (i - TX_PS) & 7;
         sprintf(name, "connected_%s_%d", i - TX_PS < 8 ? "mg" : "eg", r);
         return i - TX_PS < 8 ? W.connected_mg[r] : W.connected_eg[r];
+    }
+    if (i >= TX_PT) {
+        static const char *const pt[5] = { "rook7", "queen7", "outpost_knight", "outpost_bishop", "pawn_threat" };
+        static const int *const mgw[5] = { &W.rook7_mg, &W.queen7_mg, &W.outpost_mg[0], &W.outpost_mg[1], &W.pawn_threat_mg };
+        static const int *const egw[5] = { &W.rook7_eg, &W.queen7_eg, &W.outpost_eg[0], &W.outpost_eg[1], &W.pawn_threat_eg };
+        int j = (i - TX_PT) % 5, eg = i - TX_PT >= 5;
+        sprintf(name, "%s_%s", pt[j], eg ? "eg" : "mg");
+        return eg ? *egw[j] : *mgw[j];
     }
     if (i < TX_N) {
         static const char *const pn[3] = { "backward_mg", "backward_eg", "backward_open_mg" };
@@ -1102,6 +1188,23 @@ int eval_features(const Board *b, int *fmg, int *feg)
         fmg[TX_PS + 16] = -(back[WHITE] - back[BLACK]);
         feg[TX_PS + 17] = -(back[WHITE] - back[BLACK]);
         fmg[TX_PS + 18] = -(back_open[WHITE] - back_open[BLACK]);
+    }
+    /* piece terms (Willi II), as eval_sums() when the option is on */
+    if (eval_piece_terms) {
+        int r7[2], q7[2], op[2][2], th[2], j;
+        piece_term_counts(b, r7, q7, op, th);
+        {
+            int d[5];
+            d[0] = r7[WHITE] - r7[BLACK];
+            d[1] = q7[WHITE] - q7[BLACK];
+            d[2] = op[WHITE][0] - op[BLACK][0];
+            d[3] = op[WHITE][1] - op[BLACK][1];
+            d[4] = th[WHITE] - th[BLACK];
+            for (j = 0; j < 5; j++) {
+                fmg[TX_PT + j] = d[j];
+                feg[TX_PT + 5 + j] = d[j];
+            }
+        }
     }
     /* mobility (Willi II), as eval_sums() when the option is on; the slots stay 0 when it is off */
     if (eval_mobility) {

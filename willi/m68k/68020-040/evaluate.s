@@ -18,6 +18,8 @@ _evaluate_68k:
 	jne _evaluate_c
 	tstl _eval_king_attack
 	jne _evaluate_c
+	tstl _eval_piece_terms
+	jne _evaluate_c
 	tstl a0@(1612)
 	jeq _evaluate_c
 	tstl a0@(1644)

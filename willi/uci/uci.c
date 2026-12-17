@@ -48,6 +48,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "Mobility", &eval_mobility },
     { "KingAttack", &eval_king_attack },
     { "PawnStructure", &eval_pawn_structure },
+    { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
     { 0, 0 }
 };

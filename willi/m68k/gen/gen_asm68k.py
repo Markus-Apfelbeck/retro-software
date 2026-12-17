@@ -2212,7 +2212,7 @@ def genfull():
 def evaluate68k():
     """int evaluate_68k(const Board *b): eval.c evaluate_c() when no term under test is
     switched on (eval_kpk, eval_passer_kings, eval_pawn_endings, and Willi II's eval_mobility and
-    eval_king_attack all 0) and both sides have
+    eval_king_attack, eval_piece_terms all 0) and both sides have
     pawns (so the mop-up term is 0); otherwise a jump to evaluate_c before anything is done."""
     Lo = LAYOUT
     L = []
@@ -2236,6 +2236,8 @@ def evaluate68k():
     a("\ttstl _eval_mobility")                         # Willi II terms (17 Dec 2026): the C
     a("\tjne _evaluate_c")
     a("\ttstl _eval_king_attack")
+    a("\tjne _evaluate_c")
+    a("\ttstl _eval_piece_terms")
     a("\tjne _evaluate_c")
     a("\ttstl a0@(%d)" % (Lo["B_COUNT"] + 4 * 1))     # white pawns
     a("\tjeq _evaluate_c")
