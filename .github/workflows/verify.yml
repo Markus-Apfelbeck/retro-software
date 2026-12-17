@@ -66,11 +66,14 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme > /dev/null
           acme --version | head -1
-      - name: GNU binutils for m68k (willi)
+      - name: GNU binutils and gcc for m68k (willi)
         if: matrix.machine == 'willi'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq binutils-m68k-linux-gnu > /dev/null
+          sudo apt-get install -y -qq binutils-m68k-linux-gnu gcc-m68k-linux-gnu > /dev/null
           m68k-linux-gnu-as --version | head -1
+          m68k-linux-gnu-gcc --version | head -1
+          cargo --version
+          echo WILLI_REQUIRE_M68K=1 >> "$GITHUB_ENV"
       - name: build and compare
         run: sh ${{ matrix.machine }}/build.sh

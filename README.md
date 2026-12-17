@@ -72,7 +72,7 @@ tools/                              the host tools the builds run, pinned
 check. The tools each machine needs are listed at the top of its `build.sh`: Node.js 22.18 or newer and Python 3
 everywhere; Rust for the IBM 5100, the Micral N, the Datapoint 2200 and the MSX; sjasmplus 1.21.0 and Pillow for the
 MSX; ACME 0.97 and VICE's `c1541` for the C64; ACME 0.97 for the NES; a C compiler for the NeXT host checks and for Willi (`sh willi/build.sh`; with GNU
-binutils for m68k it also assembles the engine's routines). Continuous integration (`.github/workflows/verify.yml`)
+binutils and gcc for m68k and Rust it also runs the engine on the 68k models of `tools/m68k-run`). Continuous integration (`.github/workflows/verify.yml`)
 runs the same builds, one machine (and Willi) per job.
 
 Where a program differs from the pattern, its README says so: the Datapoint 2200 tapes are in

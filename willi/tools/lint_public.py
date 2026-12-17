@@ -19,7 +19,7 @@ import os
 import re
 import sys
 
-TEXT = (".c", ".h", ".s", ".py", ".sh", ".md", ".json", ".txt", ".epd", ".fen", "Makefile",
+TEXT = (".c", ".h", ".s", ".py", ".sh", ".md", ".json", ".txt", ".epd", ".fen", ".rs", ".toml", ".ld", "Makefile",
         "LICENSE", "NOTICE", "PROVENANCE")
 PATTERNS = [
     (re.compile(r"\bS\d{1,2}[a-h]?(?:-[a-h])?\b"), "a step id"),
@@ -38,7 +38,7 @@ HISTORY_NAME_OK = {os.path.join("docs", "HISTORY.md"), "PROVENANCE", "CHANGELOG.
 
 def text_files(root):
     for d, dirs, files in os.walk(root):
-        dirs[:] = sorted(x for x in dirs if not x.startswith((".", "build", "__pycache__")))
+        dirs[:] = sorted(x for x in dirs if not x.startswith((".", "build", "__pycache__", "target")))
         for f in sorted(files):
             if f.endswith(TEXT) or f in TEXT:
                 yield os.path.join(d, f)
