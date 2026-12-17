@@ -1553,8 +1553,6 @@ def qsearch68k():
         a("\tjbsr _legal_not_in_check_68k_r")
         a("\ttstl d0")
         a("\tjeq Lqs_loop")
-        a("\tmovel a6,sp@-")
-        a("\tmovel a4,sp@-")
     else:
         a("\tmovel a6,sp@-")
         a("\tmovel a4,sp@-")
@@ -1562,9 +1560,13 @@ def qsearch68k():
         a("\tjsr a0@")
         a("\ttstl d0")
         a("\tjeq Lqs_skip")
-    a("\tmovel a5@(%d),a0" % QS["gives_check"])   # the same two arguments
-    a("\tjsr a0@")
-    a("\taddql #8,sp")
+    if T68000:                                   # gives_check by its register entry
+        a("\tmovel a6,d0")
+        a("\tjbsr _gives_check_68k_r")
+    else:
+        a("\tmovel a5@(%d),a0" % QS["gives_check"])   # the same two arguments
+        a("\tjsr a0@")
+        a("\taddql #8,sp")
     a("\tmovel d0,sp@-")                          # the child's check flag
     if T68000:
         a("\tmovel a6,d0")
@@ -3940,6 +3942,32 @@ def legalfilt68k():
     return "\n".join(L) + "\n"
 
 
+def giveschk000_r():
+    """gives_check_68k for the 68000 with a register entry, _gives_check_68k_r (docs/ABI.md: a4
+    the board, d0 the move, the answer in d0), a second copy of the body beside the C entry's, as
+    for make and unmake (17 Dec 2026): the search's C calls gives_check more often than the
+    quiescence does. The register entry saves d4-d7 and a3 (the translation's spare register),
+    loads no arguments and tests the special moves in d0; castling and en passant go to the C by
+    the C convention."""
+    F_SPECIAL = (4 << 17) | (2 << 17)
+    text = giveschk()
+    rg = text
+    head = ("\tmovel sp@(8),d0\n\tandl #%d,d0\n\tjne _gives_check_c\n\tmoveml #0x3f30,sp@-\n"
+            "\tmovel sp@(36),a0\n\tmovel sp@(40),d0\n" % F_SPECIAL)
+    assert rg.count(head) == 1
+    rg = rg.replace(head, "\tmovel d0,d1\n\tandl #%d,d1\n\tjne Lgr_c\n\tmoveml #0x0f10,sp@-\n"
+                          "\tmovel a4,a0\n" % F_SPECIAL)
+    assert rg.count("\tmoveml sp@+,#0x0cfc\n") == 2
+    rg = rg.replace("\tmoveml sp@+,#0x0cfc\n", "\tmoveml sp@+,#0x08f0\n")
+    rg = rg.replace("Lgk_", "Lgr_").replace("_gives_check_68k:", "_gives_check_68k_r:")
+    rg = rg.replace("\t.globl _gives_check_68k\n", "\t.globl _gives_check_68k_r\n| the register entry\n")
+    rg = "\n".join(l for l in rg.split("\n") if not l.startswith("| ")
+                   or l == "| the register entry") + "\n"
+    rg = rg.replace("\t.text\n\t.align 1\n", "")
+    rg += "Lgr_c:\n\tmovel d0,sp@-\n\tmovel a4,sp@-\n\tjsr _gives_check_c\n\taddql #8,sp\n\trts\n"
+    return text + rg
+
+
 def diag_test(a, reg, label):
     """Jump to label if the step in reg is a diagonal one (+-15, +-17)."""
     for d in (15, 17, -15, -17):
@@ -4012,7 +4040,7 @@ def main_68000(m68k):
     rebase = {}
     for name, text, spare in (("gencap", gencap000_r(), None), ("seeatt", seeatt000(), None),
                               ("enprise", enprise(), None), ("attacked", attacked68k(), None),
-                              ("givescheck", giveschk(), "a3"),
+                              ("givescheck", giveschk000_r(), "a3"),
                               ("genfull", minimal_save(genfull000), None),
                               ("evaluate", evaluate000(), None),
                               ("seege", minimal_save(seege68k), None),
