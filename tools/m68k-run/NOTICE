@@ -7,7 +7,9 @@ m68k-run: notice on its parts and their terms
    line of the project's native emulator tree on 16 December 2026 (commit
    429e3cff657884a221739e6203144aaefd9e4779). The modules copied: cpu, ops, family,
    family_ops, m68010, timing040, memsys040, mmu, fpu, fpu_conv, fpu_exec, fpu_trans, big,
-   guestram, spec040 and jit/flight.
+   guestram, spec040 and jit/flight. The 68020 and 68030 cost model (timing020, and its
+   step in family) was added on 17 December 2026 from the native tree's change that introduced
+   it (commit 277a6298be0f77131a35029045045d9144cf6d89); the rest of the copy stays at the commit above.
 
    Changes in the copy: the three JavaScript number functions it took from the project's
    framework (floor, round, ToInt32) are in src/js.rs, with the same definitions; comments no
