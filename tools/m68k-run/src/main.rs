@@ -350,9 +350,13 @@ fn main() -> ExitCode {
     let mut files = Files { open: HashMap::new(), next: 2 };
     let started = Instant::now();
     let mut last_pc = 0;
+    let mut recent = [0u32; 16]; // the last instructions' addresses, for the report of an exception
+    let mut k = 0usize;
     let status: u8 = loop {
         cpu.step();
         let pc = cpu.instr_pc;
+        recent[k & 15] = pc;
+        k += 1;
         if pc == SYSCALL {
             if let Some(s) = syscall(&mut cpu, &mut files, ramtop) {
                 break s;
@@ -360,6 +364,10 @@ fn main() -> ExitCode {
         } else if (STUBS..STUBS + 512).contains(&pc) {
             let v = (pc - STUBS) / 2;
             eprintln!("m68k-run: exception {} (vector {:#x}) after the instruction at {:#x}", v, 4 * v, last_pc);
+            let trail: Vec<String> = (1..16usize.min(k)).rev().map(|j| format!("{:#x}", recent[(k - 1 - j) & 15])).collect();
+            eprintln!("m68k-run: the instructions before it: {}", trail.join(" "));
+            eprintln!("m68k-run: d0-d7 {:08x?}", &cpu.r[0..8]);
+            eprintln!("m68k-run: a0-a7 {:08x?}", &cpu.r[8..16]);
             break 128u8.wrapping_add(v as u8);
         }
         last_pc = pc;

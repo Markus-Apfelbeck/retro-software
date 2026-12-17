@@ -6,8 +6,10 @@
  * move counters, a heap) on top of the runner's system calls, and the arithmetic helpers a
  * compiler calls for operations the processor lacks: on the 68000 and 68010 every 32-bit
  * multiply and divide, on every model the 64-bit ones. The helpers are written so that the
- * compiler cannot turn them back into calls of themselves: products from 16-bit halves (the
- * 68000's mulu.w), quotients by shift and subtract.
+ * compiler cannot turn them back into calls of themselves: products from 16-bit halves by the
+ * 68000's mulu.w, written as an instruction (GCC 13 compiles a product of two unsigned shorts
+ * for the 68000 as a call of __mulsi3, which inside __mulsi3 never ends), quotients by shift and
+ * subtract.
  *
  * Floating point is not provided. The engine uses it only for rates and times in its printed
  * reports, which the test build does not print; an operation that needs a helper ends the run
@@ -424,13 +426,21 @@ int sscanf(const char *s, const char *f, ...)
 
 /* ---- the compiler's arithmetic helpers ---- */
 
-/* a * b modulo 2^32 from 16-bit halves: three mulu.w on the 68000, never a call. */
+/* a * b for 16-bit a and b: the 68000's MULU.W, 16 x 16 -> 32 bits. */
+static unsigned long mulu16(unsigned short a, unsigned short b)
+{
+    unsigned long r = a;
+    __asm__("mulu.w %1,%0" : "+d"(r) : "dm"(b) : "cc");
+    return r;
+}
+
+/* a * b modulo 2^32 from 16-bit halves: three MULU.W, never a call. */
 unsigned long __mulsi3(unsigned long a, unsigned long b)
 {
     unsigned short al = (unsigned short)a, ah = (unsigned short)(a >> 16);
     unsigned short bl = (unsigned short)b, bh = (unsigned short)(b >> 16);
-    unsigned long lo = (unsigned long)al * bl;
-    unsigned long mid = (unsigned long)al * bh + (unsigned long)ah * bl;
+    unsigned long lo = mulu16(al, bl);
+    unsigned long mid = mulu16(al, bh) + mulu16(ah, bl);
     return lo + (mid << 16);
 }
 
@@ -472,8 +482,8 @@ static unsigned long long mul32x32(unsigned long a, unsigned long b)
 {
     unsigned short al = (unsigned short)a, ah = (unsigned short)(a >> 16);
     unsigned short bl = (unsigned short)b, bh = (unsigned short)(b >> 16);
-    unsigned long ll = (unsigned long)al * bl, lh = (unsigned long)al * bh;
-    unsigned long hl = (unsigned long)ah * bl, hh = (unsigned long)ah * bh;
+    unsigned long ll = mulu16(al, bl), lh = mulu16(al, bh);
+    unsigned long hl = mulu16(ah, bl), hh = mulu16(ah, bh);
     unsigned long mid = (ll >> 16) + (lh & 0xffff) + (hl & 0xffff);
     unsigned long lo = (ll & 0xffff) | (mid << 16);
     unsigned long hi = hh + (lh >> 16) + (hl >> 16) + (mid >> 16);
