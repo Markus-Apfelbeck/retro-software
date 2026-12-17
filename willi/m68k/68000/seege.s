@@ -9,9 +9,9 @@
 	.globl _see_ge_scan_68k
 _see_ge_scan_68k:
 	moveml #<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>,-(a7)
-	lea -336(a7),a7
-	movl 384(a7),a4
-	movl 388(a7),d7
+	lea -340(a7),a7
+	movl 388(a7),a4
+	movl 392(a7),d7
 	lea 192(a4),a3
 	lea _piece_value,a6
 	moveq #127,d6
@@ -20,6 +20,7 @@ _see_ge_scan_68k:
 	lsrl #7,d2
 	moveq #127,d0
 	andl d0,d2
+	movl d2,336(a7)
 	moveq #7,d1
 	btst #18,d7
 	jeq Lsg_g
@@ -51,7 +52,7 @@ Lsg_np:
 	asll #2,d0
 	movl 0(a6,d0),d5
 Lsg_b:
-	subl 392(a7),d4
+	subl 396(a7),d4
 	jlt Lsg_no
 	movl d5,d0
 	subl d4,d0
@@ -109,9 +110,11 @@ Lsg_loop:
 	movl d2,d0
 	movl d3,d1
 	movl a2,a0
-	moveml #<a2,d2,d3>,-(a7)
+	movl d3,-(a7)
 	jbsr _see_attacker_68k_r
-	moveml (a7)+,#<a2,d2,d3>
+	movl (a7)+,d3
+	movl 336(a7),d2
+	movl a7,a2
 Lsg_have:
 	cmpw #127,d0
 	jeq Lsg_up
@@ -174,9 +177,11 @@ Lsg_kl_7:
 	movl d2,d0
 	movl d1,d1
 	movl a2,a0
-	moveml #<a2,d2,d3>,-(a7)
+	movl d3,-(a7)
 	jbsr _see_attacker_68k_r
-	moveml (a7)+,#<a2,d2,d3>
+	movl (a7)+,d3
+	movl 336(a7),d2
+	movl a7,a2
 	cmpw #127,d0
 	jne Lsg_up
 	movl -8(a5),d0
@@ -283,6 +288,6 @@ Lsg_no:
 Lsg_yes:
 	moveq #1,d0
 Lsg_ret:
-	lea 336(a7),a7
+	lea 340(a7),a7
 	moveml (a7)+,#<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>
 	rts
