@@ -110,6 +110,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the capture generator written for the 68000 (a loop per side with the pawn's direction, promotion rank and piece codes as constants and its targets as fixed displacements; the enemy test as a byte and `BTST` in a mask of the enemy's codes; a pawn's move word built only when it captures): 3,401 -> 2,360 clocks a node | 22,366 | +4.7 % |
 | the exchange's attacker scan and threshold scan in 68000 forms (piece codes compared on the cell's low byte, the rays stepped with LEA, small kinds and values compared as words, the promotion kind by SWAP): see_attacker 2,359 -> about 2,170, see_ge_scan 1,197 -> about 1,165 clocks a node | 22,141 | +1.0 % |
 | the en-prise test, gives-check and the attack test in 68000 forms (the same three: piece codes on the cell's low byte, LEA ray steps, word compares of small values) | 21,985 | +0.7 % |
+| the register convention (`docs/ABI.md`), first stage: the threshold scan calls the attacker scan by its register entry (the attacker scan saves d4-d7 instead of eight registers, and loads no arguments from the stack; the caller keeps three registers across the call) | 21,872 | +0.5 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and

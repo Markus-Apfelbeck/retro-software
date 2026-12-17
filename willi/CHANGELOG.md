@@ -66,3 +66,6 @@ forms for their piece tests, ray steps and small comparisons.
 
 Same nodes, 17 Dec 2026: the en-prise test, gives-check and the attack test take the same 68000
 forms.
+
+Same nodes, 17 Dec 2026: a register convention for calls from routine to routine on the 68000
+(`docs/ABI.md`); the exchange's threshold scan calls its attacker scan by register.

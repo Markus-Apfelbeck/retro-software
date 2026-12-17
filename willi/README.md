@@ -33,7 +33,8 @@ tests/              signatures.json (the versions' signatures), check.py, the pe
                     a small C library (libc.c), the start-up code and the linker script
 tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
                     for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py
-docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it)
+docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
+                    ABI.md (the routines' C and register entries)
 build.sh, Makefile  the host build and every check
 ```
 
