@@ -1,5 +1,51 @@
 # Changelog
 
+## 2026.3 revision 3, 17 Dec 2026: the cartridge starts from a loader; VRAM writes spaced for real chips
+
+All three media are revision 3 (`calcsim-chess-msx-2026.3-r3.dsk`, `calcsim-chess-msx-2026.3-r3.rom`,
+`calcsim-chess-msx-2026.3-r3/CHESS.BIN`). The engine Xaver 1 and its data are 2026.3's byte for byte, and the title
+still reads "2026.3".
+
+- **Fixed: the cartridge did not start from SofaROM (calcsim #4359).** It was reported from real machines, a turbo R
+  FS-A1ST and a Sanyo FD-70, where SofaROM 3.2 loaded it through a Carnivore2, a Carnivore2+ and an MSXpico.
+  Nothing started, and one machine held a still screen. SofaROM calls a cartridge's INIT with the address of the
+  hook H.STKE as INIT's return, so a cartridge that returns from INIT runs H.STKE next, as after the BIOS's slot
+  scan. The cartridge returned and waited for BASIC's first "Ok" (H.READ), which never comes under a loader. H.STKE
+  held a RET, which took the loader's own data for a return address. INIT now recognises this start: when H.STKE's
+  address is among the 16 words above its return address, it starts the program at once. The BIOS's start is
+  unchanged.
+  - Measured with SofaROM 3.2 under Nextor 2.1, in openMSX 20.0 used as a black box.
+    - With the device "Carnivore 2 - RAM", which SofaROM picks when a Carnivore2 is present: revision 2 stays on
+      an empty screen on the FS-A1ST and on the FS-A1WSX (an MSX2+ like the FD-70). Revision 3 shows the title
+      and the game on both (R800 on the FS-A1ST).
+    - The same start, rebuilt on the project's core as INIT called through CALSLT with H.STKE's address pushed,
+      shows the same result. It also covers the NMS 8245 and the FS-A1ST on the Z80, and a game saved to disk
+      afterwards.
+- **Known: SofaROM's RAM devices** ("turboR mapper", "Memory mapper") still do not run the cartridge. They hold
+  the cartridge in the machine's own memory mapper, the one the program needs for itself, and SofaROM's handling of
+  disk calls leaves another segment in page 1. With them, revision 3 starts but stops before the title (openMSX,
+  FS-A1ST). Use the Carnivore2's own device (SofaROM's /D14 or /D10), or write the ROM to the flash cartridge and
+  start the machine with it.
+- **The BIOS's start is unchanged**, measured on the project's core (NMS 8245, FS-A1WSX, FS-A1ST on R800 and Z80)
+  against revision 2.
+  - The program's palette, the title and the title's wait come on the same frames.
+  - A disk whose `AUTOEXEC.BAS` never ends keeps its turn.
+  - A second 1 MB mapper, a Nextor IDE, or an expanded slot holding the cartridge, an IDE and a 1 MB mapper changes
+    nothing.
+  - C-BIOS starts the program at its slot scan, as before.
+- **Hooking H.STKE was measured and rejected.** The disk ROM's boot looks at H.STKE, and a hooked H.STKE takes the
+  place of `AUTOEXEC.BAS`: such a cartridge took the turn of a disk that starts something of its own.
+- **Fixed: two VRAM writes 12 T-states apart** (72 VDP clocks) in the mouse pointer's update. A real V9938 or V9958
+  can hold a CPU access for up to 86 VDP clocks in a bitmap mode with sprites on and keeps only one waiting, so the
+  second byte could be lost and the pointer drawn wrong. A NOP now parts the two writes (17 T-states), as in the
+  sprite set-up.
+- **New: the V9958's R#25-R#27 are cleared at start** on an MSX2+ and a turbo R. These registers hold the YJK and
+  YAE colour modes, the border mask and the horizontal scroll, and a loader's screen can leave them set. Measured on
+  the core: with R#25-R#27 left at 1Ah, 05h and 03h, the board was drawn shifted; revision 3 draws it in place.
+- `build.sh` writes the three revision-3 media (`SOURCE_DATE_EPOCH` 1797465600, 17 Dec 2026). The 2026.3 disk and
+  CHESS.BIN and the revision-2 cartridge stay in `../images`; the tags `msx-calcsim-chess-2026.3` and
+  `msx-calcsim-chess-2026.3-r2` rebuild them.
+
 ## 2026.3 cartridge revision 2, 15 Dec 2026: the cartridge starts without MSX-BASIC
 
 Only the cartridge changes (`calcsim-chess-msx-2026.3-r2.rom`); the disk, CHESS.BIN, the engine Xaver 1 and its
