@@ -30,6 +30,15 @@ drift apart: there is one body.
 | Register entry | Arguments | Called by |
 |---|---|---|
 | `_see_attacker_68k_r` | d0 = the square, d1 = the side whose attacker is wanted, a0 = the remembered rays (`SeeRays *`) | `_see_ge_scan_68k` |
+| `_gen_captures_68k_r` | a0 = where the moves go; the count back in d0 | `_qsearch_68k` |
+| `_make_move_68k_r` | d0 = the move | `_qsearch_68k` |
+| `_unmake_move_68k_r` | none | `_qsearch_68k` |
+
+Make and unmake keep a second copy of their body for the register entry, beside the C entry's own, because the
+search's C calls them as often as the quiescence does and a C entry that calls the register entry would cost those
+calls more than the register entry saves. Their register entries hand en passant and castling to the C functions
+by the C convention. The quiescence's C entry keeps d2, d3 and a2 for its C caller; its recursion keeps what it
+needs across a call in d4-d7, a5, a6 and its frame.
 
 The 68020-040 set has no register entries yet. Its routines keep the C convention, which costs a 68040 far less
 (MOVEM there is about a clock a register). A port that adopts the convention for the 68020-040 set, or a front end
