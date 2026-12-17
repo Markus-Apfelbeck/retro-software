@@ -40,63 +40,63 @@ _gives_check_68k:
 Lgk_kind:
 	movl d3,d0
 	subl d2,d0
-	cmpl #1,d4
+	cmpw #1,d4
 	jne Lgk_kn
 	tstl d5
 	jne Lgk_pb
-	cmpl #15,d0
+	cmpw #15,d0
 	jeq Lgk_yes
-	cmpl #17,d0
+	cmpw #17,d0
 	jeq Lgk_yes
 	jra Lgk_disc
 Lgk_pb:
-	cmpl #-15,d0
+	cmpw #-15,d0
 	jeq Lgk_yes
-	cmpl #-17,d0
+	cmpw #-17,d0
 	jeq Lgk_yes
 	jra Lgk_disc
 Lgk_kn:
-	cmpl #2,d4
+	cmpw #2,d4
 	jne Lgk_sl
-	cmpl #33,d0
+	cmpw #33,d0
 	jeq Lgk_yes
-	cmpl #31,d0
+	cmpw #31,d0
 	jeq Lgk_yes
-	cmpl #18,d0
+	cmpw #18,d0
 	jeq Lgk_yes
-	cmpl #14,d0
+	cmpw #14,d0
 	jeq Lgk_yes
-	cmpl #-14,d0
+	cmpw #-14,d0
 	jeq Lgk_yes
-	cmpl #-18,d0
+	cmpw #-18,d0
 	jeq Lgk_yes
-	cmpl #-31,d0
+	cmpw #-31,d0
 	jeq Lgk_yes
-	cmpl #-33,d0
+	cmpw #-33,d0
 	jeq Lgk_yes
 	jra Lgk_disc
 Lgk_sl:
-	cmpl #6,d4
+	cmpw #6,d4
 	jeq Lgk_disc
 	movb 0(a1,d0),d6
 	extw d6
 	extl d6
 	jeq Lgk_disc
-	cmpl #5,d4
+	cmpw #5,d4
 	jeq Lgk_walk
-	cmpl #15,d6
+	cmpw #15,d6
 	jeq Lgk_sdiag
-	cmpl #17,d6
+	cmpw #17,d6
 	jeq Lgk_sdiag
-	cmpl #-15,d6
+	cmpw #-15,d6
 	jeq Lgk_sdiag
-	cmpl #-17,d6
+	cmpw #-17,d6
 	jeq Lgk_sdiag
-	cmpl #4,d4
+	cmpw #4,d4
 	jeq Lgk_walk
 	jra Lgk_disc
 Lgk_sdiag:
-	cmpl #3,d4
+	cmpw #3,d4
 	jne Lgk_disc
 Lgk_walk:
 	movl d2,d0
@@ -154,21 +154,21 @@ Lgk_bl:
 	cmpl d5,d7
 	jne Lgk_no
 	andl #7,d0
-	cmpl #5,d0
+	cmpw #5,d0
 	jeq Lgk_yes
-	cmpl #15,d6
+	cmpw #15,d6
 	jeq Lgk_bdiag
-	cmpl #17,d6
+	cmpw #17,d6
 	jeq Lgk_bdiag
-	cmpl #-15,d6
+	cmpw #-15,d6
 	jeq Lgk_bdiag
-	cmpl #-17,d6
+	cmpw #-17,d6
 	jeq Lgk_bdiag
-	cmpl #4,d0
+	cmpw #4,d0
 	jeq Lgk_yes
 	jra Lgk_no
 Lgk_bdiag:
-	cmpl #3,d0
+	cmpw #3,d0
 	jeq Lgk_yes
 Lgk_no:
 	moveq #0,d0

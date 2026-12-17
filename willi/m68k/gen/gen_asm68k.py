@@ -498,7 +498,7 @@ def pawn_tests(a, tag, e1, e2, o1, o2):
     """Enemy pawns on e1/e2 (cheaper than anything but a pawn), own pawns on o1/o2."""
     for i, off in enumerate((e1, e2)):
         lab = "Lep_%se%d" % (tag, i)
-        a("\tcmpl a0@(%d),d6" % (4 * off))
+        a(("\tcmpb a0@(%d),d6" % (4 * off + 3)) if T68000 else ("\tcmpl a0@(%d),d6" % (4 * off)))
         a("\tjne %s" % lab)
         a("\tcmpl _piece_value+4,d7")          # PAWN
         a("\tjgt Lep_yes")
@@ -506,7 +506,7 @@ def pawn_tests(a, tag, e1, e2, o1, o2):
         a(lab + ":")
     for i, off in enumerate((o1, o2)):
         lab = "Lep_%so%d" % (tag, i)
-        a("\tcmpl a0@(%d),d1" % (4 * off))
+        a(("\tcmpb a0@(%d),d1" % (4 * off + 3)) if T68000 else ("\tcmpl a0@(%d),d1" % (4 * off)))
         a("\tjne %s" % lab)
         a("\tmoveq #1,d5")
         a(lab + ":")
@@ -519,27 +519,27 @@ def slider_tests(a, tag, dirs, kind, value):
         walk, lab = "Lep_%sw%d" % (tag, i), "Lep_%s%d" % (tag, i)
         a("\tmovel a0,a1")
         a(walk + ":")
-        a("\taddaw #%d,a1" % (4 * d))
+        a(("\tlea a1@(%d),a1" % (4 * d)) if T68000 else ("\taddaw #%d,a1" % (4 * d)))
         a("\tmovel a1@,d0")
         a("\tjeq %s" % walk)
         a("\tmovel d0,d1")
         a("\tsubl d2,d1")                      # enemy kind, if an enemy
-        a("\tcmpl #%d,d1" % kind)
+        a(("\tcmpw #" if T68000 else "\tcmpl #") + "%d,d1" % kind)
         a("\tjne %s_q" % lab)
         a("\tcmpl %s,d7" % value)
         a("\tjgt Lep_yes")
         a("\tmoveq #1,d4")
         a("\tjra %s" % lab)
         a("%s_q:" % lab)
-        a("\tcmpl #5,d1")
+        a(("\tcmpw #" if T68000 else "\tcmpl #") + "5,d1")
         a("\tjne %s_o" % lab)
         a("\tmoveq #1,d4")
         a("\tjra %s" % lab)
         a("%s_o:" % lab)
         a("\tsubl d3,d0")                      # own kind, if own
-        a("\tcmpl #%d,d0" % kind)
+        a(("\tcmpw #" if T68000 else "\tcmpl #") + "%d,d0" % kind)
         a("\tjeq %s_y" % lab)
-        a("\tcmpl #5,d0")
+        a(("\tcmpw #" if T68000 else "\tcmpl #") + "5,d0")
         a("\tjne %s" % lab)
         a("%s_y:" % lab)
         a("\tmoveq #1,d5")
@@ -2478,24 +2478,24 @@ def attacked68k():
     a("\taddl d1,d2")                                   # pawn of 'by'
     a("\ttstl d1")
     a("\tjne Lat_pb")
-    a("\tcmpl a0@(%d),d2" % (4 * -15))
+    a(("\tcmpb a0@(%d),d2" % (4 * -15 + 3)) if T68000 else ("\tcmpl a0@(%d),d2" % (4 * -15)))
     a("\tjeq Lat_yes")
-    a("\tcmpl a0@(%d),d2" % (4 * -17))
+    a(("\tcmpb a0@(%d),d2" % (4 * -17 + 3)) if T68000 else ("\tcmpl a0@(%d),d2" % (4 * -17)))
     a("\tjeq Lat_yes")
     a("\tjra Lat_kn")
     a("Lat_pb:")
-    a("\tcmpl a0@(%d),d2" % (4 * 15))
+    a(("\tcmpb a0@(%d),d2" % (4 * 15 + 3)) if T68000 else ("\tcmpl a0@(%d),d2" % (4 * 15)))
     a("\tjeq Lat_yes")
-    a("\tcmpl a0@(%d),d2" % (4 * 17))
+    a(("\tcmpb a0@(%d),d2" % (4 * 17 + 3)) if T68000 else ("\tcmpl a0@(%d),d2" % (4 * 17)))
     a("\tjeq Lat_yes")
     a("Lat_kn:")
     a("\taddql #1,d2")                                  # knight
     for st in KNIGHT:
-        a("\tcmpl a0@(%d),d2" % (4 * st))
+        a(("\tcmpb a0@(%d),d2" % (4 * st + 3)) if T68000 else ("\tcmpl a0@(%d),d2" % (4 * st)))
         a("\tjeq Lat_yes")
     a("\taddql #4,d2")                                  # king
     for st in KING:
-        a("\tcmpl a0@(%d),d2" % (4 * st))
+        a(("\tcmpb a0@(%d),d2" % (4 * st + 3)) if T68000 else ("\tcmpl a0@(%d),d2" % (4 * st)))
         a("\tjeq Lat_yes")
     a("\tsubql #1,d2")                                  # queen
     a("\tmoveq #3,d3")
@@ -2506,7 +2506,7 @@ def attacked68k():
             walk, nxt = "Lat_%s%dw" % (kind, i), "Lat_%s%d" % (kind, i)
             a("\tmovel a0,a1")
             a(walk + ":")
-            a("\taddaw #%d,a1" % (4 * d))
+            a(("\tlea a1@(%d),a1" % (4 * d)) if T68000 else ("\taddaw #%d,a1" % (4 * d)))
             a("\tmovel a1@,d0")
             a("\tjeq %s" % walk)
             a("\tcmpl d2,d0")
@@ -2579,42 +2579,42 @@ def giveschk():
     a("Lgk_kind:")
     a("\tmovel d3,d0")
     a("\tsubl d2,d0")                                   # diff = ksq - to
-    a("\tcmpl #1,d4")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "1,d4")
     a("\tjne Lgk_kn")
     a("\ttstl d5")
     a("\tjne Lgk_pb")
-    a("\tcmpl #15,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "15,d0")
     a("\tjeq Lgk_yes")
-    a("\tcmpl #17,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "17,d0")
     a("\tjeq Lgk_yes")
     a("\tjra Lgk_disc")
     a("Lgk_pb:")
-    a("\tcmpl #-15,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "-15,d0")
     a("\tjeq Lgk_yes")
-    a("\tcmpl #-17,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "-17,d0")
     a("\tjeq Lgk_yes")
     a("\tjra Lgk_disc")
     a("Lgk_kn:")
-    a("\tcmpl #2,d4")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "2,d4")
     a("\tjne Lgk_sl")
     for st in KNIGHT:
-        a("\tcmpl #%d,d0" % st)
+        a(("\tcmpw #" if T68000 else "\tcmpl #") + "%d,d0" % st)
         a("\tjeq Lgk_yes")
     a("\tjra Lgk_disc")
     a("Lgk_sl:")
-    a("\tcmpl #6,d4")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "6,d4")
     a("\tjeq Lgk_disc")                                 # a king gives no direct check
     a("\tmoveb a1@(0,d0:l),d6")
     a("\textbl d6")
     a("\tjeq Lgk_disc")
-    a("\tcmpl #5,d4")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "5,d4")
     a("\tjeq Lgk_walk")                                 # a queen moves on every line
     diag_test(a, "d6", "Lgk_sdiag")
-    a("\tcmpl #4,d4")                                   # a line: only a rook
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "4,d4")                                   # a line: only a rook
     a("\tjeq Lgk_walk")
     a("\tjra Lgk_disc")
     a("Lgk_sdiag:")
-    a("\tcmpl #3,d4")                                   # a diagonal: only a bishop
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "3,d4")                                   # a diagonal: only a bishop
     a("\tjne Lgk_disc")
     a("Lgk_walk:")                                      # t = to + d .. ksq: empty or 'from'
     a("\tmovel d2,d0")
@@ -2659,14 +2659,14 @@ def giveschk():
     a("\tcmpl d5,d7")
     a("\tjne Lgk_no")
     a("\tandl #7,d0")
-    a("\tcmpl #5,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "5,d0")
     a("\tjeq Lgk_yes")
     diag_test(a, "d6", "Lgk_bdiag")
-    a("\tcmpl #4,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "4,d0")
     a("\tjeq Lgk_yes")
     a("\tjra Lgk_no")
     a("Lgk_bdiag:")
-    a("\tcmpl #3,d0")
+    a(("\tcmpw #" if T68000 else "\tcmpl #") + "3,d0")
     a("\tjeq Lgk_yes")
     a("Lgk_no:")
     a("\tmoveq #0,d0")
@@ -2836,7 +2836,7 @@ def pawnfill():
 def diag_test(a, reg, label):
     """Jump to label if the step in reg is a diagonal one (+-15, +-17)."""
     for d in (15, 17, -15, -17):
-        a("\tcmpl #%d,%s" % (d, reg))
+        a(("\tcmpw #" if T68000 else "\tcmpl #") + "%d,%s" % (d, reg))
         a("\tjeq %s" % label)
 
 

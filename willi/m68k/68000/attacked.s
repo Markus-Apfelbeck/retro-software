@@ -22,50 +22,50 @@ _attacked_68k:
 	addl d1,d2
 	tstl d1
 	jne Lat_pb
-	cmpl -60(a0),d2
+	cmpb -57(a0),d2
 	jeq Lat_yes
-	cmpl -68(a0),d2
+	cmpb -65(a0),d2
 	jeq Lat_yes
 	jra Lat_kn
 Lat_pb:
-	cmpl 60(a0),d2
+	cmpb 63(a0),d2
 	jeq Lat_yes
-	cmpl 68(a0),d2
+	cmpb 71(a0),d2
 	jeq Lat_yes
 Lat_kn:
 	addql #1,d2
-	cmpl 132(a0),d2
+	cmpb 135(a0),d2
 	jeq Lat_yes
-	cmpl 124(a0),d2
+	cmpb 127(a0),d2
 	jeq Lat_yes
-	cmpl 72(a0),d2
+	cmpb 75(a0),d2
 	jeq Lat_yes
-	cmpl 56(a0),d2
+	cmpb 59(a0),d2
 	jeq Lat_yes
-	cmpl -56(a0),d2
+	cmpb -53(a0),d2
 	jeq Lat_yes
-	cmpl -72(a0),d2
+	cmpb -69(a0),d2
 	jeq Lat_yes
-	cmpl -124(a0),d2
+	cmpb -121(a0),d2
 	jeq Lat_yes
-	cmpl -132(a0),d2
+	cmpb -129(a0),d2
 	jeq Lat_yes
 	addql #4,d2
-	cmpl 4(a0),d2
+	cmpb 7(a0),d2
 	jeq Lat_yes
-	cmpl -4(a0),d2
+	cmpb -1(a0),d2
 	jeq Lat_yes
-	cmpl 64(a0),d2
+	cmpb 67(a0),d2
 	jeq Lat_yes
-	cmpl -64(a0),d2
+	cmpb -61(a0),d2
 	jeq Lat_yes
-	cmpl 60(a0),d2
+	cmpb 63(a0),d2
 	jeq Lat_yes
-	cmpl -60(a0),d2
+	cmpb -57(a0),d2
 	jeq Lat_yes
-	cmpl 68(a0),d2
+	cmpb 71(a0),d2
 	jeq Lat_yes
-	cmpl -68(a0),d2
+	cmpb -65(a0),d2
 	jeq Lat_yes
 	subql #1,d2
 	moveq #3,d3
@@ -73,7 +73,7 @@ Lat_kn:
 	addql #4,d1
 	movl a0,a1
 Lat_d0w:
-	addw #60,a1
+	lea 60(a1),a1
 	movl (a1),d0
 	jeq Lat_d0w
 	cmpl d2,d0
@@ -83,7 +83,7 @@ Lat_d0w:
 Lat_d0:
 	movl a0,a1
 Lat_o0w:
-	addw #4,a1
+	lea 4(a1),a1
 	movl (a1),d0
 	jeq Lat_o0w
 	cmpl d2,d0
@@ -93,7 +93,7 @@ Lat_o0w:
 Lat_o0:
 	movl a0,a1
 Lat_d1w:
-	addw #68,a1
+	lea 68(a1),a1
 	movl (a1),d0
 	jeq Lat_d1w
 	cmpl d2,d0
@@ -103,7 +103,7 @@ Lat_d1w:
 Lat_d1:
 	movl a0,a1
 Lat_o1w:
-	addw #-4,a1
+	lea -4(a1),a1
 	movl (a1),d0
 	jeq Lat_o1w
 	cmpl d2,d0
@@ -113,7 +113,7 @@ Lat_o1w:
 Lat_o1:
 	movl a0,a1
 Lat_d2w:
-	addw #-60,a1
+	lea -60(a1),a1
 	movl (a1),d0
 	jeq Lat_d2w
 	cmpl d2,d0
@@ -123,7 +123,7 @@ Lat_d2w:
 Lat_d2:
 	movl a0,a1
 Lat_o2w:
-	addw #64,a1
+	lea 64(a1),a1
 	movl (a1),d0
 	jeq Lat_o2w
 	cmpl d2,d0
@@ -133,7 +133,7 @@ Lat_o2w:
 Lat_o2:
 	movl a0,a1
 Lat_d3w:
-	addw #-68,a1
+	lea -68(a1),a1
 	movl (a1),d0
 	jeq Lat_d3w
 	cmpl d2,d0
@@ -143,7 +143,7 @@ Lat_d3w:
 Lat_d3:
 	movl a0,a1
 Lat_o3w:
-	addw #-64,a1
+	lea -64(a1),a1
 	movl (a1),d0
 	jeq Lat_o3w
 	cmpl d2,d0

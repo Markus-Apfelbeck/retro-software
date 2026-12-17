@@ -33,45 +33,45 @@ _en_prise_68k:
 	addql #1,d1
 	tstl d2
 	jne Lep_pb
-	cmpl -60(a0),d6
+	cmpb -57(a0),d6
 	jne Lep_we0
 	cmpl _piece_value+4,d7
 	jgt Lep_yes
 	moveq #1,d4
 Lep_we0:
-	cmpl -68(a0),d6
+	cmpb -65(a0),d6
 	jne Lep_we1
 	cmpl _piece_value+4,d7
 	jgt Lep_yes
 	moveq #1,d4
 Lep_we1:
-	cmpl 60(a0),d1
+	cmpb 63(a0),d1
 	jne Lep_wo0
 	moveq #1,d5
 Lep_wo0:
-	cmpl 68(a0),d1
+	cmpb 71(a0),d1
 	jne Lep_wo1
 	moveq #1,d5
 Lep_wo1:
 	jra Lep_pdone
 Lep_pb:
-	cmpl 60(a0),d6
+	cmpb 63(a0),d6
 	jne Lep_be0
 	cmpl _piece_value+4,d7
 	jgt Lep_yes
 	moveq #1,d4
 Lep_be0:
-	cmpl 68(a0),d6
+	cmpb 71(a0),d6
 	jne Lep_be1
 	cmpl _piece_value+4,d7
 	jgt Lep_yes
 	moveq #1,d4
 Lep_be1:
-	cmpl -60(a0),d1
+	cmpb -57(a0),d1
 	jne Lep_bo0
 	moveq #1,d5
 Lep_bo0:
-	cmpl -68(a0),d1
+	cmpb -65(a0),d1
 	jne Lep_bo1
 	moveq #1,d5
 Lep_bo1:
@@ -289,108 +289,108 @@ Lep_k7:
 Lep_diag:
 	movl a0,a1
 Lep_dw0:
-	addw #60,a1
+	lea 60(a1),a1
 	movl (a1),d0
 	jeq Lep_dw0
 	movl d0,d1
 	subl d2,d1
-	cmpl #3,d1
+	cmpw #3,d1
 	jne Lep_d0_q
 	cmpl _piece_value+12,d7
 	jgt Lep_yes
 	moveq #1,d4
 	jra Lep_d0
 Lep_d0_q:
-	cmpl #5,d1
+	cmpw #5,d1
 	jne Lep_d0_o
 	moveq #1,d4
 	jra Lep_d0
 Lep_d0_o:
 	subl d3,d0
-	cmpl #3,d0
+	cmpw #3,d0
 	jeq Lep_d0_y
-	cmpl #5,d0
+	cmpw #5,d0
 	jne Lep_d0
 Lep_d0_y:
 	moveq #1,d5
 Lep_d0:
 	movl a0,a1
 Lep_dw1:
-	addw #68,a1
+	lea 68(a1),a1
 	movl (a1),d0
 	jeq Lep_dw1
 	movl d0,d1
 	subl d2,d1
-	cmpl #3,d1
+	cmpw #3,d1
 	jne Lep_d1_q
 	cmpl _piece_value+12,d7
 	jgt Lep_yes
 	moveq #1,d4
 	jra Lep_d1
 Lep_d1_q:
-	cmpl #5,d1
+	cmpw #5,d1
 	jne Lep_d1_o
 	moveq #1,d4
 	jra Lep_d1
 Lep_d1_o:
 	subl d3,d0
-	cmpl #3,d0
+	cmpw #3,d0
 	jeq Lep_d1_y
-	cmpl #5,d0
+	cmpw #5,d0
 	jne Lep_d1
 Lep_d1_y:
 	moveq #1,d5
 Lep_d1:
 	movl a0,a1
 Lep_dw2:
-	addw #-60,a1
+	lea -60(a1),a1
 	movl (a1),d0
 	jeq Lep_dw2
 	movl d0,d1
 	subl d2,d1
-	cmpl #3,d1
+	cmpw #3,d1
 	jne Lep_d2_q
 	cmpl _piece_value+12,d7
 	jgt Lep_yes
 	moveq #1,d4
 	jra Lep_d2
 Lep_d2_q:
-	cmpl #5,d1
+	cmpw #5,d1
 	jne Lep_d2_o
 	moveq #1,d4
 	jra Lep_d2
 Lep_d2_o:
 	subl d3,d0
-	cmpl #3,d0
+	cmpw #3,d0
 	jeq Lep_d2_y
-	cmpl #5,d0
+	cmpw #5,d0
 	jne Lep_d2
 Lep_d2_y:
 	moveq #1,d5
 Lep_d2:
 	movl a0,a1
 Lep_dw3:
-	addw #-68,a1
+	lea -68(a1),a1
 	movl (a1),d0
 	jeq Lep_dw3
 	movl d0,d1
 	subl d2,d1
-	cmpl #3,d1
+	cmpw #3,d1
 	jne Lep_d3_q
 	cmpl _piece_value+12,d7
 	jgt Lep_yes
 	moveq #1,d4
 	jra Lep_d3
 Lep_d3_q:
-	cmpl #5,d1
+	cmpw #5,d1
 	jne Lep_d3_o
 	moveq #1,d4
 	jra Lep_d3
 Lep_d3_o:
 	subl d3,d0
-	cmpl #3,d0
+	cmpw #3,d0
 	jeq Lep_d3_y
-	cmpl #5,d0
+	cmpw #5,d0
 	jne Lep_d3
 Lep_d3_y:
 	moveq #1,d5
@@ -402,108 +402,108 @@ Lep_d3:
 Lep_line:
 	movl a0,a1
 Lep_lw0:
-	addw #4,a1
+	lea 4(a1),a1
 	movl (a1),d0
 	jeq Lep_lw0
 	movl d0,d1
 	subl d2,d1
-	cmpl #4,d1
+	cmpw #4,d1
 	jne Lep_l0_q
 	cmpl _piece_value+16,d7
 	jgt Lep_yes
 	moveq #1,d4
 	jra Lep_l0
 Lep_l0_q:
-	cmpl #5,d1
+	cmpw #5,d1
 	jne Lep_l0_o
 	moveq #1,d4
 	jra Lep_l0
 Lep_l0_o:
 	subl d3,d0
-	cmpl #4,d0
+	cmpw #4,d0
 	jeq Lep_l0_y
-	cmpl #5,d0
+	cmpw #5,d0
 	jne Lep_l0
 Lep_l0_y:
 	moveq #1,d5
 Lep_l0:
 	movl a0,a1
 Lep_lw1:
-	addw #-4,a1
+	lea -4(a1),a1
 	movl (a1),d0
 	jeq Lep_lw1
 	movl d0,d1
 	subl d2,d1
-	cmpl #4,d1
+	cmpw #4,d1
 	jne Lep_l1_q
 	cmpl _piece_value+16,d7
 	jgt Lep_yes
 	moveq #1,d4
 	jra Lep_l1
 Lep_l1_q:
-	cmpl #5,d1
+	cmpw #5,d1
 	jne Lep_l1_o
 	moveq #1,d4
 	jra Lep_l1
 Lep_l1_o:
 	subl d3,d0
-	cmpl #4,d0
+	cmpw #4,d0
 	jeq Lep_l1_y
-	cmpl #5,d0
+	cmpw #5,d0
 	jne Lep_l1
 Lep_l1_y:
 	moveq #1,d5
 Lep_l1:
 	movl a0,a1
 Lep_lw2:
-	addw #64,a1
+	lea 64(a1),a1
 	movl (a1),d0
 	jeq Lep_lw2
 	movl d0,d1
 	subl d2,d1
-	cmpl #4,d1
+	cmpw #4,d1
 	jne Lep_l2_q
 	cmpl _piece_value+16,d7
 	jgt Lep_yes
 	moveq #1,d4
 	jra Lep_l2
 Lep_l2_q:
-	cmpl #5,d1
+	cmpw #5,d1
 	jne Lep_l2_o
 	moveq #1,d4
 	jra Lep_l2
 Lep_l2_o:
 	subl d3,d0
-	cmpl #4,d0
+	cmpw #4,d0
 	jeq Lep_l2_y
-	cmpl #5,d0
+	cmpw #5,d0
 	jne Lep_l2
 Lep_l2_y:
 	moveq #1,d5
 Lep_l2:
 	movl a0,a1
 Lep_lw3:
-	addw #-64,a1
+	lea -64(a1),a1
 	movl (a1),d0
 	jeq Lep_lw3
 	movl d0,d1
 	subl d2,d1
-	cmpl #4,d1
+	cmpw #4,d1
 	jne Lep_l3_q
 	cmpl _piece_value+16,d7
 	jgt Lep_yes
 	moveq #1,d4
 	jra Lep_l3
 Lep_l3_q:
-	cmpl #5,d1
+	cmpw #5,d1
 	jne Lep_l3_o
 	moveq #1,d4
 	jra Lep_l3
 Lep_l3_o:
 	subl d3,d0
-	cmpl #4,d0
+	cmpw #4,d0
 	jeq Lep_l3_y
-	cmpl #5,d0
+	cmpw #5,d0
 	jne Lep_l3
 Lep_l3_y:
 	moveq #1,d5

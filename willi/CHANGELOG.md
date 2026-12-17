@@ -63,3 +63,6 @@ processors instead of translated from the 68020-040 routine.
 
 Same nodes, 17 Dec 2026: the exchange evaluation's attacker scan and threshold scan take 68000
 forms for their piece tests, ray steps and small comparisons.
+
+Same nodes, 17 Dec 2026: the en-prise test, gives-check and the attack test take the same 68000
+forms.
