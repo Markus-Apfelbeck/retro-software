@@ -27,24 +27,24 @@ _see_attacker_68k:
 	addql #1,d0
 	tstl d3
 	jne Lsa_pb
-	cmpl -60(a2),d0
+	cmpb -57(a2),d0
 	jne Lsa_pw15
 	moveq #-15,d0
 	jra Lsa_rel
 Lsa_pw15:
-	cmpl -68(a2),d0
+	cmpb -65(a2),d0
 	jne Lsa_pw17
 	moveq #-17,d0
 	jra Lsa_rel
 Lsa_pw17:
 	jra Lsa_kn
 Lsa_pb:
-	cmpl 60(a2),d0
+	cmpb 63(a2),d0
 	jne Lsa_pb15
 	moveq #15,d0
 	jra Lsa_rel
 Lsa_pb15:
-	cmpl 68(a2),d0
+	cmpb 71(a2),d0
 	jne Lsa_pb17
 	moveq #17,d0
 	jra Lsa_rel
@@ -53,42 +53,42 @@ Lsa_kn:
 	tstl 8(a3)
 	jeq Lsa_rays
 	addql #1,d0
-	cmpl 132(a2),d0
+	cmpb 135(a2),d0
 	jne Lsa_n0
 	movl #33,d0
 	jra Lsa_rel
 Lsa_n0:
-	cmpl 124(a2),d0
+	cmpb 127(a2),d0
 	jne Lsa_n1
 	movl #31,d0
 	jra Lsa_rel
 Lsa_n1:
-	cmpl 72(a2),d0
+	cmpb 75(a2),d0
 	jne Lsa_n2
 	movl #18,d0
 	jra Lsa_rel
 Lsa_n2:
-	cmpl 56(a2),d0
+	cmpb 59(a2),d0
 	jne Lsa_n3
 	movl #14,d0
 	jra Lsa_rel
 Lsa_n3:
-	cmpl -56(a2),d0
+	cmpb -53(a2),d0
 	jne Lsa_n4
 	movl #-14,d0
 	jra Lsa_rel
 Lsa_n4:
-	cmpl -72(a2),d0
+	cmpb -69(a2),d0
 	jne Lsa_n5
 	movl #-18,d0
 	jra Lsa_rel
 Lsa_n5:
-	cmpl -124(a2),d0
+	cmpb -121(a2),d0
 	jne Lsa_n6
 	movl #-31,d0
 	jra Lsa_rel
 Lsa_n6:
-	cmpl -132(a2),d0
+	cmpb -129(a2),d0
 	jne Lsa_n7
 	movl #-33,d0
 	jra Lsa_rel
@@ -110,7 +110,7 @@ Lsa_rays:
 	addl a3,a3
 	addl a0,a3
 Lsa_w0:
-	addw #4,a3
+	lea 4(a3),a3
 	tstl (a3)
 	jeq Lsa_w0
 	movl a3,d0
@@ -122,17 +122,17 @@ Lsa_h0:
 	asll #2,d2
 	movl 0(a0,d2),d2
 	subl d3,d2
-	cmpl #4,d2
+	cmpw #4,d2
 	jne Lsa_r0_q
-	cmpl #4,d7
+	cmpw #4,d7
 	jle Lsa_r0
 	moveq #4,d7
 	movl d0,d6
 	jra Lsa_r0
 Lsa_r0_q:
-	cmpl #5,d2
+	cmpw #5,d2
 	jne Lsa_r0
-	cmpl #5,d7
+	cmpw #5,d7
 	jle Lsa_r0
 	moveq #5,d7
 	movl d0,d6
@@ -147,7 +147,7 @@ Lsa_r0:
 	addl a3,a3
 	addl a0,a3
 Lsa_w1:
-	addw #-4,a3
+	lea -4(a3),a3
 	tstl (a3)
 	jeq Lsa_w1
 	movl a3,d0
@@ -159,17 +159,17 @@ Lsa_h1:
 	asll #2,d2
 	movl 0(a0,d2),d2
 	subl d3,d2
-	cmpl #4,d2
+	cmpw #4,d2
 	jne Lsa_r1_q
-	cmpl #4,d7
+	cmpw #4,d7
 	jle Lsa_r1
 	moveq #4,d7
 	movl d0,d6
 	jra Lsa_r1
 Lsa_r1_q:
-	cmpl #5,d2
+	cmpw #5,d2
 	jne Lsa_r1
-	cmpl #5,d7
+	cmpw #5,d7
 	jle Lsa_r1
 	moveq #5,d7
 	movl d0,d6
@@ -184,7 +184,7 @@ Lsa_r1:
 	addl a3,a3
 	addl a0,a3
 Lsa_w2:
-	addw #64,a3
+	lea 64(a3),a3
 	tstl (a3)
 	jeq Lsa_w2
 	movl a3,d0
@@ -196,17 +196,17 @@ Lsa_h2:
 	asll #2,d2
 	movl 0(a0,d2),d2
 	subl d3,d2
-	cmpl #4,d2
+	cmpw #4,d2
 	jne Lsa_r2_q
-	cmpl #4,d7
+	cmpw #4,d7
 	jle Lsa_r2
 	moveq #4,d7
 	movl d0,d6
 	jra Lsa_r2
 Lsa_r2_q:
-	cmpl #5,d2
+	cmpw #5,d2
 	jne Lsa_r2
-	cmpl #5,d7
+	cmpw #5,d7
 	jle Lsa_r2
 	moveq #5,d7
 	movl d0,d6
@@ -221,7 +221,7 @@ Lsa_r2:
 	addl a3,a3
 	addl a0,a3
 Lsa_w3:
-	addw #-64,a3
+	lea -64(a3),a3
 	tstl (a3)
 	jeq Lsa_w3
 	movl a3,d0
@@ -233,17 +233,17 @@ Lsa_h3:
 	asll #2,d2
 	movl 0(a0,d2),d2
 	subl d3,d2
-	cmpl #4,d2
+	cmpw #4,d2
 	jne Lsa_r3_q
-	cmpl #4,d7
+	cmpw #4,d7
 	jle Lsa_r3
 	moveq #4,d7
 	movl d0,d6
 	jra Lsa_r3
 Lsa_r3_q:
-	cmpl #5,d2
+	cmpw #5,d2
 	jne Lsa_r3
-	cmpl #5,d7
+	cmpw #5,d7
 	jle Lsa_r3
 	moveq #5,d7
 	movl d0,d6
@@ -258,7 +258,7 @@ Lsa_r3:
 	addl a3,a3
 	addl a0,a3
 Lsa_w4:
-	addw #60,a3
+	lea 60(a3),a3
 	tstl (a3)
 	jeq Lsa_w4
 	movl a3,d0
@@ -270,11 +270,11 @@ Lsa_h4:
 	asll #2,d2
 	movl 0(a0,d2),d2
 	subl d3,d2
-	cmpl #3,d2
+	cmpw #3,d2
 	jeq Lsa_ret
-	cmpl #5,d2
+	cmpw #5,d2
 	jne Lsa_r4
-	cmpl #5,d7
+	cmpw #5,d7
 	jle Lsa_r4
 	moveq #5,d7
 	movl d0,d6
@@ -289,7 +289,7 @@ Lsa_r4:
 	addl a3,a3
 	addl a0,a3
 Lsa_w5:
-	addw #-60,a3
+	lea -60(a3),a3
 	tstl (a3)
 	jeq Lsa_w5
 	movl a3,d0
@@ -301,11 +301,11 @@ Lsa_h5:
 	asll #2,d2
 	movl 0(a0,d2),d2
 	subl d3,d2
-	cmpl #3,d2
+	cmpw #3,d2
 	jeq Lsa_ret
-	cmpl #5,d2
+	cmpw #5,d2
 	jne Lsa_r5
-	cmpl #5,d7
+	cmpw #5,d7
 	jle Lsa_r5
 	moveq #5,d7
 	movl d0,d6
@@ -320,7 +320,7 @@ Lsa_r5:
 	addl a3,a3
 	addl a0,a3
 Lsa_w6:
-	addw #68,a3
+	lea 68(a3),a3
 	tstl (a3)
 	jeq Lsa_w6
 	movl a3,d0
@@ -332,11 +332,11 @@ Lsa_h6:
 	asll #2,d2
 	movl 0(a0,d2),d2
 	subl d3,d2
-	cmpl #3,d2
+	cmpw #3,d2
 	jeq Lsa_ret
-	cmpl #5,d2
+	cmpw #5,d2
 	jne Lsa_r6
-	cmpl #5,d7
+	cmpw #5,d7
 	jle Lsa_r6
 	moveq #5,d7
 	movl d0,d6
@@ -351,7 +351,7 @@ Lsa_r6:
 	addl a3,a3
 	addl a0,a3
 Lsa_w7:
-	addw #-68,a3
+	lea -68(a3),a3
 	tstl (a3)
 	jeq Lsa_w7
 	movl a3,d0
@@ -363,56 +363,56 @@ Lsa_h7:
 	asll #2,d2
 	movl 0(a0,d2),d2
 	subl d3,d2
-	cmpl #3,d2
+	cmpw #3,d2
 	jeq Lsa_ret
-	cmpl #5,d2
+	cmpw #5,d2
 	jne Lsa_r7
-	cmpl #5,d7
+	cmpw #5,d7
 	jle Lsa_r7
 	moveq #5,d7
 	movl d0,d6
 Lsa_r7:
 	movl d6,d0
-	cmpl #127,d0
+	cmpw #127,d0
 	jne Lsa_ret
 	movl d3,d0
 	addql #6,d0
-	cmpl 4(a2),d0
+	cmpb 7(a2),d0
 	jne Lsa_k0
 	moveq #1,d0
 	jra Lsa_rel
 Lsa_k0:
-	cmpl -4(a2),d0
+	cmpb -1(a2),d0
 	jne Lsa_k1
 	moveq #-1,d0
 	jra Lsa_rel
 Lsa_k1:
-	cmpl 64(a2),d0
+	cmpb 67(a2),d0
 	jne Lsa_k2
 	moveq #16,d0
 	jra Lsa_rel
 Lsa_k2:
-	cmpl -64(a2),d0
+	cmpb -61(a2),d0
 	jne Lsa_k3
 	moveq #-16,d0
 	jra Lsa_rel
 Lsa_k3:
-	cmpl 60(a2),d0
+	cmpb 63(a2),d0
 	jne Lsa_k4
 	moveq #15,d0
 	jra Lsa_rel
 Lsa_k4:
-	cmpl -60(a2),d0
+	cmpb -57(a2),d0
 	jne Lsa_k5
 	moveq #-15,d0
 	jra Lsa_rel
 Lsa_k5:
-	cmpl 68(a2),d0
+	cmpb 71(a2),d0
 	jne Lsa_k6
 	moveq #17,d0
 	jra Lsa_rel
 Lsa_k6:
-	cmpl -68(a2),d0
+	cmpb -65(a2),d0
 	jne Lsa_k7
 	moveq #-17,d0
 	jra Lsa_rel
