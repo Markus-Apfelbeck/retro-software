@@ -507,17 +507,138 @@ static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const 
 
 /* ---- quiescence ---- */
 
-static int qsearch(int alpha, int beta, int ply, int check);
+/*
+ * The quiescence is written once in C (qsearch_c) and, with ASM68K_QSEARCH, in 68000 assembly
+ * (m68k/68000/qsearch.s, m68k/68020-040/qsearch.s; 17 Dec 2026). Both search their children with
+ * themselves, so that with ASM68K_CHECK the two trees from each call of the search can be
+ * compared whole; the evasions of a side in check stay in C for both, with the child search
+ * as a parameter.
+ */
+typedef int (*QsFn)(int alpha, int beta, int ply, int check);
+static int qsearch_c(int alpha, int beta, int ply, int check);
 
-/* Search one capture or promotion of the quiescence; returns its score from our side. */
-static int qsearch_move(u32 m, int alpha, int beta, int ply)
+/* Search one capture, promotion or evasion of the quiescence with qs; its score from our side. */
+static int qsearch_move(u32 m, int alpha, int beta, int ply, QsFn qs)
 {
     int child_check = gives_check(B, m), v;
     make_move(B, m);
-    v = -qsearch(-beta, -alpha, ply + 1, child_check);
+    v = -qs(-beta, -alpha, ply + 1, child_check);
     unmake_move(B);
     return v;
 }
+
+/*
+ * In check every evasion is searched and there is no standing pat: a mate found at the end of
+ * a capture sequence must be seen as a mate.
+ */
+static int qsearch_evasions(int alpha, int beta, int ply, QsFn qs)
+{
+    u32 moves[MAX_MOVES];
+    int scores[MAX_MOVES];
+    int n, i, best, v;
+    n = gen_legal(B, moves);
+    if (n == 0)
+        return -MATE + ply;
+    best = -INF;
+    for (i = 0; i < n; i++)
+        scores[i] = (M_FLAGS(moves[i]) & F_CAPTURE) ? S_GOODCAP + mvv_lva(B, moves[i]) : 0;
+    for (i = 0; i < n; i++) {
+        pick_stable(moves, scores, n, i);
+        v = qsearch_move(moves[i], alpha, beta, ply, qs);
+        if (stop)
+            return 0;
+        if (v > best) {
+            best = v;
+            if (v > alpha) {
+                alpha = v;
+                if (v >= beta)
+                    return best;
+            }
+        }
+    }
+    return best;
+}
+
+#ifdef ASM68K_QSEARCH
+int qsearch_68k(int alpha, int beta, int ply, int check);
+static int qsearch_evasions_68k(int alpha, int beta, int ply)
+{
+    return qsearch_evasions(alpha, beta, ply, qsearch_68k);
+}
+
+/*
+ * What the routine reads and calls: the search's state by address, and the functions it
+ * reaches through the C, as this build resolves them (the routines themselves, or their
+ * ASM68K_CHECK forms). Offsets fixed by m68k/gen/gen_asm68k.py (QS_*), checked at start-up.
+ */
+typedef struct {
+    Board **b;
+    int *stop, *seldepth;
+    u32 *nodes_lo, *nodes_hi;   /* the node count's low word, and its high word (or 0) */
+    int (*evaluate)(const Board *b);
+    int (*gives_check)(const Board *b, u32 m);
+    void (*make)(Board *b, u32 m);
+    void (*unmake)(Board *b);
+    int (*gen_captures)(const Board *b, u32 *moves);
+    int (*see_ge)(Board *b, u32 m, int t);
+    int (*legal)(Board *b, u32 m);
+    void (*poll)(void);
+    int (*evasions)(int alpha, int beta, int ply);
+    int (*insufficient)(const Board *b);
+    int (*in_check)(const Board *b);
+    int *opt_delta, *opt_see_qs;
+} QsEnv;
+QsEnv qs_env = {
+    &B, &stop, &seldepth,
+#if WILLI_HAVE_U64
+    (u32 *)&nodes + 1, (u32 *)&nodes,      /* the 68k is big-endian: the low word second */
+#else
+    (u32 *)&nodes, (u32 *)0,
+#endif
+    evaluate, gives_check, make_move, unmake_move, gen_pseudo_captures, see_ge,
+    legal_not_in_check, poll, qsearch_evasions_68k, insufficient_material, in_check,
+    &search_options.delta, &search_options.see_qs
+};
+#include <stddef.h>
+#include "m68k/layout.h"
+static int qs_layout_ok(void)
+{
+    return offsetof(QsEnv, nodes_lo) == ASM_QS_NODES_LO && offsetof(QsEnv, evaluate) == ASM_QS_EVALUATE
+        && offsetof(QsEnv, gives_check) == ASM_QS_GIVES_CHECK && offsetof(QsEnv, make) == ASM_QS_MAKE
+        && offsetof(QsEnv, unmake) == ASM_QS_UNMAKE && offsetof(QsEnv, gen_captures) == ASM_QS_GEN_CAPTURES
+        && offsetof(QsEnv, see_ge) == ASM_QS_SEE_GE && offsetof(QsEnv, legal) == ASM_QS_LEGAL
+        && offsetof(QsEnv, poll) == ASM_QS_POLL && offsetof(QsEnv, evasions) == ASM_QS_EVASIONS
+        && offsetof(QsEnv, insufficient) == ASM_QS_INSUFFICIENT && offsetof(QsEnv, in_check) == ASM_QS_IN_CHECK
+        && offsetof(QsEnv, opt_delta) == ASM_QS_OPT_DELTA && offsetof(QsEnv, opt_see_qs) == ASM_QS_OPT_SEE_QS
+        && offsetof(QsEnv, stop) == ASM_QS_STOP && offsetof(QsEnv, seldepth) == ASM_QS_SELDEPTH
+        && offsetof(QsEnv, nodes_hi) == ASM_QS_NODES_HI && MAX_PLY == 128;
+}
+#ifdef ASM68K_CHECK
+/* The routine and the C from the same position, each with its whole tree: the score, the node
+ * count, the selective depth and the stop flag must agree. */
+static int qsearch(int alpha, int beta, int ply, int check)
+{
+    u64 n0 = nodes, na;
+    int sd0 = seldepth, st0 = stop, sda, sta, va, vc;
+    va = qsearch_68k(alpha, beta, ply, check);
+    na = nodes, sda = seldepth, sta = stop;
+    nodes = n0, seldepth = sd0, stop = st0;
+    vc = qsearch_c(alpha, beta, ply, check);
+    if (va != vc || na != nodes || sda != seldepth || sta != stop) {
+        char fen[100];
+        get_fen(B, fen);
+        fprintf(stderr, "qsearch: 68k %d, C %d (nodes %lu, %lu) at %s\n", va, vc,
+                (unsigned long)na, (unsigned long)nodes, fen);
+        abort();
+    }
+    return vc;
+}
+#else
+#define qsearch qsearch_68k
+#endif
+#else
+#define qsearch qsearch_c
+#endif
 
 /*
  * The quiescence search. 'check': whether the side to move is in check, when the caller knows
@@ -531,7 +652,7 @@ static int qsearch_move(u32 m, int alpha, int beta, int ply)
  * pruning comes first), and once a victim is too small for delta pruning every later one is
  * too, so the rest are dropped together.
  */
-static int qsearch(int alpha, int beta, int ply, int check)
+static int qsearch_c(int alpha, int beta, int ply, int check)
 {
     int n, i, best, stand, v, incheck;
 
@@ -548,33 +669,8 @@ static int qsearch(int alpha, int beta, int ply, int check)
         return evaluate(B);
 
     incheck = check >= 0 ? check : in_check(B);
-    if (incheck) {
-        /* In check every evasion is searched and there is no standing pat: a mate found
-         * at the end of a capture sequence must be seen as a mate. */
-        u32 moves[MAX_MOVES];
-        int scores[MAX_MOVES];
-        n = gen_legal(B, moves);
-        if (n == 0)
-            return -MATE + ply;
-        best = -INF;
-        for (i = 0; i < n; i++)
-            scores[i] = (M_FLAGS(moves[i]) & F_CAPTURE) ? S_GOODCAP + mvv_lva(B, moves[i]) : 0;
-        for (i = 0; i < n; i++) {
-            pick_stable(moves, scores, n, i);
-            v = qsearch_move(moves[i], alpha, beta, ply);
-            if (stop)
-                return 0;
-            if (v > best) {
-                best = v;
-                if (v > alpha) {
-                    alpha = v;
-                    if (v >= beta)
-                        return best;
-                }
-            }
-        }
-        return best;
-    }
+    if (incheck)
+        return qsearch_evasions(alpha, beta, ply, qsearch_c);
 
     stand = evaluate(B);
     if (stand >= beta)
@@ -622,7 +718,7 @@ static int qsearch(int alpha, int beta, int ply, int check)
             }
             if (!legal_not_in_check(B, m))
                 continue;
-            v = qsearch_move(m, alpha, beta, ply);
+            v = qsearch_move(m, alpha, beta, ply, qsearch_c);
             if (stop)
                 return 0;
             if (v > best) {
@@ -979,6 +1075,12 @@ static void print_info(int depth, int score, long ms)
 
 void search_init(void)
 {
+#ifdef ASM68K_QSEARCH
+    if (!qs_layout_ok()) {
+        fprintf(stderr, "search: the quiescence routine's offsets do not match this build\n");
+        abort();
+    }
+#endif
     tt_init(WILLI_TT_MB);
     search_clear();
 }
