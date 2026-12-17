@@ -8,9 +8,9 @@
 	.align 1
 	.globl _pawn_fill_68k
 _pawn_fill_68k:
-	moveml #0x3f3e,sp@-
-	movel sp@(48),a5
-	movel sp@(52),a1
+	moveml #0x3f3c,sp@-
+	movel sp@(44),a5
+	movel sp@(48),a1
 	lea sp@(-40),sp
 	movel sp,a4
 	moveq #0,d0
@@ -234,5 +234,5 @@ Lpf_b1_done:
 	movel a5@(1660),a1@(4)
 	moveb #1,a1@(18)
 	lea sp@(40),sp
-	moveml sp@+,#0x7cfc
+	moveml sp@+,#0x3cfc
 	rts
