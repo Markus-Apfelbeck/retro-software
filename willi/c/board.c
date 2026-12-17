@@ -22,7 +22,7 @@ int castle_mask[128];            /* not static: m68k/makemove.s reads it */
 
 /*
  * Marsaglia's xorshift32 (Journal of Statistical Software 8/14, 2003). Its output depends
- * only on 32-bit unsigned arithmetic, so host and guest derive the same keys; that is what
+ * only on 32-bit unsigned arithmetic, so the host and the 68k machines derive the same keys; that is what
  * makes the perft checksum (perft.c) comparable between the two.
  */
 /*

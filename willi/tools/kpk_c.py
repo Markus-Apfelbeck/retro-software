@@ -5,7 +5,7 @@ retrograde analysis, also used by Xaver, the Z80 engine; MIT).
 usage: python3 tools/kpk_c.py KPKDIR OUT.c   (KPKDIR holds kpk-a.bin and kpk-d.bin)
 
 The tables go into the binary as constant arrays (24,576 bytes), so the engine needs no data
-file in the guest. The C file names both tables' sha256, which must equal the generator's output.
+file on the target machine. The C file names both tables' sha256, which must equal the generator's output.
 """
 import hashlib
 import os

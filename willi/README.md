@@ -1,0 +1,101 @@
+# Willi
+
+Willi is the chess engine of the CalcSim project for the Motorola 68000 family: one source tree from
+which every 68k machine builds its chess program, so that the engine is developed, measured and
+strengthened in one place. It is what LEO is for the 6502 (C64, VC 20, NES) and Xaver for the Z80 and
+R800 (MSX).
+
+| Program | Machine | Processor | Status |
+|---|---|---|---|
+| CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | runs Willi I; its front end follows in `next/calcsim-chess-next/` |
+| CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
+| CalcSim Chess Amiga | A500 to A4000 | 68000 to 68060 | planned |
+| CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
+| `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
+
+The current version is **Willi I** (`CHANGELOG.md`).
+
+## What is in it
+
+```
+c/                  the engine in C89: the reference that defines the search
+  config.h          what differs between targets, as settings (-DDNIX: the DIAB DS90)
+  asm68k.h          which routines come from assembly, one switch each
+uci/                the command-line program (main.c) and its UCI dialogue (uci.c)
+m68k/
+  68020-040/        nine hand-scheduled routines for the 68020, 68030, 68040 and 68060
+  68000/            the same routines for the 68000 and 68010
+  layout.h          the structure offsets the routines assume (checked at start-up)
+  gen/              gen_asm68k.py, which writes both sets; to68000.py, the 68000 back end;
+                    dnix2gas.py, which lets GNU as read the 68000 set
+tests/              signatures.json (the versions' signatures), check.py, the perft suite, the A/B positions
+tools/              the KPK and late-move-reduction table generators, the profile mapper, lint_public.py
+docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it)
+build.sh, Makefile  the host build and every check
+```
+
+**The engine.** A 0x88 board with piece lists; iterative deepening with aspiration windows,
+principal variation search, a transposition table, quiescence with static exchange evaluation,
+staged move picking, check extension, verified null move, futility pruning and late move
+reductions, under a threat policy that never prunes or reduces a move that answers a threat;
+a tapered hand evaluation. The sources cite the literature each technique comes from.
+
+**The C is the specification.** Every routine in assembly has a C twin that it must equal: built
+with `-DASM68K_CHECK`, the engine runs both on every call and stops at the first difference. A
+speed step that changes a single node is a failed step. That is what lets the assembly grow
+routine by routine without a playing test for each step.
+
+**The assembly is generated.** `m68k/gen/gen_asm68k.py` writes the routines, so that the step
+tables come from the same numbers as the C and the structure offsets are written in one place;
+the 68000 set is the 68020-040 set translated by `to68000.py`, with 68000 forms written where the
+translation cannot express an operand. The generated files are committed (the machines build
+them without Python) and `build.sh` checks that they are the generator's output.
+
+**One tree, several compilers.** The C builds unchanged with NeXT cc 2.7.2.1 (OPENSTEP 4.2), with
+the 1989 Diab D-CC of D-NIX 5.3 (`-DDNIX`) and with any modern C compiler. `c/config.h` lists what
+differs and why; no source is edited for a port.
+
+## Versions and signatures
+
+A Willi version names a search. `tests/signatures.json` lists, for each version and table size,
+the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
+into one number), the perft suite's sum, the tree self-test and the search's A/B test. Every
+build of every machine must reproduce them:
+
+```
+build/willi bench 6               bench total d6 nodes 369953 signature d9cad803
+build/willi bench 6 Hash=1        bench total d6 nodes 370311 signature 0f00bca1
+```
+
+A change of play makes a new version only after a self-play test against the version before
+(`CHANGELOG.md` says how). Speed work, new routines and new machines search the same tree and
+keep the version.
+
+## Build it
+
+On a host with Python 3, make and a C compiler:
+
+```
+sh willi/build.sh
+```
+
+It checks the public-text rules, generates the routines, the KPK bitbase and the reduction table
+again and compares them with the committed files, builds the C as strict C89 in the default and
+in the DS90's configuration, and runs both against `tests/signatures.json` (about a minute). With
+GNU as for m68k installed (`binutils-m68k-linux-gnu`) it also assembles both routine sets.
+
+The program alone: `make -C willi` builds `willi/build/willi`; `make -C willi B=build-dnix
+CFLAGS="-O2 -DDNIX"` the DS90's configuration. On a NeXT, inside OPENSTEP 4.2 with its Developer
+tools: `make CC=cc CFLAGS="-O3 -fomit-frame-pointer -m68040" CODEMODEL=-static ASM68K=-DASM68K`
+(GNU make; the Makefile's head explains each setting).
+
+```
+willi                     the UCI engine
+willi bench D [OPT=VAL]   the bench positions to depth D, with UCI options
+willi perft D [FEN]       leaf count;  willi verify D [FEN]: the tree self-test
+willi suite FILE D        every position of a perft suite to depth D
+```
+
+## Licence
+
+MIT (`LICENSE`); what the engine owes to others is in `NOTICE`, where it came from in `PROVENANCE`.

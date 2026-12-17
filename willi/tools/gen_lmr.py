@@ -4,7 +4,7 @@ R[d][m] = floor(0.75 + ln(d) * ln(m) / 2.5) for depth d and move number m (1-bas
 
 The table is computed here, once, and compiled in as integers: the engine must not call log() at run
 time, because the 68040's FPSP emulation and the host's libm need not agree in the last bit, and a
-single floor() landing on the other side would break the bit-identical search of host and guest.
+single floor() landing on the other side would break the bit-identical search of host and target.
 """
 import math, sys
 

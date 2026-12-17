@@ -1,6 +1,7 @@
 # Every program in this repository rebuilt from its sources, and every published image compared byte for byte,
-# one machine per job (each machine's build.sh says what it builds and what it needs); then the repository's
-# rules: the ROM folders' placeholders match their manifests, and no ROM image is tracked under any name.
+# one machine per job (each machine's build.sh says what it builds and what it needs; willi/, the 68k chess engine,
+# has a job of its own); then the repository's rules: the ROM folders' placeholders match their manifests, and no
+# ROM image is tracked under any name.
 # GitHub's own runners only: this is a public repository.
 name: verify
 
@@ -35,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, c64, vc20, nes, next]
+        machine: [willi, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, c64, vc20, nes, next]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -65,5 +66,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme > /dev/null
           acme --version | head -1
+      - name: GNU binutils for m68k (willi)
+        if: matrix.machine == 'willi'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq binutils-m68k-linux-gnu > /dev/null
+          m68k-linux-gnu-as --version | head -1
       - name: build and compare
         run: sh ${{ matrix.machine }}/build.sh

@@ -1,0 +1,36 @@
+# Changelog
+
+Willi's versions name searches, not builds. A version is defined by the bench signatures in
+`tests/signatures.json`: every build of every target must reproduce them for its table size. A
+change of play (evaluation, search, ordering) makes a new version, kept only after a self-play
+test (SPRT) against the version before, reported with score, number of games and the Elo
+interval; a major version (Willi II) gathers such changes into a release, a point version
+(Willi II.1) is a smaller step. Work that searches the same tree (speed, new assembler routines,
+new machines and front ends) makes no new version: it is listed under the current one as "same
+nodes", and the programs that use it say so in their own changelogs. Engine releases are tagged
+`willi-<version>` (`willi-I`).
+
+## Willi I, 17 Dec 2026
+
+The engine of CalcSim Chess NeXT and CalcSim Chess DS90 as they stand on 17 December 2026, and the
+first release in this repository.
+
+- **Search:** iterative deepening with aspiration windows, principal variation search, a
+  transposition table of 8 MB (1 MB on the DS90), quiescence over captures and queen promotions
+  with static exchange evaluation and delta pruning, staged move picking (table move, captures,
+  killers, countermove, history), check extension, verified null move, reverse futility and
+  futility pruning, late move reductions, and a threat policy under which no move that answers a
+  threat is pruned or reduced.
+- **Evaluation:** material and Michniewski's piece-square tables tapered between middle and end
+  game; doubled, isolated and passed pawns; bishop pair; rooks on open and half-open files; king
+  shield; mop-up; tempo. Off by default, each behind an option: threat moves, the kings'
+  distances to passed pawns, safe checks, pawn endings, the KPK bitbase.
+- **68k assembly:** nine hot routines (capture generation, the full generator, make and unmake,
+  evaluation, attack test, gives-check, en-prise test, the exchange's attacker scan and its
+  threshold test) for the 68020-040 and for the 68000, each switchable and each checked against
+  its C on every call in an equivalence build.
+- **Measured** (bench at depth 6, ten positions): 7,526 nodes a second on the emulated
+  NeXTstation (68040, 33 MHz) with all nine routines; 367 nodes a second on the DIAB DS90-10
+  (68010, 10 MHz) with all nine, 257 in C alone (`docs/MEASUREMENTS.md`).
+- **Signatures:** bench d6 369,953 nodes d9cad803 (8 MB table), 370,311 nodes 0f00bca1 (1 MB);
+  bench d8 1f5e20b3; perft suite to depth 5 7b4f5cdc (`tests/signatures.json` has the full set).

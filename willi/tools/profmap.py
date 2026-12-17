@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Map the guest profile (willi profbench, -DSAMPLE_PROFILE: a profil(2) histogram) to functions.
+"""Map a profile from the NeXT (willi profbench, -DSAMPLE_PROFILE: a profil(2) histogram) to functions.
 
 usage: profmap.py PCS NM [NM-SHLIB] [--nps N] [--mhz 33]
   PCS       pcs-*.txt: "# ..." header, then "ADDR COUNT" lines (hex bucket address of 4 bytes,
             decimal ticks); a bare "ADDR" line counts as one tick
-  NM        `nm -n chess040` from the same build
+  NM        `nm -n willi` from the same build
   NM-SHLIB  `nm -n` of the shared libraries ("== path" headers), for memset/memcpy & co.
 Prints samples, share and cycles a node per function (share x MHz / nodes per second), then
 the same summed by the groups of the speed plan. PCs outside every known symbol are counted

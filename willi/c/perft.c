@@ -205,7 +205,7 @@ u64 verify_tree(Board *b, int depth, const char **err)
 
 /*
  * Decimal printing of a 64-bit count with 32-bit arithmetic only: long division by 10 in
- * 16-bit limbs, so no __udivdi3 is needed from the guest's runtime.
+ * 16-bit limbs, so no __udivdi3 is needed from the target's runtime.
  */
 void u64_to_str(u64 v, char *out)
 {

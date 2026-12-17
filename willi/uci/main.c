@@ -10,7 +10,7 @@
  *   willi [uci]                     the UCI engine (uci.c)
  *   willi search D [FEN]            one fixed-depth search with UCI info lines
  *   willi bench  D [NAME=VALUE...] fixed-depth searches of the bench positions: nodes, moves
- *                                      and a signature, for the host/guest identity gate
+ *                                      and a signature, for the identity gate of every build
  *   willi abtest D FILE             correctness gate: for each FEN in FILE, the main search
  *                                      with no selectivity against plain alpha-beta
  *
@@ -397,7 +397,7 @@ static int cmd_texeldump(const char *what)
 
 #ifdef SAMPLE_PROFILE
 /*
- * A sampling profiler for the guest (15 Dec 2026, the speed work's first measurement): the
+ * A sampling profiler for the NeXT (15 Dec 2026, the speed work's first measurement): the
  * kernel's profil(2) PC histogram, which is what gprof reads, but without -pg. No code in the
  * engine is instrumented, so the profile is that of the production build (the gprof runs of
  * 14 Dec spent 35 % of their time in mcount and moncount). One 16-bit counter per 4 bytes of
@@ -405,7 +405,7 @@ static int cmd_texeldump(const char *what)
  * that finds the process in user mode at that PC. Ticks in the shared libraries (memset,
  * memcpy) fall outside the buffer and are not counted: their share is the CPU time minus the
  * counted ticks. A first version with setitimer(ITIMER_PROF) and SIGPROF delivered 60 signals
- * in 419 s of CPU on the guest, too few to use. tools/profmap.py maps the buckets with nm.
+ * in 419 s of CPU on the emulated NeXT, too few to use. tools/profmap.py maps the buckets with nm.
  */
 #define PROF_TEXT 0x20000
 #ifdef NeXT
