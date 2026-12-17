@@ -81,7 +81,7 @@ Lev0_half:
 	lsrw #4,d0
 	addw d0,d1
 	andw #15,d1
-	subqw #1,d1
+	subql #1,d1
 Lev0_hl:
 	addl _W+124,d2
 	addl _W+128,d3
@@ -110,7 +110,7 @@ Lev1_half:
 	lsrw #4,d0
 	addw d0,d1
 	andw #15,d1
-	subqw #1,d1
+	subql #1,d1
 Lev1_hl:
 	subl _W+124,d2
 	subl _W+128,d3
@@ -141,7 +141,7 @@ Lev_sh:
 	addw d0,d0
 	addw d0,d0
 	lea 0(a4,d0),a0
-	tstw d1
+	tstl d1
 	jeq Lev0_f0
 	cmpb #1,255(a0)
 	jeq Lev0_f0
@@ -174,7 +174,8 @@ Lev0_f2_n:
 Lev0_f2:
 Lev0_end:
 	movl 908(a4),d1
-	subw #112,d1
+	moveq #112,d0
+	subw d0,d1
 	cmpw #8,d1
 	jcc Lev1_end
 	moveq #-25,d0
@@ -184,7 +185,7 @@ Lev0_end:
 	addw d0,d0
 	addw d0,d0
 	lea 0(a4,d0),a0
-	tstw d1
+	tstl d1
 	jeq Lev1_f0
 	cmpb #9,575(a0)
 	jeq Lev1_f0
@@ -262,7 +263,7 @@ Lev0_open:
 	lsrw #4,d1
 	addw d1,d0
 	andw #15,d0
-	subqw #1,d0
+	subql #1,d0
 Lev0_ol:
 	addl _W+116,d2
 	addl _W+120,d3
@@ -281,7 +282,7 @@ Lev1_open:
 	lsrw #4,d1
 	addw d1,d0
 	andw #15,d0
-	subqw #1,d0
+	subql #1,d0
 Lev1_ol:
 	subl _W+116,d2
 	subl _W+120,d3

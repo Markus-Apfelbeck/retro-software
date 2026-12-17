@@ -2471,6 +2471,8 @@ def evaluate000():
       - small values (pawn and bishop counts, the side, the king's square) are read and compared
         as the low byte or word of their int, the bishop-pair switch is tested once, the king's
         wing by BTST in a mask of the files a-c and f-h, the pawn-table index by one MULU;
+      - only instruction forms the D-NIX assembler already takes elsewhere in the set (the
+        count's decrement as SUBQ.L, which leaves the low word DBRA reads exact);
       - the weights by absolute address (no base register to save)."""
     Lo = LAYOUT
     L = []
@@ -2552,7 +2554,7 @@ def evaluate000():
         a("\ttstl d1")
         a("\tjeq %s_r" % t)
         nibble_sum000(a, "d1", "d0")
-        a("\tsubqw #1,d1")
+        a("\tsubql #1,d1")
         a("%s_hl:" % t)
         a("\t%s _W+%d,d2" % (add, W_OFF["rook_half_mg"]))
         a("\t%s _W+%d,d3" % (add, W_OFF["rook_half_eg"]))
@@ -2579,7 +2581,8 @@ def evaluate000():
         pawn = c * 8 + 1
         a("\tmovel a4@(%d),d1" % (Lo["B_KING"] + 4 * c))   # a square: its upper word is 0
         if back:
-            a("\tsubw #%d,d1" % back)
+            a("\tmoveq #%d,d0" % back)
+            a("\tsubw d0,d1")
         a("\tcmpw #8,d1")
         a("\tjcc %s_end" % t)                            # not on the back rank
         a("\tmoveq #-25,d0")                             # 0xe7: the files a, b, c, f, g, h
@@ -2592,7 +2595,7 @@ def evaluate000():
         for i, df in enumerate((-1, 0, 1)):
             nxt = "%s_f%d" % (t, i)
             if df == -1:
-                a("\ttstw d1")
+                a("\ttstl d1")
                 a("\tjeq %s" % nxt)                      # no file to the left of a
             if df == 1:
                 a("\tcmpw #7,d1")
@@ -2649,7 +2652,7 @@ def evaluate000():
         a("%s_open:" % t)
         a("\tmovel d1,sp@-")                             # the half-open ones, kept
         nibble_sum000(a, "d0", "d1")
-        a("\tsubqw #1,d0")
+        a("\tsubql #1,d0")
         a("%s_ol:" % t)
         a("\t%s _W+%d,d2" % (add, W_OFF["rook_open_mg"]))
         a("\t%s _W+%d,d3" % (add, W_OFF["rook_open_eg"]))
