@@ -127,3 +127,8 @@ and `tools/m68k-run` took it over. The first figures: the C at 11,918 clocks a n
 and the routines of the 68020-040 set at 9,299, a gain of 28 %, against 44 % on the 68040
 (MEASUREMENTS.md). The routines had been scheduled on the 68040; the older processors are the
 next target of the speed work.
+
+The speed work on the 68020-040 set then started on all four processors with the rule of the
+68000 baseline: a step is kept when it is node for node the C and measured faster. The first came
+from the 68000 line itself: the capture generator written for the 68000 was faster on the 68020,
+68030 and 68040 than the one written for them (MEASUREMENTS.md, "The 68020-040 set: speed steps").

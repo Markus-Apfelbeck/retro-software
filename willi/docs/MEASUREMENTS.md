@@ -193,6 +193,26 @@ largest single part, about 470, the stable merge sort of the quiet moves. The so
 unique (a stable sort by score), so the routine is checked against the C on every call. The 68040
 gains too (3,346 -> 3,310 on its cost model).
 
+## The 68020-040 set: speed steps
+
+The routines of the 68020, 68030, 68040 and 68060, measured as the 68000 baseline is: bench d4,
+49,091 nodes, the searches' clocks a node, node for node the host's; the 68020 and 68030 by the
+cost model of `tools/m68k-run` (the MC68020 and MC68030 User's Manuals' timing tables, the
+instruction cache on), the 68040 by its cost model without its caches.
+
+| Step (17 Dec 2026) | 68020 | 68030 | 68040 |
+|---|---|---|---|
+| the sixteen routines of 17 Dec (Willi I's eleven and the 68000 line's check information, legality test and filter, the picker's sort and capture stage, all in both sets) | 10,355 | 9,274 | 3,301 |
+| the capture generator in the form written for the 68000 (one loop per side with the pawn's direction, promotion rank and piece codes as constants; the enemy test as a byte and `BTST` in a mask of the enemy's codes; a pawn's move word built only when it captures), with the 68020's scaled index for the square's cell | 10,048 (-3.0 %) | 8,998 (-3.0 %) | 3,249 (-1.6 %) |
+
+The 68000 form wins on all three processors: its enemy test reads one byte and tests one bit
+(MOVE.B, BTST, Bcc) where the 68040 form subtracts and compares a long word against an immediate
+(MOVE.L, SUB.L, CMPI.L #5, Bcc), and the long immediate costs the 68020 and 68030 four clocks of
+its own (MC68030UM 11.6.2, fetch immediate effective address). Make and unmake in their 68000
+forms, tried the same way before the 68000 line's new routines, lost on all three (the 68040 3,363 against 3,339 clocks a node, the
+68020 by 0.4 % and the 68030 by 1.3 %): they trade the scaled index for base registers, which the 68020
+and its successors do not need.
+
 ## Identity
 
 Every figure above is for the same search. The checks behind that statement, for every build:
