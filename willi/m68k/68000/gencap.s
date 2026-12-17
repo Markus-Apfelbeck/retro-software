@@ -6,11 +6,11 @@
 | d3 en passant square, d6 the enemy piece codes as a bit mask, d7 pieces left - 1.
 	.text
 	.align 1
-	.globl _gen_captures_68k
-_gen_captures_68k:
-	moveml #<a2,a3,a4,a5,a6,d2,d3,d4,d6,d7>,-(a7)
-	movl 44(a7),a4
-	movl 48(a7),a1
+	.globl _gen_captures_68k_r
+| the register entry
+_gen_captures_68k_r:
+	moveml #<a3,a4,a5,a6,d4,d6,d7>,-(a7)
+	movl a0,a1
 	movl a1,a5
 	lea 192(a4),a0
 	movl 1564(a4),d3
@@ -870,5 +870,15 @@ Lgc_done:
 	movl a1,d0
 	subl a5,d0
 	lsrl #2,d0
-	moveml (a7)+,#<a2,a3,a4,a5,a6,d2,d3,d4,d6,d7>
+	moveml (a7)+,#<a3,a4,a5,a6,d4,d6,d7>
+	rts
+	.globl _gen_captures_68k
+| the C entry: the convention's registers from the arguments
+_gen_captures_68k:
+	moveml #<a2,a3,a4,d2,d3>,-(a7)
+	movl 24(a7),a4
+	movl 28(a7),a0
+	lea 192(a4),a3
+	jbsr _gen_captures_68k_r
+	moveml (a7)+,#<a2,a3,a4,d2,d3>
 	rts

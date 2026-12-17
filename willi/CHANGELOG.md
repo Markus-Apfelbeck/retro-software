@@ -69,3 +69,5 @@ forms.
 
 Same nodes, 17 Dec 2026: a register convention for calls from routine to routine on the 68000
 (`docs/ABI.md`); the exchange's threshold scan calls its attacker scan by register.
+
+Same nodes, 17 Dec 2026: the quiescence calls the capture generator, make and unmake by register on the 68000.
