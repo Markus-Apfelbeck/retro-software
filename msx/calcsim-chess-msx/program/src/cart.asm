@@ -1,5 +1,5 @@
 ;==============================================================================
-; CHESS MSX2 edition: the ROM cartridge (release 2026.2, 12 Dec 2026)
+; CHESS MSX2 edition: the ROM cartridge (release 2026.2, 12 Dec 2026; revision 3, 17 Dec 2026)
 ;
 ; A 128 KB MegaROM on the ASCII 8 KB mapper. Bank 0 is this code; the banks
 ; after it hold the program's image and its seven data files, each from the
@@ -44,20 +44,36 @@
 ; inside that ROM's boot, with the stack in the boot sector's buffer at
 ; C000h-C1FFh, and the disk system left in that state ran its interrupt hook
 ; so long that drawing the title took over 1,500 frames instead of ~460.
+; (17 Dec 2026, measured on the same core, NMS 8245, FS-A1WSX, FS-A1ST: the
+; disk ROM's boot looks at H.STKE, and a hooked H.STKE takes the place of
+; AUTOEXEC.BAS: a disk whose AUTOEXEC.BAS never ends still let the cartridge
+; start. So a cartridge that hooks H.STKE takes the turn of a disk that starts
+; something of its own; the start stays at H.READ.)
 ;
-; MSX1 (ROMVER 0) is not supported (the program needs an MSX2's VDP and mapper
-; RAM): CINIT returns at once, and the machine starts BASIC as without it.
-;
-; Without MSX-BASIC (2026.3 cartridge r2, 15 Dec 2026, calcsim #4176). C-BIOS,
-; the free BIOS the project's desktop app and museum boot when no maker's ROM
-; is installed, is a BIOS without BASIC and without a disk ROM: it calls each
-; cartridge's INIT, and a cartridge that is to run must not return from it. H.READ is
-; never called there, so release 2026.3's cartridge returned from CINIT and
-; C-BIOS reported "No cartridge found" (measured on the desktop app's NMS 8245
-; and HX-34 rows, C-BIOS 0.29a). CINIT now asks first whether the main ROM
-; holds MSX-BASIC (CBASIC below) and, if it does not, starts the program
-; itself through CREADY, which never returns. With BASIC nothing changes: the
-; same hook, set in the same order, and the same first "Ok".
+; Started by a loader (2026.3 r3, 17 Dec 2026, calcsim #4359). The cartridge
+; was loaded by SofaROM 3.2 (SofaRun) on a turbo R FS-A1ST and a Sanyo FD-70
+; and did not start: a held screen. Reproduced with SofaROM 3.2 under Nextor
+; 2.1 on an FS-A1ST, in openMSX 20.0 used as a black box with an instruction
+; trace: SofaROM calls INIT through CALSLT with H.STKE's address (FEDAh)
+; pushed as INIT's return. As the BIOS does, it runs H.STKE after the INITs,
+; and a cartridge that is to run must either not return from INIT or hook
+; H.STKE. CINIT returned with H.READ hooked; H.STKE held a RET, which took the
+; loader's own data on the stack ("\NEXTOR.SYS") for an address, and the
+; processor ran on in memory that held no program. BASIC never runs there, so
+; H.READ never comes. The same start rebuilt on the project's core (a stub in
+; RAM: the cartridge in page 1, LD HL,0FEDAh, PUSH HL, JP CALSLT to INIT, the
+; loader's data above it) holds 2026.3 r2 the same way on the NMS 8245,
+; FS-A1WSX and FS-A1ST.
+; CINIT therefore looks for H.STKE's address among the 16 words above its own
+; return address (CLOADR below): there it is a loader's start, and CINIT starts
+; the program at once instead of returning. The BIOS's calls of INIT never
+; have it there: measured on the NMS 8245, FS-A1WSX and FS-A1ST (Z80 and
+; R800), each with no disk, a disk whose AUTOEXEC.BAS never ends, a Nextor
+; IDE, a second 1 MB mapper and an expanded slot with the cartridge, the IDE
+; and a 1 MB mapper in its sub-slots, and on C-BIOS: the slot scan's call
+; (SP about F08Eh) and the disk ROM's second call (SP about C1E0h, in its boot
+; sector's buffer) hold BIOS and disk-ROM return addresses, slot numbers and
+; page addresses, never FEDAh. So the BIOS's start is the same as before.
 ;==============================================================================
 
 CWIN    EQU 6000h               ; the data window (6000h-7FFFh)
@@ -91,10 +107,11 @@ CHEAD:  DB      "AB"                    ; the ROM header
 R_FS:   jp      RFS
 
 ;------------------------------------------------------------------------------
-; CINIT: called by the BIOS during its slot scan, page 1 = this cartridge.
-; With MSX-BASIC: H.READ := RST 30h, <this slot>, CREADY, RET (an inter-slot
-; call to CREADY at BASIC's first "Ok"). Without it (C-BIOS): H.READ + 1 :=
-; <this slot> only, and CREADY at once; this call then never returns.
+; CINIT: called by the BIOS during its slot scan, or by a loader, page 1 =
+; this cartridge. With MSX-BASIC: H.READ := RST 30h, <this slot>, CREADY, RET
+; (an inter-slot call to CREADY at BASIC's first "Ok"). Without it (C-BIOS),
+; or from a loader (CLOADR): H.READ + 1 := <this slot> only, and CREADY at
+; once; this call then never returns.
 ;------------------------------------------------------------------------------
 CINIT:  xor     a                       ; both page-1 windows to their power-on banks, stated rather
         ld      (CREG4),a               ; than assumed; also the first stores a loader sees when it
@@ -122,15 +139,40 @@ CINIT:  xor     a                       ; both page-1 windows to their power-on 
         and     0Ch
         or      80h
 .p:     or      c
-        ld      (HREAD + 1),a           ; (SYSINIT reads this slot from here on both paths)
+        ld      (HREAD + 1),a           ; (SYSINIT reads this slot from here on every path)
         call    CBASIC
         jp      nz,CREADY               ; no BASIC, so no "Ok" will ever come: start now
+        call    CLOADR
+        jp      z,CREADY                ; a loader's start: nothing to return to, start now
         ld      hl,CREADY
         ld      (HREAD + 2),hl
         ld      a,0C9h
         ld      (HREAD + 4),a
         ld      a,0F7h                  ; RST 30h (CALLF), written last: the hook is whole when it is live
         ld      (HREAD),a
+        ret
+
+;------------------------------------------------------------------------------
+; CLOADR: Z if H.STKE's address (FEDAh) is among the 16 words above CINIT's
+; return address: a loader has pushed it as the return of its INIT call, the
+; way SofaROM 3.2 does (see the header); NZ for the BIOS's calls. Called from
+; CINIT with nothing of CINIT's own on the stack, so its own return address is
+; word 0 here and CINIT's return word 1.
+;   Clobbers: AF, B, HL.
+;------------------------------------------------------------------------------
+CLOADR: ld      hl,2
+        add     hl,sp                   ; HL = CINIT's return address on the stack
+        ld      b,16
+.w:     ld      a,(hl)
+        inc     hl
+        cp      LOW HSTKE
+        jr      nz,.n
+        ld      a,(hl)
+        cp      HIGH HSTKE
+        ret     z
+.n:     inc     hl
+        djnz    .w
+        or      1                       ; NZ: not found
         ret
 
 ;------------------------------------------------------------------------------
@@ -182,11 +224,12 @@ CBASIC: ld      hl,4666h
         DB      0CDh, 48h, 0FFh         ; CALL H.CHRG
 
 ;------------------------------------------------------------------------------
-; CREADY: BASIC's first "Ok", or CINIT itself without BASIC; page 1 = this
-; cartridge, pages 2 and 3 = RAM (also during C-BIOS's slot scan, which calls
-; INIT with its RAM in both pages). The hook back to RET (its slot byte stays: the program reads its slot from
-; H.READ + 1, see init.asm SYSINIT), the program to 8000h, then its start. It
-; never returns; nothing of BASIC's call frame is kept.
+; CREADY: BASIC's first "Ok", or CINIT itself without BASIC or when a loader
+; called it; page 1 = this cartridge, pages 2 and 3 = RAM (also during C-BIOS's
+; slot scan, which calls INIT with its RAM in both pages). The hook back to RET
+; (its slot byte stays: the program reads its slot from H.READ + 1, see
+; init.asm SYSINIT), the program to 8000h, then its start. It never returns;
+; nothing of the caller's frame is kept.
 ;------------------------------------------------------------------------------
 CREADY: di
         ld      sp,STACKT               ; the program's own stack (this call never returns)
