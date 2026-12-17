@@ -58,7 +58,7 @@
  *   Search Algorithm", Artificial Intelligence 43/1 (1990), 85-98.
  * [^futil]: E. A. Heinz, "Extended Futility Pruning", ICCA Journal 21/2 (1998), 75-83.
  * [^lmr]: T. Romstad, "An Introduction to Late Move Reductions" (2007, web article); the
- *   table is the lineage's (tools/gen_lmr.py).
+ *   table's form is the lineage's, its constants Willi II's (tools/gen_lmr.py).
  * [^nullthreat]: C. Donninger, "Null Move and Deep Search: Selective-Search Heuristics for
  *   Obtuse Chess Programs", ICCA Journal 16/3 (1993), 137-143.
  *
@@ -919,10 +919,22 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
             return eval;
     }
 
-    /* Verified null-move pruning (David-Tabibi and Netanyahu, Fig. 3). */
+    /*
+     * Verified null-move pruning (David-Tabibi and Netanyahu, Fig. 3), with a reduction that
+     * grows with the remaining depth and with the margin above beta. Heinz's adaptive null
+     * move[^anmp] took R = 3 far from the horizon and R = 2 near it, on the argument that a
+     * deep null search can afford to look less far and still see the threats that matter;
+     * Willi I's fixed R = 3 (the verified null move's own setting) is the floor here, and one
+     * ply is added for every four of depth and for every 200 cp by which the static
+     * evaluation exceeds beta (at most two): far above beta, a shallower search suffices to
+     * confirm that passing still holds. The verification search below stays as it was, so a
+     * zugzwang is still found at the depth the verified null move finds it.
+     *
+     * [^anmp]: E. A. Heinz, "Adaptive Null-Move Pruning", ICCA Journal 22/3 (1999), 123-132.
+     */
     if (OPT.nullmove && !is_pv && !incheck && do_null && ply > 0 && depth >= 2
         && eval >= beta && has_nonpawn(B, B->side)) {
-        int R = 3;
+        int R = 3 + depth / 4 + ((eval - beta) / 200 < 2 ? (eval - beta) / 200 : 2);
         make_null(B);
         pd[ply].move = 0;
         pd[ply + 1].best = 0;       /* a child that drops into the quiescence leaves no move */
