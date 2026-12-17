@@ -778,9 +778,12 @@ static WILLI_INLINE int qsearch(int alpha, int beta, int ply, int check)
  *     (a lower bound above it, an upper bound below it): a searched value is better
  *     information than a static one;
  *   - the stored move, when it is among this node's captures, is searched first;
- *   - the result is stored with depth 0 and its bound, the stand-pat cut-offs included (they
- *     save the next visit's evaluation). tt_store_q() never displaces a deeper result of the
- *     same position.
+ *   - the result of a node that searched its captures is stored with depth 0 and its bound;
+ *     tt_store_q() never displaces a deeper result of the same position. A stand-pat cut-off
+ *     is not stored: storing it as well cost more than it saved (17 Dec 2026, bench to depth
+ *     10: with a 16 MB table 6,810,804 nodes with those stores and 6,793,750 without; with a
+ *     1 MB table, where the quiescence's results crowd the main search's out, 9,013,412 and
+ *     8,416,797; Willi I 8,924,707 and 9,512,173).
  */
 static int qsearch_c(int alpha, int beta, int ply, int check)
 {
@@ -819,11 +822,8 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
     } else {
         stand = sev = evaluate(B);
     }
-    if (stand >= beta) {
-        if (OPT.qs_tt && !tthit)
-            tt_store_q(B, ply, 0, stand, sev, TT_LOWER);
+    if (stand >= beta)
         return stand;
-    }
     if (stand > alpha)
         alpha = stand;
     best = stand;
