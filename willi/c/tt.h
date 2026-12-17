@@ -32,6 +32,7 @@ void tt_clear(void);
 void tt_new_search(void);
 int tt_probe(const Board *b, int ply, TTHit *hit);
 void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth, int bound);
+void tt_store_q(const Board *b, int ply, u32 move, int score, int eval, int bound);
 int tt_hashfull(void);
 
 #endif

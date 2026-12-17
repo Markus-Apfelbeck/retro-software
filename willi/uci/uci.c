@@ -42,6 +42,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "ThreatMoves", &search_options.threat_moves },
     { "SafeChecks", &search_options.safe_checks },
     { "History2", &search_options.history2 },
+    { "QSearchTT", &search_options.qs_tt },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },

@@ -19,6 +19,7 @@ typedef struct {
     int threat_moves;           /* FTHR: no LMR for a quiet move that threatens a winning capture (off) */
     int safe_checks;            /* FCXS: extend a check only if the checker cannot be won (off) */
     int history2;               /* Willi II history: bounded, aged, with continuation history (off) */
+    int qs_tt;                  /* Willi II: the quiescence probes and stores the table (off) */
 } SearchOptions;
 
 typedef struct {

@@ -74,7 +74,7 @@
 #include "perft.h"
 #include "lmr.h"
 
-SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0 };
+SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0 };
 #define OPT search_options
 
 /* ---- state of one search ---- */
@@ -134,23 +134,25 @@ static u32 countermove[16][128];
 #define HIST_MAX 16384
 #define CONT_KEYS 768               /* 12 pieces x 64 squares */
 static short conthist[CONT_KEYS][CONT_KEYS];
-static int cont_prev1[MAX_PLY + 4], cont_prev2[MAX_PLY + 4];   /* this node's context keys, or -1 */
+static short *cont_row1[MAX_PLY + 4], *cont_row2[MAX_PLY + 4];  /* this node's context rows, or 0 */
 
-/* (piece, square) as 0..767: the piece's colour and kind as 0..11, the 0x88 square as 0..63. */
-#define CONT_KEY(piece, sq) ((((piece) >> 3) * 6 + ((piece) & 7) - 1) * 64 + (((sq) + ((sq) & 7)) >> 1))
+/* (piece, square) as 0..767: the piece's colour and kind as 0..11 (times 64, from a table), the
+ * 0x88 square as 0..63. */
+static const short cont_piece[16] = { 0, 0, 64, 128, 192, 256, 320, 0, 0, 384, 448, 512, 576, 640, 704, 0 };
+#define CONT_KEY(piece, sq) (cont_piece[(piece) & 15] + (((sq) + ((sq) & 7)) >> 1))
 
-/* The context of the node at this ply: the keys of the last move and of our move before it.
- * The node at ply - 1 set its own cont_prev1 before it made the move that led here (its
- * picker comes first), so that key is reused; after a null move there is no context. */
+/* The context of the node at this ply: the rows of the last move and of our move before it.
+ * The node at ply - 1 set its own row before it made the move that led here (its picker comes
+ * first), so that row is reused; after a null move there is no context. */
 static void cont_context(const Board *b, int ply)
 {
     u32 prev = ply > 0 ? pd[ply - 1].move : 0;
-    cont_prev1[ply] = cont_prev2[ply] = -1;
+    cont_row1[ply] = cont_row2[ply] = 0;
     if (!prev)
         return;
-    cont_prev1[ply] = CONT_KEY(SQUARES(b)[M_TO(prev)], M_TO(prev));
+    cont_row1[ply] = conthist[CONT_KEY(SQUARES(b)[M_TO(prev)], M_TO(prev))];
     if (ply > 1 && pd[ply - 2].move)
-        cont_prev2[ply] = cont_prev1[ply - 1];
+        cont_row2[ply] = cont_row1[ply - 1];
 }
 
 /* The order key of a quiet move under the Willi II history; also the accessor for the
@@ -159,34 +161,33 @@ static int quiet_history(const Board *b, u32 m, int ply)
 {
     int piece = SQUARES(b)[M_FROM(m)], to = M_TO(m), k = CONT_KEY(piece, to);
     int h = history[piece & 15][to];
-    if (cont_prev1[ply] >= 0)
-        h += conthist[cont_prev1[ply]][k];
-    if (cont_prev2[ply] >= 0)
-        h += conthist[cont_prev2[ply]][k];
+    if (cont_row1[ply])
+        h += cont_row1[ply][k];
+    if (cont_row2[ply])
+        h += cont_row2[ply][k];
     return h;
 }
 
-static WILLI_INLINE void gravity(int *h, int bonus)
+/* One step towards the bound. |h| <= HIST_MAX and |bonus| <= 3,872 both fit in 16 bits, so the
+ * product is the 68000's single MULS. */
+static WILLI_INLINE int gravity(int h, int bonus)
 {
-    *h += bonus - *h * (bonus < 0 ? -bonus : bonus) / HIST_MAX;
-}
-
-static WILLI_INLINE void gravity_s(short *h, int bonus)
-{
-    int v = *h;
-    gravity(&v, bonus);
-    *h = (short)v;
+    short hs = (short)h, ab = (short)(bonus < 0 ? -bonus : bonus);
+    return h + bonus - (int)hs * (int)ab / HIST_MAX;
 }
 
 static void history2_update(const Board *b, u32 m, int bonus, int ply)
 {
     int piece = SQUARES(b)[M_FROM(m)], to = M_TO(m), k = CONT_KEY(piece, to);
-    gravity(&history[piece & 15][to], bonus);
-    if (cont_prev1[ply] >= 0)
-        gravity_s(&conthist[cont_prev1[ply]][k], bonus);
-    if (cont_prev2[ply] >= 0)
-        gravity_s(&conthist[cont_prev2[ply]][k], bonus);
+    int *h = &history[piece & 15][to];
+    short *c;
+    *h = gravity(*h, bonus);
+    if ((c = cont_row1[ply]) != 0)
+        c[k] = (short)gravity(c[k], bonus);
+    if ((c = cont_row2[ply]) != 0)
+        c[k] = (short)gravity(c[k], bonus);
 }
+
 static u32 pv[MAX_PLY + 2][MAX_PLY + 2];
 static int pvlen[MAX_PLY + 2];
 
@@ -724,6 +725,8 @@ static int qsearch(int alpha, int beta, int ply, int check)
 {
     u64 n0 = nodes, na;
     int sd0 = seldepth, st0 = stop, sda, sta, va, vc;
+    if (OPT.qs_tt)
+        return qsearch_c(alpha, beta, ply, check);     /* no twin yet: see below */
     va = qsearch_68k(alpha, beta, ply, check);
     na = nodes, sda = seldepth, sta = stop;
     nodes = n0, seldepth = sd0, stop = st0;
@@ -738,7 +741,12 @@ static int qsearch(int alpha, int beta, int ply, int check)
     return vc;
 }
 #else
-#define qsearch qsearch_68k
+/* Willi II's quiescence with the table (SearchOptions.qs_tt) has no assembly twin yet: with
+ * the option on, the C searches on every target. */
+static WILLI_INLINE int qsearch(int alpha, int beta, int ply, int check)
+{
+    return OPT.qs_tt ? qsearch_c(alpha, beta, ply, check) : qsearch_68k(alpha, beta, ply, check);
+}
 #endif
 #else
 #define qsearch qsearch_c
@@ -756,9 +764,29 @@ static int qsearch(int alpha, int beta, int ply, int check)
  * pruning comes first), and once a victim is too small for delta pruning every later one is
  * too, so the rest are dropped together.
  */
+/*
+ * Willi II (SearchOptions.qs_tt; off in Willi I): the quiescence consults the transposition
+ * table as the main search does. Willi I's quiescence neither probed nor stored, so every
+ * capture sequence that a transposition reaches again was searched again, and the frontier,
+ * where most nodes of a fixed-depth search lie, is also where transpositions are most frequent
+ * (Breuker, Uiterwijk and van den Herik, cited in tt.c, measured the table's gain growing with
+ * the share of positions reached twice). Out of check:
+ *   - a stored bound decides at once when it is exact or lies outside the window (every
+ *     stored depth is >= 0, the quiescence's own);
+ *   - the stored static evaluation replaces evaluate();
+ *   - a stored bound on the right side of the static evaluation sharpens the stand-pat value
+ *     (a lower bound above it, an upper bound below it): a searched value is better
+ *     information than a static one;
+ *   - the stored move, when it is among this node's captures, is searched first;
+ *   - the result is stored with depth 0 and its bound, the stand-pat cut-offs included (they
+ *     save the next visit's evaluation). tt_store_q() never displaces a deeper result of the
+ *     same position.
+ */
 static int qsearch_c(int alpha, int beta, int ply, int check)
 {
-    int n, i, best, stand, v, incheck;
+    int n, i, best, stand, sev, v, incheck, alpha0, tthit = 0;
+    u32 ttmove = 0, bestmove = 0;
+    TTHit hit;
 
     nodes++;
     if ((nodes & 1023) == 0)
@@ -776,9 +804,26 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
     if (incheck)
         return qsearch_evasions(alpha, beta, ply, qsearch_c);
 
-    stand = evaluate(B);
-    if (stand >= beta)
+    alpha0 = alpha;
+    if (OPT.qs_tt && tt_probe(B, ply, &hit)) {
+        if (hit.bound == TT_EXACT || (hit.bound == TT_LOWER && hit.score >= beta)
+            || (hit.bound == TT_UPPER && hit.score <= alpha))
+            return hit.score;
+        tthit = 1;
+        ttmove = hit.move;
+    }
+    if (tthit) {
+        stand = sev = hit.eval;
+        if ((hit.bound == TT_LOWER && hit.score > stand) || (hit.bound == TT_UPPER && hit.score < stand))
+            stand = hit.score;
+    } else {
+        stand = sev = evaluate(B);
+    }
+    if (stand >= beta) {
+        if (OPT.qs_tt && !tthit)
+            tt_store_q(B, ply, 0, stand, sev, TT_LOWER);
         return stand;
+    }
     if (stand > alpha)
         alpha = stand;
     best = stand;
@@ -807,9 +852,18 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
             moves[j] = m;
             keys[j] = key;
         }
+        if (ttmove)
+            /* the table's move first (only if it is one of ours: a capture or promotion) */
+            for (i = 1; i < n; i++)
+                if (moves[i] == ttmove) {
+                    for (j = i; j > 0; j--)
+                        moves[j] = moves[j - 1];
+                    moves[0] = ttmove;
+                    break;
+                }
         for (i = 0; i < n; i++) {
             u32 m = moves[i];
-            if (!M_PROMO(m)) {
+            if (!M_PROMO(m) && m != ttmove) {
                 int victim = (M_FLAGS(m) & F_EP) ? PAWN : KIND(SQUARES(B)[M_TO(m)]);
                 /* Delta pruning: even winning this victim cleanly cannot lift the score to
                  * alpha, and every later victim is worth no more. */
@@ -829,12 +883,16 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
                 best = v;
                 if (v > alpha) {
                     alpha = v;
+                    bestmove = m;
                     if (v >= beta)
-                        return best;
+                        break;
                 }
             }
         }
     }
+    if (OPT.qs_tt)
+        tt_store_q(B, ply, bestmove, best, sev,
+                   best >= beta ? TT_LOWER : best > alpha0 ? TT_EXACT : TT_UPPER);
     return best;
 }
 
@@ -932,6 +990,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     int alpha0, fail_high = 0, extended = 0, threats_known;
     u32 ttmove = 0, bestmove = 0;
     TTHit hit;
+    int tthit = 0;
     Threats th;
 
     pvlen[ply] = ply;               /* also for the quiescence, which keeps no PV */
@@ -969,6 +1028,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     }
 
     if (OPT.tt && tt_probe(B, ply, &hit)) {
+        tthit = 1;
         ttmove = hit.move;
         if (!is_pv && hit.depth >= depth
             && (hit.bound == TT_EXACT || (hit.bound == TT_LOWER && hit.score >= beta)
@@ -978,7 +1038,10 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         }
     }
 
-    eval = incheck ? -INF : evaluate(B);
+    /* The table keeps the static evaluation of the position (tt_store below): a hit saves
+     * the evaluation. A hit from a node in check stores none (0), but the same position is
+     * in check here too, so its value is never read. */
+    eval = incheck ? -INF : tthit ? hit.eval : evaluate(B);
     /* The en-prise list costs two attacker scans per piece, and most nodes never ask for it
      * (a cut-off comes first, or no rule that consults it applies): it is built on first use. */
     th.n = 0;

@@ -118,6 +118,28 @@ void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth,
     }
 }
 
+/*
+ * A result of the quiescence (depth 0; search.c, Willi II). Stored like any other result,
+ * except that it never takes the place of a deeper result of the same position, and that it
+ * goes to the always-replace slot unless the deep slot is empty or from an earlier search:
+ * the quiescence's many shallow results must not push the main search's deep ones out.
+ */
+void tt_store_q(const Board *b, int ply, u32 move, int score, int eval, int bound)
+{
+    TTEntry *e = &table[(b->key_lo & nbuckets_mask) * 2];
+    if (e[0].check == b->key_hi && e[0].bound) {
+        if (e[0].depth == 0 || e[0].age != age)
+            put_entry(&e[0], b, ply, move, score, eval, 0, bound);
+    } else if (e[1].check == b->key_hi && e[1].bound) {
+        if (e[1].depth == 0 || e[1].age != age)
+            put_entry(&e[1], b, ply, move, score, eval, 0, bound);
+    } else if (!e[0].bound || e[0].age != age) {
+        put_entry(&e[0], b, ply, move, score, eval, 0, bound);
+    } else {
+        put_entry(&e[1], b, ply, move, score, eval, 0, bound);
+    }
+}
+
 /* Fill in per mille of the first 1,000 buckets' slots used by the current search (UCI hashfull). */
 int tt_hashfull(void)
 {
