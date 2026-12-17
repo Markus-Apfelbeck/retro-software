@@ -16,7 +16,8 @@
  *     literature);
  *   - a small bonus for the side to move (tempo);
  *   - Willi II (17 Dec 2026), each behind its check option while it is measured: mobility and
- *     the attack on the king (mobility_scan() below).
+ *     the attack on the king (mobility_scan() below); connected and backward pawns
+ *     (pawn_structure_counts()).
  * Every weight is in the table W below, so that a Texel tuning run can rewrite it in
  * one place.[^texel] Integer arithmetic only: the result is bit-identical on the host and on
  * the 68040, which the search identity gate relies on.
@@ -122,7 +123,11 @@ EvalWeights W = {
     { 4, 5, 2, 1 }, { 4, 5, 4, 2 },                  /* mobility mg, eg: knight .. queen */
     { 4, 6, 7, 13 },                                 /* mobility base squares */
     { 2, 2, 3, 5 },                                  /* king attack units per zone square */
-    16, 500                                          /* king attack scale, cap */
+    16, 500,                                         /* king attack scale, cap */
+    { 0, 4, 6, 8, 14, 24, 40, 0 },                   /* connected pawn mg by relative rank */
+    { 0, 2, 4, 6, 12, 20, 32, 0 },                   /* connected pawn eg */
+    8, 10,                                           /* backward pawn mg, eg */
+    6                                                /* backward pawn on a half-open file, mg */
 };
 
 int eval_tuned = 0;
@@ -132,6 +137,7 @@ int eval_pawn_endings = 0;
 int eval_kpk = 0;
 int eval_mobility = 0;
 int eval_king_attack = 0;
+int eval_pawn_structure = 0;
 
 extern const unsigned char kpk_attacker_to_move[12288], kpk_defender_to_move[12288];
 
@@ -354,10 +360,103 @@ static void pawn_fill(const Board *b, PawnEntry *e)
 #define pawn_fill pawn_fill_c
 #endif
 
+/*
+ * ---- Willi II: connected and backward pawns (17 Dec 2026) ----
+ *
+ * Two classical judgements of the pawn structure that Willi I lacked:[^pawns]
+ *   - a connected pawn: one with an own pawn beside it on its rank (a phalanx) or defending
+ *     it from a square diagonally behind. Such pawns guard each other's advance and are hard
+ *     to attack; their worth grows as they advance (a bonus by relative rank, counted once a
+ *     pawn whichever of the two holds);
+ *   - a backward pawn: one that has own pawns on a neighbouring file, but none beside or
+ *     behind it there that could come up to defend it, and whose stop square an enemy pawn
+ *     guards, so that it cannot advance without loss. Its stop square is a hole for the
+ *     enemy; on a file without enemy pawns it is also open to the enemy's rooks (a further
+ *     middle-game penalty). Isolated pawns are left to the isolated term.
+ * Both depend on the pawns alone and are added to the pawn table's entry when it is filled
+ * (pawn_structure_counts() below, after pawn_fill() of the C or of the 68000), so that a probe
+ * that hits costs nothing more; the 68k pawn_fill stays the C's twin.
+ *
+ * [^pawns]: A. Nimzowitsch, My System (1925; English edition London, 1929), on the
+ *   phalanx and on the backward pawn and its hole; L. Pachman, Modern Chess Strategy
+ *   (London, 1963), chapters on pawn structure.
+ */
+static void pawn_structure_counts(const Board *b, int conn[2][8], int back[2], int back_open[2])
+{
+    const int *sq = SQUARES(b);
+    int rearmost[2][10], has[2][10];
+    int c, i, f, s, rel;
+    for (c = 0; c < 2; c++) {
+        for (f = 0; f < 10; f++) {
+            rearmost[c][f] = 8;
+            has[c][f] = 0;
+        }
+        for (i = 0; i < 8; i++)
+            conn[c][i] = 0;
+        back[c] = back_open[c] = 0;
+    }
+    for (c = 0; c < 2; c++)
+        for (i = 0; i < b->pcount[c]; i++) {
+            s = b->plist[c][i];
+            if (KIND(sq[s]) != PAWN)
+                continue;
+            f = FILE_OF(s) + 1;
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            has[c][f] = 1;
+            if (rel < rearmost[c][f])
+                rearmost[c][f] = rel;
+        }
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, own = MAKE_PIECE(c, PAWN), their = MAKE_PIECE(o, PAWN);
+        int fwd = c == WHITE ? 16 : -16;
+        for (i = 0; i < b->pcount[c]; i++) {
+            s = b->plist[c][i];
+            if (sq[s] != own)
+                continue;
+            f = FILE_OF(s) + 1;
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            if (sq[s - 1] == own || sq[s + 1] == own || sq[s - fwd - 1] == own || sq[s - fwd + 1] == own) {
+                conn[c][rel]++;
+                continue;
+            }
+            if (!(has[c][f - 1] || has[c][f + 1]))
+                continue;                   /* isolated: its own term */
+            if (rearmost[c][f - 1] <= rel || rearmost[c][f + 1] <= rel)
+                continue;                   /* a neighbour can still come up beside it */
+            if (sq[s + 2 * fwd - 1] == their || sq[s + 2 * fwd + 1] == their) {
+                back[c]++;
+                if (!has[o][f])
+                    back_open[c]++;
+            }
+        }
+    }
+}
+
+/* The pawn table's fill: pawn_fill() (C or 68k), then the Willi II pawn terms when they are on. */
+static void pawn_fill_all(const Board *b, PawnEntry *e)
+{
+    pawn_fill(b, e);
+    if (eval_pawn_structure) {
+        int conn[2][8], back[2], back_open[2], r;
+        pawn_structure_counts(b, conn, back, back_open);
+        for (r = 1; r < 7; r++) {
+            e->mg += W.connected_mg[r] * (conn[WHITE][r] - conn[BLACK][r]);
+            e->eg += W.connected_eg[r] * (conn[WHITE][r] - conn[BLACK][r]);
+        }
+        e->mg -= W.backward_mg * (back[WHITE] - back[BLACK]) + W.backward_open_mg * (back_open[WHITE] - back_open[BLACK]);
+        e->eg -= W.backward_eg * (back[WHITE] - back[BLACK]);
+    }
+}
+
+void eval_clear_pawn_table(void)
+{
+    memset(pawn_table, 0, sizeof pawn_table);
+}
+
 /* pawn_fill() for the 68040 evaluate (m68k/evaluate.s), which does the hit test itself. */
 void eval_pawn_fill(const Board *b, PawnEntry *e)
 {
-    pawn_fill(b, e);
+    pawn_fill_all(b, e);
 }
 
 /* The layout m68k/evaluate.s and pawnfill.s assume (m68k/layout.h): checked at start-up. */
@@ -395,7 +494,7 @@ static WILLI_INLINE const PawnEntry *pawn_entry(const Board *b)
 {
     PawnEntry *e = &pawn_table[b->pkey_lo & (PAWN_TABLE - 1)];
     if (!(e->used && e->lo == b->pkey_lo && e->hi == b->pkey_hi))
-        pawn_fill(b, e);
+        pawn_fill_all(b, e);
     return e;
 }
 
@@ -793,7 +892,8 @@ int evaluate(const Board *b)
 #define TX_SH (TX_BP + 6)               /* shield two, none */
 #define TX_MOP (TX_SH + 2)              /* mop-up centre, kings */
 #define TX_MOB (TX_MOP + 2)             /* Willi II, Mobility on: mobility mg knight..queen, eg knight..queen */
-#define TX_N (TX_MOB + 8)
+#define TX_PS (TX_MOB + 8)              /* Willi II, PawnStructure on: connected mg[8], eg[8]; backward mg, eg, open mg */
+#define TX_N (TX_PS + 19)
 
 int eval_nparams(void)
 {
@@ -841,10 +941,20 @@ int eval_param(int i, char *name)
         sprintf(name, "%s", misc2[i - TX_BP]);
         return bp[i - TX_BP];
     }
-    if (i < TX_N) {
+    if (i < TX_PS) {
         int k = (i - TX_MOB) & 3;
         sprintf(name, "mobility_%s_%s", kn[k + 2], i - TX_MOB < 4 ? "mg" : "eg");
         return i - TX_MOB < 4 ? W.mob_mg[k] : W.mob_eg[k];
+    }
+    if (i < TX_PS + 16) {
+        int r = (i - TX_PS) & 7;
+        sprintf(name, "connected_%s_%d", i - TX_PS < 8 ? "mg" : "eg", r);
+        return i - TX_PS < 8 ? W.connected_mg[r] : W.connected_eg[r];
+    }
+    if (i < TX_N) {
+        static const char *const pn[3] = { "backward_mg", "backward_eg", "backward_open_mg" };
+        sprintf(name, "%s", pn[i - TX_PS - 16]);
+        return i == TX_PS + 16 ? W.backward_mg : i == TX_PS + 17 ? W.backward_eg : W.backward_open_mg;
     }
     return 0;
 }
@@ -980,6 +1090,18 @@ int eval_features(const Board *b, int *fmg, int *feg)
                 feg[TX_MOP + 1] += sign * (14 - fd - rd);
             }
         }
+    }
+    /* connected and backward pawns (Willi II), as pawn_fill_all() when the option is on */
+    if (eval_pawn_structure) {
+        int conn[2][8], back[2], back_open[2], r;
+        pawn_structure_counts(b, conn, back, back_open);
+        for (r = 0; r < 8; r++) {
+            fmg[TX_PS + r] = conn[WHITE][r] - conn[BLACK][r];
+            feg[TX_PS + 8 + r] = conn[WHITE][r] - conn[BLACK][r];
+        }
+        fmg[TX_PS + 16] = -(back[WHITE] - back[BLACK]);
+        feg[TX_PS + 17] = -(back[WHITE] - back[BLACK]);
+        fmg[TX_PS + 18] = -(back_open[WHITE] - back_open[BLACK]);
     }
     /* mobility (Willi II), as eval_sums() when the option is on; the slots stay 0 when it is off */
     if (eval_mobility) {

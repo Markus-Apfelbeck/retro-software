@@ -47,6 +47,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "PasserKings", &eval_passer_kings },
     { "Mobility", &eval_mobility },
     { "KingAttack", &eval_king_attack },
+    { "PawnStructure", &eval_pawn_structure },
     { "TunedEval", &eval_tuned },
     { 0, 0 }
 };
@@ -64,6 +65,8 @@ int uci_set_option(const char *name, const char *value)
             *option_table[i].flag = strcmp(value, "true") == 0;
             if (option_table[i].flag == &eval_tuned)
                 eval_use_tuned(eval_tuned);     /* weights, tables and pawn table at once */
+            if (option_table[i].flag == &eval_pawn_structure)
+                eval_clear_pawn_table();        /* its entries hold the pawn terms summed without it */
             return 0;
         }
     return -1;

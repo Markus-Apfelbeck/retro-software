@@ -23,6 +23,9 @@ typedef struct {
     int mob_base[4];            /* the squares a piece of the kind counts as average mobility */
     int katt_weight[4];         /* king attack: units per king-zone square a piece attacks */
     int katt_scale, katt_cap;   /* king attack: units^2 x min(attackers, 4) / katt_scale, capped */
+    int connected_mg[8], connected_eg[8];  /* pawn with a neighbour or a defender, by relative rank */
+    int backward_mg, backward_eg;          /* backward pawn */
+    int backward_open_mg;                  /* ... and on a file without enemy pawns */
 } EvalWeights;
 
 extern EvalWeights W;
@@ -40,6 +43,8 @@ extern int eval_pawn_endings;            /* extra pawn value and the rule of the
 extern int eval_kpk;                     /* KPK bitbase: K+P v K scored exactly (off) */
 extern int eval_mobility;                /* Mobility: safe squares per piece, mg and eg (off; Willi II) */
 extern int eval_king_attack;             /* KingAttack: attack units on the king zone (off; Willi II) */
+extern int eval_pawn_structure;          /* PawnStructure: connected and backward pawns (off; Willi II) */
+void eval_clear_pawn_table(void);        /* after a change of the pawn terms */
 int kpk_probe(const Board *b);           /* 1 pawn side wins, 0 draw, -1 not a KPK position */
 
 void eval_init(void);                    /* the board's evaluation tables, from W */
