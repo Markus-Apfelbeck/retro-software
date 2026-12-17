@@ -108,8 +108,9 @@ undo state laid out for one MOVEM; the quiescence search into assembly; the capt
 exchange's scans, the en-prise test, gives-check and the attack test written for the 68000; a
 register convention for calls between routines (`docs/ABI.md`); the evaluation written for the
 68000; check information and the legality tests in assembly; the quiescence's capture ordering in 68000
-forms; the full generator written for the 68000. The search's clocks a node on the 68000 went from
-25,027 with the nine translated routines to 20,016. Two lessons from the way: converting a C body into assembly gains less than its share of the
+forms; the full generator written for the 68000; gives-check by register from the quiescence. The
+search's clocks a node on the 68000 went from 25,027 with the nine translated routines to 19,968,
+below the 20,000 set as the 68000 baseline's aim. Two lessons from the way: converting a C body into assembly gains less than its share of the
 profile suggests, because most of its time lies in the routines it calls; and a register convention
 pays only for routines that fit its scratch registers, which the evaluation, written for it, was the
 first to do.

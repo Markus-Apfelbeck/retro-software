@@ -35,9 +35,10 @@ drift apart: there is one body.
 | `_unmake_move_68k_r` | none | `_qsearch_68k` |
 | `_evaluate_68k_r` | none; the score back in d0 | `_qsearch_68k` |
 | `_legal_not_in_check_68k_r` | d0 = the move; 1 (legal) or 0 back in d0 | `_qsearch_68k` |
+| `_gives_check_68k_r` | d0 = the move; 1 (check) or 0 back in d0 | `_qsearch_68k` |
 
-Make and unmake keep a second copy of their body for the register entry, beside the C entry's own, because the
-search's C calls them as often as the quiescence does and a C entry that calls the register entry would cost those
+Make, unmake and gives-check keep a second copy of their body for the register entry, beside the C entry's own, because the
+search's C calls them as often as the quiescence does (gives-check more often) and a C entry that calls the register entry would cost those
 calls more than the register entry saves. Their register entries hand en passant and castling to the C functions
 by the C convention. The evaluation and the quiet legality test live in the scratch registers alone
 (d0-d3, a0-a2): their register entries save nothing (the legality test calls the attack test and
