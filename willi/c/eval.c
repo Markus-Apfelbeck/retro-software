@@ -236,7 +236,7 @@ typedef struct {
 PawnEntry pawn_table[PAWN_TABLE];  /* not static: m68k/evaluate.s reads it */
 
 /* Fill pawn-table entry e for the board's pawns (a miss of pawn_entry()). */
-static void pawn_fill(const Board *b, PawnEntry *e)
+static void pawn_fill_c(const Board *b, PawnEntry *e)
 {
     int pawns[2][10];                   /* pawn count per file, files 0..7 at index 1..8 */
     int rearmost[2][10];                /* rank of the rearmost own pawn per file (relative) */
@@ -310,14 +310,49 @@ static void pawn_fill(const Board *b, PawnEntry *e)
     e->used = 1;
 }
 
+/*
+ * pawn_fill(): the C above or, with ASM68K_PAWNFILL, the routine of m68k/68000/pawnfill.s or
+ * m68k/68020-040/pawnfill.s (17 Dec 2026, the first routine written for the 68000 baseline).
+ * With ASM68K_CHECK both fill an entry on every call, the C a copy, and every field the C
+ * writes must agree.
+ */
+#ifdef ASM68K_PAWNFILL
+void pawn_fill_68k(const Board *b, PawnEntry *e);
+#ifdef ASM68K_CHECK
+static void pawn_fill(const Board *b, PawnEntry *e)
+{
+    PawnEntry c = *e;
+    int s, i, same;
+    pawn_fill_c(b, &c);
+    pawn_fill_68k(b, e);
+    same = c.lo == e->lo && c.hi == e->hi && c.mg == e->mg && c.eg == e->eg && c.used == e->used;
+    for (s = 0; s < 2; s++) {
+        same = same && c.files[s] == e->files[s] && c.npass[s] == e->npass[s];
+        for (i = 0; same && i < c.npass[s]; i++)
+            same = c.passer[s][i] == e->passer[s][i];
+    }
+    if (!same) {
+        char fen[100];
+        get_fen(b, fen);
+        fprintf(stderr, "pawn_fill: 68k mg %d eg %d, C mg %d eg %d, %s\n", e->mg, e->eg, c.mg, c.eg, fen);
+        abort();
+    }
+}
+#else
+#define pawn_fill pawn_fill_68k
+#endif
+#else
+#define pawn_fill pawn_fill_c
+#endif
+
 /* pawn_fill() for the 68040 evaluate (m68k/evaluate.s), which does the hit test itself. */
 void eval_pawn_fill(const Board *b, PawnEntry *e)
 {
     pawn_fill(b, e);
 }
 
-/* The layout m68k/evaluate.s assumes (m68k/layout.h): checked at start-up with ASM68K_EVALUATE. */
-#ifdef ASM68K_EVALUATE
+/* The layout m68k/evaluate.s and pawnfill.s assume (m68k/layout.h): checked at start-up. */
+#if defined(ASM68K_EVALUATE) || defined(ASM68K_PAWNFILL)
 #include <stddef.h>
 #include "m68k/layout.h"
 int eval_asm_layout_ok(void)
@@ -330,7 +365,14 @@ int eval_asm_layout_ok(void)
         && offsetof(EvalWeights, rook_half_mg) == ASM_W_ROOK_HALF_MG
         && offsetof(EvalWeights, shield_two) == ASM_W_SHIELD_TWO
         && offsetof(EvalWeights, shield_none) == ASM_W_SHIELD_NONE
-        && offsetof(EvalWeights, tempo) == ASM_W_TEMPO && PAWN_TABLE == 16384;
+        && offsetof(EvalWeights, tempo) == ASM_W_TEMPO && PAWN_TABLE == 16384
+        && offsetof(PawnEntry, npass) == ASM_PE_NPASS && offsetof(PawnEntry, passer) == ASM_PE_PASSER
+        && offsetof(EvalWeights, doubled_mg) == ASM_W_DOUBLED_MG
+        && offsetof(EvalWeights, doubled_eg) == ASM_W_DOUBLED_EG
+        && offsetof(EvalWeights, isolated_mg) == ASM_W_ISOLATED_MG
+        && offsetof(EvalWeights, isolated_eg) == ASM_W_ISOLATED_EG
+        && offsetof(EvalWeights, passed_mg) == ASM_W_PASSED_MG
+        && offsetof(EvalWeights, passed_eg) == ASM_W_PASSED_EG;
 }
 #else
 int eval_asm_layout_ok(void)

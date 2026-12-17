@@ -5,7 +5,13 @@
 //! way. m68k-run loads it, starts the chosen processor at its entry in supervisor mode, and
 //! answers its system calls until it exits.
 //!
-//!   m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] PROGRAM [ARG...]
+//!   m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] [--profile FILE]
+//!            PROGRAM [ARG...]
+//!
+//! --profile FILE writes, for every instruction address the run executed, the number of times
+//! and the clocks spent there ("ADDR COUNT CLOCKS", hexadecimal address, sorted by address):
+//! an exact profile on the models that count their clocks (the 68000, the 68010, the 68040's
+//! cost model), with no sampling error and no effect on the run.
 //!
 //! Memory, from address 0:
 //!   0x000-0x3ff   the exception vectors: vector 32 (TRAP #0) points at 0x400, every other one at
@@ -104,17 +110,18 @@ struct Options {
     ram_mb: u32,
     limit: u64,
     stats: bool,
+    profile: Option<String>,
     program: String,
     args: Vec<String>,
 }
 
 fn usage() -> ! {
-    eprintln!("usage: m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] PROGRAM [ARG...]");
+    eprintln!("usage: m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] [--profile FILE] PROGRAM [ARG...]");
     std::process::exit(2);
 }
 
 fn parse_args() -> Options {
-    let mut o = Options { cpu: CpuModel::M68000, ram_mb: 16, limit: u64::MAX, stats: false, program: String::new(), args: Vec::new() };
+    let mut o = Options { cpu: CpuModel::M68000, ram_mb: 16, limit: u64::MAX, stats: false, profile: None, program: String::new(), args: Vec::new() };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -131,6 +138,7 @@ fn parse_args() -> Options {
             "--ram" => o.ram_mb = it.next().and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()),
             "--limit" => o.limit = it.next().and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()),
             "--stats" => o.stats = true,
+            "--profile" => o.profile = Some(it.next().unwrap_or_else(|| usage())),
             _ if a.starts_with("--") => usage(),
             _ => {
                 o.program = a;
@@ -350,11 +358,19 @@ fn main() -> ExitCode {
     let mut files = Files { open: HashMap::new(), next: 2 };
     let started = Instant::now();
     let mut last_pc = 0;
+    let mut prof: HashMap<u32, (u64, f64)> = HashMap::new();
+    let profiling = o.profile.is_some();
     let mut recent = [0u32; 16]; // the last instructions' addresses, for the report of an exception
     let mut k = 0usize;
     let status: u8 = loop {
+        let before = cpu.pins.clock;
         cpu.step();
         let pc = cpu.instr_pc;
+        if profiling {
+            let e = prof.entry(pc).or_insert((0, 0.0));
+            e.0 += 1;
+            e.1 += cpu.pins.clock - before;
+        }
         recent[k & 15] = pc;
         k += 1;
         if pc == SYSCALL {
@@ -381,6 +397,14 @@ fn main() -> ExitCode {
         }
     };
     let _ = std::io::stdout().flush();
+    if let Some(path) = &o.profile {
+        let mut rows: Vec<_> = prof.into_iter().collect();
+        rows.sort_by_key(|r| r.0);
+        let text: String = rows.iter().map(|(a, (n, c))| format!("{:x} {} {:.0}\n", a, n, c)).collect();
+        if let Err(e) = std::fs::write(path, text) {
+            eprintln!("m68k-run: {}: {}", path, e);
+        }
+    }
     if o.stats {
         let name = match o.cpu {
             CpuModel::M68000 => "68000",

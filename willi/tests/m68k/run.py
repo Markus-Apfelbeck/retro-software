@@ -15,9 +15,10 @@ Each processor runs three builds of the same sources:
          (-DASM68K -DASM68K_CHECK)
   asm    the routines alone (-DASM68K)                         bench d4 and d5, verify d2
 Every bench must give the version's signatures for a 1 MB table (tests/signatures.json), every
-verify the host build's leaf counts and checksums. The clocks a node are printed for the
-models that have a cost model (the 68000 and 68010 exactly, the 68040 without its caches);
-they are reported, not checked.
+verify the host build's leaf counts and checksums. The clocks a node of the searches alone
+(the table clears between the bench positions left out) are printed for the models that have
+a cost model (the 68000 and 68010 exactly, the 68040 without its caches); they are reported,
+not checked.
 
   python3 tests/m68k/run.py --cc m68k-linux-gnu-gcc --runner PATH --host build/willi [--out DIR]
 
@@ -150,8 +151,9 @@ def main():
             ok = code == 0 and got == want
             print("%s %s: %s" % ("PASS" if ok else "FAIL", label,
                                  "%d nodes, %s" % got if got else (err.strip() or "no result")))
-            if ok and stats:
-                clocks[(cpu, variant, args[1])] = stats[1] / got[0]
+            sc = re.search(r"bench search clocks ([0-9a-f]{16})", out)
+            if ok and sc:
+                clocks[(cpu, variant, args[1])] = int(sc.group(1), 16) / got[0]
         else:
             got = [" ".join(l.split()[:5]) for l in out.splitlines() if l.startswith("verify")]
             ok = code == 0 and got == want_verify
@@ -161,12 +163,13 @@ def main():
             if err.strip():
                 print("    " + err.strip().replace("\n", "\n    "))
 
-    print("clocks a node, bench d4 (reported, not checked):")
+    print("clocks a node of the searches, bench d4 (reported, not checked):")
     for cpu, model in (("68000", "exact"), ("68010", "exact"), ("68040", "cost model, no caches")):
         c, s = clocks.get((cpu, "c", "4")), clocks.get((cpu, "asm", "4"))
         if c and s:
-            print("  %s (%s): C %.0f, with the nine routines %.0f (%+.0f %% nodes a second)"
-                  % (cpu, model, c, s, (c / s - 1) * 100))
+            n = len(os.listdir(os.path.join(WILLI, "m68k", "68000")))
+            print("  %s (%s): C %.0f, with the %d routines %.0f (%+.0f %% nodes a second)"
+                  % (cpu, model, c, n, s, (c / s - 1) * 100))
     print("m68k: %s on the 68000, 68010, 68030 and 68040: %s" %
           (version, "every build node for node the host's" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0

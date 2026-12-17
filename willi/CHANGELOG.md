@@ -38,3 +38,8 @@ first release in this repository.
 Same nodes, 17 Dec 2026: the engine and its routines run on every change on the 68000, 68010,
 68030 and 68040 models of `tools/m68k-run` (`tests/m68k/`), in C, with each routine checked
 against its C on every call, and with the routines alone.
+
+Same nodes, 17 Dec 2026: the pawn structure (`pawn_fill`) in assembly, written with 68000
+instructions for both sets, behind its own switch (`ASM68K_PAWNFILL`): the first routine of the
+68000 baseline, 2.0 % more nodes a second on the exact 68000 model. `m68k-run --profile` and
+`tools/m68kprof.py` give an exact profile by function.
