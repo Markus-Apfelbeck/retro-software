@@ -20,6 +20,7 @@ typedef struct {
     int safe_checks;            /* FCXS: extend a check only if the checker cannot be won (off) */
     int history2;               /* Willi II history: bounded, aged, with continuation history (off) */
     int qs_tt;                  /* Willi II: the quiescence probes and stores the table (off) */
+    int qs_checks;              /* Willi II: quiet checks at the quiescence's first ply (off) */
 } SearchOptions;
 
 typedef struct {

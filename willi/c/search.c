@@ -74,7 +74,7 @@
 #include "perft.h"
 #include "lmr.h"
 
-SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0 };
+SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0 };
 #define OPT search_options
 
 /* ---- state of one search ---- */
@@ -632,6 +632,7 @@ static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const 
  */
 typedef int (*QsFn)(int alpha, int beta, int ply, int check);
 static int qsearch_c(int alpha, int beta, int ply, int check);
+static int qs_root;             /* the ply at which the main search entered the quiescence */
 
 /* Search one capture, promotion or evasion of the quiescence with qs; its score from our side. */
 static int qsearch_move(u32 m, int alpha, int beta, int ply, QsFn qs)
@@ -736,7 +737,8 @@ static int qsearch(int alpha, int beta, int ply, int check)
 {
     u64 n0 = nodes, na;
     int sd0 = seldepth, st0 = stop, sda, sta, va, vc;
-    if (OPT.qs_tt)
+    qs_root = ply;
+    if (OPT.qs_tt || OPT.qs_checks)
         return qsearch_c(alpha, beta, ply, check);     /* no twin yet: see below */
     va = qsearch_68k(alpha, beta, ply, check);
     na = nodes, sda = seldepth, sta = stop;
@@ -752,15 +754,21 @@ static int qsearch(int alpha, int beta, int ply, int check)
     return vc;
 }
 #else
-/* Willi II's quiescence with the table (SearchOptions.qs_tt) has no assembly twin yet: with
- * the option on, the C searches on every target. */
+/* Willi II's quiescence (SearchOptions.qs_tt, qs_checks) has no assembly twin yet: with
+ * either option on, the C searches on every target. */
 static WILLI_INLINE int qsearch(int alpha, int beta, int ply, int check)
 {
-    return OPT.qs_tt ? qsearch_c(alpha, beta, ply, check) : qsearch_68k(alpha, beta, ply, check);
+    qs_root = ply;
+    return OPT.qs_tt || OPT.qs_checks ? qsearch_c(alpha, beta, ply, check)
+                                      : qsearch_68k(alpha, beta, ply, check);
 }
 #endif
 #else
-#define qsearch qsearch_c
+static WILLI_INLINE int qsearch(int alpha, int beta, int ply, int check)
+{
+    qs_root = ply;
+    return qsearch_c(alpha, beta, ply, check);
+}
 #endif
 
 /*
@@ -897,6 +905,41 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
                     bestmove = m;
                     if (v >= beta)
                         break;
+                }
+            }
+        }
+        /*
+         * Willi II (SearchOptions.qs_checks; off in Willi I): at the first ply of the
+         * quiescence, the quiet moves that give check, after the captures. A capture-only
+         * quiescence stands pat in front of a mate or a forking check one move away, and
+         * the main search's last ply then reports a quiet position. Checks are the one kind of
+         * quiet move whose answers are few and forced (the child searches every evasion), so
+         * the tree stays small; restricted to the first ply, as in the classic designs that
+         * included checks in the quiescence (Slate and Atkin's CHESS 4.5, cited at the top;
+         * D. F. Beal, "A Generalised Quiescence Search Algorithm", Artificial Intelligence
+         * 43/1 (1990), 85-98, treats such forcing quiet moves in general). A check that loses
+         * the checking piece (SEE < 0) is not tried.
+         */
+        if (OPT.qs_checks && ply == qs_root && best < beta && !stop) {
+            CheckInfo ci;
+            check_info(B, &ci);
+            n = gen_pseudo(B, &ci, moves);
+            for (i = 0; i < n; i++) {
+                u32 m = moves[i];
+                if ((M_FLAGS(m) & F_CAPTURE) || M_PROMO(m) || !gives_check(B, m)
+                    || !see_ge(B, m, 0) || !legal(B, &ci, m))
+                    continue;
+                v = qsearch_move(m, alpha, beta, ply, qsearch_c);
+                if (stop)
+                    return 0;
+                if (v > best) {
+                    best = v;
+                    if (v > alpha) {
+                        alpha = v;
+                        bestmove = m;
+                        if (v >= beta)
+                            break;
+                    }
                 }
             }
         }
