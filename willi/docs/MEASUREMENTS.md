@@ -112,6 +112,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the en-prise test, gives-check and the attack test in 68000 forms (the same three: piece codes on the cell's low byte, LEA ray steps, word compares of small values) | 21,985 | +0.7 % |
 | the register convention (`docs/ABI.md`), first stage: the threshold scan calls the attacker scan by its register entry (the attacker scan saves d4-d7 instead of eight registers, and loads no arguments from the stack; the caller keeps three registers across the call) | 21,872 | +0.5 % |
 | the convention, second stage: the quiescence calls the capture generator, make and unmake by register entries (the quiescence's count, count left and stand pat move from registers to its frame) | 21,805 | +0.3 % |
+| the evaluation written for the 68000 instead of translated (the rook terms from two `file_nibbles` words read once for both sides, the files without own pawns first, the counts summed only when not zero; each side's terms added to the sums or subtracted at once; small values read as bytes and words; the pawn-table index by one MULU), and a register entry that changes only the scratch registers, which the quiescence calls: 2,403 -> 1,470 clocks a node | 20,864 | +4.5 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
@@ -127,6 +128,15 @@ instead of 4,007 (measured per call, bench d4). What is left is mostly the board
 into and out of the undo record, twelve long words each way at 28 clocks a word, which the next
 step took on by laying those fields out together for one MOVEM (the Board structure's
 order changed; the search did not).
+
+The evaluation was the 68020-040 routine translated, and its largest part, the rook terms (about
+900 clocks a node), did on the 68000 what costs little on a 68040: for each side, two file masks
+built with long NOT and AND operations, two `file_nibbles` lookups through shifted indexes, and
+two nibble sums of about 90 clocks each, whether or not a rook stood on such a file (it stands on
+an open file in about 3 % of the calls). Written for the 68000, a side's rooks are first reduced
+to those on files without own pawns, which is zero in about half the calls, and the sums run only
+for counts that are not zero. The phase blend (two `MULS` and a `DIVS`, about 240 clocks a call)
+is now the routine's largest single cost.
 
 ## Identity
 

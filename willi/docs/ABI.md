@@ -33,11 +33,14 @@ drift apart: there is one body.
 | `_gen_captures_68k_r` | a0 = where the moves go; the count back in d0 | `_qsearch_68k` |
 | `_make_move_68k_r` | d0 = the move | `_qsearch_68k` |
 | `_unmake_move_68k_r` | none | `_qsearch_68k` |
+| `_evaluate_68k_r` | none; the score back in d0 | `_qsearch_68k` |
 
 Make and unmake keep a second copy of their body for the register entry, beside the C entry's own, because the
 search's C calls them as often as the quiescence does and a C entry that calls the register entry would cost those
 calls more than the register entry saves. Their register entries hand en passant and castling to the C functions
-by the C convention. The quiescence's C entry keeps d2, d3 and a2 for its C caller; its recursion keeps what it
+by the C convention. The evaluation is the first routine that lives in the scratch registers alone
+(d0-d3, a0-a2): its register entry saves nothing, and its C entry keeps d2, d3, a2 and a4 for the C
+caller around one call of it. The quiescence's C entry keeps d2, d3 and a2 for its C caller; its recursion keeps what it
 needs across a call in d4-d7, a5, a6 and its frame.
 
 The 68020-040 set has no register entries yet. Its routines keep the C convention, which costs a 68040 far less
