@@ -74,7 +74,7 @@
 #include "perft.h"
 #include "lmr.h"
 
-SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0 };
+SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0 };
 #define OPT search_options
 
 /* ---- state of one search ---- */
@@ -997,7 +997,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
 {
     u32 tried[MAX_MOVES], mv;
     Picker pk;
-    int n, v, best, legal, ntried = 0, incheck, eval, is_pv = beta - alpha > 1;
+    int n, v, best, legal, ntried = 0, incheck, eval, static_eval, is_pv = beta - alpha > 1;
     int alpha0, fail_high = 0, extended = 0, threats_known;
     u32 ttmove = 0, bestmove = 0;
     TTHit hit;
@@ -1052,7 +1052,14 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     /* The table keeps the static evaluation of the position (tt_store below): a hit saves
      * the evaluation. A hit from a node in check stores none (0), but the same position is
      * in check here too, so its value is never read. */
-    eval = incheck ? -INF : tthit ? hit.eval : evaluate(B);
+    eval = static_eval = incheck ? -INF : tthit ? hit.eval : evaluate(B);
+    /* Willi II (SearchOptions.tt_eval; off in Willi I): a stored bound on the right side of
+     * the static evaluation replaces it for the pruning rules below (reverse futility, the
+     * null move's condition, futility): a searched bound is better information than the
+     * static guess. The table keeps the static evaluation itself (static_eval). */
+    if (OPT.tt_eval && tthit && !incheck && hit.score > -MATE_BOUND && hit.score < MATE_BOUND
+        && ((hit.bound == TT_LOWER && hit.score > eval) || (hit.bound == TT_UPPER && hit.score < eval)))
+        eval = hit.score;
     /* The en-prise list costs two attacker scans per piece, and most nodes never ask for it
      * (a cut-off comes first, or no rule that consults it applies): it is built on first use. */
     th.n = 0;
@@ -1216,7 +1223,7 @@ research:
     }
 
     if (OPT.tt)
-        tt_store(B, ply, bestmove, best, eval == -INF ? 0 : eval, depth,
+        tt_store(B, ply, bestmove, best, static_eval == -INF ? 0 : static_eval, depth,
                  best >= beta ? TT_LOWER : best > alpha0 ? TT_EXACT : TT_UPPER);
     return best;
 }
