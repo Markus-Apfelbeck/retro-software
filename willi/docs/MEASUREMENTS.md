@@ -117,6 +117,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the quiescence's capture ordering in 68000 forms: the moves and their keys walked by pointers instead of an index scaled twice per move, the attacker's and the victim's kinds from their cells' low bytes with word operations (the key as the attacker's kind + 80 - 16 x (the victim's kind - 1), the same number), the selection scan counted by DBRA: the quiescence 1,871 -> 1,602 clocks a node | 20,183 | +1.3 % |
 | the full generator written for the 68000 instead of translated, as the capture generator was (a loop per side with the pawn's step, start and promotion ranks and the piece codes as constants; cells tested as their low byte, the enemy test by BTST in a mask of the enemy's codes; a piece's move word built once, each step's move one LEA from it; the en passant square less the pawn step taken once a call): 598 -> 431 clocks a node | 20,016 | +0.8 % |
 | gives-check with a register entry (a second copy of its body that saves d4-d7 and the translation's spare a3 instead of eight registers and loads no arguments), which the quiescence calls instead of going through `qs_env` | 19,968 | +0.2 % |
+| the move picker's stable sort of the quiet moves (`sort_stable`, the C's bottom-up merge sort) in assembly, 68000 instructions in both sets: the two lists merged as (score, move) records on the stack, a record moved by two MOVE.L with postincrement; the search's C 2,896 -> 2,318 clocks a node, the routine 250 | 19,640 | +1.7 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
@@ -150,6 +151,12 @@ check filters the full pseudo-legal list, about 37 moves, nearly all of which fa
 the move takes the checker or stands between it and the king, at about 140 clocks a move. The 68040
 gains as well (3,391 -> 3,346 clocks a node on its cost model): the three routines carry the same
 68000 instructions in both sets.
+
+The search's own C was profiled by source line (a build with `-g`, the exact profile mapped by
+`addr2line`): most of its 2,896 clocks a node were the move picker inlined into it, and the
+largest single part, about 470, the stable merge sort of the quiet moves. The sort's result is
+unique (a stable sort by score), so the routine is checked against the C on every call. The 68040
+gains too (3,346 -> 3,310 on its cost model).
 
 ## Identity
 
