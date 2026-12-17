@@ -93,3 +93,6 @@ sets (`ASM68K_SORT`).
 
 Same nodes, 17 Dec 2026: the move picker's capture stage is one function (`pick_captures_c`) and in
 assembly, 68000 instructions for both sets (`ASM68K_PICKCAP`).
+
+Same nodes, 17 Dec 2026: the move picker's quiet stage is one function (`pick_quiets_c`) and in
+assembly, 68000 instructions for both sets (`ASM68K_PICKQUIET`).
