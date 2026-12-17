@@ -113,6 +113,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the register convention (`docs/ABI.md`), first stage: the threshold scan calls the attacker scan by its register entry (the attacker scan saves d4-d7 instead of eight registers, and loads no arguments from the stack; the caller keeps three registers across the call) | 21,872 | +0.5 % |
 | the convention, second stage: the quiescence calls the capture generator, make and unmake by register entries (the quiescence's count, count left and stand pat move from registers to its frame) | 21,805 | +0.3 % |
 | the evaluation written for the 68000 instead of translated (the rook terms from two `file_nibbles` words read once for both sides, the files without own pawns first, the counts summed only when not zero; each side's terms added to the sums or subtracted at once; small values read as bytes and words; the pawn-table index by one MULU), and a register entry that changes only the scratch registers, which the quiescence calls: 2,403 -> 1,474 clocks a node | 20,868 | +4.5 % |
+| check information and the legality tests in assembly (68000 instructions in both sets): `check_info` (536 -> 339 clocks a node), the quiet legality test `legal_not_in_check` with a register entry that the quiescence calls (197 -> 106, and the quiescence's call through `qs_env` gone), and the legality filter of the generated lists, `legal_filter` (the not-in-check loop and the in-check test, about 640 -> 514) | 20,452 | +2.0 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
@@ -137,6 +138,15 @@ an open file in about 3 % of the calls). Written for the 68000, a side's rooks a
 to those on files without own pawns, which is zero in about half the calls, and the sums run only
 for counts that are not zero. The phase blend (two `MULS` and a `DIVS`, about 240 clocks a call)
 is now the routine's largest single cost.
+
+Check information and the legality tests were C on the hot path, about 1,300 clocks a node with
+their callers' loops. In assembly the check information takes 339, of which about 200 is its walk
+over the enemy pieces (some 80 clocks a piece: its kind, its line through the king, the walk) and
+about 55 its saves of eleven registers. The filter's remaining cost is the evasions: a side in
+check filters the full pseudo-legal list, about 37 moves, nearly all of which fail the test that
+the move takes the checker or stands between it and the king, at about 140 clocks a move. The 68040
+gains as well (3,391 -> 3,346 clocks a node on its cost model): the three routines carry the same
+68000 instructions in both sets.
 
 ## Identity
 

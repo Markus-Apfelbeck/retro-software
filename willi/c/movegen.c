@@ -29,7 +29,7 @@ static const int bishop_steps[4] = { 15, 17, -15, -17 };
 static const int rook_steps[4] = { 1, -1, 16, -16 };
 static const int *const slider_steps[7] = { 0, 0, 0, bishop_steps, rook_steps, king_steps, 0 };
 
-void check_info(const Board *b, CheckInfo *ci)
+void check_info_c(const Board *b, CheckInfo *ci)
 {
     int us = b->side, them = us ^ 1;
     int k = b->king[us];
@@ -452,7 +452,10 @@ int asm68k_layout_ok(void)
         && offsetof(Board, rook_files) == ASM_B_ROOKF && offsetof(Board, ply) == ASM_B_PLY
         && offsetof(Board, hist) == ASM_B_HIST && sizeof(Undo) == ASM_UNDO_SIZE
         && offsetof(Undo, rook_files) == 52 && offsetof(Undo, key_lo) == 24
-        && sizeof(PieceSquare) == 16 && sizeof(int) == 4;
+        && sizeof(PieceSquare) == 16 && sizeof(int) == 4
+        && offsetof(CheckInfo, checkers) == ASM_CI_CHECKERS && offsetof(CheckInfo, checker) == ASM_CI_CHECKER
+        && offsetof(CheckInfo, npins) == ASM_CI_NPINS && offsetof(CheckInfo, pin_sq) == ASM_CI_PIN_SQ
+        && offsetof(CheckInfo, pin_dir) == ASM_CI_PIN_DIR && sizeof(CheckInfo) == ASM_CI_SIZE;
 }
 #else
 int asm68k_layout_ok(void)
@@ -532,7 +535,7 @@ int legal(Board *b, const CheckInfo *ci, u32 m)
  * perft's verify_tree() compares the two on every pseudo-legal move of its trees when the side
  * to move is not in check. It cuts work, so its gain does not hang on the cache model.
  */
-int legal_not_in_check(Board *b, u32 m)
+int legal_not_in_check_c(Board *b, u32 m)
 {
     const int *sq = SQUARES(b);
     int us = b->side, k = b->king[us], from = M_FROM(m), to = M_TO(m), d, t, p, kind;
@@ -610,16 +613,13 @@ static int legal_in_check(Board *b, const CheckInfo *ci, const u32 *pseudo, int 
 }
 
 /*
- * gen_legal() and gen_tactical() with the node's CheckInfo supplied by the caller (15 Dec
- * 2026): the search's move picker computes it once per node and used to have both generators
- * compute it again, for the same board.
+ * The legal moves among n pseudo-legal ones, for the node's CheckInfo: the filter of
+ * gen_legal_ci() and gen_tactical_ci(), one body since 17 Dec 2026 (it was written out in both).
  */
-int gen_legal_ci(Board *b, const CheckInfo *ci, u32 *moves)
+int legal_filter_c(Board *b, const CheckInfo *ci, const u32 *pseudo, int n, u32 *moves)
 {
-    u32 pseudo[MAX_MOVES];
-    int n, i, k = 0;
+    int i, k = 0;
 
-    n = gen_pseudo(b, ci, pseudo);
     if (ci->checkers == 0) {
         /* The common case, decided here without a call: not in check, so only king moves,
          * en passant and the moves of pinned pieces (rarely more than one) need a test. */
@@ -637,6 +637,18 @@ int gen_legal_ci(Board *b, const CheckInfo *ci, u32 *moves)
         return k;
     }
     return legal_in_check(b, ci, pseudo, n, moves);
+}
+
+/*
+ * gen_legal() and gen_tactical() with the node's CheckInfo supplied by the caller (15 Dec
+ * 2026): the search's move picker computes it once per node and used to have both generators
+ * compute it again, for the same board.
+ */
+int gen_legal_ci(Board *b, const CheckInfo *ci, u32 *moves)
+{
+    u32 pseudo[MAX_MOVES];
+    int n = gen_pseudo(b, ci, pseudo);
+    return legal_filter(b, ci, pseudo, n, moves);
 }
 
 int gen_tactical(Board *b, u32 *moves)
@@ -649,26 +661,8 @@ int gen_tactical(Board *b, u32 *moves)
 int gen_tactical_ci(Board *b, const CheckInfo *ci, u32 *moves)
 {
     u32 pseudo[MAX_MOVES];
-    int n, i, k = 0;
-
-    n = gen_pseudo_tactical(b, ci, pseudo);
-    if (ci->checkers == 0) {
-        /* The common case, decided here without a call: not in check, so only king moves,
-         * en passant and the moves of pinned pieces (rarely more than one) need a test. */
-        int king = b->king[b->side], npins = ci->npins;
-        const int *pin_sq = ci->pin_sq;     /* in registers: the stores to moves[] would make
-                                             * gcc 2.7 reload them through ci */
-        for (i = 0; i < n; i++) {
-            u32 m = pseudo[i];
-            int from = M_FROM(m), test = from == king || (M_FLAGS(m) & F_EP), j;
-            for (j = 0; j < npins && !test; j++)
-                test = pin_sq[j] == from;
-            if (!test || legal(b, ci, m))
-                moves[k++] = m;
-        }
-        return k;
-    }
-    return legal_in_check(b, ci, pseudo, n, moves);
+    int n = gen_pseudo_tactical(b, ci, pseudo);
+    return legal_filter(b, ci, pseudo, n, moves);
 }
 
 u32 parse_uci_move(Board *b, const char *s)
@@ -766,6 +760,65 @@ int gives_check(Board *b, u32 m)
         fprintf(stderr, "gives_check: 68k %d, C %d, %s %s\n", a, c, mv, fen);
         abort();
     }
+    return a;
+}
+#endif
+
+/*
+ * check_info(), legal_not_in_check() and legal_filter() from m68k/checkinfo.s, legalnic.s and
+ * legalfilt.s (17 Dec 2026; 68000 instructions in both sets), each with ASM68K_CHECK run beside
+ * its C on every call: the CheckInfo field for field ('checker' when there is a checker), the
+ * answer, the list of legal moves.
+ */
+#if defined(ASM68K_CHECK) && (defined(ASM68K_CHECKINFO) || defined(ASM68K_LEGALNIC) || defined(ASM68K_LEGALFILT))
+#include <stdio.h>
+#include <stdlib.h>
+static void asm68k_differs(const char *what, const Board *b, u32 m, int a, int c)
+{
+    char fen[100], mv[6];
+    get_fen(b, fen);
+    move_to_uci(m, mv);
+    fprintf(stderr, "%s: 68k %d, C %d, %s %s\n", what, a, c, m ? mv : "-", fen);
+    abort();
+}
+#endif
+#if defined(ASM68K_CHECK) && defined(ASM68K_CHECKINFO)
+void check_info(const Board *b, CheckInfo *ci)
+{
+    CheckInfo c;
+    int i;
+    check_info_c(b, &c);
+    check_info_68k(b, ci);
+    if (ci->checkers != c.checkers || ci->npins != c.npins)
+        asm68k_differs("check_info (checkers, pins)", b, 0, ci->checkers * 16 + ci->npins,
+                       c.checkers * 16 + c.npins);
+    if (c.checkers && ci->checker != c.checker)
+        asm68k_differs("check_info (checker)", b, 0, ci->checker, c.checker);
+    for (i = 0; i < c.npins; i++)
+        if (ci->pin_sq[i] != c.pin_sq[i] || ci->pin_dir[i] != c.pin_dir[i])
+            asm68k_differs("check_info (pin)", b, 0, ci->pin_sq[i] * 256 + ci->pin_dir[i],
+                           c.pin_sq[i] * 256 + c.pin_dir[i]);
+}
+#endif
+#if defined(ASM68K_CHECK) && defined(ASM68K_LEGALFILT)
+int legal_filter(Board *b, const CheckInfo *ci, const u32 *pseudo, int n, u32 *moves)
+{
+    u32 c[MAX_MOVES];
+    int i, ka = legal_filter_68k(b, ci, pseudo, n, moves), kc = legal_filter_c(b, ci, pseudo, n, c);
+    if (ka != kc)
+        asm68k_differs("legal_filter (count)", b, 0, ka, kc);
+    for (i = 0; i < kc; i++)
+        if (moves[i] != c[i])
+            asm68k_differs("legal_filter (move)", b, c[i], (int)moves[i], (int)c[i]);
+    return ka;
+}
+#endif
+#if defined(ASM68K_CHECK) && defined(ASM68K_LEGALNIC)
+int legal_not_in_check(Board *b, u32 m)
+{
+    int a = legal_not_in_check_68k(b, m), c = legal_not_in_check_c(b, m);
+    if (a != c)
+        asm68k_differs("legal_not_in_check", b, m, a, c);
     return a;
 }
 #endif
