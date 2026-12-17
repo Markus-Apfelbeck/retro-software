@@ -119,11 +119,12 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | gives-check with a register entry (a second copy of its body that saves d4-d7 and the translation's spare a3 instead of eight registers and loads no arguments), which the quiescence calls instead of going through `qs_env` | 19,968 | +0.2 % |
 | the move picker's stable sort of the quiet moves (`sort_stable`, the C's bottom-up merge sort) in assembly, 68000 instructions in both sets: the two lists merged as (score, move) records on the stack, a record moved by two MOVE.L with postincrement; the search's C 2,896 -> 2,318 clocks a node, the routine 250 | 19,640 | +1.7 % |
 | the move picker's capture stage (the good-capture test and the scores, out of `next_move()` into `pick_captures_c`) in assembly, 68000 instructions in both sets: kinds from the cells' low bytes, the material test by `piece_value[]`, the exchange test by `see_ge()` only where it decides | 19,469 | +0.9 % |
-| the move picker's quiet stage (the under-promotions set aside, the tried moves left out, the history scores; out of `next_move()` into `pick_quiets_c`) in assembly, 68000 instructions in both sets, no calls: the moves tested in registers, the history index built by word operations from the piece's low byte | 19,374 | +0.5 % |
+| the move picker's quiet stage (the under-promotions set aside, the tried moves left out, the history scores; out of `next_move()` into `pick_quiets_c`) in assembly, 68000 instructions in both sets, no calls: the moves tested in registers, the history index built by word operations from the piece's low byte | 19,376 | +0.5 % |
 
 The figures in this table are the CI's (GCC 13.3 of the runner's Ubuntu image). A local GCC 13.3
-build of the same tree gave the same clocks to the clock until the capture stage, and one clock a
-node fewer from then on (19,468 there): the C around the routines compiles a little differently.
+build of the same tree gave the same clocks to the clock until the capture stage, and one or two
+clocks a node fewer from then on (19,468 and 19,374 there): the C around the routines compiles a
+little differently.
 The nodes are the same in both, and the CI's figure is the one quoted.
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
