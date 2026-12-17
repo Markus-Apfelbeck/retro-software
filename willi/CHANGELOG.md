@@ -90,3 +90,6 @@ Same nodes, 17 Dec 2026: gives-check has a register entry on the 68000, which th
 
 Same nodes, 17 Dec 2026: the move picker's stable sort in assembly, 68000 instructions for both
 sets (`ASM68K_SORT`).
+
+Same nodes, 17 Dec 2026: the move picker's capture stage is one function (`pick_captures_c`) and in
+assembly, 68000 instructions for both sets (`ASM68K_PICKCAP`).
