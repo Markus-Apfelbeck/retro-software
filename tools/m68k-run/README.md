@@ -8,7 +8,8 @@ checks that Willi's assembly routines search the same tree as its C on every 68k
 
 ```
 cargo build --release --offline --manifest-path tools/m68k-run/Cargo.toml
-tools/m68k-run/target/release/m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] PROGRAM [ARG...]
+tools/m68k-run/target/release/m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats]
+                                       [--profile FILE] PROGRAM [ARG...]
 ```
 
 The program is a static, big-endian ELF executable for the 68k, linked to run from address
@@ -29,8 +30,11 @@ calls (TRAP #0, the number in d0, the arguments in d1-d3):
 
 An exception the program does not handle (an address error on the 68000, an unimplemented
 instruction on the 68040, a bus error outside the RAM) ends the run with its vector number and
-exit status 128 + vector; `--limit` ends it after N instructions (status 124). `--stats` prints
-the instructions retired and the clocks.
+exit status 128 + vector, with the last instructions' addresses and the registers; `--limit` ends
+it after N instructions (status 124). `--stats` prints the instructions retired and the clocks.
+`--profile FILE` writes, for every instruction address the run executed, how often it ran and the
+clocks spent there: an exact profile on the models that count their clocks
+(`willi/tools/m68kprof.py` sums it by function).
 
 **The clocks.** The 68000 and 68010 count their bus cycles as the processors do (MC68000UM
 section 8). The 68040 counts by its cost model (Motorola's instruction timings), here without

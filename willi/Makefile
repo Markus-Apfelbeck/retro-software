@@ -21,7 +21,7 @@ ASMSET ?= 68020-040
 B = build
 CORE = board movegen perft see eval eval_tuned kpk_data tt search
 PROG = uci main
-ROUTINES = gencap enprise seeatt seege makemove genfull evaluate attacked givescheck
+ROUTINES = gencap enprise seeatt seege makemove genfull evaluate attacked givescheck pawnfill
 ALLASM = $(ROUTINES:%=$(B)/m68k/%.o)
 ASMOBJS ?= $(if $(findstring -DASM68K ,$(ASM68K) ),$(ALLASM),)
 OBJS = $(CORE:%=$(B)/%.o) $(PROG:%=$(B)/%.o) $(ASMOBJS)

@@ -7,7 +7,10 @@
  * the routines alone. The output lines have the host program's form, so that the same numbers
  * of tests/signatures.json judge them:
  *
- *   identity bench D        the bench positions to depth D: "bench total dD nodes N signature S"
+ *   identity bench D        the bench positions to depth D: "bench total dD nodes N signature S",
+ *                           then "bench search clocks HHHHHHHHLLLLLLLL", the clocks of the
+ *                           searches alone (hexadecimal, 64 bits): the tables' clears between
+ *                           the positions, which a game does not repeat, are left out
  *   identity verify D       the tree self-test (perft.c) to depth D on four perft positions:
  *                           "verify dD N sum 00000000" per position, or "verify dD FAILED: ..."
  *
@@ -49,8 +52,19 @@ static const char *const verify_fens[] = {
     0
 };
 
+void m68k_counters(unsigned long c[4]);     /* libc.c: the runner's instruction and clock counts */
+
+/* (hi:lo) += the clocks between two counter readings */
+static void add_clocks(unsigned long *hi, unsigned long *lo, const unsigned long *a, const unsigned long *b)
+{
+    unsigned long dlo = b[3] - a[3], dhi = b[2] - a[2] - (b[3] < a[3] ? 1 : 0);
+    *lo += dlo;
+    *hi += dhi + (*lo < dlo ? 1 : 0);
+}
+
 static int bench(int depth)
 {
+    unsigned long c0[4], c1[4], shi = 0, slo = 0;
     static Board b;
     SearchLimits lim;
     SearchResult res;
@@ -65,7 +79,10 @@ static int bench(int depth)
     for (i = 0; bench_fens[i]; i++) {
         set_fen(&b, bench_fens[i]);
         search_clear();
+        m68k_counters(c0);
         think(&b, &lim, &res);
+        m68k_counters(c1);
+        add_clocks(&shi, &slo, c0, c1);
         total += res.nodes;
         sig = sig * 31u + (u32)res.nodes;
         sig = sig * 31u + res.best;
@@ -73,6 +90,7 @@ static int bench(int depth)
     }
     u64_to_str(total, num);
     printf("bench total d%d nodes %s signature %08x\n", depth, num, sig);
+    printf("bench search clocks %08lx%08lx\n", shi, slo);
     return 0;
 }
 

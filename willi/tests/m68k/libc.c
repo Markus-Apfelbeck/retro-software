@@ -59,9 +59,19 @@ FILE *stdout = &out_file, *stderr = &err_file, *stdin = &in_file;
 
 /* ---- strings and memory ---- */
 
+/* Long words where the destination allows (the tables a search clears are megabytes long). */
 void *memset(void *d, int c, size_t n)
 {
     unsigned char *p = d;
+    unsigned long w = (unsigned char)c;
+    w |= w << 8;
+    w |= w << 16;
+    while (n && ((unsigned long)p & 3)) {
+        *p++ = (unsigned char)c;
+        n--;
+    }
+    for (; n >= 4; n -= 4, p += 4)
+        *(unsigned long *)p = w;
     while (n--)
         *p++ = (unsigned char)c;
     return d;
@@ -198,6 +208,12 @@ void *calloc(size_t n, size_t size)
 void free(void *p) { (void)p; }
 
 /* ---- time: the runner's count of retired instructions, read as microseconds ---- */
+
+/* The runner's counters: c[0..1] instructions retired, c[2..3] clocks (64 bits, high word first). */
+void m68k_counters(unsigned long c[4])
+{
+    sys(SYS_CLOCK, (long)c, 0, 0);
+}
 
 int gettimeofday(struct timeval *tv, void *tz)
 {

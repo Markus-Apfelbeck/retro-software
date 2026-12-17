@@ -23,7 +23,7 @@ c/                  the engine in C89: the reference that defines the search
   asm68k.h          which routines come from assembly, one switch each
 uci/                the command-line program (main.c) and its UCI dialogue (uci.c)
 m68k/
-  68020-040/        nine hand-scheduled routines for the 68020, 68030, 68040 and 68060
+  68020-040/        the hand-scheduled routines for the 68020, 68030, 68040 and 68060
   68000/            the same routines for the 68000 and 68010
   layout.h          the structure offsets the routines assume (checked at start-up)
   gen/              gen_asm68k.py, which writes both sets; to68000.py, the 68000 back end;
@@ -31,7 +31,8 @@ m68k/
 tests/              signatures.json (the versions' signatures), check.py, the perft suite, the A/B positions
   m68k/             the engine freestanding on the 680x0 models of tools/m68k-run: run.py, identity.c,
                     a small C library (libc.c), the start-up code and the linker script
-tools/              the KPK and late-move-reduction table generators, the profile mapper, lint_public.py
+tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
+                    for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it)
 build.sh, Makefile  the host build and every check
 ```
@@ -52,6 +53,8 @@ tables come from the same numbers as the C and the structure offsets are written
 the 68000 set is the 68020-040 set translated by `to68000.py`, with 68000 forms written where the
 translation cannot express an operand. The generated files are committed (the machines build
 them without Python) and `build.sh` checks that they are the generator's output.
+Routines written for the 68000 baseline (the first: `pawnfill.s`) use 68000 instructions only: both
+sets carry the same instructions, in each assembler's spelling.
 
 **One tree, several compilers.** The C builds unchanged with NeXT cc 2.7.2.1 (OPENSTEP 4.2), with
 the 1989 Diab D-CC of D-NIX 5.3 (`-DDNIX`) and with any modern C compiler. `c/config.h` lists what

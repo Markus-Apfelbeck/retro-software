@@ -59,22 +59,49 @@ DS90's time per node.
 ## On the emulated processors of `tools/m68k-run`
 
 The same bench (depth 4, ten positions, 1 MB table, 49,091 nodes), compiled freestanding by GCC 13.3
-(Ubuntu's m68k cross compiler, as in CI) with `-O2` and run by `tests/m68k/run.py`. The 68000 and 68010 count their bus cycles exactly, the
-68040 counts by its cost model without its caches; the 68030 has no cost model.
+with `-O2` and run by `tests/m68k/run.py`; the clocks of the searches alone, without the clears of
+the tables between the positions (a game does not repeat them). The 68000 and 68010 count their
+bus cycles exactly, the 68040 counts by its cost model without its caches; the 68030 has no cost
+model. GCC's builds for the CI's runner (Ubuntu) and for Debian differ by a few clocks a node; the
+nodes do not differ.
 
-| Processor | Configuration | C | With the nine routines | Nodes a second |
+| Processor | Configuration | C | Nine routines | Ten routines (with pawn_fill) |
 |---|---|---|---|---|
-| 68000 | DS90 (`-DDNIX`), 68000 routines | 43,784 clocks a node | 33,344 | +31 % |
-| 68010 | the same program | 43,691 | 33,254 | +31 % |
-| 68040 | default, 68020-040 routines | 6,127 | 4,838 | +27 % |
-
-Debian's build of GCC 13.3 gives a few clocks less a node, GCC 14.2 about 2 % more (44,583 on
-the 68000 in C): the figures follow the compiler, the nodes do not.
+| 68000 | DS90 (`-DDNIX`), 68000 routines | 35,467 clocks a node | 25,027 (+42 % nodes a second) | 24,545 (+44 %) |
+| 68010 | the same program | 35,375 | 24,938 | 24,468 |
+| 68040 | default, 68020-040 routines | 4,764 | 3,475 | 3,416 |
 
 The C here is GCC's, with the project's own multiply and divide helpers for the 68000 (a
 32-bit product from three 16-bit `mulu`, a quotient by shift and subtract), so it is not the
-DS90's D-CC build; the gain of the routines on the 68000 model (+31 %) is close to the one
-measured on the DS90 (+33 % with eight routines, +43 % with nine and two C changes).
+DS90's D-CC build; the gain of the nine routines on the 68000 model (+42 %) is close to the one
+measured on the DS90 (+43 % with nine routines and two C changes). The first figures of 17 Dec
+(43,784 and 33,344 clocks a node on the 68000) counted the table clears as well.
+
+## The 68000 baseline: where a node's clocks go
+
+An exact profile of the 68000 build with ten routines (`m68k-run --profile`, summed by
+`tools/m68kprof.py`; bench d4; clocks a node of the whole run, which includes the table clears,
+`memset`, 2,362 a node, not part of the search):
+
+| Function | Clocks a node | | Function | Clocks a node |
+|---|---|---|---|---|
+| capture generator (asm) | 3,401 | | en-prise test (asm) | 1,163 |
+| search (C) | 2,895 | | gives-check (asm) | 793 |
+| evaluation (asm) | 2,403 | | full generator (asm) | 598 |
+| attacker scan (asm) | 2,359 | | pawn structure (asm) | 598 |
+| make (asm) | 2,269 | | check information (C) | 536 |
+| quiescence (C) | 2,166 | | legality in check (C) | 390 |
+| unmake (asm) | 1,310 | | special moves' make (C) | 375 |
+| threshold scan (asm) | 1,197 | | attack test (asm) | 341 |
+
+About two thirds of the search's clocks are in the routines; the C still on the hot path (the
+search and the quiescence, check information and legality, the special moves' make and unmake,
+the threat list, the move picker, the transposition table) is about 8,600 clocks a node.
+
+| Step (17 Dec 2026) | 68000 search clocks a node | Nodes a second |
+|---|---|---|
+| the nine routines of Willi I | 25,027 | |
+| the pawn structure (`pawn_fill`, 17,390 clocks a call in C) in assembly: 9,622 a call | 24,545 | +2.0 % |
 
 ## Identity
 

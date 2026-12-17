@@ -18,6 +18,12 @@
 #define ASM_B_PLY 1672
 #define ASM_B_HIST 1676
 #define ASM_UNDO_SIZE 60
+#define ASM_W_DOUBLED_MG 28
+#define ASM_W_DOUBLED_EG 32
+#define ASM_W_ISOLATED_MG 36
+#define ASM_W_ISOLATED_EG 40
+#define ASM_W_PASSED_MG 44
+#define ASM_W_PASSED_EG 76
 #define ASM_W_BISHOP_PAIR_MG 108
 #define ASM_W_BISHOP_PAIR_EG 112
 #define ASM_W_ROOK_OPEN_MG 116
@@ -33,4 +39,6 @@
 #define ASM_PE_EG 12
 #define ASM_PE_FILES 16
 #define ASM_PE_USED 18
+#define ASM_PE_NPASS 19
+#define ASM_PE_PASSER 21
 #define ASM_PE_SIZE 38
