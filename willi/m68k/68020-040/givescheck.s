@@ -15,7 +15,7 @@ _gives_check_68k:
 	movel a0@(896),d5
 	movel d5,d3
 	eorw #1,d3
-	movel a0@(916,d3:l:4),d3
+	movel a0@(904,d3:l:4),d3
 	lea a0@(192),a0
 	lea _dir_between+119,a1
 	moveq #127,d1

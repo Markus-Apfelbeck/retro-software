@@ -13,8 +13,16 @@ _make_move_68k:
 	moveml #<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>,-(a7)
 	movl 48(a7),a0
 	movl 52(a7),d3
+	movl 1672(a0),d0
+	mulu #60,d0
+	lea 1676(a0),a2
+	addl d0,a2
+	movl d3,(a2)
+	clrl 4(a2)
+	moveml 1560(a0),#<a1,a3,a4,a5,a6,d0,d1,d2,d4,d5,d6,d7>
+	moveml #<a1,a3,a4,a5,a6,d0,d1,d2,d4,d5,d6,d7>,12(a2)
 	lea 192(a0),a1
-	lea 1060(a0),a6
+	lea 1048(a0),a6
 	lea 1600(a0),a0
 	lea _piece_sq,a3
 	moveq #127,d1
@@ -25,25 +33,7 @@ _make_move_68k:
 	lsrl #5,d2
 	andl #0x1fc,d2
 	movl -704(a0),d4
-	movl 72(a0),d0
-	mulu #60,d0
-	lea 76(a0),a2
-	addl d0,a2
-	movl d3,(a2)
-	clrl 4(a2)
-	movl -700(a0),12(a2)
-	movl -696(a0),16(a2)
-	movl -692(a0),20(a2)
-	movl -28(a0),24(a2)
-	movl -24(a0),28(a2)
-	movl -20(a0),32(a2)
-	movl -16(a0),36(a2)
-	movl -12(a0),40(a2)
-	movl 56(a0),44(a2)
-	movl 60(a0),48(a2)
-	movl 64(a0),52(a2)
-	movl 68(a0),56(a2)
-	movl -696(a0),d0
+	movl -36(a0),d0
 	cmpl #127,d0
 	jeq Lmm_noep
 	moveq #7,d6
@@ -57,9 +47,9 @@ _make_move_68k:
 	movl 0(a4,d0),d6
 	eorl d6,-24(a0)
 	moveq #127,d6
-	movl d6,-696(a0)
+	movl d6,-36(a0)
 Lmm_noep:
-	addql #1,-692(a0)
+	addql #1,-32(a0)
 	btst #17,d3
 	jeq Lmm_nocap
 	movl 0(a1,d2),d5
@@ -87,15 +77,15 @@ Lmm_noep:
 	lea _phase_weight_of,a5
 	movl 0(a5,d0),d6
 	subl d6,-12(a0)
-	subql #1,-8(a0,d0)
+	subql #1,8(a0,d0)
 	moveq #7,d6
 	andl d5,d6
 	cmpw #1,d6
 	jne Lmm_cr
 	movl (a4),d6
-	eorl d6,56(a0)
+	eorl d6,-8(a0)
 	movl 4(a4),d6
-	eorl d6,60(a0)
+	eorl d6,-4(a0)
 	jra Lmm_cl
 Lmm_cr:
 	cmpw #4,d6
@@ -107,7 +97,7 @@ Lmm_cr:
 	moveq #8,d0
 	andl d5,d0
 	lsrw #1,d0
-	subl d6,64(a0,d0)
+	subl d6,0(a0,d0)
 Lmm_cl:
 	moveq #8,d0
 	andl d5,d0
@@ -132,7 +122,7 @@ Lmm_cl:
 	addw d6,d6
 	movl d7,0(a6,d6)
 	clrl 0(a1,d2)
-	clrl -692(a0)
+	clrl -32(a0)
 Lmm_nocap:
 	movl 0(a1,d1),d5
 	movl d5,d0
@@ -174,12 +164,12 @@ Lmm_nocap:
 	movl (a4),d6
 	movl (a5),d0
 	eorl d0,d6
-	eorl d6,56(a0)
+	eorl d6,-8(a0)
 	movl 4(a4),d6
 	movl 4(a5),d0
 	eorl d0,d6
-	eorl d6,60(a0)
-	clrl -692(a0)
+	eorl d6,-4(a0)
+	clrl -32(a0)
 	movl d3,d0
 	andl #114688,d0
 	jeq Lmm_nopromo
@@ -200,13 +190,13 @@ Lmm_nocap:
 	eorl d0,d6
 	eorl d6,-28(a0)
 	movl (a5),d6
-	eorl d6,56(a0)
+	eorl d6,-8(a0)
 	movl 4(a5),d6
 	movl 4(a4),d0
 	eorl d0,d6
 	eorl d6,-24(a0)
 	movl 4(a5),d6
-	eorl d6,60(a0)
+	eorl d6,-4(a0)
 	movl 8(a4),d6
 	subl 8(a5),d6
 	addl d6,-20(a0)
@@ -218,13 +208,13 @@ Lmm_nocap:
 	addw d0,d0
 	addw d0,d0
 	movl 0(a4,d0),d6
-	addql #1,-8(a0,d0)
+	addql #1,8(a0,d0)
 	movl d5,d0
 	addw d0,d0
 	addw d0,d0
 	subl 0(a4,d0),d6
 	addl d6,-12(a0)
-	subql #1,-8(a0,d0)
+	subql #1,8(a0,d0)
 	moveq #7,d0
 	andl d7,d0
 	cmpw #4,d0
@@ -236,7 +226,7 @@ Lmm_nocap:
 	moveq #8,d0
 	andl d5,d0
 	lsrw #1,d0
-	addl d6,64(a0,d0)
+	addl d6,0(a0,d0)
 Lmm_pq:
 	movl d7,d5
 	jra Lmm_list
@@ -246,7 +236,7 @@ Lmm_nopromo:
 	movl d1,d0
 	addl d2,d0
 	lsrl #3,d0
-	movl d0,-696(a0)
+	movl d0,-36(a0)
 	moveq #7,d6
 	andl d6,d0
 	addw d0,d0
@@ -273,14 +263,14 @@ Lmm_mr:
 	moveq #8,d0
 	andl d5,d0
 	lsrw #1,d0
-	addl d6,64(a0,d0)
+	addl d6,0(a0,d0)
 	jra Lmm_list
 Lmm_mk:
 	cmpw #6,d7
 	jne Lmm_list
 	movl d2,d0
 	lsrl #2,d0
-	lea -684(a0),a4
+	lea -696(a0),a4
 	movl d4,d6
 	addw d6,d6
 	addw d6,d6
@@ -304,7 +294,7 @@ Lmm_list:
 	lsrl #2,d6
 	lea -136(a6),a4
 	movl d6,0(a4,d0)
-	movl -700(a0),d6
+	movl -40(a0),d6
 	jeq Lmm_side
 	lea _castle_mask,a4
 	movl d6,d0
@@ -327,13 +317,13 @@ Lmm_list:
 	eorl d5,-24(a0)
 	movl 0(a4,d7),d5
 	eorl d5,-24(a0)
-	movl d0,-700(a0)
+	movl d0,-40(a0)
 Lmm_side:
 	moveq #1,d0
 	eorl d0,-704(a0)
 	tstl d4
 	jeq Lmm_white
-	addql #1,-688(a0)
+	addql #1,-700(a0)
 Lmm_white:
 	addql #1,72(a0)
 	moveml (a7)+,#<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>
@@ -356,12 +346,12 @@ _unmake_move_68k:
 	movl (a1),d0
 	andl #786432,d0
 	jne _unmake_move_c
-	moveml #<a2,a4,a5,a6,d2,d3,d4,d5,d6,d7>,-(a7)
+	moveml #<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>,-(a7)
 	movl a1,a2
 	subql #1,1672(a0)
 	lea 192(a0),a1
-	lea 1060(a0),a6
-	lea 1052(a0),a5
+	lea 1048(a0),a6
+	lea 1040(a0),a5
 	lea 1600(a0),a0
 	movl (a2),d3
 	moveq #127,d1
@@ -375,7 +365,7 @@ _unmake_move_68k:
 	eorl d0,-704(a0)
 	movl -704(a0),d4
 	jeq Lum_white
-	subql #1,-688(a0)
+	subql #1,-700(a0)
 Lum_white:
 	movl d3,d0
 	andl #114688,d0
@@ -383,14 +373,14 @@ Lum_white:
 	movl 0(a1,d2),d0
 	addw d0,d0
 	addw d0,d0
-	subql #1,-8(a0,d0)
+	subql #1,8(a0,d0)
 	movl d4,d5
 	aslw #3,d5
 	addql #1,d5
 	movl d5,d0
 	addw d0,d0
 	addw d0,d0
-	addql #1,-8(a0,d0)
+	addql #1,8(a0,d0)
 	movl d5,0(a1,d2)
 Lum_move:
 	movl 0(a1,d2),d5
@@ -411,7 +401,7 @@ Lum_move:
 	andl d5,d0
 	cmpw #6,d0
 	jne Lum_cap
-	lea -684(a0),a4
+	lea -696(a0),a4
 	movl d4,d0
 	addw d0,d0
 	addw d0,d0
@@ -428,7 +418,7 @@ Lum_cap:
 	movl d5,d4
 	addw d4,d4
 	addw d4,d4
-	addql #1,-8(a0,d4)
+	addql #1,8(a0,d4)
 	aslw #4,d0
 	cmpl d7,d6
 	jeq Lum_same
@@ -455,17 +445,7 @@ Lum_same:
 	movl 8(a2),0(a6,d2)
 	movl d5,0(a1,d2)
 Lum_state:
-	movl 32(a2),-20(a0)
-	movl 36(a2),-16(a0)
-	movl 40(a2),-12(a0)
-	movl 44(a2),56(a0)
-	movl 48(a2),60(a0)
-	movl 52(a2),64(a0)
-	movl 56(a2),68(a0)
-	movl 12(a2),-700(a0)
-	movl 16(a2),-696(a0)
-	movl 20(a2),-692(a0)
-	movl 24(a2),-28(a0)
-	movl 28(a2),-24(a0)
-	moveml (a7)+,#<a2,a4,a5,a6,d2,d3,d4,d5,d6,d7>
+	moveml 12(a2),#<a1,a3,a4,a5,a6,d0,d1,d2,d4,d5,d6,d7>
+	moveml #<a1,a3,a4,a5,a6,d0,d1,d2,d4,d5,d6,d7>,-40(a0)
+	moveml (a7)+,#<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>
 	rts

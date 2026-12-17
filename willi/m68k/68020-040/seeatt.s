@@ -11,7 +11,7 @@ _see_attacker_68k:
 	movel sp@(40),d1
 	movel sp@(44),d3
 	movel sp@(48),a1
-	lea a0@(1592),a3
+	lea a0@(1608),a3
 	lea a0@(192),a0
 	lea a0@(0,d1:l:4),a2
 	asll #3,d3

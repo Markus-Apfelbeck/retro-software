@@ -12,7 +12,7 @@ _see_attacker_68k:
 	movl 40(a7),d1
 	movl 44(a7),d3
 	movl 48(a7),a1
-	lea 1592(a0),a3
+	lea 1608(a0),a3
 	lea 192(a0),a0
 	movl d1,a2
 	addl a2,a2

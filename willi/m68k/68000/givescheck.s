@@ -16,7 +16,7 @@ _gives_check_68k:
 	movl 896(a0),d5
 	movl d5,d3
 	eorw #1,d3
-	lea 916(a0),a2
+	lea 904(a0),a2
 	asll #2,d3
 	movl 0(a2,d3),d3
 	lea 192(a0),a0
