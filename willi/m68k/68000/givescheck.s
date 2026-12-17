@@ -178,3 +178,183 @@ Lgk_yes:
 	moveq #1,d0
 	moveml (a7)+,#<a2,a3,d2,d3,d4,d5,d6,d7>
 	rts
+	.globl _gives_check_68k_r
+| the register entry
+_gives_check_68k_r:
+	movl d0,d1
+	andl #786432,d1
+	jne Lgr_c
+	moveml #<a3,d4,d5,d6,d7>,-(a7)
+	movl a4,a0
+	movl 896(a0),d5
+	movl d5,d3
+	eorw #1,d3
+	lea 904(a0),a2
+	asll #2,d3
+	movl 0(a2,d3),d3
+	lea 192(a0),a0
+	lea _dir_between+119,a1
+	moveq #127,d1
+	andl d0,d1
+	movl d0,d2
+	lsrl #7,d2
+	moveq #127,d7
+	andl d7,d2
+	movl d0,d4
+	moveq #14,d7
+	lsrl d7,d4
+	moveq #7,d7
+	andl d7,d4
+	jne Lgr_kind
+	movl d1,d4
+	asll #2,d4
+	movl 0(a0,d4),d4
+	andl d7,d4
+Lgr_kind:
+	movl d3,d0
+	subl d2,d0
+	cmpw #1,d4
+	jne Lgr_kn
+	tstl d5
+	jne Lgr_pb
+	cmpw #15,d0
+	jeq Lgr_yes
+	cmpw #17,d0
+	jeq Lgr_yes
+	jra Lgr_disc
+Lgr_pb:
+	cmpw #-15,d0
+	jeq Lgr_yes
+	cmpw #-17,d0
+	jeq Lgr_yes
+	jra Lgr_disc
+Lgr_kn:
+	cmpw #2,d4
+	jne Lgr_sl
+	cmpw #33,d0
+	jeq Lgr_yes
+	cmpw #31,d0
+	jeq Lgr_yes
+	cmpw #18,d0
+	jeq Lgr_yes
+	cmpw #14,d0
+	jeq Lgr_yes
+	cmpw #-14,d0
+	jeq Lgr_yes
+	cmpw #-18,d0
+	jeq Lgr_yes
+	cmpw #-31,d0
+	jeq Lgr_yes
+	cmpw #-33,d0
+	jeq Lgr_yes
+	jra Lgr_disc
+Lgr_sl:
+	cmpw #6,d4
+	jeq Lgr_disc
+	movb 0(a1,d0),d6
+	extw d6
+	extl d6
+	jeq Lgr_disc
+	cmpw #5,d4
+	jeq Lgr_walk
+	cmpw #15,d6
+	jeq Lgr_sdiag
+	cmpw #17,d6
+	jeq Lgr_sdiag
+	cmpw #-15,d6
+	jeq Lgr_sdiag
+	cmpw #-17,d6
+	jeq Lgr_sdiag
+	cmpw #4,d4
+	jeq Lgr_walk
+	jra Lgr_disc
+Lgr_sdiag:
+	cmpw #3,d4
+	jne Lgr_disc
+Lgr_walk:
+	movl d2,d0
+Lgr_wl:
+	addl d6,d0
+	cmpl d3,d0
+	jeq Lgr_yes
+	movl d0,a3
+	addl a3,a3
+	addl a3,a3
+	addl a0,a3
+	tstl (a3)
+	jeq Lgr_wl
+	cmpl d1,d0
+	jeq Lgr_wl
+Lgr_disc:
+	movl d3,d0
+	subl d1,d0
+	movb 0(a1,d0),d6
+	extw d6
+	extl d6
+	jeq Lgr_no
+	movl d3,d0
+	subl d2,d0
+	movb 0(a1,d0),d7
+	extw d7
+	extl d7
+	cmpl d6,d7
+	jeq Lgr_no
+	movl d1,d0
+Lgr_dl:
+	addl d6,d0
+	cmpl d3,d0
+	jeq Lgr_back
+	movl d0,a3
+	addl a3,a3
+	addl a3,a3
+	addl a0,a3
+	tstl (a3)
+	jeq Lgr_dl
+	jra Lgr_no
+Lgr_back:
+	movl d1,a2
+	addl a2,a2
+	addl a2,a2
+	addl a0,a2
+	movl d6,d7
+	asll #2,d7
+Lgr_bl:
+	subl d7,a2
+	movl (a2),d0
+	jeq Lgr_bl
+	movl d0,d7
+	asrl #3,d7
+	cmpl d5,d7
+	jne Lgr_no
+	andl #7,d0
+	cmpw #5,d0
+	jeq Lgr_yes
+	cmpw #15,d6
+	jeq Lgr_bdiag
+	cmpw #17,d6
+	jeq Lgr_bdiag
+	cmpw #-15,d6
+	jeq Lgr_bdiag
+	cmpw #-17,d6
+	jeq Lgr_bdiag
+	cmpw #4,d0
+	jeq Lgr_yes
+	jra Lgr_no
+Lgr_bdiag:
+	cmpw #3,d0
+	jeq Lgr_yes
+Lgr_no:
+	moveq #0,d0
+	moveml (a7)+,#<a3,d4,d5,d6,d7>
+	rts
+Lgr_yes:
+	moveq #1,d0
+	moveml (a7)+,#<a3,d4,d5,d6,d7>
+	rts
+
+Lgr_c:
+	movl d0,-(a7)
+	movl a4,-(a7)
+	jsr _gives_check_c
+	addql #8,a7
+	rts

@@ -71,3 +71,25 @@ Same nodes, 17 Dec 2026: a register convention for calls from routine to routine
 (`docs/ABI.md`); the exchange's threshold scan calls its attacker scan by register.
 
 Same nodes, 17 Dec 2026: the quiescence calls the capture generator, make and unmake by register on the 68000.
+
+Same nodes, 17 Dec 2026: the evaluation for the 68000 and 68010 is written for those processors
+instead of translated from the 68020-040 routine; the quiescence calls it by register.
+
+Same nodes, 17 Dec 2026: check information, the quiet legality test and the legality filter of the
+generated lists in assembly, 68000 instructions for both sets (`ASM68K_CHECKINFO`,
+`ASM68K_LEGALNIC`, `ASM68K_LEGALFILT`); the 68000 quiescence calls the legality test by register.
+The filter is one C function for both generators (`legal_filter_c`), as it was the same code twice.
+
+Same nodes, 17 Dec 2026: the 68000 quiescence orders its captures with 68000 forms (pointers,
+byte cells, word operations).
+
+Same nodes, 17 Dec 2026: the full generator for the 68000 and 68010 is written for those processors
+instead of translated from the 68020-040 routine.
+
+Same nodes, 17 Dec 2026: gives-check has a register entry on the 68000, which the quiescence calls.
+
+Same nodes, 17 Dec 2026: the move picker's stable sort in assembly, 68000 instructions for both
+sets (`ASM68K_SORT`).
+
+Same nodes, 17 Dec 2026: the move picker's capture stage is one function (`pick_captures_c`) and in
+assembly, 68000 instructions for both sets (`ASM68K_PICKCAP`).

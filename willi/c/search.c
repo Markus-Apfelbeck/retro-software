@@ -213,7 +213,7 @@ static void pick_stable(u32 *moves, int *scores, int n, int i)
  * next_move in pick_stable, most of it in the quiet stages of nodes that try every move). The
  * order, and so the search, is the same; -DPICK_CHECK compares it with the picks on a copy.
  */
-static void sort_stable(u32 *moves, int *scores, int n)
+static void sort_stable_c(u32 *moves, int *scores, int n)
 {
     static u32 tm[MAX_MOVES];
     static int ts[MAX_MOVES];
@@ -259,6 +259,35 @@ static void sort_stable(u32 *moves, int *scores, int n)
 #endif
 }
 
+/*
+ * sort_stable(): the C above or, with ASM68K_SORT, m68k/sortstable.s (17 Dec 2026; 68000
+ * instructions in both sets). A stable sort's order is unique; with ASM68K_CHECK both sort a copy
+ * of the same lists, and the moves and scores must agree.
+ */
+#ifdef ASM68K_SORT
+void sort_stable_68k(u32 *moves, int *scores, int n);
+#ifdef ASM68K_CHECK
+static void sort_stable(u32 *moves, int *scores, int n)
+{
+    u32 cm[MAX_MOVES];
+    int cs[MAX_MOVES], i;
+    for (i = 0; i < n; i++)
+        cm[i] = moves[i], cs[i] = scores[i];
+    sort_stable_c(cm, cs, n);
+    sort_stable_68k(moves, scores, n);
+    for (i = 0; i < n; i++)
+        if (cm[i] != moves[i] || cs[i] != scores[i]) {
+            fprintf(stderr, "sort_stable: 68k and C differ at %d of %d\n", i, n);
+            abort();
+        }
+}
+#else
+#define sort_stable sort_stable_68k
+#endif
+#else
+#define sort_stable sort_stable_c
+#endif
+
 /* Quiet moves picked one by one before the rest is sorted at once: a cut-off usually comes
  * among the first. */
 #define QUIET_PICKS 3
@@ -292,6 +321,75 @@ static int capture_score(const Board *b, u32 c)
 {
     return mvv_lva(b, c) + (M_PROMO(c) ? 1000 : 0);
 }
+
+/*
+ * The capture stage's list (17 Dec 2026: out of next_move(), as one function that m68k/pickcap.s
+ * can stand for): of the n legal captures and queen promotions, in generation order, the table
+ * move is dropped (it was tried); the queen promotions without capture and the captures that do
+ * not lose material stay, packed to the front with their scores; the others are set aside after
+ * the *nbad there. Returns the count kept.
+ */
+static int pick_captures_c(Board *b, u32 *moves, int *scores, int n, u32 tt, u32 *aside, int *nbad)
+{
+    int i, k = 0;
+    for (i = 0; i < n; i++) {
+        u32 c = moves[i];
+        int promo = M_PROMO(c);
+        if (c == tt)
+            continue;
+        if (M_FLAGS(c) & F_CAPTURE) {
+            int victim = (M_FLAGS(c) & F_EP) ? PAWN : KIND(SQUARES(b)[M_TO(c)]);
+            if ((!promo && piece_value[victim] >= piece_value[KIND(SQUARES(b)[M_FROM(c)])]) || see_ge(b, c, 0)) {
+                moves[k] = c;
+                scores[k++] = S_GOODCAP + capture_score(b, c);
+            } else {
+                aside[(*nbad)++] = c;
+            }
+        } else {
+            moves[k] = c;
+            scores[k++] = S_QPROMO;
+        }
+    }
+    return k;
+}
+
+/* pick_captures(): the C above or, with ASM68K_PICKCAP, the routine; with ASM68K_CHECK both, the
+ * C on a copy, and the kept moves, their scores and the losing captures must agree. */
+#ifdef ASM68K_PICKCAP
+int pick_captures_68k(Board *b, u32 *moves, int *scores, int n, u32 tt, u32 *aside, int *nbad);
+#ifdef ASM68K_CHECK
+static int pick_captures(Board *b, u32 *moves, int *scores, int n, u32 tt, u32 *aside, int *nbad)
+{
+    u32 cm[MAX_MOVES], ca[MAX_MOVES];
+    int cs[MAX_MOVES], cnb = *nbad, i, kc, ka;
+    for (i = 0; i < n; i++)
+        cm[i] = moves[i];
+    for (i = 0; i < *nbad; i++)
+        ca[i] = aside[i];
+    kc = pick_captures_c(b, cm, cs, n, tt, ca, &cnb);
+    ka = pick_captures_68k(b, moves, scores, n, tt, aside, nbad);
+    if (ka != kc || *nbad != cnb) {
+        fprintf(stderr, "pick_captures: 68k %d kept %d aside, C %d kept %d aside\n", ka, *nbad, kc, cnb);
+        abort();
+    }
+    for (i = 0; i < kc; i++)
+        if (moves[i] != cm[i] || scores[i] != cs[i]) {
+            fprintf(stderr, "pick_captures: 68k and C differ at %d\n", i);
+            abort();
+        }
+    for (i = 0; i < cnb; i++)
+        if (aside[i] != ca[i]) {
+            fprintf(stderr, "pick_captures: the losing captures differ at %d\n", i);
+            abort();
+        }
+    return ka;
+}
+#else
+#define pick_captures pick_captures_68k
+#endif
+#else
+#define pick_captures pick_captures_c
+#endif
 
 static void picker_init(Picker *pk, Board *b, u32 ttmove, int ply, int incheck)
 {
@@ -356,25 +454,7 @@ static u32 next_move(Picker *pk, Board *b)
             /* captures and queen promotions, legal, in generation order */
             check_info(b, &pk->ci);
             pk->n = gen_tactical_ci(b, &pk->ci, pk->moves);
-            for (i = 0, pk->i = 0; i < pk->n; i++) {
-                u32 c = pk->moves[i];
-                int promo = M_PROMO(c);
-                if (c == pk->tt)
-                    continue;
-                if (M_FLAGS(c) & F_CAPTURE) {
-                    int victim = (M_FLAGS(c) & F_EP) ? PAWN : KIND(SQUARES(b)[M_TO(c)]);
-                    if ((!promo && piece_value[victim] >= piece_value[KIND(SQUARES(b)[M_FROM(c)])]) || see_ge(b, c, 0)) {
-                        pk->moves[pk->i] = c;
-                        pk->scores[pk->i++] = S_GOODCAP + capture_score(b, c);
-                    } else {
-                        pk->aside[pk->nbad++] = c;
-                    }
-                } else {
-                    pk->moves[pk->i] = c;
-                    pk->scores[pk->i++] = S_QPROMO;
-                }
-            }
-            pk->n = pk->i;
+            pk->n = pick_captures(b, pk->moves, pk->scores, pk->n, pk->tt, pk->aside, &pk->nbad);
             pk->i = 0;
             pk->stage = ST_CAP;
             break;

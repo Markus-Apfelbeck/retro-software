@@ -66,10 +66,7 @@ Lqs_mat:
 	moveq #126,d0
 	cmpl d0,d6
 	jlt Lqs_ply
-	movl a4,-(a7)
-	movl 20(a5),a0
-	jsr (a0)
-	addql #4,a7
+	jbsr _evaluate_68k_r
 	jra Lqs_out
 Lqs_ply:
 	tstl d7
@@ -90,10 +87,7 @@ Lqs_ck:
 	lea 12(a7),a7
 	jra Lqs_out
 Lqs_quiet:
-	movl a4,-(a7)
-	movl 20(a5),a0
-	jsr (a0)
-	addql #4,a7
+	jbsr _evaluate_68k_r
 	cmpl d5,d0
 	jge Lqs_out
 	cmpl d4,d0
@@ -105,70 +99,52 @@ Lqs_al:
 	lea (a7),a0
 	jbsr _gen_captures_68k_r
 	movl d0,d2
-	moveq #0,d3
+	movl d2,d3
+	subql #1,d3
+	jmi Lqs_sorted
+	lea 1024(a7),a1
+	lea (a7),a6
 Lqs_sort:
-	cmpl d2,d3
-	jge Lqs_sorted
-	movl d3,d0
-	addl d0,d0
-	movl d0,a1
-	addl a7,a1
-	lea 1024(a1),a1
-	addl d0,d0
-	lea 0(a7,d0),a6
-	movl (a6),d1
+	movl (a6)+,d1
 	movl d1,d0
 	andl #114688,d0
-	jeq Lqs_k_np
+	jne Lqs_k_pr
+	moveq #127,d0
+	andw d1,d0
+	addw d0,d0
+	addw d0,d0
+	movb 3(a3,d0),d0
+	andw #7,d0
+	btst #18,d1
+	jne Lqs_k_ep
+	andl #0x3f80,d1
+	lsrw #5,d1
+	movb 3(a3,d1),d1
+	andw #7,d1
+Lqs_k_v:
+	subql #1,d1
+	cmpw #4,d1
+	jhi Lqs_k_done
+	lslw #4,d1
+	subw d1,d0
+	addl #80,d0
+Lqs_k_done:
+	movw d0,(a1)+
+	dbra d3,Lqs_sort
+	jra Lqs_sorted
+Lqs_k_ep:
+	moveq #1,d1
+	jra Lqs_k_v
+Lqs_k_pr:
 	moveq #8,d0
 	btst #17,d1
 	jeq Lqs_k_done
-	movl d1,a0
-	movl d1,d1
-	lsrl #5,d1
-	andl #0x1fc,d1
-	movl 0(a3,d1),d1
+	andl #0x3f80,d1
+	lsrw #5,d1
+	movb 3(a3,d1),d1
 	andw #7,d1
 	subw d1,d0
-	movl a0,d1
 	jra Lqs_k_done
-Lqs_k_np:
-	movl d1,a0
-	btst #18,d1
-	jeq Lqs_kv_sq
-	moveq #1,d0
-	jra Lqs_kv_k
-Lqs_kv_sq:
-	movl d1,d0
-	lsrl #5,d0
-	andl #0x1fc,d0
-	movl 0(a3,d0),d0
-	andl #7,d0
-Lqs_kv_k:
-	subql #1,d0
-	moveq #4,d1
-	cmpl d1,d0
-	jhi Lqs_k_r0
-	subw d0,d1
-	addqw #1,d1
-	movl d1,d0
-	jra Lqs_k_r
-Lqs_k_r0:
-	moveq #0,d0
-Lqs_k_r:
-	lslw #4,d0
-	movl a0,d1
-	andl #127,d1
-	addw d1,d1
-	addw d1,d1
-	movl 0(a3,d1),d1
-	andl #7,d1
-	addw d1,d0
-	movl a0,d1
-Lqs_k_done:
-	movw d0,(a1)
-	addql #1,d3
-	jra Lqs_sort
 Lqs_sorted:
 	movl d2,1536(a7)
 	movl d2,1540(a7)
@@ -176,9 +152,8 @@ Lqs_loop:
 	subql #1,1540(a7)
 	jmi Lqs_best
 	lea 1024(a7),a1
-	movl 1536(a7),d0
-	addl d0,d0
-	lea 0(a1,d0),a6
+	movl 1536(a7),d3
+	subql #1,d3
 	movw #0x7fff,d0
 	movl a1,a0
 Lqs_scan:
@@ -188,8 +163,7 @@ Lqs_scan:
 	movw d1,d0
 	lea -2(a1),a0
 Lqs_sn:
-	cmpl a6,a1
-	jcs Lqs_scan
+	dbra d3,Lqs_scan
 	movw #0x7fff,(a0)
 	movl a0,d1
 	subl a7,d1
@@ -206,10 +180,10 @@ Lqs_sn:
 	jra Lqs_lv_k
 Lqs_lv_sq:
 	movl d1,d0
-	lsrl #5,d0
-	andl #0x1fc,d0
-	movl 0(a3,d0),d0
-	andl #7,d0
+	andl #0x3f80,d0
+	lsrw #5,d0
+	movb 3(a3,d0),d0
+	andw #7,d0
 Lqs_lv_k:
 	addw d0,d0
 	addw d0,d0
@@ -231,8 +205,8 @@ Lqs_nodelta:
 	andl #127,d1
 	addw d1,d1
 	addw d1,d1
-	movl 0(a3,d1),d1
-	andl #7,d1
+	movb 3(a3,d1),d1
+	andw #7,d1
 	addw d1,d1
 	addw d1,d1
 	lea _piece_value,a0
@@ -248,15 +222,12 @@ Lqs_nodelta:
 	tstl d0
 	jeq Lqs_loop
 Lqs_legal:
-	movl a6,-(a7)
-	movl a4,-(a7)
-	movl 44(a5),a0
-	jsr (a0)
+	movl a6,d0
+	jbsr _legal_not_in_check_68k_r
 	tstl d0
-	jeq Lqs_skip
-	movl 24(a5),a0
-	jsr (a0)
-	addql #8,a7
+	jeq Lqs_loop
+	movl a6,d0
+	jbsr _gives_check_68k_r
 	movl d0,-(a7)
 	movl a6,d0
 	jbsr _make_move_68k_r

@@ -9,7 +9,7 @@
 #     the tree self-test and the search's A/B test, node for node;
 #   - if GNU as for m68k is installed (binutils-m68k-linux-gnu), both routine sets assemble;
 #   - if the m68k cross compiler (gcc-m68k-linux-gnu) and cargo are installed, the engine runs on
-#     the 68000, 68010, 68030 and 68040 models of tools/m68k-run, in C, with each routine beside its
+#     the 68000, 68010, 68020, 68030 and 68040 models of tools/m68k-run, in C, with each routine beside its
 #     C on every call, and with the routines alone, node for node the host's (tests/m68k/run.py).
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
