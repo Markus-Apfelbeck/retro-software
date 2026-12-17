@@ -46,3 +46,6 @@ instructions for both sets, behind its own switch (`ASM68K_PAWNFILL`): the first
 
 Same nodes, 17 Dec 2026: promotions are made and unmade by the assembly routines (en passant and
 castling still by the C); the generator saves in each routine only the registers it uses.
+
+Same nodes, 17 Dec 2026: make and unmake for the 68000 and 68010 are written for those processors
+instead of translated from the 68020-040 routines.

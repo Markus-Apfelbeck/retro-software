@@ -104,12 +104,21 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the pawn structure (`pawn_fill`, 17,390 clocks a call in C) in assembly: 9,622 a call | 24,545 | +2.0 % |
 | promotions made and unmade in assembly (C makes 4,716 -> 724 a bench; only en passant and castling stay in C) | 24,515 | +0.1 % |
 | each routine saves only the registers it uses (unmake 8 instead of 11, pawn_fill 10) | 24,467 | +0.2 % |
+| make and unmake written for the 68000 (scaled square indexes, base registers within the 8-bit index range, the piece-square address by `ROR.W #5`, the key's changes combined in a register): make 2,571 -> about 2,200 clocks a call, unmake 1,436 -> 1,290 | 24,002 | +1.9 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
 the test for a promotion now runs on every pawn move. Most routines use all eleven
 callee-saved registers, so the smaller saves touch two of them. Both steps are kept: the first
 takes promotions off the C path that the assembly core is to replace, the second is free.
+
+Make and unmake for the 68000 were the 68020-040 routines translated: every square index was
+scaled by four at each use, every operand beyond the 68000's 8-bit index displacement went
+through a spare address register with three additions, and the piece-square record's address
+took a shift by eleven (30 clocks). Written for the 68000, the pair costs about 3,490 clocks
+instead of 4,007 (measured per call, bench d4). What is left is mostly the board state's copy
+into and out of the undo record, twelve long words each way at 28 clocks a word, which the next
+step takes on by laying those fields out together for one MOVEM.
 
 ## Identity
 
