@@ -20,8 +20,9 @@
  *
  *   1. Static threats. At each full-width node the side to move's pieces that are en
  *      prise (attacked by a less valuable piece, or attacked and undefended; see.c) are
- *      listed. With such a piece, reverse futility and futility are off at this node: the
- *      static evaluation counts material that is about to go.
+ *      listed. With such a piece, futility is off at this node, and reverse futility counts
+ *      the most valuable of them as lost (Willi I: off as well): the static evaluation
+ *      counts material that is about to go.
  *   2. The null-move threat. When the null move fails low, the opponent's best reply in
  *      the null search is the threat at this node (Donninger's threat detection).[^nullthreat]
  *      If that reply mates, the node is extended by one ply (a mate-threat extension).
@@ -911,12 +912,28 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     threats_known = incheck || !OPT.threat_policy;
 #define NEED_THREATS() do { if (!threats_known) { static_threats(B, &th); threats_known = 1; } } while (0)
 
-    /* Reverse futility (static null move): far above beta near the leaves, and no threat. */
-    if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= 3
-        && beta > -MATE_BOUND && beta < MATE_BOUND && eval - 100 * depth >= beta) {
+    /*
+     * Reverse futility (static null move):[^futil] far above beta near the leaves. Willi I
+     * took it within 3 plies of the horizon with a margin of 100 cp a ply, and not at all
+     * with a piece en prise (rule 1 of the threat policy). Willi II reaches 6 plies with 80 cp
+     * a ply, and under a static threat it no longer gives up: it takes the most valuable
+     * piece en prise off the evaluation first, as lost, and cuts only if what remains still
+     * clears the margin (returning that pessimistic value). That is rule 1's own reason --
+     * the static evaluation counts material that is about to go -- applied as an
+     * accounting instead of a veto: on the bench positions 62 % of the nodes that asked for
+     * the threat list had a piece en prise, and each of them lost every pruning rule.
+     */
+    if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= 6
+        && beta > -MATE_BOUND && beta < MATE_BOUND && eval - 80 * depth >= beta) {
+        int i, lost = 0;
         NEED_THREATS();
-        if (th.n == 0)
-            return eval;
+        for (i = 0; i < th.n; i++) {
+            int value = piece_value[KIND(SQUARES(B)[th.sq[i]])];
+            if (value > lost)
+                lost = value;
+        }
+        if (eval - lost - 80 * depth >= beta)
+            return eval - lost;
     }
 
     /*
