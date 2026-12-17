@@ -90,3 +90,13 @@ patch step, and the NeXT application's sources. On 17 December the project decid
 machines share one engine, developed in the open in this repository, and named it Willi. Willi I
 is the state the two shipped programs run; the DS90's patches became settings, and the copies stop
 here.
+
+## 7. The 68020 and its successors (17 December)
+
+The 68020-040 routine set was scheduled on the emulated 68040. Once the project's 68020 and 68030
+models could time it, the same evening, its speed work started on all four processors with the
+rule of the 68000 baseline: a step is kept when it is node for node the C and measured faster.
+The first came from the 68000 line itself: the capture generator written for the 68000 was faster
+on the 68020, 68030 and 68040 than the one written for them (MEASUREMENTS.md, "The 68020-040 set:
+speed steps").
+

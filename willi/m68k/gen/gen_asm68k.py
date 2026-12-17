@@ -237,7 +237,7 @@ def gencap():
     return "\n".join(L) + "\n"
 
 
-def gencap000():
+def gencap000(scaled=False):
     """int gen_captures_68k(const Board *b, u32 *moves) for the 68000 and 68010, written for them
     (17 Dec 2026) rather than translated: movegen.c's gen_captures(), the same moves in the same
     order. What the translation paid for, this form avoids:
@@ -279,10 +279,13 @@ def gencap000():
         a("\tjmi Lgc_done")
         a("Lgc_%s_piece:" % col)
         a("\tmovel a2@+,d1")
-        a("\tmovel d1,d0")
-        a("\taddw d0,d0")
-        a("\taddw d0,d0")
-        a("\tlea a0@(0,d0:l),a3")
+        if scaled:                                      # the 68020's scaled index
+            a("\tlea a0@(0,d1:l:4),a3")
+        else:
+            a("\tmovel d1,d0")
+            a("\taddw d0,d0")
+            a("\taddw d0,d0")
+            a("\tlea a0@(0,d0:l),a3")
         a("\tmoveb a3@(3),d0")
         a("\tcmpb #%d,d0" % (own + 1))
         a("\tjeq Lgc_%s_pawn" % col)
@@ -586,6 +589,12 @@ def c_entry(name, args):
     L += ["\tlea a4@(%d),a3" % LAYOUT["B_SQ"], "\tjbsr _%s_r" % name,
           "\tmoveml sp@+,#0x1c0c", "\trts"]
     return "\n".join(L) + "\n"
+
+
+def gencap020():
+    """gen_captures_68k for the 68020-040 set: the 68000 form (gencap000), its square index
+    scaled by the 68020's addressing mode."""
+    return gencap000(scaled=True)
 
 
 def gencap000_r():
@@ -3101,7 +3110,7 @@ def main_68020(m68k):
     """The 68020-040 set: M68K/68020-040/*.s, and M68K/layout.h."""
     out = os.path.join(m68k, "68020-040")
     os.makedirs(out, exist_ok=True)
-    for name, parts in (("gencap", (gencap,)), ("enprise", (enprise,)), ("seeatt", (seeatt,)),
+    for name, parts in (("gencap", (gencap020,)), ("enprise", (enprise,)), ("seeatt", (seeatt,)),
                         ("givescheck", (giveschk,)), ("seege", (seege68k,)),
                         ("attacked", (attacked68k,)), ("evaluate", (evaluate68k,)),
                         ("genfull", (genfull,)), ("makemove", (makemove, unmakemove)),
