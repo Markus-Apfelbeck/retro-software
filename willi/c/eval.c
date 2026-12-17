@@ -208,9 +208,17 @@ static WILLI_INLINE int nibble_sum(u32 x)
     return (int)(x & 15);
 }
 
+/* king_dist[x - y + 119]: the king's distance (max of file and rank distance) between 0x88
+ * squares x and y; for m68k/evaluate.s's kings-and-passers term (filled by eval_init). */
+unsigned char king_dist[239];
+
 void eval_init(void)
 {
-    int c, k, s;
+    int c, k, s, df, dr;
+    for (df = -7; df <= 7; df++)
+        for (dr = -7; dr <= 7; dr++)
+            king_dist[dr * 16 + df + 119] = (unsigned char)((df < 0 ? -df : df) > (dr < 0 ? -dr : dr)
+                                                            ? (df < 0 ? -df : df) : (dr < 0 ? -dr : dr));
     for (s = 0; s < 256; s++)
         for (k = 0, file_nibbles[s] = 0; k < 8; k++)
             if (s & (1 << k))
