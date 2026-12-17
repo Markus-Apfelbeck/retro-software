@@ -119,6 +119,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | gives-check with a register entry (a second copy of its body that saves d4-d7 and the translation's spare a3 instead of eight registers and loads no arguments), which the quiescence calls instead of going through `qs_env` | 19,968 | +0.2 % |
 | the move picker's stable sort of the quiet moves (`sort_stable`, the C's bottom-up merge sort) in assembly, 68000 instructions in both sets: the two lists merged as (score, move) records on the stack, a record moved by two MOVE.L with postincrement; the search's C 2,896 -> 2,318 clocks a node, the routine 250 | 19,640 | +1.7 % |
 | the move picker's capture stage (the good-capture test and the scores, out of `next_move()` into `pick_captures_c`) in assembly, 68000 instructions in both sets: kinds from the cells' low bytes, the material test by `piece_value[]`, the exchange test by `see_ge()` only where it decides | 19,468 | +0.9 % |
+| the move picker's quiet stage (the under-promotions set aside, the tried moves left out, the history scores; out of `next_move()` into `pick_quiets_c`) in assembly, 68000 instructions in both sets, no calls: the moves tested in registers, the history index built by word operations from the piece's low byte | 19,374 | +0.5 % |
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and

@@ -110,8 +110,8 @@ register convention for calls between routines (`docs/ABI.md`); the evaluation w
 68000; check information and the legality tests in assembly; the quiescence's capture ordering in 68000
 forms; the full generator written for the 68000; gives-check by register from the quiescence. The
 search's clocks a node on the 68000 went from 25,027 with the nine translated routines to 19,968,
-below the 20,000 set as the 68000 baseline's aim; the move picker's sort and its capture stage in
-assembly then took it to 19,468. Two lessons from the way: converting a C body into assembly gains less than its share of the
+below the 20,000 set as the 68000 baseline's aim; the move picker's sort, its capture stage and its
+quiet stage in assembly then took it to 19,374. Two lessons from the way: converting a C body into assembly gains less than its share of the
 profile suggests, because most of its time lies in the routines it calls; and a register convention
 pays only for routines that fit its scratch registers, which the evaluation, written for it, was the
 first to do.
