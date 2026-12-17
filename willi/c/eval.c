@@ -14,7 +14,9 @@
  *   - mop-up for a pawnless side far behind: drive its king to the edge and bring the other
  *     king near (as in LEO, after the mop-up idea of the chess programming
  *     literature);
- *   - a small bonus for the side to move (tempo).
+ *   - a small bonus for the side to move (tempo);
+ *   - Willi II (17 Dec 2026), each behind its check option while it is measured: mobility and
+ *     the attack on the king (mobility_scan() below).
  * Every weight is in the table W below, so that a Texel tuning run can rewrite it in
  * one place.[^texel] Integer arithmetic only: the result is bit-identical on the host and on
  * the 68040, which the search identity gate relies on.
@@ -115,7 +117,12 @@ EvalWeights W = {
     10, 5,                                           /* rook on half-open file mg, eg */
     10, 20,                                          /* king shield: pawn two ahead, none */
     10, 4,                                           /* mop-up: centre distance, king distance */
-    10                                               /* tempo */
+    10,                                              /* tempo */
+    /* Willi II (17 Dec 2026), each term behind its check option: */
+    { 4, 5, 2, 1 }, { 4, 5, 4, 2 },                  /* mobility mg, eg: knight .. queen */
+    { 4, 6, 7, 13 },                                 /* mobility base squares */
+    { 2, 2, 3, 5 },                                  /* king attack units per zone square */
+    16, 500                                          /* king attack scale, cap */
 };
 
 int eval_tuned = 0;
@@ -123,6 +130,8 @@ int eval_bishop_pair = 1;
 int eval_passer_kings = 0;
 int eval_pawn_endings = 0;
 int eval_kpk = 0;
+int eval_mobility = 0;
+int eval_king_attack = 0;
 
 extern const unsigned char kpk_attacker_to_move[12288], kpk_defender_to_move[12288];
 
@@ -399,6 +408,123 @@ static int centre_distance(int s)
 }
 
 /*
+ * ---- Willi II: mobility and the attack on the king (17 Dec 2026) ----
+ *
+ * Mobility. A piece's worth depends on the squares it can reach: CHESS 4.5 counted them and
+ * added a weight per square to its material,[^sa] and every strong program since has a
+ * mobility term. Here a knight, bishop, rook or queen counts the squares it attacks that hold
+ * no piece of its own side and are not attacked by an enemy pawn (a square a pawn guards is no
+ * square for a piece to go to). The count less a base, the number of such squares a piece of
+ * the kind has in an ordinary middle game, times a weight per kind for the middle and the end
+ * game: linear, as Slate and Atkin's was, so that a Texel fit can set the weights
+ * (eval_features()). With the base subtracted the term adds nothing on average, and the
+ * material values keep their meaning.
+ *
+ * The attack on the king. The same scan notes which squares of the enemy king's zone (the
+ * king's square and the eight around it) each piece attacks, own and enemy-guarded squares
+ * included: an attack table in the sense of CHESS 4.5,[^sa] read the way the literature on
+ * king safety describes it[^ln]: one attacker is no attack, several pieces bearing on the
+ * king's surroundings are, and the danger grows faster than the number of attacks. So the
+ * attacking side earns units, katt_weight[kind] per zone square a piece attacks; with at
+ * least two attackers the middle game gains units^2 x min(attackers, 4) / katt_scale, at most
+ * katt_cap. Not linear: the Texel form does not cover it (eval_features() returns -1).
+ *
+ * [^sa]: D. J. Slate and L. R. Atkin, "CHESS 4.5 -- The Northwestern University chess program",
+ *   in P. W. Frey (ed.), Chess Skill in Man and Machine (New York, 1977), 82-118: the
+ *   evaluation's mobility and the incrementally kept attack tables.
+ * [^ln]: D. Levy and M. Newborn, How Computers Play Chess (New York, 1991), on king safety in
+ *   the evaluation functions of the programs of the 1970s and 1980s.
+ */
+static const int mob_steps_n[8] = { 33, 31, 18, 14, -14, -18, -31, -33 };
+static const int mob_steps_q[8] = { 1, -1, 16, -16, 15, -15, 17, -17 };   /* rook's 0..3, bishop's 4..7 */
+
+/* near_king[t - k + 119]: 1 when square t is the king's square k or touches it (0x88 differences). */
+static unsigned char near_king[239];
+static int near_king_ready = 0;
+
+static void near_king_init(void)
+{
+    int df, dr;
+    for (df = -1; df <= 1; df++)
+        for (dr = -1; dr <= 1; dr++)
+            near_king[dr * 16 + df + 119] = 1;
+    near_king_ready = 1;
+}
+
+/*
+ * The scan: mob[c][kind - KNIGHT] = the safe squares of side c's pieces of each kind, summed
+ * (count less base, per piece); katt_units[c], katt_n[c] = the attack units and the attackers
+ * of side c on the enemy king's zone. Every ray stops on its first piece (OFF included: the
+ * board's margin, board.h), which it counts when it is an enemy one.
+ */
+static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int katt_n[2])
+{
+    const int *sq = SQUARES(b);
+    int c, i, j;
+    if (!near_king_ready)
+        near_king_init();
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, epawn = MAKE_PIECE(o, PAWN);
+        /* a square t is guarded by an enemy pawn when one stands a step diagonally ahead of t,
+         * seen from our side: Black's pawns attack downwards, White's upwards */
+        int pa = o == BLACK ? 15 : -15, pb = o == BLACK ? 17 : -17;
+        int ek = b->king[o] - 119;
+        mob[c][0] = mob[c][1] = mob[c][2] = mob[c][3] = 0;
+        katt_units[c] = katt_n[c] = 0;
+        for (i = 0; i < b->pcount[c]; i++) {
+            int s = b->plist[c][i], k = KIND(sq[s]), n = 0, z = 0, t, p;
+            if (k == PAWN || k == KING)
+                continue;
+            if (k == KNIGHT) {
+                for (j = 0; j < 8; j++) {
+                    t = s + mob_steps_n[j];
+                    p = sq[t];
+                    if (p == OFF)
+                        continue;
+                    if (near_king[t - ek])
+                        z++;
+                    if (p == EMPTY || COLOUR(p) == o)
+                        if (sq[t + pa] != epawn && sq[t + pb] != epawn)
+                            n++;
+                }
+            } else {
+                int j0 = k == BISHOP ? 4 : 0, j1 = k == ROOK ? 4 : 8;
+                for (j = j0; j < j1; j++) {
+                    int d = mob_steps_q[j];
+                    for (t = s + d;; t += d) {
+                        p = sq[t];
+                        if (p == OFF)
+                            break;
+                        if (near_king[t - ek])
+                            z++;
+                        if (p == EMPTY || COLOUR(p) == o)
+                            if (sq[t + pa] != epawn && sq[t + pb] != epawn)
+                                n++;
+                        if (p != EMPTY)
+                            break;
+                    }
+                }
+            }
+            mob[c][k - KNIGHT] += n - W.mob_base[k - KNIGHT];
+            if (z) {
+                katt_units[c] += z * W.katt_weight[k - KNIGHT];
+                katt_n[c]++;
+            }
+        }
+    }
+}
+
+/* The king-attack score of 'units' from 'n' attackers (see above). */
+static int king_attack_score(int units, int n)
+{
+    long v;
+    if (n < 2)
+        return 0;
+    v = (long)units * units * (n < 4 ? n : 4) / W.katt_scale;
+    return v > W.katt_cap ? W.katt_cap : (int)v;
+}
+
+/*
  * All terms are summed as White minus Black. Material and piece-square values come from the
  * board's running sums, the pawn terms from the pawn table; what is left to do per call is
  * the rooks, the bishop pair, the king shield and the rare mop-up.
@@ -534,6 +660,19 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
         }
     }
 
+    /* Willi II: mobility and the attack on the king (one scan, see mobility_scan()). */
+    if (eval_mobility || eval_king_attack) {
+        int mob[2][4], ku[2], kn[2], k;
+        mobility_scan(b, mob, ku, kn);
+        if (eval_mobility)
+            for (k = 0; k < 4; k++) {
+                mg += W.mob_mg[k] * (mob[WHITE][k] - mob[BLACK][k]);
+                eg += W.mob_eg[k] * (mob[WHITE][k] - mob[BLACK][k]);
+            }
+        if (eval_king_attack)
+            mg += king_attack_score(ku[WHITE], kn[WHITE]) - king_attack_score(ku[BLACK], kn[BLACK]);
+    }
+
     /* Mop-up: a pawnless side at least a rook behind in pieces is driven to the edge. */
     for (c = 0; c < 2; c++) {
         int o = c ^ 1;
@@ -653,7 +792,8 @@ int evaluate(const Board *b)
 #define TX_BP (TX_PEG + 8)              /* bishop pair mg, eg; rook open mg, eg; half mg, eg */
 #define TX_SH (TX_BP + 6)               /* shield two, none */
 #define TX_MOP (TX_SH + 2)              /* mop-up centre, kings */
-#define TX_N (TX_MOP + 2)
+#define TX_MOB (TX_MOP + 2)             /* Willi II, Mobility on: mobility mg knight..queen, eg knight..queen */
+#define TX_N (TX_MOB + 8)
 
 int eval_nparams(void)
 {
@@ -697,9 +837,14 @@ int eval_param(int i, char *name)
         sprintf(name, "passed_eg_%d", i - TX_PEG);
         return W.passed_eg[i - TX_PEG];
     }
-    if (i < TX_N) {
+    if (i < TX_MOB) {
         sprintf(name, "%s", misc2[i - TX_BP]);
         return bp[i - TX_BP];
+    }
+    if (i < TX_N) {
+        int k = (i - TX_MOB) & 3;
+        sprintf(name, "mobility_%s_%s", kn[k + 2], i - TX_MOB < 4 ? "mg" : "eg");
+        return i - TX_MOB < 4 ? W.mob_mg[k] : W.mob_eg[k];
     }
     return 0;
 }
@@ -712,7 +857,7 @@ int eval_features(const Board *b, int *fmg, int *feg)
     int pawns[2][10], rearmost[2][10], files[2] = { 0, 0 };
     int c, i, f, s, rel;
 
-    if (eval_passer_kings || eval_pawn_endings)
+    if (eval_passer_kings || eval_pawn_endings || eval_king_attack)
         return -1;
     for (i = 0; i < TX_N; i++)
         fmg[i] = feg[i] = 0;
@@ -834,6 +979,15 @@ int eval_features(const Board *b, int *fmg, int *feg)
                 feg[TX_MOP] += sign * centre_distance(wk);
                 feg[TX_MOP + 1] += sign * (14 - fd - rd);
             }
+        }
+    }
+    /* mobility (Willi II), as eval_sums() when the option is on; the slots stay 0 when it is off */
+    if (eval_mobility) {
+        int mob[2][4], ku[2], kn[2], k;
+        mobility_scan(b, mob, ku, kn);
+        for (k = 0; k < 4; k++) {
+            fmg[TX_MOB + k] = mob[WHITE][k] - mob[BLACK][k];
+            feg[TX_MOB + 4 + k] = mob[WHITE][k] - mob[BLACK][k];
         }
     }
     return 0;
