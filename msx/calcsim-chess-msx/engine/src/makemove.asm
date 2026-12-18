@@ -285,9 +285,29 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      hl,HMC                  ; a capture resets the clock
         ld      (hl),0
         IF FPP
+        IF FPPX
+; FPPX: the kept term depends only on the pawns, the kings, the side to move and whether PHASE is 0 (PEND). A
+; capture by a piece of a piece leaves the pawns where they stood (their slots too), so the term stays kept
+; unless the capture takes PHASE to 0 (the phase block below). The kings and the side are checked by PPEV.
+        ld      h,a                     ; H = the victim's code
+        ld      a,(ENDG)                ; PPEV runs only in the end game (ENDG 80h, set once a search by
+        add     a,a                     ; SETEND, which THINK follows by PPOK = 0)
+        jr      nc,.ppk
+        ld      a,h
+        and     7
+        dec     a
+        jr      z,.ppx                  ; a pawn taken (also e.p.)
+        ld      a,ixh
+        and     7
+        dec     a
+        jr      nz,.ppk                 ; a pawn taking (also a promotion)
+.ppx:   ld      (PPOK),a                ; (A = 0) stale
+.ppk:   ld      a,h
+        ELSE
         ld      l,LOW PPOK              ; FPP: the kept passed-pawn term is stale
         ld      h,HIGH PPOK
         ld      (hl),0
+        ENDIF
         ENDIF
         add     a,VTH                   ; - the victim's value
         ld      h,a
@@ -393,6 +413,11 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,(PHASE)
         sub     (hl)
         ld      (PHASE),a
+        IF FPPX
+        jr      nz,.s20                 ; (FPPX) PHASE 0 now: PEND's terms may differ, the kept term is stale
+        ld      (PPOK),a
+.s20:
+        ENDIF
         ld      a,iyh                   ; - the victim's end-game value
         add     a,VT2H
         ld      h,a
@@ -539,7 +564,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 ;   Cycles:   806 T-states per search node on the Z80, 339 cycles on the R800.
 ;------------------------------------------------------------------------------
 UNMAKE:
-        IF FPP
+        IF FPP && !FPPX
         ld      a,(HMC)                 ; FPP: the move taken back reset the clock (HMC is still
         or      a                       ; as its MAKE left it): a capture or a pawn move, the kept
         jr      nz,.u0                  ; passed-pawn term is stale (a clock that wrapped to 0 clears
@@ -551,6 +576,42 @@ UNMAKE:
         ld      b,(hl)                  ; B = to
         inc     hl
         ld      e,(hl)                  ; E = flag
+        IF FPPX
+; FPPX: the term stays kept when the move taken back moved and took no pawn and PHASE is not 0 below it (then the
+; parent's PHASE is not 0 either and the pawns stood as they stand now). A clock that wrapped to 0 on a quiet
+; piece move keeps it too: the pawns stood.
+        ld      a,(HMC)
+        or      a
+        jr      nz,.u0                  ; neither a capture nor a pawn move
+        ld      a,(ENDG)                ; not the end game: PPEV does not run in this search
+        add     a,a
+        jr      nc,.u0
+        ld      a,(PHASE)
+        or      a
+        jr      z,.uc                   ; PHASE 0 below the move
+        ld      a,e
+        and     87h
+        jr      nz,.uc                  ; e.p. or a promotion
+        ld      h,BRDH
+        ld      l,b
+        ld      a,(hl)                  ; the mover, on 'to'
+        and     7
+        dec     a
+        jr      z,.uc
+        ld      hl,(UNDOP)              ; the victim, in the move's record (MCAP)
+        ld      a,l
+        add     a,MCAP - CASTL
+        ld      l,a
+        jr      nc,.u1
+        inc     h
+.u1:    ld      a,(hl)
+        and     7
+        dec     a
+        jr      nz,.u0
+.uc:    xor     a
+        ld      (PPOK),a
+.u0:
+        ENDIF
         exx                             ; the copy in the alternate set
         ld      hl,(UNDOP)
         ld      de,CASTL                ; the state and the victim back
