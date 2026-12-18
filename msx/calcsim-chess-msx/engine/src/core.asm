@@ -136,6 +136,12 @@
 ;   XV        the release's option set: 2 Xaver II (default), 1 Xaver 1
 ;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
 ;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
+;   NULLR3, RFPD/RFPM, LMRMIN, LMRPV, TTMAXS   search and table settings for the
+;             turbo R's deeper trees, measured on the R800 and not adopted
+;   R8NR3, R8QTT  the turbo R's profile: items that ENG_INIT patches into the
+;             search in place when its B bit 0 (R800 paths allowed) is set and
+;             out of it when clear, so one file serves both machines and
+;             neither pays a test a node
 ;
 ; Copyright 1976 Peter Jennings, benlo.com (MicroChess); this engine
 ; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE).
