@@ -270,18 +270,22 @@ def cmd_fit(a):
         if best is None or rv < best[0]:
             best = (rv, lam, wi)
     rv, lam, wi = best
-    # the final weights: the chosen lambda on all positions, K re-fitted for the report
-    w, r = fit_w(K, X, R, w0, free, lam, a.maxiter)
-    wi = np.round(w)
-    rep['chosen'] = {'lambda': lam, 'all_mse_hand': mse(K, X, R, w0), 'all_mse_fit': mse(K, X, R, wi),
-                     'K_refit': fit_k(X, R, wi), 'iterations': int(r.nit)}
+    # the final weights: the chosen lambda's fit on the training share or, with --refit, on all
+    # positions; K re-fitted for the report
+    it = rep['lambdas'][str(lam)]['iterations']
+    if a.refit:
+        w, r = fit_w(K, X, R, w0, free, lam, a.maxiter)
+        wi, it = np.round(w), int(r.nit)
+    rep['chosen'] = {'lambda': lam, 'refit_on_all': bool(a.refit), 'all_mse_hand': mse(K, X, R, w0),
+                     'all_mse_fit': mse(K, X, R, wi), 'K_refit': fit_k(X, R, wi), 'iterations': it}
     moved = sorted(((abs(wi[i] - w0[i]), names[i], int(w0[i]), int(wi[i])) for i in range(P + 1)), reverse=True)
     rep['largest_moves'] = [{'name': n, 'hand': h, 'fit': f} for _, n, h, f in moved[:40]]
     print('chosen lambda %g: all positions %.6f -> %.6f; %.0f s' % (lam, rep['chosen']['all_mse_hand'],
           rep['chosen']['all_mse_fit'], time.time() - t0), flush=True)
     fitted = [(n, int(v)) for n, v in zip(names, wi)]
     header = ['FIT: Texel\'s method (tools/texel.py) on %d quiet positions of self-play games;' % N,
-              'K = %.4f; L2 toward the hand weights, lambda = %g (chosen on a validation tenth);' % (K, lam),
+              'K = %.4f; L2 toward the hand weights, lambda = %g (chosen on a validation tenth%s);' %
+              (K, lam, '' if a.refit else ', fitted on the other nine tenths'),
               'mean squared error %.6f with the hand weights, %.6f fitted (all positions).' %
               (rep['chosen']['all_mse_hand'], rep['chosen']['all_mse_fit'])]
     if a.source:
@@ -310,6 +314,7 @@ def main():
     p.add_argument('dumps', nargs='+')
     p.add_argument('--lambdas', type=lambda s: [float(x) for x in s.split(',')], default=[0.0, 1e-9, 1e-8, 1e-7])
     p.add_argument('--maxiter', type=int, default=500)
+    p.add_argument('--refit', action='store_true', help='fit the chosen lambda again on all positions')
     p.add_argument('--report')
     p.add_argument('--source', default='')
     p.add_argument('--weights-out', help='the fitted weights as texeldump prints them (a check of OUT.c)')

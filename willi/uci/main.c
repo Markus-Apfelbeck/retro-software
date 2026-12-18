@@ -360,6 +360,10 @@ static int cmd_texeldump(const char *what)
     char line[256], name[64];
     int n = eval_nparams(), i, kept = 0, skipped = 0;
 
+    /* main() leaves stdout unbuffered (for the UCI dialogue); a dump of millions of lines
+     * would make a system call per count. */
+    static char obuf[1 << 16];
+    setvbuf(stdout, obuf, _IOFBF, sizeof obuf);  /* a buffer of its own: glibc keeps a 1-byte one */
     if (n > 2048) {
         fprintf(stderr, "texeldump: %d weights, room for 2048\n", n);
         return 2;
