@@ -43,7 +43,6 @@ W_OFF = {"doubled_mg": 28, "doubled_eg": 32, "isolated_mg": 36, "isolated_eg": 4
          "tempo": 148}
 PE = {"lo": 0, "hi": 4, "mg": 8, "eg": 12, "files": 16, "used": 18, "npass": 19, "passer": 21,
       "size": 38}
-PAWN_TABLE = 16384
 # search.c's QsEnv: what the quiescence routine reads and calls (17 Dec 2026), checked at start-up.
 QS = {"b": 0, "stop": 4, "seldepth": 8, "nodes_lo": 12, "nodes_hi": 16, "evaluate": 20,
       "gives_check": 24, "make": 28, "unmake": 32, "gen_captures": 36, "see_ge": 40, "legal": 44,
@@ -2532,8 +2531,11 @@ def evaluate68k():
     a("\tjeq _evaluate_c")
     a("\tmoveml #0x3f38,sp@-")                          # d2-d7, a2-a4: 9 registers
     # the pawn entry
-    a("\tmovel a0@(%d),d0" % Lo["B_PKEY"])
-    a("\tandl #%d,d0" % (PAWN_TABLE - 1))
+    # the index: pkey_lo & pawn_mask, the C's mask (a short: the table's size is the build's,
+    # config.h WILLI_PAWN_ENTRIES, at most 65,536 entries; 18 Dec 2026)
+    a("\tmoveq #0,d0")
+    a("\tmovew a0@(%d),d0" % (Lo["B_PKEY"] + 2))
+    a("\tandw _pawn_mask,d0")
     a("\tmovel d0,d1")                                  # i * 38 = i*32 + i*4 + i*2
     a("\tasll #5,d0")
     a("\taddl d1,d1")
@@ -2844,9 +2846,10 @@ def evaluate000():
     a("\tjeq Lev_c")
     a("\ttstb a4@(%d)" % (Lo["B_COUNT"] + 4 * 9 + 3))   # black pawns
     a("\tjeq Lev_c")
-    # the pawn entry: pawn_table[pkey_lo & 16383], 38 bytes an entry
+    # the pawn entry: pawn_table[pkey_lo & pawn_mask], 38 bytes an entry (the mask is the C's:
+    # the table's size is the build's, config.h WILLI_PAWN_ENTRIES; 18 Dec 2026)
     a("\tmovew a4@(%d),d0" % (Lo["B_PKEY"] + 2))
-    a("\tandw #%d,d0" % (PAWN_TABLE - 1))
+    a("\tandw _pawn_mask,d0")
     a("\tmulu #%d,d0" % PE["size"])
     a("\tlea _pawn_table,a2")
     a("\taddal d0,a2")

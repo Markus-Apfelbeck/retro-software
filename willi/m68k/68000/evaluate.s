@@ -34,7 +34,7 @@ Lev_pe:
 	tstb 1647(a4)
 	jeq Lev_c
 	movw 1594(a4),d0
-	andw #16383,d0
+	andw _pawn_mask,d0
 	mulu #38,d0
 	lea _pawn_table,a2
 	addl d0,a2

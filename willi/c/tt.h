@@ -18,9 +18,10 @@ typedef struct {
     u32 check;                      /* high half of the key */
     u32 move;
     short score, eval;
-    unsigned char depth, bound, age, pad;
-    u32 pad2;                       /* 16 bytes: two entries per 32-byte bucket */
-} TTEntry;
+    unsigned char depth, bound, age, pad;   /* 16 bytes: two entries per 32-byte bucket */
+} TTEntry;                          /* (until 18 Dec 2026 a fifth word made it 20 bytes, so that a
+                                     * table took 1.25 times its size; the buckets, and so every
+                                     * node, are the same without it) */
 
 typedef struct {
     u32 move;
@@ -28,6 +29,7 @@ typedef struct {
 } TTHit;
 
 int tt_init(int megabytes);
+int tt_init_kb(long kilobytes);              /* the same in kilobytes (a machine below 1 MB) */
 void tt_clear(void);
 void tt_new_search(void);
 int tt_probe(const Board *b, int ply, TTHit *hit);

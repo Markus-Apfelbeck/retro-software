@@ -67,10 +67,8 @@
  */
 #include <stdio.h>
 #include <string.h>
-#include <sys/time.h>
-#ifdef PICK_CHECK
 #include <stdlib.h>
-#endif
+#include <sys/time.h>
 #include "search.h"
 #include "movegen.h"
 #include "eval.h"
@@ -78,10 +76,38 @@
 #include "perft.h"
 #include "lmr.h"
 
-/* Willi II (18 Dec 2026): late-move pruning, History2 and QSearchTT on; TTEval (not yet
- * measured) off. */
-SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0 };
+/* The build's profile (config.h) sets Willi II's options: late-move pruning, History2,
+ * QSearchTT, the stronger reductions and the deeper reverse futility in both Willi II profiles,
+ * the continuation history in the full one; TTEval (not yet measured) is off in both. */
+#define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
+#define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
+SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
+                                 W2_ON, W2_ON, W2_ON, 0, W2_FULL, W2_ON, W2_ON };
 #define OPT search_options
+
+int search_profile = WILLI_PROFILE;
+
+int profile_by_name(const char *name)
+{
+    return strcmp(name, "full") == 0 ? WILLI_PROFILE_FULL : strcmp(name, "light") == 0 ? WILLI_PROFILE_LIGHT
+         : strcmp(name, "willi-I") == 0 ? WILLI_PROFILE_I : -1;
+}
+
+/* The options of a profile (config.h), the build's defaults included: the selectivity of
+ * Willi I stays on in every profile; each Willi II change is on from the light profile up,
+ * Mobility, KingAttack and the continuation history only in the full one. The options not yet
+ * measured (TTEval, PawnStructure, PieceTerms, ThreatMoves, SafeChecks) are left as they are. */
+void search_set_profile(int profile)
+{
+    int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
+    OPT.lmp = OPT.history2 = OPT.qs_tt = OPT.stronger_reductions = OPT.deep_rfp = w2;
+    OPT.cont_hist = full && WILLI_CONTHIST;
+    eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
+    eval_mobility = eval_king_attack = full;
+    if (eval_tuned != w2)
+        eval_use_tuned(w2);         /* rebuilds the tables and clears the pawn table */
+    search_profile = profile;
+}
 
 /* ---- state of one search ---- */
 
@@ -139,7 +165,9 @@ static u32 countermove[16][128];
  */
 #define HIST_MAX 16384
 #define CONT_KEYS 768               /* 12 pieces x 64 squares */
+#if WILLI_CONTHIST
 static short conthist[CONT_KEYS][CONT_KEYS];
+#endif
 static short *cont_row1[MAX_PLY + 4], *cont_row2[MAX_PLY + 4];  /* this node's context rows, or 0 */
 
 /* (piece, square) as 0..767: the piece's colour and kind as 0..11 (times 64, from a table), the
@@ -154,11 +182,16 @@ static void cont_context(const Board *b, int ply)
 {
     u32 prev = ply > 0 ? pd[ply - 1].move : 0;
     cont_row1[ply] = cont_row2[ply] = 0;
-    if (!prev)
+#if WILLI_CONTHIST
+    if (!prev || !OPT.cont_hist)
         return;
     cont_row1[ply] = conthist[CONT_KEY(SQUARES(b)[M_TO(prev)], M_TO(prev))];
     if (ply > 1 && pd[ply - 2].move)
         cont_row2[ply] = cont_row1[ply - 1];
+#else
+    (void)b;                        /* no table in this build (config.h): no context */
+    (void)prev;
+#endif
 }
 
 /* The order key of a quiet move under the Willi II history; also the accessor for the
@@ -205,7 +238,13 @@ static void history2_update(const Board *b, u32 m, int bonus, int ply)
         c[k] = (short)gravity(c[k], bonus);
 }
 
-static u32 pv[MAX_PLY + 2][MAX_PLY + 2];
+/* The triangular PV: row ply holds the moves from ply on, so it needs MAX_PLY + 2 - ply entries;
+ * stored as a triangle (pv_row[ply] + j addresses move j of row ply), half the bytes of the
+ * square array, 34 KB instead of 68 KB (18 Dec 2026, for the 68000's 512 KB machines). */
+#define PV_N (MAX_PLY + 2)
+static u32 pv_tri[PV_N * (PV_N + 1) / 2];
+static unsigned short pv_row[PV_N];
+#define PV(ply, j) pv_tri[pv_row[ply] + (j)]
 static int pvlen[MAX_PLY + 2];
 
 static long elapsed_ms(void)
@@ -1249,18 +1288,22 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      * the static evaluation counts material that is about to go -- applied as an
      * accounting instead of a veto: on the bench positions 62 % of the nodes that asked for
      * the threat list had a piece en prise, and each of them lost every pruning rule.
+     * The option DeepRFP chooses Willi II's form; off, the rule is Willi I's.
      */
-    if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= 6
-        && beta > -MATE_BOUND && beta < MATE_BOUND && eval - 80 * depth >= beta) {
-        int i, lost = 0;
+    if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= (OPT.deep_rfp ? 6 : 3)
+        && beta > -MATE_BOUND && beta < MATE_BOUND && eval - (OPT.deep_rfp ? 80 : 100) * depth >= beta) {
         NEED_THREATS();
-        for (i = 0; i < th.n; i++) {
-            int value = piece_value[KIND(SQUARES(B)[th.sq[i]])];
-            if (value > lost)
-                lost = value;
-        }
-        if (eval - lost - 80 * depth >= beta)
-            return eval - lost;
+        if (OPT.deep_rfp) {
+            int i, lost = 0;
+            for (i = 0; i < th.n; i++) {
+                int value = piece_value[KIND(SQUARES(B)[th.sq[i]])];
+                if (value > lost)
+                    lost = value;
+            }
+            if (eval - lost - 80 * depth >= beta)
+                return eval - lost;
+        } else if (th.n == 0)
+            return eval;
     }
 
     /*
@@ -1272,13 +1315,15 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      * ply is added for every four of depth and for every 200 cp by which the static
      * evaluation exceeds beta (at most two): far above beta, a shallower search suffices to
      * confirm that passing still holds. The verification search below stays as it was, so a
-     * zugzwang is still found at the depth the verified null move finds it.
+     * zugzwang is still found at the depth the verified null move finds it. The option
+     * StrongerReductions chooses this reduction and Willi II's late-move-reduction table
+     * together (they were tested together); off, R is 3 and the table Willi I's.
      *
      * [^anmp]: E. A. Heinz, "Adaptive Null-Move Pruning", ICCA Journal 22/3 (1999), 123-132.
      */
     if (OPT.nullmove && !is_pv && !incheck && do_null && ply > 0 && depth >= 2
         && eval >= beta && has_nonpawn(B, B->side)) {
-        int R = 3 + depth / 4 + ((eval - beta) / 200 < 2 ? (eval - beta) / 200 : 2);
+        int R = OPT.stronger_reductions ? 3 + depth / 4 + ((eval - beta) / 200 < 2 ? (eval - beta) / 200 : 2) : 3;
         make_null(B);
         pd[ply].move = 0;
         pd[ply + 1].best = 0;       /* a child that drops into the quiescence leaves no move */
@@ -1386,7 +1431,7 @@ research:
                  * to win material next ply; reducing it hid the refutations that LEO's study
                  * found. It is the attacker's side of the threat policy above. */
                 if (!pawn_push && !(OPT.threat_moves && threatens(B, M_TO(m)))) {
-                    r = lmr_table[depth < 63 ? depth : 63][legal < 63 ? legal : 63];
+                    r = (OPT.stronger_reductions ? lmr_table : lmr_table1)[depth < 63 ? depth : 63][legal < 63 ? legal : 63];
                     if (is_pv)
                         r--;
                     if (OPT.threat_policy && (th.n || th.nullthreat))
@@ -1422,9 +1467,9 @@ research:
             if (v > alpha) {
                 int j;
                 alpha = v;
-                pv[ply][ply] = m;
+                PV(ply, ply) = m;
                 for (j = ply + 1; j < pvlen[ply + 1]; j++)
-                    pv[ply][j] = pv[ply + 1][j];
+                    PV(ply, j) = PV(ply + 1, j);
                 pvlen[ply] = pvlen[ply + 1] > ply + 1 ? pvlen[ply + 1] : ply + 1;
                 if (v >= beta) {
                     if (quiet)
@@ -1478,7 +1523,7 @@ static void print_info(int depth, int score, long ms)
         printf(" hashfull %d", tt_hashfull());
     printf(" pv");
     for (i = 0; i < pvlen[0]; i++) {
-        move_to_uci(pv[0][i], mv);
+        move_to_uci(PV(0, i), mv);
         printf(" %s", mv);
     }
     printf("\n");
@@ -1487,20 +1532,34 @@ static void print_info(int depth, int score, long ms)
 
 void search_init(void)
 {
+    int i, start = 0;
+    for (i = 0; i < PV_N; i++) {
+        pv_row[i] = (unsigned short)(start - i);
+        start += PV_N - i;
+    }
 #ifdef ASM68K_QSEARCH
     if (!qs_layout_ok()) {
         fprintf(stderr, "search: the quiescence routine's offsets do not match this build\n");
         abort();
     }
 #endif
-    tt_init(WILLI_TT_MB);
+#ifdef WILLI_TT_KB
+    if (tt_init_kb(WILLI_TT_KB) != 0) {
+#else
+    if (tt_init(WILLI_TT_MB) != 0) {
+#endif
+        fprintf(stderr, "search: no memory for the transposition table\n");
+        abort();
+    }
     search_clear();
 }
 
 void search_clear(void)
 {
     memset(history, 0, sizeof history);
+#if WILLI_CONTHIST
     memset(conthist, 0, sizeof conthist);
+#endif
     memset(countermove, 0, sizeof countermove);
     memset(pd, 0, sizeof pd);
     tt_clear();
@@ -1576,8 +1635,8 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
             break;                  /* an unfinished iteration is not trusted */
         prev = score;
         if (pvlen[0] > 0) {
-            best = pv[0][0];
-            ponder = pvlen[0] > 1 ? pv[0][1] : 0;
+            best = PV(0, 0);
+            ponder = pvlen[0] > 1 ? PV(0, 1) : 0;
         }
         res->depth = depth;
         res->seldepth = seldepth;
@@ -1656,7 +1715,7 @@ int search_fixed_nosel(Board *b, int depth, u64 *n, u32 *bestmove)
     gettimeofday(&t_start, NULL);
     v = search(-INF, INF, depth, 0, 1, 1, -1);
     *n = nodes;
-    *bestmove = pvlen[0] > 0 ? pv[0][0] : 0;
+    *bestmove = pvlen[0] > 0 ? PV(0, 0) : 0;
     search_options = saved;
     return v;
 }

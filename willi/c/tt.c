@@ -28,11 +28,16 @@ static int age;
 
 int tt_init(int megabytes)
 {
+    return tt_init_kb((long)megabytes * 1024L);
+}
+
+int tt_init_kb(long kilobytes)
+{
     u32 buckets = 1;
     if (table)
         free(table);
     /* the largest power of two of 32-byte buckets that fits */
-    while ((u32)buckets * 2u * 32u <= (u32)megabytes * 1048576u)
+    while ((u32)buckets * 2u * 32u <= (u32)kilobytes * 1024u)
         buckets *= 2;
     table = (TTEntry *)malloc((size_t)buckets * 2 * sizeof(TTEntry));
     if (!table)

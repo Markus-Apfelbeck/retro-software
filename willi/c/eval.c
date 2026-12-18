@@ -144,15 +144,16 @@ EvalWeights W = {
     30, 20                                           /* a piece attacked by an enemy pawn */
 };
 
-/* Willi II (18 Dec 2026): the Texel fit, the end-game terms, mobility and the king attack are
- * on by default; each was accepted in self-play (CHANGELOG.md). Willi I had all of them off. */
-int eval_tuned = 1;
+/* Willi II (18 Dec 2026): the Texel fit and the end-game terms are on in both Willi II
+ * profiles, mobility and the king attack in the full one (config.h); each was accepted in
+ * self-play (CHANGELOG.md). Willi I had all of them off. */
+int eval_tuned = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_bishop_pair = 1;
-int eval_passer_kings = 1;
-int eval_pawn_endings = 1;
-int eval_kpk = 1;
-int eval_mobility = 1;
-int eval_king_attack = 1;
+int eval_passer_kings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
+int eval_pawn_endings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
+int eval_kpk = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
+int eval_mobility = WILLI_PROFILE == WILLI_PROFILE_FULL;
+int eval_king_attack = WILLI_PROFILE == WILLI_PROFILE_FULL;
 int eval_pawn_structure = 0;
 int eval_piece_terms = 0;
 
@@ -271,7 +272,10 @@ void eval_init(void)
  * The pawn table. Doubled, isolated and passed pawns depend on the pawns alone, which change
  * on few moves, so their sum is kept per pawn structure (the board's pawn key) together with
  * the files each side has pawns on, which the rook terms ask. A table of 16,384 entries hits in
- * about every probe of a search; a miss costs one walk over the pawns.
+ * about every probe of a search; a miss costs one walk over the pawns. Its size is the build's
+ * (config.h, WILLI_PAWN_ENTRIES: 1,024 entries on the 68000 and 68010, 38,912 bytes instead
+ * of 622,592); an entry holds what the pawns alone give, under all 64 bits of their key, so a
+ * smaller table changes the time and never a value.
  */
 typedef struct {
     u32 lo, hi;                 /* pawn key; valid only if 'used' */
@@ -283,8 +287,9 @@ typedef struct {
                                  * pawn key cannot cover: they depend on the kings) */
 } PawnEntry;
 
-#define PAWN_TABLE 16384
+#define PAWN_TABLE WILLI_PAWN_ENTRIES
 PawnEntry pawn_table[PAWN_TABLE];  /* not static: m68k/evaluate.s reads it */
+unsigned short pawn_mask = PAWN_TABLE - 1;    /* and the index mask */
 
 /* Fill pawn-table entry e for the board's pawns (a miss of pawn_entry()). */
 static void pawn_fill_c(const Board *b, PawnEntry *e)
@@ -509,7 +514,7 @@ int eval_asm_layout_ok(void)
         && offsetof(EvalWeights, rook_half_mg) == ASM_W_ROOK_HALF_MG
         && offsetof(EvalWeights, shield_two) == ASM_W_SHIELD_TWO
         && offsetof(EvalWeights, shield_none) == ASM_W_SHIELD_NONE
-        && offsetof(EvalWeights, tempo) == ASM_W_TEMPO && PAWN_TABLE == 16384
+        && offsetof(EvalWeights, tempo) == ASM_W_TEMPO && PAWN_TABLE <= 65536 && pawn_mask == PAWN_TABLE - 1
         && offsetof(PawnEntry, npass) == ASM_PE_NPASS && offsetof(PawnEntry, passer) == ASM_PE_PASSER
         && offsetof(EvalWeights, doubled_mg) == ASM_W_DOUBLED_MG
         && offsetof(EvalWeights, doubled_eg) == ASM_W_DOUBLED_EG

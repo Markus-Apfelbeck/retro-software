@@ -25,8 +25,9 @@ Lev_pe:
 	tstl a0@(1644)
 	jeq _evaluate_c
 	moveml #0x3f38,sp@-
-	movel a0@(1592),d0
-	andl #16383,d0
+	moveq #0,d0
+	movew a0@(1594),d0
+	andw _pawn_mask,d0
 	movel d0,d1
 	asll #5,d0
 	addl d1,d1

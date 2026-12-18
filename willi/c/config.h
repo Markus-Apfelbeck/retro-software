@@ -19,7 +19,29 @@
  *                   bits take the 32-bit line.
  *   WILLI_TT_MB     the transposition table's default size in megabytes (8; 1 on the 4 MB
  *                   DS90-10). The bench signatures depend on it.
+ *   WILLI_TT_KB     the same in kilobytes, for a machine with less than a megabyte to give it
+ *                   (if set, it takes the place of WILLI_TT_MB).
  *   WILLI_INLINE    "__inline__" for GNU C compilers (NeXT cc is one), nothing elsewhere.
+ *
+ * The profile: which of Willi II's measured changes a build has on from its start (Willi II,
+ * 18 Dec 2026). Each change is a UCI option as well, and the option "Profile" sets them all at
+ * once at start-up; the build's default comes from here:
+ *   WILLI_PROFILE   2 (full): every accepted change of Willi II. The 68020 and later, and hosts.
+ *                   1 (light): the same without Mobility and KingAttack, and without the
+ *                   continuation history. For the 68000 and 68010, where a Willi II
+ *                   change has to pay for itself in clocks as well as in nodes (Mobility and
+ *                   KingAttack triple the clocks a node there), and for a 512 KB machine.
+ *                   0: Willi I, node for node (its signatures, the reference of every test).
+ *                   Default: 1 for the DIAB DS90 and for a compiler that targets the 68000 or
+ *                   68010, 2 otherwise.
+ *   WILLI_SMALL     1 for the 68000 and 68010 targets: the tables that the light profile leaves
+ *                   out or makes smaller are left out or smaller in the build as well:
+ *   WILLI_CONTHIST  1: the continuation history's table (1,179,648 bytes) is in the build.
+ *                   Default: not WILLI_SMALL.
+ *   WILLI_PAWN_ENTRIES  the pawn table's entries (a power of two; 38 bytes each): 16,384, or
+ *                   1,024 when WILLI_SMALL. The pawn table caches values computed from the
+ *                   pawns alone and keyed by all 64 bits of their key, so its size changes the
+ *                   time a node takes, never a node.
  *
  * -DDNIX selects the DIAB DS90's settings (D-NIX 5.3, D-CC MC68000 Rel 2.02).
  *
@@ -48,6 +70,37 @@
 #endif
 #ifndef WILLI_TT_MB
 #define WILLI_TT_MB 8
+#endif
+
+#define WILLI_PROFILE_I 0
+#define WILLI_PROFILE_LIGHT 1
+#define WILLI_PROFILE_FULL 2
+
+#ifndef WILLI_SMALL
+#if defined(DNIX) || ((defined(__mc68000__) || defined(mc68000)) && !defined(__mc68020__) \
+    && !defined(mc68020) && !defined(__mc68030__) && !defined(mc68030) && !defined(__mc68040__) \
+    && !defined(mc68040) && !defined(__mc68060__) && !defined(NeXT) && !defined(__NeXT__))
+#define WILLI_SMALL 1
+#else
+#define WILLI_SMALL 0
+#endif
+#endif
+#ifndef WILLI_PROFILE
+#if WILLI_SMALL
+#define WILLI_PROFILE WILLI_PROFILE_LIGHT
+#else
+#define WILLI_PROFILE WILLI_PROFILE_FULL
+#endif
+#endif
+#ifndef WILLI_CONTHIST
+#define WILLI_CONTHIST (!WILLI_SMALL)
+#endif
+#ifndef WILLI_PAWN_ENTRIES
+#if WILLI_SMALL
+#define WILLI_PAWN_ENTRIES 1024
+#else
+#define WILLI_PAWN_ENTRIES 16384
+#endif
 #endif
 
 #ifdef __GNUC__

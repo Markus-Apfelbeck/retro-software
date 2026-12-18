@@ -22,6 +22,9 @@ typedef struct {
     int history2;               /* Willi II history: bounded, aged, with continuation history (on since Willi II) */
     int qs_tt;                  /* Willi II: the quiescence probes and stores the table (on since Willi II) */
     int tt_eval;                /* Willi II: a stored bound sharpens the static evaluation (off; not yet measured) */
+    int cont_hist;              /* Willi II full: History2's continuation history (needs WILLI_CONTHIST) */
+    int stronger_reductions;    /* Willi II: LMR table with divisor 2.0, adaptive null-move R (off: Willi I's) */
+    int deep_rfp;               /* Willi II: reverse futility to 6 plies at 80 cp, en prise counted as lost */
 } SearchOptions;
 
 typedef struct {
@@ -40,6 +43,13 @@ typedef struct {
 } SearchResult;
 
 extern SearchOptions search_options;
+
+/* Every option of a profile at once (config.h: WILLI_PROFILE_I, _LIGHT, _FULL); -1 for an
+ * unknown name. The continuation history is on in the full profile only where the build has
+ * its table (WILLI_CONTHIST). */
+int profile_by_name(const char *name);
+void search_set_profile(int profile);
+extern int search_profile;                   /* the last profile set (the build's at start) */
 
 void search_init(void);                      /* once at start */
 extern volatile int search_stop_request;      /* set by a signal handler: stop at the next poll */

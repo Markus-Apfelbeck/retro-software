@@ -17,6 +17,8 @@
 #include <string.h>
 #include "perft.h"
 
+#define VERIFY_PLIES 16
+
 u32 perft_sum;
 
 u64 perft(Board *b, int depth)
@@ -122,10 +124,13 @@ u64 verify_tree(Board *b, int depth, const char **err)
     {
         /* pseudo_legal() against membership: every generated move, and every move of the
          * parent's list (the typical stranger: a killer from a sibling), plus the same moves
-         * with their flags or promotion changed. */
-        static u32 parent_moves[MAX_PLY][MAX_MOVES];
-        static int parent_n[MAX_PLY];
-        int j, ply = b->ply < MAX_PLY ? b->ply : MAX_PLY - 1;
+         * with their flags or promotion changed. The lists of the first VERIFY_PLIES plies
+         * are kept (deeper, the last row is reused: any list of moves is a fair set of
+         * strangers), 16 KB where MAX_PLY rows took 128 KB (18 Dec 2026, for the 68000's
+         * 512 KB machines). */
+        static u32 parent_moves[VERIFY_PLIES][MAX_MOVES];
+        static int parent_n[VERIFY_PLIES];
+        int j, ply = b->ply < VERIFY_PLIES ? b->ply : VERIFY_PLIES - 1;
         for (i = 0; i < n; i++)
             if (!pseudo_legal(b, &ci, moves[i])) {
                 *err = "pseudo_legal refuses a generated move";
