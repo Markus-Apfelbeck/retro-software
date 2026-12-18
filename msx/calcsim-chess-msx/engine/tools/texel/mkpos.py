@@ -54,11 +54,40 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--pairs", nargs="*", default=[])
     ap.add_argument("--labelled", nargs="*", default=[])
+    ap.add_argument("--sf", nargs="*", default=[],
+                    help="Stockfish scores of record positions (fen|cp|depth|bestmove, cp from the side to move): a "
+                         "scored position gets the score; one whose best move is a capture or promotion, or with "
+                         "|cp| > 2000, is dropped (the labelled set's filters)")
     a = ap.parse_args()
     out, seen = [], set()
     np_ = 0
     for p in a.pairs:
         np_ += from_pairs(p, out, seen)
+    if a.sf:
+        import gzip
+        sc = {}
+        for p in a.sf:
+            for line in (gzip.open(p, "rt") if p.endswith(".gz") else open(p)):
+                fen, cp, _, best = line.rstrip("\n").split("|")
+                sc[fen] = (int(cp), best)
+        kept, drop = [], {"tactical": 0, "extreme": 0, "unscored": 0}
+        for line in out:
+            fen, res, _, gid = line.split("|")
+            if fen not in sc:
+                drop["unscored"] += 1
+                continue
+            cp, best = sc[fen]
+            b = chess.Board(fen)
+            m = chess.Move.from_uci(best)
+            if b.is_capture(m) or m.promotion:
+                drop["tactical"] += 1
+                continue
+            if abs(cp) > 2000:
+                drop["extreme"] += 1
+                continue
+            kept.append(f"{fen}|{res}|{cp if b.turn == chess.WHITE else -cp}|{gid}")
+        print(f"record positions scored: kept {len(kept)}, dropped {drop}")
+        out, np_ = kept, len(kept)
     nl = 0
     for p in a.labelled:
         for line in open(p):

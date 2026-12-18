@@ -3,6 +3,7 @@
 
   texel.py feat POS.txt BASE.asm OUT.npz      positions (mkpos.py) -> sparse features against the base set
   texel.py fit OUT.npz BASE.asm --lam L --reg R --steps N --out SET.asm [--report REPORT.json]
+  texel.py score OUT.npz BASE.asm SET.asm...  held-out and training loss of sets against the game results
 
 The evaluation is linear in the tuned values once the phase is fixed: with q = min(phase, 24) div 3,
   e = sum over the pieces of +-(q/8 (material_mg + pst_mg) + (8-q)/8 (material_eg + pst_eg)) + PPEV + MUEV,
@@ -223,6 +224,24 @@ def fit(a):
         np.save(a.out + ".theta.npy", t)
 
 
+def score(a):
+    """Held-out and training MSE against the game results of several sets on one feature file (S from the base)."""
+    z = np.load(a.npz)
+    rows, cols, vals, const = z["rows"].astype(np.intp), z["cols"].astype(np.intp), z["vals"].astype(np.float64), z["const"]
+    res, hold, sf = z["res"], z["hold"], z["sf"]
+    n = len(res)
+
+    def ev(t):
+        return np.bincount(rows, weights=vals * t[cols], minlength=n) + const
+    e0 = ev(theta_of(xeval.PstSet.read(a.base)))
+    S = fit_scale(e0[~hold], res[~hold])
+    has = ~np.isnan(sf)
+    for p in [a.base] + a.sets:
+        e = ev(theta_of(xeval.PstSet.read(p)))
+        m = lambda sel: float(np.mean((sig(e[sel] / S) - res[sel]) ** 2))  # noqa: E731
+        print(f"{os.path.basename(p)}: held-out {m(hold):.6f} (scored {m(hold & has):.6f}) train {m(~hold):.6f}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -240,8 +259,12 @@ def main():
     g.add_argument("--out")
     g.add_argument("--report")
     g.add_argument("--header", default="")
+    h = sp.add_parser("score")
+    h.add_argument("npz")
+    h.add_argument("base")
+    h.add_argument("sets", nargs="+")
     a = ap.parse_args()
-    feat(a) if a.cmd == "feat" else fit(a)
+    {"feat": feat, "fit": fit, "score": score}[a.cmd](a)
 
 
 if __name__ == "__main__":
