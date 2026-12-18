@@ -300,6 +300,9 @@ PEQH    EQU 2
         IFNDEF FGCU
         DEFINE FGCU 0                   ; 1: GENC's slot loop unrolled (genc.asm)
         ENDIF
+        IFNDEF F88
+        DEFINE F88 0                    ; 1: the attack tests read BRD's off-board sentinel 80h instead of testing
+        ENDIF                           ; AND 88h (AKT, ATTKD's pawns, RAYO, RAYD, CHKQ, ILLEG; movegen.asm)
         IFNDEF FMK1
         DEFINE FMK1 0                   ; 1: at DEPTH 1 a move that leaves HMC < 3 is made without the key (MAKE1)
         ENDIF
