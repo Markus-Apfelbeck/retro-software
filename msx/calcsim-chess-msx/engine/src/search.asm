@@ -471,7 +471,21 @@ SRLOOP: call    PICK
         ld      c,(hl)                  ; C = the enemy king's square
         ld      hl,(MVCUR)
         call    QCKT
+        IF LMPF
+;  LMPF (xaver3/R): the first pruned move ends PICK's ordering for the node.
+;  PICK hands out the quiet stage by falling order score, so every move left has
+;  a score at or below this one's (below the killers) and LEGAL has already met
+;  the count: each of them is pruned too unless its flags or a direct check
+;  exempt it. INCHK bit 7 (PICK's "only 0-scored moves left", cleared when the
+;  quiet stage starts) makes PICK take them in list order without its scan; only
+;  the order of the exempt moves changes.
+        jr      nz,.lp9
+        ld      hl,INCHK
+        set     7,(hl)
+        jp      SRNEXT                  ; no direct check: pruned
+        ELSE
         jp      z,SRNEXT                ; no direct check: pruned
+        ENDIF
 .lp9:   ld      a,(DEPTH)
         IF R8P
 .lpz:

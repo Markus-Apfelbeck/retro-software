@@ -353,6 +353,9 @@ PEQH    EQU 2
         IFNDEF LMPA
         DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
         ENDIF
+        IFNDEF LMPF
+        DEFINE LMPF 0                   ; (xaver3/R, 18 Dec 2026) FLMP: 1 = the first pruned move ends PICK's ordering (the rest in list order, INCHK bit 7)
+        ENDIF
         IFNDEF R8P
         DEFINE R8P 0                    ; (xaver3/R, 18 Dec 2026) 1: the turbo R's search profile, chosen at run time by ENG_INIT B bit 0: FLMP's late-move pruning (DEPTH 1 .. LMPD) on the R800 only; the Z80 searches the build's tree without it
         ENDIF
