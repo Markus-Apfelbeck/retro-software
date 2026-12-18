@@ -88,7 +88,8 @@ XYBACK: pop     iy
 ; ENG_INIT (0100h) - start the engine; call once
 ;
 ;   In:   A = the frame rate (50 or 60).
-;         B = flags: bit 0 R800 paths allowed (none exist in 2026.2); bit 1
+;         B = flags: bit 0 R800 paths allowed (with R8P: the turbo R's search
+;             profile, late-move pruning; none in the release); bit 1
 ;             keep page 2: the engine never maps a segment there (for a
 ;             program whose page 2 is not in the mapper's slot), the table
 ;             is off, no segment is taken, B = 0 on return; bit 2 the
@@ -114,6 +115,14 @@ ENG_INIT:
         ld      (APTMP+2),a
         ld      a,d
         ld      (UISEG),a
+        IF R8P
+        ld      hl,18h + ((SRLOOP.lpz - SRLOOP.r8lmp - 2) << 8)        ; R8P: the Z80's profile, JR past the LMP block ...
+        ld      a,b
+        rra
+        jr      nc,.r8
+        ld      hl,0                    ; ... or, with bit 0 (R800 paths allowed), the turbo R's: two NOPs
+.r8:    ld      (SRLOOP.r8lmp),hl       ; (search.asm SRLOOP)
+        ENDIF
         xor     a                       ; the API cells (the engine's RAM is not zeroed on a real MSX)
         ld      (APIF),a
         ld      (PVN),a

@@ -416,6 +416,16 @@ SRLOOP: call    PICK
 ;  from the 6th (LMPA 2, the default).
 ;  Without the pawn-ending guard the KPK bitbase gate found 751 disagreements
 ;  in 20,000 positions; with it, none.
+        IF R8P
+;  R8P (xaver3/R, 18 Dec 2026): the pruning above is the turbo R's alone. On the
+;  R800 a 10 s move completes about 5.7 plies against the MSX2's 3.7, so a cut
+;  near the leaves costs it less of its tree. The two bytes at .r8lmp are a JR
+;  past the block (A still holds DEPTH there): the MSX2's Z80 pays 12 T a move
+;  and searches Xaver II's tree node for node. ENG_INIT with B bit 0 (R800 paths
+;  allowed, as the program sets on every turbo R) turns them into two NOPs
+;  (api.asm ENG_INIT).
+.r8lmp: jr      .lpz                    ; (SRLOOP.r8lmp: a local label, so SRLOOP's scope runs on)
+        ENDIF
         cp      LMPD + 1
         jr      nc,.lp9
         add     a,LOW (LMPN - 1)
@@ -463,6 +473,9 @@ SRLOOP: call    PICK
         call    QCKT
         jp      z,SRNEXT                ; no direct check: pruned
 .lp9:   ld      a,(DEPTH)
+        IF R8P
+.lpz:
+        ENDIF
         ENDIF
         cp      1
         jr      nz,SRMK
