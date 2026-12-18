@@ -34,8 +34,11 @@ CRCHK:  DB 1, 07h, 06h,  1, 04h, 03h,  2, 00h, 06h,  2, 04h, 03h
 SETUP:  DB 3, 04h,  7, 03h,  6, 00h,  6, 07h,  5, 02h,  5, 05h,  2, 01h,  2, 06h
         DB 1, 10h,  1, 11h,  1, 12h,  1, 13h,  1, 14h,  1, 15h,  1, 16h,  1, 17h
 
-; ---- FRFP: the reverse futility margin by DEPTH, 100 centipawns a ply (CalcSim Chess C64's RFPM 100, to depth 3) ----
-RFPMT:  DW 0, 100, 200, 300
+; ---- FRFP: the reverse futility margin by DEPTH, RFPM centipawns a ply (the release: CalcSim Chess C64's RFPM 100, to depth 3) ----
+RFPMT:  DW 0, RFPM, 2 * RFPM, 3 * RFPM
+        IF RFPD > 3                     ; (xaver3/R) DEPTH 4-6 for the turbo R's deeper trees
+        DW 4 * RFPM, 5 * RFPM, 6 * RFPM
+        ENDIF
 ; ---- FQS (QSPRN): per piece type (-, P, N, K, -, B, R, Q) ----
 ; VQT: the delta test's victim value + the margin 200, in centipawns (the material values VALx of the build's
 ; tables; the king and the empty types give the margin alone). QRK: a rank with the same order as those values

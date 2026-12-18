@@ -89,7 +89,7 @@ SEARCH: call    NODEC
 ;  -6000..+6000: static eval - 100 x DEPTH >= BETA returns BETA. Before the
 ;  futility set-up (FUTON is left alone on a cut, as in CalcSim Chess C64).
         ld      a,(DEPTH)
-        cp      4
+        cp      RFPD + 1
         jr      nc,.rf9
         ld      a,(INCHK)
         or      a
@@ -726,6 +726,9 @@ SRCRET:                                 ; (FQSC: a full-width parent, see QS)
         ENDIF
         IF FLMP
 LMPN:   DB      3 + LMPA, 6 + LMPA, 11 + LMPA   ; FLMP: LEGAL from which DEPTH 1, 2, 3 prune (3 + d^2 - 1)
+        IF LMPD > 3
+        DB      18 + LMPA, 27 + LMPA, 38 + LMPA ; (xaver3/R) DEPTH 4, 5, 6
+        ENDIF
         ENDIF
         IF FSEEO
 ;------------------------------------------------------------------------------

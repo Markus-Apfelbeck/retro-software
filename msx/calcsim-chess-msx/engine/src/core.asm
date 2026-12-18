@@ -195,6 +195,16 @@
         IFNDEF NULLR3
         DEFINE NULLR3 0                 ; (xaver2/r800, 18 Dec 2026) 0 = the release; D >= 4: the null move reduces by 3 plies at DEPTH >= D (adaptive null move, Heinz 1999), by 2 below
         ENDIF
+        IFNDEF RFPD
+        DEFINE RFPD 3                   ; (xaver3/R, 18 Dec 2026) FRFP's deepest DEPTH: 3 = the release; 4-6 reach the turbo R's deeper trees
+        ENDIF
+        IFNDEF RFPM
+        DEFINE RFPM 100                 ; (xaver3/R, 18 Dec 2026) FRFP's margin a ply in centipawns: 100 = the release
+        ENDIF
+        IF (RFPD < 1) || (RFPD > 6) || (RFPM < 1) || (RFPM * RFPD > 900)
+        DISPLAY "RFPD is 1-6, RFPM at least 1, RFPM x RFPD at most 900"
+        ASSERT  0
+        ENDIF
         IF (TTMAXS != 1) && (TTMAXS != 2) && (TTMAXS != 4) && (TTMAXS != 8) && (TTMAXS != 16)
         DISPLAY "TTMAXS must be 1, 2, 4, 8 or 16"
         ASSERT  0
@@ -338,7 +348,7 @@ PEQH    EQU 2
         DEFINE FLMP 0                   ; 1: late-move pruning of quiet moves at DEPTH 1 .. LMPD (search.asm SRLOOP)
         ENDIF
         IFNDEF LMPD
-        DEFINE LMPD 1                   ; FLMP: the deepest DEPTH that prunes, 1-3
+        DEFINE LMPD 1                   ; FLMP: the deepest DEPTH that prunes, 1-6
         ENDIF
         IFNDEF LMPA
         DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
@@ -360,6 +370,10 @@ PEQH    EQU 2
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IF (LMPD < 1) || (LMPD > 6)
+        DISPLAY "LMPD is 1-6"
+        ASSERT  0
+        ENDIF
         IF FLMP && !(FSTG && FPC)
         DISPLAY "FLMP prunes the quiet stage (FSTG) and reads the piece counts (FPC)"
         ASSERT  0
