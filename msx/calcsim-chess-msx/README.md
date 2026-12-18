@@ -252,6 +252,7 @@ time a node or in Elo with the number of games, and whether it was adopted.
 | `engine/src/` | the Xaver engine: `core.asm` (top file, feature flags, memory map), search, move generation, make/unmake and evaluation, transposition table, SEE, bitbase probe, book walker, the API |
 | `engine/SIGNATURES` | the sha256 of the two engines the folder assembles, Xaver II (default) and Xaver 1 (`-DXV=1`), with their node counts on the depth-4 gate set |
 | `engine/tools/kpkgen.py` | the K+P v K bitbase generator |
+| `engine/tools/book/` | the opening book's tools: the file format, the gates (with a model of the walker checked against the engine) and a generator; its README reports the two books built with them and how they played |
 | `engine/data/book.bin` | the opening book (CalcSim Chess C64's lines in the engine's format) |
 | `program/src/` | the program around the engine: `main.asm` (top file), screen, text, input, menus, game, disk; `fshim.asm` (the file shim of the cartridge and CHESS.BIN) and `cart.asm` (the cartridge's bank 0) |
 | `program/tools/` | the generators of the program's font, kana, pieces, layout, language tables, and the writers of the disk (`mkdsk.py`), the cartridge (`mkrom.py`) and CHESS.BIN (`mkbin.py`) |
