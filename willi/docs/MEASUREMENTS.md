@@ -152,7 +152,14 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the full generator written for the 68000 instead of translated, as the capture generator was (a loop per side with the pawn's step, start and promotion ranks and the piece codes as constants; cells tested as their low byte, the enemy test by BTST in a mask of the enemy's codes; a piece's move word built once, each step's move one LEA from it; the en passant square less the pawn step taken once a call): 598 -> 431 clocks a node | 20,016 | +0.8 % |
 | gives-check with a register entry (a second copy of its body that saves d4-d7 and the translation's spare a3 instead of eight registers and loads no arguments), which the quiescence calls instead of going through `qs_env` | 19,968 | +0.2 % |
 | the move picker's stable sort of the quiet moves (`sort_stable`, the C's bottom-up merge sort) in assembly, 68000 instructions in both sets: the two lists merged as (score, move) records on the stack, a record moved by two MOVE.L with postincrement; the search's C 2,896 -> 2,318 clocks a node, the routine 250 | 19,640 | +1.7 % |
-| the move picker's capture stage (the good-capture test and the scores, out of `next_move()` into `pick_captures_c`) in assembly, 68000 instructions in both sets: kinds from the cells' low bytes, the material test by `piece_value[]`, the exchange test by `see_ge()` only where it decides | 19,468 | +0.9 % |
+| the move picker's capture stage (the good-capture test and the scores, out of `next_move()` into `pick_captures_c`) in assembly, 68000 instructions in both sets: kinds from the cells' low bytes, the material test by `piece_value[]`, the exchange test by `see_ge()` only where it decides | 19,469 | +0.9 % |
+| the move picker's quiet stage (the under-promotions set aside, the tried moves left out, the history scores; out of `next_move()` into `pick_quiets_c`) in assembly, 68000 instructions in both sets, no calls: the moves tested in registers, the history index built by word operations from the piece's low byte | 19,376 | +0.5 % |
+
+The figures in this table are the CI's (GCC 13.3 of the runner's Ubuntu image). A local GCC 13.3
+build of the same tree gave the same clocks to the clock until the capture stage, and one or two
+clocks a node fewer from then on (19,468 and 19,374 there): the C around the routines compiles a
+little differently.
+The nodes are the same in both, and the CI's figure is the one quoted.
 
 The promotions gained less than their C share promised (make_move_c and unmake_move_c were 542
 clocks a node): GCC's C make for a promotion cost 3,900 clocks, the routine's path 3,400, and
@@ -204,7 +211,8 @@ instruction cache on), the 68040 by its cost model without its caches.
 |---|---|---|---|
 | the sixteen routines of 17 Dec (Willi I's eleven and the 68000 line's check information, legality test and filter, the picker's sort and capture stage, all in both sets) | 10,355 | 9,274 | 3,301 |
 | the capture generator in the form written for the 68000 (one loop per side with the pawn's direction, promotion rank and piece codes as constants; the enemy test as a byte and `BTST` in a mask of the enemy's codes; a pawn's move word built only when it captures), with the 68020's scaled index for the square's cell | 10,048 (-3.0 %) | 8,998 (-3.0 %) | 3,249 (-1.6 %) |
-| the 68020-030 set (`m68k/gen/to68030.py`): the 68020-040 routines rewritten where the 68020 and 68030 pay for a form the 68040 does not, each rewrite leaving registers, memory and condition codes as they were: a long immediate operand of CMP, AND, OR, EOR, ADD or SUB that MOVEQ can load goes through a data register the routine writes again before any use (`CMPI.L #5,D0`, 6 clocks in the 68030's cache case, becomes `MOVEQ #5,D3` and `CMP.L D3,D0`, 4); `ADDA.W #n,An` becomes `LEA n(An),An` (4 against 6); `CMP #0` becomes `TST` | 9,999 (-0.5 %) | 8,878 (-1.3 %) | 3,249 (the 68020-040 set, unchanged) |
+| main with the move picker's quiet stage (seventeen routines) | 10,041 | 8,986 | 3,243 |
+| the 68020-030 set (`m68k/gen/to68030.py`): the 68020-040 routines rewritten where the 68020 and 68030 pay for a form the 68040 does not, each rewrite leaving registers, memory and condition codes as they were: a long immediate operand of CMP, AND, OR, EOR, ADD or SUB that MOVEQ can load goes through a data register the routine writes again before any use (`CMPI.L #5,D0`, 6 clocks in the 68030's cache case, becomes `MOVEQ #5,D3` and `CMP.L D3,D0`, 4); `ADDA.W #n,An` becomes `LEA n(An),An` (4 against 6); `CMP #0` becomes `TST` | 9,993 (-0.5 %) | 8,865 (-1.3 %) | 3,243 (the 68020-040 set, unchanged) |
 
 The 68000 form wins on all three processors: its enemy test reads one byte and tests one bit
 (MOVE.B, BTST, Bcc) where the 68040 form subtracts and compares a long word against an immediate
@@ -218,7 +226,7 @@ The 68020-030 set is the first per-generation variant: the 68040 keeps the forms
 clock (MC68040UM section 10), and the 68020 and 68030 take theirs (MC68020UM 9.2.2, MC68030UM
 11.6.2, the immediate fetched as part of the effective address). A build chooses the set by its
 processor (`ASMSET` in the Makefile; `tests/m68k/run.py` runs the 68020 and 68030 on it). The
-rewrite takes 148 sites in the sixteen routines (107 long immediates, 40 ADDA.W, one CMP #0); where
+rewrite takes 148 sites in the seventeen routines (107 long immediates, 40 ADDA.W, one CMP #0); where
 no data register is free it leaves the immediate, which is why the gain is modest. What the profile still shows on the 68030 lies in
 register saves and restores (MOVEM, about 530 clocks a node) and in taken branches (6 clocks
 against 4 not taken, where the 68040 pays 2 against 3), each a larger step.

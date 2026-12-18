@@ -428,12 +428,78 @@ static int is_quiet_move(u32 m)
     return !(M_FLAGS(m) & F_CAPTURE) && M_PROMO(m) == 0;
 }
 
+/*
+ * The quiet stage's list (17 Dec 2026: out of next_move(), for m68k/pickquiet.s): of the n
+ * legal moves, in generation order, the under-promotions but the table move are set aside
+ * downwards from aside_top, after the *nunder there; the quiet moves that are none of tried[0..3]
+ * (the Picker's table move, killers and countermove, in that order) stay, packed to the front
+ * with their history scores (hist: history[16][128]). Returns the count kept.
+ */
+static int pick_quiets_c(Board *b, u32 *moves, int *scores, int n, const u32 *tried, u32 *aside_top,
+                         int *nunder, const int *hist)
+{
+    int i, k = 0;
+    for (i = 0; i < n; i++) {
+        u32 q = moves[i];
+        int promo = M_PROMO(q);
+        if (promo && promo != QUEEN) {
+            if (q != tried[0])
+                *(aside_top - (*nunder)++) = q;
+            continue;
+        }
+        if (!is_quiet_move(q) || q == tried[0] || q == tried[1] || q == tried[2] || q == tried[3])
+            continue;
+        moves[k] = q;
+        scores[k++] = hist[(SQUARES(b)[M_FROM(q)] & 15) * 128 + M_TO(q)];
+    }
+    return k;
+}
+
+/* pick_quiets(): the C above or, with ASM68K_PICKQUIET, the routine; with ASM68K_CHECK both, the
+ * C on a copy, and the kept moves, their scores and the under-promotions must agree. */
+#ifdef ASM68K_PICKQUIET
+int pick_quiets_68k(Board *b, u32 *moves, int *scores, int n, const u32 *tried, u32 *aside_top,
+                    int *nunder, const int *hist);
+#ifdef ASM68K_CHECK
+static int pick_quiets(Board *b, u32 *moves, int *scores, int n, const u32 *tried, u32 *aside_top,
+                       int *nunder, const int *hist)
+{
+    u32 cm[MAX_MOVES], ca[MAX_MOVES];
+    int cs[MAX_MOVES], cnu = *nunder, i, kc, ka;
+    for (i = 0; i < n; i++)
+        cm[i] = moves[i];
+    for (i = 0; i < *nunder; i++)
+        ca[MAX_MOVES - 1 - i] = *(aside_top - i);
+    kc = pick_quiets_c(b, cm, cs, n, tried, ca + MAX_MOVES - 1, &cnu, hist);
+    ka = pick_quiets_68k(b, moves, scores, n, tried, aside_top, nunder, hist);
+    if (ka != kc || *nunder != cnu) {
+        fprintf(stderr, "pick_quiets: 68k %d kept %d aside, C %d kept %d aside\n", ka, *nunder, kc, cnu);
+        abort();
+    }
+    for (i = 0; i < kc; i++)
+        if (moves[i] != cm[i] || scores[i] != cs[i]) {
+            fprintf(stderr, "pick_quiets: 68k and C differ at %d\n", i);
+            abort();
+        }
+    for (i = 0; i < cnu; i++)
+        if (*(aside_top - i) != ca[MAX_MOVES - 1 - i]) {
+            fprintf(stderr, "pick_quiets: the under-promotions differ at %d\n", i);
+            abort();
+        }
+    return ka;
+}
+#else
+#define pick_quiets pick_quiets_68k
+#endif
+#else
+#define pick_quiets pick_quiets_c
+#endif
+
 /* The next move, or 0. pk->special: the move belongs to the bands the search does not prune
  * or reduce (table move, queen promotion, good capture, killers, countermove). */
 static u32 next_move(Picker *pk, Board *b)
 {
     u32 m;
-    int i;
     for (;;) {
         switch (pk->stage) {
         case ST_EVASIONS:
@@ -498,21 +564,8 @@ static u32 next_move(Picker *pk, Board *b)
             /* the rest of the full list: quiet moves (not yet tried) by history, and the
              * under-promotions kept aside in generation order */
             pk->n = gen_legal_ci(b, &pk->ci, pk->moves);
-            for (i = 0, pk->i = 0; i < pk->n; i++) {
-                u32 q = pk->moves[i];
-                int promo = M_PROMO(q);
-                if (promo && promo != QUEEN) {
-                    if (q != pk->tt)
-                        pk->aside[MAX_MOVES - 1 - pk->nunder++] = q;
-                    continue;
-                }
-                if (!is_quiet_move(q) || q == pk->tt || q == pk->killer1 || q == pk->killer2
-                    || q == pk->counter)
-                    continue;
-                pk->moves[pk->i] = q;
-                pk->scores[pk->i++] = history[SQUARES(b)[M_FROM(q)] & 15][M_TO(q)];
-            }
-            pk->n = pk->i;
+            pk->n = pick_quiets(b, pk->moves, pk->scores, pk->n, &pk->tt, pk->aside + MAX_MOVES - 1,
+                                &pk->nunder, &history[0][0]);
             pk->i = 0;
             pk->sorted = 0;
             pk->stage = ST_QUIET;
