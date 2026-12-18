@@ -217,8 +217,10 @@ PPCV0   EQU 4E03h       ; FPPC: PPEV's kept pawn part (2), then PPLST: the kept 
 PPLST   EQU 4E05h       ;   (17 bytes, to 4E15h)
         ASSERT  (PPLST >> 8) == ((PPLST + 16) >> 8)
 PKRT    EQU 4E20h       ; FPPK: the run address of ppk.asm (to 4F7Fh at most; the history rows start at 4F80h)
-DEFC    EQU 4E40h       ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 4E67h); inside PKRT's
-                        ;   run area, so FSEEO and FPPK do not combine (core.asm ASSERTs it)
+DEFC    EQU 7270h       ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 7297h), in the free rest of
+                        ;   SEE's page after SEEG (xaver3/T; at 4E40h until then, inside FPPK's PKRT run area)
+        ASSERT  (DEFC >> 8) == ((DEFC + MAXPLY - 1) >> 8)
+        ASSERT  DEFC > SEEG + 32
 UNDO    EQU 5000h       ; undo records, 16 bytes apart (64)
 MVSTK   EQU 5400h       ; move entries: from, to, flag, order score
 MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)

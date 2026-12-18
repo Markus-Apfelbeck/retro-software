@@ -399,10 +399,6 @@ PEQH    EQU 2
         DISPLAY "FQDEV reads the piece counts (FPC)"
         ASSERT  0
         ENDIF
-        IF FSEEO && FPPK
-        DISPLAY "FSEEO's DEFC (4E40h) lies in FPPK's code at PKRT (4E20h-4F7Fh): one or the other"
-        ASSERT  0
-        ENDIF
 
         DEVICE NOSLOT64K
         IF FNULL && !(FPC && FLMR && FTT)
