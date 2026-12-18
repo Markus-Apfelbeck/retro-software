@@ -27,6 +27,8 @@ colours; SPRT with H0 0 and H1 10 Elo, alpha = beta = 0.05):
 - **Attack on the king** (option KingAttack; attack units on the king's zone from the same
   scan, squared, with at least two attackers), on top of the above: 13,634 games, score
   0.522, +15.1 Elo [+10.4, +19.8].
+- **The three together at 50,000 nodes a move**, against Willi I: 2,726 games, score 0.640,
+  +99.8 Elo [+88.3, +111.4] (SPRT H0 0, H1 10: accepted).
 - Implemented, not yet measured: PawnStructure (connected and backward pawns, in the pawn
   table) and PieceTerms (rooks and queens on the 7th, outposts, pieces attacked by pawns).
 
