@@ -235,13 +235,23 @@ SEGDIV: xor     a
         sub     2
 .v2:    or      a
         ret     z                       ; no segment: no table
-        ld      b,TTMAXS                ; the largest power of two <= A, <= TTMAXS (16 in the release)
+        ld      b,16                    ; the largest power of two <= A, <= 16
 .v3:    cp      b
         jr      nc,.v4
         srl     b
         jr      .v3
 .v4:    ld      a,b
         ld      (ETTN),a
+        IF TTMAXS < 16
+;  TTMAXS (xaver2/r800, 18 Dec 2026): the table keeps its ETTN segments (the
+;  bitbase and the book stay where the release puts them, INITT clears them all)
+;  but indexes only the first TTMAXS of them: a smaller table on the same
+;  machine, to measure what the turbo R's memory is worth to the table.
+        cp      TTMAXS
+        jr      c,.v5
+        ld      a,TTMAXS
+.v5:
+        ENDIF
         dec     a
         ld      (TTSM),a
         ld      a,30h
