@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """check: run a Willi build against the signatures of its version (tests/signatures.json).
 
-  python3 tests/check.py BINARY CONFIG [VERSION]
+  python3 tests/check.py BINARY CONFIG [VERSION [OPTION=VALUE ...]]
       BINARY   the command-line program (build/willi)
       CONFIG   "default" or "dnix": which lines of the version apply (c/config.h)
       VERSION  defaults to the last version in the file
+      OPTION=VALUE  UCI options set before each bench line's own: an earlier version searched by
+               a later build with the options that make it so (LazyEval=false: Willi II)
 
 Prints one PASS or FAIL line per check and exits non-zero on any FAIL. A node count that moves
 is a failure: two builds of one version must search the same tree, node for node.
@@ -25,11 +27,12 @@ def run(binary, *args):
 
 
 def main():
-    if len(sys.argv) not in (3, 4):
+    if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     binary, config = os.path.abspath(sys.argv[1]), sys.argv[2]
     spec = json.load(open(os.path.join(HERE, "signatures.json")))["versions"]
-    version = sys.argv[3] if len(sys.argv) == 4 else list(spec)[-1]
+    version = sys.argv[3] if len(sys.argv) >= 4 else list(spec)[-1]
+    pre = sys.argv[4:]
     v = spec[version]
     fails = 0
 
@@ -41,11 +44,11 @@ def main():
     for b in v["bench"]:
         if config not in b["config"]:
             continue
-        out = run(binary, "bench", str(b["depth"]), *b["options"])
+        out = run(binary, "bench", str(b["depth"]), *(pre + b["options"]))
         total = [l for l in out.splitlines() if l.startswith("bench total")][0].split()
         got = (int(total[4]), total[6])          # "bench total dD nodes N signature S ..."
         want = (b["nodes"], b["signature"])
-        report(got == want, "bench d%d %s" % (b["depth"], " ".join(b["options"]) or "defaults"),
+        report(got == want, "bench d%d %s" % (b["depth"], " ".join(pre + b["options"]) or "defaults"),
                "%d nodes, %s" % got, "%d nodes, %s" % want)
 
     s = v["perft_suite"]
