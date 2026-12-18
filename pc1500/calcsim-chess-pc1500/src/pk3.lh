@@ -1,0 +1,334 @@
+; pk3.lh: the attack tests (the 6510's ATTKD, CHKME, ATTOPP, ILLEG, ILPC, INCK).
+;
+; The board page has the sentinel in every off-board cell, so a line walk is "XL += step, read (X)": 0 empty, SENT
+; the edge, else a piece; no square test. A step is written into the ADI's immediate of the walk (one store, then
+; 7 cycles a square).
+
+.macro AKN d                ; one knight square, chained from the last
+        REC
+        LDA XL
+        ADI A,\d
+        STA XL
+        LDA (X)
+        CPA UL
+        BZS AKY1
+.endm
+.macro AKR d, m             ; one ray from TC: the first piece, of the right kind and colour (UL)
+        LDA (TC)
+        STA XL
+_l\@:   STEP \d
+        LDA (X)
+        BZS _l\@
+        ANI A,\m
+        CPA UL
+        BZS AKYES
+.endm
+
+;===================================================================== ATTKD
+; In: A = the square, ATBY = the attacking colour (0, 8). Out: A = 1 (NZ) attacked, 0 (Z) not. Keeps Y and UH.
+; Clobbers X, UL, TC, AKT. Order of the tests as the 6510's (pawns, knights, king, rook and queen, bishop and queen);
+; the counts in CT skip the classes the attacker no longer has.
+ATTOPP: STA (TC)            ; (ATTOPP: the side not to move attacks)
+        LDA (STM)
+        EAI 8
+        STA (ATBY)
+        LDA (TC)
+ATTKD:  STA (TC)
+        STA XL
+        LDI XH,>BRD
+        LDA (ATBY)
+        ORI A,1
+        STA UL              ; an attacking pawn's code
+        LDA (ATBY)
+        BZR AKBL
+        LDA XL              ; White's pawns attack from below (TC - 11h, TC - 0Fh)
+        REC
+        ADI A,0EFh
+        BCH AKP
+AKBL:   LDA XL              ; Black's from above (TC + 0Fh, TC + 11h)
+        REC
+        ADI A,0Fh
+AKP:    STA XL
+        LDA (X)
+        CPA UL
+        BZS AKY1
+        INC XL
+        INC XL
+        LDA (X)
+        CPA UL
+        BZS AKY1
+        INC UL              ; the knight's code (colour | 2)
+        LDA UL
+        AEX
+        ORI A,CT_EPCN
+        STA XL
+        LDI XH,>CT
+        LDA (X)
+        BZS AKKG            ; no knight
+        LDI XH,>BRD
+        LDA (TC)
+        STA XL
+        AKN 21h
+        AKN 0FEh
+        AKN 0F3h
+        AKN 0FCh
+        AKN 0E4h
+        AKN 0FCh
+        AKN 0F3h
+        AKN 0FEh
+        BCH AKKG
+AKY1:   LDI A,1
+        RTN
+AKKG:   LDA (ATBY)          ; the king: it attacks TC iff TC - its square is itself a line step (DIRT[d] = d)
+        SHL
+        STA XL
+        LDI XH,>PLIST
+        LDA (TC)
+        SEC
+        SBC (X)
+        BZS AKK9
+        STA XL
+        LDI XH,>DIRT
+        CPA (X)
+        BZS AKYES
+AKK9:   LDA (ATBY)          ; rooks and queens: the four straight rays, (code & 0Eh) = colour | 6
+        ORI A,6
+        STA UL
+        SJP EPC
+        STA (AKT)
+        LDA UL
+        INC A
+        SJP EPC
+        ORA (AKT)
+        BZS AKB             ; no rook, no queen
+        LDI XH,>BRD
+        AKR 0x1, 0Eh
+        AKR 0xff, 0Eh
+        AKR 0x10, 0Eh
+        AKR 0xf0, 0Eh
+AKB:    LDA (ATBY)          ; bishops and queens: the diagonals, (code & 0Dh) = colour | 5
+        ORI A,5
+        STA UL
+        SJP EPC
+        STA (AKT)
+        LDA UL
+        INC A
+        INC A
+        SJP EPC
+        ORA (AKT)
+        BZS AKNO            ; no bishop, no queen
+        LDI XH,>BRD
+        AKR 0x11, 0Dh
+        AKR 0xf, 0Dh
+        AKR 0xef, 0Dh
+        AKR 0xf1, 0Dh
+AKNO:   LDI A,0
+        RTN
+AKYES:  LDI A,1
+        RTN
+; EPC: A = the count of the pieces with code A (CT). Clobbers X.
+EPC:    AEX
+        ORI A,CT_EPCN
+        STA XL
+        LDI XH,>CT
+        LDA (X)
+        RTN
+
+; CHKME: is the side to move in check? A = 1 (NZ) yes, 0 (Z) no.
+CHKME:  LDA (STM)
+        SHL
+        STA XL
+        LDI XH,>PLIST
+        LDA (X)
+        JMP ATTOPP
+
+;===================================================================== ILLEG
+; After MAKE: is the mover's king attacked? A = 1 (NZ) yes, 0 (Z) no. The shortcut for a node not in check and a
+; mover that is not the king and not an e.p. capture: only a slider on the line from the king through MFROM can now
+; reach it; the other cases take ATTKD's full test (ILFULL). Clobbers A, X, UL, TB-TE, ATBY.
+ILLEG:  LDA (STM)
+        STA (ATBY)          ; the attacker: the side to move now
+        EAI 8
+        SHL                 ; the mover's king: slot 0 or 16
+        STA XL
+        LDI XH,>PLIST
+        LDA (X)
+        STA (TC)
+        LDA (MFLAG)
+        BII A,80h
+        BZR ILFULL          ; e.p.
+        LDA (MPC)
+        ANI A,7
+        CPI A,3
+        BZS ILFULL          ; the king moved
+        LDA (INCHK)
+        BII A,1
+        BZR ILFULL          ; the node was in check
+        LDA (MFROM)         ; the line from the king through MFROM
+        SEC
+        SBC (TC)
+        STA XL
+        LDI XH,>DIRT
+        LDA (X)
+        BZS ILRET           ; (Z, A = 0) not on a line
+; ILLN: the line of step A from the king TC (SRMV's inline head enters here)
+ILLN:   STA (TD)
+        STA (IL1A+1)
+        LDA (TC)
+        STA XL
+        LDI XH,>BRD
+; IL1: the walk on from X (BRD:square) by the step in IL1A's immediate and TD
+IL1:    LDA XL
+        REC
+IL1A:   ADI A,0             ; (patched: the step)
+        STA XL
+        LDA (X)
+        BZS IL1
+        CPI A,SENT
+        BZS ILOK            ; off the board
+        STA (TE)
+; ILPC: the piece TE on the line of step TD: an attack when it is an ATBY slider of the line's kind
+ILPC:   LDA (TD)
+        SHR                 ; a rook's line: the step even (+-10h), or +-1
+        BCR ILORTH
+        ADI A,3             ; (C set: +4) odd: bit 3 of (step >> 1) + 4 is clear for +-1 only
+        ANI A,8
+        BZS ILORTH
+        LDA (ATBY)          ; a diagonal: bishop or queen of ATBY (code & 0Dh = ATBY | 5)
+        ORI A,5
+        STA (TB)
+        LDA (TE)
+        ANI A,0Dh
+        BCH ILCMP
+ILORTH: LDA (ATBY)          ; a straight line: rook or queen (code & 0Eh = ATBY | 6)
+        ORI A,6
+        STA (TB)
+        LDA (TE)
+        ANI A,0Eh
+ILCMP:  CPA (TB)
+        BZR ILOK
+        LDI A,1
+        RTN
+ILOK:   LDI A,0
+ILRET:  RTN
+ILFULL: LDA (TC)
+        JMP ATTKD
+
+;===================================================================== INCK
+; Out: A = 1 (NZ) when the side to move (STM) is in check after the move MFROM -> MTO of piece MPC, else 0 (Z).
+INCK:   LDA (MFLAG)
+        ANI A,0C0h
+        BZR CHKME           ; castling, e.p.: the full test
+        LDA (STM)           ; the king in question
+        SHL
+        STA XL
+        LDI XH,>PLIST
+        LDA (X)
+        STA (TC)
+        LDA (MPC)
+        ANI A,7
+        CPI A,3
+        BZS INDISC          ; a king move checks only by discovery
+        LDA (MTO)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        STA (TE)            ; the piece on MTO (promoted if so)
+        ANI A,7
+        CPI A,1
+        BZS INPAWN
+        CPI A,2
+        BZS INKN
+        LDA (TC)            ; a slider: on a line to the king, of its kind, nothing between
+        SEC
+        SBC (MTO)
+        STA XL
+        LDI XH,>DIRT
+        LDA (X)
+        BZS INDISC
+        STA (INWA+1)
+        SHR                 ; (as ILPC) a rook's line?
+        BCR INOR
+        ADI A,3
+        ANI A,8
+        BZS INOR
+        LDA (TE)            ; diagonal: bishop or queen (bit 0)
+        BII A,1
+        BZS INDISC
+        BCH INWALK
+INOR:   LDA (TE)            ; straight: rook or queen (bit 1)
+        BII A,2
+        BZS INDISC
+INWALK: LDA (MTO)
+        STA XL
+        LDI XH,>BRD
+INW1:   LDA XL
+        REC
+INWA:   ADI A,0             ; (patched: the step)
+        STA XL
+        CPA (TC)
+        BZS INYES
+        LDA (X)
+        BZS INW1
+        BCH INDISC
+INKN:   LDA (TC)            ; a knight: |TC - MTO| one of 21h, 1Fh, 12h, 0Eh
+        SEC
+        SBC (MTO)
+        BCS INK1
+        EAI 0FFh
+        INC A
+INK1:   CPI A,21h
+        BZS INYES
+        CPI A,1Fh
+        BZS INYES
+        CPI A,12h
+        BZS INYES
+        CPI A,0Eh
+        BZS INYES
+        BCH INDISC
+INPAWN: LDA (STM)           ; the mover is the other colour: a white pawn checks a king 0Fh or 11h above it
+        BZS INPW
+        LDA (TC)
+        SEC
+        SBC (MTO)
+        CPI A,0Fh
+        BZS INYES
+        CPI A,11h
+        BZS INYES
+        BCH INDISC
+INPW:   LDA (TC)
+        SEC
+        SBC (MTO)
+        CPI A,0F1h
+        BZS INYES
+        CPI A,0EFh
+        BZS INYES
+INDISC: LDA (MFROM)         ; discovered: the first piece on the line from the king through MFROM
+        SEC
+        SBC (TC)
+        STA XL
+        LDI XH,>DIRT
+        LDA (X)
+        BZS INNO
+        STA (TD)
+        STA (IND1+1)
+        LDA (TC)
+        STA XL
+        LDI XH,>BRD
+IND0:   LDA XL
+        REC
+IND1:   ADI A,0             ; (patched: the step)
+        STA XL
+        LDA (X)
+        BZS IND0
+        CPI A,SENT
+        BZS INNO
+        STA (TE)
+        LDA (STM)
+        EAI 8
+        STA (ATBY)          ; the mover
+        JMP ILPC
+INYES:  LDI A,1
+        RTN
+INNO:   LDI A,0
+        RTN

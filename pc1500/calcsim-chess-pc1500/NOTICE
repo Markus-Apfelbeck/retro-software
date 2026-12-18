@@ -1,0 +1,36 @@
+CalcSim Chess PC-1500 2026.1: notice on its parts and their terms
+
+1. The program and the engine
+
+   The source (src/ but src/tables.lh), the shell's BASIC lines
+   (shell/), the build (build.sh, tools/layout.py, tools/lhmac.py,
+   tools/mkshell.py) and the documents are the project's own work, MIT
+   (LICENSE), derived from MicroChess, Copyright 1976 Peter Jennings,
+   benlo.com. Peter Jennings has given the project his consent to use
+   MicroChess and its derivations. The engine is the LEO engine of
+   CalcSim Chess C64 (c64/calcsim-chess-c64 in this repository) in its
+   reduced form "LEO pocket", translated routine by routine from the 6510
+   to the LH5801.
+
+2. The engine's tables
+
+   src/tables.lh holds the engine's constant tables (piece-square values,
+   the attack and line tables, the opening book) exactly as LEO pocket's
+   6510 program holds them after its start-up, laid out for the LH5801.
+   They are CalcSim Chess C64's: its NOTICE gives their sources (the
+   opening lines from lichess-org/chess-openings, CC0-1.0; the evaluation
+   tables fitted by the project's tuner, starting from Tomasz
+   Michniewski's "Simplified Evaluation Function").
+
+3. The assembler
+
+   tools/asm.ts and tools/opcodes.ts are the museum's LH5801 assembler,
+   the project's own work (MIT), copied unchanged but for one import
+   path; tools/lhasm.mts is its command-line front end.
+
+4. Sharp
+
+   No byte of Sharp's ROMs is part of this program. It calls two entry
+   points of the PC-1500's system ROM (the key wait at E243 and the
+   character font at FCA0), as the PC-1500 Technical Reference Manual
+   describes them; BASIC's LPRINT drives the CE-150.

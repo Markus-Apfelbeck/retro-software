@@ -1,0 +1,548 @@
+; pk2.lh: MAKE and UNMAKE (the 6510's MAKEC, SCSUB, SCADD, UNMAKE, CRSQ, UNCAST, MOVPC, MVREST).
+;
+; The undo record is the run of cells MFROM .. S2H (RECLEN bytes), copied to and from the record stack at UPTR by TIN
+; (7 cycles a byte); the 6510 keeps one byte plane per field and an index UIX. The CT record of a piece code holds
+; its value pages, its index bits, its phase weight and its count, reached by AEX (code x 16) and LIN U.
+
+;===================================================================== MAKE
+; In: X = the move entry (score, from, to, flag). Out: the move made: BRD, SLT, PLIST, STM, CASTL, EPSQ, HMC, SCORE,
+; SCOREE, PHASE, the counts, PPOK/PPOKP; the record at UPTR, UPTR past it; MFROM .. MCSQ describe the move.
+; Clobbers A, X, Y, U, TA-TE, TL, TSQ, TCODE.
+MAKE:   INC X               ; past the score
+        LDI YH,0
+        LDI YL,MFROM
+        TIN                 ; MFROM
+        TIN                 ; MTO
+        TIN                 ; MFLAG (Y = MPC now)
+        LDA (MFLAG)
+        BII A,80h
+        BZR MKEP
+        LDA (MTO)           ; the victim's square: MTO
+        BCH MKV
+MKEP:   LDA (MTO)           ; e.p.: MFROM's rank, MTO's file
+        ANI A,0Fh
+        STA (TA)
+        LDA (MFROM)
+        ANI A,0F0h
+        ORA (TA)
+MKV:    STA (TSQ)
+        LDI XH,>BRD
+        LDA (MFROM)
+        STA XL
+        LDA (X)
+        SIN Y               ; MPC
+        LDI XH,>SLT
+        LDA (X)
+        SIN Y               ; MSLOT
+        LDA (TSQ)
+        STA XL
+        LDA (X)
+        SIN Y               ; MCSL (read only after a capture)
+        LDI XH,>BRD
+        LDA (X)
+        SIN Y               ; MCAP
+        LDA XL
+        SIN Y               ; MCSQ
+        LDA (UPTRH)         ; the record: MFROM .. S2H, to UPTR
+        STA YH
+        LDA (UPTRL)
+        STA YL
+        LDI XH,0
+        LDI XL,MFROM
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        LDA YH
+        STA (UPTRH)
+        LDA YL
+        STA (UPTRL)
+        LDA (MCAP)
+        BZS MK3
+        ; a capture: the victim's slot out of the list, its count and phase weight, its square empty, its value out
+        LDI XH,>PLIST
+        LDA (MCSL)
+        STA XL
+        LDI A,0CCh
+        STA (X)
+        LDA (MCAP)
+        AEX
+        ORI A,CT_PHW
+        STA UL
+        LDI UH,>CT
+        LDA (PHASE)
+        SEC
+        SBC (U)
+        STA (PHASE)
+        INC UL              ; CT_EPCN
+        ADI (U),0FFh
+        LDI XH,>BRD
+        LDA (MCSQ)
+        STA XL
+        STA (TSQ)
+        LDI A,0
+        STA (X)
+        LDA (MCAP)
+        SJP SCSUB
+        BCH MK3P
+MK3:    LDA (MPC)           ; no capture: a pawn move resets the clock, any other counts it
+        ANI A,7
+        CPI A,1
+        BZS MK3P
+        ADI (HMC),1
+        BCH MK4
+MK3P:   LDI A,0
+        STA (HMC)
+        STA (PPOK)
+        STA (PPOKP)
+MK4:    LDI XH,>BRD         ; the from square empty
+        LDA (MFROM)
+        STA XL
+        LDI A,0
+        STA (X)
+        LDA (MFLAG)
+        ANI A,7
+        BZS MK5
+        STA (TA)            ; a promotion: the pawn out, the new piece in
+        LDA (MFROM)
+        STA (TSQ)
+        LDA (MPC)
+        SJP SCSUB
+        LDA (MPC)
+        ANI A,8
+        ORA (TA)
+        STA (TB)
+        AEX
+        ORI A,CT_PHW
+        STA UL
+        LDI UH,>CT
+        LDA (PHASE)
+        REC
+        ADC (U)
+        STA (PHASE)
+        INC UL
+        ADI (U),1           ; the new piece's count + 1
+        LDA (MPC)
+        AEX
+        ORI A,CT_EPCN
+        STA UL
+        ADI (U),0FFh        ; the pawn's - 1
+        LDA (MTO)
+        STA (TSQ)
+        LDA (TB)
+        SJP SCADD
+        BCH MK6
+        ; scmove: VT[to] - VT[from] of the mover into SCORE (White adds, Black subtracts), the end-game difference's
+        ; U[to] - U[from] into SCOREE likewise (the 6510's scbody)
+MK5:    LDA (MPC)
+        STA (TB)
+        AEX
+        STA UL              ; CT_VTP
+        LDI UH,>CT
+        LIN U               ; the low bytes' page
+        STA XH
+        STA YH
+        LDA (MFROM)
+        EOR (U)             ; VTX
+        STA XL
+        LDA (MTO)
+        EOR (U)
+        STA YL
+        INC UL              ; CT_VTH
+        SEC
+        LDA (Y)
+        SBC (X)
+        STA (TD)
+        LIN U               ; the high bytes' page (LIN and STA keep the borrow)
+        STA XH
+        STA YH
+        LDA (Y)
+        SBC (X)
+        STA (TE)
+        LDA (U)             ; the low page again (CT_VTP2); the difference at index | 8
+        STA XH
+        STA YH
+        LDA XL
+        ORI A,8
+        STA XL
+        LDA YL
+        ORI A,8
+        STA YL
+        LDA (MPC)
+        BII A,8
+        BZR MKB
+        LDA (TD)            ; White: SCORE += TD:TE, SCOREE += U[to] - U[from]
+        REC
+        ADC (SCL)
+        STA (SCL)
+        LDA (TE)
+        ADC (SCH)
+        STA (SCH)
+        SEC
+        LDA (Y)
+        SBC (X)
+        BCH MKE
+MKB:    LDA (SCL)           ; Black: SCORE -= TD:TE, SCOREE += U[from] - U[to]
+        SEC
+        SBC (TD)
+        STA (SCL)
+        LDA (SCH)
+        SBC (TE)
+        STA (SCH)
+        SEC
+        LDA (X)
+        SBC (Y)
+MKE:    BCR MKEN            ; SCOREE += the 9-bit difference (C set: 0..255, clear: A - 256)
+        REC
+        ADC (S2L)
+        STA (S2L)
+        BCR MK6
+        ADI (S2H),1
+        BCH MK6
+MKEN:   ADC (S2L)
+        STA (S2L)
+        BCS MK6
+        ADI (S2H),0FFh
+MK6:    LDI XH,>BRD         ; the piece arriving (TB) on the to square, its slot, the list
+        LDA (MTO)
+        STA XL
+        LDA (TB)
+        STA (X)
+        LDI XH,>SLT
+        LDA (MSLOT)
+        STA (X)
+        STA XL
+        LDI XH,>PLIST
+        LDA (MTO)
+        STA (X)
+        LDA (EPSQ)          ; an old e.p. square (CCh: none) out
+        BII A,80h
+        BZR MK7
+        LDI A,0CCh
+        STA (EPSQ)
+MK7:    LDA (MFLAG)         ; castling or a double step
+        ANI A,60h
+        BZS MK9
+        ANI A,40h
+        BZR MKCA
+        LDA (MFROM)         ; a double step: the new e.p. square between
+        REC
+        ADC (MTO)
+        SHR
+        STA (EPSQ)
+        BCH MK9
+MKCA:   SJP CRSQ            ; castling: the rook from its corner (TA) to the square beside the king (TC)
+        SJP MOVPC
+        LDA (TA)
+        STA (TSQ)
+        LDA (TD)
+        SJP SCSUB
+        LDA (TC)
+        STA (TSQ)
+        LDA (TD)
+        SJP SCADD
+MK9:    LDA (CASTL)         ; the rights a move from or to a corner or a king's square keeps
+        BZS MK11
+        STA (TL)
+        LDA (MFROM)
+        SJP CRAND
+        LDA (MTO)
+        SJP CRAND
+        LDA (TL)
+        STA (CASTL)
+MK11:   LDA (STM)
+        EAI 8
+        STA (STM)
+        RTN
+
+; CRAND: TL &= the castling rights kept by a move from or to square A (CRT: a1-h1, then a8-h8). Clobbers A, X.
+CRAND:  CPI A,08h
+        BCR CRA1
+        CPI A,70h
+        BCR CRAX
+        ANI A,07h
+        ORI A,08h
+CRA1:   ORI A,<CRT
+        STA XL
+        LDI XH,>CRT
+        LDA (TL)
+        AND (X)
+        STA (TL)
+CRAX:   RTN
+
+; CRSQ: the castling rook's squares for the king's target MTO: TA its corner, TC the square it goes to
+CRSQ:   LDA (MTO)
+        ANI A,0Fh
+        CPI A,6
+        BZR CRQ
+        LDA (MTO)           ; O-O: h and f
+        INC A
+        STA (TA)
+        DEC A
+        DEC A
+        STA (TC)
+        RTN
+CRQ:    LDA (MTO)           ; O-O-O: a and d
+        DEC A
+        DEC A
+        STA (TA)
+        LDA (MTO)
+        INC A
+        STA (TC)
+        RTN
+; UNCAST: the rook back, from TC to TA
+UNCAST: SJP CRSQ
+        LDA (TA)
+        STA (TB)
+        LDA (TC)
+        STA (TA)
+        LDA (TB)
+        STA (TC)
+; MOVPC: the piece on TA to TC (board, slot, list); TD = the piece, TE = its slot. Clobbers A, X.
+MOVPC:  LDI XH,>BRD
+        LDA (TA)
+        STA XL
+        LDA (X)
+        STA (TD)
+        LDI A,0
+        STA (X)
+        LDI XH,>SLT
+        LDA (X)
+        STA (TE)
+        LDA (TC)
+        STA XL
+        LDA (TE)
+        STA (X)
+        LDI XH,>BRD
+        LDA (TD)
+        STA (X)
+        LDA (TE)
+        STA XL
+        LDI XH,>PLIST
+        LDA (TC)
+        STA (X)
+        RTN
+
+;===================================================================== SCADD, SCSUB
+; SCSUB: SCORE -= the value of piece A on square TSQ (White's view: a black piece's value is added), SCOREE likewise.
+; SCADD: the reverse. Clobbers A, X, Y, U.
+SCADD:  STA (TCODE)
+        SJP SCPTR
+        LDA (TCODE)
+        CPI A,8
+        BCS VSUB
+        BCH VADD
+SCSUB:  STA (TCODE)
+        SJP SCPTR
+        LDA (TCODE)
+        CPI A,8
+        BCS VADD
+VSUB:   LDA (SCL)           ; a white piece: SCORE -= VT, SCOREE -= E
+        SEC
+        SBC (X)
+        STA (SCL)
+        LDA (U)             ; the high bytes' page
+        STA XH
+        LDA (SCH)
+        SBC (X)
+        STA (SCH)
+        LDI A,80h           ; -E = 128 - U
+        SEC
+        SBC (Y)
+        BCH VSE
+VADD:   LDA (SCL)           ; a black piece: SCORE += VT, SCOREE += E
+        REC
+        ADC (X)
+        STA (SCL)
+        LDA (U)
+        STA XH
+        LDA (SCH)
+        ADC (X)
+        STA (SCH)
+        LDA (Y)             ; E = U - 128
+        EAI 80h
+VSE:    BII A,80h           ; SCOREE += A, sign-extended
+        BZR VSEN
+        REC
+        ADC (S2L)
+        STA (S2L)
+        BCR VSEX
+        ADI (S2H),1
+        RTN
+VSEN:   REC
+        ADC (S2L)
+        STA (S2L)
+        BCS VSEX
+        ADI (S2H),0FFh
+VSEX:   RTN
+; SCPTR: for the code TCODE on the square TSQ: X = VTL:index, Y = VTL:index | 8 (the difference), U at CT_VTH
+SCPTR:  LDA (TCODE)
+        AEX
+        STA UL
+        LDI UH,>CT
+        LIN U               ; the low bytes' page; U at CT_VTX
+        STA XH
+        STA YH
+        LDA (TSQ)
+        EOR (U)
+        STA XL
+        ORI A,8
+        STA YL
+        INC UL              ; CT_VTH
+        RTN
+
+;===================================================================== UNMAKE
+; In: UPTR past the last record. Out: the position before that move; the record's cells (MFROM .. S2H) as its MAKE
+; left them; UPTR at the record. Clobbers A, X, Y, U, TB-TE.
+UNMAKE: LDA (UPTRL)
+        SEC
+        SBI A,RECLEN
+        STA XL
+        STA (UPTRL)
+        LDA (UPTRH)
+        SBI A,0
+        STA XH
+        STA (UPTRH)
+        LDA (HMC)           ; the clock before the restore: 0 means the move was a capture or a pawn move
+        BZR UM0
+        STA (PPOK)          ; (A = 0) the pawn caches, as the 6510's UNMAKE clears them
+        LDI A,1             ; the record's MPC (offset 3) and MCAP (offset 6): a pawn among them?
+        STA (TB)
+        LDA XL
+        STA YL
+        LDA XH
+        STA YH
+        INC Y
+        INC Y
+        INC Y
+        LDA (Y)
+        ANI A,7
+        CPI A,1
+        BZS UMPW
+        INC Y
+        INC Y
+        INC Y
+        LDA (Y)
+        ANI A,7
+        CPI A,1
+        BZR UM0
+UMPW:   LDI A,0
+        STA (PPOKP)
+UM0:    LDI YH,0
+        LDI YL,MFROM
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        LDI XH,>BRD         ; the to square empty, then the victim back on its square (MTO, or e.p. MCSQ)
+        LDA (MTO)
+        STA XL
+        LDI A,0
+        STA (X)
+        LDA (MCAP)
+        BZS UMQ
+        LDA (MCSQ)
+        STA XL
+        LDA (MCAP)
+        STA (X)
+        LDI XH,>SLT         ; the victim's slot, list entry, count and phase weight
+        LDA (MCSL)
+        STA (X)
+        STA XL
+        LDI XH,>PLIST
+        LDA (MCSQ)
+        STA (X)
+        LDA (MCAP)
+        AEX
+        ORI A,CT_PHW
+        STA UL
+        LDI UH,>CT
+        LDA (PHASE)
+        REC
+        ADC (U)
+        STA (PHASE)
+        INC UL
+        ADI (U),1
+UMQ:    LDI XH,>BRD         ; the mover back on its square, its slot, the list
+        LDA (MFROM)
+        STA XL
+        LDA (MPC)
+        STA (X)
+        LDI XH,>SLT
+        LDA (MSLOT)
+        STA (X)
+        STA XL
+        LDI XH,>PLIST
+        LDA (MFROM)
+        STA (X)
+        LDA (MFLAG)         ; castling or a promotion (never both)
+        ANI A,47h
+        BZS UM2
+        ANI A,7
+        BZS UMCA
+        STA (TD)            ; a promotion back: the new piece's count and weight out, the pawn's count in
+        LDA (MPC)
+        ANI A,8
+        ORA (TD)
+        AEX
+        ORI A,CT_PHW
+        STA UL
+        LDI UH,>CT
+        LDA (PHASE)
+        SEC
+        SBC (U)
+        STA (PHASE)
+        INC UL
+        ADI (U),0FFh
+        LDA (MPC)
+        AEX
+        ORI A,CT_EPCN
+        STA UL
+        ADI (U),1
+        BCH UM2
+UMCA:   SJP UNCAST
+UM2:    LDA (STM)
+        EAI 8
+        STA (STM)
+        RTN
+
+; MVREST: the cells MFROM .. MCAP of the last record (the move just made), as the 6510's MVREST. Clobbers A, X, Y.
+MVREST: LDA (UPTRL)
+        SEC
+        SBI A,RECLEN
+        STA XL
+        LDA (UPTRH)
+        SBI A,0
+        STA XH
+        LDI YH,0
+        LDI YL,MFROM
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        RTN
