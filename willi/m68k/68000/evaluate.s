@@ -228,9 +228,7 @@ Lev1_end:
 	movl 1588(a4),d0
 	moveq #24,d1
 	cmpl d1,d0
-	jle Lev_ph
-	movl d1,d0
-Lev_ph:
+	jge Lev_mg
 	subl d0,d1
 	muls d0,d2
 	muls d1,d3
@@ -238,6 +236,7 @@ Lev_ph:
 	divs #24,d2
 	jvs Lev_c
 	extl d2
+Lev_mg:
 	tstb 899(a4)
 	jeq Lev_white
 	negl d2
