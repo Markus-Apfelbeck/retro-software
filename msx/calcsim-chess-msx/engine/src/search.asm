@@ -255,6 +255,13 @@ SEARCH: call    NODEC
         ld      a,1
         ld      (FUTON),a
 .sr1b:  call    SETKIL
+        IF FSEEO
+        ld      a,(PLY)                 ; FSEEO: no capture deferred yet
+        add     a,LOW DEFC
+        ld      l,a
+        ld      h,HIGH DEFC
+        ld      (hl),0
+        ENDIF
         IF FSTG
         IF FTT
         call    TTSTAGE                 ; FTT: the table move alone first
@@ -270,6 +277,18 @@ SEARCH: call    NODEC
         jr      SRGEN
         ENDIF
 QS:
+        IF FQTT
+;  FQTT: the quiescence probes the transposition table first. An entry of
+;  this position was stored by a full-width search (TTSTO stores nothing at
+;  DEPTH 0), so its depth is at least the quiescence's 0, and its bound ends
+;  the node by TTPRB's rules (a bound at any window, an exact score at a null
+;  window, never the draw score). The quiescence stores nothing, so its nodes
+;  never replace an entry. TTPRB's side effects (TTBF[PLY], TTMF, TTMT, TTD)
+;  are cells no ancestor reads after its own children start (the null move
+;  keeps TTMF around its child). Cost: one TTFIND per quiescence node.
+        call    TTPRB
+        ret     c                       ; HL = the value, to the caller
+        ENDIF
         IF FQSC
 ;  FQSC (CalcSim Chess C64's QSCMODE 2, as LEO III): CalcSim Chess C64 counts the quiescence ply
 ;  QSPL from the full-width frontier, per ply from the parent's FR_DEP. Mode 2
@@ -357,6 +376,79 @@ SRLOOP: call    PICK
         or      a
         jp      z,QSPRN                 ; FQS: a quiescence move: prune or make
         ENDIF
+        IF FSEEO
+        call    SEEOD                   ; FSEEO: a losing capture of the capture stage waits
+        jp      z,SRNEXT
+        ld      a,(DEPTH)
+        ENDIF
+        IF FLMP
+;  FLMP: late-move pruning, before MAKE. At DEPTH 1 .. LMPD, not in check, a
+;  quiet move (no capture, e.p., castling or promotion in its flag, an order
+;  score below the killers' 37h) that is the n-th move tried, n >= 3 +
+;  DEPTH^2 + LMPA (LEGAL + 1: the legal moves made so far and this one), is
+;  skipped unmade unless it gives a direct check (QCKT) or the side to move
+;  has no knight, bishop, rook or queen (in pawn endings every king move may
+;  decide). The idea is move-count pruning: near the horizon, ordering put
+;  these moves last (history below the killers), and they rarely lift a
+;  score above alpha. LEGAL is never 0 when it prunes, so SREND never reads
+;  a pruned node as mate. Measured on the 37 go positions at depth 4 and in
+;  trial games at 10 s a move: with LMPD 3 the program reached depth 4 in
+;  half the time and lost heavily, because at about four plies a move DEPTH
+;  1-3 is nearly the whole tree (the replies at ply 1 have DEPTH 3) and the
+;  count cut drops the opponent's best quiet replies; LMPD 1 is the default.
+;  In trial games at 10 s (100 pairs each, small samples) LMPD 1 lost about
+;  90 Elo when it pruned from the 4th move (LMPA 0) and played about even
+;  from the 6th (LMPA 2, the default).
+;  Without the pawn-ending guard the KPK bitbase gate found 751 disagreements
+;  in 20,000 positions; with it, none.
+        cp      LMPD + 1
+        jr      nc,.lp9
+        add     a,LOW (LMPN - 1)
+        ld      l,a
+        ld      a,HIGH (LMPN - 1)
+        adc     a,0
+        ld      h,a
+        ld      a,(LEGAL)
+        cp      (hl)
+        jr      c,.lp9                  ; not yet 3 + d^2 moves tried: searched
+        ld      a,(INCHK)
+        rra
+        jr      c,.lp9                  ; in check: every evasion
+        ld      hl,(MVCUR)
+        inc     l
+        inc     l
+        ld      a,(hl)
+        and     0C7h
+        jr      nz,.lp9                 ; e.p., castling, a promotion: searched
+        inc     l
+        ld      a,(hl)
+        cp      37h
+        jr      nc,.lp9                 ; a capture or a killer: searched
+        ld      a,(STM)                 ; no knight, bishop, rook or queen of the
+        or      EPCNL + 2               ; side to move: searched
+        ld      l,a
+        ld      h,EPCNH
+        ld      a,(hl)
+        inc     l
+        inc     l
+        inc     l
+        or      (hl)
+        inc     l
+        or      (hl)
+        inc     l
+        or      (hl)
+        jr      z,.lp9
+        ld      a,(STM)
+        xor     8
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      c,(hl)                  ; C = the enemy king's square
+        ld      hl,(MVCUR)
+        call    QCKT
+        jp      z,SRNEXT                ; no direct check: pruned
+.lp9:   ld      a,(DEPTH)
+        ENDIF
         cp      1
         jr      nz,SRMK
         ld      a,(FUTON)
@@ -431,6 +523,10 @@ SRCALL:
         call    CHKQ                    ; the move gives check: no reduction
         or      a
         jr      nz,.lm9
+        IF FTHR
+        call    THRT                    ; FTHR: a threat of a winning capture: no reduction
+        jr      nz,.lm9
+        ENDIF
         ld      a,(DEPTH)               ; R from the table
         cp      8
         jr      c,.lm1
@@ -612,6 +708,128 @@ SRCRET:                                 ; (FQSC: a full-width parent, see QS)
         ret
         IF FNULL && !FSEE
         INCLUDE "nullk.asm"
+        ENDIF
+        IF FLMP
+LMPN:   DB      3 + LMPA, 6 + LMPA, 11 + LMPA   ; FLMP: LEGAL from which DEPTH 1, 2, 3 prune (3 + d^2 - 1)
+        ENDIF
+        IF FSEEO
+;------------------------------------------------------------------------------
+; SEEOD - defer a losing capture to after the quiet moves (FSEEO)
+;
+;   At a full-width node, not in check, in the capture stage (INCHK bit 6:
+;   the quiet stage still owed; bit 5 clear: not the table move), a capture
+;   (order score 40h or more, no flag: not e.p., not a promotion) whose
+;   capturing piece ranks above its victim (QRK), whose victim is defended
+;   (ATTOPP) and whose exchange loses (SEE < 0) waits: its order score
+;   becomes 0 (no capture-stage entry has one) and DEFC[PLY] counts it.
+;   DEFAPP appends the waiting entries behind the quiet stage's list, where
+;   PICK takes 0-scored entries last, in list order. MVV-LVA orders captures
+;   by the victim first, so a queen that takes a defended pawn came before
+;   every quiet move and every killer. A futile DEPTH 1 node that generates
+;   no quiet stage drops its waiting captures (SEE < 0 at a node already 1.5
+;   pawns below alpha). The tests are QSPRN's, in its order: the rank test
+;   spares SEE most calls. Measured on the 37 go positions at depth 4:
+;   79,717 nodes instead of 88,541 at 2.9 % more T-states a node, 7.4 % less
+;   machine time; the mate set found the same mates.
+;
+;   In:       MVCUR, INCHK, PLY, BRD.
+;   Out:      Z: deferred; NZ: search it.
+;   Clobbers: everything, IX, IY.
+;------------------------------------------------------------------------------
+SEEOD:  ld      a,(INCHK)
+        and     61h
+        cp      40h
+        ret     nz                      ; in check, the table move, or no quiet stage owed
+        ld      hl,(MVCUR)
+        inc     l
+        inc     l
+        ld      a,(hl)
+        or      a
+        ret     nz                      ; e.p., a promotion
+        inc     l
+        ld      a,(hl)
+        cp      40h
+        jr      c,.no                   ; not a capture's order score (40h + 8 x victim - attacker)
+        ld      hl,(MVCUR)
+        ld      b,(hl)                  ; B = from
+        inc     l
+        ld      c,(hl)                  ; C = to
+        ld      h,BRDH
+        ld      l,b
+        ld      a,(hl)
+        and     7
+        add     a,QRK & 0FFh
+        ld      e,a
+        ld      d,QRK >> 8
+        ld      a,(de)
+        ld      b,a                     ; B = the attacker's rank
+        ld      l,c
+        ld      a,(hl)
+        and     7
+        add     a,QRK & 0FFh
+        ld      e,a
+        ld      a,(de)                  ; the victim's rank
+        cp      b
+        jr      nc,.no                  ; worth as much or more: a good capture
+        ld      a,c
+        call    ATTOPP
+        jr      z,.no                   ; undefended
+        call    SEE
+        jp      p,.no                   ; the exchange does not lose
+        ld      hl,(MVCUR)
+        inc     l
+        inc     l
+        inc     l
+        ld      (hl),0                  ; the mark
+        ld      a,(PLY)
+        add     a,LOW DEFC
+        ld      l,a
+        ld      h,HIGH DEFC
+        inc     (hl)
+        xor     a                       ; Z: deferred
+        ret
+.no:    or      1                       ; NZ
+        ret
+;------------------------------------------------------------------------------
+; DEFAPP - the deferred captures behind the quiet stage (FSEEO)
+;
+;   After the quiet stage's generation (MVCUR = its first entry, MVPUT past
+;   its last), the node's DEFC[PLY] waiting captures are copied to MVPUT:
+;   they are the 0-scored entries below MVCUR, found from MVCUR down (the
+;   node's capture-stage entries are the only ones there before its
+;   parent's).
+;
+;   Clobbers: A, BC, DE, HL.
+;------------------------------------------------------------------------------
+DEFAPP: ld      a,(PLY)
+        add     a,LOW DEFC
+        ld      l,a
+        ld      h,HIGH DEFC
+        ld      a,(hl)
+        or      a
+        ret     z
+        ld      c,a                     ; C = how many
+        ld      hl,(MVCUR)
+        ld      de,(MVPUT)
+.a1:    dec     hl
+        ld      a,(hl)                  ; an entry's order score (HL = its last byte)
+        dec     hl
+        dec     hl
+        dec     hl                      ; HL = the entry
+        or      a
+        jr      nz,.a1
+        push    hl
+        push    bc
+        ldi
+        ldi
+        ldi
+        ldi
+        pop     bc                      ; (LDI counts BC down)
+        pop     hl
+        dec     c
+        jr      nz,.a1
+        ld      (MVPUT),de
+        ret
         ENDIF
         IF FQS
 ;------------------------------------------------------------------------------
@@ -897,6 +1115,9 @@ SREND:
         call    GENQ
         ELSE
         call    GEN
+        ENDIF
+        IF FSEEO
+        call    DEFAPP                  ; FSEEO: the deferred captures after the quiet moves
         ENDIF
         ld      hl,(MVPUT)
         ld      (MVHI),hl
@@ -1236,7 +1457,9 @@ ELAPS:  di
 ;             2 only move).
 ;   Clobbers: AF, BC, DE, HL, IX, IY, AF', BC', DE', HL'.
 ;------------------------------------------------------------------------------
-THINK:
+; THKSETB: THINK's set-up up to the one-move test, as a macro, so that FCOLD
+; can assemble it in cold.asm (THKS) instead of here.
+        MACRO   THKSETB
         IF FTT
         ld      hl,TTGEN                ; FTT: a new search generation (the age)
         inc     (hl)
@@ -1284,12 +1507,20 @@ THINK:
         ld      hl,(RMHI)
         or      a
         sbc     hl,de
+        ENDM
+THINK:
+        IF FCOLD
+        call    THKS                    ; NZ: THINK ends (one legal move, or a book move)
+        ret     nz
+        ELSE
+        THKSETB
         jr      nz,.tk1
         ld      a,2                     ; only one move
         ld      (RKIND),a
         ret
 .tk1:   call    BOOK
         ret     nz
+        ENDIF
         ld      a,1
         ld      (CDEP),a
 ID1:    ld      hl,LOWB
@@ -1570,7 +1801,8 @@ BOOK:   xor     a
 ; [1] Chess Programming Wiki, "Perft Results",
 ;     https://www.chessprogramming.org/Perft_Results
 ;------------------------------------------------------------------------------
-PERFT:  call    CHKME
+        MACRO   PERFTB                 ; (PERFT's body: assembled here, or with FCOLD in cold.asm)
+        call    CHKME
         ld      (INCHK),a
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
@@ -1621,6 +1853,10 @@ PERFT:  call    CHKME
         call    UNMAKE
         call    NEXTMV
         jr      .pf1
+        ENDM
+        IF !FCOLD
+PERFT: PERFTB
+        ENDIF
 
         IF FQSC
         ASSERT  (LOW SRCRET) != (LOW SRQRET) && (LOW SRCRET) != (LOW IDRET)

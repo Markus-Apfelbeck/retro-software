@@ -56,6 +56,9 @@ INIT1:  call    DIRINI
         ld      bc,8
         ldir
         ENDIF
+        IF FCOLD
+        call    COLDCP                  ; the cold code to 4C00h, before ZINIT overwrites it
+        ENDIF
         ld      a,1
         ld      (I1DONE),a
         jp      ZINIT                   ; B2: the key tables (and the end of this code)
@@ -379,6 +382,30 @@ PSTIX2: DB 0, 0, 0, 0                           ; -
         DB 88h, KPSTH, LOW VALQE, HIGH VALQE    ; 7 queen
 ; PHWT: the phase weight by type (N, B 1, R 2, Q 4; pawn, king 0), the 6510's PHW; VTINIT copies it to PHW
 PHWT:   DB 0, 0, 1, 0, 0, 1, 2, 4
+        ENDIF
+        IF FCOLD
+;------------------------------------------------------------------------------
+; COLDCP - copy the cold code (cold.asm) to COLDRT, 4C00h
+;
+;   The four chunks travel in the upper halves of ZB2's pages 7, 9-11, which
+;   are zeros in the program file and become Zobrist key bytes when ZINIT
+;   runs; INIT1 copies them end to end before it jumps to ZINIT.
+;   Clobbers: A, BC, DE, HL, flags.
+;------------------------------------------------------------------------------
+COLDCP: ld      de,COLDRT
+        ld      hl,COLDPG
+.c:     ld      a,(hl)
+        or      a
+        ret     z
+        inc     hl
+        push    hl
+        ld      h,a
+        ld      l,80h
+        ld      bc,128
+        ldir
+        pop     hl
+        jr      .c
+COLDPG: DB      ZB2H + 7, ZB2H + 9, ZB2H + 10, ZB2H + 11, 0     ; (cold.asm's chunk pages, in chunk order)
         ENDIF
 
         IF FPPK

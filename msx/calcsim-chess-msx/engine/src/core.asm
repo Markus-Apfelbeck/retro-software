@@ -253,6 +253,48 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
 
+        IFNDEF FCOLD
+        DEFINE FCOLD 0                  ; 1: THINK's set-up, GENLEG and KPKSET run from 4C00h-4CFFh (cold.asm), which
+        ENDIF                           ; frees code room in 0100h-2FFFh for the search options below
+        IFNDEF FLMP
+        DEFINE FLMP 0                   ; 1: late-move pruning of quiet moves at DEPTH 1 .. LMPD (search.asm SRLOOP)
+        ENDIF
+        IFNDEF LMPD
+        DEFINE LMPD 1                   ; FLMP: the deepest DEPTH that prunes, 1-3
+        ENDIF
+        IFNDEF LMPA
+        DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
+        ENDIF
+        IFNDEF FTHR
+        DEFINE FTHR 0                   ; 1: LMR leaves a quiet move unreduced when it threatens a winning capture (THRT)
+        ENDIF
+        IF FTHR && !(FLMR && FSEE)
+        DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FQTT
+        DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
+        ENDIF
+        IFNDEF FSEEO
+        DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
+        ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IF FLMP && !(FSTG && FPC)
+        DISPLAY "FLMP prunes the quiet stage (FSTG) and reads the piece counts (FPC)"
+        ASSERT  0
+        ENDIF
+        IF FQTT && !FTT
+        DISPLAY "FQTT probes FTT's table"
+        ASSERT  0
+        ENDIF
+        IF FSEEO && !(FSEE && FSTG && FQS)
+        DISPLAY "FSEEO needs FSEE (SEE), FSTG (the quiet stage it defers to) and FQS (QRK)"
+        ASSERT  0
+        ENDIF
+        IF FSEEO && FPPK
+        DISPLAY "FSEEO's DEFC (4E40h) lies in FPPK's code at PKRT (4E20h-4F7Fh): one or the other"
+        ASSERT  0
+        ENDIF
+
         DEVICE NOSLOT64K
         IF FNULL && !(FPC && FLMR && FTT)
         DISPLAY "FNULL needs FPC (FMU), FLMR (CHILD's reduction) and FTT"
@@ -325,6 +367,12 @@ SEEEND:
         INCLUDE "init1.asm"
         IF FPPK
         INCLUDE "ppk.asm"               ; the passers' king terms, copied to PKRT by INIT1 (PPCP)
+        ENDIF
+
+; With FCOLD, more code that runs only between moves travels in two more of
+; those upper halves and runs from 4C00h (cold.asm).
+        IF FCOLD
+        INCLUDE "cold.asm"
         ENDIF
 
 ; The piece-square source pages are read only by VTINIT at ENG_INIT (and by
