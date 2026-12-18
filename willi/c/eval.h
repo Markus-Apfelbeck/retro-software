@@ -36,6 +36,15 @@ extern EvalWeights W;
 /* Evaluation switches (UCI check options), each a term under test; the defaults give the
  * evaluation as it was before the switch existed (15 Dec 2026), except for the terms that
  * Willi II accepted (18 Dec 2026), which are on. */
+/* The mobility scan's results (eval.c mobility_scan(); m68k/mobscan.s writes the same 48 bytes):
+ * per side the safe squares of its knights, bishops, rooks and queens, each less its base, and
+ * the attack units and attackers on the enemy king's zone. */
+typedef struct {
+    int mob[2][4];
+    int katt_units[2];
+    int katt_n[2];
+} MobScan;
+
 extern int eval_tuned;                   /* TunedEval: the Texel-fitted weights of eval_tuned.c (on since Willi II) */
 extern const EvalWeights eval_tuned_weights;
 extern const short eval_tuned_pst[2][5][64];  /* mg, eg; pawn..queen, as the hand tables */
