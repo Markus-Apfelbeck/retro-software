@@ -826,6 +826,7 @@ static int qsearch_c(int alpha, int beta, int ply, int check);
 #ifndef LAZY_MARGIN
 #define LAZY_MARGIN 150
 #endif
+int lazy_margin = LAZY_MARGIN;              /* UCI LazyMargin */
 
 static int evaluate_without_mobility(const Board *b)
 {
@@ -1037,11 +1038,11 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
     } else if (OPT.lazy_eval && (eval_mobility || eval_king_attack)) {
         /* Lazy evaluation (Willi full, 18 Dec 2026): the evaluation without mobility and the
          * king attack first, the 68k routine's case; only where that leaves the stand-pat
-         * decision open by less than LAZY_MARGIN does the full evaluation, its scan of every
+         * decision open by less than lazy_margin does the full evaluation, its scan of every
          * piece's moves, run. Far above beta or far below alpha, the two terms would not
          * change what the quiescence does with the value. */
         int base = evaluate_without_mobility(B);
-        if (base - LAZY_MARGIN >= beta || base + LAZY_MARGIN <= alpha) {
+        if (base - lazy_margin >= beta || base + lazy_margin <= alpha) {
             stand = sev = base;
         } else
             stand = sev = evaluate(B);
@@ -1303,7 +1304,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
          * 350 (futility); far enough outside on either side, the two terms would not change
          * which rule applies. */
         int base = evaluate_without_mobility(B);
-        if (base - LAZY_MARGIN >= beta || base + LAZY_MARGIN + 350 <= alpha)
+        if (base - lazy_margin >= beta || base + lazy_margin + 350 <= alpha)
             eval = static_eval = base;
         else
             eval = static_eval = evaluate(B);

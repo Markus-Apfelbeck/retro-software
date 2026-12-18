@@ -44,6 +44,7 @@ typedef struct {
 } SearchResult;
 
 extern SearchOptions search_options;
+extern int lazy_margin;                      /* LazyEval's margin in centipawns (UCI LazyMargin) */
 
 /* Every option of a profile at once (config.h: WILLI_PROFILE_I, _LIGHT, _FULL); -1 for an
  * unknown name. The continuation history is on in the full profile only where the build has
