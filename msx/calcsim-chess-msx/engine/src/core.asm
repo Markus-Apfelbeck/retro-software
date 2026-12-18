@@ -321,6 +321,13 @@ PEQH    EQU 2
         DISPLAY "FSEU is SEE's"
         ASSERT  0
         ENDIF
+        IFNDEF FKEV
+        DEFINE FKEV FSPEED              ; 1: the kings' table values live in the value pages (SCORE, SCORE2), not in EVAL
+        ENDIF
+        IF FKEV && !FTP
+        DISPLAY "FKEV is written for FTP's two sets"
+        ASSERT  0
+        ENDIF
         IFNDEF FMK1
         DEFINE FMK1 FSPEED              ; 1: at DEPTH 1 a move that leaves HMC < 3 is made without the key (MAKE1)
         ENDIF
