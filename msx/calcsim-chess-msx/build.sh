@@ -3,6 +3,7 @@
 #
 # Steps: (1) the engine, engine/src/core.asm -> engine/build/core.bin (CHESSENG.BIN): Xaver II, core.asm's
 #     default option set XV 2 (-DXV=1 still assembles Xaver 1, the engine of 2026.2 and 2026.3, byte for byte);
+#     Both engines are checked against engine/SIGNATURES (sha256): Xaver II, and Xaver 1 assembled with -DXV=1;
 # (2) the K+P v K bitbase by retrograde analysis, engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin;
 # (3) the program's generated includes (font, pieces, layout, palette, language tables, the engine's symbols);
 # (4) the program, program/src/main.asm, three times:
@@ -49,7 +50,14 @@ asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>
     fi
 }
 
+asm engine/src core.asm ../build/xaver1.sym engine/build/core.bin -DXV=1     # Xaver 1, for its signature only
+mv engine/build/core.bin engine/build/xaver1.bin
 asm engine/src core.asm ../build/core.sym engine/build/core.bin --lst=../build/core.lst
+for e in core xaver1; do                        # both engines against engine/SIGNATURES
+    want=$(awk -v f="$e.bin" '$2 == f {print $1}' engine/SIGNATURES)
+    got=$(python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "engine/build/$e.bin")
+    if [ "$want" = "$got" ]; then echo "engine signature OK: $e.bin $got"; else echo "engine signature MISMATCH: $e.bin $got (want $want)"; exit 1; fi
+done
 python3 engine/tools/kpkgen.py engine/build || exit 1
 python3 program/tools/assets.py program engine || exit 1
 python3 program/tools/strings.py program/src/gen/strings.inc || exit 1
