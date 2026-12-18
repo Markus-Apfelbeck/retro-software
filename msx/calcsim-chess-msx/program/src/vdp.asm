@@ -227,8 +227,8 @@ SPRINIT:
         out     (VDPD),a
         nop
         djnz    .c1
-        jp      SPRHIDE
-
+                                        ; (falls into SPRHIDE; 2026.4: a JP here, 3 bytes, until the name
+                                        ; "Xaver II" took the resident part's last byte)
 ; SPRHIDE: no sprites (Y = 216 ends the list in mode 2)
 ;   Clobbers: AF, C, HL.
 SPRHIDE:
