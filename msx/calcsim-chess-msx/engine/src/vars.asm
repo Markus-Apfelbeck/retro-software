@@ -274,6 +274,7 @@ SNAPP   EQU 7200h       ;   then the position block (POSLEN bytes)
 SEET    EQU 7230h       ; the target square
 SEEP    EQU 7231h       ; the low byte of SEEG + d (the gain list's depth d)
 SEEBS   EQU 7232h       ; FSEU: SEELVA's best square so far
+PWSL    EQU 7270h       ; FPPL: the slots that held a pawn at CALCSC, 0-terminated (at most 16 + 1 bytes)
 SEEG    EQU 7240h       ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
 LMRT    EQU 7F00h       ; FLMR: the LMR table, one page, made by LMRINI at INITT (above the stack)
 STKTOP  EQU 7F00h       ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (ZGK below)

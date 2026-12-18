@@ -328,6 +328,13 @@ PEQH    EQU 2
         DISPLAY "FKEV is written for FTP's two sets"
         ASSERT  0
         ENDIF
+        IFNDEF FPPL
+        DEFINE FPPL FSPEED              ; 1: PPEV's slot scan visits only the slots CALCSC found pawns in (PWSL)
+        ENDIF
+        IF FPPL && !FPPF
+        DISPLAY "FPPL is a form of FPPF's scan"
+        ASSERT  0
+        ENDIF
         IFNDEF FATK
         DEFINE FATK FSPEED              ; 1: ATTKD skips the knight steps and the rays of piece kinds the colour lacks (EPCN)
         ENDIF

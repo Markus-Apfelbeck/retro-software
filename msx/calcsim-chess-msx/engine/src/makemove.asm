@@ -1098,6 +1098,26 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         ld      (PPW+16),hl
         ld      (PPW+18),hl
         push    hl                      ; the end mark: slot 0 (a king's, never a pawn's)
+        IF FPPL
+; (FPPL) Only the slots that held a pawn when CALCSC last set the position up (PWSL, 0-terminated): MAKE never
+; puts a pawn into another slot (a pawn keeps its slot until it is taken or promotes), so they are a superset of
+; the pawns' slots now.
+        ld      d,BRDH
+        ld      bc,PWSL
+.s1:    ld      a,(bc)                  ; the next slot (0: the end)
+        or      a
+        jr      z,.s1e
+        inc     c
+        ld      l,a
+        ld      h,PLISTH
+        ld      e,(hl)                  ; its square (0CCh, taken: BRD's off-board byte 80h)
+        ld      a,(de)
+        and     7
+        dec     a
+        jr      nz,.s1                  ; no pawn there now (taken, or promoted)
+        push    hl                      ; the pawn's slot, for the test
+        push    bc
+        ELSE
         ld      hl,PLIST+31             ; slots 31 .. 1 (16, the black king, is no pawn either)
         ld      d,BRDH
 .s1:    ld      e,(hl)                  ; the slot's square (0CCh, taken: BRD's off-board byte 80h)
@@ -1106,6 +1126,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         dec     a
         jr      nz,.s1n                 ; not a pawn
         push    hl                      ; the pawn's slot, for the test
+        ENDIF
         ld      b,HIGH PPW
         ld      a,e
         and     7
@@ -1126,8 +1147,14 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         jr      nc,.s1n                 ; the mask keeps the highest
         ld      a,e
         ld      (bc),a
+        IF FPPL
+.s1n:   pop     bc
+        jr      .s1
+.s1e:
+        ELSE
 .s1n:   dec     l
         jr      nz,.s1
+        ENDIF
         ld      de,0
         IF FPPC
         ld      a,e
