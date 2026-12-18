@@ -374,6 +374,9 @@ PEQH    EQU 2
         DISPLAY "LMRMIN must be 2 or 3"
         ASSERT  0
         ENDIF
+        IFNDEF NULLR2D
+        DEFINE NULLR2D 3                ; (xaver3/T) FNULL: the smallest DEPTH whose null move reduces by 2 (3: Xaver 1 and II; 4: R = 1
+        ENDIF                           ; at DEPTH 3, so with NULLMIN 3 every null child keeps one full-width ply)
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF

@@ -230,7 +230,7 @@ SEARCH: call    NODEC
         ld      l,a
         ld      h,LMRP >> 8
         ld      a,(DEPTH)
-        cp      3
+        cp      NULLR2D                 ; R = 2 from DEPTH NULLR2D (3: Xaver 1 and II), else 1
         ld      a,2
         jr      nc,.nm1
         dec     a
