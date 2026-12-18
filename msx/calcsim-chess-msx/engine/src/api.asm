@@ -143,7 +143,15 @@ ENG_INIT:
         ld      hl,ANAME
         ret
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
+        IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && !FSEEO
+ANAME:  DB      "Xaver II", 0                   ; 2026.4: Xaver 1 with the king-side shield, the passers' king terms and pawn endings, and FTHR
+        ELSE
+        IF !PSTV && !FPPK && !PEND && !FTHR && !FLMP && !FQTT && !FSEEO
 ANAME:  DB      "Xaver 1", 0                    ; Xaver, the Z80/R800 engine line, derived from CalcSim Chess C64's LEO line: LEO IV+, the null move and the soft stop
+        ELSE
+ANAME:  DB      "Xaver dev", 0                  ; Xaver 1's base with another choice of the Xaver II options
+        ENDIF
+        ENDIF
         ELSE
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8)
 ANAME:  DB      "CHESSMSX-2026 LEO IV+", 0      ; 2026.1: LEO IV + SEE + mop (renamed Xaver from 2026.2)

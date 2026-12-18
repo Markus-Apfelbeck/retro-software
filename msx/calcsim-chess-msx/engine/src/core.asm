@@ -107,6 +107,13 @@
 ;     Wiki, https://www.chessprogramming.org/Simplified_Evaluation_Function
 ;==============================================================================
 
+        IFNDEF XV
+        DEFINE XV 2                     ; the release's option set: 2 = Xaver II (2026.4), 1 = Xaver 1 (2026.2-2026.3),
+        ENDIF                           ; byte for byte; a -D of a single option below still overrides it
+        IF (XV != 1) && (XV != 2)
+        DISPLAY "XV: 1 (Xaver 1) or 2 (Xaver II)"
+        ASSERT  0
+        ENDIF
         IFNDEF FQS
         DEFINE FQS 1                    ; delta and defended-victim pruning in the quiescence (10 Dec 2026)
         ENDIF
@@ -187,14 +194,22 @@
         ENDIF
 ; Evaluation options (Xaver II development, off by default; the default build is unchanged):
         IFNDEF PSTV
+        IF XV = 2
+        DEFINE PSTV 2                   ; Xaver II (XV 2)
+        ELSE
         DEFINE PSTV 0                   ; 2: t11 with CalcSim Chess C64's king-side pawn deltas "ks" in the middle-game
+        ENDIF
         ENDIF                           ; pawn table (pawns on g3 -12, g4 g5 h4 h5 -20: a shield not pushed); data only
         IF PSTV && !(PSTV = 2 && TUNED = 11)
         DISPLAY "PSTV 2 (ks) is a variant of TUNED 11's set"
         ASSERT  0
         ENDIF
         IFNDEF FPPK
+        IF XV = 2
+        DEFINE FPPK 1                   ; Xaver II (XV 2)
+        ELSE
         DEFINE FPPK 0                   ; 1: the kings' distances to each passer's stop square, end game ("pk23")
+        ENDIF
         ENDIF
 PKOFS   EQU 3
         IF FPPK && !FPP
@@ -202,7 +217,11 @@ PKOFS   EQU 3
         ASSERT  0
         ENDIF
         IFNDEF PEND
+        IF XV = 2
+        DEFINE PEND 3                   ; Xaver II (XV 2)
+        ELSE
         DEFINE PEND 0                   ; pawn endings (PHASE 0): bit 0, each pawn more earns 2^PESS cp; bit 1, a passer
+        ENDIF
         ENDIF                           ; the defending king cannot catch (the rule of the square, side to move
 PESS    EQU 6                           ; counted) earns PEQH x 256 cp
 PEQH    EQU 2
@@ -211,7 +230,11 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
         IFNDEF FPPC
+        IF XV = 2
+        DEFINE FPPC 1                   ; Xaver II (XV 2)
+        ELSE
         DEFINE FPPC 0                   ; 1: PPEV keeps the passers and the pawn part, so other kings or another side
+        ENDIF
         ENDIF                           ; to move cost PKONE over the passers only (the same values, fewer cycles)
         IF FPPC && !FPPK
         DISPLAY "FPPC is a cache of FPPK's term"
@@ -254,7 +277,11 @@ PEQH    EQU 2
         ENDIF
 
         IFNDEF FCOLD
+        IF XV = 2
+        DEFINE FCOLD 1                  ; Xaver II (XV 2)
+        ELSE
         DEFINE FCOLD 0                  ; 1: THINK's set-up, GENLEG and KPKSET run from 4C00h-4CFFh (cold.asm), which
+        ENDIF
         ENDIF                           ; frees code room in 0100h-2FFFh for the search options below
         IFNDEF FLMP
         DEFINE FLMP 0                   ; 1: late-move pruning of quiet moves at DEPTH 1 .. LMPD (search.asm SRLOOP)
@@ -266,7 +293,11 @@ PEQH    EQU 2
         DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
         ENDIF
         IFNDEF FTHR
+        IF XV = 2
+        DEFINE FTHR 1                   ; Xaver II (XV 2)
+        ELSE
         DEFINE FTHR 0                   ; 1: LMR leaves a quiet move unreduced when it threatens a winning capture (THRT)
+        ENDIF
         ENDIF
         IF FTHR && !(FLMR && FSEE)
         DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
