@@ -54,7 +54,8 @@
 ;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
 ;   Cycles:   cold (once per THINK or input check).
 ;------------------------------------------------------------------------------
-GENLEG: ld      hl,MVSTK
+        MACRO   GENLEGB                 ; (GENLEG's body: assembled here, or with FCOLD in cold.asm)
+        ld      hl,MVSTK
         ld      (MVPUT),hl
         call    CHKME
         ld      (INCHK),a
@@ -89,6 +90,11 @@ GENLEG: ld      hl,MVSTK
         ret
 
 ; NOKILL - no killer moves at this node (from 0FFh matches no move). Clobbers HL.
+        ENDM
+        IF !FCOLD
+GENLEG: GENLEGB
+        ENDIF
+
 NOKILL: ld      hl,0FFFFh
         ld      (KIL1),hl
         ld      (KIL2),hl
@@ -271,6 +277,72 @@ RAYD:   ld      l,c
         jr      z,AKYES
 .no:    xor     a
         ret
+
+        IF FLMP
+;------------------------------------------------------------------------------
+; QCKT - does a quiet move give a direct check? (for FLMP)
+;
+;   The test on the board before the move: castling and under-promotions
+;   (flag AND 47h) never; the king never; otherwise the piece on 'from' would
+;   attack the king on C from 'to' (ATK and the mover's bit, as CHKQ; a
+;   slider walks DIRT's line from 'to'; the from-square can lie between only
+;   when the slider checked already, so it blocks only a line that is blocked).
+;   Discovered checks are not seen.
+;
+;   In:       HL = the move entry (from, to, flag); C = the king's square.
+;   Out:      A = 1, NZ: a check; A = 0, Z: none.
+;   Clobbers: B, DE, HL.
+;------------------------------------------------------------------------------
+QCKT:   ld      e,(hl)                  ; E = from
+        inc     hl
+        ld      d,(hl)                  ; D = to
+        inc     hl
+        ld      a,(hl)
+        and     47h
+        jr      nz,.no                  ; castling, under-promotions
+        ld      h,BRDH
+        ld      l,e
+        ld      a,(hl)                  ; the mover's code
+        ld      b,a
+        and     7
+        cp      3
+        jr      z,.no                   ; the king: no direct check
+        ld      a,b
+        or      0F0h
+        ld      l,a
+        ld      h,ATKH
+        ld      b,(hl)                  ; B = its bit
+        ld      a,d
+        sub     c
+        add     a,77h
+        ld      l,a
+        ld      a,(hl)
+        and     b
+        jr      z,.no
+        and     0Fh
+        jr      nz,.yes                 ; a pawn's or a knight's step
+        ld      a,c                     ; a slider: from 'to' towards the king
+        sub     d
+        add     a,77h
+        ld      l,a
+        ld      h,DIRTH
+        ld      b,(hl)
+        ld      h,BRDH
+        ld      l,d
+.w:     ld      a,l
+        add     a,b
+        ld      l,a
+        cp      c
+        jr      z,.yes
+        ld      a,(hl)
+        or      a
+        jr      z,.w
+.no:    xor     a
+        ret
+.yes:   ld      a,1
+        or      a
+        ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; CHKQ - is the side to move in check? (the fast form of CHKME)

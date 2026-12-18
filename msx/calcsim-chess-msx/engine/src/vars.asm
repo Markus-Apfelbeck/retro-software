@@ -209,6 +209,8 @@ KILLS   EQU 4600h       ; killers, 4 bytes per ply (one page)
 QSEV    EQU 46A0h       ; FQS: the quiescence node's stand pat per ply, 2 bytes (L = 0A0h + 2 x PLY; KILLS' page)
 GAME    EQU 4700h       ; game record: from, to, flag per ply (MAXNP x 3)
                         ; 4C00h-4F1Fh: GKEYS until 2026.2 (the 16-bit game keys, replaced by ZGK): free
+                        ; (FCOLD: 4C00h-4CFFh hold the cold code, cold.asm)
+DEFC    EQU 4E40h       ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 4E67h)
 UNDO    EQU 5000h       ; undo records, 16 bytes apart (64)
 MVSTK   EQU 5400h       ; move entries: from, to, flag, order score
 MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)

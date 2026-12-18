@@ -1,0 +1,63 @@
+;==============================================================================
+; cold.asm - code that runs only between moves, run from 4C00h (FCOLD)
+;
+; Purpose. The program window 0100h-2FFFh is full: the release build leaves
+; 82 bytes, and the search options FLMP, FQTT and FSEEO need about 250. Code
+; that runs only between moves can leave the window for RAM the engine owns
+; and does not otherwise use, 4C00h-4CFFh (the 16-bit game keys' place until
+; 2026.2).
+;
+; How. The program file ends at 3CFFh and cannot grow, so the code travels
+; inside it, as INIT1's does: in the upper halves (80h-FFh) of ZB2's pages
+; for the piece codes 7 and 9, which are zeros in the file and become Zobrist
+; key bytes when ZINIT runs. INIT1 copies the two 128-byte halves end to end
+; to 4C00h (COLDCP) before it jumps to ZINIT. Each chunk is assembled with
+; DISP at its run address, so its labels, CALLs and JRs are those of
+; 4C00h-4CFFh; each holds whole routines (ASSERTed), so no instruction and no
+; fall-through crosses a chunk. On the Z80 the routines run at the same speed
+; from there.
+;
+; What. THINK's set-up (THKS: once per THINK), GENLEG (the legal moves at the
+; root and for the game's move input) and KPKSET (once per THINK).
+;
+; Rules this layout depends on:
+;   - nothing here may run before INIT1 (ENG_INIT and the harness call INITT,
+;     which runs INIT1 once per load, before anything else);
+;   - nothing else writes 4C00h-4CFFh (vars.asm keeps the range marked);
+;   - each chunk fits its 128 bytes (ASSERTed below).
+; The search trees are the default layout's node for node.
+;==============================================================================
+
+COLDRT  EQU     4C00h                   ; the run address of chunk 0
+
+        MACRO   COLDCHUNK n, page       ; chunk n travels in the upper half of ZB2's page 'page'
+        ORG     ZB2 + (page << 8) + 80h
+        DISP    COLDRT + (n << 7)
+        ENDM
+        MACRO   COLDEND n
+        ASSERT  $ <= COLDRT + ((n + 1) << 7), "cold chunk overflows its 128 bytes"
+        ENT
+        ENDM
+
+        COLDCHUNK 0, 7
+;------------------------------------------------------------------------------
+; THKS - THINK's set-up (search.asm THKSETB)
+;
+;   Out:      NZ when THINK ends here (only one legal move: RKIND 2; or a
+;             book move, BOOK's NZ); Z to search.
+;------------------------------------------------------------------------------
+THKS:   THKSETB
+        jr      nz,.k1
+        ld      a,2                     ; only one move
+        ld      (RKIND),a
+        or      a                       ; (NZ)
+        ret
+.k1:    jp      BOOK                    ; NZ: a book move
+        COLDEND 0
+
+        COLDCHUNK 1, 9
+GENLEG: GENLEGB
+        IF FKPK
+KPKSET: KPKSETB
+        ENDIF
+        COLDEND 1

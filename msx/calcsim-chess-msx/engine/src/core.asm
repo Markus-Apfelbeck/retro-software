@@ -221,6 +221,37 @@
         ASSERT  0
         ENDIF
 
+        IFNDEF FCOLD
+        DEFINE FCOLD 0                  ; 1: THINK's set-up, GENLEG and KPKSET run from 4C00h-4CFFh (cold.asm), which
+        ENDIF                           ; frees code room in 0100h-2FFFh for the search options below
+        IFNDEF FLMP
+        DEFINE FLMP 0                   ; 1: late-move pruning of quiet moves at DEPTH 1 .. LMPD (search.asm SRLOOP)
+        ENDIF
+        IFNDEF LMPD
+        DEFINE LMPD 1                   ; FLMP: the deepest DEPTH that prunes, 1-3
+        ENDIF
+        IFNDEF LMPA
+        DEFINE LMPA 0                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA)
+        ENDIF
+        IFNDEF FQTT
+        DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
+        ENDIF
+        IFNDEF FSEEO
+        DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
+        ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IF FLMP && !(FSTG && FPC)
+        DISPLAY "FLMP prunes the quiet stage (FSTG) and reads the piece counts (FPC)"
+        ASSERT  0
+        ENDIF
+        IF FQTT && !FTT
+        DISPLAY "FQTT probes FTT's table"
+        ASSERT  0
+        ENDIF
+        IF FSEEO && !(FSEE && FSTG && FQS)
+        DISPLAY "FSEEO needs FSEE (SEE), FSTG (the quiet stage it defers to) and FQS (QRK)"
+        ASSERT  0
+        ENDIF
+
         DEVICE NOSLOT64K
         IF FNULL && !(FPC && FLMR && FTT)
         DISPLAY "FNULL needs FPC (FMU), FLMR (CHILD's reduction) and FTT"
@@ -291,6 +322,12 @@ SEEEND:
 ; of ZB2's piece pages, which ZINIT overwrites last: room the program area had
 ; used for nothing but zeros.
         INCLUDE "init1.asm"
+
+; With FCOLD, more code that runs only between moves travels in two more of
+; those upper halves and runs from 4C00h (cold.asm).
+        IF FCOLD
+        INCLUDE "cold.asm"
+        ENDIF
 
 ; The piece-square source pages are read only by VTINIT at ENG_INIT (and by
 ; EVAL for the kings), so since 11 Dec 2026 they sit as data in ZB2's

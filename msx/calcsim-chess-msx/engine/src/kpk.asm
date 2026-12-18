@@ -46,7 +46,8 @@ KPKW    EQU 600                         ; a won KPK position: the bonus for the 
 ; KPKSET: KPKON = 1 when KPKOK = 3 and the only piece besides the kings is
 ; one pawn. Clobbers A, BC, HL.
 ;------------------------------------------------------------------------------
-KPKSET: xor     a
+        MACRO   KPKSETB                 ; (KPKSET's body: assembled here, or with FCOLD in cold.asm)
+        xor     a
         ld      (KPKON),a
         ld      a,(KPKOK)
         cp      3
@@ -56,6 +57,10 @@ KPKSET: xor     a
         ret     nz
         ld      (KPKON),a
         ret
+        ENDM
+        IF !FCOLD
+KPKSET: KPKSETB
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; KPKPWN: the pieces besides the kings. A = 0: none; A = 0FFh: two or more;
