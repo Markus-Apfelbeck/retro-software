@@ -384,6 +384,13 @@ PEQH    EQU 2
         DISPLAY "FCXS needs FSEE (SEELVA, SEE)"
         ASSERT  0
         ENDIF
+        IFNDEF FQSE
+        DEFINE FQSE 0                   ; (xaver3/T) 1: the evasions (no stand pat) at every quiescence node in check, not only at
+        ENDIF                           ; the first quiescence ply (FQSC) (search.asm QS)
+        IF FQSE && !FQSC
+        DISPLAY "FQSE widens FQSC's evasion node"
+        ASSERT  0
+        ENDIF
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF

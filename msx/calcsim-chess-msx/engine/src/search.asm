@@ -332,11 +332,19 @@ QS:
 ;  (CalcSim Chess C64 skips it too; the answer is 0). Ported on 11 Dec 2026: with it the
 ;  mate set at depth 5 finds 27 of 30 mates instead of 23, in 212,289 nodes
 ;  instead of 374,814.
+        IF !FQSE
         pop     hl                      ; (the return address, kept on the stack)
         push    hl
         ld      a,l
         cp      LOW SRCRET              ; (ASSERTed: the three return points differ
         jr      nz,QSN                  ; in the low byte)
+        ENDIF
+;  FQSE (xaver3/T): every quiescence node in check answers with every
+;  evasion and no stand pat, not only the first quiescence ply. Without it a
+;  capture that gives check deeper in the quiescence lets the side in check
+;  stand pat, so a check that wins material (a fork with check, a mate) is
+;  scored as if the check could be ignored. The test moves before the stand
+;  pat, so a node that is not in check pays CHKQ even when the stand pat cuts.
         call    CHKQ
         or      a
         jr      z,QSN
@@ -378,6 +386,9 @@ QSN:
         ex      de,hl
         ld      (ALPHA),hl              ; alpha = eval
 .qs2:
+        IF FQSE
+        xor     a                       ; FQSE: every quiescence node knows already (not in check)
+        ELSE
         IF FQSC
         pop     hl                      ; FQSC: QSPL 0 knows already (not in check)
         push    hl
@@ -387,6 +398,7 @@ QSN:
         jr      z,.qs3
         ENDIF
         call    CHKQ
+        ENDIF
 .qs3:   ld      (INCHK),a
         call    NOKILL
         ld      hl,(MVPUT)
