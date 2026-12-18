@@ -328,6 +328,13 @@ PEQH    EQU 2
         DISPLAY "FKEV is written for FTP's two sets"
         ASSERT  0
         ENDIF
+        IFNDEF FATK
+        DEFINE FATK FSPEED              ; 1: ATTKD skips the knight steps and the rays of piece kinds the colour lacks (EPCN)
+        ENDIF
+        IF FATK && !FMU
+        DISPLAY "FATK reads the piece counts (FPC, built with FMU)"
+        ASSERT  0
+        ENDIF
         IFNDEF FMK1
         DEFINE FMK1 FSPEED              ; 1: at DEPTH 1 a move that leaves HMC < 3 is made without the key (MAKE1)
         ENDIF
