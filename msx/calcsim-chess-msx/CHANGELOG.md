@@ -1,5 +1,64 @@
 # Changelog
 
+## 2026.4, 18 Dec 2026: the engine Xaver II
+
+All three media are new (`calcsim-chess-msx-2026.4.dsk`, `calcsim-chess-msx-2026.4.rom`,
+`calcsim-chess-msx-2026.4/CHESS.BIN`). The engine is **Xaver II**; the program changes only in its name strings
+(the title, the help page and the PGN tag read "2026.4" and "Xaver II"). One engine serves the MSX2's Z80 and the
+turbo R's R800, as before.
+
+- **New: Xaver II is Xaver 1 with five options and one code layout** (`engine/src/core.asm`, the option set `XV 2`,
+  the default). Each option was kept only after a sequential probability ratio test (SPRT, bounds [0, 10] Elo,
+  alpha = beta = 0.05, game pairs with colours exchanged) against Xaver 1's search on a 128 KB MSX2 (Z80 at
+  3.58 MHz, 8 mapper segments, no book), played in the project's cycle-counting harness and refereed move by move
+  by python-chess:
+  - `PSTV 2`: a king-side pawn shield in the middle-game pawn table (a pawn on g3 -12 centipawns, on g4, g5, h4 or
+    h5 -20; mirrored for Black). Data only.
+  - `FPPK`: in the end game, both kings' distances to each passed pawn's stop square (`ppk.asm`).
+  - `PEND 3`: pawn endings: each pawn more earns 64 centipawns, and a passed pawn the defending king cannot catch
+    (the rule of the square, the side to move counted) 512.
+  - `FPPC`: FPPK's passers and pawn part kept between evaluations, so that a change of king squares or of the side
+    to move costs only the king terms. The same values on every position, 6.0 % fewer Z80 T-states a node on
+    identical searches.
+  - `FTHR`: late-move reductions leave a quiet move unreduced when it threatens a winning capture (`THRT`,
+    `search.asm`; the static exchange evaluation decides "winning").
+  - `FCOLD`: code that runs only between moves (THINK's set-up, the legal-move list, the bitbase's set-up, PERFT and
+    ENG_PLAY) moves to 4C00h-4DFFh (`cold.asm`), copied there at ENG_INIT, so that FTHR fits below 3000h.
+- **Measured, each against Xaver 1's search, Elo with its 95 % interval:**
+
+  | Test | Budget a move | Games | Score | Elo | Verdict |
+  |---|---|---|---|---|---|
+  | PSTV 2 + FPPK + PEND 3 | 2,048 nodes | 478 | 0.572 | +50.5 [+26.2, +75.3] | H1 |
+  | PSTV 2 + FPPK + PEND 3 + FPPC | 10 s of Z80 time | 1,110 | 0.540 | +27.6 [+10.5, +44.8] | H1 |
+  | FTHR | 2,048 nodes | 1,106 | 0.542 | +29.0 [+11.3, +46.8] | H1 |
+  | FTHR | 10 s of Z80 time | 1,200 | 0.540 | +27.6 [+10.4, +44.9] | H1 |
+  | Xaver II (all of the above) | 2,048 nodes | 400 | 0.593 | +65.0 [+37.1, +93.8] | H1 |
+  | Xaver II, other opening lines | 2,048 nodes | 452 | 0.592 | +64.5 [+36.3, +93.6] | H1 |
+  | Xaver II | 10 s of Z80 time | 2,000 | 0.543 | +30.0 [+16.9, +43.1] | fixed n, no SPRT |
+  | Xaver II | 10 s of R800 time (turbo R, 256 KB) | 400 | 0.554 | +37.5 [+9.0, +66.5] | fixed n, no SPRT |
+
+  Every match was registered with its opening lines, budgets and stop rule before its first game. The other three
+  Xaver II rows share their opening lines with the second row's test, which helped select the evaluation options,
+  so they may lean slightly in Xaver II's favour; the row "other opening lines" repeats the fixed-node test on lines
+  no earlier test had played. These are self-play results: they measure Xaver II against Xaver 1, on one scale,
+  and say nothing direct about the strength against another program.
+- **Cost a node.** Xaver II spends more time a node than Xaver 1, mostly for FTHR's threat test and the end-game
+  terms: in the 2,048-node games 19,659 against 18,649 Z80 T-states a node (+5.4 %), in the 10-second games 18,905
+  against 17,882 (+5.7 %, and 0.09 plies less depth on average); in the R800's 10-second games 6,304 against 5,922
+  cycles (+6.5 %, 0.21 plies less); on the depth-4 gate set's first 2,048 nodes of each of the 36 positions 16,196
+  against 15,385 T-states (+5.3 %) on the Z80 and 5,675 against 5,401 cycles (+5.1 %) on the R800. The equal-time
+  rows above include that cost.
+- **Xaver 1 stays buildable byte for byte:** `-DXV=1` assembles it (sha256 `171b6130...`), and `build.sh` now checks
+  both engines against `engine/SIGNATURES`. Any other choice of the options names itself "Xaver dev".
+- **Built, tested at the gates, not adopted** (off by default, flags in `core.asm`): `FLMP` (late-move pruning),
+  `FQTT` (the transposition table probed in the quiescence), `FSEEO` (losing captures after the quiet moves).
+- **Program:** the name "Xaver II" took the resident part one byte past BDF0h, where the 16-byte alignment of the
+  next table would have pushed its end past C000h; a `JP SPRHIDE` to the next instruction (`program/src/vdp.asm`)
+  now falls through instead, and the resident part ends at C000h again in all three editions.
+- **Checked:** perft, the API and undo tests, Z80 and R800 searching node for node alike, the soft stop; the three
+  media started on an emulated Philips NMS 8245 (MSX2) and Panasonic FS-A1ST (turbo R) in the project's MSX core,
+  each playing two engine moves from a typed opening; the 17 cases of `tests/openmsx/blackbox.py`.
+
 ## 2026.3 revision 5, 18 Dec 2026: castling by mouse drag; the status line keeps inside its box
 
 All three media are revision 5 (`calcsim-chess-msx-2026.3-r5.dsk`, `calcsim-chess-msx-2026.3-r5.rom`,

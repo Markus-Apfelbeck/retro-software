@@ -48,9 +48,13 @@
 ; 4C00h-4DFFh (cold.asm) so that FTHR fits below 3000h. The evaluation options
 ; together measured +50.5 Elo [+26.2, +75.3] at 2,048 nodes a move (478 games)
 ; and +27.6 [+10.5, +44.8] at 10 s a move of Z80 time (1,110 games), FTHR +29.0
-; [+11.3, +46.8] at 2,048 nodes (1,106 games); each in self-play against Xaver
-; 1's search, 95 % intervals. Xaver II costs more time a node than Xaver 1
-; (see the README for the cycles in games); its search trees differ by design,
+; [+11.3, +46.8] at 2,048 nodes (1,106 games) and +27.6 [+10.4, +44.9] at 10 s
+; (1,200 games); each in self-play against Xaver 1's search, 95 % intervals.
+; Xaver II as a whole against Xaver 1: +64.5 [+36.3, +93.6] at 2,048 nodes (452
+; games), +30.0 [+16.9, +43.1] at 10 s of Z80 time (2,000 games), +37.5 [+9.0,
+; +66.5] at 10 s of R800 time on the turbo R (400 games). It costs 5-7 % more
+; time a node than Xaver 1 on both processors (Z80 18,905 against 17,882 T, R800
+; 6,304 against 5,922 cycles, in the 10 s games); its search trees differ by design,
 ; so Xaver II is checked Z80 against R800 node for node, and Xaver 1 stays the
 ; reference: -DXV=1 assembles it byte for byte (engine/SIGNATURES, build.sh).
 ; Options built and gated but not adopted stay off: FLMP (late-move pruning),
