@@ -251,6 +251,8 @@ PSQV:   ld      d,a
 ;------------------------------------------------------------------------------
         IF LMRZ
 LMRTT:  DS 24, 32                       ; LMRZ (audit): no threshold reached, R = 0 everywhere
+        ELSEIF LMRMIN == 3
+LMRTT:  DB 32, 32, 32,  32, 32, 32,  32, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 32,  2, 6, 24,  2, 5, 19 ; LMRMIN 3: no reduction at DEPTH 2
         ELSE
 LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 32,  2, 6, 24,  2, 5, 19
         ENDIF

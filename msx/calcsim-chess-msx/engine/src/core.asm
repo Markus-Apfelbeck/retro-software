@@ -367,6 +367,13 @@ PEQH    EQU 2
         IFNDEF NULLMIN
         DEFINE NULLMIN 2                ; (xaver3/T) FNULL: the smallest DEPTH that tries the null move (2: Xaver 1 and II, whose
         ENDIF                           ; null child at DEPTH 2 is a quiescence search; 3: from the first depth with a full-width child)
+        IFNDEF LMRMIN
+        DEFINE LMRMIN 2                 ; (xaver3/T) FLMR: the smallest DEPTH that reduces (2: Xaver 1 and II, where a reduced move's
+        ENDIF                           ; child is a quiescence search; 3: no reduction at DEPTH 2) (init1.asm LMRTT)
+        IF (LMRMIN != 2) && (LMRMIN != 3)
+        DISPLAY "LMRMIN must be 2 or 3"
+        ASSERT  0
+        ENDIF
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
