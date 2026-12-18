@@ -3,6 +3,8 @@
 #   make                      the host build: C only, ./build/willi
 #   make CC=cc CFLAGS="-O3 -fomit-frame-pointer -m68040" CODEMODEL=-static ASM68K=-DASM68K
 #                             the NeXT build (OPENSTEP 4.2, NeXT cc) with the 68020-040 routines
+#   ASMSET=68020-030          the routine set in the forms the 68020 and 68030 run faster (an Amiga
+#                             1200 or 3000, the Falcon030); ASMSET=68000 for the 68000 and 68010
 #   make ASM68K=-DASM68K_GENCAP ASMOBJS=build/m68k/gencap.o ...
 #                             a port that takes the routines one at a time (c/asm68k.h)
 # Add -DASM68K_CHECK to ASM68K for the equivalence build: each routine beside its C on every

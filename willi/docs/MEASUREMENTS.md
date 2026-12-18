@@ -211,6 +211,8 @@ instruction cache on), the 68040 by its cost model without its caches.
 |---|---|---|---|
 | the sixteen routines of 17 Dec (Willi I's eleven and the 68000 line's check information, legality test and filter, the picker's sort and capture stage, all in both sets) | 10,355 | 9,274 | 3,301 |
 | the capture generator in the form written for the 68000 (one loop per side with the pawn's direction, promotion rank and piece codes as constants; the enemy test as a byte and `BTST` in a mask of the enemy's codes; a pawn's move word built only when it captures), with the 68020's scaled index for the square's cell | 10,048 (-3.0 %) | 8,998 (-3.0 %) | 3,249 (-1.6 %) |
+| main with the move picker's quiet stage (seventeen routines) | 10,041 | 8,986 | 3,243 |
+| the 68020-030 set (`m68k/gen/to68030.py`): the 68020-040 routines rewritten where the 68020 and 68030 pay for a form the 68040 does not, each rewrite leaving registers, memory and condition codes as they were: a long immediate operand of CMP, AND, OR, EOR, ADD or SUB that MOVEQ can load goes through a data register the routine writes again before any use (`CMPI.L #5,D0`, 6 clocks in the 68030's cache case, becomes `MOVEQ #5,D3` and `CMP.L D3,D0`, 4); `ADDA.W #n,An` becomes `LEA n(An),An` (4 against 6); `CMP #0` becomes `TST` | 9,993 (-0.5 %) | 8,865 (-1.3 %) | 3,243 (the 68020-040 set, unchanged) |
 
 The 68000 form wins on all three processors: its enemy test reads one byte and tests one bit
 (MOVE.B, BTST, Bcc) where the 68040 form subtracts and compares a long word against an immediate
@@ -219,6 +221,15 @@ its own (MC68030UM 11.6.2, fetch immediate effective address). Make and unmake i
 forms, tried the same way before the 68000 line's new routines, lost on all three (the 68040 3,363 against 3,339 clocks a node, the
 68020 by 0.4 % and the 68030 by 1.3 %): they trade the scaled index for base registers, which the 68020
 and its successors do not need.
+
+The 68020-030 set is the first per-generation variant: the 68040 keeps the forms that cost it one
+clock (MC68040UM section 10), and the 68020 and 68030 take theirs (MC68020UM 9.2.2, MC68030UM
+11.6.2, the immediate fetched as part of the effective address). A build chooses the set by its
+processor (`ASMSET` in the Makefile; `tests/m68k/run.py` runs the 68020 and 68030 on it). The
+rewrite takes 148 sites in the seventeen routines (107 long immediates, 40 ADDA.W, one CMP #0); where
+no data register is free it leaves the immediate, which is why the gain is modest. What the profile still shows on the 68030 lies in
+register saves and restores (MOVEM, about 530 clocks a node) and in taken branches (6 clocks
+against 4 not taken, where the 68040 pays 2 against 3), each a larger step.
 
 ## Identity
 
