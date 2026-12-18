@@ -1054,14 +1054,19 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
 ; PPB the black pawns' rank x 16, PPW the white pawns' (7 - rank) x 16. A white pawn on rank r is passed when
 ; PPB of its file and both neighbours is at most 16 r (no black pawn above it), a black pawn when PPW is at most
 ; 16 (7 - r) (no white pawn below it): the passers of the rank-bit masks below, so the same value.
-        ld      hl,PPW                  ; the masks: 0
-        ld      b,20
-        xor     a
-.cl:    ld      (hl),a
-        inc     l
-        djnz    .cl
-        ld      l,a                     ; the end mark: slot 0 (a king's, never a pawn's)
-        push    hl
+        ld      hl,0                    ; the masks: 0 (ten word stores: 170 T against the loop's 540)
+        ASSERT  PPB = PPW + 10
+        ld      (PPW),hl
+        ld      (PPW+2),hl
+        ld      (PPW+4),hl
+        ld      (PPW+6),hl
+        ld      (PPW+8),hl
+        ld      (PPW+10),hl
+        ld      (PPW+12),hl
+        ld      (PPW+14),hl
+        ld      (PPW+16),hl
+        ld      (PPW+18),hl
+        push    hl                      ; the end mark: slot 0 (a king's, never a pawn's)
         ld      hl,PLIST+31             ; slots 31 .. 1 (16, the black king, is no pawn either)
         ld      d,BRDH
 .s1:    ld      e,(hl)                  ; the slot's square (0CCh, taken: BRD's off-board byte 80h)
