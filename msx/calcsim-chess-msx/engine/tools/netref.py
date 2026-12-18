@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """netref.py NETQ.json FENFILE: the network's integer value n (white's view) per FEN, as net.asm computes it.
 
-The reference for the Z80 gate (harness "neteval"): int16 accumulators with wrap-around, the clamp to 0 .. 127, the
-folded output tables. One integer per line."""
+The reference for the Z80 gate (harness "netchk"): int16 accumulators with wrap-around, the clamp to 0 .. 255, the
+folded 8-bit output tables. One integer per line."""
 import json
 import sys
 
@@ -27,9 +27,9 @@ def net(q, fen):
             row = q["W1"][(code & 7) * 128 + ((r * 16 + f) | (code & 8))]
             acc = [s16(a + w) for a, w in zip(acc, row)]
             f += 1
-    n = q["b2"]
+    n = q["b2"] - 8 * 128
     for i, a in enumerate(acc):
-        n = s16(n + q["T"][i][min(max(a, 0), q["QA"])])
+        n = s16(n + q["U"][i][min(max(a, 0), 255)])
     return n
 
 

@@ -13,14 +13,16 @@
 ;
 ; No multiply. The Z80 has none. The first layer only adds weight rows. The
 ; output layer would multiply each unit's clipped activation by its output
-; weight; here the two are folded into one table per unit, T_i[c] = round(v_i
-; c / 127) for the clipped activation c = 0 .. 127, so the output is eight
-; table reads and adds whatever the activation's shape.
+; weight; here the two are folded into one table per unit, indexed by the
+; accumulator's low byte: U_i[c] = round(v_i min(c, 127) / 127) + 128, so the
+; activation's clip at 127 is in the table and the output is eight table reads
+; and byte adds, whatever the activation's shape.
 ;
 ; The integer form (nnue/hybrid.py trains it, tools/netref.py computes it the
 ; same way): weights and biases int16 at 127 per 1.0; a_i = b_i + the sum of
 ; the active rows' entries i (int16, wrapping: the sum is exact while the true
-; value fits); c_i = a_i clamped to 0 .. 127; n = b2 + sum T_i[c_i]. n is from
+; value fits); c_i = a_i clamped to 0 .. 255 (the high byte 0: the low byte;
+; below 0: 0; above 255: 255); n = b2 + sum (U_i[c_i] - 128). n is from
 ; white's view and is added at EVHM, before the 50-move pressure and the
 ; side's sign.
 ;
@@ -41,7 +43,7 @@
 ;                a black piece (the 0x88 board's unused bit 3 holds the colour,
 ;                so 128 rows a type fill 2 KB with no hole), 16 bytes a row
 ;   A000h-A7FFh  type 4 (no such piece): the output tables, unit i in page
-;                0A0h + i, T_i[c] low byte at c, high byte at c + 80h
+;                0A0h + i, U_i[c] at c
 ; The segment: below 8 engine segments the table gives the upper half of its
 ; share (SEGDIV, FNETS), from 8 up the network takes ESEGL[ETTN + 2].
 ;
@@ -119,6 +121,30 @@ NETCPE:
 ; NETROW - HL = the weight row of piece code A on 0x88 square L.
 ;   Clobbers: AF.  About 100 T with the call.
 ;------------------------------------------------------------------------------
+        MACRO   NETROWM                 ; (inline NETROW)
+        ld      h,a
+        and     8
+        or      l
+        rlca
+        rlca
+        rlca
+        rlca
+        ld      l,a
+        ld      a,h
+        and     7
+        rlca
+        rlca
+        rlca
+        or      80h
+        ld      h,a
+        ld      a,l
+        and     0Fh
+        or      h
+        ld      h,a
+        ld      a,l
+        and     0F0h
+        ld      l,a
+        ENDM
 NETROW: ld      h,a                     ; H = the code
         and     8
         or      l                       ; x = square OR colour (0 .. 7Fh)
@@ -203,12 +229,7 @@ NETCSUB:
 ;   'to' arrives (the promoted piece after a promotion), the victim leaves its
 ;   square (e.p. included), castling moves the rook.
 ;------------------------------------------------------------------------------
-NETMK:  ld      a,(MFROM)
-        ld      l,a
-        ld      a,ixh
-        call    NETROW
-        push    hl
-        ld      hl,(UNDOP)
+NETMK:  ld      hl,(UNDOP)
         ld      de,NETOFS - 16
         add     hl,de
         ld      b,h                     ; BC = the parent's slot
@@ -216,13 +237,16 @@ NETMK:  ld      a,(MFROM)
         ld      de,16
         add     hl,de
         ex      de,hl                   ; DE = the child's
-        pop     hl
+        ld      a,(MFROM)
+        ld      l,a
+        ld      a,ixh
+        NETROWM
         call    NETCSUB
         ld      a,(MTO)
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)
-        call    NETROW
+        NETROWM
         call    NETADD
         ld      a,iyh
         or      a
@@ -230,7 +254,7 @@ NETMK:  ld      a,(MFROM)
         ld      a,iyl
         ld      l,a
         ld      a,iyh
-        call    NETROW
+        NETROWM
         call    NETSUB
 .cast:  ld      a,ixl
         and     40h
@@ -304,21 +328,16 @@ NETINI: ld      hl,(UNDOP)
         ld      a,(de)                  ; a_i high
         inc     e
         or      a
-        jr      nz,.ov                  ; below 0 or above 255
-        bit     7,l
-        jr      nz,.top                 ; 128 .. 255
+        jr      z,.lk                   ; 0 .. 255: the low byte
+        ld      l,0
+        jp      m,.lk                   ; below 0: 0
+        ld      l,255                   ; above 255: 255
 .lk:    ld      h,NETTP + i
         ld      a,(hl)
         add     a,c
         ld      c,a
-        set     7,l
-        ld      a,(hl)
-        adc     a,b
-        ld      b,a
-        jr      .nx
-.ov:    jp      m,.nx                   ; below 0: c = 0, T_i[0] = 0
-.top:   ld      l,127
-        jr      .lk
+        jr      nc,.nx
+        inc     b
 .nx:
         ENDM
 NETEV:  push    de
@@ -326,7 +345,7 @@ NETEV:  push    de
         ld      de,NETOFS
         add     hl,de
         ex      de,hl                   ; DE = the slot
-        ld      bc,(NETB2)              ; BC = n
+        ld      bc,0                    ; BC = the sum of the U_i
         NETO    0
         NETO    1
         NETO    2
@@ -335,8 +354,10 @@ NETEV:  push    de
         NETO    5
         NETO    6
         NETO    7
-        pop     hl
+        ld      hl,(NETB2)              ; b2 - 8 x 128
         add     hl,bc
+        pop     de
+        add     hl,de
         ex      de,hl
         ret
 

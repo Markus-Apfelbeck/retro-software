@@ -15,10 +15,11 @@ K is fitted for the hand evaluation alone on the training games and kept for the
 its improvement and cannot rescale the hand evaluation's score.
 
 The integer form (the routine net.asm runs; tools/netref.py computes it). First-layer weights and biases int16 at
-127 per 1.0: a_i = b_i + the sum of the active weights (int16); c_i = a_i clamped to 0 .. 127; the activation
-and the output weight folded into one table per unit, T_i[c] = round(v_i c / 127) (128 entries); the
-network's value n = b2 + sum_i T_i[c_i]. No multiply anywhere: the Z80 has none, and the folded table makes the
-output H loads and adds whatever the activation's shape.
+127 per 1.0: a_i = b_i + the sum of the active weights (int16); c_i = a_i clamped to 0 .. 255 (the high byte zero:
+the low byte is the index); the activation's clip at 127 and the output weight folded into one 8-bit table per unit,
+U_i[c] = round(v_i min(c, 127) / 127) + 128 (|v_i| <= 127); the network's value n = b2 + sum_i (U_i[c_i] - 128).
+No multiply anywhere: the Z80 has none, and the folded table makes the output H loads and adds whatever the
+activation's shape.
 
 Sources: Y. Nasu, "Efficiently Updatable Neural-Network-based Evaluation Functions for Computer Shogi" (2018), for
 the incrementally updated first layer; P. Tseng et al. / Texel's tuning method (Chess Programming Wiki, "Texel's
@@ -37,7 +38,8 @@ NF = 1024
 PAD = NF            # the zero row for padding
 QA = 127            # 1.0 of a first-layer value; also the clamp's top index
 TRAIN_LAM = None    # the label the network is fitted to (None: the judged label); --train-lam
-WMAX = 200.0        # |w| bound in training (int16 at QA: far inside 32767 / 127)
+WMAX = 60.0         # |w| bound in training (int16 at QA: |a| stays far inside 32767 / 127)
+VMAX = 127.0        # |v| bound: the 8-bit tables
 
 
 def feats(fen):
@@ -73,9 +75,14 @@ def split_of(src):
     return int(hashlib.sha256(("d2-20261218:" + src).encode()).hexdigest(), 16) % 10
 
 
-def load(data, evals):
+def load(data, evals, extra=None, xevals=None):
+    """d2b: with EXTRA, DATA is training data only (part 9) and EXTRA's games are split by the d2b salt."""
     rows = [l.rstrip("\n").split("|") for l in open(data)]
     ev = [int(x) for x in open(evals)]
+    nmain = len(rows)
+    if extra:
+        rows += [l.rstrip("\n").split("|") for l in open(extra)]
+        ev += [int(x) for x in open(xevals)]
     assert len(rows) == len(ev), (len(rows), len(ev))
     idx = np.full((len(rows), 32), PAD, dtype=np.int64)
     s = np.zeros(len(rows))
@@ -86,6 +93,9 @@ def load(data, evals):
     res_w = np.array([float(r[3]) for r in rows])
     res = np.where(s > 0, res_w, 1 - res_w)
     part = np.array([split_of(r[4]) for r in rows])
+    if extra:
+        part[:nmain] = 9
+        part[nmain:] = [int(hashlib.sha256(("d2b-20261218:" + r[4]).encode()).hexdigest(), 16) % 10 for r in rows[nmain:]]
     return dict(fen=[r[0] for r in rows], idx=idx, s=s, h=np.array(ev, dtype=float), sf=sf, res=res, part=part)
 
 
@@ -145,6 +155,7 @@ def train(d, tr, va, K, H, epochs, seed, lam, lr0=2e-3, l2=1e-5):
                 mh, vh = m[k] / (1 - b1_ ** step), v2[k] / (1 - b2_ ** step)
                 P[k] -= lr[k] * mh / (np.sqrt(vh) + eps)
             P["W1"] = np.clip(P["W1"], -WMAX, WMAX)
+            P["v"] = np.clip(P["v"], -VMAX, VMAX)
             P["W1"][PAD] = 0
         _, _, n = forward(P, d["idx"][va])
         e = kl(t_all[va], sig(K * (d["h"][va] + d["s"][va] * n) / 400))
@@ -163,8 +174,9 @@ def quantise(P):
     W1q = np.rint(P["W1"][:NF] * QA).astype(int)
     assert np.abs(W1q).max() <= 32767
     b1q = np.rint(P["b1"] * QA).astype(int)
-    T = [[int(round(float(P["v"][i]) * c / QA)) for c in range(QA + 1)] for i in range(len(P["v"]))]
-    return {"QA": QA, "H": len(P["v"]), "W1": W1q.tolist(), "b1": b1q.tolist(), "T": T,
+    U = [[int(round(float(P["v"][i]) * min(c, QA) / QA)) + 128 for c in range(256)] for i in range(len(P["v"]))]
+    assert all(0 <= x <= 255 for u in U for x in u)
+    return {"form": "d2b", "QA": QA, "H": len(P["v"]), "W1": W1q.tolist(), "b1": b1q.tolist(), "U": U,
             "b2": int(round(float(P["b2"][0])))}
 
 
@@ -173,9 +185,9 @@ def int_net(q, idx):
     W1 = np.array(q["W1"] + [[0] * q["H"]], dtype=np.int64)
     a = np.array(q["b1"], dtype=np.int64) + W1[idx].sum(1)
     assert a.min() >= -32768 and a.max() <= 32767
-    c = np.clip(a, 0, q["QA"])
-    T = np.array(q["T"], dtype=np.int64)
-    return q["b2"] + sum(T[i][c[:, i]] for i in range(q["H"]))
+    c = np.clip(a, 0, 255)
+    U = np.array(q["U"], dtype=np.int64)
+    return q["b2"] + sum(U[i][c[:, i]] - 128 for i in range(q["H"]))
 
 
 def main():
@@ -190,12 +202,13 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--l2", type=float, default=1e-5)
     ap.add_argument("--train-lam", type=float)
+    ap.add_argument("--extra", nargs=2, metavar=("DATA", "EVALS"), help="d2b: held-out/validation games from here")
     ap.add_argument("--select", action="store_true", help="validation only: the held-out games are not touched")
     a = ap.parse_args()
     global TRAIN_LAM
     TRAIN_LAM = a.train_lam
     os.makedirs(a.out, exist_ok=True)
-    d = load(a.data, a.evals)
+    d = load(a.data, a.evals, *(a.extra or [None, None]))
     ho, va = np.where(d["part"] == 0)[0], np.where(d["part"] == 1)[0]
     tr = np.where(d["part"] >= 2)[0]
     t = label(d, a.lam)
