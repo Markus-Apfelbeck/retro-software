@@ -52,8 +52,8 @@ differ in which of them are on (below).
 - **QSearchTT:** the quiescence probes and stores the transposition table when not in check;
   search() takes the static evaluation from a table hit. On top of History2: 13,634 games,
   +35.5 Elo [+30.6, +40.5]; at 50,000 nodes, 2,726 games, +29.8 Elo [+19.5, +40.1].
-- **Willi II against Willi I**, all of the above together, 50,000 nodes a move: 2,726 games,
-  score 0.800, **+241.3 Elo [+227.3, +256.0]** (SPRT H0 0, H1 10: accepted).
+- **Willi II (the full profile) against Willi I**, all of the above together, 50,000 nodes a
+  move: 2,726 games, score 0.800, **+241.3 Elo [+227.3, +256.0]** (SPRT H0 0, H1 10: accepted).
 - **Against Stockfish 11** (the official Stockfish 11 source compiled unchanged, bench
   5,156,767, used as a black box; Willi at 100,000 nodes a move, Stockfish 11 at 1/k of that,
   200 games a point, the Stockfish gauge's openings): Stockfish 11 scores 50 % at k = 11.6
@@ -66,11 +66,30 @@ differ in which of them are on (below).
   Mobility and the king attack are computed in C, and with either on the 68k evaluation routines
   hand the position to the C: a node costs about three times Willi I's clocks on the 68000 and
   2.6 times on the 68040. The **full** profile has every change on and is the default for the
-  68020 and later and for hosts; the **light** profile is the same without Mobility, KingAttack
-  and the continuation history, the default for the 68000, the 68010 and the DIAB DS90, and fits
+  68020 and later and for hosts; the **light** profile is the same without Mobility, KingAttack,
+  QSearchTT and the continuation history, the default for the 68000, the 68010 and the DIAB DS90, and fits
   a machine of 512 KB in all (no continuation table, a pawn table of 1,024 entries, a 64 KB
   transposition table there).
-@@CLPROF@@
+- **Each profile against Willi I, at fixed nodes and at equal time** (50,000 nodes a move;
+  equal time from the clocks a node of the processor models and the self-play value of a doubling
+  of nodes at 50,000, measured for the purpose: +160.4 Elo [+147.2, +174.1]; estimates):
+  - full: +241.3 Elo [+227.3, +256.0] at fixed nodes; at equal time about -19 on the 68000
+    (3.08 times the clocks a node), +18 on the 68040 (2.63 times), +103 on a host;
+  - light, as it runs in 512 KB (64 KB table, against Willi I's 16 MB): 1,712 games, score 0.706,
+    +152.1 Elo [+136.3, +168.5] at fixed nodes; at equal time about +147 on the 68000 (1.024 times
+    the clocks a node, both with a 64 KB table) and +146 on the 68040.
+  So the full profile, the default for the 68020 and later as decided for this release, gains
+  nothing measurable over Willi I at equal time on the 68k processors; the light profile keeps
+  nearly all of its gain everywhere. An assembly mobility scan would change that.
+- **What the light profile keeps** was decided on the 68000 at equal time (each side given the
+  nodes the same 68000 time buys, 10,000 nodes a move, 13,634 games each, registered rule: kept if
+  above 0): History2 without its continuation table +16.7 Elo [+12.0, +21.4], kept; QSearchTT
+  with the 64 KB table @@L1@@, left out (its probes and stores run in C and cost the 68000
+  about 9 % a node).
+- **512 KB:** the light profile's 68000 build runs node for node on the 68000 model with 512 KB of
+  RAM in all: program 323,304 bytes, table 65,536, stack at most 72,064 at bench depth 7, about
+  63,000 bytes to spare. What the floor costs in play (light with the continuation history and a
+  16 MB table against light in 512 KB, 50,000 nodes): @@MEMSHORT@@.
 - **Willi I from the same tree.** Willi II's reduction and reverse-futility steps, which had
   changed the search unconditionally, are options too (StrongerReductions, DeepRFP), so that with
   every option off the tree searches Willi I node for node; `build.sh` checks a Willi I build in
@@ -83,8 +102,8 @@ differ in which of them are on (below).
   every table took 1.25 times its size). `tools/m68k-run` takes `--ram 512k`.
 - Implemented, still off and not yet measured: PawnStructure, PieceTerms, TTEval.
 - **Signatures:** full: bench d6 186,263 nodes 7dbf3747 (8 MB table), 186,507 nodes e62ee37b
-  (1 MB); bench d8 427eb386. Light: bench d6 190,164 nodes c58ea2f0 (8 MB), 190,467 nodes
-  390644fd (1 MB), 205,332 nodes 57617d6c (64 KB). Perft suite to depth 5 7b4f5cdc. Willi I's
+  (1 MB); bench d8 427eb386. Light: bench d6 233,594 nodes 2e28cdbb (8 MB), 233,622 nodes
+  b3d59257 (1 MB), 239,298 nodes b2f989cf (64 KB). Perft suite to depth 5 7b4f5cdc. Willi I's
   signatures stay in `tests/signatures.json`, and every tree reproduces them.
 
 ## Willi I, 17 Dec 2026

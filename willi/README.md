@@ -74,7 +74,9 @@ differs and why; no source is edited for a port.
 A Willi II change is kept only if it gains more than it costs, and on the 68000 the cost is counted in
 clocks as well as in nodes: a term that makes every node dearer has to win that time back. Two of
 Willi II's terms do not on the 68000: mobility and the attack on the king are computed in C, and with
-either on the evaluation leaves its assembly routine, which triples the clocks a node. Willi II
+either on the evaluation leaves its assembly routine, which triples the clocks a node (2.6 times on
+the 68040); the table in the quiescence, with a 512 KB machine's small table, also lost at equal
+68000 time. Willi II
 therefore comes in profiles, chosen per machine when the engine is built (`c/config.h`,
 `WILLI_PROFILE`; the default follows the processor the compiler targets) and switchable when it
 starts (the UCI option `Profile`, or `willi bench D Profile=light`):
@@ -82,14 +84,16 @@ starts (the UCI option `Profile`, or `willi bench D Profile=light`):
 | Profile | Default for | What is on | Tables |
 |---|---|---|---|
 | `full` | the 68020 to 68060, hosts | every change of Willi II | the build's (`WILLI_TT_MB`, 8 MB by default) |
-| `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack and the continuation history | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
+| `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack, QSearchTT and the continuation history | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
 | `willi-I` | (the reference) | Willi I, node for node | |
 
 The light profile is built to run in a machine of 512 KB in all: the continuation history's table
 (1,179,648 bytes) is left out of the build, and the pawn table is 38,912 bytes instead of 622,592.
 `tests/m68k/run.py` runs it on the 68000 model with 512 KB of RAM. Each profile is a version with its
-own signatures, and each was measured against Willi I at fixed nodes and converted to equal time on
-the processors it is for (`CHANGELOG.md`, `docs/MEASUREMENTS.md`).
+own signatures, and each was measured against Willi I at fixed nodes and converted to equal time
+(`CHANGELOG.md`, `docs/MEASUREMENTS.md`): by those estimates the light profile is the stronger one at
+equal time on every 68k processor; the full profile is the default for the 68020 and later as decided
+for this release, and the stronger one only where nodes, not time, are counted.
 
 ## Versions and signatures
 
@@ -102,7 +106,7 @@ build of every machine must reproduce them:
 ```
 build/willi bench 6               bench total d6 nodes 186263 signature 7dbf3747
 build/willi bench 6 Hash=1        bench total d6 nodes 186507 signature e62ee37b
-build/willi bench 6 Profile=light bench total d6 nodes 190164 signature c58ea2f0
+build/willi bench 6 Profile=light bench total d6 nodes 233594 signature 2e28cdbb
 build/willi bench 6 Profile=willi-I  bench total d6 nodes 369953 signature d9cad803
 ```
 

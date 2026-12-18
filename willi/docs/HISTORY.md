@@ -175,8 +175,15 @@ evaluation leaves its assembly routine altogether. A node then costs three times
 the 68000 and 2.6 times on the 68040, and at equal time that price eats what the two terms bring.
 The rule that had kept LEO and Willi honest, that a change is a gain only if it wins back the time
 it costs, decided the form of the release: two profiles of one tree. The light profile, for the
-68000 and 68010, leaves out mobility, the king attack and the continuation history, and is built
+68000 and 68010, leaves out mobility, the king attack, the table in the quiescence and the
+continuation history, and is built
 for a machine of 512 KB in all, the floor of an Amiga 500; the full profile has everything.
-@@HIST@@
+Measured at fixed nodes, the full profile is +241 Elo against Willi I and the light one, as it runs
+in 512 KB, +152; converted to equal time with the measured value of a doubling of nodes, the full
+profile comes to about -19 on the 68000 and +18 on the 68040, the light one to about +146 on both.
+Two of the light profile's members were tested on the 68000 itself at equal time: the bounded
+history stayed (+17), the table in the quiescence went (its probes cost more clocks than its smaller
+tree saves with a 64 KB table).
 An assembly form of the mobility scan, or a mobility updated with each move, would change that
-balance; until one exists the light profile is the stronger engine wherever time is counted.
+balance; until one exists, by these estimates, the light profile is the stronger engine wherever
+time is counted.
