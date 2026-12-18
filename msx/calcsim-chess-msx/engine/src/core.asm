@@ -63,6 +63,24 @@
 ; FQTT (the table in the quiescence), FSEEO (losing captures after the quiet
 ; moves; not with FPPK, whose code occupies its buffer's place).
 ;
+; Speed options (-DFSPEED=1, December 2026; off in XV 1 and XV 2). Each one
+; searches exactly Xaver II's trees: per position the same move, score, depth,
+; node count and tree fingerprint (at every SEARCH entry the ply, the depth, the
+; window and the move, and at full-width nodes the key) on the 36 go positions
+; and on 1,000 positions from games, 2,048 nodes each, on the Z80 and the R800,
+; and the same nodes per position at depth 5 (go) and 6 (mates). Together they take 23.7 % off the Z80's T-states a node
+; on the game positions and 10.7 % on the go positions (R800: 21.1 % and 8.2 %):
+;   FPPX  the kept passed-pawn term survives captures of and by pieces
+;   FPPF  its recompute: one scan, per-file masks of the highest advance
+;   FPPL  that scan visits only the slots CALCSC found pawns in
+;   FPPS  its side-to-move key counts only at PHASE 0, where PKSQ reads it
+;   FKEV  the kings' table values live in the value pages, not in EVAL
+;   FMK1  at DEPTH 1 a move that leaves HMC below 3 is made without the key
+;   FGCU  GENC's slot loop unrolled; FSEU SEE's attacker walk unrolled
+;   F88   the attack tests read the board's off-board sentinel
+;   FATK  ATTKD skips the steps and rays of piece kinds the side lacks
+;   FEVF  in check, a move that cannot end the check is skipped before MAKE
+;
 ; The 2026.2 feature set, Xaver 1 (XV 1): CalcSim Chess C64's "LEO IV+"
 ; with LEO V's null-move pruning:
 ;   search   negamax alpha-beta with iterative deepening, a root aspiration
