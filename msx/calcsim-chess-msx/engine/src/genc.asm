@@ -455,8 +455,50 @@ GAPEND:                                 ; the gap's first free byte (GCT follows
 ; forms the low byte as 2 x code (the code's colour bit 3 is the half,
 ; since GENC visits only the side's own pieces; before, 2 x type + IXH)
         ALIGN   256
+        IF FGCJ
+; (FGCJ) The handlers as a table of JP instructions, 4 bytes a code: GCDISP jumps into it with 4 x code in L
+; (one table read and one JP instead of two table reads and JP (HL)).
+GCT:
+GCJ_    DEFL    0
+        DUP     16
+        IF (GCJ_ & 7) = 1
+        IF GCJ_ & 8
+        jp      GCPB
+        ELSE
+        jp      GCPW
+        ENDIF
+        ELSE
+        IF (GCJ_ & 7) = 2
+        jp      GCN
+        ELSE
+        IF (GCJ_ & 7) = 3
+        jp      GCK
+        ELSE
+        IF (GCJ_ & 7) = 5
+        jp      GCB
+        ELSE
+        IF (GCJ_ & 7) = 6
+        jp      GCR
+        ELSE
+        IF (GCJ_ & 7) = 7
+        jp      GCQ
+        ELSE
+        ret                             ; (no piece: code 0, 4, 8, 12)
+        nop
+        nop
+        ENDIF
+        ENDIF
+        ENDIF
+        ENDIF
+        ENDIF
+        ENDIF
+        nop
+GCJ_    DEFL    GCJ_ + 1
+        EDUP
+        ELSE
 GCT:    DW      GCNEXT, GCPW, GCN, GCK, GCNEXT, GCB, GCR, GCQ
         DW      GCNEXT, GCPB, GCN, GCK, GCNEXT, GCB, GCR, GCQ
+        ENDIF
 
         IF FGCU
 ; (FGCU) The slot loop unrolled: IX = the side's first slot in PLIST, and each of the 16 slots is one LD A,(IX+k),
@@ -484,6 +526,13 @@ GCDISP: ld      b,a                     ; B = from
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)
+        IF FGCJ
+        add     a,a
+        add     a,a                     ; 4 x code: the code's JP in GCT
+        ld      l,a
+        ld      h,GCT >> 8
+        jp      (hl)
+        ELSE
         add     a,a                     ; 2 x code: an own piece's colour bit picks GCT's half
         ld      l,a
         ld      h,GCT >> 8
@@ -492,5 +541,6 @@ GCDISP: ld      b,a                     ; B = from
         ld      h,(hl)
         ld      l,a
         jp      (hl)
+        ENDIF
 GCNEXT: ret                             ; (GCT's empty types)
         ENDIF
