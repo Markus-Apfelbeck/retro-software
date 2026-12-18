@@ -295,6 +295,13 @@ PEQH    EQU 2
         DISPLAY "FPPX keeps FPP's term and reads FTP's PHASE"
         ASSERT  0
         ENDIF
+        IFNDEF FPPF
+        DEFINE FPPF 0                   ; 1: PPEV's recompute scans the slots once and tests the pawns alone, on rank
+        ENDIF                           ; masks by file (makemove.asm PPEV)
+        IF FPPF && !FPPC
+        DISPLAY "FPPF lists the passers for FPPC (PPADD)"
+        ASSERT  0
+        ENDIF
         IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the
         DEFINE FPC 1                    ; 6510's FPC: FMU or another feature that reads them)
         ELSE
