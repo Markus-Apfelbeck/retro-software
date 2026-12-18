@@ -99,6 +99,10 @@
 ;   TUSE      no "half the time used" stop between iterations
 ;   FKPK      the K+P v K bitbase (MSX only; active once the program loads it)
 ;   FBOOK     the opening book (active once the program loads it)
+;   FNET      a residual network of 8 units added to EVAL (net.asm; off by
+;             default: measured, not adopted); implies FNETS
+;   FNETS     the network's mapper segment: below 8 engine segments the
+;             table uses half of its share (2,048 entries on a 128 KB MSX2)
 ;
 ; Copyright 1976 Peter Jennings, benlo.com (MicroChess); this engine
 ; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE).
