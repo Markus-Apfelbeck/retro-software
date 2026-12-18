@@ -90,6 +90,9 @@ differ in which of them are on (below).
 - **512 KB:** the light profile's 68000 build runs node for node on the 68000 model with 512 KB of
   RAM in all: program 323,300 bytes, table 65,536, stack at most 72,064 at bench depth 7, about
   63,000 bytes to spare. The light profile's figures above are measured in that configuration.
+  What the 512 KB cost in play, light with the continuation history and a 16 MB table against
+  light as it runs in 512 KB, 50,000 nodes a move: +44.5 Elo [+24.7, +64.6] after the first 314
+  pairs (628 games) of a registered fixed sample of 2,000 pairs, which continues.
 - **Willi I from the same tree.** Willi II's reduction and reverse-futility steps, which had
   changed the search unconditionally, are options too (StrongerReductions, DeepRFP), so that with
   every option off the tree searches Willi I node for node; `build.sh` checks a Willi I build in

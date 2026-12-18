@@ -367,6 +367,11 @@ depth 4 and 72,064 at depth 7. That leaves about 63,000 bytes of the 512 KB, whi
 has for the system and the screen; the program as measured also carries the tree self-test and
 the tuning code, which a machine's program can leave out.
 
+What the 512 KB cost in play: light with the continuation history and a 16 MB table against light
+as it runs in 512 KB, 50,000 nodes a move, a fixed sample of 2,000 pairs registered beforehand.
+After its first 314 pairs (628 games): score 0.564, +44.5 Elo [+24.7, +64.6], pairs scoring 0, 1/2,
+1, 3/2, 2: 16, 48, 128, 84, 38. An interim figure: the sample continues.
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:

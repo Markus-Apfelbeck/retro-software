@@ -89,7 +89,13 @@ starts (the UCI option `Profile`, or `willi bench D Profile=light`):
 
 The light profile is built to run in a machine of 512 KB in all: the continuation history's table
 (1,179,648 bytes) is left out of the build, and the pawn table is 38,912 bytes instead of 622,592.
-`tests/m68k/run.py` runs it on the 68000 model with 512 KB of RAM. Each profile is a version with its
+`tests/m68k/run.py` runs it on the 68000 model with 512 KB of RAM.
+
+Measured against Willi I at 50,000 nodes a move: full +241.3 Elo [+227.3, +256.0], light (as it runs
+in 512 KB) +152.1 [+136.3, +168.5]. At equal time, by the clocks a node of the processor models and
++160.4 Elo a doubling of nodes: full about -20 on the 68000 and +18 on the 68040, light about +147
+on the 68000 and +146 on the 68040. The 512 KB floor costs light about 44.5 Elo [24.7, 64.6] at
+fixed nodes (an interim figure from 314 pairs). Each profile is a version with its
 own signatures, and each was measured against Willi I at fixed nodes and converted to equal time
 (`CHANGELOG.md`, `docs/MEASUREMENTS.md`): by those estimates the light profile is the stronger one at
 equal time on every 68k processor; the full profile is the default for the 68020 and later as decided
