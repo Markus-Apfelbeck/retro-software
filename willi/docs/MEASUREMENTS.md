@@ -220,11 +220,76 @@ forms, tried the same way before the 68000 line's new routines, lost on all thre
 68020 by 0.4 % and the 68030 by 1.3 %): they trade the scaled index for base registers, which the 68020
 and its successors do not need.
 
+## Willi II: strength and its price
+
+**Self-play against Willi I**, 50,000 nodes a move, 1,363 openings of the generated test set each
+played with both colours, Threads 1, 16 MB table (SPRT H0 0, H1 10 Elo; both stopped at H1 after
+the first 2,726 games):
+
+| Build | Score | Elo [95 %] | Pairs scoring 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|
+| Willi II | 0.800 | +241.3 [+227.3, +256.0] | 24, 52, 264, 308, 715 |
+| Willi II, Mobility=false KingAttack=false | 0.780 | +220.1 [+206.7, +234.1] | 21, 65, 312, 295, 670 |
+
+The single changes and their tests are in `CHANGELOG.md`.
+
+**Against Stockfish 11**, as a black box: the official Stockfish 11 source built natively for
+arm64 (`uci` "Stockfish 11 64 POPCNT", bench 5,156,767 nodes, as the release states), Threads 1,
+16 MB table, its defaults otherwise. Willi II at 100,000 nodes a move against Stockfish 11 at
+100,000/k, and both at equal nodes; 100 lines of 3,349 CC0 ECO openings, each played with both
+colours (200 games a point); the game rules of the Willi I measurement (no adjudication;
+repetition, the 50-move rule, bare kings or a lone minor piece and 300 plies end a game drawn).
+
+| k | Stockfish 11 nodes | Willi II's score | Elo [95 %] |
+|---|---|---|---|
+| 1 (Willi 10,000) | 10,000 | 0.117 | -350 [-442, -285] |
+| 1 | 100,000 | 0.013 | -759 [-1166, -573] (Clopper-Pearson) |
+| 2.83 | 35,355 | 0.107 | -368 [-455, -305] |
+| 4 | 25,000 | 0.182 | -261 [-317, -214] |
+| 5.66 | 17,678 | 0.265 | -177 [-225, -135] |
+| 8 | 12,500 | 0.375 | -89 [-136, -45] |
+| 11.3 | 8,839 | 0.480 | -14 [-56, +27] |
+| 16 | 6,250 | 0.593 | +65 [+21, +112] |
+| 22.6 | 4,419 | 0.745 | +186 [+140, +240] |
+| 32 | 3,125 | 0.902 | +387 [+320, +484] |
+
+Fitting Elo = a + b log2 k by maximum likelihood to the rungs with a score between 0.15 and 0.85
+(k = 4 to 22.6), with a pair bootstrap for the interval: Stockfish 11 scores 50 % at
+**k = 11.6 [10.7, 12.5]**, and a doubling of k is worth 173 Elo (all eight rungs: 11.1 [10.4,
+11.8], 192). Willi I, measured the same way with 2,000 games a point: k = 20.1 [19.6, 20.6], 197
+Elo a doubling; at equal nodes 0.042 at 10,000 (-542 [-579, -511]) and 0.007 at 100,000. The
+equality point moved by 0.79 doublings, about +140 Elo against Stockfish 11, a little more than
+half of the self-play gain. At equal nodes Stockfish 11 is still the far stronger engine: at
+100,000 nodes the fit puts it about 600 Elo ahead. Each engine counts nodes its own way; k compares
+the counts, not the work.
+
+**The price in time.** Clocks a node of the search, bench d4, 1 MB table, GCC 14.2, on the exact
+68000 model of `tools/m68k-run` (the DS90's configuration, all routines), and nodes a second of
+the host build at bench d9:
+
+| Build | 68000 clocks a node | Host nodes a second, relative |
+|---|---|---|
+| Willi I | 19,303 | 1 |
+| Willi II | 60,647 (+214 %) | 0.56 |
+| Willi II, Mobility=false KingAttack=false | 20,929 (+8.4 %) | 0.91 |
+| the same, QSearchTT=false as well | 19,340 (+0.2 %) | |
+
+Mobility and the king attack are computed in C; with either on, the evaluation routines of both
+68k sets hand the position to the C evaluation, and with QSearchTT the quiescence runs in C
+(its stores and probes have no assembly yet). In self-play a doubling of nodes was worth +176 Elo
+[+161, +192] at 10,000 nodes. At that rate, at equal 68000 time Willi II as released is about 50
+Elo weaker than Willi I (+241 - 176 x log2 3.14), and Willi II with Mobility and KingAttack off
+about 200 Elo stronger (+220 - 176 x log2 1.084). On a host the same conversion gives about +95
+and +195. These conversions are estimates; the rate per doubling was measured at 10,000 nodes,
+not at 50,000. Clocks a node are not time a move: Willi II reaches bench depth 9 with 1,611,559
+nodes where Willi I needs 4,107,850. The tests here are at fixed nodes, where the conversion
+above is the one that applies.
+
 ## Identity
 
-Every figure above is for the same search. The checks behind that statement, for every build:
-the bench signatures of `tests/signatures.json` (sixteen bench lines over two table sizes and the
-options), the perft suite to depth 5 (30 positions, sum 7b4f5cdc), the tree self-test to depth 4
+Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
+the bench signatures of `tests/signatures.json` (for Willi II 24 bench lines over two table sizes
+and the options), the perft suite to depth 5 (30 positions, sum 7b4f5cdc), the tree self-test to depth 4
 on Kiwipete (4,085,603 leaves, every node checked) and the A/B test on fourteen positions (the
 main search with its selectivity off against plain alpha-beta). Each assembly routine was in addition run beside its C on every call (`-DASM68K_CHECK`)
 on the emulated 68040 and on the DS90, with no difference; CI does the same on every change, on

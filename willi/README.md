@@ -13,7 +13,7 @@ R800 (MSX).
 | CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
-The current version is **Willi I** (`CHANGELOG.md`).
+The current version is **Willi II** (`CHANGELOG.md`); the programs above still run Willi I.
 
 ## What is in it
 
@@ -39,10 +39,13 @@ build.sh, Makefile  the host build and every check
 ```
 
 **The engine.** A 0x88 board with piece lists; iterative deepening with aspiration windows,
-principal variation search, a transposition table, quiescence with static exchange evaluation,
-staged move picking, check extension, verified null move, futility pruning and late move
-reductions, under a threat policy that never prunes or reduces a move that answers a threat;
-a tapered hand evaluation. The sources cite the literature each technique comes from.
+principal variation search, a transposition table (also in the quiescence), quiescence with
+static exchange evaluation, staged move picking by killers, countermove, a bounded history and
+a continuation history, check extension, adaptive verified null move, reverse futility and
+futility pruning, late-move pruning and late move reductions, under a threat policy that never
+prunes or reduces a move that answers a threat; a tapered evaluation with mobility and an attack
+on the king, its weights fitted to game results (Texel's method). The sources cite the
+literature each technique comes from.
 
 **The C is the specification.** Every routine in assembly has a C twin that it must equal: built
 with `-DASM68K_CHECK`, the engine runs both on every call and stops at the first difference. A
@@ -69,8 +72,8 @@ into one number), the perft suite's sum, the tree self-test and the search's A/B
 build of every machine must reproduce them:
 
 ```
-build/willi bench 6               bench total d6 nodes 369953 signature d9cad803
-build/willi bench 6 Hash=1        bench total d6 nodes 370311 signature 0f00bca1
+build/willi bench 6               bench total d6 nodes 186263 signature 7dbf3747
+build/willi bench 6 Hash=1        bench total d6 nodes 186507 signature e62ee37b
 ```
 
 A change of play makes a new version only after a self-play test against the version before

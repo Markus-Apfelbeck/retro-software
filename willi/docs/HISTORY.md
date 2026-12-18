@@ -1,6 +1,7 @@
 # Willi: history
 
-How the engine came about, from the feasibility study of 13 December 2026 to Willi I on 17 December.
+How the engine came about, from the feasibility study of 13 December 2026 to Willi I on 17 December
+and Willi II on 18 December.
 The figures are measured ones; where a figure comes from an emulated machine, the text says so. The
 engine's development name was CHESS040.
 
@@ -132,3 +133,42 @@ The speed work on the 68020-040 set then started on all four processors with the
 68000 baseline: a step is kept when it is node for node the C and measured faster. The first came
 from the 68000 line itself: the capture generator written for the 68000 was faster on the 68020,
 68030 and 68040 than the one written for them (MEASUREMENTS.md, "The 68020-040 set: speed steps").
+
+## 9. Willi II (17 and 18 December)
+
+The first measurement of Willi I against Stockfish put a number on the distance: Stockfish 11
+scored 50 % against Willi I at 100,000 nodes a move when it searched 1/20 of those nodes, and at
+equal nodes Willi I lost by 540 to 870 Elo. The twenty lost games that were analysed lost about
+equally in the opening's first moves after the book, in single tactical moves and in the endgame.
+The work towards Willi II went along four lines at once, each change behind its own option and
+tested on its own in self-play before anything was combined:
+
+- **What the evaluation knows.** Willi I's evaluation had no mobility and no attack on the king,
+  the two terms that Slate and Atkin's CHESS 4.5 had already counted in 1977. Both were added from
+  one scan of each piece's attacked squares, together with the end-game terms that Willi I had
+  carried switched off since its first week.
+- **What the weights are.** The hand weights (Michniewski's tables, round numbers elsewhere) were
+  fitted to the results of 31,227 self-play games by Texel's method: a logistic link from the
+  evaluation to the game's result, minimised over the weights (Österlund 2014; the same idea as
+  Buro's statistical feature combination of 1995). The fit split every piece-square table into a
+  middle-game and an end-game table, which the hand tables could not express.
+- **Where the search looks.** Late-move pruning near the horizon, adaptive null-move reductions
+  (Heinz 1999), a stronger late-move-reduction table and reverse futility over six plies, each
+  bounded by the threat policy that Willi I had from LEO: a move that answers a threat is never
+  pruned.
+- **In which order.** A bounded history after Winands et al.'s relative history heuristic, a
+  continuation history keyed on the two moves before, and a quiescence search that uses the
+  transposition table.
+
+Combined, the changes were worth +241 Elo against Willi I in self-play at 50,000 nodes a move,
+about the sum of the single tests at 10,000 nodes. Against Stockfish 11 the equality point moved
+from 1/20 to 1/11.6 of Willi's nodes: about +140 Elo against an engine that Willi had never been
+tested against during the work, a little more than half the self-play gain. Stockfish 11 is still
+several hundred Elo stronger at equal nodes, by the ladder's fit about 600 at 100,000.
+
+The 68000 does not get the same engine for free. Mobility is a scan over every piece's moves at
+every evaluation; in C on the 68000 it tripled the clocks a node, more than its gain is worth at
+equal time. The 68k programs therefore have a choice: Willi II with mobility and the king attack
+switched off costs 8 % more clocks a node than Willi I and keeps almost all of the gain, +220 Elo
+against Willi I where the full Willi II scored +241 (MEASUREMENTS.md). An assembly mobility scan,
+or one updated with each move, is the next step for them.

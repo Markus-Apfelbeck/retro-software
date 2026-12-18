@@ -10,27 +10,69 @@ new machines and front ends) makes no new version: it is listed under the curren
 nodes", and the programs that use it say so in their own changelogs. Engine releases are tagged
 `willi-<version>` (`willi-I`).
 
-## Towards Willi II: evaluation knowledge (not yet a version)
+## Willi II, 18 Dec 2026
 
-New evaluation terms, each behind a check option that is off by default, so that every build
-still reproduces Willi I. Each was tested in self-play at 10,000 nodes a move against the
-build before it (each opening of a generated set of balanced 8-ply lines played with both
-colours; SPRT with H0 0 and H1 10 Elo, alpha = beta = 0.05):
+Willi II gathers nine tested changes of play: evaluation knowledge, a first fit of the
+evaluation's weights to game results, more selective search near the horizon, and better move
+ordering. Each change was first tested on its own in self-play against the build before it, at
+10,000 nodes a move, each opening of a generated set of balanced 8-ply lines played with both
+colours (SPRT with H0 0 and H1 10 Elo unless stated, alpha = beta = 0.05; Elo with its 95 %
+interval from the pair variance). Most are UCI check options, on in Willi II; the reductions and
+reverse futility changed the search itself.
 
 - **End-game terms of Willi I switched on together** (PasserKings, PawnEndings, KPK): 5,870
-  games, score 0.540, +27.8 Elo [+21.8, +33.8]. The 68000 evaluate now computes the
-  kings-and-passers term itself: +1.5 % clocks a node on the exact 68000 model (bench d4).
-- **Mobility** (option Mobility; safe squares per knight, bishop, rook and queen, after Slate
-  and Atkin's CHESS 4.5), on top of the above: 13,634 games, score 0.547, +32.9 Elo
-  [+27.8, +38.1]. It is computed in C only: on the 68000 the evaluation then runs in C, about
-  three times the clocks a node; on a host about 0.6 times the nodes a second.
-- **Attack on the king** (option KingAttack; attack units on the king's zone from the same
-  scan, squared, with at least two attackers), on top of the above: 13,634 games, score
-  0.522, +15.1 Elo [+10.4, +19.8].
-- **The three together at 50,000 nodes a move**, against Willi I: 2,726 games, score 0.640,
-  +99.8 Elo [+88.3, +111.4] (SPRT H0 0, H1 10: accepted).
-- Implemented, not yet measured: PawnStructure (connected and backward pawns, in the pawn
-  table) and PieceTerms (rooks and queens on the 7th, outposts, pieces attacked by pawns).
+  games, score 0.540, +27.8 Elo [+21.8, +33.8].
+- **Mobility** (Mobility; safe squares per knight, bishop, rook and queen, after Slate and
+  Atkin's CHESS 4.5), on top of the above: 13,634 games, +32.9 Elo [+27.8, +38.1].
+- **Attack on the king** (KingAttack; attack units on the king's zone from the same scan,
+  squared, with at least two attackers), on top of the above: 13,634 games, +15.1 Elo
+  [+10.4, +19.8]. The three together at 50,000 nodes a move, against Willi I: 2,726 games,
+  +99.8 Elo [+88.3, +111.4].
+- **A first Texel fit of the weights** (TunedEval; `tools/texel.py`, after Österlund and Buro):
+  piece-square tables split by phase, fitted to 2,753,154 quiet positions of 31,227 self-play
+  games of Willi I that started from a tuning set of openings disjoint from the test set and
+  from the Stockfish gauge's. 13,634 games, +62.0 Elo [+56.7, +67.4]; at 50,000 nodes, 2,726
+  games, +89.9 Elo [+77.9, +102.1] (SPRT H1 5). The fit covers the weights up to the tempo
+  bonus; the Willi II terms after it keep their hand values.
+- **Late-move pruning** (LateMovePruning) within 3 plies of the horizon, inside the threat
+  policy (never a move that answers a threat, a check, a capture, a promotion or an advanced
+  pawn push): 5,192 games, +28.8 Elo [+20.8, +36.8].
+- **Reductions retuned:** the late-move-reduction table's divisor 2.5 -> 2.0, and the null move's
+  reduction adaptive, R = 3 + d/4 + min(2, (eval - beta)/200), still verified (after Heinz):
+  13,148 games, +17.7 Elo [+12.7, +22.7].
+- **Reverse futility** to 6 plies at 80 centipawns a ply; under a static threat the most valuable
+  piece en prise counts as lost instead of vetoing the cut: 13,634 games, +7.4 Elo
+  [+2.5, +12.3] (SPRT H1 5).
+- **History2:** a bounded, aged history (after Winands et al.'s relative history) and a
+  continuation history keyed on the last two moves (1,179,648 bytes): 13,634 games, +10.2 Elo
+  [+5.5, +14.9]; at 50,000 nodes, 2,726 games, +25.8 Elo [+15.2, +36.5].
+- **QSearchTT:** the quiescence probes and stores the transposition table when not in check;
+  search() takes the static evaluation from a table hit. On top of History2: 13,634 games,
+  +35.5 Elo [+30.6, +40.5]; at 50,000 nodes, 2,726 games, +29.8 Elo [+19.5, +40.1].
+- **Willi II against Willi I**, all of the above together, 50,000 nodes a move: 2,726 games,
+  score 0.800, **+241.3 Elo [+227.3, +256.0]** (SPRT H0 0, H1 10: accepted).
+- **Against Stockfish 11** (the official Stockfish 11 source built natively for arm64, bench
+  5,156,767, used as a black box; Willi at 100,000 nodes a move, Stockfish 11 at 1/k of that,
+  200 games a point, the Stockfish gauge's openings): Stockfish 11 scores 50 % at k = 11.6
+  [10.7, 12.5] (Willi I: 20.1 [19.6, 20.6]), 173 Elo a doubling of k. At equal nodes Willi II
+  scores 0.117 at 10,000 (-350 Elo [-442, -285]; Willi I -542) and 0.013 at 100,000 (Willi I
+  0.007 to 0.013). At equal nodes Stockfish 11 stays far stronger: by about 600 Elo at 100,000
+  nodes by the ladder's fit, by about 350 in the 10,000-node match (`docs/MEASUREMENTS.md`).
+- **On the 68000 it is slower.** Mobility and the king attack are computed in C, and with
+  either on, the 68000 and 68020-040 evaluations hand the whole position to the C; with
+  QSearchTT the quiescence runs in C. Clocks a node on the exact 68000 model (bench d4, 1 MB
+  table): 19,303 for Willi I (same toolchain), 60,647 for Willi II (+214 %), 20,929 with Mobility
+  and KingAttack off (+8.4 %). With those two options off, Willi II scores against Willi I at
+  50,000 nodes a move 0.780 in 2,726 games, +220.1 Elo [+206.7, +234.1], about 20 Elo less than
+  with them on. At equal 68000 time, converted with the self-play value of a doubling of nodes
+  (+176 Elo at 10,000 nodes), Willi II as released is an estimated 50 Elo weaker than Willi I,
+  and with Mobility=false and KingAttack=false an estimated 200 Elo stronger. Until the mobility
+  scan has an assembly form, the 68k programs should set those two options off. On a host
+  Willi II searches 0.56 times Willi I's nodes a second (0.91 times with the two off).
+- Implemented, still off and not yet measured: PawnStructure, PieceTerms, TTEval.
+- **Signatures:** bench d6 186,263 nodes 7dbf3747 (8 MB table), 186,507 nodes e62ee37b (1 MB);
+  bench d8 427eb386; perft suite to depth 5 7b4f5cdc. Willi I's signatures stay in
+  `tests/signatures.json`; every tree before this version reproduces them.
 
 ## Willi I, 17 Dec 2026
 
