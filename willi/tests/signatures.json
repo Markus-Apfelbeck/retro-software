@@ -28,6 +28,29 @@
       "perft_suite": {"config": ["default", "dnix"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
       "verify": {"config": ["default", "dnix"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
       "abtest": {"config": ["default", "dnix"], "file": "abtest.fen", "depth": 4, "differ": 0}
+    },
+    "Willi II": {
+      "bench": [
+        {"config": ["default", "dnix"], "depth": 6, "options": ["Hash=8"], "nodes": 232683, "signature": "d4c36e01"},
+        {"config": ["default"], "depth": 8, "options": [], "nodes": 903158, "signature": "ae0b7566"},
+        {"config": ["default"], "depth": 6, "options": [], "nodes": 232683, "signature": "d4c36e01"},
+        {"config": ["default"], "depth": 5, "options": [], "nodes": 116708, "signature": "8c592d03"},
+        {"config": ["default"], "depth": 8, "options": ["TunedEval=true"], "nodes": 903158, "signature": "ae0b7566"},
+        {"config": ["default"], "depth": 8, "options": ["ThreatMoves=true"], "nodes": 1254204, "signature": "38f198cd"},
+        {"config": ["default"], "depth": 8, "options": ["BishopPair=false"], "nodes": 964081, "signature": "73ed0542"},
+        {"config": ["default"], "depth": 8, "options": ["PasserKings=true"], "nodes": 910242, "signature": "f350cabd"},
+        {"config": ["default"], "depth": 8, "options": ["SafeChecks=true"], "nodes": 879527, "signature": "6a460879"},
+        {"config": ["default"], "depth": 8, "options": ["PawnEndings=true"], "nodes": 899182, "signature": "4969adcb"},
+        {"config": ["default"], "depth": 8, "options": ["KPK=true"], "nodes": 903162, "signature": "b4ded7e2"},
+        {"config": ["default", "dnix"], "depth": 8, "options": ["Hash=1"], "nodes": 908543, "signature": "98f244ef"},
+        {"config": ["default", "dnix"], "depth": 6, "options": ["Hash=1"], "nodes": 232755, "signature": "3f610289"},
+        {"config": ["default", "dnix"], "depth": 5, "options": ["Hash=1"], "nodes": 116709, "signature": "c5aa3dc4"},
+        {"config": ["default", "dnix"], "depth": 4, "options": ["Hash=1"], "nodes": 40843, "signature": "e24075b7"},
+        {"config": ["dnix"], "depth": 6, "options": [], "nodes": 232755, "signature": "3f610289"}
+      ],
+      "perft_suite": {"config": ["default", "dnix"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
+      "verify": {"config": ["default", "dnix"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
+      "abtest": {"config": ["default", "dnix"], "file": "abtest.fen", "depth": 4, "differ": 0}
     }
   }
 }

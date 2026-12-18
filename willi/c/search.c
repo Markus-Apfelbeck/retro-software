@@ -20,8 +20,9 @@
  *
  *   1. Static threats. At each full-width node the side to move's pieces that are en
  *      prise (attacked by a less valuable piece, or attacked and undefended; see.c) are
- *      listed. With such a piece, reverse futility and futility are off at this node: the
- *      static evaluation counts material that is about to go.
+ *      listed. With such a piece, futility is off at this node, and reverse futility counts
+ *      the most valuable of them as lost (Willi I: off as well): the static evaluation
+ *      counts material that is about to go.
  *   2. The null-move threat. When the null move fails low, the opponent's best reply in
  *      the null search is the threat at this node (Donninger's threat detection).[^nullthreat]
  *      If that reply mates, the node is extended by one ply (a mate-threat extension).
@@ -32,8 +33,11 @@
  *   4. Under threat, every other quiet move is reduced one ply less than the table says:
  *      a counter-attack or an in-between move is the kind of resource that study's losses
  *      missed, and it is quiet.
- *   5. No late-move pruning (move-count pruning) at all in this first version: it discards
- *      quiet moves by their index alone, which is exactly the blind-spot class above.
+ *   5. Willi I had no late-move (move-count) pruning at all: it discards quiet moves by their
+ *      index alone, which is the blind-spot class above. Willi II prunes by move count, but
+ *      only within three plies of the horizon, never at a PV node, never under a threat and
+ *      never an answer or any move of rule 3 (search(), "Late-move pruning", gives the
+ *      reasoning why this does not reopen the study's blind spot).
  *
  * Every technique can be switched off on its own (SearchOptions), for the correctness gate
  * (no selectivity: the root value must equal plain alpha-beta's) and for diagnosing a
@@ -55,7 +59,7 @@
  *   Search Algorithm", Artificial Intelligence 43/1 (1990), 85-98.
  * [^futil]: E. A. Heinz, "Extended Futility Pruning", ICCA Journal 21/2 (1998), 75-83.
  * [^lmr]: T. Romstad, "An Introduction to Late Move Reductions" (2007, web article); the
- *   table is the lineage's (tools/gen_lmr.py).
+ *   table's form is the lineage's, its constants Willi II's (tools/gen_lmr.py).
  * [^nullthreat]: C. Donninger, "Null Move and Deep Search: Selective-Search Heuristics for
  *   Obtuse Chess Programs", ICCA Journal 16/3 (1993), 137-143.
  *
@@ -74,7 +78,7 @@
 #include "perft.h"
 #include "lmr.h"
 
-SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0 };
+SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1 };
 #define OPT search_options
 
 /* ---- state of one search ---- */
@@ -951,6 +955,32 @@ static int safe_check(Board *b)
     return discovered;
 }
 
+/* Late-move pruning's reach and move counts (search()): at d plies from the horizon, the
+ * first lmp_count[d] moves of a node are searched (3, 5 and 8 for d = 1, 2, 3), the later
+ * quiet ones may be pruned. The counts are a first setting, about two thirds of the
+ * 3 + d * d often described; at depth 8 on the bench positions they search 12 % fewer nodes
+ * than Willi I, against 3 % for 3 + d * d (17 Dec 2026). */
+#define LMP_DEPTH 3
+static const unsigned char lmp_count[LMP_DEPTH + 1] = { 0, 3, 5, 8 };
+
+/* A pawn push to the mover's 6th or 7th rank (rule 3 of the threat policy), asked before the move. */
+static int advanced_pawn_push(const Board *b, u32 m)
+{
+    int to = M_TO(m), rel = b->side == WHITE ? RANK_OF(to) : 7 - RANK_OF(to);
+    return KIND(SQUARES(b)[M_FROM(m)]) == PAWN && rel >= 5;
+}
+
+/* FTHR's question for a move not yet made: does the moved piece attack a more valuable or an
+ * undefended enemy piece from its new square? Made and unmade for threatens() (see.c). */
+static int threatens_after(Board *b, u32 m)
+{
+    int t;
+    make_move(b, m);
+    t = threatens(b, M_TO(m));
+    unmake_move(b);
+    return t;
+}
+
 /* ---- the main search ---- */
 
 static int search(int alpha, int beta, int depth, int ply, int verify, int do_null, int check)
@@ -1015,18 +1045,46 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     threats_known = incheck || !OPT.threat_policy;
 #define NEED_THREATS() do { if (!threats_known) { static_threats(B, &th); threats_known = 1; } } while (0)
 
-    /* Reverse futility (static null move): far above beta near the leaves, and no threat. */
-    if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= 3
-        && beta > -MATE_BOUND && beta < MATE_BOUND && eval - 100 * depth >= beta) {
+    /*
+     * Reverse futility (static null move):[^futil] far above beta near the leaves. Willi I
+     * took it within 3 plies of the horizon with a margin of 100 cp a ply, and not at all
+     * with a piece en prise (rule 1 of the threat policy). Willi II reaches 6 plies with 80 cp
+     * a ply, and under a static threat it no longer gives up: it takes the most valuable
+     * piece en prise off the evaluation first, as lost, and cuts only if what remains still
+     * clears the margin (returning that pessimistic value). That is rule 1's own reason --
+     * the static evaluation counts material that is about to go -- applied as an
+     * accounting instead of a veto: on the bench positions 62 % of the nodes that asked for
+     * the threat list had a piece en prise, and each of them lost every pruning rule.
+     */
+    if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= 6
+        && beta > -MATE_BOUND && beta < MATE_BOUND && eval - 80 * depth >= beta) {
+        int i, lost = 0;
         NEED_THREATS();
-        if (th.n == 0)
-            return eval;
+        for (i = 0; i < th.n; i++) {
+            int value = piece_value[KIND(SQUARES(B)[th.sq[i]])];
+            if (value > lost)
+                lost = value;
+        }
+        if (eval - lost - 80 * depth >= beta)
+            return eval - lost;
     }
 
-    /* Verified null-move pruning (David-Tabibi and Netanyahu, Fig. 3). */
+    /*
+     * Verified null-move pruning (David-Tabibi and Netanyahu, Fig. 3), with a reduction that
+     * grows with the remaining depth and with the margin above beta. Heinz's adaptive null
+     * move[^anmp] took R = 3 far from the horizon and R = 2 near it, on the argument that a
+     * deep null search can afford to look less far and still see the threats that matter;
+     * Willi I's fixed R = 3 (the verified null move's own setting) is the floor here, and one
+     * ply is added for every four of depth and for every 200 cp by which the static
+     * evaluation exceeds beta (at most two): far above beta, a shallower search suffices to
+     * confirm that passing still holds. The verification search below stays as it was, so a
+     * zugzwang is still found at the depth the verified null move finds it.
+     *
+     * [^anmp]: E. A. Heinz, "Adaptive Null-Move Pruning", ICCA Journal 22/3 (1999), 123-132.
+     */
     if (OPT.nullmove && !is_pv && !incheck && do_null && ply > 0 && depth >= 2
         && eval >= beta && has_nonpawn(B, B->side)) {
-        int R = 3;
+        int R = 3 + depth / 4 + ((eval - beta) / 200 < 2 ? (eval - beta) / 200 : 2);
         make_null(B);
         pd[ply].move = 0;
         pd[ply + 1].best = 0;       /* a child that drops into the quiescence leaves no move */
@@ -1081,11 +1139,38 @@ research:
             int may_prune = OPT.futility && !is_pv && legal > 0 && depth <= 2
                 && alpha > -MATE_BOUND && eval + (depth == 1 ? 150 : 350) <= alpha;
             int may_reduce = OPT.lmr && depth >= 3 && legal >= 3;
-            if (may_prune || may_reduce) {
+            /*
+             * Late-move pruning (move-count pruning). Near the horizon, once the table move,
+             * the good captures, the killers, the countermove and the first quiet moves by
+             * history have been searched, the quiet moves left rarely change the value: in a
+             * well-ordered tree a cut node cuts with one of its first moves, and an all node
+             * is an all node whatever its late quiet moves are. The idea is the forward
+             * pruning of the earliest selective programs (R. D. Greenblatt, D. E. Eastlake
+             * and S. D. Crocker, "The Greenblatt Chess Program", AFIPS Fall Joint Computer
+             * Conference 31 (1967), 801-810, searched a fixed number of plausible moves
+             * per ply), here only near the horizon and only after the moves that the
+             * ordering ranks first (lmp_count[]): with history ordering, a late quiet move
+             * is late because it failed elsewhere.
+             *
+             * Why this does not reopen LEO's blind spot (rule 5 of the threat policy): that
+             * study's saving moves were lost at every iteration because a rule hid them at
+             * every depth. This rule acts only within LMP_DEPTH plies of the horizon, so a
+             * move at a given distance from the root leaves its reach as the iterations
+             * deepen, and the next iteration searches it. Inside the reach it never touches a
+             * PV node, a node under a static threat or a null-move threat, a move that
+             * answers a threat, a check, a promotion, a capture or a pawn push to the 6th or
+             * 7th rank, and it waits until one move has been searched without a mate score.
+             */
+            int may_lmp = OPT.lmp && !is_pv && depth <= LMP_DEPTH && n > lmp_count[depth]
+                && legal > 0 && best > -MATE_BOUND;
+            if (may_prune || may_reduce || may_lmp) {
                 NEED_THREATS();
                 if (OPT.threat_policy && answers_threat(&th, m))
                     special = 1;
                 if (may_prune && !special && th.n == 0)
+                    continue;
+                if (may_lmp && !special && th.n == 0 && !th.nullthreat && !advanced_pawn_push(B, m)
+                    && !(OPT.threat_moves && threatens_after(B, m)))
                     continue;
             }
         }
