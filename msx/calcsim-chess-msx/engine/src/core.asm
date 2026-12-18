@@ -285,6 +285,16 @@ PEQH    EQU 2
         DISPLAY "FPPC is a cache of FPPK's term"
         ASSERT  0
         ENDIF
+; Speed options of axis S (Xaver III work, 18 Dec 2026): each searches the same trees as the build without it
+; (the node-identity oracle: move, score, node count and the tree fingerprint on the 36 go positions and on 1,000
+; game positions, Z80 and R800); default off, so XV 1 and XV 2 stay byte for byte.
+        IFNDEF FPPX
+        DEFINE FPPX 0                   ; 1: the kept passed-pawn term (PPOK) survives a capture that moves and takes
+        ENDIF                           ; no pawn and leaves PHASE above 0 (makemove.asm MKCORE, UNMAKE)
+        IF FPPX && !(FPP && FTP)
+        DISPLAY "FPPX keeps FPP's term and reads FTP's PHASE"
+        ASSERT  0
+        ENDIF
         IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the
         DEFINE FPC 1                    ; 6510's FPC: FMU or another feature that reads them)
         ELSE
