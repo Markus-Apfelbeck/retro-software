@@ -257,6 +257,9 @@ SEARCH: call    NODEC
         ENDIF
         xor     a                       ; futility: one ply from the leaves,
         ld      (FUTON),a               ; quiet moves cannot lift a score
+        IF NOFUT
+        jr      .sr1b                   ; NOFUT (xaver2/r800 audit): FUTON stays 0, no futility pruning
+        ENDIF
         ld      a,(DEPTH)               ; far below alpha
         cp      1
         jr      nz,.sr1b
@@ -691,7 +694,12 @@ QSPRN:  ld      a,(INCHK)
         sub     l
         ld      a,b
         sbc     a,h
+        IF (QSP & 1) == 0
         jp      nc,SRNEXT               ; ALPHA >= the sum: pruned
+        ENDIF
+        IF QSP & 2
+        jp      SRQMK                   ; QSP bit 1 (xaver2/r800 audit): rule (2) off
+        ENDIF
         ld      hl,(MVCUR)              ; (2) the attacker's and the victim's rank
         ld      l,(hl)
         ld      h,BRDH

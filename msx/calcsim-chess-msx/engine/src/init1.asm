@@ -243,7 +243,11 @@ PSQV:   ld      d,a
 ; function of m with values 0-3; LMRTT holds, per row, the first m with a value of at least 1, 2 and 3 (32:
 ; never). Checked against the former 256-byte table (every entry equal).
 ;------------------------------------------------------------------------------
+        IF LMRZ
+LMRTT:  DS 24, 32                       ; LMRZ (xaver2/r800 audit): no threshold reached, R = 0 everywhere
+        ELSE
 LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 32,  2, 6, 24,  2, 5, 19
+        ENDIF
 ; LMRINI: build the late-move-reduction table LMRT from the thresholds LMRTT
 ; (the counts above).
 LMRINI: ld      hl,LMRT

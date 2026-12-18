@@ -151,6 +151,15 @@
         IFNDEF NULLR3
         DEFINE NULLR3 0                 ; (xaver2/r800, 18 Dec 2026) 0 = the release; D >= 4: the null move reduces by 3 plies at DEPTH >= D (adaptive null move, Heinz 1999), by 2 below
         ENDIF
+        IFNDEF LMRZ
+        DEFINE LMRZ 0                   ; (xaver2/r800, 18 Dec 2026, audit only) 1: every LMR threshold at 32, so no move is reduced
+        ENDIF
+        IFNDEF QSP
+        DEFINE QSP 0                    ; (xaver2/r800, 18 Dec 2026, audit only) quiescence pruning off: bit 0 the delta rule, bit 1 the SEE/defence rule
+        ENDIF
+        IFNDEF NOFUT
+        DEFINE NOFUT 0                  ; (xaver2/r800, 18 Dec 2026, audit only) 1: the depth-1 futility pruning off (FUTON never set)
+        ENDIF
         IF (TTMAXS != 1) && (TTMAXS != 2) && (TTMAXS != 4) && (TTMAXS != 8) && (TTMAXS != 16)
         DISPLAY "TTMAXS must be 1, 2, 4, 8 or 16"
         ASSERT  0
