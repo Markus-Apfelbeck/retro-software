@@ -37,7 +37,7 @@ extern EvalWeights W;
  * evaluation as it was before the switch existed (15 Dec 2026). */
 extern int eval_tuned;                   /* TunedEval: the Texel-fitted weights of eval_tuned.c (off) */
 extern const EvalWeights eval_tuned_weights;
-extern const short eval_tuned_pst[5][64];     /* pawn..queen, as the hand tables */
+extern const short eval_tuned_pst[2][5][64];  /* mg, eg; pawn..queen, as the hand tables */
 extern const short eval_tuned_king[2][64];    /* king mg, eg */
 void eval_use_tuned(int on);
 extern int eval_bishop_pair;             /* the bishop pair bonus (on; LEO's self-play test measured it at -9.4) */

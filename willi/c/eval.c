@@ -103,8 +103,17 @@ static const short hand_king_eg[64] = {
  * The tables in use: the hand tables above, or the Texel-tuned ones of eval_tuned.c when the
  * TunedEval option is on (eval_use_tuned()). Only eval_init() and the Texel code read them;
  * the evaluation itself reads piece_sq[], which eval_init() builds from them.
+ *
+ * Every piece has a middle-game and an end-game table (17 Dec 2026). Michniewski gives one
+ * table per piece for both phases (the king excepted), and so the hand evaluation points both
+ * pointers of a piece at the same table. The board already kept separate mg and eg sums
+ * (piece_sq[].mg, .eg), so the split costs nothing at search time, on any processor; it
+ * doubles the parameters a fit may move, and a fitted end game can value, say, a centralised
+ * knight or an advanced pawn differently from the middle game, as the hand tables cannot.
  */
-static const short *pst[7] = {
+static const short *pst_mg[7] = {
+    0, hand_pawn, hand_knight, hand_bishop, hand_rook, hand_queen, 0 };
+static const short *pst_eg[7] = {
     0, hand_pawn, hand_knight, hand_bishop, hand_rook, hand_queen, 0 };
 static const short *pst_king_mg = hand_king_mg, *pst_king_eg = hand_king_eg;
 
@@ -237,8 +246,8 @@ void eval_init(void)
                     piece_sq[p][s].mg = sign * pst_king_mg[idx];
                     piece_sq[p][s].eg = sign * pst_king_eg[idx];
                 } else {
-                    piece_sq[p][s].mg = sign * (W.material[k] + pst[k][idx]);
-                    piece_sq[p][s].eg = sign * (W.material[k] + pst[k][idx]);
+                    piece_sq[p][s].mg = sign * (W.material[k] + pst_mg[k][idx]);
+                    piece_sq[p][s].eg = sign * (W.material[k] + pst_eg[k][idx]);
                 }
             }
         }
@@ -979,14 +988,23 @@ int evaluate(const Board *b)
  * compares with eval_sums() for every position it writes, so the form cannot drift from the
  * evaluation unnoticed. The tempo bonus is outside the blend and has no slot here.
  *
- * The weights, in this order (eval_param_name() gives each its name):
- *   material[pawn..queen]; the PSTs of pawn..queen (64 each, mg and eg alike); the king's
- *   mg and eg PSTs; doubled, isolated (mg, eg); passed mg[0..7], eg[0..7]; bishop pair,
+ * The weights, in this order (eval_param() gives each its name):
+ *   material[pawn..queen]; the mg PSTs of pawn..queen (64 each), then their eg PSTs; the
+ *   king's mg and eg PSTs; doubled, isolated (mg, eg); passed mg[0..7], eg[0..7]; bishop pair,
  *   rook open, rook half-open (mg, eg); shield two ahead, none (mg); mop-up centre, kings (eg).
+ * Until 17 Dec 2026 one PST entry served both phases (one parameter counted into fmg and feg);
+ * the tables are split since then (see pst_mg, pst_eg above). Terms added later append their
+ * weights after TX_MOP, so that the indices of a dump stay meaningful.
+ *
+ * A material value and the 64 entries of its piece's table are collinear (a constant added to
+ * every square of a table is a change of the piece's value). The tuner (tools/texel.py) holds
+ * the material values fixed and lets each phase's table carry the level: a fitted table may
+ * therefore value a piece differently in the middle and the end game.
  */
 #define TX_MAT 0
-#define TX_PST (TX_MAT + 5)
-#define TX_KMG (TX_PST + 5 * 64)
+#define TX_PSTM (TX_MAT + 5)            /* pawn..queen mg */
+#define TX_PSTE (TX_PSTM + 5 * 64)      /* pawn..queen eg */
+#define TX_KMG (TX_PSTE + 5 * 64)
 #define TX_KEG (TX_KMG + 64)
 #define TX_DBL (TX_KEG + 64)            /* doubled mg, eg; isolated mg, eg */
 #define TX_PMG (TX_DBL + 4)
@@ -1012,14 +1030,19 @@ int eval_param(int i, char *name)
         "rook_open_eg", "rook_half_mg", "rook_half_eg", "shield_two", "shield_none",
         "mop_centre", "mop_kings" };
     const int *bp = &W.bishop_pair_mg;
-    if (i < TX_PST) {
+    if (i < TX_PSTM) {
         sprintf(name, "material_%s", kn[i + 1]);
         return W.material[i + 1];
     }
+    if (i < TX_PSTE) {
+        int k = (i - TX_PSTM) / 64 + 1, idx = (i - TX_PSTM) % 64;
+        sprintf(name, "pst_mg_%s_%d", kn[k], idx);
+        return pst_mg[k][idx];
+    }
     if (i < TX_KMG) {
-        int k = (i - TX_PST) / 64 + 1, idx = (i - TX_PST) % 64;
-        sprintf(name, "pst_%s_%d", kn[k], idx);
-        return pst[k][idx];
+        int k = (i - TX_PSTE) / 64 + 1, idx = (i - TX_PSTE) % 64;
+        sprintf(name, "pst_eg_%s_%d", kn[k], idx);
+        return pst_eg[k][idx];
     }
     if (i < TX_KEG) {
         sprintf(name, "pst_king_mg_%d", i - TX_KMG);
@@ -1104,8 +1127,8 @@ int eval_features(const Board *b, int *fmg, int *feg)
             }
             fmg[TX_MAT + k - 1] += sign;
             feg[TX_MAT + k - 1] += sign;
-            fmg[TX_PST + (k - 1) * 64 + idx] += sign;
-            feg[TX_PST + (k - 1) * 64 + idx] += sign;
+            fmg[TX_PSTM + (k - 1) * 64 + idx] += sign;
+            feg[TX_PSTE + (k - 1) * 64 + idx] += sign;
             if (k == PAWN) {
                 f = FILE_OF(s);
                 pawns[c][f + 1]++;
@@ -1261,9 +1284,12 @@ void eval_use_tuned(int on)
         saved = 1;
     }
     W = on ? eval_tuned_weights : hand;
-    for (k = PAWN; k <= QUEEN; k++)
-        pst[k] = on ? eval_tuned_pst[k - 1] : (k == PAWN ? hand_pawn : k == KNIGHT ? hand_knight
-                 : k == BISHOP ? hand_bishop : k == ROOK ? hand_rook : hand_queen);
+    for (k = PAWN; k <= QUEEN; k++) {
+        const short *hand_k = k == PAWN ? hand_pawn : k == KNIGHT ? hand_knight
+                            : k == BISHOP ? hand_bishop : k == ROOK ? hand_rook : hand_queen;
+        pst_mg[k] = on ? eval_tuned_pst[0][k - 1] : hand_k;
+        pst_eg[k] = on ? eval_tuned_pst[1][k - 1] : hand_k;
+    }
     pst_king_mg = on ? eval_tuned_king[0] : hand_king_mg;
     pst_king_eg = on ? eval_tuned_king[1] : hand_king_eg;
     eval_tuned = on;
