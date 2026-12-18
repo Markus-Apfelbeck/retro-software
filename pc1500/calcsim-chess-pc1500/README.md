@@ -68,10 +68,10 @@ searches: the LH5801 at 1.3 MHz against the 6510 at 985,248 Hz without the video
 | Measure | Value |
 |---|---|
 | Positions searched per second, the 36 test positions at depth 4 / 5 | 85.8 / 89.9 |
-| The same in a game through the shell, level 1 (123 moves; interrupts on) | 91.1 |
+| The same in a game through the shell, level 1 (62 moves, 123 half-moves; interrupts on) | 91.1 |
 | Node identity with LEO pocket on the 6510, 36 positions | depth 4: 101,435 nodes, depth 5: 278,837 nodes, equal |
 
-The 123-move game of the second row, the program against itself at level 1 through its own shell, ended in
+The 62-move game (123 half-moves) of the second row, the program against itself at level 1 through its own shell, ended in
 stalemate; it is in [`docs/selfplay-level1.pgn`](docs/selfplay-level1.pgn).
 
 ## The port
