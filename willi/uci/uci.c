@@ -50,6 +50,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "ContHistory", &search_options.cont_hist },
     { "StrongerReductions", &search_options.stronger_reductions },
     { "DeepRFP", &search_options.deep_rfp },
+    { "LazyEval", &search_options.lazy_eval },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },

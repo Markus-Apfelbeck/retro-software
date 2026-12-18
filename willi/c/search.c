@@ -83,7 +83,7 @@
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, 0 };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -821,6 +821,22 @@ static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const 
 typedef int (*QsFn)(int alpha, int beta, int ply, int check);
 static int qsearch_c(int alpha, int beta, int ply, int check);
 
+/* Lazy evaluation in the quiescence (option LazyEval): the margin by which the evaluation
+ * without mobility and the king attack must clear the window. */
+#ifndef LAZY_MARGIN
+#define LAZY_MARGIN 150
+#endif
+
+static int evaluate_without_mobility(const Board *b)
+{
+    int m = eval_mobility, k = eval_king_attack, v;
+    eval_mobility = eval_king_attack = 0;
+    v = evaluate(b);
+    eval_mobility = m;
+    eval_king_attack = k;
+    return v;
+}
+
 /* Search one capture, promotion or evasion of the quiescence with qs; its score from our side. */
 static int qsearch_move(u32 m, int alpha, int beta, int ply, QsFn qs)
 {
@@ -1018,6 +1034,17 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
         stand = sev = hit.eval;
         if ((hit.bound == TT_LOWER && hit.score > stand) || (hit.bound == TT_UPPER && hit.score < stand))
             stand = hit.score;
+    } else if (OPT.lazy_eval && (eval_mobility || eval_king_attack)) {
+        /* Lazy evaluation (Willi full, 18 Dec 2026): the evaluation without mobility and the
+         * king attack first, the 68k routine's case; only where that leaves the stand-pat
+         * decision open by less than LAZY_MARGIN does the full evaluation, its scan of every
+         * piece's moves, run. Far above beta or far below alpha, the two terms would not
+         * change what the quiescence does with the value. */
+        int base = evaluate_without_mobility(B);
+        if (base - LAZY_MARGIN >= beta || base + LAZY_MARGIN <= alpha) {
+            stand = sev = base;
+        } else
+            stand = sev = evaluate(B);
     } else {
         stand = sev = evaluate(B);
     }
@@ -1266,7 +1293,22 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     /* The table keeps the static evaluation of the position (tt_store below): a hit saves
      * the evaluation. A hit from a node in check stores none (0), but the same position is
      * in check here too, so its value is never read. */
-    eval = static_eval = incheck ? -INF : tthit ? hit.eval : evaluate(B);
+    if (incheck)
+        eval = static_eval = -INF;
+    else if (tthit)
+        eval = static_eval = hit.eval;
+    else if (OPT.lazy_eval && (eval_mobility || eval_king_attack)) {
+        /* Lazy evaluation here too (see qsearch_c()): the rules below compare the static
+         * evaluation with beta (reverse futility, the null move) or with alpha less at most
+         * 350 (futility); far enough outside on either side, the two terms would not change
+         * which rule applies. */
+        int base = evaluate_without_mobility(B);
+        if (base - LAZY_MARGIN >= beta || base + LAZY_MARGIN + 350 <= alpha)
+            eval = static_eval = base;
+        else
+            eval = static_eval = evaluate(B);
+    } else
+        eval = static_eval = evaluate(B);
     /* Willi II (SearchOptions.tt_eval; off in Willi I): a stored bound on the right side of
      * the static evaluation replaces it for the pruning rules below (reverse futility, the
      * null move's condition, futility): a searched bound is better information than the
