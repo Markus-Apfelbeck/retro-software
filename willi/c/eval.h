@@ -34,20 +34,21 @@ typedef struct {
 extern EvalWeights W;
 
 /* Evaluation switches (UCI check options), each a term under test; the defaults give the
- * evaluation as it was before the switch existed (15 Dec 2026). */
-extern int eval_tuned;                   /* TunedEval: the Texel-fitted weights of eval_tuned.c (off) */
+ * evaluation as it was before the switch existed (15 Dec 2026), except for the terms that
+ * Willi II accepted (18 Dec 2026), which are on. */
+extern int eval_tuned;                   /* TunedEval: the Texel-fitted weights of eval_tuned.c (on since Willi II) */
 extern const EvalWeights eval_tuned_weights;
 extern const short eval_tuned_pst[2][5][64];  /* mg, eg; pawn..queen, as the hand tables */
 extern const short eval_tuned_king[2][64];    /* king mg, eg */
 void eval_use_tuned(int on);
 extern int eval_bishop_pair;             /* the bishop pair bonus (on; LEO's self-play test measured it at -9.4) */
-extern int eval_passer_kings;            /* the kings' distances to each passer's stop square (off) */
-extern int eval_pawn_endings;            /* extra pawn value and the rule of the square, kings and pawns only (off) */
-extern int eval_kpk;                     /* KPK bitbase: K+P v K scored exactly (off) */
-extern int eval_mobility;                /* Mobility: safe squares per piece, mg and eg (off; Willi II) */
-extern int eval_king_attack;             /* KingAttack: attack units on the king zone (off; Willi II) */
-extern int eval_pawn_structure;          /* PawnStructure: connected and backward pawns (off; Willi II) */
-extern int eval_piece_terms;             /* PieceTerms: 7th rank, outposts, pawn threats (off; Willi II) */
+extern int eval_passer_kings;            /* the kings' distances to each passer's stop square (on since Willi II) */
+extern int eval_pawn_endings;            /* extra pawn value and the rule of the square, kings and pawns only (on since Willi II) */
+extern int eval_kpk;                     /* KPK bitbase: K+P v K scored exactly (on since Willi II) */
+extern int eval_mobility;                /* Mobility: safe squares per piece, mg and eg (on since Willi II) */
+extern int eval_king_attack;             /* KingAttack: attack units on the king zone (on since Willi II) */
+extern int eval_pawn_structure;          /* PawnStructure: connected and backward pawns (off; implemented, not yet measured) */
+extern int eval_piece_terms;             /* PieceTerms: 7th rank, outposts, pawn threats (off; implemented, not yet measured) */
 void eval_clear_pawn_table(void);        /* after a change of the pawn terms */
 int kpk_probe(const Board *b);           /* 1 pawn side wins, 0 draw, -1 not a KPK position */
 

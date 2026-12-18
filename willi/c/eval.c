@@ -30,6 +30,7 @@
  * Our own code, MIT licence.
  */
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 #include "eval.h"
 
@@ -143,13 +144,15 @@ EvalWeights W = {
     30, 20                                           /* a piece attacked by an enemy pawn */
 };
 
-int eval_tuned = 0;
+/* Willi II (18 Dec 2026): the Texel fit, the end-game terms, mobility and the king attack are
+ * on by default; each was accepted in self-play (CHANGELOG.md). Willi I had all of them off. */
+int eval_tuned = 1;
 int eval_bishop_pair = 1;
-int eval_passer_kings = 0;
-int eval_pawn_endings = 0;
-int eval_kpk = 0;
-int eval_mobility = 0;
-int eval_king_attack = 0;
+int eval_passer_kings = 1;
+int eval_pawn_endings = 1;
+int eval_kpk = 1;
+int eval_mobility = 1;
+int eval_king_attack = 1;
 int eval_pawn_structure = 0;
 int eval_piece_terms = 0;
 
@@ -223,7 +226,18 @@ unsigned char king_dist[239];
 
 void eval_init(void)
 {
+    static int first = 1;
     int c, k, s, df, dr;
+    if (first) {
+        /* Willi II (18 Dec 2026): TunedEval is on by default. The first call takes the fitted
+         * tables through eval_use_tuned(), which keeps the hand set for the option's off state
+         * and calls back here to build piece_sq[] from the fitted set. */
+        first = 0;
+        if (eval_tuned) {
+            eval_use_tuned(1);
+            return;
+        }
+    }
     for (df = -7; df <= 7; df++)
         for (dr = -7; dr <= 7; dr++)
             king_dist[dr * 16 + df + 119] = (unsigned char)((df < 0 ? -df : df) > (dr < 0 ? -dr : dr)
@@ -1283,7 +1297,13 @@ void eval_use_tuned(int on)
         hand = W;
         saved = 1;
     }
-    W = on ? eval_tuned_weights : hand;
+    /* The fit covers the fields up to and including tempo. The terms appended after it (the
+     * Willi II evaluation terms of 17 Dec 2026) keep their hand values under TunedEval, until a
+     * fit includes them (Willi II, 18 Dec 2026: before, they were read as zeros from the tuned
+     * initializer, which switched those terms off whenever TunedEval was on). */
+    W = hand;
+    if (on)
+        memcpy(&W, &eval_tuned_weights, offsetof(EvalWeights, mob_mg));
     for (k = PAWN; k <= QUEEN; k++) {
         const short *hand_k = k == PAWN ? hand_pawn : k == KNIGHT ? hand_knight
                             : k == BISHOP ? hand_bishop : k == ROOK ? hand_rook : hand_queen;

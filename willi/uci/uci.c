@@ -42,6 +42,9 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "ThreatMoves", &search_options.threat_moves },
     { "SafeChecks", &search_options.safe_checks },
     { "LateMovePruning", &search_options.lmp },
+    { "History2", &search_options.history2 },
+    { "QSearchTT", &search_options.qs_tt },
+    { "TTEval", &search_options.tt_eval },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
@@ -234,7 +237,7 @@ int uci_loop(void)
         if (nl)
             *nl = 0;
         if (strcmp(line, "uci") == 0) {
-            printf("id name Willi I\nid author the CalcSim project\n");
+            printf("id name Willi II\nid author the CalcSim project\n");
             printf("option name Hash type spin default %d min 1 max 256\n", WILLI_TT_MB);
             for (i = 0; option_table[i].name; i++)
                 printf("option name %s type check default %s\n", option_table[i].name,

@@ -81,6 +81,12 @@ STRUCT = (['material_none', 'material_pawn', 'material_knight', 'material_bishop
           + ['bishop_pair_mg', 'bishop_pair_eg', 'rook_open_mg', 'rook_open_eg', 'rook_half_mg',
              'rook_half_eg', 'shield_two', 'shield_none', 'mop_centre', 'mop_kings', 'tempo'])
 PIECES = ['pawn', 'knight', 'bishop', 'rook', 'queen']
+# The rest of EvalWeights after tempo (eval.h, the Willi II terms), not fitted yet.
+TAIL_NOT_FITTED = """    /* Not in this fit: the terms appended after tempo. eval_use_tuned() keeps their hand
+     * values; the zeros only complete the initializer. */
+    { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0, 0,
+    { 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0, 0, 0, 0, 0, 0,
+    { 0, 0 }, { 0, 0 }, 0, 0"""
 LIMIT = 2000
 
 
@@ -128,7 +134,14 @@ def emit(weights, path, header):
     o.append('    { %s },' % ', '.join(str(v) for v in fields[11:19]))
     o.append('    { %s },' % ', '.join(str(v) for v in fields[19:27]))
     rest = fields[27:]
-    o.append('    %s' % ', '.join(str(v) for v in rest))
+    o.append('    %s,' % ', '.join(str(v) for v in rest))
+    # The fields of eval.h after tempo that this fit did not cover: zeros that complete the
+    # initializer (eval_use_tuned() keeps their hand values; Willi II, 18 Dec 2026).
+    # (A fit with such terms writes them here instead and needs its own tail.)
+    if extra:
+        raise SystemExit('terms after tempo in the fit (%s): eval_tuned.c and eval_use_tuned() '
+                         'take only the fields up to tempo so far' % ', '.join(extra))
+    o += TAIL_NOT_FITTED.splitlines()
     o += ['};', '', 'const short eval_tuned_pst[2][5][64] = {']
     for ph in ('mg', 'eg'):
         o.append('  {  /* %s */' % ph)

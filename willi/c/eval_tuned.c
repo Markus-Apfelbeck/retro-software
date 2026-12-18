@@ -17,7 +17,12 @@ const EvalWeights eval_tuned_weights = {
     7, 11, 8, 6,
     { 0, 9, -19, -9, 25, 33, 88, 0 },
     { 0, 14, 25, 43, 51, 122, 89, 0 },
-    19, 42, 42, 11, 15, 21, -15, 12, 10, 4, 1
+    19, 42, 42, 11, 15, 21, -15, 12, 10, 4, 1,
+    /* Not in this fit: the terms appended after tempo. eval_use_tuned() keeps their hand
+     * values; the zeros only complete the initializer. */
+    { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0, 0,
+    { 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 0, 0, 0, 0, 0, 0,
+    { 0, 0 }, { 0, 0 }, 0, 0
 };
 
 const short eval_tuned_pst[2][5][64] = {
