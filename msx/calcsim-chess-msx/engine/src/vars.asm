@@ -259,6 +259,7 @@ SNAPP   EQU 7200h       ;   then the position block (POSLEN bytes)
 SEET    EQU 7230h       ; the target square
 SEEP    EQU 7231h       ; the low byte of SEEG + d (the gain list's depth d)
 SEEG    EQU 7240h       ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
+CXMV    EQU 7234h       ; (xaver3/T) FCXS: CXSAFE's move entry for SEE (the taker, MTO; 2 bytes)
 LMRT    EQU 7F00h       ; FLMR: the LMR table, one page, made by LMRINI at INITT (above the stack)
 STKTOP  EQU 7F00h       ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (ZGK below)
 

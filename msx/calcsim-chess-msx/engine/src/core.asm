@@ -377,6 +377,13 @@ PEQH    EQU 2
         IFNDEF NULLR2D
         DEFINE NULLR2D 3                ; (xaver3/T) FNULL: the smallest DEPTH whose null move reduces by 2 (3: Xaver 1 and II; 4: R = 1
         ENDIF                           ; at DEPTH 3, so with NULLMIN 3 every null child keeps one full-width ply)
+        IFNDEF FCXS
+        DEFINE FCXS 0                   ; (xaver3/T) 1: the check extension only for a check not lost by exchange, or a discovered
+        ENDIF                           ; check (see2.asm CXSAFE)
+        IF FCXS && !FSEE
+        DISPLAY "FCXS needs FSEE (SEELVA, SEE)"
+        ASSERT  0
+        ENDIF
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
