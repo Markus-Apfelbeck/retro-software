@@ -160,3 +160,5 @@ assembly, 68000 instructions for both sets (`ASM68K_PICKCAP`).
 
 Same nodes, 17 Dec 2026: the move picker's quiet stage is one function (`pick_quiets_c`) and in
 assembly, 68000 instructions for both sets (`ASM68K_PICKQUIET`).
+
+Same nodes, 17 Dec 2026: the 68000 threshold scan keeps less around its calls of the attacker scan.

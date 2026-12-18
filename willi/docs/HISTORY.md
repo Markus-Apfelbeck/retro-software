@@ -112,7 +112,7 @@ register convention for calls between routines (`docs/ABI.md`); the evaluation w
 forms; the full generator written for the 68000; gives-check by register from the quiescence. The
 search's clocks a node on the 68000 went from 25,027 with the nine translated routines to 19,968,
 below the 20,000 set as the 68000 baseline's aim; the move picker's sort, its capture stage and its
-quiet stage in assembly then took it to 19,376. Two lessons from the way: converting a C body into assembly gains less than its share of the
+quiet stage in assembly, and a lighter frame for the threshold scan's calls, then took it to 19,359. Two lessons from the way: converting a C body into assembly gains less than its share of the
 profile suggests, because most of its time lies in the routines it calls; and a register convention
 pays only for routines that fit its scratch registers, which the evaluation, written for it, was the
 first to do.
@@ -133,6 +133,9 @@ The speed work on the 68020-040 set then started on all four processors with the
 68000 baseline: a step is kept when it is node for node the C and measured faster. The first came
 from the 68000 line itself: the capture generator written for the 68000 was faster on the 68020,
 68030 and 68040 than the one written for them (MEASUREMENTS.md, "The 68020-040 set: speed steps").
+The second made the first routine set for one generation: the 68020-030 set, the same routines
+rewritten where the 68020 and 68030 pay for a form that costs the 68040 nothing (a long immediate
+operand above all), so that each processor runs the forms that suit it from one generator.
 
 ## 9. Willi II (17 and 18 December)
 
