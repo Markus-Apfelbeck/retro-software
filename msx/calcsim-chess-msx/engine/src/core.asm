@@ -352,6 +352,15 @@ PEQH    EQU 2
         IFNDEF FONE
         DEFINE FONE 0                   ; (xaver3/T) 1: a full-width node in check with exactly one legal reply is searched one
         ENDIF                           ; ply deeper again, while PLY < 2 x the iteration depth (search.asm ONEREP)
+        IFNDEF FQDEV
+        DEFINE FQDEV 0                  ; (xaver3/T) 1: the early-queen term, a penalty QDEVV for a queen off its square while two or
+        ENDIF                           ; more of the side's knights and bishops are still on theirs, at PHASE >= QDPH (makemove.asm QDEV)
+        IFNDEF QDEVV
+        DEFINE QDEVV 24                 ; FQDEV: the penalty in centipawns
+        ENDIF
+        IFNDEF QDPH
+        DEFINE QDPH 20                  ; FQDEV: from this PHASE (24 = every piece on the board)
+        ENDIF
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
@@ -368,6 +377,10 @@ PEQH    EQU 2
         ENDIF
         IF FSEEO && !(FSEE && FSTG && FQS)
         DISPLAY "FSEEO needs FSEE (SEE), FSTG (the quiet stage it defers to) and FQS (QRK)"
+        ASSERT  0
+        ENDIF
+        IF FQDEV && !FPC
+        DISPLAY "FQDEV reads the piece counts (FPC)"
         ASSERT  0
         ENDIF
         IF FSEEO && FPPK

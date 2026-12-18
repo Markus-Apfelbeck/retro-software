@@ -770,6 +770,9 @@ EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(bla
         jr      .q8
 .q0:    ex      de,hl                   ; HL = eg
 .q8:    ex      de,hl                   ; DE = RV, white's view
+        IF FQDEV
+        call    QDEV                    ; FQDEV: the early queen, white's view
+        ENDIF
         ld      a,(ENDG)                ; the end-game terms (ENDG still from SETEND; the 6510's PPMG 0
         cp      80h                     ; order: PPEV1, then MUEV; both are sums)
         jr      nz,EVHM
@@ -827,6 +830,88 @@ EVSGN:  ld      a,(STM)
         ld      hl,8000h
         add     hl,de
         ret
+;------------------------------------------------------------------------------
+; QDEV - (FQDEV) the early-queen term, white's view
+;
+; A queen that leaves its square while the side's minor pieces still stand on
+; theirs is the classic opening fault (develop the knights and bishops
+; first; the queen, brought out early, loses time to their attacks). The
+; piece-square tables cannot see it: the queen's table rewards central
+; squares whatever stands behind. The term is the rule as a coach states
+; it: a side whose queen is on the board but not on its own square (d1,
+; d8), while two or more of its knights and bishops are still on b1/g1 and
+; c1/f1 (b8/g8, c8/f8), loses QDEVV centipawns. Only at PHASE >= QDPH (the
+; opening: little has been exchanged), so an EVAL in the middle and end
+; game pays only the PHASE test.
+;
+;   In:       DE = RV, white's view; BRD, EPCN (FPC), PHASE.
+;   Out:      DE = RV with the term.
+;   Clobbers: AF, BC, HL.
+;   Cycles:   about 50 T on the Z80 below QDPH; about 300-400 T at or above.
+;------------------------------------------------------------------------------
+        IF FQDEV
+QDEV:   ld      a,(PHASE)
+        cp      QDPH
+        ret     c
+        ld      bc,0000h                ; white: colour bit 0, rank 0
+        call    QDSIDE
+        jr      nc,.qd1
+        ld      hl,-QDEVV
+        add     hl,de
+        ex      de,hl
+.qd1:   ld      bc,0870h                ; black: colour bit 8, rank 7
+        call    QDSIDE
+        ret     nc
+        ld      hl,QDEVV
+        add     hl,de
+        ex      de,hl
+        ret
+; QDSIDE: B = the colour bit (0, 8), C = the back rank's first square (00h, 70h).
+; Out: CY when the side's queen is out early. Keeps DE; clobbers AF, B, HL.
+QDSIDE: ld      h,EPCNH                 ; a queen of the side on the board?
+        ld      a,b
+        or      EPCNL + 7
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        ret     z                       ; (NC) none
+        ld      h,BRDH
+        ld      a,c
+        or      3                       ; d1 / d8
+        ld      l,a
+        ld      a,(hl)
+        xor     b
+        cp      7
+        ret     z                       ; (NC) the queen at home
+        ld      a,b
+        or      2                       ; A = the side's knight code; minors at
+        ld      b,0                     ; home counted in B
+        inc     l
+        inc     l
+        inc     l                       ; g1 / g8
+        cp      (hl)
+        jr      nz,.s1
+        inc     b
+.s1:    ld      l,c
+        inc     l                       ; b1 / b8
+        cp      (hl)
+        jr      nz,.s2
+        inc     b
+.s2:    add     a,3                     ; the bishop's code (2 + 3 = 5)
+        inc     l                       ; c1 / c8
+        cp      (hl)
+        jr      nz,.s3
+        inc     b
+.s3:    inc     l
+        inc     l
+        inc     l                       ; f1 / f8
+        cp      (hl)
+        jr      nz,.s4
+        inc     b
+.s4:    ld      a,1
+        cp      b                       ; CY: B >= 2
+        ret
+        ENDIF
 ; ADDSX - DE += A, sign-extended (H and L kept; clobbers AF, B)
 ADDSX:  ld      b,a
         add     a,e
