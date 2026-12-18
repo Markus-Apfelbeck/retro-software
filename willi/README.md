@@ -24,6 +24,7 @@ c/                  the engine in C89: the reference that defines the search
 uci/                the command-line program (main.c) and its UCI dialogue (uci.c)
 m68k/
   68020-040/        the hand-scheduled routines for the 68020, 68030, 68040 and 68060
+  68020-030/        the same routines in the forms the 68020 and 68030 run faster (to68030.py)
   68000/            the same routines for the 68000 and 68010
   layout.h          the structure offsets the routines assume (checked at start-up)
   gen/              gen_asm68k.py, which writes both sets; to68000.py, the 68000 back end;
@@ -51,7 +52,10 @@ routine by routine without a playing test for each step.
 
 **The assembly is generated.** `m68k/gen/gen_asm68k.py` writes the routines, so that the step
 tables come from the same numbers as the C and the structure offsets are written in one place;
-the 68000 set is the 68020-040 set translated by `to68000.py`, with 68000 forms written where the
+the 68020-030 set is the 68020-040 set with the forms the 68020 and 68030 run faster
+(`to68030.py`: no long immediate where a free register takes a MOVEQ, LEA for ADDA.W #, TST for
+CMP #0, each where the result cannot differ); the 68000 set is the 68020-040 set translated by
+`to68000.py`, with 68000 forms written where the
 translation cannot express an operand. The generated files are committed (the machines build
 them without Python) and `build.sh` checks that they are the generator's output.
 Routines written for the 68000 baseline (the first: `pawnfill.s`) use 68000 instructions only: both
@@ -95,8 +99,9 @@ the 68000, 68010, 68020, 68030 and 68040 models of [`tools/m68k-run`](../tools/m
 project's own processor models (about three minutes more): each processor runs a build in C, a
 build with every assembly routine checked against its C on every call, and a build with the
 routines alone, and every one must search the host's tree node for node (`tests/m68k/run.py`).
-The 68000 and 68010 run the DIAB DS90's configuration and the 68000 routines, the 68020, 68030
-and 68040 the default configuration and the 68020-040 routines. CI runs all of it.
+The 68000 and 68010 run the DIAB DS90's configuration and the 68000 routines, the 68020 and 68030
+the default configuration and the 68020-030 routines, the 68040 the default configuration and the
+68020-040 routines. CI runs all of it.
 
 The program alone: `make -C willi` builds `willi/build/willi`; `make -C willi B=build-dnix
 CFLAGS="-O2 -DDNIX"` the DS90's configuration. On a NeXT, inside OPENSTEP 4.2 with its Developer

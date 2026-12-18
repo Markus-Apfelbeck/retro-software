@@ -7,8 +7,9 @@ on tools/m68k-run's processor models:
   68000, 68010   the DIAB DS90's configuration (-DDNIX) and the 68000 routine set
                  (m68k/68000, read by GNU as through m68k/gen/dnix2gas.py); one program for both
                  processors, as the DS90-10's 68010 runs 68000 code
-  68020, 68030,  the default configuration and the 68020-040 routine set, compiled for each
-  68040
+  68020, 68030   the default configuration and the 68020-030 routine set (the 68020-040 set in
+                 the forms the 68020 and 68030 run faster), compiled for each
+  68040          the default configuration and the 68020-040 routine set
 
 Each processor runs three builds of the same sources:
   c      the C alone                                           bench d4
@@ -48,8 +49,8 @@ VERIFY_FENS = [
 # address error; -fno-store-merging keeps the stores as written.
 TARGETS = {
     "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000"},
-    "68020": {"flags": ["-m68020"], "set": "68020-040"},
-    "68030": {"flags": ["-m68030"], "set": "68020-040"},
+    "68020": {"flags": ["-m68020"], "set": "68020-030"},
+    "68030": {"flags": ["-m68030"], "set": "68020-030"},
     "68040": {"flags": ["-m68040"], "set": "68020-040"},
 }
 RUNS = [("68000", "68000"), ("68010", "68000"), ("68020", "68020"), ("68030", "68030"), ("68040", "68040")]
