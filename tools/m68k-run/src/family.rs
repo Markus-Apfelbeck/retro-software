@@ -127,6 +127,9 @@ pub struct FamilyState {
     pub frames: u64,
     /// The 68040 cost table, or None for the 68000-style accounting.
     pub t040: Option<&'static [u16]>,
+    /// The 68020/68030 cost model (`timing020`), when the machine switches it on; None: the
+    /// 68000-style accounting. Not in the TS's field list: a Rust-only addition (M10).
+    pub t020: Option<alloc::boxed::Box<crate::timing020::Cost020>>,
     /// The 68040's address-register interlock table.
     pub hz040: Option<&'static [u16]>,
     /// The step's entries (`step_table040_shared`, Rust-only: both tables' fields the step needs,
@@ -240,6 +243,7 @@ impl Default for FamilyState {
             extra_clk: 0.0,
             frames: 0,
             t040: None,
+            t020: None,
             hz040: None,
             th040: None,
             hz: 0,
@@ -322,10 +326,21 @@ pub struct FamilyOptions {
     /// 28 Nov 2026: x1.025 on the Pi 5's busy phase, exact; kept as a switch, and the
     /// lockstep against the reference handlers as a test tool).
     pub specialised: bool,
+    /// The 68020/68030 cost model (`timing020`, the A4000 plan's M10): default off, so that every
+    /// machine keeps its clocks until it switches the model on. Ignored on the 68040.
+    pub timing020: bool,
+    /// The cost model's settings (wait states, burst), when `timing020` is on.
+    pub timing020_opts: crate::timing020::Timing020Options,
 }
 impl Default for FamilyOptions {
     fn default() -> Self {
-        FamilyOptions { timing040: true, interlocks: true, specialised: false }
+        FamilyOptions {
+            timing040: true,
+            interlocks: true,
+            specialised: false,
+            timing020: false,
+            timing020_opts: crate::timing020::Timing020Options { wait: 0, burst: false },
+        }
     }
 }
 
@@ -411,6 +426,9 @@ impl<B: Bus> M68k<B> {
             }
         }
         c.fam = Some(Box::new(fam));
+        if opts.timing020 {
+            c.set_timing020(Some(opts.timing020_opts));
+        }
         if opts.specialised && model >= CpuModel::M68040 {
             crate::spec040::install(&mut c.table);
         }
@@ -1633,6 +1651,9 @@ impl<B: Bus> M68k<B> {
         let fam = self.f();
         fam.cacr = 0;
         fam.caar = 0;
+        if let Some(t) = fam.t020.as_mut() {
+            t.clear();
+        }
         fam.sfc = 0;
         fam.dfc = 0;
         fam.irc_bad = None;
@@ -1689,10 +1710,70 @@ impl<B: Bus> M68k<B> {
     #[inline(never)]
     fn fam_step_other(&mut self) {
         if self.fr().t040.is_none() {
+            if self.fr().t020.is_some() {
+                self.step020();
+                return;
+            }
             self.step_core();
             return;
         }
         self.step040_q::<false>();
+    }
+
+    /// Switches the 68020/68030 cost model on (with its settings) or off on a built core; on a
+    /// 68040 it does nothing. The instruction cache starts empty.
+    pub fn set_timing020(&mut self, opts: Option<crate::timing020::Timing020Options>) {
+        let cpu = match self.model {
+            CpuModel::M68020 => crate::timing020::Cpu020::M68020,
+            CpuModel::M68030 => crate::timing020::Cpu020::M68030,
+            _ => return,
+        };
+        self.f().t020 = opts.map(|o| Box::new(crate::timing020::Cost020::new(cpu, o)));
+    }
+    /// The 68020/68030 cost model's state, when it is on.
+    pub fn timing020(&self) -> Option<&crate::timing020::Cost020> {
+        self.fam.as_ref().and_then(|f| f.t020.as_deref())
+    }
+
+    /// A step under the 68020/68030 cost model: the instruction runs as always; its clocks are
+    /// the model's (`timing020::Cost020::charge`) plus the wait states devices added.
+    fn step020(&mut self) {
+        self.fold_extra();
+        let c0 = self.pins.clock;
+        let r0 = self.retired;
+        let fam = self.fr();
+        let e0 = fam.extra_clk;
+        let f0 = fam.frames;
+        let op = self.ird;
+        let ext = self.irc;
+        let pc0 = self.pc;
+        let count = self.r[((op >> 9) & 7) as usize];
+        let idle = self.halted || self.stopped;
+        self.f().flow = false;
+        self.step_core();
+        self.fold_extra();
+        let retired = self.retired != r0;
+        let cacr_write = if retired && op == 0x4e7b && (ext & 0xfff) == 2 { Some(self.r[((ext >> 12) & 15) as usize]) } else { None };
+        let facts = crate::timing020::StepFacts {
+            op,
+            ext,
+            pc0,
+            pc1: self.pc,
+            flow: self.fr().flow,
+            retired,
+            frames: self.fr().frames != f0,
+            idle,
+            cond: crate::ops::cond(self, (op >> 8) & 15),
+            count,
+            sup: self.sr_hi & 0x2000 != 0,
+            cacr: self.fr().cacr,
+            cacr_write,
+            caar: self.fr().caar,
+        };
+        let fam = self.f();
+        let cost = fam.t020.as_mut().expect("t020").charge(&facts);
+        let extra = fam.extra_clk - e0;
+        self.pins.clock = c0 + cost as f64 + extra;
     }
 
     /// Whether the next step is an ordinary instruction (fam_step's fast path): not halted or stopped, no
