@@ -68,17 +68,24 @@
 ; node count and tree fingerprint (at every SEARCH entry the ply, the depth, the
 ; window and the move, and at full-width nodes the key) on the 36 go positions
 ; and on 1,000 positions from games, 2,048 nodes each, on the Z80 and the R800,
-; and the same nodes per position at depth 5 (go) and 6 (mates). Together they take 23.7 % off the Z80's T-states a node
-; on the game positions and 10.7 % on the go positions (R800: 21.1 % and 8.2 %):
+; and the same nodes per position at depth 5 (go) and 6 (mates). Together they
+; take 24.3 % off the Z80's T-states a node on the game positions and 11.6 % on
+; the go positions (R800: 21.8 % and 9.4 %); in games at 2,048 nodes a move
+; 23.2 % (Z80) and 20.3 % (R800). At 10 s a move of MSX2 Z80 time, in
+; self-play against Xaver II, the options without FEVI, FGCJ, FTHV, FEVF and
+; SEESL's vector test scored +47.2 Elo [+27.3, +67.3] (800 games, 95 %):
 ;   FPPX  the kept passed-pawn term survives captures of and by pieces
 ;   FPPF  its recompute: one scan, per-file masks of the highest advance
 ;   FPPL  that scan visits only the slots CALCSC found pawns in
 ;   FPPS  its side-to-move key counts only at PHASE 0, where PKSQ reads it
 ;   FKEV  the kings' table values live in the value pages, not in EVAL
+;   FEVI  EVAL's clock test and Black's negation inline
 ;   FMK1  at DEPTH 1 a move that leaves HMC below 3 is made without the key
-;   FGCU  GENC's slot loop unrolled; FSEU SEE's attacker walk unrolled
+;   FGCU  GENC's slot loop unrolled, FGCJ its handlers as a JP table; FSEU
+;         SEE's attacker walk unrolled (SEESL tests the vector first)
 ;   F88   the attack tests read the board's off-board sentinel
 ;   FATK  ATTKD skips the steps and rays of piece kinds the side lacks
+;   FTHV  THRT stores the victim only for a piece the mover's kind reaches
 ;   FEVF  in check, a move that cannot end the check is skipped before MAKE
 ;
 ; The 2026.2 feature set, Xaver 1 (XV 1): CalcSim Chess C64's "LEO IV+"
