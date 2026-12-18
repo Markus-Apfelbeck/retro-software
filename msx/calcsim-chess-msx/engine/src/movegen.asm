@@ -278,6 +278,124 @@ RAYD:   ld      l,c
 .no:    xor     a
         ret
 
+;------------------------------------------------------------------------------
+; THRT - does the move just made threaten a winning capture? (for FTHR)
+;
+;   LMR rests on a late quiet move rarely changing a node's score, and the
+;   moves that do (captures, promotions, checks) are exempt by rule. A quiet
+;   move whose piece now attacks a more valuable piece, or an undefended
+;   piece that is not a pawn, is a capture one ply later that wins material
+;   by construction, so it belongs with the forcing moves: LMR leaves it
+;   unreduced. Such quiet threats are the null-move threats of Donninger [1],
+;   met here one ply earlier. The test: the piece now on MTO against each
+;   piece of the side to move (PLIST slots 1-15 of that side; the king, slot
+;   0, is never a victim: an attack on it is a check, exempt already). The
+;   geometry first (ATK at MTO - victim + 77h and the mover's bit, as CHKQ; a
+;   slider walks the line by DIRT), then the values (SEEVS: a pawn is never a
+;   victim; a victim worth more than the mover is a threat; one worth no more
+;   is a threat only when ATTKD finds no defender of its own colour). Exact
+;   for the geometry, not for the defence (ATTKD counts a pinned defender and
+;   misses one behind the attacker). Measured on the 37 go positions at depth
+;   4: 97,694 nodes instead of 88,541 (fewer reductions) at about 5 % more
+;   T-states a node.
+;
+;   In:       MTO, STM (the victims' side), BRD, PLIST.
+;   Out:      A = 1, NZ: a threat; A = 0, Z: none.
+;   Clobbers: BC, DE, HL, THRV; ATBY when ATTKD runs.
+;
+; [1] C. Donninger, "Null move and deep search", ICCA Journal 16/3 (1993),
+;     137-143.
+;------------------------------------------------------------------------------
+        IF FTHR
+THRT:   ld      a,(MTO)
+        ld      e,a                     ; E = the mover's square
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)                  ; the mover's code
+        ld      b,a
+        and     7
+        add     a,SEEVS & 0FFh
+        ld      l,a
+        ld      h,SEEVS >> 8
+        ld      c,(hl)                  ; C = the mover's exchange value
+        ld      a,b
+        or      0F0h
+        ld      l,a
+        ld      h,ATKH
+        ld      b,(hl)                  ; B = the mover's attack bit (CHKQ's)
+        ld      a,(STM)
+        add     a,a
+        ld      d,a                     ; D = the side to move's king slot (0 or 16)
+.t0:    inc     d                       ; the next slot; slot 16 or 32 ends the side
+        ld      a,d
+        and     0Fh
+        ret     z                       ; A = 0, Z: no threat
+        ld      l,d
+        ld      h,PLISTH
+        ld      a,(hl)
+        cp      80h
+        jr      nc,.t0                  ; captured (0CCh)
+        ld      (THRV),a                ; the victim's square
+        ld      l,a
+        ld      a,e
+        sub     l
+        add     a,77h
+        ld      l,a
+        ld      h,ATKH
+        ld      a,(hl)
+        and     b
+        jr      z,.t0                   ; the mover's kind does not reach it
+        and     0Fh
+        ld      a,(THRV)
+        ld      l,a
+        jr      nz,.at                  ; a pawn's, knight's or king's step: nothing between
+        sub     e                       ; a slider: walk from MTO by DIRT[victim - MTO + 77h]
+        add     a,77h
+        ld      l,a
+        ld      h,DIRTH
+        push    bc
+        ld      b,(hl)                  ; B = the step
+        ld      a,(THRV)
+        ld      c,a                     ; C = the victim's square
+        ld      h,BRDH
+        ld      l,e
+.w:     ld      a,l
+        add     a,b
+        ld      l,a
+        cp      c
+        jr      z,.wd
+        ld      a,(hl)
+        or      a
+        jr      z,.w
+        pop     bc
+        jr      .t0                     ; blocked
+.wd:    pop     bc
+.at:    ld      h,BRDH                  ; L = the victim's square
+        ld      a,(hl)
+        and     7
+        add     a,SEEVS & 0FFh
+        ld      l,a
+        ld      h,SEEVS >> 8
+        ld      a,(hl)                  ; the victim's exchange value
+        cp      2
+        jr      c,.t0                   ; a pawn: never a threat here
+        cp      c
+        jr      z,.df
+        jr      nc,.yes                 ; worth more than the mover
+.df:    push    bc                      ; worth no more: a threat only when undefended
+        push    de
+        ld      a,(STM)
+        ld      (ATBY),a
+        ld      a,(THRV)
+        call    ATTKD
+        pop     de
+        pop     bc
+        jr      nz,.t0                  ; defended
+.yes:   ld      a,1
+        or      a
+        ret
+        ENDIF
+
         IF FLMP
 ;------------------------------------------------------------------------------
 ; QCKT - does a quiet move give a direct check? (for FLMP)

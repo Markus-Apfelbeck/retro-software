@@ -441,7 +441,7 @@ ENG_LEGAL:
 ;         as a game move: the game record, the keys, the half-move clock.
 ;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
 ;------------------------------------------------------------------------------
-ENG_PLAY:
+        MACRO   ENGPLAYB                 ; (ENG_PLAY's body: assembled here, or with FCOLD in cold.asm)
         ld      a,d
         or      a
         jr      nz,.p0
@@ -509,7 +509,10 @@ ENG_PLAY:
         call    KEYREC                  ; both keys for the repetition tests (game and search)
         or      a
         ret
-
+        ENDM
+        IF !FCOLD
+ENG_PLAY: ENGPLAYB
+        ENDIF
 ;------------------------------------------------------------------------------
 ; ENG_TAKEBACK (010Fh) - undo the last game move
 ;   Out:  CY = nothing to take back; else the game's start position is

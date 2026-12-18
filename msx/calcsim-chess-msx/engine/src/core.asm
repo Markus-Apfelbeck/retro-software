@@ -233,6 +233,13 @@
         IFNDEF LMPA
         DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
         ENDIF
+        IFNDEF FTHR
+        DEFINE FTHR 0                   ; 1: LMR leaves a quiet move unreduced when it threatens a winning capture (THRT)
+        ENDIF
+        IF FTHR && !(FLMR && FSEE)
+        DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
+        ASSERT  0
+        ENDIF
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF

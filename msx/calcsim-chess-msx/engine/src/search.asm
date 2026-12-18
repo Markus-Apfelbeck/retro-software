@@ -523,6 +523,10 @@ SRCALL:
         call    CHKQ                    ; the move gives check: no reduction
         or      a
         jr      nz,.lm9
+        IF FTHR
+        call    THRT                    ; FTHR: a threat of a winning capture: no reduction
+        jr      nz,.lm9
+        ENDIF
         ld      a,(DEPTH)               ; R from the table
         cp      8
         jr      c,.lm1
@@ -1797,7 +1801,8 @@ BOOK:   xor     a
 ; [1] Chess Programming Wiki, "Perft Results",
 ;     https://www.chessprogramming.org/Perft_Results
 ;------------------------------------------------------------------------------
-PERFT:  call    CHKME
+        MACRO   PERFTB                 ; (PERFT's body: assembled here, or with FCOLD in cold.asm)
+        call    CHKME
         ld      (INCHK),a
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
@@ -1848,6 +1853,10 @@ PERFT:  call    CHKME
         call    UNMAKE
         call    NEXTMV
         jr      .pf1
+        ENDM
+        IF !FCOLD
+PERFT: PERFTB
+        ENDIF
 
         IF FQSC
         ASSERT  (LOW SRCRET) != (LOW SRQRET) && (LOW SRCRET) != (LOW IDRET)

@@ -2,28 +2,29 @@
 ; cold.asm - code that runs only between moves, run from 4C00h (FCOLD)
 ;
 ; Purpose. The program window 0100h-2FFFh is full: the release build leaves
-; 82 bytes, and the search options FLMP, FQTT and FSEEO need about 250. Code
-; that runs only between moves can leave the window for RAM the engine owns
-; and does not otherwise use, 4C00h-4CFFh (the 16-bit game keys' place until
-; 2026.2).
+; 82 bytes, and the search options FTHR, FLMP, FQTT and FSEEO need about 550.
+; Code that runs only between moves can leave the window for RAM the engine
+; owns and does not otherwise use, 4C00h-4DFFh (the 16-bit game keys' place
+; until 2026.2).
 ;
 ; How. The program file ends at 3CFFh and cannot grow, so the code travels
 ; inside it, as INIT1's does: in the upper halves (80h-FFh) of ZB2's pages
-; for the piece codes 7 and 9, which are zeros in the file and become Zobrist
-; key bytes when ZINIT runs. INIT1 copies the two 128-byte halves end to end
-; to 4C00h (COLDCP) before it jumps to ZINIT. Each chunk is assembled with
+; for the piece codes 7, 9, 10 and 11, which are zeros in the file and become
+; Zobrist key bytes when ZINIT runs. INIT1 copies the four 128-byte halves end
+; to end to 4C00h-4DFFh (COLDCP) before it jumps to ZINIT. Each chunk is assembled with
 ; DISP at its run address, so its labels, CALLs and JRs are those of
 ; 4C00h-4CFFh; each holds whole routines (ASSERTed), so no instruction and no
 ; fall-through crosses a chunk. On the Z80 the routines run at the same speed
 ; from there.
 ;
 ; What. THINK's set-up (THKS: once per THINK), GENLEG (the legal moves at the
-; root and for the game's move input) and KPKSET (once per THINK).
+; root and for the game's move input), KPKSET (once per THINK), PERFT (the
+; move generator's test) and ENG_PLAY (the program's move input).
 ;
 ; Rules this layout depends on:
 ;   - nothing here may run before INIT1 (ENG_INIT and the harness call INITT,
 ;     which runs INIT1 once per load, before anything else);
-;   - nothing else writes 4C00h-4CFFh (vars.asm keeps the range marked);
+;   - nothing else writes 4C00h-4DFFh (vars.asm keeps the range marked);
 ;   - each chunk fits its 128 bytes (ASSERTed below).
 ; The search trees are the default layout's node for node.
 ;==============================================================================
@@ -61,3 +62,12 @@ GENLEG: GENLEGB
 KPKSET: KPKSETB
         ENDIF
         COLDEND 1
+
+        COLDCHUNK 2, 10
+PERFT:  PERFTB
+        COLDEND 2
+
+        COLDCHUNK 3, 11
+ENG_PLAY:
+        ENGPLAYB
+        COLDEND 3

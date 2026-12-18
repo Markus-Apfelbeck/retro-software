@@ -384,7 +384,7 @@ PHWT:   DB 0, 0, 1, 0, 0, 1, 2, 4
 ;------------------------------------------------------------------------------
 ; COLDCP - copy the cold code (cold.asm) to COLDRT, 4C00h
 ;
-;   The two chunks travel in the upper halves of ZB2's pages 7 and 9, which
+;   The four chunks travel in the upper halves of ZB2's pages 7, 9-11, which
 ;   are zeros in the program file and become Zobrist key bytes when ZINIT
 ;   runs; INIT1 copies them end to end before it jumps to ZINIT.
 ;   Clobbers: A, BC, DE, HL, flags.
@@ -402,7 +402,7 @@ COLDCP: ld      de,COLDRT
         ldir
         pop     hl
         jr      .c
-COLDPG: DB      ZB2H + 7, ZB2H + 9, 0   ; (cold.asm's chunk pages, in chunk order)
+COLDPG: DB      ZB2H + 7, ZB2H + 9, ZB2H + 10, ZB2H + 11, 0     ; (cold.asm's chunk pages, in chunk order)
         ENDIF
 
         I1END 6
