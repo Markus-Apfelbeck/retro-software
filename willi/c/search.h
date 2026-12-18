@@ -25,6 +25,7 @@ typedef struct {
     int cont_hist;              /* Willi II full: History2's continuation history (needs WILLI_CONTHIST) */
     int stronger_reductions;    /* Willi II: LMR table with divisor 2.0, adaptive null-move R (off: Willi I's) */
     int deep_rfp;               /* Willi II: reverse futility to 6 plies at 80 cp, en prise counted as lost */
+    int lazy_eval;              /* Willi full: the evaluation without the mobility scan when far outside the window (off; under test) */
 } SearchOptions;
 
 typedef struct {
