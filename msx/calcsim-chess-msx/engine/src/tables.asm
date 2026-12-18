@@ -52,7 +52,7 @@ QRK:    DB 0, 2, 3, 1, 0, 4, 5, 6
 SEEVAL: DB      0, 1, 3, 40, 0, 3, 5, 9
         ASSERT  (SEEVAL >> 8) == ((SEEVAL + 7) >> 8)
         ENDIF
-PST2H   EQU PSTPG3 >> 8                 ; (FTP) the end-game set's page
+PST2H   EQU PSTRD3 >> 8                 ; (FTP) the end-game set's page (as VTINIT reads it: vars.asm PSTRD3)
 
 ; ---- piece-square tables, 0x88 layout: each 16-byte row holds two tables ----
 ; page PSTH:   pawn (00h + sq), knight (08h + sq), bishop (80h + sq), rook (88h + sq)
@@ -60,7 +60,7 @@ PST2H   EQU PSTPG3 >> 8                 ; (FTP) the end-game set's page
 ; Black's pieces read the square mirrored (sq XOR 70h).
 ; The pages themselves are data in ZB2's piece-free pages, assembled after CODEEND (core.asm): PSTDAT
 ; (page PSTH) at PSTPG1, KPST (page KPSTH) at PSTPG2, with FTP the end-game set's PST2 at PSTPG3.
-PSTH    EQU PSTPG1 >> 8                 ; (= PSTDAT's page; KPST's: KPSTH)
+PSTH    EQU PSTRD1 >> 8                 ; (= PSTDAT's page as VTINIT reads it; KPST's: KPSTH)
 KPSTH   EQU PSTPG2 >> 8
 
 ; ---- generator entry per piece type 0-7 (types 0, 4 unused), in one page. GEN adds the table's low byte.

@@ -44,6 +44,9 @@ INIT1:  call    DIRINI
         IF FPPK
         call    PPCP                    ; ppk.asm to PKRT, before VTINIT overwrites it
         ENDIF
+        IF FOVL
+        call    PSTCP                   ; FOVL: the PST sources to where VTINIT reads them (ovl.asm)
+        ENDIF
         call    VTINIT
         IF FLMR
         call    LMRINI                  ; the LMR table at 7F00h

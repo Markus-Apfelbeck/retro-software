@@ -228,9 +228,20 @@ VTH     EQU 60h
 ; in p's value page at [s OR 80h] and [s OR 88h] (the upper half VT leaves free); bytes 2 and 3 in page ZB2H + p
 ; at [s OR 80h] and [s OR 88h]. ZB2's page 0 (no piece) holds ZCE4: the castling (0-15), e.p. (16 + file, 28 =
 ; none) and side-to-move (32) keys, 4 bytes each. ZGK: the game's keys, byte b of position n at ZGK + 200h b + n.
-PSTPG1  EQU ZB2 + 400h  ; the PST source pages in ZB2's piece-free pages (codes 4, 8, 12): PSTDAT,
-PSTPG2  EQU ZB2 + 800h  ;   KPST, and with FTP PST2 (tables.asm, pst-tN.asm)
+PSTPG2  EQU ZB2 + 800h  ; the PST source pages in ZB2's piece-free pages (codes 4, 8, 12): PSTDAT,
+        IF FOVL         ;   KPST, and with FTP PST2 (tables.asm, pst-tN.asm)
+PSTPG1  EQU ZB2 + 0D00h ; FOVL: PSTDAT and PST2 travel in the file in the pages of codes 13 and 14 (VT2 and key
+PSTPG3  EQU ZB2 + 0E00h ;   bytes at run time; the file ends at 3EFFh); INIT1's PSTCP copies them to the move
+PSTRD1  EQU MVSTK       ;   stack (free during INIT1), where VTINIT reads them (PSTH, PST2H). Their own pages,
+PSTRD3  EQU MVSTK + 100h ;  3400h and 3C00h, hold code from the file on (ovl.asm, OVLA1, OVLA2).
+OVLA1   EQU ZB2 + 400h
+OVLA2   EQU ZB2 + 0C00h
+        ELSE
+PSTPG1  EQU ZB2 + 400h
 PSTPG3  EQU ZB2 + 0C00h
+PSTRD1  EQU PSTPG1      ; (VTINIT reads the pages where they are)
+PSTRD3  EQU PSTPG3
+        ENDIF
 ZGK     EQU 7300h       ; 7300h-7AFFh, below the 1 KB stack (moved from 2800h on 10 Dec 2026 for the API's code)
 ZB2     EQU 3000h
 ZB2H    EQU 30h

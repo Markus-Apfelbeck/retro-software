@@ -346,6 +346,13 @@ PEQH    EQU 2
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IFNDEF FOVL
+        DEFINE FOVL 0                   ; 1: the overlay layout (ovl.asm): code in the PST source pages 3400h and 3C00h,
+        ENDIF                           ; the sources moved to 3D00h-3EFFh, read by VTINIT from a copy (the file ends at 3EFFh)
+        IF FOVL && !FTP
+        DISPLAY "FOVL moves PST2, the tapered evaluation's end-game page: written for FTP"
+        ASSERT  0
+        ENDIF
         IF FLMP && !(FSTG && FPC)
         DISPLAY "FLMP prunes the quiet stage (FSTG) and reads the piece counts (FPC)"
         ASSERT  0
@@ -399,11 +406,11 @@ API_TAB:
         INCLUDE "search.asm"
         INCLUDE "zobrist.asm"
         INCLUDE "api.asm"
-        IF FKPK
-        INCLUDE "kpk.asm"
+        IF FKPK && !FOVL
+        INCLUDE "kpk.asm"               ; (FOVL: in ovl.asm)
         ENDIF
-        IF FBOOK
-        INCLUDE "book.asm"
+        IF FBOOK && !FOVL
+        INCLUDE "book.asm"              ; (FOVL: in ovl.asm)
         ENDIF
         IF FTT
         INCLUDE "tt.asm"
@@ -427,6 +434,11 @@ SEEORG:
 SEEEND:
         DISPLAY "SEE ", /H, SEEORG, "-", /H, SEEEND, " (limit 3100h)"
         ASSERT  SEEEND <= ZB2 + 100h, "SEE overflows ZB2's page 0"
+        ENDIF
+
+; With FOVL, code in the PST source pages 3400h and 3C00h (ovl.asm).
+        IF FOVL
+        INCLUDE "ovl.asm"
         ENDIF
 
 ; The build-once code (INIT1, 2026.2: 432 bytes of code room won) sits in the upper halves
@@ -463,5 +475,6 @@ SEEEND:
         ENDIF
         ENDIF
 DATAEND:
+        ASSERT  DATAEND <= 4000h, "the engine file reaches page 1 (the program loads at most 0100h-3FFFh)"
 
         SAVEBIN "../build/core.bin", 0100h, DATAEND - 0100h
