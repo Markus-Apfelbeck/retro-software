@@ -181,7 +181,7 @@ continuation history, and is built for a machine of 512 KB in all, the floor of 
 full profile has everything.
 Measured at fixed nodes, the full profile is +241 Elo against Willi I and the light one, as it runs
 in 512 KB, +152; converted to equal time with the measured value of a doubling of nodes, the full
-profile comes to about -19 on the 68000 and +18 on the 68040, the light one to about +146 on both.
+profile comes to about -20 on the 68000 and +18 on the 68040, the light one to about +146 on both.
 Two of the light profile's members were tested on the 68000 itself at equal time: the bounded
 history stayed (+17), the table in the quiescence went (its probes cost more clocks than its smaller
 tree saves with a 64 KB table).

@@ -73,8 +73,8 @@ differ in which of them are on (below).
 - **Each profile against Willi I, at fixed nodes and at equal time** (50,000 nodes a move;
   equal time from the clocks a node of the processor models and the self-play value of a doubling
   of nodes at 50,000, measured for the purpose: +160.4 Elo [+147.2, +174.1]; estimates):
-  - full: +241.3 Elo [+227.3, +256.0] at fixed nodes; at equal time about -19 on the 68000
-    (3.08 times the clocks a node), +18 on the 68040 (2.63 times, by the cost model of
+  - full: +241.3 Elo [+227.3, +256.0] at fixed nodes; at equal time about -20 on the 68000
+    (3.09 times the clocks a node), +18 on the 68040 (2.63 times, by the cost model of
     `tools/m68k-run`), +103 on a host;
   - light, as it runs in 512 KB (64 KB table, against Willi I's 16 MB): 1,712 games, score 0.706,
     +152.1 Elo [+136.3, +168.5] at fixed nodes; at equal time about +147 on the 68000 (1.024 times
@@ -88,7 +88,7 @@ differ in which of them are on (below).
   with the 64 KB table -3.8 Elo [-8.6, +0.9], left out (its probes and stores run in C and cost
   the 68000 about 9 % a node).
 - **512 KB:** the light profile's 68000 build runs node for node on the 68000 model with 512 KB of
-  RAM in all: program 323,304 bytes, table 65,536, stack at most 72,064 at bench depth 7, about
+  RAM in all: program 323,300 bytes, table 65,536, stack at most 72,064 at bench depth 7, about
   63,000 bytes to spare. The light profile's figures above are measured in that configuration.
 - **Willi I from the same tree.** Willi II's reduction and reverse-futility steps, which had
   changed the search unconditionally, are options too (StrongerReductions, DeepRFP), so that with

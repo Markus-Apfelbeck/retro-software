@@ -297,11 +297,11 @@ slightly and its clocks a node by little.
 
 | Processor | Build | d4 | d5 | d6 | d7 | Against Willi I |
 |---|---|---|---|---|---|---|
-| 68000 | Willi I | 19,624 | 19,054 | 19,640 | 20,081 | 1 |
-| 68000 | Willi II light | 19,529 | 20,017 | 20,475 | 20,988 | 1.033 |
-| 68000 | Willi II full | 60,770 | 59,930 | 60,339 | 60,580 | 3.08 |
-| 68000, 512 KB machine (64 KB table) | Willi I | 19,661 | 19,227 | 20,150 | 20,889 | 1 |
-| 68000, 512 KB machine (64 KB table) | Willi II light | 19,552 | 20,081 | 20,682 | 21,528 | 1.024 |
+| 68000 | Willi I | 19,565 | 19,019 | 19,609 | 20,054 | 1 |
+| 68000 | Willi II light | 19,485 | 19,980 | 20,444 | 20,956 | 1.033 |
+| 68000 | Willi II full | 60,770 | 59,930 | 60,339 | 60,580 | 3.09 |
+| 68000, 512 KB machine (64 KB table) | Willi I | 19,602 | 19,192 | 20,118 | 20,862 | 1 |
+| 68000, 512 KB machine (64 KB table) | Willi II light | 19,507 | 20,043 | 20,651 | 21,495 | 1.024 |
 | 68040 | Willi I | 3,249 | 3,154 | 3,215 | 3,262 | 1 |
 | 68040 | Willi II light | 3,252 | 3,291 | 3,327 | 3,379 | 1.029 |
 | 68040 | Willi II full | 8,533 | 8,400 | 8,437 | 8,470 | 2.63 |
@@ -325,7 +325,7 @@ the rate measured for Willi I holds for Willi II):
 
 | Profile | Processor | Elo at fixed nodes | Time a node, against Willi I | Price at 160.4 a doubling | At equal time |
 |---|---|---|---|---|---|
-| full | 68000 | +241.3 [+227.3, +256.0] | 3.08 | 260 | **-19** [-55, +17] |
+| full | 68000 | +241.3 [+227.3, +256.0] | 3.09 | 261 | **-20** [-56, +17] |
 | light | 68000 (DS90, 1 MB table) | +152.1 [+136.3, +168.5] (64 KB table) | 1.033 | 8 | **+145** [+128, +162] |
 | light | 68000, 512 KB machine | +152.1 [+136.3, +168.5] | 1.024 | 5 | **+147** [+130, +164] |
 | full | 68040 | +241.3 [+227.3, +256.0] | 2.63 | 224 | **+18** [-15, +51] |
@@ -359,7 +359,7 @@ machine's 64 KB table the quiescence's entries crowd the table, and its probes, 
 cost more 68000 time than the smaller tree saves.
 
 **512 KB.** The light profile's 68000 build runs, node for node, on the 68000 model with 512 KB of
-RAM in all (`tests/m68k/run.py`): the program image 323,304 bytes (code and constant tables
+RAM in all (`tests/m68k/run.py`): the program image 323,300 bytes (code and constant tables
 108,176, among them the KPK bitbase's 24,576; the board with its move history 63,116; the
 triangular PV 34,060; the pawn table 38,912; the history and countermove tables 16,384), the
 transposition table 65,536 (`-DWILLI_TT_KB=64`), and a stack that reached 64,068 bytes at bench
