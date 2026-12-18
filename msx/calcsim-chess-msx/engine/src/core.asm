@@ -185,6 +185,38 @@
         IFNDEF FPP
         DEFINE FPP 1                    ; passed pawns in the end game (end-game half only, as LEO III)
         ENDIF
+; Evaluation options (Xaver II development, off by default; the default build is unchanged):
+        IFNDEF PSTV
+        DEFINE PSTV 0                   ; 2: t11 with CalcSim Chess C64's king-side pawn deltas "ks" in the middle-game
+        ENDIF                           ; pawn table (pawns on g3 -12, g4 g5 h4 h5 -20: a shield not pushed); data only
+        IF PSTV && !(PSTV = 2 && TUNED = 11)
+        DISPLAY "PSTV 2 (ks) is a variant of TUNED 11's set"
+        ASSERT  0
+        ENDIF
+        IFNDEF FPPK
+        DEFINE FPPK 0                   ; 1: the kings' distances to each passer's stop square, end game ("pk23")
+        ENDIF
+PKOFS   EQU 3
+        IF FPPK && !FPP
+        DISPLAY "FPPK is a term of FPP's passed pawns"
+        ASSERT  0
+        ENDIF
+        IFNDEF PEND
+        DEFINE PEND 0                   ; pawn endings (PHASE 0): bit 0, each pawn more earns 2^PESS cp; bit 1, a passer
+        ENDIF                           ; the defending king cannot catch (the rule of the square, side to move
+PESS    EQU 6                           ; counted) earns PEQH x 256 cp
+PEQH    EQU 2
+        IF PEND && !(FPPK && FTP)
+        DISPLAY "PEND is written for FPPK (PKONE, KDIST, the kept term's king key) and FTP (PHASE kept by MAKE)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FPPC
+        DEFINE FPPC 0                   ; 1: PPEV keeps the passers and the pawn part, so other kings or another side
+        ENDIF                           ; to move cost PKONE over the passers only (the same values, fewer cycles)
+        IF FPPC && !FPPK
+        DISPLAY "FPPC is a cache of FPPK's term"
+        ASSERT  0
+        ENDIF
         IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the
         DEFINE FPC 1                    ; 6510's FPC: FMU or another feature that reads them)
         ELSE
@@ -291,6 +323,9 @@ SEEEND:
 ; of ZB2's piece pages, which ZINIT overwrites last: room the program area had
 ; used for nothing but zeros.
         INCLUDE "init1.asm"
+        IF FPPK
+        INCLUDE "ppk.asm"               ; the passers' king terms, copied to PKRT by INIT1 (PPCP)
+        ENDIF
 
 ; The piece-square source pages are read only by VTINIT at ENG_INIT (and by
 ; EVAL for the kings), so since 11 Dec 2026 they sit as data in ZB2's
@@ -302,7 +337,11 @@ SEEEND:
         INCLUDE "pst-t4.asm"            ; CalcSim Chess C64's Texel set t4
         ELSE
         IF TUNED = 11
+        IF PSTV = 2
+        INCLUDE "pst-t11ks.asm"         ; t11 with the king-side pawn deltas "ks" (PSTV 2)
+        ELSE
         INCLUDE "pst-t11.asm"           ; CalcSim Chess C64's tapered set t11 (FTP)
+        ENDIF
         ELSE
         INCLUDE "pst-t0.asm"            ; Michniewski's simplified tables
         ENDIF

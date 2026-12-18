@@ -41,6 +41,9 @@
 ; Clobbers: A, BC, DE, HL, AF', flags.
 ;------------------------------------------------------------------------------
 INIT1:  call    DIRINI
+        IF FPPK
+        call    PPCP                    ; ppk.asm to PKRT, before VTINIT overwrites it
+        ENDIF
         call    VTINIT
         IF FLMR
         call    LMRINI                  ; the LMR table at 7F00h
@@ -378,4 +381,21 @@ PSTIX2: DB 0, 0, 0, 0                           ; -
 PHWT:   DB 0, 0, 1, 0, 0, 1, 2, 4
         ENDIF
 
+        IF FPPK
+; PPCP: ppk.asm's chunks, the lower halves of ZB2's pages 1, 2 (and 3) in the file, end to end to PKRT.
+; Clobbers A, BC, DE, HL.
+PPCP:   ld      hl,ZB2 + 100h
+        ld      de,PKRT
+        ld      bc,128
+        ldir
+        ld      hl,ZB2 + 200h
+        ld      c,128
+        ldir
+        IF PEND & 2
+        ld      hl,ZB2 + 300h           ; chunk 2: 96 bytes
+        ld      c,96
+        ldir
+        ENDIF
+        ret
+        ENDIF
         I1END 6
