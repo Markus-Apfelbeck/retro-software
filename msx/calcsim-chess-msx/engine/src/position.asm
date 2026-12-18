@@ -248,6 +248,26 @@ CALCSC: ld      hl,0
         IF FTP
         call    PHSUM                   ; FTP: the phase from the fresh counts (MAKE/UNMAKE keep it)
         ENDIF
+        IF FPPL
+        ld      de,PWSL                 ; (FPPL) the slots holding a pawn now, 0-terminated, for PPEV
+        ld      c,1
+.cp1:   ld      h,PLISTH
+        ld      l,c
+        ld      l,(hl)                  ; its square (0CCh: BRD's off-board 80h)
+        ld      h,BRDH
+        ld      a,(hl)
+        and     7
+        dec     a
+        jr      nz,.cp2
+        ld      a,c
+        ld      (de),a
+        inc     e
+.cp2:   inc     c
+        bit     5,c
+        jr      z,.cp1
+        xor     a
+        ld      (de),a
+        ENDIF
         jp      ZFULL                   ; the key from scratch
 
         IF FTP
