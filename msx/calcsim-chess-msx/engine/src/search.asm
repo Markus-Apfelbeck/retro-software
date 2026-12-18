@@ -1423,7 +1423,22 @@ KILUPD: ld      a,(MCAP)                ; (restored by UNMAKE's record)
         add     a,(hl)
         cp      37h
         jr      c,.kh2
+        IF FHGRAV
+;  FHGRAV (axis C's C7, ported to the Xaver II line by xaver3/R): a row entry
+;  that would pass 36h halves the whole history (HHALF) instead of saturating,
+;  so the order among the strongest quiet moves survives and old cut-offs fade
+;  within a search, not only at THINK. (old + bonus) / 2 <= (36h + 36h) / 2
+;  stays below the killers. On 4-ply trees an entry rarely saturates (SQT[d]
+;  <= 16 a cut-off); at the turbo R's 6 plies one cut-off at DEPTH 6 adds 36.
+        push    bc
+        push    de
+        call    HHALF                   ; (A kept: HHALF clobbers F, DE, HL)
+        pop     de
+        pop     bc
+        srl     a
+        ELSE
         ld      a,36h
+        ENDIF
 .kh2:   ld      (de),a
         ENDIF
         call    KILPTR

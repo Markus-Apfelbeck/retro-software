@@ -382,6 +382,13 @@ PEQH    EQU 2
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IFNDEF FHGRAV
+        DEFINE FHGRAV 0                 ; (axis C's C7; xaver3/R) 1: a saturating history entry halves the history (KILUPD)
+        ENDIF
+        IF FHGRAV && !FHIST
+        DISPLAY "FHGRAV changes FHIST's update"
+        ASSERT  0
+        ENDIF
         IFNDEF R8NR3
         DEFINE R8NR3 0                  ; (xaver3/R, 18 Dec 2026) the turbo R's profile (ENG_INIT B bit 0): 0 = none; D >= 4: the null move's R = 3 from DEPTH D (NULLR3), on the R800 only
         ENDIF
