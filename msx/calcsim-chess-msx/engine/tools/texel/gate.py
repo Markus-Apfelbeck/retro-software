@@ -34,8 +34,7 @@ def main():
             fens.append(line.split("|")[0].strip())
             if a.limit and len(fens) >= a.limit:
                 break
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
-                                     dir=os.environ.get("TMPDIR", os.path.expanduser("~/scratch/tmp"))) as f:
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:     # (TMPDIR honoured)
         f.write("\n".join(fens) + "\n")
         tmp = f.name
     env = dict(os.environ, MSXBIN=a.build, MSXSYM=a.build[:-4] + ".sym")
