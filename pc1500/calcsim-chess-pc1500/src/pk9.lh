@@ -1,0 +1,46 @@
+; pk9.lh: the layout. Data pages first (page-aligned where a square or a code indexes them), then the code; the
+; constant tables come from build/tables.lh (generated from the oracle's image).
+
+CELLS   = 0000h             ; 00-AE the cells (in BASIC's reserve area 0000-00C4, unused while the shell runs)
+; The engine's pages from EBP on (lhmac EBP=n): BASIC's own program (the shell) lies at 00C5 .. EBP x 100h - 1.
+BRD     = {(EBP+0)*256}
+SLT     = {(EBP+1)*256}
+PLIST   = {(EBP+2)*256}     ; 32 slots, then the pawn scan's run cells and the small tables
+PPW     = {(EBP+2)*256+0x20} ; White's pawns' rank bits per file (index file + 1; 0 and 9 the guards), 10
+PPB     = {(EBP+2)*256+0x2A} ; Black's, 10 (PPW + 10: PPEV1 reaches it by XL + 10)
+PPLW    = {(EBP+2)*256+0x34} ; White's pawns' squares, 8
+PPLB    = {(EBP+2)*256+0x3C} ; Black's, 8
+CRT     = {(EBP+2)*256+0x50} ; the castling rights kept by a move from or to a1-h1, then a8-h8 (16)
+TBLS    = {(EBP+2)*256+0x60} ; the small constant tables (tables.lh)
+CT      = {(EBP+3)*256}     ; the per-code records (16 x 16)
+DIRT    = {(EBP+4)*256}
+SATK    = {(EBP+5)*256}
+HIST    = {(EBP+6)*256}
+GTF     = {(EBP+7)*256}     ; GEN's dispatch (code)
+GTQ     = {(EBP+8)*256}
+VTL0    = {(EBP+9)*256}     ; the value tables: per group the low bytes and the difference, then the high bytes
+VTH0    = {(EBP+10)*256}
+VTL1    = {(EBP+11)*256}
+VTH1    = {(EBP+12)*256}
+VTL2    = {(EBP+13)*256}
+VTH2    = {(EBP+14)*256}
+REPE    = {(EBP+15)*256}    ; REPB's walk board: the content at the square, its stamp 8 cells on
+SL      = {(EBP+16)*256}    ; SEE's attacker lists: 32 x 3
+SLEND   = {(EBP+16)*256+0x60} ; per colour: the list's end, FFh not made (2)
+CAND    = {(EBP+16)*256+0x62} ; the book's candidates (16 x 2)
+G11     = {(EBP+16)*256+0x82}
+KILLS   = {(EBP+17)*256}    ; the killers: 4 bytes a ply (40 plies)
+G12     = {(EBP+17)*256+0xA0}
+SEEP    = {(EBP+18)*256}    ; SEE: the squares emptied (+0), their pieces (+20h), the gain list (+40h)
+G13     = {(EBP+18)*256+0x60}
+FRAMES  = {(EBP+19)*256}    ; 40 x 16
+UNDO    = {(EBP+19)*256+640} ; 40 x 15
+MVSTK   = {(EBP+19)*256+1240} ; (MVNL + 64) x 4 = 1536
+MVLIM   = MVSTK+1280        ; no new node above this (MVNL 320)
+GAME    = {(EBP+19)*256+2776} ; MAXNP 100 x 3
+GKEYS   = {(EBP+19)*256+3076} ; (MAXNP + 1) x 2
+STKBOT  = {(EBP+19)*256+3278} ; the engine's stack (STKLEN bytes; a depth-5 search used 55)
+STKTOP  = {(EBP+19)*256+3278+STKLEN-1}
+CODE    = {(EBP+19)*256+3278+STKLEN}
+
+        .org CODE

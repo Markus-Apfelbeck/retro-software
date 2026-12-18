@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [willi, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, c64, vc20, nes, next]
+        machine: [willi, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, c64, vc20, nes, pc1500, next]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

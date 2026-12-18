@@ -1,0 +1,441 @@
+; pk5.lh: the static exchange (the 6510's SEE, SEELVA, SLMAKE), the threat test THRT (LMR) and CXSAFE (the check
+; extension's exchange test).
+;
+; The attacker lists are one 3-byte record per entry (square, exchange value, the step still to walk), entries 0-15
+; White's, 16-31 Black's, made lazily per colour (SLEND[colour] = FFh: not made in this SEE). The exchange's own
+; arrays lie in one page SEEP: the squares emptied at +0, their pieces at +20h, the gain list at +40h.
+
+;===================================================================== SEE
+; In: SEEF = the capturer's square, SEET = the target. Out: A = the exchange's gain for the capturer, signed pawn
+; units (Z when 0; bit 7 the sign). The board is as before. Clobbers A, X, Y, U, TA-TL, TCODE, TMPA-TMPC.
+SEE:    LDI XH,>BRD
+        LDA (SEET)
+        STA XL
+        LDA (X)
+        ANI A,7
+        TBLA SEEVAL
+        STA (SEEP+40h)      ; gain[0] = the victim
+        LDA (SEEF)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        STA (SEEP+20h)      ; the mover leaves its square
+        ANI A,7
+        TBLA SEEVAL
+        STA (SEECUR)        ; the piece now on the target
+        LDI XH,>BRD
+        LDA (SEEF)
+        STA (SEEP)
+        STA XL
+        LDI A,0
+        STA (X)
+        STA (SEED)          ; d
+        LDI A,1
+        STA (SEEN)          ; squares emptied
+        LDA (STM)
+        EAI 8
+        STA (SEESD)         ; the side to capture next
+        LDI A,0FFh          ; neither side's attacker list made yet
+        STA (SLEND)
+        STA (SLEND+1)
+SEE1:   SJP SEELVA          ; XL = the least valuable attacker's square, A = its value; C clear: none
+        BCR SEE3
+        STA (TL)
+        LDA XL
+        STA (TMPB)
+        LDA (SEED)          ; gain[d+1] = the value on the target - gain[d]
+        ORI A,40h
+        STA XL
+        LDI XH,>SEEP
+        LDA (X)
+        STA (TMPC)
+        LDA (SEECUR)
+        SEC
+        SBC (TMPC)
+        INC XL
+        STA (X)
+        ADI (SEED),1
+        BII A,80h           ; max(-gain[d-1], gain[d]) < 0: no side wants to go on
+        BZS SEE2
+        LDA (TMPC)
+        BZS SEE2
+        BII A,80h
+        BZS SEE3
+SEE2:   LDA (TL)
+        STA (SEECUR)
+        LDI XH,>BRD         ; the capturer's square empty, remembered with its piece
+        LDA (TMPB)
+        STA XL
+        LDA (X)
+        STA (TMPC)
+        LDI A,0
+        STA (X)
+        LDI XH,>SEEP
+        LDA (SEEN)
+        STA XL
+        LDA (TMPB)
+        STA (X)
+        LDA XL
+        ORI A,20h
+        STA XL
+        LDA (TMPC)
+        STA (X)
+        ADI (SEEN),1
+        LDA (SEESD)
+        EAI 8
+        STA (SEESD)
+        LDA (SEEN)
+        CPI A,32
+        BCR SEE1
+SEE3:   LDA (SEEN)          ; the board back
+        STA (TMPA)
+SEE4:   LDA (TMPA)
+        BZS SEE6
+        DEC A
+        STA (TMPA)
+        STA XL
+        LDI XH,>SEEP
+        LDA (X)
+        STA (TMPB)
+        LDA XL
+        ORI A,20h
+        STA XL
+        LDA (X)
+        STA (TMPC)
+        LDA (TMPB)
+        STA XL
+        LDI XH,>BRD
+        LDA (TMPC)
+        STA (X)
+        BCH SEE4
+SEE6:   LDA (SEED)          ; gain[d-1] = -max(-gain[d-1], gain[d]), from the end
+        BZS SEE5
+        STA (TMPA)
+SEE7:   LDA (TMPA)
+        ORI A,40h
+        STA XL
+        LDI XH,>SEEP
+        DEC XL
+        LDI A,0             ; -gain[d-1]
+        SEC
+        SBC (X)
+        STA (TMPB)
+        INC XL
+        SEC                 ; -gain[d-1] >= gain[d] (signed): keep it
+        SBC (X)
+        BVR SEE8
+        EAI 80h
+SEE8:   BII A,80h
+        BZS SEE9
+        LDA (X)             ; else gain[d]
+        BCH SEEA
+SEE9:   LDA (TMPB)
+SEEA:   EAI 0FFh            ; negate
+        INC A
+        DEC XL
+        STA (X)
+        ADI (TMPA),0FFh
+        BZR SEE7
+SEE5:   LDA (SEEP+40h)
+        RTN
+
+; SEELVA: the least valuable attacker of the colour SEESD that still reaches SEET (a slider through the squares the
+; exchange has emptied). C set: XL = its square (X = BRD:square), A = its value; C clear: none.
+SEELVA: LDA (SEESD)
+        SHR
+        SHR
+        SHR
+        STA (TA)            ; the colour: 0, 1
+        TBLA SLEND
+        BII A,80h
+        BZS SLV1
+        LDA (TA)            ; the colour's first call in this SEE: its list
+        SJP SLMAKE
+SLV1:   STA (SEEEND)
+        LDI A,0FFh
+        STA (SEEBV)
+        LDA (SEEEND)        ; the end: SL + 3 x SEEEND
+        STA (TB)
+        SHL
+        REC
+        ADC (TB)
+        STA (SLE+1)
+        LDI YH,>SL
+        LDI YL,0
+        LDA (TA)
+        BZS SL1
+        LDI YL,48
+SL1:    LDA YL
+SLE:    CPI A,0             ; (patched: the end)
+        BZS SLEND1
+        STA (TMPA)          ; this record
+        LDA (Y)             ; its square
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        BZR SL2
+SLNX:   LDA (TMPA)          ; the next record
+        REC
+        ADI A,3
+        STA YL
+        BCH SL1
+SL2:    INC YL
+        LDA (Y)             ; its value: cheaper than the best so far?
+        CPA (SEEBV)
+        BCS SLNX
+        INC YL
+        LDA (Y)             ; the step still to walk
+        BZS SLHIT
+        STA (SLW+1)
+SLWL:   LDA XL
+        REC
+SLW:    ADI A,0             ; (patched: the step)
+        STA XL
+        CPA (SEET)
+        BZS SLHIT
+        LDA (X)
+        BZS SLWL
+        BCH SLNX            ; blocked
+SLHIT:  LDA (TMPA)
+        STA YL
+        LIN Y
+        STA (SEEBS)
+        LDA (Y)
+        STA (SEEBV)
+        CPI A,1
+        BZS SLYES           ; a pawn: none cheaper
+        BCH SLNX
+SLEND1: LDA (SEEBV)
+        CPI A,0FFh
+        BZR SLYES
+        REC
+        RTN
+SLYES:  LDA (SEEBS)
+        STA XL
+        LDI XH,>BRD
+        LDA (SEEBV)
+        SEC
+        RTN
+
+; SLMAKE: A = the colour (0 White, 1 Black). Out: the colour's attacker list of SEET (from entry 16 x colour on), its
+; end in SLEND[colour] and SEEEND, A = the end. Every piece of that colour that reaches SEET by geometry (SATK,
+; the code's kinds), in slot order. Clobbers A, X, Y, U, TD, TE, TCODE.
+SLMAKE: STA (TD)
+        AEX                 ; 0 or 10h: the colour's first slot (and entry)
+        STA UL
+        STA (SEEEND)
+        REC
+        ADI A,16
+        STA (SMEND+1)       ; the slots' end
+        LDI UH,>PLIST
+        LDA (SEEEND)        ; Y = SL + 3 x the first entry
+        STA YL
+        SHL
+        REC
+        ADC YL
+        STA YL
+        LDI YH,>SL
+        LDI A,80h           ; the SATK index: 80h - SEET + from, its constant part into ADI's immediate
+        SEC
+        SBC (SEET)
+        STA (SMSA+1)
+SM1:    LIN U               ; the slot's square
+        CPI A,0CCh
+        BZS SM0             ; captured in the game
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        BZS SM0             ; off the board in this exchange (the first capturer)
+        STA (TCODE)
+        LDA XL
+        REC
+SMSA:   ADI A,0             ; (patched: 80h - SEET)
+        STA XL
+        LDI XH,>SATK
+        LDA (X)             ; the kinds that reach SEET from there
+        BZS SM0
+        STA (TE)
+        LDA (TCODE)         ; ... and this piece's kinds
+        AEX
+        ORI A,CT_KMSK
+        STA XL
+        LDI XH,>CT
+        LDA (TE)
+        AND (X)
+        BZS SM0
+        ANI A,30h           ; SDF | SOF: a slider further away walks DIRT's step
+        BZS SMK0
+        DEC UL              ; DIRT[SEET - from] (U back on the slot, then on again)
+        LDA (SEET)
+        SEC
+        SBC (U)
+        INC UL
+        STA XL
+        LDI XH,>DIRT
+        LDA (X)
+SMK0:   STA (TE)            ; the step (0: none)
+        DEC UL              ; the entry: square, value, step
+        LDA (U)
+        INC UL
+        SIN Y
+        LDA (TCODE)
+        ANI A,7
+        TBLA SEEVAL
+        SIN Y
+        LDA (TE)
+        SIN Y
+        ADI (SEEEND),1
+SM0:    LDA UL
+SMEND:  CPI A,16            ; (patched: the slots' end)
+        BZR SM1
+        LDA (TD)            ; the list's end into SLEND[colour]
+        TBLA SLEND
+        LDA (SEEEND)
+        STA (X)
+        RTN
+
+;===================================================================== THRT
+; LMR's threat test (FTHR 1): C set when the quiet move just made (MTO) attacks a piece of the side to move that is
+; worth more than the mover, or one that is not defended (not a pawn, never the king). Clobbers A, X, UL, TA-TL.
+THRT:   LDA (MTO)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        STA (TD)            ; the mover's code
+        ANI A,7
+        TBLA SEEVAL
+        STA (THTL)          ; the mover's exchange value
+        LDI A,80h
+        SEC
+        SBC (MTO)
+        STA (THOP+1)        ; SATK + 80h - MTO
+        LDA (TD)
+        EAI 8
+        AEX
+        ORI A,CT_KMSK
+        STA XL
+        LDI XH,>CT
+        LDA (X)
+        STA (THMK+1)        ; the mover's kinds, colour flipped
+        LDA (STM)
+        SHL
+        STA (THSL)          ; the side to move's first slot (0 or 16): its king, never a victim
+        REC
+        ADI A,16
+        STA (THSE)          ; the slots' end
+THR0:   ADI (THSL),1
+        LDA (THSL)
+        CPA (THSE)
+        BZS THRNO
+        TBLA PLIST
+        BII A,80h
+        BZR THR0            ; captured (CCh)
+        STA (THTC)
+        REC
+THOP:   ADI A,0             ; (patched) the kinds that reach X from MTO, reversed
+        STA XL
+        LDI XH,>SATK
+        LDA (X)
+THMK:   ANI A,0FFh          ; (patched) ... and the mover's
+        BZS THR0
+        ANI A,30h           ; SDF | SOF
+        STA (TB)            ; 0: one step, a pawn's or a knight's: nothing can stand between
+        LDA (THTC)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        ANI A,7
+        TBLA SEEVAL
+        CPI A,2
+        BCR THR0            ; a pawn: never a threat here
+        LDA (TB)
+        BZS THRAT
+        LDA (THTC)          ; a slider further away: walk from MTO by DIRT[target - MTO]
+        SEC
+        SBC (MTO)
+        STA XL
+        LDI XH,>DIRT
+        LDA (X)
+        STA (THW+1)
+        LDA (MTO)
+        STA XL
+        LDI XH,>BRD
+THWL:   LDA XL
+        REC
+THW:    ADI A,0             ; (patched: the step)
+        STA XL
+        CPA (THTC)
+        BZS THRAT
+        LDA (X)
+        BZS THWL
+        BCH THR0            ; blocked
+THRAT:  LDA (THTC)          ; attacked: worth more than the mover?
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        ANI A,7
+        TBLA SEEVAL
+        CPA (THTL)
+        BZS THR1
+        BCS THRYES
+THR1:   LDA (STM)           ; else: has it a defender (ATTKD by its own side)?
+        STA (ATBY)
+        LDA (THTC)
+        SJP ATTKD
+        BZR THR0            ; defended
+THRYES: SEC
+        RTN
+THRNO:  REC
+        RTN
+
+;===================================================================== CXSAFE
+; The check extension's test (FCXS): C set (extend) unless the side in check wins the checking piece by exchange
+; and the check is no discovered one. MTO is the checker's square.
+CXSAFE: LDA (MTO)
+        STA (SEET)
+        LDA (STM)           ; the side in check takes first
+        STA (SEESD)
+        LDI A,0FFh          ; its attacker list is made by this call
+        STA (SLEND)
+        STA (SLEND+1)
+        SJP SEELVA          ; the least valuable piece of the side in check that reaches MTO; C clear: none
+        BCR CXYES
+        LDA XL
+        STA (SEEF)
+        SJP SEE             ; A = the side in check's gain when it takes first
+        BZS CXYES
+        BII A,80h
+        BZR CXYES
+        STA (TL)
+        LDA (UPTRL)         ; what the check took (the last record's MCAP)
+        SEC
+        SBI A,RECLEN-MCAP
+        STA XL
+        LDA (UPTRH)
+        SBI A,0
+        STA XH
+        LDA (X)
+        ANI A,7
+        TBLA SEEVAL
+        CPA (TL)            ; taken >= the reply's gain: not a losing check
+        BCS CXYES
+        LDI XH,>BRD         ; losing: a discovered check still earns the ply
+        LDA (MTO)
+        STA XL
+        LDA (X)
+        STA (TMPA)
+        LDI A,0
+        STA (X)
+        SJP CHKME           ; NZ: the king is attacked with MTO empty
+        STA (TMPB)
+        LDI XH,>BRD
+        LDA (MTO)
+        STA XL
+        LDA (TMPA)
+        STA (X)
+        LDA (TMPB)
+        BZR CXYES
+        REC
+        RTN
+CXYES:  SEC
+        RTN
