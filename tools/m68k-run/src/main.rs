@@ -5,8 +5,11 @@
 //! way. m68k-run loads it, starts the chosen processor at its entry in supervisor mode, and
 //! answers its system calls until it exits.
 //!
-//!   m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] [--profile FILE]
+//!   m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB|KBk] [--limit N] [--stats] [--profile FILE]
 //!            [--icache on|off] [--wait N] [--burst] PROGRAM [ARG...]
+//!
+//! --ram sets the RAM in megabytes (default 16; at most 16 on the 68000 and 68010), or in
+//! kilobytes with a trailing k ("--ram 512k": a 512 KB machine), at least 64 KB.
 //!
 //! --profile FILE writes, for every instruction address the run executed, the number of times
 //! and the clocks spent there ("ADDR COUNT CLOCKS", hexadecimal address, sorted by address):
@@ -113,7 +116,7 @@ impl Bus for Ram {
 
 struct Options {
     cpu: CpuModel,
-    ram_mb: u32,
+    ram_kb: u32,
     limit: u64,
     stats: bool,
     profile: Option<String>,
@@ -125,14 +128,14 @@ struct Options {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats] [--profile FILE] [--icache on|off] [--wait N] [--burst] PROGRAM [ARG...]");
+    eprintln!("usage: m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB|KBk] [--limit N] [--stats] [--profile FILE] [--icache on|off] [--wait N] [--burst] PROGRAM [ARG...]");
     std::process::exit(2);
 }
 
 fn parse_args() -> Options {
     let mut o = Options {
         cpu: CpuModel::M68000,
-        ram_mb: 16,
+        ram_kb: 16 * 1024,
         limit: u64::MAX,
         stats: false,
         profile: None,
@@ -155,7 +158,10 @@ fn parse_args() -> Options {
                     _ => usage(),
                 }
             }
-            "--ram" => o.ram_mb = it.next().and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()),
+            "--ram" => o.ram_kb = it.next().and_then(|s| match s.strip_suffix('k') {
+                Some(kb) => kb.parse().ok(),
+                None => s.parse::<u32>().ok().and_then(|mb| mb.checked_mul(1024)),
+            }).unwrap_or_else(|| usage()),
             "--limit" => o.limit = it.next().and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()),
             "--stats" => o.stats = true,
             "--profile" => o.profile = Some(it.next().unwrap_or_else(|| usage())),
@@ -339,7 +345,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let size = o.ram_mb.clamp(1, if o.cpu <= CpuModel::M68010 { 16 } else { 1024 }) as usize * 0x10_0000;
+    let size = o.ram_kb.clamp(64, if o.cpu <= CpuModel::M68010 { 16 } else { 1024 } * 1024) as usize * 0x400;
     let mut ram = Ram { mem: vec![0; size] };
     let (entry, _) = match load_elf(&mut ram, &image) {
         Ok(x) => x,

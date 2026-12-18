@@ -28,11 +28,16 @@ static int age;
 
 int tt_init(int megabytes)
 {
+    return tt_init_kb((long)megabytes * 1024L);
+}
+
+int tt_init_kb(long kilobytes)
+{
     u32 buckets = 1;
     if (table)
         free(table);
     /* the largest power of two of 32-byte buckets that fits */
-    while ((u32)buckets * 2u * 32u <= (u32)megabytes * 1048576u)
+    while ((u32)buckets * 2u * 32u <= (u32)kilobytes * 1024u)
         buckets *= 2;
     table = (TTEntry *)malloc((size_t)buckets * 2 * sizeof(TTEntry));
     if (!table)
@@ -115,6 +120,28 @@ void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth,
         put_entry(&e[0], b, ply, move, score, eval, depth, bound);
     } else {
         put_entry(&e[1], b, ply, move, score, eval, depth, bound);
+    }
+}
+
+/*
+ * A result of the quiescence (depth 0; search.c, Willi II). Stored like any other result,
+ * except that it never takes the place of a deeper result of the same position, and that it
+ * goes to the always-replace slot unless the deep slot is empty or from an earlier search:
+ * the quiescence's many shallow results must not push the main search's deep ones out.
+ */
+void tt_store_q(const Board *b, int ply, u32 move, int score, int eval, int bound)
+{
+    TTEntry *e = &table[(b->key_lo & nbuckets_mask) * 2];
+    if (e[0].check == b->key_hi && e[0].bound) {
+        if (e[0].depth == 0 || e[0].age != age)
+            put_entry(&e[0], b, ply, move, score, eval, 0, bound);
+    } else if (e[1].check == b->key_hi && e[1].bound) {
+        if (e[1].depth == 0 || e[1].age != age)
+            put_entry(&e[1], b, ply, move, score, eval, 0, bound);
+    } else if (!e[0].bound || e[0].age != age) {
+        put_entry(&e[0], b, ply, move, score, eval, 0, bound);
+    } else {
+        put_entry(&e[1], b, ply, move, score, eval, 0, bound);
     }
 }
 

@@ -233,11 +233,150 @@ no data register is free it leaves the immediate, which is why the gain is modes
 register saves and restores (MOVEM, about 530 clocks a node) and in taken branches (6 clocks
 against 4 not taken, where the 68040 pays 2 against 3), each a larger step.
 
+## Willi II: strength and its price
+
+**Self-play against Willi I**, 50,000 nodes a move, the openings of the generated test set each
+played with both colours, Threads 1; Willi I always with a 16 MB table; SPRT H0 0, H1 10 Elo,
+registered before the first game:
+
+| Build | Table | Games | Score | Elo [95 %] | Pairs scoring 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|---|---|
+| Willi II (full profile) | 16 MB | 2,726 | 0.800 | +241.3 [+227.3, +256.0] | 24, 52, 264, 308, 715 |
+| Willi II, Mobility=false KingAttack=false (still with QSearchTT and the continuation history) | 16 MB | 2,726 | 0.780 | +220.1 [+206.7, +234.1] | 21, 65, 312, 295, 670 |
+| Willi II light, as in a 512 KB machine | 64 KB | 1,712 | 0.706 | +152.1 [+136.3, +168.5] | 40, 57, 242, 192, 325 |
+
+The light profile's match stopped at H1 after 1,712 games (its first block of games, cut at the
+time limit). It was played as the light profile runs in 512 KB: without QSearchTT and the
+continuation history and with a 64 KB table against Willi I's 16 MB, so its figure is a floor for
+machines with more memory. The single changes and their tests are in `CHANGELOG.md`.
+
+**Against Stockfish 11**, as a black box: the official Stockfish 11 source, compiled unchanged
+(`uci` "Stockfish 11 64 POPCNT", bench 5,156,767 nodes, as the release states), Threads 1,
+16 MB table, its defaults otherwise. Willi II at 100,000 nodes a move against Stockfish 11 at
+100,000/k, and both at equal nodes; 100 lines of 3,349 CC0 ECO openings, each played with both
+colours (200 games a point); the game rules of the Willi I measurement (no adjudication;
+repetition, the 50-move rule, bare kings or a lone minor piece and 300 plies end a game drawn).
+
+| k | Stockfish 11 nodes | Willi II's score | Elo [95 %] |
+|---|---|---|---|
+| 1 (Willi 10,000) | 10,000 | 0.117 | -350 [-442, -285] |
+| 1 | 100,000 | 0.013 | -759 [-1166, -573] (Clopper-Pearson) |
+| 2.83 | 35,355 | 0.107 | -368 [-455, -305] |
+| 4 | 25,000 | 0.182 | -261 [-317, -214] |
+| 5.66 | 17,678 | 0.265 | -177 [-225, -135] |
+| 8 | 12,500 | 0.375 | -89 [-136, -45] |
+| 11.3 | 8,839 | 0.480 | -14 [-56, +27] |
+| 16 | 6,250 | 0.593 | +65 [+21, +112] |
+| 22.6 | 4,419 | 0.745 | +186 [+140, +240] |
+| 32 | 3,125 | 0.902 | +387 [+320, +484] |
+
+Fitting Elo = a + b log2 k by maximum likelihood to the rungs with a score between 0.15 and 0.85
+(k = 4 to 22.6), with a pair bootstrap for the interval: Stockfish 11 scores 50 % at
+**k = 11.6 [10.7, 12.5]**, and a doubling of k is worth 173 Elo (all eight rungs: 11.1 [10.4,
+11.8], 192). Willi I, measured the same way with 2,000 games a point: k = 20.1 [19.6, 20.6], 197
+Elo a doubling; at equal nodes 0.042 at 10,000 (-542 [-579, -511]) and 0.007 at 100,000, on
+other lines than these 100 (on these 100 lines Willi I scored -486 at 10,000: like for like, the
+gain at equal nodes there is about +136, not +192). The
+equality point moved by 0.79 doublings, about +140 Elo against Stockfish 11, a little more than
+half of the self-play gain. At equal nodes Stockfish 11 is still the far stronger engine: at
+100,000 nodes the fit puts it about 600 Elo ahead. Each engine counts nodes its own way; k compares
+the counts, not the work.
+
+**The value of a doubling of nodes.** Willi I against itself with twice the nodes, a fixed
+sample registered beforehand: at 10,000 against 20,000 nodes a move, 2,000 games, +176.1 Elo
+[+161.3, +191.5]; at 50,000 against 100,000, 2,000 games, **+160.4 Elo [+147.2, +174.1]**. This is
+the rate at which a change of the time a node takes is turned into Elo at equal time below: a node
+x times as dear costs 160.4 x log2 x Elo at 50,000 nodes a move.
+
+**The price in time.** Clocks a node of the search on the processor models of `tools/m68k-run`,
+every assembly routine on (GCC 14.2): the 68000 and 68010 exact, in the DS90's configuration with
+a 1 MB table; the 68040 by its cost model (no caches). Bench positions to depths 4, 5, 6 and 7;
+the ratio to Willi I is the geometric mean over the four depths. The full profile on the 68000 is
+built without the continuation table (the 68000's builds leave it out), which changes its nodes
+slightly and its clocks a node by little.
+
+| Processor | Build | d4 | d5 | d6 | d7 | Against Willi I |
+|---|---|---|---|---|---|---|
+| 68000 | Willi I | 19,565 | 19,019 | 19,609 | 20,054 | 1 |
+| 68000 | Willi II light | 19,485 | 19,980 | 20,444 | 20,956 | 1.033 |
+| 68000 | Willi II full | 60,770 | 59,930 | 60,339 | 60,580 | 3.09 |
+| 68000, 512 KB machine (64 KB table) | Willi I | 19,602 | 19,192 | 20,118 | 20,862 | 1 |
+| 68000, 512 KB machine (64 KB table) | Willi II light | 19,507 | 20,043 | 20,651 | 21,495 | 1.024 |
+| 68040 | Willi I | 3,249 | 3,154 | 3,215 | 3,262 | 1 |
+| 68040 | Willi II light | 3,252 | 3,291 | 3,327 | 3,379 | 1.029 |
+| 68040 | Willi II full | 8,533 | 8,400 | 8,437 | 8,470 | 2.63 |
+
+The 68010 runs within 0.5 % of the 68000's clocks, the 68020 and 68030 (cost models with the
+instruction cache) between them and the 68040: at depth 4 Willi I 10,011 and 8,887, the full
+profile 23,718 and 21,474 (2.4 times). Built for a host (bench depth 9), Willi II light
+searches 0.99 times Willi I's nodes a second and the full profile 0.55 times.
+
+Mobility and the king attack are computed in C. With either on, the evaluation routine of each
+68k set hands the position to the C evaluation, and that, not the two terms' own work, is most of
+the factor: the C evaluation with its scan of every piece's moves against the routine. QSearchTT
+costs the 68000 about 9 % a node in the light profile (its probes and stores run in C, so the
+quiescence leaves its routine, and the table removes cheap nodes from the average); it is not in
+the light profile (below). What the light profile pays, about 3 %, is History2's updates, the
+end-game terms and the tests of late-move pruning.
+
+**At equal time.** Elo against Willi I at fixed nodes, less the price in time at 160.4 Elo a
+doubling (an estimate: it assumes that the bench positions' clocks a node hold in games, and that
+the rate measured for Willi I holds for Willi II):
+
+| Profile | Processor | Elo at fixed nodes | Time a node, against Willi I | Price at 160.4 a doubling | At equal time |
+|---|---|---|---|---|---|
+| full | 68000 | +241.3 [+227.3, +256.0] | 3.09 | 261 | **-20** [-56, +17] |
+| light | 68000 (DS90, 1 MB table) | +152.1 [+136.3, +168.5] (64 KB table) | 1.033 | 8 | **+145** [+128, +162] |
+| light | 68000, 512 KB machine | +152.1 [+136.3, +168.5] | 1.024 | 5 | **+147** [+130, +164] |
+| full | 68040 | +241.3 [+227.3, +256.0] | 2.63 | 224 | **+18** [-15, +51] |
+| light | 68040 | +152.1 [+136.3, +168.5] (64 KB table) | 1.029 | 7 | **+146** [+129, +163] |
+| full | host build | +241.3 [+227.3, +256.0] | 1.82 (nodes a second) | 138 | **+103** [+77, +129] |
+| light | host build | +152.1 [+136.3, +168.5] (64 KB table) | 1.005 (nodes a second) | 1 | **+151** [+135, +167] |
+
+The intervals combine the match's interval with the rate's. By these estimates the full profile
+gains nothing measurable over Willi I at equal time on the 68000 or the 68040: its mobility and
+king attack, worth about +20 Elo at fixed nodes (the first and third rows of the first table),
+cost a factor of 2.6 to 3.1 in clocks a node, more than the rest of Willi II gains. The light
+profile keeps nearly all of its fixed-node gain at equal time on every processor; its fixed-node
+figure was measured with the 512 KB machine's table, so with more memory it is at least that.
+Willi II's default for the 68020 and later is nonetheless the full profile, as decided for this
+release (a project decision); on these figures the light profile is the stronger choice there too until the mobility
+scan has an assembly form.
+
+**What the light profile keeps, at equal 68000 time.** Two changes that cost clocks on the 68000
+beyond mobility and the king attack were tested there, each against the light profile without it,
+each side given the nodes that the same 68000 time buys (from the clocks a node in a 512 KB
+machine), 10,000 nodes a move, a fixed sample of 6,817 pairs registered with its rule (kept if the
+estimate is above 0):
+
+| Change (A) against the light profile without it (B) | Clocks a node, A against B | B's nodes | Games | Elo [95 %] | Kept |
+|---|---|---|---|---|---|
+| QSearchTT (64 KB table) | 1.086 | 10,860 | 13,634 | -3.8 [-8.6, +0.9] | no |
+| History2 without its continuation table (QSearchTT off on both sides) | 1.0075 | 10,075 | 13,634 | +16.7 [+12.0, +21.4] | yes |
+
+QSearchTT had gained +35.5 at fixed nodes with the 16 MB table (`CHANGELOG.md`); with the 512 KB
+machine's 64 KB table the quiescence's entries crowd the table, and its probes, which run in C,
+cost more 68000 time than the smaller tree saves.
+
+**512 KB.** The light profile's 68000 build runs, node for node, on the 68000 model with 512 KB of
+RAM in all (`tests/m68k/run.py`): the program image 323,300 bytes (code and constant tables
+108,176, among them the KPK bitbase's 24,576; the board with its move history 63,116; the
+triangular PV 34,060; the pawn table 38,912; the history and countermove tables 16,384), the
+transposition table 65,536 (`-DWILLI_TT_KB=64`), and a stack that reached 64,068 bytes at bench
+depth 4 and 72,064 at depth 7. That leaves about 63,000 bytes of the 512 KB, which is what a port
+has for the system and the screen; the program as measured also carries the tree self-test and
+the tuning code, which a machine's program can leave out.
+
+What the 512 KB cost in play: light with the continuation history and a 16 MB table against light
+as it runs in 512 KB, 50,000 nodes a move, a fixed sample of 2,000 pairs registered beforehand.
+After its first 314 pairs (628 games): score 0.564, +44.5 Elo [+24.7, +64.6], pairs scoring 0, 1/2,
+1, 3/2, 2: 16, 48, 128, 84, 38. An interim figure: the sample continues.
+
 ## Identity
 
-Every figure above is for the same search. The checks behind that statement, for every build:
-the bench signatures of `tests/signatures.json` (sixteen bench lines over two table sizes and the
-options), the perft suite to depth 5 (30 positions, sum 7b4f5cdc), the tree self-test to depth 4
+Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
+the bench signatures of `tests/signatures.json` (for Willi II 24 bench lines over two table sizes
+and the options), the perft suite to depth 5 (30 positions, sum 7b4f5cdc), the tree self-test to depth 4
 on Kiwipete (4,085,603 leaves, every node checked) and the A/B test on fourteen positions (the
 main search with its selectivity off against plain alpha-beta). Each assembly routine was in addition run beside its C on every call (`-DASM68K_CHECK`)
 on the emulated 68040 and on the DS90, with no difference; CI does the same on every change, on

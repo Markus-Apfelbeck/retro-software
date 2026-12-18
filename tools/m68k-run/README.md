@@ -8,7 +8,7 @@ checks that Willi's assembly routines search the same tree as its C on every 68k
 
 ```
 cargo build --release --offline --manifest-path tools/m68k-run/Cargo.toml
-tools/m68k-run/target/release/m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB] [--limit N] [--stats]
+tools/m68k-run/target/release/m68k-run [--cpu 68000|68010|68020|68030|68040] [--ram MB|KBk] [--limit N] [--stats]
                                        [--profile FILE] [--icache on|off] [--wait N] [--burst] PROGRAM [ARG...]
 ```
 

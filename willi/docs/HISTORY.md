@@ -1,6 +1,7 @@
 # Willi: history
 
-How the engine came about, from the feasibility study of 13 December 2026 to Willi I on 17 December.
+How the engine came about, from the feasibility study of 13 December 2026 to Willi I on 17 December
+and Willi II on 18 December.
 The figures are measured ones; where a figure comes from an emulated machine, the text says so. The
 engine's development name was CHESS040.
 
@@ -136,3 +137,54 @@ from the 68000 line itself: the capture generator written for the 68000 was fast
 The second made the first routine set for one generation: the 68020-030 set, the same routines
 rewritten where the 68020 and 68030 pay for a form that costs the 68040 nothing (a long immediate
 operand above all), so that each processor runs the forms that suit it from one generator.
+
+## 9. Willi II (17 and 18 December)
+
+The first measurement of Willi I against Stockfish put a number on the distance: Stockfish 11
+scored 50 % against Willi I at 100,000 nodes a move when it searched 1/20 of those nodes, and at
+equal nodes Willi I lost by 540 to 870 Elo. The twenty lost games that were analysed lost about
+equally in the opening's first moves after the book, in single tactical moves and in the endgame.
+The work towards Willi II went along four lines at once, each change behind its own option and
+tested on its own in self-play before anything was combined:
+
+- **What the evaluation knows.** Willi I's evaluation had no mobility and no attack on the king,
+  the two terms that Slate and Atkin's CHESS 4.5 had already counted in 1977. Both were added from
+  one scan of each piece's attacked squares, together with the end-game terms that Willi I had
+  carried switched off since its first week.
+- **What the weights are.** The hand weights (Michniewski's tables, round numbers elsewhere) were
+  fitted to the results of 31,227 self-play games by Texel's method: a logistic link from the
+  evaluation to the game's result, minimised over the weights (Österlund 2014; the same idea as
+  Buro's statistical feature combination of 1995). The fit split every piece-square table into a
+  middle-game and an end-game table, which the hand tables could not express.
+- **Where the search looks.** Late-move pruning near the horizon, adaptive null-move reductions
+  (Heinz 1999), a stronger late-move-reduction table and reverse futility over six plies, each
+  bounded by the threat policy that Willi I had from LEO: a move that answers a threat is never
+  pruned.
+- **In which order.** A bounded history after Winands et al.'s relative history heuristic, a
+  continuation history keyed on the two moves before, and a quiescence search that uses the
+  transposition table.
+
+Combined, the changes were worth +241 Elo against Willi I in self-play at 50,000 nodes a move,
+about the sum of the single tests at 10,000 nodes. Against Stockfish 11 the equality point moved
+from 1/20 to 1/11.6 of Willi's nodes: about +140 Elo against an engine that Willi had never been
+tested against during the work, a little more than half the self-play gain. Stockfish 11 is still
+several hundred Elo stronger at equal nodes, by the ladder's fit about 600 at 100,000.
+
+The 68000 does not get the same engine for free, and neither, it turned out, does the 68040.
+Mobility is a scan over every piece's moves at every evaluation, written in C; with it on, the
+evaluation leaves its assembly routine altogether. A node then costs three times Willi I's clocks on
+the 68000 and 2.6 times on the 68040, and at equal time that price eats what the two terms bring.
+The rule that LEO and Willi I were built by, that a change is a gain only if it wins back the time
+it costs, decided the form of the release: two profiles of one tree. The light profile, for the
+68000 and 68010, leaves out mobility, the king attack, the table in the quiescence and the
+continuation history, and is built for a machine of 512 KB in all, the floor of an Amiga 500; the
+full profile has everything.
+Measured at fixed nodes, the full profile is +241 Elo against Willi I and the light one, as it runs
+in 512 KB, +152; converted to equal time with the measured value of a doubling of nodes, the full
+profile comes to about -20 on the 68000 and +18 on the 68040, the light one to about +146 on both.
+Two of the light profile's members were tested on the 68000 itself at equal time: the bounded
+history stayed (+17), the table in the quiescence went (its probes cost more clocks than its smaller
+tree saves with a 64 KB table).
+An assembly form of the mobility scan, or a mobility updated with each move, would change that
+balance; until one exists, by these estimates, the light profile is the stronger engine wherever
+time is counted.

@@ -1,6 +1,6 @@
 | 68000 form for D-NIX as (m68k/gen/to68000.py from the 68020-040 routine); do not edit.
-| evaluate_68k(b): eval.c evaluate_c() for the common case (no term under test on, pawns
-| on both sides); every other position goes to the C. Written for the 68000 by
+| evaluate_68k(b): eval.c evaluate_c() for the common case (pawns on both sides, PawnEndings
+| not at phase 0, no C-only Willi II term on); every other position goes to the C. Written for the 68000 by
 | m68k/gen/gen_asm68k.py; do not edit.
 | Register entry _evaluate_68k_r (docs/ABI.md): a4 the board, the score back in d0; it
 | changes only d0-d3 and a0-a2. d2 mg, d3 eg (White minus Black), a2 the pawn entry;
@@ -18,18 +18,23 @@ _evaluate_68k:
 	.globl _evaluate_68k_r
 | the register entry
 _evaluate_68k_r:
-	tstl _eval_kpk
-	jne Lev_c
-	tstl _eval_passer_kings
-	jne Lev_c
 	tstl _eval_pawn_endings
+	jeq Lev_pe
+	tstl 1588(a4)
+	jeq Lev_c
+Lev_pe:
+	tstl _eval_mobility
+	jne Lev_c
+	tstl _eval_king_attack
+	jne Lev_c
+	tstl _eval_piece_terms
 	jne Lev_c
 	tstb 1615(a4)
 	jeq Lev_c
 	tstb 1647(a4)
 	jeq Lev_c
 	movw 1594(a4),d0
-	andw #16383,d0
+	andw _pawn_mask,d0
 	mulu #38,d0
 	lea _pawn_table,a2
 	addl d0,a2
@@ -217,6 +222,9 @@ Lev1_f2_n:
 	addl _W+136,d2
 Lev1_f2:
 Lev1_end:
+	tstl _eval_passer_kings
+	jne Lev_pk
+Lev_pkr:
 	movw d2,d0
 	extl d0
 	cmpl d2,d0
@@ -288,6 +296,69 @@ Lev1_ol:
 	dbra d0,Lev1_ol
 	movl (a7)+,d1
 	jra Lev1_half
+Lev_pk:
+	moveml #<d4,d5,d6>,-(a7)
+	lea _king_dist,a1
+	moveq #0,d4
+	movb 19(a2),d4
+	jeq Lev_pk0_end
+	lea 21(a2),a0
+	subql #1,d4
+Lev_pk0_loop:
+	moveq #0,d0
+	movb (a0)+,d0
+	addl #16,d0
+	movl d0,d1
+	lsrw #4,d1
+	subqw #3,d1
+	jle Lev_pk0_next
+	movl 908(a4),d5
+	subl d0,d5
+	moveq #0,d6
+	movb 119(a1,d5),d6
+	addl d6,d6
+	movl 904(a4),d5
+	subl d0,d5
+	moveq #0,d0
+	movb 119(a1,d5),d0
+	subl d0,d6
+	asll d1,d6
+	addl d6,d3
+Lev_pk0_next:
+	dbra d4,Lev_pk0_loop
+Lev_pk0_end:
+	moveq #0,d4
+	movb 20(a2),d4
+	jeq Lev_pk1_end
+	lea 29(a2),a0
+	subql #1,d4
+Lev_pk1_loop:
+	moveq #0,d0
+	movb (a0)+,d0
+	addl #-16,d0
+	movl d0,d1
+	lsrw #4,d1
+	negw d1
+	addqw #7,d1
+	subqw #3,d1
+	jle Lev_pk1_next
+	movl 904(a4),d5
+	subl d0,d5
+	moveq #0,d6
+	movb 119(a1,d5),d6
+	addl d6,d6
+	movl 908(a4),d5
+	subl d0,d5
+	moveq #0,d0
+	movb 119(a1,d5),d0
+	subl d0,d6
+	asll d1,d6
+	subl d6,d3
+Lev_pk1_next:
+	dbra d4,Lev_pk1_loop
+Lev_pk1_end:
+	moveml (a7)+,#<d4,d5,d6>
+	jra Lev_pkr
 Lev_c:
 	movl a4,-(a7)
 	jbsr _evaluate_c

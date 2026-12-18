@@ -4,13 +4,16 @@
 #   - the generated files are the generators' output, byte for byte: the three 68k routine sets and
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
-#   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX);
-#   - each build against tests/signatures.json: bench positions to fixed depths, the perft suite,
-#     the tree self-test and the search's A/B test, node for node;
+#   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
+#     each profile (c/config.h: Willi II full, Willi II light, Willi I);
+#   - each build against its version in tests/signatures.json: bench positions to fixed depths,
+#     the perft suite, the tree self-test and the search's A/B test, node for node;
 #   - if GNU as for m68k is installed (binutils-m68k-linux-gnu), the routine sets assemble;
 #   - if the m68k cross compiler (gcc-m68k-linux-gnu) and cargo are installed, the engine runs on
 #     the 68000, 68010, 68020, 68030 and 68040 models of tools/m68k-run, in C, with each routine beside its
-#     C on every call, and with the routines alone, node for node the host's (tests/m68k/run.py).
+#     C on every call, and with the routines alone, node for node the host's (tests/m68k/run.py): the
+#     light profile on the 68000 and 68010 (also in a 512 KB machine), the full one on the 68020 to
+#     68040, and Willi I with every routine beside its C on the 68000, 68030 and 68040.
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
 #   sh willi/build.sh            (from anywhere)
@@ -37,12 +40,20 @@ python3 -I -B tools/kpkgen.py "$G/kpk" > /dev/null && python3 -I -B tools/kpk_c.
 cmp c/kpk_data.c "$G/kpk_data.c"
 
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror"
-make -s CC="$CC" B=build CFLAGS="$STRICT -Wno-long-long"
-make -s CC="$CC" B=build-dnix CFLAGS="$STRICT -DDNIX"
-python3 -I -B tests/check.py build/willi default > build/check-default.txt || { cat build/check-default.txt; exit 1; }
-python3 -I -B tests/check.py build-dnix/willi dnix > build-dnix/check-dnix.txt || { cat build-dnix/check-dnix.txt; exit 1; }
-tail -1 build/check-default.txt
-tail -1 build-dnix/check-dnix.txt
+# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi II,
+# the full profile), the light profile on the host, the DS90's configuration (the light profile and
+# its smaller tables), and Willi I from the same tree in both configurations (WILLI_PROFILE=0).
+check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
+  b=$1; cfg=$2; ver=$3; shift 3
+  make -s CC="$CC" B="$b" CFLAGS="$*"
+  python3 -I -B tests/check.py "$b/willi" "$cfg" "$ver" > "$b/check-$cfg.txt" || { cat "$b/check-$cfg.txt"; exit 1; }
+  tail -1 "$b/check-$cfg.txt"
+}
+check build default "Willi II" $STRICT -Wno-long-long
+check build-light default "Willi II light" $STRICT -Wno-long-long -DWILLI_PROFILE=1
+check build-dnix dnix "Willi II light" $STRICT -DDNIX
+check build-willi1 default "Willi I" $STRICT -Wno-long-long -DWILLI_PROFILE=0
+check build-willi1-dnix dnix "Willi I" $STRICT -DDNIX -DWILLI_PROFILE=0
 
 if command -v m68k-linux-gnu-as > /dev/null 2>&1; then
   mkdir -p build/gas
@@ -65,11 +76,11 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   cargo build --release --offline --quiet --manifest-path ../tools/m68k-run/Cargo.toml
   python3 -I -B tests/m68k/run.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run \
     --host build/willi > build/m68k.txt || { cat build/m68k.txt; exit 1; }
-  tail -6 build/m68k.txt   # the five models and the verdict
+  tail -9 build/m68k.txt   # the clocks of the five models, the memory of the 512 KB run, the verdict
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
   exit 1
 else
   echo "willi: no m68k cross compiler or no cargo; the 68k identity runs were skipped"
 fi
-echo "Willi: the generated files are current, and both configurations reproduce their signatures"
+echo "Willi: the generated files are current, and every configuration and profile reproduces its signatures"

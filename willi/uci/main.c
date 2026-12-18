@@ -250,23 +250,29 @@ static int cmd_evaldump(void)
 }
 
 /*
- * Self-play games for the Texel data (15 Dec 2026): "texelgames N NODES SEED OPENINGS".
- * Game g starts from opening line (SEED + g * 7919) mod n of OPENINGS (tools/openings.txt,
- * the CC0 ECO lines of the SPRT harness) and is played by this engine against itself at a
- * fixed node budget a move, tables cleared at the start of each game. It ends by mate,
- * stalemate, the fifty-move rule, a repetition (the first, as the search scores it), dead
- * material, or at 300 plies (a draw). Every position after the opening is written as
- * "FEN|R", R the result for White (1, 0.5, 0); texeldump picks the quiet ones. Only our own
- * engine plays; nothing foreign enters the set.
+ * Self-play games for the Texel data (15 Dec 2026): "texelgames N NODES FIRST OPENINGS".
+ * Game g starts from line (FIRST + g) mod n of the n lines of OPENINGS ("uci moves", optionally
+ * followed by a tab and a comment; '#' lines are skipped) and is played by this engine against
+ * itself at a fixed node budget a move, tables cleared at the start of each game. It ends by
+ * mate, stalemate, the fifty-move rule, a repetition (the first, as the search scores it), dead
+ * material, or at 300 plies (a draw). Every position after the opening is written as "FEN|R",
+ * R the result for White (1, 0.5, 0); texeldump picks the quiet ones. Only our own engine
+ * plays; nothing foreign enters the set.
+ *
+ * 17 Dec 2026: the lines are read without a cap (until then the first 4,096), and game g takes
+ * line FIRST + g instead of SEED + 7919 g, so that jobs given disjoint ranges of FIRST play
+ * disjoint openings; each game's positions are flushed when it ends, so that a job stopped at
+ * a deadline loses at most the game in progress. The tuning openings must not be those of the
+ * strength tests: a fit to the test openings would measure the fit, not the evaluation.
  */
-static int cmd_texelgames(int games, long nodes, unsigned seed, const char *path)
+static int cmd_texelgames(int games, long nodes, unsigned first, const char *path)
 {
     static Board b;
-    static char lines[4096][160];
     static char fens[400][100];
+    char (*lines)[160] = 0;
     FILE *f = fopen(path, "r");
     char line[512];
-    int nlines = 0, g;
+    int nlines = 0, cap = 0, g;
     SearchLimits lim;
     SearchResult res;
 
@@ -274,15 +280,26 @@ static int cmd_texelgames(int games, long nodes, unsigned seed, const char *path
         fprintf(stderr, "texelgames: cannot read %s\n", path);
         return 2;
     }
-    while (nlines < 4096 && fgets(line, sizeof line, f)) {
-        char *tab = strchr(line, '\t');
-        if (line[0] == '#' || !tab)
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\t\r\n")] = 0;
+        if (line[0] == '#' || !line[0])
             continue;
-        *tab = 0;
+        if (nlines == cap) {
+            cap = cap ? 2 * cap : 4096;
+            lines = (char (*)[160])realloc(lines, (size_t)cap * sizeof *lines);
+            if (!lines) {
+                fprintf(stderr, "texelgames: out of memory\n");
+                return 2;
+            }
+        }
         sprintf(lines[nlines], "%.159s", line);
         nlines++;
     }
     fclose(f);
+    if (!nlines) {
+        fprintf(stderr, "texelgames: no lines in %s\n", path);
+        return 2;
+    }
     memset(&lim, 0, sizeof lim);
     lim.max_nodes = (u64)nodes;
     lim.quiet = 1;
@@ -292,7 +309,7 @@ static int cmd_texelgames(int games, long nodes, unsigned seed, const char *path
         int nf = 0, ply, i;
         const char *result = "1/2";
         set_fen(&b, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-        strcpy(buf, lines[(seed + (unsigned)g * 7919u) % (unsigned)nlines]);
+        strcpy(buf, lines[(first + (unsigned)g) % (unsigned)nlines]);
         for (tok = strtok(buf, " "); tok; tok = strtok(0, " ")) {
             u32 m = parse_uci_move(&b, tok);
             if (!m)
@@ -318,7 +335,9 @@ static int cmd_texelgames(int games, long nodes, unsigned seed, const char *path
             result = "0.5";
         for (i = 0; i < nf; i++)
             printf("%s|%s\n", fens[i], result);
+        fflush(stdout);
     }
+    free(lines);
     return 0;
 }
 
@@ -330,20 +349,31 @@ static int cmd_texelgames(int games, long nodes, unsigned seed, const char *path
  * to move in check, or with a capture that wins material by SEE. Each written position's
  * counts are multiplied out against the weights in use and compared with eval_sums(); a
  * difference aborts the dump (the linear form and the evaluation have drifted apart).
- * "texeldump weights" writes the weights instead: "i name value".
+ * "texeldump weights" writes the weights instead: "i name value", and last the tempo bonus as
+ * "n tempo value" (n = eval_nparams(); the tempo is not part of the linear form, the tuner fits
+ * it from the T column).
  */
 static int cmd_texeldump(const char *what)
 {
     static Board b;
-    static int fmg[1024], feg[1024], w[1024];
+    static int fmg[2048], feg[2048], w[2048];
     char line[256], name[64];
     int n = eval_nparams(), i, kept = 0, skipped = 0;
 
+    /* main() leaves stdout unbuffered (for the UCI dialogue); a dump of millions of lines
+     * would make a system call per count. */
+    static char obuf[1 << 16];
+    setvbuf(stdout, obuf, _IOFBF, sizeof obuf);  /* a buffer of its own: glibc keeps a 1-byte one */
+    if (n > 2048) {
+        fprintf(stderr, "texeldump: %d weights, room for 2048\n", n);
+        return 2;
+    }
     for (i = 0; i < n; i++)
         w[i] = eval_param(i, name);
     if (strcmp(what, "weights") == 0) {
         for (i = 0; i < n; i++)
             printf("%d %s %d\n", i, (eval_param(i, name), name), w[i]);
+        printf("%d tempo %d\n", n, W.tempo);        /* outside the blend: the dump's T column */
         return 0;
     }
     while (fgets(line, sizeof line, stdin)) {
@@ -507,6 +537,28 @@ static int cmd_flagdump(int games, unsigned seed)
     return 0;
 }
 
+/* argv[from..]: NAME=VALUE with the UCI option names; 0 when all are known. */
+static int set_options(int argc, char **argv, int from)
+{
+    int i;
+    for (i = from; i < argc; i++) {
+        char name[64];
+        const char *eq = strchr(argv[i], '=');
+        size_t len = eq ? (size_t)(eq - argv[i]) : 0;
+        if (!eq || len >= sizeof name) {
+            fprintf(stderr, "%s: not NAME=VALUE: %s\n", argv[1], argv[i]);
+            return 2;
+        }
+        memcpy(name, argv[i], len);
+        name[len] = 0;
+        if (uci_set_option(name, eq + 1) != 0) {
+            fprintf(stderr, "%s: unknown option %s\n", argv[1], name);
+            return 2;
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static Board b;
@@ -526,10 +578,15 @@ int main(int argc, char **argv)
         return uci_loop();
     if (strcmp(argv[1], "evaldump") == 0)
         return cmd_evaldump();
+    /* The Texel commands take options too (17 Dec 2026), after their arguments: the games of an
+     * evaluation under test, the weights and the linear form of the tuned set. */
     if (strcmp(argv[1], "texelgames") == 0 && argc > 5)
-        return cmd_texelgames(atoi(argv[2]), atol(argv[3]), (unsigned)atol(argv[4]), argv[5]);
-    if (strcmp(argv[1], "texeldump") == 0)
-        return cmd_texeldump(argc > 2 ? argv[2] : "positions");
+        return set_options(argc, argv, 6) ? 2
+             : cmd_texelgames(atoi(argv[2]), atol(argv[3]), (unsigned)atol(argv[4]), argv[5]);
+    if (strcmp(argv[1], "texeldump") == 0) {
+        int opt = argc > 2 && !strchr(argv[2], '=') ? 3 : 2;
+        return set_options(argc, argv, opt) ? 2 : cmd_texeldump(opt == 3 ? argv[2] : "positions");
+    }
     if (argc < 3) {
         fprintf(stderr, "usage: %s perft|divide|verify D [FEN] | suite FILE [MAXD [MAXN]]\n",
                 argv[0]);
@@ -545,22 +602,8 @@ int main(int argc, char **argv)
         return cmd_flagdump(atoi(argv[2]), argc > 3 ? (unsigned)atol(argv[3]) : 1215u);
     if (strcmp(argv[1], "bench") == 0) {
         /* Options after the depth, NAME=VALUE with the UCI names: the bench of a flag under test. */
-        int i;
-        for (i = 3; i < argc; i++) {
-            char name[64];
-            const char *eq = strchr(argv[i], '=');
-            size_t len = eq ? (size_t)(eq - argv[i]) : 0;
-            if (!eq || len >= sizeof name) {
-                fprintf(stderr, "bench: not NAME=VALUE: %s\n", argv[i]);
-                return 2;
-            }
-            memcpy(name, argv[i], len);
-            name[len] = 0;
-            if (uci_set_option(name, eq + 1) != 0) {
-                fprintf(stderr, "bench: unknown option %s\n", name);
-                return 2;
-            }
-        }
+        if (set_options(argc, argv, 3) != 0)
+            return 2;
         return cmd_bench(atoi(argv[2]));
     }
     if (strcmp(argv[1], "abtest") == 0 && argc > 3)

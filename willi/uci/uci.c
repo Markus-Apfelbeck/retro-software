@@ -7,7 +7,9 @@
  * sends SIGUSR1 instead, which the search notices at its next poll.
  *
  * Every selective technique is a UCI check option (SearchOptions), so that a game or a
- * position can be replayed with one of them off.
+ * position can be replayed with one of them off. "Profile" (full, light, willi-I) sets all of
+ * Willi II's options at once, as c/config.h's profiles do at build time; "HashKB" sizes the
+ * table in kilobytes, for a machine with less than a megabyte to give it.
  *
  * Our own code, MIT licence.
  */
@@ -41,10 +43,21 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "IID", &search_options.iid },
     { "ThreatMoves", &search_options.threat_moves },
     { "SafeChecks", &search_options.safe_checks },
+    { "LateMovePruning", &search_options.lmp },
+    { "History2", &search_options.history2 },
+    { "QSearchTT", &search_options.qs_tt },
+    { "TTEval", &search_options.tt_eval },
+    { "ContHistory", &search_options.cont_hist },
+    { "StrongerReductions", &search_options.stronger_reductions },
+    { "DeepRFP", &search_options.deep_rfp },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
     { "PasserKings", &eval_passer_kings },
+    { "Mobility", &eval_mobility },
+    { "KingAttack", &eval_king_attack },
+    { "PawnStructure", &eval_pawn_structure },
+    { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
     { 0, 0 }
 };
@@ -57,11 +70,26 @@ int uci_set_option(const char *name, const char *value)
         tt_init(atoi(value) > 0 ? atoi(value) : 1);
         return 0;
     }
+    if (strcmp(name, "HashKB") == 0) {         /* the table in kilobytes: a machine below 1 MB */
+        tt_init_kb(atol(value) >= 32 ? atol(value) : 32);
+        return 0;
+    }
+    if (strcmp(name, "Profile") == 0) {        /* every option of a profile at once (config.h) */
+        int p = profile_by_name(value);
+        if (p < 0)
+            return -1;
+        search_set_profile(p);
+        return 0;
+    }
     for (i = 0; option_table[i].name; i++)
         if (strcmp(name, option_table[i].name) == 0) {
             *option_table[i].flag = strcmp(value, "true") == 0;
             if (option_table[i].flag == &eval_tuned)
                 eval_use_tuned(eval_tuned);     /* weights, tables and pawn table at once */
+            if (option_table[i].flag == &eval_pawn_structure)
+                eval_clear_pawn_table();        /* its entries hold the pawn terms summed without it */
+            if (option_table[i].flag == &search_options.cont_hist && !WILLI_CONTHIST)
+                search_options.cont_hist = 0;   /* no table in this build (config.h) */
             return 0;
         }
     return -1;
@@ -227,8 +255,17 @@ int uci_loop(void)
         if (nl)
             *nl = 0;
         if (strcmp(line, "uci") == 0) {
-            printf("id name Willi I\nid author the CalcSim project\n");
+            printf("id name %s\nid author the CalcSim project\n", search_profile == WILLI_PROFILE_FULL
+                   ? "Willi II" : search_profile == WILLI_PROFILE_LIGHT ? "Willi II light" : "Willi I");
             printf("option name Hash type spin default %d min 1 max 256\n", WILLI_TT_MB);
+#ifdef WILLI_TT_KB
+            printf("option name HashKB type spin default %d min 32 max 262144\n", WILLI_TT_KB);
+#else
+            printf("option name HashKB type spin default %d min 32 max 262144\n", WILLI_TT_MB * 1024);
+#endif
+            printf("option name Profile type combo default %s var full var light var willi-I\n",
+                   search_profile == WILLI_PROFILE_FULL ? "full" : search_profile == WILLI_PROFILE_LIGHT
+                   ? "light" : "willi-I");
             for (i = 0; option_table[i].name; i++)
                 printf("option name %s type check default %s\n", option_table[i].name,
                        *option_table[i].flag ? "true" : "false");

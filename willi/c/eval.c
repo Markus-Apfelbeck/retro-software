@@ -14,7 +14,11 @@
  *   - mop-up for a pawnless side far behind: drive its king to the edge and bring the other
  *     king near (as in LEO, after the mop-up idea of the chess programming
  *     literature);
- *   - a small bonus for the side to move (tempo).
+ *   - a small bonus for the side to move (tempo);
+ *   - Willi II (17 Dec 2026), each behind its check option while it is measured: mobility and
+ *     the attack on the king (mobility_scan() below); connected and backward pawns
+ *     (pawn_structure_counts()); rooks on the 7th, outposts and pawn threats
+ *     (piece_term_counts()).
  * Every weight is in the table W below, so that a Texel tuning run can rewrite it in
  * one place.[^texel] Integer arithmetic only: the result is bit-identical on the host and on
  * the 68040, which the search identity gate relies on.
@@ -26,6 +30,7 @@
  * Our own code, MIT licence.
  */
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 #include "eval.h"
 
@@ -99,8 +104,17 @@ static const short hand_king_eg[64] = {
  * The tables in use: the hand tables above, or the Texel-tuned ones of eval_tuned.c when the
  * TunedEval option is on (eval_use_tuned()). Only eval_init() and the Texel code read them;
  * the evaluation itself reads piece_sq[], which eval_init() builds from them.
+ *
+ * Every piece has a middle-game and an end-game table (17 Dec 2026). Michniewski gives one
+ * table per piece for both phases (the king excepted), and so the hand evaluation points both
+ * pointers of a piece at the same table. The board already kept separate mg and eg sums
+ * (piece_sq[].mg, .eg), so the split costs nothing at search time, on any processor; it
+ * doubles the parameters a fit may move, and a fitted end game can value, say, a centralised
+ * knight or an advanced pawn differently from the middle game, as the hand tables cannot.
  */
-static const short *pst[7] = {
+static const short *pst_mg[7] = {
+    0, hand_pawn, hand_knight, hand_bishop, hand_rook, hand_queen, 0 };
+static const short *pst_eg[7] = {
     0, hand_pawn, hand_knight, hand_bishop, hand_rook, hand_queen, 0 };
 static const short *pst_king_mg = hand_king_mg, *pst_king_eg = hand_king_eg;
 
@@ -115,14 +129,33 @@ EvalWeights W = {
     10, 5,                                           /* rook on half-open file mg, eg */
     10, 20,                                          /* king shield: pawn two ahead, none */
     10, 4,                                           /* mop-up: centre distance, king distance */
-    10                                               /* tempo */
+    10,                                              /* tempo */
+    /* Willi II (17 Dec 2026), each term behind its check option: */
+    { 4, 5, 2, 1 }, { 4, 5, 4, 2 },                  /* mobility mg, eg: knight .. queen */
+    { 4, 6, 7, 13 },                                 /* mobility base squares */
+    { 2, 2, 3, 5 },                                  /* king attack units per zone square */
+    16, 500,                                         /* king attack scale, cap */
+    { 0, 4, 6, 8, 14, 24, 40, 0 },                   /* connected pawn mg by relative rank */
+    { 0, 2, 4, 6, 12, 20, 32, 0 },                   /* connected pawn eg */
+    8, 10,                                           /* backward pawn mg, eg */
+    6,                                               /* backward pawn on a half-open file, mg */
+    20, 30, 10, 15,                                  /* rook on the 7th mg, eg; queen mg, eg */
+    { 15, 8 }, { 10, 4 },                            /* outpost mg, eg: knight, bishop */
+    30, 20                                           /* a piece attacked by an enemy pawn */
 };
 
-int eval_tuned = 0;
+/* Willi II (18 Dec 2026): the Texel fit and the end-game terms are on in both Willi II
+ * profiles, mobility and the king attack in the full one (config.h); each was accepted in
+ * self-play (CHANGELOG.md). Willi I had all of them off. */
+int eval_tuned = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_bishop_pair = 1;
-int eval_passer_kings = 0;
-int eval_pawn_endings = 0;
-int eval_kpk = 0;
+int eval_passer_kings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
+int eval_pawn_endings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
+int eval_kpk = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
+int eval_mobility = WILLI_PROFILE == WILLI_PROFILE_FULL;
+int eval_king_attack = WILLI_PROFILE == WILLI_PROFILE_FULL;
+int eval_pawn_structure = 0;
+int eval_piece_terms = 0;
 
 extern const unsigned char kpk_attacker_to_move[12288], kpk_defender_to_move[12288];
 
@@ -188,9 +221,28 @@ static WILLI_INLINE int nibble_sum(u32 x)
     return (int)(x & 15);
 }
 
+/* king_dist[x - y + 119]: the king's distance (max of file and rank distance) between 0x88
+ * squares x and y; for m68k/evaluate.s's kings-and-passers term (filled by eval_init). */
+unsigned char king_dist[239];
+
 void eval_init(void)
 {
-    int c, k, s;
+    static int first = 1;
+    int c, k, s, df, dr;
+    if (first) {
+        /* Willi II (18 Dec 2026): TunedEval is on by default. The first call takes the fitted
+         * tables through eval_use_tuned(), which keeps the hand set for the option's off state
+         * and calls back here to build piece_sq[] from the fitted set. */
+        first = 0;
+        if (eval_tuned) {
+            eval_use_tuned(1);
+            return;
+        }
+    }
+    for (df = -7; df <= 7; df++)
+        for (dr = -7; dr <= 7; dr++)
+            king_dist[dr * 16 + df + 119] = (unsigned char)((df < 0 ? -df : df) > (dr < 0 ? -dr : dr)
+                                                            ? (df < 0 ? -df : df) : (dr < 0 ? -dr : dr));
     for (s = 0; s < 256; s++)
         for (k = 0, file_nibbles[s] = 0; k < 8; k++)
             if (s & (1 << k))
@@ -209,8 +261,8 @@ void eval_init(void)
                     piece_sq[p][s].mg = sign * pst_king_mg[idx];
                     piece_sq[p][s].eg = sign * pst_king_eg[idx];
                 } else {
-                    piece_sq[p][s].mg = sign * (W.material[k] + pst[k][idx]);
-                    piece_sq[p][s].eg = sign * (W.material[k] + pst[k][idx]);
+                    piece_sq[p][s].mg = sign * (W.material[k] + pst_mg[k][idx]);
+                    piece_sq[p][s].eg = sign * (W.material[k] + pst_eg[k][idx]);
                 }
             }
         }
@@ -220,7 +272,10 @@ void eval_init(void)
  * The pawn table. Doubled, isolated and passed pawns depend on the pawns alone, which change
  * on few moves, so their sum is kept per pawn structure (the board's pawn key) together with
  * the files each side has pawns on, which the rook terms ask. A table of 16,384 entries hits in
- * about every probe of a search; a miss costs one walk over the pawns.
+ * about every probe of a search; a miss costs one walk over the pawns. Its size is the build's
+ * (config.h, WILLI_PAWN_ENTRIES: 1,024 entries on the 68000 and 68010, 38,912 bytes instead
+ * of 622,592); an entry holds what the pawns alone give, under all 64 bits of their key, so a
+ * smaller table changes the time and never a value.
  */
 typedef struct {
     u32 lo, hi;                 /* pawn key; valid only if 'used' */
@@ -232,8 +287,9 @@ typedef struct {
                                  * pawn key cannot cover: they depend on the kings) */
 } PawnEntry;
 
-#define PAWN_TABLE 16384
+#define PAWN_TABLE WILLI_PAWN_ENTRIES
 PawnEntry pawn_table[PAWN_TABLE];  /* not static: m68k/evaluate.s reads it */
+unsigned short pawn_mask = PAWN_TABLE - 1;    /* and the index mask */
 
 /* Fill pawn-table entry e for the board's pawns (a miss of pawn_entry()). */
 static void pawn_fill_c(const Board *b, PawnEntry *e)
@@ -345,10 +401,103 @@ static void pawn_fill(const Board *b, PawnEntry *e)
 #define pawn_fill pawn_fill_c
 #endif
 
+/*
+ * ---- Willi II: connected and backward pawns (17 Dec 2026) ----
+ *
+ * Two classical judgements of the pawn structure that Willi I lacked:[^pawns]
+ *   - a connected pawn: one with an own pawn beside it on its rank (a phalanx) or defending
+ *     it from a square diagonally behind. Such pawns guard each other's advance and are hard
+ *     to attack; their worth grows as they advance (a bonus by relative rank, counted once a
+ *     pawn whichever of the two holds);
+ *   - a backward pawn: one that has own pawns on a neighbouring file, but none beside or
+ *     behind it there that could come up to defend it, and whose stop square an enemy pawn
+ *     guards, so that it cannot advance without loss. Its stop square is a hole for the
+ *     enemy; on a file without enemy pawns it is also open to the enemy's rooks (a further
+ *     middle-game penalty). Isolated pawns are left to the isolated term.
+ * Both depend on the pawns alone and are added to the pawn table's entry when it is filled
+ * (pawn_structure_counts() below, after pawn_fill() of the C or of the 68000), so that a probe
+ * that hits costs nothing more; the 68k pawn_fill stays the C's twin.
+ *
+ * [^pawns]: A. Nimzowitsch, My System (1925; English edition London, 1929), on the
+ *   phalanx and on the backward pawn and its hole; L. Pachman, Modern Chess Strategy
+ *   (London, 1963), chapters on pawn structure.
+ */
+static void pawn_structure_counts(const Board *b, int conn[2][8], int back[2], int back_open[2])
+{
+    const int *sq = SQUARES(b);
+    int rearmost[2][10], has[2][10];
+    int c, i, f, s, rel;
+    for (c = 0; c < 2; c++) {
+        for (f = 0; f < 10; f++) {
+            rearmost[c][f] = 8;
+            has[c][f] = 0;
+        }
+        for (i = 0; i < 8; i++)
+            conn[c][i] = 0;
+        back[c] = back_open[c] = 0;
+    }
+    for (c = 0; c < 2; c++)
+        for (i = 0; i < b->pcount[c]; i++) {
+            s = b->plist[c][i];
+            if (KIND(sq[s]) != PAWN)
+                continue;
+            f = FILE_OF(s) + 1;
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            has[c][f] = 1;
+            if (rel < rearmost[c][f])
+                rearmost[c][f] = rel;
+        }
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, own = MAKE_PIECE(c, PAWN), their = MAKE_PIECE(o, PAWN);
+        int fwd = c == WHITE ? 16 : -16;
+        for (i = 0; i < b->pcount[c]; i++) {
+            s = b->plist[c][i];
+            if (sq[s] != own)
+                continue;
+            f = FILE_OF(s) + 1;
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            if (sq[s - 1] == own || sq[s + 1] == own || sq[s - fwd - 1] == own || sq[s - fwd + 1] == own) {
+                conn[c][rel]++;
+                continue;
+            }
+            if (!(has[c][f - 1] || has[c][f + 1]))
+                continue;                   /* isolated: its own term */
+            if (rearmost[c][f - 1] <= rel || rearmost[c][f + 1] <= rel)
+                continue;                   /* a neighbour can still come up beside it */
+            if (sq[s + 2 * fwd - 1] == their || sq[s + 2 * fwd + 1] == their) {
+                back[c]++;
+                if (!has[o][f])
+                    back_open[c]++;
+            }
+        }
+    }
+}
+
+/* The pawn table's fill: pawn_fill() (C or 68k), then the Willi II pawn terms when they are on. */
+static void pawn_fill_all(const Board *b, PawnEntry *e)
+{
+    pawn_fill(b, e);
+    if (eval_pawn_structure) {
+        int conn[2][8], back[2], back_open[2], r;
+        pawn_structure_counts(b, conn, back, back_open);
+        for (r = 1; r < 7; r++) {
+            e->mg += W.connected_mg[r] * (conn[WHITE][r] - conn[BLACK][r]);
+            e->eg += W.connected_eg[r] * (conn[WHITE][r] - conn[BLACK][r]);
+        }
+        e->mg -= W.backward_mg * (back[WHITE] - back[BLACK]) + W.backward_open_mg * (back_open[WHITE] - back_open[BLACK]);
+        e->eg -= W.backward_eg * (back[WHITE] - back[BLACK]);
+    }
+}
+
+void eval_clear_pawn_table(void)
+{
+    memset(pawn_table, 0, sizeof pawn_table);
+}
+
 /* pawn_fill() for the 68040 evaluate (m68k/evaluate.s), which does the hit test itself. */
 void eval_pawn_fill(const Board *b, PawnEntry *e)
 {
-    pawn_fill(b, e);
+    pawn_fill_all(b, e);
 }
 
 /* The layout m68k/evaluate.s and pawnfill.s assume (m68k/layout.h): checked at start-up. */
@@ -365,7 +514,7 @@ int eval_asm_layout_ok(void)
         && offsetof(EvalWeights, rook_half_mg) == ASM_W_ROOK_HALF_MG
         && offsetof(EvalWeights, shield_two) == ASM_W_SHIELD_TWO
         && offsetof(EvalWeights, shield_none) == ASM_W_SHIELD_NONE
-        && offsetof(EvalWeights, tempo) == ASM_W_TEMPO && PAWN_TABLE == 16384
+        && offsetof(EvalWeights, tempo) == ASM_W_TEMPO && PAWN_TABLE <= 65536 && pawn_mask == PAWN_TABLE - 1
         && offsetof(PawnEntry, npass) == ASM_PE_NPASS && offsetof(PawnEntry, passer) == ASM_PE_PASSER
         && offsetof(EvalWeights, doubled_mg) == ASM_W_DOUBLED_MG
         && offsetof(EvalWeights, doubled_eg) == ASM_W_DOUBLED_EG
@@ -386,7 +535,7 @@ static WILLI_INLINE const PawnEntry *pawn_entry(const Board *b)
 {
     PawnEntry *e = &pawn_table[b->pkey_lo & (PAWN_TABLE - 1)];
     if (!(e->used && e->lo == b->pkey_lo && e->hi == b->pkey_hi))
-        pawn_fill(b, e);
+        pawn_fill_all(b, e);
     return e;
 }
 
@@ -396,6 +545,201 @@ static int centre_distance(int s)
     int f = FILE_OF(s), r = RANK_OF(s);
     int df = f < 4 ? 3 - f : f - 4, dr = r < 4 ? 3 - r : r - 4;
     return df + dr;
+}
+
+/*
+ * ---- Willi II: mobility and the attack on the king (17 Dec 2026) ----
+ *
+ * Mobility. A piece's worth depends on the squares it can reach: CHESS 4.5 counted them and
+ * added a weight per square to its material,[^sa] and every strong program since has a
+ * mobility term. Here a knight, bishop, rook or queen counts the squares it attacks that hold
+ * no piece of its own side and are not attacked by an enemy pawn (a square a pawn guards is no
+ * square for a piece to go to). The count less a base, the number of such squares a piece of
+ * the kind has in an ordinary middle game, times a weight per kind for the middle and the end
+ * game: linear, as Slate and Atkin's was, so that a Texel fit can set the weights
+ * (eval_features()). With the base subtracted the term adds nothing on average, and the
+ * material values keep their meaning.
+ *
+ * The attack on the king. The same scan notes which squares of the enemy king's zone (the
+ * king's square and the eight around it) each piece attacks, own and enemy-guarded squares
+ * included: an attack table in the sense of CHESS 4.5,[^sa] read the way the literature on
+ * king safety describes it[^ln]: one attacker is no attack, several pieces bearing on the
+ * king's surroundings are, and the danger grows faster than the number of attacks. So the
+ * attacking side earns units, katt_weight[kind] per zone square a piece attacks; with at
+ * least two attackers the middle game gains units^2 x min(attackers, 4) / katt_scale, at most
+ * katt_cap. Not linear: the Texel form does not cover it (eval_features() returns -1).
+ *
+ * [^sa]: D. J. Slate and L. R. Atkin, "CHESS 4.5 -- The Northwestern University chess program",
+ *   in P. W. Frey (ed.), Chess Skill in Man and Machine (New York, 1977), 82-118: the
+ *   evaluation's mobility and the incrementally kept attack tables.
+ * [^ln]: D. Levy and M. Newborn, How Computers Play Chess (New York, 1991), on king safety in
+ *   the evaluation functions of the programs of the 1970s and 1980s.
+ */
+static const int mob_steps_n[8] = { 33, 31, 18, 14, -14, -18, -31, -33 };
+static const int mob_steps_q[8] = { 1, -1, 16, -16, 15, -15, 17, -17 };   /* rook's 0..3, bishop's 4..7 */
+
+/* near_king[t - k + 119]: 1 when square t is the king's square k or touches it (0x88 differences). */
+static unsigned char near_king[239];
+static int near_king_ready = 0;
+
+static void near_king_init(void)
+{
+    int df, dr;
+    for (df = -1; df <= 1; df++)
+        for (dr = -1; dr <= 1; dr++)
+            near_king[dr * 16 + df + 119] = 1;
+    near_king_ready = 1;
+}
+
+/*
+ * The scan: mob[c][kind - KNIGHT] = the safe squares of side c's pieces of each kind, summed
+ * (count less base, per piece); katt_units[c], katt_n[c] = the attack units and the attackers
+ * of side c on the enemy king's zone. Every ray stops on its first piece (OFF included: the
+ * board's margin, board.h), which it counts when it is an enemy one.
+ *
+ * The squares a piece of side c may not count (its own pieces' and those an enemy pawn guards)
+ * are marked first, in unsafe[c], with a stamp that changes every call, so that the map needs
+ * no clearing; each step of a ray then reads one mark where it compared a colour and two
+ * squares (host bench d8 with Mobility: 1.54 to 1.65 M nodes a second, the same nodes).
+ */
+static u32 unsafe_mark[2][SQ_MARGIN + 128 + SQ_MARGIN];
+static u32 unsafe_stamp = 0;
+
+static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int katt_n[2])
+{
+    const int *sq = SQUARES(b);
+    int c, i, j;
+    u32 st;
+    if (!near_king_ready)
+        near_king_init();
+    if (++unsafe_stamp == 0) {
+        memset(unsafe_mark, 0, sizeof unsafe_mark);
+        unsafe_stamp = 1;
+    }
+    st = unsafe_stamp;
+    for (c = 0; c < 2; c++) {
+        u32 *u = unsafe_mark[c] + SQ_MARGIN, *v = unsafe_mark[c ^ 1] + SQ_MARGIN;
+        /* own pieces, for c; c's pawns guard two squares diagonally ahead, for the other side */
+        int pa = c == WHITE ? 15 : -15, pb = c == WHITE ? 17 : -17, pawn = MAKE_PIECE(c, PAWN);
+        for (i = 0; i < b->pcount[c]; i++) {
+            int s = b->plist[c][i];
+            u[s] = st;
+            if (sq[s] == pawn) {
+                v[s + pa] = st;
+                v[s + pb] = st;
+            }
+        }
+    }
+    for (c = 0; c < 2; c++) {
+        const u32 *u = unsafe_mark[c] + SQ_MARGIN;
+        int ek = b->king[c ^ 1] - 119;
+        mob[c][0] = mob[c][1] = mob[c][2] = mob[c][3] = 0;
+        katt_units[c] = katt_n[c] = 0;
+        for (i = 0; i < b->pcount[c]; i++) {
+            int s = b->plist[c][i], k = KIND(sq[s]), n = 0, z = 0, t, p;
+            if (k == PAWN || k == KING)
+                continue;
+            if (k == KNIGHT) {
+                for (j = 0; j < 8; j++) {
+                    t = s + mob_steps_n[j];
+                    if (sq[t] == OFF)
+                        continue;
+                    z += near_king[t - ek];
+                    n += u[t] != st;
+                }
+            } else {
+                int j0 = k == BISHOP ? 4 : 0, j1 = k == ROOK ? 4 : 8;
+                for (j = j0; j < j1; j++) {
+                    int d = mob_steps_q[j];
+                    for (t = s + d;; t += d) {
+                        p = sq[t];
+                        if (p == OFF)
+                            break;
+                        z += near_king[t - ek];
+                        n += u[t] != st;
+                        if (p != EMPTY)
+                            break;
+                    }
+                }
+            }
+            mob[c][k - KNIGHT] += n - W.mob_base[k - KNIGHT];
+            if (z) {
+                katt_units[c] += z * W.katt_weight[k - KNIGHT];
+                katt_n[c]++;
+            }
+        }
+    }
+}
+
+/*
+ * ---- Willi II: piece terms (17 Dec 2026) ----
+ *
+ * Three textbook judgements of the pieces:[^pieces]
+ *   - a rook (or queen) on the 7th rank, while the enemy king is on its back rank or enemy
+ *     pawns stand on the 7th: it attacks the pawns from the side and confines the king;
+ *   - an outpost: a knight (less so a bishop) on the 4th to 6th rank of the enemy's side of the
+ *     board, defended by an own pawn and out of reach of every enemy pawn (none on a
+ *     neighbouring file ahead of it): it cannot be driven away but by a piece;
+ *   - a pawn threat: an enemy knight, bishop, rook or queen attacked by a pawn. At the depths
+ *     Willi searches at a few thousand nodes a move such a threat is often seen only at the
+ *     horizon; the static term credits it.
+ * piece_term_counts() writes the counts per side, White and Black, for eval_sums() and for
+ * the Texel form alike.
+ *
+ * [^pieces]: A. Nimzowitsch, My System (1925; English edition London, 1929), on the
+ *   7th rank and on outposts; L. Pachman, Modern Chess Strategy (London, 1963).
+ */
+static void piece_term_counts(const Board *b, int r7[2], int q7[2], int outpost[2][2], int threat[2])
+{
+    const int *sq = SQUARES(b);
+    int c, i;
+    for (c = 0; c < 2; c++)
+        r7[c] = q7[c] = outpost[c][0] = outpost[c][1] = threat[c] = 0;
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, own = MAKE_PIECE(c, PAWN), their = MAKE_PIECE(o, PAWN);
+        int fwd = c == WHITE ? 16 : -16;
+        int seventh = c == WHITE ? 6 : 1, eighth = c == WHITE ? 7 : 0;
+        int on7 = RANK_OF(b->king[o]) == eighth;
+        if (!on7) {
+            int f;
+            for (f = 0; f < 8 && !on7; f++)
+                on7 = sq[SQ(f, seventh)] == their;
+        }
+        for (i = 0; i < b->pcount[c]; i++) {
+            int s = b->plist[c][i], k = KIND(sq[s]), rel;
+            if (k == PAWN || k == KING)
+                continue;
+            /* attacked by an enemy pawn: one diagonally ahead of the piece, seen from its side */
+            if (sq[s + fwd - 1] == their || sq[s + fwd + 1] == their)
+                threat[o]++;
+            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
+            if ((k == ROOK || k == QUEEN) && rel == 6 && on7) {
+                if (k == ROOK)
+                    r7[c]++;
+                else
+                    q7[c]++;
+            }
+            if ((k == KNIGHT || k == BISHOP) && rel >= 3 && rel <= 5
+                && (sq[s - fwd - 1] == own || sq[s - fwd + 1] == own)) {
+                int t, safe = 1;
+                for (t = s + fwd; safe && !OFFBOARD(t); t += fwd)
+                    if (sq[t - 1] == their || sq[t + 1] == their)
+                        safe = 0;
+                if (safe)
+                    outpost[c][k == BISHOP]++;
+            }
+        }
+    }
+}
+
+/* The king-attack score of 'units' from 'n' attackers (see above). */
+static int king_attack_score(int units, int n)
+{
+    long v;
+    if (n < 2)
+        return 0;
+    v = (long)units * units * (n < 4 ? n : 4) / W.katt_scale;
+    return v > W.katt_cap ? W.katt_cap : (int)v;
 }
 
 /*
@@ -534,6 +878,31 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
         }
     }
 
+    /* Willi II: mobility and the attack on the king (one scan, see mobility_scan()). */
+    if (eval_mobility || eval_king_attack) {
+        int mob[2][4], ku[2], kn[2], k;
+        mobility_scan(b, mob, ku, kn);
+        if (eval_mobility)
+            for (k = 0; k < 4; k++) {
+                mg += W.mob_mg[k] * (mob[WHITE][k] - mob[BLACK][k]);
+                eg += W.mob_eg[k] * (mob[WHITE][k] - mob[BLACK][k]);
+            }
+        if (eval_king_attack)
+            mg += king_attack_score(ku[WHITE], kn[WHITE]) - king_attack_score(ku[BLACK], kn[BLACK]);
+    }
+
+    /* Willi II: the piece terms (piece_term_counts()). */
+    if (eval_piece_terms) {
+        int r7[2], q7[2], op[2][2], th[2];
+        piece_term_counts(b, r7, q7, op, th);
+        mg += W.rook7_mg * (r7[WHITE] - r7[BLACK]) + W.queen7_mg * (q7[WHITE] - q7[BLACK])
+            + W.outpost_mg[0] * (op[WHITE][0] - op[BLACK][0]) + W.outpost_mg[1] * (op[WHITE][1] - op[BLACK][1])
+            + W.pawn_threat_mg * (th[WHITE] - th[BLACK]);
+        eg += W.rook7_eg * (r7[WHITE] - r7[BLACK]) + W.queen7_eg * (q7[WHITE] - q7[BLACK])
+            + W.outpost_eg[0] * (op[WHITE][0] - op[BLACK][0]) + W.outpost_eg[1] * (op[WHITE][1] - op[BLACK][1])
+            + W.pawn_threat_eg * (th[WHITE] - th[BLACK]);
+    }
+
     /* Mop-up: a pawnless side at least a rook behind in pieces is driven to the edge. */
     for (c = 0; c < 2; c++) {
         int o = c ^ 1;
@@ -638,14 +1007,23 @@ int evaluate(const Board *b)
  * compares with eval_sums() for every position it writes, so the form cannot drift from the
  * evaluation unnoticed. The tempo bonus is outside the blend and has no slot here.
  *
- * The weights, in this order (eval_param_name() gives each its name):
- *   material[pawn..queen]; the PSTs of pawn..queen (64 each, mg and eg alike); the king's
- *   mg and eg PSTs; doubled, isolated (mg, eg); passed mg[0..7], eg[0..7]; bishop pair,
+ * The weights, in this order (eval_param() gives each its name):
+ *   material[pawn..queen]; the mg PSTs of pawn..queen (64 each), then their eg PSTs; the
+ *   king's mg and eg PSTs; doubled, isolated (mg, eg); passed mg[0..7], eg[0..7]; bishop pair,
  *   rook open, rook half-open (mg, eg); shield two ahead, none (mg); mop-up centre, kings (eg).
+ * Until 17 Dec 2026 one PST entry served both phases (one parameter counted into fmg and feg);
+ * the tables are split since then (see pst_mg, pst_eg above). Terms added later append their
+ * weights after TX_MOP, so that the indices of a dump stay meaningful.
+ *
+ * A material value and the 64 entries of its piece's table are collinear (a constant added to
+ * every square of a table is a change of the piece's value). The tuner (tools/texel.py) holds
+ * the material values fixed and lets each phase's table carry the level: a fitted table may
+ * therefore value a piece differently in the middle and the end game.
  */
 #define TX_MAT 0
-#define TX_PST (TX_MAT + 5)
-#define TX_KMG (TX_PST + 5 * 64)
+#define TX_PSTM (TX_MAT + 5)            /* pawn..queen mg */
+#define TX_PSTE (TX_PSTM + 5 * 64)      /* pawn..queen eg */
+#define TX_KMG (TX_PSTE + 5 * 64)
 #define TX_KEG (TX_KMG + 64)
 #define TX_DBL (TX_KEG + 64)            /* doubled mg, eg; isolated mg, eg */
 #define TX_PMG (TX_DBL + 4)
@@ -653,7 +1031,10 @@ int evaluate(const Board *b)
 #define TX_BP (TX_PEG + 8)              /* bishop pair mg, eg; rook open mg, eg; half mg, eg */
 #define TX_SH (TX_BP + 6)               /* shield two, none */
 #define TX_MOP (TX_SH + 2)              /* mop-up centre, kings */
-#define TX_N (TX_MOP + 2)
+#define TX_MOB (TX_MOP + 2)             /* Willi II, Mobility on: mobility mg knight..queen, eg knight..queen */
+#define TX_PS (TX_MOB + 8)              /* Willi II, PawnStructure on: connected mg[8], eg[8]; backward mg, eg, open mg */
+#define TX_PT (TX_PS + 19)              /* Willi II, PieceTerms on: rook7, queen7, outpost N, B, pawn threat; mg then eg */
+#define TX_N (TX_PT + 10)
 
 int eval_nparams(void)
 {
@@ -668,14 +1049,19 @@ int eval_param(int i, char *name)
         "rook_open_eg", "rook_half_mg", "rook_half_eg", "shield_two", "shield_none",
         "mop_centre", "mop_kings" };
     const int *bp = &W.bishop_pair_mg;
-    if (i < TX_PST) {
+    if (i < TX_PSTM) {
         sprintf(name, "material_%s", kn[i + 1]);
         return W.material[i + 1];
     }
+    if (i < TX_PSTE) {
+        int k = (i - TX_PSTM) / 64 + 1, idx = (i - TX_PSTM) % 64;
+        sprintf(name, "pst_mg_%s_%d", kn[k], idx);
+        return pst_mg[k][idx];
+    }
     if (i < TX_KMG) {
-        int k = (i - TX_PST) / 64 + 1, idx = (i - TX_PST) % 64;
-        sprintf(name, "pst_%s_%d", kn[k], idx);
-        return pst[k][idx];
+        int k = (i - TX_PSTE) / 64 + 1, idx = (i - TX_PSTE) % 64;
+        sprintf(name, "pst_eg_%s_%d", kn[k], idx);
+        return pst_eg[k][idx];
     }
     if (i < TX_KEG) {
         sprintf(name, "pst_king_mg_%d", i - TX_KMG);
@@ -697,9 +1083,32 @@ int eval_param(int i, char *name)
         sprintf(name, "passed_eg_%d", i - TX_PEG);
         return W.passed_eg[i - TX_PEG];
     }
-    if (i < TX_N) {
+    if (i < TX_MOB) {
         sprintf(name, "%s", misc2[i - TX_BP]);
         return bp[i - TX_BP];
+    }
+    if (i < TX_PS) {
+        int k = (i - TX_MOB) & 3;
+        sprintf(name, "mobility_%s_%s", kn[k + 2], i - TX_MOB < 4 ? "mg" : "eg");
+        return i - TX_MOB < 4 ? W.mob_mg[k] : W.mob_eg[k];
+    }
+    if (i < TX_PS + 16) {
+        int r = (i - TX_PS) & 7;
+        sprintf(name, "connected_%s_%d", i - TX_PS < 8 ? "mg" : "eg", r);
+        return i - TX_PS < 8 ? W.connected_mg[r] : W.connected_eg[r];
+    }
+    if (i >= TX_PT) {
+        static const char *const pt[5] = { "rook7", "queen7", "outpost_knight", "outpost_bishop", "pawn_threat" };
+        static const int *const mgw[5] = { &W.rook7_mg, &W.queen7_mg, &W.outpost_mg[0], &W.outpost_mg[1], &W.pawn_threat_mg };
+        static const int *const egw[5] = { &W.rook7_eg, &W.queen7_eg, &W.outpost_eg[0], &W.outpost_eg[1], &W.pawn_threat_eg };
+        int j = (i - TX_PT) % 5, eg = i - TX_PT >= 5;
+        sprintf(name, "%s_%s", pt[j], eg ? "eg" : "mg");
+        return eg ? *egw[j] : *mgw[j];
+    }
+    if (i < TX_N) {
+        static const char *const pn[3] = { "backward_mg", "backward_eg", "backward_open_mg" };
+        sprintf(name, "%s", pn[i - TX_PS - 16]);
+        return i == TX_PS + 16 ? W.backward_mg : i == TX_PS + 17 ? W.backward_eg : W.backward_open_mg;
     }
     return 0;
 }
@@ -712,7 +1121,7 @@ int eval_features(const Board *b, int *fmg, int *feg)
     int pawns[2][10], rearmost[2][10], files[2] = { 0, 0 };
     int c, i, f, s, rel;
 
-    if (eval_passer_kings || eval_pawn_endings)
+    if (eval_passer_kings || eval_pawn_endings || eval_king_attack)
         return -1;
     for (i = 0; i < TX_N; i++)
         fmg[i] = feg[i] = 0;
@@ -737,8 +1146,8 @@ int eval_features(const Board *b, int *fmg, int *feg)
             }
             fmg[TX_MAT + k - 1] += sign;
             feg[TX_MAT + k - 1] += sign;
-            fmg[TX_PST + (k - 1) * 64 + idx] += sign;
-            feg[TX_PST + (k - 1) * 64 + idx] += sign;
+            fmg[TX_PSTM + (k - 1) * 64 + idx] += sign;
+            feg[TX_PSTE + (k - 1) * 64 + idx] += sign;
             if (k == PAWN) {
                 f = FILE_OF(s);
                 pawns[c][f + 1]++;
@@ -836,6 +1245,44 @@ int eval_features(const Board *b, int *fmg, int *feg)
             }
         }
     }
+    /* connected and backward pawns (Willi II), as pawn_fill_all() when the option is on */
+    if (eval_pawn_structure) {
+        int conn[2][8], back[2], back_open[2], r;
+        pawn_structure_counts(b, conn, back, back_open);
+        for (r = 0; r < 8; r++) {
+            fmg[TX_PS + r] = conn[WHITE][r] - conn[BLACK][r];
+            feg[TX_PS + 8 + r] = conn[WHITE][r] - conn[BLACK][r];
+        }
+        fmg[TX_PS + 16] = -(back[WHITE] - back[BLACK]);
+        feg[TX_PS + 17] = -(back[WHITE] - back[BLACK]);
+        fmg[TX_PS + 18] = -(back_open[WHITE] - back_open[BLACK]);
+    }
+    /* piece terms (Willi II), as eval_sums() when the option is on */
+    if (eval_piece_terms) {
+        int r7[2], q7[2], op[2][2], th[2], j;
+        piece_term_counts(b, r7, q7, op, th);
+        {
+            int d[5];
+            d[0] = r7[WHITE] - r7[BLACK];
+            d[1] = q7[WHITE] - q7[BLACK];
+            d[2] = op[WHITE][0] - op[BLACK][0];
+            d[3] = op[WHITE][1] - op[BLACK][1];
+            d[4] = th[WHITE] - th[BLACK];
+            for (j = 0; j < 5; j++) {
+                fmg[TX_PT + j] = d[j];
+                feg[TX_PT + 5 + j] = d[j];
+            }
+        }
+    }
+    /* mobility (Willi II), as eval_sums() when the option is on; the slots stay 0 when it is off */
+    if (eval_mobility) {
+        int mob[2][4], ku[2], kn[2], k;
+        mobility_scan(b, mob, ku, kn);
+        for (k = 0; k < 4; k++) {
+            fmg[TX_MOB + k] = mob[WHITE][k] - mob[BLACK][k];
+            feg[TX_MOB + 4 + k] = mob[WHITE][k] - mob[BLACK][k];
+        }
+    }
     return 0;
 }
 
@@ -855,10 +1302,19 @@ void eval_use_tuned(int on)
         hand = W;
         saved = 1;
     }
-    W = on ? eval_tuned_weights : hand;
-    for (k = PAWN; k <= QUEEN; k++)
-        pst[k] = on ? eval_tuned_pst[k - 1] : (k == PAWN ? hand_pawn : k == KNIGHT ? hand_knight
-                 : k == BISHOP ? hand_bishop : k == ROOK ? hand_rook : hand_queen);
+    /* The fit covers the fields up to and including tempo. The terms appended after it (the
+     * Willi II evaluation terms of 17 Dec 2026) keep their hand values under TunedEval, until a
+     * fit includes them (Willi II, 18 Dec 2026: before, they were read as zeros from the tuned
+     * initializer, which switched those terms off whenever TunedEval was on). */
+    W = hand;
+    if (on)
+        memcpy(&W, &eval_tuned_weights, offsetof(EvalWeights, mob_mg));
+    for (k = PAWN; k <= QUEEN; k++) {
+        const short *hand_k = k == PAWN ? hand_pawn : k == KNIGHT ? hand_knight
+                            : k == BISHOP ? hand_bishop : k == ROOK ? hand_rook : hand_queen;
+        pst_mg[k] = on ? eval_tuned_pst[0][k - 1] : hand_k;
+        pst_eg[k] = on ? eval_tuned_pst[1][k - 1] : hand_k;
+    }
     pst_king_mg = on ? eval_tuned_king[0] : hand_king_mg;
     pst_king_eg = on ? eval_tuned_king[1] : hand_king_eg;
     eval_tuned = on;

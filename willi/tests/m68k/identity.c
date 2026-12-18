@@ -11,6 +11,7 @@
  *                           then "bench search clocks HHHHHHHHLLLLLLLL", the clocks of the
  *                           searches alone (hexadecimal, 64 bits): the tables' clears between
  *                           the positions, which a game does not repeat, are left out
+ *   identity bench D mem    the same, then the memory the run took (see paint())
  *   identity verify D       the tree self-test (perft.c) to depth D on four perft positions:
  *                           "verify dD N sum 00000000" per position, or "verify dD FAILED: ..."
  *
@@ -54,6 +55,9 @@ static const char *const verify_fens[] = {
 
 void m68k_counters(unsigned long c[4]);     /* libc.c: the runner's instruction and clock counts */
 
+/* One board for both commands, as a game program has one (the light profile's 512 KB runs). */
+static Board board;
+
 /* (hi:lo) += the clocks between two counter readings */
 static void add_clocks(unsigned long *hi, unsigned long *lo, const unsigned long *a, const unsigned long *b)
 {
@@ -65,7 +69,7 @@ static void add_clocks(unsigned long *hi, unsigned long *lo, const unsigned long
 static int bench(int depth)
 {
     unsigned long c0[4], c1[4], shi = 0, slo = 0;
-    static Board b;
+    Board *b = &board;
     SearchLimits lim;
     SearchResult res;
     u64 total = 0;
@@ -77,10 +81,10 @@ static int bench(int depth)
     lim.max_depth = depth;
     lim.quiet = 1;
     for (i = 0; bench_fens[i]; i++) {
-        set_fen(&b, bench_fens[i]);
+        set_fen(b, bench_fens[i]);
         search_clear();
         m68k_counters(c0);
-        think(&b, &lim, &res);
+        think(b, &lim, &res);
         m68k_counters(c1);
         add_clocks(&shi, &slo, c0, c1);
         total += res.nodes;
@@ -96,15 +100,15 @@ static int bench(int depth)
 
 static int verify(int depth)
 {
-    static Board b;
+    Board *b = &board;
     const char *err = 0;
     char num[24];
     int i;
 
     for (i = 0; verify_fens[i]; i++) {
         u64 n;
-        set_fen(&b, verify_fens[i]);
-        n = verify_tree(&b, depth, &err);
+        set_fen(b, verify_fens[i]);
+        n = verify_tree(b, depth, &err);
         if (err) {
             printf("verify d%d FAILED: %s at position %d\n", depth, err, i + 1);
             return 1;
@@ -113,6 +117,35 @@ static int verify(int depth)
         printf("verify d%d %s sum %08x\n", depth, num, perft_sum);
     }
     return 0;
+}
+
+/*
+ * "identity bench D mem": the memory the run took as well, for the light profile's runs in a
+ * 512 KB machine. The RAM between the heap's end (the tables are allocated by then) and the
+ * stack is painted before the search and read after it; the deepest byte the stack changed
+ * gives its depth. One line: "memory image I heap H stack S" (bytes: the program's image from
+ * address 0, the heap, the stack's deepest reach from main()'s frame).
+ */
+extern char _end[];
+static unsigned char *paint_lo, *paint_hi, *stack_top;
+
+static void paint(void)
+{
+    unsigned char here;
+    stack_top = &here;
+    paint_lo = (unsigned char *)malloc(16);
+    paint_hi = &here - 256;
+    if (paint_lo && paint_hi > paint_lo)
+        memset(paint_lo, 0xa5, (size_t)(paint_hi - paint_lo));
+}
+
+static void memory_report(void)
+{
+    unsigned char *p = paint_lo;
+    while (p < paint_hi && *p == 0xa5)
+        p++;
+    printf("memory image %lu heap %lu stack %lu\n", (unsigned long)_end,
+           (unsigned long)(paint_lo - (unsigned char *)_end), (unsigned long)(stack_top - p));
 }
 
 int main(int argc, char **argv)
@@ -126,6 +159,13 @@ int main(int argc, char **argv)
     search_init();
     if (argc == 3 && strcmp(argv[1], "bench") == 0)
         return bench(atoi(argv[2]));
+    if (argc == 4 && strcmp(argv[1], "bench") == 0 && strcmp(argv[3], "mem") == 0) {
+        int r;
+        paint();
+        r = bench(atoi(argv[2]));
+        memory_report();
+        return r;
+    }
     if (argc == 3 && strcmp(argv[1], "verify") == 0)
         return verify(atoi(argv[2]));
     fprintf(stderr, "usage: identity bench D | verify D\n");
