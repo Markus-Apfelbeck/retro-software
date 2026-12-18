@@ -344,6 +344,62 @@ GCPB:   ld      h,BRDH                  ; black pawn
         IF FGENQ
         INCLUDE "genq.asm"               ; the quiet stage's generator (2026.2), in GCT's ALIGN gap
         ENDIF
+        IF FSEU
+;------------------------------------------------------------------------------
+; SEESL (FSEU) - SEELVA's test of one piece: A = its square, E = the target, B = the best value so far.
+; Out: B and SEEBS updated when it attacks and is cheaper; a pawn ends SEELVA at once (its return address is
+; dropped: A = 1, C = the square, carry set, back to SEELVA's caller). Clobbers A, C, D, H, L.
+;------------------------------------------------------------------------------
+SEESL:  ld      c,a                     ; C = its square
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)                  ; its code (0: emptied by the exchange)
+        add     a,0F0h
+        ld      l,a
+        ld      h,ATKH
+        ld      d,(hl)                  ; D = the code's bit
+        ld      a,c
+        sub     e
+        add     a,77h
+        ld      l,a                     ; L = the vector's index (DIRT's too)
+        ld      a,(hl)
+        and     d
+        ret     z                       ; no attack along this vector
+        and     70h
+        jr      z,.hit                  ; a pawn, knight or king: attacks
+        ld      h,DIRTH                 ; a slider: the squares between empty?
+        ld      d,(hl)                  ; D = the step from the target towards C
+        ld      h,BRDH
+        ld      a,e
+.w1:    add     a,d
+        cp      c
+        jr      z,.hit                  ; the line is empty
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        ld      a,l
+        jr      z,.w1
+        ret                             ; blocked
+.hit:   ld      l,c                     ; its value (SEEVS)
+        ld      h,BRDH
+        ld      a,(hl)
+        or      8
+        ld      l,a
+        inc     h
+        ld      a,(hl)
+        cp      b
+        ret     nc                      ; not cheaper than the best so far
+        ld      b,a
+        dec     a
+        jr      z,.yp                   ; a pawn: none cheaper
+        ld      a,c
+        ld      (SEEBS),a
+        ret
+.yp:    pop     hl                      ; (SEELVA's return into its slot list)
+        inc     a                       ; A = 1, C = its square
+        scf
+        ret
+        ENDIF
 GAPEND:                                 ; the gap's first free byte (GCT follows at the next page)
         ASSERT  $ <= GCT, "the code in GCT's ALIGN gap overflows it"
 ; the handler per type (0-7), white's half then black's; page aligned: GCSLOT

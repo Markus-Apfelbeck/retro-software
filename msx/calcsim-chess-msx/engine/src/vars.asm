@@ -273,6 +273,7 @@ SNAPP   EQU 7200h       ;   then the position block (POSLEN bytes)
 ; the exchange empties ride on the Z80 stack, the value on the target is IYL, the side IYH
 SEET    EQU 7230h       ; the target square
 SEEP    EQU 7231h       ; the low byte of SEEG + d (the gain list's depth d)
+SEEBS   EQU 7232h       ; FSEU: SEELVA's best square so far
 SEEG    EQU 7240h       ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
 LMRT    EQU 7F00h       ; FLMR: the LMR table, one page, made by LMRINI at INITT (above the stack)
 STKTOP  EQU 7F00h       ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (ZGK below)
