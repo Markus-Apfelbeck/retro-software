@@ -1,5 +1,5 @@
 ;==============================================================================
-; core.asm - the Xaver chess engine of CalcSim Chess MSX 2026.2, top file
+; core.asm - the Xaver chess engine of CalcSim Chess MSX, top file (2026.4: Xaver II)
 ;
 ; What this file is. The engine is a self-contained Z80 program that sits at
 ; 0100h-3CFFh in the MSX's RAM (15,360 bytes, CHESSENG.BIN on the disk) and
@@ -18,8 +18,8 @@
 ; after a self-play test; its releases are LEO I to LEO V. This engine began on
 ; 10 December 2026 as a native Z80 port of CalcSim Chess Poly-88 and took CalcSim Chess C64's
 ; features over one by one. Its line is called Xaver: ENG_INIT's name string
-; reads "Xaver 1" from release 2026.2; the 2026.1 disk named the same line
-; "CHESSMSX-2026 LEO IV+".
+; reads "Xaver II" in release 2026.4, "Xaver 1" in 2026.2 and 2026.3; the
+; 2026.1 disk named the same line "CHESSMSX-2026 LEO IV+".
 ;
 ; The rule that shaped the code: node identity. A feature was kept only when
 ; this engine searched exactly the same trees as the 6510 engine with the same
@@ -29,7 +29,35 @@
 ; here by construction, and several defects were found on both sides because
 ; two independent codings disagreed (see tt.asm and search.asm).
 ;
-; The 2026.2 feature set, Xaver 1 (the defaults below): CalcSim Chess C64's "LEO IV+"
+; Xaver II (2026.4, the default option set XV 2) is Xaver 1 with five options,
+; each kept only after a self-play test against Xaver 1's search on a 128 KB
+; MSX2 model (Z80, 3.58 MHz) in the project's cycle-counting harness:
+;   PSTV 2    the king-side pawn shield in t11's middle-game pawn table (a pawn
+;             on g3 -12, on g4, g5, h4 or h5 -20 centipawns); data only
+;   FPPK      for each passed pawn in the end game, the distances of both kings
+;             to its stop square (ppk.asm, run from 4E20h)
+;   PEND 3    pawn endings: each pawn more earns 64 centipawns, and a passer
+;             the defending king cannot catch (the rule of the square, the side
+;             to move counted) 512
+;   FPPC      FPPK's passers and pawn part kept between evaluations, so that a
+;             change of king squares or side to move costs only the king terms
+;             (the same values, fewer cycles)
+;   FTHR      a quiet move that threatens a winning capture is not reduced by
+;             LMR (THRT, search.asm)
+; and the layout FCOLD, which moves code that runs only between moves to
+; 4C00h-4DFFh (cold.asm) so that FTHR fits below 3000h. The evaluation options
+; together measured +50.5 Elo [+26.2, +75.3] at 2,048 nodes a move (478 games)
+; and +27.6 [+10.5, +44.8] at 10 s a move of Z80 time (1,110 games), FTHR +29.0
+; [+11.3, +46.8] at 2,048 nodes (1,106 games); each in self-play against Xaver
+; 1's search, 95 % intervals. Xaver II costs more time a node than Xaver 1
+; (see the README for the cycles in games); its search trees differ by design,
+; so Xaver II is checked Z80 against R800 node for node, and Xaver 1 stays the
+; reference: -DXV=1 assembles it byte for byte (engine/SIGNATURES, build.sh).
+; Options built and gated but not adopted stay off: FLMP (late-move pruning),
+; FQTT (the table in the quiescence), FSEEO (losing captures after the quiet
+; moves; not with FPPK, whose code occupies its buffer's place).
+;
+; The 2026.2 feature set, Xaver 1 (XV 1): CalcSim Chess C64's "LEO IV+"
 ; with LEO V's null-move pruning:
 ;   search   negamax alpha-beta with iterative deepening, a root aspiration
 ;            window, check extension, null-move pruning (null2), reverse
@@ -68,7 +96,7 @@
 ;
 ; Build flags. Each feature can be switched off with -DNAME=0 on the
 ; command line; the names are CalcSim Chess C64's, so a flag here means the same
-; code there. The defaults are the 2026.2 release. Earlier feature sets stay
+; code there. The defaults are the 2026.4 release (XV 2). Earlier feature sets stay
 ; buildable for the reference tests, for example LEO III (the default of
 ; 11 Dec 2026): -DTTBNDFIX=0 -DTTFW=0 -DTTBUMP=0 -DFSEE=0 -DEPK1=4 -DEPK2=2.
 ;   FQS       quiescence pruning: delta margin and defended victims
@@ -99,6 +127,9 @@
 ;   TUSE      no "half the time used" stop between iterations
 ;   FKPK      the K+P v K bitbase (MSX only; active once the program loads it)
 ;   FBOOK     the opening book (active once the program loads it)
+;   XV        the release's option set: 2 Xaver II (default), 1 Xaver 1
+;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
+;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
 ;
 ; Copyright 1976 Peter Jennings, benlo.com (MicroChess); this engine
 ; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE).
@@ -192,7 +223,7 @@
         IFNDEF FPP
         DEFINE FPP 1                    ; passed pawns in the end game (end-game half only, as LEO III)
         ENDIF
-; Evaluation options (Xaver II development, off by default; the default build is unchanged):
+; Evaluation options of Xaver II (on with XV 2; with XV 1 off, which is Xaver 1):
         IFNDEF PSTV
         IF XV = 2
         DEFINE PSTV 2                   ; Xaver II (XV 2)
