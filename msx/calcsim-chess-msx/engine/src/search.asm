@@ -168,7 +168,7 @@ SEARCH: call    NODEC
 ;  matches every one of those trees node for node.
 ;
 ;  Guards, in the 6510's order:
-;   - DEPTH >= 2;
+;   - DEPTH >= NULLMIN (2; xaver3/T: 3 tested, see core.asm);
 ;   - not in check, where a pass would be illegal;
 ;   - not directly below another pass (two in a row prove nothing). The 6510
 ;     keeps a NULLPLY cell; this port marks the pass with MFLAG = 0C0h,
@@ -196,7 +196,7 @@ SEARCH: call    NODEC
 ;  126 bytes here plus NULLK's 24 in ZB2's page 0. When a guard fails early
 ;  the node pays 30-60 T.
         ld      a,(DEPTH)
-        cp      2
+        cp      NULLMIN
         jr      c,.nm9
         ld      a,(INCHK)
         or      a

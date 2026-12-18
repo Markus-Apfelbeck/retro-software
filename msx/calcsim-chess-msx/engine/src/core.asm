@@ -364,6 +364,9 @@ PEQH    EQU 2
         IFNDEF FFORK
         DEFINE FFORK 0                  ; (xaver3/T) 1: the quiescence's stand pat loses what a fork by the last-moved knight or pawn
         ENDIF                           ; costs (search.asm FORK)
+        IFNDEF NULLMIN
+        DEFINE NULLMIN 2                ; (xaver3/T) FNULL: the smallest DEPTH that tries the null move (2: Xaver 1 and II, whose
+        ENDIF                           ; null child at DEPTH 2 is a quiescence search; 3: from the first depth with a full-width child)
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
