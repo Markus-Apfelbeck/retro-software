@@ -602,23 +602,23 @@ static void near_king_init(void)
  * no clearing; each step of a ray then reads one mark where it compared a colour and two
  * squares (host bench d8 with Mobility: 1.54 to 1.65 M nodes a second, the same nodes).
  */
-static u32 unsafe_mark[2][SQ_MARGIN + 128 + SQ_MARGIN];
-static u32 unsafe_stamp = 0;
+static unsigned char unsafe_mark[2][SQ_MARGIN + 128 + SQ_MARGIN];
+static unsigned char unsafe_stamp = 0;
 
 static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int katt_n[2])
 {
     const int *sq = SQUARES(b);
     int c, i, j;
-    u32 st;
+    unsigned char st;
     if (!near_king_ready)
         near_king_init();
-    if (++unsafe_stamp == 0) {
+    if (++unsafe_stamp == 0) {      /* a byte stamp: the map is cleared every 255 calls */
         memset(unsafe_mark, 0, sizeof unsafe_mark);
         unsafe_stamp = 1;
     }
     st = unsafe_stamp;
     for (c = 0; c < 2; c++) {
-        u32 *u = unsafe_mark[c] + SQ_MARGIN, *v = unsafe_mark[c ^ 1] + SQ_MARGIN;
+        unsigned char *u = unsafe_mark[c] + SQ_MARGIN, *v = unsafe_mark[c ^ 1] + SQ_MARGIN;
         /* own pieces, for c; c's pawns guard two squares diagonally ahead, for the other side */
         int pa = c == WHITE ? 15 : -15, pb = c == WHITE ? 17 : -17, pawn = MAKE_PIECE(c, PAWN);
         for (i = 0; i < b->pcount[c]; i++) {
@@ -631,7 +631,7 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
         }
     }
     for (c = 0; c < 2; c++) {
-        const u32 *u = unsafe_mark[c] + SQ_MARGIN;
+        const unsigned char *u = unsafe_mark[c] + SQ_MARGIN;
         int ek = b->king[c ^ 1] - 119;
         mob[c][0] = mob[c][1] = mob[c][2] = mob[c][3] = 0;
         katt_units[c] = katt_n[c] = 0;
@@ -645,7 +645,8 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
                     if (sq[t] == OFF)
                         continue;
                     z += near_king[t - ek];
-                    n += u[t] != st;
+                    if (u[t] != st)
+                        n++;
                 }
             } else {
                 int j0 = k == BISHOP ? 4 : 0, j1 = k == ROOK ? 4 : 8;
@@ -656,7 +657,8 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
                         if (p == OFF)
                             break;
                         z += near_king[t - ek];
-                        n += u[t] != st;
+                        if (u[t] != st)
+                            n++;
                         if (p != EMPTY)
                             break;
                     }
@@ -664,7 +666,7 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
             }
             mob[c][k - KNIGHT] += n - W.mob_base[k - KNIGHT];
             if (z) {
-                katt_units[c] += z * W.katt_weight[k - KNIGHT];
+                katt_units[c] += (short)z * (short)W.katt_weight[k - KNIGHT];   /* small: one MULS */
                 katt_n[c]++;
             }
         }
@@ -738,7 +740,14 @@ static int king_attack_score(int units, int n)
     long v;
     if (n < 2)
         return 0;
-    v = (long)units * units * (n < 4 ? n : 4) / W.katt_scale;
+    if (units < 128 && W.katt_scale > 0 && W.katt_scale < 65536) {
+        /* the common case in 16 bits (units^2 x 4 < 65,536): MULU and DIVU on the 68000, the same value */
+        unsigned short u2 = (unsigned short)((unsigned short)units * (unsigned short)units);
+        unsigned short q = (unsigned short)(u2 * (unsigned short)(n < 4 ? n : 4))
+                           / (unsigned short)W.katt_scale;
+        v = q;
+    } else
+        v = (long)units * units * (n < 4 ? n : 4) / W.katt_scale;
     return v > W.katt_cap ? W.katt_cap : (int)v;
 }
 
@@ -884,8 +893,10 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
         mobility_scan(b, mob, ku, kn);
         if (eval_mobility)
             for (k = 0; k < 4; k++) {
-                mg += W.mob_mg[k] * (mob[WHITE][k] - mob[BLACK][k]);
-                eg += W.mob_eg[k] * (mob[WHITE][k] - mob[BLACK][k]);
+                /* weights and differences are small: 16-bit products (one MULS on the 68000) */
+                short d = (short)(mob[WHITE][k] - mob[BLACK][k]);
+                mg += (short)W.mob_mg[k] * d;
+                eg += (short)W.mob_eg[k] * d;
             }
         if (eval_king_attack)
             mg += king_attack_score(ku[WHITE], kn[WHITE]) - king_attack_score(ku[BLACK], kn[BLACK]);
