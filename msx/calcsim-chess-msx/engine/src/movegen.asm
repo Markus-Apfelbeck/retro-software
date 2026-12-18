@@ -34,8 +34,10 @@
         ld      a,c
         add     a,step
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,1F
+        ENDIF
         ld      a,(hl)
         cp      b
         jp      z,AKYES
@@ -163,16 +165,20 @@ ATTKD:  ld      c,a                     ; C = the square
         jr      .pawn
 .white: sub     11h
 .pawn:  ld      l,a
+        IF !F88
         and     88h                     ; the 0x88 test: an off-board square has bit 3 or 7 set
         jr      nz,.p2
+        ENDIF
         ld      a,(hl)
         cp      b
         jp      z,AKYES
 .p2:    ld      a,l
         add     a,2                     ; the other capture square: two files to the right
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.knight
+        ENDIF
         ld      a,(hl)
         cp      b
         jp      z,AKYES
@@ -252,8 +258,10 @@ RAYO:   ld      l,c
 .walk:  ld      a,l
         add     a,d
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.no
+        ENDIF
         ld      a,(hl)
         or      a
         jr      z,.walk
@@ -267,8 +275,10 @@ RAYD:   ld      l,c
 .walk:  ld      a,l
         add     a,d
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.no
+        ENDIF
         ld      a,(hl)
         or      a
         jr      z,.walk
@@ -562,8 +572,10 @@ CHKQ:
 .w2:    ld      a,l
         add     a,b
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.no
+        ENDIF
         ld      a,(hl)
         or      a
         jr      z,.w2
@@ -631,8 +643,10 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
 .walk:  ld      a,l
         add     a,d
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.ok
+        ENDIF
         ld      a,(hl)
         or      a
         jr      z,.walk
