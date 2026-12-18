@@ -332,19 +332,11 @@ QS:
 ;  (CalcSim Chess C64 skips it too; the answer is 0). Ported on 11 Dec 2026: with it the
 ;  mate set at depth 5 finds 27 of 30 mates instead of 23, in 212,289 nodes
 ;  instead of 374,814.
-        IF !FQSE
         pop     hl                      ; (the return address, kept on the stack)
         push    hl
         ld      a,l
         cp      LOW SRCRET              ; (ASSERTed: the three return points differ
         jr      nz,QSN                  ; in the low byte)
-        ENDIF
-;  FQSE (xaver3/T): every quiescence node in check answers with every
-;  evasion and no stand pat, not only the first quiescence ply. Without it a
-;  capture that gives check deeper in the quiescence lets the side in check
-;  stand pat, so a check that wins material (a fork with check, a mate) is
-;  scored as if the check could be ignored. The test moves before the stand
-;  pat, so a node that is not in check pays CHKQ even when the stand pat cuts.
         call    CHKQ
         or      a
         jr      z,QSN
@@ -376,6 +368,31 @@ QSN:
         ld      (hl),e
         inc     l
         ld      (hl),d
+        ENDIF
+        IF FQSE
+;  FQSE (xaver3/T): a deeper quiescence node in check whose stand pat does not
+;  cut answers with every evasion and no stand pat, as FQSC's first-ply node
+;  does. Without it a capture that gives check deeper in the quiescence lets
+;  the side in check stand pat, so a check that wins material (a fork with
+;  check, a mate) is scored as if it could be ignored. The in-check test is
+;  the one the node made here anyway (moved before ALPHA takes the stand
+;  pat), so a node that is not in check pays nothing more; a stand pat at or
+;  above BETA still cuts, in check or not, as before.
+        pop     hl                      ; QSPL 0 (FQSC): known not in check
+        push    hl
+        ld      a,l
+        cp      LOW SRCRET
+        jr      z,.qe1
+        push    de
+        call    CHKQ
+        pop     de
+        or      a
+        jr      z,.qe1
+        ld      a,11h                   ; in check (bit 0) | the evasion node (bit 4)
+        ld      (INCHK),a
+        call    NOKILL
+        jp      SRGEN
+.qe1:
         ENDIF
         ld      hl,(ALPHA)
         ld      a,l
