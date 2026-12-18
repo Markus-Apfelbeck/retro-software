@@ -1104,7 +1104,11 @@ PPVAL:  ld      hl,PPVE
         ret
 PPAHD:  DB      0FEh, 0FCh, 0F8h, 0F0h, 0E0h, 0C0h, 80h, 00h  ; the ranks above r
 PPBEH:  DB      00h, 01h, 03h, 07h, 0Fh, 1Fh, 3Fh, 7Fh       ; the ranks below r
+        IF TUNED = 12
+PPVE:   DB      0, PPV1, PPV2, PPV3, PPV4, PPV5, PPV6, 0      ; the set's values (pst-t12.asm), by relative rank
+        ELSE
 PPVE:   DB      0, 0, 10, 15, 25, 40, 60, 0                   ; (tunable) by relative rank, the end game
+        ENDIF
         ENDIF
 
         IF FMU

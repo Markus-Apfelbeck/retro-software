@@ -80,9 +80,10 @@
 ;   TTFW      2: bounds cut at any window, exact entries at a null window
 ;   TTBUMP    a replaced depth-preferred entry moves to the second slot
 ;   FSEE      static exchange evaluation decides quiescence pruning
-;   TUNED     11: the tapered set t11; 4: the Texel set t4; 0: Michniewski's
-;             simplified tables [1]
-;   FTP       the tapered evaluation (requires TUNED 11 and FMU)
+;   TUNED     11: the tapered set t11; 12: the tapered set t12 (t11 refitted
+;             on Xaver's own positions, tools/texel/), with its passed-pawn
+;             values; 4: the Texel set t4; 0: Michniewski's simplified tables [1]
+;   FTP       the tapered evaluation (requires TUNED 11 or 12, and FMU)
 ;   FMU       mop-up in pawnless endings (also keeps the piece counts, FPC);
 ;             weights EPK1 and EPK2 (16 and 8 in 2026.1)
 ;   FPP       passed pawns in the end game
@@ -216,8 +217,8 @@
         DISPLAY "FTP needs the piece counts (FPC): build with FMU=1, as the 6510"
         ASSERT  0
         ENDIF
-        IF (TUNED = 11) != (FTP != 0)
-        DISPLAY "TUNED 11 is the tapered set t6 (pst-t11 + pst2-t11): FTP=1 and TUNED=11 go together"
+        IF (TUNED = 11 || TUNED = 12) != (FTP != 0)
+        DISPLAY "TUNED 11 and 12 are tapered sets (two table sets each): FTP=1 goes with TUNED 11 or 12"
         ASSERT  0
         ENDIF
 
@@ -304,7 +305,11 @@ SEEEND:
         IF TUNED = 11
         INCLUDE "pst-t11.asm"           ; CalcSim Chess C64's tapered set t11 (FTP)
         ELSE
+        IF TUNED = 12
+        INCLUDE "pst-t12.asm"           ; the tapered set t12: t11 refitted by tools/texel/ (FTP)
+        ELSE
         INCLUDE "pst-t0.asm"            ; Michniewski's simplified tables
+        ENDIF
         ENDIF
         ENDIF
 DATAEND:
