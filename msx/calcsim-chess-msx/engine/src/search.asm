@@ -79,6 +79,27 @@ SEARCH: call    NODEC
         jr      z,.sr1
         ld      hl,DEPTH                ; check extension
         inc     (hl)
+        IF FONE
+;  FONE: the one-reply extension. A node in check whose side to move has a
+;  single legal reply gains a second ply (the check's own and this one), so
+;  a forced line of checks and only replies is followed to its end instead of
+;  stopping at the horizon in the middle of it (Anantharaman, Campbell and
+;  Hsu's singular extensions, in their simplest, exact form: "Singular
+;  extensions: adding selectivity to brute-force searching", Artificial
+;  Intelligence 43 (1990), 99-109). Such a line keeps DEPTH for two plies
+;  at a time, so the extension stops at PLY >= 2 x CDEP (twice the
+;  iteration's depth), which bounds the tree as MAXPLY bounds the stack.
+        ld      a,(CDEP)
+        add     a,a
+        ld      b,a
+        ld      a,(PLY)
+        cp      b
+        jr      nc,.sr1
+        call    ONEREP
+        jr      nz,.sr1
+        ld      hl,DEPTH
+        inc     (hl)
+        ENDIF
 .sr1:
         IF FTT
         call    TTPRB                   ; FTT: a table cut-off (null windows only),
@@ -711,6 +732,53 @@ SRCRET:                                 ; (FQSC: a full-width parent, see QS)
         ret
         IF FNULL && !FSEE
         INCLUDE "nullk.asm"
+        ENDIF
+        IF FONE
+;------------------------------------------------------------------------------
+; ONEREP - (FONE) does the side to move have exactly one legal move?
+;
+; Generates every move above MVPUT (GEN; QSTG is 0 at a node's start) and
+; tries them with MAKE, ILLEG and UNMAKE, as GENLEG does, until a second
+; legal move is found. The list is dropped again (MVPUT restored); LEGAL
+; counts and is reset by the node's own generation (SRGEN2) later.
+;
+;   In:       the position, MVPUT; called only in check, at DEPTH >= 1.
+;   Out:      Z: exactly one legal move. NZ: none, or two or more.
+;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL', MVCUR, MVHI, LEGAL, the
+;             move cells MAKE writes (MCAP, MFLAG; read by this node only
+;             after its own MAKE, and CHKQ has already read them).
+;   Cycles:   one GEN and two to all MAKE/UNMAKE pairs, at in-check
+;             full-width nodes only.
+;------------------------------------------------------------------------------
+ONEREP: ld      hl,(MVPUT)
+        push    hl
+        ld      (MVCUR),hl
+        call    GEN
+        ld      hl,(MVPUT)
+        ld      (MVHI),hl
+        xor     a
+        ld      (LEGAL),a
+.o1:    call    ATEND                   ; HL = MVCUR
+        jr      z,.o3
+        call    MAKE
+        call    ILLEG
+        push    af
+        ld      hl,(MVCUR)
+        call    UNMAKE
+        pop     af
+        jr      nz,.o2
+        ld      hl,LEGAL
+        inc     (hl)
+        ld      a,(hl)
+        cp      2
+        jr      z,.o3                   ; two: no need to look further
+.o2:    call    NEXTMV
+        jr      .o1
+.o3:    pop     hl
+        ld      (MVPUT),hl
+        ld      a,(LEGAL)
+        dec     a                       ; Z: one
+        ret
         ENDIF
         IF FLMP
 LMPN:   DB      3 + LMPA, 6 + LMPA, 11 + LMPA   ; FLMP: LEGAL from which DEPTH 1, 2, 3 prune (3 + d^2 - 1)

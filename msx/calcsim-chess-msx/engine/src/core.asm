@@ -349,6 +349,9 @@ PEQH    EQU 2
         IFNDEF NOFUT
         DEFINE NOFUT 0                  ; (xaver3/T, audit only) 1: the depth-1 futility pruning off (FUTON never set)
         ENDIF
+        IFNDEF FONE
+        DEFINE FONE 0                   ; (xaver3/T) 1: a full-width node in check with exactly one legal reply is searched one
+        ENDIF                           ; ply deeper again, while PLY < 2 x the iteration depth (search.asm ONEREP)
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
