@@ -76,6 +76,9 @@ CONST = dict(
     EPS=10, FLOOR=-30,
     LAMBDA=10, REGRET_CAP=300,
     OWN_MAX=12,
+    DEEP_NODES=0,             # variant "deep" (0 = off): the engine's own move at this node budget is the choice ...
+    DEEP_VETO=50,             # ... unless the black box scores it more than this below its best
+    DEEP_GAIN=100,            # the value of a position where the deep move differs from the 2,048-node move
     BUDGET=fbk2.MAXSIZE,
     SETPLY=4,                 # the plies a set start fixes
 )
@@ -194,8 +197,10 @@ class Xmove:
     def __init__(self, a, cache):
         self.a, self.cache = a, cache
 
-    def batch(self, seqs, jobs):
-        todo = sorted({s for s in seqs if "x|" + " ".join(s) not in self.cache.cache})
+    def batch(self, seqs, jobs, nodes=None):
+        nodes = nodes or CONST["XNODES"]
+        tag = "x|" if nodes == CONST["XNODES"] else f"x{nodes}|"    # (the first variant's keys stay as they were)
+        todo = sorted({s for s in seqs if tag + " ".join(s) not in self.cache.cache})
         if todo:
             chunks = [todo[i::jobs] for i in range(jobs)]
 
@@ -206,7 +211,7 @@ class Xmove:
                     for s in ch:
                         f.write((" ".join(s) or "-") + "\n")
                 env = dict(os.environ, XAVERCPU="z80", XAVERSEGS="8", XAVERBNEW="0", XAVERKPK=self.a.kpk,
-                           XAVERTMNEW=f"nodes:{CONST['XNODES']}")
+                           XAVERTMNEW=f"nodes:{nodes}")
                 r = subprocess.run([self.a.xh, "xmove", self.a.bin, self.a.sym, f.name], capture_output=True,
                                    text=True, env=env, check=True)
                 os.unlink(f.name)
@@ -217,8 +222,8 @@ class Xmove:
             with ThreadPoolExecutor(max_workers=jobs) as ex:
                 for res in ex.map(one, chunks):
                     for s, m in res:
-                        self.cache.put("x|" + " ".join(s), m)
-        return {s: self.cache.cache["x|" + " ".join(s)] for s in seqs}
+                        self.cache.put(tag + " ".join(s), m)
+        return {s: self.cache.cache[tag + " ".join(s)] for s in seqs}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -270,13 +275,15 @@ def build_tree(colour, ref, pool, xm, jobs, log):
         nodes_sf = C["SF_NODES_OWN"] if own_side else C["SF_NODES_OPP"]
         pool.run([(pool.multipv, f, nodes_sf) for f in sorted(set(fens.values()))])
         xmv = xm.batch([n.seq for n in need], jobs)
-        if own_side:   # the engine's own move scored, when the MultiPV lines do not hold it
-            extra = []
+        deep = xm.batch([n.seq for n in need], jobs, C["DEEP_NODES"]) if own_side and C["DEEP_NODES"] else {}
+        if own_side:   # the engine's own moves scored, when the MultiPV lines do not hold them
+            extra = set()
             for n in need:
                 mp = dict(map(tuple, pool.multipv(fens[n.seq], nodes_sf)))
-                if xmv[n.seq] not in mp:
-                    extra.append((pool.score, fens[n.seq], nodes_sf, xmv[n.seq]))
-            pool.run(extra)
+                for m in (xmv[n.seq], deep.get(n.seq)):
+                    if m and m not in mp:
+                        extra.add((pool.score, fens[n.seq], nodes_sf, m))
+            pool.run(sorted(extra, key=lambda t: t[1:]))
         nxt = {}
 
         def child(n, mv):
@@ -310,7 +317,17 @@ def build_tree(colour, ref, pool, xm, jobs, log):
                         b.pop()
                         if not rep:
                             cands.append((mv, v))
-                    if cands:
+                    dm = deep.get(n.seq)
+                    sd = None if dm is None else (d[dm] if dm in d else pool.score(f, C["SF_NODES_OWN"], dm))
+                    b2 = b.copy()
+                    if dm is not None:
+                        b2.push_uci(dm)
+                    if (dm is not None and sd is not None and sd >= best - C["DEEP_VETO"] and sd >= C["FLOOR"]
+                            and allowed(b, dm, ownno) and b2.epd() not in seen):
+                        # variant "deep": the engine's own long search, the black box only as a veto
+                        n.choice, n.why, n.dec = dm, "deep", True
+                        n.regret = C["DEEP_GAIN"] if dm != x else 0
+                    elif cands:
                         cm = [m for m, _ in cands]
                         if x in cm:
                             pick, n.why = x, "own"
@@ -320,6 +337,8 @@ def build_tree(colour, ref, pool, xm, jobs, log):
                             pick, n.why = cm[0], "best"
                         n.choice = pick
                         n.regret = min(C["REGRET_CAP"], max(0, dict(cands)[pick] - (sx if sx is not None else best)))
+                        if C["DEEP_NODES"]:          # the deep variant values a changed move alike, whoever chose it
+                            n.regret = C["DEEP_GAIN"] if pick != x else 0
                         n.dec = True
                     else:
                         n.why = "none: " + ("below the floor" if best < C["FLOOR"] else "no allowed move")
