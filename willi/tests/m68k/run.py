@@ -11,12 +11,20 @@ on tools/m68k-run's processor models:
                  the forms the 68020 and 68030 run faster), compiled for each
   68040          the default configuration and the 68020-040 routine set
 
-Each processor runs three builds of the same sources:
+Each processor runs three builds of the same sources, in the profile c/config.h gives it (the
+68000 and 68010 Willi II light, the 68020 to 68040 Willi II, the full profile):
   c      the C alone                                           bench d4
   check  the routines with their C beside them on every call   bench d4 (a difference stops it)
          (-DASM68K -DASM68K_CHECK)
   asm    the routines alone (-DASM68K)                         bench d4 and d5, verify d2
-Every bench must give the version's signatures for a 1 MB table (tests/signatures.json), every
+and two more kinds of run:
+  512k   the light profile as a 512 KB machine would run it: the 68000 with 512 KB of RAM in all,
+         a 64 KB table (-DWILLI_TT_KB=64), the routines alone, bench d4; it also reports the
+         memory the run took (the program's image, the heap, the stack's deepest reach)
+  willi1 Willi I (-DWILLI_PROFILE=0), every routine beside its C, bench d4, on the 68000, 68030
+         and 68040: with Willi II's options off, the evaluation and the quiescence run in the
+         routines, so this is where those two are compared with their C
+Every bench must give its version's signatures for its table (tests/signatures.json), every
 verify the host build's leaf counts and checksums. The clocks a node of the searches alone
 (the table clears between the bench positions left out) are printed for every model: the 68000
 and 68010 count exactly; the 68020 and 68030 count by their cost model (the manuals' timing
@@ -48,12 +56,24 @@ VERIFY_FENS = [
 # compiles for the 68000 (the pawn table's npass[] at offset 19), which the 68000 answers with an
 # address error; -fno-store-merging keeps the stores as written.
 TARGETS = {
-    "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000"},
-    "68020": {"flags": ["-m68020"], "set": "68020-030"},
-    "68030": {"flags": ["-m68030"], "set": "68020-030"},
-    "68040": {"flags": ["-m68040"], "set": "68020-040"},
+    "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000", "version": "Willi II light"},
+    "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi II"},
+    "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi II"},
+    "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi II"},
+    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64"], "set": "68000",
+                   "version": "Willi II light", "table": "HashKB=64", "variants": ["asm"]},
+    "68000-willi1": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX", "-DWILLI_PROFILE=0"], "set": "68000",
+                     "version": "Willi I", "variants": ["check"]},
+    "68030-willi1": {"flags": ["-m68030", "-DWILLI_PROFILE=0"], "set": "68020-030", "version": "Willi I",
+                     "variants": ["check"]},
+    "68040-willi1": {"flags": ["-m68040", "-DWILLI_PROFILE=0"], "set": "68020-040", "version": "Willi I",
+                     "variants": ["check"]},
 }
 RUNS = [("68000", "68000"), ("68010", "68000"), ("68020", "68020"), ("68030", "68030"), ("68040", "68040")]
+EXTRA = [("68000", "68000-512k", "asm", ["bench", "4", "mem"], "512k"),
+         ("68000", "68000-willi1", "check", ["bench", "4"], None),
+         ("68030", "68030-willi1", "check", ["bench", "4"], None),
+         ("68040", "68040-willi1", "check", ["bench", "4"], None)]
 COMMON = ["-O2", "-ffreestanding", "-nostdinc", "-isystem", os.path.join(HERE, "inc"),
           "-fleading-underscore", "-fno-pic", "-fno-pie", "-Wall", "-Wno-unused-function"]
 VARIANTS = {"c": [], "check": ["-DASM68K", "-DASM68K_CHECK"], "asm": ["-DASM68K"]}
@@ -104,8 +124,9 @@ def build(cc, out, target, variant):
     return elf
 
 
-def run(runner, cpu, elf, args):
-    r = subprocess.run([runner, "--stats", "--cpu", cpu, elf] + args, capture_output=True, text=True)
+def run(runner, cpu, elf, args, ram=None):
+    r = subprocess.run([runner, "--stats", "--cpu", cpu] + (["--ram", ram] if ram else []) + [elf] + args,
+                       capture_output=True, text=True)
     stats = re.search(r"(\d+) instructions, (\d+) clocks", r.stderr)
     return r.returncode, r.stdout, r.stderr, (int(stats.group(1)), int(stats.group(2))) if stats else None
 
@@ -121,43 +142,55 @@ def main():
     os.makedirs(a.out, exist_ok=True)
 
     spec = json.load(open(os.path.join(WILLI, "tests", "signatures.json")))["versions"]
-    version = list(spec)[-1]
-    want_bench = {b["depth"]: (b["nodes"], b["signature"]) for b in spec[version]["bench"]
-                  if b["options"] == ["Hash=1"] and b["depth"] in (4, 5)}
+
+    def want_bench(target, depth):
+        t = TARGETS[target]
+        for b in spec[t["version"]]["bench"]:
+            if b["options"] == [t.get("table", "Hash=1")] and b["depth"] == depth:
+                return b["nodes"], b["signature"]
+        raise SystemExit("run.py: %s has no bench d%d line for %s" % (t["version"], depth, target))
     want_verify = []
     for fen in VERIFY_FENS:
         line = sh([a.host, "verify", "2", fen]).splitlines()[-1]
         want_verify.append(" ".join(line.split()[:5]))      # "verify d2 N sum S"
 
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
-        elfs = {(t, v): pool.submit(build, a.cc, a.out, t, v) for t in TARGETS for v in VARIANTS}
+        elfs = {(t, v): pool.submit(build, a.cc, a.out, t, v) for t in TARGETS
+                for v in TARGETS[t].get("variants", VARIANTS)}
         elfs = {k: f.result() for k, f in elfs.items()}
 
-        jobs = []
+        jobs = []                        # (cpu, target, variant, args, ram)
         for cpu, target in RUNS:
-            jobs.append((cpu, "c", ["bench", "4"]))
-            jobs.append((cpu, "check", ["bench", "4"]))
-            jobs.append((cpu, "asm", ["bench", "4"]))
-            jobs.append((cpu, "asm", ["bench", "5"]))
-            jobs.append((cpu, "asm", ["verify", "2"]))
-        target_of = dict(RUNS)
-        futures = [(j, pool.submit(run, a.runner, j[0], elfs[(target_of[j[0]], j[1])], j[2])) for j in jobs]
+            jobs.append((cpu, target, "c", ["bench", "4"], None))
+            jobs.append((cpu, target, "check", ["bench", "4"], None))
+            jobs.append((cpu, target, "asm", ["bench", "4"], None))
+            jobs.append((cpu, target, "asm", ["bench", "5"], None))
+            jobs.append((cpu, target, "asm", ["verify", "2"], None))
+        jobs += EXTRA
+        futures = [(j, pool.submit(run, a.runner, j[0], elfs[(j[1], j[2])], j[3], j[4])) for j in jobs]
         results = [(j, f.result()) for j, f in futures]
 
     fails = 0
     clocks = {}
-    for (cpu, variant, args), (code, out, err, stats) in results:
+    memory = None
+    for (cpu, target, variant, args, ram), (code, out, err, stats) in results:
         label = "%s %-5s %s" % (cpu, variant, " ".join(args))
+        if target != dict(RUNS).get(cpu):
+            label = "%s %-5s %s (%s%s)" % (cpu, variant, " ".join(args), TARGETS[target]["version"],
+                                            ", %s RAM, %s" % (ram, TARGETS[target]["table"]) if ram else "")
         if args[0] == "bench":
             m = re.search(r"bench total d(\d+) nodes (\d+) signature ([0-9a-f]{8})", out)
             got = (int(m.group(2)), m.group(3)) if m else None
-            want = want_bench[int(args[1])]
+            want = want_bench(target, int(args[1]))
             ok = code == 0 and got == want
             print("%s %s: %s" % ("PASS" if ok else "FAIL", label,
                                  "%d nodes, %s" % got if got else (err.strip() or "no result")))
             sc = re.search(r"bench search clocks ([0-9a-f]{16})", out)
-            if ok and sc:
+            if ok and sc and target == dict(RUNS).get(cpu):
                 clocks[(cpu, variant, args[1])] = int(sc.group(1), 16) / got[0]
+            mem = re.search(r"memory image (\d+) heap (\d+) stack (\d+)", out)
+            if ok and mem:
+                memory = (ram, [int(x) for x in mem.groups()], int(sc.group(1), 16) / got[0] if sc else 0)
         else:
             got = [" ".join(l.split()[:5]) for l in out.splitlines() if l.startswith("verify")]
             ok = code == 0 and got == want_verify
@@ -175,8 +208,14 @@ def main():
             n = len(os.listdir(os.path.join(WILLI, "m68k", TARGETS[dict(RUNS)[cpu]]["set"])))
             print("  %s (%s): C %.0f, with the %d routines %.0f (%+.0f %% nodes a second)"
                   % (cpu, model, c, n, s, (c / s - 1) * 100))
-    print("m68k: %s on the 68000, 68010, 68020, 68030 and 68040: %s" %
-          (version, "every build node for node the host's" if not fails else "%d FAILED" % fails))
+    if memory:
+        ram, (image, heap, stack), cn = memory
+        total = int(ram[:-1]) * 1024
+        print("  68000 (exact), Willi II light in a %s machine, 64 KB table: %.0f; the program %d bytes, the heap"
+              " (the table) %d, the stack at most %d, %d of %d bytes unused" % (ram, cn, image, heap, stack,
+                                                                               total - image - heap - stack, total))
+    print("m68k: Willi II light on the 68000 and 68010, Willi II on the 68020, 68030 and 68040, Willi I beside"
+          " its C: %s" % ("every build node for node the host's" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
 
 
