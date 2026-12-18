@@ -1,0 +1,674 @@
+; pk8.lh: the shell, the program the player sees: the PC-1500's keys and its line of 26 characters, and the game.
+;
+; BASIC starts it (CALL EBASE) and gets it back for the board print (UMR 1: three BASIC lines print the board on the
+; CE-150 with LPRINT, then CALL again) or at the end (UMR 0: CL on an empty line). The game stays in RAM between calls.
+;
+; The line shows the engine's last move, its score (centipawns, the engine's view) and depth, then the player's input.
+; Keys: A-H and 1-8 type a move (E2E4; a fifth letter Q, R, B or N promotes), ENTER plays it, CL clears it (on an empty
+; line: back to BASIC). On an empty line: up and down show the board rank by rank (White's men in capitals), T takes
+; back a move pair, S lets the engine play the side to move, N starts a new game, P prints the board (BASIC's LPRINT).
+; The ROM entries as MicroChess for the PC-1500 uses them (measured on the native exhibit, 16 Dec 2026): E243 waits for
+; a key (its code in A; X and U clobbered, Y kept), FCA0 is the ROM's font (5 columns a character, bit 0 the top dot),
+; the LCD's columns lie in 7600-764D and 7700-774D (lcd.ts columnAddress).
+KWAIT   = 0E243h
+FONT    = 0FCA0h
+CPOS    = 0AFh              ; the shell's cells (00AF-00C4): the text position (0-25)
+ZTMP    = 0B0h
+SHUM    = 0B1h              ; the player's colour (0, 8)
+SHON    = 0B2h              ; 1: a game is going on
+NBUF    = 0B3h              ; the characters typed (0-5), then the characters
+IBUF    = 0B4h              ; (B4-B8)
+SFLD    = 0B9h              ; the input field's first position
+SRANK   = 0BAh              ; the rank viewer's rank 1-8
+SPL     = 0BBh              ; the text pointer's low byte (the texts share one page)
+NUMH    = 0BCh              ; PUTN's number
+NUML    = 0BDh
+SDIG    = 0BEh              ; PUTN: a digit printed
+BKPH    = 0BFh              ; FBACK: the game record's pointer (POSKEY uses PT)
+BKPL    = 0C0h
+
+;===================================================================== the entry from BASIC
+EBASE:  PSH X
+        PSH Y
+        PSH U
+        LDX S
+        LDA XH
+        STA (SPSVH)
+        LDA XL
+        STA (SPSVL)
+        LDI S,STKTOP
+        SJP SHELL
+        LDA (SPSVH)
+        STA XH
+        LDA (SPSVL)
+        STA XL
+        STX S
+        POP U
+        POP Y
+        POP X
+        RTN
+
+SHELL:  LDA (SHON)
+        BZR SHL0
+SHNEW:  LDI A,<TLEVEL       ; a new game: the level (1-9), the colour
+        SJP MSGK
+        SEC
+        SBI A,31h
+        CPI A,9
+        BCS SHNEW
+        INC A               ; the budget: 64 x level units of 16 nodes (about 11 s a level at 90 nodes/s)
+        STA (TMODEH)
+        SHL
+        SHL
+        SHL
+        SHL
+        SHL
+        SHL
+        STA (TMODEL)
+        LDA (TMODEH)
+        SHR
+        SHR
+        STA (TMODEH)
+        LDI A,DLIM0
+        STA (DLIM)
+        LDI A,<TWHITE
+        SJP MSGK
+        CPI A,59h           ; Y: the player takes White
+        BZS SHN0
+        LDI A,8
+        BCH SHN1
+SHN0:   LDI A,0
+SHN1:   STA (SHUM)
+        SJP NEWPOS
+        LDI A,1
+        STA (SHON)
+        SJP CLS
+SHL0:   SJP FSTAT           ; the game over?
+        LDA (UMR)
+        BZS SHL1
+        SHL                 ; its text: TOVER + 4 x (state - 1) holds the low byte of each message
+        SHL
+        REC
+        ADI A,<TOVER-4
+        STA XL
+        LDI XH,>TOVER
+        LDA (X)             ; (after the engine's last move on the line, when it made it)
+        SJP PUTS
+        SJP KGET
+        LDI A,0
+        STA (SHON)
+        BCH SHNEW
+SHL1:   LDA (STM)
+        CPA (SHUM)
+        BZS SHIN
+        LDI A,<TTHINK       ; the engine's move
+        SJP MSG
+        SJP FTHINK
+        SJP CLS
+        SJP PUTMV
+        LDA (RKIND)
+        BZR SHL2
+        LDI A,20h           ; its score (centipawns, its own view) and depth
+        SJP PUTC
+        LDA (RSCH)
+        EAI 80h
+        STA (NUMH)
+        LDA (RSCL)
+        STA (NUML)
+        SJP PUTSN
+        LDI A,<TDEP
+        SJP PUTS
+        LDI A,0
+        STA (NUMH)
+        LDA (RDEP)
+        STA (NUML)
+        SJP PUTN
+SHL2:   LDI A,20h
+        SJP PUTC
+        BCH SHL0
+; the player's input field after the line's text
+SHIN:   LDA (CPOS)
+        STA (SFLD)
+SHI0:   LDI A,0
+        STA (NBUF)
+SHK:    SJP KGET
+        CPI A,0Dh           ; ENTER
+        BZS SHENT
+        CPI A,18h           ; CL
+        BZS SHCL
+        STA (TA)
+        LDA (NBUF)
+        BZR SHK2
+        LDA (TA)            ; an empty line: the commands
+        CPI A,0Ah
+        BZS SHUP
+        CPI A,0Bh
+        BZS SHDN
+        CPI A,54h           ; T: take back
+        BZR SHK1
+        SJP FBACK
+        BCH SHRD
+SHK1:   CPI A,53h           ; S: the engine takes the side to move
+        BZR SHK1A
+        LDA (SHUM)
+        EAI 8
+        STA (SHUM)
+        BCH SHRD
+SHK1A:  CPI A,4Eh           ; N: a new game
+        BZS SHNEW
+        CPI A,50h           ; P: the board to BASIC's printer lines
+        BZR SHK2
+        LDI A,1
+        STA (UMR)
+        RTN
+SHK2:   LDA (NBUF)          ; a move's character: a file (A-H) at 0 and 2, a rank (1-8) at 1 and 3, then Q R B N
+        CPI A,5
+        BCS SHK
+        CPI A,4
+        BZS SHKP
+        SHR
+        LDA (TA)
+        BCS SHKR
+        SEC
+        SBI A,41h
+        CPI A,8
+        BCS SHK
+        BCH SHKS
+SHKR:   SEC
+        SBI A,31h
+        CPI A,8
+        BCS SHK
+        BCH SHKS
+SHKP:   LDA (TA)
+        CPI A,51h
+        BZS SHKS
+        CPI A,52h
+        BZS SHKS
+        CPI A,42h
+        BZS SHKS
+        CPI A,4Eh
+        BZR SHK
+SHKS:   LDA (NBUF)          ; stored and shown
+        REC
+        ADI A,IBUF
+        STA XL
+        LDI XH,0
+        LDA (TA)
+        STA (X)
+        SJP PUTC
+        ADI (NBUF),1
+        BCH SHK
+SHENT:  LDA (NBUF)          ; ENTER: play the move
+        CPI A,4
+        BCR SHK
+        SJP FMOVE
+        LDA (UMR)
+        BZS SHRD
+        LDI A,<TILL
+        SJP MSGK
+SHRD:   SJP CLS             ; the line again (the move is made or refused)
+        JMP SHL0
+SHCL:   LDA (NBUF)          ; CL: the field cleared; on an empty line, back to BASIC
+        BZR SHCL1
+        LDI A,0
+        STA (UMR)
+        RTN
+SHCL1:  LDA (SFLD)
+        STA (CPOS)
+SHCL2:  LDI A,20h
+        SJP PUTC
+        ADI (NBUF),0FFh
+        BZR SHCL2
+        LDA (SFLD)
+        STA (CPOS)
+        BCH SHI0
+; the rank viewer: up and down
+SHUP:   LDA (SRANK)
+        INC A
+        CPI A,9
+        BCR SHV
+        LDI A,1
+        BCH SHV
+SHDN:   LDA (SRANK)
+        DEC A
+        BCR SHD8            ; (none shown yet: from the top)
+        BZR SHV
+SHD8:   LDI A,8
+SHV:    STA (SRANK)
+        SJP CLS
+        LDA (SRANK)
+        ORI A,30h
+        SJP PUTC
+        LDI A,20h
+        SJP PUTC
+        LDA (SRANK)         ; the rank's squares: X = BRD + 16 (rank - 1)
+        DEC A
+        AEX
+        STA (TB)
+SHV1:   LDA (TB)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        STA (TC)
+        ANI A,7
+        TBLA PCHR
+        STA (TD)
+        LDA (TC)
+        CPI A,9
+        LDA (TD)
+        BCR SHV2
+        ORI A,20h           ; Black's men in small letters
+SHV2:   SJP PUTC
+        ADI (TB),1
+        LDA (TB)
+        ANI A,08h
+        BZS SHV1
+        SJP KGET
+        CPI A,0Ah
+        BZS SHUP
+        CPI A,0Bh
+        BZS SHDN
+        BCH SHRD
+
+;===================================================================== the line
+; CLS: the line empty, position 0
+CLS:    LDI XH,76h
+        LDI XL,0
+        LDI A,0
+CLS1:   SIN X
+        CPI XL,4Eh
+        BZR CLS1
+        LDI XH,77h
+        LDI XL,0
+CLS2:   SIN X
+        CPI XL,4Eh
+        BZR CLS2
+        STA (CPOS)
+        RTN
+; MSG: the line cleared, the text A (its low byte in the texts' page) shown. MSGK: then a key (in A).
+MSGK:   SJP MSG
+KGET:   SJP KWAIT           ; a key from the ROM (its code also stirs the book's choice)
+        STA (ZTMP)
+        LDA (RSEED)
+        SHL
+        SHL
+        ADC (RSEED)
+        ADC (ZTMP)
+        STA (RSEED)
+        LDA (ZTMP)
+        RTN
+MSG:    STA (SPL)
+        SJP CLS
+        LDA (SPL)
+; PUTS: the text A (low byte; the last character has bit 7 set)
+PUTS:   STA (SPL)
+PS1:    LDA (SPL)
+        STA XL
+        LDI XH,>TEXTS
+        LDA (X)
+        PSH A
+        ANI A,7Fh
+        SJP PUTC
+        ADI (SPL),1
+        POP A
+        BII A,80h
+        BZS PS1
+        RTN
+; PUTMV: the move RBEST as E2E4 (and the promotion's letter)
+PUTMV:  LDA (RBEST)
+        SJP PUTSQ
+        LDA (RBESTT)
+        SJP PUTSQ
+        LDA (RBESTF)
+        ANI A,7
+        CPI A,2
+        BCR PM1
+        TBLA PCHR
+        SJP PUTC
+PM1:    RTN
+PUTSQ:  STA (TL)            ; (not ZTMP: COLW's)
+        ANI A,7
+        ORI A,40h
+        INC A
+        SJP PUTC
+        LDA (TL)
+        AEX
+        ANI A,7
+        ORI A,30h
+        INC A
+        JMP PUTC
+; PUTSN: NUM as a signed number; PUTN: unsigned, no leading zeros
+PUTSN:  LDA (NUMH)
+        BII A,80h
+        BZS PSN1
+        LDI A,0
+        SEC
+        SBC (NUML)
+        STA (NUML)
+        LDI A,0
+        SBC (NUMH)
+        STA (NUMH)
+        LDI A,2Dh
+        BCH PSN2
+PSN1:   LDI A,2Bh
+PSN2:   SJP PUTC
+PUTN:   LDI A,0
+        STA (SDIG)
+        LDI A,0
+        STA (TB)            ; the power's index
+PN1:    LDA (TB)
+        TBLA POW10
+        STA (TC)            ; the power (low, high)
+        INC XL
+        LDA (X)
+        STA (TD)
+        LDI A,0
+        STA (TE)            ; the digit
+PN2:    LDA (NUML)
+        SEC
+        SBC (TC)
+        STA (TA)
+        LDA (NUMH)
+        SBC (TD)
+        BCR PN3
+        STA (NUMH)
+        LDA (TA)
+        STA (NUML)
+        ADI (TE),1
+        BCH PN2
+PN3:    LDA (TE)
+        ORA (SDIG)
+        BZS PN4
+        STA (SDIG)
+        LDA (TE)
+        ORI A,30h
+        SJP PUTC
+PN4:    LDA (TB)
+        REC
+        ADI A,2
+        STA (TB)
+        CPI A,8
+        BZR PN1
+        LDA (NUML)
+        ORI A,30h
+; PUTC: the character A (20h-7Fh) at CPOS (6 columns a position); CPOS + 1. Keeps Y.
+PUTC:   PSH Y
+        SEC
+        SBI A,20h           ; X := FONT + 5 x (A - 20h)
+        LDI XH,>FONT
+        LDI XL,<FONT
+        ADR X
+        ADR X
+        ADR X
+        ADR X
+        ADR X
+        LDA (CPOS)          ; YL := the first column, 6 x position
+        SHL
+        STA YL
+        SHL
+        ADC YL
+        STA YL
+        LDI YH,5            ; five columns
+PC1:    LIN X
+        SJP COLW
+        INC YL
+        DEC YH
+        BZR PC1
+        ADI (CPOS),1
+        POP Y
+        RTN
+; COLW: the dots A of column YL (0-155): the upper four in one byte, the lower three in the next; columns 0-38 and
+; 78-116 in 7600-764D, 39-77 and 117-155 in 7700-774D; the first 39 of each block in the low nibbles.
+COLW:   PSH A
+        LDI UH,76h
+        LDA YL
+        CPI A,4Eh
+        BCR CW1
+        SBI A,4Eh           ; (C set: no borrow)
+CW1:    CPI A,27h
+        BCR CW2
+        SBI A,27h
+        LDI UH,77h
+CW2:    SHL
+        STA UL
+        POP A
+        PSH A
+        ANI A,0Fh
+        SJP NIBW
+        INC UL
+        POP A
+        SHR
+        SHR
+        SHR
+        SHR
+        ANI A,07h
+NIBW:   STA (ZTMP)          ; A (a nibble) into (U): the low nibble for columns < 78, else the high one
+        LDA YL
+        CPI A,4Eh           ; C: the high nibble (LDA, ANI, ORA keep C)
+        LDA (U)
+        BCR NW0
+        AEX
+NW0:    ANI A,0F0h
+        ORA (ZTMP)
+        BCR NW1
+        AEX
+NW1:    STA (U)
+        RTN
+
+;===================================================================== the moves
+; FMOVE: the typed move (IBUF: file, rank, file, rank, perhaps the promotion's letter) played if it is legal.
+; UMR 0 played, 1 not a legal move.
+FMOVE:  LDA (IBUF+1)
+        SJP FSQ
+        STA (TL)
+        LDA (IBUF)
+        SEC
+        SBI A,41h
+        ORA (TL)
+        STA (UMF)
+        LDA (IBUF+3)
+        SJP FSQ
+        STA (TL)
+        LDA (IBUF+2)
+        SEC
+        SBI A,41h
+        ORA (TL)
+        STA (UMT)
+        LDI A,7             ; the promotion: Q 7 (also when none is typed), R 6, B 5, N 2
+        STA (UMP)
+        LDA (NBUF)
+        CPI A,5
+        BCR FMV1
+        LDA (IBUF+4)
+        CPI A,52h
+        BZR FMV0
+        LDI A,6
+FMV0:   CPI A,42h
+        BZR FMV0A
+        LDI A,5
+FMV0A:  CPI A,4Eh
+        BZR FMV0B
+        LDI A,2
+FMV0B:  CPI A,9
+        BCS FMV1
+        STA (UMP)
+FMV1:   SJP GENLEG
+        SJP FFIND
+        BZR FMV9
+        SJP GAMEMV
+        LDI A,0
+        STA (UMR)
+        RTN
+FMV9:   LDI A,1
+        STA (UMR)
+        RTN
+FSQ:    SEC                 ; (the rank's digit '1'-'8') x 16
+        SBI A,31h
+        AEX
+        RTN
+; FFIND: HLP = the entry in MVSTK .. MVHI with from UMF, to UMT and, for a promotion, the piece UMP (0 or 7: the
+; queen). Z: found; NZ: none.
+FFIND:  LDA (UMP)
+        STA (TMPB)
+        LDI A,>MVSTK
+        STA (HLPH)
+        LDI A,<MVSTK
+        STA (HLPL)
+FF1:    LDA (HLPL)
+        CPA (MVHIL)
+        BZR FF2
+        LDA (HLPH)
+        CPA (MVHIH)
+        BZR FF2
+        LDI A,1
+        RTN
+FF2:    LD16 X, HLPH, HLPL
+        INC X
+        LIN X
+        CPA (UMF)
+        BZR FF3
+        LIN X
+        CPA (UMT)
+        BZR FF3
+        LDA (X)
+        ANI A,7
+        CPI A,2
+        BCR FF4             ; no promotion (0) or the flag's type is not a piece: take it
+        CPA (TMPB)
+        BZR FF3
+FF4:    LDI A,0
+        RTN
+FF3:    LDA (HLPL)
+        REC
+        ADI A,4
+        STA (HLPL)
+        BCR FF1
+        ADI (HLPH),1
+        BCH FF1
+; FTHINK: THINK, then its move into the game
+FTHINK: SJP THINK
+        SJP GENLEG
+        LDA (RBEST)
+        STA (UMF)
+        LDA (RBESTT)
+        STA (UMT)
+        LDA (RBESTF)
+        ANI A,7
+        STA (UMP)
+        SJP FFIND
+        BZR FTH9
+        SJP GAMEMV
+FTH9:   RTN
+; FSTAT: the game's state
+FSTAT:  SJP CHKME
+        STA (UMT)
+        SJP GENLEG
+        LDA (MVHIL)
+        CPI A,<MVSTK
+        BZR FST1
+        LDA (MVHIH)
+        CPI A,>MVSTK
+        BZR FST1
+        LDA (UMT)           ; no legal move: mate or stalemate
+        BZS FST2
+        LDI A,1
+        BCH FST9
+FST2:   LDI A,2
+        BCH FST9
+FST1:   LDA (HMC)
+        CPI A,100
+        BCR FST3
+        LDI A,3
+        BCH FST9
+FST3:   SJP REPCNT
+        CPI A,2
+        BCR FST4
+        LDI A,4
+        BCH FST9
+FST4:   SJP INSUF
+        BZR FST5
+        LDI A,5
+        BCH FST9
+FST5:   LDI A,0
+FST9:   STA (UMR)
+        RTN
+; FBACK: take back two plies: the moves of the record replayed from the start position
+FBACK:  LDA (NPLYH)
+        BZR FBK1
+        LDA (NPLYL)
+        CPI A,2
+        BCS FBK1
+        LDI A,1
+        STA (UMR)
+        RTN
+FBK1:   LDA (CAPN)          ; a record that GCAP has compacted cannot be replayed
+        BZS FBK2
+        LDI A,1
+        STA (UMR)
+        RTN
+FBK2:   LDA (NPLYL)
+        SEC
+        SBI A,2
+        STA (NUML)
+        LDA (NPLYH)
+        SBI A,0
+        STA (NUMH)
+        LDA (BOOKOK)
+        STA (TMPC)
+        SJP NEWPOS
+        LDA (TMPC)
+        STA (BOOKOK)
+        LDI A,>GAME
+        STA (BKPH)
+        LDI A,<GAME
+        STA (BKPL)
+FBK3:   LDA (NUML)
+        ORA (NUMH)
+        BZS FBK9
+        LD16 X, BKPH, BKPL
+        LIN X
+        STA (UMF)
+        LIN X
+        STA (UMT)
+        LDA (X)
+        ANI A,7
+        STA (UMP)
+        LDA (BKPL)
+        REC
+        ADI A,3
+        STA (BKPL)
+        BCR FBK4
+        ADI (BKPH),1
+FBK4:   SJP GENLEG
+        SJP FFIND
+        SJP GAMEMV
+        LDA (NUML)
+        SEC
+        SBI A,1
+        STA (NUML)
+        LDA (NUMH)
+        SBI A,0
+        STA (NUMH)
+        BCH FBK3
+FBK9:   LDI A,0
+        STA (UMR)
+        RTN
+
+;===================================================================== the texts and the shell's tables (in G13: one page)
+;@gap G13
+TEXTS:
+TLEVEL: .db "LEVEL 1-",0B9h
+TWHITE: .db "PLAY WHITE? Y/",0CEh
+TTHINK: .db "THINKING",0AEh
+TILL:   .db "ILLEGA",0CCh
+TDEP:   .db " ",0C4h
+TMATE:  .db "CHECKMAT",0C5h
+TSTAL:  .db "STALEMAT",0C5h
+TD50:   .db "DRAW: 50 MOVE",0D3h
+TDREP:  .db "DRAW: REPETITIO",0CEh
+TDMAT:  .db "DRAW: MATERIA",0CCh
+TOVER:  .db <TMATE,0,0,0,<TSTAL,0,0,0,<TD50,0,0,0,<TDREP,0,0,0,<TDMAT
+TEXTEND:
+PCHR:   .db ".PNK.BRQ"
+POW10:  .dw 1027h,0E803h,6400h,0A00h      ; 10000, 1000, 100, 10 (low byte first)
+;@endgap

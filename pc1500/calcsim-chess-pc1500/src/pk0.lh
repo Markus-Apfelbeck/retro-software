@@ -1,0 +1,260 @@
+; CalcSim Chess PC-1500: the LEO pocket engine (pocket-rb-h1) for the Sharp PC-1500A with the CE-161.
+; Copyright 2026 calcsim. MIT License. The algorithm is LEO's (CHESS64-2026, chessc64 b0/engine.a, the flag chain
+; b0core-pocket-rb-h1.a); lineage MicroChess 1976, Peter Jennings (MIT).
+;
+; The 6510 core is the oracle: on the same position this program must search the same nodes in the same order. It
+; is a hand translation, routine by routine, with a register plan of its own (the README's "The port"). Where a
+; routine keeps the 6510's name it keeps its contract (inputs, outputs, the cells it leaves); the head of each routine
+; states what differs.
+;
+; pk0.lh: the memory map, the cells, the shared macros.
+;
+; Memory (PC-1500A + CE-161): BASIC sees one area 0000-57FF, of which 0000-00C4 is its reserve area (the DEF keys'
+; texts). The engine keeps its cells there (0000-00C0): nothing reads the reserve area while the program runs. The
+; BASIC lines of the board print lie at 00C5; the engine's pages begin at EBP x 100h (pk9.lh). The pages that are
+; indexed by a square (BRD, SLT, DIRT, SATK, HIST, the value tables) are page-aligned, so a square in XL and the page
+; in XH address an entry directly.
+
+SENT    = 8                 ; the board's off-board cell: "black, no piece", never a capture, never empty
+
+;===================================================================== page 0: the cells
+; MFROM .. S2H is the undo record, in this order (RECLEN bytes, copied by TIN in MAKE and UNMAKE).
+MFROM   = 00h
+MTO     = 01h
+MFLAG   = 02h
+MPC     = 03h
+MSLOT   = 04h
+MCSL    = 05h
+MCAP    = 06h
+MCSQ    = 07h
+CASTL   = 08h
+EPSQ    = 09h
+HMC     = 0Ah
+SCL     = 0Bh               ; SCORE, White's view (low, high)
+SCH     = 0Ch
+S2L     = 0Dh               ; SCOREE: end game minus middle game, White's view
+S2H     = 0Eh
+RECLEN  = 15
+STM     = 0Fh               ; the side to move: 0 White, 8 Black
+PHASE   = 10h
+PPOK    = 11h               ; 1: the passed-pawn term PPCV is this position's
+PPOKP   = 12h               ; 1: the pawn lists are this position's
+UPTRH   = 13h               ; the next free undo record
+UPTRL   = 14h
+GFROM   = 15h               ; GEN: the from square, the piece, the target, the flag
+GCODE   = 16h
+GTO     = 17h
+GFLG    = 18h
+CAPONL  = 19h               ; 1: captures and queening only
+QSTG    = 1Ah               ; 1: the quiet stage (ADDMV drops what the capture stage had)
+QCHK    = 1Bh               ; 1: the quiescence's check stage (quiet moves kept only when they give check)
+QCKS    = 1Ch               ; the king the check stage aims at
+KIL1F   = 1Dh               ; this node's killers (from, to)
+KIL1T   = 1Eh
+KIL2F   = 1Fh
+KIL2T   = 20h
+TSQ     = 21h               ; temporaries (the 6510's TA .. TL, MTMP)
+TD      = 22h
+TE      = 23h
+TCODE   = 24h
+TA      = 25h
+TB      = 26h
+TC      = 27h
+TL      = 28h
+ATBY    = 29h               ; the attacking colour (0, 8)
+RVL     = 2Ah               ; EVAL's and SEARCH's result (biased by 8000h)
+RVH     = 2Bh
+ALPHAL  = 2Ch               ; ALPHA .. MVHI: the order of the frame's fields 0-8 (FRSV, CHRST copy them by TIN)
+ALPHAH  = 2Dh
+DEPTH   = 2Eh
+LEGAL   = 2Fh
+INCHK   = 30h               ; bit 0 in check, 4 a queening in a captures list, 6 the quiet stage owed, 7 unsorted
+MVCURH  = 31h               ; the move stack: the current entry, this node's end, the next free one
+MVCURL  = 32h
+MVHIH   = 33h
+MVHIL   = 34h
+BETAL   = 35h
+BETAH   = 36h
+PLY     = 37h
+FRPH    = 38h               ; FRAMES + 16 PLY: this ply's frame record
+FRPL    = 39h
+MVPUTH  = 3Ah
+MVPUTL  = 3Bh
+NODES   = 3Ch               ; 4 bytes, low first
+ABORT   = 40h
+ENDG    = 41h               ; 08h middle game, 80h end game
+FUTON   = 42h
+FUTVL   = 43h
+FUTVH   = 44h
+NULLPLY = 45h
+SEET    = 46h               ; SEE: the target, the list's end, the colour to take next, the value on the target
+SEEEND  = 47h
+SEESD   = 48h
+SEECUR  = 49h
+SEEN    = 4Ah
+SEED    = 4Bh
+SEEBV   = 4Ch
+SEEBS   = 4Dh
+PPCVL   = 4Eh               ; the passed-pawn term (2)
+PPCVH   = 4Fh
+PPNW    = 50h
+PPNB    = 51h
+PKKW    = 52h
+PKKB    = 53h
+PKS     = 54h
+PKF     = 55h
+PKT2    = 56h
+PEQA    = 57h
+MUA     = 58h
+MUB     = 59h
+MUWK    = 5Ah
+TLIMH   = 5Bh               ; the node budget of this move (in units of 16 nodes)
+TLIML   = 5Ch
+NCMASK  = 5Dh
+CDEP    = 5Eh
+DLIM    = 5Fh
+RALPHAL = 60h
+RALPHAH = 61h
+RBETAL  = 62h
+RBETAH  = 63h
+RASPF   = 64h
+RASPR   = 65h
+RIDXH   = 66h
+RIDXL   = 67h
+RBIH    = 68h
+RBIL    = 69h
+RMLOH   = 6Ah
+RMLOL   = 6Bh
+RMHIH   = 6Ch
+RMHIL   = 6Dh
+RBEST   = 6Eh               ; the chosen move: from, to, flag
+RBESTT  = 6Fh
+RBESTF  = 70h
+RSCL    = 71h
+RSCH    = 72h
+RDEP    = 73h
+RKIND   = 74h               ; 0 search, 1 book, 2 the only move
+RLAST   = 75h
+NPLYH   = 76h               ; the moves in GAME
+NPLYL   = 77h
+BOOKOK  = 78h
+CAPN    = 79h
+RGEN    = 7Ah               ; REPB
+RND     = 7Bh
+RK      = 7Ch
+RGI     = 7Dh
+RT      = 7Eh
+RF      = 7Fh
+RP      = 80h
+RVS     = 81h
+RGNH    = 82h
+RGNL    = 83h
+RUH     = 84h               ; REPB's walk through the undo records
+RUL     = 85h
+PT2H    = 86h               ; the game record's pointer (REPB, GAMEMV, BOOK)
+PT2L    = 87h
+PTH     = 88h
+PTL     = 89h
+TMPWH   = 8Ah
+TMPWL   = 8Bh
+NCAND   = 8Ch
+HLPH    = 8Dh               ; the move entry given to GAMEMV, SETBST
+HLPL    = 8Eh
+TMODEH  = 8Fh               ; the move's budget (16 nodes a unit); 7FFFh none
+TMODEL  = 90h
+GCLOST  = 91h               ; 91-98: the game ply that took each castling right (low, high; FFFFh none)
+MTMP    = 99h
+GSLOT   = 9Ah
+AKT     = 9Bh               ; ATTKD's count
+PKBH    = 9Ch               ; PICK: the best entry
+PKBL    = 9Dh
+THTL    = 9Eh               ; THRT: the mover's value, the slot, the slots' end, the victim's square
+THSL    = 9Fh
+THSE    = 0A0h
+THTC    = 0A1h
+SEEF    = 0A2h              ; SEE: the capturer's square
+TMPA    = 0A3h              ; TMPA-TMPD: four scratch cells in a run
+TMPB    = 0A4h
+TMPC    = 0A5h
+TMPD    = 0A6h
+RSEED   = 0A7h              ; the book's choice (the shell sets it)
+UMF     = 0A8h              ; the shell's move: from, to, promotion piece (0: a queen), the answer
+UMT     = 0A9h
+UMP     = 0AAh
+UMR     = 0ABh
+SPSVH   = 0ACh              ; the caller's stack pointer
+SPSVL   = 0ADh
+GMASK   = 0AEh              ; GEN: the colour mask of the side to move (STM)
+CELLEND = 0AFh
+
+;===================================================================== the pages
+; (addresses in pk9.lh, which lays everything out; these are the names)
+; BRD     the board: the piece code of each square, SENT in every off-board cell
+; SLT     the slot of the piece on each square
+; DIRT    the line step of a square difference ((a - b) & FFh), 0 none (the 6510's DIRT)
+; SATK    the kinds of piece that reach a target from a square, by 80h - (target - square) (the 6510's FSATK 2)
+; HIST    the history: one page, index = the to-square | the class bits (FHIST1)
+; CT      one 16-byte record per piece code (below)
+; VTL0-2  per value group: the low bytes of the piece-square values at idx (bit 3 clear) and the end-game
+;         difference (U = (eg - mg) XOR 80h) at idx | 8; VTH0-2: the high bytes at idx
+; GTF/GTQ GEN's dispatch: 16 bytes of code per piece code
+CT_VTP  = 0                 ; VTL page
+CT_VTX  = 1                 ; the index's half and rank flip (XOR with the square)
+CT_VTH  = 2                 ; VTH page
+CT_VTP2 = 3                 ; VTL page again (MAKE's scmove reads the pages in this order)
+CT_PHW  = 4                 ; the phase weight
+CT_EPCN = 5                 ; the count of pieces with this code
+CT_KMSK = 6                 ; the kinds of attack (SEE's KMSK)
+CT_HOR  = 7                 ; the history's class bits (GHOR)
+CT_MVVB = 8                 ; the victim's MVV term
+
+MAXPLY  = 40
+MAXNP   = 100               ; the game record's length (plies); GCAP drops ECAPK when it is full
+ECAPK   = 50
+MVNL    = 320               ; the move stack's node limit (entries)
+LOWBL   = 0D0h              ; -30000 biased: 0AD0h; +30000: F530h
+LOWBH   = 0Ah
+MATELL  = 0A8h              ; mated (-7000) + ply: 64A8h
+MATELH  = 64h
+HMT     = 150
+FUTM    = 150
+RFPD    = 3
+ASPD    = 3
+ASPW    = 50
+LMRN    = 4
+LMRD    = 2
+NULLD   = 2
+QSDM    = 200
+DLIM0   = 30
+PESS    = 6
+PEQH    = 2
+PKOFS   = 3
+
+;===================================================================== macros
+.macro LD16 xr, cellh, celll   ; register := the 16-bit cell pair
+        LDA (\cellh)
+        STA \xrH
+        LDA (\celll)
+        STA \xrL
+.endm
+.macro ST16 xr, cellh, celll
+        LDA \xrH
+        STA (\cellh)
+        LDA \xrL
+        STA (\celll)
+.endm
+.macro MV16 dh, dl, sh, sl     ; cell pair := cell pair
+        LDA (\sh)
+        STA (\dh)
+        LDA (\sl)
+        STA (\dl)
+.endm
+.macro NEG16 h, l              ; the pair := 0 - the pair
+        LDI A,0
+        SEC
+        SBC (\l)
+        STA (\l)
+        LDI A,0
+        SBC (\h)
+        STA (\h)
+.endm
