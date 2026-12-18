@@ -77,6 +77,10 @@ SEARCH: call    NODEC
         ld      (INCHK),a
         or      a
         jr      z,.sr1
+        IF FCXS
+        call    CXSAFE                  ; (X-073) a check that loses the checker by exchange earns no ply
+        jr      z,.sr1
+        ENDIF
         ld      hl,DEPTH                ; check extension
         inc     (hl)
 .sr1:

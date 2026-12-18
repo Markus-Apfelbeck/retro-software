@@ -382,6 +382,13 @@ PEQH    EQU 2
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IFNDEF FCXS
+        DEFINE FCXS 0                   ; (X-073; xaver3/R) 1: the check extension only for a check not lost by exchange, or a discovered check (see2.asm CXSAFE)
+        ENDIF
+        IF FCXS && !FSEE
+        DISPLAY "FCXS needs FSEE (SEELVA, SEE)"
+        ASSERT  0
+        ENDIF
         IFNDEF FHGRAV
         DEFINE FHGRAV 0                 ; (axis C's C7; xaver3/R) 1: a saturating history entry halves the history (KILUPD)
         ENDIF
