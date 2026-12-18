@@ -1048,6 +1048,120 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         or      (hl)
         ret     z                       ; no pawn: no term (and nothing kept, as the 6510)
         push    de                      ; the term is summed from 0 in DE, then kept in PPCV
+        IF FPPF
+; (FPPF) One scan of the slots, the pawns' slots onto the stack, then the passer test over those pawns only.
+; The masks hold, by file + 1 (edges 0), the highest "advance against the other side" of each side's pawns:
+; PPB the black pawns' rank x 16, PPW the white pawns' (7 - rank) x 16. A white pawn on rank r is passed when
+; PPB of its file and both neighbours is at most 16 r (no black pawn above it), a black pawn when PPW is at most
+; 16 (7 - r) (no white pawn below it): the passers of the rank-bit masks below, so the same value.
+        ld      hl,PPW                  ; the masks: 0
+        ld      b,20
+        xor     a
+.cl:    ld      (hl),a
+        inc     l
+        djnz    .cl
+        ld      l,a                     ; the end mark: slot 0 (a king's, never a pawn's)
+        push    hl
+        ld      hl,PLIST+31             ; slots 31 .. 1 (16, the black king, is no pawn either)
+        ld      d,BRDH
+.s1:    ld      e,(hl)                  ; the slot's square (0CCh, taken: BRD's off-board byte 80h)
+        ld      a,(de)
+        and     7
+        dec     a
+        jr      nz,.s1n                 ; not a pawn
+        push    hl                      ; the pawn's slot, for the test
+        ld      b,HIGH PPW
+        ld      a,e
+        and     7
+        bit     4,l
+        jr      nz,.s1b
+        add     a,LOW PPW + 1           ; white: (7 - rank) x 16 into PPW + file + 1
+        ld      c,a
+        ld      a,e
+        cpl
+        jr      .s1u
+.s1b:   add     a,LOW PPB + 1           ; black: rank x 16 into PPB + file + 1
+        ld      c,a
+        ld      a,e
+.s1u:   and     70h
+        ld      e,a
+        ld      a,(bc)
+        cp      e
+        jr      nc,.s1n                 ; the mask keeps the highest
+        ld      a,e
+        ld      (bc),a
+.s1n:   dec     l
+        jr      nz,.s1
+        ld      de,0
+        IF FPPC
+        ld      a,e
+        ld      (PPLST),a               ; (FPPC) no passer listed yet
+        ENDIF
+        IF PEND & 1
+        call    PENDA                   ; (PEND bit 0) a pawn ending: DE = (white's pawns - black's) x 2^PESS
+        ENDIF
+.s2:    pop     hl                      ; a pawn's slot (L), lowest first, or the end mark 0
+        ld      a,l
+        or      a
+        jr      z,.s2e
+        ld      c,a                     ; C = the slot
+        ld      b,(hl)                  ; B = its square
+        ld      h,HIGH PPW
+        ld      a,b
+        and     7
+        bit     4,c
+        jr      nz,.s2b
+        add     a,LOW PPB               ; white: PPB of the files f - 1 .. f + 1
+        ld      l,a
+        ld      a,b
+        and     70h                     ; rank x 16
+        cp      (hl)
+        jr      c,.s2
+        inc     l
+        cp      (hl)
+        jr      c,.s2
+        inc     l
+        cp      (hl)
+        jr      c,.s2                   ; a black pawn above it
+        rrca
+        rrca
+        rrca
+        rrca
+        call    PPVAL                   ; + PPV[r]
+        add     a,e
+        ld      e,a
+        jr      nc,.s2w
+        inc     d
+.s2w:   call    PPADD
+        jr      .s2
+.s2b:   add     a,LOW PPW               ; black: PPW of the files f - 1 .. f + 1
+        ld      l,a
+        ld      a,b
+        cpl
+        and     70h                     ; (7 - rank) x 16
+        cp      (hl)
+        jr      c,.s2
+        inc     l
+        cp      (hl)
+        jr      c,.s2
+        inc     l
+        cp      (hl)
+        jr      c,.s2                   ; a white pawn below it
+        rrca
+        rrca
+        rrca
+        rrca
+        call    PPVAL                   ; - PPV[7 - r]
+        ld      b,a
+        ld      a,e
+        sub     b
+        ld      e,a
+        jr      nc,.s2k
+        dec     d
+.s2k:   call    PPADD
+        jr      .s2
+.s2e:
+        ELSE
         ld      de,0
         IF FPPC
         ld      a,e
@@ -1147,6 +1261,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         inc     c
 .s2b:   cp      32
         jr      nz,.s2
+        ENDIF
         IF FPPC
         ld      (PPCV0),de              ; (FPPC) the pawn part, then the kings' part over the list
 .kq:    call    PPKQ                    ; DE += PKONE of each kept passer (ppk.asm)
@@ -1168,6 +1283,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         add     hl,de                   ; DE = RV + the term
         ex      de,hl
         ret
+        IF !FPPF
 ; PPSLOT - CY = slot C holds a pawn of its side (code 1 in slots 1-15, 9 in
 ; 17-31); then HL = its mask entry (PPW or PPB + file + 1), B = its rank bit,
 ; and PPRK = its rank. Clobbers A.
@@ -1220,6 +1336,7 @@ PPRT:   ld      b,a
         ld      a,(PPRK)
         ld      l,a
         ret                             ; (LD keeps the flags of the AND)
+        ENDIF
 ; PPVAL: A = PPV[A] (the end-game half). Clobbers H, L.
 PPVAL:  ld      hl,PPVE
         add     a,l
@@ -1228,8 +1345,10 @@ PPVAL:  ld      hl,PPVE
         inc     h
 .v1:    ld      a,(hl)
         ret
+        IF !FPPF
 PPAHD:  DB      0FEh, 0FCh, 0F8h, 0F0h, 0E0h, 0C0h, 80h, 00h  ; the ranks above r
 PPBEH:  DB      00h, 01h, 03h, 07h, 0Fh, 1Fh, 3Fh, 7Fh       ; the ranks below r
+        ENDIF
 PPVE:   DB      0, 0, 10, 15, 25, 40, 60, 0                   ; (tunable) by relative rank, the end game
         ENDIF
 
