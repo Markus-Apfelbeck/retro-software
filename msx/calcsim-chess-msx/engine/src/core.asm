@@ -340,6 +340,15 @@ PEQH    EQU 2
         DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
         ASSERT  0
         ENDIF
+        IFNDEF LMRZ
+        DEFINE LMRZ 0                   ; (xaver3/T, audit only, never a release option) 1: every LMR threshold at 32, so no move is reduced
+        ENDIF
+        IFNDEF QSP
+        DEFINE QSP 0                    ; (xaver3/T, audit only) quiescence pruning off: bit 0 the delta rule, bit 1 the SEE/defence rule
+        ENDIF
+        IFNDEF NOFUT
+        DEFINE NOFUT 0                  ; (xaver3/T, audit only) 1: the depth-1 futility pruning off (FUTON never set)
+        ENDIF
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
