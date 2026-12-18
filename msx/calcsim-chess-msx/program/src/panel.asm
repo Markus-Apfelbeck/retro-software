@@ -453,13 +453,11 @@ DRAWSTAT:
         res     0,l
         ld      (THX),hl
         jr      .x
-.n:     cp      S_SAVING                ; the disk messages and the hint and illegal-move lines
-        jr      c,.n1
+.n:     cp      S_SAVING                ; the disk messages and the illegal-move line (a hint's
+        jr      c,.n1                   ; line comes with THDEP = 0: HINT clears it)
         cp      S_SCSAVED + 1
         jr      c,.x
-.n1:    cp      S_HINTRET
-        jr      z,.x
-        cp      S_ILLEGAL
+.n1:    cp      S_ILLEGAL
         jr      z,.x
         cp      S_DRLIM                 ; the length-limit draw stands alone: its "200 moves"
         jr      z,.x                    ; leaves no room for them (2026.3)
@@ -478,15 +476,34 @@ DRAWSTAT:
         ld      a,' '
         ld      (de),a
         inc     de
+        push    de                      ; the move's place in STRB
         ld      hl,THMV
         call    STRCPY
         xor     a
         ld      (de),a
-        ld      hl,STRB
-        call    TSTR
+        ld      hl,STRB                 ; depth and move where both fit, else the move alone,
+        call    SFIT                    ; else neither (2026.3 revision 5)
+        pop     hl
+        call    c,SFIT
 .x:     ld      bc,L_PX
         ld      de,L_P_STATY
         jp      TSHOW
+
+; SFIT (calcsim #4413): the string at HL at the pen, if it then ends 4 pixels inside the status box (the margin
+; the box keeps on its left); C if it does not fit, and nothing is drawn. Up to revision 4 the
+; depth and the move were drawn whatever the room, and the box cut them off: "Your move", a
+; two-digit depth and a move such as Nbxd7+ (the knight a figurine) end at pixel 204 of its 164
+; (the program's font, 18 Dec 2026).
+;   Clobbers: AF, BC, DE, HL, IX.
+SFIT:   call    TWIDTH                  ; DE = the width, HL kept
+        push    hl
+        ld      hl,(TX)
+        add     hl,de
+        ld      de,-(L_PW - 4 + 1)      ; C: pen + width > L_PW - 4
+        add     hl,de
+        pop     hl
+        ret     c
+        jp      TSTR                    ; (ends with OR A: NC)
 
 ;------------------------------------------------------------------------------
 ; HELP (F8): the keys and the mouse on one page over board and panel; any key,

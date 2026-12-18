@@ -1,5 +1,55 @@
 # Changelog
 
+## 2026.3 revision 5, 18 Dec 2026: castling by mouse drag; the status line keeps inside its box
+
+All three media are revision 5 (`calcsim-chess-msx-2026.3-r5.dsk`, `calcsim-chess-msx-2026.3-r5.rom`,
+`calcsim-chess-msx-2026.3-r5/CHESS.BIN`). The engine Xaver 1 and its data are 2026.3's byte for byte, and the title
+still reads "2026.3". Both faults were reported from real machines: a turbo R FS-A1ST with a Carnivore2 and a PS/2
+mouse adapter (also with an original MSX mouse), and a Philips MSX2.
+
+- **Fixed: a mouse drag onto rank 1 never dropped the piece (calcsim #4412).** In the reported position (1.e4 c5
+  2.d3 d5 3.Be2 e5 4.Nf3 Nc6, White to move) the king dragged to g1 went back to e1; with the cursor keys O-O
+  worked.
+  - Measured in openMSX 20.0 used as a black box (FS-A1ST, the mouse driven at the program's interface right
+    after MSREAD): revision 4 never castles White by drag, O-O or O-O-O, with the board turned or not. Every
+    other drag onto rank 1 fails the same way (Bc4-f1). Castling by clicks works in revision 4.
+  - Cause: MSPOLL kept the square the button was pressed on in B across PT2SQ, which returns the pointer's column
+    in B. The release square was thus compared with its own file, equal exactly on rank 1, and every release there
+    counted as a click on the pressed square. The code dates from 2026.1.
+  - A second fault of the same comparison: a second click on a picked-up piece is meant to put it back. Off rank 1
+    the release came as a drop onto the same square, which does nothing, so the piece stayed up.
+  - MSPOLL now compares the release square with MSDOWN in memory, and B carries the release square for the click
+    and the drop alike (7 bytes shorter). Revision 5 castles by drag and by clicks, both sides and both colours,
+    with the board turned or not, and a second click puts a piece back on every rank.
+  - Castling is the king's move to g1 or c1 (g8, c8), the square the program marks. A king dropped on its own rook
+    is an illegal move here, as before.
+- **Fixed: the status line ran past its box (calcsim #4413).** The box is 164 pixels wide and cuts off whatever
+  runs past its edge, mid-glyph.
+  - After the computer's move the status word was followed by its search depth and its move, whatever the room:
+    "Your move" with depth 12 and Nbxd7+ ends at pixel 204. These are now drawn only where both fit, else the move
+    alone, else neither (SFIT in `program/src/panel.asm`, with a 4-pixel margin on the right, as on the left).
+  - Seven lines did not fit on their own (widths in pixels, 156 fit): German "Kein erlaubter Zug" (170) is now
+    "Kein gültiger Zug", "Tipp: RETURN spielt ihn" (199) "RETURN spielt ihn", "Ergebnis gesichert" (166) "Bilanz
+    gesichert"; English "Hint: RETURN plays it" (183) "RETURN plays it"; Japanese with the Kanji ROM, 24 pixels a
+    character, "ヒント:RETURNで指す" (213) "RETURNで指す", "ディスクエラー" (168) "ディスク異常", and "ステイルメイト" (168) the
+    half-width "ｽﾃｲﾙﾒｲﾄ". The half-width kana line for the hint follows ("RETURNﾃﾞ ｻｽ").
+  - `program/tools/strings.py` now measures every status line on the program's font in all three languages and
+    both Japanese tables and stops the build on one wider than the box. The Japanese review sheet's limit for a
+    panel line is corrected from 7 full-width characters to 6.
+  - Measured in openMSX's video memory: in revision 4 the box's last 4 pixels held ink in 6 of 8 cases (English and
+    German depth and move, the German illegal-move line, the Japanese hint line); in revision 5 in none.
+- **New: tests.** `tests/test_status_lines.py` (unittest, run by `../build.sh`) holds the status-line check to the
+  measured lines of revision 4. `tests/openmsx/blackbox.py` plays 17 cases in openMSX used as a black box (the
+  castling matrix, the drag onto rank 1, the put-back, the status box's edge) and checks the machine's memory and
+  video memory: revision 5 passes all 17, revision 4 five. It needs openMSX and the FS-A1ST's ROMs and is not run
+  in CI.
+- Unchanged and measured again in openMSX: the disk and CHESS.BIN start on the FS-A1ST and play from the book;
+  the cartridge starts from SofaROM `/D0` and `/D14` (Carnivore2) on the FS-A1ST and `/D1` on the FS-A1GT, loads its
+  bitbases and plays from the book.
+- The resident part still ends at C000h to the byte on the disk and in CHESS.BIN (5 bytes free on the cartridge).
+  `build.sh` writes the three revision-5 media (`SOURCE_DATE_EPOCH` 1797552000, 18 Dec 2026); the earlier images
+  stay in `../images`.
+
 ## 2026.3 cartridge revision 4, 17 Dec 2026: the cartridge also runs from SofaROM's "Memory mapper" device
 
 Only the cartridge changes (`calcsim-chess-msx-2026.3-r4.rom`). The disk and CHESS.BIN are revision 3's byte for

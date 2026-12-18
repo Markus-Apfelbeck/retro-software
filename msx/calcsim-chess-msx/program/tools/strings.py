@@ -63,25 +63,25 @@ STRINGS = [
     ('S_DWP', 'Write-protected', 'Schreibschutz', '書込禁止', 'status: the disk is write-protected (nothing written)'),
     ('S_DNONE', 'No disk', 'Keine Diskette', 'ディスクなし', 'status: no disk in the drive'),
     ('S_DFULL', 'Disk full', 'Diskette voll', 'ディスク満杯', 'status: the disk is full'),
-    ('S_DERR', 'Disk error', 'Diskfehler', 'ディスクエラー', 'status: another disk error'),
+    ('S_DERR', 'Disk error', 'Diskfehler', 'ディスク異常', 'status: another disk error (6 full-width characters at most: ディスクエラー did not fit)'),
     ('S_DNOF', 'No saved game', 'Kein Spielstand', '保存なし', 'status: no GAME.SAV on the disk (status line: at most ~18 Latin or 6 full-width characters)'),
     ('S_DBAD', 'Bad save file', 'Datei defekt', 'データ不正', 'status: GAME.SAV is damaged or not this program\'s (the game goes on unchanged)'),
     ('S_LOADING', 'Loading...', 'Laden...', '読込中', 'status while a saved game is read from the disk'),
     ('S_LOADED', 'Game loaded', 'Partie geladen', '読込完了', 'status: the saved game was loaded'),
-    ('S_SCSAVED', 'Score file written', 'Ergebnis gesichert', '成績を保存', 'status at the game\'s end: the result and statistics were written to the disk (SCOREnnn.PGN)'),
+    ('S_SCSAVED', 'Score file written', 'Bilanz gesichert', '成績を保存', 'status at the game\'s end: the result and statistics were written to the disk (SCOREnnn.PGN)'),
     ('S_NAMEQ', 'Name:', 'Name:', '名前:', 'prompt for the player\'s name (typed after it; Latin letters only)'),
     ('S_YOURMOVE', 'Your move', 'Ihr Zug', 'あなたの番', 'status: the player is to move'),
     ('S_THINKING', 'Thinking', 'Denke', '考え中', 'status while the computer searches; depth and best move follow'),
     ('S_BOOK', 'Book move', 'Buchzug', '定跡手', 'status after an opening-book move of the computer'),
     ('S_CHECK', 'Check', 'Schach', '王手', 'status: king in check'),
     ('S_MATE', 'Checkmate', 'Schachmatt', '詰み', 'status: checkmate'),
-    ('S_STALE', 'Stalemate', 'Patt', 'ステイルメイト', 'status: stalemate (draw)'),
+    ('S_STALE', 'Stalemate', 'Patt', 'ｽﾃｲﾙﾒｲﾄ', 'status: stalemate (draw); half-width, since ステイルメイト (7 full-width characters) does not fit the status box'),
     ('S_WWINS', 'White wins', 'Weiß gewinnt', '白の勝ち', 'result'),
     ('S_BWINS', 'Black wins', 'Schwarz gewinnt', '黒の勝ち', 'result'),
     ('S_DRAW', 'Draw', 'Remis', '引き分け', 'result'),
     ('S_DRLIM', 'Draw: 200 moves', 'Remis: 200 Züge', '200手で引分', 'status and result: the game ends drawn at 200 moves (400 half-moves), the longest game the program can record (calcsim #4068; 手 counted as in the 50手ルール, one move of each side; 引分 as on a scoreboard: 引き分け did not fit the status line, measured on the FS-A1GT)'),
-    ('S_ILLEGAL', 'Not a legal move', 'Kein erlaubter Zug', '指せません', 'status after an illegal move attempt'),
-    ('S_HINTRET', 'Hint: RETURN plays it', 'Tipp: RETURN spielt ihn', 'ヒント:RETURNで指す', 'status with a hint shown on the board'),
+    ('S_ILLEGAL', 'Not a legal move', 'Kein gültiger Zug', '指せません', 'status after an illegal move attempt'),
+    ('S_HINTRET', 'RETURN plays it', 'RETURN spielt ihn', 'RETURNで指す', 'status with a hint shown on the board (the hint\'s move marked there)'),
     ('S_PROMO', 'Promote: Q R B N', 'Figur: D T L S', '成る駒: Q R B N', 'status: choose the promotion piece by its letter (RETURN = queen)'),
     ('S_H0', 'Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'help screen title'),
     ('S_H1', 'Arrows: cursor   SPACE/RETURN: pick up, put down', 'Pfeile: Cursor   SPACE/RETURN: aufnehmen, absetzen', '矢印:カーソル  SPACE:駒を選ぶ・置く', 'help line: keyboard move entry'),
@@ -224,12 +224,48 @@ def width_px(t):
         w += 2 * (KN.width(c) if c >= KN.FIRST else FT.width(c)) + FT.GAP
     return w
 
+# The status box (panel.asm DRAWSTAT): L_PW pixels wide (layout.py PW), the text from pixel 4, and it must end 4 pixels
+# before the box's right edge, the margin SFIT keeps for the depth and the move. Up to 2026.3 revision 4 nothing
+# checked this, and seven status lines ran into the edge, where the box cut them off (18 Dec 2026, calcsim #4413): in German
+# "Kein erlaubter Zug", "Tipp: RETURN spielt ihn" and "Ergebnis gesichert", in English "Hint: RETURN plays it", in
+# Japanese with the Kanji ROM ヒント:RETURNで指す, ステイルメイト and ディスクエラー. The build now stops on such a line.
+STATUS_IDS = ('S_YOURMOVE', 'S_THINKING', 'S_BOOK', 'S_CHECK', 'S_MATE', 'S_STALE', 'S_DRAW', 'S_DRLIM', 'S_ILLEGAL',
+              'S_HINTRET', 'S_PROMO', 'S_SAVING', 'S_SAVED', 'S_DWP', 'S_DNONE', 'S_DFULL', 'S_DERR', 'S_DNOF',
+              'S_DBAD', 'S_LOADING', 'S_LOADED', 'S_SCSAVED', 'S_DNODRV')
+
+
+def drawn_px(t):
+    """the drawn width (SCREEN 7 pixels) of a text in any of the three scripts: a full-width character from the Kanji
+    ROM is 24 pixels (text.asm widens its 16), a Latin glyph or a half-width kana 2 per art column and the gap"""
+    w, b, i = 0, encode(t), 0
+    while i < len(b):
+        if b[i] == 0x1F:
+            w, i = w + 24, i + 3
+        else:
+            w, i = w + 2 * (KN.width(b[i]) if b[i] >= KN.FIRST else FT.width(b[i])) + FT.GAP, i + 1
+    return w
+
+
+def check_status():
+    """every status line, in every language and in both Japanese tables, fits the status box; the overflows"""
+    import layout
+    room = layout.PW - 4 - 4
+    bad = []
+    for s in STRINGS + CART_STRINGS:
+        if s[0] not in STATUS_IDS:
+            continue
+        for name, t in (('EN', s[1]), ('DE', s[2]), ('JA', s[3]), ('JA kana', kana_text(s))):
+            if drawn_px(t) > room:
+                bad.append(f'{s[0]} {name} {t!r}: {drawn_px(t)} px, the status box has {room}')
+    return bad
+
+
 def review_sheet(path):
     """the Japanese review sheet: every Japanese string with its context and limits, for a reviewer"""
     L = ['# CalcSim Chess MSX: Japanese UI strings, review sheet', '',
          'Status: machine-drafted, **not checked by a native speaker**. The reviewer',
          'marks each line OK or gives a better wording, with the reason. Constraints: JIS level 1 kanji only (the program',
-         'reads glyphs from the machine\'s Kanji ROM); the panel line is at most 7 full-width characters, the menu bar items',
+         'reads glyphs from the machine\'s Kanji ROM); the panel line is at most 6 full-width characters, the menu bar items',
          'at most 6, the key block one line of about 20 full-width characters; half-width Latin letters and digits are',
          'allowed. Tone: friendly, short, polite form for prompts; the title-screen motto is self-ironic, as in English.', '',
          'The column "kana" is the half-width katakana version shown on machines without a Kanji ROM (all-katakana,',
@@ -244,6 +280,10 @@ def review_sheet(path):
 
 if __name__ == '__main__':
     import sys
+    over = check_status()
+    if over:
+        print('strings.py: status lines wider than the status box:\n  ' + '\n  '.join(over))
+        sys.exit(1)
     compile_inc(sys.argv[1])
     compile_inc(sys.argv[1].replace('strings.inc', 'strings-k.inc'), kana=True)
     if len(sys.argv) > 2:
