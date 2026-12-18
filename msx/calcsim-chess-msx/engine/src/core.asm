@@ -319,4 +319,9 @@ SEEEND:
         ENDIF
 DATAEND:
 
+        IF FNET
+        INCLUDE "net.asm"               ; FNET: the network's segment image at 8000h-BFFFh (code, rows, tables)
+        SAVEBIN "../build/core.bin", 0100h, 0C000h - 0100h
+        ELSE
         SAVEBIN "../build/core.bin", 0100h, DATAEND - 0100h
+        ENDIF

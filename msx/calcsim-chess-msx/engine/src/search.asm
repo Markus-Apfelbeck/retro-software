@@ -1259,6 +1259,9 @@ THINK:
         ld      hl,(MODE)
         ld      (TLIMIT),hl
         call    SETEND
+        IF FNET
+        call    NETINS                  ; FNET: the root's accumulator, the network on for this search
+        ENDIF
         IF FPP
         xor     a
         ld      (PPOK),a                ; FPP: no term kept from before this search

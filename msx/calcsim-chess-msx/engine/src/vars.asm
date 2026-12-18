@@ -200,6 +200,8 @@ BKNP    EQU 5F65h       ; FBOOK: the game's plies (NPLY, < 40) during the walk
 ASOFT   EQU 5F66h       ; FSOFT: the soft time limit in UI ticks, ENG_THINK's BC with flag bit 2 (2)
 APREV   EQU 5F68h       ; FSOFT: the last finished iteration's best move (from, to; from 0FFh: none yet) (2)
 APSC    EQU 5F6Ah       ; FSOFT: its score, biased (2)
+NETSEG  EQU 5F6Ch       ; FNET: the network's mapper segment (0: none; NETBOOT)
+NETON   EQU 5F6Dh       ; FNET: NETSEG while a search runs (THINK's NETINS), else 0: MAKE and EVAL use the network
 CAND    EQU 5F70h       ; FBOOK: up to 16 offers (from, to), 32 bytes
 BKBASE  EQU 0B000h      ; FBOOK: the book file in its segment (page 2), after kpk-d.bin
 LBUF    EQU 5FA0h       ; FBOOK: the line being walked, 40 plies (from, to), 80 bytes (to 5FEFh)

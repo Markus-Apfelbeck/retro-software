@@ -139,7 +139,7 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         call    ZCEX
 .mk8b:  ld      a,(CASTL)               ; castling rights: the masks of the
         or      a                       ; squares left and entered
-        jr      z,.mk9
+        jr      z,.mkn
         ld      d,a
         ld      h,CRMH
         ld      l,c
@@ -147,11 +147,15 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         ld      l,b
         and     (hl)
         cp      d
-        jr      z,.mk9
+        jr      z,.mkn
         ld      (CASTL),a               ; B2: changed: the old and new keys
         call    ZCEX
         ld      a,d
         call    ZCEX
+.mkn:
+        IF FNET
+        call    NETMKS                  ; FNET: the child's accumulator (not for NULLK's pass)
+        ENDIF
 .mk9:   ld      hl,STM                  ; (FNULL's NULLK too)
         ld      a,(hl)
         xor     8
@@ -185,14 +189,14 @@ MAKEQ:  call    MKCORE
 .q1:    ld      (EPSQ),a
         ld      a,(CASTL)               ; castling rights: the masks of the
         or      a                       ; squares left and entered
-        jp      z,MAKE.mk9
+        jp      z,MAKE.mkn
         ld      h,CRMH
         ld      l,c
         and     (hl)
         ld      l,b
         and     (hl)
         ld      (CASTL),a
-        jp      MAKE.mk9
+        jp      MAKE.mkn
 
 MKCORE: ld      c,(hl)                  ; (A) C = from
         inc     hl
@@ -813,6 +817,9 @@ EVAL:   ld      a,(ENDG)
         ENDIF
         ENDIF
 EVHM:
+        IF FNET
+        call    NETEVS                  ; FNET: + the network's value, white's view (net.asm)
+        ENDIF
         IF FHM
         call    HMEV                    ; FHM: the last term, white's view (after the end-game terms)
         ENDIF

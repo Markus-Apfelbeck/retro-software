@@ -121,6 +121,10 @@ ENG_INIT:
         ld      (KPKOK),a
         ld      (KPKON),a
         ld      (BKLD),a
+        IF FNET
+        ld      (NETSEG),a
+        ld      (NETON),a
+        ENDIF
         ld      h,a
         ld      l,a
         ld      (CBADR),hl
@@ -130,6 +134,11 @@ ENG_INIT:
         and     2
         call    z,SEGALL                ; ESEGL/ESEGN
         call    SEGDIV                  ; TTOFF, TTSM, TTJM, ETTN
+        IF FNET
+        ld      a,(ESEGN)               ; FNET: the network's segment and its image (net.asm, in page 2)
+        or      a
+        call    nz,NETBOOT
+        ENDIF
         call    INITT                   ; (clears the table's segments)
         call    NEWPOS
         ld      a,(AFLAGS)
@@ -154,6 +163,23 @@ ANAME:  DB      "CHESSMSX-2026 LEO III", 0      ; the whole LEO III set
 ANAME:  DB      "CHESSMSX-2026 C5", 0           ; any other feature set
         ENDIF
         ENDIF
+        ENDIF
+
+        IF FNET
+; FNET's stubs (net.asm runs from the network's segment): NETON is 0 outside a search, so MAKE and EVAL pass
+; straight through; inside, the segment goes into page 2 and the routine runs there. Clobber HL and AF.
+NETMKS: ld      hl,NETMK
+        jr      NETGO
+NETEVS: ld      hl,NETEV
+NETGO:  ld      a,(NETON)
+        or      a
+        ret     z
+        out     (0FEh),a
+        jp      (hl)
+NETINS: ld      a,(NETSEG)              ; THINK: the network on when it has a segment
+        ld      (NETON),a
+        ld      hl,NETINI
+        jr      NETGO
         ENDIF
 
 ; UIMAP0 - the program's segment back in page 2 (interrupts on). Clobbers A.
@@ -240,7 +266,7 @@ SEGDIV: xor     a
         ld      (TTJM),a
         xor     a
         ld      (TTOFF),a
-        IF FNETS
+        IF FNETS && !FNET
 ; FNETS (18 Dec 2026): below 8 engine segments there is no spare segment after the bitbase's two, so the table
 ; keeps ETTN (the bitbase and the book stay where they were) but uses only the lower half of its share: TTSM
 ; halved (2 segments -> 1 on a 128 KB MSX2, 2,048 entries). The upper half's last segment, ESEGL[ETTN - 1], is
@@ -596,6 +622,9 @@ ENG_THINK:
         call    APIRES
         xor     a
         ld      (APIF),a
+        IF FNET
+        ld      (NETON),a               ; FNET: no network outside a search
+        ENDIF
         ld      sp,(ETSP)
         ld      hl,RESBLK
         ret
