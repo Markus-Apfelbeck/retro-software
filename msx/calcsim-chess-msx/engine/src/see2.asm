@@ -53,6 +53,36 @@
 ; and drops SEEATK's CALL/RET and PUSH/POP. The choice is unchanged: the minimum
 ; value, the lowest slot of it. go d4: SEELVA + SEEATK 724 -> 418 R800 cycles a
 ; node; all: Z80 16,396 -> 15,697 T a node (-4.3 %), R800 5,906 -> 5,599 (-5.2 %).
+        IF FSEU
+; (FSEU) The slot walk unrolled, as GENC's (FGCU): IX = PLIST + the side's first slot, each slot one LD A,(IX+k),
+; a compare with the captured mark and CALL NZ,SEESL (genc.asm's gap), which tests the piece and keeps the best
+; value in B and its square in SEEBS; a pawn ends the walk from inside SEESL. The slots in order, the test and the
+; choice (the cheapest, the first of equal value) are the loop's: the same attacker.
+SEELVA: ld      b,0FFh                  ; B = the best value so far (none)
+        ld      a,(SEET)
+        ld      e,a                     ; E = the target
+        ld      a,iyh
+        xor     8
+        ld      iyh,a
+        add     a,a
+        ld      ixl,a                   ; IX = PLIST + slot 0 or 16
+        ld      ixh,PLISTH
+SLK_    DEFL    0
+        DUP     16
+        ld      a,(ix+SLK_)
+        cp      0CCh
+        call    nz,SEESL                ; on the board: does it attack the target?
+SLK_    DEFL    SLK_ + 1
+        EDUP
+        ld      a,b
+        cp      0FFh
+        ret     z                       ; (NC) none
+        ld      a,(SEEBS)
+        ld      c,a
+        ld      a,b
+        scf
+        ret
+        ELSE
 SEELVA: ld      ixh,0FFh
         ld      a,(SEET)
         ld      e,a                     ; E = the target
@@ -122,6 +152,7 @@ SEELVA: ld      ixh,0FFh
 .yp:    inc     a                       ; A = 1, C = its square
         scf
         ret
+        ENDIF
 
 
 ;------------------------------------------------------------------------------

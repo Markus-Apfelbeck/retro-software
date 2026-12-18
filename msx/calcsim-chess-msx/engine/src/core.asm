@@ -277,34 +277,44 @@ PEQH    EQU 2
         DISPLAY "FPPC is a cache of FPPK's term"
         ASSERT  0
         ENDIF
-; Speed options of axis S (Xaver III work, 18 Dec 2026): each searches the same trees as the build without it
-; (the node-identity oracle: move, score, node count and the tree fingerprint on the 36 go positions and on 1,000
-; game positions, Z80 and R800); default off, so XV 1 and XV 2 stay byte for byte.
+; Speed options (Xaver III work, 18 Dec 2026): each searches the same trees as the build without it (the
+; node-identity oracle: move, score, node count and a tree fingerprint on the 36 go positions and on 1,000 game
+; positions, Z80 and R800); default off, so XV 1 and XV 2 stay byte for byte. -DFSPEED=1 turns all of them on.
+        IFNDEF FSPEED
+        DEFINE FSPEED 0
+        ENDIF
         IFNDEF FPPX
-        DEFINE FPPX 0                   ; 1: the kept passed-pawn term (PPOK) survives a capture that moves and takes
+        DEFINE FPPX FSPEED             ; 1: the kept passed-pawn term (PPOK) survives a capture that moves and takes
         ENDIF                           ; no pawn and leaves PHASE above 0 (makemove.asm MKCORE, UNMAKE)
         IF FPPX && !(FPP && FTP)
         DISPLAY "FPPX keeps FPP's term and reads FTP's PHASE"
         ASSERT  0
         ENDIF
         IFNDEF FPPF
-        DEFINE FPPF 0                   ; 1: PPEV's recompute scans the slots once and tests the pawns alone, on rank
+        DEFINE FPPF FSPEED             ; 1: PPEV's recompute scans the slots once and tests the pawns alone, on rank
         ENDIF                           ; masks by file (makemove.asm PPEV)
         IFNDEF FPPS
-        DEFINE FPPS 0                   ; 1: the kept passed-pawn term's side-to-move key counts only at PHASE 0
+        DEFINE FPPS FSPEED             ; 1: the kept passed-pawn term's side-to-move key counts only at PHASE 0
         ENDIF
         IF FPPS && !(FPPK && (PEND & 2) && FTP)
         DISPLAY "FPPS is a key rule of PEND's rule of the square (FPPK, FTP's PHASE)"
         ASSERT  0
         ENDIF
         IFNDEF FGCU
-        DEFINE FGCU 0                   ; 1: GENC's slot loop unrolled (genc.asm)
+        DEFINE FGCU FSPEED             ; 1: GENC's slot loop unrolled (genc.asm)
         ENDIF
         IFNDEF F88
-        DEFINE F88 0                    ; 1: the attack tests read BRD's off-board sentinel 80h instead of testing
+        DEFINE F88 FSPEED              ; 1: the attack tests read BRD's off-board sentinel 80h instead of testing
         ENDIF                           ; AND 88h (AKT, ATTKD's pawns, RAYO, RAYD, CHKQ, ILLEG; movegen.asm)
+        IFNDEF FSEU
+        DEFINE FSEU FSPEED             ; 1: SEELVA's slot walk unrolled (see2.asm, SEESL in genc.asm's gap)
+        ENDIF
+        IF FSEU && !FSEE
+        DISPLAY "FSEU is SEE's"
+        ASSERT  0
+        ENDIF
         IFNDEF FMK1
-        DEFINE FMK1 0                   ; 1: at DEPTH 1 a move that leaves HMC < 3 is made without the key (MAKE1)
+        DEFINE FMK1 FSPEED             ; 1: at DEPTH 1 a move that leaves HMC < 3 is made without the key (MAKE1)
         ENDIF
         IF FPPF && !FPPC
         DISPLAY "FPPF lists the passers for FPPC (PPADD)"
