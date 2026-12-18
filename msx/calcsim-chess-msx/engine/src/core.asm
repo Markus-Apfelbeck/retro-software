@@ -29,9 +29,11 @@
 ; here by construction, and several defects were found on both sides because
 ; two independent codings disagreed (see tt.asm and search.asm).
 ;
-; Xaver II (2026.4, the default option set XV 2) is Xaver 1 with five options,
-; each kept only after a self-play test against Xaver 1's search on a 128 KB
-; MSX2 model (Z80, 3.58 MHz) in the project's cycle-counting harness:
+; Xaver II (2026.4, the default option set XV 2) is Xaver 1 with five options
+; and one layout. Each change set was kept only after a sequential test
+; (PSTV 2 + FPPK + PEND 3 as one package; FPPC inside the 10 s package) against
+; Xaver 1's search on a 128 KB MSX2 model (Z80, 3.58 MHz) in the project's
+; cycle-counting harness; FCOLD is node-identical by gate:
 ;   PSTV 2    the king-side pawn shield in t11's middle-game pawn table (a pawn
 ;             on g3 -12, on g4, g5, h4 or h5 -20 centipawns); data only
 ;   FPPK      for each passed pawn in the end game, the distances of both kings

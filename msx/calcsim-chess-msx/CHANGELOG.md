@@ -8,10 +8,11 @@ All three media are new (`calcsim-chess-msx-2026.4.dsk`, `calcsim-chess-msx-2026
 turbo R's R800, as before.
 
 - **New: Xaver II is Xaver 1 with five options and one code layout** (`engine/src/core.asm`, the option set `XV 2`,
-  the default). Each option was kept only after a sequential probability ratio test (SPRT, bounds [0, 10] Elo,
-  alpha = beta = 0.05, game pairs with colours exchanged) against Xaver 1's search on a 128 KB MSX2 (Z80 at
-  3.58 MHz, 8 mapper segments, no book), played in the project's cycle-counting harness and refereed move by move
-  by python-chess:
+  the default). Each change set was kept only after a sequential test (PSTV 2 + FPPK + PEND 3 as one package; FPPC
+  inside the 10 s package; FCOLD is node-identical by gate): a sequential probability ratio test (SPRT, bounds
+  [0, 10] Elo, alpha = beta = 0.05, game pairs with colours exchanged) against Xaver 1's search on a 128 KB MSX2
+  (Z80 at 3.58 MHz, 8 mapper segments, no book), played in the project's cycle-counting harness and refereed move
+  by move by python-chess:
   - `PSTV 2`: a king-side pawn shield in the middle-game pawn table (a pawn on g3 -12 centipawns, on g4, g5, h4 or
     h5 -20; mirrored for Black). Data only.
   - `FPPK`: in the end game, both kings' distances to each passed pawn's stop square (`ppk.asm`).
