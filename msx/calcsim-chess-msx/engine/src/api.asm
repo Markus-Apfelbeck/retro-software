@@ -240,6 +240,17 @@ SEGDIV: xor     a
         ld      (TTJM),a
         xor     a
         ld      (TTOFF),a
+        IF FNETS
+; FNETS (18 Dec 2026): below 8 engine segments there is no spare segment after the bitbase's two, so the table
+; keeps ETTN (the bitbase and the book stay where they were) but uses only the lower half of its share: TTSM
+; halved (2 segments -> 1 on a 128 KB MSX2, 2,048 entries). The upper half's last segment, ESEGL[ETTN - 1], is
+; the network's (net.asm NETBOOT). From 8 segments up the network takes ESEGL[ETTN + 2] and the table is whole.
+        ld      a,(ESEGN)
+        cp      8
+        ret     nc
+        ld      hl,TTSM
+        srl     (hl)
+        ENDIF
         ret
 
 ;------------------------------------------------------------------------------

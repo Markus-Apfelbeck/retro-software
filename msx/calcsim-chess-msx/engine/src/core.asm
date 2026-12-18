@@ -190,6 +190,16 @@
         ELSE
         DEFINE FPC 0
         ENDIF
+        IFNDEF FNET
+        DEFINE FNET 0                   ; the residual network on top of the hand evaluation (net.asm; 18 Dec 2026, measured, not default)
+        ENDIF
+        IFNDEF FNETS
+        DEFINE FNETS FNET               ; the network's mapper segment: below 8 engine segments the table gives up half of its share
+        ENDIF
+        IF FNET && !FNETS
+        DISPLAY "FNET needs FNETS (its segment)"
+        ASSERT  0
+        ENDIF
         IFNDEF FBOOK
         DEFINE FBOOK 1                  ; CalcSim Chess C64's opening book in a mapper segment, used once loaded
         ENDIF
