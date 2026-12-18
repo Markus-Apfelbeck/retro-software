@@ -83,7 +83,7 @@ STRINGS = [
     ('S_ILLEGAL', 'Not a legal move', 'Kein gültiger Zug', '指せません', 'status after an illegal move attempt'),
     ('S_HINTRET', 'RETURN plays it', 'RETURN spielt ihn', 'RETURNで指す', 'status with a hint shown on the board (the hint\'s move marked there)'),
     ('S_PROMO', 'Promote: Q R B N', 'Figur: D T L S', '成る駒: Q R B N', 'status: choose the promotion piece by its letter (RETURN = queen)'),
-    ('S_H0', 'Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'help screen title'),
+    ('S_H0', 'Help', 'Hilfe', 'ヘルプ', 'help screen title, left of the program\'s name line NAMEF (check_help_title; 2026.4 r2: was "Keys and mouse", which the name overdrew in German)'),
     ('S_H1', 'Arrows: cursor   SPACE/RETURN: pick up, put down', 'Pfeile: Cursor   SPACE/RETURN: aufnehmen, absetzen', '矢印:カーソル  SPACE:駒を選ぶ・置く', 'help line: keyboard move entry'),
     ('S_H2', 'Mouse: click or drag a piece; right button cancels', 'Maus: Figur klicken oder ziehen; rechts bricht ab', 'マウス:クリックかドラッグ 右:取消', 'help line: mouse'),
     ('S_H3', 'F1 computer plays this side   F9 two players', 'F1 Computer spielt diese Seite   F9 zwei Spieler', 'F1:この手番をコンピュータに F9:二人', 'help line (F9 = SHIFT+F4)'),
@@ -260,6 +260,51 @@ def check_status():
     return bad
 
 
+# The help page's title row (panel.asm HELP): S_H0 from pixel 16 (TINDENT), and the program's name line NAMEF in grey,
+# ending at pixel 512 - 16 (its width rounded up to even). 2026.4 lengthened NAMEF by one character ("Xaver 1" to
+# "Xaver II"), and in German "Tasten und Maus" then ran under the name; in English the two touched (calcsim #4440).
+# The build now stops unless one Latin space (7 pixels) is left between them, in every language and both Japanese
+# tables, and also when a help line S_H1-S_H9 runs past pixel 512 - 16 (none did; the widest, German S_H1, ends at
+# 492). NAMEF is read from panel.asm, the only place it is defined.
+HELP_X0 = 16
+HELP_X1 = 512 - 16
+HELP_GAP = 7
+HELP_IDS = tuple(f'S_H{i}' for i in range(10))
+
+
+def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'panel.asm')):
+    """NAMEF's text as the program draws it (94h, the en dash, as '–')"""
+    import re
+    with open(path, encoding='utf-8') as f:
+        lines = f.read().splitlines()
+    for line in lines:
+        m = re.match(r'NAMEF:\s+DB\s+(.*?),\s*0\s*(;.*)?$', line)
+        if m:
+            out = ''
+            for part in re.findall(r'"[^"]*"|[0-9A-Fa-f]+h', m.group(1)):
+                out += part[1:-1] if part.startswith('"') else chr(int(part[:-1], 16)).replace('\x94', '–')
+            return out
+    raise ValueError(f'no NAMEF in {path}')
+
+
+def check_help_title(name=None):
+    """the help page's title S_H0 leaves HELP_GAP pixels before the name line, and every help line ends by HELP_X1, in
+    every language and both Japanese tables; the overlaps"""
+    name = namef() if name is None else name
+    wn = drawn_px(name) + 1 & ~1
+    bad = []
+    for s in STRINGS:
+        if s[0] not in HELP_IDS:
+            continue
+        for lang, t in (('EN', s[1]), ('DE', s[2]), ('JA', s[3]), ('JA kana', kana_text(s))):
+            end = HELP_X0 + drawn_px(t)
+            if s[0] == 'S_H0' and (HELP_X1 - wn) - end < HELP_GAP:
+                bad.append(f'S_H0 {lang} {t!r}: {(HELP_X1 - wn) - end} px before {name!r} ({wn} px), {HELP_GAP} needed')
+            elif end > HELP_X1:
+                bad.append(f'{s[0]} {lang} {t!r}: ends at pixel {end}, the page at {HELP_X1}')
+    return bad
+
+
 def review_sheet(path):
     """the Japanese review sheet: every Japanese string with its context and limits, for a reviewer"""
     L = ['# CalcSim Chess MSX: Japanese UI strings, review sheet', '',
@@ -283,6 +328,10 @@ if __name__ == '__main__':
     over = check_status()
     if over:
         print('strings.py: status lines wider than the status box:\n  ' + '\n  '.join(over))
+        sys.exit(1)
+    over = check_help_title()
+    if over:
+        print('strings.py: the help page\'s title runs into the name line:\n  ' + '\n  '.join(over))
         sys.exit(1)
     compile_inc(sys.argv[1])
     compile_inc(sys.argv[1].replace('strings.inc', 'strings-k.inc'), kana=True)
