@@ -343,6 +343,9 @@ QS:
 QSN:
         ENDIF
         call    EVAL                    ; stand pat
+        IF FFORK
+        call    FORK                    ; FFORK: a fork by the last move lowers it
+        ENDIF
         ex      de,hl
         ld      hl,(BETA)
         ld      a,e
@@ -732,6 +735,108 @@ SRCRET:                                 ; (FQSC: a full-width parent, see QS)
         ret
         IF FNULL && !FSEE
         INCLUDE "nullk.asm"
+        ENDIF
+;------------------------------------------------------------------------------
+; FORK - (FFORK) the stand pat after a fork by the last-moved knight or pawn
+;
+; The quiescence's stand pat assumes that the side to move keeps at least
+; the static evaluation: whatever is attacked, one quiet move saves it. A
+; fork breaks that assumption, and the quiescence, which tries only
+; captures, cannot see it: two pieces attacked at once, one of them is lost.
+; The Lichess first-error suite's short tactics are mostly of this kind.
+; This is the cheap form of a hanging-piece term: only the piece that has
+; just moved is looked at, and only when it is a knight or a pawn (the
+; forks that need no line of sight). When it attacks two or more pieces of
+; the side to move that are each worth more than itself (the king counts),
+; the stand pat drops by the smaller target's value less the forker's. If
+; the forker can be taken, the quiescence's captures still find it; the
+; term only removes the stand pat's false floor.
+;
+;   In:       HL = the stand pat (biased); MTO, MFLAG (the last MAKE: this
+;             node's own move, made by its parent), BRD, STM.
+;   Out:      HL = the stand pat with the term.
+;   Clobbers: AF, BC, DE, IX, IYL.
+;   Cycles:   about 90 T on the Z80 after other moves; about 250 T after a
+;             pawn move and 650 T after a knight move.
+;------------------------------------------------------------------------------
+        IF FFORK
+FORK:   ld      a,(MFLAG)
+        cp      0C0h
+        ret     z                       ; after a pass: no last move
+        push    hl                      ; the stand pat
+        ld      a,(MTO)
+        ld      c,a                     ; C = the forker's square
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        and     7                       ; its type
+        ld      de,KNOFF
+        cp      2
+        jr      z,.f1                   ; a knight
+        cp      1
+        jr      nz,.fx                  ; not a pawn either
+        ld      de,FKPW                 ; a white pawn's two captures
+        ld      hl,STM
+        bit     3,(hl)
+        jr      nz,.f1                  ; black to move: the pawn is white
+        ld      de,FKPB
+.f1:    ld      hl,FKV                  ; B = the forker's value
+        add     a,l
+        ld      l,a
+        ld      b,(hl)
+        ld      a,(STM)
+        ld      iyl,a                   ; IYL = the side to move's colour bit
+        ld      ix,0FF00h               ; IXH = targets, IXL = the smallest
+.f2:    ld      a,(de)
+        or      a
+        jr      z,.f4                   ; the offsets' end
+        inc     de
+        add     a,c
+        ld      l,a
+        and     88h
+        jr      nz,.f2                  ; off the board
+        ld      h,BRDH
+        ld      a,(hl)
+        or      a
+        jr      z,.f2                   ; empty
+        ld      l,a
+        and     8
+        cp      iyl
+        jr      nz,.f2                  ; the forker's own side
+        ld      a,l
+        and     7
+        ld      hl,FKV
+        add     a,l
+        ld      l,a
+        ld      a,(hl)                  ; the target's value
+        cp      b
+        jr      c,.f2
+        jr      z,.f2                   ; not worth more than the forker
+        inc     ixh
+        cp      ixl
+        jr      nc,.f2
+        ld      ixl,a
+        jr      .f2
+.f4:    ld      a,ixh
+        cp      2
+        jr      c,.fx                   ; fewer than two targets
+        ld      a,ixl                   ; (two targets: at most one is the king)
+        sub     b
+        ld      l,a
+        ld      h,0
+        add     hl,hl
+        add     hl,hl                   ; x 4: centipawns
+        ex      de,hl
+        pop     hl
+        or      a
+        sbc     hl,de
+        ret
+.fx:    pop     hl
+        ret
+FKV:    DB      0, 25, 75, 0FFh, 0, 75, 125, 225 ; by type (-, P, N, K, -, B, R, Q): centipawns / 4; the king 0FFh
+FKPW:   DB      0Fh, 11h, 0             ; a white pawn's captures; KNOFF the knight's moves
+FKPB:   DB      0EFh, 0F1h, 0
+        ASSERT  HIGH FKV == HIGH (FKV + 7), "FKV within one page"
         ENDIF
         IF FONE
 ;------------------------------------------------------------------------------

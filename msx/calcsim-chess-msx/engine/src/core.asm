@@ -361,6 +361,9 @@ PEQH    EQU 2
         IFNDEF QDPH
         DEFINE QDPH 20                  ; FQDEV: from this PHASE (24 = every piece on the board)
         ENDIF
+        IFNDEF FFORK
+        DEFINE FFORK 0                  ; (xaver3/T) 1: the quiescence's stand pat loses what a fork by the last-moved knight or pawn
+        ENDIF                           ; costs (search.asm FORK)
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
