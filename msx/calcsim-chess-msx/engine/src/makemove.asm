@@ -1041,13 +1041,18 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         cp      (hl)
         jr      nz,.kp
         IF PEND & 2
+        IF FPPS
+        ld      a,(PHASE)               ; (FPPS) PKSQ reads the side only at PHASE 0, and while the
+        or      a                       ; term is kept PHASE stays 0 or stays above it (it changes
+        jr      nz,.hit                 ; only at a capture or a promotion, which clear PPOK or,
+        ENDIF                           ; with FPPX, keep it only above 0)
         ld      a,(STM)                 ; (PEND) and the side to move: the rule of the square reads it
         inc     l
         cp      (hl)
         jr      nz,.kp
         ENDIF
         ENDIF
-        ld      hl,(PPCV)
+.hit:   ld      hl,(PPCV)
         add     hl,de
         ex      de,hl
         ret
