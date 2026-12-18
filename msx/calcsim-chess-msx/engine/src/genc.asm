@@ -34,6 +34,15 @@
 ; + 60h; en passant 47h.
 ;==============================================================================
 
+; GCEND: a handler's end: back to the slot loop (FGCU: RET to the unrolled slot's CALL)
+        MACRO   GCEND
+        IF FGCU
+        ret
+        ELSE
+        jp      GCNEXT
+        ENDIF
+        ENDM
+
 ; STC base: store B -> L, flag 0, score 8 x (type of the piece on L) + base
         MACRO   STC base
         ld      a,b
@@ -229,6 +238,7 @@ PQSC:   push    hl
 ;   254 / 83; the handlers GCN 320, GCB 317, GCPB 292, GCQ 287, GCR 285,
 ;   GCPW 278, GCK 191 T on the Z80 (89-101 cycles each on the R800).
 ;------------------------------------------------------------------------------
+        IF !FGCU
         NOCROSS 14, 33                  ; the slot loop, GCSLOT .. GCLEND, in one DRAM row
 GENC:   ld      de,(MVPUT)
         ld      a,(STM)
@@ -262,6 +272,7 @@ GCNEXT: inc     ixl
 GCLEND: ld      (MVPUT),de
         ret
         ASSERT  (GCSLOT >> 8) == ((GCLEND - 1) >> 8), "GENC's slot loop crosses a DRAM row (NOCROSS)"
+        ENDIF
 
 GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
         CSTEP   21h, 3Eh                ; the knight's eight steps, unrolled in DIRS/KNOFF order
@@ -272,7 +283,7 @@ GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
         CSTEP   0EEh, 3Eh
         CSTEP   0E1h, 3Eh
         CSTEP   0DFh, 3Eh
-        jp      GCNEXT
+        GCEND
 GCK:    ld      h,BRDH                  ; king (40h - 3)
         CSTEP   01h, 3Dh
         CSTEP   0FFh, 3Dh
@@ -282,19 +293,19 @@ GCK:    ld      h,BRDH                  ; king (40h - 3)
         CSTEP   0Fh, 3Dh
         CSTEP   0EFh, 3Dh
         CSTEP   0F1h, 3Dh
-        jp      GCNEXT
+        GCEND
 GCB:    ld      h,BRDH                  ; bishop (40h - 5)
         CRAY    11h, 3Bh
         CRAY    0Fh, 3Bh
         CRAY    0EFh, 3Bh
         CRAY    0F1h, 3Bh
-        jp      GCNEXT
+        GCEND
 GCR:    ld      h,BRDH                  ; rook (40h - 6)
         CRAY    01h, 3Ah
         CRAY    0FFh, 3Ah
         CRAY    10h, 3Ah
         CRAY    0F0h, 3Ah
-        jp      GCNEXT
+        GCEND
 GCQ:    ld      h,BRDH                  ; queen (40h - 7)
         CRAY    01h, 39h
         CRAY    0FFh, 39h
@@ -304,7 +315,7 @@ GCQ:    ld      h,BRDH                  ; queen (40h - 7)
         CRAY    0Fh, 39h
         CRAY    0EFh, 39h
         CRAY    0F1h, 39h
-        jp      GCNEXT
+        GCEND
 GCPW:   ld      h,BRDH                  ; white pawn
         ld      a,b
         and     0F0h                    ; a pawn on its 7th rank (row 60h): captures queen, and
@@ -312,11 +323,11 @@ GCPW:   ld      h,BRDH                  ; white pawn
         jr      z,.p7
         PCAP    0Fh
         PCAP    11h
-        jp      GCNEXT
+        GCEND
 .p7:    PCAPQ   0Fh
         PCAPQ   11h
         PPUSHQ  10h
-        jp      GCNEXT
+        GCEND
 GCPB:   ld      h,BRDH                  ; black pawn
         ld      a,b
         and     0F0h
@@ -324,11 +335,11 @@ GCPB:   ld      h,BRDH                  ; black pawn
         jr      z,.p7
         PCAP    0EFh
         PCAP    0F1h
-        jp      GCNEXT
+        GCEND
 .p7:    PCAPQ   0EFh
         PCAPQ   0F1h
         PPUSHQ  0F0h
-        jp      GCNEXT
+        GCEND
 
         IF FGENQ
         INCLUDE "genq.asm"               ; the quiet stage's generator (2026.2), in GCT's ALIGN gap
@@ -341,3 +352,40 @@ GAPEND:                                 ; the gap's first free byte (GCT follows
         ALIGN   256
 GCT:    DW      GCNEXT, GCPW, GCN, GCK, GCNEXT, GCB, GCR, GCQ
         DW      GCNEXT, GCPB, GCN, GCK, GCNEXT, GCB, GCR, GCQ
+
+        IF FGCU
+; (FGCU) The slot loop unrolled: IX = the side's first slot in PLIST, and each of the 16 slots is one LD A,(IX+k),
+; a compare with the captured mark and a conditional CALL of GCDISP, which jumps to the type's handler; the
+; handlers end with RET. A captured slot costs 40 Z80 T instead of 91, a live one 133 instead of 174 (the loop's
+; IXL counter and its jumps are gone). The slots, the steps and the entries are those of the loop: the same list.
+GENC:   ld      de,(MVPUT)
+        ld      a,(STM)
+        add     a,a
+        ld      ixl,a                   ; IX = PLIST + the side's first slot (0, 16)
+        ld      ixh,PLISTH
+        rrca
+        xor     8
+        ld      c,a                     ; C = the enemy's colour
+GCK_    DEFL    0
+        DUP     16
+        ld      a,(ix+GCK_)
+        cp      0CCh
+        call    nz,GCDISP               ; a piece on the board: its handler
+GCK_    DEFL    GCK_ + 1
+        EDUP
+        ld      (MVPUT),de
+        ret
+GCDISP: ld      b,a                     ; B = from
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        add     a,a                     ; 2 x code: an own piece's colour bit picks GCT's half
+        ld      l,a
+        ld      h,GCT >> 8
+        ld      a,(hl)
+        inc     l
+        ld      h,(hl)
+        ld      l,a
+        jp      (hl)
+GCNEXT: ret                             ; (GCT's empty types)
+        ENDIF

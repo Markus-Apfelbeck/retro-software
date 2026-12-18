@@ -297,6 +297,9 @@ PEQH    EQU 2
         DISPLAY "FPPS is a key rule of PEND's rule of the square (FPPK, FTP's PHASE)"
         ASSERT  0
         ENDIF
+        IFNDEF FGCU
+        DEFINE FGCU 0                   ; 1: GENC's slot loop unrolled (genc.asm)
+        ENDIF
         IFNDEF FMK1
         DEFINE FMK1 0                   ; 1: at DEPTH 1 a move that leaves HMC < 3 is made without the key (MAKE1)
         ENDIF
