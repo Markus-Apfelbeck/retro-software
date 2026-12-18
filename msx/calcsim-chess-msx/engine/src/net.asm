@@ -53,8 +53,7 @@
 ; segment. A release would load it with ENG_DATA like the bitbase.
 ;
 ; [1] Y. Nasu, "Efficiently Updatable Neural-Network-based Evaluation
-;     Functions for Computer Shogi", 2018 (English translation by the
-;     Stockfish NNUE authors).
+;     Functions for Computer Shogi", 2018.
 ;==============================================================================
 
 NETOFS  EQU     8000h - UNDO            ; the slot of UNDOP's position

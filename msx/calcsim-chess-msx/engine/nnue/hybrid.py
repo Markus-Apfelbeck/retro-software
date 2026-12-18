@@ -22,8 +22,9 @@ No multiply anywhere: the Z80 has none, and the folded table makes the output H 
 activation's shape.
 
 Sources: Y. Nasu, "Efficiently Updatable Neural-Network-based Evaluation Functions for Computer Shogi" (2018), for
-the incrementally updated first layer; P. Tseng et al. / Texel's tuning method (Chess Programming Wiki, "Texel's
-Tuning Method") for the logistic fit of K; D. P. Kingma, J. Ba, "Adam" (2015) for the optimiser.
+the incrementally updated first layer; P. Osterlund's tuning method for the Texel engine (Chess Programming Wiki,
+"Texel's Tuning Method") for the logistic fit of K; D. P. Kingma, J. Ba, "Adam: A Method for Stochastic
+Optimization" (2015) for the optimiser.
 """
 import argparse
 import hashlib
