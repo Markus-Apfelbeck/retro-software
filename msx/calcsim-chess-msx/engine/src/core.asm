@@ -99,6 +99,9 @@
 ;                 engine's 1 KB stack (vars.asm)
 ;   8000h-BFFFh   mapper segments paged in only inside an engine call: the
 ;                 transposition table, the bitbase and the book
+; With FOVL (ovl.asm) code also runs from 3400h-34FFh, 3C00h-3CFFh and
+; 5280h-53FFh, never from a mapper segment: the engine must run on machines
+; that give it none.
 ;
 ; Build flags. Each feature can be switched off with -DNAME=0 on the
 ; command line; the names are CalcSim Chess C64's, so a flag here means the same
@@ -136,6 +139,11 @@
 ;   XV        the release's option set: 2 Xaver II (default), 1 Xaver 1
 ;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
 ;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
+;   FOVL      the overlay layout (ovl.asm): the book's walker and the K+P v K
+;             probe in the PST source pages 3400h and 3C00h, the PV walk and
+;             the game state above the search's undo records (5280h-53FFh);
+;             the file then ends at 3FFFh. Node-identical, the same Z80 time
+;             a node; 1,170 bytes of the window free instead of 370
 ;
 ; Copyright 1976 Peter Jennings, benlo.com (MicroChess); this engine
 ; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE).

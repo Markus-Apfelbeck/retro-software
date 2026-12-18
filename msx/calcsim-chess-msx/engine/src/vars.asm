@@ -7,6 +7,7 @@
 ;
 ;   0100h-3CFFh  the engine file: code, aligned tables, the key and
 ;                piece-square pages of ZB2 (3000h-3FFFh)            (page 0)
+;                (with FOVL 0100h-3FFFh, ovl.asm)
 ;   4000h-7FFFh  engine RAM, page aligned (below)                   (page 1)
 ;   8000h-BFFFh  the mapper window: the transposition table, the
 ;                bitbase and the book, mapped only during engine
