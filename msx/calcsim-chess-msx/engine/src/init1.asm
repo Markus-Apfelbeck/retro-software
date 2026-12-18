@@ -45,7 +45,7 @@ INIT1:  call    DIRINI
         call    PPCP                    ; ppk.asm to PKRT, before VTINIT overwrites it
         ENDIF
         IF FOVL
-        call    PSTCP                   ; FOVL: the PST sources to where VTINIT reads them (ovl.asm)
+        call    OVLCP                   ; FOVL: the PST sources to where VTINIT reads them, the code to OVLU (ovl.asm)
         ENDIF
         call    VTINIT
         IF FLMR

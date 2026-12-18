@@ -219,7 +219,12 @@ PPLST   EQU 4E05h       ;   (17 bytes, to 4E15h)
 PKRT    EQU 4E20h       ; FPPK: the run address of ppk.asm (to 4F7Fh at most; the history rows start at 4F80h)
 DEFC    EQU 4E40h       ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 4E67h); inside PKRT's
                         ;   run area, so FSEEO and FPPK do not combine (core.asm ASSERTs it)
-UNDO    EQU 5000h       ; undo records, 16 bytes apart (64)
+UNDO    EQU 5000h       ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
+                        ;   makes no move, so UNDOP stays at or below UNDO + 16 x MAXPLY)
+        IF FOVL
+OVLU    EQU UNDO + 16 * MAXPLY  ; FOVL: 5280h-53FFh, above the records the search can reach, hold code copied there
+OVLUE   EQU MVSTK               ;   by INIT1 (ovl.asm, OVLCP)
+        ENDIF
 MVSTK   EQU 5400h       ; move entries: from, to, flag, order score
 MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)
 VT      EQU 6000h       ; value tables: page VTH+code, [sq] low, [sq+8] high

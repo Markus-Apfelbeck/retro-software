@@ -475,6 +475,11 @@ SEEEND:
         ENDIF
         ENDIF
 DATAEND:
-        ASSERT  DATAEND <= 4000h, "the engine file reaches page 1 (the program loads at most 0100h-3FFFh)"
+        IF FOVL
+FILEEND EQU     ZB2 + 1000h             ; FOVL: ovl.asm's chunk U0 in code 15's page, 3F00h-3FFFh
+        ELSE
+FILEEND EQU     DATAEND
+        ENDIF
+        ASSERT  FILEEND <= 4000h, "the engine file reaches page 1 (the program loads at most 0100h-3FFFh)"
 
-        SAVEBIN "../build/core.bin", 0100h, DATAEND - 0100h
+        SAVEBIN "../build/core.bin", 0100h, FILEEND - 0100h

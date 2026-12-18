@@ -32,24 +32,15 @@
 
         ASSERT  PSTPG3 = PSTPG1 + 100h && PSTRD3 = PSTRD1 + 100h
 
+; ---- R-A: the PST source pages, code in place from the file on ----
+
         ORG     OVLA1                   ; 3400h-34FFh
 OVLA1S:
         IF FBOOK
         INCLUDE "book.asm"
         ENDIF
-
-;------------------------------------------------------------------------------
-; PSTCP - INIT1, before VTINIT: PSTDAT and PST2 from the file (3D00h-3EFFh)
-; to the move stack (PSTRD1, PSTRD3), where VTINIT reads them.
-;   Clobbers: BC, DE, HL.
-;------------------------------------------------------------------------------
-PSTCP:  ld      hl,PSTPG1
-        ld      de,PSTRD1
-        ld      bc,512
-        ldir
-        ret
 OVLA1E:
-        DISPLAY "FOVL page 3400h: ", /D, OVLA1E - OVLA1S, " bytes (256)"
+        DISPLAY "FOVL 3400h: ", /D, OVLA1E - OVLA1S, " of 256 bytes"
         ASSERT  OVLA1E <= OVLA1 + 100h, "ovl.asm: the code overflows 3400h-34FFh"
 
         ORG     OVLA2                   ; 3C00h-3CFFh
@@ -58,5 +49,59 @@ OVLA2S:
         INCLUDE "kpk.asm"
         ENDIF
 OVLA2E:
-        DISPLAY "FOVL page 3C00h: ", /D, OVLA2E - OVLA2S, " bytes (256)"
+        DISPLAY "FOVL 3C00h: ", /D, OVLA2E - OVLA2S, " of 256 bytes"
         ASSERT  OVLA2E <= OVLA2 + 100h, "ovl.asm: the code overflows 3C00h-3CFFh"
+
+; ---- R-U: the undo space above the search's reach (vars.asm OVLU), code copied by INIT1 ----
+;
+; The chunks travel in ZB2 halves that VTINIT or ZINIT overwrite (the lower half of
+; piece code 6's page, and code 15's page, 3F00h-3FFFh: the file ends at 3FFFh). Each is
+; assembled with DISP at its run address, end to end from OVLU, and holds whole routines,
+; so no instruction and no fall-through crosses a chunk.
+
+        MACRO   OVLCHUNK at, run        ; a chunk in the file at 'at', run from 'run'
+        ORG     at
+        DISP    run
+        ENDM
+
+        OVLCHUNK ZB2 + 0F00h, OVLU      ; chunk U0, 256 bytes in the file
+OVLU0S:
+PVWALK: PVWALKB
+INSUF:  INSUFB
+OVLU0E:
+        ENT
+        ASSERT  OVLU0E - OVLU0S <= 256, "ovl.asm: chunk U0 overflows its 256 bytes"
+
+        OVLCHUNK ZB2 + 600h, OVLU0E     ; chunk U1, the lower half of code 6's page
+OVLU1S:
+ENG_STATE:
+        ENGSTATEB
+OVLU1E:
+        ENT
+        ASSERT  OVLU1E - OVLU1S <= 128, "ovl.asm: chunk U1 overflows its 128 bytes"
+        DISPLAY "FOVL OVLU: ", /D, OVLU1E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        ASSERT  OVLU1E <= OVLUE, "ovl.asm: the code overflows OVLU-OVLUE"
+
+;------------------------------------------------------------------------------
+; OVLCP - INIT1, before VTINIT: PSTDAT and PST2 from the file (3D00h-3EFFh) to
+; the move stack (PSTRD1, PSTRD3), where VTINIT reads them, and the chunks
+; U0, U1 to OVLU. Runs in place, in the lower half of code 5's page, which
+; VTINIT overwrites afterwards (it is called once, by INIT1).
+;   Clobbers: BC, DE, HL.
+;------------------------------------------------------------------------------
+        ORG     ZB2 + 500h
+OVLCP:  ld      hl,PSTPG1
+        ld      de,PSTRD1
+        ld      bc,512
+        ldir
+        ld      hl,ZB2 + 0F00h          ; U0
+        ld      de,OVLU
+        ld      bc,OVLU0E - OVLU0S
+        ldir
+        IF OVLU1E > OVLU1S
+        ld      hl,ZB2 + 600h           ; U1, after U0 (DE)
+        ld      bc,OVLU1E - OVLU1S
+        ldir
+        ENDIF
+        ret
+        ASSERT  $ <= ZB2 + 580h
