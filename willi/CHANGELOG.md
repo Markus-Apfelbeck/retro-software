@@ -109,6 +109,12 @@ differ in which of them are on (below).
   b3d59257 (1 MB), 239,298 nodes b2f989cf (64 KB). Perft suite to depth 5 7b4f5cdc. Willi I's
   signatures stay in `tests/signatures.json`, and every tree reproduces them.
 
+Same nodes, 18 Dec 2026: the full profile's mobility scan marks in bytes and multiplies in 16
+bits, and runs as a routine of its own in assembly, 68000 instructions for both sets
+(`ASM68K_MOBSCAN`; the routine and its C twin write the same raw counts, and the weights are
+applied in C for both). Clocks a node of the full profile at bench depth 4: 68000 (the DS90's
+configuration) 60,770 -> 45,246; 68040 8,533 -> 7,076.
+
 ## Willi I, 17 Dec 2026
 
 The engine of CalcSim Chess NeXT and CalcSim Chess DS90 as they stand on 17 December 2026, and the
