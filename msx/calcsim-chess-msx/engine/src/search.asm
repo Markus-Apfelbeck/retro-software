@@ -477,7 +477,17 @@ SRLOOP: call    PICK
         sbc     a,h
         jp      nc,SRNEXT
 SRMK:   ld      hl,(MVCUR)
+        IF FMK1
+        ld      a,(DEPTH)               ; FMK1: DEPTH 1, the children are quiescence nodes
+        dec     a
+        jr      nz,.mk0
+        call    MAKE1
+        jr      .mk1
+.mk0:   call    MAKE
+.mk1:
+        ELSE
         call    MAKE
+        ENDIF
         call    ILLEG
         jp      nz,SRSKIP
         ld      hl,LEGAL
