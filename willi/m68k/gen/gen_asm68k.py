@@ -2807,8 +2807,8 @@ def evaluate000():
     L = []
     a = L.append
     SQ = Lo["B_SQ"]
-    a("| evaluate_68k(b): eval.c evaluate_c() for the common case (no term under test on, pawns")
-    a("| on both sides); every other position goes to the C. Written for the 68000 by")
+    a("| evaluate_68k(b): eval.c evaluate_c() for the common case (pawns on both sides, PawnEndings")
+    a("| not at phase 0, no C-only Willi II term on); every other position goes to the C. Written for the 68000 by")
     a("| m68k/gen/gen_asm68k.py; do not edit.")
     a("| Register entry _evaluate_68k_r (docs/ABI.md): a4 the board, the score back in d0; it")
     a("| changes only d0-d3 and a0-a2. d2 mg, d3 eg (White minus Black), a2 the pawn entry;")
@@ -2826,11 +2826,19 @@ def evaluate000():
     a("\t.globl _evaluate_68k_r")
     a("| the register entry")
     a("_evaluate_68k_r:")
-    a("\ttstl _eval_kpk")
-    a("\tjne Lev_c")
-    a("\ttstl _eval_passer_kings")
-    a("\tjne Lev_c")
+    # Willi II (17 Dec 2026): KPK needs no test (a KPK position has pawns on one side only and
+    # goes to the C below); PasserKings is computed here (out of line, Lev_pk); PawnEndings
+    # sends only phase-0 positions to the C; Mobility, KingAttack and PieceTerms are the C's.
     a("\ttstl _eval_pawn_endings")
+    a("\tjeq Lev_pe")
+    a("\ttstl a4@(%d)" % Lo["B_PHASE"])
+    a("\tjeq Lev_c")
+    a("Lev_pe:")
+    a("\ttstl _eval_mobility")
+    a("\tjne Lev_c")
+    a("\ttstl _eval_king_attack")
+    a("\tjne Lev_c")
+    a("\ttstl _eval_piece_terms")
     a("\tjne Lev_c")
     a("\ttstb a4@(%d)" % (Lo["B_COUNT"] + 4 * 1 + 3))   # white pawns (at most 8: the low byte)
     a("\tjeq Lev_c")
@@ -2940,6 +2948,9 @@ def evaluate000():
             a("\t%s _W+%d,d2" % (sub, W_OFF["shield_none"]))
             a(nxt + ":")
         a("%s_end:" % t)
+    a("\ttstl _eval_passer_kings")
+    a("\tjne Lev_pk")
+    a("Lev_pkr:")
     # (mg * phase + eg * (24 - phase)) / 24, phase capped at 24, by the 68000's 16-bit multiply
     # and 32-by-16-bit divide where mg and eg fit in 16 bits (in any position a game reaches);
     # otherwise the C answers the call. The quotient lies between mg and eg: no overflow.
@@ -2988,6 +2999,50 @@ def evaluate000():
         a("\tdbra d0,%s_ol" % t)
         a("\tmovel sp@+,d1")
         a("\tjra %s_half" % t)
+    # Kings and passed pawns (eval.c, eval_passer_kings; Willi II): for each passer whose stop
+    # square S lies on the 5th rank or beyond (relative rank r >= 4), eg gains (2 x the defending
+    # king's distance to S - the own king's) << (r - 3), the distances from king_dist[] at the
+    # 0x88 difference + 119. Out of line, with d4-d6 saved (the register entry keeps them).
+    a("Lev_pk:")
+    a("\tmoveml #0x0e00,sp@-")                         # d4-d6
+    a("\tlea _king_dist,a1")
+    for c in (0, 1):
+        o = 1 - c
+        fwd = 16 if c == 0 else -16
+        t = "Lev_pk%d" % c
+        a("\tmoveq #0,d4")
+        a("\tmoveb a2@(%d),d4" % (PE["npass"] + c))
+        a("\tjeq %s_end" % t)
+        a("\tlea a2@(%d),a0" % (PE["passer"] + 8 * c))
+        a("\tsubql #1,d4")
+        a("%s_loop:" % t)
+        a("\tmoveq #0,d0")
+        a("\tmoveb a0@+,d0")
+        a("\taddl #%d,d0" % fwd)                        # S, the stop square
+        a("\tmovel d0,d1")
+        a("\tlsrw #4,d1")                               # its rank
+        if c == 1:
+            a("\tnegw d1")
+            a("\taddqw #7,d1")                          # relative rank for Black
+        a("\tsubqw #3,d1")                              # r - 3: the shift, when r >= 4
+        a("\tjle %s_next" % t)
+        a("\tmovel a4@(%d),d5" % (Lo["B_KING"] + 4 * o))
+        a("\tsubl d0,d5")
+        a("\tmoveq #0,d6")
+        a("\tmoveb a1@(119,d5:l),d6")                   # the defending king's distance
+        a("\taddl d6,d6")
+        a("\tmovel a4@(%d),d5" % (Lo["B_KING"] + 4 * c))
+        a("\tsubl d0,d5")
+        a("\tmoveq #0,d0")
+        a("\tmoveb a1@(119,d5:l),d0")                   # the own king's
+        a("\tsubl d0,d6")
+        a("\tasll d1,d6")
+        a("\t%s d6,d3" % ("addl" if c == 0 else "subl"))
+        a("%s_next:" % t)
+        a("\tdbra d4,%s_loop" % t)
+        a("%s_end:" % t)
+    a("\tmoveml sp@+,#0x0070")
+    a("\tjra Lev_pkr")
     a("Lev_c:")
     a("\tmovel a4,sp@-")
     a("\tjbsr _evaluate_c")
