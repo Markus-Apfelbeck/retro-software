@@ -89,8 +89,7 @@ differ in which of them are on (below).
   the 68000 about 9 % a node).
 - **512 KB:** the light profile's 68000 build runs node for node on the 68000 model with 512 KB of
   RAM in all: program 323,304 bytes, table 65,536, stack at most 72,064 at bench depth 7, about
-  63,000 bytes to spare. What the floor costs in play (light with the continuation history and a
-  16 MB table against light in 512 KB, 50,000 nodes): @@MEMSHORT@@.
+  63,000 bytes to spare. The light profile's figures above are measured in that configuration.
 - **Willi I from the same tree.** Willi II's reduction and reverse-futility steps, which had
   changed the search unconditionally, are options too (StrongerReductions, DeepRFP), so that with
   every option off the tree searches Willi I node for node; `build.sh` checks a Willi I build in

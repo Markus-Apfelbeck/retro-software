@@ -364,10 +364,7 @@ triangular PV 34,060; the pawn table 38,912; the history and countermove tables 
 transposition table 65,536 (`-DWILLI_TT_KB=64`), and a stack that reached 64,068 bytes at bench
 depth 4 and 72,064 at depth 7. That leaves about 63,000 bytes of the 512 KB, which is what a port
 has for the system and the screen; the program as measured also carries the tree self-test and
-the tuning code, which a machine's program can leave out. What the 512 KB cost in play, light with the continuation
-history and a 16 MB table against light as it runs in 512 KB, 50,000 nodes a move:
-
-@@MEM@@
+the tuning code, which a machine's program can leave out.
 
 ## Identity
 
