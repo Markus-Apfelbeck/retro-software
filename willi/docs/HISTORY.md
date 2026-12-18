@@ -173,11 +173,11 @@ The 68000 does not get the same engine for free, and neither, it turned out, doe
 Mobility is a scan over every piece's moves at every evaluation, written in C; with it on, the
 evaluation leaves its assembly routine altogether. A node then costs three times Willi I's clocks on
 the 68000 and 2.6 times on the 68040, and at equal time that price eats what the two terms bring.
-The rule that had kept LEO and Willi honest, that a change is a gain only if it wins back the time
+The rule that LEO and Willi I were built by, that a change is a gain only if it wins back the time
 it costs, decided the form of the release: two profiles of one tree. The light profile, for the
 68000 and 68010, leaves out mobility, the king attack, the table in the quiescence and the
-continuation history, and is built
-for a machine of 512 KB in all, the floor of an Amiga 500; the full profile has everything.
+continuation history, and is built for a machine of 512 KB in all, the floor of an Amiga 500; the
+full profile has everything.
 Measured at fixed nodes, the full profile is +241 Elo against Willi I and the light one, as it runs
 in 512 KB, +152; converted to equal time with the measured value of a doubling of nodes, the full
 profile comes to about -19 on the 68000 and +18 on the 68040, the light one to about +146 on both.

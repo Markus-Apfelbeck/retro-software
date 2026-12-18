@@ -33,8 +33,8 @@ differ in which of them are on (below).
 - **A first Texel fit of the weights** (TunedEval; `tools/texel.py`, after Österlund and Buro):
   piece-square tables split by phase, fitted to 2,753,154 quiet positions of 31,227 self-play
   games of Willi I that started from a tuning set of openings disjoint from the test set and
-  from the Stockfish gauge's. Against Willi I: 13,634 games, +62.0 Elo [+56.7, +67.4]; at 50,000 nodes, 2,726
-  games, +89.9 Elo [+77.9, +102.1] (SPRT H1 5). The fit covers the weights up to the tempo
+  from the Stockfish gauge's. Against Willi I: 13,634 games, +62.0 Elo [+56.7, +67.4]; at
+  50,000 nodes, 2,726 games, +89.9 Elo [+77.9, +102.1] (SPRT H1 5). The fit covers the weights up to the tempo
   bonus; the Willi II terms after it keep their hand values.
 - **Late-move pruning** (LateMovePruning) within 3 plies of the horizon, inside the threat
   policy (never a move that answers a threat, a check, a capture, a promotion or an advanced
@@ -59,33 +59,34 @@ differ in which of them are on (below).
   200 games a point, the Stockfish gauge's openings): Stockfish 11 scores 50 % at k = 11.6
   [10.7, 12.5] (Willi I: 20.1 [19.6, 20.6]), 173 Elo a doubling of k. At equal nodes Willi II
   scores 0.117 at 10,000 (-350 Elo [-442, -285]; Willi I -486 on the same 100 lines, -542 on
-  the larger set it was measured with) and 0.013 at 100,000 (Willi I 0.007 to 0.013). At equal nodes Stockfish 11 stays far stronger: by about 600 Elo at 100,000
-  nodes by the ladder's fit, by about 350 in the 10,000-node match (`docs/MEASUREMENTS.md`).
+  the larger set it was measured with) and 0.013 at 100,000 (Willi I 0.007 to 0.013). At equal
+  nodes Stockfish 11 stays far stronger: by about 600 Elo at 100,000 nodes by the ladder's fit, by about 350 in the 10,000-node match (`docs/MEASUREMENTS.md`).
 - **Two profiles, because the 68000 counts clocks as well as nodes** (`c/config.h`
   `WILLI_PROFILE`, chosen by the processor a build is for; the UCI option `Profile` at start-up).
   Mobility and the king attack are computed in C, and with either on the 68k evaluation routines
   hand the position to the C: a node costs about three times Willi I's clocks on the 68000 and
   2.6 times on the 68040. The **full** profile has every change on and is the default for the
   68020 and later and for hosts; the **light** profile is the same without Mobility, KingAttack,
-  QSearchTT and the continuation history, the default for the 68000, the 68010 and the DIAB DS90, and fits
-  a machine of 512 KB in all (no continuation table, a pawn table of 1,024 entries, a 64 KB
+  QSearchTT and the continuation history, the default for the 68000, the 68010 and the DIAB
+  DS90, and fits a machine of 512 KB in all (no continuation table, a pawn table of 1,024 entries, a 64 KB
   transposition table there).
 - **Each profile against Willi I, at fixed nodes and at equal time** (50,000 nodes a move;
   equal time from the clocks a node of the processor models and the self-play value of a doubling
   of nodes at 50,000, measured for the purpose: +160.4 Elo [+147.2, +174.1]; estimates):
   - full: +241.3 Elo [+227.3, +256.0] at fixed nodes; at equal time about -19 on the 68000
-    (3.08 times the clocks a node), +18 on the 68040 (2.63 times), +103 on a host;
+    (3.08 times the clocks a node), +18 on the 68040 (2.63 times, by the cost model of
+    `tools/m68k-run`), +103 on a host;
   - light, as it runs in 512 KB (64 KB table, against Willi I's 16 MB): 1,712 games, score 0.706,
     +152.1 Elo [+136.3, +168.5] at fixed nodes; at equal time about +147 on the 68000 (1.024 times
     the clocks a node, both with a 64 KB table) and +146 on the 68040.
-  So the full profile, the default for the 68020 and later as decided for this release, gains
-  nothing measurable over Willi I at equal time on the 68k processors; the light profile keeps
+  By these estimates the full profile, the default for the 68020 and later as decided for this
+  release, gains nothing measurable over Willi I at equal time on the 68k processors; the light profile keeps
   nearly all of its gain everywhere. An assembly mobility scan would change that.
 - **What the light profile keeps** was decided on the 68000 at equal time (each side given the
   nodes the same 68000 time buys, 10,000 nodes a move, 13,634 games each, registered rule: kept if
   above 0): History2 without its continuation table +16.7 Elo [+12.0, +21.4], kept; QSearchTT
-  with the 64 KB table @@L1@@, left out (its probes and stores run in C and cost the 68000
-  about 9 % a node).
+  with the 64 KB table -3.8 Elo [-8.6, +0.9], left out (its probes and stores run in C and cost
+  the 68000 about 9 % a node).
 - **512 KB:** the light profile's 68000 build runs node for node on the 68000 model with 512 KB of
   RAM in all: program 323,304 bytes, table 65,536, stack at most 72,064 at bench depth 7, about
   63,000 bytes to spare. What the floor costs in play (light with the continuation history and a

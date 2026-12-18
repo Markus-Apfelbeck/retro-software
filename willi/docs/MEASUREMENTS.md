@@ -348,7 +348,14 @@ each side given the nodes that the same 68000 time buys (from the clocks a node 
 machine), 10,000 nodes a move, a fixed sample of 6,817 pairs registered with its rule (kept if the
 estimate is above 0):
 
-@@LKEEP@@
+| Change (A) against the light profile without it (B) | Clocks a node, A against B | B's nodes | Games | Elo [95 %] | Kept |
+|---|---|---|---|---|---|
+| QSearchTT (64 KB table) | 1.086 | 10,860 | 13,634 | -3.8 [-8.6, +0.9] | no |
+| History2 without its continuation table (QSearchTT off on both sides) | 1.0075 | 10,075 | 13,634 | +16.7 [+12.0, +21.4] | yes |
+
+QSearchTT had gained +35.5 at fixed nodes with the 16 MB table (`CHANGELOG.md`); with the 512 KB
+machine's 64 KB table the quiescence's entries crowd the table, and its probes, which run in C,
+cost more 68000 time than the smaller tree saves.
 
 **512 KB.** The light profile's 68000 build runs, node for node, on the 68000 model with 512 KB of
 RAM in all (`tests/m68k/run.py`): the program image 323,304 bytes (code and constant tables
