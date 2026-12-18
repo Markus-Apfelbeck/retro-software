@@ -476,7 +476,17 @@ SRLOOP: call    PICK
         ld      a,d
         sbc     a,h
         jp      nc,SRNEXT
-SRMK:   ld      hl,(MVCUR)
+SRMK:
+        IF FEVF
+        ld      a,(INCHK)               ; FEVF: in check, a move that cannot be legal is skipped unmade
+        rra
+        jr      nc,.ev9
+        ld      hl,(MVCUR)
+        call    EVF
+        jp      z,SRNEXT
+.ev9:
+        ENDIF
+        ld      hl,(MVCUR)
         IF FMK1
         ld      a,(DEPTH)               ; FMK1: DEPTH 1, the children are quiescence nodes
         dec     a
@@ -862,7 +872,11 @@ DEFAPP: ld      a,(PLY)
 ;------------------------------------------------------------------------------
 QSPRN:  ld      a,(INCHK)
         rra
+        IF FEVF
+        jp      c,QSEVF                 ; in check: every move (FEVF: but one that cannot be legal)
+        ELSE
         jp      c,SRQMK                  ; in check: every move
+        ENDIF
         ld      hl,(MVCUR)
         inc     l                       ; (4-byte aligned entry: one page)
         ld      b,(hl)                  ; B = to

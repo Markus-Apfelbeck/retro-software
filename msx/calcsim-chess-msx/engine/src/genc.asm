@@ -400,6 +400,50 @@ SEESL:  ld      c,a                     ; C = its square
         scf
         ret
         ENDIF
+        IF FEVF
+;------------------------------------------------------------------------------
+; EVF (FEVF) - can this move be legal for a side in check? HL = its entry (from, to, flag).
+;
+; A move by any piece but the king ends a check only by taking the checker or by standing between it and the
+; king; either square lies on one of the king's eight lines or a knight's step from it (a knight checker). ATK at
+; to - king + 77h is 0 exactly for the other squares, so such a move is illegal whatever gives check (two
+; checkers included), and the search skips it before MAKE instead of making it for ILLEG to reject: the same
+; moves are searched, in the same order. King moves and e.p. are left to ILLEG.
+;   Out:      Z: skip (illegal); NZ: make it.  Clobbers AF, DE, HL.
+;------------------------------------------------------------------------------
+EVF:    ld      e,(hl)                  ; E = from
+        inc     l
+        ld      d,(hl)                  ; D = to
+        inc     l
+        ld      a,(hl)
+        or      a
+        ret     m                       ; e.p. (NZ)
+        ld      h,BRDH
+        ld      l,e
+        ld      a,(hl)
+        and     7
+        cp      3
+        jr      z,.nz                   ; a king move
+        ld      a,(STM)
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      a,d
+        sub     (hl)                    ; to - the king's square
+        add     a,77h
+        ld      l,a
+        ld      h,ATKH
+        ld      a,(hl)
+        or      a
+        ret
+.nz:    or      a                       ; (A = 3)
+        ret
+; QSEVF (FEVF): QSPRN's move in check: skipped when EVF finds it illegal, else made.
+QSEVF:  ld      hl,(MVCUR)
+        call    EVF
+        jp      z,SRNEXT
+        jp      SRQMK
+        ENDIF
 GAPEND:                                 ; the gap's first free byte (GCT follows at the next page)
         ASSERT  $ <= GCT, "the code in GCT's ALIGN gap overflows it"
 ; the handler per type (0-7), white's half then black's; page aligned: GCSLOT
