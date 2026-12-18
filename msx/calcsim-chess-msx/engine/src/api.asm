@@ -235,7 +235,7 @@ SEGDIV: xor     a
         sub     2
 .v2:    or      a
         ret     z                       ; no segment: no table
-        ld      b,16                    ; the largest power of two <= A, <= 16
+        ld      b,TTMAXS                ; the largest power of two <= A, <= TTMAXS (16 in the release)
 .v3:    cp      b
         jr      nc,.v4
         srl     b

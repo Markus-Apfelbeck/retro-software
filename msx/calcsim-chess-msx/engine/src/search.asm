@@ -176,7 +176,11 @@ SEARCH: call    NODEC
 ;  the node pays 30-60 T.
         ld      a,(DEPTH)
         cp      2
+        IF NULLR3
+        jp      c,.nm9                  ; (NULLR3's 9 bytes put .nm9 out of JR's reach)
+        ELSE
         jr      c,.nm9
+        ENDIF
         ld      a,(INCHK)
         or      a
         jr      nz,.nm9
@@ -209,6 +213,17 @@ SEARCH: call    NODEC
         ld      l,a
         ld      h,LMRP >> 8
         ld      a,(DEPTH)
+        IF NULLR3
+;  NULLR3 (xaver2/r800, 18 Dec 2026): R = 3 from DEPTH NULLR3 up. E. A. Heinz,
+;  "Adaptive null-move pruning", ICCA Journal 22(3), 1999, 123-132: R = 3 in
+;  the deep part of the tree, R = 2 near the leaves. On the 128 KB MSX2's Z80
+;  (about 4 plies at 10 s a move) such nodes are rare; at the turbo R's 15 s
+;  (about 6.5 plies) they carry the root's subtrees.
+        cp      NULLR3
+        ld      a,3
+        jr      nc,.nm1
+        ld      a,(DEPTH)
+        ENDIF
         cp      3
         ld      a,2
         jr      nc,.nm1
