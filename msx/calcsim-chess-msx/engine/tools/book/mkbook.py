@@ -72,7 +72,7 @@ CONST = dict(
     REPLY_WINDOW=80,
     BETA_REF=0.40, BETA_SF=0.35, BETA_X=0.25,
     P_MIN=0.05,
-    W_MIN=0.0012,             # positions below this weight are not analysed
+    W_MIN=0.0007,             # positions below this weight are not analysed
     EPS=10, FLOOR=-30,
     LAMBDA=10, REGRET_CAP=300,
     OWN_MAX=12,
