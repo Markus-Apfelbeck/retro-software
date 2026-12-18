@@ -681,7 +681,7 @@ static void piece_term_counts(const Board *b, int r7[2], int q7[2], int outpost[
             int s = b->plist[c][i], k = KIND(sq[s]), rel;
             if (k == PAWN || k == KING)
                 continue;
-            /* attacked by an enemy pawn: one diagonally ahead of the piece, from our side */
+            /* attacked by an enemy pawn: one diagonally ahead of the piece, seen from its side */
             if (sq[s + fwd - 1] == their || sq[s + fwd + 1] == their)
                 threat[o]++;
             rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
