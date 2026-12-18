@@ -231,7 +231,7 @@
         DEFINE LMPD 1                   ; FLMP: the deepest DEPTH that prunes, 1-3
         ENDIF
         IFNDEF LMPA
-        DEFINE LMPA 0                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA)
+        DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
         ENDIF
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)

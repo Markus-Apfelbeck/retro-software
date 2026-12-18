@@ -396,6 +396,9 @@ SRLOOP: call    PICK
 ;  half the time and lost heavily, because at about four plies a move DEPTH
 ;  1-3 is nearly the whole tree (the replies at ply 1 have DEPTH 3) and the
 ;  count cut drops the opponent's best quiet replies; LMPD 1 is the default.
+;  In trial games at 10 s (100 pairs each, small samples) LMPD 1 lost about
+;  90 Elo when it pruned from the 4th move (LMPA 0) and played about even
+;  from the 6th (LMPA 2, the default).
 ;  Without the pawn-ending guard the KPK bitbase gate found 751 disagreements
 ;  in 20,000 positions; with it, none.
         cp      LMPD + 1
