@@ -27,10 +27,11 @@
  * 18 Dec 2026). Each change is a UCI option as well, and the option "Profile" sets them all at
  * once at start-up; the build's default comes from here:
  *   WILLI_PROFILE   2 (full): every accepted change of Willi II. The 68020 and later, and hosts.
- *                   1 (light): the same without Mobility and KingAttack, and without the
+ *                   1 (light): the same without Mobility, KingAttack, QSearchTT and the
  *                   continuation history. For the 68000 and 68010, where a Willi II
  *                   change has to pay for itself in clocks as well as in nodes (Mobility and
- *                   KingAttack triple the clocks a node there), and for a 512 KB machine.
+ *                   KingAttack triple the clocks a node there; QSearchTT, with the small table
+ *                   of a 512 KB machine, lost at equal 68000 time), and for a 512 KB machine.
  *                   0: Willi I, node for node (its signatures, the reference of every test).
  *                   Default: 1 for the DIAB DS90 and for a compiler that targets the 68000 or
  *                   68010, 2 otherwise.

@@ -19,8 +19,8 @@ typedef struct {
     int threat_moves;           /* FTHR: no LMR for a quiet move that threatens a winning capture (off) */
     int safe_checks;            /* FCXS: extend a check only if the checker cannot be won (off) */
     int lmp;                    /* Willi II: late-move (move-count) pruning near the leaves */
-    int history2;               /* Willi II history: bounded, aged, with continuation history (on since Willi II) */
-    int qs_tt;                  /* Willi II: the quiescence probes and stores the table (on since Willi II) */
+    int history2;               /* Willi II history: bounded, aged (both profiles); see cont_hist */
+    int qs_tt;                  /* Willi II: the quiescence probes and stores the table (full profile) */
     int tt_eval;                /* Willi II: a stored bound sharpens the static evaluation (off; not yet measured) */
     int cont_hist;              /* Willi II full: History2's continuation history (needs WILLI_CONTHIST) */
     int stronger_reductions;    /* Willi II: LMR table with divisor 2.0, adaptive null-move R (off: Willi I's) */

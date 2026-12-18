@@ -169,9 +169,14 @@ from 1/20 to 1/11.6 of Willi's nodes: about +140 Elo against an engine that Will
 tested against during the work, a little more than half the self-play gain. Stockfish 11 is still
 several hundred Elo stronger at equal nodes, by the ladder's fit about 600 at 100,000.
 
-The 68000 does not get the same engine for free. Mobility is a scan over every piece's moves at
-every evaluation; in C on the 68000 it tripled the clocks a node, more than its gain is worth at
-equal time. The 68k programs therefore have a choice: Willi II with mobility and the king attack
-switched off costs 8 % more clocks a node than Willi I and keeps almost all of the gain, +220 Elo
-against Willi I where the full Willi II scored +241 (MEASUREMENTS.md). An assembly mobility scan,
-or one updated with each move, is the next step for them.
+The 68000 does not get the same engine for free, and neither, it turned out, does the 68040.
+Mobility is a scan over every piece's moves at every evaluation, written in C; with it on, the
+evaluation leaves its assembly routine altogether. A node then costs three times Willi I's clocks on
+the 68000 and 2.6 times on the 68040, and at equal time that price eats what the two terms bring.
+The rule that had kept LEO and Willi honest, that a change is a gain only if it wins back the time
+it costs, decided the form of the release: two profiles of one tree. The light profile, for the
+68000 and 68010, leaves out mobility, the king attack and the continuation history, and is built
+for a machine of 512 KB in all, the floor of an Amiga 500; the full profile has everything.
+@@HIST@@
+An assembly form of the mobility scan, or a mobility updated with each move, would change that
+balance; until one exists the light profile is the stronger engine wherever time is counted.

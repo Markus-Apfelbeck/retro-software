@@ -76,13 +76,14 @@
 #include "perft.h"
 #include "lmr.h"
 
-/* The build's profile (config.h) sets Willi II's options: late-move pruning, History2,
- * QSearchTT, the stronger reductions and the deeper reverse futility in both Willi II profiles,
+/* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
+ * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT and
  * the continuation history in the full one; TTEval (not yet measured) is off in both. */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
-#define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
+#define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
+#define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_ON, 0, W2_FULL, W2_ON, W2_ON };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -95,12 +96,14 @@ int profile_by_name(const char *name)
 
 /* The options of a profile (config.h), the build's defaults included: the selectivity of
  * Willi I stays on in every profile; each Willi II change is on from the light profile up,
- * Mobility, KingAttack and the continuation history only in the full one. The options not yet
+ * Mobility, KingAttack, QSearchTT and the continuation history only in the full one (on the
+ * 68000 each of them cost more time than it gained: CHANGELOG.md). The options not yet
  * measured (TTEval, PawnStructure, PieceTerms, ThreatMoves, SafeChecks) are left as they are. */
 void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
-    OPT.lmp = OPT.history2 = OPT.qs_tt = OPT.stronger_reductions = OPT.deep_rfp = w2;
+    OPT.lmp = OPT.history2 = OPT.stronger_reductions = OPT.deep_rfp = w2;
+    OPT.qs_tt = full;
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
     eval_mobility = eval_king_attack = full;

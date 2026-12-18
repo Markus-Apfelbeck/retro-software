@@ -7,7 +7,9 @@
  * sends SIGUSR1 instead, which the search notices at its next poll.
  *
  * Every selective technique is a UCI check option (SearchOptions), so that a game or a
- * position can be replayed with one of them off.
+ * position can be replayed with one of them off. "Profile" (full, light, willi-I) sets all of
+ * Willi II's options at once, as c/config.h's profiles do at build time; "HashKB" sizes the
+ * table in kilobytes, for a machine with less than a megabyte to give it.
  *
  * Our own code, MIT licence.
  */
