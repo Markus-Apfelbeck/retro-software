@@ -327,6 +327,9 @@ PEQH    EQU 2
         DISPLAY "FPPL is a form of FPPF's scan"
         ASSERT  0
         ENDIF
+        IFNDEF FEVF
+        DEFINE FEVF FSPEED              ; 1: in check, a move that cannot end the check is skipped before MAKE (EVF)
+        ENDIF
         IFNDEF FATK
         DEFINE FATK FSPEED              ; 1: ATTKD skips the knight steps and the rays of piece kinds the colour lacks (EPCN)
         ENDIF
