@@ -7,7 +7,7 @@
         {"config": ["default"], "depth": 8, "options": [], "nodes": 1736736, "signature": "1f5e20b3"},
         {"config": ["default"], "depth": 6, "options": [], "nodes": 369953, "signature": "d9cad803"},
         {"config": ["default"], "depth": 5, "options": [], "nodes": 167575, "signature": "55074d4c"},
-        {"config": ["default"], "depth": 8, "options": ["TunedEval=true"], "nodes": 1736736, "signature": "1f5e20b3"},
+        {"config": ["default"], "depth": 8, "options": ["TunedEval=false"], "nodes": 1736736, "signature": "1f5e20b3"},
         {"config": ["default"], "depth": 8, "options": ["ThreatMoves=true"], "nodes": 2100810, "signature": "dc263e51"},
         {"config": ["default"], "depth": 8, "options": ["BishopPair=false"], "nodes": 1894778, "signature": "a7be76cf"},
         {"config": ["default"], "depth": 8, "options": ["PasserKings=true"], "nodes": 1735253, "signature": "06619536"},

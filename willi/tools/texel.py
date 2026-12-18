@@ -38,6 +38,10 @@ X the N x P matrix of the blended counts. It is minimised by L-BFGS-B,[^lbfgsb] 
     chosen on a validation share of the positions (every tenth block of 1,000 positions, so that
     the positions of one game mostly stay on one side): the candidate values are fitted on the
     rest, and the one with the least validation error is taken;
+  - the mop-up weights held fixed (option --hold). They steer the play of a won ending without
+    pawns (drive the lone king to the edge) and do not predict its result, which is a win either
+    way: a fit is free to give them any value, and the first fit (17 Dec 2026) turned the
+    centre-distance weight negative, which would drive the lone king to the centre;
   - the material values held fixed. A piece's material value and the 64 entries of its table
     are collinear (a constant on every square of a table is a change of the piece's value), so
     each phase's table carries the level, and a fitted table may value a piece differently in
@@ -245,7 +249,7 @@ def cmd_fit(a):
     names = [n for n, _ in weights]
     P = len(weights) - 1
     w0 = np.asarray([v for _, v in weights], dtype=np.float64)
-    free = np.asarray([not n.startswith('material_') for n in names])
+    free = np.asarray([not n.startswith(tuple(a.hold)) for n in names])
     R, X = load(a.dumps, P)
     N = X.shape[0]
     blk = np.arange(N) // 1000
@@ -315,6 +319,8 @@ def main():
     p.add_argument('--lambdas', type=lambda s: [float(x) for x in s.split(',')], default=[0.0, 1e-9, 1e-8, 1e-7])
     p.add_argument('--maxiter', type=int, default=500)
     p.add_argument('--refit', action='store_true', help='fit the chosen lambda again on all positions')
+    p.add_argument('--hold', type=lambda s: s.split(','), default=['material_', 'mop_'],
+                   help='name prefixes of weights held at their hand values (default material_,mop_)')
     p.add_argument('--report')
     p.add_argument('--source', default='')
     p.add_argument('--weights-out', help='the fitted weights as texeldump prints them (a check of OUT.c)')
