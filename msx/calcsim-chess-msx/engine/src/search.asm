@@ -530,7 +530,7 @@ SRCALL:
         cp      2
         jr      c,.lm9
         ld      a,(LEGAL)
-        cp      4
+        cp      LMRMIN
         jr      c,.lm9
         ld      a,(INCHK)
         rra
@@ -574,6 +574,21 @@ SRCALL:
         or      a
         jr      z,.lm9
         ld      c,a                     ; at most DEPTH - 1
+        IF LMRPV
+;  LMRPV (xaver3/R): one ply less at a PV node (BETA - ALPHA > 1), none where
+;  the table gives 1. The moves of the principal variation's nodes decide the
+;  score that reaches the root; elsewhere (null windows) the reduction stays.
+        ld      hl,(BETA)
+        ld      de,(ALPHA)
+        scf
+        sbc     hl,de                   ; BETA - ALPHA - 1: 0 at a null window
+        ld      a,h
+        or      l
+        jr      z,.lmp0
+        dec     c
+        jr      z,.lm9
+.lmp0:
+        ENDIF
         ld      a,(DEPTH)
         dec     a
         cp      c

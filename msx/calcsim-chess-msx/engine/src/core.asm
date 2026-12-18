@@ -353,6 +353,12 @@ PEQH    EQU 2
         IFNDEF LMPA
         DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
         ENDIF
+        IFNDEF LMRMIN
+        DEFINE LMRMIN 4                 ; (xaver3/R, 18 Dec 2026) FLMR: LEGAL (moves made before this one, plus 1) from which a move may be reduced: 4 = the release (the 4th legal move on)
+        ENDIF
+        IFNDEF LMRPV
+        DEFINE LMRPV 0                  ; (xaver3/R, 18 Dec 2026) FLMR: 1 = one ply less reduction at PV nodes (BETA - ALPHA > 1)
+        ENDIF
         IFNDEF R8P
         DEFINE R8P 0                    ; (xaver3/R, 18 Dec 2026) 1: the turbo R's search profile, chosen at run time by ENG_INIT B bit 0: FLMP's late-move pruning (DEPTH 1 .. LMPD) on the R800 only; the Z80 searches the build's tree without it
         ENDIF
