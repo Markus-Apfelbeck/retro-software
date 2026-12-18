@@ -3,7 +3,8 @@
 A chess program for the MSX2, the MSX2+ and the MSX turbo R, written in Z80 assembly in December 2026. One program
 serves every machine, on a 720 KB disk, on a ROM cartridge or as a single file to BLOAD. On a turbo R the same
 engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on the Z80 at 3.58 MHz, and F10
-switches between them during a game. This folder holds the source of release **2026.4** of 18 December 2026.
+switches between them during a game. This folder holds the source of release **2026.4**, revision 2, of 18 December 2026 (revision 2
+changes only the help page's heading, calcsim #4440).
 
 The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64.
 Release 2026.4 carries **Xaver II**: Xaver 1 with a king-side pawn shield, the kings' distances to passed pawns in
@@ -138,11 +139,11 @@ plays without them. MSX1 is not supported.
   release);
   <https://exhibit.nullo.de/exhibit/msx-rust?software=msx.software.calcsim-chess-msx-2026> opens the exhibit with it
   loaded (Philips NMS 8245, Toshiba HX-34, Panasonic FS-A1WSX, FS-A1ST, FS-A1GT); press Start.
-- **The disk** (`../images/calcsim-chess-msx-2026.4.dsk`, 720 KB): write it to a double-sided disk (or insert the
+- **The disk** (`../images/calcsim-chess-msx-2026.4-r2.dsk`, 720 KB): write it to a double-sided disk (or insert the
   image), put it in drive A and switch on. Disk BASIC runs `AUTOEXEC.BAS`, which starts the program. The boot
   sector is deliberately not bootable, so that a turbo R starts its MSX-DOS 2 kernel rather than its DOS 1
   compatibility mode.
-- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.4.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
+- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.4-r2.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
   (ASCII8)**. Choose that mapper by hand on a flash cartridge or in an emulator; a guess may pick another one.
   - **Starting it:** put it in a cartridge slot and switch on. The program starts at BASIC's first "Ok", so it needs
     no disk drive. On a BIOS without BASIC (C-BIOS) it starts during the BIOS's slot scan. A disk that starts
@@ -153,7 +154,7 @@ plays without them. MSX1 is not supported.
     then takes over the memory, so the loader cannot be returned to, and saving answers "No disk drive".
   - **Disk use:** with a drive, saving games and the PGN export work as on the disk; without one they answer
     "No disk drive".
-- **The one-file edition** (`../images/calcsim-chess-msx-2026.4/CHESS.BIN`, 73 KB): copy it to any disk (or
+- **The one-file edition** (`../images/calcsim-chess-msx-2026.4-r2/CHESS.BIN`, 73 KB): copy it to any disk (or
   hard disk or SD card under Disk BASIC) **as `CHESS.BIN`**, the name the program reads itself by, and type
   `BLOAD"CHESS.BIN",R` at BASIC's prompt. BLOAD loads the program; the program then reads its engine and data from
   the rest of the same file. It needs Disk BASIC's usual memory (HIMEM at DE67h or above, one or two drives).
@@ -223,20 +224,21 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 3. generates the program's font, pieces, layout and language tables (`program/tools/`) and assembles
    `program/src/main.asm` three times: the disk edition, the cartridge edition (`-DCART`, with the cartridge's own
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
-4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.4.dsk` (its file times
+4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.4-r2.dsk` (its file times
    fixed by `SOURCE_DATE_EPOCH`, the release's date: 1797552000, 18 December 2026, 00:00 UTC, the script's
-   default), the cartridge `calcsim-chess-msx-2026.4.rom` (`program/tools/mkrom.py`) and
-   `calcsim-chess-msx-2026.4/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
+   default), the cartridge `calcsim-chess-msx-2026.4-r2.rom` (`program/tools/mkrom.py`) and
+   `calcsim-chess-msx-2026.4-r2/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
    bank layout and CHESS.BIN's member offsets are fixed by the assembly as symbols; the two tools place the files
    from them and refuse any length the program would not read;
 5. checks each image against `../images/SHA256SUMS`.
 
-The build has no dates or paths in it, so it is byte-reproducible: it gives the released images of 2026.4,
-sha256 `feaf6a9fd20ec7dfd772548c761cd2dc5989748c55b39996e5d727d7610b8e64` (disk),
-`e8ad2e3f1ce101168ae6be04a3ed501ff777ac53f5d4f7410be4209df7c25fc4` (cartridge) and
-`4ba70a906055fbdd1a640ff1f0e11a33f4702bf685ca65120390b66b1558abbf` (CHESS.BIN). Before it writes the language tables
-it measures every status line on the program's font and stops on one wider than the status box. The images of
-2026.1, 2026.2 and 2026.3, its revisions 3 and 5 (disk, cartridge and CHESS.BIN), the cartridge's revision 4
+The build has no dates or paths in it, so it is byte-reproducible: it gives the released images of 2026.4 revision 2,
+sha256 `52fe09b15ae42531e4997d7ef32caf538240e2bc5a42140e513c96ff8f96ee3c` (disk),
+`183316883a14129e24a43f33314702a3d3dd9dddce4fc07ea4df624647fe73df` (cartridge) and
+`0bc746cca46169998d8ce9269b96e69e0ebcf5a581a0796bded100b23364e7ba` (CHESS.BIN). Before it writes the language tables
+it measures every status line on the program's font and stops on one wider than the status box, and it stops when
+the help page's heading leaves less than a space before the name line or a help line runs past the page. The images
+of 2026.4 (revision 1; the tag `msx-calcsim-chess-2026.4` rebuilds them), 2026.1, 2026.2 and 2026.3, its revisions 3 and 5 (disk, cartridge and CHESS.BIN), the cartridge's revision 4
 (`calcsim-chess-msx-2026.3-r4.rom`), 2026.3's first cartridge (`calcsim-chess-msx-2026.3.rom`, which needs MSX-BASIC) and its revision 2
 (`calcsim-chess-msx-2026.3-r2.rom`, which a loader cannot start) stay in `../images/` beside them. Their source is
 this folder's history at those releases (2026.3 and r2: build with `SOURCE_DATE_EPOCH=1797120000`; 2026.2 with
