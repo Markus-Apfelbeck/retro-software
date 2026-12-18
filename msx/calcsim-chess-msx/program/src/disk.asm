@@ -531,7 +531,7 @@ PGNPC:  DB      "KQRBNP"
 ; when one was entered and the computer plays the other side, else "Player";
 ; then "]"
 ;   Clobbers: all registers (outside code is called).
-PGNWHO: ld      hl,NAMEF                ; "CalcSim Chess MSX - 2026.3 Xaver 1" (panel.asm)
+PGNWHO: ld      hl,NAMEF                ; "CalcSim Chess MSX - 2026.4 Xaver II" (panel.asm)
         jr      z,.n
         ld      hl,PGNPL
         ld      a,(COMPS)

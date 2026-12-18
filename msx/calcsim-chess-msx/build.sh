@@ -1,7 +1,9 @@
 #!/bin/sh
-# build.sh - builds CalcSim Chess MSX 2026.3 from this folder in its three editions and checks the images.
+# build.sh - builds CalcSim Chess MSX 2026.4 from this folder in its three editions and checks the images.
 #
-# Steps: (1) the engine, engine/src/core.asm -> engine/build/core.bin (CHESSENG.BIN);
+# Steps: (1) the engine, engine/src/core.asm -> engine/build/core.bin (CHESSENG.BIN): Xaver II, core.asm's
+#     default option set XV 2 (-DXV=1 still assembles Xaver 1, the engine of 2026.2 and 2026.3, byte for byte);
+#     Both engines are checked against engine/SIGNATURES (sha256): Xaver II, and Xaver 1 assembled with -DXV=1;
 # (2) the K+P v K bitbase by retrograde analysis, engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin;
 # (3) the program's generated includes (font, pieces, layout, palette, language tables, the engine's symbols);
 # (4) the program, program/src/main.asm, three times:
@@ -9,23 +11,20 @@
 #       -DCART, the cartridge  -> program/build/cart/ (the same files and BANK0.BIN, the cartridge's code)
 #       -DBINARC, CHESS.BIN    -> program/build/bin/
 # (5) the media:
-#       build/calcsim-chess-msx-2026.3-r5.dsk     the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
-#       build/calcsim-chess-msx-2026.3-r5.rom     the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
-#       build/calcsim-chess-msx-2026.3-r5/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
+#       build/calcsim-chess-msx-2026.4.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
+#       build/calcsim-chess-msx-2026.4.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
+#       build/calcsim-chess-msx-2026.4/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
 #                                                 its own name because the program re-opens itself as CHESS.BIN to
 #                                                 read its data; a release folder keeps the versions apart (12 Dec
 #                                                 2026, renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download
 #                                                 can be copied to a disk as it is).
-#     Revision 5 (18 Dec 2026, calcsim #4412, #4413) is a revision of all three: a mouse drag onto rank 1 drops
-#     the piece (White's castling by drag), and the status line keeps inside its box (the depth and the move only
-#     where they fit; strings.py stops the build on a status line wider than the box).
-#     Revision 4 (17 Dec 2026, calcsim #4361) is the cartridge's alone: after a loader's start it reads its files
-#     into VRAM before it takes the memory, so it also runs from SofaROM's "Memory mapper" device.
-#     Revision 3 (17 Dec 2026, calcsim #4359) is a revision of all three: the cartridge also starts from a loader
-#     (SofaROM), and the program writes VRAM with real-chip spacing and clears the V9958's R#25-R#27. Revision 2
-#     (15 Dec 2026) was the cartridge's alone (it starts on a BIOS without BASIC). The earlier media stay in
-#     ../images; the tags msx-calcsim-chess-2026.3 and -2026.3-r2 rebuild those two, and revisions 3 and 4 are
-#     rebuilt from the commits that made them (the git log of this folder).
+#     2026.4 (18 Dec 2026) changes the engine to Xaver II and the program only in its name strings (the title, the
+#     help page and the PGN tag). The media of 2026.3 and its revisions 2-5 stay in ../images: the tags
+#     msx-calcsim-chess-2026.3 and -2026.3-r2 rebuild those two, and revisions 3 to 5 are rebuilt from the commits
+#     that made them (the git log of this folder). Revision 5 (calcsim #4412, #4413) fixed the castling by mouse
+#     drag and kept the status line inside its box; revision 4 (calcsim #4361) was the cartridge's alone (a
+#     loader's start reads the files into VRAM first); revision 3 (calcsim #4359) let the cartridge start from a
+#     loader and spaced VRAM writes as real chips need; revision 2 was the cartridge's alone (a BIOS without BASIC).
 # (6) each image's sha256 against ../images/SHA256SUMS when that file names it.
 #
 # sjasmplus writes its SAVEBIN output even when a later pass reports errors, so every output is deleted unless
@@ -34,11 +33,11 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
-: "${SOURCE_DATE_EPOCH:=1797552000}"            # 18 December 2026, 00:00 UTC: the date of 2026.3 revision 5
+: "${SOURCE_DATE_EPOCH:=1797552000}"            # 18 December 2026, 00:00 UTC: the date of 2026.4 (and of 2026.3 r5)
 export SOURCE_DATE_EPOCH                        # (r3: 1797465600, 17 December; 2026.3: 1797120000, 13 December;
                                                 # 2026.1 and 2026.2: 1797033600)
-rel=calcsim-chess-msx-2026.3-r5                 # revision 5 of 2026.3 (18 Dec 2026): the disk and CHESS.BIN
-cart=calcsim-chess-msx-2026.3-r5                # and the cartridge (r4 was the cartridge's alone)
+rel=calcsim-chess-msx-2026.4                    # 2026.4 (18 Dec 2026): the disk and CHESS.BIN
+cart=calcsim-chess-msx-2026.4                   # and the cartridge
 mkdir -p engine/build program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log
@@ -51,7 +50,14 @@ asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>
     fi
 }
 
+asm engine/src core.asm ../build/xaver1.sym engine/build/core.bin -DXV=1     # Xaver 1, for its signature only
+mv engine/build/core.bin engine/build/xaver1.bin
 asm engine/src core.asm ../build/core.sym engine/build/core.bin --lst=../build/core.lst
+for e in core xaver1; do                        # both engines against engine/SIGNATURES
+    want=$(awk -v f="$e.bin" '$2 == f {print $1}' engine/SIGNATURES)
+    got=$(python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "engine/build/$e.bin")
+    if [ "$want" = "$got" ]; then echo "engine signature OK: $e.bin $got"; else echo "engine signature MISMATCH: $e.bin $got (want $want)"; exit 1; fi
+done
 python3 engine/tools/kpkgen.py engine/build || exit 1
 python3 program/tools/assets.py program engine || exit 1
 python3 program/tools/strings.py program/src/gen/strings.inc || exit 1

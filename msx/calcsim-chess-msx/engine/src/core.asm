@@ -1,5 +1,5 @@
 ;==============================================================================
-; core.asm - the Xaver chess engine of CalcSim Chess MSX 2026.2, top file
+; core.asm - the Xaver chess engine of CalcSim Chess MSX, top file (2026.4: Xaver II)
 ;
 ; What this file is. The engine is a self-contained Z80 program that sits at
 ; 0100h-3CFFh in the MSX's RAM (15,360 bytes, CHESSENG.BIN on the disk) and
@@ -18,8 +18,8 @@
 ; after a self-play test; its releases are LEO I to LEO V. This engine began on
 ; 10 December 2026 as a native Z80 port of CalcSim Chess Poly-88 and took CalcSim Chess C64's
 ; features over one by one. Its line is called Xaver: ENG_INIT's name string
-; reads "Xaver 1" from release 2026.2; the 2026.1 disk named the same line
-; "CHESSMSX-2026 LEO IV+".
+; reads "Xaver II" in release 2026.4, "Xaver 1" in 2026.2 and 2026.3; the
+; 2026.1 disk named the same line "CHESSMSX-2026 LEO IV+".
 ;
 ; The rule that shaped the code: node identity. A feature was kept only when
 ; this engine searched exactly the same trees as the 6510 engine with the same
@@ -29,7 +29,41 @@
 ; here by construction, and several defects were found on both sides because
 ; two independent codings disagreed (see tt.asm and search.asm).
 ;
-; The 2026.2 feature set, Xaver 1 (the defaults below): CalcSim Chess C64's "LEO IV+"
+; Xaver II (2026.4, the default option set XV 2) is Xaver 1 with five options
+; and one layout. Each change set was kept only after a sequential test
+; (PSTV 2 + FPPK + PEND 3 as one package; FPPC inside the 10 s package) against
+; Xaver 1's search on a 128 KB MSX2 model (Z80, 3.58 MHz) in the project's
+; cycle-counting harness; FCOLD is node-identical by gate:
+;   PSTV 2    the king-side pawn shield in t11's middle-game pawn table (a pawn
+;             on g3 -12, on g4, g5, h4 or h5 -20 centipawns); data only
+;   FPPK      for each passed pawn in the end game, the distances of both kings
+;             to its stop square (ppk.asm, run from 4E20h)
+;   PEND 3    pawn endings: each pawn more earns 64 centipawns, and a passer
+;             the defending king cannot catch (the rule of the square, the side
+;             to move counted) 512
+;   FPPC      FPPK's passers and pawn part kept between evaluations, so that a
+;             change of king squares or side to move costs only the king terms
+;             (the same values, fewer cycles)
+;   FTHR      a quiet move that threatens a winning capture is not reduced by
+;             LMR (THRT, search.asm)
+; and the layout FCOLD, which moves code that runs only between moves to
+; 4C00h-4DFFh (cold.asm) so that FTHR fits below 3000h. The evaluation options
+; together measured +50.5 Elo [+26.2, +75.3] at 2,048 nodes a move (478 games)
+; and +27.6 [+10.5, +44.8] at 10 s a move of Z80 time (1,110 games), FTHR +29.0
+; [+11.3, +46.8] at 2,048 nodes (1,106 games) and +27.6 [+10.4, +44.9] at 10 s
+; (1,200 games); each in self-play against Xaver 1's search, 95 % intervals.
+; Xaver II as a whole against Xaver 1: +64.5 [+36.3, +93.6] at 2,048 nodes (452
+; games), +30.0 [+16.9, +43.1] at 10 s of Z80 time (2,000 games), +37.5 [+9.0,
+; +66.5] at 10 s of R800 time on the turbo R (400 games). It costs 5-7 % more
+; time a node than Xaver 1 on both processors (Z80 18,905 against 17,882 T, R800
+; 6,304 against 5,922 cycles, in the 10 s games); its search trees differ by design,
+; so Xaver II is checked Z80 against R800 node for node, and Xaver 1 stays the
+; reference: -DXV=1 assembles it byte for byte (engine/SIGNATURES, build.sh).
+; Options built and gated but not adopted stay off: FLMP (late-move pruning),
+; FQTT (the table in the quiescence), FSEEO (losing captures after the quiet
+; moves; not with FPPK, whose code occupies its buffer's place).
+;
+; The 2026.2 feature set, Xaver 1 (XV 1): CalcSim Chess C64's "LEO IV+"
 ; with LEO V's null-move pruning:
 ;   search   negamax alpha-beta with iterative deepening, a root aspiration
 ;            window, check extension, null-move pruning (null2), reverse
@@ -68,7 +102,7 @@
 ;
 ; Build flags. Each feature can be switched off with -DNAME=0 on the
 ; command line; the names are CalcSim Chess C64's, so a flag here means the same
-; code there. The defaults are the 2026.2 release. Earlier feature sets stay
+; code there. The defaults are the 2026.4 release (XV 2). Earlier feature sets stay
 ; buildable for the reference tests, for example LEO III (the default of
 ; 11 Dec 2026): -DTTBNDFIX=0 -DTTFW=0 -DTTBUMP=0 -DFSEE=0 -DEPK1=4 -DEPK2=2.
 ;   FQS       quiescence pruning: delta margin and defended victims
@@ -99,6 +133,9 @@
 ;   TUSE      no "half the time used" stop between iterations
 ;   FKPK      the K+P v K bitbase (MSX only; active once the program loads it)
 ;   FBOOK     the opening book (active once the program loads it)
+;   XV        the release's option set: 2 Xaver II (default), 1 Xaver 1
+;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
+;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
 ;
 ; Copyright 1976 Peter Jennings, benlo.com (MicroChess); this engine
 ; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE).
@@ -107,6 +144,13 @@
 ;     Wiki, https://www.chessprogramming.org/Simplified_Evaluation_Function
 ;==============================================================================
 
+        IFNDEF XV
+        DEFINE XV 2                     ; the release's option set: 2 = Xaver II (2026.4), 1 = Xaver 1 (2026.2-2026.3),
+        ENDIF                           ; byte for byte; a -D of a single option below still overrides it
+        IF (XV != 1) && (XV != 2)
+        DISPLAY "XV: 1 (Xaver 1) or 2 (Xaver II)"
+        ASSERT  0
+        ENDIF
         IFNDEF FQS
         DEFINE FQS 1                    ; delta and defended-victim pruning in the quiescence (10 Dec 2026)
         ENDIF
@@ -185,6 +229,54 @@
         IFNDEF FPP
         DEFINE FPP 1                    ; passed pawns in the end game (end-game half only, as LEO III)
         ENDIF
+; Evaluation options of Xaver II (on with XV 2; with XV 1 off, which is Xaver 1):
+        IFNDEF PSTV
+        IF XV = 2
+        DEFINE PSTV 2                   ; Xaver II (XV 2)
+        ELSE
+        DEFINE PSTV 0                   ; 2: t11 with CalcSim Chess C64's king-side pawn deltas "ks" in the middle-game
+        ENDIF
+        ENDIF                           ; pawn table (pawns on g3 -12, g4 g5 h4 h5 -20: a shield not pushed); data only
+        IF PSTV && !(PSTV = 2 && TUNED = 11)
+        DISPLAY "PSTV 2 (ks) is a variant of TUNED 11's set"
+        ASSERT  0
+        ENDIF
+        IFNDEF FPPK
+        IF XV = 2
+        DEFINE FPPK 1                   ; Xaver II (XV 2)
+        ELSE
+        DEFINE FPPK 0                   ; 1: the kings' distances to each passer's stop square, end game ("pk23")
+        ENDIF
+        ENDIF
+PKOFS   EQU 3
+        IF FPPK && !FPP
+        DISPLAY "FPPK is a term of FPP's passed pawns"
+        ASSERT  0
+        ENDIF
+        IFNDEF PEND
+        IF XV = 2
+        DEFINE PEND 3                   ; Xaver II (XV 2)
+        ELSE
+        DEFINE PEND 0                   ; pawn endings (PHASE 0): bit 0, each pawn more earns 2^PESS cp; bit 1, a passer
+        ENDIF
+        ENDIF                           ; the defending king cannot catch (the rule of the square, side to move
+PESS    EQU 6                           ; counted) earns PEQH x 256 cp
+PEQH    EQU 2
+        IF PEND && !(FPPK && FTP)
+        DISPLAY "PEND is written for FPPK (PKONE, KDIST, the kept term's king key) and FTP (PHASE kept by MAKE)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FPPC
+        IF XV = 2
+        DEFINE FPPC 1                   ; Xaver II (XV 2)
+        ELSE
+        DEFINE FPPC 0                   ; 1: PPEV keeps the passers and the pawn part, so other kings or another side
+        ENDIF
+        ENDIF                           ; to move cost PKONE over the passers only (the same values, fewer cycles)
+        IF FPPC && !FPPK
+        DISPLAY "FPPC is a cache of FPPK's term"
+        ASSERT  0
+        ENDIF
         IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the
         DEFINE FPC 1                    ; 6510's FPC: FMU or another feature that reads them)
         ELSE
@@ -218,6 +310,56 @@
         ENDIF
         IF (TUNED = 11) != (FTP != 0)
         DISPLAY "TUNED 11 is the tapered set t6 (pst-t11 + pst2-t11): FTP=1 and TUNED=11 go together"
+        ASSERT  0
+        ENDIF
+
+        IFNDEF FCOLD
+        IF XV = 2
+        DEFINE FCOLD 1                  ; Xaver II (XV 2)
+        ELSE
+        DEFINE FCOLD 0                  ; 1: THINK's set-up, GENLEG and KPKSET run from 4C00h-4CFFh (cold.asm), which
+        ENDIF
+        ENDIF                           ; frees code room in 0100h-2FFFh for the search options below
+        IFNDEF FLMP
+        DEFINE FLMP 0                   ; 1: late-move pruning of quiet moves at DEPTH 1 .. LMPD (search.asm SRLOOP)
+        ENDIF
+        IFNDEF LMPD
+        DEFINE LMPD 1                   ; FLMP: the deepest DEPTH that prunes, 1-3
+        ENDIF
+        IFNDEF LMPA
+        DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
+        ENDIF
+        IFNDEF FTHR
+        IF XV = 2
+        DEFINE FTHR 1                   ; Xaver II (XV 2)
+        ELSE
+        DEFINE FTHR 0                   ; 1: LMR leaves a quiet move unreduced when it threatens a winning capture (THRT)
+        ENDIF
+        ENDIF
+        IF FTHR && !(FLMR && FSEE)
+        DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FQTT
+        DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
+        ENDIF
+        IFNDEF FSEEO
+        DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
+        ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IF FLMP && !(FSTG && FPC)
+        DISPLAY "FLMP prunes the quiet stage (FSTG) and reads the piece counts (FPC)"
+        ASSERT  0
+        ENDIF
+        IF FQTT && !FTT
+        DISPLAY "FQTT probes FTT's table"
+        ASSERT  0
+        ENDIF
+        IF FSEEO && !(FSEE && FSTG && FQS)
+        DISPLAY "FSEEO needs FSEE (SEE), FSTG (the quiet stage it defers to) and FQS (QRK)"
+        ASSERT  0
+        ENDIF
+        IF FSEEO && FPPK
+        DISPLAY "FSEEO's DEFC (4E40h) lies in FPPK's code at PKRT (4E20h-4F7Fh): one or the other"
         ASSERT  0
         ENDIF
 
@@ -291,6 +433,15 @@ SEEEND:
 ; of ZB2's piece pages, which ZINIT overwrites last: room the program area had
 ; used for nothing but zeros.
         INCLUDE "init1.asm"
+        IF FPPK
+        INCLUDE "ppk.asm"               ; the passers' king terms, copied to PKRT by INIT1 (PPCP)
+        ENDIF
+
+; With FCOLD, more code that runs only between moves travels in two more of
+; those upper halves and runs from 4C00h (cold.asm).
+        IF FCOLD
+        INCLUDE "cold.asm"
+        ENDIF
 
 ; The piece-square source pages are read only by VTINIT at ENG_INIT (and by
 ; EVAL for the kings), so since 11 Dec 2026 they sit as data in ZB2's
@@ -302,7 +453,11 @@ SEEEND:
         INCLUDE "pst-t4.asm"            ; CalcSim Chess C64's Texel set t4
         ELSE
         IF TUNED = 11
+        IF PSTV = 2
+        INCLUDE "pst-t11ks.asm"         ; t11 with the king-side pawn deltas "ks" (PSTV 2)
+        ELSE
         INCLUDE "pst-t11.asm"           ; CalcSim Chess C64's tapered set t11 (FTP)
+        ENDIF
         ELSE
         INCLUDE "pst-t0.asm"            ; Michniewski's simplified tables
         ENDIF

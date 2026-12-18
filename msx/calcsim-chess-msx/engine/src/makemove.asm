@@ -950,10 +950,36 @@ HMEV:   ld      a,(HMC)
 PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no capture or pawn
         or      a                       ; move made or taken back since (the 6510's PPOK)
         jr      z,.new
+        IF FPPK
+        ld      a,(PLIST)               ; (FPPK) the term depends on the kings too: a hit needs
+        ld      hl,PKKW                 ; both where they stood (PKKW, PKKB)
+        cp      (hl)
+        jr      nz,.kp
+        ld      a,(PLIST+16)
+        inc     l
+        cp      (hl)
+        jr      nz,.kp
+        IF PEND & 2
+        ld      a,(STM)                 ; (PEND) and the side to move: the rule of the square reads it
+        inc     l
+        cp      (hl)
+        jr      nz,.kp
+        ENDIF
+        ENDIF
         ld      hl,(PPCV)
         add     hl,de
         ex      de,hl
         ret
+        IF FPPC
+; (FPPC) The same pawns with other kings or another side to move: only the kings' part again, PKONE over the kept
+; passers (PPLST) on the kept pawn part PPCV0. A sum of 16-bit terms in another order: the same value, so the trees
+; are those of FPPK and PEND without FPPC.
+.kp:    push    de
+        ld      de,(PPCV0)
+        jp      .kq
+        ELSE
+.kp:    EQU     .new
+        ENDIF
 .new:   ld      h,EPCNH
         ld      l,EPCNL+1
         ld      a,(hl)
@@ -962,6 +988,13 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         ret     z                       ; no pawn: no term (and nothing kept, as the 6510)
         push    de                      ; the term is summed from 0 in DE, then kept in PPCV
         ld      de,0
+        IF FPPC
+        ld      a,e
+        ld      (PPLST),a               ; (FPPC) no passer listed yet
+        ENDIF
+        IF PEND & 1
+        call    PENDA                   ; (PEND bit 0) a pawn ending: DE = (white's pawns - black's) x 2^PESS
+        ENDIF
         ld      hl,PPW                  ; the masks: 0
         ld      b,20
         xor     a
@@ -1004,8 +1037,18 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         call    PPVAL
         add     a,e
         ld      e,a
+        IF FPPK
+        jr      nc,.s2w
+        inc     d
+        IF FPPC
+.s2w:   call    PPADD                   ; (FPPC) listed; PKONE runs over the list below
+        ELSE
+.s2w:   call    PKONE                   ; (FPPK) the kings' distances to its stop square
+        ENDIF
+        ELSE
         jr      nc,.s2n
         inc     d
+        ENDIF
         jr      .s2n
 .blk:   ld      de,PPW - PPB            ; black: the white pawns of the files f - 1 .. f + 1
         add     hl,de
@@ -1026,8 +1069,16 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         ld      a,e
         sub     b
         ld      e,a
-        jr      nc,.s2n
+        jr      nc,.s2k
         dec     d
+.s2k:
+        IF FPPK
+        IF FPPC
+        call    PPADD
+        ELSE
+        call    PKONE                   ; (FPPK)
+        ENDIF
+        ENDIF
 .s2n:   inc     c
         ld      a,c
         cp      16
@@ -1035,9 +1086,23 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         inc     c
 .s2b:   cp      32
         jr      nz,.s2
+        IF FPPC
+        ld      (PPCV0),de              ; (FPPC) the pawn part, then the kings' part over the list
+.kq:    call    PPKQ                    ; DE += PKONE of each kept passer (ppk.asm)
+        ENDIF
         ld      (PPCV),de               ; kept: PPOK = 1
         ld      a,1
         ld      (PPOK),a
+        IF FPPK && !FPPC                ; (FPPK) the kings the kept term was made for (with FPPC: PPKQ keeps them)
+        ld      a,(PLIST)
+        ld      (PKKW),a
+        ld      a,(PLIST+16)
+        ld      (PKKB),a
+        IF PEND & 2
+        ld      a,(STM)
+        ld      (PKST),a
+        ENDIF
+        ENDIF
         pop     hl
         add     hl,de                   ; DE = RV + the term
         ex      de,hl

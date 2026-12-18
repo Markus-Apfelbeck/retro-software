@@ -61,7 +61,7 @@ POSLEN  EQU 38          ; PLIST .. SCORE+1
 VARS    EQU 4400h
 GFROM   EQU VARS+0      ; generator: from square
 GCODE   EQU VARS+1      ; generator: moving piece
-                        ; VARS+2 free (CAPONL, GEN's captures-only switch, removed in 2026.2)
+THRV    EQU VARS+2      ; FTHR: THRT's victim square (VARS+2 was CAPONL, GEN's captures-only switch, until 2026.2)
 MVPUT   EQU VARS+3      ; next free move entry (2)
 UNDOP   EQU VARS+5      ; next free undo record (2)
 KIL1    EQU VARS+7      ; killer 1 of this node (from, to)
@@ -209,6 +209,16 @@ KILLS   EQU 4600h       ; killers, 4 bytes per ply (one page)
 QSEV    EQU 46A0h       ; FQS: the quiescence node's stand pat per ply, 2 bytes (L = 0A0h + 2 x PLY; KILLS' page)
 GAME    EQU 4700h       ; game record: from, to, flag per ply (MAXNP x 3)
                         ; 4C00h-4F1Fh: GKEYS until 2026.2 (the 16-bit game keys, replaced by ZGK): free
+                        ; (FCOLD: 4C00h-4DFFh hold the cold code, cold.asm)
+PKKW    EQU 4E00h       ; FPPK: the kings PPCV's kept term was made for (PKKW white's, PKKB black's; read only
+PKKB    EQU 4E01h       ;   while PPOK = 1, which only PPEV sets)
+PKST    EQU 4E02h       ; PEND: the side to move the kept term was made for (the rule of the square reads it)
+PPCV0   EQU 4E03h       ; FPPC: PPEV's kept pawn part (2), then PPLST: the kept passers' slots, a count first
+PPLST   EQU 4E05h       ;   (17 bytes, to 4E15h)
+        ASSERT  (PPLST >> 8) == ((PPLST + 16) >> 8)
+PKRT    EQU 4E20h       ; FPPK: the run address of ppk.asm (to 4F7Fh at most; the history rows start at 4F80h)
+DEFC    EQU 4E40h       ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 4E67h); inside PKRT's
+                        ;   run area, so FSEEO and FPPK do not combine (core.asm ASSERTs it)
 UNDO    EQU 5000h       ; undo records, 16 bytes apart (64)
 MVSTK   EQU 5400h       ; move entries: from, to, flag, order score
 MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)
