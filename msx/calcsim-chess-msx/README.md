@@ -3,8 +3,8 @@
 A chess program for the MSX2, the MSX2+ and the MSX turbo R, written in Z80 assembly in December 2026. One program
 serves every machine, on a 720 KB disk, on a ROM cartridge or as a single file to BLOAD. On a turbo R the same
 engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on the Z80 at 3.58 MHz, and F10
-switches between them during a game. This folder holds the source of release **2026.4**, revision 2, of 18 December 2026 (revision 2
-changes only the help page's heading, calcsim #4440).
+switches between them during a game. This folder holds the source of release **2026.4**, revision 2,
+of 18 December 2026 (revision 2 changes only the help page's heading, calcsim #4440).
 
 The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64.
 Release 2026.4 carries **Xaver II**: Xaver 1 with a king-side pawn shield, the kings' distances to passed pawns in

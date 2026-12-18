@@ -12,9 +12,9 @@ reads "2026.4".
   one character ("Xaver 1" to "Xaver II"), and in German "Tasten und Maus" then ran 5 pixels under "CalcSim Chess
   MSX – 2026.4 Xaver II", which covered the "s" of "Maus". In English "Keys and mouse" left 4 pixels, less than a
   space, and the two read as one; in Japanese "キーとマウス" left 2.
-  - The heading is now the menu bar's own word for the page: "Help", "Hilfe", "ヘルプ" (half-width kana "ﾍﾙﾌﾟ"
-    without a Kanji ROM). That leaves 74 (Japanese) to 108 pixels before the name line; a name longer by one more character
-    ("Xaver III") would still fit. No new translation was needed.
+  - The heading is now the menu bar's own word for the page: "Help", "Hilfe", "ヘルプ"
+    (half-width kana "ﾍﾙﾌﾟ" without a Kanji ROM). That leaves 74 (Japanese) to 108 pixels before the name line; a name longer by one
+    more character ("Xaver III") would still fit. No new translation was needed.
   - **Build guard:** `strings.py` (`check_help_title`) reads the name line from `panel.asm` and measures the heading
     on the program's font in English, German, Japanese with the Kanji ROM and in half-width kana. The build stops
     unless one Latin space (7 pixels) is left before the name line, and also when a help line runs past the page's
