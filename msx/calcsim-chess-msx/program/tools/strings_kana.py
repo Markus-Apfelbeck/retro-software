@@ -61,7 +61,7 @@ KANA = {
     'S_DRAW': 'ﾋｷﾜｹ',
     'S_DRLIM': '200ﾃﾃﾞ ﾋｷﾜｹ',
     'S_ILLEGAL': 'ｻｾﾏｾﾝ',
-    'S_HINTRET': 'ﾋﾝﾄ: RETURNﾃﾞ ｻｽ',
+    'S_HINTRET': 'RETURNﾃﾞ ｻｽ',
     'S_PROMO': 'ﾅﾙ ｺﾏ: Q R B N',
     'S_H0': 'ｷｰﾄ ﾏｳｽ',
     'S_H1': 'ﾔｼﾞﾙｼ: ｶｰｿﾙ   SPACE/RETURN: ｺﾏｦ ｴﾗﾌﾞ､ ｵｸ',
