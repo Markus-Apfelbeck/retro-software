@@ -359,13 +359,6 @@ PEQH    EQU 2
         IFNDEF LMRPV
         DEFINE LMRPV 0                  ; (xaver3/R, 18 Dec 2026) FLMR: 1 = one ply less reduction at PV nodes (BETA - ALPHA > 1)
         ENDIF
-        IFNDEF R8P
-        DEFINE R8P 0                    ; (xaver3/R, 18 Dec 2026) 1: the turbo R's search profile, chosen at run time by ENG_INIT B bit 0: FLMP's late-move pruning (DEPTH 1 .. LMPD) on the R800 only; the Z80 searches the build's tree without it
-        ENDIF
-        IF R8P && !FLMP
-        DISPLAY "R8P switches FLMP: build it with FLMP=1"
-        ASSERT  0
-        ENDIF
         IFNDEF FTHR
         IF XV = 2
         DEFINE FTHR 1                   ; Xaver II (XV 2)
@@ -383,6 +376,21 @@ PEQH    EQU 2
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IFNDEF R8NR3
+        DEFINE R8NR3 0                  ; (xaver3/R, 18 Dec 2026) the turbo R's profile (ENG_INIT B bit 0): 0 = none; D >= 4: the null move's R = 3 from DEPTH D (NULLR3), on the R800 only
+        ENDIF
+        IFNDEF R8QTT
+        DEFINE R8QTT 0                  ; (xaver3/R, 18 Dec 2026) the turbo R's profile: 1 = the quiescence's table probe (FQTT) on the R800 only
+        ENDIF
+        IF (R8NR3 != 0) || R8QTT
+        DEFINE R8P 1                    ; a turbo R profile exists: ENG_INIT patches it in or out (api.asm)
+        ELSE
+        DEFINE R8P 0
+        ENDIF
+        IF ((R8NR3 != 0) && ((R8NR3 < 4) || NULLR3 || !FNULL)) || (R8QTT && (FQTT || !FTT))
+        DISPLAY "R8NR3 is 0 or at least 4, without NULLR3 and with FNULL; R8QTT needs FTT and replaces FQTT"
+        ASSERT  0
+        ENDIF
         IF (LMPD < 1) || (LMPD > 6)
         DISPLAY "LMPD is 1-6"
         ASSERT  0

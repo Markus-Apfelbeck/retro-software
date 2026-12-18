@@ -176,7 +176,7 @@ SEARCH: call    NODEC
 ;  the node pays 30-60 T.
         ld      a,(DEPTH)
         cp      2
-        IF NULLR3
+        IF NULLR3 || R8NR3
         jp      c,.nm9                  ; (NULLR3's 9 bytes put .nm9 out of JR's reach)
         ELSE
         jr      c,.nm9
@@ -220,6 +220,15 @@ SEARCH: call    NODEC
 ;  (about 4 plies at 10 s a move) such nodes are rare; at the turbo R's 15 s
 ;  (about 6.5 plies) they carry the root's subtrees.
         cp      NULLR3
+        ld      a,3
+        jr      nc,.nm1
+        ld      a,(DEPTH)
+        ENDIF
+        IF R8NR3
+;  R8NR3 (xaver3/R): the same rule in the turbo R's profile only. The compare's
+;  operand at .r8n + 1 is 0FFh (DEPTH never reaches it: R = 3 never, the MSX2's
+;  tree) until ENG_INIT with B bit 0 writes R8NR3 there (api.asm).
+.r8n:   cp      0FFh
         ld      a,3
         jr      nc,.nm1
         ld      a,(DEPTH)
@@ -292,6 +301,17 @@ SEARCH: call    NODEC
         jr      SRGEN
         ENDIF
 QS:
+        IF R8QTT
+;  R8QTT (xaver3/R): FQTT's probe below in the turbo R's profile only. Its first
+;  two bytes are a JR over the CALL and the RET (2 bytes on: the CALL's high
+;  byte and RET C) until ENG_INIT with B bit 0 writes the CALL's first two
+;  bytes back (api.asm). The MSX2's Z80 pays 12 T a quiescence node.
+.r8q:   jr      $ + 4
+        DB      HIGH TTPRB
+        ret     c                       ; HL = the value, to the caller
+R8QON   EQU     0CDh + (LOW TTPRB << 8) ; (CALL TTPRB's first two bytes)
+R8QOFF  EQU     18h + (02h << 8)        ; (JR $ + 4)
+        ENDIF
         IF FQTT
 ;  FQTT: the quiescence probes the transposition table first. An entry of
 ;  this position was stored by a full-width search (TTSTO stores nothing at
@@ -416,16 +436,6 @@ SRLOOP: call    PICK
 ;  from the 6th (LMPA 2, the default).
 ;  Without the pawn-ending guard the KPK bitbase gate found 751 disagreements
 ;  in 20,000 positions; with it, none.
-        IF R8P
-;  R8P (xaver3/R, 18 Dec 2026): the pruning above is the turbo R's alone. On the
-;  R800 a 10 s move completes about 5.7 plies against the MSX2's 3.7, so a cut
-;  near the leaves costs it less of its tree. The two bytes at .r8lmp are a JR
-;  past the block (A still holds DEPTH there): the MSX2's Z80 pays 12 T a move
-;  and searches Xaver II's tree node for node. ENG_INIT with B bit 0 (R800 paths
-;  allowed, as the program sets on every turbo R) turns them into two NOPs
-;  (api.asm ENG_INIT).
-.r8lmp: jr      .lpz                    ; (SRLOOP.r8lmp: a local label, so SRLOOP's scope runs on)
-        ENDIF
         cp      LMPD + 1
         jr      nc,.lp9
         add     a,LOW (LMPN - 1)
@@ -473,9 +483,6 @@ SRLOOP: call    PICK
         call    QCKT
         jp      z,SRNEXT                ; no direct check: pruned
 .lp9:   ld      a,(DEPTH)
-        IF R8P
-.lpz:
-        ENDIF
         ENDIF
         cp      1
         jr      nz,SRMK

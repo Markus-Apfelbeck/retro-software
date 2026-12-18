@@ -89,7 +89,7 @@ XYBACK: pop     iy
 ;
 ;   In:   A = the frame rate (50 or 60).
 ;         B = flags: bit 0 R800 paths allowed (with R8P: the turbo R's search
-;             profile, late-move pruning; none in the release); bit 1
+;             profile; none in the release); bit 1
 ;             keep page 2: the engine never maps a segment there (for a
 ;             program whose page 2 is not in the mapper's slot), the table
 ;             is off, no segment is taken, B = 0 on return; bit 2 the
@@ -116,12 +116,26 @@ ENG_INIT:
         ld      a,d
         ld      (UISEG),a
         IF R8P
-        ld      hl,18h + ((SRLOOP.lpz - SRLOOP.r8lmp - 2) << 8)        ; R8P: the Z80's profile, JR past the LMP block ...
+;  R8P (xaver3/R, 18 Dec 2026): the turbo R's search profile. Bit 0 of B (R800
+;  paths allowed, which the program sets on every turbo R) chooses it; the
+;  search is then patched in place, a few operand bytes, so neither profile
+;  pays a test a node. The bytes are written both ways: a second ENG_INIT
+;  (B bit 0 clear) restores the MSX2's search.
         ld      a,b
-        rra
-        jr      nc,.r8
-        ld      hl,0                    ; ... or, with bit 0 (R800 paths allowed), the turbo R's: two NOPs
-.r8:    ld      (SRLOOP.r8lmp),hl       ; (search.asm SRLOOP)
+        and     1                       ; Z: the MSX2's profile
+        IF R8NR3
+        ld      hl,SEARCH.r8n + 1       ; the null move's R = 3 from DEPTH R8NR3 ...
+        ld      (hl),0FFh               ; ... or never
+        jr      z,.r81
+        ld      (hl),R8NR3
+.r81:
+        ENDIF
+        IF R8QTT
+        ld      hl,R8QOFF               ; the quiescence's table probe off ...
+        jr      z,.r82
+        ld      hl,R8QON                ; ... or on
+.r82:   ld      (QS.r8q),hl
+        ENDIF
         ENDIF
         xor     a                       ; the API cells (the engine's RAM is not zeroed on a real MSX)
         ld      (APIF),a
