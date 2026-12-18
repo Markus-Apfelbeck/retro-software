@@ -53,6 +53,7 @@
         {"config": ["default"], "depth": 8, "options": ["PawnStructure=true"], "nodes": 834882, "signature": "3ee60161"},
         {"config": ["default"], "depth": 8, "options": ["PieceTerms=true"], "nodes": 724959, "signature": "b9a51499"},
         {"config": ["default"], "depth": 8, "options": ["TTEval=true"], "nodes": 640871, "signature": "ad1d2a13"},
+        {"config": ["default"], "depth": 8, "options": ["LazyEval=true"], "nodes": 823986, "signature": "15b0326b"},
         {"config": ["default"], "depth": 8, "options": ["Profile=light"], "nodes": 1072164, "signature": "c530bcbe"},
         {"config": ["default"], "depth": 8, "options": ["Profile=willi-I"], "nodes": 1736736, "signature": "1f5e20b3"},
         {"config": ["default"], "depth": 8, "options": ["Hash=1"], "nodes": 867670, "signature": "eb941151"},
