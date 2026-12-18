@@ -145,6 +145,20 @@
         IFNDEF FNULL
         DEFINE FNULL 1                  ; (2026.2) CalcSim Chess C64 LEO V's null2 (NULLD 2, NULLNW 0; on the 6510 +12.9 Elo [+4.7, +21.2] in 4,944 games; adopted); -DFNULL=0 = 2026.1's LEO IV+
         ENDIF
+        IFNDEF TTMAXS
+        DEFINE TTMAXS 16                ; (xaver2/r800, 18 Dec 2026) the table's largest share in segments, a power of two 1-16; 16 = the release (SEGDIV takes what the machine gives); smaller values only measure what the turbo R's memory is worth
+        ENDIF
+        IFNDEF NULLR3
+        DEFINE NULLR3 0                 ; (xaver2/r800, 18 Dec 2026) 0 = the release; D >= 4: the null move reduces by 3 plies at DEPTH >= D (adaptive null move, Heinz 1999), by 2 below
+        ENDIF
+        IF (TTMAXS != 1) && (TTMAXS != 2) && (TTMAXS != 4) && (TTMAXS != 8) && (TTMAXS != 16)
+        DISPLAY "TTMAXS must be 1, 2, 4, 8 or 16"
+        ASSERT  0
+        ENDIF
+        IF (NULLR3 != 0) && (NULLR3 < 4)
+        DISPLAY "NULLR3 is 0 or at least 4"
+        ASSERT  0
+        ENDIF
         IF FSEE && !FQS
         DISPLAY "FSEE needs FQS"
         ASSERT  0
