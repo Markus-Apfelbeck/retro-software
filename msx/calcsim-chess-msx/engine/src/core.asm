@@ -290,6 +290,13 @@ PEQH    EQU 2
         IFNDEF FPPF
         DEFINE FPPF 0                   ; 1: PPEV's recompute scans the slots once and tests the pawns alone, on rank
         ENDIF                           ; masks by file (makemove.asm PPEV)
+        IFNDEF FPPS
+        DEFINE FPPS 0                   ; 1: the kept passed-pawn term's side-to-move key counts only at PHASE 0
+        ENDIF
+        IF FPPS && !(FPPK && (PEND & 2) && FTP)
+        DISPLAY "FPPS is a key rule of PEND's rule of the square (FPPK, FTP's PHASE)"
+        ASSERT  0
+        ENDIF
         IFNDEF FMK1
         DEFINE FMK1 0                   ; 1: at DEPTH 1 a move that leaves HMC < 3 is made without the key (MAKE1)
         ENDIF
