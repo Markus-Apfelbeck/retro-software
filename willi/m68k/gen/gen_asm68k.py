@@ -2951,6 +2951,9 @@ def seege68k():
     L = []
     a = L.append
     FRAME = 64 + 34 * 8                                 # SeeRays, then 34 lifted pairs
+    TO = FRAME                                          # the 68000 form: 'to' kept here too
+    if T68000:
+        FRAME += 4
     ARG = 4 + 4 * NSAVE + FRAME
     a("| see_ge_scan_68k(b, m, t): see.c see_ge_scan_c(): does the exchange m starts on its")
     a("| square keep at least t? Board lifted and restored as there. Calls see_attacker_68k.")
@@ -2973,6 +2976,8 @@ def seege68k():
     a("\tlsrl #7,d2")
     a("\tmoveq #127,d0")
     a("\tandl d0,d2")                                   # to
+    if T68000:
+        a("\tmovel d2,sp@(%d)" % TO)
     a("\tmoveq #7,d1")
     a("\tbtst #18,d7")                                  # en passant: a pawn
     a("\tjeq Lsg_g")
@@ -3042,12 +3047,16 @@ def seege68k():
             # The register convention (docs/ABI.md): s in d0, by in d1, the rays in a0, the
             # board in a4 and the squares in a3 (after the a2/a4 exchange below); the callee
             # may change d0-d3 and a0-a2, so to, the side and the rays are kept across it.
+            # Since 17 Dec 2026 only the side is pushed: 'to' is reloaded from its frame slot
+            # and the rays are the frame's base (24 clocks a call less than a MOVEM of three).
             a("\tmovel d2,d0")
             a("\tmovel %s,d1" % side_reg)
             a("\tmovel a4,a0")
-            a("\tmoveml @SAVE3@,sp@-")
+            a("\tmovel d3,sp@-")
             a("\tjbsr _see_attacker_68k_r")
-            a("\tmoveml sp@+,@REST3@")
+            a("\tmovel sp@+,d3")
+            a("\tmovel sp@(%d),d2" % TO)
+            a("\tmovel sp,a4")
             return
         a("\tpea a4@")
         a("\tmovel %s,sp@-" % side_reg)
@@ -3146,10 +3155,9 @@ def seege68k():
     a("\trts")
     text = "\n".join(L) + "\n"
     if T68000:
-        # the board in a4 and the rays in a2, as the convention has it; d2, d3 and the rays
-        # (a2 after the exchange) saved around each call of the attacker scan
+        # the board in a4 and the rays in a2, as the convention has it; around each call of
+        # the attacker scan the side is pushed, 'to' and the rays (a2 after the exchange) restored
         text = swap_regs(text, [("a2", "a4")])
-        text = text.replace("@SAVE3@", "#0x3020").replace("@REST3@", "#0x040c")
     return text
 
 

@@ -154,6 +154,7 @@ the threat list, the move picker, the transposition table) is about 8,600 clocks
 | the move picker's stable sort of the quiet moves (`sort_stable`, the C's bottom-up merge sort) in assembly, 68000 instructions in both sets: the two lists merged as (score, move) records on the stack, a record moved by two MOVE.L with postincrement; the search's C 2,896 -> 2,318 clocks a node, the routine 250 | 19,640 | +1.7 % |
 | the move picker's capture stage (the good-capture test and the scores, out of `next_move()` into `pick_captures_c`) in assembly, 68000 instructions in both sets: kinds from the cells' low bytes, the material test by `piece_value[]`, the exchange test by `see_ge()` only where it decides | 19,469 | +0.9 % |
 | the move picker's quiet stage (the under-promotions set aside, the tried moves left out, the history scores; out of `next_move()` into `pick_quiets_c`) in assembly, 68000 instructions in both sets, no calls: the moves tested in registers, the history index built by word operations from the piece's low byte | 19,376 | +0.5 % |
+| the threshold scan's calls of the attacker scan: only the side is pushed around each call; the target square is reloaded from a frame slot and the rays pointer is the frame's base (instead of a MOVEM of three registers each way) | 19,359 | +0.1 % |
 
 The figures in this table are the CI's (GCC 13.3 of the runner's Ubuntu image). A local GCC 13.3
 build of the same tree gave the same clocks to the clock until the capture stage, and one or two
