@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026.4 revision 2, 18 Dec 2026: the help page's heading clear of the name line
+
+All three media are revision 2 (`calcsim-chess-msx-2026.4-r2.dsk`, `calcsim-chess-msx-2026.4-r2.rom`,
+`calcsim-chess-msx-2026.4-r2/CHESS.BIN`). The engine Xaver II and its data are 2026.4's byte for byte, and so is the
+program's code (CHESSMSX.BIN of the disk and of the cartridge); only the language tables changed. The title still
+reads "2026.4".
+
+- **Fixed: the help page's heading ran under the name line in German (calcsim #4440).** The help page (F8) has its
+  heading at the left of its first row and the program's name line at the right. 2026.4 lengthened the name line by
+  one character ("Xaver 1" to "Xaver II"), and in German "Tasten und Maus" then ran 5 pixels under "CalcSim Chess
+  MSX – 2026.4 Xaver II", which covered the "s" of "Maus". In English "Keys and mouse" left 4 pixels, less than a
+  space, and the two read as one; in Japanese "キーとマウス" left 2.
+  - The heading is now the menu bar's own word for the page: "Help", "Hilfe", "ヘルプ"
+    (half-width kana "ﾍﾙﾌﾟ" without a Kanji ROM). That leaves 74 (Japanese) to 108 pixels before the name line; a name longer by one
+    more character ("Xaver III") would still fit. No new translation was needed.
+  - **Build guard:** `strings.py` (`check_help_title`) reads the name line from `panel.asm` and measures the heading
+    on the program's font in English, German, Japanese with the Kanji ROM and in half-width kana. The build stops
+    unless one Latin space (7 pixels) is left before the name line, and also when a help line runs past the page's
+    right margin (pixel 496; the widest, German "Pfeile: Cursor   SPACE/RETURN: aufnehmen, absetzen", ends at 492).
+    `tests/test_help_title.py` holds the check to the measured 2026.4 row; `msx/build.sh` runs it.
+  - Measured on the project's headless MSX driver: the help page in all three languages on the FS-A1GT (Kanji ROM)
+    and on the NMS 8245 (Japanese in kana) is clear of the name line; revision 1's German row on the FS-A1GT shows the
+    overlap.
+
 ## 2026.4, 18 Dec 2026: the engine Xaver II
 
 All three media are new (`calcsim-chess-msx-2026.4.dsk`, `calcsim-chess-msx-2026.4.rom`,
