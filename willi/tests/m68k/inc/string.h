@@ -11,4 +11,6 @@ int strcmp(const char *a, const char *b);
 int strncmp(const char *a, const char *b, size_t n);
 char *strchr(const char *s, int c);
 char *strcpy(char *d, const char *s);
+char *strstr(const char *h, const char *n);
+char *strtok(char *s, const char *delim);
 #endif

@@ -86,26 +86,30 @@ def sh(cmd, **kw):
     return r.stdout
 
 
-def build(cc, out, target, variant):
-    """One program: the target's core in this variant, its routine set, the test library."""
+def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None, tt_mb=1):
+    """One program: the target's core in this variant, its routine set, the test library, and
+    identity.c (or the sources `mains`: build_uci.py's UCI program, with its `extra` flags)."""
     t = TARGETS[target]
-    d = os.path.join(out, "%s-%s" % (target, variant))
+    flags = t["flags"] if flags is None else flags
+    d = os.path.join(out, name or "%s-%s" % (target, variant))
     os.makedirs(d, exist_ok=True)
-    cflags = [cc] + t["flags"] + COMMON + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
-                                         "-DWILLI_TT_MB=1"] + VARIANTS[variant]
+    cflags = [cc] + flags + COMMON + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
+                                      "-I" + os.path.join(WILLI, "uci"), "-DWILLI_TT_MB=%d" % tt_mb] \
+        + VARIANTS[variant] + list(extra)
     objs = [os.path.join(d, "crt0.o")]
-    sh([cc] + t["flags"][:1] + ["-c", "-Wa,--register-prefix-optional", os.path.join(HERE, "crt0.s"), "-o", objs[0]])
+    sh([cc] + flags[:1] + ["-c", "-Wa,--register-prefix-optional", os.path.join(HERE, "crt0.s"), "-o", objs[0]])
     lib = os.path.join(d, "libc.o")
-    sh([cc] + t["flags"] + COMMON + ["-fno-builtin", "-fno-tree-loop-distribute-patterns", "-c",
-                                     os.path.join(HERE, "libc.c"), "-o", lib])
+    sh([cc] + flags + COMMON + list(extra) + ["-fno-builtin", "-fno-tree-loop-distribute-patterns", "-c",
+                                              os.path.join(HERE, "libc.c"), "-o", lib])
     objs.append(lib)
     for name in CORE:
         o = os.path.join(d, name + ".o")
         sh(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", o])
         objs.append(o)
-    o = os.path.join(d, "identity.o")
-    sh(cflags + ["-c", os.path.join(HERE, "identity.c"), "-o", o])
-    objs.append(o)
+    for src in mains or [os.path.join(HERE, "identity.c")]:
+        o = os.path.join(d, os.path.basename(src)[:-2] + ".o")
+        sh(cflags + ["-c", src, "-o", o])
+        objs.append(o)
     if variant != "c":
         sdir = os.path.join(WILLI, "m68k", t["set"])
         for s in sorted(os.listdir(sdir)):
@@ -116,10 +120,10 @@ def build(cc, out, target, variant):
                 with open(src, "w") as f:
                     f.write(text)
             o = os.path.join(d, "asm_" + s[:-2] + ".o")
-            sh([cc] + t["flags"][:1] + ["-c", "-Wa,--register-prefix-optional", src, "-o", o])
+            sh([cc] + flags[:1] + ["-c", "-Wa,--register-prefix-optional", src, "-o", o])
             objs.append(o)
     elf = d + ".elf"
-    sh([cc] + t["flags"][:1] + ["-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
+    sh([cc] + flags[:1] + ["-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
                                 "-Wl,-N,--build-id=none,--no-warn-rwx-segments", "-o", elf] + objs)
     return elf
 

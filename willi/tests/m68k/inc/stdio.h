@@ -1,5 +1,5 @@
 /* stdio.h for Willi's freestanding 68k test build: output to the runner's standard output and
- * error (tests/m68k/libc.c), formatted by a small vsnprintf; no files. */
+ * error (tests/m68k/libc.c), formatted by a small vsnprintf; lines from its standard input; no files. */
 #ifndef WILLI_M68K_STDIO_H
 #define WILLI_M68K_STDIO_H
 #include <stddef.h>
@@ -18,4 +18,5 @@ int puts(const char *s);
 int fputs(const char *s, FILE *f);
 int fflush(FILE *f);
 void setbuf(FILE *f, char *buf);
+char *fgets(char *s, int n, FILE *f);
 #endif

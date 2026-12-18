@@ -38,6 +38,7 @@ static long sys(long n, long a, long b, long c)
 
 #define SYS_EXIT 1
 #define SYS_WRITE 2
+#define SYS_READ 4
 #define SYS_CLOCK 6
 #define SYS_RAMTOP 7
 
@@ -144,6 +145,40 @@ char *strchr(const char *s, int c)
     }
 }
 
+char *strstr(const char *h, const char *n)
+{
+    size_t k = strlen(n);
+    for (; *h; h++)
+        if (strncmp(h, n, k) == 0)
+            return (char *)h;
+    return k ? NULL : (char *)h;
+}
+
+/* strtok: one tokenizer state, as the C library's (the UCI front end reads a move list with it). */
+char *strtok(char *s, const char *delim)
+{
+    static char *next;
+    char *tok;
+    if (s)
+        next = s;
+    if (!next)
+        return NULL;
+    while (*next && strchr(delim, *next))
+        next++;
+    if (!*next) {
+        next = NULL;
+        return NULL;
+    }
+    tok = next;
+    while (*next && !strchr(delim, *next))
+        next++;
+    if (*next)
+        *next++ = 0;
+    else
+        next = NULL;
+    return tok;
+}
+
 char *strcpy(char *d, const char *s)
 {
     char *r = d;
@@ -207,7 +242,7 @@ void *calloc(size_t n, size_t size)
 
 void free(void *p) { (void)p; }
 
-/* ---- time: the runner's count of retired instructions, read as microseconds ---- */
+/* ---- time ---- */
 
 /* The runner's counters: c[0..1] instructions retired, c[2..3] clocks (64 bits, high word first). */
 void m68k_counters(unsigned long c[4])
@@ -215,6 +250,24 @@ void m68k_counters(unsigned long c[4])
     sys(SYS_CLOCK, (long)c, 0, 0);
 }
 
+#ifdef WILLI_M68K_HZ
+/* The machine's own time: the runner's clocks at the processor's clock rate WILLI_M68K_HZ (a
+ * multiple of 1 MHz), so that the engine's time limits are the real machine's (the UCI program
+ * of uci68k.c). */
+int gettimeofday(struct timeval *tv, void *tz)
+{
+    unsigned long c[4];
+    unsigned long long us;
+    (void)tz;
+    sys(SYS_CLOCK, (long)c, 0, 0);
+    us = (((unsigned long long)c[2] << 32) | c[3]) / (WILLI_M68K_HZ / 1000000ul);
+    tv->tv_sec = (long)(us / 1000000ull);
+    tv->tv_usec = (long)(us % 1000000ull);
+    return 0;
+}
+#else
+/* The count of retired instructions, read as microseconds (the identity runs: a time that does
+ * not depend on the model's clocks). */
 int gettimeofday(struct timeval *tv, void *tz)
 {
     unsigned long c[4];
@@ -224,6 +277,18 @@ int gettimeofday(struct timeval *tv, void *tz)
     tv->tv_usec = (long)(c[1] % 1000000ul);
     return 0;
 }
+#endif
+
+/* ---- the process: one program, no signals ---- */
+
+void (*signal(int sig, void (*handler)(int)))(int)
+{
+    (void)sig;
+    (void)handler;
+    return 0;
+}
+
+int getpid(void) { return 1; }
 
 /* ---- formatted output ---- */
 
@@ -408,6 +473,52 @@ int puts(const char *t) { fputs(t, stdout); return putchar('\n'); }
 int putchar(int c) { char ch = (char)c; sys(SYS_WRITE, 1, (long)&ch, 1); return c; }
 int fflush(FILE *fp) { (void)fp; return 0; }
 void setbuf(FILE *fp, char *b) { (void)fp; (void)b; }
+
+/* ---- input: standard input only, a line at a time ---- */
+
+/* The runner's read returns what the host's standard input has (several lines, or part of one),
+ * so the bytes after a line wait here for the next call. */
+static char in_buf[1024];
+static int in_len, in_pos;
+
+/* Before each read of standard input the program reports the clocks it has run so far:
+ * "info string clocks HHHHHHHHLLLLLLLL" (hexadecimal, 64 bits). Read before a command and again
+ * before the next one, the two give the machine time the command took (the UCI program of
+ * uci68k.c, -DWILLI_M68K_CLOCK_LINES; the line is a UCI comment). */
+static void clock_line(void)
+{
+#ifdef WILLI_M68K_CLOCK_LINES
+    unsigned long c[4];
+    sys(SYS_CLOCK, (long)c, 0, 0);
+    printf("info string clocks %08lx%08lx\n", c[2], c[3]);
+#endif
+}
+
+char *fgets(char *s, int n, FILE *fp)
+{
+    int k = 0;
+    if (fp->fd != 0 || n < 2)
+        return NULL;
+    clock_line();
+    while (k < n - 1) {
+        char ch;
+        if (in_pos == in_len) {
+            long got = sys(SYS_READ, 0, (long)in_buf, sizeof in_buf);
+            if (got <= 0)
+                break;
+            in_len = (int)got;
+            in_pos = 0;
+        }
+        ch = in_buf[in_pos++];
+        s[k++] = ch;
+        if (ch == '\n')
+            break;
+    }
+    if (k == 0)
+        return NULL;
+    s[k] = 0;
+    return s;
+}
 
 /* sscanf: white space, literal characters and %d, which is what the engine's FEN reader asks. */
 int sscanf(const char *s, const char *f, ...)
