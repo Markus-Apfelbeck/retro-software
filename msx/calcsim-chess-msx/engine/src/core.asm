@@ -356,6 +356,9 @@ PEQH    EQU 2
         IFNDEF FEVF
         DEFINE FEVF FSPEED              ; 1: in check, a move that cannot end the check is skipped before MAKE (EVF)
         ENDIF
+        IFNDEF FTHV
+        DEFINE FTHV FSPEED              ; 1: THRT stores the victim's square only for a piece the mover's kind reaches
+        ENDIF
         IFNDEF FATK
         DEFINE FATK FSPEED              ; 1: ATTKD skips the knight steps and the rays of piece kinds the colour lacks (EPCN)
         ENDIF

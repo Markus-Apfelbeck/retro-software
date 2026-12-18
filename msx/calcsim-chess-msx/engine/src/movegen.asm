@@ -379,8 +379,12 @@ THRT:   ld      a,(MTO)
         ld      a,(hl)
         cp      80h
         jr      nc,.t0                  ; captured (0CCh)
+        IF FTHV
+        ld      l,a                     ; (FTHV) THRV only for a piece the mover's kind reaches
+        ELSE
         ld      (THRV),a                ; the victim's square
         ld      l,a
+        ENDIF
         ld      a,e
         sub     l
         add     a,77h
@@ -389,9 +393,18 @@ THRT:   ld      a,(MTO)
         ld      a,(hl)
         and     b
         jr      z,.t0                   ; the mover's kind does not reach it
+        IF FTHV
+        ld      h,PLISTH
+        ld      l,d
+        ld      l,(hl)                  ; L = the victim's square again
+        and     0Fh
+        ld      a,l
+        ld      (THRV),a
+        ELSE
         and     0Fh
         ld      a,(THRV)
         ld      l,a
+        ENDIF
         jr      nz,.at                  ; a pawn's, knight's or king's step: nothing between
         sub     e                       ; a slider: walk from MTO by DIRT[victim - MTO + 77h]
         add     a,77h
