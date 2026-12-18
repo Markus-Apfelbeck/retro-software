@@ -194,6 +194,23 @@ MAKEQ:  call    MKCORE
         ld      (CASTL),a
         jp      MAKE.mk9
 
+        IF FMK1
+;------------------------------------------------------------------------------
+; MAKE1 (FMK1): MAKE for a node at DEPTH 1, whose children are quiescence nodes.
+; A capture or a pawn move (HMC 0 after MKCORE) is made as MAKEQ makes it,
+; without the key: below it HMC starts at 0 and only an evasion node's quiet
+; moves raise it, so no REPS runs before the tree returns above the move (the
+; argument of MAKEQ); TTSTO returns at DEPTH 0 and TTPRB runs at full-width
+; nodes only. The record keeps the node's key, which UNMAKE puts back. Other
+; moves take the key (a quiet move's child may meet HMC >= 4 and REPS).
+;------------------------------------------------------------------------------
+MAKE1:  call    MKCORE
+        ld      a,(HMC)
+        or      a
+        jp      z,MAKEQ + 3             ; (past MAKEQ's and MAKE's CALL MKCORE)
+        jp      MAKE + 3
+        ENDIF
+
 MKCORE: ld      c,(hl)                  ; (A) C = from
         inc     hl
         ld      b,(hl)                  ; B = to

@@ -298,6 +298,9 @@ PEQH    EQU 2
         IFNDEF FPPF
         DEFINE FPPF 0                   ; 1: PPEV's recompute scans the slots once and tests the pawns alone, on rank
         ENDIF                           ; masks by file (makemove.asm PPEV)
+        IFNDEF FMK1
+        DEFINE FMK1 0                   ; 1: at DEPTH 1 a capture or pawn move is made without the key (MAKE1)
+        ENDIF
         IF FPPF && !FPPC
         DISPLAY "FPPF lists the passers for FPPC (PPADD)"
         ASSERT  0
