@@ -372,6 +372,32 @@ as it runs in 512 KB, 50,000 nodes a move, a fixed sample of 2,000 pairs registe
 After its first 314 pairs (628 games): score 0.564, +44.5 Elo [+24.7, +64.6], pairs scoring 0, 1/2,
 1, 3/2, 2: 16, 48, 128, 84, 38. An interim figure: the sample continues.
 
+## The full profile's price, cut down (18 Dec 2026)
+
+Clocks a node of the full profile on the processor models (bench depths 4 to 7, geometric mean
+against Willi I's 3,249 / 3,154 / 3,215 / 3,262 on the 68040; every routine on):
+
+| Step | 68000, bench d4 | 68040, d4 | 68040 against Willi I | Nodes |
+|---|---|---|---|---|
+| Willi II as released | 60,770 | 8,533 | 2.63 | the same |
+| the scan's marks in bytes, its products in 16 bits | 56,533 | 8,274 | | the same |
+| the scan in assembly (`mobscan.s`) | 45,246 | 7,076 | | the same |
+| + LazyEval, margin 150 (option, off) | 29,967 | 4,718 | 1.431 | a change of play |
+| + LazyEval, margin 100 | 28,222 | 4,440 | 1.344 | a change of play |
+
+LazyEval takes the evaluation without mobility and the king attack (the routine's case) where it
+lies more than the margin outside the window: in the quiescence's stand pat, beyond alpha or
+beta; in the search's static evaluation, above beta or more than 350 below alpha (futility's
+largest margin). At bench depth 8, 70 % of the quiescence's evaluations are lazy at 150 cp and 78 %
+at 100. Whether that costs more in play than it saves in time is measured at equal 68040 time:
+
+@@LAZY@@
+
+Incremental attack tables, kept current by make and unmake (CHESS 4.5's scheme), were counted
+first and not built: on the bench positions a node makes about one move, and keeping the tables
+current costs some 80 to 100 ray steps a make and unmake, where the scan costs 64 a node, and 17
+with LazyEval.
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
