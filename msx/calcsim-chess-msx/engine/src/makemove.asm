@@ -778,7 +778,12 @@ MOVPC:  ld      h,BRDH
 ; [1] Chess Programming Wiki, "Tapered Eval",
 ;     https://www.chessprogramming.org/Tapered_Eval
 ;------------------------------------------------------------------------------
-EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(black king, mirrored)
+EVAL:
+        IF FKEV
+        ld      hl,(SCORE)              ; (FKEV) the kings' table values are in SCORE and SCORE2
+        ld      de,(SCORE2)             ; (VTINIT, MAKE): HL = mg, DE = eg
+        ELSE
+        ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(black king, mirrored)
         ld      h,KPSTH
         ld      a,(PLIST)
         or      08h
@@ -803,6 +808,7 @@ EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(bla
         ld      a,(hl)
         SUBSXM
         pop     hl                      ; HL = mg, DE = eg
+        ENDIF
         ld      a,(PHASE)
         cp      24
         jr      nc,.q8                  ; phase 24 and up: q = 8, RV = mg
