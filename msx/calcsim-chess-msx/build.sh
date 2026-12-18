@@ -16,9 +16,9 @@
 #                                                 read its data; a release folder keeps the versions apart (12 Dec
 #                                                 2026, renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download
 #                                                 can be copied to a disk as it is).
-#     Revision 5 (18 Dec 2026) is a revision of all three: a mouse drag onto rank 1 drops the piece (White's
-#     castling by drag), and the status line keeps inside its box (the depth and the move only where they fit;
-#     strings.py stops the build on a status line wider than the box).
+#     Revision 5 (18 Dec 2026, calcsim #4412, #4413) is a revision of all three: a mouse drag onto rank 1 drops
+#     the piece (White's castling by drag), and the status line keeps inside its box (the depth and the move only
+#     where they fit; strings.py stops the build on a status line wider than the box).
 #     Revision 4 (17 Dec 2026, calcsim #4361) is the cartridge's alone: after a loader's start it reads its files
 #     into VRAM before it takes the memory, so it also runs from SofaROM's "Memory mapper" device.
 #     Revision 3 (17 Dec 2026, calcsim #4359) is a revision of all three: the cartridge also starts from a loader

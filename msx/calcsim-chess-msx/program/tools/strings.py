@@ -226,7 +226,7 @@ def width_px(t):
 
 # The status box (panel.asm DRAWSTAT): L_PW pixels wide (layout.py PW), the text from pixel 4, and it must end 4 pixels
 # before the box's right edge, the margin SFIT keeps for the depth and the move. Up to 2026.3 revision 4 nothing
-# checked this, and seven status lines ran into the edge, where the box cut them off (18 Dec 2026): in German
+# checked this, and seven status lines ran into the edge, where the box cut them off (18 Dec 2026, calcsim #4413): in German
 # "Kein erlaubter Zug", "Tipp: RETURN spielt ihn" and "Ergebnis gesichert", in English "Hint: RETURN plays it", in
 # Japanese with the Kanji ROM ヒント:RETURNで指す, ステイルメイト and ディスクエラー. The build now stops on such a line.
 STATUS_IDS = ('S_YOURMOVE', 'S_THINKING', 'S_BOOK', 'S_CHECK', 'S_MATE', 'S_STALE', 'S_DRAW', 'S_DRLIM', 'S_ILLEGAL',

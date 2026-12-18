@@ -489,7 +489,7 @@ DRAWSTAT:
         ld      de,L_P_STATY
         jp      TSHOW
 
-; SFIT: the string at HL at the pen, if it then ends 4 pixels inside the status box (the margin
+; SFIT (calcsim #4413): the string at HL at the pen, if it then ends 4 pixels inside the status box (the margin
 ; the box keeps on its left); C if it does not fit, and nothing is drawn. Up to revision 4 the
 ; depth and the move were drawn whatever the room, and the box cut them off: "Your move", a
 ; two-digit depth and a move such as Nbxd7+ (the knight a figurine) end at pixel 204 of its 164

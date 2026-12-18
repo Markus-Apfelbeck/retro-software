@@ -292,7 +292,7 @@ CURMOVE:
 ;------------------------------------------------------------------------------
 ; MSPOLL: the mouse. Out: A = an event (EV_SEL, EV_DROP, EV_UP, EV_CANCEL,
 ; EV_MOVED, EV_MENU) or 0, B = its square.
-; The release (18 Dec 2026, 2026.3 revision 5): up to revision 4 the square
+; The release (18 Dec 2026, 2026.3 revision 5, calcsim #4412): up to r4 the square
 ; pressed on was kept in B across PT2SQ, which returns its column there, so a
 ; release was taken for a click wherever the square's number equalled its file,
 ; that is anywhere on rank 1. A drag onto rank 1 never dropped (White's
