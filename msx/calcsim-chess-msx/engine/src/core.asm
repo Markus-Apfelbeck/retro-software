@@ -362,6 +362,13 @@ PEQH    EQU 2
         IFNDEF FEVI
         DEFINE FEVI FSPEED              ; 1: EVAL calls HMEV only at HMC > 0 and negates for Black inline
         ENDIF
+        IFNDEF FGCJ
+        DEFINE FGCJ FSPEED              ; 1: GENC's handler table as JP instructions (with FGCU)
+        ENDIF
+        IF FGCJ && !FGCU
+        DISPLAY "FGCJ is a form of FGCU's dispatch"
+        ASSERT  0
+        ENDIF
         IFNDEF FATK
         DEFINE FATK FSPEED              ; 1: ATTKD skips the knight steps and the rays of piece kinds the colour lacks (EPCN)
         ENDIF
