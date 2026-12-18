@@ -901,11 +901,28 @@ EVAL:   ld      a,(ENDG)
         ENDIF
 EVHM:
         IF FHM
+        IF FEVI
+        ld      a,(HMC)                 ; (FEVI) HMEV's clock test inline: no call at HMC 0
+        or      a
+        call    nz,HMEV.hm
+        ELSE
         call    HMEV                    ; FHM: the last term, white's view (after the end-game terms)
+        ENDIF
         ENDIF
 EVSGN:  ld      a,(STM)
         or      a
+        IF FEVI
+        jr      z,.ev1                  ; (FEVI) NEGDE inline
+        xor     a
+        sub     e
+        ld      e,a
+        sbc     a,a
+        sub     d
+        ld      d,a
+.ev1:
+        ELSE
         call    nz,NEGDE
+        ENDIF
         IF FKPK
         ld      a,(KPKON)               ; FKPK: a K+P v K root with the tables loaded
         or      a
@@ -963,7 +980,7 @@ HMS     EQU     1                       ; (tunable) the slope as a shift: 2^HMS 
 HMEV:   ld      a,(HMC)
         or      a
         ret     z                       ; no clock: nothing
-        ld      l,a
+.hm:    ld      l,a
         ld      h,0
         REPT    HMS
         add     hl,hl                   ; HL = the penalty HMC << HMS (16 bits)

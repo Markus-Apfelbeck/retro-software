@@ -351,6 +351,9 @@ PEQH    EQU 2
         IFNDEF FTHV
         DEFINE FTHV FSPEED              ; 1: THRT stores the victim's square only for a piece the mover's kind reaches
         ENDIF
+        IFNDEF FEVI
+        DEFINE FEVI FSPEED              ; 1: EVAL calls HMEV only at HMC > 0 and negates for Black inline
+        ENDIF
         IFNDEF FATK
         DEFINE FATK FSPEED              ; 1: ATTKD skips the knight steps and the rays of piece kinds the colour lacks (EPCN)
         ENDIF

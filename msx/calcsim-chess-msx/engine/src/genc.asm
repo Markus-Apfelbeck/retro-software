@@ -351,20 +351,25 @@ GCPB:   ld      h,BRDH                  ; black pawn
 ; dropped: A = 1, C = the square, carry set, back to SEELVA's caller). Clobbers A, C, D, H, L.
 ;------------------------------------------------------------------------------
 SEESL:  ld      c,a                     ; C = its square
-        ld      l,a
+        sub     e
+        add     a,77h
+        ld      l,a                     ; L = the vector's index (DIRT's too)
+        ld      h,ATKH
+        ld      a,(hl)
+        or      a
+        ret     z                       ; no piece of any kind attacks along this vector
+        ld      d,a                     ; D = the kinds that do
+        push    hl                      ; (H = ATKH, L = the vector's index)
+        ld      l,c
         ld      h,BRDH
         ld      a,(hl)                  ; its code (0: emptied by the exchange)
         add     a,0F0h
         ld      l,a
         ld      h,ATKH
-        ld      d,(hl)                  ; D = the code's bit
-        ld      a,c
-        sub     e
-        add     a,77h
-        ld      l,a                     ; L = the vector's index (DIRT's too)
-        ld      a,(hl)
+        ld      a,(hl)                  ; the code's bit
+        pop     hl
         and     d
-        ret     z                       ; no attack along this vector
+        ret     z                       ; its kind does not attack along this vector
         and     70h
         jr      z,.hit                  ; a pawn, knight or king: attacks
         ld      h,DIRTH                 ; a slider: the squares between empty?
