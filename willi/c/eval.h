@@ -17,6 +17,18 @@ typedef struct {
     int shield_two, shield_none;
     int mop_centre, mop_kings;
     int tempo;
+    /* Appended 17 Dec 2026 (Willi II, evaluation knowledge), after every field the 68k routines
+     * address, so that their offsets (m68k/layout.h) stay valid. Kinds knight..queen at 0..3. */
+    int mob_mg[4], mob_eg[4];   /* mobility: cp per safe square beyond mob_base, mg and eg */
+    int mob_base[4];            /* the squares a piece of the kind counts as average mobility */
+    int katt_weight[4];         /* king attack: units per king-zone square a piece attacks */
+    int katt_scale, katt_cap;   /* king attack: units^2 x min(attackers, 4) / katt_scale, capped */
+    int connected_mg[8], connected_eg[8];  /* pawn with a neighbour or a defender, by relative rank */
+    int backward_mg, backward_eg;          /* backward pawn */
+    int backward_open_mg;                  /* ... and on a file without enemy pawns */
+    int rook7_mg, rook7_eg, queen7_mg, queen7_eg;   /* rook, queen on the 7th rank */
+    int outpost_mg[2], outpost_eg[2];      /* knight, bishop on an outpost */
+    int pawn_threat_mg, pawn_threat_eg;    /* an enemy piece attacked by a pawn */
 } EvalWeights;
 
 extern EvalWeights W;
@@ -32,6 +44,11 @@ extern int eval_bishop_pair;             /* the bishop pair bonus (on; LEO's sel
 extern int eval_passer_kings;            /* the kings' distances to each passer's stop square (off) */
 extern int eval_pawn_endings;            /* extra pawn value and the rule of the square, kings and pawns only (off) */
 extern int eval_kpk;                     /* KPK bitbase: K+P v K scored exactly (off) */
+extern int eval_mobility;                /* Mobility: safe squares per piece, mg and eg (off; Willi II) */
+extern int eval_king_attack;             /* KingAttack: attack units on the king zone (off; Willi II) */
+extern int eval_pawn_structure;          /* PawnStructure: connected and backward pawns (off; Willi II) */
+extern int eval_piece_terms;             /* PieceTerms: 7th rank, outposts, pawn threats (off; Willi II) */
+void eval_clear_pawn_table(void);        /* after a change of the pawn terms */
 int kpk_probe(const Board *b);           /* 1 pawn side wins, 0 draw, -1 not a KPK position */
 
 void eval_init(void);                    /* the board's evaluation tables, from W */

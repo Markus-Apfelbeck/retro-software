@@ -10,6 +10,28 @@ new machines and front ends) makes no new version: it is listed under the curren
 nodes", and the programs that use it say so in their own changelogs. Engine releases are tagged
 `willi-<version>` (`willi-I`).
 
+## Towards Willi II: evaluation knowledge (not yet a version)
+
+New evaluation terms, each behind a check option that is off by default, so that every build
+still reproduces Willi I. Each was tested in self-play at 10,000 nodes a move against the
+build before it (each opening of a generated set of balanced 8-ply lines played with both
+colours; SPRT with H0 0 and H1 10 Elo, alpha = beta = 0.05):
+
+- **End-game terms of Willi I switched on together** (PasserKings, PawnEndings, KPK): 5,870
+  games, score 0.540, +27.8 Elo [+21.8, +33.8]. The 68000 evaluate now computes the
+  kings-and-passers term itself: +1.5 % clocks a node on the exact 68000 model (bench d4).
+- **Mobility** (option Mobility; safe squares per knight, bishop, rook and queen, after Slate
+  and Atkin's CHESS 4.5), on top of the above: 13,634 games, score 0.547, +32.9 Elo
+  [+27.8, +38.1]. It is computed in C only: on the 68000 the evaluation then runs in C, about
+  three times the clocks a node; on a host about 0.6 times the nodes a second.
+- **Attack on the king** (option KingAttack; attack units on the king's zone from the same
+  scan, squared, with at least two attackers), on top of the above: 13,634 games, score
+  0.522, +15.1 Elo [+10.4, +19.8].
+- **The three together at 50,000 nodes a move**, against Willi I: 2,726 games, score 0.640,
+  +99.8 Elo [+88.3, +111.4] (SPRT H0 0, H1 10: accepted).
+- Implemented, not yet measured: PawnStructure (connected and backward pawns, in the pawn
+  table) and PieceTerms (rooks and queens on the 7th, outposts, pieces attacked by pawns).
+
 ## Willi I, 17 Dec 2026
 
 The engine of CalcSim Chess NeXT and CalcSim Chess DS90 as they stand on 17 December 2026, and the
