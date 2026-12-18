@@ -786,7 +786,7 @@ FORK:   ld      a,(MFLAG)
         ld      b,(hl)
         ld      a,(STM)
         ld      iyl,a                   ; IYL = the side to move's colour bit
-        ld      ix,0FF00h               ; IXH = targets, IXL = the smallest
+        ld      ix,00FFh                ; IXH = targets 0, IXL = the smallest 0FFh
 .f2:    ld      a,(de)
         or      a
         jr      z,.f4                   ; the offsets' end
