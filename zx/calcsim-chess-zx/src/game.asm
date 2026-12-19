@@ -387,13 +387,23 @@ STRCPY: ld      a,(hl)
 ; MVTXT writes it in long algebraic notation: Ng1-f3, e5xd6, e7-e8=Q, O-O-O,
 ; with + or #.
 ;------------------------------------------------------------------------------
-; RECAD: HL = ply -> HL = its record. Clobbers DE.
-RECAD:  ld      d,h
-        ld      e,l
-        add     hl,hl
-        add     hl,de
-        ld      de,MREC
-        add     hl,de
+; RECAD: HL = ply -> HL = its record: page 50h + ply / 74, byte 20h + 3 x (ply mod 74) (main.asm: the record
+; lives in the hidden screen rows, 224 bytes a pixel line). Clobbers AF, DE.
+RECAD:  ld      de,RECPP
+        ld      a,HIGH MREC
+.r1:    or      a
+        sbc     hl,de
+        jr      c,.r2
+        inc     a
+        jr      .r1
+.r2:    add     hl,de                   ; L = ply mod 74, A = the page
+        ld      d,a
+        ld      a,l
+        add     a,a
+        add     a,l                     ; x 3 (at most 219)
+        add     a,LOW MREC
+        ld      e,a
+        ex      de,hl
         ret
 
 ; MVTXT: HL = ply -> its text at DE. Clobbers AF, BC, HL; DE after the text.
@@ -873,16 +883,13 @@ CBTHINK:
         ld      de,MSGBUF
         ld      hl,T_THINK
         call    STRCPY
-        ld      hl,T_DEPTH
+        ld      hl,T_DEPTH              ; "Thinking d  5|best e2e4"
         call    STRCPY
         ld      l,(ix + R_DEPTH)
         ld      h,0
         call    NUM3
-        ld      a,' '
-        ld      (de),a
-        inc     de
-        ld      (de),a
-        inc     de
+        ld      hl,T_BEST
+        call    STRCPY
         ld      a,(ix + R_BEST)
         call    SQ64
         call    SQTXT
@@ -900,11 +907,36 @@ CBTHINK:
 SETSTAT:
         push    hl
         ld      b,STATROW
-        call    CLRROW
-        pop     hl
-        ld      bc,STATROW * 256 + 0
+        call    CLRPAN
+        ld      b,STATROW + 1
+        call    CLRPAN
+        pop     de                      ; DE = the text: line 1, then after "|" line 2
+        ld      bc,STATROW * 256 + PANCOL
+.s1:    push    bc
+        call    SCRAD
+        pop     bc
+.s2:    ld      a,(de)
+        or      a
+        jr      z,.s4
+        inc     de
+        cp      "|"
+        jr      z,.s3
+        push    de
+        push    bc
+        call    PRCH
+        pop     bc
+        pop     de
+        jr      .s2
+.s3:    inc     b
+        jr      .s1
+.s4:    ld      bc,STATROW * 256 + PANCOL
+        ld      d,32 - PANCOL - 1       ; (column 31 is the thinking bar's)
         ld      e,C_STAT
-        jp      PRATA
+        call    ATTR
+        ld      bc,(STATROW + 1) * 256 + PANCOL
+        ld      d,32 - PANCOL
+        ld      e,C_STAT
+        jp      ATTR
 
 ; SHOWSTAT: the state of the game in words. Clobbers all registers.
 SHOWSTAT:
@@ -920,7 +952,10 @@ SHOWSTAT:
         ex      de,hl
         ld      de,MSGBUF
         call    STRCPY
-        ld      a,(OVER)                ; the score: mate and time decide, the rest draw
+        ld      a,"|"                   ; the score on line 2: mate and time decide, the rest draw
+        ld      (de),a
+        inc     de
+        ld      a,(OVER)
         ld      hl,T_DRAW
         cp      E_MATE
         jr      z,.win
@@ -959,7 +994,7 @@ SHOWSTAT:
         ld      a,(CHKSQ)
         cp      64
         jr      nc,.s4
-        ld      hl,T_CHECK
+        ld      hl,T_CHECK              ; "|Check!"
         call    STRCPY
 .s4:    xor     a
         ld      (de),a
@@ -968,7 +1003,7 @@ SHOWSTAT:
 
 ; DRAWIN: the input line "> e2e4_"
 DRAWIN: ld      b,INROW
-        call    CLRROW
+        call    CLRPAN
         ld      de,MSGBUF
         ld      a,'>'
         ld      (de),a
@@ -988,7 +1023,7 @@ DRAWIN: ld      b,INROW
         inc     de
         xor     a
         ld      (de),a
-        ld      bc,INROW * 256 + 0
+        ld      bc,INROW * 256 + PANCOL
         ld      hl,MSGBUF
         ld      e,C_INPUT
         jp      PRATA
@@ -999,20 +1034,20 @@ DRAWIN: ld      b,INROW
 REDRAW: ld      a,1
         ld      (CLKVIS),a
         call    CLS
-        ld      bc,0 * 256 + 0
-        ld      hl,T_NAME
+        ld      bc,0 * 256 + PANCOL
+        ld      hl,T_NAME1
+        ld      e,C_TITLE
+        call    PRATA
+        ld      bc,1 * 256 + PANCOL
+        ld      hl,T_NAME2
         ld      e,C_TITLE
         call    PRATA
         call    DRAWBRD
         call    DRAWPAN
         call    SHOWSTAT
         call    DRAWIN
-        ld      bc,KEYROW * 256 + 0
+        ld      bc,KEYROW * 256 + PANCOL
         ld      hl,T_KEYS1
-        ld      e,C_LABEL
-        call    PRATA
-        ld      bc,(KEYROW + 1) * 256 + 0
-        ld      hl,T_KEYS2
         ld      e,C_LABEL
         jp      PRATA
 
@@ -1886,7 +1921,7 @@ TITLE:  xor     a
         ld      (CLKVIS),a
         call    CLS
         ld      hl,TITLET
-        ld      b,4
+        ld      b,1
 .t1:    ld      a,(hl)
         cp      0FFh
         jr      z,.t3
@@ -1901,7 +1936,7 @@ TITLE:  xor     a
         push    hl
         ld      e,C_TEXT
         ld      a,b
-        cp      4
+        cp      1
         jr      nz,.t2
         ld      e,C_TITLE
 .t2:    call    PRATA
@@ -1909,7 +1944,6 @@ TITLE:  xor     a
         call    STRLEN
         inc     a
         call    ADDA
-        inc     b
         inc     b
         jr      .t1
 .t3:    ld      de,MSGBUF               ; the engine's name and the release
@@ -1926,7 +1960,7 @@ TITLE:  xor     a
         sub     c
         srl     a
         ld      c,a
-        ld      b,6
+        ld      b,3
         ld      hl,MSGBUF
         ld      e,C_TEXT
         call    PRATA

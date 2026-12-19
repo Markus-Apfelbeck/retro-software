@@ -11,7 +11,7 @@ The .tap format: every block is its length (2 bytes, little endian), a flag byte
 an XOR checksum over flag and bytes; a header is the type (0 program, 3 code), a 10-character name, the length and
 two parameters (program: the autostart line and the program's length; code: the load address and 32768) [1].
 
-usage: mktap.py OUT.tap UI.BIN UI_ADDR ENGINE.BIN ENGINE_ADDR
+usage: mktap.py OUT.tap UI.BIN UI_ADDR ENGINE.BIN ENGINE_ADDR [COLD.BIN COLD_ADDR]
 
 [1] Sinclair Research, ZX Spectrum BASIC Programming (Vickers, 1982), chapter 20 "Storage of data"; the .tap container
     as documented in the World of Spectrum format notes (a byte copy of the ROM's tape blocks with lengths).
@@ -44,18 +44,24 @@ def header(typ, name, length, p1, p2):
     return block(0x00, bytes([typ]) + n + bytes([length & 0xFF, length >> 8, p1 & 0xFF, p1 >> 8, p2 & 0xFF, p2 >> 8]))
 
 
-def main(out, ui, ui_addr, eng, eng_addr):
+def main(out, ui, ui_addr, eng, eng_addr, cold=None, cold_addr=None):
     ui_addr, eng_addr = int(ui_addr, 0), int(eng_addr, 0)
-    prog = basic_line(10, bytes([T_CLEAR]) + number(ui_addr - 1) + b':' + bytes([T_LOAD]) + b'""' + bytes([T_CODE])
-                      + b':' + bytes([T_LOAD]) + b'""' + bytes([T_CODE]) + b':' + bytes([T_RANDOMIZE, T_USR])
+    n = 3 if cold else 2                          # code blocks: the program, the engine, and (2026.2) the cold text
+    load = b''.join(b':' + bytes([T_LOAD]) + b'""' + bytes([T_CODE]) for _ in range(n))
+    prog = basic_line(10, bytes([T_CLEAR]) + number(ui_addr - 1) + load + b':' + bytes([T_RANDOMIZE, T_USR])
                       + number(ui_addr))
     u, e = open(ui, 'rb').read(), open(eng, 'rb').read()
     assert ui_addr + len(u) <= 0x7F00 and eng_addr + len(e) <= 0xC000
     tap = (header(0, 'CalcSim ZX', len(prog), 10, len(prog)) + block(0xFF, prog)
            + header(3, 'CHESSZX', len(u), ui_addr, 32768) + block(0xFF, u)
            + header(3, 'XAVER', len(e), eng_addr, 32768) + block(0xFF, e))
+    if cold:                                      # after the engine: it lands in the engine file's free bytes
+        c, cold_addr = open(cold, 'rb').read(), int(cold_addr, 0)
+        assert eng_addr <= cold_addr and cold_addr + len(c) <= eng_addr + len(e)
+        tap += header(3, 'CHESSZX2', len(c), cold_addr, 32768) + block(0xFF, c)
     open(out, 'wb').write(tap)
-    print(f"{out}: {len(tap)} bytes (loader {len(prog)}, program {len(u)} at {ui_addr:04X}h, engine {len(e)} at {eng_addr:04X}h)")
+    print(f"{out}: {len(tap)} bytes (loader {len(prog)}, program {len(u)} at {ui_addr:04X}h, engine {len(e)} at {eng_addr:04X}h"
+          + (f", cold text {len(c)} at {cold_addr:04X}h)" if cold else ")"))
 
 
 if __name__ == '__main__':

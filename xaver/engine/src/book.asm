@@ -80,7 +80,7 @@ BOOK:   ld      a,(BKLD)                ; the file loaded and checked (ENG_DATA)
         xor     a
         ld      (NCAND),a
         ld      a,(BKSEG)
-        out     (0FEh),a                ; the book's segment in page 2
+        SEGOUT                          ; the book's segment in page 2
         ld      hl,(BKBASE+4)           ; BOOKW's offset (White to move)
         ld      a,(STM)
         or      a

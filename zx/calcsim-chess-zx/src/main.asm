@@ -74,14 +74,15 @@ IM2TAB    EQU 8000h
 ROMFONT   EQU 3C00h             ; the ROM's character set, char 32 at 3D00h
 
 ; screen layout (character rows and columns)
-BRDROW    EQU 2                 ; the board: rows 2-17, columns 1-16 (squares of 2 x 2 cells)
+BRDROW    EQU 0                 ; the board: rows 0-15, columns 1-16 (squares of 2 x 2 cells), files on row 16
 BRDCOL    EQU 1
 PANCOL    EQU 18                ; the panel: columns 18-31 (14 characters)
-LISTROW   EQU 8                 ; the move list: rows 8-17 (10 plies)
-LISTN     EQU 10
-STATROW   EQU 19
-INROW     EQU 20
-KEYROW    EQU 22
+LISTROW   EQU 8                 ; the move list: panel rows 8-13 (6 plies)
+LISTN     EQU 6
+STATROW   EQU 14                ; the status: panel rows 14-15
+INROW     EQU 16                ; the typed line: panel row 16
+KEYROW    EQU 7                 ; "I ENTER: keys": panel row 7, above the move list
+VISROWS   EQU 17                ; rows 0-16 are shown; 17-23 are black on black and hold the variables (below)
 
 ; colours: paper x 8 + ink (+ 40h bright)
 C_LIGHT   EQU 38h + 40h         ; white paper (bright), black ink
@@ -95,12 +96,17 @@ C_TITLE   EQU 46h               ; bright yellow on black
 C_LABEL   EQU 05h               ; cyan on black: the coordinates
 C_MOVER   EQU 0Fh + 40h         ; bright white on blue: the clock of the side to move
 C_STAT    EQU 46h               ; the status line
+C_FRAME   EQU 01h               ; the border: blue
+C_HIDDEN  EQU 09h               ; rows 17-23: blue ink on blue paper, the border's colour
 C_INPUT   EQU 47h               ; the input line
 
 ;------------------------------------------------------------------------------
-; the variables (5B00h-5FFFh)
+; the variables, in the screen rows nobody sees (17-23: their attributes are black on black). A row's eight
+; pixel lines lie 256 bytes apart, so rows 17-23 are the bytes 20h-FFh of the pages 50h-57h: eight pieces of
+; 224 bytes. The variables take the pages 56h and 57h, the game record the pages 50h-55h (RECAD).
 ;------------------------------------------------------------------------------
-        ORG     5B00h
+HIDDEN    EQU 5000h                ; the bottom third's bitmap (rows 16-23); row 16 is bytes 00h-1Fh of each page
+        ORG     5620h
 BSS:
 UBUF:     DS 102                ; ENG_BOARD's copy: 64 squares (a1 = 0), PLIST, STM, castling, e.p., HMC, score
 UBRD      EQU UBUF
@@ -135,6 +141,10 @@ LASTTO:   DS 1
 CURSQ:    DS 1                  ; the cursor's square (0-63), 0FFh hidden
 SELSQ:    DS 1                  ; the square taken by ENTER (0FFh none)
 CHKSQ:    DS 1                  ; the king in check (0-63; 0FFh none)
+BSS1END:
+        ASSERT  BSS1END <= 5700h, "the variables outgrow their first hidden piece"
+        ORG     5720h
+BSS2:
 INLEN:    DS 1
 INBUF:    DS 12                 ; the typed line
 EDITF:    DS 1                  ; 1 in the set-up mode (E)
@@ -146,7 +156,9 @@ NUMBUF:   DS 8
 FENBUF:   DS 96
 ENAME:    DS 2                  ; the engine's name string (in the engine)
 BSSEND:
-        ASSERT  BSSEND <= 6000h, "the variables reach the program"
+        ASSERT  BSSEND <= 5800h, "the variables outgrow their second hidden piece"
+TTAREA    EQU 5B00h             ; 5B00h-68FFh: the engine's transposition table (ZXTT; the engine owns it)
+PROGORG   EQU 6900h
 
 E_MATE    EQU 1
 E_STALE   EQU 2
@@ -159,18 +171,24 @@ E_LIMIT   EQU 7
 ;------------------------------------------------------------------------------
 ; the program
 ;------------------------------------------------------------------------------
-        ORG     6000h
+        ORG     PROGORG
 START:  di
         ld      sp,STKTOP
         ld      bc,7FFDh                ; a 128K: the 48 BASIC ROM (its character set), RAM bank 0 at C000h,
         ld      a,10h                   ; the normal screen. A 48K decodes no port 7FFDh (A0 = 1: not the ULA)
         out     (c),a
+        ld      a,C_FRAME & 7
+        out     (0FEh),a                ; the frame's blue border, no sound
         xor     a
-        out     (0FEh),a                ; black border, no sound
-        ld      hl,BSS                  ; the variables zeroed
-        ld      de,BSS + 1
-        ld      bc,BSSEND - BSS - 1
+        ld      hl,HIDDEN               ; the bottom third's bitmap zeroed: the variables, the record, row 16
+        ld      de,HIDDEN + 1
+        ld      bc,800h - 1
         ld      (hl),a
+        ldir
+        ld      hl,5A00h + 32 * (VISROWS - 16)   ; rows 17-23 blue on blue, for good: with the border they frame
+        ld      de,5A00h + 32 * (VISROWS - 16) + 1  ; the 17 shown rows, and their bytes (the variables) never show
+        ld      bc,32 * (24 - VISROWS) - 1
+        ld      (hl),C_HIDDEN
         ldir
         ld      hl,IM2TAB               ; the vector table: 256 x C3h (with 8100h's C3h: always C3C3h)
         ld      de,IM2TAB + 1
@@ -178,7 +196,7 @@ START:  di
         ld      (hl),0C3h
         ldir
         call    CLS
-        ld      bc,0B0Ah
+        ld      bc,080Ah
         ld      hl,T_START
         ld      e,C_TEXT
         call    PRATA
@@ -323,11 +341,11 @@ CLKTICK:
 DRAWCLKS:
         ld      hl,(CLKW)
         ld      de,T_WHITE
-        ld      b,2
+        ld      b,3
         call    .one
         ld      hl,(CLKB)
         ld      de,T_BLACK
-        ld      b,3
+        ld      b,4
 .one:   push    bc
         push    hl
         ld      hl,CLKBUF               ; "White  h:mm:ss" (14)
@@ -346,7 +364,7 @@ DRAWCLKS:
         rrca
         rrca
         rrca                            ; 0 white, 1 black
-        add     a,2
+        add     a,3
         cp      b
         ld      e,C_MOVER
         jr      z,.c1
@@ -704,23 +722,35 @@ STRLEN: push    bc
         pop     bc
         ret
 
-; CLS: the screen cleared, white on black. Clobbers AF, BC, DE, HL.
-CLS:    ld      hl,4000h
+; CLS: the shown rows 0-16 cleared, white on black (rows 17-23 hold the variables). Clobbers AF, BC, DE, HL.
+CLS:    ld      hl,4000h                ; rows 0-15: the top two thirds
         ld      de,4001h
-        ld      bc,1800h
+        ld      bc,1000h - 1
         ld      (hl),0
         ldir
-        ld      bc,2FFh
+        ld      hl,HIDDEN               ; row 16: bytes 00h-1Fh of each of its eight pixel lines
+.c1:    ld      b,32
+.c2:    ld      (hl),0
+        inc     l
+        djnz    .c2
+        ld      l,0
+        inc     h
+        ld      a,h
+        cp      HIGH HIDDEN + 8
+        jr      c,.c1
+        ld      hl,5800h                ; their colours
+        ld      de,5801h
+        ld      bc,32 * VISROWS - 1
         ld      (hl),C_TEXT
         ldir
         ret
 
-; CLRROW: row B cleared (pixels and colour C_TEXT). Clobbers AF, C, DE, HL.
-CLRROW: ld      c,0
+; CLRPAN: panel row B cleared (columns PANCOL-31, colour C_TEXT). Clobbers AF, C, DE, HL.
+CLRPAN: ld      c,PANCOL
         call    SCRAD
         ld      e,8
 .c1:    push    hl
-        ld      d,32
+        ld      d,32 - PANCOL
 .c2:    ld      (hl),0
         inc     l
         dec     d
@@ -729,8 +759,8 @@ CLRROW: ld      c,0
         inc     h
         dec     e
         jr      nz,.c1
-        ld      c,0
-        ld      d,32
+        ld      c,PANCOL
+        ld      d,32 - PANCOL
         ld      e,C_TEXT
         jp      ATTR
 
@@ -739,8 +769,19 @@ CLRROW: ld      c,0
         INCLUDE "gen/pieces.inc"
 
 PROGEND:
-        DISPLAY "program 6000h-", /H, PROGEND - 1, ", record to ", /H, MREC + 3 * MAXPL - 1
-MREC    EQU     PROGEND                 ; the game record: 3 bytes a ply (record.asm's format)
-        ASSERT  MREC + 3 * MAXPL <= 7F00h - 64, "the program and its record reach the stack"
+        DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, 7F00h - PROGEND, " bytes to the stack)"
+        ASSERT  PROGEND <= 7F00h, "the program reaches its stack"
+MREC    EQU     HIDDEN + 20h            ; the game record: 74 plies of 3 bytes in each of the pages 50h-55h (RECAD)
+RECPP   EQU     74
+        ASSERT  6 * RECPP >= MAXPL
 
-        SAVEBIN "../build/CHESSZX.BIN", 6000h, PROGEND - 6000h
+        SAVEBIN "../build/CHESSZX.BIN", PROGORG, PROGEND - PROGORG
+
+; the cold text, a block of its own in the engine's free bytes (gen/engine.inc: ZXGAP .. ZXGAPE)
+        ORG     ZXGAP
+COLD:
+        INCLUDE "textcold.asm"
+COLDEND:
+        DISPLAY "cold text ", /H, COLD, "-", /H, COLDEND - 1, " (", /D, ZXGAPE - COLDEND, " bytes spare)"
+        ASSERT  COLDEND <= ZXGAPE, "the cold text outgrows the engine's free bytes"
+        SAVEBIN "../build/CHESSZX2.BIN", COLD, COLDEND - COLD

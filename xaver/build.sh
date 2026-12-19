@@ -5,7 +5,8 @@
 #   msx      core.bin    MACH 0, XV 3: Xaver III for the MSX (CalcSim Chess MSX 2026.5), 0100h-3FFFh
 #   msx-xv2  xaver2.bin  MACH 0, XV 2: Xaver II (2026.4), for its signature
 #   msx-xv1  xaver1.bin  MACH 0, XV 1: Xaver 1 (2026.2, 2026.3), for its signature
-#   zx48     zx48.bin    MACH 1, XV 3: Xaver III for the ZX Spectrum 48K (CalcSim Chess ZX Spectrum), 8100h-BFFFh
+#   zx48     zx48.bin    MACH 1, XV 3: Xaver III for the ZX Spectrum 48K (CalcSim Chess ZX Spectrum 2026.1), 8100h-BFFFh
+#   zx48t    zx48t.bin   MACH 1, ZXTT 1: the same with CalcSim Chess C64's 3.5 KB table at 5B00h-68FFh
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
 # this first and take the engine from there.
@@ -41,5 +42,6 @@ profile() {
 profile xaver1.bin -DXV=1
 profile xaver2.bin -DXV=2
 profile zx48.bin -DMACH=1 --lst=../build/zx48.lst
+profile zx48t.bin -DMACH=1 -DZXTT=1 --lst=../build/zx48t.lst
 profile core.bin --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
