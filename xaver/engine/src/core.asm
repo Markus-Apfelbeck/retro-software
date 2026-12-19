@@ -594,6 +594,17 @@ PEQH    EQU 2
         DISPLAY "FSEEO needs FSEE (SEE), FSTG (the quiet stage it defers to) and FQS (QRK)"
         ASSERT  0
         ENDIF
+; Xaver III.1 axis E (the end game), off in XV 1-3:
+        IFNDEF FKPS
+        DEFINE FKPS 0                   ; 1: below a root of PHASE <= KPSPH the K+P v K bitbase scores every K+P v K
+        ENDIF                           ; node of the search (kpk.asm KPKEV), not only a K+P v K root
+        IFNDEF KPSPH
+        DEFINE KPSPH 4                  ; FKPS: the largest root PHASE (4: a rook each, or two minor pieces each)
+        ENDIF
+        IF FKPS && !(FKPK && FTP && FMU)
+        DISPLAY "FKPS extends FKPK's probe and reads FTP's PHASE and the piece counts (FPC)"
+        ASSERT  0
+        ENDIF
 
         DEVICE NOSLOT64K
 ; The machine (MACH, December 2026): one engine source for every Z80 machine; a machine changes only where the

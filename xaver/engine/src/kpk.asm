@@ -54,7 +54,16 @@ KPKW    EQU 600                         ; a won KPK position: the bonus for the 
         ret     nz
         call    KPKPWN
         cp      1                       ; one pawn
+        IF FKPS
+        jr      z,.kon
+        ld      a,(PHASE)               ; (FKPS) a root of PHASE <= KPSPH: KPKON 2, KPKEV probes every
+        cp      KPSPH + 1               ; K+P v K node of the search
+        ret     nc
+        ld      a,2
+.kon:
+        ELSE
         ret     nz
+        ENDIF
         ld      (KPKON),a
         ret
         ENDM
@@ -98,7 +107,28 @@ KPKPWN: ld      hl,PLIST
 ; KPKEV: EVAL's tail under KPKON. DE = the static score for the side to move
 ; (unbiased). HL = 8000h + the value. Clobbers A, BC, DE.
 ;------------------------------------------------------------------------------
-KPKEV:  push    de
+KPKEV:
+        IF FKPS
+; (FKPS, Xaver III.1) KPKON 2: the root is a small end game, not K+P v K; only a node that is K+P v K (PHASE 0:
+; no piece; one pawn on the board) asks the table, every other node keeps its static score.
+        ld      a,(KPKON)
+        dec     a
+        jr      z,.kp1                  ; KPKON 1: a K+P v K root, as before
+        ld      a,(PHASE)
+        or      a
+        jr      nz,.kq
+        ld      hl,EPCN+1
+        ld      a,(hl)                  ; white's pawns
+        ld      l,LOW (EPCN+9)
+        add     a,(hl)                  ; + black's
+        dec     a
+        jr      z,.kp1
+.kq:    ld      hl,8000h
+        add     hl,de
+        ret
+.kp1:
+        ENDIF
+        push    de
         call    KPKPWN
         cp      1
         jr      z,.pawn
