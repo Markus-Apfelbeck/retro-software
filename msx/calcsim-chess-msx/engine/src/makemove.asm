@@ -615,8 +615,13 @@ UNMAKE:
         add     a,a
         jr      nc,.u0
         IF FPBB
-        call    PBUN                    ; (FPBB) the pawns' placement back (keeps BC, E)
-        ENDIF
+        call    PBUN                    ; (FPBB) the pawns' placement back (keeps BC, E); NZ: a pawn moved or was
+        jr      nz,.uc                  ; taken, the very tests below
+        ld      a,(PHASE)
+        or      a
+        jr      nz,.u0
+        jr      .uc                     ; PHASE 0 below the move
+        ELSE
         ld      a,(PHASE)
         or      a
         jr      z,.uc                   ; PHASE 0 below the move
@@ -639,6 +644,7 @@ UNMAKE:
         and     7
         dec     a
         jr      nz,.u0
+        ENDIF
 .uc:    xor     a
         ld      (PPOK),a
 .u0:
@@ -815,7 +821,8 @@ PBMV:   ld      a,ixh
         or      b
         jp      PBT
 ; PBUN (UNMAKE, after a capture or a pawn move, ENDG 80h; the board as the move left it): the same bits again. In:
-; C = from, B = to, E = the flag, the record at UNDOP. Keeps BC, E. Clobbers A, F, D, HL.
+; C = from, B = to, E = the flag, the record at UNDOP. Out: NZ when a pawn moved or was taken (FPPX's tests), Z
+; when neither. Keeps BC, E. Clobbers A, F, D, HL.
 PBUN:   ld      h,BRDH
         ld      l,b
         ld      d,(hl)                  ; D = the piece on 'to'
@@ -825,7 +832,7 @@ PBUN:   ld      h,BRDH
         ld      a,d
         and     7
         dec     a
-        jr      nz,.u3                  ; no pawn moved
+        jr      nz,.u3                  ; no pawn moved: the victim decides
         ld      a,d
         and     8
         or      b
@@ -834,6 +841,9 @@ PBUN:   ld      h,BRDH
         and     8
         or      c
         call    PBT                     ; and stands on 'from' again
+        call    .u3                     ; (and a pawn it took)
+        or      1                       ; NZ
+        ret
 .u3:    ld      hl,(UNDOP)              ; the victim, in the move's record (records are 16-aligned)
         ld      a,l
         or      MCAP - CASTL
@@ -841,8 +851,8 @@ PBUN:   ld      h,BRDH
         ld      d,(hl)
         ld      a,d
         and     7
-        dec     a
-        ret     nz                      ; none, or no pawn
+        cp      1
+        jr      nz,.u5                  ; none, or no pawn: Z
         ld      a,b                     ; its square: 'to', or for e.p. the target's file on the mover's rank
         bit     7,e
         jr      z,.u4
@@ -853,7 +863,11 @@ PBUN:   ld      h,BRDH
         ld      a,d
         and     8
         or      l
-        jp      PBT
+        call    PBT
+        or      1                       ; NZ
+        ret
+.u5:    xor     a
+        ret
         ASSERT  (UNDO & 0Fh) == 0 && (MCAP - CASTL) < 16
         ENDIF
 
