@@ -86,56 +86,49 @@ AVDEL:  push    bc
         ld      b,(hl)                  ; B = to
         ld      hl,MVSTK
 .ad1:   ld      de,(MVHI)               ; at the end?
-        ld      a,l
-        cp      e
-        jr      nz,.ad2
-        ld      a,h
-        cp      d
-        jr      z,.ad9
-.ad2:   ld      a,(hl)
-        cp      c
-        jr      nz,.ad5
-        inc     hl
-        ld      a,(hl)
-        dec     hl
-        cp      b
-        jr      nz,.ad5
-        push    hl                      ; a match: more than one move left?
-        ld      hl,(MVHI)
-        ld      de,MVSTK + 4
         or      a
         sbc     hl,de
+        jr      nc,.ad9
+        add     hl,de
+        ld      a,(hl)
+        inc     hl
+        cp      c
+        jr      nz,.ad2
+        ld      a,(hl)
+        cp      b
+        jr      z,.ad3
+.ad2:   inc     hl
+        inc     hl
+        inc     hl
+        jr      .ad1
+.ad3:   dec     hl                      ; HL = the entry; DE = MVHI
+        push    hl
+        ld      hl,-(MVSTK + 4)         ; the only move left stays
+        add     hl,de
+        ld      a,h
+        or      l
         pop     hl
-        jr      z,.ad9                  ; (HL = MVHI - 4 = MVSTK: the only move stays)
+        jr      z,.ad9
         push    bc
         push    hl
         ex      de,hl                   ; DE = the entry
-        ld      hl,(MVHI)
+        ld      bc,-4
+        add     hl,bc
+        ld      (MVHI),hl               ; the new end
+        ld      (MVPUT),hl
         or      a
         sbc     hl,de
-        ld      c,l
-        ld      b,h                     ; BC = MVHI - entry (>= 4)
-        ld      hl,-4
-        add     hl,bc
         ld      c,l
         ld      b,h                     ; BC = the bytes after the entry
         ld      hl,4
         add     hl,de                   ; HL = the next entry
         ld      a,b
         or      c
-        jr      z,.ad3
-        ldir
-.ad3:   ld      hl,(MVHI)
-        ld      de,-4
-        add     hl,de
-        ld      (MVHI),hl
-        ld      (MVPUT),hl
-        pop     hl
+        jr      z,.ad4
+        ldir                            ; the later entries one place down
+.ad4:   pop     hl
         pop     bc
         jr      .ad1                    ; (the same place holds the next move now)
-.ad5:   ld      de,4
-        add     hl,de
-        jr      .ad1
 .ad9:   pop     bc
         ret
 
