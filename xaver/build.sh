@@ -43,3 +43,4 @@ profile xaver2.bin -DXV=2
 profile zx48.bin -DMACH=1 --lst=../build/zx48.lst
 profile core.bin --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
+python3 -B -m unittest discover -q -s "$here/tests" || exit 1

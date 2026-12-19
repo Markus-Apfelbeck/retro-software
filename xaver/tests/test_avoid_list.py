@@ -5,7 +5,7 @@ The keys were checked against the engine itself when the list was made (19 Dec 2
 each of the 28 positions, the move the engine plays there changed all 28 moves in the project's cycle-counting
 harness. The two key values below are those of that check (the start position after 1.e4 d5, and the first entry
 with Black to move), so a change of the generator that alters keys fails here.
-Run: python3 -m unittest discover -s msx/calcsim-chess-msx/tests"""
+Run: python3 -m unittest discover -s xaver/tests (xaver/build.sh runs it)"""
 
 import os
 import subprocess
