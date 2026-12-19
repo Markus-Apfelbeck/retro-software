@@ -94,7 +94,7 @@ HPHYD   EQU 0FFA7h              ; H.PHYD: a disk ROM hooks it; RET (C9h) on a ma
 ;     system's segments may be. The TPA's segment numbers 0-3 (page 3 to page
 ;     0) are MSX-DOS 2's own; the engine's probe has always left 0-3 out.
 ; VRAM page 1 during a loader's start (y = 256 + (address - 10000h) / 256):
-;   14000h-17BFFh CHESSENG.BIN (y 320-379), 18000h-1AFFFh KPKA (y 384-431),
+;   14000h-17EFFh CHESSENG.BIN (y 320-382; 2026.4: to 17BFFh), 18000h-1AFFFh KPKA (y 384-431),
 ;   1B000h-1DFFFh KPKD (y 432-479), 1E000h-1E5E9h BOOK (y 480-485): all of
 ;   page 1 from y 320, above the thinking strip (y 304-319). The menus'
 ;   save-under (y 320-418) and the SAN table (1C000h, y 448-460) are first
