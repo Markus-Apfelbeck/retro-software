@@ -276,6 +276,11 @@ SCNWE	!text ",S,W"		; (SCNR alone, without ",S,W": read)
 SCNE
 SCSCR	!text "S0:SCORE.N", 13
 SCSCRE
+; (2026.4) the release name by the engine version LV; both names have 17 characters, so nothing after it moves
+!if LV >= 72 {
 SCHEAD	!text "CHESS64 LEO VII.2", 13, "name,result,moves,white s,black s,depth x10,nodes/s,longest s", 13
+} else {
+SCHEAD	!text "CHESS64 LEO VII.1", 13, "name,result,moves,white s,black s,depth x10,nodes/s,longest s", 13
+}
 SCHEADE
 

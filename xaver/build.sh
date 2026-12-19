@@ -2,12 +2,15 @@
 # xaver/build.sh - assembles the Xaver chess engine (engine/src/core.asm) for every machine profile and checks each
 # binary against engine/SIGNATURES (sha256). One source serves every machine; a profile is a set of assembler options
 # (core.asm: MACH selects the memory map and the banking, XV the engine's option set). The profiles:
-#   msx      core.bin    MACH 0, XV 3: Xaver III for the MSX (CalcSim Chess MSX 2026.5), 0100h-3FFFh
+#   msx      core.bin    MACH 0, XV 4: Xaver III.1 for the MSX (CalcSim Chess MSX 2026.6), 0100h-3FFFh
+#   msx-xv3  xaver3.bin  MACH 0, XV 3: Xaver III (2026.5), for its signature
 #   msx-xv2  xaver2.bin  MACH 0, XV 2: Xaver II (2026.4), for its signature
 #   msx-xv1  xaver1.bin  MACH 0, XV 1: Xaver 1 (2026.2, 2026.3), for its signature
 #   zx48     zx48.bin    MACH 1, XV 3: Xaver III for the ZX Spectrum 48K (CalcSim Chess ZX Spectrum 2026.1), 8100h-BFFFh
-#   zx48t    zx48t.bin   MACH 1, ZXTT 1: the same with CalcSim Chess C64's 3.5 KB table at 5B00h-68FFh
-#   zx128    zx128.bin   MACH 2: the ZX Spectrum 128K, the table in RAM banks paged in at C000h by the table's routines
+#   zx48t    zx48t.bin   MACH 1, XV 3, ZXTT 1: the same with CalcSim Chess C64's 3.5 KB table at 5B00h-68FFh
+#                        (CalcSim Chess ZX Spectrum 2026.2, its 48K tape and cartridge)
+#   zx128    zx128.bin   MACH 2, XV 3: the ZX Spectrum 128K, the table in RAM banks paged in at C000h by the table's routines
+#                        (CalcSim Chess ZX Spectrum 2026.2's 128K tape)
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
 # this first and take the engine from there.
@@ -42,8 +45,10 @@ profile() {
 
 profile xaver1.bin -DXV=1
 profile xaver2.bin -DXV=2
-profile zx48.bin -DMACH=1 --lst=../build/zx48.lst
-profile zx48t.bin -DMACH=1 -DZXTT=1 --lst=../build/zx48t.lst
-profile zx128.bin -DMACH=2 --lst=../build/zx128.lst
+profile xaver3.bin -DXV=3
+profile zx48.bin -DMACH=1 -DXV=3 --lst=../build/zx48.lst
+profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
+profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
 profile core.bin --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
+python3 -B -m unittest discover -q -s "$here/tests" || exit 1

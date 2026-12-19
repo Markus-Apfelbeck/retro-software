@@ -32,19 +32,22 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [Datapoint FP package analysis](datapoint2200/fp-package-analysis/README.md) | Datapoint 2200 | Datapoint's floating-point package of 1971–72, recovered and annotated, with its 8008 port | Datapoint 2200 and 8008 assembly | © Datapoint; annotations CC BY 4.0 (`NOTICE`) | `sh datapoint2200/fp-package-analysis/verify.sh` |
 | [Messiah suite (MSX2+)](msx/messiah/README.md) | [MSX2+](msx/README.md) | Handel's *Messiah* on the YM2413 and the PSG, with light on the V9958; a MegaROM cartridge that runs on C-BIOS | Z80 assembly (ASM80), Python | MIT; score data CC BY-SA 4.0 (`NOTICE`) | `sh msx/messiah/build.sh` |
 | [CSTERM](msx/csterm/README.md) | MSX turbo R | a Shift-JIS terminal: ANSI-BBS, VT100, XMODEM and ZMODEM over the RS-232C cartridge | Z80 assembly (the project's assembler, Rust) | MIT | `sh msx/csterm/build.sh` |
-| [CalcSim Chess MSX 2026.2](msx/calcsim-chess-msx/README.md) | MSX2, MSX turbo R | a chess program whose one engine runs on the Z80 and the R800, derived from MicroChess | Z80 / R800 assembly (sjasmplus) | MIT (MicroChess notice) | `sh msx/calcsim-chess-msx/build.sh` |
-| [CalcSim Chess ZX Spectrum 2026.1](zx/calcsim-chess-zx/README.md) | [Sinclair ZX Spectrum 48K](zx/README.md) | a chess program with the engine of CalcSim Chess MSX (Xaver III, node for node) and the keys of Quirkafleeg 48K; one tape | Z80 assembly (sjasmplus) | MIT (MicroChess notice) | `sh zx/calcsim-chess-zx/build.sh` |
+| [CalcSim Chess MSX 2026.6](msx/calcsim-chess-msx/README.md) | MSX2, MSX turbo R | a chess program whose one engine runs on the Z80 and the R800, derived from MicroChess | Z80 / R800 assembly (sjasmplus) | MIT (MicroChess notice) | `sh msx/calcsim-chess-msx/build.sh` |
+| [CalcSim Chess ZX Spectrum 2026.2](zx/calcsim-chess-zx/README.md) | [Sinclair ZX Spectrum 48K](zx/README.md) | a chess program with the engine of CalcSim Chess MSX 2026.5 (Xaver III, node for node) and the keys of Quirkafleeg 48K; one tape | Z80 assembly (sjasmplus) | MIT (MicroChess notice) | `sh zx/calcsim-chess-zx/build.sh` |
 | [turbo R English translation](msx/turbor-english-translation/README.md) | MSX turbo R (FS-A1ST, FS-A1GT) | the project's English translation of the system ROMs, as a byte patch; in progress | patch | MIT | `sh msx/turbor-english-translation/build.sh` (needs the user's ROMs) |
 | [Messiah: a Christmas suite](c64/messiah/README.md) | [Commodore 64](c64/README.md) | Handel's *Messiah* on one SID, with light; a 1541 disk | 6510 assembly (ACME), Python | MIT; score data CC BY-SA 4.0 (`NOTICE`) | `sh c64/messiah/build.sh` |
 | [CalcSim Chess C64 2026.4](c64/calcsim-chess-c64/README.md) | Commodore 64 | a chess program for the stock C64 with a 1541, engine LEO VII.2, derived from MicroChess; the play disk and the PRG | 6510 assembly (ACME), Python | MIT (MicroChess notice) | `sh c64/calcsim-chess-c64/build.sh` |
+| [CalcSim Chess C128 2026.1](c128/calcsim-chess-c128/README.md) | [Commodore 128](c128/README.md) | chess on the 80-column screen with the 8502 at 2 MHz throughout, engine LEO VII.1 with a 4,096-entry table in the second 64 KB bank; a disk that boots itself (checked in emulation only) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh c128/build.sh` |
 | [CalcSim Chess VC 20 2026.1](vc20/calcsim-chess-vc20/README.md) | [Commodore VC 20 (VIC-20)](vc20/README.md) | the chess program of the C64, engine LEO VII, node for node, for the VC 20 with 32 KB of expansion, PAL or NTSC; a disk, a tape and the PRG (checked in emulation only) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh vc20/build.sh` |
-| [CalcSim Chess NES 2026.1](nes/calcsim-chess-nes/README.md) | [Nintendo Entertainment System](nes/README.md) | the chess program of the C64, release 2026.1 with the engine LEO VI.3, for an MMC5 cartridge with 64 KB of work RAM, and the cartridge's self-test (both checked in emulation only; reports from real cartridges welcome) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh nes/build.sh` |
+| [CalcSim Chess PET 2026.1](pet/calcsim-chess-pet/README.md) | [Commodore PET 4032, 8032](pet/README.md) | the chess program of the C64, engine LEO VII with a quarter of its table, for the PET with BASIC 4 and 32 KB, 40 or 80 columns; a disk, a tape and the PRG (checked in emulation only) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh pet/build.sh` |
+| [CalcSim Chess NES 2026.1](nes/calcsim-chess-nes/README.md) | [Nintendo Entertainment System](nes/README.md) | the chess program of the C64, release 2026.1 with the engine LEO VII (released as "the core of LEO VI.3"), for an MMC5 cartridge with 64 KB of work RAM, and the cartridge's self-test (both checked in emulation only; reports from real cartridges welcome) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh nes/build.sh` |
 | [CalcSim Chess PC-1500 2026.1](pc1500/calcsim-chess-pc1500/README.md) | [Sharp PC-1500A with the CE-161](pc1500/README.md) | the engine of CalcSim Chess C64 in its reduced form LEO pocket, node for node, on the pocket computer's line of 26 characters, the board printed on the CE-150 (checked in emulation only) | LH5801 assembly (the museum's assembler), BASIC | MIT (MicroChess notice) | `sh pc1500/build.sh` |
 | [Messiah.app](next/messiah/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | *Messiah* on the DSP56001 with light on the NeXTdimension; work in progress | Objective-C, DSP56001 assembly | MIT; score data CC BY-SA 4.0 (`NOTICE`) | in OPENSTEP; on a host `sh next/messiah/gen.sh` |
 | [HP41CV.app](next/hp41cv/README.md) | NeXT, OPENSTEP 4.2 | an HP-41CV with printer, card reader and modules, its processor modelled in portable C89 | Objective-C, C89 (m68k) | MIT; the prebuilt bundle's ROM images © Hewlett-Packard | in OPENSTEP (`make`); on a host `sh next/hp41cv/check.sh` |
 
-Shared parts: [`xaver/`](xaver/README.md), Xaver, the Z80 chess engine of the MSX and ZX Spectrum programs (one
-source with a build option per machine), [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
+Shared parts: [`leo/`](leo/README.md), LEO, the 6502 chess engine of the C64, C128, VC 20, PET and NES programs (one
+source with a build option per machine), [`xaver/`](xaver/README.md), Xaver, the Z80 chess engine of the MSX and ZX
+Spectrum programs (one source with a build option per machine), [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
 68000 and 68020-040 assembly; one source tree for the NeXT, the DIAB DS90 and the planned Amiga and Falcon
 programs), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
 tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and `rom-check`).
@@ -54,7 +57,7 @@ tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and 
 ```
 README.md, LICENSE, build.sh        this overview, the MIT licence, the build of everything
 <machine>/                          one folder per machine: altair, poly88, t100, ibm5100, micral-n,
-                                    datapoint2200, msx, zx, c64, vc20, nes, pc1500, next
+                                    datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, next
   README.md                         the machine, its programs, how to run and build them
   build.sh                          builds every program of the machine and checks every image
   images/                           the ready-to-run images (tapes, disks, cartridges) and their SHA256SUMS
@@ -66,6 +69,8 @@ README.md, LICENSE, build.sh        this overview, the MIT licence, the build of
     CHANGELOG.md                    its versions
     build.sh (or build.ts)          the build entry point; it compares its products with the published images
     roms/                           only if the program needs a ROM: the manifest and the placeholders
+leo/                                LEO, the 6502 chess engine: one tree for every 6502 machine's chess program
+xaver/                              Xaver, the Z80 chess engine: one tree for the MSX and ZX Spectrum programs
 willi/                              Willi, the 68k chess engine: one tree for every 68k machine's chess program
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
@@ -74,7 +79,8 @@ tools/                              the host tools the builds run, pinned
 `sh build.sh` builds every machine in turn (`sh build.sh msx c64` builds those two) and ends with the ROM rules'
 check. The tools each machine needs are listed at the top of its `build.sh`: Node.js 22.18 or newer and Python 3
 everywhere; Rust for the IBM 5100, the Micral N, the Datapoint 2200 and the MSX; sjasmplus 1.21.0 and Pillow for the
-MSX; ACME 0.97 and VICE's `c1541` for the C64; ACME 0.97 for the NES; a C compiler for the NeXT host checks and for Willi (`sh willi/build.sh`; with GNU
+MSX; ACME 0.97 for LEO (`sh leo/build.sh`), the C128 and the NES; ACME 0.97 and VICE's `c1541` for the C64, the VC 20
+and the PET; a C compiler for the NeXT host checks and for Willi (`sh willi/build.sh`; with GNU
 binutils and gcc for m68k and Rust it also runs the engine on the 68k models of `tools/m68k-run`). Continuous integration (`.github/workflows/verify.yml`)
 runs the same builds, one machine (and Willi) per job.
 

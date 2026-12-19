@@ -12,7 +12,7 @@ CalcSim Chess NES 2026.1: notice on its parts and their terms
 
 2. The opening books
 
-   src/b0/book2.a holds the opening books of CalcSim Chess C64 2026.1,
+   src/book/book2.a holds the opening books of CalcSim Chess C64 2026.1,
    generated from its src/book/white.lines and black.lines. Their lines
    were chosen from lichess-org/chess-openings
    (https://github.com/lichess-org/chess-openings, commit 48a8c0e7),
@@ -20,7 +20,7 @@ CalcSim Chess NES 2026.1: notice on its parts and their terms
 
 3. The piece-square tables
 
-   src/b0/pst-t11ks.a and pst2-t11.a were fitted by the project's Texel
+   ../../leo/engine/pst-t11ks.a and pst2-t11.a were fitted by the project's Texel
    tuner (the project's own work, MIT) on positions from the program's
    own games and its matches, labelled by Stockfish 19 run as a black
    box. The tables the engine started from were Tomasz Michniewski's

@@ -422,10 +422,10 @@ SLV:    DB      "Lv ", 0
 SSEC:   DB      " s", 0
 S2P:    DB      "  2P", 0
 ; NAMEF: the help page's title line and the PGN tag of the computer's side (PGNSTR writes the en dash 94h as "-",
-; PGN being Latin-1). "Xaver III" names the engine (engine/, ENG_INIT's name string; 2026.5): change it with the
-; engine. 2026.4 carried Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both; the 2026.1 disk named
-; the engine line LEO IV+.
-NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.5 Xaver III", 0
+; PGN being Latin-1). "Xaver III.1" names the engine (xaver/engine, ENG_INIT's name string; 2026.6): change it with
+; the engine. 2026.5 carried Xaver III, 2026.4 Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both;
+; the 2026.1 disk named the engine line LEO IV+.
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.6 Xaver III.1", 0
 SMUTE:  DB      "  ", 93h, 0            ; a down arrow: sound off
 SZ80:   DB      "Z80  3.58 MHz", 0
 SR800:  DB      "R800  7.16 MHz", 0

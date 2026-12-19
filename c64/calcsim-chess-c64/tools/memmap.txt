@@ -64,7 +64,7 @@ region kills            KILLS        KILLS+4*MAXPLY res     when KILLT       # (
 region ktcell           KTCELL       KTEND          res      when KILLT       # (LEO VII.2) the shell's game cells (program/disp.a) in KILLS' tail
 region game             GAME         GAME+1200      res
 region gkeys            GKEYS        GKEYS+802      res      when not FNOGK   # FNOGK (the match form): no game keys; the RAM is free
-region codeg            CGRUN        CGEND          res main when CODEG     # (LEO VII.2) program/san.a, tmq.a and KDT in GKEYS' RAM (FNOGK)
+region codeg            CGRUN        CGEND          res main when CODEG     # (LEO VII.2) engine/san.a, program/tmq.a and KDT in GKEYS' RAM (FNOGK)
 region undo             UNDO         UNDO+UNDOPL*UPL res
 region frames           FRAMES       FRAMES+11*$40  res
 region fqv              QVC          MVSTK          res                     # FQV / FASP / FCWA cells

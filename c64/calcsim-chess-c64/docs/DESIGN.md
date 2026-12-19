@@ -97,7 +97,7 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
   zero page $E0-$EF. Each part is checked to leave every move, score and node count of the gate positions unchanged.
 - **The avoid list (LEO VII.2, the bot form):** before the root moves are sorted, THINK takes out every move that the
   list names for the root position's Zobrist key, unless it is the last legal move. The 16 entries are the first
-  errors the online bot repeated in lost games (`src/engine/avoid.a`); every other search is unchanged. About 350
+  errors the online bot repeated in lost games (`../../leo/engine/avoid.a`); every other search is unchanged. About 350
   cycles a search, nothing per node.
 
 ## 5. Evaluation

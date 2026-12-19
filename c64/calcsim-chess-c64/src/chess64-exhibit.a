@@ -20,12 +20,6 @@ EPK1V	= 16	; the mop-up for the side with mating material: per step of the weak 
 EPK2V	= 8	; ... and per step the kings come closer
 FSBX	= 1	; speed, the same trees: the vertical rays by SBX
 FSENT	= 1	; speed, the same trees: the sentinel board (the slot column at BRD + $88)
-FAKU	= 2	; ATTKD's eight rays unrolled: the same search (2026.4: room again)
-FGU	= 4	; (LEO VII.2) GEN's captures-only slot loop unrolled 4 times: the same search
-FPPS	= 2	; (LEO VII.2) PPNEW's clear of the files' masks as a loop over files 1-8 (38 B less than unrolled)
-FPPC	= 2	; (LEO VII.2) the kept-pawns path's head as a shared subroutine (11 B less)
-FKDT	= 0	; (LEO VII.2) the king distances computed (KDT's 256 B have no room in a form with game keys)
-KILLT	= 1	; (LEO VII.2) the game's cells in the killer table's unused tail
 ; the program around it
 FBOOK2	= 1	; the opening books in RAM, both colours
 FPON	= 1	; pondering: the program thinks on the opponent's time ...
@@ -37,6 +31,18 @@ SLBASE	= $8e00	; the SEE lists in the high block's tail
 FSCORE	= 1	; the score file on the play disk
 FSTDISK	= 1	; the statistics' display as the disk overlay CHESS64.STA
 NOCOPTXT = 1	; the visitor's texts of a build without the co-processor (status row, help line)
+; (2026.4) LEO VII.2 is LV 72, this form's default; -DLV=71 assembles the 2026.3 form (LEO VII.1) byte for byte
+!ifndef LV { LV = 72 }
+!if LV >= 72 {
+FAKU	= 2	; ATTKD's eight rays unrolled: the same search (2026.4: room again)
+FGU	= 4	; (LEO VII.2) GEN's captures-only slot loop unrolled 4 times: the same search
+FPPS	= 2	; (LEO VII.2) PPNEW's clear of the files' masks as a loop over files 1-8 (38 B less than unrolled)
+FPPC	= 2	; (LEO VII.2) the kept-pawns path's head as a shared subroutine (11 B less)
+FKDT	= 0	; (LEO VII.2) the king distances computed (KDT's 256 B have no room in a form with game keys)
+KILLT	= 1	; (LEO VII.2) the game's cells in the killer table's unused tail
 KEYQX	= 1	; (LEO VII.2) the type-ahead queue in unused engine cells ($74C0)
 CODESH	= 2	; (LEO VII.2) the move parser's part of the notation in the resident high block
+} else {
+FAKU	= 1	; (2026.3) ATTKD's rook rays unrolled, the others as loops: the same search
+}
 !source "chess64.a"

@@ -1,11 +1,11 @@
 #!/bin/sh
-# build.sh - builds CalcSim Chess MSX 2026.5 from this folder in its three editions and checks the images.
+# build.sh - builds CalcSim Chess MSX 2026.6 from this folder in its three editions and checks the images.
 #
 # Steps: (1) the engine, ../../xaver/build.sh (the engine's home since 19 Dec 2026, shared with the ZX Spectrum):
-#     ../../xaver/engine/src/core.asm -> ../../xaver/engine/build/core.bin (CHESSENG.BIN): Xaver III, core.asm's
-#     default option set XV 3 (16,128 bytes, 0100h-3FFFh); -DXV=2 still assembles Xaver II, the engine of 2026.4,
-#     and -DXV=1 Xaver 1, the engine of 2026.2 and 2026.3, byte for byte. All three engines are checked against
-#     ../../xaver/engine/SIGNATURES (sha256);
+#     ../../xaver/engine/src/core.asm -> ../../xaver/engine/build/core.bin (CHESSENG.BIN): Xaver III.1, core.asm's
+#     default option set XV 4 (16,128 bytes, 0100h-3FFFh); -DXV=3 still assembles Xaver III, the engine of 2026.5,
+#     -DXV=2 Xaver II, the engine of 2026.4, and -DXV=1 Xaver 1, the engine of 2026.2 and 2026.3, byte for byte.
+#     All four engines are checked against ../../xaver/engine/SIGNATURES (sha256);
 # (2) the K+P v K bitbase by retrograde analysis, xaver/engine/tools/kpkgen.py -> its build/kpk-a.bin, kpk-d.bin;
 # (3) the program's generated includes (font, pieces, layout, palette, language tables, the engine's symbols);
 # (4) the program, program/src/main.asm, three times:
@@ -13,15 +13,18 @@
 #       -DCART, the cartridge  -> program/build/cart/ (the same files and BANK0.BIN, the cartridge's code)
 #       -DBINARC, CHESS.BIN    -> program/build/bin/
 # (5) the media:
-#       build/calcsim-chess-msx-2026.5.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
-#       build/calcsim-chess-msx-2026.5.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
-#       build/calcsim-chess-msx-2026.5/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
+#       build/calcsim-chess-msx-2026.6.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
+#       build/calcsim-chess-msx-2026.6.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
+#       build/calcsim-chess-msx-2026.6/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
 #                                                 its own name because the program re-opens itself as CHESS.BIN to
 #                                                 read its data; a release folder keeps the versions apart (12 Dec
 #                                                 2026, renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download
 #                                                 can be copied to a disk as it is).
-#     2026.5 (19 Dec 2026) changes the engine to Xaver III (Xaver II's search and evaluation, node for node, with
-#     the speed options and the overlay layout: the engine file grows from 0100h-3CFFh to 0100h-3FFFh) and the
+#     2026.6 (19 Dec 2026) changes the engine to Xaver III.1 (Xaver III with FSPD2, FSEEO, the root's avoid list
+#     FAVD and FKPS; the same file extent) and the program only in its name strings (the title, the help page and the
+#     PGN tag); the commit that made 2026.5 rebuilds the 2026.5 media, which stay in ../images.
+#     2026.5 (19 Dec 2026) changed the engine to Xaver III (Xaver II's search and evaluation, node for node, with
+#     the speed options and the overlay layout: the engine file grew from 0100h-3CFFh to 0100h-3FFFh) and the
 #     program only in its name strings (the title, the help page and the PGN tag); the tag msx-calcsim-chess-2026.4
 #     rebuilds the 2026.4 media and the commit that made 2026.4 revision 2 rebuilds its media; all stay in ../images.
 #     2026.4 revision 2 (18 Dec 2026, calcsim #4440) changes only the help page's heading ("Help", "Hilfe", "ヘルプ"
@@ -42,12 +45,12 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
-: "${SOURCE_DATE_EPOCH:=1797638400}"            # 19 December 2026, 00:00 UTC: the date of 2026.5
+: "${SOURCE_DATE_EPOCH:=1797638400}"            # 19 December 2026, 00:00 UTC: the date of 2026.5 and 2026.6
 export SOURCE_DATE_EPOCH                        # (2026.4, its r2 and 2026.3 r5: 1797552000, 18 December; r3: 1797465600,
                                                 # 17 December; 2026.3: 1797120000, 13 December; 2026.1 and 2026.2:
                                                 # 1797033600)
-rel=calcsim-chess-msx-2026.5                    # 2026.5 (19 Dec 2026): the disk and CHESS.BIN
-cart=calcsim-chess-msx-2026.5                   # and the cartridge
+rel=calcsim-chess-msx-2026.6                    # 2026.6 (19 Dec 2026): the disk and CHESS.BIN
+cart=calcsim-chess-msx-2026.6                   # and the cartridge
 mkdir -p program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log

@@ -72,7 +72,7 @@ the 50-move rule. Repetitions in the search are draws. The program around it (th
 hires bitmap and moves the pieces with sprites, keeps the visitor's keys in an interrupt-driven queue, and thinks on
 the visitor's time. LEO VII.2 searches the same trees as LEO VII.1, node for node, in less time: its speed parts
 change how many cycles a node takes, never which nodes are searched. The online bot's form also carries a short list
-of moves not to repeat in positions where the bot lost more than once (`src/engine/avoid.a`).
+of moves not to repeat in positions where the bot lost more than once (`../../leo/engine/avoid.a`).
 
 The 64 KB are used to the last page: the board, the move stack, the undo records and the search frames sit on
 page-aligned tables between $6000 and $C000; the transposition table and the history under the BASIC ROM; the font
@@ -148,7 +148,7 @@ three forms and their switches.
 | Form | Build file | What differs |
 |---|---|---|
 | exhibit | `chess64-exhibit.a` | the museum's program: score file, statistics overlay, the visitor texts without the co-processor |
-| bot | `chess64-bot.a` | for online play through a relay: no score file or statistics overlay; the opponent's flag on the program's clock does not end the game; the list of moves not to repeat (`src/engine/avoid.a`); only the rooks' attack rays unrolled (room) |
+| bot | `chess64-bot.a` | for online play through a relay: no score file or statistics overlay; the opponent's flag on the program's clock does not end the game; the list of moves not to repeat (`../../leo/engine/avoid.a`); only the rooks' attack rays unrolled (room) |
 | match | `chess64-match.a` | for matches under an arbiter at 15 min + 10 s: the increment level and its late allotment from move 40, the arbiter's clock and draws, no 16-bit game keys, the ponder move from the transposition table |
 
 The engine's search is the same in all three; they differ in speed options that cost bytes (`docs/BUILD-NOTE.md`, section 3), and the bot alone takes the avoid list's moves out of the root list in their 16 positions.
@@ -161,8 +161,8 @@ The engine's search is the same in all three; they differ in speed options that 
 | `src/chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a` | the three forms (build files) |
 | `src/chess64-boot.a` | the boot loader: the title screen and the KERNAL load of `CHESS64.MAIN` |
 | `src/chess64-core.a` | the engine alone, for the test harness |
-| `src/engine/` | the LEO VII.2 engine: `engine.a` (search, move generation, make and unmake, evaluation, the book walker), `vars.a` (the memory map), `avoid.a` and `avoid-c64.a` (the bot's avoid list), `kdt.a` (the king distance table), the tables and the tuned piece-square sets |
-| `src/program/` | the program around the engine: display, input, clocks, notation, statistics, score file, the overlays; `gfx/` the figurines |
+| `../../leo/engine/` | the engine LEO, one source for this program and the C128, VC 20, PET and NES programs (`../../leo/README.md`): `engine.a` (search, move generation, make and unmake, evaluation, the book walker), `vars.a` (the memory map), `avoid.a` and `avoid-c64.a` (the bot's avoid list), `kdt.a` (the king distance table), the tables and the tuned piece-square sets, and the SAN module (`san.a`: move text, `sanmv.a`, and the typed-move parser, `sanpr.a`). The build assembles it at LV 72 (LEO VII.2; at 71, LEO VII.1, for the check of 2026.3) through ACME's search path (`-I ../../leo`) |
+| `src/program/` | the program around the engine: display, input, clocks, statistics, score file, the overlays; `gfx/` the figurines |
 | `src/book/` | the opening books: the line files and the generated `book2.a` |
 | `tools/` | the generators the build checks (books, figurines, title screen), the memory-map check, the overlay cutter, the evaluation tables' range check |
 | `tests/` | positions, expected results, `run.sh`, `perft.py` |

@@ -4,7 +4,7 @@
     tools/chess/cart.py zob OUT                     write ZOB, the engine's Zobrist keys, 4,096 bytes
     tools/chess/cart.py ines ENGINE ZOB IMAGE OUT   check the assembled 64 KB PRG-ROM image and write the cartridge
 
-ZOB. On the C64 the engine fills its key table at start-up (ZINIT in src/b0/zinit.a): sixteen pages from a fixed
+ZOB. On the C64 the engine fills its key table at start-up (ZINIT in leo/engine/zinit.a): sixteen pages from a fixed
 seed by Marsaglia's xorshift on four 8-bit words, each output w + y. The NES cartridge keeps the table in its fixed
 ROM bank at $E000 instead, where the engine's RAM map has no room for it, so the build computes the same sixteen
 pages here. The generator below is ZRND step for step. The cartridge's engine still runs ZINIT at each new game:
@@ -39,7 +39,7 @@ HEADER = bytes([
 
 
 def zob():
-    """The first 16 pages of ZRND's output from ZINIT's seed (src/b0/zinit.a)."""
+    """The first 16 pages of ZRND's output from ZINIT's seed (leo/engine/zinit.a)."""
     x, y, z, w = 0x5A, 0xC3, 0x1D, 0xE7
     out = bytearray()
     for _ in range(ZOB_PAGES * 256):

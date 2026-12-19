@@ -31,9 +31,13 @@ acme --version 2>&1 | grep -q 'release 0\.97 ' || {
 mkdir -p build
 B="$HERE/build"
 
-# (1) ACME resolves !source relative to src/; any error stops the build
+# the engine, LEO, lives in ../../leo/engine, one source for every machine that runs it (../../leo/README.md); the
+# sources name its files "engine/...", which ACME finds through the search path -I ../../leo
+LEO=$(cd ../../leo && pwd)
+
+# (1) ACME resolves !source relative to src/, then to ../../leo; any error stops the build
 for t in chess-vc20 bench-vc20; do
-  (cd src && acme -f cbm -o "$B/$t.prg" --symbollist "$B/$t.sym" -r "$B/$t.lst" "$t.a") ||
+  (cd src && acme -I "$LEO" -f cbm -o "$B/$t.prg" --symbollist "$B/$t.sym" -r "$B/$t.lst" "$t.a") ||
     { echo "build.sh: $t.a failed to assemble" >&2; exit 1; }
 done
 

@@ -57,8 +57,16 @@ stated. `docs/HISTORY.md` tells the story behind them.
   a new game, as 2026.3 does on both. The wait follows the program's timing in the emulated 1541; a layout of the
   exhibit with 50 bytes less code passes the case. Open for a decision before the release.
 - The loader and the score file read "CHESS64 LEO VII.2"; the panel keeps "CHESS64 LEOVII".
-- `build.sh` reproduces the play disk `calcsim-chess-c64-2026.4.d64`, the PRG and the other forms byte for byte; the
-  images of 2026.1 to 2026.3 stay in `c64/images/`.
+- **The source.** LEO VII.2 is version `LV = 72` of LEO's one source, `../../leo/engine`, for the C64 so far; the
+  C128, VC 20, PET and NES programs stay at their releases' engines, byte for byte.
+- `build.sh` reproduces the play disk `calcsim-chess-c64-2026.4.d64`, the PRG and the other forms byte for byte, and
+  from the same sources at `LV` 71 every product of 2026.3; the images of 2026.1 to 2026.3 stay in `c64/images/`.
+
+## Source, 19 Dec 2026 (no new release)
+
+- The engine and the SAN module moved unchanged to `../../leo/engine`, LEO's one source for the C64, C128, VC 20, PET
+  and NES programs; the build finds them through ACME's search path. Every product of 2026.3 is byte for byte the
+  same, and 2026.2's forms are rebuilt byte for byte from the same tree at LEO VII (LV 70).
 
 ## 2026.3, 19 Dec 2026: engine LEO VII.1
 

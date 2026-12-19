@@ -301,8 +301,8 @@ EVENT:  or      a                       ; EV_NONE: nothing to do (most frames)
         xor     a                       ; else the Game menu opens
         ld      b,1
         jp      MENU
-.esc:   call    CLRMARK
-        jp      CLRDRAW
+.esc:   call    CLRMARK                 ; then on into CLRDRAW (2026.6: the jump to it dropped, for the room that the
+                                        ; longer name "Xaver III.1" (panel.asm NAMEF) needed below GAMEBUF)
 
 ; CLRDRAW: status back to normal, board and panel refreshed
 ;   Clobbers: AF, BC, DE, HL, IX, IY.

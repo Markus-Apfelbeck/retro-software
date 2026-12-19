@@ -1,4 +1,0 @@
-; (LEO V, FAVGCAP) null2 on the FAVG base with a bounded debt: borrowing as FAVG, the machine-time sum <= L n after
-; every searched move (L = LCRED, 14.6 s; harness default LCDEF 876 ticks)
-FAVGCAP = 1
-!source "b0core-l5a-null2.a"

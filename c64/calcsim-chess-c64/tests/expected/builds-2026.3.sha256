@@ -1,0 +1,10 @@
+# (2026.4) The release set of 2026.3 (LEO VII.1), rebuilt by build.sh at LV 71 into build/lv71/ (step 5): the products
+# The release set of 19 December 2026 (LEO VII.1) as built from the development tree at 8f555b0. The match form is the
+# build of the 300-game match against Quirkafleeg C64 v1.0.4 (18 December 2026), the same source, with this release's
+# build id. chess64-core.prg is the engine alone, the same bytes as the strength tests' core.
+3e1856d046108e4578ad6b01aac6d54e0d75a85362e028ef9727b21e45cd65e7  chess64-bot.prg
+82c4f8fec89773f5e320d79e2a1a36f7a1f4b1b028462f67b27622815fc8a0e8  chess64-match.prg
+cb6f36851a5bc618ae5907d552193a8a6703e6ca413257508dae1949ce765e5c  chess64-boot.prg
+4c2a4b9bfdb78efc151cb3d9f00deefe34ac595015b20f15834294636ce97b82  chess64-sta.prg
+2c1008fba9f4fd4f12326a11984ac6a706019c479dcddfe6d44c90d11c1addbe  chess64-sav.prg
+5511780f367a3793734553ae1b4d073da3b91a763bf907b207ca65332a437052  chess64-core.prg

@@ -12,12 +12,13 @@ switch, a memory range or a published hash changes this note in the same commit.
 | Python | 3.8 or newer, standard library only | the overlay cutter, the memory-map check, the range check, the generators, the tests |
 | Pillow | 11 (optional) | regenerating the figurines for the comparison in step 4 |
 
-Nothing is downloaded during the build, and nothing outside this folder is read except `../images/SHA256SUMS`.
+Nothing is downloaded during the build, and nothing outside this folder is read except `../images/SHA256SUMS` and
+the engine's sources in `../../leo/engine` (LEO, one source for every 6502 machine since 19 Dec 2026).
 
 ## 2. The steps of `build.sh`
 
 1. **Assemble** five sources from `src/`, each in one ACME run with the working directory `src/` (every `!source`
-   path is relative to it): `chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a`, `chess64-boot.a`,
+   path is relative to it, and the engine's, `engine/...`, to `../../leo` through ACME's search path `-I`): `chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a`, `chess64-boot.a`,
    `chess64-core.a`, into `build/<name>.prg` with its symbol list `.sym` and listing `.lst`. Two symbols come from the
    command line: `BUILDC`, the development commit `9bf3193` as a number, and `BUILDDIRTY` = 0 (section 5).
 2. **Check the memory map** of the three program forms: `tools/memmap.py build/<form> tools/memmap.txt` evaluates
@@ -35,11 +36,14 @@ Nothing is downloaded during the build, and nothing outside this folder is read 
    `calcsim-chess-c64-2026.4.prg` is a copy of the exhibit.
 6. **Regenerate the generated sources** into `build/gen/` and compare them with `src/` byte for byte:
    `tools/book/emit.py src/book/white.lines src/book/black.lines` → `src/book/book2.a`;
-   `tools/loadscreen.py` → `src/program/loadscr.a`; `tools/gen_glyphs.py` and `--bold` → `src/program/gfx/glyphs.a`,
+   `tools/loadscreen.py` → `src/program/loadscr.a`, and with 2026.3's name `loadscr-vii1.a`; `tools/gen_glyphs.py` and `--bold` → `src/program/gfx/glyphs.a`,
    `glyph8.a`, `glyph24b.a` (only when Pillow is installed).
 7. **Compare the hashes:** the two images against `../images/SHA256SUMS`, the bot and match forms, the loader, the two
    overlays and the test core against `tests/expected/builds.sha256`. Any difference fails the build.
-8. **Run the emulator-free tests:** `tests/run.sh` (the independent perft, the consistency of the expected results).
+8. **Rebuild 2026.3:** the five sources once more at `-DLV=71` with 2026.3's build id (`8f555b0`), the overlays and the
+   play disk, into `build/lv71/`; every product against `../images/SHA256SUMS` and
+   `tests/expected/builds-2026.3.sha256`. The change of engine leaves the previous release reproducible.
+9. **Run the emulator-free tests:** `tests/run.sh` (the independent perft, the consistency of the expected results).
 
 `build/` is generated and ignored by git. `sh ../build.sh` builds every C64 program of the repository and checks
 `../images/SHA256SUMS` once more.
@@ -47,10 +51,11 @@ Nothing is downloaded during the build, and nothing outside this folder is read 
 ## 3. The three forms and their switches
 
 The sources select code with assembly-time switches. The build files in `src/` set them; `src/chess64.a` and
-`src/engine/engine.a` give the defaults. The values in the four builds, read from their symbol lists:
+`../../leo/engine/engine.a` give the defaults. The values in the four builds, read from their symbol lists:
 
 | Switch | Exhibit | Bot | Match | Test core | Meaning |
 |---|---|---|---|---|---|
+| LV | 72 | 72 | 72 | 72 | the engine's version: LEO VII.2. `-DLV=71` assembles 2026.3's forms (LEO VII.1) byte for byte; the switches marked (2026.4) are then off and FAKU is 1, 0, 1, 2 |
 | FQS, FSEE, FSEEL | 1 | 1 | 1 | 1 | quiescence pruning; static exchange evaluation; its attacker lists |
 | FCXS | 1 | 1 | 1 | 1 | the check extension only for checks that are safe by exchange, or discovered |
 | FNULL, NULLD | 1, 2 | 1, 2 | 1, 2 | 1, 2 | null-move pruning, from DEPTH 2 |
@@ -89,8 +94,10 @@ root's frame cells zeroed at the search's start, with the kept passed-pawn term'
 this release: their code is unconditional. So are LEO VII.2's speed parts that every form takes: SLMAKE reads the
 attack table before the board, PPNEW scans only the root's pawn slots and keeps each pawn's file and rank, the white
 pawns are tested in the scan, the passers of the last full test are listed for the kept-pawns path, the loop ends of
-SLMAKE and THRT are patched immediates, and the hottest SEE and passed-pawn cells live in zero page $E0-$EF. A handful of switches for features that were measured and not kept stay defined as 0
-(`src/engine/engine.a`, "Features that were built, measured and not kept"): their code is not in this release.
+SLMAKE and THRT are patched immediates, and the hottest SEE and passed-pawn cells live in zero page $E0-$EF. In
+`../../leo/engine` they stand behind the engine's version, `LV >= 72`. A handful of switches for features that were
+measured and not kept stay defined as 0 (`engine.a`, "Features that were built, measured and not kept"): their code is
+not in this release.
 
 ## 4. The products
 
@@ -139,11 +146,11 @@ load segments for the exhibit, 79 and 18 for the bot, 77 and 18 for the match fo
 |---|---|---|---|
 | `src/book/book2.a` | `tools/book/emit.py` | `src/book/white.lines`, `black.lines` | sorted, front-coded lines; `=` marks a move that is followed but never offered |
 | `src/program/loadscr.a` | `tools/loadscreen.py` | the text in the script | screen codes and colours, run-length coded |
-| `src/engine/avoid-c64.a` | the development tree's `tools/avoid.py` (not in this release) | the online bot's lost games | the avoid list: per entry the root's Zobrist key and the move; the key from the engine itself, through the test harness |
-| `src/engine/kdt.a` | none: ACME evaluates the formula | | the king distance table, 256 bytes |
+| `../../leo/engine/avoid-c64.a` | the development tree's `tools/avoid.py` (not in this release) | the online bot's lost games | the avoid list: per entry the root's Zobrist key and the move; the key from the engine itself, through the test harness |
+| `../../leo/engine/kdt.a` | none: ACME evaluates the formula | | the king distance table, 256 bytes |
 | `src/program/gfx/glyphs.a`, `glyph8.a`, `glyph24b.a` | `tools/gen_glyphs.py` (`--bold` for glyph24b) | geometric shapes in the script | needs Pillow |
-| `src/engine/pst-t11ks.a`, `pst2-t11.a` | the project's Texel tuner (not in this release) | 81,126 labelled positions | the tables are source here; `tools/check_ftpe.py` checks them |
-| `src/engine/tables.a` | generated once from CHESS8080-2026.ASM | | maintained by hand since |
+| `../../leo/engine/pst-t11ks.a`, `pst2-t11.a` | the project's Texel tuner (not in this release) | 81,126 labelled positions | the tables are source here; `tools/check_ftpe.py` checks them |
+| `../../leo/engine/tables.a` | generated once from CHESS8080-2026.ASM | | maintained by hand since |
 
 ## 7. Changing something
 

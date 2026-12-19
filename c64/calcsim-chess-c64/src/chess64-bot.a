@@ -32,6 +32,9 @@ FCAPT	= 0	; ... whose slack the shell sets
 CODEHI	= 1	; the clock, the hint and the statistics' counting in the resident high block at $8C80
 SLBASE	= $8e00	; the SEE lists in the high block's tail
 FNOVFLG	= 1	; the opponent's flag on the program's clock does not end the game
+; (2026.4) LEO VII.2 is LV 72, this form's default; -DLV=71 assembles the 2026.3 form (LEO VII.1) byte for byte
+!ifndef LV { LV = 72 }
+!if LV >= 72 {
 KEYQX	= 1	; (LEO VII.2) the type-ahead queue in unused engine cells ($74C0)
 CODESH	= 2	; (LEO VII.2) the move parser's part of the notation in the resident high block
 FAKU	= 1	; ATTKD's rook rays unrolled, the others as loops: the same search (2026.4: room again)
@@ -42,4 +45,7 @@ FKDT	= 0	; (LEO VII.2) the king distances computed (no room for KDT's 256 B)
 KILLT	= 1	; (LEO VII.2) the game's cells in the killer table's unused tail
 FAV	= 1	; (LEO VII.2) the root's avoid list: 16 moves that lost games online more than once are not played
 AVRUN	= $8e68	; ... RAVOID and the list in the high block's copy, after the SEE lists
+} else {
+FAKU	= 0	; (2026.3) ATTKD's rays as loops: the same search
+}
 !source "chess64.a"

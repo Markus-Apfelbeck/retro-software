@@ -4,7 +4,7 @@ A chess program for the Commodore VC 20 (VIC-20) with 32 KB of expansion memory,
 assembly in December 2026: a board of multicolour characters with the program's own figurines, moves typed as
 `e2e4`, and seven levels by the average time a move. Its engine is LEO VII, the engine of
 [CalcSim Chess C64 2026.2](../../c64/calcsim-chess-c64/README.md), assembled for the VC 20's memory from the same
-source; it searches the C64 engine's trees node for node. This folder holds the source of release **2026.1** of
+source, [`leo/engine`](../../leo/README.md); it searches the C64 engine's trees node for node. This folder holds the source of release **2026.1** of
 16 December 2026.
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
@@ -48,9 +48,9 @@ SHA-256 in `../images/SHA256SUMS`.
   with a transposition table, quiescence search with exchange evaluation, a verified null move, reverse futility
   pruning, late move reductions, an aspiration window and tuned piece-square tables
   (`../../c64/calcsim-chess-c64/docs/DESIGN.md` describes them). The 6510 code runs on the VC 20's 6502 as it is.
-- **The memory map** (`src/vc20/map.a`): the C64 program keeps engine data in pages the VC 20 has elsewhere. The
-  port step of the development tree rewrites each such definition as the C64 address plus a relocation per page
-  (`RP_pp`), keeping the low bytes, so that every page crossing and alignment the engine relies on holds. With block 5
+- **The memory map** (`../../leo/engine/mach/vc20.a`, with the program's own part in `src/vc20/map.a`): the C64
+  program keeps engine data in pages the VC 20 has elsewhere. The engine defines each such address as the C64
+  address plus a relocation per page (`RP_pp`), and the VC 20's map sets them, keeping the low bytes, so that every page crossing and alignment the engine relies on holds. With block 5
   the transposition table, the null move's cells and the exchange evaluation's arrays keep their C64 addresses, and
   the table and the move stack keep their C64 sizes. The VIC sees only the unexpanded 5 KB and the character ROM, so
   the screen (`$1000`) and the program's characters (`$1C00`) stay there (Commodore, "VIC-20 Programmer's Reference
@@ -108,11 +108,12 @@ VICE 3.7 or newer and Python 3.8 or newer. `sh ../build.sh` builds every VC 20 p
 
 ```
 build.sh                 the build and its byte check
-src/chess-vc20.a         the program's top file: the engine's flags, the memory map, the shell
+src/chess-vc20.a         the program's top file: the engine's version (LV 70, LEO VII) and switches, the map, the shell
 src/bench-vc20.a         the bench's top file
-src/vc20/                the VC 20: memory map, screen, keyboard and clock, piece characters, one-time start
-src/cbm/                 the shell shared with the PET port; the bench and its positions
-src/b0/                  CalcSim Chess C64's engine sources as the build reads them (PROVENANCE)
+src/vc20/                the VC 20: the program's memory map, screen, keyboard and clock, piece characters, one-time start
+src/cbm/                 the shell shared with CalcSim Chess PET; the bench and its positions
+../../leo/engine/        the engine LEO, one source for the C64, C128, VC 20, PET and NES programs; the VC 20's
+                         engine map is its mach/vc20.a (the build reads it through ACME's search path, -I ../../leo)
 tools/vcglyph.py         the piece characters' generator
 tests/                   the checks (README.md) and the bench's expected hash
 docs/images/             screenshots

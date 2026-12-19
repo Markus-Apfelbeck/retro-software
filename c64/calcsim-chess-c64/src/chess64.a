@@ -39,7 +39,7 @@ FASP = 1
 FVNULL = 0	; (LEO II) verified null move (engine.a NULLMV); it brings FNULL, so TABREL = 0
 NFIO = 0	; (LEO IV) NF under I/O (engine.a): TABREL stays on beside the null move
 SPIO = FBOOK2	; (LEO V space plan A) the SAN parser as an overlay: stored under I/O at SPIOA, copied to
-				; SPRUN for each call (program/san.a); 0 = resident, as before (byte-identical)
+				; SPRUN for each call (engine/san.a); 0 = resident, as before (byte-identical)
 !ifndef FNOVFLG { FNOVFLG = 0 }	; (match builds) the visitor's flag on the program's own clock does not end the game (the arbiter's clock governs)
 !ifndef FNOFLG { FNOFLG = 0 }	; (the match form) no flag check on the program's clocks, for either side: only the arbiter ends a game on time
 FINCSU = 1	; (FINC) F1 restarts both display clocks: the set opening is charged to nobody, as by the arbiter (rule A)
@@ -60,9 +60,9 @@ STREL = 1	; (LEO I) MAIN's one-time start runs from the load image, outside the 
 ; (byte-identical). It frees their bytes below VTAB2 for the engine, whose own addresses do not move: engine.a comes first.
 !ifndef TMQ { TMQ = 0 }		; 1: the allotment R / 12.8 + inc from the program's move TMMV (40) on (program/tmq.a)
 ; (LEO VII.2) room for the speed parts, two ways out of the code window. CODEG (the match form): the move notation
-; (program/san.a), TMQ's draw-down (program/tmq.a) and the king distance table KDT run in GKEYS' RAM ($6AC0-$6DFF), which
+; (engine/san.a), TMQ's draw-down (program/tmq.a) and the king distance table KDT run in GKEYS' RAM ($6AC0-$6DFF), which
 ; FNOGK leaves unused: assembled for GKEYS, stored after the high block and copied by MAIN as the high block is. CODESH
-; 2 (the bot and exhibit forms, which keep their game keys): the parser part of san.a (program/sanpr.a, 115 B) in the
+; 2 (the bot and exhibit forms, which keep their game keys): the parser part of san.a (engine/sanpr.a, 115 B) in the
 ; resident high block's free $8D87-$8DFF, below the SEE lists at $8E00. No engine address moves (engine.a comes first).
 !ifndef CODEG { CODEG = 0 }
 !ifndef KDTX { KDTX = CODEG }	; FKDT's table in the GKEYS block
@@ -81,6 +81,7 @@ FTHI = SCHEME = 2	; (LEO II item 4) THINK calls THIUPD after each iteration (the
 ; (LEO II, FTP) the tapered evaluation's second value table VTAB2 in the exhibit: 3 pages of the load image's dead tail
 ; below FONT, written by VTIN2 once MAIN has copied out every segment stored there (program/start.a)
 VTAB2 = $5900
+!ifndef LV { LV = 72 }		; (2026.4) the C64 program's engine: LEO VII.2 (../../../leo/engine/engine.a)
 !source "engine/vars.a"
 	* = $0801
 	!word +, 2026
@@ -93,9 +94,9 @@ VTAB2 = $5900
 !source "program/disp.a"
 !if CODEG = 0 {
 !if CODESH = 0 {
-!source "program/san.a"
+!source "engine/san.a"
 } else {
-!source "program/sanmv.a"		; (LEO VII.2, CODESH 2) the move text here, the parser part in the high block
+!source "engine/sanmv.a"		; (LEO VII.2, CODESH 2) the move text here, the parser part in the high block
 }
 }
 !source "program/input.a"
@@ -214,12 +215,12 @@ STOLEN	= STOEND - STORUN
 !if STOIO < $dd00 { !error "the statistics overlay below $DD00 (the engine's range under I/O)" }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 ; (LEO V, SPIO) the SAN parser's overlay: assembled for SPRUN, stored in the load image, copied by MAIN under I/O to
-; SPIOA ($01 = $34 with the books), and from there to SPRUN by SANPARSE (program/san.a) at each call
+; SPIOA ($01 = $34 with the books), and from there to SPRUN by SANPARSE (engine/san.a) at each call
 SPLD
 !pseudopc SPRUN {
 !zone sanp {
-!source "program/sanp.a"
-!source "program/sanpd.a"
+!source "engine/sanp.a"
+!source "engine/sanpd.a"
 }
 SPOEND
 }
@@ -356,7 +357,7 @@ HILD
 !source "program/stats.a"
 !source "program/sndcap.a"	; 33 B out of the code window
 !if CODESH = 2 {
-!source "program/sanpr.a"		; (LEO VII.2, CODESH 2) the parser's stub, IOCOPY and the move text's data (115 B)
+!source "engine/sanpr.a"		; (LEO VII.2, CODESH 2) the parser's stub, IOCOPY and the move text's data (115 B)
 }
 HIEND
 !if FAV {
@@ -381,7 +382,7 @@ AVLEN	= AVEND - AVRUN
 !if FSEEL & (SLBASE >= HIRUN) & (SLBASE + $65 > HBUF) { !error "the SEE lists run into HBUF" }
 !if HIRUN < SANBUF + 8 * 400 { !error "the resident high block lies over SANBUF" }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
-; (LEO VII.2, CODEG) the GKEYS block: program/tmq.a, FKDT's table KDT (page-aligned) and program/san.a at GKEYS ($6AC0, up
+; (LEO VII.2, CODEG) the GKEYS block: program/tmq.a, FKDT's table KDT (page-aligned) and engine/san.a at GKEYS ($6AC0, up
 ; to UNDO at $6E00; with FNOGK nothing else lives there), stored after the high block and copied by MAIN (three pages
 ; and the rest, exactly CGLEN bytes)
 !if CODEG {
@@ -396,7 +397,7 @@ CGLD
 !fill (256 - (* & 255)) & 255, 0	; the king distance table on GKEYS' first full page ($6B00): KDT,X never crosses one
 !source "engine/kdt.a"
 }
-!source "program/san.a"
+!source "engine/san.a"
 CGEND
 }
 CGLEN	= CGEND - CGRUN
