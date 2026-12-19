@@ -1,0 +1,5 @@
+CalcSim Chess ZX Spectrum 2026.1 (19 Dec 2026): a chess program for the ZX Spectrum 48K in Z80 assembly, on one tape; the engine Xaver III of CalcSim Chess MSX 2026.5, built for the Spectrum from the same source (xaver/engine, MACH 1).
+new (MIT, MicroChess derivation through the engine): src/, tools/ (the pieces drawn for this program), tests/, build.sh, README.md, CHANGELOG.md (December 2026).
+taken: the key convention of Quirkafleeg 48K v2.9 (Anders Strange, 2026), from its author's page and its own screen as a black box (NOTICE 2); no part of it.
+not here: no ROM; the character set is the machine's own ROM's, read at run time.
+imported: 2026.1 on 19 Dec 2026.
