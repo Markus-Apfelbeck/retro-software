@@ -101,6 +101,27 @@
 ;   FTHV  THRT stores the victim only for a piece the mover's kind reaches
 ;   FEVF  in check, a move that cannot end the check is skipped before MAKE
 ;
+; Speed options of Xaver III.1 (December 2026; FSPD2, off in XV 1-3). Each one
+; searches exactly Xaver III's trees, by the same oracle (36 go and 1,000 game
+; positions, 2,048 nodes each, Z80 and R800, and Z80 = R800), and the same
+; nodes per position at depth 5 (go) and 6 (mates). FSPD2 turns on two:
+;   FAKK  ATTKD's king test: one look-up of the vector to the attacking
+;         king's square in ATK instead of its eight steps
+;   FSEG  SEE's next attacker found from the target outward (the pawns' two
+;         squares, the knights' steps, the first piece on each line, the
+;         king), the slot walk's choice kept (least value, then lowest slot)
+; Together on the game positions Z80 -1.84 %, R800 -2.26 % of the time a node
+; (go positions -2.70 % and -3.27 %), for 98 bytes. Built, gated and measured,
+; off by default:
+;   FPBB  the passed-pawn term's recompute from the pawns' placement kept as
+;         rank masks by MAKE and UNMAKE in the end game (Z80 -0.94 %, R800
+;         -0.90 % on the game positions; 515 bytes)
+;   FTHG  THRT from the mover's side for a pawn, knight or king (-0.29 %)
+;   FPKU  PICK's scan two entries a round (-0.09 %)
+;   FSEA  FSEU's walk with absolute slot addresses (-0.35 %; FSEG replaces it)
+; and these search options of the same work, which change the trees: FSEEO
+; with DEFC at 72A0h (combines with FPPK and FPPL), FCXS (see2.asm CXSAFE).
+;
 ; The 2026.2 feature set, Xaver 1 (XV 1): CalcSim Chess C64's "LEO IV+"
 ; with LEO V's null-move pruning:
 ;   search   negamax alpha-beta with iterative deepening, a root aspiration
@@ -179,6 +200,10 @@
 ;             1 Xaver 1
 ;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
 ;   FSPEED    the speed options (above; FPPX ... FEVF one by one)
+;   FSPD2     Xaver III.1's speed options FAKK and FSEG (above); FPBB,
+;             FTHG, FPKU, FSEA built, not in the set
+;   FCXS      the check extension only for a check not lost by exchange, or
+;             a discovered one (see2.asm CXSAFE)
 ;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
 ;   FOVL      the overlay layout (ovl.asm): the book's walker and the K+P v K
 ;             probe in the PST source pages 3400h and 3C00h, the PV walk and
@@ -411,8 +436,8 @@ PEQH    EQU 2
         DISPLAY "FPPF lists the passers for FPPC (PPADD)"
         ASSERT  0
         ENDIF
-; Speed options of Xaver III.1 (19 Dec 2026, axis S2): node-identical by the same oracle; default off. -DFSPD2=1
-; turns all of them on.
+; Speed options of Xaver III.1 (19 Dec 2026): node-identical by the same oracle; default off. -DFSPD2=1 turns
+; on FAKK and FSEG; FPBB, FTHG, FPKU and FSEA have their own switches.
         IFNDEF FSPD2
         DEFINE FSPD2 0
         ENDIF
