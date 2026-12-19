@@ -1,0 +1,7 @@
+; CalcSim Chess C128 2026.1: the engine file CHESS128.CO. MIT, see LICENSE.
+; The engine is LEO (../../leo/engine), one source for every machine; on the C128 (MACH 1, engine/mach/c128.a) it
+; runs in RAM bank 0 at the C64's addresses with the transposition table in RAM bank 1 (TT128: 4,096 entries, eight
+; times the C64's). This file is LEO's C128 test core, engine/cores/c128.a, at the current version: the program and
+; the harness load the same bytes. The shell (src/shell/shell.a) is assembled against its symbol list.
+LV = 71		; the engine LEO VII.1
+!source "engine/cores/c128.a"

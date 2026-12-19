@@ -1,0 +1,7 @@
+; LEO's test core on the VC 20's data map (MACH 2): the code runs from $C000 in the harness's flat RAM (the VC 20's
+; data fill block 5, $A000-$BFFF), the console's line INBUF lies at $8000; the data lie where CalcSim Chess VC 20
+; keeps them. MIT, see ../../LICENSE.
+!source "engine/mach/vc20.a"
+COREORG	= $c000
+RP_64	= $8000 - $6400
+!source "engine/core.a"

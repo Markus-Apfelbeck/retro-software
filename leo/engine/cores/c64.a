@@ -1,0 +1,4 @@
+; LEO's test core on the C64 (MACH 0): CalcSim Chess C64's chess64-core.prg, byte for byte (LV 71: release 2026.3;
+; LV 70: release 2026.2). MIT, see ../../LICENSE.
+COREBASIC = 1
+!source "engine/core.a"
