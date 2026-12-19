@@ -6,7 +6,11 @@
 ;==============================================================================
 
 ; the title page, one line a row from row 1 (FFh ends it); the engine's name on row 3
+        IF MODEL128
+TITLET:   DB "CalcSim Chess ZX Spectrum 128K", 0
+        ELSE
 TITLET:   DB "CalcSim Chess ZX Spectrum", 0
+        ENDIF
           DB 0
           DB 0
           DB VERSION, 0

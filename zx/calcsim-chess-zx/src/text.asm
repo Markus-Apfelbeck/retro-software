@@ -58,3 +58,13 @@ T_FENEND: DB " - 0 1", 0
 T_ENGINE: DB "Engine: ", 0
 T_KEYS1:  DB "I ENTER: keys", 0
 
+        IF MODEL128
+T_NO128A: DB "This tape needs a 128K Spectrum", 0      ; (no paging: a 48K, or a 128K in its "48 BASIC")
+T_NO128B: DB "and its Tape Loader. On a 48K,", 0
+T_NO128C: DB "load the 48K tape instead.", 0
+T_SDEPTH: DB "depth ", 0
+T_SNODES: DB "  nodes ", 0
+T_SSEC:   DB " s", 0
+T_SBOOK:  DB "book move", 0
+T_SONLY:  DB "only move", 0
+        ENDIF
