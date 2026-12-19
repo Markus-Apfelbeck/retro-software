@@ -1,6 +1,6 @@
-# CalcSim Chess C64 – 2026.3: design
+# CalcSim Chess C64 – 2026.4: design
 
-This note describes the program as released: engine LEO VII.1 and the program around it, on a stock C64 (PAL or NTSC)
+This note describes the program as released: engine LEO VII.2 and the program around it, on a stock C64 (PAL or NTSC)
 with a 1541. The sources say the same thing routine by routine; this is the map. `HISTORY.md` says how it came to
 be, `LESSONS.md` what was learned on the way, `BUILD-NOTE.md` how it is built.
 
@@ -88,6 +88,17 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
   from move 40 R / 12.8 + the increment, with a guard of 5 s.
 - **Pondering:** on the visitor's time the program searches the position after its expected reply; when the visitor
   plays that move, the search goes on as the real one (a ponder hit).
+- **Speed with the same search (LEO VII.2):** the capture generator's slot loop is unrolled (4 copies in the exhibit
+  and the bot, 16 in the match form, with no count and no end test); the exchange evaluation's attacker filter reads
+  the attack table before the board, so a slot that no piece of its kind could use costs 15 cycles, not 30; the
+  passed-pawn scan visits only the slots that held a pawn at the root and keeps each pawn's file and rank; the white
+  pawns are tested in the same pass; a king move reuses the list of the last full test's passed pawns; the king
+  distances come from a 256-byte table in the match form; loop ends are patched immediates; the hottest cells live in
+  zero page $E0-$EF. Each part is checked to leave every move, score and node count of the gate positions unchanged.
+- **The avoid list (LEO VII.2, the bot form):** before the root moves are sorted, THINK takes out every move that the
+  list names for the root position's Zobrist key, unless it is the last legal move. The 16 entries are the first
+  errors the online bot repeated in lost games (`src/engine/avoid.a`); every other search is unchanged. About 350
+  cycles a search, nothing per node.
 
 ## 5. Evaluation
 

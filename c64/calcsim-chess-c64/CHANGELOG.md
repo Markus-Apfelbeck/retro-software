@@ -1,11 +1,48 @@
 # Changelog
 
-Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 brings LEO
-VII.1. The engine went
+Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
+2026.4 brings LEO VII.2. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.4, 20 Dec 2026: engine LEO VII.2
+
+- **Engine LEO VII.2** (19-20 Dec): LEO VII.1, faster, with the same search. Every change below alters only how many
+  cycles a node takes, never which nodes are searched: the same move, score and node count on the bench and on 918
+  further gate positions (150 middle-game positions, 600 positions from LEO VII.1's own games, 83 end-game positions,
+  49 positions from lost games), checked for each change and for every form.
+  - The capture generator's slot loop unrolled: 16 copies with no count and no end test in the match form, 4 copies in
+    the exhibit and the bot.
+  - The exchange evaluation's attacker list reads the attack table before the board: a slot whose square no piece of
+    any kind could use is rejected after 15 cycles instead of 30.
+  - The passed-pawn term scans only the slots that held a pawn at the root, keeps each pawn's file and rank, tests the
+    white pawns in the same pass, and lists the passed pawns of the last full test, so that a king move does not test
+    every pawn again; the match form reads the king distances from a table.
+  - Loop ends as patched immediates, and the hottest cells of the exchange evaluation and the passed-pawn term in
+    zero page.
+  - At fixed depth, against LEO VII.1 in the same form: the match form 3.4 % less time on the bench, 3.8 % on the
+    middle-game positions, 5.7 % on the game positions and 10.7 % on the end-game positions; the bot form 2.6, 3.1, 4.6
+    and 8.5 %; the exhibit 2.3, 2.7, 4.1 and 8.0 %.
+[[CHANGELOG-MATCHES]]
+- **The bot's avoid list.** The online bot's form takes 16 moves out of the root list in exactly the 16 positions
+  where the bot lost more than one game with that move (34 lost games repeated an earlier loss's first error); every
+  other search is unchanged. In 6,698 self-play games it measured −2.7 Elo [−8.0, +2.6], read as no loss by the rule
+  registered before the test; it acts only in positions the bot has already lost from, so self-play cannot show a gain.
+  The exhibit and the match form do not carry it.
+- **Room.** The speed parts need bytes. They come from moves that change no behaviour: the game's cells into the
+  unused tail of the killer table, the type-ahead queue into unused engine cells, and the move notation (match form)
+  or its parser (exhibit, bot) out of the code window. With them the exhibit unrolls all eight attack rays again and
+  the bot the rooks'.
+- **Tried and not kept** in this cycle (self-play SPRTs, 6,698 games each): more time in the end game and after a
+  change of the best move, −0.5 [−6.2, +5.3]; a different book reply against 1.e4 d5, +1.5 [−5.9, +8.9]. Two loss
+  patterns (an early king move, an early queen move) and a cheaper passed-pawn term in the quiescence search were
+  still being measured when 2026.4 was cut.
+[[CHANGELOG-GATES]]
+- The loader and the score file read "CHESS64 LEO VII.2"; the panel keeps "CHESS64 LEOVII".
+- `build.sh` reproduces the play disk `calcsim-chess-c64-2026.4.d64`, the PRG and the other forms byte for byte; the
+  images of 2026.1 to 2026.3 stay in `c64/images/`.
 
 ## 2026.3, 19 Dec 2026: engine LEO VII.1
 
