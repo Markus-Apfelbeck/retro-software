@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [willi, xaver, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, c64, vc20, nes, pc1500, next]
+        machine: [willi, xaver, leo, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, next]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,8 +45,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Pillow (msx, c64)
-        if: matrix.machine == 'msx' || matrix.machine == 'c64'
+      - name: Pillow (msx, c64, c128)
+        if: matrix.machine == 'msx' || matrix.machine == 'c64' || matrix.machine == 'c128'
         run: python3 -m pip install --disable-pip-version-check 'pillow==11.1.0'
       - name: sjasmplus 1.21.0 (msx, xaver, zx)
         if: matrix.machine == 'msx' || matrix.machine == 'xaver' || matrix.machine == 'zx'
@@ -54,14 +54,14 @@ jobs:
           git clone --quiet --depth 1 --recurse-submodules --shallow-submodules --branch v1.21.0 https://github.com/z00m128/sjasmplus.git "$RUNNER_TEMP/sjasmplus"
           make -C "$RUNNER_TEMP/sjasmplus" -j"$(nproc)" > /dev/null
           echo "$RUNNER_TEMP/sjasmplus" >> "$GITHUB_PATH"
-      - name: ACME and c1541 (c64, vc20)
-        if: matrix.machine == 'c64' || matrix.machine == 'vc20'
+      - name: ACME and c1541 (c64, vc20, pet)
+        if: matrix.machine == 'c64' || matrix.machine == 'vc20' || matrix.machine == 'pet'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme vice > /dev/null
           acme --version | head -1
-      - name: ACME (nes)
-        if: matrix.machine == 'nes'
+      - name: ACME (leo, c128, nes)
+        if: matrix.machine == 'leo' || matrix.machine == 'c128' || matrix.machine == 'nes'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme > /dev/null

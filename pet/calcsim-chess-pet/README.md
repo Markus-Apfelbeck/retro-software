@@ -4,7 +4,7 @@ A chess program for the Commodore PET with BASIC 4 and 32 KB, written in 6502 as
 for the 4032's 40 columns and the 8032's 80, a board of letters with Black's men in reverse video, moves typed
 as `e2e4`, and seven levels by the average time a move. Its engine is LEO VII, the engine of
 [CalcSim Chess C64 2026.2](../../c64/calcsim-chess-c64/README.md), assembled for the PET's memory from the same
-source. This folder holds the source of release **2026.1** of 16 December 2026.
+source, [`leo/engine`](../../leo/README.md). This folder holds the source of release **2026.1** of 16 December 2026.
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
 
@@ -42,13 +42,13 @@ SHA-256 in `../images/SHA256SUMS`.
 
 ## How it works
 
-- **The engine** is CHESS64's 6510 engine at LEO VII, unchanged in its search and evaluation: alpha-beta with a
+- **The engine** is CalcSim Chess C64's 6510 engine at LEO VII, unchanged in its search and evaluation: alpha-beta with a
   transposition table, quiescence search with exchange evaluation, a verified null move, reverse futility pruning,
   late move reductions, an aspiration window and tuned piece-square tables (`../../c64/calcsim-chess-c64/docs/DESIGN.md`
   describes them). The 6510 code runs on the PET's 6502 as it is: the engine uses no 6510 port.
-- **The memory map** (`src/pet/map.a`): the C64 program keeps engine data in pages the PET has elsewhere or not at
-  all. The port step of the development tree rewrites each such definition as the C64 address plus a relocation per
-  page (`RP_pp`), keeping the low bytes, so that every page crossing and alignment the engine relies on holds. Two
+- **The memory map** (`../../leo/engine/mach/pet.a`, with the program's own part in `src/pet/map.a`): the C64
+  program keeps engine data in pages the PET has elsewhere or not at all. The engine defines each such address as
+  the C64 address plus a relocation per page (`RP_pp`), and the PET's map sets them, keeping the low bytes, so that every page crossing and alignment the engine relies on holds. Two
   sizes are smaller: the transposition table has 64 buckets of two slots (896 bytes; the C64: 256) and the move stack
   448 entries (the C64: 704). The program loads at `$0401` and ends at `$46B1`; the one-time start at `$4000` sets up
   the tables and is then given over to the engine's data, which fills RAM from `$5200` to `$7FFF`. The program never
@@ -109,11 +109,12 @@ Python 3.8 or newer. `sh ../build.sh` builds every PET program.
 
 ```
 build.sh                 the build and its byte check
-src/chess-pet.a          the program's top file: the engine's flags, the memory map, the shell
+src/chess-pet.a          the program's top file: the engine's version (LV 70, LEO VII) and switches, the map, the shell
 src/bench-pet.a          the bench's top file
-src/pet/                 the PET: memory map, screen and keyboard, one-time start
-src/cbm/                 the shell shared with the VC 20 port; the bench and its positions
-src/b0/                  CHESS64's engine sources as the build reads them (PROVENANCE)
+src/pet/                 the PET: the program's memory map, screen and keyboard, one-time start
+src/cbm/                 the shell shared with CalcSim Chess VC 20 (the same files); the bench and its positions
+../../leo/engine/        the engine LEO, one source for the C64, C128, VC 20, PET and NES programs; the PET's engine
+                         map is its mach/pet.a (the build reads it through ACME's search path, -I ../../leo)
 tests/                   the checks (README.md) and the bench's expected hash
 docs/images/             screenshots
 ```

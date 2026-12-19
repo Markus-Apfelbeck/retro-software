@@ -2,6 +2,14 @@
 
 Each published part of CalcSim Chess NES is listed here with its version.
 
+## Source, 19 Dec 2026 (no new release)
+
+- The engine copy (`src/b0/`, the flag chain `src/b0core*.a`, `src/c64/`) is gone: the cartridge builds from
+  `../../leo/engine`, LEO's one source for the C64, C128, VC 20, PET and NES programs, with the NES's engine map
+  `engine/mach/nes.a`, the version LEO VII (LV 70; on 14 Dec 2026 its core was called LEO VI.3, the same engine) and
+  the chain's switches written flat in `src/nes/core-engine.a`; the books moved to `src/book/`. The cartridge is byte
+  for byte 2026.1's.
+
 ## 2026.1, 14 Dec 2026: the chess program (engine LEO VI.3)
 
 - The first release of the chess program: CHESS64's engine with the core of LEO VI.3, unchanged, on an MMC5

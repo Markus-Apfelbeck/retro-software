@@ -1,0 +1,30 @@
+CalcSim Chess C128 2026.1: notice on its parts and their terms
+
+1. The program and the engine
+
+   The source (src/), the tools (tools/), the piece set (art/), the tests
+   (tests/), build.sh and the documents are the project's own work, MIT
+   (LICENSE), derived from MicroChess, Copyright 1976 Peter Jennings,
+   benlo.com. Peter Jennings has given the project his consent to use
+   MicroChess and its derivations. The engine is LEO (../../leo, its
+   notice ../../leo/NOTICE), the engine of CalcSim Chess C64, which
+   descends from MicroChess through CalcSim Chess Poly-88.
+
+2. The opening table
+
+   The engine's line book (the table BOOKT in ../../leo/engine/tables.a)
+   holds the 20 opening lines of CalcSim Chess Poly-88, the project's own
+   work, MIT. The larger books of CalcSim Chess C64 are not part of this
+   program.
+
+3. The piece set
+
+   The 80-column pieces were drawn for this program from geometric shapes
+   (tools/pieces.py writes art/pieces-7x3.bin); nothing was copied.
+
+4. What is not here
+
+   No ROM of any machine, no KERNAL or BASIC code, and no code, image or
+   data of any other chess program. The letters on the screen are the
+   machine's own character ROM, which the KERNAL copies to the VDC at
+   power-on. ACME is not included.

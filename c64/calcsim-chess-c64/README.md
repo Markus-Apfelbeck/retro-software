@@ -156,8 +156,8 @@ The engine's search is the same in all three.
 | `src/chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a` | the three forms (build files) |
 | `src/chess64-boot.a` | the boot loader: the title screen and the KERNAL load of `CHESS64.MAIN` |
 | `src/chess64-core.a` | the engine alone, for the test harness |
-| `src/engine/` | the LEO VII.1 engine: `engine.a` (search, move generation, make and unmake, evaluation, the book walker), `vars.a` (the memory map), the tables and the tuned piece-square sets |
-| `src/program/` | the program around the engine: display, input, clocks, notation, statistics, score file, the overlays; `gfx/` the figurines |
+| `../../leo/engine/` | the engine LEO, one source for this program and the C128, VC 20, PET and NES programs (`../../leo/README.md`): `engine.a` (search, move generation, make and unmake, evaluation, the book walker), `vars.a` (the memory map), the tables and the tuned piece-square sets, and the SAN module (`san.a`: move text and the typed-move parser). The build assembles it at LV 71 (LEO VII.1) through ACME's search path (`-I ../../leo`) |
+| `src/program/` | the program around the engine: display, input, clocks, statistics, score file, the overlays; `gfx/` the figurines |
 | `src/book/` | the opening books: the line files and the generated `book2.a` |
 | `tools/` | the generators the build checks (books, figurines, title screen), the memory-map check, the overlay cutter, the evaluation tables' range check |
 | `tests/` | positions, expected results, `run.sh`, `perft.py` |
