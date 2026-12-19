@@ -44,13 +44,16 @@ acme --version 2>&1 | grep -q 'release 0\.97 ' || {
   echo "build.sh: ACME 0.97 is required, found: $(acme --version 2>&1 | head -1)" >&2; exit 1; }
 mkdir -p build
 B="$HERE/build"
+# the engine, LEO, lives in ../../leo/engine, one source for every machine that runs it (../../leo/README.md); the
+# sources name its files "engine/...", which ACME finds through the search path -I ../../leo
+LEO=$(cd ../../leo && pwd)
 
 # asm SOURCE OUTPUT [ACME options]: src/SOURCE.a -> build/OUTPUT.prg, .sym, .lst. ACME resolves !source relative
-# to src/. Any error stops the build, a branch out of range included: the sources carry every long branch they need.
+# to src/, then to ../../leo (the engine). Any error stops the build, a branch out of range included: the sources carry every long branch they need.
 asm() {
   s=$1; o=$2; shift 2
-  (cd src && acme -DBUILDC=$((0x$DEVCOMMIT)) -DBUILDDIRTY=0 "$@" -f cbm -o "$B/$o.prg" --symbollist "$B/$o.sym" \
-    -r "$B/$o.lst" "$s.a") || { echo "build.sh: $s.a failed to assemble" >&2; exit 1; }
+  (cd src && acme -I "$LEO" -DBUILDC=$((0x$DEVCOMMIT)) -DBUILDDIRTY=0 "$@" -f cbm -o "$B/$o.prg" \
+    --symbollist "$B/$o.sym" -r "$B/$o.lst" "$s.a") || { echo "build.sh: $s.a failed to assemble" >&2; exit 1; }
 }
 
 # (1) the forms, the loader, the engine alone; the memory map of each program form
@@ -61,7 +64,7 @@ for t in chess64-exhibit chess64-bot chess64-match; do
 done
 
 # the tapered evaluation's difference table must fit signed bytes (tools/check_ftpe.py)
-python3 -B tools/check_ftpe.py src/engine/pst-t11ks.a src/engine/pst2-t11.a > build/check_ftpe.txt ||
+python3 -B tools/check_ftpe.py "$LEO/engine/pst-t11ks.a" "$LEO/engine/pst2-t11.a" > build/check_ftpe.txt ||
   { cat build/check_ftpe.txt >&2; exit 1; }
 
 # (2) the overlays, cut from the SAVIMG build of the exhibit
