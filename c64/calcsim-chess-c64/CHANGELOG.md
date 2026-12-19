@@ -31,8 +31,10 @@ stated. `docs/HISTORY.md` tells the story behind them.
   The match form is the build the 300 games above were played with, with this release's build id.
 - **Release tests** on the LEO VII.1 play disk, PAL and NTSC, passed: 10 boots each, the tables at start, every key,
   the reference game, the trays, the 506-ply game, pondering with hits and misses, the score file and statistics
-  overlays (one case open: on PAL, with the disk taken out during the game, the program hangs at the game's end
-  instead of showing its note; LEO VII passes that case; calcsim #4449), the screen borders, and the two 6-game matches at the 15 s level, all to a FIDE end: own clock
+  overlays, also with the disk taken out during the game: the note "insert the CHESS64 disk" at the game's end, then
+  F7 a new game, on the museum's emulator (PAL; the exhibit's own Eject). The release first reported that case as a
+  hang on PAL; the hang came from the 1541 model of an older test tool, not from the program (calcsim #4449, closed;
+  the tool moves to the museum's emulator, calcsim #4452). Passed as well: the screen borders, and the two 6-game matches at the 15 s level, all to a FIDE end: own clock
   13.65 s a move on average (PAL), 13.60 s (NTSC), at most 31.82 s; in machine time the running mean at most
   14.65 s (PAL) and 14.70 s (NTSC).
 - `build.sh` reproduces the play disk `calcsim-chess-c64-2026.3.d64`, the PRG and the other forms byte for byte; the
