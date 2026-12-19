@@ -477,6 +477,12 @@ PEQH    EQU 2
         DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
         ASSERT  0
         ENDIF
+        IFNDEF XCAP
+        DEFINE XCAP 0                   ; N > 0: a check extension (and FONE's) only while PLY + DEPTH < CDEP + N
+        ENDIF                           ; (search.asm XCAPT); 0: uncapped, as Xaver 1 to III
+        IFNDEF FONE
+        DEFINE FONE 0                   ; 1: a full-width node in check with exactly one legal reply is searched one
+        ENDIF                           ; ply deeper again, while PLY < 2 x the iteration depth (search.asm ONEREP)
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
