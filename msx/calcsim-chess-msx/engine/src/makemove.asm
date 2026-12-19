@@ -1069,9 +1069,15 @@ NEGHL:  xor     a
 ;   Out:      DE = RV + the terms.
 ;   Clobbers: AF, BC, HL (IX kept).
 ;------------------------------------------------------------------------------
+        IFNDEF FROPEN
 FROPEN  EQU     28                      ; a rook on a file without pawns
+        ENDIF
+        IFNDEF FRSEMI
 FRSEMI  EQU     12                      ; a rook on a file without its own pawns
+        ENDIF
+        IFNDEF FKOPEN
 FKOPEN  EQU     20                      ; the king's file or a neighbour without own pawns, each
+        ENDIF
         IF FFILE = 1
 FILEV:                                  ; (FFILE 1: the plain scan is the term; FFILE 2 keeps it as the fallback)
         ENDIF
