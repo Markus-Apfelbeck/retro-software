@@ -411,6 +411,14 @@ PEQH    EQU 2
         DISPLAY "FPPF lists the passers for FPPC (PPADD)"
         ASSERT  0
         ENDIF
+; Speed options of Xaver III.1 (19 Dec 2026, axis S2): node-identical by the same oracle; default off.
+        IFNDEF FPH
+        DEFINE FPH 0                    ; 1: the pawn hash: PPEV's pawn part and passers by the exact pawn placement, 128
+        ENDIF                           ; entries of 32 bytes in the first bitbase segment's free 4 KB (makemove.asm PHPRB)
+        IF FPH && !(FPPX && FPPF && FPPL && FPPC && (PEND & 1) && FTP)
+        DISPLAY "FPH caches FPPF/FPPL/FPPC's pawn part (with PEND's PENDA added after) and keeps its placement in FPPX's MAKE paths"
+        ASSERT  0
+        ENDIF
         IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the
         DEFINE FPC 1                    ; 6510's FPC: FMU or another feature that reads them)
         ELSE

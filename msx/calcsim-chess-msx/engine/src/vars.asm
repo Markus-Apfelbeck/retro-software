@@ -274,6 +274,24 @@ SEEP    EQU 7231h       ; the low byte of SEEG + d (the gain list's depth d)
 SEEBS   EQU 7232h       ; FSEU: SEELVA's best square so far
 PWSL    EQU 7270h       ; FPPL: the slots that held a pawn at CALCSC, 0-terminated (at most 16 + 1 bytes)
 CXMV    EQU 7234h       ; FCXS: CXSAFE's move entry for SEE (the taker, MTO; 2 bytes)
+PBB     EQU 72D0h       ; FPH: the pawns' placement, a byte per rank and colour (2 x rank + colour, colour 1 = Black), a
+                        ;   bit per file; kept by MAKE/UNMAKE while ENDG = 80h, built by PHSET (16 bytes, 16-aligned)
+PBBIT   EQU 72E0h       ; FPH: the file bits 01h .. 80h (8 bytes, PBB's page; written by PHSET)
+PHON    EQU 72E8h       ; FPH: 1 while PPEV may use the pawn hash (PHSET at THINK; CALCSC clears it)
+PHSEG   EQU 72E9h       ; FPH: the pawn hash's segment (the first bitbase segment; 0FFh none), from PHINI at INITT
+PHADR   EQU 72EAh       ; FPH: the entry a miss stores to (2)
+        IFNDEF PHBITS
+        DEFINE PHBITS 7
+        ENDIF
+        IF PHBITS = 7
+PHBASE  EQU 0B000h      ; FPH: the hash in PHSEG (B000h-BFFFh: kpk-a.bin fills 8000h-AFFFh)
+PHSI    EQU 0           ; FPH: PHSEG = ESEGL[ETTN + PHSI]
+        ELSE
+PHBASE  EQU 08000h      ; (experiment: a spare segment's 8 KB, 256 entries; 16 or more segments)
+PHSI    EQU 3
+        ENDIF
+PHMSK   EQU (1 << (PHBITS - 3)) - 1
+PHSIZE  EQU 32 << PHBITS
 DEFC    EQU 72A0h       ; FSEEO: the losing captures a node deferred, by PLY (MAXPLY bytes, to 72C7h), in the free
                         ;   rest of SEE's page after PWSL (until Xaver III at 4E40h, inside FPPK's PKRT run area)
 SEEG    EQU 7240h       ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
@@ -283,6 +301,7 @@ STKTOP  EQU 7F00h       ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (
 MAXPLY  EQU 40
         ASSERT  (DEFC >> 8) == ((DEFC + MAXPLY - 1) >> 8)       ; FSEEO's DEFC: one page, above PWSL's 17 bytes
         ASSERT  DEFC >= PWSL + 17
+        ASSERT  (PBB & 0Fh) == 0 && (PBBIT >> 8) == (PBB >> 8) && (PBBIT & 7) == 0 && PBB >= DEFC + MAXPLY
 MAXNP   EQU 400         ; game length limit (plies)
 LOWB    EQU 0AD0h       ; -30000, biased
 HIGHB   EQU 0F530h      ; +30000, biased
