@@ -180,6 +180,9 @@
 ;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
 ;   FSPEED    the speed options (above; FPPX ... FEVF one by one)
 ;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
+;   FAVD      the root's avoid list (avoid.asm): moves that were the first
+;             error of two or more lost games, taken out of the root moves in
+;             exactly those positions (the data: data/avoid.txt)
 ;   FOVL      the overlay layout (ovl.asm): the book's walker and the K+P v K
 ;             probe in the PST source pages 3400h and 3C00h, the PV walk and
 ;             the game state above the search's undo records (5280h-53FFh);
@@ -477,6 +480,9 @@ PEQH    EQU 2
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
+        IFNDEF FAVD
+        DEFINE FAVD 0                   ; 1: the root's avoid list (avoid.asm, data/avoid.txt): listed (position, move)
+        ENDIF                           ; pairs are taken out of the root moves before the book and the search
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
@@ -555,6 +561,9 @@ API_TAB:
         ENDIF
         INCLUDE "see2.asm"               ; FSEE's SEELVA and SEEBK (out of GCT's gap since GENQ took it)
         INCLUDE "tables.asm"
+        IF FAVD
+        INCLUDE "avoid.asm"             ; FAVD: AVOID, then the list AVTAB, the last bytes of the window
+        ENDIF
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"
         ASSERT  CODEEND <= ZB2, "the program reaches the key tables"
