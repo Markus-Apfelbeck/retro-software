@@ -514,9 +514,13 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      d,a
 .s23:   ld      (SCORE2),de
         IF FFILE = 2
-; FFILE 2: the pawn counts by file. A pawn taken (also e.p.) leaves its file; a pawn that moves leaves the file of
-; 'from' and, unless it promotes, enters the file of 'to' (a push: the same file, down and up again).
+; FFILE 2: the pawn counts by file, then FT. A pawn taken (also e.p.) leaves its file; a pawn that captures or
+; promotes leaves the file of 'from' and, unless it promotes, enters the file of 'to' (a push stays on its file:
+; nothing). D = 1 when a count went to or from 0: a file opened or closed, FT from scratch (FTCALC). Otherwise FT
+; changes by deltas: a rook that moves, term(to) - term(from); a rook taken, its term out. Castling, promotions
+; and a king that changes its file take FTCALC too. Only in a middle-game search (ENDG; SETEND sets FT up).
         ld      h,PLISTH
+        ld      d,0
         ld      a,iyh
         and     7
         dec     a
@@ -524,57 +528,94 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,iyh
         and     8
         or      PFCL
-        ld      d,a
+        ld      e,a
         ld      a,iyl
         and     7
-        or      d
+        or      e
         ld      l,a
         dec     (hl)
+        jr      nz,.f1
+        inc     d
 .f1:    ld      a,ixh
         and     7
         dec     a
         jr      nz,.f3
-        ld      a,ixh
-        and     8
-        or      PFCL
-        ld      d,a
-        ld      a,c
-        and     7
-        or      d
-        ld      l,a
-        dec     (hl)
-        ld      a,ixl
-        and     7
-        jr      nz,.f3
-        ld      a,b
-        and     7
-        or      d
-        ld      l,a
-        inc     (hl)
-.f3:    ld      a,(ENDG)                ; FT only matters in a middle-game search (SETEND sets it up at the root)
-        cp      80h
-        jr      z,.f9
-        ld      a,ixh                   ; it changes when a rook or a king moves, a rook or a pawn is taken, or a
-        and     7                       ; pawn captures or promotes (a push stays on its file)
-        cp      6
-        jr      z,.ft
-        cp      3
-        jr      z,.ft
-        dec     a
-        jr      nz,.fv
         ld      a,iyh
         or      a
-        jr      nz,.ft
+        jr      nz,.f2
         ld      a,ixl
         and     7
+        jr      z,.f3                   ; a push
+.f2:    ld      a,ixh
+        and     8
+        or      PFCL
+        ld      e,a
+        ld      a,c
+        and     7
+        or      e
+        ld      l,a
+        dec     (hl)
+        jr      nz,.f2b
+        inc     d
+.f2b:   ld      a,ixl
+        and     7
+        jr      nz,.f3                  ; promoted: no pawn arrives
+        ld      a,b
+        and     7
+        or      e
+        ld      l,a
+        inc     (hl)
+        ld      a,(hl)
+        dec     a
+        jr      nz,.f3
+        inc     d
+.f3:    ld      a,(ENDG)
+        cp      80h
+        jr      z,.f9
+        ld      a,d
+        or      a
+        jr      nz,.ft                  ; a file opened or closed
+        ld      a,ixl
+        and     47h                     ; castling or a promotion
         jr      nz,.ft
-        jr      .f9
-.fv:    ld      a,iyh
+        ld      a,ixh
+        and     7
+        cp      3
+        jr      z,.fk
+        cp      6
+        jr      nz,.fv
+        ld      a,ixh                   ; a rook moved: FT += term(to) - term(from), signed by its colour
+        and     8
+        ld      e,a
+        ld      a,b
+        call    RTERM
+        ld      d,a
+        ld      a,c
+        call    RTERM
+        neg
+        add     a,d
+        bit     3,e
+        jr      z,.fr1
+        neg
+.fr1:   call    FTADD
+.fv:    ld      a,iyh                   ; a rook taken: its term out
         and     7
         cp      6
-        jr      z,.ft
-        dec     a
         jr      nz,.f9
+        ld      a,iyh
+        and     8
+        ld      e,a
+        ld      a,iyl
+        call    RTERM
+        bit     3,e
+        jr      nz,.fv1
+        neg
+.fv1:   call    FTADD
+        jr      .f9
+.fk:    ld      a,b                     ; a king: FTCALC only when it changes its file
+        xor     c
+        and     7
+        jr      z,.fv
 .ft:    push    bc
         call    FTCALC
         pop     bc
@@ -746,11 +787,17 @@ UNMAKE:
         ld      h,PLISTH
         ld      (hl),c
         IF FFILE = 2
-        ld      a,d                     ; FFILE 2: the mover D was a pawn: back on the file of 'from',
-        and     7                       ; and off the file of 'to' unless it had promoted
-        dec     a
+        ld      a,d                     ; FFILE 2: the mover D was a pawn that captured or promoted: back on the
+        and     7                       ; file of 'from', and off the file of 'to' unless it had promoted (a push
+        dec     a                       ; changed no count)
         jr      nz,.uf1
-        ld      a,d
+        ld      a,(MCAP)
+        or      a
+        jr      nz,.uf0
+        ld      a,e
+        and     7
+        jr      z,.uf1
+.uf0:   ld      a,d
         and     8
         or      PFCL
         ld      d,a
@@ -1357,6 +1404,43 @@ KOPC:   and     7
         inc     b
 .k3:    ld      a,b
         or      a
+        ret
+        ENDIF
+        IF FFILE = 2
+; RTERM - A = the term of a rook of colour E (0, 8) on the file of square A: FROPEN, FRSEMI or 0. Clobbers HL.
+RTERM:  and     7
+        or      PFCL
+        ld      l,a                     ; white's count of that file
+        ld      h,PLISTH
+        ld      a,e
+        or      a
+        jr      z,.w
+        ld      a,l
+        xor     8                       ; black's
+        ld      l,a
+.w:     ld      a,(hl)                  ; own pawns on the file: no term
+        or      a
+        ld      a,0
+        ret     nz
+        ld      a,l
+        xor     8
+        ld      l,a
+        ld      a,(hl)                  ; the other side's
+        or      a
+        ld      a,FRSEMI
+        ret     nz
+        ld      a,FROPEN
+        ret
+; FTADD - FT += A (signed). Clobbers AF, HL.
+FTADD:  push    de
+        ld      e,a
+        add     a,a
+        sbc     a,a
+        ld      d,a
+        ld      hl,(FT)
+        add     hl,de
+        ld      (FT),hl
+        pop     de
         ret
         ENDIF
         IF FFILE = 1
