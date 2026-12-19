@@ -21,8 +21,8 @@
 #                                                 can be copied to a disk as it is).
 #     2026.5 (19 Dec 2026) changes the engine to Xaver III (Xaver II's search and evaluation, node for node, with
 #     the speed options and the overlay layout: the engine file grows from 0100h-3CFFh to 0100h-3FFFh) and the
-#     program only in its name strings (the title, the help page and the PGN tag); the tags msx-calcsim-chess-2026.4
-#     and -2026.4-r2 rebuild the 2026.4 media, which stay in ../images.
+#     program only in its name strings (the title, the help page and the PGN tag); the tag msx-calcsim-chess-2026.4
+#     rebuilds the 2026.4 media and the commit that made 2026.4 revision 2 rebuilds its media; all stay in ../images.
 #     2026.4 revision 2 (18 Dec 2026, calcsim #4440) changes only the help page's heading ("Help", "Hilfe", "ヘルプ"
 #     for "Keys and mouse" etc., which the longer name line overdrew in German); the engine is 2026.4's byte for
 #     byte, and the tag msx-calcsim-chess-2026.4 rebuilds the 2026.4 media. 2026.4 (18 Dec 2026) changed the engine
