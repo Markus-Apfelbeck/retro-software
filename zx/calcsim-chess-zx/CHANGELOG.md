@@ -1,6 +1,10 @@
 # Changelog
 
-## 2026.2 (in test, not released)
+## 2026.2, 19 Dec 2026: the 48K tape released
+
+The tape `calcsim-chess-zx-2026.2.tap` (retro-software 9b36064). The 128K tape and the Interface 2 cartridge below are
+built from the same commit and stay in test: the 128K tape until its self-play test against the 48K tape has a
+verdict, the cartridge until the exhibit has its slot (calcsim-native #1048).
 
 - **The engine's transposition table on the 48K** (`xaver/engine`, `-DZXTT=1`): CalcSim Chess C64's 3.5 KB table at
   5B00h-68FFh, node for node the MSX build with the same table on 1,036 test positions; +27.4 Elo [+10.5, +44.4] at

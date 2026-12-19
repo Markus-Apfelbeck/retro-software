@@ -1,14 +1,15 @@
-# CalcSim Chess ZX Spectrum – 2026.2 (in test)
+# CalcSim Chess ZX Spectrum – 2026.2
 
 A chess program for the Sinclair ZX Spectrum 48K and, on a tape of its own, the 128K. The engine is **Xaver III**, the engine of
 CalcSim Chess MSX 2026.5, assembled for the Spectrum from the same source (`../../xaver/engine`). The program around it
 was written for this machine: the board in the Spectrum's attributes, the keyboard read from its matrix, the clocks on
 its 50 Hz frame interrupt, and the commands of Quirkafleeg 48K.
 
-**2026.2** (this source; not released: its build is being measured against 2026.1) gives the engine CalcSim Chess C64's
+**2026.2** (this source; its 48K tape released on 19 Dec 2026 as `../images/calcsim-chess-zx-2026.2.tap`, the build of
+retro-software 9b36064; the 128K tape and the cartridge are in test) gives the engine CalcSim Chess C64's
 3.5 KB transposition table in the program's RAM and the AVG levels an average-time manager, and draws the program in
-the screen's upper 17 rows, framed in blue, so that the rows below hold its variables. **2026.1**, the released tape
-(`../images/calcsim-chess-zx-2026.1.tap`), is the build of commit 01e9226 (retro-software #82): no table, the whole
+the screen's upper 17 rows, framed in blue, so that the rows below hold its variables. **2026.1**, the first released
+tape (`../images/calcsim-chess-zx-2026.1.tap`), is the build of commit 01e9226 (retro-software #82): no table, the whole
 screen, AVG levels as limits. The **128K tape** of 2026.2 (`build/calcsim-chess-zx128-2026.2.tap`; *The 128K tape*
 below) puts the table into two RAM banks and shows the engine's analysis in the rows the 48K keeps for its variables.
 The **Interface 2 cartridge** of 2026.2 (`build/calcsim-chess-zx-2026.2.rom`; *The cartridge* below) holds the 48K
