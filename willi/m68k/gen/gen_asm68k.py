@@ -2704,6 +2704,12 @@ def evaluate68k():
         a("\tdbra d3,%s_loop" % t)
         a("%s_end:" % t)
     a("Lev_pkend:")
+    # The sums before the blend, for eval.c evaluate_with_mobility() (Willi III, 19 Dec 2026):
+    # after the lazy evaluation's base, the mobility scan's terms are added to these, and the
+    # base is not computed a second time, in C.
+    a("\tmovel d6,_eval_base_mg")
+    a("\tmovel d7,_eval_base_eg")
+    a("\tmovel a0,_eval_base_board")
     # (mg * phase + eg * (24 - phase)) / 24, phase capped at 24
     a("\tmovel a0@(%d),d0" % Lo["B_PHASE"])
     a("\tmoveq #24,d1")

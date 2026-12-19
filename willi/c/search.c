@@ -1041,11 +1041,13 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
          * decision open by less than lazy_margin does the full evaluation, its scan of every
          * piece's moves, run. Far above beta or far below alpha, the two terms would not
          * change what the quiescence does with the value. */
-        int base = evaluate_without_mobility(B);
+        int base;
+        eval_base_board = 0;
+        base = evaluate_without_mobility(B);
         if (base - lazy_margin >= beta || base + lazy_margin <= alpha) {
             stand = sev = base;
         } else
-            stand = sev = evaluate(B);
+            stand = sev = evaluate_with_mobility(B);
     } else {
         stand = sev = evaluate(B);
     }
@@ -1143,6 +1145,25 @@ static void static_threats(Board *b, Threats *t)
         if (en_prise(b, s))
             t->sq[t->n++] = s;
     }
+}
+
+/* The value of the side to move's most valuable knight, bishop, rook or queen en prise, or 0:
+ * the kinds from the queen down (piece_value[] orders them so), the first piece en prise ends it. */
+static int max_en_prise_value(Board *b)
+{
+    static const int kinds[4] = { QUEEN, ROOK, BISHOP, KNIGHT };
+    int us = b->side, j, i;
+    for (j = 0; j < 4; j++) {
+        int p = MAKE_PIECE(us, kinds[j]);
+        if (b->count[p] == 0)
+            continue;
+        for (i = 0; i < b->pcount[us]; i++) {
+            int s = b->plist[us][i];
+            if (SQUARES(b)[s] == p && en_prise(b, s))
+                return piece_value[kinds[j]];
+        }
+    }
+    return 0;
 }
 
 /* Does m answer a threat: move a threatened piece, take the threatening piece, or block? */
@@ -1303,11 +1324,13 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
          * evaluation with beta (reverse futility, the null move) or with alpha less at most
          * 350 (futility); far enough outside on either side, the two terms would not change
          * which rule applies. */
-        int base = evaluate_without_mobility(B);
+        int base;
+        eval_base_board = 0;
+        base = evaluate_without_mobility(B);
         if (base - lazy_margin >= beta || base + lazy_margin + 350 <= alpha)
             eval = static_eval = base;
         else
-            eval = static_eval = evaluate(B);
+            eval = static_eval = evaluate_with_mobility(B);
     } else
         eval = static_eval = evaluate(B);
     /* Willi II (SearchOptions.tt_eval; off in Willi I): a stored bound on the right side of
@@ -1338,17 +1361,23 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      */
     if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= (OPT.deep_rfp ? 6 : 3)
         && beta > -MATE_BOUND && beta < MATE_BOUND && eval - (OPT.deep_rfp ? 80 : 100) * depth >= beta) {
-        NEED_THREATS();
-        if (OPT.deep_rfp) {
-            int i, lost = 0;
+        /* The rule needs only the most valuable piece en prise: without the list, the pieces are
+         * asked queen first and the first one en prise answers (Willi III, 19 Dec 2026; the same
+         * value as from the list, fewer en-prise tests). The list is built later if a rule below
+         * asks for it. */
+        int i, lost = 0;
+        if (threats_known) {
             for (i = 0; i < th.n; i++) {
                 int value = piece_value[KIND(SQUARES(B)[th.sq[i]])];
                 if (value > lost)
                     lost = value;
             }
+        } else
+            lost = max_en_prise_value(B);
+        if (OPT.deep_rfp) {
             if (eval - lost - 80 * depth >= beta)
                 return eval - lost;
-        } else if (th.n == 0)
+        } else if (lost == 0)
             return eval;
     }
 

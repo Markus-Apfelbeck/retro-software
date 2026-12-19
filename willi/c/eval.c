@@ -811,6 +811,25 @@ static int king_attack_score(int units, int n)
  * to the blend (split off on 15 Dec 2026 so that the Texel tuner's feature dump can check its
  * linear form against the evaluation itself, term for term: eval_features() below).
  */
+/* Mobility and the attack on the king, added to the sums mg and eg (White minus Black): one
+ * scan (mobility_scan()); for eval_sums() and for evaluate_with_mobility(). */
+static void add_mobility_terms(const Board *b, int *mg, int *eg)
+{
+    MobScan ms;
+    int k;
+    mobility_scan(b, &ms);
+    if (eval_mobility)
+        for (k = 0; k < 4; k++) {
+            /* weights and differences are small: 16-bit products (one MULS on the 68000) */
+            short d = (short)(ms.mob[WHITE][k] - ms.mob[BLACK][k]);
+            *mg += (short)W.mob_mg[k] * d;
+            *eg += (short)W.mob_eg[k] * d;
+        }
+    if (eval_king_attack)
+        *mg += king_attack_score(ms.katt_units[WHITE], ms.katt_n[WHITE])
+             - king_attack_score(ms.katt_units[BLACK], ms.katt_n[BLACK]);
+}
+
 void eval_sums(const Board *b, int *mg_out, int *eg_out)
 {
     const PawnEntry *pe = pawn_entry(b);
@@ -938,21 +957,8 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
     }
 
     /* Willi II: mobility and the attack on the king (one scan, see mobility_scan()). */
-    if (eval_mobility || eval_king_attack) {
-        MobScan ms;
-        int k;
-        mobility_scan(b, &ms);
-        if (eval_mobility)
-            for (k = 0; k < 4; k++) {
-                /* weights and differences are small: 16-bit products (one MULS on the 68000) */
-                short d = (short)(ms.mob[WHITE][k] - ms.mob[BLACK][k]);
-                mg += (short)W.mob_mg[k] * d;
-                eg += (short)W.mob_eg[k] * d;
-            }
-        if (eval_king_attack)
-            mg += king_attack_score(ms.katt_units[WHITE], ms.katt_n[WHITE])
-                - king_attack_score(ms.katt_units[BLACK], ms.katt_n[BLACK]);
-    }
+    if (eval_mobility || eval_king_attack)
+        add_mobility_terms(b, &mg, &eg);
 
     /* Willi II: the piece terms (piece_term_counts()). */
     if (eval_piece_terms) {
@@ -989,12 +995,24 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
     *eg_out = eg;
 }
 
-int evaluate_c(const Board *b)
+/*
+ * The sums before the blend of the last evaluation without mobility and the king attack, and the
+ * board it was made for (Willi III, 19 Dec 2026). The lazy evaluation (search.c) first evaluates
+ * without the two terms; where it then needs them, evaluate_with_mobility() adds the scan's terms
+ * to these sums and blends, where it once ran the whole evaluation again, in C. evaluate_c() and
+ * the 68020-040 routine (m68k/evaluate.s) store them; a routine that does not leaves the board
+ * pointer as the caller set it (0), and the whole evaluation runs. Not static: evaluate.s writes
+ * them.
+ */
+int eval_base_mg, eval_base_eg;
+const Board *eval_base_board;
+
+/* (mg x phase + eg x (24 - phase)) / 24, the KPK verdict, the side to move's view, the tempo. */
+static int eval_blend(const Board *b, int mg, int eg)
 {
     int kpk = eval_kpk ? kpk_probe(b) : -1;
-    int mg, eg, phase, score;
+    int phase, score;
 
-    eval_sums(b, &mg, &eg);
     phase = b->phase > 24 ? 24 : b->phase;
 #if WILLI_MUL16
     /* 16-bit products where the values fit (config.h); the same score. */
@@ -1010,6 +1028,39 @@ int evaluate_c(const Board *b)
     if (b->side == BLACK)
         score = -score;
     return score + W.tempo;
+}
+
+int evaluate_c(const Board *b)
+{
+    int mg, eg;
+
+    eval_sums(b, &mg, &eg);
+    if (!eval_mobility && !eval_king_attack) {
+        eval_base_mg = mg;
+        eval_base_eg = eg;
+        eval_base_board = b;
+    }
+    return eval_blend(b, mg, eg);
+}
+
+/* The evaluation with mobility and the king attack, right after one without them of the same
+ * board (search.c, the lazy evaluation): the same value as evaluate(), node for node. */
+int evaluate_with_mobility(const Board *b)
+{
+    int mg = eval_base_mg, eg = eval_base_eg, v;
+    if (eval_base_board != b || !(eval_mobility || eval_king_attack))
+        return evaluate(b);
+    add_mobility_terms(b, &mg, &eg);
+    v = eval_blend(b, mg, eg);
+#ifdef ASM68K_CHECK
+    if (v != evaluate_c(b)) {
+        char fen[100];
+        get_fen(b, fen);
+        fprintf(stderr, "evaluate_with_mobility: %d, the whole evaluation %d, %s\n", v, evaluate_c(b), fen);
+        abort();
+    }
+#endif
+    return v;
 }
 
 /*
