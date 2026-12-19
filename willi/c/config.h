@@ -27,6 +27,9 @@
  * 18 Dec 2026). Each change is a UCI option as well, and the option "Profile" sets them all at
  * once at start-up; the build's default comes from here:
  *   WILLI_PROFILE   2 (full): every accepted change of Willi II. The 68020 and later, and hosts.
+ *                   Since Willi III (19 Dec 2026) without Mobility and KingAttack: on the
+ *                   68040 they cost more time than they gained, even evaluated lazily
+ *                   (-25 Elo at equal 68040 time, CHANGELOG.md); the options remain.
  *                   1 (light): the same without Mobility, KingAttack, QSearchTT and the
  *                   continuation history. For the 68000 and 68010, where a Willi II
  *                   change has to pay for itself in clocks as well as in nodes (Mobility and

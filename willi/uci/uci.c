@@ -50,6 +50,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "ContHistory", &search_options.cont_hist },
     { "StrongerReductions", &search_options.stronger_reductions },
     { "DeepRFP", &search_options.deep_rfp },
+    { "LazyEval", &search_options.lazy_eval },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
@@ -66,6 +67,10 @@ static struct { const char *name; int *flag; } option_table[] = {
 int uci_set_option(const char *name, const char *value)
 {
     int i;
+    if (strcmp(name, "LazyMargin") == 0) {     /* LazyEval's margin in centipawns */
+        lazy_margin = atoi(value) > 0 ? atoi(value) : 1;
+        return 0;
+    }
     if (strcmp(name, "Hash") == 0) {
         tt_init(atoi(value) > 0 ? atoi(value) : 1);
         return 0;
@@ -263,6 +268,7 @@ int uci_loop(void)
 #else
             printf("option name HashKB type spin default %d min 32 max 262144\n", WILLI_TT_MB * 1024);
 #endif
+            printf("option name LazyMargin type spin default %d min 1 max 1000\n", lazy_margin);
             printf("option name Profile type combo default %s var full var light var willi-I\n",
                    search_profile == WILLI_PROFILE_FULL ? "full" : search_profile == WILLI_PROFILE_LIGHT
                    ? "light" : "willi-I");

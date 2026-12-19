@@ -25,6 +25,7 @@ typedef struct {
     int cont_hist;              /* Willi II full: History2's continuation history (needs WILLI_CONTHIST) */
     int stronger_reductions;    /* Willi II: LMR table with divisor 2.0, adaptive null-move R (off: Willi I's) */
     int deep_rfp;               /* Willi II: reverse futility to 6 plies at 80 cp, en prise counted as lost */
+    int lazy_eval;              /* Willi III full: the evaluation without the mobility scan when far outside the window */
 } SearchOptions;
 
 typedef struct {
@@ -43,6 +44,7 @@ typedef struct {
 } SearchResult;
 
 extern SearchOptions search_options;
+extern int lazy_margin;                      /* LazyEval's margin in centipawns (UCI LazyMargin) */
 
 /* Every option of a profile at once (config.h: WILLI_PROFILE_I, _LIGHT, _FULL); -1 for an
  * unknown name. The continuation history is on in the full profile only where the build has

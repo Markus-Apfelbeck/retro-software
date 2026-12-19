@@ -372,11 +372,92 @@ as it runs in 512 KB, 50,000 nodes a move, a fixed sample of 2,000 pairs registe
 After its first 314 pairs (628 games): score 0.564, +44.5 Elo [+24.7, +64.6], pairs scoring 0, 1/2,
 1, 3/2, 2: 16, 48, 128, 84, 38. An interim figure: the sample continues.
 
+## The full profile's price, cut down (18 Dec 2026)
+
+Clocks a node of the full profile on the processor models (bench depths 4 to 7, geometric mean
+against Willi I's 3,249 / 3,154 / 3,215 / 3,262 on the 68040; every routine on):
+
+| Step | 68000, bench d4 | 68040, d4 | 68040 against Willi I | Nodes |
+|---|---|---|---|---|
+| Willi II as released | 60,770 | 8,533 | 2.63 | the same |
+| the scan's marks in bytes, its products in 16 bits | 56,533 | 8,274 | | the same |
+| the scan in assembly (`mobscan.s`) | 45,246 | 7,076 | | the same |
+| + LazyEval, margin 150 (option, off) | 29,967 | 4,718 | 1.431 | a change of play |
+| + LazyEval, margin 100 | 28,222 | 4,440 | 1.344 | a change of play |
+
+LazyEval takes the evaluation without mobility and the king attack (the routine's case) where it
+lies more than the margin outside the window: in the quiescence's stand pat, beyond alpha or
+beta; in the search's static evaluation, above beta or more than 350 below alpha (futility's
+largest margin). At bench depth 8, 70 % of the quiescence's evaluations are lazy at 150 cp and 78 %
+at 100. Whether that costs more in play than it saves in time is measured at equal 68040 time:
+
+| Against Willi I, equal 68040 time, 50,000 nodes a move, fixed sample of 2,000 games | Willi I's nodes | Score | Elo |
+|---|---|---|---|
+| full, LazyEval 150, the scan in C (1.540 times Willi I's clocks a node) | 77,020 | 0.729 | +171.9 [+157.6, +186.7] |
+| full, LazyEval 100, the scan in assembly (1.344 times) | 67,207 | 0.748 | +189.2 [+174.2, +204.9] |
+| full without LazyEval, the scan in C (2.628 times) | 131,400 | 0.616 | +82.1 [+68.3, +96.1] |
+
+Converted to the speed of the scan in assembly at 160.4 Elo a doubling of nodes, margin 150 comes
+to about +189 (1.431 times Willi I's clocks a node) and the full profile without LazyEval to about
++126 (2.18 times): LazyEval pays, and the two margins tie. The rule registered before the games
+took the larger estimate, margin 100, which is also the cheaper one. Willi III has it on by default
+(and mobility and the king attack off, which leaves it nothing to do: next section).
+
+Incremental attack tables, kept current by make and unmake (CHESS 4.5's scheme), were counted
+and not built. An instrumented build (same nodes) counted, at bench depth 8 with LazyEval 100,
+what the smallest such table would do in each make: the moved piece's attacks taken off its origin
+and put on at its destination, a captured piece's taken off, and, for the origin and for the
+destination of a move that captures nothing, the walk along the eight directions to the first
+piece and, where that is a slider moving that way, its ray extended or cut beyond the square.
+819,772 nodes made 802,457 moves; per move the walks took 45.2 probes (the pieces' own attacks
+14.7, a captured piece's 3.3, the eight directions 24.1, the rays beyond 3.1) and changed 17.8
+entries of the table, which unmake has to restore. The scan they would replace ran in 16.7 % of
+the nodes at 100 probes each: 16.7 probes a node. With attacker masks per square the eight
+directions fall away, and the table still does about 21 probes and 36 entry writes per make and
+unmake, about three times the scan's work, before the evaluation reads anything from it. On the
+68040 model the scan in assembly costs about 37 clocks a probe; the attack tests such a table could
+answer instead (en prise, SEE's attackers, attacked, gives check, check information) cost about
+800 clocks a node together. Neither sum brings mobility within the 10 % of a node's clocks that
+its +21 Elo at fixed nodes would pay for.
+
+## Willi III (19 Dec 2026)
+
+Mobility and the king attack against their time, and Willi III against Willi II as released, at
+equal 68040 time (the candidate 50,000 nodes a move; clocks a node from bench depths 4 to 7,
+geometric mean; registered before the first game; SPRT H0 0, H1 10):
+
+| Match | Clocks a node, A / B (68040) | B's nodes | Games | Score | Elo |
+|---|---|---|---|---|---|
+| full with LazyEval 100 (A) against Willi II as released (B) | 0.512 | 25,580 | 2,726 | 0.721 | +164.6 [+153.5, +176.1] |
+| the same build, Mobility and KingAttack off (A) against on (B) | 0.782 (A: 63,972 nodes) | 50,000 | 2,130 | 0.536 | +25.3 [+13.8, +37.0] |
+| Willi III (A) against Willi II as released (B) | 0.393 | 19,635 | 2,726 | 0.738 | +180.0 [+168.1, +192.2] |
+
+Pairs scoring 0, 1/2, 1, 3/2, 2 points for A: [21, 94, 340, 477, 431], [78, 211, 393, 244, 139],
+[26, 82, 329, 420, 506]. Each result was recounted from the games themselves.
+
+Clocks a node of Willi III's speed steps (same nodes), 68040 cost model, bench d4 / d5 / d6 / d7:
+
+| Build | d4 | d5 | d6 | d7 |
+|---|---|---|---|---|
+| Willi II as released | 8,533 | 8,400 | 8,437 | 8,470 |
+| full, LazyEval 100, the scan in assembly | 4,440 | 4,299 | 4,284 | 4,291 |
+| + the scan's terms added to the kept sums | 4,320 | 4,192 | 4,190 | 4,200 |
+| Mobility and KingAttack off (before the next step) | 3,311 | 3,360 | 3,403 | 3,458 |
+| Willi III: + reverse futility asks the pieces from the queen down | 3,259 | 3,290 | 3,318 | 3,360 |
+| Willi I | 3,252 | 3,157 | 3,218 | 3,265 |
+
+Willi III searches fewer nodes to a depth than Willi I (bench d6 195,480 against 370,311 with a
+1 MB table) at about the same clocks a node. A profile of Willi III at bench depth 6 on the 68040
+model puts the largest shares on the search itself (C, 12 %), the evaluation routine (10 %), the
+capture generator (9 %), the quiescence (C, 8 %), SEE's attacker scan (8 %) and make (8 %). The
+quiescence in assembly, without the table, saves 1.2 % of the clocks against its C; one with the
+table was therefore not written.
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
 the bench signatures of `tests/signatures.json` (for Willi II 24 bench lines over two table sizes
-and the options), the perft suite to depth 5 (30 positions, sum 7b4f5cdc), the tree self-test to depth 4
+and the options, for Willi III 31), the perft suite to depth 5 (30 positions, sum 7b4f5cdc), the tree self-test to depth 4
 on Kiwipete (4,085,603 leaves, every node checked) and the A/B test on fourteen positions (the
 main search with its selectivity off against plain alpha-beta). Each assembly routine was in addition run beside its C on every call (`-DASM68K_CHECK`)
 on the emulated 68040 and on the DS90, with no difference; CI does the same on every change, on

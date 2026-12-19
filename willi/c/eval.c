@@ -31,6 +31,7 @@
  */
 #include <stdio.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include "eval.h"
 
@@ -146,14 +147,16 @@ EvalWeights W = {
 
 /* Willi II (18 Dec 2026): the Texel fit and the end-game terms are on in both Willi II
  * profiles, mobility and the king attack in the full one (config.h); each was accepted in
- * self-play (CHANGELOG.md). Willi I had all of them off. */
+ * self-play (CHANGELOG.md). Willi I had all of them off. Willi III (19 Dec 2026) has mobility
+ * and the king attack off in the full profile too: they gain at a fixed number of nodes, but on
+ * the 68040 their scan costs more time than that is worth. */
 int eval_tuned = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_bishop_pair = 1;
 int eval_passer_kings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_pawn_endings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_kpk = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
-int eval_mobility = WILLI_PROFILE == WILLI_PROFILE_FULL;
-int eval_king_attack = WILLI_PROFILE == WILLI_PROFILE_FULL;
+int eval_mobility = 0;
+int eval_king_attack = 0;
 int eval_pawn_structure = 0;
 int eval_piece_terms = 0;
 
@@ -578,8 +581,9 @@ static int centre_distance(int s)
 static const int mob_steps_n[8] = { 33, 31, 18, 14, -14, -18, -31, -33 };
 static const int mob_steps_q[8] = { 1, -1, 16, -16, 15, -15, 17, -17 };   /* rook's 0..3, bishop's 4..7 */
 
-/* near_king[t - k + 119]: 1 when square t is the king's square k or touches it (0x88 differences). */
-static unsigned char near_king[239];
+/* near_king[t - k + 119]: 1 when square t is the king's square k or touches it (0x88 differences).
+ * Not static: m68k/mobscan.s reads it. */
+unsigned char near_king[239];
 static int near_king_ready = 0;
 
 static void near_king_init(void)
@@ -602,39 +606,44 @@ static void near_king_init(void)
  * no clearing; each step of a ray then reads one mark where it compared a colour and two
  * squares (host bench d8 with Mobility: 1.54 to 1.65 M nodes a second, the same nodes).
  */
-static u32 unsafe_mark[2][SQ_MARGIN + 128 + SQ_MARGIN];
-static u32 unsafe_stamp = 0;
+unsigned char unsafe_mark[2][SQ_MARGIN + 128 + SQ_MARGIN];    /* not static: mobscan.s writes it */
+static unsigned char unsafe_stamp = 0;
 
-static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int katt_n[2])
+/*
+ * The scan's raw counts for the stamp st (MobRaw: per side and kind the safe squares and the
+ * zone squares attacked, per side the pieces that attack the zone), in C: the twin of
+ * m68k/mobscan.s (68000 instructions, the same in both sets; 18 Dec 2026). mobility_scan()
+ * turns them into MobScan with the weights: the bases (W.mob_base) once per piece of the kind,
+ * the attack units (W.katt_weight) per zone square, the same sums the scan once made piece by
+ * piece.
+ */
+typedef struct {
+    int n[2][4];                /* safe squares attacked, by side and kind (knight .. queen) */
+    int z[2][4];                /* squares of the enemy king's zone attacked */
+    int katt_n[2];              /* pieces that attack the zone */
+} MobRaw;                       /* 72 bytes, as mobscan.s writes them */
+
+static void mobility_raw_c(const Board *b, MobRaw *r, int st)
 {
     const int *sq = SQUARES(b);
     int c, i, j;
-    u32 st;
-    if (!near_king_ready)
-        near_king_init();
-    if (++unsafe_stamp == 0) {
-        memset(unsafe_mark, 0, sizeof unsafe_mark);
-        unsafe_stamp = 1;
-    }
-    st = unsafe_stamp;
+    memset(r, 0, sizeof *r);
     for (c = 0; c < 2; c++) {
-        u32 *u = unsafe_mark[c] + SQ_MARGIN, *v = unsafe_mark[c ^ 1] + SQ_MARGIN;
+        unsigned char *u = unsafe_mark[c] + SQ_MARGIN, *v = unsafe_mark[c ^ 1] + SQ_MARGIN;
         /* own pieces, for c; c's pawns guard two squares diagonally ahead, for the other side */
         int pa = c == WHITE ? 15 : -15, pb = c == WHITE ? 17 : -17, pawn = MAKE_PIECE(c, PAWN);
         for (i = 0; i < b->pcount[c]; i++) {
             int s = b->plist[c][i];
-            u[s] = st;
+            u[s] = (unsigned char)st;
             if (sq[s] == pawn) {
-                v[s + pa] = st;
-                v[s + pb] = st;
+                v[s + pa] = (unsigned char)st;
+                v[s + pb] = (unsigned char)st;
             }
         }
     }
     for (c = 0; c < 2; c++) {
-        const u32 *u = unsafe_mark[c] + SQ_MARGIN;
+        const unsigned char *u = unsafe_mark[c] + SQ_MARGIN;
         int ek = b->king[c ^ 1] - 119;
-        mob[c][0] = mob[c][1] = mob[c][2] = mob[c][3] = 0;
-        katt_units[c] = katt_n[c] = 0;
         for (i = 0; i < b->pcount[c]; i++) {
             int s = b->plist[c][i], k = KIND(sq[s]), n = 0, z = 0, t, p;
             if (k == PAWN || k == KING)
@@ -645,7 +654,8 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
                     if (sq[t] == OFF)
                         continue;
                     z += near_king[t - ek];
-                    n += u[t] != st;
+                    if (u[t] != st)
+                        n++;
                 }
             } else {
                 int j0 = k == BISHOP ? 4 : 0, j1 = k == ROOK ? 4 : 8;
@@ -656,17 +666,61 @@ static void mobility_scan(const Board *b, int mob[2][4], int katt_units[2], int 
                         if (p == OFF)
                             break;
                         z += near_king[t - ek];
-                        n += u[t] != st;
+                        if (u[t] != st)
+                            n++;
                         if (p != EMPTY)
                             break;
                     }
                 }
             }
-            mob[c][k - KNIGHT] += n - W.mob_base[k - KNIGHT];
+            r->n[c][k - KNIGHT] += n;
             if (z) {
-                katt_units[c] += z * W.katt_weight[k - KNIGHT];
-                katt_n[c]++;
+                r->z[c][k - KNIGHT] += z;
+                r->katt_n[c]++;
             }
+        }
+    }
+}
+
+#ifdef ASM68K_MOBSCAN
+void mobility_scan_68k(const Board *b, MobRaw *r, int st);
+#endif
+
+/* mobility_scan(): the stamp, the raw counts (C, routine, or with ASM68K_CHECK both, compared
+ * field for field), then the weights. */
+static void mobility_scan(const Board *b, MobScan *r)
+{
+    MobRaw raw;
+    int st, c, k;
+    if (!near_king_ready)
+        near_king_init();
+    if (++unsafe_stamp == 0) {      /* a byte stamp: the map is cleared every 255 calls */
+        memset(unsafe_mark, 0, sizeof unsafe_mark);
+        unsafe_stamp = 1;
+    }
+    st = unsafe_stamp;
+#if defined(ASM68K_MOBSCAN) && defined(ASM68K_CHECK)
+    {
+        MobRaw cr;
+        mobility_raw_c(b, &cr, st);
+        mobility_scan_68k(b, &raw, st);
+        if (memcmp(&cr, &raw, sizeof cr) != 0) {
+            fprintf(stderr, "mobility_scan: the 68k routine differs from its C\n");
+            abort();
+        }
+    }
+#elif defined(ASM68K_MOBSCAN)
+    mobility_scan_68k(b, &raw, st);
+#else
+    mobility_raw_c(b, &raw, st);
+#endif
+    for (c = 0; c < 2; c++) {
+        r->katt_units[c] = 0;
+        r->katt_n[c] = raw.katt_n[c];
+        for (k = 0; k < 4; k++) {
+            /* small values: 16-bit products (one MULS on the 68000) */
+            r->mob[c][k] = raw.n[c][k] - (short)b->count[MAKE_PIECE(c, k + KNIGHT)] * (short)W.mob_base[k];
+            r->katt_units[c] += (short)raw.z[c][k] * (short)W.katt_weight[k];
         }
     }
 }
@@ -738,7 +792,14 @@ static int king_attack_score(int units, int n)
     long v;
     if (n < 2)
         return 0;
-    v = (long)units * units * (n < 4 ? n : 4) / W.katt_scale;
+    if (units < 128 && W.katt_scale > 0 && W.katt_scale < 65536) {
+        /* the common case in 16 bits (units^2 x 4 < 65,536): MULU and DIVU on the 68000, the same value */
+        unsigned short u2 = (unsigned short)((unsigned short)units * (unsigned short)units);
+        unsigned short q = (unsigned short)(u2 * (unsigned short)(n < 4 ? n : 4))
+                           / (unsigned short)W.katt_scale;
+        v = q;
+    } else
+        v = (long)units * units * (n < 4 ? n : 4) / W.katt_scale;
     return v > W.katt_cap ? W.katt_cap : (int)v;
 }
 
@@ -752,6 +813,25 @@ static int king_attack_score(int units, int n)
  * to the blend (split off on 15 Dec 2026 so that the Texel tuner's feature dump can check its
  * linear form against the evaluation itself, term for term: eval_features() below).
  */
+/* Mobility and the attack on the king, added to the sums mg and eg (White minus Black): one
+ * scan (mobility_scan()); for eval_sums() and for evaluate_with_mobility(). */
+static void add_mobility_terms(const Board *b, int *mg, int *eg)
+{
+    MobScan ms;
+    int k;
+    mobility_scan(b, &ms);
+    if (eval_mobility)
+        for (k = 0; k < 4; k++) {
+            /* weights and differences are small: 16-bit products (one MULS on the 68000) */
+            short d = (short)(ms.mob[WHITE][k] - ms.mob[BLACK][k]);
+            *mg += (short)W.mob_mg[k] * d;
+            *eg += (short)W.mob_eg[k] * d;
+        }
+    if (eval_king_attack)
+        *mg += king_attack_score(ms.katt_units[WHITE], ms.katt_n[WHITE])
+             - king_attack_score(ms.katt_units[BLACK], ms.katt_n[BLACK]);
+}
+
 void eval_sums(const Board *b, int *mg_out, int *eg_out)
 {
     const PawnEntry *pe = pawn_entry(b);
@@ -879,17 +959,8 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
     }
 
     /* Willi II: mobility and the attack on the king (one scan, see mobility_scan()). */
-    if (eval_mobility || eval_king_attack) {
-        int mob[2][4], ku[2], kn[2], k;
-        mobility_scan(b, mob, ku, kn);
-        if (eval_mobility)
-            for (k = 0; k < 4; k++) {
-                mg += W.mob_mg[k] * (mob[WHITE][k] - mob[BLACK][k]);
-                eg += W.mob_eg[k] * (mob[WHITE][k] - mob[BLACK][k]);
-            }
-        if (eval_king_attack)
-            mg += king_attack_score(ku[WHITE], kn[WHITE]) - king_attack_score(ku[BLACK], kn[BLACK]);
-    }
+    if (eval_mobility || eval_king_attack)
+        add_mobility_terms(b, &mg, &eg);
 
     /* Willi II: the piece terms (piece_term_counts()). */
     if (eval_piece_terms) {
@@ -926,12 +997,24 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
     *eg_out = eg;
 }
 
-int evaluate_c(const Board *b)
+/*
+ * The sums before the blend of the last evaluation without mobility and the king attack, and the
+ * board it was made for (Willi III, 19 Dec 2026). The lazy evaluation (search.c) first evaluates
+ * without the two terms; where it then needs them, evaluate_with_mobility() adds the scan's terms
+ * to these sums and blends, where it once ran the whole evaluation again, in C. evaluate_c() and
+ * the 68020-040 routine (m68k/evaluate.s) store them; a routine that does not leaves the board
+ * pointer as the caller set it (0), and the whole evaluation runs. Not static: evaluate.s writes
+ * them.
+ */
+int eval_base_mg, eval_base_eg;
+const Board *eval_base_board;
+
+/* (mg x phase + eg x (24 - phase)) / 24, the KPK verdict, the side to move's view, the tempo. */
+static int eval_blend(const Board *b, int mg, int eg)
 {
     int kpk = eval_kpk ? kpk_probe(b) : -1;
-    int mg, eg, phase, score;
+    int phase, score;
 
-    eval_sums(b, &mg, &eg);
     phase = b->phase > 24 ? 24 : b->phase;
 #if WILLI_MUL16
     /* 16-bit products where the values fit (config.h); the same score. */
@@ -947,6 +1030,39 @@ int evaluate_c(const Board *b)
     if (b->side == BLACK)
         score = -score;
     return score + W.tempo;
+}
+
+int evaluate_c(const Board *b)
+{
+    int mg, eg;
+
+    eval_sums(b, &mg, &eg);
+    if (!eval_mobility && !eval_king_attack) {
+        eval_base_mg = mg;
+        eval_base_eg = eg;
+        eval_base_board = b;
+    }
+    return eval_blend(b, mg, eg);
+}
+
+/* The evaluation with mobility and the king attack, right after one without them of the same
+ * board (search.c, the lazy evaluation): the same value as evaluate(), node for node. */
+int evaluate_with_mobility(const Board *b)
+{
+    int mg = eval_base_mg, eg = eval_base_eg, v;
+    if (eval_base_board != b || !(eval_mobility || eval_king_attack))
+        return evaluate(b);
+    add_mobility_terms(b, &mg, &eg);
+    v = eval_blend(b, mg, eg);
+#ifdef ASM68K_CHECK
+    if (v != evaluate_c(b)) {
+        char fen[100];
+        get_fen(b, fen);
+        fprintf(stderr, "evaluate_with_mobility: %d, the whole evaluation %d, %s\n", v, evaluate_c(b), fen);
+        abort();
+    }
+#endif
+    return v;
 }
 
 /*
@@ -1276,11 +1392,12 @@ int eval_features(const Board *b, int *fmg, int *feg)
     }
     /* mobility (Willi II), as eval_sums() when the option is on; the slots stay 0 when it is off */
     if (eval_mobility) {
-        int mob[2][4], ku[2], kn[2], k;
-        mobility_scan(b, mob, ku, kn);
+        MobScan ms;
+        int k;
+        mobility_scan(b, &ms);
         for (k = 0; k < 4; k++) {
-            fmg[TX_MOB + k] = mob[WHITE][k] - mob[BLACK][k];
-            feg[TX_MOB + 4 + k] = mob[WHITE][k] - mob[BLACK][k];
+            fmg[TX_MOB + k] = ms.mob[WHITE][k] - ms.mob[BLACK][k];
+            feg[TX_MOB + 4 + k] = ms.mob[WHITE][k] - ms.mob[BLACK][k];
         }
     }
     return 0;

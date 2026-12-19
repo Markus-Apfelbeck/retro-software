@@ -40,16 +40,21 @@ python3 -I -B tools/kpkgen.py "$G/kpk" > /dev/null && python3 -I -B tools/kpk_c.
 cmp c/kpk_data.c "$G/kpk_data.c"
 
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror"
-# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi II,
-# the full profile), the light profile on the host, the DS90's configuration (the light profile and
-# its smaller tables), and Willi I from the same tree in both configurations (WILLI_PROFILE=0).
+# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III,
+# the full profile; Willi II from it by its options), the light profile on the host, the DS90's
+# configuration (the light profile and its smaller tables), and Willi I from the same tree in both
+# configurations (WILLI_PROFILE=0).
 check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
   b=$1; cfg=$2; ver=$3; shift 3
   make -s CC="$CC" B="$b" CFLAGS="$*"
   python3 -I -B tests/check.py "$b/willi" "$cfg" "$ver" > "$b/check-$cfg.txt" || { cat "$b/check-$cfg.txt"; exit 1; }
   tail -1 "$b/check-$cfg.txt"
 }
-check build default "Willi II" $STRICT -Wno-long-long
+check build default "Willi III" $STRICT -Wno-long-long
+# Willi II (the full profile before Willi III) from the same build, by its options
+python3 -I -B tests/check.py build/willi default "Willi II" Mobility=true KingAttack=true LazyEval=false LazyMargin=150 \
+  > build/check-willi2.txt || { cat build/check-willi2.txt; exit 1; }
+tail -1 build/check-willi2.txt
 check build-light default "Willi II light" $STRICT -Wno-long-long -DWILLI_PROFILE=1
 check build-dnix dnix "Willi II light" $STRICT -DDNIX
 check build-willi1 default "Willi I" $STRICT -Wno-long-long -DWILLI_PROFILE=0

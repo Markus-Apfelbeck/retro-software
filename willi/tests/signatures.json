@@ -1,5 +1,5 @@
 {
-  "comment": "Willi's versions, defined by their searches. A build of any target is correct when it reproduces every line of its version for its configuration: the bench positions of uci/main.c searched to a fixed depth (nodes and the signature over best moves, scores and node counts), the perft suite, the tree self-test and the search's own A/B test. 'default' is a build with c/config.h's defaults; 'dnix' is the DIAB DS90's configuration (-DDNIX: no 64-bit integer, 16-bit blend, 1 MB table) built on any machine. Since Willi II the versions are also profiles of one tree (c/config.h, WILLI_PROFILE): 'Willi II' is the full profile (a default build on a host or a 68020 and later), 'Willi II light' the light one (-DWILLI_PROFILE=1 on a host; the default of -DDNIX and of the 68000 and 68010), 'Willi I' the same tree with every Willi II option off (-DWILLI_PROFILE=0, or the option Profile=willi-I); each is checked in its own build (build.sh).",
+  "comment": "Willi's versions, defined by their searches. A build of any target is correct when it reproduces every line of its version for its configuration: the bench positions of uci/main.c searched to a fixed depth (nodes and the signature over best moves, scores and node counts), the perft suite, the tree self-test and the search's own A/B test. 'default' is a build with c/config.h's defaults; 'dnix' is the DIAB DS90's configuration (-DDNIX: no 64-bit integer, 16-bit blend, 1 MB table) built on any machine. Since Willi II the versions are also profiles of one tree (c/config.h, WILLI_PROFILE): 'Willi II' is the full profile (a default build on a host or a 68020 and later), 'Willi II light' the light one (-DWILLI_PROFILE=1 on a host; the default of -DDNIX and of the 68000 and 68010), 'Willi I' the same tree with every Willi II option off (-DWILLI_PROFILE=0, or the option Profile=willi-I); each is checked in its own build (build.sh). Since Willi III (19 Dec 2026) the full profile is 'Willi III' (a default build on a host or a 68020 and later); 'Willi II', the full profile before it, is searched by the same build with the options Mobility=true KingAttack=true LazyEval=false LazyMargin=150 set before each line's own (tests/check.py).",
   "versions": {
     "Willi I": {
       "bench": [
@@ -53,6 +53,7 @@
         {"config": ["default"], "depth": 8, "options": ["PawnStructure=true"], "nodes": 834882, "signature": "3ee60161"},
         {"config": ["default"], "depth": 8, "options": ["PieceTerms=true"], "nodes": 724959, "signature": "b9a51499"},
         {"config": ["default"], "depth": 8, "options": ["TTEval=true"], "nodes": 640871, "signature": "ad1d2a13"},
+        {"config": ["default"], "depth": 8, "options": ["LazyEval=true"], "nodes": 823986, "signature": "15b0326b"},
         {"config": ["default"], "depth": 8, "options": ["Profile=light"], "nodes": 1072164, "signature": "c530bcbe"},
         {"config": ["default"], "depth": 8, "options": ["Profile=willi-I"], "nodes": 1736736, "signature": "1f5e20b3"},
         {"config": ["default"], "depth": 8, "options": ["Hash=1"], "nodes": 867670, "signature": "eb941151"},
@@ -78,7 +79,7 @@
         {"config": ["default", "dnix"], "depth": 8, "options": ["Mobility=true", "Hash=1"], "nodes": 1099541, "signature": "e8d3d436"},
         {"config": ["default", "dnix"], "depth": 8, "options": ["KingAttack=true", "Hash=1"], "nodes": 1076531, "signature": "836358fb"},
         {"config": ["default"], "depth": 8, "options": ["ContHistory=true"], "nodes": 1069037, "signature": "1c72ba20"},
-        {"config": ["default"], "depth": 8, "options": ["Profile=full"], "nodes": 849037, "signature": "427eb386"},
+        {"config": ["default"], "depth": 8, "options": ["Profile=full"], "nodes": 813954, "signature": "be493a82"},
         {"config": ["default", "dnix"], "depth": 6, "options": ["Profile=willi-I", "Hash=1"], "nodes": 370311, "signature": "0f00bca1"},
         {"config": ["default", "dnix"], "depth": 8, "options": ["Hash=1"], "nodes": 1091598, "signature": "75a03e13"},
         {"config": ["default", "dnix"], "depth": 6, "options": ["Hash=1"], "nodes": 233622, "signature": "b3d59257"},
@@ -93,6 +94,44 @@
       "perft_suite": {"config": ["default", "dnix"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
       "verify": {"config": ["default", "dnix"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
       "abtest": {"config": ["default", "dnix"], "file": "abtest.fen", "depth": 4, "differ": 0}
+    },
+    "Willi III": {
+      "bench": [
+        {"config": ["default"], "depth": 6, "options": ["Hash=8"], "nodes": 195172, "signature": "d263c620"},
+        {"config": ["default"], "depth": 8, "options": [], "nodes": 813954, "signature": "be493a82"},
+        {"config": ["default"], "depth": 6, "options": [], "nodes": 195172, "signature": "d263c620"},
+        {"config": ["default"], "depth": 5, "options": [], "nodes": 90368, "signature": "5b3a29b9"},
+        {"config": ["default"], "depth": 8, "options": ["TunedEval=false"], "nodes": 696546, "signature": "1f315b7e"},
+        {"config": ["default"], "depth": 8, "options": ["Mobility=true"], "nodes": 836648, "signature": "eafacc78"},
+        {"config": ["default"], "depth": 8, "options": ["KingAttack=true"], "nodes": 833344, "signature": "8db3a464"},
+        {"config": ["default"], "depth": 8, "options": ["Mobility=true", "KingAttack=true"], "nodes": 819772, "signature": "798fdb32"},
+        {"config": ["default"], "depth": 8, "options": ["Mobility=true", "KingAttack=true", "LazyMargin=150"], "nodes": 823986, "signature": "15b0326b"},
+        {"config": ["default"], "depth": 8, "options": ["Mobility=true", "KingAttack=true", "LazyEval=false"], "nodes": 849037, "signature": "427eb386"},
+        {"config": ["default"], "depth": 8, "options": ["PasserKings=false"], "nodes": 811987, "signature": "001a2c67"},
+        {"config": ["default"], "depth": 8, "options": ["PawnEndings=false"], "nodes": 813013, "signature": "dde309ca"},
+        {"config": ["default"], "depth": 8, "options": ["KPK=false"], "nodes": 813954, "signature": "be493a82"},
+        {"config": ["default"], "depth": 8, "options": ["LateMovePruning=false"], "nodes": 1044207, "signature": "8994a855"},
+        {"config": ["default"], "depth": 8, "options": ["History2=false"], "nodes": 820324, "signature": "cd65a1ee"},
+        {"config": ["default"], "depth": 8, "options": ["ContHistory=false"], "nodes": 822912, "signature": "9c3ff625"},
+        {"config": ["default"], "depth": 8, "options": ["QSearchTT=false"], "nodes": 1069037, "signature": "1c72ba20"},
+        {"config": ["default"], "depth": 8, "options": ["StrongerReductions=false"], "nodes": 1136589, "signature": "269383e9"},
+        {"config": ["default"], "depth": 8, "options": ["DeepRFP=false"], "nodes": 973879, "signature": "d9fcf8a2"},
+        {"config": ["default"], "depth": 8, "options": ["ThreatMoves=true"], "nodes": 1228890, "signature": "2867934a"},
+        {"config": ["default"], "depth": 8, "options": ["SafeChecks=true"], "nodes": 786187, "signature": "2e4c309d"},
+        {"config": ["default"], "depth": 8, "options": ["BishopPair=false"], "nodes": 871202, "signature": "6b6a3f9e"},
+        {"config": ["default"], "depth": 8, "options": ["PawnStructure=true"], "nodes": 898820, "signature": "ca2f3d76"},
+        {"config": ["default"], "depth": 8, "options": ["PieceTerms=true"], "nodes": 758426, "signature": "5f8d4b5f"},
+        {"config": ["default"], "depth": 8, "options": ["TTEval=true"], "nodes": 625856, "signature": "d78101fb"},
+        {"config": ["default"], "depth": 8, "options": ["Profile=light"], "nodes": 1072164, "signature": "c530bcbe"},
+        {"config": ["default"], "depth": 8, "options": ["Profile=willi-I"], "nodes": 1736736, "signature": "1f5e20b3"},
+        {"config": ["default"], "depth": 8, "options": ["Hash=1"], "nodes": 834011, "signature": "e59f0f33"},
+        {"config": ["default"], "depth": 6, "options": ["Hash=1"], "nodes": 195480, "signature": "2dea006e"},
+        {"config": ["default"], "depth": 5, "options": ["Hash=1"], "nodes": 90378, "signature": "9864d143"},
+        {"config": ["default"], "depth": 4, "options": ["Hash=1"], "nodes": 39998, "signature": "b658f6e1"}
+      ],
+      "perft_suite": {"config": ["default"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
+      "verify": {"config": ["default"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
+      "abtest": {"config": ["default"], "file": "abtest.fen", "depth": 4, "differ": 0}
     }
   }
 }

@@ -77,13 +77,14 @@
 #include "lmr.h"
 
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
- * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT and
- * the continuation history in the full one; TTEval (not yet measured) is off in both. */
+ * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
+ * the continuation history and (Willi III) LazyEval in the full one; TTEval (not yet
+ * measured) is off in both. */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -96,17 +97,18 @@ int profile_by_name(const char *name)
 
 /* The options of a profile (config.h), the build's defaults included: the selectivity of
  * Willi I stays on in every profile; each Willi II change is on from the light profile up,
- * Mobility, KingAttack, QSearchTT and the continuation history only in the full one (on the
- * 68000 each of them cost more time than it gained: CHANGELOG.md). The options not yet
+ * QSearchTT, the continuation history and LazyEval only in the full one (on the 68000 each
+ * of them cost more time than it gained: CHANGELOG.md). Mobility and KingAttack were in the
+ * full profile of Willi II; Willi III has them off everywhere (config.h). The options not yet
  * measured (TTEval, PawnStructure, PieceTerms, ThreatMoves, SafeChecks) are left as they are. */
 void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
     OPT.lmp = OPT.history2 = OPT.stronger_reductions = OPT.deep_rfp = w2;
-    OPT.qs_tt = full;
+    OPT.qs_tt = OPT.lazy_eval = full;
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
-    eval_mobility = eval_king_attack = full;
+    eval_mobility = eval_king_attack = 0;     /* Willi III: off in every profile (config.h) */
     if (eval_tuned != w2)
         eval_use_tuned(w2);         /* rebuilds the tables and clears the pawn table */
     search_profile = profile;
@@ -821,6 +823,26 @@ static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const 
 typedef int (*QsFn)(int alpha, int beta, int ply, int check);
 static int qsearch_c(int alpha, int beta, int ply, int check);
 
+/* Lazy evaluation in the quiescence (option LazyEval): the margin by which the evaluation
+ * without mobility and the king attack must clear the window. 100: at equal 68040 time against
+ * Willi I, 100 gave +189.2 [+174.2, +204.9] and 150 (converted to the same scan's speed) +188.9,
+ * a tie that the cheaper margin takes (19 Dec 2026). With both terms off (Willi III's default)
+ * the option changes nothing. */
+#ifndef LAZY_MARGIN
+#define LAZY_MARGIN 100
+#endif
+int lazy_margin = LAZY_MARGIN;              /* UCI LazyMargin */
+
+static int evaluate_without_mobility(const Board *b)
+{
+    int m = eval_mobility, k = eval_king_attack, v;
+    eval_mobility = eval_king_attack = 0;
+    v = evaluate(b);
+    eval_mobility = m;
+    eval_king_attack = k;
+    return v;
+}
+
 /* Search one capture, promotion or evasion of the quiescence with qs; its score from our side. */
 static int qsearch_move(u32 m, int alpha, int beta, int ply, QsFn qs)
 {
@@ -1018,6 +1040,19 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
         stand = sev = hit.eval;
         if ((hit.bound == TT_LOWER && hit.score > stand) || (hit.bound == TT_UPPER && hit.score < stand))
             stand = hit.score;
+    } else if (OPT.lazy_eval && (eval_mobility || eval_king_attack)) {
+        /* Lazy evaluation (Willi full, 18 Dec 2026): the evaluation without mobility and the
+         * king attack first, the 68k routine's case; only where that leaves the stand-pat
+         * decision open by less than lazy_margin does the full evaluation, its scan of every
+         * piece's moves, run. Far above beta or far below alpha, the two terms would not
+         * change what the quiescence does with the value. */
+        int base;
+        eval_base_board = 0;
+        base = evaluate_without_mobility(B);
+        if (base - lazy_margin >= beta || base + lazy_margin <= alpha) {
+            stand = sev = base;
+        } else
+            stand = sev = evaluate_with_mobility(B);
     } else {
         stand = sev = evaluate(B);
     }
@@ -1115,6 +1150,28 @@ static void static_threats(Board *b, Threats *t)
         if (en_prise(b, s))
             t->sq[t->n++] = s;
     }
+}
+
+/* The value of the side to move's most valuable knight, bishop, rook or queen en prise, or 0: the
+ * pieces sorted by kind in one pass, then asked from the queen down (piece_value[] orders the
+ * kinds so); the first one en prise answers (Willi III, 19 Dec 2026). On the bench positions, 62 %
+ * of the nodes that ask have a piece en prise: the order saves tests. */
+static int max_en_prise_value(Board *b)
+{
+    const int *sq = SQUARES(b);
+    int at[8][10], n[8], us = b->side, i, k;  /* squares by kind (at most 10 of a kind) */
+    n[KNIGHT] = n[BISHOP] = n[ROOK] = n[QUEEN] = 0;
+    for (i = 0; i < b->pcount[us]; i++) {
+        int s = b->plist[us][i];
+        k = KIND(sq[s]);
+        if (k >= KNIGHT && k <= QUEEN)
+            at[k][n[k]++] = s;
+    }
+    for (k = QUEEN; k >= KNIGHT; k--)
+        for (i = 0; i < n[k]; i++)
+            if (en_prise(b, at[k][i]))
+                return piece_value[k];
+    return 0;
 }
 
 /* Does m answer a threat: move a threatened piece, take the threatening piece, or block? */
@@ -1266,7 +1323,24 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     /* The table keeps the static evaluation of the position (tt_store below): a hit saves
      * the evaluation. A hit from a node in check stores none (0), but the same position is
      * in check here too, so its value is never read. */
-    eval = static_eval = incheck ? -INF : tthit ? hit.eval : evaluate(B);
+    if (incheck)
+        eval = static_eval = -INF;
+    else if (tthit)
+        eval = static_eval = hit.eval;
+    else if (OPT.lazy_eval && (eval_mobility || eval_king_attack)) {
+        /* Lazy evaluation here too (see qsearch_c()): the rules below compare the static
+         * evaluation with beta (reverse futility, the null move) or with alpha less at most
+         * 350 (futility); far enough outside on either side, the two terms would not change
+         * which rule applies. */
+        int base;
+        eval_base_board = 0;
+        base = evaluate_without_mobility(B);
+        if (base - lazy_margin >= beta || base + lazy_margin + 350 <= alpha)
+            eval = static_eval = base;
+        else
+            eval = static_eval = evaluate_with_mobility(B);
+    } else
+        eval = static_eval = evaluate(B);
     /* Willi II (SearchOptions.tt_eval; off in Willi I): a stored bound on the right side of
      * the static evaluation replaces it for the pruning rules below (reverse futility, the
      * null move's condition, futility): a searched bound is better information than the
@@ -1295,17 +1369,23 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      */
     if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= (OPT.deep_rfp ? 6 : 3)
         && beta > -MATE_BOUND && beta < MATE_BOUND && eval - (OPT.deep_rfp ? 80 : 100) * depth >= beta) {
-        NEED_THREATS();
-        if (OPT.deep_rfp) {
-            int i, lost = 0;
+        /* The rule needs only the most valuable piece en prise: without the list, the pieces are
+         * asked queen first and the first one en prise answers (Willi III, 19 Dec 2026; the same
+         * value as from the list, fewer en-prise tests). The list is built later if a rule below
+         * asks for it. */
+        int i, lost = 0;
+        if (threats_known) {
             for (i = 0; i < th.n; i++) {
                 int value = piece_value[KIND(SQUARES(B)[th.sq[i]])];
                 if (value > lost)
                     lost = value;
             }
+        } else
+            lost = max_en_prise_value(B);
+        if (OPT.deep_rfp) {
             if (eval - lost - 80 * depth >= beta)
                 return eval - lost;
-        } else if (th.n == 0)
+        } else if (lost == 0)
             return eval;
     }
 

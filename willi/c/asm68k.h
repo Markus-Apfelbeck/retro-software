@@ -23,6 +23,7 @@
  *   ASM68K_SORT        the picker's sort   sortstable.s (68000 instructions in both sets)
  *   ASM68K_PICKCAP     the capture stage   pickcap.s (68000 instructions in both sets)
  *   ASM68K_PICKQUIET   the quiet stage     pickquiet.s (68000 instructions in both sets)
+ *   ASM68K_MOBSCAN     the mobility scan   mobscan.s (68000 instructions in both sets)
  * ASM68K switches all of them on (the NeXT build). ASM68K_CHECK runs each routine that is on
  * beside its C on every call and aborts on a difference. ASM68K_ANY is defined when any one
  * is on: the layout checks at start-up then apply.
@@ -50,6 +51,7 @@
 #define ASM68K_SORT
 #define ASM68K_PICKCAP
 #define ASM68K_PICKQUIET
+#define ASM68K_MOBSCAN
 #endif
 
 #if defined(ASM68K_GENCAP) || defined(ASM68K_ENPRISE) || defined(ASM68K_SEEATT) \
@@ -57,7 +59,7 @@
     || defined(ASM68K_ATTACKED) || defined(ASM68K_GIVESCHECK) || defined(ASM68K_SEEGE) \
     || defined(ASM68K_PAWNFILL) || defined(ASM68K_QSEARCH) || defined(ASM68K_CHECKINFO) \
     || defined(ASM68K_LEGALNIC) || defined(ASM68K_LEGALFILT) || defined(ASM68K_SORT) \
-    || defined(ASM68K_PICKCAP) || defined(ASM68K_PICKQUIET)
+    || defined(ASM68K_PICKCAP) || defined(ASM68K_PICKQUIET) || defined(ASM68K_MOBSCAN)
 #define ASM68K_ANY
 #endif
 

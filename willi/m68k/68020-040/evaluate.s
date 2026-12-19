@@ -351,6 +351,9 @@ Lev_pk1_next:
 	dbra d3,Lev_pk1_loop
 Lev_pk1_end:
 Lev_pkend:
+	movel d6,_eval_base_mg
+	movel d7,_eval_base_eg
+	movel a0,_eval_base_board
 	movel a0@(1588),d0
 	moveq #24,d1
 	cmpl d1,d0

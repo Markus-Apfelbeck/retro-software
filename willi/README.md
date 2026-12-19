@@ -13,8 +13,9 @@ R800 (MSX).
 | CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
-The current version is **Willi II** (`CHANGELOG.md`), in two profiles: **full** for the 68020 and
-later, **light** for the 68000 and 68010 (section "Profiles"). The programs above still run Willi I.
+The current version is **Willi III** (`CHANGELOG.md`): the full profile for the 68020 and later;
+the light profile for the 68000 and 68010 is still Willi II light (section "Profiles"). The
+programs above still run Willi I.
 
 ## What is in it
 
@@ -83,7 +84,7 @@ starts (the UCI option `Profile`, or `willi bench D Profile=light`):
 
 | Profile | Default for | What is on | Tables |
 |---|---|---|---|
-| `full` | the 68020 to 68060, hosts | every change of Willi II | the build's (`WILLI_TT_MB`, 8 MB by default) |
+| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, and LazyEval (Willi III) | the build's (`WILLI_TT_MB`, 8 MB by default) |
 | `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack, QSearchTT and the continuation history | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
 | `willi-I` | (the reference) | Willi I, node for node | |
 
@@ -101,17 +102,23 @@ own signatures, and each was measured against Willi I at fixed nodes and convert
 equal time on every 68k processor; the full profile is the default for the 68020 and later as decided
 for this release, and the stronger one only where nodes, not time, are counted.
 
+Willi III (19 Dec 2026) measured the full profile at equal 68040 time directly, by self-play
+against Willi II as released, each side with the nodes the same 68040 time buys: mobility and the
+king attack cost more time than they gain even when evaluated lazily (-25.3 Elo [-37.0, -13.8]),
+and the full profile without them, LazyEval on, is **+180.0 Elo [+168.1, +192.2]** stronger than
+Willi II at equal 68040 time (2,726 games). Its clocks a node on the 68040 are about Willi I's.
+
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light) and table size,
+Willi II light, Willi III) and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. Every
 build of every machine must reproduce them:
 
 ```
-build/willi bench 6               bench total d6 nodes 186263 signature 7dbf3747
-build/willi bench 6 Hash=1        bench total d6 nodes 186507 signature e62ee37b
+build/willi bench 6               bench total d6 nodes 195172 signature d263c620
+build/willi bench 6 Hash=1        bench total d6 nodes 195480 signature 2dea006e
 build/willi bench 6 Profile=light bench total d6 nodes 233594 signature 2e28cdbb
 build/willi bench 6 Profile=willi-I  bench total d6 nodes 369953 signature d9cad803
 ```
@@ -133,8 +140,8 @@ sh willi/build.sh
 ```
 
 It checks the public-text rules, generates the routines, the KPK bitbase and the reduction table
-again and compares them with the committed files, builds the C as strict C89 five times (Willi II
-full and light on the host, the DS90's configuration, Willi I in both configurations) and runs each
+again and compares them with the committed files, builds the C as strict C89 five times (Willi III
+and Willi II light on the host, Willi II from the first by its options, the DS90's configuration, Willi I in both configurations) and runs each
 against its version in `tests/signatures.json` (about a minute). With
 GNU as for m68k installed (`binutils-m68k-linux-gnu`) it also assembles both routine sets.
 
