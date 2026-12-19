@@ -36,7 +36,7 @@ cd "$HERE"
 : "${SOURCE_DATE_EPOCH:=1797292800}"
 export SOURCE_DATE_EPOCH
 REL=calcsim-chess-c64-2026.2
-DEVCOMMIT=94f5f1a
+DEVCOMMIT=8f555b0
 for tool in python3 acme c1541; do
   command -v "$tool" > /dev/null || { echo "build.sh: $tool is not installed (README, Build it)" >&2; exit 1; }
 done

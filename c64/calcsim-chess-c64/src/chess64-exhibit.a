@@ -20,6 +20,7 @@ EPK1V	= 16	; the mop-up for the side with mating material: per step of the weak 
 EPK2V	= 8	; ... and per step the kings come closer
 FSBX	= 1	; speed, the same trees: the vertical rays by SBX
 FSENT	= 1	; speed, the same trees: the sentinel board (the slot column at BRD + $88)
+FAKU	= 1	; ATTKD's rook rays unrolled, the others as loops: the same search; all eight no longer fit (2026.3)
 ; the program around it
 FBOOK2	= 1	; the opening books in RAM, both colours
 FPON	= 1	; pondering: the program thinks on the opponent's time ...
