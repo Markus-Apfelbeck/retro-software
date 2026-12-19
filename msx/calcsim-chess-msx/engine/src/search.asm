@@ -516,7 +516,25 @@ SRLOOP: call    PICK
         sub     l
         ld      a,d
         sbc     a,h
+        IF FQCK
+;  FQCK: unless it gives a direct check. A futile quiet move that checks is
+;  searched: its child, in check right below the frontier, searches every
+;  evasion (FQSC), so a check at the horizon that wins material by force (a
+;  fork, a mate) is seen one ply earlier. Discovered checks stay pruned
+;  (QCKT does not see them).
+        jr      c,SRMK                  ; alpha < FUTV: searched
+        ld      a,(STM)
+        xor     8
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      c,(hl)                  ; C = the enemy king's square
+        ld      hl,(MVCUR)
+        call    QCKT
+        jp      z,SRNEXT                ; no direct check: pruned
+        ELSE
         jp      nc,SRNEXT
+        ENDIF
 SRMK:
         IF FEVF
         ld      a,(INCHK)               ; FEVF: in check, a move that cannot be legal is skipped unmade

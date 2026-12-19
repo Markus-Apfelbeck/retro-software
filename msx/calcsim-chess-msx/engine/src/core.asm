@@ -477,6 +477,9 @@ PEQH    EQU 2
         DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
         ASSERT  0
         ENDIF
+        IFNDEF FQCK
+        DEFINE FQCK 0                   ; 1: a futile quiet move at DEPTH 1 that gives a direct check is searched (QCKT)
+        ENDIF
         IFNDEF XCAP
         DEFINE XCAP 0                   ; N > 0: a check extension (and FONE's) only while PLY + DEPTH < CDEP + N
         ENDIF                           ; (search.asm XCAPT); 0: uncapped, as Xaver 1 to III

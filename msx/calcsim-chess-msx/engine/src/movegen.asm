@@ -453,9 +453,9 @@ THRT:   ld      a,(MTO)
         ret
         ENDIF
 
-        IF FLMP
+        IF FLMP || FQCK
 ;------------------------------------------------------------------------------
-; QCKT - does a quiet move give a direct check? (for FLMP)
+; QCKT - does a quiet move give a direct check? (for FLMP and FQCK)
 ;
 ;   The test on the board before the move: castling and under-promotions
 ;   (flag AND 47h) never; the king never; otherwise the piece on 'from' would
