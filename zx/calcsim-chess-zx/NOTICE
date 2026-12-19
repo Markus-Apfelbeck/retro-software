@@ -1,4 +1,4 @@
-CalcSim Chess ZX Spectrum 2026.1: notice on its parts and their terms
+CalcSim Chess ZX Spectrum 2026.1 and 2026.2: notice on its parts and their terms
 
 1. The program and the engine
 
@@ -17,7 +17,17 @@ CalcSim Chess ZX Spectrum 2026.1: notice on its parts and their terms
    Quirkafleeg is in this program, and its code was neither read nor
    disassembled. The title page credits the convention.
 
-3. What is not here
+3. The cartridge's compressor and decoder (2026.2)
 
-   No ROM. The program prints with the character set of the Spectrum's own
-   ROM at run time. sjasmplus is not included.
+   The Interface 2 cartridge (src/cart.asm) is compressed with ZX0 and
+   unpacked by its Z80 "standard" decoder: third_party/zx0, unchanged from
+   https://github.com/einar-saukas/ZX0 (commit ecde3a2a), Copyright (c) 2021
+   Einar Saukas, BSD 3-Clause License (third_party/zx0/LICENSE; the decoder
+   by Einar Saukas and Urusergi). The cartridge's character set was drawn for
+   this program (tools/font.py); it is not the Spectrum's.
+
+4. What is not here
+
+   No ROM of Sinclair's or Amstrad's. The tapes print with the character set
+   of the Spectrum's own ROM at run time; the cartridge, which replaces that
+   ROM, carries its own. sjasmplus is not included.

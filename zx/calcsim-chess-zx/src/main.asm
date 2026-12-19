@@ -294,11 +294,7 @@ START:  di
         ld      i,a
         im      2
         call    STRIPCLR
-        call    CLS
-        ld      bc,080Ah
-        ld      hl,T_START
-        ld      e,C_TEXT
-        call    PRATA
+        call    TITLEP                  ; the title page while the engine starts
         ld      a,FPS
         ld      b,4                     ; the caller's segment list: 7FFDh values (banks 4, 6, 1, 3)
         ld      c,4
@@ -360,11 +356,7 @@ START:  di
         ld      bc,255
         ld      (hl),0C3h
         ldir
-        call    CLS
-        ld      bc,080Ah
-        ld      hl,T_START
-        ld      e,C_TEXT
-        call    PRATA
+        call    TITLEP                  ; the title page while the engine starts
         ld      a,FPS
         ld      b,2                     ; keep page 2: no segment (MACH 1)
         call    A_INIT                  ; about 0.8 s
@@ -387,7 +379,7 @@ START2: ld      a,0FFh
         ld      a,1
         ld      (CLKON),a
         ei
-        call    TITLE
+        call    TITLEN                  ; the engine's name on it, then a key
         call    NEWGAME
         jp      MAINLP
 

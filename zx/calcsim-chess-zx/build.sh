@@ -11,7 +11,10 @@
 #   (6) the 128K tape, build/calcsim-chess-zx128-<release>.tap: the same source with -DMODEL128=1 (main.asm's 128K
 #       memory map: the program at 6000h, the record in bank 7, the cold text at FB00h in bank 0, rows 17-23 the
 #       analysis strip, strip.asm) on the engine's ZX Spectrum 128K build, zx128.bin (MACH 2: the table in banks 4, 6),
-#       built before step (5).
+#       built before step (5);
+#   (7) the ZX Interface 2 cartridge, build/calcsim-chess-zx-<release>.rom (16 KB, src/cart.asm): the 48K tape's
+#       program, engine and cold text as one image, ZX0-compressed (third_party/zx0: the compressor built here with cc,
+#       the Z80 decoder), and the character set of tools/font.py at 3D00h; needs a C compiler.
 # sjasmplus writes its SAVEBIN output even when a later pass reports errors, so the output is deleted unless the log
 # ends in "Errors: 0".
 # Needs: sjasmplus 1.21.0 and Python 3.
@@ -53,9 +56,32 @@ echo "$log" | grep -E "rror|arning|program|cold"
 if ! echo "$log" | grep -q "^Errors: 0,"; then rm -f build/CHESSZX128.BIN build/CHESSZX128C.BIN; echo "BUILD FAILED: src/main.asm (128K)"; exit 1; fi
 python3 tools/mktap.py --name "CalcSim128" --uilimit 0x7AF0 "build/$tap128" build/CHESSZX128.BIN 0x6000 \
     "$E/zx128.bin" 0x8100 build/CHESSZX128C.BIN 0xFB00 || exit 1
+# the Interface 2 cartridge (src/cart.asm): the 48K tape's program, engine and cold text as one image 6900h-BFFFh,
+# compressed with ZX0 (third_party/zx0, built here with the C compiler), the boot code and decoder, the font
+rom=calcsim-chess-zx-$rel.rom
+cc -O2 -o build/zx0 third_party/zx0/src/zx0.c third_party/zx0/src/optimize.c third_party/zx0/src/compress.c \
+    third_party/zx0/src/memory.c 2> build/zx0-cc.log || { cat build/zx0-cc.log; echo "BUILD FAILED: zx0"; exit 1; }
+python3 tools/font.py src/gen/font.inc || exit 1
+python3 - build/CHESSZX.BIN "$E/zx48t.bin" build/CHESSZX2.BIN "$gap" build/cart-payload.bin <<'PY' || exit 1
+import sys
+prog, eng, cold = (open(f, 'rb').read() for f in sys.argv[1:4])
+gap = int(sys.argv[4], 0)
+img = bytearray(0xC000 - 0x6900)                  # 6900h-BFFFh: the program, zeros to 80FFh, the engine, its cold text
+img[:len(prog)] = prog
+img[0x8100 - 0x6900:0x8100 - 0x6900 + len(eng)] = eng
+img[gap - 0x6900:gap - 0x6900 + len(cold)] = cold
+open(sys.argv[5], 'wb').write(img)
+PY
+rm -f build/cart-payload.zx0
+build/zx0 -f build/cart-payload.bin build/cart-payload.zx0 > build/zx0.log 2>&1 || { cat build/zx0.log; exit 1; }
+log=$(cd src && sjasmplus --nologo --sym=../build/cart.sym --lst=../build/cart.lst cart.asm 2>&1)
+echo "$log" | grep -E "rror|arning|cartridge"
+if ! echo "$log" | grep -q "^Errors: 0,"; then rm -f build/CART.ROM; echo "BUILD FAILED: src/cart.asm"; exit 1; fi
+mv build/CART.ROM "build/$rom"
+echo "build/$rom: $(wc -c < "build/$rom") bytes"
 sums=../images/SHA256SUMS
 [ -f "$sums" ] || exit 0
-for t in "$tap" "$tap128"; do
+for t in "$tap" "$tap128" "$rom"; do
     grep -q " $t\$" "$sums" || continue
     want=$(grep " $t\$" "$sums" | cut -d' ' -f1)
     got=$(python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "build/$t")

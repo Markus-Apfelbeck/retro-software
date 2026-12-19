@@ -5,7 +5,6 @@
 
 T_NAME1:  DB "CalcSim Chess", 0
 T_NAME2:  DB "ZX Spectrum", 0
-T_START:  DB "Starting the engine", 0
 T_WHITE:  DB "White  "                  ; (7 characters, no 0: DRAWCLKS copies 7)
 T_BLACK:  DB "Black  "
 T_LEVEL:  DB "Level ", 0

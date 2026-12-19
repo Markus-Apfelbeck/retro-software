@@ -166,16 +166,17 @@ MKFEN:  ld      (EDTMP),a
 
 
 ;------------------------------------------------------------------------------
-; TITLE - the title page, until a key
+; TITLEP - the title page without the engine's line, drawn before ENG_INIT (about 0.8 s on the 48K: the
+; page shows while the engine builds its tables); TITLEN - the engine's line (row 3), then a key
 ;------------------------------------------------------------------------------
-TITLE:  xor     a
+TITLEP: xor     a
         ld      (CLKVIS),a
         call    CLS
         ld      hl,TITLET
         ld      b,1
 .t1:    ld      a,(hl)
         cp      0FFh
-        jr      z,.t3
+        ret     z
         push    hl
         call    STRLEN                  ; centred
         ld      c,a
@@ -197,7 +198,7 @@ TITLE:  xor     a
         call    ADDA
         inc     b
         jr      .t1
-.t3:    ld      de,MSGBUF               ; the engine's name and the release
+TITLEN: ld      de,MSGBUF               ; the engine's name
         ld      hl,T_ENGINE
         call    STRCPY
         ld      hl,(ENAME)
