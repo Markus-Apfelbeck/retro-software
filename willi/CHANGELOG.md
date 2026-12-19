@@ -56,6 +56,11 @@ alpha = beta = 0.05; Elo with its 95 % interval from the pair variance.
   Willi III takes 0.42 times Willi II's clocks a node. The light profile on the 68000 (the DS90's
   configuration): 19,485 / 19,980 / 20,444 / 20,956 -> 19,196 / 19,587 / 19,950 / 20,392.
 
+Same nodes, 19 Dec 2026: the program's UCI name for the full profile is "Willi III" (the first
+Willi III build still answered "Willi II"); reverse futility finds each kind's pieces by their count
+instead of sorting the piece list first (68040, bench d5 and d6: 3,290 / 3,318 -> 3,270 / 3,292
+clocks a node).
+
 ## Willi II, 18 Dec 2026
 
 Willi II gathers nine tested changes of play: evaluation knowledge, a first fit of the
