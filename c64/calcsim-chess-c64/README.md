@@ -92,7 +92,15 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
 - **The tactical set:** the 14 decisive mistakes of LEO III in a 40-game match, at 15 s a move; LEO VII.2 still
   plays 9 of the 14 losing moves, the same moves as LEO VII.1 (`tests/expected/tactical-15s.txt`). They are mostly depth: the losing line lies
   beyond what 15 seconds reach on a 1 MHz machine.
-[[README-RELEASED]]
+- **The released program:** 10 boots each on PAL and NTSC from the play disk (title, load, the first reply); the
+  tables at start and after a search (byte for byte LEO VII.1's); every key; a reference game played through the
+  interface; the captured-pieces trays; the 506-ply game that fills the game record twice; pondering with hits and
+  misses; the score file with a full, write-protected or missing disk; the statistics overlay shown, with another
+  build's file and with none (the note "insert the CHESS64 disk", then F7 a new game); the screen borders while
+  thinking; and two 6-game matches at the 15 s level, one on each video standard, all to a FIDE end: own clock
+  13.61 s a move on average (PAL), 13.28 s (NTSC), at most 31.82 s; in machine time the running mean stayed at
+  most 14.64 s (PAL) and 14.69 s (NTSC). Known: with the disk taken out during a game, the museum's emulator
+  shows the note on PAL but waits for the 1541 on NTSC (calcsim #4509).
 
 `tests/README.md` says how each test is run. The emulator-free ones run with `sh tests/run.sh` (and in `build.sh`).
 
@@ -100,7 +108,8 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
 
 | What | Result | Method |
 |---|---|---|
-[[README-MEASURED]]
+| LEO VII.2 against LEO VII.1 | 1,039/2,000 (+755 =568 −677), +13.6 Elo [+1.9, +25.2] | self-play, 2,000 games (1,000 openings, both colours), pre-registered with a fixed length; the interval lies above 0; at the 15 s level (an average of 14.0 s of credit a move, at most 31 s for one), both programs with the same emulated time, pondering on, books off, openings from the CC0 ECO list each played with both colours, the bot form's engine on both sides; 95 % interval |
+| LEO VII.2 against LEO VII | 517.5/1,000 (+378 =279 −343), +12.2 Elo [−4.1, +28.5] | self-play, 1,000 games (500 openings, both colours), the same conditions; 95 % interval. It holds 0: no difference is shown at this length |
 | LEO VII.1 against Quirkafleeg C64 v1.0.4 | 167 of 300 (+140 =54 −106), +40 Elo [+4, +76] | a 300-game match on 18 Dec 2026: 150 set openings of 8 moves, each with both colours; 15 min + 10 s; books and pondering on; emulated PAL C64s with a 1541, machine time (the match form); 95 % interval. One measurement at one time control; the lower bound lies near zero |
 | LEO VII.1 against LEO VII | −6.5 Elo [−12.8, −0.3] and +0.1 [−6.0, +6.1] | two self-play runs of 6,698 games each, two seeds, at 24 s a move; 95 % intervals. No difference in strength is claimed: the two corrections are kept for correctness |
 | LEO VI.1 against LEO VI | +13.2 Elo [+4.8, +21.5] | self-play SPRT, 4,332 games, at a time control like the match's, 95 % interval |

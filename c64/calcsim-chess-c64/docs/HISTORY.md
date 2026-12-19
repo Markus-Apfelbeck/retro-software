@@ -198,7 +198,14 @@ Two candidates from the loss analysis, a penalty for an early king move and one 
 passed-pawn term in the quiescence search were still queued when this release was cut; a book reply against 1.e4 d5
 had shown no difference. They are not in LEO VII.2.
 
-[[REL72-MATCHES]]
+The release matches were registered before their first game and played to a fixed length at the 15 s level, both
+programs with the same emulated time: against LEO VII.1, 1,039/2,000 (+755 =568 −677), +13.6 Elo [+1.9, +25.2] over
+2,000 games; against LEO VII, 517.5/1,000 (+378 =279 −343), +12.2 Elo [−4.1, +28.5] over 1,000 games, an interval that
+still holds 0. The speed shows as strength at equal time, by about what the exchange rate measured in this cycle
+predicted (twice the time is worth about 160 Elo in this self-play; LEO VII.2 needs 3-10 % less of it). These are
+self-play figures; no game against another program was played for LEO VII.2. The release tests passed on PAL and NTSC,
+but for one case: with the disk taken out during a game, the museum's emulator waits for the 1541 at the game's end on
+NTSC (calcsim #4509); this is open.
 
 ## 14. What the method was
 

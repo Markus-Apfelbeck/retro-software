@@ -25,7 +25,14 @@ stated. `docs/HISTORY.md` tells the story behind them.
   - At fixed depth, against LEO VII.1 in the same form: the match form 3.4 % less time on the bench, 3.8 % on the
     middle-game positions, 5.7 % on the game positions and 10.7 % on the end-game positions; the bot form 2.6, 3.1, 4.6
     and 8.5 %; the exhibit 2.3, 2.7, 4.1 and 8.0 %.
-[[CHANGELOG-MATCHES]]
+  - Measured at the 15 s level (an average of 14.0 s of credit a move, at most 31 s for one), both programs with the
+    same emulated time, pondering on, books off, openings from the CC0 ECO list each played with both colours, the
+    bot form's engine on both sides; pre-registered, fixed length, 95 % intervals:
+    - against LEO VII.1: 1,039/2,000 (+755 =568 −677), +13.6 Elo [+1.9, +25.2];
+    - against LEO VII: 517.5/1,000 (+378 =279 −343), +12.2 Elo [−4.1, +28.5]; the interval holds 0, so no difference
+      is shown at this length.
+  - Self-play between versions of one engine: the figures say that the speed shows as strength at equal time; they
+    overstate what holds against other programs. No game against another program was played for this release.
 - **The bot's avoid list.** The online bot's form takes 16 moves out of the root list in exactly the 16 positions
   where the bot lost more than one game with that move (34 lost games repeated an earlier loss's first error); every
   other search is unchanged. In 6,698 self-play games it measured −2.7 Elo [−8.0, +2.6], read as no loss by the rule
@@ -39,7 +46,16 @@ stated. `docs/HISTORY.md` tells the story behind them.
   change of the best move, −0.5 [−6.2, +5.3]; a different book reply against 1.e4 d5, +1.5 [−5.9, +8.9]. Two loss
   patterns (an early king move, an early queen move) and a cheaper passed-pawn term in the quiescence search were
   still being measured when 2026.4 was cut.
-[[CHANGELOG-GATES]]
+- **Release tests** on the LEO VII.2 play disk, PAL and NTSC, passed: 10 boots each, the evaluation tables at start
+  and after a search (byte for byte VII.1's), every key, the reference game, the trays, the 506-ply game, pondering
+  with hits and misses, the score file with a full, write-protected or missing disk, the statistics overlay (shown,
+  another build's file, no file), the screen borders, and the two 6-game matches at the 15 s level, all to a FIDE end:
+  own clock 13.61 s a move on average (PAL), 13.28 s (NTSC), at most 31.82 s; in machine time the running mean
+  at most 14.64 s (PAL) and 14.69 s (NTSC).
+- **Known: the disk taken out during a game on NTSC.** On the museum's emulator the program then waits for the 1541
+  at the game's end and does not come back (calcsim #4509); on PAL it shows "insert the CHESS64 disk" and F7 starts
+  a new game, as 2026.3 does on both. The wait follows the program's timing in the emulated 1541; a layout of the
+  exhibit with 50 bytes less code passes the case. Open for a decision before the release.
 - The loader and the score file read "CHESS64 LEO VII.2"; the panel keeps "CHESS64 LEOVII".
 - `build.sh` reproduces the play disk `calcsim-chess-c64-2026.4.d64`, the PRG and the other forms byte for byte; the
   images of 2026.1 to 2026.3 stay in `c64/images/`.
