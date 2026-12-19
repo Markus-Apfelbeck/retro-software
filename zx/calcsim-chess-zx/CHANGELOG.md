@@ -19,6 +19,10 @@
   17-23 an analysis strip (evaluation bar and score, depth, nodes, time, the principal variation); a tone on the AY
   when the engine moves; the record in bank 7, the title and key pages in bank 0; a refusal on a machine without
   paging.
+- **The Interface 2 cartridge** (`calcsim-chess-zx-2026.2.rom`, 16 KB): the 48K tape's program and engine
+  ZX0-compressed (13,996 bytes) with ZX0's standard decoder and a character set drawn for it. It shows its title
+  page 0.7 s after power-on, and its engine is node for node the tape's on 1,036 test positions.
+- The title page is drawn before the engine starts (on the 48K about 0.85 s of table building), on the tapes too.
 
 ## 2026.1, 19 Dec 2026: the first release
 

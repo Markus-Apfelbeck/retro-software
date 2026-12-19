@@ -11,6 +11,8 @@ the screen's upper 17 rows, framed in blue, so that the rows below hold its vari
 (`../images/calcsim-chess-zx-2026.1.tap`), is the build of commit 01e9226 (retro-software #82): no table, the whole
 screen, AVG levels as limits. The **128K tape** of 2026.2 (`build/calcsim-chess-zx128-2026.2.tap`; *The 128K tape*
 below) puts the table into two RAM banks and shows the engine's analysis in the rows the 48K keeps for its variables.
+The **Interface 2 cartridge** of 2026.2 (`build/calcsim-chess-zx-2026.2.rom`; *The cartridge* below) holds the 48K
+program on a 16 KB ROM: the title page shows 0.7 s after power-on.
 
 ![The game screen of 2026.2 while the engine thinks](docs/shots/calcsim-chess-zx-2026.2-thinking.png)
 
@@ -20,7 +22,7 @@ below) puts the table into two RAM banks and shows the engine's analysis in the 
 - **Images:** `build/calcsim-chess-zx-2026.2.tap` (22.7 KB: a BASIC loader, the program, the engine, the title and
   key pages) and `build/calcsim-chess-zx128-2026.2.tap` (23.4 KB, the same four blocks for the 128K). Each loads with
   `LOAD ""` (Tape Loader) and starts by itself; through the ROM's loader at normal speed it takes about two and a half
-  minutes.
+  minutes. The cartridge: `build/calcsim-chess-zx-2026.2.rom` (16 KB) for a ZX Interface 2.
 - **Licence:** MIT (`LICENSE`), with the MicroChess reference Copyright 1976 Peter Jennings; `NOTICE` lists the parts.
 
 ## Run it
@@ -204,6 +206,34 @@ the 128K, the contended stack and cells: they cost about 1.5 % more T-states tha
 On the 128K the engine alone takes 12,634 T-states a node on the 36 positions and 12,980 on the 1,000 (the harness).
 The +2A and +3 contend banks 4-7 instead, so there the table is contended; not measured.
 
+## The cartridge
+
+`build/calcsim-chess-zx-2026.2.rom` is the 48K program on a Sinclair ZX Interface 2 ROM cartridge. Plugged in, its
+16 KB replace the Spectrum's ROM at 0000h-3FFFh, and the machine starts in it at power-on.
+
+![The cartridge's title page, in its own character set](docs/shots/calcsim-chess-zx-2026.2-cart-title.png)
+
+- **What is on it** (`src/cart.asm`). At 0000h, the boot: DI, a stack below the image, ZX0's standard decoder
+  (68 bytes, BSD 3-clause, `third_party/zx0`). Then the 48K tape's program, engine and cold text as one image
+  6900h-BFFFh (22,272 bytes), compressed by ZX0's optimal compressor to 13,996 bytes. At 3D00h-3FFFh, a character
+  set (`tools/font.py`), where the program reads the ROM's; 1,436 bytes are spare. The boot unpacks the image and
+  jumps to 6900h, the tape's own start, so the program runs unchanged.
+- **The character set** was drawn for the cartridge: the Spectrum's set is in the ROM the cartridge replaces, and it
+  is not this program's to copy. It is a bold face for a television picture: vertical strokes two pixels wide,
+  horizontal ones one; capitals and digits in rows 1-6 of the cell, descenders in row 7.
+- **Start-up**, measured on the project's 48K model from power-on:
+  - unpacked at 0.60 s;
+  - the title page at 0.70 s;
+  - the engine's line on it, the program ready for a key, at 1.56 s (ENG_INIT builds its tables in 0.85 s).
+
+  The title page is drawn before ENG_INIT on the tapes too.
+- **The same engine, node for node.** The image the Z80 decoder leaves in RAM equals the build's image byte for byte
+  (dumped at the jump to 6900h). The engine there, 8100h-BFFFh with the cold text in its free bytes, gives the
+  `zx48t.bin` build's results on the 36 + 1,000 test positions at 2,048 nodes: move, score, depth, node count, tree
+  fingerprint and cycle count, every position.
+- **Joysticks:** the Interface 2's sockets read as the keys 6-0 and 1-5, which name ranks here; the program has no
+  joystick control.
+
 ## Memory map
 
 The 48K tape:
@@ -230,8 +260,8 @@ harness stops on any engine write to either.
 
 ## Build it
 
-**Tools:** sjasmplus 1.21.0 (BSD 3-clause; build it from its tag `v1.21.0`, https://github.com/z00m128/sjasmplus) and
-Python 3.
+**Tools:** sjasmplus 1.21.0 (BSD 3-clause; build it from its tag `v1.21.0`, https://github.com/z00m128/sjasmplus),
+Python 3 and a C compiler (for ZX0's compressor).
 
 **One command:** `sh zx/calcsim-chess-zx/build.sh`. It:
 1. builds the engine for every machine (`sh xaver/build.sh`), which checks each binary against
@@ -246,7 +276,10 @@ Python 3.
    `build/CHESSZX128.BIN` (6000h) and `build/CHESSZX128C.BIN` (FB00h, bank 0) and writes the 128K tape
    `build/calcsim-chess-zx128-2026.2.tap` (`10 CLEAR 24575: LOAD ""CODE: LOAD ""CODE: LOAD ""CODE: RANDOMIZE USR
    24576`);
-6. checks the tapes against `../images/SHA256SUMS` when it names them.
+6. builds ZX0's compressor (`third_party/zx0/src`, the C compiler), writes `src/gen/font.inc` (`tools/font.py`), the
+   image 6900h-BFFFh (`build/cart-payload.bin`) and its compressed form, and assembles `src/cart.asm` to the
+   cartridge `build/calcsim-chess-zx-2026.2.rom`;
+7. checks the tapes and the cartridge against `../images/SHA256SUMS` when it names them.
 
 The build has no dates or paths in it: it reproduces a tape byte for byte. The released 2026.1 tape is rebuilt from
 commit 01e9226 (this folder's history). `tests/test_text.py` checks that
@@ -261,6 +294,9 @@ every line the program shows fits its place on the screen.
 | `src/text.asm` | the words of the game screen |
 | `src/textcold.asm` | the title and key pages and the set-up's FEN writer, in the engine's free bytes (128K: in bank 0 at FB00h) |
 | `src/strip.asm` | the 128K's analysis strip and its tone |
+| `src/cart.asm` | the Interface 2 cartridge: boot, decoder, the compressed image, the character set |
+| `tools/font.py` | the cartridge's character set |
+| `third_party/zx0/` | ZX0's compressor and Z80 decoder (BSD 3-clause, unchanged; its README says from where) |
 | `tools/pieces.py` | the pieces' silhouettes and the generator of their bitmaps |
 | `tools/mktap.py` | the tape writer |
 | `tests/test_text.py` | the text fits the screen (unittest, run by `../build.sh`) |
