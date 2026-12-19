@@ -83,6 +83,23 @@ class TextFits(unittest.TestCase):
                     'C clocks', 'F flip', 'P pondering', 'I or ?', 'SPACE', 'CAPS 5-8', '0 deletes', 'e7e8'):
             self.assertIn(key, page, key)
 
+    def test_128k(self):
+        """the 128K tape's own lines: the refusal on a machine without paging (rows 7-9, 32 columns), both title lines
+        (main.asm assembles one of the two TITLET blocks), and the strip's fixed words: "depth 40  nodes 99999  99.9 s"
+        must leave the 30 columns of row 20 (STRIP cuts there anyway) room for its numbers"""
+        s = strings()
+        for k in ('T_NO128A', 'T_NO128B', 'T_NO128C'):
+            self.assertLessEqual(len(s[k][0]), 32, k)
+        titles = [re.findall(r'"([^"]*)"', l)[0] for path in SRC for l in open(path, encoding='ascii')
+                  if l.startswith('TITLET:')]
+        self.assertEqual(len(titles), 2)
+        for t in titles:
+            self.assertLessEqual(len(t), 32, t)
+        fixed = len(s['T_SDEPTH'][0]) + len(s['T_SNODES'][0]) + 2 + 1 + len(s['T_SSEC'][0])
+        self.assertLessEqual(fixed + 2 + 5 + 3, 30)
+        for k in ('T_SBOOK', 'T_SONLY'):
+            self.assertLessEqual(len(s[k][0]), 30, k)
+
 
 if __name__ == '__main__':
     unittest.main()
