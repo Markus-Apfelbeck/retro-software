@@ -153,8 +153,8 @@ int eval_bishop_pair = 1;
 int eval_passer_kings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_pawn_endings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_kpk = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
-int eval_mobility = WILLI_PROFILE == WILLI_PROFILE_FULL;
-int eval_king_attack = WILLI_PROFILE == WILLI_PROFILE_FULL;
+int eval_mobility = 0;
+int eval_king_attack = 0;
 int eval_pawn_structure = 0;
 int eval_piece_terms = 0;
 

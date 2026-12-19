@@ -106,7 +106,9 @@ void search_set_profile(int profile)
     OPT.qs_tt = OPT.lazy_eval = full;
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
-    eval_mobility = eval_king_attack = full;
+    /* Willi III: mobility and the king attack off in every profile (on the 68040 they cost more time
+     * than they gain, even with LazyEval; options Mobility, KingAttack). */
+    eval_mobility = eval_king_attack = 0;
     if (eval_tuned != w2)
         eval_use_tuned(w2);         /* rebuilds the tables and clears the pawn table */
     search_profile = profile;
