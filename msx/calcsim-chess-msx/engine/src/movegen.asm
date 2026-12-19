@@ -592,7 +592,11 @@ CHKQ0:
 CHKQ:
         ENDIF
         ld      a,(MFLAG)
-        or      a
+        IF FCKD
+        and     0C0h                    ; (FCKD) a double step or a promotion is judged here like any move: the piece
+        ELSE                            ; now on 'to' (the promoted one), or a line through 'from' (a double step's
+        or      a                       ; passed square was empty before and after); castling and e.p. ask CHKME
+        ENDIF
         jp      nz,CHKME
         ld      a,(STM)
         add     a,a

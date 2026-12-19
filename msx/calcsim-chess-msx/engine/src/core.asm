@@ -465,6 +465,9 @@ PEQH    EQU 2
         DISPLAY "FSEA is a form of the slot walk that FSEG replaces: one or the other"
         ASSERT  0
         ENDIF
+        IFNDEF FCKD
+        DEFINE FCKD FSPD2               ; 1: CHKQ judges double steps and promotions itself (movegen.asm)
+        ENDIF
         IFNDEF FPKU
         DEFINE FPKU 0                   ; 1: PICK's scan two entries a round (search.asm)
         ENDIF
