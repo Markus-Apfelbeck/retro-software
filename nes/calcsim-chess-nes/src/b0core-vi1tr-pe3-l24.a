@@ -1,3 +1,0 @@
-; vi1tr-pe3 with the l24 time control constant, for the pool
-LCDEF = 1440
-!source "b0core-vi1tr-pe3.a"

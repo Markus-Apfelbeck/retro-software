@@ -36,8 +36,13 @@ acme --version 2>&1 | grep -q 'release 0\.97 ' || {
   echo "build.sh: ACME 0.97 is required, found: $(acme --version 2>&1 | head -1)" >&2; exit 1; }
 mkdir -p build
 
-# (1) to (4) the chess cartridge; ACME runs in src/, against which the sources name their !source files
-(cd src && acme -f cbm -o ../build/core-nes.prg --symbollist ../build/core-nes.sym nes/core-engine.a) || {
+# the engine, LEO, lives in ../../leo/engine, one source for every machine that runs it (../../leo/README.md); the
+# sources name its files "engine/...", which ACME finds through the search path -I ../../leo
+LEO=$(cd ../../leo && pwd)
+
+# (1) to (4) the chess cartridge; ACME runs in src/, against which the sources name their !source files (the
+# engine's through -I ../../leo)
+(cd src && acme -I "$LEO" -f cbm -o ../build/core-nes.prg --symbollist ../build/core-nes.sym nes/core-engine.a) || {
   echo "build.sh: core-engine.a failed to assemble" >&2; exit 1; }
 python3 -B tools/chess/cart.py zob build/zob.bin
 (cd src && acme -f plain -o ../build/game.bin nes/game.a) || {

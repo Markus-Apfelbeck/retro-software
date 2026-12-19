@@ -1,3 +1,0 @@
-; (LEO VI FPONTT, match builds) b0core-l6-c + FPONTT: the ponder reply from the table (the core for the runner)
-FPONTT = 1
-!source "b0core-l6-c.a"

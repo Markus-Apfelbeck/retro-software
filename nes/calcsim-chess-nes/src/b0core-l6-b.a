@@ -1,4 +1,0 @@
-; (LEO VI base) LEO V.1 core (FAVGCAP, null2) + FSBX + FLAX as in the exhibit builds; the reference of the LEO VI speed bundle
-FSBX = 1
-FLAX = 1
-!source "b0core-l5a-n2cap.a"
