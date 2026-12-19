@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026.3, in test: the engine Xaver III.1
+
+- **The engine Xaver III.1**, the engine of CalcSim Chess MSX 2026.6, from the same source, on every image. Two of
+  its four changes reach the Spectrum:
+  - `FSPD2`, faster attack, exchange and check tests with the same search trees: 2.3 % fewer T-states a node on 1,000
+    game positions and 3.8 % fewer on 36 test positions (48K build, 2,048 nodes a position);
+  - `FSEEO`, losing captures searched after the quiet moves.
+- **Not on the Spectrum:** the root's avoid list (`FAVD`): the 128K engine's window has no room for it (31 bytes too
+  many), and the 48K's program needs its 305 bytes. The bitbase inside the search (`FKPS`) is in the engine but never
+  acts, because no bitbase is loaded.
+- **Checked node for node:** on the 36 + 1,000 test positions at 2,048 nodes the 48K engine gives the results of the MSX
+  build with the same options and the same 3.5 KB table, and the 128K engine those of the MSX build with a 128 KB
+  mapper; the port gates (perft, key and score, depths 2 to 4, mates, undo, repetition, key collisions, the soft stop)
+  agree too.
+- **Fixed (128K):** the table's clearing loop in `xaver/engine/src/tt.asm` compared its page counter with a wrong bound
+  (calcsim #4514). 2026.2's 128K tape, in test and never released, has the fault; the 48K images never used the loop.
+- **Room on the 48K:** the program's variables of `game.asm` moved out of the program's block into the hidden rows, its
+  stack is 80 bytes (44 used at most, measured with every command), and the title line and the set-up's FEN writer
+  moved into the program (`src/textwarm.asm`) in exchange for two status lines. Nothing on the screen changes.
+
 ## 2026.2, 19 Dec 2026: the 48K tape released
 
 The tape `calcsim-chess-zx-2026.2.tap` (retro-software 9b36064). The 128K tape and the Interface 2 cartridge below are

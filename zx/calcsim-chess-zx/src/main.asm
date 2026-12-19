@@ -4,19 +4,19 @@
 ; What this is. A chess program for the Sinclair ZX Spectrum 48K (and any 128K
 ; in its 48K memory map), built on the Xaver engine of CalcSim Chess MSX: the
 ; engine is ../../../xaver/engine, assembled for this machine (core.asm MACH 1:
-; the MSX engine moved up by 8000h, node for node the MSX engine without a
-; transposition table). This file is only the platform layer: the screen, the
+; the MSX engine moved up by 8000h, node for node the MSX engine with the same
+; table). This file is only the platform layer: the screen, the
 ; keyboard, the 50 Hz clock, the game record and the commands. The engine is
 ; reached only through its jump table (API_TAB, 8100h); no engine cell is read.
 ;
-; Memory map (2026.2; the uncontended 32 KB is the engine's, the program lives in the contended RAM, where the
+; Memory map (since 2026.2; the uncontended 32 KB is the engine's, the program lives in the contended RAM, where the
 ; ULA's screen fetches slow it, which it can afford):
 ;   4000h-4FFFh  the screen's rows 0-15; row 16 is the bytes 00h-1Fh of the pages 50h-57h
 ;   5020h-55FFh  the game record (rows 17-23, never shown: their colours are blue on blue), 74 plies a page
 ;   5620h-57FFh  the program's variables (rows 17-23 too, the bytes 20h-FFh of the pages 56h and 57h)
 ;   5B00h-68FFh  the engine's transposition table (ZXTT)
-;   6900h-7EFFh  the program: code, text, the piece bitmaps
-;   7F00h-7FFFh  the program's stack (ENG_THINK moves to the engine's own)
+;   6900h-7FAFh  the program: code, text, the piece bitmaps (to 7EFFh in 2026.2)
+;   7FB0h-7FFFh  the program's stack (ENG_THINK moves to the engine's own)
 ;   8000h-80FFh  the IM 2 vector table: 256 bytes of C3h; 8100h is the jump
 ;                table's first JP (C3h), so every vector is C3C3h, ZXIM2
 ;   8100h-BFFFh  the engine (16,128 bytes, its file); its free bytes ZXGAP .. ZXGAPE hold the cold block
@@ -38,9 +38,9 @@
         DEFINE  MODEL128 0
         ENDIF
         IF MODEL128
-        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGEND (from the engine's zx128.sym)
+        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGEND (from the engine's zx12831.sym)
         ELSE
-        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48t.sym)
+        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48t31.sym)
         ENDIF
         INCLUDE "gen/version.inc"       ; VERSION (the release name)
 
@@ -217,7 +217,7 @@ RECBANK   EQU ZXRAM + 7         ; 7FFDh's value with bank 7 at C000h
 TTAREA    EQU 5B00h             ; 5B00h-68FFh: the engine's transposition table (ZXTT; the engine owns it)
 PROGORG   EQU 6900h
 PROGLIM   EQU 7FB0h             ; the program's stack above: 80 bytes (2026.3; 256 before; its deepest measured use is
-                                ;   42 bytes, a game with every command, 19 Dec 2026)
+                                ;   44 bytes, a game with every command, 19 Dec 2026)
         ENDIF
 
 E_MATE    EQU 1

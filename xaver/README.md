@@ -19,7 +19,8 @@ or the evaluation, and a machine's build is checked node for node against the MS
 | 2 | ZX Spectrum 128K, +2, +2A, +3 | 8100h-BFFFh (FEh, FEh, then the jump table at 8102h) | C000h-FFFFh in RAM bank 0; the tick counter, the stack and the table routines' copies in bank 5 (7AF0h-7EFFh) | RAM banks paged in at C000h through port 7FFDh: the table in banks 4 and 6 (the MSX2 128 KB geometry), only inside the table's routines |
 
 `XV` chooses the release's option set (4 Xaver III.1, 3 Xaver III, 2 Xaver II, 1 Xaver 1); every older engine stays
-buildable byte for byte. The ZX Spectrum build keeps Xaver III (`-DXV=3`) until its program moves to a newer engine.
+buildable byte for byte. The ZX Spectrum builds of Xaver III.1 leave out the avoid list (`-DFAVD=0`): the 128K window has no
+room for it.
 
 ## Build and signatures
 
@@ -34,7 +35,9 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `xaver1.bin` | `-DXV=1` | Xaver 1, MSX | CalcSim Chess MSX 2026.2, 2026.3 |
 | `zx48.bin` | `-DMACH=1 -DXV=3` | Xaver III, ZX Spectrum 48K | CalcSim Chess ZX Spectrum 2026.1 |
 | `zx48t.bin` | `-DMACH=1 -DZXTT=1 -DXV=3` | Xaver III, ZX Spectrum 48K, with the table | CalcSim Chess ZX Spectrum 2026.2 (the 48K tape; the cartridge in test) |
-| `zx128.bin` | `-DMACH=2 -DXV=3` | Xaver III, ZX Spectrum 128K, the table in banks 4 and 6 | CalcSim Chess ZX Spectrum 2026.2's 128K tape (in test) |
+| `zx128.bin` | `-DMACH=2 -DXV=3` | Xaver III, ZX Spectrum 128K, the table in banks 4 and 6 | CalcSim Chess ZX Spectrum 2026.2's 128K tape (in test, not released) |
+| `zx48t31.bin` | `-DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0` | Xaver III.1, ZX Spectrum 48K, with the table | CalcSim Chess ZX Spectrum 2026.3 (48K tape and cartridge, in test) |
+| `zx12831.bin` | `-DMACH=2 -DXV=4 -DFAVD=0` | Xaver III.1, ZX Spectrum 128K, the table in banks 4 and 6 | CalcSim Chess ZX Spectrum 2026.3's 128K tape (in test) |
 
 The machines' builds call this script and take their engine from `engine/build/`. Until 19 Dec 2026 the engine
 lived in `msx/calcsim-chess-msx/engine/`; it moved here unchanged when the Spectrum became its second machine (every

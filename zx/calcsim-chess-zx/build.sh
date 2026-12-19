@@ -1,16 +1,16 @@
 #!/bin/sh
 # build.sh - builds CalcSim Chess ZX Spectrum from this folder and checks the tape:
 #   (1) the engine: ../../xaver/build.sh assembles Xaver for every machine and checks engine/SIGNATURES; this program
-#       takes its ZX Spectrum 48K build with the transposition table, zx48t.bin (MACH 1, ZXTT: 8100h-BFFFh, the table
-#       at 5B00h-68FFh), and its symbols (2026.1 took zx48.bin, without the table, and loaded at 6000h);
-#   (2) the generated includes: src/gen/engine.inc (the jump table's address and the IM 2 entry, from zx48.sym),
+#       takes its ZX Spectrum 48K build with the transposition table, zx48t31.bin (Xaver III.1, MACH 1, ZXTT:
+#       8100h-BFFFh, the table at 5B00h-68FFh), and its symbols (2026.2: zx48t.bin; 2026.1: zx48.bin, no table, at 6000h);
+#   (2) the generated includes: src/gen/engine.inc (the jump table's address and the IM 2 entry, from zx48t31.sym),
 #       src/gen/version.inc, src/gen/pieces.inc (tools/pieces.py);
 #   (3) the program, src/main.asm -> build/CHESSZX.BIN (6900h; 2026.1: 6000h);
 #   (4) the tape, build/calcsim-chess-zx-<release>.tap (tools/mktap.py): the BASIC loader, the program, the engine;
 #   (5) the tapes' sha256 against ../images/SHA256SUMS when that file names them;
 #   (6) the 128K tape, build/calcsim-chess-zx128-<release>.tap: the same source with -DMODEL128=1 (main.asm's 128K
 #       memory map: the program at 6000h, the record in bank 7, the cold text at FB00h in bank 0, rows 17-23 the
-#       analysis strip, strip.asm) on the engine's ZX Spectrum 128K build, zx128.bin (MACH 2: the table in banks 4, 6),
+#       analysis strip, strip.asm) on the engine's ZX Spectrum 128K build, zx12831.bin (MACH 2: the table in banks 4, 6),
 #       built before step (5);
 #   (7) the ZX Interface 2 cartridge, build/calcsim-chess-zx-<release>.rom (16 KB, src/cart.asm): the 48K tape's
 #       program, engine and cold text as one image, ZX0-compressed (third_party/zx0: the compressor built here with cc,
