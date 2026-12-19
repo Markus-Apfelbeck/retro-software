@@ -31,9 +31,10 @@ stated. `docs/HISTORY.md` tells the story behind them.
   The match form is the build the 300 games above were played with, with this release's build id.
 - **Release tests** on the LEO VII.1 play disk, PAL and NTSC, passed: 10 boots each, the tables at start, every key,
   the reference game, the trays, the 506-ply game, pondering with hits and misses, the score file and statistics
-  overlays, the screen borders, and the two 6-game matches at the 15 s level, all to a FIDE end: own clock
-  @PALMEAN@ s a move on average (PAL), @NTSCMEAN@ s (NTSC), at most @MAXMOVE@ s; in machine time the running mean at most
-  @PALRUN@ s (PAL) and @NTSCRUN@ s (NTSC).
+  overlays (one case open: on PAL, with the disk taken out during the game, the program hangs at the game's end
+  instead of showing its note; LEO VII passes that case; calcsim #4449), the screen borders, and the two 6-game matches at the 15 s level, all to a FIDE end: own clock
+  13.65 s a move on average (PAL), 13.60 s (NTSC), at most 31.82 s; in machine time the running mean at most
+  14.65 s (PAL) and 14.70 s (NTSC).
 - `build.sh` reproduces the play disk `calcsim-chess-c64-2026.3.d64`, the PRG and the other forms byte for byte; the
   images of 2026.1 and 2026.2 stay in `c64/images/`.
 - The loader's line that ranks the program among the C64's chess programs is unchanged; it is not a measured claim.

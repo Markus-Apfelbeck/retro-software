@@ -93,9 +93,10 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
 - **The released program:** 10 boots each on PAL and NTSC from the play disk (title, load, the first reply); the
   tables at start; every key; a reference game played through the interface; the captured-pieces trays; the 506-ply
   game that fills the game record twice; pondering with hits and misses; the score file and statistics overlays, also
-  with a full, write-protected or missing disk; the screen borders while thinking; and two 6-game matches at the 15 s
-  level, one on each video standard, all to a FIDE end: own clock @PALMEAN@ s a move on average (PAL), @NTSCMEAN@ s (NTSC), at
-  most @MAXMOVE@ s; in machine time the running mean stayed at most @PALRUN@ s (PAL) and @NTSCRUN@ s (NTSC).
+  with a full, write-protected or missing disk (one case open in 2026.3: on PAL, with the disk taken out during the
+  game, the program hangs at the game's end; calcsim #4449); the screen borders while thinking; and two 6-game matches at the 15 s
+  level, one on each video standard, all to a FIDE end: own clock 13.65 s a move on average (PAL), 13.60 s (NTSC), at
+  most 31.82 s; in machine time the running mean stayed at most 14.65 s (PAL) and 14.70 s (NTSC).
 
 `tests/README.md` says how each test is run. The emulator-free ones run with `sh tests/run.sh` (and in `build.sh`).
 
