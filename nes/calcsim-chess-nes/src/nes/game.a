@@ -32,7 +32,7 @@ SHBANK	= $83			; the shell's PRG-ROM bank, as $5116 takes it
 CHRBANK	= $84			; the pattern tables' bank
 
 ; ------------------------------------------------------------------ zero page
-; shell: $9C-$A8 and $B2-$CC (the rest of $90-$D9 is SAN's, c64/sanzp.a)
+; shell: $9C-$A8 and $B2-$CC (the rest of $90-$D9 is SAN's, engine/sanzp.a)
 sPtr	= $9c			; (2) a pointer
 sAdr	= $9e			; (2) a PPU address
 sSq	= $a0			; a square 0..63 (a1 = 0)
@@ -1324,7 +1324,7 @@ TXNOCL	!text "No draw to claim", 0
 TXR6	!text "1/2  50 moves, claimed", 0
 TXWMV	!text "White to move", 0
 TXBMV	!text "Black to move", 0
-GLYPH	!byte 0, 1, 2, 6, 0, 3, 4, 5	; piece code & 7 -> 1 + glyph (P N B R Q K; c64/san.a's TYPEOF + 1)
+GLYPH	!byte 0, 1, 2, 6, 0, 3, 4, 5	; piece code & 7 -> 1 + glyph (P N B R Q K; engine/san.a's TYPEOF + 1)
 PALETTE	!byte $07, $30, $27, $0f, $07, $30, $27, $0f, $07, $30, $27, $0f, $07, $30, $27, $0f
 	!byte $07, $21, $2a, $16, $07, $21, $2a, $16, $07, $21, $2a, $16, $07, $21, $2a, $16
 SQNTL

@@ -39,7 +39,7 @@ FASP = 1
 FVNULL = 0	; (LEO II) verified null move (engine.a NULLMV); it brings FNULL, so TABREL = 0
 NFIO = 0	; (LEO IV) NF under I/O (engine.a): TABREL stays on beside the null move
 SPIO = FBOOK2	; (LEO V space plan A) the SAN parser as an overlay: stored under I/O at SPIOA, copied to
-				; SPRUN for each call (program/san.a); 0 = resident, as before (byte-identical)
+				; SPRUN for each call (engine/san.a); 0 = resident, as before (byte-identical)
 !ifndef FNOVFLG { FNOVFLG = 0 }	; (match builds) the visitor's flag on the program's own clock does not end the game (the arbiter's clock governs)
 !ifndef FNOFLG { FNOFLG = 0 }	; (the match form) no flag check on the program's clocks, for either side: only the arbiter ends a game on time
 FINCSU = 1	; (FINC) F1 restarts both display clocks: the set opening is charged to nobody, as by the arbiter (rule A)
@@ -81,7 +81,7 @@ VTAB2 = $5900
 !source "engine/engine.a"
 !source "engine/tables.a"
 !source "program/disp.a"
-!source "program/san.a"
+!source "engine/san.a"
 !source "program/input.a"
 !if TMQ {
 !source "program/tmq.a"		; the late draw-down: R / 12.8 from move TMMV (FINCQ 3)
@@ -197,12 +197,12 @@ STOLEN	= STOEND - STORUN
 !if STOIO < $dd00 { !error "the statistics overlay below $DD00 (the engine's range under I/O)" }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 ; (LEO V, SPIO) the SAN parser's overlay: assembled for SPRUN, stored in the load image, copied by MAIN under I/O to
-; SPIOA ($01 = $34 with the books), and from there to SPRUN by SANPARSE (program/san.a) at each call
+; SPIOA ($01 = $34 with the books), and from there to SPRUN by SANPARSE (engine/san.a) at each call
 SPLD
 !pseudopc SPRUN {
 !zone sanp {
-!source "program/sanp.a"
-!source "program/sanpd.a"
+!source "engine/sanp.a"
+!source "engine/sanpd.a"
 }
 SPOEND
 }

@@ -43,7 +43,7 @@ FCAPE = 1
 FNOGK = 1	; no 16-bit game keys (the harness never claims a repetition)
 LCDEF = 1440	; L = 24 s at 60 Hz: the level of LEO VII's self-play tests, about 24 s a move
 !source "engine/vars.a"
-!source "program/sanzp.a"
+!source "engine/sanzp.a"
 	* = $0801
 	!word +, 2026
 	!byte $9e
@@ -58,7 +58,7 @@ H012C	jmp H012C		; input error
 H013E	jmp H013E		; game over
 !source "engine/engine.a"
 !source "engine/tables.a"
-!source "program/san.a"
+!source "engine/san.a"
 CODEEND
 !if CODEEND > RAM { !error "code runs into the work area" }
 !if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }

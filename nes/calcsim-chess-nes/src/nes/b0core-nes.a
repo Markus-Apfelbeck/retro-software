@@ -5,7 +5,7 @@
 !cpu 6510			; ACME's NMOS 6502 with the undocumented opcodes: the 2A03 runs LAX and SBX alike
 !ifndef FCAPE { FCAPE = 1 }
 !source "engine/vars.a"
-!source "c64/sanzp.a"
+!source "engine/sanzp.a"
 	* = NESCODE
 START	jsr INITT
 	jsr NEWPOS
@@ -22,7 +22,7 @@ CODEEND
 ; Its one buffer SANIN is written, so the shell build gives it a RAM home (P2); this image only places the code.
 	* = NESSHELL
 SANSTART
-!source "c64/san.a"
+!source "engine/san.a"
 SANEND
 !if FBOOK2 {
 ; the FBOOK2 books (BOOKREL; BOOK reads them through BKRDIO, which maps this bank into slot $C000 for each load)
