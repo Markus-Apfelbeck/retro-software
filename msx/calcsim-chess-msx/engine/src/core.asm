@@ -412,11 +412,11 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
 ; Speed options of Xaver III.1 (19 Dec 2026, axis S2): node-identical by the same oracle; default off.
-        IFNDEF FPH
-        DEFINE FPH 0                    ; 1: the pawn hash: PPEV's pawn part and passers by the exact pawn placement, 128
-        ENDIF                           ; entries of 32 bytes in the first bitbase segment's free 4 KB (makemove.asm PHPRB)
-        IF FPH && !(FPPX && FPPF && FPPL && FPPC && (PEND & 1) && FTP)
-        DISPLAY "FPH caches FPPF/FPPL/FPPC's pawn part (with PEND's PENDA added after) and keeps its placement in FPPX's MAKE paths"
+        IFNDEF FPBB
+        DEFINE FPBB 0                   ; 1: PPEV's pawn part from the pawns' placement PBB, kept by MAKE/UNMAKE in the end
+        ENDIF                           ; game, by rank masks instead of the slot scan (makemove.asm PBPASS)
+        IF FPBB && !(FPPX && FPPF && FPPL && FPPC && (PEND & 1) && FTP)
+        DISPLAY "FPBB computes FPPF/FPPC's pawn part (PEND's PENDA added after) and keeps PBB in FPPX's MAKE paths"
         ASSERT  0
         ENDIF
         IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the

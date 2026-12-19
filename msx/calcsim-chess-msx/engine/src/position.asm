@@ -56,9 +56,6 @@ INITT:
         ld      hl,(HISTP0 << 8) + 08h  ; HCUR: code 1's row (HCT's entry for no code)
         ld      (HCUR),hl
         ENDIF
-        IF FPH
-        call    PHINI                   ; (FPH) the pawn hash's segment, cleared
-        ENDIF
         ld      hl,UNDO
         ld      (UNDOP),hl
         ret
@@ -201,8 +198,8 @@ CALCSC: ld      hl,0
         ld      a,l
         ld      (PPOK),a                ; FPP: a position from outside: no kept term
         ENDIF
-        IF FPH
-        ld      (PHON),a                ; (FPH) and no placement kept (PHSET builds it at THINK)
+        IF FPBB
+        ld      (PBON),a                ; (FPBB) and no placement kept (PBSET builds it at THINK)
         ENDIF
         IF FTP
         ld      (SCORE2),hl             ; FTP: the end-game score from 0 too

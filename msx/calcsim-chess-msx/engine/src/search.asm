@@ -1514,8 +1514,8 @@ ELAPS:  di
         xor     a
         ld      (PPOK),a                ; FPP: no term kept from before this search
         ENDIF
-        IF FPH
-        call    PHSET                   ; (FPH) the pawn hash on in the end game, the placement built
+        IF FPBB
+        call    PBSET                   ; (FPBB) in the end game the pawns' placement, built from the board
         ENDIF
         IF FKPK
         call    KPKSET                  ; FKPK: KPKON for a K+P v K root

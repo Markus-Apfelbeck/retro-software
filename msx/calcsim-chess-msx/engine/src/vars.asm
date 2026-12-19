@@ -274,24 +274,10 @@ SEEP    EQU 7231h       ; the low byte of SEEG + d (the gain list's depth d)
 SEEBS   EQU 7232h       ; FSEU: SEELVA's best square so far
 PWSL    EQU 7270h       ; FPPL: the slots that held a pawn at CALCSC, 0-terminated (at most 16 + 1 bytes)
 CXMV    EQU 7234h       ; FCXS: CXSAFE's move entry for SEE (the taker, MTO; 2 bytes)
-PBB     EQU 72D0h       ; FPH: the pawns' placement, a byte per rank and colour (2 x rank + colour, colour 1 = Black), a
+PBB     EQU 72D0h       ; FPBB: the pawns' placement, a byte per rank and colour (2 x rank + colour, colour 1 = Black), a
                         ;   bit per file; kept by MAKE/UNMAKE while ENDG = 80h, built by PHSET (16 bytes, 16-aligned)
-PBBIT   EQU 72E0h       ; FPH: the file bits 01h .. 80h (8 bytes, PBB's page; written by PHSET)
-PHON    EQU 72E8h       ; FPH: 1 while PPEV may use the pawn hash (PHSET at THINK; CALCSC clears it)
-PHSEG   EQU 72E9h       ; FPH: the pawn hash's segment (the first bitbase segment; 0FFh none), from PHINI at INITT
-PHADR   EQU 72EAh       ; FPH: the entry a miss stores to (2)
-        IFNDEF PHBITS
-        DEFINE PHBITS 7
-        ENDIF
-        IF PHBITS = 7
-PHBASE  EQU 0B000h      ; FPH: the hash in PHSEG (B000h-BFFFh: kpk-a.bin fills 8000h-AFFFh)
-PHSI    EQU 0           ; FPH: PHSEG = ESEGL[ETTN + PHSI]
-        ELSE
-PHBASE  EQU 08000h      ; (experiment: a spare segment's 8 KB, 256 entries; 16 or more segments)
-PHSI    EQU 3
-        ENDIF
-PHMSK   EQU (1 << (PHBITS - 3)) - 1
-PHSIZE  EQU 32 << PHBITS
+PBBIT   EQU 72E0h       ; FPBB: the file bits 01h .. 80h (8 bytes, PBB's page; written by PBSET)
+PBON    EQU 72E8h       ; FPBB: 1 while PBB is kept (PBSET at THINK in the end game; CALCSC clears it)
 DEFC    EQU 72A0h       ; FSEEO: the losing captures a node deferred, by PLY (MAXPLY bytes, to 72C7h), in the free
                         ;   rest of SEE's page after PWSL (until Xaver III at 4E40h, inside FPPK's PKRT run area)
 SEEG    EQU 7240h       ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
