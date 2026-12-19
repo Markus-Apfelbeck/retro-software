@@ -198,6 +198,9 @@
         IFNDEF TTMAXS
         DEFINE TTMAXS 16                ; (xaver2/r800, 18 Dec 2026) the segments the table indexes, at most (a power of two 1-16; 16 = the release); its share ETTN and the other files' segments are unchanged, so smaller values only measure what the turbo R's memory is worth
         ENDIF
+        IFNDEF NULLR2D
+        DEFINE NULLR2D 3                ; (xaver3/R, 19 Dec 2026) the null move's R = 2 from this DEPTH, R = 1 below it (3 = the release)
+        ENDIF
         IFNDEF NULLR3
         DEFINE NULLR3 0                 ; (xaver2/r800, 18 Dec 2026) 0 = the release; D >= 4: the null move reduces by 3 plies at DEPTH >= D (adaptive null move, Heinz 1999), by 2 below
         ENDIF

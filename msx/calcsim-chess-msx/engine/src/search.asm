@@ -237,7 +237,7 @@ SEARCH: call    NODEC
         jr      nc,.nm1
         ld      a,(DEPTH)
         ENDIF
-        cp      3
+        cp      NULLR2D                 ; R = 2 from DEPTH NULLR2D (3: the release), 1 below
         ld      a,2
         jr      nc,.nm1
         dec     a
