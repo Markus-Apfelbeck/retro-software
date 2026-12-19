@@ -5649,7 +5649,7 @@ SRNQ	lda ABORT
 !if F50 {
 	cmp #100		; (LEO VII.2, F50; calcsim #4517) the fifty-move rule: from the hundredth half-move
 	bcc SRREP		; without a capture or a pawn move the game is drawn, unless that move mated. Not in
-	jsr INCK		; check: a draw. In check: the node is searched (a mate is a mate; else every evasion
+SR50	jsr INCK		; check: a draw. In check: the node is searched (a mate is a mate; else every evasion
 	beq SRDRW		; but a capture or a pawn move meets this test again one ply down). The arbiter's order
 SRREP				; is the same (mate first, then the clock). 9 bytes; at HMC < 100 two compares more.
 }
