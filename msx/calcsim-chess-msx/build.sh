@@ -47,7 +47,7 @@ export SOURCE_DATE_EPOCH                        # (2026.4, its r2 and 2026.3 r5:
                                                 # 1797033600)
 rel=calcsim-chess-msx-2026.5                    # 2026.5 (19 Dec 2026): the disk and CHESS.BIN
 cart=calcsim-chess-msx-2026.5                   # and the cartridge
-mkdir -p engine/build program/build/cart program/build/bin program/src/gen build
+mkdir -p program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log
     d=$1; s=$2; sym=$3; outs=$4; shift 4
@@ -59,28 +59,19 @@ asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>
     fi
 }
 
-asm engine/src core.asm ../build/xaver1.sym engine/build/core.bin -DXV=1     # Xaver 1, for its signature only
-mv engine/build/core.bin engine/build/xaver1.bin
-asm engine/src core.asm ../build/xaver2.sym engine/build/core.bin -DXV=2     # Xaver II, for its signature only
-mv engine/build/core.bin engine/build/xaver2.bin
-asm engine/src core.asm ../build/core.sym engine/build/core.bin --lst=../build/core.lst
-for e in core xaver2 xaver1; do                 # the three engines against engine/SIGNATURES
-    want=$(awk -v f="$e.bin" '$2 == f {print $1}' engine/SIGNATURES)
-    got=$(python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "engine/build/$e.bin")
-    if [ "$want" = "$got" ]; then echo "engine signature OK: $e.bin $got"; else echo "engine signature MISMATCH: $e.bin $got (want $want)"; exit 1; fi
-done
-python3 engine/tools/kpkgen.py engine/build || exit 1
-python3 program/tools/assets.py program engine || exit 1
+sh ../../xaver/build.sh || exit 1               # the engine's profiles and their signatures, the bitbase
+E=../../xaver/engine
+python3 program/tools/assets.py program "$E" || exit 1
 python3 program/tools/strings.py program/src/gen/strings.inc || exit 1
 p=program/build
 asm program/src main.asm ../build/ui.sym "$p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN"
 asm program/src main.asm ../build/cart/ui.sym "$p/cart/CHESSMSX.BIN $p/cart/CHESSSTR.BIN $p/cart/CHESSSTK.BIN $p/cart/BANK0.BIN" -DCART
 asm program/src main.asm ../build/bin/ui.sym "$p/bin/CHESSMSX.BIN $p/bin/CHESSSTR.BIN $p/bin/CHESSSTK.BIN" -DBINARC
 
-cp engine/build/core.bin build/CHESSENG.BIN
-cp engine/build/kpk-a.bin build/KPKA.BIN
-cp engine/build/kpk-d.bin build/KPKD.BIN
-cp engine/data/book.bin build/BOOK.BIN
+cp "$E/build/core.bin" build/CHESSENG.BIN
+cp "$E/build/kpk-a.bin" build/KPKA.BIN
+cp "$E/build/kpk-d.bin" build/KPKD.BIN
+cp "$E/data/book.bin" build/BOOK.BIN
 data="build/CHESSENG.BIN build/KPKA.BIN build/KPKD.BIN build/BOOK.BIN"
 python3 program/tools/mkdsk.py "build/$rel.dsk" $p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN $data || exit 1
 python3 program/tools/mkrom.py "build/$cart.rom" $p/cart/ui.sym $p/cart/BANK0.BIN $p/cart/CHESSMSX.BIN \
