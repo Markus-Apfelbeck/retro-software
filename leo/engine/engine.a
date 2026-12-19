@@ -42,6 +42,14 @@
 ; the three program forms, chess64-core.a for the test core); this block gives the defaults of the switches the
 ; forms differ in, the engine's constants, and the guards that reject combinations which cannot work.
 ; docs/BUILD-NOTE.md lists every switch and its value in each form.
+;
+; LV, the engine's version: 71 (the default) LEO VII.1, the current engine; 70 LEO VII, the engine of the releases
+; cut before 19 Dec 2026 (CalcSim Chess C64 2026.2, VC 20 2026.1, PET 2026.1, NES 2026.1, whose core was then called
+; LEO VI.3), kept buildable byte for byte so that those releases can be rebuilt from this one source. LV 70 leaves
+; out exactly the three corrections of LEO VII.1 (MAKE's e.p. square, PPEV's side to move, THINK0's root frame
+; cells); every other line is the same in both.
+!ifndef LV { LV = 71 }
+!if (LV != 70) & (LV != 71) { !error "LV is 70 (LEO VII) or 71 (LEO VII.1)" }
 DLIM0 = 30	; the depth limit of THINK's iterations (MAXPLY 40 bounds the search below it)
 QSDM = 200	; the quiescence's delta margin (centipawns)
 HMT = 150	; FHM, the 50-move pressure: the score above which it starts (centipawns) ...
@@ -2437,6 +2445,7 @@ MK6	ldx MTO			; A = the piece arriving (LEO II: no copy in TB; nothing after MAK
 	beq MK9
 	and #$40
 	bne MKCA
+!if LV >= 71 {
 ; (LEO VII.1, calcsim #4189) the e.p. square only when the opponent can take: an enemy pawn on the target's rank
 ; beside it (0x88: a neighbour off the board has bit 3 set). Else EPSQ stays "none" ($CC, written above or already so),
 ; so a position repeated after a double step that allows no e.p. capture keys and compares as the same position
@@ -2461,7 +2470,9 @@ MK6	ldx MTO			; A = the piece arriving (LEO II: no copy in TB; nothing after MAK
 	eor #8
 	cmp BRD,x
 	bne MK9
-MKEPD	lda MFROM		; a double push: the new e.p. square in
+MKEPD
+}				; (LV 70, LEO VII: every double push sets the e.p. square)
+	lda MFROM		; a double push: the new e.p. square in
 	clc
 	adc MTO
 	lsr
@@ -3130,9 +3141,11 @@ PPEV1
 	bne PPKM
 	lda PLIST+16
 	cmp PKKB
+!if LV >= 71 {
 	bne PPKM
 	lda STM			; (LEO VII.1) and the side to move it was made for: the pawn endings' rule of the square
 	cmp PKST		; counts the side to move, so a term kept for the other side is made again (PPKM)
+}
 	beq PPADD
 	bne PPKM		; (always)
 PPPW	lda PPOKP		; (LEO VII) PPOK clear: a capture or pawn move since; the pawns may still be the scan's
@@ -3307,8 +3320,10 @@ PPP4
 	sta PKKW
 	lda PLIST+16
 	sta PKKB
+!if LV >= 71 {
 	lda STM			; (LEO VII.1) and the side to move
 	sta PKST
+}
 	jmp PPADD
 ; PKONE (LEO VII): PPCV (White's view) += the kings' proximity term of one passed pawn, W x k, where the defender's
 ;   king counts twice: k = 2 dist(Black's king, S) - dist(White's king, S) for a white passer,
@@ -6625,8 +6640,10 @@ THINK0
 	sta RKIND
 	sta RDEP
 	sta RLAST
+!if LV >= 71 {
 	sta FR_DEP		; (LEO VII.1, calcsim #4224) the root's frame cells FR_DEP[0] and QSPL[0]: the quiescence reads
 	sta QSPL		; both at ply 1 (the depth-1 iteration) and nothing else writes them; zero, as in the test harness
+}
 	sei
 	lda TIMER
 	ldx TIMER+1
