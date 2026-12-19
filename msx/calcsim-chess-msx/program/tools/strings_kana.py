@@ -11,7 +11,7 @@ stops.
 """
 
 KANA = {
-    'S_EDITION': 'MSX2･turbo R ﾊﾞﾝ Xaver III',
+    'S_EDITION': 'MSX2･turbo R ﾊﾞﾝ Xaver III.1',
     'S_L1': 'ﾀﾌﾞﾝ MSX2ﾃﾞ',
     'S_L2': 'ﾆﾊﾞﾝﾒﾆ ﾖｲ ﾁｪｽ ﾌﾟﾛｸﾞﾗﾑ｡',
     'S_L3': 'ﾃﾞﾓ ﾏﾀﾞ ｺｳｼﾞﾁｭｳ ﾃﾞｽ｡',

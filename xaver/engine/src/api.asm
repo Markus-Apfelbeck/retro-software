@@ -147,11 +147,19 @@ ENG_INIT:
         ld      hl,ANAME
         ret
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
-        IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && !FSEEO
+        IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && (!FSEEO || (FAKK && FSEG && FCKD && FAVD && FKPS))
         IF FPPX && FPPF && FPPL && FPPS && FKEV && FEVI && FMK1 && FGCU && FGCJ && FSEU && F88 && FATK && FTHV && FEVF && FOVL
-ANAME:  DB      "Xaver III", 0                  ; 2026.5: Xaver II's search and evaluation with every speed option and the overlay layout
+        IF FSEEO
+ANAME:  DB      "Xaver III.1", 0                ; 2026.6: Xaver III with FSPD2, the losing captures late, the avoid list and FKPS
         ELSE
+ANAME:  DB      "Xaver III", 0                  ; 2026.5: Xaver II's search and evaluation with every speed option and the overlay layout
+        ENDIF
+        ELSE
+        IF !FSEEO
 ANAME:  DB      "Xaver II", 0                   ; 2026.4: Xaver 1 with the king-side shield, the passers' king terms and pawn endings, and FTHR
+        ELSE
+ANAME:  DB      "Xaver dev", 0                  ; Xaver II's options with Xaver III.1's search ones but not Xaver III's speed
+        ENDIF
         ENDIF
         ELSE
         IF !PSTV && !FPPK && !PEND && !FTHR && !FLMP && !FQTT && !FSEEO

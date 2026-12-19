@@ -25,8 +25,8 @@ LANGS = ('EN', 'DE', 'JA')
 
 # id, English, German, Japanese, context for the reviewer
 STRINGS = [
-    ('S_TITLE',   'CalcSim Chess MSX \u2013 2026.5', 'CalcSim Chess MSX \u2013 2026.5', 'CalcSim Chess MSX \u2013 2026.5', 'program name and release <year>.<release> (not translated; en dash)'),
-    ('S_EDITION', 'Xaver III for the MSX2 and the turbo R', 'Xaver III für MSX2 und turbo R', 'MSX2・turbo R版 Xaver III', 'subtitle on the title screen'),
+    ('S_TITLE',   'CalcSim Chess MSX \u2013 2026.6', 'CalcSim Chess MSX \u2013 2026.6', 'CalcSim Chess MSX \u2013 2026.6', 'program name and release <year>.<release> (not translated; en dash)'),
+    ('S_EDITION', 'Xaver III.1 for the MSX2 and the turbo R', 'Xaver III.1 für MSX2 und turbo R', 'MSX2・turbo R版 Xaver III.1', 'subtitle on the title screen'),
     ('S_L1', 'Maybe the second-best', 'Vielleicht das zweitbeste', 'たぶん、MSX2で', 'title screen, line 1 of the self-ironic motto'),
     ('S_L2', 'chess program for the MSX2.', 'Schachprogramm für den MSX2.', '二番目に良いチェスプログラム。', 'title screen, line 2 ("maybe the second-best chess program for the MSX2")'),
     ('S_L3', 'But still under construction:', 'Aber noch im Bau:', 'でも、まだ工事中です。', 'title screen, line 3 (next to a roadwork sign)'),

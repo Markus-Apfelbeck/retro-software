@@ -322,6 +322,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         dec     a
         jr      nz,.ppk                 ; a pawn taking (also a promotion)
 .ppx:   ld      (PPOK),a                ; (A = 0) stale
+        IF FPBB
+        call    PBCAP                   ; (FPBB) the pawns' placement (keeps BC, DE, H)
+        ENDIF
 .ppk:   ld      a,h
         ELSE
         ld      l,LOW PPOK              ; FPP: the kept passed-pawn term is stale
@@ -351,6 +354,11 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 .mk5p:  ld      (hl),a
         IF FPP
         ld      (PPOK),a                ; FPP: a pawn move: the kept term is stale (A = 0)
+        ENDIF
+        IF FPBB
+        ld      a,(ENDG)                ; (FPBB) the pawns' placement, kept while PPEV runs (ENDG 80h)
+        add     a,a
+        call    c,PBMV
         ENDIF
 .mk6:
         ld      a,ixh                   ; - the mover's value on 'from'
@@ -606,6 +614,14 @@ UNMAKE:
         ld      a,(ENDG)                ; not the end game: PPEV does not run in this search
         add     a,a
         jr      nc,.u0
+        IF FPBB
+        call    PBUN                    ; (FPBB) the pawns' placement back (keeps BC, E); NZ: a pawn moved or was
+        jr      nz,.uc                  ; taken, the very tests below
+        ld      a,(PHASE)
+        or      a
+        jr      nz,.u0
+        jr      .uc                     ; PHASE 0 below the move
+        ELSE
         ld      a,(PHASE)
         or      a
         jr      z,.uc                   ; PHASE 0 below the move
@@ -628,6 +644,7 @@ UNMAKE:
         and     7
         dec     a
         jr      nz,.u0
+        ENDIF
 .uc:    xor     a
         ld      (PPOK),a
 .u0:
@@ -741,6 +758,118 @@ MOVPC:  ld      h,BRDH
         ld      h,PLISTH
         ld      (hl),c
         ret
+
+        IF FPBB
+;------------------------------------------------------------------------------
+; The pawns' placement PBB (FPBB): one byte per rank and colour at PBB + 2 x
+; rank + colour (colour 0 White, 1 Black), one bit per file, the rank masks
+; PBPASS tests the passers on. MAKE and UNMAKE toggle the bits of every pawn
+; a move takes off or puts on a square, but only while ENDG = 80h: PPEV, the
+; only reader, runs only then, and ENDG changes only at THINK's SETEND, after
+; which PBSET builds PBB from the board. The cost falls on the end game's pawn moves and pawn captures:
+; PBT about 150 T a bit on the Z80.
+;
+; PBT: toggle the pawn on square A AND 77h of the colour A AND 08h (0 White,
+; 8 Black: the 0x88 square's free bit 3 carries it). Works in the alternate
+; registers, which MAKE and UNMAKE clobber anyway. Clobbers A, F, BC', HL'.
+;------------------------------------------------------------------------------
+PBT:    exx
+        ld      c,a
+        and     7
+        or      LOW PBBIT
+        ld      l,a
+        ld      h,HIGH PBB
+        ld      b,(hl)                  ; B' = the file's bit
+        ld      a,c
+        rrca
+        rrca
+        rrca
+        rrca                            ; the rank in bits 0-2, the colour in bit 7
+        and     87h
+        rlca                            ; 2 x rank + colour
+        or      LOW PBB
+        ld      l,a
+        ld      a,b
+        xor     (hl)
+        ld      (hl),a
+        exx
+        ret
+; PBCAP (MKCORE, a capture by or of a pawn, ENDG 80h): the victim IYH off IYL when it is a pawn, then PBMV when
+; the mover IXH is one. PBMV (MKCORE, a pawn's move): the pawn of IXH's colour leaves C (from) and, unless the flag
+; IXL promotes it, arrives on B (to). Keep BC, DE, HL (H: MKCORE's victim code). Clobbers A, F.
+PBCAP:  ld      a,iyh
+        and     7
+        dec     a
+        jr      nz,.c1                  ; the victim is no pawn
+        ld      a,iyh
+        and     8
+        or      iyl
+        call    PBT
+.c1:    ld      a,ixh
+        and     7
+        dec     a
+        ret     nz                      ; the mover is no pawn
+PBMV:   ld      a,ixh
+        and     8
+        or      c
+        call    PBT
+        ld      a,ixl
+        and     7
+        ret     nz                      ; a promotion: no pawn arrives
+        ld      a,ixh
+        and     8
+        or      b
+        jp      PBT
+; PBUN (UNMAKE, after a capture or a pawn move, ENDG 80h; the board as the move left it): the same bits again. In:
+; C = from, B = to, E = the flag, the record at UNDOP. Out: NZ when a pawn moved or was taken (FPPX's tests), Z
+; when neither. Keeps BC, E. Clobbers A, F, D, HL.
+PBUN:   ld      h,BRDH
+        ld      l,b
+        ld      d,(hl)                  ; D = the piece on 'to'
+        ld      a,e
+        and     7
+        jr      nz,.u2                  ; a promotion: a pawn moved, none arrived
+        ld      a,d
+        and     7
+        dec     a
+        jr      nz,.u3                  ; no pawn moved: the victim decides
+        ld      a,d
+        and     8
+        or      b
+        call    PBT                     ; the pawn leaves 'to'
+.u2:    ld      a,d
+        and     8
+        or      c
+        call    PBT                     ; and stands on 'from' again
+        call    .u3                     ; (and a pawn it took)
+        or      1                       ; NZ
+        ret
+.u3:    ld      hl,(UNDOP)              ; the victim, in the move's record (records are 16-aligned)
+        ld      a,l
+        or      MCAP - CASTL
+        ld      l,a
+        ld      d,(hl)
+        ld      a,d
+        and     7
+        cp      1
+        jr      nz,.u5                  ; none, or no pawn: Z
+        ld      a,b                     ; its square: 'to', or for e.p. the target's file on the mover's rank
+        bit     7,e
+        jr      z,.u4
+        xor     c
+        and     0Fh
+        xor     c
+.u4:    ld      l,a
+        ld      a,d
+        and     8
+        or      l
+        call    PBT
+        or      1                       ; NZ
+        ret
+.u5:    xor     a
+        ret
+        ASSERT  (UNDO & 0Fh) == 0 && (MCAP - CASTL) < 16
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; EVAL (without FTP) - HL = 8000h + the value for the side to move
@@ -1096,6 +1225,11 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         or      (hl)
         ret     z                       ; no pawn: no term (and nothing kept, as the 6510)
         push    de                      ; the term is summed from 0 in DE, then kept in PPCV
+        IF FPBB
+        ld      a,(PBON)                ; (FPBB) the pawn part from the kept placement (PBPASS), on at .pbd
+        or      a
+        jp      nz,PBPASS
+        ENDIF
         IF FPPF
 ; (FPPF) One scan of the slots, the pawns' slots onto the stack, then the passer test over those pawns only.
 ; The masks hold, by file + 1 (edges 0), the highest "advance against the other side" of each side's pawns:
@@ -1342,6 +1476,9 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
 .s2b:   cp      32
         jr      nz,.s2
         ENDIF
+        IF FPBB
+.pbd:                                   ; (FPBB) PBPASS's result joins here
+        ENDIF
         IF FPPC
         ld      (PPCV0),de              ; (FPPC) the pawn part, then the kings' part over the list
 .kq:    call    PPKQ                    ; DE += PKONE of each kept passer (ppk.asm)
@@ -1416,6 +1553,191 @@ PPRT:   ld      b,a
         ld      a,(PPRK)
         ld      l,a
         ret                             ; (LD keeps the flags of the AND)
+        ENDIF
+        IF FPBB
+;------------------------------------------------------------------------------
+; PBPASS - PPEV's pawn part from the kept placement PBB (FPBB)
+;
+; PPEV's recompute (FPPF's scan of the pawns' slots into per-file masks, then
+; the passer test of each pawn) cost about 2,850 T on the Z80 and ran 0.20
+; times a node on the 1,000 game positions: 4.0 % of the time. With the
+; placement kept as rank masks (PBB, one bit per file), the passer test is a
+; few mask operations per rank, as in bitboard programs: a white pawn on rank
+; r is passed when no black pawn stands on its file or a neighbouring one on
+; a rank above r. Going down from rank 6, C holds the files that no black
+; pawn above covers (the complement of the black pawns' files spread by one
+; file either way); White's passers on rank r are PBB[White, r] AND C. Black's
+; mirror the test going up. Each passer adds PPV of its relative rank
+; (16-bit sums, the same value in any order) and its slot (SLT of its square)
+; joins PPLST for PPKQ, whose sum does not depend on the list's order either;
+; PENDA's pawn-ending term is added last. So the value and the list are the
+; scan's: the same trees.
+;
+; A pawn hash keyed by the same placement (128 entries of 32 bytes in the
+; first bitbase segment's spare 4 KB) was built first and measured: 69 % hits
+; on the game positions (a cold table per search), 780 T a hit; the direct
+; computation costs about as much as a hit and needs no table, no segment and
+; no 64 KB fallback.
+;
+;   In:       PBB (PBON = 1), the pushed DE (PPEV.new's frame).
+;   Out:      DE = the pawn part, PPLST; continues at PPEV.pbd.
+;   Clobbers: A, BC, DE, HL.
+;------------------------------------------------------------------------------
+        MACRO   PBWR r                  ; White's passers on rank r, then Black's pawns of rank r into C
+        ld      a,(PBB + 2 * r)
+        and     c
+        ld      l,r << 4
+        call    nz,PBPW
+        IF r > 1
+        ld      a,(PBB + 2 * r + 1)
+        or      a
+        call    nz,PBSPN
+        ENDIF
+        ENDM
+        MACRO   PBBR r                  ; Black's passers on rank r, then White's pawns of rank r into C
+        ld      a,(PBB + 2 * r + 1)
+        and     c
+        ld      l,r << 4
+        call    nz,PBPB
+        IF r < 6
+        ld      a,(PBB + 2 * r)
+        or      a
+        call    nz,PBSPN
+        ENDIF
+        ENDM
+PBPASS: ld      de,0
+        ld      a,e
+        ld      (PPLST),a               ; no passer listed yet
+        dec     a
+        ld      c,a                     ; C = 0FFh: no black pawn above rank 6
+        PBWR    6
+        PBWR    5
+        PBWR    4
+        PBWR    3
+        PBWR    2
+        PBWR    1
+        ld      c,0FFh                  ; no white pawn below rank 1
+        PBBR    1
+        PBBR    2
+        PBBR    3
+        PBBR    4
+        PBBR    5
+        PBBR    6
+        push    de                      ; + PENDA's pawn-ending term (PEND bit 0)
+        ld      de,0
+        call    PENDA
+        pop     hl
+        add     hl,de
+        ex      de,hl
+        jp      PPEV.pbd
+; PBSPN: C = C AND NOT (A spread by one file either way): the files the pawns A (a bit per file) cover.
+; Clobbers A, B.
+PBSPN:  ld      b,a
+        add     a,a
+        or      b
+        srl     b
+        or      b
+        cpl
+        and     c
+        ld      c,a
+        ret
+; PBPW / PBPB: the passers A (a bit per file, not 0) on the rank whose a-file square is L (rank r x 16): each
+; adds PPV of its relative rank (White r, Black 7 - r) to DE, White's with +, Black's with -, and lists its slot
+; (PPADD). Keep C. Clobbers A, B, HL.
+PBPW:   ld      b,a
+        ld      a,l
+        rrca
+        rrca
+        rrca
+        rrca                            ; r
+        call    PBPV
+        jr      PBPL
+PBPB:   ld      b,a
+        ld      a,l
+        cpl
+        rrca
+        rrca
+        rrca
+        rrca
+        and     7                       ; 7 - r
+        call    PBPV
+        neg
+PBPL:   push    bc
+        ld      c,a                     ; C = the signed value
+        ld      h,SLTH
+.l1:    srl     b
+        jr      nc,.l3
+        bit     7,c                     ; DE += C, sign-extended (the scan's 16-bit sums, in another order)
+        jr      z,.l2
+        dec     d
+.l2:    ld      a,c
+        add     a,e
+        ld      e,a
+        jr      nc,.l2a
+        inc     d
+.l2a:   push    hl
+        push    bc
+        ld      c,(hl)                  ; the passer's slot
+        call    PPADD
+        pop     bc
+        pop     hl
+.l3:    inc     l
+        ld      a,b
+        or      a
+        jr      nz,.l1
+        pop     bc
+        ret
+; PBPV: A = PPVE[A] (A = 0-7). Clobbers nothing else.
+PBPV:   push    hl
+        ld      hl,PPVE
+        add     a,l
+        ld      l,a
+        jr      nc,.v1
+        inc     h
+.v1:    ld      a,(hl)
+        pop     hl
+        ret
+; PBSET (THINK's set-up, after SETEND): in the end game PBB from the board and PBON = 1; else PBON = 0.
+; Clobbers A, BC, HL, BC', HL'.
+PBSET:  xor     a
+        ld      (PBON),a
+        ld      a,(ENDG)
+        add     a,a
+        ret     nc                      ; not the end game: PPEV does not run
+        ld      hl,PBBIT                ; the file bits
+        ld      a,1
+        ld      b,8
+.b1:    ld      (hl),a
+        inc     l
+        rlca
+        djnz    .b1
+        ld      l,LOW PBB               ; the placement: empty, then each pawn of the slots 1-31
+        xor     a
+        ld      b,16
+.b2:    ld      (hl),a
+        inc     l
+        djnz    .b2
+        ld      c,1
+.b3:    ld      h,PLISTH
+        ld      l,c
+        ld      l,(hl)                  ; its square (0CCh, taken: BRD's off-board byte 80h)
+        ld      h,BRDH
+        ld      a,(hl)
+        and     7
+        dec     a
+        jr      nz,.b4
+        ld      a,c                     ; slots 16-31 are Black's: bit 4 -> the colour bit 3
+        rrca
+        and     8
+        or      l
+        call    PBT
+.b4:    inc     c
+        ld      a,c
+        cp      32
+        jr      nz,.b3
+        ld      a,1
+        ld      (PBON),a
+        ret
         ENDIF
 ; PPVAL: A = PPV[A] (the end-game half). Clobbers H, L.
 PPVAL:  ld      hl,PPVE

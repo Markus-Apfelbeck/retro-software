@@ -198,6 +198,9 @@ CALCSC: ld      hl,0
         ld      a,l
         ld      (PPOK),a                ; FPP: a position from outside: no kept term
         ENDIF
+        IF FPBB
+        ld      (PBON),a                ; (FPBB) and no placement kept (PBSET builds it at THINK)
+        ENDIF
         IF FTP
         ld      (SCORE2),hl             ; FTP: the end-game score from 0 too
         ENDIF

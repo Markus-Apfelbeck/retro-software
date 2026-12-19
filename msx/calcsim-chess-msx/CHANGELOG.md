@@ -1,5 +1,97 @@
 # Changelog
 
+## 2026.6, 19 Dec 2026: the engine Xaver III.1
+
+All three media are new (`calcsim-chess-msx-2026.6.dsk`, `calcsim-chess-msx-2026.6.rom`,
+`calcsim-chess-msx-2026.6/CHESS.BIN`). The engine is **Xaver III.1**. The program changes only in its name strings
+(the title, the help page and the PGN tag read "2026.6" and "Xaver III.1"), and it drops one jump that only fell
+through to the next instruction (`program/src/game.asm`, before `CLRDRAW`). With the longer name and the jump, the
+resident part ended at C010h, 16 bytes into the game buffers (its end is aligned to 16 bytes); without the jump it
+ends exactly at `GAMEBUF` (C000h), with no byte to spare. One engine serves the MSX2's Z80 and the turbo R's R800, as
+before; it lives in `../../xaver/`.
+
+Xaver III.1 is Xaver III with four changes (`xaver/engine/src/core.asm`, the option set `XV 4`, the default). Each one
+was kept after its own test against Xaver III in self-play at equal time on a 128 KB MSX2 model (Z80, 3.58 MHz).
+Every Elo interval in this entry is a 95 % interval computed in one way from the raw game records (the variance of
+the game pairs' scores):
+
+- **New: losing captures after the quiet moves** (`FSEEO`). At a full-width node a capture that loses material by
+  the static exchange evaluation is searched after the quiet moves instead of before them. At 10 seconds a move its
+  sequential test (bounds [0, 10] Elo) stopped with H1 at +19.6 [+5.9, +33.5] (1,470 games); the whole run, 1,000
+  game pairs (2,000 games), gave +17.6 [+5.6, +29.5]. It costs about 3 % more Z80 time a node.
+- **New: faster attack, exchange and check tests, the same trees** (`FSPD2`: `FAKK`, `FSEG`, `FCKD`).
+  - `FAKK`: the attack test asks whether the other king attacks a square with one table look-up instead of eight
+    steps.
+  - `FSEG`: the exchange evaluation finds the next attacker by looking outward from the target square.
+  - `FCKD`: the check test judges a pawn's double step and a promotion itself.
+  - On 36 test positions and 1,000 positions from games, 2,048 nodes each, Xaver III.1 with and without them gives the
+    same move, score, depth, node count and tree fingerprint, on the Z80 and the R800. With them it needs 2.6 % (Z80)
+    and 3.1 % (R800) less time a node on the game positions, and 4.4 % and 5.1 % less on the test positions.
+- **New: the root's avoid list** (`FAVD`, `xaver/engine/src/avoid.asm`). The list is in `xaver/engine/data/avoid.txt`,
+  and `xaver/engine/tools/avoidgen.py` turns it into `src/avtab.asm`.
+  - It holds 29 (position, move) pairs. Each move was the first error in two or more lost games of the program's bot
+    on Lichess (353 games analysed). In exactly those positions the move is taken out of the root moves, unless it is
+    the only legal move. That includes a book move: after 1.e4 d5 the book's 2.Nf3, the first error of 14 games, is
+    not played, and the engine searches instead.
+  - Positions not on the list give the same move, depth and node count as before. The list check costs about 3,300
+    to 3,500 Z80 T-states a move and nothing a node.
+  - It was adopted as a non-regression, not as an Elo gain: it removes recurring first errors of the bot's lost games
+    (at 2,048 nodes on the Z80 Xaver III.1 avoids all 29 listed moves; Xaver III, without the list, avoids 16), and
+    two tests measured no loss of strength. Both were registered non-regression sequential tests (bounds [-3, 1] Elo)
+    at 10 seconds a move on the same build, whose list held the first 28 entries (the 29th came from the same
+    analysis afterwards):
+    - the first: -2.0 [-5.6, +1.7] over 1,400 games, no verdict at its cap of 700 game pairs;
+    - the second, on other opening lines with a cap of 2,000 pairs: H1 (no regression) at its stop, +0.6 [-2.2, +3.4]
+      over 1,726 games; the 658 games played after the stop gave -2.6 [-6.1, +0.8], its 2,384 games together -0.3
+      [-2.5, +1.9];
+    - all 3,784 games of both tests: -0.9 [-2.9, +1.0].
+
+    The list never acted in those games: a listed position arose only inside the fixed opening lines, never at an
+    engine's move.
+- **New: the K+P v K bitbase inside the search** (`FKPS`, `xaver/engine/src/kpk.asm`). Below an end-game root of
+  PHASE 4 or less (a rook each, or two minor pieces each, at most), every K+P v K node of the search takes its value
+  from the bitbase, not only a K+P v K root. At 10 seconds a move from end-game starts its sequential test stopped at
+  +7.7 [+2.2, +13.2] (904 games). The whole run, 2,000 game pairs (lines 0-1999), gave +4.3 [+1.8, +6.9] over 3,998
+  games: one pair (line 460) is void under the harness's rule, set before the test, because a move was refused in its
+  second game.
+- **Measured, Xaver III.1 against Xaver III, Elo with its 95 % interval.** Self-play in the project's cycle-counting
+  harness, 10 seconds a move of emulated machine time, no book, game pairs with colours exchanged. Every game was
+  refereed move by move by python-chess. Each test was registered with its opening lines, budgets and fixed number
+  of games before its first game, on opening lines no earlier test had played:
+
+  | Machine | Games | Score | Elo |
+  |---|---|---|---|
+  | MSX2, Z80, 128 KB | 2,000 | 0.526 | +18.1 [+5.7, +30.5] |
+  | turbo R, R800, 256 KB | 600 | 0.510 | +6.9 [-15.4, +29.4] |
+
+  No run of 1,000 unplayed opening lines was left, so the Z80 test was registered as two parts on two runs of lines
+  (808 and 192 game pairs) and pooled as planned. The parts gave +20.0 [+6.2, +33.9] (1,616 games) and +10.0
+  [-18.6, +38.7] (384 games); pooled, +18.1 [+5.7, +30.5] over 2,000 games. Both tests are fixed samples, read once
+  at their planned size, not sequential verdicts. The turbo R test is inconclusive at its size: its interval holds
+  both zero and the Z80 result. These are self-play results on Xaver's own scale; they say nothing direct about the
+  strength against another program.
+- **Cost a node.** In the Z80's 10-second games Xaver III.1 spent 14,712 T-states a node against Xaver III's 14,623
+  (+0.6 %): `FSEEO`'s cost is nearly all paid back by `FSPD2`. It searched 2,333 nodes a move against 2,349 and
+  reached a mean depth of 4.04 plies against 4.02. In the R800's games it spent 5,209 cycles a node against 5,147
+  (+1.2 %) and searched 13,293 nodes a move against 13,469; both reached a mean depth of 6.06 plies.
+- **Xaver III, II and 1 stay buildable byte for byte:** `-DXV=3` assembles Xaver III (sha256 `2e95a4e7...`), `-DXV=2`
+  Xaver II and `-DXV=1` Xaver 1; `xaver/build.sh` checks every engine against `xaver/engine/SIGNATURES`. The depth-4
+  gate set takes 87,475 nodes with Xaver III.1 (Xaver III: 96,320), because `FSEEO` changes the trees.
+- **Tested in this cycle, not adopted:**
+  - a check extension only for checks not lost by exchange: at 10 seconds a move its sequential test stopped with H0
+    at -4.1 [-15.0, +6.7] (1,510 games); the whole run, 1,000 game pairs (2,000 games), gave +2.6 [-6.9, +12.1],
+    no gain shown;
+  - for errors just beyond the horizon, a one-reply extension, a check extension capped per line, and quiet checks
+    searched at futile nodes. On 168 such positions from lost games none of them avoided the error in more than one
+    position more than Xaver III did, at 2,048 or at 16,384 nodes, so none was played. More depth did help: Xaver III
+    itself avoided 66 of the 168 at 2,048 nodes and 89 at 16,384;
+  - in the end game, a draw scaling, a rook behind a passed pawn, doubled passed-pawn values and an extension for a
+    pawn reaching the seventh rank. None of them passed its test;
+  - under the engine's average-time manager, a longer soft limit when the best move changed and in the end game:
+    -36.7 from normal openings and -16.4 from end-game starts; the end-game part alone -29.6;
+  - a pawn hash for the passed-pawn term, and a form of it without a table. The second was 0.9 % faster a node but
+    did not fit beside the four changes above.
+
 ## 2026.5, 19 Dec 2026: the engine Xaver III
 
 All three media are new (`calcsim-chess-msx-2026.5.dsk`, `calcsim-chess-msx-2026.5.rom`,
