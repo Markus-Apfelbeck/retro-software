@@ -7,6 +7,7 @@
 ;
 ;   0100h-3CFFh  the engine file: code, aligned tables, the key and
 ;                piece-square pages of ZB2 (3000h-3FFFh)            (page 0)
+;                (with FOVL 0100h-3FFFh, ovl.asm)
 ;   4000h-7FFFh  engine RAM, page aligned (below)                   (page 1)
 ;   8000h-BFFFh  the mapper window: the transposition table, the
 ;                bitbase and the book, mapped only during engine
@@ -219,7 +220,12 @@ PPLST   EQU 4E05h       ;   (17 bytes, to 4E15h)
 PKRT    EQU 4E20h       ; FPPK: the run address of ppk.asm (to 4F7Fh at most; the history rows start at 4F80h)
 DEFC    EQU 4E40h       ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 4E67h); inside PKRT's
                         ;   run area, so FSEEO and FPPK do not combine (core.asm ASSERTs it)
-UNDO    EQU 5000h       ; undo records, 16 bytes apart (64)
+UNDO    EQU 5000h       ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
+                        ;   makes no move, so UNDOP stays at or below UNDO + 16 x MAXPLY)
+        IF FOVL
+OVLU    EQU UNDO + 16 * MAXPLY  ; FOVL: 5280h-53FFh, above the records the search can reach, hold code copied there
+OVLUE   EQU MVSTK               ;   by INIT1 (ovl.asm, OVLCP)
+        ENDIF
 MVSTK   EQU 5400h       ; move entries: from, to, flag, order score
 MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)
 VT      EQU 6000h       ; value tables: page VTH+code, [sq] low, [sq+8] high
@@ -228,9 +234,20 @@ VTH     EQU 60h
 ; in p's value page at [s OR 80h] and [s OR 88h] (the upper half VT leaves free); bytes 2 and 3 in page ZB2H + p
 ; at [s OR 80h] and [s OR 88h]. ZB2's page 0 (no piece) holds ZCE4: the castling (0-15), e.p. (16 + file, 28 =
 ; none) and side-to-move (32) keys, 4 bytes each. ZGK: the game's keys, byte b of position n at ZGK + 200h b + n.
-PSTPG1  EQU ZB2 + 400h  ; the PST source pages in ZB2's piece-free pages (codes 4, 8, 12): PSTDAT,
-PSTPG2  EQU ZB2 + 800h  ;   KPST, and with FTP PST2 (tables.asm, pst-tN.asm)
+PSTPG2  EQU ZB2 + 800h  ; the PST source pages in ZB2's piece-free pages (codes 4, 8, 12): PSTDAT,
+        IF FOVL         ;   KPST, and with FTP PST2 (tables.asm, pst-tN.asm)
+PSTPG1  EQU ZB2 + 0D00h ; FOVL: PSTDAT and PST2 travel in the file in the pages of codes 13 and 14 (VT2 and key
+PSTPG3  EQU ZB2 + 0E00h ;   bytes at run time; the file ends at 3EFFh); INIT1's PSTCP copies them to the move
+PSTRD1  EQU MVSTK       ;   stack (free during INIT1), where VTINIT reads them (PSTH, PST2H). Their own pages,
+PSTRD3  EQU MVSTK + 100h ;  3400h and 3C00h, hold code from the file on (ovl.asm, OVLA1, OVLA2).
+OVLA1   EQU ZB2 + 400h
+OVLA2   EQU ZB2 + 0C00h
+        ELSE
+PSTPG1  EQU ZB2 + 400h
 PSTPG3  EQU ZB2 + 0C00h
+PSTRD1  EQU PSTPG1      ; (VTINIT reads the pages where they are)
+PSTRD3  EQU PSTPG3
+        ENDIF
 ZGK     EQU 7300h       ; 7300h-7AFFh, below the 1 KB stack (moved from 2800h on 10 Dec 2026 for the API's code)
 ZB2     EQU 3000h
 ZB2H    EQU 30h
