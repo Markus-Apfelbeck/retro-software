@@ -5,7 +5,8 @@ The heading starts at pixel 16, the name line ends at pixel 512 - 16 (panel.asm 
 "... 2026.3 Xaver 1" to "... 2026.4 Xaver II", and on the released 2026.4 media the German heading "Tasten und Maus" ran
 under the name; the English one touched it. The build now refuses a heading that leaves less than one Latin space
 (program/tools/strings.py check_help_title), and these tests hold that check to the measured 2026.4 row. 2026.5
-lengthened the name by one more character ("... 2026.5 Xaver III"); the headings of revision 2 still leave a space.
+lengthened the name by one more character ("... 2026.5 Xaver III") and 2026.6 by two ("... 2026.6 Xaver III.1");
+the headings of revision 2 still leave a space.
 Run: python3 -m unittest discover -s msx/calcsim-chess-msx/tests"""
 
 import os
@@ -16,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import strings as ST      # noqa: E402
 import strings_kana as SK  # noqa: E402
 
-NAME = 'CalcSim Chess MSX – 2026.5 Xaver III'
+NAME = 'CalcSim Chess MSX – 2026.6 Xaver III.1'
 NAME_24 = 'CalcSim Chess MSX – 2026.4 Xaver II'                       # the name line of 2026.4 and its revision 2
 OLD_H0 = ('Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'ｷｰﾄ ﾏｳｽ')   # the headings of 2026.4 (revision 1)
 
@@ -24,7 +25,7 @@ OLD_H0 = ('Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'ｷｰﾄ 
 class HelpTitle(unittest.TestCase):
     def test_name_line_is_read_from_the_source(self):
         self.assertEqual(ST.namef(), NAME)
-        self.assertEqual(ST.drawn_px(NAME), 344)              # drawn 344 wide, 152..496
+        self.assertEqual(ST.drawn_px(NAME), 358)              # drawn 358 wide, 138..496 (2026.5: 344, 152..496)
         self.assertEqual(ST.drawn_px(NAME_24), 333)           # 2026.4: drawn 334 wide (rounded up to even), 162..496
 
     def test_every_heading_leaves_a_space(self):

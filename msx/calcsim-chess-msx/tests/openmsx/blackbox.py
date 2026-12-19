@@ -269,7 +269,7 @@ def status_case(n, case, sym, rom, out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--rom', default=os.path.join(TOP, 'build', 'calcsim-chess-msx-2026.5.rom'))
+    ap.add_argument('--rom', default=os.path.join(TOP, 'build', 'calcsim-chess-msx-2026.6.rom'))
     ap.add_argument('--sym', default=os.path.join(TOP, 'program', 'build', 'cart', 'ui.sym'))
     ap.add_argument('--out', default=None)
     ap.add_argument('--jobs', type=int, default=6)
