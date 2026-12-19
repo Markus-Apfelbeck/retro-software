@@ -525,20 +525,23 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,ixh
         and     7
         cp      6
-        jr      z,.fq
+        jp      z,.fq
         cp      3
-        jr      z,.fq
+        jp      z,.fq
         dec     a
         jp      nz,.f9
         ld      a,ixl
         and     7
         jp      z,.f9
-.fc:    ld      h,PLISTH
-        ld      d,0
-        ld      a,iyh
+.fc:    ld      a,(ENDG)                ; an end-game search: no bookkeeping at all (SETEND rebuilds the counts)
+        cp      80h
+        jp      z,.f9
+        xor     a
+        ld      (FEVRAN),a                ; FEVRAN: FEV ran (a count went to or from 0)
+        ld      a,iyh                   ; a pawn taken (also e.p.): its file's count down
         and     7
         dec     a
-        jr      nz,.f1
+        jr      nz,.fs1
         ld      a,iyh
         and     8
         or      PFCL
@@ -547,20 +550,14 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         and     7
         or      e
         ld      l,a
+        ld      h,PLISTH
         dec     (hl)
-        jr      nz,.f1
-        inc     d
-.f1:    ld      a,ixh
-        and     7
+        call    z,FEV0
+.fs1:   ld      a,ixh                   ; a pawn that took or promoted: off the file of 'from', onto the file of
+        and     7                       ; 'to' unless it promoted (a push never comes here)
         dec     a
-        jr      nz,.f3
-        ld      a,iyh
-        or      a
-        jr      nz,.f2
-        ld      a,ixl
-        and     7
-        jr      z,.f3                   ; a push
-.f2:    ld      a,ixh
+        jr      nz,.fs3
+        ld      a,ixh
         and     8
         or      PFCL
         ld      e,a
@@ -568,21 +565,40 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         and     7
         or      e
         ld      l,a
+        ld      h,PLISTH
         dec     (hl)
-        jr      nz,.f2b
-        inc     d
-.f2b:   ld      a,ixl
+        call    z,FEV0
+        ld      a,ixl
         and     7
-        jr      nz,.f3                  ; promoted: no pawn arrives
+        jr      nz,.fs3
+        ld      a,ixh
+        and     8
+        or      PFCL
+        ld      e,a
         ld      a,b
         and     7
         or      e
         ld      l,a
+        ld      h,PLISTH
         inc     (hl)
         ld      a,(hl)
         dec     a
-        jr      nz,.f3
-        inc     d
+        call    z,FEV1
+.fs3:   ld      a,ixl                   ; FEV is exact while rooks and kings stand: a promotion, a rook or king that
+        and     7                       ; moved or a rook taken go on at .f3 (deltas, or FTCALC after a count
+        jr      nz,.fs4                 ; went to or from 0)
+        ld      a,ixh
+        and     7
+        cp      6
+        jr      z,.fs4
+        cp      3
+        jr      z,.fs4
+        ld      a,iyh
+        and     7
+        cp      6
+        jp      nz,.f9
+.fs4:   ld      a,(FEVRAN)
+        ld      d,a
         jr      .f3
 .fq:    ld      a,(ENDG)                ; a quiet rook or king move: no count changes
         cp      80h
@@ -599,10 +615,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         cp      3
         jr      z,.fk1st
         jr      .frk
-.f3:    ld      a,(ENDG)
-        cp      80h
-        jp      z,.f9
-        ld      a,d
+.f3:    ld      a,d
         or      a
         jp      nz,.ft                  ; a file opened or closed
         ld      a,ixl
@@ -653,46 +666,11 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         neg
 .fv1:   call    FTADD
         jr      .f9
-.fk:    ld      a,b                     ; a king that changes its file: its open files at 'from' and at 'to'
+.fk:    ld      a,b                     ; a king that changes its file (rare in a middle-game search): FTCALC
         xor     c
         and     7
-        jr      z,.fv
-.fk1st: push    bc
-        ld      a,ixh
-        and     8
-        or      PFCL
-        ld      d,a                     ; D = its colour's counts
-        ld      a,b
-        ld      c,d
-        call    KOPC                    ; A = open files at 'to'
-        ld      e,a
-        pop     bc
-        push    bc
-        ld      a,c
-        ld      c,d
-        call    KOPC                    ; A = at 'from'
-        pop     bc
-        sub     e                       ; white: FT += FKOPEN x (from - to); black: the opposite
-        jr      z,.fv
-        ld      e,a
-        ld      d,FKOPEN
-        ld      a,ixh
-        and     8
-        jr      z,.fk1
-        ld      d,-FKOPEN
-.fk1:   bit     7,e
-        jr      z,.fk2
-        ld      a,e
-        neg
-        ld      e,a
-        ld      a,d
-        neg
-        ld      d,a
-.fk2:   ld      a,d
-        call    FTADD                   ; (DE kept)
-        dec     e
-        jr      nz,.fk2
-        jr      .fv
+        jp      z,.fv
+.fk1st:
 .ft:    push    bc
         call    FTCALC
         pop     bc
@@ -868,6 +846,9 @@ UNMAKE:
         and     7                       ; file of 'from', and off the file of 'to' unless it had promoted (a push
         dec     a                       ; changed no count)
         jr      nz,.uf1
+        ld      a,(ENDG)                ; (an end-game search keeps no counts)
+        cp      80h
+        jr      z,.uf1
         ld      a,(MCAP)
         or      a
         jr      nz,.uf0
@@ -915,6 +896,9 @@ UNMAKE:
         and     7
         dec     a
         jr      nz,.uf2
+        ld      a,(ENDG)
+        cp      80h
+        jr      z,.uf2
         ld      a,d
         and     8
         or      PFCL
@@ -1529,6 +1513,99 @@ PFSET:  ld      hl,PFC
         ret
         ENDIF
         IF FFILE = 2
+; FEV0, FEV1 - FT after the pawn count at L (40h + colour + file, H = PLISTH) went to 0 (FEV0) or from 0 (FEV1),
+; with every rook and king where it stands. Only that file's terms change: the king of that colour gains (FEV0)
+; or loses an open file when the file is its own or a neighbour; a rook of that colour on the file gets
+; (FEV0) or loses its term, FROPEN or FRSEMI by the other colour's count; a rook of the other colour on the file
+; without its own pawns moves between FRSEMI and FROPEN. RKSL's rooks; when EPCN counts a rook RKSL lacks (a
+; promoted one), FTCALC. Keeps BC, IX, IY; clobbers AF, DE, HL.
+FEV1:   ld      d,1
+        jr      FEV
+FEV0:   ld      d,0
+FEV:    push    bc
+        ld      a,1
+        ld      (FEVRAN),a
+        ld      a,l
+        and     0Fh
+        ld      e,a                     ; E = colour (8) + file
+        and     7
+        ld      c,a                     ; C = the file
+        bit     3,e
+        ld      a,(PLIST)
+        jr      z,.k0
+        ld      a,(PLIST+16)
+.k0:    and     7                       ; that colour's king's file
+        sub     c
+        inc     a
+        cp      3
+        jr      nc,.rk                  ; the file is not in its zone
+        ld      a,FKOPEN                ; one open file more: white -FKOPEN, black +FKOPEN (FEV1: the opposite)
+        bit     3,e
+        jr      nz,.k1
+        neg
+.k1:    bit     0,d
+        jr      z,.k2
+        neg
+.k2:    call    FTADD
+.rk:    ld      b,0                     ; B = the rooks found
+        ld      hl,RKSL
+.r1:    ld      a,(hl)
+        or      a
+        jr      z,.r9
+        inc     l
+        push    hl
+        ld      l,a                     ; the slot
+        ld      a,(hl)                  ; its square
+        cp      0CCh
+        jr      z,.r8
+        inc     b
+        and     7
+        cp      c
+        jr      nz,.r8
+        ld      a,l                     ; the rook's colour (slot bit 4) against the count's (E bit 3)
+        rrca
+        xor     e
+        and     8
+        jr      nz,.ro
+        ld      a,e                     ; a rook of that colour: its term by the other colour's count
+        xor     8
+        or      PFCL
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        ld      a,FRSEMI
+        jr      nz,.rc
+        ld      a,FROPEN
+.rc:    bit     3,e                     ; white +, black -
+        jr      z,.rd
+        neg
+        jr      .rd
+.ro:    ld      a,e                     ; a rook of the other colour: only without its own pawns on the file
+        xor     8
+        or      PFCL
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        jr      nz,.r8
+        ld      a,FROPEN - FRSEMI
+        bit     3,e                     ; its colour is the other one: black (count white) -, white +
+        jr      nz,.rd
+        neg
+.rd:    bit     0,d                     ; FEV1: the opposite
+        jr      z,.ra
+        neg
+.ra:    call    FTADD
+.r8:    pop     hl
+        jr      .r1
+.r9:    ld      h,EPCNH                 ; a rook RKSL lacks: FT from scratch
+        ld      l,EPCNL + 6
+        ld      a,(hl)
+        ld      l,EPCNL + 14
+        add     a,(hl)
+        cp      b
+        call    nz,FTCALC
+        pop     bc
+        ret
 ; RTERM - A = the term of a rook of colour E (0, 8) on the file of square A: FROPEN, FRSEMI or 0. Clobbers HL.
 RTERM:  and     7
         or      PFCL
@@ -2374,11 +2451,13 @@ SETEND: ld      c,0
         ld      a,80h
 .se1:   ld      (ENDG),a
         IF FFILE = 2
-        cp      80h                     ; FFILE 2: a middle-game search starts with FT from scratch
-        ret     z
-        push    bc
-        push    de
-        call    FTCALC
+        push    bc                      ; FFILE 2: the counts and rook slots from the position (an end-game search
+        push    de                      ; keeps none), and a middle-game search starts with FT from scratch
+        push    af
+        call    PFSET
+        pop     af
+        cp      80h
+        call    nz,FTCALC
         pop     de
         pop     bc
         ENDIF

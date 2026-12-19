@@ -125,6 +125,7 @@ MCSQ    EQU 4333h       ; captured piece's square (differs from MTO for e.p.)
         IF FFILE = 2
 PFC     EQU 4340h       ; FFILE 2: the pawns on each file, by colour (16 bytes; L = 40h + (code AND 8) + file):
 PFCL    EQU 40h         ;   CALCSC (PFSET) counts them, MKCORE and UNMAKE keep them (free page space above MCSQ)
+FEVRAN    EQU 4336h       ; FFILE 2: MKCORE's flag, FEV ran in this move (free page space above MCSQ)
 RKSL    EQU 4350h       ; FFILE 2: the slots that held a rook at CALCSC, 0-terminated (at most 15 + 1 bytes)
         ENDIF
 MTMP    EQU VARS+44
