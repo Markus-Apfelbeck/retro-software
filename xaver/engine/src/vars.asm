@@ -106,6 +106,13 @@ MTO     EQU RB + 0330h
 MFLAG   EQU RB + 0331h
 MPC     EQU RB + 0332h  ; moving piece
 MCSQ    EQU RB + 0333h  ; captured piece's square (differs from MTO for e.p.)
+        IF MACH = 1
+ZXIM2   EQU RB + 03C3h  ; ZX Spectrum 48K: the program's IM 2 entry (a JP, 3 bytes), in the position page's free part
+                        ;   above MCSQ (LAYOUT's reserve R-P, which no engine code writes; the harness traps a write).
+                        ;   Why here: the I register may not point into 4000h-7FFFh (the ULA's refresh snow), so the
+                        ;   program's vector table fills 8000h-80FFh with C3h (8100h is the jump table's first JP,
+                        ;   C3h too), and every vector, whatever the data bus holds, reads C3C3h.
+        ENDIF
 MTMP    EQU VARS+44
 PKBEST  EQU VARS+45     ; PICK: best entry so far (2)
 GCRT    EQU VARS+47     ; castling: rights of the side
