@@ -3,7 +3,7 @@
 ;
 ; Per entry: the position's Zobrist key, e.p. as "none" (ZK, ZK+1, ZK+2, ZK+3), then from and to (0x88).
 ;==============================================================================
-AVTAB:  db      28
+AVTAB:  db      29
         db      0E5h, 077h, 017h, 01Ch, 006h, 025h  ; rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq g1f3 (Nf3 at move 2, 14 games, book move)
         db      0DBh, 063h, 06Dh, 00Eh, 072h, 036h  ; r1bqkb1r/ppp1pppp/3p1n2/3Pn3/4PP2/2N5/PPP3PP/R1BQKBNR b KQkq c8g4 (Bg4 at move 5, 6 games)
         db      03Bh, 046h, 04Fh, 039h, 050h, 040h  ; 2r2rk1/1p2bppp/p2pbp2/2q5/P3PB2/1P3B2/2PQ1PPP/1K1R3R b - a6a5 (a5 at move 17, 5 games)
@@ -12,6 +12,7 @@ AVTAB:  db      28
         db      0A4h, 08Dh, 0A7h, 06Ah, 035h, 044h  ; r2qkb1r/p2b1p1p/2pp1np1/1B2p3/4PB2/2N5/PPP2PPP/R2Q1RK1 w kq f4e5 (Bxe5 at move 10, 4 games)
         db      0E5h, 0A5h, 067h, 05Dh, 005h, 025h  ; 5k2/1p2npp1/pP1p3p/3P4/3PB3/1Pr4P/6P1/5RK1 w - f1f3 (Rf3 at move 31, 3 games)
         db      053h, 01Eh, 06Ch, 089h, 037h, 027h  ; r1b1kbnr/1p3ppp/p2pp3/8/3QPP1q/2NB2P1/PPP4P/R1B1K2R b KQkq h4h3 (Qh3 at move 9, 3 games)
+        db      033h, 0AAh, 08Eh, 053h, 052h, 040h  ; r1bqkbnr/ppp1pppp/2n5/3P4/2p5/5N2/PP2PPPP/RNBQKB1R b KQkq c6a5 (Na5 at move 4, 3 games)
         db      017h, 064h, 04Fh, 005h, 003h, 014h  ; r2q1rk1/1pp2pp1/p1n1bn1p/2p1p3/2P1P3/P2B1N1P/1P1P1PP1/R1BQ1RK1 w - d1e2 (Qe2 at move 11, 3 games)
         db      071h, 02Ah, 023h, 0DFh, 003h, 047h  ; rn1qk2r/ppp2ppp/2npb3/1Nb5/2P1P3/8/PP3PPP/RNBQKB1R w KQkq d1h5 (Qh5 at move 8, 3 games)
         db      032h, 09Dh, 045h, 043h, 017h, 027h  ; 1k2r3/p1pr1ppp/1pn1qn2/2p1P1B1/2P5/3P1N2/1P2Q1PP/4RRK1 w - h2h3 (h3 at move 21, 2 games)
@@ -28,8 +29,8 @@ AVTAB:  db      28
         db      0F5h, 02Dh, 0BAh, 08Dh, 065h, 045h  ; r1bqkb1r/1p2pppp/p7/n1Pp4/4n3/2P2N2/PP1NBPPP/R1BQ1RK1 b kq f7f5 (f5 at move 9, 2 games)
         db      0D4h, 0AFh, 0AAh, 00Ah, 072h, 036h  ; r1bqkb1r/ppp2ppp/2np1n2/1B2p3/3PP3/2N2N2/PPP2PPP/R1BQK2R b KQkq c8g4 (Bg4 at move 5, 2 games)
         db      0CFh, 0E8h, 04Ah, 047h, 073h, 055h  ; r1bqkbnr/1p3ppp/p2p4/3Qp3/2B1P3/2N5/PPP2PPP/R1B1K2R b KQkq d8f6 (Qf6 at move 8, 2 games)
-        db      033h, 0AAh, 08Eh, 053h, 052h, 040h  ; r1bqkbnr/ppp1pppp/2n5/3P4/2p5/5N2/PP2PPPP/RNBQKB1R b KQkq c6a5 (Na5 at move 4, 2 games)
         db      09Ch, 0FEh, 075h, 0EAh, 032h, 042h  ; r2q1rk1/5pp1/p1ppbn1p/1p2p3/1PPnP3/2NPB3/P3BPPP/1R1Q1RK1 w - c4c5 (c5 at move 14, 2 games)
         db      0F3h, 0F8h, 0D9h, 0A3h, 073h, 055h  ; r2qk2r/pp3ppp/2nbbB2/1Bpp4/3P4/2N2N2/PPP2PPP/R2Q1RK1 b kq d8f6 (Qxf6 at move 9, 2 games)
         db      059h, 043h, 0A2h, 0A7h, 075h, 031h  ; r3kb1r/1p3ppp/pq2bnn1/3p4/3N1P2/2NB3P/PPP2RP1/R1BQ2K1 b kq f8b4 (Bb4 at move 13, 2 games)
+        db      006h, 0F6h, 0D6h, 0BCh, 025h, 033h  ; rnbqk2r/pppp1ppp/8/2b5/2PpP1n1/2N2N2/PP3PPP/R1BQKB1R w KQkq f3d4 (Nxd4 at move 6, 2 games)
 AVEND:
