@@ -513,6 +513,46 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         sbc     a,(hl)
         ld      d,a
 .s23:   ld      (SCORE2),de
+        IF FFILE = 2
+; FFILE 2: the pawn counts by file. A pawn taken (also e.p.) leaves its file; a pawn that moves leaves the file of
+; 'from' and, unless it promotes, enters the file of 'to' (a push: the same file, down and up again).
+        ld      h,PLISTH
+        ld      a,iyh
+        and     7
+        dec     a
+        jr      nz,.f1
+        ld      a,iyh
+        and     8
+        or      PFCL
+        ld      d,a
+        ld      a,iyl
+        and     7
+        or      d
+        ld      l,a
+        dec     (hl)
+.f1:    ld      a,ixh
+        and     7
+        dec     a
+        jr      nz,.f3
+        ld      a,ixh
+        and     8
+        or      PFCL
+        ld      d,a
+        ld      a,c
+        and     7
+        or      d
+        ld      l,a
+        dec     (hl)
+        ld      a,ixl
+        and     7
+        jr      nz,.f3
+        ld      a,b
+        and     7
+        or      d
+        ld      l,a
+        inc     (hl)
+.f3:
+        ENDIF
         ld      a,ixl
         ld      l,a                     ; L = the flag (phase C reads its bit 5)
         ENDIF
@@ -678,6 +718,30 @@ UNMAKE:
         ld      l,a
         ld      h,PLISTH
         ld      (hl),c
+        IF FFILE = 2
+        ld      a,d                     ; FFILE 2: the mover D was a pawn: back on the file of 'from',
+        and     7                       ; and off the file of 'to' unless it had promoted
+        dec     a
+        jr      nz,.uf1
+        ld      a,d
+        and     8
+        or      PFCL
+        ld      d,a
+        ld      a,c
+        and     7
+        or      d
+        ld      l,a
+        inc     (hl)
+        ld      a,e
+        and     7
+        jr      nz,.uf1
+        ld      a,b
+        and     7
+        or      d
+        ld      l,a
+        dec     (hl)
+.uf1:
+        ENDIF
         ld      a,(MCAP)
         or      a
         jr      z,.um1
@@ -695,6 +759,25 @@ UNMAKE:
         and     0Fh
         xor     c
 .um2:   ld      l,a
+        IF FFILE = 2
+        ld      a,d                     ; FFILE 2: a pawn taken comes back on its file
+        and     7
+        dec     a
+        jr      nz,.uf2
+        ld      a,d
+        and     8
+        or      PFCL
+        ld      h,a
+        ld      a,l
+        and     7
+        or      h
+        push    hl
+        ld      l,a
+        ld      h,PLISTH
+        inc     (hl)
+        pop     hl
+.uf2:
+        ENDIF
         ld      h,BRDH
         ld      (hl),d
         inc     h
@@ -989,7 +1072,10 @@ NEGHL:  xor     a
 FROPEN  EQU     28                      ; a rook on a file without pawns
 FRSEMI  EQU     12                      ; a rook on a file without its own pawns
 FKOPEN  EQU     20                      ; the king's file or a neighbour without own pawns, each
-FILEV:  push    ix
+        IF FFILE = 1
+FILEV:                                  ; (FFILE 1: the plain scan is the term; FFILE 2 keeps it as the fallback)
+        ENDIF
+FILEVS: push    ix
         push    de
         ld      de,0                    ; D = files with a white pawn, E = with a black pawn
         ld      hl,PLIST+1
@@ -1077,6 +1163,142 @@ FILEV:  push    ix
         add     hl,bc
         ex      de,hl
         ret
+        IF FFILE = 2
+;------------------------------------------------------------------------------
+; FILEV (FFILE 2) - the same terms as FILEVS, from the kept counts: the rooks from RKSL's slots (CALCSC's list;
+; a rook promoted since is not in it, so when EPCN counts more rooks than the list holds the plain scan FILEVS
+; runs), the pawns of a file from PFC, the king's file and its neighbours likewise.
+;   In: DE = RV (white's view). Out: DE = RV + the terms. Clobbers: AF, BC, HL.
+;------------------------------------------------------------------------------
+FILEV:  push    de
+        ld      de,0                    ; DE = the sum of the terms
+        ld      b,d                     ; B = the rooks found
+        ld      hl,RKSL
+.r1:    ld      a,(hl)
+        or      a
+        jr      z,.r9
+        inc     l
+        push    hl
+        ld      l,a                     ; the slot
+        ld      a,(hl)                  ; its square (PLIST shares the page)
+        cp      0CCh
+        jr      z,.r8
+        inc     b
+        and     7
+        ld      c,a                     ; C = the file
+        bit     4,l
+        jr      nz,.rb
+        or      PFCL                    ; a white rook: white pawns on its file?
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        jr      nz,.r8
+        ld      a,c
+        or      PFCL + 8
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        ld      a,FRSEMI
+        jr      nz,.ra
+        ld      a,FROPEN
+.ra:    add     a,e                     ; DE += A
+        ld      e,a
+        ld      a,d
+        adc     a,0
+        ld      d,a
+        jr      .r8
+.rb:    or      PFCL + 8                ; a black rook
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        jr      nz,.r8
+        ld      a,c
+        or      PFCL
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        ld      a,FRSEMI
+        jr      nz,.rs
+        ld      a,FROPEN
+.rs:    ld      l,a                     ; DE -= A
+        ld      a,e
+        sub     l
+        ld      e,a
+        ld      a,d
+        sbc     a,0
+        ld      d,a
+.r8:    pop     hl
+        jr      .r1
+.r9:    ld      h,EPCNH                 ; every rook on the board found?
+        ld      l,EPCNL + 6
+        ld      a,(hl)
+        ld      l,EPCNL + 14
+        add     a,(hl)
+        cp      b
+        jr      z,.kings
+        pop     de                      ; no: a promoted rook; the plain scan
+        jp      FILEVS
+.kings: ld      a,(PLIST)               ; the white king's file and neighbours without white pawns
+        ld      c,PFCL
+        call    KOPC
+        jr      z,.kb
+        ld      b,a
+.kw:    ld      a,e
+        sub     FKOPEN
+        ld      e,a
+        ld      a,d
+        sbc     a,0
+        ld      d,a
+        djnz    .kw
+.kb:    ld      a,(PLIST+16)            ; the black king's, without black pawns
+        ld      c,PFCL + 8
+        call    KOPC
+        jr      z,.kd
+        ld      b,a
+.kk:    ld      a,e
+        add     a,FKOPEN
+        ld      e,a
+        ld      a,d
+        adc     a,0
+        ld      d,a
+        djnz    .kk
+.kd:    pop     hl                      ; RV
+        add     hl,de
+        ex      de,hl
+        ret
+; KOPC - A = the number of files among the king's (square A) and its neighbours with no pawn counted at
+;   PFC base C (Z: none). Clobbers B, HL.
+KOPC:   and     7
+        or      c
+        ld      l,a
+        ld      h,PLISTH
+        ld      b,0
+        ld      a,(hl)
+        or      a
+        jr      nz,.k1
+        inc     b
+.k1:    ld      a,l
+        and     7
+        jr      z,.k2                   ; the a-file: no left neighbour
+        dec     l
+        ld      a,(hl)
+        inc     l
+        or      a
+        jr      nz,.k2
+        inc     b
+.k2:    ld      a,l
+        and     7
+        cp      7
+        jr      z,.k3                   ; the h-file: no right neighbour
+        inc     l
+        ld      a,(hl)
+        or      a
+        jr      nz,.k3
+        inc     b
+.k3:    ld      a,b
+        or      a
+        ret
+        ENDIF
 ; FBITA - A = 1 << (A AND 7), the bit of a square's file (clobbers B)
 FBITA:  and     7
         ld      b,a

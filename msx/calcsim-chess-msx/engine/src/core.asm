@@ -520,6 +520,10 @@ PEQH    EQU 2
         DISPLAY "FNULL needs FPC (FMU), FLMR (CHILD's reduction) and FTT"
         ASSERT  0
         ENDIF
+        IF (FFILE = 2) && !FPC
+        DISPLAY "FFILE 2 reads FPC's piece counts (EPCN)"
+        ASSERT  0
+        ENDIF
         INCLUDE "vars.asm"
         INCLUDE "macros.asm"
 

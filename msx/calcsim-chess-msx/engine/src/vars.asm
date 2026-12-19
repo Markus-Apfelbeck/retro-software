@@ -106,6 +106,11 @@ MTO     EQU 4330h
 MFLAG   EQU 4331h
 MPC     EQU 4332h       ; moving piece
 MCSQ    EQU 4333h       ; captured piece's square (differs from MTO for e.p.)
+        IF FFILE = 2
+PFC     EQU 4340h       ; FFILE 2: the pawns on each file, by colour (16 bytes; L = 40h + (code AND 8) + file):
+PFCL    EQU 40h         ;   CALCSC (PFSET) counts them, MKCORE and UNMAKE keep them (free page space above MCSQ)
+RKSL    EQU 4350h       ; FFILE 2: the slots that held a rook at CALCSC, 0-terminated (at most 15 + 1 bytes)
+        ENDIF
 MTMP    EQU VARS+44
 PKBEST  EQU VARS+45     ; PICK: best entry so far (2)
 GCRT    EQU VARS+47     ; castling: rights of the side

@@ -268,7 +268,56 @@ CALCSC: ld      hl,0
         xor     a
         ld      (de),a
         ENDIF
+        IF FFILE = 2
+        call    PFSET                   ; FFILE 2: the pawn counts by file and the rook slots
+        ENDIF
         jp      ZFULL                   ; the key from scratch
+
+        IF FFILE = 2
+; PFSET (FFILE 2) - PFC, the pawns on each file by colour, and RKSL, the slots holding a rook, from the slots.
+;   Clobbers AF, BC, DE, HL.
+PFSET:  ld      hl,PFC
+        ld      b,16
+.z:     ld      (hl),0
+        inc     l
+        djnz    .z
+        ld      de,RKSL
+        ld      c,1
+.s1:    ld      h,PLISTH
+        ld      l,c
+        ld      a,(hl)
+        cp      0CCh
+        jr      z,.s3
+        ld      l,a                     ; L = the square
+        ld      h,BRDH
+        ld      b,(hl)                  ; B = the piece
+        ld      a,b
+        and     7
+        cp      6
+        jr      nz,.s2
+        ld      a,c                     ; a rook: its slot into the list
+        ld      (de),a
+        inc     e
+        jr      .s3
+.s2:    dec     a
+        jr      nz,.s3
+        ld      a,b                     ; a pawn: its file's count up
+        and     8
+        or      PFCL
+        ld      b,a
+        ld      a,l
+        and     7
+        or      b
+        ld      l,a
+        ld      h,PLISTH
+        inc     (hl)
+.s3:    inc     c
+        bit     5,c
+        jr      z,.s1
+        xor     a
+        ld      (de),a
+        ret
+        ENDIF
 
         IF FTP
 ; PHSUM (FTP) - PHASE = N + B + 2 R + 4 Q of both sides from the counts EPCN,
