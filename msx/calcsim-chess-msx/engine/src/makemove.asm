@@ -529,10 +529,10 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         cp      3
         jr      z,.fq
         dec     a
-        jr      nz,.f9
+        jp      nz,.f9
         ld      a,ixl
         and     7
-        jr      z,.f9
+        jp      z,.f9
 .fc:    ld      h,PLISTH
         ld      d,0
         ld      a,iyh
@@ -587,13 +587,13 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 .fq:    ld      d,0                     ; a quiet rook or king move: no count changes
 .f3:    ld      a,(ENDG)
         cp      80h
-        jr      z,.f9
+        jp      z,.f9
         ld      a,d
         or      a
-        jr      nz,.ft                  ; a file opened or closed
+        jp      nz,.ft                  ; a file opened or closed
         ld      a,ixl
         and     47h                     ; castling or a promotion
-        jr      nz,.ft
+        jp      nz,.ft
         ld      a,ixh
         and     7
         cp      3
