@@ -77,8 +77,9 @@
 #include "lmr.h"
 
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
- * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT and
- * the continuation history in the full one; TTEval (not yet measured) is off in both. */
+ * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
+ * the continuation history and (Willi III) LazyEval in the full one; TTEval (not yet
+ * measured) is off in both. */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
@@ -96,8 +97,9 @@ int profile_by_name(const char *name)
 
 /* The options of a profile (config.h), the build's defaults included: the selectivity of
  * Willi I stays on in every profile; each Willi II change is on from the light profile up,
- * Mobility, KingAttack, QSearchTT and the continuation history only in the full one (on the
- * 68000 each of them cost more time than it gained: CHANGELOG.md). The options not yet
+ * QSearchTT, the continuation history and LazyEval only in the full one (on the 68000 each
+ * of them cost more time than it gained: CHANGELOG.md). Mobility and KingAttack were in the
+ * full profile of Willi II; Willi III has them off everywhere (config.h). The options not yet
  * measured (TTEval, PawnStructure, PieceTerms, ThreatMoves, SafeChecks) are left as they are. */
 void search_set_profile(int profile)
 {
@@ -106,9 +108,7 @@ void search_set_profile(int profile)
     OPT.qs_tt = OPT.lazy_eval = full;
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
-    /* Willi III: mobility and the king attack off in every profile (on the 68040 they cost more time
-     * than they gain, even with LazyEval; options Mobility, KingAttack). */
-    eval_mobility = eval_king_attack = 0;
+    eval_mobility = eval_king_attack = 0;     /* Willi III: off in every profile (config.h) */
     if (eval_tuned != w2)
         eval_use_tuned(w2);         /* rebuilds the tables and clears the pawn table */
     search_profile = profile;
@@ -824,7 +824,10 @@ typedef int (*QsFn)(int alpha, int beta, int ply, int check);
 static int qsearch_c(int alpha, int beta, int ply, int check);
 
 /* Lazy evaluation in the quiescence (option LazyEval): the margin by which the evaluation
- * without mobility and the king attack must clear the window. */
+ * without mobility and the king attack must clear the window. 100: at equal 68040 time against
+ * Willi I, 100 gave +189.2 [+174.2, +204.9] and 150 (converted to the same scan's speed) +188.9,
+ * a tie that the cheaper margin takes (19 Dec 2026). With both terms off (Willi III's default)
+ * the option changes nothing. */
 #ifndef LAZY_MARGIN
 #define LAZY_MARGIN 100
 #endif

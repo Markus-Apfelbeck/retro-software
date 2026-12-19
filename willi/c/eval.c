@@ -147,7 +147,9 @@ EvalWeights W = {
 
 /* Willi II (18 Dec 2026): the Texel fit and the end-game terms are on in both Willi II
  * profiles, mobility and the king attack in the full one (config.h); each was accepted in
- * self-play (CHANGELOG.md). Willi I had all of them off. */
+ * self-play (CHANGELOG.md). Willi I had all of them off. Willi III (19 Dec 2026) has mobility
+ * and the king attack off in the full profile too: they gain at a fixed number of nodes, but on
+ * the 68040 their scan costs more time than that is worth. */
 int eval_tuned = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_bishop_pair = 1;
 int eval_passer_kings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
