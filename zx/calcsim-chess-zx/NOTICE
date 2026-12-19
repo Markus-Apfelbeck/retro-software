@@ -1,0 +1,23 @@
+CalcSim Chess ZX Spectrum 2026.1: notice on its parts and their terms
+
+1. The program and the engine
+
+   The program (src/, tools/, tests/, build.sh) and the documents are the
+   project's own work, MIT (LICENSE). The engine is the Xaver engine of
+   CalcSim Chess MSX (../../xaver/engine, MIT), derived from MicroChess,
+   Copyright 1976 Peter Jennings, benlo.com. The pieces were drawn for this
+   program (tools/pieces.py).
+
+2. The key convention
+
+   The keys and commands follow Quirkafleeg 48K v2.9, Copyright 2026 Anders
+   Strange (https://www.frontpoint-sport.com/quirkafleeg/zx.html), as its
+   documentation and its own screen describe them. Only the assignment of
+   keys to functions was taken; no code, text, picture or data of
+   Quirkafleeg is in this program, and its code was neither read nor
+   disassembled. The title page credits the convention.
+
+3. What is not here
+
+   No ROM. The program prints with the character set of the Spectrum's own
+   ROM at run time. sjasmplus is not included.

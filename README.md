@@ -33,6 +33,7 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [Messiah suite (MSX2+)](msx/messiah/README.md) | [MSX2+](msx/README.md) | Handel's *Messiah* on the YM2413 and the PSG, with light on the V9958; a MegaROM cartridge that runs on C-BIOS | Z80 assembly (ASM80), Python | MIT; score data CC BY-SA 4.0 (`NOTICE`) | `sh msx/messiah/build.sh` |
 | [CSTERM](msx/csterm/README.md) | MSX turbo R | a Shift-JIS terminal: ANSI-BBS, VT100, XMODEM and ZMODEM over the RS-232C cartridge | Z80 assembly (the project's assembler, Rust) | MIT | `sh msx/csterm/build.sh` |
 | [CalcSim Chess MSX 2026.2](msx/calcsim-chess-msx/README.md) | MSX2, MSX turbo R | a chess program whose one engine runs on the Z80 and the R800, derived from MicroChess | Z80 / R800 assembly (sjasmplus) | MIT (MicroChess notice) | `sh msx/calcsim-chess-msx/build.sh` |
+| [CalcSim Chess ZX Spectrum 2026.1](zx/calcsim-chess-zx/README.md) | [Sinclair ZX Spectrum 48K](zx/README.md) | a chess program with the engine of CalcSim Chess MSX (Xaver III, node for node) and the keys of Quirkafleeg 48K; one tape | Z80 assembly (sjasmplus) | MIT (MicroChess notice) | `sh zx/calcsim-chess-zx/build.sh` |
 | [turbo R English translation](msx/turbor-english-translation/README.md) | MSX turbo R (FS-A1ST, FS-A1GT) | the project's English translation of the system ROMs, as a byte patch; in progress | patch | MIT | `sh msx/turbor-english-translation/build.sh` (needs the user's ROMs) |
 | [Messiah: a Christmas suite](c64/messiah/README.md) | [Commodore 64](c64/README.md) | Handel's *Messiah* on one SID, with light; a 1541 disk | 6510 assembly (ACME), Python | MIT; score data CC BY-SA 4.0 (`NOTICE`) | `sh c64/messiah/build.sh` |
 | [CalcSim Chess C64 2026.3](c64/calcsim-chess-c64/README.md) | Commodore 64 | a chess program for the stock C64 with a 1541, engine LEO VII.1, derived from MicroChess; the play disk and the PRG | 6510 assembly (ACME), Python | MIT (MicroChess notice) | `sh c64/calcsim-chess-c64/build.sh` |
@@ -42,7 +43,8 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [Messiah.app](next/messiah/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | *Messiah* on the DSP56001 with light on the NeXTdimension; work in progress | Objective-C, DSP56001 assembly | MIT; score data CC BY-SA 4.0 (`NOTICE`) | in OPENSTEP; on a host `sh next/messiah/gen.sh` |
 | [HP41CV.app](next/hp41cv/README.md) | NeXT, OPENSTEP 4.2 | an HP-41CV with printer, card reader and modules, its processor modelled in portable C89 | Objective-C, C89 (m68k) | MIT; the prebuilt bundle's ROM images © Hewlett-Packard | in OPENSTEP (`make`); on a host `sh next/hp41cv/check.sh` |
 
-Shared parts: [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
+Shared parts: [`xaver/`](xaver/README.md), Xaver, the Z80 chess engine of the MSX and ZX Spectrum programs (one
+source with a build option per machine), [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
 68000 and 68020-040 assembly; one source tree for the NeXT, the DIAB DS90 and the planned Amiga and Falcon
 programs), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
 tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and `rom-check`).
@@ -52,7 +54,7 @@ tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and 
 ```
 README.md, LICENSE, build.sh        this overview, the MIT licence, the build of everything
 <machine>/                          one folder per machine: altair, poly88, t100, ibm5100, micral-n,
-                                    datapoint2200, msx, c64, vc20, nes, pc1500, next
+                                    datapoint2200, msx, zx, c64, vc20, nes, pc1500, next
   README.md                         the machine, its programs, how to run and build them
   build.sh                          builds every program of the machine and checks every image
   images/                           the ready-to-run images (tapes, disks, cartridges) and their SHA256SUMS

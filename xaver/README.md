@@ -1,0 +1,44 @@
+# Xaver, the Z80 chess engine
+
+Xaver is the chess engine of CalcSim Chess MSX and CalcSim Chess ZX Spectrum: one Z80 source (`engine/src`, sjasmplus)
+that runs on the MSX2's Z80, the turbo R's R800 and the ZX Spectrum's Z80A. It descends from Peter Jennings'
+MicroChess (1976) through CalcSim Chess Poly-88 and the LEO line of CalcSim Chess C64; `engine/src/core.asm` tells its
+history, lists its features and their measured effects. The programs around it live with their machines and reach
+it only through its jump table: `../msx/calcsim-chess-msx/` and `../zx/calcsim-chess-zx/`.
+
+## One engine, one build option per machine
+
+The machine is an assembler option, `MACH`, as Willi (`../willi/`) keeps one C source with a profile per machine.
+It decides where the engine lives and how it reaches memory beyond 64 KB; it changes no byte's meaning in the search
+or the evaluation, and a machine's build is checked node for node against the MSX build in the same configuration.
+
+| `MACH` | Machine | Code | RAM | More memory |
+|---|---|---|---|---|
+| 0 (default) | MSX2, MSX2+, turbo R | 0100h-3FFFh | 4000h-7FFFh | mapper segments in page 2 (8000h-BFFFh): the transposition table, the K+P v K bitbase, the book |
+| 1 | ZX Spectrum 48K (and a 128K in its 48K map) | 8100h-BFFFh | C000h-FFFFh, the uncontended RAM | none: no table, no bitbase, no book |
+
+`XV` chooses the release's option set (3 Xaver III, 2 Xaver II, 1 Xaver 1); every older engine stays buildable byte
+for byte.
+
+## Build and signatures
+
+`sh xaver/build.sh` assembles every profile and checks each binary against `engine/SIGNATURES` (sha256), then makes
+the bitbase (`engine/tools/kpkgen.py`):
+
+| File | Options | Engine | Used by |
+|---|---|---|---|
+| `core.bin` | (default) | Xaver III, MSX | CalcSim Chess MSX 2026.5 |
+| `xaver2.bin` | `-DXV=2` | Xaver II, MSX | CalcSim Chess MSX 2026.4 |
+| `xaver1.bin` | `-DXV=1` | Xaver 1, MSX | CalcSim Chess MSX 2026.2, 2026.3 |
+| `zx48.bin` | `-DMACH=1` | Xaver III, ZX Spectrum 48K | CalcSim Chess ZX Spectrum 2026.1 |
+
+The machines' builds call this script and take their engine from `engine/build/`. Until 19 Dec 2026 the engine
+lived in `msx/calcsim-chess-msx/engine/`; it moved here unchanged when the Spectrum became its second machine (every
+MSX image byte for byte the same before and after).
+
+Needs sjasmplus 1.21.0 and Python 3.
+
+## Licence
+
+MIT License with the reference Copyright 1976 Peter Jennings benlo.com: `LICENSE`. The opening book's lines come from
+lichess-org/chess-openings (CC0-1.0); `NOTICE` lists the parts.

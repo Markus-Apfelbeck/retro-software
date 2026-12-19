@@ -5,12 +5,13 @@
 #   sh build.sh                      every machine
 #   sh build.sh msx poly88           only these
 # Tools, by machine (README, "Building"): Node.js 22.18 or newer and Python 3 everywhere; Rust (cargo) for
-# ibm5100, micral-n, datapoint2200 and msx; sjasmplus 1.21.0 and Pillow for msx; ACME 0.97 and VICE's c1541 for
+# ibm5100, micral-n, datapoint2200 and msx; sjasmplus 1.21.0 and Pillow for msx; sjasmplus 1.21.0 for xaver (the
+# Z80 chess engine) and zx; ACME 0.97 and VICE's c1541 for
 # c64 and vc20; ACME 0.97 for nes; Node.js and Python only for pc1500; a C compiler for next and willi (willi/: the 68k chess engine, checked like a
 # machine: sh build.sh willi).
 set -eu
 ROOT=$(cd "$(dirname "$0")" && pwd)
-MACHINES=${*:-willi altair poly88 t100 ibm5100 micral-n datapoint2200 msx c64 vc20 nes pc1500 next}
+MACHINES=${*:-willi xaver altair poly88 t100 ibm5100 micral-n datapoint2200 msx zx c64 vc20 nes pc1500 next}
 for m in $MACHINES; do
   [ -f "$ROOT/$m/build.sh" ] || { echo "build.sh: no machine folder $m with a build.sh" >&2; exit 2; }
   sh "$ROOT/$m/build.sh"

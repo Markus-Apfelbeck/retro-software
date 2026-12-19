@@ -294,7 +294,7 @@ ENG_DATA:
         ld      h,KPKSA >> 8
         ld      (hl),e                  ; KPKSA / KPKSD
         ld      a,e
-        ld      hl,8000h                ; the load address
+        ld      hl,WIN                  ; the load address
         or      a
         ret
 .loaded:
@@ -372,20 +372,20 @@ SEGIX:  ld      a,(ETTN)
 MAPPRB: di
         xor     a
         out     (0FEh),a
-        ld      a,(8000h)
+        ld      a,(WIN)
         ld      e,a                     ; E = segment 0's byte
         ld      b,4
 .p1:    xor     a
         out     (0FEh),a
         ld      a,0AAh
-        ld      (8000h),a
+        ld      (WIN),a
         ld      a,b
         out     (0FEh),a
         ld      a,55h
-        ld      (8000h),a
+        ld      (WIN),a
         xor     a
         out     (0FEh),a
-        ld      a,(8000h)
+        ld      a,(WIN)
         cp      55h
         jr      z,.p2                   ; k aliases segment 0
         ld      a,b
@@ -393,7 +393,7 @@ MAPPRB: di
         ld      b,a
         jr      nz,.p1                  ; (k = 256: B = 0)
 .p2:    ld      a,e
-        ld      (8000h),a
+        ld      (WIN),a
         ld      a,(UISEG)
         out     (0FEh),a
         ei

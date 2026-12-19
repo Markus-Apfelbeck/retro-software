@@ -1,0 +1,746 @@
+;==============================================================================
+; main.asm - CalcSim Chess ZX Spectrum, the program around the Xaver engine
+;
+; What this is. A chess program for the Sinclair ZX Spectrum 48K (and any 128K
+; in its 48K memory map), built on the Xaver engine of CalcSim Chess MSX: the
+; engine is ../../../xaver/engine, assembled for this machine (core.asm MACH 1:
+; the MSX engine moved up by 8000h, node for node the MSX engine without a
+; transposition table). This file is only the platform layer: the screen, the
+; keyboard, the 50 Hz clock, the game record and the commands. The engine is
+; reached only through its jump table (API_TAB, 8100h); no engine cell is read.
+;
+; Memory map (the uncontended 32 KB is the engine's, the program lives in the
+; contended RAM, where the ULA's screen fetches slow it, which it can afford):
+;   4000h-5AFFh  the screen
+;   5B00h-5FFFh  the program's variables (BSS; the BASIC loader's area, unused
+;                once the program runs)
+;   6000h-7EFFh  the program: code, text, the piece bitmaps, the game record
+;   7F00h-7FFFh  the program's stack (ENG_THINK moves to the engine's own)
+;   8000h-80FFh  the IM 2 vector table: 256 bytes of C3h; 8100h is the jump
+;                table's first JP (C3h), so every vector is C3C3h, ZXIM2
+;   8100h-BFFFh  the engine (16,128 bytes, its file)
+;   C000h-FFFFh  the engine's RAM; ZXIM2 (C3C3h) holds the program's JP IRQ
+;
+; The keys are Quirkafleeg ZX 48K's (Anders Strange, 2026), by the owner's
+; decision of 19 Dec 2026, taken from its author's page and from its own
+; screen as a black box: a move is typed as from and to square and ENTER, a
+; command is one letter and ENTER (README, "Keys").
+;
+; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE). The engine descends
+; from Peter Jennings' MicroChess (1976; NOTICE).
+;==============================================================================
+
+        DEVICE  ZXSPECTRUM48
+        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48.sym)
+        INCLUDE "gen/version.inc"       ; VERSION (the release name)
+
+; the engine's jump table (xaver/engine/src/core.asm, fixed for good)
+A_INIT    EQU API_TAB + 00h
+A_NEW     EQU API_TAB + 03h
+A_SETFEN  EQU API_TAB + 06h
+A_LEGAL   EQU API_TAB + 09h
+A_PLAY    EQU API_TAB + 0Ch
+A_TAKEBK  EQU API_TAB + 0Fh
+A_THINK   EQU API_TAB + 12h
+A_STATE   EQU API_TAB + 15h
+A_ABORT   EQU API_TAB + 1Bh
+A_SETCB   EQU API_TAB + 1Eh
+A_TIMER   EQU API_TAB + 21h
+A_BOARD   EQU API_TAB + 24h
+        ASSERT  API_TAB = 8100h, "the vector table at 8000h-80FFh assumes the engine at 8100h"
+
+; the result block (ENG_RESULT)
+R_BEST    EQU 0                 ; from, to, flag (0x88)
+R_SCORE   EQU 3
+R_DEPTH   EQU 5
+R_KIND    EQU 6
+R_NODES   EQU 7
+R_TICKS   EQU 11
+R_PVN     EQU 13
+R_PV      EQU 14
+
+; ENG_STATE's bits
+ST_CHECK  EQU 01h
+ST_MATE   EQU 02h
+ST_STALE  EQU 04h
+ST_FIFTY  EQU 08h
+ST_REP3   EQU 10h
+ST_INSUF  EQU 20h
+
+FPS       EQU 50                ; frames a second (PAL)
+MAXPL     EQU 400               ; plies in the record (the engine's MAXNP)
+STKTOP    EQU 8000h
+IM2TAB    EQU 8000h
+ROMFONT   EQU 3C00h             ; the ROM's character set, char 32 at 3D00h
+
+; screen layout (character rows and columns)
+BRDROW    EQU 2                 ; the board: rows 2-17, columns 1-16 (squares of 2 x 2 cells)
+BRDCOL    EQU 1
+PANCOL    EQU 18                ; the panel: columns 18-31 (14 characters)
+LISTROW   EQU 8                 ; the move list: rows 8-17 (10 plies)
+LISTN     EQU 10
+STATROW   EQU 19
+INROW     EQU 20
+KEYROW    EQU 22
+
+; colours: paper x 8 + ink (+ 40h bright)
+C_LIGHT   EQU 38h + 40h         ; white paper (bright), black ink
+C_DARK    EQU 28h               ; cyan paper, black ink
+C_LAST    EQU 30h               ; yellow paper: the last move's squares
+C_CURS    EQU 20h + 40h         ; green paper (bright): the cursor
+C_SEL     EQU 18h + 40h         ; magenta paper (bright): the square taken
+C_CHECK   EQU 10h + 40h         ; red paper (bright): a king in check
+C_TEXT    EQU 07h               ; white on black
+C_TITLE   EQU 46h               ; bright yellow on black
+C_LABEL   EQU 05h               ; cyan on black: the coordinates
+C_MOVER   EQU 0Fh + 40h         ; bright white on blue: the clock of the side to move
+C_STAT    EQU 46h               ; the status line
+C_INPUT   EQU 47h               ; the input line
+
+;------------------------------------------------------------------------------
+; the variables (5B00h-5FFFh)
+;------------------------------------------------------------------------------
+        ORG     5B00h
+BSS:
+UBUF:     DS 102                ; ENG_BOARD's copy: 64 squares (a1 = 0), PLIST, STM, castling, e.p., HMC, score
+UBRD      EQU UBUF
+USTM      EQU UBUF + 96
+KQ:       DS 8                  ; the key queue (IRQ writes KQT, the main loop KQH)
+KQH:      DS 1
+KQT:      DS 1
+KLAST:    DS 1                  ; the key seen in the last frame (0 none)
+KHELD:    DS 1                  ; frames it has been held (auto-repeat)
+FRAMES:   DS 1                  ; frame count (the spinner)
+TIMERP:   DS 2                  ; the engine's tick counter (ENG_TIMER)
+THINKF:   DS 1                  ; 1 while ENG_THINK runs (SPACE aborts it)
+CLKON:    DS 1                  ; 1 = the clocks run (C stops and starts them)
+RUNSIDE:  DS 1                  ; whose clock runs: 0 white, 8 black, 0FFh none
+CLKW:     DS 2                  ; seconds: elapsed, or left in a countdown control
+CLKB:     DS 2
+FRW:      DS 1                  ; frames into the current second
+FRB:      DS 1
+CLKVIS:   DS 1                  ; 1: the game screen shows (the IRQ may draw the clocks)
+FLAGF:    DS 1                  ; 0FFh, or the side (0, 8) whose time ran out
+COUNTD:   DS 1                  ; 1: the clocks count down (40/x, G/x)
+LEVEL:    DS 1                  ; index into LEVTAB
+ENGSIDE:  DS 1                  ; the engine's colour (0 white, 8 black)
+TWOPL:    DS 1                  ; 1: two players, the engine off
+FLIP:     DS 1                  ; 1: Black at the bottom
+OVER:     DS 1                  ; 0 playing; else the end (E_* below)
+STARTST:  DS 1                  ; the side to move at the record's start (0, 8)
+NPL:      DS 2                  ; plies played since the start
+NMAX:     DS 2                  ; plies the record holds (R replays up to here)
+LASTFR:   DS 1                  ; the last move's squares (0-63; 0FFh none)
+LASTTO:   DS 1
+CURSQ:    DS 1                  ; the cursor's square (0-63), 0FFh hidden
+SELSQ:    DS 1                  ; the square taken by ENTER (0FFh none)
+CHKSQ:    DS 1                  ; the king in check (0-63; 0FFh none)
+INLEN:    DS 1
+INBUF:    DS 12                 ; the typed line
+EDITF:    DS 1                  ; 1 in the set-up mode (E)
+HINTMV:   DS 2                  ; the hint (from, to 0x88; from 0FFh none)
+ENGMV:    DS 3                  ; the engine's last move, kept for the hint's check
+MSGBUF:   DS 33                 ; a status message being composed
+CLKBUF:   DS 16                 ; the clock line (IRQ)
+NUMBUF:   DS 8
+FENBUF:   DS 96
+ENAME:    DS 2                  ; the engine's name string (in the engine)
+BSSEND:
+        ASSERT  BSSEND <= 6000h, "the variables reach the program"
+
+E_MATE    EQU 1
+E_STALE   EQU 2
+E_REP     EQU 3
+E_FIFTY   EQU 4
+E_INSUF   EQU 5
+E_TIME    EQU 6
+E_LIMIT   EQU 7
+
+;------------------------------------------------------------------------------
+; the program
+;------------------------------------------------------------------------------
+        ORG     6000h
+START:  di
+        ld      sp,STKTOP
+        ld      bc,7FFDh                ; a 128K: the 48 BASIC ROM (its character set), RAM bank 0 at C000h,
+        ld      a,10h                   ; the normal screen. A 48K decodes no port 7FFDh (A0 = 1: not the ULA)
+        out     (c),a
+        xor     a
+        out     (0FEh),a                ; black border, no sound
+        ld      hl,BSS                  ; the variables zeroed
+        ld      de,BSS + 1
+        ld      bc,BSSEND - BSS - 1
+        ld      (hl),a
+        ldir
+        ld      hl,IM2TAB               ; the vector table: 256 x C3h (with 8100h's C3h: always C3C3h)
+        ld      de,IM2TAB + 1
+        ld      bc,255
+        ld      (hl),0C3h
+        ldir
+        call    CLS
+        ld      bc,0B0Ah
+        ld      hl,T_START
+        ld      e,C_TEXT
+        call    PRATA
+        ld      a,FPS
+        ld      b,2                     ; keep page 2: no segment (MACH 1)
+        call    A_INIT                  ; about 0.8 s
+        ld      (ENAME),hl
+        ld      a,0C3h                  ; JP IRQ at ZXIM2
+        ld      (ZXIM2),a
+        ld      hl,IRQ
+        ld      (ZXIM2 + 1),hl
+        call    A_TIMER
+        ld      (TIMERP),hl
+        ld      hl,CBTHINK
+        call    A_SETCB
+        ld      a,IM2TAB >> 8
+        ld      i,a
+        im      2
+        ld      a,0FFh
+        ld      (RUNSIDE),a
+        ld      (FLAGF),a
+        ld      a,1
+        ld      (CLKON),a
+        ei
+        call    TITLE
+        call    NEWGAME
+        jp      MAINLP
+
+;==============================================================================
+; IRQ - the frame interrupt (50 Hz, IM 2 through ZXIM2)
+;
+; Runs on whatever stack is in use, the engine's during ENG_THINK (its contract
+; allows the handler and the callback 256 bytes there; this one takes 12 plus
+; the calls below, under 40). Uses AF, BC, DE, HL only: the engine's search
+; keeps state in IX, IY and the alternate registers. Every drawing routine it
+; calls works in registers alone, so it may interrupt the main loop's drawing.
+;==============================================================================
+IRQ:    push    af
+        push    bc
+        push    de
+        push    hl
+        ld      hl,(TIMERP)             ; the engine's clock (ENG_TIMER)
+        inc     (hl)
+        jr      nz,.i1
+        inc     hl
+        inc     (hl)
+.i1:    ld      hl,FRAMES
+        inc     (hl)
+        call    CLKTICK
+        call    KSCAN
+        ld      a,(THINKF)
+        or      a
+        call    nz,SPIN
+        pop     hl
+        pop     de
+        pop     bc
+        pop     af
+        ei
+        ret
+
+; SPIN: the thinking indicator, a bar that turns every eight frames
+SPIN:   ld      a,(FRAMES)
+        and     7
+        ret     nz
+        ld      a,(FRAMES)
+        rrca
+        rrca
+        rrca
+        and     3
+        ld      hl,SPINCH
+        add     a,l
+        ld      l,a
+        jr      nc,.s1
+        inc     h
+.s1:    ld      a,(hl)
+        ld      bc,STATROW * 256 + 31
+        jp      PRCHAT
+SPINCH: DB      "|/-\\"
+
+; CLKTICK: the running clock advances one frame; at a whole second it is drawn
+CLKTICK:
+        ld      a,(CLKON)
+        or      a
+        ret     z
+        ld      a,(OVER)
+        or      a
+        ret     nz
+        ld      a,(RUNSIDE)
+        cp      0FFh
+        ret     z
+        ld      hl,FRW
+        ld      de,CLKW
+        or      a
+        jr      z,.t1
+        ld      hl,FRB
+        ld      de,CLKB
+.t1:    inc     (hl)
+        ld      a,(hl)
+        cp      FPS
+        ret     c
+        ld      (hl),0
+        ex      de,hl                   ; HL = the side's seconds
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        ld      a,(COUNTD)
+        or      a
+        jr      z,.up
+        ld      a,d
+        or      e
+        jr      z,.flag
+        dec     de
+        ld      (hl),d
+        dec     hl
+        ld      (hl),e
+        ld      a,d
+        or      e
+        jr      nz,.draw
+.flag:  ld      a,(FLAGF)               ; the flag falls (once)
+        cp      0FFh
+        jr      nz,DRAWCLKS
+        ld      a,(RUNSIDE)
+        ld      (FLAGF),a
+        ld      a,(THINKF)
+        or      a
+        call    nz,A_ABORT              ; the engine's own flag: it stops at once
+        jr      .draw
+.up:    inc     de
+        ld      (hl),d
+        dec     hl
+        ld      (hl),e
+.draw:  ld      a,(CLKVIS)              ; drawn only on the game's screen
+        or      a
+        ret     z
+        ; fall through
+
+;------------------------------------------------------------------------------
+; DRAWCLKS - both clocks (panel rows 2 and 3), the side to move's highlighted.
+; Called from the IRQ and, under DI, from the main loop (CLKBUF is shared).
+; Clobbers AF, BC, DE, HL.
+;------------------------------------------------------------------------------
+DRAWCLKS:
+        ld      hl,(CLKW)
+        ld      de,T_WHITE
+        ld      b,2
+        call    .one
+        ld      hl,(CLKB)
+        ld      de,T_BLACK
+        ld      b,3
+.one:   push    bc
+        push    hl
+        ld      hl,CLKBUF               ; "White  h:mm:ss" (14)
+        ex      de,hl
+        ld      bc,7
+        ldir                            ; DE = CLKBUF + 7
+        pop     hl
+        call    HMS                     ; HL seconds -> DE: "h:mm:ss", 0
+        pop     bc
+        push    bc
+        ld      c,PANCOL
+        ld      hl,CLKBUF
+        call    PRAT
+        pop     bc
+        ld      a,(USTM)                ; the side to move's line highlighted
+        rrca
+        rrca
+        rrca                            ; 0 white, 1 black
+        add     a,2
+        cp      b
+        ld      e,C_MOVER
+        jr      z,.c1
+        ld      e,C_TEXT
+.c1:    ld      a,(RUNSIDE)             ; no clock running (game over, before the first move): plain
+        cp      0FFh
+        jr      nz,.c2
+        ld      e,C_TEXT
+.c2:    ld      c,PANCOL
+        ld      d,14
+        jp      ATTR
+
+; HMS: HL seconds -> DE "h:mm:ss" and a 0 (hours up to 18). Clobbers AF, BC, HL; DE after the 0.
+HMS:    ld      bc,3600
+        call    .div                    ; A = hours
+        add     a,'0'
+        ld      (de),a
+        inc     de
+        ld      a,':'
+        ld      (de),a
+        inc     de
+        ld      bc,60
+        call    .div                    ; A = minutes, HL = seconds
+        call    .two
+        ld      a,':'
+        ld      (de),a
+        inc     de
+        ld      a,l
+        call    .two
+        xor     a
+        ld      (de),a
+        ret
+.div:   xor     a                       ; A = HL / BC, HL = HL mod BC (A < 256)
+.d1:    or      a
+        sbc     hl,bc
+        jr      c,.d2
+        inc     a
+        jr      .d1
+.d2:    add     hl,bc
+        ret
+.two:   ld      b,'0' - 1               ; A (0-99) as two digits
+.t1:    inc     b
+        sub     10
+        jr      nc,.t1
+        add     a,'0' + 10
+        ld      c,a
+        ld      a,b
+        ld      (de),a
+        inc     de
+        ld      a,c
+        ld      (de),a
+        inc     de
+        ret
+
+;==============================================================================
+; The keyboard. KSCAN reads the eight half-rows every frame and queues a key
+; once when it goes down (cursor keys and DELETE repeat after half a second, ten
+; times a second). The codes: the ASCII character (lower case; with CAPS SHIFT
+; upper case), 0Dh ENTER, 20h SPACE, 08h-0Bh the cursor keys (CAPS SHIFT 5-8:
+; left, right, down, up), 0Ch DELETE (CAPS SHIFT 0), '?' (SYMBOL SHIFT C).
+; SPACE while the engine thinks stops it (ENG_ABORT) instead of being queued.
+;==============================================================================
+K_LEFT    EQU 08h
+K_RIGHT   EQU 09h
+K_DOWN    EQU 0Ah
+K_UP      EQU 0Bh
+K_DEL     EQU 0Ch
+K_ENTER   EQU 0Dh
+
+; the matrix: half-row by half-row (ports FEFEh .. 7FFEh), bits 0-4
+KMAP:   DB      0, "zxcv"               ; FEFE: CAPS SHIFT, Z, X, C, V
+        DB      "asdfg"                 ; FDFE
+        DB      "qwert"                 ; FBFE
+        DB      "12345"                 ; F7FE
+        DB      "09876"                 ; EFFE
+        DB      "poiuy"                 ; DFFE
+        DB      0Dh, "lkjh"             ; BFFE: ENTER, L, K, J, H
+        DB      " ", 1, "mnb"           ; 7FFE: SPACE, SYMBOL SHIFT, M, N, B
+
+; KSCAN: A = the key down now (its code, 0 none) -> the queue on a change
+KSCAN:  ld      bc,0FEFEh
+        ld      hl,KMAP
+        ld      de,0                    ; D = the key's KMAP code, E = shifts (bit 0 CAPS, bit 1 SYMBOL)
+.r1:    in      a,(c)
+        cpl
+        and     1Fh
+        jr      z,.r4
+        push    bc
+        ld      b,5
+.r2:    rrca
+        jr      nc,.r3
+        push    af
+        ld      a,(hl)
+        or      a
+        jr      nz,.k1
+        set     0,e                     ; CAPS SHIFT (KMAP 0)
+        jr      .k3
+.k1:    cp      1
+        jr      nz,.k2
+        set     1,e                     ; SYMBOL SHIFT (KMAP 1)
+        jr      .k3
+.k2:    ld      d,a                     ; another key (the last found wins)
+.k3:    pop     af
+.r3:    inc     hl
+        djnz    .r2
+        pop     bc
+        jr      .r5
+.r4:    inc     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        inc     hl
+.r5:    rlc     b
+        jr      c,.r1
+        ld      a,d                     ; the code with its shifts
+        or      a
+        jr      z,.none
+        bit     1,e
+        jr      z,.c1
+        cp      'c'                     ; SYMBOL SHIFT: only C (?) means something here
+        ld      a,'?'
+        jr      z,.got
+        jr      .none
+.c1:    bit     0,e
+        jr      z,.got
+        cp      '0'                     ; CAPS SHIFT: 0 DELETE, 5-8 the arrows, letters upper case
+        ld      a,K_DEL
+        jr      z,.got
+        ld      a,d
+        sub     '5'
+        cp      4
+        jr      nc,.c2
+        add     a,LOW CAPSAR
+        ld      l,a
+        ld      h,HIGH CAPSAR
+        ld      a,(hl)
+        jr      .got
+.c2:    ld      a,d
+        cp      'a'
+        jr      c,.got
+        sub     20h
+.got:   ld      hl,KLAST
+        cp      (hl)
+        jr      z,.held
+        ld      (hl),a
+        xor     a
+        ld      (KHELD),a
+        ld      a,(hl)
+        jr      .push
+.held:  ld      hl,KHELD                ; held: the arrows and DELETE repeat
+        inc     (hl)
+        ld      a,(hl)
+        cp      25
+        ret     c
+        sub     5
+        ld      (hl),a
+        ld      a,(KLAST)
+        cp      K_DEL + 1
+        ret     nc
+        cp      K_LEFT
+        ret     c
+        jr      .push
+.none:  xor     a
+        ld      (KLAST),a
+        ret
+.push:  cp      ' '                     ; SPACE in the search: stop now
+        jr      nz,.q1
+        ld      hl,THINKF
+        bit     0,(hl)
+        jp      nz,A_ABORT
+.q1:    ld      e,a
+        ld      a,(KQT)
+        ld      c,a
+        inc     a
+        and     7
+        ld      hl,KQH
+        cp      (hl)
+        ret     z                       ; full: the key is lost
+        ld      (KQT),a
+        ld      hl,KQ
+        ld      b,0
+        add     hl,bc
+        ld      (hl),e
+        ret
+        ASSERT  HIGH CAPSAR = HIGH (CAPSAR + 3)
+CAPSAR: DB      K_LEFT, K_DOWN, K_UP, K_RIGHT   ; CAPS SHIFT 5, 6, 7, 8 (the arrows printed on the keys)
+
+; GETKEY: A = the next key (waits). Clobbers AF, HL.
+GETKEY: call    KEYQ
+        ret     nz
+        halt
+        jr      GETKEY
+; KEYQ: NZ and A = a queued key, or Z (none). Clobbers AF, HL.
+KEYQ:   ld      a,(KQH)
+        ld      hl,KQT
+        cp      (hl)
+        ret     z
+        ld      l,a
+        inc     a
+        and     7
+        ld      (KQH),a
+        ld      h,0
+        push    de
+        ld      de,KQ
+        add     hl,de
+        pop     de
+        ld      a,(hl)
+        or      a
+        ret     nz
+        inc     a                       ; (no key is 0; NZ anyway)
+        ret
+; KFLUSH: the queue emptied
+KFLUSH: di
+        ld      a,(KQT)
+        ld      (KQH),a
+        ei
+        ret
+
+;==============================================================================
+; The screen: text in the ROM's character set, attributes, the board
+;==============================================================================
+
+; SCRAD: B = row (0-23), C = column -> HL = the cell's top pixel line. Clobbers AF.
+SCRAD:  ld      a,b
+        and     18h
+        or      40h
+        ld      h,a
+        ld      a,b
+        and     7
+        rrca
+        rrca
+        rrca
+        or      c
+        ld      l,a
+        ret
+
+; ATTAD: B = row, C = column -> HL = the attribute byte. Clobbers AF.
+ATTAD:  ld      a,b
+        rrca
+        rrca
+        rrca
+        ld      l,a
+        and     3
+        or      58h
+        ld      h,a
+        ld      a,l
+        and     0E0h
+        or      c
+        ld      l,a
+        ret
+
+; ATTR: B = row, C = column, D = cells, E = attribute. Clobbers AF, D, HL.
+ATTR:   call    ATTAD
+.a1:    ld      (hl),e
+        inc     l
+        dec     d
+        jr      nz,.a1
+        ret
+
+; PRCHAT: A = character at B = row, C = column. Clobbers AF, DE, HL.
+PRCHAT: push    bc
+        push    af
+        call    SCRAD
+        pop     af
+        call    PRCH
+        pop     bc
+        ret
+; PRCH: A = character at the cell whose top line is HL; L + 1 after. Clobbers AF, B, DE.
+; (No alternate register: the IRQ calls it in the middle of the engine's search.)
+PRCH:   push    hl
+        ld      e,a
+        ld      d,0
+        ex      de,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      a,h
+        add     a,HIGH ROMFONT
+        ld      h,a                     ; HL = the glyph, DE = the cell
+        ld      b,8
+.p1:    ld      a,(hl)
+        ld      (de),a
+        inc     hl
+        inc     d
+        djnz    .p1
+        pop     hl
+        inc     l
+        ret
+
+; PRAT: B = row, C = column, HL = a 0-terminated string. Clobbers AF, DE, HL; BC kept.
+PRAT:   push    bc
+        ex      de,hl
+        call    SCRAD                   ; HL = the cell, DE = the string
+.p1:    ld      a,(de)
+        or      a
+        jr      z,.p2
+        inc     de
+        push    de
+        call    PRCH
+        pop     de
+        jr      .p1
+.p2:    pop     bc
+        ret
+
+; PRATA: PRAT, then the string's cells coloured E. Clobbers AF, D, HL.
+PRATA:  push    hl
+        push    de
+        call    PRAT
+        pop     de
+        pop     hl
+        call    STRLEN
+        or      a
+        ret     z
+        ld      d,a
+        jp      ATTR
+
+; PRLINE: PRATA padded with spaces to column 31 (the rest of the row cleared, coloured E too).
+; Clobbers AF, D, HL.
+PRLINE: push    hl
+        push    de
+        call    PRAT
+        pop     de
+        pop     hl
+        call    STRLEN                  ; A = length
+        add     a,c
+        push    bc
+        ld      c,a
+.l1:    ld      a,c
+        cp      32
+        jr      nc,.l2
+        push    de
+        ld      a,' '
+        call    PRCHAT
+        pop     de
+        inc     c
+        jr      .l1
+.l2:    pop     bc
+        ld      a,32
+        sub     c
+        ld      d,a
+        jp      ATTR
+
+; STRLEN: HL = a 0-terminated string -> A = its length. Clobbers F.
+STRLEN: push    bc
+        push    hl
+        ld      b,0
+.s1:    ld      a,(hl)
+        or      a
+        jr      z,.s2
+        inc     hl
+        inc     b
+        jr      .s1
+.s2:    ld      a,b
+        pop     hl
+        pop     bc
+        ret
+
+; CLS: the screen cleared, white on black. Clobbers AF, BC, DE, HL.
+CLS:    ld      hl,4000h
+        ld      de,4001h
+        ld      bc,1800h
+        ld      (hl),0
+        ldir
+        ld      bc,2FFh
+        ld      (hl),C_TEXT
+        ldir
+        ret
+
+; CLRROW: row B cleared (pixels and colour C_TEXT). Clobbers AF, C, DE, HL.
+CLRROW: ld      c,0
+        call    SCRAD
+        ld      e,8
+.c1:    push    hl
+        ld      d,32
+.c2:    ld      (hl),0
+        inc     l
+        dec     d
+        jr      nz,.c2
+        pop     hl
+        inc     h
+        dec     e
+        jr      nz,.c1
+        ld      c,0
+        ld      d,32
+        ld      e,C_TEXT
+        jp      ATTR
+
+        INCLUDE "game.asm"
+        INCLUDE "text.asm"
+        INCLUDE "gen/pieces.inc"
+
+PROGEND:
+        DISPLAY "program 6000h-", /H, PROGEND - 1, ", record to ", /H, MREC + 3 * MAXPL - 1
+MREC    EQU     PROGEND                 ; the game record: 3 bytes a ply (record.asm's format)
+        ASSERT  MREC + 3 * MAXPL <= 7F00h - 64, "the program and its record reach the stack"
+
+        SAVEBIN "../build/CHESSZX.BIN", 6000h, PROGEND - 6000h

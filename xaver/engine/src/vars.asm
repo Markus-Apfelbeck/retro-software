@@ -36,30 +36,30 @@
 ; [1] Chess Programming Wiki, "0x88", https://www.chessprogramming.org/0x88
 ;==============================================================================
 
-BRD     EQU 4000h       ; board: [sq] = piece code or 0 (0x88 left halves only)
-BRDH    EQU 40h
-SLT     EQU 4100h       ; [sq] = piece-list slot of the piece on sq
-SLTH    EQU 41h
-SEEVS   EQU 4108h   ; FSEE: SEE's exchange values, SEEVS[type] = SEEVAL[type] (8 bytes, INIT1's copy).
+BRD     EQU RB + 0000h  ; board: [sq] = piece code or 0 (0x88 left halves only)
+BRDH    EQU (RB >> 8) + 00h
+SLT     EQU RB + 0100h  ; [sq] = piece-list slot of the piece on sq
+SLTH    EQU (RB >> 8) + 01h
+SEEVS   EQU RB + 0108h ; FSEE: SEE's exchange values, SEEVS[type] = SEEVAL[type] (8 bytes, INIT1's copy).
                     ;   SLT's right half (L AND 8) holds no slot, so code OR 8 indexes it straight from the
                     ;   board page by INC H: SEE's value look-up becomes OR / LD L,A / INC H / LD A,(HL).
                     ;   SNAPSV/SNAPLD copy the whole page and so keep it.
-DIRT    EQU 4200h       ; [a - b + 77h] = the line step from b towards a, or 0
-DIRTH   EQU 42h
+DIRT    EQU RB + 0200h  ; [a - b + 77h] = the line step from b towards a, or 0
+DIRTH   EQU (RB >> 8) + 02h
 
 ; ---- the position block (PLIST .. SCORE+1 are saved together: POSLEN) ----
-PLIST   EQU 4300h       ; 32 slots: square, or 0CCh when captured
-PLISTH  EQU 43h         ;   slot 0 white king, 16 black king (MicroChess's order)
-STM     EQU 4320h       ; side to move: 0 white, 8 black
-CASTL   EQU 4321h       ; 1 W O-O, 2 W O-O-O, 4 B O-O, 8 B O-O-O
-EPSQ    EQU 4322h       ; en passant target square, or 0CCh
-HMC     EQU 4323h       ; half-moves since the last capture or pawn move
-SCORE   EQU 4324h       ; material + PST without kings, white's view (2)
+PLIST   EQU RB + 0300h  ; 32 slots: square, or 0CCh when captured
+PLISTH  EQU (RB >> 8) + 03h ;   slot 0 white king, 16 black king (MicroChess's order)
+STM     EQU RB + 0320h  ; side to move: 0 white, 8 black
+CASTL   EQU RB + 0321h  ; 1 W O-O, 2 W O-O-O, 4 B O-O, 8 B O-O-O
+EPSQ    EQU RB + 0322h  ; en passant target square, or 0CCh
+HMC     EQU RB + 0323h  ; half-moves since the last capture or pawn move
+SCORE   EQU RB + 0324h  ; material + PST without kings, white's view (2)
 POSLEN  EQU 38          ; PLIST .. SCORE+1
 
 ; ---- engine cells (one page; the names are CalcSim Chess Poly-88's, so the harness
 ;      drives both engines by the same symbols) ----
-VARS    EQU 4400h
+VARS    EQU RB + 0400h
 GFROM   EQU VARS+0      ; generator: from square
 GCODE   EQU VARS+1      ; generator: moving piece
 THRV    EQU VARS+2      ; FTHR: THRT's victim square (VARS+2 was CAPONL, GEN's captures-only switch, until 2026.2)
@@ -88,24 +88,31 @@ ENDG    EQU VARS+35     ; king table: 08h middle game, 80h end game
 ; MCSQ are MAKE's cells only (ILLEG, CHKQ). When the key arrived on 10 Dec
 ; 2026 the record grew to 16 bytes and the depth-3 bench to 11,374 T-states
 ; per node (+9.8 %); cutting the record to 11 bytes brought it to 11,165.
-ZK      EQU 4326h       ; the 32-bit Zobrist key of the position (4)
-MCAP    EQU 432Ah       ; captured piece or 0
-MCSL    EQU 432Bh       ; captured piece's slot
+ZK      EQU RB + 0326h  ; the 32-bit Zobrist key of the position (4)
+MCAP    EQU RB + 032Ah  ; captured piece or 0
+MCSL    EQU RB + 032Bh  ; captured piece's slot
 ; FTP's two cells follow in the record: the end-game score and the phase (UNDLEN 14 with FTP; the
 ; bytes are reserved in every build, the symbols exist only with FTP, so the harness's incremental check
 ; compares them only where they exist)
         IF FTP
-SCORE2  EQU 432Ch       ; FTP: the end-game set's material + PST, kings excluded, white's view (2)
-PHASE   EQU 432Eh       ; FTP: N + B + 2 R + 4 Q of both sides (uncapped), as the 6510's PHASE
+SCORE2  EQU RB + 032Ch  ; FTP: the end-game set's material + PST, kings excluded, white's view (2)
+PHASE   EQU RB + 032Eh  ; FTP: N + B + 2 R + 4 Q of both sides (uncapped), as the 6510's PHASE
 UNDLEN  EQU PHASE + 1 - CASTL
         ELSE
 UNDLEN  EQU MCSL + 1 - CASTL
         ENDIF
-MFROM   EQU 432Fh
-MTO     EQU 4330h
-MFLAG   EQU 4331h
-MPC     EQU 4332h       ; moving piece
-MCSQ    EQU 4333h       ; captured piece's square (differs from MTO for e.p.)
+MFROM   EQU RB + 032Fh
+MTO     EQU RB + 0330h
+MFLAG   EQU RB + 0331h
+MPC     EQU RB + 0332h  ; moving piece
+MCSQ    EQU RB + 0333h  ; captured piece's square (differs from MTO for e.p.)
+        IF MACH = 1
+ZXIM2   EQU RB + 03C3h  ; ZX Spectrum 48K: the program's IM 2 entry (a JP, 3 bytes), in the position page's free part
+                        ;   above MCSQ (LAYOUT's reserve R-P, which no engine code writes; the harness traps a write).
+                        ;   Why here: the I register may not point into 4000h-7FFFh (the ULA's refresh snow), so the
+                        ;   program's vector table fills 8000h-80FFh with C3h (8100h is the jump table's first JP,
+                        ;   C3h too), and every vector, whatever the data bus holds, reads C3C3h.
+        ENDIF
 MTMP    EQU VARS+44
 PKBEST  EQU VARS+45     ; PICK: best entry so far (2)
 GCRT    EQU VARS+47     ; castling: rights of the side
@@ -155,81 +162,81 @@ PPCV    EQU VARS+0B6h   ; FPP: that term, white's view (2)
 VTPB    EQU VARS+156    ; VTINIT's pass: the value pages' base (VTH, or VT2H for FTP's end-game set)
 VTPIX   EQU VARS+157    ;   and its index table (PSTIX or PSTIX2) (2)
 PHW     EQU VARS+0E8h   ; FTP: the phase weight by type 0-7 (0 0 1 0 0 1 2 4; L = 0E8h OR type), from
-PHWH    EQU 44h         ;   PHWT at INITT (free above LMRP, below EPCN)
+PHWH    EQU (RB >> 8) + 04h ;   PHWT at INITT (free above LMRP, below EPCN)
 PHWL    EQU 0E8h
         IF FPC          ; (defined only in FPC builds: the harness compares EPCN where the symbol exists)
 EPCN    EQU VARS+0F0h   ; FPC: the pieces on the board by code (16 bytes, 44F0h-44FFh; L = 0F0h OR code),
-EPCNH   EQU 44h         ;   as the 6510's EPCN: CALCSC counts them, MAKE/UNMAKE change them at captures and
+EPCNH   EQU (RB >> 8) + 04h ;   as the 6510's EPCN: CALCSC counts them, MAKE/UNMAKE change them at captures and
 EPCNL   EQU 0F0h        ;   promotions. Free above LMRP (VARS+0C0h .. 0E7h).
         ENDIF
-TTPLY   EQU 5E00h       ; FTT: per-ply bytes, one page (L = PLY + plane): TTBF (+0) the move that raised alpha
-TTPLYH  EQU 5Eh         ;   (from; 0FFh none), TTBT (+40h) its 'to', TTSF (+80h) the table move tried in the TT
+TTPLY   EQU RB + 1E00h  ; FTT: per-ply bytes, one page (L = PLY + plane): TTBF (+0) the move that raised alpha
+TTPLYH  EQU (RB >> 8) + 1Eh ;   (from; 0FFh none), TTBT (+40h) its 'to', TTSF (+80h) the table move tried in the TT
                         ;   stage (from; 0FFh none), TTST (+0C0h) its 'to'. (5E00h-5EFFh: free above MVLIM)
-TTB     EQU 8000h       ; FTT: the table, 14 pages: plane f of slot s at page TTBH + 2 f + s, L = key byte 0
-TTBH    EQU 80h         ;   (planes: check lo = key byte 2, check hi = key byte 3, from, to, score lo, score hi,
+TTB     EQU WIN         ; FTT: the table, 14 pages: plane f of slot s at page TTBH + 2 f + s, L = key byte 0
+TTBH    EQU WIN >> 8    ;   (planes: check lo = key byte 2, check hi = key byte 3, from, to, score lo, score hi,
                         ;   depth 0-4 | bound << 5 | age << 7). On the MSX a mapper segment is paged in
                         ;   here during the search; the harness has flat RAM in its place.
 QSTG    EQU VARS+136    ; FSTG: 1 while the quiet stage is generated (ADDMV drops the capture stage's moves)
 ZTMP    EQU VARS+134    ; MAKE's and ZFULL's scratch (2; GENLEG holds TMPW across MAKE)
 
 ; ---- the API's cells (api.asm), page 5F00h (free above MVLIM) ----
-RESBLK  EQU 5F00h       ; the result block (38 bytes): best (3), score (2), depth, kind, nodes (4), ticks (2),
+RESBLK  EQU RB + 1F00h  ; the result block (38 bytes): best (3), score (2), depth, kind, nodes (4), ticks (2),
                         ;   PV length, PV (8 x 3)
-APIF    EQU 5F30h       ; 1 while ENG_THINK runs (APIIT and the PV)
-CBADR   EQU 5F31h       ; the iteration callback or 0 (2)
-NBUDG   EQU 5F33h       ; the node budget or 0 (2)
-ETSP    EQU 5F35h       ; the program's SP during ENG_THINK (2)
-UISEG   EQU 5F37h       ; the program's page-2 segment, put back after each engine call
-TTOFF   EQU 5F38h       ; 1: no transposition table (too few mapper segments, or page 2 kept)
-PVN     EQU 5F39h       ; PV moves in RESBLK
-AFRATE  EQU 5F3Ah       ; ENG_INIT's frame rate
-AFLAGS  EQU 5F3Bh       ; ENG_INIT's flags
-ATHFL   EQU 5F3Ch       ; ENG_THINK's flags
-APTMP   EQU 5F3Dh       ; scratch (3)
-ESEGL   EQU 5F40h       ; the engine's mapper segments (ESEGMX bytes); the table's are the first ETTN
+APIF    EQU RB + 1F30h  ; 1 while ENG_THINK runs (APIIT and the PV)
+CBADR   EQU RB + 1F31h  ; the iteration callback or 0 (2)
+NBUDG   EQU RB + 1F33h  ; the node budget or 0 (2)
+ETSP    EQU RB + 1F35h  ; the program's SP during ENG_THINK (2)
+UISEG   EQU RB + 1F37h  ; the program's page-2 segment, put back after each engine call
+TTOFF   EQU RB + 1F38h  ; 1: no transposition table (too few mapper segments, or page 2 kept)
+PVN     EQU RB + 1F39h  ; PV moves in RESBLK
+AFRATE  EQU RB + 1F3Ah  ; ENG_INIT's frame rate
+AFLAGS  EQU RB + 1F3Bh  ; ENG_INIT's flags
+ATHFL   EQU RB + 1F3Ch  ; ENG_THINK's flags
+APTMP   EQU RB + 1F3Dh  ; scratch (3)
+ESEGL   EQU RB + 1F40h  ; the engine's mapper segments (ESEGMX bytes); the table's are the first ETTN
 ESEGMX  EQU 28
-ESEGN   EQU 5F5Ch       ; how many segments the engine holds
-ETTN    EQU 5F5Dh       ; of which the table's (TTSM + 1; 0 = no table)
-KPKON   EQU 5F5Eh       ; FKPK: 1 while THINK's root is K+P v K with the tables loaded
-KPKOK   EQU 5F5Fh       ; FKPK: bit 0 kpk-a, bit 1 kpk-d loaded (ENG_DATA)
-KPKSA   EQU 5F60h       ; FKPK: the segment of kpk-a (the pawn side to move); 0FFh none
-KPKSD   EQU 5F61h       ; FKPK: the segment of kpk-d (the defender to move); 0FFh none
-BKSEG   EQU 5F62h       ; FBOOK: the book's segment (ESEGL[ETTN + 1], the file at B000h after kpk-d)
-BKLD    EQU 5F63h       ; FBOOK: 1 = the book file is loaded and its header checked (ENG_DATA id 3)
-NCAND   EQU 5F64h       ; FBOOK: the offers kept in CAND
-BKNP    EQU 5F65h       ; FBOOK: the game's plies (NPLY, < 40) during the walk
-ASOFT   EQU 5F66h       ; FSOFT: the soft time limit in UI ticks, ENG_THINK's BC with flag bit 2 (2)
-APREV   EQU 5F68h       ; FSOFT: the last finished iteration's best move (from, to; from 0FFh: none yet) (2)
-APSC    EQU 5F6Ah       ; FSOFT: its score, biased (2)
-CAND    EQU 5F70h       ; FBOOK: up to 16 offers (from, to), 32 bytes
-BKBASE  EQU 0B000h      ; FBOOK: the book file in its segment (page 2), after kpk-d.bin
-LBUF    EQU 5FA0h       ; FBOOK: the line being walked, 40 plies (from, to), 80 bytes (to 5FEFh)
+ESEGN   EQU RB + 1F5Ch  ; how many segments the engine holds
+ETTN    EQU RB + 1F5Dh  ; of which the table's (TTSM + 1; 0 = no table)
+KPKON   EQU RB + 1F5Eh  ; FKPK: 1 while THINK's root is K+P v K with the tables loaded
+KPKOK   EQU RB + 1F5Fh  ; FKPK: bit 0 kpk-a, bit 1 kpk-d loaded (ENG_DATA)
+KPKSA   EQU RB + 1F60h  ; FKPK: the segment of kpk-a (the pawn side to move); 0FFh none
+KPKSD   EQU RB + 1F61h  ; FKPK: the segment of kpk-d (the defender to move); 0FFh none
+BKSEG   EQU RB + 1F62h  ; FBOOK: the book's segment (ESEGL[ETTN + 1], the file at B000h after kpk-d)
+BKLD    EQU RB + 1F63h  ; FBOOK: 1 = the book file is loaded and its header checked (ENG_DATA id 3)
+NCAND   EQU RB + 1F64h  ; FBOOK: the offers kept in CAND
+BKNP    EQU RB + 1F65h  ; FBOOK: the game's plies (NPLY, < 40) during the walk
+ASOFT   EQU RB + 1F66h  ; FSOFT: the soft time limit in UI ticks, ENG_THINK's BC with flag bit 2 (2)
+APREV   EQU RB + 1F68h  ; FSOFT: the last finished iteration's best move (from, to; from 0FFh: none yet) (2)
+APSC    EQU RB + 1F6Ah  ; FSOFT: its score, biased (2)
+CAND    EQU RB + 1F70h  ; FBOOK: up to 16 offers (from, to), 32 bytes
+BKBASE  EQU WIN + 3000h ; FBOOK: the book file in its segment (page 2), after kpk-d.bin
+LBUF    EQU RB + 1FA0h  ; FBOOK: the line being walked, 40 plies (from, to), 80 bytes (to 5FEFh)
 
-INBUF   EQU 4500h       ; the FEN being parsed, CR-terminated, 128 bytes
-KILLS   EQU 4600h       ; killers, 4 bytes per ply (one page)
-QSEV    EQU 46A0h       ; FQS: the quiescence node's stand pat per ply, 2 bytes (L = 0A0h + 2 x PLY; KILLS' page)
-GAME    EQU 4700h       ; game record: from, to, flag per ply (MAXNP x 3)
+INBUF   EQU RB + 0500h  ; the FEN being parsed, CR-terminated, 128 bytes
+KILLS   EQU RB + 0600h  ; killers, 4 bytes per ply (one page)
+QSEV    EQU RB + 06A0h  ; FQS: the quiescence node's stand pat per ply, 2 bytes (L = 0A0h + 2 x PLY; KILLS' page)
+GAME    EQU RB + 0700h  ; game record: from, to, flag per ply (MAXNP x 3)
                         ; 4C00h-4F1Fh: GKEYS until 2026.2 (the 16-bit game keys, replaced by ZGK): free
                         ; (FCOLD: 4C00h-4DFFh hold the cold code, cold.asm)
-PKKW    EQU 4E00h       ; FPPK: the kings PPCV's kept term was made for (PKKW white's, PKKB black's; read only
-PKKB    EQU 4E01h       ;   while PPOK = 1, which only PPEV sets)
-PKST    EQU 4E02h       ; PEND: the side to move the kept term was made for (the rule of the square reads it)
-PPCV0   EQU 4E03h       ; FPPC: PPEV's kept pawn part (2), then PPLST: the kept passers' slots, a count first
-PPLST   EQU 4E05h       ;   (17 bytes, to 4E15h)
+PKKW    EQU RB + 0E00h  ; FPPK: the kings PPCV's kept term was made for (PKKW white's, PKKB black's; read only
+PKKB    EQU RB + 0E01h  ;   while PPOK = 1, which only PPEV sets)
+PKST    EQU RB + 0E02h  ; PEND: the side to move the kept term was made for (the rule of the square reads it)
+PPCV0   EQU RB + 0E03h  ; FPPC: PPEV's kept pawn part (2), then PPLST: the kept passers' slots, a count first
+PPLST   EQU RB + 0E05h  ;   (17 bytes, to 4E15h)
         ASSERT  (PPLST >> 8) == ((PPLST + 16) >> 8)
-PKRT    EQU 4E20h       ; FPPK: the run address of ppk.asm (to 4F7Fh at most; the history rows start at 4F80h)
-DEFC    EQU 4E40h       ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 4E67h); inside PKRT's
+PKRT    EQU RB + 0E20h  ; FPPK: the run address of ppk.asm (to 4F7Fh at most; the history rows start at 4F80h)
+DEFC    EQU RB + 0E40h  ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 4E67h); inside PKRT's
                         ;   run area, so FSEEO and FPPK do not combine (core.asm ASSERTs it)
-UNDO    EQU 5000h       ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
+UNDO    EQU RB + 1000h  ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
                         ;   makes no move, so UNDOP stays at or below UNDO + 16 x MAXPLY)
         IF FOVL
 OVLU    EQU UNDO + 16 * MAXPLY  ; FOVL: 5280h-53FFh, above the records the search can reach, hold code copied there
 OVLUE   EQU MVSTK               ;   by INIT1 (ovl.asm, OVLCP)
         ENDIF
-MVSTK   EQU 5400h       ; move entries: from, to, flag, order score
+MVSTK   EQU RB + 1400h  ; move entries: from, to, flag, order score
 MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)
-VT      EQU 6000h       ; value tables: page VTH+code, [sq] low, [sq+8] high
-VTH     EQU 60h
+VT      EQU RB + 2000h  ; value tables: page VTH+code, [sq] low, [sq+8] high
+VTH     EQU (RB >> 8) + 20h
 ; The Zobrist key tables (zobrist.asm). The key of piece code p on square s: bytes 0 and 1
 ; in p's value page at [s OR 80h] and [s OR 88h] (the upper half VT leaves free); bytes 2 and 3 in page ZB2H + p
 ; at [s OR 80h] and [s OR 88h]. ZB2's page 0 (no piece) holds ZCE4: the castling (0-15), e.p. (16 + file, 28 =
@@ -248,9 +255,9 @@ PSTPG3  EQU ZB2 + 0C00h
 PSTRD1  EQU PSTPG1      ; (VTINIT reads the pages where they are)
 PSTRD3  EQU PSTPG3
         ENDIF
-ZGK     EQU 7300h       ; 7300h-7AFFh, below the 1 KB stack (moved from 2800h on 10 Dec 2026 for the API's code)
-ZB2     EQU 3000h
-ZB2H    EQU 30h
+ZGK     EQU RB + 3300h  ; 7300h-7AFFh, below the 1 KB stack (moved from 2800h on 10 Dec 2026 for the API's code)
+ZB2     EQU CB + 3000h
+ZB2H    EQU (CB >> 8) + 30h
 VT2H    EQU ZB2H    ; FTP: the end-game set's value tables in the lower halves of ZB2's pages: page VT2H +
                     ; code, low byte at [sq], high at [sq + 8], as VT (ZINIT writes only the upper halves)
 ZCE4    EQU ZB2
@@ -263,21 +270,21 @@ ATKH    EQU VTH+8       ; [to - king + 77h]: the piece bits that attack along th
 ; 0 (6000h) and 12 (6C00h), whole; the upper halves of CRM's page (6480h; INITT fills CRM's whole page with 0FFh
 ; first, CRM is read at squares only) and of 4F00h (GKEYS ended at 4F1Fh; free since 2026.2). HCLR clears them (INITT), HHALF halves
 ; them (THINK).
-HISTP0  EQU 60h
-HISTP1  EQU 6Ch
-HISTP2  EQU 4Fh
-HISTP3  EQU 64h
-SNAP    EQU 7000h       ; the game's start: board page, slot page (7100h),
-SNAPP   EQU 7200h       ;   then the position block (POSLEN bytes)
+HISTP0  EQU (RB >> 8) + 20h
+HISTP1  EQU (RB >> 8) + 2Ch
+HISTP2  EQU (RB >> 8) + 0Fh
+HISTP3  EQU (RB >> 8) + 24h
+SNAP    EQU RB + 3000h  ; the game's start: board page, slot page (7100h),
+SNAPP   EQU RB + 3200h  ;   then the position block (POSLEN bytes)
 ; FSEE: SEE's cells after the snapshot's position block (7226h-72FFh is free); the squares and pieces
 ; the exchange empties ride on the Z80 stack, the value on the target is IYL, the side IYH
-SEET    EQU 7230h       ; the target square
-SEEP    EQU 7231h       ; the low byte of SEEG + d (the gain list's depth d)
-SEEBS   EQU 7232h       ; FSEU: SEELVA's best square so far
-PWSL    EQU 7270h       ; FPPL: the slots that held a pawn at CALCSC, 0-terminated (at most 16 + 1 bytes)
-SEEG    EQU 7240h       ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
-LMRT    EQU 7F00h       ; FLMR: the LMR table, one page, made by LMRINI at INITT (above the stack)
-STKTOP  EQU 7F00h       ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (ZGK below)
+SEET    EQU RB + 3230h  ; the target square
+SEEP    EQU RB + 3231h  ; the low byte of SEEG + d (the gain list's depth d)
+SEEBS   EQU RB + 3232h  ; FSEU: SEELVA's best square so far
+PWSL    EQU RB + 3270h  ; FPPL: the slots that held a pawn at CALCSC, 0-terminated (at most 16 + 1 bytes)
+SEEG    EQU RB + 3240h  ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
+LMRT    EQU RB + 3F00h  ; FLMR: the LMR table, one page, made by LMRINI at INITT (above the stack)
+STKTOP  EQU RB + 3F00h  ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (ZGK below)
 
 MAXPLY  EQU 40
 MAXNP   EQU 400         ; game length limit (plies)

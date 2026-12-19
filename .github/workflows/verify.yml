@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [willi, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, c64, vc20, nes, pc1500, next]
+        machine: [willi, xaver, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, c64, vc20, nes, pc1500, next]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,8 +48,8 @@ jobs:
       - name: Pillow (msx, c64)
         if: matrix.machine == 'msx' || matrix.machine == 'c64'
         run: python3 -m pip install --disable-pip-version-check 'pillow==11.1.0'
-      - name: sjasmplus 1.21.0 (msx)
-        if: matrix.machine == 'msx'
+      - name: sjasmplus 1.21.0 (msx, xaver, zx)
+        if: matrix.machine == 'msx' || matrix.machine == 'xaver' || matrix.machine == 'zx'
         run: |
           git clone --quiet --depth 1 --recurse-submodules --shallow-submodules --branch v1.21.0 https://github.com/z00m128/sjasmplus.git "$RUNNER_TEMP/sjasmplus"
           make -C "$RUNNER_TEMP/sjasmplus" -j"$(nproc)" > /dev/null

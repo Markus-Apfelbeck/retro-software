@@ -240,12 +240,13 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 - Python 3 with Pillow (for the piece shapes).
 
 **One command:** `sh msx/calcsim-chess-msx/build.sh`. It:
-1. assembles the engine (`engine/src/core.asm`) to `engine/build/core.bin` (`CHESSENG.BIN` on the disk), 16,128
-   bytes for 0100h-3FFFh: Xaver III, the default option set `XV 3`. It also assembles Xaver II with `-DXV=2`, byte
-   for byte the engine of 2026.4, and Xaver 1 with `-DXV=1`, the engine of 2026.2 and 2026.3, and checks all three
-   against `engine/SIGNATURES` (sha256);
-2. computes the K+P v K bitbase by retrograde analysis (`engine/tools/kpkgen.py`, under a minute), which asserts
-   the textbook positions and prints the won counts (124,960 and 97,604, equal to the published ones);
+1. builds the engine with `sh xaver/build.sh` (the engine lives in `../../xaver/engine` since 19 Dec 2026, shared
+   with CalcSim Chess ZX Spectrum): `core.bin` (`CHESSENG.BIN` on the disk), 16,128 bytes for 0100h-3FFFh, Xaver
+   III, the default option set `XV 3`; also Xaver II with `-DXV=2`, byte for byte the engine of 2026.4, Xaver 1 with
+   `-DXV=1`, the engine of 2026.2 and 2026.3, and the Spectrum's build, each checked against
+   `xaver/engine/SIGNATURES` (sha256);
+2. computes the K+P v K bitbase by retrograde analysis (`xaver/engine/tools/kpkgen.py`, under a minute), which
+   asserts the textbook positions and prints the won counts (124,960 and 97,604, equal to the published ones);
 3. generates the program's font, pieces, layout and language tables (`program/tools/`) and assembles
    `program/src/main.asm` three times: the disk edition, the cartridge edition (`-DCART`, with the cartridge's own
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
@@ -277,10 +278,7 @@ time a node or in Elo with the number of games, and whether it was adopted.
 
 | Path | What |
 |---|---|
-| `engine/src/` | the Xaver engine: `core.asm` (top file, feature flags, memory map), `ovl.asm` (the overlay layout), search, move generation, make/unmake and evaluation, transposition table, SEE, bitbase probe, book walker, the API |
-| `engine/SIGNATURES` | the sha256 of the three engines the folder assembles, Xaver III (default), Xaver II (`-DXV=2`) and Xaver 1 (`-DXV=1`), with their node counts on the depth-4 gate set |
-| `engine/tools/kpkgen.py` | the K+P v K bitbase generator |
-| `engine/data/book.bin` | the opening book (CalcSim Chess C64's lines in the engine's format) |
+| `../../xaver/engine/` | the Xaver engine (shared with CalcSim Chess ZX Spectrum since 19 Dec 2026; before, `engine/` here): `src/core.asm` (top file, feature flags, the machine option `MACH`, memory map), search, evaluation, the API; `SIGNATURES`; `tools/kpkgen.py`, the bitbase generator; `data/book.bin`, the opening book (`../../xaver/README.md`) |
 | `program/src/` | the program around the engine: `main.asm` (top file), screen, text, input, menus, game, disk; `fshim.asm` (the file shim of the cartridge and CHESS.BIN) and `cart.asm` (the cartridge's bank 0) |
 | `program/tools/` | the generators of the program's font, kana, pieces, layout, language tables, and the writers of the disk (`mkdsk.py`), the cartridge (`mkrom.py`) and CHESS.BIN (`mkbin.py`) |
 | `tests/` | `test_status_lines.py` (unittest, run by `../build.sh`): every status line fits its box; `openmsx/blackbox.py`: the mouse (castling by clicks and drags, both colours, the board turned or not) and the status box's edge, played on an emulated FS-A1ST in openMSX used as a black box (needs openMSX and the machine's ROMs, so not run in CI) |

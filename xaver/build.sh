@@ -1,0 +1,45 @@
+#!/bin/sh
+# xaver/build.sh - assembles the Xaver chess engine (engine/src/core.asm) for every machine profile and checks each
+# binary against engine/SIGNATURES (sha256). One source serves every machine; a profile is a set of assembler options
+# (core.asm: MACH selects the memory map and the banking, XV the engine's option set). The profiles:
+#   msx      core.bin    MACH 0, XV 3: Xaver III for the MSX (CalcSim Chess MSX 2026.5), 0100h-3FFFh
+#   msx-xv2  xaver2.bin  MACH 0, XV 2: Xaver II (2026.4), for its signature
+#   msx-xv1  xaver1.bin  MACH 0, XV 1: Xaver 1 (2026.2, 2026.3), for its signature
+#   zx48     zx48.bin    MACH 1, XV 3: Xaver III for the ZX Spectrum 48K (CalcSim Chess ZX Spectrum), 8100h-BFFFh
+# and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
+# room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
+# this first and take the engine from there.
+# sjasmplus writes its SAVEBIN output even when a later pass reports errors, so every output is deleted unless the log
+# ends in "Errors: 0" (a partial binary must never reach an image).
+# Needs: sjasmplus 1.21.0 and Python 3.
+#   sh xaver/build.sh            (from anywhere)
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+cd "$here/engine" || exit 2
+mkdir -p build
+
+sha() { python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; }
+
+# profile <file> <options...>: assemble core.asm with the options, keep build/<file> and its symbols on a clean log,
+# and check the binary against SIGNATURES.
+profile() {
+    f=$1; shift
+    b=${f%.bin}
+    log=$(cd src && sjasmplus --nologo --sym="../build/$b.sym" "$@" core.asm 2>&1)
+    echo "$log" | grep -E "error|warning"
+    if ! echo "$log" | grep -q "^Errors: 0,"; then
+        rm -f build/core.bin "build/$f"
+        echo "BUILD FAILED: core.asm $*"; exit 1
+    fi
+    [ "$f" = core.bin ] || mv build/core.bin "build/$f"
+    want=$(awk -v f="$f" '$2 == f {print $1}' SIGNATURES)
+    got=$(sha "build/$f")
+    if [ "$want" = "$got" ]; then echo "engine signature OK: $f $got"
+    else echo "engine signature MISMATCH: $f $got (want ${want:-none})"; exit 1; fi
+}
+
+profile xaver1.bin -DXV=1
+profile xaver2.bin -DXV=2
+profile zx48.bin -DMACH=1 --lst=../build/zx48.lst
+profile core.bin --lst=../build/core.lst
+python3 tools/kpkgen.py build > /dev/null || exit 1

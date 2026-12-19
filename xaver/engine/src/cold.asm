@@ -29,7 +29,7 @@
 ; The search trees are the default layout's node for node.
 ;==============================================================================
 
-COLDRT  EQU     4C00h                   ; the run address of chunk 0
+COLDRT  EQU     RB + 0C00h                 ; the run address of chunk 0
 
         MACRO   COLDCHUNK n, page       ; chunk n travels in the upper half of ZB2's page 'page'
         ORG     ZB2 + (page << 8) + 80h
