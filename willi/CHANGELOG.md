@@ -11,6 +11,51 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi III, 19 Dec 2026
+
+Willi III changes the full profile, the default for the 68020 and later; the light profile (the
+68000, the 68010, the DIAB DS90) searches as Willi II light did, node for node, and a little faster.
+Each test was registered before its first game and played at equal 68040 time: each side got the
+nodes a move that the same time buys on the 68040, by the clocks a node of the 68040 cost model of
+`tools/m68k-run` (bench depths 4 to 7, geometric mean, every routine on, 1 MB table); the candidate
+50,000 nodes a move; the openings of the self-play set, each with both colours; SPRT H0 0, H1 10,
+alpha = beta = 0.05; Elo with its 95 % interval from the pair variance.
+
+- **LazyEval on, margin 100** (LazyEval, LazyMargin): the evaluation without mobility and the king
+  attack first, and the scan only where that value lies within 100 centipawns of the window
+  (`docs/MEASUREMENTS.md`). The margin was chosen against Willi I at equal 68040 time, fixed samples
+  of 2,000 games: 100 gave +189.2 Elo [+174.2, +204.9], 150 gave +171.9 [+157.6, +186.7] at the
+  slower speed of the scan in C, about +189 converted to the assembly scan's speed: a tie, which the
+  rule registered beforehand gave to the larger estimate, 100, the cheaper margin. Against Willi II
+  as released (0.512 times its clocks a node): 2,726 games, score 0.721, +164.6 Elo [+153.5, +176.1].
+- **Mobility and KingAttack off** in the full profile as well. At 50,000 nodes a move the two were
+  worth about +21 Elo together (Willi II against Willi I with and without them: +241.3 and +220.1),
+  but on the 68040 even the lazy scan makes a node 1.28 times as dear. Against the same build with
+  them on: 2,130 games, score 0.536, +25.3 Elo [+13.8, +37.0]. The options remain; with both off,
+  LazyEval has nothing to leave out.
+- **Willi III (the full profile) against Willi II as released**, Willi III 50,000 nodes a move and
+  Willi II 19,635 (0.393 times its clocks a node on the 68040): 2,726 games, score 0.738,
+  **+180.0 Elo [+168.1, +192.2]** (SPRT: accepted).
+- **Same nodes** (speed, every profile):
+  - the lazy evaluation keeps the sums of its first evaluation (the C and the 68020-040 routine
+    store them before the blend) and adds the scan's terms to them, where it once evaluated the
+    whole position again in C: with mobility on, 2.4 % fewer clocks a node on the 68040;
+  - reverse futility needs only the most valuable piece en prise: where the threat list is not yet
+    built, the pieces are asked from the queen down and the first one en prise answers (the list is
+    still built where a later rule asks for it): 2.2 % fewer clocks a node for Willi III on the
+    68040, 2.1 % for the light profile on the 68000.
+- **Incremental attack tables** (CHESS 4.5's, kept current by make and unmake) were counted on the
+  bench positions and not built: about 45 probes and 18 changed entries a make, twice the entries
+  with unmake, against 17 probes a node for the lazy scan they would replace (`docs/MEASUREMENTS.md`).
+- **Signatures:** Willi III bench d6 195,172 nodes d263c620 (8 MB table), 195,480 nodes 2dea006e
+  (1 MB); bench d8 be493a82. Willi II is the same build with the options Mobility=true
+  KingAttack=true LazyEval=false LazyMargin=150, which `build.sh` checks against Willi II's
+  signatures; Willi II light and Willi I are unchanged.
+- **Clocks a node**, bench d4 to d7, 68040 cost model: Willi II 8,533 / 8,400 / 8,437 / 8,470;
+  Willi III 3,259 / 3,290 / 3,318 / 3,360; Willi I 3,252 / 3,157 / 3,218 / 3,265. On the 68030
+  Willi III takes 0.42 times Willi II's clocks a node. The light profile on the 68000 (the DS90's
+  configuration): 19,485 / 19,980 / 20,444 / 20,956 -> 19,196 / 19,587 / 19,950 / 20,392.
+
 ## Willi II, 18 Dec 2026
 
 Willi II gathers nine tested changes of play: evaluation knowledge, a first fit of the
