@@ -92,7 +92,7 @@ defects in every released form):
 | `FDEAD` | K v K, K + one minor v K and K + N + N v K are draws in the evaluation | `engine.a` EVDEAD |
 
 `FPRT` adds no byte to the engine and changes no search but a ponder search. `F50` and `FDEAD` change a search only
-where they fire: of the 1,036 gate positions at depth 4 the C64 core's result differs on 15, all of them positions
+where they fire: of the 1,036 gate positions at depth 4 the C64 core's result differs on 16, all of them positions
 in whose tree one of the two fired. On the same positions taken from a match, searched once as a game position and
 once as PONDER reaches it, LEO VII.1's core disagreed with itself on 357 of 863 and the corrected core on none.
 `SIGNATURES` gets its LV 72 rows with the rest of LEO VII.2. Assembled with LEO VII.1's layout the three cost 41 bytes
