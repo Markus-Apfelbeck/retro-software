@@ -1,6 +1,6 @@
 # name|move|score|nodes: positions/bench.txt at depth 4, the clock frozen, the book off, on build/chess64-core.prg.
 # Scores in centipawns for the side to move; beyond +-6000 a mate score. The harness's fingerprint of all 36
-# (FNV-1a over the move, score and node count of each): a3c868d61182c9aa.
+# (FNV-1a over the move, score and node count of each): 20024aa1a6d74556.
 back-rank mate|d1d8|6999|59
 mate on f7|h5f7|6999|238
 rook mate|h1h8|6999|79
@@ -11,30 +11,30 @@ queen and rook|a2a8|6999|120
 rook and king|a7a8|6999|76
 win the queen|d2d5|585|278
 knight fork|b5d6|0|209
-start|d2d4|0|1569
+start|d2d4|0|1553
 kiwipete, castling rights removed|e2a6|72|5236
 position 3|b4f4|52|817
-italian middlegame|c3d5|45|3689
+italian middlegame|c3d5|45|3894
 black to move, pins|h7h6|28|3614
 checks and evasions|e1f2|28|0
-game1 ply 4|e2e4|24|3129
+game1 ply 4|e2e4|24|3135
 game1 ply 9|f5g6|-144|3950
-game1 ply 14|d4d5|172|8140
+game1 ply 14|d4d5|172|8061
 game5 ply 4|d2d4|70|1404
 game5 ply 9|d6b4|-80|518
 game5 ply 14|a2a3|111|3861
 game5 ply 19|c5h5|-146|2220
 game5 ply 24|b2g7|283|2608
 game5 ply 29|h5d1|-231|2203
-game9 ply 4|e2e4|24|3129
+game9 ply 4|e2e4|24|3135
 game9 ply 9|f5g6|-144|3950
 game9 ply 14|g5d2|180|4172
-game9 ply 19|e6e5|-180|5429
-game9 ply 24|a2a3|177|10638
+game9 ply 19|e6e5|-180|5445
+game9 ply 24|a2a3|177|10412
 game2 ply 4|h5e2|-52|3116
-game2 ply 9|f6e4|170|3454
+game2 ply 9|f6e4|170|3458
 game2 ply 14|d2d4|-133|1978
 game2 ply 19|f8d6|240|3642
 game2 ply 24|c4e2|-528|1821
 game2 ply 29|d8d5|1010|5859
-# total 91888 nodes
+# total 91804 nodes

@@ -795,7 +795,8 @@ ATTOPP	tay
 				; knight test by its loop alone and no piece-count gates there (the smallest)
 !ifndef FAKU { FAKU = 2 }	; (LEO I) ATTKD's rays unrolled with immediate steps: 1 the rook's four (about +50 B),
 				; 2 all eight (about +110 B); 0 the two loops. LEO VII: 2 in the exhibit and the match
-				; form, 1 in the bot form (2 does not fit beside its code); the same search in every form
+				; form, 1 in the bot form (2 does not fit beside its code). LEO VII.1: 1 in the exhibit and
+				; the match form, 0 in the bot form (the corrections' 52 B); the same search in every form
 ; (LEO I) the pawn and knight tests read the board at fixed offsets from X = TC without an on-board test first:
 ; a cell off the board holds a slot number, 0, or (below BRD) any byte, so a match needs confirming: by the 0x88
 ; test of the square (AKP), or, with FKNL = 1, a knight's code seen at any of the eight offsets runs the exact

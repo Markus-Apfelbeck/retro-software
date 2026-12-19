@@ -1,10 +1,42 @@
 # Changelog
 
-Release 2026.1 was the first public release of the program; 2026.2 brings the engine LEO VII. The engine went
+Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 brings LEO
+VII.1. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.3, 19 Dec 2026: engine LEO VII.1
+
+- **Engine LEO VII.1** (19 Dec): LEO VII with two corrections, kept for correctness:
+  - **The e.p. square** (calcsim #4189): a double pawn step sets the e.p. square, and keys it, only when an enemy
+    pawn stands beside the target square. A position repeated after a double step that allowed no e.p. capture is
+    then the same position, as the FIDE Laws (9.2.3) count it, in the search's repetition test and in the game's
+    threefold count; before, the claim could come one ply late.
+  - **Two cells read before they were written** (calcsim #4224): the first iteration of each search read the
+    root's depth cell and quiescence-ply cell, which nothing wrote, so their contents came from the load image and
+    the power-on RAM. The search now zeroes both at its start, and every machine searches the first iteration as the
+    test harness always did. With it, the passed-pawn term kept between positions also records the side to move it
+    was made for, which the pawn endings' rule of the square reads.
+  - Self-play against LEO VII at 24 s a move, two runs of 6,698 games each with different seeds: −6.5 Elo
+    [−12.8, −0.3] and +0.1 [−6.0, +6.1] (95 %). No difference in strength is claimed.
+  - Against Quirkafleeg C64 v1.0.4 by Anders Strange (its author's D64), the match form at 15 min + 10 s, both
+    programs with their own books and pondering, emulated PAL C64s with a 1541, 300 games from 150 set openings of
+    8 moves with colours swapped: 167/300 (+140 =54 −106), +40 Elo [+4, +76] (95 %). One measurement at one time
+    control; the lower bound lies near zero.
+- **The forms.** The corrections take 52 bytes, so the exhibit and the match form now unroll ATTKD's rays for the
+  rooks only, and the bot form unrolls none: the same search in all three, a little slower. The loader and the
+  score file read "CHESS64 LEO VII.1"; the panel keeps "CHESS64 LEOVII", as the point releases kept their panels.
+  The match form is the build the 300 games above were played with, with this release's build id.
+- **Release tests** on the LEO VII.1 play disk, PAL and NTSC, passed: 10 boots each, the tables at start, every key,
+  the reference game, the trays, the 506-ply game, pondering with hits and misses, the score file and statistics
+  overlays, the screen borders, and the two 6-game matches at the 15 s level, all to a FIDE end: own clock
+  @PALMEAN@ s a move on average (PAL), @NTSCMEAN@ s (NTSC), at most @MAXMOVE@ s; in machine time the running mean at most
+  @PALRUN@ s (PAL) and @NTSCRUN@ s (NTSC).
+- `build.sh` reproduces the play disk `calcsim-chess-c64-2026.3.d64`, the PRG and the other forms byte for byte; the
+  images of 2026.1 and 2026.2 stay in `c64/images/`.
+- The loader's line that ranks the program among the C64's chess programs is unchanged; it is not a measured claim.
 
 ## 2026.2, 15 Dec 2026: engine LEO VII
 

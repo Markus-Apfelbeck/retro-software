@@ -1,11 +1,11 @@
-# CalcSim Chess C64 2026.2
+# CalcSim Chess C64 2026.3
 
 A chess program for a stock Commodore 64, PAL or NTSC, written in 6510 assembly in December 2026: a hires board in
 the style of the diagrams in the FIDE Laws of Chess, its own figurines, captured pieces in trays beside the board, a
 move list in figurine notation, two clocks, moves typed in standard notation or made with the cursor or a joystick,
 and pondering on the visitor's time. No memory expansion, no cartridge, no fast loader: the machine as it left the
-shop, with one 1541. This folder holds the source of release **2026.2** of 15 December 2026, whose engine is
-**LEO VII**.
+shop, with one 1541. This folder holds the source of release **2026.3** of 19 December 2026, whose engine is
+**LEO VII.1**.
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
 The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so that its players feel at home.
@@ -18,10 +18,10 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
 - **In the museum:** <https://exhibit.nullo.de/exhibit/c64-rust?software=c64.software.chess64-2026> opens the public
   C64 exhibit with the program loaded; the title screen appears, then the board. The museum's library entry
   "CalcSim Chess C64 (calcsim, 2026)" offers the same disk.
-- **On a real C64:** write the play disk (`../images/calcsim-chess-c64-2026.2.d64`) to a 5.25" disk, put it in the
+- **On a real C64:** write the play disk (`../images/calcsim-chess-c64-2026.3.d64`) to a 5.25" disk, put it in the
   1541 and type `LOAD"CHESS64",8` (or `LOAD"*",8`) and `RUN`. The title screen asks for your name (RETURN skips),
   then loads the program from the same drive with the KERNAL and starts it (`docs/images/title-loading-pal.png`).
-- **The program alone:** `../images/calcsim-chess-c64-2026.2.prg` is the main program (on the disk it is the file
+- **The program alone:** `../images/calcsim-chess-c64-2026.3.prg` is the main program (on the disk it is the file
   `CHESS64.MAIN`). Load and `RUN` it from any medium. It plays without the disk; only the statistics after a game and
   the score file are loaded from the play disk, and without it the program says "insert the CHESS64 disk".
 - **What it shows:** you play White; the program answers. The keys are on the help screen (F8):
@@ -40,10 +40,11 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
 
 | File | What | Size |
 |---|---|---|
-| `../images/calcsim-chess-c64-2026.2.d64` | the play disk: `CHESS64` (the loader and title), `CHESS64.MAIN`, `CHESS64.SAV`, `CHESS64.STA` | 174,848 bytes |
-| `../images/calcsim-chess-c64-2026.2.prg` | the main program alone (= `CHESS64.MAIN`) | 29,784 bytes |
+| `../images/calcsim-chess-c64-2026.3.d64` | the play disk: `CHESS64` (the loader and title), `CHESS64.MAIN`, `CHESS64.SAV`, `CHESS64.STA` | 174,848 bytes |
+| `../images/calcsim-chess-c64-2026.3.prg` | the main program alone (= `CHESS64.MAIN`) | 29,784 bytes |
 
-The images of release 2026.1 (engine LEO VI.1) stay beside them, `../images/calcsim-chess-c64-2026.1.*`.
+The images of releases 2026.1 (engine LEO VI.1) and 2026.2 (engine LEO VII) stay beside them,
+`../images/calcsim-chess-c64-2026.1.*` and `../images/calcsim-chess-c64-2026.2.*`.
 
 Their SHA-256 are in `../images/SHA256SUMS`; the museum offers the same two files for download, with the same
 hashes. The bot and match forms of the program (below) are built by `build.sh` and pinned in
@@ -58,9 +59,9 @@ alpha-beta, iterative deepening, quiescence, killers, futility pruning. CalcSim 
 as a native 6510 rewrite of CalcSim Chess Poly-88, not a translation, and its first engine had to search the 8080's
 trees exactly: the same move, score and node count on 36 test positions. From there it grew a modern search one
 feature at a time, each kept only when it won a sequential probability ratio test (SPRT) in self-play. The releases
-of that line are LEO I to LEO VII (`CHANGELOG.md`).
+of that line are LEO I to LEO VII.1 (`CHANGELOG.md`).
 
-LEO VII searches with iterative deepening and a root aspiration window, a two-tier transposition table (14 pages),
+LEO VII.1 searches with iterative deepening and a root aspiration window, a two-tier transposition table (14 pages),
 null-move pruning (R = 2), reverse futility pruning, late-move reductions from a logarithmic table, staged move
 generation (captures first), killers and history, a check extension limited to checks that cannot simply be won, no
 reduction for a quiet move that threatens a winning capture, and a quiescence search with delta pruning, static
@@ -82,19 +83,19 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
 - **Perft:** 24 counts on 7 standard positions, en passant, promotions and castling rights included, equal to the
   published ones on the 6510 engine; `tests/perft.py`, an independent perft in Python, reproduces them too.
 - **The node-identity bench:** 36 positions at depth 4, the clock frozen and the book off: move, score and node count
-  of each (91,888 nodes in all; `tests/expected/bench-d4.txt`). A change meant only to make the engine faster must
+  of each (91,804 nodes in all; `tests/expected/bench-d4.txt`). A change meant only to make the engine faster must
   leave it unchanged.
 - **Mate sets:** 30 mates in 2 or 3 from the engine's own games, at depths 4 and 5 (21 and 27 found;
   `tests/expected/mates-d*.txt`).
-- **The tactical set:** the 14 decisive mistakes of LEO III in a 40-game match, at 15 s a move; LEO VII still
+- **The tactical set:** the 14 decisive mistakes of LEO III in a 40-game match, at 15 s a move; LEO VII.1 still
   plays 9 of the 14 losing moves (`tests/expected/tactical-15s.txt`). They are mostly depth: the losing line lies
   beyond what 15 seconds reach on a 1 MHz machine.
 - **The released program:** 10 boots each on PAL and NTSC from the play disk (title, load, the first reply); the
   tables at start; every key; a reference game played through the interface; the captured-pieces trays; the 506-ply
   game that fills the game record twice; pondering with hits and misses; the score file and statistics overlays, also
   with a full, write-protected or missing disk; the screen borders while thinking; and two 6-game matches at the 15 s
-  level, one on each video standard, all to a FIDE end: own clock 13.65 s a move on average (PAL), 13.82 s (NTSC), at
-  most 31.82 s; in machine time the running mean stayed at most 14.65 s (PAL) and 14.70 s (NTSC).
+  level, one on each video standard, all to a FIDE end: own clock @PALMEAN@ s a move on average (PAL), @NTSCMEAN@ s (NTSC), at
+  most @MAXMOVE@ s; in machine time the running mean stayed at most @PALRUN@ s (PAL) and @NTSCRUN@ s (NTSC).
 
 `tests/README.md` says how each test is run. The emulator-free ones run with `sh tests/run.sh` (and in `build.sh`).
 
@@ -102,7 +103,8 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
 
 | What | Result | Method |
 |---|---|---|
-| LEO VII | the figures of its release series follow on 17 Dec 2026 | |
+| LEO VII.1 against Quirkafleeg C64 v1.0.4 | 167 of 300 (+140 =54 −106), +40 Elo [+4, +76] | a 300-game match on 18 Dec 2026: 150 set openings of 8 moves, each with both colours; 15 min + 10 s; books and pondering on; emulated PAL C64s with a 1541, machine time (the match form); 95 % interval. One measurement at one time control; the lower bound lies near zero |
+| LEO VII.1 against LEO VII | −6.5 Elo [−12.8, −0.3] and +0.1 [−6.0, +6.1] | two self-play runs of 6,698 games each, two seeds, at 24 s a move; 95 % intervals. No difference in strength is claimed: the two corrections are kept for correctness |
 | LEO VI.1 against LEO VI | +13.2 Elo [+4.8, +21.5] | self-play SPRT, 4,332 games, at a time control like the match's, 95 % interval |
 | LEO VI against Quirkafleeg beta 11 | 44 of 100, −42 Elo [−108, +21] | a 100-game rehearsal on 12 Dec 2026: 50 set openings of 8 moves, each with both colours; 15 min + 10 s; books and pondering on; emulated PAL C64s with a 1541, machine time (the match form) |
 | Engine speed | 242 nodes a second (LEO VI.1: 239) | the bench at depth 4 on the bare engine (`chess64-core.prg`), machine time of the 0.985 MHz PAL 6510; the program gives part of that to its display (about a fifth, measured on LEO I) |
@@ -124,14 +126,14 @@ SHA-256:
 
 | Product | SHA-256 |
 |---|---|
-| `calcsim-chess-c64-2026.2.d64` (play disk) | `491ad3d3c08dfa78bc176bbd59d5f206c62a919b99e0e2bd3fce76e223edc8bb` |
-| `calcsim-chess-c64-2026.2.prg` (exhibit, `CHESS64.MAIN`) | `b9c35c053bb77ebed138865a1cccc3c6e5826a4b6d593583b46a235db351d155` |
-| `chess64-bot.prg` (bot form) | `f31e7f120651e298dda968653e411176a058420f4bbb9104ee958bbf700fe81d` |
-| `chess64-match.prg` (match form) | `223a979eae5ea3844a322a1b828e63b220d257a4baacf5420aa8d78bf8a9094d` |
+| `calcsim-chess-c64-2026.3.d64` (play disk) | `4718d60c929a19bc4ab0e0be5a360d609bcb2344f3267daf450b27ded2d540c4` |
+| `calcsim-chess-c64-2026.3.prg` (exhibit, `CHESS64.MAIN`) | `ef2b2e8077db917e3296d7cdab62997315e69d06f930b55c2d53d8dc26cae931` |
+| `chess64-bot.prg` (bot form) | `3e1856d046108e4578ad6b01aac6d54e0d75a85362e028ef9727b21e45cd65e7` |
+| `chess64-match.prg` (match form) | `82c4f8fec89773f5e320d79e2a1a36f7a1f4b1b028462f67b27622815fc8a0e8` |
 
 The build is byte-reproducible: nothing in it reads the clock or the path, and `SOURCE_DATE_EPOCH` is set to the
 release date for any tool that would look. The program carries a build id of four bytes, the development commit it
-was cut from (`94f5f1a`); `build.sh` passes it to the assembler. `docs/BUILD-NOTE.md` describes every step, the
+was cut from (`8f555b0`); `build.sh` passes it to the assembler. `docs/BUILD-NOTE.md` describes every step, the
 three forms and their switches.
 
 **The three forms.** One source, three programs, chosen by the build file in `src/`:
@@ -139,7 +141,7 @@ three forms and their switches.
 | Form | Build file | What differs |
 |---|---|---|
 | exhibit | `chess64-exhibit.a` | the museum's program: score file, statistics overlay, the visitor texts without the co-processor |
-| bot | `chess64-bot.a` | for online play through a relay: no score file or statistics overlay; the opponent's flag on the program's clock does not end the game; the rooks' attack rays unrolled only (room) |
+| bot | `chess64-bot.a` | for online play through a relay: no score file or statistics overlay; the opponent's flag on the program's clock does not end the game; the attack rays as loops (room) |
 | match | `chess64-match.a` | for matches under an arbiter at 15 min + 10 s: the increment level and its late allotment from move 40, the arbiter's clock and draws, no 16-bit game keys, the ponder move from the transposition table |
 
 The engine's search is the same in all three.
@@ -152,7 +154,7 @@ The engine's search is the same in all three.
 | `src/chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a` | the three forms (build files) |
 | `src/chess64-boot.a` | the boot loader: the title screen and the KERNAL load of `CHESS64.MAIN` |
 | `src/chess64-core.a` | the engine alone, for the test harness |
-| `src/engine/` | the LEO VII engine: `engine.a` (search, move generation, make and unmake, evaluation, the book walker), `vars.a` (the memory map), the tables and the tuned piece-square sets |
+| `src/engine/` | the LEO VII.1 engine: `engine.a` (search, move generation, make and unmake, evaluation, the book walker), `vars.a` (the memory map), the tables and the tuned piece-square sets |
 | `src/program/` | the program around the engine: display, input, clocks, notation, statistics, score file, the overlays; `gfx/` the figurines |
 | `src/book/` | the opening books: the line files and the generated `book2.a` |
 | `tools/` | the generators the build checks (books, figurines, title screen), the memory-map check, the overlay cutter, the evaluation tables' range check |
