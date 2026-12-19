@@ -821,7 +821,21 @@ EVHM:
         IF FNMG
         ld      a,(ENDG)                ; FNMG (XAVER-NN screening, 19 Dec 2026): the network in the middle game only
         cp      80h                     ; (SETEND's end game keeps the hand evaluation alone)
+        IF FNBAL
+        jr      z,.nb
+        ld      hl,FNBAL                ; FNBAL (XAVER-NN, the near-balance gate): only where |h| <= FNBAL, h = DE
+        add     hl,de                   ; (white's view): h >= -FNBAL ...
+        bit     7,h
+        jr      nz,.nb
+        ld      hl,FNBAL                ; ... and h <= FNBAL
+        or      a
+        sbc     hl,de
+        bit     7,h
+        call    z,NETEVS
+.nb:
+        ELSE
         call    nz,NETEVS
+        ENDIF
         ELSE
         call    NETEVS                  ; FNET: + the network's value, white's view (net.asm)
         ENDIF

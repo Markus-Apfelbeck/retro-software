@@ -200,6 +200,9 @@
         IFNDEF FNMG
         DEFINE FNMG 0                   ; (XAVER-NN screening) FNET in the middle game only (ENDG not 80h)
         ENDIF
+        IFNDEF FNBAL
+        DEFINE FNBAL 0                  ; (XAVER-NN screening, with FNMG) FNET only where |hand evaluation| <= FNBAL cp (0: off)
+        ENDIF
         IFNDEF FNCLIP
         DEFINE FNCLIP 0                 ; (XAVER-NN screening) FNET's value clipped to +-FNCLIP cp (0: no clip)
         ENDIF
