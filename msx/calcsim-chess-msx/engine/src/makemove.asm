@@ -1569,62 +1569,33 @@ PPRT:   ld      b,a
 ;   Out:      DE = the pawn part, PPLST; continues at PPEV.pbd.
 ;   Clobbers: A, BC, DE, HL.
 ;------------------------------------------------------------------------------
-        MACRO   PBWR r                  ; White's passers on rank r, then rank r's black pawns into C
+        MACRO   PBWR r                  ; White's passers on rank r, then Black's pawns of rank r into C
         ld      a,(PBB + 2 * r)
         and     c
-        jr      z,1F
         ld      l,r << 4
-        ld      h,a
-        ld      a,(PPVE + r)
-        ld      b,a
-        ld      a,h
-        call    PBPW
-1:
+        call    nz,PBPW
         IF r > 1
         ld      a,(PBB + 2 * r + 1)
         or      a
-        jr      z,2F
-        ld      b,a                     ; the files a black pawn on rank r covers: its own and both neighbours
-        add     a,a
-        or      b
-        srl     b
-        or      b
-        cpl
-        and     c
-        ld      c,a
-2:
+        call    nz,PBSPN
         ENDIF
         ENDM
-        MACRO   PBBR r                  ; Black's passers on rank r, then rank r's white pawns into C
+        MACRO   PBBR r                  ; Black's passers on rank r, then White's pawns of rank r into C
         ld      a,(PBB + 2 * r + 1)
         and     c
-        jr      z,1F
         ld      l,r << 4
-        ld      h,a
-        ld      a,(PPVE + 7 - r)
-        ld      b,a
-        ld      a,h
-        call    PBPB
-1:
+        call    nz,PBPB
         IF r < 6
         ld      a,(PBB + 2 * r)
         or      a
-        jr      z,2F
-        ld      b,a
-        add     a,a
-        or      b
-        srl     b
-        or      b
-        cpl
-        and     c
-        ld      c,a
-2:
+        call    nz,PBSPN
         ENDIF
         ENDM
 PBPASS: ld      de,0
         ld      a,e
         ld      (PPLST),a               ; no passer listed yet
-        ld      c,0FFh                  ; no black pawn above rank 6
+        dec     a
+        ld      c,a                     ; C = 0FFh: no black pawn above rank 6
         PBWR    6
         PBWR    5
         PBWR    4
@@ -1645,47 +1616,72 @@ PBPASS: ld      de,0
         add     hl,de
         ex      de,hl
         jp      PPEV.pbd
-; PBPW / PBPB: the passers A (a bit per file) on the rank whose a-file square is L: each adds (White) or
-; subtracts (Black) B to DE and lists its slot (PPADD). Keep BC. Clobbers A, HL.
-PBPW:   push    bc
+; PBSPN: C = C AND NOT (A spread by one file either way): the files the pawns A (a bit per file) cover.
+; Clobbers A, B.
+PBSPN:  ld      b,a
+        add     a,a
+        or      b
+        srl     b
+        or      b
+        cpl
+        and     c
+        ld      c,a
+        ret
+; PBPW / PBPB: the passers A (a bit per file, not 0) on the rank whose a-file square is L (rank r x 16): each
+; adds PPV of its relative rank (White r, Black 7 - r) to DE, White's with +, Black's with -, and lists its slot
+; (PPADD). Keep C. Clobbers A, B, HL.
+PBPW:   ld      b,a
+        ld      a,l
+        rrca
+        rrca
+        rrca
+        rrca                            ; r
+        call    PBPV
+        jr      PBPL
+PBPB:   ld      b,a
+        ld      a,l
+        cpl
+        rrca
+        rrca
+        rrca
+        rrca
+        and     7                       ; 7 - r
+        call    PBPV
+        neg
+PBPL:   push    bc
+        ld      c,a                     ; C = the signed value
         ld      h,SLTH
-.w1:    srl     a
-        jr      nc,.w3
-        push    af
-        push    hl
-        ld      c,(hl)                  ; the passer's slot
-        ld      a,b
+.l1:    srl     b
+        jr      nc,.l3
+        bit     7,c                     ; DE += C, sign-extended (the scan's 16-bit sums, in another order)
+        jr      z,.l2
+        dec     d
+.l2:    ld      a,c
         add     a,e
         ld      e,a
-        jr      nc,.w2
+        jr      nc,.l2a
         inc     d
-.w2:    call    PPADD
+.l2a:   push    hl
+        push    bc
+        ld      c,(hl)                  ; the passer's slot
+        call    PPADD
+        pop     bc
         pop     hl
-        pop     af
-.w3:    inc     l
+.l3:    inc     l
+        ld      a,b
         or      a
-        jr      nz,.w1
+        jr      nz,.l1
         pop     bc
         ret
-PBPB:   push    bc
-        ld      h,SLTH
-.b1:    srl     a
-        jr      nc,.b3
-        push    af
-        push    hl
-        ld      c,(hl)
-        ld      a,e
-        sub     b
-        ld      e,a
-        jr      nc,.b2
-        dec     d
-.b2:    call    PPADD
+; PBPV: A = PPVE[A] (A = 0-7). Clobbers nothing else.
+PBPV:   push    hl
+        ld      hl,PPVE
+        add     a,l
+        ld      l,a
+        jr      nc,.v1
+        inc     h
+.v1:    ld      a,(hl)
         pop     hl
-        pop     af
-.b3:    inc     l
-        or      a
-        jr      nz,.b1
-        pop     bc
         ret
 ; PBSET (THINK's set-up, after SETEND): in the end game PBB from the board and PBON = 1; else PBON = 0.
 ; Clobbers A, BC, HL, BC', HL'.
