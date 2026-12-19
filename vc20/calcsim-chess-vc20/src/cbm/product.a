@@ -1,8 +1,9 @@
-; CalcSim Chess PET / VC 20 (LEO light): the program's layout, common to both machines. MIT, see LICENSE.
+; CalcSim Chess PET / VC 20: the program's layout, common to both machines. MIT, see LICENSE.
 ; Derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com, through CalcSim Chess Poly-88 and CalcSim Chess C64.
 ;
-; The top file (tools/mkprod.sh writes it) holds the machine's map (pet/map.a or vc20/map.a), LEO VII's flag chain
-; written flat, and the product's flags (FCONS 0, TABREL 1, STREL 1, FTHI 1); then this file. The load image is:
+; The top file (chess-pet.a, chess-vc20.a, or the bench's) holds the engine's version and switches, the machine's
+; map (pet/map.a or vc20/map.a, each over the engine's engine/mach/ map) and the product's flags (FCONS 0, TABREL 1,
+; STREL 1, FTHI 1); then this file. The load image is:
 ;   the BASIC line "SYS" to the start, the resident part (the engine, its tables, the shell, the machine's screen
 ;   code), the shell's cells, and the one-time start (MAIN and the tables it reads once).
 ; The one-time start lies above the resident part, in RAM that the engine's move stack, UNDO and FRAMES take over
@@ -80,11 +81,12 @@ H013E	ldx #$ff
 ; MSTART: the end of the one-time start, resident because it clears the RAM the one-time start was loaded into.
 ; From CLRLO up to CLRHI (on the PET and the VC 20 LDATA to INITTOP: the move stack, UNDO, FRAMES, GAME, the board
 ; and the engine's cells, all made again by INITT and NEWPOS, and the one-time start itself) the RAM is set to zero,
-; as the lane's harness starts with it. Two cells need it: the root's frame cells FR_DEP[0] and QSPL[0], which no
-; part of the engine writes and QS reads at ply 1 (b0/engine.a, QS: "lda FR_DEP-1,x", then "lda QSPL-1,x"). Any
+; as the project's test harness starts with it. Two cells need it: the root's frame cells FR_DEP[0] and QSPL[0], which no
+; part of the engine writes and QS reads at ply 1 (engine/engine.a, QS: "lda FR_DEP-1,x", then "lda QSPL-1,x"). Any
 ; other value there changes the depth-1 iteration's quiescence (measured: one node more in the bench's 31,319 at
-; depth 4 with $FF in either cell; LEDGER.md). They are zeroed by name as well, since QSPL lies outside the
-; cleared range. With zeros the program searches exactly as LEO VII's core does in the harness.
+; depth 4 with $FF in either cell). They are zeroed by name as well, since QSPL lies outside the cleared range.
+; With zeros the program searches exactly as LEO VII's core does in the harness. (LEO VII.1 zeroes both cells in
+; THINK0 itself, after this finding; LV 70 builds keep this program's own zeroing as the only one.)
 MSTART	lda #>CLRLO
 	sta SP+1
 	ldy #0
@@ -183,5 +185,5 @@ MAIN	sei
 INITEND
 !if (<CLRLO != 0) | (<CLRHI != 0) { !error "MSTART clears whole pages" }
 !if INITEND > INITTOP { !error "the one-time start runs into the RAM it writes (INITTOP)" }
-!if TUNED != 11 { !error "LEO VII's tables are TUNED 11 (b0/pst2-t11.a above)" }
+!if TUNED != 11 { !error "LEO VII's tables are TUNED 11 (engine/pst2-t11.a above)" }
 !if (FTP = 0) | (FREP = 0) { !error "LEO VII builds with FTP and FREP" }

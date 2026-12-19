@@ -1,0 +1,44 @@
+; CalcSim Chess PET 2026.1: the bench: eight positions at depth 4, its nodes and clock ticks (tests/README.md). MIT, see LICENSE.
+; The engine is LEO (../../leo/engine), one source for every machine; this file chooses its version and switches,
+; then the machine's map (pet/map.a, over the engine's engine/mach/pet.a) and the program's layout (cbm/product.a).
+; The switches below are the ones the sources still read; every other feature of LEO VII is fixed code in the engine.
+; They are CalcSim Chess C64's LEO VII core (its chess64-core.prg of release 2026.2) with the program's own: no test
+; console (FCONS 0), the one-time start in the load image (TABREL 1, STREL 1) and the search's status line (FTHI 1);
+; the PET's map gives the table a quarter of the C64's buckets and the move stack 448 entries (engine/mach/pet.a).
+LV = 70		; the engine LEO VII (release 2026.1)
+CBMBENCH = 1
+FCONS = 0
+TABREL = 1
+STREL = 1
+FTHI = 1
+!source "pet/map.a"
+FAKU = 2
+FNOGK = 1
+LCDEF = 1440
+PKOFS = 3
+FCXS = 1
+FPONTT = 1
+FSENT = 1
+FSBX = 1
+FAVGCAP = 1
+FNULL = 1
+NULLD = 2
+FREP = 1
+FQS = 1
+FLMR = 1
+FLMRT = 1
+LMRD = 2
+LMRMIN = 0
+FTT = 1
+FTT2 = 1
+FPP = 1
+PPTAB = 0
+FHIST = 1
+FMU = 1
+FTP = 1
+TUNED = 11
+FASP = 1
+FSEE = 1
+EPK1V = 16
+EPK2V = 8
+!source "cbm/product.a"

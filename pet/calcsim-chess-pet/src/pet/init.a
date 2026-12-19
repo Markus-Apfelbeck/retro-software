@@ -1,0 +1,75 @@
+; CalcSim Chess PET: the one-time start on the PET/CBM (the machine's part of MAIN, cbm/product.a). MIT, see LICENSE.
+; Runs once from the load image, in RAM that the engine's move stack takes over afterwards.
+;
+; The width: BASIC 4's screen editor keeps the last column of a line in $D5 (39 on the 4032, 79 on the 8032; Commodore,
+; "CBM 8032 User's Manual", memory map). The character set: CHR$(142) through CHROUT selects capitals and graphics.
+; The cursor: BASIC 4 flashes it in the interrupt while $A7 is 0; the program draws its own and sets $A7 to 1, so
+; the interrupt leaves the screen alone. The clock: the interrupt comes once per screen refresh, 60 a second on a
+; 60 Hz PET and 50 on a 50 Hz one, and nothing in the ROM says which: TPSMEAS counts the ticks in half a second of
+; the 1 MHz processor clock.
+MINIT	lda #142		; capitals and graphics
+	jsr CHROUT
+	lda #1
+	sta $a7			; no flashing cursor
+	lda #0
+	sta W80
+	lda $d5
+	cmp #40
+	bcc +
+	inc W80
++	ldx #0			; the panel's column and width, the square's width and its middle
+	lda W80
+	beq +
+	ldx #4
++	lda PGEOM,x
+	sta PCOL0
+	lda PGEOM+1,x
+	sta PWID
+	lda PGEOM+2,x
+	sta SQW
+	lda PGEOM+3,x
+	sta SQH
+	lda W80			; the last column of a screen row
+	beq +
+	lda #79 - 39
++	clc
+	adc #39
+	sta LWM1
+	sei
+	lda $90			; the system's interrupt handler, kept for PIRQ
+	sta KCINV
+	lda $91
+	sta KCINV+1
+	lda #<PIRQ
+	sta $90
+	lda #>PIRQ
+	sta $91
+	cli
+; TPSMEAS: the ticks in 2 x 196 x 1284 = 503,328 cycles: about 30 at 60 Hz, 25 at 50 Hz (the interrupt's own time
+; lengthens the loop by about 3 %, which moves both counts up a little). Fewer than 28: a 50 Hz PET.
+	lda TIMER		; to a tick's edge
+-	cmp TIMER
+	beq -
+	lda TIMER
+	sta BT0
+	lda #2
+	sta BPOS
+TM1	ldy #196
+TM2	ldx #0
+TM3	dex			; 256 x 5 - 1 cycles
+	bne TM3
+	dey
+	bne TM2
+	dec BPOS
+	bne TM1
+	lda TIMER
+	sec
+	sbc BT0
+	cmp #28
+	lda #0
+	rol			; C clear (fewer than 28): 0 ... inverted below
+	eor #1
+	sta TPS50
+	rts
+PGEOM	!byte 26, 14, 3, 1	; 40 columns: panel column, width; square width, its middle (from its first column)
+	!byte 52, 28, 6, 2	; 80 columns

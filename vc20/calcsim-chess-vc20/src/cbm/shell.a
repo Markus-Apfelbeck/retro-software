@@ -1,10 +1,10 @@
-; CalcSim Chess PET / VC 20 (LEO light): the game shell common to both machines. MIT, see LICENSE.
+; CalcSim Chess PET / VC 20: the game shell common to both machines. MIT, see LICENSE.
 ; Derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com, through CalcSim Chess Poly-88 and CalcSim Chess C64.
 ;
-; The shell plays the game around the unchanged CalcSim Chess C64 engine (src/b0, through tools/cbmport.py). It calls the
-; engine's own entry points only, as CalcSim Chess C64's C64 shell does (c64/disp.a): INITT and NEWPOS for a new game, GENLEG
+; The shell plays the game around the engine LEO (../../leo/engine, the engine of CalcSim Chess C64). It calls the
+; engine's own entry points only, as CalcSim Chess C64's shell does (program/disp.a): INITT and NEWPOS for a new game, GENLEG
 ; for the legal moves (and INCHK, set by it, for check), GAMEMV to play a move, THINK for the program's move, INSUF
-; for a dead position. It never touches the engine's data except the interface cells named in b0/vars.a (VARS) and
+; for a dead position. It never touches the engine's data except the interface cells named in engine/vars.a (VARS) and
 ; the level's cells (AVGT, MODE, LCRED, APRE).
 ;
 ; With CBMBENCH the program is the bench instead (cbm/bench.a): the game's routines are left out, the panel's
