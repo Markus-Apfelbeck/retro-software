@@ -81,6 +81,25 @@ LEO VII. LV 70 leaves out exactly the three corrections of LEO VII.1 (MAKE's e.p
 take, PPEV's kept passed-pawn term recorded with its side to move, THINK0's zeroing of the root frame's cells
 FR_DEP[0] and QSPL[0]); every other line is the same.
 
+LV 72 is the LEO VII.2 line. Three corrections stand under it, each with a switch of its own that is on from LV 72
+and off before it, so that LV 70 and LV 71 keep every byte (an independent review of 19 December 2026 found the
+defects in every released form):
+
+| Switch | Correction | Where |
+|---|---|---|
+| `FPRT` | a ponder search sees the repetitions of the game's positions: its root lies one ply past the last recorded key, and the C64 program says so through the operand `RPOFF` | `engine.a` RPG; `program/input.a` PONDER |
+| `F50` | the fifty-move rule in the search: a draw from the hundredth half-move on, unless the side to move is in check | `engine.a` SEARCH |
+| `FDEAD` | K v K, K + one minor v K and K + N + N v K are draws in the evaluation | `engine.a` EVDEAD |
+
+`FPRT` adds no byte to the engine and changes no search but a ponder search. `F50` and `FDEAD` change a search only
+where they fire: of the 1,036 gate positions at depth 4 the C64 core's result differs on 15, all of them positions
+in whose tree one of the two fired. On the same positions taken from a match, searched once as a game position and
+once as PONDER reaches it, LEO VII.1's core disagreed with itself on 357 of 863 and the corrected core on none.
+`SIGNATURES` gets its LV 72 rows with the rest of LEO VII.2. Assembled with LEO VII.1's layout the three cost 41 bytes
+in the C64's program forms; the match form holds them, the exhibit and the bot need LEO VII.2's room. The C128, VC 20 and PET
+test cores assemble at LV 72; the NES test core does not yet (its code runs past $BDFF), and its program stays at
+LV 70 until room is made there.
+
 The rule for the machines: every machine builds from the one current engine, and a released image stays as
 released. A program's top file names the version of its release (`LV = 70` in the VC 20, PET and NES 2026.1 tops),
 so its build reproduces the released image byte for byte; its next release moves to the current engine. What the
