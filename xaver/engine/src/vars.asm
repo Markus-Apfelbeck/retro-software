@@ -106,6 +106,11 @@ MTO     EQU RB + 0330h
 MFLAG   EQU RB + 0331h
 MPC     EQU RB + 0332h  ; moving piece
 MCSQ    EQU RB + 0333h  ; captured piece's square (differs from MTO for e.p.)
+        IF MACH = 2
+ZXIM2   EQU 0FEFEh      ; the 128K: the program's IM 2 entry, a JR to ZXIM2J (2 bytes), and ZXIM2J a JP to the
+ZXIM2J  EQU 0FE80h      ;   interrupt (3 bytes): in bank 0 (FB00h-FEFFh, unused: the stack is in bank 5) and in
+                        ;   each table bank (pages FEh-FFh, sub-table 3's spare pages); the engine writes neither
+        ENDIF
         IF MACH = 1
 ZXIM2   EQU RB + 03C3h  ; ZX Spectrum 48K: the program's IM 2 entry (a JP, 3 bytes), in the position page's free part
                         ;   above MCSQ (LAYOUT's reserve R-P, which no engine code writes; the harness traps a write).

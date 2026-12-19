@@ -565,6 +565,13 @@ WIN     EQU     0C000h                  ; the table's routines (tt.asm, api.asm 
         INCLUDE "macros.asm"
 
         ORG     CB + 0100h
+        IF MACH = 2
+; The 128K (MACH 2): two bytes of 0FEh before the jump table. The program's IM 2 vector table fills 8000h-80FFh
+; with 0FEh, so with these every vector, whatever the data bus holds, reads FEFEh: a spot that is free in the
+; engine's RAM (bank 0: the stack's old place, the stack being in bank 5) and in every table bank (sub-table 3's
+; spare pages FEh-FFh), where the program puts its jump to the interrupt (vars.asm ZXIM2).
+        DB      0FEh, 0FEh
+        ENDIF
 ; The engine API's jump table (contracts in api.asm). Its addresses are fixed
 ; for good: the program calls them by number, so new entries go only at the end.
 ENTRY:
@@ -583,7 +590,7 @@ API_TAB:
         jp      ENG_TIMER               ; 0121h
         jp      ENG_BOARD               ; 0124h (appended 11 Dec 2026)
         jp      ENG_DATA                ; 0127h (appended 11 Dec 2026)
-        ASSERT  $ = CB + 012Ah
+        ASSERT  $ = API_TAB + 2Ah
 
         INCLUDE "position.asm"
         INCLUDE "movegen.asm"
