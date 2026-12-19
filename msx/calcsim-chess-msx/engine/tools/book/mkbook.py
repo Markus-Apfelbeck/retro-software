@@ -39,6 +39,11 @@ position in the book also counts LAMBDA times its weight (the black box's estima
 longer main line keeps the engine on known ground). Positions are added greedily by gain per byte (the bytes of the
 path to them, and two more for a new line), within 4,096 bytes in all, at most OWN_MAX own moves deep.
 
+Variant "deep" (DEEP_NODES > 0): the choice is the engine's own move at DEEP_NODES nodes, unless the black box scores
+it more than DEEP_VETO below its best or below FLOOR (then the rule above); a position is worth DEEP_GAIN times its
+weight when the booked move differs from the engine's 2,048-node move. Both variants were built and played against
+the 2026.1 book at 10 s a move; neither scored better (README.md).
+
 Usage:
     mkbook.py --uci ENGINE --xh CHESSMSXH --bin core.bin --sym core.sym --kpk DIR --ref LINES.txt
               --cache CACHE.jsonl --out book.bin --report REPORT.json [--jobs N]
