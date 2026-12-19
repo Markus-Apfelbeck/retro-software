@@ -1097,7 +1097,7 @@ COMPMV: call    KFLUSH
 ; and IX, IY; no alternate register is touched here.
 CBTHINK:
         IF MODEL128
-        call    STRIP                   ; the analysis strip (rows 17-23) from the result block
+        call    STRIPCB                 ; the analysis strip (rows 17-23) from the result block
         ENDIF
         ld      de,MSGBUF
         ld      hl,T_THINK

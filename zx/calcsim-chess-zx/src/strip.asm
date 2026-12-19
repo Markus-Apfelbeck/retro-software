@@ -32,7 +32,7 @@ PVROW     EQU 21                ; the PV: rows 21 and 22, five plies a row
 PVPERROW  EQU 5
 
 ;------------------------------------------------------------------------------
-; STRIPCLR - the strip empty: rows 17-23 white on blue, the bar at even, no text.
+; STRIPCLR - the strip empty: rows 17-23 white on blue, no bar (until a search's first drawing), no text.
 ; Clobbers AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
 STRIPCLR:
@@ -50,12 +50,7 @@ STRIPCLR:
         ld      bc,32 * (24 - VISROWS) - 1
         ld      (hl),C_STRIP
         ldir
-        ld      bc,BARROW * 256 + BARCOL
-        ld      d,BARN
-        ld      e,C_BAR
-        call    ATTR
-        ld      a,BARHALF
-        jp      DRAWBAR
+        ret
 
 ;------------------------------------------------------------------------------
 ; STRIP - the strip from the result block at IX (see the head of this file).
@@ -68,6 +63,12 @@ STRIP:  ld      l,(ix + R_SCORE)        ; the root's score, the side to move's v
         ld      a,(USTM)                ; Black to move: White's view is -s
         or      a
         call    nz,NEGHL
+        push    hl
+        ld      bc,BARROW * 256 + BARCOL
+        ld      d,BARN
+        ld      e,C_BAR
+        call    ATTR
+        pop     hl
         push    hl
         call    BARW
         call    DRAWBAR
@@ -93,8 +94,7 @@ STRIP:  ld      l,(ix + R_SCORE)        ; the root's score, the side to move's v
         jr      .s2
 .s3:    ld      bc,BARROW * 256 + SCCOL
         ld      hl,STBUF
-        ld      e,C_STRIP
-        call    PRLINE
+        call    STRLINE
         ; the line below: "depth 9  nodes 4123  15.2 s", or the book's or the only move's word
         ld      de,STBUF
         ld      a,(ix + R_KIND)
@@ -156,8 +156,7 @@ STRIP:  ld      l,(ix + R_SCORE)        ; the root's score, the side to move's v
         ld      (STBUF + 30),a          ; (never past column 30)
         ld      bc,INFROW * 256 + BARCOL
         ld      hl,STBUF
-        ld      e,C_STRIP
-        call    PRLINE
+        call    STRLINE
         ; the PV: two rows of at most five plies
         push    ix
         pop     hl
@@ -187,8 +186,7 @@ STRIP:  ld      l,(ix + R_SCORE)        ; the root's score, the side to move's v
         ld      b,c
         ld      c,BARCOL
         ld      hl,STBUF
-        ld      e,C_STRIP
-        call    PRLINE
+        call    STRLINE
         pop     bc
         pop     hl
         inc     c
@@ -199,9 +197,32 @@ STRIP:  ld      l,(ix + R_SCORE)        ; the root's score, the side to move's v
         ASSERT  HIGH STBUF = HIGH (STBUF + 33), "STRIP's right-alignment assumes STBUF in one page"
         ASSERT  LOW STBUF != 0
 
-; STRIPHL: STRIP from the result block at HL (ENG_THINK's return), from the main loop. Keeps HL and IX.
+; STRIPCB: STRIP from the iteration callback, at most every half second (STRGAP ticks): the first iterations end
+; within a few frames of each other, and a drawing costs about 30 ms (measured with the hint's search: 4.03 s
+; for 1,024 nodes with four drawings, 3.91 s with none). Clobbers AF, BC, DE, HL.
+STRGAP    EQU 25
+STRIPCB:
+        ld      l,(ix + R_TICKS)
+        ld      h,(ix + R_TICKS + 1)
+        ld      de,(STLAST)
+        or      a
+        sbc     hl,de
+        ld      de,STRGAP
+        sbc     hl,de
+        ret     c
+        ld      l,(ix + R_TICKS)
+        ld      h,(ix + R_TICKS + 1)
+        ld      (STLAST),hl
+        jp      STRIP
+
+; STRIPHL: STRIP from the result block at HL (ENG_THINK's return), from the main loop; the next search's
+; callback starts its half-second count from 0. Keeps HL and IX.
 STRIPHL:
         push    hl
+        push    hl
+        ld      hl,0
+        ld      (STLAST),hl
+        pop     hl
         push    ix
         push    hl
         pop     ix
@@ -418,6 +439,30 @@ LDT32:  ld      (T32),hl
         pop     hl
         ret
 
+; STRLINE: row B, columns C-30 cleared, then the text at HL from column C (at most 31 - C characters; the strip's
+; colours stay as STRIPCLR set them). Clobbers AF, DE, HL; BC kept.
+STRLINE:
+        push    hl
+        push    bc
+        call    SCRAD
+        ld      a,31
+        sub     c
+        ld      e,a                     ; E = the cells
+        ld      d,8
+.l1:    push    hl
+        ld      b,e
+        xor     a
+.c1:    ld      (hl),a
+        inc     l
+        djnz    .c1
+        pop     hl
+        inc     h
+        dec     d
+        jr      nz,.l1
+        pop     bc
+        pop     hl
+        jp      PRAT
+
 ; DIV10: T32 = T32 / 10, A = the remainder. Clobbers B, HL.
 DIV10:  xor     a
         ld      b,32
@@ -438,26 +483,76 @@ DIV10:  xor     a
 .d2:    djnz    .d1
         ret
 
-; NUMT32: T32 (consumed) in decimal at DE, no leading zero ("0" for 0). Clobbers AF, BC, HL.
-NUMT32: ld      c,0
-.n1:    call    DIV10
-        push    af
-        inc     c
-        ld      hl,T32
-        ld      a,(hl)
+; NUMT32: T32 (consumed) in decimal at DE, no leading zero ("0" for 0): each power of ten from 10^9 down
+; subtracted while it goes (a digit costs at most ten 32-bit subtractions, about a tenth of DIV10's shifts).
+; Clobbers AF, BC, HL.
+NUMT32: ld      hl,P10TAB
+        ld      c,0                     ; C = 1 once a digit is written
+.n1:    ld      b,'0' - 1
+.n2:    inc     b
+        call    SUB32
+        jr      nc,.n2
+        call    ADD32                   ; one too many: back
+        ld      a,b
+        cp      '0'
+        jr      nz,.n3
+        ld      a,c
+        or      a
+        jr      z,.n4                   ; a leading zero
+        ld      a,b
+.n3:    ld      (de),a
+        inc     de
+        ld      c,1
+.n4:    inc     hl
         inc     hl
-        or      (hl)
         inc     hl
-        or      (hl)
         inc     hl
-        or      (hl)
+        ld      a,l
+        cp      LOW P10END
         jr      nz,.n1
-.n2:    pop     af
-        add     a,'0'
+        ld      a,c
+        or      a
+        ret     nz
+        ld      a,'0'                   ; the value 0
         ld      (de),a
         inc     de
-        dec     c
-        jr      nz,.n2
+        ret
+P10TAB: DD      1000000000, 100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10, 1
+P10END:
+
+; SUB32: T32 -= the 32-bit value at HL; CY: it went below 0. Keeps BC, DE, HL.
+SUB32:  push    de
+        push    hl
+        ld      de,T32
+        ld      a,(de)
+        sub     (hl)
+        ld      (de),a
+        REPT    3
+        inc     de
+        inc     hl
+        ld      a,(de)
+        sbc     a,(hl)
+        ld      (de),a
+        ENDR
+        pop     hl
+        pop     de
+        ret
+; ADD32: T32 += the 32-bit value at HL. Keeps BC, DE, HL.
+ADD32:  push    de
+        push    hl
+        ld      de,T32
+        ld      a,(de)
+        add     a,(hl)
+        ld      (de),a
+        REPT    3
+        inc     de
+        inc     hl
+        ld      a,(de)
+        adc     a,(hl)
+        ld      (de),a
+        ENDR
+        pop     hl
+        pop     de
         ret
 
 ;------------------------------------------------------------------------------

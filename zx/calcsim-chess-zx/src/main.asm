@@ -184,6 +184,7 @@ RECBUF:   DS 3                  ; RECAD's copy of one ply of the record (the rec
 SNDV:     DS 1                  ; the AY tone's volume, 0-15 (the IRQ takes one off a frame)
 T32:      DS 4                  ; NUM32's dividend
 STBUF:    DS 34                 ; a strip line being composed
+STLAST:   DS 2                  ; the search's ticks at the strip's last drawing (STRIPCB)
         ENDIF
 BSSEND:
         IF MODEL128
