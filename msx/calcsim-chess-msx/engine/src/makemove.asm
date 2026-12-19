@@ -818,7 +818,13 @@ EVAL:   ld      a,(ENDG)
         ENDIF
 EVHM:
         IF FNET
+        IF FNMG
+        ld      a,(ENDG)                ; FNMG (XAVER-NN screening, 19 Dec 2026): the network in the middle game only
+        cp      80h                     ; (SETEND's end game keeps the hand evaluation alone)
+        call    nz,NETEVS
+        ELSE
         call    NETEVS                  ; FNET: + the network's value, white's view (net.asm)
+        ENDIF
         ENDIF
         IF FHM
         call    HMEV                    ; FHM: the last term, white's view (after the end-game terms)

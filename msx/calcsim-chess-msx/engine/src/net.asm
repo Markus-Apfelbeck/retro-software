@@ -355,6 +355,26 @@ NETEV:  push    de
         NETO    7
         ld      hl,(NETB2)              ; b2 - 8 x 128
         add     hl,bc
+        IF FNCLIP
+; FNCLIP (XAVER-NN screening, 19 Dec 2026): n clipped to -FNCLIP .. +FNCLIP (1 <= FNCLIP <= 127), so the network can
+; move a score by at most that much and every decision of the search far from a threshold stays the hand evaluation's.
+        ld      a,h
+        or      a
+        jp      m,.ncn
+        jr      nz,.ncp                 ; n >= 256
+        ld      a,l
+        cp      FNCLIP + 1
+        jr      c,.nco
+.ncp:   ld      hl,FNCLIP
+        jr      .nco
+.ncn:   inc     a                       ; H = FFh: -256 < n < 0
+        jr      nz,.ncm
+        ld      a,l
+        cp      256 - FNCLIP
+        jr      nc,.nco
+.ncm:   ld      hl,-FNCLIP
+.nco:
+        ENDIF
         pop     de
         add     hl,de
         ex      de,hl

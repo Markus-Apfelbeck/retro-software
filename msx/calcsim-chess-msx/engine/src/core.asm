@@ -197,6 +197,12 @@
         IFNDEF FNET
         DEFINE FNET 0                   ; the residual network on top of the hand evaluation (net.asm; 18 Dec 2026, measured, not default)
         ENDIF
+        IFNDEF FNMG
+        DEFINE FNMG 0                   ; (XAVER-NN screening) FNET in the middle game only (ENDG not 80h)
+        ENDIF
+        IFNDEF FNCLIP
+        DEFINE FNCLIP 0                 ; (XAVER-NN screening) FNET's value clipped to +-FNCLIP cp (0: no clip)
+        ENDIF
         IFNDEF FNETS
         DEFINE FNETS FNET               ; the network's mapper segment: below 8 engine segments the table gives up half of its share
         ENDIF
