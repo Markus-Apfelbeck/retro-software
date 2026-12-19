@@ -33,7 +33,7 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `xaver2.bin` | `-DXV=2` | Xaver II, MSX | CalcSim Chess MSX 2026.4 |
 | `xaver1.bin` | `-DXV=1` | Xaver 1, MSX | CalcSim Chess MSX 2026.2, 2026.3 |
 | `zx48.bin` | `-DMACH=1 -DXV=3` | Xaver III, ZX Spectrum 48K | CalcSim Chess ZX Spectrum 2026.1 |
-| `zx48t.bin` | `-DMACH=1 -DZXTT=1 -DXV=3` | Xaver III, ZX Spectrum 48K, with the table | CalcSim Chess ZX Spectrum 2026.2 (in test) |
+| `zx48t.bin` | `-DMACH=1 -DZXTT=1 -DXV=3` | Xaver III, ZX Spectrum 48K, with the table | CalcSim Chess ZX Spectrum 2026.2 (the 48K tape; the cartridge in test) |
 | `zx128.bin` | `-DMACH=2 -DXV=3` | Xaver III, ZX Spectrum 128K, the table in banks 4 and 6 | CalcSim Chess ZX Spectrum 2026.2's 128K tape (in test) |
 
 The machines' builds call this script and take their engine from `engine/build/`. Until 19 Dec 2026 the engine

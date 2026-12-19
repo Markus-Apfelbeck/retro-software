@@ -8,7 +8,9 @@
 #   msx-xv1  xaver1.bin  MACH 0, XV 1: Xaver 1 (2026.2, 2026.3), for its signature
 #   zx48     zx48.bin    MACH 1, XV 3: Xaver III for the ZX Spectrum 48K (CalcSim Chess ZX Spectrum 2026.1), 8100h-BFFFh
 #   zx48t    zx48t.bin   MACH 1, XV 3, ZXTT 1: the same with CalcSim Chess C64's 3.5 KB table at 5B00h-68FFh
+#                        (CalcSim Chess ZX Spectrum 2026.2, its 48K tape and cartridge)
 #   zx128    zx128.bin   MACH 2, XV 3: the ZX Spectrum 128K, the table in RAM banks paged in at C000h by the table's routines
+#                        (CalcSim Chess ZX Spectrum 2026.2's 128K tape)
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
 # this first and take the engine from there.
