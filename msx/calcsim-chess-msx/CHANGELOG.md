@@ -34,8 +34,8 @@ was kept after its own test against Xaver III in self-play on a 128 KB MSX2 mode
     games: their openings did not reach a listed position.
 - **New: the K+P v K bitbase inside the search** (`FKPS`, `xaver/engine/src/kpk.asm`). Below an end-game root of
   PHASE 4 or less (a rook each, or two minor pieces each, at most), every K+P v K node of the search takes its value
-  from the bitbase, not only a K+P v K root. +7.7 [+2.0, +13.4] at 10 seconds a move from end-game starts (904
-  games).
+  from the bitbase, not only a K+P v K root. At 10 seconds a move from end-game starts its sequential test stopped at
+  +7.7 [+2.0, +13.4] (904 games); all 3,998 games of that run gave +4.3 [+1.8, +6.9].
 - **Measured, Xaver III.1 against Xaver III, Elo with its 95 % interval.** Self-play in the project's cycle-counting
   harness, 10 seconds a move of emulated machine time, no book, game pairs with colours exchanged. Every game was
   refereed move by move by python-chess. Each test was registered with its opening lines, budgets and fixed number
@@ -44,14 +44,16 @@ was kept after its own test against Xaver III in self-play on a 128 KB MSX2 mode
   | Machine | Games | Score | Elo |
   |---|---|---|---|
   | MSX2, Z80, 128 KB | 2,000 | 0.526 | +18.1 [+5.7, +30.5] |
-  | turbo R, R800, 256 KB | R800_GAMES | R800_SCORE | R800_ELO |
+  | turbo R, R800, 256 KB | 600 | 0.510 | +6.9 [-15.5, +29.4] |
 
   No run of 1,000 unplayed opening lines was left, so the Z80 test was registered as two parts on two runs of lines
-  (808 and 192 game pairs) and pooled as planned. The parts gave +20.0 [+6.2, +33.9] and +10.0 [-18.6, +38.7]. These
-  are self-play results on Xaver's own scale; they say nothing direct about the strength against another program.
+  (808 and 192 game pairs) and pooled as planned. The parts gave +20.0 [+6.2, +33.9] and +10.0 [-18.6, +38.7]. The
+  turbo R test shows no gain at its size: its interval holds both zero and the Z80 result. These are self-play
+  results on Xaver's own scale; they say nothing direct about the strength against another program.
 - **Cost a node.** In the Z80's 10-second games Xaver III.1 spent 14,712 T-states a node against Xaver III's 14,623
   (+0.6 %): `FSEEO`'s cost is nearly all paid back by `FSPD2`. It searched 2,333 nodes a move against 2,349 and
-  reached a mean depth of 4.04 plies against 4.02. R800_COST
+  reached a mean depth of 4.04 plies against 4.02. In the R800's games it spent 5,209 cycles a node against 5,147
+  (+1.2 %) and searched 13,293 nodes a move against 13,469; both reached a mean depth of 6.06 plies.
 - **Xaver III, II and 1 stay buildable byte for byte:** `-DXV=3` assembles Xaver III (sha256 `2e95a4e7...`), `-DXV=2`
   Xaver II and `-DXV=1` Xaver 1; `xaver/build.sh` checks every engine against `xaver/engine/SIGNATURES`. The depth-4
   gate set takes 87,475 nodes with Xaver III.1 (Xaver III: 96,320), because `FSEEO` changes the trees.

@@ -10,7 +10,10 @@ its source lives in `../../xaver/`. Release 2026.6 carries **Xaver III.1**: Xave
 after the quiet moves, faster attack, exchange and check tests that search the same trees, an avoid list of 29
 first errors from the program's lost games, and the K+P v K bitbase inside small end-game searches. In self-play at
 10 seconds a move it scored 52.6 % against Xaver III on a 128 KB MSX2's Z80, +18.1 Elo [+5.7, +30.5] over 2,000
-games, and R800_SUMMARY (see "2026.6, Xaver III.1" below). Release 2026.5 carries **Xaver III**: it searched the same trees as Xaver II (move, score, depth, node count and tree
+games; on the turbo R's R800 it scored 51.0 %, +6.9 [-15.5, +29.4] over 600 games, which shows no gain there at
+that size (see "2026.6, Xaver III.1" below).
+
+Release 2026.5 carries **Xaver III**: it searched the same trees as Xaver II (move, score, depth, node count and tree
 fingerprint) in every one of 1,036 test positions at 2,048 nodes, and needs a fifth to a quarter less time a node in
 game positions (Z80 -23 to -24 %, R800 -20 to -22 %), so it searches deeper in the same time. In self-play
 on a 128 KB MSX2 at 10 seconds a move of Z80 time it scored 58.6 % against Xaver II, +60.2 Elo [+47.7, +72.8] over
@@ -131,23 +134,25 @@ the turbo R's node budget (16,384 nodes, 256 KB); and two new opening books, one
 centipawns better than the 2026.1 book's after eight moves (median, by a stronger engine's evaluation), did not score
 better than the 2026.1 book in self-play (-3.6 [-12.3, +5.0] and -12.5 [-22.3, -2.8], 2,000 games each).
 
-**2026.6, Xaver III.1.** Xaver III left 914 bytes of the engine's code room free, and the next cycle worked on
-three lines at once: speed and search, the program's errors on Lichess, and the end game and the clock. Four changes
-were adopted, each after its own test against Xaver III. A capture that loses material by the static exchange
-evaluation is now searched after the quiet moves (+19.6 [+5.8, +33.5] at 10 seconds a move, 1,470 games). Three
-faster tests pay for most of that change's cost: the attack test looks the other king up in one table read, the
-exchange evaluation finds the next attacker from the target square outward, and the check test judges a pawn's
-double step itself. They search exactly the same trees, on 1,036 positions and both processors. The root's avoid
-list takes out of the root moves, in exactly 29 positions, the move that was the first error of two or more of the
-bot's lost games; one of them is the opening book's 2.Nf3 after 1.e4 d5. And below a small end-game root the K+P v K
-bitbase now scores every K+P v K node of the search (+7.7 [+2.0, +13.4] from end-game starts, 904 games). In
-10-second games on the MSX2 Xaver III.1 spent 0.6 % more Z80 time a node than Xaver III, searched 2,333 nodes a move
-against 2,349, and scored +18.1 [+5.7, +30.5] (2,000 games); R800_HIST What was not adopted is recorded too: a check
-extension only for checks that survive the exchange (-4.1 [-15.0, +6.7], 1,510 games); three search extensions for
-errors just beyond the horizon, which avoided at most one more of 168 such positions from lost games than Xaver
-III did, while more depth avoided many more; four end-game terms; a longer think in the end game and after a changed best move
-under the average-time manager (-36.7 from normal openings); and a pawn hash for the passed-pawn term, whose
-fastest form did not fit beside the rest. 225 bytes of code room stay free.
+**2026.6, Xaver III.1.** Xaver III left 914 bytes of the engine's code room free, and the next cycle worked on three
+lines at once: speed and search, the program's errors on Lichess, and the end game and the clock. Four changes were
+adopted, each after its own test against Xaver III. A capture that loses material by the static exchange evaluation
+is now searched after the quiet moves (+19.6 [+5.8, +33.5] at 10 seconds a move, 1,470 games). Three faster tests
+pay for most of that change's cost: the attack test looks the other king up in one table read, the exchange
+evaluation finds the next attacker from the target square outward, and the check test judges a pawn's double step
+itself. They search exactly the same trees, on 1,036 positions and both processors. The root's avoid list takes out
+of the root moves, in exactly 29 positions, the move that was the first error of two or more of the bot's lost
+games; one of them is the opening book's 2.Nf3 after 1.e4 d5. And below a small end-game root the K+P v K bitbase
+now scores every K+P v K node of the search (+4.3 [+1.8, +6.9] from end-game starts, 3,998 games). In 10-second
+games on the MSX2 Xaver III.1 spent 0.6 % more Z80 time a node than Xaver III, searched 2,333 nodes a move against
+2,349, and scored +18.1 [+5.7, +30.5] (2,000 games). On the turbo R's R800 it spent 1.2 % more time a node, reached
+the same mean depth of 6.06 plies and scored +6.9 [-15.5, +29.4] (600 games): no gain shown there. What was not
+adopted is recorded too: a check extension only for checks that survive the exchange (-4.1 [-15.0, +6.7], 1,510
+games); three search extensions for errors just beyond the horizon, which avoided at most one more of 168 such
+positions from lost games than Xaver III did, while more depth avoided many more; four end-game terms; a longer
+think in the end game and after a changed best move under the average-time manager (-36.7 from normal openings); and
+a pawn hash for the passed-pawn term, whose fastest form did not fit beside the rest. 225 bytes of code room stay
+free.
 
 The source files carry that history where it happened: each file and each routine says what it does, which
 registers it takes and changes, what it costs on the Z80 and the R800 where that was measured, where it came from,

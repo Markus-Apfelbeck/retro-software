@@ -142,8 +142,15 @@
 ;          (1,726 games, from openings that never reach a listed position)
 ;   FKPS   below an end-game root of PHASE 4 or less, the K+P v K bitbase
 ;          scores every K+P v K node of the search, not only such a root:
-;          +7.7 [+2.0, +13.4] at 10 s a move from end-game starts (904 games)
-; With all four, 225 bytes of the window stay free below 3000h.
+;          at 10 s a move from end-game starts its sequential test stopped
+;          at +7.7 [+2.0, +13.4] (904 games); all 3,998 games of that run
+;          gave +4.3 [+1.8, +6.9]
+; With all four, 225 bytes of the window stay free below 3000h. Xaver III.1
+; against Xaver III at 10 s a move (self-play, fixed samples on unplayed
+; opening lines): +18.1 [+5.7, +30.5] on the MSX2's Z80 (128 KB, 2,000 games;
+; 14,712 against 14,623 T a node in those games, depth 4.04 against 4.02) and
+; +6.9 [-15.5, +29.4] on the turbo R's R800 (256 KB, 600 games; 5,209 against
+; 5,147 cycles a node, depth 6.06 both): no gain shown on the R800.
 ;
 ; The 2026.2 feature set, Xaver 1 (XV 1): CalcSim Chess C64's "LEO IV+"
 ; with LEO V's null-move pruning:
