@@ -65,6 +65,31 @@
 ;             put the program's back).
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
+        IF MACH = 2
+TTCLR:  ld      a,(TTSM)                ; MACH 2 (TTJM 30h always): segment by segment, ESEGL read with the RAM in
+.c1:    push    af
+        add     a,ESEGL & 0FFh
+        ld      l,a
+        ld      h,ESEGL >> 8
+        ld      a,(hl)
+        SEGOUT
+        ld      a,TTBH+12               ; the depth planes of the four sub-tables
+.c2:    ld      h,a
+        ld      l,0
+        ld      d,a
+        ld      e,1
+        ld      bc,511
+        ld      (hl),0
+        ldir
+        add     a,16
+        cp      TTBH+12+64
+        jr      c,.c2
+        RAMBACK
+        pop     af
+        sub     1
+        jr      nc,.c1
+        ret
+        ELSE
 TTCLR:  ld      a,(TTSM)
 .c1:    push    af
         add     a,ESEGL & 0FFh          ; ESEGL[i], i = TTSM .. 0
@@ -96,6 +121,7 @@ TTCLR:  ld      a,(TTSM)
         sub     1
         jr      nc,.c1
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; TTFIND - map ZK's table segment and find ZK's slot
@@ -109,6 +135,25 @@ TTCLR:  ld      a,(TTSM)
 ;   Clobbers: AF, DE, HL.
 ;------------------------------------------------------------------------------
 TTFIND: ld      hl,(ZK)                 ; L = key byte 0 (the bucket), H = key byte 1
+        IF MACH = 2
+        ld      de,(ZK+2)               ; MACH 2: everything from the engine's RAM first (B, the check bytes, their
+        ld      (ZKS),de                ; copy for TTSTO), then the table's bank in; the caller puts the RAM back
+        ld      a,(TTJM)                ; (RAMBACK) before it reads or writes the engine's RAM
+        and     h
+        add     a,TTBH
+        ld      (TTHB),a
+        push    af
+        ld      a,(TTSM)
+        and     h
+        add     a,ESEGL & 0FFh
+        ld      e,a
+        ld      d,ESEGL >> 8
+        ld      a,(de)
+        ld      de,(ZK+2)
+        SEGOUT
+        pop     af
+        ld      h,a
+        ELSE
         ld      a,(TTSM)                ; the segment: ESEGL[byte 1 AND TTSM]
         and     h
         add     a,ESEGL & 0FFh          ; (no carry: ESEGL's low byte + 15 < 100h)
@@ -122,6 +167,7 @@ TTFIND: ld      hl,(ZK)                 ; L = key byte 0 (the bucket), H = key b
         ld      (TTHB),a                ; B, the sub-table's plane-0 page
         ld      h,a
         ld      de,(ZK+2)               ; E = key byte 2, D = key byte 3
+        ENDIF
         ld      a,e
         cp      (hl)                    ; slot 0: check lo (page B) ...
         jr      nz,.f1
@@ -174,6 +220,34 @@ TTPRB:  ld      a,(PLY)
         or      a
         ret     nz                      ; (NC)
         call    TTFIND
+        IF MACH = 2
+        jr      c,.hit
+        RAMBACK                         ; MACH 2: (keeps the carry)
+        ret
+.hit:   ld      a,h                     ; the slot's move, score and depth byte into registers, then the RAM
+        add     a,4
+        ld      h,a
+        ld      b,(hl)                  ; B = from
+        inc     h
+        inc     h
+        ld      c,(hl)                  ; C = to
+        inc     h
+        inc     h
+        ld      e,(hl)
+        inc     h
+        inc     h
+        ld      d,(hl)                  ; DE = the stored score
+        inc     h
+        inc     h
+        ld      a,(hl)
+        RAMBACK
+        ld      (TTD),a
+        ld      a,b
+        ld      (TTMF),a
+        ld      a,c
+        ld      (TTMT),a
+        ld      a,(TTD)
+        ELSE
         ret     nc
         ld      a,h                     ; the slot's move, score and depth byte
         add     a,4
@@ -194,6 +268,7 @@ TTPRB:  ld      a,(PLY)
         inc     h
         ld      a,(hl)
         ld      (TTD),a
+        ENDIF
         and     1Fh                     ; stored depth >= DEPTH?
         ld      hl,DEPTH
         cp      (hl)
@@ -345,6 +420,12 @@ TTSTO:  ld      b,a
         jr      nc,.s2
         inc     h
 .s2:    push    hl                      ; the score to store
+        IF MACH = 2
+        ld      a,(DEPTH)               ; MACH 2: the cells read while the table's bank is in, copied to bank 5
+        ld      (TTDS),a
+        ld      hl,(TTMF)
+        ld      (TTMFS),hl
+        ENDIF
         ld      c,0                     ; C = 1: the same position
         call    TTFIND
         jr      c,.same
@@ -357,7 +438,7 @@ TTSTO:  ld      b,a
         ld      a,(hl)
         and     1Fh
         ld      e,a
-        ld      a,(DEPTH)
+        ld      a,(TTDEPR)              ; (DEPTH; MACH 2 its copy)
         cp      e
         IF TTBUMP
         jr      nc,.bump                ; not deeper there: slot 0, its entry to slot 1 first
@@ -386,7 +467,7 @@ TTSTO:  ld      b,a
         ld      h,a
         jr      .w
 .same:  inc     c
-.w:     ld      de,(ZK+2)
+.w:     ld      de,(ZKR)                ; (ZK+2; MACH 2 TTFIND's copy)
         ld      (hl),e
         inc     h
         inc     h
@@ -396,14 +477,14 @@ TTSTO:  ld      b,a
         ld      a,c
         or      a
         jr      z,.mv
-        ld      a,(TTMF)
+        ld      a,(TTMFR)
         inc     a
         jr      z,.keep                 ; the same position, no move: keep its move
-.mv:    ld      a,(TTMF)
+.mv:    ld      a,(TTMFR)
         ld      (hl),a
         inc     h
         inc     h
-        ld      a,(TTMT)
+        ld      a,(TTMTR)
         ld      (hl),a
         jr      .sc
 .keep:  inc     h
@@ -418,6 +499,7 @@ TTSTO:  ld      b,a
         inc     h
         inc     h
         ld      (hl),b
+        RAMBACK                         ; (MACH 2: the engine's RAM back; H, L kept for the harness's check)
 TTSTOX: ret                             ; (the test harness's table check stops here: H = the depth page)
 
 ;------------------------------------------------------------------------------

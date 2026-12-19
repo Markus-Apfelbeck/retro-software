@@ -34,7 +34,14 @@
 ;==============================================================================
 
         DEVICE  ZXSPECTRUM48
-        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48.sym)
+        IFNDEF  MODEL128                ; build.sh -DMODEL128=1: the 128K tape (its own memory map, below)
+        DEFINE  MODEL128 0
+        ENDIF
+        IF MODEL128
+        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGEND (from the engine's zx128.sym)
+        ELSE
+        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48t.sym)
+        ENDIF
         INCLUDE "gen/version.inc"       ; VERSION (the release name)
 
 ; the engine's jump table (xaver/engine/src/core.asm, fixed for good)
@@ -50,7 +57,11 @@ A_ABORT   EQU API_TAB + 1Bh
 A_SETCB   EQU API_TAB + 1Eh
 A_TIMER   EQU API_TAB + 21h
 A_BOARD   EQU API_TAB + 24h
+        IF MODEL128
+        ASSERT  API_TAB = 8102h, "the vector table at 8000h-80FFh assumes the engine's FEh, FEh at 8100h"
+        ELSE
         ASSERT  API_TAB = 8100h, "the vector table at 8000h-80FFh assumes the engine at 8100h"
+        ENDIF
 
 ; the result block (ENG_RESULT)
 R_BEST    EQU 0                 ; from, to, flag (0x88)
@@ -101,6 +112,8 @@ C_MOVER   EQU 0Fh + 40h         ; bright white on blue: the clock of the side to
 C_STAT    EQU 46h               ; the status line
 C_FRAME   EQU 01h               ; the border: blue
 C_HIDDEN  EQU 09h               ; rows 17-23: blue ink on blue paper, the border's colour
+C_STRIP   EQU 0Fh               ; the 128K's rows 17-23, the analysis strip: white on blue
+C_BAR     EQU 47h               ; its evaluation bar: White's share bright white, Black's black
 C_INPUT   EQU 47h               ; the input line
 
 ;------------------------------------------------------------------------------
@@ -109,7 +122,11 @@ C_INPUT   EQU 47h               ; the input line
 ; 224 bytes. The variables take the pages 56h and 57h, the game record the pages 50h-55h (RECAD).
 ;------------------------------------------------------------------------------
 HIDDEN    EQU 5000h                ; the bottom third's bitmap (rows 16-23); row 16 is bytes 00h-1Fh of each page
+        IF MODEL128
+        ORG     5B00h                   ; the 128K: 5B00h-5FFFh, BASIC's until START takes the machine over
+        ELSE
         ORG     5620h
+        ENDIF
 BSS:
 UBUF:     DS 102                ; ENG_BOARD's copy: 64 squares (a1 = 0), PLIST, STM, castling, e.p., HMC, score
 UBRD      EQU UBUF
@@ -145,8 +162,10 @@ CURSQ:    DS 1                  ; the cursor's square (0-63), 0FFh hidden
 SELSQ:    DS 1                  ; the square taken by ENTER (0FFh none)
 CHKSQ:    DS 1                  ; the king in check (0-63; 0FFh none)
 BSS1END:
+        IF !MODEL128
         ASSERT  BSS1END <= 5700h, "the variables outgrow their first hidden piece"
         ORG     5720h
+        ENDIF
 BSS2:
 BANK:     DS 2                  ; the average manager: the time saved (ticks, signed)
 ASLK:     DS 2                  ;   and the slack (signed)
@@ -160,10 +179,26 @@ CLKBUF:   DS 16                 ; the clock line (IRQ)
 NUMBUF:   DS 8
 FENBUF:   DS 96
 ENAME:    DS 2                  ; the engine's name string (in the engine)
+        IF MODEL128
+RECBUF:   DS 3                  ; RECAD's copy of one ply of the record (the record itself is in bank 7)
+SNDV:     DS 1                  ; the AY tone's volume, 0-15 (the IRQ takes one off a frame)
+T32:      DS 4                  ; NUM32's dividend
+STBUF:    DS 34                 ; a strip line being composed
+STLAST:   DS 2                  ; the search's ticks at the strip's last drawing (STRIPCB)
+        ENDIF
 BSSEND:
+        IF MODEL128
+        ASSERT  BSSEND <= PROGORG, "the variables reach the program"
+PROGORG   EQU 6000h             ; the program, to the engine's cells in bank 5 (ZX2BLK = TIMER, 7AF0h)
+PROGLIM   EQU TIMER
+REC7      EQU 0C000h            ; the game record: 3 bytes a ply from C000h in bank 7 (RECAD, RECPUT)
+RECBANK   EQU ZXRAM + 7         ; 7FFDh's value with bank 7 at C000h
+        ELSE
         ASSERT  BSSEND <= 5800h, "the variables outgrow their second hidden piece"
 TTAREA    EQU 5B00h             ; 5B00h-68FFh: the engine's transposition table (ZXTT; the engine owns it)
 PROGORG   EQU 6900h
+PROGLIM   EQU 7F00h             ; the program's stack above
+        ENDIF
 
 E_MATE    EQU 1
 E_STALE   EQU 2
@@ -177,6 +212,127 @@ E_LIMIT   EQU 7
 ; the program
 ;------------------------------------------------------------------------------
         ORG     PROGORG
+        IF MODEL128
+;------------------------------------------------------------------------------
+; START (the 128K): the paging tested, the variables and the strip cleared, the
+; IM 2 entry written into every bank that can be at C000h, then the engine
+; with banks 4 and 6 for its table (1 and 3 listed as spares: ENG_INIT's list).
+;------------------------------------------------------------------------------
+START:  di
+        ld      sp,STKTOP
+        ld      bc,1FFDh                ; a +2A/+3: ROM 3 (48 BASIC) with 7FFDh's bit 4, the disc motor off.
+        ld      a,04h                   ; A 128K/+2 decodes this as 7FFDh (A15 = 0, A1 = 0): bank 4, ROM 0,
+        out     (c),a                   ; until the next line
+        ld      a,ZXRAM                 ; the 48 BASIC ROM (its character set), bank 0 at C000h, the normal screen
+        call    BANKA
+        ld      a,C_FRAME & 7
+        out     (0FEh),a                ; the frame's blue border, no sound
+        ld      hl,0C000h               ; paging or not: a 48K, or a 128K that the menu's "48 BASIC" has locked,
+        ld      (hl),55h                ; shows one RAM at C000h whatever 7FFDh says
+        ld      a,ZXRAM + 1
+        call    BANKA
+        ld      (hl),0AAh
+        ld      a,ZXRAM
+        call    BANKA
+        ld      a,(hl)
+        cp      55h
+        jr      z,.paged
+        call    CLS                     ; no paging: say so and stop
+        ld      bc,0700h
+        ld      hl,T_NO128A
+        ld      e,C_TEXT
+        call    PRATA
+        ld      bc,0800h
+        ld      hl,T_NO128B
+        call    PRATA
+        ld      bc,0900h
+        ld      hl,T_NO128C
+        call    PRATA
+        halt                            ; (interrupts off: for good)
+.paged: xor     a
+        ld      hl,BSS                  ; the variables zeroed (5B00h-5FFFh)
+        ld      de,BSS + 1
+        ld      bc,PROGORG - BSS - 1
+        ld      (hl),a
+        ldir
+        ld      hl,HIDDEN               ; the bottom third's bitmap zeroed: row 16 and the strip
+        ld      de,HIDDEN + 1
+        ld      bc,800h - 1
+        ld      (hl),a
+        ldir
+        ld      hl,IM2TAB               ; the vector table: 256 x FEh (with 8100h's FEh: always FEFEh)
+        ld      de,IM2TAB + 1
+        ld      bc,255
+        ld      (hl),0FEh
+        ldir
+        ld      hl,VBANKS               ; at FEFEh a JR to FE80h, there a JP IRQ, in every bank that is ever at
+.v1:    ld      a,(hl)                  ; C000h with interrupts on: 0 (the engine's RAM), 4, 6 (the table), 1, 3
+        or      a                       ; (ENG_INIT's spares), 7 (the game record)
+        jr      z,.v2
+        call    BANKA
+        ld      a,18h                   ; JR
+        ld      (ZXIM2),a
+        ld      a,ZXIM2J - (ZXIM2 + 2)
+        ld      (ZXIM2 + 1),a
+        ld      a,0C3h                  ; JP IRQ
+        ld      (ZXIM2J),a
+        ld      de,IRQ
+        ld      (ZXIM2J + 1),de
+        inc     hl
+        jr      .v1
+.v2:    ld      a,ZXRAM
+        call    BANKA
+        ld      a,7                     ; the AY: tone A only (the I/O ports left as inputs), silent
+        ld      e,3Eh
+        call    AYW
+        ld      a,8
+        ld      e,0
+        call    AYW
+        call    A_TIMER                 ; the engine's tick counter (ZX2BLK, bank 5); the IRQ may run from here
+        ld      (TIMERP),hl
+        ld      a,IM2TAB >> 8
+        ld      i,a
+        im      2
+        call    STRIPCLR
+        call    TITLEP                  ; the title page while the engine starts
+        ld      a,FPS
+        ld      b,4                     ; the caller's segment list: 7FFDh values (banks 4, 6, 1, 3)
+        ld      c,4
+        ld      hl,SEGL
+        ld      d,ZXRAM                 ; the program's: bank 0
+        call    A_INIT                  ; (returns with interrupts on)
+        ld      (ENAME),hl
+        ld      hl,CBTHINK
+        call    A_SETCB
+        jr      START2
+        ASSERT  ZXIM2J - (ZXIM2 + 2) >= -128
+SEGL:   DB      ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3
+VBANKS: DB      ZXRAM + 0, ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3, ZXRAM + 7, 0
+
+; BANKA: A = 7FFDh's value (ZXRAM + bank), BANKSH first (the IRQ's ABORTX restores the bank from it). Keeps all
+; but nothing: A and the flags as they were.
+BANKA:  ld      (BANKSH),a
+        out     (0FDh),a                ; A on the address bus's high byte: 5xFDh, decoded as 7FFDh (A15 = 0, A1 = 0;
+        ret                             ; the +2A/+3 also want A14 = 1)
+
+; AYW: the AY's register A = E (ports FFFDh, BFFDh). Clobbers BC.
+AYW:    ld      bc,0FFFDh
+        out     (c),a
+        ld      b,0BFh
+        out     (c),e
+        ret
+
+; ABORTX: ENG_ABORT from the IRQ: its flag is in the engine's RAM (bank 0), and a table or record bank may be at
+; C000h, so bank 0 goes in for the write and BANKSH's bank back after it. (A bank switch interrupted between its
+; BANKSH write and its OUT gets its new bank one instruction early: the same bank.) Clobbers A.
+ABORTX: ld      a,ZXRAM
+        out     (0FDh),a
+        call    A_ABORT
+        ld      a,(BANKSH)
+        out     (0FDh),a
+        ret
+
+        ELSE
 START:  di
         ld      sp,STKTOP
         ld      bc,7FFDh                ; a 128K: the 48 BASIC ROM (its character set), RAM bank 0 at C000h,
@@ -200,11 +356,7 @@ START:  di
         ld      bc,255
         ld      (hl),0C3h
         ldir
-        call    CLS
-        ld      bc,080Ah
-        ld      hl,T_START
-        ld      e,C_TEXT
-        call    PRATA
+        call    TITLEP                  ; the title page while the engine starts
         ld      a,FPS
         ld      b,2                     ; keep page 2: no segment (MACH 1)
         call    A_INIT                  ; about 0.8 s
@@ -220,13 +372,14 @@ START:  di
         ld      a,IM2TAB >> 8
         ld      i,a
         im      2
-        ld      a,0FFh
+        ENDIF
+START2: ld      a,0FFh
         ld      (RUNSIDE),a
         ld      (FLAGF),a
         ld      a,1
         ld      (CLKON),a
         ei
-        call    TITLE
+        call    TITLEN                  ; the engine's name on it, then a key
         call    NEWGAME
         jp      MAINLP
 
@@ -250,6 +403,17 @@ IRQ:    push    af
         inc     (hl)
 .i1:    ld      hl,FRAMES
         inc     (hl)
+        IF MODEL128
+        ld      a,(SNDV)                ; the AY tone dies away, one step (about 3 dB) a frame
+        or      a
+        jr      z,.i2
+        dec     a
+        ld      (SNDV),a
+        ld      e,a
+        ld      a,8
+        call    AYW
+.i2:
+        ENDIF
         call    CLKTICK
         call    KSCAN
         ld      a,(THINKF)
@@ -327,7 +491,11 @@ CLKTICK:
         ld      (FLAGF),a
         ld      a,(THINKF)
         or      a
+        IF MODEL128
+        call    nz,ABORTX               ; the engine's own flag: it stops at once
+        ELSE
         call    nz,A_ABORT              ; the engine's own flag: it stops at once
+        ENDIF
         jr      .draw
 .up:    inc     de
         ld      (hl),d
@@ -539,7 +707,11 @@ KSCAN:  ld      bc,0FEFEh
         jr      nz,.q1
         ld      hl,THINKF
         bit     0,(hl)
+        IF MODEL128
+        jp      nz,ABORTX
+        ELSE
         jp      nz,A_ABORT
+        ENDIF
 .q1:    ld      e,a
         ld      a,(KQT)
         ld      c,a
@@ -771,9 +943,18 @@ CLRPAN: ld      c,PANCOL
 
         INCLUDE "game.asm"
         INCLUDE "text.asm"
+        IF MODEL128
+        INCLUDE "strip.asm"
+        ENDIF
         INCLUDE "gen/pieces.inc"
 
 PROGEND:
+        IF MODEL128
+        DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, PROGLIM - PROGEND, " bytes to the engine's cells)"
+        ASSERT  PROGEND <= PROGLIM, "the program reaches the engine's cells in bank 5"
+        ASSERT  REC7 + 3 * MAXPL <= ZXIM2J, "the record reaches the IM 2 entry in bank 7"
+        SAVEBIN "../build/CHESSZX128.BIN", PROGORG, PROGEND - PROGORG
+        ELSE
         DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, 7F00h - PROGEND, " bytes to the stack)"
         ASSERT  PROGEND <= 7F00h, "the program reaches its stack"
 MREC    EQU     HIDDEN + 20h            ; the game record: 74 plies of 3 bytes in each of the pages 50h-55h (RECAD)
@@ -781,12 +962,27 @@ RECPP   EQU     74
         ASSERT  6 * RECPP >= MAXPL
 
         SAVEBIN "../build/CHESSZX.BIN", PROGORG, PROGEND - PROGORG
+        ENDIF
 
+        IF MODEL128
+; the cold text, a block of its own in bank 0's free bytes FB00h-FE7Fh (above the engine's ZGK, below its IM 2 JP;
+; the engine never writes there: xaver/engine/src/vars.asm, ZXIM2J), loaded with bank 0 at C000h as BASIC has it
+COLDORG   EQU 0FB00h
+COLDLIM   EQU ZXIM2J
+        ELSE
 ; the cold text, a block of its own in the engine's free bytes (gen/engine.inc: ZXGAP .. ZXGAPE)
-        ORG     ZXGAP
+COLDORG   EQU ZXGAP
+COLDLIM   EQU ZXGAPE
+        ENDIF
+        ORG     COLDORG
 COLD:
         INCLUDE "textcold.asm"
 COLDEND:
-        DISPLAY "cold text ", /H, COLD, "-", /H, COLDEND - 1, " (", /D, ZXGAPE - COLDEND, " bytes spare)"
+        DISPLAY "cold text ", /H, COLD, "-", /H, COLDEND - 1, " (", /D, COLDLIM - COLDEND, " bytes spare)"
+        IF MODEL128
+        ASSERT  COLDEND <= COLDLIM, "the cold text outgrows bank 0's free bytes"
+        SAVEBIN "../build/CHESSZX128C.BIN", COLD, COLDEND - COLD
+        ELSE
         ASSERT  COLDEND <= ZXGAPE, "the cold text outgrows the engine's free bytes"
         SAVEBIN "../build/CHESSZX2.BIN", COLD, COLDEND - COLD
+        ENDIF

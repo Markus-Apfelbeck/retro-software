@@ -12,6 +12,17 @@
   lines; the title and key pages shortened to 17 rows, every key still on the key page; messages shortened.
 - The program at 6900h; the title and key pages and the set-up's FEN writer in the engine's free bytes (a third code
   block on the tape).
+- Measured at equal time on the 48K model: the table +40.7 Elo [+19.1, +62.7] at 10 s a move (634 games); 2026.2
+  against 2026.1 at AVG30 +128.0 [+99.6, +158.1] (400 games); self-play, sequential tests, 95 %.
+- **The 128K tape** (`calcsim-chess-zx128-2026.2.tap`, a tape of its own): the engine's 128K build (`MACH 2`) with its
+  transposition table in RAM banks 4 and 6 (32 KB; node for node the MSX2 128 KB build on 1,036 test positions); rows
+  17-23 an analysis strip (evaluation bar and score, depth, nodes, time, the principal variation); a tone on the AY
+  when the engine moves; the record in bank 7, the title and key pages in bank 0; a refusal on a machine without
+  paging.
+- **The Interface 2 cartridge** (`calcsim-chess-zx-2026.2.rom`, 16 KB): the 48K tape's program and engine
+  ZX0-compressed (13,996 bytes) with ZX0's standard decoder and a character set drawn for it. It shows its title
+  page 0.7 s after power-on, and its engine is node for node the tape's on 1,036 test positions.
+- The title page is drawn before the engine starts (on the 48K about 0.85 s of table building), on the tapes too.
 
 ## 2026.1, 19 Dec 2026: the first release
 

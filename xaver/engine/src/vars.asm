@@ -106,6 +106,11 @@ MTO     EQU RB + 0330h
 MFLAG   EQU RB + 0331h
 MPC     EQU RB + 0332h  ; moving piece
 MCSQ    EQU RB + 0333h  ; captured piece's square (differs from MTO for e.p.)
+        IF MACH = 2
+ZXIM2   EQU 0FEFEh      ; the 128K: the program's IM 2 entry, a JR to ZXIM2J (2 bytes), and ZXIM2J a JP to the
+ZXIM2J  EQU 0FE80h      ;   interrupt (3 bytes): in bank 0 (FB00h-FEFFh, unused: the stack is in bank 5) and in
+                        ;   each table bank (pages FEh-FFh, sub-table 3's spare pages); the engine writes neither
+        ENDIF
         IF MACH = 1
 ZXIM2   EQU RB + 03C3h  ; ZX Spectrum 48K: the program's IM 2 entry (a JP, 3 bytes), in the position page's free part
                         ;   above MCSQ (LAYOUT's reserve R-P, which no engine code writes; the harness traps a write).
@@ -138,7 +143,29 @@ HCUR    EQU VARS+88     ; FHIST: the history row of the piece GEN works on: L bi
 RLAST   EQU VARS+123    ; 1: the last iteration was cut short
 FUTV    EQU VARS+126    ; futility bound, biased (2)
 FUTON   EQU VARS+128    ; 1: futility pruning active at this node
+        IF MACH = 2
+; MACH 2 (the 128K): cells in the program's RAM in bank 5, which is never paged out: the program's frame interrupt
+; may run while a table bank is at C000h (it touches only these and its own memory), and the table's routines read
+; and write them while the engine's RAM is out (ZX2BLK 7AF0h-7AFFh; the engine's stack 7B00h-7EFFh, STKTOP below).
+ZX2BLK  EQU 7AF0h
+TIMER   EQU ZX2BLK+0    ; the frame tick count (2)
+BANKSH  EQU ZX2BLK+2    ; the last value written to 7FFDh (SEGOUT)
+TTHB    EQU ZX2BLK+3    ; FTT: TTFIND's sub-table plane-0 page B
+ZKS     EQU ZX2BLK+4    ; FTT: ZK bytes 2, 3 (the check), TTFIND's copy (2)
+TTDS    EQU ZX2BLK+6    ; FTT: DEPTH, TTSTO's copy
+TTMFS   EQU ZX2BLK+7    ; FTT: TTMF, TTMT, TTSTO's copies (2)
+ZXRAM   EQU 50h         ; 7FFDh's value with the engine's RAM (bank 0) at C000h
+TTDEPR  EQU TTDS        ; the cells the table's routines read while a table bank is in
+TTMFR   EQU TTMFS
+TTMTR   EQU TTMFS+1
+ZKR     EQU ZKS
+        ELSE
 TIMER   EQU VARS+130    ; frame tick count (the program's interrupt feeds it through ENG_TIMER) (2)
+TTDEPR  EQU DEPTH       ; (the table's routines read these: MACH 2 reads copies in bank 5)
+TTMFR   EQU TTMF
+TTMTR   EQU TTMT
+ZKR     EQU ZK+2
+        ENDIF
 SPSAV   EQU VARS+132    ; (2)
 LMRNO   EQU VARS+137    ; FLMR: 1 for the full-depth re-search of a reduced move (no reduction)
 LMRP    EQU VARS+0C0h   ; FLMR: the reduction of the move being searched, by PLY (40 bytes; L = 0C0h + PLY)
@@ -148,7 +175,9 @@ TTGEN   EQU VARS+140    ; FTT: the search generation (THINK count); bit 0 is the
 TTD     EQU VARS+141    ; FTT: TTPRB's depth/bound/age byte
 TTSM    EQU VARS+142    ; FTT: the segment mask on key byte 1 (0, 1, 3, 7, 15; 0 = one segment)
 TTJM    EQU VARS+143    ; FTT: the sub-table mask on key byte 1 (0 = the 6510's geometry, 30h = 4 x 16 pages)
+        IF MACH != 2
 TTHB    EQU VARS+144    ; FTT: TTFIND's sub-table plane-0 page B
+        ENDIF
 RBETA   EQU VARS+150    ; FASP: the root's upper bound, biased (2)
 RASPF   EQU VARS+152    ; FASP: 1 while this pass of the iteration runs in the aspiration window
 RASPR   EQU VARS+153    ; FASP: 1 once a root move scored above the window's lower edge
@@ -284,7 +313,11 @@ SEEBS   EQU RB + 3232h  ; FSEU: SEELVA's best square so far
 PWSL    EQU RB + 3270h  ; FPPL: the slots that held a pawn at CALCSC, 0-terminated (at most 16 + 1 bytes)
 SEEG    EQU RB + 3240h  ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
 LMRT    EQU RB + 3F00h  ; FLMR: the LMR table, one page, made by LMRINI at INITT (above the stack)
+        IF MACH = 2
+STKTOP  EQU 7F00h       ; MACH 2: the engine's stack in bank 5 (7B00h-7EFFh), so an interrupt while a table bank is in
+        ELSE                    ; pushes nothing into the table
 STKTOP  EQU RB + 3F00h  ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (ZGK below)
+        ENDIF
 
 MAXPLY  EQU 40
 MAXNP   EQU 400         ; game length limit (plies)
