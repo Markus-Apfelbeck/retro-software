@@ -123,6 +123,9 @@ NSMIN = $60	; FNSTK: the lowest stack pointer at which a null move may start (th
 !ifndef TABREL { TABREL = 0 }	; 1 in the programs: the page-aligned tables outside the code window (tables.a)
 !ifndef STREL { STREL = 0 }	; 1 in the programs: the one-time start-up code runs from the load image (chess64.a)
 !ifndef FPON { FPON = 0 }	; pondering (the programs): NODEC's time check also calls the shell's PONHOOK
+!ifndef FQTT { FQTT = 0 }	; 2: the quiescence's first ply probes the transposition table before its stand pat (QS);
+				; tested for LEO VII.1 and not adopted, 0 in every released form
+!if (FQTT != 0) & (FQTT != 2) { !error "FQTT is 0 or 2" }
 !ifndef FNOGK { FNOGK = 0 }	; 1 in the match form and the test core: no 16-bit game keys (GKEYS, POSKEY, GKADR, REPCNT);
 				; they serve only the shell's fivefold count (the arbiter's in the match form) and the
 				; visitor's threefold claim. The search's repetition test reads ZK, ZKS and ZGK only.
@@ -5662,6 +5665,27 @@ SR1F
 ;  pat (EVAL, kept in QSEVL/QSEVH for QSPRN's delta test), BETA cut or ALPHA raised, then the captures only
 ;  (CAPONL 1), plus with QSCMODE 2 the quiet checks of the frontier's futile nodes (QCHK, SRQGC).
 ;  Hot: quiescence nodes are a large share of all nodes; most end at the stand pat or after a few captures.
+;  FQTT 2 (18 Dec 2026, tested for LEO VII.1, not adopted): the transposition table probed at the quiescence's first
+;  ply (the node below a full-width node), before the stand pat's EVAL. A position the full-width search has already
+;  stored (in this iteration through a transposition, or in an earlier iteration) returns its bound here instead of
+;  being searched again with captures only. The table keeps no quiescence result (TTSTO returns at DEPTH 0; with 512
+;  entries the quiescence's results would crowd out the full-width ones), so every entry found is at least one
+;  full-width ply deep and its bound holds at DEPTH 0; TTPRB's tests are those of a full-width node (a bound at any
+;  window, an exact score only at a null window, never a draw score, mate scores back to this ply). The deeper
+;  quiescence plies do not probe: measured, their probes changed the trees by less than 0.1 % (bench d5 234,617 nodes
+;  against 234,637) and cost the key at every quiescence MAKE. TTMF and TTMT are set for this node and read by nobody
+;  in the quiescence (TTORD runs at DEPTH > 0 only, SRCUT stores nothing at DEPTH 0); every full-width reader sets
+;  them itself after its children.
+;  Measured on LEO VII.1's test core at fixed depth: bench d5 245,148 -> 234,637 nodes (-4.3 %) and 980.7 -> 951.9 s
+;  machine time (-2.9 %); the 150 game positions at depth 4 389,607 -> 380,325 nodes, 1,662.1 -> 1,636.8 s. The
+;  probe's cost on the 6510: 58 cycles for a miss in both slots on the first check byte (JSR, the head of TTPRB, two
+;  compares, CLC/RTS, the branch and LDX PLY), and the key chain of MAKE for every child of a DEPTH 1 node (SRMV: KQ at
+;  DEPTH 0 only). It fits: 8 bytes. In self-play against LEO VII.1 at 24 s a move (with the key-free MAKE off, which
+;  searches the same trees) it scored -0.1 Elo [-6.4, +6.3] in 6,698 games, no verdict at full length: by the rule
+;  set before the test it was not adopted, and the switch stays here, off.
+;  The transposition table itself: Greenblatt, Eastlake and Crocker, 'The Greenblatt chess program', Proc. AFIPS Fall
+;  Joint Computer Conference 31 (1967), 801-810; Slate and Atkin, 'CHESS 4.5 - The Northwestern University chess
+;  program', in P. W. Frey (ed.), Chess Skill in Man and Machine (Springer, 1977), 82-118.
 QS
 	ldx PLY			; the quiescence ply: 0 below a full-width node, else the parent's + 1
 	lda FR_DEP-1,x
@@ -5673,7 +5697,14 @@ QS
 	adc #1
 	sta QSPL,x
 	bne QSN			; (always)
-QSP0	lda #0
+QSP0
+!if FQTT = 2 {
+	jsr TTPRB		; (FQTT) the first quiescence ply: C = a cut-off with RV (see QS)
+	bcc +
+	rts
++	ldx PLY			; (TTPRB leaves X = ZK)
+}
+	lda #0
 	sta QSPL,x
 	lda FR_RD-1,x		; (LEO I) the parent's LMR test found this node not in check
 	bmi QSN
@@ -5910,8 +5941,16 @@ SRMV
 ; by at most one below the child: HMC < 4 - DEPTH keeps every node of the subtree below 4. UNMAKE puts the key back
 ; from the record (ZKS), as always. KQ is 0 again for MAKE's other callers (the root, GAMEMV, GENLEG, PERFT, the
 ; harness).
+; (FQTT) FQTT 2 reads the key at the first quiescence ply, so a DEPTH 1 node's MAKE keeps it (KQ 0): KQ = 4 at DEPTH 0
+; only, and the key goes stale one ply lower, where nobody reads it. Same bytes, same cycles here. The check: c26kq
+; with TTPRB's entries added, 0 mismatches in 3,316,372 entries (150 game positions at depth 5) and 696,372 (the mate
+; set).
 	lda DEPTH
+!if FQTT = 2 {
+	cmp #1
+} else {
 	cmp #2
+}
 	lda #0
 	bcs +
 	lda #5			; (C clear: 5 - DEPTH - 1)
