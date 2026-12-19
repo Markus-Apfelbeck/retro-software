@@ -1551,6 +1551,9 @@ ELAPS:  di
         ld      (hl),0FFh
         ldir
         call    GENLEG
+        IF FAVD
+        call    AVOID                   ; FAVD: the listed moves of this position out
+        ENDIF
         ld      hl,(MVHI)
         ld      (RMHI),hl
         ld      hl,MVSTK
