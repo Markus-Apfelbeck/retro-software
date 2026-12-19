@@ -420,10 +420,24 @@ PEQH    EQU 2
         DEFINE FAKK FSPD2                  ; 1: ATTKD's king test by one ATK look-up of the vector to the king's square
         ENDIF                           ; (movegen.asm) instead of the eight steps
         IFNDEF FSEA
-        DEFINE FSEA FSPD2                  ; 1: FSEU's slot walk with absolute addresses, one copy per side (see2.asm)
+        DEFINE FSEA 0                      ; 1: FSEU's slot walk with absolute addresses, one copy per side (see2.asm)
         ENDIF
         IF FSEA && !FSEU
         DISPLAY "FSEA is a form of FSEU's walk"
+        ASSERT  0
+        ENDIF
+        IFNDEF FTHG
+        DEFINE FTHG FSPD2               ; 1: THRT generates the mover's attacked squares instead of walking the enemy slots
+        ENDIF
+        IFNDEF FSEG
+        DEFINE FSEG FSPD2               ; 1: SEELVA finds the attackers from the target outward (see2.asm)
+        ENDIF
+        IF FSEG && !(FSEE && FMU)
+        DISPLAY "FSEG is SEE's and reads the piece counts (FPC, built with FMU)"
+        ASSERT  0
+        ENDIF
+        IF FSEA && FSEG
+        DISPLAY "FSEA is a form of the slot walk that FSEG replaces: one or the other"
         ASSERT  0
         ENDIF
         IFNDEF FPBB
@@ -494,6 +508,10 @@ PEQH    EQU 2
         ENDIF
         IF FTHR && !(FLMR && FSEE)
         DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
+        ASSERT  0
+        ENDIF
+        IF FTHG && !(FTHR && FGENQ)
+        DISPLAY "FTHG is a form of FTHR's THRT (and reads GENQ's ROOKD)"
         ASSERT  0
         ENDIF
         IFNDEF FQTT

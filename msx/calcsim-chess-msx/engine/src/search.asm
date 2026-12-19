@@ -1892,3 +1892,136 @@ PERFT: PERFTB
         IF FQSC
         ASSERT  (LOW SRCRET) != (LOW SRQRET) && (LOW SRCRET) != (LOW IDRET)
         ENDIF
+
+;------------------------------------------------------------------------------
+; THRT (FTHG) - does the move just made threaten a winning capture? (movegen.asm
+; has the slot-walk form and the rule; this form sits here so that movegen.asm
+; and with it GCT's page stay where they were)
+;------------------------------------------------------------------------------
+        IF FTHR && FTHG
+;   (FTHG) The same answer found from the mover's side: the squares the piece
+;   on MTO attacks are generated (a pawn's two captures, the knight's or the
+;   king's steps, a slider's rays up to the first piece) and the piece on each
+;   is judged by the same value rule (THV). A quiet move's piece reaches few
+;   squares, while the slot walk tested the geometry of every enemy piece:
+;   about 1,770 T a call on the Z80 (0.175 calls a node on the 1,000 game
+;   positions). Whether any victim qualifies does not depend on the order in
+;   which the victims are met, so LMR decides as before: the same trees.
+THRT:   ld      a,(MTO)
+        ld      e,a                     ; E = the mover's square
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        ld      b,a                     ; B = the mover's code
+        and     7
+        ld      d,a                     ; D = its type
+        add     a,SEEVS & 0FFh
+        ld      l,a
+        ld      h,SEEVS >> 8
+        ld      c,(hl)                  ; C = its exchange value
+        ld      a,d
+        dec     a
+        jr      z,.pawn
+        ld      hl,KNOFF
+        dec     a
+        jr      z,.step                 ; a knight: its eight steps
+        ld      hl,DIRS
+        dec     a
+        jr      z,.step                 ; the king: its eight steps
+        ld      hl,DIRS + 4             ; 5 a bishop: the diagonals
+        sub     2
+        jr      z,.ray
+        ld      hl,ROOKD                ; 6 a rook: the ranks and files
+        dec     a
+        jr      z,.ray
+        ld      hl,DIRS                 ; 7 the queen: all eight lines
+.ray:   ld      a,(hl)                  ; the next line's step (0: none left)
+        or      a
+        ret     z                       ; A = 0, Z: no threat
+        inc     hl
+        push    hl
+        ld      d,a
+        ld      h,BRDH
+        ld      l,e
+.r1:    ld      a,l
+        add     a,d
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        jr      z,.r1                   ; empty: on along the line
+        call    THV                     ; the first piece on it (or the edge, 80h)
+        pop     hl
+        jr      z,.ray
+        ret
+.step:  ld      a,(hl)                  ; the next step (0: none left)
+        or      a
+        ret     z
+        inc     hl
+        push    hl
+        add     a,e
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        or      a
+        call    nz,THV
+        pop     hl
+        jr      z,.step
+        ret
+.pawn:  ld      a,b                     ; a white pawn takes on MTO + 0Fh and + 11h, a black one on - 0Fh and - 11h
+        and     8
+        ld      a,e
+        jr      nz,.pb
+        add     a,0Fh
+        call    THSQ
+        ret     nz
+        ld      a,e
+        add     a,11h
+        jr      THSQ
+.pb:    sub     11h
+        call    THSQ
+        ret     nz
+        ld      a,e
+        sub     0Fh
+THSQ:   ld      l,a                     ; the piece on square A, if any, judged by THV
+        ld      h,BRDH
+        ld      a,(hl)
+        or      a
+        ret     z
+; THV: is the piece A on square L a victim that makes the move a threat? Of the side to move, not the king; not
+; a pawn (the edge's 80h has type 0, value 0: no); worth more than the mover (C), or worth no more and without
+; a defender of its colour (ATTKD). Out: A = 1 NZ yes, A = 0 Z no. Keeps C, D, E. Clobbers B, H, L, ATBY.
+THV:    ld      b,a
+        and     8
+        ld      h,a
+        ld      a,(STM)
+        cp      h
+        jr      nz,.no                  ; the mover's own piece
+        ld      a,b
+        and     7
+        cp      3
+        jr      z,.no                   ; the king: an attack on it is a check (exempt already)
+        add     a,SEEVS & 0FFh
+        ld      b,l                     ; B = the victim's square
+        ld      l,a
+        ld      h,SEEVS >> 8
+        ld      a,(hl)                  ; its exchange value
+        cp      2
+        jr      c,.no                   ; a pawn (or the edge)
+        cp      c
+        jr      z,.df
+        jr      nc,.yes                 ; worth more than the mover
+.df:    push    bc                      ; worth no more: a threat only when undefended
+        push    de
+        ld      a,(STM)
+        ld      (ATBY),a
+        ld      a,b
+        call    ATTKD
+        pop     de
+        pop     bc
+        jr      nz,.no                  ; defended
+.yes:   ld      a,1
+        or      a
+        ret
+.no:    xor     a
+        ret
+        ENDIF
