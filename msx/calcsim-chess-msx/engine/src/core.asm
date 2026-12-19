@@ -65,12 +65,14 @@
 ; moves; not with FPPK, whose code occupies its buffer's place).
 ;
 ; Xaver III (2026.5, the default option set XV 3) is Xaver II with the speed
-; options below (FSPEED) and the layout FOVL (ovl.asm): the same trees node for
-; node, about a quarter less time a node, 914 bytes free below 3000h instead of
-; 370. At 10 s a move in self-play against Xaver II: +60.2 Elo [+47.7, +72.8]
-; on the MSX2's Z80 (128 KB, 2,000 games; 14,568 against 18,927 T a node in
-; those games, depth 4.02 against 3.71), +64.0 [+40.6, +88.1] on the turbo
-; R's R800 (256 KB, 598 games; 5,132 against 6,386 cycles a node); and
+; options below (FSPEED) and the layout FOVL (ovl.asm): the same trees as Xaver
+; II on all 1,036 test positions (see the speed options below), a fifth to a
+; quarter less time a node on game positions (Z80 -24.3 %, R800 -21.8 %), 914
+; bytes free below 3000h instead of 370. At 10 s a move in self-play against
+; Xaver II: +60.2 Elo [+47.7, +72.8] on the MSX2's Z80 (128 KB, 2,000 games;
+; 14,568 against 18,927 T a node in those games, depth 4.02 against 3.71),
+; +64.0 [+40.6, +88.1] on the turbo R's R800 (256 KB, 598 games; 5,132 against
+; 6,386 cycles a node over all 600 games, the void pair included); and
 ; against Xaver 1 on the Z80 +140.6 [+121.3, +160.8] (1,000 games); 95 %
 ; intervals.
 ;

@@ -6,8 +6,9 @@ engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on 
 switches between them during a game. This folder holds the source of release **2026.5** of 19 December 2026.
 
 The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64.
-Release 2026.5 carries **Xaver III**: it searches exactly the trees of Xaver II, node for node, and needs about a
-quarter less time a node for them (23 % on the Z80 in games), so it searches deeper in the same time. In self-play
+Release 2026.5 carries **Xaver III**: it searched the same trees as Xaver II (move, score, depth, node count and tree
+fingerprint) in every one of 1,036 test positions at 2,048 nodes, and needs a fifth to a quarter less time a node in
+game positions (Z80 -23 to -24 %, R800 -20 to -22 %), so it searches deeper in the same time. In self-play
 on a 128 KB MSX2 at 10 seconds a move of Z80 time it scored 58.6 % against Xaver II, +60.2 Elo [+47.7, +72.8] over
 2,000 games, and 69.2 % against Xaver 1, +140.6 [+121.3, +160.8] over 1,000 games (see "2026.5, Xaver III"
 below; self-play figures, on Xaver's own scale). Release 2026.4
@@ -104,26 +105,26 @@ hidden units, written without a single multiplication, did not pass its offline 
 Z80 time a node; late-move pruning, in unregistered trial games, cut the best quiet replies in trees only four plies
 deep. Xaver II costs about 5 % more time a node than Xaver 1 on both processors; the equal-time figures include it.
 
-**2026.5, Xaver III.** Xaver II's equal-time gain over Xaver 1 was smaller than its gain at a fixed number of
-nodes, because each node cost more. The next cycle therefore started with five lines of work at once: speed,
-code room, search changes, the opening book and the turbo R's settings, every one measured against Xaver II.
-Two of them were adopted. The speed work rewrote the hottest paths without changing a single node of the search:
-the passed-pawn term, recomputed in end games on almost every move, is now kept across captures that leave the
-pawns alone and recomputed from the pawns' own slots; the capture generator and the exchange evaluation walk their
-piece lists unrolled; the attack tests read the board's off-board marker and skip the piece kinds the attacker no
-longer has; the kings' table values sit in the evaluation's value pages; and in check a move that cannot end the
-check is no longer made at all. Fourteen such options, each checked against Xaver II's tree fingerprint on 1,036
-positions on both processors, take 24.3 % off the Z80's time a node on positions from games and 21.8 % off the
-R800's. The layout work moved 800 bytes of rarely run code out of the 12 KB below 3000h into RAM that every machine
-has, without any mapper segment, so the engine still plays on machines that give it none and the next changes have
-room. In 10-second games on the MSX2 Xaver III searched 2,350 nodes a move against Xaver II's 1,825 and reached 4.02
-plies against 3.71, and scored +60.2 [+47.7, +72.8] (2,000 games); on the turbo R's R800 it searched 6.09 plies
-against 5.83 and scored +64.0 [+40.6, +88.1] (598 games). What was not adopted is recorded too: a fork term in the
-quiescence, a penalty for early queen moves and null-move pruning one ply lower played within a few Elo of zero at
-a fixed number of nodes; larger tables, other null-move reductions, late-move pruning and a table probe in the quiescence did not
-gain on the turbo R; and two new opening books, one of them leaving clearly better positions after eight moves by a
-stronger engine's judgement, did not score better than the 2026.1 book in self-play (-3.6 [-12.3, +5.0] and -12.5
-[-22.3, -2.8], 2,000 games each).
+**2026.5, Xaver III.** Xaver II's equal-time gain over Xaver 1 was smaller than its gain at a fixed number of nodes,
+because each node cost more. The next cycle therefore started with five lines of work at once: speed, code room,
+search changes, the opening book and the turbo R's settings, every one measured against Xaver II. Two of them were
+adopted. The speed work rewrote the hottest paths without changing a node of the search on any test position: the
+passed-pawn term, recomputed in end games on almost every move, is now kept across captures that leave the pawns
+alone and recomputed from the pawns' own slots; the capture generator and the exchange evaluation walk their piece
+lists unrolled; the attack tests read the board's off-board marker and skip the piece kinds the attacker no longer
+has; the kings' table values sit in the evaluation's value pages; and in check a move that cannot end the check is no
+longer made at all. Fourteen such options, each checked against Xaver II's tree fingerprint on 1,036 positions on
+both processors, take 24.3 % off the Z80's time a node on positions from games and 21.8 % off the R800's. The layout
+work moved 800 bytes of rarely run code out of the 12 KB below 3000h into RAM that every machine has, without any
+mapper segment, so the engine still plays on machines that give it none and the next changes have room. In 10-second
+games on the MSX2 Xaver III searched 2,350 nodes a move against Xaver II's 1,825 and reached 4.02 plies against 3.71,
+and scored +60.2 [+47.7, +72.8] (2,000 games); on the turbo R's R800 it searched 6.09 plies against 5.83 (all 600
+games) and scored +64.0 [+40.6, +88.1] (598 games). What was not adopted is recorded too: a fork term in the quiescence, a penalty for
+early queen moves and null-move pruning one ply lower played within a few Elo of zero at a fixed number of nodes;
+larger tables, other null-move reductions, late-move pruning and a table probe in the quiescence showed no gain at
+the turbo R's node budget (16,384 nodes, 256 KB); and two new opening books, one of them leaving positions about 30
+centipawns better than the 2026.1 book's after eight moves (median, by a stronger engine's evaluation), did not score
+better than the 2026.1 book in self-play (-3.6 [-12.3, +5.0] and -12.5 [-22.3, -2.8], 2,000 games each).
 
 The source files carry that history where it happened: each file and each routine says what it does, which
 registers it takes and changes, what it costs on the Z80 and the R800 where that was measured, where it came from,

@@ -7,15 +7,15 @@ All three media are new (`calcsim-chess-msx-2026.5.dsk`, `calcsim-chess-msx-2026
 (the title, the help page and the PGN tag read "2026.5" and "Xaver III"). One engine serves the MSX2's Z80 and the
 turbo R's R800, as before.
 
-- **New: Xaver III searches exactly Xaver II's trees in about a quarter less time a node** (`engine/src/core.asm`,
-  the option set `XV 3`, the default: Xaver II's options, the fourteen speed options of `FSPEED` and the layout
-  `FOVL`). On 36
-  test positions and on 1,000 positions taken from games, 2,048 nodes each, Xaver III gives Xaver II's move, score,
-  depth and node count and the same tree fingerprint (at every node the ply, the depth, the window and the move, at
-  full-width nodes the position key), on the Z80 and on the R800; Z80 and R800 search node for node alike; the
-  depth-4 gate set takes 96,320 nodes, as with Xaver II. The playing strength at a fixed number of nodes is
-  therefore Xaver II's, and every gain at equal time comes from speed. The speed options, each checked on its own
-  against that fingerprint:
+- **New: Xaver III searched the same trees as Xaver II in every one of 1,036 test positions at 2,048 nodes, in a
+  fifth to a quarter less time a node in game positions (Z80 -23 to -24 %, R800 -20 to -22 %)**
+  (`engine/src/core.asm`, the option set `XV 3`, the default: Xaver II's options, the fourteen speed options of
+  `FSPEED` and the layout `FOVL`). On 36 test positions and on 1,000 positions taken from games, 2,048 nodes each,
+  Xaver III gives Xaver II's move, score, depth and node count and the same tree fingerprint (at every node the ply,
+  the depth, the window and the move, at full-width nodes the position key), on the Z80 and on the R800; Z80 and R800
+  search node for node alike at the same table size; the depth-4 gate set takes 96,320 nodes, as with Xaver II. The
+  playing strength at a fixed number of nodes is therefore Xaver II's, and every gain at equal time comes from speed.
+  The speed options, each checked on its own against that fingerprint:
   - `FPPX`, `FPPF`, `FPPL`, `FPPS`: the passed-pawn term is kept across captures that leave the pawns alone, its
     recompute scans only the slots that hold pawns once, with per-file masks of the furthest advance, and its
     side-to-move key counts only in pawn endings, the one place it is read. Before, the recompute alone was 17 % of a
@@ -54,25 +54,26 @@ turbo R's R800, as before.
   | Xaver III v Xaver II | turbo R, R800, 256 KB | 598 | 0.591 | +64.0 [+40.6, +88.1] |
   | Xaver III v Xaver 1 | MSX2, Z80, 128 KB | 1,000 | 0.692 | +140.6 [+121.3, +160.8] |
 
-  The opening lines of these tests had been played by no earlier test. The turbo R test was registered with 600 games;
-  one pair is void because a game reached the 400-ply limit that applies to both engines. An earlier build with ten of
-  the fourteen speed options (without `FTHV`, `FEVF`, `FEVI`, `FGCJ` and the vector-first test of `FSEU`) scored +47.2
-  [+27.3, +67.3] against Xaver II at 10 seconds on the Z80 (800 games). These are self-play results: they measure
-  Xaver III against its predecessors on one scale and say nothing direct about the strength against another program.
-  Nor do they add up: Xaver II's +30.0 against Xaver 1 (2026.4) and Xaver III's +60.2 against Xaver II are less than
-  the +140.6 measured directly; results between versions of one engine are not transitive, and the direct test is the
-  figure for Xaver III against Xaver 1. In its games Xaver 1 spent 17,783 Z80 T-states a node and reached 3.78 plies,
-  Xaver III 14,545 and 3.95.
+  The opening lines of these tests had been played by no earlier test. The turbo R test was registered with 600
+  games; one pair is void because a game reached the 400-ply limit that applies to both engines. An earlier build
+  with ten of the fourteen speed options (without `FTHV`, `FEVF`, `FEVI`, `FGCJ` and the vector-first test of `FSEU`)
+  scored +47.2 [+27.3, +67.3] against Xaver II at 10 seconds on the Z80 (800 games). These are self-play results:
+  they measure Xaver III against its predecessors on one scale and say nothing direct about the strength against
+  another program. Nor do they add up: Xaver II's +30.0 against Xaver 1 (2026.4) and Xaver III's +60.2 against Xaver
+  II are less than the +140.6 measured directly, by more than their intervals allow; the cause is not established,
+  and the direct test is the figure for Xaver III against Xaver 1. In its games Xaver 1 spent 17,783 Z80 T-states a
+  node and reached 3.78 plies, Xaver III 14,545 and 3.95.
 - **Cost a node,** in T-states of the Z80 and cycles of the R800:
 
   | Measure | Z80, Xaver II → Xaver III | R800, Xaver II → Xaver III |
   |---|---|---|
-  | in the 10-second games above | 18,927 → 14,568 (-23.0 %) | 6,386 → 5,132 (-19.6 %) |
+  | in the 10-second games above (R800: all 600 games) | 18,927 → 14,568 (-23.0 %) | 6,386 → 5,132 (-19.6 %) |
   | 1,000 positions from games, 2,048 nodes each | 19,535 → 14,789 (-24.3 %) | 6,802 → 5,322 (-21.8 %) |
   | 36 test positions, 2,048 nodes each | 16,269 → 14,375 (-11.6 %) | 5,702 → 5,169 (-9.4 %) |
 
   In the Z80's 10-second games Xaver III searched 2,350 nodes a move against 1,825 and reached a mean depth of 4.02
-  plies against 3.71; in the R800's, 13,469 nodes against 10,879 and 6.09 plies against 5.83.
+  plies against 3.71; in the R800's (all 600 games, the void pair included), 13,469 nodes against 10,879 and 6.09
+  plies against 5.83.
 - **Xaver II and Xaver 1 stay buildable byte for byte:** `-DXV=2` assembles Xaver II (sha256 `b3163348...`) and
   `-DXV=1` Xaver 1 (`171b6130...`); `build.sh` checks all three engines against `engine/SIGNATURES`.
 - **Tested in this cycle, not adopted:** a fork term in the quiescence's stand-pat score (+0.9 [-8.8, +10.5] at
