@@ -770,7 +770,15 @@ KTABS	!byte 0, KRET, KLEFT, KF8, KF2, KF4, KF6, KUP
 	!byte 0, '*', ']', 0, 0, '=', 0, '?'
 	!byte '!', 0, 0, '"', ' ', 0, 'Q', 0
 SHYX	!byte 0			; $D017 from line 38 (the cursor)
+!ifndef KEYQX { KEYQX = 0 }
+!if KEYQX {
+; (LEO VII.2, the bot and exhibit forms) the type-ahead queue in the cells of a removed feature ($74C0-$74DF, QVC): RAM
+; only, its contents never read before KPUT writes them (KQH = KQT); the interrupt that calls KPUT starts at MAIN's
+; CLI, after every load-image segment in $7100-$75F2 has been copied out. 32 B out of the code window.
+KEYQ	= QVC
+} else {
 KEYQ	!fill 32, 0		; (type-ahead while a piece glides or the program thinks)
+}
 !if FTT = 0 { !error "FPON needs the transposition table (FTT)" }
 ; PONDER (FPON v2): while the visitor thinks, the program searches the position after the visitor's expected
 ; reply. The visitor's keys are handled inside that search: NODEC's time check (every 64 nodes) calls PONHOOK,

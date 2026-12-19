@@ -59,6 +59,16 @@ STREL = 1	; (LEO I) MAIN's one-time start runs from the load image, outside the 
 ; 12 Dec 2026). Stored at the end of the load image and copied there by MAIN; 0 = in the code window, as before
 ; (byte-identical). It frees their bytes below VTAB2 for the engine, whose own addresses do not move: engine.a comes first.
 !ifndef TMQ { TMQ = 0 }		; 1: the allotment R / 12.8 + inc from the program's move TMMV (40) on (program/tmq.a)
+; (LEO VII.2) room for the speed parts, two ways out of the code window. CODEG (the match form): the move notation
+; (program/san.a), TMQ's draw-down (program/tmq.a) and the king distance table KDT run in GKEYS' RAM ($6AC0-$6DFF), which
+; FNOGK leaves unused: assembled for GKEYS, stored after the high block and copied by MAIN as the high block is. CODESH
+; 2 (the bot and exhibit forms, which keep their game keys): the parser part of san.a (program/sanpr.a, 115 B) in the
+; resident high block's free $8D87-$8DFF, below the SEE lists at $8E00. No engine address moves (engine.a comes first).
+!ifndef CODEG { CODEG = 0 }
+!ifndef KDTX { KDTX = CODEG }	; FKDT's table in the GKEYS block
+!ifndef CODESH { CODESH = 0 }
+!if CODEG & CODESH { !error "CODEG holds all of san.a, CODESH splits it: one or the other" }
+!if (CODESH != 0) & (CODESH != 2) { !error "CODESH is 0 or 2 (the parser part in the high block)" }
 FCONS = 0		; (LEO I) no harness console (PERFT, FENCMD) in the exhibit: the shell calls neither
 ; (LEO I) the exhibits take the engine's size levers: the knights of full generation by the king's loop,
 ; ATTKD's knight test with the shared exact loop (FKNL 1). Since LEO VII the forms take ATTKD's unrolled rays
@@ -81,11 +91,18 @@ VTAB2 = $5900
 !source "engine/engine.a"
 !source "engine/tables.a"
 !source "program/disp.a"
+!if CODEG = 0 {
+!if CODESH = 0 {
 !source "program/san.a"
+} else {
+!source "program/sanmv.a"		; (LEO VII.2, CODESH 2) the move text here, the parser part in the high block
+}
+}
 !source "program/input.a"
-!if TMQ {
+!if TMQ & (CODEG = 0) {
 !source "program/tmq.a"		; the late draw-down: R / 12.8 from move TMMV (FINCQ 3)
 }
+!if FKDT & (KDTX = 0) { !error "FKDT in a program: KDT lives in the GKEYS block (CODEG)" }
 H013E	= CAPCMP		; the record full: its first plies leave it (program/inputc.a)
 ; the build id (build.sh passes the commit as BUILDC): "BID", the commit (28 bits, little endian), the feature
 ; byte 1: FREP 1, FTT 2, FQS 4, FPVS 8, FTTB 16, and 128 when the build is NOT from a clean commit
@@ -338,14 +355,55 @@ HILD
 !source "program/uihint.a"
 !source "program/stats.a"
 !source "program/sndcap.a"	; 33 B out of the code window
+!if CODESH = 2 {
+!source "program/sanpr.a"		; (LEO VII.2, CODESH 2) the parser's stub, IOCOPY and the move text's data (115 B)
+}
 HIEND
+!if FAV {
+; (LEO VII.2, the bot form) the avoid block (RAVOID and AVT, engine/avoid.a) at AVRUN, inside the three pages MAIN
+; copies: zero bytes up to it in the load image, so MAIN's copy puts it in place with no code of its own. Nothing else
+; runs there: the bot form's AVRUN $8E68 follows its SEE lists (SLBASE $8E00-$8E64); the block ends below HBUF.
+!if AVRUN < HIEND { !error "(FAV) AVRUN lies in the high block's code" }
+	!fill AVRUN - *, 0
+!source "engine/avoid.a"
+AVEND
+}
 }
 HILEN	= HIEND - HIRUN
+!if FAV {
+AVLD	= HILD + AVRUN - HIRUN	; (memmap: the avoid block's load segment)
+AVLEN	= AVEND - AVRUN
+!if AVEND > HBUF { !error "(FAV) the avoid block runs into HBUF ($8F80)" }
+!if FSEEL & (AVRUN < SLBASE + $68) & (AVEND > SLBASE) { !error "(FAV) the avoid block overlaps the SEE lists" }
+}
 !if HIEND > HBUF { !error "the resident high block runs into HBUF ($8F80)" }
 !if FSEEL & (SLBASE >= HIRUN) & (SLBASE < HIEND) { !error "SLBASE lies in the high block's code" }
 !if FSEEL & (SLBASE >= HIRUN) & (SLBASE + $65 > HBUF) { !error "the SEE lists run into HBUF" }
 !if HIRUN < SANBUF + 8 * 400 { !error "the resident high block lies over SANBUF" }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
+; (LEO VII.2, CODEG) the GKEYS block: program/tmq.a, FKDT's table KDT (page-aligned) and program/san.a at GKEYS ($6AC0, up
+; to UNDO at $6E00; with FNOGK nothing else lives there), stored after the high block and copied by MAIN (three pages
+; and the rest, exactly CGLEN bytes)
+!if CODEG {
+!if (1 - FNOGK) | (1 - CODEHI) { !error "CODEG lives in GKEYS' RAM (FNOGK) and its image follows the high block's (CODEHI)" }
+CGRUN	= GKEYS
+CGLD
+!pseudopc CGRUN {
+!if TMQ {
+!source "program/tmq.a"		; the late draw-down: R / 12.8 from move TMMV (FINCQ 3)
+}
+!if FKDT {
+!fill (256 - (* & 255)) & 255, 0	; the king distance table on GKEYS' first full page ($6B00): KDT,X never crosses one
+!source "engine/kdt.a"
+}
+!source "program/san.a"
+CGEND
+}
+CGLEN	= CGEND - CGRUN
+!if (CGLEN <= $300) | (CGLEN > $3ff) { !error "MAIN's copy of the GKEYS block is written for $301-$3FF bytes" }
+!if CGEND > UNDO { !error "the GKEYS block runs into UNDO" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+}
 ; (LEO II) the disk overlay "CHESS64.SAV" (program/scsave.a): only in a SAVIMG build, at the image's very end, so
 ; that every address before it is the shipping build's; tools/overlays.py cuts it out into build/chess64-sav.prg
 !ifndef SAVIMG { SAVIMG = 0 }

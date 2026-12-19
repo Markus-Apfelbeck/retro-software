@@ -195,14 +195,14 @@ EPCN	= $8fa0		; (FEP) pieces by code (16); EPFC pawns by colour (0/8) + file (16
 MUA	= $8fdc		; (FMU) MUEV: white's and black's material, the weak king, temporaries ($8FDC-$8FE0)
 MUB	= $8fdd
 MUWK	= $8fde
-PPOK	= $8fe1		; (LEO I, FPP without PPTAB) 1: PPCV is the current pawns' term
-PPDF	= $8fe2		; (LEO VII) the pawns' part of the kept term is that of the last full scan (PPOKP)
+PPOK	= $e7		; (LEO I, FPP without PPTAB) 1: PPCV is the current pawns' term (LEO VII.2: zero page, below)
+PPDF	= $ed		; (LEO VII) the pawns' part of the kept term is that of the last full scan (PPOKP)
 KQ	= $8ff1		; (LEO V) MAKE skips the key update when HMC < KQ (SRMV sets it, 0 otherwise); $8FF2 FKZ (LEO V), $8FF3 MTXW, $8FF4-$8FF8 the kings' terms of the passed pawns, $8FF9 the pawn endings, $8FFA the side to move of the kept passed-pawn term, $8FFB-$8FFF free
 PKKW	= $8ff4		; (LEO VII) the kings PPEV's kept term was made for: White's, Black's
 PKKB	= $8ff5
-PKS	= $8ff6		; (LEO VII) PKONE: the stop square
-PKF	= $8ff7		; (LEO VII) the passer's colour (X: 0, 16)
-PKT2	= $8ff8		; (LEO VII) KDIST: the |file difference|
+PKS	= $e8		; (LEO VII) PKONE: the stop square (LEO VII.2: zero page, below)
+PKF	= $e9		; (LEO VII) the passer's colour (X: 0, 16)
+PKT2	= $ea		; (LEO VII) KDIST: the |file difference|
 PEQA	= $8ff9		; (LEO VII) PKONE: the passer's square across the rule of the square
 PKST	= $8ffa		; (LEO VII.1) the side to move PPEV's kept term was made for (0, 8)
 NCMASK	= NCMK + 1	; NODEC's clock-check mask: $0F every 16 nodes, 0 every node near TLIMIT;
@@ -235,13 +235,20 @@ SEEG	= $bfc0		; gain list (32, signed, pawn units)
 ; of the search (a cycle profile at depth 4, 36 positions: SEEBS 0.76 M reads, SEET 0.65 M; SLMAKE's slot loop
 ; reads both once per slot); in zero page each access is one cycle and one byte shorter. Node-identical by construction.
 SEET	= $de		; SEE: the target square
-SEEN	= $abe3		; squares emptied
-SEED	= $abe4		; depth of the gain list
-SEESD	= $abe5		; colour to capture next
-SEECUR	= $abe6		; value of the piece on the target
-SEEBV	= $abe7		; SEELVA: best value, square, slot end, saved Y, type, from, difference
+; (LEO VII.2) the hottest absolute cells of SEE, SEELVA, SLMAKE, PPNEW and PKONE in zero page $E1-$EF: the KERNAL
+; screen editor's line table ($D9-$F2), which no part of the program uses (its output goes to its own bitmap; CHROUT
+; only to files; the interrupt leaves through $EA81). The one way the KERNAL could write there, a screen CHROUT after
+; a failed CHKOUT at the game's end, happens between searches; every cell here is set inside a search or by CALCSC
+; (every THINK) before it is read, so it carries nothing across searches. One cycle and one byte less per access;
+; the same trees. $E0 is the passer path's flag or spare (engine.a, PPCF). Also PPOK, PPDF, PKS, PKF, PKT2 above,
+; SLEND and PPNW/PPNB below.
+SEEN	= $e1		; squares emptied
+SEED	= $e2		; depth of the gain list
+SEESD	= $e3		; colour to capture next
+SEECUR	= $e4		; value of the piece on the target
+SEEBV	= $e5		; SEELVA: best value
 SEEBS	= $df
-SEEEND	= $abe9
+SEEEND	= $e6
 ; (FSEEL, LEO VI.1) SEELVA's attacker lists, made once per SEE: entries 0-15 white, 16-31 black, in the default
 ; screen's unused tail ($0764-$07E9 is free in the exhibit after the cold input routines; the cores do not use the page)
 ; (LEO VI.1 release) SLBASE moves the block: the bkp and ship builds keep their cold input routines up to $07E9,
@@ -251,7 +258,7 @@ SEEEND	= $abe9
 SLSQ	= SLBASE	; the attacker's square (32)
 SLVA	= SLBASE + $20	; its exchange value, SEEVAL (32)
 SLST	= SLBASE + $40	; the line step still to walk, 0 none (32)
-SLEND	= SLBASE + $60	; per colour: the list's end, $FF not made yet (2)
+SLEND	= $ee		; per colour: the list's end, $FF not made yet (2; set at every SEE's start; LEO VII.2: zero page)
 CXMV	= SLBASE + $62	; (FCXS) CXSAFE's two-byte move entry for SEE: the taker's square, the checker's (2)
 ORCNT	= SLBASE + $64	; (FORX) ONEREP's count of legal moves (1)
 TTB	= $b000		; transposition table: 512 entries in 8 planes of 512 bytes: key byte 2, key byte 3, from,
@@ -269,7 +276,7 @@ CMF	= $6380		; FCM: countermove from-square by the previous move (to-square | it
 CMT	= $6480		; FCM: countermove to-square, same index
 ; (FSTG keeps its per-node stage in INCHK bit 6, saved in FR_INC: 1 = the quiet stage is still owed)
 ; RAM reserved for selectivity: SEE scalars $ABE2-$ABED; SEE arrays $BF80-$BFDF (SEESQ, SEEPC, SEEG).
-; Free: none in $ABxx/$BFxx (PKMV $ABFF, PPY0 $BFEA, PPLW $ABEF-$ABF6, PPLB $ABF7-$ABFE, PPNW $BFEE, PPNB $BFEF, PPW $BFE0-$BFE9, PPCV $BFEB-$BFEC, PKPC $BFED, PPB $BFF0-$BFF9,
+; Free: none in $ABxx/$BFxx but $BFEE-$BFEF and $ABE3-$ABE9 (LEO VII.2 moved PPNW, PPNB and SEE's cells to zero page) (PKMV $ABFF, PPY0 $BFEA, PPLW $ABEF-$ABF6, PPLB $ABF7-$ABFE, PPW $BFE0-$BFE9, PPCV $BFEB-$BFEC, PKPC $BFED, PPB $BFF0-$BFF9,
 ; PK $BFFA-$BFFC, PKT $BFFD-$BFFF; the table at $AC00-$AFFF, HIST's pages: FPP's table and FHIST exclude each other).
 PPW	= $bfe0		; white pawns' rank bits per file (index file + 1; 0 and 9 the guards)
 PPB	= $bff0		; black pawns' rank bits per file
@@ -278,8 +285,8 @@ PPHA	= $ac00		; the table: check PK+1, check PK+2 ^ ENDG, value lo, value hi (4 
 PK	= $bffa		; the pawn key (3)
 PPLW	= $abef		; the white pawns' squares (8)
 PPLB	= $abf7		; the black pawns' squares (8)
-PPNW	= $bfee		; their counts
-PPNB	= $bfef
+PPNW	= $eb		; their counts (LEO VII.2: zero page)
+PPNB	= $ec
 ; FBOOK2 (front-coded colour books): the line being rebuilt (40 plies x 2) and its length in bytes
 LBUF	= $cb00
 LLEN	= $abee

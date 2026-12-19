@@ -1,0 +1,90 @@
+;*** FAV: the root's avoid list (LEO VII.2, 19 Dec 2026; the bot form only) ***
+;
+; The online bot is deterministic, and so are many of its opponents: 34 of its lost games repeated an earlier loss's
+; first error, in 17 positions (the project's analysis of the bot's lost games; 16 outside the book). Search changes that are
+; measured as playing strength do not reach those positions reliably: VII.1 at the bot's 15 s still plays the losing
+; move in 12 of the 16. The avoid list names each (position, move) pair and THINK takes the move out of the legal
+; root list, so it is never searched, never a book move (BOOK's candidate must be in the root list) and never the
+; "only move" of the one-move test; the search then picks among the others exactly as it would without that move.
+;
+; AVT (engine/avoid-c64.a, written by the development tree's tools/avoid.py): a byte 6n (the end offset of n entries, n <= 42), then n entries
+; of 6 bytes: the root's Zobrist key ZK, bytes 0-3 in memory order, then the move's from and to squares (0x88). The
+; key is the engine's own (the tool computes it with the project's test harness by replaying each game that reached
+; the position through the engine, and checks it against the position's FEN: both agree). A promotion's from-to takes all four promotions
+; out (the rescan after a removal finds the next one); no entry names a promotion so far.
+;
+; Cost: once per THINK, 20 cycles per entry whose first key byte differs from the root's, about 340 cycles with 16
+; entries (0.35 ms of a 15 s move); nothing per node. Every search without a key match is node-identical to FAV 0.
+; Data, not code: with the code unchanged, the tool rewrites AVT in the source or patches it in a built PRG; the
+; list has room for AVCAP entries (26: the bot form's block at $8E68 ends 1 byte below HBUF).
+;
+; RAVOID: called by THINK after GENLEG, with RMLO = MVSTK and RMHI the end of the legal root list. A matching entry
+; whose move is in the list: the list's last entry is copied over it and RMHI goes down by 4, unless only one move is
+; left (then it stays: a forced move is played). After a removal the scan starts again, so several entries of one
+; position each take their move out. Clobbers A, X, Y, PT.
+!ifndef AVCAP { AVCAP = 26 }
+RAVOID	ldx AVT			; X: the end offset; entries are compared from the last to the first
+RAV1	txa
+	beq RAVX		; (no entry left)
+	sec
+	sbc #6
+	tax			; X: this entry's offset
+	lda AVT+1,x		; the key, byte for byte (the first byte rejects all but 1 in 256 positions)
+	cmp ZK
+	bne RAV1
+	lda AVT+2,x
+	cmp ZK+1
+	bne RAV1
+	lda AVT+3,x
+	cmp ZK+2
+	bne RAV1
+	lda AVT+4,x
+	cmp ZK+3
+	bne RAV1
+	lda RMHI		; the root's position: one move left (RMHI < MVSTK + 8)? Then it stays.
+	cmp #<(MVSTK + 8)
+	lda RMHI+1
+	sbc #>(MVSTK + 8)
+	bcc RAVX
+	lda RMLO		; the move (from, to) in the root list?
+	sta PT
+	lda RMLO+1
+	sta PT+1
+RAV2	ldy #0
+	lda (PT),y
+	cmp AVT+5,x
+	bne RAV3
+	iny
+	lda (PT),y
+	cmp AVT+6,x
+	beq RAVH
+RAV3	lda PT
+	clc
+	adc #4
+	sta PT
+	bcc +
+	inc PT+1
++	cmp RMHI		; (A: PT's low byte)
+	bne RAV2
+	lda PT+1
+	cmp RMHI+1
+	bne RAV2
+	beq RAV1		; (always) not in the list: the next entry
+RAVH	lda RMHI		; found: RMHI down by one entry, the last entry over this one
+	sec
+	sbc #4
+	sta RMHI
+	bcs +
+	dec RMHI+1
++	ldy #3
+-	lda (RMHI),y
+	sta (PT),y
+	dey
+	bpl -
+	bmi RAVOID		; (always) the whole list again
+RAVX	rts
+AVT
+!source "engine/avoid-c64.a"
+AVTEND
+	!fill 1 + 6 * AVCAP - (AVTEND - AVT), 0	; room for AVCAP entries: the tool patches a built PRG up to it
+!if (AVN > AVCAP) | (AVCAP > 42) | (AVTEND - AVT != 1 + 6 * AVN) { !error "AVT: n <= AVCAP (at most 42) entries of 6 bytes after the byte 6n (the development tree's tools/avoid.py)" }

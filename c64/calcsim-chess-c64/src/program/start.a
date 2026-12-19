@@ -122,6 +122,20 @@ MAIN	sei
 	}
 	inx
 	bne -
+!if CODEG {
+	ldx #0			; (LEO VII.2, the match form) the GKEYS block to GKEYS: three pages, then the rest (CGLEN
+-	!for p, 0, 2 {		; is $301-$3FF)
+	lda CGLD + p * $100, x
+	sta CGRUN + p * $100, x
+	}
+	inx
+	bne -
+	ldx #CGLEN - $300
+-	lda CGLD + $2ff, x
+	sta CGRUN + $2ff, x
+	dex
+	bne -
+}
 	jsr VTIN2		; (LEO II, FTP) VTAB2 into the dead tail ($5900-$5BFF): everything stored there is copied	; out by now; VTINIT and the end-game tables lie elsewhere in the image (chess64.a's guards)
 	ldx #0			; (LEO I) G16 and G8 to their RAM, last: G16's lies in the load image's range, and
 -	lda G16LD, x		; every other segment has been taken from the image by now (FONT is filled below, from the

@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh: builds CalcSim Chess C64 - 2026.3 (engine LEO VII.1) from this folder and checks every product byte for
+# build.sh: builds CalcSim Chess C64 - 2026.4 (engine LEO VII.2) from this folder and checks every product byte for
 # byte against the published hashes.
 #   sh c64/calcsim-chess-c64/build.sh            (from anywhere)
 #
@@ -13,8 +13,8 @@
 #      and the memory-map check of each program form (tools/memmap.py against tools/memmap.txt);
 #  (2) the exhibit once more with SAVIMG = 1, from which tools/overlays.py cuts the two disk overlays
 #      build/chess64-sta.prg ("CHESS64.STA") and build/chess64-sav.prg ("CHESS64.SAV");
-#  (3) the play disk build/calcsim-chess-c64-2026.3.d64 (c1541: a formatted disk "chess64,c6" and the four files,
-#      the loader first) and the PRG build/calcsim-chess-c64-2026.3.prg (the exhibit, which also runs on its own);
+#  (3) the play disk build/calcsim-chess-c64-2026.4.d64 (c1541: a formatted disk "chess64,c6" and the four files,
+#      the loader first) and the PRG build/calcsim-chess-c64-2026.4.prg (the exhibit, which also runs on its own);
 #  (4) the generated sources once more from their generators (the opening books, the title screen, the figurines)
 #      and a comparison with the files in src/; the figurines need Pillow and are skipped without it;
 #  (5) the two images against ../images/SHA256SUMS and every other product against tests/expected/builds.sha256;
@@ -24,19 +24,19 @@
 #
 # Reproducibility: nothing in the build reads the clock or the path. ACME writes no dates, and c1541 writes none into
 # a D64 (a 1541 directory has no time stamps). SOURCE_DATE_EPOCH is set to the release date all the same, for any
-# tool that would look (19 December 2026, 00:00 UTC). The one value from outside the sources is the build id that
+# tool that would look (20 December 2026, 00:00 UTC). The one value from outside the sources is the build id that
 # the program carries in four bytes ("BID", src/chess64.a): the development commit the release was cut from,
-# 8f555b0, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC.
+# 9bf3193, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC.
 #
 # Needs: ACME 0.97 (the 6502 cross-assembler; the build refuses another release), c1541 from VICE (3.7 or newer),
 # Python 3.8 or newer; Pillow only for the regeneration check of the figurines.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE"
-: "${SOURCE_DATE_EPOCH:=1797638400}"
+: "${SOURCE_DATE_EPOCH:=1797724800}"
 export SOURCE_DATE_EPOCH
-REL=calcsim-chess-c64-2026.3
-DEVCOMMIT=8f555b0
+REL=calcsim-chess-c64-2026.4
+DEVCOMMIT=9bf3193
 for tool in python3 acme c1541; do
   command -v "$tool" > /dev/null || { echo "build.sh: $tool is not installed (README, Build it)" >&2; exit 1; }
 done
@@ -105,7 +105,7 @@ for sums, prefix in ((os.path.join(here, '..', 'images', 'SHA256SUMS'), ''), (os
         if line.strip() and not line.startswith('#'):
             h, name = line.split()
             want[name] = h
-names = ['calcsim-chess-c64-2026.3.d64', 'calcsim-chess-c64-2026.3.prg', 'chess64-bot.prg', 'chess64-match.prg',
+names = ['calcsim-chess-c64-2026.4.d64', 'calcsim-chess-c64-2026.4.prg', 'chess64-bot.prg', 'chess64-match.prg',
          'chess64-boot.prg', 'chess64-sta.prg', 'chess64-sav.prg', 'chess64-core.prg']
 bad = 0
 for n in names:
@@ -118,4 +118,4 @@ PY
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.3: the build reproduces the published images and every form byte for byte"
+echo "CalcSim Chess C64 2026.4: the build reproduces the published images and every form byte for byte"

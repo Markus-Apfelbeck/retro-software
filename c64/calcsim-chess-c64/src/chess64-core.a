@@ -59,6 +59,10 @@ H013E	jmp H013E		; game over
 !source "engine/engine.a"
 !source "engine/tables.a"
 !source "program/san.a"
+!if FKDT {
+!align 255, 0			; (LEO VII.2) the king distance table, page-aligned after the core's code
+!source "engine/kdt.a"
+}
 CODEEND
 !if CODEEND > RAM { !error "code runs into the work area" }
 !if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }

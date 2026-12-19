@@ -1,10 +1,10 @@
 # The products of build.sh besides the two images pinned in c64/images/SHA256SUMS (sha256, file in build/).
-# The release set of 19 December 2026 (LEO VII.1) as built from the development tree at 8f555b0. The match form is the
-# build of the 300-game match against Quirkafleeg C64 v1.0.4 (18 December 2026), the same source, with this release's
-# build id. chess64-core.prg is the engine alone, the same bytes as the strength tests' core.
-3e1856d046108e4578ad6b01aac6d54e0d75a85362e028ef9727b21e45cd65e7  chess64-bot.prg
-82c4f8fec89773f5e320d79e2a1a36f7a1f4b1b028462f67b27622815fc8a0e8  chess64-match.prg
-cb6f36851a5bc618ae5907d552193a8a6703e6ca413257508dae1949ce765e5c  chess64-boot.prg
-4c2a4b9bfdb78efc151cb3d9f00deefe34ac595015b20f15834294636ce97b82  chess64-sta.prg
-2c1008fba9f4fd4f12326a11984ac6a706019c479dcddfe6d44c90d11c1addbe  chess64-sav.prg
-5511780f367a3793734553ae1b4d073da3b91a763bf907b207ca65332a437052  chess64-core.prg
+# The release set of CalcSim Chess C64 2026.4 (LEO VII.2) as built from the development tree at 9bf3193, every form
+# byte for byte. chess64-core.prg is the engine alone (the match form's speed options, without the bot's avoid list);
+# it searches LEO VII.1's trees node for node, as every form does.
+2d972c45c97b91fc0fe9a4c58a76bd3f11b1cf2c579392d5ef54a49576ade55e  chess64-bot.prg
+0b97d54bbcecd25d57df8c3ec2181f678ec6cf4d95ac41690119d02786d71b7c  chess64-match.prg
+988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017  chess64-boot.prg
+33a331c00c9b8f67dafecde9d11e9eb85e6ea9ed07ca8038777de89f04743610  chess64-sta.prg
+b40bfec4b60189588a7aecda8e90171236d8f00e97a433b7e53f7d61d6ed8d95  chess64-sav.prg
+f1bd04f28bb834f0544636f9768e84cdba136a358738c530a40bd4cd5cacfb40  chess64-core.prg

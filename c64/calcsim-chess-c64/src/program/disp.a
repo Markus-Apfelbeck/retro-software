@@ -2072,26 +2072,36 @@ BITS	!byte 1, 2, 4, 8, 16, 32, 64, 128
 INLX	!for i, 0, 7 { !byte 32 + 24 * i }
 INPTR	!for i, 0, 7 { !byte SPRIN + i }
 INMASK	!byte 0			; the input line's sprites with ink (RENDIN)
-LOST	!fill 16, 0		; captured pieces: side * 8 + type code
-PROMO	!fill 16, 0		; promotions: side * 8 + type code of the new piece
-LOST0	!fill 16, 0		; LOST and PROMO at the record's start (0 until a compaction, CAPCMP)
-PROMO0	!fill 16, 0
-MVOFS	!word 0			; full moves gone from the record (CAPCMP)
-CLKS	!fill 4, 0		; seconds: White, Black
-CLKSUB	!fill 2, 0
+; (LEO VII.2) the game's cells live in KILLS' unused tail (engine.a: THINK clears only the 160 bytes of the MAXPLY
+; plies it reads; KILLT): RAM only, nothing in the load image, the same order and sizes as before, when they were
+; !fill bytes here. NEWGAME clears LOST .. STEND before any reader. 85 bytes (93 with FINC) out of the code window.
+!if KILLT = 0 { !error "the programs keep the game's cells in KILLS' tail (KILLT 1)" }
+KTCELL	= KILLS + 4 * MAXPLY
+LOST	= KTCELL		; captured pieces: side * 8 + type code (16)
+PROMO	= KTCELL + 16		; promotions: side * 8 + type code of the new piece (16)
+LOST0	= KTCELL + 32		; LOST and PROMO at the record's start (0 until a compaction, CAPCMP; 16)
+PROMO0	= KTCELL + 48		; (16)
+MVOFS	= KTCELL + 64		; full moves gone from the record (CAPCMP; 2)
+CLKS	= KTCELL + 66		; seconds: White, Black (4)
+CLKSUB	= KTCELL + 70		; (2)
 !if FINC {			; (FINC) the program's machine clock on the increment level, cleared with the game
-MUSED	!fill 3, 0		; frames used, every program move from T0 (the opponent's last key) to T1 (the reply shown)
-PMV	!word 0			; program moves completed (one increment each)
-FMV	!byte 0			; 1 from PRESET to T1SET: a program move is under way
+MUSED	= KTCELL + 72		; frames used, every program move from T0 (the opponent's last key) to T1 (the reply shown; 3)
+PMV	= KTCELL + 75		; program moves completed (one increment each; 2)
+FMV	= KTCELL + 77		; 1 from PRESET to T1SET: a program move is under way
+KTST	= KTCELL + 78
+} else {
+KTST	= KTCELL + 72
 }
 ; (LEO II item 6) the statistics, cleared with the game (NEWGAME's loop)
-STN	!word 0			; the program's searches
-STD	!word 0			; the sum of their depths
-STNOD	!fill 4, 0		; the sum of their nodes
-STF	!fill 3, 0		; the sum of their frames
-STMAX	!word 0			; the longest decision (frames)
-STEND
-STT	!word 0			; the decision's start, then its frames (not cleared: STT0 sets it)
+STN	= KTST			; the program's searches (2)
+STD	= KTST + 2		; the sum of their depths (2)
+STNOD	= KTST + 4		; the sum of their nodes (4)
+STF	= KTST + 8		; the sum of their frames (3)
+STMAX	= KTST + 11		; the longest decision (frames; 2)
+STEND	= KTST + 13
+STT	= KTST + 13		; the decision's start, then its frames (not cleared: STT0 sets it; 2)
+KTEND	= KTST + 15
+!if KTEND > KILLS + $100 { !error "the game's cells run past KILLS' page" }
 CLKROW	!byte PR_WCLK, PR_BCLK
 LISTF	!word 0
 LROW	!byte 0
