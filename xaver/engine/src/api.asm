@@ -617,7 +617,11 @@ ENG_THINK:
         ret
 
 ; TTMAP / UIMAP - the table's segment, or the program's, in page 2. Clobbers AF.
-TTMAP:  ld      a,(TTOFF)               ; (TTFIND maps the segment of each
+TTMAP:
+        IF MACH = 2
+        ret                             ; MACH 2: the engine's RAM stays in; TTFIND pages each probe's bank
+        ENDIF
+        ld      a,(TTOFF)               ; (TTFIND maps the segment of each
         or      a                       ; probe; this only takes the program's
         ret     nz                      ; segment out of page 2)
         ld      a,(ESEGL)
@@ -724,11 +728,21 @@ APIRES: ld      hl,RBEST
         ld      (PVN),a
 .w1:    ld      a,(PVN)
         cp      8
+        IF MACH = 2
+        jp      nc,.back
+        ELSE
         jr      nc,.back
+        ENDIF
         ld      a,(TTOFF)
         or      a
         jr      nz,.back
         call    TTFIND
+        IF MACH = 2
+        jr      c,.wf
+        RAMBACK
+        jp      .back
+.wf:
+        ENDIF
         jr      nc,.back
         ld      a,h
         add     a,4
@@ -737,6 +751,7 @@ APIRES: ld      hl,RBEST
         inc     h
         inc     h
         ld      b,(hl)                  ; B = to
+        RAMBACK                         ; (MACH 2)
         ld      a,c
         cp      0FFh
         jr      z,.back
@@ -778,7 +793,11 @@ APIRES: ld      hl,RBEST
         jr      .back
 .w6:    ld      hl,PVN
         inc     (hl)
+        IF MACH = 2
+        jp      .w1
+        ELSE
         jr      .w1
+        ENDIF
 .back:  ld      a,(PVN)                 ; take the PV back, last move first
         ld      b,a
 .b1:    ld      a,b
@@ -797,7 +816,7 @@ APIRES: ld      hl,RBEST
         dec     b
         jr      .b1
         ENDM
-        IF !FOVL
+        IF !FOVL || (MACH = 2)    ; (MACH 2: PVWALK pages the table in and out, and outgrows its overlay chunk)
 PVWALK: PVWALKB
         ENDIF
         ASSERT  ((RESBLK + 14 + 3 * 8) >> 8) == (RESBLK >> 8)   ; PVWALK's 8 PV moves in RESBLK's page

@@ -387,6 +387,42 @@ STRCPY: ld      a,(hl)
 ; MVTXT writes it in long algebraic notation: Ng1-f3, e5xd6, e7-e8=Q, O-O-O,
 ; with + or #.
 ;------------------------------------------------------------------------------
+        IF MODEL128
+; RECAD (the 128K): HL = ply -> HL = RECBUF, a copy of its record (REC7 + 3 x ply in bank 7). Every reader reads
+; these three bytes and no more; PLAYMV, the one writer, fills RECBUF and hands it to RECPUT. Clobbers AF, DE.
+RECAD:  push    bc
+        call    REC3                    ; HL = the record's address
+        ld      de,RECBUF
+        ld      a,RECBANK
+        call    BANKA
+        ldi
+        ldi
+        ldi
+        ld      a,ZXRAM
+        call    BANKA
+        ld      hl,RECBUF
+        pop     bc
+        ret
+; RECPUT: HL = ply <- RECBUF. Clobbers AF, BC, DE, HL.
+RECPUT: call    REC3
+        ex      de,hl
+        ld      hl,RECBUF
+        ld      a,RECBANK
+        call    BANKA
+        ldi
+        ldi
+        ldi
+        ld      a,ZXRAM
+        jp      BANKA
+; REC3: HL = ply -> HL = REC7 + 3 x ply. Clobbers DE.
+REC3:   ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,de
+        ld      de,REC7
+        add     hl,de
+        ret
+        ELSE
 ; RECAD: HL = ply -> HL = its record: page 50h + ply / 74, byte 20h + 3 x (ply mod 74) (main.asm: the record
 ; lives in the hidden screen rows, 224 bytes a pixel line). Clobbers AF, DE.
 RECAD:  ld      de,RECPP
@@ -405,6 +441,7 @@ RECAD:  ld      de,RECPP
         ld      e,a
         ex      de,hl
         ret
+        ENDIF
 
 ; MVTXT: HL = ply -> its text at DE. Clobbers AF, BC, HL; DE after the text.
 MVTXT:  push    de
@@ -594,7 +631,13 @@ PLAYMV: ld      a,b
         and     ST_MATE
         jr      z,.r7
         set     3,(hl)
-.r7:    ld      a,(MVF)                 ; the last move's squares
+.r7:
+        IF MODEL128
+        ld      hl,(NPL)                ; the ply (NPL is one past it now) into the record in bank 7
+        dec     hl
+        call    RECPUT
+        ENDIF
+        ld      a,(MVF)                 ; the last move's squares
         and     77h
         call    SQ64
         ld      (LASTFR),a
@@ -1016,6 +1059,9 @@ COMPMV: call    KFLUSH
         call    A_THINK                 ; HL = the result block
         xor     a
         ld      (THINKF),a
+        IF MODEL128
+        call    STRIPHL                 ; the strip from the final result: its PV starts with the move played
+        ENDIF
         ld      de,RESB
         ld      bc,R_PV + 6
         ldir
@@ -1041,12 +1087,18 @@ COMPMV: call    KFLUSH
         xor     a
         ld      (REPLAY),a
         call    PLAYMV
+        IF MODEL128
+        call    BEEP                    ; the engine has moved: a short tone
+        ENDIF
         jp      SHOWSTAT
 
 ; CBTHINK - the engine's iteration callback (IX = the result block; interrupts on, the engine's
 ; stack): "Thinking  depth 5  e2e4". Keeps nothing it need not: APIIT saves the main registers
 ; and IX, IY; no alternate register is touched here.
 CBTHINK:
+        IF MODEL128
+        call    STRIPCB                 ; the analysis strip (rows 17-23) from the result block
+        ENDIF
         ld      de,MSGBUF
         ld      hl,T_THINK
         call    STRCPY
@@ -1241,6 +1293,9 @@ NEWGAME:
         call    RESETCLK
         call    SYNC
         call    CLKSET
+        IF MODEL128
+        call    STRIPCLR
+        ENDIF
         jp      REDRAW
 
 ; MARKSOFF: no last move, cursor, taken square or hint. Clobbers AF.
@@ -1498,6 +1553,9 @@ BACK1:  call    A_TAKEBK
 
 ; AFTERNAV: after B or R: the marks from the record, the game running again, the screen
 AFTERNAV:
+        IF MODEL128
+        call    STRIPCLR                ; the last analysis belongs to another position now
+        ENDIF
         call    MARKSOFF
         ld      hl,(NPL)
         ld      a,h
@@ -1606,6 +1664,9 @@ CMD_H:  ld      a,(OVER)
         call    A_THINK
         xor     a
         ld      (THINKF),a
+        IF MODEL128
+        call    STRIPHL
+        ENDIF
         push    hl
         ld      bc,STATROW * 256 + 31
         ld      a,' '
