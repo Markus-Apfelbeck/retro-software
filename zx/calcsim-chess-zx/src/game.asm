@@ -387,13 +387,23 @@ STRCPY: ld      a,(hl)
 ; MVTXT writes it in long algebraic notation: Ng1-f3, e5xd6, e7-e8=Q, O-O-O,
 ; with + or #.
 ;------------------------------------------------------------------------------
-; RECAD: HL = ply -> HL = its record. Clobbers DE.
-RECAD:  ld      d,h
-        ld      e,l
-        add     hl,hl
-        add     hl,de
-        ld      de,MREC
-        add     hl,de
+; RECAD: HL = ply -> HL = its record: page 50h + ply / 74, byte 20h + 3 x (ply mod 74) (main.asm: the record
+; lives in the hidden screen rows, 224 bytes a pixel line). Clobbers AF, DE.
+RECAD:  ld      de,RECPP
+        ld      a,HIGH MREC
+.r1:    or      a
+        sbc     hl,de
+        jr      c,.r2
+        inc     a
+        jr      .r1
+.r2:    add     hl,de                   ; L = ply mod 74, A = the page
+        ld      d,a
+        ld      a,l
+        add     a,a
+        add     a,l                     ; x 3 (at most 219)
+        add     a,LOW MREC
+        ld      e,a
+        ex      de,hl
         ret
 
 ; MVTXT: HL = ply -> its text at DE. Clobbers AF, BC, HL; DE after the text.
@@ -697,8 +707,12 @@ LEVTYPE:
         ex      de,hl
         ret
 
-; RESETCLK: both clocks to 0:00:00, or to a countdown's time. Clobbers AF, DE, HL.
+; RESETCLK: both clocks to 0:00:00, or to a countdown's time; the average manager's accounts emptied.
+; Clobbers AF, DE, HL.
 RESETCLK:
+        ld      hl,0
+        ld      (BANK),hl
+        ld      (ASLK),hl
         call    LEVTYPE
         cp      L_TOURN
         jr      nc,.r1
@@ -770,7 +784,10 @@ BUDGET: call    LEVTYPE
         ld      a,1                     ; infinite: until SPACE
         ret
 .b1:    or      a
-        jr      z,.secs
+        jr      nz,.b1t
+        call    SECS50                  ; an AVG level: its average in ticks, to the manager
+        jp      AVGLIM
+.b1t:
         push    af
         ld      a,(ENGSIDE)             ; the time left on the engine's clock
         or      a
@@ -811,7 +828,9 @@ BUDGET: call    LEVTYPE
         add     hl,de
         jr      c,.secs
         ex      de,hl
-.secs:  add     hl,hl                   ; ticks = seconds x 50 = x 2 + x 16 + x 32
+.secs:
+; SECS50: HL = seconds x 50 (ticks), A = 0. Clobbers BC, DE.
+SECS50: add     hl,hl                   ; ticks = seconds x 50 = x 2 + x 16 + x 32
         ld      b,h
         ld      c,l                     ; BC = x 2
         add     hl,hl
@@ -823,6 +842,163 @@ BUDGET: call    LEVTYPE
         add     hl,de                   ; x 48
         add     hl,bc                   ; x 50
         xor     a
+        ret
+
+;------------------------------------------------------------------------------
+; The average-time manager of the AVG levels (2026.2): the rule of CalcSim Chess C64's average manager (LEO V's
+; FAVG, the Xaver harness's "avg" control, X-067), so that an AVG level is an average, as Quirkafleeg's are. A bank
+; (BANK) gathers the time the moves save against the average (A ticks, 50 a second) and lends it back an eighth at
+; a time: the soft limit S = A + BANK / 8, held to 3/8 A .. 13/8 A, is where the engine stops between iterations
+; (half of it when the iteration's move and score are stable: the engine's FSOFT); the hard limit, which aborts an
+; iteration, is min(2 A, 9/4 S, ASLK + L - 12) and at least 1, where the slack ASLK + L (L = A + A/16) bounds the
+; time a move may take beyond what earlier moves left. The checks: self-play on the 48K model (SPRT zxavg).
+; AVGLIM: HL = A (ticks) -> HL = the hard limit, BC = the soft limit, A = ENG_THINK's flags (4: the soft stop).
+; Clobbers DE.
+AVGLIM: ld      (AVT),hl
+        ld      de,(BANK)
+        sra     d
+        rr      e
+        sra     d
+        rr      e
+        sra     d
+        rr      e
+        add     hl,de                   ; S = A + BANK / 8 (signed)
+        push    hl
+        ld      hl,(AVT)                ; 3/8 A = A/4 + A/8
+        srl     h
+        rr      l
+        srl     h
+        rr      l
+        ld      d,h
+        ld      e,l
+        srl     h
+        rr      l
+        add     hl,de
+        ex      de,hl                   ; DE = the low bound
+        pop     hl
+        call    SLT
+        jr      nc,.a1
+        ld      h,d                     ; S below it: S = 3/8 A
+        ld      l,e
+.a1:    push    hl
+        ld      hl,(AVT)                ; 13/8 A = A + A/2 + A/8
+        ld      d,h
+        ld      e,l
+        srl     d
+        rr      e
+        add     hl,de
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        add     hl,de
+        ex      de,hl                   ; DE = the high bound
+        pop     hl
+        call    SLT
+        jr      c,.a2
+        ld      h,d                     ; S above it: S = 13/8 A
+        ld      l,e
+.a2:    ld      b,h
+        ld      c,l                     ; BC = S
+        add     hl,hl                   ; 9/4 S = 2 S + S/4
+        ld      d,b
+        ld      e,c
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        add     hl,de
+        ex      de,hl
+        ld      hl,(AVT)                ; min(2 A, 9/4 S)
+        add     hl,hl
+        call    UMIN
+        push    hl
+        call    AVL                     ; DE = L
+        ld      hl,(ASLK)
+        add     hl,de
+        ld      de,12
+        or      a
+        sbc     hl,de                   ; ASLK + L - 12
+        jp      p,.a3
+        ld      hl,36                   ; (as the rule: below zero, 36 ticks)
+.a3:    ex      de,hl
+        pop     hl
+        call    UMIN
+        ld      a,h
+        or      l
+        jr      nz,.a4
+        inc     hl
+.a4:    ld      a,4
+        ret
+; AVGAFT: after a searched move (RESB's kind 0) of an AVG level: BANK += A - used (held to -16384 .. 16383),
+; ASLK = min(ASLK + L - used, 16383). Clobbers AF, DE, HL.
+AVGAFT: call    LEVTYPE
+        or      a
+        ret     nz                      ; not an AVG level
+        ld      a,(RESB + R_KIND)
+        or      a
+        ret     nz                      ; a book or only move: no accounts
+        call    SECS50
+        ld      (AVT),hl
+        ld      de,(RESB + R_TICKS)
+        ld      hl,(BANK)
+        ld      bc,(AVT)
+        add     hl,bc
+        or      a
+        sbc     hl,de
+        ld      de,16383                ; (the low bound cannot be crossed: a hard limit is below A there)
+        call    SLT
+        jr      c,.f1
+        ex      de,hl
+.f1:    ld      (BANK),hl
+        call    AVL
+        ld      hl,(ASLK)
+        add     hl,de
+        ld      de,(RESB + R_TICKS)
+        or      a
+        sbc     hl,de
+        ld      de,16383
+        call    SLT
+        jr      c,.f2
+        ex      de,hl
+.f2:    ld      (ASLK),hl
+        ret
+; AVL: DE = L = A + A/16 (A in AVT). Clobbers AF.
+AVL:    push    hl
+        ld      hl,(AVT)
+        ld      d,h
+        ld      e,l
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        add     hl,de
+        ex      de,hl
+        pop     hl
+        ret
+; SLT: CY = HL < DE, signed. Clobbers AF.
+SLT:    ld      a,h
+        xor     d
+        jp      m,.s1                   ; signs differ: HL is the smaller when it is negative
+        push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret
+.s1:    ld      a,h
+        rla
+        ret
+; UMIN: HL = min(HL, DE), unsigned. Clobbers AF.
+UMIN:   push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret     c
+        ex      de,hl
         ret
 
 ;------------------------------------------------------------------------------
@@ -843,6 +1019,7 @@ COMPMV: call    KFLUSH
         ld      de,RESB
         ld      bc,R_PV + 6
         ldir
+        call    AVGAFT                  ; the average manager's accounts
         ld      bc,STATROW * 256 + 31
         ld      a,' '
         call    PRCHAT                  ; the spinner off
@@ -873,16 +1050,13 @@ CBTHINK:
         ld      de,MSGBUF
         ld      hl,T_THINK
         call    STRCPY
-        ld      hl,T_DEPTH
+        ld      hl,T_DEPTH              ; "Thinking d  5|best e2e4"
         call    STRCPY
         ld      l,(ix + R_DEPTH)
         ld      h,0
         call    NUM3
-        ld      a,' '
-        ld      (de),a
-        inc     de
-        ld      (de),a
-        inc     de
+        ld      hl,T_BEST
+        call    STRCPY
         ld      a,(ix + R_BEST)
         call    SQ64
         call    SQTXT
@@ -900,11 +1074,36 @@ CBTHINK:
 SETSTAT:
         push    hl
         ld      b,STATROW
-        call    CLRROW
-        pop     hl
-        ld      bc,STATROW * 256 + 0
+        call    CLRPAN
+        ld      b,STATROW + 1
+        call    CLRPAN
+        pop     de                      ; DE = the text: line 1, then after "|" line 2
+        ld      bc,STATROW * 256 + PANCOL
+.s1:    push    bc
+        call    SCRAD
+        pop     bc
+.s2:    ld      a,(de)
+        or      a
+        jr      z,.s4
+        inc     de
+        cp      "|"
+        jr      z,.s3
+        push    de
+        push    bc
+        call    PRCH
+        pop     bc
+        pop     de
+        jr      .s2
+.s3:    inc     b
+        jr      .s1
+.s4:    ld      bc,STATROW * 256 + PANCOL
+        ld      d,32 - PANCOL - 1       ; (column 31 is the thinking bar's)
         ld      e,C_STAT
-        jp      PRATA
+        call    ATTR
+        ld      bc,(STATROW + 1) * 256 + PANCOL
+        ld      d,32 - PANCOL
+        ld      e,C_STAT
+        jp      ATTR
 
 ; SHOWSTAT: the state of the game in words. Clobbers all registers.
 SHOWSTAT:
@@ -920,7 +1119,10 @@ SHOWSTAT:
         ex      de,hl
         ld      de,MSGBUF
         call    STRCPY
-        ld      a,(OVER)                ; the score: mate and time decide, the rest draw
+        ld      a,"|"                   ; the score on line 2: mate and time decide, the rest draw
+        ld      (de),a
+        inc     de
+        ld      a,(OVER)
         ld      hl,T_DRAW
         cp      E_MATE
         jr      z,.win
@@ -959,7 +1161,7 @@ SHOWSTAT:
         ld      a,(CHKSQ)
         cp      64
         jr      nc,.s4
-        ld      hl,T_CHECK
+        ld      hl,T_CHECK              ; "|Check!"
         call    STRCPY
 .s4:    xor     a
         ld      (de),a
@@ -968,7 +1170,7 @@ SHOWSTAT:
 
 ; DRAWIN: the input line "> e2e4_"
 DRAWIN: ld      b,INROW
-        call    CLRROW
+        call    CLRPAN
         ld      de,MSGBUF
         ld      a,'>'
         ld      (de),a
@@ -988,7 +1190,7 @@ DRAWIN: ld      b,INROW
         inc     de
         xor     a
         ld      (de),a
-        ld      bc,INROW * 256 + 0
+        ld      bc,INROW * 256 + PANCOL
         ld      hl,MSGBUF
         ld      e,C_INPUT
         jp      PRATA
@@ -999,20 +1201,20 @@ DRAWIN: ld      b,INROW
 REDRAW: ld      a,1
         ld      (CLKVIS),a
         call    CLS
-        ld      bc,0 * 256 + 0
-        ld      hl,T_NAME
+        ld      bc,0 * 256 + PANCOL
+        ld      hl,T_NAME1
+        ld      e,C_TITLE
+        call    PRATA
+        ld      bc,1 * 256 + PANCOL
+        ld      hl,T_NAME2
         ld      e,C_TITLE
         call    PRATA
         call    DRAWBRD
         call    DRAWPAN
         call    SHOWSTAT
         call    DRAWIN
-        ld      bc,KEYROW * 256 + 0
+        ld      bc,KEYROW * 256 + PANCOL
         ld      hl,T_KEYS1
-        ld      e,C_LABEL
-        call    PRATA
-        ld      bc,(KEYROW + 1) * 256 + 0
-        ld      hl,T_KEYS2
         ld      e,C_LABEL
         jp      PRATA
 
@@ -1761,178 +1963,6 @@ EDITEND:
 .ill:   ld      hl,T_BADPOS
         jp      SETSTAT
 
-; MKFEN: the program's board and A = the side to move -> FENBUF (castling rights from the home
-; squares, no e.p., clocks 0 1). Clobbers all registers.
-MKFEN:  ld      (EDTMP),a
-        ld      de,FENBUF
-        ld      c,56                    ; rank 8 first: squares 56-63, then 48-55 ...
-.r1:    ld      b,8
-        ld      l,0                     ; L = empty squares in a row
-.f1:    push    hl
-        ld      a,c
-        ld      hl,UBRD
-        call    ADDA
-        ld      a,(hl)
-        pop     hl
-        or      a
-        jr      nz,.f2
-        inc     l
-        jr      .f4
-.f2:    push    af
-        ld      a,l
-        or      a
-        jr      z,.f3
-        add     a,'0'
-        ld      (de),a
-        inc     de
-        ld      l,0
-.f3:    pop     af
-        push    hl
-        ld      hl,T_FENW               ; " PNK-BRQ" and " pnk-brq"
-        bit     3,a
-        jr      z,.f31
-        ld      hl,T_FENB
-.f31:   and     7
-        call    ADDA
-        ld      a,(hl)
-        pop     hl
-        ld      (de),a
-        inc     de
-.f4:    inc     c
-        djnz    .f1
-        ld      a,l
-        or      a
-        jr      z,.f5
-        add     a,'0'
-        ld      (de),a
-        inc     de
-.f5:    ld      a,c
-        sub     16                      ; the next rank down
-        ld      c,a
-        jr      c,.r2
-        ld      a,'/'
-        ld      (de),a
-        inc     de
-        jr      .r1
-.r2:    dec     de                      ; (no '/' after rank 1: none was written)
-        inc     de
-        ld      a,' '
-        ld      (de),a
-        inc     de
-        ld      a,(EDTMP)
-        or      a
-        ld      a,'w'
-        jr      z,.s1
-        ld      a,'b'
-.s1:    ld      (de),a
-        inc     de
-        ld      a,' '
-        ld      (de),a
-        inc     de
-        push    de                      ; castling: K on e1 with R on h1 / a1; k on e8 with r on h8 / a8
-        ld      b,0
-        ld      hl,UBRD + 4
-        ld      a,(hl)
-        cp      3
-        jr      nz,.c2
-        ld      a,(UBRD + 7)
-        cp      6
-        jr      nz,.c1
-        ld      a,'K'
-        ld      (de),a
-        inc     de
-        inc     b
-.c1:    ld      a,(UBRD + 0)
-        cp      6
-        jr      nz,.c2
-        ld      a,'Q'
-        ld      (de),a
-        inc     de
-        inc     b
-.c2:    ld      a,(UBRD + 60)
-        cp      11
-        jr      nz,.c4
-        ld      a,(UBRD + 63)
-        cp      14
-        jr      nz,.c3
-        ld      a,'k'
-        ld      (de),a
-        inc     de
-        inc     b
-.c3:    ld      a,(UBRD + 56)
-        cp      14
-        jr      nz,.c4
-        ld      a,'q'
-        ld      (de),a
-        inc     de
-        inc     b
-.c4:    pop     hl
-        ld      a,b
-        or      a
-        jr      nz,.c5
-        ld      a,'-'
-        ld      (de),a
-        inc     de
-.c5:    ld      hl,T_FENEND             ; " - 0 1"
-        call    STRCPY
-        xor     a
-        ld      (de),a
-        ret
-
-;------------------------------------------------------------------------------
-; TITLE - the title page, until a key
-;------------------------------------------------------------------------------
-TITLE:  xor     a
-        ld      (CLKVIS),a
-        call    CLS
-        ld      hl,TITLET
-        ld      b,4
-.t1:    ld      a,(hl)
-        cp      0FFh
-        jr      z,.t3
-        push    hl
-        call    STRLEN                  ; centred
-        ld      c,a
-        ld      a,32
-        sub     c
-        srl     a
-        ld      c,a
-        pop     hl
-        push    hl
-        ld      e,C_TEXT
-        ld      a,b
-        cp      4
-        jr      nz,.t2
-        ld      e,C_TITLE
-.t2:    call    PRATA
-        pop     hl
-        call    STRLEN
-        inc     a
-        call    ADDA
-        inc     b
-        inc     b
-        jr      .t1
-.t3:    ld      de,MSGBUF               ; the engine's name and the release
-        ld      hl,T_ENGINE
-        call    STRCPY
-        ld      hl,(ENAME)
-        call    STRCPY
-        xor     a
-        ld      (de),a
-        ld      hl,MSGBUF
-        call    STRLEN
-        ld      c,a
-        ld      a,32
-        sub     c
-        srl     a
-        ld      c,a
-        ld      b,6
-        ld      hl,MSGBUF
-        ld      e,C_TEXT
-        call    PRATA
-        call    KFLUSH
-        jp      GETKEY
-
 ; the main loop's variables
 DSQ:      DB 0
 DCELL:    DW 0
@@ -1950,4 +1980,5 @@ EDSTM:    DB 0
 EDTMP:    DB 0
 LINELEN:  DB 0
 RESB:     DS R_PV + 6
+AVT:      DW 0                  ; the AVG level's A (ticks)
 EMPTY:    DS 32

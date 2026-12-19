@@ -513,11 +513,17 @@ PEQH    EQU 2
 ; engine lives and how it reaches more memory than 64 KB, never a search or evaluation byte's meaning.
 ;   MACH 0  the MSX (default): code at 0100h-3FFFh, RAM 4000h-7FFFh, mapper segments in page 2 (8000h-BFFFh)
 ;   MACH 1  the ZX Spectrum 48K: the same 32 KB moved up by 8000h into the uncontended RAM: code at 8100h-BFFFh,
-;           RAM C000h-FFFFh; no segment (the program calls ENG_INIT with B bit 1, keep page 2: the table, the
-;           bitbase and the book are off, and no OUT reaches the ULA's port FEh)
+;           RAM C000h-FFFFh; no segment (the program calls ENG_INIT with B bit 1, keep page 2: no bitbase, no book,
+;           and SEGOUT is empty, as the ULA owns port FEh). Without ZXTT the table is off; with -DZXTT=1 it is
+;           CalcSim Chess C64's one table of 3.5 KB (14 pages, 512 entries, TTSM = TTJM = 0) at WIN = 5B00h-68FFh in
+;           the program's RAM, which the program leaves to it: the geometry of the harness's flat MSX model, so the
+;           two search node for node
 ; CB is the code's base (ORG CB + 0100h), RB the RAM's (vars.asm), WIN the 16 KB segment window.
         IFNDEF MACH
         DEFINE MACH 0
+        ENDIF
+        IFNDEF ZXTT
+        DEFINE ZXTT 0                   ; MACH 1 only: the flat table at 5B00h (below)
         ENDIF
         IF MACH = 0
 CB      EQU     0000h
@@ -527,8 +533,13 @@ WIN     EQU     8000h
         IF MACH = 1
 CB      EQU     8000h
 RB      EQU     0C000h
+        IF ZXTT
+WIN     EQU     5B00h                   ; ZXTT: the table, 14 pages in the program's RAM (5B00h-68FFh), CalcSim Chess
+                                        ; C64's geometry (TTSM = TTJM = 0), switched on by ENG_INIT
+        ELSE
 WIN     EQU     0000h                   ; no window: TTOFF; the table's symbols point at the ROM, so a stray
                                         ; table access cannot write RAM (and traps in the harness)
+        ENDIF
         ELSE
         DISPLAY "MACH: 0 (MSX) or 1 (ZX Spectrum 48K)"
         ASSERT  0
@@ -582,6 +593,12 @@ API_TAB:
         INCLUDE "tables.asm"
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"
+        IF MACH = 1
+; ZX Spectrum: the bytes between the code's end and ZB2 are the program's (ZXGAP .. ZXGAPE - 1): nothing of the engine
+; reads or writes them (the harness traps a write), and the program loads its title and key pages there.
+ZXGAP   EQU     CODEEND
+ZXGAPE  EQU     ZB2
+        ENDIF
         ASSERT  CODEEND <= ZB2, "the program reaches the key tables"
         IF FSEE
 ; SEE lives in ZB2's page 0 after ZCE4 (3000h-3083h: 33 entries of 4 bytes,

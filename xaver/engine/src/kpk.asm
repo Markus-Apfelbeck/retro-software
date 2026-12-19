@@ -145,7 +145,7 @@ KPKEV:  push    de
         ld      a,(KPKSA)
         jr      z,.m1
         ld      a,(KPKSD)
-.m1:    out     (0FEh),a                ; (TTFIND maps the table's own segment again)
+.m1:    SEGOUT                          ; (TTFIND maps the table's own segment again)
         ld      a,c                     ; p = 6 x file + rank - 1
         and     7
         ld      l,a
