@@ -111,7 +111,8 @@ The PET and the VC 20 share their shell (`cbm/`); the two copies are identical.
 
 ## 6. The gates
 
-Every gate below ran on 19 Dec 2026 before the front ends were switched. The harness is the project's 6502 test
+The byte gates ran at every step of the move into this tree, each before the machine's copy was deleted; the node
+gates ran on 19 Dec 2026 on the cores this tree builds (`../build.sh`). The harness is the project's 6502 test
 harness (flat 64 KB of RAM at 985,248 Hz, or the C128's two banks through its model of the MMU), the search a
 fixed-depth-4 THINK from a fresh INITT and FEN on each position, the result per position its best move, score and
 node count, and per set the total and a fingerprint over all of them. The sets are the 36 go positions and the
@@ -122,7 +123,22 @@ of its release against the released engine:
 
 | Machine | Released engine | From `leo/engine` | 36 positions, depth 4 | 1,000 positions, depth 4 |
 |---|---|---|---|---|
-@@GATE_TABLE@@
+| C64 (2026.3) | the test core of 2026.3, `5511780f` | `core-c64.prg`, the same bytes | 91,804 nodes, `20024aa1a6d74556` | 2,594,199 nodes, `400fe053a1361ac0` |
+| C64 (2026.2) | the test core of 2026.2, `cd31ee3f` | `core-c64-vii.prg`, the same bytes | 91,888, `a3c868d61182c9aa` | 2,589,831, `529229e081345e2f` |
+| VC 20 | LEO VII on the VC 20's map (its release gate: node for node the C64 2026.2 core) | `core-vc20-vii.prg`; the program's image the same bytes | 91,888, `a3c868d61182c9aa`: every position as the C64's | 2,589,831, `529229e081345e2f`: every position as the C64's |
+| PET | the PET map's test core of the release, `aaa9d1da` (the core of its 400-game match against the C64) | `core-pet-vii.prg`, the same bytes | 96,513, `f7397b94022f8429` | 2,682,449, `53ee38729d8ef49a` |
+| NES | LEO VII on the NES map (the cartridge's engine) | `core-nes-vii.prg`; the cartridge the same bytes | 91,888, `a3c868d61182c9aa`: every position as the C64's | 2,589,831, `529229e081345e2f`: every position as the C64's |
+| C128 | the core of the c128-tt8 test, `dd61b1b8` | `core-c128-vii.prg`, the same bytes | 90,998, `7e4752b5ac4c50eb` | 2,577,548, `953ffa8b3eeda70f` |
+
+Every core the tree builds at a release's version is that release's engine byte for byte, so its search is the
+released search on any position; the table records it on the gate sets, and where a machine claims the C64's
+search (the VC 20, the NES) every one of the 1,036 positions gives the C64 core's move, score and node count. The
+C128 core of the c128-tt8 test also searches the 36 positions at depth 5 in 239,922 nodes, fingerprint
+`7f4013ae6f151c4a`, the figure that test recorded in the harness's model of the MMU and in the museum's C128.
+
+The current engine on every machine (LV 71): the VC 20's and the NES's cores search every position of both sets as
+the C64's LEO VII.1 core (91,804 and 2,594,199 nodes); the PET's quarter table gives 96,717 and 2,688,115; the
+C128's table 90,843 and 2,576,135 (`SIGNATURES` has every row).
 
 **(b) Byte identity.** Every published image is built from `leo/engine` and compared byte for byte by its machine's
 `build.sh`: the C64's eight products of 2026.3 (exhibit `ef2b2e80`, play disk `4718d60c`, bot, match, loader, the
