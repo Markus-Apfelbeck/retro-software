@@ -8,7 +8,8 @@ All three media are new (`calcsim-chess-msx-2026.5.dsk`, `calcsim-chess-msx-2026
 turbo R's R800, as before.
 
 - **New: Xaver III searches exactly Xaver II's trees in about a quarter less time a node** (`engine/src/core.asm`,
-  the option set `XV 3`, the default: Xaver II's options, the speed options `FSPEED` and the layout `FOVL`). On 36
+  the option set `XV 3`, the default: Xaver II's options, the fourteen speed options of `FSPEED` and the layout
+  `FOVL`). On 36
   test positions and on 1,000 positions taken from games, 2,048 nodes each, Xaver III gives Xaver II's move, score,
   depth and node count and the same tree fingerprint (at every node the ply, the depth, the window and the move, at
   full-width nodes the position key), on the Z80 and on the R800; Z80 and R800 search node for node alike; the
@@ -50,27 +51,28 @@ turbo R's R800, as before.
   | Test | Machine | Games | Score | Elo |
   |---|---|---|---|---|
   | Xaver III v Xaver II | MSX2, Z80, 128 KB | 2,000 | 0.586 | +60.2 [+47.7, +72.8] |
-  | Xaver III v Xaver II | turbo R, R800, 256 KB | 600 | @R8_SCORE@ | @R8_ELO@ |
+  | Xaver III v Xaver II | turbo R, R800, 256 KB | 598 | 0.591 | +64.0 [+40.6, +88.1] |
   | Xaver III v Xaver 1 | MSX2, Z80, 128 KB | 1,000 | 0.692 | +140.6 [+121.3, +160.8] |
 
-  The opening lines of these tests had been played by no earlier test. An earlier build with ten of the thirteen speed
-  options (without `FTHV`, `FEVF`, `FEVI`, `FGCJ` and the vector-first test of `FSEU`) scored +47.2 [+27.3, +67.3]
-  against Xaver II at 10 seconds on the Z80 (800 games). These are self-play results: they measure Xaver III against
-  its predecessors on one scale and say nothing direct about the strength against another program. Nor do they
-  add up: Xaver II's +30.0 against Xaver 1 (2026.4) and Xaver III's +60.2 against Xaver II are less than the
-  +140.6 measured directly; results between versions of one engine are not transitive, and the direct test is the
-  figure for Xaver III against Xaver 1. In its games Xaver 1 spent 17,783 Z80 T-states a node and reached 3.78
-  plies, Xaver III 14,545 and 3.95.
+  The opening lines of these tests had been played by no earlier test. The turbo R test was registered with 600 games;
+  one pair is void because a game reached the 400-ply limit that applies to both engines. An earlier build with ten of
+  the fourteen speed options (without `FTHV`, `FEVF`, `FEVI`, `FGCJ` and the vector-first test of `FSEU`) scored +47.2
+  [+27.3, +67.3] against Xaver II at 10 seconds on the Z80 (800 games). These are self-play results: they measure
+  Xaver III against its predecessors on one scale and say nothing direct about the strength against another program.
+  Nor do they add up: Xaver II's +30.0 against Xaver 1 (2026.4) and Xaver III's +60.2 against Xaver II are less than
+  the +140.6 measured directly; results between versions of one engine are not transitive, and the direct test is the
+  figure for Xaver III against Xaver 1. In its games Xaver 1 spent 17,783 Z80 T-states a node and reached 3.78 plies,
+  Xaver III 14,545 and 3.95.
 - **Cost a node,** in T-states of the Z80 and cycles of the R800:
 
   | Measure | Z80, Xaver II → Xaver III | R800, Xaver II → Xaver III |
   |---|---|---|
-  | in the 10-second games above | 18,927 → 14,568 (-23.0 %) | @R8_CPN@ |
+  | in the 10-second games above | 18,927 → 14,568 (-23.0 %) | 6,386 → 5,132 (-19.6 %) |
   | 1,000 positions from games, 2,048 nodes each | 19,535 → 14,789 (-24.3 %) | 6,802 → 5,322 (-21.8 %) |
   | 36 test positions, 2,048 nodes each | 16,269 → 14,375 (-11.6 %) | 5,702 → 5,169 (-9.4 %) |
 
   In the Z80's 10-second games Xaver III searched 2,350 nodes a move against 1,825 and reached a mean depth of 4.02
-  plies against 3.71@R8_DEPTH@.
+  plies against 3.71; in the R800's, 13,469 nodes against 10,879 and 6.09 plies against 5.83.
 - **Xaver II and Xaver 1 stay buildable byte for byte:** `-DXV=2` assembles Xaver II (sha256 `b3163348...`) and
   `-DXV=1` Xaver 1 (`171b6130...`); `build.sh` checks all three engines against `engine/SIGNATURES`.
 - **Tested in this cycle, not adopted:** a fork term in the quiescence's stand-pat score (+0.9 [-8.8, +10.5] at
@@ -78,9 +80,9 @@ turbo R's R800, as before.
   from depth 3 (-3.0 [-16.1, +10.2], 1,998 games); for the turbo R, at 16,384 nodes a move, a larger transposition
   table (-0.6 [-22.4, +21.3], 600 games), a deeper null-move reduction from depth 6 (+5.8 [-7.9, +19.5], 1,198
   games), late-move pruning, a transposition-table probe in the quiescence and history aging (each stopped with a
-  negative estimate); two new opening books, at 10 seconds a move on the Z80,
-  one chosen with a stronger engine's help and one by Xaver II's own deeper search (-3.6 [-12.3, +5.0] and -12.5
-  [-22.3, -2.8] against the 2026.1 book, 2,000 games each). The 2026.1 book stays.
+  negative estimate); two new opening books, one chosen with a stronger engine's help and one by Xaver II's own
+  deeper search (-3.6 [-12.3, +5.0] and -12.5 [-22.3, -2.8] against the 2026.1 book at 10 seconds a move on the
+  Z80, 2,000 games each). The 2026.1 book stays.
 - **Checked:** perft, the incremental key and score against a recomputation, the undo, repetition, key-collision,
   table, bitbase, API and soft-stop tests; the three media started on an emulated Philips NMS 8245 (MSX2) and
   Panasonic FS-A1ST (turbo R) in the project's MSX core, each playing two engine moves from a typed opening; the 17

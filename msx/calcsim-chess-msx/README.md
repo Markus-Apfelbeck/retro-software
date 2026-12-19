@@ -112,14 +112,15 @@ the passed-pawn term, recomputed in end games on almost every move, is now kept 
 pawns alone and recomputed from the pawns' own slots; the capture generator and the exchange evaluation walk their
 piece lists unrolled; the attack tests read the board's off-board marker and skip the piece kinds the attacker no
 longer has; the kings' table values sit in the evaluation's value pages; and in check a move that cannot end the
-check is no longer made at all. Thirteen such options, each checked against Xaver II's tree fingerprint on 1,036
+check is no longer made at all. Fourteen such options, each checked against Xaver II's tree fingerprint on 1,036
 positions on both processors, take 24.3 % off the Z80's time a node on positions from games and 21.8 % off the
-R800's. The layout work found 800 bytes for future code outside the 12 KB below 3000h without any mapper segment,
-so the engine still plays on machines that give it none. In 10-second games on the MSX2 Xaver III searched 2,350
-nodes a move against Xaver II's 1,825 and reached 4.02 plies against 3.71, and scored +60.2 [+47.7, +72.8] (2,000
-games); on the turbo R's R800 @R8_SENT@. What was not adopted is recorded too: a fork term in the quiescence, a
-penalty for early queen moves and null-move pruning one ply lower played within a few Elo of zero at a fixed number
-of nodes; larger tables, other null-move reductions, late-move pruning and a table probe in the quiescence did not
+R800's. The layout work moved 800 bytes of rarely run code out of the 12 KB below 3000h into RAM that every machine
+has, without any mapper segment, so the engine still plays on machines that give it none and the next changes have
+room. In 10-second games on the MSX2 Xaver III searched 2,350 nodes a move against Xaver II's 1,825 and reached 4.02
+plies against 3.71, and scored +60.2 [+47.7, +72.8] (2,000 games); on the turbo R's R800 it searched 6.09 plies
+against 5.83 and scored +64.0 [+40.6, +88.1] (598 games). What was not adopted is recorded too: a fork term in the
+quiescence, a penalty for early queen moves and null-move pruning one ply lower played within a few Elo of zero at
+a fixed number of nodes; larger tables, other null-move reductions, late-move pruning and a table probe in the quiescence did not
 gain on the turbo R; and two new opening books, one of them leaving clearly better positions after eight moves by a
 stronger engine's judgement, did not score better than the 2026.1 book in self-play (-3.6 [-12.3, +5.0] and -12.5
 [-22.3, -2.8], 2,000 games each).

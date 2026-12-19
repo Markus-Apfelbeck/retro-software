@@ -69,8 +69,10 @@
 ; node, about a quarter less time a node, 914 bytes free below 3000h instead of
 ; 370. At 10 s a move in self-play against Xaver II: +60.2 Elo [+47.7, +72.8]
 ; on the MSX2's Z80 (128 KB, 2,000 games; 14,568 against 18,927 T a node in
-; those games, depth 4.02 against 3.71), @R8_HDR@
-; against Xaver 1 on the Z80 +140.6 [+121.3, +160.8] (1,000 games; 95 % intervals).
+; those games, depth 4.02 against 3.71), +64.0 [+40.6, +88.1] on the turbo
+; R's R800 (256 KB, 598 games; 5,132 against 6,386 cycles a node); and
+; against Xaver 1 on the Z80 +140.6 [+121.3, +160.8] (1,000 games); 95 %
+; intervals.
 ;
 ; Speed options (FSPEED, December 2026; on in XV 3, off in XV 1 and XV 2). Each one
 ; searches exactly Xaver II's trees: per position the same move, score, depth,
