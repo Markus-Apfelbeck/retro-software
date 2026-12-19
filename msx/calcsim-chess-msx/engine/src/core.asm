@@ -427,7 +427,7 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
         IFNDEF FTHG
-        DEFINE FTHG FSPD2               ; 1: THRT generates the mover's attacked squares instead of walking the enemy slots
+        DEFINE FTHG 0                   ; 1: THRT generates the mover's attacked squares instead of walking the enemy slots
         ENDIF
         IFNDEF FSEG
         DEFINE FSEG FSPD2               ; 1: SEELVA finds the attackers from the target outward (see2.asm)
@@ -440,8 +440,11 @@ PEQH    EQU 2
         DISPLAY "FSEA is a form of the slot walk that FSEG replaces: one or the other"
         ASSERT  0
         ENDIF
+        IFNDEF FPKU
+        DEFINE FPKU 0                   ; 1: PICK's scan two entries a round (search.asm)
+        ENDIF
         IFNDEF FPBB
-        DEFINE FPBB FSPD2                  ; 1: PPEV's pawn part from the pawns' placement PBB, kept by MAKE/UNMAKE in the end
+        DEFINE FPBB 0                      ; 1: PPEV's pawn part from the pawns' placement PBB, kept by MAKE/UNMAKE in the end
         ENDIF                           ; game, by rank masks instead of the slot scan (makemove.asm PBPASS)
         IF FPBB && !(FPPX && FPPF && FPPL && FPPC && (PEND & 1) && FTP)
         DISPLAY "FPBB computes FPPF/FPPC's pawn part (PEND's PENDA added after) and keeps PBB in FPPX's MAKE paths"

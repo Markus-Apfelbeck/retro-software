@@ -370,8 +370,13 @@ RAYD:   ld      l,c
 ; [1] C. Donninger, "Null move and deep search", ICCA Journal 16/3 (1993),
 ;     137-143.
 ;------------------------------------------------------------------------------
-        IF FTHR && !FTHG
-THRT:   ld      a,(MTO)
+        IF FTHR
+        IF FTHG
+THRTW:                                  ; (FTHG: the slot walk serves the sliders)
+        ELSE
+THRT:
+        ENDIF
+        ld      a,(MTO)
         ld      e,a                     ; E = the mover's square
         ld      l,a
         ld      h,BRDH

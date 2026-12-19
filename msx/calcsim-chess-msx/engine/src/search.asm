@@ -1238,6 +1238,18 @@ HLAST:  ld      a,(STM)
         ret
         ENDIF
 
+        IF FPKU
+        MACRO   PKENT                   ; (FPKU) PICK's test of the next entry (HL + DE: its score byte)
+        add     hl,de
+        ld      a,(hl)
+        cp      c
+        jr      c,1F                    ; not strictly better: the first maximum wins
+        inc     a
+        ld      c,a
+        ld      (PKBEST),hl
+1:
+        ENDM
+        ENDIF
 ;------------------------------------------------------------------------------
 ; PICK - selection: the best-scored move left is swapped to MVCUR
 ;
@@ -1287,6 +1299,18 @@ PICK:   ld      de,(MVHI)               ; (ATEND inline) HL = MVCUR, DE = MVHI
         dec     b
         jr      z,.done
         ld      de,4
+        IF FPKU
+; (FPKU) The scan two entries a round: the count halved, an odd entry first; one DJNZ for two entries.
+        srl     b
+        jr      nc,.scan
+        PKENT
+        inc     b
+        dec     b
+        jr      z,.done
+.scan:  PKENT
+        PKENT
+        djnz    .scan
+        ELSE
 .scan:  add     hl,de
         ld      a,(hl)
         cp      c
@@ -1295,6 +1319,7 @@ PICK:   ld      de,(MVHI)               ; (ATEND inline) HL = MVCUR, DE = MVHI
         ld      c,a
         ld      (PKBEST),hl
 .next:  djnz    .scan
+        ENDIF
 .done:  dec     c
         jr      nz,.swap
         ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
@@ -1899,14 +1924,15 @@ PERFT: PERFTB
 ; and with it GCT's page stay where they were)
 ;------------------------------------------------------------------------------
         IF FTHR && FTHG
-;   (FTHG) The same answer found from the mover's side: the squares the piece
-;   on MTO attacks are generated (a pawn's two captures, the knight's or the
-;   king's steps, a slider's rays up to the first piece) and the piece on each
-;   is judged by the same value rule (THV). A quiet move's piece reaches few
-;   squares, while the slot walk tested the geometry of every enemy piece:
-;   about 1,770 T a call on the Z80 (0.175 calls a node on the 1,000 game
-;   positions). Whether any victim qualifies does not depend on the order in
-;   which the victims are met, so LMR decides as before: the same trees.
+;   (FTHG) For a pawn, knight or king the same answer found from the mover's
+;   side: the squares it attacks (a pawn's two captures, the eight steps) are
+;   looked at and the piece on each is judged by the same value rule (THV),
+;   instead of testing the geometry of every enemy piece (the slot walk, about
+;   1,770 T a call on the Z80). A bishop, rook or queen keeps the slot walk
+;   (THRTW): generating its lines measured dearer on the mate set (+1.8 %
+;   a node) for little on the game positions. Whether any victim qualifies
+;   does not depend on the order in which the victims are met, so LMR decides
+;   as before: the same trees.
 THRT:   ld      a,(MTO)
         ld      e,a                     ; E = the mover's square
         ld      l,a
@@ -1927,32 +1953,8 @@ THRT:   ld      a,(MTO)
         jr      z,.step                 ; a knight: its eight steps
         ld      hl,DIRS
         dec     a
-        jr      z,.step                 ; the king: its eight steps
-        ld      hl,DIRS + 4             ; 5 a bishop: the diagonals
-        sub     2
-        jr      z,.ray
-        ld      hl,ROOKD                ; 6 a rook: the ranks and files
-        dec     a
-        jr      z,.ray
-        ld      hl,DIRS                 ; 7 the queen: all eight lines
-.ray:   ld      a,(hl)                  ; the next line's step (0: none left)
-        or      a
-        ret     z                       ; A = 0, Z: no threat
-        inc     hl
-        push    hl
-        ld      d,a
-        ld      h,BRDH
-        ld      l,e
-.r1:    ld      a,l
-        add     a,d
-        ld      l,a
-        ld      a,(hl)
-        or      a
-        jr      z,.r1                   ; empty: on along the line
-        call    THV                     ; the first piece on it (or the edge, 80h)
-        pop     hl
-        jr      z,.ray
-        ret
+        jp      nz,THRTW                ; a bishop, rook or queen: the slot walk (its lines reach far; on the
+                                        ; mate set the rays cost more than the walk)
 .step:  ld      a,(hl)                  ; the next step (0: none left)
         or      a
         ret     z
