@@ -412,6 +412,16 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
 ; Speed options of Xaver III.1 (19 Dec 2026, axis S2): node-identical by the same oracle; default off.
+        IFNDEF FAKK
+        DEFINE FAKK 0                   ; 1: ATTKD's king test by one ATK look-up of the vector to the king's square
+        ENDIF                           ; (movegen.asm) instead of the eight steps
+        IFNDEF FSEA
+        DEFINE FSEA 0                   ; 1: FSEU's slot walk with absolute addresses, one copy per side (see2.asm)
+        ENDIF
+        IF FSEA && !FSEU
+        DISPLAY "FSEA is a form of FSEU's walk"
+        ASSERT  0
+        ENDIF
         IFNDEF FPBB
         DEFINE FPBB 0                   ; 1: PPEV's pawn part from the pawns' placement PBB, kept by MAKE/UNMAKE in the end
         ENDIF                           ; game, by rank masks instead of the slot scan (makemove.asm PBPASS)

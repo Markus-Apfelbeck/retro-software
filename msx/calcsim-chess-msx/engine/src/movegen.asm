@@ -204,7 +204,26 @@ ATTKD:  ld      c,a                     ; C = the square
         AKT     0EEh
         AKT     0E1h
         AKT     0DFh
-.king:  ld      a,(ATBY)                ; the king
+.king:
+        IF FAKK
+; (FAKK) The attacking king stands where its slot says (0 White's, 16 Black's; never taken): one look-up of the
+; vector from the square to it in CHKQ's table ATK answers what the eight steps answered (a king step: bit 04h,
+; PBITS). 101 T against 360 on the Z80.
+        ld      a,(ATBY)
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      a,(hl)                  ; the king's square
+        sub     c
+        add     a,77h
+        ld      l,a
+        ld      h,ATKH
+        ld      a,(hl)
+        ld      h,BRDH
+        and     04h
+        jp      nz,AKYES
+        ELSE
+        ld      a,(ATBY)                ; the king
         or      3
         ld      b,a
         AKT     01h
@@ -215,6 +234,7 @@ ATTKD:  ld      c,a                     ; C = the square
         AKT     0Fh
         AKT     0EFh
         AKT     0F1h
+        ENDIF
         IF FATK
         ld      a,(ATBY)                ; (FATK) no rook or queen of that colour: no orthogonal rays
         or      EPCNL + 6

@@ -64,6 +64,28 @@ SEELVA: ld      b,0FFh                  ; B = the best value so far (none)
         ld      a,iyh
         xor     8
         ld      iyh,a
+        IF FSEA
+; (FSEA) One unrolled walk per side with the slots' absolute addresses: LD A,(nn) instead of LD A,(IX+k), 14 T
+; against 21 on the Z80 and about half the R800's cycles (the indexed load's displacement fetch and wait), for
+; 128 more bytes. Without it FSEU's walk cost the R800 about what the loop did.
+        jp      nz,SEELVB
+SLK_    DEFL    0
+        DUP     16
+        ld      a,(PLIST+SLK_)
+        cp      0CCh
+        call    nz,SEESL
+SLK_    DEFL    SLK_ + 1
+        EDUP
+        jp      SEELVE
+SEELVB:
+        DUP     16
+        ld      a,(PLIST+SLK_)
+        cp      0CCh
+        call    nz,SEESL
+SLK_    DEFL    SLK_ + 1
+        EDUP
+SEELVE:
+        ELSE
         add     a,a
         ld      ixl,a                   ; IX = PLIST + slot 0 or 16
         ld      ixh,PLISTH
@@ -74,6 +96,7 @@ SLK_    DEFL    0
         call    nz,SEESL                ; on the board: does it attack the target?
 SLK_    DEFL    SLK_ + 1
         EDUP
+        ENDIF
         ld      a,b
         cp      0FFh
         ret     z                       ; (NC) none
