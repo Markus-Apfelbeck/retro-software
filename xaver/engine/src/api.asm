@@ -147,10 +147,11 @@ ENG_INIT:
         ld      hl,ANAME
         ret
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
-        IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && (!FSEEO || (FAKK && FSEG && FCKD && FAVD && FKPS))
+        IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && (!FSEEO || (FAKK && FSEG && FCKD && (FAVD || MACH) && FKPS))
         IF FPPX && FPPF && FPPL && FPPS && FKEV && FEVI && FMK1 && FGCU && FGCJ && FSEU && F88 && FATK && FTHV && FEVF && FOVL
         IF FSEEO
-ANAME:  DB      "Xaver III.1", 0                ; 2026.6: Xaver III with FSPD2, the losing captures late, the avoid list and FKPS
+ANAME:  DB      "Xaver III.1", 0                ; 2026.6: Xaver III with FSPD2, the losing captures late, the avoid list and FKPS (the ZX
+                                                ; Spectrum's builds without the avoid list: no room for it)
         ELSE
 ANAME:  DB      "Xaver III", 0                  ; 2026.5: Xaver II's search and evaluation with every speed option and the overlay layout
         ENDIF
