@@ -1,0 +1,426 @@
+; LEO, the 6502 chess engine of CalcSim Chess (LEO VII.1; LV 70: LEO VII). MicroChess: Copyright 1976 Peter Jennings benlo.com; MIT.
+; LEO (CalcSim Chess C64's engine, "edition B0" in its history): memory layout and variables.
+; The algorithm and the data semantics are CalcSim Chess Poly-88's (Copyright 1976 Peter Jennings benlo.com, MIT;
+; 2026 completion); the code is new native 6510 code. Names follow the 8080 edition where the harness and the
+; identity gates use them.
+;
+; Memory map of the engine (the C64 shell's cells are in program/disp.a and program/input.a; docs/DESIGN.md has the
+; whole map and its history). All tables are page-aligned where an index register addresses them by page.
+;
+;   $02-$8F   zero page: the engine's pointers and hot cells (below)
+;   $DA       GMODE (the shell's zero page is $90-$D9; $FC-$FE is the IRQ's "jmp IRQ")
+;   $DB-$DD (FTP, LEO V) SCOREE (2), PHASE
+;   $6000     BRD: the board, 0x88. BRD[sq] = the piece (0 empty; bit 3 = black; bits 0-2: 1 P, 2 N, 3 K, 5 B,
+;             6 R, 7 Q), BRD[sq + 8] = its PLIST slot (the 0x88 off-board half of each rank row).
+;   $6100 DIRT: the line step for a square difference, indexed by (a - b) & $FF (LEO I: no +$77 bias); 0: no line
+;   $6200     SNAP: the game's start position (board 256 + the PLIST..SCORE block, 38)
+;   $6340     VARS: the root's results and the shell's interface cells (RBEST ... DLIM), CAND at $6360
+;   $6380     CMF (FCM), $6400 INBUF (128; the console's, FCONS), $6480 CMT (FCM), $6500 KILLS (4 bytes x 64 plies);
+;             the exhibit (GLYREL): G16, the trays' figurines, in $6380-$64FF
+;   $6600     GAME: the moves played, 3 bytes each (400 plies); $6AC0 GKEYS: 16-bit keys (401)
+;   $6E00     UNDO: the undo records, 16 byte planes of 64 (record n's byte f at UNDO + $40 f + n):
+;               0 from, 1 to, 2 flag, 3 moving piece, 4 its slot, 5 the captured piece (0 none), 6 its slot,
+;               7 its square (differs from "to" for e.p.), 8 CASTL, 9 EPSQ, 10 HMC, 11-12 SCORE,
+;               13-15 the pawn key PK (FPP & PPTAB only). Planes keep each field at one absolute,X address
+;               (5 cycles) instead of a pointer per record. ZKS ($A900) holds the record's Zobrist key.
+;   $7200     FRAMES: SEARCH's per-ply cells, 11 planes of 64 (FR_AL ... FR_MHH); $74C0-$74FF FQV cells
+;   $7500     MVSTK: the move stack, 704 entries x 4 bytes (from, to, flag, order score), to $7FFF; no node
+;             starts above MVLIM (640 entries), so the last node has 64 entries of room.
+;   $8000     SANBUF (the shell's move texts, to $8C7F); $8FA0-$8FDB the FEP/FPC cells
+;   $9000     ZOB: Zobrist keys, 16 pages (see ZOB below)
+;   $A000     ZGK: the game's 32-bit keys, 4 planes of 512; $A800 ZCE; $A900 ZKS
+;   $AA00     per-ply and scalar search cells (TTBF ... the SEE and pawn-term scalars), to $ABFF
+;   $AC00     HIST: the history counters, 4 pages (FHIST), or FPP's pawn table (PPTAB; they exclude each other)
+;   $B000     TTB: the transposition table, 14 pages with FTT2 ($B000-$BDFF)
+;   $BE00 NF (the null move's saved cells, FNULL), or the exhibit's (TABREL) KTBRUN $BE00 and GTRRUN $BF00; $BF68 the countermove cells; $BF80 SEE arrays; $BFE0 pawn files
+;   $C000-    the VIC bank: screen, sprites, LBUF $CB00, TTSF/TTST $CB50, VTAB $CD00-$CFFF (piece values)
+;   $D000-    under I/O: FONT and the FBOOK2 books (read through BKRDIO)
+;
+; RAM under the BASIC ROM ($A000-$BFFF) is plain RAM here: the program runs with $01 = $35.
+;
+;*** The machine: MACH and the page relocations
+; One source serves every machine LEO runs on; the machines differ in where the engine's data lie, never in what the
+; search does with them (../engine/DESIGN.md). MACH names the machine. Its map file, engine/mach/<machine>.a, which
+; the program sources before this file, sets MACH and the relocations; the C64 needs none:
+;   MACH 0  Commodore 64 (the default): every address as written below.
+;   MACH 1  Commodore 128 in C128 mode: the C64's addresses in RAM bank 0; with TT128 the transposition table's
+;           banks in RAM bank 1 (engine.a, TT128).
+;   MACH 2  VC 20 with 32 KB in blocks 1, 2, 3 and 5: pages moved (mach/vc20.a).
+;   MACH 3  PET 2001, 4032 or 8032 with 32 KB: pages moved, a quarter of the table (mach/pet.a).
+;   MACH 4  NES or Famicom on an MMC5 cartridge with 64 KB of work RAM: pages moved, the books in a ROM bank
+;           (mach/nes.a).
+; The relocations. Every definition in this file (and the few in engine.a) of an address in a page that some machine
+; moves reads `$xxxx + RP_pp`, pp being the address's C64 page, or `RAM+$off + RP_pp - RP_60` for the work area; a
+; few names that share a C64 page with data going elsewhere have a relocation of their own (RN_name). A machine's map
+; moves whole pages, so every low byte, every page alignment and every index the code forms by ORA stays the C64's.
+; With every RP_pp and RN_name 0 this file is the C64's, byte for byte. (History: the LEO light port of 15-16 Dec
+; 2026 made this rewrite mechanically on copies of the source for the PET and the VC 20, and the NES port of
+; 14 Dec 2026 its first form; since 19 Dec 2026 it is the source itself.)
+!ifndef MACH { MACH = 0 }
+!if (MACH < 0) | (MACH > 4) { !error "MACH is 0 (C64), 1 (C128), 2 (VC 20), 3 (PET) or 4 (NES)" }
+CBMLIGHT = (MACH = 2) | (MACH = 3)	; the PET and the VC 20: GTR's run copy within one page at any offset (GT3)
+!ifndef RP_60 { RP_60 = 0 }
+!ifndef RP_61 { RP_61 = 0 }
+!ifndef RP_62 { RP_62 = 0 }
+!ifndef RP_63 { RP_63 = 0 }
+!ifndef RP_64 { RP_64 = 0 }
+!ifndef RP_65 { RP_65 = 0 }
+!ifndef RP_66 { RP_66 = 0 }
+!ifndef RP_67 { RP_67 = 0 }
+!ifndef RP_68 { RP_68 = 0 }
+!ifndef RP_69 { RP_69 = 0 }
+!ifndef RP_6A { RP_6A = 0 }
+!ifndef RP_6B { RP_6B = 0 }
+!ifndef RP_6C { RP_6C = 0 }
+!ifndef RP_6D { RP_6D = 0 }
+!ifndef RP_6E { RP_6E = 0 }
+!ifndef RP_6F { RP_6F = 0 }
+!ifndef RP_70 { RP_70 = 0 }
+!ifndef RP_71 { RP_71 = 0 }
+!ifndef RP_72 { RP_72 = 0 }
+!ifndef RP_73 { RP_73 = 0 }
+!ifndef RP_74 { RP_74 = 0 }
+!ifndef RP_75 { RP_75 = 0 }
+!ifndef RP_76 { RP_76 = 0 }
+!ifndef RP_77 { RP_77 = 0 }
+!ifndef RP_78 { RP_78 = 0 }
+!ifndef RP_79 { RP_79 = 0 }
+!ifndef RP_7A { RP_7A = 0 }
+!ifndef RP_7B { RP_7B = 0 }
+!ifndef RP_7C { RP_7C = 0 }
+!ifndef RP_7D { RP_7D = 0 }
+!ifndef RP_7E { RP_7E = 0 }
+!ifndef RP_7F { RP_7F = 0 }
+!ifndef RP_8F { RP_8F = 0 }
+!ifndef RP_90 { RP_90 = 0 }
+!ifndef RP_91 { RP_91 = 0 }
+!ifndef RP_92 { RP_92 = 0 }
+!ifndef RP_93 { RP_93 = 0 }
+!ifndef RP_94 { RP_94 = 0 }
+!ifndef RP_95 { RP_95 = 0 }
+!ifndef RP_96 { RP_96 = 0 }
+!ifndef RP_97 { RP_97 = 0 }
+!ifndef RP_98 { RP_98 = 0 }
+!ifndef RP_99 { RP_99 = 0 }
+!ifndef RP_9A { RP_9A = 0 }
+!ifndef RP_9B { RP_9B = 0 }
+!ifndef RP_9C { RP_9C = 0 }
+!ifndef RP_9D { RP_9D = 0 }
+!ifndef RP_9E { RP_9E = 0 }
+!ifndef RP_9F { RP_9F = 0 }
+!ifndef RP_A0 { RP_A0 = 0 }
+!ifndef RP_A1 { RP_A1 = 0 }
+!ifndef RP_A2 { RP_A2 = 0 }
+!ifndef RP_A3 { RP_A3 = 0 }
+!ifndef RP_A4 { RP_A4 = 0 }
+!ifndef RP_A5 { RP_A5 = 0 }
+!ifndef RP_A6 { RP_A6 = 0 }
+!ifndef RP_A7 { RP_A7 = 0 }
+!ifndef RP_A8 { RP_A8 = 0 }
+!ifndef RP_A9 { RP_A9 = 0 }
+!ifndef RP_AA { RP_AA = 0 }
+!ifndef RP_AB { RP_AB = 0 }
+!ifndef RP_AC { RP_AC = 0 }
+!ifndef RP_AD { RP_AD = 0 }
+!ifndef RP_AE { RP_AE = 0 }
+!ifndef RP_AF { RP_AF = 0 }
+!ifndef RP_B0 { RP_B0 = 0 }
+!ifndef RP_B1 { RP_B1 = 0 }
+!ifndef RP_B2 { RP_B2 = 0 }
+!ifndef RP_B3 { RP_B3 = 0 }
+!ifndef RP_B4 { RP_B4 = 0 }
+!ifndef RP_B5 { RP_B5 = 0 }
+!ifndef RP_B6 { RP_B6 = 0 }
+!ifndef RP_B7 { RP_B7 = 0 }
+!ifndef RP_B8 { RP_B8 = 0 }
+!ifndef RP_B9 { RP_B9 = 0 }
+!ifndef RP_BA { RP_BA = 0 }
+!ifndef RP_BB { RP_BB = 0 }
+!ifndef RP_BC { RP_BC = 0 }
+!ifndef RP_BD { RP_BD = 0 }
+!ifndef RP_BE { RP_BE = 0 }
+!ifndef RP_BF { RP_BF = 0 }
+!ifndef RP_CB { RP_CB = 0 }
+!ifndef RP_CC { RP_CC = 0 }
+!ifndef RP_CD { RP_CD = 0 }
+!ifndef RP_CE { RP_CE = 0 }
+!ifndef RP_CF { RP_CF = 0 }
+!ifndef RN_KTBRUN { RN_KTBRUN = 0 }
+!ifndef RN_GTRRUN { RN_GTRRUN = 0 }
+!ifndef RN_TTSF { RN_TTSF = 0 }
+!ifndef RN_TTST { RN_TTST = 0 }
+;
+; Invariants the code-efficiency pass (LEO I, 10 Dec 2026) relies on; a change that breaks one changes the search:
+;   - DIRT is indexed by the plain difference (a - b) & $FF: no "adc #$77" at any lookup.
+;   - INCHK bit 0 is exact at every full-width node (the in-check filter skips moves on it).
+;   - FR_RD bit 7 is taken: the parent's LMR test found the child gives no check; the reduction is bits 0-6.
+;   - QSPRN leaves the victim's type in TD and does not write TE.
+;   - HIST is page-aligned (the ZORM bits go into the low operand byte; a build check enforces it).
+;   - SRGEN restores ADDC's first byte with $BC (LDY abs,X, ADDC's own first instruction).
+;   - ATTKD may read up to 33 bytes below BRD (fixed offsets, reads only, the result is confirmed).
+;   - SCORE includes the kings' table values and depends on ENDG (SETEND re-bases it at THINK).
+;   - (LEO V) ZK is valid only where a node can read it: inside a quiescence subtree whose clock stays below 4,
+;     MAKE leaves it stale (KQ). Any new reader of ZK below DEPTH 2 (a TT probe in the quiescence, a repetition test
+;     below HMC 4) must widen that proof (SRMV). KQ is 0 outside SRMV's MAKE and is cleared in INITT.
+
+; ---------------- zero page ($02-$8F: free when BASIC is not used; $90-$FF stay the KERNAL's) ----------------
+HLp	= $02		; move pointer given to MAKE / GAMEMV (the 8080's HL)
+PT	= $04		; temporary pointers
+PT2	= $06
+VD	= $08		; PSQV result (the 8080's DE)
+RV	= $0a		; 16-bit result of EVAL / SEARCH / ELAPS (biased by $8000 for scores)
+TA	= $0c		; temporaries
+TB	= $0d
+TC	= $0e
+TE	= $0f
+MVPUT	= $10		; next free move entry
+MVCUR	= $12		; current move entry
+MVHI	= $14		; end of this node's moves
+UIX	= $16		; next free undo record (index;: byte planes)
+ALPHA	= $18		; search window (biased by $8000)
+BETA	= $1a
+DEPTH	= $1c		; remaining depth
+LEGAL	= $1d		; legal moves tried
+INCHK	= $1e		; 1 in check; +$80: the rest of the moves is unsorted; FSTG: +$20 capture stage owed, +$40 quiet stage owed
+PLY	= $1f
+GFROM	= $20		; generator: from square
+GCODE	= $21		; generator: piece
+CAPONL	= $22		; 1: captures and queening only
+ATBY	= $23		; attacking colour
+GTO	= $25		; generator: target square
+KIL1	= $26		; killers of this ply (from, to)
+KIL2	= $28
+MFROM	= $2a		; MAKE: the 8 bytes of the undo record's first half, in this order
+MTO	= $2b
+MFLAG	= $2c
+MPC	= $2d		; moving piece
+MSLOT	= $2e
+MCAP	= $2f		; captured piece or 0
+MCSL	= $30
+MCSQ	= $31
+MTMP	= $32
+NODES	= $33		; 4 bytes
+ABORT	= $37
+ENDG	= $38		; king table: $08 middle game, $80 end game
+FUTON	= $39
+FUTV	= $3a		; futility bound (2)
+TIMER	= $3c		; frames (the IRQ counts one per frame: 50 Hz PAL, 60 Hz NTSC; the harness: 1/60 s of 6510 time)
+GFLG	= $3e		; ADDMV: the flag
+SAVY	= $3f
+PLIST	= $40		; 32 slots: square or $CC. Slot 0 the white king, 16 the black king.
+STM	= $60		; side to move: 0 white, 8 black
+CASTL	= $61		; 1 W O-O, 2 W O-O-O, 4 B O-O, 8 B O-O-O
+EPSQ	= $62		; en passant square or $CC
+HMC	= $63		; half moves since capture or pawn move
+SCORE	= $64		; material + tables, white's view (2)
+POSLEN	= 38		; PLIST..SCORE+1
+GSLOT	= $66		; generator: slot
+GCNT	= $67		; generator: directions left
+TLIMIT	= $68		; 2
+PKBEST	= $6a		; 2
+GCRT	= $6c
+GCBS	= $6d		; (also GDIX: GEN FSMALL, the slider direction index; GCAST runs only for the king)
+RIDX	= $6e		; 2
+RBI	= $70		; 2
+RALPHA	= $72		; 2
+RMLO	= $74		; 2
+RMHI	= $76		; 2
+CDEP	= $78
+TMPW	= $79		; 2
+TSTART	= $7b		; 2
+PQP	= $7f		; PSQV: the piece
+TL	= $80
+TD	= $81
+; advanced engine (B1..): the 32-bit Zobrist key of the position, kept by CALCSC (from scratch), MAKE and UNMAKE
+ZK	= $82		; 4
+ZPTR	= $86		; 2: table pointer (low byte always 0)
+ZT	= $88
+RI	= $89		; repetition walk: plies back
+TTP	= $8a		; 2: (TTAX 0) the transposition table's slot pointer
+TTMF	= $8c		; the table's move for this node (from, to; $ff none)
+TTMT	= $8d
+TV	= $8e		; 2: a score from the table
+
+; ---------------- work area (page-aligned; $6000-$7FFF in the C64 map) ----------------
+RAM	= $6000 + RP_60
+BRD	= RAM		; board: [sq] piece, [sq+8] slot
+DIRT	= RAM+$100 + RP_61 - RP_60	; line direction of a difference ((a - b) & $ff)
+SNAP	= RAM+$200 + RP_62 - RP_60	; start position: board (256) + block (38)
+VARS	= RAM+$340 + RP_63 - RP_60
+RBEST	= VARS		; chosen move (from, to, flag)
+RSC	= VARS+3	; its score (2)
+RDEP	= VARS+5	; depth completed (0 book)
+RKIND	= VARS+6	; 0 search 1 book 2 only move
+MODE	= VARS+9	; frames for this move (2; $7FFF: no limit). THINK stops at MODE - TMARG
+NPLY	= VARS+11	; moves in GAME (2)
+BOOKOK	= VARS+13	; game began at the start
+PCNT	= VARS+14	; perft count (4)
+INP	= VARS+18	; 2
+PFROM	= VARS+20
+PTO	= VARS+21
+NCAND	= VARS+25
+RLAST	= VARS+26	; 1: last iteration not complete
+DLIM	= VARS+29	; depth limit of the iterations (INITT: 30)
+CAPN	= VARS+30	; (FCAPE) compactions of the game record by GCAP (absolute ply = NPLY + ECAPK * CAPN)
+CAND	= VARS+32	; 16 book candidates (pointers, 2 each)
+INBUF	= RAM+$400 + RP_64 - RP_60	; input line (128)
+KILLS	= RAM+$500 + RP_65 - RP_60	; killers, 4 bytes a ply (256)
+GAME	= RAM+$600 + RP_66 - RP_60	; moves played: from, to, flag (400 x 3 = 1200)
+GKEYS	= RAM+$ac0 + RP_6A - RP_60	; position keys of the game (401 x 2 = 802)
+UNDO	= RAM+$e00 + RP_6E - RP_60	; undo records: UNDOPL byte planes of UPL by record index (every copy of a record takes UNDOPL)
+UPL	= $40		; one plane: 64 records (the search's plies 0..MAXPLY-1; UIX is 0 again after each game move)
+UNDOPL	= 16		; the planes of a record, reserved and copied; 0-12 always, 13-15 with FPP & PPTAB
+U_FROM	= UNDO + 0 * UPL	; MFROM
+U_TO	= UNDO + 1 * UPL	; MTO
+U_FLAG	= UNDO + 2 * UPL	; MFLAG
+U_PC	= UNDO + 3 * UPL	; MPC (the mover)
+U_SLOT	= UNDO + 4 * UPL	; MSLOT
+U_CAP	= UNDO + 5 * UPL	; MCAP (the victim, 0 none)
+U_CSL	= UNDO + 6 * UPL	; MCSL (written only for a capture)
+U_CSQ	= UNDO + 7 * UPL	; MCSQ
+U_CASTL	= UNDO + 8 * UPL	; CASTL before the move
+U_EP	= UNDO + 9 * UPL	; EPSQ before the move
+U_HMC	= UNDO + 10 * UPL	; HMC before the move
+U_SCL	= UNDO + 11 * UPL	; SCORE before the move (low)
+U_SCH	= UNDO + 12 * UPL	; (high)
+ZKSPL	= 4		; the planes of ZKS (the key before each made move), UPL apart, by the same record index
+FRAMES	= RAM+$1200 + RP_72 - RP_60	; SEARCH's per-ply cells: 11 planes of 64 bytes
+QVC	= RAM+$14c0 + RP_74 - RP_60	; (FQV) per ply: the quiescence node's victim stage | skipped type << 4 (40 bytes, $74C0-$74E7)
+RBETA	= RAM+$14f2 + RP_74 - RP_60	; (FASP) the root's upper bound (2); FQV's reserved cells, FASP and FQV exclude each other
+RASPF	= RAM+$14f4 + RP_74 - RP_60	; (FASP) 1: this pass of the iteration runs in the aspiration window
+RASPR	= RAM+$14f5 + RP_74 - RP_60	; (FASP) 1: a root move scored above the window's lower edge
+FR_AL	= FRAMES
+FR_AH	= FRAMES+$40
+FR_BL	= FRAMES+$80
+FR_BH	= FRAMES+$c0
+FR_DEP	= FRAMES+$100
+FR_LEG	= FRAMES+$140	; LEGAL, and the mark of FRSV: 0 until the child has saved the list cells (LEG, INC, MCL/H, MHL/H)
+FR_INC	= FRAMES+$180
+FR_MCL	= FRAMES+$1c0
+FR_MCH	= FRAMES+$200
+FR_MHL	= FRAMES+$240
+FR_MHH	= FRAMES+$280
+MVSTK	= RAM+$1500 + RP_75 - RP_60	; move entries: from, to, flag, score (704 x 4 = 2816)
+!ifndef MVNL { MVNL = 640 }	; the node limit in entries (the PET keeps 448)
+MVLIM	= MVSTK+MVNL*4	; no new node above this
+MVEND	= MVSTK+(MVNL+64)*4	; = RAM+$2000 on the C64: 64 entries above MVLIM on every machine
+; advanced engine tables, above the C64 shell's SANBUF ($8000-$8C7F), BASIC ROM banked out
+EPCN	= $8fa0 + RP_8F		; (FEP) pieces by code (16); EPFC pawns by colour (0/8) + file (16): $8FA0-$8FBF
+MUA	= $8fdc + RP_8F		; (FMU) MUEV: white's and black's material, the weak king, temporaries ($8FDC-$8FE0)
+MUB	= $8fdd + RP_8F
+MUWK	= $8fde + RP_8F
+PPOK	= $8fe1 + RP_8F		; (LEO I, FPP without PPTAB) 1: PPCV is the current pawns' term
+PPDF	= $8fe2 + RP_8F		; (LEO VII) the pawns' part of the kept term is that of the last full scan (PPOKP)
+KQ	= $8ff1 + RP_8F		; (LEO V) MAKE skips the key update when HMC < KQ (SRMV sets it, 0 otherwise); $8FF2 FKZ (LEO V), $8FF3 MTXW, $8FF4-$8FF8 the kings' terms of the passed pawns, $8FF9 the pawn endings, $8FFA the side to move of the kept passed-pawn term, $8FFB-$8FFF free
+PKKW	= $8ff4 + RP_8F		; (LEO VII) the kings PPEV's kept term was made for: White's, Black's
+PKKB	= $8ff5 + RP_8F
+PKS	= $8ff6 + RP_8F		; (LEO VII) PKONE: the stop square
+PKF	= $8ff7 + RP_8F		; (LEO VII) the passer's colour (X: 0, 16)
+PKT2	= $8ff8 + RP_8F		; (LEO VII) KDIST: the |file difference|
+PEQA	= $8ff9 + RP_8F		; (LEO VII) PKONE: the passer's square across the rule of the square
+PKST	= $8ffa + RP_8F		; (LEO VII.1) the side to move PPEV's kept term was made for (0, 8)
+NCMASK	= NCMK + 1	; NODEC's clock-check mask: $0F every 16 nodes, 0 every node near TLIMIT;
+			; (LEO III) the operand of NODEC's AND #imm itself (engine.a), $8FE5 is free
+VTAB	= $cd00 + RP_CD		; piece values (material + table) by type and square, 3 pages (VTINIT): P N | B R | Q K (docs/DESIGN.md)
+ZOB	= $9000 + RP_90		; Zobrist keys of piece p on square s: byte b at page $90 + 4b + (p >> 2), index s | ZORM[p & 3]
+ZGK	= $a000 + RP_A0		; the game's position keys: 4 planes of 512 (byte b of position n at ZGK + $200 b + n)
+ZCE	= $a800 + RP_A8		; castling rights 0-15, e.p. 16 + (EPSQ & 15), side to move 32: 4 planes of 64
+ZKS	= $a900 + RP_A9		; key before each made move, by undo record: ZKSPL planes of UPL
+TTBF	= $aa00 + RP_AA		; per ply: the move that raised alpha (from $ff: none yet)
+TTBT	= $aa40 + RP_AA
+TTGEN	= $aa80 + RP_AA		; search generation (THINK count) for the replacement rule
+QSPL	= $aa84 + RP_AA		; per ply: the quiescence ply (0 below a full-width node; 40 bytes, to $AAAB)
+QCKS	= $aaac + RP_AA		; the king the quiet stage's checks aim at
+QCHK	= $aaad + RP_AA		; 1 while the quiescence's quiet stage keeps only checks
+QSEVL	= $aac0 + RP_AA		; per ply: the quiescence node's stand-pat score (2 planes of 64)
+QSEVH	= $ab00 + RP_AB
+HIST	= $ac00 + RP_AC		; history (B8): 4 pages, index as the Zobrist planes (piece >> 2 page; square | ZORM)
+NULLPLY	= $ab91 + RP_AB		; null move: the ply of the node directly below a null move ($ff none)
+KTBRUN	= $be00 + RN_KTBRUN		; (LEO I, TABREL) PSTK's run copy: the king tables SETEND reads ($BE08-$BEF7); NF's area, free while FNULL = 0
+GTRRUN	= $bf00 + RN_GTRRUN		; (LEO I, TABREL) GTR's run address ($BF00-$BF5F), page-aligned; NF's area too
+NF = $be00 + RP_BE	; null move: per-ply saved cells, 9 planes of 40 (BETA lo, hi, DEPTH, MVPUT lo, hi, HMC, EPSQ, TTMF, TTMT)
+FR_RD	= $aba0 + RP_AB		; LMR: per ply, the child's reduction R (bits 0-6); bit 7 (FLMRT): the parent's LMR test found the child
+			; not in check, so the child skips its own INCK (the root and NULLMV clear it for their children)
+SEESQ	= $bf80 + RP_BF		; SEE: squares emptied by the exchange (32)
+SEEPC	= $bfa0 + RP_BF		; their pieces (32)
+SEEG	= $bfc0 + RP_BF		; gain list (32, signed, pawn units)
+; (LEO VII) SEET and SEEBS in zero page, at $DE/$DF: the engine's two spare bytes after PHASE
+; (memmap's zp.engine2, $DA-$DF; only a rejected experiment ever used them). They are the two most-read absolute cells
+; of the search (a cycle profile at depth 4, 36 positions: SEEBS 0.76 M reads, SEET 0.65 M; SLMAKE's slot loop
+; reads both once per slot); in zero page each access is one cycle and one byte shorter. Node-identical by construction.
+SEET	= $de		; SEE: the target square
+SEEN	= $abe3 + RP_AB		; squares emptied
+SEED	= $abe4 + RP_AB		; depth of the gain list
+SEESD	= $abe5 + RP_AB		; colour to capture next
+SEECUR	= $abe6 + RP_AB		; value of the piece on the target
+SEEBV	= $abe7 + RP_AB		; SEELVA: best value, square, slot end, saved Y, type, from, difference
+SEEBS	= $df
+SEEEND	= $abe9 + RP_AB
+; (FSEEL, LEO VI.1) SEELVA's attacker lists, made once per SEE: entries 0-15 white, 16-31 black, in the default
+; screen's unused tail ($0764-$07E9 is free in the exhibit after the cold input routines; the cores do not use the page)
+; (LEO VI.1 release) SLBASE moves the block: the bkp and ship builds keep their cold input routines up to $07E9,
+; so they place it in KLOAD's run room at $7F00 (ui:end: KLOAD is copied there afresh at the game's end; the move
+; parser's overlay, live during a ponder search, ends at $7ECB)
+!ifndef SLBASE { SLBASE = $0770 }
+SLSQ	= SLBASE	; the attacker's square (32)
+SLVA	= SLBASE + $20	; its exchange value, SEEVAL (32)
+SLST	= SLBASE + $40	; the line step still to walk, 0 none (32)
+SLEND	= SLBASE + $60	; per colour: the list's end, $FF not made yet (2)
+CXMV	= SLBASE + $62	; (FCXS) CXSAFE's two-byte move entry for SEE: the taker's square, the checker's (2)
+ORCNT	= SLBASE + $64	; (FORX) ONEREP's count of legal moves (1)
+TTB	= $b000 + RP_B0		; transposition table: 512 entries in 8 planes of 512 bytes: key byte 2, key byte 3, from,
+			; to, score (2), depth, generation << 2 | bound (1 upper, 2 lower, 3 exact)
+			; (that is v1; v2, FTT2, the shipped one: 256 buckets x 2 slots in 7 planes, see engine.a B3c)
+MAXPLY	= 40
+!ifndef MAXNP { MAXNP = 400 }	; game length limit (plies; the PET and the VC 20 keep 255)
+LOWB	= $0ad0		; -30000 biased (scores are value + $8000: $8000 = 0, the draw)
+MATEL	= $64a8		; mated (-7000 biased) + ply
+; RAM reserved for move ordering: FSTG stage byte per ply $BF68-$BF8F; FCM countermoves 2 x 128 at $6380
+; (after CAND, which is bounded to 16 entries) and $6480 (after INBUF, 128). uses $BF68-$BF6A only
+; (QSTG, CMCF, CMCT); $BF6B-$BF7F stays reserved for.
+QSTG	= $bf68 + RP_BF		; FSTG: 1 while the quiet stage is generated (ADDMV drops what the capture stage had)
+CMF	= $6380 + RP_63		; FCM: countermove from-square by the previous move (to-square | its colour bit 3), $ff none
+CMT	= $6480 + RP_64		; FCM: countermove to-square, same index
+; (FSTG keeps its per-node stage in INCHK bit 6, saved in FR_INC: 1 = the quiet stage is still owed)
+; RAM reserved for selectivity: SEE scalars $ABE2-$ABED; SEE arrays $BF80-$BFDF (SEESQ, SEEPC, SEEG).
+; Free: none in $ABxx/$BFxx (PKMV $ABFF, PPY0 $BFEA, PPLW $ABEF-$ABF6, PPLB $ABF7-$ABFE, PPNW $BFEE, PPNB $BFEF, PPW $BFE0-$BFE9, PPCV $BFEB-$BFEC, PKPC $BFED, PPB $BFF0-$BFF9,
+; PK $BFFA-$BFFC, PKT $BFFD-$BFFF; the table at $AC00-$AFFF, HIST's pages: FPP's table and FHIST exclude each other).
+PPW	= $bfe0 + RP_BF		; white pawns' rank bits per file (index file + 1; 0 and 9 the guards)
+PPB	= $bff0 + RP_BF		; black pawns' rank bits per file
+PPCV	= $bfeb + RP_BF		; the term (2)
+PPHA	= $ac00 + RP_AC		; the table: check PK+1, check PK+2 ^ ENDG, value lo, value hi (4 planes of 256)
+PK	= $bffa + RP_BF		; the pawn key (3)
+PPLW	= $abef + RP_AB		; the white pawns' squares (8)
+PPLB	= $abf7 + RP_AB		; the black pawns' squares (8)
+PPNW	= $bfee + RP_BF		; their counts
+PPNB	= $bfef + RP_BF
+; FBOOK2 (front-coded colour books): the line being rebuilt (40 plies x 2) and its length in bytes
+LBUF	= $cb00 + RP_CB
+LLEN	= $abee + RP_AB
+; RAM reserved for (FSTG TT-move stage): TTSF $CB50-$CB77, TTST $CB78-$CB9F (per ply, 40 each)
+TTSF	= $cb50 + RN_TTSF		; FSTG + FTT: per ply, the table move tried in the TT stage (from; $ff none)
+TTST	= $cb78 + RN_TTST		; (to)
+; (t6, FTP) the tapered evaluation: a second score (the end-game set) beside SCORE, its table VTAB2 (3 pages,
+; VTAB's layout) and its undo planes. Planes 13-14 are the pawn key's (FPP & PPTAB), which FHIST excludes; FTP
+; takes them and refuses to build with FPP & PPTAB.
+; (LEO V) The second score is kept as the difference SCOREE = eg - mg, and VTAB2 as the difference table: one
+; byte per piece type and square at VTAB's index, U = E + 128 (E = the end-game value minus the middle-game value
+; there, in -127..127: tools/check_ftpe.py checks every table pair). The high-byte column (+8) is unused.
+SCOREE	= $db		; eg - mg, white's view (2). (LEO V) In zero page, among the engine's extras after GMODE
+			; ($DA+, docs/LESSONS.md: zero page): MAKE, UNMAKE, scmove and EVAL read or write it on every node,
+			; one cycle less per access than at $8FE6. CALCSC (SETEND, so every THINK) makes it from scratch.
+!ifndef VTAB2 { VTAB2 = $5000 }	; 3 pages, page-aligned: P N | B R | Q K of the difference table (VTINIT's second pass)
+VT2D	= ((>VTAB2) - (>VTAB)) & $ff	; the page offset from VTAB to VTAB2 (the self-modified pages wrap)
+PHASE	= $dd		; (LEO II, FTPPH) N + B + 2 R + 4 Q of both sides, uncapped: CALCSC sets it, MAKE and
+			; UNMAKE change it with EPCN at captures and promotions, EVAL reads it (no sum per node).
+			; (LEO V) Zero page beside SCOREE.
+U_S2L	= UNDO + 13 * UPL	; SCOREE before the move (low)
+U_S2H	= UNDO + 14 * UPL	; (high)
+!if (VTAB2 & $ff) != 0 { !error "VTAB2 must be page-aligned" }
+; (LEO V) FKZ, the king-zone counts kept by MAKE for an evaluation term, was measured and not kept; the switch stays
+; 0 because the guards and the test harness read it.
+FKZ = 0
+; the undo record's layout must fit what is reserved for it
+!if UNDO + UNDOPL * UPL > FRAMES { !error "UNDO's UNDOPL planes run into FRAMES" }
+!if ZKS + ZKSPL * UPL > TTBF { !error "ZKS's planes run into TTBF" }
+!if MAXPLY > UPL { !error "a plane holds UPL records; MAXPLY plies need as many" }

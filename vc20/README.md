@@ -11,3 +11,5 @@ machine has 5 KB of RAM; memory expansions add blocks of 8 KB at `$2000`, `$4000
 The images and their SHA-256 are in `images/SHA256SUMS` (`cd images && sha256sum -c SHA256SUMS`).
 `sh build.sh` builds every program of the machine and checks each image byte for byte. Tools: ACME 0.97, VICE's
 c1541 and Python 3.
+
+The engine of the chess program is LEO, one source for every 6502 machine of the project: [`../leo/`](../leo/README.md).

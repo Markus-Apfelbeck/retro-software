@@ -1,3 +1,0 @@
-; the LEO VI.1 reference after FQCK (+9.2 Elo [+2.6, +15.8] in 6,090 games, adopted): vi1s (LEO VI.1 + speed) + FQCK
-FQCK = 1
-!source "b0core-vi1s.a"

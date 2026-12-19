@@ -8,7 +8,9 @@ CalcSim Chess C64 2026.3: notice on its parts and their terms
    has given the project his consent to use MicroChess and its
    derivations. The engine descends from MicroChess through
    CalcSim Chess Poly-88 (poly88/calcsim-chess-poly88/chess8080-2026 in this repository),
-   whose tables src/engine/tables.a took over unchanged at first.
+   whose tables ../../leo/engine/tables.a took over unchanged at first.
+   The engine (LEO) lives in ../../leo/engine since 19 December 2026, one
+   source for every 6502 machine; its notice is ../../leo/NOTICE.
 
 2. The opening books
 
@@ -20,7 +22,7 @@ CalcSim Chess C64 2026.3: notice on its parts and their terms
 
 3. The piece-square tables
 
-   src/engine/pst-t11ks.a and pst2-t11.a were fitted by the project's
+   ../../leo/engine/pst-t11ks.a and pst2-t11.a were fitted by the project's
    Texel tuner (the project's own work, MIT) on positions from the
    program's own games and its matches, labelled by Stockfish 19 run as a
    black box. The tables the engine started from were Tomasz Michniewski's

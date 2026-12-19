@@ -12,12 +12,13 @@ switch, a memory range or a published hash changes this note in the same commit.
 | Python | 3.8 or newer, standard library only | the overlay cutter, the memory-map check, the range check, the generators, the tests |
 | Pillow | 11 (optional) | regenerating the figurines for the comparison in step 4 |
 
-Nothing is downloaded during the build, and nothing outside this folder is read except `../images/SHA256SUMS`.
+Nothing is downloaded during the build, and nothing outside this folder is read except `../images/SHA256SUMS` and
+the engine's sources in `../../leo/engine` (LEO, one source for every 6502 machine since 19 Dec 2026).
 
 ## 2. The steps of `build.sh`
 
 1. **Assemble** five sources from `src/`, each in one ACME run with the working directory `src/` (every `!source`
-   path is relative to it): `chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a`, `chess64-boot.a`,
+   path is relative to it, and the engine's, `engine/...`, to `../../leo` through ACME's search path `-I`): `chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a`, `chess64-boot.a`,
    `chess64-core.a`, into `build/<name>.prg` with its symbol list `.sym` and listing `.lst`. Two symbols come from the
    command line: `BUILDC`, the development commit `8f555b0` as a number, and `BUILDDIRTY` = 0 (section 5).
 2. **Check the memory map** of the three program forms: `tools/memmap.py build/<form> tools/memmap.txt` evaluates
@@ -47,7 +48,7 @@ Nothing is downloaded during the build, and nothing outside this folder is read 
 ## 3. The three forms and their switches
 
 The sources select code with assembly-time switches. The build files in `src/` set them; `src/chess64.a` and
-`src/engine/engine.a` give the defaults. The values in the four builds, read from their symbol lists:
+`../../leo/engine/engine.a` give the defaults. The values in the four builds, read from their symbol lists:
 
 | Switch | Exhibit | Bot | Match | Test core | Meaning |
 |---|---|---|---|---|---|
@@ -80,7 +81,7 @@ no reduction for threatening moves, the pawn endings, the passed-pawn cache, the
 cells, the reduction thresholds) and LEO VII.1's two corrections (the e.p. square only when a pawn can take; the
 root's frame cells zeroed at the search's start, with the kept passed-pawn term's side to move) carry no switch in
 this release: their code is unconditional. A handful of switches for features that were measured and not kept stay defined as 0
-(`src/engine/engine.a`, "Features that were built, measured and not kept"): their code is not in this release.
+(`../../leo/engine/engine.a`, "Features that were built, measured and not kept"): their code is not in this release.
 
 ## 4. The products
 
@@ -124,8 +125,8 @@ segments for the exhibit.
 | `src/book/book2.a` | `tools/book/emit.py` | `src/book/white.lines`, `black.lines` | sorted, front-coded lines; `=` marks a move that is followed but never offered |
 | `src/program/loadscr.a` | `tools/loadscreen.py` | the text in the script | screen codes and colours, run-length coded |
 | `src/program/gfx/glyphs.a`, `glyph8.a`, `glyph24b.a` | `tools/gen_glyphs.py` (`--bold` for glyph24b) | geometric shapes in the script | needs Pillow |
-| `src/engine/pst-t11ks.a`, `pst2-t11.a` | the project's Texel tuner (not in this release) | 81,126 labelled positions | the tables are source here; `tools/check_ftpe.py` checks them |
-| `src/engine/tables.a` | generated once from CHESS8080-2026.ASM | | maintained by hand since |
+| `../../leo/engine/pst-t11ks.a`, `pst2-t11.a` | the project's Texel tuner (not in this release) | 81,126 labelled positions | the tables are source here; `tools/check_ftpe.py` checks them |
+| `../../leo/engine/tables.a` | generated once from CHESS8080-2026.ASM | | maintained by hand since |
 
 ## 7. Changing something
 

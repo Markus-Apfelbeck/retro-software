@@ -55,7 +55,7 @@ PWID	= 14			; space between board and panel), 14 columns of text
 TRX0	= 8 * PCOL + 4		; the trays' first figurine x; pitch 15 for pieces, 13 for pawns (7 and 8 fit)
 
 P0	= $90			; bitmap pointer
-!source "program/sanzp.a"		; P1, T0-T5 and the move being shown (shared with the SAN module)
+!source "engine/sanzp.a"		; P1, T0-T5 and the move being shown (shared with the SAN module)
 P2	= $94			; colour pointer
 DSQ	= $9c			; square being drawn
 DI	= $9d

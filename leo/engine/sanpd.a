@@ -1,0 +1,7 @@
+; LEO, the 6502 chess engine of CalcSim Chess (LEO VII.1; LV 70: LEO VII). MicroChess: Copyright 1976 Peter Jennings benlo.com; MIT.
+; The SAN module: the SAN parser's tables and cells (with engine/sanp.a, LEO V SPIO). MIT, see LICENSE.
+SPLETL	!byte $ff, 'n', $ff, 'r', 'q', 'k', $ff	; lower case: n r q k only (p is a key, b the b-file)
+SPCODE	!byte 1, 2, 5, 6, 7, 3, 0
+SPTV	!fill 4, 0		; token values
+SPTK	!fill 4, 0		; token kinds (0 file, 1 rank)
+SPST	!byte 0

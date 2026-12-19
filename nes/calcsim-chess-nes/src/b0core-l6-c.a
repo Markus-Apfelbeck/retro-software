@@ -1,4 +1,0 @@
-; (LEO VI C SPRT candidate on the V.1 base) b0core-l6-b + FSENT + FPK7 (node-identical speed bundle C)
-FSENT = 1
-FPK7 = 1
-!source "b0core-l6-b.a"

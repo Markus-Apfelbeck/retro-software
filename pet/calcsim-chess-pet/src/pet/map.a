@@ -1,0 +1,19 @@
+; CalcSim Chess PET: the program's memory map, over the engine's (engine/mach/pet.a in ../../leo). MIT, see LICENSE.
+;
+; The machine: a PET or CBM with BASIC 4 and 32 KB of RAM, the 4032 (40 columns) or the 8032 (80 columns). RAM is
+; $0000-$7FFF; the screen is its own RAM at $8000 (1,000 or 2,000 bytes); BASIC and the operating system are ROM from
+; $B000 (Commodore, "CBM 8032 User's Manual", memory map; PET/CBM BASIC 4.0). The program is loaded from $0401
+; (BASIC 4's start of BASIC) and never returns to BASIC.
+;
+; The engine's data (the page relocations, the table's size, the SEE lists, the table's run copies) are placed by
+; the engine's map, engine/mach/pet.a; this file adds the shell's cells and the load image.
+CBMPET	= 1
+!source "engine/mach/pet.a"
+LOWFREE	= $03b0			; $03B0-$03E7: the shell's cells
+LOWEND	= $03e8
+; ---- the load image ----
+BASSTART = $0401		; BASIC 4's start of BASIC: the PRG's load address
+STUBSYS	= "1037"		; SYS 1037 = $040D, the jmp after the BASIC line
+INITTOP	= $5600			; the one-time start must end below KTBRUN, the lowest address it writes
+CELLBASE = $0200		; the shell's cells (cbm/cells.a): BASIC 4's input buffer, $0200-$0250
+CELLTOP	= $0251

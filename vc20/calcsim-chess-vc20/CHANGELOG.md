@@ -1,5 +1,11 @@
 # Changelog
 
+## Source, 19 Dec 2026 (no new release)
+
+- The engine copy `src/b0/` is gone: the program builds from `../../leo/engine`, LEO's one source for the C64, C128,
+  VC 20, PET and NES programs, with the VC 20's engine map `engine/mach/vc20.a` and the version LEO VII (LV 70). The
+  PRG, the disk, the tape and the bench are byte for byte those of 2026.1.
+
 ## 2026.1, 16 Dec 2026: the first release, engine LEO VII
 
 - The chess program of CalcSim Chess C64 2026.2 for the Commodore VC 20 (VIC-20), PAL or NTSC, with 32 KB of

@@ -8,8 +8,8 @@ exact for any bytes, and SCADD/SCSUB add E or -E as a signed byte, so every E mu
 signed byte as well). EVAL then multiplies SCOREE by up to 7: with at most 32 pieces |SCOREE| <= 32 x 127 = 4,064,
 and 7 x 4,064 = 28,448 < 32,768, so the blend stays exact in 16 bits for every position.
 
-The tool reads the middle-game and the end-game table files that the release assembles (src/engine/pst-t11ks.a and
-src/engine/pst2-t11.a) and checks each E. Exit 0: all in range; exit 1: an entry is out of range, and the pair must
+The tool reads the middle-game and the end-game table files that the release assembles (leo/engine/pst-t11ks.a and
+leo/engine/pst2-t11.a at the repository's root) and checks each E. Exit 0: all in range; exit 1: an entry is out of range, and the pair must
 not be used with FTP. build.sh runs it."""
 import re
 import sys

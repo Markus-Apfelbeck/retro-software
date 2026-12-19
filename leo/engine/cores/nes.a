@@ -1,0 +1,12 @@
+; LEO's test core on the NES's data map (MACH 4): the code at its run address $8000 (the cartridge's RAM banks R1,
+; R2), the data where CalcSim Chess NES keeps them; the harness's flat RAM stands for the MMC5's banks. MIT, see
+; ../../LICENSE.
+!source "engine/mach/nes.a"
+COREORG	= $8000
+RP_64	= $f000 - $6400		; the console's line INBUF above ZOB (in the cartridge: fixed PRG-ROM)
+!ifndef LV { LV = 71 }
+!if LV >= 71 { !ifndef FAKU { FAKU = 1 } }	; LEO VII.1's corrections push the code past $BDFF with all eight rays
+				; unrolled (CODEEND $BE20, measured 19 Dec 2026); the rook's rays alone (FAKU 1) are the same
+				; search and end at $BD20
+!source "engine/core.a"
+!if CODEEND > $be00 { !error "the engine's code runs past $BDFF (into NF, the SEE arrays and the pawn cells)" }

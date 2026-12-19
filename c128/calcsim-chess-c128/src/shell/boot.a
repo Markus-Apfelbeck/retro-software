@@ -1,0 +1,89 @@
+; CalcSim Chess C128: the loader, in two forms from this one source.
+;   BOOT = 1: the C128's boot sector (track 1 sector 0), read by the KERNAL at power-on or BOOT (Programmer's
+;             Reference Guide, the KERNAL's BOOT_CALL: "CBM", the load address, bank and count of further boot
+;             sectors (none), the disk name the KERNAL prints, the name of a file to load (none: the code loads its
+;             own), then code the KERNAL runs with JSR);
+;   BOOT = 0: the program "CHESS128" for LOAD"CHESS128",8 and RUN: a BASIC line SYS 7181 and the same code.
+; Either way the code loads the shell (CHESS128.SH, to bank 0 at its own address, $E000) and the engine core
+; (CHESS128.CO, to bank 1 at its own address: its range $0801-$4A76 holds the KERNAL's and BASIC's work areas in
+; bank 0, which LOAD itself still needs) and, with BOOKS, the core's books (CHESS128.BK, to bank 1 at $8000),
+; saves the KERNAL's PAL/NTSC flag (PALNTS, $0A03) for the shell, then turns
+; the ROMs off (CR = $3E: bank 0, all RAM, I/O on) and enters the shell, which copies the core into bank 0.
+; KERNAL calls (C128 jump table): SETBNK $FF68 (A = the data's bank, X = the name's bank), SETNAM $FFBD,
+; SETLFS $FFBA, LOAD $FFD5 (A = 0; secondary address 1: to the file's own address).
+!cpu 6502
+!ifndef BOOT { BOOT = 1 }
+!ifndef BOOKS { BOOKS = 0 }	; 1: the core's books are a third file, CHESS128.BK (a form with the larger book)
+PALNTS	= $0a03
+FA	= $ba			; the KERNAL's current device
+PALF	= $c040			; the shell's copy (shell.a: SV + $40), written through the ROM into bank 0's RAM
+SHELL	= $e000
+!if BOOT {
+	* = $0b00
+	!text "CBM"
+	!word 0			; no further boot sectors
+	!byte 0
+	!byte 0
+	!text "CALCSIM CHESS C128", 0
+	!byte 0			; no file for the KERNAL to load
+} else {
+	* = $1c01
+	!word +, 2026		; 2026 SYS 7181
+	!byte $9e
+	!text "7181", 0
++	!word 0
+!if * != 7181 { !error "the SYS address is not the code's" }
+}
+GO	lda PALNTS
+	sta PALF
+	lda FA			; the device the disk came from (8 if none is set)
+	bne +
+	lda #8
++	sta DEV
+	lda #0			; the shell: bank 0
+	ldx #<NAMESH
+	ldy #NAMEC - NAMESH
+	jsr LD
+	bcs .err
+	lda #1			; the core: bank 1
+	ldx #<NAMEC
+	ldy #NAMEBK - NAMEC
+	jsr LD
+	bcs .err
+!if BOOKS {
+	lda #1			; (BOOKS) the books: bank 1, at their own address ($8000)
+	ldx #<NAMEBK
+	ldy #NAMEEND - NAMEBK
+	jsr LD
+	bcs .err
+}
+	sei
+	lda #$3e
+	sta $ff00
+	jmp SHELL
+.err	rts			; (back to the KERNAL or BASIC, which report nothing; the disk is not this program's)
+; LD: loads the file named at NAMESH page + X, Y characters, into bank A
+LD	stx .nl+1
+	sty .nn+1
+	ldx #0			; the name is in bank 0 (this code's bank)
+	jsr $ff68
+.nn	lda #0
+.nl	ldx #0
+	ldy #>NAMESH
+	jsr $ffbd
+	lda #1
+	ldx DEV
+	ldy #1
+	jsr $ffba
+	lda #0
+	jmp $ffd5
+DEV	!byte 8
+NAMESH	!text "CHESS128.SH"
+NAMEC	!text "CHESS128.CO"
+NAMEBK	!text "CHESS128.BK"
+NAMEEND
+!if >NAMESH != >(NAMEEND - 1) { !error "the names must lie in one page" }
+!if BOOT {
+!if * > $0c00 { !error "the boot sector exceeds 256 bytes" }
+	!fill $0c00 - *, 0
+}

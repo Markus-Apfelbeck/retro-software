@@ -1,18 +1,8 @@
-; CalcSim Chess NES: the NES memory map over the unchanged CalcSim Chess C64 engine (MMC5, PRG mode 3; FEASIBILITY.md section 3).
-; MIT, see LICENSE. The engine's data definitions in moved pages read `$xxxx + RP_pp` in the generated tree
-; (tools/nesport.py); these are the page relocations. Each keeps the page number's low nibble, so the 4-page
-; alignments (HIST, TT) and ZOB's page bits 2-3 hold, and every low byte is the C64's.
-NESMAP	= 1
-RP_8F	= $df00 - $8f00		; the scalar cells $8FA0-$8FFF -> $DFA0-$DFFF (RAM bank R3)
-RP_90	= $e000 - $9000		; ZOB -> $E000-$EFFF (fixed PRG-ROM, baked by tools/zobrom.py)
-RP_A0	= $c000 - $a000		; ZGK, ZCE, ZKS, the search cells, HIST, TT -> $C000-$DDFF (R3)
-RP_CB	= $5c00 - $cb00		; LBUF, TTSF, TTST -> ExRAM $5C00-$5C9F
-RP_CC	= $5c00 - $cc00		; GT3, MVVB -> ExRAM $5CD0-$5CFF
-RP_CD	= $5d00 - $cd00		; VTAB -> ExRAM $5D00-$5FFF
-!ifndef VTAB2 { VTAB2 = $0300 }	; console RAM $0300-$05FF; SATK (VTAB2 - $100) at $0200
+; CalcSim Chess NES: the program's memory map, over the engine's (engine/mach/nes.a in ../../leo). MIT, see LICENSE.
+; The MMC5 runs in PRG mode 3 (FEASIBILITY.md section 3 of the development tree). The engine's data (the page
+; relocations, the console RAM's tables, the books' bank) are placed by the engine's map; this file adds where the
+; engine's code runs and the shell's bank.
+!source "engine/mach/nes.a"
 NESCODE	= $8000			; the engine's code: RAM banks R1, R2 ($8000-$BDFF)
-NESCODEEND = $be00
-NESSHELL = $c000		; the shell's PRG-ROM bank (mapped into slot $C000, R3 out)		; $BE00-$BFFF hold NF, the SEE arrays and the pawn cells (C64 addresses)
-; MMC5 bank numbers for $5113-$5117 (PRG mode 3): RAM banks are 0-7, ROM banks carry bit 7
-NESR3	= $03			; RAM bank R3 in slot $C000: the engine's view
-!ifndef NESBOOKBANK { NESBOOKBANK = $82 }	; the PRG-ROM bank of the books (and SAN), assembled for slot $C000
+NESCODEEND = $be00		; $BE00-$BFFF hold NF, the SEE arrays and the pawn cells (C64 addresses)
+NESSHELL = $c000		; the shell's PRG-ROM bank (mapped into slot $C000, R3 out)

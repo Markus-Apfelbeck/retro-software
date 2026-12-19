@@ -1,3 +1,0 @@
-; (LEO VI.1) b0core-v1-seel + FCXS: the check extension only for checks that are safe by SEE (or discovered)
-FCXS = 1
-!source "b0core-v1-seel.a"
