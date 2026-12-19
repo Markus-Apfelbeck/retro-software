@@ -1,8 +1,9 @@
 ;==============================================================================
-; core.asm - the Xaver chess engine of CalcSim Chess MSX, top file (2026.4: Xaver II)
+; core.asm - the Xaver chess engine of CalcSim Chess MSX, top file (2026.5: Xaver III)
 ;
 ; What this file is. The engine is a self-contained Z80 program that sits at
-; 0100h-3CFFh in the MSX's RAM (15,360 bytes, CHESSENG.BIN on the disk) and
+; 0100h-3FFFh in the MSX's RAM (16,128 bytes, CHESSENG.BIN on the disk; up to
+; 2026.4 0100h-3CFFh, 15,360 bytes) and
 ; talks to the program around it only through the jump table below. This file
 ; chooses the feature set, places the code and the tables, and writes the
 ; binary. It is assembled on its own (sjasmplus 1.21.0):
@@ -18,8 +19,8 @@
 ; after a self-play test; its releases are LEO I to LEO V. This engine began on
 ; 10 December 2026 as a native Z80 port of CalcSim Chess Poly-88 and took CalcSim Chess C64's
 ; features over one by one. Its line is called Xaver: ENG_INIT's name string
-; reads "Xaver II" in release 2026.4, "Xaver 1" in 2026.2 and 2026.3; the
-; 2026.1 disk named the same line "CHESSMSX-2026 LEO IV+".
+; reads "Xaver III" in release 2026.5, "Xaver II" in 2026.4, "Xaver 1" in 2026.2
+; and 2026.3; the 2026.1 disk named the same line "CHESSMSX-2026 LEO IV+".
 ;
 ; The rule that shaped the code: node identity. A feature was kept only when
 ; this engine searched exactly the same trees as the 6510 engine with the same
@@ -63,7 +64,7 @@
 ; FQTT (the table in the quiescence), FSEEO (losing captures after the quiet
 ; moves; not with FPPK, whose code occupies its buffer's place).
 ;
-; Speed options (-DFSPEED=1, December 2026; off in XV 1 and XV 2). Each one
+; Speed options (FSPEED, December 2026; on in XV 3, off in XV 1 and XV 2). Each one
 ; searches exactly Xaver II's trees: per position the same move, score, depth,
 ; node count and tree fingerprint (at every SEARCH entry the ply, the depth, the
 ; window and the move, and at full-width nodes the key) on the 36 go positions
@@ -116,6 +117,7 @@
 ;
 ; Memory map (all addresses in the engine's own 32 KB, 0100h-7FFFh):
 ;   0100h-0129h   the API jump table (fixed; new entries only at the end)
+;                 (the file: 0100h-3CFFh, with FOVL 0100h-3FFFh)
 ;   012Ah-CODEEND the code and its aligned tables (limit ZB2, 3000h)
 ;   3000h-3FFFh   ZB2: Zobrist key bytes 2-3 and the tapered end-game values,
 ;                 written at ENG_INIT; its piece-free pages carry SEE's code
@@ -130,7 +132,7 @@
 ;
 ; Build flags. Each feature can be switched off with -DNAME=0 on the
 ; command line; the names are CalcSim Chess C64's, so a flag here means the same
-; code there. The defaults are the 2026.4 release (XV 2). Earlier feature sets stay
+; code there. The defaults are the 2026.5 release (XV 3). Earlier feature sets stay
 ; buildable for the reference tests, for example LEO III (the default of
 ; 11 Dec 2026): -DTTBNDFIX=0 -DTTFW=0 -DTTBUMP=0 -DFSEE=0 -DEPK1=4 -DEPK2=2.
 ;   FQS       quiescence pruning: delta margin and defended victims
@@ -161,8 +163,10 @@
 ;   TUSE      no "half the time used" stop between iterations
 ;   FKPK      the K+P v K bitbase (MSX only; active once the program loads it)
 ;   FBOOK     the opening book (active once the program loads it)
-;   XV        the release's option set: 2 Xaver II (default), 1 Xaver 1
+;   XV        the release's option set: 3 Xaver III (default), 2 Xaver II,
+;             1 Xaver 1
 ;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
+;   FSPEED    the speed options (above; FPPX ... FEVF one by one)
 ;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
 ;   FOVL      the overlay layout (ovl.asm): the book's walker and the K+P v K
 ;             probe in the PST source pages 3400h and 3C00h, the PV walk and
