@@ -81,9 +81,9 @@ TTCLR:  ld      a,(TTSM)                ; MACH 2 (TTJM 30h always): segment by s
         ld      bc,511
         ld      (hl),0
         ldir
-        add     a,16
-        cp      TTBH+12+64
-        jr      c,.c2
+        add     a,16                    ; (TTBH C0h: CCh, DCh, ECh, FCh, then 0Ch past FFh; until 2026.3 this compared
+        cp      LOW (TTBH+12+64)        ;   with JR C against the truncated 0Ch and cleared sub-table 0 only)
+        jr      nz,.c2
         RAMBACK
         pop     af
         sub     1

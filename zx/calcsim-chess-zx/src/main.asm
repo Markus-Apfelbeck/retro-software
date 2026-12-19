@@ -161,6 +161,25 @@ LASTTO:   DS 1
 CURSQ:    DS 1                  ; the cursor's square (0-63), 0FFh hidden
 SELSQ:    DS 1                  ; the square taken by ENTER (0FFh none)
 CHKSQ:    DS 1                  ; the king in check (0-63; 0FFh none)
+; game.asm's working cells (in the program's image until 2026.3)
+DSQ:      DS 1
+DCELL:    DS 2
+NUMLZ:    DS 1
+MVF:      DS 1                  ; PLAYMV's from and to (0x88)
+MVT:      DS 1
+MVP:      DS 1
+MVI:      DS 1
+MVPC:     DS 1
+MVCAP:    DS 1
+MVREC:    DS 2
+MVSTATE:  DS 1
+REPLAY:   DS 1
+EDSTM:    DS 1
+EDTMP:    DS 1
+LINELEN:  DS 1
+RESB:     DS R_PV + 6
+AVT:      DS 2                  ; the AVG level's A (ticks)
+EMPTY:    DS 32
 BSS1END:
         IF !MODEL128
         ASSERT  BSS1END <= 5700h, "the variables outgrow their first hidden piece"
@@ -197,7 +216,8 @@ RECBANK   EQU ZXRAM + 7         ; 7FFDh's value with bank 7 at C000h
         ASSERT  BSSEND <= 5800h, "the variables outgrow their second hidden piece"
 TTAREA    EQU 5B00h             ; 5B00h-68FFh: the engine's transposition table (ZXTT; the engine owns it)
 PROGORG   EQU 6900h
-PROGLIM   EQU 7F00h             ; the program's stack above
+PROGLIM   EQU 7FB0h             ; the program's stack above: 80 bytes (2026.3; 256 before; its deepest measured use is
+                                ;   42 bytes, a game with every command, 19 Dec 2026)
         ENDIF
 
 E_MATE    EQU 1
@@ -945,6 +965,8 @@ CLRPAN: ld      c,PANCOL
         INCLUDE "text.asm"
         IF MODEL128
         INCLUDE "strip.asm"
+        ELSE
+        INCLUDE "textwarm.asm"          ; the title's text and the FEN writer (the 128K keeps them in its cold block)
         ENDIF
         INCLUDE "gen/pieces.inc"
 
@@ -955,8 +977,8 @@ PROGEND:
         ASSERT  REC7 + 3 * MAXPL <= ZXIM2J, "the record reaches the IM 2 entry in bank 7"
         SAVEBIN "../build/CHESSZX128.BIN", PROGORG, PROGEND - PROGORG
         ELSE
-        DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, 7F00h - PROGEND, " bytes to the stack)"
-        ASSERT  PROGEND <= 7F00h, "the program reaches its stack"
+        DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, PROGLIM - PROGEND, " bytes to the stack)"
+        ASSERT  PROGEND <= PROGLIM, "the program reaches its stack"
 MREC    EQU     HIDDEN + 20h            ; the game record: 74 plies of 3 bytes in each of the pages 50h-55h (RECAD)
 RECPP   EQU     74
         ASSERT  6 * RECPP >= MAXPL
@@ -977,6 +999,9 @@ COLDLIM   EQU ZXGAPE
         ORG     COLDORG
 COLD:
         INCLUDE "textcold.asm"
+        IF MODEL128
+        INCLUDE "textwarm.asm"
+        ENDIF
 COLDEND:
         DISPLAY "cold text ", /H, COLD, "-", /H, COLDEND - 1, " (", /D, COLDLIM - COLDEND, " bytes spare)"
         IF MODEL128
