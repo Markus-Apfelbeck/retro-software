@@ -225,8 +225,6 @@ PPCV0   EQU RB + 0E03h  ; FPPC: PPEV's kept pawn part (2), then PPLST: the kept 
 PPLST   EQU RB + 0E05h  ;   (17 bytes, to 4E15h)
         ASSERT  (PPLST >> 8) == ((PPLST + 16) >> 8)
 PKRT    EQU RB + 0E20h  ; FPPK: the run address of ppk.asm (to 4F7Fh at most; the history rows start at 4F80h)
-DEFC    EQU RB + 0E40h  ; FSEEO: the losing captures a node deferred, by PLY (40 bytes, to 4E67h); inside PKRT's
-                        ;   run area, so FSEEO and FPPK do not combine (core.asm ASSERTs it)
 UNDO    EQU RB + 1000h  ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
                         ;   makes no move, so UNDOP stays at or below UNDO + 16 x MAXPLY)
         IF FOVL
@@ -282,11 +280,21 @@ SEET    EQU RB + 3230h  ; the target square
 SEEP    EQU RB + 3231h  ; the low byte of SEEG + d (the gain list's depth d)
 SEEBS   EQU RB + 3232h  ; FSEU: SEELVA's best square so far
 PWSL    EQU RB + 3270h  ; FPPL: the slots that held a pawn at CALCSC, 0-terminated (at most 16 + 1 bytes)
+CXMV    EQU RB + 3234h  ; FCXS: CXSAFE's move entry for SEE (the taker, MTO; 2 bytes)
+PBB     EQU RB + 32D0h  ; FPBB: the pawns' placement, a byte per rank and colour (2 x rank + colour, colour 1 = Black), a
+                        ;   bit per file; kept by MAKE/UNMAKE while ENDG = 80h, built by PHSET (16 bytes, 16-aligned)
+PBBIT   EQU RB + 32E0h  ; FPBB: the file bits 01h .. 80h (8 bytes, PBB's page; written by PBSET)
+PBON    EQU RB + 32E8h  ; FPBB: 1 while PBB is kept (PBSET at THINK in the end game; CALCSC clears it)
+DEFC    EQU RB + 32A0h  ; FSEEO: the losing captures a node deferred, by PLY (MAXPLY bytes, to 72C7h), in the free
+                        ;   rest of SEE's page after PWSL (until Xaver III at 4E40h, inside FPPK's PKRT run area)
 SEEG    EQU RB + 3240h  ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
 LMRT    EQU RB + 3F00h  ; FLMR: the LMR table, one page, made by LMRINI at INITT (above the stack)
 STKTOP  EQU RB + 3F00h  ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (ZGK below)
 
 MAXPLY  EQU 40
+        ASSERT  (DEFC >> 8) == ((DEFC + MAXPLY - 1) >> 8)       ; FSEEO's DEFC: one page, above PWSL's 17 bytes
+        ASSERT  DEFC >= PWSL + 17
+        ASSERT  (PBB & 0Fh) == 0 && (PBBIT >> 8) == (PBB >> 8) && (PBBIT & 7) == 0 && PBB >= DEFC + MAXPLY
 MAXNP   EQU 400         ; game length limit (plies)
 LOWB    EQU 0AD0h       ; -30000, biased
 HIGHB   EQU 0F530h      ; +30000, biased

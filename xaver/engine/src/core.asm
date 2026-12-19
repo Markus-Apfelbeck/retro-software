@@ -101,6 +101,32 @@
 ;   FTHV  THRT stores the victim only for a piece the mover's kind reaches
 ;   FEVF  in check, a move that cannot end the check is skipped before MAKE
 ;
+; Speed options of Xaver III.1 (December 2026; FSPD2, off in XV 1-3). Each one
+; searches exactly Xaver III's trees, by the same oracle (36 go and 1,000 game
+; positions, 2,048 nodes each, Z80 and R800, and Z80 = R800), and the same
+; nodes per position at depth 5 (go) and 6 (mates). FSPD2 turns on three:
+;   FAKK  ATTKD's king test: one look-up of the vector to the attacking
+;         king's square in ATK instead of its eight steps
+;   FSEG  SEE's next attacker found from the target outward (the pawns' two
+;         squares, the knights' steps, the first piece on each line, the
+;         king), the slot walk's choice kept (least value, then lowest slot)
+;   FCKD  CHKQ judges a pawn's double step and a promotion itself instead of
+;         asking CHKME
+; Together on the game positions Z80 -2.30 %, R800 -2.70 % of the time a node
+; (go positions -3.80 % and -4.32 %), for 99 bytes. Built, gated and measured,
+; off by default:
+;   FPBB  the passed-pawn term's recompute from the pawns' placement kept as
+;         rank masks by MAKE and UNMAKE in the end game (Z80 -0.94 %, R800
+;         -0.90 % on the game positions; 515 bytes)
+;   FTHG  THRT from the mover's side for a pawn, knight or king (-0.29 %)
+;   FPKU  PICK's scan two entries a round (-0.09 %)
+;   FSEA  FSEU's walk with absolute slot addresses (-0.35 %; FSEG replaces it)
+; and these search options of the same work, which change the trees, each
+; tested at equal time (10 s a move, Z80) in self-play against Xaver III:
+; FSEEO with DEFC at 72A0h (combines with FPPK and FPPL), +19.6 Elo
+; [+5.8, +33.5] over 1,470 games (accepted by its test); FCXS (see2.asm
+; CXSAFE), -4.1 [-15.0, +6.7] over 1,510 games (no gain shown; not adopted).
+;
 ; The 2026.2 feature set, Xaver 1 (XV 1): CalcSim Chess C64's "LEO IV+"
 ; with LEO V's null-move pruning:
 ;   search   negamax alpha-beta with iterative deepening, a root aspiration
@@ -179,7 +205,13 @@
 ;             1 Xaver 1
 ;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
 ;   FSPEED    the speed options (above; FPPX ... FEVF one by one)
-;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
+;   FSPD2     Xaver III.1's speed options FAKK, FSEG, FCKD (above); FPBB,
+;             FTHG, FPKU, FSEA built, not in the set
+;   FCXS      the check extension only for a check not lost by exchange, or
+;             a discovered one (see2.asm CXSAFE); no gain shown at equal time
+;   FSEEO     a losing capture of a full-width node after the quiet moves;
+;             a gain at equal time (above), for the next release to adopt
+;   FLMP (LMPD, LMPA), FQTT               built and gated, not adopted
 ;   FOVL      the overlay layout (ovl.asm): the book's walker and the K+P v K
 ;             probe in the PST source pages 3400h and 3C00h, the PV walk and
 ;             the game state above the search's undo records (5280h-53FFh);
@@ -411,6 +443,48 @@ PEQH    EQU 2
         DISPLAY "FPPF lists the passers for FPPC (PPADD)"
         ASSERT  0
         ENDIF
+; Speed options of Xaver III.1 (19 Dec 2026): node-identical by the same oracle; default off. -DFSPD2=1 turns
+; on FAKK, FSEG and FCKD; FPBB, FTHG, FPKU and FSEA have their own switches.
+        IFNDEF FSPD2
+        DEFINE FSPD2 0
+        ENDIF
+        IFNDEF FAKK
+        DEFINE FAKK FSPD2                  ; 1: ATTKD's king test by one ATK look-up of the vector to the king's square
+        ENDIF                           ; (movegen.asm) instead of the eight steps
+        IFNDEF FSEA
+        DEFINE FSEA 0                      ; 1: FSEU's slot walk with absolute addresses, one copy per side (see2.asm)
+        ENDIF
+        IF FSEA && !FSEU
+        DISPLAY "FSEA is a form of FSEU's walk"
+        ASSERT  0
+        ENDIF
+        IFNDEF FTHG
+        DEFINE FTHG 0                   ; 1: THRT generates the mover's attacked squares instead of walking the enemy slots
+        ENDIF
+        IFNDEF FSEG
+        DEFINE FSEG FSPD2               ; 1: SEELVA finds the attackers from the target outward (see2.asm)
+        ENDIF
+        IF FSEG && !(FSEE && FMU)
+        DISPLAY "FSEG is SEE's and reads the piece counts (FPC, built with FMU)"
+        ASSERT  0
+        ENDIF
+        IF FSEA && FSEG
+        DISPLAY "FSEA is a form of the slot walk that FSEG replaces: one or the other"
+        ASSERT  0
+        ENDIF
+        IFNDEF FCKD
+        DEFINE FCKD FSPD2               ; 1: CHKQ judges double steps and promotions itself (movegen.asm)
+        ENDIF
+        IFNDEF FPKU
+        DEFINE FPKU 0                   ; 1: PICK's scan two entries a round (search.asm)
+        ENDIF
+        IFNDEF FPBB
+        DEFINE FPBB 0                      ; 1: PPEV's pawn part from the pawns' placement PBB, kept by MAKE/UNMAKE in the end
+        ENDIF                           ; game, by rank masks instead of the slot scan (makemove.asm PBPASS)
+        IF FPBB && !(FPPX && FPPF && FPPL && FPPC && (PEND & 1) && FTP)
+        DISPLAY "FPBB computes FPPF/FPPC's pawn part (PEND's PENDA added after) and keeps PBB in FPPX's MAKE paths"
+        ASSERT  0
+        ENDIF
         IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the
         DEFINE FPC 1                    ; 6510's FPC: FMU or another feature that reads them)
         ELSE
@@ -474,12 +548,23 @@ PEQH    EQU 2
         DISPLAY "FTHR needs FLMR (the reduction it exempts from) and FSEE (SEEVS)"
         ASSERT  0
         ENDIF
+        IF FTHG && !(FTHR && FGENQ)
+        DISPLAY "FTHG is a form of FTHR's THRT (and reads GENQ's ROOKD)"
+        ASSERT  0
+        ENDIF
         IFNDEF FQTT
         DEFINE FQTT 0                   ; 1: the quiescence probes the transposition table (search.asm QS)
         ENDIF
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IFNDEF FCXS
+        DEFINE FCXS 0                   ; 1: the check extension only for a check not lost by exchange, or a discovered
+        ENDIF                           ; check (see2.asm CXSAFE)
+        IF FCXS && !FSEE
+        DISPLAY "FCXS needs FSEE (SEELVA, SEE)"
+        ASSERT  0
+        ENDIF
         IFNDEF FOVL
         IF XV = 3
         DEFINE FOVL 1                   ; Xaver III (XV 3)
@@ -501,10 +586,6 @@ PEQH    EQU 2
         ENDIF
         IF FSEEO && !(FSEE && FSTG && FQS)
         DISPLAY "FSEEO needs FSEE (SEE), FSTG (the quiet stage it defers to) and FQS (QRK)"
-        ASSERT  0
-        ENDIF
-        IF FSEEO && FPPK
-        DISPLAY "FSEEO's DEFC (4E40h) lies in FPPK's code at PKRT (4E20h-4F7Fh): one or the other"
         ASSERT  0
         ENDIF
 

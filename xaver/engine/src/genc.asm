@@ -344,7 +344,7 @@ GCPB:   ld      h,BRDH                  ; black pawn
         IF FGENQ
         INCLUDE "genq.asm"               ; the quiet stage's generator (2026.2), in GCT's ALIGN gap
         ENDIF
-        IF FSEU
+        IF FSEU && !FSEG
 ;------------------------------------------------------------------------------
 ; SEESL (FSEU) - SEELVA's test of one piece: A = its square, E = the target, B = the best value so far.
 ; Out: B and SEEBS updated when it attacks and is cheaper; a pawn ends SEELVA at once (its return address is
