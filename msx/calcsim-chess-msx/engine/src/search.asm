@@ -237,7 +237,13 @@ SEARCH: call    NODEC
         jr      nc,.nm1
         ld      a,(DEPTH)
         ENDIF
+        IF R8NR2D
+;  R8NR2D (xaver3/R): the operand at .r8d + 1 is NULLR2D (the MSX2's) until
+;  ENG_INIT with B bit 0 writes R8NR2D there (api.asm).
+.r8d:   cp      NULLR2D                 ; R = 2 from DEPTH NULLR2D (3: the release), 1 below
+        ELSE
         cp      NULLR2D                 ; R = 2 from DEPTH NULLR2D (3: the release), 1 below
+        ENDIF
         ld      a,2
         jr      nc,.nm1
         dec     a

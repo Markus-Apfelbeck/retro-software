@@ -130,6 +130,13 @@ ENG_INIT:
         ld      (hl),R8NR3
 .r81:
         ENDIF
+        IF R8NR2D
+        ld      hl,SEARCH.r8d + 1       ; the null move's R = 2 from DEPTH NULLR2D ...
+        ld      (hl),NULLR2D
+        jr      z,.r83
+        ld      (hl),R8NR2D             ; ... or from DEPTH R8NR2D
+.r83:
+        ENDIF
         IF R8QTT
         ld      hl,R8QOFF               ; the quiescence's table probe off ...
         jr      z,.r82

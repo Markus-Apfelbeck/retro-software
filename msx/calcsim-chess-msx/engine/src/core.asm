@@ -138,7 +138,7 @@
 ;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
 ;   NULLR3, RFPD/RFPM, LMRMIN, LMRPV, TTMAXS   search and table settings for the
 ;             turbo R's deeper trees, measured on the R800 and not adopted
-;   R8NR3, R8QTT  the turbo R's profile: items that ENG_INIT patches into the
+;   R8NR3, R8NR2D, R8QTT  the turbo R's profile: items that ENG_INIT patches into the
 ;             search in place when its B bit 0 (R800 paths allowed) is set and
 ;             out of it when clear, so one file serves both machines and
 ;             neither pays a test a node
@@ -402,16 +402,19 @@ PEQH    EQU 2
         IFNDEF R8NR3
         DEFINE R8NR3 0                  ; (xaver3/R, 18 Dec 2026) the turbo R's profile (ENG_INIT B bit 0): 0 = none; D >= 4: the null move's R = 3 from DEPTH D (NULLR3), on the R800 only
         ENDIF
+        IFNDEF R8NR2D
+        DEFINE R8NR2D 0                 ; (xaver3/R, 19 Dec 2026) the turbo R's profile: 0 = none; D: the null move's R = 2 from DEPTH D (NULLR2D), on the R800 only
+        ENDIF
         IFNDEF R8QTT
         DEFINE R8QTT 0                  ; (xaver3/R, 18 Dec 2026) the turbo R's profile: 1 = the quiescence's table probe (FQTT) on the R800 only
         ENDIF
-        IF (R8NR3 != 0) || R8QTT
+        IF (R8NR3 != 0) || (R8NR2D != 0) || R8QTT
         DEFINE R8P 1                    ; a turbo R profile exists: ENG_INIT patches it in or out (api.asm)
         ELSE
         DEFINE R8P 0
         ENDIF
-        IF ((R8NR3 != 0) && ((R8NR3 < 4) || NULLR3 || !FNULL)) || (R8QTT && (FQTT || !FTT))
-        DISPLAY "R8NR3 is 0 or at least 4, without NULLR3 and with FNULL; R8QTT needs FTT and replaces FQTT"
+        IF ((R8NR3 != 0) && ((R8NR3 < 4) || NULLR3 || !FNULL)) || ((R8NR2D != 0) && ((R8NR2D < 2) || !FNULL)) || (R8QTT && (FQTT || !FTT))
+        DISPLAY "R8NR3 is 0 or at least 4, without NULLR3 and with FNULL; R8NR2D is 0 or at least 2, with FNULL; R8QTT needs FTT and replaces FQTT"
         ASSERT  0
         ENDIF
         IF (LMPD < 1) || (LMPD > 6)
