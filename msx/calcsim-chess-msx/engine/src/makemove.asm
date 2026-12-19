@@ -519,7 +519,21 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 ; nothing). D = 1 when a count went to or from 0: a file opened or closed, FT from scratch (FTCALC). Otherwise FT
 ; changes by deltas: a rook that moves, term(to) - term(from); a rook taken, its term out. Castling, promotions
 ; and a king that changes its file take FTCALC too. Only in a middle-game search (ENDG; SETEND sets FT up).
-        ld      h,PLISTH
+        ld      a,iyh                   ; the common moves first: a quiet knight, bishop or queen move or a push
+        or      a                       ; changes neither a count nor FT
+        jr      nz,.fc
+        ld      a,ixh
+        and     7
+        cp      6
+        jr      z,.fq
+        cp      3
+        jr      z,.fq
+        dec     a
+        jr      nz,.f9
+        ld      a,ixl
+        and     7
+        jr      z,.f9
+.fc:    ld      h,PLISTH
         ld      d,0
         ld      a,iyh
         and     7
@@ -569,6 +583,8 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         dec     a
         jr      nz,.f3
         inc     d
+        jr      .f3
+.fq:    ld      d,0                     ; a quiet rook or king move: no count changes
 .f3:    ld      a,(ENDG)
         cp      80h
         jr      z,.f9
@@ -612,10 +628,46 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         neg
 .fv1:   call    FTADD
         jr      .f9
-.fk:    ld      a,b                     ; a king: FTCALC only when it changes its file
+.fk:    ld      a,b                     ; a king that changes its file: its open files at 'from' and at 'to'
         xor     c
         and     7
         jr      z,.fv
+        push    bc
+        ld      a,ixh
+        and     8
+        or      PFCL
+        ld      d,a                     ; D = its colour's counts
+        ld      a,b
+        ld      c,d
+        call    KOPC                    ; A = open files at 'to'
+        ld      e,a
+        pop     bc
+        push    bc
+        ld      a,c
+        ld      c,d
+        call    KOPC                    ; A = at 'from'
+        pop     bc
+        sub     e                       ; white: FT += FKOPEN x (from - to); black: the opposite
+        jr      z,.fv
+        ld      e,a
+        ld      d,FKOPEN
+        ld      a,ixh
+        and     8
+        jr      z,.fk1
+        ld      d,-FKOPEN
+.fk1:   bit     7,e
+        jr      z,.fk2
+        ld      a,e
+        neg
+        ld      e,a
+        ld      a,d
+        neg
+        ld      d,a
+.fk2:   ld      a,d
+        call    FTADD                   ; (DE kept)
+        dec     e
+        jr      nz,.fk2
+        jr      .fv
 .ft:    push    bc
         call    FTCALC
         pop     bc
