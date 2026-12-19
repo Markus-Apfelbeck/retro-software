@@ -480,6 +480,13 @@ PEQH    EQU 2
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IFNDEF FCXS
+        DEFINE FCXS 0                   ; 1: the check extension only for a check not lost by exchange, or a discovered
+        ENDIF                           ; check (see2.asm CXSAFE)
+        IF FCXS && !FSEE
+        DISPLAY "FCXS needs FSEE (SEELVA, SEE)"
+        ASSERT  0
+        ENDIF
         IFNDEF FOVL
         IF XV = 3
         DEFINE FOVL 1                   ; Xaver III (XV 3)
@@ -501,10 +508,6 @@ PEQH    EQU 2
         ENDIF
         IF FSEEO && !(FSEE && FSTG && FQS)
         DISPLAY "FSEEO needs FSEE (SEE), FSTG (the quiet stage it defers to) and FQS (QRK)"
-        ASSERT  0
-        ENDIF
-        IF FSEEO && FPPK
-        DISPLAY "FSEEO's DEFC (4E40h) lies in FPPK's code at PKRT (4E20h-4F7Fh): one or the other"
         ASSERT  0
         ENDIF
 
