@@ -339,7 +339,21 @@ NETINI: ld      hl,(UNDOP)
         inc     b
 .nx:
         ENDM
-NETEV:  push    de
+NETEV:
+        IF FNBAL
+; FNBAL (XAVER-NN, the near-balance gate, here in the network's segment for code room): DE = the hand evaluation,
+; white's view; |DE| > FNBAL returns it unchanged.
+        ld      hl,FNBAL
+        add     hl,de
+        bit     7,h
+        ret     nz                      ; DE < -FNBAL
+        ld      hl,FNBAL
+        or      a
+        sbc     hl,de
+        bit     7,h
+        ret     nz                      ; DE > FNBAL
+        ENDIF
+        push    de
         ld      hl,(UNDOP)
         ld      de,NETOFS
         add     hl,de
