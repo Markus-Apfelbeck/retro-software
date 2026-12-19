@@ -57,6 +57,40 @@
 TTBM	= (TTPS - 1) & $ff
 TTPAGES	= (14 * TTPS + $ff) >> 8
 !if (TTPS != $100) & (TTPS != $80) & (TTPS != $40) { !error "TTPS is $100, $80 or $40" }
+;
+; The table's two paths and its banks. TTAX 1 (the default, LEO V) probes and stores by absolute indexed reads of
+; the planes, X = the bucket, one copy of the code per slot; TTAX 0 goes through the pointer TTP (TTFIND, TTADR,
+; TTGET, TSW), slower by about half a percent and the same search node for node (measured on the depth-5 bench:
+; 246,936 nodes, fingerprint 9086e7ff3e3f2929, either way). Only the TTP path spreads the table over TTNB banks of
+; 14 pages each (TTBK0 .. TTBK7; the bank is key byte 1 & (TTNB - 1), bits the bucket and the check bytes do not
+; use): TTNB 8 is 4,096 entries, eight times the C64's 512. TT128 (MACH 1 only) puts those banks into the C128's
+; RAM bank 1 and opens a window into it around every access to the planes: a store to LCRB ($FF02) loads PCRB (bank
+; 1, all RAM) into the MMU's configuration register, a store to LCRA ($FF01) loads PCRA (bank 0, RAM, I/O on: the
+; engine's own configuration) back, 4 cycles each and no register. INITT sets PCRA, PCRB and RCR = $07, 16 KB of
+; common RAM at the bottom, so the code that runs inside a window (TTCLR to TTWEND, checked below $4000) is the same
+; in both banks, and zero page and the stack are always bank 0's; inside a window only zero page, the stack, that
+; code and the planes are touched. (History: TTNB 2 and 4 were LEO IV's larger tables, banked under the C64's ROMs;
+; TTNB 8 and TT128 were written for CalcSim Chess C128 on 18 Dec 2026 and kept the C64 builds byte for byte.)
+!ifndef TTAX { TTAX = 1 }
+!ifndef TTNB { TTNB = 1 }
+!ifndef TT128 { TT128 = 0 }
+!if (TTNB != 1) & (TTNB != 2) & (TTNB != 4) & (TTNB != 8) { !error "TTNB is 1, 2, 4 or 8" }
+!if (TTNB > 1) & TTAX { !error "TTNB > 1 is written for the TTP path (TTAX = 0)" }
+!if (TTAX = 0) & (TTPS != $100) { !error "the TTP path is written for 256 buckets (TTPS = $100)" }
+!if TT128 {
+!if MACH != 1 { !error "TT128 needs the C128's MMU (MACH 1)" }
+!if TTNB < 2 { !error "TT128 needs TTNB > 1 (its banks are TTBK0..)" }
+}
+!macro ttopen {			; (TT128) a window into bank 1 (A, X, Y and the flags kept)
+!if TT128 {
+	sta $ff02
+}
+}
+!macro ttclose {		; (TT128) back to bank 0 (A, X, Y and the flags kept)
+!if TT128 {
+	sta $ff01
+}
+}
 DLIM0 = 30	; the depth limit of THINK's iterations (MAXPLY 40 bounds the search below it)
 QSDM = 200	; the quiescence's delta margin (centipawns)
 HMT = 150	; FHM, the 50-move pressure: the score above which it starts (centipawns) ...
@@ -176,6 +210,14 @@ INITT
 	sta LCRED+1
 	lda #DLIM0
 	sta DLIM
+!if TT128 {
+	lda #$3e		; (TT128) PCRA: bank 0, RAM, I/O on (LCRA closes a window)
+	sta $d501
+	lda #$7f		; PCRB: bank 1, RAM everywhere (LCRB opens one)
+	sta $d502
+	lda #$07		; RCR: 16 KB of common RAM at the bottom, VIC bank 0
+	sta $d506
+}
 	lda #0			; the check filter off (RAM is not cleared on the C64)
 	sta QCHK
 	lda #0			; (LEO V) every MAKE updates the key until SRMV says otherwise (RAM is not cleared)
@@ -4270,6 +4312,7 @@ SEEVAL	!byte 0, 1, 3, 40, 0, 3, 5, 9
 ; Scores are biased by $8000 (unsigned compares order them); $8000 is the draw score, and $6891/$9770 (biased
 ; -5999 / +6000) bound the mate range, whose scores are stored relative to the node (see TTSTO).
 ; TTCLR: clears the 14 pages (a new game: INITT). Clobbers A, X, Y, ZPTR.
+!if TTNB = 1 {
 TTCLR	lda #0
 	sta ZPTR
 	ldx #>TTB
@@ -4283,8 +4326,116 @@ TTCLR	lda #0
 	cpx #(>TTB) + TTPAGES
 	bne -
 	rts
-; TTMATCH: Z if the slot at TTP holds ZK's check bytes (ZK+2 in plane 0, ZK+3 in plane 1; together with the
-; bucket byte ZK that is 24 of the key's 32 bits). Keeps TTP. Clobbers A, Y.
+} else {
+; (TTNB > 1) every bank's 14 pages, bank by bank (X = the bank, TTBKP its first page).
+TTCLR	ldx #TTNB - 1
+	+ttopen
+--	lda TTBKP,x
+	sta ZPTR+1
+	lda #0
+	sta ZPTR
+	tay
+-	sta (ZPTR),y
+	iny
+	bne -
+	inc ZPTR+1
+	lda ZPTR+1
+	sec
+	sbc TTBKP,x
+	cmp #14			; 14 pages done?
+	lda #0
+	bcc -
+	dex
+	bpl --
+	+ttclose
+	rts
+; TTBKP: the first page of each bank (bank b = key byte 1 & (TTNB - 1)). Every base is a multiple of 4 pages,
+; so TTFIND forms the four pages it reads by ORA (base | 1, | 2, | 3).
+!ifndef TTBK0 { TTBK0 = TTB }	; bank 0's base may move too (TT128: into bank 1)
+!ifndef TTBK1 { TTBK1 = $d000 }
+!ifndef TTBK2 { TTBK2 = $e000 }
+!ifndef TTBK3 { TTBK3 = $f000 }
+TTBKP	!byte >TTBK0, >TTBK1
+!if TTNB >= 4 { !byte >TTBK2, >TTBK3 }
+!if TTNB = 8 { !byte >TTBK4, >TTBK5, >TTBK6, >TTBK7 }
+!if (TTBK0 & $3ff) | (TTBK1 & $3ff) | (TTBK2 & $3ff) | (TTBK3 & $3ff) { !error "TTNB: bank bases must be multiples of 4 pages" }
+!if TTNB = 8 { !if (TTBK4 & $3ff) | (TTBK5 & $3ff) | (TTBK6 & $3ff) | (TTBK7 & $3ff) { !error "TTNB: bank bases must be multiples of 4 pages" } }
+}
+!if TTAX = 0 {
+; (TTAX 0, the TTP path) TTFIND: C set and TTP = the slot (0, then 1) of ZK's bucket that holds ZK's check bytes;
+; C clear: neither (TTP not set). The planes are read by index: key byte 2 at TTB + $100 slot, key byte 3 two pages
+; on.
+TTFIND
+!if TTNB > 1 {
+; (TTNB > 1) the bank of this key first: its first page goes into the four reads below and into TTADR's ORA
+; (self-modified operands; TTPRB and TTSTO both call TTFIND before any TTADR, so TTADR always sees this key's bank).
+	lda ZK+1
+	and #TTNB - 1
+	tax
+	lda TTBKP,x
+	sta TTAO+1		; TTADR: slot | bank
+	sta TF0+2		; key byte 2, slot 0: plane 0
+	ora #1
+	sta TF2+2		; key byte 2, slot 1
+	eor #3
+	sta TF1+2		; key byte 3, slot 0: plane 1
+	ora #1
+	sta TF3+2		; key byte 3, slot 1
+}
+	ldx ZK
+	ldy #0
+TF0	lda TTB,x
+	cmp ZK+2
+	bne +
+TF1	lda TTB+$200,x
+	cmp ZK+3
+	beq TTADR		; (C set)
++	iny
+TF2	lda TTB+$100,x
+	cmp ZK+2
+	bne +
+TF3	lda TTB+$300,x
+	cmp ZK+3
+	beq TTADR
++	clc
+	rts
+; TTADR: TTP = slot Y (0, 1) of ZK's bucket, plane 0 (keeps C)
+TTADR	lda ZK
+	sta TTP
+	tya
+TTAO	ora #>TTB		; (TTNB > 1: patched by TTFIND to the bank's first page)
+	sta TTP+1
+	rts
+; TTGET: TV, TTMF, TTMT, TD (depth/bound/age byte) of the slot at TTP (plane 0); keeps TTP
+TTGET	ldy #0
+	lda TTP+1
+	pha
+	clc
+	adc #4
+	sta TTP+1
+	lda (TTP),y
+	sta TTMF
+	inc TTP+1
+	inc TTP+1
+	lda (TTP),y
+	sta TTMT
+	inc TTP+1
+	inc TTP+1
+	lda (TTP),y
+	sta TV
+	inc TTP+1
+	inc TTP+1
+	lda (TTP),y
+	sta TV+1
+	inc TTP+1
+	inc TTP+1
+	lda (TTP),y
+	sta TD
+	pla
+	sta TTP+1
+	rts
+}
+!if TTAX {
 !if <TTB { !error "TTAX: TTB must be page-aligned" }
 ; (LEO V, TTAX) The probe without TTP: the slot's planes are read as TTB + plane offset + slot page, indexed by
 ; X = ZK (the bucket; TTB is page-aligned, so no page crossing): 4 cycles a byte instead of 5 for LDA (TTP),Y plus
@@ -4342,6 +4493,20 @@ TP1	lda TTB+TTPS*$1,x		; slot 1
 	sta TV+1
 	lda TTB+TTPS*$d,x
 TPDEP	sta TD			; stored depth >= DEPTH?
+} else {
+; (TTAX 0) The probe through TTP: TTFIND, then TTGET's five reads.
+TTPRB	ldx PLY
+	lda #$ff
+	sta TTBF,x
+	sta TTMF
+	+ttopen			; (TT128) from here to every exit only zero page and the planes
+	jsr TTFIND
+	bcs +
+	jmp TPMISS		; (long branch)
++
+	jsr TTGET
+	lda TD			; stored depth >= DEPTH?
+}
 	and #$1f
 	cmp DEPTH
 	bcs +
@@ -4409,6 +4574,7 @@ TPB0	lda TD
 	bcs TPB
 	+mvw RV, TV
 	sec
+	+ttclose
 	rts
 TPLOW	lda TV
 	cmp BETA
@@ -4417,6 +4583,7 @@ TPLOW	lda TV
 	bcc TPMISS
 TPB	+mvw RV, BETA
 	sec
+	+ttclose
 	rts
 TPUP	lda ALPHA
 	cmp TV
@@ -4425,8 +4592,10 @@ TPUP	lda ALPHA
 	bcc TPMISS
 TPA	+mvw RV, ALPHA
 	sec
+	+ttclose
 	rts
 TPMISS	clc
+	+ttclose
 	rts
 ; TTSTO: bound A (1 upper, 2 lower, 3 exact), score RV, move TTMF/TTMT, DEPTH; not at DEPTH 0. Slot 0 when it
 ; holds this position, is from an older search, or is not deeper; else slot 1. A missing move keeps the stored
@@ -4483,6 +4652,7 @@ TTSTO	ldx ABORT		; a search cut short by the clock stores nothing (its scores ar
 	sta TV
 	bcc TS0
 	inc TV+1
+!if TTAX {
 ; (LEO V, TTAX) The store without TTP, as the probe: X = ZK, each plane at TTB + its offset + the slot's page,
 ; one copy of the writes per slot (STA abs,X: 5 cycles a byte against 6 for STA (TTP),Y and 10 for the two INC
 ; TTP+1 between planes). The rules are TTFIND's and TSW's: a slot that holds this position is rewritten (its key
@@ -4565,6 +4735,106 @@ TSV0	lda TV
 	lda TB
 	sta TTB+TTPS*$c,x
 	rts
+} else {
+; (TTAX 0) The store through TTP, by the same rules: TTFIND finds a slot that holds this position (TA = 1: its move
+; is kept if TTMF has none); else slot 0 when it is of another age (bit 7 of the depth byte) or not deeper than
+; DEPTH, its entry moving to slot 1 first (TSBMP, the TTAX form's TSBMPX); otherwise slot 1. TSW writes the slot.
+TS0	+ttopen			; (TT128) to TSW's RTS only zero page and the planes
+	lda #0			; TA: 1 = the same position (keep the move if none)
+	sta TA
+	jsr TTFIND		; a slot holds it?
+	bcs TSSAME
+	ldy #0			; slot 0: older or not deeper?
+	jsr TTADR
+	lda TTP+1
+	clc
+	adc #12
+	sta TTP+1
+	ldy #0
+	lda (TTP),y
+	sta TE
+	lda TTP+1
+	sec
+	sbc #12
+	sta TTP+1
+	lda TE
+	eor TB
+	bmi TSW			; another age
+	lda TE
+	and #$1f
+	sta TE
+	lda DEPTH
+	cmp TE
+	bcs TSBMP
+	ldy #1			; deeper there: slot 1
+	jsr TTADR
+	jmp TSW
+; TSBMP: slot 0 (same age, not deeper) is replaced by another position: its entry moves to slot 1 first, all 7
+; planes (slot 1 is $100 above slot 0 in each plane). TTP points at slot 0 (plane 0).
+!if TTNB = 1 {
+TSBMP	ldx ZK
+!for P, 0, 6 {
+	lda TTB + $200 * P, x
+	sta TTB + $200 * P + $100, x
+}
+	jmp TSW
+} else {
+; (TTNB > 1) the same copy through TTP (slot 0, plane 0, of this key's bank; Y = 0 from the depth test): plane by
+; plane slot 0 -> slot 1 (the next page), then the next plane; TTP+1 back by 14 pages for TSW.
+TSBMP	ldy #0
+!for P, 0, 6 {
+	lda (TTP),y
+	inc TTP+1
+	sta (TTP),y
+	inc TTP+1
+}
+	lda TTP+1
+	sec
+	sbc #14
+	sta TTP+1
+	jmp TSW
+}
+TSSAME	inc TA
+TSW	ldy #0
+	lda ZK+2
+	sta (TTP),y
+	inc TTP+1
+	inc TTP+1
+	lda ZK+3
+	sta (TTP),y
+	inc TTP+1
+	inc TTP+1
+	lda TA
+	beq +
+	lda TTMF
+	cmp #$ff
+	beq ++
++	lda TTMF
+	sta (TTP),y
+	inc TTP+1
+	inc TTP+1
+	lda TTMT
+	sta (TTP),y
+	jmp +++
+++	inc TTP+1
+	inc TTP+1
++++	inc TTP+1
+	inc TTP+1
+	lda TV
+	sta (TTP),y
+	inc TTP+1
+	inc TTP+1
+	lda TV+1
+	sta (TTP),y
+	inc TTP+1
+	inc TTP+1
+	lda TB
+	sta (TTP),y
+	+ttclose
+	rts
+}
+TTWEND			; the end of the code a TT128 window runs
+!if TT128 { !if TTWEND > $4000 { !error "TT128: the table's code must lie below $4000 (the common RAM)" } }
 ; TTORD: as in B3: the table move's entry in MVCUR..MVHI gets order score $FF (PICK takes it first). Used where
 ; the TT stage of FSTG does not run (the quiescence's full lists). Clobbers A, Y, PT.
 TTORD	lda TTMF

@@ -236,6 +236,7 @@ ZK	= $82		; 4
 ZPTR	= $86		; 2: table pointer (low byte always 0)
 ZT	= $88
 RI	= $89		; repetition walk: plies back
+TTP	= $8a		; 2: (TTAX 0) the transposition table's slot pointer
 TTMF	= $8c		; the table's move for this node (from, to; $ff none)
 TTMT	= $8d
 TV	= $8e		; 2: a score from the table

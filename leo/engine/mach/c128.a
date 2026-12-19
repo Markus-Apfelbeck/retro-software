@@ -1,0 +1,24 @@
+; LEO on the Commodore 128 in C128 mode (MACH 1): the engine's memory map. MIT, see ../../LICENSE.
+;
+; The engine runs in RAM bank 0 at the C64's addresses: its code, tables and work areas lie in $0002-$CFFF and it
+; touches nothing at $D000-$DFFF (the C128's I/O while the MMU's configuration is $3E) or $FF00-$FF04 (the MMU's
+; registers in every C128-mode configuration). So no page moves, and the core assembled for this map with the
+; C64's switches is the C64 core byte for byte (measured 15 Dec 2026, before TT128). What the C128 adds is room:
+; RAM bank 1. The transposition table goes there (TT128, engine.a): 8 banks of 14 pages at $4000, $5000 ... $B000
+; of bank 1, 4,096 entries, eight times the C64's, reached on the table's TTP path (TTAX 0). The lowest 16 KB stay
+; common to both banks (RCR $07), where the code that runs inside a window lies. (CalcSim Chess C128, 18 Dec 2026:
+; +35.5 Elo for this table against the C64's in self-play, the measurement in DESIGN.md.)
+MACH	= 1
+!ifndef TT128 { TT128 = 1 }	; 0: the C64's table in bank 0 (the C64 core's search, node for node)
+!if TT128 {
+TTAX	= 0
+TTNB	= 8
+TTBK0	= $4000
+TTBK1	= $5000
+TTBK2	= $6000
+TTBK3	= $7000
+TTBK4	= $8000
+TTBK5	= $9000
+TTBK6	= $a000
+TTBK7	= $b000
+}
