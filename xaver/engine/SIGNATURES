@@ -4,7 +4,9 @@
 # The node count is the sum over the depth-4 gate set (36 positions, a fresh search each), measured in the project's
 # cycle-counting harness on the Z80 and on the R800, which search node for node alike; on the MSX with the harness's
 # flat table. The ZX Spectrum 48K build (MACH 1) is the MSX build moved up by 8000h and runs without a table, as the
-# MSX does with no free mapper segment: its count is the MSX build's with the table off, node for node.
+# MSX does with no free mapper segment: its count is the MSX build's with the table off, node for node. The ZX build
+# with the table (ZXTT, CalcSim Chess C64's 3.5 KB table at 5B00h) searches node for node as the MSX build with the
+# same flat table (the harness's flat model): 96,320 nodes, as the MSX build's row.
 #
 # sha256                                                            file        engine                             nodes
 f8f3216f008664423abb01ebf3e9916c471dbea847caa98c1dd11712419f2db1  core.bin    Xaver III.1 (default, XV 4; 2026.6)  87,475
@@ -12,3 +14,4 @@ f8f3216f008664423abb01ebf3e9916c471dbea847caa98c1dd11712419f2db1  core.bin    Xa
 b3163348d9795b11492e7c38a2c65b53c1741a41c79990b96864f7b28941e9ac  xaver2.bin  Xaver II (-DXV=2; 2026.4)          96,320
 171b6130491c002bb8e1874f7803f009d833d3b3af60ef7e038883c8097bfc84  xaver1.bin  Xaver 1 (-DXV=1; 2026.2, 2026.3)   88,541
 eba64e44c975e725f8c688674459315ff0624969b089fec7c1f8dc4edc2b05d7  zx48.bin    Xaver III, ZX Spectrum 48K (-DMACH=1 -DXV=3)  111,953
+242ed33a3ed79ef1489129e40f6111a6e33a549117c1c3666b4777a6f6f60cb8  zx48t.bin   Xaver III, ZX 48K, table (-DMACH=1 -DZXTT=1 -DXV=3)  96,320

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026.2 (in test, not released)
+
+- **The engine's transposition table on the 48K** (`xaver/engine`, `-DZXTT=1`): CalcSim Chess C64's 3.5 KB table at
+  5B00h-68FFh, node for node the MSX build with the same table on 1,036 test positions; +27.4 Elo [+10.5, +44.4] at
+  2,048 nodes a move in self-play against 2026.1's engine on the 48K model (1,030 games).
+- **AVG levels as averages:** CalcSim Chess C64's average-time manager (soft and hard limits from a bank of saved
+  time); +47.1 Elo [+23.6, +71.0] at 10 s a move against a fixed 10 s limit (self-play, 48K model).
+- **The screen:** the program in the upper 17 rows, framed in blue (the rows below hold the variables and the game
+  record, unseen): the panel beside the board with the name, clocks, level, sides, the last six moves and two status
+  lines; the title and key pages shortened to 17 rows, every key still on the key page; messages shortened.
+- The program at 6900h; the title and key pages and the set-up's FEN writer in the engine's free bytes (a third code
+  block on the tape).
+
 ## 2026.1, 19 Dec 2026: the first release
 
 The tape `calcsim-chess-zx-2026.1.tap`: a BASIC loader, the program (6000h) and the engine (8100h).

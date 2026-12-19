@@ -71,7 +71,7 @@ TTCLR:  ld      a,(TTSM)
         ld      l,a
         ld      h,ESEGL >> 8
         ld      a,(hl)
-        out     (0FEh),a
+        SEGOUT
         ld      a,(TTJM)
         or      a
         jr      nz,.c3
@@ -115,7 +115,7 @@ TTFIND: ld      hl,(ZK)                 ; L = key byte 0 (the bucket), H = key b
         ld      e,a
         ld      d,ESEGL >> 8
         ld      a,(de)
-        out     (0FEh),a
+        SEGOUT
         ld      a,(TTJM)
         and     h
         add     a,TTBH

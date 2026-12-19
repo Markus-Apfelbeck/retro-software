@@ -130,6 +130,10 @@ ENG_INIT:
         and     2
         call    z,SEGALL                ; ESEGL/ESEGN
         call    SEGDIV                  ; TTOFF, TTSM, TTJM, ETTN
+        IF MACH = 1 && ZXTT
+        xor     a                       ; ZXTT: the flat table at WIN (TTSM = TTJM = 0, left so by SEGDIV)
+        ld      (TTOFF),a
+        ENDIF
         call    INITT                   ; (clears the table's segments)
         call    NEWPOS
         ld      a,(AFLAGS)
@@ -179,7 +183,7 @@ ANAME:  DB      "CHESSMSX-2026 C5", 0           ; any other feature set
 ; UIMAP0 - the program's segment back in page 2 (interrupts on). Clobbers A.
 UIMAP0: ld      a,(UISEG)
         di
-        out     (0FEh),a
+        SEGOUT
         ei
         ret
 
@@ -334,11 +338,11 @@ BKDATA: ld      c,1
         ret
 .chk:   ld      a,c
         di
-        out     (0FEh),a
+        SEGOUT
         ld      hl,(BKBASE)             ; "FB"
         ld      de,(BKBASE+2)           ; "K2"
         ld      a,(UISEG)
-        out     (0FEh),a
+        SEGOUT
         ei
         ld      bc,'B' * 256 + 'F'      ; "FB", then "K2", as two words (2026.2's size pass)
         or      a
@@ -379,20 +383,20 @@ SEGIX:  ld      a,(ETTN)
 ;------------------------------------------------------------------------------
 MAPPRB: di
         xor     a
-        out     (0FEh),a
+        SEGOUT
         ld      a,(WIN)
         ld      e,a                     ; E = segment 0's byte
         ld      b,4
 .p1:    xor     a
-        out     (0FEh),a
+        SEGOUT
         ld      a,0AAh
         ld      (WIN),a
         ld      a,b
-        out     (0FEh),a
+        SEGOUT
         ld      a,55h
         ld      (WIN),a
         xor     a
-        out     (0FEh),a
+        SEGOUT
         ld      a,(WIN)
         cp      55h
         jr      z,.p2                   ; k aliases segment 0
@@ -403,7 +407,7 @@ MAPPRB: di
 .p2:    ld      a,e
         ld      (WIN),a
         ld      a,(UISEG)
-        out     (0FEh),a
+        SEGOUT
         ei
         ld      a,b
         ret
@@ -617,7 +621,7 @@ TTMAP:  ld      a,(TTOFF)               ; (TTFIND maps the segment of each
         or      a                       ; probe; this only takes the program's
         ret     nz                      ; segment out of page 2)
         ld      a,(ESEGL)
-        out     (0FEh),a
+        SEGOUT
         ret
 ; UIMAP: the program's segment (UISEG) back into page 2, unless the
 ; transposition table is off (TTOFF), in which case page 2 never left the
@@ -626,7 +630,7 @@ UIMAP:  ld      a,(TTOFF)
         or      a
         ret     nz
         ld      a,(UISEG)
-        out     (0FEh),a
+        SEGOUT
         ret
 
 ;------------------------------------------------------------------------------
