@@ -34,8 +34,10 @@
         ld      a,c
         add     a,step
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,1F
+        ENDIF
         ld      a,(hl)
         cp      b
         jp      z,AKYES
@@ -163,20 +165,34 @@ ATTKD:  ld      c,a                     ; C = the square
         jr      .pawn
 .white: sub     11h
 .pawn:  ld      l,a
+        IF !F88
         and     88h                     ; the 0x88 test: an off-board square has bit 3 or 7 set
         jr      nz,.p2
+        ENDIF
         ld      a,(hl)
         cp      b
         jp      z,AKYES
 .p2:    ld      a,l
         add     a,2                     ; the other capture square: two files to the right
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.knight
+        ENDIF
         ld      a,(hl)
         cp      b
         jp      z,AKYES
 .knight:
+        IF FATK
+        ld      a,(ATBY)                ; (FATK) no knight of that colour (EPCN): no knight steps
+        or      EPCNL + 2
+        ld      l,a
+        ld      h,EPCNH
+        ld      a,(hl)
+        ld      h,BRDH
+        or      a
+        jr      z,.king
+        ENDIF
         ld      a,(ATBY)                ; knights: the eight steps, unrolled
         or      2
         ld      b,a
@@ -188,7 +204,7 @@ ATTKD:  ld      c,a                     ; C = the square
         AKT     0EEh
         AKT     0E1h
         AKT     0DFh
-        ld      a,(ATBY)                ; the king
+.king:  ld      a,(ATBY)                ; the king
         or      3
         ld      b,a
         AKT     01h
@@ -199,6 +215,17 @@ ATTKD:  ld      c,a                     ; C = the square
         AKT     0Fh
         AKT     0EFh
         AKT     0F1h
+        IF FATK
+        ld      a,(ATBY)                ; (FATK) no rook or queen of that colour: no orthogonal rays
+        or      EPCNL + 6
+        ld      l,a
+        ld      h,EPCNH
+        ld      a,(hl)
+        inc     l
+        or      (hl)
+        ld      h,BRDH
+        jr      z,.diag
+        ENDIF
         ld      a,(ATBY)                ; rooks and queens: code AND 0Eh = colour + 6
         or      6
         ld      b,a
@@ -214,6 +241,19 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      d,0F0h
         call    RAYO
         ret     nz
+.diag:
+        IF FATK
+        ld      a,(ATBY)                ; (FATK) no bishop or queen of that colour: no diagonal rays
+        or      EPCNL + 5
+        ld      l,a
+        ld      h,EPCNH
+        ld      a,(hl)
+        inc     l
+        inc     l
+        or      (hl)
+        ld      h,BRDH
+        ret     z                       ; (A = 0, Z: not attacked)
+        ENDIF
         ld      a,(ATBY)                ; bishops and queens: code AND 0Dh = colour + 5
         or      5
         ld      b,a
@@ -252,8 +292,10 @@ RAYO:   ld      l,c
 .walk:  ld      a,l
         add     a,d
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.no
+        ENDIF
         ld      a,(hl)
         or      a
         jr      z,.walk
@@ -267,8 +309,10 @@ RAYD:   ld      l,c
 .walk:  ld      a,l
         add     a,d
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.no
+        ENDIF
         ld      a,(hl)
         or      a
         jr      z,.walk
@@ -335,8 +379,12 @@ THRT:   ld      a,(MTO)
         ld      a,(hl)
         cp      80h
         jr      nc,.t0                  ; captured (0CCh)
+        IF FTHV
+        ld      l,a                     ; (FTHV) THRV only for a piece the mover's kind reaches
+        ELSE
         ld      (THRV),a                ; the victim's square
         ld      l,a
+        ENDIF
         ld      a,e
         sub     l
         add     a,77h
@@ -345,9 +393,18 @@ THRT:   ld      a,(MTO)
         ld      a,(hl)
         and     b
         jr      z,.t0                   ; the mover's kind does not reach it
+        IF FTHV
+        ld      h,PLISTH
+        ld      l,d
+        ld      l,(hl)                  ; L = the victim's square again
+        and     0Fh
+        ld      a,l
+        ld      (THRV),a
+        ELSE
         and     0Fh
         ld      a,(THRV)
         ld      l,a
+        ENDIF
         jr      nz,.at                  ; a pawn's, knight's or king's step: nothing between
         sub     e                       ; a slider: walk from MTO by DIRT[victim - MTO + 77h]
         add     a,77h
@@ -562,8 +619,10 @@ CHKQ:
 .w2:    ld      a,l
         add     a,b
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.no
+        ENDIF
         ld      a,(hl)
         or      a
         jr      z,.w2
@@ -631,8 +690,10 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
 .walk:  ld      a,l
         add     a,d
         ld      l,a
+        IF !F88
         and     88h
         jr      nz,.ok
+        ENDIF
         ld      a,(hl)
         or      a
         jr      z,.walk

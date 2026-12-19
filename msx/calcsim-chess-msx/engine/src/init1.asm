@@ -44,6 +44,9 @@ INIT1:  call    DIRINI
         IF FPPK
         call    PPCP                    ; ppk.asm to PKRT, before VTINIT overwrites it
         ENDIF
+        IF FOVL
+        call    OVLCP                   ; FOVL: the PST sources to where VTINIT reads them, the code to OVLU (ovl.asm)
+        ENDIF
         call    VTINIT
         IF FLMR
         call    LMRINI                  ; the LMR table at 7F00h
@@ -199,12 +202,14 @@ VTSET:  ld      (VTPB),a
         I1CHUNK 3
 ;------------------------------------------------------------------------------
 ; PSQV: DE = material + PST value of piece A on square B, the owner's view.
-; Kings give 0. (Used only to build the value tables.)
+; Kings give 0 (with FKEV their KPST value). (Used only to build the value tables.)
 ;------------------------------------------------------------------------------
 PSQV:   ld      d,a
         and     7
+        IF !FKEV                        ; (FKEV: a king takes its KPST value through PSTIX's entry 3)
         cp      3
         jr      z,.king
+        ENDIF
         add     a,a
         add     a,a
         ld      hl,(VTPIX)              ; (PSTIX, or PSTIX2 for FTP's end-game set)
@@ -238,8 +243,10 @@ PSQV:   ld      d,a
         ret     p
         dec     d                       ; sign extension of a negative byte
         ret
+        IF !FKEV
 .king:  ld      de,0
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; LMRINI: the late-move-reduction table (FLMR).
@@ -362,7 +369,7 @@ PBITS:  DB 0, 01h, 02h, 04h, 0, 10h, 20h, 40h           ; -, P, N, K, -, B, R, Q
 PSTIX:  DB 0, 0, 0, 0                           ; -
         DB 00h, PSTH, LOW VALP, HIGH VALP       ; 1 pawn
         DB 08h, PSTH, LOW VALN, HIGH VALN       ; 2 knight
-        DB 08h, KPSTH, 0, 0                     ; 3 king (EVAL adds it)
+        DB 08h, KPSTH, 0, 0                     ; 3 king (EVAL adds it; with FKEV the value pages hold it)
         DB 0, 0, 0, 0                           ; -
         DB 80h, PSTH, LOW VALB, HIGH VALB       ; 5 bishop
         DB 88h, PSTH, LOW VALR, HIGH VALR       ; 6 rook
@@ -375,7 +382,7 @@ PSTIX:  DB 0, 0, 0, 0                           ; -
 PSTIX2: DB 0, 0, 0, 0                           ; -
         DB 00h, PST2H, LOW VALP, HIGH VALP      ; 1 pawn
         DB 08h, PST2H, LOW VALNE, HIGH VALNE    ; 2 knight
-        DB 80h, KPSTH, 0, 0                     ; 3 king (EVAL adds it)
+        DB 80h, KPSTH, 0, 0                     ; 3 king (EVAL adds it; with FKEV the value pages hold it)
         DB 0, 0, 0, 0                           ; -
         DB 80h, PST2H, LOW VALBE, HIGH VALBE    ; 5 bishop
         DB 88h, PST2H, LOW VALRE, HIGH VALRE    ; 6 rook

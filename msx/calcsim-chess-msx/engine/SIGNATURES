@@ -1,7 +1,9 @@
-# engine/SIGNATURES - the engines this folder assembles, by the sha256 of the 15,360-byte binary; build.sh checks both.
+# engine/SIGNATURES - the engines this folder assembles, by the sha256 of the binary (Xaver III 16,128 bytes, the others
+# 15,360); build.sh checks all three. Xaver III searches Xaver II's trees node for node.
 # The node count is the sum over the depth-4 gate set (36 positions, a fresh search each), measured in the project's
 # cycle-counting harness on the Z80 and on the R800, which search node for node alike.
 #
-# sha256                                                            file        engine                            nodes
-b3163348d9795b11492e7c38a2c65b53c1741a41c79990b96864f7b28941e9ac  core.bin    Xaver II (default, XV 2; 2026.4)  96,320
-171b6130491c002bb8e1874f7803f009d833d3b3af60ef7e038883c8097bfc84  xaver1.bin  Xaver 1 (-DXV=1; 2026.2, 2026.3)  88,541
+# sha256                                                            file        engine                             nodes
+2e95a4e7af380efd4471de064a18bf9145b3eb58fe3737eea1acdbab14a7fed9  core.bin    Xaver III (default, XV 3; 2026.5)  96,320
+b3163348d9795b11492e7c38a2c65b53c1741a41c79990b96864f7b28941e9ac  xaver2.bin  Xaver II (-DXV=2; 2026.4)          96,320
+171b6130491c002bb8e1874f7803f009d833d3b3af60ef7e038883c8097bfc84  xaver1.bin  Xaver 1 (-DXV=1; 2026.2, 2026.3)   88,541

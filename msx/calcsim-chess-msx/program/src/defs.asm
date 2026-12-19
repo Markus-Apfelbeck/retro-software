@@ -7,8 +7,8 @@
 ;
 ;   0000h-00FFh  our page-0 vectors once RAM is in page 0 (0038h JP ISR0,
 ;                ISR0 at 0070h, 0066h RETN)
-;   0100h-3CFFh  the engine program (CHESSENG.BIN), 3D00h-7FFFh its tables
-;                and RAM
+;   0100h-3FFFh  the engine program (CHESSENG.BIN; 0100h-3CFFh up to 2026.4),
+;                then its tables and RAM to 7FFFh
 ;   8000h-CFFFh  this program (the BLOAD image), resident part first,
 ;                init-only data last
 ;   C000h-CFFFh  after start: the files' read buffer (title time), then the

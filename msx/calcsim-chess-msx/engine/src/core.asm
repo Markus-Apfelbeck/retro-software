@@ -1,8 +1,9 @@
 ;==============================================================================
-; core.asm - the Xaver chess engine of CalcSim Chess MSX, top file (2026.4: Xaver II)
+; core.asm - the Xaver chess engine of CalcSim Chess MSX, top file (2026.5: Xaver III)
 ;
 ; What this file is. The engine is a self-contained Z80 program that sits at
-; 0100h-3CFFh in the MSX's RAM (15,360 bytes, CHESSENG.BIN on the disk) and
+; 0100h-3FFFh in the MSX's RAM (16,128 bytes, CHESSENG.BIN on the disk; up to
+; 2026.4 0100h-3CFFh, 15,360 bytes) and
 ; talks to the program around it only through the jump table below. This file
 ; chooses the feature set, places the code and the tables, and writes the
 ; binary. It is assembled on its own (sjasmplus 1.21.0):
@@ -18,8 +19,8 @@
 ; after a self-play test; its releases are LEO I to LEO V. This engine began on
 ; 10 December 2026 as a native Z80 port of CalcSim Chess Poly-88 and took CalcSim Chess C64's
 ; features over one by one. Its line is called Xaver: ENG_INIT's name string
-; reads "Xaver II" in release 2026.4, "Xaver 1" in 2026.2 and 2026.3; the
-; 2026.1 disk named the same line "CHESSMSX-2026 LEO IV+".
+; reads "Xaver III" in release 2026.5, "Xaver II" in 2026.4, "Xaver 1" in 2026.2
+; and 2026.3; the 2026.1 disk named the same line "CHESSMSX-2026 LEO IV+".
 ;
 ; The rule that shaped the code: node identity. A feature was kept only when
 ; this engine searched exactly the same trees as the 6510 engine with the same
@@ -63,6 +64,43 @@
 ; FQTT (the table in the quiescence), FSEEO (losing captures after the quiet
 ; moves; not with FPPK, whose code occupies its buffer's place).
 ;
+; Xaver III (2026.5, the default option set XV 3) is Xaver II with the speed
+; options below (FSPEED) and the layout FOVL (ovl.asm): the same trees as Xaver
+; II on all 1,036 test positions (see the speed options below), a fifth to a
+; quarter less time a node on game positions (Z80 -24.3 %, R800 -21.8 %), 914
+; bytes free below 3000h instead of 370. At 10 s a move in self-play against
+; Xaver II: +60.2 Elo [+47.7, +72.8] on the MSX2's Z80 (128 KB, 2,000 games;
+; 14,568 against 18,927 T a node in those games, depth 4.02 against 3.71),
+; +64.0 [+40.6, +88.1] on the turbo R's R800 (256 KB, 598 games; 5,132 against
+; 6,386 cycles a node over all 600 games, the void pair included); and
+; against Xaver 1 on the Z80 +140.6 [+121.3, +160.8] (1,000 games); 95 %
+; intervals.
+;
+; Speed options (FSPEED, December 2026; on in XV 3, off in XV 1 and XV 2). Each one
+; searches exactly Xaver II's trees: per position the same move, score, depth,
+; node count and tree fingerprint (at every SEARCH entry the ply, the depth, the
+; window and the move, and at full-width nodes the key) on the 36 go positions
+; and on 1,000 positions from games, 2,048 nodes each, on the Z80 and the R800,
+; and the same nodes per position at depth 5 (go) and 6 (mates). Together they
+; take 24.3 % off the Z80's T-states a node on the game positions and 11.6 % on
+; the go positions (R800: 21.8 % and 9.4 %); in games at 2,048 nodes a move
+; 23.2 % (Z80) and 20.3 % (R800). At 10 s a move of MSX2 Z80 time, in
+; self-play against Xaver II, the options without FEVI, FGCJ, FTHV, FEVF and
+; SEESL's vector test scored +47.2 Elo [+27.3, +67.3] (800 games, 95 %):
+;   FPPX  the kept passed-pawn term survives captures of and by pieces
+;   FPPF  its recompute: one scan, per-file masks of the highest advance
+;   FPPL  that scan visits only the slots CALCSC found pawns in
+;   FPPS  its side-to-move key counts only at PHASE 0, where PKSQ reads it
+;   FKEV  the kings' table values live in the value pages, not in EVAL
+;   FEVI  EVAL's clock test and Black's negation inline
+;   FMK1  at DEPTH 1 a move that leaves HMC below 3 is made without the key
+;   FGCU  GENC's slot loop unrolled, FGCJ its handlers as a JP table; FSEU
+;         SEE's attacker walk unrolled (SEESL tests the vector first)
+;   F88   the attack tests read the board's off-board sentinel
+;   FATK  ATTKD skips the steps and rays of piece kinds the side lacks
+;   FTHV  THRT stores the victim only for a piece the mover's kind reaches
+;   FEVF  in check, a move that cannot end the check is skipped before MAKE
+;
 ; The 2026.2 feature set, Xaver 1 (XV 1): CalcSim Chess C64's "LEO IV+"
 ; with LEO V's null-move pruning:
 ;   search   negamax alpha-beta with iterative deepening, a root aspiration
@@ -91,6 +129,7 @@
 ;
 ; Memory map (all addresses in the engine's own 32 KB, 0100h-7FFFh):
 ;   0100h-0129h   the API jump table (fixed; new entries only at the end)
+;                 (the file: 0100h-3CFFh, with FOVL 0100h-3FFFh)
 ;   012Ah-CODEEND the code and its aligned tables (limit ZB2, 3000h)
 ;   3000h-3FFFh   ZB2: Zobrist key bytes 2-3 and the tapered end-game values,
 ;                 written at ENG_INIT; its piece-free pages carry SEE's code
@@ -99,10 +138,13 @@
 ;                 engine's 1 KB stack (vars.asm)
 ;   8000h-BFFFh   mapper segments paged in only inside an engine call: the
 ;                 transposition table, the bitbase and the book
+; With FOVL (ovl.asm) code also runs from 3400h-34FFh, 3C00h-3CFFh and
+; 5280h-53FFh, never from a mapper segment: the engine must run on machines
+; that give it none.
 ;
 ; Build flags. Each feature can be switched off with -DNAME=0 on the
 ; command line; the names are CalcSim Chess C64's, so a flag here means the same
-; code there. The defaults are the 2026.4 release (XV 2). Earlier feature sets stay
+; code there. The defaults are the 2026.5 release (XV 3). Earlier feature sets stay
 ; buildable for the reference tests, for example LEO III (the default of
 ; 11 Dec 2026): -DTTBNDFIX=0 -DTTFW=0 -DTTBUMP=0 -DFSEE=0 -DEPK1=4 -DEPK2=2.
 ;   FQS       quiescence pruning: delta margin and defended victims
@@ -133,9 +175,16 @@
 ;   TUSE      no "half the time used" stop between iterations
 ;   FKPK      the K+P v K bitbase (MSX only; active once the program loads it)
 ;   FBOOK     the opening book (active once the program loads it)
-;   XV        the release's option set: 2 Xaver II (default), 1 Xaver 1
+;   XV        the release's option set: 3 Xaver III (default), 2 Xaver II,
+;             1 Xaver 1
 ;   PSTV, FPPK, PEND, FPPC, FTHR, FCOLD   Xaver II's options (above)
+;   FSPEED    the speed options (above; FPPX ... FEVF one by one)
 ;   FLMP (LMPD, LMPA), FQTT, FSEEO        built and gated, not adopted
+;   FOVL      the overlay layout (ovl.asm): the book's walker and the K+P v K
+;             probe in the PST source pages 3400h and 3C00h, the PV walk and
+;             the game state above the search's undo records (5280h-53FFh);
+;             the file then ends at 3FFFh. Node-identical, the same Z80 time
+;             a node; 1,170 bytes of the window free instead of 370
 ;
 ; Copyright 1976 Peter Jennings, benlo.com (MicroChess); this engine
 ; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE).
@@ -145,10 +194,11 @@
 ;==============================================================================
 
         IFNDEF XV
-        DEFINE XV 2                     ; the release's option set: 2 = Xaver II (2026.4), 1 = Xaver 1 (2026.2-2026.3),
-        ENDIF                           ; byte for byte; a -D of a single option below still overrides it
-        IF (XV != 1) && (XV != 2)
-        DISPLAY "XV: 1 (Xaver 1) or 2 (Xaver II)"
+        DEFINE XV 3                     ; the release's option set: 3 = Xaver III (2026.5), 2 = Xaver II (2026.4),
+        ENDIF                           ; 1 = Xaver 1 (2026.2-2026.3), each byte for byte; a -D of a single option
+                                        ; below still overrides it
+        IF (XV != 1) && (XV != 2) && (XV != 3)
+        DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II) or 3 (Xaver III)"
         ASSERT  0
         ENDIF
         IFNDEF FQS
@@ -231,8 +281,8 @@
         ENDIF
 ; Evaluation options of Xaver II (on with XV 2; with XV 1 off, which is Xaver 1):
         IFNDEF PSTV
-        IF XV = 2
-        DEFINE PSTV 2                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE PSTV 2                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE PSTV 0                   ; 2: t11 with CalcSim Chess C64's king-side pawn deltas "ks" in the middle-game
         ENDIF
@@ -242,8 +292,8 @@
         ASSERT  0
         ENDIF
         IFNDEF FPPK
-        IF XV = 2
-        DEFINE FPPK 1                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE FPPK 1                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE FPPK 0                   ; 1: the kings' distances to each passer's stop square, end game ("pk23")
         ENDIF
@@ -254,8 +304,8 @@ PKOFS   EQU 3
         ASSERT  0
         ENDIF
         IFNDEF PEND
-        IF XV = 2
-        DEFINE PEND 3                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE PEND 3                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE PEND 0                   ; pawn endings (PHASE 0): bit 0, each pawn more earns 2^PESS cp; bit 1, a passer
         ENDIF
@@ -267,14 +317,98 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
         IFNDEF FPPC
-        IF XV = 2
-        DEFINE FPPC 1                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE FPPC 1                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE FPPC 0                   ; 1: PPEV keeps the passers and the pawn part, so other kings or another side
         ENDIF
         ENDIF                           ; to move cost PKONE over the passers only (the same values, fewer cycles)
         IF FPPC && !FPPK
         DISPLAY "FPPC is a cache of FPPK's term"
+        ASSERT  0
+        ENDIF
+; Speed options (Xaver III work, 18 Dec 2026): each searches the same trees as the build without it (the
+; node-identity oracle: move, score, node count and a tree fingerprint on the 36 go positions and on 1,000 game
+; positions, Z80 and R800); default off, so XV 1 and XV 2 stay byte for byte. -DFSPEED=1 turns all of them on.
+        IFNDEF FSPEED
+        IF XV = 3
+        DEFINE FSPEED 1                 ; Xaver III (XV 3)
+        ELSE
+        DEFINE FSPEED 0
+        ENDIF
+        ENDIF
+        IFNDEF FPPX
+        DEFINE FPPX FSPEED              ; 1: the kept passed-pawn term (PPOK) survives a capture that moves and takes
+        ENDIF                           ; no pawn and leaves PHASE above 0 (makemove.asm MKCORE, UNMAKE)
+        IF FPPX && !(FPP && FTP)
+        DISPLAY "FPPX keeps FPP's term and reads FTP's PHASE"
+        ASSERT  0
+        ENDIF
+        IFNDEF FPPF
+        DEFINE FPPF FSPEED              ; 1: PPEV's recompute scans the slots once and tests the pawns alone, on rank
+        ENDIF                           ; masks by file (makemove.asm PPEV)
+        IFNDEF FPPS
+        DEFINE FPPS FSPEED              ; 1: the kept passed-pawn term's side-to-move key counts only at PHASE 0
+        ENDIF
+        IF FPPS && !(FPPK && (PEND & 2) && FTP)
+        DISPLAY "FPPS is a key rule of PEND's rule of the square (FPPK, FTP's PHASE)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FGCU
+        DEFINE FGCU FSPEED              ; 1: GENC's slot loop unrolled (genc.asm)
+        ENDIF
+        IFNDEF F88
+        DEFINE F88 FSPEED               ; 1: the attack tests read BRD's off-board sentinel 80h instead of testing
+        ENDIF                           ; AND 88h (AKT, ATTKD's pawns, RAYO, RAYD, CHKQ, ILLEG; movegen.asm)
+        IFNDEF FSEU
+        DEFINE FSEU FSPEED              ; 1: SEELVA's slot walk unrolled (see2.asm, SEESL in genc.asm's gap)
+        ENDIF
+        IF FSEU && !FSEE
+        DISPLAY "FSEU is SEE's"
+        ASSERT  0
+        ENDIF
+        IFNDEF FKEV
+        DEFINE FKEV FSPEED              ; 1: the kings' table values live in the value pages (SCORE, SCORE2), not in EVAL
+        ENDIF
+        IF FKEV && !FTP
+        DISPLAY "FKEV is written for FTP's two sets"
+        ASSERT  0
+        ENDIF
+        IFNDEF FPPL
+        DEFINE FPPL FSPEED              ; 1: PPEV's slot scan visits only the slots CALCSC found pawns in (PWSL)
+        ENDIF
+        IF FPPL && !FPPF
+        DISPLAY "FPPL is a form of FPPF's scan"
+        ASSERT  0
+        ENDIF
+        IFNDEF FEVF
+        DEFINE FEVF FSPEED              ; 1: in check, a move that cannot end the check is skipped before MAKE (EVF)
+        ENDIF
+        IFNDEF FTHV
+        DEFINE FTHV FSPEED              ; 1: THRT stores the victim's square only for a piece the mover's kind reaches
+        ENDIF
+        IFNDEF FEVI
+        DEFINE FEVI FSPEED              ; 1: EVAL calls HMEV only at HMC > 0 and negates for Black inline
+        ENDIF
+        IFNDEF FGCJ
+        DEFINE FGCJ FSPEED              ; 1: GENC's handler table as JP instructions (with FGCU)
+        ENDIF
+        IF FGCJ && !FGCU
+        DISPLAY "FGCJ is a form of FGCU's dispatch"
+        ASSERT  0
+        ENDIF
+        IFNDEF FATK
+        DEFINE FATK FSPEED              ; 1: ATTKD skips the knight steps and the rays of piece kinds the colour lacks (EPCN)
+        ENDIF
+        IF FATK && !FMU
+        DISPLAY "FATK reads the piece counts (FPC, built with FMU)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FMK1
+        DEFINE FMK1 FSPEED              ; 1: at DEPTH 1 a move that leaves HMC < 3 is made without the key (MAKE1)
+        ENDIF
+        IF FPPF && !FPPC
+        DISPLAY "FPPF lists the passers for FPPC (PPADD)"
         ASSERT  0
         ENDIF
         IF FMU                          ; FPC: the piece counts by code, EPCN, kept by MAKE/UNMAKE (as the
@@ -314,8 +448,8 @@ PEQH    EQU 2
         ENDIF
 
         IFNDEF FCOLD
-        IF XV = 2
-        DEFINE FCOLD 1                  ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE FCOLD 1                  ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE FCOLD 0                  ; 1: THINK's set-up, GENLEG and KPKSET run from 4C00h-4CFFh (cold.asm), which
         ENDIF
@@ -330,8 +464,8 @@ PEQH    EQU 2
         DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
         ENDIF
         IFNDEF FTHR
-        IF XV = 2
-        DEFINE FTHR 1                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE FTHR 1                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE FTHR 0                   ; 1: LMR leaves a quiet move unreduced when it threatens a winning capture (THRT)
         ENDIF
@@ -346,6 +480,17 @@ PEQH    EQU 2
         IFNDEF FSEEO
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
+        IFNDEF FOVL
+        IF XV = 3
+        DEFINE FOVL 1                   ; Xaver III (XV 3)
+        ELSE
+        DEFINE FOVL 0                   ; 1: the overlay layout (ovl.asm): code in the PST source pages 3400h and 3C00h,
+        ENDIF                           ; the sources moved to 3D00h-3EFFh, read by VTINIT from a copy (the file ends at 3FFFh)
+        ENDIF
+        IF FOVL && !FTP
+        DISPLAY "FOVL moves PST2, the tapered evaluation's end-game page: written for FTP"
+        ASSERT  0
+        ENDIF
         IF FLMP && !(FSTG && FPC)
         DISPLAY "FLMP prunes the quiet stage (FSTG) and reads the piece counts (FPC)"
         ASSERT  0
@@ -399,11 +544,11 @@ API_TAB:
         INCLUDE "search.asm"
         INCLUDE "zobrist.asm"
         INCLUDE "api.asm"
-        IF FKPK
-        INCLUDE "kpk.asm"
+        IF FKPK && !FOVL
+        INCLUDE "kpk.asm"               ; (FOVL: in ovl.asm)
         ENDIF
-        IF FBOOK
-        INCLUDE "book.asm"
+        IF FBOOK && !FOVL
+        INCLUDE "book.asm"              ; (FOVL: in ovl.asm)
         ENDIF
         IF FTT
         INCLUDE "tt.asm"
@@ -427,6 +572,11 @@ SEEORG:
 SEEEND:
         DISPLAY "SEE ", /H, SEEORG, "-", /H, SEEEND, " (limit 3100h)"
         ASSERT  SEEEND <= ZB2 + 100h, "SEE overflows ZB2's page 0"
+        ENDIF
+
+; With FOVL, code in the PST source pages 3400h and 3C00h (ovl.asm).
+        IF FOVL
+        INCLUDE "ovl.asm"
         ENDIF
 
 ; The build-once code (INIT1, 2026.2: 432 bytes of code room won) sits in the upper halves
@@ -463,5 +613,11 @@ SEEEND:
         ENDIF
         ENDIF
 DATAEND:
+        IF FOVL
+FILEEND EQU     ZB2 + 1000h             ; FOVL: ovl.asm's chunk U0 in code 15's page, 3F00h-3FFFh
+        ELSE
+FILEEND EQU     DATAEND
+        ENDIF
+        ASSERT  FILEEND <= 4000h, "the engine file reaches page 1 (the program loads at most 0100h-3FFFh)"
 
-        SAVEBIN "../build/core.bin", 0100h, DATAEND - 0100h
+        SAVEBIN "../build/core.bin", 0100h, FILEEND - 0100h

@@ -194,6 +194,26 @@ MAKEQ:  call    MKCORE
         ld      (CASTL),a
         jp      MAKE.mk9
 
+        IF FMK1
+;------------------------------------------------------------------------------
+; MAKE1 (FMK1): MAKE for a node at DEPTH 1, whose children are quiescence nodes.
+; A move after which HMC is at most 2 is made as MAKEQ makes it, without the
+; key. Its child is a quiescence node: TTPRB runs at full-width nodes only and
+; TTSTO returns at DEPTH 0, so only REPS reads a key there, and REPS runs only
+; while HMC >= 4. The child's HMC is at most 2; its moves are captures and
+; queening pushes (HMC 0), or, at an evasion node right below this one, any
+; evasion (HMC at most 3 in the grandchild), and below that only captures and
+; pushes again. So no REPS runs before the tree returns above the move (the
+; argument of MAKEQ, one ply wider). The record keeps the node's key, which
+; UNMAKE puts back. A move that leaves HMC at 3 or more takes the key.
+;------------------------------------------------------------------------------
+MAKE1:  call    MKCORE
+        ld      a,(HMC)
+        cp      3
+        jp      c,MAKEQ + 3             ; (past MAKEQ's and MAKE's CALL MKCORE)
+        jp      MAKE + 3
+        ENDIF
+
 MKCORE: ld      c,(hl)                  ; (A) C = from
         inc     hl
         ld      b,(hl)                  ; B = to
@@ -285,9 +305,29 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      hl,HMC                  ; a capture resets the clock
         ld      (hl),0
         IF FPP
+        IF FPPX
+; FPPX: the kept term depends only on the pawns, the kings, the side to move and whether PHASE is 0 (PEND). A
+; capture by a piece of a piece leaves the pawns where they stood (their slots too), so the term stays kept
+; unless the capture takes PHASE to 0 (the phase block below). The kings and the side are checked by PPEV.
+        ld      h,a                     ; H = the victim's code
+        ld      a,(ENDG)                ; PPEV runs only in the end game (ENDG 80h, set once a search by
+        add     a,a                     ; SETEND, which THINK follows by PPOK = 0)
+        jr      nc,.ppk
+        ld      a,h
+        and     7
+        dec     a
+        jr      z,.ppx                  ; a pawn taken (also e.p.)
+        ld      a,ixh
+        and     7
+        dec     a
+        jr      nz,.ppk                 ; a pawn taking (also a promotion)
+.ppx:   ld      (PPOK),a                ; (A = 0) stale
+.ppk:   ld      a,h
+        ELSE
         ld      l,LOW PPOK              ; FPP: the kept passed-pawn term is stale
         ld      h,HIGH PPOK
         ld      (hl),0
+        ENDIF
         ENDIF
         add     a,VTH                   ; - the victim's value
         ld      h,a
@@ -393,6 +433,11 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,(PHASE)
         sub     (hl)
         ld      (PHASE),a
+        IF FPPX
+        jr      nz,.s20                 ; (FPPX) PHASE 0 now: PEND's terms may differ, the kept term is stale
+        ld      (PPOK),a
+.s20:
+        ENDIF
         ld      a,iyh                   ; - the victim's end-game value
         add     a,VT2H
         ld      h,a
@@ -539,7 +584,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 ;   Cycles:   806 T-states per search node on the Z80, 339 cycles on the R800.
 ;------------------------------------------------------------------------------
 UNMAKE:
-        IF FPP
+        IF FPP && !FPPX
         ld      a,(HMC)                 ; FPP: the move taken back reset the clock (HMC is still
         or      a                       ; as its MAKE left it): a capture or a pawn move, the kept
         jr      nz,.u0                  ; passed-pawn term is stale (a clock that wrapped to 0 clears
@@ -551,6 +596,42 @@ UNMAKE:
         ld      b,(hl)                  ; B = to
         inc     hl
         ld      e,(hl)                  ; E = flag
+        IF FPPX
+; FPPX: the term stays kept when the move taken back moved and took no pawn and PHASE is not 0 below it (then the
+; parent's PHASE is not 0 either and the pawns stood as they stand now). A clock that wrapped to 0 on a quiet
+; piece move keeps it too: the pawns stood.
+        ld      a,(HMC)
+        or      a
+        jr      nz,.u0                  ; neither a capture nor a pawn move
+        ld      a,(ENDG)                ; not the end game: PPEV does not run in this search
+        add     a,a
+        jr      nc,.u0
+        ld      a,(PHASE)
+        or      a
+        jr      z,.uc                   ; PHASE 0 below the move
+        ld      a,e
+        and     87h
+        jr      nz,.uc                  ; e.p. or a promotion
+        ld      h,BRDH
+        ld      l,b
+        ld      a,(hl)                  ; the mover, on 'to'
+        and     7
+        dec     a
+        jr      z,.uc
+        ld      hl,(UNDOP)              ; the victim, in the move's record (MCAP)
+        ld      a,l
+        add     a,MCAP - CASTL
+        ld      l,a
+        jr      nc,.u1
+        inc     h
+.u1:    ld      a,(hl)
+        and     7
+        dec     a
+        jr      nz,.u0
+.uc:    xor     a
+        ld      (PPOK),a
+.u0:
+        ENDIF
         exx                             ; the copy in the alternate set
         ld      hl,(UNDOP)
         ld      de,CASTL                ; the state and the victim back
@@ -697,7 +778,12 @@ MOVPC:  ld      h,BRDH
 ; [1] Chess Programming Wiki, "Tapered Eval",
 ;     https://www.chessprogramming.org/Tapered_Eval
 ;------------------------------------------------------------------------------
-EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(black king, mirrored)
+EVAL:
+        IF FKEV
+        ld      hl,(SCORE)              ; (FKEV) the kings' table values are in SCORE and SCORE2
+        ld      de,(SCORE2)             ; (VTINIT, MAKE): HL = mg, DE = eg
+        ELSE
+        ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(black king, mirrored)
         ld      h,KPSTH
         ld      a,(PLIST)
         or      08h
@@ -722,6 +808,7 @@ EVAL:   ld      de,(SCORE)              ; mg = SCORE + Kmg(white king) - Kmg(bla
         ld      a,(hl)
         SUBSXM
         pop     hl                      ; HL = mg, DE = eg
+        ENDIF
         ld      a,(PHASE)
         cp      24
         jr      nc,.q8                  ; phase 24 and up: q = 8, RV = mg
@@ -814,11 +901,28 @@ EVAL:   ld      a,(ENDG)
         ENDIF
 EVHM:
         IF FHM
+        IF FEVI
+        ld      a,(HMC)                 ; (FEVI) HMEV's clock test inline: no call at HMC 0
+        or      a
+        call    nz,HMEV.hm
+        ELSE
         call    HMEV                    ; FHM: the last term, white's view (after the end-game terms)
+        ENDIF
         ENDIF
 EVSGN:  ld      a,(STM)
         or      a
+        IF FEVI
+        jr      z,.ev1                  ; (FEVI) NEGDE inline
+        xor     a
+        sub     e
+        ld      e,a
+        sbc     a,a
+        sub     d
+        ld      d,a
+.ev1:
+        ELSE
         call    nz,NEGDE
+        ENDIF
         IF FKPK
         ld      a,(KPKON)               ; FKPK: a K+P v K root with the tables loaded
         or      a
@@ -876,7 +980,7 @@ HMS     EQU     1                       ; (tunable) the slope as a shift: 2^HMS 
 HMEV:   ld      a,(HMC)
         or      a
         ret     z                       ; no clock: nothing
-        ld      l,a
+.hm:    ld      l,a
         ld      h,0
         REPT    HMS
         add     hl,hl                   ; HL = the penalty HMC << HMS (16 bits)
@@ -960,13 +1064,18 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         cp      (hl)
         jr      nz,.kp
         IF PEND & 2
+        IF FPPS
+        ld      a,(PHASE)               ; (FPPS) PKSQ reads the side only at PHASE 0, and while the
+        or      a                       ; term is kept PHASE stays 0 or stays above it (it changes
+        jr      nz,.hit                 ; only at a capture or a promotion, which clear PPOK or,
+        ENDIF                           ; with FPPX, keep it only above 0)
         ld      a,(STM)                 ; (PEND) and the side to move: the rule of the square reads it
         inc     l
         cp      (hl)
         jr      nz,.kp
         ENDIF
         ENDIF
-        ld      hl,(PPCV)
+.hit:   ld      hl,(PPCV)
         add     hl,de
         ex      de,hl
         ret
@@ -987,6 +1096,152 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         or      (hl)
         ret     z                       ; no pawn: no term (and nothing kept, as the 6510)
         push    de                      ; the term is summed from 0 in DE, then kept in PPCV
+        IF FPPF
+; (FPPF) One scan of the slots, the pawns' slots onto the stack, then the passer test over those pawns only.
+; The masks hold, by file + 1 (edges 0), the highest "advance against the other side" of each side's pawns:
+; PPB the black pawns' rank x 16, PPW the white pawns' (7 - rank) x 16. A white pawn on rank r is passed when
+; PPB of its file and both neighbours is at most 16 r (no black pawn above it), a black pawn when PPW is at most
+; 16 (7 - r) (no white pawn below it): the passers of the rank-bit masks below, so the same value.
+        ld      hl,0                    ; the masks: 0 (ten word stores: 170 T against the loop's 540)
+        ASSERT  PPB = PPW + 10
+        ld      (PPW),hl
+        ld      (PPW+2),hl
+        ld      (PPW+4),hl
+        ld      (PPW+6),hl
+        ld      (PPW+8),hl
+        ld      (PPW+10),hl
+        ld      (PPW+12),hl
+        ld      (PPW+14),hl
+        ld      (PPW+16),hl
+        ld      (PPW+18),hl
+        push    hl                      ; the end mark: slot 0 (a king's, never a pawn's)
+        IF FPPL
+; (FPPL) Only the slots that held a pawn when CALCSC last set the position up (PWSL, 0-terminated): MAKE never
+; puts a pawn into another slot (a pawn keeps its slot until it is taken or promotes), so they are a superset of
+; the pawns' slots now.
+        ld      d,BRDH
+        ld      bc,PWSL
+.s1:    ld      a,(bc)                  ; the next slot (0: the end)
+        or      a
+        jr      z,.s1e
+        inc     c
+        ld      l,a
+        ld      h,PLISTH
+        ld      e,(hl)                  ; its square (0CCh, taken: BRD's off-board byte 80h)
+        ld      a,(de)
+        and     7
+        dec     a
+        jr      nz,.s1                  ; no pawn there now (taken, or promoted)
+        push    hl                      ; the pawn's slot, for the test
+        push    bc
+        ELSE
+        ld      hl,PLIST+31             ; slots 31 .. 1 (16, the black king, is no pawn either)
+        ld      d,BRDH
+.s1:    ld      e,(hl)                  ; the slot's square (0CCh, taken: BRD's off-board byte 80h)
+        ld      a,(de)
+        and     7
+        dec     a
+        jr      nz,.s1n                 ; not a pawn
+        push    hl                      ; the pawn's slot, for the test
+        ENDIF
+        ld      b,HIGH PPW
+        ld      a,e
+        and     7
+        bit     4,l
+        jr      nz,.s1b
+        add     a,LOW PPW + 1           ; white: (7 - rank) x 16 into PPW + file + 1
+        ld      c,a
+        ld      a,e
+        cpl
+        jr      .s1u
+.s1b:   add     a,LOW PPB + 1           ; black: rank x 16 into PPB + file + 1
+        ld      c,a
+        ld      a,e
+.s1u:   and     70h
+        ld      e,a
+        ld      a,(bc)
+        cp      e
+        jr      nc,.s1n                 ; the mask keeps the highest
+        ld      a,e
+        ld      (bc),a
+        IF FPPL
+.s1n:   pop     bc
+        jr      .s1
+.s1e:
+        ELSE
+.s1n:   dec     l
+        jr      nz,.s1
+        ENDIF
+        ld      de,0
+        IF FPPC
+        ld      a,e
+        ld      (PPLST),a               ; (FPPC) no passer listed yet
+        ENDIF
+        IF PEND & 1
+        call    PENDA                   ; (PEND bit 0) a pawn ending: DE = (white's pawns - black's) x 2^PESS
+        ENDIF
+.s2:    pop     hl                      ; a pawn's slot (L), lowest first, or the end mark 0
+        ld      a,l
+        or      a
+        jr      z,.s2e
+        ld      c,a                     ; C = the slot
+        ld      b,(hl)                  ; B = its square
+        ld      h,HIGH PPW
+        ld      a,b
+        and     7
+        bit     4,c
+        jr      nz,.s2b
+        add     a,LOW PPB               ; white: PPB of the files f - 1 .. f + 1
+        ld      l,a
+        ld      a,b
+        and     70h                     ; rank x 16
+        cp      (hl)
+        jr      c,.s2
+        inc     l
+        cp      (hl)
+        jr      c,.s2
+        inc     l
+        cp      (hl)
+        jr      c,.s2                   ; a black pawn above it
+        rrca
+        rrca
+        rrca
+        rrca
+        call    PPVAL                   ; + PPV[r]
+        add     a,e
+        ld      e,a
+        jr      nc,.s2w
+        inc     d
+.s2w:   call    PPADD
+        jr      .s2
+.s2b:   add     a,LOW PPW               ; black: PPW of the files f - 1 .. f + 1
+        ld      l,a
+        ld      a,b
+        cpl
+        and     70h                     ; (7 - rank) x 16
+        cp      (hl)
+        jr      c,.s2
+        inc     l
+        cp      (hl)
+        jr      c,.s2
+        inc     l
+        cp      (hl)
+        jr      c,.s2                   ; a white pawn below it
+        rrca
+        rrca
+        rrca
+        rrca
+        call    PPVAL                   ; - PPV[7 - r]
+        ld      b,a
+        ld      a,e
+        sub     b
+        ld      e,a
+        jr      nc,.s2k
+        dec     d
+.s2k:   call    PPADD
+        jr      .s2
+.s2e:
+        ELSE
         ld      de,0
         IF FPPC
         ld      a,e
@@ -1086,6 +1341,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         inc     c
 .s2b:   cp      32
         jr      nz,.s2
+        ENDIF
         IF FPPC
         ld      (PPCV0),de              ; (FPPC) the pawn part, then the kings' part over the list
 .kq:    call    PPKQ                    ; DE += PKONE of each kept passer (ppk.asm)
@@ -1107,6 +1363,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         add     hl,de                   ; DE = RV + the term
         ex      de,hl
         ret
+        IF !FPPF
 ; PPSLOT - CY = slot C holds a pawn of its side (code 1 in slots 1-15, 9 in
 ; 17-31); then HL = its mask entry (PPW or PPB + file + 1), B = its rank bit,
 ; and PPRK = its rank. Clobbers A.
@@ -1159,6 +1416,7 @@ PPRT:   ld      b,a
         ld      a,(PPRK)
         ld      l,a
         ret                             ; (LD keeps the flags of the AND)
+        ENDIF
 ; PPVAL: A = PPV[A] (the end-game half). Clobbers H, L.
 PPVAL:  ld      hl,PPVE
         add     a,l
@@ -1167,8 +1425,10 @@ PPVAL:  ld      hl,PPVE
         inc     h
 .v1:    ld      a,(hl)
         ret
+        IF !FPPF
 PPAHD:  DB      0FEh, 0FCh, 0F8h, 0F0h, 0E0h, 0C0h, 80h, 00h  ; the ranks above r
 PPBEH:  DB      00h, 01h, 03h, 07h, 0Fh, 1Fh, 3Fh, 7Fh       ; the ranks below r
+        ENDIF
 PPVE:   DB      0, 0, 10, 15, 25, 40, 60, 0                   ; (tunable) by relative rank, the end game
         ENDIF
 

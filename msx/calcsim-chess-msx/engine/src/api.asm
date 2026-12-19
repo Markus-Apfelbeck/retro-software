@@ -144,7 +144,11 @@ ENG_INIT:
         ret
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
         IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && !FSEEO
+        IF FPPX && FPPF && FPPL && FPPS && FKEV && FEVI && FMK1 && FGCU && FGCJ && FSEU && F88 && FATK && FTHV && FEVF && FOVL
+ANAME:  DB      "Xaver III", 0                  ; 2026.5: Xaver II's search and evaluation with every speed option and the overlay layout
+        ELSE
 ANAME:  DB      "Xaver II", 0                   ; 2026.4: Xaver 1 with the king-side shield, the passers' king terms and pawn endings, and FTHR
+        ENDIF
         ELSE
         IF !PSTV && !FPPK && !PEND && !FTHR && !FLMP && !FQTT && !FSEEO
 ANAME:  DB      "Xaver 1", 0                    ; Xaver, the Z80/R800 engine line, derived from CalcSim Chess C64's LEO line: LEO IV+, the null move and the soft stop
@@ -696,7 +700,8 @@ APIRES: ld      hl,RBEST
 ; above the root moves (RMHI) is used for the legality check.
 ;   Clobbers: AF, BC, DE, HL, AF', BC', DE', HL'.
 ;------------------------------------------------------------------------------
-PVWALK: ld      hl,RBEST
+        MACRO   PVWALKB                 ; (PVWALK's body: assembled here, or with FOVL in ovl.asm)
+        ld      hl,RBEST
         ld      de,RESBLK+14
         ldi
         ldi
@@ -779,6 +784,10 @@ PVWALK: ld      hl,RBEST
         pop     bc
         dec     b
         jr      .b1
+        ENDM
+        IF !FOVL
+PVWALK: PVWALKB
+        ENDIF
         ASSERT  ((RESBLK + 14 + 3 * 8) >> 8) == (RESBLK >> 8)   ; PVWALK's 8 PV moves in RESBLK's page
 
 ;------------------------------------------------------------------------------
@@ -820,7 +829,7 @@ NBCHK:  ld      a,(NODES+2)
 ; game's first ply now: a FEN's half-move clock can be larger than the plies
 ; played (FHM reads it), and the old walk then read keys below the record.
 ;------------------------------------------------------------------------------
-ENG_STATE:
+        MACRO   ENGSTATEB               ; (ENG_STATE's body: assembled here, or with FOVL in ovl.asm)
         call    CHKME
         ld      (APTMP),a               ; bit 0
         call    ENG_LEGAL
@@ -889,9 +898,14 @@ ENG_STATE:
         set     5,(hl)
 .s4:    ld      a,(APTMP)
         ret
+        ENDM
+        IF !FOVL
+ENG_STATE: ENGSTATEB
+        ENDIF
 
 ; INSUF - Z if the material cannot mate (the common cases of FIDE Laws of Chess, article 5.2.2)
-INSUF:  ld      de,0                    ; D = knights, E = bishops
+        MACRO   INSUFB                  ; (INSUF's body: assembled here, or with FOVL in ovl.asm)
+        ld      de,0                    ; D = knights, E = bishops
         ld      (APTMP+1),de            ; the bishops' square colours (white, black)
         ld      c,1
 .i1:    ld      a,c
@@ -947,6 +961,10 @@ INSUF:  ld      de,0                    ; D = knights, E = bishops
         ret
 .yes:   xor     a
         ret
+        ENDM
+        IF !FOVL
+INSUF:  INSUFB
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; ENG_RESULT (0118h) - HL = the result block: best move (from, to, flag),
