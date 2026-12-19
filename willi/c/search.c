@@ -83,7 +83,7 @@
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, 0 };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -103,7 +103,7 @@ void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
     OPT.lmp = OPT.history2 = OPT.stronger_reductions = OPT.deep_rfp = w2;
-    OPT.qs_tt = full;
+    OPT.qs_tt = OPT.lazy_eval = full;
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
     eval_mobility = eval_king_attack = full;
@@ -824,7 +824,7 @@ static int qsearch_c(int alpha, int beta, int ply, int check);
 /* Lazy evaluation in the quiescence (option LazyEval): the margin by which the evaluation
  * without mobility and the king attack must clear the window. */
 #ifndef LAZY_MARGIN
-#define LAZY_MARGIN 150
+#define LAZY_MARGIN 100
 #endif
 int lazy_margin = LAZY_MARGIN;              /* UCI LazyMargin */
 
