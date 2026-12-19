@@ -144,7 +144,11 @@ ENG_INIT:
         ret
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
         IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && !FSEEO
+        IF FPPX && FPPF && FPPL && FPPS && FKEV && FEVI && FMK1 && FGCU && FGCJ && FSEU && F88 && FATK && FTHV && FEVF && FOVL
+ANAME:  DB      "Xaver III", 0                  ; 2026.5: Xaver II's search and evaluation with every speed option and the overlay layout
+        ELSE
 ANAME:  DB      "Xaver II", 0                   ; 2026.4: Xaver 1 with the king-side shield, the passers' king terms and pawn endings, and FTHR
+        ENDIF
         ELSE
         IF !PSTV && !FPPK && !PEND && !FTHR && !FLMP && !FQTT && !FSEEO
 ANAME:  DB      "Xaver 1", 0                    ; Xaver, the Z80/R800 engine line, derived from CalcSim Chess C64's LEO line: LEO IV+, the null move and the soft stop

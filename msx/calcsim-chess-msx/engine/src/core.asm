@@ -178,10 +178,11 @@
 ;==============================================================================
 
         IFNDEF XV
-        DEFINE XV 2                     ; the release's option set: 2 = Xaver II (2026.4), 1 = Xaver 1 (2026.2-2026.3),
-        ENDIF                           ; byte for byte; a -D of a single option below still overrides it
-        IF (XV != 1) && (XV != 2)
-        DISPLAY "XV: 1 (Xaver 1) or 2 (Xaver II)"
+        DEFINE XV 3                     ; the release's option set: 3 = Xaver III (2026.5), 2 = Xaver II (2026.4),
+        ENDIF                           ; 1 = Xaver 1 (2026.2-2026.3), each byte for byte; a -D of a single option
+                                        ; below still overrides it
+        IF (XV != 1) && (XV != 2) && (XV != 3)
+        DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II) or 3 (Xaver III)"
         ASSERT  0
         ENDIF
         IFNDEF FQS
@@ -264,8 +265,8 @@
         ENDIF
 ; Evaluation options of Xaver II (on with XV 2; with XV 1 off, which is Xaver 1):
         IFNDEF PSTV
-        IF XV = 2
-        DEFINE PSTV 2                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE PSTV 2                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE PSTV 0                   ; 2: t11 with CalcSim Chess C64's king-side pawn deltas "ks" in the middle-game
         ENDIF
@@ -275,8 +276,8 @@
         ASSERT  0
         ENDIF
         IFNDEF FPPK
-        IF XV = 2
-        DEFINE FPPK 1                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE FPPK 1                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE FPPK 0                   ; 1: the kings' distances to each passer's stop square, end game ("pk23")
         ENDIF
@@ -287,8 +288,8 @@ PKOFS   EQU 3
         ASSERT  0
         ENDIF
         IFNDEF PEND
-        IF XV = 2
-        DEFINE PEND 3                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE PEND 3                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE PEND 0                   ; pawn endings (PHASE 0): bit 0, each pawn more earns 2^PESS cp; bit 1, a passer
         ENDIF
@@ -300,8 +301,8 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
         IFNDEF FPPC
-        IF XV = 2
-        DEFINE FPPC 1                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE FPPC 1                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE FPPC 0                   ; 1: PPEV keeps the passers and the pawn part, so other kings or another side
         ENDIF
@@ -314,7 +315,11 @@ PEQH    EQU 2
 ; node-identity oracle: move, score, node count and a tree fingerprint on the 36 go positions and on 1,000 game
 ; positions, Z80 and R800); default off, so XV 1 and XV 2 stay byte for byte. -DFSPEED=1 turns all of them on.
         IFNDEF FSPEED
+        IF XV = 3
+        DEFINE FSPEED 1                 ; Xaver III (XV 3)
+        ELSE
         DEFINE FSPEED 0
+        ENDIF
         ENDIF
         IFNDEF FPPX
         DEFINE FPPX FSPEED              ; 1: the kept passed-pawn term (PPOK) survives a capture that moves and takes
@@ -427,8 +432,8 @@ PEQH    EQU 2
         ENDIF
 
         IFNDEF FCOLD
-        IF XV = 2
-        DEFINE FCOLD 1                  ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE FCOLD 1                  ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE FCOLD 0                  ; 1: THINK's set-up, GENLEG and KPKSET run from 4C00h-4CFFh (cold.asm), which
         ENDIF
@@ -443,8 +448,8 @@ PEQH    EQU 2
         DEFINE LMPA 2                   ; FLMP: added to every move count (3 + DEPTH^2 + LMPA): from the 6th move
         ENDIF
         IFNDEF FTHR
-        IF XV = 2
-        DEFINE FTHR 1                   ; Xaver II (XV 2)
+        IF XV >= 2
+        DEFINE FTHR 1                   ; Xaver II and III (XV 2, 3)
         ELSE
         DEFINE FTHR 0                   ; 1: LMR leaves a quiet move unreduced when it threatens a winning capture (THRT)
         ENDIF
@@ -460,8 +465,12 @@ PEQH    EQU 2
         DEFINE FSEEO 0                  ; 1: a losing capture (SEE < 0) of a full-width node is searched after the quiet
         ENDIF                           ; moves (search.asm SEEOD, DEFAPP)
         IFNDEF FOVL
+        IF XV = 3
+        DEFINE FOVL 1                   ; Xaver III (XV 3)
+        ELSE
         DEFINE FOVL 0                   ; 1: the overlay layout (ovl.asm): code in the PST source pages 3400h and 3C00h,
-        ENDIF                           ; the sources moved to 3D00h-3EFFh, read by VTINIT from a copy (the file ends at 3EFFh)
+        ENDIF                           ; the sources moved to 3D00h-3EFFh, read by VTINIT from a copy (the file ends at 3FFFh)
+        ENDIF
         IF FOVL && !FTP
         DISPLAY "FOVL moves PST2, the tapered evaluation's end-game page: written for FTP"
         ASSERT  0
