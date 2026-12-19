@@ -16,8 +16,9 @@ Every Elo interval in this entry is a 95 % interval computed in one way from the
 the game pairs' scores):
 
 - **New: losing captures after the quiet moves** (`FSEEO`). At a full-width node a capture that loses material by
-  the static exchange evaluation is searched after the quiet moves instead of before them. +19.6 [+5.9, +33.5] at
-  10 seconds a move (1,470 games). It costs about 3 % more Z80 time a node.
+  the static exchange evaluation is searched after the quiet moves instead of before them. At 10 seconds a move its
+  sequential test (bounds [0, 10] Elo) stopped with H1 at +19.6 [+5.9, +33.5] (1,470 games); the whole run, 1,000
+  game pairs (2,000 games), gave +17.6 [+5.6, +29.5]. It costs about 3 % more Z80 time a node.
 - **New: faster attack, exchange and check tests, the same trees** (`FSPD2`: `FAKK`, `FSEG`, `FCKD`).
   - `FAKK`: the attack test asks whether the other king attacks a square with one table look-up instead of eight
     steps.
@@ -77,7 +78,9 @@ the game pairs' scores):
   Xaver II and `-DXV=1` Xaver 1; `xaver/build.sh` checks every engine against `xaver/engine/SIGNATURES`. The depth-4
   gate set takes 87,475 nodes with Xaver III.1 (Xaver III: 96,320), because `FSEEO` changes the trees.
 - **Tested in this cycle, not adopted:**
-  - a check extension only for checks not lost by exchange: -4.1 [-15.0, +6.7] at 10 seconds a move (1,510 games);
+  - a check extension only for checks not lost by exchange: at 10 seconds a move its sequential test stopped with H0
+    at -4.1 [-15.0, +6.7] (1,510 games); the whole run, 1,000 game pairs (2,000 games), gave +2.6 [-6.9, +12.1],
+    no gain shown;
   - for errors just beyond the horizon, a one-reply extension, a check extension capped per line, and quiet checks
     searched at futile nodes. On 168 such positions from lost games none of them avoided the error in more than one
     position more than Xaver III did, at 2,048 or at 16,384 nodes, so none was played. More depth did help: Xaver III
