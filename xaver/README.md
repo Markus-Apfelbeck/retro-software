@@ -17,8 +17,8 @@ or the evaluation, and a machine's build is checked node for node against the MS
 | 0 (default) | MSX2, MSX2+, turbo R | 0100h-3FFFh | 4000h-7FFFh | mapper segments in page 2 (8000h-BFFFh): the transposition table, the K+P v K bitbase, the book |
 | 1 | ZX Spectrum 48K (and a 128K in its 48K map) | 8100h-BFFFh | C000h-FFFFh, the uncontended RAM | none: no table, no bitbase, no book |
 
-`XV` chooses the release's option set (3 Xaver III, 2 Xaver II, 1 Xaver 1); every older engine stays buildable byte
-for byte.
+`XV` chooses the release's option set (4 Xaver III.1, 3 Xaver III, 2 Xaver II, 1 Xaver 1); every older engine stays
+buildable byte for byte. The ZX Spectrum build keeps Xaver III (`-DXV=3`) until its program moves to a newer engine.
 
 ## Build and signatures
 
@@ -27,14 +27,18 @@ the bitbase (`engine/tools/kpkgen.py`):
 
 | File | Options | Engine | Used by |
 |---|---|---|---|
-| `core.bin` | (default) | Xaver III, MSX | CalcSim Chess MSX 2026.5 |
+| `core.bin` | (default) | Xaver III.1, MSX | CalcSim Chess MSX 2026.6 |
+| `xaver3.bin` | `-DXV=3` | Xaver III, MSX | CalcSim Chess MSX 2026.5 |
 | `xaver2.bin` | `-DXV=2` | Xaver II, MSX | CalcSim Chess MSX 2026.4 |
 | `xaver1.bin` | `-DXV=1` | Xaver 1, MSX | CalcSim Chess MSX 2026.2, 2026.3 |
-| `zx48.bin` | `-DMACH=1` | Xaver III, ZX Spectrum 48K | CalcSim Chess ZX Spectrum 2026.1 |
+| `zx48.bin` | `-DMACH=1 -DXV=3` | Xaver III, ZX Spectrum 48K | CalcSim Chess ZX Spectrum 2026.1 |
 
 The machines' builds call this script and take their engine from `engine/build/`. Until 19 Dec 2026 the engine
 lived in `msx/calcsim-chess-msx/engine/`; it moved here unchanged when the Spectrum became its second machine (every
 MSX image byte for byte the same before and after).
+
+It also runs the engine's own tests (`tests/`: the avoid list's table `engine/src/avtab.asm` is generated from
+`engine/data/avoid.txt` by `engine/tools/avoidgen.py` and must stay in step with it).
 
 Needs sjasmplus 1.21.0 and Python 3.
 
