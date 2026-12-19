@@ -859,7 +859,14 @@ EVAL:
 .q8:    ex      de,hl                   ; DE = RV, white's view
         ld      a,(ENDG)                ; the end-game terms (ENDG still from SETEND; the 6510's PPMG 0
         cp      80h                     ; order: PPEV1, then MUEV; both are sums)
+        IF FFILE
+        jr      z,.eg
+        call    FILEV                   ; FFILE: the middle game's file terms, white's view
+        jp      EVHM
+.eg:
+        ELSE
         jr      nz,EVHM
+        ENDIF
         IF FPP
         call    PPEV                    ; FPP: passed pawns
         ENDIF
@@ -959,6 +966,149 @@ NEGHL:  xor     a
         sub     h
         ld      h,a
         ret
+
+        IF FFILE
+;------------------------------------------------------------------------------
+; FILEV (FFILE) - the middle game's file terms, white's view
+;
+; Two textbook terms that Xaver III's evaluation lacks, chosen by an
+; offline fit of added terms against Stockfish 19's scores of positions from
+; Xaver's own games (the engine used as a black box; Xaver's own tables kept
+; fixed), and checked on a second set of positions the fit never saw: a rook
+; on a file without pawns earns FROPEN, on a file without its own pawns
+; FRSEMI; each of the king's file and its neighbours without a pawn of the
+; king's side costs FKOPEN. Middle game only (ENDG not 80h). The first
+; version scans the 31 slots twice: correct and plain, about 1,000 Z80
+; T-states an evaluation, for the fixed-node screening match; a cheaper form
+; (per-file pawn counts kept by MAKE) follows only if the terms pass it.
+;
+;   In:       DE = RV (white's view), PLIST, BRD.
+;   Out:      DE = RV + the terms.
+;   Clobbers: AF, BC, HL (IX kept).
+;------------------------------------------------------------------------------
+FROPEN  EQU     28                      ; a rook on a file without pawns
+FRSEMI  EQU     12                      ; a rook on a file without its own pawns
+FKOPEN  EQU     20                      ; the king's file or a neighbour without own pawns, each
+FILEV:  push    ix
+        push    de
+        ld      de,0                    ; D = files with a white pawn, E = with a black pawn
+        ld      hl,PLIST+1
+.p1:    ld      a,(hl)                  ; the slot's square, or 0CCh
+        cp      0CCh
+        jr      z,.n1
+        ld      c,a
+        ld      b,BRDH
+        ld      a,(bc)                  ; the piece's code
+        and     7
+        cp      1                       ; a pawn
+        jr      nz,.n1
+        ld      a,c
+        call    FBITA                   ; A = its file's bit
+        bit     4,l                     ; slots 16-31 are black's
+        jr      nz,.b1
+        or      d
+        ld      d,a
+        jr      .n1
+.b1:    or      e
+        ld      e,a
+.n1:    inc     l
+        ld      a,l
+        cp      32
+        jr      nz,.p1
+        ld      ix,0                    ; the sum of the terms
+        ld      l,1
+.p2:    ld      a,(hl)
+        cp      0CCh
+        jr      z,.n2
+        ld      c,a
+        ld      b,BRDH
+        ld      a,(bc)
+        and     7
+        cp      6                       ; a rook
+        jr      nz,.n2
+        ld      a,c
+        call    FBITA
+        ld      c,a
+        bit     4,l
+        jr      nz,.br
+        and     d                       ; a white rook: own pawn on its file, nothing
+        jr      nz,.n2
+        ld      a,c
+        and     e
+        ld      bc,FRSEMI
+        jr      nz,.add
+        ld      bc,FROPEN
+        jr      .add
+.br:    and     e                       ; a black rook
+        jr      nz,.n2
+        ld      a,c
+        and     d
+        ld      bc,-FRSEMI
+        jr      nz,.add
+        ld      bc,-FROPEN
+.add:   add     ix,bc
+.n2:    inc     l
+        ld      a,l
+        cp      32
+        jr      nz,.p2
+        ld      a,(PLIST)               ; the white king
+        ld      c,d
+        call    KOPN
+        ld      bc,-FKOPEN
+.kw:    or      a
+        jr      z,.kb
+        add     ix,bc
+        dec     a
+        jr      .kw
+.kb:    ld      a,(PLIST+16)            ; the black king
+        ld      c,e
+        call    KOPN
+        ld      bc,FKOPEN
+.kk:    or      a
+        jr      z,.kd
+        add     ix,bc
+        dec     a
+        jr      .kk
+.kd:    push    ix
+        pop     bc
+        pop     de
+        pop     ix
+        ex      de,hl
+        add     hl,bc
+        ex      de,hl
+        ret
+; FBITA - A = 1 << (A AND 7), the bit of a square's file (clobbers B)
+FBITA:  and     7
+        ld      b,a
+        ld      a,1
+        inc     b
+.l:     dec     b
+        ret     z
+        rlca
+        jr      .l
+; KOPN - A = the number of files among the king's (square A) and its neighbours that hold no pawn of mask C
+;   (clobbers B, H)
+KOPN:   call    FBITA
+        ld      b,a
+        add     a,a                     ; the file to the right (none past h: the bit leaves)
+        or      b
+        srl     b                       ; the file to the left (none before a)
+        or      b
+        ld      b,a
+        ld      a,c
+        cpl
+        and     b
+        ld      b,0
+.c:     or      a
+        jr      z,.r
+        inc     b
+        ld      h,a
+        dec     a
+        and     h                       ; the lowest set bit cleared
+        jr      .c
+.r:     ld      a,b
+        ret
+        ENDIF
 
         IF FHM
 ;------------------------------------------------------------------------------

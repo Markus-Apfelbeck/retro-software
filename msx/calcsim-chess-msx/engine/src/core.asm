@@ -354,6 +354,13 @@ PEQH    EQU 2
         DISPLAY "FPPS is a key rule of PEND's rule of the square (FPPK, FTP's PHASE)"
         ASSERT  0
         ENDIF
+        IFNDEF FFILE
+        DEFINE FFILE 0                  ; 1: the middle game's file terms (makemove.asm FILEV): a rook on an open or
+        ENDIF                           ; half-open file, open files at the king; off in XV 1-3
+        IF FFILE && !FTP
+        DISPLAY "FFILE is a term of FTP's EVAL"
+        ASSERT  0
+        ENDIF
         IFNDEF FGCU
         DEFINE FGCU FSPEED              ; 1: GENC's slot loop unrolled (genc.asm)
         ENDIF
