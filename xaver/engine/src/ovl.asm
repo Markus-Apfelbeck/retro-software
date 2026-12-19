@@ -66,7 +66,9 @@ OVLA2E:
 
         OVLCHUNK ZB2 + 0F00h, OVLU      ; chunk U0, 256 bytes in the file
 OVLU0S:
+        IF MACH != 2
 PVWALK: PVWALKB
+        ENDIF
 INSUF:  INSUFB
 OVLU0E:
         ENT

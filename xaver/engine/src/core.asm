@@ -512,6 +512,12 @@ PEQH    EQU 2
 ; The machine (MACH, December 2026): one engine source for every Z80 machine; a machine changes only where the
 ; engine lives and how it reaches more memory than 64 KB, never a search or evaluation byte's meaning.
 ;   MACH 0  the MSX (default): code at 0100h-3FFFh, RAM 4000h-7FFFh, mapper segments in page 2 (8000h-BFFFh)
+;   MACH 2  the ZX Spectrum 128K: MACH 1's map; the table (and later other data) in the 128K's RAM banks, paged
+;           in at C000h through port 7FFDh only inside the table's routines, so that the engine's RAM (bank 0 at
+;           C000h) is back before any other code runs. The engine's stack, the frame tick counter TIMER and a few
+;           shadow cells live in the program's RAM in bank 5 (vars.asm ZX2BLK), so the program's frame interrupt
+;           never touches C000h while a table bank is in. The program hands ENG_INIT the banks (B bit 2, as an
+;           MSX-DOS 2 program does): four give the MSX2 128 KB build's geometry, a table of 2 x 16 KB.
 ;   MACH 1  the ZX Spectrum 48K: the same 32 KB moved up by 8000h into the uncontended RAM: code at 8100h-BFFFh,
 ;           RAM C000h-FFFFh; no segment (the program calls ENG_INIT with B bit 1, keep page 2: no bitbase, no book,
 ;           and SEGOUT is empty, as the ULA owns port FEh). Without ZXTT the table is off; with -DZXTT=1 it is
@@ -541,8 +547,14 @@ WIN     EQU     0000h                   ; no window: TTOFF; the table's symbols 
                                         ; table access cannot write RAM (and traps in the harness)
         ENDIF
         ELSE
-        DISPLAY "MACH: 0 (MSX) or 1 (ZX Spectrum 48K)"
+        IF MACH = 2
+CB      EQU     8000h                   ; MACH 2, the ZX Spectrum 128K: MACH 1's map (bank 2 at 8000h, bank 0 at
+RB      EQU     0C000h                  ; C000h) and the table in RAM banks switched in at C000h (WIN) only inside
+WIN     EQU     0C000h                  ; the table's routines (tt.asm, api.asm PVWALK; ZXBANK below)
+        ELSE
+        DISPLAY "MACH: 0 (MSX), 1 (ZX Spectrum 48K) or 2 (ZX Spectrum 128K)"
         ASSERT  0
+        ENDIF
         ENDIF
         ENDIF
         IF FNULL && !(FPC && FLMR && FTT)
@@ -593,7 +605,7 @@ API_TAB:
         INCLUDE "tables.asm"
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"
-        IF MACH = 1
+        IF MACH >= 1
 ; ZX Spectrum: the bytes between the code's end and ZB2 are the program's (ZXGAP .. ZXGAPE - 1): nothing of the engine
 ; reads or writes them (the harness traps a write), and the program loads its title and key pages there.
 ZXGAP   EQU     CODEEND

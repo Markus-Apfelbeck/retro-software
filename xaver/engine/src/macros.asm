@@ -155,7 +155,22 @@
 ; release, and never reaches it (TTOFF, keep page 2: gated); with ZXTT the table is on, the table's code runs, and
 ; the macro is empty.
         MACRO   SEGOUT
+        IF MACH = 2
+        ld      (BANKSH),a              ; the 128K: port 7FFDh (A15, A1 low) with A = 50h + bank (A14 high for the
+        out     (0FDh),a                ; +2A/+3, ROM 1, the normal screen); the shadow first, for the interrupt
+        ELSE
         IF !(MACH = 1 && ZXTT)
         out     (0FEh),a
+        ENDIF
+        ENDIF
+        ENDM
+
+; RAMBACK (MACH 2): the engine's RAM bank (0) back at C000h; keeps every register and flag but A's value is kept too
+        MACRO   RAMBACK
+        IF MACH = 2
+        push    af
+        ld      a,ZXRAM
+        SEGOUT
+        pop     af
         ENDIF
         ENDM
