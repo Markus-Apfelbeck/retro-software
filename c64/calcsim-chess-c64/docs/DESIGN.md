@@ -1,6 +1,6 @@
-# CalcSim Chess C64 – 2026.2: design
+# CalcSim Chess C64 – 2026.3: design
 
-This note describes the program as released: engine LEO VII and the program around it, on a stock C64 (PAL or NTSC)
+This note describes the program as released: engine LEO VII.1 and the program around it, on a stock C64 (PAL or NTSC)
 with a 1541. The sources say the same thing routine by routine; this is the map. `HISTORY.md` says how it came to
 be, `LESSONS.md` what was learned on the way, `BUILD-NOTE.md` how it is built.
 
@@ -98,7 +98,8 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
 - **Passed pawns** by rank, in the end game; since LEO VII also by the kings' distances to the square in front of the
   pawn (the defending king's counts twice), with the term cached across king moves.
 - **Pawn endings** (LEO VII): with only kings and pawns on the board, the pawn count, and the rule of the square for a
-  passed pawn the defending king cannot catch.
+  passed pawn the defending king cannot catch. The rule of the square counts the side to move, so the cached term is
+  kept only for the side to move it was made for (LEO VII.1).
 - **Mop-up:** with mating material against a lone king, a bonus for driving the king to the edge and bringing the kings
   together.
 - **50-move pressure:** when the score is clearly ahead, a growing penalty with the half-move clock, so the program

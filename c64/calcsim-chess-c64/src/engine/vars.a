@@ -197,13 +197,14 @@ MUB	= $8fdd
 MUWK	= $8fde
 PPOK	= $8fe1		; (LEO I, FPP without PPTAB) 1: PPCV is the current pawns' term
 PPDF	= $8fe2		; (LEO VII) the pawns' part of the kept term is that of the last full scan (PPOKP)
-KQ	= $8ff1		; (LEO V) MAKE skips the key update when HMC < KQ (SRMV sets it, 0 otherwise); $8FF2 FKZ (LEO V), $8FF3 MTXW, $8FF4-$8FF8 the kings' terms of the passed pawns, $8FF9 the pawn endings, $8FFA-$8FFF free
+KQ	= $8ff1		; (LEO V) MAKE skips the key update when HMC < KQ (SRMV sets it, 0 otherwise); $8FF2 FKZ (LEO V), $8FF3 MTXW, $8FF4-$8FF8 the kings' terms of the passed pawns, $8FF9 the pawn endings, $8FFA the side to move of the kept passed-pawn term, $8FFB-$8FFF free
 PKKW	= $8ff4		; (LEO VII) the kings PPEV's kept term was made for: White's, Black's
 PKKB	= $8ff5
 PKS	= $8ff6		; (LEO VII) PKONE: the stop square
 PKF	= $8ff7		; (LEO VII) the passer's colour (X: 0, 16)
 PKT2	= $8ff8		; (LEO VII) KDIST: the |file difference|
 PEQA	= $8ff9		; (LEO VII) PKONE: the passer's square across the rule of the square
+PKST	= $8ffa		; (LEO VII.1) the side to move PPEV's kept term was made for (0, 8)
 NCMASK	= NCMK + 1	; NODEC's clock-check mask: $0F every 16 nodes, 0 every node near TLIMIT;
 			; (LEO III) the operand of NODEC's AND #imm itself (engine.a), $8FE5 is free
 VTAB	= $cd00		; piece values (material + table) by type and square, 3 pages (VTINIT): P N | B R | Q K (docs/DESIGN.md)

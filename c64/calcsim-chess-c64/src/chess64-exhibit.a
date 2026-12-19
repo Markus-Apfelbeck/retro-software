@@ -1,4 +1,4 @@
-; CalcSim Chess C64 - 2026.2, engine LEO VII: the exhibit form.
+; CalcSim Chess C64 - 2026.3, engine LEO VII.1: the exhibit form.
 ; The program as it ships on the play disk (the file CHESS64.MAIN) and in the museum's C64 exhibit: the LEO VII
 ; engine, the opening books in RAM, pondering on at start, the 15-second level as an average (14.0 s of credit a
 ; move, at most 32 s for one move, at most 14.8 s a move of machine time on average), the score file and the statistics as disk overlays (CHESS64.SAV, CHESS64.STA).
@@ -8,7 +8,7 @@
 ; The switches below are the ones the sources still read (in the code, in a guard or in tools/memmap.txt); every
 ; other feature of the release is fixed code. docs/BUILD-NOTE.md lists the switches of the three forms side by side.
 ;
-; the engine, LEO VII (the same search in the three forms; LEO VII's own steps are fixed code)
+; the engine, LEO VII.1 (the same search in the three forms; the steps of LEO VII and LEO VII.1 are fixed code)
 FQS	= 1	; quiescence pruning: the delta margin and the exchange test
 FSEE	= 1	; static exchange evaluation in the capture search (+35.6 Elo in self-play, 11 Dec 2026)
 FSEEL	= 1	; SEE through per-side attacker lists, built once per call (the same trees, about 3 % less time a node)
@@ -20,6 +20,7 @@ EPK1V	= 16	; the mop-up for the side with mating material: per step of the weak 
 EPK2V	= 8	; ... and per step the kings come closer
 FSBX	= 1	; speed, the same trees: the vertical rays by SBX
 FSENT	= 1	; speed, the same trees: the sentinel board (the slot column at BRD + $88)
+FAKU	= 1	; ATTKD's rook rays unrolled, the others as loops: the same search; all eight no longer fit (2026.3)
 ; the program around it
 FBOOK2	= 1	; the opening books in RAM, both colours
 FPON	= 1	; pondering: the program thinks on the opponent's time ...

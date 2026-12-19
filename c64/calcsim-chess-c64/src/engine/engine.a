@@ -795,7 +795,8 @@ ATTOPP	tay
 				; knight test by its loop alone and no piece-count gates there (the smallest)
 !ifndef FAKU { FAKU = 2 }	; (LEO I) ATTKD's rays unrolled with immediate steps: 1 the rook's four (about +50 B),
 				; 2 all eight (about +110 B); 0 the two loops. LEO VII: 2 in the exhibit and the match
-				; form, 1 in the bot form (2 does not fit beside its code); the same search in every form
+				; form, 1 in the bot form (2 does not fit beside its code). LEO VII.1: 1 in the exhibit and
+				; the match form, 0 in the bot form (the corrections' 52 B); the same search in every form
 ; (LEO I) the pawn and knight tests read the board at fixed offsets from X = TC without an on-board test first:
 ; a cell off the board holds a slot number, 0, or (below BRD) any byte, so a match needs confirming: by the 0x88
 ; test of the square (AKP), or, with FKNL = 1, a knight's code seen at any of the eight offsets runs the exact
@@ -972,10 +973,29 @@ AKK9
 	lda ATBY
 	ora #6		; DIRS 0-3), then (code AND $0D) = colour OR 5 (bishop or queen, DIRS 4-7)
 	sta TB
+!if FAKU {
 	+AKR $01, $0e, AKY1
 	+AKR $ff, $0e, AKY1
 	+AKR $10, $0e, AKY1
 	+AKR $f0, $0e, AKY1
+} else {
+	ldy #0			; (FAKU 0, the bot form of 2026.3) the rook's rays as a loop, DIRS 0-3
+AK3	ldx TC
+AK4	txa
+	clc
+	adc DIRS,y
+	tax
+	and #$88
+	bne AK5
+	lda BRD,x
+	beq AK4
+	and #$0e
+	cmp TB
+	beq AKYES
+AK5	iny			; (the direction index in Y counts the rays)
+	cpy #4
+	bne AK3
+}
 AKB
 	ldx ATBY
 	lda EPCN+5,x
@@ -2417,7 +2437,31 @@ MK6	ldx MTO			; A = the piece arriving (LEO II: no copy in TB; nothing after MAK
 	beq MK9
 	and #$40
 	bne MKCA
-	lda MFROM		; a double push: the new e.p. square in
+; (LEO VII.1, calcsim #4189) the e.p. square only when the opponent can take: an enemy pawn on the target's rank
+; beside it (0x88: a neighbour off the board has bit 3 set). Else EPSQ stays "none" ($CC, written above or already so),
+; so a position repeated after a double step that allows no e.p. capture keys and compares as the same position
+; (FIDE 9.2.3), in the search's repetition test and in the game's threefold count alike. The test is pseudo-legal: a
+; neighbour pinned to its king (the capture illegal) still sets the square, as every double push did before; that
+; residue is rare and errs only toward a missed repetition, never a false one.
+	ldx MTO
+	inx
+	txa
+	and #$88
+	bne +
+	lda MPC			; the mover's pawn (colour | 1); the opponent's is the other colour
+	eor #8
+	cmp BRD,x
+	beq MKEPD
++	ldx MTO
+	dex
+	txa
+	and #$88
+	bne MK9
+	lda MPC
+	eor #8
+	cmp BRD,x
+	bne MK9
+MKEPD	lda MFROM		; a double push: the new e.p. square in
 	clc
 	adc MTO
 	lsr
@@ -3086,6 +3130,9 @@ PPEV1
 	bne PPKM
 	lda PLIST+16
 	cmp PKKB
+	bne PPKM
+	lda STM			; (LEO VII.1) and the side to move it was made for: the pawn endings' rule of the square
+	cmp PKST		; counts the side to move, so a term kept for the other side is made again (PPKM)
 	beq PPADD
 	bne PPKM		; (always)
 PPPW	lda PPOKP		; (LEO VII) PPOK clear: a capture or pawn move since; the pawns may still be the scan's
@@ -3260,6 +3307,8 @@ PPP4
 	sta PKKW
 	lda PLIST+16
 	sta PKKB
+	lda STM			; (LEO VII.1) and the side to move
+	sta PKST
 	jmp PPADD
 ; PKONE (LEO VII): PPCV (White's view) += the kings' proximity term of one passed pawn, W x k, where the defender's
 ;   king counts twice: k = 2 dist(Black's king, S) - dist(White's king, S) for a white passer,
@@ -6576,6 +6625,8 @@ THINK0
 	sta RKIND
 	sta RDEP
 	sta RLAST
+	sta FR_DEP		; (LEO VII.1, calcsim #4224) the root's frame cells FR_DEP[0] and QSPL[0]: the quiescence reads
+	sta QSPL		; both at ply 1 (the depth-1 iteration) and nothing else writes them; zero, as in the test harness
 	sei
 	lda TIMER
 	ldx TIMER+1

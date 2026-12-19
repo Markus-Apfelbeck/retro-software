@@ -1,4 +1,4 @@
-# CalcSim Chess C64 – 2026.2: history
+# CalcSim Chess C64 – 2026.3: history
 
 How the program came about, from the first design note on 9 December 2026 to the release of LEO VII on
 15 December. The figures are the measured ones; the Elo intervals are 95 % intervals of sequential probability ratio
@@ -142,9 +142,32 @@ A pawn shield for the castled king was tried in this round and is not in LEO VII
 credit a move instead of 13.5 s, with the bound of 14.8 s a move on average and 32 s for one move unchanged. The
 release tests of 2026.1 ran again on the LEO VII play disk and passed, the two 6-game matches at 15 s a move among
 them: own clock 13.65 s a move on average (PAL) and 13.82 s (NTSC), at most 31.82 s for one move. That set is release
-2026.2, and this folder holds its source. The measured figures of the release series follow on 17 December 2026.
+2026.2.
 
-## 12. What the method was
+## 12. LEO VII.1 (16-19 December)
+
+Two reviews of the code, not a lost game, found what LEO VII.1 corrects. A port of the engine to other machines
+noticed that the first iteration of each search read two cells of the root's frame that nothing wrote: on the C64
+their bytes came from the load image and from the power-on RAM, while the test harness, with its zeroed memory, had
+always searched with zeros there. The difference was one node in 31,319 on eight positions at depth 4, confined to
+the first iteration, but on a real machine it depended on whatever the RAM held. A reading of the move generator against the
+FIDE Laws found the second: every double pawn step set the e.p. square, so a position repeated after a double step
+that allowed no e.p. capture did not count as the same position, and a threefold claim could come one ply late. Both
+are corrected: the search zeroes the two cells at its start, and the e.p. square is set only when an enemy pawn
+stands beside the pawn that moved. A third, smaller correction came with the first: the passed-pawn term kept between
+positions now records the side to move it was made for, since the pawn endings' rule of the square depends on it.
+
+The corrections were measured against LEO VII for a loss, not for a gain. The first run of 6,698 games at 24 s a move
+ended at −6.5 Elo [−12.8, −0.3]; the second, with another seed and the same length, at +0.1 [−6.0, +6.1]. By the rule
+set before the second run (a second loss would have kept them out), the corrections went in.
+Against Quirkafleeg C64 v1.0.4, the match form of LEO VII.1 then scored 167 of 300 games at 15 minutes and 10 seconds
+a game: +40 Elo [+4, +76], one measurement at one time control, with the lower bound near zero.
+
+The corrections cost 52 bytes, more than LEO VII's code window had left, so the program forms now unroll only the
+rooks' attack rays and the bot form none; the search stays the same, node for node. The release tests ran again on the
+LEO VII.1 play disk and passed; that set is release 2026.3, and this folder holds its source.
+
+## 13. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its

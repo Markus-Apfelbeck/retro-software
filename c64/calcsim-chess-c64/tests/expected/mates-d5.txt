@@ -15,12 +15,12 @@ mate in 2, game 24 ply 135|f4f2|6997|2189
 mate in 2, game 25 ply 138|e4e3|6997|393
 mate in 2, game 26 ply 76|g5h6|6997|134
 mate in 3, game 0 ply 37|h4h3|6995|826
-mate in 3, game 3 ply 142|c7c8|6995|6600
+mate in 3, game 3 ply 142|c7c8|6995|6550
 mate in 3, game 5 ply 131|f3b3|6995|10477
 mate in 3, game 7 ply 96|c7c6|6995|590
 mate in 3, game 10 ply 89|e4f4|1047|3341
 mate in 3, game 13 ply 122|f8f6|6995|3188
-mate in 3, game 17 ply 41|d5f4|6995|3975
+mate in 3, game 17 ply 41|d5f4|6995|3980
 mate in 3, game 19 ply 91|e3f3|6995|743
 mate in 3, game 21 ply 126|c6e4|6993|11183
 mate in 3, game 24 ply 125|c6e5|6993|10809
@@ -29,4 +29,4 @@ mate in 3, game 31 ply 96|f5b1|6993|9823
 mate in 3, game 33 ply 69|g8g7|6995|614
 mate in 3, game 35 ply 130|b6b7|6995|6760
 mate in 3, game 36 ply 225|e5d5|994|21539
-# total 118233 nodes
+# total 118188 nodes
