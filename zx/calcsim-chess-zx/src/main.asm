@@ -9,17 +9,20 @@
 ; keyboard, the 50 Hz clock, the game record and the commands. The engine is
 ; reached only through its jump table (API_TAB, 8100h); no engine cell is read.
 ;
-; Memory map (the uncontended 32 KB is the engine's, the program lives in the
-; contended RAM, where the ULA's screen fetches slow it, which it can afford):
-;   4000h-5AFFh  the screen
-;   5B00h-5FFFh  the program's variables (BSS; the BASIC loader's area, unused
-;                once the program runs)
-;   6000h-7EFFh  the program: code, text, the piece bitmaps, the game record
+; Memory map (2026.2; the uncontended 32 KB is the engine's, the program lives in the contended RAM, where the
+; ULA's screen fetches slow it, which it can afford):
+;   4000h-4FFFh  the screen's rows 0-15; row 16 is the bytes 00h-1Fh of the pages 50h-57h
+;   5020h-55FFh  the game record (rows 17-23, never shown: their colours are blue on blue), 74 plies a page
+;   5620h-57FFh  the program's variables (rows 17-23 too, the bytes 20h-FFh of the pages 56h and 57h)
+;   5B00h-68FFh  the engine's transposition table (ZXTT)
+;   6900h-7EFFh  the program: code, text, the piece bitmaps
 ;   7F00h-7FFFh  the program's stack (ENG_THINK moves to the engine's own)
 ;   8000h-80FFh  the IM 2 vector table: 256 bytes of C3h; 8100h is the jump
 ;                table's first JP (C3h), so every vector is C3C3h, ZXIM2
-;   8100h-BFFFh  the engine (16,128 bytes, its file)
+;   8100h-BFFFh  the engine (16,128 bytes, its file); its free bytes ZXGAP .. ZXGAPE hold the cold block
+;                (textcold.asm: the title and key pages, the set-up's FEN writer), loaded after it
 ;   C000h-FFFFh  the engine's RAM; ZXIM2 (C3C3h) holds the program's JP IRQ
+; (2026.1: variables 5B00h-5FFFh, the program and its record 6000h-7EFFh, no table, the whole screen.)
 ;
 ; The keys are Quirkafleeg ZX 48K's (Anders Strange, 2026), by the owner's
 ; decision of 19 Dec 2026, taken from its author's page and from its own
@@ -145,6 +148,8 @@ BSS1END:
         ASSERT  BSS1END <= 5700h, "the variables outgrow their first hidden piece"
         ORG     5720h
 BSS2:
+BANK:     DS 2                  ; the average manager: the time saved (ticks, signed)
+ASLK:     DS 2                  ;   and the slack (signed)
 INLEN:    DS 1
 INBUF:    DS 12                 ; the typed line
 EDITF:    DS 1                  ; 1 in the set-up mode (E)

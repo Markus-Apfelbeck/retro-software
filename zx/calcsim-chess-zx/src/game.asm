@@ -707,8 +707,12 @@ LEVTYPE:
         ex      de,hl
         ret
 
-; RESETCLK: both clocks to 0:00:00, or to a countdown's time. Clobbers AF, DE, HL.
+; RESETCLK: both clocks to 0:00:00, or to a countdown's time; the average manager's accounts emptied.
+; Clobbers AF, DE, HL.
 RESETCLK:
+        ld      hl,0
+        ld      (BANK),hl
+        ld      (ASLK),hl
         call    LEVTYPE
         cp      L_TOURN
         jr      nc,.r1
@@ -780,7 +784,10 @@ BUDGET: call    LEVTYPE
         ld      a,1                     ; infinite: until SPACE
         ret
 .b1:    or      a
-        jr      z,.secs
+        jr      nz,.b1t
+        call    SECS50                  ; an AVG level: its average in ticks, to the manager
+        jp      AVGLIM
+.b1t:
         push    af
         ld      a,(ENGSIDE)             ; the time left on the engine's clock
         or      a
@@ -821,7 +828,9 @@ BUDGET: call    LEVTYPE
         add     hl,de
         jr      c,.secs
         ex      de,hl
-.secs:  add     hl,hl                   ; ticks = seconds x 50 = x 2 + x 16 + x 32
+.secs:
+; SECS50: HL = seconds x 50 (ticks), A = 0. Clobbers BC, DE.
+SECS50: add     hl,hl                   ; ticks = seconds x 50 = x 2 + x 16 + x 32
         ld      b,h
         ld      c,l                     ; BC = x 2
         add     hl,hl
@@ -833,6 +842,163 @@ BUDGET: call    LEVTYPE
         add     hl,de                   ; x 48
         add     hl,bc                   ; x 50
         xor     a
+        ret
+
+;------------------------------------------------------------------------------
+; The average-time manager of the AVG levels (2026.2): the rule of CalcSim Chess C64's average manager (LEO V's
+; FAVG, the Xaver harness's "avg" control, X-067), so that an AVG level is an average, as Quirkafleeg's are. A bank
+; (BANK) gathers the time the moves save against the average (A ticks, 50 a second) and lends it back an eighth at
+; a time: the soft limit S = A + BANK / 8, held to 3/8 A .. 13/8 A, is where the engine stops between iterations
+; (half of it when the iteration's move and score are stable: the engine's FSOFT); the hard limit, which aborts an
+; iteration, is min(2 A, 9/4 S, ASLK + L - 12) and at least 1, where the slack ASLK + L (L = A + A/16) bounds the
+; time a move may take beyond what earlier moves left. The checks: self-play on the 48K model (SPRT zxavg).
+; AVGLIM: HL = A (ticks) -> HL = the hard limit, BC = the soft limit, A = ENG_THINK's flags (4: the soft stop).
+; Clobbers DE.
+AVGLIM: ld      (AVT),hl
+        ld      de,(BANK)
+        sra     d
+        rr      e
+        sra     d
+        rr      e
+        sra     d
+        rr      e
+        add     hl,de                   ; S = A + BANK / 8 (signed)
+        push    hl
+        ld      hl,(AVT)                ; 3/8 A = A/4 + A/8
+        srl     h
+        rr      l
+        srl     h
+        rr      l
+        ld      d,h
+        ld      e,l
+        srl     h
+        rr      l
+        add     hl,de
+        ex      de,hl                   ; DE = the low bound
+        pop     hl
+        call    SLT
+        jr      nc,.a1
+        ld      h,d                     ; S below it: S = 3/8 A
+        ld      l,e
+.a1:    push    hl
+        ld      hl,(AVT)                ; 13/8 A = A + A/2 + A/8
+        ld      d,h
+        ld      e,l
+        srl     d
+        rr      e
+        add     hl,de
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        add     hl,de
+        ex      de,hl                   ; DE = the high bound
+        pop     hl
+        call    SLT
+        jr      c,.a2
+        ld      h,d                     ; S above it: S = 13/8 A
+        ld      l,e
+.a2:    ld      b,h
+        ld      c,l                     ; BC = S
+        add     hl,hl                   ; 9/4 S = 2 S + S/4
+        ld      d,b
+        ld      e,c
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        add     hl,de
+        ex      de,hl
+        ld      hl,(AVT)                ; min(2 A, 9/4 S)
+        add     hl,hl
+        call    UMIN
+        push    hl
+        call    AVL                     ; DE = L
+        ld      hl,(ASLK)
+        add     hl,de
+        ld      de,12
+        or      a
+        sbc     hl,de                   ; ASLK + L - 12
+        jp      p,.a3
+        ld      hl,36                   ; (as the rule: below zero, 36 ticks)
+.a3:    ex      de,hl
+        pop     hl
+        call    UMIN
+        ld      a,h
+        or      l
+        jr      nz,.a4
+        inc     hl
+.a4:    ld      a,4
+        ret
+; AVGAFT: after a searched move (RESB's kind 0) of an AVG level: BANK += A - used (held to -16384 .. 16383),
+; ASLK = min(ASLK + L - used, 16383). Clobbers AF, DE, HL.
+AVGAFT: call    LEVTYPE
+        or      a
+        ret     nz                      ; not an AVG level
+        ld      a,(RESB + R_KIND)
+        or      a
+        ret     nz                      ; a book or only move: no accounts
+        call    SECS50
+        ld      (AVT),hl
+        ld      de,(RESB + R_TICKS)
+        ld      hl,(BANK)
+        ld      bc,(AVT)
+        add     hl,bc
+        or      a
+        sbc     hl,de
+        ld      de,16383                ; (the low bound cannot be crossed: a hard limit is below A there)
+        call    SLT
+        jr      c,.f1
+        ex      de,hl
+.f1:    ld      (BANK),hl
+        call    AVL
+        ld      hl,(ASLK)
+        add     hl,de
+        ld      de,(RESB + R_TICKS)
+        or      a
+        sbc     hl,de
+        ld      de,16383
+        call    SLT
+        jr      c,.f2
+        ex      de,hl
+.f2:    ld      (ASLK),hl
+        ret
+; AVL: DE = L = A + A/16 (A in AVT). Clobbers AF.
+AVL:    push    hl
+        ld      hl,(AVT)
+        ld      d,h
+        ld      e,l
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        add     hl,de
+        ex      de,hl
+        pop     hl
+        ret
+; SLT: CY = HL < DE, signed. Clobbers AF.
+SLT:    ld      a,h
+        xor     d
+        jp      m,.s1                   ; signs differ: HL is the smaller when it is negative
+        push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret
+.s1:    ld      a,h
+        rla
+        ret
+; UMIN: HL = min(HL, DE), unsigned. Clobbers AF.
+UMIN:   push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret     c
+        ex      de,hl
         ret
 
 ;------------------------------------------------------------------------------
@@ -853,6 +1019,7 @@ COMPMV: call    KFLUSH
         ld      de,RESB
         ld      bc,R_PV + 6
         ldir
+        call    AVGAFT                  ; the average manager's accounts
         ld      bc,STATROW * 256 + 31
         ld      a,' '
         call    PRCHAT                  ; the spinner off
@@ -1813,4 +1980,5 @@ EDSTM:    DB 0
 EDTMP:    DB 0
 LINELEN:  DB 0
 RESB:     DS R_PV + 6
+AVT:      DW 0                  ; the AVG level's A (ticks)
 EMPTY:    DS 32

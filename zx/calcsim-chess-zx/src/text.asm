@@ -44,11 +44,11 @@ T_NOFWD:  DB "No move ahead", 0
 T_NOHINT: DB "No hint", 0
 T_HINT:   DB "Hint: ", 0
 T_HINTING: DB "Finding|a hint", 0
-T_CLKOFF: DB "Clocks stopped", 0
-T_CLKON:  DB "Clocks running", 0
+T_CLKOFF: DB "Clocks off", 0
+T_CLKON:  DB "Clocks on", 0
 T_NOPOND: DB "No pondering|in Xaver", 0
 T_TAKE:   DB "Take one of|your pieces", 0
-T_BADPOS: DB "Illegal position", 0
+T_BADPOS: DB "Illegal|position", 0
 T_PROMO:  DB "nbrq"
 T_PTYPE:  DB 2, 5, 6, 7
 T_PCHARS: DB "pnk-brq"                  ; the set-up's pieces, type = index + 1

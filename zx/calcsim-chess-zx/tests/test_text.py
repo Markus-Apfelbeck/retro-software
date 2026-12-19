@@ -1,51 +1,65 @@
-"""The program's words fit the screen: 32 columns a row; the status line 31 (column 31 is the thinking indicator);
-the panel 14 (columns 18-31). Read from src/text.asm as the assembler sees the strings."""
+"""The program's words fit the screen (2026.2's layout: the shown rows 0-16, the panel columns 18-31): the status is two
+panel lines split at "|", the first of 13 characters (column 31 is the thinking bar's), the second of 14; the panel's
+other lines 14; the key page 17 rows of 32; the title page rows 1-16. Read from src/text.asm and src/textcold.asm as
+the assembler sees the strings."""
 import os
 import re
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, '..', 'src', 'text.asm')
+SRC = [os.path.join(HERE, '..', 'src', f) for f in ('text.asm', 'textcold.asm')]
 
 
 def strings():
     """label -> list of the strings of its DB lines (a label's block runs to the next label)"""
     out, label = {}, None
-    for line in open(SRC, encoding='ascii'):
-        code, q = '', False             # the line up to its comment (a ';' inside a string is text)
-        for c in line:
-            if c == '"':
-                q = not q
-            elif c == ';' and not q:
-                break
-            code += c
-        m = re.match(r'^(\w+):', code)
-        if m:
-            label = m.group(1)
-            out[label] = []
-        for s in re.findall(r'"([^"]*)"', code):
-            out[label].append(s)
+    for path in SRC:
+        for line in open(path, encoding='ascii'):
+            code, q = '', False             # the line up to its comment (a ';' inside a string is text)
+            for c in line:
+                if c == '"':
+                    q = not q
+                elif c == ';' and not q:
+                    break
+                code += c
+            m = re.match(r'^(\w+):', code)
+            if m:
+                label = m.group(1)
+                out[label] = []
+            for s in re.findall(r'"([^"]*)"', code):
+                out[label].append(s)
+            if label and re.search(r'\bDB\s+0\s*$', code.strip()) and not re.findall(r'"', code):
+                out[label].append('')       # an empty line of a page
     return out
 
 
 STATUS = ['T_THINK', 'T_YOURMV', 'T_WMOVE', 'T_BMOVE', 'T_EDITST', 'T_OVERNO', 'T_ILLEG', 'T_WHAT', 'T_NOBACK',
           'T_NOFWD', 'T_NOHINT', 'T_HINTING', 'T_CLKOFF', 'T_CLKON', 'T_NOPOND', 'T_TAKE', 'T_BADPOS']
 ENDS = ['T_E1', 'T_E2', 'T_E3', 'T_E4', 'T_E5', 'T_E6', 'T_E7']
-PANEL = ['T_YOUW', 'T_YOUB', 'T_TWOPL']
+PANEL = ['T_YOUW', 'T_YOUB', 'T_TWOPL', 'T_NAME1', 'T_NAME2', 'T_KEYS1']
+
+
+def lines2(text):
+    a, _, b = text.partition('|')
+    return a, b
 
 
 class TextFits(unittest.TestCase):
     def test_status_lines(self):
         s = strings()
         for k in STATUS:
-            self.assertLessEqual(len(s[k][0]), 31, k)
-        # "Thinking  depth NNN  e2e4"
-        self.assertLessEqual(len(s['T_THINK'][0] + s['T_DEPTH'][0]) + 3 + 2 + 4, 31)
-        # an ending, its score and ", check" never meet; the longest ending with " 1/2-1/2"
-        for k in ENDS:
-            self.assertLessEqual(len(s[k][0]) + len(s['T_DRAW'][0]), 31, k)
-        self.assertLessEqual(len(s['T_YOURMV'][0] + s['T_CHECK'][0]), 31)
-        self.assertLessEqual(len(s['T_HINT'][0]) + 4, 31)
+            a, b = lines2(s[k][0])
+            self.assertLessEqual(len(a), 13, k)
+            self.assertLessEqual(len(b), 14, k)
+        # "Thinking d  5|best e2e4"
+        self.assertLessEqual(len(s['T_THINK'][0] + s['T_DEPTH'][0]) + 3, 13)
+        self.assertLessEqual(len(lines2(s['T_BEST'][0])[1]) + 4, 14)
+        for k in ENDS:                      # an ending on line 1, the score and "N: new" on line 2
+            self.assertLessEqual(len(s[k][0]), 13, k)
+        for k in ('T_DRAW', 'T_10', 'T_01'):
+            self.assertLessEqual(len(s[k][0]), 14, k)
+        self.assertLessEqual(len(lines2(s['T_CHECK'][0])[1]), 14)
+        self.assertLessEqual(len(s['T_HINT'][0]) + 4, 13)
 
     def test_panel(self):
         s = strings()
@@ -57,11 +71,17 @@ class TextFits(unittest.TestCase):
 
     def test_pages(self):
         s = strings()
-        for k in ('HELPT', 'TITLET', 'T_KEYS1', 'T_KEYS2', 'T_NAME'):
+        for k in ('HELPT', 'TITLET'):
             for line in s[k]:
                 self.assertLessEqual(len(line), 32, f'{k}: {line!r}')
-        self.assertLessEqual(len(s['HELPT']), 24, 'the key page has 24 rows')
-        self.assertLessEqual(4 + 2 * (len(s['TITLET']) - 1), 23, 'the title page')
+        self.assertLessEqual(len(s['HELPT']), 17, 'the key page has the 17 shown rows')
+        self.assertLessEqual(1 + len(s['TITLET']), 17, 'the title page: rows 1-16')
+
+    def test_every_key_on_the_key_page(self):
+        page = ' '.join(strings()['HELPT'])
+        for key in ('N new', 'B a move back', 'R a move', 'S swap', 'T time', 'E set up', 'H hint', 'M two',
+                    'C clocks', 'F flip', 'P pondering', 'I or ?', 'SPACE', 'CAPS 5-8', '0 deletes', 'e7e8'):
+            self.assertIn(key, page, key)
 
 
 if __name__ == '__main__':
