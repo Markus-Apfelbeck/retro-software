@@ -16,7 +16,7 @@
 !ifndef CLRHI { CLRHI = INITTOP }
 !ifndef CBMBENCH { CBMBENCH = 0 }	; 1: the bench program (cbm/bench.a) instead of the game
 !ifndef RP_64 { RP_64 = 0 }		; (page $64: INBUF, CMF, CMT, the console's; FCONS 0 reads none of them)
-!source "b0/vars.a"
+!source "engine/vars.a"
 !ifndef SP { SP = $00 }		; the shell's pointer (BASIC's USR vector, $00-$02 on both machines: unused while the
 RPP	= SP			; program runs; the engine's zero page starts at $02, HLp); REPLAY's record pointer
 
@@ -49,8 +49,8 @@ CELLBASE = *
 !if CBMPET | CBMC64 {
 !source "cbm/cells.a"			; (equates: CELLBASE in low RAM, pet/map.a, c64bench/map.a)
 }
-!source "b0/engine.a"
-!source "b0/tables.a"
+!source "engine/engine.a"
+!source "engine/tables.a"
 !if CBMPET | CBMC64 {
 !source "cbm/shell.a"
 !source "cbm/text.a"
@@ -114,10 +114,10 @@ RESEND
 ; VTINIT, ZINIT and ZRND run once; GTR is assembled for its run address and copied there. The whole segment must lie
 ; below the lowest address MAIN writes (KTBRUN, SATK, VTAB2, VTAB, ZOB and the planes are all above it: the guard).
 	!align 255, 0
-!source "b0/tabpst.a"
+!source "engine/tabpst.a"
 	!align 255, 0
 PST2
-!source "b0/pst2-t11.a"
+!source "engine/pst2-t11.a"
 PSTK2	= PST2+$100
 PSTIX2
 	!byte $00,0,$00,$00
@@ -128,12 +128,12 @@ PSTIX2
 	!byte $80,>PST2,<VALBE,>VALBE
 	!byte $88,>PST2,<VALRE,>VALRE
 	!byte $00,>PSTK2,<VALQE,>VALQE
-!source "b0/psqv.a"
-!source "b0/vtinit.a"
-!source "b0/zinit.a"
+!source "engine/psqv.a"
+!source "engine/vtinit.a"
+!source "engine/zinit.a"
 GTRLD
 !pseudopc GTRRUN {
-!source "b0/tabgtr.a"
+!source "engine/tabgtr.a"
 GTREND
 }
 !if >GTRRUN != >(GTREND - 1) { !error "GTR's 32 jumps must lie within one page (GEN patches only the low byte)" }

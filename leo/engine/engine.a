@@ -50,6 +50,13 @@
 ; cells); every other line is the same in both.
 !ifndef LV { LV = 71 }
 !if (LV != 70) & (LV != 71) { !error "LV is 70 (LEO VII) or 71 (LEO VII.1)" }
+; TTPS, the transposition table's plane stride: $100 (the default) is 256 buckets of two slots in 14 pages; $80
+; and $40 keep the two slots and the seven planes in 128 or 64 buckets (the bucket is then ZK & TTBM instead of ZK).
+; This changes the search, by design and only where a machine sets it: the PET's 32 KB hold a quarter of the table.
+!ifndef TTPS { TTPS = $100 }
+TTBM	= (TTPS - 1) & $ff
+TTPAGES	= (14 * TTPS + $ff) >> 8
+!if (TTPS != $100) & (TTPS != $80) & (TTPS != $40) { !error "TTPS is $100, $80 or $40" }
 DLIM0 = 30	; the depth limit of THINK's iterations (MAXPLY 40 bounds the search below it)
 QSDM = 200	; the quiescence's delta margin (centipawns)
 HMT = 150	; FHM, the 50-move pressure: the score above which it starts (centipawns) ...
@@ -87,10 +94,10 @@ NSMIN = $60	; FNSTK: the lowest stack pointer at which a null move may start (th
 ; FAVGCAP, the average-time level with a bounded debt: after n searched moves the machine time used is at most L x n
 !ifndef LCDEF { LCDEF = 888 }	; L in ticks for the test core (14.8 s at 60 Hz); the shell sets LCRED for PAL or NTSC
 APOST = 12	; ticks kept back for the time after THINK until the reply is shown (0.2 s; measured at most 0.126 s)
-ASLK	= $ab84		; 2 (signed): the slack L x n - the machine time used (ticks), zeroed by NEWPOS
-LCRED	= $ab86		; 2: L (ticks; 0 = no ceiling)
-APRE	= $ab88		; 2: the ticks from the opponent's move accepted to THINK (set by the shell; 0 in the core)
-ATMP	= $ab8a		; 2: ASLK + L - APRE for this move
+ASLK	= $ab84 + RP_AB		; 2 (signed): the slack L x n - the machine time used (ticks), zeroed by NEWPOS
+LCRED	= $ab86 + RP_AB		; 2: L (ticks; 0 = no ceiling)
+APRE	= $ab88 + RP_AB		; 2: the ticks from the opponent's move accepted to THINK (set by the shell; 0 in the core)
+ATMP	= $ab8a + RP_AB		; 2: ASLK + L - APRE for this move
 ; Features that were built, measured and not kept. Their code is not in this release (docs/HISTORY.md tells what each
 ; did and what it scored); the switches stay defined as 0 because the build id, the guards below and the harness
 ; still read them.
@@ -1863,10 +1870,15 @@ GPR
 ; the entry of each piece code (+16: captures only) in GTR (tables.a): 3 * index
 !ifndef TABGEN { TABGEN = 0 }	; (LEO V space plan B, exhibit only) GT3, MVVB, CR1/CR8 made at start (program/start.a) in cold RAM
 !if TABGEN {
-GT3	= $ccd0		; ($CCD0-$CCFF: free plain RAM after G8, docs/DESIGN.md)
-MVVB	= $ccf0
+GT3	= $ccd0 + RP_CC		; ($CCD0-$CCFF: free plain RAM after G8, docs/DESIGN.md)
+MVVB	= $ccf0 + RP_CC
+} else {
+!if CBMLIGHT {
+GT3	!for .i, 0, 31 { !byte <GTR + 3 * .i }	; (PET, VC 20) GTR within one page, at any offset: no page-aligned 96
+				; bytes are free there (the program's map checks it where GTR is defined)
 } else {
 GT3	!for .i, 0, 31 { !byte 3 * .i }
+}
 MVVB	!for c, 0, 15 { !byte $39 + 8 * (c & 7) }	; $40 + 8 * victim - 7, by the victim's piece code (LEO I)
 }	; $40 + 8 * victim - 7, by the victim's piece code (LEO I)
 
@@ -4230,7 +4242,13 @@ SDF	= $10			; a diagonal, further than one step
 SOF	= $20			; a straight line, further than one step
 SDN	= $40			; a diagonal, one step
 SON	= $80			; a straight line, one step
+!if MACH != 0 {
+!if (<*) > $f0 { !align 255, 0 }	; (every machine but the C64) KMSK moves to the next page start where it would
+				; cross one: its place follows the code before it, which differs by machine
 KMSK	!byte 0, SWP, SKN, SKG, 0, SDF | SDN, SOF | SON, SDF | SOF | SDN | SON
+} else {
+KMSK	!byte 0, SWP, SKN, SKG, 0, SDF | SDN, SOF | SON, SDF | SOF | SDN | SON
+}
 	!byte 0, SBP, SKN, SKG, 0, SDF | SDN, SOF | SON, SDF | SOF | SDN | SON
 !if (>KMSK) != (>(KMSK + 15)) { !error "KMSK must not cross a page (and KMSK,x)" }
 ; (FSATK 2) the entry of the difference d = SEET - from lies at SATK + ((-d) ^ $80) = SATK + $80 + (from - SEET): the
@@ -4262,7 +4280,7 @@ TTCLR	lda #0
 	bne -
 	inc ZPTR+1
 	ldx ZPTR+1
-	cpx #(>TTB) + 14
+	cpx #(>TTB) + TTPAGES
 	bne -
 	rts
 ; TTMATCH: Z if the slot at TTP holds ZK's check bytes (ZK+2 in plane 0, ZK+3 in plane 1; together with the
@@ -4273,46 +4291,56 @@ TTCLR	lda #0
 ; 10 for the two INC TTP+1 between planes. TTFIND's tests in its order (slot 0, then slot 1), then TTGET's five
 ; reads (TTMF, TTMT, TV, TV+1, TD) for the slot found, one copy per slot. TTP is no longer set (nothing reads it
 ; after a probe: TTSTO finds its own slot).
+!if TTPS != $100 {
+TTPRB	ldx PLY
+	lda #$ff
+	sta TTBF,x
+	sta TTMF
+	lda ZK			; (TTPS) the bucket: ZK & TTBM
+	and #TTBM
+	tax
+} else {
 TTPRB	ldx PLY
 	lda #$ff
 	sta TTBF,x
 	sta TTMF
 	ldx ZK
+}
 	lda TTB,x		; slot 0: key bytes 2 and 3
 	cmp ZK+2
 	bne TP1
-	lda TTB+$200,x
+	lda TTB+TTPS*$2,x
 	cmp ZK+3
 	bne TP1
-	lda TTB+$400,x
+	lda TTB+TTPS*$4,x
 	sta TTMF
-	lda TTB+$600,x
+	lda TTB+TTPS*$6,x
 	sta TTMT
-	lda TTB+$800,x
+	lda TTB+TTPS*$8,x
 	sta TV
-	lda TTB+$a00,x
+	lda TTB+TTPS*$a,x
 	sta TV+1
-	lda TTB+$c00,x
+	lda TTB+TTPS*$c,x
 	jmp TPDEP
-TP1	lda TTB+$100,x		; slot 1
+TP1	lda TTB+TTPS*$1,x		; slot 1
 	cmp ZK+2
 	beq +
 	jmp TPMISS		; (long branch)
 +
-	lda TTB+$300,x
+	lda TTB+TTPS*$3,x
 	cmp ZK+3
 	beq +
 	jmp TPMISS		; (long branch)
 +
-	lda TTB+$500,x
+	lda TTB+TTPS*$5,x
 	sta TTMF
-	lda TTB+$700,x
+	lda TTB+TTPS*$7,x
 	sta TTMT
-	lda TTB+$900,x
+	lda TTB+TTPS*$9,x
 	sta TV
-	lda TTB+$b00,x
+	lda TTB+TTPS*$b,x
 	sta TV+1
-	lda TTB+$d00,x
+	lda TTB+TTPS*$d,x
 TPDEP	sta TD			; stored depth >= DEPTH?
 	and #$1f
 	cmp DEPTH
@@ -4461,42 +4489,48 @@ TTSTO	ldx ABORT		; a search cut short by the clock stores nothing (its scores ar
 ; bytes are equal already and are not written again; its move only when TTMF is a move); else slot 0 when its entry
 ; is of another age (bit 7 of the depth byte against TB's) or not deeper than DEPTH, otherwise slot 1. TA and TTP
 ; are no longer written.
+!if TTPS != $100 {
+TS0	lda ZK			; (TTPS) the bucket: ZK & TTBM; a slot holds it? (TTFIND's order: slot 0, then slot 1)
+	and #TTBM
+	tax
+} else {
 TS0	ldx ZK			; a slot holds it? (TTFIND's order: slot 0, then slot 1)
+}
 	lda TTB,x
 	cmp ZK+2
 	bne TS1
-	lda TTB+$200,x
+	lda TTB+TTPS*$2,x
 	cmp ZK+3
 	beq TSS0
-TS1	lda TTB+$100,x
+TS1	lda TTB+TTPS*$1,x
 	cmp ZK+2
 	bne TSN
-	lda TTB+$300,x
+	lda TTB+TTPS*$3,x
 	cmp ZK+3
 	beq TSS1
-TSN	lda TTB+$c00,x		; slot 0: another age?
+TSN	lda TTB+TTPS*$c,x		; slot 0: another age?
 	eor TB
 	bmi TSW0
-	lda TTB+$c00,x		; not deeper?
+	lda TTB+TTPS*$c,x		; not deeper?
 	and #$1f
 	sta TE
 	lda DEPTH
 	cmp TE
 	bcs TSBMPX
 	lda ZK+2		; deeper there: slot 1, a new entry
-	sta TTB+$100,x
+	sta TTB+TTPS*$1,x
 	lda ZK+3
-	sta TTB+$300,x
+	sta TTB+TTPS*$3,x
 TSM1	lda TTMF
-	sta TTB+$500,x
+	sta TTB+TTPS*$5,x
 	lda TTMT
-	sta TTB+$700,x
+	sta TTB+TTPS*$7,x
 TSV1	lda TV
-	sta TTB+$900,x
+	sta TTB+TTPS*$9,x
 	lda TV+1
-	sta TTB+$b00,x
+	sta TTB+TTPS*$b,x
 	lda TB
-	sta TTB+$d00,x
+	sta TTB+TTPS*$d,x
 	rts
 TSS1
 	lda TTMF		; slot 1 holds the position: its move kept when there is none
@@ -4513,23 +4547,23 @@ TSS0
 ; does on the TTP path. X = ZK. Not taken for an entry of another age (that one is stale).
 TSBMPX
 !for P, 0, 6 {
-	lda TTB + $200 * P, x
-	sta TTB + $200 * P + $100, x
+	lda TTB + TTPS*$2 * P, x
+	sta TTB + TTPS*$2 * P + TTPS*$1, x
 }
 TSW0	lda ZK+2		; slot 0, a new entry
 	sta TTB,x
 	lda ZK+3
-	sta TTB+$200,x
+	sta TTB+TTPS*$2,x
 TSM0	lda TTMF
-	sta TTB+$400,x
+	sta TTB+TTPS*$4,x
 	lda TTMT
-	sta TTB+$600,x
+	sta TTB+TTPS*$6,x
 TSV0	lda TV
-	sta TTB+$800,x
+	sta TTB+TTPS*$8,x
 	lda TV+1
-	sta TTB+$a00,x
+	sta TTB+TTPS*$a,x
 	lda TB
-	sta TTB+$c00,x
+	sta TTB+TTPS*$c,x
 	rts
 ; TTORD: as in B3: the table move's entry in MVCUR..MVHI gets order score $FF (PICK takes it first). Used where
 ; the TT stage of FSTG does not run (the quiescence's full lists). Clobbers A, Y, PT.
@@ -6417,11 +6451,11 @@ ELAPS	sei
 ; 2.25 soft) is the clock's TLIMIT (MODE for THINK0). Between iterations (THAVG) the search stops once the elapsed
 ; time reaches soft / 2 with the best move and score stable, or soft. After a THINK with RKIND 0: BANK += AVGT - used
 ; (saturated at +-$3FFF). Book, only move: no credit, no debit.
-AVGT	= $ab93		; 2
-BANK	= $ab95		; 2 (signed)
-ASOFT	= $ab97		; 2
-APREV	= $ab99		; 2: the last iteration's best move (from, to)
-APSC	= $ab9b		; 2: its score
+AVGT	= $ab93 + RP_AB		; 2
+BANK	= $ab95 + RP_AB		; 2 (signed)
+ASOFT	= $ab97 + RP_AB		; 2
+APREV	= $ab99 + RP_AB		; 2: the last iteration's best move (from, to)
+APSC	= $ab9b + RP_AB		; 2: its score
 THINK	lda AVGT
 	ora AVGT+1
 	bne +
@@ -6951,6 +6985,20 @@ RF2	ldy #3
 ; BKRDIO: $01 = $34 maps RAM over the I/O area for the one load, then $35 brings I/O back. The interrupt is held
 ; for the 28 cycles in between (php/sei ... plp) because the raster IRQ writes VIC registers, which would land in
 ; RAM while I/O is out. The "cmp #0" gives the caller the flags of the byte.
+; (NES, MACH 4) The books lie in the PRG-ROM bank NESBOOKBANK, assembled for slot $C000: the bank is switched into
+; that slot for the one load ($5116), then the engine's RAM bank NESR3 goes back (mach/nes.a).
+!if MACH = 4 {
+BKRDIO	php
+	sei
+	lda #NESBOOKBANK
+	sta $5116
+	lda (PT),y
+	pha
+	lda #NESR3
+	sta $5116
+	pla
+	plp
+} else {
 BKRDIO	php
 	sei
 	lda #$34
@@ -6961,6 +7009,7 @@ BKRDIO	php
 	sta $01
 	pla
 	plp
+}
 	cmp #0			; (flags of the byte, as a plain lda gives)
 	rts
 ;***: two books, BOOKW when the program plays White, BOOKB for Black (book/book2.a). A book is a
