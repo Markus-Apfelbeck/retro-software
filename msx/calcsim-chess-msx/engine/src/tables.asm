@@ -82,6 +82,9 @@ ROOKD:  DB 01h, 0FFh, 10h, 0F0h, 0
 ; after INITT in a search). HCT and SQT first sat in GCT's ALIGN gap (genc.asm) for code room, HCT later with an ALIGN 32;
 ; GENQ's arrival moved both here (the gap holds GENQ) and checks their pages by ASSERT only, which
 ; saves the pad. ----
+        IF ((($ + 40) >> 8) != ($ >> 8))         ; HCT and SQT (41 bytes) on one page: pad to the next page only
+        ALIGN   256                                 ; when they would cross one (no bytes in XV 1-3)
+        ENDIF
 HCT:    DB 08h, HISTP0, 08h, HISTP0, 80h, HISTP0, 88h, HISTP0      ; 0 (none), 1 P, 2 N, 3 K
         DB 08h, HISTP0, 08h, HISTP1, 80h, HISTP1, 88h, HISTP1      ; 4 (none), 5 B, 6 R, 7 Q
         DB 08h, HISTP0, 00h, HISTP0, 00h, HISTP1, 80h, HISTP2      ; 8 (none), 9 p, 10 n, 11 k

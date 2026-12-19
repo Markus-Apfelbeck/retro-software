@@ -97,15 +97,31 @@ MCSL    EQU 432Bh       ; captured piece's slot
         IF FTP
 SCORE2  EQU 432Ch       ; FTP: the end-game set's material + PST, kings excluded, white's view (2)
 PHASE   EQU 432Eh       ; FTP: N + B + 2 R + 4 Q of both sides (uncapped), as the 6510's PHASE
+        IF FFILE = 2
+FT      EQU 432Fh       ; FFILE 2: the middle game's file terms, white's view (2), in the record: UNDLEN 16, the
+UNDLEN  EQU FT + 2 - CASTL  ;   records' whole spacing; MAKE's cells MFROM .. MCSQ move up by two bytes
+        ELSE
 UNDLEN  EQU PHASE + 1 - CASTL
+        ENDIF
         ELSE
 UNDLEN  EQU MCSL + 1 - CASTL
         ENDIF
+        IF FFILE = 2
+MFROM   EQU 4331h
+MTO     EQU 4332h
+MFLAG   EQU 4333h
+MPC     EQU 4334h       ; moving piece
+MCSQ    EQU 4335h       ; captured piece's square (differs from MTO for e.p.)
+        ELSE
 MFROM   EQU 432Fh
 MTO     EQU 4330h
 MFLAG   EQU 4331h
 MPC     EQU 4332h       ; moving piece
 MCSQ    EQU 4333h       ; captured piece's square (differs from MTO for e.p.)
+        ENDIF
+        IF FFILE = 2
+        ASSERT  UNDLEN <= 16
+        ENDIF
         IF FFILE = 2
 PFC     EQU 4340h       ; FFILE 2: the pawns on each file, by colour (16 bytes; L = 40h + (code AND 8) + file):
 PFCL    EQU 40h         ;   CALCSC (PFSET) counts them, MKCORE and UNMAKE keep them (free page space above MCSQ)
