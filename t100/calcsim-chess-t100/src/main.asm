@@ -98,28 +98,11 @@ P_IN      EQU 21                ; the typed move
 P_KEYS    EQU 22                ; three rows of keys
 
 ; the squares' colours
-        IFNDEF BOARDCOL                 ; (two other pairs, for a decision: build.sh passes COLOURS on)
-        DEFINE  BOARDCOL 0
-        ENDIF
-        IF BOARDCOL == 0
-C_LIGHT   EQU YELLOW
-C_DARK    EQU GREEN
-C_LAST    EQU CYAN              ; the last move
+C_LIGHT   EQU CYAN              ; (project decision of 20 December 2026, judged in the emulator, not on a real monitor)
+C_DARK    EQU BLUE
+C_LAST    EQU YELLOW            ; the last move
 C_SEL     EQU MAGENTA           ; the piece taken, and a hint's two squares
 C_CURS    EQU RED               ; the cursor: a frame, the square stays visible
-        ELSE
-C_LIGHT   EQU CYAN
-C_LAST    EQU YELLOW
-        IF BOARDCOL == 1
-C_DARK    EQU BLUE
-C_SEL     EQU MAGENTA
-C_CURS    EQU RED
-        ELSE
-C_DARK    EQU MAGENTA
-C_SEL     EQU GREEN
-C_CURS    EQU BLUE
-        ENDIF
-        ENDIF
 C_CHECK   EQU RED               ; a king in check
 
 E_MATE    EQU 1
