@@ -1537,7 +1537,11 @@ ELAPS:  di
         IF FRTF
         call    RTSET                   ; FRTF: SETEND, then the tables for the root's pawn files
         ELSE
+        IF FRTB
+        call    RTBSET                  ; FRTB: SETEND, then the tables for the root's pawns and kings
+        ELSE
         call    SETEND
+        ENDIF
         ENDIF
         IF FPP
         xor     a

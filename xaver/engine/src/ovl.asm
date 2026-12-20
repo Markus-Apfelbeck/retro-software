@@ -112,5 +112,9 @@ OVLCP:  ld      hl,PSTPG1
         inc     l
         djnz    .rt
         ENDIF
+        IF FRTB
+        xor     a                       ; FRTB: no root yet
+        ld      (RTKEY),a
+        ENDIF
         ret
         ASSERT  $ <= ZB2 + 580h

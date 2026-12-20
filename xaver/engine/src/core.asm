@@ -638,6 +638,13 @@ PEQH    EQU 2
         IFNDEF FRTF
         DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
         ENDIF
+        IFNDEF FRTB
+        DEFINE FRTB 0                   ; 1: piece-square tables for the root's pawns and kings, filled from a bank (rtb.asm)
+        ENDIF
+        IF FRTB && (FRTF || !(FTP && FKEV && FOVL))
+        DISPLAY "FRTB replaces FRTF and writes both value pages, the kings' included (FTP, FKEV)"
+        ASSERT  0
+        ENDIF
         IF FRTF && !(FTP && FKEV && FOVL)
         DISPLAY "FRTF writes both value pages, the kings' included (FTP, FKEV); OVLCP (FOVL) clears its record"
         ASSERT  0
@@ -764,6 +771,9 @@ API_TAB:
         ENDIF
         IF FRTF
         INCLUDE "rtab.asm"              ; FRTF: the value pages for the root's pawn files
+        ENDIF
+        IF FRTB
+        INCLUDE "rtb.asm"               ; FRTB: the value pages for the root's pawns and kings
         ENDIF
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"

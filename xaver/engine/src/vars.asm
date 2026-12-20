@@ -320,6 +320,11 @@ RTD     EQU RB + 32D0h  ; FRTF: what the root's pawn files have added to the val
         ASSERT  !FPBB
         ASSERT  (RTD >> 8) == ((RTD + 31) >> 8)
         ENDIF
+        IF FRTB
+RTKEY   EQU RB + 32C0h + 20h ; FRTB: the root whose tables the value pages hold (32 bytes, to 72FFh; rtb.asm); its first
+                        ;   byte, ENDG, is 0 while they hold the plain set (OVLCP)
+        ASSERT  !FPBB
+        ENDIF
 DEFC    EQU RB + 32A0h  ; FSEEO: the losing captures a node deferred, by PLY (MAXPLY bytes, to 72C7h), in the free
                         ;   rest of SEE's page after PWSL (until Xaver III at 4E40h, inside FPPK's PKRT run area)
 SEEG    EQU RB + 3240h  ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
