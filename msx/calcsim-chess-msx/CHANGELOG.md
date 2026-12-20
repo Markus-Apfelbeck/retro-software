@@ -23,7 +23,8 @@ All three media are revision 2 (`calcsim-chess-msx-2026.6-r2.dsk`, `calcsim-ches
   16-bit store in place of two 8-bit ones makes the room.
 - **Checked:** with random memory at power-on, all three media take the capture on the NMS 8245, HX-34, FS-A1WSX,
   FS-A1ST and FS-A1GT. In four games of up to 14 moves against scripted moves (two on the NMS 8245, two on
-  the FS-A1ST) the program's replies, depths and node counts equal those of 2026.6 in zeroed memory.
+  the FS-A1ST) the program's replies and depths equal those of 2026.6 in zeroed memory, and the node counts in 37 of
+  38 timed searches; one search on the FS-A1ST stopped 64 nodes earlier (6,721 against 6,785).
 - **Known points, as in 2026.6:**
   - SPACE held a little longer than needed for "move now" picks up the piece under the cursor after the reply; ESC puts
     it back (calcsim #4591).
