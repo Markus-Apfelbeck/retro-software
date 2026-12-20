@@ -17,7 +17,13 @@
 ;     MSX-DOS 1 only: under MSX-DOS 2 the same bytes are the target of a jump in
 ;     the kernel's jump table at F1E5h (measured on the FS-A1ST, 12 Dec 2026:
 ;     F1E5h C3 D9 ECh), so DSKCALL leaves them alone there (DOS2, from SYSINIT).
-;   - (F325h), the CTRL+C/CTRL+STOP exit, goes to DSKABT as well.
+;   - (F325h), the CTRL+C/CTRL+STOP exit, goes to DSKABT as well. It is a pointer to a
+;     cell like F323h, and under MSX-DOS 2 the kernel also leaves through it when
+;     DSKERR has answered "abort". Up to 2026.7 it held DSKABT itself: the kernel
+;     took the routine's first two bytes, EDh 7Bh, for the address and jumped to
+;     7BEDh in its own ROM. Whether the program came back from there depended on
+;     what lay where that code went next (traced on the FS-A1ST, 20 Dec 2026;
+;     calcsim #4657). DKABCL (build.sh) = 1 points it at the cell DKAP.
 ; The three cells are put back after every call. Pages 0 and 1 hold the main
 ; ROM and BASIC for the call (as at start), so the BIOS's interrupt runs and
 ; the disk ROM can time its motor; DSKREST keeps it so for ~3 s at the end.
@@ -31,7 +37,7 @@
 ;==============================================================================
 
 DKVERR  EQU 0F323h              ; -> a cell with the error handler's address
-DKVCTC  EQU 0F325h              ; CTRL+C handler
+DKVCTC  EQU 0F325h              ; -> a cell with the CTRL+C handler's address; DOS 2's abort too
 DKVABT  EQU 0F1E6h              ; abort address
 DKBSZ   EQU TBS * 16            ; the disk buffer is the text line buffer: no text is
 DKBUF   EQU TB                  ; drawn while a file is built, written or checked
@@ -56,6 +62,9 @@ DK_NODRV EQU 7                  ; the cartridge on a machine without a disk ROM:
 ; after a physical error (DKCODE = the disk ROM's error byte, DKHIT = 1).
 ;   Clobbers: all registers (outside code is called).
 ;------------------------------------------------------------------------------
+        IFDEF   DKPAD                   ; test build: the disk code moved up by DKPAD bytes
+        DS      DKPAD, 0
+        ENDIF
 DSKCALL:
         ld      (DKBC),bc
         ld      (DKDE),de
@@ -68,7 +77,11 @@ DSKCALL:
         ld      (DKO2),hl
         ld      hl,DKEP                 ; ... and pointed at this program for one BDOS call
         ld      (DKVERR),hl
-        ld      hl,DSKABT
+        IF      DKABCL
+        ld      hl,DKAP
+        ELSE
+        ld      hl,DSKABT               ; (up to 2026.7: wrong, see the head of this file)
+        ENDIF
         ld      (DKVCTC),hl
         ld      a,(DOS2)                ; F1E6h is DOS 1's abort cell only: under DOS 2 it is the
         or      a                       ; address in a JP of the kernel's own jump table (F1E5h),
@@ -129,6 +142,9 @@ DSKERR: ld      a,c
         ld      c,2                     ; C = 2: abort, never retry and never the BASIC error
         ret
 DKEP:   DW      DSKERR
+        IF      DKABCL
+DKAP:   DW      DSKABT
+        ENDIF
 
 ; DSKON / DSKDONE: around a series of DSKCALLs. DSKDONE waits ~3 s with the
 ; BIOS's interrupt (the disk ROM stops the motor on its frame hook), then RAM

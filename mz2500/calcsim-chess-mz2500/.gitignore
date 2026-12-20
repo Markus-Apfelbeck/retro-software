@@ -1,0 +1,4 @@
+build/
+engine/build/
+program/gen/
+__pycache__/

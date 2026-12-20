@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026.7 revision 2, 20 Dec 2026: a failed disk call on a turbo R (calcsim #4657)
+
+What a player notices: saving on a damaged disk no longer stops the program on a turbo R. Nothing changes in normal play.
+
+- **Fixed: after a disk call that failed, the program jumped to a wrong place on machines with MSX-DOS 2**, the turbo R
+  models FS-A1ST and FS-A1GT. It happened when a game was saved, loaded or exported, or a score file written, with no disk
+  in the drive, on a write-protected disk when writing, and on a disk with a damaged sector.
+- **2026.7 can stop for good through it.** On the FS-A1ST, started from the disk or with `CHESS.BIN`, it stayed on "saving"
+  and took no more keys when a game was saved over a `GAME.SAV` whose data could not be read. The game on the board is then
+  lost with the reset. From the cartridge, and on the FS-A1GT in all three starts, it came back in this case; so did
+  2026.6 revision 2 in every start on both models.
+- In the other tested cases the program came back, showed the right message and took keys. That was luck: what happens after
+  the jump depends on the bytes that stand there. The most that was found changed in memory was one wrong byte in the table
+  that widens text, until the next start.
+- **Still open** (calcsim #4668): when a save over an older `GAME.SAV` fails because of a damaged sector, the older
+  save is left empty and one cluster of the disk stays marked as used; after a reported disk error, save to another disk.
+- **Still open** (calcsim #4690): on the FS-A1ST and the FS-A1GT, changing the disk while a save or an export finishes
+  writes a directory sector of the first disk onto the second, and damages the second disk's files. Do not change the disk
+  while the status says "saving". Measured in the emulator, whose drive has no disk-change signal, without the `CHESS.BIN`
+  start; a real drive is untested.
+- **The cause.** The disk ROM keeps the address of a cell at F325h, and the cell holds the address of the routine for an
+  aborted call. The program wrote the routine's own address there (`program/src/disk.asm`). MSX-DOS 2 leaves through this
+  exit whenever a disk call is aborted, so it took the routine's first two bytes for an address. MSX-DOS 1 leaves through
+  another cell, which was right. Earlier versions were not tested for it.
+
+Media: `calcsim-chess-msx-2026.7-r2.dsk`, `calcsim-chess-msx-2026.7-r2.rom`, `calcsim-chess-msx-2026.7-r2/CHESS.BIN`. The
+engine Xaver III.1 and its data files are 2026.7's byte for byte, and the title still reads "2026.7".
+
 ## 2026.7, 20 Dec 2026: a level's time is an average, and keys typed early keep their SHIFT
 
 What a player notices:

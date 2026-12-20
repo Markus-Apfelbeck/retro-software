@@ -115,6 +115,9 @@ DSLOT:  DS 1
 DBUF:   DS 2
 DSP:    DS 2
 DDIR:   DS 1
+DCHG:   DS 1                    ; not 0: the drive's READY changed since PLACE cleared it
+PREC:   DS 1                    ; PUTGAME: the record being written, 1-7
+PTRY:   DS 1                    ;   and its tries left
 VARS1:
         ALIGN   256, 0
 STRTAB: INCBIN  "gen/lang-en.bin"

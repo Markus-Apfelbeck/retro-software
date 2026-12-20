@@ -24,4 +24,5 @@ asm() {
 asm boot boot.bin
 asm stage stage.bin
 asm main program.bin
-python3 tools/mkdisk.py build src/gen "$V" "build/calcsim-chess-t100-$V"
+# revision 2 (20 Dec 2026); the program still names itself 2026.1
+python3 tools/mkdisk.py build src/gen "$V" "build/calcsim-chess-t100-$V-r2"
