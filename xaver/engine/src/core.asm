@@ -766,6 +766,17 @@ PEQH    EQU 2
         DISPLAY "FVD8 is written for FTP's two sets"
         ASSERT  0
         ENDIF
+; FTHS: THRT's walk over the enemy's slots by pointer, three a round (movegen.asm). FPKX: PICK's ends shortened (search.asm).
+        IFNDEF FTHS
+        DEFINE FTHS FVD8
+        ENDIF
+        IFNDEF FPKX
+        DEFINE FPKX FVD8
+        ENDIF
+        IF (FTHS && (FTHG || !FTHR)) || (FPKX && FPKU)
+        DISPLAY "FTHS replaces FTHR's slot walk (not FTHG's), FPKX PICK without FPKU"
+        ASSERT  0
+        ENDIF
 ; FCH0: a quiescence child's check test and stand pat before its frame is built (search.asm, CHILD0).
         IFNDEF FCH0
         DEFINE FCH0 FPMK

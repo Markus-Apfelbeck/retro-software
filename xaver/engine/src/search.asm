@@ -1398,6 +1398,83 @@ HLAST:  ld      a,(STM)
 ;   Clobbers: AF, BC, DE, HL.
 ;   Cycles:   639 T-states per search node on the Z80, 213 cycles on the R800.
 ;------------------------------------------------------------------------------
+        IF FPKX
+; (FPKX) The same selection: the end tested on one byte first, the zero-scored rest returned on INCHK's own sign (NZ),
+; an improvement in the scan out of line.
+PICK:   ld      hl,(MVCUR)
+        ld      a,(MVHI)
+        cp      l
+        jr      z,.end
+.pk0:   ld      a,(INCHK)
+        or      a
+        ret     m
+        ld      a,(MVHI)                ; B = entries left = (MVHI - MVCUR) / 4
+        sub     l                       ; (a node has fewer than 256)
+        ld      b,a
+        ld      a,(MVHI+1)
+        sbc     a,h
+        rra
+        rr      b
+        rra
+        rr      b
+        inc     l
+        inc     l
+        inc     l                       ; HL: the score byte of the first entry
+        ld      (PKBEST),hl
+        ld      a,(hl)
+        inc     a
+        ld      c,a                     ; C = best score so far + 1
+        dec     b
+        jr      z,.done
+        ld      de,4
+.scan:  add     hl,de
+        ld      a,(hl)
+        cp      c
+        jr      nc,.more                ; strictly better (the first maximum wins)
+        djnz    .scan
+.done:  dec     c
+        jr      nz,.swap
+        ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
+        or      80h
+        ld      (INCHK),a
+        jr      .swap
+.end:   ld      a,(MVHI+1)
+        cp      h
+        jr      nz,.pk0
+        ret
+.more:  inc     a
+        ld      c,a
+        ld      (PKBEST),hl
+        djnz    .scan
+        jr      .done
+.swap:  ld      de,(PKBEST)
+        dec     e
+        dec     e
+        dec     e                       ; DE = the best entry
+        ld      hl,(MVCUR)
+        ld      a,l
+        cp      e
+        jr      nz,.sw1
+        ld      a,h
+        cp      d
+        jr      z,.in
+.sw1:   REPT    3                       ; swap the two 4-byte entries
+        ld      a,(de)
+        ld      b,(hl)
+        ld      (hl),a
+        ld      a,b
+        ld      (de),a
+        inc     l
+        inc     e
+        ENDR
+        ld      a,(de)
+        ld      b,(hl)
+        ld      (hl),a
+        ld      a,b
+        ld      (de),a
+.in:    or      h                       ; NZ (no move list in page 0)
+        ret
+        ELSE
 PICK:   ld      de,(MVHI)               ; (ATEND inline) HL = MVCUR, DE = MVHI
         ld      hl,(MVCUR)
         ld      a,l
@@ -1483,6 +1560,7 @@ PICK:   ld      de,(MVHI)               ; (ATEND inline) HL = MVCUR, DE = MVHI
 PKNZ:   ld      a,1
         or      a
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; SETKIL / KILPTR / KILUPD - the killer moves
