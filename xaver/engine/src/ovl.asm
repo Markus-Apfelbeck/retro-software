@@ -48,6 +48,12 @@ OVLA2S:
         IF FKPK
         INCLUDE "kpk.asm"
         ENDIF
+        IF FRTP && FRTF
+        INCLUDE "rtab.asm"
+        ENDIF
+        IF FRTP && FRTB
+        INCLUDE "rtb.asm"
+        ENDIF
 OVLA2E:
         DISPLAY "FOVL 3C00h: ", /D, OVLA2E - OVLA2S, " of 256 bytes"
         ASSERT  OVLA2E <= OVLA2 + 100h, "ovl.asm: the code overflows 3C00h-3CFFh"

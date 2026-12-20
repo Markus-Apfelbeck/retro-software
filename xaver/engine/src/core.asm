@@ -925,13 +925,22 @@ API_TAB:
         ENDIF
         INCLUDE "see2.asm"               ; FSEE's SEELVA and SEEBK (out of GCT's gap since GENQ took it)
         INCLUDE "tables.asm"
+; FRTP: the root's table code (rtab.asm, rtb.asm) in the K+P v K probe's page OVLA2 instead of the window, where a build has
+; no probe: Xaver IV on the Spectrums, whose programs load no bitbase.
+        IFNDEF FRTP
+        IF FKPK
+        DEFINE FRTP 0
+        ELSE
+        DEFINE FRTP 1
+        ENDIF
+        ENDIF
         IF FAVD
         INCLUDE "avoid.asm"             ; FAVD: AVOID, then the list AVTAB, the last bytes of the window
         ENDIF
-        IF FRTF
+        IF FRTF && !FRTP
         INCLUDE "rtab.asm"              ; FRTF: the value pages for the root's pawn files
         ENDIF
-        IF FRTB
+        IF FRTB && !FRTP
         INCLUDE "rtb.asm"               ; FRTB: the value pages for the root's pawns and kings
         ENDIF
 CODEEND:
