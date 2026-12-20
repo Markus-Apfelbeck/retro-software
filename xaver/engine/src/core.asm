@@ -663,6 +663,9 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
 ; Xaver III.1 axis E (the end game), off in XV 1-3:
+        IFNDEF FQS0
+        DEFINE FQS0 (XV > 4)            ; 1: ENG_INIT clears QSTG. Before the first search nothing had written it: in RAM
+        ENDIF                           ; that was not zero ADDMV dropped the captures, and the game refused a legal one
         IFNDEF FRTF
         DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
         ENDIF

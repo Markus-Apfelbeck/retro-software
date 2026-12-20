@@ -121,6 +121,9 @@ ENG_INIT:
         ld      (KPKOK),a
         ld      (KPKON),a
         ld      (BKLD),a
+        IF FQS0
+        ld      (QSTG),a                ; (else the first legal moves could lack the captures)
+        ENDIF
         ld      h,a
         ld      l,a
         ld      (CBADR),hl
