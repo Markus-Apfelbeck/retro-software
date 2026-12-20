@@ -17,7 +17,13 @@ The engine file does not change. Only the program and its texts do.
 - The hint keeps its limit of half the level's time.
 - The code lies in memory behind the board's copy, because the program's resident part is full: it waits in video memory
   while the files load and is then copied to its place (`program/src/avg.asm`, `AVPUT`, `main.asm`).
-- `AVGLV=0 sh build.sh` builds 2026.6 revision 2 byte for byte.
+- **Fixed: SPACE held as "move now" could pick up a piece** (calcsim #4591). During a search the program looks at SPACE
+  alone, so a SPACE still down when the search ended counted as a new press and selected the piece under the cursor.
+  That SPACE is now ignored until it is released (`THKEND`). Found in 2026.6 revision 2.
+- **`+` (forward) is quick at any point of a game** (calcsim #4589). It plays the next recorded move on the position that
+  is there; up to 2026.6 it rebuilt the game from move 1. At move 30 that took up to 22 seconds on the NMS 8245, now
+  about a quarter of a second (`STEPFWD`). `-` still rebuilds the game, because the engine keeps no moves to undo.
+- `AVGLV=0 sh build.sh` builds 2026.6 revision 2 byte for byte, without the two fixes.
 
 ## 2026.6 revision 2, 20 Dec 2026: captures before the first search (calcsim #4557)
 

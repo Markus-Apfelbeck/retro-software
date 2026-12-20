@@ -241,9 +241,9 @@ plays without them. MSX1 is not supported.
     a loaded game, a move taken back or replayed, and another level start the account afresh. A hint takes half the
     level's time at most. The rule is in `program/src/avg.asm`; `AVGLV=0 sh build.sh` builds 2026.6 revision 2, whose
     levels are limits, byte for byte.
-  - A game ends at 200 moves (400 plies) at the latest, drawn. Take back and replay walk the whole game again from
-    its start: near the limit one step takes about a minute on the Z80 and about ten seconds on
-    the R800.
+  - A game ends at 200 moves (400 plies) at the latest, drawn. Taking a move back walks the whole game again
+    from its start: near the limit one step takes about a minute on the Z80 and about ten seconds on the R800. `+`
+    plays one move on from the position on the board and takes a fraction of a second.
   - Saved games (GAME.SAV) keep their format: 2026.3 to 2026.6 load those of 2026.1 and 2026.2, and the older
     releases load a game of up to 300 plies from them and refuse a longer one with "Bad save file".
   - On a turbo R, F10 switches between the R800 and the Z80.
