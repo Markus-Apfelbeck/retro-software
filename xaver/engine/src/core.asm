@@ -766,6 +766,15 @@ PEQH    EQU 2
         DISPLAY "FVD8 is written for FTP's two sets"
         ASSERT  0
         ENDIF
+; FQCK: 1: a futile quiet move at DEPTH 1 that gives a direct check is searched; 2: the quiet stage is also generated
+; where futility would leave it out, so that every direct check is seen (search.asm, pmk.asm PMCHK).
+        IFNDEF FQCK
+        DEFINE FQCK 0
+        ENDIF
+        IF FQCK && !FPMK
+        DISPLAY "FQCK uses PMK's test for a check (FPMK)"
+        ASSERT  0
+        ENDIF
 ; FTHS: THRT's walk over the enemy's slots by pointer, three a round (movegen.asm). FPKX: PICK's ends shortened (search.asm).
         IFNDEF FTHS
         DEFINE FTHS FVD8

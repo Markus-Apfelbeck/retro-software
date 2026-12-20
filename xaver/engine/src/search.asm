@@ -518,7 +518,15 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         sub     l
         ld      a,d
         sbc     a,h
+        IF FQCK
+        jr      c,.fq9
+        call    PMCHK                   ; FQCK: a futile quiet move that gives a direct check is made all the same
         jp      nc,SRNEXT
+        jr      SRMK
+.fq9:
+        ELSE
+        jp      nc,SRNEXT
+        ENDIF
         IF FPMK
         inc     a                       ; FPMK: alpha at most 256 below the bound: the move may well not raise it
         call    z,PMK                   ; (else CY is still set)
@@ -1239,6 +1247,7 @@ SREND:
         jr      z,.se0
         and     1
         ld      (INCHK),a               ; (PICK's bit 7 cleared: a fresh list)
+        IF FQCK < 2
         ld      a,(DEPTH)
         cp      1
         jr      nz,.sq
@@ -1279,6 +1288,7 @@ SREND:
         call    HLAST
         ENDIF
         jr      .se0                    ; every quiet move futile: none generated
+        ENDIF
 .sq:    call    SETKIL                  ; (children overwrote KIL1/KIL2)
         ld      a,1
         ld      (QSTG),a

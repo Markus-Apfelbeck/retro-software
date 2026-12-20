@@ -159,6 +159,26 @@ PMHIT:  ld      hl,LEGAL
         or      a
         jp      nz,SRRET
         jp      SRNEXT
+        IF FQCK
+; PMCHK (FQCK): CY when the quiet move at MVCUR gives a direct check (castling is not asked). Its child, in check right
+; below the frontier, searches every evasion (FQSC). Clobbers AF, BC, DE, HL, IX.
+PMCHK:  ld      hl,(MVCUR)
+        ld      e,(hl)                  ; E = from
+        inc     l
+        ld      a,(hl)
+        ld      ixl,a                   ; IXL = to
+        inc     l
+        bit     6,(hl)
+        ret     nz                      ; (NC, from the caller's compare)
+        ld      h,BRDH
+        ld      l,e
+        ld      a,(hl)
+        ld      ixh,a                   ; IXH = the mover
+        ld      a,(STM)
+        xor     8
+        call    PMKING
+        jp      PMATK
+        ENDIF
 ; PMKING: C = the king's square of the side A (0, 8); A = E = from
 PMKING: add     a,a
         ld      l,a
