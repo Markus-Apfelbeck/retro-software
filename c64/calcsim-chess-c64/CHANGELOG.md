@@ -27,8 +27,9 @@ stated. `docs/HISTORY.md` tells the story behind them.
     corrections were added; they take back up to 0.1 %.
   - Measured at the 15 s level (an average of 14.0 s of credit a move, at most 31 s for one), both programs with the
     same emulated time, pondering on, books off, openings from the CC0 ECO list each played with both colours, the
-    bot form's engine on both sides; pre-registered, fixed length, 95 % intervals. These figures belong to LEO VII.2
-    without the three corrections, which were added afterwards:
+    bot form's engine on both sides, LEO VII.2's with the bot's avoid list; pre-registered, fixed length, 95 %
+    intervals. These figures belong to LEO VII.2 without the three corrections, which were added afterwards; 2026.4 as
+    released has not been played against 2026.3:
     - against LEO VII.1: 1,039/2,000 (+755 =568 −677), +13.6 Elo [+1.9, +25.2];
     - against LEO VII: 517.5/1,000 (+378 =279 −343), +12.2 Elo [−4.1, +28.5]; the interval holds 0, so no difference
       is shown at this length.
