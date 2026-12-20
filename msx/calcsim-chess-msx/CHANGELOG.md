@@ -14,11 +14,14 @@ All three media are revision 2 (`calcsim-chess-msx-2026.6-r2.dsk`, `calcsim-ches
     2...cxd4 (NMS 8245 and FS-A1ST, random memory at power-on).
   - The first search of any kind, a hint included, cured it until the next start. 2026.1 to 2026.6 have the fault. The
     earlier tests started from an emulator's zeroed memory, where it cannot show.
-- **Fixed in the engine: a leftover table move could make it jump to address 0.** The transposition table's memory is not
-  cleared whole, so a slot never written can offer a move from a square off the board. Of 3,670,016 such values tried
-  on 56 positions, 933,226 made 2026.6's engine jump to 0000h; with the cure none did. It was not seen in a game. The
-  move generator's two table entries for "no piece" now lead to a return (`xaver/engine/src/tables.asm`, `GTAB`, option
-  `FTTOB`); no other byte changes.
+- **Fixed in the engine: a leftover table move could make it jump to address 0.** The transposition table's memory is
+  not cleared whole, so a slot never written can offer a move from a square off the board. Of 3,670,016 such values
+  tried on 56 positions, 933,226 made 2026.6's engine jump to 0000h; with the cure none did. It was not seen in a
+  game. The games ran in emulated memory that is empty at the start, where the case cannot arise. The move generator's
+  two table entries for "no piece" now lead to a return (`xaver/engine/src/tables.asm`, `GTAB`, option `FTTOB`); no
+  other byte changes. Played through both engines, 21 recorded games gave the same answers, search trees and memory
+  after every search (Z80, 128 KB of mapper memory); on the turbo R's processor 37 positions were compared, no whole
+  games.
 - The program now clears the byte `QSTG` once, after it has started the engine (`program/src/engapi.asm`, `ENGSTART`). One
   16-bit store in place of two 8-bit ones makes the room.
 - **Checked:** with random memory at power-on, all three media take the capture on the NMS 8245, HX-34, FS-A1WSX,
