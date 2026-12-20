@@ -75,6 +75,11 @@ second, the start position at 244 over 60 s (250 with the display's bitplanes of
   every 1,024 elsewhere as before: at 1,024 a search given 5 s took 5.4 s on m68k-run's 68000.
   The assembly quiescence had its own fixed 1,024; it now takes the build's interval
   (`QsEnv.poll_mask`). A search given 10 s took 11.2 s on the A500 model before, 10.1 s after.
+- **The stack's floor** (`search_stack_floor`, `c/search.c`; set only by the A500 program, 72 KB
+  below its start in a 96 KB stack): a search node below it is scored like a node at the ply
+  limit. Without the floor, iterative deepening inside a node (IID) at depth 75-119 (lost endgames, where a
+  15 s search goes that deep) stacked up to 528 KB on the 68000, and the program stopped in six of
+  20 gate games. Above the floor nothing changes, node for node; every other target has no floor.
 - **The node rate** is printed from integers (nodes times 1,000 over milliseconds), not from a
   `double`: the 68000 builds have no floating point (`tests/m68k/libc.c` stops a program that asks
   for it), so the UCI engine on the 68000 model stopped at its first `info` line with a time in it.

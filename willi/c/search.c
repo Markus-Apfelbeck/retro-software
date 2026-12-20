@@ -1267,6 +1267,18 @@ static int threatens_after(Board *b, u32 m)
 
 /* ---- the main search ---- */
 
+/*
+ * The lowest address the search's frames may reach, or 0 for no limit (every host, the NeXT, the
+ * DS90). A frame of search() takes about 4.5 KB on the 68000 (its move lists), and the depth of
+ * the recursion is not bounded by the ply alone: IID searches the same node again two plies
+ * shallower, and again inside that, so a PV node without a table move at depth d stacks about d/2
+ * frames. In a lost endgame the iterations run to depth 119 within a few seconds, and on 20 Dec
+ * 2026 such searches needed up to 528 KB of stack (the 68000 model). A machine with a small stack
+ * (the A500's 96 KB) sets the floor; a node below it is scored as one at the ply limit. Above the
+ * floor nothing changes, node for node.
+ */
+char *search_stack_floor = 0;
+
 static int search(int alpha, int beta, int depth, int ply, int verify, int do_null, int check)
 {
     u32 tried[MAX_MOVES], mv;
@@ -1287,6 +1299,8 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         poll();
     if (stop)
         return 0;
+    if (search_stack_floor && (char *)tried < search_stack_floor)
+        return evaluate(B);         /* no room for another frame: scored like a node at the ply limit */
     pd[ply].best = 0;
     if (ply > seldepth)
         seldepth = ply;

@@ -130,7 +130,22 @@ board, the pawn table, the search's tables); it takes a stack of 96 KB from the 
 and the transposition table from the heap. The table is 256 KB (`-DWILLI_TT_KB=256`): what the
 megabyte leaves room for beside Kickstart, the CLI and the program, with about 250 KB still free
 (`willi mem` on the emulated A500 after the start: 196,296 bytes of chip memory and 57,848 bytes
-of other memory). Willi II light with 256 KB has its own signatures in `tests/signatures.json`
+of other memory).
+
+**The stack's floor.** The A500 build limits how deep the search's frames may go: 72 KB below the
+program's start (`search_stack_floor`, set in `amiga/a500.c`), with the last 24 KB of the 96 KB
+stack left for the quiescence and the evaluation below the deepest search frame. A node of the
+search below that floor is scored like a node at the ply limit, by the evaluation alone. A frame of
+the search takes about 4.5 KB on the 68000, and iterative deepening inside a node (IID) can stack
+about d/2 of them at one node of depth d. In lost endgames a 15 s search runs its iterations to
+depth 75-119 and, without the floor, needed 335-528 KB of stack on m68k-run's 68000. On the A500
+model, the first gate against The Chessmaster 2000 lost six of 20 games this way: the program
+stopped answering. With the floor, the same six positions are answered on the 68000 model with at
+most 77,825 bytes of stack, in 4.6-15.0 s, and 26 positions sampled from the gate's games reached at
+most 56,785 bytes. Above the floor the search is unchanged, node for node, so the bench signatures
+hold. Every other target has no floor.
+
+Willi II light with 256 KB has its own signatures in `tests/signatures.json`
 (bench d4 51,099 nodes 40a5932c). Against itself with a 64 KB table, 150 openings each with both
 colours (300 games a point), the 256 KB table scored 0.522 at 4,096 nodes a move (+15 Elo
 [-18, +48]), 0.540 at 16,384 (+28 [-4, +61]), 0.543 at 65,536 (+30 [+1, +60])

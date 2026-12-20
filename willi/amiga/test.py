@@ -77,6 +77,15 @@ ENGINE = [
     ("7k/5K2/6P1/8/8/8/4p3/8 b - - 0 1", "e2e1q"),
 ]
 
+# (position, the engine's move): a lost endgame where the iterations run to depth 119 at once. Each
+# PV node without a table move searches itself again two plies shallower (IID), so such a search
+# stacks about 4.5 KB a level; a game of the gate on 20 Dec 2026 stopped here when the A500's
+# 96 KB stack ran out. With the floor (search.c, search_stack_floor) the program answers.
+DEEP = [
+    ("8/8/p4k2/P1p5/n1P5/5p1b/2p1r3/6K1 w - - 0 70", "g1h1"),   # its only move
+    ("8/6p1/8/5p1p/8/2Q4P/r1p2PP1/k1K5 b - - 1 50", "a2b2"),
+]
+
 # (position, the players' moves, what the program announces)
 ENDS = [
     (START, "f2f3 e7e5 g2g4 d8h4", "0-1, checkmate"),
@@ -135,6 +144,16 @@ def main(argv):
     for (fen, want), have in zip(ENGINE, plays):
         report(have == want, "engine %s %s in %s" % ("White" if " w " in fen else "Black", have, fen))
     report(len(plays) == len(ENGINE), "engine moves: %d of %d" % (len(plays), len(ENGINE)))
+
+    script = []
+    for fen, _ in DEEP:
+        script += ["engine none", "fen " + fen, "depth 119", "go"]
+    out = play(cmd, script)
+    plays = [l.split("Willi plays ", 1)[1].split()[0] for l in out.split("\n") if "Willi plays " in l]
+    deep = [l.split("(depth ", 1)[1].split(",")[0] for l in out.split("\n") if "Willi plays " in l]
+    for (fen, want), have, d in zip(DEEP, plays, deep):
+        report(have == want, "engine %s %s at depth %s in %s (the stack's floor)" % ("White" if " w " in fen else "Black", have, d, fen))
+    report(len(plays) == len(DEEP), "deep searches answered: %d of %d" % (len(plays), len(DEEP)))
 
     for fen, moves, want in ENDS:
         out = play(cmd, ["engine none", "fen " + fen] + moves.split())

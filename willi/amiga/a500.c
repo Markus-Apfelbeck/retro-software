@@ -564,9 +564,17 @@ static int dispatch(int argc, char **argv)
     return 5;
 }
 
+/* How far the search's frames may go below main's (search.c, search_stack_floor): the A500's stack
+ * is 96 KB (amigaos.s, STACK_BYTES); the 24 KB under the floor take the quiescence and the
+ * evaluation below the deepest search frame. The 68000 model's build sets the same floor, so that
+ * the tests there meet it as the A500 does. */
+#define SEARCH_STACK (72L * 1024)
+
 int main(int argc, char **argv)
 {
+    char here;
     int r;
+    search_stack_floor = (char *)((unsigned long)&here - SEARCH_STACK);
     if (!asm68k_layout_ok() || !eval_asm_layout_ok()) {
         fprintf(stderr, "willi: the assembly routines' structure offsets do not match this build\n");
         return 20;
