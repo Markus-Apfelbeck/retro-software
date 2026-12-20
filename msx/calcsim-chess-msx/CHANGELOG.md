@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026.7 revision 2, 20 Dec 2026: a failed disk call on a turbo R (calcsim #4657)
+
+What a player notices: nothing in normal play. The revision removes a fault that showed in no test of a released version,
+but whose harmless end was luck.
+
+- **Fixed: after a disk call that failed, the program jumped to a wrong place on machines with MSX-DOS 2**, the turbo R
+  models FS-A1ST and FS-A1GT. It happened when a game was saved, loaded or exported, or a score file written, with no disk
+  in the drive, and on a write-protected disk when writing. In every test of the released versions 2026.6 revision 2 and
+  2026.7 the program came back, showed the right message and took keys. The most that was found changed in memory was one
+  wrong byte in the table that widens text, until the next start. A development version with other bytes at that place
+  stayed on "saving" for good; that is how the fault was found.
+- **The cause.** The disk ROM keeps the address of a cell at F325h, and the cell holds the address of the routine for an
+  aborted call. The program wrote the routine's own address there (`program/src/disk.asm`). MSX-DOS 2 leaves through this
+  exit whenever a disk call is aborted, so it took the routine's first two bytes for an address. MSX-DOS 1 leaves through
+  another cell, which was right. Earlier versions were not tested for it.
+
+Media: `calcsim-chess-msx-2026.7-r2.dsk`, `calcsim-chess-msx-2026.7-r2.rom`, `calcsim-chess-msx-2026.7-r2/CHESS.BIN`. The
+engine Xaver III.1 and its data files are 2026.7's byte for byte, and the title still reads "2026.7".
+
 ## 2026.7, 20 Dec 2026: a level's time is an average, and keys typed early keep their SHIFT
 
 What a player notices:
