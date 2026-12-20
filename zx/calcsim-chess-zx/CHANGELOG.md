@@ -27,8 +27,8 @@ the 48K tape's.
 - **Measured.** @P14_CHANGELOG@ Against the project's own previous engine, Xaver III.1 on the same machine (not a released
   version of this program): +77.7 Elo, 95 % interval +64.1 to +91.5 (998 pairs of games, AVG10).
 - **Known point: a shift let go before its key is taken as a second key** (calcsim #4611). An arrow then also leaves a 5,
-  6, 7 or 8 in the typed line, DELETE takes two characters and `?` gives "?c". No move is made by it; ENTER answers "Not a
-  move or a command" and clears the line. To avoid it, let go of the key first, then the shift. Measured on this tape with
+  6, 7 or 8 in the typed line, DELETE takes two characters and `?` gives "?c". No move is made by it; ENTER as a rule answers
+  "Not a move or a command" and clears the line. To avoid it, let go of the key first, then the shift. Measured on this tape with
   eight keys at the board and in the set-up: with the shift up 2, 4 or 10 frames early in 48 of 48 cases, with 1 frame in
   none of 16.
 - **The 48K tape stays 2026.2 revision 2.** A 48K tape and an Interface 2 cartridge with Xaver III.1 are built from the same
