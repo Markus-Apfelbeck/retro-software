@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026.2 revision 2, 20 Dec 2026: the 48K tape, captures before the first search (calcsim #4557)
+
+The tape `calcsim-chess-zx-2026.2-r2.tap`. The engine is 2026.2's byte for byte; the program grows by 5 bytes. The title
+still reads "2026.2".
+
+- **Fixed: until the program's first search, captures could be missing from the list of legal moves.** One byte of the
+  engine's memory (`QSTG`, C488h, the stage of the move generator) was set only by a search. With any other value than
+  0 there, a legal capture was answered "Illegal move" with two players (M) or in a position set up with E, and the
+  program's first search from a set-up position did not see its captures. The first search of any kind, a hint
+  included, cured it.
+  - The 48K's ROM clears the byte at power-on and at a reset, so a tape loaded right after either plays correctly. It
+    stays as another program left it when this one is loaded with LOAD "" and no reset between, or after NEW when that
+    program had lowered RAMTOP (CLEAR).
+  - An ordinary game from the start position is not affected: the program's first reply is a search, and no capture is
+    possible before it.
+- The program now clears the byte once, after it has started the engine (`src/main.asm`, `START2`).
+- **Checked** on the emulated 48K with every byte from 6900h to FF57h random before LOAD "": the tape takes the capture
+  that 2026.2 refuses, and in two games against scripted moves (15 and 8 replies) its replies are those of 2026.2.
+
 ## 2026.2, 19 Dec 2026: the 48K tape released
 
 The tape `calcsim-chess-zx-2026.2.tap` (retro-software 9b36064). The 128K tape and the Interface 2 cartridge below are

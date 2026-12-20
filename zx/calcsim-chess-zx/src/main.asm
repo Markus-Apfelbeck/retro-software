@@ -373,8 +373,10 @@ START:  di
         ld      i,a
         im      2
         ENDIF
-START2: ld      a,0FFh
-        ld      (RUNSIDE),a
+START2: xor     a                       ; QSTG, the generator's stage flag: not 0, and a list of moves lacks the captures.
+        ld      (QSTG),a                ; ENG_INIT up to Xaver III.1 does not set it, only a search does, and RAM is not
+        ld      a,0FFh                  ; always 0 here (LOAD after another program; a cartridge at power-on). Cleared
+        ld      (RUNSIDE),a             ; here, not in the engine: its file stays byte for byte (20 Dec 2026)
         ld      (FLAGF),a
         ld      a,1
         ld      (CLKON),a
