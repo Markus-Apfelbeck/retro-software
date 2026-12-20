@@ -249,6 +249,19 @@
 ;             the file then ends at 3FFFh. Node-identical, the same Z80 time
 ;             a node; 1,170 bytes of the window free instead of 370
 ;
+;   Xaver IV (XV 5, in test; every option by itself at its definition):
+;   FF50, FDEAD, FMVG   corrections: the fifty-move rule in the search, dead
+;             material, the move stack's guard (calcsim #4519 to #4521)
+;   FSTK, FUST          the 128K's stack in uncontended memory, and the
+;             search's undo record on it
+;   FVD8, FTHS, FPKX, FGCX, FPPY, FPST    speed options, node-identical:
+;             13.4 % fewer T-states a node than Xaver III.1 on the 128K
+;             (250 positions from games, 2,048 nodes each)
+;   FOVS, FGAP          code moved out of the window, node-identical
+;   FKPK, FKPS, FBOOK   0 on the Spectrums, whose programs load neither the
+;             bitbase nor the book: their pages are free for other code
+;   FSFD, FQCK          built and not played: no game speaks for them
+;
 ; Copyright 1976 Peter Jennings, benlo.com (MicroChess); this engine
 ; Copyright 2026 Markus Apfelbeck. MIT License (LICENSE).
 ;
@@ -789,7 +802,7 @@ PEQH    EQU 2
         ENDIF
 ; FVD8: a move's change of SCORE and SCORE2 from the low bytes of the value tables (makemove.asm .mk6, pmk.asm).
         IFNDEF FVD8
-        DEFINE FVD8 0
+        DEFINE FVD8 (XV > 4)             ; Xaver IV (the step's bound: makemove.asm .mk6)
         ENDIF
         IF FVD8 && !FTP
         DISPLAY "FVD8 is written for FTP's two sets"
