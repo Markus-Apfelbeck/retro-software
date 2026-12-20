@@ -248,6 +248,10 @@ SEARCH: call    NODEC
         ld      (EPSQ),hl
         ld      a,0C0h
         ld      (MFLAG),a
+        IF FCH0
+        xor     a
+        ld      (CH0F),a                ; (FCH0) nothing is known about the child
+        ENDIF
         call    CHILD                   ; DE = v
         pop     hl
         ld      (EPSQ),hl
@@ -334,6 +338,14 @@ QS:
         ld      a,l
         cp      LOW SRCRET              ; (ASSERTed: the three return points differ
         jr      nz,QSN                  ; in the low byte)
+        IF FCH0
+        ld      a,(CH0F)                ; FCH0: the parent found no check and a stand pat below beta
+        or      a
+        jr      z,.ch0
+        ld      de,(CH0E)
+        jr      QSN.qs1
+.ch0:
+        ENDIF
         call    CHKQ
         or      a
         jr      z,QSN
@@ -619,7 +631,11 @@ SRCALL:
         ld      (LMRNO),a
 .lm9:
         ENDIF
+        IF FCH0
+        call    CHILD0                  ; DE = the move's score
+        ELSE
         call    CHILD                   ; DE = the move's score
+        ENDIF
         IF FLMR
         ld      a,(PLY)                 ; FLMR: a reduced move above ALPHA is
         add     a,LMRP & 0FFh           ; searched again at full depth, same window
@@ -683,6 +699,54 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
         ld      (de),a
         ENDIF
         jp      SRNEXT
+        IF FCH0
+;------------------------------------------------------------------------------
+; CHILD0 - CHILD, with a quiescence child's stand pat looked at first (FCH0)
+;
+; A child of DEPTH 0 tests for check, evaluates and, four times in ten, returns at once: its evaluation is beta or
+; more. Those three steps need neither the child's window nor the parent's frame, so they come first here, and only
+; a child that goes on gets its frame, with the answer (CH0F, CH0E) so that QS does not ask again. The result is
+; the same: the child would have returned its beta, which is ALPHA here, and the node is counted. A repetition or
+; the clock could have made it a draw instead; with ALPHA at the draw's value or above that fails low as well, else
+; the child is searched as before. The limits on ply and list return the evaluation itself: the same cut.
+;   In, out, clobbers: CHILD's.
+;------------------------------------------------------------------------------
+CHILD0: ld      a,(PLY)
+        add     a,LMRP & 0FFh
+        ld      l,a
+        ld      h,LMRP >> 8
+        ld      a,(DEPTH)
+        dec     a
+        cp      (hl)
+        jr      nz,CHILD                ; not DEPTH 0
+        ld      c,(hl)                  ; C = R
+        ld      a,(HMC)
+        cp      4
+        jr      c,.c1
+        ld      a,(ALPHA+1)
+        add     a,a
+        jr      nc,CH0NO
+.c1:    inc     c
+        dec     c
+        jr      nz,.c2                  ; reduced: the move gives no check
+        call    CHKQ
+        or      a
+        jr      nz,CH0NO
+.c2:    call    EVAL
+        ld      (CH0E),hl
+        ld      de,(ALPHA)
+        add     hl,de                   ; CY: eval >= -ALPHA
+        ld      a,1
+        jr      nc,CH0GO
+PMHT2:  call    NODEC
+        ld      de,(ALPHA)
+        ret
+CH0NO:  xor     a
+CH0GO:    ld      (CH0F),a
+        jr      CHILD
+CH0F:   DB      0                       ; the next DEPTH 0 child: not in check, its evaluation in CH0E, below its beta
+CH0E:   DW      0
+        ENDIF
 ;------------------------------------------------------------------------------
 ; CHILD: search one child of a full-width node.
 ;

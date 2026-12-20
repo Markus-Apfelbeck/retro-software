@@ -758,6 +758,14 @@ PEQH    EQU 2
         DISPLAY "FGCX is written for FGCU's loop, FGCJ's table and the edge sentinel (F88)"
         ASSERT  0
         ENDIF
+; FCH0: a quiescence child's check test and stand pat before its frame is built (search.asm, CHILD0).
+        IFNDEF FCH0
+        DEFINE FCH0 FPMK
+        ENDIF
+        IF FCH0 && (FQTT || !(FQSC && FQS && FLMR))
+        DISPLAY "FCH0 stands before QS as FQSC, FQS and FLMR leave it, without the table probe (FQTT)"
+        ASSERT  0
+        ENDIF
         IF FPMK && !(FTP && FKEV && FHM && FEVI)
         DISPLAY "FPMK evaluates from SCORE, SCORE2, PHASE and HMC alone (FTP, FKEV, FHM, FEVI)"
         ASSERT  0
