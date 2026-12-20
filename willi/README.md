@@ -133,7 +133,8 @@ megabyte leaves room for beside Kickstart, the CLI and the program, with about 2
 of other memory). Willi II light with 256 KB has its own signatures in `tests/signatures.json`
 (bench d4 51,099 nodes 40a5932c). Against itself with a 64 KB table, 150 openings each with both
 colours (300 games a point), the 256 KB table scored 0.522 at 4,096 nodes a move (+15 Elo
-[-18, +48]), 0.540 at 16,384 (+28 [-4, +61]) and 0.543 at 65,536 (+30 [+1, +60]).
+[-18, +48]), 0.540 at 16,384 (+28 [-4, +61]), 0.543 at 65,536 (+30 [+1, +60])
+and at 262,144 +64 Elo [+36, +94].
 
 **Speed.** On the project's A500 model (`exhibits/amiga` of CalcSim, PAL, 7,093,790 Hz, Kickstart
 1.3, the program loaded from its disk), measured with the program's own clock (dos `DateStamp()`,
@@ -142,13 +143,15 @@ steps of 20 ms):
 | Measurement | A500 model | m68k-run 68000 model, 1 MB |
 |---|---|---|
 | `willi bench 4` (51,099 nodes) | 342 nodes a second (149.1 s) | 365 (139.8 s) |
-| `willi nps 10`, the start position | 245 nodes a second (2,752 nodes, depth 5) | 263 |
-| `willi nps 10 -b`, the display's bitplanes off | 250 nodes a second | |
+| `willi nps 60`, the start position | 244 nodes a second (14,720 nodes, depth 6) | 266 |
+| `willi nps 60 -b`, the display's bitplanes off | 250 nodes a second (15,040 nodes) | |
 
 The program and its data lie in the expansion memory at $C00000, which the A500 reaches over the
 chip bus, so the display's fetches take cycles from the engine; m68k-run's model has no chip bus.
-A search given 10 s took 11.2 s on the A500 model and 10.4 s on m68k-run's: the engine looks at
-the clock every 32 nodes, and the end of an iteration does work that is not counted in nodes.
+A search given 10 s took 10.1 s on both, and one given 60 s took 60.1 s: the engine looks at the
+clock every 32 nodes, in the quiescence's assembly as in the C (`QsEnv.poll_mask`). The reply also
+takes the time in which the program prints its board on the console: in games at 2 s a move, 3.36 s
+passed on average from the last key to the reply, of which 2.07 s were search (8 moves).
 
 **Playing.** The disk starts `willi play`: the engine plays Black, 15 s a move. Moves are typed as
 `e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
