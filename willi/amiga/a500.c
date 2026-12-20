@@ -11,9 +11,11 @@
  *
  *   willi bench D [HashKB=N]   the bench positions to depth D (tests/signatures.json):
  *                              "bench total dD nodes N signature S", then the searches' time
- *   willi nps SECS [HashKB=N]  one search of the start position for SECS seconds: nodes, depth,
- *                              time, nodes a second
- *   willi mem                  where the program, its stack and its table are, what is free
+ *   willi nps SECS [HashKB=N] [-b]
+ *                              one search of the start position for SECS seconds: nodes, depth,
+ *                              time, nodes a second; -b: with the display's bitplanes off
+ *   willi mem                  where the program's hunks and stack are, the heap's bytes, the
+ *                              free chip and other memory (each: in all/the largest block)
  *   willi play [-t SECS] [-d DEPTH] [-c white|black|none] [-H KB]
  *                              a game at the console (default 15 s a move, the engine Black)
  *
@@ -30,7 +32,7 @@
  *   position          the position as FEN
  *   board, quit
  *
- * The mailbox. A driver that reads the machine's RAM from outside (the lane's amigaserve: dump,
+ * The mailbox. A driver that reads the machine's RAM from outside (the project's amigaserve: dump,
  * peek, watch) and types at its keyboard can play this program without reading its screen: the
  * game's state is kept in one record whose first eight bytes are "WILLIMBX" (assembled at run
  * time, so that the string is nowhere else in the program) and whose seq changes last, after
@@ -116,10 +118,61 @@ static void table_from_args(int argc, char **argv, int from)
             tt_init_kb(atol(argv[i] + 7));
 }
 
+/* ---- the mailbox ---- */
+
+#define ST_START 0
+#define ST_THINKING 1
+#define ST_PLAYER 2
+#define ST_OVER 3
+#define ST_REPORT 4                   /* bench, nps, mem: the result line is in fen */
+
+typedef struct {
+    char magic[8];
+    unsigned short version, seq;
+    unsigned char state, engine;
+    char move[6];
+    unsigned short ply;
+    short score;
+    unsigned long nodes, ms;
+    unsigned char depth, result, reason, input;
+    unsigned long lines;
+    char fen[92];
+    char end[4];
+} Mailbox;
+
+static Mailbox mb;
+
+static void mb_init(void)
+{
+    static const char tag[] = "XBMILLIW";  /* the magic backwards */
+    int i;
+    memset(&mb, 0, sizeof mb);
+    for (i = 0; i < 8; i++)
+        mb.magic[i] = tag[7 - i];
+    mb.version = 1;
+    memcpy(mb.end, "WEND", 4);
+}
+
+/* A result line of bench, nps or mem: printed, and kept in the mailbox (state 4, the line in
+ * fen) for a driver that does not read the screen. */
+static void report(const char *line)
+{
+    size_t n = strlen(line);
+    printf("%s\n", line);
+    if (n > sizeof mb.fen - 1)
+        n = sizeof mb.fen - 1;
+    memset(mb.fen, 0, sizeof mb.fen);
+    memcpy(mb.fen, line, n);
+    mb.state = ST_REPORT;
+    mb.lines++;
+    mb.seq++;
+}
+
 /* ---- bench, nps, mem ---- */
 
 static int cmd_bench(int depth)
 {
+    char line[120];
     SearchLimits lim;
     SearchResult res;
     u64 total = 0;
@@ -143,13 +196,27 @@ static int cmd_bench(int depth)
         sig = sig * 31u + (u32)res.score;
     }
     u64_to_str(total, num);
-    printf("bench total d%d nodes %s signature %08lx\n", depth, num, (unsigned long)sig);
-    printf("bench search %ld ms %lu nodes/s\n", ms, per_second((unsigned long)total, ms));
+    sprintf(line, "bench total d%d nodes %s signature %08lx", depth, num, (unsigned long)sig);
+    sprintf(line + strlen(line), " search %ld ms %lu nodes/s", ms, per_second((unsigned long)total, ms));
+    report(line);
     return 0;
 }
 
-static int cmd_nps(long seconds)
+#ifdef WILLI_AMIGA
+/* The display's bitplane DMA off and on (DMACON, $DFF096: bit 8 BPLEN, bit 15 SET/CLR; Amiga
+ * Hardware Reference Manual, 3rd ed., ch. 7): the screen goes blank and the 68000 meets no
+ * bitplane fetches on the chip bus, which tells what the display costs a search. */
+static void bitplanes(int on)
 {
+    *(volatile unsigned short *)0xdff096 = (unsigned short)(on ? 0x8100 : 0x0100);
+}
+#else
+static void bitplanes(int on) { (void)on; }
+#endif
+
+static int cmd_nps(long seconds, int blank)
+{
+    char line[160];
     SearchLimits lim;
     SearchResult res;
     char mv[6], num[24];
@@ -160,54 +227,40 @@ static int cmd_nps(long seconds)
     lim.quiet = 1;
     set_fen(&board, START_FEN);
     search_clear();
+    if (blank)
+        bitplanes(0);
     t = now_ms();
     think(&board, &lim, &res);
     t = now_ms() - t;
+    if (blank)
+        bitplanes(1);
     move_to_uci(res.best, mv);
     u64_to_str(res.nodes, num);
-    printf("nps start position %ld s: nodes %s depth %d best %s score %d time %ld ms %lu nodes/s\n",
-           seconds, num, res.depth, mv, res.score, t, per_second((unsigned long)res.nodes, t));
+    sprintf(line, "nps %ld s%s: nodes %s depth %d best %s time %ld ms %lu nodes/s", seconds,
+            blank ? " blank" : "", num, res.depth, mv, t, per_second((unsigned long)res.nodes, t));
+    report(line);
     return 0;
 }
 
 static int cmd_mem(void)
 {
+    char line[160];
 #ifdef WILLI_AMIGA
     extern char willi_code_start[], willi_bss_start[], willi_bss_end[];
-    printf("mem code %08lx bss %08lx-%08lx stack %08lx board %08lx\n", (unsigned long)willi_code_start,
-           (unsigned long)willi_bss_start, (unsigned long)willi_bss_end, amiga_stack_base(),
-           (unsigned long)&board);
-    printf("mem heap %lu bytes; free chip %lu (largest %lu) other %lu (largest %lu)\n",
-           amiga_heap_bytes, amiga_availmem(MEMF_CHIP), amiga_availmem(MEMF_CHIP | MEMF_LARGEST),
-           amiga_availmem(MEMF_FAST), amiga_availmem(MEMF_FAST | MEMF_LARGEST));
+    sprintf(line, "mem code %06lx bss %06lx-%06lx stack %06lx heap %lu chip %lu/%lu other %lu/%lu",
+            (unsigned long)willi_code_start, (unsigned long)willi_bss_start,
+            (unsigned long)willi_bss_end, amiga_stack_base(), amiga_heap_bytes,
+            amiga_availmem(MEMF_CHIP), amiga_availmem(MEMF_CHIP | MEMF_LARGEST),
+            amiga_availmem(MEMF_FAST), amiga_availmem(MEMF_FAST | MEMF_LARGEST));
 #else
-    printf("mem board %08lx\n", (unsigned long)&board);
+    sprintf(line, "mem board %08lx", (unsigned long)&board);
 #endif
+    report(line);
     return 0;
 }
 
 /* ---- the game ---- */
 
-#define ST_START 0
-#define ST_THINKING 1
-#define ST_PLAYER 2
-#define ST_OVER 3
-
-typedef struct {
-    char magic[8];
-    unsigned short version, seq;
-    unsigned char state, engine;
-    char move[6];
-    unsigned short ply;
-    short score;
-    unsigned long nodes, ms;
-    unsigned char depth, result, reason, input;
-    unsigned long lines;
-    char fen[92];
-    char end[4];
-} Mailbox;
-
-static Mailbox mb;
 
 static int engine_side = BLACK;        /* WHITE, BLACK, or 2: neither */
 static long move_ms = 15000;
@@ -222,16 +275,6 @@ static void mb_publish(void)
     mb.seq++;                           /* last: a reader that sees it sees the rest */
 }
 
-static void mb_init(void)
-{
-    static const char tag[] = "XBMILLIW";  /* the magic backwards */
-    int i;
-    memset(&mb, 0, sizeof mb);
-    for (i = 0; i < 8; i++)
-        mb.magic[i] = tag[7 - i];
-    mb.version = 1;
-    memcpy(mb.end, "WEND", 4);
-}
 
 /* Threefold repetition (FIDE 9.2.3): the position now and two more since the last
  * irreversible move, counted as uci.c's "state" counts them: an en-passant square belongs to a
@@ -471,10 +514,9 @@ static int cmd_play(int argc, char **argv)
             engine = strcmp(argv[i], "white") == 0 ? WHITE : strcmp(argv[i], "none") == 0 ? 2 : BLACK;
         }
     }
-    mb_init();
-    printf("CalcSim Chess Amiga 500, engine Willi II light (the Willi III tree). MIT licence.\n"
-           "Moves as e2e4 or e7e8q; also go, new, fen FEN, engine white|black|none, time S, depth D,\n"
-           "position, board, quit.\n");
+    printf("CalcSim Chess Amiga 500, engine Willi II light (Willi III tree)\n"
+           "Moves: e2e4, e7e8q. Also: go, new, fen F, engine white|black|none,\n"
+           "time S, depth D, position, board, quit.\n");
     new_game(START_FEN, engine);
     if (engine == WHITE)
         engine_move();
@@ -494,6 +536,7 @@ int main(int argc, char **argv)
         return 20;
     }
     gettimeofday(&t0, NULL);
+    mb_init();
     init_tables();
     eval_init();
     search_init();
@@ -502,14 +545,17 @@ int main(int argc, char **argv)
         return cmd_bench(atoi(argv[2]));
     }
     if (argc >= 3 && strcmp(argv[1], "nps") == 0) {
+        int i, blank = 0;
+        for (i = 3; i < argc; i++)
+            blank |= strcmp(argv[i], "-b") == 0;
         table_from_args(argc, argv, 3);
-        return cmd_nps(atol(argv[2]));
+        return cmd_nps(atol(argv[2]), blank);
     }
     if (argc >= 2 && strcmp(argv[1], "mem") == 0)
         return cmd_mem();
     if (argc >= 2 && strcmp(argv[1], "play") == 0)
         return cmd_play(argc, argv);
-    printf("usage: willi bench D [HashKB=N] | nps SECS [HashKB=N] | mem | play [-t S] [-d D] "
-           "[-c white|black|none] [-H KB]\n");
+    printf("usage: willi bench D [HashKB=N] | nps SECS [HashKB=N] [-b] | mem\n"
+           "       willi play [-t S] [-d D] [-c white|black|none] [-H KB]\n");
     return 5;
 }
