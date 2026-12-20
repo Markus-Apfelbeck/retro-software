@@ -26,7 +26,8 @@
 ;   ENG_LEGAL   the legal moves: HL = first entry (from, to, flag, -), BC = count
 ;   ENG_FIND    B = from, C = to (0x88), D = promotion type or 0: HL = entry, Z found
 ;   ENG_PLAY    HL = an entry of the current legal list: play it as a game move
-;   ENG_THINK   HL = ticks: search; the result block copied to RESB (page 3)
+;   ENG_THINK   HL = ticks, D = 0 or 4 (4: BC = the soft limit): search; the result
+;               block copied to RESB (page 3)
 ;   ENG_STATE   A = bit 0 in check, bit 1 no legal move, bit 2 fifty moves,
 ;               bit 3 threefold or insufficient material (a draw)
 ;   ENG_RANDOM  HL = a random entry of the legal list (the stub player, level 0)
@@ -188,12 +189,16 @@ ENGSTART:
         set     1,b                     ; no program segment found: "keep page 2", no table
 .s3:    ld      a,(HZ)
         ENGCALL A_INIT
-        ld      a,c                     ; the engine's answers: its first segment, their count,
-        ld      (ESEG0),a
-        ld      a,b
-        ld      (ESEGN),a
+        ASSERT  ESEGN = ESEG0 + 1
+        ld      (ESEG0),bc              ; the engine's answers: its first segment (C), their count (B, ESEGN),
         ld      (ENAME),hl              ; its name string (the help page), its segment list
         ld      (ESEGLP),de
+        ; QSTG is the generator's stage flag: not 0, and a list of moves lacks the captures. ENG_INIT of Xaver 1 to
+        ; III.1 does not set it, only a search does, and RAM need not be zero at the start (20 Dec 2026: with random RAM
+        ; the first captures were refused as illegal, and the first search did not see them). Cleared here; from
+        ; XV 5 on the engine's own start does it (FQS0).
+        xor     a
+        ld      (E_QSTG),a
         call    EBSYNC                  ; the mirror of the start position for the first drawing
         ENGCALL A_TIMER
         ld      (TIMERP),hl             ; the ISR advances the engine's tick counter directly
@@ -362,6 +367,10 @@ THCELL: push    bc
 ; ENG_NEW - a new game from the start position, the mirror refreshed. Clobbers
 ; all registers (engine calls).
 ENG_NEW:
+        IF AVGLV
+        xor     a                       ; another position: the average manager starts empty (avg.asm)
+        ld      (AVLV),a
+        ENDIF
         ENGCALL A_NEW
         IFDEF   KPKTEST                 ; test build: a K+P v K position
         ld      hl,KPKFEN               ; instead of the start, through ENG_SETFEN, to see the
@@ -481,16 +490,25 @@ ENG_THINK:
         ld      de,ABNODE               ; limit, so both builds search the same nodes and the ticks
         ld      a,1                     ; used are the program's cost (flags bit 0: infinite)
         ELSE
+        IF AVGLV
+        ld      a,d                     ; flags: timed, book randomness on; 4: BC is the soft limit
+        ld      de,0                    ; no node budget
+        ELSE
         ld      de,0                    ; no node budget
         xor     a                       ; flags: timed, book randomness on
+        ENDIF
         ENDIF
         call    A_THINK
         ld      de,RESB                 ; HL = the result block
         ld      bc,RESLEN
         ldir
+        IF AVGLV
+        jp      THKEND                  ; the key that ended the search is no new press (avg.asm)
+        ELSE
         xor     a
         ld      (THINKF),a
         ret
+        ENDIF
 
 ; ENG_STATE: the engine's bits (0 check, 1 mate, 2 stalemate, 3 fifty, 4
 ; threefold, 5 insufficient material) as the program's ST_ bits

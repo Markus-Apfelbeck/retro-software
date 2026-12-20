@@ -5,7 +5,7 @@ CalcSim Chess MSX 2026.5, assembled for the Spectrum from the same source (`../.
 was written for this machine: the board in the Spectrum's attributes, the keyboard read from its matrix, the clocks on
 its 50 Hz frame interrupt, and the commands of Quirkafleeg 48K.
 
-**2026.2** (this source; its 48K tape released on 19 Dec 2026 as `../images/calcsim-chess-zx-2026.2.tap`, the build of
+**2026.2** (this source; its 48K tape released on 19 Dec 2026 as `../images/calcsim-chess-zx-2026.2.tap`, revision 2 on 20 Dec as `../images/calcsim-chess-zx-2026.2-r2.tap`, the build of
 retro-software 9b36064; the 128K tape and the cartridge are in test) gives the engine CalcSim Chess C64's
 3.5 KB transposition table in the program's RAM and the AVG levels an average-time manager, and draws the program in
 the screen's upper 17 rows, framed in blue, so that the rows below hold its variables. **2026.1**, the first released
@@ -20,7 +20,7 @@ program on a 16 KB ROM: the title page shows 0.7 s after power-on.
 - **Machine:** the 48K tape: a ZX Spectrum 48K, or a 128K or +2 in its 48K memory map (the tape loads from 128
   BASIC's Tape Loader as well as from 48 BASIC; the 128K's extra RAM banks are not used). The 128K tape: a 128K, +2,
   +2A or +3 in 128K mode (Tape Loader); on a 48K it says so and stops.
-- **Images:** `build/calcsim-chess-zx-2026.2.tap` (22.7 KB: a BASIC loader, the program, the engine, the title and
+- **Images:** `build/calcsim-chess-zx-2026.2-r2.tap` (22.7 KB: a BASIC loader, the program, the engine, the title and
   key pages) and `build/calcsim-chess-zx128-2026.2.tap` (23.4 KB, the same four blocks for the 128K). Each loads with
   `LOAD ""` (Tape Loader) and starts by itself; through the ROM's loader at normal speed it takes about two and a half
   minutes. The cartridge: `build/calcsim-chess-zx-2026.2.rom` (16 KB) for a ZX Interface 2.
@@ -271,7 +271,7 @@ Python 3 and a C compiler (for ZX0's compressor).
    `src/gen/version.inc` and `src/gen/pieces.inc` (`tools/pieces.py`);
 3. assembles `src/main.asm` to `build/CHESSZX.BIN` (6900h) and `build/CHESSZX2.BIN` (the title and key pages and the
    FEN writer, at the engine's `ZXGAP`);
-4. writes the tape `build/calcsim-chess-zx-2026.2.tap` (`tools/mktap.py`: the BASIC loader `10 CLEAR 26879: LOAD
+4. writes the tape `build/calcsim-chess-zx-2026.2-r2.tap` (`tools/mktap.py`: the BASIC loader `10 CLEAR 26879: LOAD
    ""CODE: LOAD ""CODE: LOAD ""CODE: RANDOMIZE USR 26880`, the program, the engine, the cold block);
 5. assembles the same source with `-DMODEL128=1` around the engine's `zx128.bin` (`src/gen/engine128.inc`) to
    `build/CHESSZX128.BIN` (6000h) and `build/CHESSZX128C.BIN` (FB00h, bank 0) and writes the 128K tape

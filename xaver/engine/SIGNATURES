@@ -9,7 +9,8 @@
 # same flat table (the harness's flat model): 96,320 nodes, as the MSX build's row.
 #
 # sha256                                                            file        engine                             nodes
-f8f3216f008664423abb01ebf3e9916c471dbea847caa98c1dd11712419f2db1  core.bin    Xaver III.1 (default, XV 4; 2026.6)  87,475
+689d697564e831c6e601c41ddea8cd433d91a43b9cba68ec5f8383b0de326f91  core.bin    Xaver III.1 with the cure FTTOB (-DXV=4 -DFTTOB=1; 2026.6 r2)  87,475
+f8f3216f008664423abb01ebf3e9916c471dbea847caa98c1dd11712419f2db1  xaver31.bin Xaver III.1 (default, XV 4; 2026.6)  87,475
 2e95a4e7af380efd4471de064a18bf9145b3eb58fe3737eea1acdbab14a7fed9  xaver3.bin  Xaver III (-DXV=3; 2026.5)         96,320
 b3163348d9795b11492e7c38a2c65b53c1741a41c79990b96864f7b28941e9ac  xaver2.bin  Xaver II (-DXV=2; 2026.4)          96,320
 171b6130491c002bb8e1874f7803f009d833d3b3af60ef7e038883c8097bfc84  xaver1.bin  Xaver 1 (-DXV=1; 2026.2, 2026.3)   88,541

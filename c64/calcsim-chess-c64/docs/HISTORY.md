@@ -106,6 +106,11 @@ rate. A 100-game rehearsal against Quirkafleeg beta 11 under the announced match
 pondering on, emulated PAL machines with a 1541) ended 44 of 100, −42 Elo [−108, +21], and the public match was
 postponed.
 
+Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
+match program gave Quirkafleeg only about three quarters of that time (share 0.78; CalcSim Chess 0.99). The
+result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
+public.
+
 ## 10. LEO VI.1 (12-13 December)
 
 The code window was full. Moving the clock, the hint and the statistics' counting into a resident block at $8C80 made
@@ -161,7 +166,12 @@ The corrections were measured against LEO VII for a loss, not for a gain. The fi
 ended at −6.5 Elo [−12.8, −0.3]; the second, with another seed and the same length, at +0.1 [−6.0, +6.1]. By the rule
 set before the second run (a second loss would have kept them out), the corrections went in.
 Against Quirkafleeg C64 v1.0.4, the match form of LEO VII.1 then scored 167 of 300 games at 15 minutes and 10 seconds
-a game: +40 Elo [+4, +76], one measurement at one time control, with the lower bound near zero.
+a game: +40 Elo [+4, +76], one measurement at one time control.
+
+Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
+match program gave Quirkafleeg only about three quarters of that time (share 0.77; CalcSim Chess 0.99). The
+result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
+public.
 
 The corrections cost 52 bytes, more than LEO VII's code window had left, so the program forms now unroll only the
 rooks' attack rays and the bot form none; the search stays the same, node for node. The release tests ran again on the

@@ -180,10 +180,17 @@ POLL:   xor     a
         jr      z,.k0
         cp      b
         jr      nz,.k1
+        IF AVGLV
+        ld      a,(KGSH)                ; SHIFT as it was when the key went down
+        rra
+        ld      c,0
+        jr      c,.k2
+        ELSE
         ld      a,K_SHIFT
         call    KDOWN
         ld      c,0
         jr      z,.k2
+        ENDIF
         inc     c
 .k2:    ld      a,(POLLK)
         ld      b,a

@@ -67,7 +67,16 @@ KPSTH   EQU PSTPG2 >> 8
 ; Until 11 Dec 2026 GEN indexed it as page-aligned, which it was only by accident; when LMRT left the program
 ; GTAB moved to 2DD0h and perft hung at depth 1. The ASSERT now states the real requirement. ----
         ALIGN 16
+        IF FTTOB
+; (FTTOB) Type 0 is reached after all. TTCLR clears the depth bytes only, so in RAM that was not zero a table slot never
+; written can match by its leftover check bytes, and its leftover 'from' can be off the board. There BRD's sentinel 80h
+; passes TTSTAGE's test for a white piece, and SLT's byte, which is not a slot (INIT1 keeps SEE's values at 08h-0Fh), leads
+; GENONE to a captured piece or none: JP (HL) to 0000h. With a RET here the list stays empty and TTSTAGE drops the hint.
+; No byte and no T-state more on any path that worked before. A test of the from-square in TTSTAGE costs 4 T a node.
+GTAB:   DW GNONE, GPAWN, GKNI, GKING, GNONE, GBIS, GROOK, GQUEEN
+        ELSE
 GTAB:   DW 0, GPAWN, GKNI, GKING, 0, GBIS, GROOK, GQUEEN
+        ENDIF
         ASSERT  (GTAB & 0FFh) <= 0F0h
         IF FGENQ
 ; GENQ's handler per piece type 0-7, in one page (GQPIECE adds 2 x type to its low byte); ROOKD: the
