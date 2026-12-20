@@ -263,3 +263,16 @@
 MVRW:   DB      12, 16, 0, 0, 17, 18, 35
         ENDM
         ENDIF
+
+; VDELTA (FVD8): DE = the change of a score when the piece of value page H goes from C to B, read off the low bytes
+; alone (its material cancels, the rest is a signed byte). Clobbers A, L.
+        MACRO   VDELTA
+        ld      l,b
+        ld      a,(hl)
+        ld      l,c
+        sub     (hl)
+        ld      e,a
+        add     a,a
+        sbc     a,a
+        ld      d,a
+        ENDM

@@ -249,7 +249,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         or      a
         ld      a,b
         jp      m,.ep
-        ld      (MCSQ),a                ; the victim's square is 'to'
+        IF !FVD8
+        ld      (MCSQ),a                ; the victim's square is 'to' (no reader: FVD8 leaves the store out)
+        ENDIF
         ld      iyl,a                   ; IYL = the victim's square, IYH = the victim
         ld      l,a
         ld      a,(hl)
@@ -309,7 +311,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ENDR
         exx
         ENDIF
+        IF !FVD8
         ld      de,(SCORE)              ; (C) DE = the score
+        ENDIF
         ld      a,iyh
         or      a
         jr      z,.mk5
@@ -350,6 +354,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (hl),0
         ENDIF
         ENDIF
+        IF FVD8
+        ld      de,(SCORE)
+        ENDIF
         add     a,VTH                   ; - the victim's value
         ld      h,a
         ld      a,iyl
@@ -361,6 +368,30 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,d
         sbc     a,(hl)
         ld      d,a
+        IF FVD8
+        ld      (SCORE),de
+        ld      a,iyh                   ; the phase loses the victim's weight
+        and     7
+        or      PHWL
+        ld      l,a
+        ld      h,PHWH
+        ld      a,(PHASE)
+        sub     (hl)
+        ld      (PHASE),a
+        IF FPPX
+        jr      nz,.v20                 ; (FPPX) PHASE 0 now: PEND's terms may differ, the kept term is stale
+        ld      (PPOK),a
+.v20:
+        ENDIF
+        ld      de,(SCORE2)             ; - the victim's end-game value
+        ld      a,iyh
+        add     a,VT2H
+        ld      h,a
+        ld      a,iyl
+        ld      l,a
+        call    VTSUB
+        ld      (SCORE2),de
+        ENDIF
         jr      .mk6
 .mk5:   ld      a,ixh                   ; a quiet move: pawn 0, else + 1
         and     7
@@ -379,6 +410,99 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         call    c,PBMV
         ENDIF
 .mk6:
+        IF FVD8
+; FVD8: the mover's material is in both of his values, so the change of a score is the difference of two table
+; bytes, and over a real move it fits one signed byte (the table's check in tables.asm: at most 97). The low bytes
+; give it. A promotion changes the material and castling moves two pieces: both go to .v16.
+        ld      a,ixl
+        and     47h
+        jr      nz,.v16
+        ld      a,ixh
+        add     a,VTH
+        ld      h,a
+        VDELTA
+        ld      hl,(SCORE)
+        add     hl,de
+        ld      (SCORE),hl
+        ld      a,ixh
+        add     a,VT2H
+        ld      h,a
+        VDELTA
+        ld      hl,(SCORE2)
+        add     hl,de
+        ld      (SCORE2),hl
+        ld      a,ixl
+        ld      l,a                     ; L = the flag
+        ret
+.v16:   ld      a,VTH
+        ld      hl,SCORE
+        call    .vs
+        ld      a,VT2H
+        ld      hl,SCORE2
+        call    .vs
+        ld      a,ixl
+        and     7
+        jr      z,.v17
+        or      PHWL                    ; a promotion: the phase gains the new piece's weight
+        ld      l,a
+        ld      h,PHWH
+        ld      a,(PHASE)
+        add     a,(hl)
+        ld      (PHASE),a
+.v17:   ld      a,ixl
+        ld      l,a
+        ret
+; .vs: the score at HL, with the table pages from A on: - the mover on 'from', + the piece on 'to', + the rook's move
+.vs:    push    hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        push    af
+        add     a,ixh
+        ld      h,a
+        ld      l,c
+        call    VTSUB
+        ld      h,BRDH
+        ld      l,b
+        pop     af
+        push    af
+        add     a,(hl)
+        ld      h,a
+        call    VTADD
+        pop     af
+        ld      h,a
+        ld      a,ixl
+        and     40h
+        jr      z,.vs9
+        ld      a,ixh                   ; the rook of the mover's colour
+        and     8
+        or      6
+        add     a,h
+        ld      h,a
+        ld      a,b                     ; O-O: from to + 1 to to - 1; O-O-O: from to - 2 to to + 1
+        and     0Fh
+        cp      6
+        ld      a,b
+        jr      nz,.vsq
+        inc     a
+        ld      l,a
+        call    VTSUB
+        ld      a,b
+        dec     a
+        jr      .vs8
+.vsq:   sub     2
+        ld      l,a
+        call    VTSUB
+        ld      a,b
+        inc     a
+.vs8:   ld      l,a
+        call    VTADD
+.vs9:   pop     hl
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        ret
+        ELSE
         ld      a,ixh                   ; - the mover's value on 'from'
         add     a,VTH
         ld      h,a
@@ -543,6 +667,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,a                     ; L = the flag (phase C reads its bit 5)
         ENDIF
         ret
+        ENDIF
 
 .ep:    xor     c                       ; en passant: the victim stands on
         and     0Fh                     ; the target's file, the mover's rank
@@ -561,7 +686,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      h,PLISTH
         ld      (hl),0CCh
         jp      .mk2
-        IF FTP
+        IF FTP && !FVD8
 .s2add: ld      l,a                     ; (FTP) DE += VT2 at square A, page H
         ld      a,e
         add     a,(hl)
@@ -595,6 +720,26 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         and     8
         or      l
         jp      .mk3
+        ENDIF
+
+        IF FVD8
+; VTSUB, VTADD: DE less, plus the 16-bit table value at HL (low byte; the high one 8 further). Clobber A, L.
+VTSUB:  ld      a,e
+        sub     (hl)
+        ld      e,a
+        set     3,l
+        ld      a,d
+        sbc     a,(hl)
+        ld      d,a
+        ret
+VTADD:  ld      a,e
+        add     a,(hl)
+        ld      e,a
+        set     3,l
+        ld      a,d
+        adc     a,(hl)
+        ld      d,a
+        ret
         ENDIF
 
 ;------------------------------------------------------------------------------

@@ -125,6 +125,16 @@ PMK:    ld      a,(ENDG)
 
 ; PMDIFF: BC = the table value on D less that on E; H = the table's page (kept)
         MACRO   PMDIFF
+        IF FVD8                         ; (VDELTA's argument: the low bytes are enough)
+        ld      l,d
+        ld      a,(hl)
+        ld      l,e
+        sub     (hl)
+        ld      c,a
+        add     a,a
+        sbc     a,a
+        ld      b,a
+        ELSE
         ld      l,d
         ld      c,(hl)
         set     3,l
@@ -137,6 +147,7 @@ PMK:    ld      a,(ENDG)
         ld      a,b
         sbc     a,(hl)
         ld      b,a
+        ENDIF
         ENDM
 
         MACRO   PMKLB

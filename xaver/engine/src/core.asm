@@ -758,6 +758,14 @@ PEQH    EQU 2
         DISPLAY "FGCX is written for FGCU's loop, FGCJ's table and the edge sentinel (F88)"
         ASSERT  0
         ENDIF
+; FVD8: a move's change of SCORE and SCORE2 from the low bytes of the value tables (makemove.asm .mk6, pmk.asm).
+        IFNDEF FVD8
+        DEFINE FVD8 0
+        ENDIF
+        IF FVD8 && !FTP
+        DISPLAY "FVD8 is written for FTP's two sets"
+        ASSERT  0
+        ENDIF
 ; FCH0: a quiescence child's check test and stand pat before its frame is built (search.asm, CHILD0).
         IFNDEF FCH0
         DEFINE FCH0 FPMK
