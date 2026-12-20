@@ -1,5 +1,18 @@
 # Changelog
 
+## The next version, in test: every key is taken once, 48K and 128K (calcsim #4611)
+
+- **Fixed: a shift let go before its key was taken as a second key.** An arrow also left a 5, 6, 7 or 8 in the typed line,
+  DELETE took two characters and `?` gave "?c".
+- **Fixed: keys that overlap in fast typing.** When the second of two keys went up first, the key still held was taken again
+  ("e2" became "e2e"), or the second key was missed ("h5" became "h").
+- **The cause of both:** the program kept one key, the last found in the matrix, and took every change of it for a new
+  key. `KSCAN` (`src/main.asm`) now remembers the eight half-rows and takes a key when its own contact closes. The arrows
+  and DELETE repeat as before, while CAPS SHIFT is held with them. 9 bytes more in each program.
+- **Checked** on the emulated 48K and 128K, by the screen. Eight keys with a shift, at the board and in the set-up, the shift
+  let go 1, 2, 4 and 10 frames before the key: 64 of 64 cases right on each tape (2026.3: 16 of 64). Ten pairs of overlapping
+  keys in both orders: 20 of 20 (2026.3: 10 of 20). Held arrows, DELETE and letters, and SPACE in the search: as before.
+
 ## 2026.3, @RELEASE_DATE@: the 128K tape, with the engine Xaver IV
 
 The tape `calcsim-chess-zx128-2026.3.tap`, the first release for the ZX Spectrum 128K and +2. The keys, levels and board are
