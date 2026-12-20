@@ -797,7 +797,8 @@ PLAYHNT:
         jp      AFTERMV
 
 ;------------------------------------------------------------------------------
-; BACK / FORWARD: through the game record by replaying it
+; BACK / FORWARD: through the game record. BACK replays it from the start; FORWARD plays one move (with AVGLV = 0 it
+; replays as well, as up to 2026.6)
 ;   Clobbers: all registers (outside code is called).
 ;------------------------------------------------------------------------------
 BACK:   ld      hl,(GPLY)
@@ -833,7 +834,11 @@ FORWARD:
         ret     nc                      ; nothing recorded ahead
         add     hl,de
         inc     hl
+        IF AVGLV
+        call    STEPFWD                 ; one move on from the position that is there (avg.asm)
+        ELSE
         call    REPLAY
+        ENDIF
         ld      a,1
         ld      (PAUSE),a               ; the computer waits until a move or F1
         jp      FULLUPD

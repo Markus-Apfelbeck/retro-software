@@ -181,6 +181,16 @@ THKEND: ld      hl,KQPRV + 8            ; row 8 bit 0: SPACE, 0 = down
         xor     a
         ld      (THINKF),a
         ret
+
+; STEPFWD: FORWARD's move: the record's next ply (HL = the ply count after it) played on the position that is there.
+; REPLAY would play the whole game again: 0.18 s a ply on the Z80. The accounts start empty, as after a replay.
+;   Clobbers: all registers (outside code is called).
+STEPFWD:
+        ld      (RPN),hl
+        xor     a
+        ld      (AVLV),a
+        ld      (STATSV),a              ; back to the move list
+        jp      REPLAY.r
 AVEND:
         ENT
 AVLEN   EQU     AVEND - AVCODE
