@@ -22,7 +22,10 @@
  *                     engine replies when it is its turn
  *   go                the engine takes the side to move and moves
  *   new               a new game, the engine Black
- *   fen FEN           the position FEN, the engine the side not to move
+ *   fen FEN           the position FEN, the engine the side not to move (unless it plays
+ *                     neither side: then neither)
+ *   engine C          the engine plays white, black or none (two players); it moves at once
+ *                     if it is to move
  *   time S, depth D   seconds a move (depth 0), or a fixed depth
  *   position          the position as FEN
  *   board, quit
@@ -368,8 +371,14 @@ static void engine_move(void)
 
 static void new_game(const char *fen, int engine)
 {
+    char before[100];
+    get_fen(&board, before);
     if (set_fen(&board, fen) != 0) {
+        /* a FEN that set_fen() refuses leaves the board undefined: the position before it
+         * comes back (without its history, which only the repetition count misses) */
+        set_fen(&board, before);
         mb.input = 2;
+        printf("not a position: %s\n", fen);
         return;
     }
     search_clear();
@@ -403,11 +412,14 @@ static int command(char *line)
     } else if (strcmp(line, "new") == 0) {
         new_game(START_FEN, BLACK);
     } else if (strncmp(line, "fen ", 4) == 0) {
-        Board probe;
-        if (set_fen(&probe, line + 4) != 0)
-            mb.input = 2;
-        else
-            new_game(line + 4, probe.side ^ 1);
+        /* the engine takes the side not to move: the FEN's second field */
+        const char *f = strchr(line + 4, ' ');
+        int side = f && f[1] == 'b' ? BLACK : WHITE;
+        new_game(line + 4, engine_side == 2 ? 2 : side ^ 1);
+    } else if (strncmp(line, "engine ", 7) == 0) {
+        engine_side = strcmp(line + 7, "white") == 0 ? WHITE : strcmp(line + 7, "black") == 0 ? BLACK : 2;
+        if (!over && board.side == engine_side)
+            engine_move();
     } else if (strncmp(line, "time ", 5) == 0 && atol(line + 5) > 0) {
         move_ms = atol(line + 5) * 1000L;
         fixed_depth = 0;
@@ -461,7 +473,8 @@ static int cmd_play(int argc, char **argv)
     }
     mb_init();
     printf("CalcSim Chess Amiga 500, engine Willi II light (the Willi III tree). MIT licence.\n"
-           "Moves as e2e4 or e7e8q; also go, new, fen FEN, time S, depth D, position, board, quit.\n");
+           "Moves as e2e4 or e7e8q; also go, new, fen FEN, engine white|black|none, time S, depth D,\n"
+           "position, board, quit.\n");
     new_game(START_FEN, engine);
     if (engine == WHITE)
         engine_move();
