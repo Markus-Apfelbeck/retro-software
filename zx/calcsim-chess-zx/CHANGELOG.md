@@ -36,6 +36,9 @@ the 48K tape's.
   "Not a move or a command". To avoid it, let go of one key before the next; `0` takes the last character back. Measured on
   this tape: ten pairs of keys, wrong in 10 of 10 cases with the second key up first, in none of 10 with the first key up
   first; 17 moves with such a pair at the end, none played.
+- **Two limits of the clock and of INFIN,** in both tapes. At INFIN the engine moves by itself after 655 s, the end of its time
+  budget. The clocks have one digit for the hours: from 10 hours on a wrong character stands there, and after 18 h 12 min
+  the count starts again at 0.
 - **The 48K tape stays 2026.2 revision 2.** A 48K tape and an Interface 2 cartridge with Xaver III.1 are built from the same
   source as tests; they call themselves 2026.x and are not released. In them the program's variables moved into the hidden
   rows, its stack is 80 bytes (44 used at most, measured with every command), and the title line and the set-up's FEN writer

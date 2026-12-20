@@ -56,7 +56,7 @@ documentation and from its own screen, used as a black box; its code was neither
 |---|---|---|
 | `e2e4` | a move as from and to square; castling as the king's move (`e1g1`); promotion to a queen, `e7e8n`, `r`, `b` for another piece | the same |
 | `0` | deletes a character | the same; DELETE (CAPS SHIFT 0) too |
-| SPACE (no ENTER) | the engine moves at once; at INFIN it thinks until SPACE | the same |
+| SPACE (no ENTER) | the engine moves at once; at INFIN it thinks until SPACE, 655 s at most | the same |
 | `N` | new game, the time control kept | a new game, the time control kept; you play White (`S` at the start: Black) |
 | `B` / `R` | one move back / forward, always landing on your turn | the same |
 | `S` | swap sides: the engine takes the side to move and the board turns; at the start: play Black | the same |
@@ -92,7 +92,7 @@ Each of Quirkafleeg's controls is kept by name and order, and played as follows 
 | Control | Xaver's time for a move |
 |---|---|
 | AVG10, AVG30, AVG60, AVG3M, AVG5S | an average of 10, 30, 60, 180 and 5 seconds a move, kept by an average-time manager: CalcSim Chess C64's rule (below) |
-| INFIN | until SPACE |
+| INFIN | until SPACE, or 655 s: the engine's time budget ends there (32,767 ticks of 1/50 s) and it moves by itself |
 | 40/2H, 40/1H | the time left on its clock divided by the moves to the control plus one; every 40th move adds 2 or 1 hours |
 | G/60, G/10, G/5 | a thirtieth of the time left on its clock (60, 10 or 5 minutes for the game) |
 
