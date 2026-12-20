@@ -1,11 +1,49 @@
 # Changelog
 
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
-2026.4 brings LEO VII.2. The engine went
+2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.5, 20 Dec 2026: the disk (calcsim #4674), engine LEO VII.2 unchanged
+
+A release of the program's disk code only. The engine, the bot and match forms, the loader and the test core are
+2026.4's byte for byte (the same build id, 373ca1c); the exhibit and its two overlays change. Every case below was
+measured in the project's emulator with a true 1541 (the drive's own 6502 and DOS ROM, the disk as flux), PAL and
+NTSC, on the play disk and on copies of it given a fault, and with the disk changed at fixed moments of the save.
+
+- **A load that hung for ever now ends** (calcsim #4674). When a block in the middle or at the end of `CHESS64.SAV`
+  or `CHESS64.STA` cannot be read, the KERNAL's `LOAD` asks the drive for the next byte again after every time-out and
+  never gives up; only the STOP key ends it, and the program's own interrupt routine, which stands in for the
+  KERNAL's while the overlays load, never scanned the keyboard. With the last block of `CHESS64.SAV` unreadable
+  2026.4 hung after the game until the machine was reset; the same disk hangs a plain `LOAD"CHESS64.SAV",8,1` in a
+  second emulator with Commodore's ROMs and its true-drive emulation, so the KERNAL, not the emulator, is the cause.
+  The interrupt routine now presses STOP itself once a time limit has run out: 1,025 to 1,280 of the program's
+  raster interrupts, 20.5 to 25.6 s on PAL and 17.1 to 21.3 s on NTSC as a count, longer in practice because the
+  KERNAL's serial code holds interrupts off (the hung load ended 32.0 s after it began, PAL). The program then shows
+  its disk note and the game goes on. The longest load of a sound file measured is 13.3 s (`CHESS64.STA` from a disk
+  whose BAM block is unreadable, where the drive retries); a load from a sound disk takes 2.2 to 3.1 s between 285
+  and 310 rpm. No load the limit could end was found that 2026.4 completed.
+- **The disk is checked before every file the save writes.** Before the score file's work, before the new game file
+  `S-n` is opened, before `SCORE.N` is scratched and before it is written again, the program has the drive read the
+  BAM of the disk in it now ("I0") and compares the disk's name and ID with those it found first ("M-R" of the BAM's
+  bytes $90-$A3); any difference, or any error, ends the save with the note "disk error", and nothing more is
+  written. In 2026.4 a disk changed between two files of the save was taken by the 1541's DOS for the one it had
+  read: it wrote the old disk's BAM and directory block over the new disk's, and a disk with the same ID lost the
+  entries of its own files. The four checks take about 0.8 s together: the save, from its first file to its end,
+  takes 9.80 s against 9.00 s at 300 rpm (PAL and NTSC alike), 0.75 to 1.05 s longer between 285 and 310 rpm. The
+  overlay `CHESS64.SAV` grows from 658 to 759 bytes of the 768 it may fill, still three blocks.
+- **What no check can catch.** A disk changed while a file of the save is open for writing, from its OPEN to its
+  CLOSE, when the drive's light is on: the DOS writes the old disk's BAM and directory at the CLOSE, and nothing the
+  program sends before can see the change. As on any 1541, the disk must not be changed while the drive's light is
+  on. A short time between the last check and the next OPEN remains as well (see the measurements below).
+- **Measured, 2026.4 against 2026.5** ({ncases} cases each on PAL and NTSC, the disk faults and the moments of the
+  change as in calcsim #4674): {summary}
+- **Unchanged:** the program's play, its screens and texts, the score file's format and the statistics.
+- `build.sh` builds 2026.5, and from the same sources 2026.4 (`FDSK` 0, the older disk code) and 2026.3 (`LV` 71,
+  `FDSK` 0), every product byte for byte; the images of 2026.1 to 2026.4 stay in `c64/images/`.
 
 ## 2026.4, 20 Dec 2026: engine LEO VII.2
 

@@ -230,7 +230,31 @@ with pondering on, the corrected one scored 2,020/4,000 (+1,465 =1,110 −1,425)
 
 The release tests were run again on the corrected build, all of them, on the bytes that are released.
 
-## 14. What the method was
+## 14. The disk (20 December)
+
+After the release of LEO VII.2 the program's use of the disk was examined on its own, without the engine: the
+statistics overlay and the score file that the exhibit loads and writes after every game. The method was the release
+gates' own, the true 1541 of the project's emulator, with copies of the play disk given one fault each (a file's block
+unreadable, the BAM's, the directory's, every block, the disk write-protected or taken out) and with the disk changed
+for another one at fixed moments of the save: a foreign disk with another ID, one with the play disk's ID, and a
+second play disk.
+
+Two kinds of fault came out. A read error in the middle of `CHESS64.SAV` hung the machine for good: the KERNAL's
+`LOAD` waits for the drive without end, and only the STOP key, which the program's interrupt routine did not scan,
+would end it. The same disk hangs a plain `LOAD` from BASIC on a second emulator with Commodore's ROMs, so the defect
+was the program's reliance on the KERNAL, not the emulator. And a disk changed between two files of the save was
+written to as if it were the play disk, because the 1541's DOS trusts the BAM it has read until it is told to read it
+again: the new disk got the old one's BAM and directory block, and a disk with the play disk's ID lost the entries of
+its own files.
+
+Release 2026.5 answers both (calcsim #4674): the program's interrupt routine presses STOP itself when a load has run
+past a limit far beyond any sound load, and before each file the save writes the drive reads the disk's BAM again and
+the program compares the disk's name and ID with the first ones. A build with the check switched off, planted as a
+control, wrote onto the changed disk again in the same cases, which shows that the check is what stops it. A change
+while a file is open for writing stays beyond any program's reach, as on any 1541: the disk must not be changed while
+the drive's light is on. The engine was not touched; every form but the exhibit is 2026.4's byte for byte.
+
+## 15. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its
