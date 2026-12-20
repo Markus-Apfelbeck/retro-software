@@ -736,11 +736,17 @@ APIRES: ld      hl,RBEST
         ENDIF
         ld      a,(TTOFF)
         or      a
+        IF FSTK
+        jp      nz,.back
+        ELSE
         jr      nz,.back
+        ENDIF
+        TSTKIN
         call    TTFIND
         IF MACH = 2
         jr      c,.wf
         RAMBACK
+        TSTKOUT
         jp      .back
 .wf:
         ENDIF
@@ -753,6 +759,7 @@ APIRES: ld      hl,RBEST
         inc     h
         ld      b,(hl)                  ; B = to
         RAMBACK                         ; (MACH 2)
+        TSTKOUT
         ld      a,c
         cp      0FFh
         jr      z,.back

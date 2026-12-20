@@ -175,6 +175,20 @@
         ENDIF
         ENDM
 
+; TSTKIN, TSTKOUT (FSTK): around a table bank at C000h, the small stack in bank 5 in and the engine's own back. No
+; flag and no register changes. Nothing pushed before TSTKIN can be popped before TSTKOUT.
+        MACRO   TSTKIN
+        IF FSTK
+        ld      (TSPS),sp
+        ld      sp,TSTK
+        ENDIF
+        ENDM
+        MACRO   TSTKOUT
+        IF FSTK
+        ld      sp,(TSPS)
+        ENDIF
+        ENDM
+
         IF FMVG
         MACRO   MVROOMB
 ;------------------------------------------------------------------------------

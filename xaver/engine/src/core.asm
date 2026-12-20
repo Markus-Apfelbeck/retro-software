@@ -704,6 +704,16 @@ PEQH    EQU 2
         IFNDEF ZXTT
         DEFINE ZXTT 0                   ; MACH 1 only: the flat table at 5B00h (below)
         ENDIF
+; FSTK (MACH 2): the engine's stack in bank 0 (FB00h-FE7Fh) instead of bank 5. Bank 5 is contended on every 128K model:
+; its stack cost 194 of the 199 T-states a node the engine waits for the ULA (36 positions, 12,607 T a node; on the
+; +2A/+3 222 of 226). While a table bank is at C000h the stack is a small one in bank 5 (TSTKIN, TSTKOUT: 50 T a probe).
+        IFNDEF FSTK
+        IF (XV >= 5) && (MACH = 2)
+        DEFINE FSTK 1
+        ELSE
+        DEFINE FSTK 0
+        ENDIF
+        ENDIF
         IF MACH = 0
 CB      EQU     0000h
 RB      EQU     4000h

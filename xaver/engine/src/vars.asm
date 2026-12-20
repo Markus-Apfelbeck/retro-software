@@ -322,8 +322,14 @@ DEFC    EQU RB + 32A0h  ; FSEEO: the losing captures a node deferred, by PLY (MA
 SEEG    EQU RB + 3240h  ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)
 LMRT    EQU RB + 3F00h  ; FLMR: the LMR table, one page, made by LMRINI at INITT (above the stack)
         IF MACH = 2
+        IF FSTK
+STKTOP  EQU ZXIM2J          ; FSTK: FE80h down to FB00h, above the game's keys (ZGK), below the IM 2 jumps: bank 0 is
+TSTK    EQU 7F00h           ;   uncontended. The stack while a table bank is in: 7E80h-7EFFh (the interrupt's pushes);
+TSPS    EQU ZX2BLK+9        ;   TSPS holds SP meanwhile (2). The program has 7B00h-7E7Fh.
+        ELSE
 STKTOP  EQU 7F00h       ; MACH 2: the engine's stack in bank 5 (7B00h-7EFFh), so an interrupt while a table bank is in
-        ELSE                    ; pushes nothing into the table
+        ENDIF                   ; pushes nothing into the table
+        ELSE
 STKTOP  EQU RB + 3F00h  ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (ZGK below)
         ENDIF
 
