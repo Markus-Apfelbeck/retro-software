@@ -104,7 +104,7 @@ T = [
     # the three key rows under the panel, then the help page
     ('K1', W, 'PF8 all keys  ? hint', 'PF8 Tasten  ? Tipp', 'PF8 ｷｰ  ? ﾋﾝﾄ'),
     ('K2', W, 'PF5 time  PF7 new', 'PF5 Zeit  PF7 neu', 'PF5 ｼﾞｶﾝ  PF7 ｼﾝｷ'),
-    ('K3', W, 'V other board picture', 'V anderes Brettbild', 'V ﾊﾞﾝﾉ ｶﾞｿﾞｳ'),
+    ('K3', W, 'V board style', 'V Brettstil', 'V ﾊﾞﾝﾉ ｽﾀｲﾙ'),
     ('H0', W, 'Keys', 'Tasten', 'ｷｰ'),
     ('H1', W, 'e2e4   type a move', 'e2e4   Zug tippen', 'e2e4   ﾃｦ ｳﾂ'),
     ('H2', W, 'Arrows cursor', 'Pfeile Cursor', 'ﾔｼﾞﾙｼ  ｶｰｿﾙ'),
@@ -123,7 +123,7 @@ T = [
     ('H15', W, 'S   set up a position', 'S   Stellung aufbauen', 'S   ｷｮｸﾒﾝｦ ﾂｸﾙ'),
     ('H16', W, 'W   write the game', 'W   Partie sichern', 'W   ﾎｿﾞﾝ'),
     ('H17', W, 'L   load a game', 'L   Partie laden', 'L   ﾖﾐｺﾐ'),
-    ('H18', W, 'V   board picture', 'V   Brettbild', 'V   ﾊﾞﾝﾉ ｶﾞｿﾞｳ'),
+    ('H18', W, 'V   board style', 'V   Brettstil', 'V   ﾊﾞﾝﾉ ｽﾀｲﾙ'),
     ('H19', W, 'T   language', 'T   Sprache', 'T   ｹﾞﾝｺﾞ'),
     # the question about the board's picture, in the 80-column text mode
     ('P0', 70, 'The picture of the board', 'Das Bild des Bretts', 'ﾊﾞﾝﾉ ｶﾞｿﾞｳ'),

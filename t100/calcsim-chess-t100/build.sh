@@ -17,7 +17,7 @@ awk '/^(API_TAB|QSTG|TSTART): EQU/ { sub(/:/, "", $1); printf "%-9s EQU %s\n", $
 # sjasmplus writes its output even when a later pass reports errors: nothing is kept unless the log ends in "Errors: 0"
 asm() {
     rm -f "build/$2"
-    log=$(cd src && sjasmplus --nologo --sym="../build/$1.sym" --lst="../build/$1.lst" "$1.asm" 2>&1) || true
+    log=$(cd src && sjasmplus --nologo --sym="../build/$1.sym" --lst="../build/$1.lst" ${COLOURS:+-DBOARDCOL=$COLOURS} "$1.asm" 2>&1) || true
     echo "$log" | grep -v '^Pass\|^Errors' || true
     echo "$log" | grep -q '^Errors: 0, warnings: 0' || { rm -f "build/$2"; echo "BUILD FAILED: $1.asm" >&2; exit 1; }
 }
