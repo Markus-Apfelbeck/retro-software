@@ -1730,7 +1730,12 @@ CMD_I:  xor     a
 .i1:    ld      a,(hl)
         cp      0FFh
         jr      z,.i2
-        push    hl
+        IF !MODEL128
+        cp      0FEh                    ; the page's second piece (textkeys.asm)
+        jr      nz,.i3
+        ld      hl,HELPT2
+        ENDIF
+.i3:    push    hl
         ld      c,0
         ld      e,C_TEXT
         ld      a,b

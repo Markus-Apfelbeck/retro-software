@@ -796,7 +796,7 @@ PEQH    EQU 2
         ENDIF
 ; FPMK: a quiet move at DEPTH 1 whose child would end on its stand pat is settled without making it (pmk.asm).
         IFNDEF FPMK
-        IF (XV >= 5) && (MACH = 2)
+        IF (XV >= 5) && (MACH >= 1)     ; (the MSX: not yet, a build of its own decides)
         DEFINE FPMK 1
         ELSE
         DEFINE FPMK 0
