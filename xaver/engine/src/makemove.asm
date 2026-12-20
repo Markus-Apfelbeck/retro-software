@@ -424,8 +424,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 .mk6:
         IF FVD8
 ; FVD8: the mover's material is in both of his values, so the change of a score is the difference of two table
-; bytes, and over a real move it fits one signed byte (at most 97 over both table sets, 20 Dec 2026; nothing checks it here: new tables must keep it below 128). The low bytes
-; give it. A promotion changes the material and castling moves two pieces: both go to .v16.
+; bytes. Over every move that comes here it fits one signed byte: at most 84 with the built-in tables. Nothing checks
+; it at run time, so tables from elsewhere (FRTB, FRTF) need a bound over every root, not a measurement on positions.
+; A promotion changes the material (a7-b8 would make 97) and castling moves two pieces: both go to .v16.
         ld      a,ixl
         and     47h
         jr      nz,.v16
