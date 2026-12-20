@@ -7,7 +7,7 @@ into the museum's exhibit. The Elo figures are self-play results of sequential p
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
 
-## 2026.4, @RELEASE-DATE@: engine LEO VII.2
+## 2026.4, 20 Dec 2026: engine LEO VII.2
 
 - **Engine LEO VII.2** (19-20 Dec): LEO VII.1, faster, with three corrections (below). Every speed change alters only
   how many cycles a node takes, never which nodes are searched: the same move, score and node count on the bench and on 918

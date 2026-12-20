@@ -4,7 +4,7 @@ A chess program for a stock Commodore 64, PAL or NTSC, written in 6510 assembly 
 the style of the diagrams in the FIDE Laws of Chess, its own figurines, captured pieces in trays beside the board, a
 move list in figurine notation, two clocks, moves typed in standard notation or made with the cursor or a joystick,
 and pondering on the visitor's time. No memory expansion, no cartridge, no fast loader: the machine as it left the
-shop, with one 1541. This folder holds the source of release **2026.4** of @RELEASE-DATE@, whose engine is
+shop, with one 1541. This folder holds the source of release **2026.4** of 20 Dec 2026, whose engine is
 **LEO VII.2**.
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.

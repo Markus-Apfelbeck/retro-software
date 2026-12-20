@@ -26,7 +26,7 @@
 #
 # Reproducibility: nothing in the build reads the clock or the path. ACME writes no dates, and c1541 writes none into
 # a D64 (a 1541 directory has no time stamps). SOURCE_DATE_EPOCH is set to the release date all the same, for any
-# tool that would look (@RELEASE-DATE@, 00:00 UTC; set together with the date in the docs). The one value from outside the sources is the build id that
+# tool that would look (20 Dec 2026, 00:00 UTC; set together with the date in the docs). The one value from outside the sources is the build id that
 # the program carries in four bytes ("BID", src/chess64.a): the development commit the release was cut from,
 # 373ca1c, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC.
 #
