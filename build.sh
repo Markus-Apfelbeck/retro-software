@@ -6,7 +6,7 @@
 #   sh build.sh msx poly88           only these
 # Tools, by machine (README, "Building"): Node.js 22.18 or newer and Python 3 everywhere; Rust (cargo) for
 # ibm5100, micral-n, datapoint2200 and msx; sjasmplus 1.21.0 and Pillow for msx; sjasmplus 1.21.0 for xaver (the
-# Z80 chess engine) and zx; ACME 0.97 for leo (the 6502 chess engine), c128 and nes; ACME 0.97 and VICE's c1541 for
+# Z80 chess engine), zx and t100; ACME 0.97 for leo (the 6502 chess engine), c128 and nes; ACME 0.97 and VICE's c1541 for
 # c64, vc20 and pet; Node.js and Python only for pc1500; a C compiler for next and willi (willi/: the 68k chess engine, checked like a
 # machine: sh build.sh willi).
 set -eu

@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.1 (not yet released)
+## 2026.1, December 2026
 
 The first edition for the Toshiba T100 and the Toshiba Pasopia PA7010: one self-starting 5.25-inch disk for both.
 

@@ -36,7 +36,7 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `zx48.bin` | `-DMACH=1 -DXV=3` | Xaver III, ZX Spectrum 48K | CalcSim Chess ZX Spectrum 2026.1 |
 | `zx48t.bin` | `-DMACH=1 -DZXTT=1 -DXV=3` | Xaver III, ZX Spectrum 48K, with the table | CalcSim Chess ZX Spectrum 2026.2 (the 48K tape; the cartridge in test) |
 | `zx128.bin` | `-DMACH=2 -DXV=3` | Xaver III, ZX Spectrum 128K, the table in banks 4 and 6 | CalcSim Chess ZX Spectrum 2026.2's 128K tape (in test) |
-| `t100.bin` | `-DMACH=3 -DXV=4 -DFTTOB=1` | Xaver III.1, Toshiba T100 and Pasopia PA7010, a table of 2,048 entries | CalcSim Chess T100 2026.1 (not yet released) |
+| `t100.bin` | `-DMACH=3 -DXV=4 -DFTTOB=1` | Xaver III.1, Toshiba T100 and Pasopia PA7010, a table of 2,048 entries | CalcSim Chess T100 2026.1 |
 
 The machines' builds call this script and take their engine from `engine/build/`. Until 19 Dec 2026 the engine
 lived in `msx/calcsim-chess-msx/engine/`; it moved here unchanged when the Spectrum became its second machine (every
