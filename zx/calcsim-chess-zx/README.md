@@ -81,6 +81,10 @@ also leaves a 5, 6, 7 or 8 in the typed line, DELETE takes two characters, CAPS 
 No move is made by it: ENTER answers "Not a move or a command" and clears the line; only the `e` that a doubled DELETE
 can leave opens the set-up. Both tapes, the 48K's 2026.2 revision 2 and the 128K's 2026.3, have the fault.
 
+**Known point: let go of one key before the next** (calcsim #4611, both tapes as well). When two keys overlap in fast typing
+and the second goes up first, the line can get a character too many or too few: "e2" becomes "e2e", "h5" becomes "h". No
+move is made by it: ENTER answers "Not a move or a command". `0` takes the last character back before ENTER.
+
 ## Levels
 
 Each of Quirkafleeg's controls is kept by name and order, and played as follows (since 2026.2):

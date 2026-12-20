@@ -31,6 +31,11 @@ the 48K tape's.
   "Not a move or a command" and clears the line. To avoid it, let go of the key first, then the shift. Measured on this tape with
   eight keys at the board and in the set-up: with the shift up 2, 4 or 10 frames early in 48 of 48 cases, with 1 frame in
   none of 16.
+- **Known point: keys that overlap in fast typing** (calcsim #4611). When the second of two keys goes up before the first, the
+  line can get a character too many or too few: "e2" becomes "e2e", "h5" becomes "h". No move is made by it; ENTER answers
+  "Not a move or a command". To avoid it, let go of one key before the next; `0` takes the last character back. Measured on
+  this tape: ten pairs of keys, wrong in 10 of 10 cases with the second key up first, in none of 10 with the first key up
+  first; 17 moves with such a pair at the end, none played.
 - **The 48K tape stays 2026.2 revision 2.** A 48K tape and an Interface 2 cartridge with Xaver III.1 are built from the same
   source as tests; they call themselves 2026.x and are not released. In them the program's variables moved into the hidden
   rows, its stack is 80 bytes (44 used at most, measured with every command), and the title line and the set-up's FEN writer
