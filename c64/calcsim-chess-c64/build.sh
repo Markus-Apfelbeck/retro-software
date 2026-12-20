@@ -26,9 +26,9 @@
 #
 # Reproducibility: nothing in the build reads the clock or the path. ACME writes no dates, and c1541 writes none into
 # a D64 (a 1541 directory has no time stamps). SOURCE_DATE_EPOCH is set to the release date all the same, for any
-# tool that would look (20 December 2026, 00:00 UTC). The one value from outside the sources is the build id that
+# tool that would look (@RELEASE-DATE@, 00:00 UTC; set together with the date in the docs). The one value from outside the sources is the build id that
 # the program carries in four bytes ("BID", src/chess64.a): the development commit the release was cut from,
-# 9bf3193, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC.
+# 373ca1c, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC.
 #
 # Needs: ACME 0.97 (the 6502 cross-assembler; the build refuses another release), c1541 from VICE (3.7 or newer),
 # Python 3.8 or newer; Pillow only for the regeneration check of the figurines.
@@ -38,7 +38,7 @@ cd "$HERE"
 : "${SOURCE_DATE_EPOCH:=1797724800}"
 export SOURCE_DATE_EPOCH
 REL=calcsim-chess-c64-2026.4
-DEVCOMMIT=9bf3193
+DEVCOMMIT=373ca1c
 for tool in python3 acme c1541; do
   command -v "$tool" > /dev/null || { echo "build.sh: $tool is not installed (README, Build it)" >&2; exit 1; }
 done

@@ -1,10 +1,10 @@
 # The products of build.sh besides the two images pinned in c64/images/SHA256SUMS (sha256, file in build/).
-# The release set of CalcSim Chess C64 2026.4 (LEO VII.2) as built from the development tree at 9bf3193, every form
+# The release set of CalcSim Chess C64 2026.4 (LEO VII.2) as built from the development tree at 373ca1c, every form
 # byte for byte. chess64-core.prg is the engine alone (the match form's speed options, without the bot's avoid list);
-# it searches LEO VII.1's trees node for node, as every form does.
-2d972c45c97b91fc0fe9a4c58a76bd3f11b1cf2c579392d5ef54a49576ade55e  chess64-bot.prg
-0b97d54bbcecd25d57df8c3ec2181f678ec6cf4d95ac41690119d02786d71b7c  chess64-match.prg
+# it searches LEO VII.1's trees but for the three corrections (FPRT, F50, FDEAD), as every form does.
+cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1  chess64-bot.prg
+054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf  chess64-match.prg
 988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017  chess64-boot.prg
-33a331c00c9b8f67dafecde9d11e9eb85e6ea9ed07ca8038777de89f04743610  chess64-sta.prg
-b40bfec4b60189588a7aecda8e90171236d8f00e97a433b7e53f7d61d6ed8d95  chess64-sav.prg
-f1bd04f28bb834f0544636f9768e84cdba136a358738c530a40bd4cd5cacfb40  chess64-core.prg
+0b11d9ff93a1de400fdd11ab3fad9ae00510c6144abd34be939122646842727b  chess64-sta.prg
+333fe024aeb59d8d1e370dce4e23be7410d2ad96ca6c2b5d6ee3041a7819f5c2  chess64-sav.prg
+3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66  chess64-core.prg

@@ -84,8 +84,8 @@ default and the newest version on every machine; 70 is LEO VII. LV 70 leaves out
 take, PPEV's kept passed-pawn term recorded with its side to move, THINK0's zeroing of the root frame's cells
 FR_DEP[0] and QSPL[0]); every other line is the same.
 
-LV 72 (CalcSim Chess C64 2026.4) adds to LV 71 only what changes the cycles of a node, not the search, plus the bot
-form's avoid list:
+LV 72 (CalcSim Chess C64 2026.4) adds three things to LV 71: a faster node with the same search, the bot form's avoid
+list, and three corrections. The speed and the avoid list:
 
 | Part | Switch | What |
 |---|---|---|
@@ -100,6 +100,22 @@ form's avoid list:
 Every switch is 0 at LV 70 and 71, and the assembler refuses anything else. What another machine needs before it takes
 LV 72: sixteen free zero-page cells, and places on its map for the pawn slot lists (SNAP's tail), the passer lists
 (GKEYS' tail) and the pawn file and rank lists (the frames' tails), which are written here for the C64's addresses.
+
+The three corrections have a switch each, on from LV 72 and off before it, so that LV 70 and LV 71 keep every byte
+(an independent review of 19 December 2026 found the defects in every released form):
+
+| Switch | Correction | Where |
+|---|---|---|
+| `FPRT` | a ponder search sees the repetitions of the game's positions: its root lies one ply past the last recorded key, and the C64 program says so through the operand `RPOFF` | `engine.a` RPG; `program/input.a` PONDER |
+| `F50` | the fifty-move rule in the search: a draw from the hundredth half-move on, unless the side to move is in check | `engine.a` SEARCH |
+| `FDEAD` | K v K, K + one minor v K and K + N + N v K are draws in the evaluation | `engine.a` EVDEAD |
+
+`FPRT` adds no byte to the engine and changes no search but a ponder search. `F50` and `FDEAD` change a search only
+where they fire: of the 1,036 gate positions at depth 4 the C64 core's result differs on 16, all of them positions
+in whose tree one of the two fired. On the same positions taken from a match, searched once as a game position and
+once as PONDER reaches it, LEO VII.1's core disagreed with itself on 357 of 863 and the corrected core on none.
+The three cost 41 bytes in each of the C64's program forms, which have 111 (match), 12 (bot) and 1 (exhibit) left.
+Other machines take them with the rest of LV 72, or alone onto LV 71 (`-DFPRT=1 -DF50=1 -DFDEAD=1`).
 
 The rule for the machines: every machine builds from the one current engine, and a released image stays as
 released. A program's top file names the version of its release (`LV = 70` in the VC 20, PET and NES 2026.1 tops),
@@ -156,10 +172,11 @@ search (the VC 20, the NES) every one of the 1,036 positions gives the C64 core'
 C128 core of the c128-tt8 test also searches the 36 positions at depth 5 in 239,922 nodes, fingerprint
 `7f4013ae6f151c4a`, the figure that test recorded in the harness's model of the MMU and in the museum's C128.
 
-**LEO VII.2 (LV 72) on the C64.** `core-c64-vii2.prg` is the test core of CalcSim Chess C64 2026.4, `f1bd04f2`, the same
-bytes as the development tree's cut. It searches both sets as `core-c64.prg` does: the same move, score and node count on
-each of the 1,036 positions (91,804 nodes, `20024aa1a6d74556`; 2,594,199, `400fe053a1361ac0`), in 3.7 % and 5.5 % less
-machine time. The change that brought LV 72 left every row of LV 70 and 71 and every program image of the five machines
+**LEO VII.2 (LV 72) on the C64.** `core-c64-vii2.prg` is the test core of CalcSim Chess C64 2026.4, `3f339765`, the same
+bytes as the development tree's cut. With the three corrections off (`-DFPRT=0 -DF50=0 -DFDEAD=0`, `f1bd04f2`) it searches
+both sets as `core-c64.prg` does: the same move, score and node count on each of the 1,036 positions, in 3.7 % and 5.5 %
+less machine time. With them on, 1,020 positions keep all three; the other 16 (1 of 36 and 15 of 1,000) each hold a
+position in their tree where `F50` or `FDEAD` applied. The totals are 91,833 nodes, `e600fc55dd60b2af`, and «G1000». The change that brought LV 72 left every row of LV 70 and 71 and every program image of the five machines
 unchanged, byte for byte.
 
 LEO VII.1 on every machine (LV 71): the VC 20's and the NES's cores search every position of both sets as

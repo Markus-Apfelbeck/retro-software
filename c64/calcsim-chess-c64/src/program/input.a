@@ -792,7 +792,9 @@ KEYQ	!fill 32, 0		; (type-ahead while a piece glides or the program thinks)
 ;   empty line): a miss. The search ends (TLIMIT = 0), the key stays queued, VISITOR goes on with the line.
 ; Steps: 1. the expected reply: THINK for the visitor's side to depth 3 (a key ends it); its SAN and squares are
 ; kept as text; 2. the move is made on the board only (MAKE): NPLY, GAME and the game keys never show it;
-; 3. THINK for the program's side, MODE $FFFF until a hit or a miss; 4. undo record 0 restored, UNMAKE;
+; 3. THINK for the program's side, MODE $FFFF until a hit or a miss (FPRT, LEO VII.2: with REPS told that the root
+; lies one ply past the game's last key, so that the search sees the game's repetitions; before LEO VII.2 it could
+; not, calcsim #4516); 4. undo record 0 restored, UNMAKE;
 ; 5. GENLEG / LEGCNT for the visitor's list (the search used the move stack).
 PONDER	lda #0
 	sta PONHIT
@@ -886,8 +888,14 @@ PONDER	lda #0
 	inc PONCNT
 	lda #1			; 3. the ponder search
 	sta PONING
+!if FPRT {
+	dec RPOFF		; (LEO VII.2, FPRT; calcsim #4516) REPS: this root is one ply past ZGK[NPLY] (engine.a, RPG)
+}
 	lda DLIM
 	jsr PONTH
+!if FPRT {
+	inc RPOFF		; every other search's root is ZGK[NPLY] again
+}
 	lda PONHIT		; its result counts after a hit, or when it ended by itself (depth, mate)
 	bne +
 	lda ABORT

@@ -23,7 +23,8 @@ is checked node for node against the C64's at the same version (`engine/DESIGN.m
 | 3 | PET 2001/4032/8032 with 32 KB | `engine/mach/pet.a` | pages moved below $8000; a quarter of the table |
 | 4 | NES on an MMC5 cartridge | `engine/mach/nes.a` | pages moved into the MMC5's RAM banks and ExRAM; the books in a ROM bank |
 
-`LV` chooses the version: 72 is LEO VII.2, LEO VII.1's search node for node in fewer cycles, written for the C64's
+`LV` chooses the version: 72 is LEO VII.2, LEO VII.1's search in fewer cycles with three corrections (repetitions
+while pondering, the fifty-move rule, dead material), written for the C64's
 memory map so far (the assembler refuses it for another `MACH`); 71 (the default) is LEO VII.1, the newest version that
 runs on every machine; 70 is LEO VII. Every older release stays buildable byte for byte.
 

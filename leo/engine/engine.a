@@ -44,17 +44,32 @@
 ; forms differ in, the engine's constants, and the guards that reject combinations which cannot work.
 ; docs/BUILD-NOTE.md lists every switch and its value in each form.
 ;
-; LV, the engine's version: 72 LEO VII.2 (CalcSim Chess C64 2026.4), LEO VII.1's search, node for node, in fewer
-; cycles, plus the C64 bot form's avoid list, written for the C64's map so far (MACH 0); 71 (the default) LEO VII.1,
+; LV, the engine's version: 72 LEO VII.2 (CalcSim Chess C64 2026.4), LEO VII.1's search in fewer cycles, with three
+; corrections (below) and the C64 bot form's avoid list, written for the C64's map so far (MACH 0); 71 (the default) LEO VII.1,
 ; the newest version on every machine (CalcSim Chess C64 2026.3, C128 2026.1); 70 LEO VII, the engine of the releases
 ; cut before 19 Dec 2026 (CalcSim Chess C64 2026.2, VC 20 2026.1, PET 2026.1, NES 2026.1, whose core was then called
 ; LEO VI.3), kept buildable byte for byte so that those releases can be rebuilt from this one source. LV 70 leaves
 ; out exactly the three corrections of LEO VII.1 (MAKE's e.p. square, PPEV's side to move, THINK0's root frame
 ; cells); every other line is the same in both.
+;
+; LV 72's three corrections (19 Dec 2026) are for defects that an independent review of
+; LEO found in every released form (calcsim #4516, #4517); each has its own switch, on from LV 72, so that a test can
+; take one of them alone onto an older version (-DFPRT=1 on LV 71 is LEO VII.1 with the ponder correction only):
+; - FPRT: the ponder search's root lies one ply past the game's last recorded position, and REPS's reach into the
+;   game's keys says so (RPOFF, at RPG). Without it a ponder search could not see a repetition of a game position,
+;   and on a ponder hit its move was played (#4516). The engine's bytes do not change: the program patches the
+;   operand RPOFF around its ponder search (program/input.a, PONDER).
+; - F50: the fifty-move rule in the search: a node at a half-move clock of 100 or more is a draw unless its side is
+;   in check (then the search goes on, and a mate on the hundredth half-move counts, as for the arbiter) (#4517).
+; - FDEAD: dead material in EVAL: no pawns and K v K, K + one minor v K, or K + N + N v K is a draw (#4517).
+; With all three off the engine is LV 71's byte for byte; F50 and FDEAD change the search only where they fire.
 !ifndef LV { LV = 71 }
 !if (LV != 70) & (LV != 71) & (LV != 72) { !error "LV is 70 (LEO VII), 71 (LEO VII.1) or 72 (LEO VII.2)" }
 !ifndef MACH { MACH = 0 }
 !if (LV >= 72) & (MACH != 0) { !error "LV 72 (LEO VII.2) is written for the C64 so far: its zero-page cells $E0-$EF and the lists in SNAP's and GKEYS' tails are the C64's map" }
+!ifndef FPRT { FPRT = (LV >= 72) }
+!ifndef F50 { F50 = (LV >= 72) }
+!ifndef FDEAD { FDEAD = (LV >= 72) }
 ; TTPS, the transposition table's plane stride: $100 (the default) is 256 buckets of two slots in 14 pages; $80
 ; and $40 keep the two slots and the seven planes in 128 or 64 buckets (the bucket is then ZK & TTBM instead of ZK).
 ; This changes the search, by design and only where a machine sets it: the PET's 32 KB hold a quarter of the table.
@@ -203,6 +218,9 @@ FTPPH = FTP & FPC	; the phase of the tapered evaluation kept in PHASE beside the
 !if FSENT & (FSBX = 0) { !error "FSENT needs FSBX" }
 !if FKZ & FKA { !error "FKZ replaces FKA: not both" }
 !if FTP & (1 - FPC) & (1 - FEP) { !error "FTP needs the piece counts EPCN (FPC or FEP: e.g. FMU)" }
+!if FDEAD & (1 - FPC) & (1 - FEP) { !error "FDEAD reads the piece counts EPCN (FPC or FEP)" }
+!if FPRT & (1 - FREP) { !error "FPRT corrects REPS, which FREP builds" }
+!if FDEAD & (1 - FTPPH) { !error "FDEAD sits on EVAL's low-phase path, which reads PHASE (FTPPH)" }
 !if FASP & FQV { !error "FASP uses FQV's reserved cells $74F2-$74F5" }
 !if FCWA & (1 - FREP) { !error "FCWA needs FREP" }
 !if FCWA & FQV { !error "FCWA uses FQV's reserved cell $74F6" }
@@ -3171,7 +3189,11 @@ EVL11	cpx #6
 	jmp EVS3
 EVL5	cpx #3
 	bcs +
+!if FDEAD {
+	jmp EVDEAD		; phase 0-2: dead material first (FDEAD), then q = 0, k = 8: RV = mg + e
+} else {
 	jmp EVADD		; phase 0-2: q = 0, k = 8: RV = mg + e
+}
 +	+x7rv			; phase 3-5: q = 1, k = 7
 	jmp EVS3
 EVAL	ldx PHASE		; X = the phase (kept by MAKE/UNMAKE)
@@ -4277,8 +4299,22 @@ RPYES	lda #0
 	rts
 ;  RPG: the distance reaches past the root: compare with the game's keys, ZGK[NPLY - (RI - PLY)], whose four
 ;  bytes lie two pages apart (4 planes of 512 bytes), hence "inc PT2+1" twice per byte.
-RPG	eor #$ff		; A = PLY - RI (negative): RI - PLY = -A
+;  (LEO VII.2, FPRT; calcsim #4516) That index holds when the search's root is the game's last recorded position,
+;  ZGK[NPLY], as after GAMEMV. A ponder search starts one ply further on: PONDER makes the expected reply on the
+;  board only (MAKE, UIX = 0) and NPLY and ZGK never see it, so its root is the game's position NPLY + 1 and a
+;  position d plies before that root is ZGK[NPLY + 1 - d]. Until LEO VII.2 every such read landed one ply too far
+;  back, on a key with the other side to move that could never match: a ponder search saw the repetitions of its
+;  own path but none of the game's, and on a ponder hit its move was played (found by the review of 19 Dec 2026 in
+;  a position where the game-path search scored a repeating check 0 and the ponder path -1189 to -2025). RPOFF is
+;  the immediate below: 1, the distance as it stands, in every search; the program writes 0 there for its ponder
+;  search and 1 back after it (program/input.a, PONDER), so ZT = d - 1 and the read is ZGK[NPLY - d + 1]. A ponder
+;  search never reads ZGK[NPLY + 1] (d >= 1: RI > PLY here), so nothing has to be stored for the ponder root itself.
+;  The engine's bytes are the same with or without FPRT; only the symbol is new.
+RPG	eor #$ff		; A = PLY - RI (negative): RI - PLY - 1 = A after the EOR
 	clc
+!if FPRT {
+RPOFF	= * + 1			; (FPRT) the operand: 1 in a game search, 0 in a ponder search (one ply past ZGK[NPLY])
+}
 	adc #1
 	sta ZT
 	lda NPLY		; PT2 = ZGK + NPLY - (RI - PLY); stop below the game's start
@@ -5987,6 +6023,28 @@ FRSV	+frsv
 ;   ZPATCH patch operands the same way.
 ; (LEO I) The node count's and the repetition test's fast paths are inline. NODEC stays the address of the count (the
 ; harness's abort hook sits on it).
+!if FDEAD {
+; EVDEAD (LEO VII.2, FDEAD; calcsim #4517), EVAL's dead material: with no pawns on the board, phase 0 is K v K and
+; phase 1 K + one minor v K; at phase 2 the two sides' knight counts ORed are 2 only for K + N + N v K (the two
+; knights are the whole phase; N v N and B v N give 1, a rook or two bishops 0), so one LSR leaves NZ for it alone.
+; Those positions are draws: the side with the piece cannot force mate (K + N + N mates only after a defender's
+; error, and the search finds such a mate as a mate, without the evaluation). Before LEO VII.2 the tables valued
+; K + B v K at +295 and K + N + N v K at +565, and the engine declined a capture that left such a position at -201
+; (the review of 19 Dec 2026). EVAL comes here only on its phase 0-2 path (EVL5), so no other EVAL pays a cycle.
+; In: X = the phase, A = e's high byte (EVLO's). 26 bytes; they stand in front of SEARCH so that the draw is a short
+; branch to SRDRW, and away from EVAL, whose head reaches EVLO and EVM8 by short branches.
+EVDEAD	lda EPCN+1		; white or black pawns: not dead
+	ora EPCN+9
+	bne EVL0
+	cpx #2
+	bcc SRDRW		; phase 0 or 1: RV = the draw and RTS
+	lda EPCN+2		; phase 2: N + N v K?
+	ora EPCN+10
+	lsr
+	bne SRDRW
+EVL0	lda SCOREE+1		; A = e's high byte again, as EVLO left it
+	jmp EVADD
+}
 SEARCH
 NODEC	inc NODES		; count a node; every 16 nodes (and at each carry) the clock: NCS
 	lda NODES		; (LEO III) no BEQ for the carry: a low byte of 0 gives 0 under any mask, so NCS
@@ -6003,9 +6061,16 @@ SRNQ	lda ABORT
 	lda HMC			; a repetition (of the path or the game): a draw; none while the half-move clock < 4
 	cmp #4
 	bcc +
+!if F50 {
+	cmp #100		; (LEO VII.2, F50; calcsim #4517) the fifty-move rule: from the hundredth half-move
+	bcc SRREP		; without a capture or a pawn move the game is drawn, unless that move mated. Not in
+SR50	jsr INCK		; check: a draw. In check: the node is searched (a mate is a mate; else every evasion
+	beq SRDRW		; but a capture or a pawn move meets this test again one ply down). The arbiter's order
+SRREP				; is the same (mate first, then the clock). 9 bytes; at HMC < 100 two compares more.
+}
 	jsr REPS
 	bne +
-	+ldw RV, $8000
+SRDRW	+ldw RV, $8000		; (SRDRW: the draw, also EVAL's for dead material, FDEAD)
 	rts
 +
 	lda PLY
