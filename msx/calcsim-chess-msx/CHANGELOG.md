@@ -16,6 +16,10 @@ What a player notices: saving on a damaged disk no longer stops the program on a
   that widens text, until the next start.
 - **Still open** (calcsim #4668): when a save over an older `GAME.SAV` fails because of a damaged sector, the older
   save is left empty and one cluster of the disk stays marked as used; after a reported disk error, save to another disk.
+- **Still open** (calcsim #4690): on the FS-A1ST and the FS-A1GT, changing the disk while a save or an export finishes
+  writes a directory sector of the first disk onto the second, and damages the second disk's files. Do not change the disk
+  while the status says "saving". Measured in the emulator, whose drive has no disk-change signal, without the `CHESS.BIN`
+  start; a real drive is untested.
 - **The cause.** The disk ROM keeps the address of a cell at F325h, and the cell holds the address of the routine for an
   aborted call. The program wrote the routine's own address there (`program/src/disk.asm`). MSX-DOS 2 leaves through this
   exit whenever a disk call is aborted, so it took the routine's first two bytes for an address. MSX-DOS 1 leaves through
