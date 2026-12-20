@@ -135,7 +135,8 @@ pieces were drawn for this program (`tools/pieces.py`); the letters are the Spec
   and no opening book. Since 2026.2 it is built with `-DZXTT=1`: CalcSim Chess C64's transposition table (3.5 KB, 512 entries)
   at 5B00h-68FFh, in the program's (contended) RAM; 2026.1 had no table, as the MSX engine on an MSX with no free
   memory segment.
-- **Xaver IV on the 48K.** 2026.4's engine, `zx48iv.bin` (`-DXV=5 -DFAVD=0 -DFRTF=1`), differs from 2026.3's in four ways:
+- **Xaver IV on the 48K.** 2026.4's engine, `zx48ivc.bin` (`-DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1`), differs from 2026.3's in four ways (and has
+  the cure of calcsim #4593, `FTTOB`, as the 128K's engine has it):
   - *Corrections.* Captures are in the list of legal moves before the first search as well: the engine clears at its start
     the one byte that only a search had set (`QSTG`, calcsim #4557). The fifty-move rule counts inside the search, king and two knights against king and the smaller endings
     without mating material are draws there, and the move list is guarded where it can overflow (calcsim #4519 to #4521).
@@ -279,7 +280,7 @@ table is contended; not measured.
   The title page is drawn before ENG_INIT on the tapes too.
 - **The same engine, node for node.** The image the Z80 decoder leaves in RAM equals the build's image byte for byte
   (dumped at the jump to 6900h). The engine there, 8100h-BFFFh with the cold text in its free bytes, gives the
-  `zx48iv.bin` build's results on the 36 + 1,000 test positions at 2,048 nodes: move, score, depth, node count, tree
+  `zx48ivc.bin` build's results on the 36 + 1,000 test positions at 2,048 nodes: move, score, depth, node count, tree
   fingerprint and cycle count, every position.
 - **Joysticks:** the Interface 2's sockets read as the keys 6-0 and 1-5, which name ranks here; the program has no
   joystick control.
@@ -315,7 +316,7 @@ Python 3 and a C compiler (for ZX0's compressor).
 
 **One command:** `sh zx/calcsim-chess-zx/build.sh`. It:
 1. builds the engine for every machine (`sh xaver/build.sh`), which checks each binary against
-   `xaver/engine/SIGNATURES`, and takes the 48K's, `zx48iv.bin`, and its symbols;
+   `xaver/engine/SIGNATURES`, and takes the 48K's, `zx48ivc.bin`, and its symbols;
 2. generates `src/gen/engine.inc` (the jump table's address, the interrupt entry and the free room, from the symbols),
    `src/gen/version.inc` and `src/gen/pieces.inc` (`tools/pieces.py`);
 3. assembles `src/main.asm` to `build/CHESSZX.BIN` (6900h) and the cold text in two pieces, `build/CHESSZX2.BIN`

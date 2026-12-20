@@ -17,9 +17,11 @@
 #   zx48t31c zx48t31c.bin the same and FTTOB 1, the cure of calcsim #4593, as in zx128iv: the 48K tape and the cartridge this
 #                        source builds, in test; four bytes differ, trees and T states are zx48t31's
 #   zx12831  zx12831.bin MACH 2, XV 4, FAVD 0: the same on the 128K; never released, the engine Xaver IV was measured against
-#   zx48iv   zx48iv.bin  MACH 1, ZXTT 1, XV 5, FAVD 0, FRTF 1: Xaver IV on the 48K, in test (CalcSim Chess ZX Spectrum
-#                        2026.4's 48K tape): the corrections, the speed options that need no bank, the root's pawn-file tables,
-#                        the clock read every 32 nodes (FPOLL, with FRTF)
+#   zx48iv   zx48iv.bin  MACH 1, ZXTT 1, XV 5, FAVD 0, FRTF 1, FTTOB 0: Xaver IV on the 48K, in test: the corrections, the
+#                        speed options that need no bank, the root's pawn-file tables, the clock read every 32 nodes (FPOLL,
+#                        with FRTF); the bytes the match of 2026.4 against 2026.3 at AVG30 measured (x448)
+#   zx48ivc  zx48ivc.bin the same and FTTOB 1, the cure of calcsim #4593, as in zx128iv: CalcSim Chess ZX Spectrum 2026.4's
+#                        48K tape and the cartridge this source builds, in test
 #   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0, FPMK 1, FRTB 1: Xaver IV on the 128K (CalcSim Chess ZX Spectrum 2026.3, its 128K
 #                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
 #   t100     t100.bin    MACH 3, XV 4, FTTOB 1: core.bin's engine for the Toshiba T100 and Pasopia PA7010, 0100h-3FFFh
@@ -80,6 +82,7 @@ profile zx48t31.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 --lst=../build/zx48t31.lst
 profile zx48t31c.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 -DFTTOB=1 --lst=../build/zx48t31c.lst
 profile zx12831.bin -DMACH=2 -DXV=4 -DFAVD=0 --lst=../build/zx12831.lst
 profile zx48iv.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=0 --lst=../build/zx48iv.lst
+profile zx48ivc.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1 --lst=../build/zx48ivc.lst
 profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 --lst=../build/zx128iv.lst
 profile xaver31.bin -DXV=4
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 --lst=../build/t100.lst
