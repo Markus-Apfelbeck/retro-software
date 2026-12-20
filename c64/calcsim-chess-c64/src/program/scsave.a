@@ -30,7 +30,7 @@ SCWORK	sta SCDV
 	jsr READST
 	beq +
 	jmp .nodev		; (long branch)
-+
++	jsr SCDISK		; (2026.5) the disk in the drive now: its name and ID kept for the checks below
 	lda #0			; the counter: "SCORE.N" read, if there is one
 	sta SCN
 	sta SCN+1
@@ -69,7 +69,8 @@ SCWORK	sta SCDV
 +	inc SCN			; the game's number
 	bne +
 	inc SCN+1
-+	lda SCN			; its name "S-n,S,W"
++	jsr SCDISK		; (2026.5) still the same disk, its BAM read again
+	lda SCN			; its name "S-n,S,W"
 	ldx SCN+1
 	jsr SCNUM		; the digits to SCFN + 2 ...
 	ldy #0			; ... then ",S,W"
@@ -91,15 +92,10 @@ SCWORK	sta SCDV
 	jsr SCCLOSE
 	jsr ERRCH
 	bne .derr
-	ldx #15			; the counter: "S0:SCORE.N" (scratch), then written again
-	jsr CHKOUT
-	ldx #0
--	lda SCSCR,x
-	jsr CHROUT
-	inx
-	cpx #SCSCRE - SCSCR
-	bne -
-	jsr CLRCHN
+	jsr SCDISK		; (2026.5) the counter: "S0:SCORE.N" (scratch) on the same disk, then written again
+	ldx #SCSCR - SCCMDS
+	jsr SCCMD
+	jsr SCDISK
 	lda #SCNE - SCNR
 	ldx #<SCNR
 	ldy #>SCNR
@@ -121,6 +117,53 @@ SCWORK	sta SCDV
 .derr	jsr SCEND
 	lda #SCM2 - SCMSG	; "disk error"
 	rts
+; SCDISK (2026.5, calcsim #4674): the disk in the drive checked before a file is written. "I0" makes the DOS read the
+; BAM of the disk that is in the drive now, then "M-R" reads the disk's name and ID from the BAM's buffer ($0790-$07A3).
+; The first call keeps them (SCREF); every later call compares, and any difference, or an error of "I0" (no disk, no
+; BAM), ends the work with the note "disk error": nothing is written. Without it the DOS took a disk changed between
+; two files for the one it had read, wrote the old disk's BAM and directory block over the new one's, and a disk of the
+; same ID lost the entries of its own files (the disk check of 20 Dec 2026). A swap DURING a file's write (from its
+; OPEN to its CLOSE) no check before the write can see: as on any 1541, the disk must not be changed while the drive's
+; light is on.
+SCDISK	ldx #SCI0 - SCCMDS
+	jsr SCCMD
+	jsr ERRCH
+	bne .nok
+	ldx #SCMR - SCCMDS
+	jsr SCCMD
+	ldx #15
+	jsr CHKIN
+	ldy #0
+	sty SCE			; (the differences)
+-	jsr CHRIN
+	ldx SCK
+	bne +
+	sta SCREF,y		; (the first call)
++	eor SCREF,y
+	ora SCE
+	sta SCE
+	iny
+	cpy #SCMRN
+	bne -
+	sty SCK
+	jsr CLRCHN
+	lda SCE
+	bne .nok
+	rts
+.nok	pla			; (out of SCWORK: its caller's return address dropped)
+	pla
+	jmp .derr
+; SCCMD: the DOS command at SCCMDS + X, up to its 0, to the command channel
+SCCMD	stx SCC0
+	ldx #15
+	jsr CHKOUT
+	ldx SCC0
+-	lda SCCMDS,x
+	beq +
+	jsr CHROUT
+	inx
+	bne -
++	jmp CLRCHN
 ; SCEND: the command channel and file 15 closed (end of a disk session).
 SCEND	jsr CLRCHN
 	lda #15
@@ -274,8 +317,14 @@ SCFNE
 SCNR	!text "SCORE.N"
 SCNWE	!text ",S,W"		; (SCNR alone, without ",S,W": read)
 SCNE
-SCSCR	!text "S0:SCORE.N", 13
-SCSCRE
+SCCMDS
+SCSCR	!text "S0:SCORE.N", 13, 0
+SCI0	!text "I0", 0
+SCMR	!text "M-R", $90, $07, SCMRN, 0
+SCMRN	= 20			; the disk's name (16), two shifted spaces, its ID (2)
+SCK	!byte 0			; 0 before SCDISK's first call (the overlay is loaded afresh for every game)
+SCC0	!byte 0
+SCREF	= $8000 - SCMRN		; the first call's name and ID: the top of MVSTK, above KLOAD's run copy (chess64.a checks it)
 ; (2026.4) the release name by the engine version LV; both names have 17 characters, so nothing after it moves
 !if LV >= 72 {
 SCHEAD	!text "CHESS64 LEO VII.2", 13, "name,result,moves,white s,black s,depth x10,nodes/s,longest s", 13

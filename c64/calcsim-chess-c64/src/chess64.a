@@ -429,5 +429,6 @@ SAVRUN
 SAVEND
 }
 !if SAVEND > $7c00 { !error "CHESS64.SAV exceeds $7900-$7BFF" }
+!if KLEND > SCREF { !error "KLOAD's run copy runs into SCDISK's name and ID (SCREF)" }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 }
