@@ -23,10 +23,11 @@ import strings_kana as SK  # noqa: E402
 
 LANGS = ('EN', 'DE', 'JA')
 AVGLV = os.environ.get('AVGLV', '1') != '0'     # the levels' seconds are an average (src/avg.asm); build.sh sets both
+RELNAME = '2026.7' if AVGLV else '2026.6'         # the release in the title; NAMEF (src/panel.asm) names it as well
 
 # id, English, German, Japanese, context for the reviewer
 STRINGS = [
-    ('S_TITLE',   'CalcSim Chess MSX \u2013 2026.6', 'CalcSim Chess MSX \u2013 2026.6', 'CalcSim Chess MSX \u2013 2026.6', 'program name and release <year>.<release> (not translated; en dash)'),
+    ('S_TITLE',   'CalcSim Chess MSX \u2013 ' + RELNAME, 'CalcSim Chess MSX \u2013 ' + RELNAME, 'CalcSim Chess MSX \u2013 ' + RELNAME, 'program name and release <year>.<release> (not translated; en dash)'),
     ('S_EDITION', 'Xaver III.1 for the MSX2 and the turbo R', 'Xaver III.1 für MSX2 und turbo R', 'MSX2・turbo R版 Xaver III.1', 'subtitle on the title screen'),
     ('S_L1', 'Maybe the second-best', 'Vielleicht das zweitbeste', 'たぶん、MSX2で', 'title screen, line 1 of the self-ironic motto'),
     ('S_L2', 'chess program for the MSX2.', 'Schachprogramm für den MSX2.', '二番目に良いチェスプログラム。', 'title screen, line 2 ("maybe the second-best chess program for the MSX2")'),
@@ -317,18 +318,21 @@ HELP_IDS = tuple(f'S_H{i}' for i in range(10))
 
 
 def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'panel.asm')):
-    """NAMEF's text as the program draws it (94h, the en dash, as '–')"""
+    """NAMEF's text as the program draws it (94h, the en dash, as '–'); panel.asm has two, AVGLV 1's first"""
     import re
     with open(path, encoding='utf-8') as f:
         lines = f.read().splitlines()
+    found = []
     for line in lines:
         m = re.match(r'NAMEF:\s+DB\s+(.*?),\s*0\s*(;.*)?$', line)
         if m:
             out = ''
             for part in re.findall(r'"[^"]*"|[0-9A-Fa-f]+h', m.group(1)):
                 out += part[1:-1] if part.startswith('"') else chr(int(part[:-1], 16)).replace('\x94', '–')
-            return out
-    raise ValueError(f'no NAMEF in {path}')
+            found.append(out)
+    if len(found) != 2:
+        raise ValueError(f'{len(found)} NAMEF in {path}, 2 expected')
+    return found[0 if AVGLV else 1]
 
 
 def check_help_title(name=None):
