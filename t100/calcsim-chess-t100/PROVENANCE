@@ -1,0 +1,5 @@
+CalcSim Chess T100 2026.1 (not yet released): a chess program for the Toshiba T100 and the Toshiba Pasopia PA7010 in Z80 assembly, on one self-starting disk; the engine Xaver III.1 of CalcSim Chess MSX 2026.7, built for these machines from the same source (xaver/engine, MACH 3).
+new (MIT, MicroChess derivation through the engine): src/, tools/ (the pieces drawn for this program), build.sh, README.md, CHANGELOG.md (December 2026).
+taken, from this repository (MIT): the boot sector and the loading screen after the T100 Tour; the game layer after CalcSim Chess ZX Spectrum; the average-time rule and the statistics after CalcSim Chess MSX.
+sources on the hardware: T100 Technical Reference (Toshiba Australia, 1985); ASCII, Pasopia no naibu kouzou (1983); the data sheets of the Z80 CTC, Z80 PIO, HD46505S and uPD765; behaviour of the unmodified ROMs observed as a black box. No ROM was disassembled. src/hw.inc names the source of every port and value.
+not here: no ROM; the character set is the machine's own, read at run time.
