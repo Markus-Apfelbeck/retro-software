@@ -17,8 +17,8 @@ What a player notices:
   now about a quarter of a second. `-` (back) still rebuilds the game from its first move.
 - **Anyone with a version before 2026.6 revision 2 is advised to update.** A correction that came with that revision is in
   2026.7 too (calcsim #4593): in earlier versions, leftover values in memory could end a search early, in rare cases with
-  another, still legal move. It was seen in 2 of 960 test searches with random memory on a test build without the
-  correction, not in a game.
+  another, still legal move. In a test with random memory contents, 1 of 480 searches of 2026.6 showed it; it was not seen
+  in a game.
 
 Media: `calcsim-chess-msx-2026.7.dsk`, `calcsim-chess-msx-2026.7.rom`, `calcsim-chess-msx-2026.7/CHESS.BIN`. The engine
 Xaver III.1 and its data files are 2026.6 revision 2's byte for byte.
