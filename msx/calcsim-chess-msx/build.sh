@@ -14,13 +14,15 @@
 #       -DCART, the cartridge  -> program/build/cart/ (the same files and BANK0.BIN, the cartridge's code)
 #       -DBINARC, CHESS.BIN    -> program/build/bin/
 # (5) the media:
-#       build/calcsim-chess-msx-2026.7.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
-#       build/calcsim-chess-msx-2026.7.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
-#       build/calcsim-chess-msx-2026.7/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
+#       build/calcsim-chess-msx-2026.7-r2.dsk     the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
+#       build/calcsim-chess-msx-2026.7-r2.rom     the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
+#       build/calcsim-chess-msx-2026.7-r2/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
 #                                                 its own name because the program re-opens itself as CHESS.BIN to
 #                                                 read its data; a release folder keeps the versions apart (12 Dec
 #                                                 2026, renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download
 #                                                 can be copied to a disk as it is).
+#     2026.7 revision 2 (20 Dec 2026, calcsim #4657) sets the disk ROM's abort exit rightly and changes nothing
+#     else; DKABCL=0 builds 2026.7 instead.
 #     2026.7 (20 Dec 2026) makes the levels' seconds an average and cures three key faults; the engine and its data
 #     files are 2026.6 revision 2's byte for byte. AVGLV=0 builds 2026.6 revision 2 instead.
 #     2026.6 (19 Dec 2026) changed the engine to Xaver III.1 (Xaver III with FSPD2, FSEEO, the root's avoid list
@@ -49,7 +51,9 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
 export AVGLV="${AVGLV:-1}"                      # 1: the levels are averages (program/src/avg.asm): 2026.7
-rel=calcsim-chess-msx-2026.7; day=1797724800    # 20 December 2026, 00:00 UTC
+export DKABCL="${DKABCL:-$AVGLV}"                # 1: the disk ROM's abort exit set rightly (program/src/disk.asm): revision 2
+rel=calcsim-chess-msx-2026.7-r2; day=1797724800 # 20 December 2026, 00:00 UTC
+[ "$DKABCL" = 1 ] || rel=calcsim-chess-msx-2026.7       # 0: 2026.7, byte for byte
 if [ "$AVGLV" = 0 ]; then                       # 0: 2026.6 revision 2, byte for byte
     rel=calcsim-chess-msx-2026.6-r2; day=1797638400     # 19 December 2026, 00:00 UTC
 fi
@@ -61,7 +65,7 @@ mkdir -p program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log
     d=$1; s=$2; sym=$3; outs=$4; shift 4
-    log=$(cd "$d" && sjasmplus --nologo --sym="$sym" -DAVGLV="$AVGLV" "$@" "$s" 2>&1)
+    log=$(cd "$d" && sjasmplus --nologo --sym="$sym" -DAVGLV="$AVGLV" -DDKABCL="$DKABCL" ${DKPAD:+-DDKPAD=$DKPAD} "$@" "$s" 2>&1)
     echo "$log" | grep -E "error|warning"
     if ! echo "$log" | grep -q "^Errors: 0,"; then
         for f in $outs; do rm -f "$f"; done

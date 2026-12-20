@@ -88,6 +88,7 @@
 ;   DKSTEP    counts each disk call and pauses, to image the disk between calls
 ;   NOROOM    the free-space check off (how the full-disk defect was found)
 ;   NODRAG    no dragged piece
+;   DKPAD     bytes in front of the disk code: its exits must work at any address (#4657)
 ;------------------------------------------------------------------------------
 
         DEVICE NOSLOT64K
