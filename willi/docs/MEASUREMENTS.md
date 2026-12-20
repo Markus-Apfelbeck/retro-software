@@ -499,6 +499,13 @@ dchess 185,742 bytes (text 87,636, data 49,056, bss 224,688).
 
 Willi I with its nine routines searched 367 nodes/s at bench depth 6 on the same machine (above).
 
+Strength against the DS90's former program (Willi I, nine routines), paired on the host: each
+engine in the DS90's configuration (`-DDNIX`) got the nodes of 10 s at its own DS90 bench speed
+(Willi I 3,670, Willi II light 4,800 a move; a search stops at the end of an iteration, so on
+average 2,116 and 2,844 were used); 100 openings of eight random plies within 0.8 pawns, each
+played with both colours. Willi II light scored 145.5 of 200 (72.8 %), +171 Elo [+127, +220];
+pairs scoring 0, 1/2, 1, 3/2, 2 points: [2, 6, 33, 17, 42].
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
