@@ -276,3 +276,108 @@ MVRW:   DB      12, 16, 0, 0, 17, 18, 35
         sbc     a,a
         ld      d,a
         ENDM
+
+; PICKB gone (FPKX): PICK's selection, inline in the search's move loop and as a routine for the root's sort. The end is
+; tested on one byte first, the zero-scored rest passes on INCHK's own sign, an improvement in the scan is out of line.
+;   In:       HL = MVCUR.
+;   Out:      to 'gone' if no move is left; else on, the best entry at MVCUR.
+;   Clobbers: AF, BC, DE, HL.
+PKSWL   DEFL    0
+        MACRO   PICKB gone
+        ld      a,(MVHI)
+        cp      l
+        jr      z,.end
+.pk0:   ld      a,(INCHK)
+        or      a
+        jp      m,.in
+        ld      a,(MVHI)                ; B = entries left = (MVHI - MVCUR) / 4
+        sub     l                       ; (a node has fewer than 256)
+        ld      b,a
+        ld      a,(MVHI+1)
+        sbc     a,h
+        rra
+        rr      b
+        rra
+        rr      b
+        inc     l
+        inc     l
+        inc     l                       ; HL: the score byte of the first entry
+        ld      (PKBEST),hl
+        ld      a,(hl)
+        inc     a
+        ld      c,a                     ; C = best score so far + 1
+        dec     b
+        jr      z,.done
+        ld      de,4
+.scan:  add     hl,de
+        ld      a,(hl)
+        cp      c
+        jr      nc,.more                ; strictly better (the first maximum wins)
+        djnz    .scan
+.done:  dec     c
+        jr      nz,.swap
+        ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
+        or      80h
+        ld      (INCHK),a
+        jr      .swap
+.end:   ld      a,(MVHI+1)
+        cp      h
+        jr      nz,.pk0
+        jp      gone
+.more:  inc     a
+        ld      c,a
+        ld      (PKBEST),hl
+        djnz    .scan
+        jr      .done
+.swap:  ld      de,(PKBEST)
+        dec     e
+        dec     e
+        dec     e                       ; DE = the best entry
+        ld      hl,(MVCUR)
+        ld      a,l
+        cp      e
+        jr      nz,.sw1
+        ld      a,h
+        cp      d
+        jr      z,.in
+.sw1:
+        IF PKSWL                        ; the routine: the swap as a loop, for its 128-byte chunk
+        ld      c,4
+1:      ld      a,(de)
+        ld      b,(hl)
+        ld      (hl),a
+        ld      a,b
+        ld      (de),a
+        inc     l
+        inc     e
+        dec     c
+        jr      nz,1B
+        ELSE
+        REPT    3                       ; swap the two 4-byte entries
+        ld      a,(de)
+        ld      b,(hl)
+        ld      (hl),a
+        ld      a,b
+        ld      (de),a
+        inc     l
+        inc     e
+        ENDR
+        ld      a,(de)
+        ld      b,(hl)
+        ld      (hl),a
+        ld      a,b
+        ld      (de),a
+        ENDIF
+.in:
+        ENDM
+; PICKR: PICK as a routine for the root's sort. Out: Z if no move is left.
+        MACRO   PICKR
+PICK:   ld      hl,(MVCUR)
+PKSWL   DEFL    1
+        PICKB   PKGONE
+PKSWL   DEFL    0
+        or      h                       ; NZ (no move list in page 0)
+        ret
+PKGONE: xor     a
+        ret
+        ENDM

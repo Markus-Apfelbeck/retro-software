@@ -137,6 +137,16 @@ OVLU2E:
         ENT
         ASSERT  OVLU2E - OVLU2S <= 128 && OVLU2E <= OVLUE, "ovl.asm: chunk U2"
         DISPLAY "FOVL OVLU with U2: ", /D, OVLU2E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        IF FPKX
+
+        OVLCHUNK ZB2 + 900h, OVLU2E     ; chunk U3, the lower half of code 9's page
+OVLU3S:
+        PICKR
+OVLU3E:
+        ENT
+        ASSERT  OVLU3E - OVLU3S <= 128 && OVLU3E <= OVLUE, "ovl.asm: chunk U3"
+        DISPLAY "FOVL OVLU with U3: ", /D, OVLU3E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        ENDIF
         ENDIF
 
 ;------------------------------------------------------------------------------
@@ -164,6 +174,11 @@ OVLCP:  ld      hl,PSTPG1
         ld      hl,ZB2 + 700h           ; U2
         ld      bc,OVLU2E - OVLU2S
         ldir
+        IF FPKX
+        ld      hl,ZB2 + 900h           ; U3
+        ld      bc,OVLU3E - OVLU3S
+        ldir
+        ENDIF
         ENDIF
         ret
         ASSERT  $ <= ZB2 + 580h
