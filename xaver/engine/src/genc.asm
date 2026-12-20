@@ -673,8 +673,8 @@ QSEVF:  ld      hl,(MVCUR)
         jp      z,SRNEXT
         jp      SRQMK
         ENDIF
-        IF FPMK
         INCLUDE "pmk.asm"
+        IF FPMK
         PMKB
         ENDIF
 GAPEND:                                 ; the gap's first free byte (GCT follows at the next page)

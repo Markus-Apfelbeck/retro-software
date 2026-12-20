@@ -1172,6 +1172,9 @@ MVREST: ld      hl,(MVCUR)
         IF FPMK
         PMKLB
         ENDIF
+        IF FSEEF && MACH != 2
+        SEEXB
+        ENDIF
 SRCUT:  call    KILUPD                  ; beta cut-off
         IF FTT
         ld      hl,(MVCUR)              ; FTT: a lower bound with the cut move

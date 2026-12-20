@@ -222,3 +222,46 @@ PMLINE: ld      d,a
 .o:     or      1
         ret
         ENDM
+
+;------------------------------------------------------------------------------
+; SEEX - the sign of the capture at MVCUR by exchange, often without the exchange (FSEEF)
+;
+; Both callers want the sign alone, and both have just heard from ATTOPP that the square is defended, with HL at
+; the defender it found. That defender bounds the exchange: the least valuable one, which the enemy uses, costs no
+; more, so after "he takes" the mover's side keeps at most victim - attacker + defender. Below zero the capture
+; loses whatever follows. Else, and when the defender is the king (H = ATKH; his value bounds nothing), SEE.
+; Half of the exchanges end here (52 % on the go set); SEE is 3,970 T a call.
+;   In:       ATTOPP's HL; MVCUR.   Out: S set: the capture loses.   Clobbers: what SEE does.
+;------------------------------------------------------------------------------
+        MACRO   SEEXB                   ; (ovl.asm on the 128K, where the window is short; search.asm on the others)
+SEEX:   ld      a,h
+        cp      BRDH
+        jp      nz,SEE
+        ld      a,(hl)
+        or      8                       ; SEEVS
+        ld      l,a
+        inc     h
+        ld      b,(hl)                  ; B = the defender's value
+        ld      hl,(MVCUR)
+        ld      c,(hl)
+        inc     l
+        ld      l,(hl)
+        ld      h,BRDH
+        ld      a,(hl)
+        or      8
+        ld      e,a                     ; E = the victim's place in SEEVS
+        ld      l,c
+        ld      a,(hl)
+        or      8
+        ld      l,a
+        inc     h
+        ld      a,(hl)
+        ld      l,e
+        sub     (hl)                    ; A = attacker - victim (above 0: the callers' rank test)
+        ld      c,a
+        ld      a,b
+        cp      c
+        jp      nc,SEE
+        sbc     a,a                     ; S: negative
+        ret
+        ENDM
