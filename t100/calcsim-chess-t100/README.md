@@ -67,7 +67,7 @@ reader of Japanese has checked.** It appears only when it is chosen; the key T c
 | 5, 10, 30, 60 s, 3 min fixed | that time; a book move or the only legal move comes at once |
 | 40 moves in 2 h or 1 h | the time left divided by the moves to the control plus one; every 40th move adds the period |
 | the game in 60, 30, 10 or 5 min | a thirtieth of the time left, at least a second |
-| infinite | until SPACE, at most 8 min 24 s: then the engine's largest time budget (32,767 ticks) is used up and it moves |
+| infinite | until SPACE, or about 8 min 24 s: then the engine's largest time budget (32,767 ticks) is used up and it moves |
 
 Under the countdown controls a flag that falls ends the game. The other clocks count up and stop at 9:59:59.
 
