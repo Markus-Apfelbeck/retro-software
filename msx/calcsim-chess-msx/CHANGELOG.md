@@ -2,8 +2,7 @@
 
 ## Unreleased: the levels are averages
 
-The engine changes by the 4 bytes of one memory fault's cure (below); it plays the same moves in the same time. The rest
-is the program and its texts.
+The engine and its data files are 2026.6 revision 2's byte for byte. The changes are the program and its texts.
 
 - **A level's seconds are an average, not a limit.** Up to 2026.6 every move had the same limit. The program now keeps
   an account of the time its moves save and lends an eighth of it to the next move, the rule of CalcSim Chess C64's and
@@ -18,11 +17,6 @@ is the program and its texts.
 - The hint keeps its limit of half the level's time.
 - The code lies in memory behind the board's copy, because the program's resident part is full: it waits in video memory
   while the files load and is then copied to its place (`program/src/avg.asm`, `AVPUT`, `main.asm`).
-- **Fixed: a leftover hint in the hash table could stop the program** (calcsim #4593). The memory of a real MSX is not
-  zero after power-on. A table entry never written could match a position by chance and name a from-square off the
-  board; with White to move the move generator then jumped to address 0000h. The fault is rare, measured only in a
-  directed test; it was not seen in a game. The generator's two table entries for "no piece" now return at once
-  (`FTTOB`, `xaver/engine/src/tables.asm`).
 - **Fixed: SPACE held as "move now" could pick up a piece** (calcsim #4591). During a search the program looks at SPACE
   alone, so a SPACE still down when the search ended counted as a new press and selected the piece under the cursor.
   That SPACE is now ignored until it is released (`THKEND`). Found in 2026.6 revision 2.
