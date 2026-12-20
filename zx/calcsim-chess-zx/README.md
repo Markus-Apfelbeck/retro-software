@@ -117,14 +117,16 @@ pieces were drawn for this program (`tools/pieces.py`); the letters are the Spec
   at 5B00h-68FFh, in the program's (contended) RAM; 2026.1 had no table, as the MSX engine on an MSX with no free
   memory segment.
 - **Xaver IV on the 48K.** 2026.4's engine, `zx48iv.bin` (`-DXV=5 -DFAVD=0 -DFRTF=1`), differs from 2026.3's in four ways:
-  - *Corrections.* The fifty-move rule counts inside the search, king and two knights against king and the smaller endings
+  - *Corrections.* Captures are in the list of legal moves before the first search as well: the engine clears at its start
+    the one byte that only a search had set (`QSTG`, calcsim #4557). The fifty-move rule counts inside the search, king and two knights against king and the smaller endings
     without mating material are draws there, and the move list is guarded where it can overflow (calcsim #4519 to #4521).
   - *Speed.* 11,703 T-states a node on the 1,000 game positions against 12,992 for 2026.3, 9.9 % fewer (2,048 nodes a
     position, the engine alone), by steps that leave the searched tree unchanged.
   - *Tables that know the pawn files* (`FRTF`, `rtab.asm`). At the start of a search a rook's table takes a bonus on files
     without pawns (28 centipawns) or without pawns of its own side (12), and a king's a penalty of 20 for its file and
     each file beside it that holds no pawn of its own, in the middle game. A node costs what it did before; while the
-    search opens or closes a file, the tables do not follow.
+    search opens or closes a file, the tables do not follow. The gain of these tables was measured on the MSX form of the
+    engine; whether they earn their place in the 48K's is what the match of 2026.4 against 2026.3 at AVG30 tests.
   - *The clock* is read every 32 nodes instead of 64 (`FPOLL`), because the new tables lead the search through longer
     stretches between two readings. Over 1,000 game positions with a limit of 10 s, the longest time between two readings and
     the longest way out of the search add up to 0.53 s; for 2026.3 it was 0.84 s.

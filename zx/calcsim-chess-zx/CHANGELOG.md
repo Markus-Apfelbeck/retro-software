@@ -2,6 +2,9 @@
 
 ## 2026.4, in test: the engine Xaver IV on the 48K tape and the cartridge
 
+- **Fixed: captures before the first search** (calcsim #4557). The program could overlook captures at its first move when
+  memory was not empty at the start, and could refuse a legal capture before it. The engine now clears the byte concerned
+  when it starts (`FQS0`).
 - **Three corrections.** The fifty-move rule counts inside the search: a position with a half-move clock of 100 is a draw
   unless the side to move is in check (calcsim #4519). King against king, king and one minor piece against king, and king
   and two knights against king are draws in the evaluation (#4520). The guard of the move list asks whether the list of
@@ -13,7 +16,7 @@
 - **Piece tables that know the position's pawn files** (`FRTF`). At the start of each search the rook tables take a bonus
   for files without pawns (28 centipawns) or without pawns of the rook's side (12), and the king tables a penalty for
   missing pawns on the king's file and the two beside it (20 each), in the middle game. The tables keep the files as they
-  were at the root.
+  were at the root. Their gain was measured on the MSX form of the engine; their place in the 48K's is under test.
 - **A shorter way past the limit** (`FPOLL`). The engine reads the clock every 32 nodes instead of every 64. The longest time
   between two readings in 1,000 game positions is 0.49 s (2026.3: 0.80 s); with the way out of the search 0.53 s (0.84 s).
 - **Room on the 48K.** The engine leaves 370 bytes of its window to the program (2026.3: 562). The opening book's walker and
