@@ -33,6 +33,8 @@ is the program and its texts.
   wait in a queue, and the program looked at SHIFT only when it took a key out. With SHIFT up again by then, SHIFT+F2
   (new game) changed the language. SHIFT is now noted with the key at the moment it goes down (`KQPUT`, `KGSH`). This
   holds for F6 to F10, for `+` on Japanese keyboards and for capitals in the player's name. Found in 2026.6 revision 2.
+- The resident part ends at C000h again, its limit: 8 bytes are left in front of the last tables, and 8 in the page-0
+  block of the frame interrupt. A longer addition needs space first; the build stops when either limit is passed.
 - `AVGLV=0 sh build.sh` builds 2026.6 revision 2 byte for byte, without the three key fixes.
 
 ## 2026.6 revision 2, 20 Dec 2026: captures before the first search (calcsim #4557)

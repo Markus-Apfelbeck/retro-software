@@ -466,6 +466,7 @@ KQPUT:  push    hl
         ENDIF
 ISR0END:
         ENT
+        ; 8 bytes are left here with the average levels (ISR0END = 00F8h)
         ASSERT  ISR0END <= 0100h, "the page-0 interrupt reaches the engine"
 
 ; ISRUI: the frame interrupt's rest outside engine calls (page 2 is the program's):
