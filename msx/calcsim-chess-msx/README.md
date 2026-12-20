@@ -274,9 +274,10 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 **One command:** `sh msx/calcsim-chess-msx/build.sh`. It:
 1. builds the engine with `sh xaver/build.sh` (the engine lives in `../../xaver/engine` since 19 Dec 2026, shared
    with CalcSim Chess ZX Spectrum): `core.bin` (`CHESSENG.BIN` on the disk), 16,128 bytes for 0100h-3FFFh, Xaver
-   III.1, the default option set `XV 4`; also Xaver III with `-DXV=3`, byte for byte the engine of 2026.5, Xaver II
-   with `-DXV=2`, the engine of 2026.4, Xaver 1 with `-DXV=1`, the engine of 2026.2 and 2026.3, and the Spectrum's
-   build, each checked against `xaver/engine/SIGNATURES` (sha256);
+   III.1, the option set `XV 4` with the cure `FTTOB` (since revision 2). It also builds III.1 without the cure, byte
+   for byte the engine of 2026.6, Xaver III with `-DXV=3`, the engine of 2026.5, Xaver II with `-DXV=2`, the engine
+   of 2026.4, Xaver 1 with `-DXV=1`, the engine of 2026.2 and 2026.3, and the Spectrum's builds, each checked
+   against `xaver/engine/SIGNATURES` (sha256);
 2. computes the K+P v K bitbase by retrograde analysis (`xaver/engine/tools/kpkgen.py`, under a minute), which
    asserts the textbook positions and prints the won counts (124,960 and 97,604, equal to the published ones);
 3. generates the program's font, pieces, layout and language tables (`program/tools/`) and assembles
