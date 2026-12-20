@@ -2,10 +2,10 @@
 # build.sh - builds CalcSim Chess MSX 2026.6 from this folder in its three editions and checks the images.
 #
 # Steps: (1) the engine, ../../xaver/build.sh (the engine's home since 19 Dec 2026, shared with the ZX Spectrum):
-#     ../../xaver/engine/src/core.asm -> ../../xaver/engine/build/core.bin (CHESSENG.BIN): Xaver III.1, core.asm's
-#     default option set XV 4 (16,128 bytes, 0100h-3FFFh); -DXV=3 still assembles Xaver III, the engine of 2026.5,
+#     ../../xaver/engine/src/core.asm -> ../../xaver/engine/build/core.bin (CHESSENG.BIN): Xaver III.1, the
+#     option set XV 4 with the cure FTTOB (16,128 bytes, 0100h-3FFFh); without FTTOB it is 2026.6's engine; -DXV=3 still assembles Xaver III, the engine of 2026.5,
 #     -DXV=2 Xaver II, the engine of 2026.4, and -DXV=1 Xaver 1, the engine of 2026.2 and 2026.3, byte for byte.
-#     All four engines are checked against ../../xaver/engine/SIGNATURES (sha256);
+#     All five engines are checked against ../../xaver/engine/SIGNATURES (sha256);
 # (2) the K+P v K bitbase by retrograde analysis, xaver/engine/tools/kpkgen.py -> its build/kpk-a.bin, kpk-d.bin;
 # (3) the program's generated includes (font, pieces, layout, palette, language tables, the engine's symbols);
 # (4) the program, program/src/main.asm, three times:

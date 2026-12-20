@@ -1,4 +1,4 @@
-# CalcSim Chess C64 – 2026.3: history
+# CalcSim Chess C64 – 2026.4: history
 
 How the program came about, from the first design note on 9 December 2026 to the release of LEO VII on
 15 December. The figures are the measured ones; the Elo intervals are 95 % intervals of sequential probability ratio
@@ -167,7 +167,60 @@ The corrections cost 52 bytes, more than LEO VII's code window had left, so the 
 rooks' attack rays and the bot form none; the search stays the same, node for node. The release tests ran again on the
 LEO VII.1 play disk and passed; that set is release 2026.3, and this folder holds its source.
 
-## 13. What the method was
+## 13. LEO VII.2 (19-20 December)
+
+LEO VII.2 is a speed release with three corrections. The analysis of LEO VII.1's lost games had shown that its tactical and end-game errors
+were errors of depth, not of pruning or of missing knowledge: at 15 s a move the program reaches a mean depth of about
+3.3 in those positions, and four times the time recovered far more of them than any rule did. Three lines of work ran
+side by side, each measured against LEO VII.1 in self-play only (a project decision for this cycle).
+
+- **Speed with the same search.** Every part changes only how many cycles a node takes, never which nodes are
+  searched: the same move, score and node count on 918 gate positions and the bench, checked for each part alone and
+  for every form. The largest single gain came from unrolling the move generator's capture loop (up to 16 copies, with
+  no count and no end test); others reorder the exchange evaluation's attacker filter so that a slot no piece can use
+  is rejected after 15 cycles instead of 30, scan only the slots that can hold a pawn, keep each pawn's file and rank
+  for the passed-pawn test, list the passed pawns so that a king move does not test every pawn again, read the king
+  distances from a table, and move the hottest cells into zero page. At fixed depth the match form's engine needs
+  3.4 % less time on the bench, 3.8 % on 150 middle-game positions, 5.7 % on 600 positions from real games and 10.7 %
+  on 83 end-game positions; the bot form's 2.6, 3.1, 4.6 and 8.5 %. The room for the unrolled loops came from three
+  memory moves that change no behaviour: the game's cells into the unused tail of the killer table, the type-ahead
+  queue into unused engine cells, and parts of the move notation out of the code window.
+- **A list of moves not to repeat.** The online bot is deterministic, and so are many of its opponents: 34 of its
+  lost games had repeated an earlier loss's first error, in 17 positions. The bot form now takes 16 of those moves
+  (the 17th is a book move, tested separately) out of the root list in exactly those positions; every other search is
+  unchanged. Over 6,698 self-play games the list measured −2.7 Elo [−8.0, +2.6], which the pre-registered rule reads as
+  no loss. It only acts in positions the bot has already lost from, so self-play cannot show a gain.
+- **End game and time.** A time-management change (more time in the end game and after the best move changes) used
+  4.6 % more time for no measurable gain: −0.5 [−6.2, +5.3] over 6,698 games, not adopted. No end-game knowledge was
+  added, since none of the measured error classes was short of knowledge rather than depth.
+
+Two candidates from the loss analysis, a penalty for an early king move and one for an early queen move, and a cheaper
+passed-pawn term in the quiescence search are not in LEO VII.2: the two penalties were still being measured when it was
+cut, and the test of the passed-pawn term had not started. A book reply against 1.e4 d5 had shown no difference.
+
+The release matches were registered before their first game and played to a fixed length at the 15 s level, both
+programs with the same emulated time: against LEO VII.1, 1,039/2,000 (+755 =568 −677), +13.6 Elo [+1.9, +25.2] over
+2,000 games; against LEO VII, 517.5/1,000 (+378 =279 −343), +12.2 Elo [−4.1, +28.5] over 1,000 games, an interval that
+still holds 0. LEO VII.2 as a whole gained on LEO VII.1 at equal time, by about what its speed predicts (twice the time
+is worth about 160 Elo in this self-play; LEO VII.2 needs 3-10 % less of it). The build that played also carried the
+avoid list, so the match does not measure the speed alone. These are self-play figures; no game against another
+program was played for LEO VII.2.
+
+Between these matches and the release an independent review of the engine found three defects, all of them old. The
+repetition test looks up the game's earlier positions by their distance from the search's root, and a search on the
+opponent's time starts one ply later than the game's record: every look-up landed on a position with the other side to
+move. The program could therefore not see, while pondering, that a move repeated the game's position, and after a
+correctly guessed reply it played that search's move. The search also did not know the fifty-move rule, and the
+evaluation took a lone bishop for an advantage of about three pawns. All three were corrected (calcsim #4516, #4517)
+before the release and after the two matches above, whose figures therefore belong to the build without them. The
+corrections change nothing where the defects could not act: on 1,918 gate positions the move, score and node count are
+the same except on 22, each with a draw by one of the two rules in its tree. Against that build, at the same level and
+with pondering on, the corrected one scored 2,020/4,000 (+1,465 =1,110 −1,425), +3.5 Elo
+[−3.6, +10.6] over 4,000 games. The interval holds 0 and excludes a loss of 10 Elo, the bound set before the match.
+
+The release tests were run again on the corrected build, all of them, on the bytes that are released.
+
+## 14. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its

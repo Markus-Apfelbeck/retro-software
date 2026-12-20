@@ -11,7 +11,7 @@
 # in the project's development tree and is not part of this repository), on build/chess64-core.prg:
 #  3. perft on the engine: positions/perft.txt, all 24 counts;
 #  4. the node-identity bench: positions/bench.txt at depth 4, the clock frozen, the book off; move, score and node
-#     count of each position equal to expected/bench-d4.txt (91,804 nodes; fingerprint 20024aa1a6d74556);
+#     count of each position equal to expected/bench-d4.txt (91,833 nodes; fingerprint e600fc55dd60b2af);
 #  5. the mate sets: positions/mates.txt at depths 4 and 5, equal to expected/mates-d4.txt and mates-d5.txt;
 #  6. the tactical set: positions/tactical.txt at 15 s of machine time a move, equal to expected/tactical-15s.txt;
 #  7. the conversion suite: positions/conversion.epd, the winning side played to the end (docs/HISTORY.md has the
