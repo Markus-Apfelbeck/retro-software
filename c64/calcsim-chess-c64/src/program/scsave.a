@@ -30,7 +30,10 @@ SCWORK	sta SCDV
 	jsr READST
 	beq +
 	jmp .nodev		; (long branch)
-+	jsr SCDISK		; (2026.5) the disk in the drive now: its name and ID kept for the checks below
++
+!if FDSK {
+	jsr SCDISK		; (2026.5) the disk in the drive now: its name and ID kept for the checks below
+}
 	lda #0			; the counter: "SCORE.N" read, if there is one
 	sta SCN
 	sta SCN+1
@@ -69,7 +72,10 @@ SCWORK	sta SCDV
 +	inc SCN			; the game's number
 	bne +
 	inc SCN+1
-+	jsr SCDISK		; (2026.5) still the same disk, its BAM read again
++
+!if FDSK {
+	jsr SCDISK		; (2026.5) still the same disk, its BAM read again
+}
 	lda SCN			; its name "S-n,S,W"
 	ldx SCN+1
 	jsr SCNUM		; the digits to SCFN + 2 ...
@@ -92,10 +98,22 @@ SCWORK	sta SCDV
 	jsr SCCLOSE
 	jsr ERRCH
 	bne .derr
+!if FDSK = 0 {
+	ldx #15			; the counter: "S0:SCORE.N" (scratch), then written again (2026.4)
+	jsr CHKOUT
+	ldx #0
+-	lda SCSCR,x
+	jsr CHROUT
+	inx
+	cpx #SCSCRE - SCSCR
+	bne -
+	jsr CLRCHN
+} else {
 	jsr SCDISK		; (2026.5) the counter: "S0:SCORE.N" (scratch) on the same disk, then written again
 	ldx #SCSCR - SCCMDS
 	jsr SCCMD
 	jsr SCDISK
+}
 	lda #SCNE - SCNR
 	ldx #<SCNR
 	ldy #>SCNR
@@ -117,6 +135,7 @@ SCWORK	sta SCDV
 .derr	jsr SCEND
 	lda #SCM2 - SCMSG	; "disk error"
 	rts
+!if FDSK {
 ; SCDISK (2026.5, calcsim #4674): the disk in the drive checked before a file is written. "I0" makes the DOS read the
 ; BAM of the disk that is in the drive now, then "M-R" reads the disk's name and ID from the BAM's buffer ($0790-$07A3).
 ; The first call keeps them (SCREF); every later call compares, and any difference, or an error of "I0" (no disk, no
@@ -164,6 +183,7 @@ SCCMD	stx SCC0
 	inx
 	bne -
 +	jmp CLRCHN
+}
 ; SCEND: the command channel and file 15 closed (end of a disk session).
 SCEND	jsr CLRCHN
 	lda #15
@@ -317,6 +337,10 @@ SCFNE
 SCNR	!text "SCORE.N"
 SCNWE	!text ",S,W"		; (SCNR alone, without ",S,W": read)
 SCNE
+!if FDSK = 0 {
+SCSCR	!text "S0:SCORE.N", 13	; (2026.4)
+SCSCRE
+} else {
 SCCMDS
 SCSCR	!text "S0:SCORE.N", 13, 0
 SCI0	!text "I0", 0
@@ -325,6 +349,7 @@ SCMRN	= 20			; the disk's name (16), two shifted spaces, its ID (2)
 SCK	!byte 0			; 0 before SCDISK's first call (the overlay is loaded afresh for every game)
 SCC0	!byte 0
 SCREF	= $8000 - SCMRN		; the first call's name and ID: the top of MVSTK, above KLOAD's run copy (chess64.a checks it)
+}
 ; (2026.4) the release name by the engine version LV; both names have 17 characters, so nothing after it moves
 !if LV >= 72 {
 SCHEAD	!text "CHESS64 LEO VII.2", 13, "name,result,moves,white s,black s,depth x10,nodes/s,longest s", 13

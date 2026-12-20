@@ -110,8 +110,10 @@ KLD8	stx KLDEV
 	ldx KLDEV
 	ldy #0			; (secondary address 0: to KLAD)
 	jsr SETLFS
+!if FDSK {
 	lda #KLLIM		; (2026.5) the load's time limit, counted by KLSHIM
 	sta KLT2
+}
 	lda #0
 	ldx KLAD
 	ldy KLAD+1
@@ -138,6 +140,12 @@ KLR	sei
 	cli
 	lda SCZP + $2f
 	rts
+!if FDSK = 0 {
+KLSHIM	lda #$ff		; the interrupt while the KERNAL runs: acknowledged only (2026.4)
+	sta $d019
+	lda $dc0d
+	jmp $ea81
+} else {
 KLSHIM	lda #$ff		; the interrupt while the KERNAL runs: acknowledged, and the load's time limit counted
 	sta $d019
 	lda $dc0d
@@ -158,6 +166,7 @@ KLSHIM	lda #$ff		; the interrupt while the KERNAL runs: acknowledged, and the lo
 	sta $91
 +	jmp $ea81
 KLLIM	= 5			; 4 to 5 times 256 interrupts: 17-21 s at 60 a second; a sound load takes 3 s
+}
 KLDEV	!byte 8
 KLCPON	!byte 0			; the co-processor's mode and state before the load
 KLCPOK	!byte 0
@@ -165,7 +174,9 @@ KLNL	!byte 0
 KLNP	!word 0
 KLAD	!word 0
 KLCB	!byte 0
+!if FDSK {
 KLT	!byte 0			; (2026.5) the time limit's two counters (KLSHIM), after the older cells
 KLT2	!byte 0
+}
 STAN	!text "CHESS64.STA"
 STANE
