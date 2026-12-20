@@ -7,8 +7,8 @@ All three media are revision 2 (`calcsim-chess-msx-2026.6-r2.dsk`, `calcsim-ches
 byte for byte; 13 bytes of the disk image differ, all in the program. The title still reads "2026.6".
 
 - **Fixed: until the program's first search, captures could be missing from the list of legal moves.** One byte of the
-  engine's memory (`QSTG`, the stage of the move generator) was set only by a search. The memory of a real MSX is not
-  zero after power-on, and with any other value there:
+  engine's memory (`QSTG`, the stage of the move generator) was set only by a search. When memory was not empty at the
+  start and the byte was not 0:
   - a legal capture was refused, with two players or against the opening book's replies (1.d4 d6 2.c4 e5 3.dxe5);
   - the program's own first search did not see its captures: after 1.e4 c5 2.d4 it played 2...d5 instead of
     2...cxd4 (NMS 8245 and FS-A1ST, random memory at power-on).
@@ -19,6 +19,11 @@ byte for byte; 13 bytes of the disk image differ, all in the program. The title 
 - **Checked:** with random memory at power-on, all three media take the capture on the NMS 8245, HX-34, FS-A1WSX,
   FS-A1ST and FS-A1GT. In four games of up to 14 moves against scripted moves (two on the NMS 8245, two on
   the FS-A1ST) the program's replies, depths and node counts equal those of 2026.6 in zeroed memory.
+- **Known points, as in 2026.6:**
+  - SPACE held a little longer than needed for "move now" picks up the piece under the cursor after the reply; ESC puts
+    it back (calcsim #4591).
+  - "Forward" and "back" rebuild the game from its first move, which takes over 10 s late in a long game on the Z80
+    (calcsim #4589).
 
 ## 2026.6, 19 Dec 2026: the engine Xaver III.1
 

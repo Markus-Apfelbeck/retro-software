@@ -193,7 +193,7 @@ ENGSTART:
         ld      (ENAME),hl              ; its name string (the help page), its segment list
         ld      (ESEGLP),de
         ; QSTG is the generator's stage flag: not 0, and a list of moves lacks the captures. ENG_INIT of Xaver 1 to
-        ; III.1 does not set it, only a search does, and RAM is not zero after power-on (20 Dec 2026: with random RAM
+        ; III.1 does not set it, only a search does, and RAM need not be zero at the start (20 Dec 2026: with random RAM
         ; the first captures were refused as illegal, and the first search did not see them). Cleared here and not in
         ; the engine, so that the engine's file stays III.1's byte for byte.
         xor     a
