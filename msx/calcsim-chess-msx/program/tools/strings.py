@@ -132,10 +132,13 @@ STRINGS = [
 # the texts that name a level's time, when it is an average: id, English, German, Japanese, kana, context
 if AVGLV:
     AVG = {'S_SEC': (' s avg.', ' s mittl.', 's ﾍｲｷﾝ', 's ﾍｲｷﾝ', 'panel, after the level\'s seconds: an average, "Lv 4  10 s avg."; the row is 11 lines high, so half-width kana'),
-           'S_H4': ('F5 level (1-60 s average)   F3 turn the board', 'F5 Stufe (1-60 s im Schnitt)   F3 Brett drehen',
-                    'F5:レベル(平均1-60秒) F3:盤を回す', 'F5 ﾚﾍﾞﾙ (ﾍｲｷﾝ 1-60ﾋﾞｮｳ)   F3 ﾊﾞﾝｦ ﾏﾜｽ', 'help line')}
-    AVG.update({f'S_I_LV{n}': (f'Level {n}: {t} s average', f'Stufe {n}: {t} s im Schnitt', f'レベル{n}:平均{t}秒', f'ﾚﾍﾞﾙ{n}: ﾍｲｷﾝ {t}ﾋﾞｮｳ',
-                               f'Level menu: level {n}, {t} seconds per move on average')
+           'S_H4': ('F5 level: 1-60 s average, one move up to twice that', 'F5 Stufe: Schnitt 1-60 s, ein Zug bis zum Doppelten',
+                    'F5:レベル 平均1-60秒 1手は最長で約2倍', 'F5 ﾚﾍﾞﾙ: ﾍｲｷﾝ 1-60ﾋﾞｮｳ, 1ﾃﾊ ｻｲﾁｮｳﾃﾞ ﾔｸ 2ﾊﾞｲ', 'help line: the level is an average; a single move may take about twice as long'),
+           'S_H6': ('F2 language   F3 flip   F4 sound   F7 new game', 'F2 Sprache   F3 drehen   F4 Ton   F7 neue Partie',
+                    'F2:言語 F3:盤を回す F4:音 F7:新しい対局', 'F2 ｹﾞﾝｺﾞ   F3 ﾊﾞﾝｦ ﾏﾜｽ   F4 ｵﾄ   F7 ｱﾀﾗｼｲ ﾀｲｷｮｸ', 'help line (F7 = SHIFT+F2)')}
+    AVG.update({f'S_I_LV{n}': (f'Level {n}: {t} s average, up to about {2 * t} s', f'Stufe {n}: {t} s im Schnitt, bis etwa {2 * t} s',
+                               f'レベル{n}:平均{t}秒 最長約{2 * t}秒', f'ﾚﾍﾞﾙ{n}: ﾍｲｷﾝ {t}ﾋﾞｮｳ, ｻｲﾁｮｳ ﾔｸ {2 * t}ﾋﾞｮｳ',
+                               f'Level menu: level {n}, {t} seconds per move on average, a single move at most about {2 * t} seconds')
                 for n, t in ((1, 1), (2, 2), (3, 5), (4, 10), (5, 30), (6, 60))})
     STRINGS = [(s[0], *AVG[s[0]][:3], AVG[s[0]][4]) if s[0] in AVG else s for s in STRINGS]
     SK.KANA.update({k: v[3] for k, v in AVG.items()})
@@ -186,6 +189,22 @@ def kana_text(s):
     return s[3]
 
 
+def shared_tails(kana):
+    """the texts that are the end of another text: {(language, id): ((language, id) of the holder, offset)}. A text ends
+    at its 0, so the shorter one needs no bytes of its own. The level texts name the longest move too, and without this
+    the tables would reach the sprite patterns (main.asm's ASSERT)."""
+    texts = [((lang, s[0]), bytes(encode(kana_text(s) if kana and lang == 'JA' else s[1 + li])))
+             for li, lang in enumerate(LANGS) for s in STRINGS]
+    holders, tails = [], {}
+    for key, b in sorted(texts, key=lambda t: -len(t[1])):      # stable: the first of equal texts holds it
+        host = next(((k, len(h) - len(b)) for k, h in holders if h.endswith(b)), None)
+        if host:
+            tails[key] = host
+        else:
+            holders.append((key, b))
+    return tails
+
+
 def compile_inc(path, kana=False):
     """the language tables; kana=True: the Japanese table in half-width kana (CHESSSTK.BIN), labels prefixed K_.
     Both files start alike: LANGTAB, then the kana font (KANAF), so both sit at the same VRAM addresses."""
@@ -216,9 +235,14 @@ def compile_inc(path, kana=False):
         for sid in ids:
             lines.append(f'        DW {p}{lang}_{sid}')
         lines += cart_only([f'        DW {p}{lang}_{sid}' for sid in cart])
+    tails = shared_tails(kana) if AVGLV else {}
     for li, lang in enumerate(LANGS):
         for s in STRINGS:
-            lines.append(text_line(lang, li, s))
+            if (lang, s[0]) in tails:
+                (hl, hid), off = tails[lang, s[0]]
+                lines.append(f'{p}{lang}_{s[0]} EQU {p}{hl}_{hid} + {off}')
+            else:
+                lines.append(text_line(lang, li, s))
         lines += cart_only([text_line(lang, li, s) for s in CART_STRINGS])
     if kana:   # the kana table is drawn in the Latin layout: report strings much wider than the English one
         for s in STRINGS + CART_STRINGS:

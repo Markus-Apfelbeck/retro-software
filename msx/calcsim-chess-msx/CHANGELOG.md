@@ -9,8 +9,11 @@ The engine file does not change. Only the program and its texts do.
   the ZX Spectrum program's average levels. The engine has had its half of the rule, the stop between two iterations
   when the move is settled, since 2026.2; this program did not ask for it.
 - The longest single move is twice the level's time, plus the time until the engine looks at the clock again.
-- The panel, the Level menu and the help page say that the time is an average. With two players the panel shows "2P"
-  in its place. The space before the sound-off arrow is one column narrower.
+- The screen says so in plain words. The Level menu names the average and the longest move ("Level 4: 10 s average, up
+  to about 20 s"), the help page the rule, the panel the average. With two players the panel shows "2P" in its place.
+  The space before the sound-off arrow is one column narrower, and "F3" moved one line down on the help page.
+- The longer texts would not have fitted the language tables' place in video memory. A text that is the end of another
+  one now shares its bytes, which saves about 400 bytes (`program/tools/strings.py`, `shared_tails`).
 - The hint keeps its limit of half the level's time.
 - The code lies in memory behind the board's copy, because the program's resident part is full: it waits in video memory
   while the files load and is then copied to its place (`program/src/avg.asm`, `AVPUT`, `main.asm`).
