@@ -1706,7 +1706,14 @@ ELAPS:  di
         ENDIF
         IF FPP
         xor     a
+        IF FPST
+        ld      (PPLV),a                ; (FPST) the path's stack of kept terms: its first level, stale
+        ld      hl,PPS
+        ld      (PPSP),hl
+        ld      (hl),a
+        ELSE
         ld      (PPOK),a                ; FPP: no term kept from before this search
+        ENDIF
         ENDIF
         IF FPBB
         call    PBSET                   ; (FPBB) in the end game the pawns' placement, built from the board
@@ -1928,6 +1935,22 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      a,(RBEST+1)
         cp      d
         jr      nz,.sf1
+        IF FSFD
+        ld      a,(ENDG)                ; FSFD: outside the end game a stable move found at depth 4 or less gets the
+        add     a,a                     ; whole of it
+        ld      a,(CDEP)
+        jr      c,.sfh
+        cp      5
+        jr      c,.sf1
+.sfh:
+        IF FSFD = 2
+        cp      6                       ; and one that holds at depth 6 or more only a quarter
+        jr      c,.sfq
+        srl     h
+        rr      l
+.sfq:
+        ENDIF
+        ENDIF
         srl     h                       ; stable: half of it
         rr      l
 .sf1:   push    hl                      ; HL = this iteration's limit

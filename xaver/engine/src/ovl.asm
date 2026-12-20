@@ -146,6 +146,59 @@ OVLU3E:
         ENT
         ASSERT  OVLU3E - OVLU3S <= 128 && OVLU3E <= OVLUE, "ovl.asm: chunk U3"
         DISPLAY "FOVL OVLU with U3: ", /D, OVLU3E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        IF FPST
+        OVLCHUNK ZB2 + 0A00h, OVLU3E    ; chunk U4, the lower half of code 10's page
+OVLU4S:
+; PPPUSH (FPST; MAKE): the kept term of the next level, stale. Clobbers A, L.
+PPPUSH:
+        ld      a,(PPLV)
+        inc     a
+        ld      (PPLV),a
+        cp      PPSN
+        jr      c,.pu
+        ld      a,PPSN - 1
+.pu:    rrca
+        rrca
+        rrca
+        ld      (PPSP),a
+        ld      l,a
+        ld      a,h
+        ld      h,HIGH PPS
+        ld      (hl),0
+        ld      h,a
+        ret
+; PPPOP (FPST; UNMAKE): the parent's kept term again. A level from PPSN - 1 on finds its place used by others: stale.
+; Clobbers A, HL.
+PPPOP:  ld      a,(PPLV)
+        dec     a
+        jp      m,.b                    ; no such MAKE since the last reset (a game move taken back)
+        ld      (PPLV),a
+        cp      PPSN - 1
+        jr      nc,.s
+        rrca
+        rrca
+        rrca
+        ld      (PPSP),a
+        ret
+.b:     xor     a
+        ld      (PPLV),a
+        ld      (PPSP),a
+.s:     PPSTALE
+        ret
+OVLU4E:
+        ENT
+        ASSERT  OVLU4E - OVLU4S <= 128 && OVLU4E <= OVLUE, "ovl.asm: chunk U4"
+        DISPLAY "FOVL OVLU with U4: ", /D, OVLU4E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        ENDIF
+        IF FOVS
+        OVLCHUNK ZB2 + 0B00h, OVLU4E    ; chunk U5, the lower half of code 11's page
+OVLU5S:
+SIDEOK: SIDEOKB
+OVLU5E:
+        ENT
+        ASSERT  OVLU5E - OVLU5S <= 128 && OVLU5E <= OVLUE, "ovl.asm: chunk U5"
+        DISPLAY "FOVL OVLU with U5: ", /D, OVLU5E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        ENDIF
         ENDIF
         ENDIF
 
@@ -178,6 +231,16 @@ OVLCP:  ld      hl,PSTPG1
         ld      hl,ZB2 + 900h           ; U3
         ld      bc,OVLU3E - OVLU3S
         ldir
+        IF FPST
+        ld      hl,ZB2 + 0A00h          ; U4
+        ld      bc,OVLU4E - OVLU4S
+        ldir
+        IF FOVS
+        ld      hl,ZB2 + 0B00h          ; U5
+        ld      bc,OVLU5E - OVLU5S
+        ldir
+        ENDIF
+        ENDIF
         ENDIF
         ENDIF
         IF FRTF

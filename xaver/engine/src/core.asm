@@ -780,6 +780,19 @@ PEQH    EQU 2
         DISPLAY "FVD8 is written for FTP's two sets"
         ASSERT  0
         ENDIF
+; FPPY: PPEV's scan of the pawns without saving its pointer, square and slot handed on in one word (makemove.asm).
+        IFNDEF FPPY
+        DEFINE FPPY FVD8
+        ENDIF
+        IF FPPY && !(FPPF && FPPL)
+        DISPLAY "FPPY is a form of FPPF's scan over FPPL's slots"
+        ASSERT  0
+        ENDIF
+; FSFD: the soft stop looks at the finished depth as well (search.asm, FSOFT). 1: no early stop at depth 4 or less outside
+; the end game; 2: and an earlier one from depth 6 on. No verdict yet.
+        IFNDEF FSFD
+        DEFINE FSFD 0
+        ENDIF
 ; FQCK: 1: a futile quiet move at DEPTH 1 that gives a direct check is searched; 2: the quiet stage is also generated
 ; where futility would leave it out, so that every direct check is seen (search.asm, pmk.asm PMCHK).
         IFNDEF FQCK
@@ -795,6 +808,23 @@ PEQH    EQU 2
         ENDIF
         IFNDEF FPKX
         DEFINE FPKX FVD8
+        ENDIF
+; FPST: the kept passed-pawn term is one of a stack along the path (vars.asm PPS), so a capture or pawn move taken back
+; finds its parent's term again. The term itself is the same: the same trees.
+        IFNDEF FPST
+        DEFINE FPST (FVD8 && (MACH = 2))
+        ENDIF
+        IF FPST && !(FPPX && FPPC && FPPS && FPPF && FPPY && FPKX && FSEEF && FUST && PEND = 3 && !FPBB)
+        DISPLAY "FPST is written for FPPX, FPPC, FPPS, FPPF, FPPY, FPKX, FSEEF, FUST and both of PEND's terms, without FPBB"
+        ASSERT  0
+        ENDIF
+; FOVS: SIDEOK, which runs once a THINK, in OVLU instead of the window (ovl.asm), and AKSTEP left out: room for a term.
+        IFNDEF FOVS
+        DEFINE FOVS FPST
+        ENDIF
+        IF FOVS && !FPST
+        DISPLAY "FOVS's chunk follows FPST's (ovl.asm)"
+        ASSERT  0
         ENDIF
         IF (FTHS && (FTHG || !FTHR)) || (FPKX && FPKU)
         DISPLAY "FTHS replaces FTHR's slot walk (not FTHG's), FPKX PICK without FPKU"

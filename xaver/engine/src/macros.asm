@@ -381,3 +381,17 @@ PKSWL   DEFL    0
 PKGONE: xor     a
         ret
         ENDM
+
+        IF FPST
+; FPST: the kept passed-pawn terms of the path. PPLV counts the capture-or-pawn moves with a pawn in them since the
+; search began, (PPSP) is the term of that level; a level from PPSN - 1 on uses the last place, which is stale again
+; whenever it changes hands.
+        MACRO   PPSTALE                 ; the current level's term is stale (clobbers HL)
+        ld      hl,(PPSP)
+        ld      (hl),0
+        ENDM
+        ELSE
+        MACRO   PPSTALE                 ; A = 0
+        ld      (PPOK),a
+        ENDM
+        ENDIF
