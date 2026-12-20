@@ -511,6 +511,9 @@ SRMK:
         jp      z,SRNEXT
 .ev9:
         ENDIF
+        IF FUST
+        UPUSH
+        ENDIF
         ld      hl,(MVCUR)
         IF FMK1
         ld      a,(DEPTH)               ; FMK1: DEPTH 1, the children are quiescence nodes
@@ -522,6 +525,10 @@ SRMK:
 .mk1:
         ELSE
         call    MAKE
+        ENDIF
+        IF FUST
+        ld      hl,(MCAP)               ; the record's last word: the victim
+        push    hl
         ENDIF
         call    ILLEG
         jp      nz,SRSKIP
@@ -628,10 +635,17 @@ SRCALL:
         ld      (LMRNO),a
         jp      SRCALL
         ENDIF
+        IF FUST
+SRAFT:  exx                             ; (SRQMK's children join here) the score waits in DE': the record is on the stack
+        ld      hl,(MVCUR)
+        call    UNMAKE
+        exx
+        ELSE
 SRAFT:  push    de                      ; (SRQMK's children join here)
         ld      hl,(MVCUR)
         call    UNMAKE
         pop     de
+        ENDIF
         ld      a,(ABORT)
         or      a
         jp      nz,SRRET
@@ -989,7 +1003,11 @@ QSPRN:  ld      a,(INCHK)
 ; after the beta test: the depth-3 bench went from 11,293 to 11,207 T-states
 ; per node (-0.8 %).
 ;------------------------------------------------------------------------------
-SRQMK:  ld      a,(INCHK)               ; an evasion node (bit 4) needs the
+SRQMK:
+        IF FUST
+        UPUSH
+        ENDIF
+        ld      a,(INCHK)               ; an evasion node (bit 4) needs the
         bit     4,a                     ; key: its moves need not reset HMC
         ld      hl,(MVCUR)
         jr      nz,.qm1
@@ -997,6 +1015,10 @@ SRQMK:  ld      a,(INCHK)               ; an evasion node (bit 4) needs the
         jr      .qm2
 .qm1:   call    MAKE
 .qm2:
+        IF FUST
+        ld      hl,(MCAP)
+        push    hl
+        ENDIF
         call    ILLEG
         jp      nz,SRSKIP
         ld      hl,LEGAL
@@ -1636,8 +1658,18 @@ ID1A:
         ld      hl,(RMLO)
         ld      (RIDX),hl
         ld      (RBI),hl
-ID2:    ld      hl,(RIDX)
+ID2:
+        IF FUST
+        xor     a                       ; FUST: MAKE stores the root's key at ply 0
+        ld      (PLY),a
+        UPUSH                           ; (the root's make and unmake are balanced too)
+        ENDIF
+        ld      hl,(RIDX)
         call    MAKE
+        IF FUST
+        ld      hl,(MCAP)
+        push    hl
+        ENDIF
         IF FASP
         ld      hl,(RBETA)              ; FASP: ALPHA = -RBETA
         call    NEGHL
@@ -1658,10 +1690,18 @@ ID2:    ld      hl,(RIDX)
         call    SEARCH
 IDRET:                                  ; (FQSC: the root, see QS)
         call    NEGHL
+        IF FUST
+        ex      de,hl
+        exx                             ; (the score in DE', as at SRAFT)
+        ld      hl,(RIDX)
+        call    UNMAKE
+        exx
+        ELSE
         push    hl
         ld      hl,(RIDX)
         call    UNMAKE
         pop     de
+        ENDIF
         ld      a,(ABORT)
         or      a
         jp      nz,IDAB
@@ -1695,7 +1735,11 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      hl,(RMHI)
         or      a
         sbc     hl,de
+        IF FUST
+        jp      nz,ID2
+        ELSE
         jr      nz,ID2
+        ENDIF
         IF FASP
         ld      a,(RASPF)               ; FASP: a fail low (no move above the lower
         or      a                       ; edge): the iteration again, full window
@@ -1894,7 +1938,7 @@ BOOK:   xor     a
         ld      (MVHI),hl
 .pf1:   call    ATEND
         ret     z
-        call    MAKE
+        call    MAKEC
         call    ILLEG
         jr      nz,.pf3
         ld      a,(DEPTH)
@@ -1933,7 +1977,7 @@ BOOK:   xor     a
         pop     hl
         ld      (DEPTH),hl
 .pf3:   ld      hl,(MVCUR)
-        call    UNMAKE
+        call    UNMAKEC
         call    NEXTMV
         jr      .pf1
         ENDM

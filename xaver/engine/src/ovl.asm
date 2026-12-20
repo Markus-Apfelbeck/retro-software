@@ -73,6 +73,48 @@ INSUF:  INSUFB
         IF FMVG && MACH = 2
 MVROOM: MVROOMB                         ; (the 128K: PVWALK's place is free here)
         ENDIF
+        IF FUST
+;------------------------------------------------------------------------------
+; MAKEC, UNMAKEC (FUST): MAKE and UNMAKE for the callers outside the search, which keep no balanced stack between the
+; two (the root, the PV walk, the legal moves, perft, the game's moves). The record lies behind UNDOP as it would on
+; the stack. In: HL = the move entry. Clobber what MAKE and UNMAKE clobber.
+;------------------------------------------------------------------------------
+MAKEC:  ex      de,hl
+        UPUSH
+        ex      de,hl
+        call    MAKE
+        ld      hl,(MCAP)
+        push    hl
+        ld      hl,0
+        add     hl,sp
+        ld      de,(UNDOP)
+        push    de
+        ld      bc,UNDLEN
+        ldir
+        pop     de                      ; (HL = the stack above the record)
+        ld      sp,hl
+        ld      hl,16
+        add     hl,de
+        ld      (UNDOP),hl
+        ret
+UNMAKEC:
+        pop     ix
+        ex      de,hl                   ; DE = the entry
+        ld      hl,-UNDLEN
+        add     hl,sp
+        ld      sp,hl                   ; room for the record
+        push    de
+        ex      de,hl
+        ld      hl,(UNDOP)
+        ld      bc,-16
+        add     hl,bc
+        ld      (UNDOP),hl
+        ld      bc,UNDLEN
+        ldir
+        pop     hl
+        push    ix
+        jp      UNMAKE
+        ENDIF
 OVLU0E:
         ENT
         ASSERT  OVLU0E - OVLU0S <= 256, "ovl.asm: chunk U0 overflows its 256 bytes"

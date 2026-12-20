@@ -55,6 +55,20 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         exx                             ; B2: the key's piece and side terms,
         ld      bc,(ZK)                 ; summed in the alternate registers
         ld      de,(ZK+2)
+        IF FUST
+        ld      a,(PLY)                 ; FUST: the key before the move, for REPS
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      h,HIGH ZKH
+        ld      (hl),c
+        inc     l
+        ld      (hl),b
+        inc     l
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        ENDIF
         ld      a,(MFROM)               ; the mover leaves 'from'
         ld      l,a
         ld      a,ixh
@@ -280,6 +294,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      c,a
 .rook:  call    MOVPC
         ld      bc,(MFROM)              ; (MOVPC took B and C)
+        IF FUST
+.mkb:                                   ; (B) the caller has pushed the state (UPUSH)
+        ELSE
 .mkb:   exx                             ; (B) the record, in the alternate set: B = to and C = from stay
         ld      hl,(UNDOP)
         ld      de,16
@@ -291,6 +308,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ldi
         ENDR
         exx
+        ENDIF
         ld      de,(SCORE)              ; (C) DE = the score
         ld      a,iyh
         or      a
@@ -591,6 +609,10 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 ;   Clobbers: AF, BC, DE, HL.
 ;   Cycles:   806 T-states per search node on the Z80, 339 cycles on the R800.
 ;------------------------------------------------------------------------------
+        IF !FUST
+MAKEC   EQU MAKE                    ; (FUST: the wrappers are in ovl.asm)
+UNMAKEC EQU UNMAKE
+        ENDIF
 UNMAKE:
         IF FPP && !FPPX
         ld      a,(HMC)                 ; FPP: the move taken back reset the clock (HMC is still
@@ -604,6 +626,11 @@ UNMAKE:
         ld      b,(hl)                  ; B = to
         inc     hl
         ld      e,(hl)                  ; E = flag
+        IF FUST
+        pop     ix                      ; FUST: the return address, then the record's words as they were pushed
+        pop     hl
+        ld      (MCAP),hl               ; the victim first (MCAP, MCSL)
+        ENDIF
         IF FPPX
 ; FPPX: the term stays kept when the move taken back moved and took no pawn and PHASE is not 0 below it (then the
 ; parent's PHASE is not 0 either and the pawns stood as they stand now). A clock that wrapped to 0 on a quiet
@@ -634,6 +661,9 @@ UNMAKE:
         and     7
         dec     a
         jr      z,.uc
+        IF FUST
+        ld      a,(MCAP)                ; the victim
+        ELSE
         ld      hl,(UNDOP)              ; the victim, in the move's record (MCAP)
         ld      a,l
         add     a,MCAP - CASTL
@@ -641,6 +671,7 @@ UNMAKE:
         jr      nc,.u1
         inc     h
 .u1:    ld      a,(hl)
+        ENDIF
         and     7
         dec     a
         jr      nz,.u0
@@ -649,6 +680,20 @@ UNMAKE:
         ld      (PPOK),a
 .u0:
         ENDIF
+        IF FUST
+        pop     hl
+        ld      (SCORE2+1),hl           ; SCORE2, PHASE
+        pop     hl
+        ld      (ZK+3),hl
+        pop     hl
+        ld      (ZK+1),hl
+        pop     hl
+        ld      (SCORE+1),hl
+        pop     hl
+        ld      (HMC),hl
+        pop     hl
+        ld      (CASTL),hl
+        ELSE
         exx                             ; the copy in the alternate set
         ld      hl,(UNDOP)
         ld      de,CASTL                ; the state and the victim back
@@ -659,6 +704,7 @@ UNMAKE:
         add     hl,bc
         ld      (UNDOP),hl
         exx
+        ENDIF
         ld      a,e
         ld      h,BRDH
         ld      l,b
@@ -727,8 +773,13 @@ UNMAKE:
         ld      a,(hl)
         xor     8
         ld      (hl),a
+        IF FUST
+        jp      (ix)
+UNCAST: ld      a,b                     ; B = the king's 'to'
+        ELSE
         ret
 UNCAST: ld      a,b                     ; B = the king's 'to'
+        ENDIF
         ld      b,a
         and     0Fh
         cp      6

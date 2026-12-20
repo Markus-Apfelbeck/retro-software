@@ -70,11 +70,11 @@
         ld      (MVHI),hl
 .gl1:   call    ATEND
         jr      z,.gl3
-        call    MAKE
+        call    MAKEC
         call    ILLEG
         push    af
         ld      hl,(MVCUR)
-        call    UNMAKE
+        call    UNMAKEC
         pop     af
         jr      nz,.gl2
         ld      hl,(MVCUR)              ; keep it: copy down

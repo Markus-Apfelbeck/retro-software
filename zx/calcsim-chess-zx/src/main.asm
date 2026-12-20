@@ -989,8 +989,15 @@ RECPP   EQU     74
         IF MODEL128
 ; the cold text, a block of its own in bank 0's free bytes FB00h-FE7Fh (above the engine's ZGK, below its IM 2 JP;
 ; the engine never writes there: xaver/engine/src/vars.asm, ZXIM2J), loaded with bank 0 at C000h as BASIC has it
+        IF ENGSTK >= 0C000h
+; Xaver IV has its stack there (bank 0 is not contended, bank 5 is): the text takes the stack's old place in bank 5,
+; between the engine's cells (ZX2BLK, 7AF0h) and the small stack it uses while a table bank is in (7E80h-7EFFh)
+COLDORG   EQU 7B00h
+COLDLIM   EQU 7E80h
+        ELSE
 COLDORG   EQU 0FB00h
 COLDLIM   EQU ZXIM2J
+        ENDIF
         ELSE
 ; the cold text, a block of its own in the engine's free bytes (gen/engine.inc: ZXGAP .. ZXGAPE)
 COLDORG   EQU ZXGAP
@@ -1005,7 +1012,7 @@ COLD:
 COLDEND:
         DISPLAY "cold text ", /H, COLD, "-", /H, COLDEND - 1, " (", /D, COLDLIM - COLDEND, " bytes spare)"
         IF MODEL128
-        ASSERT  COLDEND <= COLDLIM, "the cold text outgrows bank 0's free bytes"
+        ASSERT  COLDEND <= COLDLIM, "the cold text outgrows its free bytes"
         SAVEBIN "../build/CHESSZX128C.BIN", COLD, COLDEND - COLD
         ELSE
         ASSERT  COLDEND <= ZXGAPE, "the cold text outgrows the engine's free bytes"

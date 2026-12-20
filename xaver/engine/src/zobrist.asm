@@ -248,6 +248,31 @@ ZFULL:  exx
 ;   Out:      Z: a repetition; NZ: none.
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
+        IF FUST
+REPS:   ld      c,4                     ; C = RI; the keys by PLY (ZKH, stored by MAKE)
+.rp1:   ld      a,(PLY)
+        sub     c
+        jr      c,.game                 ; further back than the root
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      h,HIGH ZKH
+        ld      de,ZK
+        ld      b,4
+.rp2:   ld      a,(de)
+        cp      (hl)
+        jr      nz,.rp3
+        inc     l
+        inc     e
+        djnz    .rp2
+        xor     a                       ; Z: repeated
+        ret
+.rp3:   inc     c                       ; two plies further back
+        inc     c
+        ld      a,(HMC)
+        cp      c
+        jr      nc,.rp1
+        ELSE
 REPS:   ld      hl,(UNDOP)              ; HL = the record of ply PLY - 3 (RI = 4)
         ld      de,-48
         add     hl,de
@@ -277,6 +302,7 @@ REPS:   ld      hl,(UNDOP)              ; HL = the record of ply PLY - 3 (RI = 4
         ld      a,(HMC)
         cp      c
         jr      nc,.rp1
+        ENDIF
 .no:    or      1                       ; NZ
         ret
 .game:  neg                             ; A = RI - PLY
@@ -286,15 +312,27 @@ REPS:   ld      hl,(UNDOP)              ; HL = the record of ply PLY - 3 (RI = 4
         or      a
         sbc     hl,de
         jr      c,.no                   ; before the game's start
+        IF FUST
+        add     hl,hl
+        add     hl,hl
         ld      de,ZGK
         add     hl,de
+        ELSE
+        ld      de,ZGK
+        add     hl,de
+        ENDIF
         ld      de,ZK
         ld      b,4
 .rg1:   ld      a,(de)
         cp      (hl)
+        IF FUST
+        jr      nz,.rg2
+        inc     hl
+        ELSE
         jr      nz,.rg2
         inc     h
         inc     h
+        ENDIF
         inc     e
         djnz    .rg1
         xor     a

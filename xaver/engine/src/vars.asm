@@ -89,15 +89,26 @@ ENDG    EQU VARS+35     ; king table: 08h middle game, 80h end game
 ; 2026 the record grew to 16 bytes and the depth-3 bench to 11,374 T-states
 ; per node (+9.8 %); cutting the record to 11 bytes brought it to 11,165.
 ZK      EQU RB + 0326h  ; the 32-bit Zobrist key of the position (4)
+        IF FUST
+MCAP    EQU RB + 032Dh  ; FUST: the victim last; CASTL .. PHASE are six words, pushed before the move (UPUSH)
+MCSL    EQU RB + 032Eh
+        ELSE
 MCAP    EQU RB + 032Ah  ; captured piece or 0
 MCSL    EQU RB + 032Bh  ; captured piece's slot
+        ENDIF
 ; FTP's two cells follow in the record: the end-game score and the phase (UNDLEN 14 with FTP; the
 ; bytes are reserved in every build, the symbols exist only with FTP, so the harness's incremental check
 ; compares them only where they exist)
         IF FTP
+        IF FUST
+SCORE2  EQU RB + 032Ah
+PHASE   EQU RB + 032Ch
+UNDLEN  EQU MCSL + 1 - CASTL
+        ELSE
 SCORE2  EQU RB + 032Ch  ; FTP: the end-game set's material + PST, kings excluded, white's view (2)
 PHASE   EQU RB + 032Eh  ; FTP: N + B + 2 R + 4 Q of both sides (uncapped), as the 6510's PHASE
 UNDLEN  EQU PHASE + 1 - CASTL
+        ENDIF
         ELSE
 UNDLEN  EQU MCSL + 1 - CASTL
         ENDIF
@@ -254,10 +265,21 @@ PPCV0   EQU RB + 0E03h  ; FPPC: PPEV's kept pawn part (2), then PPLST: the kept 
 PPLST   EQU RB + 0E05h  ;   (17 bytes, to 4E15h)
         ASSERT  (PPLST >> 8) == ((PPLST + 16) >> 8)
 PKRT    EQU RB + 0E20h  ; FPPK: the run address of ppk.asm (to 4F7Fh at most; the history rows start at 4F80h)
+        IF FUST
+ZKH     EQU RB + 1000h  ; FUST: the keys on the search path, 4 bytes by PLY (0 .. MAXPLY: to 10A3h), for REPS
+UNDO    EQU RB + 10B0h  ; undo records of the callers outside the search (MAKEC), ten of 16 bytes: the PV walk holds
+UNDOE   EQU UNDO + 160  ;   nine at most, the root one
+        ASSERT  (ZKH & 0FFh) == 0 && ZKH + 4 * (MAXPLY + 1) <= UNDO && (UNDO & 0Fh) == 0
+        ELSE
 UNDO    EQU RB + 1000h  ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
                         ;   makes no move, so UNDOP stays at or below UNDO + 16 x MAXPLY)
+        ENDIF
         IF FOVL
+        IF FUST
+OVLU    EQU UNDOE
+        ELSE
 OVLU    EQU UNDO + 16 * MAXPLY  ; FOVL: 5280h-53FFh, above the records the search can reach, hold code copied there
+        ENDIF
 OVLUE   EQU MVSTK               ;   by INIT1 (ovl.asm, OVLCP)
         ENDIF
 MVSTK   EQU RB + 1400h  ; move entries: from, to, flag, order score
@@ -338,6 +360,18 @@ MAXPLY  EQU 40
         ASSERT  DEFC >= PWSL + 17
         ASSERT  (PBB & 0Fh) == 0 && (PBBIT >> 8) == (PBB >> 8) && (PBBIT & 7) == 0 && PBB >= DEFC + MAXPLY
 MAXNP   EQU 400         ; game length limit (plies)
+        IF FUST
+; The stack's floor is the end of the game's keys: with FUST these are 4 bytes a position (0 .. MAXNP) instead of four
+; planes of 512, which gives the stack 444 bytes more. Its need: 28 bytes a ply (CHILD's six words and return address,
+; the record's seven), and 200 for THINK's frame, the deepest routine of a node (SEE) and the program's interrupt.
+STKLIM  EQU ZGK + 4 * (MAXNP + 1)
+        IF FSTK
+        ASSERT  STKTOP - STKLIM >= 28 * MAXPLY + 200
+        ELSE
+        DISPLAY "FUST needs FSTK: bank 5 has 1 KB for the stack"
+        ASSERT  0
+        ENDIF
+        ENDIF
 LOWB    EQU 0AD0h       ; -30000, biased
 HIGHB   EQU 0F530h      ; +30000, biased
 MATEL   EQU 64A8h       ; mated (-7000, biased); + ply

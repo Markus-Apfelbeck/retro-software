@@ -513,7 +513,7 @@ ENG_LEGAL:
         pop     hl
         ret     c
         push    hl
-        call    MAKE
+        call    MAKEC
         ld      hl,UNDO                 ; a game move is final: undo records are only for the
         ld      (UNDOP),hl              ; search, so the stack starts empty again
         ld      hl,(NPLY)               ; GAME[NPLY] = from, to, flag
@@ -560,7 +560,7 @@ ENG_TAKEBACK:
         jr      z,.t2
         push    bc
         push    hl
-        call    MAKE
+        call    MAKEC
         ld      hl,UNDO
         ld      (UNDOP),hl
         pop     hl
@@ -724,7 +724,7 @@ APIRES: ld      hl,RBEST
         ldi
         ldi
         ld      hl,RESBLK+14
-        call    MAKE
+        call    MAKEC
         ld      a,1
         ld      (PVN),a
 .w1:    ld      a,(PVN)
@@ -793,11 +793,11 @@ APIRES: ld      hl,RBEST
         ldi
         pop     hl
         push    hl
-        call    MAKE
+        call    MAKEC
         call    ILLEG
         pop     hl
         jr      z,.w6
-        call    UNMAKE                  ; illegal: the PV ends before it
+        call    UNMAKEC                  ; illegal: the PV ends before it
         jr      .back
 .w6:    ld      hl,PVN
         inc     (hl)
@@ -819,7 +819,7 @@ APIRES: ld      hl,RBEST
         ld      l,a
         ld      h,RESBLK >> 8
         push    bc
-        call    UNMAKE
+        call    UNMAKEC
         pop     bc
         dec     b
         jr      .b1
@@ -898,7 +898,13 @@ NBCHK:  ld      a,(NODES+2)
         cp      c
         jr      nc,.r0
         ld      c,a
+        IF FUST
+.r0:    add     hl,hl                   ; (FUST: the keys lie 4 bytes apart)
+        add     hl,hl
+        ld      de,ZGK
+        ELSE
 .r0:    ld      de,ZGK
+        ENDIF
         add     hl,de                   ; HL = byte 0 of this position's key
         ld      d,h
         ld      e,l                     ; DE walks back two plies a step
@@ -908,19 +914,36 @@ NBCHK:  ld      a,(NODES+2)
         jr      c,.r3
         sub     2
         ld      c,a
+        IF FUST
+        ld      a,e
+        sub     8
+        ld      e,a
+        jr      nc,.r1b
+        dec     d
+.r1b:   push    de
+        push    hl
+        ld      ixl,4                   ; the key's four bytes (IX: XSTATE keeps it for the caller)
+        ELSE
         dec     de
         dec     de
         push    de
         push    hl
         ld      ixl,4                   ; the key's four planes, 200h apart (IX: XSTATE keeps it for the caller)
+        ENDIF
 .r2:    ld      a,(de)
         cp      (hl)
         jr      nz,.r4
+        IF FUST
+        inc     de
+        inc     hl
+        dec     ixl
+        ELSE
         inc     d
         inc     d
         inc     h
         inc     h
         dec     ixl
+        ENDIF
         jr      nz,.r2
         inc     b
 .r4:    pop     hl

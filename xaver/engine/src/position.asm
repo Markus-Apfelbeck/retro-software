@@ -367,6 +367,17 @@ SNAPLD: ld      hl,SNAP
 ; reader, ENG_STATE, tells positions apart by these keys now.
 ;------------------------------------------------------------------------------
 KEYREC: ld      hl,(NPLY)               ; B2: ZK into ZGK (4 planes of 512)
+        IF FUST
+        add     hl,hl                   ; (FUST: 4 bytes a position)
+        add     hl,hl
+        ld      bc,ZGK
+        add     hl,bc
+        ex      de,hl
+        ld      hl,ZK
+        ld      bc,4
+        ldir
+        ret
+        ELSE
         ld      bc,ZGK
         add     hl,bc
         ld      de,ZK
@@ -378,6 +389,7 @@ KEYREC: ld      hl,(NPLY)               ; B2: ZK into ZGK (4 planes of 512)
         inc     e
         djnz    .kr1
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; FENCMD - set up a position from a FEN string [1]

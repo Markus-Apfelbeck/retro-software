@@ -62,7 +62,8 @@ def main(out, ui, ui_addr, eng, eng_addr, cold=None, cold_addr=None, name='CalcS
     if cold:                                      # after the engine: in the engine file's free bytes (48K), or in
         c, cold_addr = open(cold, 'rb').read(), int(cold_addr, 0)   # bank 0 above the engine's RAM cells (128K)
         assert (eng_addr <= cold_addr and cold_addr + len(c) <= eng_addr + len(e)) or \
-            (cold_addr >= 0xC000 and cold_addr + len(c) <= 0x10000)
+            (cold_addr >= 0xC000 and cold_addr + len(c) <= 0x10000) or \
+            (cold_addr >= uilimit and cold_addr + len(c) <= 0x7E80)      # bank 5, between the program and the stacks
         tap += header(3, 'CHESSZX2', len(c), cold_addr, 32768) + block(0xFF, c)
     open(out, 'wb').write(tap)
     print(f"{out}: {len(tap)} bytes (loader {len(prog)}, program {len(u)} at {ui_addr:04X}h, engine {len(e)} at {eng_addr:04X}h"

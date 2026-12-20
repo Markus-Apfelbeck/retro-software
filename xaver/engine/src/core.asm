@@ -714,6 +714,22 @@ PEQH    EQU 2
         DEFINE FSTK 0
         ENDIF
         ENDIF
+; FUST: the search's undo record on the Z80 stack. MAKE copied 14 bytes to a record behind UNDOP and UNMAKE copied them
+; back, 318 T-states each with the pointer's upkeep, 5.1 % of a node. Seven words pushed by the caller and popped by
+; UNMAKE cost 189 and 182. REPS read its keys from the records, so MAKE stores the key by PLY (ZKH, 72 T, not in MAKEQ,
+; whose moves reset the clock: REPS never looks past them). The callers outside the search keep records in memory
+; (MAKEC, UNMAKEC), ten of them in place of forty: 480 bytes of the uncontended bank 0 come free.
+        IFNDEF FUST
+        IF (XV >= 5) && (MACH = 2)
+        DEFINE FUST 1
+        ELSE
+        DEFINE FUST 0
+        ENDIF
+        ENDIF
+        IF FUST && !(FTP && FPPX && FMK1 && FQS && FLMR && FOVL && (MACH = 2) && !FPBB)
+        DISPLAY "FUST is written for Xaver III's options on the 128K (FTP, FPPX, FMK1, FQS, FLMR, FOVL, no FPBB)"
+        ASSERT  0
+        ENDIF
         IF MACH = 0
 CB      EQU     0000h
 RB      EQU     4000h

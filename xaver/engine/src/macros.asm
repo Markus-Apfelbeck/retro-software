@@ -189,6 +189,23 @@
         ENDIF
         ENDM
 
+; UPUSH (FUST): the state before a move, CASTL .. PHASE, on the stack: six words, 162 T. UNMAKE pops them, after the
+; victim's word (MCAP, MCSL), which the caller pushes when the move is made. Clobbers HL.
+        MACRO   UPUSH
+        ld      hl,(CASTL)              ; CASTL, EPSQ
+        push    hl
+        ld      hl,(HMC)                ; HMC, SCORE
+        push    hl
+        ld      hl,(SCORE+1)            ; SCORE, ZK
+        push    hl
+        ld      hl,(ZK+1)
+        push    hl
+        ld      hl,(ZK+3)               ; ZK, SCORE2
+        push    hl
+        ld      hl,(SCORE2+1)           ; SCORE2, PHASE
+        push    hl
+        ENDM
+
         IF FMVG
         MACRO   MVROOMB
 ;------------------------------------------------------------------------------
