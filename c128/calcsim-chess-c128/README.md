@@ -1,24 +1,24 @@
-# CalcSim Chess C128 2026.1
+# CalcSim Chess C128 2026.2
 
 A chess program for the Commodore 128 in C128 mode, written in 6502 assembly in December 2026. It draws on the
-80-column screen and runs the 8502 at 2 MHz all the time. Its engine is LEO VII.1, the engine of
-[CalcSim Chess C64 2026.3](../../c64/calcsim-chess-c64/README.md), assembled for the C128 from the same source,
+80-column screen and runs the 8502 at 2 MHz all the time. Its engine is LEO VII.2, the engine of
+[CalcSim Chess C64 2026.4](../../c64/calcsim-chess-c64/README.md), assembled for the C128 from the same source,
 [`leo/engine`](../../leo/README.md); the C128 gives its transposition table the second 64 KB bank: 4,096 entries,
-eight times the C64's 512. This folder holds the source of release **2026.1** of 19 December 2026.
+eight times the C64's 512. This folder holds the source of release **2026.2** of 20 December 2026.
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
 
 ![The start on a PAL C128: the board, level 3, both clocks](docs/images/start-pal.png)
-![1.e4 d6 2.d4 Nf6, both replies from the line book](docs/images/game-pal.png)
+![1.e4 e5 2.d4 d5: the first reply from the line book, the second searched](docs/images/game-pal.png)
 
 ## Run it
 
-- **Boot:** switch the C128 on with `../images/calcsim-chess-c128-2026.1.d64` in drive 8 (a 1571 or a 1541). The
+- **Boot:** switch the C128 on with `../images/calcsim-chess-c128-2026.2.d64` in drive 8 (a 1571 or a 1541). The
   machine boots it ("BOOTING CALCSIM CHESS C128...") and the board appears, about 70 seconds later on the serial
   bus's slow protocol.
 - **Without the boot sector:** `LOAD"CHESS128",8` and `RUN`.
-- **Display:** an 80-column monitor on the RGBI port. The 40-column screen stays dark: at 2 MHz the VIC-IIe gives no
-  picture.
+- **Display:** an 80-column monitor on the RGBI port. The 40-column screen is black: at 2 MHz the VIC-IIe
+  gives no picture, and the program sets its border to black.
 
 | Key | Effect |
 |---|---|
@@ -38,10 +38,10 @@ occurrence of a position, the 50-move rule, too little material to mate, or 400 
 
 ## How it works
 
-- **The engine** is LEO VII.1, CalcSim Chess C64 2026.3's search and evaluation, assembled for the C128 as LEO's
+- **The engine** is LEO VII.2, CalcSim Chess C64 2026.4's search and evaluation, assembled for the C128 as LEO's
   machine 1 (`MACH 1`, `../../leo/engine/mach/c128.a`). It runs in RAM bank 0 at the addresses it has on the C64 and
   never touches the C128's I/O block or the MMU outside its own windows; with the table in bank 0 it is the C64's
-  test core byte for byte. Its opening book is the C64 program's small line book (the 20 lines of CalcSim Chess
+  test core byte for byte. The program does not think on the visitor's time. Its opening book is the C64 program's small line book (the 20 lines of CalcSim Chess
   Poly-88).
 - **The table in bank 1** (TT128): 8 banks of 512 entries at `$4000-$BFFF` of the second 64 KB bank. Every access
   opens a window into bank 1 through the MMU's preset configurations (a store to `$FF02`, then `$FF01` back: 4
@@ -67,31 +67,45 @@ of the C128's memory is written independently; no report from a real C128 yet. `
   larger table). The larger opening book was tested the same way and lost, -22.9 Elo [-35.8, -10.0] after 1,690
   games, so this program keeps the line book. LEO VII.1's corrections were measured on the C64 for a loss and showed
   none (+0.1 Elo [-6.0, +6.1] in 6,698 games).
+- **LEO VII.2 on the C128.** On 1,036 positions at depth 4 the engine without its corrections gives LEO VII.1's move, score
+  and node count on every one, in 3.8 % (36 test positions) and 5.7 % (1,000 positions from games) less machine time. The
+  corrections, the fifty-move rule and dead material in the search, change 1 of the 36 and 15 of the 1,000, as on the C64. No
+  game was played between 2026.2 and 2026.1 on the C128; the C64's match results are in its README.
 - **The same engine.** Built at LEO VII, the engine file of this program is the core of that self-play test byte for
-  byte, and the same sources give that form's disk byte for byte. At LEO VII.1, on the 36 test positions at
-  depth 5, the table in bank 1 searches 239,489 nodes in 500.8 machine seconds against the C64 table's 245,148 in
-  510.6 s.
-- **Starting.** The disk boots from power-on, PAL and NTSC, to the board in 69.5 machine seconds; `LOAD"CHESS128",8`
+  byte. At LEO VII.2, on the 36 test positions at depth 5, the table in bank 1 searches 239,486 nodes in 483.3 machine
+  seconds (2026.1: 239,489 in 500.8 s).
+- **Power-on RAM.** A real machine does not start with zeroed RAM. From the same machine state at the boot sector's first
+  instruction, with every cell that nothing had written by then filled (133,901 cells of the main RAM, the 80-column chip's
+  RAM and the colour RAM), the program ran through a game, take-backs, searches, the mate and the book with its clock
+  running: every checkpoint came at the same cycle, with the same record, search results and picture, under six fills in
+  PAL and in NTSC, three of them random. The same program without the four settings fails this test. Before the program
+  runs, the C128's own start depends on its RAM: the KERNAL counts a cell down that nothing has set, so the program starts
+  some milliseconds earlier or later, and with that picks another opening move.
+- **The picture.** Six played sequences with all take-backs, among them castling on both wings, en passant and promotion:
+  after each of 167 positions the square colours and the pieces on the 80-column screen were compared with a board kept by
+  the test, PAL and NTSC; no square was wrong. A build that leaves one rook undrawn fails the test.
+- **Starting.** The disk boots from power-on, PAL and NTSC, to the board in 72.1 machine seconds; `LOAD"CHESS128",8`
   and `RUN` start it from a disk without the boot sector.
 - **Typed play.** An illegal move is refused; the Opera game (Morphy, Paris 1858) typed move by move ends in "CHECKMATE:
   WHITE WINS", and after a move back the mate is typed again.
 - **The program against itself** at level 1 played a game to its end (a draw by repetition).
 - **The same search as the engine alone.** At level 7 the program's search after 1.e4 visits 8,459 nodes; the engine
   alone, given the same calls in the same order, visits the same 8,459. The program's interrupt costs that search
-  0.43 % on PAL (1,058 ticks against the engine's 17.558 s).
+  0.37 % on PAL (1,025 ticks against the engine's 17.021 s).
 
 ## Build it
 
 `sh build.sh` (from this folder or anywhere) assembles the engine from `../../leo/engine`, the shell and the loader,
 writes the disk and compares the disk with `../images/SHA256SUMS` and every other product with
-`tests/expected/builds.sha256`. It needs ACME 0.97 and Python 3.8 or newer; with Pillow it also draws the piece set
+`tests/expected/builds.sha256`; then it does the same for release 2026.1, which the same sources give at LEO VII.1
+(`-DLV=71`). It needs ACME 0.97 and Python 3.8 or newer; with Pillow it also draws the piece set
 again and compares it. `sh ../build.sh` builds every C128 program.
 
 ## Layout
 
 ```
 build.sh                 the build and its byte check
-src/chess128-core.a      the engine file: LEO's C128 core at LEO VII.1 (../../leo/engine/cores/c128.a)
+src/chess128-core.a      the engine file: LEO's C128 core at LEO VII.2 (../../leo/engine/cores/c128.a)
 src/shell/shell.a        the 80-column program
 src/shell/boot.a         the loader: the boot sector and the program CHESS128
 art/pieces-7x3.bin       the piece set (tools/pieces.py draws it)

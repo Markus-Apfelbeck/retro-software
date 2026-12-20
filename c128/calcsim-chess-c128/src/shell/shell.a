@@ -1,4 +1,4 @@
-; CalcSim Chess C128 2026.1: the 80-column shell. MIT, see LICENSE.
+; CalcSim Chess C128 2026.2: the 80-column shell. MIT, see LICENSE.
 ;
 ; The machine: a Commodore 128 in C128 mode, the 8502 at 2 MHz all the time, the 80-column VDC (8563/8568) as the
 ; display, MMU bank 0 with all RAM and the I/O block on (CR = $3E). The engine (src/chess128-core.a: LEO's C128
@@ -23,9 +23,10 @@
 ; clock at 100, too little material (INSUF), or the record full (MAXNP plies).
 ;
 ; Assembled with ACME 0.97 after the core: the core's symbol list is sourced, so every engine address comes from the
-; core build that is loaded beside this shell (tools/build128s.sh).
+; core build that is loaded beside this shell (build.sh). The list also carries LV, the engine's version: beside a core at
+; LV 71 this source gives release 2026.1 byte for byte, so that its image stays reproducible (build.sh checks it).
 !cpu 6502
-!source "build/core.sym"		; (tools/build128s.sh: the chosen core's symbol list)
+!source "build/core.sym"		; (build.sh: the chosen core's symbol list)
 
 ; ---------------------------------------------------------------- hardware
 CR	= $ff00			; the MMU's configuration register (every C128-mode configuration)
@@ -165,6 +166,9 @@ SHSTART	sei
 	lda CIA1+$0d
 	lda CIA2+$0d
 	lda #0
+!if LV >= 72 {
+	sta VIC+$20		; (2026.2) the border black: with the picture blanked it fills the whole 40-column screen
+}
 	sta VIC+$1a		; no VIC interrupt
 	lda #$ff
 	sta VIC+$19
@@ -203,6 +207,20 @@ SHSTART	sei
 	sta KEYQ
 	sta INTHINK
 	sta CLKON
+!if LV >= 72 {
+; (2026.2) Cells that were read before anything had set them; 2026.1 took what the RAM held at power-on. KANY and CDIRTY are
+; this shell's flags. TTGEN, the table's generation, is counted on from here (THINK0), and its bit 0 is the age in every entry.
+; The page below the board: the attack test and the captures read up to 33 cells below BRD and test the square afterwards
+; (engine.a, AKP and STQP), so a chance piece there cost some cycles. No result at a fixed depth depended on any of them,
+; but the time did, and with it where a timed search ended (the random-RAM gate, 20 Dec 2026).
+	sta KANY
+	sta CDIRTY
+	sta TTGEN
+	tax
+-	sta BRD-$100,x
+	inx
+	bne -
+}
 	lda #$11		; timer A: start, force load, continuous, counting the 1 MHz clock
 	sta CIA1+$0e
 	lda #$81		; its interrupt on
@@ -1438,7 +1456,11 @@ STATIC	!byte 24, 3, COLTEXT
 	!byte 0, PX, COLHEAD
 	!scr "calcsim chess c128", 0
 	!byte 1, PX, COLTEXT
+!if LV >= 72 {
+	!scr "2026.2 leo vii.2 2mhz", 0
+} else {
 	!scr "2026.1 leo vii.1 2mhz", 0
+}
 	!byte ROWWC, PX, COLTEXT
 	!scr "white", 0
 	!byte ROWBC, PX, COLTEXT

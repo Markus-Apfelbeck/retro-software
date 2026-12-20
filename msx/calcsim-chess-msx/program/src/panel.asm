@@ -379,6 +379,15 @@ DRAWINFO:
         ld      l,(hl)
         ld      h,0
         call    DEC16
+        IF AVGLV
+        ld      a,(COMPS)               ; two players: '2P' instead of the average, since the computer does not move
+        inc     a                       ; (the hint's limit is fixed)
+        ld      hl,S2P
+        jr      z,.i0
+        ld      a,S_SEC                 ; " s avg.", in the player's language
+        call    GETSTR
+.i0:    call    STRCPY
+        ELSE
         ld      hl,SSEC
         call    STRCPY
         ld      a,(COMPS)
@@ -386,6 +395,7 @@ DRAWINFO:
         jr      nz,.i1
         ld      hl,S2P
         call    STRCPY
+        ENDIF
 .i1:    ld      a,(SOUND)
         or      a
         jr      nz,.i2
@@ -420,13 +430,22 @@ DRAWINFO:
         ret
 SLV:    DB      "Lv ", 0
 SSEC:   DB      " s", 0
+        IF AVGLV
+S2P:    DB      " s  2P", 0
+        ELSE
 S2P:    DB      "  2P", 0
+        ENDIF
 ; NAMEF: the help page's title line and the PGN tag of the computer's side (PGNSTR writes the en dash 94h as "-",
-; PGN being Latin-1). "Xaver III.1" names the engine (xaver/engine, ENG_INIT's name string; 2026.6): change it with
+; PGN being Latin-1). "Xaver III.1" names the engine (xaver/engine, ENG_INIT's name string; 2026.6 and 2026.7): change it with
 ; the engine. 2026.5 carried Xaver III, 2026.4 Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both;
 ; the 2026.1 disk named the engine line LEO IV+.
+        IF AVGLV
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.7 Xaver III.1", 0
+SMUTE:  DB      " ", 93h, 0             ; a down arrow: sound off
+        ELSE
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.6 Xaver III.1", 0
 SMUTE:  DB      "  ", 93h, 0            ; a down arrow: sound off
+        ENDIF
 SZ80:   DB      "Z80  3.58 MHz", 0
 SR800:  DB      "R800  7.16 MHz", 0
 

@@ -314,6 +314,9 @@ VDPINIT:
         ld      a,212
         call    FILLH
         call    WAITCE
+        IF AVGLV
+        call    AVPUT                   ; the average-time code waits in VRAM for the end of DATLOAD
+        ENDIF
         jp      SPRINIT
 
 ; register, value pairs (end FFh) [V9938 Technical Data Book, register table]

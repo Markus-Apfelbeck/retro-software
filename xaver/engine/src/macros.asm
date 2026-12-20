@@ -153,13 +153,13 @@
 ; SEGOUT: the mapper's page-2 register gets A (port FEh). On the ZX Spectrum the ULA owns port FEh (border, speaker,
 ; MIC) and there are no segments. The table-less ZX build (MACH 1, 2026.1) keeps the instruction, byte for byte its
 ; release, and never reaches it (TTOFF, keep page 2: gated); with ZXTT the table is on, the table's code runs, and
-; the macro is empty.
+; the macro is empty. On the T100 (MACH 3) it is empty too: there are no segments.
         MACRO   SEGOUT
         IF MACH = 2
         ld      (BANKSH),a              ; the 128K: port 7FFDh (A15, A1 low) with A = 50h + bank (A14 high for the
         out     (0FDh),a                ; +2A/+3, ROM 1, the normal screen); the shadow first, for the interrupt
         ELSE
-        IF !(MACH = 1 && ZXTT)
+        IF !(MACH = 1 && ZXTT) && (MACH != 3)
         out     (0FEh),a
         ENDIF
         ENDIF

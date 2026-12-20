@@ -10,7 +10,8 @@
 # 2026.3's fix of TTCLR's MACH 2 loop (calcsim #4514: it cleared one of the four sub-tables); 2026.2's 128K tape, in
 # test and never released, is the build of 9b36064 with the old row (2637a9e5...). The 2026.3 rows are Xaver III.1
 # without the avoid list (FAVD 0: the 128K's window has no room for it, the 48K's program needs its bytes), each node
-# for node the MSX build with the same options and the same table.
+# for node the MSX build with the same options and the same table. The Toshiba T100 build (MACH 3)
+# has one table of 16 KB (2,048 entries); its count is the MSX build's with one table segment, node for node.
 #
 # sha256                                                            file        engine                             nodes
 689d697564e831c6e601c41ddea8cd433d91a43b9cba68ec5f8383b0de326f91  core.bin    Xaver III.1 with the cure FTTOB (-DXV=4 -DFTTOB=1; 2026.6 r2)  87,475
@@ -25,3 +26,4 @@ b372eeb768ba14c277b2125ba42b0c88a78af3ada288297ec2c37961cd03b4a1  zx48t31.bin Xa
 991df02df767b05bf85d7484282b319b7881e4299c3cbd959877f47623c91a81  zx12831.bin Xaver III.1 w/o FAVD, ZX 128K (-DMACH=2 -DXV=4 -DFAVD=0)  87,039
 ce2da361f7728c05ebb1396a16e656850e593b696d48e3792f901e6b5c33f17c  zx128iv.bin Xaver IV, ZX 128K, tables in bank 3 (-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1)  86,557
 60eb8d4151a7b10ad57e81ff80b50fce9a94d1528dfe71e4ddff14a0de205118  zx128iv.img its tables and the routine that fills them (tools/rtimage.py, data/rtlean2.txt)
+c6a229b446f68950a7b3bdb42563420214b0285f7816f67ab2b8fe6a9b5ed08b  t100.bin    Xaver III.1 with the cure, Toshiba T100 and Pasopia (-DMACH=3 -DXV=4 -DFTTOB=1)  87,042

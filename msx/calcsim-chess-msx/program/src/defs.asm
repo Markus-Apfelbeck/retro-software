@@ -121,6 +121,13 @@ SANRB   EQU T32 + 4     ; game.asm: one ply's SAN between VRAM and its reader or
 SCR3END EQU SANRB + 8
         ASSERT EBBUF + 64 + UPOSLN <= SCR3
         ASSERT SCR3END <= 0D000h
+        IFNDEF  AVGLV
+        DEFINE  AVGLV 1         ; 1: a level's seconds are an average (avg.asm); 0: a limit, the program as in 2026.6
+        ENDIF
+        IF AVGLV
+AVCODE  EQU SCR3END             ; avg.asm's code, from the end of DATLOAD on; it ends below D000h
+AVVRAM  EQU 0FB00h              ; ... until then in VRAM page 0, behind the sprite attributes (FA00h-FA7Fh)
+        ENDIF
         ASSERT (NIB2 & 1Fh) = 0
 E_BRD   EQU UBRD        ; (the names the drawing code used for the engine's own cells)
 E_STM   EQU USTM
@@ -272,6 +279,12 @@ RESB    DS RESLEN      ; the last ENG_THINK's result block (engapi.asm R_*)
 GSFLIP  DS 1           ; GETSTR's two string buffers, used in turn
 GSB0    DS GSBLEN
 GSB1    DS GSBLEN
+        IF AVGLV
+AVT     DS 2           ; avg.asm: the level's average, ticks
+BANK    DS 2           ; ... the time saved against it
+ASLK    DS 2           ; ... the time left to the bound of L a move
+AVLV    DS 1           ; ... the level they belong to, 0: start empty
+        ENDIF
 DOS2    DS 1           ; 1: the disk system is MSX-DOS 2 (SYSINIT asks BDOS 6Fh); DSKCALL then keeps off F1E6h
         IFDEF   CART
 CARTSL  DS 1           ; the cartridge's slot id (cart.asm CINIT leaves it in H.READ + 1)
