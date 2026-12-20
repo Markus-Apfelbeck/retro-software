@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026.4, in test: the engine Xaver IV on the 48K tape and the cartridge
+
+- **Three corrections.** The fifty-move rule counts inside the search: a position with a half-move clock of 100 is a draw
+  unless the side to move is in check (calcsim #4519). King against king, king and one minor piece against king, and king
+  and two knights against king are draws in the evaluation (#4520). The guard of the move list asks whether the list of
+  the position at hand still fits (#4521).
+- **Faster, with the same trees:** 11,703 T-states a node on 1,000 game positions against 12,992 (2,048 nodes a position, the
+  engine alone), 9.9 % fewer. A quiet move at the last ply that cannot raise the score is settled without making it on the
+  board; a capture's child is checked for check and for its standing score before its search frame is built; the exchange
+  on a square ends at the first defender where that decides its sign.
+- **Piece tables that know the position's pawn files** (`FRTF`). At the start of each search the rook tables take a bonus
+  for files without pawns (28 centipawns) or without pawns of the rook's side (12), and the king tables a penalty for
+  missing pawns on the king's file and the two beside it (20 each), in the middle game. The tables keep the files as they
+  were at the root.
+- **A shorter way past the limit** (`FPOLL`). The engine reads the clock every 32 nodes instead of every 64. The longest time
+  between two readings in 1,000 game positions is 0.49 s (2026.3: 0.80 s); with the way out of the search 0.53 s (0.84 s).
+- **Room on the 48K.** The engine leaves 370 bytes of its window to the program (2026.3: 562). The opening book's walker and
+  the bitbase's probe, which the Spectrum programs never used, are left out of it; the pawn-file code and part of the
+  key page stand in their place (`src/textkeys.asm` is new). Keys, screen and levels are unchanged.
+- **The 128K tape** is still 2026.3's, byte for byte.
+
 ## 2026.3, in test: the engine Xaver III.1
 
 - **The engine Xaver III.1**, the engine of CalcSim Chess MSX 2026.6, from the same source, on every image. Two of

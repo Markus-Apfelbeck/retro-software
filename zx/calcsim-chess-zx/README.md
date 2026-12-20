@@ -1,29 +1,31 @@
-# CalcSim Chess ZX Spectrum – 2026.3
+# CalcSim Chess ZX Spectrum – 2026.4
 
-A chess program for the Sinclair ZX Spectrum 48K and, on a tape of its own, the 128K. The engine is **Xaver III.1**, the
-engine of CalcSim Chess MSX 2026.6, assembled for the Spectrum from the same source (`../../xaver/engine`). The program
+A chess program for the Sinclair ZX Spectrum 48K and, on a tape of its own, the 128K. The engine is **Xaver IV** on the
+48K's images and, until its own Xaver IV is frozen, **Xaver III.1** on the 128K tape; both come from the source of CalcSim
+Chess MSX's engine (`../../xaver/engine`). The program
 around it was written for this machine: the board in the Spectrum's attributes, the keyboard read from its matrix, the
 clocks on its 50 Hz frame interrupt, and the commands of Quirkafleeg 48K.
 
-**2026.3** (this source; in test) brings Xaver III.1 to every image: faster attack, exchange and check tests and the
-losing captures searched late (`CHANGELOG.md`). **2026.2** (`../images/calcsim-chess-zx-2026.2.tap`, the build of
+**2026.4** (this source; in test) brings Xaver IV to the 48K tape and the cartridge: the fifty-move rule inside the search,
+fewer T-states a node for the same tree, and rook and king tables that know the position's pawn files (`CHANGELOG.md`).
+**2026.3** (in test) brought Xaver III.1 to every image. **2026.2** (`../images/calcsim-chess-zx-2026.2.tap`, the build of
 retro-software 9b36064) gave the engine CalcSim Chess C64's 3.5 KB transposition table in the program's RAM and the AVG
 levels an average-time manager, and draws the program in the screen's upper 17 rows, framed in blue, so that the rows
 below hold its variables. **2026.1** (`../images/calcsim-chess-zx-2026.1.tap`, commit 01e9226) had no table, used the
 whole screen and took an AVG level as a limit. Two more images come from this source: the **128K tape**
 (`build/calcsim-chess-zx128-2026.3.tap`; *The 128K tape* below), with the table in two RAM banks and the engine's
 analysis in the rows the 48K keeps for its variables, and the **Interface 2 cartridge**
-(`build/calcsim-chess-zx-2026.3.rom`; *The cartridge* below), the 48K program on a 16 KB ROM.
+(`build/calcsim-chess-zx-2026.4.rom`; *The cartridge* below), the 48K program on a 16 KB ROM.
 
-![The game screen of 2026.3 while the engine thinks](docs/shots/calcsim-chess-zx-2026.3-thinking.png)
+![The game screen of 2026.4 while the engine thinks](docs/shots/calcsim-chess-zx-2026.4-thinking.png)
 
 - **Machine:** the 48K tape: a ZX Spectrum 48K, or a 128K or +2 in its 48K memory map (the tape loads from 128
   BASIC's Tape Loader as well as from 48 BASIC; the 128K's extra RAM banks are not used). The 128K tape: a 128K, +2,
   +2A or +3 in 128K mode (Tape Loader); on a 48K it says so and stops.
-- **Images:** `build/calcsim-chess-zx-2026.3.tap` (22.6 KB: a BASIC loader, the program, the engine, the title and
+- **Images:** `build/calcsim-chess-zx-2026.4.tap` (22.4 KB: a BASIC loader, the program, the engine, the title and
   key pages) and `build/calcsim-chess-zx128-2026.3.tap` (23.9 KB, the same four blocks for the 128K). Each loads with
   `LOAD ""` (Tape Loader) and starts by itself; through the ROM's loader at normal speed it takes about two and a half
-  minutes. The cartridge: `build/calcsim-chess-zx-2026.3.rom` (16 KB) for a ZX Interface 2.
+  minutes. The cartridge: `build/calcsim-chess-zx-2026.4.rom` (16 KB) for a ZX Interface 2.
 - **Licence:** MIT (`LICENSE`), with the MicroChess reference Copyright 1976 Peter Jennings; `NOTICE` lists the parts.
 
 ## Run it
@@ -103,7 +105,7 @@ last six moves in long algebraic notation (`Ng1-f3`, `e5xd6`, `e7-e8=Q`, `O-O-O`
 (while the engine thinks: the depth it has completed, its best move so far and a turning bar) and the typed line. The
 pieces were drawn for this program (`tools/pieces.py`); the letters are the Spectrum's own character set from its ROM.
 
-![The key page](docs/shots/calcsim-chess-zx-2026.3-keys.png)
+![The key page](docs/shots/calcsim-chess-zx-2026.4-keys.png)
 
 
 ## The engine on the Spectrum
@@ -114,11 +116,23 @@ pieces were drawn for this program (`tools/pieces.py`); the letters are the Spec
   and no opening book. Since 2026.2 it is built with `-DZXTT=1`: CalcSim Chess C64's transposition table (3.5 KB, 512 entries)
   at 5B00h-68FFh, in the program's (contended) RAM; 2026.1 had no table, as the MSX engine on an MSX with no free
   memory segment.
-- **Xaver III.1 on the Spectrum.** 2026.3's engine, `zx48t31.bin` (`-DXV=4 -DFAVD=0`), has Xaver III.1's faster tests
-  (`FSPD2`) and late losing captures (`FSEEO`); the avoid list is left out for want of room, and the bitbase inside the
-  search never acts without a bitbase. On the 36 + 1,000 test positions at 2,048 nodes it gives the results of the MSX build with
-  the same options and table, in every column but the cycles. `FSPD2` alone leaves 2026.2's trees unchanged and takes
-  2.3 % fewer T-states a node on the 1,000 game positions (12,639 against 12,941) and 3.8 % fewer on the 36.
+- **Xaver IV on the 48K.** 2026.4's engine, `zx48iv.bin` (`-DXV=5 -DFAVD=0 -DFRTF=1`), differs from 2026.3's in four ways:
+  - *Corrections.* The fifty-move rule counts inside the search, king and two knights against king and the smaller endings
+    without mating material are draws there, and the move list is guarded where it can overflow (calcsim #4519 to #4521).
+  - *Speed.* 11,703 T-states a node on the 1,000 game positions against 12,992 for 2026.3, 9.9 % fewer (2,048 nodes a
+    position, the engine alone), by steps that leave the searched tree unchanged.
+  - *Tables that know the pawn files* (`FRTF`, `rtab.asm`). At the start of a search a rook's table takes a bonus on files
+    without pawns (28 centipawns) or without pawns of its own side (12), and a king's a penalty of 20 for its file and
+    each file beside it that holds no pawn of its own, in the middle game. A node costs what it did before; while the
+    search opens or closes a file, the tables do not follow.
+  - *The clock* is read every 32 nodes instead of 64 (`FPOLL`), because the new tables lead the search through longer
+    stretches between two readings. Over 1,000 game positions with a limit of 10 s, the longest time between two readings and
+    the longest way out of the search add up to 0.53 s; for 2026.3 it was 0.84 s.
+
+  On the 36 + 1,000 test positions at 2,048 nodes it gives the results of the MSX build with the same options and
+  table, in every column but the cycles, and passes every port gate. Its strength against 2026.3 is not measured yet.
+- **What the 48K's engine leaves out:** the root's avoid list, for want of room, and, since 2026.4, the opening book's
+  walker and the K+P v K bitbase's probe, which had neither a book nor a bitbase to read here.
   The figures in the next three points were measured with 2026.2 (Xaver III).
 - **The table, measured.** With the table the Spectrum build gives, on the 36 + 1,000 test positions at 2,048 nodes,
   the move, score, depth, node count and tree fingerprint of the MSX build with the same flat table (the harness's
@@ -215,28 +229,28 @@ The +2A and +3 contend banks 4-7 instead, so there the table is contended; not m
 
 ## The cartridge
 
-`build/calcsim-chess-zx-2026.3.rom` is the 48K program on a Sinclair ZX Interface 2 ROM cartridge. Plugged in, its
+`build/calcsim-chess-zx-2026.4.rom` is the 48K program on a Sinclair ZX Interface 2 ROM cartridge. Plugged in, its
 16 KB replace the Spectrum's ROM at 0000h-3FFFh, and the machine starts in it at power-on.
 
-![The cartridge's title page, in its own character set](docs/shots/calcsim-chess-zx-2026.3-cart-title.png)
+![The cartridge's title page, in its own character set](docs/shots/calcsim-chess-zx-2026.4-cart-title.png)
 
 - **What is on it** (`src/cart.asm`). At 0000h, the boot: DI, a stack below the image, ZX0's standard decoder
   (68 bytes, BSD 3-clause, `third_party/zx0`). Then the 48K tape's program, engine and cold text as one image
-  6900h-BFFFh (22,272 bytes), compressed by ZX0's optimal compressor to 14,178 bytes. At 3D00h-3FFFh, a character
-  set (`tools/font.py`), where the program reads the ROM's; 1,254 bytes are spare. The boot unpacks the image and
+  6900h-BFFFh (22,272 bytes), compressed by ZX0's optimal compressor to 14,508 bytes. At 3D00h-3FFFh, a character
+  set (`tools/font.py`), where the program reads the ROM's; 924 bytes are spare. The boot unpacks the image and
   jumps to 6900h, the tape's own start, so the program runs unchanged.
 - **The character set** was drawn for the cartridge: the Spectrum's set is in the ROM the cartridge replaces, and it
   is not this program's to copy. It is a bold face for a television picture: vertical strokes two pixels wide,
   horizontal ones one; capitals and digits in rows 1-6 of the cell, descenders in row 7.
 - **Start-up**, measured on the project's 48K model from power-on:
-  - unpacked at 0.61 s;
-  - the title page at 0.72 s;
-  - the engine's line on it, the program ready for a key, at 1.58 s (ENG_INIT builds its tables in 0.85 s).
+  - unpacked at 0.63 s;
+  - the title page at 0.74 s;
+  - the engine's line on it, the program ready for a key, at 1.60 s (ENG_INIT builds its tables in 0.86 s).
 
   The title page is drawn before ENG_INIT on the tapes too.
 - **The same engine, node for node.** The image the Z80 decoder leaves in RAM equals the build's image byte for byte
   (dumped at the jump to 6900h). The engine there, 8100h-BFFFh with the cold text in its free bytes, gives the
-  `zx48t31.bin` build's results on the 36 + 1,000 test positions at 2,048 nodes: move, score, depth, node count, tree
+  `zx48iv.bin` build's results on the 36 + 1,000 test positions at 2,048 nodes: move, score, depth, node count, tree
   fingerprint and cycle count, every position.
 - **Joysticks:** the Interface 2's sockets read as the keys 6-0 and 1-5, which name ranks here; the program has no
   joystick control.
@@ -245,17 +259,17 @@ The +2A and +3 contend banks 4-7 instead, so there the table is contended; not m
 
 The 48K tape:
 
-| Address | What (2026.3; 2026.1 in brackets) |
+| Address | What (2026.4; 2026.1 in brackets) |
 |---|---|
 | 4000h-4FFFh, 5000h-501Fh ... 5700h-571Fh | the shown rows 0-16 of the screen [the whole screen, 4000h-5AFFh] |
 | 5020h-55FFh (the bytes 20h-FFh of each page) | the game record, 74 plies a page (rows 17-23 of the screen, never shown) [6000h-7EFFh] |
 | 5620h-56FFh, 5720h-57FFh | the program's variables (rows 17-23 too) [5B00h-5FFFh] |
 | 5800h-5AFFh | the attributes; rows 17-23 blue on blue |
 | 5B00h-68FFh | the engine's transposition table (14 pages) [the variables, then free] |
-| 6900h-7F9Fh | the program (to 7EFFh at most in 2026.2) [6000h-7EFFh with the record] |
+| 6900h-7FA6h | the program (to 7EFFh at most in 2026.2) [6000h-7EFFh with the record] |
 | 7FB0h-7FFFh | the program's stack, 80 bytes; 44 used at most, measured with every command (ENG_THINK moves to the engine's) [7F00h-7FFFh] |
 | 8000h-80FFh | the IM 2 vector table: 256 bytes of C3h |
-| 8100h-BFFFh | the engine, its 16,128-byte file; the jump table at 8100h; the free bytes between its code and its key tables (`ZXGAP`, ADCEh-AFFFh) hold the key page, the title page's code and some messages, loaded after the engine |
+| 8100h-BFFFh | the engine, its 16,128-byte file; the jump table at 8100h; the free bytes between its code and its key tables (`ZXGAP`, AE8Eh-AFFFh) hold most of the key page, loaded after the engine; B400h-B4FFh, the page of the book walker this build does not have, holds the rest of it, the title page's code and two messages, and is part of the engine's tape block |
 | C000h-FFFFh | the engine's RAM; C3C3h holds the program's `JP IRQ` |
 
 The interrupt vector: the I register may not point into 4000h-7FFFh (the ULA's refresh would disturb the picture),
@@ -272,12 +286,12 @@ Python 3 and a C compiler (for ZX0's compressor).
 
 **One command:** `sh zx/calcsim-chess-zx/build.sh`. It:
 1. builds the engine for every machine (`sh xaver/build.sh`), which checks each binary against
-   `xaver/engine/SIGNATURES`, and takes the Spectrum's with the table, `zx48t31.bin`, and its symbols;
-2. generates `src/gen/engine.inc` (the jump table's address and the interrupt entry, from the symbols),
+   `xaver/engine/SIGNATURES`, and takes the 48K's, `zx48iv.bin`, and its symbols;
+2. generates `src/gen/engine.inc` (the jump table's address, the interrupt entry and the free room, from the symbols),
    `src/gen/version.inc` and `src/gen/pieces.inc` (`tools/pieces.py`);
-3. assembles `src/main.asm` to `build/CHESSZX.BIN` (6900h) and `build/CHESSZX2.BIN` (the cold text, at the
-   engine's `ZXGAP`);
-4. writes the tape `build/calcsim-chess-zx-2026.3.tap` (`tools/mktap.py`: the BASIC loader `10 CLEAR 26879: LOAD
+3. assembles `src/main.asm` to `build/CHESSZX.BIN` (6900h) and the cold text in two pieces, `build/CHESSZX2.BIN`
+   (at the engine's `ZXGAP`) and `build/CHESSZX3.BIN` (B400h, put into the engine's file: `build/engine48.bin`);
+4. writes the tape `build/calcsim-chess-zx-2026.4.tap` (`tools/mktap.py`: the BASIC loader `10 CLEAR 26879: LOAD
    ""CODE: LOAD ""CODE: LOAD ""CODE: RANDOMIZE USR 26880`, the program, the engine, the cold block);
 5. assembles the same source with `-DMODEL128=1` around the engine's `zx12831.bin` (`src/gen/engine128.inc`) to
    `build/CHESSZX128.BIN` (6000h) and `build/CHESSZX128C.BIN` (FB00h, bank 0) and writes the 128K tape
@@ -285,7 +299,7 @@ Python 3 and a C compiler (for ZX0's compressor).
    24576`);
 6. builds ZX0's compressor (`third_party/zx0/src`, the C compiler), writes `src/gen/font.inc` (`tools/font.py`), the
    image 6900h-BFFFh (`build/cart-payload.bin`) and its compressed form, and assembles `src/cart.asm` to the
-   cartridge `build/calcsim-chess-zx-2026.3.rom`;
+   cartridge `build/calcsim-chess-zx-2026.4.rom`;
 7. checks the tapes and the cartridge against `../images/SHA256SUMS` when it names them.
 
 The build has no dates or paths in it: it reproduces a tape byte for byte. The released 2026.1 tape is rebuilt from
@@ -299,7 +313,8 @@ every line the program shows fits its place on the screen.
 | `src/main.asm` | the top file: the memory map, the start, the interrupt, the keyboard, the text routines |
 | `src/game.asm` | the board, the panel, the game record and its notation, the levels, the commands, the set-up, the title |
 | `src/text.asm` | the words of the game screen |
-| `src/textcold.asm` | the key page, the title page's code and some messages, in the engine's free bytes (128K: in bank 0 at FB00h) |
+| `src/textcold.asm` | the key page's first lines, the title page's code and two messages, in the engine's file at B400h (128K: in bank 0 at FB00h, the key page whole) |
+| `src/textkeys.asm` | the key page from its fourth line on, in the engine's free bytes (`ZXGAP`) |
 | `src/textwarm.asm` | the title page's text and the set-up's FEN writer: in the program on the 48K, with the cold text on the 128K |
 | `src/strip.asm` | the 128K's analysis strip and its tone |
 | `src/cart.asm` | the Interface 2 cartridge: boot, decoder, the compressed image, the character set |
