@@ -14,6 +14,8 @@
 #   zx48t31  zx48t31.bin MACH 1, ZXTT 1, XV 4, FAVD 0: Xaver III.1 on the 48K without the avoid list (CalcSim Chess ZX
 #                        Spectrum 2026.3, its 48K tape and cartridge)
 #   zx12831  zx12831.bin MACH 2, XV 4, FAVD 0: the same on the 128K (2026.3's 128K tape)
+#   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0: Xaver IV on the 128K, in test: the corrections and the speed options
+# An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
 # this first and take the engine from there.
@@ -44,6 +46,11 @@ profile() {
     got=$(sha "build/$f")
     if [ "$want" = "$got" ]; then echo "engine signature OK: $f $got"
     else echo "engine signature MISMATCH: $f $got (want ${want:-none})"; exit 1; fi
+    case "$*" in *-DXV=5*)
+        case "$*" in *-DFRTF=1*) set -- --frtf src/rtab.asm;; *) set --;; esac
+        python3 -B tools/stepbound.py "build/$f" "build/$b.sym" "$@" > "build/$b.bound" || { cat "build/$b.bound"; exit 1; }
+        tail -n 1 "build/$b.bound";;
+    esac
 }
 
 profile xaver1.bin -DXV=1
@@ -54,6 +61,7 @@ profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
 profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
 profile zx48t31.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 --lst=../build/zx48t31.lst
 profile zx12831.bin -DMACH=2 -DXV=4 -DFAVD=0 --lst=../build/zx12831.lst
+profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 --lst=../build/zx128iv.lst
 profile core.bin --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
 python3 -B -m unittest discover -q -s "$here/tests" || exit 1
