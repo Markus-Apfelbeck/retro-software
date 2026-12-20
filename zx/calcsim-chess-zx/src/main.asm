@@ -1021,15 +1021,18 @@ COLDORG   EQU 0FB00h
 COLDLIM   EQU ZXIM2J
         ENDIF
         ELSE
-; the cold text, a block of its own in the engine's free bytes (gen/engine.inc: ZXGAP .. ZXGAPE)
+; the cold text's second piece, in the engine's free bytes (gen/engine.inc: ZXGAP .. ZXGAPE); the first is at ZXPAGE below
 COLDORG   EQU ZXGAP
 COLDLIM   EQU ZXGAPE
         ENDIF
         ORG     COLDORG
 COLD:
-        INCLUDE "textcold.asm"
         IF MODEL128
+        INCLUDE "textcold.asm"
         INCLUDE "textwarm.asm"
+        ELSE
+HELPT2:
+        INCLUDE "textkeys.asm"
         ENDIF
 COLDEND:
         DISPLAY "cold text ", /H, COLD, "-", /H, COLDEND - 1, " (", /D, COLDLIM - COLDEND, " bytes spare)"
@@ -1039,4 +1042,10 @@ COLDEND:
         ELSE
         ASSERT  COLDEND <= ZXGAPE, "the cold text outgrows the engine's free bytes"
         SAVEBIN "../build/CHESSZX2.BIN", COLD, COLDEND - COLD
+        ORG     ZXPAGE
+        INCLUDE "textcold.asm"
+PAGEEND:
+        DISPLAY "page text ", /H, ZXPAGE, "-", /H, PAGEEND - 1, " (", /D, ZXPAGE + 100h - PAGEEND, " bytes spare)"
+        ASSERT  PAGEEND <= ZXPAGE + 100h, "the cold text outgrows the book walker's page"
+        SAVEBIN "../build/CHESSZX3.BIN", ZXPAGE, PAGEEND - ZXPAGE
         ENDIF
