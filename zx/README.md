@@ -10,5 +10,5 @@ Programs for the Sinclair ZX Spectrum 48K and 128K.
 The images and their SHA-256 are in `images/SHA256SUMS` (`cd images && sha256sum -c SHA256SUMS`). `sh build.sh` here
 rebuilds the 48K tape 2026.4 and its Interface 2 cartridge (`images/calcsim-chess-zx-2026.4.rom`, the same program and
 engine) from this repository and checks every image's SHA-256; the earlier tapes come from the folder's history
-(`calcsim-chess-zx/README.md`, *Build it*). A 128K tape with the key repair is built from the same source as a test and
-carries no release number.
+(`calcsim-chess-zx/README.md`, *Build it*). A 128K tape 2026.4 with the key repair and the cure of calcsim #4710 is
+built from the same source as a test and is not released.
