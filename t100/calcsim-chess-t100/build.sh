@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 V=$(cat VERSION)
 E=../../xaver/engine/build
 mkdir -p build src/gen
+rm -f build/calcsim-chess-t100-*        # no image of an earlier build beside the symbols of a later one
 [ "${1:-}" = fast ] && [ -f "$E/t100.bin" ] || sh ../../xaver/build.sh
 cp "$E/t100.bin" build/engine.bin
 python3 tools/pieces.py src/gen/pieces.inc > /dev/null

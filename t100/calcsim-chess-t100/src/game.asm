@@ -520,6 +520,8 @@ THINKGO:
         pop     de
         pop     bc
         jr      nz,.no
+        ld      a,(USTM)                ; the score is that side's view, also when the move has been played
+        ld      (RESSTM),a
         ld      a,1
         ld      (THINKF),a
         pop     af
@@ -675,13 +677,13 @@ INFOIX: ld      de,MSGBUF
         ld      e,CYAN
         jp      PROW
 
-; SCTXT: the score of the result at IX, White's view, at DE: "+0.35" pawns, "#3" White mates in 3, "#-3" Black does.
+; SCTXT: the score of the result at IX (RESSTM's search), White's view, at DE: "+0.35" pawns, "#3" White mates in 3, "#-3" Black does.
 ; Clobbers AF, BC, HL; DE after.
 SCTXT:  ld      l,(ix + R_SCORE)        ; biased by 8000h, the view of the side to move
         ld      a,(ix + R_SCORE + 1)
         xor     80h
         ld      h,a
-        ld      a,(USTM)
+        ld      a,(RESSTM)
         or      a
         call    nz,NEGHL
         ld      c,'+'

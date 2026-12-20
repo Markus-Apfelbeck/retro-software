@@ -532,9 +532,14 @@ KNEW:   push    de
         cp      'z' + 1
         jr      nc,.k1
         push    af
-        ld      a,(K1)                  ; line 0, bit 1: SHIFT (this tick's: line 0 is read first)
-        and     2
-        jr      z,.k0
+        ld      a,(SPK)                 ; SHIFT: line 0, bit 1, read now, for the two keys may have gone down after this
+        or      11h                     ; scan had passed line 0 (the next line's OUT follows in any case)
+        out     (PIO_A),a
+        push    hl
+        pop     hl
+        in      a,(PIO_B)
+        and     2                       ; low = down
+        jr      nz,.k0
         pop     af
         sub     20h
         jr      .k1

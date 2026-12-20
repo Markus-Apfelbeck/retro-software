@@ -4,7 +4,7 @@
 ;==============================================================================
 T_NONE:  DB 0
 T_XAVER: DB "Xaver", 0
-        ALIGN   16, 0
+        ALIGN   32, 0                   ; (SQNIB and SQPAL in one page)
 SQNIB:  DS      16                      ; DRAWSQ: SQPIECE's dot pairs
 SQPAL:  DS      4
         ASSERT  (SQNIB >> 8) == ((SQPAL + 3) >> 8)
@@ -78,6 +78,7 @@ MVCAP:  DS 1
 MVSTATE: DS 1                   ; ENG_STATE's bits, SYNC's
 REPLAY: DS 1
 RESB:   DS R_SIZE               ; the last search's result
+RESSTM: DS 1                    ; the side that was to move in it
 INFON:  DS 1                    ; 1: RESB belongs to the position shown
 ; the average times (level.asm) and the statistics
 BANK:   DS 2
