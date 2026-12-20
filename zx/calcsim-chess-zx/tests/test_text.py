@@ -10,11 +10,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = [os.path.join(HERE, '..', 'src', f) for f in ('text.asm', 'textcold.asm', 'textwarm.asm')]
 
 
+def source(path):
+    """the file's lines, with an INCLUDE's lines in its place (textcold.asm's key page goes on in textkeys.asm)"""
+    with open(path, encoding='ascii') as f:
+        for line in f:
+            m = re.match(r'\s+INCLUDE\s+"([^"]+)"', line)
+            if m:
+                yield from source(os.path.join(os.path.dirname(path), m.group(1)))
+            else:
+                yield line
+
+
 def strings():
     """label -> list of the strings of its DB lines (a label's block runs to the next label)"""
     out, label = {}, None
     for path in SRC:
-        for line in open(path, encoding='ascii'):
+        for line in source(path):
             code, q = '', False             # the line up to its comment (a ';' inside a string is text)
             for c in line:
                 if c == '"':
@@ -74,7 +85,7 @@ class TextFits(unittest.TestCase):
         for k in ('HELPT', 'TITLET'):
             for line in s[k]:
                 self.assertLessEqual(len(line), 32, f'{k}: {line!r}')
-        self.assertLessEqual(len(s['HELPT']), 17, 'the key page has the 17 shown rows')
+        self.assertEqual(len(s['HELPT']), 17, 'the key page has the 17 shown rows')
         self.assertLessEqual(1 + len(s['TITLET']), 17, 'the title page: rows 1-16')
 
     def test_every_key_on_the_key_page(self):
