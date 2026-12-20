@@ -38,7 +38,7 @@
         DEFINE  MODEL128 0
         ENDIF
         IF MODEL128
-        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGSTK, ENGEND (from the engine's zx128iv.sym)
+        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGSTK, ENGEND (from the engine's zx128ive.sym)
         ELSE
         INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48iv.sym)
         ENDIF
