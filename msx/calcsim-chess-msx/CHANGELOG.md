@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026.6 revision 2, 20 Dec 2026: captures before the first search (calcsim #4557)
+
+All three media are revision 2 (`calcsim-chess-msx-2026.6-r2.dsk`, `calcsim-chess-msx-2026.6-r2.rom`,
+`calcsim-chess-msx-2026.6-r2/CHESS.BIN`). The engine Xaver III.1, its data files and the language tables are 2026.6's
+byte for byte; 13 bytes of the disk image differ, all in the program. The title still reads "2026.6".
+
+- **Fixed: until the program's first search, captures could be missing from the list of legal moves.** One byte of the
+  engine's memory (`QSTG`, the stage of the move generator) was set only by a search. The memory of a real MSX is not
+  zero after power-on, and with any other value there:
+  - a legal capture was refused, with two players or against the opening book's replies (1.d4 d6 2.c4 e5 3.dxe5);
+  - the program's own first search did not see its captures: after 1.e4 c5 2.d4 it played 2...d5 instead of
+    2...cxd4 (NMS 8245 and FS-A1ST, random memory at power-on).
+  - The first search of any kind, a hint included, cured it until the next start. 2026.1 to 2026.6 have the fault. The
+    earlier tests started from an emulator's zeroed memory, where it cannot show.
+- The program now clears the byte once, after it has started the engine (`program/src/engapi.asm`, `ENGSTART`). One
+  16-bit store in place of two 8-bit ones makes the room.
+- **Checked:** with random memory at power-on, all three media take the capture on the NMS 8245, HX-34, FS-A1WSX,
+  FS-A1ST and FS-A1GT. In four games of up to 14 moves against scripted moves (two on the NMS 8245, two on
+  the FS-A1ST) the program's replies, depths and node counts equal those of 2026.6 in zeroed memory.
+
 ## 2026.6, 19 Dec 2026: the engine Xaver III.1
 
 All three media are new (`calcsim-chess-msx-2026.6.dsk`, `calcsim-chess-msx-2026.6.rom`,

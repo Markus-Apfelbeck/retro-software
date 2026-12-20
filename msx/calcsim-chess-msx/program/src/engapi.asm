@@ -188,12 +188,16 @@ ENGSTART:
         set     1,b                     ; no program segment found: "keep page 2", no table
 .s3:    ld      a,(HZ)
         ENGCALL A_INIT
-        ld      a,c                     ; the engine's answers: its first segment, their count,
-        ld      (ESEG0),a
-        ld      a,b
-        ld      (ESEGN),a
+        ASSERT  ESEGN = ESEG0 + 1
+        ld      (ESEG0),bc              ; the engine's answers: its first segment (C), their count (B, ESEGN),
         ld      (ENAME),hl              ; its name string (the help page), its segment list
         ld      (ESEGLP),de
+        ; QSTG is the generator's stage flag: not 0, and a list of moves lacks the captures. ENG_INIT of Xaver 1 to
+        ; III.1 does not set it, only a search does, and RAM is not zero after power-on (20 Dec 2026: with random RAM
+        ; the first captures were refused as illegal, and the first search did not see them). Cleared here and not in
+        ; the engine, so that the engine's file stays III.1's byte for byte.
+        xor     a
+        ld      (E_QSTG),a
         call    EBSYNC                  ; the mirror of the start position for the first drawing
         ENGCALL A_TIMER
         ld      (TIMERP),hl             ; the ISR advances the engine's tick counter directly
