@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""stepbound.py CORE.bin CORE.sym [--frtf RTAB.asm | --image IMG WEIGHTS.inc]: FVD8's condition, checked at build time.
+"""stepbound.py CORE.bin CORE.sym [--frtf RTAB.asm | --image IMG DATA]: FVD8's condition, checked at build time.
 
 FVD8 (makemove.asm .mk6, pmk.asm PMDIFF) takes a move's change of SCORE and SCORE2 from the low bytes of the value tables and
 extends the sign, so no move may change a value by more than 127. The program exits 1 if one could.
 
 The tables: the engine's own (PSTDAT, PSTPG1 or PSTPG2, PST2); with --frtf also what rtab.asm adds for the root's pawn files
-(its RTOPEN, RTHALF, RTKING); with --image the ten sets of a bank image and the terms rtfill.asm adds, with the weights
-rtimage.py generated for it. The bound is over every root, not over sample positions: the pawns at the root are arbitrary
+(its RTOPEN, RTHALF, RTKING); with --image the ten sets of a bank image and the terms rtfill.asm adds, with the
+weights of rtimage.py's data file. The bound is over every root, not over sample positions: the pawns at the root are arbitrary
 sets on ranks 2 to 7, own and enemy independently, enumerated file by file (64 subsets a file) with the contributions OR-ed
 as the fill does. A coupling left out can only make the result larger.
 
@@ -37,11 +37,12 @@ def engine_tables(binary, symbols):
 if "--image" in args:
     img = open(args[3], "rb").read()
     for l in open(args[4]):
-        m = re.match(r"W_(\w+): DB (.*)", l)
-        if m:
-            if m[1] in CANCEL: continue
-            if m[1] not in W: sys.exit("a term this bound does not know: " + m[1])
-            v = [int(x) for x in m[2].split(",")]; W[m[1]] = [tuple(v[i:i + 2]) for i in range(0, len(v), 2)]
+        m = re.match(r"term (\w+) (-?\d+) (-?\d+)$", l)
+        if m and m[1] not in CANCEL:
+            v = int(m[2]), int(m[3]); q = re.match(r"PASSED([2-7])$", m[1])
+            if q: W["PASSED"][int(q[1]) - 2] = v
+            elif m[1] in W: W[m[1]] = [v]
+            else: sys.exit("a term this bound does not know: " + m[1])
     val = lambda s, p, ph, r, f: img[768 * s + 128 * p + 64 * ph + 8 * r + f]
     SETS = [(s, True) for s in range(9)] + [(9, False)]                          # set 9: an end-game root, which adds no terms
 else:

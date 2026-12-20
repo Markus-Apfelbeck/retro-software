@@ -918,7 +918,7 @@ GEN:    ld      a,(STM)
         ld      a,c
         and     0Fh
         jr      nz,.slot
-        ret
+GNONE:  ret                             ; (FTTOB) GTAB's handler for no piece: no moves
 
         IF FTT
 ;------------------------------------------------------------------------------

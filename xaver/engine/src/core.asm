@@ -666,6 +666,9 @@ PEQH    EQU 2
         IFNDEF FQS0
         DEFINE FQS0 (XV > 4)            ; 1: ENG_INIT clears QSTG. Before the first search nothing had written it: in RAM
         ENDIF                           ; that was not zero ADDMV dropped the captures, and the game refused a legal one
+        IFNDEF FTTOB
+        DEFINE FTTOB (XV > 4)           ; 1: GTAB's entries for no piece (types 0, 4) are a RET, not 0 (tables.asm GTAB)
+        ENDIF
         IFNDEF FRTF
         DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
         ENDIF
@@ -748,6 +751,13 @@ PEQH    EQU 2
 ;           CalcSim Chess C64's one table of 3.5 KB (14 pages, 512 entries, TTSM = TTJM = 0) at WIN = 5B00h-68FFh in
 ;           the program's RAM, which the program leaves to it: the geometry of the harness's flat MSX model, so the
 ;           two search node for node
+;   MACH 3  the Toshiba T100 and Pasopia PA7010: MACH 0's map in 64 KB of plain RAM (the ROM switched out). Nothing is
+;           paged: SEGOUT is empty (port FEh is not the mapper's there), and the one 16 KB table at WIN, four
+;           sub-tables of 14 pages (2,048 entries, TTSM 0, TTJM 30h), is RAM like any other. The program hands
+;           ENG_INIT a list of three (B bit 2, C = 3): the table takes the first, the two that SEGDIV keeps back
+;           are never loaded (the K+P v K bitbase needs 24 KB the machine has not), but ENG_DATA then accepts the
+;           book, which lies at BKBASE = C000h in the program's RAM. The two pages above each sub-table
+;           (8E00h, 9E00h, AE00h, BE00h: 512 bytes each) are never touched by the engine and belong to the program
 ; CB is the code's base (ORG CB + 0100h), RB the RAM's (vars.asm), WIN the 16 KB segment window.
         IFNDEF MACH
         DEFINE MACH 0
@@ -904,8 +914,14 @@ CB      EQU     8000h                   ; MACH 2, the ZX Spectrum 128K: MACH 1's
 RB      EQU     0C000h                  ; C000h) and the table in RAM banks switched in at C000h (WIN) only inside
 WIN     EQU     0C000h                  ; the table's routines (tt.asm, api.asm PVWALK; ZXBANK below)
         ELSE
-        DISPLAY "MACH: 0 (MSX), 1 (ZX Spectrum 48K) or 2 (ZX Spectrum 128K)"
+        IF MACH = 3
+CB      EQU     0000h                   ; MACH 3, the Toshiba T100 and Pasopia: MACH 0's addresses, nothing paged
+RB      EQU     4000h
+WIN     EQU     8000h
+        ELSE
+        DISPLAY "MACH: 0 (MSX), 1 (ZX Spectrum 48K), 2 (ZX Spectrum 128K) or 3 (Toshiba T100)"
         ASSERT  0
+        ENDIF
         ENDIF
         ENDIF
         ENDIF

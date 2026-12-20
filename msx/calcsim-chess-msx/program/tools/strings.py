@@ -22,10 +22,12 @@ import kana as KN          # noqa: E402
 import strings_kana as SK  # noqa: E402
 
 LANGS = ('EN', 'DE', 'JA')
+AVGLV = os.environ.get('AVGLV', '1') != '0'     # the levels' seconds are an average (src/avg.asm); build.sh sets both
+RELNAME = '2026.7' if AVGLV else '2026.6'         # the release in the title; NAMEF (src/panel.asm) names it as well
 
 # id, English, German, Japanese, context for the reviewer
 STRINGS = [
-    ('S_TITLE',   'CalcSim Chess MSX \u2013 2026.6', 'CalcSim Chess MSX \u2013 2026.6', 'CalcSim Chess MSX \u2013 2026.6', 'program name and release <year>.<release> (not translated; en dash)'),
+    ('S_TITLE',   'CalcSim Chess MSX \u2013 ' + RELNAME, 'CalcSim Chess MSX \u2013 ' + RELNAME, 'CalcSim Chess MSX \u2013 ' + RELNAME, 'program name and release <year>.<release> (not translated; en dash)'),
     ('S_EDITION', 'Xaver III.1 for the MSX2 and the turbo R', 'Xaver III.1 für MSX2 und turbo R', 'MSX2・turbo R版 Xaver III.1', 'subtitle on the title screen'),
     ('S_L1', 'Maybe the second-best', 'Vielleicht das zweitbeste', 'たぶん、MSX2で', 'title screen, line 1 of the self-ironic motto'),
     ('S_L2', 'chess program for the MSX2.', 'Schachprogramm für den MSX2.', '二番目に良いチェスプログラム。', 'title screen, line 2 ("maybe the second-best chess program for the MSX2")'),
@@ -128,6 +130,19 @@ STRINGS = [
     ('S_ST_LONG', 'Longest think', 'Längste Denkzeit', '最長思考', "statistics: the computer's longest decision"),
     ('S_ST_PLAY', 'Game in progress', 'Partie läuft', '対局中', 'statistics: the game has not ended'),
 ]
+# the texts that name a level's time, when it is an average: id, English, German, Japanese, kana, context
+if AVGLV:
+    AVG = {'S_SEC': (' s avg.', ' s mittl.', 's ﾍｲｷﾝ', 's ﾍｲｷﾝ', 'panel, after the level\'s seconds: an average, "Lv 4  10 s avg."; the row is 11 lines high, so half-width kana'),
+           'S_H4': ('F5 level: 1-60 s average, one move up to twice that', 'F5 Stufe: Schnitt 1-60 s, ein Zug bis zum Doppelten',
+                    'F5:レベル 平均1-60秒 1手は最長で約2倍', 'F5 ﾚﾍﾞﾙ: ﾍｲｷﾝ 1-60ﾋﾞｮｳ, 1ﾃﾊ ｻｲﾁｮｳﾃﾞ ﾔｸ 2ﾊﾞｲ', 'help line: the level is an average; a single move may take about twice as long'),
+           'S_H6': ('F2 language   F3 flip   F4 sound   F7 new game', 'F2 Sprache   F3 drehen   F4 Ton   F7 neue Partie',
+                    'F2:言語 F3:盤を回す F4:音 F7:新しい対局', 'F2 ｹﾞﾝｺﾞ   F3 ﾊﾞﾝｦ ﾏﾜｽ   F4 ｵﾄ   F7 ｱﾀﾗｼｲ ﾀｲｷｮｸ', 'help line (F7 = SHIFT+F2)')}
+    AVG.update({f'S_I_LV{n}': (f'Level {n}: {t} s average, up to about {2 * t} s', f'Stufe {n}: {t} s im Schnitt, bis etwa {2 * t} s',
+                               f'レベル{n}:平均{t}秒 最長約{2 * t}秒', f'ﾚﾍﾞﾙ{n}: ﾍｲｷﾝ {t}ﾋﾞｮｳ, ｻｲﾁｮｳ ﾔｸ {2 * t}ﾋﾞｮｳ',
+                               f'Level menu: level {n}, {t} seconds per move on average, a single move at most about {2 * t} seconds')
+                for n, t in ((1, 1), (2, 2), (3, 5), (4, 10), (5, 30), (6, 60))})
+    STRINGS = [(s[0], *AVG[s[0]][:3], AVG[s[0]][4]) if s[0] in AVG else s for s in STRINGS]
+    SK.KANA.update({k: v[3] for k, v in AVG.items()})
 
 # The cartridge's own strings (2026.3 cartridge r2): assembled into the -DCART build only, after all others, so the
 # disk edition and CHESS.BIN keep the tables, and the bytes, of 2026.3.
@@ -175,6 +190,22 @@ def kana_text(s):
     return s[3]
 
 
+def shared_tails(kana):
+    """the texts that are the end of another text: {(language, id): ((language, id) of the holder, offset)}. A text ends
+    at its 0, so the shorter one needs no bytes of its own. The level texts name the longest move too, and without this
+    the tables would reach the sprite patterns (main.asm's ASSERT)."""
+    texts = [((lang, s[0]), bytes(encode(kana_text(s) if kana and lang == 'JA' else s[1 + li])))
+             for li, lang in enumerate(LANGS) for s in STRINGS]
+    holders, tails = [], {}
+    for key, b in sorted(texts, key=lambda t: -len(t[1])):      # stable: the first of equal texts holds it
+        host = next(((k, len(h) - len(b)) for k, h in holders if h.endswith(b)), None)
+        if host:
+            tails[key] = host
+        else:
+            holders.append((key, b))
+    return tails
+
+
 def compile_inc(path, kana=False):
     """the language tables; kana=True: the Japanese table in half-width kana (CHESSSTK.BIN), labels prefixed K_.
     Both files start alike: LANGTAB, then the kana font (KANAF), so both sit at the same VRAM addresses."""
@@ -205,9 +236,14 @@ def compile_inc(path, kana=False):
         for sid in ids:
             lines.append(f'        DW {p}{lang}_{sid}')
         lines += cart_only([f'        DW {p}{lang}_{sid}' for sid in cart])
+    tails = shared_tails(kana) if AVGLV else {}
     for li, lang in enumerate(LANGS):
         for s in STRINGS:
-            lines.append(text_line(lang, li, s))
+            if (lang, s[0]) in tails:
+                (hl, hid), off = tails[lang, s[0]]
+                lines.append(f'{p}{lang}_{s[0]} EQU {p}{hl}_{hid} + {off}')
+            else:
+                lines.append(text_line(lang, li, s))
         lines += cart_only([text_line(lang, li, s) for s in CART_STRINGS])
     if kana:   # the kana table is drawn in the Latin layout: report strings much wider than the English one
         for s in STRINGS + CART_STRINGS:
@@ -246,6 +282,15 @@ def drawn_px(t):
     return w
 
 
+def check_level():
+    """the panel's longest level line ("Lv 6  60 s avg." and the mute arrow) fits the panel; the overflows"""
+    import layout
+    s = next(s for s in STRINGS if s[0] == 'S_SEC')
+    rows = [('EN', s[1]), ('DE', s[2]), ('JA', s[3]), ('JA kana', kana_text(s))]
+    w = {n: drawn_px('Lv 6  60' + t + ' \x93') for n, t in rows}
+    return [f'{n}: {v} px, the panel has {layout.PW - 4}' for n, v in w.items() if v > layout.PW - 4] if AVGLV else []
+
+
 def check_status():
     """every status line, in every language and in both Japanese tables, fits the status box; the overflows"""
     import layout
@@ -273,18 +318,21 @@ HELP_IDS = tuple(f'S_H{i}' for i in range(10))
 
 
 def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'panel.asm')):
-    """NAMEF's text as the program draws it (94h, the en dash, as '–')"""
+    """NAMEF's text as the program draws it (94h, the en dash, as '–'); panel.asm has two, AVGLV 1's first"""
     import re
     with open(path, encoding='utf-8') as f:
         lines = f.read().splitlines()
+    found = []
     for line in lines:
         m = re.match(r'NAMEF:\s+DB\s+(.*?),\s*0\s*(;.*)?$', line)
         if m:
             out = ''
             for part in re.findall(r'"[^"]*"|[0-9A-Fa-f]+h', m.group(1)):
                 out += part[1:-1] if part.startswith('"') else chr(int(part[:-1], 16)).replace('\x94', '–')
-            return out
-    raise ValueError(f'no NAMEF in {path}')
+            found.append(out)
+    if len(found) != 2:
+        raise ValueError(f'{len(found)} NAMEF in {path}, 2 expected')
+    return found[0 if AVGLV else 1]
 
 
 def check_help_title(name=None):
@@ -332,6 +380,10 @@ if __name__ == '__main__':
     over = check_help_title()
     if over:
         print('strings.py: the help page\'s title runs into the name line:\n  ' + '\n  '.join(over))
+        sys.exit(1)
+    over = check_level()
+    if over:
+        print('strings.py: the level line is wider than the panel:\n  ' + '\n  '.join(over))
         sys.exit(1)
     compile_inc(sys.argv[1])
     compile_inc(sys.argv[1].replace('strings.inc', 'strings-k.inc'), kana=True)

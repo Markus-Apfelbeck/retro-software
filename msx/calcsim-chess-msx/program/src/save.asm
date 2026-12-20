@@ -440,7 +440,11 @@ KCHAR:  cp      K_SPACE
         ld      a,c
         cp      'a'
         jr      c,.c
+        IF AVGLV
+        ld      a,(KGSH)                ; SHIFT down with the key (bit 0 = 0): a capital
+        ELSE
         ld      a,(KQPRV+6)             ; SHIFT down (row 6 bit 0 = 0): a capital
+        ENDIF
         rra
         jr      c,.c
         res     5,c

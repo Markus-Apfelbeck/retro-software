@@ -249,7 +249,13 @@ ASOFT   EQU RB + 1F66h  ; FSOFT: the soft time limit in UI ticks, ENG_THINK's BC
 APREV   EQU RB + 1F68h  ; FSOFT: the last finished iteration's best move (from, to; from 0FFh: none yet) (2)
 APSC    EQU RB + 1F6Ah  ; FSOFT: its score, biased (2)
 CAND    EQU RB + 1F70h  ; FBOOK: up to 16 offers (from, to), 32 bytes
+        IF MACH = 3
+BKBASE  EQU 0C000h      ; FBOOK on the T100: the book file in the program's RAM, 4 KB at most
+BKEND   EQU 0D0h        ;   (its walk stops at this page: a damaged file)
+        ELSE
 BKBASE  EQU WIN + 3000h ; FBOOK: the book file in its segment (page 2), after kpk-d.bin
+BKEND   EQU 0C0h        ;   (the segment's end)
+        ENDIF
 LBUF    EQU RB + 1FA0h  ; FBOOK: the line being walked, 40 plies (from, to), 80 bytes (to 5FEFh)
 
 ; FPST: the path's kept passed-pawn terms, PPSN places of 32 bytes: +0 1 while kept, +1 the kings (2), +3 the side to move,

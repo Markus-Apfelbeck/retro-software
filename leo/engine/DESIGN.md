@@ -33,7 +33,10 @@ leo/
     engine.a          the search, the evaluation, the table, the test console; LV, TTPS, TTAX, TTNB, TT128
     tables.a ...      the tables (tables.a, tabpst.a, tabgtr.a, pst-t11ks.a, pst2-t11.a, lmrth-0.a, psqv.a,
                       vtinit.a, zinit.a)
-    san.a ...         the SAN module (san.a, sanp.a, sanpd.a, sanzp.a): move text and the typed-move parser
+    avoid.a ...       LV 72: the root's avoid list of the C64's online bot (FAV) and its data avoid-c64.a; kdt.a the
+                      king distance table (FKDT)
+    san.a ...         the SAN module (san.a: sanmv.a the move text, sanpr.a the typed-move parser; sanp.a, sanpd.a,
+                      sanzp.a)
     mach/<machine>.a  the engine's memory map on each machine but the C64 (c128, vc20, pet, nes)
     core.a            the engine alone, for the test harness; cores/<machine>.a puts it on a machine's map
     SIGNATURES        the sha256 of every profile and its node counts on the gate sets
@@ -76,10 +79,45 @@ The machine-conditional code, all of it:
 
 ## 4. The version: LV
 
-`LV` chooses the engine's version, as Xaver's `XV` does: 71 is LEO VII.1, the current engine and the default; 70 is
-LEO VII. LV 70 leaves out exactly the three corrections of LEO VII.1 (MAKE's e.p. square only when an enemy pawn can
+`LV` chooses the engine's version, as Xaver's `XV` does: 72 is LEO VII.2, for the C64 and the C128; 71 is LEO VII.1, the
+default and the newest version on every machine; 70 is LEO VII. LV 70 leaves out exactly the three corrections of LEO VII.1 (MAKE's e.p. square only when an enemy pawn can
 take, PPEV's kept passed-pawn term recorded with its side to move, THINK0's zeroing of the root frame's cells
 FR_DEP[0] and QSPL[0]); every other line is the same.
+
+LV 72 (CalcSim Chess C64 2026.4, C128 2026.2) adds three things to LV 71: a faster node with the same search, the bot form's avoid
+list, and three corrections. The speed and the avoid list:
+
+| Part | Switch | What |
+|---|---|---|
+| SLMAKE | LV | SATK's byte is read before the board; the slots' end is a patched immediate (also THRT's) |
+| PPNEW, PPM3 | LV, FPPS, FPPC | the scan visits the root's pawn slots only and keeps each pawn's file and rank; the white pawns are tested in the scan; the last full test's passers are listed for the kept-pawns path |
+| SEE, PKONE, PPNEW | LV | their hottest cells in zero page $E0-$EF |
+| GEN | FGU | the captures-only slot loop: 2 or 4 copies of its body, or 16 without count and end test |
+| PKONE | FKDT, KDTX | the king distances from a 256-byte table (`kdt.a`) |
+| THINK | KILLT | only the killers it reads are cleared; the table's tail is free for the program |
+| THINK | FAV, AVRUN | listed moves are taken out of the root list in listed positions (`avoid.a`; the C64 bot form only) |
+
+Every switch is 0 at LV 70 and 71, and the assembler refuses anything else. What another machine needs before it takes
+LV 72: sixteen free zero-page cells, and places on its map for the pawn slot lists (SNAP's tail), the passer lists
+(GKEYS' tail) and the pawn file and rank lists (the frames' tails), which are written here for the C64's addresses.
+The C128 has all of them as they are: its engine keeps the C64's addresses in bank 0, $E0-$EF belong to the KERNAL's
+screen editor, which is off while the program runs, and the 80-column shell's cells are $90-$A2 and $C0-$C7.
+
+The three corrections have a switch each, on from LV 72 and off before it, so that LV 70 and LV 71 keep every byte
+(an independent review of 19 December 2026 found the defects in every released form):
+
+| Switch | Correction | Where |
+|---|---|---|
+| `FPRT` | a ponder search sees the repetitions of the game's positions: its root lies one ply past the last recorded key, and the C64 program says so through the operand `RPOFF` | `engine.a` RPG; `program/input.a` PONDER |
+| `F50` | the fifty-move rule in the search: a draw from the hundredth half-move on, unless the side to move is in check | `engine.a` SEARCH |
+| `FDEAD` | K v K, K + one minor v K and K + N + N v K are draws in the evaluation | `engine.a` EVDEAD |
+
+`FPRT` adds no byte to the engine and changes no search but a ponder search. `F50` and `FDEAD` change a search only
+where they fire: of the 1,036 gate positions at depth 4 the C64 core's result differs on 16, all of them positions
+in whose tree one of the two fired. On the same positions taken from a match, searched once as a game position and
+once as PONDER reaches it, LEO VII.1's core disagreed with itself on 357 of 863 and the corrected core on none.
+The three cost 41 bytes in each of the C64's program forms, which have 111 (match), 12 (bot) and 1 (exhibit) left.
+Other machines take them with the rest of LV 72, or alone onto LV 71 (`-DFPRT=1 -DF50=1 -DFDEAD=1`).
 
 The rule for the machines: every machine builds from the one current engine, and a released image stays as
 released. A program's top file names the version of its release (`LV = 70` in the VC 20, PET and NES 2026.1 tops),
@@ -88,8 +126,8 @@ current engine needs on each machine was measured on 19 Dec 2026:
 
 | Machine | LEO VII.1 in the program (LV 71) |
 |---|---|
-| C64 | released (2026.3); the bot form loops ATTKD's rays (FAKU 0) to make room |
-| C128 | released here (2026.1): 16 KB of common RAM and bank 1 leave room to spare |
+| C64 | released (2026.3); the bot form loops ATTKD's rays (FAKU 0) to make room. 2026.4 takes LEO VII.2 (LV 72) |
+| C128 | released here (2026.1): 16 KB of common RAM and bank 1 leave room to spare. 2026.2 takes LEO VII.2 (LV 72): its code ends at $4E00, 512 bytes below the evaluation's difference table at $5000 |
 | VC 20 | fits: the resident part ends at $51EB, 21 bytes below the data at $5200 |
 | PET | 5 bytes too long with all eight rays unrolled (FAKU 2); the rook's rays alone (FAKU 1, the same search) fit |
 | NES | the cartridge's engine fits ($BD20 of $BE00); the test core on the NES map needs FAKU 1 (`cores/nes.a`) |
@@ -101,8 +139,8 @@ every release since LEO I).
 
 | Program | Front end | Its top files | Engine version |
 |---|---|---|---|
-| CalcSim Chess C64 2026.3 | `c64/calcsim-chess-c64/` (program/, book/, the boot loader) | `chess64-exhibit.a`, `-bot.a`, `-match.a`, `-core.a` | LV 71 |
-| CalcSim Chess C128 2026.1 | `c128/calcsim-chess-c128/` (the 80-column shell, the loader) | `chess128-core.a` | LV 71 |
+| CalcSim Chess C64 2026.4 | `c64/calcsim-chess-c64/` (program/, book/, the boot loader) | `chess64-exhibit.a`, `-bot.a`, `-match.a`, `-core.a` | LV 72 (at `-DLV=71` the same files are 2026.3) |
+| CalcSim Chess C128 2026.2 | `c128/calcsim-chess-c128/` (the 80-column shell, the loader) | `chess128-core.a` | LV 72 (at `-DLV=71` the same files are 2026.1) |
 | CalcSim Chess VC 20 2026.1 | `vc20/calcsim-chess-vc20/` (cbm/ shell, vc20/ screen and keys) | `chess-vc20.a`, `bench-vc20.a` | LV 70 |
 | CalcSim Chess PET 2026.1 | `pet/calcsim-chess-pet/` (cbm/ shell, pet/ screen and keys) | `chess-pet.a`, `bench-pet.a` | LV 70 |
 | CalcSim Chess NES 2026.1 | `nes/calcsim-chess-nes/` (the shell, the cartridge, the books) | `nes/core-engine.a` | LV 70 |
@@ -136,7 +174,23 @@ search (the VC 20, the NES) every one of the 1,036 positions gives the C64 core'
 C128 core of the c128-tt8 test also searches the 36 positions at depth 5 in 239,922 nodes, fingerprint
 `7f4013ae6f151c4a`, the figure that test recorded in the harness's model of the MMU and in the museum's C128.
 
-The current engine on every machine (LV 71): the VC 20's and the NES's cores search every position of both sets as
+**LEO VII.2 (LV 72) on the C64.** `core-c64-vii2.prg` is the test core of CalcSim Chess C64 2026.4, `3f339765`, the same
+bytes as the development tree's cut. With the three corrections off (`-DFPRT=0 -DF50=0 -DFDEAD=0`, `f1bd04f2`) it searches
+both sets as `core-c64.prg` does: the same move, score and node count on each of the 1,036 positions, in 3.7 % and 5.5 %
+less machine time. With them on, 1,020 positions keep all three; the other 16 (1 of 36 and 15 of 1,000) each hold a
+draw by one of the two rules in their tree: 15 return to the earlier result with `-DFDEAD=0` alone, one with `-DF50=0`
+alone. Both rules are also tested on 19 positions made for them. The totals are 91,833 nodes, `e600fc55dd60b2af`, and
+2,591,921 nodes, `e177e23741feceb4`.
+
+**LEO VII.2 on the C128.** `core-c128-vii2.prg` (`013a27cc`) is the engine file of CalcSim Chess C128 2026.2. With the three
+corrections off it searches both sets as `core-c128.prg` does (90,843 and 2,576,135 nodes, the same fingerprints) in 3.8 %
+and 5.7 % less machine time. With them on the totals are 90,872 nodes, `c0a3e15ab3dd2f28`, and 2,573,857 nodes,
+`76e81b96181e376b`: 1 of the 36 and 15 of the 1,000 positions change, as on the C64.
+
+The change that brought LV 72 left every row of LV 70 and 71 and every program image of the five machines unchanged, byte
+for byte.
+
+LEO VII.1 on every machine (LV 71): the VC 20's and the NES's cores search every position of both sets as
 the C64's LEO VII.1 core (91,804 and 2,594,199 nodes); the PET's quarter table gives 96,717 and 2,688,115; the
 C128's table 90,843 and 2,576,135 (`SIGNATURES` has every row).
 
@@ -147,11 +201,35 @@ match and core `cd31ee3f`. The VC 20's PRG, disk, tape and bench; the PET's PRG,
 pack's), tape and bench; the NES cartridge; and the C128's disk at LV 70 is the disk of the c128-tt8 test
 (`0c06e0c0`). No byte of any released image changed, so no difference needs explaining.
 
+**(c) Power-on RAM** (since 2026.4). A real machine does not start with zeroed RAM, and a byte that is read before
+anything has set it can change legal moves, a move or a node count on one power-on and not on the next. Every form runs
+on RAM filled with zeros, $FF, the machine's own power-on patterns and random bytes, sixteen fills or more for the
+engine alone and for the program from its file, from its disk and in the bot's form.
+- Engine alone: on 133 positions (captures, en passant, castling, promotion, check) the legal moves before any search
+  equal python-chess's, and moves, scores and node counts equal the zeroed run's; so do 23 games of 30 half-moves.
+- Whole machine: a game typed by both sides with refused illegal moves, moves taken back and replayed, the first
+  search, a new game after a finished one and the book's reply give the same record, pictures, node counts and cycles.
+- Direct test: every operand read from a byte that nothing has set is logged, with the address that reads it.
+- The verdict is hard. A list names the bytes and the read sites that were read in the source and explained; any other
+  byte the program wrote that differs, and any other such read, fails the gate. Equal moves alone are not enough: with
+  the fault of calcsim #4224 put back, only the $FF fill changed a node count, while the random fills differed in
+  memory only.
+- Controls that must fail: LEO VII (2026.2), which has that fault; 2026.4 with the frame reset in THINK removed; 2026.4
+  with one unset byte in the last pixel row of the footer.
+
+**(d) Pictures** (since 2026.4). After every kind of move the screen equals a full redraw of the same position: captures,
+en passant, promotions, castling on both wings and by both sides, moves taken back and replayed, the hint; typed, with the
+cursor, with the joystick and played by the program; on every video standard the machine has. The clocks and the status
+row change with time and are left out. Where the picture depends on the beam (on the C64 the mode switch behind the
+footer, calcsim #4511), the test accepts that one effect by its exact pixels and colours and leaves out no line. The
+exhibit of 2026.3 must fail at every castling (calcsim #4569).
+
 ## 7. Rules for the next change
 
 - Every change to `leo/engine` keeps every row of `SIGNATURES`, or adds a new LV with its own rows and the node
   counts of section 6, measured; an older LV stays buildable byte for byte.
 - A change that is meant to leave the search unchanged shows it node for node on both sets, on every machine.
-- LEO VII.2 (in development on 19 Dec 2026) lands here, as LV 72, not in a machine's folder.
+- LEO VII.2 landed here as LV 72 with CalcSim Chess C64 2026.4; the next version takes the next LV, here and not in a
+  machine's folder.
 - The open pull request that adds FQTT to `c64/calcsim-chess-c64/src/engine` (retro-software #70) has to move to
   `leo/engine`.

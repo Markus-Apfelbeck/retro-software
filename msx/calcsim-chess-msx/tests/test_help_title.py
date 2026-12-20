@@ -5,7 +5,8 @@ The heading starts at pixel 16, the name line ends at pixel 512 - 16 (panel.asm 
 "... 2026.3 Xaver 1" to "... 2026.4 Xaver II", and on the released 2026.4 media the German heading "Tasten und Maus" ran
 under the name; the English one touched it. The build now refuses a heading that leaves less than one Latin space
 (program/tools/strings.py check_help_title), and these tests hold that check to the measured 2026.4 row. 2026.5
-lengthened the name by one more character ("... 2026.5 Xaver III") and 2026.6 by two ("... 2026.6 Xaver III.1");
+lengthened the name by one more character ("... 2026.5 Xaver III") and 2026.6 by two ("... 2026.6 Xaver III.1",
+as wide in 2026.7);
 the headings of revision 2 still leave a space.
 Run: python3 -m unittest discover -s msx/calcsim-chess-msx/tests"""
 
@@ -17,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import strings as ST      # noqa: E402
 import strings_kana as SK  # noqa: E402
 
-NAME = 'CalcSim Chess MSX – 2026.6 Xaver III.1'
+NAME = 'CalcSim Chess MSX – 2026.7 Xaver III.1'
 NAME_24 = 'CalcSim Chess MSX – 2026.4 Xaver II'                       # the name line of 2026.4 and its revision 2
 OLD_H0 = ('Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'ｷｰﾄ ﾏｳｽ')   # the headings of 2026.4 (revision 1)
 

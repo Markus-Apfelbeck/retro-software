@@ -1,6 +1,6 @@
 # name|move|score|nodes: positions/bench.txt at depth 4, the clock frozen, the book off, on build/chess64-core.prg.
 # Scores in centipawns for the side to move; beyond +-6000 a mate score. The harness's fingerprint of all 36
-# (FNV-1a over the move, score and node count of each): 20024aa1a6d74556.
+# (FNV-1a over the move, score and node count of each): e600fc55dd60b2af.
 back-rank mate|d1d8|6999|59
 mate on f7|h5f7|6999|238
 rook mate|h1h8|6999|79
@@ -10,7 +10,7 @@ rook ladder|a2a7|6997|498
 queen and rook|a2a8|6999|120
 rook and king|a7a8|6999|76
 win the queen|d2d5|585|278
-knight fork|b5d6|0|209
+knight fork|b5d6|0|238
 start|d2d4|0|1553
 kiwipete, castling rights removed|e2a6|72|5236
 position 3|b4f4|52|817
@@ -37,4 +37,4 @@ game2 ply 14|d2d4|-133|1978
 game2 ply 19|f8d6|240|3642
 game2 ply 24|c4e2|-528|1821
 game2 ply 29|d8d5|1010|5859
-# total 91804 nodes
+# total 91833 nodes

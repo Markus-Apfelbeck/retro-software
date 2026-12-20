@@ -38,9 +38,9 @@
         DEFINE  MODEL128 0
         ENDIF
         IF MODEL128
-        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGEND (from the engine's zx12831.sym)
+        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGSTK, ENGEND (from the engine's zx128iv.sym)
         ELSE
-        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48t31.sym)
+        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48iv.sym)
         ENDIF
         INCLUDE "gen/version.inc"       ; VERSION (the release name)
 
@@ -415,7 +415,12 @@ START:  di
         ld      i,a
         im      2
         ENDIF
-START2: ld      a,0FFh
+START2:
+        IF !MODEL128                    ; the 128K's engine, Xaver IV, does this in ENG_INIT (xaver core.asm, FQS0)
+        xor     a                       ; QSTG, the generator's stage flag: not 0, and a list of moves lacks the captures.
+        ld      (QSTG),a                ; ENG_INIT up to Xaver III.1 does not set it, only a search does, and RAM is not
+        ENDIF                           ; always 0 here (LOAD after another program; a cartridge at power-on). Cleared
+        ld      a,0FFh                  ; here, not in the engine: its file stays byte for byte (20 Dec 2026)
         ld      (RUNSIDE),a
         ld      (FLAGF),a
         ld      a,1

@@ -1,4 +1,4 @@
-; LEO, the 6502 chess engine of CalcSim Chess (LEO VII.1; LV 70: LEO VII). MicroChess: Copyright 1976 Peter Jennings benlo.com; MIT.
+; LEO, the 6502 chess engine of CalcSim Chess (LEO VII.1; LV 70: LEO VII; LV 72: LEO VII.2, the C64's and the C128's). MicroChess: Copyright 1976 Peter Jennings benlo.com; MIT.
 ; LEO (CalcSim Chess C64's engine, "edition B0" in its history): the engine. CalcSim Chess Poly-88's algorithm
 ; (MicroChess lineage, Copyright 1976 Peter Jennings benlo.com, MIT; completed 2026) as native 6510 code. Every
 ; routine keeps the 8080 routine's name and its effect on the board, the lists and the scores, so that the search
@@ -44,13 +44,36 @@
 ; forms differ in, the engine's constants, and the guards that reject combinations which cannot work.
 ; docs/BUILD-NOTE.md lists every switch and its value in each form.
 ;
-; LV, the engine's version: 71 (the default) LEO VII.1, the current engine; 70 LEO VII, the engine of the releases
+; LV, the engine's version: 72 LEO VII.2 (CalcSim Chess C64 2026.4, C128 2026.2), LEO VII.1's search in fewer cycles, with
+; three corrections (below) and the C64 bot form's avoid list, for the C64's map and the C128's (MACH 0, 1); 71 (the default) LEO VII.1,
+; the newest version on every machine (CalcSim Chess C64 2026.3, C128 2026.1); 70 LEO VII, the engine of the releases
 ; cut before 19 Dec 2026 (CalcSim Chess C64 2026.2, VC 20 2026.1, PET 2026.1, NES 2026.1, whose core was then called
 ; LEO VI.3), kept buildable byte for byte so that those releases can be rebuilt from this one source. LV 70 leaves
 ; out exactly the three corrections of LEO VII.1 (MAKE's e.p. square, PPEV's side to move, THINK0's root frame
 ; cells); every other line is the same in both.
+;
+; LV 72's three corrections (19 Dec 2026) are for defects that an independent review of
+; LEO found in every released form (calcsim #4516, #4517); each has its own switch, on from LV 72, so that a test can
+; take one of them alone onto an older version (-DFPRT=1 on LV 71 is LEO VII.1 with the ponder correction only):
+; - FPRT: the ponder search's root lies one ply past the game's last recorded position, and REPS's reach into the
+;   game's keys says so (RPOFF, at RPG). Without it a ponder search could not see a repetition of a game position,
+;   and on a ponder hit its move was played (#4516). The engine's bytes do not change: the program patches the
+;   operand RPOFF around its ponder search (program/input.a, PONDER).
+; - F50: the fifty-move rule in the search: a node at a half-move clock of 100 or more is a draw unless its side is
+;   in check (then the search goes on, and a mate on the hundredth half-move counts, as for the arbiter) (#4517).
+; - FDEAD: dead material in EVAL: no pawns and K v K, K + one minor v K, or K + N + N v K is a draw (#4517).
+; With all three off the engine is LV 71's byte for byte; F50 and FDEAD change the search only where they fire.
 !ifndef LV { LV = 71 }
-!if (LV != 70) & (LV != 71) { !error "LV is 70 (LEO VII) or 71 (LEO VII.1)" }
+!if (LV != 70) & (LV != 71) & (LV != 72) { !error "LV is 70 (LEO VII), 71 (LEO VII.1) or 72 (LEO VII.2)" }
+!ifndef MACH { MACH = 0 }
+; LV 72 needs sixteen zero-page cells, $E0-$EF, and the unused ends of SNAP, GKEYS and the frames (PSLW, PCLW, PPFW below).
+; The C128 keeps the C64's addresses in RAM bank 0, so the lists lie where they lie on the C64; $E0-$EF are the KERNAL screen
+; editor's there, which is off once the program runs, and the 80-column shell's own cells are $90-$A2 and $C0-$C7. The other
+; machines move pages and use the zero page differently: their maps have to name a place for each before they take LV 72.
+!if (LV >= 72) & (MACH > 1) { !error "LV 72 (LEO VII.2) is written for the C64's and the C128's map: its zero-page cells $E0-$EF and the lists in SNAP's, GKEYS' and the frames' tails have no place on this machine's map yet" }
+!ifndef FPRT { FPRT = (LV >= 72) }
+!ifndef F50 { F50 = (LV >= 72) }
+!ifndef FDEAD { FDEAD = (LV >= 72) }
 ; TTPS, the transposition table's plane stride: $100 (the default) is 256 buckets of two slots in 14 pages; $80
 ; and $40 keep the two slots and the seven planes in 128 or 64 buckets (the bucket is then ZK & TTBM instead of ZK).
 ; This changes the search, by design and only where a machine sets it: the PET's 32 KB hold a quarter of the table.
@@ -126,6 +149,43 @@ NSMIN = $60	; FNSTK: the lowest stack pointer at which a null move may start (th
 !ifndef FNOGK { FNOGK = 0 }	; 1 in the match form and the test core: no 16-bit game keys (GKEYS, POSKEY, GKADR, REPCNT);
 				; they serve only the shell's fivefold count (the arbiter's in the match form) and the
 				; visitor's threefold claim. The search's repetition test reads ZK, ZKS and ZGK only.
+; (LEO VII.2, LV 72) the speed parts. Each leaves the search bit-identical (the same move, score, depth and node count on
+; every gate position; the bench fingerprint): only the cycles change. At LV 72 always: SLMAKE reads SATK's byte
+; before the board (SM1); PPNEW scans the root's pawn slots only (PSLW, PSLB) and keeps each pawn's file and rank for
+; the passer test (PPFW .. PPRB), and tests the white pawns in the same pass (PPI1); PPM3's passers are listed for the
+; kept-pawns path (PCLW, PCLB); the loop ends of SLMAKE and THRT are patched immediates; hot cells in zero page
+; (vars.a). The switches below are the ones the C64's forms set differently, for their room
+; (../c64/calcsim-chess-c64/docs/BUILD-NOTE.md); at LV 70 and 71 they are 0, the old code.
+!ifndef FGU { FGU = 16 * (LV >= 72) }	; GEN's captures-only slots: 0 the loop, 2 or 4 copies of its body, 16 (no count, no end test)
+!ifndef FPPS { FPPS = 1 * (LV >= 72) }	; PPNEW's clear of the files' masks over files 1-8 only: 1 unrolled, 2 a loop (38 B less)
+!ifndef FPPC { FPPC = 1 * (LV >= 72) }	; the kept-pawns path's head (PPM3's): 1 inline with a flag, 2 a shared subroutine (11 B less)
+!ifndef FKDT { FKDT = 1 * (LV >= 72) }	; PKONE's king distances from the 256-byte table KDT (engine/kdt.a), inline: 10 cycles, not 60-75
+!ifndef KDTX { KDTX = 0 }	; where KDT lives: 0 after the core's code, 1 in the C64 match form's GKEYS block
+!ifndef KILLT { KILLT = 0 }	; 1 in the C64 programs at LV 72: THINK clears only the killers of the MAXPLY plies it reads;
+				; KILLS' tail holds the shell's game cells
+!ifndef FAV { FAV = 0 }		; the root's avoid list (engine/avoid.a): THINK takes every move that the list AVT names for
+				; the root's Zobrist key out of the legal root list, unless it is the last move (the C64 bot form)
+!ifndef AVRUN { AVRUN = 0 }	; FAV in a program: the avoid block's run address inside MAIN's copy of the high block
+!if (FGU != 0) & (FGU != 2) & (FGU != 4) & (FGU != 16) { !error "FGU is 0, 2, 4 or 16" }
+!if (FPPS > 2) | (FPPC > 2) { !error "FPPS and FPPC are 0, 1 or 2" }
+!if (LV < 72) & ((FGU != 0) | (FPPS != 0) | (FPPC != 0) | (FKDT != 0) | (KILLT != 0) | (FAV != 0)) { !error "FGU, FPPS, FPPC, FKDT, KILLT and FAV are LEO VII.2's (LV 72)" }
+!if (LV >= 72) & ((FPPS = 0) | (FPPC = 0)) { !error "LV 72's pawn scan is written with FPPS 1 or 2 and FPPC 1 or 2" }
+!ifndef CODEHI { CODEHI = 0 }	; (the programs set 1: the resident high block)
+!if FAV & CODEHI & (AVRUN = 0) { !error "FAV in a program needs AVRUN (the avoid block's place in the high block's copy)" }
+PPCF	= $e0		; (LV 72) PPM3's entry flag: $80 PPM3C (the listed passers), 0 PPM3 (FPPC 1; zero page)
+PCLW	= $6de2		; (LV 72) the white passers' squares (8), the black ones' (8), their counts: GKEYS' unused
+PCLB	= PCLW + 8	; tail $6DE2-$6DF3 (GKEYS is 802 bytes from $6AC0; the C64 match form's GKEYS block ends below)
+PCNW	= PCLW + 16
+PCNB	= PCLW + 17
+PSLW	= SNAP + 256 + POSLEN	; (LV 72) white's pawn slots (8), black's (8, as slot - 16), and the two counts:
+PSLB	= PSLW + 8		; SNAP's alignment tail $6326-$633F (made by CALCSC)
+PSNW	= PSLW + 16
+PSNB	= PSLW + 17
+PPFW	= FRAMES + $30	; (LV 72) the white pawns' files and ranks, the black ones': the unused tails (plies 48-63)
+PPRW	= FRAMES + $38	; of FR_AL and FR_AH (a frame cell is indexed by PLY < MAXPLY, or PLY - 1); search-time
+PPFB	= FRAMES + $70
+PPRB	= FRAMES + $78
+!if MAXPLY > $30 { !error "the pawn file and rank lists lie in the frames' cells of plies 48-63" }
 ; FAVGCAP, the average-time level with a bounded debt: after n searched moves the machine time used is at most L x n
 !ifndef LCDEF { LCDEF = 888 }	; L in ticks for the test core (14.8 s at 60 Hz); the shell sets LCRED for PAL or NTSC
 APOST = 12	; ticks kept back for the time after THINK until the reply is shown (0.2 s; measured at most 0.126 s)
@@ -162,6 +222,9 @@ FTPPH = FTP & FPC	; the phase of the tapered evaluation kept in PHASE beside the
 !if FSENT & (FSBX = 0) { !error "FSENT needs FSBX" }
 !if FKZ & FKA { !error "FKZ replaces FKA: not both" }
 !if FTP & (1 - FPC) & (1 - FEP) { !error "FTP needs the piece counts EPCN (FPC or FEP: e.g. FMU)" }
+!if FDEAD & (1 - FPC) & (1 - FEP) { !error "FDEAD reads the piece counts EPCN (FPC or FEP)" }
+!if FPRT & (1 - FREP) { !error "FPRT corrects REPS, which FREP builds" }
+!if FDEAD & (1 - FTPPH) { !error "FDEAD sits on EVAL's low-phase path, which reads PHASE (FTPPH)" }
 !if FASP & FQV { !error "FASP uses FQV's reserved cells $74F2-$74F5" }
 !if FCWA & (1 - FREP) { !error "FCWA needs FREP" }
 !if FCWA & FQV { !error "FCWA uses FQV's reserved cell $74F6" }
@@ -431,8 +494,19 @@ CALCSC
 	sta SCORE
 	sta SCORE+1
 	sta SCOREE		; (t6, FTP) eg - mg starts at 0 too; SCADD below adds to both (LEO V)
+!if LV >= 72 {
 	sta SCOREE+1
 	sta TC
+	sta PSNW		; (LV 72) the pawn slot lists, made below
+	sta PSNB
+	sta PPW			; (LV 72) the masks' guards beside files a and h: 0 for good (PPNEW clears 1-8 only)
+	sta PPW+9
+	sta PPB
+	sta PPB+9
+} else {
+	sta SCOREE+1
+	sta TC
+}
 	sta PPOK
 	sta PPOKP
 	sta ZK
@@ -451,6 +525,28 @@ CS1	ldy TC
 	clc
 	adc #1
 	sta EPCN,y
+!if LV >= 72 {
+; (LV 72) the slots that hold a pawn, per colour in rising slot order (black's as slot - 16). CALCSC runs at every
+; THINK (SETEND) and at every position set from outside, so the lists are those of the search's root. Below the root
+; a pawn can leave its slot (captured, or promoted: the slot then holds another piece) and come back on UNMAKE, but no
+; pawn ever enters a slot that held none (a piece keeps its slot for life): the root's lists hold every slot a pawn can
+; occupy anywhere in the tree, and PPNEW's scan over them visits the pawns in the old 15..1 order.
+	lda BRD,x
+	cmp #1
+	bne +
+	ldy PSNW
+	lda TC
+	sta PSLW,y
+	inc PSNW
+	bne CS2			; (always)
++	cmp #9
+	bne CS2
+	ldy PSNB
+	lda TC
+	and #15
+	sta PSLB,y
+	inc PSNB
+}
 CS2	inc TC
 	lda TC
 	cmp #32
@@ -1304,8 +1400,14 @@ GEN	lda MVPUT+1		; (LEO III) AST's pages = MVPUT's page (ASCHK inline)
 	clc
 	adc #16
 	ldx CAPONL
+!if FGU = 16 {
+	bne GNC1		; (FGU 16: no end test, and GNF0 lies past the 16 copies)
+	jmp GNF0
+} else {
 	beq GNF0
 	sta GNCE+1
+}
+!if FGU = 0 {
 GNC1	lax PLIST,y
 	bmi GNCX
 	sty GSLOT
@@ -1320,6 +1422,49 @@ GNCX	iny
 GNCE	cpy #32
 	bne GNC1
 	rts
+} else {
+; (LEO VII.2, FGU) the captures-only slot loop unrolled. FGU 2 or 4: each copy is the loop's body with its own patched
+; JSR, and the end test (CPY, BNE: 5 cycles) runs once per FGU slots; a side's slots are 16 and its first is even, so
+; the copies never run past GNCE's end. FGU 16: the side's 16 slots as 16 copies, Y the side's first slot (0 or 16)
+; throughout: no slot count, no end test, and the slot never stored (GSLOT keeps the base for the reload after each
+; piece's JSR). The same slots in the same order either way: the list, its order and every score are the loop's.
+!if FGU = 16 {
+!macro gncf .k {
+	lax PLIST + .k,y
+	bmi .x
+	stx GFROM
+	ldy BRD,x		; (the code straight into Y)
+	sty GCODE
+	lda GT3+16,y		; the captures-only half
+	sta .j+1
+.j	jsr GTR			; (patched low byte, as GJSR)
+	ldy GSLOT
+.x
+}
+GNC1	sty GSLOT		; (Y = the side's first slot)
+	!for i, 0, 15 { +gncf i }
+	rts
+} else {
+!macro gncb {
+	lax PLIST,y
+	bmi .x
+	sty GSLOT
+	stx GFROM
+	ldy BRD,x		; (the code straight into Y)
+	sty GCODE
+	lda GT3+16,y		; the captures-only half
+	sta .j+1
+.j	jsr GTR			; (patched low byte, as GJSR)
+	ldy GSLOT
+.x	iny
+}
+GNC1
+	!for i, 1, FGU { +gncb }
+GNCE	cpy #32			; (self-modified: the end slot)
+	bne GNC1
+	rts
+}
+}
 GNF0	sta GENE+1
 	ldx #$ff		; (Y holds the slot)
 	stx GCODE
@@ -3048,7 +3193,11 @@ EVL11	cpx #6
 	jmp EVS3
 EVL5	cpx #3
 	bcs +
+!if FDEAD {
+	jmp EVDEAD		; phase 0-2: dead material first (FDEAD), then q = 0, k = 8: RV = mg + e
+} else {
 	jmp EVADD		; phase 0-2: q = 0, k = 8: RV = mg + e
+}
 +	+x7rv			; phase 3-5: q = 1, k = 7
 	jmp EVS3
 EVAL	ldx PHASE		; X = the phase (kept by MAKE/UNMAKE)
@@ -3212,7 +3361,11 @@ PPPW	lda PPOKP		; (LEO VII) PPOK clear: a capture or pawn move since; the pawns 
 PPKM	lda #0
 	sta PPCV
 	sta PPCV+1
+!if FPPC {
+	jmp PPM3C		; (LV 72) the passers of the last full test, not every pawn tested again
+} else {
 	jmp PPM3
+}
 	jmp PPNEW
 PPADD	lda PPCV		; RV += the term
 	clc
@@ -3231,6 +3384,168 @@ PPNEW
 	lda #0
 	sta PPCV
 	sta PPCV+1
+!if LV >= 72 {
+	sta PPNW
+	sta PPNB
+!if FPPS = 1 {
+	!for f, 1, 8 {		; (LEO VII.2) the files' masks; PPW, PPB + 0 and + 9 (the guards beside files a and h, which
+	sta PPW + f		; the passer test reads) are zeroed by CALCSC and written by nobody: 64 cycles, not 150
+	sta PPB + f
+	}
+} else {
+	ldx #8			; (LEO VII.2, FPPS 2) files 1-8 only, as a loop: 120 cycles, not 150
+-	sta PPW,x
+	sta PPB,x
+	dex
+	bne -
+}
+; (LEO I) no table: the pawns of each colour, the pawn's rank bit set in the scan; with the piece counts a side
+; without pawns is not scanned. (LEO VII.2) The scan visits only the root's pawn slots (PSLB, PSLW: CALCSC), from
+; the highest down, the same pawns in the same order as a scan of the slots 15..1, which spent 20 cycles on each of the
+; 15 slots, pawn or not. The black pawns come first and keep their file and rank for the passer test (PPFB, PPRB);
+; the white pawns are scanned and tested in one pass after them (PPI1), since their test reads only the black masks.
+	lda EPCN+9
+	beq PPM3
+	ldy PSNB
+	beq PPM3
+PPS5	ldx PSLB-1,y		; the slot
+	lda PLIST+16,x		; its square
+	bmi PPS6		; ($CC: captured)
+	tax
+	lda BRD,x
+	cmp #9
+	bne PPS6		; promoted
+	txa			; the square, and its file and rank kept for the passer test (PPFB, PPRB)
+	ldx PPNB
+	sta PPLB,x
+	and #7
+	sta PPFB,x
+	sta TL
+	lda PPLB,x
+	lsr
+	lsr
+	lsr
+	lsr
+	sta PPRB,x
+	inc PPNB
+	tax
+	lda PPBIT,x
+	ldx TL
+	ora PPB+1,x
+	sta PPB+1,x
+PPS6	dey
+	bne PPS5
+!macro ppm3h {			; PPM3's head, also PPM3C's: TE from ENDG, the pawn endings' part
+	lda ENDG		; $08 -> 0 (middle game), $80 -> 8 (end game)
+	lsr
+	lsr
+	lsr
+	lsr
+	sta TE
+	lda PHASE		; a pawn ending: PPCV (0 here) = (white's pawns - black's) x 2^PESS
+	bne .pen0
+	lda EPCN+1
+	sec
+	sbc EPCN+9
+	sta PPCV
+	ora #$7f		; the high byte: the difference's sign
+	bmi +
+	lda #0
++	ldx #PESS
+-	asl PPCV
+	rol
+	dex
+	bne -
+	sta PPCV+1
+.pen0
+}
+; (LEO VII.2) PPM3C, PPKM's entry: the pawns are those of the last full computation, so its passers are too; PPM3
+; lists their squares (PCLW, PCLB) in its order, and PPM3C gives each its value and its kings' term (PPWV, PPBV:
+; PKONE) as PPM3 does, without testing every pawn again. ENDG, PHASE and the kings are read afresh. FPPC 1: PPCF (zero
+; page, search-time) tells the head's two exits apart; FPPC 2: the head is a subroutine shared by both entries.
+!if FPPC = 2 {
+PPM3	jsr PPM3S
+} else {
+PPM3	lda #0			; (the scan falls through to here: PPM3C lies past PPNEW's end)
+	sta PPCF
+PPM3H	+ppm3h
+	bit PPCF
+	bpl +
+	jmp PPC0		; (PPC0 lies past PPNEW's end)
++
+}
+	lda #0			; this test's passers, listed for PPM3C
+	sta PCNW
+	sta PCNB
+; the white pawns: scanned and tested in one pass. No white list; each pawn's file and rank are formed once for the
+; test and once for the white mask the black test reads. The passers are found in the scan's order, the reverse of a
+; list loop's; PPCV is a sum of 16-bit terms (rank values, kings' terms, the pawn endings' high-byte bonus) and PCLW's
+; order is read by nobody but sums, so the term is the same.
+	lda EPCN+1
+	beq PPP2
+	ldy PSNW
+	beq PPP2
+PPI1	ldx PSLW-1,y		; the slot
+	lda PLIST,x		; its square
+	bmi PPI3		; ($CC: captured)
+	tax
+	lda BRD,x
+	cmp #1
+	bne PPI3		; promoted
+	stx PPNW		; the square (PPNW holds no count here)
+	txa
+	and #7
+	tax
+	lda PPB,x		; no black pawn ahead on the files f-1, f, f+1
+	ora PPB+1,x
+	ora PPB+2,x
+	sta TL
+	lda PPNW
+	lsr
+	lsr
+	lsr
+	lsr
+	tax			; the rank (0-7)
+	lda TL
+	and PPAHD,x
+	bne PPI2
+	lda PPNW		; a passer: into PCLW, then its value and kings' term (PPWV keeps Y)
+	ldx PCNW
+	sta PCLW,x
+	inc PCNW
+	jsr PPWV
+PPI2	lda PPNW		; the pawn's bit in the white mask (PPWV's PKONE leaves TL spoiled: formed again)
+	and #7
+	sta TL
+	lda PPNW
+	lsr
+	lsr
+	lsr
+	lsr
+	tax
+	lda PPBIT,x
+	ldx TL
+	ora PPW+1,x
+	sta PPW+1,x
+PPI3	dey
+	bne PPI1
+PPP2	ldy PPNB		; black pawns: no white pawn on a lower rank of the files f-1, f, f+1
+	beq PPP4
+PPP3	ldx PPFB-1,y		; the file and the rank from the scan
+	lda PPW,x
+	ora PPW+1,x
+	ora PPW+2,x
+	ldx PPRB-1,y
+	and PPBEH,x
+	bne PPP3N
+	lda PPLB-1,y		; a passer: into PCLB, then its value and kings' term (PPBV)
+	ldx PCNB
+	sta PCLB,x
+	inc PCNB
+	jsr PPBV
+PPP3N	dey
+	bne PPP3
+} else {
 	sta PPNW
 	sta PPNB
 	ldx #9
@@ -3367,6 +3682,7 @@ PPP3	ldx PPLB-1,y
 	jsr PKONE
 PPP3N	dey
 	bne PPP3
+}
 PPP4
 	lda #1
 	sta PPOK
@@ -3380,6 +3696,69 @@ PPP4
 	sta PKST
 }
 	jmp PPADD
+!if LV >= 72 {
+!if FPPC = 2 {
+PPM3S	+ppm3h			; PPM3's head for both entries
+	rts
+PPM3C	jsr PPM3S		; PPKM's entry: the head, then the listed passers
+} else {
+PPM3C	lda #$80		; PPKM's entry: the head, then PPC0
+	sta PPCF
+	jmp PPM3H
+}
+PPC0	ldy #0			; PPM3C's passers, in PPM3's order
+-	cpy PCNW
+	beq +
+	lda PCLW,y
+	jsr PPWV
+	iny
+	bne -			; (always)
++	ldy #0
+-	cpy PCNB
+	beq +
+	lda PCLB,y
+	jsr PPBV
+	iny
+	bne -			; (always)
++	jmp PPP4
+; PPWV, PPBV (LEO VII.2): a white / black passer on square A: PPCV gets its rank value (PPV, the row TE) and its kings'
+; term (PKONE), as PPM3's loops added them. Keep Y (PKONE keeps it).
+PPWV	pha
+	lsr
+	lsr
+	lsr
+	lsr
+	ora TE
+	tax
+	lda PPV,x
+	clc
+	adc PPCV
+	sta PPCV
+	bcc +
+	inc PPCV+1
++	pla
+	ldx #0
+	jmp PKONE
+PPBV	pha
+	lsr
+	lsr
+	lsr
+	lsr
+	eor #7			; relative rank 7 - r
+	ora TE
+	tax
+	lda PPV,x
+	sta TL
+	sec
+	lda PPCV
+	sbc TL
+	sta PPCV
+	bcs +
+	dec PPCV+1
++	pla
+	ldx #16
+	jmp PKONE
+}
 ; PKONE (LEO VII): PPCV (White's view) += the kings' proximity term of one passed pawn, W x k, where the defender's
 ;   king counts twice: k = 2 dist(Black's king, S) - dist(White's king, S) for a white passer,
 ;   dist(Black's king, S) - 2 dist(White's king, S) for a black one;
@@ -3398,7 +3777,19 @@ PPP4
 ; The term depends on the kings, so PPEV's kept term also needs both kings where they stood (PKKW, PKKB).
 ; Called from PPNEW for each passed pawn: A = the pawn's square, X = 0 (White's passer) or 16 (Black's). Keeps Y and
 ; TE (PPNEW's loop index and phase); clobbers A, X, TL and the PK* cells. About 150 cycles a passer.
-PKOY	rts			; PKONE's early exits
+PKOY	rts
+!if FKDT {
+; (LEO VII.2, FKDT) KDIST inline: A = dist(the king on A, PKS), X = the difference. KDT[v] (engine/kdt.a) holds what
+; KDIST below makes of v = ((A | $88) - PKS) & $FF: max(|(v & 15) - 8|, |(v >> 4) - 8|), the Chebyshev distance for
+; any two squares; the same function of the same byte, so the same value for every input (a captured king's $CC too).
+!macro kdist {
+	ora #$88
+	sec
+	sbc PKS
+	tax
+	lda KDT,x
+}
+}			; PKONE's early exits
 ; PKONE: the kings' distances to one passer's stop square (see above): the defender's counts twice.
 PKONE
 	stx PKF
@@ -3442,7 +3833,11 @@ PKOR	lsr
 	cpx #16
 	bcc +
 	lda PLIST
+!if FKDT {
++	+kdist
+} else {
 +	jsr KDIST
+}
 	clc
 	sbc TL
 	sta TL			; d - n - 1
@@ -3467,10 +3862,17 @@ PEQR	lda PEQA
 	sta PKS
 PEQX
 	lda PLIST+16
+!if FKDT {
+	+kdist
+	sta TL			; dist(Black's king, S)
+	lda PLIST
+	+kdist			; A = dist(White's king, S)
+} else {
 	jsr KDIST
 	sta TL			; dist(Black's king, S)
 	lda PLIST
 	jsr KDIST		; A = dist(White's king, S)
+}
 	ldx PKF
 	bne +
 	asl TL			; White's passer: Black's king counts twice
@@ -3505,6 +3907,7 @@ PKOX	rts
 ; (A OR $88) - PKS holds both differences, each plus 8, one per nibble; neither nibble borrows from the other,
 ; because each is at least 1: the 0x88 board's spare bits as a guard, the same property that lets DIRT be indexed
 ; by a plain difference (INITT). Keeps Y; clobbers X and PKT2.
+!if FKDT = 0 {
 KDIST	ora #$88
 	sec
 	sbc PKS
@@ -3528,7 +3931,11 @@ KABS	sec			; A = |A - 8|
 	eor #$ff
 	adc #1			; (C clear: the two's complement)
 +	rts
-; PPSQ: for the square in A: X = its file, A = its rank's bit
+}
+; PPSQ: for the square in A: X = its file, A = its rank's bit. (LV 72) No path calls it, since the pawn scans keep
+; each pawn's file and rank; the C64 forms with FPPS 2 still carry its 17 bytes (the development tree's guard (1 - FPPS)
+; is true for FPPS 2 too), kept so that the release reproduces the gated builds byte for byte.
+!if (LV < 72) | (FPPS = 2) {
 PPSQ	tax			; (LEO I: Y is kept by not using it)
 	and #7
 	sta TL
@@ -3541,6 +3948,7 @@ PPSQ	tax			; (LEO I: Y is kept by not using it)
 	lda PPBIT,x
 	ldx TL
 	rts
+}
 PPBIT	!byte 1, 2, 4, 8, 16, 32, 64, 128
 PPAHD	!byte $fe, $fc, $f8, $f0, $e0, $c0, $80, $00	; the ranks above r
 PPBEH	!byte $00, $01, $03, $07, $0f, $1f, $3f, $7f	; the ranks below r
@@ -3895,8 +4303,22 @@ RPYES	lda #0
 	rts
 ;  RPG: the distance reaches past the root: compare with the game's keys, ZGK[NPLY - (RI - PLY)], whose four
 ;  bytes lie two pages apart (4 planes of 512 bytes), hence "inc PT2+1" twice per byte.
-RPG	eor #$ff		; A = PLY - RI (negative): RI - PLY = -A
+;  (LEO VII.2, FPRT; calcsim #4516) That index holds when the search's root is the game's last recorded position,
+;  ZGK[NPLY], as after GAMEMV. A ponder search starts one ply further on: PONDER makes the expected reply on the
+;  board only (MAKE, UIX = 0) and NPLY and ZGK never see it, so its root is the game's position NPLY + 1 and a
+;  position d plies before that root is ZGK[NPLY + 1 - d]. Until LEO VII.2 every such read landed one ply too far
+;  back, on a key with the other side to move that could never match: a ponder search saw the repetitions of its
+;  own path but none of the game's, and on a ponder hit its move was played (found by the review of 19 Dec 2026 in
+;  a position where the game-path search scored a repeating check 0 and the ponder path -1189 to -2025). RPOFF is
+;  the immediate below: 1, the distance as it stands, in every search; the program writes 0 there for its ponder
+;  search and 1 back after it (program/input.a, PONDER), so ZT = d - 1 and the read is ZGK[NPLY - d + 1]. A ponder
+;  search never reads ZGK[NPLY + 1] (d >= 1: RI > PLY here), so nothing has to be stored for the ponder root itself.
+;  The engine's bytes are the same with or without FPRT; only the symbol is new.
+RPG	eor #$ff		; A = PLY - RI (negative): RI - PLY - 1 = A after the EOR
 	clc
+!if FPRT {
+RPOFF	= * + 1			; (FPRT) the operand: 1 in a game search, 0 in a ponder search (one ply past ZGK[NPLY])
+}
 	adc #1
 	sta ZT
 	lda NPLY		; PT2 = ZGK + NPLY - (RI - PLY); stop below the game's start
@@ -4234,7 +4656,11 @@ SLMAKE	txa
 	sta SEEEND		; the list's next entry: the list begins where the slots do and never overtakes them
 	clc
 	adc #16
+!if LV >= 72 {
+	sta SM0C + 1		; (LV 72) the slots' end as SM0's immediate: 1 cycle less for each of 16 slots, 1 more here
+} else {
 	sta SEEBS		; (until SEELVA's search) the slots' end
+}
 	lda #<(SATK + $80)	; (FSATK 2) SMOP's operand: SATK + $80 - SEET, so that SMOP reads the entry of from - SEET
 	sec			; at SATK + $80 + from - SEET with X = from itself (squares are 0..$77: no wrap)
 	sbc SEET
@@ -4244,6 +4670,27 @@ SLMAKE	txa
 	sta SMOP + 2		; (A: SATK's page or the next, not 0)
 	bne SM1			; (always)
 SM0	iny			; the next slot
+!if LV >= 72 {
+SM0C	cpy #0			; (patched: the slots' end)
+	beq SMEND
+SM1	ldx PLIST,y
+	cpx #$cc
+	beq SM0			; captured in the game
+; (LV 72) the geometry first: SATK's byte for this square is 0 for most slots (no line, no knight's or pawn's step to
+; SEET), and such a slot is done after LDX, CPX, BEQ, LDA, BEQ (15 cycles; 30 before). A slot that passes takes the
+; board's test and KMSK's as before, with SATK's byte held in SMAND's immediate operand: the same three filters
+; (captured in the game, off the board in this SEE, no kind of this piece reaches SEET), so the same list.
+SMOP	lda $ffff,x		; (patched above) the kinds that reach SEET from X
+	beq SM0
+	sta SMAND + 1
+	lda BRD,x
+	beq SM0			; the first capturer, already off the board: it does not come back in this SEE
+	sta TD			; the piece's code
+	tax
+	lda KMSK,x
+SMAND	and #0			; (patched: SATK's byte) ... and this piece's kinds
+	beq SM0
+} else {
 	cpy SEEBS
 	beq SMEND
 SM1	ldx PLIST,y
@@ -4256,6 +4703,7 @@ SMOP	lda $ffff,x		; (patched above) the kinds that reach SEET from X
 	ldx TD
 	and KMSK,x		; ... and this piece's kinds
 	beq SM0
+}
 	and #SDF | SOF
 	beq SMK0		; a pawn, a knight, a king, or a slider next to the target: nothing can stand between
 	lda PLIST,y		; a slider further away: the step still to walk, DIRT[SEET - from]
@@ -4947,10 +5395,17 @@ THRT	ldx MTO
 	tay			; the side to move's first slot (0 or 16): its king, never a victim
 	clc
 	adc #16
+!if LV >= 72 {
+	sta THRE + 1		; (LV 72) the slots' end as THR0's immediate
+THR0	iny
+THRE	cpy #0			; (patched: the slots' end)
+	beq THRNO
+} else {
 	sta TA			; the slots' end
 THR0	iny
 	cpy TA
 	beq THRNO
+}
 	ldx PLIST,y
 	bmi THR0		; captured ($CC)
 THOP	lda SATK,x		; (patched low byte) the kinds that reach X from MTO, reversed
@@ -5572,6 +6027,28 @@ FRSV	+frsv
 ;   ZPATCH patch operands the same way.
 ; (LEO I) The node count's and the repetition test's fast paths are inline. NODEC stays the address of the count (the
 ; harness's abort hook sits on it).
+!if FDEAD {
+; EVDEAD (LEO VII.2, FDEAD; calcsim #4517), EVAL's dead material: with no pawns on the board, phase 0 is K v K and
+; phase 1 K + one minor v K; at phase 2 the two sides' knight counts ORed are 2 only for K + N + N v K (the two
+; knights are the whole phase; N v N and B v N give 1, a rook or two bishops 0), so one LSR leaves NZ for it alone.
+; Those positions are draws: the side with the piece cannot force mate (K + N + N mates only after a defender's
+; error, and the search finds such a mate as a mate, without the evaluation). Before LEO VII.2 the tables valued
+; K + B v K at +295 and K + N + N v K at +565, and the engine declined a capture that left such a position at -201
+; (the review of 19 Dec 2026). EVAL comes here only on its phase 0-2 path (EVL5), so no other EVAL pays a cycle.
+; In: X = the phase, A = e's high byte (EVLO's). 26 bytes; they stand in front of SEARCH so that the draw is a short
+; branch to SRDRW, and away from EVAL, whose head reaches EVLO and EVM8 by short branches.
+EVDEAD	lda EPCN+1		; white or black pawns: not dead
+	ora EPCN+9
+	bne EVL0
+	cpx #2
+	bcc SRDRW		; phase 0 or 1: RV = the draw and RTS
+	lda EPCN+2		; phase 2: N + N v K?
+	ora EPCN+10
+	lsr
+	bne SRDRW
+EVL0	lda SCOREE+1		; A = e's high byte again, as EVLO left it
+	jmp EVADD
+}
 SEARCH
 NODEC	inc NODES		; count a node; every 16 nodes (and at each carry) the clock: NCS
 	lda NODES		; (LEO III) no BEQ for the carry: a low byte of 0 gives 0 under any mask, so NCS
@@ -5588,9 +6065,16 @@ SRNQ	lda ABORT
 	lda HMC			; a repetition (of the path or the game): a draw; none while the half-move clock < 4
 	cmp #4
 	bcc +
+!if F50 {
+	cmp #100		; (LEO VII.2, F50; calcsim #4517) the fifty-move rule: from the hundredth half-move
+	bcc SRREP		; without a capture or a pawn move the game is drawn, unless that move mated. Not in
+SR50	jsr INCK		; check: a draw. In check: the node is searched (a mate is a mate; else every evasion
+	beq SRDRW		; but a capture or a pawn move meets this test again one ply down). The arbiter's order
+SRREP				; is the same (mate first, then the clock). 9 bytes; at HMC < 100 two compares more.
+}
 	jsr REPS
 	bne +
-	+ldw RV, $8000
+SRDRW	+ldw RV, $8000		; (SRDRW: the draw, also EVAL's for dead material, FDEAD)
 	rts
 +
 	lda PLY
@@ -6972,14 +7456,25 @@ THTM	stx TLIMIT
 	lda #$0f		; the clock every 16 nodes until the last TNEARF frames
 	sta NCMASK
 	jsr SETEND
+!if KILLT {
+	lda #$ff		; (LV 72, the C64 programs) the killers of plies 0..MAXPLY-1, the only ones read (SETKIL and
+	ldx #4 * MAXPLY		; KILUPD run below MAXPLY): KILLS' tail holds the shell's game cells (program/disp.a)
+-	sta KILLS-1,x
+	dex
+	bne -
+} else {
 	lda #$ff
 	ldx #0
 -	sta KILLS,x
 	inx
 	bne -
+}
 	jsr GENLEG
 	+mvw RMHI, MVHI
 	+ldw RMLO, MVSTK
+!if FAV {
+	jsr RAVOID		; (LV 72, the C64 bot form) the avoid list's moves out of the root list, before the sort,
+}				; the one-move test and the book (whose candidate must be in the list)
 	jsr RSORT
 	+ldw HLp, MVSTK
 	jsr SETBST
@@ -7202,6 +7697,9 @@ SETBST	ldy #2
 	dey
 	bpl -
 	rts
+!if FAV & (CODEHI = 0) {
+!source "engine/avoid.a"		; (LV 72) RAVOID and the list inline (a core); a program has them in the high block
+}
 ;  RSORT: sorts the root list RMLO..RMHI by PICK's order scores (a full selection sort, done once per THINK).
 RSORT	+mvw MVCUR, RMLO
 	+mvw MVHI, RMHI
