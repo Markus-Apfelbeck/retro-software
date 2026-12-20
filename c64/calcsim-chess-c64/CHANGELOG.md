@@ -115,7 +115,10 @@ stated. `docs/HISTORY.md` tells the story behind them.
     Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
     match program gave Quirkafleeg only about three quarters of that time (share 0.77; CalcSim Chess 0.99). The
     result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games
-    stay public.
+    stay public. Follow-up, 20 December 2026: a repeat of a shorter series with the fault repaired (198 scored
+    games of 200, two void, at 15 s per move, LEO VII against Quirkafleeg v1.0.4) scored 0.075 points a game
+    less for CalcSim Chess than with the fault (95 % interval: 0.161 less to 0.011 more); this series has not
+    been repeated.
 - **The forms.** The corrections take 52 bytes, so the exhibit and the match form now unroll ATTKD's rays for the
   rooks only, and the bot form unrolls none: the same search in all three, a little slower. The loader and the
   score file read "CHESS64 LEO VII.1"; the panel keeps "CHESS64 LEOVII", as the point releases kept their panels.
@@ -187,7 +190,10 @@ stated. `docs/HISTORY.md` tells the story behind them.
   Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
   match program gave Quirkafleeg only about three quarters of that time (share 0.78; CalcSim Chess 0.99). The
   result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
-  public.
+  public. Follow-up, 20 December 2026: a repeat of a shorter series with the fault repaired (198 scored games
+  of 200, two void, at 15 s per move, LEO VII against Quirkafleeg v1.0.4) scored 0.075 points a game less for
+  CalcSim Chess than with the fault (95 % interval: 0.161 less to 0.011 more); this series has not been
+  repeated.
 
 ### LEO V.1, 11 Dec 2026
 
