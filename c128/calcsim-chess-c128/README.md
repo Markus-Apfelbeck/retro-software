@@ -4,12 +4,12 @@ A chess program for the Commodore 128 in C128 mode, written in 6502 assembly in 
 80-column screen and runs the 8502 at 2 MHz all the time. Its engine is LEO VII.2, the engine of
 [CalcSim Chess C64 2026.4](../../c64/calcsim-chess-c64/README.md), assembled for the C128 from the same source,
 [`leo/engine`](../../leo/README.md); the C128 gives its transposition table the second 64 KB bank: 4,096 entries,
-eight times the C64's 512. This folder holds the source of release **2026.2** of @DATE@.
+eight times the C64's 512. This folder holds the source of release **2026.2** of 20 December 2026.
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
 
 ![The start on a PAL C128: the board, level 3, both clocks](docs/images/start-pal.png)
-![1.e4 d6 2.d4 Nf6, both replies from the line book](docs/images/game-pal.png)
+![1.e4 e5 2.d4 d5: the first reply from the line book, the second searched](docs/images/game-pal.png)
 
 ## Run it
 
@@ -72,18 +72,26 @@ of the C128's memory is written independently; no report from a real C128 yet. `
   corrections, the fifty-move rule and dead material in the search, change 1 of the 36 and 15 of the 1,000, as on the C64. No
   game was played between 2026.2 and 2026.1 on the C128; the C64's match results are in its README.
 - **The same engine.** Built at LEO VII, the engine file of this program is the core of that self-play test byte for
-  byte. At LEO VII.2, on the 36 test positions at depth 5, the table in bank 1 searches @D5N@ nodes in @D5S@ machine
+  byte. At LEO VII.2, on the 36 test positions at depth 5, the table in bank 1 searches 239,486 nodes in 483.3 machine
   seconds (2026.1: 239,489 in 500.8 s).
-- **Power-on RAM.** A real machine does not start with zeroed RAM. @RAMGATE@
-- **The picture.** @PICTEST@
-- **Starting.** The disk boots from power-on, PAL and NTSC, to the board in @BOOT@ machine seconds; `LOAD"CHESS128",8`
+- **Power-on RAM.** A real machine does not start with zeroed RAM. From the same machine state at the boot sector's first
+  instruction, with every cell that nothing had written by then filled (133,901 cells of the main RAM, the 80-column chip's
+  RAM and the colour RAM), the program ran through a game, take-backs, searches, the mate and the book with its clock
+  running: every checkpoint came at the same cycle, with the same record, search results and picture, under six fills in
+  PAL and in NTSC, three of them random. The same program without the four settings fails this test. Before the program
+  runs, the C128's own start depends on its RAM: the KERNAL counts a cell down that nothing has set, so the program starts
+  some milliseconds earlier or later, and with that picks another opening move.
+- **The picture.** Six played sequences with all take-backs, among them castling on both wings, en passant and promotion:
+  after each of 167 positions the square colours and the pieces on the 80-column screen were compared with a board kept by
+  the test, PAL and NTSC; no square was wrong. A build that leaves one rook undrawn fails the test.
+- **Starting.** The disk boots from power-on, PAL and NTSC, to the board in 72.1 machine seconds; `LOAD"CHESS128",8`
   and `RUN` start it from a disk without the boot sector.
 - **Typed play.** An illegal move is refused; the Opera game (Morphy, Paris 1858) typed move by move ends in "CHECKMATE:
   WHITE WINS", and after a move back the mate is typed again.
 - **The program against itself** at level 1 played a game to its end (a draw by repetition).
-- **The same search as the engine alone.** At level 7 the program's search after 1.e4 visits @L7N@ nodes; the engine
-  alone, given the same calls in the same order, visits the same @L7N@. The program's interrupt costs that search
-  @L7P@ % on PAL (@L7T@ ticks against the engine's @L7S@ s).
+- **The same search as the engine alone.** At level 7 the program's search after 1.e4 visits 8,459 nodes; the engine
+  alone, given the same calls in the same order, visits the same 8,459. The program's interrupt costs that search
+  0.37 % on PAL (1,025 ticks against the engine's 17.021 s).
 
 ## Build it
 

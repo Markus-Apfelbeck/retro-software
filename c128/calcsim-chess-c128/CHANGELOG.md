@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.2, @DATE@: engine LEO VII.2
+## 2026.2, 20 Dec 2026: engine LEO VII.2
 
 - **The engine is LEO VII.2**, the engine of CalcSim Chess C64 2026.4: LEO VII.1's search in fewer cycles. On 1,000
   positions from games at depth 4 it needs 5.7 % less machine time, on the 36 test positions 3.8 %, with the same move,
@@ -10,9 +10,18 @@
   minor piece against king, and king and two knights against king are draws in its judgement; a bishop alone had been
   valued at about three pawns. They change 1 of the 36 and 15 of the 1,000 positions at depth 4, as on the C64. LEO VII.2's
   third correction concerns thinking on the opponent's time, which this program does not do.
-- **The 40-column screen is black.** At 2 MHz the VIC-IIe shows only its border colour over the whole screen; 2026.1 left
-  the colour that the machine starts with, 2026.2 sets black. A visitor with a 40-column monitor sees a dark screen, not
-  an empty coloured one.
+- **The 40-column screen is black instead of light green.** The game is on the 80-column screen only, in 2026.1 as in
+  2026.2. At 2 MHz the VIC-IIe shows nothing but its border colour over the whole 40-column screen: 2026.1 left the light
+  green that the machine starts with, 2026.2 sets black. There is no picture and no hint on that screen in either.
+- **The program sets four things it used to take as the RAM held them at power-on**: the generation of the transposition
+  table, two flags of the shell (the clock to be drawn again, a key just released) and the 256 bytes below the board, which
+  the attack test and the captures read before they test whether the square exists. In the tests no move, score or node count
+  at a fixed depth depended on them, but the time did, and with it the node at which a timed search ended. 2026.1 has the
+  same reads.
+- For the curious: the C128's own start leaves a counter of its 60 Hz interrupt unset (`$0A1D`-`$0A1F`), so the moment the
+  program starts differs from one switch-on to the next, and with it the opening move the program picks from its book. That
+  is wanted variety, not a fault; 2026.1 does the same.
+- The disk takes 2.6 seconds longer to start (72.1 against 69.5 machine seconds): the engine file is 905 bytes longer.
 - Nothing else in the program changes: the board, the keys, the levels and the opening book are 2026.1's. The sources
   still give 2026.1 byte for byte (`build.sh`, step 8), and its disk stays in `../images`.
 - No games between 2026.2 and 2026.1 were played. Checked in emulation only, PAL and NTSC; no report from a real C128 yet.
