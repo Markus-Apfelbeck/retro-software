@@ -766,6 +766,14 @@ PEQH    EQU 2
         DISPLAY "FVD8 is written for FTP's two sets"
         ASSERT  0
         ENDIF
+; FPPY: PPEV's scan of the pawns without saving its pointer, square and slot handed on in one word (makemove.asm).
+        IFNDEF FPPY
+        DEFINE FPPY FVD8
+        ENDIF
+        IF FPPY && !(FPPF && FPPL)
+        DISPLAY "FPPY is a form of FPPF's scan over FPPL's slots"
+        ASSERT  0
+        ENDIF
 ; FQCK: 1: a futile quiet move at DEPTH 1 that gives a direct check is searched; 2: the quiet stage is also generated
 ; where futility would leave it out, so that every direct check is seen (search.asm, pmk.asm PMCHK).
         IFNDEF FQCK

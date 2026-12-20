@@ -1488,8 +1488,38 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         and     7
         dec     a
         jr      nz,.s1                  ; no pawn there now (taken, or promoted)
+        IF FPPY
+; (FPPY) the same masks with HL for the mask's address: BC stays the list's pointer, and the test gets square and slot
+        ld      a,l
+        ld      h,e
+        push    hl
+        ld      h,HIGH PPW
+        and     10h
+        ld      a,e
+        jr      nz,.s1b
+        and     7                       ; white: (7 - rank) x 16 into PPW + file + 1
+        add     a,LOW PPW + 1
+        ld      l,a
+        ld      a,e
+        cpl
+        and     70h
+        cp      (hl)
+        jr      c,.s1                   ; the mask keeps the highest
+        ld      (hl),a
+        jr      .s1
+.s1b:   and     7                       ; black: rank x 16 into PPB + file + 1
+        add     a,LOW PPB + 1
+        ld      l,a
+        ld      a,e
+        and     70h
+        cp      (hl)
+        jr      c,.s1
+        ld      (hl),a
+        jr      .s1
+        ELSE
         push    hl                      ; the pawn's slot, for the test
         push    bc
+        ENDIF
         ELSE
         ld      hl,PLIST+31             ; slots 31 .. 1 (16, the black king, is no pawn either)
         ld      d,BRDH
@@ -1500,6 +1530,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         jr      nz,.s1n                 ; not a pawn
         push    hl                      ; the pawn's slot, for the test
         ENDIF
+        IF !FPPY
         ld      b,HIGH PPW
         ld      a,e
         and     7
@@ -1520,9 +1551,12 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         jr      nc,.s1n                 ; the mask keeps the highest
         ld      a,e
         ld      (bc),a
+        ENDIF
         IF FPPL
+        IF !FPPY
 .s1n:   pop     bc
         jr      .s1
+        ENDIF
 .s1e:
         ELSE
 .s1n:   dec     l
@@ -1536,12 +1570,19 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         IF PEND & 1
         call    PENDA                   ; (PEND bit 0) a pawn ending: DE = (white's pawns - black's) x 2^PESS
         ENDIF
+        IF FPPY
+.s2:    pop     bc                      ; C = a pawn's slot, or the end mark 0; B = its square
+        ld      a,c
+        or      a
+        jr      z,.s2e
+        ELSE
 .s2:    pop     hl                      ; a pawn's slot (L), lowest first, or the end mark 0
         ld      a,l
         or      a
         jr      z,.s2e
         ld      c,a                     ; C = the slot
         ld      b,(hl)                  ; B = its square
+        ENDIF
         ld      h,HIGH PPW
         ld      a,b
         and     7
