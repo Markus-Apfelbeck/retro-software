@@ -8,7 +8,7 @@
 ; X high, X low, Y high, Y low, each presented by a change of pin 8) and the
 ; joystick through the same ports [1].
 ;
-; Why three devices. CHESS64 had the keyboard and a joystick; the MSX2
+; Why three devices. CalcSim Chess C64 had the keyboard and a joystick; the MSX2
 ; standard adds the mouse on the same general-purpose ports, and pointing at
 ; a square is the natural way to move a piece. All three stay usable at once: the pointer hides the keyboard
 ; cursor, the cursor reappears at the next arrow press. A port that answers
@@ -180,10 +180,17 @@ POLL:   xor     a
         jr      z,.k0
         cp      b
         jr      nz,.k1
+        IF AVGLV
+        ld      a,(KGSH)                ; SHIFT as it was when the key went down
+        rra
+        ld      c,0
+        jr      c,.k2
+        ELSE
         ld      a,K_SHIFT
         call    KDOWN
         ld      c,0
         jr      z,.k2
+        ENDIF
         inc     c
 .k2:    ld      a,(POLLK)
         ld      b,a
@@ -290,8 +297,15 @@ CURMOVE:
         ret
 
 ;------------------------------------------------------------------------------
-; MSPOLL: the mouse. Out: A = an event (EV_SEL, EV_DROP, EV_CANCEL, EV_MOVED,
-; EV_MENU) or 0, B = its square.
+; MSPOLL: the mouse. Out: A = an event (EV_SEL, EV_DROP, EV_UP, EV_CANCEL,
+; EV_MOVED, EV_MENU) or 0, B = its square.
+; The release (18 Dec 2026, 2026.3 revision 5, calcsim #4412): up to r4 the square
+; pressed on was kept in B across PT2SQ, which returns its column there, so a
+; release was taken for a click wherever the square's number equalled its file,
+; that is anywhere on rank 1. A drag onto rank 1 never dropped (White's
+; castling by drag, reported from a turbo R with a PS/2 mouse adapter and with
+; an original MSX mouse); elsewhere a click's release came as a drop onto the
+; same square. The release square is now compared with MSDOWN in memory.
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
 MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
@@ -446,19 +460,16 @@ MSPOLL: call    MSREAD                  ; D = -dx, E = -dy, A = buttons
         ld      a,(MSDOWN)
         cp      64
         jr      nc,.none
-        ld      b,a
-        call    PT2SQ
-        cp      b                       ; released on the square it was pressed on: a click
-        jr      nz,.b3
-        ld      a,0FFh
-        ld      (MSDOWN),a
+        call    PT2SQ                   ; (PT2SQ uses B and C for the column and the row)
+        ld      b,a                     ; B = the square released on, for EV_UP and EV_DROP
+        ld      hl,MSDOWN
+        cp      (hl)                    ; released on the square it was pressed on: a click
+        ld      (hl),0FFh
         ld      a,EV_UP
-        ret
-.b3:    cp      64                      ; released elsewhere on the board: a drag's drop
-        jr      nc,.none
-        ld      b,a
-        ld      a,0FFh
-        ld      (MSDOWN),a
+        ret     z
+        ld      a,b                     ; released elsewhere on the board: a drag's drop
+        inc     a                       ; (PT2SQ: 0FFh off the board)
+        jr      z,.none
         ld      a,EV_DROP
         ret
 .none:  xor     a

@@ -1,0 +1,2125 @@
+; CalcSim Chess C128 2026.2: the 80-column shell. MIT, see LICENSE.
+;
+; The machine: a Commodore 128 in C128 mode, the 8502 at 2 MHz all the time, the 80-column VDC (8563/8568) as the
+; display, MMU bank 0 with all RAM and the I/O block on (CR = $3E). The engine (src/chess128-core.a: LEO's C128
+; core, ../../leo/engine/cores/c128.a) holds $0002-$CFFF as its memory map declares; this shell lives in RAM the
+; core never touches: zero page $90-$D9 (the map's zp.shell), $C000-$C7FF (cells and the take-back buffer) and
+; $E000-$FDFF (code and data). The KERNAL is gone once the shell runs: the shell has its own interrupt (CIA 1 timer A
+; at 60 Hz: the engine's TIMER in 1/60 s, the clocks, the keyboard) and its own VDC driver.
+;
+; Sources for every hardware assumption:
+; - Commodore 128 Programmer's Reference Guide (Bantam, 1986), ch. 13 (the MMU: CR, RCR, preconfigurations),
+;   ch. 10 and app. (the 8563's registers: R18/R19 update address, R31 data, R24/R30 block operations, R26 colours,
+;   R28 character base), ch. 16 (2 MHz: "the 1 MHz timers are not affected"; the VIC gives no usable picture);
+; - the C64/C128 keyboard matrix (CIA 1 port A drives the columns, port B reads the rows; the C128's extra lines K0-K2
+;   at $D02F are held high so that no extra column is selected).
+;
+; The interface to the engine is the one the project's test harness uses, so a game played here is
+; the same sequence of engine calls the SPRTs make: INITT and NEWPOS for a new game; GENLEG for the legal moves (4-byte
+; entries at MVSTK..MVHI: from, to, flag, order score); GAMEMV with HLp at an entry to play it; THINK at the average
+; level (AVGT = the credit per move, MODE = the per-move cap, BANK kept by the engine) for the program's move, its
+; result in RBEST/RSC/RDEP/RKIND. The game's end is decided here as the harness decides it in its games: no legal
+; move (mate or stalemate), a position for the third time (by the engine's 32-bit Zobrist keys, ZGK), the half-move
+; clock at 100, too little material (INSUF), or the record full (MAXNP plies).
+;
+; Assembled with ACME 0.97 after the core: the core's symbol list is sourced, so every engine address comes from the
+; core build that is loaded beside this shell (build.sh). The list also carries LV, the engine's version: beside a core at
+; LV 71 this source gives release 2026.1 byte for byte, so that its image stays reproducible (build.sh checks it).
+!cpu 6502
+!source "build/core.sym"		; (build.sh: the chosen core's symbol list)
+
+; ---------------------------------------------------------------- hardware
+CR	= $ff00			; the MMU's configuration register (every C128-mode configuration)
+RCR	= $d506			; the MMU's RAM configuration register (common RAM)
+VDCA	= $d600			; the VDC's address/status register
+VDCD	= $d601			; the VDC's data register
+CIA1	= $dc00
+CIA2	= $dd00
+VIC	= $d000
+CRALL0	= $3e			; bank 0, RAM everywhere, I/O on
+CRALL1	= $7e			; the same with bank 1
+
+; ---------------------------------------------------------------- the shell's zero page ($90-$D9, zp.shell)
+ZS	= $90			; 2: a source pointer (texts, tables)
+ZW	= $92			; 2: a second pointer
+ZA	= $94			; temporaries of the main program
+ZB	= $95
+ZC	= $96
+ZD	= $97
+ZSQ	= $98			; a square, 0..63 (rank * 8 + file)
+ZV	= $99			; 2: a VDC address
+ZN	= $9b			; 4: a number to print
+ZM	= $9f			; 2: a move entry's address
+ZI	= $a1			; a loop counter
+ZR	= $a2			; a row
+ZQ	= $c0			; $C0-$C7: the interrupt's own cells (never used by the main program)
+
+; ---------------------------------------------------------------- the shell's RAM ($C000-$C7FF)
+SV	= $c000
+SHADOW	= SV			; 64: each square as last drawn (piece | $80 for a last-move mark); $FF = draw it
+PALF	= SV+$40		; $FF PAL, $00 NTSC (the KERNAL's PALNTS, saved by the boot sector)
+LEVEL	= SV+$41		; 0..LEVELS-1
+COMP	= SV+$42		; 2: the program plays White (COMP) / Black (COMP+1) when non-zero
+INLEN	= SV+$44
+VBUF	= SV+$45		; 6: the visitor's typed move
+LASTF	= SV+$4b		; the last move's from and to (0x88), $FF none
+LASTT	= SV+$4c
+OVER	= SV+$4d		; 0 the game runs; else the end's message number
+KEYQ	= SV+$4e		; the last key pressed (the interrupt writes, the main program takes it)
+INTHINK	= SV+$4f		; 1 while THINK runs (the interrupt draws the clock then, and SPACE moves now)
+CLKON	= SV+$50		; the side to move's clock runs
+CLKS	= SV+$51		; 0 White's clock, 1 Black's
+SUBT	= SV+$52		; ticks of the running second
+CSEC	= SV+$53		; 2: seconds, per side
+CMIN	= SV+$55		; 2: minutes, per side
+CDIRTY	= SV+$57		; a second has passed and the clock is not drawn yet
+KPREV	= SV+$58		; 8: the keyboard columns as last scanned
+NBUF	= SV+$60		; 12: a number's digits
+MSG	= SV+$6c		; the status line's message number
+LASTK	= SV+$6d		; RKIND of the program's last move
+LASTD	= SV+$6e		; its depth
+LASTS	= SV+$6f		; 2: its score
+LASTN	= SV+$71		; 4: its nodes
+SHOWN	= SV+$75		; 1 when the program has moved at least once (the search line is shown)
+KANY	= SV+$76		; a key was down at the last scan
+LASTTM	= SV+$77		; 2: the program's last move's time in ticks (1/60 s)
+THT0	= SV+$79		; 2: TIMER when THINK was called
+TBUF	= SV+$100		; the take-back buffer: GAME's 3-byte entries ($C100-$C5AF, MAXNP plies)
+CPBUF	= $fe00			; the start-up's copy page: in the top 8 KB of common RAM while the core is copied
+
+; ---------------------------------------------------------------- the screen
+PX	= 58			; the panel's first column
+ROWLEV	= 3
+ROWWC	= 5			; White's clock line
+ROWBC	= 6
+ROWMSG	= 8
+ROWIN	= 9
+ROWLST	= 10			; the move list's first line
+NLST	= 8			; its lines
+ROWSR1	= 19			; the program's last search
+ROWSR2	= 20
+COLLIGHT = 14			; RGBI light grey: the light squares
+COLDARK	= 6			; dark cyan: the dark squares
+COLLMKL	= 13			; light yellow: a light square of the last move
+COLLMKD	= 12			; dark yellow: a dark square of the last move
+COLTEXT	= 14
+COLHEAD	= 15			; white
+; (the panel ends at column 78: a margin, since the museum's C128 emulation shows the 80-column picture without a border)
+
+; ================================================================ start-up
+	* = $e000
+; The boot sector (src/shell/boot.a) has loaded this file to bank 0 $E000 and the core to bank 1 at its own address,
+; saved PALNTS at PALF, and jumps here with interrupts off and CR = $3E.
+!zone shstart
+SHSTART	sei
+	cld
+	ldx #$ff
+	txs
+	lda #CRALL0
+	sta CR
+; the core from bank 1 to bank 0, a page at a time through CPBUF in common RAM (the top 8 KB, RCR = $0A, so this
+; code and the buffer stay visible while CR selects bank 1); then the books, when the core has them (CHESS128.BK, loaded
+; to bank 1 at their own address); then RCR back to the KERNAL's $04
+	lda #$0a
+	sta RCR
+	lda #0
+	sta ZS
+	lda #$08
+	sta ZS+1
+	lda #(>CODEEND)+1
+	sta ZD			; the page after the range
+.cp	lda #CRALL1
+	sta CR
+	ldy #0
+-	lda (ZS),y		; (zero page is always bank 0's: the pointer is read there, the byte from bank 1)
+	sta CPBUF,y
+	iny
+	bne -
+	lda #CRALL0
+	sta CR
+-	lda CPBUF,y
+	sta (ZS),y
+	iny
+	bne -
+	inc ZS+1
+	lda ZS+1
+	cmp ZD
+	bne .cp
+!ifdef BOOKEND {
+	cmp #(>BOOKEND)+1	; the books done too?
+	beq +
+	lda #>BOOKW		; (BOOKW is page-aligned: $8000)
+	sta ZS+1
+	lda #(>BOOKEND)+1
+	sta ZD
+	bne .cp
++
+!if <BOOKW { !error "the books must start on a page" }
+!if BOOKW <= CODEEND { !error "the books must lie above the code" }
+}
+	lda #$04
+	sta RCR
+; the machine: no KERNAL interrupt, CIA 1 timer A at 60 Hz, the keyboard's lines, the VIC blanked, 2 MHz
+	lda #$7f
+	sta CIA1+$0d
+	sta CIA2+$0d
+	lda CIA1+$0d
+	lda CIA2+$0d
+	lda #0
+!if LV >= 72 {
+	sta VIC+$20		; (2026.2) the border black: with the picture blanked it fills the whole 40-column screen
+}
+	sta VIC+$1a		; no VIC interrupt
+	lda #$ff
+	sta VIC+$19
+	ldx #TRAMPE - TRAMPL - 1	; the interrupt's entry in common RAM ($0340): the same code in both banks (TT128)
+-	lda TRAMPL,x
+	sta TRAMPR,x
+	dex
+	bpl -
+	lda #<IRQT
+	sta $fffe
+	lda #>IRQT
+	sta $ffff
+	lda #<NMIT
+	sta $fffa
+	lda #>NMIT
+	sta $fffb
+	jsr B1VEC		; and bank 1's vectors to it, for an interrupt inside an engine window (TT128)
+	ldx #1			; PAL: 985,248 Hz / 60 = 16,420.8 cycles a tick; NTSC: 1,022,727 / 60 = 17,045.5
+	bit PALF		; (a CIA timer of latch N counts N + 1 cycles a period)
+	bmi +
+	dex
++	lda TALO,x
+	sta CIA1+$04
+	lda TAHI,x
+	sta CIA1+$05
+	lda #$ff
+	sta CIA1+$02		; port A out (the columns)
+	sta VIC+$2f		; K0-K2 high: no extra column
+	sta CIA1+$00
+	lda #0
+	sta CIA1+$03		; port B in (the rows)
+	ldx #7
+-	sta KPREV,x
+	dex
+	bpl -
+	sta KEYQ
+	sta INTHINK
+	sta CLKON
+!if LV >= 72 {
+; (2026.2) Cells that were read before anything had set them; 2026.1 took what the RAM held at power-on. KANY and CDIRTY are
+; this shell's flags. TTGEN, the table's generation, is counted on from here (THINK0), and its bit 0 is the age in every entry.
+; The page below the board: the attack test and the captures read up to 33 cells below BRD and test the square afterwards
+; (engine.a, AKP and STQP), so a chance piece there cost some cycles. No result at a fixed depth depended on any of them,
+; but the time did, and with it where a timed search ended (the random-RAM gate, 20 Dec 2026).
+	sta KANY
+	sta CDIRTY
+	sta TTGEN
+	tax
+-	sta BRD-$100,x
+	inx
+	bne -
+}
+	lda #$11		; timer A: start, force load, continuous, counting the 1 MHz clock
+	sta CIA1+$0e
+	lda #$81		; its interrupt on
+	sta CIA1+$0d
+	lda VIC+$11		; the 40-column picture blanked (DEN 0): the display is the VDC's
+	and #$6f
+	sta VIC+$11
+	lda #1			; 2 MHz (VIC register 48, bit 0)
+	sta VIC+$30
+	cli
+	jsr VDCINIT
+	lda #2			; level 3: 10 s a move on average
+	sta LEVEL
+	lda #0
+	sta COMP		; the visitor plays White
+	lda #1
+	sta COMP+1
+	jsr INITT		; the engine's tables (once; NEWPOS starts each game)
+; ---------------------------------------------------------------- a new game
+!zone newgame
+NEWGAME	ldx #$ff
+	txs
+	cli
+	jsr NEWPOS
+	jsr SETLEV
+	lda #0
+	sta OVER
+	sta CLKON
+	sta CLKS
+	sta SUBT
+	sta CSEC
+	sta CSEC+1
+	sta CMIN
+	sta CMIN+1
+	sta SHOWN
+	lda #$ff
+	sta LASTF
+	sta LASTT
+	jsr DRAWALL
+; ---------------------------------------------------------------- the game loop
+LOOP	jsr ENDCHK
+	jsr SHOWMSG
+	lda OVER
+	beq +
+	jmp OVERWT
++	lda STM			; 0 White, 8 Black
+	lsr
+	lsr
+	lsr
+	tax
+	stx CLKS
+	lda #1
+	sta CLKON
+	lda COMP,x
+	beq +
+	jsr PROGMV
+	jmp LOOP
++	jsr VISITMV
+	jmp LOOP
+
+; OVERWT: the game is over; F7 a new game, "-" a move back, F5 the level
+!zone overwt
+OVERWT	lda #0
+	sta CLKON
+	jsr DRAWCLK
+-	jsr GETKEY
+	cmp #$88		; F7
+	bne +
+	jmp NEWGAME
++	cmp #'-'
+	bne +
+	jsr TAKEBK
+	jmp LOOP
++	cmp #$87		; F5
+	bne -
+	jsr NEXTLEV
+	jmp -
+
+; ---------------------------------------------------------------- the end of the game (as the harness decides it)
+; ENDCHK: GENLEG (the legal moves at MVSTK..MVHI, INCHK); OVER = the end's message number, or 0. MSG = the status.
+!zone endchk
+ENDCHK	jsr GENLEG
+	lda MVHI
+	cmp #<MVSTK
+	bne .some
+	lda MVHI+1
+	cmp #>MVSTK
+	bne .some
+	lda INCHK		; no legal move: mate or stalemate
+	beq .stale
+	lda STM
+	beq +
+	lda #M_MATEW		; Black is mated
+	bne .end
++	lda #M_MATEB
+	bne .end
+.stale	lda #M_STALE
+	bne .end
+.some	lda NPLY+1		; the record full (GAMEMV would stop the engine): a draw by the game's length
+	cmp #>MAXNP
+	bcc +
+	lda NPLY
+	cmp #<MAXNP
+	bcc +
+	lda #M_LONG
+	bne .end
++	lda HMC
+	cmp #100
+	bcc +
+	lda #M_FIFTY
+	bne .end
++	jsr INSUF		; Z: neither side can mate
+	bne +
+	lda #M_MATER
+	bne .end
++	jsr REPS3
+	bcc +
+	lda #M_REP
+	bne .end
++	lda #0
+	sta OVER
+	lda INCHK
+	beq +
+	lda #M_CHECK
+	sta MSG
+	rts
++	lda STM
+	beq +
+	lda #M_BTM
+	sta MSG
+	rts
++	lda #M_WTM
+	sta MSG
+	rts
+.end	sta OVER
+	sta MSG
+	rts
+
+; REPS3: C = 1 if the position stands for the third time: its 32-bit key ZK (= ZGK[NPLY]) equals ZGK[NPLY - 2k] for
+; two k with 2k <= HMC (a capture or a pawn move ends the earlier positions' reach). ZGK: four planes of $200 bytes,
+; plane b at ZGK + $200 * b, indexed by the ply (16 bits).
+!zone reps3
+REPS3	lda #0
+	sta ZC			; matches
+	lda HMC
+	sta ZD			; plies still reachable
+	lda NPLY
+	sta ZW
+	lda NPLY+1
+	sta ZA
+.r1	lda ZD
+	cmp #2
+	bcc .rno
+	sbc #2
+	sta ZD
+	lda ZW			; the ply 2 back
+	sec
+	sbc #2
+	sta ZW
+	bcs +
+	dec ZA
++	lda ZA
+	clc
+	adc #>ZGK
+	sta ZW+1
+	ldx #0
+	ldy #0
+.r2	lda (ZW),y
+	cmp ZK,x
+	bne .r1
+	inc ZW+1
+	inc ZW+1
+	inx
+	cpx #4
+	bne .r2
+	inc ZC
+	lda ZC
+	cmp #2
+	bcc .r1
+	sec
+	rts
+.rno	clc
+	rts
+
+; ---------------------------------------------------------------- the program's move
+!zone progmv
+PROGMV	lda #M_THINK
+	sta MSG
+	jsr SHOWMSG
+	ldx #ROWIN		; no input line while the program moves
+	lda #PX
+	sta ZA
+	lda #22
+	sta ZD
+	jsr FILL
+	jsr SETLEV		; AVGT (the credit) and MODE (the cap) for this move
+	lda #0
+	sta KEYQ
+	sei
+	lda TIMER
+	sta THT0
+	lda TIMER+1
+	sta THT0+1
+	lda #1
+	sta INTHINK
+	cli
+	jsr THINK
+	sei
+	lda #0
+	sta INTHINK
+	lda TIMER
+	sec
+	sbc THT0
+	sta LASTTM
+	lda TIMER+1
+	sbc THT0+1
+	sta LASTTM+1
+	cli
+	lda RKIND
+	sta LASTK
+	lda RDEP
+	sta LASTD
+	lda RSC
+	sta LASTS
+	lda RSC+1
+	sta LASTS+1
+	ldx #3
+-	lda NODES,x
+	sta LASTN,x
+	dex
+	bpl -
+	lda #1
+	sta SHOWN
+; the move in the legal list: from and to; the promotion piece only when a pawn reaches the last rank (the harness's
+; rule in its games)
+	jsr GENLEG
+	lda #<MVSTK
+	sta ZM
+	lda #>MVSTK
+	sta ZM+1
+	ldx RBEST
+	lda BRD,x
+	and #7
+	cmp #1
+	bne .np
+	lda RBEST+1
+	and #$70
+	beq .pr
+	cmp #$70
+	bne .np
+.pr	lda RBEST+2
+	and #7
+	sta ZB			; the promotion piece wanted
+	lda #$ff
+	bne .look
+.np	lda #0			; any entry with this from and to
+.look	sta ZA			; $FF: compare the promotion piece too
+.l1	lda ZM+1
+	cmp MVHI+1
+	bne +
+	lda ZM
+	cmp MVHI
+	beq .first		; (not found: cannot happen with a legal RBEST; the first legal move then)
++	ldy #0
+	lda (ZM),y
+	cmp RBEST
+	bne .l2
+	iny
+	lda (ZM),y
+	cmp RBEST+1
+	bne .l2
+	bit ZA
+	bpl .found
+	iny
+	lda (ZM),y
+	and #7
+	cmp ZB
+	beq .found
+.l2	lda ZM
+	clc
+	adc #4
+	sta ZM
+	bcc .l1
+	inc ZM+1
+	bne .l1
+.first	lda #<MVSTK
+	sta ZM
+	lda #>MVSTK
+	sta ZM+1
+.found	jsr PLAY
+	lda KEYQ		; F3 pressed while the program thought: the visitor takes the side now to move
+	cmp #$86
+	bne +
+	lda #0
+	sta KEYQ
+	lda STM
+	lsr
+	lsr
+	lsr
+	tax
+	lda #0
+	sta COMP,x
+	jsr SHOWPL
++	rts
+
+; ---------------------------------------------------------------- the visitor's move
+; Typed as from and to square (E2E4), a promotion piece letter after it (E7E8N; none = queen), RETURN to play it,
+; DEL to take a character back. Other keys: F1 the program plays the side to move, F3 both sides, O neither (two
+; players), F5 the level, F7 a new game, "-" a move back.
+!zone visitmv
+VISITMV	lda #0
+	sta INLEN
+	jsr SHOWIN
+.vk	jsr GETKEY
+	cmp #13
+	beq .ret
+	cmp #20			; DEL
+	bne +
+	lda INLEN
+	beq .vk
+	dec INLEN
+	jsr SHOWIN
+	jmp .vk
++	cmp #$85		; F1: the program takes the side to move, the visitor the other
+	bne +
+	ldx CLKS
+	lda #1
+	sta COMP,x
+	txa
+	eor #1
+	tax
+	lda #0
+	sta COMP,x
+	jsr SHOWPL
+	rts
++	cmp #$86		; F3: the program plays both sides (a demonstration; F3 during its move gives the side
+	bne +			; then to move back to the visitor)
+	lda #1
+	sta COMP
+	sta COMP+1
+	jsr SHOWPL
+	rts
++	cmp #'O'		; O: no program, two players at the keyboard (F1 or F3 bring it back)
+	bne +
+	lda #0
+	sta COMP
+	sta COMP+1
+	jsr SHOWPL
+	jmp .vk
++	cmp #$87		; F5
+	bne +
+	jsr NEXTLEV
+	jmp .vk
++	cmp #$88		; F7
+	bne +
+	jmp NEWGAME
++	cmp #'-'
+	bne +
+	jsr TAKEBK
+	rts
++	ldx INLEN		; a character of the move
+	cpx #5
+	bcs .vk
+	sta VBUF,x
+	inc INLEN
+	jsr SHOWIN
+	jmp .vk
+; RETURN: parse, find the move among the legal ones, play it
+.ret	jsr PARSE
+	bcs .bad
+	jsr GENLEG
+	lda #<MVSTK
+	sta ZM
+	lda #>MVSTK
+	sta ZM+1
+.f1	lda ZM+1
+	cmp MVHI+1
+	bne +
+	lda ZM
+	cmp MVHI
+	beq .bad
++	ldy #0
+	lda (ZM),y
+	cmp ZA
+	bne .f2
+	iny
+	lda (ZM),y
+	cmp ZB
+	bne .f2
+	iny
+	lda (ZM),y
+	and #7
+	beq .found		; not a promotion
+	cmp ZC			; a promotion: the piece asked for (7 Q unless a letter said otherwise)
+	beq .found
+.f2	lda ZM
+	clc
+	adc #4
+	sta ZM
+	bcc .f1
+	inc ZM+1
+	bne .f1
+.found	jmp PLAY
+.bad	lda #M_ILLEG
+	sta MSG
+	jsr SHOWMSG
+	lda #0
+	sta INLEN
+	jsr SHOWIN
+	jmp .vk
+
+; PARSE: VBUF[0..INLEN) as FILE RANK FILE RANK [PIECE] -> ZA from, ZB to (0x88), ZC the promotion piece (7 Q, 6 R,
+; 5 B, 2 N); C = 1 if it is not of that form.
+!zone parse
+PARSE	lda INLEN
+	cmp #4
+	bcc .no
+	ldx #0
+	jsr .sq
+	bcs .no
+	sta ZA
+	ldx #2
+	jsr .sq
+	bcs .no
+	sta ZB
+	lda #7
+	sta ZC
+	lda INLEN
+	cmp #5
+	bcc .ok
+	lda VBUF+4
+	ldx #3
+-	cmp PRLET,x
+	beq +
+	dex
+	bpl -
+	bmi .no
++	lda PRCODE,x
+	sta ZC
+.ok	clc
+	rts
+.no	sec
+	rts
+.sq	lda VBUF,x		; a file letter A-H
+	sec
+	sbc #'A'
+	cmp #8
+	bcs .sqn
+	sta ZD
+	lda VBUF+1,x		; a rank digit 1-8
+	sec
+	sbc #'1'
+	cmp #8
+	bcs .sqn
+	asl
+	asl
+	asl
+	asl
+	ora ZD
+	clc
+	rts
+.sqn	sec
+	rts
+PRLET	!text "QRBN"
+PRCODE	!byte 7, 6, 5, 2
+
+; ---------------------------------------------------------------- playing a move
+; PLAY: the entry at ZM in the game (GAMEMV), the last move's marks, the board's changed squares, the move list.
+!zone play
+PLAY	ldx #ROWIN		; the input line cleared (the visitor's next move shows it again)
+	lda #PX
+	sta ZA
+	lda #22
+	sta ZD
+	jsr FILL
+	ldy #0
+	lda (ZM),y
+	sta LASTF
+	iny
+	lda (ZM),y
+	sta LASTT
+	lda ZM
+	sta HLp
+	lda ZM+1
+	sta HLp+1
+	jsr GAMEMV
+	jsr DRAWBRD
+	jsr DRAWLST
+	jsr DRAWSR
+	rts
+
+; TAKEBK: a move back: the last ply, and one more if the side then to move is the program's (so that the visitor is
+; to move again). The game is replayed from the start: NEWPOS, then GAMEMV for each kept ply from a copy of GAME (a
+; game move is never taken back by UNMAKE; the engine's own note at GAMEMV).
+!zone takebk
+TAKEBK	lda NPLY
+	ora NPLY+1
+	bne +
+	rts
++	lda NPLY		; ZW = the plies kept
+	sec
+	sbc #1
+	sta ZW
+	lda NPLY+1
+	sbc #0
+	sta ZW+1
+	lda ZW			; the side to move after it: Black if the kept count is odd
+	and #1
+	tax
+	lda COMP,x
+	beq .tb1
+	lda ZW
+	ora ZW+1
+	beq .tb1
+	lda ZW
+	sec
+	sbc #1
+	sta ZW
+	bcs .tb1
+	dec ZW+1
+.tb1	lda ZW			; ZN = 3 * kept: the bytes to keep
+	asl
+	sta ZN
+	lda ZW+1
+	rol
+	sta ZN+1
+	lda ZN
+	clc
+	adc ZW
+	sta ZN
+	lda ZN+1
+	adc ZW+1
+	sta ZN+1
+	lda #<GAME		; GAME -> TBUF
+	sta ZS
+	lda #>GAME
+	sta ZS+1
+	lda #<TBUF
+	sta ZM
+	lda #>TBUF
+	sta ZM+1
+	jsr .tcopy
+	jsr NEWPOS
+	jsr SETLEV
+	lda #$ff
+	sta LASTF
+	sta LASTT
+	lda #<TBUF
+	sta ZM
+	lda #>TBUF
+	sta ZM+1
+.tb2	lda ZW
+	ora ZW+1
+	beq .tb3
+	ldy #0
+	lda (ZM),y
+	sta LASTF
+	iny
+	lda (ZM),y
+	sta LASTT
+	lda ZM
+	sta HLp
+	lda ZM+1
+	sta HLp+1
+	jsr GAMEMV
+	lda ZM
+	clc
+	adc #3
+	sta ZM
+	bcc +
+	inc ZM+1
++	lda ZW
+	bne +
+	dec ZW+1
++	dec ZW
+	jmp .tb2
+.tb3	lda #0
+	sta OVER
+	sta SHOWN
+	jsr DRAWBRD
+	jsr DRAWLST
+	jsr DRAWSR
+	rts
+.tcopy	ldy #0			; ZN bytes from (ZS) to (ZM)
+-	lda ZN
+	ora ZN+1
+	beq +
+	lda (ZS),y
+	sta (ZM),y
+	inc ZS
+	bne ++
+	inc ZS+1
+++	inc ZM
+	bne ++
+	inc ZM+1
+++	lda ZN
+	bne ++
+	dec ZN+1
+++	dec ZN
+	jmp -
++	rts
+
+; ---------------------------------------------------------------- levels
+LEVELS	= 7
+; the credit per move (AVGT) and the per-move cap (MODE), in 1/60 s; level 4 is the time control of LEO's self-play tests
+; (1440, 3600). Level 7 searches to depth 5 with the book off (AVGT 0: the hard level, MODE $7FFF: no clock, DLIM 5),
+; the same search the test harness runs for a fixed depth: its node count can be compared with the harness's.
+LVCRL	!byte <120, <300, <600, <1440, <3600, <10800, 0
+LVCRH	!byte >120, >300, >600, >1440, >3600, >10800, 0
+LVCPL	!byte <300, <750, <1500, <3600, <9000, <27000, $ff
+LVCPH	!byte >300, >750, >1500, >3600, >9000, >27000, $7f
+LVDLIM	!byte DLIM0, DLIM0, DLIM0, DLIM0, DLIM0, DLIM0, 5
+!zone setlev
+SETLEV	ldx LEVEL
+	lda LVDLIM,x
+	sta DLIM
+	cpx #LEVELS-1
+	bne +
+	lda #0			; the fixed depth: no book
+	sta BOOKOK
++	lda LVCRL,x
+	sta AVGT
+	lda LVCRH,x
+	sta AVGT+1
+	lda LVCPL,x
+	sta MODE
+	lda LVCPH,x
+	sta MODE+1
+	lda #0
+	sta APRE		; no time before THINK
+	sta APRE+1
+	rts
+NEXTLEV	inc LEVEL
+	lda LEVEL
+	cmp #LEVELS
+	bcc +
+	lda #0
+	sta LEVEL
++	jsr SETLEV
+	jmp SHOWLEV
+
+; ---------------------------------------------------------------- the keyboard
+; GETKEY: waits for a key (the interrupt's KEYQ); draws the clock while it waits.
+!zone getkey
+GETKEY	lda CDIRTY
+	beq +
+	lda #0
+	sta CDIRTY
+	jsr DRAWCLK
++	lda KEYQ
+	beq GETKEY
+	ldx #0
+	stx KEYQ
+	rts
+
+; ================================================================ the interrupt (CIA 1 timer A, 60 Hz)
+!zone irq
+; (TT128) The interrupt enters through IRQT in common RAM ($0340, below): an engine built with TT128 opens windows into
+; bank 1 (the MMU's CR = PCRB), and an interrupt may come in one. IRQT saves CR, selects bank 0 with I/O ($3E), calls
+; IRQ here and restores CR before RTI; the vectors at $FFFA-$FFFF point to it in both banks (B1VEC).
+TRAMPR	= $0340			; the run address: RAM the core never touches, common in every RCR the program sets
+TRAMPL
+!pseudopc TRAMPR {
+IRQT	pha
+	lda CR
+	pha
+	lda #CRALL0
+	sta CR
+	jmp IRQ			; (IRQ returns through IRQX)
+IRQX	pla
+	sta CR
+	pla
+NMIT	rti
+; B1VEC: bank 1's NMI, RESET and IRQ vectors to NMIT, NMIT, IRQT (this code runs in common RAM, so it can select bank
+; 1 for each store; PCRB-free: CR is written directly)
+B1VEC	ldx #5
+-	lda .vec,x
+	ldy #$7f
+	sty CR
+	sta $fffa,x
+	ldy #CRALL0
+	sty CR
+	dex
+	bpl -
+	rts
+.vec	!word NMIT, NMIT, IRQT
+}
+TRAMPE	= TRAMPL + (* - TRAMPL)
+!if TRAMPR + (TRAMPE - TRAMPL) > $03e0 { !error "the interrupt's entry exceeds $0340-$03DF" }
+; IRQ: the fast path (no second ends, no key down, none just released) uses A only, about 60 cycles; the rest saves
+; X and Y. (Measured with the entry through common RAM: the shell costs the search below 0.5 %.)
+IRQ	lda CIA1+$0d		; acknowledge
+	inc TIMER		; the engine's clock, 1/60 s
+	bne +
+	inc TIMER+1
++	lda CLKON
+	beq +
+	inc SUBT
+	lda SUBT
+	cmp #60
+	bcs .slow		; a second ends
++	lda #0			; any key down? (every column at once)
+	sta CIA1+$00
+	lda CIA1+$01
+	cmp #$ff
+	bne .slow
+	lda KANY		; keys just released: KSCAN clears the column states
+	bne .slow
+	lda #$ff
+	sta CIA1+$00
+	jmp IRQX
+.slow	txa
+	pha
+	tya
+	pha
+	lda CLKON
+	beq .k
+	lda SUBT
+	cmp #60
+	bcc .k
+	lda #0
+	sta SUBT
+	ldx CLKS
+	inc CSEC,x
+	lda CSEC,x
+	cmp #60
+	bcc +
+	lda #0
+	sta CSEC,x
+	inc CMIN,x
++	lda INTHINK		; while THINK runs the main program leaves the VDC alone: the clock is drawn here
+	beq +
+	jsr DRAWCLK
+	jmp .k
++	lda #1
+	sta CDIRTY
+.k	jsr KSCAN
+	pla
+	tay
+	pla
+	tax
+	jmp IRQX
+
+; KSCAN: one scan of the 8 x 8 matrix; a key newly down goes to KEYQ (the matrix code through KEYMAP); SPACE while
+; THINK runs sets the engine's ABORT (the search ends with the best move found so far: THINK's IDAB).
+!zone kscan
+KSCAN	lda #0			; every column at once: no key down (the usual case, also while THINK runs) costs
+	sta CIA1+$00		; about 20 cycles
+	lda CIA1+$01
+	cmp #$ff
+	bne .full
+	lda KANY
+	beq .none
+	lda #0			; the keys were all released: the column states back to none
+	sta KANY
+	ldx #7
+-	sta KPREV,x
+	dex
+	bpl -
+.none	lda #$ff
+	sta CIA1+$00
+	rts
+.full	lda #1
+	sta KANY
+	ldx #7
+.c	lda COLSEL,x
+	sta CIA1+$00
+	lda CIA1+$01
+	eor #$ff		; pressed: 1
+	sta ZQ+7
+	eor KPREV,x		; changed
+	and ZQ+7		; changed and down: newly pressed
+	pha
+	lda ZQ+7
+	sta KPREV,x
+	pla
+	beq .n
+	ldy #0
+-	lsr
+	bcs +
+	iny
+	bne -
++	sty ZQ
+	txa
+	asl
+	asl
+	asl
+	ora ZQ
+	tay
+	lda KEYMAP,y
+	beq .n
+	sta KEYQ
+	cmp #' '
+	bne .n
+	lda INTHINK
+	beq .n
+	lda #1
+	sta ABORT
+.n	dex
+	bpl .c
+	lda #$ff
+	sta CIA1+$00
+	rts
+COLSEL	!byte $fe, $fd, $fb, $f7, $ef, $df, $bf, $7f
+; KEYMAP: column * 8 + row -> the key's code: ASCII for letters, digits, SPACE, RETURN (13), "+", "-"; 20 DEL;
+; $85 F1, $86 F3, $87 F5, $88 F7; 0 = ignored
+KEYMAP	!byte 20, 13, 0, $88, $85, $86, $87, 0			; column 0: DEL RETURN CRSR-RIGHT F7 F1 F3 F5 CRSR-DOWN
+	!byte '3', 'W', 'A', '4', 'Z', 'S', 'E', 0			; 1: 3 W A 4 Z S E LSHIFT
+	!byte '5', 'R', 'D', '6', 'C', 'F', 'T', 'X'			; 2
+	!byte '7', 'Y', 'G', '8', 'B', 'H', 'U', 'V'			; 3
+	!byte '9', 'I', 'J', '0', 'M', 'K', 'O', 'N'			; 4
+	!byte '+', 'P', 'L', '-', '.', ':', '@', ','			; 5
+	!byte 0, '*', ';', 0, 0, '=', 0, '/'				; 6: POUND * ; HOME RSHIFT = ARROW-UP /
+	!byte '1', 0, 0, '2', ' ', 0, 'Q', 0				; 7: 1 ARROW-LEFT CTRL 2 SPACE C= Q RUN/STOP
+TALO	!byte <17044, <16420	; NTSC, PAL: the timer's latch (a period of latch + 1 cycles)
+TAHI	!byte >17044, >16420
+
+; ================================================================ the VDC
+; VW: register X = A. VADR: the update address = A (high), Y (low), then R31 selected. VPUT: A to the data register.
+!zone vw
+VW	stx VDCA
+-	bit VDCA
+	bpl -
+	sta VDCD
+	rts
+VADR	ldx #18
+	jsr VW
+	tya
+	ldx #19
+	jsr VW
+	ldx #31
+	stx VDCA
+	rts
+VPUT	bit VDCA
+	bpl VPUT
+	sta VDCD
+	rts
+
+; VDCINIT: the KERNAL's 80-column set-up as it stands (80 x 25, screen at $0000, attributes at $0800, the
+; character sets at $2000), black background; the piece cells into the alternate set at $3000; the screen cleared.
+!zone vdcinit
+VDCINIT	ldx #26			; foreground (unused with attributes) light grey, background black
+	lda #$e0
+	jsr VW
+	ldx #12			; display start $0000
+	lda #0
+	jsr VW
+	ldx #13
+	jsr VW
+	ldx #20			; attributes at $0800
+	lda #$08
+	jsr VW
+	ldx #21
+	lda #0
+	jsr VW
+	lda #>$3000		; the piece cells: slot n at $3000 + 16 n, 8 rows and 8 empty ones
+	ldy #<$3000
+	jsr VADR
+	lda #<GLYDAT
+	sta ZS
+	lda #>GLYDAT
+	sta ZS+1
+	ldx #GLYN
+.g1	ldy #0
+-	lda (ZS),y
+	jsr VPUT
+	iny
+	cpy #8
+	bne -
+	lda #0
+-	jsr VPUT
+	iny
+	cpy #16
+	bne -
+	lda ZS
+	clc
+	adc #8
+	sta ZS
+	bcc +
+	inc ZS+1
++	dex
+	bne .g1
+	rts
+
+; CLS: 2000 spaces, 2000 attributes COLTEXT (block fills: R24 bit 7 = 0, R30 = the count after the first byte)
+!zone cls
+CLS	lda #0
+	tay
+	jsr VADR
+	lda #' '
+	jsr VPUT
+	jsr .fill
+	lda #>$0800
+	ldy #0
+	jsr VADR
+	lda #COLTEXT
+	jsr VPUT
+.fill	ldx #24			; R24: block write (bit 7 = 0), keeping the other bits
+	stx VDCA
+-	bit VDCA
+	bpl -
+	lda VDCD
+	and #$7f
+	jsr VW
+	ldy #7			; 7 x 255 + 214 = 1999 bytes after the first
+-	lda #255
+	cpy #0
+	bne +
+	lda #214
++	ldx #30
+	jsr VW
+	dey
+	bpl -
+	rts
+
+; ---------------------------------------------------------------- the board
+; Square (rank r, file f): character rows (7 - r) * 3 .. +2, columns f * 7 .. +6 (7 x 3 cells, about square on a
+; 4:3 picture). Every board cell is reversed and in the alternate set: the square's colour is the attribute's
+; foreground, the piece is drawn in the background colour (black): White as outlines, Black as silhouettes.
+SQAL
+!for .s, 0, 63 { !byte <(((7 - (.s >> 3)) * 3) * 80 + (.s & 7) * 7) }
+SQAH
+!for .s, 0, 63 { !byte >(((7 - (.s >> 3)) * 3) * 80 + (.s & 7) * 7) }
+; the glyph per piece type (the core's codes: 1 P, 2 N, 3 K, 5 B, 6 R, 7 Q) in GLYMAP's order P N B R Q K
+PTYPEG	!byte 0, 0, 1, 5, 0, 2, 3, 4
+GLYML
+!for .g, 0, 11 { !byte <(GLYMAP + .g * 21) }
+GLYMH
+!for .g, 0, 11 { !byte >(GLYMAP + .g * 21) }
+BLANK21	!fill 21, 0
+
+; DRAWBRD: every square whose piece or mark differs from SHADOW
+!zone drawbrd
+DRAWBRD	lda #0
+	sta ZSQ
+.d1	lda ZSQ			; X = the 0x88 square
+	and #$38
+	asl
+	sta ZA
+	lda ZSQ
+	and #7
+	ora ZA
+	tax
+	lda BRD,x
+	and #$0f
+	cpx LASTF
+	beq +
+	cpx LASTT
+	bne ++
++	ora #$80
+++	ldx ZSQ
+	cmp SHADOW,x
+	beq +
+	sta SHADOW,x
+	jsr DRAWSQ
++	inc ZSQ
+	lda ZSQ
+	cmp #64
+	bne .d1
+	rts
+
+; DRAWSQ: square ZSQ with SHADOW's value
+!zone drawsq
+DRAWSQ	ldx ZSQ
+	lda SHADOW,x
+	sta ZB
+	and #7			; the glyph's cells: blank, or GLYMAP's 21 slots for the piece and colour
+	bne +
+	lda #<BLANK21
+	sta ZS
+	lda #>BLANK21
+	sta ZS+1
+	jmp ++
++	tay
+	lda PTYPEG,y
+	asl
+	sta ZA
+	lda ZB
+	and #8			; Black: the silhouette
+	beq +
+	inc ZA
++	ldy ZA
+	lda GLYML,y
+	sta ZS
+	lda GLYMH,y
+	sta ZS+1
+++	lda ZSQ			; the square's colour: light when rank + file is odd; marked or not
+	lsr
+	lsr
+	lsr
+	eor ZSQ
+	and #1
+	tay			; Y = 1 light
+	bit ZB
+	bpl +
+	iny
+	iny
++	lda SQCOL,y
+	ora #$c0		; reversed, alternate set
+	sta ZC
+	lda SQAL,x
+	sta ZV
+	lda SQAH,x
+	sta ZV+1
+	lda #0
+	sta ZR
+.r	lda ZV+1		; the row's 7 cells
+	ldy ZV
+	jsr VADR
+	ldy ZR
+	ldx #7
+-	lda (ZS),y
+	jsr VPUT
+	iny
+	dex
+	bne -
+	lda ZV+1		; and their attributes
+	clc
+	adc #>$0800
+	ldy ZV
+	jsr VADR
+	lda ZC
+	ldx #7
+-	jsr VPUT
+	dex
+	bne -
+	lda ZV
+	clc
+	adc #80
+	sta ZV
+	bcc +
+	inc ZV+1
++	lda ZR
+	clc
+	adc #7
+	sta ZR
+	cmp #21
+	bne .r
+	rts
+SQCOL	!byte COLDARK, COLLIGHT, COLLMKD, COLLMKL
+
+; ---------------------------------------------------------------- text
+; PRAT: prints the string at (ZS): row, column, colour, screen codes ..., 0. Returns ZS past the 0.
+!zone prat
+PRAT	ldy #0
+	lda (ZS),y
+	tax			; row
+	iny
+	lda (ZS),y
+	sta ZA			; column
+	iny
+	lda (ZS),y
+	sta ZC			; colour
+	jsr ROWCOL		; ZV = row X, column ZA
+	lda #3
+	jsr ADDZS
+	ldy #0
+-	lda (ZS),y
+	beq +
+	iny
+	bne -
++	sty ZD			; the length
+	jsr PUTN
+	lda ZD
+	clc
+	adc #1
+ADDZS	clc
+	adc ZS
+	sta ZS
+	bcc +
+	inc ZS+1
++	rts
+; ROWCOL: ZV = 80 * X + ZA
+ROWCOL	lda ROWL,x
+	clc
+	adc ZA
+	sta ZV
+	lda ROWH,x
+	adc #0
+	sta ZV+1
+	rts
+ROWL
+!for .r, 0, 24 { !byte <(.r * 80) }
+ROWH
+!for .r, 0, 24 { !byte >(.r * 80) }
+; PUTN: ZD screen codes from (ZS) at ZV, their attributes ZC
+!zone putn
+PUTN	lda ZD
+	beq +
+	lda ZV+1
+	ldy ZV
+	jsr VADR
+	ldy #0
+-	lda (ZS),y
+	jsr VPUT
+	iny
+	cpy ZD
+	bne -
+	lda ZV+1
+	clc
+	adc #>$0800
+	ldy ZV
+	jsr VADR
+	ldy ZD
+	lda ZC
+-	jsr VPUT
+	dey
+	bne -
++	rts
+; PRSTRS: strings at (ZS) until a $FF
+!zone prstrs
+PRSTRS	ldy #0
+	lda (ZS),y
+	cmp #$ff
+	beq +
+	jsr PRAT
+	jmp PRSTRS
++	rts
+; FILL: ZD spaces at row X, column ZA
+!zone fill
+FILL	jsr ROWCOL
+	lda ZV+1
+	ldy ZV
+	jsr VADR
+	ldy ZD
+	lda #' '
+-	jsr VPUT
+	dey
+	bne -
+	rts
+
+; DEC: ZN (32 bits) as decimal digits (screen codes) into NBUF, leading zeros as spaces, 10 characters; ZD = 10
+!zone decn
+DECN	ldx #0
+	stx ZB			; a digit printed yet
+.d1	lda #0
+	sta ZC			; this digit
+.d2	lda ZN			; ZN - 10^k, while it does not go negative
+	sec
+	sbc P10_0,x
+	sta ZW
+	lda ZN+1
+	sbc P10_1,x
+	sta ZW+1
+	lda ZN+2
+	sbc P10_2,x
+	sta ZA
+	lda ZN+3
+	sbc P10_3,x
+	bcc .d3
+	sta ZN+3
+	lda ZA
+	sta ZN+2
+	lda ZW+1
+	sta ZN+1
+	lda ZW
+	sta ZN
+	inc ZC
+	bne .d2
+.d3	lda ZC
+	ora ZB
+	bne +
+	cpx #9			; the last digit is printed even if 0
+	beq +
+	lda #' '
+	bne ++
++	lda ZC
+	ora #$30
+	sta ZB
+++	sta NBUF,x
+	inx
+	cpx #10
+	bne .d1
+	lda #10
+	sta ZD
+	rts
+P10_0	!byte <1000000000, <100000000, <10000000, <1000000, <100000, <10000, <1000, <100, <10, <1
+P10_1	!byte >1000000000, >100000000, >10000000, >1000000, >100000, >10000, >1000, >100, >10, >1
+P10_2	!byte ^1000000000, ^100000000, ^10000000, ^1000000, ^100000, ^10000, ^1000, ^100, ^10, ^1
+P10_3	!byte 1000000000 >> 24, 100000000 >> 24, 10000000 >> 24, 1000000 >> 24, 0, 0, 0, 0, 0, 0
+; PRNUM: ZN at row X, column ZA, right-aligned in ZI characters, colour ZC
+!zone prnum
+PRNUM	stx ZR
+	lda ZA
+	pha
+	lda ZC
+	pha
+	jsr DECN
+	pla
+	sta ZC
+	pla
+	sta ZA
+	ldx ZR
+	jsr ROWCOL
+	lda #<(NBUF+10)
+	sec
+	sbc ZI
+	sta ZS
+	lda #>(NBUF+10)
+	sbc #0
+	sta ZS+1
+	lda ZI
+	sta ZD
+	jmp PUTN
+
+; ---------------------------------------------------------------- the screen's parts
+!zone drawall
+DRAWALL	jsr CLS
+	ldx #63			; every square drawn afresh
+	lda #$ff
+-	sta SHADOW,x
+	dex
+	bpl -
+	jsr DRAWBRD
+	lda #<STATIC
+	sta ZS
+	lda #>STATIC
+	sta ZS+1
+	jsr PRSTRS
+	jsr SHOWLEV
+	jsr SHOWPL
+	jsr DRAWCLK
+	jsr DRAWLST
+	jsr DRAWSR
+	rts
+; the fixed texts: row, column, colour, screen codes, 0 ... $FF (ACME's !scr: lower case = the upper-case letters
+; of the first character set)
+STATIC	!byte 24, 3, COLTEXT
+	!scr "a      b      c      d      e      f      g      h", 0
+!for .r, 0, 7 {
+	!byte (7 - .r) * 3 + 1, 56, COLTEXT, $31 + .r, 0
+}
+	!byte 0, PX, COLHEAD
+	!scr "calcsim chess c128", 0
+	!byte 1, PX, COLTEXT
+!if LV >= 72 {
+	!scr "2026.2 leo vii.2 2mhz", 0
+} else {
+	!scr "2026.1 leo vii.1 2mhz", 0
+}
+	!byte ROWWC, PX, COLTEXT
+	!scr "white", 0
+	!byte ROWBC, PX, COLTEXT
+	!scr "black", 0
+	!byte 21, PX, COLTEXT
+	!scr "f1 c128 moves f3 demo", 0
+	!byte 22, PX, COLTEXT
+	!scr "o 2 players  f5 level", 0
+	!byte 23, PX, COLTEXT
+	!scr "f7 new game  - back", 0
+	!byte 24, PX, COLTEXT
+	!scr "space move now", 0
+	!byte $ff
+
+; SHOWLEV: "LEVEL n  ss S/MOVE"
+!zone showlev
+SHOWLEV	lda LEVEL
+	asl
+	asl
+	asl
+	asl
+	clc
+	adc #<LVTXT
+	sta ZS
+	lda #>LVTXT
+	adc #0
+	sta ZS+1
+	ldx #ROWLEV
+	lda #PX
+	sta ZA
+	lda #COLTEXT
+	sta ZC
+	jsr ROWCOL
+	lda #16
+	sta ZD
+	jmp PUTN
+LVTXT	!scr "level 1  2 s    "
+	!scr "level 2  5 s    "
+	!scr "level 3  10 s   "
+	!scr "level 4  24 s   "
+	!scr "level 5  1 min  "
+	!scr "level 6  3 min  "
+	!scr "level 7  depth 5"
+
+; SHOWPL: who plays which side ("C128" or "PLAYER")
+!zone showpl
+SHOWPL	ldx #0
+-	stx ZI
+	lda COMP,x
+	beq +
+	lda #<TXC128
+	ldy #>TXC128
+	bne ++
++	lda #<TXPLAY
+	ldy #>TXPLAY
+++	sta ZS
+	sty ZS+1
+	lda ROWPL,x
+	tax
+	lda #PX+6
+	sta ZA
+	lda #COLTEXT
+	sta ZC
+	jsr ROWCOL
+	lda #6
+	sta ZD
+	jsr PUTN
+	ldx ZI
+	inx
+	cpx #2
+	bne -
+	rts
+ROWPL	!byte ROWWC, ROWBC
+TXC128	!scr "c128  "
+TXPLAY	!scr "player"
+
+; DRAWCLK: both clocks, M:SS (also from the interrupt while THINK runs: it uses only ZQ cells and the stack)
+!zone drawclk
+DRAWCLK	ldx #0
+.c	stx ZQ+1
+	lda ROWPL,x		; ZQ+2/3 = the clock's address: row, column PX + 15
+	tax
+	lda ROWL,x
+	clc
+	adc #PX+15
+	sta ZQ+2
+	lda ROWH,x
+	adc #0
+	sta ZQ+3
+	ldx ZQ+1		; minutes: up to 3 digits
+	lda CMIN,x
+	ldy #0
+	sty ZQ+4		; hundreds
+	sty ZQ+5		; tens
+-	cmp #100
+	bcc +
+	sbc #100
+	inc ZQ+4
+	bne -
++
+-	cmp #10
+	bcc +
+	sbc #10
+	inc ZQ+5
+	bne -
++	sta ZQ+6		; ones
+	lda ZQ+3
+	ldy ZQ+2
+	jsr VADR
+	lda ZQ+4
+	bne +
+	lda #' '
+	bne ++
++	ora #$30
+++	jsr VPUT
+	lda ZQ+4
+	ora ZQ+5
+	bne +
+	lda #' '
+	bne ++
++	lda ZQ+5
+	ora #$30
+++	jsr VPUT
+	lda ZQ+6
+	ora #$30
+	jsr VPUT
+	lda #':'
+	jsr VPUT
+	ldx ZQ+1
+	lda CSEC,x
+	ldy #$30
+-	cmp #10
+	bcc +
+	sbc #10
+	iny
+	bne -
++	sta ZQ+6
+	tya
+	jsr VPUT
+	lda ZQ+6
+	ora #$30
+	jsr VPUT
+	ldx ZQ+1
+	inx
+	cpx #2
+	beq +
+	jmp .c
++
+	rts
+
+; SHOWMSG: the status line (MSG)
+!zone showmsg
+SHOWMSG	lda #0			; ZS = MSGT + 32 * MSG (22-character texts in 32-byte slots)
+	sta ZS+1
+	lda MSG
+	asl
+	asl
+	asl
+	asl
+	rol ZS+1
+	asl
+	rol ZS+1
+	clc
+	adc #<MSGT
+	sta ZS
+	lda ZS+1
+	adc #>MSGT
+	sta ZS+1
+	ldx #ROWMSG
+	lda #PX
+	sta ZA
+	lda #COLHEAD
+	sta ZC
+	jsr ROWCOL
+	lda #22
+	sta ZD
+	jmp PUTN
+M_WTM	= 0
+M_BTM	= 1
+M_CHECK	= 2
+M_THINK	= 3
+M_ILLEG	= 4
+M_MATEW	= 5
+M_MATEB	= 6
+M_STALE	= 7
+M_FIFTY	= 8
+M_REP	= 9
+M_MATER	= 10
+M_LONG	= 11
+	!align 31, 0, 0
+MSGT	!scr "white to move"
+	!align 31, 0, ' '
+	!scr "black to move"
+	!align 31, 0, ' '
+	!scr "check"
+	!align 31, 0, ' '
+	!scr "thinking ..."
+	!align 31, 0, ' '
+	!scr "not a legal move"
+	!align 31, 0, ' '
+	!scr "checkmate: white wins"
+	!align 31, 0, ' '
+	!scr "checkmate: black wins"
+	!align 31, 0, ' '
+	!scr "stalemate: a draw"
+	!align 31, 0, ' '
+	!scr "draw: 50 moves"
+	!align 31, 0, ' '
+	!scr "draw: repetition"
+	!align 31, 0, ' '
+	!scr "draw: no mating force"
+	!align 31, 0, ' '
+	!scr "draw: game length"
+	!align 31, 0, ' '
+
+; SHOWIN: the move being typed ("MOVE: E2E4" and a cursor)
+!zone showin
+SHOWIN	ldx #ROWIN
+	lda #PX
+	sta ZA
+	lda #<TXMOVE
+	sta ZS
+	lda #>TXMOVE
+	sta ZS+1
+	lda #COLTEXT
+	sta ZC
+	jsr ROWCOL
+	lda #6
+	sta ZD
+	jsr PUTN
+	ldx #0			; the characters as screen codes: letters - 64, digits as they are
+-	cpx INLEN
+	beq +
+	lda VBUF,x
+	cmp #'A'
+	bcc ++
+	sbc #64
+++	sta NBUF,x
+	inx
+	bne -
++	lda #$a0		; the cursor: a reversed space
+	sta NBUF,x
+	inx
+-	cpx #8
+	beq +
+	lda #' '
+	sta NBUF,x
+	inx
+	bne -
++	lda #<NBUF
+	sta ZS
+	lda #>NBUF
+	sta ZS+1
+	lda #PX+6
+	sta ZA
+	ldx #ROWIN
+	jsr ROWCOL
+	lda #8
+	sta ZD
+	jmp PUTN
+TXMOVE	!scr "move: "
+
+; DRAWLST: the last NLST full moves of the game record (GAME: from, to, flag per ply), "NNN. E2E4  E7E5Q"
+!zone drawlst
+DRAWLST	lda NPLY		; ZW = the first move number shown - 1 = max(0, (NPLY + 1) / 2 - NLST)
+	clc
+	adc #1
+	sta ZW
+	lda NPLY+1
+	adc #0
+	lsr
+	sta ZW+1
+	ror ZW
+	lda ZW
+	sec
+	sbc #NLST
+	sta ZW
+	lda ZW+1
+	sbc #0
+	sta ZW+1
+	bcs +
+	lda #0
+	sta ZW
+	sta ZW+1
++	lda #0
+	sta ZI
+.l1	lda ZI			; the line's text into NBUF+... : build 16 characters at LBUF
+	clc
+	adc #ROWLST
+	sta ZR
+	ldx #15
+	lda #' '
+-	sta LNBUF,x
+	dex
+	bpl -
+	lda ZW			; ply = 2 * (ZW + ZI)
+	clc
+	adc ZI
+	sta ZN
+	lda ZW+1
+	adc #0
+	sta ZN+1
+	asl ZN
+	rol ZN+1
+	lda ZN			; nothing for this line if ply >= NPLY
+	cmp NPLY
+	lda ZN+1
+	sbc NPLY+1
+	bcs .l3
+	lda ZN			; the move number ply / 2 + 1, 3 digits
+	sta ZM
+	lda ZN+1
+	sta ZM+1
+	lsr ZM+1
+	ror ZM
+	inc ZM
+	bne +
+	inc ZM+1
++	jsr NUM3
+	lda #'.'
+	sta LNBUF+3
+	ldx #5
+	jsr MVTXT		; White's ply ZN at LNBUF+5
+	inc ZN
+	bne +
+	inc ZN+1
++	lda ZN
+	cmp NPLY
+	lda ZN+1
+	sbc NPLY+1
+	bcs .l3
+	ldx #11
+	jsr MVTXT
+.l3	lda #<LNBUF
+	sta ZS
+	lda #>LNBUF
+	sta ZS+1
+	ldx ZR
+	lda #PX
+	sta ZA
+	lda #COLTEXT
+	sta ZC
+	jsr ROWCOL
+	lda #16
+	sta ZD
+	jsr PUTN
+	inc ZI
+	lda ZI
+	cmp #NLST
+	beq +
+	jmp .l1
++
+	rts
+LNBUF	= SV+$80		; 16: a move-list line
+; NUM3: ZM (< 1000) as 3 characters at LNBUF, leading spaces
+!zone num3
+NUM3	lda #0
+	sta ZA
+	sta ZB
+-	lda ZM			; hundreds
+	sec
+	sbc #100
+	tax
+	lda ZM+1
+	sbc #0
+	bcc +
+	sta ZM+1
+	stx ZM
+	inc ZA
+	bne -
++	lda ZM
+-	cmp #10
+	bcc +
+	sbc #10
+	inc ZB
+	bne -
++	ora #$30
+	sta LNBUF+2
+	lda ZA
+	bne +
+	lda #' '
+	sta LNBUF
+	lda ZB
+	bne ++
+	lda #' '
+	sta LNBUF+1
+	rts
++	ora #$30
+	sta LNBUF
+++	lda ZB
+	ora #$30
+	sta LNBUF+1
+	rts
+; MVTXT: ply ZN of GAME as "E2E4" (and the promotion piece) at LNBUF+X
+!zone mvtxt
+MVTXT	stx ZB
+	lda ZN			; ZS = GAME + 3 * ply
+	asl
+	sta ZS
+	lda ZN+1
+	rol
+	sta ZS+1
+	lda ZS
+	clc
+	adc ZN
+	sta ZS
+	lda ZS+1
+	adc ZN+1
+	sta ZS+1
+	lda ZS
+	clc
+	adc #<GAME
+	sta ZS
+	lda ZS+1
+	adc #>GAME
+	sta ZS+1
+	ldx ZB
+	ldy #0
+	jsr .sqt
+	ldy #1
+	jsr .sqt
+	ldy #2
+	lda (ZS),y
+	and #7
+	beq +
+	tay
+	lda PRSCR,y
+	sta LNBUF,x
++	rts
+.sqt	lda (ZS),y
+	pha
+	and #7
+	clc
+	adc #1			; screen code of A..H
+	sta LNBUF,x
+	inx
+	pla
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #$31		; screen code of 1..8
+	sta LNBUF,x
+	inx
+	rts
+PRSCR	!byte 0, 0, 14, 0, 0, 2, 18, 17	; the promotion piece's letter: 2 N, 5 B, 6 R, 7 Q (screen codes)
+
+; DRAWSR: the program's last search: "DEPTH 7  EVAL +25" / "NODES 123456" (or "BOOK"), blank before its first move
+!zone drawsr
+DRAWSR	ldx #ROWSR1
+	lda #PX
+	sta ZA
+	lda #22
+	sta ZD
+	jsr FILL
+	ldx #ROWSR2
+	lda #PX
+	sta ZA
+	lda #22
+	sta ZD
+	jsr FILL
+	lda SHOWN
+	bne +
+	rts
++	lda LASTK
+	beq +
+	lda #<TXBOOK		; a book move or the only legal move
+	sta ZS
+	lda #>TXBOOK
+	sta ZS+1
+	ldx LASTK
+	dex
+	beq ++
+	lda #<TXONLY
+	sta ZS
+	lda #>TXONLY
+	sta ZS+1
+++	jmp PRAT
++	lda #<TXDEP
+	sta ZS
+	lda #>TXDEP
+	sta ZS+1
+	jsr PRAT
+	lda LASTD
+	sta ZN
+	lda #0
+	sta ZN+1
+	sta ZN+2
+	sta ZN+3
+	ldx #ROWSR1
+	lda #PX+6
+	sta ZA
+	lda #2
+	sta ZI
+	lda #COLTEXT
+	sta ZC
+	jsr PRNUM
+	lda #<TXEVAL		; the score, from the program's side (centipawns)
+	sta ZS
+	lda #>TXEVAL
+	sta ZS+1
+	jsr PRAT
+	lda LASTS		; RSC is biased by $8000 (the engine's scores: value + $8000); outside -6000..+6000 a mate
+	sta ZN
+	lda LASTS+1
+	eor #$80
+	sta ZN+1
+	lda #'+'
+	bit ZN+1
+	bpl +
+	lda #0			; |score|
+	sec
+	sbc ZN
+	sta ZN
+	lda #0
+	sbc ZN+1
+	sta ZN+1
+	lda #'-'
++	sta ZR			; the sign (ZD is DECN's)
+	lda ZN			; |score| > 6000: "MATE"
+	cmp #<6001
+	lda ZN+1
+	sbc #>6001
+	bcc .pawns
+	ldx #ROWSR1
+	lda #PX+14
+	sta ZA
+	jsr ROWCOL
+	lda ZV+1
+	ldy ZV
+	jsr VADR
+	lda ZR
+	jsr VPUT
+	ldx #0
+-	lda TXMATE,x
+	jsr VPUT
+	inx
+	cpx #6
+	bne -
+	jmp .nodes
+.pawns	lda #0			; pawns and hundredths, "-1.25", right-aligned in 7 places at PX+14 (LNBUF)
+	sta ZN+2
+	sta ZN+3
+	jsr DECN
+	lda #' '
+	sta LNBUF
+	lda NBUF+5
+	sta LNBUF+1
+	lda NBUF+6
+	sta LNBUF+2
+	lda NBUF+7
+	cmp #' '
+	bne +
+	lda #'0'
++	sta LNBUF+3
+	lda #'.'
+	sta LNBUF+4
+	lda NBUF+8
+	cmp #' '
+	bne +
+	lda #'0'
++	sta LNBUF+5
+	lda NBUF+9
+	sta LNBUF+6
+	ldx #1			; the sign just before the first digit
+-	lda LNBUF,x
+	cmp #' '
+	bne +
+	inx
+	bne -
++	lda ZR
+	sta LNBUF-1,x
+	lda #<LNBUF
+	sta ZS
+	lda #>LNBUF
+	sta ZS+1
+	ldx #ROWSR1
+	lda #PX+14
+	sta ZA
+	jsr ROWCOL
+	lda #7
+	sta ZD
+	lda #COLTEXT
+	sta ZC
+	jsr PUTN
+.nodes
+	lda #<TXNOD
+	sta ZS
+	lda #>TXNOD
+	sta ZS+1
+	jsr PRAT
+	ldx #3
+-	lda LASTN,x
+	sta ZN,x
+	dex
+	bpl -
+	ldx #ROWSR2
+	lda #PX+6
+	sta ZA
+	lda #9
+	sta ZI
+	jsr PRNUM
+	lda LASTTM		; the time: ticks / 6 = tenths of a second, printed as S.S
+	sta ZN
+	lda LASTTM+1
+	sta ZN+1
+	ldx #16			; ZN / 6 (16 bits; the remainder dropped)
+	lda #0
+-	asl ZN
+	rol ZN+1
+	rol
+	cmp #6
+	bcc +
+	sbc #6
+	inc ZN
++	dex
+	bne -
+	lda #0
+	sta ZN+2
+	sta ZN+3
+	jsr DECN		; NBUF: 10 characters, the last the tenths
+	ldx #ROWSR2
+	lda #PX+15
+	sta ZA
+	jsr ROWCOL
+	lda ZV+1
+	ldy ZV
+	jsr VADR
+	lda NBUF+6		; "SSS.TS": the seconds (a blank tens and hundreds stay blank, the ones are 0 at least),
+	jsr VPUT		; the point, the tenths, "S"
+	lda NBUF+7
+	jsr VPUT
+	lda NBUF+8
+	cmp #' '
+	bne +
+	lda #'0'
++	jsr VPUT
+	lda #'.'
+	jsr VPUT
+	lda NBUF+9
+	jsr VPUT
+	lda #19			; "S" (screen code)
+	jmp VPUT
+TXBOOK	!byte ROWSR1, PX, COLTEXT
+	!scr "book move", 0
+TXONLY	!byte ROWSR1, PX, COLTEXT
+	!scr "the only move", 0
+TXDEP	!byte ROWSR1, PX, COLTEXT
+	!scr "depth", 0
+TXEVAL	!byte ROWSR1, PX+9, COLTEXT
+	!scr "eval", 0
+TXMATE	!scr "mate  "
+TXNOD	!byte ROWSR2, PX, COLTEXT
+	!scr "nodes", 0
+
+!source "build/glyphs128.a"
+SHEND
+!if SHEND > CPBUF { !error "the shell runs into CPBUF ($FE00)" }
+!if LNBUF + 16 > TBUF { !error "LNBUF runs into TBUF" }
+!if TBUF + 3 * MAXNP > $c800 { !error "TBUF exceeds $C7FF" }
+!if SV + $80 > TBUF { !error "the shell's cells run into TBUF" }

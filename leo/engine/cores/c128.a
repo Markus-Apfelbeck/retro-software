@@ -1,0 +1,6 @@
+; LEO's test core on the C128 (MACH 1): CalcSim Chess C128's engine file, with the transposition table in RAM bank 1
+; (TT128; -DTT128=0: the C64 core, byte for byte). MIT, see ../../LICENSE.
+!source "engine/mach/c128.a"
+COREBASIC = 1
+!source "engine/core.a"
+!if CODEEND > $d000 { !error "the C128 core reaches the C128's I/O block" }

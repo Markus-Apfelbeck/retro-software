@@ -1,0 +1,1603 @@
+; CalcSim Chess NES: the game cartridge (P2, the shell). MIT, see LICENSE.
+; The engine is CalcSim Chess C64's, derived from MicroChess (Copyright 1976 Peter Jennings benlo.com).
+;
+; This file is assembled after the engine (tools/nesgame.py): it sources the engine's symbol list and places the
+; engine's image with !binary, so that the engine bytes are exactly those of build/core-nes.prg. ACME's program
+; counter has 16 bits, so the 64 KB image is assembled with the real address = the offset in PRG-ROM; each
+; switchable bank is assembled for its run address with !pseudopc:
+;
+;   bank 0, 1   real $0000-$3FFF  run $8000-$BFFF  the engine's image (copied into RAM banks R1, R2 at reset)
+;   bank 2      real $4000-$5FFF  run $C000-$DFFF  SAN and the opening books (the engine's own $C000 segment)
+;   bank 3      real $6000-$7FFF  run $C000-$DFFF  the shell (mapped into slot $C000 while it runs; R3 out)
+;   bank 4      real $8000-$9FFF  run $C000-$DFFF  the pattern tables, copied into CHR-RAM at reset
+;   bank 5, 6   real $A000-$DFFF                   free
+;   bank 7      real $E000-$FFFF  run $E000-$FFFF  fixed: ZOB, then reset, NMI, the engine trampoline, the clock
+;
+; The shell runs in slot $C000 with R0 (the engine's RAM block) at $6000 and the engine's code in R1/R2 at $8000.
+; Every engine call goes through ENGJ in fixed ROM, which maps R3 into slot $C000 for the call and the shell's bank
+; back after it. The NMI touches only console RAM, zero page $E0-$FF, the PPU and the joypad.
+
+!source "../build/core-nes.sym"	; the engine's symbols (and nes/map.a's constants)
+
+;ENGJ's call, as +eng ROUTINE (ENGJ is in fixed ROM, below)
+!macro eng .a {
+	lda #<.a
+	sta ENGV
+	lda #>.a
+	sta ENGV+1
+	jsr ENGJ
+}
+
+SHBANK	= $83			; the shell's PRG-ROM bank, as $5116 takes it
+CHRBANK	= $84			; the pattern tables' bank
+
+; ------------------------------------------------------------------ zero page
+; shell: $9C-$A8 and $B2-$CC (the rest of $90-$D9 is SAN's, engine/sanzp.a)
+sPtr	= $9c			; (2) a pointer
+sAdr	= $9e			; (2) a PPU address
+sSq	= $a0			; a square 0..63 (a1 = 0)
+sImg	= $a1			; a square image 0..25
+sCnt	= $a2			; a count
+sTmp	= $a3			; (2)
+sQp	= $a5			; the next free byte of the NMI queue
+sPly	= $a6			; plies shown in the move list
+sRes	= $a7			; the game's end: 0 running, 1 White mates, 2 Black mates, 3 stalemate, 4 75 moves, 5 dead
+sWait	= $a8			; frames still to wait
+sLine	= $b2			; a line of the move list
+; NMI and engine call: $E0-$FF
+ENGV	= $e0			; (2) the engine routine ENGJ calls
+nmFrm	= $e2			; (2) frames since reset
+nmQrdy	= $e4			; 1: the queue is complete; the NMI copies it to the PPU and clears this
+nmOk	= $e5			; 1: rendering is on, the NMI may write to the PPU
+nmPad	= $e6			; joypad 1 now (bit 7 A, 6 B, 5 Select, 4 Start, 3 Up, 2 Down, 1 Left, 0 Right)
+nmOld	= $e7			; joypad 1 in the frame before
+nmNew	= $e8			; buttons pressed since the shell last took them
+nmThink	= $e9			; 1 while THINK runs for the program (B with Down then means: move now)
+NCKON	= $fb			; nes/clock.a: 1 while TIMER runs
+NCKPEND	= $fc
+NCKDEF	= $fd			; (2)
+
+; ------------------------------------------------------------------ RAM
+QUEUE	= $0700			; the NMI queue: records (PPU address high, low, length, bytes), ended by a 0 high byte
+QMAX	= $70			; its size ($0700-$076F; SLBASE, the engine's, is $0770)
+OAMBUF	= $0600			; the sprites
+SHADOW	= GKEYS			; R0: the image shown on each square (64); GKEYS is free in the FNOGK engine
+sComps	= GKEYS + $40		; the side the program plays: 0 White, 8 Black, $FF none (both sides are the visitor's)
+sCur	= GKEYS + $41		; the cursor's square 0..63 (a1 = 0)
+sPick	= GKEYS + $42		; the picked square, $FF none
+sGmax	= GKEYS + $43		; (2) the plies of the game record (BACK keeps them for FWD)
+sRpt	= GKEYS + $45		; (2) REPLAY's target ply
+sRpi	= GKEYS + $47		; (2) REPLAY's ply
+sProm	= GKEYS + $49		; the promotion choice 0..3 (Q R B N)
+sFrom	= GKEYS + $4a		; the visitor's move: from, to (0x88)
+sTo	= GKEYS + $4b
+sFlip	= GKEYS + $4c		; 0: White at the bottom; 63: Black (a screen square is the board square EOR sFlip)
+sLevel	= GKEYS + $4d		; the level 0..NLEVEL-1 (seconds per move: LVSEC)
+sBook	= GKEYS + $4e		; 1: the opening book is used
+sMenu	= GKEYS + $4f		; the menu's item
+sRate	= GKEYS + $50		; frames per second at the detected region: 60 NTSC, 50 PAL
+
+PPUCTRL	= $2000
+PPUMASK	= $2001
+PPUSTAT	= $2002
+PPUSCRL	= $2005
+PPUADDR	= $2006
+PPUDATA	= $2007
+
+; screen: the board's top-left tile is (BCOL, BROW); 3 x 3 tiles a square, White at the bottom
+BCOL	= 2
+BROW	= 2
+STROW	= 27			; the status row
+PANCOL	= 27			; the move list: 5 columns from here, rows BROW..BROW+23
+NLINES	= 24
+
+; ================================================================== banks 0-2: the engine's image
+	* = $0000
+	!binary "../build/core-nes.prg", , 2
+!if * > $6000 { !error "the engine's image runs past bank 2" }
+
+; ================================================================== bank 3: the shell
+	* = $6000
+!pseudopc $c000 {
+!zone shell
+SHSTART	lda #0
+	sta nmOk
+	jsr REGION		; the frame rate, before anything else uses the clock
+	lda #DEFLVL
+	sta sLevel
+	lda #1
+	sta sBook
+; ------------------------------------------------------------------ a game
+NEWG	lda #8			; the program plays Black, the visitor White, the cursor on e2 (CalcSim Chess C64's start)
+	sta sComps
+NEWGD	+eng INITT		; (the demonstration's next game starts here: sComps stays $80)
+	+eng NEWPOS
+	lda #0
+	sta sRes
+	sta sPly
+	sta sGmax
+	sta sGmax+1
+	lda #0
+	sta sFlip
+	jsr DRAWALL		; (DRAWALL turns rendering off for the frame and the labels)
+	jsr PICON
+	lda #12
+	sta sCur
+	lda #$ff
+	sta sPick
+	jsr SYNC		; the start position onto the board
+	jsr CLRLIST
+TURN	+eng GENLEG
+	lda MVHI		; no legal move: mate or stalemate
+	cmp #<MVSTK
+	bne .some
+	lda MVHI+1
+	cmp #>MVSTK
+	bne .some
+	lda INCHK
+	and #1
+	beq .stale
+	lda STM			; the side to move is mated
+	beq +
+	lda #1
+	bne .end
++	lda #2
+	bne .end
+.stale	lda #3
+	bne .end
+.some	lda HMC			; 75 moves without a capture or a pawn move (FIDE Laws, Art. 9.6.2)
+	cmp #150
+	bcc +
+	lda #4
+	bne .end
++	+eng INSUF		; no mate possible with the material left (Art. 5.2.2)
+	bne +
+	lda #5
+	bne .end
++	lda STM
+	cmp sComps
+	beq .prog
+	lda sComps		; $80: the program plays both sides (the demonstration)
+	cmp #$80
+	beq .prog
+	jsr VISITOR		; C = 1: a move was played; C = 0: the game changed (back, forward, a new side)
+	bcc +
+	jsr SYNC
+	jsr ADDLIST
++	jmp TURN
+.prog	lda STM
+	beq +
+	ldx #<TXBTH
+	ldy #>TXBTH
+	bne ++
++	ldx #<TXWTH
+	ldy #>TXWTH
+++	jsr STATUS
+	jsr THINKIT
+	jsr PLAYBEST
+	jsr GMAXSET
+	jsr SYNC
+	jsr ADDLIST
+	jmp TURN
+.end	sta sRes
+	tax
+	lda TXRESL-1,x
+	pha
+	lda TXRESH-1,x
+	tay
+	pla
+	tax
+	jsr STATUS
+	lda sComps		; the demonstration starts the next game itself
+	cmp #$80
+	bne GOVER
+	lda #DEMOEND
+	jsr WAITF
+	jmp NEWGD
+GOVER	jsr TAKEPAD		; the game is over: Start opens the menu (a new game, back, ...); nothing else is taken
+	and #$10
+	beq GOVER
+	jsr MENU
+	bcc GOVER
+	jmp TURN
+
+; ------------------------------------------------------------------ the visitor's move
+; VISITOR: the cursor and the buttons until a move is played (C = 1) or the game changes (C = 0).
+;   D-pad: the cursor. A: pick a piece of the side to move, then A on its target plays the move (a promotion asks for
+;   the piece). B: the pick dropped. B held with Left / Right: one move back / forward (the program then waits:
+;   both sides are the visitor's until Select). Select: the program plays the side to move from now on.
+!zone visitor
+VISITOR	ldx #<TXYOUR
+	ldy #>TXYOUR
+	lda sComps
+	bpl +			; the program waits ($FF): say whose move it is
+	ldx #<TXWMV
+	ldy #>TXWMV
+	lda STM
+	beq +
+	ldx #<TXBMV
+	ldy #>TXBMV
++	jsr STATUS
+.loop	jsr CURSHOW
+	jsr TAKEPAD		; A = the buttons pressed since the last frame; X = the buttons held
+	beq .loop
+	sta sTmp
+	txa
+	and #$40		; B held: the commands
+	beq .nob
+	lda sTmp
+	and #$02
+	beq +
+	jsr BACK
+	clc
+	rts
++	lda sTmp
+	and #$01
+	beq +
+	jsr FWD
+	clc
+	rts
++	lda sTmp
+	and #$08
+	beq +
+	jsr HINT
+	jmp .loop
++	lda sTmp
+	and #$40		; B itself (pressed alone): the pick dropped
+	beq .loop
+	lda #$ff
+	sta sPick
+	bne .loop
+.nob	lda sTmp
+	and #$10		; Start: the menu
+	beq +
+	jsr CUROFF
+	jsr MENU
+	bcc VISITOR		; (closed: the status row back)
+	clc			; (the game changed)
+	rts
++	lda sTmp
+	and #$20		; Select: the program takes the side to move
+	beq +
+	lda STM
+	sta sComps
+	lda #$ff
+	sta sPick
+	jsr CUROFF
+	clc
+	rts
++	lda sTmp
+	and #$0f		; the D-pad
+	beq .a
+	jsr CURMOVE
+	jmp .loop
+.a	lda sTmp
+	bpl .loop		; (A is bit 7)
+	jsr PICKDROP
+	bcc .loop
+	jsr CUROFF
+	sec
+	rts
+
+; PICKDROP: A on the cursor's square. C = 1: a move was played.
+!zone pickdrop
+PICKDROP
+	lda sCur
+	jsr SQ88
+	tax
+	lda BRD,x
+	beq .drop		; an empty square: a target, if something is picked
+	and #8
+	cmp STM
+	bne .drop		; the opponent's piece: a target
+	lda sCur		; the side to move's own piece: (re)picked
+	sta sPick
+	clc
+	rts
+.drop	lda sPick
+	bmi .no
+	jsr SQ88
+	sta sFrom
+	stx sTo
+	lda sCur
+	jsr SQ88
+	sta sTo
+	+eng GENLEG
+	jsr FINDFT		; the first entry from sFrom to sTo; C = 0 none
+	bcc .no
+	ldy #2			; a promotion: the flag's piece bits; ask which piece
+	lda (HLp),y
+	and #7
+	beq .play
+	jsr ASKPROM
+	bcc .no
+	jsr FINDFT		; the entry with that piece
+.pl	ldy #2
+	lda (HLp),y
+	and #7
+	cmp sTmp+1
+	beq .play
+	jsr NEXTFT
+	bcs .pl
+	bcc .no
+.play	+eng GAMEMV
+	lda #$ff
+	sta sPick
+	jsr GMAXSET
+	sec
+	rts
+.no	clc
+	rts
+
+; ASKPROM: the promotion piece in the status row; Up / Down change it, A takes it (sTmp+1 = its flag bits 7 6 5 2,
+; C = 1), B gives up (C = 0)
+!zone askprom
+ASKPROM	lda #0
+	sta sProm
+.show	ldx sProm
+	lda PROMTXL,x
+	pha
+	lda PROMTXH,x
+	tay
+	pla
+	tax
+	jsr STATUS
+-	jsr TAKEPAD
+	beq -
+	sta sTmp
+	and #$0c		; Up or Down
+	beq +
+	lda sProm
+	clc
+	adc #1
+	and #3
+	sta sProm
+	bpl .show
++	lda sTmp
+	bpl +
+	ldx sProm
+	lda PROMFLG,x
+	sta sTmp+1
+	sec
+	rts
++	and #$40
+	beq -
+	ldx #<TXYOUR
+	ldy #>TXYOUR
+	jsr STATUS
+	clc
+	rts
+
+; FINDFT / NEXTFT: HLp = the first (next) entry of the root list with from sFrom and to sTo; C = 0 none
+!zone findft
+FINDFT	lda #<MVSTK
+	sta HLp
+	lda #>MVSTK
+	sta HLp+1
+	bne .cmp
+; NEXTFT: the next entry after HLp with the same from and to (see FINDFT above).
+NEXTFT	jsr .adv
+.cmp	lda HLp
+	cmp MVHI
+	bne +
+	lda HLp+1
+	cmp MVHI+1
+	beq .none
++	ldy #0
+	lda (HLp),y
+	cmp sFrom
+	bne +
+	iny
+	lda (HLp),y
+	cmp sTo
+	beq .yes
++	jsr .adv
+	jmp .cmp
+.yes	sec
+	rts
+.none	clc
+	rts
+.adv	lda HLp
+	clc
+	adc #4
+	sta HLp
+	bcc +
+	inc HLp+1
++	rts
+
+; SQ88: square 0..63 in A -> its 0x88 number in A (X kept)
+!zone sq88
+SQ88	pha
+	and #$38
+	asl
+	sta sTmp
+	pla
+	and #7
+	ora sTmp
+	rts
+
+; CURMOVE: the D-pad bits in A (3 Up, 2 Down, 1 Left, 0 Right) move the cursor, stopping at the edges
+!zone curmove
+CURMOVE	tay
+	and #$08
+	beq +
+	lda sCur
+	cmp #56
+	bcs +
+	adc #8
+	sta sCur
++	tya
+	and #$04
+	beq +
+	lda sCur
+	cmp #8
+	bcc +
+	sbc #8
+	sta sCur
++	tya
+	and #$02
+	beq +
+	lda sCur
+	and #7
+	beq +
+	dec sCur
++	tya
+	and #$01
+	beq +
+	lda sCur
+	and #7
+	cmp #7
+	beq +
+	inc sCur
++	rts
+
+; CURSHOW: the cursor's four corner brackets (sprites 0-3) on sCur, the pick's (sprites 4-7) on sPick
+!zone curshow
+CURSHOW	lda sCur
+	ldx #0
+	ldy #0			; sprite palette 0: the cursor's colour
+	jsr BRACKETS
+	ldx #16
+	ldy #1
+	lda sPick
+	bpl BRACKETS
+	lda #$ff		; no pick: its sprites off the screen
+-	sta OAMBUF,x
+	inx
+	cpx #32
+	bne -
+	rts
+; CUROFF: the cursor's and the pick's brackets off the screen (sprites 0-7).
+CUROFF	lda #$ff
+	ldx #31
+-	sta OAMBUF,x
+	dex
+	bpl -
+	rts
+; BRACKETS: square A's corners as the sprites at OAMBUF + X, palette Y
+!zone brackets
+BRACKETS
+	sty sTmp+1
+	eor sFlip
+	pha
+	and #7			; x = 8 BCOL + 24 file
+	sta sTmp
+	asl
+	adc sTmp
+	asl
+	asl
+	asl
+	adc #8 * BCOL
+	sta sAdr
+	pla
+	lsr
+	lsr
+	lsr
+	eor #7			; y = 8 BROW + 24 (7 - rank) - 1 (a sprite shows one line below its Y)
+	sta sTmp
+	asl
+	adc sTmp
+	asl
+	asl
+	asl
+	adc #8 * BROW - 1
+	sta sAdr+1
+	ldy #0
+-	lda sAdr+1
+	clc
+	adc BRDY,y
+	sta OAMBUF,x
+	tya
+	sta OAMBUF+1,x		; tiles 0-3: TL, TR, BL, BR
+	lda sTmp+1
+	sta OAMBUF+2,x
+	lda sAdr
+	clc
+	adc BRDX,y
+	sta OAMBUF+3,x
+	inx
+	inx
+	inx
+	inx
+	iny
+	cpy #4
+	bne -
+	rts
+
+; TAKEPAD: waits for the next frame, then takes the buttons pressed since the last call (A, Z if none) and those
+; held (X). Right after the NMI there is most of a frame before the next one, so nmNew is read and cleared
+; without a race.
+!zone takepad
+TAKEPAD	lda nmFrm
+-	cmp nmFrm
+	beq -
+	lda nmNew
+	ldx #0
+	stx nmNew
+	ldx nmPad
+	cmp #0
+	rts
+
+; ------------------------------------------------------------------ back and forward through the game record
+!zone gmaxset
+GMAXSET	lda NPLY		; a new move: the record ends here
+	sta sGmax
+	lda NPLY+1
+	sta sGmax+1
+	rts
+!zone back
+; BACK: one move back (B with Left): replay the game to ply NPLY - 1; the program then waits.
+BACK	lda NPLY
+	ora NPLY+1
+	beq .r
+	lda NPLY
+	sec
+	sbc #1
+	sta sRpt
+	lda NPLY+1
+	sbc #0
+	sta sRpt+1
+	jsr REPLAY
+	lda #$ff		; the program waits
+	sta sComps
+.r	rts
+!zone fwd
+FWD	lda NPLY
+	cmp sGmax
+	lda NPLY+1
+	sbc sGmax+1
+	bcs .r
+	lda NPLY
+	clc
+	adc #1
+	sta sRpt
+	lda NPLY+1
+	adc #0
+	sta sRpt+1
+	jmp REPLAY
+.r	rts
+
+; REPLAY: the game from the start position to ply sRpt, each move of the record found in GENLEG's list (from, to
+; and flag) and made by GAMEMV, which writes the same record again; the board and the move list redrawn.
+!zone replay
+REPLAY	+eng NEWPOS
+	lda #0
+	sta sRpi
+	sta sRpi+1
+	sta sPly
+	lda #$ff
+	sta sPick
+	jsr CLRLIST
+.rl	lda sRpi
+	cmp sRpt
+	bne +
+	lda sRpi+1
+	cmp sRpt+1
+	beq .end
++	lda sRpi		; sPtr = GAME + 3 * sRpi
+	asl
+	sta sPtr
+	lda sRpi+1
+	rol
+	sta sPtr+1
+	lda sPtr
+	clc
+	adc sRpi
+	sta sPtr
+	lda sPtr+1
+	adc sRpi+1
+	adc #>GAME
+	sta sPtr+1
+	lda sPtr
+	clc
+	adc #<GAME
+	sta sPtr
+	bcc +
+	inc sPtr+1
++	ldy #0
+	lda (sPtr),y
+	sta sFrom
+	iny
+	lda (sPtr),y
+	sta sTo
+	iny
+	lda (sPtr),y
+	sta sTmp+1
+	+eng GENLEG
+	jsr FINDFT
+-	bcc .bad
+	ldy #2
+	lda (HLp),y
+	cmp sTmp+1
+	beq +
+	jsr NEXTFT
+	jmp -
++	+eng GAMEMV
+	jsr ADDLIST
+	inc sRpi
+	bne .rl
+	inc sRpi+1
+	bne .rl
+.bad	brk			; the record does not replay: cannot happen
+.end	jmp SYNC
+
+; ------------------------------------------------------------------ the menu (Start)
+; MENU: one item at a time in the status row; Left / Right (or Up / Down) step, A does it, B or Start closes.
+; C = 1: the game changed (the sides, the board turned); C = 0: closed, nothing to redo.
+!zone menu
+MENU	jsr MSHOW
+.k	jsr TAKEPAD
+	beq .k
+	sta sTmp
+	and #$0a		; Up, Left: the item before
+	beq +
+	ldx sMenu
+	dex
+	bpl ++
+	ldx #NMENU - 1
+++	stx sMenu
+	jmp MENU
++	lda sTmp
+	and #$05		; Down, Right: the next
+	beq +
+	ldx sMenu
+	inx
+	cpx #NMENU
+	bcc ++
+	ldx #0
+++	stx sMenu
+	jmp MENU
++	lda sTmp
+	and #$50		; B, Start: closed
+	beq +
+	clc
+	rts
++	lda sTmp
+	bpl .k
+	lda sMenu		; A: the item's action (each ends with RTS: C as MENU returns it)
+	asl
+	tax
+	lda MACT+1,x
+	pha
+	lda MACT,x
+	pha
+	rts
+; MSHOW: the item's text, with its setting
+MSHOW	ldx sMenu
+	lda MTXL,x
+	sta sPtr
+	lda MTXH,x
+	sta sPtr+1
+	ldy #0			; the text into TXLINE, then the setting
+-	lda (sPtr),y
+	beq +
+	sta TXLINE,y
+	iny
+	bne -
++	sty sCnt
+	cpx #1
+	bne +
+	ldx sLevel		; the level: its seconds per move
+	lda LVSEC,x
+	jsr DEC2
+	jmp .end
++	cpx #3
+	bne .end
+	lda sBook
+	beq +
+	lda #'o'
+	jsr PUTC
+	lda #'n'
+	bne .last
++	lda #'o'
+	jsr PUTC
+	lda #'f'
+	jsr PUTC
+	lda #'f'
+.last	jsr PUTC
+.end	ldy sCnt
+	lda #0
+	sta TXLINE,y
+	ldx #<TXLINE
+	ldy #>TXLINE
+	jmp STATUS
+; PUTC: character A to TXLINE at sCnt, the count up.
+PUTC	ldy sCnt
+	sta TXLINE,y
+	inc sCnt
+	rts
+; DEC2: A (0-99) as decimal digits after the text, then " s a move"
+DEC2	ldx #'0' - 1
+	sec
+-	inx
+	sbc #10
+	bcs -
+	adc #10 + '0'
+	pha
+	txa
+	cmp #'0'
+	beq +
+	jsr PUTC
++	pla
+	jsr PUTC
+	ldx #0
+-	lda TXSPM,x
+	beq +
+	jsr PUTC
+	inx
+	bne -
++	rts
+
+MNEW	lda #0			; a new game (F7)
+	sta sMenu
+	ldx #$ff		; (out of VISITOR or the end's loop and TURN: the stack starts over; the NMI's frame
+	txs			; and RESET's are done)
+	jmp NEWG
+MLVL	ldx sLevel		; the level (F5): the next
+	inx
+	cpx #NLEVEL
+	bcc +
+	ldx #0
++	stx sLevel
+	jmp MENU
+MTURN	lda sFlip		; turn the board (F3)
+	eor #63
+	sta sFlip
+	jsr DRAWALL
+	jsr PICON
+	jsr SYNC
+	sec
+	rts
+MBOOK	lda sBook		; the book on / off (F2)
+	eor #1
+	sta sBook
+	jmp MENU
+MDEMO	lda #$80		; the program plays both sides
+	sta sComps
+	sec
+	rts
+MCLAIM	lda HMC			; a draw claim: 50 moves (Art. 9.3)
+	cmp #100
+	bcc +
+	lda #6
+	sta sRes
+	ldx #<TXR6
+	ldy #>TXR6
+	jsr STATUS
+	ldx #$ff		; (out of VISITOR and TURN)
+	txs
+	jmp GOVER
++	ldx #<TXNOCL
+	ldy #>TXNOCL
+	jsr STATUS
+	lda #90
+	jsr WAITF
+	jmp MENU
+
+; SETMODE: MODE = the level's seconds times the frame rate
+!zone setmode
+SETMODE	ldx sLevel
+	lda LVSEC,x
+	sta sTmp
+	lda #0
+	sta MODE
+	sta MODE+1
+	ldx sRate
+-	lda MODE
+	clc
+	adc sTmp
+	sta MODE
+	bcc +
+	inc MODE+1
++	dex
+	bne -
+	rts
+
+; REGION: sRate = 60 or 50, from the CPU cycles in a frame: a loop of 14 cycles a turn counts from one NMI to the
+; next (the NMI handler's own cycles come off); the Dendy's 50 Hz counts as PAL
+!zone region
+REGION	lda nmFrm
+-	cmp nmFrm
+	beq -
+	lda #0
+	sta sTmp
+	sta sTmp+1
+	lda nmFrm
+.l	inc sTmp		; 5
+	bne +			; 3 (2 + 1 when taken)
+	inc sTmp+1
++	cmp nmFrm		; 3
+	beq .l			; 3
+	ldx #60
+	lda sTmp
+	cmp #<REGLIM
+	lda sTmp+1
+	sbc #>REGLIM
+	bcc +
+	ldx #50
++	stx sRate
+	stx REGRAW		; (the count, for the tests: REGRAW + 1, + 2)
+	lda sTmp
+	sta REGRAW+1
+	lda sTmp+1
+	sta REGRAW+2
+	rts
+
+!zone thinkit
+; THINKIT: the engine's search for the side to move at the level's time, B held with Down stopping it (the NMI)
+THINKIT	lda sBook
+	sta BOOKOK		; BOOK itself checks the ply and that the game began at the start position
+	jsr SETMODE
+	lda #1
+	sta NCKON
+	sta nmThink
+	+eng THINK
+	lda #0
+	sta nmThink
+	rts
+; HINT: the program's move for the visitor shown as the pick (its from) and the cursor (its to); A plays it
+HINT	ldx #<TXHINT
+	ldy #>TXHINT
+	jsr STATUS
+	jsr THINKIT
+	lda RBEST
+	jsr SQ64
+	sta sPick
+	lda RBEST+1
+	jsr SQ64
+	sta sCur
+	ldx #<TXYOUR
+	ldy #>TXYOUR
+	jmp STATUS
+; SQ64: 0x88 square in A -> 0..63
+SQ64	pha
+	and #$70
+	lsr
+	sta sTmp+1
+	pla
+	and #7
+	ora sTmp+1
+	rts
+
+!zone playbest
+; PLAYBEST: RBEST's entry in the root list (the first with its from and to), then GAMEMV
+PLAYBEST
+	+eng GENLEG
+	lda #<MVSTK
+	sta HLp
+	lda #>MVSTK
+	sta HLp+1
+.find	ldy #0
+	lda (HLp),y
+	cmp RBEST
+	bne .nx
+	iny
+	lda (HLp),y
+	cmp RBEST+1
+	beq .play
+.nx	lda HLp
+	clc
+	adc #4
+	sta HLp
+	bcc +
+	inc HLp+1
++	lda HLp
+	cmp MVHI
+	bne .find
+	lda HLp+1
+	cmp MVHI+1
+	bne .find
+	brk			; RBEST not legal: cannot happen (THINK takes it from the same list)
+.play	+eng GAMEMV
+	rts
+
+; ------------------------------------------------------------------ the board
+; SYNC: every square whose piece differs from SHADOW is queued for the NMI and SHADOW updated. A move changes two
+; to four squares (castling, en passant), so one queue holds it; a fuller change flushes as it goes.
+!zone sync
+SYNC	jsr QBEGIN
+	lda #0
+	sta sSq
+.sq	jsr SQIMG
+	ldx sSq
+	cmp SHADOW,x
+	beq .same
+	sta SHADOW,x
+	sta sImg
+	lda sQp
+	cmp #QMAX - 3 * 6 - 1	; room for the square's three records and the end mark
+	bcc +
+	jsr QEND
+	jsr QBEGIN
++	jsr QSQ
+.same	inc sSq
+	lda sSq
+	cmp #64
+	bne .sq
+	jmp QEND
+
+; SQIMG: A = the image of square sSq as BRD holds it: 13 * dark + piece (0 empty, 1-6 White P N B R Q K, 7-12 Black)
+!zone sqimg
+SQIMG	lda sSq
+	and #$38		; rank * 8 -> rank * 16 (0x88)
+	asl
+	sta sTmp
+	lda sSq
+	and #7
+	ora sTmp
+	tax
+	lda BRD,x
+	beq .empty
+	tay
+	and #7
+	tax
+	lda GLYPH,x		; code & 7 -> 1-6 (P N B R Q K)
+	cpy #8
+	bcc +
+	adc #6 - 1		; (C = 1) Black: + 6
++	!byte $2c		; (bit abs: skips the lda #0)
+.empty	lda #0
+	sta sTmp
+	lda sSq			; dark: (file + rank) even, a1 dark
+	lsr
+	lsr
+	lsr
+	eor sSq
+	and #1
+	bne +
+	lda sTmp
+	clc
+	adc #13
+	rts
++	lda sTmp
+	rts
+
+; QSQ: square sSq with image sImg into the queue: three records of three tiles
+!zone qsq
+QSQ	lda sSq
+	eor sFlip
+	tax
+	lda SQNTL,x
+	sta sAdr
+	lda SQNTH,x
+	sta sAdr+1
+	lda sImg		; SQT index = 9 * image
+	asl
+	asl
+	asl
+	adc sImg
+	tay
+	lda #3
+	sta sCnt
+.row	ldx sQp
+	lda sAdr+1
+	sta QUEUE,x
+	lda sAdr
+	sta QUEUE+1,x
+	lda #3
+	sta QUEUE+2,x
+	lda SQT,y
+	sta QUEUE+3,x
+	lda SQT+1,y
+	sta QUEUE+4,x
+	lda SQT+2,y
+	sta QUEUE+5,x
+	txa
+	clc
+	adc #6
+	sta sQp
+	iny
+	iny
+	iny
+	lda sAdr
+	clc
+	adc #32
+	sta sAdr
+	bcc +
+	inc sAdr+1
++	dec sCnt
+	bne .row
+	rts
+
+; ------------------------------------------------------------------ the move list (coordinates; SAN comes later)
+!zone clrlist
+CLRLIST	lda #0
+	sta sLine
+-	jsr QBEGIN
+	lda sLine
+	jsr LISTADR
+	ldx #<TXBLANK
+	ldy #>TXBLANK
+	jsr QTEXT
+	jsr QEND
+	inc sLine
+	lda sLine
+	cmp #NLINES
+	bne -
+	rts
+
+; ADDLIST: the move just played (GAME's last record) into line sPly mod NLINES, the next line blanked
+!zone addlist
+ADDLIST	lda NPLY		; GAME + 3 * (NPLY - 1): from, to
+	sec
+	sbc #1
+	sta sTmp
+	lda NPLY+1
+	sbc #0
+	sta sTmp+1
+	lda sTmp
+	asl
+	sta sPtr
+	lda sTmp+1
+	rol
+	sta sPtr+1
+	lda sPtr
+	clc
+	adc sTmp
+	sta sPtr
+	lda sPtr+1
+	adc sTmp+1
+	clc
+	adc #>GAME
+	sta sPtr+1
+	lda sPtr
+	clc
+	adc #<GAME
+	sta sPtr
+	bcc +
+	inc sPtr+1
++	ldy #0
+	lda (sPtr),y
+	and #$77
+	jsr SQTXT
+	stx TXMV
+	sta TXMV+1
+	iny
+	lda (sPtr),y
+	jsr SQTXT
+	stx TXMV+2
+	sta TXMV+3
+	lda #0
+	sta TXMV+4
+	jsr QBEGIN
+	lda sPly
+	jsr LISTADR
+	ldx #<TXMV
+	ldy #>TXMV
+	jsr QTEXT
+	lda sPly
+	clc
+	adc #1
+	cmp #NLINES
+	bcc +
+	lda #0
++	sta sPly
+	jsr LISTADR
+	ldx #<TXBLANK
+	ldy #>TXBLANK
+	jsr QTEXT
+	jmp QEND
+
+; SQTXT: 0x88 square A -> X = file letter, A = rank digit
+!zone sqtxt
+SQTXT	pha
+	and #7
+	clc
+	adc #'a'
+	tax
+	pla
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #'1'
+	rts
+
+; LISTADR: sAdr = the move list's line A
+!zone listadr
+LISTADR	clc
+	adc #BROW
+	sta sAdr
+	lda #0
+	asl sAdr		; * 32
+	rol
+	asl sAdr
+	rol
+	asl sAdr
+	rol
+	asl sAdr
+	rol
+	asl sAdr
+	rol
+	ora #$20
+	sta sAdr+1
+	lda sAdr
+	clc
+	adc #PANCOL
+	sta sAdr
+	rts
+
+; STATUS: the text at X/Y (0-terminated) in the status row, padded with spaces to 28 columns
+!zone status
+STATUS	stx sPtr
+	sty sPtr+1
+	jsr QBEGIN
+	lda #<($2000 + 32 * STROW + 2)
+	sta sAdr
+	lda #>($2000 + 32 * STROW + 2)
+	sta sAdr+1
+	lda #28
+	jsr QTXTW
+	jmp QEND
+
+; QTEXT: the 0-terminated text at X/Y at sAdr, 5 columns (the move list's width)
+!zone qtext
+QTEXT	stx sPtr
+	sty sPtr+1
+	lda #5
+; QTXTW: the text at sPtr at sAdr, A columns (padded with spaces)
+QTXTW	sta sCnt
+	ldx sQp
+	lda sAdr+1
+	sta QUEUE,x
+	lda sAdr
+	sta QUEUE+1,x
+	lda sCnt
+	sta QUEUE+2,x
+	inx
+	inx
+	inx
+	ldy #0
+.c	lda (sPtr),y
+	beq .pad
+	ora #FONT0		; ASCII $20-$7E -> tile $A0-$FE
+	sta QUEUE,x
+	inx
+	iny
+	cpy sCnt
+	bne .c
+	beq .done
+.pad	lda #' ' | FONT0
+-	sta QUEUE,x
+	inx
+	iny
+	cpy sCnt
+	bne -
+.done	stx sQp
+	rts
+
+; ------------------------------------------------------------------ the queue
+; QBEGIN: waits until the NMI has taken the last queue, then starts an empty one
+!zone qbegin
+QBEGIN	lda nmQrdy
+	bne QBEGIN
+	lda #0
+	sta sQp
+	rts
+; QEND: the end mark; the NMI copies the queue in the next vertical blank
+QEND	ldx sQp
+	lda #0
+	sta QUEUE,x
+	lda #1
+	sta nmQrdy
+	rts
+
+; WAITF: A frames
+!zone waitf
+WAITF	sta sWait
+.f	lda nmFrm
+-	cmp nmFrm
+	beq -
+	dec sWait
+	bne .f
+	rts
+
+; ------------------------------------------------------------------ the whole screen (rendering off)
+!zone drawall
+DRAWALL	lda #0
+	sta nmOk		; (the NMI leaves the PPU alone; rendering off)
+	lda nmFrm
+-	cmp nmFrm
+	beq -
+	lda #0
+	sta PPUMASK
+	bit PPUSTAT
+	lda #$3f		; the palettes
+	sta PPUADDR
+	lda #0
+	sta PPUADDR
+	ldx #0
+-	lda PALETTE,x
+	sta PPUDATA
+	inx
+	cpx #32
+	bne -
+	lda #$20		; nametable 0: the frame (tile 0) and attributes 0
+	sta PPUADDR
+	lda #0
+	sta PPUADDR
+	ldy #4
+	tax
+-	sta PPUDATA
+	dex
+	bne -
+	dey
+	bne -
+	ldx #0			; the rank digits (left of the board, at each square's middle row)
+-	lda RANKADH,x
+	sta PPUADDR
+	lda RANKADL,x
+	sta PPUADDR
+	txa
+	ldy sFlip
+	bne +
+	eor #7
++	clc
+	adc #'1' | FONT0
+	sta PPUDATA
+	inx
+	cpx #8
+	bne -
+	lda #>($2000 + 32 * (BROW + 24) + BCOL + 1)	; the file letters below it
+	sta PPUADDR
+	lda #<($2000 + 32 * (BROW + 24) + BCOL + 1)
+	sta PPUADDR
+	ldx #0
+-	txa
+	ldy sFlip
+	beq +
+	eor #7
++	clc
+	adc #'a' | FONT0
+	sta PPUDATA
+	lda #0
+	sta PPUDATA
+	sta PPUDATA
+	inx
+	cpx #8
+	bne -
+	lda #$ff		; every square differs from SHADOW: SYNC draws them all
+	ldx #63
+-	sta SHADOW,x
+	dex
+	bpl -
+	ldx #0			; no sprites
+	lda #$ff
+-	sta OAMBUF,x
+	inx
+	bne -
+	rts
+
+; PICON: rendering on at the next vertical blank; from then on the NMI copies the queue
+!zone picon
+PICON	lda nmFrm
+-	cmp nmFrm
+	beq -
+	lda #0
+	sta PPUSCRL
+	sta PPUSCRL
+	lda #$1e
+	sta PPUMASK
+	lda #1
+	sta nmOk
+	rts
+
+; ------------------------------------------------------------------ tables
+DEMOEND	= 240			; frames between games in the demonstration
+REGLIM	= 2230			; REGION's count: below NTSC (measured 2,107), from it PAL (2,354; the Dendy's about 2,530)
+NLEVEL	= 7
+DEFLVL	= 4			; 15 s a move
+LVSEC	!byte 1, 3, 5, 10, 15, 30, 60
+NMENU	= 6
+MTXL	!byte <TXM0, <TXM1, <TXM2, <TXM3, <TXM4, <TXM5
+MTXH	!byte >TXM0, >TXM1, >TXM2, >TXM3, >TXM4, >TXM5
+MACT	!word MNEW - 1, MLVL - 1, MTURN - 1, MBOOK - 1, MDEMO - 1, MCLAIM - 1
+TXM0	!text "Menu: New game", 0
+TXM1	!text "Menu: Level ", 0
+TXM2	!text "Menu: Turn board", 0
+TXM3	!text "Menu: Book ", 0
+TXM4	!text "Menu: Program plays both", 0
+TXM5	!text "Menu: Claim a draw", 0
+TXSPM	!text " s a move", 0
+TXNOCL	!text "No draw to claim", 0
+TXR6	!text "1/2  50 moves, claimed", 0
+TXWMV	!text "White to move", 0
+TXBMV	!text "Black to move", 0
+GLYPH	!byte 0, 1, 2, 6, 0, 3, 4, 5	; piece code & 7 -> 1 + glyph (P N B R Q K; engine/san.a's TYPEOF + 1)
+PALETTE	!byte $07, $30, $27, $0f, $07, $30, $27, $0f, $07, $30, $27, $0f, $07, $30, $27, $0f
+	!byte $07, $21, $2a, $16, $07, $21, $2a, $16, $07, $21, $2a, $16, $07, $21, $2a, $16
+SQNTL
+!for nsqi, 0, 63 { !byte <($2000 + 32 * (BROW + 3 * (7 - (nsqi >> 3))) + BCOL + 3 * (nsqi & 7)) }
+SQNTH
+!for nsqj, 0, 63 { !byte >($2000 + 32 * (BROW + 3 * (7 - (nsqj >> 3))) + BCOL + 3 * (nsqj & 7)) }
+RANKADL
+!for nrki, 0, 7 { !byte <($2000 + 32 * (BROW + 3 * nrki + 1) + BCOL - 1) }
+RANKADH
+!for nrkj, 0, 7 { !byte >($2000 + 32 * (BROW + 3 * nrkj + 1) + BCOL - 1) }
+TXWTH	!text "White thinks", 0
+TXBTH	!text "Black thinks", 0
+TXR1	!text "1-0  White mates", 0
+TXR2	!text "0-1  Black mates", 0
+TXR3	!text "1/2  Stalemate", 0
+TXR4	!text "1/2  75 moves", 0
+TXR5	!text "1/2  No mate possible", 0
+TXRESL	!byte <TXR1, <TXR2, <TXR3, <TXR4, <TXR5, <TXR6
+TXRESH	!byte >TXR1, >TXR2, >TXR3, >TXR4, >TXR5, >TXR6
+TXBLANK	!byte 0
+TXYOUR	!text "Your move", 0
+TXHINT	!text "Hint: thinking", 0
+TXPQ	!text "Promote to: Queen", 0
+TXPR	!text "Promote to: Rook", 0
+TXPB	!text "Promote to: Bishop", 0
+TXPN	!text "Promote to: Knight", 0
+PROMTXL	!byte <TXPQ, <TXPR, <TXPB, <TXPN
+PROMTXH	!byte >TXPQ, >TXPR, >TXPB, >TXPN
+PROMFLG	!byte 7, 6, 5, 2		; the move flag's piece bits
+BRDX	!byte 0, 16, 0, 16
+BRDY	!byte 0, 0, 16, 16
+!source "nes/chr-sqt.a"		; SQT (tools/neschr.py): 26 square images x 9 tiles
+SHEND
+}
+!if SHEND > $e000 { !error "the shell runs past its bank" }
+TXMV	= INBUF			; (5) the move text being built (INBUF, the console's, is free in the game)
+TXLINE	= INBUF + 8		; (32) the status text being built
+REGRAW	= GKEYS + $51		; (3) REGION: the rate, and the count it measured
+
+; ================================================================== bank 4: the pattern tables
+	* = $8000
+!pseudopc $c000 {
+!source "nes/chr-pat.a"		; CHRBG ($0000) and CHRSP ($1000), 8 KB in all
+}
+
+; ================================================================== bank 7: fixed
+	* = $e000
+GZOB	!binary "../build/zob.bin"
+!if GZOB != ZOB { !error "ZOB is not at $E000 (nes/map.a, RP_90)" }
+
+	* = $f000
+!zone reset
+RESET	sei
+	cld
+	ldx #$ff
+	txs
+	lda #$40
+	sta $4017		; the APU frame IRQ off
+	lda #0
+	sta PPUCTRL
+	sta PPUMASK
+	sta $4010
+	bit PPUSTAT
+-	bit PPUSTAT		; two vertical blanks: the PPU is ready
+	bpl -
+-	bit PPUSTAT
+	bpl -
+	lda #3
+	sta $5100		; PRG mode 3: four 8 KB slots, $E000 fixed
+	lda #0
+	sta $5101		; CHR mode 0: one 8 KB bank of CHR-RAM
+	sta $5127
+	sta $512b
+	sta $5130
+	sta $5105		; every nametable is CIRAM page 0
+	sta $5204		; the scanline IRQ off
+	sta $5113		; R0 at $6000
+	lda #2
+	sta $5102		; PRG-RAM writes on (2, 1)
+	sta $5104		; ExRAM mode 2: CPU RAM
+	lda #1
+	sta $5103
+	lda #$ff
+	sta $5117
+	lda #0			; console RAM zeroed
+	tax
+-	sta $00,x
+	sta $0100,x
+	sta $0200,x
+	sta $0300,x
+	sta $0400,x
+	sta $0500,x
+	sta $0600,x
+	sta $0700,x
+	inx
+	bne -
+	; the engine: PRG-ROM banks 0 and 1 into R1 and R2, each through slot $C000 (it modifies its own code)
+	lda #$80
+	sta $5116
+	lda #1
+	sta $5114
+	lda #$80
+	jsr COPY32
+	lda #$81
+	sta $5116
+	lda #2
+	sta $5115
+	lda #$a0
+	jsr COPY32
+	lda #NESR3		; R3 and R0 zeroed, ExRAM too
+	sta $5116
+	lda #$c0
+	ldx #32
+	jsr ZERO
+	lda #$60
+	ldx #32
+	jsr ZERO
+	lda #$5c
+	ldx #4
+	jsr ZERO
+	; the pattern tables into CHR-RAM
+	lda #CHRBANK
+	sta $5116
+	bit PPUSTAT
+	lda #0
+	sta PPUADDR
+	sta PPUADDR
+	sta ENGV
+	lda #$c0
+	sta ENGV+1
+	ldx #32
+	ldy #0
+-	lda (ENGV),y
+	sta PPUDATA
+	iny
+	bne -
+	inc ENGV+1
+	dex
+	bne -
+	lda #$88		; NMI on; background patterns $0000, sprites $1000
+	sta PPUCTRL
+	cli			; (no IRQ source is on; ELAPS's cli would do it anyway)
+	lda #SHBANK
+	sta $5116
+	jmp SHSTART
+
+; COPY32: 32 pages from $C000 to A * 256
+COPY32	sta ENGV+1
+	lda #0
+	sta ENGV
+	sta sPtr
+	lda #$c0
+	sta sPtr+1
+	ldx #32
+	ldy #0
+-	lda (sPtr),y
+	sta (ENGV),y
+	iny
+	bne -
+	inc sPtr+1
+	inc ENGV+1
+	dex
+	bne -
+	rts
+
+; ZERO: X pages from A * 256 zeroed
+ZERO	sta ENGV+1
+	lda #0
+	sta ENGV
+	tay
+-	sta (ENGV),y
+	iny
+	bne -
+	inc ENGV+1
+	dex
+	bne -
+	rts
+
+; ------------------------------------------------------------------ the engine call
+; ENGJ: the engine routine at ENGV with R3 in slot $C000; the shell's bank back after it. A and the flags of the
+; routine's end come back; X and Y as the routine leaves them.
+ENGJ	lda #NESR3
+	sta $5116
+	jsr .go
+	php
+	pha
+	lda #SHBANK
+	sta $5116
+	pla
+	plp
+	rts
+.go	jmp (ENGV)
+
+; ------------------------------------------------------------------ the NMI
+!zone nmi
+NMI	pha
+	txa
+	pha
+	tya
+	pha
+	tsx			; the interrupted P at $0104,x
+	jsr NCKTICK
+	inc nmFrm
+	bne +
+	inc nmFrm+1
++	lda nmOk
+	beq .pad
+	lda nmQrdy
+	beq .oam
+	bit PPUSTAT
+	ldx #0
+.rec	lda QUEUE,x
+	beq .qend
+	sta PPUADDR
+	lda QUEUE+1,x
+	sta PPUADDR
+	ldy QUEUE+2,x
+	inx
+	inx
+	inx
+-	lda QUEUE,x
+	sta PPUDATA
+	inx
+	dey
+	bne -
+	beq .rec
+.qend	lda #0
+	sta nmQrdy
+.oam	lda #0
+	sta $2003
+	lda #>OAMBUF
+	sta $4014
+	lda #0
+	sta PPUSCRL
+	sta PPUSCRL
+	lda #$88
+	sta PPUCTRL
+.pad	lda #1			; joypad 1: eight bits, A first
+	sta $4016
+	lda #0
+	sta $4016
+	ldx #8
+-	lda $4016
+	lsr
+	rol nmPad
+	dex
+	bne -
+	lda nmOld		; the new presses, kept until the shell takes them
+	eor #$ff
+	and nmPad
+	ora nmNew
+	sta nmNew
+	lda nmPad
+	sta nmOld
+	lda nmThink		; B with Down while the program thinks: move now (the C64's SPACE)
+	beq +
+	lda nmPad
+	and #$44
+	cmp #$44
+	bne +
+	lda #0
+	sta TLIMIT
+	sta TLIMIT+1
++	pla
+	tay
+	pla
+	tax
+	pla
+	rti
+
+IRQ	rti
+
+!source "nes/clock.a"
+
+	* = $fffa
+	!word NMI, RESET, IRQ

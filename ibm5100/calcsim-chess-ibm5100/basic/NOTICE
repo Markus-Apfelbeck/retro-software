@@ -1,0 +1,18 @@
+CalcSim Chess IBM 5100, BASIC edition: notice on the parts of this folder and their terms
+
+1. The program
+
+   src/CHESS.LBAS, build/CHESS.BAS and build/CHESST.BAS: the project's own
+   work (December 2026), MIT (LICENSE). Nothing in this folder is derived
+   from third-party code; no historical chess program for the 5100 is known
+   (../../docs/HISTORY.md).
+
+   The IBM 5110 diskette ../../images/CHESS5110.imd holds this edition as
+   the 5110 itself saved it, on the project's labelled empty diskette. The
+   BASIC and APL interpreters are IBM's, in the machine's ROS, and are not
+   in this repository.
+
+2. The documents
+
+   README.md, CHANGELOG.md and PROVENANCE: MIT. The design notes
+   (DESIGN.md): CC BY 4.0. The test logs (tests/): CC0.

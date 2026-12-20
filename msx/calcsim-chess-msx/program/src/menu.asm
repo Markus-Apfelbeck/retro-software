@@ -1,7 +1,7 @@
 ;==============================================================================
 ; menu.asm - the pull-down menus
 ;
-; Why a menu bar on an 8-bit chess program. CHESS64 had only function keys;
+; Why a menu bar on an 8-bit chess program. CalcSim Chess C64 had only function keys;
 ; on the MSX, with a mouse and three languages, a menu shows what the keys
 ; do, in the player's language, and needs no manual. Every item does what a
 ; key does, and the key is shown at the item's right, so the menu also
@@ -114,7 +114,11 @@ MENU:   ld      (MNIDX),a
 
 ; MNOPEN: geometry of menu MNIDX, save the screen under it, draw it
 ;   Clobbers: AF, BC, DE, HL, IX, IY.
-MNOPEN: ld      a,(MNIDX)
+MNOPEN:
+        IF AVGLV                        ; only a pointer that moves from here on lights an item: the menu may open
+        call    MNSEEN                  ; under one at rest (calcsim #4642). Opened by the mouse, the pointer is
+        ENDIF                           ; on the bar, and entering the list is such a move
+        ld      a,(MNIDX)
         add     a,a                     ; MENUS: one pointer per menu, in the bar's order
         ld      hl,MENUS
         add     a,l
@@ -243,9 +247,11 @@ MNOPEN: ld      a,(MNIDX)
         call    FILLH
         ld      a,0FFh
         ld      (MNHI),a
+        IF AVGLV = 0
         ld      hl,(MSX)                ; the pointer counts as moved at the first look
         dec     hl                      ; MNLX <> MSX: the first MNMOUSE round looks at the pointer
         ld      (MNLX),hl
+        ENDIF
         xor     a
 .d:     push    af
         call    MNDITEM
@@ -470,6 +476,8 @@ MNSETHI:
         call    MNXOR
         pop     bc
         ld      a,b
+; MNXOR: invert menu item A (0FFh: none) with the VDP's XOR, so the same call
+; lights and unlights it.
 MNXOR:  cp      0FFh
         ret     z
         ld      e,a
@@ -562,6 +570,16 @@ MNPT:   ld      hl,(MSX)
 .no:    ld      a,0FFh
         ret
 
+        IF AVGLV
+; MNSEEN: the pointer has been looked at where it is now
+;   Clobbers: A, HL.
+MNSEEN: ld      hl,(MSX)
+        ld      (MNLX),hl
+        ld      a,(MSY)
+        ld      (MNLY),a
+        ret
+        ENDIF
+
 ;------------------------------------------------------------------------------
 ; MNMOUSE: the pointer and the buttons in an open menu.
 ; Out: A = 0 nothing, 1 choose MNHI, 2 close, 3 open menu MNIDX instead.
@@ -585,10 +603,15 @@ MNMOUSE:
         ld      a,(MNLY)
         cp      b
         jr      z,.btn
-.mv:    ld      hl,(MSX)
+.mv:
+        IF AVGLV
+        call    MNSEEN
+        ELSE
+        ld      hl,(MSX)
         ld      (MNLX),hl
         ld      a,(MSY)
         ld      (MNLY),a
+        ENDIF
         call    MNPT                    ; only a moved pointer re-lights: a still pointer costs
         cp      0FFh                    ; no VDP command per frame
         jr      z,.btn
@@ -815,6 +838,9 @@ MHDISK: or      a
         ld      (STATID),a
         jp      DRAWSTAT
 MHDKS:  DB      0, S_DWP, S_DNONE, S_DFULL, S_DERR, S_DNOF, S_DBAD
+        IFDEF   CART
+        DB      S_DNODRV                ; DK_NODRV
+        ENDIF
 MH_NAME:
         jp      NAMEIN
 

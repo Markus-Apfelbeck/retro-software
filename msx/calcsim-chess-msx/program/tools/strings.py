@@ -22,11 +22,13 @@ import kana as KN          # noqa: E402
 import strings_kana as SK  # noqa: E402
 
 LANGS = ('EN', 'DE', 'JA')
+AVGLV = os.environ.get('AVGLV', '1') != '0'     # the levels' seconds are an average (src/avg.asm); build.sh sets both
+RELNAME = '2026.7' if AVGLV else '2026.6'         # the release in the title; NAMEF (src/panel.asm) names it as well
 
 # id, English, German, Japanese, context for the reviewer
 STRINGS = [
-    ('S_TITLE',   'CalcSim Chess MSX \u2013 2026.3', 'CalcSim Chess MSX \u2013 2026.3', 'CalcSim Chess MSX \u2013 2026.3', 'program name and release <year>.<release> (not translated; en dash)'),
-    ('S_EDITION', 'Xaver 1 for the MSX2 and the turbo R', 'Xaver 1 für MSX2 und turbo R', 'MSX2・turbo R版 Xaver 1', 'subtitle on the title screen'),
+    ('S_TITLE',   'CalcSim Chess MSX \u2013 ' + RELNAME, 'CalcSim Chess MSX \u2013 ' + RELNAME, 'CalcSim Chess MSX \u2013 ' + RELNAME, 'program name and release <year>.<release> (not translated; en dash)'),
+    ('S_EDITION', 'Xaver III.1 for the MSX2 and the turbo R', 'Xaver III.1 für MSX2 und turbo R', 'MSX2・turbo R版 Xaver III.1', 'subtitle on the title screen'),
     ('S_L1', 'Maybe the second-best', 'Vielleicht das zweitbeste', 'たぶん、MSX2で', 'title screen, line 1 of the self-ironic motto'),
     ('S_L2', 'chess program for the MSX2.', 'Schachprogramm für den MSX2.', '二番目に良いチェスプログラム。', 'title screen, line 2 ("maybe the second-best chess program for the MSX2")'),
     ('S_L3', 'But still under construction:', 'Aber noch im Bau:', 'でも、まだ工事中です。', 'title screen, line 3 (next to a roadwork sign)'),
@@ -63,27 +65,27 @@ STRINGS = [
     ('S_DWP', 'Write-protected', 'Schreibschutz', '書込禁止', 'status: the disk is write-protected (nothing written)'),
     ('S_DNONE', 'No disk', 'Keine Diskette', 'ディスクなし', 'status: no disk in the drive'),
     ('S_DFULL', 'Disk full', 'Diskette voll', 'ディスク満杯', 'status: the disk is full'),
-    ('S_DERR', 'Disk error', 'Diskfehler', 'ディスクエラー', 'status: another disk error'),
+    ('S_DERR', 'Disk error', 'Diskfehler', 'ディスク異常', 'status: another disk error (6 full-width characters at most: ディスクエラー did not fit)'),
     ('S_DNOF', 'No saved game', 'Kein Spielstand', '保存なし', 'status: no GAME.SAV on the disk (status line: at most ~18 Latin or 6 full-width characters)'),
     ('S_DBAD', 'Bad save file', 'Datei defekt', 'データ不正', 'status: GAME.SAV is damaged or not this program\'s (the game goes on unchanged)'),
     ('S_LOADING', 'Loading...', 'Laden...', '読込中', 'status while a saved game is read from the disk'),
     ('S_LOADED', 'Game loaded', 'Partie geladen', '読込完了', 'status: the saved game was loaded'),
-    ('S_SCSAVED', 'Score file written', 'Ergebnis gesichert', '成績を保存', 'status at the game\'s end: the result and statistics were written to the disk (SCOREnnn.PGN)'),
+    ('S_SCSAVED', 'Score file written', 'Bilanz gesichert', '成績を保存', 'status at the game\'s end: the result and statistics were written to the disk (SCOREnnn.PGN)'),
     ('S_NAMEQ', 'Name:', 'Name:', '名前:', 'prompt for the player\'s name (typed after it; Latin letters only)'),
     ('S_YOURMOVE', 'Your move', 'Ihr Zug', 'あなたの番', 'status: the player is to move'),
     ('S_THINKING', 'Thinking', 'Denke', '考え中', 'status while the computer searches; depth and best move follow'),
     ('S_BOOK', 'Book move', 'Buchzug', '定跡手', 'status after an opening-book move of the computer'),
     ('S_CHECK', 'Check', 'Schach', '王手', 'status: king in check'),
     ('S_MATE', 'Checkmate', 'Schachmatt', '詰み', 'status: checkmate'),
-    ('S_STALE', 'Stalemate', 'Patt', 'ステイルメイト', 'status: stalemate (draw)'),
+    ('S_STALE', 'Stalemate', 'Patt', 'ｽﾃｲﾙﾒｲﾄ', 'status: stalemate (draw); half-width, since ステイルメイト (7 full-width characters) does not fit the status box'),
     ('S_WWINS', 'White wins', 'Weiß gewinnt', '白の勝ち', 'result'),
     ('S_BWINS', 'Black wins', 'Schwarz gewinnt', '黒の勝ち', 'result'),
     ('S_DRAW', 'Draw', 'Remis', '引き分け', 'result'),
     ('S_DRLIM', 'Draw: 200 moves', 'Remis: 200 Züge', '200手で引分', 'status and result: the game ends drawn at 200 moves (400 half-moves), the longest game the program can record (calcsim #4068; 手 counted as in the 50手ルール, one move of each side; 引分 as on a scoreboard: 引き分け did not fit the status line, measured on the FS-A1GT)'),
-    ('S_ILLEGAL', 'Not a legal move', 'Kein erlaubter Zug', '指せません', 'status after an illegal move attempt'),
-    ('S_HINTRET', 'Hint: RETURN plays it', 'Tipp: RETURN spielt ihn', 'ヒント:RETURNで指す', 'status with a hint shown on the board'),
+    ('S_ILLEGAL', 'Not a legal move', 'Kein gültiger Zug', '指せません', 'status after an illegal move attempt'),
+    ('S_HINTRET', 'RETURN plays it', 'RETURN spielt ihn', 'RETURNで指す', 'status with a hint shown on the board (the hint\'s move marked there)'),
     ('S_PROMO', 'Promote: Q R B N', 'Figur: D T L S', '成る駒: Q R B N', 'status: choose the promotion piece by its letter (RETURN = queen)'),
-    ('S_H0', 'Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'help screen title'),
+    ('S_H0', 'Help', 'Hilfe', 'ヘルプ', 'help screen title, left of the program\'s name line NAMEF (check_help_title; 2026.4 r2: was "Keys and mouse", which the name overdrew in German)'),
     ('S_H1', 'Arrows: cursor   SPACE/RETURN: pick up, put down', 'Pfeile: Cursor   SPACE/RETURN: aufnehmen, absetzen', '矢印:カーソル  SPACE:駒を選ぶ・置く', 'help line: keyboard move entry'),
     ('S_H2', 'Mouse: click or drag a piece; right button cancels', 'Maus: Figur klicken oder ziehen; rechts bricht ab', 'マウス:クリックかドラッグ 右:取消', 'help line: mouse'),
     ('S_H3', 'F1 computer plays this side   F9 two players', 'F1 Computer spielt diese Seite   F9 zwei Spieler', 'F1:この手番をコンピュータに F9:二人', 'help line (F9 = SHIFT+F4)'),
@@ -121,12 +123,31 @@ STRINGS = [
     ('S_I_DE', 'Deutsch', 'Deutsch', 'Deutsch', 'Language menu'),
     ('S_I_SON', 'Sound on', 'Ton an', '音あり', 'Sound menu'),
     ('S_I_SOFF', 'Sound off', 'Ton aus', '音なし', 'Sound menu'),
-    # statistics (F6, and at the game's end: CHESS64 LEO II's statistics block)
+    # statistics (F6, and at the game's end: CalcSim Chess C64 LEO II's statistics block)
     ('S_ST_MOVES', 'Moves', 'Züge', '手数', 'statistics: moves played'),
     ('S_ST_DEPTH', 'Average depth', 'Mittl. Tiefe', '平均深さ', "statistics: the computer's average search depth"),
     ('S_ST_NPS', 'Nodes/s', 'Knoten/s', 'ノード/秒', "statistics: the computer's search speed (positions per second)"),
     ('S_ST_LONG', 'Longest think', 'Längste Denkzeit', '最長思考', "statistics: the computer's longest decision"),
     ('S_ST_PLAY', 'Game in progress', 'Partie läuft', '対局中', 'statistics: the game has not ended'),
+]
+# the texts that name a level's time, when it is an average: id, English, German, Japanese, kana, context
+if AVGLV:
+    AVG = {'S_SEC': (' s avg.', ' s mittl.', 's ﾍｲｷﾝ', 's ﾍｲｷﾝ', 'panel, after the level\'s seconds: an average, "Lv 4  10 s avg."; the row is 11 lines high, so half-width kana'),
+           'S_H4': ('F5 level: 1-60 s average, one move up to twice that', 'F5 Stufe: Schnitt 1-60 s, ein Zug bis zum Doppelten',
+                    'F5:レベル 平均1-60秒 1手は最長で約2倍', 'F5 ﾚﾍﾞﾙ: ﾍｲｷﾝ 1-60ﾋﾞｮｳ, 1ﾃﾊ ｻｲﾁｮｳﾃﾞ ﾔｸ 2ﾊﾞｲ', 'help line: the level is an average; a single move may take about twice as long'),
+           'S_H6': ('F2 language   F3 flip   F4 sound   F7 new game', 'F2 Sprache   F3 drehen   F4 Ton   F7 neue Partie',
+                    'F2:言語 F3:盤を回す F4:音 F7:新しい対局', 'F2 ｹﾞﾝｺﾞ   F3 ﾊﾞﾝｦ ﾏﾜｽ   F4 ｵﾄ   F7 ｱﾀﾗｼｲ ﾀｲｷｮｸ', 'help line (F7 = SHIFT+F2)')}
+    AVG.update({f'S_I_LV{n}': (f'Level {n}: {t} s average, up to about {2 * t} s', f'Stufe {n}: {t} s im Schnitt, bis etwa {2 * t} s',
+                               f'レベル{n}:平均{t}秒 最長約{2 * t}秒', f'ﾚﾍﾞﾙ{n}: ﾍｲｷﾝ {t}ﾋﾞｮｳ, ｻｲﾁｮｳ ﾔｸ {2 * t}ﾋﾞｮｳ',
+                               f'Level menu: level {n}, {t} seconds per move on average, a single move at most about {2 * t} seconds')
+                for n, t in ((1, 1), (2, 2), (3, 5), (4, 10), (5, 30), (6, 60))})
+    STRINGS = [(s[0], *AVG[s[0]][:3], AVG[s[0]][4]) if s[0] in AVG else s for s in STRINGS]
+    SK.KANA.update({k: v[3] for k, v in AVG.items()})
+
+# The cartridge's own strings (2026.3 cartridge r2): assembled into the -DCART build only, after all others, so the
+# disk edition and CHESS.BIN keep the tables, and the bytes, of 2026.3.
+CART_STRINGS = [
+    ('S_DNODRV', 'No disk drive', 'Kein Laufwerk', 'ドライブなし', 'status: the cartridge runs on a machine without a disk drive, so nothing can be saved'),
 ]
 
 def jis_index(ch):
@@ -169,16 +190,44 @@ def kana_text(s):
     return s[3]
 
 
+def shared_tails(kana):
+    """the texts that are the end of another text: {(language, id): ((language, id) of the holder, offset)}. A text ends
+    at its 0, so the shorter one needs no bytes of its own. The level texts name the longest move too, and without this
+    the tables would reach the sprite patterns (main.asm's ASSERT)."""
+    texts = [((lang, s[0]), bytes(encode(kana_text(s) if kana and lang == 'JA' else s[1 + li])))
+             for li, lang in enumerate(LANGS) for s in STRINGS]
+    holders, tails = [], {}
+    for key, b in sorted(texts, key=lambda t: -len(t[1])):      # stable: the first of equal texts holds it
+        host = next(((k, len(h) - len(b)) for k, h in holders if h.endswith(b)), None)
+        if host:
+            tails[key] = host
+        else:
+            holders.append((key, b))
+    return tails
+
+
 def compile_inc(path, kana=False):
     """the language tables; kana=True: the Japanese table in half-width kana (CHESSSTK.BIN), labels prefixed K_.
     Both files start alike: LANGTAB, then the kana font (KANAF), so both sit at the same VRAM addresses."""
     p = 'K_' if kana else ''
     lines = ['; generated by tools/strings.py: the language tables (do not edit)', '']
     ids = [s[0] for s in STRINGS]
+    cart = [s[0] for s in CART_STRINGS]
+
+    def cart_only(block):           # the cartridge's strings, inside IFDEF CART (no bytes in the other builds)
+        return ['        IFDEF   CART'] + block + ['        ENDIF'] if block else []
+
+    def text_line(lang, li, s):
+        t = kana_text(s) if kana and lang == 'JA' else s[1 + li]
+        b = encode(t) + [0]
+        assert len(b) <= 100, f'{s[0]} {lang}: {len(b)} bytes, GETSTR buffers hold 100'
+        return f'{p}{lang}_{s[0]}: DB ' + ','.join(f'0x{v:02X}' for v in b) + f'    ; {t!r}'.replace('\x8f', '(c)')
+
     if not kana:
         for i, sid in enumerate(ids):
             lines.append(f'{sid:12} EQU {i}')
         lines.append(f'S_COUNT      EQU {len(ids)}')
+        lines += cart_only([f'{sid:12} EQU {len(ids) + i}' for i, sid in enumerate(cart)])
         lines.append('')
     lines.append(f'{p}LANGTAB:     DW {p}STR_EN, {p}STR_DE, {p}STR_JA')
     lines += [f'{p}' + l if l.startswith('KANAF') else l for l in KN.inc_lines()]
@@ -186,14 +235,18 @@ def compile_inc(path, kana=False):
         lines.append(f'{p}STR_{lang}:')
         for sid in ids:
             lines.append(f'        DW {p}{lang}_{sid}')
+        lines += cart_only([f'        DW {p}{lang}_{sid}' for sid in cart])
+    tails = shared_tails(kana) if AVGLV else {}
     for li, lang in enumerate(LANGS):
         for s in STRINGS:
-            t = kana_text(s) if kana and lang == 'JA' else s[1 + li]
-            b = encode(t) + [0]
-            assert len(b) <= 100, f'{s[0]} {lang}: {len(b)} bytes, GETSTR buffers hold 100'
-            lines.append(f'{p}{lang}_{s[0]}: DB ' + ','.join(f'0x{v:02X}' for v in b) + f'    ; {t!r}'.replace('\x8f', '(c)'))
+            if (lang, s[0]) in tails:
+                (hl, hid), off = tails[lang, s[0]]
+                lines.append(f'{p}{lang}_{s[0]} EQU {p}{hl}_{hid} + {off}')
+            else:
+                lines.append(text_line(lang, li, s))
+        lines += cart_only([text_line(lang, li, s) for s in CART_STRINGS])
     if kana:   # the kana table is drawn in the Latin layout: report strings much wider than the English one
-        for s in STRINGS:
+        for s in STRINGS + CART_STRINGS:
             we, wk = width_px(s[1]), width_px(kana_text(s))
             if wk > we * 1.15 + 8:
                 print(f'strings.py: kana {s[0]} {wk} px, English {we} px')
@@ -207,18 +260,111 @@ def width_px(t):
         w += 2 * (KN.width(c) if c >= KN.FIRST else FT.width(c)) + FT.GAP
     return w
 
+# The status box (panel.asm DRAWSTAT): L_PW pixels wide (layout.py PW), the text from pixel 4, and it must end 4 pixels
+# before the box's right edge, the margin SFIT keeps for the depth and the move. Up to 2026.3 revision 4 nothing
+# checked this, and seven status lines ran into the edge, where the box cut them off (18 Dec 2026, calcsim #4413): in German
+# "Kein erlaubter Zug", "Tipp: RETURN spielt ihn" and "Ergebnis gesichert", in English "Hint: RETURN plays it", in
+# Japanese with the Kanji ROM ヒント:RETURNで指す, ステイルメイト and ディスクエラー. The build now stops on such a line.
+STATUS_IDS = ('S_YOURMOVE', 'S_THINKING', 'S_BOOK', 'S_CHECK', 'S_MATE', 'S_STALE', 'S_DRAW', 'S_DRLIM', 'S_ILLEGAL',
+              'S_HINTRET', 'S_PROMO', 'S_SAVING', 'S_SAVED', 'S_DWP', 'S_DNONE', 'S_DFULL', 'S_DERR', 'S_DNOF',
+              'S_DBAD', 'S_LOADING', 'S_LOADED', 'S_SCSAVED', 'S_DNODRV')
+
+
+def drawn_px(t):
+    """the drawn width (SCREEN 7 pixels) of a text in any of the three scripts: a full-width character from the Kanji
+    ROM is 24 pixels (text.asm widens its 16), a Latin glyph or a half-width kana 2 per art column and the gap"""
+    w, b, i = 0, encode(t), 0
+    while i < len(b):
+        if b[i] == 0x1F:
+            w, i = w + 24, i + 3
+        else:
+            w, i = w + 2 * (KN.width(b[i]) if b[i] >= KN.FIRST else FT.width(b[i])) + FT.GAP, i + 1
+    return w
+
+
+def check_level():
+    """the panel's longest level line ("Lv 6  60 s avg." and the mute arrow) fits the panel; the overflows"""
+    import layout
+    s = next(s for s in STRINGS if s[0] == 'S_SEC')
+    rows = [('EN', s[1]), ('DE', s[2]), ('JA', s[3]), ('JA kana', kana_text(s))]
+    w = {n: drawn_px('Lv 6  60' + t + ' \x93') for n, t in rows}
+    return [f'{n}: {v} px, the panel has {layout.PW - 4}' for n, v in w.items() if v > layout.PW - 4] if AVGLV else []
+
+
+def check_status():
+    """every status line, in every language and in both Japanese tables, fits the status box; the overflows"""
+    import layout
+    room = layout.PW - 4 - 4
+    bad = []
+    for s in STRINGS + CART_STRINGS:
+        if s[0] not in STATUS_IDS:
+            continue
+        for name, t in (('EN', s[1]), ('DE', s[2]), ('JA', s[3]), ('JA kana', kana_text(s))):
+            if drawn_px(t) > room:
+                bad.append(f'{s[0]} {name} {t!r}: {drawn_px(t)} px, the status box has {room}')
+    return bad
+
+
+# The help page's title row (panel.asm HELP): S_H0 from pixel 16 (TINDENT), and the program's name line NAMEF in grey,
+# ending at pixel 512 - 16 (its width rounded up to even). 2026.4 lengthened NAMEF by one character ("Xaver 1" to
+# "Xaver II"), and in German "Tasten und Maus" then ran under the name; in English the two touched (calcsim #4440).
+# The build now stops unless one Latin space (7 pixels) is left between them, in every language and both Japanese
+# tables, and also when a help line S_H1-S_H9 runs past pixel 512 - 16 (none did; the widest, German S_H1, ends at
+# 492). NAMEF is read from panel.asm, the only place it is defined.
+HELP_X0 = 16
+HELP_X1 = 512 - 16
+HELP_GAP = 7
+HELP_IDS = tuple(f'S_H{i}' for i in range(10))
+
+
+def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'panel.asm')):
+    """NAMEF's text as the program draws it (94h, the en dash, as '–'); panel.asm has two, AVGLV 1's first"""
+    import re
+    with open(path, encoding='utf-8') as f:
+        lines = f.read().splitlines()
+    found = []
+    for line in lines:
+        m = re.match(r'NAMEF:\s+DB\s+(.*?),\s*0\s*(;.*)?$', line)
+        if m:
+            out = ''
+            for part in re.findall(r'"[^"]*"|[0-9A-Fa-f]+h', m.group(1)):
+                out += part[1:-1] if part.startswith('"') else chr(int(part[:-1], 16)).replace('\x94', '–')
+            found.append(out)
+    if len(found) != 2:
+        raise ValueError(f'{len(found)} NAMEF in {path}, 2 expected')
+    return found[0 if AVGLV else 1]
+
+
+def check_help_title(name=None):
+    """the help page's title S_H0 leaves HELP_GAP pixels before the name line, and every help line ends by HELP_X1, in
+    every language and both Japanese tables; the overlaps"""
+    name = namef() if name is None else name
+    wn = drawn_px(name) + 1 & ~1
+    bad = []
+    for s in STRINGS:
+        if s[0] not in HELP_IDS:
+            continue
+        for lang, t in (('EN', s[1]), ('DE', s[2]), ('JA', s[3]), ('JA kana', kana_text(s))):
+            end = HELP_X0 + drawn_px(t)
+            if s[0] == 'S_H0' and (HELP_X1 - wn) - end < HELP_GAP:
+                bad.append(f'S_H0 {lang} {t!r}: {(HELP_X1 - wn) - end} px before {name!r} ({wn} px), {HELP_GAP} needed')
+            elif end > HELP_X1:
+                bad.append(f'{s[0]} {lang} {t!r}: ends at pixel {end}, the page at {HELP_X1}')
+    return bad
+
+
 def review_sheet(path):
     """the Japanese review sheet: every Japanese string with its context and limits, for a reviewer"""
     L = ['# CalcSim Chess MSX: Japanese UI strings, review sheet', '',
          'Status: machine-drafted, **not checked by a native speaker**. The reviewer',
          'marks each line OK or gives a better wording, with the reason. Constraints: JIS level 1 kanji only (the program',
-         'reads glyphs from the machine\'s Kanji ROM); the panel line is at most 7 full-width characters, the menu bar items',
+         'reads glyphs from the machine\'s Kanji ROM); the panel line is at most 6 full-width characters, the menu bar items',
          'at most 6, the key block one line of about 20 full-width characters; half-width Latin letters and digits are',
          'allowed. Tone: friendly, short, polite form for prompts; the title-screen motto is self-ironic, as in English.', '',
          'The column "kana" is the half-width katakana version shown on machines without a Kanji ROM (all-katakana,',
          'words separated by spaces, as such text is written); it is reviewed the same way.', '',
          '| id | English (source) | Japanese (draft) | kana (draft) | context | review |', '|---|---|---|---|---|---|']
-    for s in STRINGS:
+    for s in STRINGS + CART_STRINGS:
         if s[3] == s[1]:
             continue
         L.append(f'| {s[0]} | {s[1]} | {s[3]} | {kana_text(s)} | {s[4]} | |')
@@ -227,6 +373,18 @@ def review_sheet(path):
 
 if __name__ == '__main__':
     import sys
+    over = check_status()
+    if over:
+        print('strings.py: status lines wider than the status box:\n  ' + '\n  '.join(over))
+        sys.exit(1)
+    over = check_help_title()
+    if over:
+        print('strings.py: the help page\'s title runs into the name line:\n  ' + '\n  '.join(over))
+        sys.exit(1)
+    over = check_level()
+    if over:
+        print('strings.py: the level line is wider than the panel:\n  ' + '\n  '.join(over))
+        sys.exit(1)
     compile_inc(sys.argv[1])
     compile_inc(sys.argv[1].replace('strings.inc', 'strings-k.inc'), kana=True)
     if len(sys.argv) > 2:

@@ -1,0 +1,216 @@
+; CalcSim Chess PET / VC 20: the bench, a program of its own (CBMBENCH 1; tools/mkprod.sh MACHINE CBMBENCH=1). MIT.
+; CalcSim Chess C64's fixed-depth search on eight positions (cbm/benchpos.a), each from a fresh INITT and the start position,
+; its moves played through GAMEMV, as the lane's harness runs them (c26seq): the nodes must equal the harness's,
+; position by position, since the engine's bytes and its data map are the machine's own. The time is the machine's
+; clock (TIMER, its interrupt), so the nodes a second are the machine's. The same bench, on the same eight
+; positions, runs on the C64 build (c64bench) for the comparison in MEASUREMENTS.md. BDEP is the depth (4).
+BDEP	= 4
+BENCH
+	jsr SCRCLR
+	lda #0
+	ldx #7
+-	sta BNOD,x		; the nodes (4) and the ticks (4) of all positions
+	dex
+	bpl -
+	sta BPOS
+BE1	jsr INITT
+	ldx BPOS
+	lda BSEQL,x
+	sta RPP
+	lda BSEQH,x
+	sta RPP+1
+	ldy #0
+	lda (RPP),y		; the sequence's plies, then the plies as from, to, flag
+	sta RPLN
+	inc RPP
+	bne +
+	inc RPP+1
++	jsr NEWPOS		; (REPLAY's loop over a sequence in the image: GAMEMV records it as it goes)
+	lda #0
+	sta RPLT
+	jsr RPL1
+	jsr DRAWBRD
+	ldx #LSTAT
+	jsr PLINE
+	ldx #SBENCH
+	jsr PSTR
+	lda BPOS
+	clc
+	adc #1
+	jsr PDEC8
+	lda #0
+	sta BOOKOK
+	sta AVGT
+	sta AVGT+1
+	lda #BDEP
+	sta DLIM
+	lda #$ff
+	sta MODE
+	lda #$7f
+	sta MODE+1
+	sei
+	lda TIMER
+	sta BT0
+	lda TIMER+1
+	sta BT0+1
+	cli
+	jsr THINK
+	sei
+	lda TIMER
+	sec
+	sbc BT0
+	sta BT0
+	lda TIMER+1
+	sbc BT0+1
+	sta BT0+1
+	cli
+	lda BPOS		; this position's nodes into BPNOD (four bytes a position, for a test driver)
+	asl
+	asl
+	tay
+	ldx #0
+-	lda NODES,x
+	sta BPNOD,y
+	iny
+	inx
+	cpx #4
+	bne -
+	ldx #0			; the totals
+	clc
+-	lda BNOD,x
+	adc NODES,x
+	sta BNOD,x
+	inx
+	txa
+	and #3
+	bne -
+	clc
+	lda BTIC
+	adc BT0
+	sta BTIC
+	lda BTIC+1
+	adc BT0+1
+	sta BTIC+1
+	bcc +
+	inc BTIC+2
++	ldx #LINPUT		; this position: its move and its nodes
+	jsr PLINE
+	lda RBEST
+	ldx RBEST+1
+	jsr PMOVE
+	lda #$20
+	jsr PCHR
+	ldx #3
+-	lda NODES,x
+	sta NUMV,x
+	dex
+	bpl -
+	jsr PDEC32
+	inc BPOS
+	lda BPOS
+	cmp #BNPOS
+	beq +
+	jmp BE1
++	ldx #LLAST		; all: nodes, ticks, and nodes a second (nodes x TPS / ticks)
+	jsr PLINE
+	ldx #SNODES
+	jsr PSTR
+	ldx #3
+-	lda BNOD,x
+	sta NUMV,x
+	dex
+	bpl -
+	jsr PDEC32
+	ldx #LINFO
+	jsr PLINE
+	ldx #STICKS
+	jsr PSTR
+	ldx #3
+-	lda BTIC,x
+	sta NUMV,x
+	dex
+	bpl -
+	jsr PDEC32
+	ldx #LSTAT
+	jsr PLINE
+	ldx #SNPS
+	jsr PSTR
+	jsr BNPSC
+	jsr PDEC32
+	lda #1
+	sta BDONE		; (a driver waits for this cell)
+-	jmp -
+; BNPSC: NUMV = BNOD x TPS / BTIC (nodes a second, rounded down): 40-bit product by shifts, then a 40/24 division
+BNPSC	lda #0
+	sta NUMV+4
+	ldx #3
+-	lda BNOD,x
+	sta NUMV,x
+	dex
+	bpl -
+	lda #60			; x TPS
+	ldx TPS50
+	beq +
+	lda #50
++	sta BMUL
+	lda #0
+	ldx #4
+-	sta BPRD,x
+	dex
+	bpl -
+	ldy #8
+BM1	lsr BMUL
+	bcc +
+	clc
+	ldx #0
+-	lda BPRD,x
+	adc NUMV,x
+	sta BPRD,x
+	inx
+	txa
+	eor #5
+	bne -
++	asl NUMV
+	rol NUMV+1
+	rol NUMV+2
+	rol NUMV+3
+	rol NUMV+4
+	dey
+	bne BM1
+	ldx #4			; NUMV = BPRD / BTIC (40 / 24 bits, restoring)
+-	lda BPRD,x
+	sta NUMV,x
+	dex
+	bpl -
+	lda #0
+	sta BREM
+	sta BREM+1
+	sta BREM+2
+	ldy #40
+BD1	asl NUMV
+	rol NUMV+1
+	rol NUMV+2
+	rol NUMV+3
+	rol NUMV+4
+	rol BREM
+	rol BREM+1
+	rol BREM+2
+	lda BREM
+	sec
+	sbc BTIC
+	tax
+	lda BREM+1
+	sbc BTIC+1
+	sta BMUL
+	lda BREM+2
+	sbc BTIC+2
+	bcc +
+	sta BREM+2
+	lda BMUL
+	sta BREM+1
+	stx BREM
+	inc NUMV
++	dey
+	bne BD1
+	rts
+BPNOD	!fill 8 * 4, 0	; the nodes of each position

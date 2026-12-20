@@ -1,0 +1,258 @@
+# Changelog
+
+Willi's versions name searches, not builds. A version is defined by the bench signatures in
+`tests/signatures.json`: every build of every target must reproduce them for its table size. A
+change of play (evaluation, search, ordering) makes a new version, kept only after a self-play
+test (SPRT) against the version before, reported with score, number of games and the Elo
+interval; a major version (Willi II) gathers such changes into a release, a point version
+(Willi II.1) is a smaller step. Work that searches the same tree (speed, new assembler routines,
+new machines and front ends) makes no new version: it is listed under the current one as "same
+nodes", and the programs that use it say so in their own changelogs. A version is identified by
+its signatures, and every later tree still searches the earlier ones node for node: Willi I is
+`Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
+
+## Willi III, 19 Dec 2026
+
+Willi III changes the full profile, the default for the 68020 and later; the light profile (the
+68000, the 68010, the DIAB DS90) searches as Willi II light did, node for node, and a little faster.
+Each test was registered before its first game and played at equal 68040 time: each side got the
+nodes a move that the same time buys on the 68040, by the clocks a node of the 68040 cost model of
+`tools/m68k-run` (bench depths 4 to 7, geometric mean, every routine on, 1 MB table); the candidate
+50,000 nodes a move; the openings of the self-play set, each with both colours; SPRT H0 0, H1 10,
+alpha = beta = 0.05; Elo with its 95 % interval from the pair variance.
+
+- **LazyEval on, margin 100** (LazyEval, LazyMargin): the evaluation without mobility and the king
+  attack first, and the scan only where that value lies within 100 centipawns of the window
+  (`docs/MEASUREMENTS.md`). The margin was chosen against Willi I at equal 68040 time, fixed samples
+  of 2,000 games: 100 gave +189.2 Elo [+174.2, +204.9], 150 gave +171.9 [+157.6, +186.7] at the
+  slower speed of the scan in C, about +189 converted to the assembly scan's speed: a tie, which the
+  rule registered beforehand gave to the larger estimate, 100, the cheaper margin. Against Willi II
+  as released (0.512 times its clocks a node): 2,726 games, score 0.721, +164.6 Elo [+153.5, +176.1].
+- **Mobility and KingAttack off** in the full profile as well. At 50,000 nodes a move the two were
+  worth about +21 Elo together (Willi II against Willi I with and without them: +241.3 and +220.1),
+  but on the 68040 even the lazy scan makes a node 1.28 times as dear. Against the same build with
+  them on: 2,130 games, score 0.536, +25.3 Elo [+13.8, +37.0]. The options remain; with both off,
+  LazyEval has nothing to leave out.
+- **Willi III (the full profile) against Willi II as released**, Willi III 50,000 nodes a move and
+  Willi II 19,635 (0.393 times its clocks a node on the 68040): 2,726 games, score 0.738,
+  **+180.0 Elo [+168.1, +192.2]** (SPRT: accepted).
+- **Same nodes** (speed, every profile):
+  - the lazy evaluation keeps the sums of its first evaluation (the C and the 68020-040 routine
+    store them before the blend) and adds the scan's terms to them, where it once evaluated the
+    whole position again in C: with mobility on, 2.4 % fewer clocks a node on the 68040;
+  - reverse futility needs only the most valuable piece en prise: where the threat list is not yet
+    built, the pieces are asked from the queen down and the first one en prise answers (the list is
+    still built where a later rule asks for it): 2.2 % fewer clocks a node for Willi III on the
+    68040, 2.1 % for the light profile on the 68000.
+- **Incremental attack tables** (CHESS 4.5's, kept current by make and unmake) were counted on the
+  bench positions and not built: about 45 probes and 18 changed entries a make, twice the entries
+  with unmake, against 17 probes a node for the lazy scan they would replace (`docs/MEASUREMENTS.md`).
+- **Signatures:** Willi III bench d6 195,172 nodes d263c620 (8 MB table), 195,480 nodes 2dea006e
+  (1 MB); bench d8 be493a82. Willi II is the same build with the options Mobility=true
+  KingAttack=true LazyEval=false LazyMargin=150, which `build.sh` checks against Willi II's
+  signatures; Willi II light and Willi I are unchanged.
+- **Clocks a node**, bench d4 to d7, 68040 cost model: Willi II 8,533 / 8,400 / 8,437 / 8,470;
+  Willi III 3,259 / 3,290 / 3,318 / 3,360; Willi I 3,252 / 3,157 / 3,218 / 3,265. On the 68030
+  Willi III takes 0.42 times Willi II's clocks a node. The light profile on the 68000 (the DS90's
+  configuration): 19,485 / 19,980 / 20,444 / 20,956 -> 19,196 / 19,587 / 19,950 / 20,392.
+
+Same nodes, 19 Dec 2026: the program's UCI name for the full profile is "Willi III" (the first
+Willi III build still answered "Willi II"); reverse futility finds each kind's pieces by their count
+instead of sorting the piece list first (68040, bench d5 and d6: 3,290 / 3,318 -> 3,270 / 3,292
+clocks a node).
+
+## Willi II, 18 Dec 2026
+
+Willi II gathers nine tested changes of play: evaluation knowledge, a first fit of the
+evaluation's weights to game results, more selective search near the horizon, and better move
+ordering. Each change was first tested on its own in self-play at 10,000 nodes a move, against
+Willi I or on top of the changes of its own line accepted before it (each entry says which),
+each opening of a generated set of balanced 8-ply lines played with both colours (SPRT with H0 0
+and H1 10 Elo unless stated, alpha = beta = 0.05; Elo with its 95 % interval from the pair
+variance). Each is a UCI check option. Willi II comes in two profiles, full and light, that
+differ in which of them are on (below).
+
+- **End-game terms of Willi I switched on together** (PasserKings, PawnEndings, KPK), against
+  Willi I: 5,870 games, score 0.540, +27.8 Elo [+21.8, +33.8].
+- **Mobility** (Mobility; safe squares per knight, bishop, rook and queen, after Slate and
+  Atkin's CHESS 4.5), on top of the above: 13,634 games, +32.9 Elo [+27.8, +38.1].
+- **Attack on the king** (KingAttack; attack units on the king's zone from the same scan,
+  squared, with at least two attackers), on top of the above: 13,634 games, +15.1 Elo
+  [+10.4, +19.8]. The three together at 50,000 nodes a move, against Willi I: 2,726 games,
+  +99.8 Elo [+88.3, +111.4].
+- **A first Texel fit of the weights** (TunedEval; `tools/texel.py`, after Österlund and Buro):
+  piece-square tables split by phase, fitted to 2,753,154 quiet positions of 31,227 self-play
+  games of Willi I that started from a tuning set of openings disjoint from the test set and
+  from the Stockfish gauge's. Against Willi I: 13,634 games, +62.0 Elo [+56.7, +67.4]; at
+  50,000 nodes, 2,726 games, +89.9 Elo [+77.9, +102.1] (SPRT H1 5). The fit covers the weights up to the tempo
+  bonus; the Willi II terms after it keep their hand values.
+- **Late-move pruning** (LateMovePruning) within 3 plies of the horizon, inside the threat
+  policy (never a move that answers a threat, a check, a capture, a promotion or an advanced
+  pawn push), against Willi I: 5,192 games, +28.8 Elo [+20.8, +36.8].
+- **Reductions retuned** (StrongerReductions): the late-move-reduction table's divisor 2.5 -> 2.0,
+  and the null move's reduction adaptive, R = 3 + d/4 + min(2, (eval - beta)/200), still verified
+  (after Heinz), on top of late-move pruning: 13,148 games, +17.7 Elo [+12.7, +22.7].
+- **Reverse futility** (DeepRFP) to 6 plies at 80 centipawns a ply; under a static threat the
+  most valuable piece en prise counts as lost instead of vetoing the cut, on top of the
+  reductions: 13,634 games, +7.4 Elo [+2.5, +12.3] (SPRT H1 5).
+- **History2:** a bounded, aged history (after Winands et al.'s relative history) and a
+  continuation history keyed on the last two moves (ContHistory; 1,179,648 bytes), against
+  Willi I: 13,634 games, +10.2 Elo [+5.5, +14.9]; at 50,000 nodes, 2,726 games, +25.8 Elo
+  [+15.2, +36.5].
+- **QSearchTT:** the quiescence probes and stores the transposition table when not in check;
+  search() takes the static evaluation from a table hit. On top of History2: 13,634 games,
+  +35.5 Elo [+30.6, +40.5]; at 50,000 nodes, 2,726 games, +29.8 Elo [+19.5, +40.1].
+- **Willi II (the full profile) against Willi I**, all of the above together, 50,000 nodes a
+  move: 2,726 games, score 0.800, **+241.3 Elo [+227.3, +256.0]** (SPRT H0 0, H1 10: accepted).
+- **Against Stockfish 11** (the official Stockfish 11 source compiled unchanged, bench
+  5,156,767, used as a black box; Willi at 100,000 nodes a move, Stockfish 11 at 1/k of that,
+  200 games a point, the Stockfish gauge's openings): Stockfish 11 scores 50 % at k = 11.6
+  [10.7, 12.5] (Willi I: 20.1 [19.6, 20.6]), 173 Elo a doubling of k. At equal nodes Willi II
+  scores 0.117 at 10,000 (-350 Elo [-442, -285]; Willi I -486 on the same 100 lines, -542 on
+  the larger set it was measured with) and 0.013 at 100,000 (Willi I 0.007 to 0.013). At equal
+  nodes Stockfish 11 stays far stronger: by about 600 Elo at 100,000 nodes by the ladder's fit, by about 350 in the 10,000-node match (`docs/MEASUREMENTS.md`).
+- **Two profiles, because the 68000 counts clocks as well as nodes** (`c/config.h`
+  `WILLI_PROFILE`, chosen by the processor a build is for; the UCI option `Profile` at start-up).
+  Mobility and the king attack are computed in C, and with either on the 68k evaluation routines
+  hand the position to the C: a node costs about three times Willi I's clocks on the 68000 and
+  2.6 times on the 68040. The **full** profile has every change on and is the default for the
+  68020 and later and for hosts; the **light** profile is the same without Mobility, KingAttack,
+  QSearchTT and the continuation history, the default for the 68000, the 68010 and the DIAB
+  DS90, and fits a machine of 512 KB in all (no continuation table, a pawn table of 1,024 entries, a 64 KB
+  transposition table there).
+- **Each profile against Willi I, at fixed nodes and at equal time** (50,000 nodes a move;
+  equal time from the clocks a node of the processor models and the self-play value of a doubling
+  of nodes at 50,000, measured for the purpose: +160.4 Elo [+147.2, +174.1]; estimates):
+  - full: +241.3 Elo [+227.3, +256.0] at fixed nodes; at equal time about -20 on the 68000
+    (3.09 times the clocks a node), +18 on the 68040 (2.63 times, by the cost model of
+    `tools/m68k-run`), +103 on a host;
+  - light, as it runs in 512 KB (64 KB table, against Willi I's 16 MB): 1,712 games, score 0.706,
+    +152.1 Elo [+136.3, +168.5] at fixed nodes; at equal time about +147 on the 68000 (1.024 times
+    the clocks a node, both with a 64 KB table) and +146 on the 68040.
+  By these estimates the full profile, the default for the 68020 and later as decided for this
+  release, gains nothing measurable over Willi I at equal time on the 68k processors; the light profile keeps
+  nearly all of its gain everywhere. An assembly mobility scan would change that.
+- **What the light profile keeps** was decided on the 68000 at equal time (each side given the
+  nodes the same 68000 time buys, 10,000 nodes a move, 13,634 games each, registered rule: kept if
+  above 0): History2 without its continuation table +16.7 Elo [+12.0, +21.4], kept; QSearchTT
+  with the 64 KB table -3.8 Elo [-8.6, +0.9], left out (its probes and stores run in C and cost
+  the 68000 about 9 % a node).
+- **512 KB:** the light profile's 68000 build runs node for node on the 68000 model with 512 KB of
+  RAM in all: program 323,300 bytes, table 65,536, stack at most 72,064 at bench depth 7, about
+  63,000 bytes to spare. The light profile's figures above are measured in that configuration.
+  What the 512 KB cost in play, light with the continuation history and a 16 MB table against
+  light as it runs in 512 KB, 50,000 nodes a move: +44.5 Elo [+24.7, +64.6] after the first 314
+  pairs (628 games) of a registered fixed sample of 2,000 pairs, which continues.
+- **Willi I from the same tree.** Willi II's reduction and reverse-futility steps, which had
+  changed the search unconditionally, are options too (StrongerReductions, DeepRFP), so that with
+  every option off the tree searches Willi I node for node; `build.sh` checks a Willi I build in
+  both configurations against Willi I's signatures, and `tests/m68k/run.py` runs it with every
+  routine beside its C on the 68000, 68030 and 68040, where the evaluation and the quiescence
+  routines, which Willi II's terms bypass, are still compared with their C.
+- **Memory, same nodes:** the pawn table's size is the build's (`WILLI_PAWN_ENTRIES`; the
+  routines read its mask), the PV is kept as a triangle, the tree self-test keeps 16 plies of
+  parent lists, and a table entry is 16 bytes as intended (a padding word had made it 20, so
+  every table took 1.25 times its size). `tools/m68k-run` takes `--ram 512k`.
+- Implemented, still off and not yet measured: PawnStructure, PieceTerms, TTEval.
+- **Signatures:** full: bench d6 186,263 nodes 7dbf3747 (8 MB table), 186,507 nodes e62ee37b
+  (1 MB); bench d8 427eb386. Light: bench d6 233,594 nodes 2e28cdbb (8 MB), 233,622 nodes
+  b3d59257 (1 MB), 239,298 nodes b2f989cf (64 KB). Perft suite to depth 5 7b4f5cdc. Willi I's
+  signatures stay in `tests/signatures.json`, and every tree reproduces them.
+
+Same nodes, 18 Dec 2026: the full profile's mobility scan marks in bytes and multiplies in 16
+bits, and runs as a routine of its own in assembly, 68000 instructions for both sets
+(`ASM68K_MOBSCAN`; the routine and its C twin write the same raw counts, and the weights are
+applied in C for both). Clocks a node of the full profile at bench depth 4: 68000 (the DS90's
+configuration) 60,770 -> 45,246; 68040 8,533 -> 7,076.
+
+## Willi I, 17 Dec 2026
+
+The engine of CalcSim Chess NeXT and CalcSim Chess DS90 as they stand on 17 December 2026, and the
+first release in this repository.
+
+- **Search:** iterative deepening with aspiration windows, principal variation search, a
+  transposition table of 8 MB (1 MB on the DS90), quiescence over captures and queen promotions
+  with static exchange evaluation and delta pruning, staged move picking (table move, captures,
+  killers, countermove, history), check extension, verified null move, reverse futility and
+  futility pruning, late move reductions, and a threat policy under which no move that answers a
+  threat is pruned or reduced.
+- **Evaluation:** material and Michniewski's piece-square tables tapered between middle and end
+  game; doubled, isolated and passed pawns; bishop pair; rooks on open and half-open files; king
+  shield; mop-up; tempo. Off by default, each behind an option: threat moves, the kings'
+  distances to passed pawns, safe checks, pawn endings, the KPK bitbase.
+- **68k assembly:** nine hot routines (capture generation, the full generator, make and unmake,
+  evaluation, attack test, gives-check, en-prise test, the exchange's attacker scan and its
+  threshold test) for the 68020-040 and for the 68000, each switchable and each checked against
+  its C on every call in an equivalence build.
+- **Measured** (bench at depth 6, ten positions): 7,526 nodes a second on the emulated
+  NeXTstation (68040, 33 MHz) with all nine routines; 367 nodes a second on the DIAB DS90-10
+  (68010, 10 MHz) with all nine, 257 in C alone (`docs/MEASUREMENTS.md`).
+- **Signatures:** bench d6 369,953 nodes d9cad803 (8 MB table), 370,311 nodes 0f00bca1 (1 MB);
+  bench d8 1f5e20b3; perft suite to depth 5 7b4f5cdc (`tests/signatures.json` has the full set).
+
+Same nodes, 17 Dec 2026: the engine and its routines run on every change on the 68000, 68010,
+68030 and 68040 models of `tools/m68k-run` (`tests/m68k/`), in C, with each routine checked
+against its C on every call, and with the routines alone.
+
+Same nodes, 17 Dec 2026: the pawn structure (`pawn_fill`) in assembly, written with 68000
+instructions for both sets, behind its own switch (`ASM68K_PAWNFILL`): the first routine of the
+68000 baseline, 2.0 % more nodes a second on the exact 68000 model. `m68k-run --profile` and
+`tools/m68kprof.py` give an exact profile by function.
+
+Same nodes, 17 Dec 2026: promotions are made and unmade by the assembly routines (en passant and
+castling still by the C); the generator saves in each routine only the registers it uses.
+
+Same nodes, 17 Dec 2026: make and unmake for the 68000 and 68010 are written for those processors
+instead of translated from the 68020-040 routines.
+
+Same nodes, 17 Dec 2026: the board's fields that an undo record keeps (castle, en passant, fifty,
+the keys, the sums, the pawn key, the rook files) lie together in the record's order; the 68000's
+make and unmake copy them with one MOVEM each way.
+
+Same nodes, 17 Dec 2026: the quiescence search in assembly (`ASM68K_QSEARCH`), 68000 instructions
+for both sets; an equivalence build compares its whole tree (score, nodes, selective depth) with
+the C's from every call of the search.
+
+Same nodes, 17 Dec 2026: the capture generator for the 68000 and 68010 is written for those
+processors instead of translated from the 68020-040 routine.
+
+Same nodes, 17 Dec 2026: the exchange evaluation's attacker scan and threshold scan take 68000
+forms for their piece tests, ray steps and small comparisons.
+
+Same nodes, 17 Dec 2026: the en-prise test, gives-check and the attack test take the same 68000
+forms.
+
+Same nodes, 17 Dec 2026: a register convention for calls from routine to routine on the 68000
+(`docs/ABI.md`); the exchange's threshold scan calls its attacker scan by register.
+
+Same nodes, 17 Dec 2026: the quiescence calls the capture generator, make and unmake by register on the 68000.
+
+Same nodes, 17 Dec 2026: the evaluation for the 68000 and 68010 is written for those processors
+instead of translated from the 68020-040 routine; the quiescence calls it by register.
+
+Same nodes, 17 Dec 2026: check information, the quiet legality test and the legality filter of the
+generated lists in assembly, 68000 instructions for both sets (`ASM68K_CHECKINFO`,
+`ASM68K_LEGALNIC`, `ASM68K_LEGALFILT`); the 68000 quiescence calls the legality test by register.
+The filter is one C function for both generators (`legal_filter_c`), as it was the same code twice.
+
+Same nodes, 17 Dec 2026: the 68000 quiescence orders its captures with 68000 forms (pointers,
+byte cells, word operations).
+
+Same nodes, 17 Dec 2026: the full generator for the 68000 and 68010 is written for those processors
+instead of translated from the 68020-040 routine.
+
+Same nodes, 17 Dec 2026: gives-check has a register entry on the 68000, which the quiescence calls.
+
+Same nodes, 17 Dec 2026: the move picker's stable sort in assembly, 68000 instructions for both
+sets (`ASM68K_SORT`).
+
+Same nodes, 17 Dec 2026: the move picker's capture stage is one function (`pick_captures_c`) and in
+assembly, 68000 instructions for both sets (`ASM68K_PICKCAP`).
+
+Same nodes, 17 Dec 2026: the move picker's quiet stage is one function (`pick_quiets_c`) and in
+assembly, 68000 instructions for both sets (`ASM68K_PICKQUIET`).
+
+Same nodes, 17 Dec 2026: the 68000 threshold scan keeps less around its calls of the attacker scan.
+
+Same nodes, 18 Dec 2026: the 68000 evaluation skips the phase blend's multiply and divide where the
+phase is 24 or more.

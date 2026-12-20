@@ -1,0 +1,53 @@
+; LEO on the PET and CBM (MACH 3): the engine's memory map. MIT, see ../../LICENSE.
+;
+; The machine: a PET or CBM with BASIC 4 and 32 KB of RAM, the 4032 (40 columns) or the 8032 (80 columns). RAM is
+; $0000-$7FFF; the screen is its own RAM at $8000 (1,000 or 2,000 bytes); BASIC and the operating system are ROM from
+; $B000 (Commodore, "CBM 8032 User's Manual", memory map; PET/CBM BASIC 4.0). Nothing above $7FFF is usable RAM. The
+; program sources this file first (its own map, pet/map.a in CalcSim Chess PET, adds the load image and the shell's
+; cells), then engine/vars.a.
+;
+; The page relocations, C64 page -> PET page (engine/vars.a, "The machine"). Every low byte stays the C64's, so page
+; crossings inside the tables, the 4-page alignment of HIST and the 16-page alignment of ZOB hold. 32 KB hold a
+; quarter of the C64's transposition table (TTPS $40) and a move stack of 448 entries: the PET searches other trees
+; than the C64, by design (DESIGN.md, the gates).
+MACH	= 3
+MAXNP	= 255			; the game record: 255 plies (ZGK's four planes fit one page each); GCAP drops the first 100
+ECAPK	= 100			; when it is full, so the 155 kept plies still cover the 75-move rule's 150
+!ifndef TTPS { TTPS = $40 }	; the transposition table: 64 buckets of two slots (896 bytes; the C64 keeps 256 buckets)
+!ifndef MVNL { MVNL = 384 }	; the move stack: 448 entries, the node limit at 384 (the C64: 704 and 640)
+; ---- the data, from the top of RAM down ----
+RP_90	= $7000 - $9000		; ZOB $7000-$7FFF (16 pages, 16-page aligned: ZPG's ORA #4 / EOR #$0C page trick)
+RP_AC	= $6c00 - $ac00		; HIST $6C00-$6FFF (4-page aligned: GEN's ORA #>HIST)
+RP_AD	= RP_AC
+RP_AE	= RP_AC
+RP_AF	= RP_AC
+RP_A0	= $6400 - $a000		; ZGK: four planes of one page, two pages apart ($6400, $6600, $6800, $6A00)
+RP_A8	= $6500 - $a800		; ZCE, ZKS and the search cells in the planes' gaps
+RP_A9	= $6700 - $a900
+RP_AA	= $6900 - $aa00
+RP_AB	= $6b00 - $ab00
+!ifndef RP_B0 { RP_B0 = $6000 - $b000 }	; TTB $6000: 14 planes of TTPS bytes ($6000-$637F; TTCLR clears 4 pages)
+RP_BE	= $5e00 - $be00		; NF, QSTG, the SEE arrays and the pawn cells $5E00-$5FFF
+RP_BF	= $5f00 - $bf00
+RP_CD	= $5b00 - $cd00		; VTAB $5B00-$5DFF
+RP_CE	= RP_CD
+RP_CF	= RP_CD
+VTAB2	= $5800			; VTAB2 $5800-$5AFF, SATK (VTAB2 - $100) $5700
+RN_KTBRUN = $5600 - $be00	; KTBRUN $5600: the kings' tables SETEND reads (TABREL)
+RP_8F	= $5500 - $8f00		; the scalar cells $55A0-$55FA, in the gap of the page that holds SNAP's tail and VARS
+RP_63	= $5500 - $6300		; SNAP's tail ($5500-$5525), VARS ($5540-$557F)
+RP_62	= $5400 - $6200		; SNAP
+RP_61	= $5300 - $6100		; DIRT
+RP_60	= $5200 - $6000		; RAM = BRD
+RP_65	= $5100 - $6500		; KILLS
+RP_66	= $4e00 - $6600		; GAME $4E00-$50FC (255 plies x 3)
+RP_72	= $4b00 - $7200		; FRAMES $4B00-$4DBF and the QV cells after it ($4DC0-$4DFF)
+RP_6E	= $4700 - $6e00		; UNDO $4700-$4AFF (below FRAMES: vars.a's guard)
+RP_74	= RP_72
+RP_75	= $4000 - $7500		; MVSTK $4000-$46FF (448 entries)
+LDATA	= $4000			; the lowest data address: the program's resident image must end below it
+; ---- small cells in the low RAM that BASIC 4 leaves free once the program runs (tape buffers 1 and 2) ----
+SLBASE	= $0280			; the SEE attacker lists (104 bytes, $0280-$02E7)
+RN_GTRRUN = $0300 - $bf00	; GTR's run copy $0300-$035F (within one page, as GEN's patched JSR needs)
+RN_TTSF	= $0360 - $cb50		; TTSF $0360-$0387, TTST $0388-$03AF
+RN_TTST	= $0388 - $cb78

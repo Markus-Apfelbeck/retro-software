@@ -187,6 +187,8 @@ HMSET:  di
         ld      a,17 | 80h
         out     (VDPC),a
         ret
+; HMREL: R#15 = 0 (status register 0 readable again) and interrupts on (see
+; HMSET above).
 HMREL:  xor     a
         out     (VDPC),a
         ld      a,8Fh
@@ -225,8 +227,8 @@ SPRINIT:
         out     (VDPD),a
         nop
         djnz    .c1
-        jp      SPRHIDE
-
+                                        ; (falls into SPRHIDE; 2026.4: a JP here, 3 bytes, until the name
+                                        ; "Xaver II" took the resident part's last byte)
 ; SPRHIDE: no sprites (Y = 216 ends the list in mode 2)
 ;   Clobbers: AF, C, HL.
 SPRHIDE:
@@ -237,6 +239,16 @@ SPRHIDE:
         ret
 
 ; SPRPUT: the pointer at (MSX, MSY)
+; No two VRAM writes closer than 15 T-states (90 VDP clocks; one T-state of
+; the 3.58 MHz Z80 is six of the VDP's 21.48 MHz): a CPU access waits for one
+; of the VDP's access slots, and with sprites on in a bitmap mode the wait can
+; reach 86 VDP clocks; the VDP keeps one waiting request, and a newer one
+; replaces it [the V9938's VRAM access slots as measured with a logic analyser
+; on a Philips NMS 8250, openmsx.org, "VDP VRAM timing"]. Until 2026.3 r3 two
+; writes here followed each other at 12 T (OUT (n),A with the MSX's M1 wait:
+; 72 VDP clocks), so on a real chip the pointer's attribute byte could be
+; lost. A NOP now parts them (17 T), as in SPRINIT; the byte it costs came
+; from a second LD A,B (A held B already).
 ;   Clobbers: AF, BC, HL.
 SPRPUT: ld      hl,0FA00h
         call    VWADDR
@@ -246,13 +258,13 @@ SPRPUT: ld      hl,0FA00h
         ld      c,l                     ; C = x / 2
         ld      a,(MSY)
         dec     a                       ; a sprite shows one line below its Y
-        ld      b,a
-        ld      a,b                     ; sprite 0: white arrow, pattern 0
+        ld      b,a                     ; sprite 0: white arrow, pattern 0
         out     (VDPD),a
         ld      a,c
         out     (VDPD),a
         xor     a
         out     (VDPD),a
+        nop
         out     (VDPD),a
         ld      a,b                     ; sprite 1: outline, pattern 4
         out     (VDPD),a
@@ -268,7 +280,7 @@ SPRPUT: ld      hl,0FA00h
 
 ; VWADDR: VRAM write address HL (page 0, below 10000h); VRADDR: the same to read
 ;   Clobbers: AF, C.
-; The two share one body since 2026.3 (calcsim #4068): the SAN table moved to
+; The two share one body since 2026.3 (2026.3): the SAN table moved to
 ; VRAM, and game.asm's SANADR needed the same R#14 step, so VA14A is entered from
 ; there too. The bytes this saved paid for the length-limit code.
 VWADDR: call    VA14
@@ -276,6 +288,7 @@ VWADDR: call    VA14
         and     3Fh
         or      40h
         jr      VAHI
+; VRADDR: the VRAM read address HL (see VWADDR above).
 VRADDR: call    VA14
         ld      a,h                     ; 00 for reading
         and     3Fh
@@ -291,6 +304,7 @@ VA14:   ld      a,h                     ; the 17-bit VRAM address: A16-A14 into 
         rlca
         rlca
         and     3
+; VA14A: R#14 = A, then the address's low byte (see VA14 above).
 VA14A:  di
         ld      c,14
         call    VREG

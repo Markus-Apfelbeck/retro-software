@@ -1,0 +1,885 @@
+; pk4.lh: the evaluation (the 6510's EVAL with its end-game terms PPEV1 and MUEV, SETEND, CALCSC, PHSUM).
+
+.macro TBLA t               ; A := t[A] (t lies within one page). Clobbers X.
+        REC
+        ADI A,<\t
+        STA XL
+        LDI XH,>\t
+        LDA (X)
+.endm
+
+;===================================================================== EVAL
+; Out: RV = the evaluation for the side to move, biased (8000h = 0). Clobbers A, X, Y (and in the end game U, TA-TL).
+; The blend: RV = mg + floor(e k / 8), k = 8 - q, q by PHASE: 24 and up 8 (mg alone), 21-23 7, 18-20 6, 15-17 5,
+; 12-14 4, 9-11 3, 6-8 2, 3-5 1, 0-2 0. The products e x 3, 5, 7 are made mod 2^16 and shifted arithmetically, as
+; the 6510's x3rv/x5rv/x7rv and asrrv, so the result is the same to the bit.
+EVAL:   LDA (PHASE)
+        CPI A,24
+        BCS EVM8
+        CPI A,21
+        BCS EVK1
+        STA YL              ; (the phase, kept for the compares below)
+        LDA (S2L)           ; X = e
+        STA XL
+        LDA (S2H)
+        STA XH
+        LDA YL
+        CPI A,12
+        BCR EVL11
+        CPI A,18
+        BCS EVS2            ; 18-20: k = 2
+        CPI A,15
+        BCR EVS1            ; 12-14: k = 4
+        SJP EVX3            ; 15-17: k = 3
+        BCH EVS3
+EVL11:  CPI A,6
+        BCR EVL5
+        CPI A,9
+        BCS EVL9
+        SJP EVX3            ; 6-8: k = 6, 3e / 4
+        BCH EVS2
+EVL9:   SJP EVX5            ; 9-11: k = 5
+        BCH EVS3
+EVL5:   CPI A,3
+        BCR EVADD           ; 0-2: k = 8, mg + e
+        SJP EVX7            ; 3-5: k = 7
+        BCH EVS3
+EVK1:   LDA (S2L)           ; 21-23, the most frequent: k = 1, e / 8
+        STA XL
+        LDA (S2H)
+        STA XH
+EVS3:   SJP ASRX
+EVS2:   SJP ASRX
+EVS1:   SJP ASRX
+EVADD:  LDA XL              ; RV = mg + X
+        REC
+        ADC (SCL)
+        STA (RVL)
+        LDA XH
+        ADC (SCH)
+        STA (RVH)
+        BCH EVHM
+EVM8:   LDA (SCL)           ; 24 and up: the middle-game score alone
+        STA (RVL)
+        LDA (SCH)
+        STA (RVH)
+EVHM:   LDA (ENDG)          ; the end game: the passed pawns and the mop-up (sums: any order)
+        BII A,80h
+        BZS EVHM0
+        SJP PPEV1
+        SJP MUEV
+; the half-move clock: a score of at least HMT (or at most -HMT) moves HMC << 1 towards 0, but not past +-HMT
+EVHM0:  LDA (HMC)
+        BZS EVSG
+        STA YL              ; Y = the penalty HMC << 1 (16 bits)
+        LDI YH,0
+        LDA YL
+        SHL
+        STA YL
+        LDA YH
+        ROL
+        STA YH
+        LDA (RVH)
+        BII A,80h
+        BZR EVHN
+        CPI A,>HMT          ; RV >= HMT?
+        BCR EVSG
+        BZR EVHP
+        LDA (RVL)
+        CPI A,<HMT
+        BCR EVSG
+EVHP:   LDA (RVL)           ; X = RV - penalty, clamped to HMT from below
+        SEC
+        SBC YL
+        STA XL
+        LDA (RVH)
+        SBC YH
+        STA XH
+        BII A,80h
+        BZR EVHPC
+        CPI A,>HMT
+        BCR EVHPC
+        BZR EVHST
+        LDA XL
+        CPI A,<HMT
+        BCS EVHST
+EVHPC:  LDI XL,<HMT
+        LDI XH,>HMT
+EVHST:  LDA XL
+        STA (RVL)
+        LDA XH
+        STA (RVH)
+        BCH EVSG
+EVHN:   CPI A,0FFh          ; RV <= -HMT? (both negative: unsigned order)
+        BCR EVHNP
+        BZR EVSG
+        LDA (RVL)
+        CPI A,6Ah
+        BZS EVHNP
+        BCS EVSG
+EVHNP:  LDA (RVL)           ; X = RV + penalty, clamped to -HMT from above
+        REC
+        ADC YL
+        STA XL
+        LDA (RVH)
+        ADC YH
+        STA XH
+        BII A,80h
+        BZS EVHNC
+        CPI A,0FFh
+        BCR EVHST
+        BZR EVHNC
+        LDA XL
+        CPI A,6Ah
+        BZS EVHST
+        BCR EVHST
+EVHNC:  LDI XL,6Ah
+        LDI XH,0FFh
+        BCH EVHST
+; the bias: White to move RV + 8000h, Black 8000h - RV
+EVSG:   LDA (STM)
+        BZR EVNB
+        LDA (RVH)
+        EAI 80h
+        STA (RVH)
+        RTN
+EVNB:   LDI A,0
+        SEC
+        SBC (RVL)
+        STA (RVL)
+        LDI A,80h
+        SBC (RVH)
+        STA (RVH)
+        RTN
+; ASRX: X = X / 2, arithmetic (the sign into bit 15)
+ASRX:   LDA XH
+        SHL                 ; C = the sign
+        LDA XH
+        ROR
+        STA XH
+        LDA XL
+        ROR
+        STA XL
+        RTN
+; EVX3, EVX5, EVX7: X = 3X, 5X, 7X mod 2^16 (Y the scratch)
+EVX3:   LDA XL              ; Y = 2X
+        SHL
+        STA YL
+        LDA XH
+        ROL
+        STA YH
+        BCH EVXA
+EVX5:   SJP EVY4            ; Y = 4X
+EVXA:   LDA XL              ; X += Y
+        REC
+        ADC YL
+        STA XL
+        LDA XH
+        ADC YH
+        STA XH
+        RTN
+EVX7:   SJP EVY4            ; Y = 8X, X = Y - X
+        LDA YL
+        SHL
+        STA YL
+        LDA YH
+        ROL
+        STA YH
+        LDA YL
+        SEC
+        SBC XL
+        STA XL
+        LDA YH
+        SBC XH
+        STA XH
+        RTN
+EVY4:   LDA XL
+        SHL
+        STA YL
+        LDA XH
+        ROL
+        STA YH
+        LDA YL
+        SHL
+        STA YL
+        LDA YH
+        ROL
+        STA YH
+        RTN
+
+;===================================================================== the passed pawns (end game)
+; PPEV1: RV += PPCV, the passed-pawn term, made again only when a capture or a pawn move (PPOK, PPOKP) or a king
+; move (PKKW, PKKB, for the kings' terms of PKONE) made the kept one stale.
+PPEV1:  LDA (PPOK)
+        BZS PPPW
+        LDI XH,>PLIST
+        LDI XL,0
+        LDA (X)
+        CPA (PKKW)
+        BZR PPKM
+        LDI XL,16
+        LDA (X)
+        CPA (PKKB)
+        BZS PPADD
+        BCH PPKM
+PPPW:   LDA (PPOKP)         ; the pawns are the scan's: only the kings' part again
+        BZS PPNEW
+PPKM:   LDI A,0
+        STA (PPCVL)
+        STA (PPCVH)
+        JMP PPM3
+PPADD:  LDA (PPCVL)         ; RV += the term
+        REC
+        ADC (RVL)
+        STA (RVL)
+        LDA (PPCVH)
+        ADC (RVH)
+        STA (RVH)
+        RTN
+PPNEW:  LDI A,1             ; no pawn on the board: the term is 0
+        SJP EPC
+        STA (TL)
+        LDI A,9
+        SJP EPC
+        ORA (TL)
+        BZR PPN1
+        RTN
+PPN1:   LDI A,0
+        STA (PPCVL)
+        STA (PPCVH)
+        STA (PPNW)
+        STA (PPNB)
+        LDI XH,>PPW         ; PPW and PPB (10 bytes each, adjacent)
+        LDI XL,<PPW
+        LDI YL,20
+PPN2:   SIN X
+        DEC YL
+        BZR PPN2
+        LDI A,1
+        SJP EPC
+        BZS PPS4
+        LDI YL,15           ; White's pawns: slots 15 .. 1
+PPS1:   LDA YL
+        TBLA PLIST
+        BII A,80h
+        BZR PPS3
+        STA (TA)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        CPI A,1
+        BZR PPS3
+        LDA (PPNW)
+        TBLA PPLW         ; (X := PPLW + PPNW)
+        LDA (TA)
+        STA (X)
+        ADI (PPNW),1
+        LDA (TA)
+        SJP PPSQ            ; XL = PPW-1 + the file + 1 (X: PPW's page), A = the rank bit
+        ORA (X)
+        STA (X)
+PPS3:   DEC YL
+        BZR PPS1
+PPS4:   LDI A,9
+        SJP EPC
+        BZS PPM3
+        LDI YL,15           ; Black's: slots 31 .. 17
+PPS5:   LDA YL
+        TBLA PLIST+16
+        BII A,80h
+        BZR PPS6
+        STA (TA)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        CPI A,9
+        BZR PPS6
+        LDA (PPNB)
+        TBLA PPLB
+        LDA (TA)
+        STA (X)
+        ADI (PPNB),1
+        LDA (TA)
+        SJP PPSQ
+        LDA XL              ; PPB = PPW + 10
+        REC
+        ADI A,10
+        STA XL
+        LDA (TB)
+        ORA (X)
+        STA (X)
+PPS6:   DEC YL
+        BZR PPS5
+PPM3:   LDA (ENDG)          ; 08h -> 0 (middle game), 80h -> 8 (end game)
+        AEX
+        ANI A,0Fh
+        STA (TE)
+        LDA (PHASE)         ; a pawn ending: PPCV (0 here) = (White's pawns - Black's) x 2^PESS
+        BZR PEN0
+        LDI A,1
+        SJP EPC
+        STA (TL)
+        LDI A,9
+        SJP EPC
+        STA (TA)
+        LDA (TL)
+        SEC
+        SBC (TA)
+        STA (PPCVL)
+        ORI A,7Fh           ; the high byte: the difference's sign
+        BII A,80h
+        BZR PEN1
+        LDI A,0
+PEN1:   STA (PPCVH)
+        LDI YL,PESS
+PEN2:   LDA (PPCVL)
+        SHL
+        STA (PPCVL)
+        LDA (PPCVH)
+        ROL
+        STA (PPCVH)
+        DEC YL
+        BZR PEN2
+PEN0:   LDA (PPNW)          ; White's pawns: no black pawn ahead on the files f-1, f, f+1
+        BZS PPP2
+        STA YL
+PPP1:   LDA YL
+        DEC A
+        TBLA PPLW
+        STA (TA)            ; the pawn's square
+        ANI A,7             ; PPB[f] | PPB[f+1] | PPB[f+2] (the table's index is the file + 1)
+        TBLA PPB
+        INC XL
+        ORA (X)
+        INC XL
+        ORA (X)
+        STA (TL)
+        LDA (TA)
+        AEX
+        ANI A,0Fh
+        STA (TB)            ; the rank
+        TBLA PPAHD
+        AND (TL)
+        BZR PPP1N
+        LDA (TB)
+        ORA (TE)
+        TBLA PPV
+        REC
+        ADC (PPCVL)
+        STA (PPCVL)
+        BCR PPP1A
+        ADI (PPCVH),1
+PPP1A:  LDI A,0
+        STA (PKF)
+        LDA (TA)
+        SJP PKONE
+PPP1N:  DEC YL
+        BZR PPP1
+PPP2:   LDA (PPNB)          ; Black's pawns: no white pawn below on the files f-1, f, f+1
+        BZS PPP4
+        STA YL
+PPP3:   LDA YL
+        DEC A
+        TBLA PPLB
+        STA (TA)
+        ANI A,7
+        TBLA PPW
+        INC XL
+        ORA (X)
+        INC XL
+        ORA (X)
+        STA (TL)
+        LDA (TA)
+        AEX
+        ANI A,0Fh
+        STA (TB)
+        TBLA PPBEH
+        AND (TL)
+        BZR PPP3N
+        LDA (TB)
+        EAI 7               ; the relative rank 7 - r
+        ORA (TE)
+        TBLA PPV
+        STA (TL)
+        LDA (PPCVL)
+        SEC
+        SBC (TL)
+        STA (PPCVL)
+        BCS PPP3A
+        ADI (PPCVH),0FFh
+PPP3A:  LDI A,16
+        STA (PKF)
+        LDA (TA)
+        SJP PKONE
+PPP3N:  DEC YL
+        BZR PPP3
+PPP4:   LDI A,1
+        STA (PPOK)
+        STA (PPOKP)
+        LDI XH,>PLIST       ; the kings the kept term was made for
+        LDI XL,0
+        LDA (X)
+        STA (PKKW)
+        LDI XL,16
+        LDA (X)
+        STA (PKKB)
+        JMP PPADD
+; PPSQ: for the square A: X = PPW + the file + 1 (its rank-bit cell), A = the rank bit, TB = the rank bit too.
+PPSQ:   STA (TL)
+        AEX
+        ANI A,0Fh
+        TBLA PPBIT
+        STA (TB)
+        LDA (TL)
+        ANI A,7
+        INC A
+        TBLA PPW
+        LDA (TB)
+        RTN
+
+; PKONE: the kings' terms of the passer A (PKF: 0 White's, 16 Black's): from its relative rank PKOFS + 1 on, the
+; king distances to its stop square, shifted by the rank; in a pawn ending (PHASE 0) the rule of the square.
+PKONE:  STA (TA)
+        LDA (PKF)
+        BZR PKOB
+        LDA (TA)
+        REC
+        ADI A,10h           ; White's passer: the stop square one rank up
+        STA (PKS)
+        BCH PKOR
+PKOB:   LDA (TA)
+        SEC
+        SBI A,10h           ; Black's: one rank down
+        STA (PKS)
+        EAI 70h             ; its rank counted from Black's side
+PKOR:   AEX
+        ANI A,0Fh           ; r
+        SEC
+        SBI A,PKOFS         ; r - PKOFS
+        BCR PKOX
+        BZS PKOX
+        STA (TD)            ; the shift r - PKOFS
+        LDA (PHASE)
+        BZR PEQX
+        LDA (TD)            ; n = (8 - PKOFS) - (r - PKOFS)
+        EAI 0FFh
+        SEC
+        ADI A,8-PKOFS
+        STA (TL)
+        LDA (PKS)
+        STA (PEQA)          ; the stop square, back after the test
+        ANI A,7
+        STA (TC)
+        LDA (PKF)
+        BZR PKO1
+        LDA (TC)
+        ORI A,70h           ; White's passer: the queening square on the 8th rank (Black's: the file alone)
+        STA (TC)
+PKO1:   LDA (TC)
+        STA (PKS)
+        LDI XH,>PLIST
+        LDI XL,16           ; the defending king
+        LDA (PKF)
+        BZS PKO2
+        LDI XL,0
+PKO2:   LDA (X)
+        SJP KDIST
+        REC
+        SBC (TL)            ; d - n - 1
+        STA (TL)
+        LDA (PKF)           ; the pawn's colour as STM counts it (0, 8)
+        SHR
+        EOR (STM)
+        BZR PKO3
+        ADI (TL),1          ; the pawn's side moves: d - n
+PKO3:   LDA (TL)
+        BII A,80h
+        BZR PEQR
+        LDA (TL)
+        BZS PEQR
+        LDA (PKF)           ; PEQH for White's passer, -PEQH for Black's: PEQH - PKF / 4
+        SHR
+        SHR
+        EAI 0FFh
+        SEC
+        ADI A,PEQH
+        REC
+        ADC (PPCVH)
+        STA (PPCVH)
+PEQR:   LDA (PEQA)
+        STA (PKS)
+PEQX:   LDI XH,>PLIST
+        LDI XL,16
+        LDA (X)
+        SJP KDIST
+        STA (TL)            ; dist(Black's king, S)
+        LDI XH,>PLIST
+        LDI XL,0
+        LDA (X)
+        SJP KDIST           ; A = dist(White's king, S)
+        STA (TC)
+        LDA (PKF)
+        BZR PKO4
+        LDA (TL)            ; White's passer: Black's king counts twice
+        SHL
+        STA (TL)
+        BCH PKO5
+PKO4:   LDA (TC)            ; Black's passer: White's king counts twice
+        SHL
+        STA (TC)
+PKO5:   LDA (TL)            ; k = TL - A (-14 .. 14)
+        SEC
+        SBC (TC)
+        STA (TL)
+        ORI A,7Fh           ; the high byte: k's sign
+        BII A,80h
+        BZR PKO6
+        LDI A,0
+PKO6:   STA (TC)
+PKO7:   LDA (TL)            ; k x 2^(r - PKOFS), 16 bits (TD counts the shifts)
+        SHL
+        STA (TL)
+        LDA (TC)
+        ROL
+        STA (TC)
+        ADI (TD),0FFh
+        BZR PKO7
+        LDA (TL)
+        REC
+        ADC (PPCVL)
+        STA (PPCVL)
+        LDA (TC)
+        ADC (PPCVH)
+        STA (PPCVH)
+PKOX:   RTN
+; KDIST: A = the king distance (the larger of the file and rank differences) from square A to PKS. Clobbers X.
+KDIST:  ORI A,88h
+        SEC
+        SBC (PKS)
+        STA XL
+        ANI A,0Fh
+        SJP KABS
+        STA (PKT2)          ; |file difference|
+        LDA XL
+        AEX
+        ANI A,0Fh
+        SJP KABS            ; |rank difference|
+        CPA (PKT2)
+        BCS KD1
+        LDA (PKT2)
+KD1:    RTN
+KABS:   SEC                 ; A = |A - 8|
+        SBI A,8
+        BCS KAB1
+        EAI 0FFh
+        INC A
+KAB1:   RTN
+
+
+;===================================================================== the mop-up (end game without the other side's pawns)
+MUEV:   LDI A,9             ; both sides have pawns: nothing to do
+        SJP EPC
+        STA (TB)
+        LDI A,1
+        SJP EPC
+        STA (TA)
+        BZS MUE0
+        LDA (TB)
+        BZS MUE0
+        RTN
+MUE0:   LDI A,0
+        SJP EPMAT
+        STA (MUA)
+        LDI A,8
+        SJP EPMAT
+        STA (MUB)
+        LDA (TB)            ; White mops up?
+        BZR MUE2
+        LDI A,0
+        SJP MUCAN
+        BCR MUE2
+        LDA (MUA)
+        SEC
+        SBC (MUB)
+        BCR MUE2
+        CPI A,5
+        BCR MUE2
+        LDI XH,>PLIST
+        LDI XL,16
+        LDA (X)
+        STA (MUWK)
+        LDI XL,0
+        LDA (X)
+        STA (TC)            ; the strong king
+        LDA (MUWK)
+        SJP EPMU
+        REC
+        ADC (RVL)
+        STA (RVL)
+        BCR MUX
+        ADI (RVH),1
+MUX:    RTN
+MUE2:   LDA (TA)            ; Black mops up?
+        BZR MUX
+        LDI A,8
+        SJP MUCAN
+        BCR MUX
+        LDA (MUB)
+        SEC
+        SBC (MUA)
+        BCR MUX
+        CPI A,5
+        BCR MUX
+        LDI XH,>PLIST
+        LDI XL,0
+        LDA (X)
+        STA (MUWK)
+        LDI XL,16
+        LDA (X)
+        STA (TC)
+        LDA (MUWK)
+        SJP EPMU
+        STA (TL)
+        LDA (RVL)
+        SEC
+        SBC (TL)
+        STA (RVL)
+        BCS MUX
+        ADI (RVH),0FFh
+        RTN
+; EPMAT: A = the material of colour A (0, 8) in the mop-up's units: minors x 3, rooks x 5, queens x 9.
+EPMAT:  STA (TD)
+        ORI A,2
+        SJP EPC
+        STA (TL)
+        LDA (TD)
+        ORI A,5
+        SJP EPC
+        REC
+        ADC (TL)
+        STA (TL)            ; N + B
+        SHL
+        ADC (TL)
+        STA (TL)            ; x 3
+        LDA (TD)
+        ORI A,6
+        SJP EPC
+        STA (TE)
+        SHL
+        SHL
+        ADC (TE)
+        ADC (TL)
+        STA (TL)            ; + 5 R
+        LDA (TD)
+        ORI A,7
+        SJP EPC
+        STA (TE)
+        SHL
+        SHL
+        SHL
+        ADC (TE)
+        ADC (TL)            ; + 9 Q (the counts are small: no carry anywhere)
+        RTN
+;@gap G12
+; EPMU: A = the mop-up bonus for the weak king A against the strong king TC: EPM1[its centre distance] +
+; EPM2[the kings' file + rank distance].
+EPMU:   STA (TA)
+        ANI A,7
+        STA (TB)            ; its file
+        TBLA EPCD
+        STA (TE)
+        LDA (TA)
+        AEX
+        ANI A,0Fh
+        STA (TD)            ; its rank
+        TBLA EPCD
+        REC
+        ADC (TE)
+        TBLA EPM1
+        STA (TE)
+        LDA (TC)            ; |file difference| + |rank difference|
+        ANI A,7
+        SEC
+        SBC (TB)
+        BCS EPU1
+        EAI 0FFh
+        INC A
+EPU1:   STA (TB)
+        LDA (TC)
+        AEX
+        ANI A,0Fh
+        SEC
+        SBC (TD)
+        BCS EPU2
+        EAI 0FFh
+        INC A
+EPU2:   REC
+        ADC (TB)
+        TBLA EPM2
+        REC
+        ADC (TE)
+        RTN
+; MUCAN: C set when colour A has mating material: a rook or a queen, two bishops, or a bishop and a knight.
+;@endgap
+MUCAN:  STA (TD)
+        ORI A,6
+        SJP EPC
+        STA (TL)
+        LDA (TD)
+        ORI A,7
+        SJP EPC
+        ORA (TL)
+        BZR MUCY
+        LDA (TD)
+        ORI A,5
+        SJP EPC
+        BZS MUCN
+        CPI A,2
+        BCS MUCY
+        LDA (TD)
+        ORI A,2
+        SJP EPC
+        BZS MUCN
+MUCY:   SEC
+        RTN
+MUCN:   REC
+        RTN
+
+;===================================================================== SETEND, CALCSC
+; SETEND: ENDG = 80h when both sides are "end-game sides" (SIDEOK), else 08h; then SCORE from scratch (CALCSC).
+; (The 6510 also writes the king's tables into VT here; with FTP they do not depend on ENDG, so this program keeps
+; them in the image.)
+SETEND: LDI A,0
+        SJP SIDEOK
+        STA (MTMP)
+        LDI A,16
+        SJP SIDEOK
+        AND (MTMP)
+        BZS SE0
+        LDI A,80h
+        BCH SE1
+SE0:    LDI A,08h
+SE1:    STA (ENDG)
+; CALCSC: the counts, SCORE, SCOREE and PHASE made from the board; the pawn caches stale.
+CALCSC: LDI XH,>CT          ; the counts 0
+        LDI XL,CT_EPCN
+        LDI A,0
+CS0:    STA (X)
+        LDA XL
+        REC
+        ADI A,10h
+        STA XL
+        LDI A,0
+        BCR CS0
+        STA (SCL)
+        STA (SCH)
+        STA (S2L)
+        STA (S2H)
+        STA (PPOK)
+        STA (PPOKP)
+        STA (TA)            ; the slot
+CS1:    LDA (TA)
+        TBLA PLIST
+        CPI A,0CCh
+        BZS CS2
+        STA (TSQ)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        STA (TB)
+        SJP SCADD
+        LDA (TB)            ; count the piece
+        AEX
+        ORI A,CT_EPCN
+        STA XL
+        LDI XH,>CT
+        ADI (X),1
+CS2:    ADI (TA),1
+        LDA (TA)
+        CPI A,32
+        BZR CS1
+        SJP PHSUM
+        STA (PHASE)
+        RTN
+; PHSUM: A = N + B + 2 R + 4 Q of both sides (the phase).
+PHSUM:  LDI A,6
+        SJP EPC
+        STA (TL)
+        LDI A,14
+        SJP EPC
+        REC
+        ADC (TL)
+        SHL
+        STA (TL)            ; 2 R
+        LDI A,7
+        SJP EPC
+        STA (TE)
+        LDI A,15
+        SJP EPC
+        REC
+        ADC (TE)
+        SHL
+        SHL
+        ADC (TL)
+        STA (TL)            ; + 4 Q
+        LDI A,2
+        SJP EPC
+        REC
+        ADC (TL)
+        STA (TL)
+        LDI A,10
+        SJP EPC
+        REC
+        ADC (TL)
+        STA (TL)
+        LDI A,5
+        SJP EPC
+        REC
+        ADC (TL)
+        STA (TL)
+        LDI A,13
+        SJP EPC
+        REC
+        ADC (TL)
+        RTN
+; SIDEOK: A = 1 when the side of slots A .. A + 15 has no queen, or a queen and less than 4 of rook (5) and minor (3)
+; material; else 0.
+SIDEOK: STA (TC)
+        LDI A,0
+        STA (TD)            ; queens
+        STA (TE)            ; rooks 5, minors 3
+        LDI A,16
+        STA (TB)
+SO1:    LDA (TC)
+        TBLA PLIST
+        CPI A,0CCh
+        BZS SO3
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        ANI A,7
+        CPI A,7
+        BZR SO2
+        ADI (TD),1
+        BCH SO3
+SO2:    CPI A,6
+        BZR SO2B
+        ADI (TE),5
+        BCH SO3
+SO2B:   CPI A,2
+        BZS SO2C
+        CPI A,5
+        BZR SO3
+SO2C:   ADI (TE),3
+SO3:    ADI (TC),1
+        ADI (TB),0FFh
+        BZR SO1
+        LDA (TD)
+        BZS SOY
+        LDA (TE)
+        CPI A,4
+        BCR SOY
+        LDI A,0
+        RTN
+SOY:    LDI A,1
+        RTN

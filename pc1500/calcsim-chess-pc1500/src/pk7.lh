@@ -1,0 +1,838 @@
+; pk7.lh: the root and the game (the 6510's THINK0, GENLEG, RSORT, RFRONT, SETBST, BOOK, NEWPOS, NEWGM, GAMEMV,
+; GCAP, GCLR, POSKEY, KEYREC, REPCNT, INSUF).
+;
+; THINK is the 6510's THINK0 (the iterative deepening with the aspiration window of the last iteration's score); the
+; clock is the node count (NCS), the move's budget TMODE in units of 16 nodes. Where the C64 build stops between two
+; iterations by its average-time rule, this one stops when half the budget is spent (SOFT).
+
+;===================================================================== GENLEG
+; The legal moves of the position at MVSTK .. MVHI (MVPUT = MVHI). Clobbers everything but the position.
+;@float
+GENLEG: LDI A,>MVSTK
+        STA (MVPUTH)
+        STA (MVCURH)
+        STA (TMPWH)
+        LDI A,<MVSTK
+        STA (MVPUTL)
+        STA (MVCURL)
+        STA (TMPWL)
+        SJP CHKME
+        STA (INCHK)
+        LDI A,0
+        STA (CAPONL)
+        SJP NOKILL
+        SJP GEN
+        MV16 MVHIH, MVHIL, MVPUTH, MVPUTL
+GL1:    LDA (MVCURL)
+        CPA (MVHIL)
+        BZR GL1A
+        LDA (MVCURH)
+        CPA (MVHIH)
+        BZS GL3
+GL1A:   LD16 X, MVCURH, MVCURL
+        SJP MAKE
+        SJP ILLEG
+        STA (TMPA)
+        SJP UNMAKE
+        LDA (TMPA)
+        BZR GL2
+        LD16 X, MVCURH, MVCURL
+        LD16 Y, TMPWH, TMPWL
+        TIN
+        TIN
+        TIN
+        TIN
+        ST16 Y, TMPWH, TMPWL
+GL2:    SJP NEXTMV
+        BCH GL1
+GL3:    MV16 MVHIH, MVHIL, TMPWH, TMPWL
+        MV16 MVPUTH, MVPUTL, TMPWH, TMPWL
+        RTN
+;@endfloat
+;@float
+NEXTMV: LDA (MVCURL)
+        REC
+        ADI A,4
+        STA (MVCURL)
+        BCR NXM1
+        ADI (MVCURH),1
+NXM1:   RTN
+
+;@endfloat
+;===================================================================== THINK
+; In: the position, TMODE (the budget, 16 nodes a unit; 7FFFh none), DLIM (the depth limit), BOOKOK, RSEED.
+; Out: RBEST (from, to, flag), RSC, RDEP, RKIND (0 search, 1 book, 2 the only move), NODES.
+;@float
+THINK:  LDI A,0FFh
+        STA (NULLPLY)
+        LDI XH,>HIST        ; the history halved for every new search
+        LDI XL,0
+TH0:    LDA (X)
+        SHR
+        SIN X
+        LDA XL
+        BZR TH0
+        LDI A,0
+        STA (NODES)
+        STA (NODES+1)
+        STA (NODES+2)
+        STA (NODES+3)
+        STA (ABORT)
+        STA (RKIND)
+        STA (RDEP)
+        STA (RLAST)
+        MV16 TLIMH, TLIML, TMODEH, TMODEL
+        SJP SETEND
+        LDI XH,>KILLS       ; no killers
+        LDI XL,<KILLS
+        LDI YL,160
+TH1:    LDI A,0FFh
+        SIN X
+        DEC YL
+        BZR TH1
+        SJP GENLEG
+        MV16 RMHIH, RMHIL, MVHIH, MVHIL
+        LDI A,>MVSTK
+        STA (RMLOH)
+        STA (HLPH)
+        LDI A,<MVSTK
+        STA (RMLOL)
+        STA (HLPL)
+        SJP RSORT
+        SJP SETBST
+        LDA (RMHIL)         ; one move only?
+        CPI A,<MVSTK+4
+        BZR TK1
+        LDA (RMHIH)
+        CPI A,>MVSTK+4
+        BZR TK1
+        LDI A,2
+        STA (RKIND)
+        RTN
+TK1:    SJP BOOK
+        BZS TK2
+        RTN
+TK2:    LDI A,1
+        STA (CDEP)
+ID1:    LDI A,LOWBL         ; the root's window: open, or RSC -+ ASPW from the third iteration on
+        STA (RALPHAL)
+        LDI A,LOWBH
+        STA (RALPHAH)
+        LDI A,30h
+        STA (RBETAL)
+        LDI A,0F5h
+        STA (RBETAH)
+        LDI A,0
+        STA (RASPF)
+        STA (RASPR)
+        LDA (CDEP)
+        CPI A,ASPD
+        BCR ID1A
+        LDA (RSCL)
+        SEC
+        SBI A,ASPW
+        STA (RALPHAL)
+        LDA (RSCH)
+        SBI A,0
+        STA (RALPHAH)
+        LDA (RSCL)
+        REC
+        ADI A,ASPW
+        STA (RBETAL)
+        LDA (RSCH)
+        ADI A,0
+        STA (RBETAH)
+        ADI (RASPF),1
+ID1A:   MV16 RIDXH, RIDXL, RMLOH, RMLOL
+        MV16 RBIH, RBIL, RMLOH, RMLOL
+ID2:    LD16 X, RIDXH, RIDXL
+        SJP MAKE
+        LDI A,0             ; ALPHA = -RBETA, BETA = -RALPHA
+        SEC
+        SBC (RBETAL)
+        STA (ALPHAL)
+        LDI A,0
+        SBC (RBETAH)
+        STA (ALPHAH)
+        LDI A,0
+        SEC
+        SBC (RALPHAL)
+        STA (BETAL)
+        LDI A,0
+        SBC (RALPHAH)
+        STA (BETAH)
+        LDA (CDEP)
+        DEC A
+        STA (DEPTH)
+        LDI A,1
+        STA (PLY)
+        LDI A,>FRAMES       ; ply 1's frame; ply 0's LMR mark clear
+        STA (FRPH)
+        LDI A,<FRAMES+16
+        STA (FRPL)
+        LDI A,0
+        STA (FRAMES+F_RD)
+        MV16 MVPUTH, MVPUTL, RMHIH, RMHIL
+        SJP SEARCH
+        NEG16 RVH, RVL
+        SJP UNMAKE
+        LDA (ABORT)
+        BZS ID2A
+        JMP IDAB
+ID2A:   LDA (RALPHAL)       ; RALPHA < v: a new best
+        CPA (RVL)
+        LDA (RALPHAH)
+        SBC (RVH)
+        BCS ID3
+        MV16 RALPHAH, RALPHAL, RVH, RVL
+        MV16 RBIH, RBIL, RIDXH, RIDXL
+        LDI A,1             ; the window's lower edge was passed
+        STA (RASPR)
+        LDA (RVL)           ; v >= RBETA: a fail high; this move again with the bound open
+        CPA (RBETAL)
+        LDA (RVH)
+        SBC (RBETAH)
+        BCR ID3
+        LDI A,30h
+        STA (RBETAL)
+        LDI A,0F5h
+        STA (RBETAH)
+        JMP ID2
+ID3:    LDA (RIDXL)
+        REC
+        ADI A,4
+        STA (RIDXL)
+        BCR ID3A
+        ADI (RIDXH),1
+ID3A:   LDA (RIDXL)
+        CPA (RMHIL)
+        BZR ID3B
+        LDA (RIDXH)
+        CPA (RMHIH)
+        BZS ID4
+ID3B:   JMP ID2
+ID4:    LDA (RASPF)         ; a fail low (no move above RSC - ASPW): the iteration again with the full window
+        BZS ID5
+        LDA (RASPR)
+        BZR ID5
+        LDI A,LOWBL
+        STA (RALPHAL)
+        LDI A,LOWBH
+        STA (RALPHAH)
+        LDI A,30h
+        STA (RBETAL)
+        LDI A,0F5h
+        STA (RBETAH)
+        LDI A,0
+        STA (RASPF)
+        JMP ID1A
+ID5:    SJP RFRONT          ; the best first next time
+        MV16 HLPH, HLPL, RMLOH, RMLOL
+        SJP SETBST
+        MV16 RSCH, RSCL, RALPHAH, RALPHAL
+        LDA (CDEP)
+        STA (RDEP)
+        LDA (RSCL)          ; a mate found: stop (RSC >= 9770h or RSC < 6891h)
+        CPI A,70h
+        LDA (RSCH)
+        SBI A,97h
+        BCR ID6
+        RTN
+ID6:    LDA (RSCL)
+        CPI A,91h
+        LDA (RSCH)
+        SBI A,68h
+        BCS ID7
+        RTN
+ID7:    LDA (TMODEH)        ; half the budget spent: no new iteration (none with the budget 7FFFh)
+        CPI A,7Fh
+        BZS ID8
+        SJP NCS0
+        LDA (TMODEH)
+        SHR
+        STA (TB)
+        LDA (TMODEL)
+        ROR
+        STA (TC)
+        LDA (TA)
+        CPA (TC)
+        LDA (TD)
+        SBC (TB)
+        BCR ID8
+        RTN
+ID8:    LDA (CDEP)          ; the depth limit
+        CPA (DLIM)
+        BCR ID9
+        RTN
+ID9:    ADI (CDEP),1
+        JMP ID1
+IDAB:   LDA (RBIL)          ; time out in an iteration: its best so far, if any
+        CPA (RMLOL)
+        BZR IDAB1
+        LDA (RBIH)
+        CPA (RMLOH)
+        BZR IDAB1
+        RTN
+IDAB1:  MV16 HLPH, HLPL, RBIH, RBIL
+        SJP SETBST
+        MV16 RSCH, RSCL, RALPHAH, RALPHAL
+        LDI A,1
+        STA (RLAST)
+        RTN
+; NCS0: TD:TA = NODES / 16 (the clock's reading)
+;@endfloat
+;@float
+NCS0:   LDA (NODES+1)
+        AEX
+        ANI A,0F0h
+        STA (TA)
+        LDA (NODES)
+        AEX
+        ANI A,0Fh
+        ORA (TA)
+        STA (TA)
+        LDA (NODES+2)
+        AEX
+        ANI A,0F0h
+        STA (TD)
+        LDA (NODES+1)
+        AEX
+        ANI A,0Fh
+        ORA (TD)
+        STA (TD)
+        RTN
+; SETBST: RBEST = the entry at HLP (from, to, flag)
+;@endfloat
+;@float
+SETBST: LD16 X, HLPH, HLPL
+        INC X
+        LDI YH,0
+        LDI YL,RBEST
+        TIN
+        TIN
+        TIN
+        RTN
+; RSORT: the root list RMLO .. RMHI in PICK's order
+;@endfloat
+;@float
+RSORT:  MV16 MVCURH, MVCURL, RMLOH, RMLOL
+        MV16 MVHIH, MVHIL, RMHIH, RMHIL
+        LDI A,0
+        STA (INCHK)
+RS1:    LDA (MVCURL)
+        CPA (MVHIL)
+        BZR RS2
+        LDA (MVCURH)
+        CPA (MVHIH)
+        BZS RS3
+RS2:    SJP PICK
+        SJP NEXTMV
+        BCH RS1
+RS3:    RTN
+;@endfloat
+;@gap G11
+; RFRONT: the best (RBI) to the front of the root list, the moves before it one place on
+RFRONT: LD16 X, RBIH, RBIL
+        LDI YH,0
+        LDI YL,TMPA
+        TIN
+        TIN
+        TIN
+        TIN
+        MV16 PTH, PTL, RBIH, RBIL
+RF1:    LDA (PTL)
+        CPA (RMLOL)
+        BZR RF2
+        LDA (PTH)
+        CPA (RMLOH)
+        BZS RF3
+RF2:    LDA (PTL)           ; (PT) = (PT - 4)
+        STA YL
+        SEC
+        SBI A,4
+        STA XL
+        STA (PTL)
+        LDA (PTH)
+        STA YH
+        SBI A,0
+        STA XH
+        STA (PTH)
+        TIN
+        TIN
+        TIN
+        TIN
+        BCH RF1
+RF3:    LD16 Y, RMLOH, RMLOL
+        LDI XH,0
+        LDI XL,TMPA
+        TIN
+        TIN
+        TIN
+        TIN
+        RTN
+
+;===================================================================== BOOK
+; The opening book (the 6510's BOOKT: lines of (from, to) pairs ending in FFh, the table in FEh): every line whose
+; first NPLY moves are the game's gives its next move as a candidate; RSEED mod their number picks one, which must be
+; in the root list. NZ: RBEST is the book's move (RKIND 1). Z: none.
+;@endgap
+;@float
+BKN0:   LDI A,0
+        RTN
+BOOK:   LDA (BOOKOK)
+        BZS BKN0
+        LDA (NPLYH)
+        BZR BKN0
+        LDA (NPLYL)
+        CPI A,16
+        BCS BKN0
+        LDI A,0
+        STA (NCAND)
+        LDI A,>BOOKT
+        STA (PTH)
+        LDI A,<BOOKT
+        STA (PTL)
+BK1:    LD16 X, PTH, PTL
+        LDA (X)
+        CPI A,0FEh
+        BZS BK5
+        LDI YH,>GAME
+        LDI YL,<GAME
+        LDA (NPLYL)
+        STA (TC)
+BK2:    LDA (TC)            ; the line's first moves against the game's
+        BZS BK3
+        LDA (X)
+        CPI A,0FFh
+        BZS BK4
+        CPA (Y)
+        BZR BK4
+        INC X
+        INC Y
+        LDA (X)
+        CPA (Y)
+        BZR BK4
+        INC X
+        INC Y
+        INC Y
+        ADI (TC),0FFh
+        BCH BK2
+BK3:    LDA (X)             ; the line's next move: a candidate (its address into CAND)
+        CPI A,0FFh
+        BZS BK4
+        LDA (NCAND)
+        CPI A,16
+        BCS BK4
+        SHL
+        REC
+        ADI A,<CAND
+        STA YL
+        LDI YH,>CAND
+        LDA XH
+        SIN Y
+        LDA XL
+        STA (Y)
+        ADI (NCAND),1
+BK4:    LD16 X, PTH, PTL    ; on to the line's end
+BK4A:   LIN X
+        CPI A,0FFh
+        BZR BK4A
+        ST16 X, PTH, PTL
+        BCH BK1
+BK5:    LDA (NCAND)
+        BZS BKNO
+        STA (TB)
+        LDA (RSEED)
+BK6:    CPA (TB)
+        BCR BK7
+        SEC
+        SBC (TB)
+        BCH BK6
+BK7:    SHL
+        TBLA CAND
+        LIN X
+        STA (PT2H)
+        LDA (X)
+        STA (PT2L)
+        MV16 PTH, PTL, RMLOH, RMLOL
+BK8:    LDA (PTL)           ; the move in the root list
+        CPA (RMHIL)
+        BZR BK8A
+        LDA (PTH)
+        CPA (RMHIH)
+        BZS BKNO
+BK8A:   LD16 X, PT2H, PT2L
+        LD16 Y, PTH, PTL
+        INC Y
+        LDA (X)
+        CPA (Y)
+        BZR BK9
+        INC X
+        INC Y
+        LDA (X)
+        CPA (Y)
+        BZR BK9
+        MV16 HLPH, HLPL, PTH, PTL
+        SJP SETBST
+        LDI A,1
+        STA (RKIND)
+        RTN
+BK9:    LDA (PTL)
+        REC
+        ADI A,4
+        STA (PTL)
+        BCR BK8
+        ADI (PTH),1
+        BCH BK8
+BKNO:   LDI A,0
+        RTN
+;@endfloat
+;===================================================================== the position and the game
+; NEWPOS: the start position (SETUP), White to move, every castling right, a new game.
+NEWPOS: LDI XH,>BRD         ; every off-board cell the sentinel, every other 0
+        LDI XL,0
+NP0:    LDA XL
+        ANI A,88h
+        BZS NP0A
+        LDI A,SENT
+NP0A:   SIN X
+        LDA XL
+        BZR NP0
+        LDI XH,>PLIST
+        LDI XL,0
+        LDI A,0CCh
+NP0B:   SIN X
+        CPI XL,32
+        BZR NP0B
+        STA (EPSQ)
+        LDI A,0
+        STA (TC)            ; the slot
+NP1:    LDA (TC)
+        SHL
+        TBLA SETUP
+        STA (TB)            ; the piece
+        INC XL
+        LDA (X)
+        STA (TA)            ; its square
+        SJP PUTPC
+        LDA (TB)            ; Black's: the code | 8, the square mirrored, the slot + 16
+        ORI A,8
+        STA (TB)
+        LDA (TA)
+        EAI 70h
+        STA (TA)
+        LDA (TC)
+        ORI A,16
+        STA (TC)
+        SJP PUTPC
+        LDA (TC)
+        ANI A,0Fh
+        INC A
+        STA (TC)
+        CPI A,16
+        BZR NP1
+        LDI A,0
+        STA (STM)
+        STA (HMC)
+        LDI A,0Fh
+        STA (CASTL)
+        LDI A,1
+        STA (BOOKOK)
+NEWGM:  SJP CALCSC
+        LDI A,0
+        STA (NPLYH)
+        STA (NPLYL)
+        STA (CAPN)
+        LDI XH,0            ; no right lost within the game record
+        LDI XL,GCLOST
+        LDI A,0FFh
+NG1:    SIN X
+        CPI XL,GCLOST+8
+        BZR NG1
+        LDI A,>UNDO
+        STA (UPTRH)
+        LDI A,<UNDO
+        STA (UPTRL)
+        JMP KEYREC
+; PUTPC: the piece TB on the square TA in the slot TC
+PUTPC:  LDI XH,>BRD
+        LDA (TA)
+        STA XL
+        LDA (TB)
+        STA (X)
+        LDI XH,>SLT
+        LDA (TC)
+        STA (X)
+        STA XL
+        LDI XH,>PLIST
+        LDA (TA)
+        STA (X)
+        RTN
+
+; GMADR: PT2 = GAME + 3 NPLY
+GMADR:  LDA (NPLYL)
+        STA (PT2L)
+        LDA (NPLYH)
+        STA (PT2H)
+        LDA (PT2L)
+        SHL
+        STA (TL)
+        LDA (PT2H)
+        ROL
+        STA (TE)
+        LDA (TL)
+        REC
+        ADC (PT2L)
+        STA (PT2L)
+        LDA (TE)
+        ADC (PT2H)
+        STA (PT2H)
+        LDA (PT2L)
+        REC
+        ADI A,<GAME
+        STA (PT2L)
+        LDA (PT2H)
+        ADI A,>GAME
+        STA (PT2H)
+        RTN
+; GAMEMV: the move at HLP into the game: the record (from, to, flag), MAKE, the lost rights, the key.
+GAMEMV: LDA (NPLYH)         ; the record full: its first ECAPK plies leave it
+        CPI A,>MAXNP
+        BCR GM1
+        BZR GMF
+        LDA (NPLYL)
+        CPI A,<MAXNP
+        BCR GM1
+GMF:    SJP GCAP
+GM1:    SJP GMADR
+        LD16 Y, PT2H, PT2L
+        LD16 X, HLPH, HLPL
+        INC X
+        TIN
+        TIN
+        TIN
+        LDA (CASTL)         ; the rights before the move, for GCLR
+        STA (TMPA)
+        LD16 X, HLPH, HLPL
+        SJP MAKE
+        LDA (TMPA)          ; GCLR: the ply that took each right
+        EOR (CASTL)
+        STA (TMPA)
+        LDI XH,0
+        LDI XL,GCLOST
+GM2:    LDA (TMPA)
+        SHR
+        STA (TMPA)
+        BCR GM3
+        LDA (NPLYL)
+        STA (X)
+        INC XL
+        LDA (NPLYH)
+        STA (X)
+        DEC XL
+GM3:    INC XL
+        INC XL
+        CPI XL,GCLOST+8
+        BZR GM2
+        LDI A,>UNDO
+        STA (UPTRH)
+        LDI A,<UNDO
+        STA (UPTRL)
+        ADI (NPLYL),1
+        BCR KEYREC
+        ADI (NPLYH),1
+; KEYREC: the position's 16-bit key into GKEYS[NPLY]
+KEYREC: SJP POSKEY
+        SJP GKADR
+        LDA (PTL)
+        SIN X
+        LDA (PTH)
+        STA (X)
+        RTN
+; GKADR: X = GKEYS + 2 NPLY
+GKADR:  LDA (NPLYL)
+        SHL
+        STA (TL)
+        LDA (NPLYH)
+        ROL
+        STA (TE)
+        LDA (TL)
+        REC
+        ADI A,<GKEYS
+        STA XL
+        LDA (TE)
+        ADI A,>GKEYS
+        STA XH
+        RTN
+; POSKEY: PT = the position's key (the 6510's: the pieces by a 16-bit rotation, then side, rights, e.p.)
+POSKEY: LDI A,0
+        STA (PTL)
+        STA (PTH)
+        LDI XH,>BRD
+        LDI XL,0
+PY1:    LDA XL
+        ANI A,88h
+        BZR PY3
+        LDA (X)
+        BZS PY3
+        STA (TA)
+        LDA (PTL)           ; 16-bit rotate left
+        SHL
+        STA (PTL)
+        LDA (PTH)
+        ROL
+        STA (PTH)
+        BCR PY2
+        ADI (PTL),1
+PY2:    LDA (PTL)
+        EOR (TA)
+        STA (PTL)
+        LDA XL
+        EOR (PTH)
+        STA (PTH)
+PY3:    INC XL
+        CPI XL,78h
+        BZR PY1
+        LDA (STM)
+        EOR (PTL)
+        STA (PTL)
+        LDA (CASTL)
+        EOR (PTH)
+        STA (PTH)
+        LDA (EPSQ)
+        REC
+        ADC (PTL)
+        STA (PTL)
+        RTN
+; REPCNT: A = how often the position GKEYS[NPLY] stood before in the game
+;@float
+REPCNT: SJP GKADR
+        LIN X
+        STA (TA)
+        LDA (X)
+        STA (TB)
+        LDI XH,>GKEYS
+        LDI XL,<GKEYS
+        MV16 PTH, PTL, NPLYH, NPLYL
+        LDI A,0
+        STA (MTMP)
+RC1:    LDA (PTL)
+        ORA (PTH)
+        BZS RC3
+        LIN X
+        CPA (TA)
+        BZR RC2
+        LDA (X)
+        CPA (TB)
+        BZR RC2
+        ADI (MTMP),1
+RC2:    INC X
+        LDA (PTL)
+        SEC
+        SBI A,1
+        STA (PTL)
+        LDA (PTH)
+        SBI A,0
+        STA (PTH)
+        BCH RC1
+RC3:    LDA (MTMP)
+        RTN
+; GCAP: the record full: GAME and GKEYS lose their first ECAPK entries, NPLY - ECAPK, GCLOST follows
+;@endfloat
+;@float
+GCAP:   LDI XH,>GAME+150     ; (3 ECAPK, with MAXNP 100 and ECAPK 50)
+        LDI XL,<GAME+150
+        LDI YH,>GAME
+        LDI YL,<GAME
+        LDI A,0             ; 3 (MAXNP - ECAPK) = 150 bytes
+        STA (TA)
+        LDI A,150
+        STA (TB)
+        SJP BLKCP
+        LDI XH,>GKEYS+100    ; (2 ECAPK)
+        LDI XL,<GKEYS+100
+        LDI YH,>GKEYS
+        LDI YL,<GKEYS
+        LDI A,0             ; 2 (MAXNP + 1 - ECAPK) = 102 bytes
+        STA (TA)
+        LDI A,102
+        STA (TB)
+        SJP BLKCP
+        LDA (NPLYL)
+        SEC
+        SBI A,ECAPK
+        STA (NPLYL)
+        LDA (NPLYH)
+        SBI A,0
+        STA (NPLYH)
+        ADI (CAPN),1
+        LDI XH,0            ; a loss among the dropped plies is "before the record"
+        LDI XL,GCLOST
+GCP1:   LIN X
+        AND (X)
+        CPI A,0FFh
+        BZS GCP2
+        DEC XL
+        LDA (X)
+        SEC
+        SBI A,ECAPK
+        SIN X
+        LDA (X)
+        SBI A,0
+        STA (X)
+        BCS GCP2
+        LDI A,0FFh
+        STA (X)
+        DEC XL
+        STA (X)
+        INC XL
+GCP2:   INC XL
+        CPI XL,GCLOST+8
+        BZR GCP1
+        RTN
+; BLKCP: TA:TB bytes from X to Y, upwards (the destination below the source)
+BLKCP:  LDA (TA)
+        ORA (TB)
+        BZS BLK9
+        TIN
+        LDA (TB)
+        SEC
+        SBI A,1
+        STA (TB)
+        LDA (TA)
+        SBI A,0
+        STA (TA)
+        BCH BLKCP
+BLK9:   RTN
+;@endfloat
+; INSUF: Z when neither side has material to mate (kings only, or one knight or bishop beside them)
+INSUF:  LDI A,0
+        STA (TC)            ; pieces other than kings
+        STA (TB)            ; the last one's type
+        STA (TA)
+IS1:    LDA (TA)
+        TBLA PLIST
+        CPI A,0CCh
+        BZS IS2
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        ANI A,7
+        CPI A,3
+        BZS IS2
+        STA (TB)
+        ADI (TC),1
+IS2:    ADI (TA),1
+        LDA (TA)
+        CPI A,32
+        BZR IS1
+        LDA (TC)
+        BZS ISR
+        CPI A,1
+        BZR ISR
+        LDA (TB)
+        CPI A,2
+        BZS ISR
+        CPI A,5
+ISR:    RTN
+

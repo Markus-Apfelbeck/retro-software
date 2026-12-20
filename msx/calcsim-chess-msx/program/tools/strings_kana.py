@@ -11,7 +11,7 @@ stops.
 """
 
 KANA = {
-    'S_EDITION': 'MSX2･turbo R ﾊﾞﾝ Xaver 1',
+    'S_EDITION': 'MSX2･turbo R ﾊﾞﾝ Xaver III.1',
     'S_L1': 'ﾀﾌﾞﾝ MSX2ﾃﾞ',
     'S_L2': 'ﾆﾊﾞﾝﾒﾆ ﾖｲ ﾁｪｽ ﾌﾟﾛｸﾞﾗﾑ｡',
     'S_L3': 'ﾃﾞﾓ ﾏﾀﾞ ｺｳｼﾞﾁｭｳ ﾃﾞｽ｡',
@@ -45,6 +45,7 @@ KANA = {
     'S_DERR': 'ﾃﾞｨｽｸ ｴﾗｰ',
     'S_DNOF': 'ﾎｿﾞﾝ ﾅｼ',
     'S_DBAD': 'ﾃﾞｰﾀ ﾌｾｲ',
+    'S_DNODRV': 'ﾄﾞﾗｲﾌﾞ ﾅｼ',
     'S_LOADING': 'ﾖﾐｺﾐﾁｭｳ...',
     'S_LOADED': 'ﾖﾐｺﾐ ｶﾝﾘｮｳ',
     'S_SCSAVED': 'ｾｲｾｷｦ ﾎｿﾞﾝ',
@@ -60,9 +61,9 @@ KANA = {
     'S_DRAW': 'ﾋｷﾜｹ',
     'S_DRLIM': '200ﾃﾃﾞ ﾋｷﾜｹ',
     'S_ILLEGAL': 'ｻｾﾏｾﾝ',
-    'S_HINTRET': 'ﾋﾝﾄ: RETURNﾃﾞ ｻｽ',
+    'S_HINTRET': 'RETURNﾃﾞ ｻｽ',
     'S_PROMO': 'ﾅﾙ ｺﾏ: Q R B N',
-    'S_H0': 'ｷｰﾄ ﾏｳｽ',
+    'S_H0': 'ﾍﾙﾌﾟ',
     'S_H1': 'ﾔｼﾞﾙｼ: ｶｰｿﾙ   SPACE/RETURN: ｺﾏｦ ｴﾗﾌﾞ､ ｵｸ',
     'S_H2': 'ﾏｳｽ: ｸﾘｯｸｶ ﾄﾞﾗｯｸﾞ   ﾐｷﾞ ﾎﾞﾀﾝ: ﾄﾘｹｼ',
     'S_H3': 'F1 ｺﾉ ﾃﾊﾞﾝｦ ｺﾝﾋﾟｭｰﾀﾆ   F9 ﾌﾀﾘﾃﾞ',

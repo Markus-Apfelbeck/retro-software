@@ -1,0 +1,45 @@
+; pkz.lh: the dispatch pages and the end of the image.
+CODEEND:
+
+; GTF: the history class bits into ADDQ (AQZ) and the attacker's MVV-LVA term into ADDC (ACK), then the routine.
+; GTQ: the same for the captures-only routines. Codes 0, 4, 8, 12 are never on the board.
+.macro GTENT page, c, routine
+        .org \page + {\c * 16}
+        LDI A,HOR_\c
+        STA (AQZ+1)
+        LDI A,{64 - (\c & 7)}
+        STA (ACK+1)
+        JMP \routine
+.endm
+        GTENT GTF, 1, GPWF
+        GTENT GTQ, 1, GPWQ
+        GTENT GTF, 2, GKNF
+        GTENT GTQ, 2, GKNQ
+        GTENT GTF, 3, GKGF
+        GTENT GTQ, 3, GKGQ
+        GTENT GTF, 5, GBIF
+        GTENT GTQ, 5, GBIQ
+        GTENT GTF, 6, GROF
+        GTENT GTQ, 6, GROQ
+        GTENT GTF, 7, GQUF
+        GTENT GTQ, 7, GQUQ
+        GTENT GTF, 9, GPBF
+        GTENT GTQ, 9, GPBQ
+        GTENT GTF, 10, GKNF
+        GTENT GTQ, 10, GKNQ
+        GTENT GTF, 11, GKGF
+        GTENT GTQ, 11, GKGQ
+        GTENT GTF, 13, GBIF
+        GTENT GTQ, 13, GBIQ
+        GTENT GTF, 14, GROF
+        GTENT GTQ, 14, GROQ
+        GTENT GTF, 15, GQUF
+        GTENT GTQ, 15, GQUQ
+
+BOOKA   = CODEEND
+R2START = 4000h
+R2END   = 5800h
+;@gap G11
+TRAMP:  SJP 0               ; (a test driver's trampoline: SJP routine, then here)
+TDONE:  BCH TDONE
+;@endgap

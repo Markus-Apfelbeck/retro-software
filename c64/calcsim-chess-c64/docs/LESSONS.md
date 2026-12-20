@@ -1,15 +1,16 @@
-# CalcSim Chess C64 – 2026.1: lessons
+# CalcSim Chess C64 – 2026.4: lessons
 
-What the five days of CHESS64 taught, written for the next port of this engine (the MSX edition took many of them
-over). Each lesson names where it holds: **[any CPU]** for the algorithmic ones, **[6502]** for the 6510 code,
-**[C64]** for the machine.
+What the five days of CalcSim Chess C64 taught, written for the next port of this engine (the MSX edition took many
+of them over). Each lesson names where it holds: **[any CPU]** for the algorithmic ones, **[6502]** for the 6510
+code, **[C64]** for the machine.
 
 ## Testing and method
 
 - **[any CPU] Speed changes need no games; they need identity.** A fixed-depth bench (move, score and node count on
   every position, the clock frozen, the book off) proves that the search is unchanged. Then only the machine time
   counts, at about one Elo point per per cent of speed, which a time-odds match measured before the rule was used.
-  `tests/expected/bench-d4.txt` is that bench for LEO VI.1.
+  `tests/expected/bench-d4.txt` is that bench for LEO VII; six of its steps were
+  kept on that proof alone.
 - **[any CPU] A better tuning loss is not strength.** Piece-square tables fitted on 875 games lowered the held-out
   loss and lost 229 Elo: a small corpus lets the fit buy loss with volatility that fixed pruning margins cannot
   absorb. Tune on a large corpus (the released tables: 81,126 positions) and test the result in games.
@@ -73,6 +74,11 @@ over). Each lesson names where it holds: **[any CPU]** for the algorithmic ones,
   end-game score kept as a difference, so one byte per square and piece type carries both.
 - **[6502] Zero page is scarce.** The engine and the shell share it; the allocation is written down in one place and
   the build checks the overlaps (`tools/memmap.txt`).
+- **[6502] Unroll where the loop's own work is the cost (LEO VII.2).** The capture generator's slot loop spent most of
+  its cycles on its count and its end test; sixteen copies with the side's first slot in Y need neither. Measured as
+  2-4 % of a whole node, the largest single gain of the speed release, for 325 bytes.
+- **[6502] A guard of the form (1 - X) is not "X is 0".** A switch with the values 0, 1 and 2 made (1 - X) nonzero for
+  2 as well, so a routine meant only for X = 0 stayed in the forms with X = 2: 17 dead bytes. Write X = 0.
 - **[6502] Long branches.** A conditional branch reaches ±127 bytes; the sources write a longer one as the inverse
   branch over a JMP. Name the targets around such a construct, and collapse old ones after the code shrinks.
 

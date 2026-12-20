@@ -1,0 +1,56 @@
+; LEO on the NES and the Famicom (MACH 4): the engine's memory map on an MMC5 cartridge with 64 KB of work RAM.
+; MIT, see ../../LICENSE.
+;
+; The MMC5 runs in PRG mode 3 (four 8 KB slots at $8000, $A000, $C000, $E000; RAM banks 0-7, ROM banks with bit 7).
+; The engine's code lies in RAM banks R1 and R2 at $8000-$BDFF (copied there from PRG-ROM at reset: the code modifies
+; itself); its data in R0 ($6000-$7FFF, the C64's own addresses), in R3 when it is mapped into slot $C000, in the
+; MMC5's ExRAM ($5C00-$5FFF) and in the console's RAM ($0300-$05FF). The program (nes/map.a in CalcSim Chess NES)
+; sources this file first and adds the code's place, the shell's bank and the cartridge's layout.
+;
+; The page relocations, C64 page -> NES page (engine/vars.a, "The machine"): each keeps the page number's low
+; nibble, so the 4-page alignments (HIST, the table) and ZOB's page bits 2-3 hold, and every low byte is the C64's.
+; (History: the NES port of 14 Dec 2026 moved the 16-page block $A000-$AFFF and the table above it by one symbol,
+; RP_A0; the one source names every page, so each page of that block is set here to the same distance.)
+MACH	= 4
+RP_8F	= $df00 - $8f00		; the scalar cells $8FA0-$8FFF -> $DFA0-$DFFF (RAM bank R3)
+RP_90	= $e000 - $9000		; ZOB -> $E000-$EFFF (fixed PRG-ROM, written by the cartridge's build)
+RP_A0	= $c000 - $a000		; ZGK, ZCE, ZKS, the search cells, HIST, the table: $A000-$BDFF -> $C000-$DDFF (R3)
+RP_A1	= RP_A0
+RP_A2	= RP_A0
+RP_A3	= RP_A0
+RP_A4	= RP_A0
+RP_A5	= RP_A0
+RP_A6	= RP_A0
+RP_A7	= RP_A0
+RP_A8	= RP_A0
+RP_A9	= RP_A0
+RP_AA	= RP_A0
+RP_AB	= RP_A0
+RP_AC	= RP_A0
+RP_AD	= RP_A0
+RP_AE	= RP_A0
+RP_AF	= RP_A0
+RP_B0	= RP_A0
+RP_B1	= RP_A0
+RP_B2	= RP_A0
+RP_B3	= RP_A0
+RP_B4	= RP_A0
+RP_B5	= RP_A0
+RP_B6	= RP_A0
+RP_B7	= RP_A0
+RP_B8	= RP_A0
+RP_B9	= RP_A0
+RP_BA	= RP_A0
+RP_BB	= RP_A0
+RP_BC	= RP_A0
+RP_BD	= RP_A0
+				; $BE00-$BFFF (NF, the SEE arrays and the pawn cells) keep their C64 addresses in R2's top
+RP_CB	= $5c00 - $cb00		; LBUF, TTSF, TTST -> ExRAM $5C00-$5C9F
+RN_TTSF	= RP_CB
+RN_TTST	= RP_CB
+RP_CC	= $5c00 - $cc00		; GT3, MVVB -> ExRAM $5CD0-$5CFF
+RP_CD	= $5d00 - $cd00		; VTAB -> ExRAM $5D00-$5FFF
+!ifndef VTAB2 { VTAB2 = $0300 }	; console RAM $0300-$05FF; SATK (VTAB2 - $100) at $0200
+; MMC5 bank numbers for $5113-$5117 (PRG mode 3): RAM banks are 0-7, ROM banks carry bit 7
+NESR3	= $03			; RAM bank R3 in slot $C000: the engine's view
+!ifndef NESBOOKBANK { NESBOOKBANK = $82 }	; the PRG-ROM bank of the books (and SAN), assembled for slot $C000 (BKRDIO)

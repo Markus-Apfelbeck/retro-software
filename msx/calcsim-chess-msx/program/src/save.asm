@@ -18,7 +18,7 @@
 ; three bytes). Only then is the record copied and replayed. On any failure the
 ; current game is replayed back into the engine and goes on unchanged.
 ;
-; The longest game grew from 300 to 400 plies in 2026.3 (calcsim #4068); the
+; The longest game grew from 300 to 400 plies in 2026.3 (2026.3); the
 ; format did not change, so the version stays 1. Each program checks GTOP
 ; against its own record: 2026.3 loads every 2026.1 and 2026.2 file, and the
 ; older programs load every 2026.3 file of up to 300 plies and refuse a longer
@@ -26,7 +26,7 @@
 ; buffer), without touching the game. A new version number would have locked
 ; the older programs out of the short files too.
 ;
-; The score file (CHESS64 LEO II's rules for it: one file per game, no append,
+; The score file (CalcSim Chess C64 LEO II's rules for it: one file per game, no append,
 ; every error leaves the game usable): at the game's end SCSAVE writes
 ; SCOREnnn.PGN, nnn one above the highest number on the disk, as the PGN export
 ; plus the statistics block, the level and the seconds per side as extra tags.
@@ -440,7 +440,11 @@ KCHAR:  cp      K_SPACE
         ld      a,c
         cp      'a'
         jr      c,.c
+        IF AVGLV
+        ld      a,(KGSH)                ; SHIFT down with the key (bit 0 = 0): a capital
+        ELSE
         ld      a,(KQPRV+6)             ; SHIFT down (row 6 bit 0 = 0): a capital
+        ENDIF
         rra
         jr      c,.c
         res     5,c

@@ -1,0 +1,56 @@
+; LEO on the VC 20 (MACH 2): the engine's memory map. MIT, see ../../LICENSE.
+;
+; The machine: a VC 20 (VIC-20), PAL or NTSC, with 32 KB of expansion RAM in blocks 1, 2 and 3 ($2000-$7FFF) and
+; block 5 ($A000-$BFFF). The unexpanded 5 KB are $0000-$03FF and $1000-$1FFF; the VIC chip sees only those and the
+; character ROM, so the program keeps its screen and characters there (Commodore, "VIC-20 Programmer's Reference
+; Guide", 1982, chapter 3 and the memory maps of its appendix). The program sources this file first (its own map,
+; vc20/map.a in CalcSim Chess VC 20, adds the screen and the load image), then engine/vars.a.
+;
+; The page relocations, C64 page -> VC 20 page (engine/vars.a, "The machine"). Every low byte stays the C64's. With
+; block 5 the transposition table, the null move's cells and the SEE arrays keep their C64 addresses, and the table
+; keeps its full size: the VC 20's search is the C64 core's, node for node (DESIGN.md, the gates).
+MACH	= 2
+MAXNP	= 255			; the game record: 255 plies (ZGK's four planes fit one page each); GCAP drops the first 100
+ECAPK	= 100			; when it is full, so the 155 kept plies still cover the 75-move rule's 150
+!ifndef TTPS { TTPS = $100 }	; the transposition table at its C64 size: 256 buckets of two slots
+!ifndef MVNL { MVNL = 640 }	; the move stack at its C64 size: 704 entries
+; ---- block 5 ($A000-$BFFF) ----
+RP_90	= $a000 - $9000		; ZOB $A000-$AFFF (16 pages, 16-page aligned)
+!ifndef RP_B0 { RP_B0 = 0 }	; TTB $B000-$BDFF (14 pages), as on the C64
+RP_BE	= 0			; NF, QSTG, the SEE arrays and the pawn cells $BE00-$BFFF, as on the C64
+RP_BF	= 0
+; ---- blocks 1-3, from the top down ----
+RP_AC	= $7c00 - $ac00		; HIST $7C00-$7FFF (4-page aligned: GEN's ORA #>HIST)
+RP_AD	= RP_AC
+RP_AE	= RP_AC
+RP_AF	= RP_AC
+RP_A0	= $7400 - $a000		; ZGK: four planes of one page, two pages apart ($7400, $7600, $7800, $7A00)
+RP_A8	= $7500 - $a800		; ZCE, ZKS and the search cells in the planes' gaps
+RP_A9	= $7700 - $a900
+RP_AA	= $7900 - $aa00
+RP_AB	= $7b00 - $ab00
+RP_CD	= $7100 - $cd00		; VTAB $7100-$73FF
+RP_CE	= RP_CD
+RP_CF	= RP_CD
+VTAB2	= $6e00			; VTAB2 $6E00-$70FF, SATK (VTAB2 - $100) $6D00
+RN_KTBRUN = $6c00 - $be00	; KTBRUN $6C00: the kings' tables SETEND reads (TABREL)
+RP_8F	= $6b00 - $8f00		; the scalar cells $6BA0-$6BFA, in the gap of the page that holds SNAP's tail and VARS
+RP_63	= $6b00 - $6300		; SNAP's tail ($6B00-$6B25), VARS ($6B40-$6B7F)
+RP_62	= $6a00 - $6200		; SNAP
+RP_61	= $6900 - $6100		; DIRT
+RP_60	= $6800 - $6000		; RAM = BRD
+RP_65	= $6700 - $6500		; KILLS
+RP_66	= $6400 - $6600		; GAME $6400-$66FC (255 plies x 3)
+RP_72	= $6100 - $7200		; FRAMES $6100-$63BF and the QV cells after it ($63C0-$63FF)
+RP_74	= RP_72
+RP_6E	= $5d00 - $6e00		; UNDO $5D00-$60FF (below FRAMES: vars.a's guard)
+RP_75	= $5200 - $7500		; MVSTK $5200-$5CFF (704 entries)
+LDATA	= $5200			; the lowest data address: the program's resident image must end below it
+; ---- small cells in the low RAM that the program does not use otherwise ----
+; Page 2 up to the keyboard buffer ($0277) is BASIC's input buffer and the KERNAL's file tables, unused while the
+; program runs (it reads keys with GETIN only); $033C-$03FB is the cassette buffer (Commodore, "VIC-20 Programmer's
+; Reference Guide", 1982, memory map).
+SLBASE	= $0200			; the SEE attacker lists (104 bytes, $0200-$0267)
+RN_GTRRUN = $0340 - $bf00	; GTR's run copy $0340-$039F (within one page, as GEN's patched JSR needs)
+RN_TTSF	= $03a0 - $cb50		; TTSF $03A0-$03C7, TTST $03C8-$03EF
+RN_TTST	= $03c8 - $cb78

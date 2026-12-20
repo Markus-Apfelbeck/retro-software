@@ -46,6 +46,9 @@ DK_FULL  EQU 3                  ; the disk or its directory is full
 DK_OTHER EQU 4
 DK_NOF   EQU 5                  ; load: no saved game on the disk
 DK_BAD   EQU 6                  ; load: the file is not a valid saved game
+        IFDEF   CART
+DK_NODRV EQU 7                  ; the cartridge on a machine without a disk ROM: no BDOS (fshim.asm)
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; DSKCALL: BDOS function C with DE (and HL) through Disk BASIC's entry, ROMs in
@@ -69,7 +72,7 @@ DSKCALL:
         ld      (DKVCTC),hl
         ld      a,(DOS2)                ; F1E6h is DOS 1's abort cell only: under DOS 2 it is the
         or      a                       ; address in a JP of the kernel's own jump table (F1E5h),
-        jr      nz,.d2                  ; which this patch once sent to DSKABT (the DOS 2 hang, #4043)
+        jr      nz,.d2                  ; which this patch once sent to DSKABT (the DOS 2 hang)
         ld      hl,(DKVABT)
         ld      (DKO3),hl
         ld      hl,DSKABT
@@ -154,7 +157,13 @@ DKKINDA:
         ret     z                       ; DK_OK
         ld      a,DK_FULL               ; a logical failure of create/write: full
         ret
-.phys:  ld      a,(DKCODE)
+.phys:
+        IFDEF   CART
+        cp      2                       ; DKHIT 2: the file shim found no BDOS to ask
+        ld      a,DK_NODRV
+        ret     z
+        ENDIF
+        ld      a,(DKCODE)
         and     0Eh                     ; error bits 3-1: 000 write protected
         ld      a,DK_WP
         ret     z
@@ -314,6 +323,7 @@ PGNSAVE:
         call    PGNPRE
         ld      hl,PGNNAM
         xor     a
+; PGNWRT: the game as PGN to the file named at HL (see above).
 PGNWRT: ld      (PGNSC),a
         push    hl                      ; at most 640 + 10 bytes a ply (a ply's SAN
         ld      hl,(GPLY)               ; is at most 7 characters, a space, every
@@ -368,7 +378,7 @@ PGNFL:  ld      hl,(PGNP)               ; the PGN text is written in buffer-size
 ;   PGNTOK still needs B, the token's length, after the space in front of it.
 ;   Until 2026.3 B was lost whenever the 512-byte buffer filled on that space,
 ;   and the line after it ran past 79 characters (FS-A1ST, the score file of the
-;   400-ply test game: 82; calcsim #4070).
+;   400-ply test game: 82; 2026.3).
 ;   Clobbers: the other registers when the buffer is written (outside code is called).
 PGNCH:  push    hl
         push    bc
@@ -395,6 +405,7 @@ PGNSTR: ld      a,(hl)
 .c:     call    PGNCH
         inc     hl
         jr      PGNSTR
+; PGNNL: end a PGN line (CR LF) and start the column count again.
 PGNNL:  ld      a,13
         call    PGNCH
         ld      a,10
@@ -520,7 +531,7 @@ PGNPC:  DB      "KQRBNP"
 ; when one was entered and the computer plays the other side, else "Player";
 ; then "]"
 ;   Clobbers: all registers (outside code is called).
-PGNWHO: ld      hl,NAMEF                ; "CalcSim Chess MSX - 2026.3 Xaver 1" (panel.asm)
+PGNWHO: ld      hl,NAMEF                ; "CalcSim Chess MSX - 2026.7 Xaver III.1" (panel.asm)
         jr      z,.n
         ld      hl,PGNPL
         ld      a,(COMPS)

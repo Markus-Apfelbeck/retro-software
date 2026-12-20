@@ -1,0 +1,5 @@
+; LEO's test core on the PET's data map (MACH 3): the code runs from $8000 in the harness's flat RAM, the data lie
+; where CalcSim Chess PET keeps them, with the PET's quarter table (TTPS $40). MIT, see ../../LICENSE.
+!source "engine/mach/pet.a"
+COREORG	= $8000
+!source "engine/core.a"

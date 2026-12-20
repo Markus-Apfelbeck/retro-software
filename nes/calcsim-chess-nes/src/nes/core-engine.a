@@ -1,0 +1,44 @@
+; CalcSim Chess NES: the game's engine on the NES map. MIT, see LICENSE.
+; The engine is LEO (../../leo/engine), one source for every machine; this file chooses its version and switches, then
+; the machine's map (nes/map.a, over the engine's engine/mach/nes.a) and the image (nes/b0core-nes.a). The switches
+; below are the ones the sources still read; every other feature of LEO VII is fixed code in the engine. They are
+; CalcSim Chess C64's LEO VII core (its chess64-core.prg of release 2026.2; this cartridge called it the core of
+; LEO VI.3, the name it had on 14 Dec 2026) with the FBOOK2 opening books, which lie in the PRG-ROM bank NESBOOKBANK
+; with SAN (BOOKREL) and are read through BKRDIO (BOOKIO; its NES form maps that bank into slot $C000 for each load).
+; The search is the core's: the bench, perft and the games with the book off are the same (README, "How it was
+; checked").
+!source "nes/map.a"
+LV = 70		; the engine LEO VII (release 2026.1)
+FBOOK2 = 1
+BOOKREL = 1
+BOOKIO = 1
+PKOFS = 3
+FAKU = 2
+FNOGK = 1
+LCDEF = 1440
+FCXS = 1
+FPONTT = 1
+FSENT = 1
+FSBX = 1
+FAVGCAP = 1
+FNULL = 1
+NULLD = 2
+FREP = 1
+FQS = 1
+FLMR = 1
+FLMRT = 1
+LMRD = 2
+LMRMIN = 0
+FTT = 1
+FTT2 = 1
+FPP = 1
+PPTAB = 0
+FHIST = 1
+FMU = 1
+FTP = 1
+TUNED = 11
+FASP = 1
+FSEE = 1
+EPK1V = 16
+EPK2V = 8
+!source "nes/b0core-nes.a"

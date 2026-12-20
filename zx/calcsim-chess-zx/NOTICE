@@ -1,0 +1,33 @@
+CalcSim Chess ZX Spectrum 2026.1 to 2026.3: notice on its parts and their terms
+
+1. The program and the engine
+
+   The program (src/, tools/, tests/, build.sh) and the documents are the
+   project's own work, MIT (LICENSE). The engine is the Xaver engine of
+   CalcSim Chess MSX (../../xaver/engine, MIT), derived from MicroChess,
+   Copyright 1976 Peter Jennings, benlo.com. The pieces were drawn for this
+   program (tools/pieces.py).
+
+2. The key convention
+
+   The keys and commands follow Quirkafleeg 48K v2.9, Copyright 2026 Anders
+   Strange (https://www.frontpoint-sport.com/quirkafleeg/zx.html), as its
+   documentation and its own screen describe them. Only the assignment of
+   keys to functions was taken; no code, text, picture or data of
+   Quirkafleeg is in this program, and its code was neither read nor
+   disassembled. The title page credits the convention.
+
+3. The cartridge's compressor and decoder (2026.2)
+
+   The Interface 2 cartridge (src/cart.asm) is compressed with ZX0 and
+   unpacked by its Z80 "standard" decoder: third_party/zx0, unchanged from
+   https://github.com/einar-saukas/ZX0 (commit ecde3a2a), Copyright (c) 2021
+   Einar Saukas, BSD 3-Clause License (third_party/zx0/LICENSE; the decoder
+   by Einar Saukas and Urusergi). The cartridge's character set was drawn for
+   this program (tools/font.py); it is not the Spectrum's.
+
+4. What is not here
+
+   No ROM of Sinclair's or Amstrad's. The tapes print with the character set
+   of the Spectrum's own ROM at run time; the cartridge, which replaces that
+   ROM, carries its own. sjasmplus is not included.

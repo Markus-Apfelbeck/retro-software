@@ -1,20 +1,20 @@
-# CalcSim Chess C64 – 2026.1: history
+# CalcSim Chess C64 – 2026.4: history
 
-How the program came about, from the first design note on 9 December 2026 to the release of LEO VI.1 on
-13 December. The figures are the measured ones; the Elo intervals are 95 % intervals of sequential probability ratio
+How the program came about, from the first design note on 9 December 2026 to the release of LEO VII on
+15 December. The figures are the measured ones; the Elo intervals are 95 % intervals of sequential probability ratio
 tests (SPRT) in self-play unless a match is named. The book about the project's chess programs tells the same story at
 length; this is the condensed record that belongs with the source.
 
 ## 1. The lineage
 
 MicroChess was written by Peter Jennings for the MOS KIM-1 in 1976: a 6502 at 1 MHz with 1 KB of RAM, a board kept
-as a list of 32 piece squares, a move generator walking each piece's directions, and an evaluation that counted
-what each side could capture and lose. Its line reached the Intel 8080; the project found an incomplete 8080 copy,
-CHESS51, on collector tapes of a PolyMorphic Poly-88, restored it after the 1976 algorithm as CHESS8080, and completed
-it in 2026 as CHESS8080-2026: full FIDE rules, alpha-beta with iterative deepening, quiescence, check extension,
-futility pruning, killer moves, Michniewski's piece-square tables, a small opening book (`poly88/chess51/` in this
-repository). The same algorithm went on to the Datapoint 2200 and the Micral N. On those machines the memory ran out
-before the strength did; the C64 was the first target with room.
+as a list of 32 piece squares, a move generator walking each piece's directions, and an evaluation that counted what
+each side could capture and lose. Its line reached the Intel 8080; the project found an incomplete 8080 copy,
+CHESS51, on collector tapes of a PolyMorphic Poly-88, restored it after the 1976 algorithm as MicroChess for the
+Poly-88, and completed it in 2026 as CalcSim Chess Poly-88: full FIDE rules, alpha-beta with iterative deepening,
+quiescence, check extension, futility pruning, killer moves, Michniewski's piece-square tables, a small opening book
+(`poly88/calcsim-chess-poly88/` in this repository). The same algorithm went on to the Datapoint 2200 and the Micral
+N. On those machines the memory ran out before the strength did; the C64 was the first target with room.
 
 ## 2. Design and the first engine (9 December)
 
@@ -24,10 +24,10 @@ graphics of a tournament diagram, an opening library, and Elo as the measure. In
 concrete: Quirkafleeg (Anders Strange, 2026), a current chess program for the stock C64, to be beaten in a match. Its
 key layout was adopted as a convention the same day, so that its players would feel at home.
 
-The design note chose a native 6510 engine over a translation of the 8080 code and kept CHESS8080-2026 as the oracle:
-the first 6510 engine, B0, had to search exactly the same trees. It did so the same afternoon: perft 24 of 24, and on
-36 positions at depths 2 and 3 the same move, score and node count as the 8080 (102,608 nodes at depth 3). At equal
-machine time the 6510 at 0.985 MHz searched 182 nodes a second against the 8080's 127 at 1.84 MHz.
+The design note chose a native 6510 engine over a translation of the 8080 code and kept CalcSim Chess Poly-88 as the
+oracle: the first 6510 engine, B0, had to search exactly the same trees. It did so the same afternoon: perft 24 of
+24, and on 36 positions at depths 2 and 3 the same move, score and node count as the 8080 (102,608 nodes at depth
+3). At equal machine time the 6510 at 0.985 MHz searched 182 nodes a second against the 8080's 127 at 1.84 MHz.
 
 ## 3. The first night: from the oracle to a modern search (9-10 December)
 
@@ -48,17 +48,17 @@ Many were rejected: principal variation search lost in every form tried (−23.2
 lost 37, countermoves and killers kept between searches showed nothing at the depths a 1 MHz machine reaches. The
 1541 got a job too: its own 6502 and 2 KB ran a helper program that served a deeper opening book from the disk.
 
-The first matches against Quirkafleeg were sobering: 0 of 20 for the early engine, and still −209 Elo for the build
-of the second evening.
+The first matches against Quirkafleeg beta 11 were sobering: 0 of 20 for the early engine, and in a later match of
+80 games the build of the second evening still stood at −209 Elo.
 
 ## 4. LEO I (10 December)
 
-On 10 December the releases got names: CHESS64 LEO I, then LEO II and so on. LEO I was cut after a code-efficiency
+On 10 December the engine's releases got names: LEO I, then LEO II and so on. LEO I was cut after a code-efficiency
 pass that searched the same trees with 27.1 % fewer cycles a node, worth +60.3 Elo [+40.6, +80.5] at 15 s (about one
 Elo point per per cent of speed, as a time-odds measurement had predicted). It added the conversion package (the
 mop-up of a lone king and a pressure against the 50-move rule when ahead: 45 of 50 won positions converted), a clock
-check at every node, the title screen and the 1541 helper. Against Quirkafleeg it stood at −231 [−260, −204] over 800
-games on a held-out set of openings, used once.
+check at every node, the title screen and the 1541 helper. Against Quirkafleeg beta 11 it stood at −231 [−260, −204]
+over 800 games on a held-out set of openings, used once.
 
 ## 5. The interface, and LEO II that was never released (10-11 December)
 
@@ -71,13 +71,14 @@ planned "LEO II" became LEO III when it took the next real gains.
 
 ## 6. The table defect and LEO III (10-11 December)
 
-The MSX edition's engine, ported from this one and held to the same trees node for node, found a defect that had been
-in every build with a transposition table: the routine that stored an entry took its bound from the wrong byte, and
-part of the score's high byte also landed in the entry's age bit. The fix alone lost (−8.5): the other prunings had
-been tuned with the defect present. LEO III carried the fix with two gains that paid for it: the Texel-tuned tapered
-evaluation (+79.5 [+56.5, +103.3]; middle-game and end-game tables fitted on 81,126 quiet positions labelled by
-Stockfish as a black box) and the root's aspiration window (+15.8 [+6.5, +25.1]). Against Quirkafleeg: −203 in 40
-games. Half of the losses were tactics within four plies; those 14 positions became the tactical set in `tests/`.
+The MSX edition's engine, ported from this one and held to the same trees node for node, found a defect that had
+been in every build with a transposition table: the routine that stored an entry took its bound from the wrong byte,
+and part of the score's high byte also landed in the entry's age bit. The fix alone lost (−8.5): the other prunings
+had been tuned with the defect present. LEO III carried the fix with two gains that paid for it: the Texel-tuned
+tapered evaluation (+79.5 [+56.5, +103.3]; middle-game and end-game tables fitted on 81,126 quiet positions labelled
+by Stockfish as a black box) and the root's aspiration window (+15.8 [+6.5, +25.1]). Against Quirkafleeg beta 11:
+−203 in 40 games. Half of the losses were tactics within four plies; those 14 positions became the tactical set in
+`tests/`.
 
 ## 7. LEO IV (11 December)
 
@@ -90,20 +91,25 @@ next.
 ## 8. LEO V and V.1 (11 December)
 
 Static exchange evaluation in the capture search, which had cost too much depth on the first try, now gained +35.6
-[+20.9, +50.5]; with it LEO IV drew level with Quirkafleeg in a 40-game match (an even score). LEO V added null-move
-pruning from depth 2 (+12.9), a stronger mop-up, speed work that kept the trees, and the 15 s level as an
-average with a bounded debt. The gliding pieces gave their bytes to the engine. LEO V.1 turned pondering on by
-default (+12.2 [+4.3, +20.2] with pondering) and tuned the increment level "15 minutes + 10 seconds" for matches
-under an arbiter.
+[+20.9, +50.5]; with it LEO IV drew level with Quirkafleeg beta 11 in a 40-game match (an even score; LEO IV
+without it had scored −127 [−254, −27] in 40 games). LEO V added null-move pruning from depth 2 (+12.9), a stronger mop-up, speed
+work that kept the trees, and the 15 s level as an average with a bounded debt. The gliding pieces gave their bytes
+to the engine. LEO V.1 turned pondering on by default (+12.2 [+4.3, +20.2] with pondering) and tuned the increment
+level "15 minutes + 10 seconds" for matches under an arbiter.
 
 ## 9. LEO VI (12 December)
 
 A speed bundle (a sentinel board, SBX steps for the rays, an inline move pick) and a ponder search that takes the
 expected reply from the transposition table (+18.3 [+8.2, +28.5]) made LEO VI +33.0 [+18.9, +47.2] stronger than
 LEO V.1. The program's move time now ends when its reply is on the board, and NTSC machines count their real frame
-rate. A 100-game rehearsal against Quirkafleeg under the announced match conditions (15 min + 10 s, books and
+rate. A 100-game rehearsal against Quirkafleeg beta 11 under the announced match conditions (15 min + 10 s, books and
 pondering on, emulated PAL machines with a 1541) ended 44 of 100, −42 Elo [−108, +21], and the public match was
 postponed.
+
+Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
+match program gave Quirkafleeg only about three quarters of that time (share 0.78; CalcSim Chess 0.99). The
+result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
+public.
 
 ## 10. LEO VI.1 (12-13 December)
 
@@ -121,10 +127,110 @@ There was no room left for both the new search code and the 1541 helper. The mus
 engine: on 13 December the C64 exhibit switched to LEO VI.1 without the co-processor, with the opening books in RAM
 unchanged. The full release tests passed on PAL and NTSC: twenty boots from the play disk, the key and notation
 tests, a reference game through the interface, the 506-ply game, the score file and the statistics, and two 6-game
-matches at 15 s a move whose clocks stayed at 13.3 and 13.4 s a move on average. That set is release 2026.1, and this
-folder holds its source.
+matches at 15 s a move whose clocks stayed at 13.3 and 13.4 s a move on average. That set is release 2026.1.
 
-## 11. What the method was
+## 11. LEO VII (13-15 December)
+
+LEO VII is LEO VI.1 with ten steps, sorted here by the test that kept each:
+
+- **Kept after a self-play test that gained:** the kings' distances to each passed pawn's stop square in the end
+  game's passed-pawn term (the defender's king counts twice); no late move reduction for a quiet move that threatens
+  a capture winning material; and the checks of a futile node one ply from the horizon searched instead of pruned.
+- **Kept after a self-play test that showed no loss:** pawn-ending knowledge, the pawn count and the rule of the
+  square in endings of kings and pawns alone.
+- **Kept after a check that the search stays the same, node for node:** a cache for the passed-pawn term across king
+  moves; the attack geometry from one table of the 0x88 board (SATK) in the exchange evaluation and in the threat test,
+  with faster attack tests built on it; the exchange evaluation's two most-read cells in zero page; and the late move
+  reductions' table read as thresholds.
+
+A pawn shield for the castled king was tried in this round and is not in LEO VII. The 15 s level gives 14.0 s of
+credit a move instead of 13.5 s, with the bound of 14.8 s a move on average and 32 s for one move unchanged. The
+release tests of 2026.1 ran again on the LEO VII play disk and passed, the two 6-game matches at 15 s a move among
+them: own clock 13.65 s a move on average (PAL) and 13.82 s (NTSC), at most 31.82 s for one move. That set is release
+2026.2.
+
+## 12. LEO VII.1 (16-19 December)
+
+Two reviews of the code, not a lost game, found what LEO VII.1 corrects. A port of the engine to other machines
+noticed that the first iteration of each search read two cells of the root's frame that nothing wrote: on the C64
+their bytes came from the load image and from the power-on RAM, while the test harness, with its zeroed memory, had
+always searched with zeros there. The difference was one node in 31,319 on eight positions at depth 4, confined to
+the first iteration, but on a real machine it depended on whatever the RAM held. A reading of the move generator against the
+FIDE Laws found the second: every double pawn step set the e.p. square, so a position repeated after a double step
+that allowed no e.p. capture did not count as the same position, and a threefold claim could come one ply late. Both
+are corrected: the search zeroes the two cells at its start, and the e.p. square is set only when an enemy pawn
+stands beside the pawn that moved. A third, smaller correction came with the first: the passed-pawn term kept between
+positions now records the side to move it was made for, since the pawn endings' rule of the square depends on it.
+
+The corrections were measured against LEO VII for a loss, not for a gain. The first run of 6,698 games at 24 s a move
+ended at −6.5 Elo [−12.8, −0.3]; the second, with another seed and the same length, at +0.1 [−6.0, +6.1]. By the rule
+set before the second run (a second loss would have kept them out), the corrections went in.
+Against Quirkafleeg C64 v1.0.4, the match form of LEO VII.1 then scored 167 of 300 games at 15 minutes and 10 seconds
+a game: +40 Elo [+4, +76], one measurement at one time control.
+
+Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
+match program gave Quirkafleeg only about three quarters of that time (share 0.77; CalcSim Chess 0.99). The
+result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
+public.
+
+The corrections cost 52 bytes, more than LEO VII's code window had left, so the program forms now unroll only the
+rooks' attack rays and the bot form none; the search stays the same, node for node. The release tests ran again on the
+LEO VII.1 play disk and passed; that set is release 2026.3, and this folder holds its source.
+
+## 13. LEO VII.2 (19-20 December)
+
+LEO VII.2 is a speed release with three corrections. The analysis of LEO VII.1's lost games had shown that its tactical and end-game errors
+were errors of depth, not of pruning or of missing knowledge: at 15 s a move the program reaches a mean depth of about
+3.3 in those positions, and four times the time recovered far more of them than any rule did. Three lines of work ran
+side by side, each measured against LEO VII.1 in self-play only (a project decision for this cycle).
+
+- **Speed with the same search.** Every part changes only how many cycles a node takes, never which nodes are
+  searched: the same move, score and node count on 918 gate positions and the bench, checked for each part alone and
+  for every form. The largest single gain came from unrolling the move generator's capture loop (up to 16 copies, with
+  no count and no end test); others reorder the exchange evaluation's attacker filter so that a slot no piece can use
+  is rejected after 15 cycles instead of 30, scan only the slots that can hold a pawn, keep each pawn's file and rank
+  for the passed-pawn test, list the passed pawns so that a king move does not test every pawn again, read the king
+  distances from a table, and move the hottest cells into zero page. At fixed depth the match form's engine needs
+  3.4 % less time on the bench, 3.8 % on 150 middle-game positions, 5.7 % on 600 positions from real games and 10.7 %
+  on 83 end-game positions; the bot form's 2.6, 3.1, 4.6 and 8.5 %. The room for the unrolled loops came from three
+  memory moves that change no behaviour: the game's cells into the unused tail of the killer table, the type-ahead
+  queue into unused engine cells, and parts of the move notation out of the code window.
+- **A list of moves not to repeat.** The online bot is deterministic, and so are many of its opponents: 34 of its
+  lost games had repeated an earlier loss's first error, in 17 positions. The bot form now takes 16 of those moves
+  (the 17th is a book move, tested separately) out of the root list in exactly those positions; every other search is
+  unchanged. Over 6,698 self-play games the list measured −2.7 Elo [−8.0, +2.6], which the pre-registered rule reads as
+  no loss. It only acts in positions the bot has already lost from, so self-play cannot show a gain.
+- **End game and time.** A time-management change (more time in the end game and after the best move changes) used
+  4.6 % more time for no measurable gain: −0.5 [−6.2, +5.3] over 6,698 games, not adopted. No end-game knowledge was
+  added, since none of the measured error classes was short of knowledge rather than depth.
+
+Two candidates from the loss analysis, a penalty for an early king move and one for an early queen move, and a cheaper
+passed-pawn term in the quiescence search are not in LEO VII.2: the two penalties were still being measured when it was
+cut, and the test of the passed-pawn term had not started. A book reply against 1.e4 d5 had shown no difference.
+
+The release matches were registered before their first game and played to a fixed length at the 15 s level, both
+programs with the same emulated time: against LEO VII.1, 1,039/2,000 (+755 =568 −677), +13.6 Elo [+1.9, +25.2] over
+2,000 games; against LEO VII, 517.5/1,000 (+378 =279 −343), +12.2 Elo [−4.1, +28.5] over 1,000 games, an interval that
+still holds 0. LEO VII.2 as a whole gained on LEO VII.1 at equal time, by about what its speed predicts (twice the time
+is worth about 160 Elo in this self-play; LEO VII.2 needs 3-10 % less of it). The build that played also carried the
+avoid list, so the match does not measure the speed alone. These are self-play figures; no game against another
+program was played for LEO VII.2.
+
+Between these matches and the release an independent review of the engine found three defects, all of them old. The
+repetition test looks up the game's earlier positions by their distance from the search's root, and a search on the
+opponent's time starts one ply later than the game's record: every look-up landed on a position with the other side to
+move. The program could therefore not see, while pondering, that a move repeated the game's position, and after a
+correctly guessed reply it played that search's move. The search also did not know the fifty-move rule, and the
+evaluation took a lone bishop for an advantage of about three pawns. All three were corrected (calcsim #4516, #4517)
+before the release and after the two matches above, whose figures therefore belong to the build without them. The
+corrections change nothing where the defects could not act: on 1,918 gate positions the move, score and node count are
+the same except on 22, each with a draw by one of the two rules in its tree. Against that build, at the same level and
+with pondering on, the corrected one scored 2,020/4,000 (+1,465 =1,110 −1,425), +3.5 Elo
+[−3.6, +10.6] over 4,000 games. The interval holds 0 and excludes a loss of 10 Elo, the bound set before the match.
+
+The release tests were run again on the corrected build, all of them, on the bytes that are released.
+
+## 14. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its

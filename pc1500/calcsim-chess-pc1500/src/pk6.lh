@@ -1,0 +1,1358 @@
+; pk6.lh: the search (the 6510's SEARCH with its quiescence, the move loop, LMR, the null move, reverse futility,
+; the check extension, REPB, PICK, SETKIL, KILUPD).
+;
+; The per-ply cells live in one 16-byte frame record per ply (FRAMES + 16 PLY; the 6510 keeps 11 byte planes of 64).
+; FRP points at this ply's record; PLY is kept beside it for the few uses of the number itself. The fields mirror the
+; run of cells ALPHA .. MVHI, so the child's save of its parent's list cells (frsv) and the parent's restore after
+; the child (chrst) are TIN runs.
+F_AL    = 0                 ; ALPHA (2), DEPTH, LEGAL, INCHK, MVCUR (2), MVHI (2): the order of the cells
+F_DEP   = 2
+F_LEG   = 3
+F_INC   = 4
+F_BL    = 9                 ; BETA (2)
+F_RD    = 11                ; LMR: the child's reduction (bits 0-6); bit 7: the child is known not in check
+F_QSPL  = 12                ; the quiescence ply
+F_QEVL  = 13                ; the quiescence node's stand-pat score (2)
+
+.macro PFRAME k             ; X := the parent's frame + k (FRP - 16 + k)
+        LDA (FRPL)
+        SEC
+        SBI A,16-\k
+        STA XL
+        LDA (FRPH)
+        SBI A,0
+        STA XH
+.endm
+.macro FRAME k              ; X := this ply's frame + k
+        LDA (FRPH)
+        STA XH
+        LDA (FRPL)
+        ORI A,\k
+        STA XL
+.endm
+.macro PLYUP                ; PLY + 1, FRP + 16
+        ADI (PLY),1
+        LDA (FRPL)
+        REC
+        ADI A,16
+        STA (FRPL)
+        BCR _n\@
+        ADI (FRPH),1
+_n\@:
+.endm
+.macro PLYDN                ; PLY - 1, FRP - 16
+        ADI (PLY),0FFh
+        LDA (FRPL)
+        SEC
+        SBI A,16
+        STA (FRPL)
+        BCS _n\@
+        ADI (FRPH),0FFh
+_n\@:
+.endm
+
+;===================================================================== SEARCH
+; In: ALPHA, BETA, DEPTH, PLY/FRP, MVPUT, the position. Out: RV (biased). Every node counts in NODES; every 16th
+; looks at the clock (NCS).
+SEARCH: ADI (NODES),1
+        BCR SRN0
+        ADI (NODES+1),1
+        BCR SRN0
+        ADI (NODES+2),1
+        BCR SRN0
+        ADI (NODES+3),1
+SRN0:   LDA (NODES)
+        ANI A,0Fh
+        BZR SRNQ
+        SJP NCS
+SRNQ:   LDA (ABORT)
+        BZS SRA0
+        JMP SRRET
+SRA0:   LDA (HMC)           ; a repetition (of the path or the game): a draw; none while the clock < 4
+        CPI A,4
+        BCR SRA1
+        SJP REPB
+        BZR SRA1
+        LDI A,0
+        STA (RVL)
+        LDI A,80h
+        STA (RVH)
+        RTN
+SRA1:   LDA (PLY)
+        CPI A,MAXPLY
+        BCS SREV
+        LDA (MVPUTH)        ; MVPUT >= MVLIM: evaluate
+        CPI A,>MVLIM
+        BCR SR0
+        BZR SREV
+        LDA (MVPUTL)
+        CPI A,<MVLIM
+        BCR SR0
+SREV:   JMP EVAL
+SR0:    LDA (DEPTH)
+        BZR SR0D
+        JMP QS
+SR0D:   SJP FRSV            ; the parent's list cells
+        PFRAME F_RD         ; the parent's LMR test found this node not in check: F_RD bit 7
+        LDA (X)
+        BII A,80h
+        BZR SR0Z
+        SJP INCK
+        BCH SR0S
+SR0Z:   LDI A,0
+SR0S:   STA (INCHK)
+        BZS SR1
+        SJP CXSAFE          ; C: the check does not hand the side in check material
+        BCR SR1
+        ADI (DEPTH),1       ; the check extension
+SR1:    SJP RFPRN           ; C: cut off with RV = BETA
+        BCR SR1N
+        RTN
+SR1N:   SJP NULLMV          ; C: cut off with RV = BETA
+        BCR SRBODY
+        RTN
+SRBODY: LDI A,0             ; futility: one ply from the leaves, quiet moves cannot lift a score far below alpha
+        STA (FUTON)
+        LDA (DEPTH)
+        CPI A,1
+        BZR SR1B
+        LDA (INCHK)
+        BZR SR1B
+        SJP EVAL
+        LDA (RVL)
+        REC
+        ADI A,<FUTM
+        STA (FUTVL)
+        LDA (RVH)
+        ADI A,>FUTM
+        STA (FUTVH)
+        LDI A,1
+        STA (FUTON)
+SR1B:   SJP SETKIL
+        JMP SRST0
+; QS: the quiescence (DEPTH 0)
+QS:     PFRAME F_DEP        ; the quiescence ply: 0 below a full-width node, else the parent's + 1
+        LDA (X)
+        BZR QSP0
+        LDA XL
+        REC
+        ADI A,F_QSPL-F_DEP
+        STA XL
+        LDA (X)
+        INC A
+        STA (TA)
+        FRAME F_QSPL
+        LDA (TA)
+        STA (X)
+        BCH QSN
+QSP0:   FRAME F_QSPL
+        LDI A,0
+        STA (X)
+        PFRAME F_RD         ; the parent's LMR test found this node not in check
+        LDA (X)
+        BII A,80h
+        BZR QSN
+        SJP INCK            ; the quiescence ply 0 in check (the reply to a check): every evasion, no stand pat
+        BZS QSN
+        STA (TMPA)
+        SJP FRSV
+        LDA (TMPA)
+        STA (INCHK)
+        SJP NOKILL
+        LDI A,0
+        STA (CAPONL)
+        JMP SRGEN
+QSN:    SJP EVAL            ; stand pat
+        LDA (RVL)
+        CPA (BETAL)
+        LDA (RVH)
+        SBC (BETAH)
+        BCR QS1
+        RTN                 ; eval >= BETA: return it
+QS1:    FRAME F_QEVL
+        LDA (RVL)
+        SIN X
+        LDA (RVH)
+        STA (X)
+        LDA (RVL)           ; eval >= ALPHA: ALPHA = eval
+        CPA (ALPHAL)
+        LDA (RVH)
+        SBC (ALPHAH)
+        BCR QS2
+        MV16 ALPHAH, ALPHAL, RVH, RVL
+QS2:    SJP FRSV
+        FRAME F_QSPL
+        LDA (X)             ; quiescence ply 0 came through INCK above (and was not in check)
+        BZS QS3
+        SJP INCK
+QS3:    STA (INCHK)
+        LDI A,0FFh          ; no killers in a quiescence node
+        STA (KIL1F)
+        STA (KIL2F)
+        LDI A,1
+        STA (CAPONL)
+SRGEN:  MV16 MVCURH, MVCURL, MVPUTH, MVPUTL
+        SJP GEN
+        MV16 MVHIH, MVHIL, MVPUTH, MVPUTL
+        LDI A,0
+        STA (LEGAL)
+SRLOOP: LDA (MVCURL)        ; none left: the stage is done
+SRLPA:  CPA (MVHIL)
+        BZR SRL1
+        LDA (MVCURH)
+        CPA (MVHIH)
+        BZR SRL1
+        JMP SRSTG
+SRL1:   SJP PICK            ; the best entry of the rest to MVCUR
+        LDA (DEPTH)
+        BZR SRFUT
+; QSPRN: the quiescence's pruning of a capture: the delta rule, then QSR2 (a capture of a piece worth no less than
+; the capturer is kept; else one the opponent does not defend, else one SEE does not lose)
+        LDA (INCHK)
+        SHR
+        BCR QPR1
+        JMP SRMK            ; in check: kept, through SRMK's in-check filter
+QPR1:   LD16 X, MVCURH, MVCURL
+        INC X
+        LIN X
+        STA (SEEF)          ; from
+        LIN X
+        STA (SEET)          ; to
+        LDA (X)             ; the flag
+        BII A,80h
+        BZR QPEP
+        ANI A,7
+        BZR QPK             ; a promotion
+        LDA (SEET)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        BZS QPK             ; a quiet move here is a check of the quiet stage: never pruned
+        ANI A,7
+        BCH QPV
+QPEP:   LDI A,1             ; e.p.: a pawn
+QPV:    STA (TD)            ; the victim's type
+        TBLA VQH            ; stand pat + value + QSDM <= ALPHA: prune (the delta cut)
+        STA (TB)
+        LDA (TD)
+        TBLA VQL
+        STA (TC)
+        FRAME F_QEVL
+        LIN X
+        REC
+        ADC (TC)
+        STA (TL)
+        LDA (X)
+        ADC (TB)
+        STA (TA)
+        LDA (ALPHAL)
+        CPA (TL)
+        LDA (ALPHAH)
+        SBC (TA)
+        BCS QPDC
+        LDA (SEEF)          ; the capturer's type
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        ANI A,7
+        STA (TE)
+        LDA (TD)            ; victim's value >= capturer's: kept
+        TBLA VQL
+        STA (TL)
+        LDA (TE)
+        TBLA VQL
+        STA (TA)
+        LDA (TD)
+        TBLA VQH
+        STA (TB)
+        LDA (TE)
+        TBLA VQH
+        STA (TC)
+        LDA (TL)
+        CPA (TA)
+        LDA (TB)
+        SBC (TC)
+        BCS QPK
+        LDA (SEET)          ; not attacked by the opponent: kept
+        SJP ATTOPP
+        BZS QPK
+        SJP SEE             ; a losing exchange: pruned
+        BII A,80h
+        BZR QPCUT
+QPK:    JMP SRMV
+QPDC:   LDA (INCHK)         ; the delta cut ends the list, unless it holds a queening
+        ANI A,10h
+        BZR QPCUT
+        JMP SRRET
+QPCUT:  JMP SRNEXT
+; SRFUT: futility at DEPTH 1: a quiet late move that cannot lift the score to ALPHA is pruned
+SRFUT:  CPI A,1
+        BZR SRMK
+        LDA (FUTON)
+        BZS SRMK
+        LDA (LEGAL)
+        BZS SRMK
+        LD16 X, MVCURH, MVCURL
+        LDA (X)
+        STA (TA)            ; the order score
+        INC X
+        INC X
+        INC X
+        LDA (X)
+        ANI A,87h
+        BZR SRMK
+        LDA (TA)
+        CPI A,40h
+        BCS SRMK
+        LDA (ALPHAL)        ; FUTV <= ALPHA: pruned
+        CPA (FUTVL)
+        LDA (ALPHAH)
+        SBC (FUTVH)
+        BCR SRMK
+        LDA (TA)            ; a pruned move scored 0: only 0-scored moves are left, all would be pruned
+        BZR SRFN
+        JMP SREND
+SRFN:   JMP SRNEXT
+; SRMK: a node in check: a move that neither takes the checker, nor blocks its line, nor moves the king is skipped
+; before MAKE (as the 6510's SRMK); e.p. and king moves take MAKE and the full test
+SRMK:   LDA (INCHK)
+        SHR
+        BCS SRMK1
+        JMP SRMV
+SRMK1:  LD16 X, MVCURH, MVCURL
+        INC X
+        LIN X
+        STA (TB)            ; from
+        LIN X
+        STA (TE)            ; to
+        LDA (X)
+        BII A,80h
+        BZR SRMVC
+        LDA (STM)
+        SHL
+        STA XL
+        LDI XH,>PLIST
+        LDA (X)
+        STA (TC)            ; the king
+        CPA (TB)
+        BZS SRMVC           ; the king's own move
+        LDA (TE)
+        SEC
+        SBC (TC)
+        STA XL
+        LDI XH,>DIRT
+        LDA (X)
+        BZR SRRW
+        LDA (TE)            ; not on a line through the king: only the capture of a knight can help
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        ANI A,7
+        CPI A,2
+        BZS SRMVC
+SRIL:   JMP SRNEXT
+SRRW:   STA (TD)            ; the step from the king towards MTO
+        STA (IL1A+1)
+        LDA (TC)
+        STA XL
+        LDI XH,>BRD
+SRRW1:  LDA XL
+        REC
+        ADC (TD)
+        STA XL
+        CPA (TE)
+        BZS SRRW2
+        LDA (X)
+        BZS SRRW1
+        BCH SRIL
+SRRW2:  LDA (X)
+        BZR SRMVC           ; a capture on the line
+        LDA (STM)           ; an interposition: is there a checker behind, on the line?
+        EAI 8
+        STA (ATBY)
+        SJP IL1
+        BZS SRIL
+        BCH SRMVC
+; SRMV: MAKE and the legality test (ILLEG's shortcut inline)
+SRMV:   LD16 X, MVCURH, MVCURL
+        SJP MAKE
+        LDA (STM)
+        STA (ATBY)
+        EAI 8
+        SHL
+        STA XL
+        LDI XH,>PLIST
+        LDA (X)
+        STA (TC)            ; the mover's king
+        CPA (MTO)
+        BZS SRLF            ; a king move: the full test
+        LDA (MFLAG)
+        BII A,80h
+        BZR SRLF            ; e.p.: the full test
+        LDA (MFROM)
+        SEC
+        SBC (TC)
+        STA XL
+        LDI XH,>DIRT
+        LDA (X)
+        BZS SRLG            ; not on a line through the king: legal
+        SJP ILLN
+        BZS SRLG
+        JMP SRSKIP
+SRMVC:  LD16 X, MVCURH, MVCURL   ; a move of a node in check: MAKE, then the full test
+        SJP MAKE
+        LDA (STM)
+        STA (ATBY)
+        EAI 8
+        SHL
+        STA XL
+        LDI XH,>PLIST
+        LDA (X)
+        STA (TC)
+SRLF:   SJP ILFULL
+        BZS SRLG
+        JMP SRSKIP
+SRLG:   LDA (LEGAL)         ; the first legal move: the window and the depth into the frame
+        BZR SRLG1
+        FRAME F_AL
+        LDA (ALPHAL)
+        SIN X
+        LDA (ALPHAH)
+        SIN X
+        LDA (DEPTH)
+        STA (X)
+        FRAME F_BL
+        LDA (BETAL)
+        SIN X
+        LDA (BETAH)
+        STA (X)
+SRLG1:  ADI (LEGAL),1
+SRCALL: FRAME F_LEG         ; the child has not saved the list cells yet; no LMR mark
+        LDI A,0
+        STA (X)
+        FRAME F_RD
+        LDI A,0
+        STA (X)
+        SJP CHWIN
+        LDA (DEPTH)
+        BZS SR2             ; a quiescence child: no reduction, no DEPTH - 1
+        CPI A,LMRD          ; LMR: a quiet late move (4th legal on), DEPTH >= LMRD, not in check
+        BCR SRD1
+        LDA (LEGAL)
+        CPI A,LMRN
+        BCR SRD1
+        LDA (INCHK)
+        SHR
+        BCS SRD1
+        LDA (MCAP)
+        BZR SRD1
+        LDA (MFLAG)
+        ANI A,87h
+        BZR SRD1
+        LD16 X, MVCURH, MVCURL
+        LDA (X)             ; order score: history only (no killer, capture)
+        CPI A,37h
+        BCS SRD1
+        SJP INCK            ; gives check: no reduction
+        BZR SRD1
+        SJP LMRR            ; R (0: none)
+        ORI A,80h           ; bit 7: the child is not in check (its own INCK is skipped)
+        STA (TA)
+        FRAME F_RD
+        LDA (TA)
+        STA (X)
+        ANI A,7Fh
+        BZS SRD1
+        JMP SRRD
+SRD1:   ADI (DEPTH),0FFh
+SR2:    PLYUP
+        SJP SEARCH
+        PLYDN
+        SJP CHRST
+SRLM9:  SJP UNMAKE
+        LDA (ABORT)
+        BZS SRL9A
+        JMP SRRET
+SRL9A:  LDA (ALPHAL)        ; ALPHA >= v = -RV: next (ALPHA + RV carries)
+        REC
+        ADC (RVL)
+        LDA (ALPHAH)
+        ADC (RVH)
+        BCS SRNEXT
+        NEG16 RVH, RVL      ; RV = v
+        FRAME F_BL          ; v >= the node's BETA: cut off
+        LDA (RVL)
+        CPA (X)
+        INC X
+        LDA (RVH)
+        SBC (X)
+        BCS SRCUT
+        FRAME F_AL
+        LDA (RVL)
+        STA (ALPHAL)
+        SIN X
+        LDA (RVH)
+        STA (ALPHAH)
+        STA (X)
+        BCH SRNEXT
+SRCUT:  FRAME F_BL          ; beta cut-off: RV = the node's BETA
+        LIN X
+        STA (RVL)
+        LDA (X)
+        STA (RVH)
+        LDA (MCAP)          ; a capture updates neither the history nor the killers
+        BZR SRCX
+        SJP KILUPD
+SRCX:   RTN
+SRSKIP: SJP UNMAKE
+SRNEXT: LDA (MVCURL)        ; MVCUR + 4
+        REC
+        ADI A,4
+        STA (MVCURL)
+        BCR SRNX1
+        ADI (MVCURH),1
+        LDA (MVCURL)
+SRNX1:  JMP SRLPA
+; SRRD: the reduced call (R in A), then, on a fail high, the full-depth search again
+SRRD:   EAI 0FFh
+        REC
+        ADC (DEPTH)
+        STA (DEPTH)         ; DEPTH - 1 - R
+        PLYUP
+        SJP SEARCH
+        PLYDN
+        SJP CHRST
+        LDA (ABORT)
+        BZR SRRD9
+        LDA (ALPHAL)        ; ALPHA >= v: done
+        REC
+        ADC (RVL)
+        LDA (ALPHAH)
+        ADC (RVH)
+        BCS SRRD9
+        SJP MVREST
+        FRAME F_LEG
+        LDI A,0
+        STA (X)
+        FRAME F_RD
+        LDI A,0
+        STA (X)
+        SJP CHWIN
+        ADI (DEPTH),0FFh
+        JMP SR2
+SRRD9:  JMP SRLM9
+; SRSTG: the stage is done: the quiet moves now (INCHK bit 6), or the end
+SRSTG:  LDA (INCHK)
+        BII A,40h
+        BZR SRSG1
+        JMP SREND
+SRSG1:  ANI A,1
+        STA (INCHK)
+        LDA (DEPTH)
+        CPI A,1
+        BZR SRQG
+        LDA (FUTON)
+        BZS SRQG
+        LDA (LEGAL)
+        BZS SRQG
+        LDA (ALPHAL)        ; FUTV <= ALPHA: every quiet move would be pruned
+        CPA (FUTVL)
+        LDA (ALPHAH)
+        SBC (FUTVH)
+        BCR SRQG
+        LDA (STM)           ; own pawns on the 7th rank: under-promotions are never pruned
+        BZR SRSG2
+        LDI XL,60h
+        LDI A,1
+        BCH SRSG3
+SRSG2:  LDI XL,10h
+        LDI A,9
+SRSG3:  LDI XH,>BRD
+        STA (TA)
+        LDI YL,8
+SRSG4:  LDA (X)
+        CPA (TA)
+        BZS SRQG
+        INC XL
+        DEC YL
+        BZR SRSG4
+        SJP SETKIL          ; every quiet move is futile: the checks among them still (QCHK)
+        LDI A,0
+        STA (CAPONL)
+        STA (FUTON)
+        BCH SRQGC
+SRQG:   SJP SETKIL
+        LDI A,0
+        STA (CAPONL)
+        STA (QCHK)
+        LDA (DEPTH)
+        BZR SRQG1
+SRQGC:  LDA (STM)           ; the check stage: quiet moves only when they check the king on QCKS
+        EAI 8
+        SHL
+        TBLA PLIST
+        STA (QCKS)
+        LDI A,1
+        STA (QCHK)
+SRQG1:  LDI A,1
+        STA (QSTG)
+        LDI A,9Ah           ; ADDC: RTN (no captures in the quiet stage)
+        STA (ADDC)
+        LDA (QCHK)          ; the check stage: ADDQ's head branch to ADDQF
+        BZS SRQG2
+        LDI A,AQPATCH
+        STA (ADDQ+1)
+SRQG2:  MV16 MVCURH, MVCURL, MVPUTH, MVPUTL
+        SJP GEN
+        MV16 MVHIH, MVHIL, MVPUTH, MVPUTL
+        LDI A,0F1h          ; ADDC: AEX again
+        STA (ADDC)
+        LDI A,0             ; ADDQ: on to AQ0 again
+        STA (ADDQ+1)
+        STA (QSTG)
+        STA (QCHK)
+        JMP SRLOOP
+SRST0:  LDA (INCHK)         ; staged: captures and queening now, the quiet moves owed (INCHK bit 6)
+        ORI A,40h
+        STA (INCHK)
+        LDI A,1
+        STA (CAPONL)
+        JMP SRGEN
+SREND:  LDA (DEPTH)
+        BZR SREN1
+        FRAME F_QSPL        ; an evasion node of the quiescence without a legal move: mated
+        LDA (X)
+        BZR SRRET
+        LDA (INCHK)
+        SHR
+        BCR SRRET
+        LDA (LEGAL)
+        BZR SRRET
+        BCH SRMATE
+SREN1:  LDA (LEGAL)
+        BZR SRRET
+        LDA (INCHK)
+        SHR
+        BCS SRMATE
+        LDI A,0             ; stalemate: a draw
+        STA (RVL)
+        LDI A,80h
+        STA (RVH)
+        RTN
+SRMATE: LDA (PLY)           ; mated: shorter is worse
+        REC
+        ADI A,MATELL
+        STA (RVL)
+        LDI A,MATELH
+        ADI A,0
+        STA (RVH)
+        RTN
+SRRET:  MV16 RVH, RVL, ALPHAH, ALPHAL
+        RTN
+
+;@gap G11
+; FRSV: the parent's list cells (LEGAL, INCHK, MVCUR, MVHI) into its frame (as the 6510's frsv: the child saves them,
+; so a child that returns early leaves the parent's cells as they are and F_LEG 0 says so)
+FRSV:   PFRAME F_LEG
+        LDA XL
+        STA YL
+        LDA XH
+        STA YH
+        LDI XH,0
+        LDI XL,LEGAL
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        RTN
+; CHRST: after the child: ALPHA, DEPTH from the frame; the list cells (MVPUT = MVHI) when the child saved them
+;@endgap
+CHRST:  FRAME F_LEG
+        LDA (X)
+        BZS CHR1
+        LDA XL
+        SEC
+        SBI A,F_LEG
+        STA XL
+        LDI YH,0
+        LDI YL,ALPHAL
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        TIN
+        MV16 MVPUTH, MVPUTL, MVHIH, MVHIL
+        RTN
+CHR1:   LDA XL
+        SEC
+        SBI A,F_LEG
+        STA XL
+        LDI YH,0
+        LDI YL,ALPHAL
+        TIN
+        TIN
+        TIN
+        RTN
+; CHWIN: the child's window: ALPHA, BETA = -BETA, -ALPHA of this node's frame
+CHWIN:  FRAME F_BL
+        LDI A,0
+        SEC
+        SBC (X)
+        STA (ALPHAL)
+        INC X
+        LDI A,0
+        SBC (X)
+        STA (ALPHAH)
+        FRAME F_AL
+        LDI A,0
+        SEC
+        SBC (X)
+        STA (BETAL)
+        INC X
+        LDI A,0
+        SBC (X)
+        STA (BETAH)
+        RTN
+
+;===================================================================== PICK
+; The best order score among MVCUR .. MVHI to MVCUR's place (the first of equal scores, as the 6510's scan keeps the
+; lowest); INCHK bit 7 once the best is 0 (from then on the list is taken as it stands). The list is not empty.
+; Clobbers A, X, Y, TA, TB.
+PICK:   LDA (INCHK)
+        BII A,80h
+        BZR PKX
+        LDA (MVHIL)
+        STA (PKE1+1)
+        LDA (MVHIH)
+        STA (PKE2+1)
+        LD16 Y, MVCURH, MVCURL
+        LDA YL
+        STA XL
+        LDA YH
+        STA XH
+        LIN X               ; the first entry's score: the best so far
+        STA (TB)
+        LDA YH
+        STA (PKBH)
+        LDA YL
+        STA (PKBL)
+        INC X
+        INC X
+        INC X
+PKL:    LDA XL
+PKE1:   CPI A,0             ; (patched: MVHI's low byte)
+        BZR PK1
+        LDA XH
+PKE2:   CPI A,0             ; (patched: MVHI's high byte)
+        BZS PKD
+PK1:    LDA (X)
+        CPA (TB)
+        BCR PKN             ; lower
+        BZS PKN             ; equal: the first stays
+        STA (TB)            ; a new best
+        LDA XH
+        STA (PKBH)
+        LDA XL
+        STA (PKBL)
+PKN:    INC X
+        INC X
+        INC X
+        INC X
+        BCH PKL
+PKD:    LDA (TB)
+        BZR PKSW
+        LDA (INCHK)         ; the best scores 0: no more scanning in this node
+        ORI A,80h
+        STA (INCHK)
+PKSW:   LDA (PKBL)
+        CPA YL
+        BZR PK7
+        LDA (PKBH)
+        CPA YH
+        BZS PKX
+PK7:    LDA (PKBH)          ; the 4-byte swap of MVCUR's entry (Y) with the best (X)
+        STA XH
+        LDA (PKBL)
+        STA XL
+        LDI A,4
+        STA (TA)
+PK8:    LDA (Y)
+        STA (TB)
+        LDA (X)
+        SIN Y
+        LDA (TB)
+        SIN X
+        ADI (TA),0FFh
+        BZR PK8
+PKX:    RTN
+
+;===================================================================== killers and history
+; SETKIL: this ply's killers into KIL1F-KIL2T
+SETKIL: LDA (PLY)
+        SHL
+        SHL
+        TBLA KILLS
+        LDI YH,0
+        LDI YL,KIL1F
+        TIN
+        TIN
+        TIN
+        TIN
+        RTN
+NOKILL: LDI A,0FFh
+        STA (KIL1F)
+        STA (KIL2F)
+        RTN
+
+; KILUPD: a quiet move that cut off: history[class][to] += DEPTH^2 (at most 36h), and the killers of this ply
+KILUPD: LDA (MFLAG)
+        ANI A,87h
+        BZR KURET
+        LDA (MPC)
+        AEX
+        ORI A,CT_HOR
+        STA XL
+        LDI XH,>CT
+        LDA (MTO)
+        ORA (X)
+        STA (TA)
+        LDA (DEPTH)
+        CPI A,8
+        BCR KUS
+        LDI A,54            ; (SQTAB: d^2 up to 7, then 54)
+        BCH KUS1
+KUS:    TBLA SQTAB
+KUS1:   STA (TB)
+        LDA (TA)
+        STA XL
+        LDI XH,>HIST
+        LDA (TB)
+        REC
+        ADC (X)
+        CPI A,37h
+        BCR KUH2
+        LDI A,36h
+KUH2:   STA (X)
+        LDA (PLY)
+        SHL
+        SHL
+        TBLA KILLS
+        CPA (MFROM)
+        BZR KU1
+        INC XL
+        LDA (X)
+        CPA (MTO)
+        BZS KURET
+        DEC XL
+KU1:    LDA XL              ; killer 1 to killer 2, the move to killer 1
+        STA YL
+        LDA XH
+        STA YH
+        INC YL
+        INC YL
+        LDA (X)
+        SIN Y
+        INC XL
+        LDA (X)
+        STA (Y)
+        DEC XL
+        LDA (MFROM)
+        SIN X
+        LDA (MTO)
+        STA (X)
+KURET:  RTN
+
+;===================================================================== LMR, reverse futility, null move
+; LMRR: A = the reduction R for the move just made (0: none)
+LMRR:   SJP THRT            ; a threat of a winning capture: no reduction
+        BCR LMR0
+        LDI A,0
+        RTN
+LMR0:   LDA (DEPTH)
+        CPI A,3
+        BCS LMR1
+        LDI A,1             ; DEPTH 2: R = 1
+        BCH LMRRT
+LMR1:   CPI A,8             ; DEPTH 3-7: R = 1 + one for each threshold LEGAL reaches
+        BCR LMR2
+        LDI A,7
+LMR2:   SEC
+        SBI A,3
+        STA (TB)
+        TBLA LMRT2
+        STA (TC)
+        LDA (TB)
+        TBLA LMRT3
+        STA (TD)
+        LDA (TB)
+        TBLA LMRT4
+        STA (TE)
+        LDI A,1
+        STA (TB)
+        LDA (LEGAL)
+        CPA (TC)
+        BCR LMR3
+        ADI (TB),1
+        CPA (TD)
+        BCR LMR3
+        ADI (TB),1
+        CPA (TE)
+        BCR LMR3
+        ADI (TB),1
+LMR3:   LDA (TB)
+LMRRT:  STA (TL)            ; at most DEPTH - 1
+        LDA (DEPTH)
+        SEC
+        SBI A,1
+        CPA (TL)
+        BCR LMRRX
+        LDA (TL)
+LMRRX:  RTN
+; RFPRN: reverse futility: C set (RV = BETA) when DEPTH <= RFPD, not in check, BETA no mate bound, and the static
+; score less DEPTH x RFPM still reaches BETA
+RFPRN:  LDA (DEPTH)
+        CPI A,RFPD+1
+        BCS RFNO
+        LDA (INCHK)
+        SHR
+        BCS RFNO
+        LDA (BETAL)         ; no mate bound (BETA within -6000 .. +6000)
+        CPI A,70h
+        LDA (BETAH)
+        SBI A,97h
+        BCS RFNO
+        LDA (BETAL)
+        CPI A,91h
+        LDA (BETAH)
+        SBI A,68h
+        BCR RFNO
+        SJP EVAL
+        LDA (DEPTH)         ; static - margin(DEPTH) >= BETA: cut off
+        TBLA RFPML
+        STA (TL)
+        LDA (DEPTH)
+        TBLA RFPMH
+        STA (TA)
+        LDA (RVL)
+        SEC
+        SBC (TL)
+        STA (TL)
+        LDA (RVH)
+        SBC (TA)
+        BCR RFNO            ; (below the biased zero: no)
+        STA (TA)
+        LDA (TL)
+        CPA (BETAL)
+        LDA (TA)
+        SBC (BETAH)
+        BCR RFNO
+        MV16 RVH, RVL, BETAH, BETAL
+        SEC
+        RTN
+RFNO:   REC
+        RTN
+; NULLMV: C set (RV = BETA) when the null move fails high
+NULLMV: LDA (DEPTH)
+        CPI A,NULLD
+        BCR NMNO
+        LDA (INCHK)
+        SHR
+        BCS NMNO
+        LDA (PLY)
+        CPA (NULLPLY)
+        BZS NMNO
+        LDA (STM)           ; a piece other than pawns and the king
+        SHL
+        STA (TA)
+        LDI A,16
+        STA (TB)
+NM1:    LDA (TA)
+        TBLA PLIST
+        CPI A,0CCh
+        BZS NM2
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        ANI A,7
+        CPI A,1
+        BZS NM2
+        CPI A,3
+        BZR NMMAT
+NM2:    ADI (TA),1
+        ADI (TB),0FFh
+        BZR NM1
+NMNO:   REC
+        RTN
+NMMAT:  SJP EVAL            ; static score >= BETA
+        LDA (RVL)
+        CPA (BETAL)
+        LDA (RVH)
+        SBC (BETAH)
+        BCR NMNO
+        LDA (BETAL)         ; the node's cells on the stack: BETA, DEPTH, MVPUT, HMC, EPSQ, ALPHA
+        PSH A
+        LDA (BETAH)
+        PSH A
+        LDA (DEPTH)
+        PSH A
+        LDA (MVPUTL)
+        PSH A
+        LDA (MVPUTH)
+        PSH A
+        LDA (HMC)
+        PSH A
+        LDA (EPSQ)
+        PSH A
+        LDA (ALPHAL)
+        PSH A
+        LDA (ALPHAH)
+        PSH A
+        LDI A,0CCh          ; the pass: e.p. none, the other side to move
+        STA (EPSQ)
+        LDA (STM)
+        EAI 8
+        STA (STM)
+        LDI A,0
+        STA (HMC)           ; (repetitions do not reach across the pass)
+        LDI A,40h
+        STA (MFLAG)
+        LDI A,0             ; ALPHA, BETA = -BETA, -ALPHA
+        SEC
+        SBC (BETAL)
+        STA (TL)
+        LDI A,0
+        SBC (BETAH)
+        STA (TA)
+        LDI A,0
+        SEC
+        SBC (ALPHAL)
+        STA (BETAL)
+        LDI A,0
+        SBC (ALPHAH)
+        STA (BETAH)
+        LDA (TL)
+        STA (ALPHAL)
+        LDA (TA)
+        STA (ALPHAH)
+        LDA (DEPTH)         ; DEPTH - 1 - R (R = 2), at least 0
+        SEC
+        SBI A,3
+        BCS NM3
+        LDI A,0
+NM3:    STA (DEPTH)
+        FRAME F_RD          ; no LMR mark for the null child
+        LDI A,0
+        STA (X)
+        PLYUP
+        LDA (PLY)
+        STA (NULLPLY)
+        SJP SEARCH
+        PLYDN
+        LDI A,0FFh
+        STA (NULLPLY)
+        NEG16 RVH, RVL      ; v = -RV
+        LDA (STM)           ; the side back
+        EAI 8
+        STA (STM)
+        POP A
+        STA (ALPHAH)
+        POP A
+        STA (ALPHAL)
+        POP A
+        STA (EPSQ)
+        POP A
+        STA (HMC)
+        POP A
+        STA (MVPUTH)
+        POP A
+        STA (MVPUTL)
+        POP A
+        STA (DEPTH)
+        POP A
+        STA (BETAH)
+        POP A
+        STA (BETAL)
+        LDI A,0             ; the node is not in check
+        STA (INCHK)
+        LDA (ABORT)
+        BZR NMN2
+        LDA (RVL)           ; v >= BETA: cut off
+        CPA (BETAL)
+        LDA (RVH)
+        SBC (BETAH)
+        BCR NMN2
+        MV16 RVH, RVL, BETAH, BETAL
+        SEC
+        RTN
+NMN2:   REC
+        RTN
+
+;===================================================================== REPB
+; REPB: a repetition of the position in the search path or the game, from the moves alone (no key): walk the
+; moves back on a walk board REPE (the content at the square, its stamp 8 cells on); RND counts the touched squares
+; that differ from BRD. A = 0 (Z): a repetition; 1 (NZ): none.
+REPB:   ADI (RGEN),1        ; a new walk: a new stamp (0 is never one: on the wrap the stamps are cleared)
+        BZR RB0
+        LDI XH,>REPE
+        LDI XL,0
+RBC:    LDI A,0
+        SIN X
+        LDA XL
+        BZR RBC
+        ADI (RGEN),1
+RB0:    LDI A,0
+        STA (RND)
+        STA (RK)
+        STA (RGI)
+        MV16 RUH, RUL, UPTRH, UPTRL
+RB1:    ADI (RK),1          ; the next move back
+        LDA (RUL)           ; the path is walked: the game's moves
+        CPI A,<UNDO
+        BZR RB2
+        LDA (RUH)
+        CPI A,>UNDO
+        BZR RB2
+        JMP RBG
+RB2:    LDA (RUL)
+        SEC
+        SBI A,RECLEN
+        STA (RUL)
+        STA XL
+        LDA (RUH)
+        SBI A,0
+        STA (RUH)
+        STA XH
+        LIN X
+        STA (RF)
+        LIN X
+        STA (RT)
+        LDA (X)             ; the flag
+        ANI A,40h           ; castling: no repetition across it
+        BZR RBNO
+        SJP RBSTEP
+        LDA (RK)            ; an even k >= 4: compare
+        SHR
+        BCS RBNX
+        LDA (RK)
+        CPI A,4
+        BCR RBNX
+        LDA (RND)
+        BZR RBNX
+        LDA (RUL)           ; the record's CASTL (+8) and EPSQ (+9)
+        REC
+        ADI A,CASTL
+        STA XL
+        LDA (RUH)
+        ADI A,0
+        STA XH
+        LIN X
+        CPA (CASTL)
+        BZR RBNX
+        LDA (X)
+        BII A,80h
+        BZR RBYES           ; no e.p. square (CCh)
+RBNX:   LDA (HMC)           ; the window ends at the last irreversible move; RND must still be able to reach 0
+        SEC
+        SBC (RK)
+        BZS RBNO
+        BCR RBNO
+        SHL
+        BCS RB1J            ; (2 (HMC - k) >= 256)
+        CPA (RND)
+        BCS RB1J
+RBNO:   LDI A,1
+        RTN
+RB1J:   JMP RB1
+RBYES:  LDI A,0
+        RTN
+RBG:    LDA (RGI)           ; the game's moves: PT2 = GAME + 3 NPLY at the first, then 3 less each
+        BZR RBG1
+        ADI (RGI),1
+        SJP GMADR
+        MV16 RGNH, RGNL, NPLYH, NPLYL
+RBG1:   LDA (RGNL)          ; RGN - 1: the index of the move walked back
+        SEC
+        SBI A,1
+        STA (RGNL)
+        LDA (RGNH)
+        SBI A,0
+        STA (RGNH)
+        LDA (PT2L)          ; PT2 - 3; below GAME: the record's start, no more moves
+        SEC
+        SBI A,3
+        STA (PT2L)
+        STA XL
+        LDA (PT2H)
+        SBI A,0
+        STA (PT2H)
+        STA XH
+        CPI A,>GAME
+        BCR RBNO
+        BZR RBG0
+        LDA XL
+        CPI A,<GAME
+        BCR RBNO
+RBG0:   LIN X
+        STA (RF)
+        LIN X
+        STA (RT)
+        LDA (X)
+        ANI A,40h           ; castling
+        BZR RBNO
+        LDI A,0FFh          ; the rights the move keeps (as MAKE's MK9)
+        STA (TL)
+        LDA (RF)
+        SJP CRAND
+        LDA (RT)
+        SJP CRAND
+        LDA (TL)
+        EAI 0FFh            ; the rights it would take, which this position lacks: it may have taken them
+        ANI A,0Fh
+        STA (RP)
+        LDA (CASTL)
+        EAI 0Fh
+        AND (RP)
+        BZS RBG2
+        STA (RP)            ; such a right: the walk stops if this very move took it (GCLOST), else it was gone
+        LDI XH,0
+        LDI XL,GCLOST
+RBG3:   LDA (RP)
+        SHR
+        STA (RP)
+        BCR RBG4
+        LDA (X)
+        CPA (RGNL)
+        BZR RBG4
+        INC XL
+        LDA (X)
+        DEC XL
+        CPA (RGNH)
+        BZS RBGNO
+RBG4:   INC XL
+        INC XL
+        LDA XL
+        CPI A,GCLOST+8
+        BZR RBG3
+RBG2:   SJP RBSTEP
+        LDA (RK)
+        SHR
+        BCS RBGX
+        LDA (RK)
+        CPI A,4
+        BCR RBGX
+        LDA (RND)
+        BZR RBGX
+        LDA (RK)            ; the position after the last irreversible move: an e.p. square after a double step
+        CPA (HMC)
+        BZR RBGYES
+        LDA (PT2L)          ; the move before it: (PT2) - 3, at or above GAME
+        SEC
+        SBI A,3
+        STA XL
+        LDA (PT2H)
+        SBI A,0
+        STA XH
+        CPI A,>GAME
+        BCR RBGNO
+        BZR RBG5
+        LDA XL
+        CPI A,<GAME
+        BCR RBGNO
+RBG5:   INC X
+        INC X
+        LDA (X)
+        ANI A,20h
+        BZS RBGYES
+RBGNO:  LDI A,1
+        RTN
+RBGYES: LDI A,0
+        RTN
+RBGX:   JMP RBNX
+; RBSTEP: the walk board one move back: the piece on RT goes back to RF, RT empties (keeps the count RND)
+RBSTEP: LDA (RT)
+        SJP RBGET
+        STA (RP)
+        LDA (RT)
+        STA (TA)
+        LDI A,0
+        SJP RBSET
+        LDA (RF)
+        STA (TA)
+        LDA (RP)
+; RBSET: square TA := A on the walk board, RND kept as the count of the squares that differ from BRD
+RBSET:  STA (RVS)
+        LDA (TA)
+        SJP RBGET
+        CPA (TB)            ; (RBGET leaves BRD[TA] in TB)
+        BZS RBS1
+        ADI (RND),0FFh      ; it differed
+RBS1:   LDI XH,>REPE
+        LDA (TA)
+        STA XL
+        LDA (RVS)
+        STA (X)
+        LDA XL
+        ORI A,8
+        STA XL
+        LDA (RGEN)
+        STA (X)
+        LDA (RVS)
+        CPA (TB)
+        BZS RBS2
+        ADI (RND),1         ; it differs
+RBS2:   RTN
+; RBGET: A = the walk board's content of square A (BRD's when not stamped in this walk); TB = BRD[A]. Clobbers X.
+RBGET:  STA XL
+        LDI XH,>BRD
+        LDA (X)
+        STA (TB)
+        LDI XH,>REPE
+        LDA XL
+        ORI A,8
+        STA XL
+        LDA (X)
+        CPA (RGEN)
+        BZR RBG9
+        LDA XL
+        ANI A,0F7h
+        STA XL
+        LDA (X)
+        RTN
+RBG9:   LDA (TB)
+        RTN
+
+;===================================================================== the clock
+; NCS: every 16 nodes: the elapsed time is the node count / 16 (the PC-1500 has no free-running timer the engine may
+; read cheaply; a move's budget is given in nodes); at TLIM the search is aborted.
+NCS:    LDA (NODES+1)
+        AEX
+        ANI A,0F0h
+        STA (TA)
+        LDA (NODES)
+        AEX
+        ANI A,0Fh
+        ORA (TA)
+        STA (TA)            ; the low byte of NODES / 16
+        LDA (NODES+2)
+        AEX
+        ANI A,0F0h
+        STA (TB)
+        LDA (NODES+1)
+        AEX
+        ANI A,0Fh
+        ORA (TB)            ; the high byte
+        CPA (TLIMH)
+        BCR NC3
+        BZR NC2
+        LDA (TA)
+        CPA (TLIML)
+        BCR NC3
+NC2:    LDI A,1
+        STA (ABORT)
+NC3:    RTN

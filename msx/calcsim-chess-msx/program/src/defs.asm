@@ -7,8 +7,8 @@
 ;
 ;   0000h-00FFh  our page-0 vectors once RAM is in page 0 (0038h JP ISR0,
 ;                ISR0 at 0070h, 0066h RETN)
-;   0100h-3CFFh  the engine program (CHESSENG.BIN), 3D00h-7FFFh its tables
-;                and RAM
+;   0100h-3FFFh  the engine program (CHESSENG.BIN; 0100h-3CFFh up to 2026.4),
+;                then its tables and RAM to 7FFFh
 ;   8000h-CFFFh  this program (the BLOAD image), resident part first,
 ;                init-only data last
 ;   C000h-CFFFh  after start: the files' read buffer (title time), then the
@@ -56,6 +56,11 @@ FSHIM   EQU 0D880h      ; Disk BASIC's entry DOSENT, at the bottom of the UI's s
 BDOS    EQU 0F37Dh      ; Disk BASIC's system call entry (C = function)
         ENDIF
 HREAD   EQU 0FF07h      ; H.READ: BASIC's "Ok"; the cartridge starts from its first call (cart.asm)
+LDRFLG  EQU 0DB40h      ; (2026.3 r4) how the cartridge started (cart.asm): 0FFh by the BIOS or BASIC, 1 by a
+                        ; loader, 2 by a loader and its files are in VRAM (fshim.asm STAGEP). In the stack's
+                        ; room above the file shim and below the stack's deepest measured use (DC6Eh); CREADY
+                        ; writes it before anything else of the program runs, and SYSINIT does not clear it.
+HSTKE   EQU 0FEDAh      ; H.STKE: a loader pushes its address as the return of a cartridge's INIT (cart.asm CLOADR)
 HIMEM   EQU 0FC4Ah
 JIFFY   EQU 0FC9Eh      ; the BIOS's frame counter (before TAKEOVR)
 EXPTBL  EQU 0FCC1h      ; per primary slot: 80h if expanded
@@ -68,7 +73,8 @@ RG9SAV  EQU 0FFE8h      ; the BIOS's copy of VDP R#9 (bit 1: 50 Hz)
 GAMEBUF EQU 0C000h
 ENGBUF  EQU 0C000h      ; title time only: the engine file's chunks
 ENGCHK  EQU 1000h       ; chunk size
-; The game's two records (calcsim #4068). Every ply is kept twice: as the engine's move (3 bytes: from, to, flag;
+; The game's two records (2026.3). Every ply is kept twice: as the engine's move
+; (3 bytes: from, to, flag;
 ; take back, forward and GAME.SAV replay it) and as its SAN (at most 7 characters and 00h, for the move list and
 ; the PGN). 2026.1 and 2026.2 kept both in C000h-CCE3h, 8 + 3 bytes for each of 300 plies, and nothing stopped a
 ; game at ply 300. The Lichess game bFSg7QbR (13 Dec 2026, a bot against a bot) reached ply 310: the SAN of ply 300
@@ -115,6 +121,13 @@ SANRB   EQU T32 + 4     ; game.asm: one ply's SAN between VRAM and its reader or
 SCR3END EQU SANRB + 8
         ASSERT EBBUF + 64 + UPOSLN <= SCR3
         ASSERT SCR3END <= 0D000h
+        IFNDEF  AVGLV
+        DEFINE  AVGLV 1         ; 1: a level's seconds are an average (avg.asm); 0: a limit, the program as in 2026.6
+        ENDIF
+        IF AVGLV
+AVCODE  EQU SCR3END             ; avg.asm's code, from the end of DATLOAD on; it ends below D000h
+AVVRAM  EQU 0FB00h              ; ... until then in VRAM page 0, behind the sprite attributes (FA00h-FA7Fh)
+        ENDIF
         ASSERT (NIB2 & 1Fh) = 0
 E_BRD   EQU UBRD        ; (the names the drawing code used for the engine's own cells)
 E_STM   EQU USTM
@@ -225,7 +238,7 @@ DKSP    DS 2           ; ... its stack pointer (for the abort exit)
 DKO1    DS 2           ; ... the disk ROM's three exits as they were
 DKO2    DS 2
 DKO3    DS 2
-DKHIT   DS 1           ; ... 1: a physical error came (DKCODE: the disk ROM's error byte)
+DKHIT   DS 1           ; ... 1: a physical error came (DKCODE: the disk ROM's error byte); 2: no BDOS (cartridge)
 DKCODE  DS 1
 PGNERR  DS 1           ; PGNSAVE: the first write failure (DK_*)
 PGNP    DS 2           ; ... the buffer's fill pointer
@@ -266,6 +279,12 @@ RESB    DS RESLEN      ; the last ENG_THINK's result block (engapi.asm R_*)
 GSFLIP  DS 1           ; GETSTR's two string buffers, used in turn
 GSB0    DS GSBLEN
 GSB1    DS GSBLEN
+        IF AVGLV
+AVT     DS 2           ; avg.asm: the level's average, ticks
+BANK    DS 2           ; ... the time saved against it
+ASLK    DS 2           ; ... the time left to the bound of L a move
+AVLV    DS 1           ; ... the level they belong to, 0: start empty
+        ENDIF
 DOS2    DS 1           ; 1: the disk system is MSX-DOS 2 (SYSINIT asks BDOS 6Fh); DSKCALL then keeps off F1E6h
         IFDEF   CART
 CARTSL  DS 1           ; the cartridge's slot id (cart.asm CINIT leaves it in H.READ + 1)

@@ -18,7 +18,7 @@ save and start a machine-code program:
 
 All three were run on the project's IBM 5100 model with IBM's ROS: a 22-byte PALM program was keyed in with Alter and
 started with BR; it was then dumped to a tape file with C CMD 9, the machine was restarted, the file was loaded back
-with C CMD 8 and started again. Both runs put the text CHESS 5100 on the screen (evidence below).
+with C CMD 8 and started again. Both runs put the text `CHESS 5100` on the screen (evidence below).
 
 A machine-code chess program can therefore be distributed the way IBM distributed its own diagnostics: as a tape
 file, loaded with C CMD 8 and started with BR. The session is a service-mode session (DCP1 diagnostic mode). Once it
@@ -104,11 +104,11 @@ dump) are on pp. 4-34 and 4-35.
 
 ## Result
 
-The proposal below was carried out on 8 Dec 2026. `../chess-palm` is the chess engine in PALM, built with the
-project's assembler. It is file 3 of the cartridge, a DCP1 storage dump, and runs on a 16 KiB 5100 after C CMD 8 and
-Branch. Its keyboard path is described in `../chess-palm/DESIGN.md`. In DCP1's branch state a key halts level 0, so
-the program first puts the ROS keyboard routine into BASIC's state and then reads the key codes the routine leaves at
-X'00A1'.
+The proposal below was carried out on 8 Dec 2026. `../calcsim-chess-ibm5100/palm` is the chess engine in PALM, built
+with the project's assembler. It is file 3 of the cartridge, a DCP1 storage dump, and runs on a 16 KiB 5100 after C
+CMD 8 and Branch. Its keyboard path is described in `../calcsim-chess-ibm5100/palm/DESIGN.md`. In DCP1's branch
+state a key halts level 0, so the program first puts the ROS keyboard routine into BASIC's state and then reads the
+key codes the routine leaves at X'00A1'.
 
 ## Proposal for part 3
 

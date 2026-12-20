@@ -1,0 +1,21 @@
+Xaver, the Z80 chess engine: notice on its parts and their terms
+
+1. The engine
+
+   The source (engine/src), the tools (engine/tools), build.sh and the
+   documents are the project's own work, MIT (LICENSE), derived from
+   MicroChess, Copyright 1976 Peter Jennings, benlo.com.
+
+2. The opening book
+
+   engine/data/book.bin is CalcSim Chess C64's opening book in this engine's
+   format. Its lines were taken from lichess-org/chess-openings
+   (https://github.com/lichess-org/chess-openings, commit 48a8c0e7),
+   CC0-1.0.
+
+3. The piece-square tables
+
+   engine/src/pst-t4.asm, pst-t11.asm and pst-t11ks.asm are CalcSim Chess
+   C64's tuned tables (the project's own work, MIT); pst-t0.asm holds Tomasz
+   Michniewski's "Simplified Evaluation Function" values as published on the
+   Chess Programming Wiki.

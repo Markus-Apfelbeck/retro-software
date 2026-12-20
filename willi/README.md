@@ -1,0 +1,174 @@
+# Willi
+
+Willi is the chess engine of the CalcSim project for the Motorola 68000 family: one source tree from
+which every 68k machine builds its chess program, so that the engine is developed, measured and
+strengthened in one place. It is what LEO is for the 6502 (C64, VC 20, NES) and Xaver for the Z80 and
+R800 (MSX).
+
+| Program | Machine | Processor | Status |
+|---|---|---|---|
+| CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | runs Willi I; its front end follows in `next/calcsim-chess-next/` |
+| CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
+| CalcSim Chess Amiga | A500 to A4000 | 68000 to 68060 | planned |
+| CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
+| `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
+
+The current version is **Willi III** (`CHANGELOG.md`): the full profile for the 68020 and later;
+the light profile for the 68000 and 68010 is still Willi II light (section "Profiles"). The
+programs above still run Willi I.
+
+## What is in it
+
+```
+c/                  the engine in C89: the reference that defines the search
+  config.h          what differs between targets, as settings (-DDNIX: the DIAB DS90; the profile)
+  asm68k.h          which routines come from assembly, one switch each
+uci/                the command-line program (main.c) and its UCI dialogue (uci.c)
+m68k/
+  68020-040/        the hand-scheduled routines for the 68020, 68030, 68040 and 68060
+  68020-030/        the same routines in the forms the 68020 and 68030 run faster (to68030.py)
+  68000/            the same routines for the 68000 and 68010
+  layout.h          the structure offsets the routines assume (checked at start-up)
+  gen/              gen_asm68k.py, which writes both sets; to68000.py, the 68000 back end;
+                    dnix2gas.py, which lets GNU as read the 68000 set
+tests/              signatures.json (the versions' signatures), check.py, the perft suite, the A/B positions
+  m68k/             the engine freestanding on the 680x0 models of tools/m68k-run: run.py, identity.c,
+                    a small C library (libc.c), the start-up code and the linker script
+tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
+                    for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py
+docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
+                    ABI.md (the routines' C and register entries)
+build.sh, Makefile  the host build and every check
+```
+
+**The engine.** A 0x88 board with piece lists; iterative deepening with aspiration windows,
+principal variation search, a transposition table (also in the quiescence), quiescence with
+static exchange evaluation, staged move picking by killers, countermove, a bounded history and
+a continuation history, check extension, adaptive verified null move, reverse futility and
+futility pruning, late-move pruning and late move reductions, under a threat policy that never
+prunes or reduces a move that answers a threat; a tapered evaluation with mobility and an attack
+on the king, its weights fitted to game results (Texel's method). The sources cite the
+literature each technique comes from.
+
+**The C is the specification.** Every routine in assembly has a C twin that it must equal: built
+with `-DASM68K_CHECK`, the engine runs both on every call and stops at the first difference. A
+speed step that changes a single node is a failed step. That is what lets the assembly grow
+routine by routine without a playing test for each step.
+
+**The assembly is generated.** `m68k/gen/gen_asm68k.py` writes the routines, so that the step
+tables come from the same numbers as the C and the structure offsets are written in one place;
+the 68020-030 set is the 68020-040 set with the forms the 68020 and 68030 run faster
+(`to68030.py`: no long immediate where a free register takes a MOVEQ, LEA for ADDA.W #, TST for
+CMP #0, each where the result cannot differ); the 68000 set is the 68020-040 set translated by
+`to68000.py`, with 68000 forms written where the
+translation cannot express an operand. The generated files are committed (the machines build
+them without Python) and `build.sh` checks that they are the generator's output.
+Routines written for the 68000 baseline (the first: `pawnfill.s`) use 68000 instructions only: both
+sets carry the same instructions, in each assembler's spelling.
+
+**One tree, several compilers.** The C builds unchanged with NeXT cc 2.7.2.1 (OPENSTEP 4.2), with
+the 1989 Diab D-CC of D-NIX 5.3 (`-DDNIX`) and with any modern C compiler. `c/config.h` lists what
+differs and why; no source is edited for a port.
+
+## Profiles
+
+A Willi II change is kept only if it gains more than it costs, and on the 68000 the cost is counted in
+clocks as well as in nodes: a term that makes every node dearer has to win that time back. Two of
+Willi II's terms do not on the 68000: mobility and the attack on the king are computed in C, and with
+either on the evaluation leaves its assembly routine, which triples the clocks a node (2.6 times on
+the 68040); the table in the quiescence, with a 512 KB machine's small table, also lost at equal
+68000 time. Willi II
+therefore comes in profiles, chosen per machine when the engine is built (`c/config.h`,
+`WILLI_PROFILE`; the default follows the processor the compiler targets) and switchable when it
+starts (the UCI option `Profile`, or `willi bench D Profile=light`):
+
+| Profile | Default for | What is on | Tables |
+|---|---|---|---|
+| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, and LazyEval (Willi III) | the build's (`WILLI_TT_MB`, 8 MB by default) |
+| `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack, QSearchTT and the continuation history | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
+| `willi-I` | (the reference) | Willi I, node for node | |
+
+The light profile is built to run in a machine of 512 KB in all: the continuation history's table
+(1,179,648 bytes) is left out of the build, and the pawn table is 38,912 bytes instead of 622,592.
+`tests/m68k/run.py` runs it on the 68000 model with 512 KB of RAM.
+
+Measured against Willi I at 50,000 nodes a move: full +241.3 Elo [+227.3, +256.0], light (as it runs
+in 512 KB) +152.1 [+136.3, +168.5]. At equal time, by the clocks a node of the processor models and
++160.4 Elo a doubling of nodes: full about -20 on the 68000 and +18 on the 68040, light about +147
+on the 68000 and +146 on the 68040. The 512 KB floor costs light about 44.5 Elo [24.7, 64.6] at
+fixed nodes (an interim figure from 314 pairs). Each profile is a version with its
+own signatures, and each was measured against Willi I at fixed nodes and converted to equal time
+(`CHANGELOG.md`, `docs/MEASUREMENTS.md`): by those estimates the light profile is the stronger one at
+equal time on every 68k processor; the full profile is the default for the 68020 and later as decided
+for this release, and the stronger one only where nodes, not time, are counted.
+
+Willi III (19 Dec 2026) measured the full profile at equal 68040 time directly, by self-play
+against Willi II as released, each side with the nodes the same 68040 time buys: mobility and the
+king attack cost more time than they gain even when evaluated lazily (-25.3 Elo [-37.0, -13.8]),
+and the full profile without them, LazyEval on, is **+180.0 Elo [+168.1, +192.2]** stronger than
+Willi II at equal 68040 time (2,726 games). Its clocks a node on the 68040 are about Willi I's.
+
+## Versions and signatures
+
+A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
+Willi II light, Willi III) and table size,
+the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
+into one number), the perft suite's sum, the tree self-test and the search's A/B test. Every
+build of every machine must reproduce them:
+
+```
+build/willi bench 6               bench total d6 nodes 195172 signature d263c620
+build/willi bench 6 Hash=1        bench total d6 nodes 195480 signature 2dea006e
+build/willi bench 6 Profile=light bench total d6 nodes 233594 signature 2e28cdbb
+build/willi bench 6 Profile=willi-I  bench total d6 nodes 369953 signature d9cad803
+```
+
+Willi I is not only a commit in the history: every tree since Willi II searches it node for node with
+all of Willi II's options off (`Profile=willi-I`, or a build with `-DWILLI_PROFILE=0`), and
+`build.sh` checks that build against Willi I's signatures.
+
+A change of play makes a new version only after a self-play test against the version before
+(`CHANGELOG.md` says how). Speed work, new routines and new machines search the same tree and
+keep the version.
+
+## Build it
+
+On a host with Python 3, make and a C compiler:
+
+```
+sh willi/build.sh
+```
+
+It checks the public-text rules, generates the routines, the KPK bitbase and the reduction table
+again and compares them with the committed files, builds the C as strict C89 five times (Willi III
+and Willi II light on the host, Willi II from the first by its options, the DS90's configuration, Willi I in both configurations) and runs each
+against its version in `tests/signatures.json` (about a minute). With
+GNU as for m68k installed (`binutils-m68k-linux-gnu`) it also assembles both routine sets.
+
+With the m68k cross compiler (`gcc-m68k-linux-gnu`) and Rust's cargo as well, it runs the engine on
+the 68000, 68010, 68020, 68030 and 68040 models of [`tools/m68k-run`](../tools/m68k-run/README.md), the
+project's own processor models (about three minutes more): each processor runs a build in C, a
+build with every assembly routine checked against its C on every call, and a build with the
+routines alone, and every one must search the host's tree node for node (`tests/m68k/run.py`).
+The 68000 and 68010 run the DIAB DS90's configuration and the 68000 routines (the light profile),
+the 68020 and 68030 the default configuration and the 68020-030 routines, the 68040 the default
+configuration and the 68020-040 routines (the full profile). Two more runs: the light profile on
+the 68000 with 512 KB of RAM in all and a 64 KB table, and Willi I with every routine beside its C
+on the 68000, 68030 and 68040 (with Willi II's terms off, the evaluation and the quiescence stay in
+their routines, so this is where those two are compared with their C). CI runs all of it.
+
+The program alone: `make -C willi` builds `willi/build/willi`; `make -C willi B=build-dnix
+CFLAGS="-O2 -DDNIX"` the DS90's configuration. On a NeXT, inside OPENSTEP 4.2 with its Developer
+tools: `make CC=cc CFLAGS="-O3 -fomit-frame-pointer -m68040" CODEMODEL=-static ASM68K=-DASM68K`
+(GNU make; the Makefile's head explains each setting).
+
+```
+willi                     the UCI engine
+willi bench D [OPT=VAL]   the bench positions to depth D, with UCI options
+willi perft D [FEN]       leaf count;  willi verify D [FEN]: the tree self-test
+willi suite FILE D        every position of a perft suite to depth D
+```
+
+## Licence
+
+MIT (`LICENSE`); what the engine owes to others is in `NOTICE`, where it came from in `PROVENANCE`.

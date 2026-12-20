@@ -104,6 +104,9 @@ ENGNAM: DB      "CHESSENGBIN"
 ; main ROM's slot (BASIC in page 1). Interrupts must be off: with RAM in page 0
 ; the BIOS's interrupt routine is gone. All registers but AF kept.
 ;------------------------------------------------------------------------------
+        IFDEF   CART
+RAMIN:  jp      RAMINP                  ; (2026.3 r4) in page 3 (fshim.asm), for a loader's start
+        ELSE
 RAMIN:  push    bc
         ld      a,(RAM0)                ; RAMAD0/RAMAD1, as the disk ROM found them at boot
         ld      c,0
@@ -113,6 +116,8 @@ RAMIN:  push    bc
         call    SETSLT
         pop     bc
         ret
+        ENDIF
+; ROMIN: pages 0 and 1 back to the main ROM's slot (see RAMIN above).
 ROMIN:  push    bc
         ld      a,(ROMSLT)              ; the main ROM's slot for page 0, BASIC's for page 1
         ld      c,0
@@ -369,6 +374,8 @@ ISR0K:
         call    KQSCAN
         ENDIF
         jr      ISR0X
+; KQSCAN: scan the keyboard matrix row by row (PPI port C selects the row, port
+; B reads it) and queue every key that went down since the last scan.
 KQSCAN: push    bc
         push    de
         ld      hl,KQPRV
@@ -407,7 +414,36 @@ KQSCAN: push    bc
         pop     bc
         ret
 ; KQPUT: queue key E (dropped when the queue is full)
-;   Clobbers: AF, DE.
+;   Clobbers: AF.
+        IF AVGLV
+; The entry is the key code x 2 + 1 with SHIFT up, + 0 with SHIFT down: SHIFT as it is in this scan, not when the
+; program takes the key out (calcsim #4603). The entry lies at the new write index. Port B is read again for row 6
+; because KQPRV's copy of it is a scan old while the rows before it are scanned.
+KQPUT:  push    hl
+        ld      hl,KQW
+        ld      a,(hl)
+        inc     a                       ; a ring of 16 entries: write index + 1 mod 16
+        and     15
+        dec     l                       ; KQR
+        cp      (hl)                    ; full (it would meet the read index): the key is dropped
+        jr      z,.f
+        inc     l
+        ld      (hl),a
+        add     a,LOW KQ
+        ld      l,a                     ; HL = the entry
+        in      a,(PPIC)                ; row 6, as KQSCAN selects a row (it selects its next one itself)
+        and     0F0h
+        or      6
+        out     (PPIC),a
+        in      a,(PPIB)
+        rra                             ; carry = SHIFT up
+        ld      a,e
+        adc     a,a
+        ld      (hl),a
+.f:     pop     hl
+        ret
+        ASSERT  KQR = KQ + 16 && KQW = KQR + 1 && HIGH KQ = HIGH KQW, "KQPUT counts in L alone"
+        ELSE
 KQPUT:  push    hl
         ld      a,(KQW)
         ld      l,a
@@ -427,8 +463,10 @@ KQPUT:  push    hl
         ld      (hl),e
 .f:     pop     hl
         ret
+        ENDIF
 ISR0END:
         ENT
+        ; 8 bytes are left here with the average levels (ISR0END = 00F8h)
         ASSERT  ISR0END <= 0100h, "the page-0 interrupt reaches the engine"
 
 ; ISRUI: the frame interrupt's rest outside engine calls (page 2 is the program's):
@@ -469,7 +507,8 @@ ISRUI:  call    KQSCAN
 ; before it, so a key held at its end still counts as new). KQSCAN and KQPUT
 ; are assembled into the page-0 block with ISR0 (they must run while page 2
 ; holds an engine segment).
-; KGET takes the oldest key (0FFh: none); KQFLUSH empties the queue.
+; KGET takes the oldest key (0FFh: none) and leaves in KGSH whether SHIFT was down
+; when the key went down; KQFLUSH empties the queue.
 ; [MSX2 Technical Handbook, ch. 5: the keyboard matrix through PPI ports A9h/AAh]
 ;------------------------------------------------------------------------------
         IFDEF   BARE
@@ -479,6 +518,10 @@ ISRUI:  call    KQSCAN
 KGET:   push    hl
         push    bc
         push    de
+        IF AVGLV
+        ld      a,(KEYNOW+6)            ; bit 0: SHIFT, 0 = down
+        ld      (KGSH),a
+        ENDIF
         ld      hl,KLIST
 .b:     ld      a,(hl)
         inc     hl
@@ -496,6 +539,8 @@ KGET:   push    hl
         pop     hl
         ret
         ELSE
+; KGET: the oldest queued key in A (0FFh: none), interrupts off while the ring's
+; indices are read.
 KGET:   di
         push    hl
         ld      a,(KQR)                 ; read index = write index: the queue is empty (0FFh)
@@ -508,16 +553,27 @@ KGET:   di
         inc     a                       ; the ring's next entry, mod 16
         and     15
         ld      (KQR),a
+        IF AVGLV
+        ld      l,a                     ; KQPUT writes at the new index
+        ENDIF
         ld      h,0
         push    de
         ld      de,KQ
         add     hl,de
         pop     de
         ld      a,(hl)
+        IF AVGLV
+        ld      (KGSH),a                ; bit 0: SHIFT, 0 = down
+        srl     a                       ; the key code
+        ENDIF
 .x:     pop     hl
         ei
         ret
         ENDIF
+        IF AVGLV
+KGSH:   DB      1               ; the last key KGET took: bit 0 = 0 if SHIFT was down with it
+        ENDIF
+; KQFLUSH: empty the key queue (read index := write index).
 KQFLUSH:
         di
         ld      a,(KQW)
@@ -613,6 +669,7 @@ KDOWN:  call    KBIT
         cpl
         and     c
         ret
+; KNEW: NZ if key A went down since the last scan (down now, up before).
 KNEW:   call    KBIT
         ld      a,(hl)                  ; now: 0 = pressed
         cpl
@@ -623,6 +680,8 @@ KNEW:   call    KBIT
         ld      a,(hl)                  ; before: 1 = up
         and     c
         ret
+; KBIT: HL = the row byte of key A in KEYNOW (A / 8), C = its bit mask (A mod
+; 8).
 KBIT:   ld      b,a
         rrca
         rrca

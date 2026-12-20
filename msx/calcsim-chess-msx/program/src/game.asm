@@ -15,8 +15,8 @@
 ; piece of the same kind reaches the target (SANAMB), x for a capture, the
 ; promotion, + or # from the engine's state after the move [1].
 ;
-; Levels. 1, 2, 5, 10, 30 or 60 seconds a move (F5 or the Level menu; the
-; game starts at level 3, 5 s). The computer's clock is charged with the
+; Levels. 1, 2, 5, 10, 30 or 60 seconds a move on average (avg.asm; F5 or the
+; Level menu; the game starts at level 3, 5 s). The computer's clock is charged with the
 ; ticks the engine reports, the player's runs once per second outside the
 ; search. On the NMS 8245 (PAL, Z80) the 5-second reply to 1.e4 searched
 ; 1,792 nodes with the first engine (10-11 Dec 2026) and 1,280 with the LEO
@@ -26,8 +26,10 @@
 ;     Guide", 1994, section 8.2.3 (SAN).
 ;==============================================================================
 
+        IF AVGLV = 0                    ; (else in avg.asm)
 ; seconds per move of levels 1-6 (index 0 is the stub player)
 LEVSEC: DB      0, 1, 2, 5, 10, 30, 60
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; GAMEINI - the interface's state at start (computer plays Black, cursor on
@@ -52,6 +54,8 @@ GAMEINI:
         ld      (MSX),hl
         ld      a,100
         ld      (MSY),a
+; NEWGAME: a new game: the engine's start position, the record, the clocks and
+; the marks cleared.
 NEWGAME:
         call    ENG_NEW
         ld      hl,0
@@ -273,7 +277,7 @@ EVENT:  or      a                       ; EV_NONE: nothing to do (most frames)
         ret
 .k7:    cp      K_RET
         jr      nz,.k8
-        ld      a,(HINTF)               ; RETURN plays a shown hint (CHESS64 LEO II's rule) ...
+        ld      a,(HINTF)               ; RETURN plays a shown hint (CalcSim Chess C64 LEO II's rule) ...
         cp      64
         jp      c,PLAYHNT
         jr      .curs                   ; ... else it acts as SPACE on the cursor
@@ -299,8 +303,8 @@ EVENT:  or      a                       ; EV_NONE: nothing to do (most frames)
         xor     a                       ; else the Game menu opens
         ld      b,1
         jp      MENU
-.esc:   call    CLRMARK
-        jp      CLRDRAW
+.esc:   call    CLRMARK                 ; then on into CLRDRAW (2026.6: the jump to it dropped, for the room that the
+                                        ; longer name "Xaver III.1" (panel.asm NAMEF) needed below GAMEBUF)
 
 ; CLRDRAW: status back to normal, board and panel refreshed
 ;   Clobbers: AF, BC, DE, HL, IX, IY.
@@ -466,6 +470,8 @@ TRYMV:  ld      a,b
 ;------------------------------------------------------------------------------
 DOMOVE: ld      a,1
         jr      DOM0
+; DOQUIET: play the move at HL without the move sound (DOMOVE plays it with the
+; sound).
 DOQUIET:
         xor     a
 DOM0:   ld      (DOLOUD),a
@@ -619,7 +625,11 @@ COMPMV: ld      a,S_THINKING
         xor     a
         ld      (THDEP),a
         call    DRAWSTAT
+        IF AVGLV
+        call    AVGLIM                  ; HL = the hard, BC = the soft limit (avg.asm)
+        ELSE
         call    LVTICKS                 ; HL = ticks for the level
+        ENDIF
         call    ENG_THINK
         ld      hl,(RESB+R_TICKS)       ; time used: to the computer's clock
         ld      (TICKSL),hl
@@ -628,7 +638,11 @@ COMPMV: ld      a,S_THINKING
         ld      hl,(RESB+R_NODES+2)
         ld      (NODESL+2),hl
         call    ADDCLK
+        IF AVGLV
+        call    AVGAFT                  ; the move's time into the manager's accounts, then STACC
+        ELSE
         call    STACC
+        ENDIF
         ld      a,(RESB+R_DEPTH)
         ld      (THDEP),a
         ld      a,(RESB+R_BEST)
@@ -680,6 +694,7 @@ COMPMV: ld      a,S_THINKING
         ld      (STATID),a
 .st2:   jp      AFTERMV
 
+        IF AVGLV = 0                    ; (else in avg.asm)
 ; LVTICKS: HL = seconds of the level x frames per second
 ;   Clobbers: AF, B, DE, HL.
 LVTICKS:
@@ -698,6 +713,7 @@ LVTICKS:
 .l2:    add     hl,de                   ; engine's clock is the program's frame interrupt
         djnz    .l2
         ret
+        ENDIF
 
 ; ADDCLK: the search time (TICKSL) to the clock of the side to move (rounded)
 ;   Clobbers: AF, BC, DE, HL.
@@ -781,7 +797,8 @@ PLAYHNT:
         jp      AFTERMV
 
 ;------------------------------------------------------------------------------
-; BACK / FORWARD: through the game record by replaying it
+; BACK / FORWARD: through the game record. BACK replays it from the start; FORWARD plays one move (with AVGLV = 0 it
+; replays as well, as up to 2026.6)
 ;   Clobbers: all registers (outside code is called).
 ;------------------------------------------------------------------------------
 BACK:   ld      hl,(GPLY)
@@ -817,7 +834,11 @@ FORWARD:
         ret     nc                      ; nothing recorded ahead
         add     hl,de
         inc     hl
+        IF AVGLV
+        call    STEPFWD                 ; one move on from the position that is there (avg.asm)
+        ELSE
         call    REPLAY
+        ENDIF
         ld      a,1
         ld      (PAUSE),a               ; the computer waits until a move or F1
         jp      FULLUPD

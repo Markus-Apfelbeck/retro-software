@@ -1,0 +1,722 @@
+; pk1.lh: the move generator (the 6510's GEN, GCAST, the pawn routines, ADDQ, ADDC, ADDMV, QCKT).
+;
+; A move entry is score, from, to, flag (the 6510 keeps from, to, flag, score); Y is the list's end (the 6510's MVPUT)
+; for the whole of GEN, and the stores write forward with SIN Y. X is BRD:square for the piece routines, which step
+; XL and never change XH. The piece's from square, its history class bits and its MVV-LVA term are written into
+; the immediates of ADDQ and ADDC by the dispatch entry, as the 6510 patches its operands.
+; Self-modified code, as on the 6510: the quiet stage turns ADDC's first byte into RTN (no captures there), and the
+; quiescence's check stage turns ADDQ's head branch towards ADDQF (quiet moves only through ADDMV's check filter).
+
+.macro STEP d               ; XL += d. +1 and -1 by INC/DEC; others by the add, the carry cleared first
+.if \d == 1
+        INC XL
+.else
+.if \d == 255
+        DEC XL
+.else
+        REC
+        LDA XL
+        ADI A,\d
+        STA XL
+.endif
+.endif
+.endm
+
+.macro ENEMY col, skip      ; A = a code or SENT, not 0: on to \skip unless it is an enemy piece. GMASK is STM
+        EOR (GMASK)         ; (0, 8): Black's view flips the colour bit, so the enemies are 9-15 for both sides
+        CPI A,9             ; (and SENT becomes 0 for Black). ADDC reads only the code's type: the flip is harmless.
+        BCR \skip
+.endm
+
+.macro RAYF d, col, first   ; one ray, full generation: every empty square (ADDQ), then the first enemy (ADDC)
+.if \first == 0
+        LDA (GFROM)
+        STA XL
+.endif
+        BCH _l\@
+_s\@:   SJP ADDQ
+_l\@:   STEP \d
+        LDA (X)
+        BZS _s\@
+        ENEMY \col, _n\@
+        SJP ADDC
+_n\@:
+.endm
+
+.macro RAYQ d, col, first   ; one ray, captures only: the empty squares are passed without a store. The carry is
+.if \first == 0             ; set once per ray: clear for a positive step, set for a negative one (which then adds
+        LDA (GFROM)         ; d - 1); while the ray stays on the board each add leaves it so (as the 6510's SLQB)
+        STA XL
+.endif
+.if \d == 1
+_l\@:   INC XL
+        LDA (X)
+        BZS _l\@
+.else
+.if \d == 255
+_l\@:   DEC XL
+        LDA (X)
+        BZS _l\@
+.else
+.if \d < 128
+        REC
+_l\@:   LDA XL
+        ADI A,\d
+.else
+        SEC
+_l\@:   LDA XL
+        ADI A,{\d - 1}
+.endif
+        STA XL
+        LDA (X)
+        BZS _l\@
+.endif
+.endif
+        ENEMY \col, _n\@
+        SJP ADDC
+_n\@:
+.endm
+
+.macro LEAPF delta, col     ; one knight or king step, full generation: XL += delta (the steps run from one target
+        REC                 ; to the next, so no reload of the from square)
+        LDA XL
+        ADI A,\delta
+        STA XL
+        LDA (X)
+        BZS _q\@
+        ENEMY \col, _n\@
+        SJP ADDC
+        BCH _n\@
+_q\@:   SJP ADDQ
+_n\@:
+.endm
+
+.macro LEAPQ delta, col     ; the same, captures only
+        REC
+        LDA XL
+        ADI A,\delta
+        STA XL
+        LDA (X)
+        BZS _n\@
+        ENEMY \col, _n\@
+        SJP ADDC
+_n\@:
+.endm
+
+;===================================================================== GEN
+; In: CAPONL (1: captures and queening only), STM, the killers KIL1F-KIL2T, MVPUT. Out: the moves after MVPUT, MVPUT
+; past them. QSTG and QCHK as the search sets them (the quiet stage and its check filter). Clobbers A, X, Y, U.
+GEN:    LDA (MVPUTH)
+        STA YH
+        LDA (MVPUTL)
+        STA YL
+        LDA (CAPONL)
+        BZR GENQ
+        SJP GENF
+GENW:   LDA YH
+        STA (MVPUTH)
+        LDA YL
+        STA (MVPUTL)
+        RTN
+; GENQ: the captures of STM's pieces (and the queening steps). The slot pointer is U (LIN U); X = BRD:square for
+; the routine, which keeps XH.
+GENQ:   LDI XH,>BRD
+        LDA (STM)
+        STA (GMASK)
+        SHL
+        STA UL
+        ADI A,16            ; (C = 0: STM is 0 or 8)
+        STA (GNCE+1)
+        LDI UH,>PLIST
+GNC1:   LIN U
+        BII A,80h           ; CCh: captured
+        BZR GNCE
+        STA XL
+        LDI XH,>BRD         ; (a pawn's ADDMV may leave another page in XH)
+        STA (GFROM)
+        LDA (X)
+        STA (GCODE)
+        AEX                 ; the code's 16-byte entry in GTQ
+        STA (GNCJ+2)
+GNCJ:   SJP GTQ
+GNCE:   CPI UL,16           ; (patched: the slot after this side's last)
+        BZR GNC1
+        BCH GENW
+
+; GENF: every move of STM's pieces. UH = HIST for the history lookups of ADDQ (GTF's entry writes the class bits).
+GENF:   LDA (KIL1F)
+        STA (AQK1F+1)
+        LDA (KIL1T)
+        STA (AQK1T+1)
+        LDA (KIL2F)
+        STA (AQK2F+1)
+        LDA (KIL2T)
+        STA (AQK2T+1)
+        LDA (STM)
+        STA (GMASK)
+        SHL
+        STA (GSLOT)
+        ADI A,16
+        STA (GNFE+1)
+GNF1:   LDI UH,>HIST
+        LDA (GSLOT)
+        STA XL
+        LDI XH,>PLIST
+        LDA (X)
+        BII A,80h
+        BZR GNFX
+        STA XL
+        LDI XH,>BRD
+        STA (GFROM)
+        STA (AQF+1)
+        LDA (X)
+        STA (GCODE)
+        AEX
+        STA (GNFJ+2)
+GNFJ:   SJP GTF
+GNFX:   LDA (GSLOT)
+        INC A
+        STA (GSLOT)
+GNFE:   CPI A,16            ; (patched: the slot after this side's last)
+        BZR GNF1
+        RTN
+
+;===================================================================== the stores
+; ADDQ: the quiet move GFROM -> XL with ADDQ's order score: killer 1 38h, killer 2 37h, else the history entry
+; (UH = HIST, the index XL | the piece's class bits). Keeps X and UH; Y += 4. The head branch is the check stage's
+; switch (patched to ADDQF by the search's quiet stage when QCHK is set).
+ADDQ:   BCH AQ0
+AQ0:    LDA XL
+AQK1T:  CPI A,0FFh          ; (patched by GENF: killer 1's to)
+        BZS AQKA
+AQK2T:  CPI A,0FFh          ; (patched: killer 2's to)
+        BZS AQKB
+AQZ:    ORI A,0             ; (patched per piece: the history class bits)
+        STA UL
+        LDA (U)
+AQS:    SIN Y               ; the score
+AQF:    LDI A,0             ; (patched per piece: the from square)
+        SIN Y
+        LDA XL
+        SIN Y
+        LDI A,0
+        SIN Y
+        RTN
+AQKA:   LDA (AQF+1)
+AQK1F:  CPI A,0FFh          ; (patched: killer 1's from)
+        BZS AQKA1
+        LDA XL
+        BCH AQK2T
+AQKA1:  LDI A,38h
+        BCH AQS
+AQKB:   LDA (AQF+1)
+AQK2F:  CPI A,0FFh          ; (patched: killer 2's from)
+        BZS AQKB1
+        LDA XL
+        BCH AQZ
+AQKB1:  LDI A,37h
+        BCH AQS
+; ADDQF: the check stage's quiet move: through ADDMV (QCHK keeps it only when it gives check). Keeps X (BRD:GTO).
+ADDQF:  LDA XL
+        STA (GTO)
+        LDI A,0
+        SJP ADDMV
+        LDA (GTO)
+        STA XL
+        LDI XH,>BRD
+        RTN
+AQPATCH = ADDQF - ADDQ - 2  ; the head branch's offset in the check stage
+
+; ADDC: the capture GFROM -> XL of the victim A with 40h + 8 * victim - attacker (the 6510's MVVB + 7 - attacker).
+; 8 * (A & 7) is the nibble swap shifted right once; the attacker's part (40h - its type) is ACK's immediate.
+; The quiet stage writes RTN (9Ah) over the first byte, AEX (F1h).
+ADDC:   AEX
+        SHR
+        ANI A,38h
+ACK:    ADI A,0             ; (patched per piece; the carry is 0 after SHR of a value with bit 0 clear)
+        SIN Y
+        LDA (GFROM)
+        SIN Y
+        LDA XL
+        SIN Y
+        LDI A,0
+        SIN Y
+        RTN
+
+; ADDMV: the move GFROM -> GTO with the flag A (promotions, castling, double steps, e.p., and the check stage's
+; quiet moves): order score as the 6510's ADDMV (MVV-LVA, killers, history; a queening + 60h, an under-promotion 1).
+; In the quiet stage (QSTG) it drops what the capture stage had: the queening, e.p., an under-promotion that takes.
+; With QCHK it keeps a quiet move only when it gives check (QCKT). Keeps Y (or Y + 4), U. Clobbers A, X.
+ADDMV:  STA (GFLG)
+        LDA (QSTG)
+        BZS AMGO
+        LDA (GFLG)
+        CPI A,7
+        BZS AMDROP
+        ANI A,7
+        BZR AMGO
+        LDA (GFLG)
+        BII A,80h
+        BZR AMDROP
+        LDA (GTO)
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        BZS AMGO
+AMDROP: RTN
+AMGO:   LDA (QCHK)
+        BZS AMQC9
+        LDA (GFLG)
+        ANI A,47h           ; castling, under-promotions: dropped
+        BZR AMDROP
+        SJP QCKT
+        BCR AMDROP
+AMQC9:  LDA (GTO)
+        STA XL
+        LDI XH,>BRD
+        LDA (GFLG)
+        BII A,80h
+        BZS AM0
+        LDI A,1             ; e.p.: the victim is a pawn
+        BCH AM1
+AM0:    LDA (X)
+        ANI A,7
+        BZS AMQ
+AM1:    SHL                 ; 8 x victim + 40h - attacker (ACK's immediate holds 40h - attacker)
+        SHL
+        SHL
+        REC
+        ADC (ACK+1)
+        BCH AMP
+AMQ:    LDA (GFROM)
+        CPA (KIL1F)
+        BZR AMK2
+        LDA (GTO)
+        CPA (KIL1T)
+        BZR AMK2
+        LDI A,38h
+        BCH AMP
+AMK2:   LDA (GFROM)
+        CPA (KIL2F)
+        BZR AMZ
+        LDA (GTO)
+        CPA (KIL2T)
+        BZR AMZ
+        LDI A,37h
+        BCH AMP
+AMZ:    LDA (GTO)           ; the history entry (X: U may be GENQ's slot pointer)
+        ORA (AQZ+1)
+        STA XL
+        LDI XH,>HIST
+        LDA (X)
+AMP:    STA (TE)
+        LDA (GFLG)
+        ANI A,7
+        BZS AMS0
+        CPI A,7
+        BZS AMPQ
+        LDI A,1
+        BCH AMS
+AMPQ:   LDA (TE)
+        REC
+        ADI A,60h
+        BCH AMS
+AMS0:   LDA (TE)
+AMS:    SIN Y
+        LDA (GFROM)
+        SIN Y
+        LDA (GTO)
+        SIN Y
+        LDA (GFLG)
+        SIN Y
+        RTN
+
+; QCKT: does the quiet move GFROM -> GTO of GCODE give check to the king on QCKS (the board before the move)?
+; C set: yes. Clobbers A, X, TD, TL.
+QCKT:   LDA (GCODE)
+        ANI A,7
+        CPI A,1
+        BZR QCK2
+        LDA (STM)           ; a pawn
+        BZR QCKPB
+        LDA (QCKS)
+        SEC
+        SBC (GTO)
+        CPI A,0Fh
+        BZS QCKY
+        CPI A,11h
+        BZS QCKY
+        REC
+        RTN
+QCKPB:  LDA (QCKS)
+        SEC
+        SBC (GTO)
+        CPI A,0F1h
+        BZS QCKY
+        CPI A,0EFh
+        BZS QCKY
+        REC
+        RTN
+QCK2:   CPI A,2
+        BZR QCK3
+        LDA (QCKS)          ; a knight
+        SEC
+        SBC (GTO)
+        CPI A,21h
+        BZS QCKY
+        CPI A,1Fh
+        BZS QCKY
+        CPI A,12h
+        BZS QCKY
+        CPI A,0Eh
+        BZS QCKY
+        CPI A,0F2h
+        BZS QCKY
+        CPI A,0EEh
+        BZS QCKY
+        CPI A,0E1h
+        BZS QCKY
+        CPI A,0DFh
+        BZS QCKY
+        REC
+        RTN
+QCK3:   CPI A,5
+        BCR QCKN            ; the king (3): no direct check
+        STA (TD)
+        LDA (QCKS)          ; a slider: the right line, nothing between
+        SEC
+        SBC (GTO)
+        STA XL
+        LDI XH,>DIRT
+        LDA (X)
+        BZS QCKN
+        STA (TL)
+        SHR                 ; a rook's line: the step is even (10h), or 1
+        BCR QCKO
+        ADI A,3             ; (C set: + 4) bit 3 of (step >> 1) + 4 is clear for +-1 only
+        ANI A,8
+        BZS QCKO
+        LDA (TD)            ; diagonal: bishop or queen (bit 0)
+        ANI A,1
+        BZS QCKN
+        BCH QCKW
+QCKO:   LDA (TD)            ; orthogonal: rook or queen (bit 1)
+        ANI A,2
+        BZS QCKN
+QCKW:   LDA (GTO)
+        STA XL
+        LDI XH,>BRD
+QCKL:   LDA XL
+        REC
+        ADC (TL)
+        STA XL
+        CPA (QCKS)
+        BZS QCKY
+        LDA (X)
+        BZS QCKL
+QCKN:   REC
+        RTN
+QCKY:   SEC
+        RTN
+
+;===================================================================== the piece routines (X = BRD:from)
+; knight targets in the 6510's order (21h 1Fh 12h 0Eh F2h EEh E1h DFh) as steps from one to the next; the king's
+; in DIRS order (01h FFh 10h F0h 11h 0Fh EFh F1h), then castling (full generation only)
+.macro KNIGHTF col
+        LEAPF 0x21, \col
+        LEAPF 0xfe, \col
+        LEAPF 0xf3, \col
+        LEAPF 0xfc, \col
+        LEAPF 0xe4, \col
+        LEAPF 0xfc, \col
+        LEAPF 0xf3, \col
+        LEAPF 0xfe, \col
+        RTN
+.endm
+.macro KNIGHTQ col
+        LEAPQ 0x21, \col
+        LEAPQ 0xfe, \col
+        LEAPQ 0xf3, \col
+        LEAPQ 0xfc, \col
+        LEAPQ 0xe4, \col
+        LEAPQ 0xfc, \col
+        LEAPQ 0xf3, \col
+        LEAPQ 0xfe, \col
+        RTN
+.endm
+.macro KINGF col
+        LEAPF 0x1, \col
+        LEAPF 0xfe, \col
+        LEAPF 0x11, \col
+        LEAPF 0xe0, \col
+        LEAPF 0x21, \col
+        LEAPF 0xfe, \col
+        LEAPF 0xe0, \col
+        LEAPF 0x2, \col
+        JMP GCAST
+.endm
+.macro KINGQ col
+        LEAPQ 0x1, \col
+        LEAPQ 0xfe, \col
+        LEAPQ 0x11, \col
+        LEAPQ 0xe0, \col
+        LEAPQ 0x21, \col
+        LEAPQ 0xfe, \col
+        LEAPQ 0xe0, \col
+        LEAPQ 0x2, \col
+        RTN
+.endm
+
+GKNF:   KNIGHTF 0
+GKNQ:   KNIGHTQ 0
+GKGF:   KINGF 0
+GKGQ:   KINGQ 0
+; the queen: the rook's rays, then the bishop's (as GQUF: JSR GROF, then GBIF)
+GQUF:   SJP GROF
+        LDA (GFROM)
+        STA XL
+GBIF:   RAYF 0x11, 0, 1
+        RAYF 0xf, 0, 0
+        RAYF 0xef, 0, 0
+        RAYF 0xf1, 0, 0
+        RTN
+GROF:   RAYF 0x1, 0, 1
+        RAYF 0xff, 0, 0
+        RAYF 0x10, 0, 0
+        RAYF 0xf0, 0, 0
+        RTN
+GQUQ:   SJP GROQ
+        LDA (GFROM)
+        STA XL
+GBIQ:   RAYQ 0x11, 0, 1
+        RAYQ 0xf, 0, 0
+        RAYQ 0xef, 0, 0
+        RAYQ 0xf1, 0, 0
+        RTN
+GROQ:   RAYQ 0x1, 0, 1
+        RAYQ 0xff, 0, 0
+        RAYQ 0x10, 0, 0
+        RAYQ 0xf0, 0, 0
+        RTN
+
+;===================================================================== castling
+; GCAST (after the king's steps, full generation): O-O, then O-O-O, each when the right is kept, the squares between
+; are empty, the rook stands in its corner and neither the king's square nor the square it crosses is attacked.
+GCAST:  LDA (STM)
+        BZR GCB
+        LDI A,0
+        STA (TA)            ; the base square (a1 or a8), the 6510's GCBS
+        LDA (CASTL)
+        BCH GC1
+GCB:    LDI A,70h
+        STA (TA)
+        LDA (CASTL)
+        SHR
+        SHR
+GC1:    ANI A,3
+        BZS GCRB
+        STA (TB)            ; the rights (the 6510's GCRT)
+        LDA (TA)
+        ORI A,4
+        SJP ATTOPP
+        BZR GCRB
+        LDA (TB)
+        SHR
+        BCR GC4
+        LDA (TA)            ; O-O: f and g empty, the rook on h, f not attacked
+        ORI A,5
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        INC XL
+        ORA (X)
+        BZR GC4
+        INC XL
+        LDA (STM)
+        ORI A,6
+        CPA (X)
+        BZR GC4
+        LDA (TA)
+        ORI A,5
+        SJP ATTOPP
+        BZR GC4
+        LDA (TA)
+        ORI A,6
+        STA (GTO)
+        LDI A,40h
+        SJP ADDMV
+GC4:    LDA (TB)
+        ANI A,2
+        BZS GCRB
+        LDA (TA)            ; O-O-O: b, c and d empty, the rook on a, d not attacked
+        ORI A,1
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        INC XL
+        ORA (X)
+        INC XL
+        ORA (X)
+        BZR GCRB
+        LDA (TA)
+        STA XL
+        LDA (STM)
+        ORI A,6
+        CPA (X)
+        BZR GCRB
+        LDA (TA)
+        ORI A,3
+        SJP ATTOPP
+        BZR GCRB
+        LDA (TA)
+        ORI A,2
+        STA (GTO)
+        LDI A,40h
+        JMP ADDMV
+GCRB:   RTN
+
+;===================================================================== the pawns
+; PCAP2: both captures of a pawn (left, then right), with the queening and e.p. forms; X = BRD:from on entry.
+.macro PCAP2 tl, tr, pr, col
+        LDA (GFROM)
+        REC
+        ADI A,\tl
+        STA XL
+        LDA (X)
+        BZR _lo\@
+        LDA (EPSQ)
+        BII A,80h
+        BZS _le\@           ; an e.p. square: is it the left target?
+        LDA (GFROM)         ; none: the right target, which ends the routine either way
+        REC
+        ADI A,\tr
+        STA XL
+        LDA (X)
+        BZR _ro\@
+        RTN
+_lo\@:  ENEMY \col, _r\@
+        LDA XL
+        ANI A,0F0h
+        CPI A,\pr
+        BZS _lp\@
+        LDA (X)
+        SJP ADDC
+_r\@:   LDA (GFROM)
+        REC
+        ADI A,\tr
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        BZS _re\@
+_ro\@:  ENEMY \col, _x\@
+        LDA XL
+        ANI A,0F0h
+        CPI A,\pr
+        BZS _rp\@
+        LDA (X)
+        JMP ADDC
+_rp\@:  LDA XL
+        STA (GTO)
+        JMP GPPRO
+_re\@:  LDA (EPSQ)
+        BII A,80h
+        BZR _x\@
+        LDA XL
+        CPA (EPSQ)
+        BZR _x\@
+        STA (GTO)
+        LDI A,80h
+        JMP ADDMV
+_x\@:   RTN
+_lp\@:  LDA XL
+        STA (GTO)
+        SJP GPPRO
+        BCH _r\@
+_le\@:  LDA XL
+        CPA (EPSQ)
+        BZR _r\@
+        STA (GTO)
+        LDI A,80h
+        SJP ADDMV
+        BCH _r\@
+.endm
+; PAWNF: the captures, then the step (and the double step from the first rank, the queening on the last)
+.macro PAWNF st, dr, pr, cap
+        SJP \cap
+        LDA (GFROM)
+        REC
+        ADI A,\st
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        BZR _r\@
+        LDA XL
+        ANI A,0F0h
+        CPI A,\pr
+        BZS _p\@
+        SJP ADDQ
+        LDA (GFROM)
+        ANI A,0F0h
+        CPI A,\dr
+        BZR _r\@
+        LDA XL
+        REC
+        ADI A,\st
+        STA XL
+        LDA (X)
+        BZR _r\@
+        LDA XL
+        STA (GTO)
+        LDI A,20h
+        JMP ADDMV
+_r\@:   RTN
+_p\@:   LDA XL
+        STA (GTO)
+        JMP GPPRO
+.endm
+; PAWNQ7: captures only, a pawn on the rank before the last: the captures, then the queening step
+.macro PAWNQ7 st, cap
+        SJP \cap
+        LDA (GFROM)
+        REC
+        ADI A,\st
+        STA XL
+        LDI XH,>BRD
+        LDA (X)
+        BZR _r\@
+        LDA XL
+        STA (GTO)
+        JMP GPPRO
+_r\@:   RTN
+.endm
+
+GPWQ:   LDA XL              ; ranks 2-6: the captures only
+        CPI A,60h
+        BCR GPWC
+        CPI A,70h
+        BCS GPWC
+        PAWNQ7 10h, GPWC
+GPBQ:   LDA XL              ; ranks 7-3
+        CPI A,20h
+        BCS GPBC
+        CPI A,10h
+        BCR GPBC
+        PAWNQ7 0F0h, GPBC
+GPWC:   PCAP2 0Fh, 11h, 70h, 0
+GPBC:   PCAP2 0EFh, 0F1h, 00h, 1
+GPWF:   PAWNF 10h, 10h, 70h, GPWC
+GPBF:   PAWNF 0F0h, 60h, 00h, GPBC
+GPPRO:  LDI A,7
+        SJP ADDMV
+        LDA (CAPONL)
+        BZR GPR
+        LDI A,6
+        SJP ADDMV
+        LDI A,5
+        SJP ADDMV
+        LDI A,2
+        JMP ADDMV
+GPR:    LDA (INCHK)         ; a queening in a captures-only list: INCHK bit 4 (the delta cut keeps the list)
+        ORI A,10h
+        STA (INCHK)
+        RTN

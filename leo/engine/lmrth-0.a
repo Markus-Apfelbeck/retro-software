@@ -1,0 +1,6 @@
+; (LEO VII) the late move reductions' table as thresholds: for DEPTH d = 3..7, R = 1 + [LEGAL >= LMRT2]
+; + [LEGAL >= LMRT3] + [LEGAL >= LMRT4] (255: never). Derived from LEO VI.1's table of 8 rows of 32 and checked
+; against it for every DEPTH and every LEGAL from 4 on: the same reductions, in 15 bytes instead of 256.
+LMRT2	!byte 18,10,7,6,5
+LMRT3	!byte 255,255,255,24,19
+LMRT4	!byte 255,255,255,255,255

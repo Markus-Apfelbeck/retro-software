@@ -6,7 +6,7 @@ SCREEN 7 (the V9938's GRAPHIC 6): 512 x 212 pixels, 4 bits per pixel, a pixel ha
 
 W, H = 512, 212
 
-# Palette: 16 entries of the V9938's 9-bit colour (R, G, B, each 0-7). Scheme A of CHESS64 LEO II:
+# Palette: 16 entries of the V9938's 9-bit colour (R, G, B, each 0-7). Scheme A of CalcSim Chess C64 LEO II:
 # white and orange squares, a brown frame, bold pieces; light-blue last-move brackets, green hint brackets.
 PAL = [
     ('TRANS',  (0, 0, 0)),   # 0  the atlas's transparent code (LMMM TIMP); never drawn on screen

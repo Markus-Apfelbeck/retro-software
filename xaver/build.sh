@@ -1,0 +1,82 @@
+#!/bin/sh
+# xaver/build.sh - assembles the Xaver chess engine (engine/src/core.asm) for every machine profile and checks each
+# binary against engine/SIGNATURES (sha256). One source serves every machine; a profile is a set of assembler options
+# (core.asm: MACH selects the memory map and the banking, XV the engine's option set). The profiles:
+#   msx      core.bin    MACH 0, XV 4, FTTOB 1: Xaver III.1 for the MSX (CalcSim Chess MSX 2026.6 revision 2), 0100h-3FFFh
+#   msx-xv4  xaver31.bin MACH 0, XV 4: the same without the cure FTTOB (2026.6), for its signature
+#   msx-xv3  xaver3.bin  MACH 0, XV 3: Xaver III (2026.5), for its signature
+#   msx-xv2  xaver2.bin  MACH 0, XV 2: Xaver II (2026.4), for its signature
+#   msx-xv1  xaver1.bin  MACH 0, XV 1: Xaver 1 (2026.2, 2026.3), for its signature
+#   zx48     zx48.bin    MACH 1, XV 3: Xaver III for the ZX Spectrum 48K (CalcSim Chess ZX Spectrum 2026.1), 8100h-BFFFh
+#   zx48t    zx48t.bin   MACH 1, XV 3, ZXTT 1: the same with CalcSim Chess C64's 3.5 KB table at 5B00h-68FFh
+#                        (CalcSim Chess ZX Spectrum 2026.2, its 48K tape and cartridge)
+#   zx128    zx128.bin   MACH 2, XV 3: the ZX Spectrum 128K, the table in RAM banks paged in at C000h by the table's routines
+#                        (CalcSim Chess ZX Spectrum 2026.2's 128K tape, in test; TTCLR's fix of 2026.3 changed it, #4514)
+#   zx48t31  zx48t31.bin MACH 1, ZXTT 1, XV 4, FAVD 0: Xaver III.1 on the 48K without the avoid list (a 48K tape
+#                        and cartridge in test, no release)
+#   zx12831  zx12831.bin MACH 2, XV 4, FAVD 0: the same on the 128K; never released, the engine Xaver IV was measured against
+#   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0, FPMK 1, FRTB 1: Xaver IV on the 128K (CalcSim Chess ZX Spectrum 2026.3, its 128K
+#                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
+#   t100     t100.bin    MACH 3, XV 4, FTTOB 1: core.bin's engine for the Toshiba T100 and Pasopia PA7010, 0100h-3FFFh
+# An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
+# and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
+# room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
+# this first and take the engine from there.
+# sjasmplus writes its SAVEBIN output even when a later pass reports errors, so every output is deleted unless the log
+# ends in "Errors: 0" (a partial binary must never reach an image).
+# Needs: sjasmplus 1.21.0 and Python 3.
+#   sh xaver/build.sh            (from anywhere)
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+cd "$here/engine" || exit 2
+mkdir -p build
+
+sha() { python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; }
+
+# profile <file> <options...>: assemble core.asm with the options, keep build/<file> and its symbols on a clean log,
+# and check the binary against SIGNATURES.
+profile() {
+    f=$1; shift
+    b=${f%.bin}
+    log=$(cd src && sjasmplus --nologo --sym="../build/$b.sym" "$@" core.asm 2>&1)
+    echo "$log" | grep -E "error|warning"
+    if ! echo "$log" | grep -q "^Errors: 0,"; then
+        rm -f build/core.bin "build/$f"
+        echo "BUILD FAILED: core.asm $*"; exit 1
+    fi
+    [ "$f" = core.bin ] || mv build/core.bin "build/$f"
+    want=$(awk -v f="$f" '$2 == f {print $1}' SIGNATURES)
+    got=$(sha "build/$f")
+    if [ "$want" = "$got" ]; then echo "engine signature OK: $f $got"
+    else echo "engine signature MISMATCH: $f $got (want ${want:-none})"; exit 1; fi
+    case "$*" in *-DXV=5*)
+        case "$*" in
+        *-DFRTB=1*)                                 # the tables and the routine that fills them, for the machine's bank 3
+            python3 -B tools/rtimage.py src "build/$b.sym" data/rtlean2.txt "build/$b.img" || exit 1
+            want=$(awk -v f="$b.img" '$2 == f {print $1}' SIGNATURES); got=$(sha "build/$b.img")
+            [ "$want" = "$got" ] || { echo "engine signature MISMATCH: $b.img $got (want ${want:-none})"; exit 1; }
+            echo "engine signature OK: $b.img $got"
+            set -- --image "build/$b.img" data/rtlean2.txt;;
+        *-DFRTF=1*) set -- --frtf src/rtab.asm;;
+        *) set --;;
+        esac
+        python3 -B tools/stepbound.py "build/$f" "build/$b.sym" "$@" > "build/$b.bound" || { cat "build/$b.bound"; exit 1; }
+        tail -n 1 "build/$b.bound";;
+    esac
+}
+
+profile xaver1.bin -DXV=1
+profile xaver2.bin -DXV=2
+profile xaver3.bin -DXV=3
+profile zx48.bin -DMACH=1 -DXV=3 --lst=../build/zx48.lst
+profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
+profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
+profile zx48t31.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 --lst=../build/zx48t31.lst
+profile zx12831.bin -DMACH=2 -DXV=4 -DFAVD=0 --lst=../build/zx12831.lst
+profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 --lst=../build/zx128iv.lst
+profile xaver31.bin -DXV=4
+profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 --lst=../build/t100.lst
+# core.bin last: every profile assembles to build/core.bin and is renamed
+profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
+python3 tools/kpkgen.py build > /dev/null || exit 1
+python3 -B -m unittest discover -q -s "$here/tests" || exit 1

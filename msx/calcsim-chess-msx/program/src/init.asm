@@ -104,7 +104,7 @@ SYSINIT:
         ld      a,(MSXV)
         cp      3
         jr      c,.nocpu
-        ; (#4043, 12 Dec 2026) Start on the R800. With this disk the turbo R firmware takes its MSX-DOS 1
+        ; (12 Dec 2026) Start on the R800. With this disk the turbo R firmware takes its MSX-DOS 1
         ; compatibility path (the disk is bootable: a jump at byte 0 of its boot sector; measured on the
         ; FS-A1GT: Disk BASIC 1.0 and the turbo lamp off, Disk BASIC 2.01 and R800 with a non-bootable boot
         ; sector or no disk), and in that path it leaves the CPU on the Z80. Until then the program kept
@@ -112,7 +112,7 @@ SYSINIT:
         ; CHGCPU mode 1 (R800 with the ROM in place), the mode F10 has always used (CPUSET): the engine runs
         ; from RAM and never calls the BIOS while it thinks, so the DRAM mode's ROM copy would gain nothing,
         ; and that copy takes the top 64 KB of the mapper, the segments the engine's probe allocates on a
-        ; DOS 1 path (engine lane engine log X-016: segments 4-15 on the FS-A1ST). F10 still switches to the Z80.
+        ; DOS 1 path (segments 4-15 on the FS-A1ST, measured). F10 still switches to the Z80.
         ld      a,81h                   ; 80h: the turbo lamp follows; 1: R800, ROM mode
         call    CHGCPU
         call    GETCPU                  ; the mode now in force (read back, not assumed)
@@ -268,6 +268,23 @@ KJPROBE:
 ;------------------------------------------------------------------------------
 VDPINIT:
         call    VDPMODE
+        ; (2026.3 r3) An MSX2+ or turbo R has the V9958, whose R#25-R#27 the V9938 lacks: R#25 the YJK and YAE
+        ; colour modes, the left-border mask, the two-page horizontal scroll and WAIT (CMD, VDS, YAE, YJK, WTE, MSK,
+        ; SP2), R#26 and R#27 the horizontal scroll [Yamaha, V9958 MSX-VIDEO Technical Data Book (1988), the
+        ; register table]. A loader or a program before this one can leave them set (a YJK picture, a scroll), and
+        ; SCREEN 7 would then show wrong colours or shifted; all three to 0. ROMVER 2 or 3 (SYSINIT) tells the
+        ; V9958: the MSX2+ standard requires it, and a V9938 is not written past R#23.
+        ld      a,(MSXV)
+        cp      2
+        jr      c,.v38
+        ld      c,25
+.r58:   xor     a
+        call    VREG
+        inc     c
+        ld      a,c
+        cp      28
+        jr      nz,.r58
+.v38:
         ld      a,(PAL50)               ; R#9: 212 lines, 50 Hz bit from the BIOS
         add     a,a
         or      80h
@@ -297,6 +314,9 @@ VDPINIT:
         ld      a,212
         call    FILLH
         call    WAITCE
+        IF AVGLV
+        call    AVPUT                   ; the average-time code waits in VRAM for the end of DATLOAD
+        ENDIF
         jp      SPRINIT
 
 ; register, value pairs (end FFh) [V9938 Technical Data Book, register table]

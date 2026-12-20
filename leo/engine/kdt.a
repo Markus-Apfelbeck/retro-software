@@ -1,0 +1,8 @@
+; (LEO VII.2, FKDT) KDT: the king distance table of PKONE's inline KDIST, 256 bytes, page-aligned by the includer.
+; KDT[v] = max(|(v & 15) - 8|, |(v >> 4) - 8|) for v = ((king | $88) - stop square) & $FF: the old KDIST's result as a
+; function of that one byte (the $88 makes each nibble difference + 8, borrow-free), so the table equals KDIST
+; everywhere. Assembled from the formula (no generator); ACME's comparisons give 1 or 0.
+KDT
+!for v, 0, 255 {
+	!byte ((((v & 15) - 8) * (1 - 2 * (((v & 15) - 8) < 0))) + ((((v >> 4) - 8) * (1 - 2 * (((v >> 4) - 8) < 0))) - (((v & 15) - 8) * (1 - 2 * (((v & 15) - 8) < 0)))) * ((((v >> 4) - 8) * (1 - 2 * (((v >> 4) - 8) < 0))) > (((v & 15) - 8) * (1 - 2 * (((v & 15) - 8) < 0)))))
+}

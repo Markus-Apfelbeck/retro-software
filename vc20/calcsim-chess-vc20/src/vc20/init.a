@@ -1,0 +1,45 @@
+; CalcSim Chess VC 20: the one-time start on the VC 20 (the machine's part of MAIN, cbm/product.a). MIT, see LICENSE.
+; Runs once from the load image, in RAM that the engine's move stack takes over afterwards.
+;
+; The VIC (Commodore, "VIC-20 Programmer's Reference Guide", 1982, chapter 3 and appendix): $9005's low nibble is
+; the character base, $F = VIC address $3C00 = $1C00; its high nibble and bit 7 of $9002 the screen, left as the
+; KERNAL set them ($1000). $900E's high nibble is the auxiliary colour (White's pieces: white), $900F the screen
+; background (high nibble: black), "normal" (bit 3) and the border (low bits: black, Black's pieces). The KERNAL's
+; cursor flashes in its interrupt while $CC is 0, so $CC = 1; SHIFT and the Commodore key would switch the
+; character set in its keyboard routine unless $0291 holds $80.
+MINIT	ldx #0			; the characters to $1C00
+-	lda GLYPHS,x
+	sta VCHR,x
+	lda GLYPHS + $100,x
+	sta VCHR + $100,x
+	inx
+	bne -
+	lda #1
+	sta $cc			; no flashing cursor
+	lda #$80
+	sta $0291		; no change of character set
+	lda $9005
+	ora #$0f
+	sta $9005
+	lda #$10		; auxiliary colour white, volume 0
+	sta $900e
+	lda #$08		; background black, normal, border black
+	sta $900f
+	lda #0
+	sta W80
+	sta TPS50
+	lda #14			; the panel's width for PCHR's clip until PLINE sets it
+	sta PWID
+	sei
+	lda $0314		; the KERNAL's interrupt handler, kept for VIRQ
+	sta KCINV
+	lda $0315
+	sta KCINV+1
+	lda #<VIRQ
+	sta $0314
+	lda #>VIRQ
+	sta $0315
+	cli
+	rts
+!source "vc20/glyphs.a"
+!if GLYEND - GLYPHS > $200 { !error "the characters exceed $1C00-$1DFF" }

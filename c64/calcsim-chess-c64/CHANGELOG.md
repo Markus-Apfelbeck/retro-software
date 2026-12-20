@@ -1,10 +1,160 @@
 # Changelog
 
-Release 2026.1 is the first public release of the program. Its engine went through six named versions in five
-days, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
+Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
+2026.4 brings LEO VII.2. The engine went
+through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.4, 20 Dec 2026: engine LEO VII.2
+
+- **Engine LEO VII.2** (19-20 Dec): LEO VII.1, faster, with three corrections (below). Every speed change alters only
+  how many cycles a node takes, never which nodes are searched: the same move, score and node count on the bench and on 918
+  further gate positions (150 middle-game positions, 600 positions from LEO VII.1's own games, 83 end-game positions,
+  49 positions from lost games), checked for each change and for every form.
+  - The capture generator's slot loop unrolled: 16 copies with no count and no end test in the match form, 4 copies in
+    the exhibit and the bot.
+  - The exchange evaluation's attacker list reads the attack table before the board: a slot whose square no piece of
+    any kind could use is rejected after 15 cycles instead of 30.
+  - The passed-pawn term scans only the slots that held a pawn at the root, keeps each pawn's file and rank, tests the
+    white pawns in the same pass, and lists the passed pawns of the last full test, so that a king move does not test
+    every pawn again; the match form reads the king distances from a table.
+  - Loop ends as patched immediates, and the hottest cells of the exchange evaluation and the passed-pawn term in
+    zero page.
+  - Time at fixed depth against LEO VII.1 in the same form (bench, middle game, game positions, end game): match form 3.4,
+    3.8, 5.7 and 10.7 % less, bot 2.6, 3.1, 4.6 and 8.5 %, exhibit 2.3, 2.7, 4.1 and 8.0 %, measured before the three
+    corrections were added; they take back up to 0.1 %.
+  - Measured at the 15 s level (an average of 14.0 s of credit a move, at most 31 s for one), both programs with the
+    same emulated time, pondering on, books off, openings from the CC0 ECO list each played with both colours, the
+    bot form's engine on both sides, LEO VII.2's with the bot's avoid list; pre-registered, fixed length, 95 %
+    intervals. These figures belong to LEO VII.2 without the three corrections, which were added afterwards; 2026.4 as
+    released has not been played against 2026.3:
+    - against LEO VII.1: 1,039/2,000 (+755 =568 −677), +13.6 Elo [+1.9, +25.2];
+    - against LEO VII: 517.5/1,000 (+378 =279 −343), +12.2 Elo [−4.1, +28.5]; the interval holds 0, so no difference
+      is shown at this length.
+  - Self-play between versions of one engine: LEO VII.2 as a whole gained on LEO VII.1 at equal time; such figures
+    overstate what holds against other programs. No game against another program was played for this release.
+- **Three corrections.** An independent review of 19 December 2026 found three defects in every released form. Each
+  correction changes a search only where the defect could act:
+  - **Pondering and repetitions** (calcsim #4516): a search on the opponent's time looked up the game's earlier
+    positions one ply off and so could not see a repetition of them; after a correctly guessed reply its move was
+    played. On 563 positions from match games that ended by repetition, LEO VII.1's ponder search and its game search
+    disagreed on 318; with the correction they agree on all.
+  - **The fifty-move rule** (calcsim #4517): the search now scores the hundredth half-move without a capture or a pawn
+    move as a draw, unless the side to move is in check, so that a mate on that move still counts.
+  - **Dead material** (calcsim #4517): king against king, king and one minor piece against king, and king and two
+    knights against king are draws in the evaluation; a bishop alone had been valued at about three pawns.
+  - On 1,918 gate positions the move, score and node count are those of the build without the corrections, except on
+    22, in each of which a draw by one of the two rules lies inside the search tree: with that one correction switched
+    off, the earlier result returns (dead material in 21, the fifty-move rule in 1; the chosen move changes in 6 of
+    them, the fifty-move rule's one included): in positions from real games both rules can change the move of a
+    fixed-depth search. Both rules are also tested on 19 positions made for them. They cost 41 bytes and up to 0.1 %
+    of the time on positions where they change nothing.
+  - Measured against LEO VII.2 without them at the 15 s level, pondering on, the match form's engine on both sides,
+    pre-registered, fixed length: 2,020/4,000 (+1,465 =1,110 −1,425), +3.5 Elo [−3.6, +10.6]. The interval
+    holds 0 and excludes a loss of 10 Elo, the bound set before the match.
+- **The castled rook on the screen** (calcsim #4569). In 2026.2 and 2026.3 the rook vanished from the picture when a
+  side castled, until the board was next drawn as a whole; the game itself was right. The routine that draws a square
+  works in the zero-page cell in which the caller kept the rook's new square. The exhibit now asks for that square
+  again; the fix takes the same 19 bytes, so no other byte of the program moves, and the engine is untouched. A new
+  release test compares the picture after every move with a full redraw of the same position.
+- **The bot's avoid list.** The online bot's form takes 16 moves out of the root list in exactly the 16 positions
+  where the bot lost more than one game with that move (44 lost games, of which 28 repeated the first error of an
+  earlier one); every other search is unchanged. In 6,698 self-play games it measured −2.7 Elo [−8.0, +2.6], read as no loss by the rule
+  registered before the test; it acts only in positions the bot has already lost from, so self-play cannot show a gain.
+  The exhibit and the match form do not carry it.
+- **Room.** The speed parts need bytes. They come from moves that change no behaviour: the game's cells into the
+  unused tail of the killer table, the type-ahead queue into unused engine cells, and the move notation (match form)
+  or its parser (exhibit, bot) out of the code window. With them the exhibit unrolls all eight attack rays again and
+  the bot the rooks'.
+- **Tried and not kept** in this cycle (self-play SPRTs, 6,698 games each): more time in the end game and after a
+  change of the best move, −0.5 [−6.2, +5.3]; a different book reply against 1.e4 d5, +1.5 [−5.9, +8.9]. Two loss
+  patterns (an early king move, an early queen move) were still being measured when LEO VII.2 was cut, and the test of a
+  cheaper passed-pawn term in the quiescence search had not started.
+- **Release tests** on the LEO VII.2 play disk, PAL and NTSC, passed: 10 boots each, the evaluation tables at start
+  and after a search (byte for byte VII.1's), every key, the reference game, the trays, the 506-ply game, pondering
+  with hits and misses, the score file with a full, write-protected or missing disk, the statistics overlay (shown,
+  another build's file, no file), the screen borders, and two matches at the 15 s level of 6 games each (3 distinct
+  games, each played with both colours), all to a FIDE end: own clock 13.53 s a move on average (PAL), 13.29 s
+  (NTSC), at most 31.82 s; in machine time the running mean at most 14.65 s (PAL) and 14.69 s (NTSC).
+- **The disk taken out before the last move** (the program then loads its statistics overlay): all eight cases, four
+  moments each on PAL and NTSC, end as they should on the exhibit's machine with the 1541 correction of calcsim #4509.
+  They pass on the machine without it as well, but only by the timing of this build: the defect lies in that machine
+  (without a disk its 1541 stopped reading), and LEO was not changed for it.
+- The loader and the score file read "CHESS64 LEO VII.2"; the panel keeps "CHESS64 LEOVII".
+- **The source.** LEO VII.2 is version `LV = 72` of LEO's one source, `../../leo/engine`, for the C64 so far; the
+  C128, VC 20, PET and NES programs stay at their releases' engines, byte for byte.
+- `build.sh` reproduces the play disk `calcsim-chess-c64-2026.4.d64`, the PRG and the other forms byte for byte, and
+  from the same sources at `LV` 71 every product of 2026.3; the images of 2026.1 to 2026.3 stay in `c64/images/`.
+
+## Source, 19 Dec 2026 (no new release)
+
+- The engine and the SAN module moved unchanged to `../../leo/engine`, LEO's one source for the C64, C128, VC 20, PET
+  and NES programs; the build finds them through ACME's search path. Every product of 2026.3 is byte for byte the
+  same, and 2026.2's forms are rebuilt byte for byte from the same tree at LEO VII (LV 70).
+
+## 2026.3, 19 Dec 2026: engine LEO VII.1
+
+- **Engine LEO VII.1** (19 Dec): LEO VII with two corrections, kept for correctness:
+  - **The e.p. square** (calcsim #4189): a double pawn step sets the e.p. square, and keys it, only when an enemy
+    pawn stands beside the target square. A position repeated after a double step that allowed no e.p. capture is
+    then the same position, as the FIDE Laws (9.2.3) count it, in the search's repetition test and in the game's
+    threefold count; before, the claim could come one ply late.
+  - **Two cells read before they were written** (calcsim #4224): the first iteration of each search read the
+    root's depth cell and quiescence-ply cell, which nothing wrote, so their contents came from the load image and
+    the power-on RAM. The search now zeroes both at its start, and every machine searches the first iteration as the
+    test harness always did. With it, the passed-pawn term kept between positions also records the side to move it
+    was made for, which the pawn endings' rule of the square reads.
+  - Self-play against LEO VII at 24 s a move, two runs of 6,698 games each with different seeds: −6.5 Elo
+    [−12.8, −0.3] and +0.1 [−6.0, +6.1] (95 %). No difference in strength is claimed.
+  - Against Quirkafleeg C64 v1.0.4 by Anders Strange (its author's D64), the match form at 15 min + 10 s, both
+    programs with their own books and pondering, emulated PAL C64s with a 1541, 300 games from 150 set openings of
+    8 moves with colours swapped: 167/300 (+140 =54 −106), +40 Elo [+4, +76] (95 %). One measurement at one time
+    control.
+    Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
+    match program gave Quirkafleeg only about three quarters of that time (share 0.77; CalcSim Chess 0.99). The
+    result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games
+    stay public.
+- **The forms.** The corrections take 52 bytes, so the exhibit and the match form now unroll ATTKD's rays for the
+  rooks only, and the bot form unrolls none: the same search in all three, a little slower. The loader and the
+  score file read "CHESS64 LEO VII.1"; the panel keeps "CHESS64 LEOVII", as the point releases kept their panels.
+  The match form is the build the 300 games above were played with, with this release's build id.
+- **Release tests** on the LEO VII.1 play disk, PAL and NTSC, passed: 10 boots each, the tables at start, every key,
+  the reference game, the trays, the 506-ply game, pondering with hits and misses, the score file and statistics
+  overlays, also with the disk taken out during the game: the note "insert the CHESS64 disk" at the game's end, then
+  F7 a new game, on the museum's emulator (PAL; the exhibit's own Eject). The release first reported that case as a
+  hang on PAL; the hang came from the 1541 model of an older test tool, not from the program (calcsim #4449, closed;
+  the tool moves to the museum's emulator, calcsim #4452). Passed as well: the screen borders, and the two 6-game matches at the 15 s level, all to a FIDE end: own clock
+  13.65 s a move on average (PAL), 13.60 s (NTSC), at most 31.82 s; in machine time the running mean at most
+  14.65 s (PAL) and 14.70 s (NTSC).
+- `build.sh` reproduces the play disk `calcsim-chess-c64-2026.3.d64`, the PRG and the other forms byte for byte; the
+  images of 2026.1 and 2026.2 stay in `c64/images/`.
+- The loader's line that ranks the program among the C64's chess programs is unchanged; it is not a measured claim.
+
+## 2026.2, 15 Dec 2026: engine LEO VII
+
+- **Engine LEO VII** (15 Dec): LEO VI.1 with these steps, all in the three forms:
+  - kept after a self-play test that gained: the kings' distances to each passed pawn's stop square in the end
+    game's passed-pawn term (the defender's king counts twice); no late move reduction for a quiet move that
+    threatens a winning capture; the checks of a futile node one ply from the horizon searched;
+  - kept after a self-play test that showed no loss: pawn-ending knowledge (in pure king-and-pawn endings the pawn
+    count, and the rule of the square for a passed pawn the defending king cannot catch);
+  - kept after a check that the search stays the same, node for node: a cache for the passed-pawn term across king
+    moves, the attack geometry from one table of the 0x88 board (SATK) in the exchange evaluation and the threat
+    test, the exchange evaluation's two most-read cells in zero page, and the late move reductions' table as
+    thresholds.
+  Measured figures from the release series follow on Thursday.
+- **The forms.** The exhibit as before (the books in RAM, the 15 s average level, pondering on at start, no 1541
+  co-processor); the panel reads "CHESS64 LEOVII", the loader and the score file "CHESS64 LEO VII". The bot form
+  unrolls ATTKD's rays for the rooks only (all eight do not fit beside its code): the same search, a little slower.
+  The match form is the frozen LEO VII match build of 15 Dec 2026 (with its build id from this release's commit),
+  which also allots its clock differently from move 40 on (the remaining time / 12.8 plus the increment) and keeps
+  no 16-bit game keys (the arbiter counts repetitions).
+- `build.sh` reproduces the play disk `calcsim-chess-c64-2026.2.d64`, the PRG and the other forms byte for byte; the
+  images of 2026.1 stay in `c64/images/`.
+- The loader's line that ranks the program among the C64's chess programs is unchanged here; it is not a measured
+  claim, and it goes in the next release.
 
 ## 2026.1, 13 Dec 2026: the first public release, engine LEO VI.1
 
@@ -32,8 +182,12 @@ stated. `docs/HISTORY.md` tells the story behind them.
   NTSC machines count the clock at 59.826 frames a second.
 - The ponder search takes the expected reply from the transposition table when it holds a legal one: **+18.3 Elo
   [+8.2, +28.5]** in self-play with pondering on.
-- Against LEO V.1 in self-play: **+33.0 Elo [+18.9, +47.2]**. In a 100-game rehearsal against Quirkafleeg at
-  15 min + 10 s it scored 44 of 100.
+- Against LEO V.1 in self-play: **+33.0 Elo [+18.9, +47.2]**. In a 100-game rehearsal against Quirkafleeg beta 11
+  at 15 min + 10 s it scored 44 of 100.
+  Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
+  match program gave Quirkafleeg only about three quarters of that time (share 0.78; CalcSim Chess 0.99). The
+  result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
+  public.
 
 ### LEO V.1, 11 Dec 2026
 

@@ -1,0 +1,20 @@
+# engine/SIGNATURES - the engine binaries ../build.sh assembles (LEO's test cores, one per machine and version), by the
+# sha256 of the binary; ../build.sh checks every one. The nodes are the sums of a fixed-depth-4 search from a fresh
+# INITT and FEN on each position of the gate sets (DESIGN.md, section 6): go36 = the 36 go positions, game1000 = the
+# 1,000 game positions of the Xaver and Willi gates. The per-position results (best move, score, nodes) agree
+# wherever two rows have the same nodes and fingerprint: every machine searches the C64's tree at the same version,
+# except the PET (a quarter of the table, by design) and the C128 (eight times the table). Measured on 19 Dec 2026.
+#
+# sha256                                                            file                engine                                   go36 nodes, fingerprint        game1000 nodes, fingerprint
+3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66  core-c64-vii2.prg  LEO VII.2, C64 (= C64 2026.4's core)      91,833 e600fc55dd60b2af    2,591,921 e177e23741feceb4
+5511780f367a3793734553ae1b4d073da3b91a763bf907b207ca65332a437052  core-c64.prg       LEO VII.1, C64 (= C64 2026.3's core)      91,804 20024aa1a6d74556    2,594,199 400fe053a1361ac0
+cd31ee3f2e40885ba39ed23a8126019eda6707505601e2a58782433d7e452957  core-c64-vii.prg   LEO VII, C64 (= C64 2026.2's core)        91,888 a3c868d61182c9aa    2,589,831 529229e081345e2f
+013a27cc24dee35d8dfa0a9ab0b36bffdcb377fb7520224fe1644f08a40dafdd  core-c128-vii2.prg LEO VII.2, C128, TT128 (= C128 2026.2)    90,872 c0a3e15ab3dd2f28    2,573,857 76e81b96181e376b
+965f3971929d3cb1f2a930d20b804bb632389c073c73fa820b88fff2e219c60c  core-c128.prg      LEO VII.1, C128, TT128 (= C128 2026.1)    90,843 cad16a8f5ef4d875    2,576,135 49f8e0278b79d141
+dd61b1b898d3737f6dd30106c9880aee61552c6dff343499afc5754c650d9f8b  core-c128-vii.prg  LEO VII, C128, TT128 (the c128-tt8 test)  90,998 7e4752b5ac4c50eb    2,577,548 953ffa8b3eeda70f
+34d73463d70bc7f8ad5130277739b40fabf671fdf581d69eb79877884f5068ee  core-vc20.prg      LEO VII.1, VC 20 map                      91,804 20024aa1a6d74556    2,594,199 400fe053a1361ac0
+ce009bd27cc7ed4d11ebbd2ba51facb93bbb1df7bf4a821556f2c1900488463a  core-vc20-vii.prg  LEO VII, VC 20 map (VC 20 2026.1)         91,888 a3c868d61182c9aa    2,589,831 529229e081345e2f
+b742b420e20f32f98176ed9d0f4d6abcefbe9e498414336cf9ae2e193a9f3f93  core-pet.prg       LEO VII.1, PET map, TTPS $40              96,717 9a9c15975f0e8177    2,688,115 54bf3cbdd2a1bbdf
+aaa9d1da90013ea2e8cc175dadbc179b5c6614bbeca310fc5ce3c5c904dabbc7  core-pet-vii.prg   LEO VII, PET map, TTPS $40 (PET 2026.1)   96,513 f7397b94022f8429    2,682,449 53ee38729d8ef49a
+6803b008155fa3ca1e769dbed65ff1d0ebadf8a65e307b21cd49c75b2191ad4c  core-nes.prg       LEO VII.1, NES map (FAKU 1)               91,804 20024aa1a6d74556    2,594,199 400fe053a1361ac0
+27f4691492b6752a128c212937d55bd659b749d54a9e26b3012c5ee827c71cbc  core-nes-vii.prg   LEO VII, NES map (NES 2026.1)             91,888 a3c868d61182c9aa    2,589,831 529229e081345e2f

@@ -1,0 +1,51 @@
+; LEO's notation, part 2 of engine/san.a: the parser for typed moves (SANPARSE), its data and the move text's
+; buffers. MicroChess: Copyright 1976 Peter Jennings benlo.com; MIT. Needs the engine (BRD, STM, MVSTK, MVHI) and
+; engine/sanzp.a.
+!zone san
+; ---------------------------------------------------------------- the parser
+!if SPIO {
+; (LEO V, SPIO) SANPARSE: the parser is an overlay (engine/sanp.a, sanpd.a; chess64.a), stored under I/O at SPIOA and run at
+; SPRUN ($7C00-$7EFF: MVSTK's top, free outside a search; the visitor's list from GENLEG ends below $7870). Each call
+; copies its three pages in (IOCOPY, about 27,000 cycles) and runs it; the callers are outside every search.
+SANPARSE	lda #>SPIOA
+	ldy #>SPRUN
+	ldx #3
+	jsr IOCOPY
+	jmp SPENTRY
+; IOCOPY: X whole pages from page A (RAM under I/O) to page Y, byte by byte: I/O out for 9 cycles, the interrupt held
+; for 23 (php to plp), under the 40-cycle rule (docs/DESIGN.md)
+IOCOPY	sta .ics+2
+	sty .icd+2
+	stx .icn
+	ldy #0
+.icl	php
+	sei
+	lda #$34
+	sta $01
+.ics	lda $ff00,y
+	ldx #$35
+	stx $01
+	plp
+.icd	sta $ff00,y
+	iny
+	bne .icl
+	inc .ics+2
+	inc .icd+2
+	dec .icn
+	bne .icl
+	rts
+.icn	!byte 0
+} else {
+!source "engine/sanp.a"
+}
+SPMRK	!text "xX:-+#!?=. "
+SPMRKN	= * - SPMRK
+SPLETU	!text "PNBRQK"
+	!byte $ff
+!if SPIO = 0 {
+!source "engine/sanpd.a"
+}
+SANINL	= 24
+SANIN	!fill SANINL + 1, 0
+SANTMP	!fill 8, 0
+TYPEOF	!byte 0, 0, 1, 5, 0, 2, 3, 4	; piece code & 7 -> glyph type (P N B R Q K)

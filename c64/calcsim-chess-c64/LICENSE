@@ -3,7 +3,7 @@ Copyright 1976 Peter Jennings benlo.com
 MicroChess was written by Peter Jennings (Benlo Park, https://www.benlo.com/). His page
 "History of Microchess" (https://www.benlo.com/microchess/index.html) states: "Derivations from the
 original code are now open source and subject to the MIT license and should contain the reference
-Copyright 1976 Peter Jennings benlo.com and the MIT License text." CalcSim Chess C64 (CHESS64-2026) began as a native 6510 rewrite of CHESS8080-2026, a derivation of
+Copyright 1976 Peter Jennings benlo.com and the MIT License text." CalcSim Chess C64 began as a native 6510 rewrite of CalcSim Chess Poly-88, a derivation of
 MicroChess; the additions of 2026 carry the same licence.
 
 MIT License

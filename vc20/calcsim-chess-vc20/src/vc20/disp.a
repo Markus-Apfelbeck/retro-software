@@ -1,0 +1,201 @@
+; CalcSim Chess VC 20: the screen, the keyboard and the clock of the VC 20. MIT, see LICENSE.
+;
+; The screen: 22 columns by 23 rows at $1000, one byte a character, its colours at $9400 (vc20/map.a). The board is
+; 8 x 8 squares of 2 x 2 characters in the VIC's multicolour mode (colour RAM bit 3): the program's characters at
+; $1C00 (vc20/glyphs.a), the square's colour in colour RAM (yellow light, green dark), White's pieces in the
+; auxiliary colour (white), Black's in the border colour (black). The text uses the character ROM's capitals
+; through codes 128-255 in plain (hi-res) cells, white on black. Layout: the board in columns 1-16, rows 0-15, the
+; ranks' labels in column 0, the files' in row 16; the panel in rows 17-22 (cbm/shell.a's lines; the level and the
+; title share row 17).
+;
+; The keyboard is read through the KERNAL (GETIN, $FFE4); its interrupt keeps the key buffer. The clock is that
+; interrupt: the KERNAL sets VIA 2's timer 1 to about 60 interrupts a second on both PAL and NTSC machines
+; (Commodore, "VIC-20 Programmer's Reference Guide", the 6522 chapter; the KERNAL's latch values $4826 PAL, $4289
+; NTSC), so a tick is 1/60 s on both. VIRQ counts the engine's TIMER and goes on to the KERNAL's handler.
+CP	= $fb			; the colour RAM pointer ($FB-$FC: free for programs, the KERNAL and BASIC never use them)
+GETIN	= $ffe4
+LCOL	= 7			; the light squares: yellow
+DCOL	= 5			; the dark squares: green
+
+VIRQ	inc TIMER
+	bne +
+	inc TIMER+1
++	jmp (KCINV)
+KCINV	!word 0
+
+; GETKEY: the next key from the KERNAL's buffer as PETSCII, 0 (Z set) if none
+GETKEY	jsr GETIN
+	cmp #0
+	rts
+
+; ROWADR: SP = the screen address of row A (0-22), CP = its colour RAM address. Keeps Y.
+ROWADR	tax
+	lda RLO,x
+	sta SP
+	sta CP
+	lda RHI,x
+	sta SP+1
+	clc
+	adc #>(VCOL - VSCR)
+	sta CP+1
+	rts
+RLO	!for r, 0, 22 { !byte <(VSCR + 22 * r) }
+RHI	!for r, 0, 22 { !byte >(VSCR + 22 * r) }
+
+; SCRCLR: the screen blank (ROM spaces, white), the title in the panel
+SCRCLR	ldx #0
+-	lda #$a0
+	sta VSCR,x
+	sta VSCR + $100,x
+	lda #1
+	sta VCOL,x
+	sta VCOL + $100,x
+	inx
+	bne -
+	ldx #LTITLE
+	jsr PLINE
+	ldx #STITLE
+	jmp PSTR
+; PLINE: the cursor to the start of panel line X, the line cleared
+PLINE	lda PLCOL,x
+	sta PCX			; (the column first: ROWADR keeps no X)
+	lda PLWID,x
+	sta PWID
+	lda PLROW,x
+	jsr ROWADR
+	lda SP
+	clc
+	adc PCX
+	sta SP
+	bcc +
+	inc SP+1
++	lda #$a0
+	ldy PWID
+-	dey
+	sta (SP),y
+	bne -
+	sty PCX
+	rts
+PLROW	!byte 17, 17, 18, 19, 20, 21, 22	; LTITLE ... LSCORE
+PLCOL	!byte 8, 0, 0, 0, 0, 0, 0
+PLWID	!byte 14, 7, 22, 22, 22, 22, 22
+; PCHR: screen code A (the ROM's, cbm/text.a) at the cursor, which moves on. Keeps X and Y.
+PCHR	sty PCY
+	ldy PCX
+	cpy PWID
+	bcs +
+	ora #$80		; codes 128-255: the character ROM
+	sta (SP),y
+	inc PCX
++	ldy PCY
+	rts
+
+; DRAWBRD: the 64 squares from BRD, White at the bottom unless FLIP, with the ranks' and files' labels
+DRAWBRD	lda #0
+	sta DR
+DB1	lda #0
+	sta DF
+DB2	jsr DRAWSQ
+	inc DF
+	lda DF
+	cmp #8
+	bcc DB2
+	lda DR			; the rank's label beside the square's top row
+	asl
+	jsr ROWADR
+	lda DSQ
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #$b1		; "1" from the ROM
+	ldy #0
+	sta (SP),y
+	inc DR
+	lda DR
+	cmp #8
+	bcc DB1
+	lda #16			; the files' labels under the board, one per square's left column
+	jsr ROWADR
+	ldx #0
+-	txa
+	ldy FLIP
+	beq +
+	eor #7
++	clc
+	adc #$81		; "A"
+	pha
+	txa
+	asl
+	tay
+	iny
+	pla
+	sta (SP),y
+	inx
+	cpx #8
+	bcc -
+	rts
+; DRAWSQ: the square at screen row DR (0 top), column DF: four characters, their colours
+DRAWSQ	lda DR			; the square: rank 7 - DR and file DF (FLIP: rank DR, file 7 - DF)
+	ldx FLIP
+	bne +
+	eor #7
++	asl
+	asl
+	asl
+	asl
+	sta DSQ
+	lda DF
+	ldx FLIP
+	beq +
+	eor #7
++	ora DSQ
+	sta DSQ
+	tax			; the piece's first character: 0 none, else 1 + 4 (type + 6 black)
+	lda BRD,x
+	tax
+	lda VPCHR,x
+	sta DPC
+	lda DSQ			; light (rank + file odd): yellow, dark: green; + 8: multicolour
+	lsr
+	lsr
+	lsr
+	lsr
+	eor DSQ
+	and #1
+	tax
+	lda VSQCOL,x
+	sta DSH
+	lda DR
+	asl
+	jsr ROWADR
+	lda DF
+	asl
+	tay
+	iny
+	jsr DSQ2		; the top row: tl, tr
+	lda SP			; the next row
+	clc
+	adc #22 - 2
+	sta SP
+	sta CP
+	bcc DSQ2
+	inc SP+1
+	inc CP+1
+; DSQ2: two characters at (SP),Y and (SP),Y+1 from DPC (DPC moves on by 2 for a piece), Y moves on by 2
+DSQ2	ldx #2
+-	lda DSH
+	sta (CP),y
+	lda DPC
+	sta (SP),y
+	beq +
+	inc DPC
++	iny
+	dex
+	bne -
+	rts
+VSQCOL	!byte 8 + DCOL, 8 + LCOL	; dark, light
+; VPCHR: by the board's piece code (bit 3 Black): the piece's first character
+VPCHR	!byte 0, 1 + 4 * 0, 1 + 4 * 1, 1 + 4 * 5, 0, 1 + 4 * 2, 1 + 4 * 3, 1 + 4 * 4
+	!byte 0, 1 + 4 * 6, 1 + 4 * 7, 1 + 4 * 11, 0, 1 + 4 * 8, 1 + 4 * 9, 1 + 4 * 10

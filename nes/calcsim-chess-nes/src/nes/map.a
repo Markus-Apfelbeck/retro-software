@@ -1,0 +1,8 @@
+; CalcSim Chess NES: the program's memory map, over the engine's (engine/mach/nes.a in ../../leo). MIT, see LICENSE.
+; The MMC5 runs in PRG mode 3 (FEASIBILITY.md section 3 of the development tree). The engine's data (the page
+; relocations, the console RAM's tables, the books' bank) are placed by the engine's map; this file adds where the
+; engine's code runs and the shell's bank.
+!source "engine/mach/nes.a"
+NESCODE	= $8000			; the engine's code: RAM banks R1, R2 ($8000-$BDFF)
+NESCODEEND = $be00		; $BE00-$BFFF hold NF, the SEE arrays and the pawn cells (C64 addresses)
+NESSHELL = $c000		; the shell's PRG-ROM bank (mapped into slot $C000, R3 out)

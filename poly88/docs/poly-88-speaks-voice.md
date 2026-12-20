@@ -52,7 +52,7 @@ than either of the program's voices, so the rate compares the two voices; it doe
 chip. A listening table for the project, with the same lines in both voices, goes with each iteration.
 Without suppressing non-speech tokens, the recognizer tagged the real chip as music and gave no words.
 
-## Iteration 2 (Poly Speaks 1.1.0)
+## Iteration 2 (Poly-88 Speaks 1.1.0)
 
 ### A bigger measurement
 Five sentences were too few, and iteration 1 had been tuned on them. Iteration 2 measures on the
@@ -144,7 +144,7 @@ candidates on the sentences where their bytes differ (where the bytes are the sa
 equal). It renders every sentence after the same silence from a reset card, and it runs the
 recognizer without its temperature fallback.
 
-## Iteration 3 (Poly Speaks 1.2.0)
+## Iteration 3 (Poly-88 Speaks 1.2.0)
 
 ### What changed
 - **A dictionary by frequency.** The New General Service List 1.2 (Browne, Culligan, Phillips) ranks
@@ -188,9 +188,9 @@ with the same settings:
 | Voice | Words wrong | Word error rate | Sentences without an error |
 | --- | --- | --- | --- |
 | 1976 | 1,805 / 2,604 | 69.3 % | 22 |
-| 2026, iteration 1 (Poly Speaks 1.0) | 1,500 / 2,604 | 57.6 % | 21 |
-| 2026, iteration 2 (Poly Speaks 1.1) | 1,153 / 2,604 | 44.3 % | 31 |
-| **2026, iteration 3 (Poly Speaks 1.2)** | **1,109 / 2,604** | **42.6 %** | 26 |
+| 2026, iteration 1 (Poly-88 Speaks 1.0) | 1,500 / 2,604 | 57.6 % | 21 |
+| 2026, iteration 2 (Poly-88 Speaks 1.1) | 1,153 / 2,604 | 44.3 % | 31 |
+| **2026, iteration 3 (Poly-88 Speaks 1.2)** | **1,109 / 2,604** | **42.6 %** | 26 |
 
 Iteration 3 changes the bytes of 89 of the 320 sentences; there the words wrong go from 311 to 274.
 On the 231 sentences it does not change, the count moves from 842 to 835, which is the recognizer's

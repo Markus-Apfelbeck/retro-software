@@ -1,0 +1,82 @@
+; LEO, the 6502 chess engine of CalcSim Chess: the engine alone, for the test harness (no program for any machine).
+; MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT, see ../LICENSE.
+;
+; The top file (cores/<machine>.a) sources the machine's map (mach/<machine>.a; none for the C64), sets the version
+; LV and the origin; this file sets the core's switches, the stub entry and exit points, and the engine. The harness
+; loads the image into a flat 64 KB of RAM (or the C128's two banks), calls its routines by symbol (NEWPOS, FENCMD,
+; THINK, PERFT and the rest) and stops at the three return points below (DESIGN.md, the gates). The switches are
+; those of every released program's search; what the programs add (books, pondering, the clock's levels, the screen)
+; lies outside the search the gates compare. On the C64 and the C128 the core is assembled at $0801 behind a BASIC
+; line, with the SAN module after the tables, as CalcSim Chess C64's test core (chess64-core.a, the same bytes) and
+; CalcSim Chess C128's engine file are; on the other machines it runs from COREORG, above their data, with the
+; console's line INBUF moved above the code: only the data addresses are the machine's.
+!cpu 6510
+FREP	= 1
+FQS	= 1
+FRFP	= 1
+FLMR	= 1
+FLMRT	= 1
+LMRD	= 2
+LMRMIN	= 0
+FTT	= 1
+FTT2	= 1
+FPP	= 1
+PPTAB	= 0
+FHIST	= 1
+FMU	= 1
+FTP	= 1
+TUNED	= 11
+FASP	= 1
+FSEE	= 1
+EPK1V	= 16
+EPK2V	= 8
+FNULL	= 1
+NULLD	= 2
+FAVGCAP	= 1
+FSBX	= 1
+FSENT	= 1
+FPONTT	= 1
+FCXS	= 1
+!ifndef FAKU { FAKU = 2 }	; ATTKD's rays unrolled: a speed lever only, the same search (engine.a)
+FCAPE	= 1	; the core compacts a full game record itself (GCAP); nothing changes below ply MAXNP + 1
+FNOGK	= 1	; no 16-bit game keys (the harness never claims a repetition)
+LCDEF	= 1440	; L = 24 s at 60 Hz: the level of the self-play tests, about 24 s a move
+!ifndef COREBASIC { COREBASIC = 0 }	; 1: at $0801 behind "2026 SYS 2061", with SAN (the C64, the C128)
+!if COREBASIC = 0 {
+!ifndef RP_64 { RP_64 = $c000 - $6400 }	; INBUF (the console's line) above the code
+}
+!source "engine/vars.a"
+!if COREBASIC {
+!source "engine/sanzp.a"
+	* = $0801
+	!word +, 2026
+	!byte $9e
+	!text "2061", 0
++	!word 0
+} else {
+	* = COREORG
+}
+START	jsr INITT
+	jsr NEWPOS
+	jmp H0072
+; the console's return points (the harness stops at them)
+H0072	jmp H0072		; command done
+H012C	jmp H012C		; input error
+H013E	jmp H013E		; game over
+!source "engine/engine.a"
+!source "engine/tables.a"
+!if COREBASIC {
+!source "engine/san.a"
+}
+!ifndef FKDT { FKDT = 0 }
+!if FKDT {
+!align 255, 0			; (LV 72, FKDT) the king distance table, page-aligned after the core's code
+!source "engine/kdt.a"
+}
+CODEEND
+!if COREBASIC {
+!if CODEEND > RAM { !error "code runs into the work area" }
+!if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }
+} else {
+!if (COREORG < INBUF) & (CODEEND > INBUF) { !error "the core's code runs into INBUF" }
+}

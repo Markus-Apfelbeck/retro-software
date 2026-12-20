@@ -6,7 +6,7 @@
 ; the key block (bottom), and the help page (F8). Each part is drawn when its
 ; content changes, never per frame.
 ;
-; Lineage. The key block and the status line are CHESS64 LEO II's ("F1 Side
+; Lineage. The key block and the status line are CalcSim Chess C64 LEO II's ("F1 Side
 ; F5 Level / ? Hint F8 Help", the depth and move after the computer's move),
 ; given two full rows here, or one row of kanji; the menu bar and the CPU
 ; line (Z80 3.58 MHz or R800 7.16 MHz on a turbo R) are new on the MSX.
@@ -180,6 +180,7 @@ DRAWCLKS:
         xor     a
         call    DRAWCLK
         ld      a,8
+; DRAWCLK: the clock of side A (0 White, 8 Black) beside its side of the board.
 DRAWCLK:
         ld      de,L_WCLKY_V
         ld      hl,(CLKW)               ; White's clock at the panel's foot, Black's at its head,
@@ -378,6 +379,15 @@ DRAWINFO:
         ld      l,(hl)
         ld      h,0
         call    DEC16
+        IF AVGLV
+        ld      a,(COMPS)               ; two players: '2P' instead of the average, since the computer does not move
+        inc     a                       ; (the hint's limit is fixed)
+        ld      hl,S2P
+        jr      z,.i0
+        ld      a,S_SEC                 ; " s avg.", in the player's language
+        call    GETSTR
+.i0:    call    STRCPY
+        ELSE
         ld      hl,SSEC
         call    STRCPY
         ld      a,(COMPS)
@@ -385,6 +395,7 @@ DRAWINFO:
         jr      nz,.i1
         ld      hl,S2P
         call    STRCPY
+        ENDIF
 .i1:    ld      a,(SOUND)
         or      a
         jr      nz,.i2
@@ -419,18 +430,28 @@ DRAWINFO:
         ret
 SLV:    DB      "Lv ", 0
 SSEC:   DB      " s", 0
+        IF AVGLV
+S2P:    DB      " s  2P", 0
+        ELSE
 S2P:    DB      "  2P", 0
+        ENDIF
 ; NAMEF: the help page's title line and the PGN tag of the computer's side (PGNSTR writes the en dash 94h as "-",
-; PGN being Latin-1). "Xaver 1" names the engine (engine/, the same bytes in 2026.2 and 2026.3): change it with the
-; engine. The 2026.1 disk named the same engine line LEO IV+.
-NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.3 Xaver 1", 0
+; PGN being Latin-1). "Xaver III.1" names the engine (xaver/engine, ENG_INIT's name string; 2026.6 and 2026.7): change it with
+; the engine. 2026.5 carried Xaver III, 2026.4 Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both;
+; the 2026.1 disk named the engine line LEO IV+.
+        IF AVGLV
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.7 Xaver III.1", 0
+SMUTE:  DB      " ", 93h, 0             ; a down arrow: sound off
+        ELSE
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.6 Xaver III.1", 0
 SMUTE:  DB      "  ", 93h, 0            ; a down arrow: sound off
+        ENDIF
 SZ80:   DB      "Z80  3.58 MHz", 0
 SR800:  DB      "R800  7.16 MHz", 0
 
 ;------------------------------------------------------------------------------
 ; DRAWSTAT: the status bar: STATID, and after the computer's move its depth and
-; move (the CHESS64 LEO II status line)
+; move (the CalcSim Chess C64 LEO II status line)
 ;   Clobbers: AF, BC, DE, HL, IX.
 ;------------------------------------------------------------------------------
 DRAWSTAT:
@@ -452,16 +473,14 @@ DRAWSTAT:
         res     0,l
         ld      (THX),hl
         jr      .x
-.n:     cp      S_SAVING                ; the disk messages and the hint and illegal-move lines
-        jr      c,.n1
+.n:     cp      S_SAVING                ; the disk messages and the illegal-move line (a hint's
+        jr      c,.n1                   ; line comes with THDEP = 0: HINT clears it)
         cp      S_SCSAVED + 1
         jr      c,.x
-.n1:    cp      S_HINTRET
-        jr      z,.x
-        cp      S_ILLEGAL
+.n1:    cp      S_ILLEGAL
         jr      z,.x
         cp      S_DRLIM                 ; the length-limit draw stands alone: its "200 moves"
-        jr      z,.x                    ; leaves no room for them (calcsim #4068)
+        jr      z,.x                    ; leaves no room for them (2026.3)
         ld      a,(THDEP)               ; THDEP = 0: no depth to show (a book move, a new game)
         or      a
         jr      z,.x
@@ -477,15 +496,34 @@ DRAWSTAT:
         ld      a,' '
         ld      (de),a
         inc     de
+        push    de                      ; the move's place in STRB
         ld      hl,THMV
         call    STRCPY
         xor     a
         ld      (de),a
-        ld      hl,STRB
-        call    TSTR
+        ld      hl,STRB                 ; depth and move where both fit, else the move alone,
+        call    SFIT                    ; else neither (2026.3 revision 5)
+        pop     hl
+        call    c,SFIT
 .x:     ld      bc,L_PX
         ld      de,L_P_STATY
         jp      TSHOW
+
+; SFIT (calcsim #4413): the string at HL at the pen, if it then ends 4 pixels inside the status box (the margin
+; the box keeps on its left); C if it does not fit, and nothing is drawn. Up to revision 4 the
+; depth and the move were drawn whatever the room, and the box cut them off: "Your move", a
+; two-digit depth and a move such as Nbxd7+ (the knight a figurine) end at pixel 204 of its 164
+; (the program's font, 18 Dec 2026).
+;   Clobbers: AF, BC, DE, HL, IX.
+SFIT:   call    TWIDTH                  ; DE = the width, HL kept
+        push    hl
+        ld      hl,(TX)
+        add     hl,de
+        ld      de,-(L_PW - 4 + 1)      ; C: pen + width > L_PW - 4
+        add     hl,de
+        pop     hl
+        ret     c
+        jp      TSTR                    ; (ends with OR A: NC)
 
 ;------------------------------------------------------------------------------
 ; HELP (F8): the keys and the mouse on one page over board and panel; any key,

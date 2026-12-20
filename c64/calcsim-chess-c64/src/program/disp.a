@@ -1,5 +1,5 @@
-; CalcSim Chess C64 - 2026.1 (engine LEO VI.1). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
-; CHESS64-2026 edition B: the C64 shell. Hires board in the style of the FIDE Laws' diagrams, own figurines,
+; CalcSim Chess C64 - 2026.2 (engine LEO VII). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; CalcSim Chess C64 edition B: the C64 shell. Hires board in the style of the FIDE Laws' diagrams, own figurines,
 ; gliding moves with hardware sprites, captured pieces in trays beside the board, move list in figurine
 ; notation, clocks, and the input line in the opened lower border. docs/DESIGN.md.
 ; Display zero page: $90-$EF (main), $F0-$F7 (interrupt), $FC-$FE (jmp IRQ). The engine keeps $02-$8F.
@@ -55,7 +55,7 @@ PWID	= 14			; space between board and panel), 14 columns of text
 TRX0	= 8 * PCOL + 4		; the trays' first figurine x; pitch 15 for pieces, 13 for pawns (7 and 8 fit)
 
 P0	= $90			; bitmap pointer
-!source "program/sanzp.a"		; P1, T0-T5 and the move being shown (shared with the SAN module)
+!source "engine/sanzp.a"		; P1, T0-T5 and the move being shown (shared with the SAN module)
 P2	= $94			; colour pointer
 DSQ	= $9c			; square being drawn
 DI	= $9d
@@ -127,11 +127,12 @@ TURN	jsr GENLEG
 +
 ; The automatic draws (FIDE Laws of Chess, Art. 9.6). The exhibit applies them itself. The match build (FARBEND,
 ; 12 Dec 2026) leaves them to the arbiter, which ends a repetition already at the third occurrence (Art. 9.2) and
-; counts the moves on the real game record. CHESS64's own count compares 16-bit POSKEYs, a rotate-and-XOR hash that
+; counts the moves on the real game record. CalcSim Chess C64's own count compares 16-bit POSKEYs, a rotate-and-XOR hash that
 ; goes back to the 8080 original, so in a 200-game match a pair of key collisions on top of two real occurrences
-; could end a game on CHESS64's word alone: a void. REPCNT itself counts right (earlier plies 0..NPLY-1, the game ends
+; could end a game on CalcSim Chess C64's word alone: a void. REPCNT itself counts right (earlier plies 0..NPLY-1, the game ends
 ; at 4 earlier = the 5th occurrence); the MSX port's second-occurrence draw has no counterpart here. Mate,
 ; stalemate and the dead-position test (material only) stay: none can be wrong.
+!if FNOGK & (1 - FARBEND) { !error "FNOGK needs FARBEND (the fivefold count reads GKEYS)" }
 !if FARBEND = 0 {
 	jsr REPCNT		; fivefold repetition (Art. 9.6.1)
 	cmp #4
@@ -151,7 +152,7 @@ TURN	jsr GENLEG
 	jmp ENDG1
 +
 ; The flag check on the program's own clocks (FIDE Laws of Chess, Art. 6.9). The exhibit keeps it. The match builds
-; (FNOFLG, 12 Dec 2026) do not assemble it, because in a match only the arbiter's clock ends a game on time. CHESS64's
+; (FNOFLG, 12 Dec 2026) do not assemble it, because in a match only the arbiter's clock ends a game on time. CalcSim Chess C64's
 ; display clock (CLKS) cannot stand in for the arbiter: it runs from VISITOR on, key to key, so it also charges the
 ; set opening's entry and the wait before F1, which the arbiter charges to nobody (rule A). In TC2 game 12 (12 Dec)
 ; it ran 46.7 s ahead and ended a rook ending "0-1 on time" with 48.7 s still on the arbiter's clock. The
@@ -397,14 +398,25 @@ ANIM	; from: the piece leaves its square in the bitmap and flies as sprites
 	bpl +
 	ldx CAPSQ		; en passant: the captured pawn's square
 	jsr DRAWSQ
-+	lda MFLG
-	and #$40
+!if FCASR {
++	bit MFLG		; castling (bit 6): the rook's two squares. DRAWSQ works in T0-T5, so the second square is asked
+	bvc +			; for again: CASROOK returns with A = T1. The same 19 bytes as the form below: nothing moves
+	jsr CASROOK
+	ldx T0
+	jsr DRAWSQ
+	jsr CASROOK
+	tax
+	jsr DRAWSQ
+} else {
++	lda MFLG		; (2026.2, 2026.3) T1 is DRAWSQ's cell column by the second LDX: the rook's new square stays empty
+	and #$40		; on the screen until the next full redraw
 	beq +
 	jsr CASROOK
 	ldx T0
 	jsr DRAWSQ
 	ldx T1
 	jsr DRAWSQ
+}
 +	lda #$ff		; all fills from the board again
 	sta HIDE1
 	sta HIDE2
@@ -501,6 +513,7 @@ SQXY	tya
 	sta T0
 	rts
 
+; SPROFF: every sprite off (the shadow enable bits and both objects).
 SPROFF	lda #0
 	sta SHEN
 	sta OBJON
@@ -546,6 +559,7 @@ CLRBMP	lda #<BMP
 	bne -
 	rts
 
+; DRAWALL: the whole board on a cleared bitmap: every square, then the rank digits and file letters.
 DRAWALL	jsr CLRBMP
 	ldx #0			; the squares
 -	txa
@@ -1712,6 +1726,7 @@ SIDINIT	ldx #$18
 	lda #$0f
 	sta $d418
 	rts
+; SNDLIFT: the sound of lifting a piece: none (kept as a hook for the shell's calls).
 SNDLIFT	rts
 SNDMOVE	lda #$00		; a short knock: noise, fast decay
 	sta $d400
@@ -1726,19 +1741,6 @@ SNDMOVE	lda #$00		; a short knock: noise, fast decay
 	lda #$81
 	sta $d404
 	rts
-SNDCAP	lda #$00		; two knocks: capture
-	sta $d407
-	lda #$10
-	sta $d408
-	lda #$05
-	sta $d40c
-	lda #$00
-	sta $d40d
-	lda #$80
-	sta $d40b
-	lda #$81
-	sta $d40b
-	jmp SNDMOVE
 SNDTRAY	lda #$00		; the piece set down beside the board: a soft knock
 	sta $d40e
 	lda #$0c
@@ -2081,6 +2083,37 @@ BITS	!byte 1, 2, 4, 8, 16, 32, 64, 128
 INLX	!for i, 0, 7 { !byte 32 + 24 * i }
 INPTR	!for i, 0, 7 { !byte SPRIN + i }
 INMASK	!byte 0			; the input line's sprites with ink (RENDIN)
+; (LEO VII.2) the game's cells live in KILLS' unused tail (engine.a: THINK clears only the 160 bytes of the MAXPLY
+; plies it reads; KILLT): RAM only, nothing in the load image, the same order and sizes as before, when they were
+; !fill bytes here. NEWGAME clears LOST .. STEND before any reader. 85 bytes (93 with FINC) out of the code window.
+!if KILLT {
+KTCELL	= KILLS + 4 * MAXPLY
+LOST	= KTCELL		; captured pieces: side * 8 + type code (16)
+PROMO	= KTCELL + 16		; promotions: side * 8 + type code of the new piece (16)
+LOST0	= KTCELL + 32		; LOST and PROMO at the record's start (0 until a compaction, CAPCMP; 16)
+PROMO0	= KTCELL + 48		; (16)
+MVOFS	= KTCELL + 64		; full moves gone from the record (CAPCMP; 2)
+CLKS	= KTCELL + 66		; seconds: White, Black (4)
+CLKSUB	= KTCELL + 70		; (2)
+!if FINC {			; (FINC) the program's machine clock on the increment level, cleared with the game
+MUSED	= KTCELL + 72		; frames used, every program move from T0 (the opponent's last key) to T1 (the reply shown; 3)
+PMV	= KTCELL + 75		; program moves completed (one increment each; 2)
+FMV	= KTCELL + 77		; 1 from PRESET to T1SET: a program move is under way
+KTST	= KTCELL + 78
+} else {
+KTST	= KTCELL + 72
+}
+; (LEO II item 6) the statistics, cleared with the game (NEWGAME's loop)
+STN	= KTST			; the program's searches (2)
+STD	= KTST + 2		; the sum of their depths (2)
+STNOD	= KTST + 4		; the sum of their nodes (4)
+STF	= KTST + 8		; the sum of their frames (3)
+STMAX	= KTST + 11		; the longest decision (frames; 2)
+STEND	= KTST + 13
+STT	= KTST + 13		; the decision's start, then its frames (not cleared: STT0 sets it; 2)
+KTEND	= KTST + 15
+!if KTEND > KILLS + $100 { !error "the game's cells run past KILLS' page" }
+} else {
 LOST	!fill 16, 0		; captured pieces: side * 8 + type code
 PROMO	!fill 16, 0		; promotions: side * 8 + type code of the new piece
 LOST0	!fill 16, 0		; LOST and PROMO at the record's start (0 until a compaction, CAPCMP)
@@ -2101,6 +2134,7 @@ STF	!fill 3, 0		; the sum of their frames
 STMAX	!word 0			; the longest decision (frames)
 STEND
 STT	!word 0			; the decision's start, then its frames (not cleared: STT0 sets it)
+}
 CLKROW	!byte PR_WCLK, PR_BCLK
 LISTF	!word 0
 LROW	!byte 0

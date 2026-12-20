@@ -1,5 +1,511 @@
 # Changelog
 
+## 2026.7, 20 Dec 2026: a level's time is an average, and keys typed early keep their SHIFT
+
+What a player notices:
+
+- **The time of a level is now an average, no longer a limit.** Level 4 takes about 10 seconds a move on average, and
+  **a single move may take up to about twice that**, about 20 seconds. The program moves early when the move is clear
+  and spends the time it saved where the choice keeps changing. The Level menu names both figures ("Level 4: 10 s
+  average, up to about 20 s"), the panel the average ("Lv 4  10 s avg."), the help page the rule.
+- **Fixed: a key typed while the screen was drawn could lose its SHIFT, or gain one** (calcsim #4603). SHIFT+F2 (new
+  game) could change the language instead. F2 (language) with SHIFT pressed right after it could start a new game, and
+  the game on the board was lost. F6 to F10, `+` on Japanese keyboards and capitals in the player's name had the same
+  fault.
+- **Fixed: SPACE held as "move now" could pick up a piece** (calcsim #4591).
+- **Fixed: a menu opened by key could light another item than its first** (calcsim #4642). With a mouse connected, the item
+  under the pointer was lit although the mouse had not been moved, and RETURN chose that one. 2026.6 revision 2 and earlier
+  versions have the fault when the pointer has been left where a menu opens.
+- **`+` (forward) is quick at any point of a game** (calcsim #4589). At move 30 it took up to 22 seconds on the NMS 8245,
+  now about a quarter of a second. `-` (back) still rebuilds the game from its first move.
+- **Anyone with a version before 2026.6 revision 2 is advised to update.** A correction that came with that revision is in
+  2026.7 too (calcsim #4593): in earlier versions, leftover values in memory could end a search early, in rare cases with
+  another, still legal move. In a test with random memory contents, 1 of 480 searches of 2026.6 showed it; it was not seen
+  in a game.
+
+Media: `calcsim-chess-msx-2026.7.dsk`, `calcsim-chess-msx-2026.7.rom`, `calcsim-chess-msx-2026.7/CHESS.BIN`. The engine
+Xaver III.1 and its data files are 2026.6 revision 2's byte for byte.
+
+- **Strength.** In self-play at 10 seconds a move on a 128 KB MSX2's Z80, the average levels scored +52.6 Elo
+  [+27.6, +78.3] (95 %) against the same engine with a fixed limit, over 266 game pairs at the stop of a sequential test
+  registered before its first game. A figure at an early stop tends to be too high. The average side used 0.3 % more time.
+  Both sides ran 2026.6's engine, without revision 2's 4 changed bytes. The turbo R's R800 and the other levels were not
+  matched.
+- **The rule.** The program keeps an account of the time its moves save and lends an eighth of it to the next move, the rule
+  of CalcSim Chess C64's and the ZX Spectrum program's average levels (`program/src/avg.asm`). The engine has had its half
+  of the rule, the stop between two iterations when the move is settled, since 2026.2; the program did not ask for it. The
+  longest single move is twice the level's time, plus the time until the engine looks at the clock again. The hint keeps
+  its limit of half the level's time.
+- **SHIFT.** Keys typed into a drawing wait in a queue, and the program looked at SHIFT only when it took a key out. SHIFT is
+  now noted with the key at the moment it goes down (`KQPUT`, `KGSH`).
+- **SPACE.** During a search the program looks at SPACE alone, so a SPACE still down when the search ended counted as a new
+  press. It is now ignored until it is released (`THKEND`).
+- **Forward** plays the next recorded move on the position that is there (`STEPFWD`); up to 2026.6 it rebuilt the game from
+  move 1. The engine keeps no moves to undo, so "back" cannot do the same.
+- **Texts.** With two players the panel shows "2P" in place of the average. The space before the sound-off arrow is one
+  column narrower, and "F3" moved one line down on the help page. The longer texts would not have fitted the language
+  tables' place in video memory; a text that is the end of another one now shares its bytes, which saves about 400 bytes
+  (`program/tools/strings.py`, `shared_tails`).
+- **The Japanese texts, the new ones included, are machine-drafted and have not been checked by a native speaker.**
+- **Room.** The new code lies in memory behind the board's copy, because the program's resident part is full: it waits in
+  video memory while the files load and is then copied to its place (`AVPUT`, `main.asm`). The resident part ends at C000h,
+  its limit: 8 bytes are left in front of the last tables, and 8 in the page-0 block of the frame interrupt. A longer
+  addition needs space first; the build stops when either limit is passed.
+- `AVGLV=0 sh build.sh` builds 2026.6 revision 2 byte for byte, without the fixes named above.
+- **Known limits:**
+  - The keyboard is read once a frame. A key let go and pressed again between two readings counts as one press; F2 and then
+    SHIFT+F2 that fast change the language once and start no new game. 2026.6 revision 2 does the same.
+  - During a search only SPACE is looked at; other keys pressed then have no effect.
+
+## 2026.6 revision 2, 20 Dec 2026: two faults with memory that is not empty at the start (calcsim #4557, #4593)
+
+All three media are revision 2 (`calcsim-chess-msx-2026.6-r2.dsk`, `calcsim-chess-msx-2026.6-r2.rom`,
+`calcsim-chess-msx-2026.6-r2/CHESS.BIN`). The engine Xaver III.1 is changed in 4 bytes (`FTTOB` below) and the program in
+13; its data files and the language tables are 2026.6's byte for byte. The title still reads "2026.6".
+
+- **Fixed: until the program's first search, captures could be missing from the list of legal moves.** One byte of the
+  engine's memory (`QSTG`, the stage of the move generator) was set only by a search. When memory was not empty at the
+  start and the byte was not 0:
+  - a legal capture was refused, with two players or against the opening book's replies (1.d4 d6 2.c4 e5 3.dxe5);
+  - the program's own first search did not see its captures: after 1.e4 c5 2.d4 it played 2...d5 instead of
+    2...cxd4 (NMS 8245 and FS-A1ST, random memory at power-on).
+  - The first search of any kind, a hint included, cured it until the next start. 2026.1 to 2026.6 have the fault. The
+    earlier tests started from an emulator's zeroed memory, where it cannot show.
+- **Fixed in the engine: a leftover table move could make it jump to address 0.** The transposition table's memory is
+  not cleared whole, so a slot never written can offer a move from a square off the board. Of 3,670,016 such values
+  tried on 56 positions, 933,226 made 2026.6's engine jump to 0000h; with the cure none did. It was not seen in a
+  game. The games ran in emulated memory that is empty at the start, where the case cannot arise. The move generator's
+  two table entries for "no piece" now lead to a return (`xaver/engine/src/tables.asm`, `GTAB`, option `FTTOB`); no
+  other byte changes. Played through both engines, 21 recorded games gave the same answers, search trees and memory
+  after every search (Z80, 128 KB of mapper memory); on the turbo R's processor 37 positions were compared, no whole
+  games.
+- The program now clears the byte `QSTG` once, after it has started the engine (`program/src/engapi.asm`, `ENGSTART`). One
+  16-bit store in place of two 8-bit ones makes the room.
+- **Checked:** with random memory at power-on, all three media take the capture on the NMS 8245, HX-34, FS-A1WSX,
+  FS-A1ST and FS-A1GT. In four games of up to 14 moves against scripted moves (two on the NMS 8245, two on
+  the FS-A1ST) the program's replies and depths equal those of 2026.6 in zeroed memory, and the node counts in 37 of
+  38 timed searches; one search on the FS-A1ST stopped 64 nodes earlier (6,721 against 6,785).
+- **Known points, as in 2026.6:**
+  - SPACE held a little longer than needed for "move now" picks up the piece under the cursor after the reply; ESC puts
+    it back (calcsim #4591).
+  - "Forward" and "back" rebuild the game from its first move, which takes over 10 s late in a long game on the Z80
+    (calcsim #4589).
+
+## 2026.6, 19 Dec 2026: the engine Xaver III.1
+
+All three media are new (`calcsim-chess-msx-2026.6.dsk`, `calcsim-chess-msx-2026.6.rom`,
+`calcsim-chess-msx-2026.6/CHESS.BIN`). The engine is **Xaver III.1**. The program changes only in its name strings
+(the title, the help page and the PGN tag read "2026.6" and "Xaver III.1"), and it drops one jump that only fell
+through to the next instruction (`program/src/game.asm`, before `CLRDRAW`). With the longer name and the jump, the
+resident part ended at C010h, 16 bytes into the game buffers (its end is aligned to 16 bytes); without the jump it
+ends exactly at `GAMEBUF` (C000h), with no byte to spare. One engine serves the MSX2's Z80 and the turbo R's R800, as
+before; it lives in `../../xaver/`.
+
+Xaver III.1 is Xaver III with four changes (`xaver/engine/src/core.asm`, the option set `XV 4`, the default). Each one
+was kept after its own test against Xaver III in self-play at equal time on a 128 KB MSX2 model (Z80, 3.58 MHz).
+Every Elo interval in this entry is a 95 % interval computed in one way from the raw game records (the variance of
+the game pairs' scores):
+
+- **New: losing captures after the quiet moves** (`FSEEO`). At a full-width node a capture that loses material by
+  the static exchange evaluation is searched after the quiet moves instead of before them. At 10 seconds a move its
+  sequential test (bounds [0, 10] Elo) stopped with H1 at +19.6 [+5.9, +33.5] (1,470 games); the whole run, 1,000
+  game pairs (2,000 games), gave +17.6 [+5.6, +29.5]. It costs about 3 % more Z80 time a node.
+- **New: faster attack, exchange and check tests, the same trees** (`FSPD2`: `FAKK`, `FSEG`, `FCKD`).
+  - `FAKK`: the attack test asks whether the other king attacks a square with one table look-up instead of eight
+    steps.
+  - `FSEG`: the exchange evaluation finds the next attacker by looking outward from the target square.
+  - `FCKD`: the check test judges a pawn's double step and a promotion itself.
+  - On 36 test positions and 1,000 positions from games, 2,048 nodes each, Xaver III.1 with and without them gives the
+    same move, score, depth, node count and tree fingerprint, on the Z80 and the R800. With them it needs 2.6 % (Z80)
+    and 3.1 % (R800) less time a node on the game positions, and 4.4 % and 5.1 % less on the test positions.
+- **New: the root's avoid list** (`FAVD`, `xaver/engine/src/avoid.asm`). The list is in `xaver/engine/data/avoid.txt`,
+  and `xaver/engine/tools/avoidgen.py` turns it into `src/avtab.asm`.
+  - It holds 29 (position, move) pairs. Each move was the first error in two or more lost games of the program's bot
+    on Lichess (353 games analysed). In exactly those positions the move is taken out of the root moves, unless it is
+    the only legal move. That includes a book move: after 1.e4 d5 the book's 2.Nf3, the first error of 14 games, is
+    not played, and the engine searches instead.
+  - Positions not on the list give the same move, depth and node count as before. The list check costs about 3,300
+    to 3,500 Z80 T-states a move and nothing a node.
+  - It was adopted as a non-regression, not as an Elo gain: it removes recurring first errors of the bot's lost games
+    (at 2,048 nodes on the Z80 Xaver III.1 avoids all 29 listed moves; Xaver III, without the list, avoids 16), and
+    two tests measured no loss of strength. Both were registered non-regression sequential tests (bounds [-3, 1] Elo)
+    at 10 seconds a move on the same build, whose list held the first 28 entries (the 29th came from the same
+    analysis afterwards):
+    - the first: -2.0 [-5.6, +1.7] over 1,400 games, no verdict at its cap of 700 game pairs;
+    - the second, on other opening lines with a cap of 2,000 pairs: H1 (no regression) at its stop, +0.6 [-2.2, +3.4]
+      over 1,726 games; the 658 games played after the stop gave -2.6 [-6.1, +0.8], its 2,384 games together -0.3
+      [-2.5, +1.9];
+    - all 3,784 games of both tests: -0.9 [-2.9, +1.0].
+
+    The list never acted in those games: a listed position arose only inside the fixed opening lines, never at an
+    engine's move.
+- **New: the K+P v K bitbase inside the search** (`FKPS`, `xaver/engine/src/kpk.asm`). Below an end-game root of
+  PHASE 4 or less (a rook each, or two minor pieces each, at most), every K+P v K node of the search takes its value
+  from the bitbase, not only a K+P v K root. At 10 seconds a move from end-game starts its sequential test stopped at
+  +7.7 [+2.2, +13.2] (904 games). The whole run, 2,000 game pairs (lines 0-1999), gave +4.3 [+1.8, +6.9] over 3,998
+  games: one pair (line 460) is void under the harness's rule, set before the test, because a move was refused in its
+  second game.
+- **Measured, Xaver III.1 against Xaver III, Elo with its 95 % interval.** Self-play in the project's cycle-counting
+  harness, 10 seconds a move of emulated machine time, no book, game pairs with colours exchanged. Every game was
+  refereed move by move by python-chess. Each test was registered with its opening lines, budgets and fixed number
+  of games before its first game, on opening lines no earlier test had played:
+
+  | Machine | Games | Score | Elo |
+  |---|---|---|---|
+  | MSX2, Z80, 128 KB | 2,000 | 0.526 | +18.1 [+5.7, +30.5] |
+  | turbo R, R800, 256 KB | 600 | 0.510 | +6.9 [-15.4, +29.4] |
+
+  No run of 1,000 unplayed opening lines was left, so the Z80 test was registered as two parts on two runs of lines
+  (808 and 192 game pairs) and pooled as planned. The parts gave +20.0 [+6.2, +33.9] (1,616 games) and +10.0
+  [-18.6, +38.7] (384 games); pooled, +18.1 [+5.7, +30.5] over 2,000 games. Both tests are fixed samples, read once
+  at their planned size, not sequential verdicts. The turbo R test is inconclusive at its size: its interval holds
+  both zero and the Z80 result. These are self-play results on Xaver's own scale; they say nothing direct about the
+  strength against another program.
+- **Cost a node.** In the Z80's 10-second games Xaver III.1 spent 14,712 T-states a node against Xaver III's 14,623
+  (+0.6 %): `FSEEO`'s cost is nearly all paid back by `FSPD2`. It searched 2,333 nodes a move against 2,349 and
+  reached a mean depth of 4.04 plies against 4.02. In the R800's games it spent 5,209 cycles a node against 5,147
+  (+1.2 %) and searched 13,293 nodes a move against 13,469; both reached a mean depth of 6.06 plies.
+- **Xaver III, II and 1 stay buildable byte for byte:** `-DXV=3` assembles Xaver III (sha256 `2e95a4e7...`), `-DXV=2`
+  Xaver II and `-DXV=1` Xaver 1; `xaver/build.sh` checks every engine against `xaver/engine/SIGNATURES`. The depth-4
+  gate set takes 87,475 nodes with Xaver III.1 (Xaver III: 96,320), because `FSEEO` changes the trees.
+- **Tested in this cycle, not adopted:**
+  - a check extension only for checks not lost by exchange: at 10 seconds a move its sequential test stopped with H0
+    at -4.1 [-15.0, +6.7] (1,510 games); the whole run, 1,000 game pairs (2,000 games), gave +2.6 [-6.9, +12.1],
+    no gain shown;
+  - for errors just beyond the horizon, a one-reply extension, a check extension capped per line, and quiet checks
+    searched at futile nodes. On 168 such positions from lost games none of them avoided the error in more than one
+    position more than Xaver III did, at 2,048 or at 16,384 nodes, so none was played. More depth did help: Xaver III
+    itself avoided 66 of the 168 at 2,048 nodes and 89 at 16,384;
+  - in the end game, a draw scaling, a rook behind a passed pawn, doubled passed-pawn values and an extension for a
+    pawn reaching the seventh rank. None of them passed its test;
+  - under the engine's average-time manager, a longer soft limit when the best move changed and in the end game:
+    -36.7 from normal openings and -16.4 from end-game starts; the end-game part alone -29.6;
+  - a pawn hash for the passed-pawn term, and a form of it without a table. The second was 0.9 % faster a node but
+    did not fit beside the four changes above.
+
+## 2026.5, 19 Dec 2026: the engine Xaver III
+
+All three media are new (`calcsim-chess-msx-2026.5.dsk`, `calcsim-chess-msx-2026.5.rom`,
+`calcsim-chess-msx-2026.5/CHESS.BIN`). The engine is **Xaver III**; the program changes only in its name strings
+(the title, the help page and the PGN tag read "2026.5" and "Xaver III"). One engine serves the MSX2's Z80 and the
+turbo R's R800, as before.
+
+- **New: Xaver III searched the same trees as Xaver II in every one of 1,036 test positions at 2,048 nodes, in a
+  fifth to a quarter less time a node in game positions (Z80 -23 to -24 %, R800 -20 to -22 %)**
+  (`engine/src/core.asm`, the option set `XV 3`, the default: Xaver II's options, the fourteen speed options of
+  `FSPEED` and the layout `FOVL`). On 36 test positions and on 1,000 positions taken from games, 2,048 nodes each,
+  Xaver III gives Xaver II's move, score, depth and node count and the same tree fingerprint (at every node the ply,
+  the depth, the window and the move, at full-width nodes the position key), on the Z80 and on the R800; Z80 and R800
+  search node for node alike at the same table size; the depth-4 gate set takes 96,320 nodes, as with Xaver II. The
+  playing strength at a fixed number of nodes is therefore Xaver II's, and every gain at equal time comes from speed.
+  The speed options, each checked on its own against that fingerprint:
+  - `FPPX`, `FPPF`, `FPPL`, `FPPS`: the passed-pawn term is kept across captures that leave the pawns alone, its
+    recompute scans only the slots that hold pawns once, with per-file masks of the furthest advance, and its
+    side-to-move key counts only in pawn endings, the one place it is read. Before, the recompute alone was 17 % of a
+    node in the positions games reach.
+  - `FKEV`: the kings' table values live in the evaluation's value pages, so the evaluation no longer looks them up.
+  - `FEVI`: the evaluation calls the fifty-move term only when the half-move clock is above 0, and negates for
+    Black inline.
+  - `FMK1`: one ply from the horizon, a move that leaves the half-move clock below 3 is made without updating the
+    position key, which the search below it does not read in that case.
+  - `FGCU`, `FGCJ`: the capture generator's loop over the piece slots unrolled, its handlers reached through a table
+    of jumps.
+  - `FSEU`: the static exchange evaluation's walk over the attackers unrolled; it tests the direction before the
+    piece's code.
+  - `F88`: the attack tests read the board's off-board marker instead of testing the square's index.
+  - `FATK`: the attack test skips the knight steps and the rays of piece kinds the attacking side no longer has.
+  - `FTHV`: the threat test of 2026.4's `FTHR` stores the victim's square only for a piece the mover can reach.
+  - `FEVF`: in check, a move that cannot end the check (22 % of the moves made in Xaver II) is skipped before it is
+    made.
+- **New: room for the next changes** (`FOVL`, `engine/src/ovl.asm`). The engine's code must fit below 3000h; Xaver II
+  left 370 bytes there, Xaver III leaves 914, with every speed option in. The opening book's walker and the bitbase
+  probe now run from two pages of the key tables that only the evaluation's set-up reads (3400h and 3C00h; the
+  piece-square source tables they held travel in the file's tail and are copied for that one read). The principal
+  variation walk, the insufficient-material test and the game state run from the top of the search's undo area
+  (5280h-53FFh), above the records the deepest search can use, copied there at ENG_INIT. No code moves into a
+  mapper segment: the engine still plays on machines that give it none. The engine file grows from 15,360 to 16,128
+  bytes (0100h-3FFFh) and ENG_INIT takes 20,296 T-states more (a third of a frame); the search's time a node does
+  not change with this layout alone.
+- **Measured, Elo with its 95 % interval** (self-play in the project's cycle-counting harness, 10 seconds a move of
+  emulated machine time, no book, game pairs with colours exchanged, every game refereed move by move by
+  python-chess; registered with its opening lines, budgets and stop rule before its first game, fixed number of
+  games):
+
+  | Test | Machine | Games | Score | Elo |
+  |---|---|---|---|---|
+  | Xaver III v Xaver II | MSX2, Z80, 128 KB | 2,000 | 0.586 | +60.2 [+47.7, +72.8] |
+  | Xaver III v Xaver II | turbo R, R800, 256 KB | 598 | 0.591 | +64.0 [+40.6, +88.1] |
+  | Xaver III v Xaver 1 | MSX2, Z80, 128 KB | 1,000 | 0.692 | +140.6 [+121.3, +160.8] |
+
+  The opening lines of these tests had been played by no earlier test. The turbo R test was registered with 600
+  games; one pair is void because a game reached the 400-ply limit that applies to both engines. An earlier build
+  with ten of the fourteen speed options (without `FTHV`, `FEVF`, `FEVI`, `FGCJ` and the vector-first test of `FSEU`)
+  scored +47.2 [+27.3, +67.3] against Xaver II at 10 seconds on the Z80 (800 games). These are self-play results:
+  they measure Xaver III against its predecessors on one scale and say nothing direct about the strength against
+  another program. Nor do they add up: Xaver II's +30.0 against Xaver 1 (2026.4) and Xaver III's +60.2 against Xaver
+  II are less than the +140.6 measured directly, by more than their intervals allow; the cause is not established,
+  and the direct test is the figure for Xaver III against Xaver 1. In its games Xaver 1 spent 17,783 Z80 T-states a
+  node and reached 3.78 plies, Xaver III 14,545 and 3.95.
+- **Cost a node,** in T-states of the Z80 and cycles of the R800:
+
+  | Measure | Z80, Xaver II → Xaver III | R800, Xaver II → Xaver III |
+  |---|---|---|
+  | in the 10-second games above (R800: all 600 games) | 18,927 → 14,568 (-23.0 %) | 6,386 → 5,132 (-19.6 %) |
+  | 1,000 positions from games, 2,048 nodes each | 19,535 → 14,789 (-24.3 %) | 6,802 → 5,322 (-21.8 %) |
+  | 36 test positions, 2,048 nodes each | 16,269 → 14,375 (-11.6 %) | 5,702 → 5,169 (-9.4 %) |
+
+  In the Z80's 10-second games Xaver III searched 2,350 nodes a move against 1,825 and reached a mean depth of 4.02
+  plies against 3.71; in the R800's (all 600 games, the void pair included), 13,469 nodes against 10,879 and 6.09
+  plies against 5.83.
+- **Xaver II and Xaver 1 stay buildable byte for byte:** `-DXV=2` assembles Xaver II (sha256 `b3163348...`) and
+  `-DXV=1` Xaver 1 (`171b6130...`); `build.sh` checks all three engines against `engine/SIGNATURES`.
+- **Tested in this cycle, not adopted:** a fork term in the quiescence's stand-pat score (+0.9 [-8.8, +10.5] at
+  2,048 nodes, 2,000 games), a penalty for an early queen move (+2.8 [-4.4, +10.0], 2,000 games), null-move pruning
+  from depth 3 (-3.0 [-16.1, +10.2], 1,998 games); for the turbo R, at 16,384 nodes a move, a larger transposition
+  table (-0.6 [-22.4, +21.3], 600 games), a deeper null-move reduction from depth 6 (+5.8 [-7.9, +19.5], 1,198
+  games), late-move pruning, a transposition-table probe in the quiescence and history aging (each stopped with a
+  negative estimate); two new opening books, one chosen with a stronger engine's help and one by Xaver II's own
+  deeper search (-3.6 [-12.3, +5.0] and -12.5 [-22.3, -2.8] against the 2026.1 book at 10 seconds a move on the
+  Z80, 2,000 games each). The 2026.1 book stays.
+- **Checked:** perft, the incremental key and score against a recomputation, the undo, repetition, key-collision,
+  table, bitbase, API and soft-stop tests; the three media started on an emulated Philips NMS 8245 (MSX2) and
+  Panasonic FS-A1ST (turbo R) in the project's MSX core, each playing two engine moves from a typed opening; the 17
+  cases of `tests/openmsx/blackbox.py` on the 2026.5 cartridge.
+
+## 2026.4 revision 2, 18 Dec 2026: the help page's heading clear of the name line
+
+All three media are revision 2 (`calcsim-chess-msx-2026.4-r2.dsk`, `calcsim-chess-msx-2026.4-r2.rom`,
+`calcsim-chess-msx-2026.4-r2/CHESS.BIN`). The engine Xaver II and its data are 2026.4's byte for byte, and so is the
+program's code (CHESSMSX.BIN of the disk and of the cartridge); only the language tables changed. The title still
+reads "2026.4".
+
+- **Fixed: the help page's heading ran under the name line in German (calcsim #4440).** The help page (F8) has its
+  heading at the left of its first row and the program's name line at the right. 2026.4 lengthened the name line by
+  one character ("Xaver 1" to "Xaver II"), and in German "Tasten und Maus" then ran 5 pixels under "CalcSim Chess
+  MSX – 2026.4 Xaver II", which covered the "s" of "Maus". In English "Keys and mouse" left 4 pixels, less than a
+  space, and the two read as one; in Japanese "キーとマウス" left 2.
+  - The heading is now the menu bar's own word for the page: "Help", "Hilfe", "ヘルプ"
+    (half-width kana "ﾍﾙﾌﾟ" without a Kanji ROM). That leaves 74 (Japanese) to 108 pixels before the name line; a name longer by one
+    more character ("Xaver III") would still fit. No new translation was needed.
+  - **Build guard:** `strings.py` (`check_help_title`) reads the name line from `panel.asm` and measures the heading
+    on the program's font in English, German, Japanese with the Kanji ROM and in half-width kana. The build stops
+    unless one Latin space (7 pixels) is left before the name line, and also when a help line runs past the page's
+    right margin (pixel 496; the widest, German "Pfeile: Cursor   SPACE/RETURN: aufnehmen, absetzen", ends at 492).
+    `tests/test_help_title.py` holds the check to the measured 2026.4 row; `msx/build.sh` runs it.
+  - Measured on the project's headless MSX driver: the help page in all three languages on the FS-A1GT (Kanji ROM)
+    and on the NMS 8245 (Japanese in kana) is clear of the name line; revision 1's German row on the FS-A1GT shows the
+    overlap.
+
+## 2026.4, 18 Dec 2026: the engine Xaver II
+
+All three media are new (`calcsim-chess-msx-2026.4.dsk`, `calcsim-chess-msx-2026.4.rom`,
+`calcsim-chess-msx-2026.4/CHESS.BIN`). The engine is **Xaver II**; the program changes only in its name strings
+(the title, the help page and the PGN tag read "2026.4" and "Xaver II"). One engine serves the MSX2's Z80 and the
+turbo R's R800, as before.
+
+- **New: Xaver II is Xaver 1 with five options and one code layout** (`engine/src/core.asm`, the option set `XV 2`,
+  the default). Each change set was kept only after a sequential test (PSTV 2 + FPPK + PEND 3 as one package; FPPC
+  inside the 10 s package; FCOLD is node-identical by gate): a sequential probability ratio test (SPRT, bounds
+  [0, 10] Elo, alpha = beta = 0.05, game pairs with colours exchanged) against Xaver 1's search on a 128 KB MSX2
+  (Z80 at 3.58 MHz, 8 mapper segments, no book), played in the project's cycle-counting harness and refereed move
+  by move by python-chess:
+  - `PSTV 2`: a king-side pawn shield in the middle-game pawn table (a pawn on g3 -12 centipawns, on g4, g5, h4 or
+    h5 -20; mirrored for Black). Data only.
+  - `FPPK`: in the end game, both kings' distances to each passed pawn's stop square (`ppk.asm`).
+  - `PEND 3`: pawn endings: each pawn more earns 64 centipawns, and a passed pawn the defending king cannot catch
+    (the rule of the square, the side to move counted) 512.
+  - `FPPC`: FPPK's passers and pawn part kept between evaluations, so that a change of king squares or of the side
+    to move costs only the king terms. The same values on every position, 6.0 % fewer Z80 T-states a node on
+    identical searches.
+  - `FTHR`: late-move reductions leave a quiet move unreduced when it threatens a winning capture (`THRT`,
+    `search.asm`; the static exchange evaluation decides "winning").
+  - `FCOLD`: code that runs only between moves (THINK's set-up, the legal-move list, the bitbase's set-up, PERFT and
+    ENG_PLAY) moves to 4C00h-4DFFh (`cold.asm`), copied there at ENG_INIT, so that FTHR fits below 3000h.
+- **Measured, each against Xaver 1's search, Elo with its 95 % interval:**
+
+  | Test | Budget a move | Games | Score | Elo | Verdict |
+  |---|---|---|---|---|---|
+  | PSTV 2 + FPPK + PEND 3 | 2,048 nodes | 478 | 0.572 | +50.5 [+26.2, +75.3] | H1 |
+  | PSTV 2 + FPPK + PEND 3 + FPPC | 10 s of Z80 time | 1,110 | 0.540 | +27.6 [+10.5, +44.8] | H1 |
+  | FTHR | 2,048 nodes | 1,106 | 0.542 | +29.0 [+11.3, +46.8] | H1 |
+  | FTHR | 10 s of Z80 time | 1,200 | 0.540 | +27.6 [+10.4, +44.9] | H1 |
+  | Xaver II (all of the above) | 2,048 nodes | 400 | 0.593 | +65.0 [+37.1, +93.8] | H1 |
+  | Xaver II, other opening lines | 2,048 nodes | 452 | 0.592 | +64.5 [+36.3, +93.6] | H1 |
+  | Xaver II | 10 s of Z80 time | 2,000 | 0.543 | +30.0 [+16.9, +43.1] | fixed n, no SPRT |
+  | Xaver II | 10 s of R800 time (turbo R, 256 KB) | 400 | 0.554 | +37.5 [+9.0, +66.5] | fixed n, no SPRT |
+
+  Every match was registered with its opening lines, budgets and stop rule before its first game. The other three
+  Xaver II rows share their opening lines with the second row's test, which helped select the evaluation options,
+  so they may lean slightly in Xaver II's favour; the row "other opening lines" repeats the fixed-node test on lines
+  no earlier test had played. These are self-play results: they measure Xaver II against Xaver 1, on one scale,
+  and say nothing direct about the strength against another program.
+- **Cost a node.** Xaver II spends more time a node than Xaver 1, mostly for FTHR's threat test and the end-game
+  terms: in the 2,048-node games 19,659 against 18,649 Z80 T-states a node (+5.4 %), in the 10-second games 18,905
+  against 17,882 (+5.7 %, and 0.09 plies less depth on average); in the R800's 10-second games 6,304 against 5,922
+  cycles (+6.5 %, 0.21 plies less); on the depth-4 gate set's first 2,048 nodes of each of the 36 positions 16,196
+  against 15,385 T-states (+5.3 %) on the Z80 and 5,675 against 5,401 cycles (+5.1 %) on the R800. The equal-time
+  rows above include that cost.
+- **Xaver 1 stays buildable byte for byte:** `-DXV=1` assembles it (sha256 `171b6130...`), and `build.sh` now checks
+  both engines against `engine/SIGNATURES`. Any other choice of the options names itself "Xaver dev".
+- **Built, tested at the gates, not adopted** (off by default, flags in `core.asm`): `FLMP` (late-move pruning),
+  `FQTT` (the transposition table probed in the quiescence), `FSEEO` (losing captures after the quiet moves).
+- **Program:** the name "Xaver II" took the resident part one byte past BDF0h, where the 16-byte alignment of the
+  next table would have pushed its end past C000h; a `JP SPRHIDE` to the next instruction (`program/src/vdp.asm`)
+  now falls through instead, and the resident part ends at C000h again in all three editions.
+- **Checked:** perft, the API and undo tests, Z80 and R800 searching node for node alike, the soft stop; the three
+  media started on an emulated Philips NMS 8245 (MSX2) and Panasonic FS-A1ST (turbo R) in the project's MSX core,
+  each playing two engine moves from a typed opening; the 17 cases of `tests/openmsx/blackbox.py`.
+
+## 2026.3 revision 5, 18 Dec 2026: castling by mouse drag; the status line keeps inside its box
+
+All three media are revision 5 (`calcsim-chess-msx-2026.3-r5.dsk`, `calcsim-chess-msx-2026.3-r5.rom`,
+`calcsim-chess-msx-2026.3-r5/CHESS.BIN`). The engine Xaver 1 and its data are 2026.3's byte for byte, and the title
+still reads "2026.3". Both faults were reported from real machines: a turbo R FS-A1ST with a Carnivore2 and a PS/2
+mouse adapter (also with an original MSX mouse), and a Philips MSX2.
+
+- **Fixed: a mouse drag onto rank 1 never dropped the piece (calcsim #4412).** In the reported position (1.e4 c5
+  2.d3 d5 3.Be2 e5 4.Nf3 Nc6, White to move) the king dragged to g1 went back to e1; with the cursor keys O-O
+  worked.
+  - Measured in openMSX 20.0 used as a black box (FS-A1ST, the mouse driven at the program's interface right
+    after MSREAD): revision 4 never castles White by drag, O-O or O-O-O, with the board turned or not. Every
+    other drag onto rank 1 fails the same way (Bc4-f1). Castling by clicks works in revision 4.
+  - Cause: MSPOLL kept the square the button was pressed on in B across PT2SQ, which returns the pointer's column
+    in B. The release square was thus compared with its own file, equal exactly on rank 1, and every release there
+    counted as a click on the pressed square. The code dates from 2026.1.
+  - A second fault of the same comparison: a second click on a picked-up piece is meant to put it back. Off rank 1
+    the release came as a drop onto the same square, which does nothing, so the piece stayed up.
+  - MSPOLL now compares the release square with MSDOWN in memory, and B carries the release square for the click
+    and the drop alike (7 bytes shorter). Revision 5 castles by drag and by clicks, both sides and both colours,
+    with the board turned or not, and a second click puts a piece back on every rank.
+  - Castling is the king's move to g1 or c1 (g8, c8), the square the program marks. A king dropped on its own rook
+    is an illegal move here, as before.
+- **Fixed: the status line ran past its box (calcsim #4413).** The box is 164 pixels wide and cuts off whatever
+  runs past its edge, mid-glyph.
+  - After the computer's move the status word was followed by its search depth and its move, whatever the room:
+    "Your move" with depth 12 and Nbxd7+ ends at pixel 204. These are now drawn only where both fit, else the move
+    alone, else neither (SFIT in `program/src/panel.asm`, with a 4-pixel margin on the right, as on the left).
+  - Seven lines did not fit on their own (widths in pixels, 156 fit): German "Kein erlaubter Zug" (170) is now
+    "Kein gültiger Zug", "Tipp: RETURN spielt ihn" (199) "RETURN spielt ihn", "Ergebnis gesichert" (166) "Bilanz
+    gesichert"; English "Hint: RETURN plays it" (183) "RETURN plays it"; Japanese with the Kanji ROM, 24 pixels a
+    character, "ヒント:RETURNで指す" (213) "RETURNで指す", "ディスクエラー" (168) "ディスク異常", and "ステイルメイト" (168) the
+    half-width "ｽﾃｲﾙﾒｲﾄ". The half-width kana line for the hint follows ("RETURNﾃﾞ ｻｽ").
+  - `program/tools/strings.py` now measures every status line on the program's font in all three languages and
+    both Japanese tables and stops the build on one wider than the box. The Japanese review sheet's limit for a
+    panel line is corrected from 7 full-width characters to 6.
+  - Measured in openMSX's video memory: in revision 4 the box's last 4 pixels held ink in 6 of 8 cases (English and
+    German depth and move, the German illegal-move line, the Japanese hint line); in revision 5 in none.
+- **New: tests.** `tests/test_status_lines.py` (unittest, run by `../build.sh`) holds the status-line check to the
+  measured lines of revision 4. `tests/openmsx/blackbox.py` plays 17 cases in openMSX used as a black box (the
+  castling matrix, the drag onto rank 1, the put-back, the status box's edge) and checks the machine's memory and
+  video memory: revision 5 passes all 17, revision 4 five. It needs openMSX and the FS-A1ST's ROMs and is not run
+  in CI.
+- Unchanged and measured again in openMSX: the disk and CHESS.BIN start on the FS-A1ST and play from the book;
+  the cartridge starts from SofaROM `/D0` and `/D14` (Carnivore2) on the FS-A1ST and `/D1` on the FS-A1GT, loads its
+  bitbases and plays from the book.
+- The resident part still ends at C000h to the byte on the disk and in CHESS.BIN (5 bytes free on the cartridge).
+  `build.sh` writes the three revision-5 media (`SOURCE_DATE_EPOCH` 1797552000, 18 Dec 2026); the earlier images
+  stay in `../images`.
+
+## 2026.3 cartridge revision 4, 17 Dec 2026: the cartridge also runs from SofaROM's "Memory mapper" device
+
+Only the cartridge changes (`calcsim-chess-msx-2026.3-r4.rom`). The disk and CHESS.BIN are revision 3's byte for
+byte, and so are the engine Xaver 1 and its data; the title still reads "2026.3".
+
+- **Fixed: SofaROM's "Memory mapper" device (calcsim#4361).** This device is also SofaROM's choice for
+  "turboR mapper" on a 256 KB turbo R. Revision 3 started there but stopped at the title or before it.
+  - Measured in openMSX 20.0 used as a black box (SofaROM 3.2 under Nextor 2.1).
+  - SofaROM keeps the cartridge in the machine's own memory mapper and reads its banks from the disk while the
+    program runs. Its bank cache is in segments 4 and up, and MSX-DOS 2 has no free segment left: the mapper
+    routines answer "0 free" with every SofaROM device.
+  - The program needs that memory for its engine. The engine's copy to 0100h took the TPA's page 0, and the next
+    bank SofaROM read from the disk never arrived.
+  - After a loader's start the cartridge therefore reads everything it needs while the loader still works: the
+    engine, the bitbase and the book, 41 KB, go into VRAM page 1 (`program/src/fshim.asm` gives the map). This
+    happens at the engine's open, before anything is written to RAM.
+  - Only then does it take the memory: the program moves into the TPA's page-2 segment, the engine gets the TPA's
+    page 0 and page 1, and its table probes segments 4 and up, as on a machine without MSX-DOS 2. From then on the
+    three data files are read from VRAM, and DATLOAD checks their length and sum as for a disk.
+- **After a loader's start, saving answers "No disk drive".** The loader's memory is gone by then, and with it
+  possibly the disk system's segments, so the disk is not called. A start by the BIOS (a flash cartridge without a
+  loader, a real cartridge) saves as before.
+- **Measured in openMSX:** the game comes up and plays 1.e4 c5 2.Ne2 Nc6 from the book. The bitbase tables lie
+  byte for byte in the engine's segments, and the engine reports both loaded. This holds with SofaROM `/D0` (also
+  `/O0` and `/O2`) on the 256 KB FS-A1ST, `/D0` and `/D1` on the FS-A1GT, `/D14` (Carnivore2) on the FS-A1ST and
+  the FS-A1WSX (MSX2+), and `/D0` on the FS-A1WSX.
+- **The BIOS's start is unchanged** (the project's core, NMS 8245, FS-A1WSX, FS-A1ST on R800 and Z80).
+  - TAKEOVR and the title's wait come on the same frames as with revision 3; the program's palette comes one frame
+    later on three of the five rows.
+  - A disk whose AUTOEXEC.BAS never ends keeps its turn.
+  - GAME.SAV is written to disk.
+  - C-BIOS, a second 1 MB mapper, a Nextor IDE and an expanded slot start as before.
+  - The V9958's R#25-R#27 are cleared.
+
+## 2026.3 revision 3, 17 Dec 2026: the cartridge starts from a loader; VRAM writes spaced for real chips
+
+All three media are revision 3 (`calcsim-chess-msx-2026.3-r3.dsk`, `calcsim-chess-msx-2026.3-r3.rom`,
+`calcsim-chess-msx-2026.3-r3/CHESS.BIN`). The engine Xaver 1 and its data are 2026.3's byte for byte, and the title
+still reads "2026.3".
+
+- **Fixed: the cartridge did not start from SofaROM (calcsim #4359).** It was reported from real machines, a turbo R
+  FS-A1ST and a Sanyo FD-70, where SofaROM 3.2 loaded it through a Carnivore2, a Carnivore2+ and an MSXpico.
+  Nothing started, and one machine held a still screen. SofaROM calls a cartridge's INIT with the address of the
+  hook H.STKE as INIT's return, so a cartridge that returns from INIT runs H.STKE next, as after the BIOS's slot
+  scan. The cartridge returned and waited for BASIC's first "Ok" (H.READ), which never comes under a loader. H.STKE
+  held a RET, which took the loader's own data for a return address. INIT now recognises this start: when H.STKE's
+  address is among the 16 words above its return address, it starts the program at once. The BIOS's start is
+  unchanged.
+  - Measured with SofaROM 3.2 under Nextor 2.1, in openMSX 20.0 used as a black box.
+    - With the device "Carnivore 2 - RAM", which SofaROM picks when a Carnivore2 is present: revision 2 stays on
+      an empty screen on the FS-A1ST and on the FS-A1WSX (an MSX2+ like the FD-70). Revision 3 shows the title
+      and the game on both (R800 on the FS-A1ST).
+    - The same start, rebuilt on the project's core as INIT called through CALSLT with H.STKE's address pushed,
+      shows the same result. It also covers the NMS 8245 and the FS-A1ST on the Z80, and a game saved to disk
+      afterwards.
+- **Known: SofaROM's RAM devices** ("turboR mapper", "Memory mapper") still do not run the cartridge. They hold
+  the cartridge in the machine's own memory mapper, the one the program needs for itself, and SofaROM's handling of
+  disk calls leaves another segment in page 1. With them, revision 3 starts but stops before the title (openMSX,
+  FS-A1ST). Use the Carnivore2's own device (SofaROM's /D14 or /D10), or write the ROM to the flash cartridge and
+  start the machine with it.
+- **The BIOS's start is unchanged**, measured on the project's core (NMS 8245, FS-A1WSX, FS-A1ST on R800 and Z80)
+  against revision 2.
+  - The program's palette, the title and the title's wait come on the same frames.
+  - A disk whose `AUTOEXEC.BAS` never ends keeps its turn.
+  - A second 1 MB mapper, a Nextor IDE, or an expanded slot holding the cartridge, an IDE and a 1 MB mapper changes
+    nothing.
+  - C-BIOS starts the program at its slot scan, as before.
+- **Hooking H.STKE was measured and rejected.** The disk ROM's boot looks at H.STKE, and a hooked H.STKE takes the
+  place of `AUTOEXEC.BAS`: such a cartridge took the turn of a disk that starts something of its own.
+- **Fixed: two VRAM writes 12 T-states apart** (72 VDP clocks) in the mouse pointer's update. A real V9938 or V9958
+  can hold a CPU access for up to 86 VDP clocks in a bitmap mode with sprites on and keeps only one waiting, so the
+  second byte could be lost and the pointer drawn wrong. A NOP now parts the two writes (17 T-states), as in the
+  sprite set-up.
+- **New: the V9958's R#25-R#27 are cleared at start** on an MSX2+ and a turbo R. These registers hold the YJK and
+  YAE colour modes, the border mask and the horizontal scroll, and a loader's screen can leave them set. Measured on
+  the core: with R#25-R#27 left at 1Ah, 05h and 03h, the board was drawn shifted; revision 3 draws it in place.
+- `build.sh` writes the three revision-3 media (`SOURCE_DATE_EPOCH` 1797465600, 17 Dec 2026). The 2026.3 disk and
+  CHESS.BIN and the revision-2 cartridge stay in `../images`; the tags `msx-calcsim-chess-2026.3` and
+  `msx-calcsim-chess-2026.3-r2` rebuild them.
+
+## 2026.3 cartridge revision 2, 15 Dec 2026: the cartridge starts without MSX-BASIC
+
+Only the cartridge changes (`calcsim-chess-msx-2026.3-r2.rom`); the disk, CHESS.BIN, the engine Xaver 1 and its
+data are 2026.3's byte for byte, and the program the cartridge starts shows the same title, "2026.3".
+
+- **Fixed: on C-BIOS the cartridge did not start (calcsim #4176).** C-BIOS is a free BIOS without MSX-BASIC and
+  without a disk ROM. The cartridge waited for BASIC's first "Ok" (the hook H.READ), which never comes there:
+  INIT returned, and C-BIOS 0.29a reported "Cannot execute a BASIC ROM" and "No cartridge found". INIT now asks
+  whether the main ROM holds MSX-BASIC (BASIC's fixed entry CHRGTR at 4666h begins with CALL H.CHRG, CD 48 FF,
+  on every maker's ROM measured, MSX1 to turbo R; C-BIOS has zeros there) and, without it, starts the program at
+  once. With BASIC the start is as before: on the NMS 8245, FS-A1WSX, FS-A1ST and FS-A1GT the title, the first
+  move and the computer's reply come at the same frame as with the first cartridge, and every frame compared is
+  identical.
+- **Without a disk drive, saving answers "No disk drive"** ("Kein Laufwerk", "ドライブなし", kana "ﾄﾞﾗｲﾌﾞ ﾅｼ")
+  instead of "No disk". Save, load and the PGN export never call the absent disk system: the file shim refuses
+  every file that is not one of the cartridge's own.
+- Measured on C-BIOS 0.29a (the NMS 8245 and HX-34 rows of the project's desktop app): the title after 9 s
+  (NMS 8245, 50 Hz) and 8 s (HX-34, 60 Hz); 1.e4 played and answered from the book. On the HX-34 with C-BIOS,
+  which has no Kanji ROM, Japanese is shown in half-width kana.
+
 ## 2026.3, 13 Dec 2026: the game holds 400 plies and ends drawn at the limit; PGN lines under 80 characters
 
 - **Fixed: a game past 300 plies corrupted itself (#4068).** The program kept the move list's text (8 bytes a

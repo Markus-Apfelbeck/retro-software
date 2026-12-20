@@ -1,7 +1,7 @@
 ;==============================================================================
 ; stats.asm - the statistics (F6, and at the game's end)
 ;
-; Lineage: CHESS64 LEO II's statistics block on the C64: the result, the moves,
+; Lineage: CalcSim Chess C64 LEO II's statistics block on the C64: the result, the moves,
 ; the computer's average depth, its nodes per second (its searches' nodes over
 ; their time) and its longest decision. Counted once per decision of the
 ; computer, after the search (STACC in COMPMV), never inside it; book moves are
@@ -175,7 +175,7 @@ STBODY: ld      a,(STPGN)
         ld      b,S_ST_PLAY
         or      a
         jr      z,.r1
-        ld      b,a                     ; the length limit says why (calcsim #4068): the
+        ld      b,a                     ; the length limit says why (2026.3): the
         cp      S_DRLIM                 ; status line soon shows the score file instead
         jr      z,.r1
         ld      b,S_DRAW
@@ -300,6 +300,8 @@ SHR32:  srl     (hl)
 ;   Clobbers: all registers (outside code is called).
 STLINE0:
         ld      b,C_BLACK
+; STLINE: one statistics line, label A in the ink B, the value STRB
+; right-aligned (a PGN tag when the score file is written).
 STLINE: push    af
         ld      a,(STPGN)
         or      a

@@ -1,0 +1,19 @@
+CalcSim Chess IBM 5100, PALM edition: notice on the parts of this folder and their terms
+
+1. The program
+
+   src/ (CHESS.PASM, mkpst.py, gen5110.py, mkchessp5110.py), build/ (the
+   5100 and 5110 builds and their listings): the project's own work
+   (December 2026), MIT (LICENSE). Nothing in this folder is derived from
+   third-party code; no historical chess program for the 5100 is known
+   (../../docs/HISTORY.md).
+
+   src/empty5114.imd is the project's labelled empty IBM 5114 diskette: the
+   volume and file label records in IBM's diskette label format, no file
+   content of any IBM diskette. The ROS of the IBM 5100 and 5110 is IBM's
+   and is not in this repository; the programs run on it.
+
+2. The documents
+
+   README.md, CHANGELOG.md and PROVENANCE: MIT. The design notes (DESIGN.md,
+   DESIGN-5110.md): CC BY 4.0. The test logs (tests/): CC0.

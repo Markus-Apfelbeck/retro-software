@@ -1,7 +1,7 @@
 ;==============================================================================
 ; title.asm - the title screen
 ;
-; Purpose. CHESS64's loading-screen tone, in three languages: the self-ironic
+; Purpose. CalcSim Chess C64's loading-screen tone, in three languages: the self-ironic
 ; motto ("Maybe the second-best chess program for the MSX2. But still under
 ; construction: same 3.58 MHz, but new tricks.") beside a roadwork barrier
 ; (drawn here from rectangles; no graphics of any other program), the
@@ -196,6 +196,8 @@ TLANG:
         ld      bc,0
         ld      de,194
         jp      TSHOW
+; TDLN: one line of the title page (TLINEC), then E moves down by TSTEP pixels
+; to the next line.
 TDLN:   push    de
         call    TLINEC
         pop     de
