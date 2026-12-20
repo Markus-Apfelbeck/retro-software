@@ -26,8 +26,9 @@ the 48K tape's.
     opening book.
 - **Measured.** Against Quirkafleeg 128K 1.0, 1,000 games at AVG10: 656 of 978 points, +124 Elo, 95 % interval +103 to
   +147. CalcSim Chess ZX Spectrum 128K 2026.3 is stronger than Quirkafleeg 128K 1.0 at 10 s a move under these
-  conditions. Against the project's own previous engine, Xaver III.1 on the same machine (not a released
-  version of this program): +77.7 Elo, 95 % interval +64.1 to +91.5 (998 pairs of games, AVG10).
+  conditions. 22 games stopped at a ply limit were not scored; counted as draws they give +121 (+100 to +142), as losses
+  +112 (+91 to +134). Against the project's own previous engine, Xaver III.1 on the same machine (not a released version
+  of this program): +77.7 Elo, 95 % interval +64.1 to +91.5 (998 pairs of games, AVG10).
 - **Known point: a shift let go before its key is taken as a second key** (calcsim #4611). An arrow then also leaves a 5,
   6, 7 or 8 in the typed line, DELETE takes two characters and `?` gives "?c". No move is made by it; ENTER as a rule answers
   "Not a move or a command" and clears the line. To avoid it, let go of the key first, then the shift. Measured on this tape with
@@ -38,8 +39,8 @@ the 48K tape's.
   "Not a move or a command". To avoid it, let go of one key before the next; `0` takes the last character back. Measured on
   this tape: ten pairs of keys, wrong in 10 of 10 cases with the second key up first, in none of 10 with the first key up
   first; 17 moves with such a pair at the end, none played.
-- **Two limits of the clock and of INFIN,** in both tapes. At INFIN the engine moves by itself after 655 s, the end of its time
-  budget. The clocks have one digit for the hours: from 10 hours on a wrong character stands there, and after 18 h 12 min
+- **Two limits of the clock and of INFIN** (calcsim #4649), in both tapes. At INFIN the engine moves by itself after 655 s,
+  the end of its time budget. The clocks have one digit for the hours: from 10 hours on a wrong character stands there, and after 18 h 12 min
   the count starts again at 0.
 - **The 48K tape stays 2026.2 revision 2.** A 48K tape and an Interface 2 cartridge with Xaver III.1 are built from the same
   source as tests; they call themselves 2026.x and are not released. In them the program's variables moved into the hidden
