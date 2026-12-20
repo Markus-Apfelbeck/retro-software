@@ -666,6 +666,9 @@ PEQH    EQU 2
         IFNDEF FQS0
         DEFINE FQS0 (XV > 4)            ; 1: ENG_INIT clears QSTG. Before the first search nothing had written it: in RAM
         ENDIF                           ; that was not zero ADDMV dropped the captures, and the game refused a legal one
+        IFNDEF FTTOB
+        DEFINE FTTOB (XV > 4)           ; 1: GTAB's entries for no piece (types 0, 4) are a RET, not 0 (tables.asm GTAB)
+        ENDIF
         IFNDEF FRTF
         DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
         ENDIF
