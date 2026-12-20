@@ -219,8 +219,9 @@ RECBANK   EQU ZXRAM + 7         ; 7FFDh's value with bank 7 at C000h
         ASSERT  BSSEND <= 5800h, "the variables outgrow their second hidden piece"
 TTAREA    EQU 5B00h             ; 5B00h-68FFh: the engine's transposition table (ZXTT; the engine owns it)
 PROGORG   EQU 6900h
-PROGLIM   EQU 7FB0h             ; the program's stack above: 80 bytes (2026.3; 256 before; its deepest measured use is
-                                ;   44 bytes, a game with every command, 19 Dec 2026)
+PROGLIM   EQU 7FB0h             ; the program's stack above: 80 bytes (2026.3; 256 before). Its deepest use over every
+                                ;   gate run of 2026.4 is 58 bytes (SP 7FC6h, in PRCH; 20 Dec 2026); the bound from the code,
+                                ;   the IRQ on top of the deepest call chain, is 62 (SP 7FC2h), 18 bytes above the program
         ENDIF
 
 E_MATE    EQU 1

@@ -91,6 +91,13 @@ after 655 s, the end of its time budget (32,767 ticks of 1/50 s). The clocks hav
 on a wrong character stands there, and after 18 h 12 min the count starts again at 0. Both were measured on the emulated
 Spectrum.
 
+**Known condition of the 128K tape 2026.3: bytes left in the table's banks** (calcsim #4710). At its start the engine
+empties only the depth bytes of its table in RAM banks 4 and 6. Bytes an earlier program left there can match a position
+the engine looks up; its moves are then tried in another order, so the searched tree and the time to a move can differ
+from a start in empty memory, and so can the move. Every move is legal. Measured on the emulated Spectrum 128 with the
+banks holding a search's own table before loading: in 5 positions the tree changed in 5 and the move in 1; with random
+bytes, 8 searches showed no change. The 48K tape and the cartridge empty their whole table (5B00h-68FFh) at the start.
+
 ## Levels
 
 Each of Quirkafleeg's controls is kept by name and order, and played as follows (since 2026.2):
@@ -146,13 +153,21 @@ pieces were drawn for this program (`tools/pieces.py`); the letters are the Spec
     without pawns (28 centipawns) or without pawns of its own side (12), and a king's a penalty of 20 for its file and
     each file beside it that holds no pawn of its own, in the middle game. A node costs what it did before; while the
     search opens or closes a file, the tables do not follow. The gain of these tables was measured on the MSX form of the
-    engine; whether they earn their place in the 48K's is what the match of 2026.4 against 2026.3 at AVG30 tests.
+    engine; for the 48K's, the self-play match below is the measurement.
   - *The clock* is read every 32 nodes instead of 64 (`FPOLL`), because the new tables lead the search through longer
     stretches between two readings. Over 1,000 game positions with a limit of 10 s, the longest time between two readings and
     the longest way out of the search add up to 0.53 s; for 2026.3 it was 0.84 s.
 
   On the 36 + 1,000 test positions at 2,048 nodes it gives the results of the MSX build with the same options and
-  table, in every column but the cycles, and passes every port gate. Its strength against 2026.3 is not measured yet.
+  table, in every column but the cycles, and passes every port gate.
+- **Self-play at 30 s a move (AVG30).** The candidate 48K tape of 2026.4 (a43533bf: this engine before the cure `FTTOB`,
+  the program before the key repair) played the unreleased 48K build a4f6f521 (then called 2026.3; Xaver III.1) over
+  1,000 pairs of openings, fixed before the first game, each opening with both colours, on one host; a referee replayed all
+  2,000 games without a mismatch. One pair is void (a game at the record limit of 400 plies), not counted and not replaced.
+  Over the 999 counted pairs the candidate scored 0.562, +43 Elo with a 95 % interval of +30 to +56: a gain over 2026.3 at 30 s a move in self-play, which says nothing about its size against another program.
+  Scores were seen while the match ran; the sample, the openings, the level and the stopping rule stayed as registered.
+  The released tape differs from the candidate by the cure (moves, scores, nodes and T-states equal on 1,036 positions) and
+  by the key repair.
 - **What the 48K's engine leaves out:** the root's avoid list, for want of room, and, since 2026.4, the opening book's
   walker and the K+P v K bitbase's probe, which had neither a book nor a bitbase to read here.
   The figures in the next three points were measured with 2026.2 (Xaver III).
@@ -296,8 +311,8 @@ The 48K tape:
 | 5620h-56FFh, 5720h-57FFh | the program's variables (rows 17-23 too) [5B00h-5FFFh] |
 | 5800h-5AFFh | the attributes; rows 17-23 blue on blue |
 | 5B00h-68FFh | the engine's transposition table (14 pages) [the variables, then free] |
-| 6900h-7FA6h | the program (to 7EFFh at most in 2026.2) [6000h-7EFFh with the record] |
-| 7FB0h-7FFFh | the program's stack, 80 bytes; 44 used at most, measured with every command (ENG_THINK moves to the engine's) [7F00h-7FFFh] |
+| 6900h-7FAFh | the program, to the stack's first byte (to 7EFFh at most in 2026.2) [6000h-7EFFh with the record] |
+| 7FB0h-7FFFh | the program's stack, 80 bytes (ENG_THINK moves to the engine's): 58 used at most over every gate run of 2026.4 (lowest SP 7FC6h); 62 at most by the code, the interrupt included (SP >= 7FC2h), 18 to spare [7F00h-7FFFh] |
 | 8000h-80FFh | the IM 2 vector table: 256 bytes of C3h |
 | 8100h-BFFFh | the engine, its 16,128-byte file; the jump table at 8100h; the free bytes between its code and its key tables (`ZXGAP`, AE8Eh-AFFFh) hold most of the key page, loaded after the engine; B400h-B4FFh, the page of the book walker this build does not have, holds the rest of it, the title page's code and two messages, and is part of the engine's tape block |
 | C000h-FFFFh | the engine's RAM; C3C3h holds the program's `JP IRQ` |

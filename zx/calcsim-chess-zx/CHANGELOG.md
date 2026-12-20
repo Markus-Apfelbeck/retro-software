@@ -22,7 +22,8 @@
 - **Room on the 48K.** The engine leaves 370 bytes of its window to the program (2026.3: 562). The opening book's walker and
   the bitbase's probe, which the Spectrum programs never used, are left out of it; the pawn-file code and part of the
   key page stand in their place (`src/textkeys.asm` is new). Keys, screen and levels are unchanged.
-- **The 128K tape** takes the key repair below; its engine is 2026.3's, `zx128iv.bin`, byte for byte.
+- **The 128K tape** stays in test as 2026.x: it takes the key repair below, and before a release the cure of calcsim
+  #4710 (`FTTE`: an empty slot of the table is never found), which changes its engine.
 
 ## 2026.4, in test, continued: every key is taken once, 48K and 128K (calcsim #4611)
 
@@ -46,6 +47,27 @@ The checks below were made with the key repair on the test images of Xaver III.1
 - **The 48K's engine gets the cure of #4593 as well** (`-DFTTOB=1`, as the 128K's has it): a leftover entry of the table in
   memory that was not empty at the start cannot lead it to address 0. Four bytes differ; on 1,036 positions moves, scores,
   nodes and T-states are equal. No way into the fault is known on the 48K tape, which clears its whole table at the start.
+
+## 2026.4, in test, measured: the 48K tape and the cartridge
+
+- **Self-play at 30 s a move (AVG30).** The candidate 48K tape a43533bf (this engine before the cure `FTTOB`, the program
+  before the key repair) played the unreleased 48K build a4f6f521 (then called 2026.3) over 1,000 pairs of openings, fixed
+  before the first game, both colours, on one host; a referee replayed all 2,000 games without a mismatch. One pair is void
+  (a game at the record limit of 400 plies), not counted and not replaced. Over the 999 counted pairs: score 0.562 for the
+  candidate, +43 Elo, 95 % interval +30 to +56: a gain over 2026.3 at 30 s a move in self-play, which says nothing about its size against another program.
+  Scores were seen while the match ran; the sample, the openings, the level and the stopping rule stayed as registered. The
+  released tape differs from the candidate by the cure (moves, scores, nodes and T-states equal on 1,036 positions) and the
+  key repair.
+- **The program's stack** (7FB0h-7FFFh, 80 bytes, the program ending at 7FAFh). Over every gate run of the 48K tape and
+  the cartridge (games typed and played, searches, finished games, filled RAM, the 256 values of `QSTG`) the lowest stack
+  pointer was 7FC6h, 58 bytes used. From the code (`src/main.asm`, the engine's entries on this stack, the interrupt on
+  top; no recursion; computed jumps resolved from their tables) it cannot go below 7FC2h: 62 bytes at most, 18 to spare.
+- **The table is emptied whole at the start.** The 48K's table (5B00h-68FFh) is the flat one; bytes planted in it before
+  loading were all 0 at the title page, on the tape and on the cartridge.
+- **Known point: two limits of the clock and of INFIN** (calcsim #4649), as in 2026.3: at INFIN the engine moves by itself
+  after 655 s; the clocks have one digit for the hours, a wrong character from 10 hours on, and the count starts again at
+  0 after 18 h 12 min.
+- **Not measured:** the strength against another program.
 
 ## 2026.3, 20 Dec 2026: the 128K tape, with the engine Xaver IV
 
