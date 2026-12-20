@@ -21,8 +21,9 @@ Xaver III.1 and its data files are 2026.6 revision 2's byte for byte.
 
 - **Strength.** In self-play at 10 seconds a move on a 128 KB MSX2's Z80, the average levels scored +52.6 Elo
   [+27.6, +78.3] (95 %) against the same engine with a fixed limit, over 266 game pairs at the stop of a sequential test
-  registered before its first game. A figure at an early stop tends to be too high. Both sides used the same time: the
-  average side 0.3 % more. The turbo R's R800 and the other levels were not matched.
+  registered before its first game. A figure at an early stop tends to be too high. The average side used 0.3 % more time.
+  Both sides ran 2026.6's engine, without revision 2's 4 changed bytes. The turbo R's R800 and the other levels were not
+  matched.
 - **The rule.** The program keeps an account of the time its moves save and lends an eighth of it to the next move, the rule
   of CalcSim Chess C64's and the ZX Spectrum program's average levels (`program/src/avg.asm`). The engine has had its half
   of the rule, the stop between two iterations when the move is settled, since 2026.2; the program did not ask for it. The
