@@ -1167,21 +1167,9 @@ SRQMK   EQU SRMK
 ; the child's last UNMAKE record and are set too (the move is quiet: MCAP 0).
 ; Clobbers AF, BC, HL.
 ;------------------------------------------------------------------------------
-MVREST: ld      hl,(MVCUR)
-        ld      c,(hl)
-        inc     l
-        ld      b,(hl)
-        ld      (MFROM),bc              ; MFROM, MTO
-        ld      h,BRDH
-        ld      l,b
-        ld      a,(hl)
-        ld      (MPC),a
-        xor     a
-        ld      (MFLAG),a
-        ld      (MCAP),a
-        ld      a,b
-        ld      (MCSQ),a
-        ret
+        IF !FGAP
+MVREST: MVRESTB
+        ENDIF
         ENDIF
         IF FPMK
         PMKLB
@@ -1376,21 +1364,9 @@ SRRET:  ld      hl,(ALPHA)
 ; live slot, the row CalcSim Chess C64's full GEN leaves in its operand (see SREND).
 ; Slot 0/16 is the king: the scan stops there at the latest. Clobbers AF, E, HL.
 ;------------------------------------------------------------------------------
-HLAST:  ld      a,(STM)
-        add     a,a
-        add     a,15
-        ld      l,a
-        ld      h,PLISTH
-.hl1:   ld      a,(hl)
-        cp      0CCh
-        jr      nz,.hl2
-        dec     l
-        jr      .hl1
-.hl2:   ld      l,a
-        ld      h,BRDH
-        ld      a,(hl)
-        HROW
-        ret
+        IF !FGAP
+HLAST:  HLASTB
+        ENDIF
         ENDIF
 
         IF FPKU
@@ -1999,16 +1975,9 @@ SETBST: ld      de,RBEST
 ; iteration: the root list becomes the current list and the search's own
 ; selection (PICK, the best remaining entry to the front; NEXTMV) runs through
 ; it to the end.
-RSORT:  ld      hl,(RMLO)
-        ld      (MVCUR),hl
-        ld      hl,(RMHI)
-        ld      (MVHI),hl
-        xor     a
-        ld      (INCHK),a
-.rs1:   call    PICK
-        ret     z
-        call    NEXTMV
-        jr      .rs1
+        IF !FGAP
+RSORT:  RSORTB
+        ENDIF
 ; RFRONT - the move entry at RBI to RMLO, the ones before it one place down (the best move first)
 RFRONT: ld      hl,(RBI)
         ld      e,(hl)

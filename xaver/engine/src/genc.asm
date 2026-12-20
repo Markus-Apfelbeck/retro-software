@@ -677,6 +677,11 @@ QSEVF:  ld      hl,(MVCUR)
         IF FPMK
         PMKB
         ENDIF
+        IF FGAP                         ; (search.asm's routines, from behind GCT: the window gains their bytes)
+HLAST:  HLASTB
+MVREST: MVRESTB
+RSORT:  RSORTB
+        ENDIF
 GAPEND:                                 ; the gap's first free byte (GCT follows at the next page)
         ASSERT  $ <= GCT, "the code in GCT's ALIGN gap overflows it"
 ; the handler per type (0-7), white's half then black's; page aligned: GCSLOT

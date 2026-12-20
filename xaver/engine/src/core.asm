@@ -812,6 +812,10 @@ PEQH    EQU 2
         DISPLAY "FOVS's chunk follows FPST's (ovl.asm)"
         ASSERT  0
         ENDIF
+; FGAP: HLAST, MVREST and RSORT in the unused bytes before GCT's page (genc.asm), SCSUBV left out: more room for a term.
+        IFNDEF FGAP
+        DEFINE FGAP (FOVS && FGCX)
+        ENDIF
         IF (FTHS && (FTHG || !FTHR)) || (FPKX && FPKU)
         DISPLAY "FTHS replaces FTHR's slot walk (not FTHG's), FPKX PICK without FPKU"
         ASSERT  0
