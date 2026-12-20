@@ -6,7 +6,8 @@
 # flat table. The ZX Spectrum 48K build (MACH 1) is the MSX build moved up by 8000h and runs without a table, as the
 # MSX does with no free mapper segment: its count is the MSX build's with the table off, node for node. The ZX build
 # with the table (ZXTT, CalcSim Chess C64's 3.5 KB table at 5B00h) searches node for node as the MSX build with the
-# same flat table (the harness's flat model): 96,320 nodes, as the MSX build's row.
+# same flat table (the harness's flat model): 96,320 nodes, as the MSX build's row. The Toshiba T100 build (MACH 3)
+# has one table of 16 KB (2,048 entries); its count is the MSX build's with one table segment, node for node.
 #
 # sha256                                                            file        engine                             nodes
 689d697564e831c6e601c41ddea8cd433d91a43b9cba68ec5f8383b0de326f91  core.bin    Xaver III.1 with the cure FTTOB (-DXV=4 -DFTTOB=1; 2026.6 r2)  87,475
@@ -17,3 +18,4 @@ b3163348d9795b11492e7c38a2c65b53c1741a41c79990b96864f7b28941e9ac  xaver2.bin  Xa
 eba64e44c975e725f8c688674459315ff0624969b089fec7c1f8dc4edc2b05d7  zx48.bin    Xaver III, ZX Spectrum 48K (-DMACH=1 -DXV=3)  111,953
 242ed33a3ed79ef1489129e40f6111a6e33a549117c1c3666b4777a6f6f60cb8  zx48t.bin   Xaver III, ZX 48K, table (-DMACH=1 -DZXTT=1 -DXV=3)  96,320
 2637a9e53acf3e819b8d0b73461567e00d3d00b38f2fdf1ec8ed8ea78a434c0b  zx128.bin   Xaver III, ZX 128K, banked table (-DMACH=2 -DXV=3)  94,876
+c6a229b446f68950a7b3bdb42563420214b0285f7816f67ab2b8fe6a9b5ed08b  t100.bin    Xaver III.1 with the cure, Toshiba T100 and Pasopia (-DMACH=3 -DXV=4 -DFTTOB=1)  87,042
