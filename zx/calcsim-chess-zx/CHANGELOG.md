@@ -1,6 +1,9 @@
 # Changelog
 
-## 2026.4, in test: the engine Xaver IV on the 48K tape (the cartridge, in test, takes the same)
+## 2026.4, 20 Dec 2026: the 48K tape, with the engine Xaver IV
+
+The Interface 2 cartridge with the same program and engine follows as a further file of this release. The 128K tape
+stays 2026.3; its successor, with the key repair below, waits for the cure of calcsim #4710.
 
 - **Fixed: captures before the first search** (calcsim #4557). The program could overlook captures at its first move when
   memory was not empty at the start, and could refuse a legal capture before it. The engine now clears the byte concerned
@@ -25,7 +28,7 @@
 - **The 128K tape** stays in test as 2026.x: it takes the key repair below, and before a release the cure of calcsim
   #4710 (`FTTE`: an empty slot of the table is never found), which changes its engine.
 
-## 2026.4, in test, continued: every key is taken once, 48K and 128K (calcsim #4611)
+## 2026.4, continued: every key is taken once (calcsim #4611)
 
 The checks below were made with the key repair on the test images of Xaver III.1 (`zx48t31c.bin`).
 
@@ -48,7 +51,7 @@ The checks below were made with the key repair on the test images of Xaver III.1
   memory that was not empty at the start cannot lead it to address 0. Four bytes differ; on 1,036 positions moves, scores,
   nodes and T-states are equal. No way into the fault is known on the 48K tape, which clears its whole table at the start.
 
-## 2026.4, in test, measured: the 48K tape and the cartridge
+## 2026.4, measured: the 48K tape and the cartridge
 
 - **Self-play at 30 s a move (AVG30).** The candidate 48K tape a43533bf (this engine before the cure `FTTOB`, the program
   before the key repair) played the unreleased 48K build a4f6f521 (then called 2026.3) over 1,000 pairs of openings, fixed
