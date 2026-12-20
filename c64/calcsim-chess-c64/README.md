@@ -109,6 +109,11 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
   31.82 s; in machine time the running mean stayed at most 14.65 s (PAL) and 14.69 s (NTSC). With the disk taken out
   before the last move, all eight cases (four moments, PAL and NTSC) pass on the exhibit's machine with its 1541
   correction (calcsim #4509). They pass on the machine without it as well, there by the timing of this build.
+- **The disk (2026.5, calcsim #4674):** 147 cases each for 2026.4 and 2026.5 on the exhibit's machine with a true
+  1541: copies of the play disk with one fault each, and the disk changed for a foreign one (another ID, the same
+  ID) or a second play disk at fixed moments of the save. Harmed disks: 48 against 16, hangs 12 against 4; the
+  hung load of a disk with an unreadable block in `CHESS64.SAV` now ends with the disk note. `CHANGELOG.md` gives the
+  table by the phase of the save.
 
 `tests/README.md` says how each test is run. The emulator-free ones run with `sh tests/run.sh` (and in `build.sh`).
 

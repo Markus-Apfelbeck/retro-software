@@ -39,8 +39,23 @@ NTSC, on the play disk and on copies of it given a fault, and with the disk chan
   CLOSE, when the drive's light is on: the DOS writes the old disk's BAM and directory at the CLOSE, and nothing the
   program sends before can see the change. As on any 1541, the disk must not be changed while the drive's light is
   on. A short time between the last check and the next OPEN remains as well (see the measurements below).
-- **Measured, 2026.4 against 2026.5** ({ncases} cases each on PAL and NTSC, the disk faults and the moments of the
-  change as in calcsim #4674): {summary}
+- **Measured, 2026.4 against 2026.5** (147 cases each, PAL, 300 rpm: the disk faults and the moments of the change
+  as in calcsim #4674; a case counts as harm when the program hung, a disk kept blocks allocated to no file or lost
+  blocks still in use, a disk not played from got a new or changed file, or a file was left open):
+  - harmed: 48 of 147 cases on 2026.4, 16 on 2026.5; hangs: 12 against 4, all four with the disk changed while a
+    file was open for writing;
+  - by the phase of the save at the change, harmed of cases: a file open for writing 25 of 69 against 6 of 33;
+    between files 17 of 31 against 5 of 71 (one of them the faulty copy itself, four in the short time between the
+    last check and the next OPEN); the copies with a fault, before the loads, 4 of 20 on both; between the loads 2
+    of 11 against 1;
+  - in 6 cases 2026.5 harms a disk that 2026.4 left alone at the same moment: four with the disk changed while a file
+    was open (the save runs about 0.8 s later than 2026.4's, so a fixed moment falls into another part of a write),
+    two in the time between the last check and the next OPEN; in 38 cases 2026.4 harms a disk that 2026.5 leaves
+    alone;
+  - saves: in 6 cases 2026.4 saved without harm and 2026.5 says "disk error" (a disk whose BAM block cannot be read;
+    a change at 9.0 s, when 2026.4 was done and 2026.5 still writes); in 3 the reverse;
+  - a build of 2026.5 with the check switched off, planted as a control, wrote onto the changed disk again in every
+    case between two files that 2026.5 catches.
 - **Unchanged:** the program's play, its screens and texts, the score file's format and the statistics.
 - `build.sh` builds 2026.5, and from the same sources 2026.4 (`FDSK` 0, the older disk code) and 2026.3 (`LV` 71,
   `FDSK` 0), every product byte for byte; the images of 2026.1 to 2026.4 stay in `c64/images/`.
