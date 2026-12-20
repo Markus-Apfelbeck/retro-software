@@ -2,7 +2,9 @@
 
 ## 2026.4, 20 Dec 2026: the 48K tape, with the engine Xaver IV
 
-The Interface 2 cartridge with the same program and engine follows as a further file of this release. The 128K tape
+The Interface 2 cartridge, `calcsim-chess-zx-2026.4.rom` (03aea982c115...), is a further file of this release since 20 Dec
+2026: the same program and engine, byte for byte, with 2026.4 in its title; its gates (random RAM, a typed game, the
+stack, the table emptied whole) ran on these bytes. The 128K tape
 stays 2026.3; its successor, with the key repair below, waits for the cure of calcsim #4710.
 
 - **Fixed: captures before the first search** (calcsim #4557). The program could overlook captures at its first move when
