@@ -1,8 +1,11 @@
 ;==============================================================================
-; textcold.asm - the key page and the title page's code, which run only between moves: kept in the room the engine
-; leaves
-; between its code's end and its key tables (CODEEND .. ZB2, 8100h-BFFFh's free bytes; the engine never writes
-; there, xaver/engine/src/vars.asm ZXGAP), so that the program fits 6900h-7EFFh beside the transposition table
+; textcold.asm - the key page and the title page's code, which run only between moves: kept in room the engine leaves.
+;
+; On the 48K that room is in two places inside the engine's file (8100h-BFFFh); the engine neither reads nor writes
+; either (xaver/engine/src/vars.asm, ovl.asm):
+;   ZXPAGE, 256 bytes, the page of the book walker, which Xaver IV's Spectrum builds do not have: this file;
+;   ZXGAP .. ZXGAPE, between the code's end and the key tables: the rest of the key page, textkeys.asm.
+; So the program fits 6900h-7FAFh beside the transposition table. On the 128K both files are one block (main.asm).
 ;==============================================================================
 
 ; status lines used rarely: here on the 48K (2026.3: the program's room), in text.asm on the 128K
@@ -15,21 +18,11 @@ T_CLKOFF: DB "Clocks off", 0
 HELPT:    DB "Keys: a move or a letter, ENTER", 0
           DB "e2e4 moves; castling: e1g1", 0
           DB "e7e8 queens; e7e8n, r, b: others", 0
-          DB "0 deletes; SPACE: engine moves", 0
-          DB "CAPS 5-8 cursor; ENTER takes,", 0
-          DB "  ENTER again puts down", 0
-          DB 0
-          DB "N new game      B a move back", 0
-          DB "R a move ahead  S swap sides", 0
-          DB "T time control  H hint", 0
-          DB "M two players   C clocks", 0
-          DB "F flip board    I or ? keys", 0
-          DB "P pondering: not in Xaver", 0
-          DB "E set up: e4wn, e4, c, i; w/b", 0
-          DB "Keys as in Quirkafleeg 48K", 0
-          DB 0
-          DB "Any key: back to the game", 0
-          DB 0FFh
+        IF MODEL128
+        INCLUDE "textkeys.asm"
+        ELSE
+          DB 0FEh                       ; on at HELPT2 (textkeys.asm), in the engine's other free room
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; TITLEP - the title page without the engine's line, drawn before ENG_INIT (about 0.8 s on the 48K: the

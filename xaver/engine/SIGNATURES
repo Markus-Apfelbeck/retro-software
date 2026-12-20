@@ -23,7 +23,10 @@ eba64e44c975e725f8c688674459315ff0624969b089fec7c1f8dc4edc2b05d7  zx48.bin    Xa
 242ed33a3ed79ef1489129e40f6111a6e33a549117c1c3666b4777a6f6f60cb8  zx48t.bin   Xaver III, ZX 48K, table (-DMACH=1 -DZXTT=1 -DXV=3)  96,320
 4b557498cbc2c039a608b20fb6ceef96aab9e8ebe160e5e31938d49e09f60280  zx128.bin   Xaver III, ZX 128K, banked table (-DMACH=2 -DXV=3)  94,876
 b372eeb768ba14c277b2125ba42b0c88a78af3ada288297ec2c37961cd03b4a1  zx48t31.bin Xaver III.1 w/o FAVD, ZX 48K, table (-DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0)  87,475
+b0a2fdec2267e655e109278491e0bd76850299ab9b5e70114b24c412ac224c47  zx48t31c.bin the same with the cure FTTOB (-DFTTOB=1; calcsim #4593), the 48K's next version  87,475
 991df02df767b05bf85d7484282b319b7881e4299c3cbd959877f47623c91a81  zx12831.bin Xaver III.1 w/o FAVD, ZX 128K (-DMACH=2 -DXV=4 -DFAVD=0)  87,039
+043fc17ff561790162b2022f27a448bc25b22bf7aec1cb66ccd817068b593b81  zx48iv.bin  Xaver IV in test, ZX 48K, table (-DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1)  86,936
+5d16dec74b624fd1e3454e494c9b3a4df0ff23d335e58cb5fc83337bcfe30624  zx48ivc.bin the same with the cure FTTOB (-DFTTOB=1; calcsim #4593), 2026.4's 48K tape  86,936
 ce2da361f7728c05ebb1396a16e656850e593b696d48e3792f901e6b5c33f17c  zx128iv.bin Xaver IV, ZX 128K, tables in bank 3 (-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1)  86,557
 60eb8d4151a7b10ad57e81ff80b50fce9a94d1528dfe71e4ddff14a0de205118  zx128iv.img its tables and the routine that fills them (tools/rtimage.py, data/rtlean2.txt)
 c6a229b446f68950a7b3bdb42563420214b0285f7816f67ab2b8fe6a9b5ed08b  t100.bin    Xaver III.1 with the cure, Toshiba T100 and Pasopia (-DMACH=3 -DXV=4 -DFTTOB=1)  87,042

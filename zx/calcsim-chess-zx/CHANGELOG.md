@@ -1,5 +1,79 @@
 # Changelog
 
+## 2026.4, 20 Dec 2026: the 48K tape, with the engine Xaver IV
+
+The Interface 2 cartridge, `calcsim-chess-zx-2026.4.rom` (03aea982c115...), is a further file of this release since 20 Dec
+2026: the same program and engine, byte for byte, with 2026.4 in its title; its gates (random RAM, a typed game, the
+stack, the table emptied whole) ran on these bytes. The 128K tape
+stays 2026.3; its successor, with the key repair below, waits for the cure of calcsim #4710.
+
+- **Fixed: captures before the first search** (calcsim #4557). The program could overlook captures at its first move when
+  memory was not empty at the start, and could refuse a legal capture before it. The engine now clears the byte concerned
+  when it starts (`FQS0`).
+- **Three corrections.** The fifty-move rule counts inside the search: a position with a half-move clock of 100 is a draw
+  unless the side to move is in check (calcsim #4519). King against king, king and one minor piece against king, and king
+  and two knights against king are draws in the evaluation (#4520). The guard of the move list asks whether the list of
+  the position at hand still fits (#4521).
+- **Faster, with the same trees:** 11,703 T-states a node on 1,000 game positions against 12,992 (2,048 nodes a position, the
+  engine alone), 9.9 % fewer. A quiet move at the last ply that cannot raise the score is settled without making it on the
+  board; a capture's child is checked for check and for its standing score before its search frame is built; the exchange
+  on a square ends at the first defender where that decides its sign.
+- **Piece tables that know the position's pawn files** (`FRTF`). At the start of each search the rook tables take a bonus
+  for files without pawns (28 centipawns) or without pawns of the rook's side (12), and the king tables a penalty for
+  missing pawns on the king's file and the two beside it (20 each), in the middle game. The tables keep the files as they
+  were at the root. Their gain was measured on the MSX form of the engine; their place in the 48K's is under test.
+- **A shorter way past the limit** (`FPOLL`). The engine reads the clock every 32 nodes instead of every 64. The longest time
+  between two readings in 1,000 game positions is 0.49 s (2026.3: 0.80 s); with the way out of the search 0.53 s (0.84 s).
+- **Room on the 48K.** The engine leaves 370 bytes of its window to the program (2026.3: 562). The opening book's walker and
+  the bitbase's probe, which the Spectrum programs never used, are left out of it; the pawn-file code and part of the
+  key page stand in their place (`src/textkeys.asm` is new). Keys, screen and levels are unchanged.
+- **The 128K tape** stays in test as 2026.x: it takes the key repair below, and before a release the cure of calcsim
+  #4710 (`FTTE`: an empty slot of the table is never found), which changes its engine.
+
+## 2026.4, continued: every key is taken once (calcsim #4611)
+
+The checks below were made with the key repair on the test images of Xaver III.1 (`zx48t31c.bin`).
+
+- **Fixed: a shift let go before its key was taken as a second key.** An arrow also left a 5, 6, 7 or 8 in the typed line,
+  DELETE took two characters and `?` gave "?c".
+- **Fixed: keys that overlap in fast typing.** When the second of two keys went up first, the key still held was taken again
+  ("e2" became "e2e"), or the second key was missed ("h5" became "h").
+- **The cause of both:** the program kept one key, the last found in the matrix, and took every change of it for a new
+  key. `KSCAN` (`src/main.asm`) now remembers the eight half-rows and takes a key when its own contact closes. The arrows
+  and DELETE repeat as before, while CAPS SHIFT is held with them. 9 bytes more in each program.
+- **Checked** on the emulated 48K and 128K, by the screen. Eight keys with a shift, at the board and in the set-up, the shift
+  let go 1, 2, 4 and 10 frames before the key: 64 of 64 cases right on each tape (2026.3: 16 of 64). Ten pairs of overlapping
+  keys in both orders: 20 of 20 (2026.3: 10 of 20). Held arrows, DELETE and letters, and SPACE in the search: as before.
+- **Played:** a whole game on each of the 48K tape, the 128K tape and the cartridge (129 and 148 plies, both to mate), typed
+  as a person types: keys rolling and crossing, a shift let go early, DELETE, the last key held for a second and ENTER held
+  into the search. Every line right before its ENTER; 2026.2 revision 2 fails at the first crossed pair.
+- **In memory that is not empty at the start:** the program on the cartridge and the 48K tape, 8 of 8 random fills each, and
+  the 128K tape on four positions play and search as in zeroed memory; older builds with known faults fail the same tests.
+- **The 48K's engine gets the cure of #4593 as well** (`-DFTTOB=1`, as the 128K's has it): a leftover entry of the table in
+  memory that was not empty at the start cannot lead it to address 0. Four bytes differ; on 1,036 positions moves, scores,
+  nodes and T-states are equal. No way into the fault is known on the 48K tape, which clears its whole table at the start.
+
+## 2026.4, measured: the 48K tape and the cartridge
+
+- **Self-play at 30 s a move (AVG30).** The candidate 48K tape a43533bf (this engine before the cure `FTTOB`, the program
+  before the key repair) played the unreleased 48K build a4f6f521 (then called 2026.3) over 1,000 pairs of openings, fixed
+  before the first game, both colours, on one host; a referee replayed all 2,000 games without a mismatch. One pair is void
+  (a game at the record limit of 400 plies), not counted and not replaced. Over the 999 counted pairs: score 0.562 for the
+  candidate, +43 Elo, 95 % interval +30 to +56: a gain over 2026.3 at 30 s a move in self-play, which says nothing about its size against another program.
+  Scores were seen while the match ran; the sample, the openings, the level and the stopping rule stayed as registered. The
+  released tape differs from the candidate by the cure (moves, scores, nodes and T-states equal on 1,036 positions) and the
+  key repair.
+- **The program's stack** (7FB0h-7FFFh, 80 bytes, the program ending at 7FAFh). Over every gate run of the 48K tape and
+  the cartridge (games typed and played, searches, finished games, filled RAM, the 256 values of `QSTG`) the lowest stack
+  pointer was 7FC6h, 58 bytes used. From the code (`src/main.asm`, the engine's entries on this stack, the interrupt on
+  top; no recursion; computed jumps resolved from their tables) it cannot go below 7FC2h: 62 bytes at most, 18 to spare.
+- **The table is emptied whole at the start.** The 48K's table (5B00h-68FFh) is the flat one; bytes planted in it before
+  loading were all 0 at the title page, on the tape and on the cartridge.
+- **Known point: two limits of the clock and of INFIN** (calcsim #4649), as in 2026.3: at INFIN the engine moves by itself
+  after 655 s; the clocks have one digit for the hours, a wrong character from 10 hours on, and the count starts again at
+  0 after 18 h 12 min.
+- **Not measured:** the strength against another program.
+
 ## 2026.3, 20 Dec 2026: the 128K tape, with the engine Xaver IV
 
 The tape `calcsim-chess-zx128-2026.3.tap`, the first release for the ZX Spectrum 128K and +2. The keys, levels and board are
