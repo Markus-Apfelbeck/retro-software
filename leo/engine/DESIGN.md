@@ -193,6 +193,29 @@ match and core `cd31ee3f`. The VC 20's PRG, disk, tape and bench; the PET's PRG,
 pack's), tape and bench; the NES cartridge; and the C128's disk at LV 70 is the disk of the c128-tt8 test
 (`0c06e0c0`). No byte of any released image changed, so no difference needs explaining.
 
+**(c) Power-on RAM** (since 2026.4). A real machine does not start with zeroed RAM, and a byte that is read before
+anything has set it can change legal moves, a move or a node count on one power-on and not on the next. Every form runs
+on RAM filled with zeros, $FF, the machine's own power-on patterns and random bytes, sixteen fills or more for the
+engine alone and for the program from its file, from its disk and in the bot's form.
+- Engine alone: on 133 positions (captures, en passant, castling, promotion, check) the legal moves before any search
+  equal python-chess's, and moves, scores and node counts equal the zeroed run's; so do 23 games of 30 half-moves.
+- Whole machine: a game typed by both sides with refused illegal moves, moves taken back and replayed, the first
+  search, a new game after a finished one and the book's reply give the same record, pictures, node counts and cycles.
+- Direct test: every operand read from a byte that nothing has set is logged, with the address that reads it.
+- The verdict is hard. A list names the bytes and the read sites that were read in the source and explained; any other
+  byte the program wrote that differs, and any other such read, fails the gate. Equal moves alone are not enough: with
+  the fault of calcsim #4224 put back, only the $FF fill changed a node count, while the random fills differed in
+  memory only.
+- Controls that must fail: LEO VII (2026.2), which has that fault; 2026.4 with the frame reset in THINK removed; 2026.4
+  with one unset byte in the last pixel row of the footer.
+
+**(d) Pictures** (since 2026.4). After every kind of move the screen equals a full redraw of the same position: captures,
+en passant, promotions, castling on both wings and by both sides, moves taken back and replayed, the hint; typed, with the
+cursor, with the joystick and played by the program; on every video standard the machine has. The clocks and the status
+row change with time and are left out. Where the picture depends on the beam (on the C64 the mode switch behind the
+footer, calcsim #4511), the test accepts that one effect by its exact pixels and colours and leaves out no line. The
+exhibit of 2026.3 must fail at every castling (calcsim #4569).
+
 ## 7. Rules for the next change
 
 - Every change to `leo/engine` keeps every row of `SIGNATURES`, or adds a new LV with its own rows and the node
