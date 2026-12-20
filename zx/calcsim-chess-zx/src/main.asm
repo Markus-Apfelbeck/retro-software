@@ -247,6 +247,28 @@ START:  di
         call    BANKA
         ld      a,C_FRAME & 7
         out     (0FEh),a                ; the frame's blue border, no sound
+        IFDEF RTIMG
+        ld      hl,0C000h               ; RTIMG KB of the engine's table sets (xaver rtb.asm), which the tape left in
+        ld      b,RTIMG                 ; bank 0, to bank 3; before the paging test writes to C000h. On a machine that
+.rt:    push    bc                      ; does not page this copies the block onto itself
+        ld      a,ZXRAM
+        call    BANKA
+        push    hl
+        ld      de,BSS                  ; through the variables' room, zeroed below
+        ld      bc,400h
+        ldir
+        pop     de
+        ld      a,ZXRAM + 3
+        call    BANKA
+        ld      hl,BSS
+        ld      bc,400h
+        ldir
+        ex      de,hl
+        pop     bc
+        djnz    .rt
+        ld      a,ZXRAM
+        call    BANKA
+        ENDIF
         ld      hl,0C000h               ; paging or not: a 48K, or a 128K that the menu's "48 BASIC" has locked,
         ld      (hl),55h                ; shows one RAM at C000h whatever 7FFDh says
         ld      a,ZXRAM + 1
