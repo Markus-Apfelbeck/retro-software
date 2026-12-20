@@ -168,6 +168,16 @@ START:  di
         PHASE   8
         call    TLANG                   ; the language line again
 .nodl:
+        IF AVGLV
+        ld      hl,AVVRAM               ; avg.asm's code from VRAM to its place in page 3: DATLOAD was the last
+        call    VRADDR                  ; to read files through C000h-CFFFh
+        ld      hl,AVCODE
+.av:    in      a,(VDPD)                ; the whole gap, up to the variables at D000h
+        ld      (hl),a
+        inc     hl
+        bit     4,h
+        jr      z,.av
+        ENDIF
         PHASE   6
         di                              ; the title under the BIOS's interrupt (ROM in pages
         call    ROMIN                   ; 0 and 1 again, the engine's RAM switched away
@@ -219,6 +229,8 @@ THTB:   DS      RESLEN
         ALIGN   16                      ; DBLN (the first table) is read by OR (text.asm TGLYPH)
         INCLUDE "gen/tables.inc"
         ASSERT  (DBLN & 0Fh) = 0
+; The limit: with the average levels the resident part ends at C000h exactly. 8 bytes are left in front of the ALIGN
+; above and none behind it; a longer addition needs space first. The build fails on the two ASSERTs.
 RESEND:
         ASSERT  RESEND <= GAMEBUF, "the resident part reaches the game buffers"
         ASSERT  RESEND <= DKBUF, "the resident part reaches the disk buffer"
@@ -226,6 +238,9 @@ RESEND:
 ; ---- init-only data: used once at start (ATLAS), then the space is free ----
         INCLUDE "gen/pieces.inc"
         INCLUDE "init.asm"              ; start-up code that runs before STRLOAD
+        IF AVGLV
+        INCLUDE "avg.asm"               ; the average-time levels (VDPINIT puts the code into VRAM)
+        ENDIF
         INCLUDE "fshim.asm"             ; the cartridge's and CHESS.BIN's file shim (SYSINIT copies it to page 3)
 PIECEND:
 PEND:
