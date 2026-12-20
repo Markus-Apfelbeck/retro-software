@@ -267,7 +267,9 @@ STATPAGE:
         call    STRACPY
         pop     hl
         ld      bc,10
+        push    de                      ; (the place in the text: the division uses DE)
         call    DIVS16
+        pop     de
         push    bc
         call    NUM
         pop     bc

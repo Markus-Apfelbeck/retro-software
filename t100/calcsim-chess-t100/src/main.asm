@@ -233,6 +233,7 @@ IRQ:    push    af
         reti                            ; (the CTC watches for it: the daisy chain)
 
 ; CLKTICK: the running clock advances one tick; at a whole second it is marked for drawing
+CLKMAX    EQU 35999
 CLKTICK:
         ld      a,(RUNSIDE)
         cp      0FFh
@@ -279,7 +280,12 @@ CLKTICK:
         or      a
         jp      nz,A_ABORT              ; the engine's own: its search ends now
         ret
-.up:    inc     de
+.up:    ld      a,e                     ; it stops at 9:59:59: the panel has one digit for the hours
+        sub     LOW CLKMAX
+        ld      a,d
+        sbc     a,HIGH CLKMAX
+        ret     nc
+        inc     de
         ld      (hl),d
         dec     hl
         ld      (hl),e
