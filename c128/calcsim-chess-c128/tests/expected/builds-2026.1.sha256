@@ -1,0 +1,6 @@
+# Release 2026.1: the products of build.sh at LV 71 besides the disk (sha256, file in build/lv71/). chess128-co.prg
+# is LEO's C128 core at LEO VII.1, the same bytes as ../../leo/engine/SIGNATURES's core-c128.prg.
+965f3971929d3cb1f2a930d20b804bb632389c073c73fa820b88fff2e219c60c  chess128-co.prg
+f740fd7779205777770b14f2eebff20f48c121edcd844a326b5eebf99053e5dd  chess128-sh.prg
+24a3dbf7fa9aab0a70e308eb98f363190df14da1fa26cfc050e15ea3e15e96db  chess128-ldr.prg
+e816960eff95dc60d73bebaef712b0321cddadeb030181d9166f67433213a73b  boot128.bin
