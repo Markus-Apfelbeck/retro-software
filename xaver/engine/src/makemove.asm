@@ -343,7 +343,12 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         and     7
         dec     a
         jr      nz,.ppk                 ; a pawn taking (also a promotion)
-.ppx:   ld      (PPOK),a                ; (A = 0) stale
+.ppx:
+        IF FPST
+        call    PPPUSH                  ; (FPST) the next kept term on the path's stack (keeps BC, DE, H)
+        ELSE
+        ld      (PPOK),a                ; (A = 0) stale
+        ENDIF
         IF FPBB
         call    PBCAP                   ; (FPBB) the pawns' placement (keeps BC, DE, H)
         ENDIF
@@ -380,7 +385,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (PHASE),a
         IF FPPX
         jr      nz,.v20                 ; (FPPX) PHASE 0 now: PEND's terms may differ, the kept term is stale
-        ld      (PPOK),a
+        PPSTALE
 .v20:
         ENDIF
         ld      de,(SCORE2)             ; - the victim's end-game value
@@ -402,7 +407,14 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         jr      .mk6
 .mk5p:  ld      (hl),a
         IF FPP
+        IF FPST
+        ld      a,(ENDG)                ; (FPST) a pawn move: the next kept term
+        add     a,a
+        jr      nc,.mk6
+        call    PPPUSH
+        ELSE
         ld      (PPOK),a                ; FPP: a pawn move: the kept term is stale (A = 0)
+        ENDIF
         ENDIF
         IF FPBB
         ld      a,(ENDG)                ; (FPBB) the pawns' placement, kept while PPEV runs (ENDG 80h)
@@ -585,7 +597,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (PHASE),a
         IF FPPX
         jr      nz,.s20                 ; (FPPX) PHASE 0 now: PEND's terms may differ, the kept term is stale
-        ld      (PPOK),a
+        PPSTALE
 .s20:
         ENDIF
         ld      a,iyh                   ; - the victim's end-game value
@@ -794,9 +806,11 @@ UNMAKE:
         jr      nz,.u0
         jr      .uc                     ; PHASE 0 below the move
         ELSE
+        IF !FPST
         ld      a,(PHASE)
         or      a
         jr      z,.uc                   ; PHASE 0 below the move
+        ENDIF
         ld      a,e
         and     87h
         jr      nz,.uc                  ; e.p. or a promotion
@@ -819,10 +833,24 @@ UNMAKE:
         ENDIF
         and     7
         dec     a
+        IF FPST
+; FPST: a piece took a piece: the same kept term, stale when PHASE was 0 below the move. Else the move's MAKE took the next
+; one (the tests are its own), and the parent's is current again. A level above the stack had shared its last place.
+        jr      z,.uc
+        ld      a,(PHASE)
+        or      a
+        jr      nz,.u0
+        PPSTALE
+        jr      .u0
+.uc:    call    PPPOP
+        ELSE
         jr      nz,.u0
         ENDIF
+        ENDIF
+        IF !FPST
 .uc:    xor     a
         ld      (PPOK),a
+        ENDIF
 .u0:
         ENDIF
         IF FUST
@@ -1402,7 +1430,49 @@ HMEV:   ld      a,(HMC)
 ;   In:       DE, the slots, PPOK/PPCV.  Out: DE.
 ;   Clobbers: AF, BC, HL.
 ;------------------------------------------------------------------------------
-PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no capture or pawn
+PPEV:
+        IF FPST
+        ld      hl,(PPSP)               ; (FPST) the path's kept term: its kings and side, its value, its pawn part
+        ld      a,(hl)
+        or      a
+        jr      z,.new
+        ld      a,(PLIST)
+        inc     l
+        cp      (hl)
+        jr      nz,.kp
+        ld      a,(PLIST+16)
+        inc     l
+        cp      (hl)
+        jr      nz,.kp
+        ld      a,(PHASE)               ; (FPPS, below)
+        or      a
+        jr      nz,.hit
+        ld      a,(STM)
+        inc     l
+        cp      (hl)
+        jr      nz,.kp
+.hit:   ld      a,l
+        or      3
+        inc     a
+        ld      l,a
+        ld      a,(hl)
+        add     a,e
+        ld      e,a
+        inc     l
+        ld      a,(hl)
+        adc     a,d
+        ld      d,a
+        ret
+.kp:    push    de                      ; (FPPC, below)
+        ld      a,l
+        or      7
+        ld      l,a
+        ld      d,(hl)
+        dec     l
+        ld      e,(hl)
+        jp      .kq
+        ELSE
+        ld      a,(PPOK)                ; the term kept since it was made: no capture or pawn
         or      a                       ; move made or taken back since (the 6510's PPOK)
         jr      z,.new
         IF FPPK
@@ -1439,6 +1509,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         jp      .kq
         ELSE
 .kp:    EQU     .new
+        ENDIF
         ENDIF
 .new:   ld      h,EPCNH
         ld      l,EPCNL+1
@@ -1564,8 +1635,16 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         ENDIF
         ld      de,0
         IF FPPC
+        IF FPST
+        ld      hl,(PPSP)
+        ld      a,l
+        or      8
+        ld      l,a
+        ld      (hl),e
+        ELSE
         ld      a,e
         ld      (PPLST),a               ; (FPPC) no passer listed yet
+        ENDIF
         ENDIF
         IF PEND & 1
         call    PENDA                   ; (PEND bit 0) a pawn ending: DE = (white's pawns - black's) x 2^PESS
@@ -1743,12 +1822,40 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
 .pbd:                                   ; (FPBB) PBPASS's result joins here
         ENDIF
         IF FPPC
+        IF FPST
+        ld      hl,(PPSP)
+        ld      a,l
+        or      6
+        ld      l,a
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        ELSE
         ld      (PPCV0),de              ; (FPPC) the pawn part, then the kings' part over the list
+        ENDIF
 .kq:    call    PPKQ                    ; DE += PKONE of each kept passer (ppk.asm)
         ENDIF
+        IF FPST
+        ld      hl,(PPSP)               ; (FPST) kept: the mark, the kings, the side to move, the value
+        ld      (hl),1
+        inc     l
+        ld      a,(PLIST)
+        ld      (hl),a
+        inc     l
+        ld      a,(PLIST+16)
+        ld      (hl),a
+        inc     l
+        ld      a,(STM)
+        ld      (hl),a
+        inc     l
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        ELSE
         ld      (PPCV),de               ; kept: PPOK = 1
         ld      a,1
         ld      (PPOK),a
+        ENDIF
         IF FPPK && !FPPC                ; (FPPK) the kings the kept term was made for (with FPPC: PPKQ keeps them)
         ld      a,(PLIST)
         ld      (PKKW),a

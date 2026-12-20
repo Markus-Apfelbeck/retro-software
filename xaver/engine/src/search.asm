@@ -1698,7 +1698,14 @@ ELAPS:  di
         call    SETEND
         IF FPP
         xor     a
+        IF FPST
+        ld      (PPLV),a                ; (FPST) the path's stack of kept terms: its first level, stale
+        ld      hl,PPS
+        ld      (PPSP),hl
+        ld      (hl),a
+        ELSE
         ld      (PPOK),a                ; FPP: no term kept from before this search
+        ENDIF
         ENDIF
         IF FPBB
         call    PBSET                   ; (FPBB) in the end game the pawns' placement, built from the board

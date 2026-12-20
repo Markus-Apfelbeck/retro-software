@@ -252,6 +252,13 @@ CAND    EQU RB + 1F70h  ; FBOOK: up to 16 offers (from, to), 32 bytes
 BKBASE  EQU WIN + 3000h ; FBOOK: the book file in its segment (page 2), after kpk-d.bin
 LBUF    EQU RB + 1FA0h  ; FBOOK: the line being walked, 40 plies (from, to), 80 bytes (to 5FEFh)
 
+; FPST: the path's kept passed-pawn terms, PPSN places of 32 bytes: +0 1 while kept, +1 the kings (2), +3 the side to move,
+; +4 the term (2), +6 its pawn part (2), +8 the passers' slots, a count first (17). The page is INBUF's: a FEN is read only
+; outside a search, and CALCSC after it empties the stack.
+PPS     EQU RB + 0500h
+PPSN    EQU 8
+PPLV    EQU RB + 0E00h  ; FPST: the level (PKKW's cell, which FPST leaves free)
+PPSP    EQU RB + 0E02h  ; FPST: the address of the level's place (2)
 INBUF   EQU RB + 0500h  ; the FEN being parsed, CR-terminated, 128 bytes
 KILLS   EQU RB + 0600h  ; killers, 4 bytes per ply (one page)
 QSEV    EQU RB + 06A0h  ; FQS: the quiescence node's stand pat per ply, 2 bytes (L = 0A0h + 2 x PLY; KILLS' page)

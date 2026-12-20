@@ -790,6 +790,15 @@ PEQH    EQU 2
         IFNDEF FPKX
         DEFINE FPKX FVD8
         ENDIF
+; FPST: the kept passed-pawn term is one of a stack along the path (vars.asm PPS), so a capture or pawn move taken back
+; finds its parent's term again. The term itself is the same: the same trees.
+        IFNDEF FPST
+        DEFINE FPST (FVD8 && (MACH = 2))
+        ENDIF
+        IF FPST && !(FPPX && FPPC && FPPS && FPPF && FPPY && FPKX && FSEEF && FUST && PEND = 3 && !FPBB)
+        DISPLAY "FPST is written for FPPX, FPPC, FPPS, FPPF, FPPY, FPKX, FSEEF, FUST and both of PEND's terms, without FPBB"
+        ASSERT  0
+        ENDIF
         IF (FTHS && (FTHG || !FTHR)) || (FPKX && FPKU)
         DISPLAY "FTHS replaces FTHR's slot walk (not FTHG's), FPKX PICK without FPKU"
         ASSERT  0

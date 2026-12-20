@@ -196,7 +196,15 @@ CALCSC: ld      hl,0
         ld      (SCORE),hl
         IF FPP
         ld      a,l
+        IF FPST
+        ld      (PPLV),a                ; (FPST) the path's stack of kept terms: its first level, stale
+        ld      hl,PPS
+        ld      (PPSP),hl
+        ld      (hl),a
+        ld      hl,0
+        ELSE
         ld      (PPOK),a                ; FPP: a position from outside: no kept term
+        ENDIF
         ENDIF
         IF FPBB
         ld      (PBON),a                ; (FPBB) and no placement kept (PBSET builds it at THINK)
