@@ -47,7 +47,16 @@ profile() {
     if [ "$want" = "$got" ]; then echo "engine signature OK: $f $got"
     else echo "engine signature MISMATCH: $f $got (want ${want:-none})"; exit 1; fi
     case "$*" in *-DXV=5*)
-        case "$*" in *-DFRTF=1*) set -- --frtf src/rtab.asm;; *) set --;; esac
+        case "$*" in
+        *-DFRTB=1*)                                 # the tables and the routine that fills them, for the machine's bank 3
+            python3 -B tools/rtimage.py src "build/$b.sym" data/rtlean2.txt "build/$b.img" || exit 1
+            want=$(awk -v f="$b.img" '$2 == f {print $1}' SIGNATURES); got=$(sha "build/$b.img")
+            [ "$want" = "$got" ] || { echo "engine signature MISMATCH: $b.img $got (want ${want:-none})"; exit 1; }
+            echo "engine signature OK: $b.img $got"
+            set -- --image "build/$b.img" data/rtlean2.txt;;
+        *-DFRTF=1*) set -- --frtf src/rtab.asm;;
+        *) set --;;
+        esac
         python3 -B tools/stepbound.py "build/$f" "build/$b.sym" "$@" > "build/$b.bound" || { cat "build/$b.bound"; exit 1; }
         tail -n 1 "build/$b.bound";;
     esac
@@ -61,7 +70,7 @@ profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
 profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
 profile zx48t31.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 --lst=../build/zx48t31.lst
 profile zx12831.bin -DMACH=2 -DXV=4 -DFAVD=0 --lst=../build/zx12831.lst
-profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 --lst=../build/zx128iv.lst
+profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFRTB=1 --lst=../build/zx128iv.lst
 profile core.bin --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
 python3 -B -m unittest discover -q -s "$here/tests" || exit 1
