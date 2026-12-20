@@ -774,6 +774,11 @@ PEQH    EQU 2
         DISPLAY "FPPY is a form of FPPF's scan over FPPL's slots"
         ASSERT  0
         ENDIF
+; FSFD: the soft stop looks at the finished depth as well (search.asm, FSOFT). 1: no early stop at depth 4 or less outside
+; the end game; 2: and an earlier one from depth 6 on. No verdict yet.
+        IFNDEF FSFD
+        DEFINE FSFD 0
+        ENDIF
 ; FQCK: 1: a futile quiet move at DEPTH 1 that gives a direct check is searched; 2: the quiet stage is also generated
 ; where futility would leave it out, so that every direct check is seen (search.asm, pmk.asm PMCHK).
         IFNDEF FQCK

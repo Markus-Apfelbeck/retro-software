@@ -1927,6 +1927,22 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      a,(RBEST+1)
         cp      d
         jr      nz,.sf1
+        IF FSFD
+        ld      a,(ENDG)                ; FSFD: outside the end game a stable move found at depth 4 or less gets the
+        add     a,a                     ; whole of it
+        ld      a,(CDEP)
+        jr      c,.sfh
+        cp      5
+        jr      c,.sf1
+.sfh:
+        IF FSFD = 2
+        cp      6                       ; and one that holds at depth 6 or more only a quarter
+        jr      c,.sfq
+        srl     h
+        rr      l
+.sfq:
+        ENDIF
+        ENDIF
         srl     h                       ; stable: half of it
         rr      l
 .sf1:   push    hl                      ; HL = this iteration's limit
