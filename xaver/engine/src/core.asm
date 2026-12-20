@@ -666,6 +666,12 @@ PEQH    EQU 2
         IFNDEF FRTF
         DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
         ENDIF
+        IFNDEF FPOLL
+        DEFINE FPOLL FRTF               ; 1: the clock is read every 32 nodes, not 64: the same tree, one byte different
+        ENDIF
+; How far a move can pass its limit is the longest time between two readings plus the way out. In one of 1,000 positions
+; from games the time between two was 2.80 M T for Xaver III.1 on the 48K and 2.92 M with FRTF (128K: 2.82 and 2.88 M),
+; 2.61 M for Xaver IV without the term. The second reading costs 4 T-states a node.
         IFNDEF FRTB
         DEFINE FRTB 0                   ; 1: piece-square tables for the root's pawns and kings, filled from a bank (rtb.asm)
         ENDIF
