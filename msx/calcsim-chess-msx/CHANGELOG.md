@@ -2,15 +2,17 @@
 
 ## 2026.7 revision 2, 20 Dec 2026: a failed disk call on a turbo R (calcsim #4657)
 
-What a player notices: nothing in normal play. The revision removes a fault that showed in no test of a released version,
-but whose harmless end was luck.
+What a player notices: saving on a damaged disk no longer stops the program on a turbo R. Nothing changes in normal play.
 
 - **Fixed: after a disk call that failed, the program jumped to a wrong place on machines with MSX-DOS 2**, the turbo R
   models FS-A1ST and FS-A1GT. It happened when a game was saved, loaded or exported, or a score file written, with no disk
-  in the drive, and on a write-protected disk when writing. In every test of the released versions 2026.6 revision 2 and
-  2026.7 the program came back, showed the right message and took keys. The most that was found changed in memory was one
-  wrong byte in the table that widens text, until the next start. A development version with other bytes at that place
-  stayed on "saving" for good; that is how the fault was found.
+  in the drive, on a write-protected disk when writing, and on a disk with a damaged sector.
+- **2026.7 can stop for good through it.** On the FS-A1ST, started from the disk or with `CHESS.BIN`, it stayed on "saving"
+  and took no more keys when a game was saved over a `GAME.SAV` whose data could not be read. The game on the board is then
+  lost with the reset. @HANGS@
+- In the other tested cases the program came back, showed the right message and took keys. That was luck: what happens after
+  the jump depends on the bytes that stand there. The most that was found changed in memory was one wrong byte in the table
+  that widens text, until the next start.
 - **The cause.** The disk ROM keeps the address of a cell at F325h, and the cell holds the address of the routine for an
   aborted call. The program wrote the routine's own address there (`program/src/disk.asm`). MSX-DOS 2 leaves through this
   exit whenever a disk call is aborted, so it took the routine's first two bytes for an address. MSX-DOS 1 leaves through
