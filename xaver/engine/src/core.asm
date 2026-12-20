@@ -260,8 +260,8 @@
         DEFINE XV 4                     ; the release's option set: 4 = Xaver III.1 (2026.6), 3 = Xaver III (2026.5),
         ENDIF                           ; 2 = Xaver II (2026.4), 1 = Xaver 1 (2026.2-2026.3), each byte for byte; a -D
                                         ; of a single option below still overrides it
-        IF (XV != 1) && (XV != 2) && (XV != 3) && (XV != 4)
-        DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II), 3 (Xaver III) or 4 (Xaver III.1)"
+        IF (XV != 1) && (XV != 2) && (XV != 3) && (XV != 4) && (XV != 5)
+        DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II), 3 (Xaver III), 4 (Xaver III.1) or 5 (Xaver IV, in work)"
         ASSERT  0
         ENDIF
         IFNDEF FQS
@@ -647,6 +647,37 @@ PEQH    EQU 2
         ENDIF
         IF FKPS && !(FKPK && FTP && FMU)
         DISPLAY "FKPS extends FKPK's probe and reads FTP's PHASE and the piece counts (FPC)"
+        ASSERT  0
+        ENDIF
+
+; Corrections of Xaver IV (20 Dec 2026), off in XV 1-4. Each changes a search only where its rule fires:
+        IFNDEF FF50
+        IF XV >= 5
+        DEFINE FF50 1                   ; 1: the fifty-move rule in the search (calcsim #4519): a node at a half-move
+        ELSE                            ; clock of 100 or more is a draw unless its side is in check, so that a mate
+        DEFINE FF50 0                   ; on the hundredth half-move counts, as for the arbiter (search.asm SEARCH)
+        ENDIF
+        ENDIF
+        IFNDEF FDEAD
+        IF XV >= 5
+        DEFINE FDEAD 1                  ; 1: K v K, K + one minor v K and K + N + N v K are draws in EVAL (calcsim
+        ELSE                            ; #4520; makemove.asm)
+        DEFINE FDEAD 0
+        ENDIF
+        ENDIF
+        IF FDEAD && !(FTP && FPC)
+        DISPLAY "FDEAD reads FTP's PHASE and the piece counts (FPC)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FMVG
+        IF XV >= 5
+        DEFINE FMVG 1                   ; 1: the move stack's guard asks whether the node's own list still fits
+        ELSE                            ; (calcsim #4521; search.asm MVROOM)
+        DEFINE FMVG 0
+        ENDIF
+        ENDIF
+        IF FMVG && !FPC
+        DISPLAY "FMVG bounds a move list by the piece counts (FPC)"
         ASSERT  0
         ENDIF
 

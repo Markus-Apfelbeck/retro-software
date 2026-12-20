@@ -262,6 +262,9 @@ OVLUE   EQU MVSTK               ;   by INIT1 (ovl.asm, OVLCP)
         ENDIF
 MVSTK   EQU RB + 1400h  ; move entries: from, to, flag, order score
 MVLIM   EQU MVSTK+0A00h ; no new node above this (CalcSim Chess Poly-88's limit: 640 entries)
+MVSAFE  EQU MVLIM-0400h ; FMVG: a node that starts below this has room for 256 entries: more than any position needs
+                        ;   (218 legal moves at most, and a deferred capture's second entry)
+        ASSERT  (MVSAFE & 0FFh) == 0
 VT      EQU RB + 2000h  ; value tables: page VTH+code, [sq] low, [sq+8] high
 VTH     EQU (RB >> 8) + 20h
 ; The Zobrist key tables (zobrist.asm). The key of piece code p on square s: bytes 0 and 1

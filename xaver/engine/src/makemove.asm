@@ -984,7 +984,32 @@ EVAL:
         rr      l
         add     hl,de                   ; + eg
         jr      .q8
-.q0:    ex      de,hl                   ; HL = eg
+.q0:
+        IF FDEAD
+;  FDEAD: with no pawn on the board PHASE 0 is K v K, PHASE 1 K + one minor piece v K, and PHASE 2 with two knights
+;  of one side K + N + N v K. None of them can be forced to mate: a draw, where the tables gave K + B v K 267, K + N v K
+;  246 and K + N + N v K 521, so that the engine refused a capture that led there (calcsim #4520). A mate that the
+;  search finds in K + N + N v K still counts. Only EVAL's PHASE 0-2 path pays for the test.
+        ld      c,a                     ; C = the phase
+        ld      a,(EPCN+1)              ; a pawn on the board: not dead
+        ld      b,a
+        ld      a,(EPCN+9)
+        or      b
+        jr      nz,.qlive
+        ld      a,c
+        cp      2
+        jr      c,.qdead
+        ld      a,(EPCN+2)              ; both sides' knights ORed: 2 only for two knights of one side
+        ld      b,a
+        ld      a,(EPCN+10)
+        or      b
+        cp      2
+        jr      nz,.qlive
+.qdead: ld      hl,8000h
+        ret
+.qlive:
+        ENDIF
+        ex      de,hl                   ; HL = eg
 .q8:    ex      de,hl                   ; DE = RV, white's view
         ld      a,(ENDG)                ; the end-game terms (ENDG still from SETEND; the 6510's PPMG 0
         cp      80h                     ; order: PPEV1, then MUEV; both are sums)

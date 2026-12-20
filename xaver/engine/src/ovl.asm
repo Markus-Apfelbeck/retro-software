@@ -70,6 +70,9 @@ OVLU0S:
 PVWALK: PVWALKB
         ENDIF
 INSUF:  INSUFB
+        IF FMVG && MACH = 2
+MVROOM: MVROOMB                         ; (the 128K: PVWALK's place is free here)
+        ENDIF
 OVLU0E:
         ENT
         ASSERT  OVLU0E - OVLU0S <= 256, "ovl.asm: chunk U0 overflows its 256 bytes"

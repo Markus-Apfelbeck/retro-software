@@ -58,18 +58,39 @@ SEARCH: call    NODEC
         ld      a,(HMC)                 ; a repetition is a draw (HMC >= 4)
         cp      4
         jr      c,.sr0
+        IF FF50
+;  FF50: from the hundredth half-move without a capture or a pawn move the game is drawn, unless that move mated. Not
+;  in check: a draw. In check: the node is searched; no legal move is a mate and scores as one, and every evasion but
+;  a capture or a pawn move meets this test again one ply down. The order is the arbiter's (mate first, then the
+;  clock); tested the other way round, a mate on the hundredth half-move would be taken for a draw (calcsim #4522).
+        cp      100
+        jr      c,.rep
+        call    CHKQ
+        or      a
+        jr      z,.drw
+.rep:
+        ENDIF
         call    REPS
         jr      nz,.sr0
-        ld      hl,8000h
+.drw:   ld      hl,8000h
         ret
 .sr0:
         ld      a,(PLY)
         cp      MAXPLY
         jp      nc,EVAL
+        IF FMVG
+        ld      a,(MVPUT+1)             ; FMVG: below MVSAFE the longest list fits (one page compare a node)
+        cp      HIGH MVSAFE
+        jr      c,.mvok
+        call    MVROOM
+        jp      c,EVAL                  ; this node's list could pass MVLIM: the static score
+.mvok:
+        ELSE
         ld      hl,(MVPUT)
         ld      de,-MVLIM
         add     hl,de
         jp      c,EVAL                  ; the move stack is full
+        ENDIF
         ld      a,(DEPTH)
         or      a
         jp      z,QS
@@ -735,6 +756,9 @@ SRCRET:                                 ; (FQSC: a full-width parent, see QS)
         ENDIF
         IF FLMP
 LMPN:   DB      3 + LMPA, 6 + LMPA, 11 + LMPA   ; FLMP: LEGAL from which DEPTH 1, 2, 3 prune (3 + d^2 - 1)
+        ENDIF
+        IF FMVG && MACH != 2
+MVROOM: MVROOMB
         ENDIF
         IF FSEEO
 ;------------------------------------------------------------------------------

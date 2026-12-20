@@ -174,3 +174,61 @@
         pop     af
         ENDIF
         ENDM
+
+        IF FMVG
+        MACRO   MVROOMB
+;------------------------------------------------------------------------------
+; MVROOM (FMVG) - does this node's move list still fit below MVLIM?
+;
+;   Until Xaver III.1 a node was searched whenever the stack's end lay below
+;   MVLIM, whatever its own list needed: with four queens a side the list
+;   passed MVLIM by 77 entries and ran over TTPLY and the API's cells
+;   (calcsim #4521). Here the node's entries are bounded by the side's piece
+;   counts: a piece's most pseudo-legal moves plus its captures once more
+;   (DEFAPP copies a deferred capture): queen 27 + 8, rook 14 + 4, bishop
+;   13 + 4, knight 8 + 8, pawn 12 (three moves, four promotions each), king
+;   8 + 2 + 8, and one for the table's move. SEARCH asks only above MVSAFE, so
+;   ordinary nodes never come here.
+;   Out:      CY: the list could pass MVLIM.
+;   Clobbers: AF, BC, DE, HL.
+;------------------------------------------------------------------------------
+        ld      a,(STM)
+        or      EPCNL + 1
+        ld      l,a
+        ld      h,EPCNH
+        ld      de,MVRW                 ; the weights by code, 1-7 (kings are counted or not: code 3 weighs 0)
+        ld      c,19                    ; the king and the table's move
+        ld      b,7
+.r1:    ld      a,(hl)
+        or      a
+        jr      z,.r3
+        push    bc
+        ld      b,a
+        ld      a,(de)
+.r2:    ld      c,a                     ; (C = the weight, A' unused: the sum saturates below)
+        ex      (sp),hl                 ; HL = BC saved: L = the sum
+        add     a,l
+        jr      nc,.r4
+        ld      a,255
+.r4:    ld      l,a
+        ex      (sp),hl
+        ld      a,c
+        djnz    .r2
+        pop     bc
+.r3:    inc     l
+        inc     de
+        djnz    .r1
+        ld      l,c                     ; MVPUT + 4 x the bound > MVLIM?
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        ld      de,(MVPUT)
+        add     hl,de
+        ex      de,hl
+        ld      hl,MVLIM
+        or      a
+        sbc     hl,de
+        ret
+MVRW:   DB      12, 16, 0, 0, 17, 18, 35
+        ENDM
+        ENDIF
