@@ -74,7 +74,9 @@ asm program/src main.asm ../build/ui.sym "$p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHE
 asm program/src main.asm ../build/cart/ui.sym "$p/cart/CHESSMSX.BIN $p/cart/CHESSSTR.BIN $p/cart/CHESSSTK.BIN $p/cart/BANK0.BIN" -DCART
 asm program/src main.asm ../build/bin/ui.sym "$p/bin/CHESSMSX.BIN $p/bin/CHESSSTR.BIN $p/bin/CHESSSTK.BIN" -DBINARC
 
-cp "$E/build/core.bin" build/CHESSENG.BIN
+eng=msx31c.bin                                  # III.1 with the cure of calcsim #4593 (FTTOB: 4 bytes, every address the same)
+[ "$AVGLV" = 0 ] && eng=core.bin                # 2026.6 revision 2's engine
+cp "$E/build/$eng" build/CHESSENG.BIN
 cp "$E/build/kpk-a.bin" build/KPKA.BIN
 cp "$E/build/kpk-d.bin" build/KPKD.BIN
 cp "$E/data/book.bin" build/BOOK.BIN

@@ -635,6 +635,9 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
 ; Xaver III.1 axis E (the end game), off in XV 1-3:
+        IFNDEF FTTOB
+        DEFINE FTTOB (XV > 4)           ; 1: GTAB's entries for no piece (types 0, 4) are a RET, not 0 (tables.asm GTAB)
+        ENDIF
         IFNDEF FKPS
         IF XV >= 4
         DEFINE FKPS 1                   ; Xaver III.1 (XV 4)
