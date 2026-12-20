@@ -309,6 +309,21 @@
         IFNDEF TUNED
         DEFINE TUNED 11                  ; the piece-square set: 11 = CalcSim Chess C64's tapered t11, 4 = Texel t4, 0 = Michniewski
         ENDIF
+; The ZX Spectrum programs load neither the bitbase nor the book (no call of ENG_DATA), so from Xaver IV on their engines
+; leave out the code that would wait for them: 481 bytes on the 128K, and EVAL's test of KPKON.
+        IFDEF MACH                      ; (no MACH given: the MSX)
+        IF MACH && (XV > 4)
+        IFNDEF FKPK
+        DEFINE FKPK 0
+        ENDIF
+        IFNDEF FKPS
+        DEFINE FKPS 0
+        ENDIF
+        IFNDEF FBOOK
+        DEFINE FBOOK 0
+        ENDIF
+        ENDIF
+        ENDIF
         IFNDEF FKPK
         DEFINE FKPK 1                   ; MSX only: the K+P v K bitbase in two mapper segments, used once loaded
         ENDIF
