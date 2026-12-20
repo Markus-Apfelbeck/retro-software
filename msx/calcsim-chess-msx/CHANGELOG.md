@@ -1,35 +1,53 @@
 # Changelog
 
-## Unreleased: the levels are averages
+## 2026.7, 20 Dec 2026: a level's time is an average, and keys typed early keep their SHIFT
 
-The engine and its data files are 2026.6 revision 2's byte for byte. The changes are the program and its texts.
+What a player notices:
 
-- **A level's seconds are an average, not a limit.** Up to 2026.6 every move had the same limit. The program now keeps
-  an account of the time its moves save and lends an eighth of it to the next move, the rule of CalcSim Chess C64's and
-  the ZX Spectrum program's average levels. The engine has had its half of the rule, the stop between two iterations
-  when the move is settled, since 2026.2; this program did not ask for it.
-- The longest single move is twice the level's time, plus the time until the engine looks at the clock again.
-- The screen says so in plain words. The Level menu names the average and the longest move ("Level 4: 10 s average, up
-  to about 20 s"), the help page the rule, the panel the average. With two players the panel shows "2P" in its place.
-  The space before the sound-off arrow is one column narrower, and "F3" moved one line down on the help page.
-- The longer texts would not have fitted the language tables' place in video memory. A text that is the end of another
-  one now shares its bytes, which saves about 400 bytes (`program/tools/strings.py`, `shared_tails`).
-- The hint keeps its limit of half the level's time.
-- The code lies in memory behind the board's copy, because the program's resident part is full: it waits in video memory
-  while the files load and is then copied to its place (`program/src/avg.asm`, `AVPUT`, `main.asm`).
-- **Fixed: SPACE held as "move now" could pick up a piece** (calcsim #4591). During a search the program looks at SPACE
-  alone, so a SPACE still down when the search ended counted as a new press and selected the piece under the cursor.
-  That SPACE is now ignored until it is released (`THKEND`). Found in 2026.6 revision 2.
-- **`+` (forward) is quick at any point of a game** (calcsim #4589). It plays the next recorded move on the position that
-  is there; up to 2026.6 it rebuilt the game from move 1. At move 30 that took up to 22 seconds on the NMS 8245, now
-  about a quarter of a second (`STEPFWD`). `-` still rebuilds the game, because the engine keeps no moves to undo.
-- **Fixed: SHIFT could be lost from a key typed while the screen was drawn** (calcsim #4603). Keys typed into a drawing
-  wait in a queue, and the program looked at SHIFT only when it took a key out. With SHIFT up again by then, SHIFT+F2
-  (new game) changed the language. SHIFT is now noted with the key at the moment it goes down (`KQPUT`, `KGSH`). This
-  holds for F6 to F10, for `+` on Japanese keyboards and for capitals in the player's name. Found in 2026.6 revision 2.
-- The resident part ends at C000h again, its limit: 8 bytes are left in front of the last tables, and 8 in the page-0
-  block of the frame interrupt. A longer addition needs space first; the build stops when either limit is passed.
+- **The time of a level is now an average, no longer a limit.** Level 4 takes about 10 seconds a move on average, and
+  **a single move may take up to about twice that**, about 20 seconds. The program moves early when the move is clear
+  and spends the time it saved where the choice keeps changing. The Level menu names both figures ("Level 4: 10 s
+  average, up to about 20 s"), the panel the average ("Lv 4  10 s avg."), the help page the rule.
+- **Fixed: a key typed while the screen was drawn could lose its SHIFT, or gain one** (calcsim #4603). SHIFT+F2 (new
+  game) could change the language instead. F2 (language) with SHIFT pressed right after it could start a new game, and
+  the game on the board was lost. F6 to F10, `+` on Japanese keyboards and capitals in the player's name had the same
+  fault.
+- **Fixed: SPACE held as "move now" could pick up a piece** (calcsim #4591).
+- **`+` (forward) is quick at any point of a game** (calcsim #4589). At move 30 it took up to 22 seconds on the NMS 8245,
+  now about a quarter of a second. `-` (back) still rebuilds the game from its first move.
+
+Media: `calcsim-chess-msx-2026.7.dsk`, `calcsim-chess-msx-2026.7.rom`, `calcsim-chess-msx-2026.7/CHESS.BIN`. The engine
+Xaver III.1 and its data files are 2026.6 revision 2's byte for byte.
+
+- **Strength.** In self-play at 10 seconds a move on a 128 KB MSX2's Z80, the average levels scored +52.6 Elo
+  [+27.6, +78.3] (95 %) against the same engine with a fixed limit, over 266 game pairs at the stop of a sequential test
+  registered before its first game. A figure at an early stop tends to be too high. Both sides used the same time: the
+  average side 0.3 % more. The turbo R's R800 and the other levels were not matched.
+- **The rule.** The program keeps an account of the time its moves save and lends an eighth of it to the next move, the rule
+  of CalcSim Chess C64's and the ZX Spectrum program's average levels (`program/src/avg.asm`). The engine has had its half
+  of the rule, the stop between two iterations when the move is settled, since 2026.2; the program did not ask for it. The
+  longest single move is twice the level's time, plus the time until the engine looks at the clock again. The hint keeps
+  its limit of half the level's time.
+- **SHIFT.** Keys typed into a drawing wait in a queue, and the program looked at SHIFT only when it took a key out. SHIFT is
+  now noted with the key at the moment it goes down (`KQPUT`, `KGSH`).
+- **SPACE.** During a search the program looks at SPACE alone, so a SPACE still down when the search ended counted as a new
+  press. It is now ignored until it is released (`THKEND`).
+- **Forward** plays the next recorded move on the position that is there (`STEPFWD`); up to 2026.6 it rebuilt the game from
+  move 1. The engine keeps no moves to undo, so "back" cannot do the same.
+- **Texts.** With two players the panel shows "2P" in place of the average. The space before the sound-off arrow is one
+  column narrower, and "F3" moved one line down on the help page. The longer texts would not have fitted the language
+  tables' place in video memory; a text that is the end of another one now shares its bytes, which saves about 400 bytes
+  (`program/tools/strings.py`, `shared_tails`).
+- **The Japanese texts, the new ones included, are machine-drafted and have not been checked by a native speaker.**
+- **Room.** The new code lies in memory behind the board's copy, because the program's resident part is full: it waits in
+  video memory while the files load and is then copied to its place (`AVPUT`, `main.asm`). The resident part ends at C000h,
+  its limit: 8 bytes are left in front of the last tables, and 8 in the page-0 block of the frame interrupt. A longer
+  addition needs space first; the build stops when either limit is passed.
 - `AVGLV=0 sh build.sh` builds 2026.6 revision 2 byte for byte, without the three key fixes.
+- **Known limits:**
+  - The keyboard is read once a frame. A key let go and pressed again between two readings counts as one press; F2 and then
+    SHIFT+F2 that fast change the language once and start no new game. 2026.6 revision 2 does the same.
+  - During a search only SPACE is looked at; other keys pressed then have no effect.
 
 ## 2026.6 revision 2, 20 Dec 2026: two faults with memory that is not empty at the start (calcsim #4557, #4593)
 
