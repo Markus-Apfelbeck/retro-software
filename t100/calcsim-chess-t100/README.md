@@ -1,4 +1,4 @@
-# CalcSim Chess T100 – 2026.1
+# CalcSim Chess T100 – 2026.1 revision 2
 
 A chess program for the **Toshiba T100** and the **Toshiba Pasopia PA7010**, on one self-starting 5.25-inch disk for both
 machines. The engine is **Xaver III.1**, the engine of CalcSim Chess MSX 2026.6
@@ -7,7 +7,7 @@ and the table lie. The program around it was written for this hardware: a board 
 the keyboard read from its matrix, the clocks on the Z80 CTC, games on the program's own disk.
 
 - **Machine:** a Toshiba T100 or Pasopia PA7010 with 64 KB of RAM, a disk drive as drive 1 and a colour monitor of 80 columns.
-- **Images:** `../images/calcsim-chess-t100-2026.1.d88.bin` (D88, the form emulators load) and `.imd` (ImageDisk, the form that tools
+- **Images:** `../images/calcsim-chess-t100-2026.1-r2.d88.bin` (D88, the form emulators load) and `.imd` (ImageDisk, the form that tools
   for real disks write); `sh build.sh` makes the same files in `build/`.
 - **Licence:** MIT (`LICENSE`), with the MicroChess reference Copyright 1976 Peter Jennings; `NOTICE` lists the parts.
 
@@ -22,7 +22,7 @@ the keyboard read from its matrix, the clocks on the Z80 CTC, games on the progr
 **In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/t100-rust?software=t100.software.calcsim-chess-t100-2026&do=start) opens the
 T100 with the disk in drive 1 and switches it on.
 
-**On the machine:** write `calcsim-chess-t100-2026.1.imd` to a double-sided double-density 5.25-inch disk, for example with a
+**On the machine:** write `calcsim-chess-t100-2026.1-r2.imd` to a double-sided double-density 5.25-inch disk, for example with a
 Greaseweazle, put it into drive 1 and switch the machine on (or press RESET). The loading screen shows its progress; then choose the language
 and the board style. You play White against the computer at 10 seconds a move on average; **PF8** shows all keys.
 
@@ -76,8 +76,11 @@ length of the record. Resigning and draw offers are not in the program; PF7 star
 
 ## The disk
 
-The program writes **only when you press W**, only to its own disk and only to the track of the chosen place (cylinders 7 to 11). It reads the disk's
-label first and leaves every other disk alone, asks before it replaces a game, and reads the written game back. Settings are not stored.
+The program writes **only when you press W** and only to the track of the chosen place (cylinders 7 to 11) of its own disk. It reads the disk's
+label first, asks before it replaces a game, looks at the disk again before every record it writes, and reads the written game back.
+Settings are not stored. **Never change the disk while the program writes:** if the disk is out of the drive for less than 0.2 seconds while
+the drive waits for a sector, one record can land on the other disk (measured in the project's emulator; the real drive was not measured).
+If a place can be read but not written, its old game is lost; the program then says "Disk error" and the running game goes on.
 A **write-protected disk works**: everything but W is as usual, and W answers "Write-protected". Without the disk in the drive
 a game goes on; W, L and T then answer "Disk error" after about two seconds.
 

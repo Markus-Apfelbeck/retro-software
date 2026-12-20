@@ -5,6 +5,12 @@
 ; anything is written the disk's label is read, so no other disk in the drive is touched, and a game already there is
 ; replaced only after a question. A write-protected disk serves for everything but writing.
 ;
+; The disk can be changed while the question stands, or while the game is written. So the program looks again before
+; every record it writes and before every new try (PLACE): before the first record at the label and at the place as the
+; question saw it; later at the place's first record, which is then the new game's header. A change of the drive's READY
+; seen by the controller after that look refuses the write (FDRAIN). 2026.1 looked only before the question, and wrote
+; seven records of the chosen place's track to a disk put in while it stood (calcsim #4670; revision 2 cures it).
+;
 ; The controller is the uPD765 without DMA (TR pp.17, 54-57; DS): a byte every 32 us, so interrupts are off for the
 ; length of a record. Every wait is bounded: without a disk the controller waits for an index hole for ever, and the
 ; program resets it. The buffer is WORK, sub-table 0 of the engine's table; TTWIPE marks its entries empty afterwards.
@@ -15,7 +21,9 @@ WMAGIC  EQU     WORK                    ; "CCT100 1"
 WSUM    EQU     WORK + 8                ; the sum of the planes' bytes
 WVARS   EQU     WORK + 16               ; SAVTAB's variables in order
 WHSUM   EQU     WORK + 254              ; the sum of the header's other bytes
-        ASSERT  WSIZE <= 0C00h && STRMAX <= 0C00h       ; (the depth planes of sub-table 0 begin at 8C00h)
+WHDR    EQU     WORK + WSIZE            ; the place's first record as the question saw it
+WCHK    EQU     WHDR + 256              ; what PLACE reads
+        ASSERT  WCHK + 256 <= WORK + 0C00h && STRMAX <= 0C00h   ; (the depth planes of sub-table 0 begin at 8C00h)
 
 ; TTWIPE: sub-table 0 empty: an entry of depth 0 is none (xaver/engine/src/tt.asm, TTCLR). Clobbers BC, DE, HL.
 TTWIPE: ld      hl,WORK + 0C00h
@@ -73,12 +81,10 @@ DCLOSE: xor     a
         call    TTWIPE
         jp      CLKSET
 
-; DREAD, DWRITE: B records from DREC of track DTRK to or from HL. CY = an error, A = its message.
-; Clobber all main registers.
-DWRITE: ld      a,45h                   ; WRITE DATA, MFM
-        jr      DREAD.d0
+; DREAD: B records from DREC of track DTRK to HL. CY = an error, A = its message. Clobbers all main registers.
+; (A game is written by PUTGAME, a record at a time.)
 DREAD:  ld      a,46h                   ; READ DATA, MFM
-.d0:    ld      (DCMD),a
+        ld      (DCMD),a
 .d1:    push    bc
         push    hl
         call    DIO
@@ -93,10 +99,10 @@ DREAD:  ld      a,46h                   ; READ DATA, MFM
         or      a
         ret
 
-; DIO: one record, five tries
-DIO:    ld      (DBUF),hl
-        ld      a,5
-        ld      (DTRIES),a
+; DIO: one record, five tries. DIO.n: A tries.
+DIO:    ld      a,5
+.n:     ld      (DTRIES),a
+        ld      (DBUF),hl
         ld      a,(DTRK)                ; the command's bytes
         srl     a
         inc     a
@@ -142,6 +148,8 @@ DIO:    ld      (DBUF),hl
         call    FSENSE
         ld      b,2                     ; the head settles (15 ms at least)
         call    WAITT
+        call    FDRAIN                  ; a write: refused when READY changed after PLACE looked
+        ret     c
         di
         out     (FD_TCOFF),a
         ld      hl,DCMD
@@ -232,6 +240,8 @@ FSENSE: ld      c,0                     ; (256 ticks at most: 4 s)
         jr      z,.s1
         ld      b,a
         call    FGET
+        ld      a,b
+        call    FNOTE
         bit     5,b
         jr      z,.s1
         ret
@@ -267,6 +277,37 @@ FGET:   ld      de,0
         jr      nz,.g1
         jp      DTMO
 .g2:    in      a,(FD_DATA)
+        ret
+
+; FDRAIN: the controller's waiting interrupts taken, a change of READY among them noted (FNOTE). CY for a write (WRITE
+; DATA) when DCHG is set: the disk may have been changed after PLACE looked; DRES's ST1 is cleared, so that DIO does not
+; take it for write protection. While it waits for a command the controller watches READY and reports each change (DS,
+; "polling"). Clobbers AF, BC, DE.
+FDRAIN: ld      a,08h                   ; SENSE INTERRUPT STATUS
+        call    FPUT
+        call    FGET
+        cp      80h                     ; "invalid": none waits
+        jr      z,.d1
+        ld      b,a
+        call    FGET
+        ld      a,b
+        call    FNOTE
+        jr      FDRAIN
+.d1:    ld      a,(DCMD)
+        and     1                       ; (45h WRITE DATA, 46h READ DATA)
+        ret     z
+        ld      a,(DCHG)
+        or      a
+        ret     z
+        xor     a
+        ld      (DRES + 1),a
+        scf
+        ret
+; FNOTE: A = an ST0 of SENSE INTERRUPT STATUS; a change of READY (IC = 11) sets DCHG. Clobbers AF.
+FNOTE:  and     0C0h
+        cp      0C0h
+        ret     nz
+        ld      (DCHG),a
         ret
 
 ; SUM: DE = the sum of the BC bytes at HL. Clobbers AF, BC, HL.
@@ -375,11 +416,15 @@ WRITEG: ld      a,S_SLOTW
         call    MSG
         call    DOPEN
         ret     c
-        call    SLOTREC
+.again: call    SLOTREC
         ld      hl,WORK
         ld      b,1
         call    DREAD
         jp      c,DFAIL
+        ld      hl,WORK                 ; the place as the question sees it, for PLACE
+        ld      de,WHDR
+        ld      bc,256
+        ldir
         call    ISGAME
         jr      nz,.free
         ld      a,S_USEDQ
@@ -416,11 +461,9 @@ WRITEG: ld      a,S_SLOTW
         ld      bc,254
         call    SUM
         ld      (WHSUM),de
-        call    SLOTREC
-        ld      hl,WORK
-        ld      b,WSIZE / 256
-        call    DWRITE
-        jp      c,DFAIL
+        call    PUTGAME
+        ret     c                       ; refused or failed: the message is shown, the disk closed
+        jp      z,.again                ; another copy of the program's disk: its place is read and asked about anew
         call    SLOTREC                 ; read again and compared by its sums
         ld      hl,WORK
         ld      b,WSIZE / 256
@@ -442,6 +485,133 @@ WRITEG: ld      a,S_SLOTW
         ld      a,b
         or      c
         jr      nz,.pl1
+        ret
+
+; PUTGAME: WORK's seven records to the place, each after PLACE has found in the drive the disk the question was about, and
+; each read back and compared at once. A record that fails (PLACE cannot read the disk, the write fails, or the record does not
+; read back as written) is tried again, five times in all, and PLACE looks before each try; so a disk taken out and put back
+; within about a second is still written, as by 2026.1. NC NZ: written. NC Z: before the first record the place differs from
+; the one the question saw (another copy of the program's disk), nothing written. CY: refused or failed, the message shown,
+; everything closed. Clobbers all registers.
+PUTGAME:
+        ld      a,1
+        ld      (PREC),a
+.rec:   ld      a,5
+        ld      (PTRY),a
+.try:   call    PLACE
+        ret     c                       ; another disk, or the place changed during the writing
+        or      a
+        jr      z,.wr
+        dec     a
+        ret     z                       ; (NC Z) the place differs before the first record: ask again
+        jr      .fail                   ; the disk could not be read
+.wr:    ld      a,(DSLOT)
+        ld      (DTRK),a
+        ld      a,45h                   ; WRITE DATA, MFM
+        call    .one
+        jr      nc,.rd
+        cp      S_PROT
+        jp      z,DFAIL
+        jr      .fail
+.rd:    ld      a,46h                   ; READ DATA: the record as the disk has it
+        ld      hl,WCHK
+        call    .one2
+        jr      c,.fail
+        call    .ptr
+        ex      de,hl
+        ld      hl,WCHK
+        ld      b,0
+        call    SAME
+        jr      z,.next
+.fail:  ld      hl,PTRY
+        dec     (hl)
+        jr      nz,.try
+        ld      a,S_DERR
+        jp      DFAIL
+.next:  ld      hl,PREC
+        inc     (hl)
+        ld      a,(hl)
+        cp      WSIZE / 256 + 1
+        jr      c,.rec
+        or      a                       ; NC NZ
+        ret
+; .one: the command A on the record PREC of track DTRK, from or to WORK's record; .one2: to or from HL. One try: the next
+; comes after PLACE. CY = an error, A = its message. Clobbers all registers.
+.one:   push    af
+        call    .ptr
+        pop     af
+.one2:  ld      (DCMD),a
+        ld      a,(PREC)
+        ld      (DREC),a
+        ld      a,1
+        jp      DIO.n
+; .ptr: HL = WORK's record PREC (WORK + (PREC - 1) * 256). Clobbers AF.
+.ptr:   ld      a,(PREC)
+        dec     a
+        add     a,WORK >> 8
+        ld      h,a
+        ld      l,0
+        ret
+
+; PLACE: is the disk in the drive the one the question was about? Before the first record the label, and the place's first
+; record against WHDR. Before the second the label again (the first record may have gone to a disk changed while it was
+; written), and the place's first record against WORK's header, which the first record put there. From the third record
+; on that header alone tells the disk. DCHG is cleared first: a change of READY after this look refuses the write
+; (FDRAIN). A = 0: the same. A = 1: before the first record the place differs. A = 2: the disk could not be read (a failed
+; try for PUTGAME). NC in these three. CY: the message shown (another disk; the place changed during the writing),
+; everything closed. Clobbers all registers.
+PLACE:  xor     a
+        ld      (DCHG),a
+        ld      a,(PREC)
+        cp      3
+        jr      nc,.p0
+        xor     a
+        ld      (DTRK),a                ; track 0, record 2: the label
+        ld      a,2
+        ld      (DREC),a
+        ld      hl,WCHK
+        ld      b,1
+        call    DREAD
+        jr      c,.rerr
+        ld      hl,T_LABEL
+        ld      de,WCHK
+        ld      b,T_LABEND - T_LABEL
+        call    SAME
+        jp      nz,DOPEN.no
+.p0:    ld      de,WHDR
+        ld      a,(PREC)
+        dec     a
+        jr      z,.p1
+        ld      de,WORK
+.p1:    push    de
+        call    SLOTREC
+        ld      hl,WCHK
+        ld      b,1
+        call    DREAD
+        pop     de
+        jr      c,.rerr
+        ld      hl,WCHK
+        ld      b,0                     ; 256 bytes
+        call    SAME
+        jr      nz,.diff
+        xor     a                       ; 0, NC
+        ret
+.diff:  ld      a,(PREC)
+        cp      1
+        ld      a,S_DERR
+        jp      nz,DFAIL
+        ld      a,1                     ; (NC from CP 1 with PREC = 1)
+        ret
+.rerr:  ld      a,2
+        or      a
+        ret
+; SAME: Z = the B bytes at HL and at DE are equal (B = 0: 256). Clobbers AF, B, DE, HL.
+SAME:   ld      a,(de)
+        cp      (hl)
+        ret     nz
+        inc     hl
+        inc     de
+        djnz    SAME
         ret
 
 ; WHOLE: Z = the game in WORK is whole. Clobbers AF, BC, DE, HL.

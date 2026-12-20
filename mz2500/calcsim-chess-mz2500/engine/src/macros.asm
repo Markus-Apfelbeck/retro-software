@@ -1,0 +1,150 @@
+;==============================================================================
+; macros.asm - the engine's inline building blocks, shared by several files
+;
+; Each macro is code that runs on every node or nearly so (the key update in
+; MAKE and UNMAKE, the score negation in the search, the history row in the
+; generator), where a CALL and RET (18 + 11 T on the MSX's Z80, M1 waits
+; included) would cost a fifth to a third of the work itself. They are
+; included before the code (core.asm) and expand where they are used.
+;==============================================================================
+
+;------------------------------------------------------------------------------
+; ZT - toggle one piece on one square in the 32-bit position key (Zobrist)
+;
+; The position key is the XOR of a random 32-bit number per (piece code,
+; square), as in Zobrist's hashing [1]; making or unmaking a move toggles the
+; pieces that moved. The four key bytes are kept in the alternate register set
+; (C byte 0, B byte 1, E byte 2, D byte 3), so MAKE toggles them with EXX and
+; no memory traffic. The random numbers sit in the free halves of pages the
+; engine already has: the value page of each piece code (VTH + code) keeps its
+; piece-square values in the low half, key byte 0 at L | 80h and key byte 1 at
+; L | 88h, the 0x88 board's off-board columns, which hold nothing else; the
+; code's page in the ZB2 block (ZB2H - VTH pages higher) holds bytes 2 and 3 the
+; same way. One square index L therefore reaches all four bytes by setting and
+; clearing two bits.
+;
+;   In:       A = piece code, L = square (0x88), the alternate set active.
+;   Out:      C, B, E, D (alternate) = the key with that piece toggled.
+;   Clobbers: AF, H, L (bits 7 and 3 of L changed).
+;   Cycles:   133 T on the MSX's Z80, M1 waits included.
+;
+; [1] Albert L. Zobrist, "A New Hashing Method with Application for Game
+;     Playing", Technical Report 88, University of Wisconsin, 1970.
+        MACRO   ZT
+        add     a,VTH
+        ld      h,a
+        set     7,l
+        ld      a,(hl)
+        xor     c
+        ld      c,a
+        set     3,l
+        ld      a,(hl)
+        xor     b
+        ld      b,a
+        ld      a,h
+        add     a,ZB2H - VTH
+        ld      h,a
+        ld      a,(hl)
+        xor     d
+        ld      d,a
+        res     3,l
+        ld      a,(hl)
+        xor     e
+        ld      e,a
+        ENDM
+
+
+;------------------------------------------------------------------------------
+; NEGM - negate a 16-bit score in HL (negamax's sign flip between plies)
+;
+; Two's-complement negation, the inline form of NEGHL: 0 - L, then 0 - H with
+; the borrow (SBC A,A turns the borrow into 00h or FFh). The Z80 has NEG only
+; for A, so a 16-bit negate is six instructions.
+;
+;   In:       HL = score.   Out: HL = -score.   Clobbers: AF.
+;   Cycles:   30 T on the MSX's Z80, M1 waits included.
+        MACRO   NEGM
+        xor     a
+        sub     l
+        ld      l,a
+        sbc     a,a
+        sub     h
+        ld      h,a
+        ENDM
+
+
+;------------------------------------------------------------------------------
+; HROW - select the history-heuristic row of a piece before its moves are
+; generated
+;
+; The history heuristic [2] counts how often a quiet move (piece, target) caused
+; a cut-off and orders quiet moves by that count. Its table has a row per piece
+; code; HCT gives each row's address. The move generator calls HROW once per
+; piece and then reads HCUR for every target square. The 6510 edition patches
+; the row's address into its own instructions instead (self-modifying code);
+; the Z80 keeps it in HCUR, one memory word, which GEN reads per move. Added
+; with CHESS64's LEO III history heuristic on 11 Dec 2026 (search trees equal
+; to the 6510's).
+;
+;   In:       A = piece code.   Out: HCUR = the row's address.
+;   Keeps:    A, BC.   Clobbers: E, HL, flags.
+;   Cycles:   79 T on the MSX's Z80, M1 waits included.
+;
+; [2] Jonathan Schaeffer, "The History Heuristic and Alpha-Beta Search
+;     Enhancements in Practice", IEEE Transactions on Pattern Analysis and
+;     Machine Intelligence 11, no. 11 (1989): 1203-1212.
+        MACRO   HROW
+        ld      e,a
+        add     a,a
+        add     a,LOW HCT
+        ld      l,a
+        ld      h,HIGH HCT
+        ld      a,(hl)
+        inc     l
+        ld      h,(hl)
+        ld      l,a
+        ld      (HCUR),hl
+        ld      a,e
+        ENDM
+
+; NOCROSS skip, n (Xaver, engine log X-047, 12 Dec 2026): pad with zeros so that the n bytes that start skip bytes from
+; here lie in one 256-byte page. Put it where the pad is never executed (after a RET or JP). skip and n are
+; numbers, not label differences (forward references in IF are unstable between passes); an ASSERT after the
+; loop names the window by its labels and fails the build if an edit changes its size or place.
+; Why: the turbo R's DRAM runs in page mode with 256-byte rows; an instruction fetch from another row than
+; the last access costs the R800 a wait (chip-r800 DramWaits; MSX turbo R Technical Handbook 1.2.5). A loop
+; whose body crosses a row pays it on every pass. The Z80 has no such cost: the pad only shifts the code.
+        MACRO   NOCROSS skip, n
+        IF      ((($ + skip) & 0FFh) + n) > 100h
+        DS      100h - (($ + skip) & 0FFh), 0
+        ENDIF
+        ENDM
+
+; ADDSXM / SUBSXM (Xaver, engine log X-047, 12 Dec 2026): DE += A or DE -= A, A a signed byte; clobbers A, B, C and the
+; flags, keeps H and L. EVAL's four king terms used CALL ADDSX/SUBSX; inline, the sign is formed first (RLA,
+; SBC A,A) so that the add and its carry need no branch: 10 one-byte register instructions, 50 Z80 T (the call
+; with its RET 70-80 T) and about 10 R800 cycles with no stack access (the call: two stack writes, two reads).
+        MACRO   ADDSXM
+        ld      c,a
+        rla
+        sbc     a,a                     ; A = the sign's byte: 00h or 0FFh
+        ld      b,a
+        ld      a,c
+        add     a,e
+        ld      e,a
+        ld      a,b
+        adc     a,d
+        ld      d,a
+        ENDM
+        MACRO   SUBSXM
+        ld      c,a
+        rla
+        sbc     a,a
+        ld      b,a
+        ld      a,e
+        sub     c
+        ld      e,a
+        ld      a,d
+        sbc     a,b
+        ld      d,a
+        ENDM

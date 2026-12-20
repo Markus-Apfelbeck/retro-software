@@ -13,7 +13,7 @@ trap 'rm -r "$TMP"' EXIT
 (cd "$HERE/t100-sings-christmas-carols" && node build.ts "$TMP/carols" 1.0.0 > /dev/null)
 sh "$HERE/calcsim-chess-t100/build.sh" > /dev/null
 for f in d88.bin imd; do
-    cmp "$HERE/calcsim-chess-t100/build/calcsim-chess-t100-2026.1.$f" "$HERE/images/calcsim-chess-t100-2026.1.$f"
+    cmp "$HERE/calcsim-chess-t100/build/calcsim-chess-t100-2026.1-r2.$f" "$HERE/images/calcsim-chess-t100-2026.1-r2.$f"
 done
 cmp "$HERE/the-machine-and-its-story/dist/t100-demo.d88" "$HERE/images/the-machine-and-its-story-1.5.0.d88.bin"
 cmp "$HERE/the-machine-and-its-story/dist/t100-demo.imd" "$HERE/images/the-machine-and-its-story-1.5.0.imd"

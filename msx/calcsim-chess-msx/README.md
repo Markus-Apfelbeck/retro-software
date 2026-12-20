@@ -3,7 +3,7 @@
 A chess program for the MSX2, the MSX2+ and the MSX turbo R, written in Z80 assembly in December 2026. One program
 serves every machine, on a 720 KB disk, on a ROM cartridge or as a single file to BLOAD. On a turbo R the same
 engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on the Z80 at 3.58 MHz, and F10
-switches between them during a game. This folder holds the source of release **2026.7** of 20 December 2026.
+switches between them during a game. This folder holds the source of release **2026.7**, revision 2 of 20 December 2026.
 
 The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64;
 its source lives in `../../xaver/`. Releases 2026.6 and 2026.7 carry **Xaver III.1**: Xaver III with losing captures searched
@@ -204,11 +204,11 @@ plays without them. MSX1 is not supported.
   release);
   <https://exhibit.nullo.de/exhibit/msx-rust?software=msx.software.calcsim-chess-msx-2026> opens the exhibit with it
   loaded (Philips NMS 8245, Toshiba HX-34, Panasonic FS-A1WSX, FS-A1ST, FS-A1GT); press Start.
-- **The disk** (`../images/calcsim-chess-msx-2026.7.dsk`, 720 KB): write it to a double-sided disk (or insert the
+- **The disk** (`../images/calcsim-chess-msx-2026.7-r2.dsk`, 720 KB): write it to a double-sided disk (or insert the
   image), put it in drive A and switch on. Disk BASIC runs `AUTOEXEC.BAS`, which starts the program. The boot
   sector is deliberately not bootable, so that a turbo R starts its MSX-DOS 2 kernel rather than its DOS 1
   compatibility mode.
-- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.7.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
+- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.7-r2.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
   (ASCII8)**. Choose that mapper by hand on a flash cartridge or in an emulator; a guess may pick another one.
   - **Starting it:** put it in a cartridge slot and switch on. The program starts at BASIC's first "Ok", so it needs
     no disk drive. On a BIOS without BASIC (C-BIOS) it starts during the BIOS's slot scan. A disk that starts
@@ -219,7 +219,7 @@ plays without them. MSX1 is not supported.
     then takes over the memory, so the loader cannot be returned to, and saving answers "No disk drive".
   - **Disk use:** with a drive, saving games and the PGN export work as on the disk; without one they answer
     "No disk drive".
-- **The one-file edition** (`../images/calcsim-chess-msx-2026.7/CHESS.BIN`, 74 KB): copy it to any disk (or
+- **The one-file edition** (`../images/calcsim-chess-msx-2026.7-r2/CHESS.BIN`, 74 KB): copy it to any disk (or
   hard disk or SD card under Disk BASIC) **as `CHESS.BIN`**, the name the program reads itself by, and type
   `BLOAD"CHESS.BIN",R` at BASIC's prompt. BLOAD loads the program; the program then reads its engine and data from
   the rest of the same file. It needs Disk BASIC's usual memory (HIMEM at DE67h or above, one or two drives).
@@ -313,21 +313,21 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 3. generates the program's font, pieces, layout and language tables (`program/tools/`) and assembles
    `program/src/main.asm` three times: the disk edition, the cartridge edition (`-DCART`, with the cartridge's own
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
-4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.7.dsk` (its file times
+4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.7-r2.dsk` (its file times
    fixed by `SOURCE_DATE_EPOCH`, the release's date: 1797724800, 20 December 2026, 00:00 UTC, the script's
-   default), the cartridge `calcsim-chess-msx-2026.7.rom` (`program/tools/mkrom.py`) and
-   `calcsim-chess-msx-2026.7/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
+   default), the cartridge `calcsim-chess-msx-2026.7-r2.rom` (`program/tools/mkrom.py`) and
+   `calcsim-chess-msx-2026.7-r2/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
    bank layout and CHESS.BIN's member offsets are fixed by the assembly as symbols; the two tools place the files
    from them and refuse any length the program would not read;
 5. checks each image against `../images/SHA256SUMS`.
 
-The build has no dates or paths in it, so it is byte-reproducible: it gives the released images of 2026.7,
-sha256 `7c543c68f9c0b880ec99d142cbe3afcc2a0fa781b94cfc03fc10cefaeba3906a` (disk),
-`eb4be5d5e24a7fc5aad960758216a2e412b3a4c8a5e1295459ee6c176520997f` (cartridge) and
-`2065ce166a5ea4ceea8ae941b3edf023c0399d6bd722438f1bce79332a04439b` (CHESS.BIN). Before it writes the language tables
+The build has no dates or paths in it, so it is byte-reproducible: it gives the images of 2026.7 revision 2,
+sha256 `faeed1208bfab05b963b0aea37cf04c3091ba618ab68fb9d6a255aa5066037c8` (disk),
+`e6ed80bd756f45817ab346fcbf9dcabb85ca8e77050f049d55b6a1c91a2f9b89` (cartridge) and
+`986f9b1632c02f8bcdbfddbf7f767a8ddd834bd34d4abcf7e4d21dfd313fbb8a` (CHESS.BIN). Before it writes the language tables
 it measures every status line on the program's font and stops on one wider than the status box, and it stops when
 the help page's heading leaves less than a space before the name line or a help line runs past the page. The images
-of 2026.6 revision 2 (rebuilt with `AVGLV=0 sh build.sh`), 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made
+of 2026.7's first release (rebuilt with `DKABCL=0 sh build.sh`), of 2026.6 revision 2 (rebuilt with `AVGLV=0 sh build.sh`), 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made
 it, the git log of this folder), 2026.1, 2026.2 and 2026.3, its revisions 3 and 5 (disk, cartridge and CHESS.BIN), the cartridge's revision 4
 (`calcsim-chess-msx-2026.3-r4.rom`), 2026.3's first cartridge (`calcsim-chess-msx-2026.3.rom`, which needs MSX-BASIC) and its revision 2
 (`calcsim-chess-msx-2026.3-r2.rom`, which a loader cannot start) stay in `../images/` beside them. Their source is

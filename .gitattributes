@@ -3,6 +3,7 @@
 *.cas binary
 *.wav binary
 *.dsk binary
+*.d88 binary
 *.bin binary
 *.BIN binary
 *.ASM -text

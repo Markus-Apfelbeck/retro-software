@@ -109,7 +109,10 @@ postponed.
 Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
 match program gave Quirkafleeg only about three quarters of that time (share 0.78; CalcSim Chess 0.99). The
 result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
-public.
+public. Follow-up, 20 December 2026: a repeat of a shorter series with the fault repaired (198 scored games
+of 200, two void, at 15 s per move, LEO VII against Quirkafleeg v1.0.4) scored 0.075 points a game less for
+CalcSim Chess than with the fault (95 % interval: 0.161 less to 0.011 more); this series has not been
+repeated.
 
 ## 10. LEO VI.1 (12-13 December)
 
@@ -171,7 +174,10 @@ a game: +40 Elo [+4, +76], one measurement at one time control.
 Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
 match program gave Quirkafleeg only about three quarters of that time (share 0.77; CalcSim Chess 0.99). The
 result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
-public.
+public. Follow-up, 20 December 2026: a repeat of a shorter series with the fault repaired (198 scored games
+of 200, two void, at 15 s per move, LEO VII against Quirkafleeg v1.0.4) scored 0.075 points a game less for
+CalcSim Chess than with the fault (95 % interval: 0.161 less to 0.011 more); this series has not been
+repeated.
 
 The corrections cost 52 bytes, more than LEO VII's code window had left, so the program forms now unroll only the
 rooks' attack rays and the bot form none; the search stays the same, node for node. The release tests ran again on the
