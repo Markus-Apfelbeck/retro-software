@@ -322,9 +322,9 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 5. checks each image against `../images/SHA256SUMS`.
 
 The build has no dates or paths in it, so it is byte-reproducible: it gives the released images of 2026.7,
-sha256 `139971beb36965ba89ab3486626c4bab01cc6ab895817d5d06a582df9d3659d4` (disk),
-`b56b956711a5f45783ff96a2584991094d4f85d8699bbd44c08bc82c6e533991` (cartridge) and
-`88cbdc9467c06a8effb4ed80c7cfd46cb869bc393ba21a70377ddc649a79b168` (CHESS.BIN). Before it writes the language tables
+sha256 `7c543c68f9c0b880ec99d142cbe3afcc2a0fa781b94cfc03fc10cefaeba3906a` (disk),
+`eb4be5d5e24a7fc5aad960758216a2e412b3a4c8a5e1295459ee6c176520997f` (cartridge) and
+`2065ce166a5ea4ceea8ae941b3edf023c0399d6bd722438f1bce79332a04439b` (CHESS.BIN). Before it writes the language tables
 it measures every status line on the program's font and stops on one wider than the status box, and it stops when
 the help page's heading leaves less than a space before the name line or a help line runs past the page. The images
 of 2026.6 revision 2 (rebuilt with `AVGLV=0 sh build.sh`), 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made

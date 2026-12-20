@@ -13,6 +13,9 @@ What a player notices:
   the game on the board was lost. F6 to F10, `+` on Japanese keyboards and capitals in the player's name had the same
   fault.
 - **Fixed: SPACE held as "move now" could pick up a piece** (calcsim #4591).
+- **Fixed: a menu opened by key could light another item than its first** (calcsim #4642). With a mouse connected, the item
+  under the pointer was lit although the mouse had not been moved, and RETURN chose that one. 2026.6 revision 2 and earlier
+  versions have the fault when the pointer has been left where a menu opens.
 - **`+` (forward) is quick at any point of a game** (calcsim #4589). At move 30 it took up to 22 seconds on the NMS 8245,
   now about a quarter of a second. `-` (back) still rebuilds the game from its first move.
 - **Anyone with a version before 2026.6 revision 2 is advised to update.** A correction that came with that revision is in
