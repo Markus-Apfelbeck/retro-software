@@ -20,7 +20,7 @@ the engine's sources in `../../leo/engine` (LEO, one source for every 6502 machi
 1. **Assemble** five sources from `src/`, each in one ACME run with the working directory `src/` (every `!source`
    path is relative to it, and the engine's, `engine/...`, to `../../leo` through ACME's search path `-I`): `chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a`, `chess64-boot.a`,
    `chess64-core.a`, into `build/<name>.prg` with its symbol list `.sym` and listing `.lst`. Two symbols come from the
-   command line: `BUILDC`, the development commit `9bf3193` as a number, and `BUILDDIRTY` = 0 (section 5).
+   command line: `BUILDC`, the development commit `373ca1c` as a number, and `BUILDDIRTY` = 0 (section 5).
 2. **Check the memory map** of the three program forms: `tools/memmap.py build/<form> tools/memmap.txt` evaluates
    every declared range over the build's symbols and fails on two ranges live at the same time that overlap (unless
    the pair is declared shared, with its reason), on overlapping load segments, and on a non-zero byte of the PRG
@@ -95,7 +95,9 @@ this release: their code is unconditional. So are LEO VII.2's speed parts that e
 attack table before the board, PPNEW scans only the root's pawn slots and keeps each pawn's file and rank, the white
 pawns are tested in the scan, the passers of the last full test are listed for the kept-pawns path, the loop ends of
 SLMAKE and THRT are patched immediates, and the hottest SEE and passed-pawn cells live in zero page $E0-$EF. In
-`../../leo/engine` they stand behind the engine's version, `LV >= 72`. A handful of switches for features that were
+`../../leo/engine` they stand behind the engine's version, `LV >= 72`. Its three corrections have a switch each there,
+on from LV 72: `FPRT` (the ponder search sees the game's repetitions), `F50` (the fifty-move rule in the search) and
+`FDEAD` (dead material); together 41 bytes in every form. A handful of switches for features that were
 measured and not kept stay defined as 0 (`engine.a`, "Features that were built, measured and not kept"): their code is
 not in this release.
 
@@ -103,34 +105,39 @@ not in this release.
 
 | File (build/) | Where it goes | SHA-256 |
 |---|---|---|
-| `calcsim-chess-c64-2026.4.d64` | `../images/` | `fe47a1d408fe73f3bf9c36794956429db4be0718125948af5d71b95f1e12c184` |
-| `calcsim-chess-c64-2026.4.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `aa08fe85aff0643df54b09f6adeb7719bdc33ef597d77962c647b732525034ad` |
+| `calcsim-chess-c64-2026.4.d64` | `../images/` | `7d4d93612e0f619fcb53b936513ebb5ea889c98e65fa7ec9a38f9a8cabc710b6` |
+| `calcsim-chess-c64-2026.4.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `7216cf092f8c306e1c9f6c4bb499a1aa1581deeb23998d902a27f85bcb1aa59a` |
 | `chess64-boot.prg` | `CHESS64` on the disk | `988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017` |
-| `chess64-sta.prg` | `CHESS64.STA` on the disk | `33a331c00c9b8f67dafecde9d11e9eb85e6ea9ed07ca8038777de89f04743610` |
-| `chess64-sav.prg` | `CHESS64.SAV` on the disk | `b40bfec4b60189588a7aecda8e90171236d8f00e97a433b7e53f7d61d6ed8d95` |
-| `chess64-bot.prg` | the online bot | `2d972c45c97b91fc0fe9a4c58a76bd3f11b1cf2c579392d5ef54a49576ade55e` |
-| `chess64-match.prg` | matches under an arbiter | `0b97d54bbcecd25d57df8c3ec2181f678ec6cf4d95ac41690119d02786d71b7c` |
-| `chess64-core.prg` | the test harness | `f1bd04f28bb834f0544636f9768e84cdba136a358738c530a40bd4cd5cacfb40` |
+| `chess64-sta.prg` | `CHESS64.STA` on the disk | `0b11d9ff93a1de400fdd11ab3fad9ae00510c6144abd34be939122646842727b` |
+| `chess64-sav.prg` | `CHESS64.SAV` on the disk | `333fe024aeb59d8d1e370dce4e23be7410d2ad96ca6c2b5d6ee3041a7819f5c2` |
+| `chess64-bot.prg` | the online bot | `cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1` |
+| `chess64-match.prg` | matches under an arbiter | `054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf` |
+| `chess64-core.prg` | the test harness | `3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66` |
 
-The code windows end below the attack table SATK at $5800 (VTAB2 follows at $5900): the exhibit's at $57D6, the bot's
-at $57CB, the match form's at $5768. The resident high block runs from $8C80 to $8DFA in the exhibit and the bot (the
+The code windows end below the attack table SATK at $5800 (VTAB2 follows at $5900): the exhibit's at $57FF, the bot's
+at $57F4, the match form's at $5791. The resident high block runs from $8C80 to $8DFA in the exhibit and the bot (the
 parser part of the notation at its end), to $8F75 in the match form; the SEE lists from $8E00 (exhibit, bot); the
 bot's avoid block from $8E68 to $8F7B. The match form's GKEYS block holds TMQ, KDT ($6B00) and the notation from $6AC0
 to $6DC4. The game's cells lie in the killer table's tail from $65A0. The memory-map check reports 82 ranges and 17
 load segments for the exhibit, 79 and 18 for the bot, 77 and 18 for the match form.
 
+**Room for the next change.** Free below SATK: one byte in the exhibit, 12 in the bot, 111 in the match form. The next
+change to code that the exhibit contains needs room first. The assembler guards the limit in every form: `src/chess64.a`
+ends the build with "the code runs into SATK" when a form's code window passes $5800. Tested on the exhibit: with one byte
+more it assembles, with two it stops.
+
 ## 5. Reproducibility
 
 - The build reads no clock and no path: ACME writes no dates, and a 1541 directory has no time stamps, so c1541 writes
-  none. `SOURCE_DATE_EPOCH` is exported with the release date (1797724800, 20 December 2026, 00:00 UTC) for any tool
+  none. `SOURCE_DATE_EPOCH` is exported with the release date (@RELEASE-DATE@, 00:00 UTC) for any tool
   that would look; changing it changes nothing.
 - **The build id.** The program carries four bytes "BID" + the commit + a feature byte (src/chess64.a): during
   development the build script put the current commit there and set bit 7 of the feature byte for a build from a
   changed tree, so that every test game could name its exact source. The release keeps the commit it was cut from,
-  `9bf3193`, as the constant `DEVCOMMIT` in `build.sh`, and `BUILDDIRTY` 0: that is what the released bytes contain.
-  The exhibit gates ran on the forms of the development commit `19fc149`, which differ from these in the four BID
-  bytes only (the sources of the forms are the same; the test core's definition changed in between, and it carries
-  no build id).
+  `373ca1c`, as the constant `DEVCOMMIT` in `build.sh`, and `BUILDDIRTY` 0: that is what the released bytes contain.
+  The exhibit and clock gates ran on exactly these bytes, the engine gates on the core and on test cores in the forms'
+  layouts. A form built with another commit's id differs in the four BID bytes; the exhibit differs in two more, the
+  bytes by which it recognises its own `CHESS64.STA`, and so does that overlay.
 - **Dead bytes kept.** The bot and the exhibit carry PPSQ's 17 bytes, which no path calls in 2026.4: the development
   tree assembles it for FPPS 2, and the edition keeps it so that it reproduces the gated builds exactly.
 - **Long branches.** In development a wrapper around ACME rewrote any branch out of range into the inverse branch over

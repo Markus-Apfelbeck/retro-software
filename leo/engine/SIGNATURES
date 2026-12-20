@@ -6,7 +6,7 @@
 # except the PET (a quarter of the table, by design) and the C128 (eight times the table). Measured on 19 Dec 2026.
 #
 # sha256                                                            file                engine                                   go36 nodes, fingerprint        game1000 nodes, fingerprint
-3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66  core-c64-vii2.prg  LEO VII.2, C64 (= C64 2026.4's core)      91,804 20024aa1a6d74556    2,594,199 400fe053a1361ac0
+3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66  core-c64-vii2.prg  LEO VII.2, C64 (= C64 2026.4's core)      91,833 e600fc55dd60b2af    2,591,921 e177e23741feceb4
 5511780f367a3793734553ae1b4d073da3b91a763bf907b207ca65332a437052  core-c64.prg       LEO VII.1, C64 (= C64 2026.3's core)      91,804 20024aa1a6d74556    2,594,199 400fe053a1361ac0
 cd31ee3f2e40885ba39ed23a8126019eda6707505601e2a58782433d7e452957  core-c64-vii.prg   LEO VII, C64 (= C64 2026.2's core)        91,888 a3c868d61182c9aa    2,589,831 529229e081345e2f
 965f3971929d3cb1f2a930d20b804bb632389c073c73fa820b88fff2e219c60c  core-c128.prg      LEO VII.1, C128, TT128 (= C128 2026.1)    90,843 cad16a8f5ef4d875    2,576,135 49f8e0278b79d141

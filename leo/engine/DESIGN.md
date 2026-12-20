@@ -176,8 +176,11 @@ C128 core of the c128-tt8 test also searches the 36 positions at depth 5 in 239,
 bytes as the development tree's cut. With the three corrections off (`-DFPRT=0 -DF50=0 -DFDEAD=0`, `f1bd04f2`) it searches
 both sets as `core-c64.prg` does: the same move, score and node count on each of the 1,036 positions, in 3.7 % and 5.5 %
 less machine time. With them on, 1,020 positions keep all three; the other 16 (1 of 36 and 15 of 1,000) each hold a
-position in their tree where `F50` or `FDEAD` applied. The totals are 91,833 nodes, `e600fc55dd60b2af`, and «G1000». The change that brought LV 72 left every row of LV 70 and 71 and every program image of the five machines
-unchanged, byte for byte.
+draw by one of the two rules in their tree: 15 return to the earlier result with `-DFDEAD=0` alone, one with `-DF50=0`
+alone. Both rules are also tested on 19 positions made for them. The totals are 91,833 nodes, `e600fc55dd60b2af`, and
+2,591,921 nodes, `e177e23741feceb4`.
+The change that brought LV 72 left every row of LV 70 and 71 and every program image of the five machines unchanged, byte
+for byte.
 
 LEO VII.1 on every machine (LV 71): the VC 20's and the NES's cores search every position of both sets as
 the C64's LEO VII.1 core (91,804 and 2,594,199 nodes); the PET's quarter table gives 96,717 and 2,688,115; the

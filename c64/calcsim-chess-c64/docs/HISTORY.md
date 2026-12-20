@@ -169,7 +169,7 @@ LEO VII.1 play disk and passed; that set is release 2026.3, and this folder hold
 
 ## 13. LEO VII.2 (19-20 December)
 
-LEO VII.2 is a speed release. The analysis of LEO VII.1's lost games had shown that its tactical and end-game errors
+LEO VII.2 is a speed release with three corrections. The analysis of LEO VII.1's lost games had shown that its tactical and end-game errors
 were errors of depth, not of pruning or of missing knowledge: at 15 s a move the program reaches a mean depth of about
 3.3 in those positions, and four times the time recovered far more of them than any rule did. Three lines of work ran
 side by side, each measured against LEO VII.1 in self-play only (a project decision for this cycle).
@@ -195,17 +195,29 @@ side by side, each measured against LEO VII.1 in self-play only (a project decis
   added, since none of the measured error classes was short of knowledge rather than depth.
 
 Two candidates from the loss analysis, a penalty for an early king move and one for an early queen move, and a cheaper
-passed-pawn term in the quiescence search were still queued when this release was cut; a book reply against 1.e4 d5
-had shown no difference. They are not in LEO VII.2.
+passed-pawn term in the quiescence search are not in LEO VII.2: the two penalties were still being measured when it was
+cut, and the test of the passed-pawn term had not started. A book reply against 1.e4 d5 had shown no difference.
 
 The release matches were registered before their first game and played to a fixed length at the 15 s level, both
 programs with the same emulated time: against LEO VII.1, 1,039/2,000 (+755 =568 −677), +13.6 Elo [+1.9, +25.2] over
 2,000 games; against LEO VII, 517.5/1,000 (+378 =279 −343), +12.2 Elo [−4.1, +28.5] over 1,000 games, an interval that
-still holds 0. The speed shows as strength at equal time, by about what the exchange rate measured in this cycle
-predicted (twice the time is worth about 160 Elo in this self-play; LEO VII.2 needs 3-10 % less of it). These are
-self-play figures; no game against another program was played for LEO VII.2. The release tests passed on PAL and NTSC,
-but for one case: with the disk taken out during a game, the museum's emulator waits for the 1541 at the game's end on
-NTSC (calcsim #4509); this is open.
+still holds 0. LEO VII.2 as a whole gained on LEO VII.1 at equal time, by about what its speed predicts (twice the time
+is worth about 160 Elo in this self-play; LEO VII.2 needs 3-10 % less of it). The build that played also carried the
+avoid list, so the match does not measure the speed alone. These are self-play figures; no game against another
+program was played for LEO VII.2.
+
+Between these matches and the release an independent review of the engine found three defects, all of them old. The
+repetition test looks up the game's earlier positions by their distance from the search's root, and a search on the
+opponent's time starts one ply later than the game's record: every look-up landed on a position with the other side to
+move. The program could therefore not see, while pondering, that a move repeated the game's position, and after a
+correctly guessed reply it played that search's move. The search also did not know the fifty-move rule, and the
+evaluation took a lone bishop for an advantage of about three pawns. All three were corrected (calcsim #4516, #4517)
+before the release and after the two matches above, whose figures therefore belong to the build without them. The
+corrections change nothing where the defects could not act: on 1,918 gate positions the move, score and node count are
+the same except on 22, each with a draw by one of the two rules in its tree. Against that build, at the same level and
+with pondering on, the corrected one scored @NRHIST@ (match running)
+
+The release tests were run again on the corrected build, all of them, on the bytes that are released.
 
 ## 14. What the method was
 

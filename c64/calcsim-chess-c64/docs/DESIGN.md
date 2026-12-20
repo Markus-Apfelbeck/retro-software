@@ -95,6 +95,12 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
   pawns are tested in the same pass; a king move reuses the list of the last full test's passed pawns; the king
   distances come from a 256-byte table in the match form; loop ends are patched immediates; the hottest cells live in
   zero page $E0-$EF. Each part is checked to leave every move, score and node count of the gate positions unchanged.
+- **Rule draws (LEO VII.2):** a node at the hundredth half-move without a capture or a pawn move is a draw, unless the
+  side to move is in check; then the search goes on, so a mate on that move counts. Known approximation: an evasion
+  that captures or moves a pawn is searched on, although the game is already drawn.
+- **Repetitions while pondering (LEO VII.2):** a ponder search starts one ply past the game's record, because the
+  expected reply is made on the board only. The program says so to the repetition test by one patched operand (RPOFF)
+  for as long as that search runs.
 - **The avoid list (LEO VII.2, the bot form):** before the root moves are sorted, THINK takes out every move that the
   list names for the root position's Zobrist key, unless it is the last legal move. The 16 entries are the first
   errors the online bot repeated in lost games (`../../leo/engine/avoid.a`); every other search is unchanged. About 350
@@ -115,6 +121,8 @@ alpha-beta with per-ply frames in page-aligned planes ($7200) instead of a recur
   together.
 - **50-move pressure:** when the score is clearly ahead, a growing penalty with the half-move clock, so the program
   makes progress instead of shuffling.
+- **Dead material** (LEO VII.2): king against king, king and one minor piece against king, and king and two knights
+  against king are draws. The test sits on the path for the last phase of the game only, so no other evaluation pays.
 - **Opening books** in RAM: White 33 lines (509 bytes), Black 66 lines (997 bytes), front-coded, chosen from the CC0
   ECO list by the scores of a deep analysis of every line end (`src/book/`).
 
@@ -128,7 +136,7 @@ on any two ranges live at once that overlap. In outline:
 |---|---|
 | $0002-$008F | the engine's zero page; $0090-$00F7 the shell's, the tapered score's cells among them |
 | $0400-$07FF | the cold input routines (the C64's default screen, free once the VIC shows bank 3) |
-| $0801-$57E2 | the code window: engine, shell, tables |
+| $0801-$57FE | the code window: engine, shell, tables |
 | $5800-$58FF | SATK: the attack geometry of the 0x88 board, one table for the exchange evaluation and the threat test |
 | $5900-$5BFF | VTAB2, the end-game difference table |
 | $5C00-$5FFF | the font (the character ROM's second set, copied at start) |
