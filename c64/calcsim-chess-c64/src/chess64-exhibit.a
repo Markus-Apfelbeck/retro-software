@@ -42,6 +42,7 @@ FKDT	= 0	; (LEO VII.2) the king distances computed (KDT's 256 B have no room in 
 KILLT	= 1	; (LEO VII.2) the game's cells in the killer table's unused tail
 KEYQX	= 1	; (LEO VII.2) the type-ahead queue in unused engine cells ($74C0)
 CODESH	= 2	; (LEO VII.2) the move parser's part of the notation in the resident high block
+FCASR	= 1	; (2026.4) castling: the rook is drawn on its new square at once (program/disp.a)
 } else {
 FAKU	= 1	; (2026.3) ATTKD's rook rays unrolled, the others as loops: the same search
 }

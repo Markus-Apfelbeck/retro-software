@@ -67,6 +67,7 @@ STREL = 1	; (LEO I) MAIN's one-time start runs from the load image, outside the 
 !ifndef CODEG { CODEG = 0 }
 !ifndef KDTX { KDTX = CODEG }	; FKDT's table in the GKEYS block
 !ifndef CODESH { CODESH = 0 }
+!ifndef FCASR { FCASR = 0 }	; (2026.4) 1: castling redraws the rook's new square (program/disp.a); the exhibit form only
 !if CODEG & CODESH { !error "CODEG holds all of san.a, CODESH splits it: one or the other" }
 !if (CODESH != 0) & (CODESH != 2) { !error "CODESH is 0 or 2 (the parser part in the high block)" }
 FCONS = 0		; (LEO I) no harness console (PERFT, FENCMD) in the exhibit: the shell calls neither

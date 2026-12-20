@@ -52,6 +52,11 @@ stated. `docs/HISTORY.md` tells the story behind them.
     of the time on positions where they change nothing.
   - Measured against LEO VII.2 without them at the 15 s level, pondering on, the match form's engine on both sides,
     pre-registered, fixed length: @NRLONG@ (match running)
+- **The castled rook on the screen** (calcsim #4569). In 2026.2 and 2026.3 the rook vanished from the picture when a
+  side castled, until the board was next drawn as a whole; the game itself was right. The routine that draws a square
+  works in the zero-page cell in which the caller kept the rook's new square. The exhibit now asks for that square
+  again; the fix takes the same 19 bytes, so no other byte of the program moves, and the engine is untouched. A new
+  release test compares the picture after every move with a full redraw of the same position.
 - **The bot's avoid list.** The online bot's form takes 16 moves out of the root list in exactly the 16 positions
   where the bot lost more than one game with that move (44 lost games, of which 28 repeated the first error of an
   earlier one); every other search is unchanged. In 6,698 self-play games it measured −2.7 Elo [−8.0, +2.6], read as no loss by the rule

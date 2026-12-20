@@ -398,14 +398,25 @@ ANIM	; from: the piece leaves its square in the bitmap and flies as sprites
 	bpl +
 	ldx CAPSQ		; en passant: the captured pawn's square
 	jsr DRAWSQ
-+	lda MFLG
-	and #$40
+!if FCASR {
++	bit MFLG		; castling (bit 6): the rook's two squares. DRAWSQ works in T0-T5, so the second square is asked
+	bvc +			; for again: CASROOK returns with A = T1. The same 19 bytes as the form below: nothing moves
+	jsr CASROOK
+	ldx T0
+	jsr DRAWSQ
+	jsr CASROOK
+	tax
+	jsr DRAWSQ
+} else {
++	lda MFLG		; (2026.2, 2026.3) T1 is DRAWSQ's cell column by the second LDX: the rook's new square stays empty
+	and #$40		; on the screen until the next full redraw
 	beq +
 	jsr CASROOK
 	ldx T0
 	jsr DRAWSQ
 	ldx T1
 	jsr DRAWSQ
+}
 +	lda #$ff		; all fills from the board again
 	sta HIDE1
 	sta HIDE2

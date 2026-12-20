@@ -69,6 +69,7 @@ The sources select code with assembly-time switches. The build files in `src/` s
 | KILLT | 1 | 1 | 1 | 0 | (2026.4) THINK clears only the killers it reads; the game's cells live in the killer table's tail ($65A0) |
 | KEYQX | 1 | 1 | 0 | – | (2026.4) the type-ahead queue in unused engine cells ($74C0) |
 | CODEG, CODESH | 0, 2 | 0, 2 | 1, 0 | – | (2026.4) room: the notation, TMQ and KDT in GKEYS' RAM (CODEG, the match form); the parser part of the notation in the high block (CODESH 2) |
+| FCASR | 1 | 0 | 0 | – | (2026.4) castling redraws the rook's new square at once (calcsim issue #4569); the bot's and the match form, which nobody watches, keep the released bytes |
 | FAV, AVRUN | 0 | 1, $8E68 | 0 | 0 | (2026.4) the root's avoid list of the online bot (engine/avoid.a), in the high block's copy |
 | FBOOK2 | 1 | 1 | 1 | 0 | the opening books in RAM |
 | FPON, PONDEF | 1, 1 | 1, 1 | 1, 1 | 0 | pondering, on at start |
@@ -105,8 +106,8 @@ not in this release.
 
 | File (build/) | Where it goes | SHA-256 |
 |---|---|---|
-| `calcsim-chess-c64-2026.4.d64` | `../images/` | `7d4d93612e0f619fcb53b936513ebb5ea889c98e65fa7ec9a38f9a8cabc710b6` |
-| `calcsim-chess-c64-2026.4.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `7216cf092f8c306e1c9f6c4bb499a1aa1581deeb23998d902a27f85bcb1aa59a` |
+| `calcsim-chess-c64-2026.4.d64` | `../images/` | `90470b326529de05885b7aaa4452f0d309da6c0739a88fe4a11b90851bb81b76` |
+| `calcsim-chess-c64-2026.4.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `1fb01906bee76560dd2f9ea0dd09b23e93a69b4d481b11a39a55bb98dbd481df` |
 | `chess64-boot.prg` | `CHESS64` on the disk | `988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017` |
 | `chess64-sta.prg` | `CHESS64.STA` on the disk | `0b11d9ff93a1de400fdd11ab3fad9ae00510c6144abd34be939122646842727b` |
 | `chess64-sav.prg` | `CHESS64.SAV` on the disk | `333fe024aeb59d8d1e370dce4e23be7410d2ad96ca6c2b5d6ee3041a7819f5c2` |

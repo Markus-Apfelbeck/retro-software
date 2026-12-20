@@ -137,8 +137,8 @@ SHA-256:
 
 | Product | SHA-256 |
 |---|---|
-| `calcsim-chess-c64-2026.4.d64` (play disk) | `7d4d93612e0f619fcb53b936513ebb5ea889c98e65fa7ec9a38f9a8cabc710b6` |
-| `calcsim-chess-c64-2026.4.prg` (exhibit, `CHESS64.MAIN`) | `7216cf092f8c306e1c9f6c4bb499a1aa1581deeb23998d902a27f85bcb1aa59a` |
+| `calcsim-chess-c64-2026.4.d64` (play disk) | `90470b326529de05885b7aaa4452f0d309da6c0739a88fe4a11b90851bb81b76` |
+| `calcsim-chess-c64-2026.4.prg` (exhibit, `CHESS64.MAIN`) | `1fb01906bee76560dd2f9ea0dd09b23e93a69b4d481b11a39a55bb98dbd481df` |
 | `chess64-bot.prg` (bot form) | `cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1` |
 | `chess64-match.prg` (match form) | `054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf` |
 
