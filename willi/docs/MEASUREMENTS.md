@@ -470,7 +470,7 @@ table was therefore not written.
 
 ## Willi III built in the NeXT guest (20 Dec 2026)
 
-The tree as of 20 Dec built inside the emulated NeXTstation (68040, 25 MHz) under OPENSTEP 4.2 with
+The tree as of 20 Dec built inside the emulated NeXTstation Color Turbo (68040, 33 MHz; ROM Rev 3.3 v74) under OPENSTEP 4.2 with
 that system's own cc, as and make, all 18 routines in (`-DASM68K`). The compiler gave warnings only
 (unused C fallbacks, an implicitly declared getpid, external relocations in __TEXT noted by ld).
 
@@ -482,7 +482,7 @@ that system's own cc, as and make, all 18 routines in (`-DASM68K`). The compiler
 | C only, `-O3 -fomit-frame-pointer -m68040` | bench d6 | 195,172, d263c620 | 5,295 nodes/s |
 | Willi I as the NeXT app's former engine | bench d6 | 369,953, d9cad803 | 7,469 nodes/s |
 
-The routines give the search 1.36 times the C's speed at depth 6. Willi III against that former engine,
+Times are the guest's own CPU time (its clock()). The routines give the search 1.36 times the C's speed at depth 6. Willi III against that former engine,
 each with the nodes it searches in 5 s on this machine (Willi III 36,020 a move, the former engine 37,345), 200 games: 0.735
 [0.679, 0.791] for Willi III. The figure compares two of the project's own engines and nothing else.
 
