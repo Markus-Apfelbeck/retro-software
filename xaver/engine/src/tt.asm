@@ -168,6 +168,59 @@ TTFIND: ld      hl,(ZK)                 ; L = key byte 0 (the bucket), H = key b
         ld      h,a
         ld      de,(ZK+2)               ; E = key byte 2, D = key byte 3
         ENDIF
+        IF FTTE
+; (FTTE, #4710) A slot whose depth byte is 0 is empty and is never found. TTCLR clears only the depth planes in the
+; widened geometry, so the other planes hold what RAM held at power-on; their check bytes could match ZK, and the
+; leftover move was then tried first, or TTSTO wrote to the other slot: the node order, and so the time a move took,
+; depended on that RAM (the Pasopia, 20 Dec 2026: five bytes of plane 0, 10 frames). A stored entry is never 0
+; there: TTSTO stores nothing at DEPTH 0, and its bound (1-3) sets bit 5 or 6. 48 T-states more on the way to slot 0.
+        ld      a,h
+        add     a,12
+        ld      h,a                     ; slot 0's depth byte (page B + 12)
+        ld      a,(hl)
+        or      a
+        jr      z,.e1                   ; empty: slot 1
+        ld      a,h
+        sub     12
+        ld      h,a
+        ld      a,e
+        cp      (hl)                    ; slot 0: check lo (page B) ...
+        jr      nz,.e0
+        inc     h
+        inc     h
+        ld      a,d
+        cp      (hl)                    ; ... and check hi (page B + 2)
+        jr      nz,.e0h
+        dec     h
+        dec     h
+        scf                             ; slot 0 (H = B)
+        ret
+.e0h:   dec     h
+        dec     h
+.e0:    ld      a,h
+        add     a,13
+        ld      h,a                     ; slot 1's depth byte (page B + 13)
+        jr      .e2
+.e1:    inc     h
+.e2:    ld      a,(hl)
+        or      a
+        ret     z                       ; empty: none (NC)
+        ld      a,h
+        sub     12
+        ld      h,a                     ; slot 1 (page B + 1)
+        ld      a,e
+        cp      (hl)
+        jr      nz,.miss
+        inc     h
+        inc     h
+        ld      a,d
+        cp      (hl)
+        jr      nz,.miss
+        dec     h
+        dec     h
+        scf                             ; slot 1 (H = B + 1)
+        ret
+        ELSE
         ld      a,e
         cp      (hl)                    ; slot 0: check lo (page B) ...
         jr      nz,.f1
@@ -195,6 +248,7 @@ TTFIND: ld      hl,(ZK)                 ; L = key byte 0 (the bucket), H = key b
         dec     h
         scf                             ; slot 1 (H = B + 1)
         ret
+        ENDIF
 .miss:  or      a
         ret
 
