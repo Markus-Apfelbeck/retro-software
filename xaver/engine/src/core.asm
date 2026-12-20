@@ -635,6 +635,13 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
 ; Xaver III.1 axis E (the end game), off in XV 1-3:
+        IFNDEF FRTF
+        DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
+        ENDIF
+        IF FRTF && !(FTP && FKEV && FOVL)
+        DISPLAY "FRTF writes both value pages, the kings' included (FTP, FKEV); OVLCP (FOVL) clears its record"
+        ASSERT  0
+        ENDIF
         IFNDEF FKPS
         IF XV >= 4
         DEFINE FKPS 1                   ; Xaver III.1 (XV 4)
@@ -754,6 +761,9 @@ API_TAB:
         INCLUDE "tables.asm"
         IF FAVD
         INCLUDE "avoid.asm"             ; FAVD: AVOID, then the list AVTAB, the last bytes of the window
+        ENDIF
+        IF FRTF
+        INCLUDE "rtab.asm"              ; FRTF: the value pages for the root's pawn files
         ENDIF
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"

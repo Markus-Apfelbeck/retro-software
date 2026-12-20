@@ -314,6 +314,12 @@ PBB     EQU RB + 32D0h  ; FPBB: the pawns' placement, a byte per rank and colour
                         ;   bit per file; kept by MAKE/UNMAKE while ENDG = 80h, built by PHSET (16 bytes, 16-aligned)
 PBBIT   EQU RB + 32E0h  ; FPBB: the file bits 01h .. 80h (8 bytes, PBB's page; written by PBSET)
 PBON    EQU RB + 32E8h  ; FPBB: 1 while PBB is kept (PBSET at THINK in the end game; CALCSC clears it)
+        IF FRTF
+RTD     EQU RB + 32D0h  ; FRTF: what the root's pawn files have added to the value pages, white's view: white rook, white
+                        ;   king, black rook, black king by file (32 bytes, to 72EFh, in FPBB's place; OVLCP clears it)
+        ASSERT  !FPBB
+        ASSERT  (RTD >> 8) == ((RTD + 31) >> 8)
+        ENDIF
 DEFC    EQU RB + 32A0h  ; FSEEO: the losing captures a node deferred, by PLY (MAXPLY bytes, to 72C7h), in the free
                         ;   rest of SEE's page after PWSL (until Xaver III at 4E40h, inside FPPK's PKRT run area)
 SEEG    EQU RB + 3240h  ; the gain list (signed pawn units; d + 1 <= 32: 33 bytes, to 7260h)

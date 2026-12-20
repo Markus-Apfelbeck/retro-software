@@ -105,5 +105,12 @@ OVLCP:  ld      hl,PSTPG1
         ld      bc,OVLU1E - OVLU1S
         ldir
         ENDIF
+        IF FRTF
+        ld      hl,RTD                  ; FRTF: the value pages VTINIT is about to write hold the plain set
+        ld      b,32
+.rt:    ld      (hl),0
+        inc     l
+        djnz    .rt
+        ENDIF
         ret
         ASSERT  $ <= ZB2 + 580h

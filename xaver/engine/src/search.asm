@@ -1534,7 +1534,11 @@ ELAPS:  di
         ld      (TSTART),hl
         ld      hl,(MODE)
         ld      (TLIMIT),hl
+        IF FRTF
+        call    RTSET                   ; FRTF: SETEND, then the tables for the root's pawn files
+        ELSE
         call    SETEND
+        ENDIF
         IF FPP
         xor     a
         ld      (PPOK),a                ; FPP: no term kept from before this search
