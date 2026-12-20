@@ -1,0 +1,49 @@
+dchess - chess on the DIAB DS90-10 under D-NIX, played on a DEC VT340 in ReGIS
+
+Start (on the exhibit; the program opens the terminal's line itself and holds it). In
+/etc/inittab, in place of tty02's getty (the same id, so the getty is gone):
+
+    t2:2:respawn:/usr/local/bin/dchess -b 9600 -t 10 -c black -k
+
+    -l LINE    the terminal's line (default /dev/tty02)
+    -b BAUD    19200 (default; the VT340's highest) or 9600
+    -t SECS    the engine's fixed time a move (default 30)
+    -d DEPTH   a fixed search depth instead
+    -c SIDE    the engine plays black (default), white, or none (two players)
+    -i SECS    a game left this long without a key starts again (default 300, 0 never);
+               a finished game stays 60 s
+    -k         kiosk: 'quit' starts a new game instead of ending the program
+    -n         no mouse: typed moves only (the VT340's graphics input is not used)
+
+The line: the given speed, 7 data bits, even parity, XON/XOFF on output, raw input, no echo; the
+old settings come back when the program ends. The VT340: the same speed, 7 bits, even parity.
+On the terminal: type moves as e2e4, e7e8q or Nf3, O-O; also undo, swap, new, time N, help,
+redraw (or Ctrl-L: everything drawn again, e.g. after the terminal was switched off and on),
+'.' to point with the arrow keys, and quit.
+
+The mouse (without -n): while the program waits for a move, the VT340's graphics input is
+armed, so the mouse moves its cursor over the board; a left click (or Space) on a piece picks
+it, a left click on a square moves it there, a right click drops the pick. Keys typed meanwhile
+are moves and commands as above. The input is armed only while the program waits for a move,
+after everything is drawn; while the engine thinks it is not, so the engine's move is drawn as
+soon as it is found. After a typed key it is armed again only when no key has come for half a
+second, so that quick typing reaches the program as plain keys, each drawn at once. A VT340
+with its graphics input armed holds back what the program sends until a key or a click; so a game
+left alone past -i (or a finished game past 60 s) does not start again by itself: the new game is
+drawn at the next key or click, and until then the old board stays on the screen.
+
+Why D-NIX 5.3: D-CC 2.02 writes COFF executables (magic 0x0195), a D-NIX 5.3 format. D-NIX
+5.12 (1985-86) has its own executable format (0x0206), does not run this program (its shell
+reads it as a script), and has no compiler, assembler or linker.
+
+Built on the DS90 itself: D-NIX 5.3 with its Software Development package (D-CC, MC68000
+Rel 2.02), from the sources in this directory, by
+
+    sh build.sh
+
+(BUILD.log is that build). It also builds willi, the engine alone: "willi bench 4" must end with
+"nodes 51099 signature 40a5932c". The binary is linked with D-NIX 5.3's C library of 1989. The
+sources here are the project's own work under the MIT licence (LICENSE): the engine is Willi in
+its light profile, in C with eighteen 68000 assembly routines, as published in
+github.com/Markus-Apfelbeck/retro-software, willi/; dchess.c, game.c, regis.c, san.c and their
+headers are the program around it.
