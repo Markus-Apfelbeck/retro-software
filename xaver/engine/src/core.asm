@@ -730,6 +730,38 @@ PEQH    EQU 2
         DISPLAY "FUST is written for Xaver III's options on the 128K (FTP, FPPX, FMK1, FQS, FLMR, FOVL, no FPBB)"
         ASSERT  0
         ENDIF
+; FPMK: a quiet move at DEPTH 1 whose child would end on its stand pat is settled without making it (pmk.asm).
+        IFNDEF FPMK
+        IF (XV >= 5) && (MACH = 2)
+        DEFINE FPMK 1
+        ELSE
+        DEFINE FPMK 0
+        ENDIF
+        ENDIF
+; FQDC: the quiescence's delta test ends the node at the first victim that is a pawn or a knight (search.asm, QSPRN).
+        IFNDEF FQDC
+        DEFINE FQDC FPMK
+        ENDIF
+; FSEEF: the exchange's sign from the first defender found, where that decides it (ovl.asm, SEEX).
+        IFNDEF FSEEF
+        DEFINE FSEEF FPMK
+        ENDIF
+        IF FSEEF && !(FSEE && FSEEO && FAKK && FOVL)
+        DISPLAY "FSEEF reads ATTOPP's defender (FSEE, FSEEO, FAKK) and lives in OVLU (FOVL)"
+        ASSERT  0
+        ENDIF
+; FGCX: GENC's handlers with one range test a square, the stores out of line (genc.asm).
+        IFNDEF FGCX
+        DEFINE FGCX FPMK
+        ENDIF
+        IF FGCX && !(FGCU && FGCJ && F88)
+        DISPLAY "FGCX is written for FGCU's loop, FGCJ's table and the edge sentinel (F88)"
+        ASSERT  0
+        ENDIF
+        IF FPMK && !(FTP && FKEV && FHM && FEVI)
+        DISPLAY "FPMK evaluates from SCORE, SCORE2, PHASE and HMC alone (FTP, FKEV, FHM, FEVI)"
+        ASSERT  0
+        ENDIF
         IF MACH = 0
 CB      EQU     0000h
 RB      EQU     4000h

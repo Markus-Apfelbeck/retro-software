@@ -68,6 +68,9 @@
 ;==============================================================================
 
         IF FSEE
+        IF !FSEEF
+SEEX:
+        ENDIF
 SEE:    ld      hl,(MVCUR)
         ld      c,(hl)                  ; C = from
         inc     l

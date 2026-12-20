@@ -501,6 +501,11 @@ SRLOOP: call    PICK
         ld      a,d
         sbc     a,h
         jp      nc,SRNEXT
+        IF FPMK
+        inc     a                       ; FPMK: alpha at most 256 below the bound: the move may well not raise it
+        call    z,PMK                   ; (else CY is still set)
+        jp      nc,PMHIT
+        ENDIF
 SRMK:
         IF FEVF
         ld      a,(INCHK)               ; FEVF: in check, a move that cannot be legal is skipped unmade
@@ -836,7 +841,7 @@ SEEOD:  ld      a,(INCHK)
         ld      a,c
         call    ATTOPP
         jr      z,.no                   ; undefended
-        call    SEE
+        call    SEEX
         jp      p,.no                   ; the exchange does not lose
         ld      hl,(MVCUR)
         inc     l
@@ -960,7 +965,16 @@ QSPRN:  ld      a,(INCHK)
         sub     l
         ld      a,b
         sbc     a,h
+        IF FQDC
+        jr      c,.qp2
+        ld      a,d                     ; FQDC: pruned, and so is the rest of the list when the victim is a pawn or a
+        cp      3                       ; knight: the list is picked by falling victims, ALPHA only rises, and
+        jp      c,SREND                 ; every promotion (60h and more) came before (a knight's captures: 4Fh at most)
+        jp      SRNEXT
+.qp2:
+        ELSE
         jp      nc,SRNEXT               ; ALPHA >= the sum: pruned
+        ENDIF
         ld      hl,(MVCUR)              ; (2) the attacker's and the victim's rank
         ld      l,(hl)
         ld      h,BRDH
@@ -982,7 +996,7 @@ QSPRN:  ld      a,(INCHK)
         call    ATTOPP
         IF FSEE
         jp      z,SRQMK                 ; (FSEE) not defended: searched
-        call    SEE                     ; the exchange loses material: pruned
+        call    SEEX                    ; the exchange loses material: pruned
         jp      m,SRNEXT
         ELSE
         jp      nz,SRNEXT               ; defended: pruned
@@ -1090,6 +1104,9 @@ MVREST: ld      hl,(MVCUR)
         ld      a,b
         ld      (MCSQ),a
         ret
+        ENDIF
+        IF FPMK
+        PMKLB
         ENDIF
 SRCUT:  call    KILUPD                  ; beta cut-off
         IF FTT

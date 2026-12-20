@@ -219,9 +219,15 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      l,a
         ld      h,ATKH
         ld      a,(hl)
+        IF FSEEF
+        and     04h
+        jp      nz,AKYES                ; (FSEEF: H = ATKH says that the king was found)
+        ld      h,BRDH
+        ELSE
         ld      h,BRDH
         and     04h
         jp      nz,AKYES
+        ENDIF
         ELSE
         ld      a,(ATBY)                ; the king
         or      3

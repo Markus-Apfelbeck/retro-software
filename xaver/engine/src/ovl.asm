@@ -128,6 +128,55 @@ OVLU1E:
         ASSERT  OVLU1E - OVLU1S <= 128, "ovl.asm: chunk U1 overflows its 128 bytes"
         DISPLAY "FOVL OVLU: ", /D, OVLU1E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
         ASSERT  OVLU1E <= OVLUE, "ovl.asm: the code overflows OVLU-OVLUE"
+        IF FSEEF
+
+        OVLCHUNK ZB2 + 700h, OVLU1E     ; chunk U2, the lower half of code 7's page
+OVLU2S:
+;------------------------------------------------------------------------------
+; SEEX - the sign of the capture at MVCUR by exchange, often without the exchange (FSEEF)
+;
+; Both callers want the sign alone, and both have just heard from ATTOPP that the square is defended, with HL at
+; the defender it found. That defender bounds the exchange: the least valuable one, which the enemy uses, costs no
+; more, so after "he takes" the mover's side keeps at most victim - attacker + defender. Below zero the capture
+; loses whatever follows. Else, and when the defender is the king (H = ATKH; his value bounds nothing), SEE.
+; Half of the exchanges end here (52 % on the go set); SEE is 3,970 T a call.
+;   In:       ATTOPP's HL; MVCUR.   Out: S set: the capture loses.   Clobbers: what SEE does.
+;------------------------------------------------------------------------------
+SEEX:   ld      a,h
+        cp      BRDH
+        jp      nz,SEE
+        ld      a,(hl)
+        or      8                       ; SEEVS
+        ld      l,a
+        inc     h
+        ld      b,(hl)                  ; B = the defender's value
+        ld      hl,(MVCUR)
+        ld      c,(hl)
+        inc     l
+        ld      l,(hl)
+        ld      h,BRDH
+        ld      a,(hl)
+        or      8
+        ld      e,a                     ; E = the victim's place in SEEVS
+        ld      l,c
+        ld      a,(hl)
+        or      8
+        ld      l,a
+        inc     h
+        ld      a,(hl)
+        ld      l,e
+        sub     (hl)                    ; A = attacker - victim (above 0: the callers' rank test)
+        ld      c,a
+        ld      a,b
+        cp      c
+        jp      nc,SEE
+        sbc     a,a                     ; S: negative
+        ret
+OVLU2E:
+        ENT
+        ASSERT  OVLU2E - OVLU2S <= 128 && OVLU2E <= OVLUE, "ovl.asm: chunk U2"
+        DISPLAY "FOVL OVLU with U2: ", /D, OVLU2E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; OVLCP - INIT1, before VTINIT: PSTDAT and PST2 from the file (3D00h-3EFFh) to
@@ -148,6 +197,11 @@ OVLCP:  ld      hl,PSTPG1
         IF OVLU1E > OVLU1S
         ld      hl,ZB2 + 600h           ; U1, after U0 (DE)
         ld      bc,OVLU1E - OVLU1S
+        ldir
+        ENDIF
+        IF FSEEF
+        ld      hl,ZB2 + 700h           ; U2
+        ld      bc,OVLU2E - OVLU2S
         ldir
         ENDIF
         ret

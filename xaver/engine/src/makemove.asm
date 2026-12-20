@@ -989,6 +989,7 @@ EVAL:
         SUBSXM
         pop     hl                      ; HL = mg, DE = eg
         ENDIF
+EVALX:                                  ; (FPMK enters here with HL = mg, DE = eg)
         ld      a,(PHASE)
         cp      24
         jr      nc,.q8                  ; phase 24 and up: q = 8, RV = mg
