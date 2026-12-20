@@ -172,11 +172,11 @@ START:  di
         ld      hl,AVVRAM               ; avg.asm's code from VRAM to its place in page 3: DATLOAD was the last
         call    VRADDR                  ; to read files through C000h-CFFFh
         ld      hl,AVCODE
-        ld      b,LOW AVLEN
-.av:    in      a,(VDPD)
+.av:    in      a,(VDPD)                ; the whole gap, up to the variables at D000h
         ld      (hl),a
         inc     hl
-        djnz    .av
+        bit     4,h
+        jr      z,.av
         ENDIF
         PHASE   6
         di                              ; the title under the BIOS's interrupt (ROM in pages

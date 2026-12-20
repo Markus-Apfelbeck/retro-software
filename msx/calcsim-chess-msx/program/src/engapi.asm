@@ -502,9 +502,13 @@ ENG_THINK:
         ld      de,RESB                 ; HL = the result block
         ld      bc,RESLEN
         ldir
+        IF AVGLV
+        jp      THKEND                  ; the key that ended the search is no new press (avg.asm)
+        ELSE
         xor     a
         ld      (THINKF),a
         ret
+        ENDIF
 
 ; ENG_STATE: the engine's bits (0 check, 1 mate, 2 stalemate, 3 fifty, 4
 ; threefold, 5 insufficient material) as the program's ST_ bits

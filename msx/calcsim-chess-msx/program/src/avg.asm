@@ -171,11 +171,21 @@ UMAX:   or      a
         ret     nc
         ex      de,hl
         ret
+
+; THKEND: the end of ENG_THINK, before the frame interrupt scans the keys again. Only SPACE ends a search (ISR0), and
+; during one the matrix KQPRV is not updated: a SPACE still down would count as a new press and pick up the piece under
+; the cursor. So SPACE is noted as down here. The next scan sees no press in a key still held, and notes its release.
+;   Clobbers: AF, HL.
+THKEND: ld      hl,KQPRV + 8            ; row 8 bit 0: SPACE, 0 = down
+        res     0,(hl)
+        xor     a
+        ld      (THINKF),a
+        ret
 AVEND:
         ENT
 AVLEN   EQU     AVEND - AVCODE
         ASSERT  AVEND <= 0D000h, "the average-time code reaches the program's variables"
-        ASSERT  AVLEN <= 256, "main.asm copies at most 256 bytes"
+        ASSERT  HIGH AVCODE = 0CEh, "main.asm copies from AVCODE until bit 4 of the high byte is set (D000h)"
         ASSERT  HIGH LEVSEC = HIGH (LEVSEC + 6)
 
 ; AVPUT: the code into VRAM page 0, behind the sprite attributes (init-only, from VDPINIT)
@@ -183,9 +193,12 @@ AVLEN   EQU     AVEND - AVCODE
 AVPUT:  ld      hl,AVVRAM
         call    VWADDR
         ld      hl,AVSRC
-        ld      b,LOW AVLEN
+        ld      de,AVLEN
 .c:     ld      a,(hl)
         out     (VDPD),a
         inc     hl
-        djnz    .c
+        dec     de
+        ld      a,d
+        or      e
+        jr      nz,.c
         ret
