@@ -207,6 +207,20 @@ SHSTART	sei
 	sta KEYQ
 	sta INTHINK
 	sta CLKON
+!if LV >= 72 {
+; (2026.2) Cells that were read before anything had set them; 2026.1 took what the RAM held at power-on. KANY and CDIRTY are
+; this shell's flags. TTGEN, the table's generation, is counted on from here (THINK0), and its bit 0 is the age in every entry.
+; The page below the board: the attack test and the captures read up to 33 cells below BRD and test the square afterwards
+; (engine.a, AKP and STQP), so a chance piece there cost some cycles. No result at a fixed depth depended on any of them,
+; but the time did, and with it where a timed search ended (the random-RAM gate, 20 Dec 2026).
+	sta KANY
+	sta CDIRTY
+	sta TTGEN
+	tax
+-	sta BRD-$100,x
+	inx
+	bne -
+}
 	lda #$11		; timer A: start, force load, continuous, counting the 1 MHz clock
 	sta CIA1+$0e
 	lda #$81		; its interrupt on
