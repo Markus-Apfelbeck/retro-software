@@ -5,7 +5,9 @@ Programs for the Sinclair ZX Spectrum 48K and 128K.
 | Program | Folder | Image | Run it | Build it |
 |---|---|---|---|---|
 | CalcSim Chess ZX Spectrum 2026.2, a chess program for the 48K (and a 128K in its 48K memory map); engine Xaver III, the engine of CalcSim Chess MSX, derived from MicroChess; the keys of Quirkafleeg 48K | `calcsim-chess-zx/` | `images/calcsim-chess-zx-2026.2-r2.tap` (BASIC loader, program, engine, title and key pages); 2026.1: `images/calcsim-chess-zx-2026.1.tap` | [Run it](calcsim-chess-zx/README.md#run-it) | [Build it](calcsim-chess-zx/README.md#build-it) |
+| CalcSim Chess ZX Spectrum 128K 2026.3, the same program for the 128K and +2: engine Xaver IV with a transposition table of 32 KB in two RAM banks, and its analysis on the screen | `calcsim-chess-zx/` | `images/calcsim-chess-zx128-2026.3.tap` (BASIC loader, program, engine, title and key pages, table sets) | [Run it](calcsim-chess-zx/README.md#run-it) | [Build it](calcsim-chess-zx/README.md#build-it) |
 
 The images and their SHA-256 are in `images/SHA256SUMS` (`cd images && sha256sum -c SHA256SUMS`). `sh build.sh` here
-rebuilds every image from this repository and checks it byte for byte. 2026.2's 128K tape and its Interface 2 cartridge (`calcsim-chess-zx/README.md`) are
-built from the same source and stay in test; their images join `images/` when they are released.
+rebuilds the 128K tape from this repository and checks every image's SHA-256; the 48K tapes come from the folder's history
+(`calcsim-chess-zx/README.md`, *Build it*). A 48K tape and an Interface 2 cartridge with a newer engine are built from the same
+source as tests and carry no release number.

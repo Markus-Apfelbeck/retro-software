@@ -174,3 +174,271 @@
         pop     af
         ENDIF
         ENDM
+
+; TSTKIN, TSTKOUT (FSTK): around a table bank at C000h, the small stack in bank 5 in and the engine's own back. No
+; flag and no register changes. Nothing pushed before TSTKIN can be popped before TSTKOUT.
+        MACRO   TSTKIN
+        IF FSTK
+        ld      (TSPS),sp
+        ld      sp,TSTK
+        ENDIF
+        ENDM
+        MACRO   TSTKOUT
+        IF FSTK
+        ld      sp,(TSPS)
+        ENDIF
+        ENDM
+
+; UPUSH (FUST): the state before a move, CASTL .. PHASE, on the stack: six words, 162 T. UNMAKE pops them, after the
+; victim's word (MCAP, MCSL), which the caller pushes when the move is made. Clobbers HL.
+        MACRO   UPUSH
+        ld      hl,(CASTL)              ; CASTL, EPSQ
+        push    hl
+        ld      hl,(HMC)                ; HMC, SCORE
+        push    hl
+        ld      hl,(SCORE+1)            ; SCORE, ZK
+        push    hl
+        ld      hl,(ZK+1)
+        push    hl
+        ld      hl,(ZK+3)               ; ZK, SCORE2
+        push    hl
+        ld      hl,(SCORE2+1)           ; SCORE2, PHASE
+        push    hl
+        ENDM
+
+        IF FMVG
+        MACRO   MVROOMB
+;------------------------------------------------------------------------------
+; MVROOM (FMVG) - does this node's move list still fit below MVLIM?
+;
+;   Until Xaver III.1 a node was searched whenever the stack's end lay below
+;   MVLIM, whatever its own list needed: with four queens a side the list
+;   passed MVLIM by 77 entries and ran over TTPLY and the API's cells
+;   (calcsim #4521). Here the node's entries are bounded by the side's piece
+;   counts: a piece's most pseudo-legal moves plus its captures once more
+;   (DEFAPP copies a deferred capture): queen 27 + 8, rook 14 + 4, bishop
+;   13 + 4, knight 8 + 8, pawn 12 (three moves, four promotions each), king
+;   8 + 2 + 8, and one for the table's move. SEARCH asks only above MVSAFE, so
+;   ordinary nodes never come here.
+;   Out:      CY: the list could pass MVLIM.
+;   Clobbers: AF, BC, DE, HL.
+;------------------------------------------------------------------------------
+        ld      a,(STM)
+        or      EPCNL + 1
+        ld      l,a
+        ld      h,EPCNH
+        ld      de,MVRW                 ; the weights by code, 1-7 (kings are counted or not: code 3 weighs 0)
+        ld      c,19                    ; the king and the table's move
+        ld      b,7
+.r1:    ld      a,(hl)
+        or      a
+        jr      z,.r3
+        push    bc
+        ld      b,a
+        ld      a,(de)
+.r2:    ld      c,a                     ; (C = the weight, A' unused: the sum saturates below)
+        ex      (sp),hl                 ; HL = BC saved: L = the sum
+        add     a,l
+        jr      nc,.r4
+        ld      a,255
+.r4:    ld      l,a
+        ex      (sp),hl
+        ld      a,c
+        djnz    .r2
+        pop     bc
+.r3:    inc     l
+        inc     de
+        djnz    .r1
+        ld      l,c                     ; MVPUT + 4 x the bound > MVLIM?
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        ld      de,(MVPUT)
+        add     hl,de
+        ex      de,hl
+        ld      hl,MVLIM
+        or      a
+        sbc     hl,de
+        ret
+MVRW:   DB      12, 16, 0, 0, 17, 18, 35
+        ENDM
+        ENDIF
+
+; VDELTA (FVD8): DE = the change of a score when the piece of value page H goes from C to B, read off the low bytes
+; alone (its material cancels, the rest is a signed byte). Clobbers A, L.
+        MACRO   VDELTA
+        ld      l,b
+        ld      a,(hl)
+        ld      l,c
+        sub     (hl)
+        ld      e,a
+        add     a,a
+        sbc     a,a
+        ld      d,a
+        ENDM
+
+; PICKB gone (FPKX): PICK's selection, inline in the search's move loop and as a routine for the root's sort. The end is
+; tested on one byte first, the zero-scored rest passes on INCHK's own sign, an improvement in the scan is out of line.
+;   In:       HL = MVCUR.
+;   Out:      to 'gone' if no move is left; else on, the best entry at MVCUR.
+;   Clobbers: AF, BC, DE, HL.
+PKSWL   DEFL    0
+        MACRO   PICKB gone
+        ld      a,(MVHI)
+        cp      l
+        jr      z,.end
+.pk0:   ld      a,(INCHK)
+        or      a
+        jp      m,.in
+        ld      a,(MVHI)                ; B = entries left = (MVHI - MVCUR) / 4
+        sub     l                       ; (a node has fewer than 256)
+        ld      b,a
+        ld      a,(MVHI+1)
+        sbc     a,h
+        rra
+        rr      b
+        rra
+        rr      b
+        inc     l
+        inc     l
+        inc     l                       ; HL: the score byte of the first entry
+        ld      (PKBEST),hl
+        ld      a,(hl)
+        inc     a
+        ld      c,a                     ; C = best score so far + 1
+        dec     b
+        jr      z,.done
+        ld      de,4
+.scan:  add     hl,de
+        ld      a,(hl)
+        cp      c
+        jr      nc,.more                ; strictly better (the first maximum wins)
+        djnz    .scan
+.done:  dec     c
+        jr      nz,.swap
+        ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
+        or      80h
+        ld      (INCHK),a
+        jr      .swap
+.end:   ld      a,(MVHI+1)
+        cp      h
+        jr      nz,.pk0
+        jp      gone
+.more:  inc     a
+        ld      c,a
+        ld      (PKBEST),hl
+        djnz    .scan
+        jr      .done
+.swap:  ld      de,(PKBEST)
+        dec     e
+        dec     e
+        dec     e                       ; DE = the best entry
+        ld      hl,(MVCUR)
+        ld      a,l
+        cp      e
+        jr      nz,.sw1
+        ld      a,h
+        cp      d
+        jr      z,.in
+.sw1:
+        IF PKSWL                        ; the routine: the swap as a loop, for its 128-byte chunk
+        ld      c,4
+1:      ld      a,(de)
+        ld      b,(hl)
+        ld      (hl),a
+        ld      a,b
+        ld      (de),a
+        inc     l
+        inc     e
+        dec     c
+        jr      nz,1B
+        ELSE
+        REPT    3                       ; swap the two 4-byte entries
+        ld      a,(de)
+        ld      b,(hl)
+        ld      (hl),a
+        ld      a,b
+        ld      (de),a
+        inc     l
+        inc     e
+        ENDR
+        ld      a,(de)
+        ld      b,(hl)
+        ld      (hl),a
+        ld      a,b
+        ld      (de),a
+        ENDIF
+.in:
+        ENDM
+; PICKR: PICK as a routine for the root's sort. Out: Z if no move is left.
+        MACRO   PICKR
+PICK:   ld      hl,(MVCUR)
+PKSWL   DEFL    1
+        PICKB   PKGONE
+PKSWL   DEFL    0
+        or      h                       ; NZ (no move list in page 0)
+        ret
+PKGONE: xor     a
+        ret
+        ENDM
+
+        IF FPST
+; FPST: the kept passed-pawn terms of the path. PPLV counts the capture-or-pawn moves with a pawn in them since the
+; search began, (PPSP) is the term of that level; a level from PPSN - 1 on uses the last place, which is stale again
+; whenever it changes hands.
+        MACRO   PPSTALE                 ; the current level's term is stale (clobbers HL)
+        ld      hl,(PPSP)
+        ld      (hl),0
+        ENDM
+        ELSE
+        MACRO   PPSTALE                 ; A = 0
+        ld      (PPOK),a
+        ENDM
+        ENDIF
+
+        MACRO   HLASTB                  ; (HLAST's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
+        ld      a,(STM)
+        add     a,a
+        add     a,15
+        ld      l,a
+        ld      h,PLISTH
+.hl1:   ld      a,(hl)
+        cp      0CCh
+        jr      nz,.hl2
+        dec     l
+        jr      .hl1
+.hl2:   ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        HROW
+        ret
+        ENDM
+        MACRO   MVRESTB                 ; (MVREST's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
+        ld      hl,(MVCUR)
+        ld      c,(hl)
+        inc     l
+        ld      b,(hl)
+        ld      (MFROM),bc              ; MFROM, MTO
+        ld      h,BRDH
+        ld      l,b
+        ld      a,(hl)
+        ld      (MPC),a
+        xor     a
+        ld      (MFLAG),a
+        ld      (MCAP),a
+        ld      a,b
+        ld      (MCSQ),a
+        ret
+        ENDM
+        MACRO   RSORTB                  ; (RSORT's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
+        ld      hl,(RMLO)
+        ld      (MVCUR),hl
+        ld      hl,(RMHI)
+        ld      (MVHI),hl
+        xor     a
+        ld      (INCHK),a
+.rs1:   call    PICK
+        ret     z
+        call    NEXTMV
+        jr      .rs1
+        ENDM

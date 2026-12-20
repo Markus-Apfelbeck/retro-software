@@ -63,7 +63,7 @@ PST2H   EQU PSTRD3 >> 8                 ; (FTP) the end-game set's page (as VTIN
 PSTH    EQU PSTRD1 >> 8                 ; (= PSTDAT's page as VTINIT reads it; KPST's: KPSTH)
 KPSTH   EQU PSTPG2 >> 8
 
-; ---- generator entry per piece type 0-7 (types 0, 4 unused), in one page. GEN adds the table's low byte.
+; ---- generator entry per piece type 0-7 (types 0, 4: no piece), in one page. GEN adds the table's low byte.
 ; Until 11 Dec 2026 GEN indexed it as page-aligned, which it was only by accident; when LMRT left the program
 ; GTAB moved to 2DD0h and perft hung at depth 1. The ASSERT now states the real requirement. ----
         ALIGN 16

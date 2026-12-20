@@ -11,8 +11,14 @@
 #   zx48t    zx48t.bin   MACH 1, XV 3, ZXTT 1: the same with CalcSim Chess C64's 3.5 KB table at 5B00h-68FFh
 #                        (CalcSim Chess ZX Spectrum 2026.2, its 48K tape and cartridge)
 #   zx128    zx128.bin   MACH 2, XV 3: the ZX Spectrum 128K, the table in RAM banks paged in at C000h by the table's routines
-#                        (CalcSim Chess ZX Spectrum 2026.2's 128K tape)
+#                        (CalcSim Chess ZX Spectrum 2026.2's 128K tape, in test; TTCLR's fix of 2026.3 changed it, #4514)
+#   zx48t31  zx48t31.bin MACH 1, ZXTT 1, XV 4, FAVD 0: Xaver III.1 on the 48K without the avoid list (a 48K tape
+#                        and cartridge in test, no release)
+#   zx12831  zx12831.bin MACH 2, XV 4, FAVD 0: the same on the 128K; never released, the engine Xaver IV was measured against
+#   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0, FPMK 1, FRTB 1: Xaver IV on the 128K (CalcSim Chess ZX Spectrum 2026.3, its 128K
+#                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
 #   t100     t100.bin    MACH 3, XV 4, FTTOB 1: core.bin's engine for the Toshiba T100 and Pasopia PA7010, 0100h-3FFFh
+# An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
 # this first and take the engine from there.
@@ -43,6 +49,20 @@ profile() {
     got=$(sha "build/$f")
     if [ "$want" = "$got" ]; then echo "engine signature OK: $f $got"
     else echo "engine signature MISMATCH: $f $got (want ${want:-none})"; exit 1; fi
+    case "$*" in *-DXV=5*)
+        case "$*" in
+        *-DFRTB=1*)                                 # the tables and the routine that fills them, for the machine's bank 3
+            python3 -B tools/rtimage.py src "build/$b.sym" data/rtlean2.txt "build/$b.img" || exit 1
+            want=$(awk -v f="$b.img" '$2 == f {print $1}' SIGNATURES); got=$(sha "build/$b.img")
+            [ "$want" = "$got" ] || { echo "engine signature MISMATCH: $b.img $got (want ${want:-none})"; exit 1; }
+            echo "engine signature OK: $b.img $got"
+            set -- --image "build/$b.img" data/rtlean2.txt;;
+        *-DFRTF=1*) set -- --frtf src/rtab.asm;;
+        *) set --;;
+        esac
+        python3 -B tools/stepbound.py "build/$f" "build/$b.sym" "$@" > "build/$b.bound" || { cat "build/$b.bound"; exit 1; }
+        tail -n 1 "build/$b.bound";;
+    esac
 }
 
 profile xaver1.bin -DXV=1
@@ -51,6 +71,9 @@ profile xaver3.bin -DXV=3
 profile zx48.bin -DMACH=1 -DXV=3 --lst=../build/zx48.lst
 profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
 profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
+profile zx48t31.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 --lst=../build/zx48t31.lst
+profile zx12831.bin -DMACH=2 -DXV=4 -DFAVD=0 --lst=../build/zx12831.lst
+profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 --lst=../build/zx128iv.lst
 profile xaver31.bin -DXV=4
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 --lst=../build/t100.lst
 # core.bin last: every profile assembles to build/core.bin and is renamed

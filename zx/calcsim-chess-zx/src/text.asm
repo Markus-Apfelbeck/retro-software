@@ -34,7 +34,6 @@ T_E4:     DB "Fifty moves", 0
 T_E5:     DB "No material", 0
 T_E6:     DB "Time", 0
 T_E7:     DB "400 plies", 0
-T_EDITST: DB "Set up: e4wn|e4 c i, w/b", 0
 T_OVERNO: DB "Game over|N: new game", 0
 T_ILLEG:  DB "Illegal move", 0
 T_WHAT:   DB "Not a move|or a command", 0
@@ -43,7 +42,6 @@ T_NOFWD:  DB "No move ahead", 0
 T_NOHINT: DB "No hint", 0
 T_HINT:   DB "Hint: ", 0
 T_HINTING: DB "Finding|a hint", 0
-T_CLKOFF: DB "Clocks off", 0
 T_CLKON:  DB "Clocks on", 0
 T_NOPOND: DB "No pondering|in Xaver", 0
 T_TAKE:   DB "Take one of|your pieces", 0
@@ -66,4 +64,8 @@ T_SNODES: DB "  nodes ", 0
 T_SSEC:   DB " s", 0
 T_SBOOK:  DB "book move", 0
 T_SONLY:  DB "only move", 0
+        ENDIF
+        IF MODEL128
+T_EDITST: DB "Set up: e4wn|e4 c i, w/b", 0
+T_CLKOFF: DB "Clocks off", 0
         ENDIF

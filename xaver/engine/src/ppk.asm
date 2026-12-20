@@ -78,7 +78,15 @@ PKONE:  ld      h,PLISTH
         DISP    PKRT + 128
         IF FPPC
 ; PPADD (FPPC): slot C onto PPLST (a count, then the slots; one page). Clobbers A, H, L.
-PPADD:  ld      hl,PPLST
+PPADD:
+        IF FPST
+        ld      hl,(PPSP)
+        ld      a,l
+        or      8
+        ld      l,a
+        ELSE
+        ld      hl,PPLST
+        ENDIF
         inc     (hl)
         ld      a,(hl)
         add     a,l
@@ -141,7 +149,15 @@ PENDA:  ld      a,(PHASE)
         ENDIF
         IF FPPC
 ; PPKQ (FPPC): DE += PKONE of each passer kept in PPLST; the kept term's king key. Clobbers A, B, C, H, L.
-PPKQ:   ld      hl,PPLST
+PPKQ:
+        IF FPST
+        ld      hl,(PPSP)
+        ld      a,l
+        or      8
+        ld      l,a
+        ELSE
+        ld      hl,PPLST
+        ENDIF
         ld      b,(hl)
         inc     b
         jr      .k2
@@ -153,6 +169,7 @@ PPKQ:   ld      hl,PPLST
         pop     bc
         pop     hl
 .k2:    djnz    .k1
+        IF !FPST
         ld      a,(PLIST)               ; the kings (and the side to move) the kept term is made for
         ld      (PKKW),a
         ld      a,(PLIST+16)
@@ -160,6 +177,7 @@ PPKQ:   ld      hl,PPLST
         IF PEND & 2
         ld      a,(STM)
         ld      (PKST),a
+        ENDIF
         ENDIF
         ret
         ENDIF

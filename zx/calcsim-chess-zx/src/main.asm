@@ -4,19 +4,19 @@
 ; What this is. A chess program for the Sinclair ZX Spectrum 48K (and any 128K
 ; in its 48K memory map), built on the Xaver engine of CalcSim Chess MSX: the
 ; engine is ../../../xaver/engine, assembled for this machine (core.asm MACH 1:
-; the MSX engine moved up by 8000h, node for node the MSX engine without a
-; transposition table). This file is only the platform layer: the screen, the
+; the MSX engine moved up by 8000h, node for node the MSX engine with the same
+; table). This file is only the platform layer: the screen, the
 ; keyboard, the 50 Hz clock, the game record and the commands. The engine is
 ; reached only through its jump table (API_TAB, 8100h); no engine cell is read.
 ;
-; Memory map (2026.2; the uncontended 32 KB is the engine's, the program lives in the contended RAM, where the
+; Memory map (since 2026.2; the uncontended 32 KB is the engine's, the program lives in the contended RAM, where the
 ; ULA's screen fetches slow it, which it can afford):
 ;   4000h-4FFFh  the screen's rows 0-15; row 16 is the bytes 00h-1Fh of the pages 50h-57h
 ;   5020h-55FFh  the game record (rows 17-23, never shown: their colours are blue on blue), 74 plies a page
 ;   5620h-57FFh  the program's variables (rows 17-23 too, the bytes 20h-FFh of the pages 56h and 57h)
 ;   5B00h-68FFh  the engine's transposition table (ZXTT)
-;   6900h-7EFFh  the program: code, text, the piece bitmaps
-;   7F00h-7FFFh  the program's stack (ENG_THINK moves to the engine's own)
+;   6900h-7FAFh  the program: code, text, the piece bitmaps (to 7EFFh in 2026.2)
+;   7FB0h-7FFFh  the program's stack (ENG_THINK moves to the engine's own)
 ;   8000h-80FFh  the IM 2 vector table: 256 bytes of C3h; 8100h is the jump
 ;                table's first JP (C3h), so every vector is C3C3h, ZXIM2
 ;   8100h-BFFFh  the engine (16,128 bytes, its file); its free bytes ZXGAP .. ZXGAPE hold the cold block
@@ -38,9 +38,9 @@
         DEFINE  MODEL128 0
         ENDIF
         IF MODEL128
-        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGEND (from the engine's zx128.sym)
+        INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGSTK, ENGEND (from the engine's zx128iv.sym)
         ELSE
-        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48t.sym)
+        INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48t31.sym)
         ENDIF
         INCLUDE "gen/version.inc"       ; VERSION (the release name)
 
@@ -161,6 +161,25 @@ LASTTO:   DS 1
 CURSQ:    DS 1                  ; the cursor's square (0-63), 0FFh hidden
 SELSQ:    DS 1                  ; the square taken by ENTER (0FFh none)
 CHKSQ:    DS 1                  ; the king in check (0-63; 0FFh none)
+; game.asm's working cells (in the program's image until 2026.3)
+DSQ:      DS 1
+DCELL:    DS 2
+NUMLZ:    DS 1
+MVF:      DS 1                  ; PLAYMV's from and to (0x88)
+MVT:      DS 1
+MVP:      DS 1
+MVI:      DS 1
+MVPC:     DS 1
+MVCAP:    DS 1
+MVREC:    DS 2
+MVSTATE:  DS 1
+REPLAY:   DS 1
+EDSTM:    DS 1
+EDTMP:    DS 1
+LINELEN:  DS 1
+RESB:     DS R_PV + 6
+AVT:      DS 2                  ; the AVG level's A (ticks)
+EMPTY:    DS 32
 BSS1END:
         IF !MODEL128
         ASSERT  BSS1END <= 5700h, "the variables outgrow their first hidden piece"
@@ -197,7 +216,8 @@ RECBANK   EQU ZXRAM + 7         ; 7FFDh's value with bank 7 at C000h
         ASSERT  BSSEND <= 5800h, "the variables outgrow their second hidden piece"
 TTAREA    EQU 5B00h             ; 5B00h-68FFh: the engine's transposition table (ZXTT; the engine owns it)
 PROGORG   EQU 6900h
-PROGLIM   EQU 7F00h             ; the program's stack above
+PROGLIM   EQU 7FB0h             ; the program's stack above: 80 bytes (2026.3; 256 before; its deepest measured use is
+                                ;   44 bytes, a game with every command, 19 Dec 2026)
         ENDIF
 
 E_MATE    EQU 1
@@ -227,6 +247,28 @@ START:  di
         call    BANKA
         ld      a,C_FRAME & 7
         out     (0FEh),a                ; the frame's blue border, no sound
+        IFDEF RTIMG
+        ld      hl,0C000h               ; RTIMG KB of the engine's table sets (xaver rtb.asm), which the tape left in
+        ld      b,RTIMG                 ; bank 0, to bank 3; before the paging test writes to C000h. On a machine that
+.rt:    push    bc                      ; does not page this copies the block onto itself
+        ld      a,ZXRAM
+        call    BANKA
+        push    hl
+        ld      de,BSS                  ; through the variables' room, zeroed below
+        ld      bc,400h
+        ldir
+        pop     de
+        ld      a,ZXRAM + 3
+        call    BANKA
+        ld      hl,BSS
+        ld      bc,400h
+        ldir
+        ex      de,hl
+        pop     bc
+        djnz    .rt
+        ld      a,ZXRAM
+        call    BANKA
+        ENDIF
         ld      hl,0C000h               ; paging or not: a 48K, or a 128K that the menu's "48 BASIC" has locked,
         ld      (hl),55h                ; shows one RAM at C000h whatever 7FFDh says
         ld      a,ZXRAM + 1
@@ -373,10 +415,13 @@ START:  di
         ld      i,a
         im      2
         ENDIF
-START2: xor     a                       ; QSTG, the generator's stage flag: not 0, and a list of moves lacks the captures.
+START2:
+        IF !MODEL128                    ; the 128K's engine, Xaver IV, does this in ENG_INIT (xaver core.asm, FQS0)
+        xor     a                       ; QSTG, the generator's stage flag: not 0, and a list of moves lacks the captures.
         ld      (QSTG),a                ; ENG_INIT up to Xaver III.1 does not set it, only a search does, and RAM is not
-        ld      a,0FFh                  ; always 0 here (LOAD after another program; a cartridge at power-on). Cleared
-        ld      (RUNSIDE),a             ; here, not in the engine: its file stays byte for byte (20 Dec 2026)
+        ENDIF                           ; always 0 here (LOAD after another program; a cartridge at power-on). Cleared
+        ld      a,0FFh                  ; here, not in the engine: its file stays byte for byte (20 Dec 2026)
+        ld      (RUNSIDE),a
         ld      (FLAGF),a
         ld      a,1
         ld      (CLKON),a
@@ -947,6 +992,8 @@ CLRPAN: ld      c,PANCOL
         INCLUDE "text.asm"
         IF MODEL128
         INCLUDE "strip.asm"
+        ELSE
+        INCLUDE "textwarm.asm"          ; the title's text and the FEN writer (the 128K keeps them in its cold block)
         ENDIF
         INCLUDE "gen/pieces.inc"
 
@@ -957,8 +1004,8 @@ PROGEND:
         ASSERT  REC7 + 3 * MAXPL <= ZXIM2J, "the record reaches the IM 2 entry in bank 7"
         SAVEBIN "../build/CHESSZX128.BIN", PROGORG, PROGEND - PROGORG
         ELSE
-        DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, 7F00h - PROGEND, " bytes to the stack)"
-        ASSERT  PROGEND <= 7F00h, "the program reaches its stack"
+        DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, PROGLIM - PROGEND, " bytes to the stack)"
+        ASSERT  PROGEND <= PROGLIM, "the program reaches its stack"
 MREC    EQU     HIDDEN + 20h            ; the game record: 74 plies of 3 bytes in each of the pages 50h-55h (RECAD)
 RECPP   EQU     74
         ASSERT  6 * RECPP >= MAXPL
@@ -969,8 +1016,15 @@ RECPP   EQU     74
         IF MODEL128
 ; the cold text, a block of its own in bank 0's free bytes FB00h-FE7Fh (above the engine's ZGK, below its IM 2 JP;
 ; the engine never writes there: xaver/engine/src/vars.asm, ZXIM2J), loaded with bank 0 at C000h as BASIC has it
+        IF ENGSTK >= 0C000h
+; Xaver IV has its stack there (bank 0 is not contended, bank 5 is): the text takes the stack's old place in bank 5,
+; between the engine's cells (ZX2BLK, 7AF0h) and the small stack it uses while a table bank is in (7E80h-7EFFh)
+COLDORG   EQU 7B00h
+COLDLIM   EQU 7E80h
+        ELSE
 COLDORG   EQU 0FB00h
 COLDLIM   EQU ZXIM2J
+        ENDIF
         ELSE
 ; the cold text, a block of its own in the engine's free bytes (gen/engine.inc: ZXGAP .. ZXGAPE)
 COLDORG   EQU ZXGAP
@@ -979,10 +1033,13 @@ COLDLIM   EQU ZXGAPE
         ORG     COLDORG
 COLD:
         INCLUDE "textcold.asm"
+        IF MODEL128
+        INCLUDE "textwarm.asm"
+        ENDIF
 COLDEND:
         DISPLAY "cold text ", /H, COLD, "-", /H, COLDEND - 1, " (", /D, COLDLIM - COLDEND, " bytes spare)"
         IF MODEL128
-        ASSERT  COLDEND <= COLDLIM, "the cold text outgrows bank 0's free bytes"
+        ASSERT  COLDEND <= COLDLIM, "the cold text outgrows its free bytes"
         SAVEBIN "../build/CHESSZX128C.BIN", COLD, COLDEND - COLD
         ELSE
         ASSERT  COLDEND <= ZXGAPE, "the cold text outgrows the engine's free bytes"

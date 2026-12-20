@@ -274,6 +274,229 @@ GCLEND: ld      (MVPUT),de
         ASSERT  (GCSLOT >> 8) == ((GCLEND - 1) >> 8), "GENC's slot loop crosses a DRAM row (NOCROSS)"
         ENDIF
 
+        IF FGCX
+; (FGCX) The same squares in the same order, with one test for "an enemy stands there": C holds the enemy's pawn code
+; (1 or 9), so code - C is 0 .. 6 for his pieces alone, and empty squares, own pieces and the edge (80h) all fail one
+; compare: 25 T a square instead of 23 (empty) or 41 (own, edge). The stores stand behind the handler. A pawn asks for
+; en passant only on the rank where it can take so; the others' empty squares cost no look at EPSQ. 260 bytes less.
+; XSTEP step, store: the square B + step; an enemy there: to the store (XHIT), which comes back
+        MACRO   XSTEP step, store
+        ld      a,b
+        add     a,step
+        ld      l,a
+        ld      a,(hl)
+        sub     c
+        cp      7
+        jr      c,store
+        ENDM
+; STCR base: STC as a routine
+        MACRO   STCR base
+        STC     base
+        ret
+        ENDM
+; XRAY step, base: CRAY with the range test
+        MACRO   XRAY step, base
+        ld      l,b
+1:      ld      a,l
+        add     a,step
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        jr      z,1B
+        sub     c
+        cp      7
+        jr      nc,2F
+        STC     base
+2:
+        ENDM
+; XPEP step: PCAP, the way with en passant
+        MACRO   XPEP step
+        ld      a,b
+        add     a,step
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        jr      nz,3F
+        ld      a,(EPSQ)
+        cp      l
+        call    z,GCEP
+        jr      4F
+3:      sub     c
+        cp      7
+        call    c,GCSP
+4:
+        ENDM
+; XPQ step: PCAPQ
+        MACRO   XPQ step
+        ld      a,b
+        add     a,step
+        ld      l,a
+        ld      a,(hl)
+        sub     c
+        cp      7
+        call    c,GCSQ
+        ENDM
+; XPUSH step: PPUSHQ
+        MACRO   XPUSH step
+        ld      a,b
+        add     a,step
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        ret     nz
+        call    GCFT
+        ld      a,7
+        ld      (de),a
+        inc     e
+        call    PQSC
+        ld      (de),a
+        inc     de
+        ret
+        ENDM
+
+GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
+        XSTEP   21h, .s1
+.r1:    XSTEP   1Fh, .s2
+.r2:    XSTEP   12h, .s3
+.r3:    XSTEP   0Eh, .s4
+.r4:    XSTEP   0F2h, .s5
+.r5:    XSTEP   0EEh, .s6
+.r6:    XSTEP   0E1h, .s7
+.r7:    XSTEP   0DFh, .s8
+        ret
+.s1:    call    GCSN
+        jr      .r1
+.s2:    call    GCSN
+        jr      .r2
+.s3:    call    GCSN
+        jr      .r3
+.s4:    call    GCSN
+        jr      .r4
+.s5:    call    GCSN
+        jr      .r5
+.s6:    call    GCSN
+        jr      .r6
+.s7:    call    GCSN
+        jr      .r7
+.s8:
+GCSN:   STCR    3Eh
+GCK:    ld      h,BRDH                  ; king (40h - 3)
+        XSTEP   01h, .s1
+.r1:    XSTEP   0FFh, .s2
+.r2:    XSTEP   10h, .s3
+.r3:    XSTEP   0F0h, .s4
+.r4:    XSTEP   11h, .s5
+.r5:    XSTEP   0Fh, .s6
+.r6:    XSTEP   0EFh, .s7
+.r7:    XSTEP   0F1h, .s8
+        ret
+.s1:    call    GCSK
+        jr      .r1
+.s2:    call    GCSK
+        jr      .r2
+.s3:    call    GCSK
+        jr      .r3
+.s4:    call    GCSK
+        jr      .r4
+.s5:    call    GCSK
+        jr      .r5
+.s6:    call    GCSK
+        jr      .r6
+.s7:    call    GCSK
+        jr      .r7
+.s8:
+GCSK:   STCR    3Dh
+GCB:    ld      h,BRDH                  ; bishop (40h - 5)
+        XRAY    11h, 3Bh
+        XRAY    0Fh, 3Bh
+        XRAY    0EFh, 3Bh
+        XRAY    0F1h, 3Bh
+        ret
+GCR:    ld      h,BRDH                  ; rook (40h - 6)
+        XRAY    01h, 3Ah
+        XRAY    0FFh, 3Ah
+        XRAY    10h, 3Ah
+        XRAY    0F0h, 3Ah
+        ret
+GCQ:    ld      h,BRDH                  ; queen (40h - 7)
+        XRAY    01h, 39h
+        XRAY    0FFh, 39h
+        XRAY    10h, 39h
+        XRAY    0F0h, 39h
+        XRAY    11h, 39h
+        XRAY    0Fh, 39h
+        XRAY    0EFh, 39h
+        XRAY    0F1h, 39h
+        ret
+GCPW:   ld      h,BRDH                  ; white pawn
+        ld      a,b
+        cp      40h
+        jr      nc,GCSP.hi
+        XSTEP   0Fh, .s1
+.r1:    XSTEP   11h, .s2
+        ret
+.s1:    call    GCSP
+        jr      .r1
+.s2:
+GCSP:   STCR    3Fh
+.hi:    cp      60h
+        jr      nc,.p7                  ; its 7th rank: captures queen, and the push is a queening
+        XPEP    0Fh
+        XPEP    11h
+        ret
+.p7:    XPQ     0Fh
+        XPQ     11h
+        XPUSH   10h
+GCPB:   ld      h,BRDH                  ; black pawn
+        ld      a,b
+        cp      40h
+        jr      c,.lo
+        XSTEP   0EFh, .s1
+.r1:    XSTEP   0F1h, .s2
+        ret
+.s1:    call    GCSP
+        jr      .r1
+.s2:    jp      GCSP
+.lo:    cp      20h
+        jr      c,.p7
+        XPEP    0EFh
+        XPEP    0F1h
+        ret
+.p7:    XPQ     0EFh
+        XPQ     0F1h
+        XPUSH   0F0h
+; GCFT: from and to into the entry
+GCFT:   ld      a,b
+        ld      (de),a
+        inc     e
+        ld      a,l
+        ld      (de),a
+        inc     e
+        ret
+; GCEP: en passant: flag 80h, score 47h
+GCEP:   call    GCFT
+        ld      a,80h
+        ld      (de),a
+        inc     e
+        ld      a,47h
+        ld      (de),a
+        inc     de
+        ret
+; GCSQ: a capture that promotes to a queen: flag 7, score 8 x victim + 3Fh + 60h
+GCSQ:   call    GCFT
+        ld      a,7
+        ld      (de),a
+        inc     e
+        ld      a,(hl)
+        and     7
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,9Fh
+        ld      (de),a
+        inc     de
+        ret
+        ELSE
 GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
         CSTEP   21h, 3Eh                ; the knight's eight steps, unrolled in DIRS/KNOFF order
         CSTEP   1Fh, 3Eh
@@ -340,6 +563,7 @@ GCPB:   ld      h,BRDH                  ; black pawn
         PCAPQ   0F1h
         PPUSHQ  0F0h
         GCEND
+        ENDIF
 
         IF FGENQ
         INCLUDE "genq.asm"               ; the quiet stage's generator (2026.2), in GCT's ALIGN gap
@@ -449,6 +673,15 @@ QSEVF:  ld      hl,(MVCUR)
         jp      z,SRNEXT
         jp      SRQMK
         ENDIF
+        INCLUDE "pmk.asm"
+        IF FPMK
+        PMKB
+        ENDIF
+        IF FGAP                         ; (search.asm's routines, from behind GCT: the window gains their bytes)
+HLAST:  HLASTB
+MVREST: MVRESTB
+RSORT:  RSORTB
+        ENDIF
 GAPEND:                                 ; the gap's first free byte (GCT follows at the next page)
         ASSERT  $ <= GCT, "the code in GCT's ALIGN gap overflows it"
 ; the handler per type (0-7), white's half then black's; page aligned: GCSLOT
@@ -512,6 +745,9 @@ GENC:   ld      de,(MVPUT)
         ld      ixh,PLISTH
         rrca
         xor     8
+        IF FGCX
+        inc     a                       ; (FGCX) C = the enemy's pawn
+        ENDIF
         ld      c,a                     ; C = the enemy's colour
 GCK_    DEFL    0
         DUP     16

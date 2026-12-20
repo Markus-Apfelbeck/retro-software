@@ -55,6 +55,20 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         exx                             ; B2: the key's piece and side terms,
         ld      bc,(ZK)                 ; summed in the alternate registers
         ld      de,(ZK+2)
+        IF FUST
+        ld      a,(PLY)                 ; FUST: the key before the move, for REPS
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      h,HIGH ZKH
+        ld      (hl),c
+        inc     l
+        ld      (hl),b
+        inc     l
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        ENDIF
         ld      a,(MFROM)               ; the mover leaves 'from'
         ld      l,a
         ld      a,ixh
@@ -235,7 +249,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         or      a
         ld      a,b
         jp      m,.ep
-        ld      (MCSQ),a                ; the victim's square is 'to'
+        IF !FVD8
+        ld      (MCSQ),a                ; the victim's square is 'to' (no reader: FVD8 leaves the store out)
+        ENDIF
         ld      iyl,a                   ; IYL = the victim's square, IYH = the victim
         ld      l,a
         ld      a,(hl)
@@ -280,6 +296,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      c,a
 .rook:  call    MOVPC
         ld      bc,(MFROM)              ; (MOVPC took B and C)
+        IF FUST
+.mkb:                                   ; (B) the caller has pushed the state (UPUSH)
+        ELSE
 .mkb:   exx                             ; (B) the record, in the alternate set: B = to and C = from stay
         ld      hl,(UNDOP)
         ld      de,16
@@ -291,7 +310,10 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ldi
         ENDR
         exx
+        ENDIF
+        IF !FVD8
         ld      de,(SCORE)              ; (C) DE = the score
+        ENDIF
         ld      a,iyh
         or      a
         jr      z,.mk5
@@ -321,7 +343,12 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         and     7
         dec     a
         jr      nz,.ppk                 ; a pawn taking (also a promotion)
-.ppx:   ld      (PPOK),a                ; (A = 0) stale
+.ppx:
+        IF FPST
+        call    PPPUSH                  ; (FPST) the next kept term on the path's stack (keeps BC, DE, H)
+        ELSE
+        ld      (PPOK),a                ; (A = 0) stale
+        ENDIF
         IF FPBB
         call    PBCAP                   ; (FPBB) the pawns' placement (keeps BC, DE, H)
         ENDIF
@@ -331,6 +358,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      h,HIGH PPOK
         ld      (hl),0
         ENDIF
+        ENDIF
+        IF FVD8
+        ld      de,(SCORE)
         ENDIF
         add     a,VTH                   ; - the victim's value
         ld      h,a
@@ -343,6 +373,30 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,d
         sbc     a,(hl)
         ld      d,a
+        IF FVD8
+        ld      (SCORE),de
+        ld      a,iyh                   ; the phase loses the victim's weight
+        and     7
+        or      PHWL
+        ld      l,a
+        ld      h,PHWH
+        ld      a,(PHASE)
+        sub     (hl)
+        ld      (PHASE),a
+        IF FPPX
+        jr      nz,.v20                 ; (FPPX) PHASE 0 now: PEND's terms may differ, the kept term is stale
+        PPSTALE
+.v20:
+        ENDIF
+        ld      de,(SCORE2)             ; - the victim's end-game value
+        ld      a,iyh
+        add     a,VT2H
+        ld      h,a
+        ld      a,iyl
+        ld      l,a
+        call    VTSUB
+        ld      (SCORE2),de
+        ENDIF
         jr      .mk6
 .mk5:   ld      a,ixh                   ; a quiet move: pawn 0, else + 1
         and     7
@@ -353,7 +407,14 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         jr      .mk6
 .mk5p:  ld      (hl),a
         IF FPP
+        IF FPST
+        ld      a,(ENDG)                ; (FPST) a pawn move: the next kept term
+        add     a,a
+        jr      nc,.mk6
+        call    PPPUSH
+        ELSE
         ld      (PPOK),a                ; FPP: a pawn move: the kept term is stale (A = 0)
+        ENDIF
         ENDIF
         IF FPBB
         ld      a,(ENDG)                ; (FPBB) the pawns' placement, kept while PPEV runs (ENDG 80h)
@@ -361,6 +422,100 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         call    c,PBMV
         ENDIF
 .mk6:
+        IF FVD8
+; FVD8: the mover's material is in both of his values, so the change of a score is the difference of two table
+; bytes. Over every move that comes here it fits one signed byte: at most 84 with the built-in tables. Nothing checks
+; it at run time, so tables from elsewhere (FRTB, FRTF) need a bound over every root, not a measurement on positions.
+; A promotion changes the material (a7-b8 would make 97) and castling moves two pieces: both go to .v16.
+        ld      a,ixl
+        and     47h
+        jr      nz,.v16
+        ld      a,ixh
+        add     a,VTH
+        ld      h,a
+        VDELTA
+        ld      hl,(SCORE)
+        add     hl,de
+        ld      (SCORE),hl
+        ld      a,ixh
+        add     a,VT2H
+        ld      h,a
+        VDELTA
+        ld      hl,(SCORE2)
+        add     hl,de
+        ld      (SCORE2),hl
+        ld      a,ixl
+        ld      l,a                     ; L = the flag
+        ret
+.v16:   ld      a,VTH
+        ld      hl,SCORE
+        call    .vs
+        ld      a,VT2H
+        ld      hl,SCORE2
+        call    .vs
+        ld      a,ixl
+        and     7
+        jr      z,.v17
+        or      PHWL                    ; a promotion: the phase gains the new piece's weight
+        ld      l,a
+        ld      h,PHWH
+        ld      a,(PHASE)
+        add     a,(hl)
+        ld      (PHASE),a
+.v17:   ld      a,ixl
+        ld      l,a
+        ret
+; .vs: the score at HL, with the table pages from A on: - the mover on 'from', + the piece on 'to', + the rook's move
+.vs:    push    hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        push    af
+        add     a,ixh
+        ld      h,a
+        ld      l,c
+        call    VTSUB
+        ld      h,BRDH
+        ld      l,b
+        pop     af
+        push    af
+        add     a,(hl)
+        ld      h,a
+        call    VTADD
+        pop     af
+        ld      h,a
+        ld      a,ixl
+        and     40h
+        jr      z,.vs9
+        ld      a,ixh                   ; the rook of the mover's colour
+        and     8
+        or      6
+        add     a,h
+        ld      h,a
+        ld      a,b                     ; O-O: from to + 1 to to - 1; O-O-O: from to - 2 to to + 1
+        and     0Fh
+        cp      6
+        ld      a,b
+        jr      nz,.vsq
+        inc     a
+        ld      l,a
+        call    VTSUB
+        ld      a,b
+        dec     a
+        jr      .vs8
+.vsq:   sub     2
+        ld      l,a
+        call    VTSUB
+        ld      a,b
+        inc     a
+.vs8:   ld      l,a
+        call    VTADD
+.vs9:   pop     hl
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        ret
+        ELSE
         ld      a,ixh                   ; - the mover's value on 'from'
         add     a,VTH
         ld      h,a
@@ -443,7 +598,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (PHASE),a
         IF FPPX
         jr      nz,.s20                 ; (FPPX) PHASE 0 now: PEND's terms may differ, the kept term is stale
-        ld      (PPOK),a
+        PPSTALE
 .s20:
         ENDIF
         ld      a,iyh                   ; - the victim's end-game value
@@ -525,6 +680,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,a                     ; L = the flag (phase C reads its bit 5)
         ENDIF
         ret
+        ENDIF
 
 .ep:    xor     c                       ; en passant: the victim stands on
         and     0Fh                     ; the target's file, the mover's rank
@@ -543,7 +699,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      h,PLISTH
         ld      (hl),0CCh
         jp      .mk2
-        IF FTP
+        IF FTP && !FVD8
 .s2add: ld      l,a                     ; (FTP) DE += VT2 at square A, page H
         ld      a,e
         add     a,(hl)
@@ -579,6 +735,26 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         jp      .mk3
         ENDIF
 
+        IF FVD8
+; VTSUB, VTADD: DE less, plus the 16-bit table value at HL (low byte; the high one 8 further). Clobber A, L.
+VTSUB:  ld      a,e
+        sub     (hl)
+        ld      e,a
+        set     3,l
+        ld      a,d
+        sbc     a,(hl)
+        ld      d,a
+        ret
+VTADD:  ld      a,e
+        add     a,(hl)
+        ld      e,a
+        set     3,l
+        ld      a,d
+        adc     a,(hl)
+        ld      d,a
+        ret
+        ENDIF
+
 ;------------------------------------------------------------------------------
 ; UNMAKE - take back the last MAKE
 ;
@@ -591,6 +767,10 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 ;   Clobbers: AF, BC, DE, HL.
 ;   Cycles:   806 T-states per search node on the Z80, 339 cycles on the R800.
 ;------------------------------------------------------------------------------
+        IF !FUST
+MAKEC   EQU MAKE                    ; (FUST: the wrappers are in ovl.asm)
+UNMAKEC EQU UNMAKE
+        ENDIF
 UNMAKE:
         IF FPP && !FPPX
         ld      a,(HMC)                 ; FPP: the move taken back reset the clock (HMC is still
@@ -604,6 +784,11 @@ UNMAKE:
         ld      b,(hl)                  ; B = to
         inc     hl
         ld      e,(hl)                  ; E = flag
+        IF FUST
+        pop     ix                      ; FUST: the return address, then the record's words as they were pushed
+        pop     hl
+        ld      (MCAP),hl               ; the victim first (MCAP, MCSL)
+        ENDIF
         IF FPPX
 ; FPPX: the term stays kept when the move taken back moved and took no pawn and PHASE is not 0 below it (then the
 ; parent's PHASE is not 0 either and the pawns stood as they stand now). A clock that wrapped to 0 on a quiet
@@ -622,9 +807,11 @@ UNMAKE:
         jr      nz,.u0
         jr      .uc                     ; PHASE 0 below the move
         ELSE
+        IF !FPST
         ld      a,(PHASE)
         or      a
         jr      z,.uc                   ; PHASE 0 below the move
+        ENDIF
         ld      a,e
         and     87h
         jr      nz,.uc                  ; e.p. or a promotion
@@ -634,6 +821,9 @@ UNMAKE:
         and     7
         dec     a
         jr      z,.uc
+        IF FUST
+        ld      a,(MCAP)                ; the victim
+        ELSE
         ld      hl,(UNDOP)              ; the victim, in the move's record (MCAP)
         ld      a,l
         add     a,MCAP - CASTL
@@ -641,14 +831,43 @@ UNMAKE:
         jr      nc,.u1
         inc     h
 .u1:    ld      a,(hl)
+        ENDIF
         and     7
         dec     a
+        IF FPST
+; FPST: a piece took a piece: the same kept term, stale when PHASE was 0 below the move. Else the move's MAKE took the next
+; one (the tests are its own), and the parent's is current again. A level above the stack had shared its last place.
+        jr      z,.uc
+        ld      a,(PHASE)
+        or      a
+        jr      nz,.u0
+        PPSTALE
+        jr      .u0
+.uc:    call    PPPOP
+        ELSE
         jr      nz,.u0
         ENDIF
+        ENDIF
+        IF !FPST
 .uc:    xor     a
         ld      (PPOK),a
+        ENDIF
 .u0:
         ENDIF
+        IF FUST
+        pop     hl
+        ld      (SCORE2+1),hl           ; SCORE2, PHASE
+        pop     hl
+        ld      (ZK+3),hl
+        pop     hl
+        ld      (ZK+1),hl
+        pop     hl
+        ld      (SCORE+1),hl
+        pop     hl
+        ld      (HMC),hl
+        pop     hl
+        ld      (CASTL),hl
+        ELSE
         exx                             ; the copy in the alternate set
         ld      hl,(UNDOP)
         ld      de,CASTL                ; the state and the victim back
@@ -659,6 +878,7 @@ UNMAKE:
         add     hl,bc
         ld      (UNDOP),hl
         exx
+        ENDIF
         ld      a,e
         ld      h,BRDH
         ld      l,b
@@ -727,8 +947,13 @@ UNMAKE:
         ld      a,(hl)
         xor     8
         ld      (hl),a
+        IF FUST
+        jp      (ix)
+UNCAST: ld      a,b                     ; B = the king's 'to'
+        ELSE
         ret
 UNCAST: ld      a,b                     ; B = the king's 'to'
+        ENDIF
         ld      b,a
         and     0Fh
         cp      6
@@ -938,6 +1163,7 @@ EVAL:
         SUBSXM
         pop     hl                      ; HL = mg, DE = eg
         ENDIF
+EVALX:                                  ; (FPMK enters here with HL = mg, DE = eg)
         ld      a,(PHASE)
         cp      24
         jr      nc,.q8                  ; phase 24 and up: q = 8, RV = mg
@@ -984,7 +1210,32 @@ EVAL:
         rr      l
         add     hl,de                   ; + eg
         jr      .q8
-.q0:    ex      de,hl                   ; HL = eg
+.q0:
+        IF FDEAD
+;  FDEAD: with no pawn on the board PHASE 0 is K v K, PHASE 1 K + one minor piece v K, and PHASE 2 with two knights
+;  of one side K + N + N v K. None of them can be forced to mate: a draw, where the tables gave K + B v K 267, K + N v K
+;  246 and K + N + N v K 521, so that the engine refused a capture that led there (calcsim #4520). A mate that the
+;  search finds in K + N + N v K still counts. Only EVAL's PHASE 0-2 path pays for the test.
+        ld      c,a                     ; C = the phase
+        ld      a,(EPCN+1)              ; a pawn on the board: not dead
+        ld      b,a
+        ld      a,(EPCN+9)
+        or      b
+        jr      nz,.qlive
+        ld      a,c
+        cp      2
+        jr      c,.qdead
+        ld      a,(EPCN+2)              ; both sides' knights ORed: 2 only for two knights of one side
+        ld      b,a
+        ld      a,(EPCN+10)
+        or      b
+        cp      2
+        jr      nz,.qlive
+.qdead: ld      hl,8000h
+        ret
+.qlive:
+        ENDIF
+        ex      de,hl                   ; HL = eg
 .q8:    ex      de,hl                   ; DE = RV, white's view
         ld      a,(ENDG)                ; the end-game terms (ENDG still from SETEND; the 6510's PPMG 0
         cp      80h                     ; order: PPEV1, then MUEV; both are sums)
@@ -1180,7 +1431,49 @@ HMEV:   ld      a,(HMC)
 ;   In:       DE, the slots, PPOK/PPCV.  Out: DE.
 ;   Clobbers: AF, BC, HL.
 ;------------------------------------------------------------------------------
-PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no capture or pawn
+PPEV:
+        IF FPST
+        ld      hl,(PPSP)               ; (FPST) the path's kept term: its kings and side, its value, its pawn part
+        ld      a,(hl)
+        or      a
+        jr      z,.new
+        ld      a,(PLIST)
+        inc     l
+        cp      (hl)
+        jr      nz,.kp
+        ld      a,(PLIST+16)
+        inc     l
+        cp      (hl)
+        jr      nz,.kp
+        ld      a,(PHASE)               ; (FPPS, below)
+        or      a
+        jr      nz,.hit
+        ld      a,(STM)
+        inc     l
+        cp      (hl)
+        jr      nz,.kp
+.hit:   ld      a,l
+        or      3
+        inc     a
+        ld      l,a
+        ld      a,(hl)
+        add     a,e
+        ld      e,a
+        inc     l
+        ld      a,(hl)
+        adc     a,d
+        ld      d,a
+        ret
+.kp:    push    de                      ; (FPPC, below)
+        ld      a,l
+        or      7
+        ld      l,a
+        ld      d,(hl)
+        dec     l
+        ld      e,(hl)
+        jp      .kq
+        ELSE
+        ld      a,(PPOK)                ; the term kept since it was made: no capture or pawn
         or      a                       ; move made or taken back since (the 6510's PPOK)
         jr      z,.new
         IF FPPK
@@ -1217,6 +1510,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         jp      .kq
         ELSE
 .kp:    EQU     .new
+        ENDIF
         ENDIF
 .new:   ld      h,EPCNH
         ld      l,EPCNL+1
@@ -1266,8 +1560,38 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         and     7
         dec     a
         jr      nz,.s1                  ; no pawn there now (taken, or promoted)
+        IF FPPY
+; (FPPY) the same masks with HL for the mask's address: BC stays the list's pointer, and the test gets square and slot
+        ld      a,l
+        ld      h,e
+        push    hl
+        ld      h,HIGH PPW
+        and     10h
+        ld      a,e
+        jr      nz,.s1b
+        and     7                       ; white: (7 - rank) x 16 into PPW + file + 1
+        add     a,LOW PPW + 1
+        ld      l,a
+        ld      a,e
+        cpl
+        and     70h
+        cp      (hl)
+        jr      c,.s1                   ; the mask keeps the highest
+        ld      (hl),a
+        jr      .s1
+.s1b:   and     7                       ; black: rank x 16 into PPB + file + 1
+        add     a,LOW PPB + 1
+        ld      l,a
+        ld      a,e
+        and     70h
+        cp      (hl)
+        jr      c,.s1
+        ld      (hl),a
+        jr      .s1
+        ELSE
         push    hl                      ; the pawn's slot, for the test
         push    bc
+        ENDIF
         ELSE
         ld      hl,PLIST+31             ; slots 31 .. 1 (16, the black king, is no pawn either)
         ld      d,BRDH
@@ -1278,6 +1602,7 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         jr      nz,.s1n                 ; not a pawn
         push    hl                      ; the pawn's slot, for the test
         ENDIF
+        IF !FPPY
         ld      b,HIGH PPW
         ld      a,e
         and     7
@@ -1298,9 +1623,12 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         jr      nc,.s1n                 ; the mask keeps the highest
         ld      a,e
         ld      (bc),a
+        ENDIF
         IF FPPL
+        IF !FPPY
 .s1n:   pop     bc
         jr      .s1
+        ENDIF
 .s1e:
         ELSE
 .s1n:   dec     l
@@ -1308,18 +1636,33 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
         ENDIF
         ld      de,0
         IF FPPC
+        IF FPST
+        ld      hl,(PPSP)
+        ld      a,l
+        or      8
+        ld      l,a
+        ld      (hl),e
+        ELSE
         ld      a,e
         ld      (PPLST),a               ; (FPPC) no passer listed yet
+        ENDIF
         ENDIF
         IF PEND & 1
         call    PENDA                   ; (PEND bit 0) a pawn ending: DE = (white's pawns - black's) x 2^PESS
         ENDIF
+        IF FPPY
+.s2:    pop     bc                      ; C = a pawn's slot, or the end mark 0; B = its square
+        ld      a,c
+        or      a
+        jr      z,.s2e
+        ELSE
 .s2:    pop     hl                      ; a pawn's slot (L), lowest first, or the end mark 0
         ld      a,l
         or      a
         jr      z,.s2e
         ld      c,a                     ; C = the slot
         ld      b,(hl)                  ; B = its square
+        ENDIF
         ld      h,HIGH PPW
         ld      a,b
         and     7
@@ -1480,12 +1823,40 @@ PPEV:   ld      a,(PPOK)                ; the term kept since it was made: no ca
 .pbd:                                   ; (FPBB) PBPASS's result joins here
         ENDIF
         IF FPPC
+        IF FPST
+        ld      hl,(PPSP)
+        ld      a,l
+        or      6
+        ld      l,a
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        ELSE
         ld      (PPCV0),de              ; (FPPC) the pawn part, then the kings' part over the list
+        ENDIF
 .kq:    call    PPKQ                    ; DE += PKONE of each kept passer (ppk.asm)
         ENDIF
+        IF FPST
+        ld      hl,(PPSP)               ; (FPST) kept: the mark, the kings, the side to move, the value
+        ld      (hl),1
+        inc     l
+        ld      a,(PLIST)
+        ld      (hl),a
+        inc     l
+        ld      a,(PLIST+16)
+        ld      (hl),a
+        inc     l
+        ld      a,(STM)
+        ld      (hl),a
+        inc     l
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        ELSE
         ld      (PPCV),de               ; kept: PPOK = 1
         ld      a,1
         ld      (PPOK),a
+        ENDIF
         IF FPPK && !FPPC                ; (FPPK) the kings the kept term was made for (with FPPC: PPKQ keeps them)
         ld      a,(PLIST)
         ld      (PKKW),a
@@ -2001,7 +2372,8 @@ MUT2:
 ;
 ; [1] T. Michniewski, "Simplified Evaluation Function", Chess Programming Wiki.
 ;------------------------------------------------------------------------------
-SIDEOK: ld      d,0                     ; D = queens
+        MACRO   SIDEOKB                 ; (SIDEOK's body: assembled here, or with FOVS in ovl.asm)
+        ld      d,0                     ; D = queens
         ld      e,0                     ; E = other material (R 5, N/B 3)
         ld      b,16
 .so1:   ld      h,PLISTH
@@ -2042,6 +2414,10 @@ SIDEOK: ld      d,0                     ; D = queens
         ret     c
         xor     a
         ret
+        ENDM
+        IF !FOVS
+SIDEOK: SIDEOKB
+        ENDIF
 ; SETEND: ENDG = 80h (the end-game king table) when both sides qualify by
 ; SIDEOK, else 08h.
 SETEND: ld      c,0

@@ -1,5 +1,52 @@
 # Changelog
 
+## 2026.3, 20 Dec 2026: the 128K tape, with the engine Xaver IV
+
+The tape `calcsim-chess-zx128-2026.3.tap`, the first release for the ZX Spectrum 128K and +2. The keys, levels and board are
+the 48K tape's.
+
+- **The table in two RAM banks:** 32 KB in banks 4 and 6, paged in only inside the table's own routines.
+- **The analysis strip** below the board: an evaluation bar with the score, the depth, nodes and seconds, and the moves the
+  engine expects. A short tone tells that it has moved.
+- **The engine Xaver IV**, new against the Xaver III.1 of CalcSim Chess MSX 2026.6:
+  - **Faster, with the same trees:** 13,319 to 11,654 T-states a node on 250 positions from games (12.5 % fewer), contention
+    and interrupt counted. Among the steps: a quiet move at the last ply that cannot raise the score is settled without
+    making it on the board (`FPMK`); a capture's child is checked for its standing score before its search frame is built
+    (`FCH0`); the exchange on a square ends at the first defender where that decides its sign (`FSEEF`); the engine's stack
+    lies in memory the ULA does not slow (`FSTK`).
+  - **Piece-square tables for the position's pawns and kings** (`FRTB`), filled at the start of each search from table sets
+    in RAM bank 3.
+  - **Three corrections.** The fifty-move rule counts inside the search: a position with a half-move clock of 100 is a draw
+    unless the side to move is in check (calcsim #4519). King against king, king and one minor piece against king, and king
+    and two knights against king are draws in the evaluation (#4520). The guard of the move list asks whether the list of the
+    position at hand still fits (#4521).
+  - **Two corrections for memory that is not empty at the start.** The engine clears the byte that could hide captures
+    before its first search (#4557), and a leftover entry of its table no longer leads it to address 0 (#4593).
+  - **Not on the Spectrum:** Xaver III.1's avoid list, for which the engine's window has no room, the K+P v K bitbase and the
+    opening book.
+- **Measured.** Against Quirkafleeg 128K 1.0, 1,000 games at AVG10: 656 of 978 points, +124 Elo, 95 % interval +103 to
+  +147. CalcSim Chess ZX Spectrum 128K 2026.3 is stronger than Quirkafleeg 128K 1.0 at 10 s a move under these
+  conditions. 22 games stopped at a ply limit were not scored; counted as draws they give +121 (+100 to +142), as losses
+  +112 (+91 to +134). Against the project's own previous engine, Xaver III.1 on the same machine (not a released version
+  of this program): +77.7 Elo, 95 % interval +64.1 to +91.5 (998 pairs of games, AVG10).
+- **Known point: a shift let go before its key is taken as a second key** (calcsim #4611). An arrow then also leaves a 5,
+  6, 7 or 8 in the typed line, DELETE takes two characters and `?` gives "?c". No move is made by it; ENTER as a rule answers
+  "Not a move or a command" and clears the line. To avoid it, let go of the key first, then the shift. Measured on this tape with
+  eight keys at the board and in the set-up: with the shift up 2, 4 or 10 frames early in 48 of 48 cases, with 1 frame in
+  none of 16.
+- **Known point: keys that overlap in fast typing** (calcsim #4611). When the second of two keys goes up before the first, the
+  line can get a character too many or too few: "e2" becomes "e2e", "h5" becomes "h". No move is made by it; ENTER answers
+  "Not a move or a command". To avoid it, let go of one key before the next; `0` takes the last character back. Measured on
+  this tape: ten pairs of keys, wrong in 10 of 10 cases with the second key up first, in none of 10 with the first key up
+  first; 17 moves with such a pair at the end, none played.
+- **Two limits of the clock and of INFIN** (calcsim #4649), in both tapes. At INFIN the engine moves by itself after 655 s,
+  the end of its time budget. The clocks have one digit for the hours: from 10 hours on a wrong character stands there, and after 18 h 12 min
+  the count starts again at 0.
+- **The 48K tape stays 2026.2 revision 2.** A 48K tape and an Interface 2 cartridge with Xaver III.1 are built from the same
+  source as tests; they call themselves 2026.x and are not released. In them the program's variables moved into the hidden
+  rows, its stack is 80 bytes (44 used at most, measured with every command), and the title line and the set-up's FEN writer
+  moved into the program (`src/textwarm.asm`).
+
 ## 2026.2 revision 2, 20 Dec 2026: the 48K tape, captures before the first search (calcsim #4557)
 
 The tape `calcsim-chess-zx-2026.2-r2.tap`. The engine is 2026.2's byte for byte; the program grows by 4 bytes. The title

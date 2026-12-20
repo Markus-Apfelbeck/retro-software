@@ -2025,21 +2025,4 @@ EDITEND:
         jp      SETSTAT
 
 ; the main loop's variables
-DSQ:      DB 0
-DCELL:    DW 0
-NUMLZ:    DB 0
-MVF:      DB 0                  ; PLAYMV's from and to (0x88)
-MVT:      DB 0
-MVP:      DB 0
-MVI:      DB 0
-MVPC:     DB 0
-MVCAP:    DB 0
-MVREC:    DW 0
-MVSTATE:  DB 0
-REPLAY:   DB 0
-EDSTM:    DB 0
-EDTMP:    DB 0
-LINELEN:  DB 0
-RESB:     DS R_PV + 6
-AVT:      DW 0                  ; the AVG level's A (ticks)
-EMPTY:    DS 32
+; (the variables DSQ .. EMPTY are main.asm's, in the BSS: 2026.3 moved them out of the program's image)

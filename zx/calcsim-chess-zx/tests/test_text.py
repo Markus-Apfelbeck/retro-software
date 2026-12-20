@@ -7,7 +7,7 @@ import re
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = [os.path.join(HERE, '..', 'src', f) for f in ('text.asm', 'textcold.asm')]
+SRC = [os.path.join(HERE, '..', 'src', f) for f in ('text.asm', 'textcold.asm', 'textwarm.asm')]
 
 
 def strings():
