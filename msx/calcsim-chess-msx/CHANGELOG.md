@@ -51,7 +51,7 @@ Xaver III.1 and its data files are 2026.6 revision 2's byte for byte.
   video memory while the files load and is then copied to its place (`AVPUT`, `main.asm`). The resident part ends at C000h,
   its limit: 8 bytes are left in front of the last tables, and 8 in the page-0 block of the frame interrupt. A longer
   addition needs space first; the build stops when either limit is passed.
-- `AVGLV=0 sh build.sh` builds 2026.6 revision 2 byte for byte, without the three key fixes.
+- `AVGLV=0 sh build.sh` builds 2026.6 revision 2 byte for byte, without the fixes named above.
 - **Known limits:**
   - The keyboard is read once a frame. A key let go and pressed again between two readings counts as one press; F2 and then
     SHIFT+F2 that fast change the language once and start no new game. 2026.6 revision 2 does the same.
