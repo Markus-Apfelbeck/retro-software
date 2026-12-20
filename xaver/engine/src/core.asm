@@ -804,6 +804,14 @@ PEQH    EQU 2
         DISPLAY "FPST is written for FPPX, FPPC, FPPS, FPPF, FPPY, FPKX, FSEEF, FUST and both of PEND's terms, without FPBB"
         ASSERT  0
         ENDIF
+; FOVS: SIDEOK, which runs once a THINK, in OVLU instead of the window (ovl.asm), and AKSTEP left out: room for a term.
+        IFNDEF FOVS
+        DEFINE FOVS FPST
+        ENDIF
+        IF FOVS && !FPST
+        DISPLAY "FOVS's chunk follows FPST's (ovl.asm)"
+        ASSERT  0
+        ENDIF
         IF (FTHS && (FTHG || !FTHR)) || (FPKX && FPKU)
         DISPLAY "FTHS replaces FTHR's slot walk (not FTHG's), FPKX PICK without FPKU"
         ASSERT  0

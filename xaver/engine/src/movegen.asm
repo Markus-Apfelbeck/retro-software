@@ -296,6 +296,8 @@ ATTKD:  ld      c,a                     ; C = the square
         jr      RAYD
 
 ; AKSTEP - is piece B on square C + one of the steps at DE (0-terminated)? Clobbers AF, DE, L.
+; (Nothing calls it since the steps are unrolled; FOVS leaves it out.)
+        IF !FOVS
 AKSTEP: ld      a,(de)
         or      a
         ret     z
@@ -307,6 +309,7 @@ AKSTEP: ld      a,(de)
         ld      a,(hl)
         cp      b
         jr      nz,AKSTEP
+        ENDIF
 AKYES:  ld      a,1
         or      a
         ret

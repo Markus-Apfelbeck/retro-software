@@ -190,6 +190,15 @@ OVLU4E:
         ASSERT  OVLU4E - OVLU4S <= 128 && OVLU4E <= OVLUE, "ovl.asm: chunk U4"
         DISPLAY "FOVL OVLU with U4: ", /D, OVLU4E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
         ENDIF
+        IF FOVS
+        OVLCHUNK ZB2 + 0B00h, OVLU4E    ; chunk U5, the lower half of code 11's page
+OVLU5S:
+SIDEOK: SIDEOKB
+OVLU5E:
+        ENT
+        ASSERT  OVLU5E - OVLU5S <= 128 && OVLU5E <= OVLUE, "ovl.asm: chunk U5"
+        DISPLAY "FOVL OVLU with U5: ", /D, OVLU5E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        ENDIF
         ENDIF
         ENDIF
 
@@ -226,6 +235,11 @@ OVLCP:  ld      hl,PSTPG1
         ld      hl,ZB2 + 0A00h          ; U4
         ld      bc,OVLU4E - OVLU4S
         ldir
+        IF FOVS
+        ld      hl,ZB2 + 0B00h          ; U5
+        ld      bc,OVLU5E - OVLU5S
+        ldir
+        ENDIF
         ENDIF
         ENDIF
         ENDIF

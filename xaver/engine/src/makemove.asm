@@ -424,7 +424,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 .mk6:
         IF FVD8
 ; FVD8: the mover's material is in both of his values, so the change of a score is the difference of two table
-; bytes, and over a real move it fits one signed byte (the table's check in tables.asm: at most 97). The low bytes
+; bytes, and over a real move it fits one signed byte (at most 97 over both table sets, 20 Dec 2026; nothing checks it here: new tables must keep it below 128). The low bytes
 ; give it. A promotion changes the material and castling moves two pieces: both go to .v16.
         ld      a,ixl
         and     47h
@@ -2371,7 +2371,8 @@ MUT2:
 ;
 ; [1] T. Michniewski, "Simplified Evaluation Function", Chess Programming Wiki.
 ;------------------------------------------------------------------------------
-SIDEOK: ld      d,0                     ; D = queens
+        MACRO   SIDEOKB                 ; (SIDEOK's body: assembled here, or with FOVS in ovl.asm)
+        ld      d,0                     ; D = queens
         ld      e,0                     ; E = other material (R 5, N/B 3)
         ld      b,16
 .so1:   ld      h,PLISTH
@@ -2412,6 +2413,10 @@ SIDEOK: ld      d,0                     ; D = queens
         ret     c
         xor     a
         ret
+        ENDM
+        IF !FOVS
+SIDEOK: SIDEOKB
+        ENDIF
 ; SETEND: ENDG = 80h (the end-game king table) when both sides qualify by
 ; SIDEOK, else 08h.
 SETEND: ld      c,0
