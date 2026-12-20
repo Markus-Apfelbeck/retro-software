@@ -398,14 +398,25 @@ ANIM	; from: the piece leaves its square in the bitmap and flies as sprites
 	bpl +
 	ldx CAPSQ		; en passant: the captured pawn's square
 	jsr DRAWSQ
-+	lda MFLG
-	and #$40
+!if FCASR {
++	bit MFLG		; castling (bit 6): the rook's two squares. DRAWSQ works in T0-T5, so the second square is asked
+	bvc +			; for again: CASROOK returns with A = T1. The same 19 bytes as the form below: nothing moves
+	jsr CASROOK
+	ldx T0
+	jsr DRAWSQ
+	jsr CASROOK
+	tax
+	jsr DRAWSQ
+} else {
++	lda MFLG		; (2026.2, 2026.3) T1 is DRAWSQ's cell column by the second LDX: the rook's new square stays empty
+	and #$40		; on the screen until the next full redraw
 	beq +
 	jsr CASROOK
 	ldx T0
 	jsr DRAWSQ
 	ldx T1
 	jsr DRAWSQ
+}
 +	lda #$ff		; all fills from the board again
 	sta HIDE1
 	sta HIDE2
@@ -2072,6 +2083,37 @@ BITS	!byte 1, 2, 4, 8, 16, 32, 64, 128
 INLX	!for i, 0, 7 { !byte 32 + 24 * i }
 INPTR	!for i, 0, 7 { !byte SPRIN + i }
 INMASK	!byte 0			; the input line's sprites with ink (RENDIN)
+; (LEO VII.2) the game's cells live in KILLS' unused tail (engine.a: THINK clears only the 160 bytes of the MAXPLY
+; plies it reads; KILLT): RAM only, nothing in the load image, the same order and sizes as before, when they were
+; !fill bytes here. NEWGAME clears LOST .. STEND before any reader. 85 bytes (93 with FINC) out of the code window.
+!if KILLT {
+KTCELL	= KILLS + 4 * MAXPLY
+LOST	= KTCELL		; captured pieces: side * 8 + type code (16)
+PROMO	= KTCELL + 16		; promotions: side * 8 + type code of the new piece (16)
+LOST0	= KTCELL + 32		; LOST and PROMO at the record's start (0 until a compaction, CAPCMP; 16)
+PROMO0	= KTCELL + 48		; (16)
+MVOFS	= KTCELL + 64		; full moves gone from the record (CAPCMP; 2)
+CLKS	= KTCELL + 66		; seconds: White, Black (4)
+CLKSUB	= KTCELL + 70		; (2)
+!if FINC {			; (FINC) the program's machine clock on the increment level, cleared with the game
+MUSED	= KTCELL + 72		; frames used, every program move from T0 (the opponent's last key) to T1 (the reply shown; 3)
+PMV	= KTCELL + 75		; program moves completed (one increment each; 2)
+FMV	= KTCELL + 77		; 1 from PRESET to T1SET: a program move is under way
+KTST	= KTCELL + 78
+} else {
+KTST	= KTCELL + 72
+}
+; (LEO II item 6) the statistics, cleared with the game (NEWGAME's loop)
+STN	= KTST			; the program's searches (2)
+STD	= KTST + 2		; the sum of their depths (2)
+STNOD	= KTST + 4		; the sum of their nodes (4)
+STF	= KTST + 8		; the sum of their frames (3)
+STMAX	= KTST + 11		; the longest decision (frames; 2)
+STEND	= KTST + 13
+STT	= KTST + 13		; the decision's start, then its frames (not cleared: STT0 sets it; 2)
+KTEND	= KTST + 15
+!if KTEND > KILLS + $100 { !error "the game's cells run past KILLS' page" }
+} else {
 LOST	!fill 16, 0		; captured pieces: side * 8 + type code
 PROMO	!fill 16, 0		; promotions: side * 8 + type code of the new piece
 LOST0	!fill 16, 0		; LOST and PROMO at the record's start (0 until a compaction, CAPCMP)
@@ -2092,6 +2134,7 @@ STF	!fill 3, 0		; the sum of their frames
 STMAX	!word 0			; the longest decision (frames)
 STEND
 STT	!word 0			; the decision's start, then its frames (not cleared: STT0 sets it)
+}
 CLKROW	!byte PR_WCLK, PR_BCLK
 LISTF	!word 0
 LROW	!byte 0

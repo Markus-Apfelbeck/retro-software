@@ -31,6 +31,7 @@ R11	!scr "1/2 time", 0
 ; more than the panel's 14 columns (26-39; column 25 is the frame), so the panel reads "CHESS64 LEOVII": the string
 ; keeps its length and no stored image moves. RELEASE, the loader and SCHEAD carry the full name.
 ; LEO VII.1 (19 Dec 2026, a point release): the panel keeps "CHESS64 LEOVII"; the loader and SCHEAD read "CHESS64 LEO VII.1".
+; LEO VII.2 (2026.4, a point release again): the panel keeps "CHESS64 LEOVII"; the loader and SCHEAD read "CHESS64 LEO VII.2".
 MTITLE	!scr "CHESS64 LEOVII", 0
 !if FSCORE {			; (LEO II) the score file's notes (SAVESC; offsets from SCMSG)
 SCMSG	!scr "saved S-", 0

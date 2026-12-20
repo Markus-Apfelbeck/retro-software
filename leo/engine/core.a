@@ -68,6 +68,11 @@ H013E	jmp H013E		; game over
 !if COREBASIC {
 !source "engine/san.a"
 }
+!ifndef FKDT { FKDT = 0 }
+!if FKDT {
+!align 255, 0			; (LV 72, FKDT) the king distance table, page-aligned after the core's code
+!source "engine/kdt.a"
+}
 CODEEND
 !if COREBASIC {
 !if CODEEND > RAM { !error "code runs into the work area" }

@@ -136,7 +136,13 @@ ASKNAME	ldx #22
 NAMETO	= 4			; the wait for the first key, in steps of 256 jiffies (about 17 s)
 NAMEQ	!text "YOUR NAME? "
 NAMEQE
+; (2026.4) the title screen by the engine version: LV 72 (the default) "CHESS64 LEO VII.2"; LV 71 the 2026.3 screen
+!ifndef LV { LV = 72 }
+!if LV >= 72 {
 !source "program/loadscr.a"
+} else {
+!source "program/loadscr-vii1.a"
+}
 
 STAGE2LD
 !pseudopc $c000 {
