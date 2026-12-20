@@ -215,7 +215,8 @@ evaluation took a lone bishop for an advantage of about three pawns. All three w
 before the release and after the two matches above, whose figures therefore belong to the build without them. The
 corrections change nothing where the defects could not act: on 1,918 gate positions the move, score and node count are
 the same except on 22, each with a draw by one of the two rules in its tree. Against that build, at the same level and
-with pondering on, the corrected one scored @NRHIST@ (match running)
+with pondering on, the corrected one scored 2,020/4,000 (+1,465 =1,110 −1,425), +3.5 Elo
+[−3.6, +10.6] over 4,000 games. The interval holds 0 and excludes a loss of 10 Elo, the bound set before the match.
 
 The release tests were run again on the corrected build, all of them, on the bytes that are released.
 

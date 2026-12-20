@@ -52,7 +52,8 @@ stated. `docs/HISTORY.md` tells the story behind them.
     fixed-depth search. Both rules are also tested on 19 positions made for them. They cost 41 bytes and up to 0.1 %
     of the time on positions where they change nothing.
   - Measured against LEO VII.2 without them at the 15 s level, pondering on, the match form's engine on both sides,
-    pre-registered, fixed length: @NRLONG@ (match running)
+    pre-registered, fixed length: 2,020/4,000 (+1,465 =1,110 −1,425), +3.5 Elo [−3.6, +10.6]. The interval
+    holds 0 and excludes a loss of 10 Elo, the bound set before the match.
 - **The castled rook on the screen** (calcsim #4569). In 2026.2 and 2026.3 the rook vanished from the picture when a
   side castled, until the board was next drawn as a whole; the game itself was right. The routine that draws a square
   works in the zero-page cell in which the caller kept the rook's new square. The exhibit now asks for that square
