@@ -25,6 +25,7 @@
 region zp.engine        $02          $90            res
 region zp.shell         $90          $da            res
 region zp.engine2       $da          $e0            res
+region zp.speed2        $e0          $f0            search                  # (LEO VII.2) the SEE and passed-pawn cells in zero page, search-time (engine/vars.a)
 region zp.irq           $fc          $ff            res
 region stack            $0100        $0200          res                     # (FNSTK: the null move's cells on it)
 region kernal.work      $0200        $02a7          res                     # KERNAL input buffer and cells (KLOAD's calls)
@@ -40,7 +41,7 @@ region bootdrive        $03f1        $03f2          res                     # NA
 # ---------------- $0400-$5FFF
 region cold             $0400        COLDEND        res main when has('COLDLD')
 region cr1cr8           CR1          CR8+8          res main when TABGEN
-region seel             SLSQ         SLEND+2        search   when FSEEL   # SEELVA's attacker lists in the default screen's unused tail
+region seel             SLSQ         SLBASE+$62     search   when FSEEL   # SEELVA's attacker lists in the default screen's unused tail (SLEND in zero page since LEO VII.2)
 region cxs              CXMV         CXMV+2         search   when FCXS   # CXSAFE's two-byte move entry for SEE, after SEELVA's lists
 region orx              ORCNT        ORCNT+1        search   when FORX   # ONEREP's count of legal moves
 region code             $0801        CODEEND        res
@@ -51,17 +52,23 @@ region satk             SATK         SATK+$100      res main   # the attack geom
 region brd              BRD          BRD+$100       res
 region dirt             DIRT         DIRT+$100      res
 region snap             SNAP         SNAP+256+POSLEN res
+region psl              PSLW         PSLW+18        res                     # (LEO VII.2) PPNEW's pawn slot lists (CALCSC), SNAP's alignment tail
+region pcl              PCLW         PCLW+18        search                  # (LEO VII.2) the passer lists of the kept-pawns path, GKEYS' unused tail $6DE2-$6DF3
 region vars             VARS         CAND+32        res
 region g16              CMF          G16END         res main when has('G16LD')
 region cmf              CMF          CMF+$80        res      when FCM
 region inbuf            INBUF        INBUF+$80      res      when FCONS
 region cmt              CMT          CMT+$80        res      when FCM
-region kills            KILLS        KILLS+$100     res
+region kills            KILLS        KILLS+$100     res      when not KILLT
+region kills            KILLS        KILLS+4*MAXPLY res     when KILLT       # (LEO VII.2) THINK clears the MAXPLY plies' killers only
+region ktcell           KTCELL       KTEND          res      when KILLT       # (LEO VII.2) the shell's game cells (program/disp.a) in KILLS' tail
 region game             GAME         GAME+1200      res
-region gkeys            GKEYS        GKEYS+802      res
+region gkeys            GKEYS        GKEYS+802      res      when not FNOGK   # FNOGK (the match form): no game keys; the RAM is free
+region codeg            CGRUN        CGEND          res main when CODEG     # (LEO VII.2) engine/san.a, program/tmq.a and KDT in GKEYS' RAM (FNOGK)
 region undo             UNDO         UNDO+UNDOPL*UPL res
 region frames           FRAMES       FRAMES+11*$40  res
 region fqv              QVC          MVSTK          res                     # FQV / FASP / FCWA cells
+region keyq             QVC          QVC+32         res      when KEYQX       # (LEO VII.2) the shell's type-ahead queue in FQV's unused cells
 region mvstk.root       MVSTK        MVSTK+220*4    res                     # the root's legal moves (GENLEG, the shell reads them)
 region mvstk.search     MVSTK+220*4  MVEND          search
 region sczp             SCZP         SCZP+$2d       ui:end   when FSCORE|FSTDISK   # the shell's $90-$BC during KERNAL calls
@@ -76,6 +83,7 @@ region sanbuf           SANBUF       SANBUF+$c80    res
 region cpcold           CPCOLD       CPCOLD+CPCOLD1-CPCOLD0 res when FCOP
 region hires            HIRUN        HIEND          res main when CODEHI   # the resident high block (its code)
 region hicopy           HIEND        HIRUN+$300     start main when CODEHI   # MAIN's copy writes all 3 pages; the rest is free after the start-up
+region avoid            AVRUN        AVEND          res main when has('AVLD')   # (LEO VII.2) RAVOID and the avoid list AVT in the high block's copy
 region engcells         $8fa0        $9000          res                     # FEP, FMU, FPP, VK*, KQ, FKZ cells
 region zob              ZOB          ZOB+$1000      res
 region zgk              ZGK          ZGK+$800       res
@@ -137,7 +145,11 @@ load g16                G16LD        G16LD+G16END-CMF when has('G16LD')
 load g8                 G8LD         G8LD+G8END-$cca0 when has('G8LD')
 load startup            STARTLD      STARTEND       when STREL
 load hires              HILD         HILD+HILEN     when CODEHI
+load codeg              CGLD         CGLD+CGLEN     when CODEG
+load avoid              AVLD         AVLD+AVLEN     when has('AVLD')
 load sta                STALD        STALD+STAEND-STARUN when has('STALD')
 load sav                SAVLD        SAVLD+SAVEND-SAVRUN when has('SAVLD')
 
-# ---------------- declared overlaps (none needed so far)
+# ---------------- declared overlaps
+share keyq fqv (LEO VII.2) FQV is not in this release: its cells are unused, the type-ahead queue lives there
+share hicopy avoid (LEO VII.2) the avoid block lies in the high block's three-page copy on purpose: that copy is what puts it at AVRUN, and no start-up code runs there

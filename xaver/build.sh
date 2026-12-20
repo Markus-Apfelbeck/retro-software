@@ -2,7 +2,8 @@
 # xaver/build.sh - assembles the Xaver chess engine (engine/src/core.asm) for every machine profile and checks each
 # binary against engine/SIGNATURES (sha256). One source serves every machine; a profile is a set of assembler options
 # (core.asm: MACH selects the memory map and the banking, XV the engine's option set). The profiles:
-#   msx      core.bin    MACH 0, XV 4: Xaver III.1 for the MSX (CalcSim Chess MSX 2026.6), 0100h-3FFFh
+#   msx      core.bin    MACH 0, XV 4, FTTOB 1: Xaver III.1 for the MSX (CalcSim Chess MSX 2026.6 revision 2), 0100h-3FFFh
+#   msx-xv4  xaver31.bin MACH 0, XV 4: the same without the cure FTTOB (2026.6), for its signature
 #   msx-xv3  xaver3.bin  MACH 0, XV 3: Xaver III (2026.5), for its signature
 #   msx-xv2  xaver2.bin  MACH 0, XV 2: Xaver II (2026.4), for its signature
 #   msx-xv1  xaver1.bin  MACH 0, XV 1: Xaver 1 (2026.2, 2026.3), for its signature
@@ -11,10 +12,11 @@
 #                        (CalcSim Chess ZX Spectrum 2026.2, its 48K tape and cartridge)
 #   zx128    zx128.bin   MACH 2, XV 3: the ZX Spectrum 128K, the table in RAM banks paged in at C000h by the table's routines
 #                        (CalcSim Chess ZX Spectrum 2026.2's 128K tape, in test; TTCLR's fix of 2026.3 changed it, #4514)
-#   zx48t31  zx48t31.bin MACH 1, ZXTT 1, XV 4, FAVD 0: Xaver III.1 on the 48K without the avoid list (CalcSim Chess ZX
-#                        Spectrum 2026.3, its 48K tape and cartridge)
-#   zx12831  zx12831.bin MACH 2, XV 4, FAVD 0: the same on the 128K (2026.3's 128K tape)
-#   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0: Xaver IV on the 128K, in test: the corrections and the speed options
+#   zx48t31  zx48t31.bin MACH 1, ZXTT 1, XV 4, FAVD 0: Xaver III.1 on the 48K without the avoid list (a 48K tape
+#                        and cartridge in test, no release)
+#   zx12831  zx12831.bin MACH 2, XV 4, FAVD 0: the same on the 128K; never released, the engine Xaver IV was measured against
+#   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0, FPMK 1, FRTB 1: Xaver IV on the 128K (CalcSim Chess ZX Spectrum 2026.3, its 128K
+#                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
@@ -70,7 +72,8 @@ profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
 profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
 profile zx48t31.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 --lst=../build/zx48t31.lst
 profile zx12831.bin -DMACH=2 -DXV=4 -DFAVD=0 --lst=../build/zx12831.lst
-profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFRTB=1 --lst=../build/zx128iv.lst
-profile core.bin --lst=../build/core.lst
+profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 --lst=../build/zx128iv.lst
+profile xaver31.bin -DXV=4
+profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
 python3 -B -m unittest discover -q -s "$here/tests" || exit 1

@@ -1,4 +1,4 @@
-; CalcSim Chess C64 - 2026.3, engine LEO VII.1: the exhibit form.
+; CalcSim Chess C64 - 2026.4, engine LEO VII.2: the exhibit form.
 ; The program as it ships on the play disk (the file CHESS64.MAIN) and in the museum's C64 exhibit: the LEO VII
 ; engine, the opening books in RAM, pondering on at start, the 15-second level as an average (14.0 s of credit a
 ; move, at most 32 s for one move, at most 14.8 s a move of machine time on average), the score file and the statistics as disk overlays (CHESS64.SAV, CHESS64.STA).
@@ -8,7 +8,7 @@
 ; The switches below are the ones the sources still read (in the code, in a guard or in tools/memmap.txt); every
 ; other feature of the release is fixed code. docs/BUILD-NOTE.md lists the switches of the three forms side by side.
 ;
-; the engine, LEO VII.1 (the same search in the three forms; the steps of LEO VII and LEO VII.1 are fixed code)
+; the engine, LEO VII.2 (the same search in the three forms; the steps of LEO VII, VII.1 and VII.2 are fixed code)
 FQS	= 1	; quiescence pruning: the delta margin and the exchange test
 FSEE	= 1	; static exchange evaluation in the capture search (+35.6 Elo in self-play, 11 Dec 2026)
 FSEEL	= 1	; SEE through per-side attacker lists, built once per call (the same trees, about 3 % less time a node)
@@ -20,7 +20,6 @@ EPK1V	= 16	; the mop-up for the side with mating material: per step of the weak 
 EPK2V	= 8	; ... and per step the kings come closer
 FSBX	= 1	; speed, the same trees: the vertical rays by SBX
 FSENT	= 1	; speed, the same trees: the sentinel board (the slot column at BRD + $88)
-FAKU	= 1	; ATTKD's rook rays unrolled, the others as loops: the same search; all eight no longer fit (2026.3)
 ; the program around it
 FBOOK2	= 1	; the opening books in RAM, both colours
 FPON	= 1	; pondering: the program thinks on the opponent's time ...
@@ -32,4 +31,19 @@ SLBASE	= $8e00	; the SEE lists in the high block's tail
 FSCORE	= 1	; the score file on the play disk
 FSTDISK	= 1	; the statistics' display as the disk overlay CHESS64.STA
 NOCOPTXT = 1	; the visitor's texts of a build without the co-processor (status row, help line)
+; (2026.4) LEO VII.2 is LV 72, this form's default; -DLV=71 assembles the 2026.3 form (LEO VII.1) byte for byte
+!ifndef LV { LV = 72 }
+!if LV >= 72 {
+FAKU	= 2	; ATTKD's eight rays unrolled: the same search (2026.4: room again)
+FGU	= 4	; (LEO VII.2) GEN's captures-only slot loop unrolled 4 times: the same search
+FPPS	= 2	; (LEO VII.2) PPNEW's clear of the files' masks as a loop over files 1-8 (38 B less than unrolled)
+FPPC	= 2	; (LEO VII.2) the kept-pawns path's head as a shared subroutine (11 B less)
+FKDT	= 0	; (LEO VII.2) the king distances computed (KDT's 256 B have no room in a form with game keys)
+KILLT	= 1	; (LEO VII.2) the game's cells in the killer table's unused tail
+KEYQX	= 1	; (LEO VII.2) the type-ahead queue in unused engine cells ($74C0)
+CODESH	= 2	; (LEO VII.2) the move parser's part of the notation in the resident high block
+FCASR	= 1	; (2026.4) castling: the rook is drawn on its new square at once (program/disp.a)
+} else {
+FAKU	= 1	; (2026.3) ATTKD's rook rays unrolled, the others as loops: the same search
+}
 !source "chess64.a"

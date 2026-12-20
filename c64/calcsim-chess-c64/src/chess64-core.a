@@ -42,6 +42,7 @@ FCXS	= 1
 FCAPE = 1
 FNOGK = 1	; no 16-bit game keys (the harness never claims a repetition)
 LCDEF = 1440	; L = 24 s at 60 Hz: the level of LEO VII's self-play tests, about 24 s a move
+!ifndef LV { LV = 72 }		; (2026.4) LEO VII.2; -DLV=71 gives 2026.3's core (leo/engine/SIGNATURES)
 !source "engine/vars.a"
 !source "engine/sanzp.a"
 	* = $0801
@@ -59,6 +60,10 @@ H013E	jmp H013E		; game over
 !source "engine/engine.a"
 !source "engine/tables.a"
 !source "engine/san.a"
+!if FKDT {
+!align 255, 0			; (LEO VII.2) the king distance table, page-aligned after the core's code
+!source "engine/kdt.a"
+}
 CODEEND
 !if CODEEND > RAM { !error "code runs into the work area" }
 !if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }

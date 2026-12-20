@@ -1,24 +1,54 @@
 # Changelog
 
-## 2026.3, in test: the engine Xaver III.1
+## 2026.3, @RELEASE_DATE@: the 128K tape, with the engine Xaver IV
 
-- **The engine Xaver III.1**, the engine of CalcSim Chess MSX 2026.6, from the same source, on every image. Two of
-  its four changes reach the Spectrum:
-  - `FSPD2`, faster attack, exchange and check tests with the same search trees: 2.3 % fewer T-states a node on 1,000
-    game positions and 3.8 % fewer on 36 test positions (48K build, 2,048 nodes a position);
-  - `FSEEO`, losing captures searched after the quiet moves.
-- **Not on the Spectrum:** the root's avoid list (`FAVD`): the 128K engine's window has no room for it (31 bytes too
-  many), and the 48K's program needs its 305 bytes. The bitbase inside the search (`FKPS`) is in the engine but never
-  acts, because no bitbase is loaded.
-- **Checked node for node:** on the 36 + 1,000 test positions at 2,048 nodes the 48K engine gives the results of the MSX
-  build with the same options and the same 3.5 KB table, and the 128K engine those of the MSX build with a 128 KB
-  mapper; the port gates (perft, key and score, depths 2 to 4, mates, undo, repetition, key collisions, the soft stop)
-  agree too.
-- **Fixed (128K):** the table's clearing loop in `xaver/engine/src/tt.asm` compared its page counter with a wrong bound
-  (calcsim #4514). 2026.2's 128K tape, in test and never released, has the fault; the 48K images never used the loop.
-- **Room on the 48K:** the program's variables of `game.asm` moved out of the program's block into the hidden rows, its
-  stack is 80 bytes (44 used at most, measured with every command), and the title line and the set-up's FEN writer
-  moved into the program (`src/textwarm.asm`) in exchange for two status lines. Nothing on the screen changes.
+The tape `calcsim-chess-zx128-2026.3.tap`, the first release for the ZX Spectrum 128K and +2. The keys, levels and board are
+the 48K tape's.
+
+- **The table in two RAM banks:** 32 KB in banks 4 and 6, paged in only inside the table's own routines.
+- **The analysis strip** below the board: an evaluation bar with the score, the depth, nodes and seconds, and the moves the
+  engine expects. A short tone tells that it has moved.
+- **The engine Xaver IV**, new against the Xaver III.1 of CalcSim Chess MSX 2026.6:
+  - **Faster, with the same trees:** 13,319 to 11,654 T-states a node on 250 positions from games (12.5 % fewer), contention
+    and interrupt counted. Among the steps: a quiet move at the last ply that cannot raise the score is settled without
+    making it on the board (`FPMK`); a capture's child is checked for its standing score before its search frame is built
+    (`FCH0`); the exchange on a square ends at the first defender where that decides its sign (`FSEEF`); the engine's stack
+    lies in memory the ULA does not slow (`FSTK`).
+  - **Piece-square tables for the position's pawns and kings** (`FRTB`), filled at the start of each search from table sets
+    in RAM bank 3.
+  - **Three corrections.** The fifty-move rule counts inside the search: a position with a half-move clock of 100 is a draw
+    unless the side to move is in check (calcsim #4519). King against king, king and one minor piece against king, and king
+    and two knights against king are draws in the evaluation (#4520). The guard of the move list asks whether the list of the
+    position at hand still fits (#4521).
+  - **Two corrections for memory that is not empty at the start.** The engine clears the byte that could hide captures
+    before its first search (#4557), and a leftover entry of its table no longer leads it to address 0 (#4593).
+  - **Not on the Spectrum:** Xaver III.1's avoid list, for which the engine's window has no room, the K+P v K bitbase and the
+    opening book.
+- **Measured.** @P14_CHANGELOG@ Against the project's own previous engine, Xaver III.1 on the same machine (not a released
+  version of this program): +77.7 Elo, 95 % interval +64.1 to +91.5 (998 pairs of games, AVG10).
+- **The 48K tape stays 2026.2 revision 2.** A 48K tape and an Interface 2 cartridge with Xaver III.1 are built from the same
+  source as tests; they call themselves 2026.x and are not released. In them the program's variables moved into the hidden
+  rows, its stack is 80 bytes (44 used at most, measured with every command), and the title line and the set-up's FEN writer
+  moved into the program (`src/textwarm.asm`).
+
+## 2026.2 revision 2, 20 Dec 2026: the 48K tape, captures before the first search (calcsim #4557)
+
+The tape `calcsim-chess-zx-2026.2-r2.tap`. The engine is 2026.2's byte for byte; the program grows by 4 bytes. The title
+still reads "2026.2".
+
+- **Fixed: until the program's first search, captures could be missing from the list of legal moves.** One byte of the
+  engine's memory (`QSTG`, C488h, the stage of the move generator) was set only by a search. With any other value than
+  0 there, a legal capture was answered "Illegal move" with two players (M) or in a position set up with E, and the
+  program's first search from a set-up position did not see its captures. The first search of any kind, a hint
+  included, cured it.
+  - The 48K's ROM clears the byte at power-on and at a reset, so a tape loaded right after either plays correctly. It
+    stays as another program left it when this one is loaded with LOAD "" and no reset between, or after NEW when that
+    program had lowered RAMTOP (CLEAR).
+  - An ordinary game from the start position is not affected: the program's first reply is a search, and no capture is
+    possible before it.
+- The program now clears the byte once, after it has started the engine (`src/main.asm`, `START2`).
+- **Checked** on the emulated 48K with every byte from 6900h to FF57h random before LOAD "": the tape takes the capture
+  that 2026.2 refuses, and in two games against scripted moves (15 and 8 replies) its replies are those of 2026.2.
 
 ## 2026.2, 19 Dec 2026: the 48K tape released
 

@@ -309,14 +309,25 @@ EPCN	= $8fa0 + RP_8F		; (FEP) pieces by code (16); EPFC pawns by colour (0/8) + 
 MUA	= $8fdc + RP_8F		; (FMU) MUEV: white's and black's material, the weak king, temporaries ($8FDC-$8FE0)
 MUB	= $8fdd + RP_8F
 MUWK	= $8fde + RP_8F
+; (LEO VII.2, LV 72) the hottest absolute cells of SEE, SEELVA, SLMAKE, PPNEW and PKONE move to zero page $E1-$EF (the
+; C64 KERNAL screen editor's line table, which the C64 program does not use; set inside a search or by CALCSC before
+; they are read): PPOK, PPDF, PKS, PKF, PKT2 here, SEEN .. SEEEND, SLEND, PPNW and PPNB below. LV 70 and 71 keep
+; their addresses byte for byte. One cycle and one byte less per access; the same trees.
+!ifndef LV { LV = 71 }
+!if LV >= 72 { PPOK = $e7 } else {
 PPOK	= $8fe1 + RP_8F		; (LEO I, FPP without PPTAB) 1: PPCV is the current pawns' term
+}
+!if LV >= 72 { PPDF = $ed } else {
 PPDF	= $8fe2 + RP_8F		; (LEO VII) the pawns' part of the kept term is that of the last full scan (PPOKP)
+}
 KQ	= $8ff1 + RP_8F		; (LEO V) MAKE skips the key update when HMC < KQ (SRMV sets it, 0 otherwise); $8FF2 FKZ (LEO V), $8FF3 MTXW, $8FF4-$8FF8 the kings' terms of the passed pawns, $8FF9 the pawn endings, $8FFA the side to move of the kept passed-pawn term, $8FFB-$8FFF free
 PKKW	= $8ff4 + RP_8F		; (LEO VII) the kings PPEV's kept term was made for: White's, Black's
 PKKB	= $8ff5 + RP_8F
+!if LV >= 72 { PKS = $e8 : PKF = $e9 : PKT2 = $ea } else {
 PKS	= $8ff6 + RP_8F		; (LEO VII) PKONE: the stop square
 PKF	= $8ff7 + RP_8F		; (LEO VII) the passer's colour (X: 0, 16)
 PKT2	= $8ff8 + RP_8F		; (LEO VII) KDIST: the |file difference|
+}
 PEQA	= $8ff9 + RP_8F		; (LEO VII) PKONE: the passer's square across the rule of the square
 PKST	= $8ffa + RP_8F		; (LEO VII.1) the side to move PPEV's kept term was made for (0, 8)
 NCMASK	= NCMK + 1	; NODEC's clock-check mask: $0F every 16 nodes, 0 every node near TLIMIT;
@@ -349,13 +360,22 @@ SEEG	= $bfc0 + RP_BF		; gain list (32, signed, pawn units)
 ; of the search (a cycle profile at depth 4, 36 positions: SEEBS 0.76 M reads, SEET 0.65 M; SLMAKE's slot loop
 ; reads both once per slot); in zero page each access is one cycle and one byte shorter. Node-identical by construction.
 SEET	= $de		; SEE: the target square
+!if LV >= 72 {
+SEEN	= $e1		; squares emptied (LEO VII.2: zero page)
+SEED	= $e2		; depth of the gain list
+SEESD	= $e3		; colour to capture next
+SEECUR	= $e4		; value of the piece on the target
+SEEBV	= $e5		; SEELVA: best value
+SEEEND	= $e6
+} else {
 SEEN	= $abe3 + RP_AB		; squares emptied
 SEED	= $abe4 + RP_AB		; depth of the gain list
 SEESD	= $abe5 + RP_AB		; colour to capture next
 SEECUR	= $abe6 + RP_AB		; value of the piece on the target
 SEEBV	= $abe7 + RP_AB		; SEELVA: best value, square, slot end, saved Y, type, from, difference
-SEEBS	= $df
 SEEEND	= $abe9 + RP_AB
+}
+SEEBS	= $df
 ; (FSEEL, LEO VI.1) SEELVA's attacker lists, made once per SEE: entries 0-15 white, 16-31 black, in the default
 ; screen's unused tail ($0764-$07E9 is free in the exhibit after the cold input routines; the cores do not use the page)
 ; (LEO VI.1 release) SLBASE moves the block: the bkp and ship builds keep their cold input routines up to $07E9,
@@ -365,7 +385,9 @@ SEEEND	= $abe9 + RP_AB
 SLSQ	= SLBASE	; the attacker's square (32)
 SLVA	= SLBASE + $20	; its exchange value, SEEVAL (32)
 SLST	= SLBASE + $40	; the line step still to walk, 0 none (32)
-SLEND	= SLBASE + $60	; per colour: the list's end, $FF not made yet (2)
+!if LV >= 72 { SLEND = $ee } else {
+SLEND	= SLBASE + $60	; per colour: the list's end, $FF not made yet (2; LEO VII.2: zero page $EE, set at every SEE's start)
+}
 CXMV	= SLBASE + $62	; (FCXS) CXSAFE's two-byte move entry for SEE: the taker's square, the checker's (2)
 ORCNT	= SLBASE + $64	; (FORX) ONEREP's count of legal moves (1)
 TTB	= $b000 + RP_B0		; transposition table: 512 entries in 8 planes of 512 bytes: key byte 2, key byte 3, from,
@@ -392,8 +414,10 @@ PPHA	= $ac00 + RP_AC		; the table: check PK+1, check PK+2 ^ ENDG, value lo, valu
 PK	= $bffa + RP_BF		; the pawn key (3)
 PPLW	= $abef + RP_AB		; the white pawns' squares (8)
 PPLB	= $abf7 + RP_AB		; the black pawns' squares (8)
-PPNW	= $bfee + RP_BF		; their counts
+!if LV >= 72 { PPNW = $eb : PPNB = $ec } else {
+PPNW	= $bfee + RP_BF		; their counts (LEO VII.2: zero page)
 PPNB	= $bfef + RP_BF
+}
 ; FBOOK2 (front-coded colour books): the line being rebuilt (40 plies x 2) and its length in bytes
 LBUF	= $cb00 + RP_CB
 LLEN	= $abee + RP_AB
