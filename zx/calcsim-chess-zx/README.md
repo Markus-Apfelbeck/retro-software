@@ -11,7 +11,7 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 | 128K tape, `../images/calcsim-chess-zx128-2026.3.tap` | 2026.3 | Xaver IV | released 20 Dec 2026; the build of retro-software 8425b39 |
 | 48K tape, `../images/calcsim-chess-zx-2026.2-r2.tap` | 2026.2 revision 2 | Xaver III | released 20 Dec 2026; the build of retro-software c39312c |
 | 128K tape, `build/calcsim-chess-zx128-2026.x.tap` | none | Xaver IV | in test (the key repair; it waits for the cure of calcsim #4710); this source builds it |
-| Interface 2 cartridge, `build/calcsim-chess-zx-2026.x.rom` | none | Xaver IV | in test; it follows as a file of 2026.4; this source builds it |
+| Interface 2 cartridge, `../images/calcsim-chess-zx-2026.4.rom` | 2026.4 | Xaver IV | released 20 Dec 2026, a file of 2026.4; this source builds it |
 
 **2026.4** (20 Dec 2026) brings Xaver IV to the 48K tape and takes every key once: the fifty-move rule inside the search, fewer T-states a node
 for the same tree, and rook and king tables that know the position's pawn files (`CHANGELOG.md`). **2026.3** is the
@@ -31,7 +31,7 @@ level as a limit.
 - **Images:** the 48K tape (22.4 KB: a BASIC loader, the program, the engine, the title and key pages) and the 128K tape
   (32.9 KB: the same four blocks and one more, the engine's table sets). Each loads with `LOAD ""` (Tape Loader) and
   starts by itself; through the ROM's loader at normal speed the 48K tape takes about two and a half minutes, the 128K
-  tape about three and three quarters. The cartridge, 16 KB for a ZX Interface 2, follows as a file of 2026.4.
+  tape about three and three quarters. The cartridge: 16 KB for a ZX Interface 2, a file of 2026.4.
 - **Licence:** MIT (`LICENSE`), with the MicroChess reference Copyright 1976 Peter Jennings; `NOTICE` lists the parts.
 
 ## Run it
@@ -275,7 +275,7 @@ table is contended; not measured.
 
 ## The cartridge
 
-`build/calcsim-chess-zx-2026.x.rom`, in test, is the 48K program on a Sinclair ZX Interface 2 ROM cartridge; it follows as a file of release 2026.4, with that number in its title. Plugged in, its
+`../images/calcsim-chess-zx-2026.4.rom` (sha256 03aea982c115...) is the 48K program on a Sinclair ZX Interface 2 ROM cartridge, a file of release 2026.4: the 48K tape's program and engine, byte for byte, with that number in its title. Its gates ran on these bytes: 8 random fills of the RAM, a whole game typed by hand rules against the 128K tape, the program's stack (at most 58 bytes deep), and the table emptied whole at the start. Plugged in, its
 16 KB replace the Spectrum's ROM at 0000h-3FFFh, and the machine starts in it at power-on.
 
 ![The cartridge's title page, in its own character set](docs/shots/calcsim-chess-zx-2026.4-cart-title.png)
@@ -345,7 +345,7 @@ Python 3 and a C compiler (for ZX0's compressor).
    is `zx128iv.img`, the table sets of bank 3, which `xaver/build.sh` makes (`xaver/engine/tools/rtimage.py`);
 6. builds ZX0's compressor (`third_party/zx0/src`, the C compiler), writes `src/gen/font.inc` (`tools/font.py`), the
    image 6900h-BFFFh (`build/cart-payload.bin`) and its compressed form, and assembles `src/cart.asm` to the
-   cartridge `build/calcsim-chess-zx-2026.x.rom`;
+   cartridge `build/calcsim-chess-zx-2026.4.rom`;
 7. checks the tapes and the cartridge against `../images/SHA256SUMS` when it names them.
 
 The build has no dates or paths in it: it reproduces a tape byte for byte. The released 48K tapes are
