@@ -468,6 +468,37 @@ capture generator (9 %), the quiescence (C, 8 %), SEE's attacker scan (8 %) and 
 quiescence in assembly, without the table, saves 1.2 % of the clocks against its C; one with the
 table was therefore not written.
 
+## Willi III built in the NeXT guest (20 Dec 2026)
+
+The tree as of 20 Dec built inside the emulated NeXTstation (68040, 25 MHz) under OPENSTEP 4.2 with
+that system's own cc, as and make, all 18 routines in (`-DASM68K`). The compiler gave warnings only
+(unused C fallbacks, an implicitly declared getpid, external relocations in __TEXT noted by ld).
+
+| Build | Check | Nodes, signature | Search |
+|---|---|---|---|
+| 18 routines | perft suite | 18 positions, 0 failures, sum dc6c9155 (cpu 1.09 s) | |
+| 18 routines | bench d6 | 195,172, d263c620 | 7,204 nodes/s (27.09 s) |
+| 18 routines | bench d8 | 813,954, be493a82 (as on the host) | 7,024 nodes/s |
+| C only, `-O3 -fomit-frame-pointer -m68040` | bench d6 | 195,172, d263c620 | 5,295 nodes/s |
+| Willi I as the NeXT app's former engine | bench d6 | 369,953, d9cad803 | 7,469 nodes/s |
+
+The routines give the search 1.36 times the C's speed at depth 6. Willi III against that former engine,
+each with the nodes it searches in 5 s on this machine (Willi III 36,020 a move, the former engine 37,345), 200 games: 0.735
+[0.679, 0.791] for Willi III. The figure compares two of the project's own engines and nothing else.
+
+## Willi II light on the DS90 (20 Dec 2026)
+
+The DS90's program (`ds90/`) built on the emulated DS90-10 by D-CC MC68000 Rel 2.02 from the same
+tree, `sh build.sh` with all 18 routines: 691 s of machine time, no warning. willi 181,272 bytes,
+dchess 185,742 bytes (text 87,636, data 49,056, bss 224,688).
+
+| Bench, 1 MB table | Nodes | Signature | Search |
+|---|---|---|---|
+| d4 | 51,099 | 40a5932c | 484 nodes/s |
+| d5 | 111,549 | 16ff85a6 | 476 nodes/s |
+
+Willi I with its nine routines searched 367 nodes/s at bench depth 6 on the same machine (above).
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
