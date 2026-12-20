@@ -913,6 +913,7 @@ typedef struct {
     int (*insufficient)(const Board *b);
     int (*in_check)(const Board *b);
     int *opt_delta, *opt_see_qs;
+    u32 poll_mask;              /* WILLI_POLL - 1: poll() where the node count's bits under it are 0 */
 } QsEnv;
 QsEnv qs_env = {
     &B, &stop, &seldepth,
@@ -923,7 +924,7 @@ QsEnv qs_env = {
 #endif
     evaluate, gives_check, make_move, unmake_move, gen_pseudo_captures, see_ge,
     legal_not_in_check, poll, qsearch_evasions_68k, insufficient_material, in_check,
-    &search_options.delta, &search_options.see_qs
+    &search_options.delta, &search_options.see_qs, WILLI_POLL - 1
 };
 #include <stddef.h>
 #include "m68k/layout.h"
@@ -937,7 +938,8 @@ static int qs_layout_ok(void)
         && offsetof(QsEnv, insufficient) == ASM_QS_INSUFFICIENT && offsetof(QsEnv, in_check) == ASM_QS_IN_CHECK
         && offsetof(QsEnv, opt_delta) == ASM_QS_OPT_DELTA && offsetof(QsEnv, opt_see_qs) == ASM_QS_OPT_SEE_QS
         && offsetof(QsEnv, stop) == ASM_QS_STOP && offsetof(QsEnv, seldepth) == ASM_QS_SELDEPTH
-        && offsetof(QsEnv, nodes_hi) == ASM_QS_NODES_HI && MAX_PLY == 128;
+        && offsetof(QsEnv, nodes_hi) == ASM_QS_NODES_HI && offsetof(QsEnv, poll_mask) == ASM_QS_POLL_MASK
+        && MAX_PLY == 128;
 }
 #ifdef ASM68K_CHECK
 /* The routine and the C from the same position, each with its whole tree: the score, the node

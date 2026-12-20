@@ -50,10 +50,12 @@
  *   WILLI_POLL      the nodes between two looks at the clock and the stop request (a power of
  *                   two): 1,024, or 32 when WILLI_SMALL. A 68000 at 7 MHz searches about 280
  *                   nodes a second from the opening position, so 1,024 nodes are 3.7 s, and a
- *                   search given 5 s took 5.4 (m68k-run, 20 Dec 2026). With 128, a search given
- *                   10 s on the emulated A500 took 11.3 s: 128 nodes of that search took 1.3 s.
- *                   32 nodes are about 0.1 s. A look costs one clock reading (on the Amiga a call
- *                   of dos DateStamp()); it never changes a node.
+ *                   search given 5 s took 5.4 (m68k-run, 20 Dec 2026); 32 nodes are about 0.1 s.
+ *                   The quiescence routine in assembly takes the same interval (search.c's QsEnv,
+ *                   poll_mask); with its former fixed 1,024, a search given 10 s on the emulated
+ *                   A500 took 11.2 s, with 32 one given 10 s on m68k-run's 68000 took 10.06 s.
+ *                   A look costs one clock reading (on the Amiga a call of dos DateStamp()); it
+ *                   never changes a node.
  *
  * -DDNIX selects the DIAB DS90's settings (D-NIX 5.3, D-CC MC68000 Rel 2.02).
  *
