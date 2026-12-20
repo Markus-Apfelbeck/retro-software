@@ -49,13 +49,15 @@ cd "$here" || exit 2
 export SOURCE_DATE_EPOCH                        # (2026.4, its r2 and 2026.3 r5: 1797552000, 18 December; r3: 1797465600,
                                                 # 17 December; 2026.3: 1797120000, 13 December; 2026.1 and 2026.2:
                                                 # 1797033600)
-rel=calcsim-chess-msx-2026.6-r2                 # 2026.6 revision 2 (20 Dec 2026): the disk and CHESS.BIN
-cart=calcsim-chess-msx-2026.6-r2                # and the cartridge
+export AVGLV="${AVGLV:-1}"                      # 1: the levels are averages (program/src/avg.asm, not released yet);
+rel=calcsim-chess-msx-avg                       # 0: 2026.6 revision 2 (20 Dec 2026), byte for byte
+[ "$AVGLV" = 0 ] && rel=calcsim-chess-msx-2026.6-r2 # the disk and CHESS.BIN
+cart=$rel                                       # and the cartridge
 mkdir -p program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log
     d=$1; s=$2; sym=$3; outs=$4; shift 4
-    log=$(cd "$d" && sjasmplus --nologo --sym="$sym" "$@" "$s" 2>&1)
+    log=$(cd "$d" && sjasmplus --nologo --sym="$sym" -DAVGLV="$AVGLV" "$@" "$s" 2>&1)
     echo "$log" | grep -E "error|warning"
     if ! echo "$log" | grep -q "^Errors: 0,"; then
         for f in $outs; do rm -f "$f"; done

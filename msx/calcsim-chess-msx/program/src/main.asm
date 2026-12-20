@@ -168,6 +168,16 @@ START:  di
         PHASE   8
         call    TLANG                   ; the language line again
 .nodl:
+        IF AVGLV
+        ld      hl,AVVRAM               ; avg.asm's code from VRAM to its place in page 3: DATLOAD was the last
+        call    VRADDR                  ; to read files through C000h-CFFFh
+        ld      hl,AVCODE
+        ld      b,LOW AVLEN
+.av:    in      a,(VDPD)
+        ld      (hl),a
+        inc     hl
+        djnz    .av
+        ENDIF
         PHASE   6
         di                              ; the title under the BIOS's interrupt (ROM in pages
         call    ROMIN                   ; 0 and 1 again, the engine's RAM switched away
@@ -226,6 +236,9 @@ RESEND:
 ; ---- init-only data: used once at start (ATLAS), then the space is free ----
         INCLUDE "gen/pieces.inc"
         INCLUDE "init.asm"              ; start-up code that runs before STRLOAD
+        IF AVGLV
+        INCLUDE "avg.asm"               ; the average-time levels (VDPINIT puts the code into VRAM)
+        ENDIF
         INCLUDE "fshim.asm"             ; the cartridge's and CHESS.BIN's file shim (SYSINIT copies it to page 3)
 PIECEND:
 PEND:
