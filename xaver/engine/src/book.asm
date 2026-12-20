@@ -91,7 +91,7 @@ BOOK:   ld      a,(BKLD)                ; the file loaded and checked (ENG_DATA)
 
 ; one line: unpack it into LBUF (the shared plies stay from the line before)
 .line:  ld      a,h                     ; past the segment's end: a corrupt file
-        cp      0C0h
+        cp      BKEND
         jr      nc,.end
         ld      a,(hl)                  ; k, or FEh at the book's end
         inc     hl

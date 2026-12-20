@@ -1,0 +1,23 @@
+CalcSim Chess T100 2026.1: notice on its parts and their terms
+
+1. The program and the engine
+
+   The program (src/, tools/, build.sh) and the documents are the project's
+   own work, MIT (LICENSE). Its game layer descends from CalcSim Chess ZX
+   Spectrum (../../zx/calcsim-chess-zx, MIT), its average-time rule and its
+   statistics from CalcSim Chess MSX (../../msx/calcsim-chess-msx, MIT). The
+   engine is the Xaver engine of CalcSim Chess MSX (../../xaver/engine, MIT),
+   derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com. The
+   pieces were drawn for this program (tools/pieces.py).
+
+2. The boot sector
+
+   src/boot.asm and the loading screen (src/stage.asm) follow those of the
+   T100 Tour (../the-machine-and-its-story/asm, MIT), the disk images its
+   src/fdc/disk.ts (MIT).
+
+3. What is not here
+
+   No ROM and nothing of Toshiba's. The machine's own IPL loads the disk; the
+   text uses the character set of the machine's own character generator.
+   sjasmplus is not included.

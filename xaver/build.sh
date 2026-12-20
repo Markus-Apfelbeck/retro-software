@@ -12,6 +12,7 @@
 #                        (CalcSim Chess ZX Spectrum 2026.2, its 48K tape and cartridge)
 #   zx128    zx128.bin   MACH 2, XV 3: the ZX Spectrum 128K, the table in RAM banks paged in at C000h by the table's routines
 #                        (CalcSim Chess ZX Spectrum 2026.2's 128K tape)
+#   t100     t100.bin    MACH 3, XV 4, FTTOB 1: core.bin's engine for the Toshiba T100 and Pasopia PA7010, 0100h-3FFFh
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
 # this first and take the engine from there.
@@ -51,6 +52,8 @@ profile zx48.bin -DMACH=1 -DXV=3 --lst=../build/zx48.lst
 profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
 profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
 profile xaver31.bin -DXV=4
+profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 --lst=../build/t100.lst
+# core.bin last: every profile assembles to build/core.bin and is renamed
 profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
 python3 -B -m unittest discover -q -s "$here/tests" || exit 1
