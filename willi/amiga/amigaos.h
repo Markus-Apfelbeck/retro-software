@@ -21,7 +21,8 @@ unsigned long amiga_setsignal(unsigned long new_signals, unsigned long mask);
 unsigned long amiga_stack_base(void);
 void amiga_return(long status);
 
-unsigned long amiga_ticks(void);        /* 1/50 s since the program started (amigaos.c) */
+unsigned long amiga_ticks(void);
+unsigned long amiga_start_ticks(void);  /* the program's start, 1/50 s since 1 Jan 1978 */        /* 1/50 s since the program started (amigaos.c) */
 extern unsigned long amiga_heap_bytes;  /* bytes the heap holds now (amigaos.c) */
 
 #endif

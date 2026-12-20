@@ -64,6 +64,11 @@ static unsigned long ticks_now(void)
     return ((unsigned long)ds[0] * 1440ul + (unsigned long)ds[1]) * 3000ul + (unsigned long)ds[2];
 }
 
+unsigned long amiga_start_ticks(void)
+{
+    return start_ticks;
+}
+
 unsigned long amiga_ticks(void)
 {
     return ticks_now() - start_ticks;

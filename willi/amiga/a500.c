@@ -40,13 +40,16 @@
  *
  *   0  magic "WILLIMBX"        20 ply (u16, plies played)    36 lines (u32, commands read)
  *   8  version (u16, 1)        22 score (s16, centipawns, the engine's view)
- *  10  seq (u16)               24 nodes (u32)                40 fen (92 bytes, NUL-terminated)
- *  12  state (u8): 0 start, 1 thinking, 2 the player's turn, 3 game over
+ *  10  seq (u16)               24 nodes (u32)                40 fen (88 bytes, NUL-terminated)
+ *  12  state (u8): 0 start, 1 thinking, 2 the player's turn, 3 game over, 4 a result line of
+ *      bench, nps or mem in fen, 5 the program has ended (the record stays where it was)
  *  13  engine (u8): 0 White, 1 Black, 2 neither      28 ms (u32, the search's time)
  *  14  move (6 bytes): the engine's last move, UCI    32 depth (u8)
  *  33  result (u8): 0 none, 1 1-0, 2 0-1, 3 1/2-1/2   34 reason (u8): 1 mate, 2 stalemate,
  *      3 fifty moves, 4 threefold repetition, 5 insufficient material
  *  35  input (u8): the last command 0 done, 1 an illegal move, 2 not understood
+ * 128  stamp (u32): the program's start, in 1/50 s since 1 Jan 1978 (dos DateStamp): a record
+ *      left by an earlier run of the program is older
  * 132  "WEND"
  * All numbers big-endian, as the 68000 stores them.
  *
@@ -125,6 +128,7 @@ static void table_from_args(int argc, char **argv, int from)
 #define ST_PLAYER 2
 #define ST_OVER 3
 #define ST_REPORT 4                   /* bench, nps, mem: the result line is in fen */
+#define ST_EXITED 5                   /* the program has ended; the memory is the system's again */
 
 typedef struct {
     char magic[8];
@@ -136,7 +140,8 @@ typedef struct {
     unsigned long nodes, ms;
     unsigned char depth, result, reason, input;
     unsigned long lines;
-    char fen[92];
+    char fen[88];
+    unsigned long stamp;
     char end[4];
 } Mailbox;
 
@@ -150,6 +155,9 @@ static void mb_init(void)
     for (i = 0; i < 8; i++)
         mb.magic[i] = tag[7 - i];
     mb.version = 1;
+#ifdef WILLI_AMIGA
+    mb.stamp = amiga_start_ticks();
+#endif
     memcpy(mb.end, "WEND", 4);
 }
 
@@ -247,7 +255,9 @@ static int cmd_mem(void)
     char line[160];
 #ifdef WILLI_AMIGA
     extern char willi_code_start[], willi_bss_start[], willi_bss_end[];
-    sprintf(line, "mem code %06lx bss %06lx-%06lx stack %06lx heap %lu chip %lu/%lu other %lu/%lu",
+    /* code, BSS, stack: addresses; heap: bytes; chip and other: free in all/the largest block
+     * (at most 87 characters, the mailbox's line) */
+    sprintf(line, "mem c %lx b %lx-%lx s %lx h %lu chip %lu/%lu oth %lu/%lu",
             (unsigned long)willi_code_start, (unsigned long)willi_bss_start,
             (unsigned long)willi_bss_end, amiga_stack_base(), amiga_heap_bytes,
             amiga_availmem(MEMF_CHIP), amiga_availmem(MEMF_CHIP | MEMF_LARGEST),
@@ -269,7 +279,10 @@ static int over = 0;
 
 static void mb_publish(void)
 {
-    get_fen(&board, mb.fen);
+    char fen[100];
+    get_fen(&board, fen);
+    memset(mb.fen, 0, sizeof mb.fen);
+    memcpy(mb.fen, fen, strlen(fen) < sizeof mb.fen ? strlen(fen) : sizeof mb.fen - 1);
     mb.ply = (unsigned short)board.ply;
     mb.engine = (unsigned char)engine_side;
     mb.seq++;                           /* last: a reader that sees it sees the rest */
@@ -529,17 +542,8 @@ static int cmd_play(int argc, char **argv)
     return 0;
 }
 
-int main(int argc, char **argv)
+static int dispatch(int argc, char **argv)
 {
-    if (!asm68k_layout_ok() || !eval_asm_layout_ok()) {
-        fprintf(stderr, "willi: the assembly routines' structure offsets do not match this build\n");
-        return 20;
-    }
-    gettimeofday(&t0, NULL);
-    mb_init();
-    init_tables();
-    eval_init();
-    search_init();
     if (argc >= 3 && strcmp(argv[1], "bench") == 0) {
         table_from_args(argc, argv, 3);
         return cmd_bench(atoi(argv[2]));
@@ -558,4 +562,22 @@ int main(int argc, char **argv)
     printf("usage: willi bench D [HashKB=N] | nps SECS [HashKB=N] [-b] | mem\n"
            "       willi play [-t S] [-d D] [-c white|black|none] [-H KB]\n");
     return 5;
+}
+
+int main(int argc, char **argv)
+{
+    int r;
+    if (!asm68k_layout_ok() || !eval_asm_layout_ok()) {
+        fprintf(stderr, "willi: the assembly routines' structure offsets do not match this build\n");
+        return 20;
+    }
+    gettimeofday(&t0, NULL);
+    mb_init();
+    init_tables();
+    eval_init();
+    search_init();
+    r = dispatch(argc, argv);
+    mb.state = ST_EXITED;
+    mb.seq++;
+    return r;
 }
