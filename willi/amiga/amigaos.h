@@ -1,0 +1,27 @@
+/* amigaos.h -- the AmigaOS calls of amigaos.s, as C functions (see there). Our own code, MIT. */
+#ifndef WILLI_AMIGAOS_H
+#define WILLI_AMIGAOS_H
+
+#define MEMF_CHIP 2ul
+#define MEMF_FAST 4ul
+#define MEMF_LARGEST 0x20000ul
+
+extern unsigned long amiga_sysbase, amiga_dosbase, amiga_arg_line;
+extern long amiga_arg_len;
+
+long amiga_read(long fh, void *buf, long len);
+long amiga_write(long fh, const void *buf, long len);
+long amiga_input(void);
+long amiga_output(void);
+void amiga_datestamp(long ds[3]);
+unsigned long amiga_allocmem(unsigned long size, unsigned long requirements);
+void amiga_freemem(unsigned long address, unsigned long size);
+unsigned long amiga_availmem(unsigned long requirements);
+unsigned long amiga_setsignal(unsigned long new_signals, unsigned long mask);
+unsigned long amiga_stack_base(void);
+void amiga_return(long status);
+
+unsigned long amiga_ticks(void);        /* 1/50 s since the program started (amigaos.c) */
+extern unsigned long amiga_heap_bytes;  /* bytes the heap holds now (amigaos.c) */
+
+#endif

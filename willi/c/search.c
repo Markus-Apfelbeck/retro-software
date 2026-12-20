@@ -1013,7 +1013,7 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
     TTHit hit;
 
     nodes++;
-    if ((nodes & 1023) == 0)
+    if ((nodes & (WILLI_POLL - 1)) == 0)
         poll();
     if (stop)
         return 0;
@@ -1281,7 +1281,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         return qsearch(alpha, beta, ply, check);
 
     nodes++;
-    if ((nodes & 1023) == 0)
+    if ((nodes & (WILLI_POLL - 1)) == 0)
         poll();
     if (stop)
         return 0;
@@ -1600,8 +1600,14 @@ static void print_info(int depth, int score, long ms)
         char num[24];
         u64_to_str(nodes, num);
         printf(" nodes %s time %ld", num, ms);
-        if (ms > 0)
-            printf(" nps %.0f", u64_to_double(nodes) * 1000.0 / (double)ms);
+        if (ms > 0) {
+            /* In integers: the 68000 and 68010 builds have no floating point (the test library of
+             * tests/m68k stops at the first double, and an Amiga 500 has no FPU to give one). The
+             * remainder's term needs ms below 4,294,967 (71 minutes) where u64 has 32 bits (D-CC). */
+            u64 nps = nodes / (u64)ms * 1000u + nodes % (u64)ms * 1000u / (u64)ms;
+            u64_to_str(nps, num);
+            printf(" nps %s", num);
+        }
     }
     if (OPT.tt)
         printf(" hashfull %d", tt_hashfull());
