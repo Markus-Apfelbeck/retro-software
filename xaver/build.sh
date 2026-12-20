@@ -2,8 +2,8 @@
 # xaver/build.sh - assembles the Xaver chess engine (engine/src/core.asm) for every machine profile and checks each
 # binary against engine/SIGNATURES (sha256). One source serves every machine; a profile is a set of assembler options
 # (core.asm: MACH selects the memory map and the banking, XV the engine's option set). The profiles:
-#   msx      core.bin    MACH 0, XV 4: Xaver III.1 for the MSX (CalcSim Chess MSX 2026.6), 0100h-3FFFh
-#   msx31c   msx31c.bin  MACH 0, XV 4, FTTOB 1: III.1 with GTAB's cure (calcsim #4593), for the next MSX program
+#   msx      core.bin    MACH 0, XV 4, FTTOB 1: Xaver III.1 for the MSX (CalcSim Chess MSX 2026.6 revision 2), 0100h-3FFFh
+#   msx-xv4  xaver31.bin MACH 0, XV 4: the same without the cure FTTOB (2026.6), for its signature
 #   msx-xv3  xaver3.bin  MACH 0, XV 3: Xaver III (2026.5), for its signature
 #   msx-xv2  xaver2.bin  MACH 0, XV 2: Xaver II (2026.4), for its signature
 #   msx-xv1  xaver1.bin  MACH 0, XV 1: Xaver 1 (2026.2, 2026.3), for its signature
@@ -50,7 +50,7 @@ profile xaver3.bin -DXV=3
 profile zx48.bin -DMACH=1 -DXV=3 --lst=../build/zx48.lst
 profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
 profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
-profile msx31c.bin -DFTTOB=1
-profile core.bin --lst=../build/core.lst
+profile xaver31.bin -DXV=4
+profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
 python3 -B -m unittest discover -q -s "$here/tests" || exit 1
