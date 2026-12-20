@@ -123,7 +123,7 @@ pieces were drawn for this program (`tools/pieces.py`); the letters are the Spec
   and no opening book. Since 2026.2 it is built with `-DZXTT=1`: CalcSim Chess C64's transposition table (3.5 KB, 512 entries)
   at 5B00h-68FFh, in the program's (contended) RAM; 2026.1 had no table, as the MSX engine on an MSX with no free
   memory segment.
-- **Xaver III.1 on the 48K, in test.** The engine of the test images, `zx48t31.bin` (`-DXV=4 -DFAVD=0`), has Xaver III.1's
+- **Xaver III.1 on the 48K, in test.** The engine of the test images, `zx48t31c.bin` (`-DXV=4 -DFAVD=0 -DFTTOB=1`), has Xaver III.1's
   faster tests (`FSPD2`) and late losing captures (`FSEEO`); the avoid list is left out for want of room. On the
   36 + 1,000 test positions at 2,048 nodes it gives the results of the MSX build with the same options and table, in every
   column but the cycles. `FSPD2` alone leaves 2026.2's trees unchanged and takes 2.3 % fewer T-states a node on the 1,000
@@ -282,7 +282,7 @@ Python 3 and a C compiler (for ZX0's compressor).
 
 **One command:** `sh zx/calcsim-chess-zx/build.sh`. It:
 1. builds the engine for every machine (`sh xaver/build.sh`), which checks each binary against
-   `xaver/engine/SIGNATURES`, and takes the Spectrum's with the table, `zx48t31.bin`, and its symbols;
+   `xaver/engine/SIGNATURES`, and takes the Spectrum's with the table, `zx48t31c.bin`, and its symbols;
 2. generates `src/gen/engine.inc` (the jump table's address and the interrupt entry, from the symbols),
    `src/gen/version.inc` and `src/gen/pieces.inc` (`tools/pieces.py`);
 3. assembles `src/main.asm` to `build/CHESSZX.BIN` (6900h) and `build/CHESSZX2.BIN` (the cold text, at the

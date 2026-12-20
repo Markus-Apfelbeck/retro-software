@@ -13,7 +13,9 @@
 #   zx128    zx128.bin   MACH 2, XV 3: the ZX Spectrum 128K, the table in RAM banks paged in at C000h by the table's routines
 #                        (CalcSim Chess ZX Spectrum 2026.2's 128K tape, in test; TTCLR's fix of 2026.3 changed it, #4514)
 #   zx48t31  zx48t31.bin MACH 1, ZXTT 1, XV 4, FAVD 0: Xaver III.1 on the 48K without the avoid list (a 48K tape
-#                        and cartridge in test, no release)
+#                        in test, the bytes of a match under way)
+#   zx48t31c zx48t31c.bin the same and FTTOB 1, the cure of calcsim #4593, as in zx128iv: the 48K tape and the cartridge this
+#                        source builds, in test; four bytes differ, trees and T states are zx48t31's
 #   zx12831  zx12831.bin MACH 2, XV 4, FAVD 0: the same on the 128K; never released, the engine Xaver IV was measured against
 #   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0, FPMK 1, FRTB 1: Xaver IV on the 128K (CalcSim Chess ZX Spectrum 2026.3, its 128K
 #                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
@@ -71,6 +73,7 @@ profile zx48.bin -DMACH=1 -DXV=3 --lst=../build/zx48.lst
 profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
 profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
 profile zx48t31.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 --lst=../build/zx48t31.lst
+profile zx48t31c.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 -DFTTOB=1 --lst=../build/zx48t31c.lst
 profile zx12831.bin -DMACH=2 -DXV=4 -DFAVD=0 --lst=../build/zx12831.lst
 profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 --lst=../build/zx128iv.lst
 profile xaver31.bin -DXV=4

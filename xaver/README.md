@@ -37,7 +37,8 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `zx48.bin` | `-DMACH=1 -DXV=3` | Xaver III, ZX Spectrum 48K | CalcSim Chess ZX Spectrum 2026.1 |
 | `zx48t.bin` | `-DMACH=1 -DZXTT=1 -DXV=3` | Xaver III, ZX Spectrum 48K, with the table | CalcSim Chess ZX Spectrum 2026.2 (the 48K tape; the cartridge in test) |
 | `zx128.bin` | `-DMACH=2 -DXV=3` | Xaver III, ZX Spectrum 128K, the table in banks 4 and 6 | CalcSim Chess ZX Spectrum 2026.2's 128K tape (in test, not released) |
-| `zx48t31.bin` | `-DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0` | Xaver III.1, ZX Spectrum 48K, with the table | the 48K tape and cartridge in test (no release) |
+| `zx48t31.bin` | `-DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0` | Xaver III.1, ZX Spectrum 48K, with the table | a 48K tape in test, the bytes of a match under way |
+| `zx48t31c.bin` | the same and `-DFTTOB=1` | the same with the cure of calcsim #4593, as Xaver IV has it | the 48K tape and cartridge in test (no release) |
 | `zx12831.bin` | `-DMACH=2 -DXV=4 -DFAVD=0` | Xaver III.1, ZX Spectrum 128K, the table in banks 4 and 6 | nothing released; the engine Xaver IV was measured against |
 | `zx128iv.bin`, `zx128iv.img` | `-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1` | Xaver IV, ZX Spectrum 128K, the table in banks 4 and 6; its table sets and their routine for bank 3 | CalcSim Chess ZX Spectrum 128K 2026.3 |
 

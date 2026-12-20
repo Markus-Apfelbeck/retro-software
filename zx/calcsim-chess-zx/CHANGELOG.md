@@ -12,6 +12,9 @@
 - **Checked** on the emulated 48K and 128K, by the screen. Eight keys with a shift, at the board and in the set-up, the shift
   let go 1, 2, 4 and 10 frames before the key: 64 of 64 cases right on each tape (2026.3: 16 of 64). Ten pairs of overlapping
   keys in both orders: 20 of 20 (2026.3: 10 of 20). Held arrows, DELETE and letters, and SPACE in the search: as before.
+- **The 48K's engine gets the cure of #4593 as well** (`-DFTTOB=1`, as the 128K's has it): a leftover entry of the table in
+  memory that was not empty at the start cannot lead it to address 0. Four bytes differ; on 1,036 positions moves, scores,
+  nodes and T-states are equal. No way into the fault is known on the 48K tape, which clears its whole table at the start.
 
 ## 2026.3, @RELEASE_DATE@: the 128K tape, with the engine Xaver IV
 
