@@ -260,8 +260,8 @@
         DEFINE XV 4                     ; the release's option set: 4 = Xaver III.1 (2026.6), 3 = Xaver III (2026.5),
         ENDIF                           ; 2 = Xaver II (2026.4), 1 = Xaver 1 (2026.2-2026.3), each byte for byte; a -D
                                         ; of a single option below still overrides it
-        IF (XV != 1) && (XV != 2) && (XV != 3) && (XV != 4)
-        DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II), 3 (Xaver III) or 4 (Xaver III.1)"
+        IF (XV != 1) && (XV != 2) && (XV != 3) && (XV != 4) && (XV != 5)
+        DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II), 3 (Xaver III), 4 (Xaver III.1) or 5 (Xaver IV, in work)"
         ASSERT  0
         ENDIF
         IFNDEF FQS
@@ -664,6 +664,37 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
 
+; Corrections of Xaver IV (20 Dec 2026), off in XV 1-4. Each changes a search only where its rule fires:
+        IFNDEF FF50
+        IF XV >= 5
+        DEFINE FF50 1                   ; 1: the fifty-move rule in the search (calcsim #4519): a node at a half-move
+        ELSE                            ; clock of 100 or more is a draw unless its side is in check, so that a mate
+        DEFINE FF50 0                   ; on the hundredth half-move counts, as for the arbiter (search.asm SEARCH)
+        ENDIF
+        ENDIF
+        IFNDEF FDEAD
+        IF XV >= 5
+        DEFINE FDEAD 1                  ; 1: K v K, K + one minor v K and K + N + N v K are draws in EVAL (calcsim
+        ELSE                            ; #4520; makemove.asm)
+        DEFINE FDEAD 0
+        ENDIF
+        ENDIF
+        IF FDEAD && !(FTP && FPC)
+        DISPLAY "FDEAD reads FTP's PHASE and the piece counts (FPC)"
+        ASSERT  0
+        ENDIF
+        IFNDEF FMVG
+        IF XV >= 5
+        DEFINE FMVG 1                   ; 1: the move stack's guard asks whether the node's own list still fits
+        ELSE                            ; (calcsim #4521; search.asm MVROOM)
+        DEFINE FMVG 0
+        ENDIF
+        ENDIF
+        IF FMVG && !FPC
+        DISPLAY "FMVG bounds a move list by the piece counts (FPC)"
+        ASSERT  0
+        ENDIF
+
         DEVICE NOSLOT64K
 ; The machine (MACH, December 2026): one engine source for every Z80 machine; a machine changes only where the
 ; engine lives and how it reaches more memory than 64 KB, never a search or evaluation byte's meaning.
@@ -686,6 +717,100 @@ PEQH    EQU 2
         ENDIF
         IFNDEF ZXTT
         DEFINE ZXTT 0                   ; MACH 1 only: the flat table at 5B00h (below)
+        ENDIF
+; FSTK (MACH 2): the engine's stack in bank 0 (FB00h-FE7Fh) instead of bank 5. Bank 5 is contended on every 128K model:
+; its stack cost 194 of the 199 T-states a node the engine waits for the ULA (36 positions, 12,607 T a node; on the
+; +2A/+3 222 of 226). While a table bank is at C000h the stack is a small one in bank 5 (TSTKIN, TSTKOUT: 50 T a probe).
+        IFNDEF FSTK
+        IF (XV >= 5) && (MACH = 2)
+        DEFINE FSTK 1
+        ELSE
+        DEFINE FSTK 0
+        ENDIF
+        ENDIF
+; FUST: the search's undo record on the Z80 stack. MAKE copied 14 bytes to a record behind UNDOP and UNMAKE copied them
+; back, 318 T-states each with the pointer's upkeep, 5.1 % of a node. Seven words pushed by the caller and popped by
+; UNMAKE cost 189 and 182. REPS read its keys from the records, so MAKE stores the key by PLY (ZKH, 72 T, not in MAKEQ,
+; whose moves reset the clock: REPS never looks past them). The callers outside the search keep records in memory
+; (MAKEC, UNMAKEC), ten of them in place of forty: 480 bytes of the uncontended bank 0 come free.
+        IFNDEF FUST
+        IF (XV >= 5) && (MACH = 2)
+        DEFINE FUST 1
+        ELSE
+        DEFINE FUST 0
+        ENDIF
+        ENDIF
+        IF FUST && !(FTP && FPPX && FMK1 && FQS && FLMR && FOVL && (MACH = 2) && !FPBB)
+        DISPLAY "FUST is written for Xaver III's options on the 128K (FTP, FPPX, FMK1, FQS, FLMR, FOVL, no FPBB)"
+        ASSERT  0
+        ENDIF
+; FPMK: a quiet move at DEPTH 1 whose child would end on its stand pat is settled without making it (pmk.asm).
+        IFNDEF FPMK
+        IF (XV >= 5) && (MACH = 2)
+        DEFINE FPMK 1
+        ELSE
+        DEFINE FPMK 0
+        ENDIF
+        ENDIF
+; FQDC: the quiescence's delta test ends the node at the first victim that is a pawn or a knight (search.asm, QSPRN).
+        IFNDEF FQDC
+        DEFINE FQDC FPMK
+        ENDIF
+; FSEEF: the exchange's sign from the first defender found, where that decides it (ovl.asm, SEEX).
+        IFNDEF FSEEF
+        DEFINE FSEEF FPMK
+        ENDIF
+        IF FSEEF && !(FSEE && FSEEO && FAKK && FOVL)
+        DISPLAY "FSEEF reads ATTOPP's defender (FSEE, FSEEO, FAKK) and lives in OVLU (FOVL)"
+        ASSERT  0
+        ENDIF
+; FGCX: GENC's handlers with one range test a square, the stores out of line (genc.asm).
+        IFNDEF FGCX
+        DEFINE FGCX FPMK
+        ENDIF
+        IF FGCX && !(FGCU && FGCJ && F88)
+        DISPLAY "FGCX is written for FGCU's loop, FGCJ's table and the edge sentinel (F88)"
+        ASSERT  0
+        ENDIF
+; FVD8: a move's change of SCORE and SCORE2 from the low bytes of the value tables (makemove.asm .mk6, pmk.asm).
+        IFNDEF FVD8
+        DEFINE FVD8 0
+        ENDIF
+        IF FVD8 && !FTP
+        DISPLAY "FVD8 is written for FTP's two sets"
+        ASSERT  0
+        ENDIF
+; FQCK: 1: a futile quiet move at DEPTH 1 that gives a direct check is searched; 2: the quiet stage is also generated
+; where futility would leave it out, so that every direct check is seen (search.asm, pmk.asm PMCHK).
+        IFNDEF FQCK
+        DEFINE FQCK 0
+        ENDIF
+        IF FQCK && !FPMK
+        DISPLAY "FQCK uses PMK's test for a check (FPMK)"
+        ASSERT  0
+        ENDIF
+; FTHS: THRT's walk over the enemy's slots by pointer, three a round (movegen.asm). FPKX: PICK's ends shortened (search.asm).
+        IFNDEF FTHS
+        DEFINE FTHS FVD8
+        ENDIF
+        IFNDEF FPKX
+        DEFINE FPKX FVD8
+        ENDIF
+        IF (FTHS && (FTHG || !FTHR)) || (FPKX && FPKU)
+        DISPLAY "FTHS replaces FTHR's slot walk (not FTHG's), FPKX PICK without FPKU"
+        ASSERT  0
+        ENDIF
+; FCH0: a quiescence child's check test and stand pat before its frame is built (search.asm, CHILD0).
+        IFNDEF FCH0
+        DEFINE FCH0 FPMK
+        ENDIF
+        IF FCH0 && (FQTT || !(FQSC && FQS && FLMR))
+        DISPLAY "FCH0 stands before QS as FQSC, FQS and FLMR leave it, without the table probe (FQTT)"
+        ASSERT  0
+        ENDIF
+        IF FPMK && !(FTP && FKEV && FHM && FEVI)
+        DISPLAY "FPMK evaluates from SCORE, SCORE2, PHASE and HMC alone (FTP, FKEV, FHM, FEVI)"
+        ASSERT  0
         ENDIF
         IF MACH = 0
 CB      EQU     0000h

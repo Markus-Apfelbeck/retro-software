@@ -219,10 +219,12 @@ TTPRB:  ld      a,(PLY)
         ld      a,(TTOFF)               ; no table (API, a 64 KB machine)
         or      a
         ret     nz                      ; (NC)
+        TSTKIN
         call    TTFIND
         IF MACH = 2
         jr      c,.hit
         RAMBACK                         ; MACH 2: (keeps the carry)
+        TSTKOUT
         ret
 .hit:   ld      a,h                     ; the slot's move, score and depth byte into registers, then the RAM
         add     a,4
@@ -241,6 +243,7 @@ TTPRB:  ld      a,(PLY)
         inc     h
         ld      a,(hl)
         RAMBACK
+        TSTKOUT
         ld      (TTD),a
         ld      a,b
         ld      (TTMF),a
@@ -419,7 +422,8 @@ TTSTO:  ld      b,a
         ld      l,a
         jr      nc,.s2
         inc     h
-.s2:    push    hl                      ; the score to store
+.s2:    TSTKIN
+        push    hl                      ; the score to store
         IF MACH = 2
         ld      a,(DEPTH)               ; MACH 2: the cells read while the table's bank is in, copied to bank 5
         ld      (TTDS),a
@@ -500,6 +504,7 @@ TTSTO:  ld      b,a
         inc     h
         ld      (hl),b
         RAMBACK                         ; (MACH 2: the engine's RAM back; H, L kept for the harness's check)
+        TSTKOUT
 TTSTOX: ret                             ; (the test harness's table check stops here: H = the depth page)
 
 ;------------------------------------------------------------------------------

@@ -70,6 +70,51 @@ OVLU0S:
 PVWALK: PVWALKB
         ENDIF
 INSUF:  INSUFB
+        IF FMVG && MACH = 2
+MVROOM: MVROOMB                         ; (the 128K: PVWALK's place is free here)
+        ENDIF
+        IF FUST
+;------------------------------------------------------------------------------
+; MAKEC, UNMAKEC (FUST): MAKE and UNMAKE for the callers outside the search, which keep no balanced stack between the
+; two (the root, the PV walk, the legal moves, perft, the game's moves). The record lies behind UNDOP as it would on
+; the stack. In: HL = the move entry. Clobber what MAKE and UNMAKE clobber.
+;------------------------------------------------------------------------------
+MAKEC:  ex      de,hl
+        UPUSH
+        ex      de,hl
+        call    MAKE
+        ld      hl,(MCAP)
+        push    hl
+        ld      hl,0
+        add     hl,sp
+        ld      de,(UNDOP)
+        push    de
+        ld      bc,UNDLEN
+        ldir
+        pop     de                      ; (HL = the stack above the record)
+        ld      sp,hl
+        ld      hl,16
+        add     hl,de
+        ld      (UNDOP),hl
+        ret
+UNMAKEC:
+        pop     ix
+        ex      de,hl                   ; DE = the entry
+        ld      hl,-UNDLEN
+        add     hl,sp
+        ld      sp,hl                   ; room for the record
+        push    de
+        ex      de,hl
+        ld      hl,(UNDOP)
+        ld      bc,-16
+        add     hl,bc
+        ld      (UNDOP),hl
+        ld      bc,UNDLEN
+        ldir
+        pop     hl
+        push    ix
+        jp      UNMAKE
+        ENDIF
 OVLU0E:
         ENT
         ASSERT  OVLU0E - OVLU0S <= 256, "ovl.asm: chunk U0 overflows its 256 bytes"
@@ -83,6 +128,26 @@ OVLU1E:
         ASSERT  OVLU1E - OVLU1S <= 128, "ovl.asm: chunk U1 overflows its 128 bytes"
         DISPLAY "FOVL OVLU: ", /D, OVLU1E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
         ASSERT  OVLU1E <= OVLUE, "ovl.asm: the code overflows OVLU-OVLUE"
+        IF FSEEF && MACH = 2
+
+        OVLCHUNK ZB2 + 700h, OVLU1E     ; chunk U2, the lower half of code 7's page
+OVLU2S:
+        SEEXB
+OVLU2E:
+        ENT
+        ASSERT  OVLU2E - OVLU2S <= 128 && OVLU2E <= OVLUE, "ovl.asm: chunk U2"
+        DISPLAY "FOVL OVLU with U2: ", /D, OVLU2E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        IF FPKX
+
+        OVLCHUNK ZB2 + 900h, OVLU2E     ; chunk U3, the lower half of code 9's page
+OVLU3S:
+        PICKR
+OVLU3E:
+        ENT
+        ASSERT  OVLU3E - OVLU3S <= 128 && OVLU3E <= OVLUE, "ovl.asm: chunk U3"
+        DISPLAY "FOVL OVLU with U3: ", /D, OVLU3E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
+        ENDIF
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; OVLCP - INIT1, before VTINIT: PSTDAT and PST2 from the file (3D00h-3EFFh) to
@@ -104,6 +169,16 @@ OVLCP:  ld      hl,PSTPG1
         ld      hl,ZB2 + 600h           ; U1, after U0 (DE)
         ld      bc,OVLU1E - OVLU1S
         ldir
+        ENDIF
+        IF FSEEF && MACH = 2
+        ld      hl,ZB2 + 700h           ; U2
+        ld      bc,OVLU2E - OVLU2S
+        ldir
+        IF FPKX
+        ld      hl,ZB2 + 900h           ; U3
+        ld      bc,OVLU3E - OVLU3S
+        ldir
+        ENDIF
         ENDIF
         IF FRTF
         ld      hl,RTD                  ; FRTF: the value pages VTINIT is about to write hold the plain set

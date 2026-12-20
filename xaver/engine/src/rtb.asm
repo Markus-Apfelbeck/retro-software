@@ -20,7 +20,11 @@
         IF MACH = 2
 RTBANK  EQU     ZXRAM + 3               ; bank 3
 RTSRC   EQU     0C000h
-RTBUF   EQU     7B00h                   ; 64 bytes the copy passes through: the low end of the engine's stack, unused at the root
+        IF FSTK
+RTBUF   EQU     TSTK - 80h              ; 64 bytes the copy passes through: below the small stack, which holds no more than an interrupt's
+        ELSE                            ; pushes while a bank is in
+RTBUF   EQU     7B00h                   ; the same in the low end of the engine's stack, unused at the root
+        ENDIF
         ELSE
 RTBANK  EQU     1                       ; (the program's own page 2, which the lane's harness leaves free; no release uses it)
 RTSRC   EQU     8000h
@@ -125,15 +129,17 @@ RTBSET: call    SETEND
 RTCPY:
         IF MACH = 2
 .b:     push    bc
+        push    de
+        TSTKIN
         ld      a,RTBANK
         SEGOUT
-        push    de
         ld      de,RTBUF
         ld      bc,64
         ldir
-        pop     de
         ld      a,ZXRAM
         SEGOUT
+        TSTKOUT
+        pop     de
         push    hl
         ld      hl,RTBUF
         ld      bc,64

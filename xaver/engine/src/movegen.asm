@@ -70,11 +70,11 @@
         ld      (MVHI),hl
 .gl1:   call    ATEND
         jr      z,.gl3
-        call    MAKE
+        call    MAKEC
         call    ILLEG
         push    af
         ld      hl,(MVCUR)
-        call    UNMAKE
+        call    UNMAKEC
         pop     af
         jr      nz,.gl2
         ld      hl,(MVCUR)              ; keep it: copy down
@@ -219,9 +219,15 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      l,a
         ld      h,ATKH
         ld      a,(hl)
+        IF FSEEF
+        and     04h
+        jp      nz,AKYES                ; (FSEEF: H = ATKH says that the king was found)
+        ld      h,BRDH
+        ELSE
         ld      h,BRDH
         and     04h
         jp      nz,AKYES
+        ENDIF
         ELSE
         ld      a,(ATBY)                ; the king
         or      3
@@ -371,6 +377,112 @@ RAYD:   ld      l,c
 ;     137-143.
 ;------------------------------------------------------------------------------
         IF FTHR
+        IF FTHS
+; (FTHS) The slot walk with a pointer. A slot's test is the vector's look-up alone: 14 of 15 end there. A captured
+; piece (0CCh) gives an index of the table too, so the hit's path asks for it; the walk runs downwards, for the
+; answer does not depend on the order. Three slots a round.
+THRT:   ld      a,(MTO)
+        ld      l,a
+        ld      h,BRDH
+        add     a,78h
+        ld      c,a                     ; C = the mover's square + 78h: less the victim's and 1, that is the index
+        ld      a,(hl)
+        or      0F0h
+        ld      l,a
+        ld      h,ATKH
+        ld      b,(hl)                  ; B = the mover's attack bit (CHKQ's)
+        ld      a,(STM)
+        add     a,a
+        add     a,15
+        ld      e,a
+        ld      d,PLISTH                ; DE = the last slot of the side to move
+.t0:    REPT    3
+        ld      a,(de)
+        cpl
+        add     a,c
+        ld      l,a
+        ld      a,(hl)
+        and     b
+        call    nz,.hit
+        dec     e
+        ENDR
+        ld      a,e
+        and     0Fh
+        jr      nz,.t0
+        ret                             ; A = 0, Z: no threat
+.hit:   ld      l,a                     ; the mover's kind reaches the square in slot E
+        ld      a,(de)
+        cp      80h
+        ret     nc                      ; captured
+        ld      (THRV),a
+        ld      h,BRDH
+        ld      a,l
+        and     0Fh
+        ld      a,(de)
+        ld      l,a
+        jr      nz,.at                  ; a pawn's, knight's or king's step: nothing between
+        sub     c                       ; a slider: walk from MTO by DIRT[victim - MTO + 77h]
+        add     a,77h + 78h
+        ld      l,a
+        ld      h,DIRTH
+        push    bc
+        ld      b,(hl)                  ; B = the step
+        ld      a,c
+        sub     78h
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(de)
+        ld      c,a                     ; C = the victim's square
+.w:     ld      a,l
+        add     a,b
+        ld      l,a
+        cp      c
+        jr      z,.wd
+        ld      a,(hl)
+        or      a
+        jr      z,.w
+        pop     bc
+        jr      .no                     ; blocked
+.wd:    pop     bc
+.at:    ld      a,(hl)                  ; the victim's exchange value
+        and     7
+        add     a,SEEVS & 0FFh
+        ld      l,a
+        ld      h,SEEVS >> 8
+        ld      a,(hl)
+        cp      2
+        jr      c,.no                   ; a pawn: never a threat here
+        push    bc
+        push    de
+        ld      d,a
+        ld      a,c
+        sub     78h
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)                  ; the mover's
+        and     7
+        add     a,SEEVS & 0FFh
+        ld      l,a
+        ld      h,SEEVS >> 8
+        ld      a,(hl)
+        cp      d
+        jr      c,.yes                  ; worth more than the mover
+        ld      a,(STM)                 ; worth no more: a threat only when undefended
+        ld      (ATBY),a
+        ld      a,(THRV)
+        call    ATTKD
+        jr      z,.yes
+        pop     de
+        pop     bc
+.no:    ld      h,ATKH
+        ret
+.yes:   pop     de
+        pop     bc
+        pop     hl                      ; (the way back into the walk)
+        ld      a,1
+        or      a
+        ret
+        ELSE
         IF FTHG
 THRTW:                                  ; (FTHG: the slot walk serves the sliders)
         ELSE
@@ -476,6 +588,7 @@ THRT:
 .yes:   ld      a,1
         or      a
         ret
+        ENDIF
         ENDIF
 
         IF FLMP

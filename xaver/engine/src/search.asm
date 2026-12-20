@@ -58,18 +58,39 @@ SEARCH: call    NODEC
         ld      a,(HMC)                 ; a repetition is a draw (HMC >= 4)
         cp      4
         jr      c,.sr0
+        IF FF50
+;  FF50: from the hundredth half-move without a capture or a pawn move the game is drawn, unless that move mated. Not
+;  in check: a draw. In check: the node is searched; no legal move is a mate and scores as one, and every evasion but
+;  a capture or a pawn move meets this test again one ply down. The order is the arbiter's (mate first, then the
+;  clock); tested the other way round, a mate on the hundredth half-move would be taken for a draw (calcsim #4522).
+        cp      100
+        jr      c,.rep
+        call    CHKQ
+        or      a
+        jr      z,.drw
+.rep:
+        ENDIF
         call    REPS
         jr      nz,.sr0
-        ld      hl,8000h
+.drw:   ld      hl,8000h
         ret
 .sr0:
         ld      a,(PLY)
         cp      MAXPLY
         jp      nc,EVAL
+        IF FMVG
+        ld      a,(MVPUT+1)             ; FMVG: below MVSAFE the longest list fits (one page compare a node)
+        cp      HIGH MVSAFE
+        jr      c,.mvok
+        call    MVROOM
+        jp      c,EVAL                  ; this node's list could pass MVLIM: the static score
+.mvok:
+        ELSE
         ld      hl,(MVPUT)
         ld      de,-MVLIM
         add     hl,de
         jp      c,EVAL                  ; the move stack is full
+        ENDIF
         ld      a,(DEPTH)
         or      a
         jp      z,QS
@@ -227,6 +248,10 @@ SEARCH: call    NODEC
         ld      (EPSQ),hl
         ld      a,0C0h
         ld      (MFLAG),a
+        IF FCH0
+        xor     a
+        ld      (CH0F),a                ; (FCH0) nothing is known about the child
+        ENDIF
         call    CHILD                   ; DE = v
         pop     hl
         ld      (EPSQ),hl
@@ -313,6 +338,14 @@ QS:
         ld      a,l
         cp      LOW SRCRET              ; (ASSERTed: the three return points differ
         jr      nz,QSN                  ; in the low byte)
+        IF FCH0
+        ld      a,(CH0F)                ; FCH0: the parent found no check and a stand pat below beta
+        or      a
+        jr      z,.ch0
+        ld      de,(CH0E)
+        jr      QSN.qs1
+.ch0:
+        ENDIF
         call    CHKQ
         or      a
         jr      z,QSN
@@ -373,8 +406,14 @@ SRGEN2: ld      hl,(MVPUT)
         ld      (MVHI),hl
         xor     a
         ld      (LEGAL),a
-SRLOOP: call    PICK
+SRLOOP:
+        IF FPKX
+        ld      hl,(MVCUR)
+SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
+        ELSE
+        call    PICK
         jp      z,SREND
+        ENDIF
         ld      a,(DEPTH)
         IF FQS
         or      a
@@ -479,7 +518,20 @@ SRLOOP: call    PICK
         sub     l
         ld      a,d
         sbc     a,h
+        IF FQCK
+        jr      c,.fq9
+        call    PMCHK                   ; FQCK: a futile quiet move that gives a direct check is made all the same
         jp      nc,SRNEXT
+        jr      SRMK
+.fq9:
+        ELSE
+        jp      nc,SRNEXT
+        ENDIF
+        IF FPMK
+        inc     a                       ; FPMK: alpha at most 256 below the bound: the move may well not raise it
+        call    z,PMK                   ; (else CY is still set)
+        jp      nc,PMHIT
+        ENDIF
 SRMK:
         IF FEVF
         ld      a,(INCHK)               ; FEVF: in check, a move that cannot be legal is skipped unmade
@@ -489,6 +541,9 @@ SRMK:
         call    EVF
         jp      z,SRNEXT
 .ev9:
+        ENDIF
+        IF FUST
+        UPUSH
         ENDIF
         ld      hl,(MVCUR)
         IF FMK1
@@ -501,6 +556,10 @@ SRMK:
 .mk1:
         ELSE
         call    MAKE
+        ENDIF
+        IF FUST
+        ld      hl,(MCAP)               ; the record's last word: the victim
+        push    hl
         ENDIF
         call    ILLEG
         jp      nz,SRSKIP
@@ -586,7 +645,11 @@ SRCALL:
         ld      (LMRNO),a
 .lm9:
         ENDIF
+        IF FCH0
+        call    CHILD0                  ; DE = the move's score
+        ELSE
         call    CHILD                   ; DE = the move's score
+        ENDIF
         IF FLMR
         ld      a,(PLY)                 ; FLMR: a reduced move above ALPHA is
         add     a,LMRP & 0FFh           ; searched again at full depth, same window
@@ -607,10 +670,17 @@ SRCALL:
         ld      (LMRNO),a
         jp      SRCALL
         ENDIF
+        IF FUST
+SRAFT:  exx                             ; (SRQMK's children join here) the score waits in DE': the record is on the stack
+        ld      hl,(MVCUR)
+        call    UNMAKE
+        exx
+        ELSE
 SRAFT:  push    de                      ; (SRQMK's children join here)
         ld      hl,(MVCUR)
         call    UNMAKE
         pop     de
+        ENDIF
         ld      a,(ABORT)
         or      a
         jp      nz,SRRET
@@ -643,6 +713,54 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
         ld      (de),a
         ENDIF
         jp      SRNEXT
+        IF FCH0
+;------------------------------------------------------------------------------
+; CHILD0 - CHILD, with a quiescence child's stand pat looked at first (FCH0)
+;
+; A child of DEPTH 0 tests for check, evaluates and, four times in ten, returns at once: its evaluation is beta or
+; more. Those three steps need neither the child's window nor the parent's frame, so they come first here, and only
+; a child that goes on gets its frame, with the answer (CH0F, CH0E) so that QS does not ask again. The result is
+; the same: the child would have returned its beta, which is ALPHA here, and the node is counted. A repetition or
+; the clock could have made it a draw instead; with ALPHA at the draw's value or above that fails low as well, else
+; the child is searched as before. The limits on ply and list return the evaluation itself: the same cut.
+;   In, out, clobbers: CHILD's.
+;------------------------------------------------------------------------------
+CHILD0: ld      a,(PLY)
+        add     a,LMRP & 0FFh
+        ld      l,a
+        ld      h,LMRP >> 8
+        ld      a,(DEPTH)
+        dec     a
+        cp      (hl)
+        jr      nz,CHILD                ; not DEPTH 0
+        ld      c,(hl)                  ; C = R
+        ld      a,(HMC)
+        cp      4
+        jr      c,.c1
+        ld      a,(ALPHA+1)
+        add     a,a
+        jr      nc,CH0NO
+.c1:    inc     c
+        dec     c
+        jr      nz,.c2                  ; reduced: the move gives no check
+        call    CHKQ
+        or      a
+        jr      nz,CH0NO
+.c2:    call    EVAL
+        ld      (CH0E),hl
+        ld      de,(ALPHA)
+        add     hl,de                   ; CY: eval >= -ALPHA
+        ld      a,1
+        jr      nc,CH0GO
+PMHT2:  call    NODEC
+        ld      de,(ALPHA)
+        ret
+CH0NO:  xor     a
+CH0GO:    ld      (CH0F),a
+        jr      CHILD
+CH0F:   DB      0                       ; the next DEPTH 0 child: not in check, its evaluation in CH0E, below its beta
+CH0E:   DW      0
+        ENDIF
 ;------------------------------------------------------------------------------
 ; CHILD: search one child of a full-width node.
 ;
@@ -736,6 +854,9 @@ SRCRET:                                 ; (FQSC: a full-width parent, see QS)
         IF FLMP
 LMPN:   DB      3 + LMPA, 6 + LMPA, 11 + LMPA   ; FLMP: LEGAL from which DEPTH 1, 2, 3 prune (3 + d^2 - 1)
         ENDIF
+        IF FMVG && MACH != 2
+MVROOM: MVROOMB
+        ENDIF
         IF FSEEO
 ;------------------------------------------------------------------------------
 ; SEEOD - defer a losing capture to after the quiet moves (FSEEO)
@@ -798,7 +919,7 @@ SEEOD:  ld      a,(INCHK)
         ld      a,c
         call    ATTOPP
         jr      z,.no                   ; undefended
-        call    SEE
+        call    SEEX
         jp      p,.no                   ; the exchange does not lose
         ld      hl,(MVCUR)
         inc     l
@@ -922,7 +1043,16 @@ QSPRN:  ld      a,(INCHK)
         sub     l
         ld      a,b
         sbc     a,h
+        IF FQDC
+        jr      c,.qp2
+        ld      a,d                     ; FQDC: pruned, and so is the rest of the list when the victim is a pawn or a
+        cp      3                       ; knight: the list is picked by falling victims, ALPHA only rises, and
+        jp      c,SREND                 ; every promotion (60h and more) came before (a knight's captures: 4Fh at most)
+        jp      SRNEXT
+.qp2:
+        ELSE
         jp      nc,SRNEXT               ; ALPHA >= the sum: pruned
+        ENDIF
         ld      hl,(MVCUR)              ; (2) the attacker's and the victim's rank
         ld      l,(hl)
         ld      h,BRDH
@@ -944,7 +1074,7 @@ QSPRN:  ld      a,(INCHK)
         call    ATTOPP
         IF FSEE
         jp      z,SRQMK                 ; (FSEE) not defended: searched
-        call    SEE                     ; the exchange loses material: pruned
+        call    SEEX                    ; the exchange loses material: pruned
         jp      m,SRNEXT
         ELSE
         jp      nz,SRNEXT               ; defended: pruned
@@ -965,7 +1095,11 @@ QSPRN:  ld      a,(INCHK)
 ; after the beta test: the depth-3 bench went from 11,293 to 11,207 T-states
 ; per node (-0.8 %).
 ;------------------------------------------------------------------------------
-SRQMK:  ld      a,(INCHK)               ; an evasion node (bit 4) needs the
+SRQMK:
+        IF FUST
+        UPUSH
+        ENDIF
+        ld      a,(INCHK)               ; an evasion node (bit 4) needs the
         bit     4,a                     ; key: its moves need not reset HMC
         ld      hl,(MVCUR)
         jr      nz,.qm1
@@ -973,6 +1107,10 @@ SRQMK:  ld      a,(INCHK)               ; an evasion node (bit 4) needs the
         jr      .qm2
 .qm1:   call    MAKE
 .qm2:
+        IF FUST
+        ld      hl,(MCAP)
+        push    hl
+        ENDIF
         call    ILLEG
         jp      nz,SRSKIP
         ld      hl,LEGAL
@@ -1045,6 +1183,12 @@ MVREST: ld      hl,(MVCUR)
         ld      (MCSQ),a
         ret
         ENDIF
+        IF FPMK
+        PMKLB
+        ENDIF
+        IF FSEEF && MACH != 2
+        SEEXB
+        ENDIF
 SRCUT:  call    KILUPD                  ; beta cut-off
         IF FTT
         ld      hl,(MVCUR)              ; FTT: a lower bound with the cut move
@@ -1062,10 +1206,19 @@ SRCUT:  call    KILUPD                  ; beta cut-off
 SRSKIP: ld      hl,(MVCUR)
         call    UNMAKE
 SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
+        IF FPKX
+        inc     l                       ; (an entry lies within a page)
+        inc     l
+        inc     l
+        inc     hl
+        ld      (MVCUR),hl
+        jp      SRLP1
+        ELSE
         ld      de,4
         add     hl,de
         ld      (MVCUR),hl
         jp      SRLOOP
+        ENDIF
 SREND:
         IF FSTG
 ;  FSTG: the capture stage is used up. The quiet stage, if owed, unless
@@ -1094,6 +1247,7 @@ SREND:
         jr      z,.se0
         and     1
         ld      (INCHK),a               ; (PICK's bit 7 cleared: a fresh list)
+        IF FQCK < 2
         ld      a,(DEPTH)
         cp      1
         jr      nz,.sq
@@ -1134,6 +1288,7 @@ SREND:
         call    HLAST
         ENDIF
         jr      .se0                    ; every quiet move futile: none generated
+        ENDIF
 .sq:    call    SETKIL                  ; (children overwrote KIL1/KIL2)
         ld      a,1
         ld      (QSTG),a
@@ -1268,6 +1423,11 @@ HLAST:  ld      a,(STM)
 ;   Clobbers: AF, BC, DE, HL.
 ;   Cycles:   639 T-states per search node on the Z80, 213 cycles on the R800.
 ;------------------------------------------------------------------------------
+        IF FPKX
+        IF MACH != 2                    ; (the 128K: in OVLU, ovl.asm)
+        PICKR
+        ENDIF
+        ELSE
 PICK:   ld      de,(MVHI)               ; (ATEND inline) HL = MVCUR, DE = MVHI
         ld      hl,(MVCUR)
         ld      a,l
@@ -1353,6 +1513,7 @@ PICK:   ld      de,(MVHI)               ; (ATEND inline) HL = MVCUR, DE = MVHI
 PKNZ:   ld      a,1
         or      a
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; SETKIL / KILPTR / KILUPD - the killer moves
@@ -1620,8 +1781,18 @@ ID1A:
         ld      hl,(RMLO)
         ld      (RIDX),hl
         ld      (RBI),hl
-ID2:    ld      hl,(RIDX)
+ID2:
+        IF FUST
+        xor     a                       ; FUST: MAKE stores the root's key at ply 0
+        ld      (PLY),a
+        UPUSH                           ; (the root's make and unmake are balanced too)
+        ENDIF
+        ld      hl,(RIDX)
         call    MAKE
+        IF FUST
+        ld      hl,(MCAP)
+        push    hl
+        ENDIF
         IF FASP
         ld      hl,(RBETA)              ; FASP: ALPHA = -RBETA
         call    NEGHL
@@ -1642,10 +1813,18 @@ ID2:    ld      hl,(RIDX)
         call    SEARCH
 IDRET:                                  ; (FQSC: the root, see QS)
         call    NEGHL
+        IF FUST
+        ex      de,hl
+        exx                             ; (the score in DE', as at SRAFT)
+        ld      hl,(RIDX)
+        call    UNMAKE
+        exx
+        ELSE
         push    hl
         ld      hl,(RIDX)
         call    UNMAKE
         pop     de
+        ENDIF
         ld      a,(ABORT)
         or      a
         jp      nz,IDAB
@@ -1679,7 +1858,11 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      hl,(RMHI)
         or      a
         sbc     hl,de
+        IF FUST
+        jp      nz,ID2
+        ELSE
         jr      nz,ID2
+        ENDIF
         IF FASP
         ld      a,(RASPF)               ; FASP: a fail low (no move above the lower
         or      a                       ; edge): the iteration again, full window
@@ -1878,7 +2061,7 @@ BOOK:   xor     a
         ld      (MVHI),hl
 .pf1:   call    ATEND
         ret     z
-        call    MAKE
+        call    MAKEC
         call    ILLEG
         jr      nz,.pf3
         ld      a,(DEPTH)
@@ -1917,7 +2100,7 @@ BOOK:   xor     a
         pop     hl
         ld      (DEPTH),hl
 .pf3:   ld      hl,(MVCUR)
-        call    UNMAKE
+        call    UNMAKEC
         call    NEXTMV
         jr      .pf1
         ENDM
