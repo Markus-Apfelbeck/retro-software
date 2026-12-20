@@ -219,8 +219,16 @@ plays without them. MSX1 is not supported.
   - Moves: cursor keys and SPACE, the mouse in port 1, or a joystick in port 2. With the mouse, click the piece
     and then its target, or drag it there; castling is the king's move to g1 or c1 (g8 or c8), the marked square.
     A second click on the picked-up piece puts it back.
-  - Keys: F1 the computer plays this side, F5 the level (1 to 60 s a move), `?` a hint, `-` and `+` take back and
+  - Keys: F1 the computer plays this side, F5 the level (1 to 60 s a move on average; below), `?` a hint, `-` and `+` take back and
     replay, F8 help, ESC the menu bar.
+  - **The levels are averages.** Levels 1 to 6 stand for 1, 2, 5, 10, 30 and 60 seconds a move on average. The panel
+    says so ("Lv 4  10 s avg."). The program moves early when the move is clear, saves that time, and spends it where
+    the choice keeps changing. The longest single move is twice the level's time: 2, 4, 10, 20, 60 or 120 seconds, plus
+    at most about one second on the Z80 until the engine looks at the clock again. Over a game the mean stays below
+    17/16 of the level's time, and is often shorter, because book moves and only moves cost almost nothing. A new game,
+    a loaded game, a move taken back or replayed, and another level start the account afresh. A hint takes half the
+    level's time at most. The rule is in `program/src/avg.asm`; `AVGLV=0 sh build.sh` builds 2026.6 revision 2, whose
+    levels are limits, byte for byte.
   - A game ends at 200 moves (400 plies) at the latest, drawn. Take back and replay walk the whole game again from
     its start: near the limit one step takes about a minute on the Z80 and about ten seconds on
     the R800.

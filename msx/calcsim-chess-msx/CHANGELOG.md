@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased: the levels are averages
+
+The engine file does not change. Only the program and its texts do.
+
+- **A level's seconds are an average, not a limit.** Up to 2026.6 every move had the same limit. The program now keeps
+  an account of the time its moves save and lends an eighth of it to the next move, the rule of CalcSim Chess C64's and
+  the ZX Spectrum program's average levels. The engine has had its half of the rule, the stop between two iterations
+  when the move is settled, since 2026.2; this program did not ask for it.
+- The longest single move is twice the level's time, plus the time until the engine looks at the clock again.
+- The panel, the Level menu and the help page say that the time is an average. With two players the panel shows "2P"
+  in its place. The space before the sound-off arrow is one column narrower.
+- The hint keeps its limit of half the level's time.
+- The code lies in memory behind the board's copy, because the program's resident part is full: it waits in video memory
+  while the files load and is then copied to its place (`program/src/avg.asm`, `AVPUT`, `main.asm`).
+- `AVGLV=0 sh build.sh` builds 2026.6 revision 2 byte for byte.
+
 ## 2026.6 revision 2, 20 Dec 2026: captures before the first search (calcsim #4557)
 
 All three media are revision 2 (`calcsim-chess-msx-2026.6-r2.dsk`, `calcsim-chess-msx-2026.6-r2.rom`,
