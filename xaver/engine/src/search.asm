@@ -1588,8 +1588,8 @@ KILUPD: ld      a,(MCAP)                ; (restored by UNMAKE's record)
         ret
 
 ;------------------------------------------------------------------------------
-; NODEC - count a node; every 64 nodes compare the clock with the limit and
-; the node budget. ELAPS - HL = ticks since TSTART (read with interrupts off:
+; NODEC - count a node; every 64 nodes (FPOLL: every 32) compare the clock with
+; the limit and the node budget. ELAPS - HL = ticks since TSTART (read with interrupts off:
 ; the program's interrupt writes TIMER).
 ;   Clobbers: AF, DE, HL.
 ;------------------------------------------------------------------------------
@@ -1606,7 +1606,11 @@ NODEC:  ld      hl,NODES
         inc     hl
         inc     (hl)
         jr      .nc1
+        IF FPOLL
+.nc0:   and     1Fh
+        ELSE
 .nc0:   and     3Fh
+        ENDIF
         ret     nz
 .nc1:   ld      hl,(NBUDG)              ; the API's node budget (0: none)
         ld      a,h

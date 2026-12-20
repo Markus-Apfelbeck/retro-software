@@ -663,6 +663,11 @@ PEQH    EQU 2
         ASSERT  0
         ENDIF
 ; Xaver III.1 axis E (the end game), off in XV 1-3:
+        IFNDEF FPOLL
+        DEFINE FPOLL 0                  ; 1: the clock is read every 32 nodes, not 64: the same tree, one byte different
+        ENDIF
+; How far a move can pass its limit is the longest time between two readings. On the 48K it was 2.80 M T for Xaver III.1
+; and 2.92 M with FRTF, in the same one of 1,000 positions from games; 2.61 M for Xaver IV without the term.
         IFNDEF FRTF
         DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
         ENDIF

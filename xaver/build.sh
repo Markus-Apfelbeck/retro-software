@@ -14,8 +14,9 @@
 #   zx48t31  zx48t31.bin MACH 1, ZXTT 1, XV 4, FAVD 0: Xaver III.1 on the 48K without the avoid list (CalcSim Chess ZX
 #                        Spectrum 2026.3, its 48K tape and cartridge)
 #   zx12831  zx12831.bin MACH 2, XV 4, FAVD 0: the same on the 128K (2026.3's 128K tape)
-#   zx48iv   zx48iv.bin  MACH 1, ZXTT 1, XV 5, FAVD 0, FRTF 1: Xaver IV on the 48K, in test (CalcSim Chess ZX Spectrum
-#                        2026.4's 48K tape): the corrections, the speed options that need no bank, the root's pawn-file tables
+#   zx48iv   zx48iv.bin  MACH 1, ZXTT 1, XV 5, FAVD 0, FRTF 1, FPOLL 1: Xaver IV on the 48K, in test (CalcSim Chess ZX Spectrum
+#                        2026.4's 48K tape): the corrections, the speed options that need no bank, the root's pawn-file tables,
+#                        the clock read every 32 nodes
 #   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0: Xaver IV on the 128K, in test: the corrections and the speed options
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
@@ -63,7 +64,7 @@ profile zx48t.bin -DMACH=1 -DZXTT=1 -DXV=3 --lst=../build/zx48t.lst
 profile zx128.bin -DMACH=2 -DXV=3 --lst=../build/zx128.lst
 profile zx48t31.bin -DMACH=1 -DZXTT=1 -DXV=4 -DFAVD=0 --lst=../build/zx48t31.lst
 profile zx12831.bin -DMACH=2 -DXV=4 -DFAVD=0 --lst=../build/zx12831.lst
-profile zx48iv.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 --lst=../build/zx48iv.lst
+profile zx48iv.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFPOLL=1 --lst=../build/zx48iv.lst
 profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 --lst=../build/zx128iv.lst
 profile core.bin --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1
