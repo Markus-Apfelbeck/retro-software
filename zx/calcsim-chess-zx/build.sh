@@ -21,7 +21,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
-rel=2026.3                                      # the release: the 128K tape
+rel=2026.x                                      # the 128K tape, in test: no release number (2026.3 is the last one)
 rel48=2026.4                                    # the 48K tape with Xaver IV, in test: the number it was registered under
 test=2026.x                                     # the cartridge, in test: no release number. The released 48K tape,
 tap=calcsim-chess-zx-$rel48.tap                 # 2026.2 revision 2, is the build of retro-software c39312c

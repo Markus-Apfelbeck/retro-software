@@ -22,7 +22,30 @@
 - **Room on the 48K.** The engine leaves 370 bytes of its window to the program (2026.3: 562). The opening book's walker and
   the bitbase's probe, which the Spectrum programs never used, are left out of it; the pawn-file code and part of the
   key page stand in their place (`src/textkeys.asm` is new). Keys, screen and levels are unchanged.
-- **The 128K tape** is 2026.3's, released 20 Dec 2026, byte for byte.
+- **The 128K tape** takes the key repair below; its engine is 2026.3's, `zx128iv.bin`, byte for byte.
+
+## 2026.4, in test, continued: every key is taken once, 48K and 128K (calcsim #4611)
+
+The checks below were made with the key repair on the test images of Xaver III.1 (`zx48t31c.bin`).
+
+- **Fixed: a shift let go before its key was taken as a second key.** An arrow also left a 5, 6, 7 or 8 in the typed line,
+  DELETE took two characters and `?` gave "?c".
+- **Fixed: keys that overlap in fast typing.** When the second of two keys went up first, the key still held was taken again
+  ("e2" became "e2e"), or the second key was missed ("h5" became "h").
+- **The cause of both:** the program kept one key, the last found in the matrix, and took every change of it for a new
+  key. `KSCAN` (`src/main.asm`) now remembers the eight half-rows and takes a key when its own contact closes. The arrows
+  and DELETE repeat as before, while CAPS SHIFT is held with them. 9 bytes more in each program.
+- **Checked** on the emulated 48K and 128K, by the screen. Eight keys with a shift, at the board and in the set-up, the shift
+  let go 1, 2, 4 and 10 frames before the key: 64 of 64 cases right on each tape (2026.3: 16 of 64). Ten pairs of overlapping
+  keys in both orders: 20 of 20 (2026.3: 10 of 20). Held arrows, DELETE and letters, and SPACE in the search: as before.
+- **Played:** a whole game on each of the 48K tape, the 128K tape and the cartridge (129 and 148 plies, both to mate), typed
+  as a person types: keys rolling and crossing, a shift let go early, DELETE, the last key held for a second and ENTER held
+  into the search. Every line right before its ENTER; 2026.2 revision 2 fails at the first crossed pair.
+- **In memory that is not empty at the start:** the program on the cartridge and the 48K tape, 8 of 8 random fills each, and
+  the 128K tape on four positions play and search as in zeroed memory; older builds with known faults fail the same tests.
+- **The 48K's engine gets the cure of #4593 as well** (`-DFTTOB=1`, as the 128K's has it): a leftover entry of the table in
+  memory that was not empty at the start cannot lead it to address 0. Four bytes differ; on 1,036 positions moves, scores,
+  nodes and T-states are equal. No way into the fault is known on the 48K tape, which clears its whole table at the start.
 
 ## 2026.3, 20 Dec 2026: the 128K tape, with the engine Xaver IV
 

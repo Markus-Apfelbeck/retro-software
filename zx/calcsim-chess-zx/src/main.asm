@@ -134,8 +134,9 @@ USTM      EQU UBUF + 96
 KQ:       DS 8                  ; the key queue (IRQ writes KQT, the main loop KQH)
 KQH:      DS 1
 KQT:      DS 1
-KLAST:    DS 1                  ; the key seen in the last frame (0 none)
-KHELD:    DS 1                  ; frames it has been held (auto-repeat)
+KDOWN:    DS 1                  ; the last key taken: its bit in its half-row (0 none yet),
+KHELD:    DS 1                  ;   the frames it has been held (auto-repeat), and
+KLAST:    DS 1                  ;   its code
 FRAMES:   DS 1                  ; frame count (the spinner)
 TIMERP:   DS 2                  ; the engine's tick counter (ENG_TIMER)
 THINKF:   DS 1                  ; 1 while ENG_THINK runs (SPACE aborts it)
@@ -198,6 +199,8 @@ CLKBUF:   DS 16                 ; the clock line (IRQ)
 NUMBUF:   DS 8
 FENBUF:   DS 96
 ENAME:    DS 2                  ; the engine's name string (in the engine)
+KROWS:    DS 8                  ; the half-rows as the last frame read them (1 = down), CAPS SHIFT's first
+KROW:     DS 2                  ; where the last key taken is in KROWS
         IF MODEL128
 RECBUF:   DS 3                  ; RECAD's copy of one ply of the record (the record itself is in bank 7)
 SNDV:     DS 1                  ; the AY tone's volume, 0-15 (the IRQ takes one off a frame)
@@ -415,12 +418,8 @@ START:  di
         ld      i,a
         im      2
         ENDIF
-START2:
-        IF !MODEL128                    ; the 128K's engine, Xaver IV, does this in ENG_INIT (xaver core.asm, FQS0)
-        xor     a                       ; QSTG, the generator's stage flag: not 0, and a list of moves lacks the captures.
-        ld      (QSTG),a                ; ENG_INIT up to Xaver III.1 does not set it, only a search does, and RAM is not
-        ENDIF                           ; always 0 here (LOAD after another program; a cartridge at power-on). Cleared
-        ld      a,0FFh                  ; here, not in the engine: its file stays byte for byte (20 Dec 2026)
+START2:                                 ; QSTG, the generator's stage flag, is cleared by ENG_INIT on both machines (Xaver
+        ld      a,0FFh                  ; IV, xaver core.asm FQS0); 2026.2 revision 2 cleared it here, for Xaver III (#4557)
         ld      (RUNSIDE),a
         ld      (FLAGF),a
         ld      a,1
@@ -640,11 +639,11 @@ HMS:    ld      bc,3600
         ret
 
 ;==============================================================================
-; The keyboard. KSCAN reads the eight half-rows every frame and queues a key
-; once when it goes down (cursor keys and DELETE repeat after half a second, ten
-; times a second). The codes: the ASCII character (lower case; with CAPS SHIFT
-; upper case), 0Dh ENTER, 20h SPACE, 08h-0Bh the cursor keys (CAPS SHIFT 5-8:
-; left, right, down, up), 0Ch DELETE (CAPS SHIFT 0), '?' (SYMBOL SHIFT C).
+; The keyboard. KSCAN reads the eight half-rows every frame and queues a key when its own contact closes: a key that
+; stays down while a shift or another key goes up is not taken again, and keys may overlap as in fast typing (calcsim
+; #4611). The cursor keys and DELETE repeat after half a second, ten times a second, while the key and CAPS SHIFT are
+; down. The codes: the ASCII character (lower case; with CAPS SHIFT upper case), 0Dh ENTER, 20h SPACE, 08h-0Bh the
+; cursor keys (CAPS SHIFT 5-8: left, down, up, right), 0Ch DELETE (CAPS SHIFT 0), '?' (SYMBOL SHIFT C).
 ; SPACE while the engine thinks stops it (ENG_ABORT) instead of being queued.
 ;==============================================================================
 K_LEFT    EQU 08h
@@ -664,93 +663,99 @@ KMAP:   DB      0, "zxcv"               ; FEFE: CAPS SHIFT, Z, X, C, V
         DB      0Dh, "lkjh"             ; BFFE: ENTER, L, K, J, H
         DB      " ", 1, "mnb"           ; 7FFE: SPACE, SYMBOL SHIFT, M, N, B
 
-; KSCAN: A = the key down now (its code, 0 none) -> the queue on a change
-KSCAN:  ld      bc,0FEFEh
-        ld      hl,KMAP
-        ld      de,0                    ; D = the key's KMAP code, E = shifts (bit 0 CAPS, bit 1 SYMBOL)
-.r1:    in      a,(c)
+        ASSERT  HIGH KMAP = HIGH (KMAP + 40)
+KSCAN:  ld      hl,KROWS
+        ld      de,KMAP
+        ld      bc,0FEFEh
+.row:   in      a,(c)
         cpl
         and     1Fh
-        jr      z,.r4
+        cp      (hl)
+        jr      z,.next                 ; as a frame ago
         push    bc
-        ld      b,5
-.r2:    rrca
-        jr      nc,.r3
-        push    af
-        ld      a,(hl)
-        or      a
-        jr      nz,.k1
-        set     0,e                     ; CAPS SHIFT (KMAP 0)
-        jr      .k3
-.k1:    cp      1
-        jr      nz,.k2
-        set     1,e                     ; SYMBOL SHIFT (KMAP 1)
-        jr      .k3
-.k2:    ld      d,a                     ; another key (the last found wins)
-.k3:    pop     af
-.r3:    inc     hl
-        djnz    .r2
-        pop     bc
-        jr      .r5
-.r4:    inc     hl
+        push    de
+        ld      c,a
+        xor     (hl)
+        ld      (hl),c
+        and     c
+        ld      c,a                     ; the keys newly down
+        ld      b,1                     ; the key's bit
+.key:   srl     c
+        jr      nc,.up
+        ld      a,(de)
+        cp      2
+        jr      c,.up                   ; a shift by itself is no key
+        push    hl
+        push    bc
+        ld      (KROW),hl
+        ld      hl,KDOWN
+        ld      (hl),b
         inc     hl
+        ld      (hl),0                  ; KHELD
         inc     hl
-        inc     hl
-        inc     hl
-.r5:    rlc     b
-        jr      c,.r1
-        ld      a,d                     ; the code with its shifts
-        or      a
-        jr      z,.none
-        bit     1,e
-        jr      z,.c1
+        ld      (hl),a                  ; KLAST
+        ld      c,a
+        ld      a,7Fh                   ; the shifts as they are now, whichever half-row has been read
+        in      a,(0FEh)
+        bit     1,a
+        ld      a,c
+        jr      nz,.caps
         cp      'c'                     ; SYMBOL SHIFT: only C (?) means something here
         ld      a,'?'
-        jr      z,.got
-        jr      .none
-.c1:    bit     0,e
-        jr      z,.got
-        cp      '0'                     ; CAPS SHIFT: 0 DELETE, 5-8 the arrows, letters upper case
-        ld      a,K_DEL
-        jr      z,.got
-        ld      a,d
-        sub     '5'
-        cp      4
-        jr      nc,.c2
+        jr      z,.take
+        jr      .taken
+.caps:  ld      a,0FEh
+        in      a,(0FEh)
+        rra
+        ld      a,c
+        jr      c,.take
+        sub     '0'                     ; CAPS SHIFT: 0 DELETE, 5-8 the arrows, letters upper case
+        cp      9
+        jr      nc,.upper
         add     a,LOW CAPSAR
         ld      l,a
         ld      h,HIGH CAPSAR
         ld      a,(hl)
-        jr      .got
-.c2:    ld      a,d
+        jr      .take
+.upper: ld      a,c
         cp      'a'
-        jr      c,.got
+        jr      c,.take
         sub     20h
-.got:   ld      hl,KLAST
-        cp      (hl)
-        jr      z,.held
-        ld      (hl),a
-        xor     a
-        ld      (KHELD),a
-        ld      a,(hl)
-        jr      .push
-.held:  ld      hl,KHELD                ; held: the arrows and DELETE repeat
+.take:  ld      (KLAST),a
+        call    KPUT
+.taken: pop     bc
+        pop     hl
+.up:    inc     de
+        rlc     b
+        bit     5,b
+        jr      z,.key
+        pop     de
+        pop     bc
+.next:  ld      a,e
+        add     a,5
+        ld      e,a
+        inc     hl
+        rlc     b
+        jr      c,.row
+
+        ld      hl,(KROW)               ; the last key taken, if it is an arrow or DELETE and still down
+        ld      a,(KDOWN)
+        and     (hl)
+        ret     z
+        ld      a,(KROWS)               ; and CAPS SHIFT with it
+        rra
+        ret     nc
+        ld      hl,KHELD
         inc     (hl)
         ld      a,(hl)
         cp      25
         ret     c
-        sub     5
-        ld      (hl),a
+        ld      (hl),20
         ld      a,(KLAST)
         cp      K_DEL + 1
         ret     nc
-        cp      K_LEFT
-        ret     c
-        jr      .push
-.none:  xor     a
-        ld      (KLAST),a
-        ret
-.push:  cp      ' '                     ; SPACE in the search: stop now
+; KPUT: A = a key -> the queue; SPACE in the search stops it at once. Keeps DE.
+KPUT:   cp      ' '
         jr      nz,.q1
         ld      hl,THINKF
         bit     0,(hl)
@@ -759,7 +764,7 @@ KSCAN:  ld      bc,0FEFEh
         ELSE
         jp      nz,A_ABORT
         ENDIF
-.q1:    ld      e,a
+.q1:    ld      b,a
         ld      a,(KQT)
         ld      c,a
         inc     a
@@ -768,13 +773,16 @@ KSCAN:  ld      bc,0FEFEh
         cp      (hl)
         ret     z                       ; full: the key is lost
         ld      (KQT),a
-        ld      hl,KQ
-        ld      b,0
-        add     hl,bc
-        ld      (hl),e
+        ASSERT  HIGH KQ = HIGH (KQ + 7)
+        ld      a,c
+        add     a,LOW KQ
+        ld      l,a
+        ld      (hl),b
         ret
-        ASSERT  HIGH CAPSAR = HIGH (CAPSAR + 3)
-CAPSAR: DB      K_LEFT, K_DOWN, K_UP, K_RIGHT   ; CAPS SHIFT 5, 6, 7, 8 (the arrows printed on the keys)
+        ASSERT  HIGH KQ = HIGH KQH
+        ASSERT  HIGH CAPSAR = HIGH (CAPSAR + 8)
+; CAPS SHIFT with 0-8: DELETE and the arrows printed on the keys
+CAPSAR: DB      K_DEL, "1234", K_LEFT, K_DOWN, K_UP, K_RIGHT
 
 ; GETKEY: A = the next key (waits). Clobbers AF, HL.
 GETKEY: call    KEYQ
