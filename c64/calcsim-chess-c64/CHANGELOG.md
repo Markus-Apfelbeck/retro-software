@@ -111,7 +111,11 @@ stated. `docs/HISTORY.md` tells the story behind them.
   - Against Quirkafleeg C64 v1.0.4 by Anders Strange (its author's D64), the match form at 15 min + 10 s, both
     programs with their own books and pondering, emulated PAL C64s with a 1541, 300 games from 150 set openings of
     8 moves with colours swapped: 167/300 (+140 =54 −106), +40 Elo [+4, +76] (95 %). One measurement at one time
-    control; the lower bound lies near zero.
+    control.
+    Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
+    match program gave Quirkafleeg only about three quarters of that time (share 0.77; CalcSim Chess 0.99). The
+    result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games
+    stay public.
 - **The forms.** The corrections take 52 bytes, so the exhibit and the match form now unroll ATTKD's rays for the
   rooks only, and the bot form unrolls none: the same search in all three, a little slower. The loader and the
   score file read "CHESS64 LEO VII.1"; the panel keeps "CHESS64 LEOVII", as the point releases kept their panels.
@@ -180,6 +184,10 @@ stated. `docs/HISTORY.md` tells the story behind them.
   [+8.2, +28.5]** in self-play with pondering on.
 - Against LEO V.1 in self-play: **+33.0 Elo [+18.9, +47.2]**. In a 100-game rehearsal against Quirkafleeg beta 11
   at 15 min + 10 s it scored 44 of 100.
+  Correction, 20 December 2026: both programs were to think on their opponent's time. A fault in the project's
+  match program gave Quirkafleeg only about three quarters of that time (share 0.78; CalcSim Chess 0.99). The
+  result favours CalcSim Chess by an unknown amount and does not show which program is stronger. The games stay
+  public.
 
 ### LEO V.1, 11 Dec 2026
 
