@@ -7,7 +7,7 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 
 | Image | Release | Engine | State |
 |---|---|---|---|
-| 128K tape, `../images/calcsim-chess-zx128-2026.3.tap` | 2026.3 | Xaver IV | released @RELEASE_DATE@; this source builds it |
+| 128K tape, `../images/calcsim-chess-zx128-2026.3.tap` | 2026.3 | Xaver IV | released 20 Dec 2026; this source builds it |
 | 48K tape, `../images/calcsim-chess-zx-2026.2-r2.tap` | 2026.2 revision 2 | Xaver III | released 20 Dec 2026; the build of retro-software c39312c |
 | 48K tape and Interface 2 cartridge, `build/calcsim-chess-zx-2026.x.*` | none | Xaver III.1 | in test; this source builds them |
 
@@ -190,7 +190,13 @@ things differ.
 - **A tone.** When the engine has moved, the AY's channel A sounds about 1 kHz (1.7734 MHz / 16 / 111) from volume 13
   down one step a frame, a quarter of a second.
 
-**Strength.** @P14_README@
+**Strength.** In a match of 1,000 games registered before the first one, against Quirkafleeg 128K 1.0 (20 Dec 2026;
+both programs as shipped, Quirkafleeg with its own opening book, CalcSim Chess without one, pondering off; level AVG10
+on both, an average of 10 s a move; two emulated ZX Spectrum 128s), it scored 656 of 978 points (+595 =122 -261): +124
+Elo, 95 % interval +103 to +147. CalcSim Chess ZX Spectrum 128K 2026.3 is stronger than Quirkafleeg 128K 1.0 at 10 s a
+move under these conditions. 22 further games stopped at a program's ply limit and were not scored; with every one of
+them counted as a loss the figure is +112, +91 to +134. Mean time a move: 10.23 s against 10.37 s. The result holds for
+these two versions, this level and the emulated machine; nothing was measured on a real Spectrum.
 
 Against the project's own previous engine, Xaver III.1 (not a released version of this program), the match of the two 128K
 tapes at AVG10 gave 61.0 % over 998 pairs of games (+1,038 =359 -599): +77.7 Elo, 95 % interval +64.1 to +91.5. It was

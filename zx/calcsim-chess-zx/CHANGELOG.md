@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.3, @RELEASE_DATE@: the 128K tape, with the engine Xaver IV
+## 2026.3, 20 Dec 2026: the 128K tape, with the engine Xaver IV
 
 The tape `calcsim-chess-zx128-2026.3.tap`, the first release for the ZX Spectrum 128K and +2. The keys, levels and board are
 the 48K tape's.
@@ -24,7 +24,9 @@ the 48K tape's.
     before its first search (#4557), and a leftover entry of its table no longer leads it to address 0 (#4593).
   - **Not on the Spectrum:** Xaver III.1's avoid list, for which the engine's window has no room, the K+P v K bitbase and the
     opening book.
-- **Measured.** @P14_CHANGELOG@ Against the project's own previous engine, Xaver III.1 on the same machine (not a released
+- **Measured.** Against Quirkafleeg 128K 1.0, 1,000 games at AVG10: 656 of 978 points, +124 Elo, 95 % interval +103 to
+  +147. CalcSim Chess ZX Spectrum 128K 2026.3 is stronger than Quirkafleeg 128K 1.0 at 10 s a move under these
+  conditions. Against the project's own previous engine, Xaver III.1 on the same machine (not a released
   version of this program): +77.7 Elo, 95 % interval +64.1 to +91.5 (998 pairs of games, AVG10).
 - **Known point: a shift let go before its key is taken as a second key** (calcsim #4611). An arrow then also leaves a 5,
   6, 7 or 8 in the typed line, DELETE takes two characters and `?` gives "?c". No move is made by it; ENTER as a rule answers
