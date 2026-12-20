@@ -75,6 +75,12 @@ material, a flag; Quirkafleeg also at its move limit of 250 half-moves, this pro
 400. Neither resigns or offers a draw. Commands are read in either case. There is no joystick input: the Sinclair
 joystick's keys are digits, which name ranks here, and a Kempston port reads at random on a Spectrum without one.
 
+**Known point: let go of the key first, then the shift** (calcsim #4611). When CAPS SHIFT or SYMBOL SHIFT goes up before
+the key it was held with, by two frames (a twenty-fifth of a second) or more, the program takes a second key: an arrow
+also leaves a 5, 6, 7 or 8 in the typed line, DELETE takes two characters, CAPS SHIFT E gives "ee" and `?` gives "?c".
+No move is made by it: ENTER answers "Not a move or a command" and clears the line; only the `e` that a doubled DELETE
+can leave opens the set-up. Both tapes, the 48K's 2026.2 revision 2 and the 128K's 2026.3, have the fault.
+
 ## Levels
 
 Each of Quirkafleeg's controls is kept by name and order, and played as follows (since 2026.2):
