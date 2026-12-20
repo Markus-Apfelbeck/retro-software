@@ -4,7 +4,7 @@
 
 The first edition for the Toshiba T100 and the Toshiba Pasopia PA7010: one self-starting 5.25-inch disk for both.
 
-- **Engine:** Xaver III.1, the engine of CalcSim Chess MSX 2026.7, with a transposition table of 2,048 entries and the
+- **Engine:** Xaver III.1, the engine of CalcSim Chess MSX 2026.6 revision 2, with a transposition table of 2,048 entries and the
   opening book (`../../xaver/engine`, profile `t100.bin`). At equal table size its searches are those of the MSX engine, node for node, on
   66 test positions.
 - **Board** in eight colours, drawn in two styles: 160 x 200 and 160 x 100 dots. The program asks once, in text, and the key V

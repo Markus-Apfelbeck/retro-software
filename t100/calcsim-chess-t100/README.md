@@ -1,8 +1,9 @@
 # CalcSim Chess T100 – 2026.1 (not yet released)
 
 A chess program for the **Toshiba T100** and the **Toshiba Pasopia PA7010**, on one self-starting 5.25-inch disk for both
-machines. The engine is **Xaver III.1**, the engine of CalcSim Chess MSX 2026.7, assembled for these machines from the same
-source (`../../xaver/engine`). The program around it was written for this hardware: a board in eight colours from the video memory,
+machines. The engine is **Xaver III.1**, the engine of CalcSim Chess MSX 2026.6
+revision 2, assembled for these machines from the same source (`../../xaver/engine`). What differs is where the opening book
+and the table lie. The program around it was written for this hardware: a board in eight colours from the video memory,
 the keyboard read from its matrix, the clocks on the Z80 CTC, games on the program's own disk.
 
 - **Machine:** a Toshiba T100 or Pasopia PA7010 with 64 KB of RAM, a disk drive as drive 1 and a colour monitor of 80 columns.
@@ -49,11 +50,16 @@ keypad's, `?` the key left of the right SHIFT. SHIFT is needed only for Black's 
 A position is accepted when each side has one king, no pawn stands on the first or last rank and the side not to move is not in
 check. Castling rights follow from kings and rooks on their home squares.
 
+## Languages
+
+English and German on both machines, and on the Pasopia Japanese in half-width katakana. **The Japanese text is a machine translation that no
+reader of Japanese has checked.** It appears only when it is chosen; the key T changes the language at any time. Corrections are welcome.
+
 ## Time controls
 
 | Control | The computer's time for a move |
 |---|---|
-| 1, 2, 5, 10, 30, 60 s average | an average kept by CalcSim Chess MSX's average-time rule: a move may take up to about twice as long when earlier moves saved time |
+| 1, 2, 5, 10, 30, 60 s average | an average over the game: a move may take up to about twice as long when earlier moves saved time |
 | 5, 10, 30, 60 s, 3 min fixed | that time; a book move or the only legal move comes at once |
 | 40 moves in 2 h or 1 h | the time left divided by the moves to the control plus one; every 40th move adds the period |
 | the game in 60, 30, 10 or 5 min | a thirtieth of the time left, at least a second |
@@ -89,10 +95,11 @@ was set by benchmark times of real T100s; the Pasopia's timing has not been meas
 | from the last key of a move to the finished screen | 0.17 s (160 x 200), 0.15 s (160 x 100) |
 | the whole board, after a turn or for a new game | 1.5 s (160 x 200), 0.9 s (160 x 100) |
 
-Its strength against other programs or players has not been measured.
+No playing strength is claimed: it has not been measured. At 10 s a move the program searches about 2,700 positions a move.
 
-## Differences from CalcSim Chess MSX 2026.7
+## Differences from CalcSim Chess MSX 2026.6 revision 2
 
+- **Other levels:** the levels from 1 to 60 s are averages (in that release a limit); the rule is the one written for CalcSim Chess MSX's next version.
 - **Added:** fixed times, tournament and whole-game controls, infinite, position set-up.
 - **Not here:** mouse and joystick, gliding pieces (the video memory takes one byte a scan line), the game as a PGN file (the disk has no file system), the
   processor switch, and the 24 KB table for king and pawn against king (no room in 64 KB; the engine searches these endings instead).
