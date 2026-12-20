@@ -147,7 +147,7 @@ ENG_INIT:
         ld      hl,ANAME
         ret
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
-        IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && (!FSEEO || (FAKK && FSEG && FCKD && (FAVD || MACH) && FKPS))
+        IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && (!FSEEO || (FAKK && FSEG && FCKD && (FAVD || MACH) && (FKPS || MACH)))
         IF FPPX && FPPF && FPPL && FPPS && FKEV && FEVI && FMK1 && FGCU && FGCJ && FSEU && F88 && FATK && FTHV && FEVF && FOVL
         IF FSEEO
         IF FF50 && FDEAD && FMVG
