@@ -14,7 +14,7 @@ two parameters (program: the autostart line and the program's length; code: the 
 The 128K tape (build.sh's second tape) has the same four blocks: the program at 6000h (to the engine's cells at
 7AF0h), the engine (MACH 2) at 8100h and the cold text at FB00h, in RAM bank 0, which BASIC has at C000h while it
 loads; the options --name (the loader's name) and --uilimit (the program's end) say so. --image FILE adds a last block
-at C000h, below the cold text, which the program moves to bank 3 (main.asm RTIMG).
+at C000h, clear of the cold text, which the program moves to bank 3 (main.asm RTIMG).
 
 usage: mktap.py [--name NAME] [--uilimit ADDR] [--image FILE] OUT.tap UI.BIN UI_ADDR ENGINE.BIN ENGINE_ADDR [COLD.BIN COLD_ADDR]
 
@@ -68,7 +68,7 @@ def main(out, ui, ui_addr, eng, eng_addr, cold=None, cold_addr=None, name='CalcS
         tap += header(3, 'CHESSZX2', len(c), cold_addr, 32768) + block(0xFF, c)
     if image:
         i = open(image, 'rb').read()
-        assert cold and cold_addr >= 0xC000 + len(i), 'the image meets the cold text'
+        assert cold and (cold_addr + len(c) <= 0xC000 or cold_addr >= 0xC000 + len(i)), 'the image meets the cold text'
         tap += header(3, 'TABLES', len(i), 0xC000, 32768) + block(0xFF, i)
     open(out, 'wb').write(tap)
     print(f"{out}: {len(tap)} bytes (loader {len(prog)}, program {len(u)} at {ui_addr:04X}h, engine {len(e)} at {eng_addr:04X}h"
