@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [willi, xaver, leo, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, next]
+        machine: [willi, xaver, leo, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, mz2500, next]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,11 +45,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Pillow (msx, c64, c128)
-        if: matrix.machine == 'msx' || matrix.machine == 'c64' || matrix.machine == 'c128'
+      - name: Pillow (msx, c64, c128, mz2500)
+        if: matrix.machine == 'msx' || matrix.machine == 'c64' || matrix.machine == 'c128' || matrix.machine == 'mz2500'
         run: python3 -m pip install --disable-pip-version-check 'pillow==11.1.0'
-      - name: sjasmplus 1.21.0 (msx, xaver, zx, t100)
-        if: matrix.machine == 'msx' || matrix.machine == 'xaver' || matrix.machine == 'zx' || matrix.machine == 't100'
+      - name: sjasmplus 1.21.0 (msx, xaver, zx, t100, mz2500)
+        if: matrix.machine == 'msx' || matrix.machine == 'xaver' || matrix.machine == 'zx' || matrix.machine == 't100' || matrix.machine == 'mz2500'
         run: |
           git clone --quiet --depth 1 --recurse-submodules --shallow-submodules --branch v1.21.0 https://github.com/z00m128/sjasmplus.git "$RUNNER_TEMP/sjasmplus"
           make -C "$RUNNER_TEMP/sjasmplus" -j"$(nproc)" > /dev/null
