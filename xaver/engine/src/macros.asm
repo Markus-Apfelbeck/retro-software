@@ -395,3 +395,50 @@ PKGONE: xor     a
         ld      (PPOK),a
         ENDM
         ENDIF
+
+        MACRO   HLASTB                  ; (HLAST's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
+        ld      a,(STM)
+        add     a,a
+        add     a,15
+        ld      l,a
+        ld      h,PLISTH
+.hl1:   ld      a,(hl)
+        cp      0CCh
+        jr      nz,.hl2
+        dec     l
+        jr      .hl1
+.hl2:   ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        HROW
+        ret
+        ENDM
+        MACRO   MVRESTB                 ; (MVREST's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
+        ld      hl,(MVCUR)
+        ld      c,(hl)
+        inc     l
+        ld      b,(hl)
+        ld      (MFROM),bc              ; MFROM, MTO
+        ld      h,BRDH
+        ld      l,b
+        ld      a,(hl)
+        ld      (MPC),a
+        xor     a
+        ld      (MFLAG),a
+        ld      (MCAP),a
+        ld      a,b
+        ld      (MCSQ),a
+        ret
+        ENDM
+        MACRO   RSORTB                  ; (RSORT's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
+        ld      hl,(RMLO)
+        ld      (MVCUR),hl
+        ld      hl,(RMHI)
+        ld      (MVHI),hl
+        xor     a
+        ld      (INCHK),a
+.rs1:   call    PICK
+        ret     z
+        call    NEXTMV
+        jr      .rs1
+        ENDM

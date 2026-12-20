@@ -325,12 +325,14 @@ SCADDV: call    VTGET
         add     hl,de
         ld      (SCORE),hl
         ret
+        IF !FGAP                        ; (nothing calls it)
 SCSUBV: call    VTGET
         ld      hl,(SCORE)
         or      a
         sbc     hl,de
         ld      (SCORE),hl
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; SNAPSV / SNAPLD - keep or restore the game's start position (board page,
