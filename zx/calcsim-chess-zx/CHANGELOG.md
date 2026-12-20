@@ -2,7 +2,7 @@
 
 ## 2026.2 revision 2, 20 Dec 2026: the 48K tape, captures before the first search (calcsim #4557)
 
-The tape `calcsim-chess-zx-2026.2-r2.tap`. The engine is 2026.2's byte for byte; the program grows by 5 bytes. The title
+The tape `calcsim-chess-zx-2026.2-r2.tap`. The engine is 2026.2's byte for byte; the program grows by 4 bytes. The title
 still reads "2026.2".
 
 - **Fixed: until the program's first search, captures could be missing from the list of legal moves.** One byte of the
