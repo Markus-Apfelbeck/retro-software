@@ -1,4 +1,4 @@
-; CalcSim Chess C128 2026.1: the 80-column shell. MIT, see LICENSE.
+; CalcSim Chess C128 2026.2: the 80-column shell. MIT, see LICENSE.
 ;
 ; The machine: a Commodore 128 in C128 mode, the 8502 at 2 MHz all the time, the 80-column VDC (8563/8568) as the
 ; display, MMU bank 0 with all RAM and the I/O block on (CR = $3E). The engine (src/chess128-core.a: LEO's C128
@@ -23,9 +23,10 @@
 ; clock at 100, too little material (INSUF), or the record full (MAXNP plies).
 ;
 ; Assembled with ACME 0.97 after the core: the core's symbol list is sourced, so every engine address comes from the
-; core build that is loaded beside this shell (tools/build128s.sh).
+; core build that is loaded beside this shell (build.sh). The list also carries LV, the engine's version: beside a core at
+; LV 71 this source gives release 2026.1 byte for byte, so that its image stays reproducible (build.sh checks it).
 !cpu 6502
-!source "build/core.sym"		; (tools/build128s.sh: the chosen core's symbol list)
+!source "build/core.sym"		; (build.sh: the chosen core's symbol list)
 
 ; ---------------------------------------------------------------- hardware
 CR	= $ff00			; the MMU's configuration register (every C128-mode configuration)
@@ -165,6 +166,9 @@ SHSTART	sei
 	lda CIA1+$0d
 	lda CIA2+$0d
 	lda #0
+!if LV >= 72 {
+	sta VIC+$20		; (2026.2) the border black: with the picture blanked it fills the whole 40-column screen
+}
 	sta VIC+$1a		; no VIC interrupt
 	lda #$ff
 	sta VIC+$19
@@ -1438,7 +1442,11 @@ STATIC	!byte 24, 3, COLTEXT
 	!byte 0, PX, COLHEAD
 	!scr "calcsim chess c128", 0
 	!byte 1, PX, COLTEXT
+!if LV >= 72 {
+	!scr "2026.2 leo vii.2 2mhz", 0
+} else {
 	!scr "2026.1 leo vii.1 2mhz", 0
+}
 	!byte ROWWC, PX, COLTEXT
 	!scr "white", 0
 	!byte ROWBC, PX, COLTEXT

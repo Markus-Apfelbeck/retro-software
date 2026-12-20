@@ -79,12 +79,12 @@ The machine-conditional code, all of it:
 
 ## 4. The version: LV
 
-`LV` chooses the engine's version, as Xaver's `XV` does: 72 is LEO VII.2, for the C64 so far; 71 is LEO VII.1, the
+`LV` chooses the engine's version, as Xaver's `XV` does: 72 is LEO VII.2, for the C64 and the C128; 71 is LEO VII.1, the
 default and the newest version on every machine; 70 is LEO VII. LV 70 leaves out exactly the three corrections of LEO VII.1 (MAKE's e.p. square only when an enemy pawn can
 take, PPEV's kept passed-pawn term recorded with its side to move, THINK0's zeroing of the root frame's cells
 FR_DEP[0] and QSPL[0]); every other line is the same.
 
-LV 72 (CalcSim Chess C64 2026.4) adds three things to LV 71: a faster node with the same search, the bot form's avoid
+LV 72 (CalcSim Chess C64 2026.4, C128 2026.2) adds three things to LV 71: a faster node with the same search, the bot form's avoid
 list, and three corrections. The speed and the avoid list:
 
 | Part | Switch | What |
@@ -100,6 +100,8 @@ list, and three corrections. The speed and the avoid list:
 Every switch is 0 at LV 70 and 71, and the assembler refuses anything else. What another machine needs before it takes
 LV 72: sixteen free zero-page cells, and places on its map for the pawn slot lists (SNAP's tail), the passer lists
 (GKEYS' tail) and the pawn file and rank lists (the frames' tails), which are written here for the C64's addresses.
+The C128 has all of them as they are: its engine keeps the C64's addresses in bank 0, $E0-$EF belong to the KERNAL's
+screen editor, which is off while the program runs, and the 80-column shell's cells are $90-$A2 and $C0-$C7.
 
 The three corrections have a switch each, on from LV 72 and off before it, so that LV 70 and LV 71 keep every byte
 (an independent review of 19 December 2026 found the defects in every released form):
@@ -125,7 +127,7 @@ current engine needs on each machine was measured on 19 Dec 2026:
 | Machine | LEO VII.1 in the program (LV 71) |
 |---|---|
 | C64 | released (2026.3); the bot form loops ATTKD's rays (FAKU 0) to make room. 2026.4 takes LEO VII.2 (LV 72) |
-| C128 | released here (2026.1): 16 KB of common RAM and bank 1 leave room to spare |
+| C128 | released here (2026.1): 16 KB of common RAM and bank 1 leave room to spare. 2026.2 takes LEO VII.2 (LV 72): its code ends at $4E00, 512 bytes below the evaluation's difference table at $5000 |
 | VC 20 | fits: the resident part ends at $51EB, 21 bytes below the data at $5200 |
 | PET | 5 bytes too long with all eight rays unrolled (FAKU 2); the rook's rays alone (FAKU 1, the same search) fit |
 | NES | the cartridge's engine fits ($BD20 of $BE00); the test core on the NES map needs FAKU 1 (`cores/nes.a`) |
@@ -138,7 +140,7 @@ every release since LEO I).
 | Program | Front end | Its top files | Engine version |
 |---|---|---|---|
 | CalcSim Chess C64 2026.4 | `c64/calcsim-chess-c64/` (program/, book/, the boot loader) | `chess64-exhibit.a`, `-bot.a`, `-match.a`, `-core.a` | LV 72 (at `-DLV=71` the same files are 2026.3) |
-| CalcSim Chess C128 2026.1 | `c128/calcsim-chess-c128/` (the 80-column shell, the loader) | `chess128-core.a` | LV 71 |
+| CalcSim Chess C128 2026.2 | `c128/calcsim-chess-c128/` (the 80-column shell, the loader) | `chess128-core.a` | LV 72 (at `-DLV=71` the same files are 2026.1) |
 | CalcSim Chess VC 20 2026.1 | `vc20/calcsim-chess-vc20/` (cbm/ shell, vc20/ screen and keys) | `chess-vc20.a`, `bench-vc20.a` | LV 70 |
 | CalcSim Chess PET 2026.1 | `pet/calcsim-chess-pet/` (cbm/ shell, pet/ screen and keys) | `chess-pet.a`, `bench-pet.a` | LV 70 |
 | CalcSim Chess NES 2026.1 | `nes/calcsim-chess-nes/` (the shell, the cartridge, the books) | `nes/core-engine.a` | LV 70 |
@@ -179,6 +181,12 @@ less machine time. With them on, 1,020 positions keep all three; the other 16 (1
 draw by one of the two rules in their tree: 15 return to the earlier result with `-DFDEAD=0` alone, one with `-DF50=0`
 alone. Both rules are also tested on 19 positions made for them. The totals are 91,833 nodes, `e600fc55dd60b2af`, and
 2,591,921 nodes, `e177e23741feceb4`.
+
+**LEO VII.2 on the C128.** `core-c128-vii2.prg` (`013a27cc`) is the engine file of CalcSim Chess C128 2026.2. With the three
+corrections off it searches both sets as `core-c128.prg` does (90,843 and 2,576,135 nodes, the same fingerprints) in 3.8 %
+and 5.7 % less machine time. With them on the totals are 90,872 nodes, `c0a3e15ab3dd2f28`, and 2,573,857 nodes,
+`76e81b96181e376b`: 1 of the 36 and 15 of the 1,000 positions change, as on the C64.
+
 The change that brought LV 72 left every row of LV 70 and 71 and every program image of the five machines unchanged, byte
 for byte.
 

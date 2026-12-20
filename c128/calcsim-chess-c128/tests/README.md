@@ -6,9 +6,10 @@ headless); this folder keeps what a build can check without either: `expected/bu
 
 ## The engine
 
-`chess128-co.prg` is LEO's C128 core at LEO VII.1, `../../../leo/engine/cores/c128.a`, the same bytes as
-`core-c128.prg` in `../../../leo/engine/SIGNATURES`, where its node counts on the gate sets stand (36 positions and
-1,000 game positions at depth 4: 90,843 and 2,576,135 nodes). On the 36 positions at depth 5 it searches 239,489
+`chess128-co.prg` is LEO's C128 core at LEO VII.2, `../../../leo/engine/cores/c128.a`, the same bytes as
+`core-c128-vii2.prg` in `../../../leo/engine/SIGNATURES`, where its node counts on the gate sets stand (36 positions and
+1,000 game positions at depth 4: 90,872 and 2,573,857 nodes; 2026.1's `core-c128.prg`: 90,843 and 2,576,135).
+On the 36 positions at depth 5 it searches @D5N@ nodes in @D5S@ machine seconds. 2026.1's engine searched 239,489
 nodes in 500.8 machine seconds at 2 MHz (`--machine c128` in the harness, which models the MMU's banks), the C64's
 table 245,148 nodes in 510.6 s; at 1 MHz on a C64 the same 245,148 nodes take 980.7 s (2 MHz runs 1.9206 times as
 many cycles a second: 121 in each 63-cycle line of the 1 MHz clock).
