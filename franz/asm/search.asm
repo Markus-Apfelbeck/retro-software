@@ -222,6 +222,13 @@ QNCHK   JSR NODESET             ; in check: the captures by the general loop
         ENDIF
         JMP LOOP
 ; the quiescence node, not in check: its captures
+        IF QUIETT
+QN3     JSR NODESET             ; the general loop takes this node, too
+        LBNE QN8
+        JSR CAPTS
+        JSR FIRST
+        JMP LOOP
+        ELSE
 QN3     TFR DP,A
         CMPA #(FRAMES>>8)+40
         LBHS QN8
@@ -240,17 +247,6 @@ QN3     TFR DP,A
         LDA #DIRT>>8
         STD <KLINE
         JSR CAPTS
-        IF QUIETT
-        LDD #$FFFF
-        STD <TRIED
-        STD <BESTM
-        CLRB
-        STB <LEGAL
-        STB <FUTON
-        STB <PUTOFF
-        JSR FIRST
-        JMP LOOP
-        ELSE
 QL1     LDD <LEND
         SUBD <LCUR
         LBEQ QL8

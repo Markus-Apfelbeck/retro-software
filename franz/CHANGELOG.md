@@ -8,8 +8,7 @@ against the version before.
 
 - The search is LEO VII.4's (reference in C, node for node LEO's own core on 1,269 positions), with two corrections:
   a queening among the captures is ordered by the pawn's own history (calcsim #4830), and a repetition behind a null move
-  is seen.
-- Machine code for the MC6809 and the HD6309 from one source, node for node the reference.
-- Not decided yet: the table in the quiescence, the evaluation blended over 24 phases. Not in the machine code yet: the
-  root's piece tables.
+  is seen; in check only the moves that can end the check are listed.
+- Machine code for the MC6809 and the HD6309 from one source, node for node the reference, with a clock and a game record.
+- Not decided yet: the table in the quiescence, the evaluation blended over 24 phases.
 - No game of a registered test has been played.

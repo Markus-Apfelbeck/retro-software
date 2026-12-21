@@ -8,6 +8,10 @@ TOOL="$HERE/../tools/asm6309"
 mkdir -p "$HERE/build"
 ${CC:-cc} -std=c89 -pedantic -Wall -Wextra -Werror -O2 -o "$HERE/build/franz" "$HERE"/c/*.c
 python3 -I -B "$HERE/tests/check.py" "$HERE/build/franz"
+# the referee of match/: a mate, a repetition, a move after the end
+printf '%s\n' 'f2f3 e7e5 g2g4 d8h4' 'g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8' | "$HERE/build/franz" referee > "$HERE/build/referee.txt"
+printf '0-1 mate\n1/2-1/2 repetition\n' | cmp - "$HERE/build/referee.txt"
+if echo 'f2f3 e7e5 g2g4 d8h4 a2a3' | "$HERE/build/franz" referee > /dev/null; then echo "franz: the referee lets a game go on after mate"; exit 1; fi
 python3 -I -B -m unittest discover -s "$TOOL"
 for f in engine machine; do
   python3 -I -B "$TOOL/asm6309.py" "$HERE/counts/$f.asm" --cycles > "$HERE/build/$f.cycles"
@@ -46,6 +50,16 @@ if [ -e "$HERE/core" ]; then
     "$RUN" "$HERE/build/m$form" gate "$HERE/build/machine.txt" 10
     # a retaker of equal value hidden behind the capturer: three positions of the full gate the tenth part misses
     "$RUN" "$HERE/build/m$form" gate "$HERE/build/hidden.txt"
+  done
+  # the open options, each form against the reference with the same options: H6309, BANKS, QUIETT, EXACT
+  for v in "1 32 1 0 banks=32 quiet-table" "0 4 1 0 banks=4 quiet-table" "1 32 0 1 banks=32 exact-blend"; do
+    # shellcheck disable=SC2086
+    set -- $v
+    python3 -I -B "$TOOL/asm6309.py" -D H6309="$1" -D BANKS="$2" -D QUIETT="$3" -D EXACT="$4" "$HERE/asm/main.asm" -o "$HERE/build/option.bin" \
+      -s "$HERE/build/option.sym"
+    # shellcheck disable=SC2046
+    "$HERE/build/franz" $(sed 's/two-banks//' "$HERE/tests/machine-options.txt") "$5" "$6" record 0 "$HERE/tests/leo-vii2.txt" > "$HERE/build/option.txt"
+    "$RUN" "$HERE/build/option" gate "$HERE/build/option.txt" 40
   done
 else
   echo "franz: no processor model at franz/core: the machine code is assembled, not run"

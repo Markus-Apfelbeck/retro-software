@@ -303,6 +303,88 @@ static int command_go(int depth, const char *fen)
     return 0;
 }
 
+/*
+ * Games from standard input, a line each: the moves from the start position (e2e4, a7a8q). Prints how each game ends by the
+ * rules of the family's matches; a move after that end, or one that is not legal, is an error. (match/score.py)
+ */
+#define GAME_PLIES 300
+
+typedef struct {
+    u8 board[128], side, castling, ep;
+} Seen;
+
+static const char *game_end(int ply, const Seen *seen)
+{
+    int i, same = 0, count = generate_legal(), minor, others = 0;
+
+    if (!count)
+        return !in_check() ? "1/2-1/2 stalemate" : pos.side == WHITE ? "0-1 mate" : "1-0 mate";
+    for (i = ply; i >= 0; i -= 2)
+        same += !memcmp(&seen[i], &seen[ply], sizeof *seen);
+    if (same >= 3)
+        return "1/2-1/2 repetition";
+    if (pos.clock >= 100)
+        return "1/2-1/2 fifty moves";
+    minor = pos.count[KNIGHT] + pos.count[BISHOP] + pos.count[KNIGHT | BLACK] + pos.count[BISHOP | BLACK];
+    for (i = 0; i < 16; i++)
+        if (KIND(i) == PAWN || KIND(i) == ROOK || KIND(i) == QUEEN)
+            others += pos.count[i];
+    if (!others && minor < 2)
+        return "1/2-1/2 dead material";
+    return ply >= GAME_PLIES ? "1/2-1/2 300 plies" : 0;
+}
+
+static int command_referee(void)
+{
+    static char line[8 * GAME_PLIES];
+    static Seen seen[GAME_PLIES + 1];
+    static const char kinds[] = "??nk?brq";
+
+    while (fgets(line, sizeof line, stdin)) {
+        const char *end = 0;
+        char *m;
+        int ply = 0;
+
+        if (setup("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"))
+            return 2;
+        for (m = strtok(line, " \n");; m = strtok(0, " \n")) {
+            int i, count;
+
+            memset(&seen[ply], 0, sizeof *seen);
+            for (i = 0; i < 128; i++)
+                if (!OFF(i))
+                    seen[ply].board[i] = pos.board[i];
+            seen[ply].side = pos.side;
+            seen[ply].castling = pos.castling;
+            seen[ply].ep = pos.ep;
+            end = game_end(ply, seen);
+            if (!m)
+                break;
+            if (end) {
+                printf("ERROR %s after %d plies, but the game goes on\n", end, ply);
+                return 1;
+            }
+            count = move_top;           /* game_end has left the legal moves there */
+            for (i = 0; i < count; i++) {
+                int promoted = moves[i].flag & F_PROMOTION;
+
+                if (moves[i].from == (m[1] - '1') * 16 + m[0] - 'a' && moves[i].to == (m[3] - '1') * 16 + m[2] - 'a'
+                    && (promoted ? kinds[promoted] == m[4] : !m[4]))
+                    break;
+            }
+            if (i == count) {
+                printf("ERROR %s is not legal after %d plies\n", m, ply);
+                return 1;
+            }
+            make(&moves[i]);
+            pos.made = 0;               /* no way back is needed */
+            ply++;
+        }
+        puts(end ? end : "* unfinished");
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     init_tables();
@@ -342,7 +424,9 @@ int main(int argc, char **argv)
         return command_record(atoi(argv[2]), argv[3]);
     if (argc == 4 && !strcmp(argv[1], "go"))
         return command_go(atoi(argv[2]), argv[3]);
+    if (argc == 2 && !strcmp(argv[1], "referee"))
+        return command_referee();
     fputs("usage: franz [OPTION ...] perft D FEN | suite FILE [MAX] | verify D FEN | gate FILE | bench D FILE\n"
-          "       | record D FILE | go D FEN\n", stderr);
+          "       | record D FILE | go D FEN | referee\n", stderr);
     return 2;
 }

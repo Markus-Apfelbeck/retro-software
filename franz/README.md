@@ -16,6 +16,7 @@ visits the same nodes as its reference in C, on both processors. `DESIGN.md`, se
 - [`CHANGELOG.md`](CHANGELOG.md): the versions
 - `c/`: the reference engine in C, node for node LEO VII.2 and, with three options, LEO VII.4; `tests/` holds the proof
 - `asm/`: the machine code, both forms from one source; `harness/`: the bare test machine it runs on
+- `match/`: the match runner and its scorer
 - `counts/`: the counted pieces of code from before the machine code existed
 - `build.sh`: builds and tests all of it
 - `../tools/asm6309/`: the assembler and cycle counter

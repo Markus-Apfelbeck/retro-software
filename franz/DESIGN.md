@@ -1,7 +1,7 @@
 # Franz, a chess engine for the Tandy Color Computer 3 with an HD6309: the design
 
-Franz is the engine of CalcSim Chess CoCo; its first version is Franz I. It belongs to the family of LEO (6502, `../leo/`), Xaver (Z80, `../xaver/`) and
-Willi (68k, `../willi/`) and reuses their search and their evaluation data.
+Franz is the engine of CalcSim Chess CoCo; its first version is Franz I. It belongs to the family of LEO (6502,
+`../leo/`), Xaver (Z80, `../xaver/`) and Willi (68k, `../willi/`) and reuses their search and their evaluation data.
 
 **The machine.** A Color Computer 3 leaves the factory with a 68B09E, an MC6809-compatible processor. The HD6309 is an
 upgrade: an owner takes the 68B09E out and puts Hitachi's HD63B09E or HD63C09E in its place. The engine is written for
@@ -101,7 +101,7 @@ The processor sees eight windows of 8 KB, each filled by one of 64 blocks (SM 1.
 | $2000 | records (6 KB), attack tables | screen |
 | $4000 | 32 of the plies' pages | screen |
 | $6000 | 8 plies' pages, history, pawn terms | screen |
-| $8000 | engine code | screen (30,720 bytes at 320 x 192 in 16 colours) |
+| $8000 | engine code (from $7000) | screen (30,720 bytes at 320 x 192 in 16 colours) |
 | $A000 | engine code | program code |
 | $C000 | **the transposition table's window** | book, texts, pieces' pictures |
 | $E000 | engine code, the evaluation's rare parts | program code |
@@ -150,34 +150,47 @@ routine asks MD's bits 6 and 7 (`BITMD`) first and treats the call without eithe
 
 ## 6. The speed
 
-**Measured** on the processor models: 150 middle-game positions, a fresh search to depth 5 each, 970,126 nodes, the
-same nodes on all three. The search is the reference's with `tests/machine-options.txt`.
+**Measured** on the processor models: 150 middle-game positions, a fresh search to depth 5 each, 967,777 nodes, the
+same nodes on all three. The search is the reference's with `tests/machine-options.txt`, which now has every feature of
+LEO VII.4.
 
 | Clocks a node | 68B09E | the 68B09E's code on an HD6309 in native mode | the HD6309's own code |
 |---|---:|---:|---:|
-| make and unmake | 539 | 474 | 427 |
-| generate captures | 420 | 405 | 398 |
-| generate the other moves | 498 | 430 | 429 |
-| check and legality | 417 | 390 | 390 |
-| evaluation | 173 | 141 | 141 |
-| exchange and threats | 517 | 457 | 457 |
-| table | 54 | 44 | 44 |
-| node, stages, picking | 949 | 813 | 807 |
-| the root, and what no part claims | 191 | 156 | 131 |
-| **all** | **3,758** | **3,310** | **3,224** |
-| nodes a second at 1.7898 MHz | 476 | 541 | 555 |
+| node, stages, picking | 811 | 695 | 674 |
+| generate captures | 566 | 525 | 505 |
+| make and unmake | 428 | 374 | 333 |
+| exchange and threats | 365 | 320 | 306 |
+| generate the other moves | 303 | 264 | 263 |
+| check and legality | 210 | 194 | 194 |
+| evaluation | 164 | 132 | 131 |
+| table | 51 | 42 | 42 |
+| the root, and what no part claims | 34 | 29 | 26 |
+| **all** | **2,932** | **2,575** | **2,474** |
+| nodes a second at 1.7898 MHz | 610 | 695 | 723 |
 
 LEO VII.2 takes 3,991 clocks a node on its 6510 and searches 247 nodes a second. The figures are without video, sound
-and the clock's interrupt. The program is not finished: they will move.
+and the clock's interrupt.
 
-- **Native mode** saves 12 % of the clocks with the code unchanged.
-- **The HD6309's own instructions** save 2.6 % more so far. Only make and unmake, the two fast generators, the blend and
-  the window have a form of their own yet; the exchange, the check tests, the evaluation's end game and most of the
-  search run common code.
-- **The calculation before the code existed was too low**: 2,783 clocks for the 68B09E (range 2,433 to 3,154) and
-  2,326 for the HD6309 (2,034 to 2,643). Both measured values lie above the range. Generating captures came out
-  cheaper than calculated (420 against 694); the exchange, the quiet moves, the check tests and the node's own work
-  dearer. The table below is kept as the record of that estimate and as the list of what is still to be gained.
+- **Native mode** saves 12.2 % of the clocks with the code unchanged.
+- **The HD6309's own instructions** save 3.9 % more. The search spends its time on single bytes: a square, a slot, a test, a
+  branch. The new registers help where words or several bytes move together, and section 7 says where that is.
+- **The calculation before the code existed** gave 2,783 clocks for the 68B09E (range 2,433 to 3,154) and 2,326 for the
+  HD6309 (2,034 to 2,643). Both measured values now lie inside the range, 5 and 6 % above its middle.
+
+The first complete version took 3,758, 3,310 and 3,224 clocks a node. What brought it down, on both processors alike unless
+noted; the nodes stayed the same but for the third item:
+
+| Change | HD6309, clocks a node saved |
+|---|---:|
+| The kings' lines, kept as two table addresses a node, tell for most moves that they are legal and give no check | 161 |
+| Whether a capture loses is settled at the first cheap retaker, and needs no attack test before it (`see.asm`, LOSS) | 187 |
+| In check only the moves that can end it are listed (`evade.asm`; the reference's option `evasions`, a changed order) | 215 |
+| Quiescence below quiescence has a short node of its own, and fetches its window only when it does not stand pat | 93 |
+| Pawns are looked at in place; no key where nobody can read it; a pawn retaker is looked for first; the swap in PICK | 45 |
+| The quiet generator has a copy of its loop for every slot | 36 |
+| Q, W, E and F in exchange, threats and make (HD6309 only); the end-game switch is written into the code | 31 |
+
+(Measured one after the other on 25 of the positions. The root's tables came in between and cost 0.08 s a move.)
 
 **Calculated before the machine code** (`counts/estimate.py`): the counted fragments times how often LEO VII.2 runs
 each part, from a cycle profile over 150 game positions, 512,217 nodes.
@@ -209,42 +222,43 @@ processor nothing: the ACVC reads memory in the half of the clock in which E is 
 ## 7. Every special feature and its place
 
 Clocks, calculated for the fragment named: the MC6809 form on an MC6809 against the HD6309 form in native mode, unless
-a third figure is named. Section 6 has what the features give together, measured. "Search" means that the feature
+a third figure is named. Section 6 has what the features give together, measured; the last column says what the machine
+code really uses. "Search" means that the feature
 works in every node or every move; the other places are named.
 
 ### HD6309
 
-| Feature | Place in the engine | MC6809 | HD6309 | Verdict |
-|---|---|---:|---:|---|
-| Native mode | always on, from the first instruction | 3,758 a node, measured | 3,310 with the same code, measured | search; the largest single gain |
-| E and F | slot and victim in make and unmake, as index registers (`E,X`) beside A and B | 59; 61 | 50; 43 | search |
-| W | the move list's write pointer (`STD ,W++`, 6 clocks where Y takes 7), which leaves U for the piece list | 59 a capture stored | 31 | search |
-| Q, LDQ, STQ | table entries: store, read a hit | 43; 33 | 33; 26 | search |
-| LDQ as a test | four squares of a rank empty at once: rooks on open ranks, castling | 18 | 12 | search; 8 a square otherwise |
-| V as a constant | alpha at the full-width node, compared by `CMPR V,D` | 10 | 7 (8 from the page) | search, 1 clock a compare; V is set again on return |
-| V through reset | V is not $FFFF: the machine was reset, not switched on; the game in memory is offered again | a marker in memory, which can lie | 4 + 3 | start; the search never leaves $FFFF in V |
-| Zero register | `TFR 0,DP` in the interrupt, trap and program entries | 8 (`CLRA`, `TFR`) and A lost | 4 | entries. In the search it gains nothing: `CLRD` 2, `CMPX #0` 3 are cheaper |
-| TFM r+,r+ | principal variation (8 moves); a square of the board (200 bytes); save and take back a game | 135; 1,888 | 65; 1,029 | search (rare), screen |
-| TFM r-,r- | a move inserted in the sorted root list (20 up by one) | 430 | 138 | root |
-| TFM r,r+ | short fills: a new ply's page, killers | 574 for 256 bytes by pushing | 774 | start only. **Pushing is faster**: 516 for 256 bytes in native mode. The big table is cleared by pushing |
-| TFM r+,r | none found | | | a byte every 3 clocks is 597,000 a second: too fast for the DAC, and the keyboard and the memory map need no stream to one address |
-| ADDR | record pointers in make; a square plus a step in the generator | 65 the pointers | 36 | search |
-| CMPR | the window compare, see V | | | search |
-| SUBR, ANDR, ORR, EORR | none in the search: the operands lie in memory, where `SUBD`, `ANDD`, `EORD` reach them in 4 to 6 without a load. ANDR, ORR and EORR mix two colours' masks in the board picture's pieces | 19 through the stack | 4 | screen |
-| ADCR, SBCR | the 32-bit node total, brought up to date after each iteration: `ADDW`, `ADCR 0,D` | 30 | 23 | between iterations; `ADCD #0` costs the same |
-| AIM, OIM, EIM, TIM | node flags: check, stages owed, list sorted | 36 for the four | 24 | search; no register is lost |
-| STBT, LDBT | a comparison's carry kept as a node flag and asked later | 21 | 13 | search |
-| BAND, BOR, BEOR and their inverted forms | none in the search: two flags in one test cost 15 against 10 by a mask. They join port bits on the page $FF: the timer's, the joystick's and the DAC's select bits | 10 (native) | 15 | input and sound set-up, for short code, not for speed |
-| MULD | the blend of middle game and end game, exact over 24 phases; the weights of the root tables (16 by 16 bits) | 82; 38 a product | 49; 31 | search and root. Measured, the exact blend costs 3 clocks a node more than LEO's in eighths (3,219 against 3,216); whether it plays better is open |
-| DIVD | clock digits, scores and statistics as decimals | 41 two digits | 26 | screen; the dividend is below 100, so no overflow |
-| DIVQ | time for a move, nodes a second | 787 | 50 with its range test | between moves |
-| PSHSW, PULSW | W around a child search and in interrupts of emulation mode | 12 (a cell by `LDD`, `PSHS`) | 6 | search |
-| W-indexed addressing | see W; `W,X` with a 16-bit offset costs 1 clock where `D,X` costs 2 (MC6809: 4) | | | search: record tables |
-| 16-bit work on D: EORD, ANDD, LSLD, ASRD, NEGD | the key (32 bits), the window turned for the child, the blend | 61 the key; 82 a node's fixed work | 49; 63 | search |
-| FIRQ with the entire state | **not used**: a sound sample needs only A. | 44 (stack 2 registers, body, RTI) | 56 with the entire state | the count speaks against it; the short FIRQ stays |
-| Trap on an illegal instruction | a jump at address $0000 (section 5) leads to a routine that shows the address and offers the game again; in the tests it ends the run with an error | none | no clock without a trap | error handling |
-| Trap on division by zero | the same routine; bit 7 of MD tells the two apart (`BITMD`). The divisors are never 0 by construction | none | none | error handling |
-| MD, LDMD, BITMD | set once at the start; read in the trap | | 5; 4 | start |
+| Feature | Place in the engine | MC6809 | HD6309 | Verdict of the count | In the code now |
+|---|---|---:|---:|---|---|
+| Native mode | always on, from the first instruction | 2,932 a node, measured | 2,575 with the same code, measured | search; the largest single gain | in use |
+| E and F | slot and victim in make and unmake, as index registers (`E,X`) beside A and B | 59; 61 | 50; 43 | search | in use |
+| W | the move list's write pointer (`STD ,W++`, 6 clocks where Y takes 7), which leaves U for the piece list | 59 a capture stored | 31 | search | in use: both fast generators, make, the root's snapshot |
+| Q, LDQ, STQ | table entries: store, read a hit | 43; 33 | 33; 26 | search | in use: the list's four cells, the step to the next move, the squares of four pieces by one load in exchange and threats (8 clocks for 16) |
+| LDQ as a test | four squares of a rank empty at once: rooks on open ranks, castling | 18 | 12 | search; 8 a square otherwise | not used: the generators look at a line's first square, which is rarely empty enough for four |
+| V as a constant | alpha at the full-width node, compared by `CMPR V,D` | 10 | 7 (8 from the page) | search, 1 clock a compare; V is set again on return | not used: 1 clock a compare |
+| V through reset | V is not $FFFF: the machine was reset, not switched on; the game in memory is offered again | a marker in memory, which can lie | 4 + 3 | start; the search never leaves $FFFF in V | with the program |
+| Zero register | `TFR 0,DP` in the interrupt, trap and program entries | 8 (`CLRA`, `TFR`) and A lost | 4 | entries. In the search it gains nothing: `CLRD` 2, `CMPX #0` 3 are cheaper | with the program |
+| TFM r+,r+ | principal variation (8 moves); a square of the board (200 bytes); save and take back a game | 135; 1,888 | 65; 1,029 | search (rare), screen | in use: board and tables by slot, 768 bytes, saved at the root and put back when the clock stops a search |
+| TFM r-,r- | a move inserted in the sorted root list (20 up by one) | 430 | 138 | root | not used yet |
+| TFM r,r+ | short fills: a new ply's page, killers | 574 for 256 bytes by pushing | 774 | start only. **Pushing is faster**: 516 for 256 bytes in native mode. The big table is cleared by pushing | not used |
+| TFM r+,r | none found | | | a byte every 3 clocks is 597,000 a second: too fast for the DAC, and the keyboard and the memory map need no stream to one address | none |
+| ADDR | record pointers in make; a square plus a step in the generator | 65 the pointers | 36 | search | in use: make, PICK |
+| CMPR | the window compare, see V | | | search | in use: PICK |
+| SUBR, ANDR, ORR, EORR | none in the search: the operands lie in memory, where `SUBD`, `ANDD`, `EORD` reach them in 4 to 6 without a load. ANDR, ORR and EORR mix two colours' masks in the board picture's pieces | 19 through the stack | 4 | screen | SUBR in PICK; the rest with the board picture |
+| ADCR, SBCR | the 32-bit node total, brought up to date after each iteration: `ADDW`, `ADCR 0,D` | 30 | 23 | between iterations; `ADCD #0` costs the same | not used: nodes are counted in sixteens, which costs 9 clocks a node |
+| AIM, OIM, EIM, TIM | node flags: check, stages owed, list sorted | 36 for the four | 24 | search; no register is lost | not used: the node's stages now write constants into the flags, so little is left to set or clear |
+| STBT, LDBT | a comparison's carry kept as a node flag and asked later | 21 | 13 | search | not used: the comparison it was for is gone |
+| BAND, BOR, BEOR and their inverted forms | none in the search: two flags in one test cost 15 against 10 by a mask. They join port bits on the page $FF: the timer's, the joystick's and the DAC's select bits | 10 (native) | 15 | input and sound set-up, for short code, not for speed | with the program |
+| MULD | the blend of middle game and end game, exact over 24 phases; the weights of the root tables (16 by 16 bits) | 82; 38 a product | 49; 31 | search and root. Measured, the exact blend costs 3 clocks a node more than LEO's in eighths (3,219 against 3,216); whether it plays better is open | in the option `exact-blend` only; the root's tables add bytes from small tables, which is shorter on both processors |
+| DIVD | clock digits, scores and statistics as decimals | 41 two digits | 26 | screen; the dividend is below 100, so no overflow | with the program |
+| DIVQ | time for a move, nodes a second | 787 | 50 with its range test | between moves | with the time control |
+| PSHSW, PULSW | W around a child search and in interrupts of emulation mode | 12 (a cell by `LDD`, `PSHS`) | 6 | search | not used: no node keeps W over a child |
+| W-indexed addressing | see W; `W,X` with a 16-bit offset costs 1 clock where `D,X` costs 2 (MC6809: 4) | | | search: record tables | not used: make reaches all three records by X, Y and U |
+| 16-bit work on D: EORD, ANDD, LSLD, ASRD, NEGD | the key (32 bits), the window turned for the child, the blend | 61 the key; 82 a node's fixed work | 49; 63 | search | in use |
+| FIRQ with the entire state | **not used**: a sound sample needs only A. | 44 (stack 2 registers, body, RTI) | 56 with the entire state | the count speaks against it; the short FIRQ stays | not used |
+| Trap on an illegal instruction | a jump at address $0000 (section 5) leads to a routine that shows the address and offers the game again; in the tests it ends the run with an error | none | no clock without a trap | error handling | in the tests |
+| Trap on division by zero | the same routine; bit 7 of MD tells the two apart (`BITMD`). The divisors are never 0 by construction | none | none | error handling | with the program |
+| MD, LDMD, BITMD | set once at the start; read in the trap | | 5; 4 | start | LDMD in use |
 
 DIVD and DIVQ: no code relies on what they leave on overflow, because the sources do not agree (B contradicts itself);
 the range is tested before every division.
@@ -333,12 +347,14 @@ LEO plays the best move of an unfinished iteration already, which Willi gained b
 has it from the start.
 
 **The machine code** (`asm/`) searches the reference's trees with the options of `tests/machine-options.txt`:
-`losers-last` and `two-banks` as LEO VII.4, and two corrections, `own-order` (calcsim #4830) and `ply-keys` (a
-repetition behind a null move is seen). Both forms gave the reference's move, score and node count on all 1,269
-positions (4,418,555 nodes). The root's tables are not in it yet.
+`losers-last`, `two-banks` and `root-tables` as LEO VII.4; two corrections, `own-order` (calcsim #4830) and `ply-keys` (a
+repetition behind a null move is seen); and `evasions`: a node in check lists only the king's steps, the captures of
+the one checking piece and the moves between. That option finds the same legal moves (perft suite, 16,564,718 leaves) in
+another order; over the 1,269 positions the nodes change by +0.08 % at depth 4 and -0.16 % at depth 5. Both forms gave the
+reference's move, score and node count on all 1,269 positions (4,399,507 nodes).
 
 What the open options cost and save on the HD6309, measured on the same 150 positions to depth 5, each node for node
-the reference:
+the reference. These figures are from before the speed work of section 6 and are measured again before any test:
 
 | Options beside `losers-last` | Nodes | Clocks a node | Clocks in all, against the first row |
 |---|---:|---:|---:|
@@ -357,7 +373,7 @@ Fewer clocks to the same depth are not strength; the tests at equal time decide.
 | 2 | nothing | the C reference, stages 1 and 2 (done) |
 | 3 | nothing | stage 3's switches (done); the tests wait for free compute hosts |
 | 4 | the processor models | board, generator, make and unmake in machine code, both forms; perft (done) |
-| 5 | the same | search, evaluation, table; node identity on the gate positions (done); the root's tables; speed, by the profile |
+| 5 | the same | search, evaluation, table, the root's tables; node identity on the gate positions; clock and game record (done); speed, by the profile |
 | 6 | the video, timer and keyboard models | program, screen, clock, sound; the disk |
 | 7 | all of it | games; every claim registered before its first game |
 
@@ -365,8 +381,7 @@ Fewer clocks to the same depth are not strength; the tests at equal time decide.
 
 - **The counts may be wrong.** Native-mode clocks rest on five documents, none by the manufacturer. The model will be
   built from such documents too, so an agreement of the two is no proof; a run on real hardware would be.
-- **Speed.** The measured code is slower than the estimate. The profile names where; how much of it can be won back is
-  open.
+- **Speed.** What is left is spread over many small steps; the largest single routine takes 3 % of the clocks.
 - **Address space.** 40 pages of plies, records and code compete for 56 KB. If code runs short, plies beyond 24 can
   share pages by banking, or rare code moves behind the table's window.
 - **Colour in the code.** The counts assume code for one colour. Two copies of generator and make cost about 3 KB; one
