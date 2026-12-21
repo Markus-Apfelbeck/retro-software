@@ -62,17 +62,19 @@ void search_reset(void)
 /* ---- draws by repetition ---- */
 
 /*
- * The position has occurred since the last irreversible move. The keys of the search's own path are looked up by the
- * ply, which counts null moves too, while the records count made moves only: behind a null move the search sees no
- * repetition. The machine code has the same limit.
+ * The position has occurred since the last irreversible move. LEO looks up the keys of the search's own path by the
+ * ply, which counts null moves too, in records that count made moves only: behind a null move it sees no repetition.
+ * Options.ply_keys keeps the keys by ply, as the CoCo 3's pages do, and sees them all.
  */
+static u32 key_at[MAX_PLY + 24];
+
 static int repeated(int ply)
 {
     int back;
 
     for (back = 4; back <= pos.clock; back += 2) {
         if (ply >= back) {
-            if (pos.undo[ply - back].key == pos.key)
+            if ((options.ply_keys ? key_at[ply - back] : pos.undo[ply - back].key) == pos.key)
                 return 1;
         } else {
             int n = pos.game_length - (back - ply);
@@ -276,6 +278,7 @@ static int search(int ply, int depth, int alpha, int beta)
         stopped = 1;
     if (stopped)
         return alpha;
+    key_at[ply] = pos.key;
     if (pos.clock >= 4) {
         if ((pos.clock >= 100 && !in_check()) || repeated(ply))
             return 0;
@@ -365,6 +368,8 @@ static int search(int ply, int depth, int alpha, int beta)
             start_flags = flags & (IN_CHECK | OWES_QUIETS);
             if (flags & OWES_CAPTURES) {
                 flags = start_flags;
+                if (options.own_order)
+                    set_killers(ply);
                 if (generate(GEN_CAPTURES))
                     flags |= QUEENING;
             } else if (flags & OWES_QUIETS) {
@@ -490,6 +495,7 @@ void think(const Limits *limits, Result *result)
         killers[i][0].from = killers[i][0].to = killers[i][1].from = killers[i][1].to = NO_SQUARE;
     pos.endgame = is_endgame();
     prepare_root();
+    key_at[0] = pos.key;
     no_killers();
     count = generate_legal();
     for (i = 0; i < count; i++)

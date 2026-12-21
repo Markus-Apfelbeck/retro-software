@@ -282,7 +282,7 @@ code must visit the same nodes in the same order and give the same scores. `sh c
    4,704,318 nodes). LEO's side comes from its own test core. So LEO's measured play holds for the reference with
    these settings. The comparison found one oddity in LEO: among the captures, a queening without capture is ordered
    by another piece's history. It changes the order of moves in a few positions and loses none; the option
-   `own-history` corrects it here.
+   `own-order` corrects it here (calcsim #4830).
 3. **LEO VII.4** is the reference with three options on: `losers-last`, `two-banks` and `root-tables`. It is node for
    node the same on the same 1,269 positions (4,384,703 nodes).
 4. **This machine's search.** The options `banks=N` (the table of section 5, N banks of 8 KB), `quiet-table` (the table

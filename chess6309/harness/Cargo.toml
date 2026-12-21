@@ -1,0 +1,20 @@
+[package]
+name = "run6809"
+description = "Runs chess6309's machine code on the CalcSim project's MC6809 model: perft, the node gates, clocks by routine."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# `../core` is a link to a checkout of the project's processor models (README.md); it is not part of this repository.
+[dependencies]
+chip-mc6809 = { path = "../core/crates/components/chip-mc6809" }
+rsl-core = { path = "../core/crates/framework/rsl-core" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

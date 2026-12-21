@@ -22,6 +22,8 @@ Expressions: decimal, $hex, %binary, 'c, labels, * (this address), ( ), unary - 
 Directives
   ORG n   name EQU n   name SET n   RMB n   FCB n,...   FDB n,...   FCC "text"   ALIGN n   SETDP n   INCLUDE "file"
   CPU 6809|6309           the 6309's own instructions are errors under CPU 6809
+  PREFIX name             the labels that follow are defined as name_label; a reference tries name_label, then label.
+                          So one file can be included once for each colour. PREFIX alone ends it
   IF n / ELSE / ENDIF     conditional assembly
   name MACRO / ENDM       \\1 .. \\9 are the arguments, \\@ a number unique to the call
   ERROR "text"            stops the assembly
@@ -203,7 +205,7 @@ class Assembler:
 
     def assemble(self, path):
         for self.pass_no in (1, 2):
-            self.pc, self.dp, self.cpu, self.scope = 0, None, 6309, ''
+            self.pc, self.dp, self.cpu, self.scope, self.prefix = 0, None, 6309, '', ''
             self.memory, self.listing, self.fragments, self.fragment = {}, [], [], None
             self.conditions, self.macros, self.defining, self.calls, self.statement = [], {}, None, 0, 0
             if self.pass_no == 1:
@@ -330,6 +332,8 @@ class Assembler:
     def define(self, name, value, again=False):
         if name is None:
             raise AsmError('label missing')
+        if self.prefix and not name.startswith('.'):
+            name = f'{self.prefix}_{name}'
         if not name.startswith('.') and not again:
             self.scope = name
         name = self.full_name(name)
@@ -342,11 +346,18 @@ class Assembler:
         self.symbols[name] = value
 
     def expr(self, text):
-        e = Expression(text, lambda n: self.symbols.get(self.full_name(n)), self.pc)
+        e = Expression(text, self.lookup, self.pc)
         v = e.value()
         if self.pass_no == 2 and not e.known:
             raise AsmError(f'undefined symbol in {text}')
         return v, e.known
+
+    def lookup(self, name):
+        if self.prefix and not name.startswith('.'):
+            v = self.symbols.get(f'{self.prefix}_{name}')
+            if v is not None:
+                return v
+        return self.symbols.get(self.full_name(name))
 
     # output
 
@@ -405,6 +416,9 @@ class Assembler:
         if operand not in ('6809', '6309'):
             raise AsmError('CPU is 6809 or 6309')
         self.cpu = int(operand)
+
+    def do_prefix(self, operand):
+        self.prefix = operand
 
     def do_error(self, operand):
         raise AsmError(operand.strip('"'))

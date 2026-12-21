@@ -106,7 +106,9 @@ typedef struct {
     int banks;                  /* the CoCo 3's table: this many banks of 8 KB, a power of two up to 32; 0: LEO's table */
     int quiet_table;            /* the quiescence probes and stores the table as well (search.c) */
     int exact_blend;            /* the two halves of the evaluation blended over 24 phases, not 8 (eval.c) */
-    int own_history;            /* a queening among the captures is ordered by the pawn's own history (movegen.c) */
+    int own_order;              /* a queening among the captures is ordered by the pawn's own history and the node's own
+                                 * killers (movegen.c) */
+    int ply_keys;               /* repetitions are looked up by the ply, so also behind a null move (search.c) */
 } Options;
 extern Options options;
 

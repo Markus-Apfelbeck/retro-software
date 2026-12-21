@@ -6,10 +6,11 @@
  *   chess6309 verify D FEN        what make and unmake keep, against the same computed afresh, on every line
  *   chess6309 gate FILE           a search of every position of a gate file against its expected result
  *   chess6309 bench D FILE        the file's positions to depth D as one signature
+ *   chess6309 record D FILE       writes such a file with the options given, for the tests of the machine code
  *   chess6309 go D FEN            one search
  *
  * Options before the command (engine.h): losers-last two-banks root-tables banks=N quiet-table exact-blend
- * own-history.
+ * own-order ply-keys.
  * The only file of the engine that uses the C library.
  */
 #include <stdio.h>
@@ -249,6 +250,38 @@ static int command_verify(int depth, const char *fen)
     return 0;
 }
 
+/* Writes a gate file: the positions of a gate file searched to a depth (0: the file's own) with the options given. */
+static int command_record(int depth, const char *path)
+{
+    char line[512], *fen, *end;
+    FILE *f = fopen(path, "r");
+    Limits limits;
+    Result r;
+
+    if (!f) {
+        perror(path);
+        return 2;
+    }
+    limits.max_nodes = 0;
+    while (fgets(line, sizeof line, f)) {
+        fen = strchr(line, '|');
+        if (line[0] == '#' || !fen)
+            continue;
+        end = strchr(++fen, '|');
+        if (end)
+            *end = 0;
+        if (setup(fen))
+            return 2;
+        search_reset();
+        limits.max_depth = depth ? depth : atoi(line);
+        think(&limits, &r);
+        printf("%d|%s|%02x%02x%02x|%d|%u\n", limits.max_depth, fen, r.best.from, r.best.to, r.best.flag, r.score,
+               r.nodes);
+    }
+    fclose(f);
+    return 0;
+}
+
 static int command_go(int depth, const char *fen)
 {
     Limits limits;
@@ -283,8 +316,10 @@ int main(int argc, char **argv)
             options.quiet_table = 1;
         else if (!strcmp(argv[1], "exact-blend"))
             options.exact_blend = 1;
-        else if (!strcmp(argv[1], "own-history"))
-            options.own_history = 1;
+        else if (!strcmp(argv[1], "own-order"))
+            options.own_order = 1;
+        else if (!strcmp(argv[1], "ply-keys"))
+            options.ply_keys = 1;
         else
             break;
     }
@@ -298,9 +333,11 @@ int main(int argc, char **argv)
         return command_gate(argv[2]);
     if (argc == 4 && !strcmp(argv[1], "bench"))
         return command_bench(atoi(argv[2]), argv[3]);
+    if (argc == 4 && !strcmp(argv[1], "record"))
+        return command_record(atoi(argv[2]), argv[3]);
     if (argc == 4 && !strcmp(argv[1], "go"))
         return command_go(atoi(argv[2]), argv[3]);
     fputs("usage: chess6309 [OPTION ...] perft D FEN | suite FILE [MAX] | verify D FEN | gate FILE | bench D FILE\n"
-          "       | go D FEN\n", stderr);
+          "       | record D FILE | go D FEN\n", stderr);
     return 2;
 }

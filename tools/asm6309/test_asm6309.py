@@ -157,6 +157,10 @@ class Counting(unittest.TestCase):
         a = assemble(' ;@ loop\n LDB #4\n;@ x4\nL DECB\n BNE L\n;@ end\n NOP')
         self.assertEqual([(f['name'], f['bytes'], f['emul'], f['native']) for f in a.fragments], [('loop', 5, 22, 18)])
 
+    def test_prefix(self):
+        a = assemble('K EQU 7\n PREFIX W\nK EQU 1\nL LDA #K\n BRA L\n PREFIX B\nL LDA #K\n BRA L\n PREFIX\n LDA #W_K')
+        self.assertEqual(bytes(a.memory[k] for k in sorted(a.memory)).hex(), '860120fc' '860720fc' '8601')
+
     def test_macros_and_conditions(self):
         a = assemble('SAVE MACRO\n PSHS \\1,\\2\n.L\\@ BRA .L\\@\n ENDM\n IF FAST==1\n SAVE A,B\n ELSE\n ERROR "no"\n'
                      ' ENDIF\n SAVE X,Y', FAST=1)

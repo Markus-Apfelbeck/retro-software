@@ -21,7 +21,8 @@ static int from, piece;
  * The piece whose history orders the quiet moves. LEO patches the address of a piece's history into its generator
  * when it generates all moves of the piece, but not when it generates captures alone. A queening without capture is
  * in both lists; among the captures it is ordered by the history of the piece that the last full generation ended
- * with. No move is lost, only the order is a little worse. Options.own_history corrects it.
+ * with. No move is lost, only the order is a little worse. Options.own_order corrects it. The killers have the same
+ * fault: when the table's move has been searched, they are those of a deeper node (search.c).
  */
 Options options;
 static int history_piece;
@@ -160,7 +161,7 @@ static void one_piece(int slot)
     if (from == GONE)
         return;
     piece = pos.board[from];
-    if (wanted != GEN_CAPTURES || options.own_history)
+    if (wanted != GEN_CAPTURES || options.own_order)
         history_piece = piece;
     switch (KIND(piece)) {
     case PAWN:

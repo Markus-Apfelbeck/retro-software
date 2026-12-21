@@ -19,4 +19,21 @@ import sys
 table, design = (open(p, encoding="utf-8").read().strip() for p in sys.argv[1:])
 sys.exit(0 if table in design else "DESIGN.md: section 6 is not what counts/estimate.py prints")
 ' "$HERE/build/estimate.md" "$HERE/DESIGN.md"
+# The machine code: both forms assemble; the form for the 68B09E runs on the project's processor model, if it is there.
+python3 -I -B "$HERE/tools/mkdata.py" | cmp - "$HERE/asm/data.inc"
+for form in 0 1; do
+  python3 -I -B "$TOOL/asm6309.py" -D H6309=$form "$HERE/asm/main.asm" -o "$HERE/build/m$form.bin" \
+    -s "$HERE/build/m$form.sym" -l "$HERE/build/m$form.lst"
+done
+if [ -e "$HERE/core" ]; then
+  cargo build --quiet --release --offline --manifest-path "$HERE/harness/Cargo.toml"
+  RUN="${CARGO_TARGET_DIR:-$HERE/harness/target}/release/run6809"
+  # shellcheck disable=SC2086
+  "$HERE/build/chess6309" $(cat "$HERE/tests/machine-options.txt") record 0 "$HERE/tests/leo-vii2.txt" > "$HERE/build/machine.txt"
+  "$RUN" "$HERE/build/m0" perft "$HERE/../willi/tests/perftsuite.epd" 100000
+  "$RUN" "$HERE/build/m0" perft "$HERE/../willi/tests/perftsuite.epd" 100000 staged
+  "$RUN" "$HERE/build/m0" gate "$HERE/build/machine.txt" 10
+else
+  echo "chess6309: no processor model at chess6309/core: the machine code is assembled, not run"
+fi
 echo "chess6309: reference, assembler and counts are in order"
