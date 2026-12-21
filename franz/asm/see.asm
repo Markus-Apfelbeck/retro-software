@@ -4,7 +4,10 @@
 ; equals. Out: SBEST its value ($FF: none), SFROM its square. Pieces taken off the board are passed over. Clobbers all.
 ; Each slot has its own copy of the loop's body. A captured piece's square, $80, indexes the zeros below the table's page, so the
 ; one test of the table's byte passes it over too.
-LEAST   LDB #$FF
+LEAST   LDB #1                  ; a pawn: nothing is cheaper
+        STB <SLIM
+; LEASTL: the same, but the first one found that is worth SLIM or less will do.
+LEASTL  LDB #$FF
         STB <SBEST
         LDY #RATK               ; Y + from: who can attack over (target - from)
         LDB <SQT
@@ -16,9 +19,11 @@ LESLOT  MACRO                   ; slot
         LDB >PL+\1
         LDA B,Y
         BEQ .n\@
+        ANDA >KMASK+\1          ; a piece of a kind that reaches?
+        BEQ .n\@
         LDU #PL+\1+1
         JSR LE4
-        LBEQ LERET              ; a pawn: nothing is cheaper
+        LBEQ LERET
 .n\@
         ENDM
 LESIDE  MACRO                   ; first slot
@@ -44,9 +49,7 @@ LESIDE  MACRO                   ; first slot
 LERET   RTS
 LE2     LDA #1                  ; Z clear: go on
         RTS
-LE4     ANDA KMASK-PL-1,U       ; a piece of a kind that reaches?
-        BEQ LE2
-        LDX #BRD
+LE4     LDX #BRD
         ABX
         TST ,X
         BEQ LE2                 ; taken off earlier in this exchange
@@ -83,7 +86,9 @@ LE5B    LDB <TMP+5
 LE6     LDA <TMP+7
         STA <SBEST
         STB <SFROM
-        CMPA #1                 ; Z set: a pawn
+        CMPA <SLIM              ; Z set: good enough
+        BHI LE2
+        CLRA
         RTS
 LEASTB  LESIDE $20
 
@@ -166,6 +171,118 @@ EX8     NEGA
         DEC <SDEPTH
         BNE EX7
 EX9     LDA <SGAIN
+        RTS
+
+; LOSS: does the capture at LCUR (no special move) lose material, and does an enemy piece stand ready to retake at all? Z clear: yes.
+; The sign of the exchange is known at the first retaker worth less than the capturer costs beyond its victim, so most
+; captures are settled by one pass that stops there, and by none if the victim is worth as much as the capturer.
+LOSS    LDX <LCUR
+        LDD ,X
+        STB <SQT
+        STA <SFIRST
+        LDX #BRD
+        LDB B,X
+        LDX #SEEV
+        LDA B,X
+        STA <SSWAP
+        LDX #BRD
+        LDB <SFIRST
+        ABX
+        LDB ,X
+        STB <SFIRST+1
+        CLR ,X                  ; the capturer has left its square
+        LDX #SEEV
+        LDA B,X
+        SUBA <SSWAP
+        LBLS LOFINE
+        STA <SSWAP              ; what the retaker must be worth less than
+        DECA
+        BNE LO1
+        INCA
+LO1     STA <SLIM
+        LDA <EMASK
+        JSR LEASTL
+        JSR LOBACK
+        LDA <SBEST
+        CMPA #$FF
+        LBEQ LO9
+        LDX #DIRT               ; a retaker behind the capturer does not count until another has taken: (c/search.c, loses)
+        LDB <SQT
+        SUBB <SFIRST
+        LDA B,X
+        BEQ LO2
+        LDB <SQT
+        SUBB <SFROM
+        CMPA B,X
+        BEQ LO3
+LO2     LDA <SBEST
+        CMPA <SSWAP
+        BLO LOYES
+        BRA LO4
+LO3     LDX #BRD
+        LDB <SQT
+        ABX
+        LDY <ATTV
+        JSR ,Y
+        BEQ LO9
+; On by turns: SSWAP is what the side to take has to win back, SDEPTH 1 while the first capturer's side stands well.
+LO4     SUBA <SSWAP
+        STA <SSWAP
+        CLR <SDEPTH
+        LDA <EMASK
+        STA <SSIDE
+        STS <SOFF
+        LDX #BRD
+        LDB <SFIRST
+        CLR B,X
+LO5     LDX #BRD                ; the last one to take leaves its square
+        LDB <SFROM
+        ABX
+        LDA ,X
+        CLR ,X
+        PSHS A,X
+        LDA <SDEPTH
+        EORA #1
+        STA <SDEPTH
+        ADDA <SSWAP
+        DECA
+        BNE LO6
+        INCA
+LO6     STA <SLIM
+        LDA <SSIDE
+        EORA #$30
+        STA <SSIDE
+        JSR LEASTL
+        LDA <SBEST
+        CMPA #$FF
+        BEQ LO7
+        SUBA <SSWAP
+        STA <SSWAP
+        CMPA <SDEPTH
+        BGE LO5
+        BRA LO8
+LO7     LDA <SDEPTH             ; nobody takes: it stays as it was
+        EORA #1
+        STA <SDEPTH
+LO8     PULS A,X
+        STA ,X
+        CMPS <SOFF
+        BNE LO8
+        BSR LOBACK
+        LDA <SDEPTH
+        BEQ LOYES
+        CLRA
+LO9     RTS
+LOYES   LDA #1
+        RTS
+LOFINE  BSR LOBACK
+        CLRA
+        RTS
+LOBACK  LDX #BRD
+        LDB <SFIRST
+        ABX
+        LDA <SFIRST+1
+        STA ,X
         RTS
 
 ; SOUND: the side to move is in check by the move just made (in the parent's page). Z clear: the check is worth a ply

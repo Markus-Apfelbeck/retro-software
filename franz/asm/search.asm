@@ -859,10 +859,8 @@ QV1D    STB <TMP
         LDB <TMP
         LDA B,X
         BNE QV0
-        BSR DEFEND
-        BEQ QV0
-        BSR LOSS
-        BMI QV7
+        JSR LOSS
+        BNE QV7
 QV0     CLRA
         RTS
 QV5     EQU *
@@ -886,20 +884,6 @@ QKEEP   FCB 0,0,0,0,0,0,0,0
         FCB 0,0,1,0,1,1,1,0     ; a bishop: also by a bishop
         FCB 0,1,1,0,1,1,1,0     ; a rook: also by a rook
         FCB 1,1,1,0,1,1,1,0     ; a queen
-; DEFEND: Z clear: the target of the move at LCUR is attacked by the enemy.
-DEFEND  LDX <LCUR
-        LDB 1,X
-        ANDB #$77
-        LDX #BRD
-        ABX
-        LDY <ATTV
-        JMP ,Y
-; LOSS: A = the exchange of the capture at LCUR, and the flags.
-LOSS    LDX <LCUR
-        LDD ,X
-        ANDA #$77
-        ANDB #$77
-        JMP EXCHNG
 DELTA   FDB 200,300,557,200,200,584,679,1119
 
 ; LOSES: Z clear: the capture at LCUR loses material. By its order score: 8 * victim + 7 - attacker + $39.
@@ -918,12 +902,7 @@ LOSES   LDX <LCUR
         PSHS A
         CMPB ,S+
         BHS LS0
-        BSR DEFEND
-        BEQ LS0
-        BSR LOSS
-        BPL LS0
-        LDA #1
-        RTS
+        JMP LOSS
 LS0     CLRA
         RTS
 

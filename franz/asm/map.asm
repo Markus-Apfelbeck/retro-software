@@ -46,7 +46,7 @@ RANKB   EQU $3C10       ; 10: Black's
 FRAMES  EQU $4000       ; a page for each ply, 0 to 40
 SETB    EQU $6900       ; what SETUP reads: 32 squares by slot (bit 7: none), 32 codes, side (0, 8), rights, e.p., clock
 SNAP    EQU $6A00       ; 768: the board and the tables by slot as they are at the root
-CODE    EQU $8000
+CODE    EQU $7000
 
 ; Kinds of attack.
 A_WP    EQU $01
@@ -138,6 +138,9 @@ SDEPTH  EQU $73         ; 1
 SSIDE   EQU $74         ; 1  the side to capture: its first slot
 SNEXT   EQU $75         ; 1  the value of the piece on the target
 SOFF    EQU $76         ; 2  the stack of pieces taken off
+SLIM    EQU $78         ; 1  LEASTL stops at a piece worth this or less
+SSWAP   EQU $79         ; 1  LOSS: the capturer's value less the victim's
+SFIRST  EQU $7A         ; 2  LOSS: the capturer's square and slot
 SGAIN   EQU $80         ; 34 the gains
 SOFFS   EQU $A2         ; 68 the pieces taken off: square, slot
 
