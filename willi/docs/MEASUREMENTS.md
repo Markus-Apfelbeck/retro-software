@@ -6,6 +6,12 @@ instruction timings and a model of the 4 KB caches), the DS90 figures from the e
 DS90-10 (68010, 10 MHz). Bench: the ten positions of `uci/main.c` to a fixed depth, search time
 only.
 
+Node budgets: until 21 Dec 2026 the self-play harness's engines stopped only at the first multiple
+of 1,024 nodes at or above the budget (`CHANGELOG.md`, Willi II.2 light, correction), so on both
+sides 3,500 nodes a move were played as 4,096, 10,000 as 10,240, 50,000 as 50,176 and 100,000 as
+100,352. The budgets below are the registered ones where not stated otherwise; every test between
+equal budgets was played at equal nodes, at the budget as played.
+
 ## Speed by machine (Willi I)
 
 | Machine | Build | Bench d6 | Cycles a node |

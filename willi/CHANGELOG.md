@@ -100,12 +100,22 @@ unchanged.
   its expected reply is not known, so no ponder move is given. The rule is the
   "partial iteration" of Slate and Atkin's CHESS 4.5.
 - **Against Willi II light as released** (20 Dec 2026), both the light profile with the
-  A500's 256 KB table, 3,500 nodes a move (the A500's 15 s), registered before its first game,
-  on the self-play set's openings from the 19,475th on: 17,374 games, score 0.559,
-  **+41.1 Elo [+37.1, +45.0]** (SPRT H0 0, H1 5: accepted). The first test of PartialRoot (the
+  A500's 256 KB table, registered before its first game at 3,500 nodes a move (the A500's 15 s)
+  and played at 4,096 a move each (correction below), on the self-play set's openings from the
+  19,475th on: 17,374 games, score 0.559, **+41.1 Elo [+37.1, +45.0]** at 4,096 nodes a move
+  (SPRT H0 0, H1 5: accepted). The first test of PartialRoot (the
   same build with the option on and off) had played the openings up to the 19,477th, so the first
   three pairs replayed three of its lines; without them the score and the interval are the same
   (17,368 games).
+- **Correction, 21 Dec 2026, after the release.** The self-play harness's engines stopped
+  `go nodes N` only at the first multiple of 1,024 at or above N (Willi II.2 light, correction),
+  so this match was played at 4,096 nodes a move on both sides, about 17 % more than the 3,500
+  that the A500's 15 s buy. +41.1 Elo is PartialRoot's gain at 4,096 nodes a move; at 3,500 it
+  has not been measured. A re-check at 3,500 nodes a move each with the exact node stop is
+  registered (a fixed sample of 4,376 games on openings that no test has played) and has not been
+  played; if its interval excludes +41.1, or its lower bound is at or below 0, this figure is
+  corrected to the re-check's. The program itself is unaffected: the A500 build polls every 32
+  nodes and plays by the clock, and the ranking measures it in real games at 15 s a move.
 - **Signatures:** the fixed-depth bench is unchanged (it never stops in an iteration). The new
   `willi benchnodes N` stops each bench position after N nodes, as seen every WILLI_POLL nodes
   where the clock is read: Willi II.1 light n5000 46,110 nodes bcf46fef (1,024, a default build),
