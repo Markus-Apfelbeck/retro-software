@@ -79,12 +79,13 @@
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
  * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
  * the continuation history and (Willi III) LazyEval in the full one, and PartialRoot in both
- * (Willi II.1 light, Willi III.1); TTEval (not yet measured) is off in both. */
+ * (Willi II.1 light, Willi III.1); TTEval and GatedVerify (neither yet measured) are off in
+ * both. */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, 0 };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -1209,6 +1210,17 @@ static int has_nonpawn(const Board *b, int c)
     return 0;
 }
 
+/* The non-pawn material of side c in pawn units (knight and bishop 3, rook 5, queen 9): the
+ * measure GatedVerify uses for "at most a rook". */
+static int nonpawn_units(const Board *b, int c)
+{
+    static const signed char units[7] = { 0, 0, 3, 3, 5, 9, 0 };
+    int i, sum = 0;
+    for (i = 0; i < b->pcount[c]; i++)
+        sum += units[KIND(SQUARES(b)[b->plist[c][i]])];
+    return sum;
+}
+
 /*
  * LEO's check-extension rule (FCXS; +5.8 Elo [-0.6, +12.2] in LEO's self-play test, +13.2
  * [+4.8, +21.5] together with its king-side table change): does the check that led to this node keep its extension? Not when
@@ -1421,10 +1433,24 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      * StrongerReductions chooses this reduction and Willi II's late-move-reduction table
      * together (they were tested together); off, R is 3 and the table Willi I's.
      *
+     * GatedVerify (off; 21 Dec 2026) is this program's own variant of where to verify; the
+     * verified null move itself verifies everywhere. Verification costs a search of the node
+     * one ply shallower wherever the pass holds, and it pays only where passing misses a
+     * zugzwang, which the textbook cases place in endgames with little material. GatedVerify
+     * keeps it where the remaining depth is 8 or more, or where the side to move has at most
+     * a rook of non-pawn material (knight and bishop 3, rook 5, queen 9 pawn units: a rook, a
+     * minor piece, or a minor piece and nothing else of value 5 or less). Elsewhere a null
+     * cut-off is taken as it stands. The option also skips the pass where the table holds an
+     * upper bound below beta for this position, of any depth: a searched value that stays
+     * below beta makes a pass that reaches it unlikely, and the null search would be spent
+     * for nothing. Whether the smaller tree is worth the zugzwangs it may miss is a question
+     * for the zugzwang suite (tests/zugzwang.epd) and for games.
+     *
      * [^anmp]: E. A. Heinz, "Adaptive Null-Move Pruning", ICCA Journal 22/3 (1999), 123-132.
      */
     if (OPT.nullmove && !is_pv && !incheck && do_null && ply > 0 && depth >= 2
-        && eval >= beta && has_nonpawn(B, B->side)) {
+        && eval >= beta && has_nonpawn(B, B->side)
+        && !(OPT.gated_verify && tthit && hit.bound == TT_UPPER && hit.score < beta)) {
         int R = OPT.stronger_reductions ? 3 + depth / 4 + ((eval - beta) / 200 < 2 ? (eval - beta) / 200 : 2) : 3;
         make_null(B);
         pd[ply].move = 0;
@@ -1434,7 +1460,8 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         if (stop)
             return 0;
         if (v >= beta) {
-            if (!(OPT.verify && verify))
+            if (!(OPT.verify && verify)
+                || (OPT.gated_verify && depth < 8 && nonpawn_units(B, B->side) > 5))
                 return v >= MATE_BOUND ? beta : v;
             /* Verify instead of cutting: search this node one ply shallower with
              * verification off below it; a zugzwang shows up as a failure there. */
