@@ -488,10 +488,12 @@ each with the nodes it searches in 5 s on this machine (Willi III 36,020 a move,
 
 ## Willi II light and II.1 light on the DS90 (20 and 21 Dec 2026)
 
-The DS90's program (`ds90/`) built on the emulated DS90-10 by D-CC MC68000 Rel 2.02 from the
-tree of 20 Dec 2026 (Willi II light; a search to a fixed depth is the same for Willi II.1 light,
-whose PartialRoot acts only in a search stopped within an iteration), `sh build.sh` with all 18 routines: 691 s of machine time, no warning. willi 181,272 bytes,
-dchess 185,742 bytes (text 87,636, data 49,056, bss 224,688).
+The DS90's program (`ds90/`) built on the emulated DS90-10 by D-CC MC68000 Rel 2.02, `sh build.sh`
+with all 18 routines, no warning: from this tree (Willi II.1 light, 21 Dec 2026) in 694 s of machine
+time, willi 181,701 bytes, dchess 185,911 bytes (text 87,724, data 49,068, bss 224,688); from the
+tree of 20 Dec 2026 (Willi II light) in 691 s, willi 181,272 and dchess 185,742 bytes. Both builds
+give the benches below, node for node: a search to a fixed depth is the same for the two versions,
+since PartialRoot acts only in a search stopped within an iteration.
 
 | Bench, 1 MB table | Nodes | Signature | Search |
 |---|---|---|---|
