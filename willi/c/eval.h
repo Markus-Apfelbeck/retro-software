@@ -49,6 +49,7 @@ extern int eval_tuned;                   /* TunedEval: the Texel-fitted weights 
 extern const EvalWeights eval_tuned_weights;
 extern const short eval_tuned_pst[2][5][64];  /* mg, eg; pawn..queen, as the hand tables */
 extern const short eval_tuned_king[2][64];    /* king mg, eg */
+extern int eval_second_fit;              /* SecondFit: TunedEval's weights are the second fit's (Willi II.4 light, CalcSim Chess Amiga 500) */
 void eval_use_tuned(int on);
 extern int eval_bishop_pair;             /* the bishop pair bonus (on; LEO's self-play test measured it at -9.4) */
 extern int eval_passer_kings;            /* the kings' distances to each passer's stop square (on since Willi II) */
