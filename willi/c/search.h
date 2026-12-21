@@ -26,7 +26,7 @@ typedef struct {
     int stronger_reductions;    /* Willi II: LMR table with divisor 2.0, adaptive null-move R (off: Willi I's) */
     int deep_rfp;               /* Willi II: reverse futility to 6 plies at 80 cp, en prise counted as lost */
     int lazy_eval;              /* Willi III full: the evaluation without the mobility scan when far outside the window */
-    int partial_root;           /* a stopped iteration's best root move, where one was searched to the end (off) */
+    int partial_root;           /* Willi II.1 light: a stopped iteration's best root move, where one was searched to the end */
 } SearchOptions;
 
 typedef struct {

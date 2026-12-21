@@ -78,13 +78,14 @@
 
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
  * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
- * the continuation history and (Willi III) LazyEval in the full one; TTEval (not yet
- * measured) is off in both. */
+ * the continuation history and (Willi III) LazyEval in the full one, (Willi II.1 light)
+ * PartialRoot in the light one; TTEval (not yet measured) is off in both. */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
+#define W2_LIGHT (WILLI_PROFILE == WILLI_PROFILE_LIGHT)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, 0 };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_LIGHT };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -105,6 +106,7 @@ void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
     OPT.lmp = OPT.history2 = OPT.stronger_reductions = OPT.deep_rfp = w2;
+    OPT.partial_root = profile == WILLI_PROFILE_LIGHT;  /* Willi II.1 light (21 Dec 2026) */
     OPT.qs_tt = OPT.lazy_eval = full;
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
