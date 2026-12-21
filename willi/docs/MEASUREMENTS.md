@@ -486,10 +486,11 @@ Times are the guest's own CPU time (its clock()). The routines give the search 1
 each with the nodes it searches in 5 s on this machine (Willi III 36,020 a move, the former engine 37,345), 200 games: 0.735
 [0.679, 0.791] for Willi III. The figure compares two of the project's own engines and nothing else.
 
-## Willi II light on the DS90 (20 Dec 2026)
+## Willi II light and II.1 light on the DS90 (20 and 21 Dec 2026)
 
-The DS90's program (`ds90/`) built on the emulated DS90-10 by D-CC MC68000 Rel 2.02 from the same
-tree, `sh build.sh` with all 18 routines: 691 s of machine time, no warning. willi 181,272 bytes,
+The DS90's program (`ds90/`) built on the emulated DS90-10 by D-CC MC68000 Rel 2.02 from the
+tree of 20 Dec 2026 (Willi II light; a search to a fixed depth is the same for Willi II.1 light,
+whose PartialRoot acts only in a search stopped within an iteration), `sh build.sh` with all 18 routines: 691 s of machine time, no warning. willi 181,272 bytes,
 dchess 185,742 bytes (text 87,636, data 49,056, bss 224,688).
 
 | Bench, 1 MB table | Nodes | Signature | Search |
@@ -499,10 +500,19 @@ dchess 185,742 bytes (text 87,636, data 49,056, bss 224,688).
 
 Willi I with its nine routines searched 367 nodes/s at bench depth 6 on the same machine (above).
 
-Strength against the DS90's former program (Willi I, nine routines), paired on the host (20 Dec
-2026, the tree before PartialRoot, so the candidate was Willi II light, not the Willi II.1 light
-this program now builds): each engine in the DS90's configuration (`-DDNIX`) was given the nodes
-of 10 s at its own DS90 bench speed, 3,670 for Willi I and 4,800 for Willi II light. The DS90
+Strength against the DS90's former program (Willi I, nine routines), measured for what the
+program builds, Willi II.1 light, on the host in the DS90's configuration (both `-DDNIX`, Willi I
+with `-DWILLI_PROFILE=0`, one tree): 4,800 nodes a move against 3,670, the nodes of 10 s at each
+engine's DS90 bench speed, with a node stop that ends a search at its budget (the self-play
+harness builds with `-DWILLI_POLL=1` and checks the stop before any game). Registered before its
+first game: a fixed sample of 100 pairs on balanced eight-ply openings that no test had played,
+each played with both colours. Willi II.1 light scored 151.5 of 200 (75.8 %),
+**+197.9 Elo [+152.5, +250.4]**; pairs scoring 0, 1/2, 1, 3/2, 2 points: [3, 3, 26, 24, 44].
+
+An earlier paired match (20 Dec 2026) measured the candidate of the tree before PartialRoot,
+Willi II light, not the Willi II.1 light this program now builds: each engine in the DS90's
+configuration (`-DDNIX`) was given the nodes of 10 s at its own DS90 bench speed, 3,670 for Willi I
+and 4,800 for Willi II light. The DS90
 build looks at its node limit every 32 nodes (`WILLI_POLL`, `c/config.h`), so the searches
 stopped at 3,680 and 4,800 nodes. The move played is the last finished iteration's; those
 iterations had taken 2,116 and 2,844 nodes on average (the engines' own reports). 100 openings of
