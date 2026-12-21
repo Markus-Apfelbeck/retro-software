@@ -913,6 +913,7 @@ typedef struct {
     int (*insufficient)(const Board *b);
     int (*in_check)(const Board *b);
     int *opt_delta, *opt_see_qs;
+    u32 poll_mask;              /* WILLI_POLL - 1: poll() where the node count's bits under it are 0 */
 } QsEnv;
 QsEnv qs_env = {
     &B, &stop, &seldepth,
@@ -923,7 +924,7 @@ QsEnv qs_env = {
 #endif
     evaluate, gives_check, make_move, unmake_move, gen_pseudo_captures, see_ge,
     legal_not_in_check, poll, qsearch_evasions_68k, insufficient_material, in_check,
-    &search_options.delta, &search_options.see_qs
+    &search_options.delta, &search_options.see_qs, WILLI_POLL - 1
 };
 #include <stddef.h>
 #include "m68k/layout.h"
@@ -937,7 +938,8 @@ static int qs_layout_ok(void)
         && offsetof(QsEnv, insufficient) == ASM_QS_INSUFFICIENT && offsetof(QsEnv, in_check) == ASM_QS_IN_CHECK
         && offsetof(QsEnv, opt_delta) == ASM_QS_OPT_DELTA && offsetof(QsEnv, opt_see_qs) == ASM_QS_OPT_SEE_QS
         && offsetof(QsEnv, stop) == ASM_QS_STOP && offsetof(QsEnv, seldepth) == ASM_QS_SELDEPTH
-        && offsetof(QsEnv, nodes_hi) == ASM_QS_NODES_HI && MAX_PLY == 128;
+        && offsetof(QsEnv, nodes_hi) == ASM_QS_NODES_HI && offsetof(QsEnv, poll_mask) == ASM_QS_POLL_MASK
+        && MAX_PLY == 128;
 }
 #ifdef ASM68K_CHECK
 /* The routine and the C from the same position, each with its whole tree: the score, the node
@@ -1013,7 +1015,7 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
     TTHit hit;
 
     nodes++;
-    if ((nodes & 1023) == 0)
+    if ((nodes & (WILLI_POLL - 1)) == 0)
         poll();
     if (stop)
         return 0;
@@ -1265,6 +1267,18 @@ static int threatens_after(Board *b, u32 m)
 
 /* ---- the main search ---- */
 
+/*
+ * The lowest address the search's frames may reach, or 0 for no limit (every host, the NeXT, the
+ * DS90). A frame of search() takes about 4.5 KB on the 68000 (its move lists), and the depth of
+ * the recursion is not bounded by the ply alone: IID searches the same node again two plies
+ * shallower, and again inside that, so a PV node without a table move at depth d stacks about d/2
+ * frames. In a lost endgame the iterations run to depth 119 within a few seconds, and on 20 Dec
+ * 2026 such searches needed up to 528 KB of stack (the 68000 model). A machine with a small stack
+ * (the A500's 96 KB) sets the floor; a node below it is scored as one at the ply limit. Above the
+ * floor nothing changes, node for node.
+ */
+char *search_stack_floor = 0;
+
 static int search(int alpha, int beta, int depth, int ply, int verify, int do_null, int check)
 {
     u32 tried[MAX_MOVES], mv;
@@ -1281,10 +1295,12 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         return qsearch(alpha, beta, ply, check);
 
     nodes++;
-    if ((nodes & 1023) == 0)
+    if ((nodes & (WILLI_POLL - 1)) == 0)
         poll();
     if (stop)
         return 0;
+    if (search_stack_floor && (char *)tried < search_stack_floor)
+        return evaluate(B);         /* no room for another frame: scored like a node at the ply limit */
     pd[ply].best = 0;
     if (ply > seldepth)
         seldepth = ply;
@@ -1600,8 +1616,14 @@ static void print_info(int depth, int score, long ms)
         char num[24];
         u64_to_str(nodes, num);
         printf(" nodes %s time %ld", num, ms);
-        if (ms > 0)
-            printf(" nps %.0f", u64_to_double(nodes) * 1000.0 / (double)ms);
+        if (ms > 0) {
+            /* In integers: the 68000 and 68010 builds have no floating point (the test library of
+             * tests/m68k stops at the first double, and an Amiga 500 has no FPU to give one). The
+             * remainder's term needs ms below 4,294,967 (71 minutes) where u64 has 32 bits (D-CC). */
+            u64 nps = nodes / (u64)ms * 1000u + nodes % (u64)ms * 1000u / (u64)ms;
+            u64_to_str(nps, num);
+            printf(" nps %s", num);
+        }
     }
     if (OPT.tt)
         printf(" hashfull %d", tt_hashfull());

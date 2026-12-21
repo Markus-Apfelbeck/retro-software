@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026.1 revision 3, 20 Dec 2026: the engine no longer depends on what RAM held at power-on
+
+The disk images `calcsim-chess-t100-2026.1-r3.d88.bin` and `.imd`. Only the engine changed (`../../xaver/engine/src/tt.asm`, the flag
+`FTTE` of the profile `t100.bin`). Boot sector, loading screen, program, texts and pieces are those of revision 2 byte for byte. The title
+still reads "2026.1".
+
+- **Fixed: the time of a move, and so possibly a move, depended on the RAM at power-on.** At the start the engine empties its
+  table of 2,048 entries by clearing only the depth byte of each slot; the other bytes keep what RAM held. When it looked for a position,
+  it compared the check bytes before the depth, so a slot never written could be found by its leftover bytes. Its leftover move was then
+  tried first, or a new entry went to the other slot. In the project's emulator the same game, with another fill of RAM at power-on, took
+  3,712 nodes instead of 3,648 for one move on the Pasopia, 10 frames longer; five bytes of the table caused it (calcsim #4710). The
+  released revision 2 is itself affected at the fill the project's tests use: one search there takes 5,184 nodes where the clean engine
+  takes 5,120.
+- **Now** a slot whose depth byte is 0 is empty and is never found. A stored entry never has that byte 0 (nothing is stored at depth 0,
+  and every entry has a bound). The start is as fast as before; a look into the table costs 48 T-states more.
+- **Checked** in the project's emulator, both models: the same game at three fills of RAM gives the same node count and the same time for
+  every move; 26 fills give the same moves and the same machine time to the T-state; 66 test positions at depth 4 give the same moves,
+  scores and node counts as revision 2's engine in RAM that was zero. Revision 2's engine fails the first two checks.
+  Every other check of revision 2 was repeated on this disk.
+
 ## 2026.1 revision 2, 20 Dec 2026: a game is no longer written to another disk put in during W
 
 The disk images `calcsim-chess-t100-2026.1-r2.d88.bin` and `.imd`. Only the writing of a game changed (`src/disk.asm`), so the program's

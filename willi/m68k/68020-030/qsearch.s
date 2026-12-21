@@ -34,7 +34,7 @@ Lqs:
 	addql #1,a1@
 Lqs_nc:
 	movel a0@,d0
-	andl #1023,d0
+	andl a5@(72),d0
 	jne Lqs_np
 	movel a5@(48),a0
 	jsr a0@

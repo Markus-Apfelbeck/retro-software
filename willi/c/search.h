@@ -44,6 +44,7 @@ typedef struct {
 } SearchResult;
 
 extern SearchOptions search_options;
+extern char *search_stack_floor;             /* the lowest address of a search frame, 0: none (search.c) */
 extern int lazy_margin;                      /* LazyEval's margin in centipawns (UCI LazyMargin) */
 
 /* Every option of a profile at once (config.h: WILLI_PROFILE_I, _LIGHT, _FULL); -1 for an

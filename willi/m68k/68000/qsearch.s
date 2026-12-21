@@ -38,7 +38,7 @@ Lqs:
 	addql #1,(a1)
 Lqs_nc:
 	movl (a0),d0
-	andl #1023,d0
+	andl 72(a5),d0
 	jne Lqs_np
 	movl 48(a5),a0
 	jsr (a0)

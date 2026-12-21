@@ -24,8 +24,19 @@
 #include <string.h>
 #include <sys/time.h>
 
-/* ---- the runner's system calls (tools/m68k-run/src/main.rs) ---- */
+/* ---- the runner's system calls (tools/m68k-run/src/main.rs) ----
+ *
+ * Or, built with -DWILLI_SYS_EXTERN, an operating system's (amiga/amigaos.c, 20 Dec 2026): the
+ * program then supplies willi_sys() with the same numbers and arguments, and two more calls for
+ * the heap, which there comes from the system's allocator: SYS_ALLOC (bytes: an address or 0)
+ * and SYS_FREE (an address SYS_ALLOC gave). */
 
+#ifdef WILLI_SYS_EXTERN
+long willi_sys(long n, long a, long b, long c);
+#define sys willi_sys
+#define SYS_ALLOC 8
+#define SYS_FREE 9
+#else
 static long sys(long n, long a, long b, long c)
 {
     register long d0 __asm__("d0") = n;
@@ -35,6 +46,7 @@ static long sys(long n, long a, long b, long c)
     __asm__ volatile("trap #0" : "+d"(d0) : "d"(d1), "d"(d2), "d"(d3) : "memory", "cc");
     return d0;
 }
+#endif
 
 #define SYS_EXIT 1
 #define SYS_WRITE 2
@@ -212,8 +224,13 @@ int atoi(const char *s) { return (int)strtol(s, NULL, 10); }
 long atol(const char *s) { return strtol(s, NULL, 10); }
 
 /* ---- the heap: from the end of the program up to 64 KB below the top of the RAM (the stack
- * and the arguments); free() keeps the memory, which a test run never misses ---- */
+ * and the arguments); free() keeps the memory, which a test run never misses. With an
+ * operating system's calls, its allocator's. ---- */
 
+#ifdef SYS_ALLOC
+void *malloc(size_t n) { return (void *)sys(SYS_ALLOC, (long)n, 0, 0); }
+void free(void *p) { if (p) sys(SYS_FREE, (long)p, 0, 0); }
+#else
 extern char _end[];
 static unsigned long heap_next, heap_limit;
 
@@ -231,6 +248,9 @@ void *malloc(size_t n)
     return (void *)p;
 }
 
+void free(void *p) { (void)p; }
+#endif
+
 void *calloc(size_t n, size_t size)
 {
     unsigned long total = (unsigned long)n * size;   /* small counts: one 32-bit product */
@@ -239,8 +259,6 @@ void *calloc(size_t n, size_t size)
         memset(p, 0, total);
     return p;
 }
-
-void free(void *p) { (void)p; }
 
 /* ---- time ---- */
 

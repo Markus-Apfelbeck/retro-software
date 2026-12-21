@@ -47,7 +47,7 @@ PE = {"lo": 0, "hi": 4, "mg": 8, "eg": 12, "files": 16, "used": 18, "npass": 19,
 QS = {"b": 0, "stop": 4, "seldepth": 8, "nodes_lo": 12, "nodes_hi": 16, "evaluate": 20,
       "gives_check": 24, "make": 28, "unmake": 32, "gen_captures": 36, "see_ge": 40, "legal": 44,
       "poll": 48, "evasions": 52, "insufficient": 56, "in_check": 60, "opt_delta": 64,
-      "opt_see_qs": 68}
+      "opt_see_qs": 68, "poll_mask": 72}
 # movegen.h's CheckInfo, bytes (17 Dec 2026), checked by asm68k_layout_ok().
 CI = {"checkers": 0, "checker": 4, "npins": 8, "pin_sq": 12, "pin_dir": 44, "size": 76}
 # The Undo record (board.h): move 0, captured 4, capslot 8, castle 12, ep 16, fifty 20,
@@ -1316,7 +1316,8 @@ def qsearch68k():
     a("\tmovel a5@,a0")
     a("\tmovel a0@,a4")                          # B
     a("\tlea a4@(%d),a3" % Lo["B_SQ"])
-    # nodes++; every 1024th node poll()
+    # nodes++; poll() where the count's low bits under the build's mask are zero (WILLI_POLL - 1,
+    # the main search's interval: a fixed 1,024 here once left the 68000 up to 4 s past its time)
     a("\tmovel a5@(%d),a0" % QS["nodes_lo"])
     a("\taddql #1,a0@")
     a("\tjcc Lqs_nc")
@@ -1326,7 +1327,7 @@ def qsearch68k():
     a("\taddql #1,a1@")
     a("Lqs_nc:")
     a("\tmovel a0@,d0")
-    a("\tandl #1023,d0")
+    a("\tandl a5@(%d),d0" % QS["poll_mask"])
     a("\tjne Lqs_np")
     call("poll")
     a("Lqs_np:")

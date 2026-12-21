@@ -61,6 +61,33 @@ Willi III build still answered "Willi II"); reverse futility finds each kind's p
 instead of sorting the piece list first (68040, bench d5 and d6: 3,290 / 3,318 -> 3,270 / 3,292
 clocks a node).
 
+Same nodes, 20 Dec 2026: **CalcSim Chess Amiga 500** (`amiga/`, README section "CalcSim Chess
+Amiga 500"): the light profile as an AmigaDOS program on a bootable disk for the Amiga 500 with
+Kickstart 1.3 and 1 MB, its table 256 KB. On the project's A500 model, bench d4 at 342 nodes a
+second, the start position at 244 over 60 s (250 with the display's bitplanes off).
+
+- **Signatures:** Willi II light with a 256 KB table (`HashKB=256`), bench d4 51,099 nodes
+  40a5932c, d5 111,562 40ec4ef3, d6 236,727 b1808478, d8 1,151,851 ada93897; the A500 program
+  reproduces d4 on the A500 model and on m68k-run's 68000. Against the same engine with 64 KB, at
+  fixed nodes, 300 games a point: +15 Elo [-18, +48] at 4,096 nodes a move, +28 [-4, +61] at
+  16,384, +30 [+1, +60] at 65,536, +64 [+36, +94] at 262,144.
+- **The clock** is read every 32 nodes on the 68000 and 68010 targets (`WILLI_POLL`, `c/config.h`),
+  every 1,024 elsewhere as before: at 1,024 a search given 5 s took 5.4 s on m68k-run's 68000.
+  The assembly quiescence had its own fixed 1,024; it now takes the build's interval
+  (`QsEnv.poll_mask`). A search given 10 s took 11.2 s on the A500 model before, 10.1 s after.
+- **The stack's floor** (`search_stack_floor`, `c/search.c`; set only by the A500 program, 72 KB
+  below its start in a 96 KB stack): a search node below it is scored like a node at the ply
+  limit. Without the floor, iterative deepening inside a node (IID) at depth 75-119 (lost endgames, where a
+  15 s search goes that deep) stacked up to 528 KB on the 68000, and the program stopped in six of
+  20 gate games. Above the floor nothing changes, node for node; every other target has no floor.
+- **The node rate** is printed from integers (nodes times 1,000 over milliseconds), not from a
+  `double`: the 68000 builds have no floating point (`tests/m68k/libc.c` stops a program that asks
+  for it), so the UCI engine on the 68000 model stopped at its first `info` line with a time in it.
+- `tests/m68k/libc.c` can leave its system calls to the program (`-DWILLI_SYS_EXTERN`, with an
+  allocator: the Amiga's `AllocMem()`); `tools/elf2hunk.py` writes an AmigaOS load file from an ELF
+  linked with its relocations and checks them against a second link at other addresses;
+  `tools/mkadf.py` writes an AmigaDOS (OFS) disk with a boot block and reads it back.
+
 ## Willi II, 18 Dec 2026
 
 Willi II gathers nine tested changes of play: evaluation knowledge, a first fit of the
