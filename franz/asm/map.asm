@@ -188,6 +188,7 @@ TSTART  EQU VARS+40     ; 2: its state when the search began
 TLIMIT  EQU VARS+42     ; 2: the ticks a search may take; $FFFF: no limit
 THINKS  EQU VARS+44     ; 2: the stack pointer of THINK, for the way out of a stopped search
 LONGGAM EQU VARS+46     ; 1: the game has more positions than GAMELEN counts
+RTON    EQU VARS+47     ; 1: the records hold the terms of a root (roottab.asm)
 SAVES   EQU VARS+30     ; 2: the stack pointer while the scores are pushed
 QUEENED EQU VARS+29     ; 1: the capture generator met a queening
 MATE    EQU 7000

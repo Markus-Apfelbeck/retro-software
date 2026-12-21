@@ -134,6 +134,7 @@ TH2     STD K1,X
         CMPX #FRAMES+41*256
         BNE TH2
         JSR ISEND
+        JSR ROOTAB
         JSR CALC
         JSR TOSNAP
         STS >THINKS

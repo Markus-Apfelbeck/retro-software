@@ -109,3 +109,16 @@ PST_EG_QUEEN
         FCB -3,-2,-1,-2,0,5,-1,4
         FCB -8,-1,2,0,0,0,-1,-2
         FCB -4,-1,0,-2,2,0,-3,-7
+RTN     FCB -15,-11,-7,-3,1,5,10,14,18       ; a knight, by the squares it reaches
+RTB     FCB -20,-15,-10,-5,0,5,10,15,20,25,30,35,40,45       ; a bishop
+RTRF    FCB -17,-12,-7,-2,3,8,13,18       ; a rook, along the file
+RTRR    FCB 0,2,4,6,9,11,13,15       ; and along the rank
+RTQ     FCB 8,10,11,13,15,16,18,19,21,23,24,26,28,29,31,32,34,36,37,39,41,42,44,45,47,49,50,52       ; a queen
+RTNEARN FCB 22,22,22,0,0,0,0,0       ; by the distance to the enemy king
+RTNEARB FCB 14,14,14,0,0,0,0,0       ; by the distance to the enemy king
+RTNEARR FCB 32,32,32,17,0,0,0,0       ; by the distance to the enemy king
+RTNEARQ FCB 39,39,39,14,0,0,0,0       ; by the distance to the enemy king
+RTPOSTN EQU 33
+RTPOSTB EQU 24
+RTPOSTR EQU 0
+RTPOSTQ EQU 0

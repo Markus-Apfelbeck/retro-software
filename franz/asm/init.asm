@@ -316,7 +316,8 @@ R2      PSHS B
         BPL R2
         LEAY 10,Y
         BRA R1
-R9      RTS
+R9      CLR >RTON
+        RTS
 RMG     EQU 32
 REG     EQU 34
 

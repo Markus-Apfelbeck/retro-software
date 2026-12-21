@@ -9,6 +9,6 @@
     "512 KB": { "options": ["losers-last", "root-tables", "banks=32"], "depth": 4, "nodes": 3035713, "signature": "0718ccff" },
     "128 KB, quiet-table": { "options": ["losers-last", "root-tables", "banks=4", "quiet-table"], "depth": 4, "nodes": 2824359, "signature": "eb8008b5" },
     "512 KB, quiet-table": { "options": ["losers-last", "root-tables", "banks=32", "quiet-table"], "depth": 4, "nodes": 2816070, "signature": "9daf2aa1" },
-    "machine code (machine-options.txt)": { "options": ["own-order", "ply-keys", "losers-last", "two-banks"], "depth": 4, "nodes": 3057164, "signature": "a6c5e8a5" }
+    "machine code (machine-options.txt)": { "options": ["evasions", "own-order", "ply-keys", "losers-last", "two-banks", "root-tables"], "depth": 4, "nodes": 3048667, "signature": "4c4cdb14" }
   }
 }
