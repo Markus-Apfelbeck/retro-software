@@ -1,6 +1,6 @@
 /*
  * a500.c -- CalcSim Chess Amiga 500: Willi at the AmigaDOS CLI of an Amiga 500 (Kickstart 1.3,
- * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II light.
+ * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II.1 light.
  *
  * The engine is the tree's own (c/), built for the 68000 with its 68000 routines (m68k/68000),
  * in the light profile that c/config.h gives a 68000 build: the Willi III tree, whose full
@@ -11,6 +11,7 @@
  *
  *   willi bench D [HashKB=N]   the bench positions to depth D (tests/signatures.json):
  *                              "bench total dD nodes N signature S", then the searches' time
+ *   willi benchnodes N [HashKB=N]  the same, each position stopped after N nodes ("nN")
  *   willi nps SECS [HashKB=N] [-b]
  *                              one search of the start position for SECS seconds: nodes, depth,
  *                              time, nodes a second; -b: with the display's bitplanes off
@@ -178,9 +179,11 @@ static void report(const char *line)
 
 /* ---- bench, nps, mem ---- */
 
-static int cmd_bench(int depth)
+/* The bench positions to depth D, or (depth 0) each until it has spent max_nodes nodes: as uci/main.c's
+ * bench and benchnodes, whose signatures (tests/signatures.json) the program must reproduce. */
+static int cmd_bench(int depth, u64 max_nodes)
 {
-    char line[120];
+    char line[120], tag[24];
     SearchLimits lim;
     SearchResult res;
     u64 total = 0;
@@ -191,7 +194,13 @@ static int cmd_bench(int depth)
 
     memset(&lim, 0, sizeof lim);
     lim.max_depth = depth;
+    lim.max_nodes = max_nodes;
     lim.quiet = 1;
+    if (max_nodes) {
+        tag[0] = 'n';
+        u64_to_str(max_nodes, tag + 1);
+    } else
+        sprintf(tag, "d%d", depth);
     for (i = 0; bench_fens[i]; i++) {
         set_fen(&board, bench_fens[i]);
         search_clear();
@@ -204,7 +213,7 @@ static int cmd_bench(int depth)
         sig = sig * 31u + (u32)res.score;
     }
     u64_to_str(total, num);
-    sprintf(line, "bench total d%d nodes %s signature %08lx", depth, num, (unsigned long)sig);
+    sprintf(line, "bench total %s nodes %s signature %08lx", tag, num, (unsigned long)sig);
     sprintf(line + strlen(line), " search %ld ms %lu nodes/s", ms, per_second((unsigned long)total, ms));
     report(line);
     return 0;
@@ -350,22 +359,35 @@ static const char *const reason_text[] = {
 };
 static const char *const result_text[] = { "", "1-0", "0-1", "1/2-1/2" };
 
+/*
+ * The board as one block of text, written by one dos Write(). The console takes each Write()
+ * as a packet to its handler task and back: on the A500 at 7 MHz the board's 84 printf() calls,
+ * one a square, took about 1.2 s (the driver's machine time per move at 2 s a move was 3.3 s
+ * against 2.05 s of search, 20 Dec 2026), and that time is the program's own in a timed game.
+ * The text is the same, character for character.
+ */
 static void show_board(void)
 {
+    char text[400], *o = text;
     int r, f;
-    printf("\n   +-----------------+\n");
+    o += sprintf(o, "\n   +-----------------+\n");
     for (r = 7; r >= 0; r--) {
-        printf(" %d |", r + 1);
+        *o++ = ' ';
+        *o++ = (char)('1' + r);
+        *o++ = ' ';
+        *o++ = '|';
         for (f = 0; f < 8; f++) {
             int p = SQUARES(&board)[SQ(f, r)];
             char c = (char)(p == EMPTY ? ((r + f) & 1 ? ' ' : '.') : " PNBRQK"[KIND(p)]);
             if (p != EMPTY && COLOUR(p) == BLACK)
                 c = (char)(c - 'A' + 'a');
-            printf(" %c", c);
+            *o++ = ' ';
+            *o++ = c;
         }
-        printf(" |\n");
+        o += sprintf(o, " |\n");
     }
-    printf("   +-----------------+\n     a b c d e f g h\n");
+    sprintf(o, "   +-----------------+\n     a b c d e f g h\n");
+    fputs(text, stdout);
 }
 
 static void prompt(void)
@@ -527,7 +549,7 @@ static int cmd_play(int argc, char **argv)
             engine = strcmp(argv[i], "white") == 0 ? WHITE : strcmp(argv[i], "none") == 0 ? 2 : BLACK;
         }
     }
-    printf("CalcSim Chess Amiga 500, engine Willi II light (Willi III tree)\n"
+    printf("CalcSim Chess Amiga 500, engine Willi II.1 light (Willi III tree)\n"
            "Moves: e2e4, e7e8q. Also: go, new, fen F, engine white|black|none,\n"
            "time S, depth D, position, board, quit.\n");
     new_game(START_FEN, engine);
@@ -546,7 +568,11 @@ static int dispatch(int argc, char **argv)
 {
     if (argc >= 3 && strcmp(argv[1], "bench") == 0) {
         table_from_args(argc, argv, 3);
-        return cmd_bench(atoi(argv[2]));
+        return cmd_bench(atoi(argv[2]), 0);
+    }
+    if (argc >= 3 && strcmp(argv[1], "benchnodes") == 0 && atol(argv[2]) > 0) {
+        table_from_args(argc, argv, 3);
+        return cmd_bench(0, (u64)atol(argv[2]));
     }
     if (argc >= 3 && strcmp(argv[1], "nps") == 0) {
         int i, blank = 0;

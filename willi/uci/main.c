@@ -135,7 +135,10 @@ static const char *bench_fens[] = {
     0
 };
 
-static int cmd_bench(int depth)
+/* The bench positions to depth D (max_nodes 0), or each searched until it has spent max_nodes
+ * nodes (depth 0): a search stopped in an iteration, the only kind in which what is done with that
+ * iteration (PartialRoot, Willi II.1 light) changes the move; the fixed-depth bench never stops. */
+static int cmd_bench(int depth, u64 max_nodes)
 {
     static Board b;
     SearchLimits lim;
@@ -143,12 +146,18 @@ static int cmd_bench(int depth)
     u64 total = 0;
     u32 sig = 0;
     double t0 = cpu_seconds(), secs, t_clear, t_search = 0;
-    char mv[6], num[24];
+    char mv[6], num[24], tag[24];
     int i;
 
     memset(&lim, 0, sizeof lim);
     lim.max_depth = depth;
+    lim.max_nodes = max_nodes;
     lim.quiet = 1;
+    if (max_nodes) {
+        tag[0] = 'n';
+        u64_to_str(max_nodes, tag + 1);
+    } else
+        sprintf(tag, "d%d", depth);
     for (i = 0; bench_fens[i]; i++) {
         set_fen(&b, bench_fens[i]);
         search_clear();             /* every position from the same empty tables */
@@ -161,11 +170,11 @@ static int cmd_bench(int depth)
         sig = sig * 31u + (u32)res.score;
         move_to_uci(res.best, mv);
         u64_to_str(res.nodes, num);
-        printf("bench %d d%d best %s score %d nodes %s\n", i + 1, depth, mv, res.score, num);
+        printf("bench %d %s best %s score %d nodes %s\n", i + 1, tag, mv, res.score, num);
     }
     secs = cpu_seconds() - t0;
     u64_to_str(total, num);
-    printf("bench total d%d nodes %s signature %08x cpu %.2f s", depth, num, sig, secs);
+    printf("bench total %s nodes %s signature %08x cpu %.2f s", tag, num, sig, secs);
     if (secs > 0.05)
         printf(" %.0f nodes/s", u64_to_double(total) / secs);
     printf("\n");
@@ -451,7 +460,7 @@ static int cmd_profbench(int depth, const char *out)
     long i, total = 0;
     int r;
     profil((void *)prof_buf, sizeof prof_buf, 0, 0x8000);
-    r = cmd_bench(depth);
+    r = cmd_bench(depth, 0);
     profil((void *)prof_buf, sizeof prof_buf, 0, 0);   /* scale 0: off */
     f = fopen(out, "w");
     if (!f)
@@ -604,7 +613,16 @@ int main(int argc, char **argv)
         /* Options after the depth, NAME=VALUE with the UCI names: the bench of a flag under test. */
         if (set_options(argc, argv, 3) != 0)
             return 2;
-        return cmd_bench(atoi(argv[2]));
+        return cmd_bench(atoi(argv[2]), 0);
+    }
+    if (strcmp(argv[1], "benchnodes") == 0) {
+        if (set_options(argc, argv, 3) != 0)
+            return 2;
+        if (atol(argv[2]) <= 0) {
+            fprintf(stderr, "benchnodes N: N nodes a position, N > 0\n");
+            return 2;
+        }
+        return cmd_bench(0, (u64)atol(argv[2]));
     }
     if (strcmp(argv[1], "abtest") == 0 && argc > 3)
         return cmd_abtest(atoi(argv[2]), argv[3]);

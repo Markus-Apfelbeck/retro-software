@@ -11,6 +11,38 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi II.1 light, 21 Dec 2026
+
+Willi II.1 light changes the light profile, the default for the 68000, the 68010 and the DIAB DS90,
+and with it the engine of CalcSim Chess Amiga 500; the full profile (Willi III) and Willi I are
+unchanged.
+
+- **PartialRoot on** (UCI option PartialRoot): when the clock or a node limit stops an iteration,
+  Willi used to play the move of the last iteration it had finished. In games with a node budget the
+  last finished iteration ended at a median 61 % of the budget (quartiles 42 % and 79 %), so about
+  two fifths of every move's nodes went into an iteration whose result was not used. Now, where
+  the stopped iteration has searched a root move to its end above the previous best (at the
+  iteration's depth, not in the iterative deepening inside the root node), that move is played;
+  its expected reply is not known, so no ponder move is given. The rule is the
+  "partial iteration" of Slate and Atkin's CHESS 4.5.
+- **Against Willi II light as released** (20 Dec 2026), both the light profile with the
+  A500's 256 KB table, 3,500 nodes a move (the A500's 15 s), registered before its first game,
+  on the self-play set's openings from the 19,475th on: 17,374 games, score 0.559,
+  **+41.1 Elo [+37.1, +45.0]** (SPRT H0 0, H1 5: accepted). The first test of PartialRoot (the
+  same build with the option on and off) had played the openings up to the 19,477th, so the first
+  three pairs replayed three of its lines; without them the score and the interval are the same
+  (17,368 games).
+- **Signatures:** the fixed-depth bench is unchanged (it never stops in an iteration). The new
+  `willi benchnodes N` stops each bench position after N nodes, as seen every WILLI_POLL nodes
+  where the clock is read: Willi II.1 light n5000 46,110 nodes bcf46fef (1,024, a default build),
+  45,247 nodes 3b734fee (32: the DS90's configuration, the 68000 and the A500 program); Willi II
+  light, the same builds with PartialRoot=false, b367ef3e and 31e6cf3d.
+- **Same nodes**, CalcSim Chess Amiga 500: the board is built in memory and written with one dos
+  `Write()` (README section "CalcSim Chess Amiga 500", with the measured time per move).
+- **CalcSim Chess Amiga 500 2026.2, the released disk** (`amiga/images/calcsim-chess-a500-2026.2.adf`,
+  SHA-256 in `amiga/images/SHA256SUMS`): the disk this tree builds, byte for byte, with Debian's
+  GCC 14.2.0-19 and binutils 2.44-3; `build.sh` compares it under that toolchain, as for 2026.1.
+
 ## Willi III, 19 Dec 2026
 
 Willi III changes the full profile, the default for the 68020 and later; the light profile (the
