@@ -29,7 +29,8 @@ the bitbase (`engine/tools/kpkgen.py`):
 
 | File | Options | Engine | Used by |
 |---|---|---|---|
-| `core.bin` | `-DXV=4 -DFTTOB=1` | Xaver III.1, MSX, no jump to 0000h on a leftover table move | CalcSim Chess MSX 2026.6 revision 2, 2026.7 |
+| `msxiv.bin`, `msxiv.img` | `-DXV=5 -DFRTB=1` | Xaver IV, MSX (FSEGB, FNLM and FTTOB on by default there); its table sets and their routine, `TABLES.BIN`, read through ENG_DATA id 4 | CalcSim Chess MSX 2026.8 |
+| `core.bin` | `-DXV=4 -DFTTOB=1` | Xaver III.1, MSX, no jump to 0000h on a leftover table move | CalcSim Chess MSX 2026.6 revision 2, 2026.7 and its revision 2 |
 | `xaver31.bin` | (default) | Xaver III.1, MSX | CalcSim Chess MSX 2026.6 |
 | `xaver3.bin` | `-DXV=3` | Xaver III, MSX | CalcSim Chess MSX 2026.5 |
 | `xaver2.bin` | `-DXV=2` | Xaver II, MSX | CalcSim Chess MSX 2026.4 |

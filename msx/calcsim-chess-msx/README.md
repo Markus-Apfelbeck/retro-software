@@ -1,12 +1,17 @@
-# CalcSim Chess MSX – 2026.7
+# CalcSim Chess MSX – 2026.8
 
 A chess program for the MSX2, the MSX2+ and the MSX turbo R, written in Z80 assembly in December 2026. One program
 serves every machine, on a 720 KB disk, on a ROM cartridge or as a single file to BLOAD. On a turbo R the same
 engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on the Z80 at 3.58 MHz, and F10
-switches between them during a game. This folder holds the source of release **2026.7**, revision 2 of 20 December 2026.
+switches between them during a game. This folder holds the source of release **2026.8** of 21 December 2026.
 
 The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64;
-its source lives in `../../xaver/`. Releases 2026.6 and 2026.7 carry **Xaver III.1**: Xaver III with losing captures searched
+its source lives in `../../xaver/`. Release 2026.8 carries **Xaver IV**: Xaver III.1 with three corrections in the search,
+9 % fewer cycles a node on both processors, and nine sets of tables for the root's pawns and kings, chosen at the start
+of each search from a sixth data file, `TABLES.BIN`, on machines with 128 KB of mapped RAM or more. In self-play at
+level 4 (10 seconds a move on average) it scored 57.0 % against Xaver III.1 on a 128 KB MSX2's Z80, +49.0 Elo
+[+29.5, +68.7] over 1,000 games, and 58.75 % on the turbo R's R800, +61.4 [+43.3, +79.9] over 1,000 games (95 %,
+fixed samples registered before the first game; see "2026.8, Xaver IV" below). Releases 2026.6 and 2026.7 carry **Xaver III.1**: Xaver III with losing captures searched
 after the quiet moves, faster attack, exchange and check tests that search the same trees, an avoid list of 29
 first errors from the program's lost games, and the K+P v K bitbase inside small end-game searches. In self-play at
 equal time, 10 seconds a move, it scored 52.6 % against Xaver III on a 128 KB MSX2's Z80, +18.1 Elo [+5.7, +30.5]
@@ -167,6 +172,24 @@ engine with a fixed limit, at the stop of a sequential test after 266 game pairs
 too high. The average side used 0.3 % more time a move in all, its longest move took 20.5 s. The turbo R and the other
 levels were not matched. The engine did not change.
 
+**2026.8, Xaver IV.** Xaver IV was first built for the ZX Spectrum 128K and is the same source with the MSX's options.
+Three corrections in the search: the fifty-move rule counts inside it, king and two knights against king and the smaller
+endings without mating material are draws there, and the move list is guarded where it can overflow. A run of exact
+shortcuts takes 9.0 % off the Z80's cycles a node on 1,000 positions from games (13,529 against 14,863) and 8.6 % off the
+R800's (4,866 against 5,326). The table sets (`FRTB`) give the pawns and kings piece-square tables of their own for nine
+groups of positions, sorted by the wings the two kings stand on; they are filled once at the start of each search, so a
+node costs what it did before. On a 128 KB MSX2 the mapper has four free segments, and the sets need one: the
+transposition table gives up half of its two (form B, `FSEGB`). Its match was registered against keeping the whole
+table without the sets (form A), to be played only if form B failed; it did not fail. Both matches were played engine
+against engine at level 4, both sides with the program's average rule, without the book, 500 game pairs each, fixed in
+advance: on the 128 KB MSX2's Z80 57.0 %, +49.0 [+29.5, +68.7] (pentanomial counts 54, 71, 168, 95, 112), and on the
+turbo R's R800 with 256 KB 58.75 %, +61.4 [+43.3, +79.9] (36, 69, 182, 110, 103), against 2026.7's engine, with no void
+pair and the sets in use at every searched move. Xaver IV's mean time a move was 0.53 % and 0.66 % below Xaver III.1's.
+64 KB machines, the turbo R's Z80 and the other levels were not matched. A search asked for in a finished game now ends at
+once (calcsim #4621), which no program of this folder ever asks for. Still open is calcsim #4715: with a mapper the
+transposition table's check bytes are not cleared at the start, which on the T100's build of the same engine changed the
+time of one move in one measured game; on the MSX it is not measured, and 2026.8 does not have the T100's cure (`FTTE`).
+
 The source files carry that history where it happened: each file and each routine says what it does, which
 registers it takes and changes, what it costs on the Z80 and the R800 where that was measured, where it came from,
 and which dated measurement decided its form.
@@ -189,7 +212,8 @@ and which dated measurement decided its form.
 - **The machine's own ROMs.** Kanji come from the machine's Kanji ROM at run time; without one, Japanese is shown
   in the program's own half-width katakana. The disk starts from Disk BASIC's `AUTOEXEC.BAS`. No ROM data and no
   MSX-DOS files are on the disk, and the cartridge holds only this program's own code and data.
-- **Three editions, one program.** The program reads its seven data files at start through four BDOS calls. The
+- **Three editions, one program.** The program reads its seven data files at start through four BDOS calls (eight since
+  2026.8, with `TABLES.BIN`). The
   cartridge and the one-file edition keep those loaders unchanged and put a small file shim in front of BDOS
   (`program/src/fshim.asm`): it serves the program's own files from the cartridge's banks or from inside
   CHESS.BIN and hands every other call (saved games, PGN) to Disk BASIC.
@@ -197,18 +221,18 @@ and which dated measurement decided its form.
 ## Run it
 
 **Needs:** an MSX2, MSX2+ or MSX turbo R. With 128 KB of mapped RAM or more (every turbo R, most MSX2) the engine
-adds its transposition table, opening book and K+P v K bitbase; with 64 KB (the Panasonic FS-A1WSX, for one) it
-plays without them. MSX1 is not supported.
+adds its transposition table, opening book, K+P v K bitbase and, since 2026.8, the table sets of `TABLES.BIN`; with
+64 KB (the Panasonic FS-A1WSX, for one) it plays without them. MSX1 is not supported.
 
 - **In the museum:** the program is in the library of the public MSX exhibit (2026.3 with the museum's next
   release);
   <https://exhibit.nullo.de/exhibit/msx-rust?software=msx.software.calcsim-chess-msx-2026> opens the exhibit with it
   loaded (Philips NMS 8245, Toshiba HX-34, Panasonic FS-A1WSX, FS-A1ST, FS-A1GT); press Start.
-- **The disk** (`../images/calcsim-chess-msx-2026.7-r2.dsk`, 720 KB): write it to a double-sided disk (or insert the
+- **The disk** (`../images/calcsim-chess-msx-2026.8.dsk`, 720 KB): write it to a double-sided disk (or insert the
   image), put it in drive A and switch on. Disk BASIC runs `AUTOEXEC.BAS`, which starts the program. The boot
   sector is deliberately not bootable, so that a turbo R starts its MSX-DOS 2 kernel rather than its DOS 1
   compatibility mode.
-- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.7-r2.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
+- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.8.rom`, 128 KB): a MegaROM on the **ASCII 8 KB mapper
   (ASCII8)**. Choose that mapper by hand on a flash cartridge or in an emulator; a guess may pick another one.
   - **Starting it:** put it in a cartridge slot and switch on. The program starts at BASIC's first "Ok", so it needs
     no disk drive. On a BIOS without BASIC (C-BIOS) it starts during the BIOS's slot scan. A disk that starts
@@ -219,7 +243,7 @@ plays without them. MSX1 is not supported.
     then takes over the memory, so the loader cannot be returned to, and saving answers "No disk drive".
   - **Disk use:** with a drive, saving games and the PGN export work as on the disk; without one they answer
     "No disk drive".
-- **The one-file edition** (`../images/calcsim-chess-msx-2026.7-r2/CHESS.BIN`, 74 KB): copy it to any disk (or
+- **The one-file edition** (`../images/calcsim-chess-msx-2026.8/CHESS.BIN`, 74 KB): copy it to any disk (or
   hard disk or SD card under Disk BASIC) **as `CHESS.BIN`**, the name the program reads itself by, and type
   `BLOAD"CHESS.BIN",R` at BASIC's prompt. BLOAD loads the program; the program then reads its engine and data from
   the rest of the same file. It needs Disk BASIC's usual memory (HIMEM at DE67h or above, one or two drives).
@@ -256,7 +280,10 @@ plays without them. MSX1 is not supported.
     plays one move on from the position on the board and takes a fraction of a second.
   - Each side's clock counts up to 1,092 minutes, about 18 hours, and then starts again at 0:00. (Read in the source, a
     16-bit count of seconds; no game was run that long.)
-  - Saved games (GAME.SAV) keep their format: 2026.3 to 2026.7 load those of 2026.1 and 2026.2, and the older
+  - F8's help page names the engine and, in its last line at the right, whether the table sets are in use ("Tables: in
+    use"), or why not ("Tables: off, too little RAM" with 64 KB; "Tables: off, not loaded" when `TABLES.BIN` is missing
+    or damaged). Without them the engine plays with its plain tables.
+  - Saved games (GAME.SAV) keep their format: 2026.3 to 2026.8 load those of 2026.1 and 2026.2, and the older
     releases load a game of up to 300 plies from them and refuse a longer one with "Bad save file".
   - On a turbo R, F10 switches between the R800 and the Z80.
 
@@ -305,8 +332,10 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 
 **One command:** `sh msx/calcsim-chess-msx/build.sh`. It:
 1. builds the engine with `sh xaver/build.sh` (the engine lives in `../../xaver/engine` since 19 Dec 2026, shared
-   with CalcSim Chess ZX Spectrum): `core.bin` (`CHESSENG.BIN` on the disk), 16,128 bytes for 0100h-3FFFh, Xaver
-   III.1, the option set `XV 4` with the cure `FTTOB` (since revision 2). It also builds III.1 without the cure, byte
+   with CalcSim Chess ZX Spectrum): `msxiv.bin` (`CHESSENG.BIN` on the disk) and `msxiv.img` (`TABLES.BIN`, 8,960
+   bytes, the table sets with the routine that fills them; engine and file only as a pair), Xaver IV, the option set
+   `XV 5` with `FRTB`; `XAVERIV=0` takes `core.bin` instead, 16,128 bytes for 0100h-3FFFh, Xaver
+   III.1, the option set `XV 4` with the cure `FTTOB` (2026.6 revision 2 to 2026.7 revision 2). It also builds III.1 without the cure, byte
    for byte the engine of 2026.6, Xaver III with `-DXV=3`, the engine of 2026.5, Xaver II with `-DXV=2`, the engine
    of 2026.4, Xaver 1 with `-DXV=1`, the engine of 2026.2 and 2026.3, and the Spectrum's builds, each checked
    against `xaver/engine/SIGNATURES` (sha256);
@@ -315,21 +344,21 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 3. generates the program's font, pieces, layout and language tables (`program/tools/`) and assembles
    `program/src/main.asm` three times: the disk edition, the cartridge edition (`-DCART`, with the cartridge's own
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
-4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.7-r2.dsk` (its file times
-   fixed by `SOURCE_DATE_EPOCH`, the release's date: 1797724800, 20 December 2026, 00:00 UTC, the script's
-   default), the cartridge `calcsim-chess-msx-2026.7-r2.rom` (`program/tools/mkrom.py`) and
-   `calcsim-chess-msx-2026.7-r2/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
+4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.8.dsk` (its file times
+   fixed by `SOURCE_DATE_EPOCH`, the release's date: 1797811200, 21 December 2026, 00:00 UTC, the script's
+   default), the cartridge `calcsim-chess-msx-2026.8.rom` (`program/tools/mkrom.py`) and
+   `calcsim-chess-msx-2026.8/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
    bank layout and CHESS.BIN's member offsets are fixed by the assembly as symbols; the two tools place the files
    from them and refuse any length the program would not read;
 5. checks each image against `../images/SHA256SUMS`.
 
-The build has no dates or paths in it, so it is byte-reproducible: it gives the images of 2026.7 revision 2,
-sha256 `faeed1208bfab05b963b0aea37cf04c3091ba618ab68fb9d6a255aa5066037c8` (disk),
-`e6ed80bd756f45817ab346fcbf9dcabb85ca8e77050f049d55b6a1c91a2f9b89` (cartridge) and
-`986f9b1632c02f8bcdbfddbf7f767a8ddd834bd34d4abcf7e4d21dfd313fbb8a` (CHESS.BIN). Before it writes the language tables
+The build has no dates or paths in it, so it is byte-reproducible: it gives the images of 2026.8,
+sha256 `9a364689696d1d13eb313766b88866958009d0f283ec704c38d5866078c38809` (disk),
+`1f0dc56fcb02078e001cc03dbb450b57204eb861af6ac9f8b0712d9a9a83245b` (cartridge) and
+`8f35fa189bd8048d03e0b2a999a76074a285e06167b2b34f9d4984913713a396` (CHESS.BIN). Before it writes the language tables
 it measures every status line on the program's font and stops on one wider than the status box, and it stops when
 the help page's heading leaves less than a space before the name line or a help line runs past the page. The images
-of 2026.7's first release (rebuilt with `DKABCL=0 sh build.sh`), of 2026.6 revision 2 (rebuilt with `AVGLV=0 sh build.sh`), 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made
+of 2026.7 revision 2 (rebuilt with `XAVERIV=0 sh build.sh`), of 2026.7's first release (`XAVERIV=0 DKABCL=0`), of 2026.6 revision 2 (`XAVERIV=0 AVGLV=0`), 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made
 it, the git log of this folder), 2026.1, 2026.2 and 2026.3, its revisions 3 and 5 (disk, cartridge and CHESS.BIN), the cartridge's revision 4
 (`calcsim-chess-msx-2026.3-r4.rom`), 2026.3's first cartridge (`calcsim-chess-msx-2026.3.rom`, which needs MSX-BASIC) and its revision 2
 (`calcsim-chess-msx-2026.3-r2.rom`, which a loader cannot start) stay in `../images/` beside them. Their source is
