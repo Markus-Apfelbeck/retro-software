@@ -4,7 +4,7 @@ A chess program for a stock Commodore 64, PAL or NTSC, written in 6510 assembly 
 the style of the diagrams in the FIDE Laws of Chess, its own figurines, captured pieces in trays beside the board, a
 move list in figurine notation, two clocks, moves typed in standard notation or made with the cursor or a joystick,
 and pondering on the visitor's time. No memory expansion, no cartridge, no fast loader: the machine as it left the
-shop, with one 1541. This folder holds the source of release **2026.5** of 20 Dec 2026, whose engine is
+shop, with one 1541. This folder holds the source of release **2026.5** of 21 Dec 2026, whose engine is
 **LEO VII.2** (2026.4's engine; 2026.5 changes how the program uses the disk, calcsim #4674).
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
@@ -113,7 +113,10 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
   1541: copies of the play disk with one fault each, and the disk changed for a foreign one (another ID, the same
   ID) or a second play disk at fixed moments of the save, counted from its first OPEN, on PAL and on NTSC. Harmed
   disks: 42 against 20 on PAL, 45 against 22 on NTSC; hangs 1 against 0 and 2 against 0. In no case does 2026.5
-  harm a disk that 2026.4 left alone, nor at any of 244 moments 0.2 s apart on PAL. The hung loads of a disk with an
+  harm a disk that 2026.4 left alone, nor at any of 244 moments 0.2 s apart on PAL. On the measuring tool as first
+  published, whose moments lay 32 frames apart between the builds (calcsim #4746), it does so in 4 of the 294 runs,
+  each with the disk changed while a file was open for writing and the drive's light on: the one gap no program
+  can close. The hung loads of a disk with an
   unreadable block in `CHESS64.SAV` now end with the disk note. `CHANGELOG.md` gives the table by the phase of the
   save, and the first form of 2026.5, held for 7 cases in which it was worse than 2026.4.
 

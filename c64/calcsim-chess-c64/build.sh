@@ -39,7 +39,7 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE"
-: "${SOURCE_DATE_EPOCH:=1797724800}"
+: "${SOURCE_DATE_EPOCH:=1797811200}"
 export SOURCE_DATE_EPOCH
 REL=calcsim-chess-c64-2026.5
 DEVCOMMIT=373ca1c

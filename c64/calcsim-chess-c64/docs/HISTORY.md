@@ -236,7 +236,7 @@ with pondering on, the corrected one scored 2,020/4,000 (+1,465 =1,110 −1,425)
 
 The release tests were run again on the corrected build, all of them, on the bytes that are released.
 
-## 14. The disk (20 December)
+## 14. The disk (20-21 December)
 
 After the release of LEO VII.2 the program's use of the disk was examined on its own, without the engine: the
 statistics overlay and the score file that the exhibit loads and writes after every game. The method was the release

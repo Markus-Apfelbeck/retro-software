@@ -7,7 +7,7 @@ into the museum's exhibit. The Elo figures are self-play results of sequential p
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
 
-## 2026.5, 20 Dec 2026: the disk (calcsim #4674), engine LEO VII.2 unchanged
+## 2026.5, 21 Dec 2026: the disk (calcsim #4674), engine LEO VII.2 unchanged
 
 A release of the program's disk code only. The engine, the bot and match forms, the loader and the test core are
 2026.4's byte for byte (the same build id, 373ca1c); the exhibit and its two overlays change. Every case below was
@@ -62,6 +62,11 @@ NTSC, on the play disk and on copies of it given a fault, and with the disk chan
   frames later in 2026.4 than in 2026.5, and counted every changed file as a hang):
   - harmed: on PAL 42 of 147 cases on 2026.4 and 20 on 2026.5, on NTSC 45 and 22. In no case does 2026.5 harm a
     disk that 2026.4 left alone; 2026.4 harms a disk that 2026.5 leaves alone in 22 cases on PAL and 23 on NTSC;
+  - on the tool as first published, with its moments counted from where it first saw the program in the save's
+    code (32 frames apart between the builds), the harmed cases are 48 against 20 on PAL and 46 against 24 on NTSC,
+    and 2026.5 harms a disk that 2026.4 left alone in 4 runs: 074, 093 and 097 on PAL, 059 on NTSC, every one with
+    the disk changed while `S-2` was open for writing, the drive's light on (the first form: 33 harmed, 7 such
+    runs). The tool's fault is calcsim #4746;
   - hangs: 2026.4 hangs in 1 case on PAL and 2 on NTSC (the load of #4674), 2026.5 in none; an old file changed or
     gone: 10 against 9 on PAL, 10 against 10 on NTSC, every one of 2026.5's with the disk changed while the drive's
     light was on;
