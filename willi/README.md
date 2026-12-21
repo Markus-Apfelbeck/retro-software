@@ -220,7 +220,7 @@ a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
 **The disks.** `amiga/images/calcsim-chess-a500-2026.6.adf` is the disk this tree builds, byte for
 byte: CalcSim Chess Amiga 500 2026.6, engine Willi II.3 light, whose search `build.sh` checks on the
-68000 model (bench 4 6c2177b2, benchnodes 5000 d8cd3324). The earlier released disks are
+68000 model (bench 4 6c2177b2, benchnodes 5000 d8cd3324). It is not released yet. The released disks are
 `amiga/images/calcsim-chess-a500-2026.4.adf`, CalcSim Chess Amiga 500 2026.4, engine Willi II.2
 light, `amiga/images/calcsim-chess-a500-2026.2.adf`, CalcSim Chess Amiga 500 2026.2, engine Willi II.1
 light, and `amiga/images/calcsim-chess-a500-2026.1.adf`, 2026.1, engine Willi II light; each is

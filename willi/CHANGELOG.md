@@ -46,7 +46,7 @@ profile (Willi III.2) and Willi I search as before, node for node.
   d6 92,026 71081191, d8 428,082 48fa96a9; benchnodes 5000 46,109 d2a2d9a5 (WILLI_POLL 1,024) and
   45,246 d8cd3324 (32: the A500 program). To depth 4 the bench needs about half of Willi II.2 light's
   nodes.
-- **The disk** is `amiga/images/calcsim-chess-a500-2026.6.adf`. 2026.5 is the build image of the tree
+- **The disk** is `amiga/images/calcsim-chess-a500-2026.6.adf`, not released yet. 2026.5 is the build image of the tree
   of Willi III.2 (below), never released; a name is never used for other bytes.
 
 ## Willi III.2, 21 Dec 2026
