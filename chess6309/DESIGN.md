@@ -56,7 +56,6 @@ tried, with the self-play result on their own machine:
 |---|---|---|
 | tables for the root's pawns and kings, one set a colour | LEO VII.4 | +47.0 Elo [+29.8, +64.4], 1,228 games at the C64's match control |
 | losing captures after the quiet moves | Xaver III.1 | +19.6 [+5.8, +33.5], 1,470 games at 10 s of Z80 time |
-| play the best move of an unfinished iteration | Willi II.1 light | +41.1 [+37.1, +45.0] at 4,096 nodes a move |
 | the table in the quiescence, with a table of 256 KB | Willi II.2 light | +18.6 [+14.9, +22.4], 23,424 games at equal 68000 time |
 | the K+P v K bitbase below a small end game | Xaver III.1 | +4.3 [+1.8, +6.9], 3,998 games from end-game starts |
 
@@ -272,26 +271,29 @@ pawns with the kings' distances; pawn endings; mop-up; the root's tables.
 
 ## 9. The host reference
 
-`c/` will hold the engine in portable C (C89, no library in the search). It is the specification: the machine code must
-visit the same nodes in the same order and give the same scores.
+`c/` holds the engine in portable C (C89, no library in the engine's own files). It is the specification: the machine
+code must visit the same nodes in the same order and give the same scores. `sh chess6309/build.sh` builds and tests it.
 
-1. **Rules.** Board, generator, make and unmake, checked by perft on the family's suite and against a second
-   generator.
-2. **LEO's search in C.** The first search is LEO VII.2's, with LEO's table geometry, so that it can be compared with
-   LEO's own test core on the 36 and the 1,000 gate positions: move, score and node count of each. Agreement carries
-   LEO's measured play over to the reference and finds the reference's errors; two independent codings rarely make the
-   same one. The totals to reach are in `../leo/engine/SIGNATURES`.
-3. **This machine's search.** The new table geometry and the ideas of section 2, each a switch with a signature of its
-   own. A switch is turned on for good only after a registered self-play test.
-4. **Signatures.** `tests/signatures.json`: bench at fixed depths, perft sums, the search with every selective rule
-   off against plain alpha-beta. The machine code has to reproduce them.
+1. **Rules.** Board, generator, make and unmake: the family's perft suite, and a walk that compares what make and
+   unmake keep with the same computed afresh.
+2. **LEO's search in C.** Written from LEO's source with LEO's table geometry, it is **LEO VII.2 node for node**: the same
+   move, score and node count on all 1,269 test positions (36 and 1,000 at depth 4, 150 at depth 5, 83 end games at depth 6;
+   4,704,318 nodes). LEO's side comes from its own test core. So LEO's measured play holds for the reference with
+   these settings. The comparison found one oddity in LEO: among the captures, a queening without capture is ordered
+   by another piece's history. It changes the order of moves in a few positions and loses none; the option
+   `own-history` corrects it here.
+3. **This machine's search.** The new table geometry and the ideas of section 2, each an option with a signature in
+   `tests/signatures.json`. An option is turned on for good only after a registered self-play test.
+
+LEO plays the best move of an unfinished iteration already, which Willi gained by a change of its own; the reference has
+it from the start.
 
 ## 10. Order of work
 
 | Step | Needs | Result |
 |---|---|---|
 | 1 | nothing | this document, the assembler, the counts |
-| 2 | nothing | the C reference, stages 1 and 2 |
+| 2 | nothing | the C reference, stages 1 and 2 (done) |
 | 3 | nothing | stage 3's switches; the tests wait for free compute hosts |
 | 4 | the HD6309 model | board, generator, make and unmake in machine code; perft; the first measured clocks replace section 6 |
 | 5 | the same | search, evaluation, table; node identity on the gate positions; the profile decides what is unrolled |

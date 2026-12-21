@@ -1,0 +1,7 @@
+{
+  "what": "bench D over tests/leo-vii2.txt (1,269 positions): nodes and signature of every search the reference can be set to",
+  "bench": {
+    "LEO VII.2": { "options": [], "depth": 4, "nodes": 3226812, "signature": "c60d8db1" },
+    "own-history": { "options": ["own-history"], "depth": 4, "nodes": 3226787, "signature": "3ae84b8e" }
+  }
+}
