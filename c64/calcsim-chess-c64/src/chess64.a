@@ -38,6 +38,17 @@ FASP = 1
 ; of the programs and is not in this release.
 FVNULL = 0	; (LEO II) verified null move (engine.a NULLMV); it brings FNULL, so TABREL = 0
 NFIO = 0	; (LEO IV) NF under I/O (engine.a): TABREL stays on beside the null move
+; (LEO VII.4, the match and bot forms of 2026.6) TTNB 2: the transposition table's second bank in $8000-$8BFF, $9800 and
+; $9C00. The first 12 pages were SANBUF's, so the record keeps one byte a ply (SAN1, engine/sanmv.a); the other two are
+; free with ZROOM. The exhibit keeps SANBUF and one bank.
+!ifndef SAN1 { SAN1 = 0 }
+!ifndef TTNB { TTNB = 1 }
+!if TTNB = 2 {
+!ifndef TTBK1 { TTBK1 = $8000 }
+!ifndef TTK1C { TTK1C = $9800 }
+!ifndef TTK1D { TTK1D = $9c00 }
+!if SAN1 = 0 { !error "TTNB 2: the second bank takes SANBUF's pages (SAN1 1)" }
+}
 SPIO = FBOOK2	; (LEO V space plan A) the SAN parser as an overlay: stored under I/O at SPIOA, copied to
 				; SPRUN for each call (engine/san.a); 0 = resident, as before (byte-identical)
 !ifndef FNOVFLG { FNOVFLG = 0 }	; (match builds) the visitor's flag on the program's own clock does not end the game (the arbiter's clock governs)
@@ -68,6 +79,10 @@ STREL = 1	; (LEO I) MAIN's one-time start runs from the load image, outside the 
 !ifndef KDTX { KDTX = CODEG }	; FKDT's table in the GKEYS block
 !ifndef CODESH { CODESH = 0 }
 !ifndef FCASR { FCASR = 0 }	; (2026.4) 1: castling redraws the rook's new square (program/disp.a); the exhibit form only
+!ifndef FDSK { FDSK = 2 }	; (2026.5) KLOAD's loads under a time limit, the disk checked before each write (calcsim #4674):
+				; 2 checks the DOS's disk-change flag (2026.5); 1, the first form, held on 21 Dec 2026 and never
+				; released, sent "I0" and compared the disk's name and ID; 0 assembles 2026.4's disk code, byte
+				; for byte (build.sh, step 5b)
 !if CODEG & CODESH { !error "CODEG holds all of san.a, CODESH splits it: one or the other" }
 !if (CODESH != 0) & (CODESH != 2) { !error "CODESH is 0 or 2 (the parser part in the high block)" }
 FCONS = 0		; (LEO I) no harness console (PERFT, FENCMD) in the exhibit: the shell calls neither
@@ -341,6 +356,9 @@ STARTLD
 	jmp NEWGAME
 !source "program/curdat.a"
 !source "engine/zinit.a"		; ZINIT, ZRND: called once by MAIN (INITT does not call it with STREL)
+!if FRCT {
+!source "engine/rcinit.a"		; (LV 74, FRCT) RCINIT, RCBLD and its pieces, copied by MAIN
+}
 STARTEND
 !if STARTLD < KILLS { !error "the start-up segment lies below $6500: MAIN would write over itself (FONT, G16)" }
 !if STARTEND > MVEND { !error "the start-up segment exceeds the engine's RAM" }
@@ -381,7 +399,11 @@ AVLEN	= AVEND - AVRUN
 !if HIEND > HBUF { !error "the resident high block runs into HBUF ($8F80)" }
 !if FSEEL & (SLBASE >= HIRUN) & (SLBASE < HIEND) { !error "SLBASE lies in the high block's code" }
 !if FSEEL & (SLBASE >= HIRUN) & (SLBASE + $65 > HBUF) { !error "the SEE lists run into HBUF" }
+!if SAN1 {
+!if HIRUN < SAN1LO + SAN1N { !error "the resident high block lies over the moves' bytes (SAN1LO)" }
+} else {
 !if HIRUN < SANBUF + 8 * 400 { !error "the resident high block lies over SANBUF" }
+}
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 ; (LEO VII.2, CODEG) the GKEYS block: program/tmq.a, FKDT's table KDT (page-aligned) and engine/san.a at GKEYS ($6AC0, up
 ; to UNDO at $6E00; with FNOGK nothing else lives there), stored after the high block and copied by MAIN (three pages
@@ -404,6 +426,30 @@ CGEND
 CGLEN	= CGEND - CGRUN
 !if (CGLEN <= $300) | (CGLEN > $3ff) { !error "MAIN's copy of the GKEYS block is written for $301-$3FF bytes" }
 !if CGEND > UNDO { !error "the GKEYS block runs into UNDO" }
+!if * > $8c00 { !error "the PRG runs past $8BFF" }
+}
+; (LEO VII.4, ZROOM) the pieces of the program that run in the free first pages of ZOB's planes (engine/engine.a): at most
+; 256 bytes each, stored after the GKEYS block and copied by MAIN, a whole page each. Plain RAM like the code window's, so
+; nothing in them changes but the address. $9800 and $9C00 hold the table's second bank (TTNB 2).
+!if (TTNB = 2) & (ZROOM = 0) { !error "TTNB 2: $9800 and $9C00 hold keys without ZROOM" }
+!if SAN1 & FSCORE { !error "SAN1: the score file reads SANBUF (program/scsave.a)" }
+!if ZROOM {
+!if (1 - STREL) | (1 - CODEHI) { !error "ZROOM: MAIN copies the pages after ZINIT's and the high block's load image" }
+ZRA	= ZOB
+ZRB	= ZOB + $400
+ZRALD
+!pseudopc ZRA {
+!source "program/distab.a"	; the display's tables
+ZRAEND
+}
+ZRBLD
+!pseudopc ZRB {
+!source "program/keytab.a"	; the cursor off, the keyboard's tables
+!source "program/sidetxt.a"
+ZRBEND
+}
+!fill (ZRB - ZRBEND) & 255, 0	; the rest of the last page: MAIN copies whole pages, and behind the image the RAM holds anything
+!if (ZRAEND > ZRA + 256) | (ZRBEND > ZRB + 256) { !error "ZROOM: a piece runs past its page into the keys" }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 }
 ; (LEO II) the disk overlay "CHESS64.SAV" (program/scsave.a): only in a SAVIMG build, at the image's very end, so
@@ -429,5 +475,6 @@ SAVRUN
 SAVEND
 }
 !if SAVEND > $7c00 { !error "CHESS64.SAV exceeds $7900-$7BFF" }
+!if FDSK = 1 { !if KLEND > SCREF { !error "KLOAD's run copy runs into SCDISK's name and ID (SCREF)" } }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 }

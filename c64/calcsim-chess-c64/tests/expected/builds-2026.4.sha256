@@ -1,0 +1,10 @@
+# (2026.5) The release set of 2026.4 (LEO VII.2), rebuilt by build.sh at FDSK 0 into build/fdsk0/ (step 5b): the products
+# The release set of CalcSim Chess C64 2026.4 (LEO VII.2) as built from the development tree at 373ca1c, every form
+# byte for byte. chess64-core.prg is the engine alone (the match form's speed options, without the bot's avoid list);
+# it searches LEO VII.1's trees but for the three corrections (FPRT, F50, FDEAD), as every form does.
+cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1  chess64-bot.prg
+054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf  chess64-match.prg
+988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017  chess64-boot.prg
+0b11d9ff93a1de400fdd11ab3fad9ae00510c6144abd34be939122646842727b  chess64-sta.prg
+333fe024aeb59d8d1e370dce4e23be7410d2ad96ca6c2b5d6ee3041a7819f5c2  chess64-sav.prg
+3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66  chess64-core.prg

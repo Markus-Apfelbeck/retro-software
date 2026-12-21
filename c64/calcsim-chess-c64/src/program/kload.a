@@ -110,6 +110,10 @@ KLD8	stx KLDEV
 	ldx KLDEV
 	ldy #0			; (secondary address 0: to KLAD)
 	jsr SETLFS
+!if FDSK {
+	lda #KLLIM		; (2026.5) the load's time limit, counted by KLSHIM
+	sta KLT2
+}
 	lda #0
 	ldx KLAD
 	ldy KLAD+1
@@ -136,10 +140,37 @@ KLR	sei
 	cli
 	lda SCZP + $2f
 	rts
-KLSHIM	lda #$ff		; the interrupt while the KERNAL runs: acknowledged only
+!if FDSK = 0 {
+KLSHIM	lda #$ff		; the interrupt while the KERNAL runs: acknowledged only (2026.4)
 	sta $d019
 	lda $dc0d
 	jmp $ea81
+} else {
+KLSHIM	lda #$ff		; the interrupt while the KERNAL runs: acknowledged, and the load's time limit counted
+	sta $d019
+	lda $dc0d
+; (2026.5, calcsim #4674) The KERNAL's LOAD never gives up by itself. A read error in the middle of a file leaves the
+; drive idle while the C64 asks for the next byte again after every time-out, for ever; only the STOP key ends the
+; loop, and this shim, standing in for the KERNAL's interrupt, never scans the keyboard (measured on the play disk
+; with the last block of CHESS64.SAV unreadable, and with Commodore's ROMs in a second emulator). So the shim presses
+; STOP itself once the limit has run out: KLT2 counts down every 256 interrupts, from KLLIM, set before each LOAD.
+; LOAD then ends with the carry set, and KLOAD's caller shows its disk note. A limit that runs out after the LOAD
+; (in SCWORK, which never asks for STOP) changes nothing: KLR puts the shell's $91 back.
+	lda KLT2		; (0: no limit)
+	beq +
+	dec KLT
+	bne +
+	dec KLT2
+	bne +
+	lda #$7f		; the KERNAL's STOP key ($91: its keyboard column, $7F with STOP down)
+	sta $91
++	jmp $ea81
+KLLIM	= 5			; 4 to 5 times 256 of the shell's raster interrupts: 20.5-25.6 s on PAL (50 a second),
+				; 17.1-21.3 s on NTSC (60), and longer in practice, since the KERNAL's serial code holds
+				; interrupts off (from the start of a load that hung: 32.0 s measured on PAL, 27.5 s on
+				; NTSC); the longest sound load measured is 13.3 s on PAL and 13.1 s on NTSC (CHESS64.STA
+				; from a disk whose BAM sector is unreadable), a plain one 2.2-3.1 s (285-310 rpm)
+}
 KLDEV	!byte 8
 KLCPON	!byte 0			; the co-processor's mode and state before the load
 KLCPOK	!byte 0
@@ -147,5 +178,9 @@ KLNL	!byte 0
 KLNP	!word 0
 KLAD	!word 0
 KLCB	!byte 0
+!if FDSK {
+KLT	!byte 0			; (2026.5) the time limit's two counters (KLSHIM), after the older cells
+KLT2	!byte 0
+}
 STAN	!text "CHESS64.STA"
 STANE

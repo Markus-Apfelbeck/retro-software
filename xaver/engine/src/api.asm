@@ -120,12 +120,18 @@ ENG_INIT:
         ld      (ESEGN),a
         ld      (KPKOK),a
         ld      (KPKON),a
+        IF !(FRTB && MACH = 0)
         ld      (BKLD),a
+        ENDIF
         IF FQS0
         ld      (QSTG),a                ; (else the first legal moves could lack the captures)
         ENDIF
         ld      h,a
         ld      l,a
+        IF FRTB && MACH = 0
+        ASSERT  BKLD = RTSEG + 1
+        ld      (RTSEG),hl              ; and BKLD
+        ENDIF
         ld      (CBADR),hl
         ld      (NBUDG),hl
         ld      (TIMER),hl
@@ -242,6 +248,9 @@ SEGALL: ld      a,(AFLAGS)
 ;   128 KB MSX2 (4 free):  table 2 segments ( 4,096 entries), 2 others
 ;   256 KB turbo R (12):   table 8 segments (16,384 entries), 4 others
 ;   512 KB turbo R (28):   table 16 segments (32,768 entries), 12 others
+; With FSEGB 3 are kept from 4 to 7 free segments, the third for FRTB's sets
+; (ENG_DATA id 4): 4 free: table 1, 3 others; 6: table 2, not 4; 5 and 7 as
+; before, where rounding the table down had left three already.
 ;------------------------------------------------------------------------------
 SEGDIV: xor     a
         ld      (TTSM),a
@@ -250,6 +259,16 @@ SEGDIV: xor     a
         inc     a
         ld      (TTOFF),a
         ld      a,(ESEGN)
+        IF FSEGB
+        cp      3
+        jr      c,.v2
+        cp      4
+        ccf
+        sbc     a,2                     ; 3: 2 kept, 4 up: 3
+        cp      5
+        ccf
+        sbc     a,0                     ; 8 up (5 left): 4
+        ELSE
         cp      8
         jr      c,.v1
         sub     4
@@ -257,6 +276,7 @@ SEGDIV: xor     a
 .v1:    cp      3
         jr      c,.v2
         sub     2
+        ENDIF
 .v2:    or      a
         ret     z                       ; no segment: no table
         ld      b,16                    ; the largest power of two <= A, <= 16
@@ -279,7 +299,9 @@ SEGDIV: xor     a
 ; segments
 ;
 ;   In:   A = the file: 1 kpk-a.bin, 2 kpk-d.bin (12,288 bytes each, from
-;         tools/kpkgen.py); 3 book.bin (at most 4,096 bytes).
+;         tools/kpkgen.py); 3 book.bin (at most 4,096 bytes); with FRTB
+;         4 the table sets (8,960 bytes, tools/rtimage.py; made for one
+;         engine build, never to be mixed).
 ;         B = 0 (ask): CY = the engine holds no segment for it; else A = the
 ;         segment and HL = the load address (8000h for the bitbase files,
 ;         B000h for the book). The program maps the segment into page 2,
@@ -291,7 +313,9 @@ SEGDIV: xor     a
 ;   the engine holds them; the book shares the second with kpk-d.bin (B000h-
 ;   BFFFh, after kpk-d's 8000h-AFFFh), so either may be loaded first, and a
 ;   128 KB MSX2 (four free segments: table 2, bitbase 2) has the book too.
-;   With keep page 2 (ENG_INIT B bit 1) there are none.
+;   With keep page 2 (ENG_INIT B bit 1) there are none. The table sets take
+;   the third one whole; a mapper of 128 KB has none left, and the engine
+;   then plays the plain set.
 ;   Clobbers: AF, C, DE, HL.
 ;------------------------------------------------------------------------------
 ENG_DATA:
@@ -299,8 +323,12 @@ ENG_DATA:
         jr      z,BKDATA
         dec     a
         cp      2
+        IF FRTB && MACH = 0
+        jp      nc,RTDATA               ; id 4, the table sets (cold.asm)
+        ELSE
         ccf
         ret     c                       ; not a file of this engine
+        ENDIF
         ld      c,a                     ; C = 0 / 1
         call    SEGIX                   ; CY: not held; A = the segment
         ret     c
@@ -582,7 +610,10 @@ ENG_TAKEBACK:
         ret
 
 ;------------------------------------------------------------------------------
-; ENG_THINK (0112h) - search and choose a move
+; ENG_THINK (0112h) - search and choose a move. The side to move must have a
+; legal move: no caller may ask in a finished game. Without FNLM the search
+; then runs over the bytes behind the empty list; with FNLM the result is kind
+; 3, the move 0, 0, and a score that means nothing (calcsim #4621).
 ;   In:   HL = the time budget (ticks of the program's interrupt), DE = a node
 ;         budget or 0, A = flags (bit 0 infinite: no time limit; bit 1 no
 ;         book randomness).
@@ -1072,25 +1103,7 @@ ENG_TIMER:
 ; the score (2, white's view, biased by 8000h). Out: HL = the buffer, BC =
 ; 102. Clobbers A, DE.
 ;------------------------------------------------------------------------------
-ENG_BOARD:
-        push    de
-        ld      hl,BRD                  ; the 0x88 board's left halves
-        ld      c,8                     ; ranks
-.b1:    ld      b,8
-.b2:    ld      a,(hl)
-        ld      (de),a
-        inc     l
-        inc     de
-        djnz    .b2
-        ld      a,l
-        add     a,8                     ; the next rank (0x88: + 16)
-        ld      l,a
-        dec     c
-        jr      nz,.b1
-        ld      hl,PLIST
-        ld      bc,POSLEN
-        ldir
-        pop     hl
-        ld      bc,64 + POSLEN
-        ret
+        IF !(FOVM && FAVD)
+        ENGBRDB
+        ENDIF
 

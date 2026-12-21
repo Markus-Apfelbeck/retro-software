@@ -32,8 +32,14 @@ FCAPT	= 0	; ... whose slack the shell sets
 CODEHI	= 1	; the clock, the hint and the statistics' counting in the resident high block at $8C80
 SLBASE	= $8e00	; the SEE lists in the high block's tail
 FNOVFLG	= 1	; the opponent's flag on the program's clock does not end the game
-; (2026.4) LEO VII.2 is LV 72, this form's default; -DLV=71 assembles the 2026.3 form (LEO VII.1) byte for byte
-!ifndef LV { LV = 72 }
+; (2026.6) LEO VII.4 is LV 74, this form's default; -DLV=72 assembles the 2026.4 and 2026.5 form (LEO VII.2), -DLV=71
+; the 2026.3 form (LEO VII.1), each byte for byte
+!ifndef LV { LV = 74 }
+!if LV >= 74 {
+TTNB	= 2	; (LEO VII.4) the transposition table's second bank: 1,024 entries (chess64.a)
+SAN1	= 1	; (LEO VII.4) ... in the pages of the record's move texts, which keeps one byte a ply instead
+AV17	= 1	; (LEO VII.4) one entry more in the root's avoid list (17 moves; engine/avoid-c64-17.a)
+}
 !if LV >= 72 {
 KEYQX	= 1	; (LEO VII.2) the type-ahead queue in unused engine cells ($74C0)
 CODESH	= 2	; (LEO VII.2) the move parser's part of the notation in the resident high block

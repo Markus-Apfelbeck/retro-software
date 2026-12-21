@@ -19,13 +19,15 @@ import strings as ST      # noqa: E402
 import strings_kana as SK  # noqa: E402
 
 NAME = 'CalcSim Chess MSX – 2026.7 Xaver III.1'
+NAME_IV = 'CalcSim Chess MSX – 2026.8 Xaver IV'                    # 2026.8, the engine Xaver IV
 NAME_24 = 'CalcSim Chess MSX – 2026.4 Xaver II'                       # the name line of 2026.4 and its revision 2
 OLD_H0 = ('Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'ｷｰﾄ ﾏｳｽ')   # the headings of 2026.4 (revision 1)
 
 
 class HelpTitle(unittest.TestCase):
     def test_name_line_is_read_from_the_source(self):
-        self.assertEqual(ST.namef(), NAME)
+        self.assertEqual(ST.namef(iv=False), NAME)
+        self.assertEqual(ST.namef(iv=True), NAME_IV)
         self.assertEqual(ST.drawn_px(NAME), 358)              # drawn 358 wide, 138..496 (2026.5: 344, 152..496)
         self.assertEqual(ST.drawn_px(NAME_24), 333)           # 2026.4: drawn 334 wide (rounded up to even), 162..496
 

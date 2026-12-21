@@ -367,10 +367,25 @@ depth 4 and 72,064 at depth 7. That leaves about 63,000 bytes of the 512 KB, whi
 has for the system and the screen; the program as measured also carries the tree self-test and
 the tuning code, which a machine's program can leave out.
 
-What the 512 KB cost in play: light with the continuation history and a 16 MB table against light
-as it runs in 512 KB, 50,000 nodes a move, a fixed sample of 2,000 pairs registered beforehand.
-After its first 314 pairs (628 games): score 0.564, +44.5 Elo [+24.7, +64.6], pairs scoring 0, 1/2,
-1, 3/2, 2: 16, 48, 128, 84, 38. An interim figure: the sample continues.
+What the 512 KB cost in play, as registered: light with the continuation history and a 16 MB table
+against light as it runs in 512 KB, 50,000 nodes a move, a fixed sample of 2,000 pairs registered
+beforehand. After its first 314 pairs (628 games) this section gave: score 0.564, +44.5 Elo
+[+24.7, +64.6], pairs scoring 0, 1/2, 1, 3/2, 2: 16, 48, 128, 84, 38.
+
+*Correction, 21 Dec 2026.* The match did not play what was registered. The self-play harness set the
+UCI options through a library call that sends an option only when its value differs from the one
+the engine declared at start-up, and Willi declares the full profile's values. `Profile=light`,
+sent first, switched the continuation history off inside the engine; `ContHistory=true`, equal to
+the declared default, was then never sent. Both sides played light without the continuation
+history, and the match compared a 16 MB transposition table with a 64 KB one. Shown on the same
+build: with the options set as before, a pair of light against light with `ContHistory=true` plays
+the same game twice in 6 of 6 openings; with every option written to the engine, in none. The
+complete sample, read as what it is: 2,000 pairs (4,000 games), score 0.556, +39.1 Elo
+[+30.7, +47.5], pairs scoring 0, 1/2, 1, 3/2, 2: 136, 346, 710, 550, 258. What the 512 KB floor costs
+in full, the continuation history included, is not measured. The harness now writes every option
+to the engine and stops a match whose two games of a pair are mostly the same game. The other
+light-profile figures of this file were checked against their commits' sources: each option they
+set reached the engine, and none of their pairs repeat in that way.
 
 ## The full profile's price, cut down (18 Dec 2026)
 

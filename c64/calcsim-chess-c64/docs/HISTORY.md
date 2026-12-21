@@ -236,7 +236,85 @@ with pondering on, the corrected one scored 2,020/4,000 (+1,465 =1,110 −1,425)
 
 The release tests were run again on the corrected build, all of them, on the bytes that are released.
 
-## 14. What the method was
+## 14. The disk (20-21 December)
+
+After the release of LEO VII.2 the program's use of the disk was examined on its own, without the engine: the
+statistics overlay and the score file that the exhibit loads and writes after every game. The method was the release
+gates' own, the true 1541 of the project's emulator, with copies of the play disk given one fault each (a file's block
+unreadable, the BAM's, the directory's, every block, the disk write-protected or taken out) and with the disk changed
+for another one at fixed moments of the save: a foreign disk with another ID, one with the play disk's ID, and a
+second play disk.
+
+Two kinds of fault came out. A read error in the middle of `CHESS64.SAV` hung the machine for good: the KERNAL's
+`LOAD` waits for the drive without end, and only the STOP key, which the program's interrupt routine did not scan,
+would end it. The same disk hangs a plain `LOAD` from BASIC on a second emulator with Commodore's ROMs, so the defect
+was the program's reliance on the KERNAL, not the emulator. And a disk changed between two files of the save was
+written to as if it were the play disk, because the 1541's DOS trusts the BAM it has read until it is told to read it
+again: the new disk got the old one's BAM and directory block, and a disk with the play disk's ID lost the entries of
+its own files.
+
+Release 2026.5 answers both (calcsim #4674): the program's interrupt routine presses STOP itself when a load has run
+past a limit far beyond any sound load, and before each file the save writes the program reads the drive's own record
+of a disk change, the flag the 1541's DOS sets whenever a disk body passes its write-protect sense. A change while a
+file is open for writing stays beyond any program's reach, as on any 1541: the disk must not be changed while the
+drive's light is on. The engine was not touched; every form but the exhibit is 2026.4's byte for byte.
+
+The first form of the check did not reach the release. It had the drive read the BAM again ("I0") before every file
+and compared the disk's name and ID, and over 147 cases on PAL and as many on NTSC it lowered the harmed disks from 94
+to 33; but in 7 of the 294 runs it harmed a disk that 2026.4 had left alone at the same moment, and the release was held
+until each of the seven was understood and fixed. Traced one by one, with the drive's jobs, its write gate
+and the DOS's flag printed every eighth of a frame, they came apart into two kinds. In three the disk was changed
+while the check's own "I0" read, or just after it: the read clears the DOS's flag, a copy of the play disk has the
+same name and ID, and the next OPEN took the new disk for the file. In the other four the measuring tool itself was
+at fault: its moments "n frames into the save" started where it first saw the program counter in the overlay, which
+in 2026.4 happened 32 frames later than in 2026.5, so the "same" moment fell into another part of a write. The tool
+had also counted every changed file as a hang (calcsim #4746). The second form reads the flag itself, one byte and no
+disk access, and so leaves the save's timing as 2026.4 had it, to within 3 ms. Counted from the save's first OPEN in
+both builds, it harms no disk that 2026.4 left alone, neither in the 294 runs nor at any of 244 moments 0.2 s apart;
+the harmed disks fall from 87 to 42, and the hangs from 3 to none.
+
+## 15. LEO VII.3 and LEO VII.4 (20-21 December)
+
+The analysis of LEO VII.2's lost games pointed at depth again, and at two places where the search spent its nodes
+badly. A capture whose exchange loses, a piece worth more than its victim taken onto a defended square, was searched
+before the quiet moves, in the order of the victim's value; and the transposition table, 512 entries, was full long
+before a search at the match level ended. Each became a step with its own switch, screened alone against LEO VII.2
+in self-play, pre-registered, by a sequential test that stops at its first verdict:
+
+- **S1, losing captures last** (`FSEEO`): such a capture now waits until the quiet moves have been searched. To make
+  room in the bot form, code that no path of the C64 forms reaches was left out (`FROOM`), with the same trees.
+- **S2, twice the table** (`TTNB` 2): a second bank of 512 entries. The room for it came from two places: the game
+  record's move texts, twelve pages, which now keep one byte a ply and write each text when it is shown, and two pages
+  of the Zobrist key tables, which had held entries for four piece codes that do not exist.
+
+Both screens ended for the step. LEO VII.3, LEO VII.2 with S1 and S2, was then measured against LEO VII.2 at a fixed
+length set before the first game, at the match level (an average of 1,440 ticks, 24 s, a move, at most 60 s for
+one, pondering on both sides): 3,132.5/6,000 (+2,426 =1,413 −2,161), +15.4 Elo [+8.1, +22.6]. LEO VII.3 was not
+released; the next step was already being screened.
+
+The third step, T, changes the evaluation and not the search. The piece-square tables of LEO VII.2 are fixed: a knight
+on f5 is worth the same whether the pawns leave it a square no enemy pawn can drive it from or not. Before each search LEO VII.4 now makes the knight's, bishop's, rook's and queen's tables anew from the
+root's pawns and kings: the squares each piece reaches past the pawns, the squares near the enemy king, and outposts
+(on the fourth to sixth rank, defended by an own pawn, beyond the reach of the enemy's pawns), each counted with a
+weight. The weights were fitted offline by least squares on quiet
+middle-game positions of the project's own engines' games, whole games held out, and then left alone; the search reads
+the tables as before and pays nothing a node. Making them costs about 150,000 cycles a search, 0.15 s, paid on the
+clock like everything else: 0.6 % of the average 24 s. Their RAM, and the
+code's, came from keeping the game's keys as a ring of 256 positions instead of the whole game.
+
+Two forms were screened against LEO VII.3 side by side: the tables made at the root (T), and as its control a plain
+refit of the fixed tables on the same positions (C), to see whether the new weights alone did the work; both screens ended for the change, and the registration sent the one with the
+higher estimate, T, to a confirmation on openings neither had played. A screen's estimate is biased upwards by its own
+stopping rule, so only the confirmation is reported: LEO VII.4 against LEO VII.3, 696.5/1,228 (+563 =267 −398),
++47.0 Elo [+29.8, +64.4], at the verdict of the pre-registered test (SPRT [0, 5]) after 614 pairs. These are
+self-play figures between versions of one engine; no game against another program was played for LEO VII.4.
+
+LEO VII.4 is in the match and bot forms of 2026.6. The exhibit has one byte free in its code window and its score file
+reads the move texts whose pages the second bank takes; it keeps LEO VII.2 until room is made (calcsim #4757). The
+public engine carries VII.4 as `LV` 74; its match and bot forms are the development tree's builds byte for byte, and
+its test core searches the measured core's trees on the bench and on 918 further gate positions.
+
+## 16. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its

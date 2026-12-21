@@ -1,11 +1,137 @@
 # Changelog
 
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
-2026.4 brings LEO VII.2. The engine went
+2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
+match and bot forms, while the exhibit keeps LEO VII.2. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.6, 21 Dec 2026: engine LEO VII.4 in the match and bot forms; the exhibit keeps LEO VII.2
+
+A release of the match form and the bot form. **The exhibit is unchanged:** the play disk and the exhibit's PRG are
+2026.5's, byte for byte, and the exhibit still plays with LEO VII.2. LEO VII.4 does not fit the exhibit's memory: its
+code window has 1 byte free, and the score file the exhibit writes reads the move texts whose pages the match and bot
+forms give to the second table bank. Making that room is open work (calcsim #4757). The match and bot forms are new images,
+`calcsim-chess-c64-2026.6-match.prg` and `calcsim-chess-c64-2026.6-bot.prg`, and the test core is LEO VII.4's.
+
+- **Engine LEO VII.4** (`LV` 74 of `leo/engine`; 20-21 Dec). LEO VII.3, cut on the way and never released, added two
+  steps to LEO VII.2; LEO VII.4 adds a third:
+  - **Losing captures last** (S1, `FSEEO`): a capture whose exchange loses, by a piece worth more than its victim
+    onto a defended square, waits until the quiet moves have been searched, instead of coming before them in the
+    order of the victim's value. Code no path of these forms reaches was left out to make the room (`FROOM`); it
+    changes no tree.
+  - **Twice the transposition table** (S2, `TTNB` 2): 1,024 entries instead of 512. The second bank takes the pages
+    of the record's move texts, which now keeps one byte a ply and writes each text from it (`SAN1`), and two pages
+    that the key tables no longer need (`ZROOM`: the 64 entries of each of four piece codes that do not exist).
+    With it, the table's age is set at the start (`TTG0`), and a table move whose from-square lies off the board is
+    no longer read from the board (`FTTSQ`, calcsim #4594).
+  - **Piece tables made at the root** (T, `FRCT` 2): before each search the knight's, bishop's, rook's and queen's
+    tables of both colours are made anew from what the root's pawns and kings leave each piece: the squares it
+    reaches past the pawns, the squares near the enemy king, and outposts. The weights were fitted offline on
+    positions from the project's own engines' games. The search reads the tables as before, at no cost a node; the
+    game's keys are kept as a ring of 256 positions (`ZGKR`) to free the RAM they take.
+  - **The bot form's avoid list** has one entry more (17): 6.Bg5 in a position from which the bot lost two
+    games with that move.
+- **Measured.** Self-play only, between versions of one engine, both sides at the same level: an average of 1,440
+  ticks a move (24 s at 60 Hz), at most 3,600 (60 s) for one, pondering on both sides in lockstep, books off, openings
+  of eight moves each played with both colours; games that reach 300 plies count as draws. Pre-registered before the
+  first game, pentanomial sequential test (SPRT) on pairs of games, 95 % intervals:
+  - LEO VII.4 against LEO VII.3: 696.5/1,228, +47.0 Elo [+29.8, +64.4] at the verdict, after 614 pairs of games
+    (SPRT [0, 5], H1). Such figures overstate what holds against other programs; no game against another program
+    was played for this release.
+- **The bytes.** The match and bot forms are the development tree's builds at 9fae9e3 byte for byte; its core,
+  laid out for the test harness, searches the same trees as the core that played the measurement (every line equal
+  on the bench at depth 5 and on 918 further gate positions: 150 middle-game positions at depth 5, 600 from
+  LEO VII.1's games at depth 4, 83 end-game positions at depth 6 and 49 from lost games at depth 5).
+- `build.sh` builds 2026.6, and from the same sources 2026.5 (`LV` 72), the held first form of 2026.5, 2026.4 and
+  2026.3, every product byte for byte; the images of 2026.1 to 2026.5 stay in `c64/images/`.
+
+## 2026.5, 21 Dec 2026: the disk (calcsim #4674), engine LEO VII.2 unchanged
+
+A release of the program's disk code only. The engine, the bot and match forms, the loader and the test core are
+2026.4's byte for byte (the same build id, 373ca1c); the exhibit and its two overlays change. Every case below was
+measured in the project's emulator with a true 1541 (the drive's own 6502 and DOS ROM, the disk as flux), PAL and
+NTSC, on the play disk and on copies of it given a fault, and with the disk changed at fixed moments of the save.
+
+- **A load that hung for ever now ends** (calcsim #4674). When a block in the middle or at the end of `CHESS64.SAV`
+  or `CHESS64.STA` cannot be read, the KERNAL's `LOAD` asks the drive for the next byte again after every time-out and
+  never gives up; only the STOP key ends it, and the program's own interrupt routine, which stands in for the
+  KERNAL's while the overlays load, never scanned the keyboard. With the last block of `CHESS64.SAV` unreadable
+  2026.4 hung after the game until the machine was reset; the same disk hangs a plain `LOAD"CHESS64.SAV",8,1` in a
+  second emulator with Commodore's ROMs and its true-drive emulation, so the KERNAL, not the emulator, is the cause.
+  The interrupt routine now presses STOP itself once a time limit has run out: 1,025 to 1,280 of the program's
+  raster interrupts, 20.5 to 25.6 s on PAL and 17.1 to 21.3 s on NTSC as a count, longer in practice because the
+  KERNAL's serial code holds interrupts off (the hung loads ended 32.0 s after they began on PAL, 27.5 and 27.7 s on
+  NTSC). The program then shows its disk note and the game goes on. The longest load of a sound file measured is
+  13.3 s on PAL and 13.1 s on NTSC (`CHESS64.STA` from a disk whose BAM block is unreadable, where the drive
+  retries), less than half the time the limit took; a load from a sound disk takes 2.2 to 3.1 s between 285 and
+  310 rpm. No load the limit could end was found that 2026.4 completed.
+- **The disk is checked before every file the save writes, by the drive's own record of a change.** The 1541's DOS
+  compares its write-protect sense with the last state at the end of every interrupt and sets a flag (WPSW, $1C) on
+  each change; a disk going in or coming out moves its body past the sense and changes it twice. Only the DOS's
+  initialisation clears the flag: the automatic one on the next command that names a file, which reads the BAM of
+  the disk now in the drive, and "I0". At the start of the score file's work, before the new game file `S-n` is
+  opened, before `SCORE.N` is scratched and before it is written again, the program reads the flag ("M-R" of
+  $001C, one byte, no disk access). At the start a set flag makes the drive read the BAM of the disk in it ("I0"),
+  and an error there ends the save with "disk error"; after that, a flag that differs from the first reading ends
+  the save with "disk error", and nothing more is written. In 2026.4 a disk changed between two files of the save
+  was taken by the DOS for the one it had read: it wrote the old disk's BAM and directory block over the new disk's,
+  and a disk with the same ID lost the entries of its own files. The reads cost 23 ms at the start; the later ones
+  wait for the drive's own work and add nothing measurable: the save takes 9.008 s against 2026.4's 9.005 s on PAL
+  and 9.008 s on both on NTSC at 300 rpm, and on PAL 9.322 s and 8.686 s at 285 and 310 rpm (2026.4: 9.309 s and
+  8.688 s). The overlay `CHESS64.SAV` grows from 658 to 754 bytes of the 768 it may fill, still three blocks.
+- **The first form of 2026.5, held.** The form measured first (20-21 Dec, switch `FDSK` 1) sent "I0" before each
+  file and compared the disk's name and ID ("M-R" of the BAM's bytes $90-$A3) with the first ones. "I0" itself
+  reads the disk for 0.3 s and clears the flag: a disk changed while it read, or in the 0.25-1.05 s between its end
+  and the next OPEN, passed the check, and the DOS's automatic initialisation then took the new disk for the file.
+  Each check cost about 0.2 s, and the save 0.8 s more than 2026.4's, so every later write moved by as much. It was
+  held on 21 Dec 2026 and is not released; `build.sh` rebuilds it byte for byte (`build/fdsk1/`), so that its
+  measurements can be repeated on the very disk they used.
+- **What no check can catch.** A disk changed while a file of the save is open for writing, from its OPEN to its
+  CLOSE, when the drive's light is on: the DOS writes the old disk's BAM and directory at the CLOSE, and nothing the
+  program sends before can see the change. As on any 1541, the disk must not be changed while the drive's light is
+  on. The same holds while the drive still carries out the scratch of `SCORE.N`, when no file is open but the
+  light is still on. Between the flag's last reading and the command that follows it a few milliseconds remain, in
+  which the DOS takes a new disk for one it must initialise; the file then goes onto that disk, whole.
+- **Measured, 2026.4 against 2026.5** (147 cases each on PAL and on NTSC at 300 rpm, the disk faults and the
+  moments of the change as in calcsim #4674; a case counts as harm when the program hung, a disk kept blocks
+  allocated to no file or lost blocks still in use, an old file changed or went, a disk not played from got a new or
+  changed file, or a file was left open). The moments "n frames into the save" are counted from the save's first
+  OPEN in both builds (calcsim #4746: the first count started at a moment that depended on the build's code, 32
+  frames later in 2026.4 than in 2026.5, and counted every changed file as a hang):
+  - harmed: on PAL 42 of 147 cases on 2026.4 and 20 on 2026.5, on NTSC 45 and 22. In no case does 2026.5 harm a
+    disk that 2026.4 left alone; 2026.4 harms a disk that 2026.5 leaves alone in 22 cases on PAL and 23 on NTSC;
+  - on the tool as first published, with its moments counted from where it first saw the program in the save's
+    code (32 frames apart between the builds), the harmed cases are 48 against 20 on PAL and 46 against 24 on NTSC,
+    and 2026.5 harms a disk that 2026.4 left alone in 4 runs: 074, 093 and 097 on PAL, 059 on NTSC, every one with
+    the disk changed while `S-2` was open for writing, the drive's light on (the first form: 33 harmed, 7 such
+    runs). The tool's fault is calcsim #4746;
+  - hangs: 2026.4 hangs in 1 case on PAL and 2 on NTSC (the load of #4674), 2026.5 in none; an old file changed or
+    gone: 10 against 9 on PAL, 10 against 10 on NTSC, every one of 2026.5's with the disk changed while the drive's
+    light was on;
+  - by the phase of the save at the change, harmed of cases, 2026.4 against 2026.5, PAL then NTSC: a file open for
+    writing 25 of 65 against 12 of 45, 22 of 65 against 12 of 49; no file open 11 of 39 against 3 of 59, 16 of 43
+    against 5 of 59 (2026.5's: the scratch of `SCORE.N`, when the light is on, and a copy whose every block is
+    unreadable); the copies with a fault, before the loads, 4 of 20 on both on PAL, 5 against 4 on NTSC; between
+    the loads 2 of 11 against 1 on both; after the save no harm on either. The phases are the program's: 2026.5
+    opens `SCORE.N` after the scratch, 2026.4 while the drive still scratches, so the same moment can carry another
+    name in the two builds while the drive does the same;
+  - every 0.2 s of the save (PAL, 61 moments from 0 to 12 s, four kinds of change: taken out, a foreign disk with
+    another ID, one with the same ID, a second play disk): 2026.4 harms the disk at 59 of the 244, 2026.5 at 37,
+    and at none where 2026.4 does not. By kind, 2026.4 against 2026.5: another ID 11 against 0, the same ID 28
+    against 18, a second play disk 20 against 19, taken out 0 and 0. The held first form harmed at 50, 26 of them
+    moments at which 2026.4 does not;
+  - saves: in 6 cases on PAL and 7 on NTSC 2026.4 saved onto a second play disk put in during the save, and 2026.5
+    says "disk error" and writes nothing; the reverse never;
+  - a build of 2026.5 with the check switched off, planted as a control, harmed the changed disk in 36 of the 43
+    changes between files (a foreign disk or a second play disk) that 2026.5 refuses, among the 136 cases it was
+    run on (on PAL the moments of the save and the short gaps between files, on NTSC 30 of the 40 gap cases); over
+    those 136 cases the control harms 51 disks and 2026.5 15. The check, not the save's timing, is what spares them.
+- **Unchanged:** the program's play, its screens and texts, the score file's format and the statistics.
+- `build.sh` builds 2026.5, and from the same sources 2026.4 (`FDSK` 0, the older disk code) and 2026.3 (`LV` 71,
+  `FDSK` 0), every product byte for byte; the images of 2026.1 to 2026.4 stay in `c64/images/`.
 
 ## 2026.4, 20 Dec 2026: engine LEO VII.2
 

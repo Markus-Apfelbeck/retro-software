@@ -1,0 +1,44 @@
+; engine/rcws.a (LEO VII.4, FRCT 2): the weights of RCBLD's counts (engine/rcbld.a), in 8.8 fixed point, centipawns.
+; RCW_*: a square a piece reaches (N, B, Q; R along the file V and the rank H); RCZ_*: a square of the enemy king's zone
+; (within two squares, R3 and Q3 at three); RCO_*: an outpost; RCV_*: the constant that keeps a table's mean where the
+; plain table had it. Fitted offline by least squares on quiet middle-game positions of the project's own engines' games
+; (Xaver's and LEO's; whole games held out), then tested in self-play (docs/HISTORY.md of the C64 program).
+; RCSET 0 gives every weight 0: then RCBLD makes the plain tables, and the search's trees are those of FRCT 0 (a gate).
+!if RCSET = 2 {
+RCW_N = 1067
+RCW_B = 1291
+RCW_V = 1294
+RCW_H = 551
+RCW_Q = 416
+RCZ_N = 5702
+RCZ_B = 3466
+RCZ_R = 8078
+RCZ_R3 = 4231
+RCZ_Q = 10079
+RCZ_Q3 = 3544
+RCO_N = 8320
+RCO_B = 6151
+RCV_N = -3957
+RCV_B = -5164
+RCV_R = -4413
+RCV_Q = 2074
+}
+!if RCSET = 0 {			; no addition: the trees of FRCT 0, for the gates
+RCW_N = 0
+RCW_B = 0
+RCW_V = 0
+RCW_H = 0
+RCW_Q = 0
+RCZ_N = 0
+RCZ_B = 0
+RCZ_R = 0
+RCZ_R3 = 0
+RCZ_Q = 0
+RCZ_Q3 = 0
+RCO_N = 0
+RCO_B = 0
+RCV_N = 0
+RCV_B = 0
+RCV_R = 0
+RCV_Q = 0
+}

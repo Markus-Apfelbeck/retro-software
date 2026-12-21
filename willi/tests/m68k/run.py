@@ -12,7 +12,7 @@ on tools/m68k-run's processor models:
   68040          the default configuration and the 68020-040 routine set
 
 Each processor runs three builds of the same sources, in the profile c/config.h gives it (the
-68000 and 68010 Willi II light, the 68020 to 68040 Willi III, the full profile):
+68000 and 68010 Willi II.1 light, the 68020 to 68040 Willi III.1, the full profile):
   c      the C alone                                           bench d4
   check  the routines with their C beside them on every call   bench d4 (a difference stops it)
          (-DASM68K -DASM68K_CHECK)
@@ -56,12 +56,12 @@ VERIFY_FENS = [
 # compiles for the 68000 (the pawn table's npass[] at offset 19), which the 68000 answers with an
 # address error; -fno-store-merging keeps the stores as written.
 TARGETS = {
-    "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000", "version": "Willi II light"},
-    "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III"},
-    "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi III"},
-    "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III"},
+    "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000", "version": "Willi II.1 light"},
+    "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.1"},
+    "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi III.1"},
+    "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III.1"},
     "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64"], "set": "68000",
-                   "version": "Willi II light", "table": "HashKB=64", "variants": ["asm"]},
+                   "version": "Willi II.1 light", "table": "HashKB=64", "variants": ["asm"]},
     "68000-willi1": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX", "-DWILLI_PROFILE=0"], "set": "68000",
                      "version": "Willi I", "variants": ["check"]},
     "68030-willi1": {"flags": ["-m68030", "-DWILLI_PROFILE=0"], "set": "68020-030", "version": "Willi I",
@@ -150,7 +150,7 @@ def main():
     def want_bench(target, depth):
         t = TARGETS[target]
         for b in spec[t["version"]]["bench"]:
-            if b["options"] == [t.get("table", "Hash=1")] and b["depth"] == depth:
+            if b["options"] == [t.get("table", "Hash=1")] and b.get("depth") == depth:
                 return b["nodes"], b["signature"]
         raise SystemExit("run.py: %s has no bench d%d line for %s" % (t["version"], depth, target))
     want_verify = []
@@ -215,10 +215,10 @@ def main():
     if memory:
         ram, (image, heap, stack), cn = memory
         total = int(ram[:-1]) * 1024
-        print("  68000 (exact), Willi II light in a %s machine, 64 KB table: %.0f; the program %d bytes, the heap"
+        print("  68000 (exact), Willi II.1 light in a %s machine, 64 KB table: %.0f; the program %d bytes, the heap"
               " (the table) %d, the stack at most %d, %d of %d bytes unused" % (ram, cn, image, heap, stack,
                                                                                total - image - heap - stack, total))
-    print("m68k: Willi II light on the 68000 and 68010, Willi III on the 68020, 68030 and 68040, Willi I beside"
+    print("m68k: Willi II.1 light on the 68000 and 68010, Willi III.1 on the 68020, 68030 and 68040, Willi I beside"
           " its C: %s" % ("every build node for node the host's" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
 

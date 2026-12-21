@@ -78,13 +78,13 @@
 
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
  * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
- * the continuation history and (Willi III) LazyEval in the full one; TTEval (not yet
- * measured) is off in both. */
+ * the continuation history and (Willi III) LazyEval in the full one, and PartialRoot in both
+ * (Willi II.1 light, Willi III.1); TTEval (not yet measured) is off in both. */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -105,6 +105,7 @@ void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
     OPT.lmp = OPT.history2 = OPT.stronger_reductions = OPT.deep_rfp = w2;
+    OPT.partial_root = w2;          /* Willi II.1 light and Willi III.1 (21 Dec 2026) */
     OPT.qs_tt = OPT.lazy_eval = full;
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
@@ -125,6 +126,7 @@ typedef struct {
 static Board *B;
 static u64 nodes, node_limit;
 static int stop, seldepth, root_depth;
+static u32 root_raised;             /* the root move last searched to the end above alpha at the iteration's depth */
 
 /* "Move now" from a GUI: the search does not read stdin while it thinks, so the app signals
  * the engine (SIGUSR1, uci.c) and the handler sets this; poll() turns it into a stop at its
@@ -1567,6 +1569,8 @@ research:
             if (v > alpha) {
                 int j;
                 alpha = v;
+                if (ply == 0 && depth >= root_depth)
+                    root_raised = m;    /* not the root's IID, which searches at depth - 2 */
                 PV(ply, ply) = m;
                 for (j = ply + 1; j < pvlen[ply + 1]; j++)
                     PV(ply, j) = PV(ply + 1, j);
@@ -1718,6 +1722,7 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     for (depth = 1; depth <= maxd; depth++) {
         int alpha = -INF, beta = INF, delta = 50;
         root_depth = depth;
+        root_raised = 0;
         seldepth = 0;
         if (OPT.aspiration && depth >= 4 && prev > -MATE_BOUND && prev < MATE_BOUND) {
             alpha = prev - delta;
@@ -1737,8 +1742,27 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
                 break;
             }
         }
-        if (stop && depth > 1)
-            break;                  /* an unfinished iteration is not trusted */
+        /*
+         * An unfinished iteration's value is not trusted, and Willi I to III play the last
+         * finished iteration's move. Its moves are another matter (PartialRoot): the root
+         * searches the previous best move first, and root_raised takes a move only when that
+         * move's own search at the iteration's depth returned above alpha before the stop
+         * (search() returns at once after a stop, before alpha or the PV is touched; the IID
+         * that the root does when the table lost its move searches two plies less and is left
+         * out). Such a move has been searched to the deeper depth and found better than every
+         * move searched before it there, the previous best move included, or, in a pass that
+         * failed high, better than the window's upper bound; a later pass of the iteration
+         * replaces it with its own. Where nothing was raised (the stop came during the first
+         * move, or every pass so far failed low) the finished iteration's move stands. It is
+         * the iterative-deepening programs' own argument: a deeper search's best move so far is
+         * a better guess than the shallower search's (Slate and Atkin, CHESS 4.5, n. [^id]).
+         * The value printed and returned stays the finished iteration's.
+         */
+        if (stop && depth > 1) {
+            if (OPT.partial_root && root_raised && root_raised != best)
+                best = root_raised, ponder = 0;     /* its reply is not known */
+            break;
+        }
         prev = score;
         if (pvlen[0] > 0) {
             best = PV(0, 0);

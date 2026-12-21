@@ -1,0 +1,45 @@
+; engine/rcinit.a (LEO VII.4, FRCT 2): RCBLD's pieces and tables to their places, once after ZINIT (and in the programs after
+; VTIN2). The programs: from the load image, called by MAIN; the test core: called by INITT (ZINIT fills ZCE anew there).
+; Clobbers A, X.
+!macro rccopy .from, .to, .len {
+	ldx #0
+-	lda .from,x
+	sta .to,x
+	inx
+	cpx #<.len
+	bne -
+}
+RCINIT	+rccopy RCP1LD, RCP1, RCP1E - RCP1
+	+rccopy RCP2LD, RCP2, 256
+	+rccopy RCP2LD + 256, RCP2 + 256, RCP2E - RCP2 - 256
+	+rccopy RCP4LD, RCP4, RCP4E - RCP4
+	+rccopy RCP5LD, RCP5, RCP5E - RCP5
+	+rccopy RCP6LD, RCP6, RCP6E - RCP6
+	+rccopy RCPULD, VTPU, 16
+	+rccopy RCD1LD, ZCE + 33, RCD1E - ZCE - 33
+	+rccopy RCD2LD, ZCE + $40 + 33, RCD2E - ZCE - $40 - 33
+	+rccopy RCD3LD, ZCE + $80 + 33, RCD3E - ZCE - $80 - 33
+	+rccopy RCD4LD, ZCE + $c0 + 33, RCD4E - ZCE - $c0 - 33
+	; Black's tables begin as White's plain ones: the shell sums the score of its first position before the first RCBLD
+	+rccopy VTAB + $80, VTABB + $80, 256
+	+rccopy VTAB + $180, VTABB + $180, 256
+	ldx #0			; the plain tables into VTAB2's idle column, N, B, R, Q
+-	lda PST + 8,x
+	sta VTAB2 + $88,x
+	lda PST + $80,x
+	sta VTAB2 + $108,x
+	lda PST + $88,x
+	sta VTAB2 + $188,x
+	lda PSTK,x
+	sta VTAB2 + $208,x
+	inx
+	txa
+	and #8
+	beq -
+	txa
+	clc
+	adc #8
+	tax
+	bpl -
+	rts
+!source "engine/rcbld.a"

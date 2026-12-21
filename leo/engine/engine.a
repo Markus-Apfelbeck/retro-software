@@ -63,8 +63,20 @@
 ;   in check (then the search goes on, and a mate on the hundredth half-move counts, as for the arbiter) (#4517).
 ; - FDEAD: dead material in EVAL: no pawns and K v K, K + one minor v K, or K + N + N v K is a draw (#4517).
 ; With all three off the engine is LV 71's byte for byte; F50 and FDEAD change the search only where they fire.
+; LV 74 (LEO VII.4, CalcSim Chess C64 2026.6, the match and bot forms) is LV 72 with three steps, each with its own switch,
+; all on from LV 74 (a release LEO VII.3, LV 73, was never cut: its two steps went into VII.4):
+; - S1, FSEEO: a losing capture waits until the quiet moves have been searched (SRFUT, SRDEF); FROOM 2 leaves out code
+;   that no path of this build reaches, to make room for it, node for node the same trees.
+; - S2, a table of twice the size in the C64 forms: TTNB 2 on the fast path (TTAX), the second bank in pages that ZROOM
+;   frees in the key tables (ZOB) and that the record of the moves gives up (SAN1, one byte a ply); TTG0 sets the table's
+;   age at the start, FTTSQ tests the table move's from-square before the board is read there (calcsim #4594).
+; - T, FRCT 2 with RCSET 2: the knight's, bishop's, rook's and queen's tables are made at the root, per colour, from what
+;   the root's pawns and kings leave each piece (mobility, the enemy king's zone, outposts; engine/rcbld.a). ZGKR keeps
+;   the game's keys as a ring of 256 positions, to free the RAM T's tables take.
+; Measured, self-play at the match control: VII.3 (S1 + S2) v VII.2 +15.4 [+8.1, +22.6] in 6,000 games; VII.4 v VII.3
+; +47.0 [+29.8, +64.4] in 614 pairs (1,228 games), pentanomial SPRT [0, 5] (docs/HISTORY.md of the C64 program).
 !ifndef LV { LV = 71 }
-!if (LV != 70) & (LV != 71) & (LV != 72) { !error "LV is 70 (LEO VII), 71 (LEO VII.1) or 72 (LEO VII.2)" }
+!if (LV != 70) & (LV != 71) & (LV != 72) & (LV != 74) { !error "LV is 70 (LEO VII), 71 (LEO VII.1), 72 (LEO VII.2) or 74 (LEO VII.4)" }
 !ifndef MACH { MACH = 0 }
 ; LV 72 needs sixteen zero-page cells, $E0-$EF, and the unused ends of SNAP, GKEYS and the frames (PSLW, PCLW, PPFW below).
 ; The C128 keeps the C64's addresses in RAM bank 0, so the lists lie where they lie on the C64; $E0-$EF are the KERNAL screen
@@ -74,6 +86,48 @@
 !ifndef FPRT { FPRT = (LV >= 72) }
 !ifndef F50 { F50 = (LV >= 72) }
 !ifndef FDEAD { FDEAD = (LV >= 72) }
+!if (LV >= 74) & (MACH > 0) { !error "LV 74 (LEO VII.4) is written for the C64's map: its tables lie in the C64 forms' free RAM" }
+!ifndef FSEEO { FSEEO = (LV >= 74) }	; (S1) a losing capture of a full-width node waits until the quiet moves are done
+!ifndef FROOM { FROOM = 2 * FSEEO }	; (S1) code no path of these builds reaches, left out (the same trees): room for FSEEO.
+				; 1: two tests of DEPTH 0 in the quiet stage; 2: also 45 B no path reaches or reads (ADD0, PPEV's
+				; end-game test and the jump before PPADD, PPV's middle-game row, PPSQ beside its inline form,
+				; SR1F's tail, a jump behind SRQGC)
+!ifndef ZROOM { ZROOM = (LV >= 74) }	; (S2) the key tables without their holes (below), 1,024 bytes free
+!ifndef TTG0 { TTG0 = (LV >= 74) }	; (S2) INITT sets TTGEN, the age bit of the table's entries; before, nothing did
+!ifndef FTTSQ { FTTSQ = (LV >= 74) }	; (S2, calcsim #4594) the table move's from-square is tested before the board is read
+!ifndef ZGKR { ZGKR = (LV >= 74) }	; (T) the game's keys as a ring of 256 positions (KEYREC, REPS, GCAP)
+!ifndef FRCT { FRCT = 2 * (LV >= 74) }	; (T) the root-conditioned piece tables (engine/rcbld.a)
+!ifndef RCSET { RCSET = 2 }	; (T) the weights: 2 mobility, the enemy king's zone and outposts (engine/rcws.a)
+!if (LV < 74) & (FSEEO | FROOM | ZROOM | TTG0 | FTTSQ | ZGKR | FRCT) { !error "FSEEO, FROOM, ZROOM, TTG0, FTTSQ, ZGKR and FRCT are LEO VII.4's (LV 74)" }
+!if (FROOM > 1) & (FSEEO = 0) { !error "FROOM 2 is written for FSEEO's builds" }
+; ZROOM: ZOB has room for 16 piece codes and 12 exist; the 64 entries of codes 0, 4, 8 and 12 were filled and never read,
+; 1,024 bytes in all. White's pawn, knight and king (codes 1-3, the first page of each key byte) now take the holes of
+; codes 4, 8 and 12, so the first page of each of the four planes is free: ZOB, ZOB + $400, + $800, + $C00, 256 bytes
+; each, plain RAM that code can run in. ZINIT deals the generator's bytes to the new places, so every piece keeps its
+; keys: the books, the avoid list and the trees are those of ZROOM 0.
+; ZGKR: the game's keys as a ring, position n at index n mod 256, its four bytes one page apart (ZGK .. ZGK + $3FF) where
+; the full list took two pages a byte. REPS is the only reader. It looks back no further than the half-move clock
+; reaches, one byte, so never 256 plies, and tests for the game's first position on NPLY itself. A take-back and the
+; program's compaction (CAPCMP) play the record through GAMEMV again, which writes every key anew; GCAP, the test core's
+; compaction, plays nothing and turns the ring instead.
+; FRCT: the N, B, R, Q tables are made at the root, per colour, from what the root's pawns and kings leave each piece
+; (engine/rcbld.a, its weights engine/rcws.a). No cost at a node: the same loads, Black's from pages of their own (VTABB).
+; The difference tables (VTAB2, end game - middle game) stay common to both colours, so an addition counts the same in
+; every phase. SETEND calls RCBLD once a search.
+!if FRCT {
+!if (FRCT != 2) | (1 - ZGKR) | (1 - ZROOM) | (1 - FTP) { !error "FRCT is 0 or 2; its pieces lie in the RAM that ZGKR and ZROOM free, beside FTP's tables" }
+!if (RCSET != 0) & (RCSET != 2) { !error "RCSET is 2 (the weights of engine/rcws.a) or 0 (no addition: the trees of FRCT 0, a gate)" }
+VTABB	= $a400			; VTAB's order: Black's N, B, R, Q at $A480-$A67F; his P and K are White's
+RCP1	= $a400			; RCBLD's pieces: before and behind Black's tables,
+RCP2	= $a680
+RCP4	= $94e8			; behind the program's piece ZRB,
+RCP5	= $bf6b			; behind the statistics' cells,
+RCP6	= $6ab0			; and before the GKEYS block
+VTPU	= $90e4			; VTAB2's page by piece code (16 bytes), behind the program's piece ZRA
+!source "engine/rcws.a"
+}
+FRCB	= FRCT > 0		; Black's pieces have tables of their own
+ZGKST	= $200 - $100 * ZGKR	; from one key byte's plane to the next; also the number of positions kept (harness: c26long, c26rep)
 ; TTPS, the transposition table's plane stride: $100 (the default) is 256 buckets of two slots in 14 pages; $80
 ; and $40 keep the two slots and the seven planes in 128 or 64 buckets (the bucket is then ZK & TTBM instead of ZK).
 ; This changes the search, by design and only where a machine sets it: the PET's 32 KB hold a quarter of the table.
@@ -99,7 +153,8 @@ TTPAGES	= (14 * TTPS + $ff) >> 8
 !ifndef TTNB { TTNB = 1 }
 !ifndef TT128 { TT128 = 0 }
 !if (TTNB != 1) & (TTNB != 2) & (TTNB != 4) & (TTNB != 8) { !error "TTNB is 1, 2, 4 or 8" }
-!if (TTNB > 1) & TTAX { !error "TTNB > 1 is written for the TTP path (TTAX = 0)" }
+!if (TTNB > 2) & TTAX { !error "TTNB 4 and 8 are written for the TTP path (TTAX = 0)" }
+!if (TTNB = 2) & TTAX & ((LV < 74) | TT128 | (TTPS != $100)) { !error "TTNB 2 with TTAX is LEO VII.4's second bank on the C64 (TPB1, TSB1)" }
 !if (TTAX = 0) & (TTPS != $100) { !error "the TTP path is written for 256 buckets (TTPS = $100)" }
 !if TT128 {
 !if MACH != 1 { !error "TT128 needs the C128's MMU (MACH 1)" }
@@ -291,6 +346,9 @@ INITT
 }
 !if FREP & (1 - STREL) {
 	jsr ZINIT		; (STREL: the keys are made once by MAIN; the seed is fixed, every call made the same tables)
+!if FRCT {
+	jsr RCINIT		; (FRCT) the plain piece tables kept for RCBLD (the programs: MAIN, from the load image)
+}
 }
 	jsr TTCLR
 	lda #0
@@ -304,6 +362,9 @@ INITT
 	inx
 	bne -
 	lda #0			; DIRT: all 0 first (no line)
+!if TTG0 {
+	sta TTGEN		; (TTG0) a game's first search has the same table age on every machine, whatever the RAM held
+}
 	tax
 -	sta DIRT,x
 	inx
@@ -653,6 +714,13 @@ KEYREC
 	lda PT+1
 	sta (PT2),y
 }
+!if ZGKR {
+	ldx NPLY		; (ZGKR) ZGK[NPLY mod 256] = ZK
+!for .b, 0, 3 {
+	lda ZK + .b
+	sta ZGK + $100 * .b,x
+}
+} else {
 	lda NPLY		; ZGK[NPLY] = ZK
 	sta PT2
 	lda NPLY+1
@@ -668,6 +736,7 @@ KEYREC
 	inx
 	cpx #4
 	bne -
+}
 	rts
 !if FNOGK = 0 {
 ; REPCNT: A = earlier positions of the game equal to this one, by the 16-bit POSKEY kept in GKEYS (the shell's
@@ -806,6 +875,31 @@ GCAP4	txa
 	tax
 	cpx #GCAPE - GCAPT
 	bne GCAP1
+!if ZGKR {
+	; (ZGKR) position n + ECAPK becomes n: each plane turned by ECAPK, through a page of the search's move stack
+	ldx #3
+--	stx TMPW
+	txa
+	clc
+	adc #>ZGK
+	sta PT+1
+	ldx #0
+	stx PT
+	ldy #ECAPK
+-	lda (PT),y
+	sta GCAPB,x
+	iny
+	inx
+	bne -
+	ldy #0
+-	lda GCAPB,y
+	sta (PT),y
+	iny
+	bne -
+	ldx TMPW
+	dex
+	bpl --
+}
 	sec			; NPLY -= ECAPK
 	lda NPLY
 	sbc #<ECAPK
@@ -816,8 +910,12 @@ GCAP4	txa
 	inc CAPN
 	rts
 GCAPT	!word GAME, GAME + 3 * ECAPK, 3 * (MAXNP - ECAPK)
+!if ZGKR {
+GCAPB	= MVSTK + $400		; (ZGKR) behind the root's moves, where the move to play may stand
+} else {
 !for .b, 0, 3 {
 	!word ZGK + $200 * .b, ZGK + $200 * .b + ECAPK, MAXNP + 1 - ECAPK
+}
 }
 GCAPE
 }
@@ -2218,7 +2316,9 @@ QCKY	sec
 ; FSTG's quiet stage (drop what the capture stage stored), FQSC's check stage (keep only direct checks, QCKT).
 ; Note: ordinary quiet moves are stored by ADDQ, which does not pass the QCHK filter. ADD0: flag 0.
 ; Clobbers A, X, GFLG, TE, TL, SAVY; MVPUT advances by 4 when stored.
+!if FROOM < 2 {
 ADD0	lda #0
+}
 ; ADDMV: the entry with the flag in A (ADD0 above: flag 0, a plain move).
 ADDMV	sta GFLG
 	ldx QSTG		; the quiet stage: drop what the capture stage generated (e.p., queening; plain
@@ -2350,8 +2450,12 @@ AMS	ldy #3
 	sta .sm4+2
 	; (t6, FTP) .sn1/.sn2 patched to VTAB2's page (VTPG + VT2D, see SCADD); 12 cycles (LEO V: two
 	; operands, VTAB2 holds one byte per square)
+!if FRCB {
+	lda VTPU,y		; (FRCT) the difference table's page: one set for both colours
+} else {
 	clc
 	adc #VT2D
+}
 	sta .sn1+2
 	sta .sn2+2
 	lda VTX,y		; (LEO V) the page half and the rank flip as the EORs' immediates
@@ -2946,8 +3050,12 @@ VAPC	cpy #$ff		; (LEO V; self-modified: the code of VADD's last patch)
 	; (t6, FTP) VB1 reads VTAB2, the difference table (LEO V: U = E + 128 per square, E = eg - mg): the
 	; same index as VTAB, VT2D pages further on (vars.a; the page byte wraps, so VTAB2 may lie below VTAB).
 	; Self-modified: the high byte of the operand is this type's page; 8 cycles on a patch.
+!if FRCB {
+	lda VTPU,y		; (FRCT) the difference table's page: one set for both colours
+} else {
 	clc
 	adc #VT2D
+}
 	sta VB1+2
 	+zpages ~ZA0, ~ZA1, ~ZA2, ~ZA3
 ; (LEO V) q4's key-free test no longer skips the key pages: with e7's operand cache a skipped patch would
@@ -3002,8 +3110,12 @@ VSPC	cpy #$ff		; (LEO V; self-modified: the code of VSUB's last patch)
 	sta VS1+2
 	sta VS2+2
 	; (t6, FTP) as in SCADD: VT1 patched to VTAB2's page (VTPG + VT2D)
+!if FRCB {
+	lda VTPU,y		; (FRCT) the difference table's page: one set for both colours
+} else {
 	clc
 	adc #VT2D
+}
 	sta VT1+2
 	+zpages ~ZQ0, ~ZQ1, ~ZQ2, ~ZQ3		; (LEO V) patched on every miss, as in VADD
 VSHIT
@@ -3055,12 +3167,22 @@ VSX
 ; one type per half page ($00 or $80); within a
 ; half, the value's low byte sits at the 0x88 square and its high byte at square + 8 (the off-board columns).
 VTPG	!byte (>VTAB)+2, (>VTAB), (>VTAB), (>VTAB)+2, (>VTAB)+2, (>VTAB)+1, (>VTAB)+1, (>VTAB)+2
+!if FRCB {
+	!byte (>VTAB)+2, (>VTAB), (>VTABB), (>VTAB)+2, (>VTAB)+2, (>VTABB)+1, (>VTABB)+1, (>VTABB)+2	; (FRCT) Black's N, B, R, Q
+} else {
 	!byte (>VTAB)+2, (>VTAB), (>VTAB), (>VTAB)+2, (>VTAB)+2, (>VTAB)+1, (>VTAB)+1, (>VTAB)+2
+}
 VTX	!byte $80, $00, $80, $80, $80, $00, $80, $00
 	!byte $f0, $70, $f0, $f0, $f0, $70, $f0, $70
+!if ZROOM {
+ZPG	!byte (>ZOB)+1, (>ZOB)+1, (>ZOB)+2, (>ZOB)+3, (>ZOB)+1, (>ZOB)+1, (>ZOB)+1, (>ZOB)+1	; (codes 0, 4, 8 and 12 do not exist)
+	!byte (>ZOB)+2, (>ZOB)+2, (>ZOB)+2, (>ZOB)+2, (>ZOB)+3, (>ZOB)+3, (>ZOB)+3, (>ZOB)+3
+ZIX	!byte 0, 0, 0, 0, 0, 8, $80, $88, 0, 8, $80, $88, 0, 8, $80, $88
+} else {
 ZPG	!byte (>ZOB), (>ZOB), (>ZOB), (>ZOB), (>ZOB)+1, (>ZOB)+1, (>ZOB)+1, (>ZOB)+1
 	!byte (>ZOB)+2, (>ZOB)+2, (>ZOB)+2, (>ZOB)+2, (>ZOB)+3, (>ZOB)+3, (>ZOB)+3, (>ZOB)+3
 ZIX	!byte 0, 8, $80, $88, 0, 8, $80, $88, 0, 8, $80, $88, 0, 8, $80, $88	; ZORM
+}
 ; EVAL: RV = $8000 + value for the side to move (scores are kept biased by $8000 so that an unsigned compare
 ; orders them and 0-x negates)
 ; EVAL with FTP (t6): the tapered evaluation, one blend of two table sets per node (not one set per search,
@@ -3332,9 +3454,11 @@ EVNB	sec			; ... black to move, $8000 - RV in one pass: 0 - RV, the high byte's 
 ; 32 slots and tests each pawn against the enemy pawns of three files on every call; PPMG 0 skips it all outside
 ; the end game. Clobbers A, X, Y and the PP* cells; RV is updated in place.
 PPEV
+!if FROOM < 2 {			; (FROOM 2: no path reaches PPEV outside the end game; its callers test ENDG)
 	lda ENDG		; (PPMG 0) the end game only
 	bmi PPEV1
 	rts
+}
 ; PPEV1: the passed-pawn term in the end game: the kept term when no capture or pawn move changed it and
 ; the kings stand where they stood (LEO I, LEO VII), else computed again (PPNEW).
 PPEV1
@@ -3366,7 +3490,9 @@ PPKM	lda #0
 } else {
 	jmp PPM3
 }
-	jmp PPNEW
+!if FROOM < 2 {
+	jmp PPNEW		; (FROOM 2: not reached, both branches above jump)
+}
 PPADD	lda PPCV		; RV += the term
 	clc
 	adc RV
@@ -3935,7 +4061,7 @@ KABS	sec			; A = |A - 8|
 ; PPSQ: for the square in A: X = its file, A = its rank's bit. (LV 72) No path calls it, since the pawn scans keep
 ; each pawn's file and rank; the C64 forms with FPPS 2 still carry its 17 bytes (the development tree's guard (1 - FPPS)
 ; is true for FPPS 2 too), kept so that the release reproduces the gated builds byte for byte.
-!if (LV < 72) | (FPPS = 2) {
+!if (LV < 72) | ((FPPS = 2) & (FROOM < 2)) {	; (FROOM 2 leaves the 17 bytes out)
 PPSQ	tax			; (LEO I: Y is kept by not using it)
 	and #7
 	sta TL
@@ -3962,7 +4088,11 @@ PPE4 = 15
 PPE5 = 25
 PPE6 = 40
 PPE7 = 60
+!if FROOM > 1 {
+PPV	= * - 8			; (FROOM 2) the end-game row only: PPEV runs in the end game only
+} else {
 PPV	!byte 0, 0, 5, 10, 15, 25, 40, 0
+}
 	!byte 0, 0, PPE3, PPE4, PPE5, PPE6, PPE7, 0
 
 ; PCMK (after MAKE) / PCUM (after UNMAKE): the piece counts EPCN by code; EPD the sign ($FF make,
@@ -4220,6 +4350,9 @@ SE2	txa
 	sta VTAB2+$280,x
 SE3	dex
 	bpl SE2
+!if FRCT {
+	jsr RCBLD		; (FRCT) the root's tables, before CALCSC sums SCORE from them
+}
 	jmp CALCSC
 
 ;*** B2: Zobrist key and repetitions ***
@@ -4236,6 +4369,9 @@ SE3	dex
 ; once by MAIN from the load image; INITT does not call it.
 !if STREL = 0 {
 !source "engine/zinit.a"		; ZINIT, ZRND (STREL: run once at start from the load image, chess64.a)
+!if FRCT {
+!source "engine/rcinit.a"	; (FRCT) RCINIT, RCBLD and its pieces (the programs: chess64.a)
+}
 }
 ZORM	!byte 0, 8, $80, $88
 ; ZCEP: ZK ^= the keys of CASTL (ZCE entry 0-15) and EPSQ (entry 16 + file; $CC, "none", gives 16 + 12, an
@@ -4324,6 +4460,18 @@ RPOFF	= * + 1			; (FPRT) the operand: 1 in a game search, 0 in a ponder search (
 	lda NPLY		; PT2 = ZGK + NPLY - (RI - PLY); stop below the game's start
 	sec
 	sbc ZT
+!if ZGKR {
+	tax			; (ZGKR) the ring's index; the borrow below tells a position before the game's first
+	lda NPLY+1
+	sbc #0
+	bcc RPNO
+!for .b, 0, 3 {
+	lda ZGK + $100 * .b,x
+	cmp ZK + .b
+	bne RPN
+}
+	beq RPYES
+} else {
 	sta PT2
 	lda NPLY+1
 	sbc #0
@@ -4341,6 +4489,7 @@ RPOFF	= * + 1			; (FPRT) the operand: 1 in a game search, 0 in a ponder search (
 	cpx #4
 	bne -
 	beq RPYES
+}
 
 ;*** B3: transposition table ***
 ;
@@ -4738,6 +4887,8 @@ SON	= $80			; a straight line, one step
 				; cross one: its place follows the code before it, which differs by machine
 KMSK	!byte 0, SWP, SKN, SKG, 0, SDF | SDN, SOF | SON, SDF | SOF | SDN | SON
 } else {
+!if (* & $ff) > $f0 { !align $ff, 0, 0 }	; (the C64) the same where the 16 bytes would cross a page: first at LV 74, in the
+				; bot form (4 bytes of 0); never in a C64 form before
 KMSK	!byte 0, SWP, SKN, SKG, 0, SDF | SDN, SOF | SON, SDF | SOF | SDN | SON
 }
 	!byte 0, SBP, SKN, SKG, 0, SDF | SDN, SOF | SON, SDF | SOF | SDN | SON
@@ -4776,8 +4927,17 @@ TTCLR	lda #0
 	bne -
 	rts
 } else {
-; (TTNB > 1) every bank's 14 pages, bank by bank (X = the bank, TTBKP its first page).
-TTCLR	ldx #TTNB - 1
+!ifndef TTBK1 { TTBK1 = $d000 }
+; (LEO VII.4, TTNB 2 with TTAX) TTK1C, TTK1D: the second bank's depth plane, slots 0 and 1. Every access to that bank
+; names its page itself (TPB1, TSB1), so the last two pages may lie apart from the other twelve; unset they follow them.
+; The C64 forms put the twelve at $8000 and the two at $9800 and $9C00 (chess64.a).
+!ifndef TTK1C { TTK1C = TTBK1 + $c00 }
+!ifndef TTK1D { TTK1D = TTK1C + $100 }
+!if (TTK1C != TTBK1 + $c00) | (TTK1D != TTBK1 + $d00) { TTSPL = 1 } else { TTSPL = 0 }
+!if <TTK1C | <TTK1D { !error "TTK1C and TTK1D must be page-aligned" }
+!if TTSPL & ((TTNB != 2) | (1 - TTAX)) { !error "a bank in pieces is written for TTNB 2 with TTAX (TTP walks over whole banks)" }
+; (TTNB > 1) every bank's 14 pages, bank by bank (X = the bank, TTBKP its first page); a bank in pieces piece by piece.
+TTCLR	ldx #TTNB - 1 + 2 * TTSPL
 	+ttopen
 --	lda TTBKP,x
 	sta ZPTR+1
@@ -4791,7 +4951,11 @@ TTCLR	ldx #TTNB - 1
 	lda ZPTR+1
 	sec
 	sbc TTBKP,x
+!if TTSPL {
+	cmp TTBKN,x		; this piece's pages done?
+} else {
 	cmp #14			; 14 pages done?
+}
 	lda #0
 	bcc -
 	dex
@@ -4801,10 +4965,14 @@ TTCLR	ldx #TTNB - 1
 ; TTBKP: the first page of each bank (bank b = key byte 1 & (TTNB - 1)). Every base is a multiple of 4 pages,
 ; so TTFIND forms the four pages it reads by ORA (base | 1, | 2, | 3).
 !ifndef TTBK0 { TTBK0 = TTB }	; bank 0's base may move too (TT128: into bank 1)
-!ifndef TTBK1 { TTBK1 = $d000 }
 !ifndef TTBK2 { TTBK2 = $e000 }
 !ifndef TTBK3 { TTBK3 = $f000 }
+!if TTSPL {
+TTBKP	!byte >TTBK0, >TTBK1, >TTK1C, >TTK1D
+TTBKN	!byte 14, 12, 1, 1		; TTCLR's pages from each
+} else {
 TTBKP	!byte >TTBK0, >TTBK1
+}
 !if TTNB >= 4 { !byte >TTBK2, >TTBK3 }
 !if TTNB = 8 { !byte >TTBK4, >TTBK5, >TTBK6, >TTBK7 }
 !if (TTBK0 & $3ff) | (TTBK1 & $3ff) | (TTBK2 & $3ff) | (TTBK3 & $3ff) { !error "TTNB: bank bases must be multiples of 4 pages" }
@@ -4905,6 +5073,13 @@ TTPRB	ldx PLY
 	sta TTBF,x
 	sta TTMF
 	ldx ZK
+}
+!if TTNB = 2 {
+	lda ZK+1		; (TTNB 2) the second bank: key byte 1's bit 0, its own copy of the reads (TPB1)
+	lsr
+	bcc +
+	jmp TPB1
++
 }
 	lda TTB,x		; slot 0: key bytes 2 and 3
 	cmp ZK+2
@@ -5046,6 +5221,109 @@ TPA	+mvw RV, ALPHA
 TPMISS	clc
 	+ttclose
 	rts
+!if TTAX & (TTNB = 2) {
+; (LEO VII.4, TTNB 2 with TTAX) The second bank's copies of the probe's and the store's plane accesses, at TTBK1. A
+; copy per bank instead of operands patched per call: 9 cycles a probe for the bank test (12 for bank 1), where
+; patching four to fourteen operand bytes would cost 30 to 80. The rules are bank 0's, line for line.
+TPB1	lda TTBK1,x		; slot 0
+	cmp ZK+2
+	bne +
+	lda TTBK1+$200,x
+	cmp ZK+3
+	bne +
+	lda TTBK1+$400,x
+	sta TTMF
+	lda TTBK1+$600,x
+	sta TTMT
+	lda TTBK1+$800,x
+	sta TV
+	lda TTBK1+$a00,x
+	sta TV+1
+	lda TTK1C,x
+	jmp TPDEP
++	lda TTBK1+$100,x	; slot 1
+	cmp ZK+2
+	bne TPMISS
+	lda TTBK1+$300,x
+	cmp ZK+3
+	bne TPMISS
+	lda TTBK1+$500,x
+	sta TTMF
+	lda TTBK1+$700,x
+	sta TTMT
+	lda TTBK1+$900,x
+	sta TV
+	lda TTBK1+$b00,x
+	sta TV+1
+	lda TTK1D,x
+	jmp TPDEP
+TSB1	lda TTBK1,x		; the store: a slot holds the position?
+	cmp ZK+2
+	bne +
+	lda TTBK1+$200,x
+	cmp ZK+3
+	beq TSBS0
++	lda TTBK1+$100,x
+	cmp ZK+2
+	bne +
+	lda TTBK1+$300,x
+	cmp ZK+3
+	beq TSBS1
++	lda TTK1C,x	; slot 0: another age, or not deeper?
+	eor TB
+	bmi TSBW0
+	lda TTK1C,x
+	and #$1f
+	sta TE
+	lda DEPTH
+	cmp TE
+	bcs TSBBMP
+	lda ZK+2		; deeper there: slot 1, a new entry
+	sta TTBK1+$100,x
+	lda ZK+3
+	sta TTBK1+$300,x
+TSBM1	lda TTMF
+	sta TTBK1+$500,x
+	lda TTMT
+	sta TTBK1+$700,x
+TSBV1	lda TV
+	sta TTBK1+$900,x
+	lda TV+1
+	sta TTBK1+$b00,x
+	lda TB
+	sta TTK1D,x
+	rts
+TSBS1	lda TTMF		; slot 1 holds the position: its move kept when there is none
+	cmp #$ff
+	bne TSBM1
+	beq TSBV1
+TSBS0	lda TTMF		; slot 0 holds it
+	cmp #$ff
+	bne TSBM0
+	beq TSBV0
+TSBBMP
+!for P, 0, 5 {
+	lda TTBK1 + $200 * P, x
+	sta TTBK1 + $200 * P + $100, x
+}
+	lda TTK1C,x
+	sta TTK1D,x
+TSBW0	lda ZK+2		; slot 0, a new entry
+	sta TTBK1,x
+	lda ZK+3
+	sta TTBK1+$200,x
+TSBM0	lda TTMF
+	sta TTBK1+$400,x
+	lda TTMT
+	sta TTBK1+$600,x
+TSBV0	lda TV
+	sta TTBK1+$800,x
+	lda TV+1
+	sta TTBK1+$a00,x
+	lda TB
+	sta TTK1C,x
+	rts
+}
 ; TTSTO: bound A (1 upper, 2 lower, 3 exact), score RV, move TTMF/TTMT, DEPTH; not at DEPTH 0. Slot 0 when it
 ; holds this position, is from an older search, or is not deeper; else slot 1. A missing move keeps the stored
 ; move of the same position.
@@ -5114,6 +5392,13 @@ TS0	lda ZK			; (TTPS) the bucket: ZK & TTBM; a slot holds it? (TTFIND's order: s
 	tax
 } else {
 TS0	ldx ZK			; a slot holds it? (TTFIND's order: slot 0, then slot 1)
+}
+!if TTNB = 2 {
+	lda ZK+1		; (TTNB 2) the second bank (TSB1)
+	lsr
+	bcc +
+	jmp TSB1
++
 }
 	lda TTB,x
 	cmp ZK+2
@@ -6138,9 +6423,11 @@ SRBODY	lda #0			; futility: one ply from the leaves, quiet moves cannot lift a s
 SR1B	jsr SETKIL
 	jmp SRST0
 SR1F
+!if FROOM < 2 {			; (FROOM 2: no path falls through to here)
 	lda #0
 	sta CAPONL
 	jmp SRGEN
+}
 ;  QS: the quiescence node. With FQSC the quiescence ply QSPL counts from the full-width frontier; at QSEVP
 ;  (the reply to a check made at the frontier) a side in check gets every evasion and no stand pat. Else: stand
 ;  pat (EVAL, kept in QSEVL/QSEVH for QSPRN's delta test), BETA cut or ALPHA raised, then the captures only
@@ -6292,6 +6579,58 @@ SPKX
 				; no futility), the delta cut ends the node (QSDCUT, at QSPRN)
 	+qsprn
 SRFUT
+!if FSEEO {
+!if (FTT & FQS & FSEE) = 0 { !error "FSEEO needs FTT, FQS and FSEE" }
+; (LEO VII.4, S1) FSEEO: a losing capture of a full-width node waits until the quiet moves have been searched.
+; MVV-LVA orders captures by the victim first, so a queen that takes a defended pawn was searched at full depth before
+; the first killer. The static exchange evaluation that prunes such captures in the quiescence orders them here: in the
+; capture stage of a node not in check, a capture whose piece is worth more than its victim, whose victim is defended
+; and whose exchange loses (SEE < 0) is not searched but counted; the quiet stage appends it behind its moves (SRDEF).
+; Good captures, killers, quiet moves, losing captures: the order of Crafty and most programs since. CalcSim Chess MSX
+; III.1, the same staged search on the Z80, gained +19.6 [+5.8, +33.5] with it at equal time.
+; The order score holds both pieces: s = $40 + 8 v - a, so s - $39 = 8 v + (7 - a), for the victim's and the capturing
+; piece's codes, whose order is that of the values (the king's is not: his capture of a defended piece is illegal and
+; waits or not without a node's difference). The table move's $FF gives v = 24 and passes as a good capture.
+; The mark is order score 0, which no other entry of a capture stage has; the count is INCHK bits 1-3, which the frame
+; keeps with the stages and no other code reads (an eighth losing capture is searched in its turn).
+	bit INCHK		; the quiet stage is still owed: the capture stage (or the table move's)
+	bvc SRFUT2
+	lda INCHK
+	lsr
+	bcs SRFUT2		; in check
+	and #7
+	cmp #7
+	beq SRFUT2
+	ldy #2
+	lda (MVCUR),y
+	bne SRFUT2		; e.p. and promotions
+	iny
+	lda (MVCUR),y
+	sbc #$38		; (C clear from CMP: - $39)
+	tax
+	and #7
+	eor #7
+	sta TD			; the capturing piece's code
+	txa
+	lsr
+	lsr
+	lsr			; the victim's
+	cmp TD
+	bcs SRFUT2		; worth as much or more
+	ldy #1
+	lda (MVCUR),y
+	jsr ATTOPP
+	beq SRFUT2		; not defended
+	jsr SEE
+	bpl SRFUT2		; the exchange does not lose
+	lda #0
+	ldy #3
+	sta (MVCUR),y
+	inc INCHK
+	inc INCHK
+	jmp SRNEXT
+SRFUT2	lda DEPTH
+}
 	cmp #1			; (A = DEPTH)
 	bne SRMK
 	lda FUTON
@@ -6665,7 +7004,11 @@ SRSTQ
 	jmp SREND		; (long branch)
 +
 	lda INCHK
+!if FSEEO {
+	and #$0f		; (FSEEO) bits 1-3: the captures put off, for SRDEF
+} else {
 	and #1
+}
 	sta INCHK
 	lda DEPTH
 	cmp #1
@@ -6693,16 +7036,25 @@ SRSTQ
 	jsr SETKIL		; (mode 2) every quiet move is futile: the checks among them still (QCHK)
 	lda #0
 	sta CAPONL
+!if FSEEO {
+	sta INCHK		; (FSEEO) out of reach for a quiet move: the losing captures put off are dropped with them
+}
 	sta FUTON		; the checks are not futility-pruned (a DEPTH 1 node's children are quiescence nodes,
 				; which leave FUTON alone)
 	jmp SRQGC
-	jmp SREND
+!if FROOM < 2 {
+	jmp SREND		; (FROOM 2: not reached)
+}
 SRQG	jsr SETKIL
 	lda #0
 	sta CAPONL
 	ldx #0			; in the quiescence: only quiet moves that give check (ADDMV, QCHK)
+!if FROOM {
+	beq +			; (always: DEPTH is 1 or more here, a quiescence node owes no quiet stage)
+} else {
 	lda DEPTH
 	bne +
+}
 SRQGC	lda STM			; (entry with QCHK owed: X = 1 from SRQGF)
 	eor #8
 	asl
@@ -6730,11 +7082,48 @@ SRQGC	lda STM			; (entry with QCHK owed: X = 1 from SRQGF)
 	lda #0
 	sta QSTG
 	sta QCHK
+!if FROOM = 0 {			; (FROOM: a quiescence node owes no quiet stage, DEPTH is 1 or more here)
 	lda DEPTH		; (the TT stage is not run in the quiescence: nothing to drop)
 	bne +
 	jmp SRLOOP		; (long branch)
 +
+}
 	jsr TTDROP
+!if FSEEO {
+; SRDEF (FSEEO): the captures put off are copied from below MVCUR, the node's capture list, to the end of the quiet
+; moves. With order score 0 PICK leaves them to the end. After TTDROP, which fills the table move's place with the
+; list's last entry: appended before it, a losing capture landed among the quiet moves (found by a node difference
+; between two forms of this code, 20 Dec 2026).
+	lda INCHK
+	lsr
+	and #7
+	beq SRDEF9
+	tax			; how many
+	+mvw PT, MVCUR
+SRDEF	lda PT
+	sec
+	sbc #4
+	sta PT
+	bcs +
+	dec PT+1
++	ldy #3
+	lda (PT),y
+	bne SRDEF
+-	lda (PT),y
+	sta (MVPUT),y
+	dey
+	bpl -
+	lda MVPUT
+	clc
+	adc #4
+	sta MVPUT
+	bcc +
+	inc MVPUT+1
++	dex
+	bne SRDEF
+	+mvw MVHI, MVPUT
+SRDEF9
+}
 	jmp SRLOOP
 ; TTDROP: remove the table move tried in the TT stage (TTSF/TTST of this ply, flag & 7 = 0 or 7: the entry TTORD
 ; would match; under-promotions stay) from MVCUR..MVHI: the last entry takes its place
@@ -6791,11 +7180,19 @@ SRST0
 	lda #$ff
 	sta TTSF,x
 	lda TTMF
+!if FTTSQ {
+	tax			; (FTTSQ, calcsim #4594) no table move ($FF), or a from-square off the board: a byte with bit 3
+	and #$88		; or 7 set is none. Only the table's writers kept the square on the board before; no byte and
+	beq +			; no cycle more than the test for $FF alone
+	jmp SRS0N		; (long branch)
++
+} else {
 	cmp #$ff
 	bne +
 	jmp SRS0N		; (long branch)
 +
 	tax
+}
 	lda BRD,x		; an own piece on its from-square?
 	bne +
 	jmp SRS0N		; (long branch)

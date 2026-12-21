@@ -3,6 +3,11 @@
 ; that the C64 bot and exhibit forms can run the parser part (engine/sanpr.a) in the resident high block (CODESH).
 
 
+; (LEO VII.4, the C64 match and bot forms of 2026.6) SAN1 1: the record keeps one byte a ply instead of the text's 8 (SANBUF gives 12 pages to the second bank of the
+; transposition table). SANMV works out the byte, SANTXT writes the text from it and from the ply's entry in GAME, and
+; every text on the screen comes from SANTXT. SANB: bits 0-2 the figurine (TYPEOF; 0: a pawn, none is written), $08 the file of
+; origin is written, $10 the rank, $20 a capture, $40 check, $80 mate. Castling and the promoted piece are in GAME's flag.
+!ifndef SAN1 { SAN1 = 0 }
 !ifndef SPIO { SPIO = 0 }	; (LEO V) the parser overlay: chess64.a sets it; the cores keep the parser resident
 !zone san
 ; ---------------------------------------------------------------- the move in figurine notation
@@ -17,12 +22,15 @@ SANADD	ldx SANP
 +	rts
 ; SANMV: the move entry at MVE in standard algebraic notation (FIDE Laws of Chess, Appendix C) into
 ; SANTMP: piece, disambiguation, capture, destination, promotion, check or mate.
-SANMV	lda #0
+SANMV
+!if SAN1 = 0 {
+	lda #0
 	sta SANP
 	ldx #7
 -	sta SANTMP,x
 	dex
 	bpl -
+}
 	ldy #0
 	lda (MVE),y
 	sta MFRM
@@ -57,6 +65,134 @@ SANMV	lda #0
 	tax
 	lda BRD,x
 	sta CAPC
+!if SAN1 {
++	lda DMPC
+	and #7
+	tax
+	lda TYPEOF,x
+	ldx CAPC
+	beq +
+	ora #$20
++	sta SANB
+	and #7
+	bne +
+	ldx CAPC		; a pawn: its file with every capture, and nothing else
+	beq SANTXT
+	bne .file
++
+	; disambiguation: other legal moves of the same piece kind to the same square
+	lda #0
+	sta T0			; any other
+	sta T1			; one on the same file
+	sta T2			; one on the same rank
+	lda #<MVSTK
+	sta P1
+	lda #>MVSTK
+	sta P1+1
+.dl	lda P1+1
+	cmp MVHI+1
+	bne +
+	lda P1
+	cmp MVHI
+	beq .dd
++	ldy #1
+	lda (P1),y
+	cmp DMTO
+	bne .dn
+	dey
+	lda (P1),y
+	cmp MFRM
+	beq .dn
+	tax
+	lda BRD,x
+	cmp DMPC
+	bne .dn
+	inc T0
+	txa
+	eor MFRM
+	tax
+	and #$07
+	bne +
+	inc T1
++	txa
+	and #$70
+	bne .dn
+	inc T2
+.dn	lda P1
+	clc
+	adc #4
+	sta P1
+	bcc .dl
+	inc P1+1
+	jmp .dl
+.dd	lda T0
+	beq SANTXT
+	ldx T1			; the file is enough, if no other stands on it
+	beq .file
+	lda #$10		; else the rank, if no other stands on that
+	ldx T2
+	beq .or
+	lda #$18
+	!byte $2c
+.file	lda #$08
+.or	ora SANB
+	sta SANB
+; SANTXT: SANTMP (SANP bytes) = the text of the move MFRM, DMTO, MFLG with the byte SANB. Clobbers A, X, Y.
+SANTXT	ldy #0
+	sty SANP
+	bit MFLG
+	bvc .nocas
+	ldy #5			; 0-0-0 (FIDE Laws, Appendix C: zeros), or to the g file
+	lda DMTO
+	and #4
+	beq .cas
+	ldy #3			; 0-0
+.cas	tya
+	lsr
+	lda #$30		; an odd place: a zero
+	bcs +
+	lda #$2d
++	jsr SANADD
+	dey
+	bne .cas
+	beq .sign
+.nocas	lda SANB
+	and #7
+	beq +
+	ora #$80
+	jsr SANADD
++	lda SANB
+	and #$08
+	beq +
+	lda MFRM
+	jsr SANFILE
++	lda SANB
+	and #$10
+	beq +
+	lda MFRM
+	jsr SANRANK
++	lda SANB
+	and #$20
+	beq +
+	lda #$18		; x
+	jsr SANADD
++	jsr SANDEST
+	lda MFLG		; promotion: the new piece's figurine
+	and #7
+	beq .sign
+	tax
+	lda TYPEOF,x
+	ora #$80
+	jsr SANADD
+.sign	bit SANB
+	bmi +
+	bvc ++
+	lda #$2b		; +
+	!byte $2c
++	lda #$23		; #
+	jmp SANADD
+++	rts
+} else {
 +	lda MFLG
 	and #$40
 	beq .nocas
@@ -163,6 +299,7 @@ SANMV	lda #0
 	lda #$18
 	jsr SANADD
 +	jmp SANDEST
+}
 ; SANDEST: the destination square DMTO, file and rank.
 SANDEST	lda DMTO
 	jsr SANFILE

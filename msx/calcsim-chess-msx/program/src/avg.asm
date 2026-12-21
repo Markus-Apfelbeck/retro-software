@@ -198,12 +198,20 @@ AVLEN   EQU     AVEND - AVCODE
         ASSERT  HIGH AVCODE = 0CEh, "main.asm copies from AVCODE until bit 4 of the high byte is set (D000h)"
         ASSERT  HIGH LEVSEC = HIGH (LEVSEC + 6)
 
+        IF XAVERIV
+        INCLUDE "datload.asm"           ; the loader of the data files waits behind this code in VRAM (DLVRAM)
+        ENDIF
+
 ; AVPUT: the code into VRAM page 0, behind the sprite attributes (init-only, from VDPINIT)
 ;   Clobbers: AF, B, C, DE, HL.
 AVPUT:  ld      hl,AVVRAM
         call    VWADDR
         ld      hl,AVSRC
+        IF XAVERIV
+        ld      de,AVLEN + DLLEN + XTLEN
+        ELSE
         ld      de,AVLEN
+        ENDIF
 .c:     ld      a,(hl)
         out     (VDPD),a
         inc     hl

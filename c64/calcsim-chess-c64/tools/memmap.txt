@@ -79,15 +79,33 @@ region sta.code         STARUN       STAEND         ui:end   when has('STARUN') 
 region kload.run        KLRUN        KLEND          ui:end   when FSTDISK
 region sanp.run         SPRUN        SPOEND         ui:san   when SPIO   # move entry only: a ponder search compares the line with PONSAN and ends (miss) before VISITOR parses
 # ---------------- $8000-$BFFF
-region sanbuf           SANBUF       SANBUF+$c80    res
+region sanbuf           SANBUF       SANBUF+$c80    res      when not SAN1
+region san1lo           SAN1LO       SAN1LO+SAN1N   res      when SAN1        # (LV 74) the move list's bytes, plies 0-127
+region san1hi           SAN1HI       $e000          res      when SAN1        # (LV 74) plies 128-399, under I/O
+region ttb1             TTBK1        TTBK1+$c00     res      when TTNB == 2   # (LV 74) the table's second bank: its first six planes
+region ttb1c            TTK1C        TTK1C+$100     res      when TTNB == 2   # its depth plane, slot 0
+region ttb1d            TTK1D        TTK1D+$100     res      when TTNB == 2   # and slot 1
 region cpcold           CPCOLD       CPCOLD+CPCOLD1-CPCOLD0 res when FCOP
 region hires            HIRUN        HIEND          res main when CODEHI   # the resident high block (its code)
 region hicopy           HIEND        HIRUN+$300     start main when CODEHI   # MAIN's copy writes all 3 pages; the rest is free after the start-up
 region avoid            AVRUN        AVEND          res main when has('AVLD')   # (LEO VII.2) RAVOID and the avoid list AVT in the high block's copy
 region engcells         $8fa0        $9000          res                     # FEP, FMU, FPP, VK*, KQ, FKZ cells
-region zob              ZOB          ZOB+$1000      res
-region zgk              ZGK          ZGK+$800       res
-region zce              ZCE          ZCE+$100       res
+region zob              ZOB          ZOB+$1000      res      when not ZROOM
+region zob0             ZOB+$100     ZOB+$400       res      when ZROOM       # (LV 74) the keys: pages 1-3 of each plane
+region zob1             ZOB+$500     ZOB+$800       res      when ZROOM
+region zob2             ZOB+$900     ZOB+$c00       res      when ZROOM
+region zob3             ZOB+$d00     ZOB+$1000      res      when ZROOM
+region zra              ZRA          ZRAEND         res main when ZROOM       # (LV 74) the program's pieces in the planes' first pages
+region zrb              ZRB          ZRBEND         res main when ZROOM
+region zgk              ZGK          ZGK+4*ZGKST    res                     # (LV 74) ZGKR: a ring of 256 positions, $400; else $800
+region zce              ZCE          ZCE+$100       res                     # (FRCT: RCBLD's tables lie in its entries 33-63)
+region rcbld1           RCP1         RCP1E          res main when FRCB    # (LV 74) RCBLD's pieces, Black's N, B, R, Q tables, VTAB2's pages
+region vtabb            VTABB+$80    VTABB+$280     res      when FRCB
+region rcbld2           RCP2         RCP2E          res main when FRCB
+region rcbld4           RCP4         RCP4E          res main when FRCB
+region rcbld5           RCP5         RCP5E          res main when FRCB
+region rcbld6           RCP6         RCP6E          res main when FRCB
+region vtpu             VTPU         VTPU+16        res main when FRCB
 region zks              ZKS          ZKS+ZKSPL*UPL  res
 region searchcells      $aa00        $ac00          res
 region hist             HIST         HIST+$400      res      when FHIST
@@ -146,6 +164,8 @@ load g8                 G8LD         G8LD+G8END-$cca0 when has('G8LD')
 load startup            STARTLD      STARTEND       when STREL
 load hires              HILD         HILD+HILEN     when CODEHI
 load codeg              CGLD         CGLD+CGLEN     when CODEG
+load zra                ZRALD        ZRALD+ZRAEND-ZRA when ZROOM
+load zrb                ZRBLD        ZRBLD+ZRBEND-ZRB when ZROOM
 load avoid              AVLD         AVLD+AVLEN     when has('AVLD')
 load sta                STALD        STALD+STAEND-STARUN when has('STALD')
 load sav                SAVLD        SAVLD+SAVEND-SAVRUN when has('SAVLD')

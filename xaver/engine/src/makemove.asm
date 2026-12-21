@@ -2420,7 +2420,8 @@ SIDEOK: SIDEOKB
         ENDIF
 ; SETEND: ENDG = 80h (the end-game king table) when both sides qualify by
 ; SIDEOK, else 08h.
-SETEND: ld      c,0
+        MACRO   SETENDB                 ; (SETEND's body: assembled here, or with FOVM in ovl.asm)
+        ld      c,0
         call    SIDEOK
         ld      (MTMP),a
         ld      c,16
@@ -2432,3 +2433,7 @@ SETEND: ld      c,0
         ld      a,80h
 .se1:   ld      (ENDG),a
         ret
+        ENDM
+        IF !FOVM
+SETEND: SETENDB
+        ENDIF
