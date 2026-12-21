@@ -9,7 +9,8 @@ R800 (MSX).
 |---|---|---|---|
 | CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | runs Willi I; its front end follows in `next/calcsim-chess-next/` |
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
-| CalcSim Chess Amiga | A500 to A4000 | 68000 to 68060 | planned |
+| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi II light, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
+| CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
 | CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
@@ -35,7 +36,10 @@ tests/              signatures.json (the versions' signatures), check.py, the pe
   m68k/             the engine freestanding on the 680x0 models of tools/m68k-run: run.py, identity.c,
                     a small C library (libc.c), the start-up code and the linker script
 tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
-                    for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py
+                    for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py;
+                    elf2hunk.py (an ELF to an AmigaOS load file) and mkadf.py (an AmigaDOS disk)
+amiga/              CalcSim Chess Amiga 500: the front end (a500.c), the AmigaOS layer (amigaos.s,
+                    amigaos.c), the linker script, build.py (program and disk) and test.py (its game)
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
                     ABI.md (the routines' C and register entries)
 build.sh, Makefile  the host build and every check
@@ -107,6 +111,74 @@ against Willi II as released, each side with the nodes the same 68040 time buys:
 king attack cost more time than they gain even when evaluated lazily (-25.3 Elo [-37.0, -13.8]),
 and the full profile without them, LazyEval on, is **+180.0 Elo [+168.1, +192.2]** stronger than
 Willi II at equal 68040 time (2,726 games). Its clocks a node on the 68040 are about Willi I's.
+
+## CalcSim Chess Amiga 500
+
+`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II light**: an AmigaDOS program and a
+bootable 880 KB disk for an Amiga 500 with Kickstart 1.3 and 1 MB of memory (512 KB of chip memory
+and the 512 KB expansion). The engine is the Willi III tree in its light profile, which on the
+68000 searches as Willi II light did, node for node, and is named for that version.
+
+**Why the light profile.** The full profile differs from the light one by the table in the
+quiescence and the continuation history. The continuation history's table alone (1,179,648 bytes)
+is larger than the machine's whole megabyte, and the table in the quiescence lost at equal 68000
+time with a small table (section "Profiles"). The light profile is also the one measured as the
+stronger at equal time on the 68000.
+
+**Memory.** The program is 118,544 bytes of code and 210,596 bytes of uninitialised data (the
+board, the pawn table, the search's tables); it takes a stack of 96 KB from the system for itself
+and the transposition table from the heap. The table is 256 KB (`-DWILLI_TT_KB=256`): what the
+megabyte leaves room for beside Kickstart, the CLI and the program, with about 250 KB still free
+(`willi mem` on the emulated A500 after the start: 196,296 bytes of chip memory and 57,848 bytes
+of other memory).
+
+**The stack's floor.** The A500 build limits how deep the search's frames may go: 72 KB below the
+program's start (`search_stack_floor`, set in `amiga/a500.c`), with the last 24 KB of the 96 KB
+stack left for the quiescence and the evaluation below the deepest search frame. A node of the
+search below that floor is scored like a node at the ply limit, by the evaluation alone. A frame of
+the search takes about 4.5 KB on the 68000, and iterative deepening inside a node (IID) can stack
+about d/2 of them at one node of depth d. In lost endgames a 15 s search runs its iterations to
+depth 75-119 and, without the floor, needed 335-528 KB of stack on m68k-run's 68000. On the A500
+model, the first gate against The Chessmaster 2000 lost six of 20 games this way: the program
+stopped answering. With the floor, the same six positions are answered on the 68000 model with at
+most 77,825 bytes of stack, in 4.6-15.0 s, and 26 positions sampled from the gate's games reached at
+most 56,785 bytes. Above the floor the search is unchanged, node for node, so the bench signatures
+hold. Every other target has no floor.
+
+Willi II light with 256 KB has its own signatures in `tests/signatures.json`
+(bench d4 51,099 nodes 40a5932c). Against itself with a 64 KB table, 150 openings each with both
+colours (300 games a point), the 256 KB table scored 0.522 at 4,096 nodes a move (+15 Elo
+[-18, +48]), 0.540 at 16,384 (+28 [-4, +61]), 0.543 at 65,536 (+30 [+1, +60])
+and at 262,144 +64 Elo [+36, +94].
+
+**Speed.** On the project's A500 model (`exhibits/amiga` of CalcSim, PAL, 7,093,790 Hz, Kickstart
+1.3, the program loaded from its disk), measured with the program's own clock (dos `DateStamp()`,
+steps of 20 ms):
+
+| Measurement | A500 model | m68k-run 68000 model, 1 MB |
+|---|---|---|
+| `willi bench 4` (51,099 nodes) | 342 nodes a second (149.1 s) | 365 (139.8 s) |
+| `willi nps 60`, the start position | 244 nodes a second (14,720 nodes, depth 6) | 266 |
+| `willi nps 60 -b`, the display's bitplanes off | 250 nodes a second (15,040 nodes) | |
+
+The program and its data lie in the expansion memory at $C00000, which the A500 reaches over the
+chip bus, so the display's fetches take cycles from the engine; m68k-run's model has no chip bus.
+A search given 10 s took 10.1 s on both, and one given 60 s took 60.1 s: the engine looks at the
+clock every 32 nodes, in the quiescence's assembly as in the C (`QsEnv.poll_mask`). The reply also
+takes the time in which the program prints its board on the console: in games at 2 s a move, 3.36 s
+passed on average from the last key to the reply, of which 2.07 s were search (8 moves).
+
+**Playing.** The disk starts `willi play`: the engine plays Black, 15 s a move. Moves are typed as
+`e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
+`fen FEN`, `engine white|black|none`, `time S`, `depth D`, `position`, `board` and `quit`. The
+program announces checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient
+material. At the CLI, `willi bench D`, `willi nps S [-b]` and `willi mem` measure. The program
+also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
+test harness reads without reading the screen.
+
+`python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
+(`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
+a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
 ## Versions and signatures
 

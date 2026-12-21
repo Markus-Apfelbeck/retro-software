@@ -60,6 +60,7 @@
 #define ASM_QS_IN_CHECK 60
 #define ASM_QS_OPT_DELTA 64
 #define ASM_QS_OPT_SEE_QS 68
+#define ASM_QS_POLL_MASK 72
 #define ASM_CI_CHECKERS 0
 #define ASM_CI_CHECKER 4
 #define ASM_CI_NPINS 8
