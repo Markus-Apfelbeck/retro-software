@@ -20,14 +20,15 @@ unchanged.
 - **PartialRoot on** (UCI option PartialRoot): when the clock or a node limit stops an iteration,
   Willi used to play the move of the last iteration it had finished. In games with a node budget the
   last finished iteration ended at a median 61 % of the budget (quartiles 42 % and 79 %), so about
-  two fifths of every move's nodes went into an iteration whose result was not used. Now, where the stopped iteration has searched a root move to its end above the
-  previous best (a full window at the iteration's depth, not the root's internal deepening), that
-  move is played; its expected reply is not known, so no ponder move is given. The rule is the
+  two fifths of every move's nodes went into an iteration whose result was not used. Now, where
+  the stopped iteration has searched a root move to its end above the previous best (at the
+  iteration's depth, not in the iterative deepening inside the root node), that move is played;
+  its expected reply is not known, so no ponder move is given. The rule is the
   "partial iteration" of Slate and Atkin's CHESS 4.5.
-- **Against Willi II light as released** (retro-software #106), both the light profile with the
-  A500's 256 KB table, 3,500 nodes a move (the A500's 15 s), registered before its first game
-  (calcsim-native prereg/willi-confirm-light211), on openings no earlier test of PartialRoot had
-  played: 17,374 games, score 0.559, **+41.1 Elo [+37.1, +45.0]** (SPRT H0 0, H1 5: accepted).
+- **Against Willi II light as released** (20 Dec 2026), both the light profile with the
+  A500's 256 KB table, 3,500 nodes a move (the A500's 15 s), registered before its first game,
+  on openings no earlier test of PartialRoot had played: 17,374 games, score 0.559,
+  **+41.1 Elo [+37.1, +45.0]** (SPRT H0 0, H1 5: accepted).
 - **Signatures:** the fixed-depth bench is unchanged (it never stops in an iteration). The new
   `willi benchnodes N` stops each bench position after N nodes: Willi II.1 light n5000 46,110 nodes
   bcf46fef (DS90 configuration 45,247 nodes 3b734fee); Willi II light, the same build with
