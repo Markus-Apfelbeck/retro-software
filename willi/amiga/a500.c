@@ -350,22 +350,35 @@ static const char *const reason_text[] = {
 };
 static const char *const result_text[] = { "", "1-0", "0-1", "1/2-1/2" };
 
+/*
+ * The board as one block of text, written by one dos Write(). The console takes each Write()
+ * as a packet to its handler task and back: on the A500 at 7 MHz the board's 84 printf() calls,
+ * one a square, took about 1.2 s (the driver's machine time per move at 2 s a move was 3.3 s
+ * against 2.05 s of search, 20 Dec 2026), and that time is the program's own in a timed game.
+ * The text is the same, character for character.
+ */
 static void show_board(void)
 {
+    char text[400], *o = text;
     int r, f;
-    printf("\n   +-----------------+\n");
+    o += sprintf(o, "\n   +-----------------+\n");
     for (r = 7; r >= 0; r--) {
-        printf(" %d |", r + 1);
+        *o++ = ' ';
+        *o++ = (char)('1' + r);
+        *o++ = ' ';
+        *o++ = '|';
         for (f = 0; f < 8; f++) {
             int p = SQUARES(&board)[SQ(f, r)];
             char c = (char)(p == EMPTY ? ((r + f) & 1 ? ' ' : '.') : " PNBRQK"[KIND(p)]);
             if (p != EMPTY && COLOUR(p) == BLACK)
                 c = (char)(c - 'A' + 'a');
-            printf(" %c", c);
+            *o++ = ' ';
+            *o++ = c;
         }
-        printf(" |\n");
+        o += sprintf(o, " |\n");
     }
-    printf("   +-----------------+\n     a b c d e f g h\n");
+    sprintf(o, "   +-----------------+\n     a b c d e f g h\n");
+    fputs(text, stdout);
 }
 
 static void prompt(void)
