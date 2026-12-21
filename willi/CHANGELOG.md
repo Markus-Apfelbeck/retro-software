@@ -23,7 +23,8 @@ that machine's table and budget. The full profile (Willi III.1) has had QSearchT
   table, at equal 68000 time: 3,244 nodes a move with QSearchTT against 3,500 without (about the
   A500's 15 s), by the clocks a node of m68k-run's exact 68000 model with every routine on (bench d4
   20,665 with QSearchTT, whose probes and stores run in C, against 19,152: 1.079). Registered before
-  its first game, on openings that no test had played: @@CONF_LONG@@ (SPRT H0 0, H1 5: accepted).
+  its first game, on openings that no test had played: 23,424 games, score 0.557,
+  **+39.4 Elo [+35.7, +43.2]** (SPRT H0 0, H1 5: accepted).
 - **Background:** the test that found it, on other openings, gave +36.9 Elo [+33.2, +40.7] (23,690
   games). At a 64 KB table and 10,000 nodes a move the option had lost (−3.8 Elo [−8.6, +0.9],
   Willi II), which is why the light profile left it out; with the larger table and the smaller
