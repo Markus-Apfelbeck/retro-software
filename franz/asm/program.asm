@@ -11,6 +11,8 @@ FIELDS  EQU 60          ; ticks a second
         ORG $E000
 PROG    EQU *
 ENTRY   ORCC #$50
+        CLRA
+        TFR A,DP
         LDS #STACK
         JSR VIDEO
         IF H6309
@@ -42,16 +44,59 @@ EN1     EQU *
         STX >$0001
         LDX #0
         STX >TICKS
-        LDD #15*FIELDS
-        STD LEVEL
         LDA #8                  ; the interrupt at the lower border
         STA >$FF92
         LDA #$68                ; map on, IRQ on, page $FE00 constant
         STA >$FF90
-        ANDCC #$EF
+        JSR ALIVE               ; a game from before a RESET?
+        BEQ RESUME
+        LDX #VARS1              ; no: a clean start
+EN2     CLR ,X+
+        CMPX #VARSEND
+        BNE EN2
+        LDD #15*FIELDS
+        STD LEVEL
         LDA #1
         STA FRANZ               ; Franz has Black
-        CLR FLIP
+        ANDCC #$EF
+        BRA NEWGAME
+RESUME  ANDCC #$EF
+        LDD PLYNO1
+        JMP REPLAY
+
+; ALIVE: Z set: the variables hold a game that a RESET has interrupted: the mark is there, the sum over the moves is right, and on an
+; HD6309 the register V still has what this program put there; V loses it only with the power.
+ALIVE   EQU *
+        IF H6309
+        TFR V,D
+        CMPD #MARK
+        BNE AL9
+        ENDIF
+        LDD MARKED
+        CMPD #MARK
+        BNE AL9
+        LDD PLYNO1
+        CMPD #MAXGAME
+        BHI AL8
+        BSR SUMUP
+        CMPD GAMESUM
+        BNE AL9
+        ORCC #4
+AL9     RTS
+AL8     ANDCC #$FB
+        RTS
+MARK    EQU $F309
+; SUMUP: D = the sum over the moves played, the level and the sides.
+SUMUP   LDY PLYNO1
+        LDX #GAME
+        LDD LEVEL
+        ADDD FRANZ              ; and FLIP
+SU1     LEAY 0,Y
+        BEQ SU2
+        ADDD ,X++
+        LEAY -1,Y
+        BRA SU1
+SU2     RTS
 
 ; ==== a game =========================================================================================================
 NEWGAME LDS #STACK
@@ -64,6 +109,13 @@ NEWGAME LDS #STACK
         STX CLOCKS+6
         JSR LAYOUT
 TURN    LDS #STACK
+        JSR SUMUP               ; what a RESET will be checked against
+        STD GAMESUM
+        LDD #MARK
+        STD MARKED
+        IF H6309
+        TFR D,V
+        ENDIF
         JSR DRAWBD
         LDD >TICKS
         STD SINCE
@@ -108,7 +160,7 @@ AS3     TST OVER
         JSR PROMPT
         PULS D
         JSR DOMOVE
-        BRA TURN
+        JMP TURN
 AS4     LDX #TNOMOVE
         JSR SAY
         BRA ASK
@@ -117,6 +169,12 @@ WORDS   FDB NEWGAME
         FCB 0
         FDB CGO
         FCC "go"
+        FCB 0
+        FDB CHAND
+        FCC "hand"
+        FCB 0
+        FDB CHELP
+        FCC "help"
         FCB 0
         FDB CFLIP
         FCC "flip"
@@ -132,9 +190,12 @@ WORDS   FDB NEWGAME
 CGO     CLR TYPED
         JSR PROMPT
         LDA MOVER               ; Franz takes the side to move
-        STA FRANZ
+CGO1    STA FRANZ
         JSR NAMES
         JMP TURN
+; CHAND: both sides are moved by hand.
+CHAND   LDA #2
+        BRA CGO1
 CFLIP   LDA FLIP
         EORA #1
         STA FLIP
@@ -168,6 +229,7 @@ CT2     LDA NUM
         CMPD #0
         BEQ CT3
         STD LEVEL
+        JSR SHOWLEV
 CT3     JMP TURN
 
 ; CBACK: the last two half-moves are taken back: the game is played again without them.
@@ -175,7 +237,8 @@ CBACK   LDD PLYNO1
         SUBD #2
         BPL CB1
         LDD #0
-CB1     STD UNTIL
+CB1     EQU *
+REPLAY  STD UNTIL               ; the first D half-moves again from the start
         JSR FRESH
         LDD #0
         STD PLYNO1
@@ -190,6 +253,39 @@ CB2     LDD PLYNO1
         JSR PLAYMV
         BRA CB2
 CB3     JMP TURN
+
+; CHELP: the help page, until a key goes down.
+CHELP   JSR WIPE
+        LDX #HELP
+        LDU #SCREEN+10*LINE+10
+        LDA #17                 ; lines
+HE1     PSHS A
+        PSHS U
+        JSR PRINT
+        PULS U
+        LEAU 10*LINE,U
+        PULS A
+        DECA
+        BNE HE1
+HE2     JSR GETKEY
+        JSR LAYOUT
+        LDX #TYPED              ; the line begins again
+        STX CURSOR
+        CLR ,X
+        JMP TURN
+
+; SHOWLEV: the last line: seconds a move, and where help is.
+SHOWLEV LDD LEVEL
+        STD NUM+2
+        LDD #0
+        STD NUM
+        LDD #FIELDS
+        JSR DIVIDE
+        LDU #TLEVEL
+        JSR DEC3
+        LDX #TLEVEL
+        LDU #SCREEN+184*LINE+100
+        JMP PRINT
 
 ; FRESH: the start position, an empty table and history.
 FRESH   LDX #START
@@ -214,6 +310,7 @@ SEARCHM LDX #TTHINKS
         STA >MAXDEP
         LDD LEVEL
         STD >TLIMIT
+        CLR STOPKEY
         JSR THINK
         LDD >TICKS
         SUBD SINCE
@@ -733,7 +830,11 @@ RD1     CLR ,X
         JSR PROMPT
 RD2     JSR GETKEY
         LDX CURSOR
-        CMPA #13
+        CMPA #1                 ; F1
+        BNE RD2A
+        LEAS 2,S
+        JMP CHELP
+RD2A    CMPA #13
         BEQ RD9
         CMPA #8
         BNE RD3
@@ -760,18 +861,16 @@ PROMPT  LDX #TPROMPT
         LDX #TCURSOR
         JMP PRINT
 
-; GETKEY: A = the next key that goes down. The matrix is looked at once a tick, so a contact that bounces is seen once.
-GETKEY  LDA >TICKS+1
-        CMPA TICKED
+; GETKEY: A = the next key. The interrupt has put it aside, so nothing typed while the program draws is lost.
+GETKEY  JSR CLOCKUP
+        LDB KEYOUT
+        CMPB KEYIN
         BEQ GETKEY
-        STA TICKED
-        JSR CLOCKUP
-        BSR SCAN
-        CMPA HELD
-        BEQ GETKEY
-        STA HELD
-        TSTA
-        BEQ GETKEY
+        LDX #KEYBUF
+        LDA B,X
+        INCB
+        ANDB #7
+        STB KEYOUT
         RTS
 ; SCAN: A = the key that is down, 0: none. (SM 5.6: a column is asked by a 0 at port B, a key answers with a 0 at port A.)
 SCAN    LDX #KEYS
@@ -803,14 +902,38 @@ KEYS    FCC "@abcdefg"
         FCB 'x,'y,'z,0,0,8,0,32
         FCC "01234567"
         FCC "89:;,-./"
-        FCB 13,0,0,0,0,0,0,0
+        FCB 13,0,3,0,0,1,0,0    ; ENTER, BREAK, F1
 
-; TICK: the interrupt at the lower border, sixty times a second. It touches nothing but the counter. Works in both maps.
+; TICK: the interrupt at the lower border, sixty times a second: the counter, and the keyboard. It works in both maps. With no key
+; down it asks all columns at once and is done; a contact that bounces is seen once, because the next look is a sixtieth later.
 TICK    LDA >$FF92              ; reading the register takes the request back
         LDX >TICKS
         LEAX 1,X
         STX >TICKS
-        RTI
+        CLR >$FF02
+        LDA >$FF00
+        COMA
+        ANDA #$7F
+        BEQ TI2
+        BSR SCAN
+        CMPA HELD
+        BEQ TI9
+        CMPA #3                 ; BREAK is for the search
+        BNE TI1
+        STA STOPKEY
+        BRA TI2
+TI1     TSTA
+        BEQ TI2
+        LDX #KEYBUF
+        LDB KEYIN
+        STA B,X
+        INCB
+        ANDB #7
+        CMPB KEYOUT             ; full: this one is lost
+        BEQ TI2
+        STB KEYIN
+TI2     STA HELD
+TI9     RTI
 
 ; WHILE: the search calls this every sixteen nodes: the clock on the screen, BREAK for "move now".
 WHILE   LDD >TICKS
@@ -821,11 +944,8 @@ WHILE   LDD >TICKS
         PSHSW
         ENDIF
         PSHS Y,U,DP
-        LDA #$FB                ; BREAK: column 3, row 7
-        STA >$FF02
-        LDA >$FF00
-        BITA #$40
-        BNE WH1
+        LDA STOPKEY
+        BEQ WH1
         LDD #0
         STD >TLIMIT
 WH1     BSR CLOCKUP
@@ -941,8 +1061,8 @@ MAP1    FCB $38,$30,$31,$32,$33,$34,$35,$3F
 ; background, light and dark square, the last move's two, dark and light of the pieces, text, bright text, green
 PALETTE FCB $01,$35,$22,$33,$14,$00,$3F,$38,$34,$17,$3F,$3F,$3F,$3F,$3F,$3F
 
-; LAYOUT: an empty screen, the board's border, names.
-LAYOUT  LDA #1
+; WIPE: an empty screen.
+WIPE    LDA #1
         STA >TASK
         IF H6309
         LDX #ZERO
@@ -957,6 +1077,10 @@ LA1     STD ,X++
         BNE LA1
         ENDIF
         CLR >TASK
+        RTS
+
+; LAYOUT: an empty screen, the board's border, names.
+LAYOUT  BSR WIPE
         LDX #SHOWN              ; nothing of the board is on the screen
         LDA #$FF
 LA2     STA ,X+
@@ -1005,22 +1129,20 @@ LA5     ADDB #'a
         DECB
         BPL LA3
         BSR NAMES
+        JSR SHOWLEV
         JMP SHOWLST
 ; NAMES: who has which side.
-NAMES   LDX #TFRANZ
-        LDA FRANZ
+NAMES   LDA #1                  ; the upper clock is Black's, unless the board is turned round
         EORA FLIP
-        BNE NA1
+        LDU #SCREEN+3*8*LINE+100+4*LINE
+        BSR NAME
+        LDA FLIP
+        LDU #SCREEN+16*8*LINE+100+4*LINE
+NAME    LDX #TFRANZ
+        CMPA FRANZ
+        BEQ NA1
         LDX #TYOU
-NA1     LDU #SCREEN+3*8*LINE+100+4*LINE
-        JSR PRINT
-        LDX #TYOU
-        LDA FRANZ
-        EORA FLIP
-        BNE NA2
-        LDX #TFRANZ
-NA2     LDU #SCREEN+16*8*LINE+100+4*LINE
-        JMP PRINT
+NA1     JMP PRINT
 
 ; SAY: the line below the board's panel: X = the text, 20 characters.
 SAY     LDU #SCREEN+21*8*LINE+100
@@ -1264,7 +1386,8 @@ DS7     PSHS B
         RTS
 
 ; TRAP: an undefined instruction, a division by 0 or a jump to address 0: say so and offer a new game.
-TRAP    LDS #STACK
+TRAP    INC TRAPS               ; (the tests look at it)
+        LDS #STACK
         LDA #FRAMES>>8
         TFR A,DP
         CLR >TASK
@@ -1310,6 +1433,8 @@ TDEAD   FCC "No mate left: draw  "
         FCB 0
 TTRAP   FCC "Program fault. new? "
         FCB 0
+TLEVEL  FCC "    s a move F1:help"
+        FCB 0
 TPROMPT FCC ">                   "
         FCB 0
 TCURSOR FCC "_ "
@@ -1337,9 +1462,13 @@ PROGEND EQU *
 ; ---- variables ------------------------------------------------------------------------------------------------------
 LISTROWS EQU 9
 MAXGAME EQU 400
+VARS1   EQU *
+MARKED  RMB 2           ; MARK, once a game has been set up
+GAMESUM RMB 2
 LEVEL   RMB 2           ; ticks a move
-FRANZ   RMB 1           ; Franz's side: 0 White, 1 Black
+FRANZ   RMB 1           ; Franz's side: 0 White, 1 Black, 2 neither
 FLIP    RMB 1           ; 1: Black below
+TRAPS   RMB 1
 OVER    RMB 1
 SAID    RMB 1           ; how the game has ended: 0 not yet, 1 stalemate, 2 White mates, 3 Black mates, 4 fifty moves, 5 third time,
                         ; 6 no mate possible
@@ -1365,8 +1494,11 @@ REM     RMB 2
 DIVISOR RMB 2
 ONECH   RMB 2
 CURSOR  RMB 2
-TICKED  RMB 1
-HELD    RMB 1
+HELD    RMB 1           ; the key that was down at the last look
+STOPKEY RMB 1
+KEYIN   RMB 1
+KEYOUT  RMB 1
+KEYBUF  RMB 8
 TYPED   RMB 10
 SQUARE  RMB 1
 PCODE    RMB 1

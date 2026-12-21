@@ -1,6 +1,11 @@
 //! cocoscreen ROM CARTRIDGE 6809|6309 [WORD ...]: runs the program on the project's Color Computer 3 with 128 KB.
 //!
 //! ROM is the machine's 32 KB ROM or the stand-in of asm/standin.asm. The words are done in turn:
+//!   fen=FEN       first of all words: the program begins with this position (the table START in the cartridge is changed)
+//!   reset=yes     the button at the back
+//!   key=F1        a key without a character: F1, BREAK
+//!   trap=ill|div  the processor meets an undefined instruction, or divides by 0, in the middle of the program
+//!   board=yes     what stands on the board, as in a FEN
 //!   wait=N        N fields (sixtieths of a second)
 //!   type=TEXT     the text and ENTER
 //!   until=N       until the program waits for the user's move or the game is over, at most N fields
@@ -12,6 +17,40 @@
 use bus_coco_cartridge::RomCartridge;
 use chip_mc6809::{Mc6809, Variant};
 use exhibit_coco3::{board, Coco3, Memory, Television};
+use periph_coco_keyboard::{BREAK, F1};
+
+/// SETB (asm/map.asm) for a FEN: squares and codes by slot, side, rights, e.p. square, clock. The FEN is trusted.
+fn set_up(fen: &str) -> Result<[u8; 68], String> {
+    let field: Vec<&str> = fen.split_whitespace().collect();
+    let [placement, side, rights, ep, clock, ..] = field[..] else { return Err("fen=PLACEMENT SIDE RIGHTS EP CLOCK".into()) };
+    let mut out = [0u8; 68];
+    out[..32].fill(0x80);
+    let mut next = [1, 17];
+    for (r, row) in placement.split('/').enumerate() {
+        let mut file = 0;
+        for c in row.chars() {
+            if let Some(n) = c.to_digit(10) {
+                file += n as u8;
+                continue;
+            }
+            let kind = " PNK?BRQ".find(c.to_ascii_uppercase()).ok_or("a piece")? as u8;
+            let black = c.is_ascii_lowercase() as usize;
+            let slot = if kind == 3 { 16 * black } else { next[black] };
+            next[black] += (kind != 3) as usize;
+            out[slot] = (7 - r as u8) * 16 + file;
+            out[32 + slot] = kind + 8 * black as u8;
+            file += 1;
+        }
+    }
+    out[64] = if side == "b" { 8 } else { 0 };
+    out[65] = "KQkq".chars().enumerate().filter(|(_, c)| rights.contains(*c)).map(|(i, _)| 1 << i).sum();
+    out[66] = match ep.as_bytes() {
+        [f, r] => (r - b'1') * 16 + f - b'a',
+        _ => 0x80,
+    };
+    out[67] = clock.parse().map_err(|_| "the clock")?;
+    Ok(out)
+}
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
@@ -33,7 +72,24 @@ fn main() -> Result<(), String> {
             .ok_or(format!("no symbol {name}"))
     };
     let mut m = Coco3::with_cpu(Mc6809::new(variant), read(&rom)?, Memory::K128, Television::Ntsc).ok_or("the ROM has 32 KB")?;
-    m.board.insert(Box::new(RomCartridge::new(read(&cartridge)?, true).ok_or("not a cartridge")?));
+    // Memory holds anything after the power comes on.
+    let mut noise = 0x2A6D_365Bu32;
+    for cell in m.board.store.ram.iter_mut() {
+        noise ^= noise << 13;
+        noise ^= noise >> 17;
+        noise ^= noise << 5;
+        *cell = noise as u8;
+    }
+    let mut cartridge_rom = read(&cartridge)?;
+    let mut args = args.peekable();
+    if let Some(fen) = args.next_if(|w| w.starts_with("fen=")) {
+        let image = read(&cartridge.replace(".rom", ".bin"))?;
+        let at = (symbol("START")? - symbol("CODE")?) as usize;
+        let table = &image[at..at + 68];
+        let place = cartridge_rom.windows(68).position(|w| w == table).ok_or("no table START in the cartridge")?;
+        cartridge_rom[place..place + 68].copy_from_slice(&set_up(&fen[4..])?);
+    }
+    m.board.insert(Box::new(RomCartridge::new(cartridge_rom, true).ok_or("not a cartridge")?));
     m.board.set_rgb_monitor(true);
     m.reset();
     let asking = symbol("GETKEY")?..symbol("SCAN")?;
@@ -43,6 +99,50 @@ fn main() -> Result<(), String> {
         let number = value.parse::<u64>().unwrap_or(0);
         match what {
             "wait" => m.run_fields(number),
+            "reset" => m.reset(),
+            "key" => {
+                let key = match value {
+                    "F1" => F1,
+                    "BREAK" => BREAK,
+                    _ => return Err(usage.into()),
+                };
+                m.board.set_key(key, true);
+                m.run_fields(4);
+                m.board.set_key(key, false);
+                m.run_fields(4);
+            }
+            // three bytes at $0600, which the program does not use, and the processor sent there: $15, or DIVD #0
+            "trap" => {
+                let code: &[u8] = if value == "div" { &[0x11, 0x8D, 0x00] } else { &[0x15, 0x15, 0x15] };
+                let ram = &mut m.board.store.ram;
+                let at = (0x38 * 0x2000 + 0x600) % ram.len();
+                ram[at..at + 3].copy_from_slice(code);
+                m.cpu.pc = 0x0600;
+            }
+            "board" => {
+                let (brd, codes) = (symbol("BRD")?, symbol("CODES")?);
+                let mut rows = Vec::new();
+                for rank in (0..8).rev() {
+                    let (mut row, mut empty) = (String::new(), 0);
+                    for file in 0..8 {
+                        let slot = m.board.peek(brd + rank * 16 + file) as u16;
+                        if slot == 0 {
+                            empty += 1;
+                            continue;
+                        }
+                        if empty > 0 {
+                            row += &empty.to_string();
+                            empty = 0;
+                        }
+                        row.push(b"?PNK?BRQ?pnk?brq"[m.board.peek(codes + slot) as usize & 15] as char);
+                    }
+                    if empty > 0 {
+                        row += &empty.to_string();
+                    }
+                    rows.push(row);
+                }
+                println!("board {}", rows.join("/"));
+            }
             "type" => {
                 if !m.type_line(value) {
                     return Err(format!("no key for a character of {value}"));

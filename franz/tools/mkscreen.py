@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mkscreen.py > asm/screen.inc: the program's pictures and texts tables from the family's own drawings.
+"""mkscreen.py > asm/screen.inc, mkscreen.py pictures > asm/pictures.asm: the program's pictures from the family's own drawings.
 
 The font is CalcSim Chess NES's (nes/calcsim-chess-nes/tools/chess/font5x7.py), the pieces are the figurines of CalcSim Chess C64
 (the same folder's src/gfx/glyph24b.a), both drawn for the project. A piece is 22 x 22 pixels of two bits: 0 the square, 1 dark,
@@ -59,21 +59,61 @@ def start():
     return square + code + [0, 15, 0x80, 0]
 
 
-def main():
-    print('; screen.inc: written by tools/mkscreen.py; do not edit.')
-    print('; the font: characters $20 to $7E, eight rows of five dots from bit 7')
-    print('FONT    EQU *')
-    for c in range(0x20, 0x7F):
-        rows = [int(r.replace('.', '0').replace('#', '1'), 2) << 3 for r in font5x7.G[chr(c)]]
-        print('\n'.join(fcb(rows)))
-    print('; the pieces: 22 rows of 6 bytes, White\'s and Black\'s; PIECES by code')
+HELP = """Moves
+e2e4      from, to, ENTER
+e7e8n     queening: q r b n (q may be left out)
+<-        deletes
+
+new       a new game
+go        Franz takes the side to move
+hand      both sides by hand
+back      takes back two half-moves
+time 30   seconds a move for Franz
+flip      turns the board round
+F1        this page
+
+BREAK     while Franz thinks: move now
+RESET     the game goes on after it
+
+Any key: back to the board"""
+
+
+def pictures():
+    """The block at $A000 in the screen's map: font, pieces, the help page. Returns the text and the addresses."""
+    lines, at, address = ['; pictures.asm: written by tools/mkscreen.py; do not edit.', '        ORG $A000'], 0xA000, {}
+
+    def put(name, values):
+        nonlocal at
+        address[name] = at
+        lines.append(f'{name:7} EQU *')
+        lines.extend(fcb(values))
+        at += len(values)
+
+    put('FONT', [int(r.replace('.', '0').replace('#', '1'), 2) << 3 for c in range(0x20, 0x7F) for r in font5x7.G[chr(c)]])
     figures = dict(zip((1, 2, 5, 6, 7, 3), figurines()))
     for kind, (outline, solid, mask) in sorted(figures.items()):
         for side, dark in ((0, outline), (8, solid)):
-            print(f'PIC{kind + side}')
-            print('\n'.join(fcb(piece(dark, mask))))
-    names = [f'PIC{c}' if c & 7 in figures else '0' for c in range(16)]
-    print('PIECES  FDB ' + ','.join(names))
+            put(f'PIC{kind + side}', piece(dark, mask))
+    text = []
+    for line in HELP.split('\n'):
+        assert len(line) <= 48
+        text += list(line.encode()) + [0]
+    put('HELP', text + [0xFF])
+    assert at <= 0xC000
+    return '\n'.join(lines), address
+
+
+def main():
+    text, address = pictures()
+    if sys.argv[1:] == ['pictures']:
+        print(text)
+        return
+    print('; screen.inc: written by tools/mkscreen.py; do not edit.')
+    print('; in the screen\'s map (pictures.asm): the font, characters $20 to $7E, eight rows of five dots from bit 7; the help page')
+    print(f'FONT    EQU ${address["FONT"]:04X}')
+    print(f'HELP    EQU ${address["HELP"]:04X}')
+    print('; the pieces by code: 22 rows of 6 bytes')
+    print('PIECES  FDB ' + ','.join(f'${address[f"PIC{c}"]:04X}' if f'PIC{c}' in address else '0' for c in range(16)))
     print('; two pixels of a piece on a square to one byte of the screen: 16 bytes for each colour of the square')
     print('PAIRS   EQU *')
     for square in (DARK, LIGHT, DARK_LAST, LIGHT_LAST):

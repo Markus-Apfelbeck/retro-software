@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 exhibit-coco3 = { path = "../core3/exhibits/coco3" }
 bus-coco-cartridge = { path = "../core3/crates/components/bus-coco-cartridge" }
+periph-coco-keyboard = { path = "../core3/crates/components/periph-coco-keyboard" }
 chip-mc6809 = { path = "../core3/crates/components/chip-mc6809" }
 
 [profile.release]

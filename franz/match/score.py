@@ -18,7 +18,7 @@ def main():
     games = [json.loads(x) for x in open(sys.argv[2], encoding='utf-8')]
     referee = subprocess.run([sys.argv[1], 'referee'], input=''.join(g['moves'] + '\n' for g in games), capture_output=True, text=True, check=True)
     for g, line in zip(games, referee.stdout.splitlines(), strict=True):
-        if line != f'{g["result"]} {g["end"]}':
+        if line.split('\t')[0] != f'{g["result"]} {g["end"]}':
             raise SystemExit(f'line {g["line"]}, Franz {g["franz"]}: played as {g["result"]} {g["end"]}, the referee says {line}')
     points, pairs = {'1-0': 1.0, '0-1': 0.0, '1/2-1/2': 0.5}, {}
     for g in games:

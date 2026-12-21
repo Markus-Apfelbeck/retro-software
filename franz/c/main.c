@@ -304,8 +304,9 @@ static int command_go(int depth, const char *fen)
 }
 
 /*
- * Games from standard input, a line each: the moves from the start position (e2e4, a7a8q). Prints how each game ends by the
- * rules of the family's matches; a move after that end, or one that is not legal, is an error. (match/score.py)
+ * Games from standard input, a line each: the moves from the start position (e2e4, a7a8q), or a FEN, a bar and the moves from
+ * there. Prints how each game ends by the rules of the family's matches, a tab, and the placement of the final position. A move
+ * after the end, or one that is not legal, is an error. (match/score.py, tests/screen.py)
  */
 #define GAME_PLIES 300
 
@@ -334,6 +335,27 @@ static const char *game_end(int ply, const Seen *seen)
     return ply >= GAME_PLIES ? "1/2-1/2 300 plies" : 0;
 }
 
+static void print_placement(void)
+{
+    int r, f, empty;
+
+    for (r = 0x70; r >= 0; r -= 0x10) {
+        for (f = empty = 0; f < 8; f++) {
+            int p = pos.board[r + f];
+
+            if (p && empty)
+                printf("%d", empty);
+            empty = p ? 0 : empty + 1;
+            if (p)
+                putchar("?PNK?BRQ?pnk?brq"[p]);
+        }
+        if (empty)
+            printf("%d", empty);
+        if (r)
+            putchar('/');
+    }
+}
+
 static int command_referee(void)
 {
     static char line[8 * GAME_PLIES];
@@ -342,12 +364,14 @@ static int command_referee(void)
 
     while (fgets(line, sizeof line, stdin)) {
         const char *end = 0;
-        char *m;
+        char *m, *moves_from = strchr(line, '|');
         int ply = 0;
 
-        if (setup("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"))
+        if (moves_from)
+            *moves_from++ = 0;
+        if (setup(moves_from ? line : "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"))
             return 2;
-        for (m = strtok(line, " \n");; m = strtok(0, " \n")) {
+        for (m = strtok(moves_from ? moves_from : line, " \n");; m = strtok(0, " \n")) {
             int i, count;
 
             memset(&seen[ply], 0, sizeof *seen);
@@ -380,7 +404,9 @@ static int command_referee(void)
             pos.made = 0;               /* no way back is needed */
             ply++;
         }
-        puts(end ? end : "* unfinished");
+        printf("%s\t", end ? end : "* unfinished");
+        print_placement();
+        putchar('\n');
     }
     return 0;
 }
