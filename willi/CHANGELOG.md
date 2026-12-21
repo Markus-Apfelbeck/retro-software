@@ -230,6 +230,12 @@ differ in which of them are on (below).
   What the 512 KB cost in play, light with the continuation history and a 16 MB table against
   light as it runs in 512 KB, 50,000 nodes a move: +44.5 Elo [+24.7, +64.6] after the first 314
   pairs (628 games) of a registered fixed sample of 2,000 pairs, which continues.
+  *Correction, 21 Dec 2026:* the match did not compare what it was registered to compare. The
+  self-play harness sent an option only when its value differed from the engine's declared
+  default; ContHistory=true equals the full profile's default and was never sent, and
+  Profile=light had switched the continuation history off, so both sides played without it. The
+  2,000 pairs compare a 16 MB table with a 64 KB one in the light profile: +39.1 Elo
+  [+30.7, +47.5]. What the 512 KB floor costs in full is not measured (`docs/MEASUREMENTS.md`).
 - **Willi I from the same tree.** Willi II's reduction and reverse-futility steps, which had
   changed the search unconditionally, are options too (StrongerReductions, DeepRFP), so that with
   every option off the tree searches Willi I node for node; `build.sh` checks a Willi I build in

@@ -99,9 +99,15 @@ The light profile is built to run in a machine of 512 KB in all: the continuatio
 Measured against Willi I at 50,000 nodes a move: full +241.3 Elo [+227.3, +256.0], light (as it runs
 in 512 KB) +152.1 [+136.3, +168.5]. At equal time, by the clocks a node of the processor models and
 +160.4 Elo a doubling of nodes: full about -20 on the 68000 and +18 on the 68040, light about +147
-on the 68000 and +146 on the 68040. The 512 KB floor costs light about 44.5 Elo [24.7, 64.6] at
-fixed nodes (an interim figure from 314 pairs). Each profile is a version with its
-own signatures, and each was measured against Willi I at fixed nodes and converted to equal time
+on the 68000 and +146 on the 68040. A 16 MB transposition table instead of the light profile's
+64 KB is worth +39.1 Elo [+30.7, +47.5] at 50,000 nodes a move (2,000 pairs); what the 512 KB floor
+costs in full, the continuation history included, is not measured. (Corrected 21 Dec 2026: this
+sentence gave the floor's cost as about 44.5 Elo [24.7, 64.6], an interim figure from 314 pairs of
+the same match. That match was registered to play light with the continuation history and a 16 MB
+table against light in 512 KB, but the self-play harness never sent an option whose value equalled
+the engine's declared default, so the continuation history was off on both sides and the match
+compared the two table sizes alone; `docs/MEASUREMENTS.md` gives the details.) Each profile is a
+version with its own signatures, and each was measured against Willi I at fixed nodes and converted to equal time
 (`CHANGELOG.md`, `docs/MEASUREMENTS.md`): by those estimates the light profile is the stronger one at
 equal time on every 68k processor; the full profile is the default for the 68020 and later as decided
 for this release, and the stronger one only where nodes, not time, are counted.
