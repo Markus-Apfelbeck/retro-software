@@ -626,10 +626,10 @@ int main(int argc, char **argv)
      * and not the light profile's. Together, against Willi II.2 light in self-play at equal 68000
      * time, +50.9 Elo [+42.8, +59.1] (CHANGELOG.md, Willi II.3 light). */
     search_options.tt_eval = search_options.graded_threats = 1;
-    /* Willi II.4 light (@DATE@): Razoring and the second fit of the evaluation weights on as well.
-     * The four rules and weights since Willi II.2 light, against it in self-play at equal 68000
-     * time: @QUAD@ (CHANGELOG.md, Willi II.4 light). The bench and
-     * benchnodes lines of this program are Willi II.4 light's (tests/signatures.json). */
+    /* Willi II.4 light (21 Dec 2026): Razoring and the second fit of the evaluation weights on as well.
+     * With TTEval and GradedThreats, against Willi II.2 light in self-play at equal 68000 time,
+     * +96.8 Elo [+92.4, +101.3] (CHANGELOG.md, Willi II.4 light). The bench and benchnodes lines
+     * of this program are Willi II.4 light's (tests/signatures.json). */
     search_options.razoring = 1;
     eval_second_fit = 1;
     eval_use_tuned(1);              /* builds the tables of the second fit */

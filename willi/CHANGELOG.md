@@ -11,7 +11,7 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
-## Willi II.4 light, @DATE@
+## Willi II.4 light, 21 Dec 2026
 
 Willi II.4 light is the engine of CalcSim Chess Amiga 500 2026.7: Willi II.3 light with Razoring and
 a second fit of the evaluation weights. Both are defaults of the A500 program (`amiga/a500.c`), as
@@ -30,7 +30,7 @@ profile (Willi III.2) and Willi I search as before, node for node.
   validation tenth falls from 0.105605 to 0.104402. The code of the evaluation is unchanged. Both
   sets are in the tree, and only the A500 program uses the second.
 - **Against Willi II.2 light, the engine of the released disk 2026.4, at equal 68000 time:** 20,000
-  games, a fixed sample, score @SCORE@, **@ELO@**. Registered before its first game, with an exact
+  games, a fixed sample, score 0.636, **+96.8 Elo [+92.4, +101.3]**. Registered before its first game, with an exact
   node stop checked before every part, on openings that no test had played and that no game of the fit
   began from; both sides with the A500's 256 KB table. Willi II.2 light searched 3,244 nodes a move
   (about the A500's 15 s). Willi II.4 light searched 3,255, 3,236 or 3,095 by the game phase of the

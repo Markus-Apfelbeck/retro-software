@@ -142,7 +142,7 @@ is Willi II light with PartialRoot on, which plays the best move of an unfinishe
 was searched to its end (`CHANGELOG.md`).
 
 In self-play at equal 68000 time, 3,244 nodes a move for Willi II.2 light (about 15 s), Willi II.4
-light scored **@ELO@** against Willi II.2 light (20,000 games). That is a gain over
+light scored **+96.8 Elo [+92.4, +101.3]** against Willi II.2 light (20,000 games). That is a gain over
 the version before in games between the two; it is not a rating gain against other programs, which
 only games against them can show.
 

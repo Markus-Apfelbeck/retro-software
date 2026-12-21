@@ -639,7 +639,7 @@ before its first game on openings of its own; the budgets by phase follow from t
 | the four v II.2 light | 5,000 | 0.636 | +96.9 [+88.1, +105.8] | [167, 268, 826, 517, 722] |
 | the first fit's end-game values in the four | 10,000 | 0.488 | -8.1 [-13.9, -2.3] | [730, 975, 1723, 942, 630] |
 | pruning by "improving" on TTEval and GradedThreats | 9,000 | 0.495 | -3.2 [-9.1, +2.8] | [596, 842, 1635, 902, 525] |
-| **Willi II.4 light v II.2 light, fixed sample (the release figure)** | 20,000 | @SCORE@ | **@ELO@** | @PENTA@ |
+| **Willi II.4 light v II.2 light, fixed sample (the release figure)** | 20,000 | 0.636 | **+96.8 [+92.4, +101.3]** | [700, 1025, 3292, 2108, 2875] |
 
 These are gains over the project's own versions; they are not rating gains against other programs.
 
