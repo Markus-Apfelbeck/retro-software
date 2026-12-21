@@ -256,7 +256,15 @@ PSQV:   ld      d,a
 ; function of m with values 0-3; LMRTT holds, per row, the first m with a value of at least 1, 2 and 3 (32:
 ; never). Checked against the former 256-byte table (every entry equal).
 ;------------------------------------------------------------------------------
+        IF LMRK = 25
 LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 32,  2, 6, 24,  2, 5, 19
+        ELSE
+        IF LMRK = 20                    ; the same formula with k = 2.0 (more reduction from DEPTH 3)
+LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 10, 32,  2, 7, 26,  2, 5, 17,  2, 5, 13,  2, 4, 11
+        ELSE                            ; k = 3.0 (less reduction)
+LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 31, 32,  2, 15, 32,  2, 11, 32,  2, 9, 32,  2, 7, 32
+        ENDIF
+        ENDIF
 ; LMRINI: build the late-move-reduction table LMRT from the thresholds LMRTT
 ; (the counts above).
 LMRINI: ld      hl,LMRT

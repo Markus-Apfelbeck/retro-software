@@ -286,6 +286,27 @@
         IFNDEF FRFP
         DEFINE FRFP 1                   ; reverse futility, DEPTH 1-3, margin 100 a ply
         ENDIF
+;  Santa Week 2026 (XAVER-ZX-SANTA), the selectivity at the Z80's own budget. Xaver's search knobs were tuned at
+;  16,384 nodes a move (the R800's depth, axis R of Xaver III). On the Z80 at 10 s a move the engine searches about
+;  2,600 nodes, completed depth 3 to 4, where the same knobs need not be the best. Each knob below defaults to the
+;  value every released build has, so that every signature stays byte for byte; a screen sets one at a time.
+        IFNDEF RFPD
+        DEFINE RFPD 3                   ; FRFP: the deepest DEPTH that cuts (3 in every release; 4 adds a table row)
+        ENDIF
+        IFNDEF RFPM
+        DEFINE RFPM 100                 ; FRFP: the margin a ply, in centipawns (100 in every release)
+        ENDIF
+        IF (RFPD < 1) || (RFPD > 4)
+        DISPLAY "RFPD: 1 to 4"
+        ERROR
+        ENDIF
+        IFNDEF LMRK
+        DEFINE LMRK 25                  ; FLMR: the divisor k of R = floor(0.75 + ln d ln m / k), times ten (25 in every
+        ENDIF                           ; release; 20 reduces more, 30 less: init1.asm LMRTT)
+        IF (LMRK != 20) && (LMRK != 25) && (LMRK != 30)
+        DISPLAY "LMRK: 20, 25 or 30"
+        ERROR
+        ENDIF
         IFNDEF FTT
         DEFINE FTT 1                    ; the transposition table (CalcSim Chess C64's two-slot buckets, widened into the mapper)
         ENDIF

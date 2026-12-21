@@ -114,7 +114,7 @@ SEARCH: call    NODEC
 ;  -6000..+6000: static eval - 100 x DEPTH >= BETA returns BETA. Before the
 ;  futility set-up (FUTON is left alone on a cut, as in CalcSim Chess C64).
         ld      a,(DEPTH)
-        cp      4
+        cp      RFPD + 1
         jr      nc,.rf9
         ld      a,(INCHK)
         or      a
