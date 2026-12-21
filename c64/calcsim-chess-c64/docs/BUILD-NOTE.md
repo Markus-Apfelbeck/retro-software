@@ -40,11 +40,13 @@ the engine's sources in `../../leo/engine` (LEO, one source for every 6502 machi
    `glyph8.a`, `glyph24b.a` (only when Pillow is installed).
 7. **Compare the hashes:** the two images against `../images/SHA256SUMS`, the bot and match forms, the loader, the two
    overlays and the test core against `tests/expected/builds.sha256`. Any difference fails the build.
-8. **Rebuild 2026.4 and 2026.3:** the five sources once more, with the overlays and the play disk, at `-DFDSK=0`
-   (2026.4's disk code) with the build id `373ca1c` into `build/fdsk0/`, and at `-DLV=71 -DFDSK=0` with 2026.3's
-   build id (`8f555b0`) into `build/lv71/`; every product against `../images/SHA256SUMS` and
-   `tests/expected/builds-2026.4.sha256`, `builds-2026.3.sha256`. A change of the program leaves the previous
-   releases reproducible.
+8. **Rebuild 2026.4 and 2026.3, and the held first form of 2026.5:** the five sources once more, with the overlays
+   and the play disk, at `-DFDSK=0` (2026.4's disk code) with the build id `373ca1c` into `build/fdsk0/`, and at
+   `-DLV=71 -DFDSK=0` with 2026.3's build id (`8f555b0`) into `build/lv71/`; every product against
+   `../images/SHA256SUMS` and `tests/expected/builds-2026.4.sha256`, `builds-2026.3.sha256`. At `-DFDSK=1` the first
+   form of 2026.5, held on 21 Dec 2026 and never released, into `build/fdsk1/`, against
+   `tests/expected/builds-2026.5-fdsk1.sha256` alone (its play disk `b9526c26...`, the disk its measurements used).
+   A change of the program leaves the previous releases reproducible.
 9. **Run the emulator-free tests:** `tests/run.sh` (the independent perft, the consistency of the expected results).
 
 `build/` is generated and ignored by git. `sh ../build.sh` builds every C64 program of the repository and checks
@@ -58,7 +60,7 @@ The sources select code with assembly-time switches. The build files in `src/` s
 | Switch | Exhibit | Bot | Match | Test core | Meaning |
 |---|---|---|---|---|---|
 | LV | 72 | 72 | 72 | 72 | the engine's version: LEO VII.2. `-DLV=71` assembles 2026.3's forms (LEO VII.1) byte for byte; the switches marked (2026.4) are then off and FAKU is 1, 0, 1, 2 |
-| FDSK | 1 | 1 | 1 | – | (2026.5) the disk code of calcsim #4674: KLOAD's loads under a time limit (`program/kload.a`), the disk's name and ID checked before each file the save writes (`program/scsave.a`). Only the exhibit and its overlays contain that code; 0 assembles 2026.4's, and with LV 71 2026.3's |
+| FDSK | 2 | 2 | 2 | – | (2026.5) the disk code of calcsim #4674: KLOAD's loads under a time limit (`program/kload.a`), and before each file the save writes the DOS's disk-change flag read (`program/scsave.a`). Only the exhibit and its overlays contain that code. 1 assembles the first form of 2026.5, held on 21 Dec 2026 (the disk's name and ID compared after "I0"; only `CHESS64.SAV` differs), 0 2026.4's, and with LV 71 2026.3's |
 | FQS, FSEE, FSEEL | 1 | 1 | 1 | 1 | quiescence pruning; static exchange evaluation; its attacker lists |
 | FCXS | 1 | 1 | 1 | 1 | the check extension only for checks that are safe by exchange, or discovered |
 | FNULL, NULLD | 1, 2 | 1, 2 | 1, 2 | 1, 2 | null-move pruning, from DEPTH 2 |
@@ -109,11 +111,11 @@ not in this release.
 
 | File (build/) | Where it goes | SHA-256 |
 |---|---|---|
-| `calcsim-chess-c64-2026.5.d64` | `../images/` | `b9526c2649be3dd3d2041aced8813745da82af7e75b4ad24056e60460121200d` |
+| `calcsim-chess-c64-2026.5.d64` | `../images/` | `f34e1289b1556c60ea004e9eabd08b81b3b436dcac4d5562efb67da29d80c1e2` |
 | `calcsim-chess-c64-2026.5.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `73594a217107ab84190839c10c3195b75601761eee2448412d3f4fdce46eaee7` |
 | `chess64-boot.prg` | `CHESS64` on the disk | `988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017` |
 | `chess64-sta.prg` | `CHESS64.STA` on the disk | `20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e` |
-| `chess64-sav.prg` | `CHESS64.SAV` on the disk | `c586c8e8c578e50c1b6569a88d85a3771951c86801ba106da5cf29c26699bdb8` |
+| `chess64-sav.prg` | `CHESS64.SAV` on the disk | `19a6943ea5b32deb0f6d38d8edcb0a1ab619f9be202c96a5317e528c9f67843d` |
 | `chess64-bot.prg` | the online bot | `cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1` |
 | `chess64-match.prg` | matches under an arbiter | `054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf` |
 | `chess64-core.prg` | the test harness | `3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66` |

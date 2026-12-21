@@ -27,8 +27,8 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
 - **The disk while it saves.** After each game the program writes the game and its counter to the play disk. Do not
   change the disk while the drive's light is on: no program can tell a disk changed while a file is open for
   writing, and the 1541 then writes the old disk's directory onto the new one. A disk changed between two files is
-  caught: the program checks the disk's name and ID before each file and says "disk error" instead of writing. A
-  disk that cannot be read ends a load after about half a minute with the same note; the game goes on.
+  caught: before each file the program reads the drive's own record of a disk change and says "disk error" instead
+  of writing. A disk that cannot be read ends a load after about half a minute with the same note; the game goes on.
 - **What it shows:** you play White; the program answers. The keys are on the help screen (F8):
   - F1 the computer plays the side to move, F2 the opening book on or off, F5 the level (before the first move),
     F6 the statistics at the end of a game, F7 a new game, F8 help;
@@ -111,11 +111,11 @@ on any overlap. `docs/DESIGN.md` has the whole design: board, move generation, s
   correction (calcsim #4509). They pass on the machine without it as well, there by the timing of this build.
 - **The disk (2026.5, calcsim #4674):** 147 cases each for 2026.4 and 2026.5 on the exhibit's machine with a true
   1541: copies of the play disk with one fault each, and the disk changed for a foreign one (another ID, the same
-  ID) or a second play disk at fixed moments of the save, on PAL and on NTSC. Harmed disks: 48 against 16 on PAL,
-  46 against 17 on NTSC; hangs 12 against 4 and 13 against 5. In 6 cases on PAL and 1 on NTSC 2026.5 harms a disk
-  that 2026.4 left alone at the same moment, because its longer save moves that moment into another part of a write.
-  The hung loads of a disk with an unreadable block in `CHESS64.SAV` now end with the disk note. `CHANGELOG.md` gives
-  the table by the phase of the save.
+  ID) or a second play disk at fixed moments of the save, counted from its first OPEN, on PAL and on NTSC. Harmed
+  disks: 42 against 20 on PAL, 45 against 22 on NTSC; hangs 1 against 0 and 2 against 0. In no case does 2026.5
+  harm a disk that 2026.4 left alone, nor at any of 244 moments 0.2 s apart on PAL. The hung loads of a disk with an
+  unreadable block in `CHESS64.SAV` now end with the disk note. `CHANGELOG.md` gives the table by the phase of the
+  save, and the first form of 2026.5, held for 7 cases in which it was worse than 2026.4.
 
 `tests/README.md` says how each test is run. The emulator-free ones run with `sh tests/run.sh` (and in `build.sh`).
 
@@ -149,7 +149,7 @@ SHA-256:
 
 | Product | SHA-256 |
 |---|---|
-| `calcsim-chess-c64-2026.5.d64` (play disk) | `b9526c2649be3dd3d2041aced8813745da82af7e75b4ad24056e60460121200d` |
+| `calcsim-chess-c64-2026.5.d64` (play disk) | `f34e1289b1556c60ea004e9eabd08b81b3b436dcac4d5562efb67da29d80c1e2` |
 | `calcsim-chess-c64-2026.5.prg` (exhibit, `CHESS64.MAIN`) | `73594a217107ab84190839c10c3195b75601761eee2448412d3f4fdce46eaee7` |
 | `chess64-bot.prg` (bot form) | `cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1` |
 | `chess64-match.prg` (match form) | `054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf` |
