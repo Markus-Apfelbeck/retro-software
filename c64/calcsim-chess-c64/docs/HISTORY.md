@@ -258,7 +258,10 @@ past a limit far beyond any sound load, and before each file the save writes the
 the program compares the disk's name and ID with the first ones. A build with the check switched off, planted as a
 control, wrote onto the changed disk again in the same cases, which shows that the check is what stops it. A change
 while a file is open for writing stays beyond any program's reach, as on any 1541: the disk must not be changed while
-the drive's light is on. The engine was not touched; every form but the exhibit is 2026.4's byte for byte.
+the drive's light is on. Over 147 cases on PAL and as many on NTSC the harmed disks fell from 94 to 33 and the
+hangs from 25 to 9; in 7 of those 294 runs 2026.5 harmed a disk that 2026.4 had left alone, because its longer save
+moved a fixed moment into another part of a write. The engine was not touched; every form but the exhibit is
+2026.4's byte for byte.
 
 ## 15. What the method was
 

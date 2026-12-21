@@ -22,10 +22,11 @@ NTSC, on the play disk and on copies of it given a fault, and with the disk chan
   second emulator with Commodore's ROMs and its true-drive emulation, so the KERNAL, not the emulator, is the cause.
   The interrupt routine now presses STOP itself once a time limit has run out: 1,025 to 1,280 of the program's
   raster interrupts, 20.5 to 25.6 s on PAL and 17.1 to 21.3 s on NTSC as a count, longer in practice because the
-  KERNAL's serial code holds interrupts off (the hung load ended 32.0 s after it began, PAL). The program then shows
-  its disk note and the game goes on. The longest load of a sound file measured is 13.3 s (`CHESS64.STA` from a disk
-  whose BAM block is unreadable, where the drive retries); a load from a sound disk takes 2.2 to 3.1 s between 285
-  and 310 rpm. No load the limit could end was found that 2026.4 completed.
+  KERNAL's serial code holds interrupts off (the hung loads ended 32.0 s after they began on PAL, 27.5 and 27.7 s on
+  NTSC). The program then shows its disk note and the game goes on. The longest load of a sound file measured is
+  13.3 s on PAL and 13.1 s on NTSC (`CHESS64.STA` from a disk whose BAM block is unreadable, where the drive
+  retries), less than half the time the limit took; a load from a sound disk takes 2.2 to 3.1 s between 285 and
+  310 rpm. No load the limit could end was found that 2026.4 completed.
 - **The disk is checked before every file the save writes.** Before the score file's work, before the new game file
   `S-n` is opened, before `SCORE.N` is scratched and before it is written again, the program has the drive read the
   BAM of the disk in it now ("I0") and compares the disk's name and ID with those it found first ("M-R" of the BAM's
@@ -33,27 +34,35 @@ NTSC, on the play disk and on copies of it given a fault, and with the disk chan
   written. In 2026.4 a disk changed between two files of the save was taken by the 1541's DOS for the one it had
   read: it wrote the old disk's BAM and directory block over the new disk's, and a disk with the same ID lost the
   entries of its own files. The four checks take about 0.8 s together: the save, from its first file to its end,
-  takes 9.80 s against 9.00 s at 300 rpm (PAL and NTSC alike), 0.75 to 1.05 s longer between 285 and 310 rpm. The
+  takes 9.80 s against 9.01 s at 300 rpm (PAL and NTSC alike), 0.76 to 1.06 s longer between 285 and 310 rpm. The
   overlay `CHESS64.SAV` grows from 658 to 759 bytes of the 768 it may fill, still three blocks.
 - **What no check can catch.** A disk changed while a file of the save is open for writing, from its OPEN to its
   CLOSE, when the drive's light is on: the DOS writes the old disk's BAM and directory at the CLOSE, and nothing the
   program sends before can see the change. As on any 1541, the disk must not be changed while the drive's light is
-  on. A short time between the last check and the next OPEN remains as well (see the measurements below).
-- **Measured, 2026.4 against 2026.5** (147 cases each, PAL, 300 rpm: the disk faults and the moments of the change
-  as in calcsim #4674; a case counts as harm when the program hung, a disk kept blocks allocated to no file or lost
-  blocks still in use, a disk not played from got a new or changed file, or a file was left open):
-  - harmed: 48 of 147 cases on 2026.4, 16 on 2026.5; hangs: 12 against 4, all four with the disk changed while a
-    file was open for writing;
-  - by the phase of the save at the change, harmed of cases: a file open for writing 25 of 69 against 6 of 33;
-    between files 17 of 31 against 5 of 71 (one of them the faulty copy itself, four in the short time between the
-    last check and the next OPEN); the copies with a fault, before the loads, 4 of 20 on both; between the loads 2
-    of 11 against 1;
-  - in 6 cases 2026.5 harms a disk that 2026.4 left alone at the same moment: four with the disk changed while a file
-    was open (the save runs about 0.8 s later than 2026.4's, so a fixed moment falls into another part of a write),
-    two in the time between the last check and the next OPEN; in 38 cases 2026.4 harms a disk that 2026.5 leaves
-    alone;
-  - saves: in 6 cases 2026.4 saved without harm and 2026.5 says "disk error" (a disk whose BAM block cannot be read;
-    a change at 9.0 s, when 2026.4 was done and 2026.5 still writes); in 3 the reverse;
+  on. The same holds while the drive still carries out the scratch of `SCORE.N`, when no file is open but the
+  light is still on (four NTSC cases below, harmed by both releases). A short time between the last check and the
+  next OPEN remains as well (see the measurements below).
+- **Measured, 2026.4 against 2026.5** (147 cases each on PAL and on NTSC, 300 rpm: the disk faults and the moments
+  of the change as in calcsim #4674; a case counts as harm when the program hung, a disk kept blocks allocated to no
+  file or lost blocks still in use, a disk not played from got a new or changed file, or a file was left open):
+  - harmed: on PAL 48 of 147 cases on 2026.4 and 16 on 2026.5, on NTSC 46 and 17; hangs: 12 against 4 on PAL and
+    13 against 5 on NTSC, every hang of 2026.5 with the disk changed while a file was open for writing;
+  - by the phase of the save at the change, harmed of cases, 2026.4 against 2026.5, PAL then NTSC: a file open for
+    writing 25 of 69 against 6 of 33, 23 of 69 against 6 of 41; between files 17 of 31 against 5 of 71, 16 of 39
+    against 6 of 67 (on PAL one of them the faulty copy itself and four in the short time between the last check
+    and the next OPEN; on NTSC the faulty copy, the same short time once, and four during the scratch of
+    `SCORE.N`); the copies with a fault, before the loads, 4 of 20 on both releases on PAL, 5 against 4 of 20 on
+    NTSC; between the loads 2 of 11 against 1 on both; after the save no harm on either. The counts of cases per
+    phase differ between the releases because the same moment falls into another phase of a save that runs longer;
+  - 2026.5 harms a disk that 2026.4 left alone at the same moment in 6 cases on PAL and 1 on NTSC: on PAL four with
+    the disk changed while a file was open (the save runs about 0.8 s longer than 2026.4's, so a fixed moment falls
+    into another part of a write) and two in the time between the last check and the next OPEN, on NTSC one of
+    those two; 2026.4 harms a disk that 2026.5 leaves alone in 38 cases on PAL and 30 on NTSC;
+  - one more hang of 2026.4 ends on NTSC: with the last block of `CHESS64.SAV` unreadable before the loads, 2026.4
+    hung in the save, 2026.5 shows its disk note after 27.5 s;
+  - saves: in 6 cases on PAL and 5 on NTSC 2026.4 saved without harm and 2026.5 says "disk error" (a disk whose BAM
+    block cannot be read, and changes near the end of the save, when 2026.4 was done and 2026.5 still writes); in 3
+    on PAL and 8 on NTSC the reverse;
   - a build of 2026.5 with the check switched off, planted as a control, wrote onto the changed disk again in every
     case between two files that 2026.5 catches.
 - **Unchanged:** the program's play, its screens and texts, the score file's format and the statistics.

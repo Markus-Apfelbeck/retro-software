@@ -167,9 +167,9 @@ KLSHIM	lda #$ff		; the interrupt while the KERNAL runs: acknowledged, and the lo
 +	jmp $ea81
 KLLIM	= 5			; 4 to 5 times 256 of the shell's raster interrupts: 20.5-25.6 s on PAL (50 a second),
 				; 17.1-21.3 s on NTSC (60), and longer in practice, since the KERNAL's serial code holds
-				; interrupts off (32 s measured from the start of a load that hung, PAL); the longest sound
-				; load measured is 13.3 s (CHESS64.STA from a disk whose BAM sector is unreadable), a
-				; plain one 2.2-3.1 s (285-310 rpm)
+				; interrupts off (from the start of a load that hung: 32.0 s measured on PAL, 27.5 s on
+				; NTSC); the longest sound load measured is 13.3 s on PAL and 13.1 s on NTSC (CHESS64.STA
+				; from a disk whose BAM sector is unreadable), a plain one 2.2-3.1 s (285-310 rpm)
 }
 KLDEV	!byte 8
 KLCPON	!byte 0			; the co-processor's mode and state before the load
