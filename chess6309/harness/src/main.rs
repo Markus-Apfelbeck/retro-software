@@ -5,6 +5,8 @@
 //!   run6809 IMAGE gate FILE [EVERY]          the searches of a gate file (every EVERYth) against their results
 //!   run6809 IMAGE go D FEN                   one search
 //!   run6809 IMAGE trace D FEN                one search, a line for each node
+//!   run6809 IMAGE clocks LISTING             each instruction of a listing alone: the assembler's clocks against the model's
+//! --native after IMAGE runs the 68B09E's form on an HD6309E in native mode.
 //! IMAGE names build/m0 (the form for the 68B09E) or build/m1 (the HD6309's). --profile after IMAGE adds the clocks by
 //! routine.
 mod machine;
@@ -48,6 +50,37 @@ fn suite(m: &mut Machine, path: &str, max: u32) -> Result<bool, String> {
     }
     println!("perft: {lines} counts, {leaves} leaves, {wrong} wrong, {:.0} clocks a leaf", clocks as f64 / leaves as f64);
     print!("{}", m.report(leaves as f64, "leaf"));
+    Ok(wrong == 0)
+}
+
+/// Every instruction of an assembler listing, alone on the processor model: the assembler's clocks and length against the model's.
+fn clocks(m: &mut Machine, path: &str) -> Result<bool, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let (mut tried, mut wrong) = (0, 0);
+    for line in text.lines() {
+        let mut w = line.split_whitespace();
+        let (Some(at), Some(hex), Some(count)) = (w.next(), w.next(), w.next()) else { continue };
+        // The first count is the MC6809's, the second the HD6309's in native mode, in which INIT has put it.
+        let Some((emul, native)) = count.split_once('/') else { continue };
+        let emul = if m.cpu.native() { native } else { emul };
+        let (Ok(at), Ok(want)) = (u16::from_str_radix(at, 16), emul.trim().parse::<u32>()) else { continue };
+        let code: Vec<u8> = (0..hex.len() / 2).filter_map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect();
+        let text = w.collect::<Vec<_>>().join(" ");
+        let name = text.split(' ').next().unwrap_or("");
+        let jumps = name.starts_with('J') || name.starts_with("LB") || (name.starts_with('B') && !name.starts_with("BIT"))
+            || name.starts_with("SWI") || name.starts_with("RT");
+        let (got, pc) = m.single(at, &code, name == "TFM").map_err(|e| format!("{text}: {e}"))?;
+        tried += 1;
+        let want = if name == "TFM" { want + 3 } else { want }; // one byte moved
+        // The table gives a long branch taken; not taken it is one clock less.
+        // RTI pulls the entire state or, as here, only CC and PC.
+        let same = got == want || (name == "RTI" && got == 6) || (name.starts_with("LB") && got + 1 == want && pc == at + code.len() as u16);
+        if !same || (!jumps && pc != at + code.len() as u16) {
+            wrong += 1;
+            println!("DIFFERENT {text}: {got} clocks, the table has {want}; {} bytes", pc.wrapping_sub(at));
+        }
+    }
+    println!("clocks: {tried} instructions, {wrong} different");
     Ok(wrong == 0)
 }
 
@@ -119,11 +152,15 @@ fn trace(m: &Machine) {
 fn run() -> Result<bool, String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let usage = "usage: run6809 IMAGE [--profile] perft SUITE MAX [staged] | divide D FEN
-       | gate FILE [EVERY] | go D FEN | trace D FEN";
+       | gate FILE [EVERY] | go D FEN | trace D FEN | clocks LISTING";
     if args.len() < 2 {
         return Err(usage.into());
     }
     let mut m = Machine::new(&args.remove(0))?;
+    if args[0] == "--native" {
+        args.remove(0);
+        m.change_processor();
+    }
     if args[0] == "--profile" {
         args.remove(0);
         m.profile = Some(vec![(0, 0); 0x10000]);
@@ -143,6 +180,7 @@ fn run() -> Result<bool, String> {
             println!("{n} leaves, {c} clocks");
             Ok(true)
         }
+        ["clocks", listing] => clocks(&mut m, listing),
         ["gate", path] => gate(&mut m, path, 1),
         ["gate", path, every] => gate(&mut m, path, every.parse().map_err(|_| usage)?),
         ["go", depth, fen] => {

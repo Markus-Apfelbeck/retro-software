@@ -9,8 +9,7 @@ PERFT   LDD <LEND
         JSR GEN
         BRA PF1
 PF0     JSR GENCAPT
-        LDA #G_QUIET
-        JSR GEN
+        JSR GENQUI
 PF1     LDX <LCUR
         CMPX <LEND
         BEQ PF9

@@ -1,14 +1,22 @@
 ; init.asm: the tables that never change, and the set-up of a position. Not timed: common code for both processors.
 
 ; INIT: once at the start. Clobbers everything.
-INIT    LDX #PL                 ; slot 0 is "no piece": its entries in the tables stay 0
+INIT    EQU *
+        IF H6309
+        LDMD #$01               ; native mode, FIRQ as on the MC6809
+        ENDIF
+        LDX #PL                 ; slot 0 is "no piece": its entries in the tables stay 0
 I0      CLR ,X+
         CMPX #PL+$100
         BNE I0
         LDX #KMASK
 I0A     CLR ,X+
-        CMPX #KMASK+$60
+        CMPX #SATK-128          ; and the zeros below SATK for captured pieces (see.asm)
         BNE I0A
+        LDX #RATK-256
+I0B     CLR ,X+                 ; and below RATK
+        CMPX #RATK-128
+        BNE I0B
         LDX #RPGSRC
         LDY #RPG
         LDB #64
@@ -379,6 +387,8 @@ S6      PULS A
         LDA >SETB+64
 S7      LEAY 256,X
         STY CHILD,X
+        LEAY -512,Y
+        STY PARENT,X
         PSHS A
         TSTA
         BNE S8

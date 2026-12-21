@@ -2,22 +2,47 @@
 
 ; LEAST: the least valuable piece of the side whose first slot is A that can capture on SQT, the first in the list among
 ; equals. Out: SBEST its value ($FF: none), SFROM its square. Pieces taken off the board are passed over. Clobbers all.
-LEAST   LDU #PL
-        LEAU A,U
-        LEAX 16,U
-        STX <GSAVE              ; the end of its sixteen slots
-        LDA #$FF
-        STA <SBEST
+; Each slot has its own copy of the loop's body. A captured piece's square, $80, indexes the zeros below the table's page, so the
+; one test of the table's byte passes it over too.
+LEAST   LDB #$FF
+        STB <SBEST
         LDY #RATK               ; Y + from: who can attack over (target - from)
         LDB <SQT
         NEGB
         LEAY B,Y
-LE1     LDB ,U+
-        BMI LE2
+        CMPA #$10
+        LBNE LEASTB
+LESLOT  MACRO                   ; slot
+        LDB >PL+\1
         LDA B,Y
-        BNE LE4
-LE2     CMPU <GSAVE
-        BNE LE1
+        BEQ .n\@
+        LDU #PL+\1+1
+        JSR LE4
+        LBEQ LERET              ; a pawn: nothing is cheaper
+.n\@
+        ENDM
+LESIDE  MACRO                   ; first slot
+        LESLOT \1
+        LESLOT \1+1
+        LESLOT \1+2
+        LESLOT \1+3
+        LESLOT \1+4
+        LESLOT \1+5
+        LESLOT \1+6
+        LESLOT \1+7
+        LESLOT \1+8
+        LESLOT \1+9
+        LESLOT \1+10
+        LESLOT \1+11
+        LESLOT \1+12
+        LESLOT \1+13
+        LESLOT \1+14
+        LESLOT \1+15
+        RTS
+        ENDM
+        LESIDE $10
+LERET   RTS
+LE2     LDA #1                  ; Z clear: go on
         RTS
 LE4     ANDA KMASK-PL-1,U       ; a piece of a kind that reaches?
         BEQ LE2
@@ -58,9 +83,9 @@ LE5B    LDB <TMP+5
 LE6     LDA <TMP+7
         STA <SBEST
         STB <SFROM
-        CMPA #1
-        BNE LE2
+        CMPA #1                 ; Z set: a pawn
         RTS
+LEASTB  LESIDE $20
 
 ; EXCHNG: what the capture from A to B wins or loses, in pawns: A, and the flags. Keeps MOVE; clobbers the rest.
 EXCHNG  STB <SQT
@@ -173,36 +198,21 @@ SOUND   TFR DP,A                ; the parent's move
         LDA ,X
         PSHS A,X
         CLR ,X
-        JSR INCHECK
-        PULS A,X
-        STA ,X
-        LDB <TMP+7
-        RTS
-SOYES   LDB #1
-        RTS
-
-; INCHECK: is the side to move in check? TMP+7 and the flags: Z clear, yes.
-INCHECK LDX #PL
+        LDX #PL                 ; without it: still in check?
         LDB <KSLOT
         LDB B,X
         LDX #BRD
         ABX
         LDY <ATTV
         JSR ,Y
-        BNE IC1
-        CLR <TMP+7
+        PSHS CC
+        LDA 1,S
+        LDX 2,S
+        STA ,X
+        PULS CC
+        LEAS 3,S
         RTS
-IC1     LDA #1
-        STA <TMP+7
-        RTS
-; GAVECHK: the same for the enemy: does the move just made from this node give check?
-GAVECHK LDX #PL
-        LDB <EMASK
-        LDB B,X
-        LDX #BRD
-        ABX
-        LDY <CHILD
-        JSR [ATTV,Y]
+SOYES   LDB #1
         RTS
 
 ; THREATS: Z clear: the piece that has just moved from this node attacks one of more worth, or one (pawns apart) that
@@ -217,24 +227,46 @@ THREATS LDA <MTO
         LDX #KMASK
         LDA B,X
         STA <SDEPTH
-        LDU #PL
-        LDB <EMASK
-        LEAU B,U
-        LEAU 1,U                ; not the king
-        LEAX 15,U
-        STX <GSAVE
         LDY #SATK
         LDB <SQT
         NEGB
-        LEAY B,Y                ; Y + square: attacks over (square - from)
-TR1     LDB ,U+
-        BMI TR2
+        LEAY B,Y                ; Y + square: attacks over (square - from); zeros below the page for captured pieces
+        LDA <BLACKTM
+        LBNE THRW
+TRSLOT  MACRO                   ; slot
+        LDB >PL+\1
         LDA B,Y
+        BEQ .n\@
         ANDA <SDEPTH
-        BNE TR3
-TR2     CMPU <GSAVE
-        BNE TR1
+        BEQ .n\@
+        LDU #PL+\1+1
+        JSR TR3
+        LBNE TRYES
+.n\@
+        ENDM
+TRSIDE  MACRO                   ; first slot; the king is left out
+        TRSLOT \1+1
+        TRSLOT \1+2
+        TRSLOT \1+3
+        TRSLOT \1+4
+        TRSLOT \1+5
+        TRSLOT \1+6
+        TRSLOT \1+7
+        TRSLOT \1+8
+        TRSLOT \1+9
+        TRSLOT \1+10
+        TRSLOT \1+11
+        TRSLOT \1+12
+        TRSLOT \1+13
+        TRSLOT \1+14
+        TRSLOT \1+15
         CLRA
+        RTS
+        ENDM
+        TRSIDE $20
+TRYES   LDA #1
+        RTS
+TR2     CLRA                    ; not this one
         RTS
 TR3     STB <SFROM
         PSHS A
@@ -265,7 +297,7 @@ TR4     LDA <TMP+5
         BRA TR2
 TR5     LDA <SBEST
         CMPA <SNEXT
-        BHI TRYES
+        BHI TR6
         LDX #BRD                ; defended?
         LDB <SFROM
         ABX
@@ -274,5 +306,6 @@ TR5     LDA <SBEST
         JSR ,Y
         PULS U,Y
         BNE TR2
-TRYES   LDA #1
+TR6     LDA #1
         RTS
+THRW    TRSIDE $10

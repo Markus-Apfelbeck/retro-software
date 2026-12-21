@@ -124,7 +124,7 @@ class Encoding(unittest.TestCase):
     def test_6309(self):
         for text, expected in [('LDQ #$0456B56A', 'CD 0456B56A'), ('MULD #$1001', '118F 1001'), ('DIVD #$60', '118D 60'),
                                ('TFM X+,U+', '1138 13'), ('TFM X-,Y-', '1139 12'), ('TFM S,Y+', '113B 42'),
-                               ('TFM X+,Y', '113A 12'), ('ADDR Y,X', '1030 21'), ('TFR 0,E', '1F CE'), ('LDMD #1', '113D 01'),
+                               ('TFM X+,Y', '113A 12'), ('ADDR Y,X', '1030 21'), ('TFR 0,E', '1F CE'), ('LDMD #1', '113D 01'), ('BITMD #$40', '113C 40'),
                                ('OIM #$93,3,X', '61 93 03'), ('AIM #$0F,$0E00', '72 0F 0E00'), ('LDBT CC.0,<$20.4', '1136 20 20'),
                                ('BAND B.7,<$21.2', '1130 97 21'), ('PSHSW', '1038'), ('CMPR X,Y', '1037 12')]:
             self.check(text, expected)
@@ -150,7 +150,7 @@ class Counting(unittest.TestCase):
     def test_clocks(self):
         for line, expected in [(' LDA <1', (4, 3)), (' LDD 1,X', (6, 6)), (' LDD ,X++', (8, 7)), (' LDA D,X', (8, 6)),
                                (' PSHS D,X,Y', (11, 10)), (' LDA 1000,X', (8, 7)), (' LDA [,X]', (7, 7)),
-                               (' LBNE *', (6, 5)), (' LDA W,X', (8, 5)), (' RTS', (5, 4))]:
+                               (' LBNE *', (6, 5)), (' LDA W,X', (8, 5)), (' LDA [1000,W]', (9, 9)), (' LDA 1000,W', (9, 6)), (' RTS', (5, 4))]:
             self.assertEqual(clocks(line), expected, line)
 
     def test_fragments(self):

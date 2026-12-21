@@ -3,7 +3,7 @@
 ; ==== a child =========================================================================================================
 ; CALL: searches the node after MOVE to the depth A with the window turned round. Out: D = its score from here.
 CALL    LDY <CHILD
-        STA DEPTH,Y
+        STA DEPTH,Y             ; (keeps CHKKNOW)
         BNE CA1
         LDB <SPLIT              ; the quiescence's plies: 0 below a full-width node
         BNE CA0
@@ -52,7 +52,8 @@ CA1     LDD <BETA
 ; ==== SEARCH ==========================================================================================================
 ; The node in DP: its state (make), ALPHA, BETA, DEPTH, LEND, SEND, QPLY. Out: D = the score, within the window or at its
 ; edge; a quiescence node's static score may lie above BETA.
-SEARCH  LDX >NODES+2
+SEARCH  CLR <PKNOWN
+        LDX >NODES+2
         LEAX 1,X
         STX >NODES+2
         BNE SE0
@@ -71,40 +72,40 @@ SE1     JSR REPEAT
 SE2     TFR DP,A
         CMPA #(FRAMES>>8)+40
         LBHS EVAL
-        LDD <LEND
-        CMPD #MVWLIM
-        LBHS EVAL
-        STD <LCUR
-        LDD <SEND
-        STD <SCUR
-        CLRA
-        STA <NFLAGS
-        STA <LEGAL
-        STA <FUTON
-        STA <PUTOFF
-        LDD #$FFFF
-        STD <TRIED
-        STD <BESTM
         LDA <DEPTH
-        BNE FULL
-        LDA <QPLY               ; the quiescence
+        BNE FULL0
+; the quiescence. More than half of the nodes end at the static score, so the node is set up behind it.
+        LDA <QPLY
         BNE QS1
         JSR INCHECK
         BEQ QS1
-        LDA #F_CHECK            ; the reply to a check: every move, no standing pat
+        BSR NODESET             ; the reply to a check: every move, no standing pat
+        BNE QS9
+        LDA #F_CHECK
         STA <NFLAGS
         JSR NOKILL
         LDA #G_ALL
         JSR GEN
         JMP LOOP
+QS9     JMP EVAL
 SEDRAW  CLRA
         CLRB
         RTS
-QS1     JSR EVAL
-        CMPD <BETA
-        BLT QS2
+QS1     EQU *
+        IF QUIETT
+        JSR PROBE               ; every entry is deep enough here
+        BEQ QS1A
+        LDD <SCORE
         RTS
-QS2     STD <STAND
+QS1A    EQU *
+        ENDIF
+        JSR EVAL
+        CMPD <BETA
+        BGE QS8
+        STD <STAND
+        BSR NODESET
+        BNE QS7
+        LDD <STAND
         CMPD <ALPHA
         BLE QS3
         STD <ALPHA
@@ -116,8 +117,34 @@ QS3     LDA <QPLY
         STA <NFLAGS
 QS4     JSR NOKILL
         JSR CAPTS
+        IF QUIETT
+        JSR FIRST
+        ENDIF
         JMP LOOP
+QS7     LDD <STAND              ; (the move stack is full)
+QS8     RTS
 
+; NODESET: the cells of a node that will look at moves. Z clear: no room on the move stack.
+NODESET LDD <LEND
+        CMPD #MVWLIM
+        BHS NS9
+        STD <LCUR
+        LDD <SEND
+        STD <SCUR
+        LDD #$FFFF
+        STD <TRIED
+        STD <BESTM
+        CLRB
+        STB <NFLAGS
+        STB <LEGAL
+        STB <FUTON
+        STB <PUTOFF
+        RTS
+NS9     LDA #1
+        RTS
+
+FULL0   BSR NODESET
+        BNE QS9
 FULL    JSR INCHECK
         BEQ FU1
         LDA #F_CHECK
@@ -262,13 +289,9 @@ LP4     LDX <SCUR
 PLAY    LDX <LCUR
         LDD ,X
         JSR MAKE
-        LDX #PL                 ; the mover's king
-        LDB <KSLOT
-        LDB B,X
-        LDX #BRD
-        ABX
-        LDY <ATTV
-        JSR ,Y
+        LDY <CHILD
+        CLR CHKKNOW,Y
+        JSR LEGAL1
         BEQ PLY1
         JSR UNMAKE
         JMP NEXT
@@ -375,8 +398,10 @@ SG1     BITA #F_QUIET
         CLR <PUTOFF
         LDA #G_CHECK
         BRA SG5
-SG4     LDA #G_QUIET
+SG4     JSR GENQUI
+        BRA SG5A
 SG5     JSR GEN
+SG5A    EQU *
         JSR DROP
         PULS X,Y
         LDA <PUTOFF
@@ -515,21 +540,28 @@ DRP2    LDU <LEND
 DR9     RTS
 
 ; PICK: the best of the rest to the front, the first among equals. Out: A = its score, and the flags.
-PICK    LDX <SCUR
+; A score of $FF put behind the last one ends the scan, so an entry costs one comparison.
+PICK    LDX <SEND
+        LDA #$FF
+        STA -1,X
+        LDX <SCUR
         LDA ,-X                 ; the best so far
+        CMPA #$FF
+        BEQ PK9                 ; the table's move, first already
         LEAY ,X                 ; and where
-PK1     CMPX <SEND
-        BEQ PK3
-        CMPA ,-X
+PK1     CMPA ,-X
         BHS PK1
+        CMPX <SEND
+        BLO PK3
         LDA ,X
         LEAY ,X
-        BRA PK1
+        CMPA #$FF
+        BNE PK1
 PK3     LDX <SCUR
         LEAX -1,X
         PSHS Y                  ; swap the scores
         CMPX ,S
-        BEQ PK9
+        BEQ PK8
         LDB ,X
         STB ,Y
         STA ,X
@@ -545,8 +577,8 @@ PK3     LDX <SCUR
         STY ,U
         LDX <SCUR
         LDA -1,X
-PK9     LEAS 2,S
-        TSTA
+PK8     LEAS 2,S
+PK9     TSTA
         RTS
 
 ; REPEAT: Z clear: the position has occurred since the last irreversible move.
@@ -666,8 +698,8 @@ LT0     CLRA
 LATE2   FCB 18,10,7,6,5
         FCB 255,255,255,24,19
 
-; VICTIM: B = the kind captured by the word at LCUR, 0 for none; X = LCUR.
 ; QVERD: what the quiescence does with the move at LCUR: A = 0 search it, 1 leave it out, 2 end the node; and the flags.
+; A capture's order score tells both kinds: $39 + 8 * victim + 7 - attacker.
 QVERD   LDA <NFLAGS
         BITA #F_CHECK
         BNE QV0
@@ -678,54 +710,80 @@ QVERD   LDA <NFLAGS
         ANDB #$88
         CMPD #$8000
         BNE QV0                 ; a promotion
-        LDB #1                  ; e.p.
-        BRA QV2
-QV0     CLRA
-        RTS
-QV1     LDY #BRD
-        LDB B,Y
-        BEQ QV0
-        LDY #CODES
-        LDB B,Y
-        ANDB #7
-QV2     LDY #DELTA
-        LSLB
-        LEAY B,Y
-        LDD ,Y                  ; its value and the margin
-        ADDD <STAND
-        STD <TMP
-        LDD <ALPHA
-        CMPD <TMP
-        BGE QV5
-        LDA ,X                  ; the capturing piece
+QV1     LDX <SCUR
+        LDB -1,X
+        IF QUIETT
+        CLR <TMP+1
+        CMPB #$FF               ; the table's move: its score does not tell, the board does
+        BNE QV1A
+        INC <TMP+1
+        LDX <LCUR
+        LDD ,X
         ANDA #$77
+        ANDB #$77
         LDX #BRD
-        LDB A,X
-        LDX #CODES
+        LDY #CODES
         LDB B,X
+        BNE QV1B
+        LDB #1                  ; e.p.
+        BRA QV1C
+QV1B    LDB B,Y
         ANDB #7
+QV1C    LSLB
         LSLB
+        LSLB
+        STB <TMP
+        LDB A,X
+        LDA B,Y
+        ANDA #7
+        EORA #7
+        ORA <TMP
+        TFR A,B
+        BRA QV1D
+QV1A    EQU *
+        ENDIF
+        SUBB #$39
+QV1D    STB <TMP
+        LSRB
+        LSRB
+        ANDB #$0E
         LDX #DELTA
         ABX
-        LDD ,Y
-        CMPD ,X
-        BGE QV0
+        LDD ,X                  ; the victim's value and the margin
+        ADDD <STAND
+        CMPD <ALPHA
+        BLE QV5
+        LDX #QKEEP
+        LDB <TMP
+        LDA B,X
+        BNE QV0
         BSR DEFEND
         BEQ QV0
         BSR LOSS
         BMI QV7
-        BRA QV0
-QV5     LDA <NFLAGS             ; alpha is out of reach, and so for the captures behind it, except a queening
+QV0     CLRA
+        RTS
+QV5     EQU *
+        IF QUIETT
+        LDA <TMP+1              ; the table's move stands first whatever it takes
+        BNE QV7
+        ENDIF
+        LDA <NFLAGS             ; alpha is out of reach, and so for the captures behind it, except a queening
         BITA #F_QUEEN
         BNE QV7
-        LDX <SCUR
-        LDA -1,X
-        CMPA #$FF
-        BEQ QV7
         LDA #2
         RTS
 QV7     LDA #1
         RTS
+; 1: the victim is worth as much as the capturing piece or more; by 8 * victim + 7 - attacker
+QKEEP   FCB 0,0,0,0,0,0,0,0
+        FCB 0,0,0,0,1,0,1,0     ; a pawn: by a king (it cannot be retaken) or a pawn
+        FCB 0,0,0,0,1,1,1,0     ; a knight: also by a knight
+        FCB 0,0,0,0,1,0,0,0     ; (a king)
+        FCB 0,0,0,0,0,0,0,0
+        FCB 0,0,1,0,1,1,1,0     ; a bishop: also by a bishop
+        FCB 0,1,1,0,1,1,1,0     ; a rook: also by a rook
+        FCB 1,1,1,0,1,1,1,0     ; a queen
 ; DEFEND: Z clear: the target of the move at LCUR is attacked by the enemy.
 DEFEND  LDX <LCUR
         LDB 1,X
@@ -790,6 +848,10 @@ NM0     CLRA
 NM3     JSR EVAL
         CMPD <BETA
         BLT NM0
+        CLRA                    ; no move was made (eval.asm asks)
+        CLRB
+        STD <MOVE
+        STD <MSLOT
         LDY <CHILD
         LDD <KEY
         EORA #ZSIDE0>>8
@@ -806,6 +868,8 @@ NM3     JSR EVAL
         CLRA
         LDB <CASTL
         STD HMC,Y
+        LDA #1                  ; passing the move gives no check
+        STA CHKKNOW,Y
         LDA #$80
         LDB <PHASE
         STD EPSQ,Y

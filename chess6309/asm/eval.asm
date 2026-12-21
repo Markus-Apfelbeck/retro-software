@@ -25,11 +25,23 @@ TIMES2  MACRO
 EVAL    LDB <PHASE
         CMPB #24
         BHS EV0
+        IF EXACT
+        CMPB #3
+        LBLO EVDEAD
+        LDX #EVWT-6             ; over 24 phases: 2 * (eg - mg) * weight, the product's high word
+        ABX
+        ABX
+        LDD <EG
+        LSLD
+        MULD ,X
+        BRA EV8
+        ELSE
         LDX #EVTAB
         LSLB
         ABX
         LDD <EG
         JMP [,X]
+        ENDIF
 EV0     LDD <MG
         BRA EVDONE
 EV6     STD <TMP                ; 6/8
@@ -80,6 +92,10 @@ EVM     ADDB <HMC
         BLE EVSIDE
         LDD #-150
         BRA EVSIDE
+        IF EXACT                ; 32768 * (24 - phase) / 24, phase 3 to 23
+EVWT    FDB 28672,27306,25941,24576,23210,21845,20480,19114,17749,16384,15018
+        FDB 13653,12288,10922,9557,8192,6826,5461,4096,2730,1365
+        ENDIF
 EVTAB   FDB EVDEAD,EVDEAD,EVDEAD,EV7,EV7,EV7,EV6,EV6,EV6,EV5,EV5,EV5
         FDB EV4,EV4,EV4,EV3,EV3,EV3,EV2,EV2,EV2,EV1,EV1,EV1
 
@@ -161,55 +177,117 @@ MT7     CMPU #PL+$30
         RTS
 
 EVEND   STD <SCORE
-        JSR MATERIAL
-        LDA >MPAWNS
-        ORA >MPAWNS+1
+        LDA <PKNOWN
+        BNE EE0
+        JSR PSOURCE
+EE0     LDY <PINFO              ; the page with the pawns' analysis
+        LDA PNW,Y
+        ORA PNB,Y
         BEQ EE1
         JSR PAWNS
-EE1     LDA >MPAWNS             ; driving a bare king to the edge, unless both sides have pawns
+EE1     LDY <PINFO              ; driving a bare king to the edge, unless both sides have pawns
+        LDA PNW,Y
         BEQ EE2
-        LDA >MPAWNS+1
+        LDA PNB,Y
         BNE EE9
-EE2     JSR MOPUP
+EE2     JSR MATERIAL
+        JSR MOPUP
 EE9     LDD <SCORE
         JMP EVCLOCK
 
-; Pawns: SCORE += the pawn endings' and the passed pawns' terms.
-PAWNS   LDA <PHASE
-        BNE PW1
-        LDB >MPAWNS             ; only pawns: 64 for each more
-        SUBB >MPAWNS+1
-        SEX
-        LDA #64
-        PSHS B
-        TSTB
-        BPL PW0
-        NEGB
-PW0     MUL
-        TST ,S+
-        BPL PW0A
-        COMA
-        NEGB
-        SBCA #255
-PW0A    ADDD <SCORE
-        STD <SCORE
-PW1     LDX #RANKW              ; the ranks of the pawns by file
+; The pawns change with few moves. Which of them are passed, and how many there are, is worked out once for a structure and kept in
+; the page of the first node that has it; the nodes below find that page by going back over the moves that touched no pawn.
+; PSOURCE: PINFO = that page, analysed; PKNOWN = 1.
+PSOURCE TFR DP,A
+        CLRB
+        TFR D,Y
+PSO1    LDA PKNOWN,Y            ; known here?
+        BNE PSO4
+        CMPY #FRAMES
+        BEQ PSO3
+        LEAX -256,Y             ; the move that led to Y
+        LDA MFROM,X
+        BPL PSO2
+        ANDA #$88
+        LDB MTO,X
+        ANDB #$88
+        CMPD #$8800             ; castling leaves the pawns alone, e.p. and promotions do not
+        BNE PSO3
+PSO2    LDU #KMASK
+        LDB MSLOT,X
+        LDA B,U
+        LDB MCAP,X
+        ORA B,U
+        BITA #A_WP+A_BP
+        BNE PSO3
+        LEAY ,X
+        BRA PSO1
+PSO3    STY PINFO,Y             ; the structure begins here
+        LDA #1
+        STA PKNOWN,Y
+        BSR PANALYS
+        BRA PSO5
+PSO4    LDY PINFO,Y
+PSO5    STY <PINFO
+        LDA #1
+        STA <PKNOWN
+        RTS
+
+; PANALYS: the pawns counted and the passed ones listed in the page Y: PNW, PNB pawns, PPW, PPB passed ones, PPL their
+; squares, White's eight and Black's. Keeps Y.
+PANALYS STY <TMP+6
         LDD #0
-PW2     STD ,X++
-        CMPX #RANKW+32
-        BNE PW2
-        LDU #PASSL
+        STD PNW,Y
+        STD PPW,Y
+        LDX #RANKW
+PAN1    STD ,X++
+        CMPX #RANKW+10
+        BNE PAN1
+        LDX #RANKB
+PAN2    STD ,X++
+        CMPX #RANKB+10
+        BNE PAN2
+        LDU #PL+$10             ; every pawn: its square on the list, its rank in its file's mask
+PAN3    LDB ,U+
+        BMI PAN5
+        LDA KMASK-PL-1,U
+        BITA #A_WP+A_BP
+        BEQ PAN5
+        STB <TMP
+        LDX #PASSL
         LDY #RANKW+1
-        LDA >MPAWNS
-        JSR PWMASK
-        LDU #PASSL+8
-        LDY #RANKB+1
-        LDA >MPAWNS+1
-        BSR PWMASK
-        LDU #PASSL              ; White's passed pawns
-        LDA >MPAWNS
-        BEQ PW5
-PW3     PSHS A
+        CMPU #PL+$21
+        BLO PAN4
+        LEAX 8,X
+        LEAY RANKB-RANKW,Y
+PAN4    PSHS Y
+        LDY <TMP+6
+        LEAY PNW,Y
+        CMPU #PL+$21
+        BLO PAN4A
+        LEAY 1,Y
+PAN4A   LDA ,Y
+        STB A,X
+        INC ,Y
+        PULS Y
+        TFR B,A
+        ANDA #7
+        LEAY A,Y
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LDX #PBIT
+        LDA B,X
+        ORA ,Y
+        STA ,Y
+PAN5    CMPU #PL+$30
+        BNE PAN3
+        LDY <TMP+6
+        LDU #PASSL              ; White's: no black pawn ahead on its file or beside
+        LDA PNW,Y
+        BEQ PAN8
+PAN6    STA <TMP+1
         LDB ,U+
         STB <TMP
         ANDB #7
@@ -218,27 +296,26 @@ PW3     PSHS A
         LDA ,X
         ORA 1,X
         ORA 2,X
-        STA <TMP+1
         LDB <TMP
         LSRB
         LSRB
         LSRB
         LSRB
         LDX #PAHEAD
-        LDA <TMP+1
         ANDA B,X
-        BNE PW4
-        CLRA
-        JSR PASSER
-        ADDD <SCORE
-        STD <SCORE
-PW4     PULS A
+        BNE PAN7
+        LEAX PPL,Y
+        LDA PPW,Y
+        INC PPW,Y
+        LDB <TMP
+        STB A,X
+PAN7    LDA <TMP+1
         DECA
-        BNE PW3
-PW5     LDU #PASSL+8            ; Black's
-        LDA >MPAWNS+1
-        BEQ PW9
-PW6     PSHS A
+        BNE PAN6
+PAN8    LDU #PASSL+8            ; Black's
+        LDA PNB,Y
+        BEQ PAN11
+PAN9    STA <TMP+1
         LDB ,U+
         STB <TMP
         ANDB #7
@@ -247,49 +324,76 @@ PW6     PSHS A
         LDA ,X
         ORA 1,X
         ORA 2,X
-        STA <TMP+1
         LDB <TMP
         LSRB
         LSRB
         LSRB
         LSRB
         LDX #PBEHIND
-        LDA <TMP+1
         ANDA B,X
-        BNE PW7
+        BNE PAN10
+        LEAX PPL+8,Y
+        LDA PPB,Y
+        INC PPB,Y
+        LDB <TMP
+        STB A,X
+PAN10   LDA <TMP+1
+        DECA
+        BNE PAN9
+PAN11   RTS
+PBIT    FCB 1,2,4,8,16,32,64,128
+PAHEAD  FCB $FE,$FC,$F8,$F0,$E0,$C0,$80,$00
+PBEHIND FCB $00,$01,$03,$07,$0F,$1F,$3F,$7F
+
+; PAWNS: SCORE += the pawn endings' and the passed pawns' terms, from the page Y.
+PAWNS   LDA <PHASE
+        BNE PW1
+        LDB PNW,Y               ; only pawns: 64 for each more
+        SUBB PNB,Y
+        SEX
+        PSHS A
+        TSTB
+        BPL PW0
+        NEGB
+PW0     LDA #64
+        MUL
+        TST ,S+
+        BPL PW0A
+        COMA
+        NEGB
+        SBCA #255
+PW0A    ADDD <SCORE
+        STD <SCORE
+PW1     LEAU PPL,Y
+        LDA PPW,Y
+        BEQ PW5
+PW3     STA <PCOUNT
+        LDB ,U+
+        STB <TMP
+        CLRA
+        BSR PASSER
+        ADDD <SCORE
+        STD <SCORE
+        LDA <PCOUNT
+        DECA
+        BNE PW3
+PW5     LDY <PINFO
+        LEAU PPL+8,Y
+        LDA PPB,Y
+        BEQ PW9
+PW6     STA <PCOUNT
+        LDB ,U+
+        STB <TMP
         LDA #8
         BSR PASSER
         PSHS D
         LDD <SCORE
         SUBD ,S++
         STD <SCORE
-PW7     PULS A
+        LDA <PCOUNT
         DECA
         BNE PW6
 PW9     RTS
-; A pawns' squares at U into the masks at Y
-PWMASK  STA <TMP
-        BEQ PWM9
-PWM1    LDB ,U+
-        TFR B,A
-        ANDA #7
-        LEAX A,Y
-        LSRB
-        LSRB
-        LSRB
-        LSRB
-        PSHS X
-        LDX #PBIT
-        LDA B,X
-        PULS X
-        ORA ,X
-        STA ,X
-        DEC <TMP
-        BNE PWM1
-PWM9    RTS
-PBIT    FCB 1,2,4,8,16,32,64,128
-PAHEAD  FCB $FE,$FC,$F8,$F0,$E0,$C0,$80,$00
-PBEHIND FCB $00,$01,$03,$07,$0F,$1F,$3F,$7F
 
 ; PASSER: D = the worth of the passed pawn on TMP of the side A (0, 8), its own view. Keeps U.
 PASSER  STA <TMP+2

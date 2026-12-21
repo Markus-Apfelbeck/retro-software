@@ -69,6 +69,7 @@ CASTL   EQU $09         ; 1  1 WK, 2 WQ, 4 BK, 8 BQ
 EPSQ    EQU $0A         ; 1  $80 none
 PHASE   EQU $0B         ; 1
 CHILD   EQU $0C         ; 2  the next ply's page
+PARENT  EQU $0E         ; 2  the one before
 ALPHA   EQU $10         ; 2
 BETA    EQU $12         ; 2
 DEPTH   EQU $14         ; 1
@@ -114,6 +115,10 @@ BESTM   EQU $54         ; 2  the best move, else $FFFF
 REDUCE  EQU $56         ; 1
 OLDEP   EQU $57         ; 1  the null move: e.p. square and clock of the node
 SCORE   EQU $58         ; 2
+CHKKNOW EQU $5A         ; 1  in check? 0 not known, 1 no, 3 yes (quick.asm)
+PKNOWN  EQU $5B         ; 1  PINFO holds for this node (eval.asm)
+PINFO   EQU $5C         ; 2  the page with the analysis of the pawns
+PCOUNT  EQU $5E         ; 1
 ; kept from node to node at the same ply
 SPLIT   EQU $60         ; 1  the depth of the last node here with a legal move
 QPLY    EQU $61         ; 1  plies below the full-width search
@@ -129,6 +134,12 @@ SNEXT   EQU $75         ; 1  the value of the piece on the target
 SOFF    EQU $76         ; 2  the stack of pieces taken off
 SGAIN   EQU $80         ; 34 the gains
 SOFFS   EQU $A2         ; 68 the pieces taken off: square, slot
+
+PNW     EQU $E8         ; 1  pawns, White's and
+PNB     EQU $E9         ; 1  Black's
+PPW     EQU $EA         ; 1  passed pawns, White's and
+PPB     EQU $EB         ; 1  Black's
+PPL     EQU $EC         ; 16 their squares
 
 F_CHECK EQU $01         ; NFLAGS: in check
 F_QUEEN EQU $10         ; the captures hold a queening
@@ -161,6 +172,7 @@ BESTSC  EQU VARS+24     ; 2: its score,
 BESTDEP EQU VARS+26     ; 1: the depth done
 AGE     EQU VARS+27     ; 1: $80 or 0
 GAMELEN EQU VARS+28     ; 1: positions of the game before the root (ring index)
+SAVES   EQU VARS+30     ; 2: the stack pointer while the scores are pushed
 QUEENED EQU VARS+29     ; 1: the capture generator met a queening
 MATE    EQU 7000
 MATEB   EQU 6000

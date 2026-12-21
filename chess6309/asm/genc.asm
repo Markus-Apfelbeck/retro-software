@@ -1,0 +1,200 @@
+; genc.asm: the captures and queenings of one colour, the generator that runs in every second node. Included once for each
+; colour (PREFIX W, B). Before the include: ENEMY = the enemy's colour bit, FIRST = the side's first slot, UP = its pawns'
+; step, SEVENTH = the comparison that finds a pawn before its last rank.
+;
+; Every slot has its own copy of the loop's body, ending in a jump to its piece's routine; the jump's operand is written when a
+; slot gets its piece (PATCHG). The order scores are pushed: the system stack pointer is the pointer of the score plane, which
+; grows downwards, so an interrupt overwrites nothing. X = BRD + from throughout.
+;   MC6809: U = the move words' pointer, Y = the way back to the loop.
+;   HD6309: W = the move words' pointer, U = the way back, Y = PL, so a capture needs no pointer reloaded.
+
+; STORE kind: the capture of the slot B.
+STORE   MACRO
+        IF H6309
+        LDA B,Y                 ; its square
+        ADDB #MVV-PL
+        LDB B,Y
+        SUBB \1
+        PSHS B
+        TFR A,B
+        LDA <GFROM
+        STD ,W++
+        ELSE
+        LDX #PL
+        LDA B,X
+        ADDB #MVV-PL
+        LDB B,X
+        SUBB \1
+        PSHS B
+        TFR A,B
+        LDA <GFROM
+        STD ,U++
+        LDX <GPTR
+        ENDIF
+        ENDM
+
+BACK    MACRO
+        IF H6309
+        JMP ,U
+        ELSE
+        JMP ,Y
+        ENDIF
+        ENDM
+
+; PROBE1 step,kind: one square
+PROBE1  MACRO
+        LDB \1,X
+        BITB #ENEMY
+        BEQ .p\@
+        STORE \2
+.p\@
+        ENDM
+
+; CRAY step: a line of squares up to the first piece
+CRAY    MACRO
+        LDB (\1),X
+        BNE .h\@
+        LDB 2*(\1),X
+        BNE .h\@
+        LDB 3*(\1),X
+        BNE .h\@
+        LDB 4*(\1),X
+        BNE .h\@
+        LDB 5*(\1),X
+        BNE .h\@
+        LDB 6*(\1),X
+        BNE .h\@
+        LDB 7*(\1),X
+.h\@    BITB #ENEMY
+        BEQ .n\@
+        STORE <GKIND
+.n\@
+        ENDM
+
+GENC    LDA <EPSQ               ; an e.p. square: the general generator
+        BMI GC0
+        LDA #G_CAPT
+        JMP GEN
+GC0     STS >SAVES
+        LDS <SEND
+        IF H6309
+        LDW <LEND
+        LDY #PL
+        ELSE
+        LDU <LEND
+        ENDIF
+COPYSLOT MACRO
+CJ\1    LDB >PL+FIRST+\1
+        BMI .n\@
+        STB <GFROM
+        LDX #BRD
+        ABX
+        IF H6309
+        LDU #.n\@
+        ELSE
+        STX <GPTR
+        LDY #.n\@
+        ENDIF
+        JMP >GRET               ; (operand written by PATCHG)
+.n\@
+        ENDM
+        COPYSLOT 0
+        COPYSLOT 1
+        COPYSLOT 2
+        COPYSLOT 3
+        COPYSLOT 4
+        COPYSLOT 5
+        COPYSLOT 6
+        COPYSLOT 7
+        COPYSLOT 8
+        COPYSLOT 9
+        COPYSLOT 10
+        COPYSLOT 11
+        COPYSLOT 12
+        COPYSLOT 13
+        COPYSLOT 14
+        COPYSLOT 15
+CJ16    IF H6309
+        STW <LEND
+        ELSE
+        STU <LEND
+        ENDIF
+        STS <SEND
+        LDS >SAVES
+        RTS
+CSIZE   EQU CJ1-CJ0
+COPER   EQU CJ1-2               ; the first copy's operand
+
+CPAWN   LDB <GFROM
+        CMPB #RANK7
+        IF UP>0
+        BHS CPROMO
+        ELSE
+        BLO CPROMO
+        ENDIF
+        PROBE1 UP-1,#1
+        PROBE1 UP+1,#1
+        BACK
+; a pawn before its last rank: the general generator, with the real stack
+CPROMO  STS <SEND
+        LDS >SAVES
+        LDB ,X
+        STB <GSLOT
+        LDA #G_CAPT
+        STA <GMODE
+        IF H6309
+        STW <LEND
+        PSHS U
+        LDU <LEND
+        JSR GPIECE
+        STU <LEND
+        PULS U
+        LDW <LEND
+        LDY #PL
+        ELSE
+        PSHS Y
+        JSR GPIECE
+        PULS Y
+        ENDIF
+        STS >SAVES
+        LDS <SEND
+        BACK
+
+CKNIGHT PROBE1 33,#2
+        PROBE1 31,#2
+        PROBE1 18,#2
+        PROBE1 14,#2
+        PROBE1 -14,#2
+        PROBE1 -18,#2
+        PROBE1 -31,#2
+        PROBE1 -33,#2
+        BACK
+CKING   PROBE1 1,#3
+        PROBE1 -1,#3
+        PROBE1 16,#3
+        PROBE1 -16,#3
+        PROBE1 17,#3
+        PROBE1 15,#3
+        PROBE1 -17,#3
+        PROBE1 -15,#3
+        BACK
+CROOK   LDA #6
+        BRA CORTH
+CQUEEN  LDA #7
+CORTH   STA <GKIND
+        CRAY 1
+        CRAY -1
+        CRAY 16
+        CRAY -16
+        LDA <GKIND
+        CMPA #7
+        BEQ CDIAG
+        BACK
+CBISHOP LDA #5
+        STA <GKIND
+CDIAG   CRAY 17
+        CRAY 15
+        CRAY -17
+        CRAY -15
+        BACK
+CTAB    FDB GRET,CPAWN,CKNIGHT,CKING,GRET,CBISHOP,CROOK,CQUEEN

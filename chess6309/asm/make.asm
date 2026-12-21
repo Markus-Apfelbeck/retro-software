@@ -18,6 +18,7 @@ MAKE    STD <MOVE
         STB E,X
 MKSTATE LDX #PPAGE              ; (E = the slot) X, U = its records on from and to
         LDA E,X
+        STA <TMP
         CLRB
         TFR D,X
         TFR D,U
@@ -69,7 +70,13 @@ MK4     LDB <MCAP
         BNE MKCAP
         RTS
 ; a capture: the clock starts again
-MK1     CLRA
+MK1     EQU *
+        IF QUIETT==0
+        LDB <DEPTH
+        CMPB #1
+        LBLS MKNOKEY
+        ENDIF
+        CLRA
         BRA MKKEY
 ; a pawn or a king
 MK2     CMPX #KINGREC
@@ -169,23 +176,17 @@ MAKE    STD <MOVE
         STB A,X
 MKSTATE LDX #PPAGE              ; (A = the slot)
         LDA A,X
-        CLRB
-        TFR D,X
-        LDB <MFROM
-        ABX
-        ABX
-        ABX
-        ABX
-        PSHS X
-        CLRB
-        TFR D,X
+        STA <TMP
         LDB <MTO
-        ABX
-        ABX
-        ABX
-        ABX
-        TFR X,U
-        PULS X
+        LDA #4
+        MUL
+        ADDA <TMP
+        TFR D,U
+        LDB <MFROM
+        LDA #4
+        MUL
+        ADDA <TMP
+        TFR D,X
         LDY <CHILD
         LDA <MCAP
         BNE MK1
@@ -223,20 +224,26 @@ MKKEY   LDB <CASTL
         LDB <PHASE
         STD EPSQ,Y
         LDA <EPSQ
-        BPL MKEP
+        LBPL MKEP
 MK3     LDB <CASTL
         BNE MKCR
 MK4     LDB <MCAP
         BNE MKCAP
         RTS
-MK1     CLRA
+MK1     EQU *
+        IF QUIETT==0
+        LDB <DEPTH
+        CMPB #1
+        LBLS MKNOKEY
+        ENDIF
+        CLRA
         BRA MKKEY
 MK2     CMPX #KINGREC
         BHS MKKING
         LDA <MFROM
         EORA <MTO
         CMPA #$20
-        BEQ MKDBL
+        LBEQ MKDBL
         CLRA
         BRA MKKEY
 MKKING  LDA <HMC
@@ -261,7 +268,7 @@ MKCAPAT STD <TMP                ; A = the victim's square, B = its slot
         ABX
         ABX
         ABX
-        BSR MKXKEY
+        JSR MKXKEY
         LDD MG,Y
         SUBD RMG,X
         STD MG,Y
@@ -293,8 +300,55 @@ MKCR    LDX #CRM
 
 MKEP    JSR EPKEY
         BSR MKXKEY
-        BRA MK3
+        JMP MK3
         ENDIF
+
+; A capture at depth 1 or 0: the child and all below it are quiescence nodes. They probe no table and make no null move, and the
+; clock starts at 0 and cannot reach 4, from where repetitions are looked up: nobody reads their keys, so none is made.
+; (The proof is LEO's, leo/engine/engine.a, SRMV.) X, U = the mover's records, TMP = their page.
+MKNOKEY CLRA
+        LDB <CASTL
+        STD HMC,Y
+        LDD <MG
+        SUBD RMG,X
+        ADDD RMG,U
+        STD MG,Y
+        LDD <EG
+        SUBD REG,X
+        ADDD REG,U
+        STD EG,Y
+        LDX #PPAGE              ; the victim's record lies as far into its pages as the mover's on the same square
+        LDB <MCAP
+        LDA B,X
+        SUBA <TMP
+        CLRB
+        LEAX D,U
+        LDD MG,Y
+        SUBD RMG,X
+        STD MG,Y
+        LDD EG,Y
+        SUBD REG,X
+        STD EG,Y
+        LDB <MCAP
+        LDX #PL
+        LDA #$80
+        STA B,X
+        LDX #PHS
+        LDA <PHASE
+        SUBA B,X
+        TFR A,B
+        LDA #$80
+        STD EPSQ,Y
+        LDB <CASTL
+        BNE MKNK1
+        RTS
+MKNK1   LDX #CRM
+        LDA <MFROM
+        ANDB A,X
+        LDA <MTO
+        ANDB A,X
+        STB CASTL,Y
+        RTS
 
 ; MKXKEY: the child's key ^= the key at X. Clobbers D.
 MKXKEY  LDD KEY,Y

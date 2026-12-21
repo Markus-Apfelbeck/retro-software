@@ -95,8 +95,9 @@ impl Machine {
                 Some((name.to_string(), u16::from_str_radix(addr, 16).ok()?))
             })
             .collect();
+        let variant = if symbols.get("H6309") == Some(&1) { Variant::Hd6309E } else { Variant::Mc6809E };
         let mut m = Machine {
-            cpu: Mc6809::new(Variant::Mc6809E),
+            cpu: Mc6809::new(variant),
             mem: Memory {
                 ram: vec![0xA5; 0x10000], // not zero, so that code which relies on cleared memory shows
                 banks: vec![0; 32 * BANK_SIZE],
@@ -116,6 +117,15 @@ impl Machine {
         m.call("INIT")?;
         m.call("RECS")?;
         Ok(m)
+    }
+
+    /// Puts an HD6309E in native mode into the socket, for the code of the 68B09E.
+    pub fn change_processor(&mut self) {
+        self.cpu = Mc6809::new(Variant::Hd6309E);
+        while self.cpu.mode() != Mode::Run {
+            self.cpu.step(&mut self.mem);
+        }
+        self.cpu.md = chip_mc6809::md::NM;
     }
 
     pub fn symbol(&self, name: &str) -> Result<u16, String> {
@@ -158,6 +168,22 @@ impl Machine {
             return Err(format!("{name}: the stack is at ${:04X}", self.cpu.s));
         }
         Ok(self.cpu.cycles - start)
+    }
+
+    /// Runs one instruction alone and returns its clocks and where it leaves the program counter.
+    pub fn single(&mut self, at: u16, code: &[u8], tfm: bool) -> Result<(u32, u16), String> {
+        for (i, b) in code.iter().enumerate() {
+            self.mem.poke(at + i as u16, *b);
+        }
+        let c = &mut self.cpu;
+        (c.pc, c.dp, c.cc, c.a, c.b) = (at, 0x20, 0x50, 1, 2);
+        (c.x, c.y, c.u, c.s) = (0x2100, 0x2200, 0x2300, 0x2400);
+        (c.e, c.f, c.v) = (if tfm { 0 } else { 0x25 }, if tfm { 1 } else { 0x10 }, 0);
+        let clocks = self.cpu.step(&mut self.mem);
+        if self.cpu.undefined != 0 {
+            return Err("undefined on the model".into());
+        }
+        Ok((clocks, self.cpu.pc))
     }
 
     /// Puts a FEN into the set-up block, the pieces in the order in which they stand there, the kings first.
@@ -264,7 +290,6 @@ impl Machine {
         let mut rows: Vec<_> = sums.into_iter().collect();
         rows.sort_by_key(|r| std::cmp::Reverse(r.1 .0));
         rows.iter()
-            .take(60)
             .map(|(n, (c, e))| {
                 format!("{n:12} {:9.1} clocks a {unit} {:9.4} entries\n", *c as f64 / per, *e as f64 / per)
             })

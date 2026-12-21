@@ -470,7 +470,7 @@ class Assembler:
 
     def immediate(self, entry, mnem, text):
         v, _ = self.expr(text)
-        length = 4 if mnem == 'LDQ' else 2 if mnem[-1] in 'DWXYUS' and mnem != 'LDMD' or mnem == 'DIVQ' else 1
+        length = 4 if mnem == 'LDQ' else 2 if mnem[-1] in 'DWXYUS' and mnem not in ('LDMD', 'BITMD') or mnem == 'DIVQ' else 1
         if mnem == 'DIVD':
             length = 1
         if length == 1:
@@ -583,7 +583,7 @@ class Assembler:
         if len(parts) == 1:
             if not indirect:
                 raise AsmError('bad operand')
-            return b'\x9f' + self.word(self.expr(parts[0])[0]), 5, 5
+            return b'\x9f' + self.word(self.expr(parts[0])[0]), 5, 4
         offset, reg = parts[0], parts[1].upper().replace(' ', '')
         m = re.fullmatch(r'(-{0,2})(X|Y|U|S|W|PCR|PC)(\+{0,2})', reg)
         if not m or m[1] and m[3]:
@@ -622,7 +622,7 @@ class Assembler:
         tail = [b'', bytes([v & 0xFF]), self.word(v)][size]
         clocks, native = [(0, 0), (1, 1), (4, 3)][size]
         if indirect:
-            clocks, native = [(3, 3), (4, 4), (7, 7)][size]
+            clocks, native = [(3, 3), (4, 4), (7, 6)][size]
         return bytes([base | [0x04, 0x08, 0x09][size]]) + tail, clocks, native
 
     def indexed_pc(self, offset, indirect, at):
@@ -648,7 +648,7 @@ class Assembler:
         if not offset:
             return (b'\x90', 3, 3) if indirect else (b'\x8f', 0, 0)
         v, _ = self.expr(offset)
-        return (b'\xb0' if indirect else b'\xaf') + self.word(v), 8 if indirect else 5, 5 if indirect else 2
+        return (b'\xb0' if indirect else b'\xaf') + self.word(v), 5, 5 if indirect else 2
 
 
 def fragment_report(asm):

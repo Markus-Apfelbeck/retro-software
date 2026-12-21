@@ -8,11 +8,12 @@ upgrade: an owner takes the 68B09E out and puts Hitachi's HD63B09E or HD63C09E i
 the upgraded machine and uses all of the HD6309. The same source also builds a plain MC6809 version for the machine as
 sold; that version is the measuring stick of this document and a fallback, and no decision is made in its favour.
 
-**Every number of clocks here is a calculation** from printed instruction tables, made by the project's own counter
-(`../tools/asm6309/`, whose README names the source of each count and the points on which the sources disagree). The
-fragments counted are in `counts/`; the commands at the end of this document print every figure again. Nothing has
-been measured: there is no emulated CoCo 3 yet. From the day the HD6309 model stands, each speed figure is replaced by
-a measured one.
+**Two kinds of numbers stand here, and each says which it is.** *Calculated* figures come from printed instruction
+tables, through the project's own counter (`../tools/asm6309/`, whose README names the source of each count); the
+fragments counted are in `counts/`. *Measured* figures come from the machine code (`asm/`) running on the project's
+cycle-exact models of the MC6809E and the HD6309E in a bare test machine (`harness/`): RAM, the table's window, no
+video, no interrupts. The models are built from the same documents; no figure comes from a real machine. The commands
+at the end print every figure again.
 
 Sources for the machine: Tandy, *Color Computer 3 Service Manual* (SM, with its section); for the processor the six
 documents listed in `../tools/asm6309/README.md` (H, B, S, O, L, A).
@@ -80,10 +81,10 @@ two are in the reference already, as LEO VII.4 has them (section 9).
 ## 4. A page for each ply
 
 DP holds the page of the node being searched. A node's window, depth, flags, list bounds, killers, key, scores, clock,
-rights and e.p. square lie in that page and are read in 3 or 4 clocks. Make writes the child's state into the child's page
-through Y; the parent's stays where it is, so **unmake restores the board and nothing else**. Entering a child and
-coming back costs 24 clocks (`PSHS DP`, `TFR A,DP`, `LBSR`, `PULS DP`). Saving and restoring twelve bytes of state on a
-stack costs 88, by `LDQ`/`STQ` 114, by TFM 71, and LEO saves its lists' cells besides.
+rights and e.p. square lie in that page and are read in 3 or 4 clocks. Make writes the child's state into the child's
+page through Y; the parent's stays where it is, so **unmake restores the board and nothing else**. Entering a child
+and coming back costs 24 clocks (`PSHS DP`, `TFR A,DP`, `LBSR`, `PULS DP`). Saving and restoring twelve bytes of state
+on a stack costs 88, by `LDQ`/`STQ` 114, by TFM 71, and LEO saves its lists' cells besides.
 
 40 plies take 10 KB. The page's upper half is free for the quiescence's short lists.
 
@@ -91,8 +92,8 @@ The plain MC6809 can do the same; it is the processor family's own strength, not
 
 ## 5. Memory
 
-The processor sees eight windows of 8 KB, each filled by one of 64 blocks (SM 1.5). Two complete sets of windows,
-task 0 and task 1, are switched by one bit of $FF91.
+The processor sees eight windows of 8 KB, each filled by one of 64 blocks (SM 1.5). Two complete sets of windows, task
+0 and task 1, are switched by one bit of $FF91.
 
 | Window | Task 0, the search | Task 1, the program around it |
 |---|---|---|
@@ -134,11 +135,11 @@ holds 16, four of them bits of the bucket, so 26 bits tell two positions apart. 
 board before it is played.
 
 **Interrupts and the stack in native mode.** An interrupt pushes 14 bytes in native mode, W between B and DP, and the
-return address lies at 12,S (B 4.7). The
-system stack is used only as a stack that grows down, and every list written through S is written by pushing: what lies
-below S is never data. V is not saved by an interrupt, so no handler touches it. The search runs with one interrupt, the
-60 Hz (PAL 50 Hz) border tick, whose handler lies in the constant page at $FE00 and needs no map change. Its cost is
-about 21 clocks of entry (assumed, section 7) and 36 of body and return: 0.2 % of the machine.
+return address lies at 12,S (B 4.7). The system stack is used only as a stack that grows down, and every list written
+through S is written by pushing: what lies below S is never data. V is not saved by an interrupt, so no handler
+touches it. The search runs with one interrupt, the 60 Hz (PAL 50 Hz) border tick, whose handler lies in the constant
+page at $FE00 and needs no map change. Its cost is about 21 clocks of entry (assumed, section 7) and 36 of body and
+return: 0.2 % of the machine.
 
 **Vectors and the trap.** The words at $FFF0 to $FFFF always come from the internal ROM, even when it is banked out.
 In the NTSC machine's ROM they lead into the constant page: SWI3 $FEEE, SWI2 $FEF1, FIRQ $FEF4, IRQ $FEF7, SWI $FEFA,
@@ -147,17 +148,46 @@ trap goes to address $0000. The block in window $0000 is the same in both maps a
 routine. A program that calls a zero pointer by mistake arrives there as well, without a trap's stack frame; the
 routine asks MD's bits 6 and 7 (`BITMD`) first and treats the call without either as that error.
 
-## 6. The expected speed
+## 6. The speed
 
-`counts/estimate.py` multiplies the counted fragments by how often the search runs them. The frequencies are measured, on
-LEO VII.2: a cycle profile over 150 game positions, 512,217 nodes, 85 % of them in the quiescence.
+**Measured** on the processor models: 150 middle-game positions, a fresh search to depth 5 each, 970,126 nodes, the
+same nodes on all three. The search is the reference's with `tests/machine-options.txt`.
+
+| Clocks a node | 68B09E | the 68B09E's code on an HD6309 in native mode | the HD6309's own code |
+|---|---:|---:|---:|
+| make and unmake | 539 | 474 | 427 |
+| generate captures | 420 | 405 | 398 |
+| generate the other moves | 498 | 430 | 429 |
+| check and legality | 417 | 390 | 390 |
+| evaluation | 173 | 141 | 141 |
+| exchange and threats | 517 | 457 | 457 |
+| table | 54 | 44 | 44 |
+| node, stages, picking | 949 | 813 | 807 |
+| the root, and what no part claims | 191 | 156 | 131 |
+| **all** | **3,758** | **3,310** | **3,224** |
+| nodes a second at 1.7898 MHz | 476 | 541 | 555 |
+
+LEO VII.2 takes 3,991 clocks a node on its 6510 and searches 247 nodes a second. The figures are without video, sound
+and the clock's interrupt. The program is not finished: they will move.
+
+- **Native mode** saves 12 % of the clocks with the code unchanged.
+- **The HD6309's own instructions** save 2.6 % more so far. Only make and unmake, the two fast generators, the blend and
+  the window have a form of their own yet; the exchange, the check tests, the evaluation's end game and most of the
+  search run common code.
+- **The calculation before the code existed was too low**: 2,783 clocks for the 68B09E (range 2,433 to 3,154) and
+  2,326 for the HD6309 (2,034 to 2,643). Both measured values lie above the range. Generating captures came out
+  cheaper than calculated (420 against 694); the exchange, the quiet moves, the check tests and the node's own work
+  dearer. The table below is kept as the record of that estimate and as the list of what is still to be gained.
+
+**Calculated before the machine code** (`counts/estimate.py`): the counted fragments times how often LEO VII.2 runs
+each part, from a cycle profile over 150 game positions, 512,217 nodes.
 
 | Part | LEO, 6510 (measured) | MC6809 | MC6809 code, native mode | HD6309 code, native mode |
 |---|---:|---:|---:|---:|
 | make | 617 | 356 | 311 | 287 |
 | unmake | 220 | 70 | 61 | 51 |
-| generate captures | 805 | 694 | 650 | 578 |
-| generate quiet moves | 354 | 203 | 185 | 159 |
+| generate captures | 805 | 694 | 644 | 573 |
+| generate quiet moves | 354 | 203 | 182 | 158 |
 | check and attack tests | 316 | 191 | 187 | 185 |
 | evaluation | 185 | 120 | 104 | 104 |
 | exchange evaluation | 358 | 166 | 160 | 160 |
@@ -165,37 +195,28 @@ LEO VII.2: a cycle profile over 150 game positions, 512,217 nodes, 85 % of them 
 | table | 30 | 18 | 17 | 16 |
 | picking | 219 | 123 | 117 | 117 |
 | node and child | 156 | 113 | 89 | 87 |
-| written parts | 3368 | 2134 | 1955 | 1819 |
-| the rest, by factor | 624 | 405 to 592 | 371 to 542 | 312 to 468 |
-| clocks a node | 3991 | 2783 (2433 to 3154) | 2548 (2228 to 2888) | 2333 (2040 to 2651) |
-| nodes a second | 247 | 643 (568 to 736) | 702 (620 to 803) | 767 (675 to 877) |
+| written parts | 3368 | 2134 | 1946 | 1813 |
+| the rest, by factor | 624 | 405 to 592 | 370 to 540 | 312 to 468 |
+| clocks a node | 3991 | 2783 (2433 to 3154) | 2537 (2219 to 2876) | 2326 (2034 to 2643) |
+| nodes a second | 247 | 643 (568 to 736) | 705 (622 to 807) | 769 (677 to 880) |
 
-- The written parts are the straight path of each routine. The rare paths (promotion, e.p., castling) are fixed
-  allowances listed in the script. The capture and quiet parts of LEO's generator share code; their split in the first
-  column is an allocation.
-- The rest is what no fragment covers. Its factor against LEO is a judgement, given as a range.
-- The video costs the processor nothing: the ACVC reads memory in the half of the clock in which E is low (SM 5.3).
-- Double speed is 28.63636 MHz / 16 = 1.7898 MHz on an NTSC machine and 1.7797 MHz on a PAL one (SM 5.3).
+The written parts are the straight path of each routine; the split between captures and quiet moves in the first
+column is an allocation; the rest is LEO's clocks times a factor given as a range.
 
-**Expected: 675 to 877 nodes a second with the HD6309, about 770 in the middle; 568 to 736 with a 68B09E.** The search on
-the C64 reaches 247. The clock gives 1.82 times that, words and frames the other 1.7 times.
-
-**What the HD6309 itself gives.** Native mode alone makes the MC6809 code about 9 % faster, the HD6309's own registers
-and instructions another 9 %: together 1.19 times the nodes of the same machine with its 68B09E. That is less than the
-instruction list suggests, for one reason: more than a fifth of a node goes into ray steps, list scans and byte tests
-that cost the same on both, and much of the rest is byte loads and stores. The larger gains of the chip lie outside
-the inner loop: copying (3 times as fast), long division (13 times), drawing.
+Double speed is 28.63636 MHz / 16 = 1.7898 MHz on an NTSC machine and 1.7797 MHz on a PAL one, and the video costs the
+processor nothing: the ACVC reads memory in the half of the clock in which E is low (SM 5.3).
 
 ## 7. Every special feature and its place
 
-Clocks: the MC6809 form on an MC6809 against the HD6309 form in native mode, unless a third figure is named. "Search"
-means that the feature works in every node or every move; the other places are named.
+Clocks, calculated for the fragment named: the MC6809 form on an MC6809 against the HD6309 form in native mode, unless
+a third figure is named. Section 6 has what the features give together, measured. "Search" means that the feature
+works in every node or every move; the other places are named.
 
 ### HD6309
 
 | Feature | Place in the engine | MC6809 | HD6309 | Verdict |
 |---|---|---:|---:|---|
-| Native mode | always on, from the first instruction | 2,783 a node | 2,548 with the same code | search; the largest single gain |
+| Native mode | always on, from the first instruction | 3,758 a node, measured | 3,310 with the same code, measured | search; the largest single gain |
 | E and F | slot and victim in make and unmake, as index registers (`E,X`) beside A and B | 59; 61 | 50; 43 | search |
 | W | the move list's write pointer (`STD ,W++`, 6 clocks where Y takes 7), which leaves U for the piece list | 59 a capture stored | 31 | search |
 | Q, LDQ, STQ | table entries: store, read a hit | 43; 33 | 33; 26 | search |
@@ -214,7 +235,7 @@ means that the feature works in every node or every move; the other places are n
 | AIM, OIM, EIM, TIM | node flags: check, stages owed, list sorted | 36 for the four | 24 | search; no register is lost |
 | STBT, LDBT | a comparison's carry kept as a node flag and asked later | 21 | 13 | search |
 | BAND, BOR, BEOR and their inverted forms | none in the search: two flags in one test cost 15 against 10 by a mask. They join port bits on the page $FF: the timer's, the joystick's and the DAC's select bits | 10 (native) | 15 | input and sound set-up, for short code, not for speed |
-| MULD | the blend of middle game and end game, exact over 24 phases; the weights of the root tables (16 by 16 bits) | 82; 38 a product | 49; 31 | search and root. LEO's blend in eighths takes 32 in native mode and stays the option if the exact one does not pay |
+| MULD | the blend of middle game and end game, exact over 24 phases; the weights of the root tables (16 by 16 bits) | 82; 38 a product | 49; 31 | search and root. Measured, the exact blend costs 3 clocks a node more than LEO's in eighths (3,219 against 3,216); whether it plays better is open |
 | DIVD | clock digits, scores and statistics as decimals | 41 two digits | 26 | screen; the dividend is below 100, so no overflow |
 | DIVQ | time for a move, nodes a second | 787 | 50 with its range test | between moves |
 | PSHSW, PULSW | W around a child search and in interrupts of emulation mode | 12 (a cell by `LDD`, `PSHS`) | 6 | search |
@@ -257,8 +278,11 @@ the range is tested before every division.
    them.
 3. TIM's clocks: 6 direct is used; *Oh!FM* gives 4.
 4. The timer's input: SM says 14 MHz, 70 ns; whether a count of n lasts n or n + 1 or n + 2 periods is not stated.
-5. The HD6309 part of the opcode table is to be compared with the decoder of the project's HD6309 model, a second
-   reading of the same sources.
+5. The native clocks of [n,R] with 16 bits and of [n]: 6 and 4 extra are used (Atkinson 2009); Lindner 2003 gives 7
+   and 5.
+
+The rest of the opcode table agrees with the decoder of the project's HD6309 model, a second reading of the same
+documents, on every legal opcode, its length and its clocks in both modes.
 
 ## 8. The search
 
@@ -266,28 +290,29 @@ LEO VII.4's and Xaver IV's: iterative deepening with an aspiration window; fail-
 any window, exact scores at a null window); check extension unless the checking piece can be won; null move, R = 2;
 reverse futility to depth 3; futility at depth 1; captures by victim and attacker, losing ones last; two killers;
 history; late-move reductions from a logarithmic table, not for checks or threats; quiescence with stand pat, delta
-margin and exchange evaluation, and every evasion at its first ply; repetition and fifty-move draws; dead material. The
-evaluation: material and piece-square values in two sets, tuned on the project's positions, blended by phase; passed
-pawns with the kings' distances; pawn endings; mop-up; the root's tables.
+margin and exchange evaluation, and every evasion at its first ply; repetition and fifty-move draws; dead material.
+The evaluation: material and piece-square values in two sets, tuned on the project's positions, blended by phase;
+passed pawns with the kings' distances; pawn endings; mop-up; the root's tables.
 
 ## 9. The host reference
 
 `c/` holds the engine in portable C (C89, no library in the engine's own files). It is the specification: the machine
-code must visit the same nodes in the same order and give the same scores. `sh chess6309/build.sh` builds and tests it.
+code must visit the same nodes in the same order and give the same scores. `sh chess6309/build.sh` builds and tests
+it.
 
 1. **Rules.** Board, generator, make and unmake: the family's perft suite, and a walk that compares what make and
    unmake keep with the same computed afresh.
-2. **LEO's search in C.** Written from LEO's source with LEO's table geometry, it is **LEO VII.2 node for node**: the same
-   move, score and node count on all 1,269 test positions (36 and 1,000 at depth 4, 150 at depth 5, 83 end games at depth 6;
-   4,704,318 nodes). LEO's side comes from its own test core. So LEO's measured play holds for the reference with
-   these settings. The comparison found one oddity in LEO: among the captures, a queening without capture is ordered
-   by another piece's history. It changes the order of moves in a few positions and loses none; the option
-   `own-order` corrects it here (calcsim #4830).
+2. **LEO's search in C.** Written from LEO's source with LEO's table geometry, it is **LEO VII.2 node for node**: the
+   same move, score and node count on all 1,269 test positions (36 and 1,000 at depth 4, 150 at depth 5, 83 end games
+   at depth 6; 4,704,318 nodes). LEO's side comes from its own test core. So LEO's measured play holds for the
+   reference with these settings. The comparison found one oddity in LEO: among the captures, a queening without
+   capture is ordered by another piece's history. It changes the order of moves in a few positions and loses none; the
+   option `own-order` corrects it here (calcsim #4830).
 3. **LEO VII.4** is the reference with three options on: `losers-last`, `two-banks` and `root-tables`. It is node for
    node the same on the same 1,269 positions (4,384,703 nodes).
-4. **This machine's search.** The options `banks=N` (the table of section 5, N banks of 8 KB), `quiet-table` (the table
-   in the quiescence) and `exact-blend` (24 phases, by MULD). Every option has a signature in `tests/signatures.json`.
-   An option is turned on for good only after a registered self-play test.
+4. **This machine's search.** The options `banks=N` (the table of section 5, N banks of 8 KB), `quiet-table` (the
+   table in the quiescence) and `exact-blend` (24 phases, by MULD). Every option has a signature in
+   `tests/signatures.json`. An option is turned on for good only after a registered self-play test.
 
 What the tables save, counted on the host over the 1,269 positions, a fresh search each, with `losers-last` and
 `root-tables` on. A move of 15 s has the nodes of about depth 6.
@@ -299,13 +324,30 @@ What the tables save, counted on the host over the 1,269 positions, a fresh sear
 | `banks=32`, 256 KB, the 512 KB machine | 32,768 | 3,035,713 | 18,622,492 |
 | `banks=32 quiet-table` | 32,768 | 2,816,070 | 17,711,848 |
 
-So in a single search of this size the 512 KB machine gains 0.6 % of the nodes over the 128 KB one; what the larger table
-keeps from move to move is not counted here. The table in the quiescence saves 4.9 % at depth 6 and costs a probe at
-most nodes (46 clocks or more of about 2,300) and the key in every make. By these counts it is close to even, as it was
-on the 68000, and only a test at equal time can decide.
+So in a single search of this size the 512 KB machine gains 0.6 % of the nodes over the 128 KB one; what the larger
+table keeps from move to move is not counted here. The table in the quiescence saves 4.9 % at depth 6 and costs a
+probe at most nodes (46 clocks or more of about 2,300) and the key in every make. By these counts it is close to even,
+as it was on the 68000, and only a test at equal time can decide.
 
-LEO plays the best move of an unfinished iteration already, which Willi gained by a change of its own; the reference has
-it from the start.
+LEO plays the best move of an unfinished iteration already, which Willi gained by a change of its own; the reference
+has it from the start.
+
+**The machine code** (`asm/`) searches the reference's trees with the options of `tests/machine-options.txt`:
+`losers-last` and `two-banks` as LEO VII.4, and two corrections, `own-order` (calcsim #4830) and `ply-keys` (a
+repetition behind a null move is seen). Both forms gave the reference's move, score and node count on all 1,269
+positions (4,418,555 nodes). The root's tables are not in it yet.
+
+What the open options cost and save on the HD6309, measured on the same 150 positions to depth 5, each node for node
+the reference:
+
+| Options beside `losers-last` | Nodes | Clocks a node | Clocks in all, against the first row |
+|---|---:|---:|---:|
+| `banks=32` | 973,086 | 3,216 | 100 % |
+| `banks=4` | 972,807 | 3,216 | 100.0 % |
+| `banks=32 exact-blend` | 950,569 | 3,219 | 97.8 % |
+| `banks=32 quiet-table` | 920,922 | 3,295 | 97.0 % |
+
+Fewer clocks to the same depth are not strength; the tests at equal time decide.
 
 ## 10. Order of work
 
@@ -313,9 +355,9 @@ it from the start.
 |---|---|---|
 | 1 | nothing | this document, the assembler, the counts |
 | 2 | nothing | the C reference, stages 1 and 2 (done) |
-| 3 | nothing | stage 3's switches; the tests wait for free compute hosts |
-| 4 | the HD6309 model | board, generator, make and unmake in machine code; perft; the first measured clocks replace section 6 |
-| 5 | the same | search, evaluation, table; node identity on the gate positions; the profile decides what is unrolled |
+| 3 | nothing | stage 3's switches (done); the tests wait for free compute hosts |
+| 4 | the processor models | board, generator, make and unmake in machine code, both forms; perft (done) |
+| 5 | the same | search, evaluation, table; node identity on the gate positions (done); the root's tables; speed, by the profile |
 | 6 | the video, timer and keyboard models | program, screen, clock, sound; the disk |
 | 7 | all of it | games; every claim registered before its first game |
 
@@ -323,7 +365,8 @@ it from the start.
 
 - **The counts may be wrong.** Native-mode clocks rest on five documents, none by the manufacturer. The model will be
   built from such documents too, so an agreement of the two is no proof; a run on real hardware would be.
-- **The rest of a node** (a sixth of LEO's clocks) is a judgement until it is written.
+- **Speed.** The measured code is slower than the estimate. The profile names where; how much of it can be won back is
+  open.
 - **Address space.** 40 pages of plies, records and code compete for 56 KB. If code runs short, plies beyond 24 can
   share pages by banking, or rare code moves behind the table's window.
 - **Colour in the code.** The counts assume code for one colour. Two copies of generator and make cost about 3 KB; one
@@ -339,4 +382,6 @@ it from the start.
 python3 tools/asm6309/asm6309.py chess6309/counts/engine.asm --cycles
 python3 tools/asm6309/asm6309.py chess6309/counts/machine.asm --cycles
 python3 chess6309/counts/estimate.py
+sh chess6309/build.sh                                       # with the processor models: harness/README.md
+python3 chess6309/tools/measure.py RUN chess6309/build/m0 GATE          # section 6; m1: the HD6309's code; --native
 ```

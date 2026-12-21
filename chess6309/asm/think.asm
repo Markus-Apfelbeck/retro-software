@@ -27,6 +27,9 @@ THINK   LDD #0
         STA >BESTDEP
         STA >NULLPLY
         STD <SPLIT
+        STA <PKNOWN
+        LDA #$7F                ; the root's moves need their keys (make.asm, MKNOKEY)
+        STA <DEPTH
         LDA >AGE
         EORA #$80
         STA >AGE
@@ -105,6 +108,8 @@ TH8     LDB >RI
         ABX
         LDD ,X
         JSR MAKE
+        LDY <CHILD
+        CLR CHKKNOW,Y
         LDD >RALPHA
         STD <ALPHA
         LDD >RBETA

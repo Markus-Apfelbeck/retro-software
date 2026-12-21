@@ -32,7 +32,9 @@ clock per byte, TFM without its 3 clocks per byte.
 Hitachi's data sheet documents the MC6809's instructions only. Everything about the HD6309's own registers,
 instructions and native mode comes from B, S, O, L and A, which are not the manufacturer's. The table was compared
 with B, S and A by program, with O by eye for the rows in which B and S differ; `test_asm6309.py` compares the MC6809
-part with a second typing of H.
+part with a second typing of H. A third reading of the same documents is the project's processor model, `chip-mc6809`
+(calcsim-native): its decoder and this table agree on every legal opcode, its length and its clocks in both modes, and
+`chess6309/tools/allops.py` runs every instruction in every addressing mode alone on the model and compares again.
 
 ## Where the sources disagree
 
@@ -50,7 +52,7 @@ The count of the majority is used, or the higher one where there is none. The `n
 | | NEGW, ASRW, ASLW | B lists them; S, O, A say they do not exist | not assembled |
 | | W,R and the W steps in emulation mode | L 4 and 3, S 4 and 3, A 1 | 4 and 3; native mode is 1 in all |
 | | n,PCR indirect; D,R indirect; ,R++ indirect | B 8, 7, 6 (emulation only); L native 6, 5, 5 | L |
-| | [n,R] with 16 bits; [n] | native: L 7 and 5, A 6 and 4 | 7 and 5 (open) |
+| | [n,R] with 16 bits; [n] | native: L 7 and 5, A 6 and 4 | 6 and 4: the later document, and the processor model's choice (chip-mc6809, DOCUMENT_CHOICES 44); open |
 
 ## What no source settles
 

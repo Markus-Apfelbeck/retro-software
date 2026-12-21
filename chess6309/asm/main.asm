@@ -1,8 +1,13 @@
 ; main.asm: the machine code of chess6309, for the test harness (no program yet).
-;       asm6309.py -D H6309=0 main.asm -o build/m09.bin -s build/m09.sym
-BANKS   EQU 0           ; the table: banks of 8 KB, a power of two; 0: LEO's geometry (table.asm)
-TBANKS  EQU 1
-QUIETT  EQU 0           ; 1: the quiescence uses the table
+;       asm6309.py -D H6309=0 -D BANKS=0 -D QUIETT=0 -D EXACT=0 main.asm -o m0.bin -s m0.sym
+; H6309   1: the HD6309 form, 0: the form for the 68B09E
+; BANKS   the table: banks of 8 KB, a power of two up to 32; 0: LEO's geometry (table.asm)
+; QUIETT  1: the quiescence uses the table
+; EXACT   1: the evaluation blended over 24 phases by MULD (the HD6309 form only)
+TBANKS  EQU BANKS+(BANKS==0)
+        IF EXACT>H6309
+        ERROR "EXACT needs the HD6309"
+        ENDIF
         INCLUDE "map.asm"
         ORG CODE
         INCLUDE "init.asm"
@@ -15,6 +20,11 @@ PAWNA   EQU -$11
 PAWNB   EQU -$0F
 PAWNBIT EQU A_WP
         INCLUDE "attack.asm"
+ENEMY   EQU $20
+FIRST   EQU $10
+UP      EQU 16
+RANK7   EQU $60
+        INCLUDE "genc.asm"
         PREFIX B
 ATK     EQU $20
 KINGS   EQU $20
@@ -22,13 +32,41 @@ PAWNA   EQU $11
 PAWNB   EQU $0F
 PAWNBIT EQU A_BP
         INCLUDE "attack.asm"
+ENEMY   EQU $10
+FIRST   EQU $20
+UP      EQU -16
+RANK7   EQU $20
+        INCLUDE "genc.asm"
         PREFIX
-GENCAPT LDA #G_CAPT
-        JMP GEN
-PATCHG  RTS
+; GENCAPT: the captures and queenings of the side to move.
+GENCAPT LDA <BLACKTM
+        BNE GCB
+        JMP W_GENC
+GCB     JMP B_GENC
+; PATCHG: the slot B has got the piece A: its copy in the capture generator jumps to the piece's routine. Keeps B, U, Y.
+PATCHG  PSHS B,U,Y
+        LDA B,X                 ; (X = MVV) $40 + 8 * kind
+        SUBA #$40
+        LSRA
+        LSRA                    ; 2 * kind
+        LDU #W_CTAB
+        LDY #W_COPER
+        SUBB #$10
+        BITB #$10
+        BEQ PA1
+        LDU #B_CTAB
+        LDY #B_COPER
+        SUBB #$10
+PA1     LDU A,U
+        LDA #W_CSIZE
+        MUL
+        STU D,Y
+        PULS B,U,Y,PC
+        INCLUDE "genquiet.asm"
         INCLUDE "eval.asm"
         INCLUDE "see.asm"
         INCLUDE "table.asm"
+        INCLUDE "quick.asm"
         INCLUDE "search.asm"
         INCLUDE "think.asm"
         INCLUDE "perft.asm"
