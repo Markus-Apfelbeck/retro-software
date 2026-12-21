@@ -238,9 +238,9 @@ works in every node or every move; the other places are named.
 | V as a constant | alpha at the full-width node, compared by `CMPR V,D` | 10 | 7 (8 from the page) | search, 1 clock a compare; V is set again on return | not used: 1 clock a compare |
 | V through reset | V is not $FFFF: the machine was reset, not switched on; the game in memory is offered again | a marker in memory, which can lie | 4 + 3 | start; the search never leaves $FFFF in V | with the program |
 | Zero register | `TFR 0,DP` in the interrupt, trap and program entries | 8 (`CLRA`, `TFR`) and A lost | 4 | entries. In the search it gains nothing: `CLRD` 2, `CMPX #0` 3 are cheaper | with the program |
-| TFM r+,r+ | principal variation (8 moves); a square of the board (200 bytes); save and take back a game | 135; 1,888 | 65; 1,029 | search (rare), screen | in use: board and tables by slot, 768 bytes, saved at the root and put back when the clock stops a search |
+| TFM r+,r+ | principal variation (8 moves); a square of the board (200 bytes); save and take back a game | 135; 1,888 | 65; 1,029 | search (rare), screen | in use: board and tables by slot, 768 bytes, saved at the root and put back when the clock stops a search; the list of moves one line up |
 | TFM r-,r- | a move inserted in the sorted root list (20 up by one) | 430 | 138 | root | not used yet |
-| TFM r,r+ | short fills: a new ply's page, killers | 574 for 256 bytes by pushing | 774 | start only. **Pushing is faster**: 516 for 256 bytes in native mode. The big table is cleared by pushing | not used |
+| TFM r,r+ | short fills: a new ply's page, killers | 574 for 256 bytes by pushing | 774 | start only. **Pushing is faster**: 516 for 256 bytes in native mode. The big table is cleared by pushing | in use for the screen: cleared in one instruction, an empty square in 22; memory is not free for pushing there, because interrupts are on |
 | TFM r+,r | none found | | | a byte every 3 clocks is 597,000 a second: too fast for the DAC, and the keyboard and the memory map need no stream to one address | none |
 | ADDR | record pointers in make; a square plus a step in the generator | 65 the pointers | 36 | search | in use: make, PICK |
 | CMPR | the window compare, see V | | | search | in use: PICK |
@@ -249,15 +249,15 @@ works in every node or every move; the other places are named.
 | AIM, OIM, EIM, TIM | node flags: check, stages owed, list sorted | 36 for the four | 24 | search; no register is lost | not used: the node's stages now write constants into the flags, so little is left to set or clear |
 | STBT, LDBT | a comparison's carry kept as a node flag and asked later | 21 | 13 | search | not used: the comparison it was for is gone |
 | BAND, BOR, BEOR and their inverted forms | none in the search: two flags in one test cost 15 against 10 by a mask. They join port bits on the page $FF: the timer's, the joystick's and the DAC's select bits | 10 (native) | 15 | input and sound set-up, for short code, not for speed | with the program |
-| MULD | the blend of middle game and end game, exact over 24 phases; the weights of the root tables (16 by 16 bits) | 82; 38 a product | 49; 31 | search and root. Measured, the exact blend costs 3 clocks a node more than LEO's in eighths (3,219 against 3,216); whether it plays better is open | in the option `exact-blend` only; the root's tables add bytes from small tables, which is shorter on both processors |
-| DIVD | clock digits, scores and statistics as decimals | 41 two digits | 26 | screen; the dividend is below 100, so no overflow | with the program |
-| DIVQ | time for a move, nodes a second | 787 | 50 with its range test | between moves | with the time control |
-| PSHSW, PULSW | W around a child search and in interrupts of emulation mode | 12 (a cell by `LDD`, `PSHS`) | 6 | search | not used: no node keeps W over a child |
+| MULD | the blend of middle game and end game, exact over 24 phases; the weights of the root tables (16 by 16 bits) | 82; 38 a product | 49; 31 | search and root. Measured, the exact blend costs 3 clocks a node more than LEO's in eighths (3,219 against 3,216); whether it plays better is open | in use: nodes a second; in the search by the option `exact-blend` only. The root's tables add bytes from small tables, which is shorter on both processors |
+| DIVD | clock digits, scores and statistics as decimals | 41 two digits | 26 | screen; the dividend is below 100, so no overflow | not used: DIVQ does the short divisions of the clocks and numbers as well, by one routine |
+| DIVQ | time for a move, nodes a second | 787 | 50 with its range test | between moves | in use: hours, minutes and seconds of the clocks, every decimal number, nodes a second |
+| PSHSW, PULSW | W around a child search and in interrupts of emulation mode | 12 (a cell by `LDD`, `PSHS`) | 6 | search | in use where the search calls the program for the clock on the screen |
 | W-indexed addressing | see W; `W,X` with a 16-bit offset costs 1 clock where `D,X` costs 2 (MC6809: 4) | | | search: record tables | not used: make reaches all three records by X, Y and U |
 | 16-bit work on D: EORD, ANDD, LSLD, ASRD, NEGD | the key (32 bits), the window turned for the child, the blend | 61 the key; 82 a node's fixed work | 49; 63 | search | in use |
 | FIRQ with the entire state | **not used**: a sound sample needs only A. | 44 (stack 2 registers, body, RTI) | 56 with the entire state | the count speaks against it; the short FIRQ stays | not used |
-| Trap on an illegal instruction | a jump at address $0000 (section 5) leads to a routine that shows the address and offers the game again; in the tests it ends the run with an error | none | no clock without a trap | error handling | in the tests |
-| Trap on division by zero | the same routine; bit 7 of MD tells the two apart (`BITMD`). The divisors are never 0 by construction | none | none | error handling | with the program |
+| Trap on an illegal instruction | a jump at address $0000 (section 5) leads to a routine that shows the address and offers the game again; in the tests it ends the run with an error | none | no clock without a trap | error handling | in use: the program says so and offers a new game; in the tests the run ends |
+| Trap on division by zero | the same routine; bit 7 of MD tells the two apart (`BITMD`). The divisors are never 0 by construction | none | none | error handling | leads to the same routine; no test provokes it yet |
 | MD, LDMD, BITMD | set once at the start; read in the trap | | 5; 4 | start | LDMD in use |
 
 DIVD and DIVQ: no code relies on what they leave on overflow, because the sources do not agree (B contradicts itself);
@@ -283,6 +283,11 @@ the range is tested before every division.
 | Palette (16 of 64 colours) | last move, chosen square and check are shown by changing a palette entry, not by drawing; the RGB and the composite set are chosen at the start | 6 clocks against 2,058 for two squares | board |
 | 6-bit DAC | move, capture, check and flag-fall sounds from short tables | see timer | sound |
 | Border colour | "thinking" and errors | 6 clocks | screen |
+
+**What the program uses now** (`asm/program.asm`): double speed; both task registers, one for the search and one for the screen;
+the constant page for the interrupt's entry; the border interrupt for the clocks; 320 x 192 in 16 colours. It fits a machine
+with 128 KB: the screen in blocks $30 to $33, the transposition table in $3E, the rest in $38 to $3F, $34 to $37 free. Not yet:
+sound, the timer, scrolling, the 80-column display, a palette for composite monitors, the larger table.
 
 ### Open points
 
@@ -374,7 +379,7 @@ Fewer clocks to the same depth are not strength; the tests at equal time decide.
 | 3 | nothing | stage 3's switches (done); the tests wait for free compute hosts |
 | 4 | the processor models | board, generator, make and unmake in machine code, both forms; perft (done) |
 | 5 | the same | search, evaluation, table, the root's tables; node identity on the gate positions; clock and game record (done); speed, by the profile |
-| 6 | the video, timer and keyboard models | program, screen, clock, sound; the disk |
+| 6 | the video, timer and keyboard models | the program with board, clocks, list of moves and keyboard, as a cartridge (done); sound; the disk |
 | 7 | all of it | games; every claim registered before its first game |
 
 ## 11. Risks

@@ -29,6 +29,15 @@ for form in 0 1; do
   python3 -I -B "$TOOL/asm6309.py" -D H6309=$form -D BANKS=0 -D QUIETT=0 -D EXACT=0 "$HERE/asm/main.asm" -o "$HERE/build/m$form.bin" \
     -s "$HERE/build/m$form.sym" -l "$HERE/build/m$form.lst"
 done
+# The program: both forms as a cartridge for the Color Computer 3.
+python3 -I -B "$HERE/tools/mkscreen.py" | cmp - "$HERE/asm/screen.inc"
+python3 -I -B "$TOOL/asm6309.py" "$HERE/asm/boot.asm" -o "$HERE/build/boot.bin" -s "$HERE/build/boot.sym"
+python3 -I -B "$TOOL/asm6309.py" "$HERE/asm/standin.asm" -o "$HERE/build/standin.rom"
+for form in 0 1; do
+  python3 -I -B "$TOOL/asm6309.py" -D H6309=$form -D BANKS=0 -D QUIETT=0 -D EXACT=0 "$HERE/asm/coco.asm" -o "$HERE/build/coco$form.bin" \
+    -s "$HERE/build/coco$form.sym" -l "$HERE/build/coco$form.lst"
+  python3 -I -B "$HERE/tools/mkcart.py" "$HERE/build/boot" "$HERE/build/coco$form" "$HERE/build/coco$form.rom"
+done
 if [ -e "$HERE/core" ]; then
   cargo build --quiet --release --offline --manifest-path "$HERE/harness/Cargo.toml"
   RUN="${CARGO_TARGET_DIR:-$HERE/harness/target}/release/run6809"
@@ -63,5 +72,18 @@ if [ -e "$HERE/core" ]; then
   done
 else
   echo "franz: no processor model at franz/core: the machine code is assembled, not run"
+fi
+# The program on the project's Color Computer 3, if it is there: Franz plays both sides to the end, the reference engine referees.
+if [ -e "$HERE/core3" ]; then
+  cargo build --quiet --release --offline --manifest-path "$HERE/screen/Cargo.toml"
+  form=0
+  for cpu in 6809 6309; do
+    "${CARGO_TARGET_DIR:-$HERE/screen/target}/release/cocoscreen" "$HERE/build/standin.rom" "$HERE/build/coco$form.rom" $cpu until=300 "type=time 1" \
+      until=100 auto=300 moves=yes > "$HERE/build/screen$form.txt"
+    python3 -I -B "$HERE/tests/screen.py" "$HERE/build/franz" "$HERE/build/screen$form.txt"
+    form=1
+  done
+else
+  echo "franz: no Color Computer 3 at franz/core3: the program is assembled, not run"
 fi
 echo "franz: reference, assembler and counts are in order"

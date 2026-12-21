@@ -1,0 +1,1381 @@
+; program.asm: CalcSim Chess CoCo: board, clocks, list of moves, keyboard.
+;
+; It lies in the block at $E000, which both maps of the memory have in common. Task 0 is the search's map; task 1 shows the screen's
+; four blocks at $2000 to $9FFF. Block $0000 (stack, board, tables by slot, list of moves) is the same in both; the plies' pages
+; are not, so whatever needs a node's page runs in task 0. DP stays on ply 0's page. The screen is 320 x 192 in 16 colours (SM 1.5).
+SCREEN  EQU $2000       ; in task 1
+LINE    EQU 160         ; bytes a line, two pixels a byte
+TASK    EQU $FF91
+FIELDS  EQU 60          ; ticks a second
+
+        ORG $E000
+PROG    EQU *
+ENTRY   ORCC #$50
+        LDS #STACK
+        JSR VIDEO
+        IF H6309
+        PSHS D                  ; an HD6309? (The 6309 Book, 4.2) COMD turns A and B round, the 68B09E does COMA
+        FDB $1043
+        CMPB 1,S
+        PULS D
+        BNE EN1
+        LDX #TNOCHIP
+        LDU #SCREEN+80*LINE+31
+        JSR PRINT
+EN0     BRA EN0
+EN1     EQU *
+        ENDIF
+        LDA #FRAMES>>8
+        TFR A,DP
+        JSR INIT                ; (native mode from here on)
+        JSR RECS
+        LDA #$7E                ; JMP, for the machine's interrupt entries in the page $FE00 and the HD6309's trap at 0
+        STA >$FEF7
+        LDX #TICK
+        STX >$FEF8
+        LDB #$3B                ; RTI
+        STB >$FEF4
+        STB >$FEFD
+        STB >$FEFA
+        STA >$0000
+        LDX #TRAP
+        STX >$0001
+        LDX #0
+        STX >TICKS
+        LDD #15*FIELDS
+        STD LEVEL
+        LDA #8                  ; the interrupt at the lower border
+        STA >$FF92
+        LDA #$68                ; map on, IRQ on, page $FE00 constant
+        STA >$FF90
+        ANDCC #$EF
+        LDA #1
+        STA FRANZ               ; Franz has Black
+        CLR FLIP
+
+; ==== a game =========================================================================================================
+NEWGAME LDS #STACK
+        JSR FRESH
+        LDX #0
+        STX PLYNO1
+        STX CLOCKS
+        STX CLOCKS+2
+        STX CLOCKS+4
+        STX CLOCKS+6
+        JSR LAYOUT
+TURN    LDS #STACK
+        JSR DRAWBD
+        LDD >TICKS
+        STD SINCE
+        LDA <BLACKTM
+        BEQ TU1
+        LDA #1
+TU1     STA MOVER
+        JSR DRAWCL
+        JSR ENDTEST
+        BEQ TU2
+        JSR SAY                 ; the game is over: X = why
+        LDA #1
+        STA OVER
+        JMP ASK
+TU2     CLR OVER
+        LDA MOVER
+        CMPA FRANZ
+        BNE TU3
+        JSR SEARCHM
+        BRA TURN
+TU3     LDX #TYOURS
+        JSR SAY
+ASK     JSR READLN
+        LDX #WORDS              ; a command?
+AS1     LDU ,X++                ; its routine; 0 ends the table
+        BEQ AS3
+        LDY #TYPED
+AS2     LDA ,X+
+        BEQ AS2B
+        CMPA ,Y+
+        BEQ AS2
+AS2A    LDA ,X+                 ; not this one
+        BNE AS2A
+        BRA AS1
+AS2B    JMP ,U
+AS3     TST OVER
+        BNE ASK
+        JSR FINDMV              ; a move?
+        BEQ AS4
+        PSHS D
+        CLR TYPED               ; the line is done with
+        JSR PROMPT
+        PULS D
+        JSR DOMOVE
+        BRA TURN
+AS4     LDX #TNOMOVE
+        JSR SAY
+        BRA ASK
+WORDS   FDB NEWGAME
+        FCC "new"
+        FCB 0
+        FDB CGO
+        FCC "go"
+        FCB 0
+        FDB CFLIP
+        FCC "flip"
+        FCB 0
+        FDB CBACK
+        FCC "back"
+        FCB 0
+        FDB CTIME
+        FCC "time"
+        FCB 0
+        FDB 0
+
+CGO     CLR TYPED
+        JSR PROMPT
+        LDA MOVER               ; Franz takes the side to move
+        STA FRANZ
+        JSR NAMES
+        JMP TURN
+CFLIP   LDA FLIP
+        EORA #1
+        STA FLIP
+        JSR LAYOUT
+        JMP TURN
+CTIME   LDY #TYPED+4            ; seconds a move, 1 to 999
+        LDD #0
+        STD NUM
+CT1     LDA ,Y+
+        BEQ CT2
+        SUBA #'0
+        BLO CT1
+        CMPA #9
+        BHI CT1
+        PSHS A
+        LDA NUM+1
+        LDB #10
+        MUL
+        ADDB ,S+
+        ADCA #0
+        STD NUM
+        BRA CT1
+CT2     LDA NUM
+        LDB #FIELDS
+        MUL
+        PSHS B
+        LDA NUM+1
+        LDB #FIELDS
+        MUL
+        ADDA ,S+
+        CMPD #0
+        BEQ CT3
+        STD LEVEL
+CT3     JMP TURN
+
+; CBACK: the last two half-moves are taken back: the game is played again without them.
+CBACK   LDD PLYNO1
+        SUBD #2
+        BPL CB1
+        LDD #0
+CB1     STD UNTIL
+        JSR FRESH
+        LDD #0
+        STD PLYNO1
+        JSR LAYOUT
+CB2     LDD PLYNO1
+        CMPD UNTIL
+        BEQ CB3
+        LSLB
+        ROLA
+        LDX #GAME
+        LDD D,X
+        JSR PLAYMV
+        BRA CB2
+CB3     JMP TURN
+
+; FRESH: the start position, an empty table and history.
+FRESH   LDX #START
+        LDY #SETB
+FR1     LDA ,X+
+        STA ,Y+
+        CMPX #START+68
+        BNE FR1
+        JSR SETUP
+        JSR RESET
+        LDA #$FF
+        STA LASTF
+        STA LASTT
+        CLR ROWS
+        RTS
+
+; ==== the moves ======================================================================================================
+; SEARCHM: Franz thinks and moves.
+SEARCHM LDX #TTHINKS
+        JSR SAY
+        LDA #30
+        STA >MAXDEP
+        LDD LEVEL
+        STD >TLIMIT
+        JSR THINK
+        LDD >TICKS
+        SUBD SINCE
+        STD SPENT
+        JSR INFO
+        LDD >BESTMOV
+; DOMOVE: the move D: the mover's clock, the list, the game.
+DOMOVE  PSHS D
+        LDX #CLOCKS
+        LDB MOVER
+        LSLB
+        LSLB
+        ABX
+        LDD >TICKS
+        SUBD SINCE
+        ADDD 2,X
+        STD 2,X
+        BCC DO1
+        LDD ,X
+        ADDD #1
+        STD ,X
+DO1     PULS D
+; PLAYMV: the move D is played and written down.
+PLAYMV  STD MOVEW
+        LDX #GAME
+        LDY PLYNO1
+        CMPY #MAXGAME
+        BHS PM1
+        PSHS D
+        TFR Y,D
+        LSLB
+        ROLA
+        LEAX D,X
+        PULS D
+        STD ,X
+PM1     JSR WRITE               ; the move's text, from the position before it
+        LDD MOVEW
+        ANDA #$77
+        ANDB #$77
+        STA LASTF
+        STB LASTT
+        LDD MOVEW
+        JSR GAMEMOV
+        JSR ROOTGEN
+        JSR INCHKR
+        BEQ PM3
+        LDA #43
+        TST >RCOUNT
+        BNE PM2
+        LDA #35
+PM2     LDX TEXTEND
+        STA ,X
+PM3     JSR LISTIT
+        LDX PLYNO1
+        LEAX 1,X
+        STX PLYNO1
+        RTS
+
+; KINDOF: B = the kind k of the move D: 0 for a plain one or e.p., 4 castling, else the piece promoted to.
+KINDOF  TSTA
+        BMI KI1
+        CLRB
+        RTS
+KI1     PSHS B
+        CLRB
+        BITA #8
+        BEQ KI2
+        ORB #4
+KI2     PULS A
+        BITA #$80
+        BEQ KI3
+        ORB #2
+KI3     BITA #8
+        BEQ KI4
+        ORB #1
+KI4     RTS
+
+; FINDMV: the line typed as a move of the root's list (e2e4, e7e8q). Z clear: D = the move.
+FINDMV  LDY #TYPED
+        BSR FISQ
+        BMI FINONE
+        STB WFROM
+        BSR FISQ
+        BMI FINONE
+        STB WTO
+        LDB #7                  ; a promotion: the queen unless another piece is named
+        LDX #PROMOS
+PFI1     LDA ,X+
+        BEQ FI2
+        CMPA ,Y
+        BNE FI1A
+        LDB ,X
+FI1A    LEAX 1,X
+        BRA PFI1
+FI2     STB WKIND
+        JSR ROOTGEN
+        LDX #MVW
+        LDA >RCOUNT
+FI3     BEQ FINONE
+        STA COUNT
+        LDD ,X++
+        STD MOVEW
+        ANDA #$77
+        ANDB #$77
+        CMPD WFROM
+        BNE FI4
+        LDD MOVEW
+        BSR KINDOF
+        BITB #3
+        BEQ FI5
+        CMPB WKIND
+        BEQ FI5
+FI4     LDA COUNT
+        DECA
+        BRA FI3
+FI5     LDD MOVEW
+        ANDCC #$FB
+        RTS
+FINONE  ORCC #4
+        RTS
+; B = the square of the two characters at Y, bit 7 set: none
+FISQ    LDA ,Y+
+        SUBA #'a
+        CMPA #7
+        BHI PFI9
+        STA WKIND
+        LDB ,Y+
+        SUBB #'1
+        CMPB #7
+        BHI PFI9
+        LSLB
+        LSLB
+        LSLB
+        LSLB
+        ADDB WKIND
+        RTS
+PFI9     LDB #$80
+        RTS
+PROMOS  FCB 'n,2,'b,5,'r,6,'q,7,0
+
+; ENDTEST: is the game over? Z clear: X = the text.
+ENDTEST JSR ROOTGEN
+        TST >RCOUNT
+        BNE ET3
+        JSR INCHKR
+        BNE ET2
+        LDX #TSTALE
+        LDB #1
+        JMP ETYES
+ET2     LDX #TWHITE
+        LDB #2
+        LDA <BLACKTM
+        LBNE ETYES
+        LDX #TBLACK
+        LDB #3
+        JMP ETYES
+ET3     LDA <HMC
+        CMPA #100
+        BLO ET4
+        LDX #TFIFTY
+        LDB #4
+        BRA ETYES
+ET4     CLR COUNT               ; the third time this position?
+        LDB >GAMELEN
+        STB WKIND
+        LDA <HMC
+        STA WTO
+ET5     LDA WTO
+        SUBA #2
+        BLO ET7
+        STA WTO
+        LDB WKIND
+        SUBB #2
+        STB WKIND
+        LDA #4
+        MUL
+        ADDD #GKEYS
+        TFR D,X
+        LDD ,X
+        CMPD <KEY
+        BNE ET5
+        LDD 2,X
+        CMPD <KEY+2
+        BNE ET5
+        INC COUNT
+        BRA ET5
+ET7     LDA COUNT
+        CMPA #2
+        BLO ET8
+        LDX #TTHIRD
+        LDB #5
+        BRA ETYES
+ET8     CLR COUNT               ; bare kings, or one minor piece
+        LDB #$10
+ET9     LDX #PL
+        LDA B,X
+        BMI ET10
+        LDX #CODES
+        LDA B,X
+        ANDA #7
+        CMPA #3
+        BEQ ET10
+        CMPA #1
+        BEQ ETNO
+        CMPA #6
+        BHS ETNO
+        INC COUNT
+ET10    INCB
+        CMPB #$30
+        BNE ET9
+        LDA COUNT
+        CMPA #2
+        BHS ETNO
+        LDX #TDEAD
+        LDB #6
+ETYES   STB SAID
+        LDA #1
+        RTS
+ETNO    CLR SAID
+        CLRA
+        RTS
+
+; ==== texts ==========================================================================================================
+; WRITE: TEXT = the move MOVEW before it is made: Ng1-f3, e7xd8Q, O-O. TEXTEND: behind it.
+WRITE   LDX #TEXT
+        LDA #32
+WR1     STA ,X+
+        CMPX #TEXT+8
+        BNE WR1
+        CLR ,X
+        LDU #TEXT
+        LDD MOVEW
+        JSR KINDOF
+        STB WKIND
+        CMPB #4
+        BNE WR2
+        LDX #TSHORT
+        LDA MOVEW+1
+        BITA #4                 ; to the g-file
+        BNE WR1A
+        LDX #TLONG
+WR1A    LDA ,X+
+        BEQ WR9
+        STA ,U+
+        BRA WR1A
+WR2     LDX #BRD
+        LDA MOVEW
+        ANDA #$77
+        LDB A,X
+        LDX #CODES
+        LDB B,X
+        ANDB #7
+        STB COUNT
+        CMPB #1
+        BEQ WR3
+        LDX #LETTERS
+        LDA B,X
+        STA ,U+
+WR3     LDA MOVEW
+        BSR WRSQ
+        LDA MOVEW+1
+        ANDA #$77
+        LDX #BRD
+        LDB A,X
+        BNE WR4
+        LDA COUNT               ; e.p.: a pawn that changes its file
+        CMPA #1
+        BNE WR3A
+        LDA MOVEW
+        EORA MOVEW+1
+        BITA #7
+        BNE WR4
+WR3A    LDA #45
+        BRA WR5
+WR4     LDA #'x
+WR5     STA ,U+
+        LDA MOVEW+1
+        BSR WRSQ
+        LDB WKIND
+        BEQ WR9
+        LDX #LETTERS
+        LDA B,X
+        STA ,U+
+WR9     STU TEXTEND
+        RTS
+WRSQ    PSHS A
+        ANDA #7
+        ADDA #'a
+        STA ,U+
+        PULS A
+        LSRA
+        LSRA
+        LSRA
+        LSRA
+        ANDA #7
+        ADDA #'1
+        STA ,U+
+        RTS
+LETTERS FCC " PNK?BRQ"
+
+; LISTIT: TEXT into the list of moves, which shows the last eleven pairs.
+LISTIT  LDB PLYNO1+1
+        BITB #1
+        BNE LI5
+        LDA ROWS                ; White's move begins a line
+        CMPA #LISTROWS
+        BLO LI2
+        LDX #LIST               ; full: all lines one up
+        IF H6309
+        TFR X,Y
+        LEAX 21,X
+        LDW #21*(LISTROWS-1)
+        TFM X+,Y+
+        ELSE
+LI1     LDA 21,X
+        STA ,X+
+        CMPX #LIST+21*(LISTROWS-1)
+        BNE LI1
+        ENDIF
+        LDA #LISTROWS-1
+LI2     INCA
+        STA ROWS
+        BSR LIROW
+        LDB #20
+        LDA #32
+LI3     STA ,X+
+        DECB
+        BNE LI3
+        CLR ,X
+        LDD PLYNO1
+        LSRA
+        RORB
+        ADDD #1
+        BSR LIROW
+        LEAU ,X
+        JSR DEC3
+        LDB #4
+        BRA LI6
+LI5     LDB #12
+LI6     BSR LIROW
+        ABX
+        LDY #TEXT
+        LDB #8
+LI7     LDA ,Y+
+        STA ,X+
+        DECB
+        BNE LI7
+; SHOWLST: the list on the screen.
+SHOWLST CLR COUNT
+SL1     LDA COUNT
+        CMPA ROWS
+        BHS SL9
+        INCA
+        BSR LIROW1
+        PSHS X
+        LDA COUNT
+        LDB #5                  ; eight lines of 160 bytes a row: 5 * 256
+        MUL
+        TFR B,A
+        CLRB
+        ADDD #SCREEN+6*8*LINE+100
+        TFR D,U
+        PULS X
+        JSR PRINT
+        INC COUNT
+        BRA SL1
+SL9     RTS
+; X = the list's line A, from 1 (LIROW: the last)
+LIROW   LDA ROWS
+LIROW1  PSHS B
+        DECA
+        LDB #21
+        MUL
+        LDX #LIST
+        LEAX D,X
+        PULS B,PC
+
+; DEC3: the number D, three places, blanks in front, to U.
+DEC3    STD NUM+2
+        LDD #0
+        STD NUM
+        LEAU 3,U
+        LDB #3
+DE1     PSHS B
+        LDD #10
+        JSR DIVIDE
+        STD NUM+2
+        LDD #0
+        STD NUM
+        LDA REM+1
+        ADDA #'0
+        STA ,-U
+        PULS B
+        DECB
+        BNE DE1
+        LDB #2
+DE2     LDA ,U
+        CMPA #'0
+        BNE DE3
+        LDA #32
+        STA ,U+
+        DECB
+        BNE DE2
+DE3     RTS
+
+; DIVIDE: D = NUM / D, REM the rest; the quotient must fit 15 bits.
+DIVIDE  STD DIVISOR
+        IF H6309
+        LDQ NUM
+        DIVQ DIVISOR
+        STD REM
+        TFR W,D
+        RTS
+        ELSE
+        LDX #16
+        LDD NUM
+DI20    LSL NUM+3
+        ROL NUM+2
+        ROLB
+        ROLA
+        BCS DI21
+        CMPD DIVISOR
+        BLO DI22
+DI21    SUBD DIVISOR
+        INC NUM+3
+DI22    LEAX -1,X
+        BNE DI20
+        STD REM
+        LDD NUM+2
+        RTS
+        ENDIF
+
+; INFO: depth, score and speed of the search just made.
+INFO    LDA >BESTDEP
+        LBEQ IN9                 ; one legal move: nothing was searched
+        TFR A,B
+        CLRA
+        LDU #TDEPTH+5
+        JSR DEC3
+        LDX #TPLUS
+        LDD >BESTSC
+        BPL IN1
+        LDX #TMINUS
+        NEGATE
+IN1     LDA ,X
+        STA TSCORE+6
+        LDD >BESTSC
+        BPL IN2
+        NEGATE
+IN2     CMPD #MATEB
+        BLO IN3
+        LDX #TMATE
+        BRA IN4
+IN3     STD NUM+2
+        LDD #0
+        STD NUM
+        LDD #100
+        JSR DIVIDE
+        LDX REM
+        PSHS X
+        LDU #TSCORE+7
+        JSR DEC3
+        PULS D
+        STD NUM+2
+        LDD #0
+        STD NUM
+        LDD #10
+        JSR DIVIDE
+        ADDB #'0
+        STB TSCORE+11
+        LDB REM+1
+        ADDB #'0
+        STB TSCORE+12
+        LDX #TSCORE
+IN4     PSHS X
+        LDX #TDEPTH
+        LDU #SCREEN+18*8*LINE+100
+        JSR PRINT
+        PULS X
+        LDU #SCREEN+19*8*LINE+100
+        JSR PRINT
+        LDD >NODES+2            ; nodes a second = nodes * 60 / ticks
+        IF H6309
+        MULD #FIELDS
+        STQ NUM
+        ELSE
+        LDA >NODES+3
+        LDB #FIELDS
+        MUL
+        STD NUM+2
+        LDA >NODES+2
+        LDB #FIELDS
+        MUL
+        STA NUM+1
+        CLR NUM
+        ADDB NUM+2
+        STB NUM+2
+        BCC IN5
+        INC NUM+1
+IN5     EQU *
+        ENDIF
+        LDD SPENT
+        BEQ IN9
+        JSR DIVIDE
+        LDU #TNODES
+        JSR DEC3
+        LDX #TNODES
+        LDU #SCREEN+20*8*LINE+100
+        JMP PRINT
+IN9     RTS
+
+; ==== the keyboard ===================================================================================================
+; READLN: a line at TYPED, lower case, 0 at its end. ENTER ends it, the left arrow deletes.
+READLN  LDX #TYPED
+        STX CURSOR
+RD1     CLR ,X
+        JSR PROMPT
+RD2     JSR GETKEY
+        LDX CURSOR
+        CMPA #13
+        BEQ RD9
+        CMPA #8
+        BNE RD3
+        CMPX #TYPED
+        BEQ RD2
+        LEAX -1,X
+        STX CURSOR
+        BRA RD1
+RD3     CMPX #TYPED+8
+        BEQ RD2
+        STA ,X+
+        STX CURSOR
+        BRA RD1
+RD9     CMPX #TYPED
+        BEQ RD2
+        CLR ,X
+        RTS
+PROMPT  LDX #TPROMPT
+        LDU #SCREEN+22*8*LINE+100
+        JSR PRINT
+        LDX #TYPED
+        LDU #SCREEN+22*8*LINE+100+6
+        JSR PRINT
+        LDX #TCURSOR
+        JMP PRINT
+
+; GETKEY: A = the next key that goes down. The matrix is looked at once a tick, so a contact that bounces is seen once.
+GETKEY  LDA >TICKS+1
+        CMPA TICKED
+        BEQ GETKEY
+        STA TICKED
+        JSR CLOCKUP
+        BSR SCAN
+        CMPA HELD
+        BEQ GETKEY
+        STA HELD
+        TSTA
+        BEQ GETKEY
+        RTS
+; SCAN: A = the key that is down, 0: none. (SM 5.6: a column is asked by a 0 at port B, a key answers with a 0 at port A.)
+SCAN    LDX #KEYS
+        LDA #$FE
+SC1     STA >$FF02
+        LDB >$FF00
+        COMB
+        ANDB #$7F
+        CMPX #KEYS+7            ; the shift keys are no key
+        BNE SC2
+        ANDB #$3F
+SC2     TSTB
+        BNE SC4
+        LEAX 1,X
+        ORCC #1
+        ROLA
+        BCS SC1
+        CLRA
+        RTS
+SC4     LSRB                    ; the row
+        BCS SC5
+        LEAX 8,X
+        BRA SC4
+SC5     LDA ,X
+        RTS
+KEYS    FCC "@abcdefg"
+        FCC "hijklmno"
+        FCC "pqrstuvw"
+        FCB 'x,'y,'z,0,0,8,0,32
+        FCC "01234567"
+        FCC "89:;,-./"
+        FCB 13,0,0,0,0,0,0,0
+
+; TICK: the interrupt at the lower border, sixty times a second. It touches nothing but the counter. Works in both maps.
+TICK    LDA >$FF92              ; reading the register takes the request back
+        LDX >TICKS
+        LEAX 1,X
+        STX >TICKS
+        RTI
+
+; WHILE: the search calls this every sixteen nodes: the clock on the screen, BREAK for "move now".
+WHILE   LDD >TICKS
+        SUBD DRAWN
+        CMPD #FIELDS/2
+        BLO WH9
+        IF H6309
+        PSHSW
+        ENDIF
+        PSHS Y,U,DP
+        LDA #$FB                ; BREAK: column 3, row 7
+        STA >$FF02
+        LDA >$FF00
+        BITA #$40
+        BNE WH1
+        LDD #0
+        STD >TLIMIT
+WH1     BSR CLOCKUP
+        PULS Y,U,DP
+        IF H6309
+        PULSW
+        ENDIF
+WH9     RTS
+
+; ==== the clocks =====================================================================================================
+; CLOCKUP: the clock of the side to move, twice a second.
+CLOCKUP TST OVER
+        BNE WH9
+        LDD >TICKS
+        SUBD DRAWN
+        CMPD #FIELDS/2
+        BLO WH9
+; DRAWCL: both clocks.
+DRAWCL  LDD >TICKS
+        STD DRAWN
+        CLRA
+        BSR ONECL
+        LDA #1
+ONECL   STA CLOCKOF
+        LDX #CLOCKS
+        TFR A,B
+        LSLB
+        LSLB
+        ABX
+        LDD #0
+        LDB CLOCKOF
+        CMPB MOVER
+        BNE CL20
+        LDD >TICKS
+        SUBD SINCE
+        BRA CL21
+CL20    CLRB
+CL21    ADDD 2,X
+        STD NUM+2
+        LDD ,X
+        ADCB #0
+        ADCA #0
+        STD NUM
+        LDD #FIELDS             ; seconds,
+        JSR DIVIDE
+        STD NUM+2
+        LDD #0
+        STD NUM
+        LDD #3600               ; hours,
+        JSR DIVIDE
+        ADDB #'0
+        STB TCLOCK
+        LDD REM
+        STD NUM+2
+        LDD #0
+        STD NUM
+        LDD #60                 ; minutes and seconds
+        JSR DIVIDE
+        LDX #TCLOCK+2
+        BSR TWO
+        LDB REM+1
+        LDX #TCLOCK+5
+        BSR TWO
+        LDA CLOCKOF             ; the side at the board's lower edge has the lower clock
+        EORA FLIP
+        LDU #SCREEN+16*8*LINE+100+39
+        TSTA
+        BEQ CL22
+        LDU #SCREEN+3*8*LINE+100+39
+CL22    LDX #TCLOCK
+        JMP PRINT2
+TWO     LDA #'0-1
+TW1     INCA
+        SUBB #10
+        BCC TW1
+        ADDB #10+'0
+        STD ,X
+        RTS
+
+; ==== the screen =====================================================================================================
+VIDEO   LDX #$FFA8              ; task 1: the same block at $0000 and $E000, the screen's four between
+        LDY #MAP1
+VI1     LDA ,Y+
+        STA ,X+
+        CMPY #MAP1+8
+        BNE VI1
+        LDX #$FFB0
+        LDY #PALETTE
+VI2     LDA ,Y+
+        STA ,X+
+        CMPY #PALETTE+16
+        BNE VI2
+        LDA #$48
+        STA >$FF90
+        LDX #SCREEN             ; black before it is shown
+        LDA #1
+        STA >TASK
+        LDD #0
+VI3     STD ,X++
+        CMPX #SCREEN+192*LINE
+        BNE VI3
+        CLR >TASK
+        LDD #$801E              ; graphics, a line a row; 192 lines, 160 bytes, 16 colours
+        STD >$FF98
+        LDD #$0100              ; the border, (reserved)
+        STA >$FF9A
+        LDD #$C000              ; the screen starts at $60000
+        STB >$FF9C
+        STD >$FF9D
+        STB >$FF9F
+        RTS
+MAP1    FCB $38,$30,$31,$32,$33,$34,$35,$3F
+; background, light and dark square, the last move's two, dark and light of the pieces, text, bright text, green
+PALETTE FCB $01,$35,$22,$33,$14,$00,$3F,$38,$34,$17,$3F,$3F,$3F,$3F,$3F,$3F
+
+; LAYOUT: an empty screen, the board's border, names.
+LAYOUT  LDA #1
+        STA >TASK
+        IF H6309
+        LDX #ZERO
+        LDY #SCREEN
+        LDW #192*LINE
+        TFM X,Y+
+        ELSE
+        LDX #SCREEN
+        LDD #0
+LA1     STD ,X++
+        CMPX #SCREEN+192*LINE
+        BNE LA1
+        ENDIF
+        CLR >TASK
+        LDX #SHOWN              ; nothing of the board is on the screen
+        LDA #$FF
+LA2     STA ,X+
+        CMPX #SHOWN+128
+        BNE LA2
+        LDX #TTITLE
+        LDU #SCREEN+100
+        JSR PRINT
+        LDX #TENGINE
+        LDU #SCREEN+8*LINE+100
+        JSR PRINT
+        LDB #7                  ; the ranks' numbers and the files' letters
+LA3     PSHS B
+        LDA #22
+        MUL
+        LDA #LINE
+        PSHS B
+        MUL
+        ADDD #SCREEN+11*LINE+3
+        TFR D,U
+        PULS A                  ; 22 * rank from the top
+        LDB ,S
+        LDA FLIP
+        BNE LA4
+        LDB #7
+        SUBB ,S
+LA4     ADDB #'1
+        STB ONECH
+        LDX #ONECH
+        JSR PRINT
+        LDB ,S
+        LDA #11
+        MUL
+        ADDD #SCREEN+182*LINE+12
+        TFR D,U
+        LDB ,S
+        LDA FLIP
+        BEQ LA5
+        LDB #7
+        SUBB ,S
+LA5     ADDB #'a
+        STB ONECH
+        LDX #ONECH
+        JSR PRINT
+        PULS B
+        DECB
+        BPL LA3
+        BSR NAMES
+        JMP SHOWLST
+; NAMES: who has which side.
+NAMES   LDX #TFRANZ
+        LDA FRANZ
+        EORA FLIP
+        BNE NA1
+        LDX #TYOU
+NA1     LDU #SCREEN+3*8*LINE+100+4*LINE
+        JSR PRINT
+        LDX #TYOU
+        LDA FRANZ
+        EORA FLIP
+        BNE NA2
+        LDX #TFRANZ
+NA2     LDU #SCREEN+16*8*LINE+100+4*LINE
+        JMP PRINT
+
+; SAY: the line below the board's panel: X = the text, 20 characters.
+SAY     LDU #SCREEN+21*8*LINE+100
+        JMP PRINT
+
+; PRINT: the text X (0 ends it) at U in task 1's map. U = behind it. Clobbers A, B, X, Y.
+PRINT   LDA #1
+        STA >TASK
+PPR1     LDB ,X+
+        BEQ PR9
+        PSHS X
+        SUBB #32
+        LDA #8
+        MUL
+        ADDD #FONT
+        TFR D,Y
+        LDA #8
+PPR2     PSHS A
+        LDA ,Y+                 ; five dots from bit 7, three bytes of two pixels
+        LDX #DOTS
+        TFR A,B
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LDB B,X
+        STB ,U
+        TFR A,B
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        ANDB #3
+        LDB B,X
+        STB 1,U
+        LSRA
+        LSRA
+        ANDA #3
+        LDA A,X
+        STA 2,U
+        LEAU LINE,U
+        PULS A
+        DECA
+        BNE PPR2
+        LEAU 3-8*LINE,U
+        PULS X
+        BRA PPR1
+PR9     CLR >TASK
+        RTS
+DOTS    FCB $00,$07,$70,$77
+DOTS2   FCB $00,$08,$80,$88
+; PRINT2: the same, twice as high, in the brighter colour.
+PRINT2  LDA #1
+        STA >TASK
+PT1     LDB ,X+
+        BEQ PR9
+        PSHS X
+        SUBB #32
+        LDA #8
+        MUL
+        ADDD #FONT
+        TFR D,Y
+        LDA #8
+PT2     PSHS A
+        LDA ,Y+
+        LDX #DOTS2
+        TFR A,B
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LDB B,X
+        STB ,U
+        STB LINE,U
+        TFR A,B
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        ANDB #3
+        LDB B,X
+        STB 1,U
+        STB LINE+1,U
+        LSRA
+        LSRA
+        ANDA #3
+        LDA A,X
+        STA 2,U
+        STA LINE+2,U
+        LEAU 2*LINE,U
+        PULS A
+        DECA
+        BNE PT2
+        LEAU 3-16*LINE,U
+        PULS X
+        BRA PT1
+
+; DRAWBD: the squares that do not show what stands on them. SHOWN keeps piece and colour of every square on the screen.
+DRAWBD  CLRB
+DB1     STB SQUARE
+        LDX #BRD                ; the piece's code, by its slot
+        ABX
+        LDB ,X
+        LDX #CODES
+        LDA B,X
+        LDB SQUARE              ; the square's colour: 0 dark, 1 light, 2 more for the last move
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        ADDB SQUARE
+        ANDB #1
+        PSHS B
+        LDB SQUARE
+        CMPB LASTF
+        BEQ DB2
+        CMPB LASTT
+        BNE DB3
+DB2     LDB #2
+        ORB ,S
+        STB ,S
+DB3     PULS B
+        STA PCODE
+        STB COLOUR
+        LSLB
+        LSLB
+        LSLB
+        LSLB
+        ORB PCODE                ; (one byte for both)
+        TFR B,A
+        LDX #SHOWN
+        LDB SQUARE
+        ABX
+        CMPA ,X
+        BEQ DB4
+        STA ,X
+        BSR DRAWSQ
+DB4     LDB SQUARE
+        INCB
+        BITB #8
+        BEQ DB1
+        ADDB #8
+        BPL DB1
+        RTS
+
+; DRAWSQ: the square SQUARE with the piece PCODE on COLOUR.
+DRAWSQ  LDA SQUARE              ; its place
+        LDB FLIP
+        BNE DS1
+        EORA #$70               ; White below: the eighth rank is the first row
+        BRA DS2
+DS1     EORA #$07
+DS2     PSHS A
+        LSRA
+        LSRA
+        LSRA
+        LSRA
+        LDB #22
+        MUL
+        ADDB #4
+        LDA #LINE
+        MUL
+        ADDD #SCREEN+8
+        TFR D,U
+        PULS A
+        ANDA #7
+        LDB #11
+        MUL
+        LEAU D,U
+        LDA #1
+        STA >TASK
+        LDA COLOUR
+        LDB #16
+        MUL
+        ADDD #PAIRS
+        TFR D,X
+        LDA PCODE
+        BNE DS5
+        LDA ,X                  ; empty: 22 rows of 11 equal bytes
+        STA PCODE
+        LDB #22
+DS3     EQU *
+        IF H6309
+        PSHS X
+        LDX #PCODE
+        LDW #11
+        TFR U,Y
+        TFM X,Y+
+        PULS X
+        ELSE
+        PSHS B
+        LDB #11
+DS4     STA ,U+
+        DECB
+        BNE DS4
+        LEAU -11,U
+        PULS B
+        ENDIF
+        LEAU LINE,U
+        DECB
+        BNE DS3
+        CLR >TASK
+        RTS
+DS5     LDY #PIECES
+        LSLA
+        LDY A,Y
+        LDB #22
+DS6     PSHS B
+        LDB #5                  ; ten bytes of the screen from five of the picture, and one more
+DS7     PSHS B
+        LDB ,Y
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LDB B,X
+        STB ,U+
+        LDB ,Y+
+        ANDB #15
+        LDB B,X
+        STB ,U+
+        PULS B
+        DECB
+        BNE DS7
+        LDB ,Y+
+        LSRB
+        LSRB
+        LSRB
+        LSRB
+        LDB B,X
+        STB ,U
+        LEAU LINE-10,U
+        PULS B
+        DECB
+        BNE DS6
+        CLR >TASK
+        RTS
+
+; TRAP: an undefined instruction, a division by 0 or a jump to address 0: say so and offer a new game.
+TRAP    LDS #STACK
+        LDA #FRAMES>>8
+        TFR A,DP
+        CLR >TASK
+        LDX #TTRAP
+        JSR SAY
+        LDA #1
+        STA OVER
+        ANDCC #$EF
+        JMP ASK
+
+TTITLE  FCC "CalcSim Chess CoCo"
+        FCB 0
+        IF H6309
+TENGINE FCC "Franz I     (HD6309)"
+        FCB 0
+TNOCHIP FCC "This version needs an HD6309 processor"
+        FCB 0
+        ELSE
+TENGINE FCC "Franz I     (68B09E)"
+        FCB 0
+        ENDIF
+TFRANZ  FCC "Franz"
+        FCB 0
+TYOU    FCC "You  "
+        FCB 0
+TYOURS  FCC "Your move           "
+        FCB 0
+TTHINKS FCC "Franz is thinking   "
+        FCB 0
+TNOMOVE FCC "Not a legal move    "
+        FCB 0
+TWHITE  FCC "Checkmate: 1-0      "
+        FCB 0
+TBLACK  FCC "Checkmate: 0-1      "
+        FCB 0
+TSTALE  FCC "Stalemate: draw     "
+        FCB 0
+TFIFTY  FCC "Fifty moves: draw   "
+        FCB 0
+TTHIRD  FCC "Third time: draw    "
+        FCB 0
+TDEAD   FCC "No mate left: draw  "
+        FCB 0
+TTRAP   FCC "Program fault. new? "
+        FCB 0
+TPROMPT FCC ">                   "
+        FCB 0
+TCURSOR FCC "_ "
+        FCB 0
+TSHORT  FCC "O-O"
+        FCB 0
+TLONG   FCC "O-O-O"
+        FCB 0
+TPLUS   FCC "+"
+TMINUS  FCC "-"
+TDEPTH  FCC "Depth               "
+        FCB 0
+TSCORE  FCC "Score +  0.00       "
+        FCB 0
+TMATE   FCC "Score: mate         "
+        FCB 0
+TNODES  FCC "    nodes a second  "
+        FCB 0
+TCLOCK  FCC "0:00:00"
+        FCB 0
+ZERO    FCB 0
+        INCLUDE "screen.inc"
+PROGEND EQU *
+
+; ---- variables ------------------------------------------------------------------------------------------------------
+LISTROWS EQU 9
+MAXGAME EQU 400
+LEVEL   RMB 2           ; ticks a move
+FRANZ   RMB 1           ; Franz's side: 0 White, 1 Black
+FLIP    RMB 1           ; 1: Black below
+OVER    RMB 1
+SAID    RMB 1           ; how the game has ended: 0 not yet, 1 stalemate, 2 White mates, 3 Black mates, 4 fifty moves, 5 third time,
+                        ; 6 no mate possible
+MOVER   RMB 1           ; the side to move
+SINCE   RMB 2           ; TICKS when it began to think
+SPENT   RMB 2
+CLOCKS  RMB 8           ; ticks used, White and Black
+DRAWN   RMB 2           ; TICKS when the clocks were drawn
+CLOCKOF RMB 1
+PLYNO1  RMB 2           ; half-moves played
+UNTIL   RMB 2
+LASTF   RMB 1           ; the last move
+LASTT   RMB 1
+MOVEW   RMB 2
+WFROM   RMB 1
+WTO     RMB 1
+WKIND   RMB 1
+COUNT   RMB 1
+TEXT    RMB 9
+TEXTEND RMB 2
+NUM     RMB 4
+REM     RMB 2
+DIVISOR RMB 2
+ONECH   RMB 2
+CURSOR  RMB 2
+TICKED  RMB 1
+HELD    RMB 1
+TYPED   RMB 10
+SQUARE  RMB 1
+PCODE    RMB 1
+COLOUR  RMB 1
+ROWS    RMB 1           ; lines in the list
+LIST    RMB 21*LISTROWS
+SHOWN   RMB 128
+GAME    RMB 2*MAXGAME   ; the moves
+VARSEND EQU *
+        IF VARSEND>$FE00
+        ERROR "the program does not fit below $FE00"
+        ENDIF

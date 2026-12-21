@@ -12,10 +12,21 @@ E_SCORE EQU 4
 E_INFO  EQU 6
 WINDOW  EQU $C000
 BANKREG EQU $FFA6
+; The table's first block: 0 on the test machine. In the program (128 KB: blocks $30 to $3F, the screen in $30 to $33, the search and
+; the program in $38 to $3F) its own block $3E, or four from $34; 32 banks take blocks 0 to $1F of a 512 KB machine.
+TBASE   EQU PROGRAM*((BANKS==0)*$3E+(BANKS==4)*$34)
 
 ; TCLEAR: empty table. The machine's score 0 is LEO's word $8000, which an empty entry never shows (its depth is 0).
 TCLEAR  LDA #TBANKS-1
-TC1     STA >BANKREG
+TC1     EQU *
+        IF TBASE
+        PSHS A
+        ORA #TBASE
+        STA >BANKREG
+        PULS A
+        ELSE
+        STA >BANKREG
+        ENDIF
         LDX #WINDOW
         LDU #0
 TC2     STU ,X++
@@ -31,6 +42,9 @@ TBUCKET EQU *
         IF BANKS
         LDA <KEY
         ANDA #BANKS-1
+        IF TBASE
+        ORA #TBASE
+        ENDIF
         STA >BANKREG
         LDD <KEY+1
         ANDA #$1F
@@ -39,7 +53,12 @@ TBUCKET EQU *
         TFR D,X
         RTS
         ELSE
+        IF TBASE
+        LDA #TBASE
+        STA >BANKREG
+        ELSE
         CLR >BANKREG
+        ENDIF
         LDA <KEY+1              ; bucket = key byte 0, bank = bit 0 of byte 1: 16 bytes each
         LSRA
         LDA <KEY

@@ -9,14 +9,38 @@ A Color Computer 3 as sold has a 68B09E. The HD6309 is an upgrade chip that an o
 for the upgraded machine and uses the HD6309's own registers and instructions; the same source also builds a form for
 the 68B09E.
 
-**Status: in work.** The engine searches; there is no program around it yet (no screen, keys or disk). In machine code it
-visits the same nodes as its reference in C, on both processors. `DESIGN.md`, section 6, has the measured speed.
+![The program on the emulated Color Computer 3](docs/screen.png)
+
+*The program on the CalcSim project's Color Computer 3, HD6309 form, Franz playing both sides at 15 seconds a move.*
+
+**Status: in work, not released.** The engine is complete in machine code and visits the same nodes as its reference in C on both processors.
+The program around it runs on the project's emulated Color Computer 3 with 128 KB. It has not run on a real one, and not
+yet with the machine's own ROM: the tests start it from a stand-in (`asm/standin.asm`). `DESIGN.md`, section 6, has the measured speed.
+
+## The program
+
+`sh franz/build.sh` makes two cartridges of 32 KB: `build/coco1.rom` for a machine with an HD6309 and `build/coco0.rom` for the machine as
+sold. Type a move as `e2e4` (`e7e8n` for a promotion to a knight; the queen needs no letter) and press ENTER. The left arrow deletes.
+
+| Command | |
+|---|---|
+| `new` | a new game |
+| `go` | Franz takes the side to move |
+| `back` | takes back the last two half-moves |
+| `flip` | turns the board round |
+| `time 30` | seconds a move for Franz, 1 to 999; 15 at the start |
+| BREAK, while Franz thinks | move now |
+
+The colours are made for an RGB monitor.
+
+## What is where
 
 - [`DESIGN.md`](DESIGN.md): the design, the place of every feature of the processor and the machine, the speed
 - [`CHANGELOG.md`](CHANGELOG.md): the versions
 - `c/`: the reference engine in C, node for node LEO VII.2 and, with three options, LEO VII.4; `tests/` holds the proof
 - `asm/`: the machine code, both forms from one source; `harness/`: the bare test machine it runs on
 - `match/`: the match runner and its scorer
+- `asm/program.asm`, `asm/boot.asm`: the program and the cartridge's start; `screen/`: runs it on the emulated machine
 - `counts/`: the counted pieces of code from before the machine code existed
 - `build.sh`: builds and tests all of it
 - `../tools/asm6309/`: the assembler and cycle counter
@@ -30,4 +54,5 @@ programs.
 
 ## Licence
 
-MIT, with the reference to MicroChess that LEO carries (`LICENSE`, `../leo/NOTICE`).
+MIT, with the reference to MicroChess that LEO carries (`LICENSE`, `../leo/NOTICE`). The font is CalcSim Chess NES's, the pieces are the
+figurines of CalcSim Chess C64, both drawn for the project.

@@ -1,0 +1,18 @@
+[package]
+name = "cocoscreen"
+description = "Runs CalcSim Chess CoCo on the CalcSim project's Color Computer 3, types lines into it and saves pictures."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# `../core3` is a link to a checkout of the project's CoCo 3 board (README.md); it is not part of this repository.
+[dependencies]
+exhibit-coco3 = { path = "../core3/exhibits/coco3" }
+bus-coco-cartridge = { path = "../core3/crates/components/bus-coco-cartridge" }
+chip-mc6809 = { path = "../core3/crates/components/chip-mc6809" }
+
+[profile.release]
+opt-level = 3
+
+[workspace]

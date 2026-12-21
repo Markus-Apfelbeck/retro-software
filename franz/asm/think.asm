@@ -40,7 +40,11 @@ CL1     CMPD >NLIMIT+2
         LDD >NODES
         CMPD >NLIMIT
         BEQ STOP
-CL2     LDD >TICKS
+CL2     EQU *
+        IF PROGRAM
+        JSR WHILE               ; the clock on the screen, the BREAK key
+        ENDIF
+        LDD >TICKS
         SUBD >TSTART
         CMPD >TLIMIT
         BHS STOP
