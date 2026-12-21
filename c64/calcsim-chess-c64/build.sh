@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh: builds CalcSim Chess C64 - 2026.4 (engine LEO VII.2) from this folder and checks every product byte for
+# build.sh: builds CalcSim Chess C64 - 2026.5 (engine LEO VII.2) from this folder and checks every product byte for
 # byte against the published hashes.
 #   sh c64/calcsim-chess-c64/build.sh            (from anywhere)
 #
@@ -13,12 +13,13 @@
 #      and the memory-map check of each program form (tools/memmap.py against tools/memmap.txt);
 #  (2) the exhibit once more with SAVIMG = 1, from which tools/overlays.py cuts the two disk overlays
 #      build/chess64-sta.prg ("CHESS64.STA") and build/chess64-sav.prg ("CHESS64.SAV");
-#  (3) the play disk build/calcsim-chess-c64-2026.4.d64 (c1541: a formatted disk "chess64,c6" and the four files,
-#      the loader first) and the PRG build/calcsim-chess-c64-2026.4.prg (the exhibit, which also runs on its own);
+#  (3) the play disk build/calcsim-chess-c64-2026.5.d64 (c1541: a formatted disk "chess64,c6" and the four files,
+#      the loader first) and the PRG build/calcsim-chess-c64-2026.5.prg (the exhibit, which also runs on its own);
 #  (4) the generated sources once more from their generators (the opening books, the title screen, the figurines)
 #      and a comparison with the files in src/; the figurines need Pillow and are skipped without it;
 #  (5) the two images against ../images/SHA256SUMS and every other product against tests/expected/builds.sha256;
-#      and the previous release, 2026.3 (LEO VII.1), from the same sources at LV 71, every product the same way
+#      and the two previous releases from the same sources, every product the same way: 2026.4 (LEO VII.2 with the
+#      older disk code) at FDSK 0 (tests/expected/builds-2026.4.sha256), and 2026.3 (LEO VII.1) at LV 71 and FDSK 0
 #      (tests/expected/builds-2026.3.sha256);
 #  (6) tests/run.sh, the tests that need no emulator (an independent perft, the expected results' consistency).
 # Besides, every program form passes the memory-map check and the evaluation tables the range check of the tapered
@@ -28,16 +29,19 @@
 # a D64 (a 1541 directory has no time stamps). SOURCE_DATE_EPOCH is set to the release date all the same, for any
 # tool that would look (20 Dec 2026, 00:00 UTC; set together with the date in the docs). The one value from outside the sources is the build id that
 # the program carries in four bytes ("BID", src/chess64.a): the development commit the release was cut from,
-# 373ca1c, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC.
+# 373ca1c, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC. (2026.5) 2026.5 keeps 2026.4's
+# build id: its one change, the disk code of the exhibit's two overlays and of KLOAD (FDSK), was written in this
+# repository, not in the development tree, and with the same id every form but the exhibit stays byte for byte
+# 2026.4's, the engine included.
 #
 # Needs: ACME 0.97 (the 6502 cross-assembler; the build refuses another release), c1541 from VICE (3.7 or newer),
 # Python 3.8 or newer; Pillow only for the regeneration check of the figurines.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE"
-: "${SOURCE_DATE_EPOCH:=1797724800}"
+: "${SOURCE_DATE_EPOCH:=1797811200}"
 export SOURCE_DATE_EPOCH
-REL=calcsim-chess-c64-2026.4
+REL=calcsim-chess-c64-2026.5
 DEVCOMMIT=373ca1c
 for tool in python3 acme c1541; do
   command -v "$tool" > /dev/null || { echo "build.sh: $tool is not installed (README, Build it)" >&2; exit 1; }
@@ -112,7 +116,7 @@ for sums, prefix in ((os.path.join(here, '..', 'images', 'SHA256SUMS'), ''), (os
         if line.strip() and not line.startswith('#'):
             h, name = line.split()
             want[name] = h
-names = ['calcsim-chess-c64-2026.4.d64', 'calcsim-chess-c64-2026.4.prg', 'chess64-bot.prg', 'chess64-match.prg',
+names = ['calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'chess64-bot.prg', 'chess64-match.prg',
          'chess64-boot.prg', 'chess64-sta.prg', 'chess64-sav.prg', 'chess64-core.prg']
 bad = 0
 for n in names:
@@ -122,38 +126,49 @@ for n in names:
     print(f"{'sha256 OK' if ok else 'sha256 MISMATCH'}: {n} {got}" + ('' if ok else f' (want {want.get(n)})'))
 sys.exit(1 if bad else 0)
 PY
-# (5b) the previous release, 2026.3 (LEO VII.1), from the same sources at LV 71 with its own build id (8f555b0): every
-#      product byte for byte against ../images/SHA256SUMS and tests/expected/builds-2026.3.sha256
-O71=build/lv71; mkdir -p "$O71"
-asm71() { s=$1; shift; (cd src && acme -I "$LEO" -DLV=71 -DBUILDC=$((0x8f555b0)) -DBUILDDIRTY=0 "$@" -f cbm \
-  -o "$B/lv71/$s$SUF.prg" --symbollist "$B/lv71/$s$SUF.sym" "$s.a") || { echo "build.sh: $s.a (LV 71) failed" >&2; exit 1; }; }
-SUF=; for t in chess64-exhibit chess64-bot chess64-match chess64-boot chess64-core; do asm71 "$t"; done
-SUF=-savimg; asm71 chess64-exhibit -DSAVIMG=1; SUF=
-python3 -B tools/overlays.py "$O71/chess64-exhibit" "$O71/chess64-exhibit-savimg" "$O71" > "$O71/overlays.txt" ||
-  { cat "$O71/overlays.txt" >&2; exit 1; }
-rm -f "$O71/calcsim-chess-c64-2026.3.d64"
-c1541 -format "chess64,c6" d64 "$O71/calcsim-chess-c64-2026.3.d64" > /dev/null 2>&1
-c1541 "$O71/calcsim-chess-c64-2026.3.d64" -write "$O71/chess64-boot.prg" chess64 > /dev/null 2>&1
-c1541 "$O71/calcsim-chess-c64-2026.3.d64" -write "$O71/chess64-exhibit.prg" chess64.main > /dev/null 2>&1
-c1541 "$O71/calcsim-chess-c64-2026.3.d64" -write "$O71/chess64-sav.prg" chess64.sav > /dev/null 2>&1
-c1541 "$O71/calcsim-chess-c64-2026.3.d64" -write "$O71/chess64-sta.prg" chess64.sta > /dev/null 2>&1
-cp "$O71/chess64-exhibit.prg" "$O71/calcsim-chess-c64-2026.3.prg"
-python3 - "$HERE" << 'PY2'
+# (5b) the two previous releases from the same sources, each with its own switches and build id, into build/<dir>/:
+#      every product byte for byte against ../images/SHA256SUMS and tests/expected/builds-<release>.sha256.
+#      2026.5's first form, held on 21 Dec 2026 and never released: FDSK 1, at 373ca1c, in build/fdsk1/ (its products in
+#      tests/expected/builds-2026.5-fdsk1.sha256 only), the disk its measurements used;
+#      2026.4 (LEO VII.2): FDSK 0, the disk code before calcsim #4674, at 373ca1c, in build/fdsk0/;
+#      2026.3 (LEO VII.1): LV 71 and FDSK 0, at 8f555b0, in build/lv71/.
+prev() {
+  rel=$1 dir=$2 bid=$3; shift 3
+  O="$B/$dir"; mkdir -p "$O"
+  pasm() { s=$1; suf=$2; shift 2; (cd src && acme -I "$LEO" -DBUILDC=$((0x$bid)) -DBUILDDIRTY=0 "$@" -f cbm \
+    -o "$O/$s$suf.prg" --symbollist "$O/$s$suf.sym" "$s.a") || { echo "build.sh: $s.a ($rel) failed" >&2; exit 1; }; }
+  for t in chess64-exhibit chess64-bot chess64-match chess64-boot chess64-core; do pasm "$t" "" "$@"; done
+  pasm chess64-exhibit -savimg "$@" -DSAVIMG=1
+  python3 -B tools/overlays.py "$O/chess64-exhibit" "$O/chess64-exhibit-savimg" "$O" > "$O/overlays.txt" ||
+    { cat "$O/overlays.txt" >&2; exit 1; }
+  d="$O/calcsim-chess-c64-$rel.d64"
+  rm -f "$d"
+  c1541 -format "chess64,c6" d64 "$d" > /dev/null 2>&1
+  c1541 "$d" -write "$O/chess64-boot.prg" chess64 > /dev/null 2>&1
+  c1541 "$d" -write "$O/chess64-exhibit.prg" chess64.main > /dev/null 2>&1
+  c1541 "$d" -write "$O/chess64-sav.prg" chess64.sav > /dev/null 2>&1
+  c1541 "$d" -write "$O/chess64-sta.prg" chess64.sta > /dev/null 2>&1
+  cp "$O/chess64-exhibit.prg" "$O/calcsim-chess-c64-$rel.prg"
+  python3 - "$HERE" "$rel" "$O" << 'PY2'
 import hashlib, os, sys
-here = sys.argv[1]; want = {}
-for sums in (os.path.join(here, '..', 'images', 'SHA256SUMS'), os.path.join(here, 'tests', 'expected', 'builds-2026.3.sha256')):
+here, rel, out = sys.argv[1:4]; want = {}
+for sums in (os.path.join(here, '..', 'images', 'SHA256SUMS'), os.path.join(here, 'tests', 'expected', f'builds-{rel}.sha256')):
     for line in open(sums):
         if line.strip() and not line.startswith('#'):
             h, name = line.split(); want[name] = h
 bad = 0
-for n in ['calcsim-chess-c64-2026.3.d64', 'calcsim-chess-c64-2026.3.prg', 'chess64-bot.prg', 'chess64-match.prg',
+for n in [f'calcsim-chess-c64-{rel}.d64', f'calcsim-chess-c64-{rel}.prg', 'chess64-bot.prg', 'chess64-match.prg',
           'chess64-boot.prg', 'chess64-sta.prg', 'chess64-sav.prg', 'chess64-core.prg']:
-    got = hashlib.sha256(open(os.path.join(here, 'build', 'lv71', n), 'rb').read()).hexdigest()
+    got = hashlib.sha256(open(os.path.join(out, n), 'rb').read()).hexdigest()
     bad += want.get(n) != got
-    print(f"{'2026.3 at LV 71 sha256 OK' if want.get(n) == got else '2026.3 at LV 71 sha256 MISMATCH'}: {n} {got}")
+    print(f"{rel} {'sha256 OK' if want.get(n) == got else 'sha256 MISMATCH'}: {n} {got}")
 sys.exit(1 if bad else 0)
 PY2
+}
+prev 2026.5-fdsk1 fdsk1 373ca1c -DFDSK=1
+prev 2026.4 fdsk0 373ca1c -DFDSK=0
+prev 2026.3 lv71 8f555b0 -DLV=71 -DFDSK=0
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.4: the build reproduces the published images and every form byte for byte"
+echo "CalcSim Chess C64 2026.5: the build reproduces the published images and every form byte for byte, 2026.4 and 2026.3 as well, and the held first form of 2026.5"

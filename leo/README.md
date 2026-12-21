@@ -30,7 +30,8 @@ runs on every machine; 70 is LEO VII. Every older release stays buildable byte f
 
 | Program | Engine |
 |---|---|
-| CalcSim Chess C64 2026.4 | LEO VII.2 |
+| CalcSim Chess C64 2026.5 | LEO VII.2 (the engine and every form but the exhibit byte for byte 2026.4's; the disk code changed) |
+| CalcSim Chess C64 2026.4 | LEO VII.2 (its images in `../c64/images`; rebuilt at FDSK 0 byte for byte, by the C64 program's `build.sh`) |
 | CalcSim Chess C64 2026.3 | LEO VII.1 (its images in `../c64/images`; rebuilt from this tree at LV 71 byte for byte, by the C64 program's `build.sh`) |
 | CalcSim Chess C64 2026.2 | LEO VII (its images in `../c64/images`; rebuilt from this tree at LV 70 byte for byte) |
 | CalcSim Chess C128 2026.2 | LEO VII.2 with the table in bank 1 |

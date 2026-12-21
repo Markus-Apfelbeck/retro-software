@@ -31,6 +31,9 @@ SCWORK	sta SCDV
 	beq +
 	jmp .nodev		; (long branch)
 +
+!if FDSK {
+	jsr SCDISK		; (2026.5) the disk in the drive now: its name and ID kept for the checks below
+}
 	lda #0			; the counter: "SCORE.N" read, if there is one
 	sta SCN
 	sta SCN+1
@@ -69,7 +72,11 @@ SCWORK	sta SCDV
 +	inc SCN			; the game's number
 	bne +
 	inc SCN+1
-+	lda SCN			; its name "S-n,S,W"
++
+!if FDSK {
+	jsr SCDISK		; (2026.5) still the same disk, its BAM read again
+}
+	lda SCN			; its name "S-n,S,W"
 	ldx SCN+1
 	jsr SCNUM		; the digits to SCFN + 2 ...
 	ldy #0			; ... then ",S,W"
@@ -91,7 +98,8 @@ SCWORK	sta SCDV
 	jsr SCCLOSE
 	jsr ERRCH
 	bne .derr
-	ldx #15			; the counter: "S0:SCORE.N" (scratch), then written again
+!if FDSK = 0 {
+	ldx #15			; the counter: "S0:SCORE.N" (scratch), then written again (2026.4)
 	jsr CHKOUT
 	ldx #0
 -	lda SCSCR,x
@@ -100,6 +108,12 @@ SCWORK	sta SCDV
 	cpx #SCSCRE - SCSCR
 	bne -
 	jsr CLRCHN
+} else {
+	jsr SCDISK		; (2026.5) the counter: "S0:SCORE.N" (scratch) on the same disk, then written again
+	ldx #SCSCR - SCCMDS
+	jsr SCCMD
+	jsr SCDISK
+}
 	lda #SCNE - SCNR
 	ldx #<SCNR
 	ldy #>SCNR
@@ -121,6 +135,114 @@ SCWORK	sta SCDV
 .derr	jsr SCEND
 	lda #SCM2 - SCMSG	; "disk error"
 	rts
+!if FDSK = 1 {
+; SCDISK (2026.5, calcsim #4674): the disk in the drive checked before a file is written. "I0" makes the DOS read the
+; BAM of the disk that is in the drive now, then "M-R" reads the disk's name and ID from the BAM's buffer ($0790-$07A3).
+; The first call keeps them (SCREF); every later call compares, and any difference, or an error of "I0" (no disk, no
+; BAM), ends the work with the note "disk error": nothing is written. Without it the DOS took a disk changed between
+; two files for the one it had read, wrote the old disk's BAM and directory block over the new one's, and a disk of the
+; same ID lost the entries of its own files (the disk check of 20 Dec 2026). A swap DURING a file's write (from its
+; OPEN to its CLOSE) no check before the write can see: as on any 1541, the disk must not be changed while the drive's
+; light is on.
+SCDISK	ldx #SCI0 - SCCMDS
+	jsr SCCMD
+	jsr ERRCH
+	bne .nok
+	ldx #SCMR - SCCMDS
+	jsr SCCMD
+	ldx #15
+	jsr CHKIN
+	ldy #0
+	sty SCE			; (the differences)
+-	jsr CHRIN
+	ldx SCK
+	bne +
+	sta SCREF,y		; (the first call)
++	eor SCREF,y
+	ora SCE
+	sta SCE
+	iny
+	cpy #SCMRN
+	bne -
+	sty SCK
+	jsr CLRCHN
+	lda SCE
+	bne .nok
+	rts
+.nok	pla			; (out of SCWORK: its caller's return address dropped)
+	pla
+	jmp .derr
+; SCCMD: the DOS command at SCCMDS + X, up to its 0, to the command channel
+SCCMD	stx SCC0
+	ldx #15
+	jsr CHKOUT
+	ldx SCC0
+-	lda SCCMDS,x
+	beq +
+	jsr CHROUT
+	inx
+	bne -
++	jmp CLRCHN
+}
+!if FDSK = 2 {
+; SCDISK (2026.5, calcsim #4674): the disk in the drive checked before a file is written, by the DOS's own record of a
+; disk change. The 1541's DOS compares the write-protect sense (VIA 2, PB4) with its last state at the end of every
+; interrupt and sets its flag WPSW ($1C) on each change ($F99C); a disk going in or out moves its body past the sense
+; and changes it twice. Only the DOS's automatic initialisation clears the flag ($C63D, on the next command that names
+; a file: the OPENs and the scratch of the save), when it reads the BAM of the disk now in the drive, and so does "I0"
+; ($D042). "M-R" of the flag reads it without a disk access, in a few milliseconds.
+; The first call reads the flag: clear, the DOS read this disk's BAM after its last change (the program's own LOAD did);
+; set, "I0" makes it read the BAM of the disk in the drive now (an error of "I0", no disk or no BAM, ends the work with
+; the note "disk error"). The flag's value then is kept (SCFX: 0 on a 1541, where "I0" clears it). Every later call,
+; each just before one of the save's commands that name a file, ends the work with "disk error" if the flag differs:
+; the disk has been changed since, and nothing more is written.
+; (The first form of 2026.5, FDSK 1, sent "I0" and compared the disk's name and ID before each file. "I0" itself takes
+; 0.3 s and clears the flag, so a disk changed during its read, or in the 0.25-1.05 s before the next OPEN, passed the
+; check and took the file; the disk check of 21 Dec 2026.) A change between the flag's read and the command that
+; follows it, a few milliseconds, the DOS takes for a new disk and initialises: the file then goes onto that disk, whole.
+; A change DURING a file's write (from its OPEN to its CLOSE) no check before the write can see: as on any 1541, the
+; disk must not be changed while the drive's light is on.
+SCDISK	jsr SCFLAG
+	ldx SCK
+	bne .cmp		; (a later call)
+	inc SCK
+	tay			; (the flag: Z)
+	beq .keep
+	ldx #SCI0 - SCCMDS	; set: "I0", then the flag once more
+	jsr SCCMD
+	jsr ERRCH
+	bne .nok
+	jsr SCFLAG
+.keep	sta SCFX
+.cmp	cmp SCFX
+	bne .nok
+	rts
+.nok	pla			; (out of SCWORK: its caller's return address dropped)
+	pla
+	jmp .derr
+; SCFLAG: A = the DOS's disk-change flag WPSW, read by "M-R" ($001C, one byte); Z from A
+SCFLAG	ldx #SCMRF - SCCMDS
+	jsr SCCMD
+	ldx #15
+	jsr CHKIN
+	jsr CHRIN
+	pha
+	jsr CLRCHN
+	pla
+	rts
+; SCCMD: the DOS command at SCCMDS + X, up to its end mark $FF, to the command channel ("M-R" of $001C sends a 0)
+SCCMD	stx SCC0
+	ldx #15
+	jsr CHKOUT
+	ldx SCC0
+-	lda SCCMDS,x
+	cmp #$ff
+	beq +
+	jsr CHROUT
+	inx
+	bne -
++	jmp CLRCHN
+}
 ; SCEND: the command channel and file 15 closed (end of a disk session).
 SCEND	jsr CLRCHN
 	lda #15
@@ -274,8 +396,29 @@ SCFNE
 SCNR	!text "SCORE.N"
 SCNWE	!text ",S,W"		; (SCNR alone, without ",S,W": read)
 SCNE
-SCSCR	!text "S0:SCORE.N", 13
+!if FDSK = 0 {
+SCSCR	!text "S0:SCORE.N", 13	; (2026.4)
 SCSCRE
+}
+!if FDSK = 1 {
+SCCMDS
+SCSCR	!text "S0:SCORE.N", 13, 0
+SCI0	!text "I0", 0
+SCMR	!text "M-R", $90, $07, SCMRN, 0
+SCMRN	= 20			; the disk's name (16), two shifted spaces, its ID (2)
+SCK	!byte 0			; 0 before SCDISK's first call (the overlay is loaded afresh for every game)
+SCC0	!byte 0
+SCREF	= $8000 - SCMRN		; the first call's name and ID: the top of MVSTK, above KLOAD's run copy (chess64.a checks it)
+}
+!if FDSK = 2 {
+SCCMDS
+SCSCR	!text "S0:SCORE.N", 13, $ff
+SCI0	!text "I0", $ff
+SCMRF	!text "M-R", $1c, $00, $ff	; WPSW, the DOS's disk-change flag of drive 0 (one byte)
+SCK	!byte 0			; 0 before SCDISK's first call (the overlay is loaded afresh for every game)
+SCFX	!byte 0			; the flag's value at the first call (after "I0", if that was sent)
+SCC0	!byte 0
+}
 ; (2026.4) the release name by the engine version LV; both names have 17 characters, so nothing after it moves
 !if LV >= 72 {
 SCHEAD	!text "CHESS64 LEO VII.2", 13, "name,result,moves,white s,black s,depth x10,nodes/s,longest s", 13
