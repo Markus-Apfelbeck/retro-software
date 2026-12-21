@@ -260,7 +260,8 @@ fn trace(m: &Machine) {
     let page = (m.cpu.dp as u16) << 8;
     let word = |n: &str| m.mem.word(page + m.symbols[n]) as i16;
     let byte = |n: &str| m.mem.peek(page + m.symbols[n]);
-    println!("S {} {} {} {} {}", m.cpu.dp - 0x40, byte("DEPTH"), word("ALPHA"), word("BETA"), byte("HMC"));
+let depth = if m.cpu.pc == m.symbols["SEARCH"] { byte("DEPTH") } else { 0 };
+    println!("S {} {depth} {} {}", m.cpu.dp - 0x40, word("BETA"), byte("HMC"));
 }
 
 fn run() -> Result<bool, String> {
@@ -304,7 +305,7 @@ fn run() -> Result<bool, String> {
             Ok(true)
         }
         ["trace", depth, fen] => {
-            m.watch = Some((m.symbol("SEARCH")?, trace));
+            m.watch = Some((["SEARCH", "QSEA", "QNODE"].iter().filter_map(|n| m.symbols.get(*n).copied()).collect(), trace));
             think(&mut m, depth.parse().map_err(|_| usage)?, fen)?;
             Ok(true)
         }

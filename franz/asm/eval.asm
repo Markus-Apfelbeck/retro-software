@@ -63,8 +63,7 @@ EV1     SHIFT1
 EV2     SHIFT1
 EV4     SHIFT1
 EV8     ADDD <MG
-EVDONE  TST >ENDGAME
-        LBNE EVEND
+EVDONE  CMPX #EVEND             ; ISEND writes the opcode: JMP when the end game's terms are on, CMPX, which does nothing, when not
 EVCLOCK CMPD #150               ; ahead or behind by 150: the clock's pressure
         BGE EVP
         CMPD #-150
@@ -72,9 +71,7 @@ EVCLOCK CMPD #150               ; ahead or behind by 150: the clock's pressure
 EVSIDE  TST <BLACKTM
         BNE EVNEG
         RTS
-EVNEG   COMA
-        NEGB
-        SBCA #255
+EVNEG   NEGATE
         RTS
 EVP     SUBB <HMC
         SBCA #0

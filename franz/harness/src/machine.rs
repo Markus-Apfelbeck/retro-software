@@ -81,7 +81,7 @@ pub struct Machine {
     /// Clocks and entries by address, when a profile is asked for.
     pub profile: Option<Vec<(u64, u64)>>,
     /// Called with the machine before each instruction at this address.
-    pub watch: Option<(u16, fn(&Machine))>,
+    pub watch: Option<(Vec<u16>, fn(&Machine))>,
     /// The clock interrupt's work: the word at this address counts sixtieths of a second of the double-speed clock.
     pub ticks: u16,
     /// Stops a routine that does not come back.
@@ -164,8 +164,8 @@ impl Machine {
         let start = self.cpu.cycles;
         while self.cpu.pc != RETURN {
             let pc = self.cpu.pc as usize;
-            if let Some((at, f)) = self.watch {
-                if at as usize == pc {
+            if let Some((at, f)) = &self.watch {
+                if at.contains(&(pc as u16)) {
                     f(self);
                 }
             }

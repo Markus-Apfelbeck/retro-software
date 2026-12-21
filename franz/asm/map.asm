@@ -194,3 +194,14 @@ QUEENED EQU VARS+29     ; 1: the capture generator met a queening
 MATE    EQU 7000
 MATEB   EQU 6000
 INFIN   EQU 30000
+
+; NEGATE: D = -D
+NEGATE  MACRO
+        IF H6309
+        NEGD
+        ELSE
+        COMA
+        NEGB
+        SBCA #255
+        ENDIF
+        ENDM

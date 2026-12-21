@@ -1,15 +1,5 @@
 ; search.asm: the search below the root. (c/search.c; the names of its parts are the same.)
 
-; NEGATE: D = -D
-NEGATE  MACRO
-        IF H6309
-        NEGD
-        ELSE
-        COMA
-        NEGB
-        SBCA #255
-        ENDIF
-        ENDM
 ; ONWARD: LCUR and SCUR to the next entry: a word on, a score down
 ONWARD  MACRO
         IF H6309

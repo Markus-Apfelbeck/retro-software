@@ -248,6 +248,7 @@ LO3     LDX #BRD
         LDY <ATTV
         JSR ,Y
         BEQ LO9
+        BRA LO2
 ; On by turns: SSWAP is what the side to take has to win back, SDEPTH 1 while the first capturer's side stands well.
 LO4     SUBA <SSWAP
         STA <SSWAP

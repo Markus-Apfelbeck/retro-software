@@ -30,6 +30,8 @@ if [ -e "$HERE/core" ]; then
   RUN="${CARGO_TARGET_DIR:-$HERE/harness/target}/release/run6809"
   # shellcheck disable=SC2086
   "$HERE/build/franz" $(cat "$HERE/tests/machine-options.txt") record 0 "$HERE/tests/leo-vii2.txt" > "$HERE/build/machine.txt"
+  # shellcheck disable=SC2086
+  "$HERE/build/franz" $(cat "$HERE/tests/machine-options.txt") record 0 "$HERE/tests/hidden-retaker.txt" > "$HERE/build/hidden.txt"
   # every instruction alone: the assembler's clocks against the models', the HD6309 in native mode
   form=0
   for cpu in 6809 6309; do
@@ -42,6 +44,8 @@ if [ -e "$HERE/core" ]; then
     "$RUN" "$HERE/build/m$form" perft "$HERE/../willi/tests/perftsuite.epd" 100000
     "$RUN" "$HERE/build/m$form" perft "$HERE/../willi/tests/perftsuite.epd" 100000 staged
     "$RUN" "$HERE/build/m$form" gate "$HERE/build/machine.txt" 10
+    # a retaker of equal value hidden behind the capturer: three positions of the full gate the tenth part misses
+    "$RUN" "$HERE/build/m$form" gate "$HERE/build/hidden.txt"
   done
 else
   echo "franz: no processor model at franz/core: the machine code is assembled, not run"
