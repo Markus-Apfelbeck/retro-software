@@ -23,8 +23,8 @@ import strings_kana as SK  # noqa: E402
 
 LANGS = ('EN', 'DE', 'JA')
 AVGLV = os.environ.get('AVGLV', '1') != '0'     # the levels' seconds are an average (src/avg.asm); build.sh sets both
-XAVERIV = os.environ.get('XAVERIV', '0') != '0' # the engine is Xaver IV, with TABLES.BIN (src/datload.asm); likewise
-RELNAME = '2026.7' if AVGLV else '2026.6'         # the release in the title; NAMEF (src/panel.asm) names it as well
+XAVERIV = os.environ.get('XAVERIV', '1') != '0' # the engine is Xaver IV, with TABLES.BIN (src/datload.asm); likewise
+RELNAME = '2026.8' if XAVERIV else '2026.7' if AVGLV else '2026.6'   # the release in the title; NAMEF (src/panel.asm) too
 
 # id, English, German, Japanese, context for the reviewer
 STRINGS = [

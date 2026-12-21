@@ -1,12 +1,14 @@
 #!/bin/sh
-# build.sh - builds CalcSim Chess MSX 2026.7 from this folder in its three editions and checks the images.
+# build.sh - builds CalcSim Chess MSX 2026.8 from this folder in its three editions and checks the images.
 #
 # Steps: (1) the engine, ../../xaver/build.sh (the engine's home since 19 Dec 2026, shared with the ZX Spectrum):
-#     ../../xaver/engine/src/core.asm -> ../../xaver/engine/build/core.bin (CHESSENG.BIN): Xaver III.1, the
+#     ../../xaver/engine/src/core.asm -> ../../xaver/engine/build/msxiv.bin (CHESSENG.BIN) and msxiv.img
+#     (TABLES.BIN): Xaver IV, the option set XV 5 with FRTB, FSEGB, FNLM and the cure FTTOB, the engine of 2026.8;
+#     with XAVERIV=0 ../../xaver/engine/build/core.bin (CHESSENG.BIN, no TABLES.BIN): Xaver III.1, the
 #     option set XV 4 with the cure FTTOB (16,128 bytes, 0100h-3FFFh), the engine of 2026.6 revision 2; without
 #     FTTOB it is 2026.6's; -DXV=3 still assembles Xaver III, the engine of 2026.5, -DXV=2 Xaver II, the engine
 #     of 2026.4, and -DXV=1 Xaver 1, the engine of 2026.2 and 2026.3, byte for byte.
-#     All five engines are checked against ../../xaver/engine/SIGNATURES (sha256);
+#     Every engine is checked against ../../xaver/engine/SIGNATURES (sha256);
 # (2) the K+P v K bitbase by retrograde analysis, xaver/engine/tools/kpkgen.py -> its build/kpk-a.bin, kpk-d.bin;
 # (3) the program's generated includes (font, pieces, layout, palette, language tables, the engine's symbols);
 # (4) the program, program/src/main.asm, three times:
@@ -14,13 +16,18 @@
 #       -DCART, the cartridge  -> program/build/cart/ (the same files and BANK0.BIN, the cartridge's code)
 #       -DBINARC, CHESS.BIN    -> program/build/bin/
 # (5) the media:
-#       build/calcsim-chess-msx-2026.7-r2.dsk     the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
-#       build/calcsim-chess-msx-2026.7-r2.rom     the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
-#       build/calcsim-chess-msx-2026.7-r2/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
+#       build/calcsim-chess-msx-2026.8.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
+#       build/calcsim-chess-msx-2026.8.rom        the 128 KB ASCII8 MegaROM (program/tools/mkrom.py)
+#       build/calcsim-chess-msx-2026.8/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
 #                                                 its own name because the program re-opens itself as CHESS.BIN to
 #                                                 read its data; a release folder keeps the versions apart (12 Dec
 #                                                 2026, renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download
 #                                                 can be copied to a disk as it is).
+#     2026.8 (21 Dec 2026) changes the engine to Xaver IV (xaver/build.sh profile msxiv: the corrected and faster
+#     search, and the root's table sets, filled once a move from TABLES.BIN, a sixth data file read by ENG_DATA id 4
+#     on a mapper of 128 KB and more), and the program in its name strings, its data loader (which runs from the
+#     text line buffer to make room) and one line on the help page that says whether the tables are in use. The
+#     program is 2026.7 revision 2's otherwise; XAVERIV=0 builds 2026.7 revision 2 instead, byte for byte.
 #     2026.7 revision 2 (20 Dec 2026, calcsim #4657) sets the disk ROM's abort exit rightly and changes nothing
 #     else; DKABCL=0 builds 2026.7 instead.
 #     2026.7 (20 Dec 2026) makes the levels' seconds an average and cures three key faults; the engine and its data
@@ -50,17 +57,20 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
-export AVGLV="${AVGLV:-1}"                      # 1: the levels are averages (program/src/avg.asm): 2026.7
-export DKABCL="${DKABCL:-$AVGLV}"                # 1: the disk ROM's abort exit set rightly (program/src/disk.asm): revision 2
-rel=calcsim-chess-msx-2026.7-r2; day=1797724800 # 20 December 2026, 00:00 UTC
-[ "$DKABCL" = 1 ] || rel=calcsim-chess-msx-2026.7       # 0: 2026.7, byte for byte
-if [ "$AVGLV" = 0 ]; then                       # 0: 2026.6 revision 2, byte for byte
-    rel=calcsim-chess-msx-2026.6-r2; day=1797638400     # 19 December 2026, 00:00 UTC
+export XAVERIV="${XAVERIV:-1}"                  # 1: the engine is Xaver IV, with TABLES.BIN (program/src/datload.asm): 2026.8.
+                                                # XIVENG names another build's three files, .bin, .sym and .img, without the ending
+export AVGLV="${AVGLV:-1}"                      # 1: the levels are averages (program/src/avg.asm): from 2026.7
+export DKABCL="${DKABCL:-$AVGLV}"                # 1: the disk ROM's abort exit set rightly (program/src/disk.asm): from 2026.7 r2
+if [ "$XAVERIV" != 0 ]; then                    # Xaver IV only with both: 2026.8
+    [ "$AVGLV" = 1 ] && [ "$DKABCL" = 1 ] || { echo "XAVERIV=1 is built with AVGLV=1 and DKABCL=1 only"; exit 2; }
+    rel=calcsim-chess-msx-2026.8; day=1797811200        # 21 December 2026, 00:00 UTC
+else                                            # XAVERIV=0: 2026.7 revision 2, byte for byte
+    rel=calcsim-chess-msx-2026.7-r2; day=1797724800     # 20 December 2026, 00:00 UTC
+    [ "$DKABCL" = 1 ] || rel=calcsim-chess-msx-2026.7   # and DKABCL=0: 2026.7, byte for byte
+    if [ "$AVGLV" = 0 ]; then                   # AVGLV=0: 2026.6 revision 2, byte for byte
+        rel=calcsim-chess-msx-2026.6-r2; day=1797638400 # 19 December 2026, 00:00 UTC
+    fi
 fi
-export XAVERIV="${XAVERIV:-0}"                  # 1: the engine is Xaver IV, with TABLES.BIN (program/src/datload.asm); no release
-                                                # yet. XIVENG names its three files, .bin, .sym and .img, without the ending
-export DKABCL="${DKABCL:-$XAVERIV}"               # 1: the disk ROM's abort exit set rightly (program/src/disk.asm, #4657); 0: as in 2026.7
-[ "$XAVERIV" = 0 ] || rel=calcsim-chess-msx-iv
 : "${SOURCE_DATE_EPOCH:=$day}"                  # (1797638400: 2026.5, 2026.6 and its r2 as well;
 export SOURCE_DATE_EPOCH                        # 2026.4, its r2 and 2026.3 r5: 1797552000, 18 December; r3: 1797465600,
                                                 # 17 December; 2026.3: 1797120000, 13 December; 2026.1 and 2026.2:

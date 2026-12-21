@@ -122,7 +122,7 @@ SCR3END EQU SANRB + 8
         ASSERT EBBUF + 64 + UPOSLN <= SCR3
         ASSERT SCR3END <= 0D000h
         IFNDEF  XAVERIV
-        DEFINE  XAVERIV 0       ; 1: the engine is Xaver IV, with TABLES.BIN (datload.asm); 0: Xaver III.1, 2026.7 byte for byte
+        DEFINE  XAVERIV 1       ; 1: the engine is Xaver IV, with TABLES.BIN (datload.asm): 2026.8; 0: Xaver III.1, 2026.7 r2 byte for byte
         ENDIF
         IFNDEF  AVGLV
         DEFINE  AVGLV 1         ; 1: a level's seconds are an average (avg.asm); 0: a limit, the program as in 2026.6
