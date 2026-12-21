@@ -204,6 +204,85 @@ void generate_piece(int slot)
     one_piece(slot);
 }
 
+/*
+ * Options.evasions: the answers to a check. The king's steps; then, if one piece alone gives the check, for each square
+ * where it can be ended (its own, then those between it and the king, from the king on) the pieces that reach the square,
+ * by slot, and last the pawns that step there or take en passant. A pinned piece or a king that steps into an attack is
+ * found when the move is made, as always.
+ */
+static void evade_on(int to, int checker)
+{
+    int up = pos.side == WHITE ? 0x10 : -0x10, own_pawn = PAWN | pos.side, slot, first = FIRST_SLOT(pos.side);
+    int last = pos.side == WHITE ? 0x70 : 0x00, fourth = pos.side == WHITE ? 0x30 : 0x40, side;
+
+    for (slot = first + 1; slot < first + 16; slot++) {
+        from = pos.square[slot];
+        if (from == GONE)
+            continue;
+        history_piece = piece = pos.board[from];
+        if (!reaches(piece, from, to))
+            continue;
+        if (KIND(piece) == PAWN) {
+            if (to != checker)
+                continue;
+            if ((to & 0xF0) == last)
+                promote(to);
+            else
+                put(to, 0);
+        } else if (KIND(piece) == KNIGHT || line_open(from, to))
+            put(to, 0);
+    }
+    history_piece = piece = own_pawn;
+    if (to == checker) {
+        if (pos.ep != GONE && checker == pos.ep - up)
+            for (side = -1; side <= 1; side += 2) {
+                from = checker + side;
+                if (!OFF(from) && pos.board[from] == own_pawn)
+                    put(pos.ep, F_EP);
+            }
+        return;
+    }
+    from = to - up;
+    if (OFF(from))
+        return;
+    if (pos.board[from] == own_pawn) {
+        if ((to & 0xF0) == last)
+            promote(to);
+        else
+            put(to, 0);
+    } else if (!pos.board[from] && (to & 0xF0) == fourth) {
+        from -= up;
+        if (pos.board[from] == own_pawn)
+            put(to, F_DOUBLE);
+    }
+}
+
+void generate_evasions(void)
+{
+    int king = pos.square[FIRST_SLOT(pos.side)], enemy = FIRST_SLOT(pos.side ^ BLACK), slot, count = 0, checker = GONE;
+    int s, d;
+
+    wanted = GEN_ALL;
+    for (slot = enemy; slot < enemy + 16; slot++) {
+        s = pos.square[slot];
+        if (s != GONE && reaches(pos.board[s], s, king) && (KIND(pos.board[s]) < BISHOP || line_open(s, king))) {
+            checker = s;
+            count++;
+        }
+    }
+    from = king;
+    history_piece = piece = pos.board[king];
+    leaper(step);
+    if (count != 1)
+        return;
+    evade_on(checker, checker);
+    if (KIND(pos.board[checker]) < BISHOP)
+        return;
+    d = step_between(king, checker);
+    for (s = king + d; s != checker; s += d)
+        evade_on(s, checker);
+}
+
 int generate_legal(void)
 {
     int i, n = 0;

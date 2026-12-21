@@ -109,6 +109,7 @@ typedef struct {
     int own_order;              /* a queening among the captures is ordered by the pawn's own history and the node's own
                                  * killers (movegen.c) */
     int ply_keys;               /* repetitions are looked up by the ply, so also behind a null move (search.c) */
+    int evasions;               /* in check only moves that can end the check are listed, in one stage (movegen.c) */
 } Options;
 extern Options options;
 
@@ -140,6 +141,7 @@ extern Move killer[2];                  /* the killers the generator orders by *
 extern u8 history[16][128];
 int generate(int what);                 /* the side's moves; 1 if a queening is among captures */
 void generate_piece(int slot);
+void generate_evasions(void);           /* the side to move is in check: what can end it */
 int generate_legal(void);               /* from the bottom of the stack; returns their number */
 
 /* eval.c */

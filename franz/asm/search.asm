@@ -81,11 +81,8 @@ SE2     LDA <DEPTH
         BNE QS9
         LDA #F_CHECK
         STA <NFLAGS
-        LDX #ALLINE
-        STX <KLINE
         JSR NOKILL
-        LDA #G_ALL
-        JSR GEN
+        JSR GENEVA
         JMP LOOP
 QS9     JMP EVAL
 SEDRAW  CLRA
@@ -167,8 +164,6 @@ FULL    JSR INCHECK
         BEQ FU1
         LDA #F_CHECK
         STA <NFLAGS
-        LDX #ALLINE
-        STX <KLINE
         JSR SOUND
         BEQ FU1
         INC <DEPTH
@@ -236,16 +231,22 @@ TT1     CMPX <LEND
         STX <SEND
         LDD <TTMOVE
         STD <TRIED
-        LDA <NFLAGS
+        LDA <NFLAGS             ; (0 or F_CHECK)
         ORA #F_CAPTS+F_QUIET
-        STA <NFLAGS
+        BITA #F_CHECK
+        BEQ TT2
+        ANDA #255-F_CAPTS       ; in check there is one stage
+TT2     STA <NFLAGS
         BRA LOOP
 TT8     LDX <LCUR
         STX <LEND
         LDX <SCUR
         STX <SEND
 TT9     LDA <NFLAGS
-        ORA #F_QUIET
+        BEQ TT10
+        JSR GENEVA
+        BRA LOOP
+TT10    LDA #F_QUIET
         STA <NFLAGS
         JSR CAPTS
         JSR FIRST
@@ -267,15 +268,18 @@ LP1     LDA <NFLAGS
         BITA #F_CHECK
         BNE CHECKED
         LDB <DEPTH
-        BNE LP2
+        LBNE LP2
         JSR QVERD
         LBEQ PLAY
         CMPA #1
         LBEQ NEXT
         LDD <ALPHA              ; nothing further on can lift alpha
         RTS
-; In check most moves are illegal: a king's move, a capture of a knight or a move onto the line to the king may help, no other.
-CHECKED LDX <LCUR
+; The captures of a node in check: a king's move, a capture of a knight or a move onto the line to the king may help, no other.
+CHECKED LDA <KLINE
+        CMPA #ALLINE>>8
+        LBNE PLAY               ; (the evasions' list)
+        LDX <LCUR
         LDD ,X
         LBMI PLAY
         LDX #PL
@@ -499,7 +503,11 @@ SG1     BITA #F_QUIET
         CLR <PUTOFF
         LDA #G_CHECK
         BRA SG5
-SG4     JSR GENQUI
+SG4     LDA <NFLAGS             ; (0 or F_CHECK)
+        BNE SG4A
+        JSR GENQUI
+        BRA SG5A
+SG4A    JSR GENEVA
         BRA SG5A
 SG5     JSR GEN
 SG5A    EQU *

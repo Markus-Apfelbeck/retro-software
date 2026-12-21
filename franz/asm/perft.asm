@@ -1,5 +1,5 @@
 ; perft.asm: the leaf count, for the tests. PERFT: DP = the node's page, DEPTH from 1. The count is added to NODES.
-; STAGED <> 0 generates each node's moves as the search does, captures first and then the rest.
+; STAGED <> 0 generates each node's moves as the search does, captures first and then the rest, or the evasions.
 STAGED  EQU VARS+8
 PERFT   LDD <LEND
         STD <LCUR
@@ -8,7 +8,11 @@ PERFT   LDD <LEND
         LDA #G_ALL
         JSR GEN
         BRA PF1
-PF0     JSR GENCAPT
+PF0     JSR INCHKR
+        BEQ PF0A
+        JSR GENEVA
+        BRA PF1
+PF0A    JSR GENCAPT
         JSR GENQUI
 PF1     LDX <LCUR
         CMPX <LEND

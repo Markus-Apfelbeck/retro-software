@@ -292,7 +292,10 @@ static int search(int ply, int depth, int alpha, int beta)
         if (quiet_ply[ply] == 0 && in_check()) {
             flags = IN_CHECK;
             no_killers();
-            generate(GEN_ALL);
+            if (options.evasions)
+                generate_evasions();
+            else
+                generate(GEN_ALL);
         } else {
             /* Options.quiet_table. Every entry is deep enough for a node of depth 0. */
             if (options.quiet_table && table_probe(ply, 0, alpha, beta, &v, &table_from, &table_to))
@@ -344,11 +347,13 @@ static int search(int ply, int depth, int alpha, int beta)
                 tried_from = table_from;
                 tried_to = table_to;
                 move_top = at + 1;
-                flags |= OWES_CAPTURES | OWES_QUIETS;
+                flags |= options.evasions && (flags & IN_CHECK) ? OWES_QUIETS : OWES_CAPTURES | OWES_QUIETS;
             } else
                 move_top = at;
         }
-        if (tried_from == NO_SQUARE) {
+        if (tried_from == NO_SQUARE && options.evasions && (flags & IN_CHECK))
+            generate_evasions();
+        else if (tried_from == NO_SQUARE) {
             flags |= OWES_QUIETS;
             if (generate(GEN_CAPTURES))
                 flags |= QUEENING;
@@ -375,7 +380,9 @@ static int search(int ply, int depth, int alpha, int beta)
             } else if (flags & OWES_QUIETS) {
                 flags &= IN_CHECK;
                 set_killers(ply);
-                if (futile && legal && alpha >= futility_bound && !pawn_on_seventh(pos.side)) {
+                if (options.evasions && flags)
+                    generate_evasions();
+                else if (futile && legal && alpha >= futility_bound && !pawn_on_seventh(pos.side)) {
                     futile = 0;
                     put_off = 0;        /* they cannot lift alpha either */
                     generate(GEN_CHECKS);

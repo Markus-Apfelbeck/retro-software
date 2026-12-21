@@ -10,7 +10,7 @@
  *   franz go D FEN            one search
  *
  * Options before the command (engine.h): losers-last two-banks root-tables banks=N quiet-table exact-blend
- * own-order ply-keys.
+ * own-order ply-keys evasions.
  * The only file of the engine that uses the C library.
  */
 #include <stdio.h>
@@ -23,7 +23,10 @@ static u32 perft(int depth)
     int i, start = move_top, end;
     u32 n = 0;
 
-    generate(GEN_ALL);
+    if (options.evasions && in_check())
+        generate_evasions();
+    else
+        generate(GEN_ALL);
     end = move_top;
     for (i = start; i < end; i++) {
         make(&moves[i]);
@@ -320,6 +323,8 @@ int main(int argc, char **argv)
             options.own_order = 1;
         else if (!strcmp(argv[1], "ply-keys"))
             options.ply_keys = 1;
+        else if (!strcmp(argv[1], "evasions"))
+            options.evasions = 1;
         else
             break;
     }

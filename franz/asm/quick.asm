@@ -127,9 +127,9 @@ LEGAL1  LDX #PL
         LDB <KSLOT
         LDB B,X
         STB <TMP
-        LDA <NFLAGS             ; in check, a special move, a king's move: the full test
-        BITA #F_CHECK
-        BNE LG1F
+        LDA <KLINE              ; the captures of a node in check, a special move, a king's move: the full test
+        CMPA #ALLINE>>8
+        BEQ LG1F
         LDA <MFROM
         BMI LG1F
         CMPB <MTO
@@ -144,7 +144,7 @@ LG1F    LDX #BRD
         LDY <ATTV
         JMP ,Y
 
-; INCHKR: the same for ply 0, by the full test: Z clear, the side to move is in check.
+; INCHKR: the same by the full test, for ply 0 and perft: Z clear, the side to move is in check.
 INCHKR  LDX #PL
         LDB <KSLOT
         LDB B,X
