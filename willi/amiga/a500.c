@@ -615,10 +615,9 @@ int main(int argc, char **argv)
     search_init();
     /* Willi II.2 light (21 Dec 2026): QSearchTT on, this machine's default and not the light
      * profile's. Its probes and stores have no 68000 routine and run in C, about 8 % more clocks
-     * a node, and it reaches a depth with fewer nodes; measured at the A500's 256 KB table at
-     * equal nodes, 4,096 a move each (registered for equal 68000 time, but the harness's build
-     * stopped only at multiples of 1,024 nodes: CHANGELOG.md, Willi II.2 light, correction;
-     * a re-check at equal time is registered). The bench and benchnodes
+     * a node, and it reaches a depth with fewer nodes; at the A500's 256 KB table and equal
+     * 68000 time it gains +18.6 Elo [+14.9, +22.4] (CHANGELOG.md, Willi II.2 light; the first
+     * figure, +39.4, was measured at equal nodes). The bench and benchnodes
      * lines of this program are Willi II.2 light's (tests/signatures.json). */
     search_options.qs_tt = 1;
     r = dispatch(argc, argv);
