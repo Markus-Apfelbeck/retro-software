@@ -4,7 +4,12 @@
 SRC is the engine's source folder, SYM the symbols of the build the image is for, DATA data/rtlean2.txt. A square of a set is stored as
 a byte above its piece's base. rtfill.asm adds the terms to these bytes; that no sum leaves 0..255 is proved here square by
 square, from the sum of all positive and of all negative weights that can apply there. Assembles rtfill.asm in a folder of its
-own and needs sjasmplus, as build.sh does."""
+own and needs sjasmplus, as build.sh does.
+
+An image for a build with FVD8 (the symbol RTVD8; a build without the symbol counts as one with FVD8) is written only if
+tools/stepbound.py proves FVD8's step bound for it; a term the bound does not know fails the proof. Without the bound a
+move whose step left -128..127 would change the score by 256 centipawns in silence (21 December 2026: a reach term put
+17.5 % of the roots of a sample past it and cost a screen, found only by its result)."""
 import os
 import re
 import subprocess
@@ -97,8 +102,16 @@ def main(src, symfile, data, out):
     sym = {m[1]: int(m[2], 16) for m in (re.match(r"(\w+): EQU 0x([0-9A-Fa-f]+)", x) for x in open(symfile)) if m}
     term, table = read(data)
     sets, base = image(term, table)
-    with open(out, "wb") as f:
+    tmp = out + ".unproved"
+    with open(tmp, "wb") as f:
         f.write(sets + routine(os.path.abspath(src), sym, term, base))
+    if sym.get("RTVD8", 1):
+        r = subprocess.run([sys.executable, "-B", os.path.join(os.path.dirname(os.path.abspath(__file__)), "stepbound.py"), "-",
+                            symfile, "--image", tmp, data], capture_output=True, text=True)
+        if r.returncode:
+            os.remove(tmp)
+            sys.exit(f"{out}: not written, FVD8's step bound is not proved for it\n{r.stdout}{r.stderr}")
+    os.replace(tmp, out)
     print(f"{out}: {os.path.getsize(out)} bytes")
 
 

@@ -11,7 +11,9 @@ sets on ranks 2 to 7, own and enemy independently, enumerated file by file (64 s
 as the fill does. A coupling left out can only make the result larger.
 
 Moves: every geometric one of each piece, from white's view (black's pages are the mirror image). Promotions and castling
-are left out, as MAKE adds their values with 16 bits. An engine without FVD8 is not bound by the result."""
+are left out, as MAKE adds their values with 16 bits. An engine without FVD8 is not bound by the result.
+With --image, CORE.bin is not read (tools/rtimage.py passes "-"). A term of the data file that this bound does not know
+ends the program with exit 1: an unknown term is never skipped."""
 import re, sys
 P, N, K, B, R, Q = range(6)
 TERMS = ("ROOK_OPEN ROOK_HALF KING_OPEN KING_EHALF DEF_N DEF_B OUT_N OUT_B ISOLATED DOUBLED CHAIN PHALANX BACKWARD ROOK7 "
