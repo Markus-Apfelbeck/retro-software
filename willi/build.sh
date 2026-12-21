@@ -107,9 +107,11 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   tail -1 build-amiga/test.txt
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
   grep -q "nodes 51099 signature 40a5932c" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not the light profile with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
-  # the bench to a fixed depth never stops; Willi II.1 light differs from Willi II light where a search is stopped
+  # the bench to a fixed depth never stops; Willi II.1 light differs from Willi II light where a search is stopped.
+  # A node limit is seen where the clock is read, every WILLI_POLL nodes: 32 here as in the DS90's configuration,
+  # so the A500 program gives that configuration's line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
-  grep -q "nodes 46110 signature bcf46fef" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.1 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  grep -q "nodes 45247 signature 3b734fee" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.1 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
   echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.1 light with 256 KB on the 68000 model"
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2

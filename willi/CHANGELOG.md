@@ -30,9 +30,10 @@ unchanged.
   on openings no earlier test of PartialRoot had played: 17,374 games, score 0.559,
   **+41.1 Elo [+37.1, +45.0]** (SPRT H0 0, H1 5: accepted).
 - **Signatures:** the fixed-depth bench is unchanged (it never stops in an iteration). The new
-  `willi benchnodes N` stops each bench position after N nodes: Willi II.1 light n5000 46,110 nodes
-  bcf46fef (DS90 configuration 45,247 nodes 3b734fee); Willi II light, the same build with
-  PartialRoot=false, b367ef3e (31e6cf3d).
+  `willi benchnodes N` stops each bench position after N nodes, as seen every WILLI_POLL nodes
+  where the clock is read: Willi II.1 light n5000 46,110 nodes bcf46fef (1,024, a default build),
+  45,247 nodes 3b734fee (32: the DS90's configuration, the 68000 and the A500 program); Willi II
+  light, the same builds with PartialRoot=false, b367ef3e and 31e6cf3d.
 - **Same nodes**, CalcSim Chess Amiga 500: the board is built in memory and written with one dos
   `Write()` (README section "CalcSim Chess Amiga 500", with the measured time per move).
 

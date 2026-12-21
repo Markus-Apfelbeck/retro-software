@@ -191,8 +191,10 @@ Willi II light, Willi III, Willi II.1 light) and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search
 to a fixed depth never stops in an iteration, so what a version does with an unfinished iteration
-shows only in `benchnodes`, the same positions each stopped after N nodes: Willi II.1 light and
-Willi II light differ there alone. Every build of every machine must reproduce them:
+shows only in `benchnodes`, the same positions each stopped after N nodes (seen where the clock
+is read, every `WILLI_POLL` nodes: 1,024 in a default build, 32 on the 68000 and in the DS90's
+configuration, which therefore have their own lines): Willi II.1 light and Willi II light differ
+there alone. Every build of every machine must reproduce them:
 
 ```
 build/willi bench 6               bench total d6 nodes 195172 signature d263c620
