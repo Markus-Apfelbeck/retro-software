@@ -65,16 +65,17 @@ None of these results is a claim about this engine. Each is tested here before i
 ## 3. The board
 
 - **0x88 squares, one byte each, holding the piece's slot** and not its kind: 0 empty, $10-$1F White's sixteen slots,
-  $20-$2F Black's, $80 off the board, with a margin of two ranks below and above. The colour is a bit
-  (`BITB #ENEMY`), the end of the board is the sign, and the kind, the capture value and the record page are looked up by slot where
+  $20-$2F Black's, $80 off the board, with a margin of two ranks below and above. The colour is a bit (`BITB #ENEMY`),
+  the end of the board is the sign, and the kind, the capture value and the record page are looked up by slot where
   they are needed. LEO keeps kind and slot in two cells a square, so it writes twice as many bytes for each move.
 - **The piece list**: 32 squares by slot, grouped by kind, $80 for a captured piece.
 - **Piece-square records**: for each piece and square eight bytes: the 32-bit key, the middle-game score, the end-game
   score less the middle-game one. On a 0x88 board the square times four leaves a free half behind each rank: the key
   lies at 4s and the scores at 4s + 32, so a piece takes 512 bytes without a hole, and make reaches the whole record
   through one pointer.
-- **A move is one word**, from and to; bit 7 of the first byte marks a special move (promotion, castling, e.p.), so the
-  load itself tests for it. Killers, the table's move and the principal variation are words, compared by one `CMPD`.
+- **A move is one word**, from and to; bit 7 of the first byte marks a special move (promotion, castling, e.p.), so
+  the load itself tests for it. Killers, the table's move and the principal variation are words, compared by one
+  `CMPD`.
 
 ## 4. A page for each ply
 
@@ -251,8 +252,9 @@ the range is tested before every division.
 ### Open points
 
 1. Clocks of the trap; no source gives them for either kind.
-2. Clocks of an interrupt's entry in native mode. Assumed: 21 for IRQ, the 19 of emulation mode and the two bytes of W;
-   10 for a FIRQ that saves only CC and PC. Both stay marked as assumed until the HD6309 model's documents settle them.
+2. Clocks of an interrupt's entry in native mode. Assumed: 21 for IRQ, the 19 of emulation mode and the two bytes of
+   W; 10 for a FIRQ that saves only CC and PC. Both stay marked as assumed until the HD6309 model's documents settle
+   them.
 3. TIM's clocks: 6 direct is used; *Oh!FM* gives 4.
 4. The timer's input: SM says 14 MHz, 70 ns; whether a count of n lasts n or n + 1 or n + 2 periods is not stated.
 5. The HD6309 part of the opcode table is to be compared with the decoder of the project's HD6309 model, a second
@@ -273,15 +275,16 @@ pawns with the kings' distances; pawn endings; mop-up; the root's tables.
 `c/` will hold the engine in portable C (C89, no library in the search). It is the specification: the machine code must
 visit the same nodes in the same order and give the same scores.
 
-1. **Rules.** Board, generator, make and unmake, checked by perft on the family's suite and against a second generator.
-2. **LEO's search in C.** The first search is LEO VII.2's, with LEO's table geometry, so that it can be compared with LEO's own
-   test core on the 36 and the 1,000 gate positions: move, score and node count of each. Agreement carries
-   LEO's measured play over to the reference and finds the reference's errors; two independent codings rarely make
-   the same one. The totals to reach are in `../leo/engine/SIGNATURES`.
+1. **Rules.** Board, generator, make and unmake, checked by perft on the family's suite and against a second
+   generator.
+2. **LEO's search in C.** The first search is LEO VII.2's, with LEO's table geometry, so that it can be compared with
+   LEO's own test core on the 36 and the 1,000 gate positions: move, score and node count of each. Agreement carries
+   LEO's measured play over to the reference and finds the reference's errors; two independent codings rarely make the
+   same one. The totals to reach are in `../leo/engine/SIGNATURES`.
 3. **This machine's search.** The new table geometry and the ideas of section 2, each a switch with a signature of its
    own. A switch is turned on for good only after a registered self-play test.
-4. **Signatures.** `tests/signatures.json`: bench at fixed depths, perft sums, the search with every selective rule off
-   against plain alpha-beta. The machine code has to reproduce them.
+4. **Signatures.** `tests/signatures.json`: bench at fixed depths, perft sums, the search with every selective rule
+   off against plain alpha-beta. The machine code has to reproduce them.
 
 ## 10. Order of work
 
@@ -304,9 +307,10 @@ visit the same nodes in the same order and give the same scores.
   share pages by banking, or rare code moves behind the table's window.
 - **Colour in the code.** The counts assume code for one colour. Two copies of generator and make cost about 3 KB; one
   copy with the colour in the page costs about 1 clock at each use.
-- **A bigger tree costs more than the table returns.** On the 68000 the table in the quiescence gained only with a table of 256 KB. On a 128 KB machine it may have to stay off.
-- **The HD6309 is an upgrade.** Few machines have one; the MC6809 build must keep working, and the program must find out which processor it runs
-  on before the first native instruction.
+- **A bigger tree costs more than the table returns.** On the 68000 the table in the quiescence gained only with a
+  table of 256 KB. On a 128 KB machine it may have to stay off.
+- **The HD6309 is an upgrade.** Few machines have one; the MC6809 build must keep working, and the program must find
+  out which processor it runs on before the first native instruction.
 
 ## 12. The figures again
 
