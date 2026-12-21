@@ -436,14 +436,21 @@ S2P:    DB      " s  2P", 0
 S2P:    DB      "  2P", 0
         ENDIF
 ; NAMEF: the help page's title line and the PGN tag of the computer's side (PGNSTR writes the en dash 94h as "-",
-; PGN being Latin-1). "Xaver III.1" names the engine (xaver/engine, ENG_INIT's name string; 2026.6 and 2026.7): change it with
-; the engine. 2026.5 carried Xaver III, 2026.4 Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both;
+; PGN being Latin-1). "Xaver IV" names the engine of 2026.8, "Xaver III.1" that of 2026.6 and 2026.7 (xaver/engine, ENG_INIT's
+; name string): change it with the engine. The test builds of Xaver IV before 2026.8 read "test Xaver IV". 2026.5 carried Xaver III, 2026.4 Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both;
 ; the 2026.1 disk named the engine line LEO IV+.
+        IF XAVERIV
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.8 Xaver IV", 0
+        ELSE
         IF AVGLV
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.7 Xaver III.1", 0
-SMUTE:  DB      " ", 93h, 0             ; a down arrow: sound off
         ELSE
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.6 Xaver III.1", 0
+        ENDIF
+        ENDIF
+        IF AVGLV
+SMUTE:  DB      " ", 93h, 0             ; a down arrow: sound off
+        ELSE
 SMUTE:  DB      "  ", 93h, 0            ; a down arrow: sound off
         ENDIF
 SZ80:   DB      "Z80  3.58 MHz", 0
@@ -525,6 +532,43 @@ SFIT:   call    TWIDTH                  ; DE = the width, HL kept
         ret     c
         jp      TSTR                    ; (ends with OR A: NC)
 
+        IF XAVERIV
+; HRIGHT: the text at HL at the right end of a line of the help page, in grey. A = 16 x the line, 0 the title line
+;   Clobbers: all registers.
+HRIGHT: push    af
+        call    TWIDTH
+        inc     de                      ; DE = the width, even
+        res     0,e
+        push    de
+        push    hl
+        ex      de,hl
+        ld      de,C_DGREY * 256 + C_PANEL
+        call    ISJA                    ; the line's height and the title line's y, as in HELP's loop
+        ld      a,11
+        ld      c,24
+        jr      z,.n
+        ld      a,16
+        ld      c,20
+.n:     push    bc
+        call    TBOX
+        pop     bc
+        pop     hl
+        push    bc
+        call    TSTR
+        pop     de                      ; E = the title line's y
+        pop     bc                      ; BC = the width
+        pop     af
+        add     a,e
+        ld      e,a                     ; DE = the line's y
+        ld      d,0
+        ld      hl,512 - 16
+        or      a
+        sbc     hl,bc
+        ld      b,h
+        ld      c,l
+        jp      TSHOW
+        ENDIF
+
 ;------------------------------------------------------------------------------
 ; HELP (F8): the keys and the mouse on one page over board and panel; any key,
 ; a mouse button or a trigger goes back
@@ -582,6 +626,16 @@ HELP:
         inc     a
         cp      S_H9 + 1
         jr      nz,.l
+        IF XAVERIV
+        ld      a,(RTST)                ; does the engine play with TABLES.BIN, and if not, why (datload.asm)
+        add     a,S_HT0
+        call    GETSTR
+        ld      a,9 * 16                ; beside S_H9, the last line
+        call    HRIGHT
+        ld      hl,NAMEF                ; the program's name, release and engine line, in the title line
+        xor     a
+        call    HRIGHT
+        ELSE
         ld      hl,NAMEF                ; the program's name, release and engine line
         call    TWIDTH                  ; at the right end of the title line, in grey
         inc     de                      ; DE = the width, even
@@ -610,6 +664,7 @@ HELP:
         ld      b,h
         ld      c,l
         call    TSHOW
+        ENDIF
         ld      a,4
         ld      (TINDENT),a
         ld      a,C_BLACK

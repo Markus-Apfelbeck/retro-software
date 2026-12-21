@@ -10,7 +10,7 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 | 48K tape, `../images/calcsim-chess-zx-2026.4.tap` | 2026.4 | Xaver IV | released 20 Dec 2026; this source builds it |
 | 128K tape, `../images/calcsim-chess-zx128-2026.3.tap` | 2026.3 | Xaver IV | released 20 Dec 2026; the build of retro-software 8425b39 |
 | 48K tape, `../images/calcsim-chess-zx-2026.2-r2.tap` | 2026.2 revision 2 | Xaver III | released 20 Dec 2026; the build of retro-software c39312c |
-| 128K tape, `build/calcsim-chess-zx128-2026.x.tap` | none | Xaver IV | in test (the key repair; it waits for the cure of calcsim #4710); this source builds it |
+| 128K tape, `build/calcsim-chess-zx128-2026.4.tap` | 2026.4, not released | Xaver IV with the cure of calcsim #4710 | in test (the key repair and `FTTE`); this source builds it |
 | Interface 2 cartridge, `../images/calcsim-chess-zx-2026.4.rom` | 2026.4 | Xaver IV | released 20 Dec 2026, a file of 2026.4; this source builds it |
 
 **2026.4** (20 Dec 2026) brings Xaver IV to the 48K tape and takes every key once: the fifty-move rule inside the search, fewer T-states a node
@@ -200,9 +200,10 @@ same number of nodes the Spectrum therefore searches other trees than CalcSim Ch
 
 ## The 128K tape
 
-The 128K tape (`../images/calcsim-chess-zx128-2026.3.tap`; this source builds its successor in test, `build/calcsim-chess-zx128-2026.x.tap`) is this program for the ZX Spectrum 128K, +2, +2A and +3 in 128K mode: the same
+The 128K tape (`../images/calcsim-chess-zx128-2026.3.tap`; this source builds its successor in test, `build/calcsim-chess-zx128-2026.4.tap`) is this program for the ZX Spectrum 128K, +2, +2A and +3 in 128K mode: the same
 source assembled with `-DMODEL128=1` (`src/main.asm`, `src/strip.asm`) around Xaver IV, the engine's 128K build `zx128iv.bin`
-(`xaver/engine`, `-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1`). The keys, levels, board and panel are those above; four
+(`xaver/engine`, `-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1`); the successor in test takes `zx128ive.bin`, the same with
+`-DFTTE=1` (calcsim #4710). The keys, levels, board and panel are those above; four
 things differ.
 
 ![The 128K tape after the engine's reply](docs/shots/calcsim-chess-zx128-2026.3-game.png)
@@ -339,10 +340,10 @@ Python 3 and a C compiler (for ZX0's compressor).
    (at the engine's `ZXGAP`) and `build/CHESSZX3.BIN` (B400h, put into the engine's file: `build/engine48.bin`);
 4. writes the tape `build/calcsim-chess-zx-2026.4.tap` (`tools/mktap.py`: the BASIC loader `10 CLEAR 26879: LOAD
    ""CODE: LOAD ""CODE: LOAD ""CODE: RANDOMIZE USR 26880`, the program, the engine, the cold block);
-5. assembles the same source with `-DMODEL128=1` around the engine's `zx128iv.bin` (`src/gen/engine128.inc`) to
+5. assembles the same source with `-DMODEL128=1` around the engine's `zx128ive.bin` (`src/gen/engine128.inc`) to
    `build/CHESSZX128.BIN` (6000h) and `build/CHESSZX128C.BIN` (7B00h) and writes the 128K tape
-   `build/calcsim-chess-zx128-2026.x.tap` (`10 CLEAR 24575`, four times `LOAD ""CODE`, `RANDOMIZE USR 24576`); its last block
-   is `zx128iv.img`, the table sets of bank 3, which `xaver/build.sh` makes (`xaver/engine/tools/rtimage.py`);
+   `build/calcsim-chess-zx128-2026.4.tap` (`10 CLEAR 24575`, four times `LOAD ""CODE`, `RANDOMIZE USR 24576`); its last block
+   is `zx128ive.img` (the same bytes as `zx128iv.img`), the table sets of bank 3, which `xaver/build.sh` makes (`xaver/engine/tools/rtimage.py`);
 6. builds ZX0's compressor (`third_party/zx0/src`, the C compiler), writes `src/gen/font.inc` (`tools/font.py`), the
    image 6900h-BFFFh (`build/cart-payload.bin`) and its compressed form, and assembles `src/cart.asm` to the
    cartridge `build/calcsim-chess-zx-2026.4.rom`;

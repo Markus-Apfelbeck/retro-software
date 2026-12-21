@@ -3,7 +3,7 @@
 # version that a released program runs, and checks each binary against engine/SIGNATURES (sha256). One source serves
 # every machine; a profile is a machine map (engine/cores/<machine>.a sources engine/mach/<machine>.a) and a version
 # (LV). The profiles:
-#   c64-vii2   core-c64-vii2.prg   MACH 0, LV 72: LEO VII.2, CalcSim Chess C64 2026.4's chess64-core.prg byte for byte
+#   c64-vii2   core-c64-vii2.prg   MACH 0, LV 72: LEO VII.2, CalcSim Chess C64 2026.4's and 2026.5's chess64-core.prg byte for byte
 #   c64        core-c64.prg        MACH 0, LV 71: LEO VII.1, CalcSim Chess C64 2026.3's chess64-core.prg byte for byte
 #   c64-vii    core-c64-vii.prg    MACH 0, LV 70: LEO VII, CalcSim Chess C64 2026.2's chess64-core.prg byte for byte
 #   c128-vii2  core-c128-vii2.prg  MACH 1, LV 72, TT128: CalcSim Chess C128 2026.2's engine file CHESS128.CO

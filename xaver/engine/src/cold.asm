@@ -44,15 +44,25 @@ COLDRT  EQU     RB + 0C00h                 ; the run address of chunk 0
 ;------------------------------------------------------------------------------
 ; THKS - THINK's set-up (search.asm THKSETB)
 ;
-;   Out:      NZ when THINK ends here (only one legal move: RKIND 2; or a
-;             book move, BOOK's NZ); Z to search.
+;   Out:      NZ when THINK ends here (only one legal move: RKIND 2; none
+;             (FNLM): RKIND 3 and RBEST 0, 0; or a book move, BOOK's NZ); Z
+;             to search.
 ;------------------------------------------------------------------------------
 THKS:   THKSETB
+        IF FNLM
+        jr      c,.k0                   ; the list ends before its second entry: it is empty
+        ENDIF
         jr      nz,.k1
         ld      a,2                     ; only one move
-        ld      (RKIND),a
+.k2:    ld      (RKIND),a
         or      a                       ; (NZ)
         ret
+        IF FNLM
+.k0:    ld      hl,0
+        ld      (RBEST),hl
+        ld      a,3
+        jr      .k2
+        ENDIF
 .k1:    jp      BOOK                    ; NZ: a book move
         COLDEND 0
 
@@ -70,4 +80,21 @@ PERFT:  PERFTB
         COLDCHUNK 3, 11
 ENG_PLAY:
         ENGPLAYB
+        IF FRTB && MACH = 0
+;------------------------------------------------------------------------------
+; RTDATA - ENG_DATA id 4, the table sets and the routine that fills the value pages from them (rtb.asm); api.asm describes
+; the interface. In: A = the id - 1, B = 0 ask, 1 loaded. Asking changes nothing; RTSEG is set once the file is in place.
+;------------------------------------------------------------------------------
+RTDATA: cp      3
+        scf
+        ret     nz                      ; not a file of this engine
+        ld      c,2
+        call    SEGIX
+        ret     c                       ; no segment left for it
+        ld      hl,WIN
+        dec     b
+        ret     nz                      ; (NC from SEGIX)
+        ld      (RTSEG),a
+        ret
+        ENDIF
         COLDEND 3

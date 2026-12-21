@@ -7,7 +7,7 @@ the engine's KPKLENA, KPKLEND, BOOKLEN); its bank 0 holds the directory built fr
 reads them from the build's symbol file, puts each part at the start of its bank and refuses any part whose
 length differs from what the program will read. Unused bytes are FFh, as in an erased EPROM.
 
-usage: mkrom.py OUT.rom UI.sym BANK0.BIN CHESSMSX.BIN CHESSSTR.BIN CHESSSTK.BIN CHESSENG.BIN KPKA.BIN KPKD.BIN BOOK.BIN
+usage: mkrom.py OUT.rom UI.sym BANK0.BIN CHESSMSX.BIN CHESSSTR.BIN CHESSSTK.BIN CHESSENG.BIN KPKA.BIN KPKD.BIN BOOK.BIN [TABLES.BIN]
 """
 import sys
 
@@ -38,7 +38,12 @@ def build(out, sym, bank0, prog, parts):
     entries = [('PROG', data[7:], s['L_PROG'])]
     lens = {'STR': s['L_STR'], 'STK': s['L_STK'], 'ENG': s['L_ENG'],
             'KPKA': s['KPKLENA'], 'KPKD': s['KPKLEND'], 'BOOK': s['BOOKLEN']}
-    for key, path in zip(('STR', 'STK', 'ENG', 'KPKA', 'KPKD', 'BOOK'), parts):
+    keys = ['STR', 'STK', 'ENG', 'KPKA', 'KPKD', 'BOOK']
+    if 'B_TAB' in s:                            # a program for Xaver IV reads TABLES.BIN too
+        keys.append('TAB')
+        lens['TAB'] = s['TABLEN']
+    assert len(parts) == len(keys), f'{len(parts)} files, the program reads {len(keys)}'
+    for key, path in zip(keys, parts):
         entries.append((key, open(path, 'rb').read(), lens[key]))
     for key, blob, want in entries:
         assert len(blob) == want, f'{key}: {len(blob)} bytes, the program reads {want}'
@@ -50,6 +55,6 @@ def build(out, sym, bank0, prog, parts):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 11:
+    if len(sys.argv) not in (11, 12):
         sys.exit(__doc__)
     build(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])

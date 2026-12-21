@@ -39,6 +39,9 @@ unchanged.
   light, the same builds with PartialRoot=false, b367ef3e and 31e6cf3d.
 - **Same nodes**, CalcSim Chess Amiga 500: the board is built in memory and written with one dos
   `Write()` (README section "CalcSim Chess Amiga 500", with the measured time per move).
+- **CalcSim Chess Amiga 500 2026.2, the released disk** (`amiga/images/calcsim-chess-a500-2026.2.adf`,
+  SHA-256 in `amiga/images/SHA256SUMS`): the disk this tree builds, byte for byte, with Debian's
+  GCC 14.2.0-19 and binutils 2.44-3; `build.sh` compares it under that toolchain, as for 2026.1.
 
 ## Willi III, 19 Dec 2026
 
@@ -89,6 +92,12 @@ Same nodes, 19 Dec 2026: the program's UCI name for the full profile is "Willi I
 Willi III build still answered "Willi II"); reverse futility finds each kind's pieces by their count
 instead of sorting the piece list first (68040, bench d5 and d6: 3,290 / 3,318 -> 3,270 / 3,292
 clocks a node).
+
+Same nodes, 21 Dec 2026: **CalcSim Chess Amiga 500 2026.1, the released disk**
+(`amiga/images/calcsim-chess-a500-2026.1.adf`, SHA-256 in `amiga/images/SHA256SUMS`): the disk
+this tree builds, byte for byte, with Debian's GCC 14.2.0-19 and binutils 2.44-3, and the one the
+ranked games were played with. `build.sh` checks the image against its list and, under that
+toolchain, compares the disk it builds with it; under another it prints the sum it built.
 
 Same nodes, 20 Dec 2026: **CalcSim Chess Amiga 500** (`amiga/`, README section "CalcSim Chess
 Amiga 500"): the light profile as an AmigaDOS program on a bootable disk for the Amiga 500 with

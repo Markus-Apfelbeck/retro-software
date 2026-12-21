@@ -1,0 +1,11 @@
+# (2026.5) The first form of 2026.5, FDSK 1, held on 21 Dec 2026 and never released: rebuilt by build.sh into
+# build/fdsk1/ (step 5b), so that the disk measurements of 20-21 Dec 2026 can be repeated on the very disk they used.
+# It differs from 2026.5 only in CHESS64.SAV (the check by "I0" and the disk's name and ID) and so in the play disk.
+cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1  chess64-bot.prg
+054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf  chess64-match.prg
+988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017  chess64-boot.prg
+20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e  chess64-sta.prg
+c586c8e8c578e50c1b6569a88d85a3771951c86801ba106da5cf29c26699bdb8  chess64-sav.prg
+3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66  chess64-core.prg
+b9526c2649be3dd3d2041aced8813745da82af7e75b4ad24056e60460121200d  calcsim-chess-c64-2026.5-fdsk1.d64
+73594a217107ab84190839c10c3195b75601761eee2448412d3f4fdce46eaee7  calcsim-chess-c64-2026.5-fdsk1.prg

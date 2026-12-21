@@ -29,7 +29,8 @@ the bitbase (`engine/tools/kpkgen.py`):
 
 | File | Options | Engine | Used by |
 |---|---|---|---|
-| `core.bin` | `-DXV=4 -DFTTOB=1` | Xaver III.1, MSX, no jump to 0000h on a leftover table move | CalcSim Chess MSX 2026.6 revision 2, 2026.7 |
+| `msxiv.bin`, `msxiv.img` | `-DXV=5 -DFRTB=1` | Xaver IV, MSX (FSEGB, FNLM and FTTOB on by default there); its table sets and their routine, `TABLES.BIN`, read through ENG_DATA id 4 | CalcSim Chess MSX 2026.8 |
+| `core.bin` | `-DXV=4 -DFTTOB=1` | Xaver III.1, MSX, no jump to 0000h on a leftover table move | CalcSim Chess MSX 2026.6 revision 2, 2026.7 and its revision 2 |
 | `xaver31.bin` | (default) | Xaver III.1, MSX | CalcSim Chess MSX 2026.6 |
 | `xaver3.bin` | `-DXV=3` | Xaver III, MSX | CalcSim Chess MSX 2026.5 |
 | `xaver2.bin` | `-DXV=2` | Xaver II, MSX | CalcSim Chess MSX 2026.4 |
@@ -43,6 +44,7 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `zx48ivc.bin` | the same and `-DFTTOB=1` | the same with the cure of calcsim #4593, as Xaver IV has it on the 128K | CalcSim Chess ZX Spectrum 2026.4's 48K tape and cartridge |
 | `zx12831.bin` | `-DMACH=2 -DXV=4 -DFAVD=0` | Xaver III.1, ZX Spectrum 128K, the table in banks 4 and 6 | nothing released; the engine Xaver IV was measured against |
 | `zx128iv.bin`, `zx128iv.img` | `-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1` | Xaver IV, ZX Spectrum 128K, the table in banks 4 and 6; its table sets and their routine for bank 3 | CalcSim Chess ZX Spectrum 128K 2026.3 |
+| `zx128ive.bin`, `zx128ive.img` | the same and `-DFTTE=1` | the same with the cure of calcsim #4710 (an empty table slot is never found) | CalcSim Chess ZX Spectrum 128K 2026.4, in test |
 | `t100.bin` | `-DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1` | Xaver III.1, Toshiba T100 and Pasopia PA7010, a table of 2,048 entries whose empty slots are never found (calcsim #4710) | CalcSim Chess T100 2026.1 revision 3 |
 | `t100r2.bin` | `-DMACH=3 -DXV=4 -DFTTOB=1` | Xaver III.1, Toshiba T100 and Pasopia PA7010, a table of 2,048 entries | CalcSim Chess T100 2026.1, 2026.1 revision 2 |
 

@@ -236,7 +236,44 @@ with pondering on, the corrected one scored 2,020/4,000 (+1,465 =1,110 −1,425)
 
 The release tests were run again on the corrected build, all of them, on the bytes that are released.
 
-## 14. What the method was
+## 14. The disk (20-21 December)
+
+After the release of LEO VII.2 the program's use of the disk was examined on its own, without the engine: the
+statistics overlay and the score file that the exhibit loads and writes after every game. The method was the release
+gates' own, the true 1541 of the project's emulator, with copies of the play disk given one fault each (a file's block
+unreadable, the BAM's, the directory's, every block, the disk write-protected or taken out) and with the disk changed
+for another one at fixed moments of the save: a foreign disk with another ID, one with the play disk's ID, and a
+second play disk.
+
+Two kinds of fault came out. A read error in the middle of `CHESS64.SAV` hung the machine for good: the KERNAL's
+`LOAD` waits for the drive without end, and only the STOP key, which the program's interrupt routine did not scan,
+would end it. The same disk hangs a plain `LOAD` from BASIC on a second emulator with Commodore's ROMs, so the defect
+was the program's reliance on the KERNAL, not the emulator. And a disk changed between two files of the save was
+written to as if it were the play disk, because the 1541's DOS trusts the BAM it has read until it is told to read it
+again: the new disk got the old one's BAM and directory block, and a disk with the play disk's ID lost the entries of
+its own files.
+
+Release 2026.5 answers both (calcsim #4674): the program's interrupt routine presses STOP itself when a load has run
+past a limit far beyond any sound load, and before each file the save writes the program reads the drive's own record
+of a disk change, the flag the 1541's DOS sets whenever a disk body passes its write-protect sense. A change while a
+file is open for writing stays beyond any program's reach, as on any 1541: the disk must not be changed while the
+drive's light is on. The engine was not touched; every form but the exhibit is 2026.4's byte for byte.
+
+The first form of the check did not reach the release. It had the drive read the BAM again ("I0") before every file
+and compared the disk's name and ID, and over 147 cases on PAL and as many on NTSC it lowered the harmed disks from 94
+to 33; but in 7 of the 294 runs it harmed a disk that 2026.4 had left alone at the same moment, and the release was held
+until each of the seven was understood and fixed. Traced one by one, with the drive's jobs, its write gate
+and the DOS's flag printed every eighth of a frame, they came apart into two kinds. In three the disk was changed
+while the check's own "I0" read, or just after it: the read clears the DOS's flag, a copy of the play disk has the
+same name and ID, and the next OPEN took the new disk for the file. In the other four the measuring tool itself was
+at fault: its moments "n frames into the save" started where it first saw the program counter in the overlay, which
+in 2026.4 happened 32 frames later than in 2026.5, so the "same" moment fell into another part of a write. The tool
+had also counted every changed file as a hang (calcsim #4746). The second form reads the flag itself, one byte and no
+disk access, and so leaves the save's timing as 2026.4 had it, to within 3 ms. Counted from the save's first OPEN in
+both builds, it harms no disk that 2026.4 left alone, neither in the 294 runs nor at any of 244 moments 0.2 s apart;
+the harmed disks fall from 87 to 42, and the hangs from 3 to none.
+
+## 15. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its

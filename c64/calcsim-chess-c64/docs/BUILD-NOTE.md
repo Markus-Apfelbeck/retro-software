@@ -1,6 +1,6 @@
-# CalcSim Chess C64 – 2026.4: build note
+# CalcSim Chess C64 – 2026.5: build note
 
-The build note of release 2026.4 (engine LEO VII.2). It is kept current with the code: a change to the build, a
+The build note of release 2026.5 (engine LEO VII.2, with the disk code of calcsim #4674). It is kept current with the code: a change to the build, a
 switch, a memory range or a published hash changes this note in the same commit.
 
 ## 1. Tools
@@ -33,16 +33,20 @@ the engine's sources in `../../leo/engine` (LEO, one source for every 6502 machi
    `build/chess64-sta.prg` (load address $7C00) and `build/chess64-sav.prg` ($7900).
 5. **Write the media:** `c1541 -format "chess64,c6" d64`, then the files in this order: `chess64` (the loader, first,
    so that `LOAD"*",8` finds it), `chess64.main` (the exhibit), `chess64.sav`, `chess64.sta`. The PRG
-   `calcsim-chess-c64-2026.4.prg` is a copy of the exhibit.
+   `calcsim-chess-c64-2026.5.prg` is a copy of the exhibit.
 6. **Regenerate the generated sources** into `build/gen/` and compare them with `src/` byte for byte:
    `tools/book/emit.py src/book/white.lines src/book/black.lines` → `src/book/book2.a`;
    `tools/loadscreen.py` → `src/program/loadscr.a`, and with 2026.3's name `loadscr-vii1.a`; `tools/gen_glyphs.py` and `--bold` → `src/program/gfx/glyphs.a`,
    `glyph8.a`, `glyph24b.a` (only when Pillow is installed).
 7. **Compare the hashes:** the two images against `../images/SHA256SUMS`, the bot and match forms, the loader, the two
    overlays and the test core against `tests/expected/builds.sha256`. Any difference fails the build.
-8. **Rebuild 2026.3:** the five sources once more at `-DLV=71` with 2026.3's build id (`8f555b0`), the overlays and the
-   play disk, into `build/lv71/`; every product against `../images/SHA256SUMS` and
-   `tests/expected/builds-2026.3.sha256`. The change of engine leaves the previous release reproducible.
+8. **Rebuild 2026.4 and 2026.3, and the held first form of 2026.5:** the five sources once more, with the overlays
+   and the play disk, at `-DFDSK=0` (2026.4's disk code) with the build id `373ca1c` into `build/fdsk0/`, and at
+   `-DLV=71 -DFDSK=0` with 2026.3's build id (`8f555b0`) into `build/lv71/`; every product against
+   `../images/SHA256SUMS` and `tests/expected/builds-2026.4.sha256`, `builds-2026.3.sha256`. At `-DFDSK=1` the first
+   form of 2026.5, held on 21 Dec 2026 and never released, into `build/fdsk1/`, against
+   `tests/expected/builds-2026.5-fdsk1.sha256` alone (its play disk `b9526c26...`, the disk its measurements used).
+   A change of the program leaves the previous releases reproducible.
 9. **Run the emulator-free tests:** `tests/run.sh` (the independent perft, the consistency of the expected results).
 
 `build/` is generated and ignored by git. `sh ../build.sh` builds every C64 program of the repository and checks
@@ -56,6 +60,7 @@ The sources select code with assembly-time switches. The build files in `src/` s
 | Switch | Exhibit | Bot | Match | Test core | Meaning |
 |---|---|---|---|---|---|
 | LV | 72 | 72 | 72 | 72 | the engine's version: LEO VII.2. `-DLV=71` assembles 2026.3's forms (LEO VII.1) byte for byte; the switches marked (2026.4) are then off and FAKU is 1, 0, 1, 2 |
+| FDSK | 2 | 2 | 2 | – | (2026.5) the disk code of calcsim #4674: KLOAD's loads under a time limit (`program/kload.a`), and before each file the save writes the DOS's disk-change flag read (`program/scsave.a`). Only the exhibit and its overlays contain that code. 1 assembles the first form of 2026.5, held on 21 Dec 2026 (the disk's name and ID compared after "I0"; only `CHESS64.SAV` differs), 0 2026.4's, and with LV 71 2026.3's |
 | FQS, FSEE, FSEEL | 1 | 1 | 1 | 1 | quiescence pruning; static exchange evaluation; its attacker lists |
 | FCXS | 1 | 1 | 1 | 1 | the check extension only for checks that are safe by exchange, or discovered |
 | FNULL, NULLD | 1, 2 | 1, 2 | 1, 2 | 1, 2 | null-move pruning, from DEPTH 2 |
@@ -106,11 +111,11 @@ not in this release.
 
 | File (build/) | Where it goes | SHA-256 |
 |---|---|---|
-| `calcsim-chess-c64-2026.4.d64` | `../images/` | `90470b326529de05885b7aaa4452f0d309da6c0739a88fe4a11b90851bb81b76` |
-| `calcsim-chess-c64-2026.4.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `1fb01906bee76560dd2f9ea0dd09b23e93a69b4d481b11a39a55bb98dbd481df` |
+| `calcsim-chess-c64-2026.5.d64` | `../images/` | `f34e1289b1556c60ea004e9eabd08b81b3b436dcac4d5562efb67da29d80c1e2` |
+| `calcsim-chess-c64-2026.5.prg` (= `chess64-exhibit.prg`) | `../images/`; `CHESS64.MAIN` on the disk | `73594a217107ab84190839c10c3195b75601761eee2448412d3f4fdce46eaee7` |
 | `chess64-boot.prg` | `CHESS64` on the disk | `988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017` |
-| `chess64-sta.prg` | `CHESS64.STA` on the disk | `0b11d9ff93a1de400fdd11ab3fad9ae00510c6144abd34be939122646842727b` |
-| `chess64-sav.prg` | `CHESS64.SAV` on the disk | `333fe024aeb59d8d1e370dce4e23be7410d2ad96ca6c2b5d6ee3041a7819f5c2` |
+| `chess64-sta.prg` | `CHESS64.STA` on the disk | `20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e` |
+| `chess64-sav.prg` | `CHESS64.SAV` on the disk | `19a6943ea5b32deb0f6d38d8edcb0a1ab619f9be202c96a5317e528c9f67843d` |
 | `chess64-bot.prg` | the online bot | `cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1` |
 | `chess64-match.prg` | matches under an arbiter | `054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf` |
 | `chess64-core.prg` | the test harness | `3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66` |
@@ -130,16 +135,18 @@ more it assembles, with two it stops.
 ## 5. Reproducibility
 
 - The build reads no clock and no path: ACME writes no dates, and a 1541 directory has no time stamps, so c1541 writes
-  none. `SOURCE_DATE_EPOCH` is exported with the release date (20 Dec 2026, 00:00 UTC) for any tool
+  none. `SOURCE_DATE_EPOCH` is exported with the release date (21 Dec 2026, 00:00 UTC) for any tool
   that would look; changing it changes nothing.
 - **The build id.** The program carries four bytes "BID" + the commit + a feature byte (src/chess64.a): during
   development the build script put the current commit there and set bit 7 of the feature byte for a build from a
   changed tree, so that every test game could name its exact source. The release keeps the commit it was cut from,
   `373ca1c`, as the constant `DEVCOMMIT` in `build.sh`, and `BUILDDIRTY` 0: that is what the released bytes contain.
   The exhibit and clock gates ran on exactly these bytes, the engine gates on the core and on test cores in the forms'
-  layouts. A form built with another commit's id differs in the four BID bytes; the exhibit differs in two more, the
+  layouts. (2026.5) 2026.5 keeps `373ca1c`: its change, the disk code, was made in this repository and not in the
+  development tree, and with the same id every form but the exhibit and its overlays is 2026.4's byte for byte. The
+  disk gates of 2026.5 ran on its play disk as built here. A form built with another commit's id differs in the four BID bytes; the exhibit differs in two more, the
   bytes by which it recognises its own `CHESS64.STA`, and so does that overlay.
-- **Dead bytes kept.** The bot and the exhibit carry PPSQ's 17 bytes, which no path calls in 2026.4: the development
+- **Dead bytes kept.** The bot and the exhibit carry PPSQ's 17 bytes, which no path calls in 2026.4 and 2026.5: the development
   tree assembles it for FPPS 2, and the edition keeps it so that it reproduces the gated builds exactly.
 - **Long branches.** In development a wrapper around ACME rewrote any branch out of range into the inverse branch over
   a JMP, in the source. The release sources carry every such rewrite already; `build.sh` calls ACME directly and stops
