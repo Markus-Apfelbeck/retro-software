@@ -70,7 +70,11 @@ CAPCMP	ldy #2
 	sta MVOFS
 	bcc +
 	inc MVOFS+1
-+	jsr REPL0		; the position again
++
+!if SAN1 {
+	jsr SANCAP		; the moves' bytes
+}
+	jsr REPL0		; the position again
 	lda #<CAPMV
 	sta HLp
 	lda #>CAPMV
@@ -80,7 +84,11 @@ CAPT	!word GAME, GAME + 3 * CAPK, 3 * (MAXNP - CAPK)
 !if FNOGK = 0 {
 	!word GKEYS, GKEYS + 2 * CAPK, 2 * (MAXNP + 1 - CAPK)
 }
+!if SAN1 = 0 {
 	!word SANBUF, SANBUF + 8 * CAPK, 8 * (MAXNP - CAPK)
+}
+!if ZGKR = 0 {			; (ZGKR: REPL0 above writes the ring again)
 	!word ZGK, ZGK + CAPK, $800 - CAPK	; (the 4 planes as one block: each plane's top CAPK entries get junk, never read)
+}
 CAPTE
 CAPMV	!fill 4, 0

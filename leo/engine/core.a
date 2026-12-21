@@ -45,6 +45,14 @@ LCDEF	= 1440	; L = 24 s at 60 Hz: the level of the self-play tests, about 24 s a
 !if COREBASIC = 0 {
 !ifndef RP_64 { RP_64 = $c000 - $6400 }	; INBUF (the console's line) above the code
 }
+!ifndef MACH { MACH = 0 }
+!if (LV >= 74) & (MACH = 0) {
+TTNB	= 2		; (LEO VII.4) the table's second bank where the C64's match and bot forms have it, so that the same
+TTBK1	= $8000		; operands are tested (TPB1, TSB1)
+TTK1C	= $9800
+TTK1D	= $9c00
+VTAB2	= $5900		; (LEO VII.4) the difference table where the forms have it: the code needs the room below $5900
+}
 !source "engine/vars.a"
 !if COREBASIC {
 !source "engine/sanzp.a"

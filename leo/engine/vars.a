@@ -28,7 +28,9 @@
 ;             starts above MVLIM (640 entries), so the last node has 64 entries of room.
 ;   $8000     SANBUF (the shell's move texts, to $8C7F); $8FA0-$8FDB the FEP/FPC cells
 ;   $9000     ZOB: Zobrist keys, 16 pages (see ZOB below)
+;             (LV 74, ZROOM) the first page of each four ($9000, $9400, $9800, $9C00) holds no key: the C64 program's pieces
 ;   $A000     ZGK: the game's 32-bit keys, 4 planes of 512; $A800 ZCE; $A900 ZKS
+;             (LV 74, ZGKR) ZGK a ring of 4 planes of 256, to $A3FF; $A400-$A7FF FRCT's tables and RCBLD (engine.a)
 ;   $AA00     per-ply and scalar search cells (TTBF ... the SEE and pawn-term scalars), to $ABFF
 ;   $AC00     HIST: the history counters, 4 pages (FHIST), or FPP's pawn table (PPTAB; they exclude each other)
 ;   $B000     TTB: the transposition table, 14 pages with FTT2 ($B000-$BDFF)
@@ -334,6 +336,7 @@ NCMASK	= NCMK + 1	; NODEC's clock-check mask: $0F every 16 nodes, 0 every node n
 			; (LEO III) the operand of NODEC's AND #imm itself (engine.a), $8FE5 is free
 VTAB	= $cd00 + RP_CD		; piece values (material + table) by type and square, 3 pages (VTINIT): P N | B R | Q K (docs/DESIGN.md)
 ZOB	= $9000 + RP_90		; Zobrist keys of piece p on square s: byte b at page $90 + 4b + (p >> 2), index s | ZORM[p & 3]
+			; (ZROOM: at page ZPG[p] + 4b, index s | ZIX[p], engine.a)
 ZGK	= $a000 + RP_A0		; the game's position keys: 4 planes of 512 (byte b of position n at ZGK + $200 b + n)
 ZCE	= $a800 + RP_A8		; castling rights 0-15, e.p. 16 + (EPSQ & 15), side to move 32: 4 planes of 64
 ZKS	= $a900 + RP_A9		; key before each made move, by undo record: ZKSPL planes of UPL

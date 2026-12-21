@@ -28,3 +28,5 @@ SPLEN	= $d6			; text length
 SPNT	= $d7			; tokens
 SPFRM	= $d8			; first match's from square
 SPDIF	= $d9			; matches from more than one square
+SANB	= SPDIF			; (SAN1, engine/sanmv.a) the byte of the move under way, from SANMV to SANSTORE: the parser has ended
+				; before a move is made and runs again only after it is stored

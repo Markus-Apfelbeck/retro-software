@@ -1,0 +1,6 @@
+; The side to move in words, and the addresses of the messages for a move not taken. Data only. Read by input.a, or
+; (LV 74, ZROOM) copied by MAIN into ZOB's second free page behind the keyboard's tables (chess64.a).
+PRWHT	!scr "White to move", 0
+PRBLK	!scr "Black to move", 0
+MSGL	!byte <MNOLEG, <MAMBIG, <MNOMV
+MSGH	!byte >MNOLEG, >MAMBIG, >MNOMV

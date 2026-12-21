@@ -1,0 +1,370 @@
+; engine/rcbld.a (LEO VII.4, FRCT 2): the N, B, R, Q tables of both colours, made from the root's pawns and kings. Included by
+; engine/rcinit.a, which
+; copies the pieces to the places below. Called by SETEND once a search.
+;
+; What a piece is worth on a square = value + table + D, where D counts what the root's pawns leave it there:
+;   N, B, R (file and rank apart) and Q: squares reached. Own pawns stop a ray before their square, enemy pawns on it; a square an
+;   enemy pawn attacks is passed and not counted. Pieces are ignored: they move during the search, pawns hardly do.
+;   Also the enemy king's zone (within 2 squares; R and Q at 3 too) and outposts (rank 4 to 6, defended by a pawn, beyond the
+;   reach of every enemy pawn).
+; Each colour is worked in its own view (Black's squares EOR $70), the view of the tables. Under an end-game root D is 0.
+;
+; The rays: N(s), what a slider moving on to s gains from s onwards, is CN(s) + (N(s + d) if s holds no pawn). So the count of
+; s in direction d is N(s + d), and one pass over the board in the right order makes a direction.
+;
+; Scratch: the move stack's first pages (to + $477), dead until GENLEG (THINK calls SETEND before it). Clobbers A, X, Y, TA-TE, TL, MTMP,
+; PT, PT2.
+;
+; Places (ZGKR frees $A400-$A7FF): Black's tables lie in $A480-$A67F in VTAB's order, so one page offset leads from White's entry to Black's;
+; his pawns and king read White's. The code lies before and behind them. The counts' tables fill ZCE's entries 33-63 in its four planes,
+; which no key uses. VTAB2's entries need one byte, so the column of their high bytes holds the plain tables (N, B, R, Q).
+
+RCN	= MVSTK + $130		; 1: the square counts (no own pawn, no attack by an enemy pawn); 0 off the board (room for s - 33, s + 33)
+RCR	= MVSTK + $230		; N(s) of the direction being made; 0 off the board
+RCF	= MVSTK + $2c0		; per file + 1, the rank (as $r0) of the enemy pawn nearest its own back rank; 0 at both ends
+RCD	= MVSTK + $300		; the counts: diagonals (0-13)
+RCV	= RCD + 8		; along the file (0-7), in the columns off the board
+RCH	= MVSTK + $380		; along the rank (0-7)
+RCZ	= RCH + 8		; 2 within two squares of the enemy king, 1 at three
+RCO	= MVSTK + $400		; 1: an own pawn defends the square
+RCM	= MVSTK			; $FF: no pawn on the square, 0: a pawn (a ray ends here)
+
+RCP2LD
+!pseudopc RCP2 {
+RCBLD	ldx #0			; off the board the maps are 0, for both colours
+	txa
+-	sta RCN-$30,x
+	sta RCR-$30,x
+	inx
+	bne -
+	stx TE			; the colour being made: 0, then 8
+RCC	ldx #0
+-	lda #$ff
+	sta RCM,x
+	lda #1
+	sta RCN,x
+	lda #0
+	sta RCD,x
+	sta RCV,x
+	sta RCH,x
+	sta RCZ,x
+	sta RCO,x
+	sta RCF+1,x		; (files 1-8 at X = 0-7; behind them RCD, cleared as well)
+	jsr RCUP
+	bpl -
+; the pawns
+	ldy #31
+RCP	sty TB
+	ldx PLIST,y
+	cpx #$cc
+	beq RCP9
+	lda BRD,x
+	eor TE			; now 1 an own pawn, 9 an enemy one
+	tay
+	and #7
+	cmp #1
+	bne RCP9
+	jsr RCVIEW
+	lda #0
+	sta RCM,x
+	dey
+	bne +
+	sta RCN,x
+	lda #1
+	sta RCO+15,x
+	sta RCO+17,x
+	bne RCP9		; (always)
++	sta RCN-17,x		; the squares it attacks, one rank below in this view; beyond the a or h file a 0 falls on a 0
+	sta RCN-15,x
+	txa
+	and #7
+	tay
+	txa
+	and #$70
+	cmp RCF+1,y
+	bcc RCP9
+	sta RCF+1,y
+RCP9	ldy TB
+	dey
+	bpl RCP
+	jsr RCZO
+; the eight directions
+	ldy #7
+RCL	sty TB
+	lda RCDIR,y		; the step d
+	clc
+	adc #<RCR
+	sta RCL1+1		; (RCR is $30 into its page: no borrow)
+	lda RCACL,y
+	sta RCL2+1
+	sta RCL3+1
+	cpy #4
+	ldx #$77		; a step up the board reads the squares above: from the top down
+	lda #$ca		; DEX
+	ldy #$f8
+	bcc +
+	ldx #0
+	lda #$e8		; INX
+	ldy #8
++	sta RCL4
+	sty RCL5+1
+	clc
+RCL1	lda RCR,x		; N(s + d) (self-modified: RCR + d)
+	tay
+RCL2	adc RCD,x		; (self-modified) carry is clear throughout: every sum is small
+RCL3	sta RCD,x
+	tya
+	and RCM,x
+	adc RCN,x
+	sta RCR,x
+RCL4	inx			; or DEX
+	txa
+	and #8
+	beq RCL1
+	txa
+	clc
+RCL5	adc #8			; over the eight columns off the board
+	clc
+	tax
+	bpl RCL1
+	ldy TB
+	dey
+	bpl RCL
+; value + table + D, for the 64 squares. D's addends are biased by 128 in all and stay below 256: no carry between them
+	lda #$88		; PT: the plain tables, PT2: the colour's, both from the knights' half
+	sta PT
+	lda #>VTAB2
+	sta PT+1
+	lda #$80
+	sta PT2
+	lda #>VTAB
+	ldy TE
+	beq +
+	lda #>VTABB
++	sta PT2+1
+	ldx #0
+RCW0	jsr RCOP
+	lda RCN+33,x
+	clc
+	adc RCN+31,x
+	adc RCN+18,x
+	adc RCN+14,x
+	adc RCN-33,x
+	adc RCN-31,x
+	adc RCN-18,x
+	adc RCN-14,x
+	tay
+	lda RCUN,y
+	ldy RCZ,x
+	adc RCZN,y
+	ldy TA
+	adc RCON,y
+	ldy #0
+	jsr RCAD
+	ldy RCD,x
+	lda RCUB,y
+	ldy RCZ,x
+	adc RCZB,y
+	ldy TA
+	adc RCOB,y
+	ldy #1
+	jsr RCAD
+	ldy RCV,x
+	lda RCUV,y
+	ldy RCH,x
+	adc RCUH,y
+	ldy RCZ,x
+	adc RCZR,y
+	ldy #2
+	jsr RCAD
+	lda RCD,x
+	adc RCV,x
+	adc RCH,x
+	tay
+	lda RCUQ,y
+	ldy RCZ,x
+	adc RCZQ,y
+	ldy #3
+	jsr RCAD
+	dec PT+1		; four halves on: two pages back
+	dec PT+1
+	dec PT2+1
+	dec PT2+1
+	jsr RCUP
+	bmi +
+	jmp RCW0
++	lda TE
+	eor #8
+	sta TE
+	beq +
+	jmp RCC
++	rts
+RCP2E
+}
+!if RCP2E > RCP2 + 384 { !error "RCBLD's main piece is ", RCP2E - RCP2, " bytes, not 384" }
+
+RCP1LD
+!pseudopc RCP1 {
+; the entry of square X for type Y (0-3: N, B, R, Q) = value + table + A - 128, then both pointers to the next half. Carry clear in and out; keeps X
+RCAD	bit ENDG
+	bpl +
+	lda #128
++	adc RCVL,y
+	sta TD
+	lda RCVH,y
+	adc #0
+	sta TL
+	txa
+	tay
+	lda (PT),y
+	eor #$80
+	clc
+	adc TD
+	sta (PT2),y
+	tya
+	ora #8
+	tay
+	lda TL
+	adc #0
+	sta (PT2),y
+	lda PT2
+	eor #$80
+	sta PT2
+	bne +
+	inc PT2+1
+	inc PT+1
++	ora #8
+	sta PT
+	rts
+; TA = 1 if X is an outpost: an own pawn defends it, it lies on rank 4 to 6, and no enemy pawn on a file beside it still stands above it. Keeps X
+RCOP	lda RCO,x
+	beq ++
+	cpx #$30
+	bcc +
+	cpx #$60
+	bcs +
+	txa
+	and #7
+	tay
+	txa
+	and #$70
+	cmp RCF,y
+	bcc +
+	cmp RCF+2,y
+	lda #1
+	bcs ++
++	lda #0
+++	sta TA
+	rts
+; RCZ up by one in the square of Y by Y squares whose lower left corner is X (off the board: passed)
+RCZS	sty TD
+	sty MTMP
+--	ldy TD
+-	txa
+	and #$88
+	bne +
+	inc RCZ,x
++	inx
+	dey
+	bne -
+	txa
+	clc
+	adc #16
+	sec
+	sbc TD
+	tax
+	dec MTMP
+	bne --
+	rts
+RCP1E
+}
+!if RCP1E > RCP1 + 128 { !error "RCBLD's first piece is ", RCP1E - RCP1, " bytes, not 128" }
+
+RCP4LD
+!pseudopc RCP4 {
+; the next square of the board, upwards; N set after the last one. Keeps Y and carry
+RCUP	txa
+	ora #8
+	tax
+	inx
+	txa
+	and #$f7
+	tax
+	rts
+; X = the square X in the view of colour TE. Keeps Y
+RCVIEW	lda TE
+	beq +
+	txa
+	eor #$70
+	tax
++	rts
+RCP4E
+}
+!if RCP4E > RCP4 + 24 { !error "RCUP and RCVIEW are ", RCP4E - RCP4, " bytes, not 24" }
+
+RCP5LD
+!pseudopc RCP5 {
+; RCZ round the enemy king
+RCZO	ldx PLIST+16
+	lda TE
+	beq +
+	ldx PLIST
++	jsr RCVIEW
+	txa
+	sec
+	sbc #$33
+	tax
+	jmp RCZ2
+RCP5E
+}
+!if RCP5E > RCP5 + 21 { !error "RCZO is ", RCP5E - RCP5, " bytes, not 21" }
+RCP6LD
+!pseudopc RCP6 {
+RCZ2	pha
+	ldy #7
+	jsr RCZS
+	pla
+	clc
+	adc #$11
+	tax
+	ldy #5
+	jmp RCZS
+RCP6E
+}
+!if RCP6E > RCP6 + 16 { !error "RCZ2 is ", RCP6E - RCP6, " bytes, not 16" }
+
+; D by count, rounded centipawns; one addend of each piece carries the bias of 128
+RCD1LD
+!pseudopc ZCE + 33 {
+RCUQ	!for n, 0, 27 { !byte (128 + ((RCW_Q * n + RCV_Q + 128) >> 8)) & $ff }
+RCD1E
+}
+RCD2LD
+!pseudopc ZCE + $40 + 33 {
+RCUB	!for n, 0, 13 { !byte (128 + ((RCW_B * n + RCV_B + 128) >> 8)) & $ff }
+RCUN	!for n, 0, 8 { !byte (128 + ((RCW_N * n + RCV_N + 128) >> 8)) & $ff }
+RCDIR	!byte 16, 1, 17, 15, -16 & $ff, -1 & $ff, -17 & $ff, -15 & $ff	; 0-3 up the board's order, 4-7 down
+RCD2E
+}
+RCD3LD
+!pseudopc ZCE + $80 + 33 {
+RCUV	!for n, 0, 7 { !byte (128 + ((RCW_V * n + RCV_R + 128) >> 8)) & $ff }
+RCUH	!for n, 0, 7 { !byte (RCW_H * n + 128) >> 8 }
+RCZN	!byte 0, 0, (RCZ_N + 128) >> 8
+RCZB	!byte 0, 0, (RCZ_B + 128) >> 8
+RCZR	!byte 0, (RCZ_R3 + 128) >> 8, (RCZ_R + 128) >> 8
+RCZQ	!byte 0, (RCZ_Q3 + 128) >> 8, (RCZ_Q + 128) >> 8
+RCD3E
+}
+RCD4LD
+!pseudopc ZCE + $c0 + 33 {
+RCACL	!byte <RCV, <RCH, <RCD, <RCD, <RCV, <RCH, <RCD, <RCD
+RCVL	!byte <(VALN - 256), <(VALB - 256), <(VALR - 256), <(VALQ - 256)
+RCVH	!byte >(VALN - 256), >(VALB - 256), >(VALR - 256), >(VALQ - 256)
+RCON	!byte 0, (RCO_N + 128) >> 8
+RCOB	!byte 0, (RCO_B + 128) >> 8
+RCD4E
+}
+!if (RCD1E > ZCE + 64) | (RCD2E > ZCE + 128) | (RCD3E > ZCE + 192) | (RCD4E > ZCE + 256) { !error "RCBLD's tables exceed ZCE's 31 free bytes a plane" }
+RCPULD	!byte (>VTAB2)+2, (>VTAB2), (>VTAB2), (>VTAB2)+2, (>VTAB2)+2, (>VTAB2)+1, (>VTAB2)+1, (>VTAB2)+2	; VTPU: the difference
+	!byte (>VTAB2)+2, (>VTAB2), (>VTAB2), (>VTAB2)+2, (>VTAB2)+2, (>VTAB2)+1, (>VTAB2)+1, (>VTAB2)+2	; table's page by code

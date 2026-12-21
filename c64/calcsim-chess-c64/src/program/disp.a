@@ -240,11 +240,19 @@ FLAGNO
 	lda LEGN
 	ora LEGN+1
 	bne ++
+!if SAN1 {
+	lda #$80		; mate
+	!byte $2c
+++	lda #$40		; check
+	ora SANB
+	sta SANB
+} else {
 	lda #$23		; #
 	jsr SANADD
 	jmp +
 ++	lda #$2b		; +
 	jsr SANADD
+}
 +	jsr SANSTORE
 	lda NPLY		; the record ends here
 	sta GMAX
@@ -345,6 +353,80 @@ FINDMV	lda #<MVSTK
 	jmp -
 
 ; ---------------------------------------------------------------- the move in figurine notation
+!if SAN1 {
+; (LEO VII.3) one byte a ply, 400 in two pieces: plies 0-127 at SAN1LO, 128-399 at SAN1HI, the RAM under I/O, whose last byte is
+; $DFFF. HRD reads both; the write banks I/O out for 13 cycles and holds the interrupt for 26, as HRD does.
+SAN1LO	= $8c00
+SAN1HI	= $def0
+SAN1N	= $80			; plies in the first piece
+!if SAN1HI - SAN1N + MAXNP != $e000 { !error "SAN1: the second piece ends with the RAM under I/O" }
+SANSTORE			; the byte of ply NPLY - 1
+	lda SANB
+	sta T4
+	lda NPLY
+	ldx NPLY+1
+	sec
+	sbc #1
+	bcs SANWR
+	dex
+; SANWR: T4 to the byte of ply X:A. Clobbers A, X, Y, P1.
+SANWR	jsr SANADR
+	php
+	sei
+	lda #$34
+	sta $01
+	lda T4
+	sta (P1),y
+	lda #$35
+	sta $01
+	plp
+	rts
+; SANCAP: CAPCMP's part for the moves' bytes: the record's first CAPK plies leave it. Byte by byte, for they lie in two pieces. T4
+; carries them: SANB holds the byte of the move on its way (SANMV ran before ANIM, SANSTORE comes after it).
+SANCAP	lda #0
+	sta T2
+	sta T3
+-	lda T2
+	ldx T3
+	clc
+	adc #CAPK
+	bcc +
+	inx
++	jsr SANRD
+	sta T4
+	lda T2
+	ldx T3
+	jsr SANWR
+	inc T2
+	bne +
+	inc T3
++	lda T2
+	cmp #<(MAXNP - CAPK)
+	lda T3
+	sbc #>(MAXNP - CAPK)
+	bcc -
+	rts
+; SANRD: A = the byte of ply X:A. Clobbers X, Y, P1.
+SANRD	jsr SANADR
+	jmp HRD
+; SANADR: P1 = the address of ply X:A's byte, Y = 0
+SANADR	sta P1
+	asl			; ply >= SAN1N: bit 7 of A or a bit of X
+	txa
+	rol
+	beq +
+	lda P1			; (C = 0: X is 0 or 1)
+	adc #<(SAN1HI - SAN1N)
+	sta P1
+	txa
+	adc #>(SAN1HI - SAN1N)
+	bne ++
++	lda #>SAN1LO		; (page-aligned)
+++	sta P1+1
+	ldy #0
+	rts
+!if (SAN1N != $80) | <SAN1LO { !error "SANADR tells the pieces apart by bit 7 of the ply" }
+} else {
 SANSTORE			; SANBUF + 8 * (NPLY - 1)
 	lda NPLY
 	sec
@@ -369,6 +451,7 @@ SANSTORE			; SANBUF + 8 * (NPLY - 1)
 	dey
 	bpl -
 	rts
+}
 
 ; ---------------------------------------------------------------- the move on the board
 ANIM	; from: the piece leaves its square in the bitmap and flies as sprites
@@ -1044,6 +1127,44 @@ LSTNUM	lda LISTF		; the number LISTF + MVOFS
 	pla
 	jmp NUMOUT
 ; PLYOUT: the move of ply T3:T2 at DCOL, DROW (at most 6 characters)
+!if SAN1 {
+PLYOUT	lda T2			; the ply's byte, then its entry in GAME (3 bytes a ply)
+	ldx T3
+	jsr SANRD
+	sta SANB
+	lda #<GAME
+	sta P1
+	lda #>GAME
+	sta P1+1
+	ldy #3
+-	lda P1
+	clc
+	adc T2
+	sta P1
+	lda P1+1
+	adc T3
+	sta P1+1
+	dey
+	bne -
+	ldy #2
+-	lda (P1),y
+	sta MFRM,y		; MFRM, DMTO, MFLG
+	dey
+	bpl -
+!if (DMTO != MFRM + 1) | (MFLG != MFRM + 2) { !error "PLYOUT writes MFRM, DMTO and MFLG as three cells in a row" }
+	jsr SANTXT
+	ldx #0
+-	cpx SANP
+	beq +
+	stx T4
+	lda SANTMP,x
+	jsr PUTCH
+	ldx T4
+	inx
+	cpx #6
+	bne -
++	rts
+} else {
 PLYOUT	lda T2
 	sta P1
 	lda T3
@@ -1080,6 +1201,7 @@ PLYOUT	lda T2
 	cpy #6
 	bne -
 +	rts
+}
 ; NUMOUT: X:A (< 1000) in decimal at DCOL: 2 places (blank-padded) if < 100, else 3
 NUMOUT	sta T4
 	stx T5
@@ -2147,11 +2269,6 @@ G24ADL	= $cc75		; $CC75-$CC98 (after FRAMECOL in CAPCMP's page)
 G24ADH	= $cc87
 G16ADL	= $03b6		; $03B6-$03CD (the cassette buffer after the statistics' cells; NAMEBUF from $03E0)
 G16ADH	= $03c2
-ROWBL	!for r, 0, 24 { !byte <(BMP + 320 * r) }
-ROWBH	!for r, 0, 24 { !byte >(BMP + 320 * r) }
-ROWSL	!for r, 0, 24 { !byte <(SCRM + 40 * r) }
-ROWSH	!for r, 0, 24 { !byte >(SCRM + 40 * r) }
-ZERO64	!fill 64, 0
-SAUTO	!scr "thinking: SPACE moves", 0
-SGAMEOV	!scr "F7 new game, - back", 0
-RESTXT	!word R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11
+!if ZROOM = 0 {
+!source "program/distab.a"		; (ZROOM: in ZOB's first free page, chess64.a)
+}

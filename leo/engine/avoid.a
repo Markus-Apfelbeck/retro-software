@@ -83,8 +83,13 @@ RAVH	lda RMHI		; found: RMHI down by one entry, the last entry over this one
 	bpl -
 	bmi RAVOID		; (always) the whole list again
 RAVX	rts
+!ifndef AV17 { AV17 = 0 }	; 1 (the C64 bot form at LV 74): one entry more (avoid-c64-17.a); data only, the block keeps its length
 AVT
+!if AV17 {
+!source "engine/avoid-c64-17.a"
+} else {
 !source "engine/avoid-c64.a"
+}
 AVTEND
 	!fill 1 + 6 * AVCAP - (AVTEND - AVT), 0	; room for AVCAP entries: the tool patches a built PRG up to it
 !if (AVN > AVCAP) | (AVCAP > 42) | (AVTEND - AVT != 1 + 6 * AVN) { !error "AVT: n <= AVCAP (at most 42) entries of 6 bytes after the byte 6n (the development tree's tools/avoid.py)" }
