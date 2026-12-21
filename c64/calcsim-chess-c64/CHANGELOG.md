@@ -73,9 +73,10 @@ NTSC, on the play disk and on copies of it given a fault, and with the disk chan
     opens `SCORE.N` after the scratch, 2026.4 while the drive still scratches, so the same moment can carry another
     name in the two builds while the drive does the same;
   - every 0.2 s of the save (PAL, 61 moments from 0 to 12 s, four kinds of change: taken out, a foreign disk with
-    another ID, one with the same ID, a second play disk): 2026.4 harms the disk at 57 of the 244, 2026.5 at 37,
-    and at none where 2026.4 does not. By kind, 2026.4 against 2026.5: another ID 10 against 0, the same ID 27
-    against 18, a second play disk 20 against 19, taken out 0 and 0;
+    another ID, one with the same ID, a second play disk): 2026.4 harms the disk at 59 of the 244, 2026.5 at 37,
+    and at none where 2026.4 does not. By kind, 2026.4 against 2026.5: another ID 11 against 0, the same ID 28
+    against 18, a second play disk 20 against 19, taken out 0 and 0. The held first form harmed at 50, 26 of them
+    moments at which 2026.4 does not;
   - saves: in 6 cases on PAL and 7 on NTSC 2026.4 saved onto a second play disk put in during the save, and 2026.5
     says "disk error" and writes nothing; the reverse never;
   - a build of 2026.5 with the check switched off, planted as a control, harmed the changed disk in 36 of the 43
