@@ -354,6 +354,11 @@ estimate is above 0):
 | QSearchTT (64 KB table) | 1.086 | 10,860 | 13,634 | -3.8 [-8.6, +0.9] | no |
 | History2 without its continuation table (QSearchTT off on both sides) | 1.0075 | 10,075 | 13,634 | +16.7 [+12.0, +21.4] | yes |
 
+Correction, 21 Dec 2026: the harness's engines stopped only at multiples of 1,024 nodes (the host
+build's `WILLI_POLL`, `CHANGELOG.md`, Willi II.2 light), so these two tests were played at 10,240
+nodes for A and 11,264 and 10,240 for B: QSearchTT was charged 1.100 rather than 1.086, and History2
+ran at equal nodes, its 0.75 % uncharged.
+
 QSearchTT had gained +35.5 at fixed nodes with the 16 MB table (`CHANGELOG.md`); with the 512 KB
 machine's 64 KB table the quiescence's entries crowd the table, and its probes, which run in C,
 cost more 68000 time than the smaller tree saves.

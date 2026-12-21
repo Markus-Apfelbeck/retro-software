@@ -20,14 +20,29 @@ the light builds and Willi I are unchanged, and a change for the DS90 needs its 
 that machine's table and budget. The full profile (Willi III.1) has had QSearchTT since Willi II.
 
 - **Against Willi II.1 light**, the same build with QSearchTT off, both with the A500's 256 KB
-  table, at equal 68000 time: 3,244 nodes a move with QSearchTT against 3,500 without (about the
-  A500's 15 s), by the clocks a node of m68k-run's exact 68000 model with every routine on (bench d4
-  20,665 with QSearchTT, whose probes and stores run in C, against 19,152: 1.079). Registered before
-  its first game, on openings that no test had played: 23,424 games, score 0.557,
-  **+39.4 Elo [+35.7, +43.2]** (SPRT H0 0, H1 5: accepted).
+  table, registered at equal 68000 time: 3,244 nodes a move with QSearchTT against 3,500 without
+  (about the A500's 15 s), by the clocks a node of m68k-run's exact 68000 model with every routine
+  on (bench d4 20,665 with QSearchTT, whose probes and stores run in C, against 19,152: 1.079).
+  Registered before its first game, on openings that no test had played: 23,424 games, score 0.557,
+  **+39.4 Elo [+35.7, +43.2] at equal nodes** (SPRT H0 0, H1 5: accepted). Both sides were in fact
+  played at 4,096 nodes a move, not at the registered budgets (correction below), so the figure is
+  not one at equal time.
+- **Correction, 21 Dec 2026, after the release.** The self-play harness built the engines with the
+  host build's poll interval of 1,024 nodes (`c/config.h`, `WILLI_POLL`), and the search looks at
+  its node limit only when the count is a multiple of it: `go nodes N` stopped at the first
+  multiple of 1,024 at or above N. 3,244 and 3,500 both became 4,096; over 294 positions of
+  self-play, 3,244 and 3,500 nodes chose the same move as 4,096 in all 294. The match therefore
+  compared QSearchTT on and off at equal nodes, and the 7.9 % more 68000 clocks a node that
+  QSearchTT costs were not charged. The figure stands as measured, labelled "at equal nodes"; the
+  release's claim "at equal 68000 time" was wrong. The harness now builds with an exact node stop
+  and checks it before every match; a re-check at equal 68000 time is registered, and its figure
+  will stand beside this one, whatever it is. The program itself is unaffected: the A500 build
+  polls every 32 nodes and plays by the clock, and the ranking measures it in real games at 15 s a
+  move.
 - **Background:** the test that found it, on other openings, gave +36.9 Elo [+33.2, +40.7] (23,690
-  games). At a 64 KB table and 10,000 nodes a move the option had lost (−3.8 Elo [−8.6, +0.9],
-  Willi II), which is why the light profile left it out; with the larger table and the smaller
+  games), also at equal nodes (4,096 a move each) for the same reason. At a 64 KB table and 10,000 nodes a move the option had lost (−3.8 Elo [−8.6, +0.9],
+  Willi II; played at 10,240 against 11,264 nodes, a charge of 1.100 where 1.086 was registered),
+  which is why the light profile left it out; with the larger table and the smaller
   budget QSearchTT reaches a depth with about a fifth fewer nodes (bench d4 40,019 against 51,099),
   more than its cost a node. A first registration of the same test played no game of the
   candidate: the self-play harness had not passed the option to the engine, and every pair of games
