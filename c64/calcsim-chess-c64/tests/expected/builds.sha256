@@ -1,10 +1,12 @@
-# The products of build.sh besides the two images pinned in c64/images/SHA256SUMS (sha256, file in build/).
-# The release set of CalcSim Chess C64 2026.5 (LEO VII.2) as built from the development tree at 373ca1c with this
-# repository's disk code (FDSK 2), every form byte for byte; all but the exhibit and its two overlays are 2026.4's bytes.
-# chess64-core.prg is the engine alone (the match form's speed options, without the bot's avoid list); it searches LEO VII.1's trees but for the three corrections (FPRT, F50, FDEAD), as every form does.
-cecb5e49b61190d7ce23bad943512e78fb323098b8c86023ca5c10e4f98597c1  chess64-bot.prg
-054837b97ef93086e3d49d2832ea63e17147ddc336bf6550d60c751df38f29cf  chess64-match.prg
+# The products of build.sh besides the images pinned in c64/images/SHA256SUMS (sha256, file in build/).
+# The release set of CalcSim Chess C64 2026.6: the match and bot forms with LEO VII.4 (LV 74), cut from the development
+# tree at 9fae9e3, byte for byte its builds of the two forms; the loader and the exhibit's two overlays are 2026.5's
+# bytes (the exhibit keeps LEO VII.2). chess64-core.prg is LEO VII.4 alone, laid out as the engine for the test harness;
+# it searches the trees of the development tree's match-form core (the self-play confirmation's), every gate position
+# the same.
+b745ed527c297d79d51202152869ff94b980b0783e1fda2b6db7fa205a819418  chess64-bot.prg
+d721daf46c3e89ab979ece92a12dd456ddc254da6e7c413468ebe82175e2363e  chess64-match.prg
 988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017  chess64-boot.prg
 20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e  chess64-sta.prg
 19a6943ea5b32deb0f6d38d8edcb0a1ab619f9be202c96a5317e528c9f67843d  chess64-sav.prg
-3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66  chess64-core.prg
+ac407b855025856a3c210ddd5b650ebad344cd91f8ab9ba310e8ccd7df7b247f  chess64-core.prg
