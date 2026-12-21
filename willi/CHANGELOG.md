@@ -27,8 +27,11 @@ unchanged.
   "partial iteration" of Slate and Atkin's CHESS 4.5.
 - **Against Willi II light as released** (20 Dec 2026), both the light profile with the
   A500's 256 KB table, 3,500 nodes a move (the A500's 15 s), registered before its first game,
-  on openings no earlier test of PartialRoot had played: 17,374 games, score 0.559,
-  **+41.1 Elo [+37.1, +45.0]** (SPRT H0 0, H1 5: accepted).
+  on the self-play set's openings from the 19,475th on: 17,374 games, score 0.559,
+  **+41.1 Elo [+37.1, +45.0]** (SPRT H0 0, H1 5: accepted). The first test of PartialRoot (the
+  same build with the option on and off) had played the openings up to the 19,477th, so the first
+  three pairs replayed three of its lines; without them the score and the interval are the same
+  (17,368 games).
 - **Signatures:** the fixed-depth bench is unchanged (it never stops in an iteration). The new
   `willi benchnodes N` stops each bench position after N nodes, as seen every WILLI_POLL nodes
   where the clock is read: Willi II.1 light n5000 46,110 nodes bcf46fef (1,024, a default build),
