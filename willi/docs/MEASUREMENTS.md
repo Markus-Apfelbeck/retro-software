@@ -473,6 +473,59 @@ capture generator (9 %), the quiescence (C, 8 %), SEE's attacker scan (8 %) and 
 quiescence in assembly, without the table, saves 1.2 % of the clocks against its C; one with the
 table was therefore not written.
 
+## Willi III built in the NeXT guest (20 Dec 2026)
+
+The tree as of 20 Dec built inside the emulated NeXTstation Color Turbo (68040, 33 MHz; ROM Rev 3.3 v74) under OPENSTEP 4.2 with
+that system's own cc, as and make, all 18 routines in (`-DASM68K`). The compiler gave warnings only
+(unused C fallbacks, an implicitly declared getpid, external relocations in __TEXT noted by ld).
+
+| Build | Check | Nodes, signature | Search |
+|---|---|---|---|
+| 18 routines | perft suite | 18 positions, 0 failures, sum dc6c9155 (cpu 1.09 s) | |
+| 18 routines | bench d6 | 195,172, d263c620 | 7,204 nodes/s (27.09 s) |
+| 18 routines | bench d8 | 813,954, be493a82 (as on the host) | 7,024 nodes/s |
+| C only, `-O3 -fomit-frame-pointer -m68040` | bench d6 | 195,172, d263c620 | 5,295 nodes/s |
+| Willi I as the NeXT app's former engine | bench d6 | 369,953, d9cad803 | 7,469 nodes/s |
+
+Times are the guest's own CPU time (its clock()). The routines give the search 1.36 times the C's speed at depth 6. Willi III against that former engine,
+each with the nodes it searches in 5 s on this machine (Willi III 36,020 a move, the former engine 37,345), 200 games: 0.735
+[0.679, 0.791] for Willi III. The figure compares two of the project's own engines and nothing else.
+
+## Willi II light and II.1 light on the DS90 (20 and 21 Dec 2026)
+
+The DS90's program (`ds90/`) built on the emulated DS90-10 by D-CC MC68000 Rel 2.02, `sh build.sh`
+with all 18 routines, no warning: from this tree (Willi II.1 light, 21 Dec 2026) in 694 s of machine
+time, willi 181,701 bytes, dchess 185,911 bytes (text 87,724, data 49,068, bss 224,688); from the
+tree of 20 Dec 2026 (Willi II light) in 691 s, willi 181,272 and dchess 185,742 bytes. Both builds
+give the benches below, node for node: a search to a fixed depth is the same for the two versions,
+since PartialRoot acts only in a search stopped within an iteration.
+
+| Bench, 1 MB table | Nodes | Signature | Search |
+|---|---|---|---|
+| d4 | 51,099 | 40a5932c | 484 nodes/s |
+| d5 | 111,549 | 16ff85a6 | 476 nodes/s |
+
+Willi I with its nine routines searched 367 nodes/s at bench depth 6 on the same machine (above).
+
+Strength against the DS90's former program (Willi I, nine routines), measured for what the
+program builds, Willi II.1 light, on the host in the DS90's configuration (both `-DDNIX`, Willi I
+with `-DWILLI_PROFILE=0`, one tree): 4,800 nodes a move against 3,670, the nodes of 10 s at each
+engine's DS90 bench speed, with a node stop that ends a search at its budget (the self-play
+harness builds with `-DWILLI_POLL=1` and checks the stop before any game). Registered before its
+first game: a fixed sample of 100 pairs on balanced eight-ply openings that no test had played,
+each played with both colours. Willi II.1 light scored 151.5 of 200 (75.8 %),
+**+197.9 Elo [+152.5, +250.4]**; pairs scoring 0, 1/2, 1, 3/2, 2 points: [3, 3, 26, 24, 44].
+
+An earlier paired match (20 Dec 2026) measured the candidate of the tree before PartialRoot,
+Willi II light, not the Willi II.1 light this program now builds: each engine in the DS90's
+configuration (`-DDNIX`) was given the nodes of 10 s at its own DS90 bench speed, 3,670 for Willi I
+and 4,800 for Willi II light. The DS90
+build looks at its node limit every 32 nodes (`WILLI_POLL`, `c/config.h`), so the searches
+stopped at 3,680 and 4,800 nodes. The move played is the last finished iteration's; those
+iterations had taken 2,116 and 2,844 nodes on average (the engines' own reports). 100 openings of
+eight random plies within 0.8 pawns, each played with both colours. Willi II light scored 145.5 of
+200 (72.8 %), +171 Elo [+127, +220]; pairs scoring 0, 1/2, 1, 3/2, 2 points: [2, 6, 33, 17, 42].
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:

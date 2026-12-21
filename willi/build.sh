@@ -20,6 +20,7 @@
 #     the toolchain the released image was built with, the disk built is that image, byte for byte;
 #   - the released A500 disks in amiga/images match amiga/images/SHA256SUMS;
 #   - the A500 program's front end on the host, its game (amiga/test.py);
+#   - CalcSim Chess DS90 (ds90/) on the host, its tests (ds90/tests/run.sh);
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
 #   sh willi/build.sh            (from anywhere)
@@ -84,6 +85,9 @@ for cfg in default dnix; do
 done
 check build-willi1 default "Willi I" $STRICT -Wno-long-long -DWILLI_PROFILE=0
 check build-willi1-dnix dnix "Willi I" $STRICT -DDNIX -DWILLI_PROFILE=0
+# CalcSim Chess DS90 (dchess) on the host: its unit tests, its ReGIS streams, a game on a pseudo-terminal
+sh ds90/tests/run.sh build-ds90host > build/ds90.txt || { cat build/ds90.txt; exit 1; }
+echo "willi: CalcSim Chess DS90's host tests pass"
 # The A500 program's front end on the host (the light profile, its 256 KB table): every kind of
 # move for both colours and every end of a game, as amiga/test.py types them at "willi play"
 mkdir -p build-a500

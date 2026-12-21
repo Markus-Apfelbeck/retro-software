@@ -22,8 +22,8 @@ import sys
 TEXT = (".c", ".h", ".s", ".py", ".sh", ".md", ".json", ".txt", ".epd", ".fen", ".rs", ".toml", ".ld", "Makefile",
         "LICENSE", "NOTICE", "PROVENANCE")
 PATTERNS = [
-    (re.compile(r"\bS\d{1,2}[a-h]?(?:-[a-h])?\b"), "a step id"),
-    (re.compile(r"\b[A-Z]{1,2}-\d{2,3}\b"), "an experiment or decision id"),
+    (re.compile(r"(?<!\(A0,)\bS\d{1,2}[a-h]?(?:-[a-h])?\b"), "a step id"),      # T(A0,S1) is ReGIS: text size 1
+    (re.compile(r"(?<!-)\b[A-Z]{1,2}-\d{2,3}\b"), "an experiment or decision id"),   # not the end of DEC's EK-VT3XX-GP-002
     (re.compile(r"\bU\d\d\b|\bpk\d\d\b"), "a study id"),
     (re.compile(r"(?<![0-9A-Za-z&])#\d{3,5}\b(?!,)"), "an issue or pull-request number"),
     (re.compile(r"\bprofile A\d\b"), "a profile id"),
@@ -62,7 +62,7 @@ SAMPLES_BAD = ["/* speed work S6a */", "| see S8d", "(N-006)", "X-019's table", 
                "fixed in #4116", "profile A4 had", "the chess lane", "the coordinator's priority",
                "an internal note", "ENGINEERING-LOG", "CHESS040 0.2"]
 SAMPLES_GOOD = ["\tmoveq #127,d0", "values P1 N3 B3 R5 Q9", "bench d6 signature d9cad803",
-                "the 68040 at 33 MHz", "S = the stop square"]
+                "the 68040 at 33 MHz", "S = the stop square", "T(A0,S1)", "EK-VT3XX-GP-002"]
 
 
 def self_test():
