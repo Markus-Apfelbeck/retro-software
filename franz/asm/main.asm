@@ -57,10 +57,18 @@ PATCHG  PSHS D,U,Y
         LDU #B_CTAB
         LDY #B_COPER
         SUBB #$10
-PA1     LDU A,U
+PA1     CMPA #2                 ; a pawn's copy branches to its own part, any other starts with LDB >PL
+        PSHS CC
+        LDU A,U
         LDA #W_CSIZE
         MUL
-        STU D,Y
+        LEAY D,Y
+        STU ,Y
+        LDD #$F600+PL/256
+        PULS CC
+        BNE PA1A
+        LDD #$2000+W_CJMP+1
+PA1A    STD -W_CJMP-1,Y
         LDA 2,S                 ; the slot
         SUBA #$10
         LDB #QSIZE

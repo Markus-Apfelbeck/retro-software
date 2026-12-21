@@ -87,7 +87,7 @@ GC0     STS >SAVES
         LDU <LEND
         ENDIF
 COPYSLOT MACRO
-CJ\1    LDB >PL+FIRST+\1
+CJ\1    LDB >PL+FIRST+\1        ; (a pawn's copy: BRA to its own part instead)
         BMI .n\@
         STB <GFROM
         LDX #BRD
@@ -99,6 +99,30 @@ CJ\1    LDB >PL+FIRST+\1
         LDY #.n\@
         ENDIF
         JMP >GRET               ; (operand written by PATCHG)
+.p\@    LDB >PL+FIRST+\1        ; a pawn: its two captures are looked at in place
+        BMI .n\@
+        LDX #BRD
+        ABX
+        CMPB #RANK7
+        IF UP>0
+        BHS .c\@                ; before its last rank it may queen
+        ELSE
+        BLO .c\@
+        ENDIF
+        LDA UP-1,X
+        BITA #ENEMY
+        BNE .c\@
+        LDA UP+1,X
+        BITA #ENEMY
+        BEQ .n\@
+.c\@    STB <GFROM
+        IF H6309
+        LDU #.n\@
+        ELSE
+        STX <GPTR
+        LDY #.n\@
+        ENDIF
+        JMP CPAWN
 .n\@
         ENDM
         COPYSLOT 0
@@ -126,7 +150,12 @@ CJ16    IF H6309
         LDS >SAVES
         RTS
 CSIZE   EQU CJ1-CJ0
-COPER   EQU CJ1-2               ; the first copy's operand
+        IF H6309                ; where the copy's jump lies
+CJMP    EQU 3+2+2+3+1+3
+        ELSE
+CJMP    EQU 3+2+2+3+1+2+4
+        ENDIF
+COPER   EQU CJ0+CJMP+1          ; the first copy's operand
 
 CPAWN   LDB <GFROM
         CMPB #RANK7
@@ -143,11 +172,10 @@ CPROMO  STS <SEND
         LDS >SAVES
         LDB ,X
         STB <GSLOT
-        PSHS X
         LDA <DEPTH
         BNE CPR1
         JSR NOKILL
-CPR1    PULS X
+CPR1    EQU *
         LDA #G_CAPT
         STA <GMODE
         IF H6309

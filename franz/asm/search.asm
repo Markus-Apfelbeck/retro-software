@@ -858,6 +858,28 @@ PK1     CMPA ,-X
         LEAY ,X
         CMPA #$FF
         BNE PK1
+        IF H6309
+PK3     LDX <SCUR
+        LEAX -1,X
+        CMPR X,Y
+        BEQ PK9
+        LDB ,X                  ; swap the scores
+        STB ,Y
+        STA ,X
+        TFR X,D
+        SUBR Y,D                ; how many entries on: two bytes each
+        LDX <LCUR
+        ADDR D,D
+        ADDR X,D
+        TFR D,Y
+        LDD ,X
+        LDW ,Y
+        STW ,X
+        STD ,Y
+        LDX <SCUR
+        LDA -1,X
+        RTS
+        ELSE
 PK3     LDX <SCUR
         LEAX -1,X
         PSHS Y                  ; swap the scores
@@ -879,6 +901,7 @@ PK3     LDX <SCUR
         LDX <SCUR
         LDA -1,X
 PK8     LEAS 2,S
+        ENDIF
 PK9     TSTA
         RTS
 

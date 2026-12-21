@@ -200,6 +200,29 @@ LOSS    LDX <LCUR
         BNE LO1
         INCA
 LO1     STA <SLIM
+        LDA <SSWAP              ; a pawn retakes: settled, if the capturer costs two pawns more than its victim
+        CMPA #1
+        BEQ LO1C
+        LDX #BRD
+        LDB <SQT
+        ABX
+        LDA <BLACKTM
+        BEQ LO1A
+        LEAX -32,X
+LO1A    LDY #KMASK
+        LDB 15,X
+        BITB <EMASK
+        BEQ LO1B
+        LDA B,Y
+        BITA #A_WP+A_BP
+        LBNE LOFOUL
+LO1B    LDB 17,X
+        BITB <EMASK
+        BEQ LO1C
+        LDA B,Y
+        BITA #A_WP+A_BP
+        LBNE LOFOUL
+LO1C    EQU *
         LDA <EMASK
         JSR LEASTL
         JSR LOBACK
@@ -274,6 +297,9 @@ LO8     PULS A,X
         CLRA
 LO9     RTS
 LOYES   LDA #1
+        RTS
+LOFOUL  BSR LOBACK
+        LDA #1
         RTS
 LOFINE  BSR LOBACK
         CLRA

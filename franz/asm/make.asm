@@ -41,7 +41,14 @@ MKSTATE LDX #PPAGE              ; (E = the slot) X, U = its records on from and 
         INCA
 MKKEY   LDB <CASTL              ; A = the new clock
         STD HMC,Y
-        LDD ,X
+        IF QUIETT==0
+        LDB <DEPTH              ; the child is a quiescence node with a young clock: no key (MKNOKEY says why)
+        CMPB #1
+        BHI MKKEY1
+        CMPA #3
+        BLO MKNK2
+        ENDIF
+MKKEY1  LDD ,X
         EORD ,U
         EORD <KEY
         EORD #ZSIDE0
@@ -51,7 +58,7 @@ MKKEY   LDB <CASTL              ; A = the new clock
         EORD <KEY+2
         EORD #ZSIDE2
         STD KEY+2,Y
-        LDD <MG
+MKNK2   LDD <MG
         SUBD RMG,X
         ADDD RMG,U
         STD MG,Y
@@ -196,7 +203,14 @@ MKSTATE LDX #PPAGE              ; (A = the slot)
         INCA
 MKKEY   LDB <CASTL
         STD HMC,Y
-        LDD ,X
+        IF QUIETT==0
+        LDB <DEPTH
+        CMPB #1
+        BHI MKKEY1
+        CMPA #3
+        BLO MKNK2
+        ENDIF
+MKKEY1  LDD ,X
         EORA ,U
         EORB 1,U
         EORA <KEY
@@ -212,7 +226,7 @@ MKKEY   LDB <CASTL
         EORA #ZSIDE2>>8
         EORB #ZSIDE2&255
         STD KEY+2,Y
-        LDD <MG
+MKNK2   LDD <MG
         SUBD RMG,X
         ADDD RMG,U
         STD MG,Y
@@ -304,7 +318,8 @@ MKEP    JSR EPKEY
         ENDIF
 
 ; A capture at depth 1 or 0: the child and all below it are quiescence nodes. They probe no table and make no null move, and the
-; clock starts at 0 and cannot reach 4, from where repetitions are looked up: nobody reads their keys, so none is made.
+; clock starts at 0 and cannot reach 4, from where repetitions are looked up: nobody reads their keys, so none is made. The same
+; holds after a quiet move at depth 1 that leaves the clock at 2 or less: only one more quiet move, the reply to a check, can follow.
 ; (The proof is LEO's, leo/engine/engine.a, SRMV.) X, U = the mover's records, TMP = their page.
 MKNOKEY CLRA
         LDB <CASTL
