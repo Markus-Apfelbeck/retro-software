@@ -190,7 +190,37 @@ computed independently in python-chess, on 200 positions:
 If the screen ends in H0, the evaluation line stops for this week. If it ends in H1, a confirmation follows on the exact
 bytes of the release candidate against the released engine, and only the confirmation's figures are quoted.
 
-Started on 21 December at 09:46. Result: open.
+Started on 21 December at 09:46. Result: **void** (4.6).
+
+### 4.6 Void: an invariant that was not checked
+
+The first chunk came back at 132 pairs with a score of 0.3939, Elo −74.8 [−116.3, −35.4], LLR −2.05. That is far outside
+anything the fit allows for a term of a few millibits. The screen was stopped at 10:56 and declared void as a suspected
+build defect; its second chunk was cancelled while in progress and none of its games is used. The 132 pairs stay in the
+record as void, not as a result about the term.
+
+The cause was found offline the same hour:
+
+- Under `FVD8` (on in every Xaver IV build), MAKE takes a move's change of each score from the low bytes of the value
+  tables and extends the sign. A move's step must therefore lie in −128..127. `tools/stepbound.py` proves this over every
+  possible root, and `build.sh` runs it for the released profiles; the released 128K image reaches 122 of 127.
+- FRTM's builds were made outside `build.sh`, and the bound was never run on their image. It would have refused it: the
+  bound does not know the reach term.
+- The filled value pages of 1,017 sampled roots were read back from the emulated engine. With the released image no
+  step leaves the byte. With FRTM, 8 steps of legal root moves do (in 4 roots), and 178 roots (17.5 %) hold a move of
+  some piece whose step does (the largest: queen 185, rook 170, knight 148). Such a move changes the score by 256
+  centipawns in the wrong direction, without any sign.
+- A second witness: over 200 test searches the FRTM build with `FVD8` and the same build without it (16-bit steps)
+  search different trees, while the released engine with and without `FVD8` searches the same tree node for node.
+
+Two consequences:
+
+- `tools/rtimage.py` now writes an image only when the step bound is proved for it. Any term the bound does not know
+  is refused, and a test plants the case (retro-software #113).
+- The corrected FRTM is built without `FVD8`. Measured on the 128K model (200 positions at 2,048 nodes), dropping `FVD8`
+  costs 1.8 % a node (11,099.4 → 11,298.1 T-states) and leaves the released engine's trees unchanged. A clamp of the
+  term that keeps `FVD8` would change the term itself, so it was not chosen. A new screen needs a new registration on
+  new lines.
 
 ---
 
@@ -203,6 +233,8 @@ Started on 21 December at 09:46. Result: open.
   and 40 (no direction from LMRK 30).
 - **Build mistakes:** the first builds of the knob screens carried `FTTE=1` by mistake. They were rebuilt without it
   before any game.
+- **Void:** the first FRTM screen (132 pairs, −74.8 [−116.3, −35.4]): its image broke `FVD8`'s step bound, which was
+  never checked for it (4.6). The term's own exactness had been checked; the invariant of the 8-bit step had not.
 - **Process:** the first four registrations took opening lines that the MSX lane had planned to use. That lane moved its
   lines, and from then on lines were claimed before registration. A pause signal was sent by mistake to a process of
   another lane's referee for about two minutes and then lifted; signals now go only to processes whose parent has been
@@ -214,3 +246,4 @@ Started on 21 December at 09:46. Result: open.
 
 - 21 Dec 2026, 08:57 UTC: file started; Santa Week parts 1 to 4 (selectivity screens, evaluation fit, FRTM registered).
 - 21 Dec 2026, 09:47 UTC: LMRK 30 stopped by the coordinator without a verdict at 668 pairs, +1.8 [−12.1, +15.7], LLR −0.63; FRTM's screen started.
+- 21 Dec 2026, 11:05 UTC: FRTM's first screen void (build defect: `FVD8`'s step bound unchecked and broken); cause confirmed offline; rtimage.py now refuses an unproved image (#113); the corrected build drops `FVD8` (+1.8 % a node).
