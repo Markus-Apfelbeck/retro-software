@@ -136,7 +136,9 @@ on, which plays the best move of an unfinished iteration where one was searched 
 quiescence and the continuation history. The continuation history's table alone (1,179,648 bytes)
 is larger than the machine's whole megabyte. The table in the quiescence lost at equal 68000 time
 with a 64 KB table at 10,000 nodes a move (section "Profiles"); at this program's 256 KB table and
-its 15 s a move it gained +39.4 Elo [+35.7, +43.2] (23,424 games) at equal 68000 time, so the A500 program has it on, as a
+its 15 s a move it gained +39.4 Elo [+35.7, +43.2] (23,424 games), measured at equal nodes (4,096 a
+move each) where equal 68000 time was registered (correction of 21 Dec 2026 in `CHANGELOG.md`, Willi
+II.2 light; a re-check at equal time is registered), so the A500 program has it on, as a
 default of the program and not of the light profile. The DS90's program keeps the light profile
 as it is until the option is measured at that machine's own table and budget. The light profile is also the one measured as the
 stronger at equal time on the 68000.
