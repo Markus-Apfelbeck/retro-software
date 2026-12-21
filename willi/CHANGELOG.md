@@ -110,12 +110,16 @@ unchanged.
 - **Correction, 21 Dec 2026, after the release.** The self-play harness's engines stopped
   `go nodes N` only at the first multiple of 1,024 at or above N (Willi II.2 light, correction),
   so this match was played at 4,096 nodes a move on both sides, about 17 % more than the 3,500
-  that the A500's 15 s buy. +41.1 Elo is PartialRoot's gain at 4,096 nodes a move; at 3,500 it
-  has not been measured. A re-check at 3,500 nodes a move each with the exact node stop is
-  registered (a fixed sample of 4,376 games on openings that no test has played) and has not been
-  played; if its interval excludes +41.1, or its lower bound is at or below 0, this figure is
-  corrected to the re-check's. The program itself is unaffected: the A500 build polls every 32
-  nodes and plays by the clock, and the ranking measures it in real games at 15 s a move.
+  that the A500's 15 s buy. +41.1 Elo is PartialRoot's gain at 4,096 nodes a move; the re-check
+  below measured it at 3,500. The program itself is unaffected: the A500 build polls every 32 nodes
+  and plays by the clock, and the ranking measures it in real games at 15 s a move.
+- **At 3,500 nodes a move** (the re-check, 21 Dec 2026): 3,500 nodes a move each with the exact
+  node stop, checked before each batch of games, registered before its first game as a fixed sample of
+  4,376 games on openings that no test had played: score 0.568, **+47.3 Elo [+39.0, +55.7]**.
+  It was played from ac0fc4d with the rule on and off (PartialRoot), shown identical search for
+  search to Willi II.1 light and Willi II light (400 positions, every iteration's output and
+  move). The interval contains +41.1 and lies above 0, so by the rule fixed in advance the release
+  figure stands as the one at 4,096 nodes a move, and this is the figure at 3,500.
 - **Signatures:** the fixed-depth bench is unchanged (it never stops in an iteration). The new
   `willi benchnodes N` stops each bench position after N nodes, as seen every WILLI_POLL nodes
   where the clock is read: Willi II.1 light n5000 46,110 nodes bcf46fef (1,024, a default build),
