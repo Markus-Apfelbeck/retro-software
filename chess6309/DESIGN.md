@@ -4,9 +4,9 @@ Working title: `chess6309`. The engine belongs to the family of LEO (6502, `../l
 Willi (68k, `../willi/`) and reuses their search and their evaluation data.
 
 **The machine.** A Color Computer 3 leaves the factory with a 68B09E, an MC6809-compatible processor. The HD6309 is an
-upgrade: an owner takes the 68B09E out and puts Hitachi's HD63B09E or HD63C09E in its place. The engine is written for the upgraded
-machine and uses all of the HD6309. The same source also builds a plain MC6809 version for the machine as sold; that
-version is the measuring stick of this document and a fallback, and no decision is made in its favour.
+upgrade: an owner takes the 68B09E out and puts Hitachi's HD63B09E or HD63C09E in its place. The engine is written for
+the upgraded machine and uses all of the HD6309. The same source also builds a plain MC6809 version for the machine as
+sold; that version is the measuring stick of this document and a fallback, and no decision is made in its favour.
 
 **Every number of clocks here is a calculation** from printed instruction tables, made by the project's own counter
 (`../tools/asm6309/`, whose README names the source of each count and the points on which the sources disagree). The
@@ -118,10 +118,11 @@ task 0 and task 1, are switched by one bit of $FF91.
 | 1 | texts and help |
 | 9 | reserve: a second screen, a larger pawn table |
 
-**128 KB, 16 blocks** ($30 to $3F, as SM figure 1-2 suggests): 7 fixed, 4 for the program with
-a screen in 4 colours (15,360 bytes), 4 for a table of 32 KB (4,096 entries), 1 for book and texts; no bitbase. The program finds the size at the
-start by writing to a block and looking for the write in another; the engine reads the table's size and block mask from
-two cells, so one binary serves both.
+**128 KB, 16 blocks** ($30 to $3F): 7 fixed, 4 for the program with a screen in 4 colours (15,360 bytes), 4 for a
+table of 32 KB (4,096 entries), 1 for book and texts; no bitbase. On such a machine the two highest address lines of
+the memory map are not connected, so blocks $30 to $3F appear again at $00, $10 and $20. The program finds the size at
+the start by writing through block $30, reading through block $10 and putting the old byte back; the engine reads the
+table's size and block mask from two cells, so one binary serves both.
 
 **The table's window** takes one store to $FFA6 in a probe or a store: the bank is five bits of the key. A complete
 probe that finds nothing costs 46 clocks. LEO probes the table in 0.15 of its nodes; with the probe in the quiescence
@@ -136,7 +137,14 @@ return address lies at 12,S (B 4.7). The
 system stack is used only as a stack that grows down, and every list written through S is written by pushing: what lies
 below S is never data. V is not saved by an interrupt, so no handler touches it. The search runs with one interrupt, the
 60 Hz (PAL 50 Hz) border tick, whose handler lies in the constant page at $FE00 and needs no map change. Its cost is
-about 21 clocks of entry (as SWI's count; no source gives IRQ's) and 36 of body and return: 0.2 % of the machine.
+about 21 clocks of entry (assumed, section 7) and 36 of body and return: 0.2 % of the machine.
+
+**Vectors and the trap.** The words at $FFF0 to $FFFF always come from the internal ROM, even when it is banked out.
+In the NTSC machine's ROM they lead into the constant page: SWI3 $FEEE, SWI2 $FEF1, FIRQ $FEF4, IRQ $FEF7, SWI $FEFA,
+NMI $FEFD, three bytes each, room for a jump. The word at $FFF0, reserved on the 68B09E, is $0000, so the HD6309's
+trap goes to address $0000. The block in window $0000 is the same in both maps and starts with a jump to the trap
+routine. A program that calls a zero pointer by mistake arrives there as well, without a trap's stack frame; the
+routine asks MD's bits 6 and 7 (`BITMD`) first and treats the call without either as that error.
 
 ## 6. The expected speed
 
@@ -171,11 +179,11 @@ LEO VII.2: a cycle profile over 150 game positions, 512,217 nodes, 85 % of them 
 **Expected: 675 to 877 nodes a second with the HD6309, about 770 in the middle; 568 to 736 with a 68B09E.** The search on
 the C64 reaches 247. The clock gives 1.82 times that, words and frames the other 1.7 times.
 
-**What the HD6309 itself gives.** Native mode alone makes the MC6809 code about 9 % faster, the HD6309's own registers and instructions
-another 9 %: together 1.19 times the nodes of the same machine with its 68B09E. That is less than the
-instruction list suggests, for one reason: more than a fifth of a node goes into ray steps, list scans and byte tests that cost
-the same on both, and much of the rest is byte loads and stores. The larger gains of the chip lie outside the inner loop: copying (3 times as fast), long division
-(13 times), drawing.
+**What the HD6309 itself gives.** Native mode alone makes the MC6809 code about 9 % faster, the HD6309's own registers
+and instructions another 9 %: together 1.19 times the nodes of the same machine with its 68B09E. That is less than the
+instruction list suggests, for one reason: more than a fifth of a node goes into ray steps, list scans and byte tests
+that cost the same on both, and much of the rest is byte loads and stores. The larger gains of the chip lie outside
+the inner loop: copying (3 times as fast), long division (13 times), drawing.
 
 ## 7. Every special feature and its place
 
@@ -212,7 +220,7 @@ means that the feature works in every node or every move; the other places are n
 | W-indexed addressing | see W; `W,X` with a 16-bit offset costs 1 clock where `D,X` costs 2 (MC6809: 4) | | | search: record tables |
 | 16-bit work on D: EORD, ANDD, LSLD, ASRD, NEGD | the key (32 bits), the window turned for the child, the blend | 61 the key; 82 a node's fixed work | 49; 63 | search |
 | FIRQ with the entire state | **not used**: a sound sample needs only A. | 44 (stack 2 registers, body, RTI) | 56 with the entire state | the count speaks against it; the short FIRQ stays |
-| Trap on an illegal instruction | the vector leads to a routine that shows the address and offers the game again; in the tests it ends the run with an error | none | no clock without a trap | error handling |
+| Trap on an illegal instruction | a jump at address $0000 (section 5) leads to a routine that shows the address and offers the game again; in the tests it ends the run with an error | none | no clock without a trap | error handling |
 | Trap on division by zero | the same routine; bit 7 of MD tells the two apart (`BITMD`). The divisors are never 0 by construction | none | none | error handling |
 | MD, LDMD, BITMD | set once at the start; read in the trap | | 5; 4 | start |
 
@@ -240,16 +248,15 @@ the range is tested before every division.
 | 6-bit DAC | move, capture, check and flag-fall sounds from short tables | see timer | sound |
 | Border colour | "thinking" and errors | 6 clocks | screen |
 
-### Gaps: to be asked or measured
+### Open points
 
 1. Clocks of the trap; no source gives them for either kind.
-2. Clocks of IRQ and FIRQ entry in native mode; B gives 19 and 10 in emulation mode. 21 is taken from SWI.
-3. Where the stock ROM's words at $FFF0 to $FFFE lead when the ROM is banked out, and whether the word at $FFF0 can be
-   used at all: SM calls it reserved and says that the vectors stay with the ROM (1.5, "except for vectors"). Without
-   it the trap needs a changed ROM.
-4. Which blocks a 128 KB machine answers to, and what it does with the other block numbers.
-5. TIM's clocks: 6 or 4 direct (the sources disagree).
-6. The timer's input: SM says 14 MHz, 70 ns; whether a count of n gives n or n + 1 or 2 periods is not stated.
+2. Clocks of an interrupt's entry in native mode. Assumed: 21 for IRQ, the 19 of emulation mode and the two bytes of W;
+   10 for a FIRQ that saves only CC and PC. Both stay marked as assumed until the HD6309 model's documents settle them.
+3. TIM's clocks: 6 direct is used; *Oh!FM* gives 4.
+4. The timer's input: SM says 14 MHz, 70 ns; whether a count of n lasts n or n + 1 or n + 2 periods is not stated.
+5. The HD6309 part of the opcode table is to be compared with the decoder of the project's HD6309 model, a second
+   reading of the same sources.
 
 ## 8. The search
 
