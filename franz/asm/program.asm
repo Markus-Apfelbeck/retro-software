@@ -72,6 +72,10 @@ ALIVE   EQU *
         CMPD #MARK
         BNE AL9
         ENDIF
+        LDX #BACKUP
+        LDY #VARS1
+        LDU #VARSEND
+        BSR COPY
         LDD MARKED
         CMPD #MARK
         BNE AL9
@@ -86,6 +90,27 @@ AL9     RTS
 AL8     ANDCC #$FB
         RTS
 MARK    EQU $F309
+; The machine's start-up writes over the program's own block when RESET is pressed. The upper part of the pictures' block it leaves
+; alone (measured: screen/, survey=yes), so the variables have a copy there, made before every move.
+BACKUP  EQU $B800               ; in task 1
+
+; COPY: from X to Y, up to Y = U, in task 1's map. Clobbers D, X, Y (and W).
+COPY    LDA #1
+        STA >TASK
+        IF H6309
+        TFR U,W
+        SUBR Y,W
+        TFM X+,Y+
+        ELSE
+        PSHS U
+CO1     LDD ,X++
+        STD ,Y++
+        CMPY ,S
+        BLO CO1
+        PULS U
+        ENDIF
+        CLR >TASK
+        RTS
 ; SUMUP: D = the sum over the moves played, the level and the sides.
 SUMUP   LDY PLYNO1
         LDX #GAME
@@ -116,6 +141,10 @@ TURN    LDS #STACK
         IF H6309
         TFR D,V
         ENDIF
+        LDX #VARS1
+        LDY #BACKUP
+        LDU #BACKUP+VARSEND-VARS1
+        JSR COPY
         JSR DRAWBD
         LDD >TICKS
         STD SINCE
@@ -150,7 +179,9 @@ AS2     LDA ,X+
 AS2A    LDA ,X+                 ; not this one
         BNE AS2A
         BRA AS1
-AS2B    JMP ,U
+AS2B    PSHS U
+        JSR CHARGE
+        RTS                     ; to the routine
 AS3     TST OVER
         BNE ASK
         JSR FINDMV              ; a move?
@@ -255,7 +286,9 @@ CB2     LDD PLYNO1
 CB3     JMP TURN
 
 ; CHELP: the help page, until a key goes down.
-CHELP   JSR WIPE
+CHELP   LDA #1                  ; no clock on this page
+        STA HIDDEN
+        JSR WIPE
         LDX #HELP
         LDU #SCREEN+10*LINE+10
         LDA #17                 ; lines
@@ -268,6 +301,8 @@ HE1     PSHS A
         DECA
         BNE HE1
 HE2     JSR GETKEY
+        CLR HIDDEN
+        JSR CHARGE
         JSR LAYOUT
         LDX #TYPED              ; the line begins again
         STX CURSOR
@@ -319,6 +354,12 @@ SEARCHM LDX #TTHINKS
         LDD >BESTMOV
 ; DOMOVE: the move D: the mover's clock, the list, the game.
 DOMOVE  PSHS D
+        BSR CHARGE
+        PULS D
+        JMP PLAYMV
+; CHARGE: the time since SINCE goes on the clock of the side to move, unless the game is over.
+CHARGE  TST OVER
+        BNE DO1
         LDX #CLOCKS
         LDB MOVER
         LSLB
@@ -332,7 +373,9 @@ DOMOVE  PSHS D
         LDD ,X
         ADDD #1
         STD ,X
-DO1     PULS D
+DO1     LDD >TICKS
+        STD SINCE
+        RTS
 ; PLAYMV: the move D is played and written down.
 PLAYMV  STD MOVEW
         LDX #GAME
@@ -957,7 +1000,8 @@ WH9     RTS
 
 ; ==== the clocks =====================================================================================================
 ; CLOCKUP: the clock of the side to move, twice a second.
-CLOCKUP TST OVER
+CLOCKUP LDA HIDDEN
+        ORA OVER
         BNE WH9
         LDD >TICKS
         SUBD DRAWN
@@ -1470,6 +1514,7 @@ FRANZ   RMB 1           ; Franz's side: 0 White, 1 Black, 2 neither
 FLIP    RMB 1           ; 1: Black below
 TRAPS   RMB 1
 OVER    RMB 1
+HIDDEN  RMB 1           ; 1: the help page is shown
 SAID    RMB 1           ; how the game has ended: 0 not yet, 1 stalemate, 2 White mates, 3 Black mates, 4 fifty moves, 5 third time,
                         ; 6 no mate possible
 MOVER   RMB 1           ; the side to move

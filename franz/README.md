@@ -14,8 +14,8 @@ the 68B09E.
 *The program on the CalcSim project's Color Computer 3, HD6309 form, Franz playing both sides at 15 seconds a move.*
 
 **Status: in work, not released.** The engine is complete in machine code and visits the same nodes as its reference in C on both processors.
-The program around it runs on the project's emulated Color Computer 3 with 128 KB. It has not run on a real one, and not
-yet with the machine's own ROM: the tests start it from a stand-in (`asm/standin.asm`). `DESIGN.md`, section 6, has the measured speed.
+The program around it runs on the project's emulated Color Computer 3 with 128 KB. It has not run on a real one.
+The tests start it from a stand-in for the machine's ROM (`asm/standin.asm`) and, where the host has it, from the ROM itself. `DESIGN.md`, section 6, has the measured speed.
 
 ## The program
 
@@ -26,10 +26,13 @@ sold. Type a move as `e2e4` (`e7e8n` for a promotion to a knight; the queen need
 |---|---|
 | `new` | a new game |
 | `go` | Franz takes the side to move |
+| `hand` | both sides are moved by hand |
 | `back` | takes back the last two half-moves |
 | `flip` | turns the board round |
 | `time 30` | seconds a move for Franz, 1 to 999; 15 at the start |
+| `help` or F1 | the help page |
 | BREAK, while Franz thinks | move now |
+| RESET | the game goes on where it was |
 
 The colours are made for an RGB monitor.
 

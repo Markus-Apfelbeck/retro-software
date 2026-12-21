@@ -3,6 +3,7 @@
 //! ROM is the machine's 32 KB ROM or the stand-in of asm/standin.asm. The words are done in turn:
 //!   fen=FEN       first of all words: the program begins with this position (the table START in the cartridge is changed)
 //!   reset=yes     the button at the back
+//!   survey=yes    the same, and which blocks of memory the start-up changes before the cartridge begins
 //!   key=F1        a key without a character: F1, BREAK
 //!   trap=ill|div  the processor meets an undefined instruction, or divides by 0, in the middle of the program
 //!   board=yes     what stands on the board, as in a FEN
@@ -100,6 +101,21 @@ fn main() -> Result<(), String> {
         match what {
             "wait" => m.run_fields(number),
             "reset" => m.reset(),
+            // the button, then until the cartridge's code runs in RAM ($0E00, boot.asm): which 8 KB blocks of RAM did the start-up change?
+            "survey" => {
+                let before = m.board.store.ram.clone();
+                m.reset();
+                let limit = m.board.fields + 900;
+                while m.cpu.pc != 0x0E00 && m.board.fields < limit {
+                    m.step();
+                }
+                for (i, (a, b)) in before.chunks(0x2000).zip(m.board.store.ram.chunks(0x2000)).enumerate() {
+                    let changed: Vec<usize> = (0..0x2000).filter(|&k| a[k] != b[k]).collect();
+                    if let (Some(first), Some(last)) = (changed.first(), changed.last()) {
+                        println!("block {:02X}: {} bytes changed, {first:04X} to {last:04X}", 0x30 + i, changed.len());
+                    }
+                }
+            }
             "key" => {
                 let key = match value {
                     "F1" => F1,

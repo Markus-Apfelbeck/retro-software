@@ -236,9 +236,9 @@ works in every node or every move; the other places are named.
 | Q, LDQ, STQ | table entries: store, read a hit | 43; 33 | 33; 26 | search | in use: the list's four cells, the step to the next move, the squares of four pieces by one load in exchange and threats (8 clocks for 16) |
 | LDQ as a test | four squares of a rank empty at once: rooks on open ranks, castling | 18 | 12 | search; 8 a square otherwise | not used: the generators look at a line's first square, which is rarely empty enough for four |
 | V as a constant | alpha at the full-width node, compared by `CMPR V,D` | 10 | 7 (8 from the page) | search, 1 clock a compare; V is set again on return | not used: 1 clock a compare |
-| V through reset | V is not $FFFF: the machine was reset, not switched on; the game in memory is offered again | a marker in memory, which can lie | 4 + 3 | start; the search never leaves $FFFF in V | with the program |
+| V through reset | V is not $FFFF: the machine was reset, not switched on; the game in memory is offered again | a marker in memory, which can lie | 4 + 3 | start; the search never leaves $FFFF in V | in use: after RESET the game goes on only if V still has its mark, beside the mark and the sum in memory |
 | Zero register | `TFR 0,DP` in the interrupt, trap and program entries | 8 (`CLRA`, `TFR`) and A lost | 4 | entries. In the search it gains nothing: `CLRD` 2, `CMPX #0` 3 are cheaper | with the program |
-| TFM r+,r+ | principal variation (8 moves); a square of the board (200 bytes); save and take back a game | 135; 1,888 | 65; 1,029 | search (rare), screen | in use: board and tables by slot, 768 bytes, saved at the root and put back when the clock stops a search; the list of moves one line up |
+| TFM r+,r+ | principal variation (8 moves); a square of the board (200 bytes); save and take back a game | 135; 1,888 | 65; 1,029 | search (rare), screen | in use: board and tables by slot, 768 bytes, saved at the root and put back when the clock stops a search; the variables with the game, copied before every move; the list of moves one line up |
 | TFM r-,r- | a move inserted in the sorted root list (20 up by one) | 430 | 138 | root | not used yet |
 | TFM r,r+ | short fills: a new ply's page, killers | 574 for 256 bytes by pushing | 774 | start only. **Pushing is faster**: 516 for 256 bytes in native mode. The big table is cleared by pushing | in use for the screen: cleared in one instruction, an empty square in 22; memory is not free for pushing there, because interrupts are on |
 | TFM r+,r | none found | | | a byte every 3 clocks is 597,000 a second: too fast for the DAC, and the keyboard and the memory map need no stream to one address | none |
@@ -256,8 +256,8 @@ works in every node or every move; the other places are named.
 | W-indexed addressing | see W; `W,X` with a 16-bit offset costs 1 clock where `D,X` costs 2 (MC6809: 4) | | | search: record tables | not used: make reaches all three records by X, Y and U |
 | 16-bit work on D: EORD, ANDD, LSLD, ASRD, NEGD | the key (32 bits), the window turned for the child, the blend | 61 the key; 82 a node's fixed work | 49; 63 | search | in use |
 | FIRQ with the entire state | **not used**: a sound sample needs only A. | 44 (stack 2 registers, body, RTI) | 56 with the entire state | the count speaks against it; the short FIRQ stays | not used |
-| Trap on an illegal instruction | a jump at address $0000 (section 5) leads to a routine that shows the address and offers the game again; in the tests it ends the run with an error | none | no clock without a trap | error handling | in use: the program says so and offers a new game; in the tests the run ends |
-| Trap on division by zero | the same routine; bit 7 of MD tells the two apart (`BITMD`). The divisors are never 0 by construction | none | none | error handling | leads to the same routine; no test provokes it yet |
+| Trap on an illegal instruction | a jump at address $0000 (section 5) leads to a routine that shows the address and offers the game again; in the tests it ends the run with an error | none | no clock without a trap | error handling | in use and tested: the program says so and offers a new game |
+| Trap on division by zero | the same routine; bit 7 of MD tells the two apart (`BITMD`). The divisors are never 0 by construction | none | none | error handling | in use and tested, by the same routine |
 | MD, LDMD, BITMD | set once at the start; read in the trap | | 5; 4 | start | LDMD in use |
 
 DIVD and DIVQ: no code relies on what they leave on overflow, because the sources do not agree (B contradicts itself);
@@ -285,8 +285,10 @@ the range is tested before every division.
 | Border colour | "thinking" and errors | 6 clocks | screen |
 
 **What the program uses now** (`asm/program.asm`): double speed; both task registers, one for the search and one for the screen;
-the constant page for the interrupt's entry; the border interrupt for the clocks; 320 x 192 in 16 colours. It fits a machine
-with 128 KB: the screen in blocks $30 to $33, the transposition table in $3E, the rest in $38 to $3F, $34 to $37 free. Not yet:
+the constant page for the interrupt's entry; the border interrupt for the clocks and for the keyboard, whose keys it puts aside; 320 x 192 in 16 colours. It fits a machine
+with 128 KB: the screen in blocks $30 to $33, the transposition table in $3E, font, pieces and help page in $34, the rest in
+$38 to $3F, $35 to $37 free. The machine's start-up writes over blocks $38 and $3B to $3F when RESET is pressed (measured
+from outside, `screen/`, `survey=yes`); a copy of the game lies in the upper part of $34, which it leaves alone. Not yet:
 sound, the timer, scrolling, the 80-column display, a palette for composite monitors, the larger table.
 
 ### Open points

@@ -68,6 +68,14 @@ def main():
         if moves != 'e2e4 e7e5 g1f3 g8f6':
             failures += 1
             again = False
+        # The help page keeps the clocks off the screen and the time on the clock: two seconds on the page, one move.
+        text = run(form, cpu, 'until=900', 'type=hand', 'until=100', 'key=F1', 'wait=120', 'peek=HIDDEN,1', 'type=x', 'wait=30', 'type=e2e4',
+                   'wait=30', 'peek=CLOCKS,4', 'moves=yes', 'board=yes')
+        check('help', text, '')
+        hidden, clock = re.findall(r'^[0-9A-F]{4}: (.*)$', text, re.M)
+        if hidden != '01' or not 120 <= int(clock.replace(' ', ''), 16) <= 300:
+            failures += 1
+            print(f'screen: help: hidden {hidden}, White\'s clock {clock}')
         print(f'screen: {cpu}: {good} of {len(BY_HAND)} positions, a game of {len(played.split())} half-moves, RESET {"right" if again else "wrong"}: {moves}')
     for how in ('ill', 'div'):              # only the HD6309 has a trap
         text = run('coco1', '6309', 'until=900', 'type=hand', 'until=100', 'type=e2e4', f'trap={how}', 'wait=30', 'peek=TRAPS,1', 'type=new', 'until=300',
