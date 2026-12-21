@@ -26,6 +26,55 @@ LESLOT  MACRO                   ; slot
         LBEQ LERET
 .n\@
         ENDM
+        IF H6309
+; Four slots with their squares in A, B, E and F by one load: 8 clocks where four loads take 16. A is used up first.
+LEQUAD  MACRO                   ; first slot of four
+        LDQ >PL+\1
+        LDA A,Y
+        BEQ .n0\@
+        ANDA >KMASK+\1+0
+        BEQ .n0\@
+        LDB >PL+\1+0
+        LDU #PL+\1+1
+        JSR LE4
+        LBEQ LERET
+        LDB >PL+\1+1
+.n0\@
+        LDA B,Y
+        BEQ .n1\@
+        ANDA >KMASK+\1+1
+        BEQ .n1\@
+        LDU #PL+\1+2
+        JSR LE4
+        LBEQ LERET
+.n1\@
+        LDA E,Y
+        BEQ .n2\@
+        ANDA >KMASK+\1+2
+        BEQ .n2\@
+        LDB >PL+\1+2
+        LDU #PL+\1+3
+        JSR LE4
+        LBEQ LERET
+.n2\@
+        LDA F,Y
+        BEQ .n3\@
+        ANDA >KMASK+\1+3
+        BEQ .n3\@
+        LDB >PL+\1+3
+        LDU #PL+\1+4
+        JSR LE4
+        LBEQ LERET
+.n3\@
+        ENDM
+LESIDE  MACRO                   ; first slot
+        LEQUAD \1
+        LEQUAD \1+4
+        LEQUAD \1+8
+        LEQUAD \1+12
+        RTS
+        ENDM
+        ELSE
 LESIDE  MACRO                   ; first slot
         LESLOT \1
         LESLOT \1+1
@@ -45,6 +94,7 @@ LESIDE  MACRO                   ; first slot
         LESLOT \1+15
         RTS
         ENDM
+        ENDIF
         LESIDE $10
 LERET   RTS
 LE2     LDA #1                  ; Z clear: go on
@@ -388,6 +438,57 @@ TRSLOT  MACRO                   ; slot
         LBNE TRYES
 .n\@
         ENDM
+        IF H6309
+TRQUAD  MACRO                   ; first slot of four
+        LDQ >PL+\1
+        LDA A,Y
+        BEQ .n0\@
+        ANDA <SDEPTH
+        BEQ .n0\@
+        LDB >PL+\1+0
+        LDU #PL+\1+1
+        JSR TR3
+        LBNE TRYES
+        LDB >PL+\1+1
+.n0\@
+        LDA B,Y
+        BEQ .n1\@
+        ANDA <SDEPTH
+        BEQ .n1\@
+        LDU #PL+\1+2
+        JSR TR3
+        LBNE TRYES
+.n1\@
+        LDA E,Y
+        BEQ .n2\@
+        ANDA <SDEPTH
+        BEQ .n2\@
+        LDB >PL+\1+2
+        LDU #PL+\1+3
+        JSR TR3
+        LBNE TRYES
+.n2\@
+        LDA F,Y
+        BEQ .n3\@
+        ANDA <SDEPTH
+        BEQ .n3\@
+        LDB >PL+\1+3
+        LDU #PL+\1+4
+        JSR TR3
+        LBNE TRYES
+.n3\@
+        ENDM
+TRSIDE  MACRO                   ; first slot; the king is left out
+        TRQUAD \1+1
+        TRQUAD \1+5
+        TRQUAD \1+9
+        TRSLOT \1+13
+        TRSLOT \1+14
+        TRSLOT \1+15
+        CLRA
+        RTS
+        ENDM
+        ELSE
 TRSIDE  MACRO                   ; first slot; the king is left out
         TRSLOT \1+1
         TRSLOT \1+2
@@ -407,6 +508,7 @@ TRSIDE  MACRO                   ; first slot; the king is left out
         CLRA
         RTS
         ENDM
+        ENDIF
         TRSIDE $20
 TRYES   LDA #1
         RTS

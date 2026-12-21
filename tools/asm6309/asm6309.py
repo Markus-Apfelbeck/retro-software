@@ -245,6 +245,8 @@ class Assembler:
             text = ''
         m = re.match(r'([A-Za-z_.][\w.]*)?:?(?:\s+(\S+)(?:\s+(.*))?)?$', text)
         if text.strip() and not m:
+            if not all(self.conditions):    # a macro's body in a part left out
+                return
             raise AsmError(f'cannot read: {text}')
         label, mnem, operand = m.groups() if m and text.strip() else (None, None, None)
         mnem, operand = (mnem or '').upper(), (operand or '').strip()

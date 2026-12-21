@@ -167,5 +167,9 @@ class Counting(unittest.TestCase):
         self.assertEqual(bytes(a.memory[k] for k in sorted(a.memory)).hex(), '340620fe' '343020fe')
 
 
+    def test_a_macro_in_a_part_left_out(self):
+        a = assemble(' IF FAST==1\nTAKE MACRO\n BEQ .n0\\@\n.n0\\@\n ENDM\n ENDIF\n NOP', FAST=0)
+        self.assertEqual(bytes(a.memory[k] for k in sorted(a.memory)).hex(), '12')
+
 if __name__ == '__main__':
     unittest.main()

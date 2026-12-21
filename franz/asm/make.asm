@@ -16,9 +16,8 @@ MAKE    STD <MOVE
         STW <MSLOT
         LDX #PL
         STB E,X
-MKSTATE LDX #PPAGE              ; (E = the slot) X, U = its records on from and to
+MKSTATE LDX #PPAGE              ; (E, F = the slots) X, U = its records on from and to
         LDA E,X
-        STA <TMP
         CLRB
         TFR D,X
         TFR D,U
@@ -33,7 +32,7 @@ MKSTATE LDX #PPAGE              ; (E = the slot) X, U = its records on from and 
         LSLD
         ADDR D,U
         LDY <CHILD
-        LDA <MCAP
+        TSTF
         BNE MK1
         CMPX #OFFREC
         BLO MK2
@@ -320,30 +319,42 @@ MKEP    JSR EPKEY
 ; A capture at depth 1 or 0: the child and all below it are quiescence nodes. They probe no table and make no null move, and the
 ; clock starts at 0 and cannot reach 4, from where repetitions are looked up: nobody reads their keys, so none is made. The same
 ; holds after a quiet move at depth 1 that leaves the clock at 2 or less: only one more quiet move, the reply to a check, can follow.
-; (The proof is LEO's, leo/engine/engine.a, SRMV.) X, U = the mover's records, TMP = their page.
+; (The proof is LEO's, leo/engine/engine.a, SRMV.) X, U = the mover's records; E, F = the two slots (HD6309), TMP = the mover's page (MC6809).
 MKNOKEY CLRA
         LDB <CASTL
         STD HMC,Y
+        LDY #PPAGE              ; the victim's record lies as far into its pages as the mover's on the same square
+        IF H6309
+        LDA F,Y
+        SUBA E,Y
+        ELSE
+        LDB <MCAP
+        LDA B,Y
+        SUBA <TMP
+        ENDIF
+        CLRB
+        LEAY D,U
         LDD <MG
         SUBD RMG,X
         ADDD RMG,U
-        STD MG,Y
+        SUBD RMG,Y
+        IF H6309
+        TFR D,W
+        ELSE
+        STD <TMP
+        ENDIF
         LDD <EG
         SUBD REG,X
         ADDD REG,U
+        SUBD REG,Y
+        LDY <CHILD
         STD EG,Y
-        LDX #PPAGE              ; the victim's record lies as far into its pages as the mover's on the same square
-        LDB <MCAP
-        LDA B,X
-        SUBA <TMP
-        CLRB
-        LEAX D,U
-        LDD MG,Y
-        SUBD RMG,X
+        IF H6309
+        STW MG,Y
+        ELSE
+        LDD <TMP
         STD MG,Y
-        LDD EG,Y
-        SUBD REG,X
-        STD EG,Y
+        ENDIF
         LDB <MCAP
         LDX #PL
         LDA #$80
@@ -548,7 +559,7 @@ MSOUT   JSR MKXKEY
 ; the state after a move that takes nothing; MCAP is 0
 MSQUIET CLR <MCAP
         IF H6309
-        LDE <MSLOT
+        LDW <MSLOT
         ELSE
         LDA <MSLOT
         ENDIF
