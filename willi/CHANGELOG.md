@@ -63,8 +63,9 @@ clocks a node).
 
 Same nodes, 21 Dec 2026: **CalcSim Chess Amiga 500 2026.1, the released disk**
 (`amiga/images/calcsim-chess-a500-2026.1.adf`, SHA-256 in `amiga/images/SHA256SUMS`): the disk
-this tree builds, byte for byte, the one the ranked games were played with. `build.sh` checks the
-image against its list and, with the m68k tools, compares the disk it builds with it.
+this tree builds, byte for byte, with Debian's GCC 14.2.0-19 and binutils 2.44-3, and the one the
+ranked games were played with. `build.sh` checks the image against its list and, under that
+toolchain, compares the disk it builds with it; under another it prints the sum it built.
 
 Same nodes, 20 Dec 2026: **CalcSim Chess Amiga 500** (`amiga/`, README section "CalcSim Chess
 Amiga 500"): the light profile as an AmigaDOS program on a bootable disk for the Amiga 500 with

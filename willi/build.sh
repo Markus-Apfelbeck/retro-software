@@ -15,8 +15,8 @@
 #     light profile on the 68000 and 68010 (also in a 512 KB machine), the full one on the 68020 to
 #     68040, and Willi I with every routine beside its C on the 68000, 68030 and 68040; then the
 #     A500 program (amiga/build.py: its AmigaDOS executable and bootable disk) and the same program
-#     on the 68000 model with 1 MB, its game (amiga/test.py) and its bench signature, and the disk
-#     built is the released image in amiga/images, byte for byte;
+#     on the 68000 model with 1 MB, its game (amiga/test.py) and its bench signature, and, under
+#     the toolchain the released image was built with, the disk built is that image, byte for byte;
 #   - the released A500 disks in amiga/images match amiga/images/SHA256SUMS;
 #   - the A500 program's front end on the host, its game (amiga/test.py);
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
@@ -75,6 +75,8 @@ tail -1 build-a500/test.txt
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
 A500_DISK=calcsim-chess-a500-2026.1.adf
+A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
+A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
 [ "$(ls amiga/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' amiga/images/SHA256SUMS | sort)" ] \
   || { echo "willi: amiga/images and its SHA256SUMS name different files" >&2; exit 1; }
@@ -111,11 +113,18 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
   grep -q "nodes 51099 signature 40a5932c" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
   echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II light with 256 KB on the 68000 model"
-  # The disk this tree builds is the released one in amiga/images, byte for byte. A change to the
-  # program's bytes is therefore a new image and a new row in amiga/images/SHA256SUMS, and this
-  # name moves with it.
-  cmp build-amiga/calcsim-chess-a500.adf "amiga/images/$A500_DISK" || { echo "willi: the disk built is not amiga/images/$A500_DISK" >&2; exit 1; }
-  echo "willi: the disk built is amiga/images/$A500_DISK, byte for byte"
+  # The disk this tree builds is the released one in amiga/images, byte for byte, under the
+  # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
+  # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built
+  # is printed and not compared. A change to the program's bytes is a new image and a new row in
+  # amiga/images/SHA256SUMS, and A500_DISK moves with it.
+  built=$(sha256sum < build-amiga/calcsim-chess-a500.adf | cut -d' ' -f1)
+  if [ "$(m68k-linux-gnu-gcc --version | head -1)" = "$A500_GCC" ] && [ "$(m68k-linux-gnu-as --version | head -1)" = "$A500_AS" ]; then
+    cmp build-amiga/calcsim-chess-a500.adf "amiga/images/$A500_DISK" || { echo "willi: the disk built ($built) is not amiga/images/$A500_DISK" >&2; exit 1; }
+    echo "willi: the disk built is amiga/images/$A500_DISK, byte for byte"
+  else
+    echo "willi: the disk built is $built; not compared with amiga/images/$A500_DISK (its toolchain: $A500_GCC; $A500_AS)"
+  fi
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
   exit 1
