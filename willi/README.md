@@ -14,7 +14,7 @@ R800 (MSX).
 | CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
-The current version is **Willi III** (`CHANGELOG.md`): the full profile for the 68020 and later;
+The current version is **Willi III.1** (`CHANGELOG.md`): the full profile for the 68020 and later;
 the light profile for the 68000 and 68010 is Willi II.1 light (section "Profiles"). The
 programs above still run Willi I.
 
@@ -88,8 +88,8 @@ starts (the UCI option `Profile`, or `willi bench D Profile=light`):
 
 | Profile | Default for | What is on | Tables |
 |---|---|---|---|
-| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, and LazyEval (Willi III) | the build's (`WILLI_TT_MB`, 8 MB by default) |
-| `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack, QSearchTT and the continuation history | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
+| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, LazyEval (Willi III) and PartialRoot (Willi III.1) | the build's (`WILLI_TT_MB`, 8 MB by default) |
+| `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack, LazyEval, QSearchTT and the continuation history; PartialRoot (Willi II.1 light) | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
 | `willi-I` | (the reference) | Willi I, node for node | |
 
 The light profile is built to run in a machine of 512 KB in all: the continuation history's table
@@ -111,6 +111,9 @@ against Willi II as released, each side with the nodes the same 68040 time buys:
 king attack cost more time than they gain even when evaluated lazily (-25.3 Elo [-37.0, -13.8]),
 and the full profile without them, LazyEval on, is **+180.0 Elo [+168.1, +192.2]** stronger than
 Willi II at equal 68040 time (2,726 games). Its clocks a node on the 68040 are about Willi I's.
+Willi III.1 (21 Dec 2026) plays, when the clock stops an iteration, the best root move that the
+stopped iteration searched to its end: against Willi III at 100,000 nodes a move, about the
+68040's 15 s, **+21.1 Elo [+12.7, +29.5]** (2,752 games). It searches the same nodes.
 
 ## CalcSim Chess Amiga 500
 
@@ -201,14 +204,14 @@ the project's challenge site.
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light, Willi III, Willi II.1 light) and table size,
+Willi II light, Willi III, Willi II.1 light, Willi III.1) and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search
 to a fixed depth never stops in an iteration, so what a version does with an unfinished iteration
 shows only in `benchnodes`, the same positions each stopped after N nodes (seen where the clock
 is read, every `WILLI_POLL` nodes: 1,024 in a default build, 32 on the 68000 and in the DS90's
-configuration, which therefore have their own lines): Willi II.1 light and Willi II light differ
-there alone. Every build of every machine must reproduce them:
+configuration, which therefore have their own lines): Willi II.1 light and Willi II light, and
+Willi III.1 and Willi III, differ there alone. Every build of every machine must reproduce them:
 
 ```
 build/willi bench 6               bench total d6 nodes 195172 signature d263c620
@@ -236,8 +239,9 @@ sh willi/build.sh
 ```
 
 It checks the public-text rules, generates the routines, the KPK bitbase and the reduction table
-again and compares them with the committed files, builds the C as strict C89 five times (Willi III
-and Willi II light on the host, Willi II from the first by its options, the DS90's configuration, Willi I in both configurations) and runs each
+again and compares them with the committed files, builds the C as strict C89 five times (Willi III.1
+and Willi II.1 light on the host, Willi III and Willi II from the first and Willi II light from the
+second by their options, the DS90's configuration, Willi I in both configurations) and runs each
 against its version in `tests/signatures.json` (about a minute). With
 GNU as for m68k installed (`binutils-m68k-linux-gnu`) it also assembles both routine sets.
 

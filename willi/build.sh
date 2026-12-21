@@ -5,7 +5,7 @@
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
-#     each profile (c/config.h: Willi III full, Willi II.1 light, Willi I);
+#     each profile (c/config.h: Willi III.1 full, Willi II.1 light, Willi I);
 #   - each build against its version in tests/signatures.json: bench positions to fixed depths,
 #     the perft suite, the tree self-test and the search's A/B test, node for node;
 #   - if GNU as for m68k is installed (binutils-m68k-linux-gnu), the routine sets assemble;
@@ -45,8 +45,8 @@ python3 -I -B tools/kpkgen.py "$G/kpk" > /dev/null && python3 -I -B tools/kpk_c.
 cmp c/kpk_data.c "$G/kpk_data.c"
 
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror"
-# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III,
-# the full profile; Willi II from it by its options), the light profile on the host and the DS90's
+# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III.1,
+# the full profile; Willi III and Willi II from it by their options), the light profile on the host and the DS90's
 # configuration (the light profile and its smaller tables), both Willi II.1 light (Willi II light
 # from them by its option), and Willi I from the same tree in both configurations (WILLI_PROFILE=0).
 check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
@@ -55,9 +55,13 @@ check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
   python3 -I -B tests/check.py "$b/willi" "$cfg" "$ver" > "$b/check-$cfg.txt" || { cat "$b/check-$cfg.txt"; exit 1; }
   tail -1 "$b/check-$cfg.txt"
 }
-check build default "Willi III" $STRICT -Wno-long-long
+check build default "Willi III.1" $STRICT -Wno-long-long
+# Willi III (the full profile before Willi III.1) from the same build, by its option
+python3 -I -B tests/check.py build/willi default "Willi III" PartialRoot=false > build/check-willi3.txt \
+  || { cat build/check-willi3.txt; exit 1; }
+tail -1 build/check-willi3.txt
 # Willi II (the full profile before Willi III) from the same build, by its options
-python3 -I -B tests/check.py build/willi default "Willi II" Mobility=true KingAttack=true LazyEval=false LazyMargin=150 \
+python3 -I -B tests/check.py build/willi default "Willi II" Mobility=true KingAttack=true LazyEval=false LazyMargin=150 PartialRoot=false \
   > build/check-willi2.txt || { cat build/check-willi2.txt; exit 1; }
 tail -1 build/check-willi2.txt
 check build-light default "Willi II.1 light" $STRICT -Wno-long-long -DWILLI_PROFILE=1
