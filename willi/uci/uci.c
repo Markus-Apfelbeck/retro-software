@@ -53,6 +53,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "LazyEval", &search_options.lazy_eval },
     { "PartialRoot", &search_options.partial_root },
     { "GatedVerify", &search_options.gated_verify },
+    { "GradedThreats", &search_options.graded_threats },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },

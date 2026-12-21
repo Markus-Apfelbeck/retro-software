@@ -85,7 +85,7 @@
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, 0 };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -1539,9 +1539,10 @@ research:
                 NEED_THREATS();
                 if (OPT.threat_policy && answers_threat(&th, m))
                     special = 1;
-                if (may_prune && !special && th.n == 0)
+                if (may_prune && !special && (th.n == 0 || OPT.graded_threats))
                     continue;
-                if (may_lmp && !special && th.n == 0 && !th.nullthreat && !advanced_pawn_push(B, m)
+                if (may_lmp && !special && (th.n == 0 || (OPT.graded_threats && n > 2 * lmp_count[depth]))
+                    && !th.nullthreat && !advanced_pawn_push(B, m)
                     && !(OPT.threat_moves && threatens_after(B, m)))
                     continue;
             }
@@ -1567,7 +1568,7 @@ research:
                     r = (OPT.stronger_reductions ? lmr_table : lmr_table1)[depth < 63 ? depth : 63][legal < 63 ? legal : 63];
                     if (is_pv)
                         r--;
-                    if (OPT.threat_policy && (th.n || th.nullthreat))
+                    if (OPT.threat_policy && ((th.n && !OPT.graded_threats) || th.nullthreat))
                         r--;
                     if (r < 0)
                         r = 0;

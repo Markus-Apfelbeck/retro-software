@@ -29,6 +29,8 @@ typedef struct {
     int partial_root;           /* Willi II.1 light, III.1: a stopped iteration's best root move, where one was searched to the end */
     int gated_verify;           /* verify a null cut-off only at depth >= 8 or with at most a rook of non-pawn material,
                                  * and pass only where the table holds no upper bound below beta (Willi III.2 full) */
+    int graded_threats;         /* a piece en prise no longer switches futility, late-move pruning and one ply of reduction off
+                                 * for the quiet moves that do not answer the threat (off) */
 } SearchOptions;
 
 typedef struct {
