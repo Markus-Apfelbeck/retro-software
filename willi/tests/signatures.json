@@ -1,5 +1,5 @@
 {
-  "comment": "Willi's versions, defined by their searches. A build of any target is correct when it reproduces every line of its version for its configuration: the bench positions of uci/main.c searched to a fixed depth (nodes and the signature over best moves, scores and node counts), the perft suite, the tree self-test and the search's own A/B test. 'default' is a build with c/config.h's defaults; 'dnix' is the DIAB DS90's configuration (-DDNIX: no 64-bit integer, 16-bit blend, 1 MB table) built on any machine. Since Willi II the versions are also profiles of one tree (c/config.h, WILLI_PROFILE): 'Willi II' is the full profile (a default build on a host or a 68020 and later), 'Willi II light' the light one (-DWILLI_PROFILE=1 on a host; the default of -DDNIX and of the 68000 and 68010), 'Willi I' the same tree with every Willi II option off (-DWILLI_PROFILE=0, or the option Profile=willi-I); each is checked in its own build (build.sh). Since Willi III (19 Dec 2026) the full profile is 'Willi III' (a default build on a host or a 68020 and later); 'Willi II', the full profile before it, is searched by the same build with the options Mobility=true KingAttack=true LazyEval=false LazyMargin=150 set before each line's own (tests/check.py). Since Willi II.1 light (21 Dec 2026) a version also has lines for searches stopped by a node limit (max_nodes: `willi benchnodes N`, each bench position searched until it has spent N nodes, as far as the build sees: the limit is checked where the clock is read, every WILLI_POLL nodes, 1,024 in a default build and 32 in the DS90's configuration and on the 68000 and 68010, so the dnix lines are also those of the 68000 programs), the only searches in which the handling of an unfinished iteration shows: 'Willi II.1 light' is the light profile with PartialRoot on (the light build's default), and 'Willi II light' is searched by the same build with PartialRoot=false set before each line's own. Since Willi III.1 (21 Dec 2026) the full profile has PartialRoot on as well: 'Willi III.1' is the full profile's default build, and 'Willi III' (and 'Willi II' by its options) is searched by the same build with PartialRoot=false set before each line's own. Willi II.2 light (21 Dec 2026) is the CalcSim Chess Amiga 500 program's engine: the light profile with QSearchTT on, a default of that program (amiga/a500.c) and not of the light profile, which the DS90's configuration keeps; its lines are searched by the light builds with QSearchTT=true set before each line's own, and with the A500's 256 KB table (HashKB=256), the program's own table; its benchnodes line in the dnix configuration (WILLI_POLL 32) is the A500 program's.",
+  "comment": "Willi's versions, defined by their searches. A build of any target is correct when it reproduces every line of its version for its configuration: the bench positions of uci/main.c searched to a fixed depth (nodes and the signature over best moves, scores and node counts), the perft suite, the tree self-test and the search's own A/B test. 'default' is a build with c/config.h's defaults; 'dnix' is the DIAB DS90's configuration (-DDNIX: no 64-bit integer, 16-bit blend, 1 MB table) built on any machine. Since Willi II the versions are also profiles of one tree (c/config.h, WILLI_PROFILE): 'Willi II' is the full profile (a default build on a host or a 68020 and later), 'Willi II light' the light one (-DWILLI_PROFILE=1 on a host; the default of -DDNIX and of the 68000 and 68010), 'Willi I' the same tree with every Willi II option off (-DWILLI_PROFILE=0, or the option Profile=willi-I); each is checked in its own build (build.sh). Since Willi III (19 Dec 2026) the full profile is 'Willi III' (a default build on a host or a 68020 and later); 'Willi II', the full profile before it, is searched by the same build with the options Mobility=true KingAttack=true LazyEval=false LazyMargin=150 set before each line's own (tests/check.py). Since Willi II.1 light (21 Dec 2026) a version also has lines for searches stopped by a node limit (max_nodes: `willi benchnodes N`, each bench position searched until it has spent N nodes, as far as the build sees: the limit is checked where the clock is read, every WILLI_POLL nodes, 1,024 in a default build and 32 in the DS90's configuration and on the 68000 and 68010, so the dnix lines are also those of the 68000 programs), the only searches in which the handling of an unfinished iteration shows: 'Willi II.1 light' is the light profile with PartialRoot on (the light build's default), and 'Willi II light' is searched by the same build with PartialRoot=false set before each line's own. Since Willi III.1 (21 Dec 2026) the full profile has PartialRoot on as well: 'Willi III.1' is the full profile's default build, and 'Willi III' (and 'Willi II' by its options) is searched by the same build with PartialRoot=false set before each line's own. Willi II.2 light (21 Dec 2026) is the CalcSim Chess Amiga 500 program's engine: the light profile with QSearchTT on, a default of that program (amiga/a500.c) and not of the light profile, which the DS90's configuration keeps; its lines are searched by the light builds with QSearchTT=true set before each line's own, and with the A500's 256 KB table (HashKB=256), the program's own table; its benchnodes line in the dnix configuration (WILLI_POLL 32) is the A500 program's. Since Willi III.2 (21 Dec 2026) the full profile has GatedVerify on: 'Willi III.2' is the full profile's default build, and 'Willi III.1' (and 'Willi III' and 'Willi II' by their options) is searched by the same build with GatedVerify=false set before each line's own.",
   "versions": {
     "Willi I": {
       "bench": [
@@ -224,6 +224,46 @@
         {"config": ["default"], "depth": 5, "options": ["Hash=1"], "nodes": 90378, "signature": "9864d143"},
         {"config": ["default"], "depth": 4, "options": ["Hash=1"], "nodes": 39998, "signature": "b658f6e1"},
         {"config": ["default"], "max_nodes": 3500, "options": [], "nodes": 36892, "signature": "805fbf96"}
+      ],
+      "perft_suite": {"config": ["default"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
+      "verify": {"config": ["default"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
+      "abtest": {"config": ["default"], "file": "abtest.fen", "depth": 4, "differ": 0}
+    },
+    "Willi III.2": {
+      "bench": [
+        {"config": ["default"], "depth": 6, "options": ["Hash=8"], "nodes": 167991, "signature": "85e666db"},
+        {"config": ["default"], "depth": 8, "options": [], "nodes": 633620, "signature": "4f3552a6"},
+        {"config": ["default"], "depth": 8, "options": ["GatedVerify=false"], "nodes": 813954, "signature": "be493a82"},
+        {"config": ["default"], "depth": 6, "options": [], "nodes": 167991, "signature": "85e666db"},
+        {"config": ["default"], "depth": 5, "options": [], "nodes": 86585, "signature": "e5a21028"},
+        {"config": ["default"], "depth": 8, "options": ["TunedEval=false"], "nodes": 543954, "signature": "ead868f7"},
+        {"config": ["default"], "depth": 8, "options": ["Mobility=true"], "nodes": 639302, "signature": "8204a278"},
+        {"config": ["default"], "depth": 8, "options": ["KingAttack=true"], "nodes": 628976, "signature": "58729fd4"},
+        {"config": ["default"], "depth": 8, "options": ["Mobility=true", "KingAttack=true"], "nodes": 590911, "signature": "48748945"},
+        {"config": ["default"], "depth": 8, "options": ["Mobility=true", "KingAttack=true", "LazyMargin=150"], "nodes": 601231, "signature": "f078b365"},
+        {"config": ["default"], "depth": 8, "options": ["Mobility=true", "KingAttack=true", "LazyEval=false"], "nodes": 622726, "signature": "640ab124"},
+        {"config": ["default"], "depth": 8, "options": ["PasserKings=false"], "nodes": 627726, "signature": "a0da8924"},
+        {"config": ["default"], "depth": 8, "options": ["PawnEndings=false"], "nodes": 632650, "signature": "e2a1f2ab"},
+        {"config": ["default"], "depth": 8, "options": ["KPK=false"], "nodes": 633620, "signature": "4f3552a6"},
+        {"config": ["default"], "depth": 8, "options": ["LateMovePruning=false"], "nodes": 788446, "signature": "4742aebc"},
+        {"config": ["default"], "depth": 8, "options": ["History2=false"], "nodes": 648709, "signature": "908d09bc"},
+        {"config": ["default"], "depth": 8, "options": ["ContHistory=false"], "nodes": 652007, "signature": "884d6993"},
+        {"config": ["default"], "depth": 8, "options": ["QSearchTT=false"], "nodes": 835242, "signature": "0a364126"},
+        {"config": ["default"], "depth": 8, "options": ["StrongerReductions=false"], "nodes": 922020, "signature": "474dc2ab"},
+        {"config": ["default"], "depth": 8, "options": ["DeepRFP=false"], "nodes": 696787, "signature": "bcbe3aad"},
+        {"config": ["default"], "depth": 8, "options": ["ThreatMoves=true"], "nodes": 894399, "signature": "5950a558"},
+        {"config": ["default"], "depth": 8, "options": ["SafeChecks=true"], "nodes": 574723, "signature": "2d4ff970"},
+        {"config": ["default"], "depth": 8, "options": ["BishopPair=false"], "nodes": 752225, "signature": "a0c91d19"},
+        {"config": ["default"], "depth": 8, "options": ["PawnStructure=true"], "nodes": 691673, "signature": "80806c1e"},
+        {"config": ["default"], "depth": 8, "options": ["PieceTerms=true"], "nodes": 534167, "signature": "11065e61"},
+        {"config": ["default"], "depth": 8, "options": ["TTEval=true"], "nodes": 524504, "signature": "4947218f"},
+        {"config": ["default"], "depth": 8, "options": ["Profile=light"], "nodes": 1072164, "signature": "c530bcbe"},
+        {"config": ["default"], "depth": 8, "options": ["Profile=willi-I"], "nodes": 1736736, "signature": "1f5e20b3"},
+        {"config": ["default"], "depth": 8, "options": ["Hash=1"], "nodes": 674027, "signature": "e29ed4f7"},
+        {"config": ["default"], "depth": 6, "options": ["Hash=1"], "nodes": 168200, "signature": "7ac5e4ac"},
+        {"config": ["default"], "depth": 5, "options": ["Hash=1"], "nodes": 86592, "signature": "76d9856f"},
+        {"config": ["default"], "depth": 4, "options": ["Hash=1"], "nodes": 38416, "signature": "61bd11cf"},
+        {"config": ["default"], "max_nodes": 3500, "options": [], "nodes": 36894, "signature": "27b6147f"}
       ],
       "perft_suite": {"config": ["default"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
       "verify": {"config": ["default"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
