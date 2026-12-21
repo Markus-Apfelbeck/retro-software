@@ -61,6 +61,11 @@ Willi III build still answered "Willi II"); reverse futility finds each kind's p
 instead of sorting the piece list first (68040, bench d5 and d6: 3,290 / 3,318 -> 3,270 / 3,292
 clocks a node).
 
+Same nodes, 21 Dec 2026: **CalcSim Chess Amiga 500 2026.1, the released disk**
+(`amiga/images/calcsim-chess-a500-2026.1.adf`, SHA-256 in `amiga/images/SHA256SUMS`): the disk
+this tree builds, byte for byte, the one the ranked games were played with. `build.sh` checks the
+image against its list and, with the m68k tools, compares the disk it builds with it.
+
 Same nodes, 20 Dec 2026: **CalcSim Chess Amiga 500** (`amiga/`, README section "CalcSim Chess
 Amiga 500"): the light profile as an AmigaDOS program on a bootable disk for the Amiga 500 with
 Kickstart 1.3 and 1 MB, its table 256 KB. On the project's A500 model, bench d4 at 342 nodes a
