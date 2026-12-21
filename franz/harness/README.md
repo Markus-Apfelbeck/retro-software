@@ -7,8 +7,8 @@ The processor models (`chip-mc6809`) belong to the project's emulators and are n
 link to a checkout of `calcsim-native` that has it:
 
 ```
-ln -s /path/to/calcsim-native chess6309/core
-cargo build --release --offline --manifest-path chess6309/harness/Cargo.toml
+ln -s /path/to/calcsim-native franz/core
+cargo build --release --offline --manifest-path franz/harness/Cargo.toml
 ```
 
 `../build.sh` runs these tests when `../core` is there and says so when it is not.

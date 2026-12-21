@@ -1,6 +1,6 @@
-# chess6309, a chess engine for the Tandy Color Computer 3 with an HD6309: the design
+# Franz, a chess engine for the Tandy Color Computer 3 with an HD6309: the design
 
-Working title: `chess6309`. The engine belongs to the family of LEO (6502, `../leo/`), Xaver (Z80, `../xaver/`) and
+Franz is the engine of CalcSim Chess CoCo; its first version is Franz I. It belongs to the family of LEO (6502, `../leo/`), Xaver (Z80, `../xaver/`) and
 Willi (68k, `../willi/`) and reuses their search and their evaluation data.
 
 **The machine.** A Color Computer 3 leaves the factory with a 68B09E, an MC6809-compatible processor. The HD6309 is an
@@ -297,7 +297,7 @@ passed pawns with the kings' distances; pawn endings; mop-up; the root's tables.
 ## 9. The host reference
 
 `c/` holds the engine in portable C (C89, no library in the engine's own files). It is the specification: the machine
-code must visit the same nodes in the same order and give the same scores. `sh chess6309/build.sh` builds and tests
+code must visit the same nodes in the same order and give the same scores. `sh franz/build.sh` builds and tests
 it.
 
 1. **Rules.** Board, generator, make and unmake: the family's perft suite, and a walk that compares what make and
@@ -379,9 +379,9 @@ Fewer clocks to the same depth are not strength; the tests at equal time decide.
 ## 12. The figures again
 
 ```
-python3 tools/asm6309/asm6309.py chess6309/counts/engine.asm --cycles
-python3 tools/asm6309/asm6309.py chess6309/counts/machine.asm --cycles
-python3 chess6309/counts/estimate.py
-sh chess6309/build.sh                                       # with the processor models: harness/README.md
-python3 chess6309/tools/measure.py RUN chess6309/build/m0 GATE          # section 6; m1: the HD6309's code; --native
+python3 tools/asm6309/asm6309.py franz/counts/engine.asm --cycles
+python3 tools/asm6309/asm6309.py franz/counts/machine.asm --cycles
+python3 franz/counts/estimate.py
+sh franz/build.sh                                       # with the processor models: harness/README.md
+python3 franz/tools/measure.py RUN franz/build/m0 GATE          # section 6; m1: the HD6309's code; --native
 ```

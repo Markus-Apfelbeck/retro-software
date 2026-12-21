@@ -1,7 +1,7 @@
 # asm6309, an assembler and cycle counter for the MC6809 and the HD6309
 
 `asm6309.py` is the project's own two-pass assembler (Python 3, no dependencies) for the Motorola MC6809 and the
-Hitachi HD6309, written for the chess engine of the Tandy Color Computer 3 (`chess6309/`). The head of the file
+Hitachi HD6309, written for the chess engine of the Tandy Color Computer 3 (`franz/`). The head of the file
 describes the source format. It also counts: `--cycles` prints the clocks of marked fragments of code, once as MC6809
 (the HD6309 takes the same in emulation mode) and once as HD6309 in native mode.
 
@@ -34,7 +34,7 @@ instructions and native mode comes from B, S, O, L and A, which are not the manu
 with B, S and A by program, with O by eye for the rows in which B and S differ; `test_asm6309.py` compares the MC6809
 part with a second typing of H. A third reading of the same documents is the project's processor model, `chip-mc6809`
 (calcsim-native): its decoder and this table agree on every legal opcode, its length and its clocks in both modes, and
-`chess6309/tools/allops.py` runs every instruction in every addressing mode alone on the model and compares again.
+`franz/tools/allops.py` runs every instruction in every addressing mode alone on the model and compares again.
 
 ## Where the sources disagree
 

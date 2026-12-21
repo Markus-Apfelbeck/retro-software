@@ -74,6 +74,7 @@ README.md, LICENSE, build.sh        this overview, the MIT licence, the build of
 leo/                                LEO, the 6502 chess engine: one tree for every 6502 machine's chess program
 xaver/                              Xaver, the Z80 chess engine: one tree for the MSX and ZX Spectrum programs
 willi/                              Willi, the 68k chess engine: one tree for every 68k machine's chess program
+franz/                              Franz, the MC6809 and HD6309 chess engine: for the Tandy Color Computer 3 (in work)
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
 ```

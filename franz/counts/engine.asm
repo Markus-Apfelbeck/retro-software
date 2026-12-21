@@ -1,5 +1,5 @@
 ; engine.asm: the engine's inner work, each piece once as plain MC6809 code and once as HD6309 native code, for
-;       python3 tools/asm6309/asm6309.py chess6309/counts/engine.asm --cycles
+;       python3 tools/asm6309/asm6309.py franz/counts/engine.asm --cycles
 ; The fragments are counting models for the design, White to move, not the program. "09" marks the MC6809 form.
         INCLUDE "defs.asm"
         ORG $4000

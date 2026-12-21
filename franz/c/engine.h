@@ -1,5 +1,5 @@
 /*
- * engine.h: chess6309's reference engine in portable C.
+ * engine.h: franz's reference engine in portable C.
  *
  * What it is for. The engine for the Tandy Color Computer 3 with an HD6309 is written in machine code; this program
  * defines what that code has to do. Both must visit the same nodes in the same order and return the same moves and
@@ -18,8 +18,8 @@
  *   - Scores are centipawns from the view of the side to move, in the range of a signed 16-bit word.
  *   - C89, no library in the engine's own files.
  */
-#ifndef CHESS6309_ENGINE_H
-#define CHESS6309_ENGINE_H
+#ifndef FRANZ_ENGINE_H
+#define FRANZ_ENGINE_H
 
 typedef unsigned char u8;
 typedef unsigned int u32;       /* 32 bits on every host this is built on */

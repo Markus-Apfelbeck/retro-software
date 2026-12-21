@@ -1,6 +1,6 @@
 [package]
 name = "run6809"
-description = "Runs chess6309's machine code on the CalcSim project's MC6809 model: perft, the node gates, clocks by routine."
+description = "Runs franz's machine code on the CalcSim project's MC6809 model: perft, the node gates, clocks by routine."
 version = "0.1.0"
 edition = "2021"
 license = "MIT"

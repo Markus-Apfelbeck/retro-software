@@ -4,8 +4,8 @@
  * upside down. The material values are added when the tables are built (position.c). Copied
  * from leo/engine/pst-t11ks.a and pst2-t11.a by a script, not typed.
  */
-#ifndef CHESS6309_PST_H
-#define CHESS6309_PST_H
+#ifndef FRANZ_PST_H
+#define FRANZ_PST_H
 
 #define PST_KINDS 8
 

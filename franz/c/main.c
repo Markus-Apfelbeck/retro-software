@@ -1,13 +1,13 @@
 /*
  * main.c: the command line of the reference engine.
  *
- *   chess6309 perft D FEN         leaf count to depth D, by root move
- *   chess6309 suite FILE          every line "FEN ;D1 n ;D2 n ..." of a perft suite
- *   chess6309 verify D FEN        what make and unmake keep, against the same computed afresh, on every line
- *   chess6309 gate FILE           a search of every position of a gate file against its expected result
- *   chess6309 bench D FILE        the file's positions to depth D as one signature
- *   chess6309 record D FILE       writes such a file with the options given, for the tests of the machine code
- *   chess6309 go D FEN            one search
+ *   franz perft D FEN         leaf count to depth D, by root move
+ *   franz suite FILE          every line "FEN ;D1 n ;D2 n ..." of a perft suite
+ *   franz verify D FEN        what make and unmake keep, against the same computed afresh, on every line
+ *   franz gate FILE           a search of every position of a gate file against its expected result
+ *   franz bench D FILE        the file's positions to depth D as one signature
+ *   franz record D FILE       writes such a file with the options given, for the tests of the machine code
+ *   franz go D FEN            one search
  *
  * Options before the command (engine.h): losers-last two-banks root-tables banks=N quiet-table exact-blend
  * own-order ply-keys.
@@ -43,7 +43,7 @@ static void print_square(int s)
 static int setup(const char *fen)
 {
     if (set_position(fen)) {
-        fprintf(stderr, "chess6309: not a position: %s\n", fen);
+        fprintf(stderr, "franz: not a position: %s\n", fen);
         return -1;
     }
     move_top = 0;
@@ -148,7 +148,7 @@ static int command_gate(const char *path)
                 *field[i]++ = 0;
         }
         if (i < 5 || !field[4] || setup(field[1])) {
-            fprintf(stderr, "chess6309: %s: cannot read line %s\n", path, line);
+            fprintf(stderr, "franz: %s: cannot read line %s\n", path, line);
             return 2;
         }
         search_reset();
@@ -337,7 +337,7 @@ int main(int argc, char **argv)
         return command_record(atoi(argv[2]), argv[3]);
     if (argc == 4 && !strcmp(argv[1], "go"))
         return command_go(atoi(argv[2]), argv[3]);
-    fputs("usage: chess6309 [OPTION ...] perft D FEN | suite FILE [MAX] | verify D FEN | gate FILE | bench D FILE\n"
+    fputs("usage: franz [OPTION ...] perft D FEN | suite FILE [MAX] | verify D FEN | gate FILE | bench D FILE\n"
           "       | record D FILE | go D FEN\n", stderr);
     return 2;
 }

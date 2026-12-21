@@ -1,4 +1,4 @@
-//! run6809: runs chess6309's machine code and checks it.
+//! run6809: runs franz's machine code and checks it.
 //!
 //!   run6809 IMAGE perft SUITE MAX [staged]   the perft suite up to MAX leaves a line; staged: moves as the search makes them
 //!   run6809 IMAGE divide D FEN               leaf count and clocks of one position
