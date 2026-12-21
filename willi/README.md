@@ -187,11 +187,14 @@ test harness reads without reading the screen.
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
 a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
-**The released disks.** `amiga/images/calcsim-chess-a500-2026.2.adf` is CalcSim Chess Amiga 500
-2026.2, engine Willi II.1 light: the disk this tree builds, byte for byte.
-`amiga/images/calcsim-chess-a500-2026.1.adf` is CalcSim Chess Amiga 500 2026.1, engine Willi II
-light, the disk of the tree before it and the one its ranked games were played with; it stays.
-Their SHA-256 stand in `amiga/images/SHA256SUMS`. The bytes depend on
+**The disks.** `amiga/images/calcsim-chess-a500-2026.3.adf` is the build image of this tree: the
+disk it builds, byte for byte, engine Willi II.1 light. It is not a release. It differs from
+2026.2 only in the code of the profile switch shared with the full profile (Willi III.1); its search
+is Willi II.1 light's, node for node, which `build.sh` checks on the 68000 model (bench 4 40a5932c,
+benchnodes 5000 3b734fee). The released disks are
+`amiga/images/calcsim-chess-a500-2026.2.adf`, CalcSim Chess Amiga 500 2026.2, engine Willi II.1
+light, and `amiga/images/calcsim-chess-a500-2026.1.adf`, 2026.1, engine Willi II light; each is
+rebuilt byte for byte from the tree of its release. Their SHA-256 stand in `amiga/images/SHA256SUMS`. The bytes depend on
 the compiler. The image is reproduced exactly by Debian's cross tools: GCC 14.2.0-19
 (`gcc-14-m68k-linux-gnu`, `m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0`) and binutils 2.44-3
 (`binutils-m68k-linux-gnu`). Ubuntu's GCC 13.3.0 builds a disk of the same search with other code.

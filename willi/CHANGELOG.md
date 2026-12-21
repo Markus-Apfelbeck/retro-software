@@ -26,6 +26,12 @@ unchanged.
   nodes 805fbf96; Willi III, the same build with PartialRoot=false, 76d33ee5, which `build.sh`
   checks with that option (and Willi II with it beside its own options). The UCI name of the full
   profile is "Willi III.1".
+- **CalcSim Chess Amiga 500**, same nodes: the profile switch now sets PartialRoot from one rule for
+  both profiles, so the A500 program's code changes and this tree builds another disk,
+  `amiga/images/calcsim-chess-a500-2026.3.adf`. That image is the build image of this tree, not a
+  release: the released disk stays 2026.2, rebuilt byte for byte from the tree of its release. The
+  search is Willi II.1 light's, node for node: `build.sh` checks the program on the 68000 model
+  against 2026.2's bench 4 (40a5932c) and benchnodes 5000 (3b734fee).
 
 ## Willi II.1 light, 21 Dec 2026
 

@@ -85,7 +85,7 @@ tail -1 build-a500/test.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.2.adf
+A500_DISK=calcsim-chess-a500-2026.3.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
@@ -123,12 +123,14 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   tail -1 build-amiga/test.txt
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
   grep -q "nodes 51099 signature 40a5932c" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not the light profile with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
-  # the bench to a fixed depth never stops; Willi II.1 light differs from Willi II light where a search is stopped.
+  # The two lines are those of the released disk 2026.2 (Willi II.1 light): a later tree may change the program's
+  # bytes (a new image in amiga/images) but not its search without a new version, and these lines prove it.
+  # The bench to a fixed depth never stops; Willi II.1 light differs from Willi II light where a search is stopped.
   # A node limit is seen where the clock is read, every WILLI_POLL nodes: 32 here as in the DS90's configuration,
   # so the A500 program gives that configuration's line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
   grep -q "nodes 45247 signature 3b734fee" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.1 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.1 light with 256 KB on the 68000 model"
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.1 light with 256 KB on the 68000 model (bench 4 40a5932c, benchnodes 5000 3b734fee: the released disk 2026.2's)"
   # The disk this tree builds is the released one in amiga/images, byte for byte, under the
   # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
   # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built
