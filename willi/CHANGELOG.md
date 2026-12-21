@@ -11,6 +11,37 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi II.2 light, 21 Dec 2026
+
+Willi II.2 light is the engine of CalcSim Chess Amiga 500 2026.4: the light profile (Willi II.1
+light) with QSearchTT on, the quiescence search probing and storing the transposition table. It is
+a default of the A500 program (`amiga/a500.c`), not of the light profile: the DIAB DS90's program,
+the light builds and Willi I are unchanged, and a change for the DS90 needs its own measurement at
+that machine's table and budget. The full profile (Willi III.1) has had QSearchTT since Willi II.
+
+- **Against Willi II.1 light**, the same build with QSearchTT off, both with the A500's 256 KB
+  table, at equal 68000 time: 3,244 nodes a move with QSearchTT against 3,500 without (about the
+  A500's 15 s), by the clocks a node of m68k-run's exact 68000 model with every routine on (bench d4
+  20,665 with QSearchTT, whose probes and stores run in C, against 19,152: 1.079). Registered before
+  its first game, on openings that no test had played: 23,424 games, score 0.557,
+  **+39.4 Elo [+35.7, +43.2]** (SPRT H0 0, H1 5: accepted).
+- **Background:** the test that found it, on other openings, gave +36.9 Elo [+33.2, +40.7] (23,690
+  games). At a 64 KB table and 10,000 nodes a move the option had lost (−3.8 Elo [−8.6, +0.9],
+  Willi II), which is why the light profile left it out; with the larger table and the smaller
+  budget QSearchTT reaches a depth with about a fifth fewer nodes (bench d4 40,019 against 51,099),
+  more than its cost a node. A first registration of the same test played no game of the
+  candidate: the self-play harness had not passed the option to the engine, and every pair of games
+  was one game twice. That match was withdrawn, the harness corrected, and the test registered again.
+- **Signatures:** the light builds searched with QSearchTT=true and the program's 256 KB table
+  (`tests/signatures.json`, "Willi II.2 light"): bench d4 40,019 nodes 89c58a1c, d6 192,975
+  ed43960b, d8 961,806 516fa8f2; benchnodes 5000 46,108 e6a82260 (WILLI_POLL 1,024) and 45,245
+  6527025f (32: the A500 program); `build.sh` checks both builds with that option and the A500
+  program on the 68000 model.
+- **CalcSim Chess Amiga 500 2026.4:** `amiga/images/calcsim-chess-a500-2026.4.adf`, built with
+  Debian's GCC 14.2.0-19 and binutils 2.44, byte for byte what `build.sh` builds under that
+  toolchain. The image 2026.3 (the build image of Willi III.1's tree) was never tagged and is
+  superseded; the name 2026.3 stays with its bytes.
+
 ## Willi III.1, 21 Dec 2026
 
 Willi III.1 changes the full profile, the default for the 68020 and later and for hosts: PartialRoot
