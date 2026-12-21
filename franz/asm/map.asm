@@ -39,6 +39,7 @@ CPH     EQU $38F0       ; 16: phase weight by code
 CMASK   EQU $3900       ; 16: A_ bits by code
 CSEE    EQU $3910       ; 16: exchange value by code
 RATK    EQU $3A80       ; SATK by (from - target), so that `from` can be the index
+ALLINE  EQU $3D00       ; 128 bytes not 0: KLINE of a node in check, where every move needs a look
 DIST    EQU $3B80       ; the distance of two squares in king's moves, by their difference (centre of the page)
 RANKW   EQU $3C00       ; 10: White's pawns by file + 1, a bit a rank
 RANKB   EQU $3C10       ; 10: Black's
@@ -80,17 +81,22 @@ MFROM   EQU $16
 MTO     EQU $17
 MSLOT   EQU $18         ; 1  its piece
 MCAP    EQU $19         ; 1  its victim, 0 none (together with MSLOT one word)
-LCUR    EQU $1A         ; 2  the node's list: the next word
-LEND    EQU $1C         ; 2  its end, the next free word
-SEND    EQU $1E         ; 2  the last score written
-KIL1    EQU $20         ; 2
-KIL2    EQU $22         ; 2
-TTMOVE  EQU $24         ; 2
+LCUR    EQU $1A         ; 2  the node's list: the next word,
+SCUR    EQU $1C         ; 2  and its score, which lies below this address (LCUR and SCUR step together)
+LEND    EQU $1E         ; 2  the list's end, the next free word,
+SEND    EQU $20         ; 2  and the last score written (LEND and SEND go to the child together)
+KIL1    EQU $22         ; 2
+KIL2    EQU $24         ; 2
+TTMOVE  EQU $26         ; 2
 ; the side to move, the same for every node at this ply of a search
 KSLOT   EQU $28         ; 1  the king's slot, the side's first: $10, $20
 EMASK   EQU $29         ; 1  the enemy's colour bit: $20, $10
 ATTV    EQU $2A         ; 2  is the square X = BRD + B attacked by the enemy?
 BLACKTM EQU $2C         ; 1  not 0: Black is to move
+; the kings' lines, for the quick tests of quick.asm; the low bytes are set with the node, the high bytes stay
+KLINE   EQU $68         ; 2  + square: DIRT from the own king to it, not 0: a move from there needs a look
+ELINE   EQU $6A         ; 2  the same from the enemy's king
+EATK    EQU $6C         ; 2  + square: RATK of the enemy's king: what attacks it from there
 ; the generator
 GMODE   EQU $30
 GFROM   EQU $31
@@ -106,7 +112,6 @@ GSAVE   EQU $3C         ; 2
 TMP     EQU $40         ; 8
 ; the search
 LEGAL   EQU $48         ; 1  legal moves tried
-SCUR    EQU $4A         ; 2  the score of the entry at LCUR lies below it
 STAND   EQU $4C         ; 2  the quiescence's static score
 FUTB    EQU $4E         ; 2  what a quiet move can reach at depth 1
 FUTON   EQU $50         ; 1  futility is on

@@ -116,6 +116,12 @@ I7F     STA ,X
         INCA
         CMPA #8
         BNE I7B
+        LDA #$40                ; the king's own square: not 0, a king's move needs a look
+        STA >DIRT
+        LDX #ALLINE
+I7G     STA ,X+
+        CMPX #ALLINE+128
+        BNE I7G
 ; castling masks
         LDX #CRM
         LDA #$FF
@@ -488,6 +494,11 @@ S9      STD KSLOT,X
         ANDA #$20
         STA BLACKTM,X
         STY ATTV,X
+        LDA #DIRT>>8
+        STA KLINE,X
+        STA ELINE,X
+        LDA #RATK>>8
+        STA EATK,X
         PULS A
         EORA #8
         LEAX 256,X

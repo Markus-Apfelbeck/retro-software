@@ -31,10 +31,15 @@ CA1     LDD <BETA
         SBCA #255
         STD BETA,Y
         ENDIF
+        IF H6309
+        LDQ <LEND               ; and SEND
+        STQ LEND,Y
+        ELSE
         LDD <LEND
         LDX <SEND
         STD LEND,Y
         STX SEND,Y
+        ENDIF
         LDA <CHILD
         PSHS DP
         TFR A,DP
@@ -65,11 +70,8 @@ SE0     LDA <HMC
         BEQ SEDRAW
 SE1     JSR REPEAT
         BNE SEDRAW
-SE2     TFR DP,A
-        CMPA #(FRAMES>>8)+40
-        LBHS EVAL
-        LDA <DEPTH
-        BNE FULL0
+SE2     LDA <DEPTH
+        LBNE FULL0
 ; the quiescence. More than half of the nodes end at the static score, so the node is set up behind it.
         LDA <QPLY
         BNE QS1
@@ -79,6 +81,8 @@ SE2     TFR DP,A
         BNE QS9
         LDA #F_CHECK
         STA <NFLAGS
+        LDX #ALLINE
+        STX <KLINE
         JSR NOKILL
         LDA #G_ALL
         JSR GEN
@@ -111,6 +115,8 @@ QS3     LDA <QPLY
         BEQ QS4
         LDA #F_CHECK
         STA <NFLAGS
+        LDX #ALLINE
+        STX <KLINE
 QS4     JSR NOKILL
         JSR CAPTS
         IF QUIETT
@@ -120,11 +126,27 @@ QS4     JSR NOKILL
 QS7     LDD <STAND              ; (the move stack is full)
 QS8     RTS
 
-; NODESET: the cells of a node that will look at moves. Z clear: no room on the move stack.
-NODESET LDD <LEND
+; NODESET: the cells of a node that will look at moves. Z clear: no room on the move stack, or 40 plies from the root: the node
+; is evaluated.
+NODESET TFR DP,A
+        CMPA #(FRAMES>>8)+40
+        BHS NS9
+        LDD <LEND
         CMPD #MVWLIM
         BHS NS9
         STD <LCUR
+        LDX #PL                 ; the kings' lines
+        LDB <KSLOT
+        LDA #$80
+        SUBA B,X
+        STA <KLINE+1
+        LDA #DIRT>>8
+        STA <KLINE
+        LDB <EMASK
+        LDA #$80
+        SUBA B,X
+        STA <ELINE+1
+        STA <EATK+1
         LDD <SEND
         STD <SCUR
         LDD #$FFFF
@@ -145,6 +167,8 @@ FULL    JSR INCHECK
         BEQ FU1
         LDA #F_CHECK
         STA <NFLAGS
+        LDX #ALLINE
+        STX <KLINE
         JSR SOUND
         BEQ FU1
         INC <DEPTH
@@ -227,9 +251,11 @@ TT9     LDA <NFLAGS
         JSR FIRST
 
 ; ==== the moves ========================================================================================================
-LOOP    LDX <LCUR
-        CMPX <LEND
+LOOP    LDD <LEND
+        SUBD <LCUR
         LBEQ STAGE
+        CMPD #2                 ; the last one needs no picking
+        BEQ LP1
         LDA <NFLAGS
         BMI LP1
         JSR PICK
@@ -237,18 +263,68 @@ LOOP    LDX <LCUR
         LDA <NFLAGS
         ORA #F_SORTD
         STA <NFLAGS
-LP1     LDA <DEPTH
+LP1     LDA <NFLAGS
+        BITA #F_CHECK
+        BNE CHECKED
+        LDB <DEPTH
         BNE LP2
         JSR QVERD
-        BEQ PLAY
+        LBEQ PLAY
         CMPA #1
         LBEQ NEXT
         LDD <ALPHA              ; nothing further on can lift alpha
         RTS
-LP2     LDA <NFLAGS             ; a losing capture waits
-        ANDA #F_QUIET+F_CHECK
-        CMPA #F_QUIET
-        BNE LP3
+; In check most moves are illegal: a king's move, a capture of a knight or a move onto the line to the king may help, no other.
+CHECKED LDX <LCUR
+        LDD ,X
+        LBMI PLAY
+        LDX #PL
+        PSHS B
+        LDB <KSLOT
+        LDB B,X
+        STB <TMP
+        PULS B
+        CMPA <TMP
+        LBEQ PLAY
+        PSHS B
+        SUBB <TMP
+        LDX #DIRT
+        LDA B,X
+        PULS B
+        BNE CKD2
+        LDX #BRD                ; not on a line: a knight taken?
+        ABX
+        LDB ,X
+        LDX #KMASK
+        LDA B,X
+        BITA #A_N
+        BNE PLAY
+        JMP NEXT
+CKD2    LDX #BRD                ; the squares from the king to the target must be empty
+        STB <TMP+3
+        LDB <TMP
+        ABX
+        LDB #BRD&255
+        ADDB <TMP+3
+        STB <TMP+4
+        STA <TMP+5
+CKD3    LDA <TMP+5
+        LEAX A,X
+        TFR X,D
+        CMPB <TMP+4
+        BEQ CKD4
+        LDB ,X
+        BEQ CKD3
+        JMP NEXT
+CKD4    LDB ,X
+        BNE PLAY                ; a capture on the line
+        LDA <TMP+5              ; else the checking piece must stand behind
+        JSR DI5
+        BNE PLAY
+        JMP NEXT
+
+LP2     ANDA #F_QUIET           ; a losing capture waits
+        BEQ LP3
         LDA <PUTOFF
         CMPA #7
         BHS LP3
@@ -285,9 +361,12 @@ LP4     LDX <SCUR
 PLAY    LDX <LCUR
         LDD ,X
         JSR MAKE
-        LDY <CHILD
-        CLR CHKKNOW,Y
-        JSR LEGAL1
+        LDB <MFROM
+        BMI PLYL
+        LDX <KLINE              ; off every line through the own king: legal
+        LDA B,X
+        BEQ PLY1
+PLYL    JSR LEGAL1
         BEQ PLY1
         JSR UNMAKE
         JMP NEXT
@@ -297,6 +376,26 @@ PLY1    LDA <LEGAL
         STB <SPLIT
 PLY2    INCA
         STA <LEGAL
+        LDB <MFROM              ; does it give check? Few moves can; the child knows then as well
+        BMI PLYC
+        LDX <ELINE
+        LDA B,X
+        BNE PLYC
+        LDX <EATK
+        LDB <MTO
+        LDA B,X
+        BEQ PLYN
+        LDX #KMASK
+        LDB <MSLOT
+        ANDA B,X
+        BEQ PLYN
+PLYC    JSR GAVECHK
+        BNE PLY8
+        BRA PLYD
+PLYN    LDY <CHILD
+        LDA #1
+        STA CHKKNOW,Y
+PLYD    LDA <LEGAL
         CMPA #4                 ; late quiet moves less deep
         BLO PLY8
         LDA <DEPTH
@@ -317,8 +416,6 @@ PLY3    LDX <SCUR
         LDA -1,X
         CMPA #$37
         BHS PLY8
-        JSR GAVECHK
-        BNE PLY8
         JSR LATE
         BEQ PLY8
         NEGA
@@ -343,12 +440,20 @@ PLY9    STD <SCORE
         ANDA #$77
         ANDB #$77
         STD <BESTM
-NEXT    LDX <LCUR
+NEXT    EQU *
+        IF H6309
+        LDQ <LCUR               ; a word on, a score down
+        ADDD #2
+        DECW
+        STQ <LCUR
+        ELSE
+        LDX <LCUR
         LEAX 2,X
         STX <LCUR
         LDX <SCUR
         LEAX -1,X
         STX <SCUR
+        ENDIF
         JMP LOOP
 
 CUT     JSR REMEMB
@@ -699,9 +804,7 @@ LATE2   FCB 18,10,7,6,5
 
 ; QVERD: what the quiescence does with the move at LCUR: A = 0 search it, 1 leave it out, 2 end the node; and the flags.
 ; A capture's order score tells both kinds: $39 + 8 * victim + 7 - attacker.
-QVERD   LDA <NFLAGS
-        BITA #F_CHECK
-        BNE QV0
+QVERD   EQU *                   ; (never in check)
         LDX <LCUR
         LDD ,X
         BPL QV1
