@@ -27,6 +27,12 @@ that machine's table and budget. The full profile (Willi III.1) has had QSearchT
   **+39.4 Elo [+35.7, +43.2] at equal nodes** (SPRT H0 0, H1 5: accepted). Both sides were in fact
   played at 4,096 nodes a move, not at the registered budgets (correction below), so the figure is
   not one at equal time.
+- **At equal 68000 time** (the re-check, 21 Dec 2026): the same commit, options and budgets, now
+  with the exact node stop (3,244 against 3,500 nodes a move, checked before every chunk),
+  registered before its first game as a fixed sample of 23,424 games on openings that no test had
+  played: score 0.527, **+18.6 Elo [+14.9, +22.4]**. QSearchTT stays a gain at equal time on the
+  A500, about half the figure first given; the release figure is corrected to this one, as the
+  re-check's rule fixed in advance (its interval excludes +39.4).
 - **Correction, 21 Dec 2026, after the release.** The self-play harness built the engines with the
   host build's poll interval of 1,024 nodes (`c/config.h`, `WILLI_POLL`), and the search looks at
   its node limit only when the count is a multiple of it: `go nodes N` stopped at the first
@@ -35,8 +41,8 @@ that machine's table and budget. The full profile (Willi III.1) has had QSearchT
   compared QSearchTT on and off at equal nodes, and the 7.9 % more 68000 clocks a node that
   QSearchTT costs were not charged. The figure stands as measured, labelled "at equal nodes"; the
   release's claim "at equal 68000 time" was wrong. The harness now builds with an exact node stop
-  and checks it before every match; a re-check at equal 68000 time is registered, and its figure
-  will stand beside this one, whatever it is. The program itself is unaffected: the A500 build
+  and checks it before every match; the re-check at equal 68000 time gave +18.6 Elo [+14.9, +22.4]
+  (above). The program itself is unaffected: the A500 build
   polls every 32 nodes and plays by the clock, and the ranking measures it in real games at 15 s a
   move.
 - **Background:** the test that found it, on other openings, gave +36.9 Elo [+33.2, +40.7] (23,690
