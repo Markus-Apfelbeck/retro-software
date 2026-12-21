@@ -23,14 +23,17 @@ is checked node for node against the C64's at the same version (`engine/DESIGN.m
 | 3 | PET 2001/4032/8032 with 32 KB | `engine/mach/pet.a` | pages moved below $8000; a quarter of the table |
 | 4 | NES on an MMC5 cartridge | `engine/mach/nes.a` | pages moved into the MMC5's RAM banks and ExRAM; the books in a ROM bank |
 
-`LV` chooses the version: 72 is LEO VII.2, LEO VII.1's search in fewer cycles with three corrections (repetitions
+`LV` chooses the version: 74 is LEO VII.4, LEO VII.2 with losing captures searched last, twice the transposition
+table and piece tables made at the root, for the C64's memory map only (its tables lie in the C64 forms' free RAM);
+72 is LEO VII.2, LEO VII.1's search in fewer cycles with three corrections (repetitions
 while pondering, the fifty-move rule, dead material), for the C64's and the
 C128's memory map (the assembler refuses it for another `MACH`); 71 (the default) is LEO VII.1, the newest version that
 runs on every machine; 70 is LEO VII. Every older release stays buildable byte for byte.
 
 | Program | Engine |
 |---|---|
-| CalcSim Chess C64 2026.5 | LEO VII.2 (the engine and every form but the exhibit byte for byte 2026.4's; the disk code changed) |
+| CalcSim Chess C64 2026.6 | LEO VII.4 in the match and bot forms (LV 74); the exhibit, its disk and its PRG are 2026.5's, LEO VII.2 |
+| CalcSim Chess C64 2026.5 | LEO VII.2 (the engine and every form but the exhibit byte for byte 2026.4's; the disk code changed; rebuilt at LV 72 byte for byte) |
 | CalcSim Chess C64 2026.4 | LEO VII.2 (its images in `../c64/images`; rebuilt at FDSK 0 byte for byte, by the C64 program's `build.sh`) |
 | CalcSim Chess C64 2026.3 | LEO VII.1 (its images in `../c64/images`; rebuilt from this tree at LV 71 byte for byte, by the C64 program's `build.sh`) |
 | CalcSim Chess C64 2026.2 | LEO VII (its images in `../c64/images`; rebuilt from this tree at LV 70 byte for byte) |

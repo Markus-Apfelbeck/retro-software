@@ -79,7 +79,8 @@ The machine-conditional code, all of it:
 
 ## 4. The version: LV
 
-`LV` chooses the engine's version, as Xaver's `XV` does: 72 is LEO VII.2, for the C64 and the C128; 71 is LEO VII.1, the
+`LV` chooses the engine's version, as Xaver's `XV` does: 74 is LEO VII.4, for the C64 only; 72 is LEO VII.2, for the
+C64 and the C128; 71 is LEO VII.1, the
 default and the newest version on every machine; 70 is LEO VII. LV 70 leaves out exactly the three corrections of LEO VII.1 (MAKE's e.p. square only when an enemy pawn can
 take, PPEV's kept passed-pawn term recorded with its side to move, THINK0's zeroing of the root frame's cells
 FR_DEP[0] and QSPL[0]); every other line is the same.
@@ -119,6 +120,21 @@ once as PONDER reaches it, LEO VII.1's core disagreed with itself on 357 of 863 
 The three cost 41 bytes in each of the C64's program forms, which have 111 (match), 12 (bot) and 1 (exhibit) left.
 Other machines take them with the rest of LV 72, or alone onto LV 71 (`-DFPRT=1 -DF50=1 -DFDEAD=1`).
 
+LV 74 (CalcSim Chess C64 2026.6, the match and bot forms) adds three steps to LV 72, each with its own switch, on from
+LV 74 and refused before it; LEO VII.3, which had the first two, was never released:
+
+| Step | Switches | What | Where |
+|---|---|---|---|
+| S1 | `FSEEO`, `FROOM` | a capture by a piece worth more than its victim, onto a defended square, whose exchange loses, is searched after the quiet moves; code no path of these builds reaches is left out (`FROOM` 2, 45 bytes, the same trees) | `engine.a` SRFUT, SRDEF |
+| S2 | `TTNB` 2 on `TTAX`, `ZROOM`, `TTG0`, `FTTSQ` | a second bank of 512 entries with its own copy of the probe and the store (TPB1, TSB1), its last two pages apart from the other twelve (TTK1C, TTK1D); the key tables without the holes of the four piece codes that do not exist, which frees ZOB's first page of each plane; the table's age set at the start; the table move's from-square tested before the board is read there (calcsim #4594) | `engine.a`, `zinit.a` ZPUT |
+| T | `FRCT` 2, `RCSET` 2, `ZGKR` | the knight's, bishop's, rook's and queen's tables made at the root for both colours (Black's at `VTABB`) from the root's pawns and kings; the game's keys as a ring of 256 | `rcbld.a`, `rcinit.a`, `rcws.a`; `engine.a` KEYREC, REPS, GCAP |
+
+LV 74 is written for the C64's map: RCBLD and Black's tables lie in RAM that only the C64 forms leave free
+($A400-$A7FF behind the ring, ZOB's first pages, the tails of the statistics' cells and of the GKEYS block), and the
+second bank in the pages of the C64 program's move texts. The assembler refuses it for another `MACH`. The C64
+program's match and bot forms take all three; the exhibit has no room for them (1 byte free) and stays at LV 72
+(calcsim #4757).
+
 The rule for the machines: every machine builds from the one current engine, and a released image stays as
 released. A program's top file names the version of its release (`LV = 70` in the VC 20, PET and NES 2026.1 tops),
 so its build reproduces the released image byte for byte; its next release moves to the current engine. What the
@@ -139,7 +155,7 @@ every release since LEO I).
 
 | Program | Front end | Its top files | Engine version |
 |---|---|---|---|
-| CalcSim Chess C64 2026.4 | `c64/calcsim-chess-c64/` (program/, book/, the boot loader) | `chess64-exhibit.a`, `-bot.a`, `-match.a`, `-core.a` | LV 72 (at `-DLV=71` the same files are 2026.3) |
+| CalcSim Chess C64 2026.6 | `c64/calcsim-chess-c64/` (program/, book/, the boot loader) | `chess64-exhibit.a`, `-bot.a`, `-match.a`, `-core.a` | LV 74 in `-bot.a`, `-match.a` and `-core.a`, LV 72 in `-exhibit.a` (at `-DLV=72` the bot and match files are 2026.5's, at `-DLV=71` all are 2026.3's) |
 | CalcSim Chess C128 2026.2 | `c128/calcsim-chess-c128/` (the 80-column shell, the loader) | `chess128-core.a` | LV 72 (at `-DLV=71` the same files are 2026.1) |
 | CalcSim Chess VC 20 2026.1 | `vc20/calcsim-chess-vc20/` (cbm/ shell, vc20/ screen and keys) | `chess-vc20.a`, `bench-vc20.a` | LV 70 |
 | CalcSim Chess PET 2026.1 | `pet/calcsim-chess-pet/` (cbm/ shell, pet/ screen and keys) | `chess-pet.a`, `bench-pet.a` | LV 70 |
@@ -173,6 +189,14 @@ released search on any position; the table records it on the gate sets, and wher
 search (the VC 20, the NES) every one of the 1,036 positions gives the C64 core's move, score and node count. The
 C128 core of the c128-tt8 test also searches the 36 positions at depth 5 in 239,922 nodes, fingerprint
 `7f4013ae6f151c4a`, the figure that test recorded in the harness's model of the MMU and in the museum's C128.
+
+**LEO VII.4 (LV 74) on the C64.** `core-c64-vii4.prg` (`ac407b85`) is the test core of CalcSim Chess C64 2026.6. It searches
+the trees of the development tree's core in the match form's layout, the core that played VII.4's self-play measurement:
+every line equal on the bench at depth 5 and on 918 further positions (150 middle-game at depth 5, 600 from games at
+depth 4, 83 end-game at depth 6, 49 from lost games at depth 5). On the two sets here at depth 4 its totals are 84,137
+nodes, `a17594053f1a9d12`, and 2,438,569 nodes, `a3f9a9cbc98ef13f`: a new search, so the rows are new. The match and bot
+forms are the development tree's builds at 9fae9e3 byte for byte. The change that brought LV 74 left every other row and
+every released image unchanged, byte for byte.
 
 **LEO VII.2 (LV 72) on the C64.** `core-c64-vii2.prg` is the test core of CalcSim Chess C64 2026.4, `3f339765`, the same
 bytes as the development tree's cut. With the three corrections off (`-DFPRT=0 -DF50=0 -DFDEAD=0`, `f1bd04f2`) it searches
@@ -229,7 +253,7 @@ exhibit of 2026.3 must fail at every castling (calcsim #4569).
 - Every change to `leo/engine` keeps every row of `SIGNATURES`, or adds a new LV with its own rows and the node
   counts of section 6, measured; an older LV stays buildable byte for byte.
 - A change that is meant to leave the search unchanged shows it node for node on both sets, on every machine.
-- LEO VII.2 landed here as LV 72 with CalcSim Chess C64 2026.4; the next version takes the next LV, here and not in a
-  machine's folder.
+- LEO VII.2 landed here as LV 72 with CalcSim Chess C64 2026.4, LEO VII.4 as LV 74 with 2026.6; the next version
+  takes the next LV, here and not in a machine's folder.
 - The open pull request that adds FQTT to `c64/calcsim-chess-c64/src/engine` (retro-software #70) has to move to
   `leo/engine`.
