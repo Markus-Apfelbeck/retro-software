@@ -51,7 +51,10 @@ profile (Willi III.2) and Willi I search as before, node for node.
   spot:** in the end games against Stockfish the new values predict 0.89 % worse (clear of zero).
   Keeping the first fit's end-game values lost 8.1 Elo [-13.9, -2.3] in self-play (10,000 games), so
   the second fit's stay.
-- **Mate and tactics suites:** @SUITE@
+- **Mate and tactics suites**, positions from games against other programs judged by Stockfish 19, both
+  versions at equal 68000 time: of 1,500 forced mates in 2 to 6 moves Willi II.4 light keeps 1,456 and
+  Willi II.2 light 1,443; of 1,731 positions with one clearly best move it finds 1,497 against 1,472.
+  Neither suite shows a loss beyond noise (`docs/MEASUREMENTS.md`).
 - **Signatures:** the light builds searched with QSearchTT=true TTEval=true GradedThreats=true
   Razoring=true SecondFit=true and the program's 256 KB table (`tests/signatures.json`, "Willi II.4
   light"): bench d4 19,612 nodes ef66c9a5, d6 78,377 5cee0ade, d8 397,942 25feafc7; benchnodes 5000

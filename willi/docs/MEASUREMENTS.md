@@ -655,7 +655,20 @@ bootstrap samples of whole games.
 | the last, phase 11-24 | 484,115 | 0.181235 | 0.174433 | -3.75 % [-3.95, -3.55] |
 | the last, phase 1-6 (end games) | 454,067 | 0.072277 | 0.072921 | **+0.89 %** [+0.63, +1.15] |
 
-@SUITETABLE@
+Mate and tactics suites, positions from games against other programs, both versions at the node budgets
+of the matches (equal 68000 time). The judge is Stockfish 19, used as a black box. Mates: 1,500 positions
+with a forced mate in 2 to 6 moves; solved if the move played still mates by force (400,000 nodes of the
+judge). Tactics: 1,731 positions whose best move is at least 200 centipawns better than the second, at
+60,000 and again at 600,000 nodes; solved if that move is played. The last column is the exact McNemar
+test on the positions that only one of the two solves.
+
+| Suite | Willi II.2 light | Willi II.4 light | Solved by one only, II.2 / II.4 | p |
+|---|---|---|---|---|
+| mates, a forced mate kept | 1,443 (96.2 %) | 1,456 (97.1 %) | 9 / 22 | 0.03 |
+| mates, kept at the shortest | 1,142 (76.1 %) | 1,128 (75.2 %) | 90 / 76 | 0.31 |
+| tactics | 1,472 (85.0 %) | 1,497 (86.5 %) | 51 / 76 | 0.03 |
+| tactics, the best move is quiet | 488 of 683 (71.4 %) | 507 (74.2 %) | 34 / 53 | 0.05 |
+| tactics, end games (phase 0-6) | 340 of 387 (87.9 %) | 343 (88.6 %) | 9 / 12 | 0.66 |
 
 ## Identity
 
