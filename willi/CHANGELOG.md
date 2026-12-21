@@ -11,6 +11,54 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi II.4 light, @DATE@
+
+Willi II.4 light is the engine of CalcSim Chess Amiga 500 2026.7: Willi II.3 light with Razoring and
+a second fit of the evaluation weights. Both are defaults of the A500 program (`amiga/a500.c`), as
+QSearchTT, TTEval and GradedThreats are. The light profile, the DIAB DS90's program, the full
+profile (Willi III.2) and Willi I search as before, node for node.
+
+- **Razoring** (UCI option Razoring): one or two plies from the horizon, outside PV nodes and out of
+  check, a position whose evaluation lies 250 centipawns a ply or more below alpha is put to the
+  quiescence search first. If that does not find it above alpha either, its value stands and the quiet
+  moves are not searched. The idea is Birmingham and Kent's (1977); asking the quiescence is the later
+  form.
+- **SecondFit** (UCI option SecondFit): the values of the evaluation, fitted again by Texel's method
+  (`c/eval_fit2.h`; tools `tools/texel_dump.c`, `tools/texel_refit.py`). The first fit used 31,227
+  games of Willi I. The second starts from its values and uses 6,870,715 quiet positions of 365,522
+  self-play games of Willi I to III.2 at 3,000 to 100,000 nodes a move; the mean squared error on a
+  validation tenth falls from 0.105605 to 0.104402. The code of the evaluation is unchanged. Both
+  sets are in the tree, and only the A500 program uses the second.
+- **Against Willi II.2 light, the engine of the released disk 2026.4, at equal 68000 time:** 20,000
+  games, a fixed sample, score @SCORE@, **@ELO@**. Registered before its first game, with an exact
+  node stop checked before every part, on openings that no test had played and that no game of the fit
+  began from; both sides with the A500's 256 KB table. Willi II.2 light searched 3,244 nodes a move
+  (about the A500's 15 s). Willi II.4 light searched 3,255, 3,236 or 3,095 by the game phase of the
+  position (0-6, 7-10, 11-24): its nodes cost 0.997, 1.003 and 1.048 times the clocks on m68k-run's
+  exact 68000 model (`docs/MEASUREMENTS.md`).
+- **What the figure is:** a gain over the released version before, in self-play at equal 68000 time by
+  that model. It is not a rating gain against other programs.
+- **How the set was chosen**, each step by a match registered before its first game, at equal 68000
+  time. SecondFit alone against II.2 light: +30.2 Elo [+21.7, +38.8] (5,000 games). With TTEval and
+  GradedThreats: +80.0 [+71.2, +88.8] (5,000). Razoring on top of TTEval and GradedThreats: +19.4
+  [+11.1, +27.7] (4,500), and with SecondFit as well +23.5 [+15.4, +31.7] (5,000). All four against
+  II.2 light: +96.9 [+88.1, +105.8] (5,000). A rule that pruned by whether the position was improving
+  gave -3.2 [-9.1, +2.8] (9,000) and was dropped.
+- **The new weights on games against other programs**, which the fit never used: the error in
+  predicting the results fell by 0.79 % on 3,561 ranking games of the project's programs against others
+  and by 2.02 % on 34,229 games of Willi I against Stockfish 11 and 19 (both intervals clear of zero);
+  on 1,395 ranking games between other programs the change, -0.18 %, is within noise. **One weak
+  spot:** in the end games against Stockfish the new values predict 0.89 % worse (clear of zero).
+  Keeping the first fit's end-game values lost 8.1 Elo [-13.9, -2.3] in self-play (10,000 games), so
+  the second fit's stay.
+- **Mate and tactics suites:** @SUITE@
+- **Signatures:** the light builds searched with QSearchTT=true TTEval=true GradedThreats=true
+  Razoring=true SecondFit=true and the program's 256 KB table (`tests/signatures.json`, "Willi II.4
+  light"): bench d4 19,612 nodes ef66c9a5, d6 78,377 5cee0ade, d8 397,942 25feafc7; benchnodes 5000
+  46,113 4b5bcb61 (WILLI_POLL 1,024) and 45,246 fc019942 (32: the A500 program).
+- **The disk** is `amiga/images/calcsim-chess-a500-2026.7.adf`. 2026.6 (Willi II.3 light, below) was
+  superseded by it before it was published.
+
 ## Willi II.3 light, 21 Dec 2026
 
 Willi II.3 light is the engine of CalcSim Chess Amiga 500 2026.6: Willi II.2 light with two more
@@ -46,7 +94,8 @@ profile (Willi III.2) and Willi I search as before, node for node.
   d6 92,026 71081191, d8 428,082 48fa96a9; benchnodes 5000 46,109 d2a2d9a5 (WILLI_POLL 1,024) and
   45,246 d8cd3324 (32: the A500 program). To depth 4 the bench needs about half of Willi II.2 light's
   nodes.
-- **The disk** is `amiga/images/calcsim-chess-a500-2026.6.adf`, not released yet. 2026.5 is the build image of the tree
+- **The disk** is `amiga/images/calcsim-chess-a500-2026.6.adf`, superseded by 2026.7 before it was
+  published. 2026.5 is the build image of the tree
   of Willi III.2 (below), never released; a name is never used for other bytes.
 
 ## Willi III.2, 21 Dec 2026

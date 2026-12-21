@@ -613,6 +613,50 @@ first game on openings of its own; SPRT H0 0, H1 5; 5,000 games each:
 These are gains over Willi II.2 light in games between the two, at equal 68000 time by the model. They
 are not rating gains against other programs.
 
+## Willi II.4 light on the A500 configuration (21 Dec 2026)
+
+The price a node of the four changes since Willi II.2 light (TTEval, GradedThreats, Razoring,
+SecondFit), measured as for Willi II.3 light above:
+
+| Phase | Depth | Clocks a node, Willi II.2 light | Willi II.4 light | Ratio | Nodes, II.4 / II.2 | Budget, II.4 (II.2: 3,244) |
+|---|---|---|---|---|---|---|
+| 0-6 | 5 | 22,947.4 | 22,871.9 | 0.9967 | 0.978 | 3,255 |
+| 7-10 | 4 | 20,837.0 | 20,889.9 | 1.0025 | 0.804 | 3,236 |
+| 11-24 | 4 | 21,653.3 | 22,694.4 | 1.0481 | 0.633 | 3,095 |
+
+Razoring saves nodes of the main search, which are dearer than the quiescence's, so a node costs less
+on average with it (0.968, 0.946 and 0.967 times, on top of TTEval and GradedThreats).
+
+Self-play in the A500 configuration at equal 68000 time, exact node stop, every match registered
+before its first game on openings of its own; the budgets by phase follow from the clocks a node:
+
+| Match | Games | Score | Elo | Pairs 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|---|
+| SecondFit on II.2 light | 5,000 | 0.543 | +30.2 [+21.7, +38.8] | [308, 366, 880, 476, 470] |
+| TTEval, GradedThreats, SecondFit v II.2 light | 5,000 | 0.613 | +80.0 [+71.2, +88.8] | [206, 292, 835, 499, 668] |
+| Razoring on TTEval and GradedThreats | 4,500 | 0.528 | +19.4 [+11.1, +27.7] | [234, 385, 831, 496, 304] |
+| Razoring on the three | 5,000 | 0.534 | +23.5 [+15.4, +31.7] | [277, 410, 905, 514, 394] |
+| the four v II.2 light | 5,000 | 0.636 | +96.9 [+88.1, +105.8] | [167, 268, 826, 517, 722] |
+| the first fit's end-game values in the four | 10,000 | 0.488 | -8.1 [-13.9, -2.3] | [730, 975, 1723, 942, 630] |
+| pruning by "improving" on TTEval and GradedThreats | 9,000 | 0.495 | -3.2 [-9.1, +2.8] | [596, 842, 1635, 902, 525] |
+| **Willi II.4 light v II.2 light, fixed sample (the release figure)** | 20,000 | @SCORE@ | **@ELO@** | @PENTA@ |
+
+These are gains over the project's own versions; they are not rating gains against other programs.
+
+The second fit on games against other programs, none of them in the fit: the mean squared error of the
+game results on quiet positions, the scale K fitted for each set of weights, the interval from 2,000
+bootstrap samples of whole games.
+
+| Games | Positions | First fit | Second fit | Change |
+|---|---|---|---|---|
+| 3,561 ranking games, the project's programs v others | 119,186 | 0.127563 | 0.126553 | -0.79 % [-1.21, -0.33] |
+| 1,395 ranking games between other programs | 47,474 | 0.121428 | 0.121204 | -0.18 % [-0.95, +0.59] |
+| 34,229 games of Willi I v Stockfish 11 and 19 | 1,124,915 | 0.124009 | 0.121502 | -2.02 % [-2.19, -1.84] |
+| the last, phase 11-24 | 484,115 | 0.181235 | 0.174433 | -3.75 % [-3.95, -3.55] |
+| the last, phase 1-6 (end games) | 454,067 | 0.072277 | 0.072921 | **+0.89 %** [+0.63, +1.15] |
+
+@SUITETABLE@
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
