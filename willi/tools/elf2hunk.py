@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""elf2hunk: an AmigaDOS executable (hunk file) from a 68000 ELF linked by amiga/link.ld.
+
+  python3 tools/elf2hunk.py PROGRAM.elf OUT [--check OTHER.elf CODE_SHIFT BSS_SHIFT]
+
+The ELF is a static link with its relocations kept (ld --emit-relocs), the code (text, read-only
+data, data) at address 0 and the BSS at BSS_BASE, apart from it (amiga/link.ld). The hunk file
+has two hunks, the form AmigaDOS's LoadSeg() reads (The AmigaDOS Manual, 3rd ed., Bantam 1991,
+"The Amiga Binary File Structure"):
+
+  HUNK_HEADER (0x3F3)   no resident libraries; table size 2, hunks 0 to 1; their sizes in longs
+  HUNK_CODE   (0x3E9)   hunk 0: the code image, padded to a long
+  HUNK_RELOC32 (0x3EC)  for each target hunk: the count, the hunk, the offsets of the longs in
+                        hunk 0 to which LoadSeg adds that hunk's address; a zero count ends it
+  HUNK_END    (0x3F2)
+  HUNK_BSS    (0x3EB)   hunk 1: its size in longs
+  HUNK_END
+
+Every R_68K_32 relocation of the code becomes a RELOC32 entry. Its long holds the target's
+address as linked; an address in [0, code size] is hunk 0's and stays, one in [BSS_BASE,
+BSS_BASE + BSS size] is hunk 1's and becomes its offset there. Program-counter-relative
+relocations need no entry, but one that reaches from the code into the BSS cannot be loaded
+(the hunks lie wherever LoadSeg puts them) and is an error, as is any other kind.
+
+--check: the same program linked once more with the code CODE_SHIFT bytes and the BSS BSS_SHIFT
+bytes higher (amiga/build.py links both). Every long that differs between the two links must be
+a relocation entry found here, shifted by its own hunk's amount, and no other byte may differ:
+an independent check that the relocation list is complete and assigns each long the right hunk.
+
+Our own code, MIT licence.
+"""
+import struct
+import sys
+
+BSS_BASE = 0x800000
+HUNK_HEADER, HUNK_CODE, HUNK_BSS, HUNK_RELOC32, HUNK_END = 0x3F3, 0x3E9, 0x3EB, 0x3EC, 0x3F2
+SHT_PROGBITS, SHT_SYMTAB, SHT_RELA, SHT_NOBITS = 1, 2, 4, 8
+SHF_ALLOC = 2
+R_68K_NONE, R_68K_32, R_68K_PC32, R_68K_PC16, R_68K_PC8 = 0, 1, 4, 5, 6
+
+
+class Elf:
+    """The sections of a 32-bit big-endian m68k ELF file."""
+
+    def __init__(self, path):
+        with open(path, "rb") as f:
+            self.data = d = f.read()
+        if d[:4] != b"\x7fELF" or d[4] != 1 or d[5] != 2:
+            raise SystemExit("elf2hunk: %s: not a 32-bit big-endian ELF file" % path)
+        machine = struct.unpack_from(">H", d, 18)[0]
+        if machine != 4:
+            raise SystemExit("elf2hunk: %s: not an m68k ELF file (machine %d)" % (path, machine))
+        shoff, = struct.unpack_from(">I", d, 32)
+        shentsize, shnum, shstrndx = struct.unpack_from(">HHH", d, 46)
+        self.sections = []
+        for i in range(shnum):
+            name, typ, flags, addr, off, size, link, info, align, entsize = \
+                struct.unpack_from(">10I", d, shoff + i * shentsize)
+            self.sections.append(dict(name=name, type=typ, flags=flags, addr=addr, off=off, size=size,
+                                      link=link, info=info, entsize=entsize))
+        strtab = self.sections[shstrndx]
+        for s in self.sections:
+            o = strtab["off"] + s["name"]
+            s["name"] = d[o:d.index(b"\0", o)].decode()
+
+    def symbols(self, symtab):
+        s = self.sections[symtab]
+        return [struct.unpack_from(">IIIBBH", self.data, s["off"] + i * 16) for i in range(s["size"] // 16)]
+
+
+def image(elf):
+    """The code image (from address 0) and the BSS size, from the allocated sections."""
+    code, bss_end = bytearray(), BSS_BASE
+    for s in sorted((s for s in elf.sections if s["flags"] & SHF_ALLOC and s["size"]), key=lambda s: s["addr"]):
+        if s["type"] == SHT_NOBITS:
+            if s["addr"] < BSS_BASE:
+                raise SystemExit("elf2hunk: %s (no bits) lies below the BSS base" % s["name"])
+            bss_end = max(bss_end, s["addr"] + s["size"])
+            continue
+        if s["addr"] >= BSS_BASE:
+            raise SystemExit("elf2hunk: %s (with contents) lies in the BSS range" % s["name"])
+        if s["addr"] < len(code):
+            raise SystemExit("elf2hunk: %s overlaps the section before it" % s["name"])
+        code += bytes(s["addr"] - len(code))
+        code += elf.data[s["off"]:s["off"] + s["size"]]
+    code += bytes(-len(code) % 4)
+    return code, bss_end - BSS_BASE
+
+
+def relocations(elf, code, bss_size):
+    """{offset in the code: target hunk}, with the code's longs rewritten to hunk offsets."""
+    relocs = {}
+    for rs in elf.sections:
+        if rs["type"] != SHT_RELA:
+            continue
+        target = elf.sections[rs["info"]]
+        if not (target["flags"] & SHF_ALLOC) or target["type"] == SHT_NOBITS:
+            continue                    # relocations of debugging sections or of the BSS (none)
+        syms = elf.symbols(rs["link"])
+        for i in range(rs["size"] // 12):
+            r_offset, r_info, r_addend = struct.unpack_from(">IIi", elf.data, rs["off"] + i * 12)
+            kind, sym = r_info & 0xFF, r_info >> 8
+            if not target["addr"] <= r_offset < target["addr"] + target["size"]:
+                raise SystemExit("elf2hunk: relocation at %#x outside %s" % (r_offset, target["name"]))
+            if kind == R_68K_NONE:
+                continue
+            if kind in (R_68K_PC32, R_68K_PC16, R_68K_PC8):
+                dest = (syms[sym][1] + r_addend) & 0xFFFFFFFF
+                if not 0 <= dest <= len(code):
+                    raise SystemExit("elf2hunk: a PC-relative reference at %#x reaches %#x, outside the code hunk"
+                                     % (r_offset, dest))
+                continue
+            if kind != R_68K_32:
+                raise SystemExit("elf2hunk: relocation type %d at %#x cannot be expressed as a hunk relocation"
+                                 % (kind, r_offset))
+            if r_offset & 1:
+                raise SystemExit("elf2hunk: a 32-bit relocation at the odd address %#x" % r_offset)
+            v, = struct.unpack_from(">I", code, r_offset)
+            if v <= len(code):
+                relocs[r_offset] = 0
+            elif BSS_BASE <= v <= BSS_BASE + bss_size:
+                relocs[r_offset] = 1
+                struct.pack_into(">I", code, r_offset, v - BSS_BASE)
+            else:
+                raise SystemExit("elf2hunk: the long at %#x (%#x) points into neither hunk" % (r_offset, v))
+    return relocs
+
+
+def hunk_file(code, bss_size, relocs):
+    longs = lambda *v: struct.pack(">%dI" % len(v), *v)
+    out = longs(HUNK_HEADER, 0, 2, 0, 1, len(code) // 4, (bss_size + 3) // 4)
+    out += longs(HUNK_CODE, len(code) // 4) + bytes(code)
+    if relocs:
+        out += longs(HUNK_RELOC32)
+        for hunk in (0, 1):
+            offs = sorted(o for o, h in relocs.items() if h == hunk)
+            if offs:
+                out += longs(len(offs), hunk, *offs)
+        out += longs(0)
+    out += longs(HUNK_END, HUNK_BSS, (bss_size + 3) // 4, HUNK_END)
+    return out
+
+
+def read_hunks(blob):
+    """The hunks of a hunk file as written here: ([code bytes, BSS size], {(offset): hunk})
+    (for the tests: a second reading by a separate path)."""
+    pos = 0
+
+    def take():
+        nonlocal pos
+        v, = struct.unpack_from(">I", blob, pos)
+        pos += 4
+        return v
+    if take() != HUNK_HEADER or take() != 0:
+        raise ValueError("not a hunk file without resident libraries")
+    n, first, last = take(), take(), take()
+    sizes = [take() & 0x3FFFFFFF for _ in range(last - first + 1)]
+    hunks, relocs, i = [], {}, 0
+    while pos < len(blob):
+        t = take() & 0x3FFFFFFF
+        if t == HUNK_CODE:
+            k = take()
+            hunks.append(bytes(blob[pos:pos + 4 * k]))
+            pos += 4 * k
+        elif t == HUNK_BSS:
+            hunks.append(4 * take())
+        elif t == HUNK_RELOC32:
+            while True:
+                c = take()
+                if c == 0:
+                    break
+                h = take()
+                for _ in range(c):
+                    relocs[(i, take())] = h
+        elif t == HUNK_END:
+            i += 1
+        else:
+            raise ValueError("unknown hunk type %#x" % t)
+    if [len(h) // 4 if isinstance(h, bytes) else h // 4 for h in hunks] != sizes:
+        raise ValueError("the header's sizes differ from the hunks'")
+    return hunks, relocs
+
+
+def check(code, relocs, other_path, code_shift, bss_shift):
+    """The second link against the first: see the module's description."""
+    other = Elf(other_path)
+    o_code = bytearray()
+    for s in sorted((s for s in other.sections if s["flags"] & SHF_ALLOC and s["size"]
+                     and s["type"] != SHT_NOBITS), key=lambda s: s["addr"]):
+        o_code += bytes(s["addr"] - code_shift - len(o_code))
+        o_code += other.data[s["off"]:s["off"] + s["size"]]
+    o_code += bytes(-len(o_code) % 4)
+    if len(o_code) != len(code):
+        raise SystemExit("elf2hunk --check: the two links' code differs in size")
+    expect = bytearray(code)
+    for off, hunk in relocs.items():
+        v, = struct.unpack_from(">I", expect, off)
+        struct.pack_into(">I", expect, off, v + (code_shift if hunk == 0 else BSS_BASE + bss_shift))
+    if expect != o_code:
+        first = next(i for i in range(len(o_code)) if expect[i] != o_code[i])
+        raise SystemExit("elf2hunk --check: the second link differs at %#x from the relocations' prediction" % first)
+
+
+def main(argv):
+    if len(argv) not in (3, 7) or (len(argv) == 7 and argv[3] != "--check"):
+        raise SystemExit(__doc__.split("\n\n")[1])
+    elf = Elf(argv[1])
+    code, bss_size = image(elf)
+    relocs = relocations(elf, code, bss_size)
+    if len(argv) == 7:
+        check(code, relocs, argv[4], int(argv[5], 0), int(argv[6], 0))
+    blob = hunk_file(code, bss_size, relocs)
+    hunks, back = read_hunks(blob)
+    if hunks[0] != bytes(code) or back != {(0, o): h for o, h in relocs.items()}:
+        raise SystemExit("elf2hunk: the file does not read back as written")
+    with open(argv[2], "wb") as f:
+        f.write(blob)
+    print("elf2hunk: %s: code %d bytes, BSS %d bytes, %d relocations (%d to the code, %d to the BSS), file %d bytes"
+          % (argv[2], len(code), bss_size, len(relocs), sum(1 for h in relocs.values() if h == 0),
+             sum(1 for h in relocs.values() if h == 1), len(blob)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

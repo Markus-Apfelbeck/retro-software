@@ -13,7 +13,10 @@
 #     the 68000, 68010, 68020, 68030 and 68040 models of tools/m68k-run, in C, with each routine beside its
 #     C on every call, and with the routines alone, node for node the host's (tests/m68k/run.py): the
 #     light profile on the 68000 and 68010 (also in a 512 KB machine), the full one on the 68020 to
-#     68040, and Willi I with every routine beside its C on the 68000, 68030 and 68040.
+#     68040, and Willi I with every routine beside its C on the 68000, 68030 and 68040; then the
+#     A500 program (amiga/build.py: its AmigaDOS executable and bootable disk) and the same program
+#     on the 68000 model with 1 MB, its game (amiga/test.py) and its bench signature;
+#   - the A500 program's front end on the host, its game (amiga/test.py);
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
 #   sh willi/build.sh            (from anywhere)
@@ -59,6 +62,13 @@ check build-light default "Willi II light" $STRICT -Wno-long-long -DWILLI_PROFIL
 check build-dnix dnix "Willi II light" $STRICT -DDNIX
 check build-willi1 default "Willi I" $STRICT -Wno-long-long -DWILLI_PROFILE=0
 check build-willi1-dnix dnix "Willi I" $STRICT -DDNIX -DWILLI_PROFILE=0
+# The A500 program's front end on the host (the light profile, its 256 KB table): every kind of
+# move for both colours and every end of a game, as amiga/test.py types them at "willi play"
+mkdir -p build-a500
+$CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -o build-a500/willi \
+  amiga/a500.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
+python3 -I -B amiga/test.py build-a500/willi > build-a500/test.txt || { cat build-a500/test.txt; exit 1; }
+tail -1 build-a500/test.txt
 
 if command -v m68k-linux-gnu-as > /dev/null 2>&1; then
   mkdir -p build/gas
@@ -82,6 +92,15 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   python3 -I -B tests/m68k/run.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run \
     --host build/willi > build/m68k.txt || { cat build/m68k.txt; exit 1; }
   tail -9 build/m68k.txt   # the clocks of the five models, the memory of the 512 KB run, the verdict
+  # CalcSim Chess Amiga 500: the AmigaDOS program, its disk, and the same program on the 68000
+  # model with 1 MB (amiga/build.py); its game there as on the host, and its bench signature
+  python3 -I -B amiga/build.py --cc m68k-linux-gnu-gcc --out build-amiga > build/amiga.txt || { cat build/amiga.txt; exit 1; }
+  python3 -I -B amiga/test.py build-amiga/willi-m68k.elf ../tools/m68k-run/target/release/m68k-run \
+    > build-amiga/test.txt || { cat build-amiga/test.txt; exit 1; }
+  tail -1 build-amiga/test.txt
+  ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
+  grep -q "nodes 51099 signature 40a5932c" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II light with 256 KB on the 68000 model"
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
   exit 1

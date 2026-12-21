@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""build: CalcSim Chess Amiga 500 -- the AmigaDOS program and its bootable disk.
+
+  python3 amiga/build.py [--cc m68k-linux-gnu-gcc] [--out DIR]
+
+Builds, from the tree's engine and amiga/:
+
+  DIR/willi.elf       the program as linked (code at 0, BSS at 0x800000, relocations kept)
+  DIR/willi           the AmigaDOS executable (tools/elf2hunk.py; the relocations checked
+                      against a second link with both hunks moved)
+  DIR/calcsim-chess-a500.adf
+                      an 880 KB OFS disk that boots Kickstart 1.3 into the game: c/willi and
+                      s/startup-sequence ("willi play"), nothing else (tools/mkadf.py)
+  DIR/willi-m68k.elf  the same program with tests/m68k's start-up code and system calls, for
+                      tools/m68k-run's 68000 model (amiga/test.py)
+
+The engine is built as run.py builds the 68000's 512 KB runs: the light profile (c/config.h's
+default for a 68000 target), the 68000 routines alone (-DASM68K), GCC with
+-fno-store-merging; the table is 256 KB (-DWILLI_TT_KB=256), the size the A500's megabyte
+leaves room for. The engine's clock is dos DateStamp() (amiga/amigaos.c), read as clocks at
+7 MHz so that the test library's gettimeofday() serves it unchanged.
+
+The products are reproducible: the same sources and compiler give the same bytes; their SHA-256
+sums are printed and written to DIR/SHA256SUMS.
+
+Our own code, MIT licence.
+"""
+import argparse
+import concurrent.futures
+import hashlib
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WILLI = os.path.dirname(HERE)
+M68K = os.path.join(WILLI, "tests", "m68k")
+sys.path.insert(0, M68K)
+import run  # noqa: E402  (the 68k test build's flags, core list and routine set)
+
+TT_KB = 256
+STARTUP = b"willi play\n"
+CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
+ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB]
+
+
+def sh(cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("build.py: %s\n%s%s" % (" ".join(cmd), r.stdout, r.stderr))
+    return r.stdout
+
+
+def compile_all(cc, d, target):
+    """The objects of one target ("amiga" or "m68k"): engine, routines, front end, library."""
+    os.makedirs(d, exist_ok=True)
+    amiga = target == "amiga"
+    defs = ["-DWILLI_M68K_HZ=7000000ul"] + (["-DWILLI_AMIGA", "-DWILLI_SYS_EXTERN"] if amiga else [])
+    cflags = [cc] + ENGINE_FLAGS + run.COMMON + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
+                                                 "-I" + HERE] + defs
+    jobs = []
+    for name in run.CORE:
+        jobs.append(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", os.path.join(d, name + ".o")])
+    jobs.append(cflags + ["-c", os.path.join(HERE, "a500.c"), "-o", os.path.join(d, "a500.o")])
+    jobs.append([cc] + ENGINE_FLAGS[:2] + run.COMMON + defs + ["-fno-builtin", "-fno-tree-loop-distribute-patterns",
+                                                               "-c", os.path.join(M68K, "libc.c"), "-o",
+                                                               os.path.join(d, "libc.o")])
+    if amiga:
+        jobs.append(cflags + ["-c", os.path.join(HERE, "amigaos.c"), "-o", os.path.join(d, "amigaos.o")])
+        jobs.append([cc, "-m68000", "-c", "-Wa,--register-prefix-optional", os.path.join(HERE, "amigaos.s"),
+                     "-o", os.path.join(d, "start.o")])
+    else:
+        jobs.append([cc, "-m68000", "-c", "-Wa,--register-prefix-optional", os.path.join(M68K, "crt0.s"),
+                     "-o", os.path.join(d, "start.o")])
+    sdir = os.path.join(WILLI, "m68k", "68000")
+    for s in sorted(os.listdir(sdir)):
+        text = sh([sys.executable, "-I", "-B", os.path.join(WILLI, "m68k", "gen", "dnix2gas.py"), os.path.join(sdir, s)])
+        src = os.path.join(d, s)
+        with open(src, "w") as f:
+            f.write(text)
+        jobs.append([cc, "-m68000", "-c", "-Wa,--register-prefix-optional", src, "-o", os.path.join(d, "asm_" + s[:-2] + ".o")])
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        list(pool.map(sh, jobs))
+    objs = [os.path.join(d, "start.o")] + sorted(os.path.join(d, f) for f in os.listdir(d)
+                                                 if f.endswith(".o") and f != "start.o")
+    return objs
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--cc", default="m68k-linux-gnu-gcc")
+    ap.add_argument("--out", default=os.path.join(WILLI, "build-amiga"))
+    a = ap.parse_args()
+    out = os.path.abspath(a.out)
+    os.makedirs(out, exist_ok=True)
+
+    objs = compile_all(a.cc, os.path.join(out, "obj-amiga"), "amiga")
+    elf, elf2 = os.path.join(out, "willi.elf"), os.path.join(out, "willi-moved.elf")
+    link = [a.cc, "-m68000", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
+            "-Wl,--emit-relocs,-N,--build-id=none,--no-warn-rwx-segments"]
+    sh(link + ["-o", elf] + objs)
+    sh(link + ["-Wl,-Ttext=%#x,-Tbss=%#x" % (CODE_SHIFT, 0x800000 + BSS_SHIFT), "-o", elf2] + objs)
+    hunk = os.path.join(out, "willi")
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), elf, hunk, "--check", elf2,
+              str(CODE_SHIFT), str(BSS_SHIFT)]).strip())
+
+    startup = os.path.join(out, "startup-sequence")
+    with open(startup, "wb") as f:
+        f.write(STARTUP)
+    adf = os.path.join(out, "calcsim-chess-a500.adf")
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkadf.py"), adf, "CalcSim Chess",
+              "c/willi=" + hunk, "s/startup-sequence=" + startup]).strip())
+
+    mobjs = compile_all(a.cc, os.path.join(out, "obj-m68k"), "m68k")
+    melf = os.path.join(out, "willi-m68k.elf")
+    sh([a.cc, "-m68000", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(M68K, "link.ld"),
+        "-Wl,-N,--build-id=none,--no-warn-rwx-segments", "-o", melf] + mobjs)
+
+    sums = []
+    for p in (hunk, adf, melf):
+        with open(p, "rb") as f:
+            sums.append("%s  %s" % (hashlib.sha256(f.read()).hexdigest(), os.path.basename(p)))
+    with open(os.path.join(out, "SHA256SUMS"), "w") as f:
+        f.write("\n".join(sums) + "\n")
+    print("\n".join(sums))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
