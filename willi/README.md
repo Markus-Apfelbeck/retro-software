@@ -176,7 +176,7 @@ screen is the same, character for character).
 `e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
 `fen FEN`, `engine white|black|none`, `time S`, `depth D`, `position`, `board` and `quit`. The
 program announces checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient
-material. At the CLI, `willi bench D`, `willi nps S [-b]` and `willi mem` measure. The program
+material. At the CLI, `willi bench D`, `willi benchnodes N`, `willi nps S [-b]` and `willi mem` measure. The program
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
 

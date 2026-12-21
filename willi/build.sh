@@ -5,7 +5,7 @@
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
-#     each profile (c/config.h: Willi II full, Willi II light, Willi I);
+#     each profile (c/config.h: Willi III full, Willi II.1 light, Willi I);
 #   - each build against its version in tests/signatures.json: bench positions to fixed depths,
 #     the perft suite, the tree self-test and the search's A/B test, node for node;
 #   - if GNU as for m68k is installed (binutils-m68k-linux-gnu), the routine sets assemble;
@@ -106,8 +106,11 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     > build-amiga/test.txt || { cat build-amiga/test.txt; exit 1; }
   tail -1 build-amiga/test.txt
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
-  grep -q "nodes 51099 signature 40a5932c" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II light with 256 KB on the 68000 model"
+  grep -q "nodes 51099 signature 40a5932c" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not the light profile with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  # the bench to a fixed depth never stops; Willi II.1 light differs from Willi II light where a search is stopped
+  ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
+  grep -q "nodes 46110 signature bcf46fef" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.1 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.1 light with 256 KB on the 68000 model"
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
   exit 1

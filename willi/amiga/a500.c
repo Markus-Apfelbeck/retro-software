@@ -11,6 +11,7 @@
  *
  *   willi bench D [HashKB=N]   the bench positions to depth D (tests/signatures.json):
  *                              "bench total dD nodes N signature S", then the searches' time
+ *   willi benchnodes N [HashKB=N]  the same, each position stopped after N nodes ("nN")
  *   willi nps SECS [HashKB=N] [-b]
  *                              one search of the start position for SECS seconds: nodes, depth,
  *                              time, nodes a second; -b: with the display's bitplanes off
@@ -178,9 +179,11 @@ static void report(const char *line)
 
 /* ---- bench, nps, mem ---- */
 
-static int cmd_bench(int depth)
+/* The bench positions to depth D, or (depth 0) each until it has spent max_nodes nodes: as uci/main.c's
+ * bench and benchnodes, whose signatures (tests/signatures.json) the program must reproduce. */
+static int cmd_bench(int depth, u64 max_nodes)
 {
-    char line[120];
+    char line[120], tag[24];
     SearchLimits lim;
     SearchResult res;
     u64 total = 0;
@@ -191,7 +194,13 @@ static int cmd_bench(int depth)
 
     memset(&lim, 0, sizeof lim);
     lim.max_depth = depth;
+    lim.max_nodes = max_nodes;
     lim.quiet = 1;
+    if (max_nodes) {
+        tag[0] = 'n';
+        u64_to_str(max_nodes, tag + 1);
+    } else
+        sprintf(tag, "d%d", depth);
     for (i = 0; bench_fens[i]; i++) {
         set_fen(&board, bench_fens[i]);
         search_clear();
@@ -204,7 +213,7 @@ static int cmd_bench(int depth)
         sig = sig * 31u + (u32)res.score;
     }
     u64_to_str(total, num);
-    sprintf(line, "bench total d%d nodes %s signature %08lx", depth, num, (unsigned long)sig);
+    sprintf(line, "bench total %s nodes %s signature %08lx", tag, num, (unsigned long)sig);
     sprintf(line + strlen(line), " search %ld ms %lu nodes/s", ms, per_second((unsigned long)total, ms));
     report(line);
     return 0;
@@ -559,7 +568,11 @@ static int dispatch(int argc, char **argv)
 {
     if (argc >= 3 && strcmp(argv[1], "bench") == 0) {
         table_from_args(argc, argv, 3);
-        return cmd_bench(atoi(argv[2]));
+        return cmd_bench(atoi(argv[2]), 0);
+    }
+    if (argc >= 3 && strcmp(argv[1], "benchnodes") == 0 && atol(argv[2]) > 0) {
+        table_from_args(argc, argv, 3);
+        return cmd_bench(0, (u64)atol(argv[2]));
     }
     if (argc >= 3 && strcmp(argv[1], "nps") == 0) {
         int i, blank = 0;
