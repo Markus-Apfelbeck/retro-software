@@ -61,7 +61,7 @@ margin a ply (released 100); `LMRK`, ten times the divisor k of the late-move re
 | zx5-rfpd4-10s | RFPD 4 (prune one ply deeper) | 200 | 0.4875 | −8.7 [−22.0, +4.6] | H0, 06:56 |
 | zx5-rfpm75-10s | RFPM 75 (smaller margin) | 457 | 0.4841 | −11.0 [−25.4, +3.3] | H0, 07:41 |
 | zx5-lmrk20-10s | LMRK 20 (more reduction) | 1,041 | 0.4928 | −5.0 [−16.4, +6.4] | H0, 08:22 |
-| zx5-lmrk30-10s | LMRK 30 (less reduction) | 553 so far | 0.5059 | +4.1 [−11.1, +19.3] | open |
+| zx5-lmrk30-10s | LMRK 30 (less reduction) | 668 | 0.5026 | +1.8 [−12.1, +15.7] | stopped without a verdict, 09:46 (LLR −0.63) |
 
 Readings:
 
@@ -70,8 +70,13 @@ Readings:
 - Pruning more (RFPD 4, RFPM 75) and reducing more (LMRK 20) all lean negative; none reaches a verdict of harm, but
   none shows a gain. The released values were not tuned at the Z80's budget, yet no change of them in either
   direction has shown a gain so far.
-- LMRK 35 and 40 (still less reduction) were built (commit `3222b8a`) and not registered: they wait for the LMRK 30
-  verdict to point that way.
+- LMRK 30 was stopped by the coordinator without a verdict at 668 pairs, +1.8 [−12.1, +15.7], LLR −0.63 (bounds ±2.94).
+  At about 350 games an hour it would have held its place for hours, its trend ran toward 0, and the three
+  neighbouring screens showed the knob flat; the place went to the evaluation screen FRTM (part 4), the only lead with
+  a measured signal. Neither H0 nor H1 is claimed. Its last chunk had not started when it was cancelled; no game was
+  lost.
+- LMRK 35 and 40 (still less reduction) were built (commit `3222b8a`) and not registered: LMRK 30 gave no direction
+  to follow.
 - Late-move pruning (`FLMP`) does not fit the 128K's program window and was dropped without a screen.
 - A contempt term (draws scored below zero for the side that leads) was considered for the 16 + 9 + 4 drawn games of
   1.1 and not built: in a match against the released engine it would be measured against an equal opponent, where its
@@ -185,7 +190,7 @@ computed independently in python-chess, on 200 positions:
 If the screen ends in H0, the evaluation line stops for this week. If it ends in H1, a confirmation follows on the exact
 bytes of the release candidate against the released engine, and only the confirmation's figures are quoted.
 
-Result: open.
+Started on 21 December at 09:46. Result: open.
 
 ---
 
@@ -193,8 +198,9 @@ Result: open.
 
 - **H0:** RFPD 4 (−8.7), RFPM 75 (−11.0), LMRK 20 (−5.0); before the week, the refit of the existing tables
   (`xnn-lean3-2k`, −8.7).
+- **Stopped without a verdict:** LMRK 30 at 668 pairs, +1.8 [−12.1, +15.7], LLR −0.63 (the place went to FRTM).
 - **Dropped before a screen:** `FLMP` (does not fit the window); contempt (no fair opponent for a screen); LMRK 35
-  and 40 (waiting on LMRK 30).
+  and 40 (no direction from LMRK 30).
 - **Build mistakes:** the first builds of the knob screens carried `FTTE=1` by mistake. They were rebuilt without it
   before any game.
 - **Process:** the first four registrations took opening lines that the MSX lane had planned to use. That lane moved its
@@ -202,8 +208,9 @@ Result: open.
   another lane's referee for about two minutes and then lifted; signals now go only to processes whose parent has been
   checked.
 - **Wrong expectations:** that re-tuning the selectivity at the Z80's own budget would gain (three of four knobs H0, one
-  open); that the classical evaluation terms would explain a large part of the errors (about 1 % of the cross-entropy).
+  stopped without a verdict); that the classical evaluation terms would explain a large part of the errors (about 1 % of the cross-entropy).
 
 ## Update log
 
 - 21 Dec 2026, 08:57 UTC: file started; Santa Week parts 1 to 4 (selectivity screens, evaluation fit, FRTM registered).
+- 21 Dec 2026, 09:47 UTC: LMRK 30 stopped by the coordinator without a verdict at 668 pairs, +1.8 [−12.1, +15.7], LLR −0.63; FRTM's screen started.
