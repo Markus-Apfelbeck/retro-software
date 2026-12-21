@@ -210,10 +210,13 @@ test harness reads without reading the screen.
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
 a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
-**The disks.** `amiga/images/calcsim-chess-a500-2026.4.adf` is the disk this tree builds, byte for
-byte: CalcSim Chess Amiga 500 2026.4, engine Willi II.2 light, whose search `build.sh` checks on the
-68000 model (bench 4 89c58a1c, benchnodes 5000 6527025f). The earlier released disks are
-`amiga/images/calcsim-chess-a500-2026.2.adf`, CalcSim Chess Amiga 500 2026.2, engine Willi II.1
+**The disks.** `amiga/images/calcsim-chess-a500-2026.5.adf` is the disk this tree builds, byte for
+byte: the build image of the tree of Willi III.2, not a release. Its engine is Willi II.2 light, the
+search of the released disk 2026.4, which `build.sh` checks on the 68000 model (bench 4 89c58a1c,
+benchnodes 5000 6527025f); its bytes differ from 2026.4's because the search code is shared with
+the full profile, which Willi III.2 changed. The released disks are
+`amiga/images/calcsim-chess-a500-2026.4.adf`, CalcSim Chess Amiga 500 2026.4, engine Willi II.2
+light, `amiga/images/calcsim-chess-a500-2026.2.adf`, CalcSim Chess Amiga 500 2026.2, engine Willi II.1
 light, and `amiga/images/calcsim-chess-a500-2026.1.adf`, 2026.1, engine Willi II light; each is
 rebuilt byte for byte from the tree of its release. `amiga/images/calcsim-chess-a500-2026.3.adf`
 was the build image of the tree of Willi III.1 (engine Willi II.1 light, the search of 2026.2): it
