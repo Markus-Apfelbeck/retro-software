@@ -11,6 +11,30 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi II.1 light, 21 Dec 2026
+
+Willi II.1 light changes the light profile, the default for the 68000, the 68010 and the DIAB DS90,
+and with it the engine of CalcSim Chess Amiga 500; the full profile (Willi III) and Willi I are
+unchanged.
+
+- **PartialRoot on** (UCI option PartialRoot): when the clock or a node limit stops an iteration,
+  Willi used to play the move of the last iteration it had finished. In games with a node budget the
+  last finished iteration ended at a median 61 % of the budget (quartiles 42 % and 79 %), so about
+  two fifths of every move's nodes went into an iteration whose result was not used. Now, where the stopped iteration has searched a root move to its end above the
+  previous best (a full window at the iteration's depth, not the root's internal deepening), that
+  move is played; its expected reply is not known, so no ponder move is given. The rule is the
+  "partial iteration" of Slate and Atkin's CHESS 4.5.
+- **Against Willi II light as released** (retro-software #106), both the light profile with the
+  A500's 256 KB table, 3,500 nodes a move (the A500's 15 s), registered before its first game
+  (calcsim-native prereg/willi-confirm-light211), on openings no earlier test of PartialRoot had
+  played: 17,374 games, score 0.559, **+41.1 Elo [+37.1, +45.0]** (SPRT H0 0, H1 5: accepted).
+- **Signatures:** the fixed-depth bench is unchanged (it never stops in an iteration). The new
+  `willi benchnodes N` stops each bench position after N nodes: Willi II.1 light n5000 46,110 nodes
+  bcf46fef (DS90 configuration 45,247 nodes 3b734fee); Willi II light, the same build with
+  PartialRoot=false, b367ef3e (31e6cf3d).
+- **Same nodes**, CalcSim Chess Amiga 500: the board is built in memory and written with one dos
+  `Write()` (README section "CalcSim Chess Amiga 500", with the measured time per move).
+
 ## Willi III, 19 Dec 2026
 
 Willi III changes the full profile, the default for the 68020 and later; the light profile (the
