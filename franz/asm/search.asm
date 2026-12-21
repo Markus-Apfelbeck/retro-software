@@ -39,6 +39,16 @@ CALL    LDY <CHILD
         BRA CA0A
 CA0     CLRB
 CA0A    STB QPLY,Y
+        LDD <ALPHA              ; the rest is fetched by QFETCH, if the static score does not end the node
+        NEGATE
+        STD BETA,Y
+        LDA <CHILD
+        PSHS DP
+        TFR A,DP
+        BSR QSEA
+        PULS DP
+        NEGATE
+        RTS
         IF H6309
 CA1     LDD <BETA
         NEGD
@@ -70,7 +80,7 @@ CA1     LDD <BETA
         LDA <CHILD
         PSHS DP
         TFR A,DP
-        BSR SEARCH
+        JSR SEARCH
         PULS DP
         IF H6309
         NEGD
@@ -81,8 +91,78 @@ CA1     LDD <BETA
         ENDIF
         RTS
 
+; QFETCH: the lists' ends and alpha from the parent's page. X = that page, D = alpha. (Clobbers W.)
+QFETCH  MACRO
+        LDX <PARENT
+        IF H6309
+        LDQ LEND,X              ; and SEND
+        STQ <LEND
+        ELSE
+        LDD LEND,X
+        STD <LEND
+        LDD SEND,X
+        STD <SEND
+        ENDIF
+        LDD BETA,X
+        NEGATE
+        STD <ALPHA
+        ENDM
+
+; QSEA: the quiescence node in DP, below a full-width node or one in check. BETA is set, LEND, SEND and ALPHA are not.
+QSEA    CLR <PKNOWN
+        DEC >NLEFT
+        BNE QA0
+        JSR CLOCK
+QA0     LDA <HMC
+        CMPA #4
+        BHS QA5
+QA1     LDA <QPLY
+        BNE QA2
+        JSR INCHECK
+        BNE QA6
+QA2     EQU *
+        IF QUIETT
+        QFETCH
+        JSR PROBE               ; every entry is deep enough here
+        BEQ QA2A
+        LDD <SCORE
+        RTS
+QA2A    EQU *
+        ENDIF
+        JSR EVAL
+        CMPD <BETA
+        BGE QA9
+        STD <STAND
+        QFETCH
+        CMPD <STAND
+        BGE QA3
+        LDD <STAND
+        STD <ALPHA
+QA3     LDA <QPLY
+        LBEQ QN3
+        JSR INCHECK
+        LBEQ QN3
+        LBRA QNCHK
+QA5     CMPA #100
+        BLO QA5A
+        JSR INCHECK
+        BEQ QADRAW
+QA5A    JSR REPEAT
+        BEQ QA1
+QADRAW  CLRA
+        CLRB
+QA9     RTS
+QA6     QFETCH                  ; the reply to a check: every answer, no standing pat
+        JSR NODESET
+        LBNE EVAL
+        LDA #F_CHECK
+        STA <NFLAGS
+        JSR NOKILL
+        JSR GENEVA
+        JMP LOOP
+
 ; ==== SEARCH ==========================================================================================================
-; The node in DP: its state (make), ALPHA, BETA, DEPTH, LEND, SEND, QPLY. Out: D = the score, within the window or at its
+; The full-width node in DP: its state (make), ALPHA, BETA, DEPTH, LEND, SEND. Out: D = the score, within the window or at its
 ; edge; a quiescence node's static score may lie above BETA.
 SEARCH  CLR <PKNOWN
         DEC >NLEFT              ; nodes are counted in sixteens; each time the clock is read
@@ -97,63 +177,11 @@ SE0     LDA <HMC
         BEQ SEDRAW
 SE1     JSR REPEAT
         BNE SEDRAW
-SE2     LDA <DEPTH
-        LBNE FULL0
-; the quiescence. More than half of the nodes end at the static score, so the node is set up behind it.
-        LDA <QPLY
-        BNE QS1
-        JSR INCHECK
-        BEQ QS1
-        JSR NODESET             ; the reply to a check: every move, no standing pat
-        BNE QS9
-        LDA #F_CHECK
-        STA <NFLAGS
-        JSR NOKILL
-        JSR GENEVA
-        JMP LOOP
-QS9     JMP EVAL
+SE2     JMP FULL0
 SEDRAW  CLRA
         CLRB
         RTS
-QS1     EQU *
-        IF QUIETT
-        JSR PROBE               ; every entry is deep enough here
-        BEQ QS1A
-        LDD <SCORE
-        RTS
-QS1A    EQU *
-        ENDIF
-        JSR EVAL
-        CMPD <BETA
-        BGE QS8
-        STD <STAND
-        JSR NODESET
-        BNE QS7
-        LDD <STAND
-        CMPD <ALPHA
-        BLE QS3
-        STD <ALPHA
-QS3     LDA <QPLY
-        BEQ QS4
-        JSR INCHECK
-        BEQ QS4
-QS3A    LDA #F_CHECK
-        STA <NFLAGS
-        LDX #ALLINE
-        STX <KLINE
-QS4     JSR NOKILL
-        JSR CAPTS
-        IF QUIETT==0
-        LDA <NFLAGS
-        BITA #F_CHECK
-        LBEQ QL1
-        ENDIF
-        IF QUIETT
-        JSR FIRST
-        ENDIF
-        JMP LOOP
-QS7     LDD <STAND              ; (the move stack is full)
-QS8     RTS
+QS9     JMP EVAL
 
         IF QUIETT==0
 ; ---- quiescence below quiescence ------------------------------------------------------------------------------------------
@@ -180,31 +208,30 @@ QN1     JSR EVAL
         CMPD <BETA
         LBGE QN9
         STD <STAND
-        LDX <PARENT
-        IF H6309
-        LDQ LEND,X              ; and SEND
-        STQ <LEND
-        ELSE
-        LDD LEND,X
-        STD <LEND
-        LDD SEND,X
-        STD <SEND
-        ENDIF
-        LDB QPLY,X
-        INCB
-        STB <QPLY
-        CLR <DEPTH
-        LDD BETA,X
-        NEGATE
+        QFETCH
         CMPD <STAND
         BGE QN2
         LDD <STAND
-QN2     STD <ALPHA
+        STD <ALPHA
+QN2     LDB QPLY,X
+        INCB
+        STB <QPLY
+        CLR <DEPTH
         JSR INCHECK
         BEQ QN3
-        JSR NODESET             ; in check: the general loop
+        ENDIF
+QNCHK   JSR NODESET             ; in check: the captures by the general loop
         LBNE QN8
-        LBRA QS3A
+        LDA #F_CHECK
+        STA <NFLAGS
+        LDX #ALLINE
+        STX <KLINE
+        JSR CAPTS
+        IF QUIETT
+        JSR FIRST
+        ENDIF
+        JMP LOOP
+; the quiescence node, not in check: its captures
 QN3     TFR DP,A
         CMPA #(FRAMES>>8)+40
         LBHS QN8
@@ -222,8 +249,18 @@ QN3     TFR DP,A
         ADDB #$80
         LDA #DIRT>>8
         STD <KLINE
-        JSR NOKILL
         JSR CAPTS
+        IF QUIETT
+        LDD #$FFFF
+        STD <TRIED
+        STD <BESTM
+        CLRB
+        STB <LEGAL
+        STB <FUTON
+        STB <PUTOFF
+        JSR FIRST
+        JMP LOOP
+        ELSE
 QL1     LDD <LEND
         SUBD <LCUR
         LBEQ QL8
@@ -284,12 +321,12 @@ QL7     LDA <NFLAGS             ; alpha is out of reach, and so for the captures
         BITA #F_QUEEN
         BNE QL6
 QL8     LDD <ALPHA
-QN9     RTS
+        RTS
 QL9     LDD <BETA
         RTS
-QN8     LDD <STAND
-        RTS
         ENDIF
+QN8     LDD <STAND
+QN9     RTS
 
 ; NODESET: the cells of a node that will look at moves. Z clear: no room on the move stack, or 40 plies from the root: the node
 ; is evaluated.

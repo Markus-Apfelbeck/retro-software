@@ -73,7 +73,10 @@ CRAY    MACRO
 
 GENC    LDA <EPSQ               ; an e.p. square: the general generator
         BMI GC0
-        LDA #G_CAPT
+        LDA <DEPTH              ; the quiescence has no killers; only a quiet queening would be compared with them
+        BNE GC1
+        JSR NOKILL
+GC1     LDA #G_CAPT
         JMP GEN
 GC0     STS >SAVES
         LDS <SEND
@@ -140,6 +143,11 @@ CPROMO  STS <SEND
         LDS >SAVES
         LDB ,X
         STB <GSLOT
+        PSHS X
+        LDA <DEPTH
+        BNE CPR1
+        JSR NOKILL
+CPR1    PULS X
         LDA #G_CAPT
         STA <GMODE
         IF H6309
