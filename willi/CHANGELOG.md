@@ -11,6 +11,44 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi II.3 light, 21 Dec 2026
+
+Willi II.3 light is the engine of CalcSim Chess Amiga 500 2026.6: Willi II.2 light with two more
+rules on, TTEval and GradedThreats. Like QSearchTT they are defaults of the A500 program
+(`amiga/a500.c`), not of the light profile: the DIAB DS90's program, the light builds, the full
+profile (Willi III.2) and Willi I search as before, node for node.
+
+- **TTEval** (UCI option TTEval): where the transposition table holds a bound on the right side of the
+  static evaluation, a lower bound above it or an upper bound below it, the bound takes the static
+  evaluation's place in reverse futility, in the null move's condition and in futility. The table
+  goes on storing the static evaluation.
+- **GradedThreats** (UCI option GradedThreats): a piece en prise used to switch futility and late-move
+  pruning off at the whole node and to take one ply off every late-move reduction. Now it protects the
+  moves that answer the threat (they move the piece, take the attacker or block its line). Any other
+  quiet move that gives no check and is no killer or countermove is pruned by futility as usual, by
+  move count after twice the usual count, and reduced in full. The threat that the null move finds
+  keeps its protection.
+- **Against Willi II.2 light, at equal 68000 time**, both rules on, both sides with the A500's 256 KB
+  table: 5,000 games, score 0.573, **+50.9 Elo [+42.8, +59.1]** (SPRT H0 0, H1 5: accepted),
+  registered before its first game, with an exact node stop checked before the match, on openings that
+  no test had played. Willi II.2 light searched 3,244 nodes a move (about the A500's 15 s). Willi
+  II.3 light searched 3,209, 3,100 or 3,009 by the game phase of the position (0-6, 7-10, 11-24): its
+  nodes cost 1.011, 1.047 and 1.078 times the clocks on m68k-run's exact 68000 model
+  (`docs/MEASUREMENTS.md`).
+- **What the figure is:** a gain over the version before, in self-play at equal 68000 time by that
+  model. It is not a rating gain against other programs and was not played on an Amiga 500.
+- **Background:** each rule was first tested alone against Willi II.2 light under the same conditions, a
+  screen and then a confirmation on other openings, 5,000 games each. TTEval gave +25.5 Elo
+  [+17.5, +33.7] and +30.4 [+22.5, +38.4], GradedThreats +34.6 [+26.4, +42.8] and +37.2
+  [+29.0, +45.4]. The two save nodes in the same places, so together they gain less than the sum.
+- **Signatures:** the light builds searched with QSearchTT=true TTEval=true GradedThreats=true and the
+  program's 256 KB table (`tests/signatures.json`, "Willi II.3 light"): bench d4 21,209 nodes 6c2177b2,
+  d6 92,026 71081191, d8 428,082 48fa96a9; benchnodes 5000 46,109 d2a2d9a5 (WILLI_POLL 1,024) and
+  45,246 d8cd3324 (32: the A500 program). To depth 4 the bench needs about half of Willi II.2 light's
+  nodes.
+- **The disk** is `amiga/images/calcsim-chess-a500-2026.6.adf`. 2026.5 is the build image of the tree
+  of Willi III.2 (below), never released; a name is never used for other bytes.
+
 ## Willi III.2, 21 Dec 2026
 
 Willi III.2 changes the full profile, the default for the 68020 and later and for hosts, and with

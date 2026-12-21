@@ -32,12 +32,18 @@
  *      countermove and pawn pushes to the 6th and 7th rank are never reduced either.
  *   4. Under threat, every other quiet move is reduced one ply less than the table says:
  *      a counter-attack or an in-between move is the kind of resource that study's losses
- *      missed, and it is quiet.
+ *      missed, and it is quiet. (GradedThreats keeps this for the null-move threat only.)
  *   5. Willi I had no late-move (move-count) pruning at all: it discards quiet moves by their
  *      index alone, which is the blind-spot class above. Willi II prunes by move count, but
  *      only within three plies of the horizon, never at a PV node, never under a threat and
  *      never an answer or any move of rule 3 (search(), "Late-move pruning", gives the
  *      reasoning why this does not reopen the study's blind spot).
+ *   6. GradedThreats (Willi II.3 light, CalcSim Chess Amiga 500's engine) narrows rules 1, 4
+ *      and 5 for a static threat: a piece en prise protects the moves that answer it (rule 3),
+ *      no longer the whole node. A quiet move that leaves the piece where it is does not lift
+ *      the score to alpha, since the piece goes next ply, so futility prunes it as it does
+ *      without a threat, late-move pruning takes it after twice the usual count, and its
+ *      reduction is the table's. The null-move threat keeps its protection in full.
  *
  * Every technique can be switched off on its own (SearchOptions), for the correctness gate
  * (no selectivity: the root value must equal plain alpha-beta's) and for diagnosing a
@@ -79,8 +85,8 @@
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
  * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
  * the continuation history, (Willi III) LazyEval and (Willi III.2) GatedVerify in the full
- * one, and PartialRoot in both (Willi II.1 light, Willi III.1); TTEval (not yet measured) is
- * off in both. */
+ * one, and PartialRoot in both (Willi II.1 light, Willi III.1). TTEval and GradedThreats are off
+ * in both: they are measured for CalcSim Chess Amiga 500, which turns them on (amiga/a500.c). */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
@@ -102,7 +108,8 @@ int profile_by_name(const char *name)
  * 68000 the first three each cost more time than they gained, and GatedVerify was measured on
  * the 68040 alone: CHANGELOG.md). Mobility and KingAttack were in the
  * full profile of Willi II; Willi III has them off everywhere (config.h). The options not yet
- * measured (TTEval, PawnStructure, PieceTerms, ThreatMoves, SafeChecks) are left as they are. */
+ * measured for a profile (TTEval, GradedThreats, PawnStructure, PieceTerms, ThreatMoves,
+ * SafeChecks) are left as they are. */
 void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
@@ -1374,7 +1381,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
             eval = static_eval = evaluate_with_mobility(B);
     } else
         eval = static_eval = evaluate(B);
-    /* Willi II (SearchOptions.tt_eval; off in Willi I): a stored bound on the right side of
+    /* TTEval (Willi II.3 light; off in the profiles): a stored bound on the right side of
      * the static evaluation replaces it for the pruning rules below (reverse futility, the
      * null move's condition, futility): a searched bound is better information than the
      * static guess. The table keeps the static evaluation itself (static_eval). */
@@ -1506,8 +1513,9 @@ research:
         /* Only a quiet, non-checking move out of check can be pruned or reduced; for such a
          * move, whether it answers a threat decides (and the threats are wanted only then). */
         if (quiet && !checks && !special && !incheck) {
-            /* Futility: a quiet move near the leaves cannot lift the score to alpha. Never
-             * under threat, never for an answer, never before one legal move is searched. */
+            /* Futility: a quiet move near the leaves cannot lift the score to alpha. Never for an
+             * answer to a threat, never before one legal move is searched, and without
+             * GradedThreats never under a static threat. */
             int may_prune = OPT.futility && !is_pv && legal > 0 && depth <= 2
                 && alpha > -MATE_BOUND && eval + (depth == 1 ? 150 : 350) <= alpha;
             int may_reduce = OPT.lmr && depth >= 3 && legal >= 3;

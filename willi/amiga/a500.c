@@ -1,14 +1,16 @@
 /*
  * a500.c -- CalcSim Chess Amiga 500: Willi at the AmigaDOS CLI of an Amiga 500 (Kickstart 1.3,
- * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II.2 light.
+ * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II.3 light.
  *
  * The engine is the tree's own (c/), built for the 68000 with its 68000 routines (m68k/68000),
  * in the light profile that c/config.h gives a 68000 build: the Willi III tree, whose full
  * profile needs a continuation-history table of 1,179,648 bytes, more than the machine's whole
- * megabyte. Willi II.2 light is that profile with one machine default of this program: the
- * quiescence search probes and stores the transposition table (QSearchTT), measured at this
- * machine's table and its nodes a move (CHANGELOG.md); the shared light profile, the DS90's
- * included, keeps it off. The same file builds for the A500 (amiga/build.py: -DWILLI_AMIGA, the AmigaOS layer
+ * megabyte. Willi II.3 light is that profile with three machine defaults of this program: the
+ * quiescence search probes and stores the transposition table (QSearchTT), a stored search bound
+ * takes the static evaluation's place in the pruning rules (TTEval), and a piece en prise spares
+ * only the moves that answer the threat (GradedThreats). Each was measured at this machine's
+ * table and its nodes a move (CHANGELOG.md); the shared light profile, the DS90's included,
+ * keeps them off. The same file builds for the A500 (amiga/build.py: -DWILLI_AMIGA, the AmigaOS layer
  * of amigaos.c), for tools/m68k-run's 68000 model and for a host, so that the game logic is
  * tested where tests are cheap and the program that runs on the A500 is the one tested.
  *
@@ -552,7 +554,7 @@ static int cmd_play(int argc, char **argv)
             engine = strcmp(argv[i], "white") == 0 ? WHITE : strcmp(argv[i], "none") == 0 ? 2 : BLACK;
         }
     }
-    printf("CalcSim Chess Amiga 500, engine Willi II.2 light (Willi III tree)\n"
+    printf("CalcSim Chess Amiga 500, engine Willi II.3 light (Willi III tree)\n"
            "Moves: e2e4, e7e8q. Also: go, new, fen F, engine white|black|none,\n"
            "time S, depth D, position, board, quit.\n");
     new_game(START_FEN, engine);
@@ -617,9 +619,13 @@ int main(int argc, char **argv)
      * profile's. Its probes and stores have no 68000 routine and run in C, about 8 % more clocks
      * a node, and it reaches a depth with fewer nodes; at the A500's 256 KB table and equal
      * 68000 time it gains +18.6 Elo [+14.9, +22.4] (CHANGELOG.md, Willi II.2 light; the first
-     * figure, +39.4, was measured at equal nodes). The bench and benchnodes
-     * lines of this program are Willi II.2 light's (tests/signatures.json). */
+     * figure, +39.4, was measured at equal nodes). */
     search_options.qs_tt = 1;
+    /* Willi II.3 light (21 Dec 2026): TTEval and GradedThreats on, again this machine's defaults
+     * and not the light profile's. Together, against Willi II.2 light in self-play at equal 68000
+     * time, +50.9 Elo [+42.8, +59.1] (CHANGELOG.md, Willi II.3 light). The bench and benchnodes
+     * lines of this program are Willi II.3 light's (tests/signatures.json). */
+    search_options.tt_eval = search_options.graded_threats = 1;
     r = dispatch(argc, argv);
     mb.state = ST_EXITED;
     mb.seq++;
