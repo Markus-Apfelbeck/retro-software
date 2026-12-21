@@ -74,8 +74,8 @@ Readings:
   verdict to point that way.
 - Late-move pruning (`FLMP`) does not fit the 128K's program window and was dropped without a screen.
 - A contempt term (draws scored below zero for the side that leads) was considered for the 16 + 9 + 4 drawn games of
-  1.1 and not built: in a match against the released engine it would be measured against an equal opponent, where it
-  cannot gain; it needs a design against a weaker opponent first.
+  1.1 and not built: in a match against the released engine it would be measured against an equal opponent, where its
+  effect is not expected to show; it needs a design against a weaker opponent first.
 
 ---
 
@@ -91,7 +91,7 @@ The data are Xaver's own judged positions only; no other program's code, tables 
 - The target: Stockfish's win probability from its score, 1 / (1 + 10^(−cp/400)).
 - The base model: a logistic regression on Xaver's own static score after its root fill, read from the emulated
   engine. Held-out cross-entropy 812.1 millibits a position.
-- Each candidate term (side to move less rival) was added to the base model alone, in a middle-game half (times the
+- Each candidate term (side to move less opponent) was added to the base model alone, in a middle-game half (times the
   phase) and an end-game half. The gain is the drop of the held-out cross-entropy; its interval is a bootstrap over
   the 76 held-out games (1,000 resamples).
 
@@ -101,7 +101,7 @@ The data are Xaver's own judged positions only; no other program's code, tables 
 |---|---|---|
 | Mobility, middle game (knights, bishops, rooks, queens to squares no enemy pawn attacks) | +4.90 | +6.8 a square |
 | Mobility, end game | +2.32 | +8.0 a square |
-| Attackers on the rival king's zone, middle game | +1.80 | +7.6 a unit |
+| Attackers on the opponent king's zone, middle game | +1.80 | +7.6 a unit |
 | Bishop pair, end game | +1.64 | +80 |
 | Own piece en prise, middle game | +1.56 | +11 a pawn of value |
 | Doubled pawns, middle game | +1.18 | +28 |
@@ -118,8 +118,8 @@ With the bootstrap:
 | King attack, middle game | +1.80 | [−0.39, +4.02] |
 | Bishop pair | +1.56 | [−0.26, +3.38] |
 
-The finding: all classical terms together explain about 1 % of the cross-entropy that Xaver's evaluation leaves. The
-errors of 1.2 are mostly not in these terms. Mobility is the only term clearly above zero.
+The finding: all classical terms together reduce the held-out cross-entropy by 7.73 of 812.1 millibits, about 1 %.
+Mobility is the only term whose interval lies above zero.
 
 ### 3.3 The form that costs nothing a node
 
@@ -168,7 +168,7 @@ Measured with the per-PC cycle profile over 200 positions at 2,048 nodes each, a
 
 ### 4.4 Check
 
-FRTM's static score less the released engine's was compared with 6 × (reach of the side to move − reach of the rival)
+FRTM's static score less the released engine's was compared with 6 × (reach of the side to move − reach of the opponent)
 computed independently in python-chess, on 200 positions:
 
 - Exactly equal on all 99 middle-game positions.
