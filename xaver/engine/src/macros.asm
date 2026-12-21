@@ -442,3 +442,177 @@ PKGONE: xor     a
         call    NEXTMV
         jr      .rs1
         ENDM
+
+; AVOID and AVEPX (avoid.asm has their contracts): assembled there, or with FOVM in the gap before GCT's page (genc.asm).
+        MACRO   AVOIDB                  ; (AVOID and AVEPX: assembled here, or with FOVM in genc.asm's gap)
+AVOID:  call    AVEPX                   ; ZK without the e.p. term
+        ld      hl,AVTAB
+        ld      b,(hl)                  ; B = the entries
+        inc     hl
+        inc     b
+        jr      .av4
+.av1:   push    hl                      ; HL = the entry: key (4), from, to
+        ld      de,ZK
+        ld      c,4
+.av2:   ld      a,(de)
+        cp      (hl)
+        jr      nz,.av3
+        inc     de
+        inc     hl
+        dec     c
+        jr      nz,.av2
+        call    AVDEL                   ; the key matches: drop the move at HL
+.av3:   pop     hl
+        ld      de,6
+        add     hl,de
+.av4:   djnz    .av1
+                                        ; (the e.p. term back in: AVEPX again)
+;------------------------------------------------------------------------------
+; AVEPX - ZK XOR the e.p. square's key term XOR the term of "none" (entry 28),
+; when EPSQ holds a square; its own inverse. Clobbers AF, HL.
+;------------------------------------------------------------------------------
+AVEPX:  ld      a,(EPSQ)
+        cp      0CCh
+        ret     z
+        and     15
+        or      16
+        call    ZCEX
+        ld      a,28
+        jp      ZCEX
+        ENDM
+
+; ZRND and ZINIT (zobrist.asm has their contracts): assembled there, or with FOVM in the gap before GCT's page (genc.asm).
+        MACRO   ZRNDB
+ZRND:   ld      a,(ZK)                  ; t = x ^ (x << 3)
+        ld      b,a
+        add     a,a
+        add     a,a
+        add     a,a
+        xor     b
+        ld      b,a
+        srl     a                       ; t ^= t >> 2
+        srl     a
+        xor     b
+        ld      b,a                     ; B = t
+        ld      a,(ZK+1)                ; x = y, y = z, z = w
+        ld      (ZK),a
+        ld      a,(ZK+2)
+        ld      (ZK+1),a
+        ld      a,(ZK+3)
+        ld      (ZK+2),a
+        ld      c,a                     ; w ^= (w >> 5) ^ t
+        srl     a
+        srl     a
+        srl     a
+        srl     a
+        srl     a
+        xor     c
+        xor     b
+        ld      (ZK+3),a
+        ld      c,a
+        ld      a,(ZK+1)                ; out: w + y
+        add     a,c
+        ret
+        ENDM
+        MACRO   ZINITB
+ZINIT:  ld      hl,5AC3h
+        ld      a,h
+        ld      (ZK),a
+        ld      a,l
+        ld      (ZK+1),a
+        ld      a,1Dh
+        ld      (ZK+2),a
+        ld      a,0E7h
+        ld      (ZK+3),a
+        ld      d,0                     ; D = q (the 6510 page), E = the index
+.page:  ld      e,0
+.byte:  call    ZRND
+        ex      af,af'                  ; A' = the byte
+        ld      a,e                     ; the code: (q AND 3) x 4 + idx bit 3 + idx bit 7 x 2
+        and     8
+        rrca
+        rrca
+        rrca
+        ld      c,a
+        bit     7,e
+        jr      z,.b1
+        set     1,c
+.b1:    ld      a,d
+        and     3
+        add     a,a
+        add     a,a
+        or      c                       ; A = the piece code
+        ld      c,a
+        and     3
+        jr      z,.skip                 ; codes 0, 4, 8, 12: no piece
+        ld      a,d                     ; key byte q >> 2: 0, 1 in the value
+        and     0Ch                     ; page, 2, 3 in ZB2
+        cp      8
+        ld      a,c
+        jr      c,.vt
+        add     a,ZB2H
+        jr      .pg
+.vt:    add     a,VTH
+.pg:    ld      h,a
+        ld      a,e
+        and     77h                     ; the square
+        or      80h
+        bit     2,d                     ; bytes 1 and 3: + 8
+        jr      z,.lo
+        or      8
+.lo:    ld      l,a
+        ex      af,af'
+        ld      (hl),a
+        jr      .next
+.skip:  ex      af,af'
+.next:  inc     e
+        jr      nz,.byte
+        inc     d
+        ld      a,d
+        cp      16
+        jr      nz,.page
+.zce:   call    ZRND                    ; ZCE: plane E >> 6, entry E AND 63
+        ld      c,a
+        ld      a,e
+        and     63
+        cp      33
+        jr      nc,.zn                  ; entries 33-63: drawn and dropped
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      a,e
+        rlca
+        rlca
+        and     3
+        or      l
+        ld      l,a
+        ld      h,ZB2H
+        ld      (hl),c
+.zn:    inc     e
+        jr      nz,.zce
+        ret
+        ENDM
+; ENG_BOARD (api.asm has its contract), likewise.
+        MACRO   ENGBRDB
+ENG_BOARD:
+        push    de
+        ld      hl,BRD                  ; the 0x88 board's left halves
+        ld      c,8                     ; ranks
+.b1:    ld      b,8
+.b2:    ld      a,(hl)
+        ld      (de),a
+        inc     l
+        inc     de
+        djnz    .b2
+        ld      a,l
+        add     a,8                     ; the next rank (0x88: + 16)
+        ld      l,a
+        dec     c
+        jr      nz,.b1
+        ld      hl,PLIST
+        ld      bc,POSLEN
+        ldir
+        pop     hl
+        ld      bc,64 + POSLEN
+        ret
+        ENDM

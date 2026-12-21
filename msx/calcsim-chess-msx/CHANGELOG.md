@@ -1,5 +1,63 @@
 # Changelog
 
+## 2026.8, 21 Dec 2026: the engine Xaver IV, with table sets from 128 KB on
+
+What a player notices: on a machine with 128 KB of mapped RAM or more, the computer plays with a new engine, Xaver IV.
+The help page's last line says whether its tables are in use. Keys, menus, levels, saved games and the media are as in
+2026.7 revision 2.
+
+- **The engine is Xaver IV** (`../../xaver/`, profile `msxiv`). Against 2026.7's engine Xaver III.1 it brings:
+  - *Corrections* in the search: the fifty-move rule counts inside the search, king and two knights against king and
+    the smaller endings without mating material are draws there, and the move list is guarded where it can overflow
+    (calcsim #4519 to #4521). A search asked for in a position without a legal move ends at once with no move
+    (calcsim #4621); the program never asks for one, as before.
+  - *Speed.* 13,529 Z80 cycles a node against 14,863 for 2026.7's engine (-9.0 %), and 4,866 R800 cycles against
+    5,326 (-8.6 %), on 1,000 positions from games at 2,048 nodes each, the engine alone (the Z80 with 128 KB, the R800
+    with 256 KB).
+  - *Table sets for the root's pawns and kings* (`FRTB`). Nine sets of piece-square tables, chosen at the start of a
+    search by the wings the kings stand on and filled once a move; a node costs what it did before. They come from a sixth
+    data file, `TABLES.BIN` (8,960 bytes), on the disk, in the cartridge and inside `CHESS.BIN`.
+- **Memory.** With 128 KB (four free mapper segments) the transposition table has one segment (2,048 entries, half of
+  2026.7's), the table sets one, the K+P v K bitbase and the book two. With 256 KB and more, every turbo R among them, the
+  table keeps 2026.7's size and the sets take a segment that was spare; with six free segments the table has two instead
+  of four. With 64 KB (the FS-A1WSX, the HX-34) Xaver IV plays without table, bitbase, book and sets, as 2026.7 did
+  without the first three.
+- **The help page** (F8) names the engine and, in its last line at the right, the tables' state: "Tables: in use",
+  "Tables: off, too little RAM" (64 KB), or "Tables: off, not loaded" (`TABLES.BIN` missing, empty, too short, too long
+  or damaged, on the disk or in the cartridge). In both "off" cases the engine plays with its plain tables. The
+  cartridge started from a loader such as SofaROM reads its files through a stage with no room for the sets and plays
+  without them; that start was not tested with 2026.8.
+- **The data loader** waits in video memory and runs once, at the start, from the text line buffer, to make room in the
+  resident part for the new line. Nothing else in the program changed.
+
+**Strength.** Measured in self-play, engine against engine, on the project's emulated machines. Both sides played
+level 4 as the program plays it, 10 seconds a move on average and up to about 20 seconds for one move, without the
+opening book; 500 opening lines, each played with both colours; registered before the first game, fixed at 500 game pairs
+with no early stop. Against 2026.7's engine (Xaver III.1 with the correction of calcsim #4593):
+
+| Machine | Games | Score | Elo, 95 % |
+|---|---|---|---|
+| MSX2 with 128 KB, Z80 at 3.58 MHz (8 mapper segments) | 1,000 | 57.0 % | +49.0 [+29.5, +68.7] |
+| turbo R, R800 (16 mapper segments, 256 KB) | 1,000 | 58.75 % | +61.4 [+43.3, +79.9] |
+
+- In both matches every game was replayed by an independent rules check without a mismatch, no pair was void, and
+  Xaver IV played every searched move of all 1,000 games with its table sets in use. Its mean time a move was 0.53 %
+  (128 KB) and 0.66 % (turbo R) below the old engine's.
+- The harness ran the engines, not the program. Against the program itself, move by move on the NMS 8245 and the FS-A1GT,
+  it chose the same move in 98.9 to 100 % of the searches.
+- Not measured: 64 KB, the turbo R's Z80, the other levels, the program with its book.
+
+**Known limits.**
+- **Still open** (calcsim #4715): with a mapper the transposition table is cleared only in part when the engine starts,
+  so a slot that was never written can be found with what RAM held at power-on. In the same engine on the T100 this
+  changed the time of a move, not the move, in one measured game; on the MSX it is not measured. The cure of the T100 and
+  the ZX Spectrum 128K 2026.4 (`FTTE`) is not in 2026.8; the matches above were played with these bytes, from zeroed memory.
+- **Still open** (calcsim #4668, #4690): the two disk faults named under 2026.7 revision 2.
+- The Japanese texts are machine-drafted and have not been checked by a native speaker.
+
+Media: `calcsim-chess-msx-2026.8.dsk`, `calcsim-chess-msx-2026.8.rom`, `calcsim-chess-msx-2026.8/CHESS.BIN`.
+`XAVERIV=0 sh build.sh` builds 2026.7 revision 2, byte for byte.
+
 ## 2026.7 revision 2, 20 Dec 2026: a failed disk call on a turbo R (calcsim #4657)
 
 What a player notices: saving on a damaged disk no longer stops the program on a turbo R. Nothing changes in normal play.

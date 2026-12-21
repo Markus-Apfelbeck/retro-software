@@ -24,6 +24,17 @@
 ; in the segment is written. A disk error ends the file the same way (DSKCALL
 ; keeps the disk ROM's error exits for itself).
 ;
+; TABLES.BIN (XAVERIV; id 4, at 8000h of a segment of its own) holds Xaver IV's piece-square tables for the root's pawns
+; and kings, and the routine that fills the engine's value pages from them once a search (xaver/engine/src/rtb.asm). It
+; is made for one engine build: this program knows its length and sum, and nothing else guards the pair. The engine
+; refuses the question when its mapper has no segment left (a 64 KB machine); it then plays with its plain tables, as it
+; does when the file is missing, damaged or not staged (a loader's start of the cartridge, fshim.asm). RTST says which,
+; for the help page.
+;
+; Where it runs (XAVERIV). The resident part has no room for TABLES.BIN's share of this file, and all of it is needed
+; only once. So it stands with the start-up code, waits in VRAM behind avg.asm's code (AVPUT) and runs from the text line
+; buffer, which nobody draws with between the title's two status lines (main.asm).
+;
 ; DATLOAD runs once, after ENGSTART and before the title's wait (main.asm), so
 ; the disk motor stops during the title's 3 s, under the BIOS's interrupt.
 ; Measured on 11 Dec 2026: the three files take 153 frames on the NMS 8245
@@ -36,6 +47,11 @@ DLCH    EQU ENGCHK              ; 4 KB read at a time into ENGLOAD's buffer (C00
 DLBUF   EQU ENGBUF              ; the game buffers and the board mirror, all set up
                                 ; afterwards by GAMEINI's ENG_NEW)
 
+        IF XAVERIV
+DLCODE  EQU TB
+DLSRC:
+        DISP    DLCODE
+        ENDIF
 ; the files: the ENG_DATA id, the bit in DLIN, the FCB name, the length, the sum
 DLTAB:  DB      1, 1, "KPKA    BIN"     ; per file: the ENG_DATA id, its bit in DLIN, the FCB name,
         DW      KPKLENA, KPKSUMA        ; the expected length and 16-bit byte sum (gen/engine.inc)
@@ -43,6 +59,10 @@ DLTAB:  DB      1, 1, "KPKA    BIN"     ; per file: the ENG_DATA id, its bit in 
         DW      KPKLEND, KPKSUMD
         DB      3, 4, "BOOK    BIN"
         DW      BOOKLEN, BOOKSUM
+        IF XAVERIV
+        DB      4, 8, "TABLES  BIN"
+        DW      TABLEN, TABSUM
+        ENDIF
 DLTABE:
 DLTSZ   EQU 17
 
@@ -62,6 +82,13 @@ DATLOAD:
         ld      a,l
         cp      LOW DLTABE
         jr      nz,.f
+        IF XAVERIV
+        ld      a,(DLIN)
+        and     8
+        ret     z                       ; RTST stays 0 (no file, or a damaged one) or 1 (.noseg)
+        ld      a,2
+        ld      (RTST),a
+        ENDIF
         ret
 
 ; DLFILE: the file of the entry at DLENT
@@ -70,7 +97,11 @@ DLFILE: ld      ix,(DLENT)
         ld      a,(ix+0)                ; A = the file id, B = 0: ask
         ld      b,0
         ENGCALL A_DATA                  ; its segment and load address
+        IF XAVERIV
+        jp      c,.noseg                ; the engine holds none for it
+        ELSE
         ret     c                       ; the engine holds none for it
+        ENDIF
         ld      (DLSEG),a
         ld      (DLDST),hl
         ld      ix,(DLENT)
@@ -215,8 +246,20 @@ DLFILE: ld      ix,(DLENT)
         ld      (hl),d
         ENDIF
         ret
+        IF XAVERIV
+.noseg: ld      hl,(DLENT)
+        ld      a,(hl)
+        sub     4
+        ret     nz
+        inc     a
+        ld      (RTST),a                ; 1: the tables have no segment
+        ret
+        ENDIF
         IFDEF   KPKVFY
 DLVS:   DW      0, 0, 0         ; the sums read back (KPKA, KPKD, BOOK)
+        IF XAVERIV
+        DW      0               ; and TABLES
+        ENDIF
         ENDIF
 
 ; KCOPY's code, put into page 3 (defs.asm KCOPY): A = the segment, HL = from,
@@ -233,7 +276,23 @@ KCOPYE:
 DLENT:  DW      0
 DLSEG:  DB      0
 DLOKF:  DB      0
-DLIN:   DB      0               ; bit 0 KPKA, bit 1 KPKD, bit 2 BOOK reported loaded to the engine
+DLIN:   DB      0               ; bit 0 KPKA, bit 1 KPKD, bit 2 BOOK, bit 3 TABLES reported loaded to the engine
 DLDST:  DW      0
 DLEND:  DW      0
 DLSUM:  DW      0
+        IF XAVERIV
+DLCODEE:
+        ENT
+DLLEN   EQU     DLCODEE - DLCODE
+DLVRAM  EQU     AVVRAM + AVLEN
+; The texts of the help line on TABLES.BIN, behind the loader and, unlike it, for good: the language tables' file has no
+; room for them (main.asm's ASSERTs), and GETSTR reads a string at any address of VRAM page 0.
+        DISP    DLVRAM + DLLEN
+XTXT:   INCLUDE "gen/strings-x.inc"
+XTXTE:
+        ENT
+XTLEN   EQU     XTXTE - XTXT
+        ASSERT  DLCODEE <= TBEND, "the loader of the data files is longer than the text line buffer"
+        ASSERT  $ - AVSRC = AVLEN + DLLEN + XTLEN, "AVPUT copies avg.asm's code, the loader and the texts in one piece"
+        ASSERT  XTXTE > DLVRAM, "the loader and the texts leave VRAM page 0"
+        ENDIF

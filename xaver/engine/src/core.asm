@@ -675,14 +675,32 @@ PEQH    EQU 2
         IFNDEF FRTF
         DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
         ENDIF
+        IFNDEF MACH
+        DEFINE MACH 0
+        ENDIF
         IFNDEF FPOLL
-        DEFINE FPOLL FRTF               ; 1: the clock is read every 32 nodes, not 64: the same tree, one byte different
+        IF (MACH = 0) && (XV > 4)
+        DEFINE FPOLL 1                  ; 1: the clock is read every 32 nodes, not 64: the same tree, one byte different
+        ELSE
+        DEFINE FPOLL FRTF
+        ENDIF
         ENDIF
 ; How far a move can pass its limit is the longest time between two readings plus the way out. In one of 1,000 positions
 ; from games the time between two was 2.80 M T for Xaver III.1 on the 48K and 2.92 M with FRTF (128K: 2.82 and 2.88 M),
-; 2.61 M for Xaver IV without the term. The second reading costs 4 T-states a node.
+; 2.61 M for Xaver IV without the term. The second reading costs 4 T-states a node. On an MSX2 (M1 wait) the worst case is
+; 0.861 s for Xaver III.1, 0.883 s for Xaver IV and 0.951 s with FRTB at 64 nodes; at 32 nodes 0.644 s and 0.668 s.
         IFNDEF FRTB
         DEFINE FRTB 0                   ; 1: piece-square tables for the root's pawns and kings, filled from a bank (rtb.asm)
+        ENDIF
+        IFNDEF FSEGB
+        DEFINE FSEGB (FRTB && (MACH = 0))       ; 1: a 128 KB MSX2 keeps a segment for FRTB's sets and has half the table (api.asm SEGDIV)
+        ENDIF
+        IFNDEF FNLM
+        DEFINE FNLM ((XV > 4) && (MACH = 0))    ; 1: THINK asked without a legal move ends with RKIND 3 (cold.asm THKS, calcsim #4621)
+        ENDIF
+        IF FNLM && !FCOLD
+        DISPLAY "FNLM is in the cold THKS (FCOLD)"
+        ASSERT  0
         ENDIF
         IF FRTB && (FRTF || !(FTP && FKEV && FOVL))
         DISPLAY "FRTB replaces FRTF and writes both value pages, the kings' included (FTP, FKEV)"
@@ -762,9 +780,6 @@ PEQH    EQU 2
 ;           book, which lies at BKBASE = C000h in the program's RAM. The two pages above each sub-table
 ;           (8E00h, 9E00h, AE00h, BE00h: 512 bytes each) are never touched by the engine and belong to the program
 ; CB is the code's base (ORG CB + 0100h), RB the RAM's (vars.asm), WIN the 16 KB segment window.
-        IFNDEF MACH
-        DEFINE MACH 0
-        ENDIF
         IFNDEF ZXTT
         DEFINE ZXTT 0                   ; MACH 1 only: the flat table at 5B00h (below)
         ENDIF
@@ -796,7 +811,7 @@ PEQH    EQU 2
         ENDIF
 ; FPMK: a quiet move at DEPTH 1 whose child would end on its stand pat is settled without making it (pmk.asm).
         IFNDEF FPMK
-        IF (XV >= 5) && (MACH >= 1)     ; (the MSX: not yet, a build of its own decides)
+        IF XV >= 5                      ; every machine: the Spectrums (2026.3, 2026.4) and the MSX (2026.8)
         DEFINE FPMK 1
         ELSE
         DEFINE FPMK 0
@@ -876,9 +891,27 @@ PEQH    EQU 2
         DISPLAY "FOVS's chunk follows FPST's (ovl.asm)"
         ASSERT  0
         ENDIF
+; FOVM: the MSX's counterpart of FOVS, which needs FUST's undo space. Routines that run once a THINK leave the window:
+; SETEND behind the book's walker in page 3400h; AVOID and AVEPX, the key generator (ZRND, ZINIT: once a start) and
+; ENG_BOARD into the gap before GCT's page (genc.asm).
+        IFNDEF FOVM
+        IF (MACH = 0) && (XV > 4)
+        DEFINE FOVM FOVL
+        ELSE
+        DEFINE FOVM 0
+        ENDIF
+        ENDIF
+        IF FOVM && (FOVS || !FOVL)
+        DISPLAY "FOVM is FOVS's counterpart without FUST and uses the overlay pages (FOVL)"
+        ASSERT  0
+        ENDIF
 ; FGAP: HLAST, MVREST and RSORT in the unused bytes before GCT's page (genc.asm), SCSUBV left out: more room for a term.
         IFNDEF FGAP
-        DEFINE FGAP (FOVS && FGCX)
+        IF FGCX && (FOVS || FOVM)
+        DEFINE FGAP 1
+        ELSE
+        DEFINE FGAP 0
+        ENDIF
         ENDIF
         IF (FTHS && (FTHG || !FTHR)) || (FPKX && FPKU)
         DISPLAY "FTHS replaces FTHR's slot walk (not FTHG's), FPKX PICK without FPKU"

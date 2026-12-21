@@ -40,40 +40,9 @@
 ;             the remaining moves kept. ZK unchanged.
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
-AVOID:  call    AVEPX                   ; ZK without the e.p. term
-        ld      hl,AVTAB
-        ld      b,(hl)                  ; B = the entries
-        inc     hl
-        inc     b
-        jr      .av4
-.av1:   push    hl                      ; HL = the entry: key (4), from, to
-        ld      de,ZK
-        ld      c,4
-.av2:   ld      a,(de)
-        cp      (hl)
-        jr      nz,.av3
-        inc     de
-        inc     hl
-        dec     c
-        jr      nz,.av2
-        call    AVDEL                   ; the key matches: drop the move at HL
-.av3:   pop     hl
-        ld      de,6
-        add     hl,de
-.av4:   djnz    .av1
-                                        ; (the e.p. term back in: AVEPX again)
-;------------------------------------------------------------------------------
-; AVEPX - ZK XOR the e.p. square's key term XOR the term of "none" (entry 28),
-; when EPSQ holds a square; its own inverse. Clobbers AF, HL.
-;------------------------------------------------------------------------------
-AVEPX:  ld      a,(EPSQ)
-        cp      0CCh
-        ret     z
-        and     15
-        or      16
-        call    ZCEX
-        ld      a,28
-        jp      ZCEX
+        IF !FOVM
+        AVOIDB
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; AVDEL - the root moves with from = (HL), to = (HL + 1) taken out of

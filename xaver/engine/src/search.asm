@@ -1648,7 +1648,7 @@ ELAPS:  di
 ;
 ;   In:       the position, MODE, NBUDG.
 ;   Out:      RBEST (from, to, flag), RSC, RDEP, RKIND (0 search, 1 book,
-;             2 only move).
+;             2 only move, 3 (FNLM) no legal move).
 ;   Clobbers: AF, BC, DE, HL, IX, IY, AF', BC', DE', HL'.
 ;------------------------------------------------------------------------------
 ; THKSETB: THINK's set-up up to the one-move test, as a macro, so that FCOLD
