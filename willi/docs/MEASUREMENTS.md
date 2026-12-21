@@ -595,7 +595,8 @@ depth whose nodes a position lie nearest to 3,244.
 | 11-24 | 4 | 21,650.5 | 23,339.5 | 1.0780 | 0.694 | 3,009 |
 
 The rules add almost no work of their own. A node costs more on average because the nodes that go are
-the cheap ones. @RELCOST@
+the cheap ones. The table was measured on the build of the matches before they were registered, and
+again on the tree of the release: the same nodes, signatures and clocks.
 
 Self-play in that configuration, the same build with the options on (A) and off (B, Willi II.2 light),
 exact node stop, B at 3,244 nodes a move, A by the phase at the root; each match registered before its

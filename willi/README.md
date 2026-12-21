@@ -155,12 +155,12 @@ program for the same reason. The DS90's program keeps the light profile
 as it is until the options are measured at that machine's own table and budget. The light profile is also the one measured as the
 stronger at equal time on the 68000.
 
-**Memory.** The program is 118,544 bytes of code and 210,596 bytes of uninitialised data (the
+**Memory.** The program is 119,580 bytes of code and 210,604 bytes of uninitialised data (the
 board, the pawn table, the search's tables); it takes a stack of 96 KB from the system for itself
 and the transposition table from the heap. The table is 256 KB (`-DWILLI_TT_KB=256`): what the
 megabyte leaves room for beside Kickstart, the CLI and the program, with about 250 KB still free
 (`willi mem` on the emulated A500 after the start: 196,296 bytes of chip memory and 57,848 bytes
-of other memory).
+of other memory, measured when the program had 118,544 bytes of code).
 
 **The stack's floor.** The A500 build limits how deep the search's frames may go: 72 KB below the
 program's start (`search_stack_floor`, set in `amiga/a500.c`), with the last 24 KB of the 96 KB
