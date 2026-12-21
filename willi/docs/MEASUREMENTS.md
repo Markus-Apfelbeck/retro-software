@@ -548,7 +548,12 @@ full profile with the option on and off:
 The match charged the depth-8 ratio, the depth nearest to the 96,000 nodes a move of the NeXT
 ranking level (its median at 15 s): 95,600 nodes a move with the option against 96,000 without. At
 the ratios of depths 4 to 7 the side with the option would have had 94,400 to 95,000 nodes, 0.6 to
-1.3 % fewer than it played.
+1.3 % fewer than it played. If those ratios hold in games, the match favoured the option by that
+many nodes: at the value of a doubling of nodes measured above (Willi I, 50,000 against 100,000
+nodes a move: 160.4 Elo), 1.3 to 2.9 Elo. That
+moves the confirmation's +13.4 [+5.3, +21.6] to about +10.5 to +12.1, with a lower bound of about
++2.4 to +4.0; the gain stays above zero, so the verdict stands, with the smaller figure the more
+cautious one.
 
 Zugzwang check, registered before any result of the option: 600 positions from self-play of the full
 profile, every fourth position from ply 30 on where the side to move has more than a rook's worth of

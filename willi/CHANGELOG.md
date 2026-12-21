@@ -35,7 +35,10 @@ node for node.
 - **At equal 68040 time**, against Willi III.1, the same build with the option off: GatedVerify
   costs 1.004 times the clocks a node on m68k-run's 68040 cost model at bench depth 8 (3,392.9
   against 3,379.2 with a 1 MB table; 1.010 to 1.017 at depths 4 to 7), so it played 95,600 nodes a
-  move against 96,000, the median of 15 s at the NeXT ranking level. Registered before its first
+  move against 96,000, the median of 15 s at the NeXT ranking level. Charged at the shallower
+  depths' ratios, the option's side would have had 0.6 to 1.3 % fewer nodes, worth 1.3 to 2.9 Elo
+  at the value of a doubling measured for Willi I (`docs/MEASUREMENTS.md`); the gain stays above
+  zero. Registered before its first
   game, with an exact node stop checked before every chunk, on openings that no test had played:
   4,058 games, score 0.519, **+13.4 Elo [+5.3, +21.6]** (SPRT H0 0, H1 5: accepted). The screen
   before it, at equal nodes (both sides 96,256 a move, then the harness's stop at a multiple of
