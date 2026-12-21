@@ -11,6 +11,28 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi III.1, 21 Dec 2026
+
+Willi III.1 changes the full profile, the default for the 68020 and later and for hosts: PartialRoot
+is on there as well (Willi II.1 light, below, has it in the light profile). When the clock or a
+node limit stops an iteration, the engine plays the best root move that the stopped iteration
+searched to its end above the previous best, where one was; Willi I and the light profile are
+unchanged.
+
+- **Against Willi III as released**, both the full profile, 100,000 nodes a move (about the
+  68040's 15 s), registered before its first game, on openings that no test of PartialRoot had
+  played: 2,752 games, score 0.530, **+21.1 Elo [+12.7, +29.5]** (SPRT H0 0, H1 5: accepted).
+- **Signatures:** the fixed-depth bench is unchanged. `willi benchnodes 3500`: Willi III.1 36,892
+  nodes 805fbf96; Willi III, the same build with PartialRoot=false, 76d33ee5, which `build.sh`
+  checks with that option (and Willi II with it beside its own options). The UCI name of the full
+  profile is "Willi III.1".
+- **CalcSim Chess Amiga 500**, same nodes: the profile switch now sets PartialRoot from one rule for
+  both profiles, so the A500 program's code changes and this tree builds another disk,
+  `amiga/images/calcsim-chess-a500-2026.3.adf`. That image is the build image of this tree, not a
+  release: the released disk stays 2026.2, rebuilt byte for byte from the tree of its release. The
+  search is Willi II.1 light's, node for node: `build.sh` checks the program on the 68000 model
+  against 2026.2's bench 4 (40a5932c) and benchnodes 5000 (3b734fee).
+
 ## Willi II.1 light, 21 Dec 2026
 
 Willi II.1 light changes the light profile, the default for the 68000, the 68010 and the DIAB DS90,
