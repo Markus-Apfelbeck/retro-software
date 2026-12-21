@@ -7,6 +7,7 @@ keep their licences (`asm80`: see its `NOTICE`); the rest are the project's own 
 | Tool | What it is | Language | Used by |
 |---|---|---|---|
 | [`asm80/`](asm80/README.md) | ASM80 1.11.14, an 8080 and Z80 cross-assembler, copied unchanged | JavaScript (Node.js) | `altair/`, `poly88/` (the carols, Poly-88 Speaks), `t100/` |
+| [`asm6309/`](asm6309/README.md) | the project's assembler and cycle counter for the Motorola MC6809 and the Hitachi HD6309 | Python 3 | `chess6309/` |
 | [`asm8008/`](asm8008/PINNED.md) | the project's Intel 8008 assembler ([syntax](asm8008/SYNTAX.md)) | Rust | `micral-n/`, `datapoint2200/fp-package-analysis` |
 | [`asm88/`](asm88/README.md) | an assembler for the dialect of PolyMorphic's own 8080 assembler (ASM G03) | Python 3 | `poly88/calcsim-chess-poly88` |
 | [`bas5100/`](bas5100/README.md) | a fast host interpreter for the subset of IBM 5100 BASIC that CalcSim Chess IBM 5100 BASIC uses; for development, not for the build | Python 3 | `ibm5100/calcsim-chess-ibm5100/basic` |
