@@ -68,8 +68,10 @@ STREL = 1	; (LEO I) MAIN's one-time start runs from the load image, outside the 
 !ifndef KDTX { KDTX = CODEG }	; FKDT's table in the GKEYS block
 !ifndef CODESH { CODESH = 0 }
 !ifndef FCASR { FCASR = 0 }	; (2026.4) 1: castling redraws the rook's new square (program/disp.a); the exhibit form only
-!ifndef FDSK { FDSK = 1 }	; (2026.5) 1: KLOAD's loads under a time limit, the disk checked before each write (calcsim #4674);
-				; 0 assembles 2026.4's disk code, byte for byte (build.sh, step 5b)
+!ifndef FDSK { FDSK = 2 }	; (2026.5) KLOAD's loads under a time limit, the disk checked before each write (calcsim #4674):
+				; 2 checks the DOS's disk-change flag (2026.5); 1, the first form, held on 21 Dec 2026 and never
+				; released, sent "I0" and compared the disk's name and ID; 0 assembles 2026.4's disk code, byte
+				; for byte (build.sh, step 5b)
 !if CODEG & CODESH { !error "CODEG holds all of san.a, CODESH splits it: one or the other" }
 !if (CODESH != 0) & (CODESH != 2) { !error "CODESH is 0 or 2 (the parser part in the high block)" }
 FCONS = 0		; (LEO I) no harness console (PERFT, FENCMD) in the exhibit: the shell calls neither

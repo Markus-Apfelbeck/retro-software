@@ -128,6 +128,8 @@ sys.exit(1 if bad else 0)
 PY
 # (5b) the two previous releases from the same sources, each with its own switches and build id, into build/<dir>/:
 #      every product byte for byte against ../images/SHA256SUMS and tests/expected/builds-<release>.sha256.
+#      2026.5's first form, held on 21 Dec 2026 and never released: FDSK 1, at 373ca1c, in build/fdsk1/ (its products in
+#      tests/expected/builds-2026.5-fdsk1.sha256 only), the disk its measurements used;
 #      2026.4 (LEO VII.2): FDSK 0, the disk code before calcsim #4674, at 373ca1c, in build/fdsk0/;
 #      2026.3 (LEO VII.1): LV 71 and FDSK 0, at 8f555b0, in build/lv71/.
 prev() {
@@ -163,9 +165,10 @@ for n in [f'calcsim-chess-c64-{rel}.d64', f'calcsim-chess-c64-{rel}.prg', 'chess
 sys.exit(1 if bad else 0)
 PY2
 }
+prev 2026.5-fdsk1 fdsk1 373ca1c -DFDSK=1
 prev 2026.4 fdsk0 373ca1c -DFDSK=0
 prev 2026.3 lv71 8f555b0 -DLV=71 -DFDSK=0
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.5: the build reproduces the published images and every form byte for byte, and 2026.4 and 2026.3 as well"
+echo "CalcSim Chess C64 2026.5: the build reproduces the published images and every form byte for byte, 2026.4 and 2026.3 as well, and the held first form of 2026.5"
