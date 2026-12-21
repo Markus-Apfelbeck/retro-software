@@ -27,6 +27,8 @@ typedef struct {
     int deep_rfp;               /* Willi II: reverse futility to 6 plies at 80 cp, en prise counted as lost */
     int lazy_eval;              /* Willi III full: the evaluation without the mobility scan when far outside the window */
     int partial_root;           /* Willi II.1 light, III.1: a stopped iteration's best root move, where one was searched to the end */
+    int gated_verify;           /* verify a null cut-off only at depth >= 8 or with at most a rook of non-pawn material,
+                                 * and pass only where the table holds no upper bound below beta (Willi III.2 full) */
 } SearchOptions;
 
 typedef struct {

@@ -11,6 +11,57 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi III.2, 21 Dec 2026
+
+Willi III.2 changes the full profile, the default for the 68020 and later and for hosts, and with
+it the engine of the NeXT program: GatedVerify is on there. The light profile (Willi II.1 light,
+and Willi II.2 light in the A500 program), the DS90's program and Willi I search as before,
+node for node.
+
+- **GatedVerify** (UCI option GatedVerify): Willi verifies a null-move cut-off by searching the
+  node one ply shallower before it trusts it (the verified null move of David-Tabibi and
+  Netanyahu). The verification costs that search wherever the pass holds, and pays only where
+  passing misses a zugzwang, which the textbook cases place in endings with little material. With
+  GatedVerify the verification is kept where the remaining depth is 8 or more, or where the side
+  to move has at most a rook's worth of pieces besides pawns (knight and bishop 3, rook 5, queen
+  9); elsewhere a null-move cut-off is taken as it stands. The null move is also not tried where
+  the table holds an upper bound below beta for the position. To a fixed depth the full profile
+  searches about a fifth fewer nodes (bench d8 633,620 against 813,954).
+- **Zugzwang check first**, registered before any result: in 600 positions from self-play where the
+  option changes the search, searched to depth 10, the move chosen with GatedVerify lost on average
+  1.8 cp more than the verified null move's (against a margin of 5), it lost 100 cp or more in 9
+  positions against 7 (margin 3), and it finds the Q+R zugzwang Kh6 at depth 5, as the verified
+  null move does.
+- **At equal 68040 time**, against Willi III.1, the same build with the option off: GatedVerify
+  costs 1.004 times the clocks a node on m68k-run's 68040 cost model at bench depth 8 (3,392.9
+  against 3,379.2 with a 1 MB table; 1.010 to 1.017 at depths 4 to 7), so it played 95,600 nodes a
+  move against 96,000, the median of 15 s at the NeXT ranking level. Charged at the shallower
+  depths' ratios, the option's side would have had 0.6 to 1.3 % fewer nodes, worth 1.3 to 2.9 Elo
+  at the value of a doubling measured for Willi I (`docs/MEASUREMENTS.md`); the gain stays above
+  zero. Registered before its first
+  game, with an exact node stop checked before every chunk, on openings that no test had played:
+  4,058 games, score 0.519, **+13.4 Elo [+5.3, +21.6]** (SPRT H0 0, H1 5: accepted). The screen
+  before it, at equal nodes (both sides 96,256 a move, then the harness's stop at a multiple of
+  1,024), gave +20.8 Elo [+10.6, +31.0] over 2,676 games. A first confirmation was withdrawn after
+  its first chunk for that stop (1,328 games, +12.8 [-0.7, +26.4] at equal nodes), and two more
+  registrations were withdrawn before any game (a node-stop check set too strict, an openings file
+  cut short).
+- **Not measured:** the light profile, where the option stays off; the time on a NeXT beyond the
+  68040 model's clocks a node.
+- **Signatures:** "Willi III.2" (`tests/signatures.json`): bench d6 167,991 nodes 85e666db, d8
+  633,620 4f3552a6, benchnodes 3500 36,894 27b6147f. Willi III.1 is the same build with
+  GatedVerify=false (d6 d263c620, d8 be493a82), which `build.sh` checks with that option, and
+  Willi III and Willi II with it beside their own options. The light builds' line for
+  Profile=full (a light build switched to the full profile, under Willi II light and Willi II.1
+  light) follows the full profile, as it did at Willi III: d8 633,620 4f3552a6. The UCI name of the
+  full profile is "Willi III.2".
+- **CalcSim Chess Amiga 500**, same nodes: the search code is shared by both profiles, so the A500
+  program's bytes change and this tree builds another disk, `amiga/images/calcsim-chess-a500-2026.5.adf`.
+  That image is the build image of this tree, not a release: the released disk stays 2026.4,
+  rebuilt byte for byte from the tree of its release. The search is Willi II.2 light's, node for
+  node: `build.sh` checks the program on the 68000 model against 2026.4's bench 4 (89c58a1c) and
+  benchnodes 5000 (6527025f).
+
 ## Willi II.2 light, 21 Dec 2026
 
 Willi II.2 light is the engine of CalcSim Chess Amiga 500 2026.4: the light profile (Willi II.1

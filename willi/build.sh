@@ -5,7 +5,7 @@
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
-#     each profile (c/config.h: Willi III.1 full, Willi II.1 light, Willi I; Willi II.2 light, the A500 program's,
+#     each profile (c/config.h: Willi III.2 full, Willi II.1 light, Willi I; Willi II.2 light, the A500 program's,
 #     from the light builds by its option);
 #   - each build against its version in tests/signatures.json: bench positions to fixed depths,
 #     the perft suite, the tree self-test and the search's A/B test, node for node;
@@ -47,8 +47,8 @@ python3 -I -B tools/kpkgen.py "$G/kpk" > /dev/null && python3 -I -B tools/kpk_c.
 cmp c/kpk_data.c "$G/kpk_data.c"
 
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror"
-# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III.1,
-# the full profile; Willi III and Willi II from it by their options), the light profile on the host and the DS90's
+# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III.2,
+# the full profile; Willi III.1, Willi III and Willi II from it by their options), the light profile on the host and the DS90's
 # configuration (the light profile and its smaller tables), both Willi II.1 light (Willi II light
 # from them by its option), and Willi I from the same tree in both configurations (WILLI_PROFILE=0).
 check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
@@ -57,13 +57,17 @@ check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
   python3 -I -B tests/check.py "$b/willi" "$cfg" "$ver" > "$b/check-$cfg.txt" || { cat "$b/check-$cfg.txt"; exit 1; }
   tail -1 "$b/check-$cfg.txt"
 }
-check build default "Willi III.1" $STRICT -Wno-long-long
-# Willi III (the full profile before Willi III.1) from the same build, by its option
-python3 -I -B tests/check.py build/willi default "Willi III" PartialRoot=false > build/check-willi3.txt \
+check build default "Willi III.2" $STRICT -Wno-long-long
+# Willi III.1 (the full profile before Willi III.2) from the same build, by its option
+python3 -I -B tests/check.py build/willi default "Willi III.1" GatedVerify=false > build/check-willi31.txt \
+  || { cat build/check-willi31.txt; exit 1; }
+tail -1 build/check-willi31.txt
+# Willi III (the full profile before Willi III.1) from the same build, by its options
+python3 -I -B tests/check.py build/willi default "Willi III" GatedVerify=false PartialRoot=false > build/check-willi3.txt \
   || { cat build/check-willi3.txt; exit 1; }
 tail -1 build/check-willi3.txt
 # Willi II (the full profile before Willi III) from the same build, by its options
-python3 -I -B tests/check.py build/willi default "Willi II" Mobility=true KingAttack=true LazyEval=false LazyMargin=150 PartialRoot=false \
+python3 -I -B tests/check.py build/willi default "Willi II" Mobility=true KingAttack=true LazyEval=false LazyMargin=150 PartialRoot=false GatedVerify=false \
   > build/check-willi2.txt || { cat build/check-willi2.txt; exit 1; }
 tail -1 build/check-willi2.txt
 check build-light default "Willi II.1 light" $STRICT -Wno-long-long -DWILLI_PROFILE=1
@@ -98,7 +102,7 @@ tail -1 build-a500/test.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.4.adf
+A500_DISK=calcsim-chess-a500-2026.5.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }

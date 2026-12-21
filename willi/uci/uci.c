@@ -52,6 +52,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "DeepRFP", &search_options.deep_rfp },
     { "LazyEval", &search_options.lazy_eval },
     { "PartialRoot", &search_options.partial_root },
+    { "GatedVerify", &search_options.gated_verify },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
@@ -262,7 +263,7 @@ int uci_loop(void)
             *nl = 0;
         if (strcmp(line, "uci") == 0) {
             printf("id name %s\nid author the CalcSim project\n", search_profile == WILLI_PROFILE_FULL
-                   ? "Willi III.1" : search_profile == WILLI_PROFILE_LIGHT ? "Willi II.1 light" : "Willi I");
+                   ? "Willi III.2" : search_profile == WILLI_PROFILE_LIGHT ? "Willi II.1 light" : "Willi I");
             printf("option name Hash type spin default %d min 1 max 256\n", WILLI_TT_MB);
 #ifdef WILLI_TT_KB
             printf("option name HashKB type spin default %d min 32 max 262144\n", WILLI_TT_KB);

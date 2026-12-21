@@ -532,6 +532,55 @@ iterations had taken 2,116 and 2,844 nodes on average (the engines' own reports)
 eight random plies within 0.8 pawns, each played with both colours. Willi II light scored 145.5 of
 200 (72.8 %), +171 Elo [+127, +220]; pairs scoring 0, 1/2, 1, 3/2, 2 points: [2, 6, 33, 17, 42].
 
+## Willi III.2 (21 Dec 2026)
+
+GatedVerify's price a node, m68k-run's 68040 cost model, bench with a 1 MB table (`Hash=1`), the
+full profile with the option on and off:
+
+| Bench | Nodes, on | Clocks a node, on | Nodes, off | Clocks a node, off | Ratio |
+|---|---|---|---|---|---|
+| d4 | 38,416 | 3,292.6 | 39,998 | 3,248.9 | 1.013 |
+| d5 | 86,592 | 3,312.8 | 90,378 | 3,276.6 | 1.011 |
+| d6 | 168,200 | 3,355.8 | 195,480 | 3,299.1 | 1.017 |
+| d7 | 310,428 | 3,369.9 | 374,327 | 3,335.6 | 1.010 |
+| d8 | 674,027 | 3,392.9 | 834,011 | 3,379.2 | 1.004 |
+
+The match charged the depth-8 ratio, the depth nearest to the 96,000 nodes a move of the NeXT
+ranking level (its median at 15 s): 95,600 nodes a move with the option against 96,000 without. At
+the ratios of depths 4 to 7 the side with the option would have had 94,400 to 95,000 nodes, 0.6 to
+1.3 % fewer than it played. If those ratios hold in games, the match favoured the option by that
+many nodes: at the value of a doubling of nodes measured above (Willi I, 50,000 against 100,000
+nodes a move: 160.4 Elo), 1.3 to 2.9 Elo. That
+moves the confirmation's +13.4 [+5.3, +21.6] to about +10.5 to +12.1, with a lower bound of about
++2.4 to +4.0; the gain stays above zero, so the verdict stands, with the smaller figure the more
+cautious one.
+
+Zugzwang check, registered before any result of the option: 600 positions from self-play of the full
+profile, every fourth position from ply 30 on where the side to move has more than a rook's worth of
+pieces besides pawns and both sides together at most 28 units (the positions where the option drops
+a verification below depth 8), each searched to depth 10. A move's loss is the best value among the
+four searches' moves less its own, each value from a search without the null move to depth 11.
+
+| Search at depth 10 | Mean loss (cp) | Positions losing 100 cp or more |
+|---|---|---|
+| without the null move | 7.08 | 7 |
+| the verified null move (Willi III.1) | 54.49 | 7 |
+| the null move without verification | 55.18 | 7 |
+| GatedVerify (Willi III.2) | 56.26 | 9 |
+
+The means are dominated by a few mate-sized losses that the three null-move searches share. The
+registered limits were the verified null move's mean plus 5 cp and its count plus 3; both held, and
+GatedVerify finds the Q+R zugzwang `1q1k4/2Rr4/8/2Q3K1/8/8/8/8 w - -` (Kh6) from depth 5, as the
+verified null move does.
+
+Self-play, same build with the option on (A) and off (B), Hash 16 MB, exact node stop, registered
+before the first game; SPRT H0 0, H1 5:
+
+| Match | Nodes a move, A / B | Games | Score | Elo | Pairs 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|---|---|
+| screen, equal nodes (both played 96,256) | 95,600 / 96,000 registered | 2,676 | 0.530 | +20.8 [+10.6, +31.0] | [88, 317, 430, 353, 150] |
+| confirmation, equal 68040 time | 95,600 / 96,000 | 4,058 | 0.519 | +13.4 [+5.3, +21.6] | [147, 456, 713, 519, 194] |
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
