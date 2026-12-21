@@ -330,7 +330,11 @@ TERMS:  ld      hl,OWN - 8              ; the three masks and their margins
         ld      a,(RANK)
         sub     1
         jp      nc,.rank
+        IF RTMOB
+        jp      MOBIL
+        ELSE
         ret
+        ENDIF
 
 ATRANK: ld      a,(RANK)
         add     a,OWN & 0FFh
@@ -539,6 +543,205 @@ FLIP:   push    hl                      ; the same, BC downwards
         pop     de
         pop     hl
         ret
+
+;------------------------------------------------------------------------------
+; MOBIL (FRTM) - the reach of a knight, a bishop, a rook and a queen with only the pawns as
+; blockers: on each square no pawn holds, the squares the piece would reach there, less those
+; of own pawns and those an enemy pawn attacks, times W_MOB on the piece's two tables.
+;
+; It is mobility as far as the root's pawns decide it; the pieces' own blocking is left out, so
+; the search pays nothing a node. A logistic fit on 16,079 quiet positions of Xaver's own
+; games, judged by Stockfish (21 December 2026, held out by game), found about 6 centipawns a
+; square in both phases. A queen's reach is the bishop's plus the rook's.
+;
+; OKM and BLK hold a rank a byte, bit = file: the squares that count, the pawns of either side.
+; Two empty ranks lie beyond either end of OKM for the knight, one full rank beyond either end
+; of BLK for the rays; BLK is OKM + 10h, so SET 4,L goes from one to the other. A file step is
+; ADD A,A or SRL A on the file's bit, which leaves 0 past the board's edge.
+;------------------------------------------------------------------------------
+        IF RTMOB
+OKM     EQU     RTNEW + 22h             ; RTNEW + 20h .. 3Fh: past the key, below TERMS's masks
+BLK     EQU     OKM + 10h
+        ASSERT  ((OKM - 2) & 0F0h) = ((OKM + 9) & 0F0h) && (OKM & 10h) = 0
+
+MOBIL:  ld      hl,OKM - 2
+        ld      b,12
+.z:     ld      (hl),0
+        inc     l
+        djnz    .z
+        ld      a,0FFh
+        ld      (BLK - 1),a
+        ld      (BLK + 8),a
+        ld      ix,OWN
+        ld      l,OKM & 0FFh
+        ld      b,8
+.r:     ld      a,(ix + OPP - OWN + 1)  ; the enemy pawns of the rank above attack this one
+        call    SPREAD
+        or      (ix + 0)
+        cpl
+        ld      (hl),a
+        set     4,l
+        ld      a,(ix + 0)
+        or      (ix + OPP - OWN)
+        ld      (hl),a
+        res     4,l
+        inc     l
+        inc     ix
+        djnz    .r
+        xor     a
+        ld      (MSQ),a
+        ld      l,OKM & 0FFh
+.rank:  ld      c,1
+.file:  set     4,l
+        ld      a,(hl)
+        res     4,l
+        and     c
+        jr      nz,.next                ; a pawn stands here, no piece can
+        call    KNIGHT
+        ld      de,RTTAB + 1 * 128
+        call    ADDMOB
+        ld      ix,DIRS
+        call    SLIDE                   ; the rook's four rays
+        push    bc
+        ld      de,RTTAB + 4 * 128
+        call    ADDMOB
+        call    SLIDE                   ; the bishop's
+        ld      de,RTTAB + 3 * 128
+        call    ADDMOB
+        pop     de                      ; D = the rook's reach
+        ld      a,b
+        add     a,d
+        ld      b,a
+        ld      de,RTTAB + 5 * 128
+        call    ADDMOB
+.next:  ld      a,(MSQ)
+        inc     a
+        ld      (MSQ),a
+        sla     c
+        jr      nz,.file
+        inc     l
+        cp      64
+        jr      nz,.rank
+        ret
+
+; KNIGHT: B = the squares that count among the knight's eight from the square (rank row HL, file bit C). Keeps C, HL.
+KNIGHT: ld      b,0
+        ld      a,c
+        call    SPREAD
+        ld      e,a                     ; files f - 1 and f + 1, on ranks r - 2 and r + 2
+        ld      a,c
+        add     a,a
+        add     a,a
+        ld      d,a
+        ld      a,c
+        rrca
+        rrca
+        and     3Fh
+        or      d
+        ld      d,a                     ; files f - 2 and f + 2, on ranks r - 1 and r + 1
+        dec     l
+        dec     l
+        ld      a,(hl)
+        and     e
+        call    BITS2
+        inc     l
+        ld      a,(hl)
+        and     d
+        call    BITS2
+        inc     l
+        inc     l
+        ld      a,(hl)
+        and     d
+        call    BITS2
+        inc     l
+        ld      a,(hl)
+        and     e
+        call    BITS2
+        dec     l
+        dec     l
+        ret
+BITS2:  ret     z                       ; B += the bits of A, at most two; Z from the AND before
+        inc     b
+        push    de
+        ld      d,a
+        dec     a
+        and     d
+        pop     de
+        ret     z
+        inc     b
+        ret
+
+; SLIDE: B = the squares that count on the four rays at IX (IX advances past them) from the square (HL, C). Keeps C, HL.
+SLIDE:  ld      b,0
+        ld      d,4
+.d:     ld      a,(ix + 0)
+        ld      (RAYF),a
+        ld      a,(ix + 1)
+        ld      (RAYF + 1),a
+        ld      a,(ix + 2)
+        ld      (RAYR + 1),a
+        inc     ix
+        inc     ix
+        inc     ix
+        push    hl
+        ld      a,c
+        call    RAY
+        pop     hl
+        dec     d
+        jr      nz,.d
+        ret
+RAY:                                    ; A = the file's bit; the step's two instructions written in
+RAYF:   nop                             ; the file: NOP NOP, ADD A,A NOP or SRL A
+        nop
+        or      a
+        ret     z                       ; past the edge
+        ld      e,a
+        ld      a,l
+RAYR:   add     a,0                     ; the rank: 0, 1 or -1
+        ld      l,a
+        ld      a,(hl)
+        and     e
+        jr      z,.n
+        inc     b
+.n:     set     4,l
+        ld      a,(hl)
+        res     4,l
+        and     e
+        ld      a,e
+        jr      z,RAY                   ; no pawn on this square: on
+        ret
+DIRS:   DB      87h, 0, 0,  0CBh, 3Fh, 0,  0, 0, 1,  0, 0, 0FFh                 ; rook: right, left, up, down
+        DB      87h, 0, 1,  0CBh, 3Fh, 1,  87h, 0, 0FFh,  0CBh, 3Fh, 0FFh       ; bishop: the four diagonals
+
+; ADDMOB: B x W_MOB onto the square MSQ of the table at DE (middle game; end game at + 64). Keeps BC, HL.
+ADDMOB: inc     b
+        dec     b
+        ret     z
+        push    hl
+        push    bc
+        ld      a,(MSQ)
+        add     a,e                     ; (E is 0 or 80h: no carry)
+        ld      l,a
+        ld      h,d
+        ld      de,(W_MOB)              ; E = middle game, D = end game
+        ld      c,b
+        xor     a
+.m:     add     a,e
+        djnz    .m
+        add     a,(hl)
+        ld      (hl),a
+        set     6,l
+        ld      b,c
+        xor     a
+.e:     add     a,d
+        djnz    .e
+        add     a,(hl)
+        ld      (hl),a
+        pop     bc
+        pop     hl
+        ret
+MSQ:    DB      0
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; WRITE - RTTAB to the side's value pages: base + byte, black's negated and its ranks turned round

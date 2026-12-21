@@ -32,7 +32,8 @@ RTSRC   EQU     8000h
 RTNEW   EQU     MVSTK                   ; this root's key, laid out as RTKEY
 RTTAB   EQU     MVSTK + 100h            ; rtfill.asm: one side's tables, 768 bytes
 RTRUN   EQU     MVSTK + 400h            ; rtfill.asm: its code
-RTBLKS  EQU     20                      ; rtfill.asm's size in blocks of 64 bytes
+RTBLKS  EQU     20 + 4 * FRTM           ; rtfill.asm's size in blocks of 64 bytes (FRTM: to MVLIM)
+RTMOB   EQU     FRTM                    ; (for rtimage.py: whether the fill adds the reach)
 RTSETS  EQU     10                      ; 9 pairs of wings, and the plain set for end games
 RTCODE  EQU     RTSRC + 768 * RTSETS
         ASSERT  (RTKEY & 1Fh) = 0 && (RTNEW & 0FFh) = 0

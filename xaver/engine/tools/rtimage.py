@@ -56,7 +56,32 @@ def reach(term):
     for n in ("ROOK_OPEN", "ROOK_HALF", "ROOK_PASSER", "ROOK_KFILE"):
         may("R", n)
     may("R", "ROOK7", [6])
+    if "MOB" in term:                   # FRTM: W_MOB a square of reach, at most the reach on a board without pawns
+        for p, steps, ray in (("N", KNIGHT, False), ("B", DIAG, True), ("R", LINE, True), ("Q", DIAG + LINE, True)):
+            for sq in range(64):
+                for phase, v in enumerate(term["MOB"]):
+                    (hi if v > 0 else lo)[PIECES.index(p)][phase][sq] += v * empty_reach(sq, steps, ray)
     return lo, hi
+
+
+KNIGHT = [(1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2)]
+DIAG = [(1, 1), (1, -1), (-1, 1), (-1, -1)]
+LINE = [(0, 1), (0, -1), (1, 0), (-1, 0)]
+
+
+def empty_reach(sq, steps, ray):
+    """the squares a piece on sq reaches on an empty board"""
+    n = 0
+    for dr, df in steps:
+        r, f = sq >> 3, sq & 7
+        while True:
+            r, f = r + dr, f + df
+            if not (0 <= r < 8 and 0 <= f < 8):
+                break
+            n += 1
+            if not ray:
+                break
+    return n
 
 
 def image(term, table):
@@ -82,6 +107,7 @@ def routine(src, sym, term, base):
         os.mkdir(build)
         with open(os.path.join(build, "rtsyms.inc"), "w") as f:
             f.writelines(f"{n} EQU {sym[n]}\n" for n in ("RTNEW", "RTTAB", "RTRUN", "RTSRC", "RTCPY", "MVLIM", "VTH", "VT2H"))
+            f.write(f"RTMOB EQU {sym.get('RTMOB', 0)}\n")
         with open(os.path.join(build, "rtweights.inc"), "w") as f:
             f.write(weights)
         r = subprocess.run(["sjasmplus", "--nologo", "-I" + src, os.path.join(src, "rtfill.asm")], cwd=build, capture_output=True, text=True)
@@ -96,6 +122,7 @@ def routine(src, sym, term, base):
 def main(src, symfile, data, out):
     sym = {m[1]: int(m[2], 16) for m in (re.match(r"(\w+): EQU 0x([0-9A-Fa-f]+)", x) for x in open(symfile)) if m}
     term, table = read(data)
+    assert ("MOB" in term) == bool(sym.get("RTMOB", 0)), "the reach term (MOB) and the build's FRTM go together"
     sets, base = image(term, table)
     with open(out, "wb") as f:
         f.write(sets + routine(os.path.abspath(src), sym, term, base))

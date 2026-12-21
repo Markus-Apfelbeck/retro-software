@@ -705,6 +705,13 @@ PEQH    EQU 2
         IFNDEF FRTB
         DEFINE FRTB 0                   ; 1: piece-square tables for the root's pawns and kings, filled from a bank (rtb.asm)
         ENDIF
+        IFNDEF FRTM
+        DEFINE FRTM 0                   ; FRTB: 1 adds the pieces' reach past the pawns to the root's tables (rtfill.asm MOBIL)
+        ENDIF
+        IF FRTM && !FRTB
+        DISPLAY "FRTM is a term of FRTB's fill"
+        ASSERT  0
+        ENDIF
         IF FRTB && (FRTF || !(FTP && FKEV && FOVL))
         DISPLAY "FRTB replaces FRTF and writes both value pages, the kings' included (FTP, FKEV)"
         ASSERT  0
