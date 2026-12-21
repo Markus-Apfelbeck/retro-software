@@ -142,7 +142,7 @@ CDEP    EQU VARS+59     ; depth of the current iteration
 RBEST   EQU VARS+60     ; chosen move: from, to, flag
 RSC     EQU VARS+64     ; its score, biased (2)
 RDEP    EQU VARS+66     ; depth completed (0: book)
-RKIND   EQU VARS+67     ; 0 search, 1 book, 2 only move
+RKIND   EQU VARS+67     ; 0 search, 1 book, 2 only move, 3 no legal move (FNLM)
 MODE    EQU VARS+70     ; ticks (1/60 s) per move (2)
 NPLY    EQU VARS+72     ; plies in GAME (2)
 BOOKOK  EQU VARS+74     ; 1: the game began at the start position
@@ -241,7 +241,13 @@ KPKON   EQU RB + 1F5Eh  ; FKPK: 1 while THINK's root is K+P v K with the tables 
 KPKOK   EQU RB + 1F5Fh  ; FKPK: bit 0 kpk-a, bit 1 kpk-d loaded (ENG_DATA)
 KPKSA   EQU RB + 1F60h  ; FKPK: the segment of kpk-a (the pawn side to move); 0FFh none
 KPKSD   EQU RB + 1F61h  ; FKPK: the segment of kpk-d (the defender to move); 0FFh none
+        IF FRTB && MACH = 0
+RTSEG   EQU RB + 1F62h  ; FRTB: the segment with the table sets (rtb.asm), 0 = none loaded: the plain set is played. Beside BKLD:
+                        ;   ENG_INIT clears both with one store
+BKSEG   EQU RB + 1F6Ch  ; FBOOK: the book's segment, as below
+        ELSE
 BKSEG   EQU RB + 1F62h  ; FBOOK: the book's segment (ESEGL[ETTN + 1], the file at B000h after kpk-d)
+        ENDIF
 BKLD    EQU RB + 1F63h  ; FBOOK: 1 = the book file is loaded and its header checked (ENG_DATA id 3)
 NCAND   EQU RB + 1F64h  ; FBOOK: the offers kept in CAND
 BKNP    EQU RB + 1F65h  ; FBOOK: the game's plies (NPLY, < 40) during the walk

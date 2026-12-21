@@ -94,7 +94,12 @@ B_ENG   EQU B_STK + (L_STK + CBANK - 1) / CBANK
 B_KPKA  EQU B_ENG + (L_ENG + CBANK - 1) / CBANK
 B_KPKD  EQU B_KPKA + (KPKLENA + CBANK - 1) / CBANK
 B_BOOK  EQU B_KPKD + (KPKLEND + CBANK - 1) / CBANK
+        IF XAVERIV
+B_TAB   EQU B_BOOK + (BOOKLEN + CBANK - 1) / CBANK
+B_END   EQU B_TAB + (TABLEN + CBANK - 1) / CBANK
+        ELSE
 B_END   EQU B_BOOK + (BOOKLEN + CBANK - 1) / CBANK
+        ENDIF
         ASSERT  B_END <= CNBANKS, "the files do not fit the cartridge"
 
         ORG     4000h
@@ -431,6 +436,10 @@ CDIRSZ  EQU $ - CDIR
         DW      KPKLEND
         DB      "BOOK    BIN", B_BOOK
         DW      BOOKLEN
+        IF XAVERIV
+        DB      "TABLES  BIN", B_TAB
+        DW      TABLEN
+        ENDIF
 CDIRN   EQU ($ - CDIR) / CDIRSZ
 CEND:
         ASSERT  CEND <= CWIN, "the cartridge's code reaches its data window"

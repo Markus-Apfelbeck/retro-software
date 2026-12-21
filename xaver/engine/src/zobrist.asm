@@ -49,36 +49,9 @@
 ; [1] George Marsaglia, "Xorshift RNGs", Journal of Statistical Software
 ;     8(14), 2003.
 ;------------------------------------------------------------------------------
-ZRND:   ld      a,(ZK)                  ; t = x ^ (x << 3)
-        ld      b,a
-        add     a,a
-        add     a,a
-        add     a,a
-        xor     b
-        ld      b,a
-        srl     a                       ; t ^= t >> 2
-        srl     a
-        xor     b
-        ld      b,a                     ; B = t
-        ld      a,(ZK+1)                ; x = y, y = z, z = w
-        ld      (ZK),a
-        ld      a,(ZK+2)
-        ld      (ZK+1),a
-        ld      a,(ZK+3)
-        ld      (ZK+2),a
-        ld      c,a                     ; w ^= (w >> 5) ^ t
-        srl     a
-        srl     a
-        srl     a
-        srl     a
-        srl     a
-        xor     c
-        xor     b
-        ld      (ZK+3),a
-        ld      c,a
-        ld      a,(ZK+1)                ; out: w + y
-        add     a,c
-        ret
+        IF !(FOVM && FAVD)
+        ZRNDB
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; ZINIT - the key tables from the fixed seed (5Ah, C3h, 1Dh, E7h)
@@ -92,82 +65,9 @@ ZRND:   ld      a,(ZK)                  ; t = x ^ (x << 3)
 ;   Clobbers: AF, BC, DE, HL, AF'.
 ;   Cycles:   cold; most of ENG_INIT's 2.74 million T-states.
 ;------------------------------------------------------------------------------
-ZINIT:  ld      hl,5AC3h
-        ld      a,h
-        ld      (ZK),a
-        ld      a,l
-        ld      (ZK+1),a
-        ld      a,1Dh
-        ld      (ZK+2),a
-        ld      a,0E7h
-        ld      (ZK+3),a
-        ld      d,0                     ; D = q (the 6510 page), E = the index
-.page:  ld      e,0
-.byte:  call    ZRND
-        ex      af,af'                  ; A' = the byte
-        ld      a,e                     ; the code: (q AND 3) x 4 + idx bit 3 + idx bit 7 x 2
-        and     8
-        rrca
-        rrca
-        rrca
-        ld      c,a
-        bit     7,e
-        jr      z,.b1
-        set     1,c
-.b1:    ld      a,d
-        and     3
-        add     a,a
-        add     a,a
-        or      c                       ; A = the piece code
-        ld      c,a
-        and     3
-        jr      z,.skip                 ; codes 0, 4, 8, 12: no piece
-        ld      a,d                     ; key byte q >> 2: 0, 1 in the value
-        and     0Ch                     ; page, 2, 3 in ZB2
-        cp      8
-        ld      a,c
-        jr      c,.vt
-        add     a,ZB2H
-        jr      .pg
-.vt:    add     a,VTH
-.pg:    ld      h,a
-        ld      a,e
-        and     77h                     ; the square
-        or      80h
-        bit     2,d                     ; bytes 1 and 3: + 8
-        jr      z,.lo
-        or      8
-.lo:    ld      l,a
-        ex      af,af'
-        ld      (hl),a
-        jr      .next
-.skip:  ex      af,af'
-.next:  inc     e
-        jr      nz,.byte
-        inc     d
-        ld      a,d
-        cp      16
-        jr      nz,.page
-.zce:   call    ZRND                    ; ZCE: plane E >> 6, entry E AND 63
-        ld      c,a
-        ld      a,e
-        and     63
-        cp      33
-        jr      nc,.zn                  ; entries 33-63: drawn and dropped
-        add     a,a
-        add     a,a
-        ld      l,a
-        ld      a,e
-        rlca
-        rlca
-        and     3
-        or      l
-        ld      l,a
-        ld      h,ZB2H
-        ld      (hl),c
-.zn:    inc     e
-        jr      nz,.zce
-        ret
+        IF !(FOVM && FAVD)
+        ZINITB
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; ZCEX - ZK ^= ZCE4 entry A (castling 0-15, e.p. 16-31, side 32). Clobbers AF, HL.

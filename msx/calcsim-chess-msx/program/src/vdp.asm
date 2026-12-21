@@ -295,6 +295,21 @@ VRADDR: call    VA14
 VAHI:   out     (VDPC),a
         ei
         ret
+        IF XAVERIV
+; VGET: BC bytes from VRAM address HL (page 0) to DE
+;   Clobbers: AF, BC, DE.
+VGET:   push    bc
+        call    VRADDR
+        pop     bc
+.l:     in      a,(VDPD)                ; 57 T from read to read
+        ld      (de),a
+        inc     de
+        dec     bc
+        ld      a,b
+        or      c
+        jr      nz,.l
+        ret
+        ENDIF
 ; VA14: R#14 = A16-A14 of HL (page 0: A16 = 0); VA14A: R#14 = A. Then the
 ; address's low byte through port 99h; the interrupts stay off until the
 ; caller has sent its high byte (an interrupt between the two would take the

@@ -487,6 +487,8 @@ SDIRSZ  EQU $ - SDIR
         DB      "BOOK    BIN"
         DW      0E000h / 16
         DW      BOOKLEN
+; TABLES.BIN is not staged: of page 1, 6,678 bytes are free behind the book and it has 8,960. Its open is answered "no
+; file", and the engine plays with its plain tables after a loader's start.
 SDIRE:
 SDIRN   EQU (SDIRE - SDIR) / SDIRSZ
         ASSERT  E_FILEEND - E_API_TAB <= 4000h && KPKLENA <= 3000h && KPKLEND <= 3000h && BOOKLEN <= 2000h, "the staged files overlap (VRAM map above)"
@@ -651,6 +653,9 @@ ARCDIR:
         ARCENT  "KPKA    BIN", A_KPKA, KPKLENA
         ARCENT  "KPKD    BIN", A_KPKD, KPKLEND
         ARCENT  "BOOK    BIN", A_BOOK, BOOKLEN
+        IF XAVERIV
+        ARCENT  "TABLES  BIN", A_TAB, TABLEN
+        ENDIF
 ARCDIRE:
 ARCN    EQU (ARCDIRE - ARCDIR) / 16
 FSHIME:
