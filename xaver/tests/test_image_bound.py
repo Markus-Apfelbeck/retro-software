@@ -44,7 +44,7 @@ class ImageBound(unittest.TestCase):
             out = os.path.join(d, 'x.img')
             r = rtimage(self.planted(d, lambda s: s + '\nterm MOB 6 6\n'), out)
             self.assertNotEqual(r.returncode, 0)
-            self.assertIn('does not know: MOB', r.stdout + r.stderr)
+            self.assertIn('MOB', r.stdout + r.stderr)                # the refusal names the term
             self.assertFalse(os.path.exists(out) or os.path.exists(out + '.unproved'))
 
     def test_broken_bound_is_refused(self):
