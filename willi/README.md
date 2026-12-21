@@ -14,7 +14,7 @@ R800 (MSX).
 | CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
-The current version is **Willi III.1** (`CHANGELOG.md`): the full profile for the 68020 and later;
+The current version is **Willi III.2** (`CHANGELOG.md`): the full profile for the 68020 and later;
 the light profile for the 68000 and 68010 is Willi II.1 light (section "Profiles"), and CalcSim
 Chess Amiga 500 runs Willi II.2 light, that profile with QSearchTT on. The NeXT and DS90 programs
 above still run Willi I.
@@ -89,7 +89,7 @@ starts (the UCI option `Profile`, or `willi bench D Profile=light`):
 
 | Profile | Default for | What is on | Tables |
 |---|---|---|---|
-| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, LazyEval (Willi III) and PartialRoot (Willi III.1) | the build's (`WILLI_TT_MB`, 8 MB by default) |
+| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, LazyEval (Willi III), PartialRoot (Willi III.1) and GatedVerify (Willi III.2) | the build's (`WILLI_TT_MB`, 8 MB by default) |
 | `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack, LazyEval, QSearchTT and the continuation history; PartialRoot (Willi II.1 light) | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
 | `willi-I` | (the reference) | Willi I, node for node | |
 
@@ -121,6 +121,10 @@ Willi II at equal 68040 time (2,726 games). Its clocks a node on the 68040 are a
 Willi III.1 (21 Dec 2026) plays, when the clock stops an iteration, the best root move that the
 stopped iteration searched to its end: against Willi III at 100,000 nodes a move, about the
 68040's 15 s, **+21.1 Elo [+12.7, +29.5]** (2,752 games). It searches the same nodes.
+Willi III.2 (21 Dec 2026) verifies a null-move cut-off only where the remaining depth is 8 or more
+or the side to move has at most a rook's worth of pieces besides pawns, and tries no null move
+under a table upper bound below beta: against Willi III.1 at equal 68040 time (95,600 nodes a move
+against 96,000, about 15 s), **+13.4 Elo [+5.3, +21.6]** (4,058 games).
 
 ## CalcSim Chess Amiga 500
 
@@ -226,18 +230,18 @@ the project's challenge site.
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi III.1) and table size,
+Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi III.1, Willi III.2) and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search
 to a fixed depth never stops in an iteration, so what a version does with an unfinished iteration
 shows only in `benchnodes`, the same positions each stopped after N nodes (seen where the clock
 is read, every `WILLI_POLL` nodes: 1,024 in a default build, 32 on the 68000 and in the DS90's
 configuration, which therefore have their own lines): Willi II.1 light and Willi II light, and
-Willi III.1 and Willi III, differ there alone. Every build of every machine must reproduce them:
+Willi III.1 and Willi III, differ there alone (Willi III.2 differs from Willi III.1 at every depth). Every build of every machine must reproduce them:
 
 ```
-build/willi bench 6               bench total d6 nodes 195172 signature d263c620
-build/willi bench 6 Hash=1        bench total d6 nodes 195480 signature 2dea006e
+build/willi bench 6               bench total d6 nodes 167991 signature 85e666db
+build/willi bench 6 Hash=1        bench total d6 nodes 168200 signature 7ac5e4ac
 build/willi bench 6 Profile=light bench total d6 nodes 233594 signature 2e28cdbb
 build/willi bench 6 Profile=willi-I  bench total d6 nodes 369953 signature d9cad803
 build/willi benchnodes 5000 Profile=light                    bench total n5000 nodes 46110 signature bcf46fef
@@ -261,8 +265,8 @@ sh willi/build.sh
 ```
 
 It checks the public-text rules, generates the routines, the KPK bitbase and the reduction table
-again and compares them with the committed files, builds the C as strict C89 five times (Willi III.1
-and Willi II.1 light on the host, Willi III and Willi II from the first and Willi II light from the
+again and compares them with the committed files, builds the C as strict C89 five times (Willi III.2
+and Willi II.1 light on the host, Willi III.1, Willi III and Willi II from the first and Willi II light from the
 second by their options, the DS90's configuration, Willi I in both configurations) and runs each
 against its version in `tests/signatures.json` (about a minute). With
 GNU as for m68k installed (`binutils-m68k-linux-gnu`) it also assembles both routine sets.
