@@ -1,6 +1,8 @@
-"""pair.py NODES-OLD NODES-NEW PAIRS OUT: the DS90's former engine (Willi I) against Willi II light, both in the DS90's configuration, on
-the host, each with the nodes it searches on the DS90 in the time of a move; every opening twice with colours swapped (MEASUREMENTS.md,
-"Willi II light on the DS90"). Needs python-chess and the two builds of build.sh (build-willi1-dnix, build-dnix):
+"""pair.py NODES-OLD NODES-NEW PAIRS OUT: the DS90's former engine (Willi I) against the DS90 build's engine, both in the DS90's
+configuration, on the host, each with the nodes it searches on the DS90 in the time of a move; every opening twice with colours swapped.
+It played the match of 20 Dec 2026 (Willi II light; MEASUREMENTS.md, "Willi II light and II.1 light on the DS90"). Those builds look at
+their node limit every 32 nodes, so a search may run up to 31 nodes past its budget; the figure for Willi II.1 light was measured with
+the self-play harness and an exact node stop. Needs python-chess and the two builds of build.sh (build-willi1-dnix, build-dnix):
 
   python3 ds90/tests/pair.py 3670 4800 100 pair.json
 
