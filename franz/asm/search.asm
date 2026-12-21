@@ -1,5 +1,32 @@
 ; search.asm: the search below the root. (c/search.c; the names of its parts are the same.)
 
+; NEGATE: D = -D
+NEGATE  MACRO
+        IF H6309
+        NEGD
+        ELSE
+        COMA
+        NEGB
+        SBCA #255
+        ENDIF
+        ENDM
+; ONWARD: LCUR and SCUR to the next entry: a word on, a score down
+ONWARD  MACRO
+        IF H6309
+        LDQ <LCUR
+        ADDD #2
+        DECW
+        STQ <LCUR
+        ELSE
+        LDX <LCUR
+        LEAX 2,X
+        STX <LCUR
+        LDX <SCUR
+        LEAX -1,X
+        STX <SCUR
+        ENDIF
+        ENDM
+
 ; ==== a child =========================================================================================================
 ; CALL: searches the node after MOVE to the depth A with the window turned round. Out: D = its score from here.
 CALL    LDY <CHILD
@@ -77,7 +104,7 @@ SE2     LDA <DEPTH
         BNE QS1
         JSR INCHECK
         BEQ QS1
-        BSR NODESET             ; the reply to a check: every move, no standing pat
+        JSR NODESET             ; the reply to a check: every move, no standing pat
         BNE QS9
         LDA #F_CHECK
         STA <NFLAGS
@@ -100,7 +127,7 @@ QS1A    EQU *
         CMPD <BETA
         BGE QS8
         STD <STAND
-        BSR NODESET
+        JSR NODESET
         BNE QS7
         LDD <STAND
         CMPD <ALPHA
@@ -110,18 +137,159 @@ QS3     LDA <QPLY
         BEQ QS4
         JSR INCHECK
         BEQ QS4
-        LDA #F_CHECK
+QS3A    LDA #F_CHECK
         STA <NFLAGS
         LDX #ALLINE
         STX <KLINE
 QS4     JSR NOKILL
         JSR CAPTS
+        IF QUIETT==0
+        LDA <NFLAGS
+        BITA #F_CHECK
+        LBEQ QL1
+        ENDIF
         IF QUIETT
         JSR FIRST
         ENDIF
         JMP LOOP
 QS7     LDD <STAND              ; (the move stack is full)
 QS8     RTS
+
+        IF QUIETT==0
+; ---- quiescence below quiescence ------------------------------------------------------------------------------------------
+; More than half of all nodes. The parent is a quiescence node not in check that has made a capture or a queening: no
+; repetition, no table, no late moves. The child gets its beta and nothing else; what it needs beyond the static score it
+; fetches from the parent's page itself.
+QCHILD  LDY <CHILD
+        LDD #0
+        STD CHKKNOW,Y           ; and PKNOWN
+        LDD <ALPHA
+        NEGATE
+        STD BETA,Y
+        LDA <CHILD
+        PSHS DP
+        TFR A,DP
+        BSR QNODE
+        PULS DP
+        NEGATE
+        RTS
+QNODE   DEC >NLEFT
+        BNE QN1
+        JSR CLOCK
+QN1     JSR EVAL
+        CMPD <BETA
+        LBGE QN9
+        STD <STAND
+        LDX <PARENT
+        IF H6309
+        LDQ LEND,X              ; and SEND
+        STQ <LEND
+        ELSE
+        LDD LEND,X
+        STD <LEND
+        LDD SEND,X
+        STD <SEND
+        ENDIF
+        LDB QPLY,X
+        INCB
+        STB <QPLY
+        CLR <DEPTH
+        LDD BETA,X
+        NEGATE
+        CMPD <STAND
+        BGE QN2
+        LDD <STAND
+QN2     STD <ALPHA
+        JSR INCHECK
+        BEQ QN3
+        JSR NODESET             ; in check: the general loop
+        LBNE QN8
+        LBRA QS3A
+QN3     TFR DP,A
+        CMPA #(FRAMES>>8)+40
+        LBHS QN8
+        LDD <LEND
+        CMPD #MVWLIM
+        LBHS QN8
+        STD <LCUR
+        LDD <SEND
+        STD <SCUR
+        CLR <NFLAGS
+        LDX #PL                 ; the lines through the own king
+        LDB <KSLOT
+        LDB B,X
+        NEGB
+        ADDB #$80
+        LDA #DIRT>>8
+        STD <KLINE
+        JSR NOKILL
+        JSR CAPTS
+QL1     LDD <LEND
+        SUBD <LCUR
+        LBEQ QL8
+        CMPD #2
+        BEQ QL2
+        JSR PICK
+QL2     LDX <LCUR
+        LDD ,X
+        BPL QL3
+        ANDA #$88
+        ANDB #$88
+        CMPD #$8000
+        BNE QL4                 ; a queening
+QL3     LDX <SCUR
+        LDB -1,X                ; $39 + 8 * victim + 7 - attacker
+        SUBB #$39
+        STB <TMP
+        LSRB
+        LSRB
+        ANDB #$0E
+        LDX #DELTA
+        ABX
+        LDD ,X                  ; the victim's value and the margin
+        ADDD <STAND
+        CMPD <ALPHA
+        BLE QL7
+        LDX #QKEEP
+        LDB <TMP
+        LDA B,X
+        BNE QL4
+        JSR LOSS
+        BNE QL6
+QL4     LDX <LCUR
+        LDD ,X
+        JSR MAKE
+        LDB <MFROM
+        BMI QL4A
+        LDX <KLINE
+        LDA B,X
+        BEQ QL5
+QL4A    JSR LEGAL1
+        BEQ QL5
+        JSR UNMAKE
+        BRA QL6
+QL5     CLR <SPLIT
+        JSR QCHILD
+        STD <SCORE
+        JSR UNMAKE
+        LDD <SCORE
+        CMPD <ALPHA
+        BLE QL6
+        CMPD <BETA
+        BGE QL9
+        STD <ALPHA
+QL6     ONWARD
+        JMP QL1
+QL7     LDA <NFLAGS             ; alpha is out of reach, and so for the captures behind it, except a queening
+        BITA #F_QUEEN
+        BNE QL6
+QL8     LDD <ALPHA
+QN9     RTS
+QL9     LDD <BETA
+        RTS
+QN8     LDD <STAND
+        RTS
+        ENDIF
 
 ; NODESET: the cells of a node that will look at moves. Z clear: no room on the move stack, or 40 plies from the root: the node
 ; is evaluated.
@@ -159,7 +327,7 @@ NS9     LDA #1
         RTS
 
 FULL0   BSR NODESET
-        BNE QS9
+        LBNE QS9
 FULL    JSR INCHECK
         BEQ FU1
         LDA #F_CHECK
@@ -444,20 +612,7 @@ PLY9    STD <SCORE
         ANDA #$77
         ANDB #$77
         STD <BESTM
-NEXT    EQU *
-        IF H6309
-        LDQ <LCUR               ; a word on, a score down
-        ADDD #2
-        DECW
-        STQ <LCUR
-        ELSE
-        LDX <LCUR
-        LEAX 2,X
-        STX <LCUR
-        LDX <SCUR
-        LEAX -1,X
-        STX <SCUR
-        ENDIF
+NEXT    ONWARD
         JMP LOOP
 
 CUT     JSR REMEMB

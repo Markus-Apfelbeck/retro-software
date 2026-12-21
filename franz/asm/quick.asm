@@ -9,7 +9,31 @@ INCHECK LDA <CHKKNOW            ; the parent has asked already?
         BEQ IC1
         LSRA                    ; 1 no, 3 yes
         RTS
-IC1     LDX <PARENT
+IC1     LDX #PL                 ; most moves neither leave a line to this king nor attack him from their target
+        LDB <KSLOT
+        LDB B,X
+        STB <TMP
+        LDX <PARENT
+        LDB MFROM,X
+        BMI IC2
+        SUBB <TMP
+        LDY #DIRT
+        LDA B,Y
+        BNE IC2
+        LDB MTO,X
+        SUBB <TMP
+        LDY #RATK
+        LDA B,Y
+        BEQ IC3
+        LDB MSLOT,X
+        LDY #KMASK
+        ANDA B,Y
+        BNE IC2
+IC3     LDA #1
+        STA <CHKKNOW
+        CLRA
+        RTS
+IC2     LDX <PARENT
         LDB <KSLOT
         BSR DIRECT
         BNE IC8
