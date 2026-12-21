@@ -44,6 +44,7 @@ RANKW   EQU $3C00       ; 10: White's pawns by file + 1, a bit a rank
 RANKB   EQU $3C10       ; 10: Black's
 FRAMES  EQU $4000       ; a page for each ply, 0 to 40
 SETB    EQU $6900       ; what SETUP reads: 32 squares by slot (bit 7: none), 32 codes, side (0, 8), rights, e.p., clock
+SNAP    EQU $6A00       ; 768: the board and the tables by slot as they are at the root
 CODE    EQU $8000
 
 ; Kinds of attack.
@@ -172,6 +173,13 @@ BESTSC  EQU VARS+24     ; 2: its score,
 BESTDEP EQU VARS+26     ; 1: the depth done
 AGE     EQU VARS+27     ; 1: $80 or 0
 GAMELEN EQU VARS+28     ; 1: positions of the game before the root (ring index)
+NLEFT   EQU VARS+32     ; 1: nodes to the next look at the clock
+NLIMIT  EQU VARS+34     ; 4: the search stops at this node, a multiple of 16; 0: no limit
+TICKS   EQU VARS+38     ; 2: the machine's clock, 60 a second
+TSTART  EQU VARS+40     ; 2: its state when the search began
+TLIMIT  EQU VARS+42     ; 2: the ticks a search may take; $FFFF: no limit
+THINKS  EQU VARS+44     ; 2: the stack pointer of THINK, for the way out of a stopped search
+LONGGAM EQU VARS+46     ; 1: the game has more positions than GAMELEN counts
 SAVES   EQU VARS+30     ; 2: the stack pointer while the scores are pushed
 QUEENED EQU VARS+29     ; 1: the capture generator met a queening
 MATE    EQU 7000

@@ -17,7 +17,92 @@ RE2     LDD #0
         CMPX #FRAMES+41*256
         BNE RE2
         CLR >GAMELEN
+        CLR >LONGGAM
+        LDD #$FFFF
+        STD >TLIMIT
+        LDD #0
+        STD >NLIMIT
+        STD >NLIMIT+2
         RTS
+
+; CLOCK: sixteen nodes more; the search ends here when the time or the node limit is reached. Clobbers D, X.
+CLOCK   LDA #16
+        STA >NLEFT
+        LDD >NODES+2
+        ADDD #16
+        STD >NODES+2
+        BCC CL1
+        LDX >NODES
+        LEAX 1,X
+        STX >NODES
+CL1     CMPD >NLIMIT+2
+        BNE CL2
+        LDD >NODES
+        CMPD >NLIMIT
+        BEQ STOP
+CL2     LDD >TICKS
+        SUBD >TSTART
+        CMPD >TLIMIT
+        BHS STOP
+        RTS
+; STOP: out of the search from any depth: the stack and the root's position as they were, then THINK's end. No move has to be
+; taken back and no node has to ask whether the search was stopped.
+STOP    LDS >THINKS
+        LDA #FRAMES>>8
+        TFR A,DP
+        JSR UNSNAP
+        LDB >RBESTI             ; the move of the unfinished iteration that raised alpha
+        BEQ STP1
+        LDX #MVW
+        ABX
+        ABX
+        LDD ,X
+        STD >BESTMOV
+        LDD >RALPHA
+        STD >BESTSC
+STP1    BRA COUNTED
+; COUNTED: the nodes since the last sixteen into NODES.
+COUNTED LDB #16
+        SUBB >NLEFT
+        CLRA
+        ADDD >NODES+2
+        STD >NODES+2
+        BCC CNT1
+        LDX >NODES
+        LEAX 1,X
+        STX >NODES
+CNT1    LDA #16
+        STA >NLEFT
+        RTS
+
+; TOSNAP, UNSNAP: the board and the tables by slot saved and put back.
+TOSNAP  LDX #PL
+        LDY #SNAP
+        BRA SNAPIT
+UNSNAP  LDX #SNAP
+        LDY #PL
+        BSR SNAPIT
+        LDB #$10                ; the capture generator's jumps by the pieces put back
+UNS1    LDX #MVV
+        LDA #0
+        JSR PATCHG
+        INCB
+        CMPB #$30
+        BNE UNS1
+        RTS
+        IF H6309
+SNAPIT  LDW #768
+        TFM X+,Y+
+        RTS
+        ELSE
+SNAPIT  LDU #384
+SNP1    LDD ,X++
+        STD ,Y++
+        LEAU -1,U
+        CMPU #0
+        BNE SNP1
+        RTS
+        ENDIF
 
 ; THINK: the position of ply 0 to MAXDEP plies. Out: BESTMOV ($FFFF: no legal move), BESTSC, BESTDEP, NODES.
 THINK   LDD #0
@@ -28,6 +113,10 @@ THINK   LDD #0
         STA >NULLPLY
         STD <SPLIT
         STA <PKNOWN
+        LDA #16
+        STA >NLEFT
+        LDD >TICKS
+        STD >TSTART
         LDA #$7F                ; the root's moves need their keys (make.asm, MKNOKEY)
         STA <DEPTH
         LDA >AGE
@@ -46,20 +135,10 @@ TH2     STD K1,X
         BNE TH2
         JSR ISEND
         JSR CALC
-        JSR NOKILL
-        LDD #MVW                ; the legal moves
-        STD <LCUR
-        STD <LEND
-        LDD #MVS
-        STD <SCUR
-        STD <SEND
-        LDA #G_ALL
-        JSR GEN
-        JSR LEGALS
-        LDD #MVW
-        STD <LCUR
-        LDD #MVS
-        STD <SCUR
+        JSR TOSNAP
+        STS >THINKS
+        CLR >RBESTI
+        JSR ROOTGEN
         LDA >RCOUNT
         BNE TH3
         LDD #$FFFF
@@ -174,7 +253,25 @@ TH13    STU ,X
         STA >RDEPTH
         CMPA >MAXDEP
         LBLS TH5
-TH99    RTS
+TH99    JMP COUNTED
+
+; ROOTGEN: ply 0's legal moves at MVW, RCOUNT of them.
+ROOTGEN EQU *
+        JSR NOKILL
+        LDD #MVW                ; the legal moves
+        STD <LCUR
+        STD <LEND
+        LDD #MVS
+        STD <SCUR
+        STD <SEND
+        LDA #G_ALL
+        JSR GEN
+        JSR LEGALS
+        LDD #MVW
+        STD <LCUR
+        LDD #MVS
+        STD <SCUR
+        RTS
 
 ; LEGALS: the root's list without the moves that leave the king attacked; RCOUNT.
 LEGALS  CLR >RCOUNT
@@ -271,3 +368,36 @@ IE5     CLRA
         RTS
 IE6     LDA #1
         RTS
+
+; GAMEMOV: the move D, a word of the root's list, is played: ply 0 becomes the position after it.
+GAMEMOV PSHS D
+        LDB >GAMELEN            ; the position left goes into the game's record
+        LDA #4
+        MUL
+        ADDD #GKEYS
+        TFR D,X
+        LDD <KEY
+        STD ,X
+        LDD <KEY+2
+        STD 2,X
+        INC >GAMELEN
+        BNE GM1
+        INC >LONGGAM
+GM1     LDA #$7F
+        STA <DEPTH
+        PULS D
+        JSR MAKE
+        LDX #FRAMES+256
+        LDY #FRAMES
+        LDB #12
+GM2     LDA ,X+
+        STA ,Y+
+        DECB
+        BNE GM2
+        LDX #FRAMES             ; the sides change at every ply
+        LDA <BLACKTM
+        BEQ GM3
+        CLRA
+        JMP SIDES
+GM3     LDA #8
+        JMP SIDES

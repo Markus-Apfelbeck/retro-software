@@ -143,3 +143,12 @@ LG1F    LDX #BRD
         ABX
         LDY <ATTV
         JMP ,Y
+
+; INCHKR: the same for ply 0, by the full test: Z clear, the side to move is in check.
+INCHKR  LDX #PL
+        LDB <KSLOT
+        LDB B,X
+        LDX #BRD
+        ABX
+        LDY <ATTV
+        JMP ,Y

@@ -53,13 +53,9 @@ CA1     LDD <BETA
 ; The node in DP: its state (make), ALPHA, BETA, DEPTH, LEND, SEND, QPLY. Out: D = the score, within the window or at its
 ; edge; a quiescence node's static score may lie above BETA.
 SEARCH  CLR <PKNOWN
-        LDX >NODES+2
-        LEAX 1,X
-        STX >NODES+2
+        DEC >NLEFT              ; nodes are counted in sixteens; each time the clock is read
         BNE SE0
-        LDX >NODES
-        LEAX 1,X
-        STX >NODES
+        JSR CLOCK
 SE0     LDA <HMC
         CMPA #4
         BLO SE2
@@ -610,7 +606,10 @@ RP5     NEGA                    ; positions of the game before the root
         PSHS A
         LDA >GAMELEN
         SUBA ,S+
-        BLO RP4
+        BHS RP6
+        TST >LONGGAM            ; the ring holds the last 256
+        BEQ RP4
+RP6     EQU *
         LDB #4
         MUL
         ADDD #GKEYS

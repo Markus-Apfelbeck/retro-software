@@ -382,30 +382,9 @@ S6      PULS A
         INCB
         CMPB #$30
         BNE S5
-; the pages of all plies: the child, the side to move
         LDX #FRAMES
         LDA >SETB+64
-S7      LEAY 256,X
-        STY CHILD,X
-        LEAY -512,Y
-        STY PARENT,X
-        PSHS A
-        TSTA
-        BNE S8
-        LDD #$1020
-        LDY #B_ATTACK           ; White to move: does Black attack?
-        BRA S9
-S8      LDD #$2010
-        LDY #W_ATTACK
-S9      STD KSLOT,X
-        ANDA #$20
-        STA BLACKTM,X
-        STY ATTV,X
-        PULS A
-        EORA #8
-        LEAX 256,X
-        CMPX #FRAMES+41*256
-        BNE S7
+        JSR SIDES
         LDD #MVW
         STD <LCUR
         STD <LEND
@@ -437,7 +416,7 @@ CALC    LDX #CKEY
         EORA 2,X
         EORB 3,X
         STD <KEY+2
-C1      LDA >SETB+64
+C1      LDA <BLACKTM
         BEQ C2
         LDD <KEY
         EORA #ZSIDE0>>8
@@ -489,6 +468,31 @@ C4      LDB <TMP
         INCB
         CMPB #$30
         BNE C3
+        RTS
+
+; SIDES: the cells of all plies that depend on who is to move at the root: A = 0 White, 8 Black; X = FRAMES.
+SIDES   EQU *
+S7      LEAY 256,X
+        STY CHILD,X
+        LEAY -512,Y
+        STY PARENT,X
+        PSHS A
+        TSTA
+        BNE S8
+        LDD #$1020
+        LDY #B_ATTACK           ; White to move: does Black attack?
+        BRA S9
+S8      LDD #$2010
+        LDY #W_ATTACK
+S9      STD KSLOT,X
+        ANDA #$20
+        STA BLACKTM,X
+        STY ATTV,X
+        PULS A
+        EORA #8
+        LEAX 256,X
+        CMPX #FRAMES+41*256
+        BNE S7
         RTS
 
 ; EPKEY: X = the key of the e.p. square A.

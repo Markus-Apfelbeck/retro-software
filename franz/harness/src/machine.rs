@@ -9,6 +9,8 @@ const BANK_SIZE: usize = 0x2000;
 const BANK_REGISTER: u16 = 0xFFA6;
 /// A called routine returns to this address, where nothing runs.
 const RETURN: u16 = 0x0010;
+/// Clocks in a sixtieth of a second at 28.63636 MHz / 16.
+const TICK: u64 = 29_830;
 /// The page of ply 0.
 pub const FRAMES: u16 = 0x4000;
 
@@ -78,6 +80,8 @@ pub struct Machine {
     pub profile: Option<Vec<(u64, u64)>>,
     /// Called with the machine before each instruction at this address.
     pub watch: Option<(u16, fn(&Machine))>,
+    /// The clock interrupt's work: the word at this address counts sixtieths of a second of the double-speed clock.
+    pub ticks: u16,
     /// Stops a routine that does not come back.
     pub limit: u64,
 }
@@ -107,6 +111,7 @@ impl Machine {
             symbols,
             profile: None,
             watch: None,
+            ticks: 0,
             limit: 2_000_000_000,
         };
         let start = m.symbol("CODE")? as usize;
@@ -114,6 +119,9 @@ impl Machine {
         while m.cpu.mode() != Mode::Run {
             m.cpu.step(&mut m.mem);
         }
+        m.ticks = m.symbol("TICKS")?;
+        m.mem.poke(m.ticks, 0);
+        m.mem.poke(m.ticks + 1, 0);
         m.call("INIT")?;
         m.call("RECS")?;
         Ok(m)
@@ -152,7 +160,13 @@ impl Machine {
                 }
             }
             let clocks = self.cpu.step(&mut self.mem);
+            let before = self.mem.clock / TICK;
             self.mem.clock += clocks as u64;
+            if self.mem.clock / TICK != before {
+                let t = self.mem.word(self.ticks).wrapping_add(1);
+                self.mem.poke(self.ticks, (t >> 8) as u8);
+                self.mem.poke(self.ticks + 1, t as u8);
+            }
             if let Some(p) = &mut self.profile {
                 p[pc].0 += clocks as u64;
                 p[pc].1 += 1;

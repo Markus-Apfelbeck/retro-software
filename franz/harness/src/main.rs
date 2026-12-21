@@ -5,6 +5,7 @@
 //!   run6809 IMAGE gate FILE [EVERY]          the searches of a gate file (every EVERYth) against their results
 //!   run6809 IMAGE go D FEN                   one search
 //!   run6809 IMAGE trace D FEN                one search, a line for each node
+//!   run6809 IMAGE play                       a game by lines from standard input (fn play)
 //!   run6809 IMAGE clocks LISTING             each instruction of a listing alone: the assembler's clocks against the model's
 //! --native after IMAGE runs the 68B09E's form on an HD6309E in native mode.
 //! IMAGE names build/m0 (the form for the 68B09E) or build/m1 (the HD6309's). --profile after IMAGE adds the clocks by
@@ -141,6 +142,119 @@ fn gate(m: &mut Machine, path: &str, every: usize) -> Result<bool, String> {
     Ok(wrong == 0)
 }
 
+/// The root's legal moves: their words and their names.
+fn root_moves(m: &mut Machine) -> Result<Vec<(u16, String)>, String> {
+    m.call("ROOTGEN")?;
+    let count = m.mem.peek(m.symbol("RCOUNT")?) as u16;
+    let list = m.symbol("MVW")?;
+    Ok((0..count).map(|i| m.mem.word(list + 2 * i)).map(|w| (w, name(w))).collect())
+}
+
+fn name(w: u16) -> String {
+    let (from, to) = (w >> 8, w & 0xFF);
+    let square = |s: u16| format!("{}{}", (b'a' + (s & 7) as u8) as char, (s >> 4 & 7) + 1);
+    let kind = (from >> 3 & 1) << 2 | (to >> 7) << 1 | (to >> 3 & 1);
+    let piece = if from & 0x80 != 0 { ["", "", "n", "", "", "b", "r", "q"][kind as usize] } else { "" };
+    format!("{}{}{piece}", square(from), square(to))
+}
+
+/// The position as a FEN, without the move number.
+fn fen(m: &Machine) -> Result<String, String> {
+    let (board, codes) = (m.symbol("BRD")?, m.symbol("CODES")?);
+    let mut out = String::new();
+    for rank in (0..8).rev() {
+        let mut empty = 0;
+        for file in 0..8 {
+            let slot = m.mem.peek(board + rank * 16 + file) as u16;
+            if slot == 0 {
+                empty += 1;
+                continue;
+            }
+            if empty > 0 {
+                out += &empty.to_string();
+                empty = 0;
+            }
+            out.push(b"?PNK?BRQ?pnk?brq"[m.mem.peek(codes + slot) as usize] as char);
+        }
+        if empty > 0 {
+            out += &empty.to_string();
+        }
+        if rank > 0 {
+            out.push('/');
+        }
+    }
+    let cell = |n: &str| m.frame(n).map(|a| m.mem.peek(a));
+    let rights: String = "KQkq".chars().enumerate().filter(|(i, _)| cell("CASTL").unwrap_or(0) >> i & 1 != 0).map(|(_, c)| c).collect();
+    let ep = cell("EPSQ")? as u16;
+    Ok(format!(
+        "{out} {} {} {} {}",
+        if cell("BLACKTM")? != 0 { "b" } else { "w" },
+        if rights.is_empty() { "-".into() } else { rights },
+        if ep & 0x80 != 0 { "-".into() } else { name(ep) [..2].to_string() },
+        cell("HMC")?
+    ))
+}
+
+/// A game by lines from standard input: "position FEN", "go TICKS", "move e2e4", "list", "state". Every answer is one line.
+fn play(m: &mut Machine) -> Result<bool, String> {
+    let mut keys: Vec<u32> = Vec::new();
+    let mut line = String::new();
+    while std::io::stdin().read_line(&mut line).map_err(|e| e.to_string())? > 0 {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        match words[..] {
+            ["position", ..] => {
+                m.set_position(line.trim_start().trim_start_matches("position").trim())?;
+                m.call("RESET")?;
+                keys.clear();
+                println!("ok");
+            }
+            ["go", ticks] => {
+                let limit: u16 = ticks.parse().map_err(|_| "go TICKS")?;
+                let (at, depth) = (m.symbol("TLIMIT")?, m.symbol("MAXDEP")?);
+                m.mem.poke(at, (limit >> 8) as u8);
+                m.mem.poke(at + 1, limit as u8);
+                m.mem.poke(depth, 30);
+                let clocks = m.call("THINK")?;
+                let word = |n: &str| m.symbol(n).map(|a| m.mem.word(a));
+                println!(
+                    "best {} score {} depth {} nodes {} clocks {clocks}",
+                    name(word("BESTMOV")?),
+                    word("BESTSC")? as i16,
+                    m.mem.peek(m.symbol("BESTDEP")?),
+                    m.mem.long(m.symbol("NODES")?)
+                );
+            }
+            ["move", wanted] => {
+                let key = m.mem.long(m.frame("KEY")?);
+                let Some((w, _)) = root_moves(m)?.into_iter().find(|(_, n)| n == wanted) else {
+                    println!("illegal {wanted}");
+                    line.clear();
+                    continue;
+                };
+                keys.push(key);
+                m.cpu.set_d(w);
+                m.call("GAMEMOV")?;
+                println!("ok");
+            }
+            ["list"] => {
+                let names: Vec<String> = root_moves(m)?.into_iter().map(|(_, n)| n).collect();
+                println!("{}", names.join(" "));
+            }
+            ["state"] => {
+                let moves = root_moves(m)?;
+                m.call("INCHKR")?;
+                let check = m.cpu.cc & 4 == 0;
+                let key = m.mem.long(m.frame("KEY")?);
+                let seen = 1 + keys.iter().filter(|k| **k == key).count();
+                println!("moves {} check {} seen {seen} fen {}", moves.len(), check as u8, fen(m)?);
+            }
+            _ => println!("? {}", line.trim()),
+        }
+        line.clear();
+    }
+    Ok(true)
+}
+
 /// A line for each node, to find the first one that differs from the reference.
 fn trace(m: &Machine) {
     let page = (m.cpu.dp as u16) << 8;
@@ -152,7 +266,7 @@ fn trace(m: &Machine) {
 fn run() -> Result<bool, String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let usage = "usage: run6809 IMAGE [--profile] perft SUITE MAX [staged] | divide D FEN
-       | gate FILE [EVERY] | go D FEN | trace D FEN | clocks LISTING";
+       | gate FILE [EVERY] | go D FEN | trace D FEN | clocks LISTING | play";
     if args.len() < 2 {
         return Err(usage.into());
     }
@@ -183,6 +297,7 @@ fn run() -> Result<bool, String> {
         ["clocks", listing] => clocks(&mut m, listing),
         ["gate", path] => gate(&mut m, path, 1),
         ["gate", path, every] => gate(&mut m, path, every.parse().map_err(|_| usage)?),
+        ["play"] => play(&mut m),
         ["go", depth, fen] => {
             let r = think(&mut m, depth.parse().map_err(|_| usage)?, fen)?;
             println!("best {} score {} nodes {} clocks {}", r.best, r.score, r.nodes, r.clocks);
