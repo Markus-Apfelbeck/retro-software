@@ -190,7 +190,7 @@ computed independently in python-chess, on 200 positions:
 If the screen ends in H0, the evaluation line stops for this week. If it ends in H1, a confirmation follows on the exact
 bytes of the release candidate against the released engine, and only the confirmation's figures are quoted.
 
-Started on 21 December at 09:46. Result: **void** (4.6).
+Started on 21 December at 09:46. Result: **void** (4.6). The corrected build's screen: **H0** (4.7).
 
 ### 4.6 Void: an invariant that was not checked
 
@@ -222,11 +222,33 @@ Two consequences:
   term that keeps `FVD8` would change the term itself, so it was not chosen. A new screen needs a new registration on
   new lines.
 
+### 4.7 Second screen: rejected
+
+`zx5-frtm16-10s`: the corrected build (FRTM with `FVD8` off; source commit `55821ce` on `xaver-v/engine`, pushed; image
+built through `tools/rtimage.py` with the step-bound check) against the released 128K engine. SPRT [0, 10], opening lines
+63,500 to 64,999 of set 2, at most 1,500 pairs, registered on 21 December at 11:16:24 before its first game. The image
+passed the bound before registration.
+
+| Chunk | Pairs in the prefix | Score | Elo [95 %] | LLR |
+|---|---|---|---|---|
+| 1 | 290 | 0.4422 | −40.3 [−66.8, −14.3] | −2.59 |
+| 2 | 349 | 0.4477 | −36.5 [−60.1, −13.1] | −2.95 |
+
+Result: **H0** at 349 pairs (698 games), score 0.4477, Elo −36.5 [−60.1, −13.1], LLR −2.95 (bound −2.94). All 1,380 games
+of both chunks were replayed by the referee without a mismatch. One pair in the prefix (and one after it) was void
+because a game reached the 400-ply limit, the known class of the harness, about one pair in 300.
+
+The interval lies wholly below zero: in play, the term as built costs strength. The fit's gain of a few millibits did
+not carry into the search at this weight. Two readings are open and neither was tested: the raw reach carries a
+constant a piece (3.3), which shifts the pieces' values against the pawns; and the 1.8 % a node of 16-bit steps plus
+the fill's 1.9 % a move cost time. A centred form (each type's mean reach taken off) would be a new term with a
+registration of its own. By the rule set before the first screen, the evaluation line stops for this week.
+
 ---
 
 ## Failures register
 
-- **H0:** RFPD 4 (−8.7), RFPM 75 (−11.0), LMRK 20 (−5.0); before the week, the refit of the existing tables
+- **H0:** RFPD 4 (−8.7), RFPM 75 (−11.0), LMRK 20 (−5.0), FRTM with 16-bit steps (349 pairs, 0.4477, −36.5 [−60.1, −13.1]); before the week, the refit of the existing tables
   (`xnn-lean3-2k`, −8.7).
 - **Stopped without a verdict:** LMRK 30 at 668 pairs, +1.8 [−12.1, +15.7], LLR −0.63 (the place went to FRTM).
 - **Dropped before a screen:** `FLMP` (does not fit the window); contempt (no fair opponent for a screen); LMRK 35
@@ -240,10 +262,11 @@ Two consequences:
   another lane's referee for about two minutes and then lifted; signals now go only to processes whose parent has been
   checked.
 - **Wrong expectations:** that re-tuning the selectivity at the Z80's own budget would gain (three of four knobs H0, one
-  stopped without a verdict); that the classical evaluation terms would explain a large part of the errors (about 1 % of the cross-entropy).
+  stopped without a verdict); that the classical evaluation terms would explain a large part of the errors (about 1 % of the cross-entropy); that the fit's one clear term would gain in play (FRTM H0, interval below zero).
 
 ## Update log
 
 - 21 Dec 2026, 08:57 UTC: file started; Santa Week parts 1 to 4 (selectivity screens, evaluation fit, FRTM registered).
 - 21 Dec 2026, 09:47 UTC: LMRK 30 stopped by the coordinator without a verdict at 668 pairs, +1.8 [−12.1, +15.7], LLR −0.63; FRTM's screen started.
 - 21 Dec 2026, 11:05 UTC: FRTM's first screen void (build defect: `FVD8`'s step bound unchecked and broken); cause confirmed offline; rtimage.py now refuses an unproved image (#113); the corrected build drops `FVD8` (+1.8 % a node).
+- 21 Dec 2026, 13:09 UTC: FRTM's second screen (FVD8 off) H0 at 349 pairs, 0.4477, −36.5 [−60.1, −13.1], LLR −2.95; the evaluation line stops for this week (4.7).
