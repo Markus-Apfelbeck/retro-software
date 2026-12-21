@@ -5,8 +5,8 @@
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
-#     each profile (c/config.h: Willi III.2 full, Willi II.1 light, Willi I; Willi II.2 light, the A500 program's,
-#     from the light builds by its option);
+#     each profile (c/config.h: Willi III.2 full, Willi II.1 light, Willi I; Willi II.3 light, the A500 program's,
+#     and Willi II.2 light, from the light builds by their options);
 #   - each build against its version in tests/signatures.json: bench positions to fixed depths,
 #     the perft suite, the tree self-test and the search's A/B test, node for node;
 #   - if GNU as for m68k is installed (binutils-m68k-linux-gnu), the routine sets assemble;
@@ -79,8 +79,15 @@ for cfg in default dnix; do
     || { cat "$b/check-willi2light.txt"; exit 1; }
   tail -1 "$b/check-willi2light.txt"
 done
-# Willi II.2 light (CalcSim Chess Amiga 500's engine: the light profile with QSearchTT on, a default of that
-# program only) from the same builds, by its option; the DS90's program stays Willi II.1 light
+# Willi II.3 light (CalcSim Chess Amiga 500's engine: the light profile with QSearchTT, TTEval and GradedThreats on,
+# defaults of that program only) and Willi II.2 light, its engine before (QSearchTT alone), from the same builds, by
+# their options; the DS90's program stays Willi II.1 light
+for cfg in default dnix; do
+  b=build-light; [ $cfg = dnix ] && b=build-dnix
+  python3 -I -B tests/check.py "$b/willi" $cfg "Willi II.3 light" QSearchTT=true TTEval=true GradedThreats=true \
+    > "$b/check-willi23light.txt" || { cat "$b/check-willi23light.txt"; exit 1; }
+  tail -1 "$b/check-willi23light.txt"
+done
 for cfg in default dnix; do
   b=build-light; [ $cfg = dnix ] && b=build-dnix
   python3 -I -B tests/check.py "$b/willi" $cfg "Willi II.2 light" QSearchTT=true > "$b/check-willi22light.txt" \
@@ -102,7 +109,7 @@ tail -1 build-a500/test.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.5.adf
+A500_DISK=calcsim-chess-a500-2026.6.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
@@ -139,15 +146,16 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     > build-amiga/test.txt || { cat build-amiga/test.txt; exit 1; }
   tail -1 build-amiga/test.txt
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
-  grep -q "nodes 40019 signature 89c58a1c" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II.2 light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
-  # The two lines are Willi II.2 light's with the program's 256 KB table (tests/signatures.json), the search of the
-  # disk 2026.4: a later tree may change the program's bytes (a new image in amiga/images) but not its search
-  # without a new version, and these lines prove it. (The released disk 2026.2, Willi II.1 light, gave bench 4
-  # 40a5932c and benchnodes 5000 3b734fee; it rebuilds from its tag.) A node limit is seen where the clock is
+  grep -q "nodes 21209 signature 6c2177b2" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II.3 light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  # The two lines are Willi II.3 light's with the program's 256 KB table (tests/signatures.json), the search of the
+  # disk 2026.6: a later tree may change the program's bytes (a new image in amiga/images) but not its search
+  # without a new version, and these lines prove it. (Bench 4 and benchnodes 5000 of the earlier released disks, each
+  # of which rebuilds from its tag: 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
+  # and 3b734fee.) A node limit is seen where the clock is
   # read, every WILLI_POLL nodes: 32 here as in the DS90's configuration, so the A500 program gives the dnix line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
-  grep -q "nodes 45245 signature 6527025f" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.2 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.2 light with 256 KB on the 68000 model (bench 4 89c58a1c, benchnodes 5000 6527025f)"
+  grep -q "nodes 45246 signature d8cd3324" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.3 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.3 light with 256 KB on the 68000 model (bench 4 6c2177b2, benchnodes 5000 d8cd3324)"
   # The disk this tree builds is the released one in amiga/images, byte for byte, under the
   # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
   # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built

@@ -581,6 +581,38 @@ before the first game; SPRT H0 0, H1 5:
 | screen, equal nodes (both played 96,256) | 95,600 / 96,000 registered | 2,676 | 0.530 | +20.8 [+10.6, +31.0] | [88, 317, 430, 353, 150] |
 | confirmation, equal 68040 time | 95,600 / 96,000 | 4,058 | 0.519 | +13.4 [+5.3, +21.6] | [147, 456, 713, 519, 194] |
 
+## Willi II.3 light on the A500 configuration (21 Dec 2026)
+
+The price a node of TTEval and GradedThreats together, by game phase (knight and bishop 1, rook 2,
+queen 4, at most 24), on m68k-run's exact 68000 model: the A500 program's configuration (light profile
+with QSearchTT, 256 KB table, the 68000 routines), 100 positions from self-play for each range, at the
+depth whose nodes a position lie nearest to 3,244.
+
+| Phase | Depth | Clocks a node, Willi II.2 light | Willi II.3 light | Ratio | Nodes, II.3 / II.2 | Budget, II.3 (II.2: 3,244) |
+|---|---|---|---|---|---|---|
+| 0-6 | 5 | 22,938.3 | 23,191.9 | 1.0111 | 0.901 | 3,209 |
+| 7-10 | 4 | 20,831.5 | 21,802.8 | 1.0466 | 0.865 | 3,100 |
+| 11-24 | 4 | 21,650.5 | 23,339.5 | 1.0780 | 0.694 | 3,009 |
+
+The rules add almost no work of their own. A node costs more on average because the nodes that go are
+the cheap ones. The table was measured on the build of the matches before they were registered, and
+again on the tree of the release: the same nodes, signatures and clocks.
+
+Self-play in that configuration, the same build with the options on (A) and off (B, Willi II.2 light),
+exact node stop, B at 3,244 nodes a move, A by the phase at the root; each match registered before its
+first game on openings of its own; SPRT H0 0, H1 5; 5,000 games each:
+
+| Match | A's nodes a move, phase 0-6 / 7-10 / 11-24 | Score | Elo | Pairs 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|---|
+| TTEval, screen | 3,241 / 3,222 / 3,194 | 0.537 | +25.5 [+17.5, +33.7] | [254, 439, 882, 536, 389] |
+| TTEval, confirmation | the same | 0.544 | +30.4 [+22.5, +38.4] | [228, 418, 937, 523, 394] |
+| GradedThreats, screen | 3,209 / 3,111 / 3,015 | 0.550 | +34.6 [+26.4, +42.8] | [259, 391, 867, 561, 422] |
+| GradedThreats, confirmation | the same | 0.553 | +37.2 [+29.0, +45.4] | [231, 422, 862, 553, 432] |
+| **both (Willi II.3 light)** | 3,209 / 3,100 / 3,009 | 0.573 | **+50.9 [+42.8, +59.1]** | [210, 362, 886, 575, 467] |
+
+These are gains over Willi II.2 light in games between the two, at equal 68000 time by the model. They
+are not rating gains against other programs.
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
