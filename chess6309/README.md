@@ -7,7 +7,7 @@ Status: design and host reference. There is no program for the machine yet, and 
 
 - [`DESIGN.md`](DESIGN.md): the design, with the use of every feature of the processor and the machine, and the
   calculated speed
-- `c/`: the reference engine in C, node for node LEO VII.2, the project's 6502 engine; `tests/` holds the proof
+- `c/`: the reference engine in C, node for node LEO VII.2 and, with three options, LEO VII.4, the project's 6502 engine; `tests/` holds the proof
 - `counts/`: the counted pieces of code behind the figures
 - `build.sh`: builds and tests all of it
 - `../tools/asm6309/`: the assembler and cycle counter

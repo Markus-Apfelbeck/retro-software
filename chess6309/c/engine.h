@@ -96,9 +96,16 @@ typedef struct {
 } Result;
 
 /*
- * What this engine does differently from LEO VII.2, each a switch. All off is LEO VII.2, node for node.
+ * What a search does beyond LEO VII.2, each a switch. All off is LEO VII.2, node for node; the first three on is LEO
+ * VII.4, node for node. The others belong to this machine.
  */
 typedef struct {
+    int losers_last;            /* a capture that loses material waits until the quiet moves are done (search.c) */
+    int two_banks;              /* a table of 1,024 entries instead of 512 (table.c) */
+    int root_tables;            /* the pieces' tables made for the root's pawns and kings (roottab.c) */
+    int banks;                  /* the CoCo 3's table: this many banks of 8 KB, a power of two up to 32; 0: LEO's table */
+    int quiet_table;            /* the quiescence probes and stores the table as well (search.c) */
+    int exact_blend;            /* the two halves of the evaluation blended over 24 phases, not 8 (eval.c) */
     int own_history;            /* a queening among the captures is ordered by the pawn's own history (movegen.c) */
 } Options;
 extern Options options;
@@ -122,6 +129,7 @@ int step_between(int from, int to);     /* the unit step of a queen's line, or 0
 int reaches(int piece, int from, int to);       /* by geometry alone */
 int line_open(int from, int to);        /* the squares between two on a line are empty */
 int value_mg(int kind);
+void prepare_root(void);                /* the piece tables for this root, then compute_state() */
 
 /* movegen.c */
 extern Move moves[MOVE_STACK];
@@ -134,6 +142,10 @@ int generate_legal(void);               /* from the bottom of the stack; returns
 
 /* eval.c */
 int evaluate(void);
+
+/* roottab.c */
+void root_table_terms(int side, int term[4][128]);      /* what the root adds to a piece on a square, centipawns */
+int root_table_kind(int i);
 
 /* see.c */
 int exchange(const Move *m);            /* what a capture wins or loses, in exchange_value units */

@@ -8,7 +8,9 @@
  *   chess6309 bench D FILE        the file's positions to depth D as one signature
  *   chess6309 go D FEN            one search
  *
- * Options before the command: own-history.  The only file of the engine that uses the C library.
+ * Options before the command (engine.h): losers-last two-banks root-tables banks=N quiet-table exact-blend
+ * own-history.
+ * The only file of the engine that uses the C library.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -268,10 +270,23 @@ static int command_go(int depth, const char *fen)
 int main(int argc, char **argv)
 {
     init_tables();
-    while (argc > 1 && !strcmp(argv[1], "own-history")) {
-        options.own_history = 1;
-        argv++;
-        argc--;
+    for (; argc > 1; argv++, argc--) {
+        if (!strcmp(argv[1], "losers-last"))
+            options.losers_last = 1;
+        else if (!strcmp(argv[1], "two-banks"))
+            options.two_banks = 1;
+        else if (!strcmp(argv[1], "root-tables"))
+            options.root_tables = 1;
+        else if (!strncmp(argv[1], "banks=", 6))
+            options.banks = atoi(argv[1] + 6);
+        else if (!strcmp(argv[1], "quiet-table"))
+            options.quiet_table = 1;
+        else if (!strcmp(argv[1], "exact-blend"))
+            options.exact_blend = 1;
+        else if (!strcmp(argv[1], "own-history"))
+            options.own_history = 1;
+        else
+            break;
     }
     if (argc == 4 && !strcmp(argv[1], "perft"))
         return command_perft(atoi(argv[2]), argv[3]);
@@ -285,7 +300,7 @@ int main(int argc, char **argv)
         return command_bench(atoi(argv[2]), argv[3]);
     if (argc == 4 && !strcmp(argv[1], "go"))
         return command_go(atoi(argv[2]), argv[3]);
-    fputs("usage: chess6309 [own-history] perft D FEN | suite FILE [MAX] | verify D FEN | gate FILE | bench D FILE\n"
+    fputs("usage: chess6309 [OPTION ...] perft D FEN | suite FILE [MAX] | verify D FEN | gate FILE | bench D FILE\n"
           "       | go D FEN\n", stderr);
     return 2;
 }

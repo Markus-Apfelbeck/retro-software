@@ -131,6 +131,23 @@ static int mop_up(void)
 
 /* ---- the whole ---- */
 
+/*
+ * eg * (24 - phase) / 24 as the HD6309 makes it: MULD, 16 by 16 bits signed, and the product's high word. The weight is
+ * a fraction of 32768 and the difference is kept doubled, so that the high word is in centipawns, rounded down. A
+ * phase above 24, after a promotion, counts as 24.
+ */
+static int blend_exactly(int eg, int phase)
+{
+    int weight = phase >= 24 ? 0 : 32768 * (24 - phase) / 24;
+
+    if (weight == 0)
+        return 0;
+    if (weight == 32768)
+        return eg;
+    return shift_down(2 * eg * weight, 16);
+}
+
+
 /* King against king, with one minor piece, or two knights on one side: nobody can win. */
 static int dead_material(void)
 {
@@ -147,7 +164,9 @@ int evaluate(void)
         if (pos.phase <= 2 && dead_material())
             return 0;
         v += pos.eg;
-    } else if (pos.phase < 24)
+    } else if (options.exact_blend)
+        v += blend_exactly(pos.eg, pos.phase);
+    else if (pos.phase < 24)
         v += shift_down(pos.eg * eighths, 3);
     if (pos.endgame)
         v += pawns() + mop_up();

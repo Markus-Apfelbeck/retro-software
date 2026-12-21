@@ -162,6 +162,31 @@ void compute_state(void)
     }
 }
 
+void prepare_root(void)
+{
+    static int term[4][128];
+    int side, i, s;
+
+    for (side = WHITE; side <= BLACK; side += BLACK) {
+        int wanted = options.root_tables && !pos.endgame;
+
+        if (wanted)
+            root_table_terms(side, term);
+        for (i = 0; i < 4; i++) {
+            int kind = root_table_kind(i);
+
+            for (s = 0; s < 128; s++)
+                if (!OFF(s)) {
+                    int own = side == WHITE ? s : s ^ 0x70;
+
+                    worth_mg[kind | side][s] = material_mg[kind] + pst_mg[kind][(own >> 4) * 8 + (own & 7)]
+                                               + (wanted ? term[i][s] : 0);
+                }
+        }
+    }
+    compute_state();
+}
+
 /* ---- setting up ---- */
 
 static int piece_of_letter(int c)

@@ -1,8 +1,8 @@
 /*
  * pst.h: the piece-square tables of LEO and Xaver ("t11", with the king-side pawn shield "ks" in the middle-game set),
  * made by the project's tuner. Centipawns from White's side, one line a rank, rank 1 first; Black reads a table
- * upside down. The material values are added when the tables are built (position.c). Written by hand never, copied
- * from leo/engine/pst-t11ks.a and pst2-t11.a.
+ * upside down. The material values are added when the tables are built (position.c). Copied
+ * from leo/engine/pst-t11ks.a and pst2-t11.a by a script, not typed.
  */
 #ifndef CHESS6309_PST_H
 #define CHESS6309_PST_H

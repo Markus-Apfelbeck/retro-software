@@ -33,6 +33,7 @@ def main():
     for fen in VERIFY:
         run('make and unmake', 'verify', '3', fen)
     run('the search of LEO VII.2', 'gate', POSITIONS)
+    run('the search of LEO VII.4', 'losers-last', 'two-banks', 'root-tables', 'gate', os.path.join(HERE, 'leo-vii4.txt'))
     with open(os.path.join(HERE, 'signatures.json'), encoding='utf-8') as f:
         for name, want in json.load(f)['bench'].items():
             line = run(name, *want['options'], 'bench', str(want['depth']), POSITIONS)

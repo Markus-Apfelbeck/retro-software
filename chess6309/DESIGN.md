@@ -59,7 +59,8 @@ tried, with the self-play result on their own machine:
 | the table in the quiescence, with a table of 256 KB | Willi II.2 light | +18.6 [+14.9, +22.4], 23,424 games at equal 68000 time |
 | the K+P v K bitbase below a small end game | Xaver III.1 | +4.3 [+1.8, +6.9], 3,998 games from end-game starts |
 
-None of these results is a claim about this engine. Each is tested here before it is switched on for good.
+None of these results is a claim about this engine. Each is tested here before it is switched on for good. The first
+two are in the reference already, as LEO VII.4 has them (section 9).
 
 ## 3. The board
 
@@ -282,8 +283,26 @@ code must visit the same nodes in the same order and give the same scores. `sh c
    these settings. The comparison found one oddity in LEO: among the captures, a queening without capture is ordered
    by another piece's history. It changes the order of moves in a few positions and loses none; the option
    `own-history` corrects it here.
-3. **This machine's search.** The new table geometry and the ideas of section 2, each an option with a signature in
-   `tests/signatures.json`. An option is turned on for good only after a registered self-play test.
+3. **LEO VII.4** is the reference with three options on: `losers-last`, `two-banks` and `root-tables`. It is node for
+   node the same on the same 1,269 positions (4,384,703 nodes).
+4. **This machine's search.** The options `banks=N` (the table of section 5, N banks of 8 KB), `quiet-table` (the table
+   in the quiescence) and `exact-blend` (24 phases, by MULD). Every option has a signature in `tests/signatures.json`.
+   An option is turned on for good only after a registered self-play test.
+
+What the tables save, counted on the host over the 1,269 positions, a fresh search each, with `losers-last` and
+`root-tables` on. A move of 15 s has the nodes of about depth 6.
+
+| Table | Entries | Nodes, depth 4 | Nodes, depth 6 |
+|---|---:|---:|---:|
+| `two-banks`, LEO's | 1,024 | 3,042,242 | 19,330,419 |
+| `banks=4`, 32 KB, the 128 KB machine | 4,096 | 3,035,326 | 18,728,686 |
+| `banks=32`, 256 KB, the 512 KB machine | 32,768 | 3,035,713 | 18,622,492 |
+| `banks=32 quiet-table` | 32,768 | 2,816,070 | 17,711,848 |
+
+So in a single search of this size the 512 KB machine gains 0.6 % of the nodes over the 128 KB one; what the larger table
+keeps from move to move is not counted here. The table in the quiescence saves 4.9 % at depth 6 and costs a probe at
+most nodes (46 clocks or more of about 2,300) and the key in every make. By these counts it is close to even, as it was
+on the 68000, and only a test at equal time can decide.
 
 LEO plays the best move of an unfinished iteration already, which Willi gained by a change of its own; the reference has
 it from the start.

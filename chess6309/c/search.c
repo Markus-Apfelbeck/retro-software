@@ -205,13 +205,41 @@ static int quiescence_verdict(const Move *m, int flags, int stand_pat, int alpha
     if (!victim)
         return SEARCH_IT;
     /* The captures come by falling value of the victim: when one cannot lift alpha, none after it can, except a
-     * queening that waits further down. */
+     * queening that waits further down. The table's move stands first whatever it takes. */
     if (alpha >= stand_pat + value_mg(victim) + DELTA_MARGIN)
-        return flags & QUEENING ? SKIP_IT : END_NODE;
+        return (flags & QUEENING) || m->score == 0xFF ? SKIP_IT : END_NODE;
     mover = KIND(pos.board[m->from]);
     if (value_mg(victim) >= value_mg(mover) || !attacked(m->to, pos.side ^ BLACK))
         return SEARCH_IT;
     return exchange(m) < 0 ? SKIP_IT : SEARCH_IT;
+}
+
+/*
+ * Options.losers_last. Captures are ordered by the victim first, so a queen that takes a defended pawn would be
+ * searched before the first killer. Such a capture is put off: its score is set to 0, and the stage of the quiet
+ * moves appends it behind them. Only a capture by a piece of a higher code than its victim's is asked about.
+ */
+#define PUT_OFF_MAX 7
+
+static int loses_material(const Move *m)
+{
+    int s = m->score - 0x39, victim = s >> 3, mover = 7 - (s & 7);
+
+    if (m->flag || victim >= mover || !attacked(m->to, pos.side ^ BLACK))
+        return 0;
+    return exchange(m) < 0;
+}
+
+/* Copies the captures put off, the last first, to the end of the list. `at` is the end of the captures' stage. */
+static void append_put_off(int at, int count)
+{
+    while (count) {
+        at--;
+        if (moves[at].score == 0) {
+            moves[move_top++] = moves[at];
+            count--;
+        }
+    }
 }
 
 /* ---- the search ---- */
@@ -241,7 +269,7 @@ static int search(int ply, int depth, int alpha, int beta)
 {
     int flags = 0, start_flags, at, end, legal = 0, futile = 0, futility_bound = 0, stand_pat = 0, v;
     int table_from = NO_SQUARE, table_to = NO_SQUARE, tried_from = NO_SQUARE, tried_to = NO_SQUARE;
-    int best_from = NO_SQUARE, best_to = NO_SQUARE;
+    int best_from = NO_SQUARE, best_to = NO_SQUARE, put_off = 0;
 
     nodes++;
     if (node_limit && nodes >= node_limit)
@@ -263,6 +291,9 @@ static int search(int ply, int depth, int alpha, int beta)
             no_killers();
             generate(GEN_ALL);
         } else {
+            /* Options.quiet_table. Every entry is deep enough for a node of depth 0. */
+            if (options.quiet_table && table_probe(ply, 0, alpha, beta, &v, &table_from, &table_to))
+                return v;
             stand_pat = evaluate();
             if (stand_pat >= beta)
                 return stand_pat;       /* above the parent's alpha either way */
@@ -273,6 +304,7 @@ static int search(int ply, int depth, int alpha, int beta)
             no_killers();
             if (generate(GEN_CAPTURES))
                 flags |= QUEENING;
+            put_first(at, table_from, table_to);
         }
     } else {
         if (in_check()) {
@@ -328,6 +360,8 @@ static int search(int ply, int depth, int alpha, int beta)
         int reduction = 0;
 
         if (at == end) {
+            int stage = at;
+
             start_flags = flags & (IN_CHECK | OWES_QUIETS);
             if (flags & OWES_CAPTURES) {
                 flags = start_flags;
@@ -338,12 +372,17 @@ static int search(int ply, int depth, int alpha, int beta)
                 set_killers(ply);
                 if (futile && legal && alpha >= futility_bound && !pawn_on_seventh(pos.side)) {
                     futile = 0;
+                    put_off = 0;        /* they cannot lift alpha either */
                     generate(GEN_CHECKS);
                 } else
                     generate(GEN_QUIETS);
             } else
                 break;
             drop(at, tried_from, tried_to);
+            if (!(flags & OWES_QUIETS) && put_off) {
+                append_put_off(stage, put_off);
+                put_off = 0;
+            }
             end = move_top;
             continue;
         }
@@ -359,6 +398,12 @@ static int search(int ply, int depth, int alpha, int beta)
                 at++;
                 continue;
             }
+        } else if (options.losers_last && (flags & OWES_QUIETS) && !(flags & IN_CHECK) && put_off < PUT_OFF_MAX
+                   && loses_material(m)) {
+            m->score = 0;
+            put_off++;
+            at++;
+            continue;
         } else if (futile && legal && !(m->flag & NOT_QUIET) && m->score < QUIET_LIMIT && alpha >= futility_bound) {
             if (m->score == 0)
                 break;
@@ -444,6 +489,7 @@ void think(const Limits *limits, Result *result)
     for (i = 0; i < MAX_PLY + 24; i++)
         killers[i][0].from = killers[i][0].to = killers[i][1].from = killers[i][1].to = NO_SQUARE;
     pos.endgame = is_endgame();
+    prepare_root();
     no_killers();
     count = generate_legal();
     for (i = 0; i < count; i++)
