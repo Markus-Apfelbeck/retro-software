@@ -1,7 +1,8 @@
 ; genquiet.asm: the quiet moves and the lesser promotions, the last stage of a full-width node.
 ;
 ; The general generator's list, move for move (gen.asm, G_QUIET), made faster: scores are pushed as in genc.asm, the words go
-; out through U (HD6309: W), Y is the piece's history. Pawns before their last rank and castling take the general code.
+; out through U (HD6309: W), Y is the piece's history. Every slot has its own copy of the loop's body, as in genc.asm: PATCHG
+; writes the piece's history table and routine into it. Pawns before their last rank and castling take the general code.
 
 ; QPUT back: the move GFROM - B on the list with its score, then on at `back`.
 QPUT    MACRO
@@ -55,48 +56,38 @@ GENQUI  LDA #G_QUIET
         ELSE
         LDU <LEND
         ENDIF
-        LDB <KSLOT
-        STB <GSLOT
-GQ1     LDX #PL
-        LDA B,X
-        LBMI GQN
-        STA <GFROM
-        LDX #CODES
-        LDA B,X
-        TFR A,B
-        ANDB #7
-        STB <GKIND
-        LDB #128
-        MUL
-        ADDD #HIST
-        TFR D,Y
+        LDA <BLACKTM
+        LBNE QJ16
+QSLOT   MACRO                   ; slot less $10
+QJ\1    LDB >PL+$10+\1
+        BMI .n\@
+        STB <GFROM
         LDX #BRD
-        LDB <GFROM
         ABX
         STX <GPTR
-        LDA <GKIND
-        CMPA #1
-        LBEQ GQPAWN
-        CMPA #3
-        LBLO GQKNIG
-        LBEQ GQKING
-        CMPA #5
-        LBEQ GQDIAG
-        QLINE 1
-        QLINE -1
-        QLINE 16
-        QLINE -16
-        LDA <GKIND
-        CMPA #7
-        LBNE GQN
-GQDIAG  QLINE 17
-        QLINE 15
-        QLINE -17
-        QLINE -15
-GQN     INC <GSLOT
-        LDB <GSLOT
-        BITB #15
-        LBNE GQ1
+        LDY #.n\@
+        STY >GQN+1              ; the way back
+        LDY #HIST               ; (operands written by PATCHG)
+        JMP >GQN
+.n\@
+        ENDM
+        QSLOT 0
+        QSLOT 1
+        QSLOT 2
+        QSLOT 3
+        QSLOT 4
+        QSLOT 5
+        QSLOT 6
+        QSLOT 7
+        QSLOT 8
+        QSLOT 9
+        QSLOT 10
+        QSLOT 11
+        QSLOT 12
+        QSLOT 13
+        QSLOT 14
+        QSLOT 15
+GQEND   EQU *
         IF H6309
         STW <LEND
         ELSE
@@ -105,7 +96,42 @@ GQN     INC <GSLOT
         STS <SEND
         LDS >SAVES
         RTS
+        QSLOT 16
+        QSLOT 17
+        QSLOT 18
+        QSLOT 19
+        QSLOT 20
+        QSLOT 21
+        QSLOT 22
+        QSLOT 23
+        QSLOT 24
+        QSLOT 25
+        QSLOT 26
+        QSLOT 27
+        QSLOT 28
+        QSLOT 29
+        QSLOT 30
+        QSLOT 31
+        JMP GQEND
+QSIZE   EQU QJ1-QJ0
+QOPER   EQU QJ1-2               ; the first copy's jump
+QOHIST  EQU QJ1-5               ; and its history
 
+GQN     JMP >GQEND              ; to the next slot's copy
+GQQUEEN QLINE 1
+        QLINE -1
+        QLINE 16
+        QLINE -16
+GQDIAG  QLINE 17
+        QLINE 15
+        QLINE -17
+        QLINE -15
+        JMP GQN
+GQROOK  QLINE 1
+        QLINE -1
+        QLINE 16
+        QLINE -16
+        JMP GQN
 GQKNIG  QSTEP 33
         QSTEP 31
         QSTEP 18
@@ -130,12 +156,8 @@ GQKING  QSTEP 1
         JSR GQREAL
         JSR GCASTLE
         JMP GQBACK
-GQPAWN  LDB <GFROM
-        ANDB #$70
-        LDA <BLACKTM
-        BNE GQP2
-        CMPB #$60
-        LBEQ GQPRO
+GQPW    CMPB #$60
+        LBHS GQPRO
         QSTEP 16
         LDX <GPTR
         LDB <GFROM              ; from the first rank two squares
@@ -145,8 +167,8 @@ GQPAWN  LDB <GFROM
         LBNE GQN
         QSTEP 32
         JMP GQN
-GQP2    CMPB #$10
-        BEQ GQPRO
+GQPB    CMPB #$20
+        BLO GQPRO
         QSTEP -16
         LDX <GPTR
         LDB <GFROM
@@ -158,7 +180,9 @@ GQP2    CMPB #$10
         JMP GQN
 GQPRO   CLR <GFLAG
         BSR GQREAL
-        LDB <GSLOT
+        LDX <GPTR
+        LDB ,X
+        STB <GSLOT
         JSR GPIECE
 GQBACK  STS >SAVES
         LDS <SEND
@@ -167,6 +191,8 @@ GQBACK  STS >SAVES
         LDW <LEND
         ENDIF
         JMP GQN
+; by kind, White's pawn first and Black's in the place of kind 0
+QTAB    FDB GQPB,GQPW,GQKNIG,GQKING,GQN,GQDIAG,GQROOK,GQQUEEN
 ; the general code's registers and the real stack; U = the words' pointer
 GQREAL  PULS X
         IF H6309

@@ -351,7 +351,8 @@ SETSLOT PSHS D
         ADDA #$40
         LDX #MVV
         STA B,X
-        JSR PATCHG              ; the capture generator's jump for this slot
+        LDA ,S
+        JSR PATCHG              ; the generators' jumps for this slot
         PULS D,PC
 
 ; SETUP: the position of SETB into the board, the lists and ply 0's page. DP = FRAMES' page.

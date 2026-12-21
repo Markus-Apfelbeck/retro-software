@@ -43,12 +43,12 @@ GENCAPT LDA <BLACKTM
         BNE GCB
         JMP W_GENC
 GCB     JMP B_GENC
-; PATCHG: the slot B has got the piece A: its copy in the capture generator jumps to the piece's routine. Keeps B, U, Y.
-PATCHG  PSHS B,U,Y
-        LDA B,X                 ; (X = MVV) $40 + 8 * kind
-        SUBA #$40
-        LSRA
-        LSRA                    ; 2 * kind
+; PATCHG: the slot B has got the piece A (its code, CODES): its copies in the two generators jump to the piece's routines.
+; Keeps B, U, Y.
+PATCHG  PSHS D,U,Y
+        ANDA #7
+        LSLA                    ; 2 * kind
+        PSHS A
         LDU #W_CTAB
         LDY #W_COPER
         SUBB #$10
@@ -61,7 +61,31 @@ PA1     LDU A,U
         LDA #W_CSIZE
         MUL
         STU D,Y
-        PULS B,U,Y,PC
+        LDA 2,S                 ; the slot
+        SUBA #$10
+        LDB #QSIZE
+        MUL
+        TFR D,Y
+        LEAY QOPER,Y
+        LDA 2,S
+        CMPA #$20               ; the end of White's list lies between
+        BLO PA3
+        LEAY QJ16-QJ0-16*QSIZE,Y
+PA3     EQU *
+        LDA 1,S                 ; the code: its history
+        LDB #128
+        MUL
+        ADDD #HIST
+        STD QOHIST-QOPER,Y
+        LDX #QTAB
+        LDB ,S+
+        LDA ,S
+        CMPA #9                 ; Black's pawn has its own
+        BNE PA2
+        CLRB
+PA2     LDU B,X
+        STU ,Y
+        PULS D,U,Y,PC
         INCLUDE "genquiet.asm"
         INCLUDE "eval.asm"
         INCLUDE "see.asm"

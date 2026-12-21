@@ -82,9 +82,9 @@ TOSNAP  LDX #PL
 UNSNAP  LDX #SNAP
         LDY #PL
         BSR SNAPIT
-        LDB #$10                ; the capture generator's jumps by the pieces put back
-UNS1    LDX #MVV
-        LDA #0
+        LDB #$10                ; the generators' jumps by the pieces put back
+UNS1    LDX #CODES
+        LDA B,X
         JSR PATCHG
         INCB
         CMPB #$30
