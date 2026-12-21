@@ -24,7 +24,9 @@
 #                        48K tape and the cartridge this source builds, in test
 #   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0, FPMK 1, FRTB 1: Xaver IV on the 128K (CalcSim Chess ZX Spectrum 2026.3, its 128K
 #                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
-#   t100     t100.bin    MACH 3, XV 4, FTTOB 1: core.bin's engine for the Toshiba T100 and Pasopia PA7010, 0100h-3FFFh
+#   t100r2   t100r2.bin  MACH 3, XV 4, FTTOB 1: the engine of CalcSim Chess T100 2026.1 and its revision 2, for its signature
+#   t100     t100.bin    MACH 3, XV 4, FTTOB 1, FTTE 1: core.bin's engine with the cure of calcsim #4710, for the Toshiba T100
+#                        and Pasopia PA7010 (CalcSim Chess T100 2026.1 revision 3), 0100h-3FFFh
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
@@ -85,7 +87,8 @@ profile zx48iv.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=0 --lst=..
 profile zx48ivc.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1 --lst=../build/zx48ivc.lst
 profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 --lst=../build/zx128iv.lst
 profile xaver31.bin -DXV=4
-profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 --lst=../build/t100.lst
+profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
+profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst
 # core.bin last: every profile assembles to build/core.bin and is renamed
 profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1

@@ -9,7 +9,7 @@ disk does the rest.
 
 | Program | What it does | Images (`images/`) | Run it | Build it |
 |---|---|---|---|---|
-| CalcSim Chess T100 2026.1 revision 2 | a chess program with the engine of CalcSim Chess MSX 2026.6 revision 2 (Xaver III.1), a board in eight colours, eight saved games | `calcsim-chess-t100-2026.1-r2.d88.bin`, `.imd` | [Run it](calcsim-chess-t100/README.md#run-it) | [Build it](calcsim-chess-t100/README.md#build-it) |
+| CalcSim Chess T100 2026.1 revision 3 | a chess program with the engine of CalcSim Chess MSX 2026.6 revision 2 (Xaver III.1), a board in eight colours, eight saved games | `calcsim-chess-t100-2026.1-r3.d88.bin`, `.imd` | [Run it](calcsim-chess-t100/README.md#run-it) | [Build it](calcsim-chess-t100/README.md#build-it) |
 | T100 Sings Christmas Carols | six carols on the machine's one square-wave voice, Handel's "For unto us" among them | `christmas-player-1.0.0.d88.bin`, `.imd` | [Run it](t100-sings-christmas-carols/README.md#run-it) | [Build it](t100-sings-christmas-carols/README.md#build-it) |
 | The Machine and Its Story (the T100 Tour) | the machines' history in six chapters, English and Japanese, with music and demonstrations | `the-machine-and-its-story-1.5.0.d88.bin`, `.imd` | [Run it](the-machine-and-its-story/README.md#run-it) | [Build it](the-machine-and-its-story/README.md#build-it) |
 
