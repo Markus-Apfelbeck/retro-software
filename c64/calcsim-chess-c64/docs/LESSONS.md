@@ -1,4 +1,4 @@
-# CalcSim Chess C64 – 2026.5: lessons
+# CalcSim Chess C64 – 2026.6: lessons
 
 What the five days of CalcSim Chess C64 taught, written for the next port of this engine (the MSX edition took many
 of them over). Each lesson names where it holds: **[any CPU]** for the algorithmic ones, **[6502]** for the 6510

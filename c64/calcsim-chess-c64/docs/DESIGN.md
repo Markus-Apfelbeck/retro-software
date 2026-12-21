@@ -1,6 +1,8 @@
-# CalcSim Chess C64 – 2026.5: design
+# CalcSim Chess C64 – 2026.6: design
 
-This note describes the program as released: engine LEO VII.2 and the program around it, on a stock C64 (PAL or NTSC)
+This note describes the program as released: engine LEO VII.2 in the exhibit and the program around it (the match and
+bot forms of 2026.6 play with LEO VII.4, whose three steps `../../leo/engine/DESIGN.md`, section 4, and `CHANGELOG.md`
+describe), on a stock C64 (PAL or NTSC)
 with a 1541. The sources say the same thing routine by routine; this is the map. `HISTORY.md` says how it came to
 be, `LESSONS.md` what was learned on the way, `BUILD-NOTE.md` how it is built.
 

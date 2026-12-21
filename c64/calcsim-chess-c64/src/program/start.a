@@ -136,7 +136,19 @@ MAIN	sei
 	dex
 	bne -
 }
+!if ZROOM {
+	ldx #0			; (LV 74, ZROOM) the program's pieces into ZOB's free pages (ZINIT leaves these alone); behind a piece's
+-	lda ZRALD, x		; end follows the next one, or zeros
+	sta ZRA, x
+	lda ZRBLD, x
+	sta ZRB, x
+	inx
+	bne -
+}
 	jsr VTIN2		; (LEO II, FTP) VTAB2 into the dead tail ($5900-$5BFF): everything stored there is copied	; out by now; VTINIT and the end-game tables lie elsewhere in the image (chess64.a's guards)
+!if FRCT {
+	jsr RCINIT		; (LV 74, FRCT) RCBLD, its tables and the plain piece tables, from the load image (after VTIN2, ZINIT and ZROOM's copies)
+}
 	ldx #0			; (LEO I) G16 and G8 to their RAM, last: G16's lies in the load image's range, and
 -	lda G16LD, x		; every other segment has been taken from the image by now (FONT is filled below, from the
 	sta G16, x		; character ROM)

@@ -1,11 +1,52 @@
 # Changelog
 
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
-2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk. The engine went
+2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
+match and bot forms, while the exhibit keeps LEO VII.2. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.6, 21 Dec 2026: engine LEO VII.4 in the match and bot forms; the exhibit keeps LEO VII.2
+
+A release of the match form and the bot form. **The exhibit is unchanged:** the play disk and the exhibit's PRG are
+2026.5's, byte for byte, and the exhibit still plays with LEO VII.2. LEO VII.4 does not fit the exhibit's memory: its
+code window has 1 byte free, and the score file the exhibit writes reads the move texts whose pages the match and bot
+forms give to the second table bank. Making that room is open work (calcsim #4757). The match and bot forms are new images,
+`calcsim-chess-c64-2026.6-match.prg` and `calcsim-chess-c64-2026.6-bot.prg`, and the test core is LEO VII.4's.
+
+- **Engine LEO VII.4** (`LV` 74 of `leo/engine`; 20-21 Dec). LEO VII.3, cut on the way and never released, added two
+  steps to LEO VII.2; LEO VII.4 adds a third:
+  - **Losing captures last** (S1, `FSEEO`): a capture whose exchange loses, by a piece worth more than its victim
+    onto a defended square, waits until the quiet moves have been searched, instead of coming before them in the
+    order of the victim's value. Code no path of these forms reaches was left out to make the room (`FROOM`); it
+    changes no tree.
+  - **Twice the transposition table** (S2, `TTNB` 2): 1,024 entries instead of 512. The second bank takes the pages
+    of the record's move texts, which now keeps one byte a ply and writes each text from it (`SAN1`), and two pages
+    that the key tables no longer need (`ZROOM`: the 64 entries of each of four piece codes that do not exist).
+    With it, the table's age is set at the start (`TTG0`), and a table move whose from-square lies off the board is
+    no longer read from the board (`FTTSQ`, calcsim #4594).
+  - **Piece tables made at the root** (T, `FRCT` 2): before each search the knight's, bishop's, rook's and queen's
+    tables of both colours are made anew from what the root's pawns and kings leave each piece: the squares it
+    reaches past the pawns, the squares near the enemy king, and outposts. The weights were fitted offline on
+    positions from the project's own engines' games. The search reads the tables as before, at no cost a node; the
+    game's keys are kept as a ring of 256 positions (`ZGKR`) to free the RAM they take.
+  - **The bot form's avoid list** has one entry more (17): 6.Bg5 in a position from which the bot lost two
+    games with that move.
+- **Measured.** Self-play only, between versions of one engine, both sides at the same level: an average of 1,440
+  ticks a move (24 s at 60 Hz), at most 3,600 (60 s) for one, pondering on both sides in lockstep, books off, openings
+  of eight moves each played with both colours; games that reach 300 plies count as draws. Pre-registered before the
+  first game, pentanomial sequential test (SPRT) on pairs of games, 95 % intervals:
+  - LEO VII.4 against LEO VII.3: 696.5/1,228, +47.0 Elo [+29.8, +64.4] at the verdict, after 614 pairs of games
+    (SPRT [0, 5], H1). Such figures overstate what holds against other programs; no game against another program
+    was played for this release.
+- **The bytes.** The match and bot forms are the development tree's builds at 9fae9e3 byte for byte; its core,
+  laid out for the test harness, searches the same trees as the core that played the measurement (every line equal
+  on the bench at depth 5 and on 918 further gate positions: 150 middle-game positions at depth 5, 600 from
+  LEO VII.1's games at depth 4, 83 end-game positions at depth 6 and 49 from lost games at depth 5).
+- `build.sh` builds 2026.6, and from the same sources 2026.5 (`LV` 72), the held first form of 2026.5, 2026.4 and
+  2026.3, every product byte for byte; the images of 2026.1 to 2026.5 stay in `c64/images/`.
 
 ## 2026.5, 21 Dec 2026: the disk (calcsim #4674), engine LEO VII.2 unchanged
 
