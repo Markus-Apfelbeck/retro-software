@@ -9,13 +9,13 @@ R800 (MSX).
 |---|---|---|---|
 | CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | runs Willi I; its front end follows in `next/calcsim-chess-next/` |
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
-| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi II light, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
+| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi II.1 light, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
 | CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
 The current version is **Willi III** (`CHANGELOG.md`): the full profile for the 68020 and later;
-the light profile for the 68000 and 68010 is still Willi II light (section "Profiles"). The
+the light profile for the 68000 and 68010 is Willi II.1 light (section "Profiles"). The
 programs above still run Willi I.
 
 ## What is in it
@@ -114,10 +114,11 @@ Willi II at equal 68040 time (2,726 games). Its clocks a node on the 68040 are a
 
 ## CalcSim Chess Amiga 500
 
-`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II light**: an AmigaDOS program and a
+`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II.1 light**: an AmigaDOS program and a
 bootable 880 KB disk for an Amiga 500 with Kickstart 1.3 and 1 MB of memory (512 KB of chip memory
-and the 512 KB expansion). The engine is the Willi III tree in its light profile, which on the
-68000 searches as Willi II light did, node for node, and is named for that version.
+and the 512 KB expansion). The engine is the Willi III tree in its light profile, Willi II.1 light:
+Willi II light, node for node, with PartialRoot on, which plays the best move of an unfinished
+iteration where one was searched to its end (`CHANGELOG.md`).
 
 **Why the light profile.** The full profile differs from the light one by the table in the
 quiescence and the continuation history. The continuation history's table alone (1,179,648 bytes)
@@ -145,8 +146,8 @@ most 77,825 bytes of stack, in 4.6-15.0 s, and 26 positions sampled from the gat
 most 56,785 bytes. Above the floor the search is unchanged, node for node, so the bench signatures
 hold. Every other target has no floor.
 
-Willi II light with 256 KB has its own signatures in `tests/signatures.json`
-(bench d4 51,099 nodes 40a5932c). Against itself with a 64 KB table, 150 openings each with both
+The light profile with 256 KB has its own signatures in `tests/signatures.json`
+(bench d4 51,099 nodes 40a5932c, the same for Willi II light and Willi II.1 light). Against itself with a 64 KB table, 150 openings each with both
 colours (300 games a point), the 256 KB table scored 0.522 at 4,096 nodes a move (+15 Elo
 [-18, +48]), 0.540 at 16,384 (+28 [-4, +61]), 0.543 at 65,536 (+30 [+1, +60])
 and at 262,144 +64 Elo [+36, +94].
@@ -165,8 +166,11 @@ The program and its data lie in the expansion memory at $C00000, which the A500 
 chip bus, so the display's fetches take cycles from the engine; m68k-run's model has no chip bus.
 A search given 10 s took 10.1 s on both, and one given 60 s took 60.1 s: the engine looks at the
 clock every 32 nodes, in the quiescence's assembly as in the C (`QsEnv.poll_mask`). The reply also
-takes the time in which the program prints its board on the console: in games at 2 s a move, 3.36 s
-passed on average from the last key to the reply, of which 2.07 s were search (8 moves).
+takes the time in which the program prints its board on the console. Since 21 Dec 2026 the board is
+built in memory and written with one dos `Write()`, where each of its 84 lines and fields was one
+call before: with 2 s a move, the time from the `go` key to the reply beyond the search went from
+1.273 s to 0.524 s on the A500 model (mean of 8 moves from the start position; the text on the
+screen is the same, character for character).
 
 **Playing.** The disk starts `willi play`: the engine plays Black, 15 s a move. Moves are typed as
 `e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
@@ -183,16 +187,20 @@ a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light, Willi III) and table size,
+Willi II light, Willi III, Willi II.1 light) and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
-into one number), the perft suite's sum, the tree self-test and the search's A/B test. Every
-build of every machine must reproduce them:
+into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search
+to a fixed depth never stops in an iteration, so what a version does with an unfinished iteration
+shows only in `benchnodes`, the same positions each stopped after N nodes: Willi II.1 light and
+Willi II light differ there alone. Every build of every machine must reproduce them:
 
 ```
 build/willi bench 6               bench total d6 nodes 195172 signature d263c620
 build/willi bench 6 Hash=1        bench total d6 nodes 195480 signature 2dea006e
 build/willi bench 6 Profile=light bench total d6 nodes 233594 signature 2e28cdbb
 build/willi bench 6 Profile=willi-I  bench total d6 nodes 369953 signature d9cad803
+build/willi benchnodes 5000 Profile=light                    bench total n5000 nodes 46110 signature bcf46fef
+build/willi benchnodes 5000 Profile=light PartialRoot=false  bench total n5000 nodes 46110 signature b367ef3e
 ```
 
 Willi I is not only a commit in the history: every tree since Willi II searches it node for node with
@@ -237,6 +245,7 @@ tools: `make CC=cc CFLAGS="-O3 -fomit-frame-pointer -m68040" CODEMODEL=-static A
 ```
 willi                     the UCI engine
 willi bench D [OPT=VAL]   the bench positions to depth D, with UCI options
+willi benchnodes N [OPT=VAL]  the same, each position stopped after N nodes
 willi perft D [FEN]       leaf count;  willi verify D [FEN]: the tree self-test
 willi suite FILE D        every position of a perft suite to depth D
 ```
