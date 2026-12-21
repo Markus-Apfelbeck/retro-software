@@ -30,11 +30,14 @@ sold. Type a move as `e2e4` (`e7e8n` for a promotion to a knight; the queen need
 | `back` | takes back the last two half-moves |
 | `flip` | turns the board round |
 | `time 30` | seconds a move for Franz, 1 to 999; 15 at the start |
+| `sound` | sounds off, and on again |
+| `tv` | the colours for a television, and back to those for an RGB monitor |
 | `help` or F1 | the help page |
 | BREAK, while Franz thinks | move now |
 | RESET | the game goes on where it was |
 
-The colours are made for an RGB monitor.
+The program asks the machine whether an RGB monitor is plugged in and chooses its colours by the answer. The colours for a
+television were chosen on the project's model of the composite output, not on a real set.
 
 ## What is where
 

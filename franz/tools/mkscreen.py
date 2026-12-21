@@ -70,6 +70,8 @@ hand      both sides by hand
 back      takes back two half-moves
 time 30   seconds a move for Franz
 flip      turns the board round
+sound     on, off
+tv        colours for a television or a monitor
 F1        this page
 
 BREAK     while Franz thinks: move now
@@ -112,6 +114,7 @@ def main():
     print('; in the screen\'s map (pictures.asm): the font, characters $20 to $7E, eight rows of five dots from bit 7; the help page')
     print(f'FONT    EQU ${address["FONT"]:04X}')
     print(f'HELP    EQU ${address["HELP"]:04X}')
+    print(f'HELPN   EQU {len(HELP.splitlines())}')
     print('; the pieces by code: 22 rows of 6 bytes')
     print('PIECES  FDB ' + ','.join(f'${address[f"PIC{c}"]:04X}' if f'PIC{c}' in address else '0' for c in range(16)))
     print('; two pixels of a piece on a square to one byte of the screen: 16 bytes for each colour of the square')

@@ -288,8 +288,11 @@ the range is tested before every division.
 the constant page for the interrupt's entry; the border interrupt for the clocks and for the keyboard, whose keys it puts aside; 320 x 192 in 16 colours. It fits a machine
 with 128 KB: the screen in blocks $30 to $33, the transposition table in $3E, font, pieces and help page in $34, the rest in
 $38 to $3F, $35 to $37 free. The machine's start-up writes over blocks $38 and $3B to $3F when RESET is pressed (measured
-from outside, `screen/`, `survey=yes`); a copy of the game lies in the upper part of $34, which it leaves alone. Not yet:
-sound, the timer, scrolling, the 80-column display, a palette for composite monitors, the larger table.
+from outside, `screen/`, `survey=yes`); a copy of the game lies in the upper part of $34, which it leaves alone. The interval
+timer sets the pace of the sounds, 8,000 samples a second, so both processors give the same pitch: 656 Hz and 40 ms for a move,
+two notes for a capture and for a check, three for mate (measured on the emulated machine). The timer is asked at $FF93 and no
+interrupt is taken, because nothing else runs meanwhile. A second palette serves a television; the monitor's line at the port
+(SM 1.4, FF22 bit 3) chooses between the two. Not yet: scrolling, the 80-column display, the larger table, the disk.
 
 ### Open points
 

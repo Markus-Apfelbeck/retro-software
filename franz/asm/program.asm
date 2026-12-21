@@ -58,9 +58,14 @@ EN2     CLR ,X+
         STD LEVEL
         LDA #1
         STA FRANZ               ; Franz has Black
+        STA SOUNDON
+        JSR SENSE
+        STA TV
         ANDCC #$EF
         BRA NEWGAME
-RESUME  ANDCC #$EF
+RESUME  LDA TV
+        JSR COLOURS
+        ANDCC #$EF
         LDD PLYNO1
         JMP REPLAY
 
@@ -146,6 +151,7 @@ TURN    LDS #STACK
         LDU #BACKUP+VARSEND-VARS1
         JSR COPY
         JSR DRAWBD
+        JSR TUNE                ; what the last move sounds like
         LDD >TICKS
         STD SINCE
         LDA <BLACKTM
@@ -207,6 +213,12 @@ WORDS   FDB NEWGAME
         FDB CHELP
         FCC "help"
         FCB 0
+        FDB CTV
+        FCC "tv"
+        FCB 0
+        FDB CSOUND
+        FCC "sound"
+        FCB 0
         FDB CFLIP
         FCC "flip"
         FCB 0
@@ -227,6 +239,17 @@ CGO1    STA FRANZ
 ; CHAND: both sides are moved by hand.
 CHAND   LDA #2
         BRA CGO1
+CTV     LDA TV                  ; the other palette
+        EORA #1
+        STA TV
+        JSR COLOURS
+        JMP TURN
+CSOUND  LDA SOUNDON             ; on or off; on says so
+        EORA #1
+        STA SOUNDON
+        LDA #1
+        STA TOPLAY
+        JMP TURN
 CFLIP   LDA FLIP
         EORA #1
         STA FLIP
@@ -291,12 +314,12 @@ CHELP   LDA #1                  ; no clock on this page
         JSR WIPE
         LDX #HELP
         LDU #SCREEN+10*LINE+10
-        LDA #17                 ; lines
+        LDA #HELPN              ; lines
 HE1     PSHS A
         PSHS U
         JSR PRINT
         PULS U
-        LEAU 10*LINE,U
+        LEAU 9*LINE,U
         PULS A
         DECA
         BNE HE1
@@ -356,7 +379,22 @@ SEARCHM LDX #TTHINKS
 DOMOVE  PSHS D
         BSR CHARGE
         PULS D
-        JMP PLAYMV
+        JSR PLAYMV
+        LDX #TEXT               ; its sound: 1 a move, 2 a capture, 3 a check, 4 mate
+        LDB #1
+DO2     LDA ,X+
+        BEQ DO5
+        CMPA #'x
+        BNE DO3
+        LDB #2
+DO3     CMPA #43
+        BNE DO4
+        LDB #3
+DO4     CMPA #35
+        BNE DO2
+        LDB #4
+DO5     STB TOPLAY
+        RTS
 ; CHARGE: the time since SINCE goes on the clock of the side to move, unless the game is over.
 CHARGE  TST OVER
         BNE DO1
@@ -991,22 +1029,109 @@ WHILE   LDD >TICKS
         BEQ WH1
         LDD #0
         STD >TLIMIT
-WH1     BSR CLOCKUP
+WH1     JSR CLOCKUP
         PULS Y,U,DP
         IF H6309
         PULSW
         ENDIF
 WH9     RTS
 
+; ==== sound ==========================================================================================================
+; TUNE: the sound TOPLAY, 0 none. A sine from a table goes to the DAC 8,000 times a second and dies away. The GIME's interval timer
+; gives the time, not the processor, so both processors sound alike. Its request is asked for at $FF93; no interrupt is taken.
+SAMPLE  EQU 1790                ; 14.318 MHz / 8,000
+TUNE    LDA TOPLAY
+        CLR TOPLAY
+        TST SOUNDON
+        LBEQ SO9
+        LDX #SOUNDS
+        LDB A,X
+        LBEQ SO9
+        ABX                     ; its notes
+        LDA #$20                ; the timer counts 70 ns (and task 0 stays)
+        STA >TASK
+        STA >$FF93
+        LDD #SAMPLE
+        STB >$FF95
+        STA >$FF94              ; the upper byte starts it
+SO1     LDD ,X++                ; step of the phase, length in 32 samples; 0 ends
+        BEQ SO8
+        STA STEP
+        STB LENGTH
+        LDA #$FF
+        STA LOUD
+        CLR PHASEAT
+SO2     LDB #32
+SO3     PSHS B
+        LDA PHASEAT
+        ADDA STEP
+        STA PHASEAT
+        LSRA
+        LSRA
+        LSRA
+        LDY #SINE
+        LDA A,Y                 ; 0 to 255, middle 128
+        LDB LOUD
+        MUL
+        PSHS A
+        LDA LOUD                ; the middle stays where it is: + (256 - loudness) / 2
+        COMA
+        LSRA
+        ADDA ,S+
+        ANDA #$FC
+        ORA #2
+SO4     LDB >$FF93
+        BITB #$20
+        BEQ SO4
+        STA >$FF20
+        PULS B
+        DECB
+        BNE SO3
+        LDA LOUD                ; an eighth less every 4 ms
+        LSRA
+        LSRA
+        LSRA
+        NEGA
+        ADDA LOUD
+        STA LOUD
+        DEC LENGTH
+        BNE SO2
+        BRA SO1
+SO8     LDA #$82
+        STA >$FF20
+        CLR >$FF93
+        CLR >TASK
+SO9     RTS
+; WAKE: the DAC to the loudspeaker, at rest in its middle. It stays so: switching it for every sound would click.
+WAKE    EQU *
+        LDA >$FF01              ; both select lines 0: the DAC (SM 5.8)
+        ANDA #$F7
+        STA >$FF01
+        LDA >$FF03
+        ANDA #$F7
+        STA >$FF03
+        LDA #$82                ; the middle; bit 1 is the serial line, at rest
+        STA >$FF20
+        LDA >$FF23              ; sound on
+        ORA #8
+        STA >$FF23
+        RTS
+SOUNDS  FCB 0,SND1-SOUNDS,SND2-SOUNDS,SND3-SOUNDS,SND4-SOUNDS
+SND1    FCB 21,10,0,0           ; 656 Hz
+SND2    FCB 21,5,14,12,0,0      ; and 438 Hz
+SND3    FCB 28,10,28,14,0,0     ; 875 Hz twice
+SND4    FCB 28,14,21,14,14,30,0,0
+SINE    FCB 140,165,188,209,226,240,250,254,254,250,240,226,209,188,165,140,116,91,68,47,30,16,6,2,2,6,16,30,47,68,91,116
+
 ; ==== the clocks =====================================================================================================
 ; CLOCKUP: the clock of the side to move, twice a second.
 CLOCKUP LDA HIDDEN
         ORA OVER
-        BNE WH9
+        LBNE WH9
         LDD >TICKS
         SUBD DRAWN
         CMPD #FIELDS/2
-        BLO WH9
+        LBLO WH9
 ; DRAWCL: both clocks.
 DRAWCL  LDD >TICKS
         STD DRAWN
@@ -1076,12 +1201,9 @@ VI1     LDA ,Y+
         STA ,X+
         CMPY #MAP1+8
         BNE VI1
-        LDX #$FFB0
-        LDY #PALETTE
-VI2     LDA ,Y+
-        STA ,X+
-        CMPY #PALETTE+16
-        BNE VI2
+        JSR WAKE
+        JSR SENSE
+        JSR COLOURS
         LDA #$48
         STA >$FF90
         LDX #SCREEN             ; black before it is shown
@@ -1094,16 +1216,43 @@ VI3     STD ,X++
         CLR >TASK
         LDD #$801E              ; graphics, a line a row; 192 lines, 160 bytes, 16 colours
         STD >$FF98
-        LDD #$0100              ; the border, (reserved)
-        STA >$FF9A
         LDD #$C000              ; the screen starts at $60000
         STB >$FF9C
         STD >$FF9D
         STB >$FF9F
         RTS
 MAP1    FCB $38,$30,$31,$32,$33,$34,$35,$3F
-; background, light and dark square, the last move's two, dark and light of the pieces, text, bright text, green
-PALETTE FCB $01,$35,$22,$33,$14,$00,$3F,$38,$34,$17,$3F,$3F,$3F,$3F,$3F,$3F
+; SENSE: A = 0 for an RGB monitor, which pulls its line at the port to ground (SM 1.4, FF22 bit 3; 5.5), 1 for a television.
+SENSE   LDA >$FF23              ; the line has to be an input, however the port was left
+        ANDA #$FB
+        STA >$FF23
+        LDB >$FF22
+        ANDB #$F7
+        STB >$FF22
+        ORA #4
+        STA >$FF23
+        LDA >$FF22
+        LSRA
+        LSRA
+        LSRA
+        ANDA #1
+        RTS
+; COLOURS: the palette for the display A.
+COLOURS LDY #PALETTE
+        TSTA
+        BEQ VI2A
+        LEAY 16,Y
+VI2A    LDA ,Y                  ; the border has the background's colour
+        STA >$FF9A
+        LDX #$FFB0
+VI2     LDA ,Y+
+        STA ,X+
+        CMPX #$FFC0
+        BNE VI2
+        RTS
+; background, light and dark square, the last move's two, dark and light of the pieces, text, clocks
+PALETTE FCB $01,$35,$22,$33,$14,$00,$3F,$38,$34,$3F,$3F,$3F,$3F,$3F,$3F,$3F
+        FCB $00,$35,$15,$22,$12,$00,$30,$20,$35,$30,$30,$30,$30,$30,$30,$30
 
 ; WIPE: an empty screen.
 WIPE    LDA #1
@@ -1513,6 +1662,13 @@ LEVEL   RMB 2           ; ticks a move
 FRANZ   RMB 1           ; Franz's side: 0 White, 1 Black, 2 neither
 FLIP    RMB 1           ; 1: Black below
 TRAPS   RMB 1
+SOUNDON RMB 1
+TV      RMB 1           ; 1: the palette for a television
+TOPLAY  RMB 1
+STEP    RMB 1
+LENGTH  RMB 1
+LOUD    RMB 1
+PHASEAT RMB 1
 OVER    RMB 1
 HIDDEN  RMB 1           ; 1: the help page is shown
 SAID    RMB 1           ; how the game has ended: 0 not yet, 1 stalemate, 2 White mates, 3 Black mates, 4 fifty moves, 5 third time,

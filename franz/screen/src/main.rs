@@ -2,6 +2,9 @@
 //!
 //! ROM is the machine's 32 KB ROM or the stand-in of asm/standin.asm. The words are done in turn:
 //!   fen=FEN       first of all words: the program begins with this position (the table START in the cartridge is changed)
+//!   monitor=tv    next: no RGB monitor is plugged in
+//!   tvshot=FILE   the picture on the composite output
+//!   sound=yes     the tones since the last such word
 //!   reset=yes     the button at the back
 //!   survey=yes    the same, and which blocks of memory the start-up changes before the cartridge begins
 //!   key=F1        a key without a character: F1, BREAK
@@ -91,7 +94,7 @@ fn main() -> Result<(), String> {
         cartridge_rom[place..place + 68].copy_from_slice(&set_up(&fen[4..])?);
     }
     m.board.insert(Box::new(RomCartridge::new(cartridge_rom, true).ok_or("not a cartridge")?));
-    m.board.set_rgb_monitor(true);
+    m.board.set_rgb_monitor(args.next_if(|w| w == "monitor=tv").is_none());
     m.reset();
     let asking = symbol("GETKEY")?..symbol("SCAN")?;
     let (over, mover, franz) = (symbol("OVER")?, symbol("MOVER")?, symbol("FRANZ")?);
@@ -196,11 +199,11 @@ fn main() -> Result<(), String> {
                 }
                 println!("prompt after {} fields", m.board.fields - start);
             }
-            "shot" => {
+            "shot" | "tvshot" => {
                 m.run_fields(2);
                 let (w, h) = (board::VISIBLE_DOTS.len(), m.board.visible_lines().len());
                 let mut out = format!("P6 {w} {h} 255\n").into_bytes();
-                out.extend(m.board.rgb_picture());
+                out.extend(if what == "shot" { m.board.rgb_picture() } else { m.board.composite_picture() });
                 std::fs::write(value, out).map_err(|e| e.to_string())?;
             }
             // the game so far as e2e4 e7e5 ..., and the program's line of text by its first letter's address
@@ -218,6 +221,29 @@ fn main() -> Result<(), String> {
                     .collect();
                 println!("moves {}", names.join(" "));
                 println!("said {}", m.board.peek(symbol("SAID")?));
+            }
+            // the sound since the last such word: a line for each stretch of tone, its start, length, pitch and loudness
+            "sound" => {
+                let heard = m.board.take_sound();
+                let last = heard.iter().rev().take(4800).map(|&v| v as i32).sum::<i32>() / 4800;
+                let wave: Vec<i32> = heard.iter().map(|&v| v as i32 - last).collect();
+                let mut tone: Option<usize> = None;
+                let loud: Vec<bool> = wave.chunks(480).map(|c| c.iter().any(|v| v.abs() > 600)).collect();
+                for (i, &l) in loud.iter().chain([&false]).enumerate() {
+                    match (tone, l) {
+                        (None, true) => tone = Some(i),
+                        (Some(from), false) => {
+                            let part = &wave[from * 480..(i * 480).min(wave.len())];
+                            let up: Vec<usize> = (1..part.len()).filter(|&k| part[k - 1] < 0 && part[k] >= 0).collect();
+                            let pitch = if up.len() > 1 { (up.len() - 1) * 48000 / (up[up.len() - 1] - up[0]) } else { 0 };
+                            let peak = part.iter().map(|v| v.abs()).max().unwrap_or(0);
+                            println!("tone at {} ms, {} ms, about {pitch} Hz, peak {peak}", from * 10, (i - from) * 10);
+                            tone = None;
+                        }
+                        _ => {}
+                    }
+                }
+                println!("heard {} ms, from {} to {}", heard.len() / 48, heard.iter().min().unwrap_or(&0), heard.iter().max().unwrap_or(&0));
             }
             "peek" => {
                 let (a, n) = value.split_once(',').ok_or(usage)?;

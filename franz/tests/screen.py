@@ -68,6 +68,19 @@ def main():
         if moves != 'e2e4 e7e5 g1f3 g8f6':
             failures += 1
             again = False
+        # Sounds: a move, a capture and a check differ in length; both processors must give the same, "sound" silences them. The
+        # palette follows the monitor line, and "tv" changes it.
+        text = run(form, cpu, 'monitor=tv', 'until=900', 'type=hand', 'until=100', 'wait=60', 'sound=yes', 'type=e2e4', 'wait=16', 'sound=yes', 'type=d7d5',
+                   'wait=60', 'type=e4d5', 'wait=16', 'sound=yes', 'type=d8d5', 'wait=60', 'type=b1c3', 'wait=60', 'type=d5e5', 'wait=16', 'sound=yes',
+                   'type=sound', 'wait=60', 'sound=yes', 'type=f1e2', 'wait=16', 'sound=yes', 'peek=TV,1', 'type=tv', 'wait=30', 'peek=TV,1', 'moves=yes',
+                   'board=yes')
+        check('sound', text, '')
+        tones = [(int(a), int(b)) for a, b in re.findall(r'^tone at \d+ ms, (\d+) ms, about (\d+) Hz', text, re.M)]
+        display = re.findall(r'^[0-9A-F]{4}: (.*)$', text, re.M)
+        wanted = [(40, 656), (70, 500), (100, 875)]
+        if len(tones) != 3 or any(abs(a - c) > 20 or abs(b - d) > 40 for (a, b), (c, d) in zip(tones, wanted)) or display != ['01', '00']:
+            failures += 1
+            print(f'screen: {cpu}: tones {tones}, television {display}')
         # The help page keeps the clocks off the screen and the time on the clock: two seconds on the page, one move.
         text = run(form, cpu, 'until=900', 'type=hand', 'until=100', 'key=F1', 'wait=120', 'peek=HIDDEN,1', 'type=x', 'wait=30', 'type=e2e4',
                    'wait=30', 'peek=CLOCKS,4', 'moves=yes', 'board=yes')
