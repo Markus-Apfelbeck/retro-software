@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'asm')
-PARTS = [('make and unmake', ['make']), ('generate captures', ['genc']), ('generate the other moves', ['genquiet', 'gen']),
+PARTS = [('make and unmake', ['make']), ('generate captures', ['genc']), ('generate the other moves', ['genquiet', 'gen', 'evade']),
          ('check and legality', ['quick', 'attack']), ('evaluation', ['eval']), ('exchange and threats', ['see']),
          ('table', ['table']), ('node, stages, picking', ['search', 'main']), ('root and start', ['think', 'init', 'perft'])]
 
@@ -25,13 +25,14 @@ def main():
                     m = re.match(r'([A-Z]\w*)', line)
                     if m:
                         home.setdefault(m[1], name[:-4])
+    for slot in range(33):              # the labels of the generators' copies, made by a macro
+        home[f'CJ{slot}'], home[f'QJ{slot}'] = 'genc', 'genquiet'
     out = subprocess.run([run, image, *(['--native'] if native else []), '--profile', 'gate', gate, *every], capture_output=True, text=True, check=True).stdout
     head, *rows = out.splitlines()
     sums, unknown = {}, 0.0
     for row in rows:
         name, clocks = row.split()[:2]
         part = home.get(re.sub(r'^[WB]_', '', name))
-        # An EQU at a code address may hide the routine's own label; its file is the one of the label before it.
         if part is None:
             unknown += float(clocks)
         else:

@@ -201,6 +201,7 @@ class Assembler:
     def __init__(self, opcodes, include_dirs=(), defines=None):
         self.ops, self.include_dirs, self.defines = opcodes, list(include_dirs), dict(defines or {})
         self.symbols, self.settable = {}, set()
+        self.valued = set()             # names given a value by EQU, SET or -D; the others are labels
         self.forced = {}            # statement number -> True where pass 1 could not tell the operand's size
 
     def assemble(self, path):
@@ -267,6 +268,8 @@ class Assembler:
         if mnem in ('EQU', 'SET'):
             v, _ = self.expr(operand)
             self.define(label, v, mnem == 'SET')
+            if operand.strip() != '*':
+                self.valued.add(f'{self.prefix}_{label}' if self.prefix else label)
         elif mnem == 'INCLUDE':
             return self.include(operand)
         elif mnem and hasattr(self, 'do_' + mnem.lower()):
@@ -690,7 +693,7 @@ def main():
     if args.symbols:
         with open(args.symbols, 'w', encoding='utf-8') as f:
             for name, v in sorted(asm.symbols.items(), key=lambda s: (s[1], s[0])):
-                f.write(f'{v & 0xFFFF:04X} {name}\n')
+                f.write(f'{v & 0xFFFF:04X} {name}{" =" if name in asm.valued else ""}\n')
     if args.cycles:
         print(fragment_report(asm))
 

@@ -76,6 +76,8 @@ pub struct Machine {
     pub cpu: Mc6809,
     pub mem: Memory,
     pub symbols: BTreeMap<String, u16>,
+    /// The names that are labels; the assembler marks a name with a value of its own by " =".
+    labels: Vec<(u16, String)>,
     /// Clocks and entries by address, when a profile is asked for.
     pub profile: Option<Vec<(u64, u64)>>,
     /// Called with the machine before each instruction at this address.
@@ -96,9 +98,16 @@ impl Machine {
             .lines()
             .filter_map(|l| {
                 let (addr, name) = l.split_once(' ')?;
-                Some((name.to_string(), u16::from_str_radix(addr, 16).ok()?))
+                Some((name.trim_end_matches(" =").to_string(), u16::from_str_radix(addr, 16).ok()?))
             })
             .collect();
+        let mut labels: Vec<(u16, String)> = text
+            .lines()
+            .filter(|l| !l.ends_with('=') && !l.contains('.'))
+            .filter_map(|l| l.split_once(' '))
+            .filter_map(|(addr, name)| Some((u16::from_str_radix(addr, 16).ok()?, name.to_string())))
+            .collect();
+        labels.sort();
         let variant = if symbols.get("H6309") == Some(&1) { Variant::Hd6309E } else { Variant::Mc6809E };
         let mut m = Machine {
             cpu: Mc6809::new(variant),
@@ -109,6 +118,7 @@ impl Machine {
                 clock: 0,
             },
             symbols,
+            labels,
             profile: None,
             watch: None,
             ticks: 0,
@@ -280,24 +290,16 @@ impl Machine {
     /// The clocks by routine: each address counts for the last label at or before it that is a routine's own.
     pub fn report(&self, per: f64, unit: &str) -> String {
         let Some(p) = &self.profile else { return String::new() };
-        let code = self.symbols["CODE"];
-        let mut labels: Vec<(u16, &str)> = self
-            .symbols
-            .iter()
-            .filter(|(n, a)| **a >= code && !n.contains('.') && **a < 0xC000)
-            .map(|(n, a)| (*a, n.as_str()))
-            .collect();
-        labels.sort();
         let mut sums: BTreeMap<&str, (u64, u64)> = BTreeMap::new();
         for (addr, &(clocks, entries)) in p.iter().enumerate() {
             if clocks == 0 {
                 continue;
             }
-            let i = labels.partition_point(|l| l.0 as usize <= addr);
-            let Some(&(start, name)) = i.checked_sub(1).and_then(|i| labels.get(i)) else { continue };
-            let s = sums.entry(name).or_default();
+            let i = self.labels.partition_point(|l| l.0 as usize <= addr);
+            let Some((start, name)) = i.checked_sub(1).and_then(|i| self.labels.get(i)) else { continue };
+            let s = sums.entry(name.as_str()).or_default();
             s.0 += clocks;
-            if start as usize == addr {
+            if *start as usize == addr {
                 s.1 = entries;
             }
         }
