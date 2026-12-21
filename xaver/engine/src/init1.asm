@@ -261,8 +261,16 @@ LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 3
         ELSE
         IF LMRK = 20                    ; the same formula with k = 2.0 (more reduction from DEPTH 3)
 LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 10, 32,  2, 7, 26,  2, 5, 17,  2, 5, 13,  2, 4, 11
-        ELSE                            ; k = 3.0 (less reduction)
+        ELSE
+        IF LMRK = 30                    ; k = 3.0 (less reduction)
 LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 31, 32,  2, 15, 32,  2, 11, 32,  2, 9, 32,  2, 7, 32
+        ELSE
+        IF LMRK = 35                    ; k = 3.5
+LMRTT:  DB 32, 32, 32,  32, 32, 32,  4, 32, 32,  3, 32, 32,  2, 24, 32,  2, 16, 32,  2, 12, 32,  2, 10, 32
+        ELSE                            ; k = 4.0
+LMRTT:  DB 32, 32, 32,  32, 32, 32,  5, 32, 32,  3, 32, 32,  3, 32, 32,  2, 23, 32,  2, 17, 32,  2, 14, 32
+        ENDIF
+        ENDIF
         ENDIF
         ENDIF
 ; LMRINI: build the late-move-reduction table LMRT from the thresholds LMRTT

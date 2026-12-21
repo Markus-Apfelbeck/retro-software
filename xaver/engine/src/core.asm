@@ -302,9 +302,9 @@
         ENDIF
         IFNDEF LMRK
         DEFINE LMRK 25                  ; FLMR: the divisor k of R = floor(0.75 + ln d ln m / k), times ten (25 in every
-        ENDIF                           ; release; 20 reduces more, 30 less: init1.asm LMRTT)
-        IF (LMRK != 20) && (LMRK != 25) && (LMRK != 30)
-        DISPLAY "LMRK: 20, 25 or 30"
+        ENDIF                           ; release; 20 reduces more, 30-40 less: init1.asm LMRTT)
+        IF (LMRK != 20) && (LMRK != 25) && (LMRK != 30) && (LMRK != 35) && (LMRK != 40)
+        DISPLAY "LMRK: 20, 25, 30, 35 or 40"
         ERROR
         ENDIF
         IFNDEF FTT
