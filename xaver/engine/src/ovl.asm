@@ -39,6 +39,9 @@ OVLA1S:
         IF FBOOK
         INCLUDE "book.asm"
         ENDIF
+        IF FOVM
+SETEND: SETENDB                         ; (makemove.asm)
+        ENDIF
 OVLA1E:
         DISPLAY "FOVL 3400h: ", /D, OVLA1E - OVLA1S, " of 256 bytes"
         ASSERT  OVLA1E <= OVLA1 + 100h, "ovl.asm: the code overflows 3400h-34FFh"

@@ -682,6 +682,12 @@ HLAST:  HLASTB
 MVREST: MVRESTB
 RSORT:  RSORTB
         ENDIF
+        IF FOVM && FAVD                 ; (avoid.asm's, once a THINK; the key generator, once a start; ENG_BOARD)
+        AVOIDB
+        ZRNDB
+        ZINITB
+        ENGBRDB
+        ENDIF
 GAPEND:                                 ; the gap's first free byte (GCT follows at the next page)
         ASSERT  $ <= GCT, "the code in GCT's ALIGN gap overflows it"
 ; the handler per type (0-7), white's half then black's; page aligned: GCSLOT

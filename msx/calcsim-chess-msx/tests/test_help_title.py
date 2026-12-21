@@ -25,7 +25,8 @@ OLD_H0 = ('Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'ｷｰﾄ 
 
 class HelpTitle(unittest.TestCase):
     def test_name_line_is_read_from_the_source(self):
-        self.assertEqual(ST.namef(), NAME)
+        self.assertEqual(ST.namef(iv=False), NAME)
+        self.assertIn('Xaver IV', ST.namef(iv=True))
         self.assertEqual(ST.drawn_px(NAME), 358)              # drawn 358 wide, 138..496 (2026.5: 344, 152..496)
         self.assertEqual(ST.drawn_px(NAME_24), 333)           # 2026.4: drawn 334 wide (rounded up to even), 162..496
 

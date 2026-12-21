@@ -14,7 +14,10 @@
 ; whether the pages already hold the right tables, and the copy routine.
 ;
 ; The fill itself: rtfill.asm, a program of its own. The program or the harness puts
-; its image to RTSRC in bank RTBANK before the first THINK.
+; its image to RTSRC in bank RTBANK (MACH 2) or through ENG_DATA id 4 into the
+; segment RTSEG (MACH 0) before the first THINK. Without a segment for it, on an
+; MSX2 with 128 KB, RTSEG stays 0 and the pages keep the plain set: the search is
+; then the build's without FRTB, node for node.
 ;==============================================================================
         ASSERT  MACH != 1, "rtb.asm: the 48K has no bank for the table sets"
         IF MACH = 2
@@ -26,7 +29,6 @@ RTBUF   EQU     TSTK - 80h              ; 64 bytes the copy passes through: belo
 RTBUF   EQU     7B00h                   ; the same in the low end of the engine's stack, unused at the root
         ENDIF
         ELSE
-RTBANK  EQU     1                       ; (the program's own page 2, which the lane's harness leaves free; no release uses it)
 RTSRC   EQU     8000h
         ENDIF
 RTNEW   EQU     MVSTK                   ; this root's key, laid out as RTKEY
@@ -46,12 +48,21 @@ RTCODE  EQU     RTSRC + 768 * RTSETS
 ;             pawns by rank, bit = file. In an end game only +0 counts, the rest is 0.
 ;------------------------------------------------------------------------------
 RTBSET: call    SETEND
+        IF MACH = 0
+        ld      c,a
+        ld      a,(RTSEG)
+        or      a
+        jp      z,CALCSC                ; no table sets loaded
+        ENDIF
         ld      hl,RTNEW
         ld      b,20h
 .z:     ld      (hl),0
         inc     l
         djnz    .z
         ld      l,b
+        IF MACH = 0
+        ld      a,c
+        ENDIF
         ld      (hl),a
         add     a,a
         jr      c,.cmp                  ; 80h: the end game's one set
@@ -148,7 +159,7 @@ RTCPY:
         pop     bc
         djnz    .b
         ELSE
-        ld      a,RTBANK
+        ld      a,(RTSEG)
         SEGOUT                          ; (the table's routines select their own segment at every probe)
 .b:     push    bc
         ld      bc,64

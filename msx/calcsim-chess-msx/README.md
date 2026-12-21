@@ -254,6 +254,8 @@ plays without them. MSX1 is not supported.
   - A game ends at 200 moves (400 plies) at the latest, drawn. Taking a move back walks the whole game again
     from its start: near the limit one step takes about a minute on the Z80 and about ten seconds on the R800. `+`
     plays one move on from the position on the board and takes a fraction of a second.
+  - Each side's clock counts up to 1,092 minutes, about 18 hours, and then starts again at 0:00. (Read in the source, a
+    16-bit count of seconds; no game was run that long.)
   - Saved games (GAME.SAV) keep their format: 2026.3 to 2026.7 load those of 2026.1 and 2026.2, and the older
     releases load a game of up to 300 plies from them and refuse a longer one with "Bad save file".
   - On a turbo R, F10 switches between the R800 and the Z80.

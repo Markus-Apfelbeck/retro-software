@@ -31,3 +31,5 @@ ce2da361f7728c05ebb1396a16e656850e593b696d48e3792f901e6b5c33f17c  zx128iv.bin Xa
 60eb8d4151a7b10ad57e81ff80b50fce9a94d1528dfe71e4ddff14a0de205118  zx128iv.img its tables and the routine that fills them (tools/rtimage.py, data/rtlean2.txt)
 c6a229b446f68950a7b3bdb42563420214b0285f7816f67ab2b8fe6a9b5ed08b  t100r2.bin  Xaver III.1 with the cure, Toshiba T100 and Pasopia (-DMACH=3 -DXV=4 -DFTTOB=1; 2026.1, 2026.1 r2)  87,042
 f1517a6273fd69b6f1d12b228e615ef4b717edb8602f3f22d5dc4776c3a345f3  t100.bin    Xaver III.1, T100 and Pasopia, empty slots never found (-DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1; #4710)  87,042
+2370b14655495e5c5f7209048e50101451015989eb0318459435c26efe5b165b  msxiv.bin   Xaver IV, MSX, in test (-DXV=5 -DFRTB=1)
+7d945041a22c453566b182dd1230761336a939f0301a9938ad0e888ac7f0e426  msxiv.img   its tables and the routine that fills them (tools/rtimage.py, data/rtlean2.txt)

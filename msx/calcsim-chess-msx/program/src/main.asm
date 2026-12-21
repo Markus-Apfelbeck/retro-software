@@ -165,11 +165,22 @@ START:  di
         ld      a,S_STARTLD             ; the status in the title's language line
         call    TNOTE
         PHASE   7
+        IF XAVERIV
+        ld      hl,DLVRAM               ; the loader from VRAM into the text line buffer, where it runs
+        ld      de,DLCODE
+        ld      bc,DLLEN
+        call    VGET
+        ENDIF
         call    DATLOAD                 ; the KPK bitbase and the book into the engine's segments
         PHASE   8
         call    TLANG                   ; the language line again
 .nodl:
-        IF AVGLV
+        IF XAVERIV
+        ld      hl,AVVRAM               ; avg.asm's code from VRAM to its place in page 3: DATLOAD was the last
+        ld      de,AVCODE               ; to read files through C000h-CFFFh
+        ld      bc,AVLEN
+        call    VGET
+        ELSEIF AVGLV
         ld      hl,AVVRAM               ; avg.asm's code from VRAM to its place in page 3: DATLOAD was the last
         call    VRADDR                  ; to read files through C000h-CFFFh
         ld      hl,AVCODE
@@ -222,7 +233,9 @@ THTB:   DS      RESLEN
         INCLUDE "glide.asm"
         INCLUDE "disk.asm"
         INCLUDE "save.asm"
+        IF !XAVERIV
         INCLUDE "datload.asm"
+        ENDIF
 
 ; ---- resident data ----
         INCLUDE "gen/palette.inc"
@@ -295,5 +308,10 @@ A_ENG   EQU A_STK + STKSRCE - STKSRC
 A_KPKA  EQU A_ENG + E_FILEEND - E_API_TAB
 A_KPKD  EQU A_KPKA + KPKLENA
 A_BOOK  EQU A_KPKD + KPKLEND
+        IF XAVERIV
+A_TAB   EQU A_BOOK + BOOKLEN
+A_END   EQU A_TAB + TABLEN
+        ELSE
 A_END   EQU A_BOOK + BOOKLEN
+        ENDIF
         ENDIF

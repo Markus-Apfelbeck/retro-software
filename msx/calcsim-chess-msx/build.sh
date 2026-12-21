@@ -57,6 +57,10 @@ rel=calcsim-chess-msx-2026.7-r2; day=1797724800 # 20 December 2026, 00:00 UTC
 if [ "$AVGLV" = 0 ]; then                       # 0: 2026.6 revision 2, byte for byte
     rel=calcsim-chess-msx-2026.6-r2; day=1797638400     # 19 December 2026, 00:00 UTC
 fi
+export XAVERIV="${XAVERIV:-0}"                  # 1: the engine is Xaver IV, with TABLES.BIN (program/src/datload.asm); no release
+                                                # yet. XIVENG names its three files, .bin, .sym and .img, without the ending
+export DKABCL="${DKABCL:-$XAVERIV}"               # 1: the disk ROM's abort exit set rightly (program/src/disk.asm, #4657); 0: as in 2026.7
+[ "$XAVERIV" = 0 ] || rel=calcsim-chess-msx-iv
 : "${SOURCE_DATE_EPOCH:=$day}"                  # (1797638400: 2026.5, 2026.6 and its r2 as well;
 export SOURCE_DATE_EPOCH                        # 2026.4, its r2 and 2026.3 r5: 1797552000, 18 December; r3: 1797465600,
                                                 # 17 December; 2026.3: 1797120000, 13 December; 2026.1 and 2026.2:
@@ -65,7 +69,7 @@ mkdir -p program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log
     d=$1; s=$2; sym=$3; outs=$4; shift 4
-    log=$(cd "$d" && sjasmplus --nologo --sym="$sym" -DAVGLV="$AVGLV" -DDKABCL="$DKABCL" ${DKPAD:+-DDKPAD=$DKPAD} "$@" "$s" 2>&1)
+    log=$(cd "$d" && sjasmplus --nologo --sym="$sym" -DAVGLV="$AVGLV" -DXAVERIV="$XAVERIV" -DDKABCL="$DKABCL" ${DKPAD:+-DDKPAD=$DKPAD} "$@" "$s" 2>&1)
     echo "$log" | grep -E "error|warning"
     if ! echo "$log" | grep -q "^Errors: 0,"; then
         for f in $outs; do rm -f "$f"; done
@@ -75,18 +79,20 @@ asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>
 
 sh ../../xaver/build.sh || exit 1               # the engine's profiles and their signatures, the bitbase
 E=../../xaver/engine
-python3 program/tools/assets.py program "$E" || exit 1
+X=$E/build/core; [ "$XAVERIV" = 0 ] || X=${XIVENG:-$E/build/msxiv}
+python3 program/tools/assets.py program "$E" "$X" || exit 1
 python3 program/tools/strings.py program/src/gen/strings.inc || exit 1
 p=program/build
 asm program/src main.asm ../build/ui.sym "$p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN"
 asm program/src main.asm ../build/cart/ui.sym "$p/cart/CHESSMSX.BIN $p/cart/CHESSSTR.BIN $p/cart/CHESSSTK.BIN $p/cart/BANK0.BIN" -DCART
 asm program/src main.asm ../build/bin/ui.sym "$p/bin/CHESSMSX.BIN $p/bin/CHESSSTR.BIN $p/bin/CHESSSTK.BIN" -DBINARC
 
-cp "$E/build/core.bin" build/CHESSENG.BIN
+cp "$X.bin" build/CHESSENG.BIN
 cp "$E/build/kpk-a.bin" build/KPKA.BIN
 cp "$E/build/kpk-d.bin" build/KPKD.BIN
 cp "$E/data/book.bin" build/BOOK.BIN
 data="build/CHESSENG.BIN build/KPKA.BIN build/KPKD.BIN build/BOOK.BIN"
+[ "$XAVERIV" = 0 ] || { cp "$X.img" build/TABLES.BIN; data="$data build/TABLES.BIN"; }
 python3 program/tools/mkdsk.py "build/$rel.dsk" $p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN $data || exit 1
 python3 program/tools/mkrom.py "build/$rel.rom" $p/cart/ui.sym $p/cart/BANK0.BIN $p/cart/CHESSMSX.BIN \
     $p/cart/CHESSSTR.BIN $p/cart/CHESSSTK.BIN $data || exit 1
