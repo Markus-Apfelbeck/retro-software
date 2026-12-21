@@ -1,6 +1,6 @@
 /*
  * a500.c -- CalcSim Chess Amiga 500: Willi at the AmigaDOS CLI of an Amiga 500 (Kickstart 1.3,
- * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II light.
+ * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II.1 light.
  *
  * The engine is the tree's own (c/), built for the 68000 with its 68000 routines (m68k/68000),
  * in the light profile that c/config.h gives a 68000 build: the Willi III tree, whose full
@@ -540,7 +540,7 @@ static int cmd_play(int argc, char **argv)
             engine = strcmp(argv[i], "white") == 0 ? WHITE : strcmp(argv[i], "none") == 0 ? 2 : BLACK;
         }
     }
-    printf("CalcSim Chess Amiga 500, engine Willi II light (Willi III tree)\n"
+    printf("CalcSim Chess Amiga 500, engine Willi II.1 light (Willi III tree)\n"
            "Moves: e2e4, e7e8q. Also: go, new, fen F, engine white|black|none,\n"
            "time S, depth D, position, board, quit.\n");
     new_game(START_FEN, engine);

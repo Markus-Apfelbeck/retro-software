@@ -44,9 +44,9 @@ cmp c/kpk_data.c "$G/kpk_data.c"
 
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror"
 # Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III,
-# the full profile; Willi II from it by its options), the light profile on the host, the DS90's
-# configuration (the light profile and its smaller tables), and Willi I from the same tree in both
-# configurations (WILLI_PROFILE=0).
+# the full profile; Willi II from it by its options), the light profile on the host and the DS90's
+# configuration (the light profile and its smaller tables), both Willi II.1 light (Willi II light
+# from them by its option), and Willi I from the same tree in both configurations (WILLI_PROFILE=0).
 check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
   b=$1; cfg=$2; ver=$3; shift 3
   make -s CC="$CC" B="$b" CFLAGS="$*"
@@ -58,8 +58,15 @@ check build default "Willi III" $STRICT -Wno-long-long
 python3 -I -B tests/check.py build/willi default "Willi II" Mobility=true KingAttack=true LazyEval=false LazyMargin=150 \
   > build/check-willi2.txt || { cat build/check-willi2.txt; exit 1; }
 tail -1 build/check-willi2.txt
-check build-light default "Willi II light" $STRICT -Wno-long-long -DWILLI_PROFILE=1
-check build-dnix dnix "Willi II light" $STRICT -DDNIX
+check build-light default "Willi II.1 light" $STRICT -Wno-long-long -DWILLI_PROFILE=1
+check build-dnix dnix "Willi II.1 light" $STRICT -DDNIX
+# Willi II light (the light profile before Willi II.1 light) from the same builds, by its option
+for cfg in default dnix; do
+  b=build-light; [ $cfg = dnix ] && b=build-dnix
+  python3 -I -B tests/check.py "$b/willi" $cfg "Willi II light" PartialRoot=false > "$b/check-willi2light.txt" \
+    || { cat "$b/check-willi2light.txt"; exit 1; }
+  tail -1 "$b/check-willi2light.txt"
+done
 check build-willi1 default "Willi I" $STRICT -Wno-long-long -DWILLI_PROFILE=0
 check build-willi1-dnix dnix "Willi I" $STRICT -DDNIX -DWILLI_PROFILE=0
 # The A500 program's front end on the host (the light profile, its 256 KB table): every kind of

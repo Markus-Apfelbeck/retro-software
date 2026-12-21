@@ -44,11 +44,16 @@ def main():
     for b in v["bench"]:
         if config not in b["config"]:
             continue
-        out = run(binary, "bench", str(b["depth"]), *(pre + b["options"]))
+        if "max_nodes" in b:                     # a search stopped by its node limit
+            out = run(binary, "benchnodes", str(b["max_nodes"]), *(pre + b["options"]))
+            tag = "n%d" % b["max_nodes"]
+        else:
+            out = run(binary, "bench", str(b["depth"]), *(pre + b["options"]))
+            tag = "d%d" % b["depth"]
         total = [l for l in out.splitlines() if l.startswith("bench total")][0].split()
-        got = (int(total[4]), total[6])          # "bench total dD nodes N signature S ..."
+        got = (int(total[4]), total[6])          # "bench total dD|nN nodes N signature S ..."
         want = (b["nodes"], b["signature"])
-        report(got == want, "bench d%d %s" % (b["depth"], " ".join(pre + b["options"]) or "defaults"),
+        report(got == want, "bench %s %s" % (tag, " ".join(pre + b["options"]) or "defaults"),
                "%d nodes, %s" % got, "%d nodes, %s" % want)
 
     s = v["perft_suite"]
