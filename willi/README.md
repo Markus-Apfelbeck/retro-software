@@ -180,6 +180,18 @@ test harness reads without reading the screen.
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
 a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
+**The released disk.** `amiga/images/calcsim-chess-a500-2026.1.adf` is CalcSim Chess Amiga 500
+2026.1, engine Willi II light: the disk this tree builds, byte for byte, and the one its ranked
+games were played with. Its SHA-256 stands in `amiga/images/SHA256SUMS`. The bytes depend on
+the compiler. The image is reproduced exactly by Debian's cross tools: GCC 14.2.0-19
+(`gcc-14-m68k-linux-gnu`, `m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0`) and binutils 2.44-3
+(`binutils-m68k-linux-gnu`). Ubuntu's GCC 13.3.0 builds a disk of the same search with other code.
+Under that Debian toolchain `build.sh` compares the disk it builds with this
+image and stops at the first byte that differs. Under any other toolchain it prints the sum of
+the disk it built and says it was not compared. A change of the program's bytes is a new image
+under a new name and a new row in the list. The ranked games and their results are published on
+the project's challenge site.
+
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
