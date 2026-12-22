@@ -1,0 +1,391 @@
+/*
+ * screen.c -- view.h's screen on the Falcon030: 640 x 480 in 16 colours, the mouse and the keyboard.
+ *
+ * The picture is the program's own memory, four planes in words side by side, and the processor draws into it. The
+ * video mode is set with VsetMode() and the picture's address with Setscreen(-1, address, -1), which leave the
+ * VDI, the text console and the desktop's picture as they are: when the program ends, the old mode and address bring
+ * the desktop back. On a VGA monitor the mode is 640 x 480. A colour monitor or a television has 768 x 480 with
+ * overscan and interlace, and the 640 columns stand in its middle. The ST's monochrome monitor cannot show it.
+ *
+ * The mouse packets come through KBDVECS' mousevec, and the pointer is drawn at the vertical blank, so that it moves
+ * while the engine thinks. A drawing call takes the pointer off the picture first if it stands in the way. Keys are
+ * read with the BIOS, which knows no Control-C: GEMDOS would end the program with its interrupt routines in place.
+ *
+ * Calls and structures: The Atari Compendium (S. Sanders, 1994), 3.27 to 3.30, 4.78, 4.104 to 4.109, 5.10 and 8.7 to
+ * 8.11; Atari, Falcon030 Developer Documentation, 1 Feb 1993. Our own code, MIT licence.
+ */
+#include <string.h>
+#include "tos.h"
+#include "view.h"
+#include "pieces.h"
+
+typedef unsigned short UWord;
+typedef unsigned char UByte;
+
+#define PLANES 4
+#define WIDTH 640
+#define HEIGHT 480
+
+/* VsetMode's bits */
+#define MODE_16_COLOURS 0x02
+#define MODE_80_COLUMNS 0x08
+#define MODE_VGA 0x10
+#define MODE_PAL 0x20
+#define MODE_OVERSCAN 0x40
+#define MODE_INTERLACE 0x100
+#define MONITOR_MONO 0
+#define MONITOR_VGA 2
+
+#define INKS 8
+static const unsigned long colours[INKS] = {
+    0x223333ul, 0xffffeeul, 0xddccaaul, 0x889977ul, 0x111111ul, 0xeecc55ul, 0x444444ul, 0xbbbbaaul
+};
+static unsigned long old_colours[INKS];
+
+static UByte *picture;                  /* the first of the 640 columns */
+static long picture_block, old_picture;
+static int line_bytes, old_mode;
+static int is_open;
+
+/* ---- drawing ---- */
+
+/* Sixteen pixels of one ink where bits has ones, from column x on. */
+static void put_bits(int ink, int x, int y, unsigned bits)
+{
+    UWord *p = (UWord *)(picture + (long)y * line_bytes) + (x >> 4) * PLANES;
+    unsigned long m = (unsigned long)(bits & 0xffff) << (16 - (x & 15));
+    UWord left = (UWord)(m >> 16), right = (UWord)m;
+    int i;
+    for (i = 0; i < PLANES; i++) {
+        if (ink >> i & 1) {
+            p[i] |= left;
+            if (right)
+                p[i + PLANES] |= right;
+        } else {
+            p[i] &= (UWord)~left;
+            if (right)
+                p[i + PLANES] &= (UWord)~right;
+        }
+    }
+}
+
+/* ---- the pointer ---- */
+
+#define POINTER 16
+static const UWord pointer_edge[POINTER] = {
+    0xc000, 0xe000, 0xf000, 0xf800, 0xfc00, 0xfe00, 0xff00, 0xff80, 0xffc0, 0xffe0, 0xfe00, 0xef00, 0xcf00, 0x8780,
+    0x0780, 0x0300
+};
+static const UWord pointer_body[POINTER] = {
+    0x0000, 0x4000, 0x6000, 0x7000, 0x7800, 0x7c00, 0x7e00, 0x7f00, 0x7f80, 0x7c00, 0x6c00, 0x4600, 0x0600, 0x0300,
+    0x0300, 0x0000
+};
+static volatile int mouse_x, mouse_y;   /* set at interrupts */
+static volatile int pointer_held;       /* a drawing call is at work: the vertical blank leaves the picture alone */
+static int pointer_drawn, drawn_x, drawn_y;
+static UWord under[POINTER][2 * PLANES];
+
+static void pointer_words(int restore)
+{
+    int row, i, n = drawn_x >> 4 < WIDTH / 16 - 1 ? 2 * PLANES : PLANES;
+    for (row = 0; row < POINTER && drawn_y + row < HEIGHT; row++) {
+        UWord *p = (UWord *)(picture + (long)(drawn_y + row) * line_bytes) + (drawn_x >> 4) * PLANES;
+        for (i = 0; i < n; i++)
+            if (restore)
+                p[i] = under[row][i];
+            else
+                under[row][i] = p[i];
+    }
+}
+
+static void pointer_erase(void)
+{
+    if (pointer_drawn)
+        pointer_words(1);
+    pointer_drawn = 0;
+}
+
+static void pointer_draw(void)
+{
+    int row, right = WIDTH - 1 - mouse_x;
+    unsigned inside = right >= 15 ? 0xffffu : 0xffffu << (15 - right);
+    drawn_x = mouse_x;
+    drawn_y = mouse_y;
+    pointer_words(0);
+    for (row = 0; row < POINTER && drawn_y + row < HEIGHT; row++) {
+        put_bits(INK_BLACK, drawn_x, drawn_y + row, pointer_edge[row] & inside);
+        put_bits(INK_WHITE, drawn_x, drawn_y + row, pointer_body[row] & inside);
+    }
+    pointer_drawn = 1;
+}
+
+/* The vertical blank (tos.s). */
+void vertical_blank(void)
+{
+    if (pointer_held || (pointer_drawn && drawn_x == mouse_x && drawn_y == mouse_y))
+        return;
+    pointer_erase();
+    pointer_draw();
+}
+
+/* Before something is drawn in a rectangle, and after it. */
+static void hold_pointer(int x, int y, int w, int h)
+{
+    pointer_held = 1;
+    if (pointer_drawn && x < drawn_x + POINTER && drawn_x < x + w && y < drawn_y + POINTER && drawn_y < y + h)
+        pointer_erase();
+}
+
+static void free_pointer(void)
+{
+    pointer_held = 0;
+}
+
+/* ---- the mouse's packets ---- */
+
+#define CLICKS 16                       /* a power of two */
+static volatile struct { short x, y; } click[CLICKS];
+static volatile unsigned clicks_made, clicks_taken;
+static volatile int buttons;
+
+static int bounded(int v, int limit)
+{
+    return v < 0 ? 0 : v >= limit ? limit - 1 : v;
+}
+
+/* A relative report: 0xf8 and the buttons (bit 1 the left, bit 0 the right), then x and y as signed bytes. */
+void mouse_packet(const UByte *packet)
+{
+    int now = packet[0] & 3;
+    if ((packet[0] & 0xfc) != 0xf8)
+        return;
+    mouse_x = bounded(mouse_x + (signed char)packet[1], WIDTH);
+    mouse_y = bounded(mouse_y + (signed char)packet[2], HEIGHT);
+    if ((now & 2) && !(buttons & 2) && clicks_made - clicks_taken < CLICKS) {
+        click[clicks_made % CLICKS].x = (short)mouse_x;
+        click[clicks_made % CLICKS].y = (short)mouse_y;
+        clicks_made++;
+    }
+    buttons = now;
+}
+
+/* ---- the system's calls ---- */
+
+static void wait_blank(void)
+{
+    tos_none(TOS_XBIOS, 37);
+}
+
+static int video_mode(int mode)         /* -1: asks only */
+{
+    return (int)tos_word(TOS_XBIOS, 88, mode);
+}
+
+static void show_picture(long address)
+{
+    TosScreen t;
+    t.op = 5;
+    t.log = -1;
+    t.phys = address;
+    t.rez = -1;
+    tos_call(TOS_XBIOS, &t, sizeof t);
+}
+
+static void palette(int op, const unsigned long *rgb)   /* VsetRGB, VgetRGB */
+{
+    TosWordsLong t;
+    t.op = (short)op;
+    t.a = 0;
+    t.b = INKS;
+    t.c = (long)rgb;
+    tos_call(TOS_XBIOS, &t, sizeof t);
+}
+
+/* The system's vectors, in supervisor mode. */
+#define MOUSEVEC 4                      /* the fifth long of KBDVECS */
+#define NVBLS (*(volatile short *)0x454)
+#define VBLQUEUE (*(long *volatile *)0x456)
+static long *kbdvecs, old_mousevec;
+static int blank_slot;
+
+static long take_vectors(void)
+{
+    long *queue = VBLQUEUE;
+    for (blank_slot = 0; blank_slot < NVBLS && queue[blank_slot]; blank_slot++)
+        ;
+    if (blank_slot == NVBLS)
+        return 0;
+    old_mousevec = kbdvecs[MOUSEVEC];
+    kbdvecs[MOUSEVEC] = (long)tos_mousevec;
+    queue[blank_slot] = (long)tos_vbl;
+    return 1;
+}
+
+static long give_vectors_back(void)
+{
+    kbdvecs[MOUSEVEC] = old_mousevec;
+    VBLQUEUE[blank_slot] = 0;
+    return 0;
+}
+
+/* ---- view.h's calls ---- */
+
+#define FONT_ROWS 16
+static const UByte *font;
+static int font_bytes, font_first, font_top;
+
+/* The system's own 8 x 16 characters: the font header's fields by their offsets. */
+static int find_font(void)
+{
+    const UByte *const *fonts = (const UByte *const *)tos_fonts();
+    int i;
+    for (i = 0; fonts[i]; i++) {
+        const UWord *h = (const UWord *)fonts[i];
+        if (h[52 / 2] == 8 && h[82 / 2] == FONT_ROWS) {
+            font_first = h[36 / 2];
+            font_top = h[40 / 2];
+            font_bytes = h[80 / 2];
+            font = *(const UByte *const *)(fonts[i] + 76);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int screen_open(void)
+{
+    int monitor = (int)tos_none(TOS_XBIOS, 89), mode, left = 0;
+    long size;
+    old_mode = video_mode(-1);
+    mode = MODE_16_COLOURS | MODE_80_COLUMNS | (old_mode & MODE_PAL);
+    line_bytes = WIDTH / 8 * PLANES;
+    if (monitor == MONITOR_VGA)
+        mode |= MODE_VGA;
+    else {
+        mode |= MODE_OVERSCAN | MODE_INTERLACE;
+        line_bytes = 768 / 8 * PLANES;
+        left = (768 - WIDTH) / 2 / 8 * PLANES;
+    }
+    size = (long)line_bytes * HEIGHT;
+    if (monitor == MONITOR_MONO || !find_font())
+        return 0;
+    picture_block = tos_alloc(size + 255, TOS_ST_RAM);
+    if (picture_block <= 0)
+        return 0;
+    picture = (UByte *)((picture_block + 255) & ~255L);
+    memset(picture, 0, (size_t)size);
+    kbdvecs = (long *)tos_none(TOS_XBIOS, 34);
+    old_picture = tos_none(TOS_XBIOS, 2);
+    palette(94, old_colours);
+    wait_blank();
+    show_picture((long)picture);
+    video_mode(mode);
+    palette(93, colours);
+    picture += left;
+    mouse_x = WIDTH / 2;
+    mouse_y = HEIGHT / 2;
+    pointer_drawn = pointer_held = buttons = 0;
+    clicks_made = clicks_taken = 0;
+    if (!tos_supervisor(take_vectors)) {
+        is_open = 2;
+        screen_close();
+        return 0;
+    }
+    is_open = 1;
+    return 1;
+}
+
+void screen_close(void)
+{
+    int i;
+    if (!is_open)
+        return;
+    if (is_open == 1) {
+        for (i = 0; i < 100 && buttons; i++)    /* the desktop is not to see a button's release alone */
+            wait_blank();
+        tos_supervisor(give_vectors_back);
+    }
+    wait_blank();
+    video_mode(old_mode);
+    show_picture(old_picture);
+    palette(93, old_colours);
+    wait_blank();
+    tos_free(picture_block);
+    is_open = 0;
+}
+
+void screen_fill(int ink, int x, int y, int w, int h)
+{
+    int row, i, first = x >> 4, last = (x + w - 1) >> 4;
+    unsigned left = 0xffffu >> (x & 15), right = 0xffffu << (15 - ((x + w - 1) & 15)) & 0xffffu;
+    if (w <= 0 || h <= 0)
+        return;
+    hold_pointer(x, y, w, h);
+    for (row = y; row < y + h; row++) {
+        if (first == last) {
+            put_bits(ink, first << 4, row, left & right);
+            continue;
+        }
+        put_bits(ink, first << 4, row, left);
+        put_bits(ink, last << 4, row, right);
+        {
+            unsigned long *p = (unsigned long *)(picture + (long)row * line_bytes) + (first + 1) * (PLANES / 2);
+            unsigned long a = (ink & 1 ? 0xffff0000ul : 0) | (ink & 2 ? 0xffff : 0);
+            unsigned long b = (ink & 4 ? 0xffff0000ul : 0) | (ink & 8 ? 0xffff : 0);
+            for (i = first + 1; i < last; i++) {
+                *p++ = a;
+                *p++ = b;
+            }
+        }
+    }
+    free_pointer();
+}
+
+void screen_shape(int ink, int piece, int mask, int x, int y)
+{
+    int row;
+    hold_pointer(x, y, 24, 24);
+    for (row = 0; row < 24; row++) {
+        unsigned long bits = piece_masks[piece][mask][row];
+        put_bits(ink, x, y + row, (unsigned)(bits >> 16));
+        put_bits(ink, x + 16, y + row, (unsigned)(bits & 0xffff));
+    }
+    free_pointer();
+}
+
+void screen_text(int ink, int x, int y, const char *s)
+{
+    int row;
+    hold_pointer(x, y - font_top, 8 * (int)strlen(s), FONT_ROWS);
+    for (; *s; s++, x += 8)
+        for (row = 0; row < FONT_ROWS; row++)
+            put_bits(ink, x, y - font_top + row,
+                     (unsigned)font[(long)row * font_bytes + (UByte)*s - font_first] << 8);
+    free_pointer();
+}
+
+static int take_key(void)               /* a key's character, 0 for a key without one, -1: none was pressed */
+{
+    return tos_word(TOS_BIOS, 1, 2) ? (int)(tos_word(TOS_BIOS, 2, 2) & 0xff) : -1;
+}
+
+int screen_wait(int *x, int *y)
+{
+    for (;;) {
+        int key = take_key();
+        if (key > 0)
+            return key;
+        if (clicks_taken != clicks_made) {
+            *x = click[clicks_taken % CLICKS].x;
+            *y = click[clicks_taken % CLICKS].y;
+            clicks_taken++;
+            return 0;
+        }
+        wait_blank();
+    }
+}
+
+void screen_forget_clicks(void)
+{
+    clicks_taken = clicks_made;
+}
