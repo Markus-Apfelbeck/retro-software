@@ -30,12 +30,15 @@ typedef unsigned char UByte;
 #define MODE_VGA 0x10
 #define MODE_PAL 0x20
 #define MODE_OVERSCAN 0x40
+#define MODE_ST 0x80
 #define MODE_INTERLACE 0x100
 #define MONITOR_MONO 0
 #define MONITOR_VGA 2
 
 static const UByte colours[INK_COUNT][3] = VIEW_COLOURS;
-static unsigned long new_colours[INK_COUNT], old_colours[INK_COUNT];    /* as VsetRGB() takes them: 0, R, G, B */
+#define COLOURS 16
+static unsigned long new_colours[COLOURS], old_colours[COLOURS];    /* as VsetRGB() takes them: 0, R, G, B */
+static short old_st_colours[COLOURS];   /* the ST's registers, which count in a mode compatible with the ST */
 
 static UByte *picture;                  /* the first of the 640 columns */
 static long picture_block, old_picture;
@@ -191,9 +194,18 @@ static void palette(int op, const unsigned long *rgb)   /* VsetRGB, VgetRGB */
     TosWordsLong t;
     t.op = (short)op;
     t.a = 0;
-    t.b = INK_COUNT;
+    t.b = COLOURS;
     t.c = (long)rgb;
     tos_call(TOS_XBIOS, &t, sizeof t);
+}
+
+static short st_colour(int i, int value)                /* Setcolor; -1 asks only */
+{
+    struct { short op, a, b; } t;
+    t.op = 7;
+    t.a = (short)i;
+    t.b = (short)value;
+    return (short)tos_call(TOS_XBIOS, &t, sizeof t);
 }
 
 /* The system's vectors, in supervisor mode. */
@@ -273,6 +285,9 @@ int screen_open(void)
     kbdvecs = (long *)tos_none(TOS_XBIOS, 34);
     old_picture = tos_none(TOS_XBIOS, 2);
     palette(94, old_colours);
+    if (old_mode & MODE_ST)
+        for (i = 0; i < COLOURS; i++)
+            old_st_colours[i] = st_colour(i, -1);
     wait_blank();
     show_picture((long)picture);
     video_mode(mode);
@@ -305,6 +320,10 @@ void screen_close(void)
     video_mode(old_mode);
     show_picture(old_picture);
     palette(93, old_colours);
+    wait_blank();
+    if (old_mode & MODE_ST)
+        for (i = 0; i < COLOURS; i++)
+            st_colour(i, old_st_colours[i]);
     wait_blank();
     tos_free(picture_block);
     is_open = 0;
