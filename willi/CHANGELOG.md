@@ -13,6 +13,10 @@ its signatures, and every later tree still searches the earlier ones node for no
 
 ## Willi III.3, 22 Dec 2026
 
+Same nodes, 22 Dec 2026: **Willi on the PC** (`pc/`), the console program for 32-bit x86, built for a Pentium Pro without
+MMX and SSE and checked against every line of Willi III.3 and, in the UCI dialogue, against the 64-bit program. The
+UCI front end (`uci/uci.c`) no longer adds a meaningless ponder move to `bestmove 0000` where there is no legal move.
+
 Willi III.3 changes the full profile, the default for the 68020 and later and for hosts: the four
 changes that make Willi II.4 light on the Amiga 500 (below) are on there as well, TTEval,
 GradedThreats, Razoring and SecondFit. The light profile, the A500 program's engine (Willi II.4

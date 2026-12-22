@@ -154,6 +154,7 @@ static void go(Board *b, const char *line)
     long t, remaining, inc, mtg;
 
     memset(&lim, 0, sizeof lim);
+    memset(&res, 0, sizeof res);    /* without a legal move think() leaves the reply unset */
     if ((t = arg_long(line, "depth")) > 0)
         lim.max_depth = (int)t;
     if ((t = arg_long(line, "nodes")) > 0)
