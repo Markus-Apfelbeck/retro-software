@@ -356,6 +356,56 @@ SETSLOT PSHS D
         JSR PATCHG              ; the generators' jumps for this slot
         PULS D,PC
 
+; HEADS: a slot that is empty at the root stays so in the whole search: its copy in every loop over the pieces starts with a branch to
+; the next copy. The others start with LDB >PL + slot; in GENC they have it from PATCHG. In: B = the slot, on the stack its square. Keeps B, U.
+HEADS   PSHS B
+        LDY #HTAB
+        BITB #$10
+        BNE HD1
+        LDY #HTABB
+HD1     ANDB #$0F
+        BEQ HD9                 ; a king
+        STB ,-S
+HD2     LDA ,S
+        LDB ,Y
+        BEQ HD8
+        MUL
+        ADDD 1,Y
+        TFR D,X
+        LDA #$20
+        LDB ,Y
+        SUBB #2
+        TST 4,S
+        BMI HD3
+        LDD #$F600+PL/256
+        CMPY #HTAB
+        BEQ HD4
+        CMPY #HTABB
+        BEQ HD4
+HD3     STD ,X
+HD4     LEAY 3,Y
+        BRA HD2
+HD8     LEAS 1,S
+HD9     PULS B,PC
+HEAD    MACRO                   ; the size of a copy, the first copy
+        FCB \1
+        FDB \2
+        ENDM
+HTAB    HEAD W_CSIZE,W_CJ0
+        HEAD QSIZE,QJ0
+        IF H6309==0
+        HEAD LSIZE,LEASTW
+        HEAD TSIZE,THRW-TSIZE
+        ENDIF
+        FCB 0
+HTABB   HEAD B_CSIZE,B_CJ0
+        HEAD QSIZE,QJ16
+        IF H6309==0
+        HEAD LSIZE,LEASTB
+        HEAD TSIZE,THRB-TSIZE
+        ENDIF
+        FCB 0
+
 ; SETUP: the position of SETB into the board, the lists and ply 0's page. DP = FRAMES' page.
 SETUP   LDX #BRD-64
         LDA #$80
@@ -385,7 +435,8 @@ S5      LDA ,U                  ; the square
         STB A,X
         LDA 32,U
         JSR SETSLOT
-S6      PULS A
+S6      JSR HEADS
+        PULS A
         LEAU 1,U
         INCB
         CMPB #$30

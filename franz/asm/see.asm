@@ -95,7 +95,8 @@ LESIDE  MACRO                   ; first slot
         RTS
         ENDM
         ENDIF
-        LESIDE $10
+LEASTW  LESIDE $10
+LSIZE   EQU (*-1-LEASTW)/16      ; a slot's copy (HEADS, init.asm)
 LERET   RTS
 LE2     LDA #1                  ; Z clear: go on
         RTS
@@ -511,7 +512,8 @@ TRSIDE  MACRO                   ; first slot; the king is left out
         RTS
         ENDM
         ENDIF
-        TRSIDE $20
+THRB    TRSIDE $20
+TSIZE   EQU (*-2-THRB)/15
 TRYES   LDA #1
         RTS
 ; TRCELL step: an enemy piece there? TR3 judges it. X = BRD + the piece's square, kept on the stack for the way back.

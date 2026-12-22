@@ -27,7 +27,8 @@ STORE   MACRO
         SUBB \1
         PSHS B
         TFR A,B
-        LDA <GFROM
+        LDA <GPTR+1             ; from: the board lies within one page
+        SUBA #BRD&255
         STD ,U++
         LDX <GPTR
         ENDIF
@@ -89,7 +90,9 @@ GC0     STS >SAVES
 COPYSLOT MACRO
 CJ\1    LDB >PL+FIRST+\1        ; (a pawn's copy: BRA to its own part instead)
         BMI .n\@
+        IF H6309
         STB <GFROM
+        ENDIF
         LDX #BRD
         ABX
         IF H6309
@@ -151,7 +154,7 @@ CSIZE   EQU CJ1-CJ0
         IF H6309                ; where the copy's jump lies
 CJMP    EQU 3+2+2+3+1+3
         ELSE
-CJMP    EQU 3+2+2+3+1+2+4
+CJMP    EQU 3+2+3+1+2+4
         ENDIF
 COPER   EQU CJ0+CJMP+1          ; the first copy's operand
 
