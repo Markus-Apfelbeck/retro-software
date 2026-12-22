@@ -319,8 +319,9 @@ its test core searches the measured core's trees on the bench and on 918 further
 LEO VII.4's weights for the tables made at the root had been fitted beside fixed piece-square tables that dated from
 before them. The next step fitted everything of that kind at once: the middle-game and end-game tables, the piece
 values and the root weights, on 103,847 quiet positions from 4,224 of LEO VII.4's own recorded test games. The label
-of a position was Stockfish 19's judgement at 20,000 nodes, and a ridge held the fit near the old values. On positions
-of games held out of the fit, the loss as built fell by 3.3 % [2.2, 4.4] on one set and 2.1 % [1.2, 3.0] on another.
+of a position was Stockfish 19's judgement at 20,000 nodes, and a ridge held the fit near the old values. On LEO's
+own opening lines held out of the fit, the loss as built fell by 3.3 % [2.2, 4.4]; on its ranking games against other
+programs, never trained on, by 2.1 % [1.2, 3.0].
 
 Two things were found before any game counted. The queen's terms added up to more than the one byte a square has: 5 of
 3,000 positions came out 256 points off when the engine was compared with the fit. Part of her weight moved into her
