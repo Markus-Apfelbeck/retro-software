@@ -135,6 +135,8 @@ BOARD = [
     ("a promotion given up", ["type fen " + PROMO_W, click("a7"), click("a8"), click("h1")], PROMO_W,
      "White to move. Your move: _"),
     ("typed, with Backspace and Esc", ["keys d2!", "type e2e<<e2<<2e4"], MOVES[2][2], "Black to move. Your move: _"),
+    ("typed in capitals", ["type DEPTH 3", "type FEN " + START, "type E2E4"], MOVES[2][2],
+     "Black to move. Your move: _"),
     ("the end of a game", ["type " + m for m in "f2f3 e7e5 g2g4 d8h4".split()],
      "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "0-1, checkmate."),
     ("no move after the end", ["type " + m for m in "f2f3 e7e5 g2g4 d8h4".split()] + [click("a2"), click("a3")],
@@ -248,6 +250,13 @@ def main(argv):
                            capture_output=True, text=True, timeout=3600)
         report(r.returncode == 0 and "d2d4" not in r.stdout and
                ("line Click again to leave the game." in r.stdout) == (clicks == 2), "board: left by its button, clicked %d" % clicks)
+
+    small, capitals = (subprocess.run(cmd + args, input="%s\n%s\n" % typed, capture_output=True, text=True,
+                                      timeout=3600).stdout
+                       for args, typed in ((["play", "-d", "2", "-c", "white"], ("e7e5", "quit")),
+                                           (["PLAY", "-D", "2", "-C", "WHITE"], ("E7E5", "QUIT"))))
+    cut = lambda t: [line.split(" nodes")[0] for line in t.split("\n")]  # the seconds behind differ
+    report("Willi plays" in small and cut(small) == cut(capitals), "the arguments and commands in capitals")
 
     texts = subprocess.run(cmd + ["board", "-t", "8", "-c", "none"], input="\n".join([LEVEL] * 5 + ["type depth 4", LEVEL, "type quit"]) + "\n",
                            capture_output=True, text=True, timeout=3600).stdout.split("\n")

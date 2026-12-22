@@ -48,6 +48,22 @@ light), the DS90's program and Willi I search as before, node for node.
   disk, `amiga/images/calcsim-chess-a500-2026.8.adf`, a build image and not a release. Its search is
   2026.7's.
 
+Same nodes, 22 Dec 2026: **CalcSim Chess X68000 2026.1**
+(`x68000/images/calcsim-chess-x68000-2026.1.xdf`), the first version for the Sharp X68000, engine Willi II.4
+light with 256 KB of table, as on the Amiga 500. The signatures are that program's (bench 4 ef66c9a5,
+benchnodes 5000 fc019942), on the 68000 model and on the emulated X68000 EXPERT and X68000 XVI under
+Human68k 3.02.
+
+- **A drawn board** of 640 x 480 in fourteen colours, played with the mouse or by typing (`board68k/`). A button
+  sets the time a move, 5 to 180 seconds. `B:CHESS PLAY` keeps to text.
+- **Speed** on the emulated machines: `bench 4` runs at 433 nodes a second on the EXPERT (10 MHz) and at 735 on
+  the XVI (16.67 MHz), `benchnodes 5000` at 416 and 706. From the opening position 15 seconds give 5,249 nodes
+  and depth 6 on the EXPERT, 8,832 nodes and depth 7 on the XVI.
+- **Checked** by whole games with the mouse, the board compared with the host's picture after every move, pixel
+  for pixel; castling, en passant and promotion among them. `quit` gives the prompt, the screen and the keyboard
+  back on both machines.
+- **Not checked on a real X68000.**
+
 Same nodes, 22 Dec 2026: **CalcSim Chess Amiga 500 2026.9** (`amiga/images/calcsim-chess-a500-2026.9.adf`),
 engine Willi II.4 light as in 2026.7, with the same signatures (bench 4 ef66c9a5, benchnodes 5000
 fc019942). The disk starts with a drawn board:
