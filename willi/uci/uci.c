@@ -54,6 +54,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "PartialRoot", &search_options.partial_root },
     { "GatedVerify", &search_options.gated_verify },
     { "GradedThreats", &search_options.graded_threats },
+    { "Razoring", &search_options.razoring },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
@@ -63,6 +64,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "PawnStructure", &eval_pawn_structure },
     { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
+    { "SecondFit", &eval_second_fit },
     { 0, 0 }
 };
 
@@ -92,7 +94,7 @@ int uci_set_option(const char *name, const char *value)
     for (i = 0; option_table[i].name; i++)
         if (strcmp(name, option_table[i].name) == 0) {
             *option_table[i].flag = strcmp(value, "true") == 0;
-            if (option_table[i].flag == &eval_tuned)
+            if (option_table[i].flag == &eval_tuned || option_table[i].flag == &eval_second_fit)
                 eval_use_tuned(eval_tuned);     /* weights, tables and pawn table at once */
             if (option_table[i].flag == &eval_pawn_structure)
                 eval_clear_pawn_table();        /* its entries hold the pawn terms summed without it */

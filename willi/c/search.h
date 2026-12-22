@@ -31,6 +31,7 @@ typedef struct {
                                  * and pass only where the table holds no upper bound below beta (Willi III.2 full) */
     int graded_threats;         /* a piece en prise no longer switches futility, late-move pruning and one ply of reduction off
                                  * for the quiet moves that do not answer the threat (Willi II.3 light, a default of the A500 program) */
+    int razoring;               /* the quiescence decides far below alpha within two plies of the horizon (Willi II.4 light, as above) */
 } SearchOptions;
 
 typedef struct {

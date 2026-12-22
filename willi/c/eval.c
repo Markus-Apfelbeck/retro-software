@@ -151,6 +151,7 @@ EvalWeights W = {
  * and the king attack off in the full profile too: they gain at a fixed number of nodes, but on
  * the 68040 their scan costs more time than that is worth. */
 int eval_tuned = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
+int eval_second_fit = 0;
 int eval_bishop_pair = 1;
 int eval_passer_kings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_pawn_endings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
@@ -1410,8 +1411,12 @@ int eval_features(const Board *b, int *fmg, int *feg)
  * table, whose entries hold pawn terms summed with the old weights. The caller clears the
  * search tables (a new game follows an option change in every harness of this project).
  */
+#include "eval_fit2.h"
 void eval_use_tuned(int on)
 {
+    const EvalWeights *fit = eval_second_fit ? &eval_fit2_weights : &eval_tuned_weights;
+    const short (*fit_pst)[5][64] = eval_second_fit ? eval_fit2_pst : eval_tuned_pst;
+    const short (*fit_king)[64] = eval_second_fit ? eval_fit2_king : eval_tuned_king;
     static EvalWeights hand;
     static int saved = 0;
     int k;
@@ -1425,15 +1430,15 @@ void eval_use_tuned(int on)
      * initializer, which switched those terms off whenever TunedEval was on). */
     W = hand;
     if (on)
-        memcpy(&W, &eval_tuned_weights, offsetof(EvalWeights, mob_mg));
+        memcpy(&W, fit, offsetof(EvalWeights, mob_mg));
     for (k = PAWN; k <= QUEEN; k++) {
         const short *hand_k = k == PAWN ? hand_pawn : k == KNIGHT ? hand_knight
                             : k == BISHOP ? hand_bishop : k == ROOK ? hand_rook : hand_queen;
-        pst_mg[k] = on ? eval_tuned_pst[0][k - 1] : hand_k;
-        pst_eg[k] = on ? eval_tuned_pst[1][k - 1] : hand_k;
+        pst_mg[k] = on ? fit_pst[0][k - 1] : hand_k;
+        pst_eg[k] = on ? fit_pst[1][k - 1] : hand_k;
     }
-    pst_king_mg = on ? eval_tuned_king[0] : hand_king_mg;
-    pst_king_eg = on ? eval_tuned_king[1] : hand_king_eg;
+    pst_king_mg = on ? fit_king[0] : hand_king_mg;
+    pst_king_eg = on ? fit_king[1] : hand_king_eg;
     eval_tuned = on;
     eval_init();
     memset(pawn_table, 0, sizeof pawn_table);
