@@ -7,7 +7,51 @@
 LEAST   LDB #1                  ; a pawn: nothing is cheaper
         STB <SLIM
 ; LEASTL: the same, but the first one found that is worth SLIM or less will do.
-LEASTL  LDB #$FF
+LEASTL  LDX #BRD
+        LDB <SQT
+        ABX
+        CMPA #$10
+        BNE LEPB
+LEPAWN  MACRO                   ; the side's bit, its pawns' A_ bit, from where they capture: the two steps
+        LDB \3,X
+        ORB \4,X
+        BITB #\1
+        BEQ .e\@                ; nobody of the side there
+        LDY #KMASK
+        LDB \3,X
+        BITB #\1
+        BEQ .b\@
+        LDA B,Y
+        BITA #\2
+        BEQ .b\@
+        LDA \4,X               ; two pawns: the first in the list
+        BITA #\1
+        BEQ .a\@
+        STB <SFROM
+        CMPA <SFROM
+        BHS .a\@
+        TFR A,B
+        LDA B,Y
+        BITA #\2
+        BNE .c\@
+.a\@    LDB #\3
+        JMP LEP1
+.b\@    LDB \4,X
+        BITB #\1
+        BEQ .d\@
+        LDA B,Y
+        BITA #\2
+        BEQ .d\@
+.c\@    LDB #\4
+        JMP LEP1
+.d\@    LDA #\1
+.e\@
+        ENDM
+        LEPAWN $10,A_WP,-15,-17
+        BRA LEASTP
+LEPB    LEPAWN $20,A_BP,15,17
+; LEASTP: the same, when no pawn of the side attacks SQT.
+LEASTP  LDB #$FF
         STB <SBEST
         LDY #RATK               ; Y + from: who can attack over (target - from)
         LDB <SQT
@@ -26,55 +70,6 @@ LESLOT  MACRO                   ; slot
         LBEQ LERET
 .n\@
         ENDM
-        IF H6309
-; Four slots with their squares in A, B, E and F by one load: 8 clocks where four loads take 16. A is used up first.
-LEQUAD  MACRO                   ; first slot of four
-        LDQ >PL+\1
-        LDA A,Y
-        BEQ .n0\@
-        ANDA >KMASK+\1+0
-        BEQ .n0\@
-        LDB >PL+\1+0
-        LDU #PL+\1+1
-        JSR LE4
-        LBEQ LERET
-        LDB >PL+\1+1
-.n0\@
-        LDA B,Y
-        BEQ .n1\@
-        ANDA >KMASK+\1+1
-        BEQ .n1\@
-        LDU #PL+\1+2
-        JSR LE4
-        LBEQ LERET
-.n1\@
-        LDA E,Y
-        BEQ .n2\@
-        ANDA >KMASK+\1+2
-        BEQ .n2\@
-        LDB >PL+\1+2
-        LDU #PL+\1+3
-        JSR LE4
-        LBEQ LERET
-.n2\@
-        LDA F,Y
-        BEQ .n3\@
-        ANDA >KMASK+\1+3
-        BEQ .n3\@
-        LDB >PL+\1+3
-        LDU #PL+\1+4
-        JSR LE4
-        LBEQ LERET
-.n3\@
-        ENDM
-LESIDE  MACRO                   ; first slot
-        LEQUAD \1
-        LEQUAD \1+4
-        LEQUAD \1+8
-        LEQUAD \1+12
-        RTS
-        ENDM
-        ELSE
 LESIDE  MACRO                   ; first slot
         LESLOT \1
         LESLOT \1+1
@@ -94,10 +89,14 @@ LESIDE  MACRO                   ; first slot
         LESLOT \1+15
         RTS
         ENDM
-        ENDIF
 LEASTW  LESIDE $10
 LSIZE   EQU (*-1-LEASTW)/16      ; a slot's copy (HEADS, init.asm)
 LERET   RTS
+LEP1    ADDB <SQT
+        STB <SFROM
+        LDA #1
+        STA <SBEST
+        RTS
 LE2     LDA #1                  ; Z clear: go on
         RTS
 LE4     LDX #BRD
@@ -260,7 +259,11 @@ LO1     STA <SLIM
         LDA <BLACKTM
         BEQ LO1A
         LEAX -32,X
-LO1A    LDY #KMASK
+LO1A    LDB 15,X
+        ORB 17,X
+        BITB <EMASK
+        BEQ LO1B2
+        LDY #KMASK
         LDB 15,X
         BITB <EMASK
         BEQ LO1B
@@ -269,14 +272,16 @@ LO1A    LDY #KMASK
         LBNE LOFOUL
 LO1B    LDB 17,X
         BITB <EMASK
-        BEQ LO1C
+        BEQ LO1B2
         LDA B,Y
         BITA #A_WP+A_BP
         LBNE LOFOUL
-LO1C    EQU *
-        LDA <EMASK
+LO1B2   LDA <EMASK
+        JSR LEASTP
+        BRA LO1D
+LO1C    LDA <EMASK
         JSR LEASTL
-        JSR LOBACK
+LO1D    JSR LOBACK
         LDA <SBEST
         CMPA #$FF
         LBEQ LO9
@@ -441,56 +446,6 @@ TRSLOT  MACRO                   ; slot
         LBNE TRYES
 .n\@
         ENDM
-        IF H6309
-TRQUAD  MACRO                   ; first slot of four
-        LDQ >PL+\1
-        LDA A,Y
-        BEQ .n0\@
-        ANDA <SDEPTH
-        BEQ .n0\@
-        LDB >PL+\1+0
-        LDU #PL+\1+1
-        JSR TR3
-        LBNE TRYES
-        LDB >PL+\1+1
-.n0\@
-        LDA B,Y
-        BEQ .n1\@
-        ANDA <SDEPTH
-        BEQ .n1\@
-        LDU #PL+\1+2
-        JSR TR3
-        LBNE TRYES
-.n1\@
-        LDA E,Y
-        BEQ .n2\@
-        ANDA <SDEPTH
-        BEQ .n2\@
-        LDB >PL+\1+2
-        LDU #PL+\1+3
-        JSR TR3
-        LBNE TRYES
-.n2\@
-        LDA F,Y
-        BEQ .n3\@
-        ANDA <SDEPTH
-        BEQ .n3\@
-        LDB >PL+\1+3
-        LDU #PL+\1+4
-        JSR TR3
-        LBNE TRYES
-.n3\@
-        ENDM
-TRSIDE  MACRO                   ; first slot; the king is left out
-        TRQUAD \1+1
-        TRQUAD \1+5
-        TRQUAD \1+9
-        TRSLOT \1+13
-        TRSLOT \1+14
-        TRSLOT \1+15
-        JMP LATE
-        ENDM
-        ELSE
 TRSIDE  MACRO                   ; first slot; the king is left out
         TRSLOT \1+1
         TRSLOT \1+2
@@ -509,7 +464,6 @@ TRSIDE  MACRO                   ; first slot; the king is left out
         TRSLOT \1+15
         JMP LATE
         ENDM
-        ENDIF
 THRB    TRSIDE $20
 TSIZE   EQU (*-3-THRB)/15
 TRYES   JMP PLY8
