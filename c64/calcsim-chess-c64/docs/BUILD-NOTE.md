@@ -1,6 +1,6 @@
-# CalcSim Chess C64 – 2026.6: build note
+# CalcSim Chess C64 – 2026.7: build note
 
-The build note of release 2026.6 (engine LEO VII.4 in the match and bot forms and the test core; the exhibit, its
+The build note of release 2026.7 (engine LEO VII.5 in the match and bot forms and the test core; the exhibit, its
 play disk and its PRG are 2026.5's: engine LEO VII.2, with the disk code of calcsim #4674). It is kept current with the code: a change to the build, a
 switch, a memory range or a published hash changes this note in the same commit.
 
@@ -21,29 +21,31 @@ the engine's sources in `../../leo/engine` (LEO, one source for every 6502 machi
 1. **Assemble** five sources from `src/`, each in one ACME run with the working directory `src/` (every `!source`
    path is relative to it, and the engine's, `engine/...`, to `../../leo` through ACME's search path `-I`): `chess64-exhibit.a`, `chess64-bot.a`, `chess64-match.a`, `chess64-boot.a`,
    `chess64-core.a`, into `build/<name>.prg` with its symbol list `.sym` and listing `.lst`. Two symbols come from the
-   command line: `BUILDC`, the development commit as a number (`9fae9e3` for the bot, the match form and the core,
+   command line: `BUILDC`, the development commit as a number (`4e4ed91` for the bot, the match form and the core,
    `373ca1c` for the exhibit and the loader), and `BUILDDIRTY` = 0 (section 5).
 2. **Check the memory map** of the three program forms: `tools/memmap.py build/<form> tools/memmap.txt` evaluates
    every declared range over the build's symbols and fails on two ranges live at the same time that overlap (unless
    the pair is declared shared, with its reason), on overlapping load segments, and on a non-zero byte of the PRG
    outside every declared segment.
 3. **Check the evaluation tables:** `tools/check_ftpe.py` proves that every end-game-minus-middle-game difference of
-   the two piece-square sets fits a signed byte, which the incremental tapered score needs (section 6).
+   each pair of piece-square sets (the exhibit's and LEO VII.5's) fits a signed byte, which the incremental tapered score needs (section 6).
 4. **Cut the overlays:** the exhibit is assembled once more with `-DSAVIMG=1`, which appends the statistics' display
    and the score file's disk code to the load image, each assembled for its run address. `tools/overlays.py` checks
    that every byte before them equals the exhibit, runs the memory-map check on that build, and writes
    `build/chess64-sta.prg` (load address $7C00) and `build/chess64-sav.prg` ($7900).
 5. **Write the media:** `c1541 -format "chess64,c6" d64`, then the files in this order: `chess64` (the loader, first,
    so that `LOAD"*",8` finds it), `chess64.main` (the exhibit), `chess64.sav`, `chess64.sta`. The PRG
-   `calcsim-chess-c64-2026.5.prg` is a copy of the exhibit; `calcsim-chess-c64-2026.6-match.prg` and
-   `calcsim-chess-c64-2026.6-bot.prg` are copies of the match and bot forms.
+   `calcsim-chess-c64-2026.5.prg` is a copy of the exhibit; `calcsim-chess-c64-2026.7-match.prg` and
+   `calcsim-chess-c64-2026.7-bot.prg` are copies of the match and bot forms.
 6. **Regenerate the generated sources** into `build/gen/` and compare them with `src/` byte for byte:
    `tools/book/emit.py src/book/white.lines src/book/black.lines` → `src/book/book2.a`;
    `tools/loadscreen.py` → `src/program/loadscr.a`, and with 2026.3's name `loadscr-vii1.a`; `tools/gen_glyphs.py` and `--bold` → `src/program/gfx/glyphs.a`,
    `glyph8.a`, `glyph24b.a` (only when Pillow is installed).
 7. **Compare the hashes:** the four images against `../images/SHA256SUMS`, the bot and match forms, the loader, the two
    overlays and the test core against `tests/expected/builds.sha256`. Any difference fails the build.
-8. **Rebuild 2026.5, 2026.4 and 2026.3, and the held first form of 2026.5:** the five sources once more, with the
+8. **Rebuild 2026.6, 2026.5, 2026.4 and 2026.3, and the held first form of 2026.5:** the match and bot forms and the
+   core of 2026.6 at `-DLV=74` with the build id `9fae9e3` into `build/lv74/`, against `tests/expected/builds-2026.6.sha256`
+   and the two images (the rest of 2026.6 is 2026.5's); then the five sources once more, with the
    overlays and the play disk, at `-DLV=72` (LEO VII.2 in every form) with the build id `373ca1c` into `build/lv72/`,
    at `-DLV=72 -DFDSK=0` (2026.4's disk code) into `build/fdsk0/`, and at `-DLV=71 -DFDSK=0` with 2026.3's build id
    (`8f555b0`) into `build/lv71/`; every product against `../images/SHA256SUMS` and
@@ -63,11 +65,11 @@ The sources select code with assembly-time switches. The build files in `src/` s
 
 | Switch | Exhibit | Bot | Match | Test core | Meaning |
 |---|---|---|---|---|---|
-| LV | 72 | 74 | 74 | 74 | the engine's version: LEO VII.4 in the bot, the match form and the core, LEO VII.2 in the exhibit (it has no room for VII.4, calcsim #4757). `-DLV=72` assembles 2026.5's forms byte for byte; `-DLV=71` 2026.3's (LEO VII.1), the switches marked (2026.4) then off and FAKU 1, 0, 1, 2 |
+| LV | 72 | 75 | 75 | 75 | the engine's version: LEO VII.5 in the bot, the match form and the core, LEO VII.2 in the exhibit (it has no room for VII.4 and VII.5, calcsim #4757). (2026.7) 75 selects the tables `pst-t12.a` and `pst2-t12.a` and RCSET 5, the code is 74's. `-DLV=74` assembles 2026.6's forms byte for byte, with FCASR 0; `-DLV=72` assembles 2026.5's forms byte for byte; `-DLV=71` 2026.3's (LEO VII.1), the switches marked (2026.4) then off and FAKU 1, 0, 1, 2 |
 | FSEEO, FROOM | 0, 0 | 1, 2 | 1, 2 | 1, 2 | (2026.6, S1) a capture whose exchange loses is searched after the quiet moves (SRDEF); FROOM 2 leaves out code no path of these forms reaches (45 bytes, the same trees) |
 | TTNB, ZROOM, TTG0, FTTSQ | 1, 0, 0, 0 | 2, 1, 1, 1 | 2, 1, 1, 1 | 2, 1, 1, 1 | (2026.6, S2) the transposition table's second bank of 512 entries (TTBK1: 12 pages at $8000-$8BFF, SANBUF's, and two at TTK1C $9800 and TTK1D $9C00 freed by ZROOM); the key tables without the holes of the four piece codes that do not exist (ZOB's first page of each plane free); the table's age set at the start; the table move's from-square tested (calcsim #4594) |
 | SAN1 | 0 | 1 | 1 | 0 | (2026.6) the game record's move texts one byte a ply (`../../leo/engine/sanmv.a`), each text written from it when shown, so that the second bank can take SANBUF's pages; the exhibit's score file still needs the texts |
-| FRCT, RCSET, ZGKR | 0, –, 0 | 2, 2, 1 | 2, 2, 1 | 2, 2, 1 | (2026.6, T) the knight's, bishop's, rook's and queen's tables of both colours made at the root (`rcbld.a`, `rcinit.a`, the fitted weights in `rcws.a`; Black's tables VTABB $A400, RCBLD at $A680); the game's keys as a ring of 256 |
+| FRCT, RCSET, ZGKR | 0, –, 0 | 2, 5, 1 | 2, 5, 1 | 2, 5, 1 | (2026.6, T) the knight's, bishop's, rook's and queen's tables of both colours made at the root (`rcbld.a`, `rcinit.a`, the fitted weights in `rcws.a`; RCSET 2 at LV 74, 5 refitted with the fixed tables at LV 75, each within RCBLD's one byte a square by a check in `rcws.a`; Black's tables VTABB $A400, RCBLD at $A680); the game's keys as a ring of 256 |
 | FDSK | 2 | 2 | 2 | – | (2026.5) the disk code of calcsim #4674: KLOAD's loads under a time limit (`program/kload.a`), and before each file the save writes the DOS's disk-change flag read (`program/scsave.a`). Only the exhibit and its overlays contain that code. 1 assembles the first form of 2026.5, held on 21 Dec 2026 (the disk's name and ID compared after "I0"; only `CHESS64.SAV` differs), 0 2026.4's, and with LV 71 2026.3's |
 | FQS, FSEE, FSEEL | 1 | 1 | 1 | 1 | quiescence pruning; static exchange evaluation; its attacker lists |
 | FCXS | 1 | 1 | 1 | 1 | the check extension only for checks that are safe by exchange, or discovered |
@@ -82,7 +84,7 @@ The sources select code with assembly-time switches. The build files in `src/` s
 | KILLT | 1 | 1 | 1 | 0 | (2026.4) THINK clears only the killers it reads; the game's cells live in the killer table's tail ($65A0) |
 | KEYQX | 1 | 1 | 0 | – | (2026.4) the type-ahead queue in unused engine cells ($74C0) |
 | CODEG, CODESH | 0, 2 | 0, 2 | 1, 0 | – | (2026.4) room: the notation, TMQ and KDT in GKEYS' RAM (CODEG, the match form); the parser part of the notation in the high block (CODESH 2) |
-| FCASR | 1 | 0 | 0 | – | (2026.4) castling redraws the rook's new square at once (calcsim issue #4569); the bot's and the match form, which nobody watches, keep the released bytes |
+| FCASR | 1 | 1 | 1 | – | (2026.4) castling redraws the rook's new square at once (calcsim #4569); (2026.7) in the bot's and the match form too, at LV 75 (calcsim #4775) |
 | FAV, AVRUN | 0 | 1, $8E68 | 0 | 0 | (2026.4) the root's avoid list of the online bot (engine/avoid.a), in the high block's copy; (2026.6) AV17: 17 entries (`avoid-c64-17.a`) |
 | FBOOK2 | 1 | 1 | 1 | 0 | the opening books in RAM |
 | FPON, PONDEF | 1, 1 | 1, 1 | 1, 1 | 0 | pondering, on at start |
@@ -124,8 +126,8 @@ not in this release.
 | `chess64-boot.prg` | `CHESS64` on the disk | `988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017` |
 | `chess64-sta.prg` | `CHESS64.STA` on the disk | `20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e` |
 | `chess64-sav.prg` | `CHESS64.SAV` on the disk | `19a6943ea5b32deb0f6d38d8edcb0a1ab619f9be202c96a5317e528c9f67843d` |
-| `chess64-bot.prg` (= `calcsim-chess-c64-2026.6-bot.prg`) | the online bot; `../images/` | `b745ed527c297d79d51202152869ff94b980b0783e1fda2b6db7fa205a819418` |
-| `chess64-match.prg` (= `calcsim-chess-c64-2026.6-match.prg`) | matches under an arbiter; `../images/` | `d721daf46c3e89ab979ece92a12dd456ddc254da6e7c413468ebe82175e2363e` |
+| `chess64-bot.prg` (= `calcsim-chess-c64-2026.7-bot.prg`) | the online bot; `../images/` | `9e7b15f12307c29981e1e247c5773c5426721195e90bdf1394ae3691b5d765b5` |
+| `chess64-match.prg` (= `calcsim-chess-c64-2026.7-match.prg`) | matches under an arbiter; `../images/` | `2d349885d5e85a8cd675e9252521160389d4ce06137dc6cec1d602cde1e4ddf1` |
 | `chess64-core.prg` | the test harness | `ac407b855025856a3c210ddd5b650ebad344cd91f8ab9ba310e8ccd7df7b247f` |
 
 The code windows end below the attack table SATK at $5800 (VTAB2 follows at $5900): the exhibit's at $57FF, the bot's
@@ -152,7 +154,7 @@ more it assembles, with two it stops.
   changed tree, so that every test game could name its exact source. The release keeps the commit it was cut from,
   `373ca1c`, as the constant `DEVCOMMIT` in `build.sh`, and `BUILDDIRTY` 0: that is what the released bytes contain.
   The exhibit and clock gates ran on exactly these bytes, the engine gates on the core and on test cores in the forms'
-  layouts. (2026.6) The bot, the match form and the core carry `9fae9e3`, the development commit they were cut from,
+  layouts. (2026.7) The bot, the match form and the core carry `4e4ed91` (2026.6: `9fae9e3`), the development commit they were cut from,
   and are its builds byte for byte; the exhibit and the loader keep `373ca1c`, so that the play disk stays 2026.5's.
   (2026.5) 2026.5 keeps `373ca1c`: its change, the disk code, was made in this repository and not in the
   development tree, and with the same id every form but the exhibit and its overlays is 2026.4's byte for byte. The

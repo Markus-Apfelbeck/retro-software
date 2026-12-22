@@ -75,8 +75,10 @@
 ;   the game's keys as a ring of 256 positions, to free the RAM T's tables take.
 ; Measured, self-play at the match control: VII.3 (S1 + S2) v VII.2 +15.4 [+8.1, +22.6] in 6,000 games; VII.4 v VII.3
 ; +47.0 [+29.8, +64.4] in 614 pairs (1,228 games), pentanomial SPRT [0, 5] (docs/HISTORY.md of the C64 program).
+; LV 75 (LEO VII.5, CalcSim Chess C64 2026.7, the match and bot forms) is LV 74 with other data: the piece tables (pst-t12.a, pst2-t12.a)
+; and T's weights (RCSET 5), refitted together on LEO VII.4's own games. The same code, the same places, no cycle more.
 !ifndef LV { LV = 71 }
-!if (LV != 70) & (LV != 71) & (LV != 72) & (LV != 74) { !error "LV is 70 (LEO VII), 71 (LEO VII.1), 72 (LEO VII.2) or 74 (LEO VII.4)" }
+!if (LV != 70) & (LV != 71) & (LV != 72) & (LV != 74) & (LV != 75) { !error "LV is 70 (LEO VII), 71 (LEO VII.1), 72 (LEO VII.2), 74 (LEO VII.4) or 75 (LEO VII.5)" }
 !ifndef MACH { MACH = 0 }
 ; LV 72 needs sixteen zero-page cells, $E0-$EF, and the unused ends of SNAP, GKEYS and the frames (PSLW, PCLW, PPFW below).
 ; The C128 keeps the C64's addresses in RAM bank 0, so the lists lie where they lie on the C64; $E0-$EF are the KERNAL screen
@@ -97,7 +99,7 @@
 !ifndef FTTSQ { FTTSQ = (LV >= 74) }	; (S2, calcsim #4594) the table move's from-square is tested before the board is read
 !ifndef ZGKR { ZGKR = (LV >= 74) }	; (T) the game's keys as a ring of 256 positions (KEYREC, REPS, GCAP)
 !ifndef FRCT { FRCT = 2 * (LV >= 74) }	; (T) the root-conditioned piece tables (engine/rcbld.a)
-!ifndef RCSET { RCSET = 2 }	; (T) the weights: 2 mobility, the enemy king's zone and outposts (engine/rcws.a)
+!ifndef RCSET { !if LV >= 75 { RCSET = 5 } else { RCSET = 2 } }	; (T) the weights: mobility, the enemy king's zone and outposts (engine/rcws.a); 5 LEO VII.5's
 !if (LV < 74) & (FSEEO | FROOM | ZROOM | TTG0 | FTTSQ | ZGKR | FRCT) { !error "FSEEO, FROOM, ZROOM, TTG0, FTTSQ, ZGKR and FRCT are LEO VII.4's (LV 74)" }
 !if (FROOM > 1) & (FSEEO = 0) { !error "FROOM 2 is written for FSEEO's builds" }
 ; ZROOM: ZOB has room for 16 piece codes and 12 exist; the 64 entries of codes 0, 4, 8 and 12 were filled and never read,
@@ -116,7 +118,7 @@
 ; every phase. SETEND calls RCBLD once a search.
 !if FRCT {
 !if (FRCT != 2) | (1 - ZGKR) | (1 - ZROOM) | (1 - FTP) { !error "FRCT is 0 or 2; its pieces lie in the RAM that ZGKR and ZROOM free, beside FTP's tables" }
-!if (RCSET != 0) & (RCSET != 2) { !error "RCSET is 2 (the weights of engine/rcws.a) or 0 (no addition: the trees of FRCT 0, a gate)" }
+!if (RCSET != 0) & (RCSET != 2) & (RCSET != 5) { !error "RCSET is 2 or 5 (the weights of engine/rcws.a: LEO VII.4's, LEO VII.5's) or 0 (no addition: the trees of FRCT 0, a gate)" }
 VTABB	= $a400			; VTAB's order: Black's N, B, R, Q at $A480-$A67F; his P and K are White's
 RCP1	= $a400			; RCBLD's pieces: before and behind Black's tables,
 RCP2	= $a680

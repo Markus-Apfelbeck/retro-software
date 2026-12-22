@@ -3,6 +3,7 @@
 # version that a released program runs, and checks each binary against engine/SIGNATURES (sha256). One source serves
 # every machine; a profile is a machine map (engine/cores/<machine>.a sources engine/mach/<machine>.a) and a version
 # (LV). The profiles:
+#   c64-vii5   core-c64-vii5.prg   MACH 0, LV 75: LEO VII.5, CalcSim Chess C64 2026.7's chess64-core.prg byte for byte
 #   c64-vii4   core-c64-vii4.prg   MACH 0, LV 74: LEO VII.4, CalcSim Chess C64 2026.6's chess64-core.prg byte for byte
 #   c64-vii2   core-c64-vii2.prg   MACH 0, LV 72: LEO VII.2, CalcSim Chess C64 2026.4's and 2026.5's chess64-core.prg byte for byte
 #   c64        core-c64.prg        MACH 0, LV 71: LEO VII.1, CalcSim Chess C64 2026.3's chess64-core.prg byte for byte
@@ -41,6 +42,7 @@ profile() {
   if [ "$want" = "$got" ]; then echo "engine signature OK: $f $got"
   else echo "engine signature MISMATCH: $f $got (want ${want:-none})"; bad=1; fi
 }
+profile core-c64-vii5.prg c64 75
 profile core-c64-vii4.prg c64 74
 profile core-c64-vii2.prg c64 72
 profile core-c64.prg c64 71

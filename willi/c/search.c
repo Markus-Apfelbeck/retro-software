@@ -32,12 +32,18 @@
  *      countermove and pawn pushes to the 6th and 7th rank are never reduced either.
  *   4. Under threat, every other quiet move is reduced one ply less than the table says:
  *      a counter-attack or an in-between move is the kind of resource that study's losses
- *      missed, and it is quiet.
+ *      missed, and it is quiet. (GradedThreats keeps this for the null-move threat only.)
  *   5. Willi I had no late-move (move-count) pruning at all: it discards quiet moves by their
  *      index alone, which is the blind-spot class above. Willi II prunes by move count, but
  *      only within three plies of the horizon, never at a PV node, never under a threat and
  *      never an answer or any move of rule 3 (search(), "Late-move pruning", gives the
  *      reasoning why this does not reopen the study's blind spot).
+ *   6. GradedThreats (Willi II.3 light, CalcSim Chess Amiga 500's engine) narrows rules 1, 4
+ *      and 5 for a static threat: a piece en prise protects the moves that answer it (rule 3),
+ *      no longer the whole node. A quiet move that leaves the piece where it is does not lift
+ *      the score to alpha, since the piece goes next ply, so futility prunes it as it does
+ *      without a threat, late-move pruning takes it after twice the usual count, and its
+ *      reduction is the table's. The null-move threat keeps its protection in full.
  *
  * Every technique can be switched off on its own (SearchOptions), for the correctness gate
  * (no selectivity: the root value must equal plain alpha-beta's) and for diagnosing a
@@ -79,13 +85,14 @@
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
  * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
  * the continuation history, (Willi III) LazyEval and (Willi III.2) GatedVerify in the full
- * one, and PartialRoot in both (Willi II.1 light, Willi III.1); TTEval (not yet measured) is
- * off in both. */
+ * one, and PartialRoot in both (Willi II.1 light, Willi III.1). TTEval, GradedThreats, Razoring
+ * and SecondFit (eval.c) are on in the full one (Willi III.3) and off in the light one, where
+ * CalcSim Chess Amiga 500 turns them on for itself (amiga/a500.c). */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL };
+                                 W2_ON, W2_ON, W2_FULL, W2_FULL, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, W2_FULL, W2_FULL };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -102,7 +109,7 @@ int profile_by_name(const char *name)
  * 68000 the first three each cost more time than they gained, and GatedVerify was measured on
  * the 68040 alone: CHANGELOG.md). Mobility and KingAttack were in the
  * full profile of Willi II; Willi III has them off everywhere (config.h). The options not yet
- * measured (TTEval, PawnStructure, PieceTerms, ThreatMoves, SafeChecks) are left as they are. */
+ * measured (PawnStructure, PieceTerms, ThreatMoves, SafeChecks) are left as they are. */
 void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
@@ -110,11 +117,14 @@ void search_set_profile(int profile)
     OPT.partial_root = w2;          /* Willi II.1 light and Willi III.1 (21 Dec 2026) */
     OPT.qs_tt = OPT.lazy_eval = full;
     OPT.gated_verify = full;        /* Willi III.2 (21 Dec 2026) */
+    OPT.tt_eval = OPT.graded_threats = OPT.razoring = full;     /* Willi III.3 (22 Dec 2026) */
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
     eval_mobility = eval_king_attack = 0;     /* Willi III: off in every profile (config.h) */
-    if (eval_tuned != w2)
+    if (eval_tuned != w2 || eval_second_fit != full) {
+        eval_second_fit = full;     /* Willi III.3: the second fit of the weights */
         eval_use_tuned(w2);         /* rebuilds the tables and clears the pawn table */
+    }
     search_profile = profile;
 }
 
@@ -1261,6 +1271,7 @@ static int safe_check(Board *b)
  * 3 + d * d often described; at depth 8 on the bench positions they search 12 % fewer nodes
  * than Willi I, against 3 % for 3 + d * d (17 Dec 2026). */
 #define LMP_DEPTH 3
+#define RAZOR_MARGIN 250           /* centipawns a ply (Razoring) */
 static const unsigned char lmp_count[LMP_DEPTH + 1] = { 0, 3, 5, 8 };
 
 /* A pawn push to the mover's 6th or 7th rank (rule 3 of the threat policy), asked before the move. */
@@ -1284,8 +1295,8 @@ static int threatens_after(Board *b, u32 m)
 /* ---- the main search ---- */
 
 /*
- * The lowest address the search's frames may reach, or 0 for no limit (every host, the NeXT, the
- * DS90). A frame of search() takes about 4.5 KB on the 68000 (its move lists), and the depth of
+ * The lowest address the search's frames may reach, or 0 for no limit (every host, the DS90; the
+ * NeXT's comes from the process's stack limit, uci/main.c). A frame of search() takes about 4.5 KB on the 68000 (its move lists), and the depth of
  * the recursion is not bounded by the ply alone: IID searches the same node again two plies
  * shallower, and again inside that, so a PV node without a table move at depth d stacks about d/2
  * frames. In a lost endgame the iterations run to depth 119 within a few seconds, and on 20 Dec
@@ -1374,7 +1385,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
             eval = static_eval = evaluate_with_mobility(B);
     } else
         eval = static_eval = evaluate(B);
-    /* Willi II (SearchOptions.tt_eval; off in Willi I): a stored bound on the right side of
+    /* TTEval (Willi II.3 light; off in the profiles): a stored bound on the right side of
      * the static evaluation replaces it for the pruning rules below (reverse futility, the
      * null move's condition, futility): a searched bound is better information than the
      * static guess. The table keeps the static evaluation itself (static_eval). */
@@ -1420,6 +1431,27 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
                 return eval - lost;
         } else if (lost == 0)
             return eval;
+    }
+
+    /*
+     * Razoring (Willi II.4 light): one or two plies from the horizon, with the evaluation
+     * RAZOR_MARGIN a ply or more below alpha, no quiet move is expected to make up the distance, so
+     * the quiescence search is asked first. If it does not find the position above alpha either,
+     * its value stands and the node's quiet moves are not generated at all; if it does, a capture
+     * was the answer and the node is searched as usual. The idea is Birmingham and Kent's, whose
+     * razoring cut on the static evaluation alone;[^razor] asking the quiescence first is the
+     * common later form. It is the mirror image of reverse futility above.
+     *
+     * [^razor]: J. A. Birmingham and P. Kent, "Tree-Searching and Tree-Pruning Techniques", in
+     *   M. R. B. Clarke (ed.), Advances in Computer Chess 1 (Edinburgh, 1977), 89-107.
+     */
+    if (OPT.razoring && !is_pv && !incheck && ply > 0 && depth <= 2 && alpha > -MATE_BOUND
+        && eval + RAZOR_MARGIN * depth <= alpha) {
+        v = qsearch(alpha, alpha + 1, ply, 0);
+        if (stop)
+            return 0;
+        if (v <= alpha)
+            return v;
     }
 
     /*
@@ -1506,8 +1538,9 @@ research:
         /* Only a quiet, non-checking move out of check can be pruned or reduced; for such a
          * move, whether it answers a threat decides (and the threats are wanted only then). */
         if (quiet && !checks && !special && !incheck) {
-            /* Futility: a quiet move near the leaves cannot lift the score to alpha. Never
-             * under threat, never for an answer, never before one legal move is searched. */
+            /* Futility: a quiet move near the leaves cannot lift the score to alpha. Never for an
+             * answer to a threat, never before one legal move is searched, and without
+             * GradedThreats never under a static threat. */
             int may_prune = OPT.futility && !is_pv && legal > 0 && depth <= 2
                 && alpha > -MATE_BOUND && eval + (depth == 1 ? 150 : 350) <= alpha;
             int may_reduce = OPT.lmr && depth >= 3 && legal >= 3;
@@ -1539,9 +1572,10 @@ research:
                 NEED_THREATS();
                 if (OPT.threat_policy && answers_threat(&th, m))
                     special = 1;
-                if (may_prune && !special && th.n == 0)
+                if (may_prune && !special && (th.n == 0 || OPT.graded_threats))
                     continue;
-                if (may_lmp && !special && th.n == 0 && !th.nullthreat && !advanced_pawn_push(B, m)
+                if (may_lmp && !special && (th.n == 0 || (OPT.graded_threats && n > 2 * lmp_count[depth]))
+                    && !th.nullthreat && !advanced_pawn_push(B, m)
                     && !(OPT.threat_moves && threatens_after(B, m)))
                     continue;
             }
@@ -1567,7 +1601,7 @@ research:
                     r = (OPT.stronger_reductions ? lmr_table : lmr_table1)[depth < 63 ? depth : 63][legal < 63 ? legal : 63];
                     if (is_pv)
                         r--;
-                    if (OPT.threat_policy && (th.n || th.nullthreat))
+                    if (OPT.threat_policy && ((th.n && !OPT.graded_threats) || th.nullthreat))
                         r--;
                     if (r < 0)
                         r = 0;

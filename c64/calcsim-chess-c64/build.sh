@@ -1,6 +1,6 @@
 #!/bin/sh
-# build.sh: builds CalcSim Chess C64 - 2026.6 from this folder and checks every product byte for byte against the
-# published hashes. 2026.6 is the match and bot forms with the engine LEO VII.4 (LV 74) and the core beside them; the
+# build.sh: builds CalcSim Chess C64 - 2026.7 from this folder and checks every product byte for byte against the
+# published hashes. 2026.7 is the match and bot forms with the engine LEO VII.5 (LV 75) and the core beside them; the
 # exhibit, its loader and overlays, and so the play disk and the exhibit's PRG, stay 2026.5's (LEO VII.2), byte for byte.
 #   sh c64/calcsim-chess-c64/build.sh            (from anywhere)
 #
@@ -16,8 +16,8 @@
 #      build/chess64-sta.prg ("CHESS64.STA") and build/chess64-sav.prg ("CHESS64.SAV");
 #  (3) the play disk build/calcsim-chess-c64-2026.5.d64 (c1541: a formatted disk "chess64,c6" and the four files,
 #      the loader first) and the PRG build/calcsim-chess-c64-2026.5.prg (the exhibit, which also runs on its own),
-#      both unchanged in 2026.6; and the match and bot forms as the images build/calcsim-chess-c64-2026.6-match.prg
-#      and build/calcsim-chess-c64-2026.6-bot.prg;
+#      both unchanged in 2026.7; and the match and bot forms as the images build/calcsim-chess-c64-2026.7-match.prg
+#      and build/calcsim-chess-c64-2026.7-bot.prg;
 #  (4) the generated sources once more from their generators (the opening books, the title screen, the figurines)
 #      and a comparison with the files in src/; the figurines need Pillow and are skipped without it;
 #  (5) the four images against ../images/SHA256SUMS and every other product against tests/expected/builds.sha256;
@@ -28,11 +28,11 @@
 #
 # Reproducibility: nothing in the build reads the clock or the path. ACME writes no dates, and c1541 writes none into
 # a D64 (a 1541 directory has no time stamps). SOURCE_DATE_EPOCH is set to the release date all the same, for any
-# tool that would look (21 Dec 2026, 00:00 UTC; set together with the date in the docs). The one value from outside
+# tool that would look (22 Dec 2026, 00:00 UTC; set together with the date in the docs). The one value from outside
 # the sources is the build id that the program carries in four bytes ("BID", src/chess64.a): the development commit
-# the release was cut from, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC. (2026.6) The match
-# and bot forms and the core are cut from 9fae9e3 (DEVCOMMIT); the exhibit and the loader keep 2026.5's id 373ca1c
-# (EXCOMMIT), so that their bytes, and the disk's, stay 2026.5's. (2026.5) 2026.5 kept 2026.4's build id: its one
+# the release was cut from, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC. (2026.7) The match
+# and bot forms and the core are cut from 4e4ed91 (DEVCOMMIT; 2026.6's from 9fae9e3); the exhibit and the loader keep
+# 2026.5's id 373ca1c (EXCOMMIT), so that their bytes, and the disk's, stay 2026.5's. (2026.5) 2026.5 kept 2026.4's build id: its one
 # change, the disk code of the exhibit's two overlays and of KLOAD (FDSK), was written in this repository, not in the
 # development tree, and with the same id every form but the exhibit stayed byte for byte 2026.4's.
 #
@@ -41,11 +41,11 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE"
-: "${SOURCE_DATE_EPOCH:=1797811200}"
+: "${SOURCE_DATE_EPOCH:=1797897600}"
 export SOURCE_DATE_EPOCH
-REL=calcsim-chess-c64-2026.5		# the exhibit's images (unchanged in 2026.6)
-REL6=calcsim-chess-c64-2026.6		# the match and bot forms' images
-DEVCOMMIT=9fae9e3			# the match form, the bot form, the core
+REL=calcsim-chess-c64-2026.5		# the exhibit's images (unchanged in 2026.7)
+REL7=calcsim-chess-c64-2026.7		# the match and bot forms' images
+DEVCOMMIT=4e4ed91			# the match form, the bot form, the core
 EXCOMMIT=373ca1c			# the exhibit and the loader
 for tool in python3 acme c1541; do
   command -v "$tool" > /dev/null || { echo "build.sh: $tool is not installed (README, Build it)" >&2; exit 1; }
@@ -76,8 +76,10 @@ for t in chess64-exhibit chess64-bot chess64-match; do
 done
 
 # the tapered evaluation's difference table must fit signed bytes (tools/check_ftpe.py)
-python3 -B tools/check_ftpe.py "$LEO/engine/pst-t11ks.a" "$LEO/engine/pst2-t11.a" > build/check_ftpe.txt ||
-  { cat build/check_ftpe.txt >&2; exit 1; }
+# the exhibit's and 2026.6's pair, and LEO VII.5's
+for p in "pst-t11ks.a pst2-t11.a" "pst-t12.a pst2-t12.a"; do
+  python3 -B tools/check_ftpe.py "$LEO/engine/${p% *}" "$LEO/engine/${p#* }" || exit 1
+done > build/check_ftpe.txt || { cat build/check_ftpe.txt >&2; exit 1; }
 
 # (2) the overlays, cut from the SAVIMG build of the exhibit
 asm chess64-exhibit chess64-exhibit-savimg -DSAVIMG=1
@@ -92,8 +94,8 @@ c1541 "build/$REL.d64" -write build/chess64-exhibit.prg chess64.main > /dev/null
 c1541 "build/$REL.d64" -write build/chess64-sav.prg chess64.sav > /dev/null 2>&1
 c1541 "build/$REL.d64" -write build/chess64-sta.prg chess64.sta > /dev/null 2>&1
 cp build/chess64-exhibit.prg "build/$REL.prg"
-cp build/chess64-match.prg "build/$REL6-match.prg"
-cp build/chess64-bot.prg "build/$REL6-bot.prg"
+cp build/chess64-match.prg "build/$REL7-match.prg"
+cp build/chess64-bot.prg "build/$REL7-bot.prg"
 
 # (4) the generated sources from their generators
 mkdir -p build/gen
@@ -124,8 +126,8 @@ for sums, prefix in ((os.path.join(here, '..', 'images', 'SHA256SUMS'), ''), (os
         if line.strip() and not line.startswith('#'):
             h, name = line.split()
             want[name] = h
-names = ['calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.6-match.prg',
-         'calcsim-chess-c64-2026.6-bot.prg', 'chess64-bot.prg', 'chess64-match.prg',
+names = ['calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-match.prg',
+         'calcsim-chess-c64-2026.7-bot.prg', 'chess64-bot.prg', 'chess64-match.prg',
          'chess64-boot.prg', 'chess64-sta.prg', 'chess64-sav.prg', 'chess64-core.prg']
 bad = 0
 for n in names:
@@ -137,6 +139,7 @@ sys.exit(1 if bad else 0)
 PY
 # (5b) the previous releases from the same sources, each with its own switches and build id, into build/<dir>/:
 #      every product byte for byte against ../images/SHA256SUMS and tests/expected/builds-<release>.sha256.
+#      2026.6 (LEO VII.4): its match and bot forms and its core, LV 74 at 9fae9e3, in build/lv74/ (its other products are 2026.5's);
 #      2026.5 (LEO VII.2 in every form): LV 72 at 373ca1c, in build/lv72/;
 #      2026.5's first form, held on 21 Dec 2026 and never released: LV 72 and FDSK 1, at 373ca1c, in build/fdsk1/ (its products in
 #      tests/expected/builds-2026.5-fdsk1.sha256 only), the disk its measurements used;
@@ -175,6 +178,16 @@ for n in [f'calcsim-chess-c64-{rel}.d64', f'calcsim-chess-c64-{rel}.prg', 'chess
 sys.exit(1 if bad else 0)
 PY2
 }
+mkdir -p build/lv74
+for f in match bot core; do
+  (cd src && acme -I "$LEO" -DBUILDC=$((0x9fae9e3)) -DBUILDDIRTY=0 -DLV=74 -f cbm -o "$B/lv74/chess64-$f.prg" \
+    --symbollist "$B/lv74/chess64-$f.sym" "chess64-$f.a") || { echo "build.sh: chess64-$f.a (2026.6) failed" >&2; exit 1; }
+done
+(cd build/lv74 && sha256sum -c "$HERE/tests/expected/builds-2026.6.sha256") > build/lv74/sha256.txt 2>&1 ||
+  { cat build/lv74/sha256.txt >&2; echo "build.sh: 2026.6 is not reproduced" >&2; exit 1; }
+sed 's/^/2026.6 sha256 /' build/lv74/sha256.txt
+cmp build/lv74/chess64-match.prg ../images/calcsim-chess-c64-2026.6-match.prg
+cmp build/lv74/chess64-bot.prg ../images/calcsim-chess-c64-2026.6-bot.prg
 prev 2026.5 lv72 373ca1c -DLV=72
 prev 2026.5-fdsk1 fdsk1 373ca1c -DLV=72 -DFDSK=1
 prev 2026.4 fdsk0 373ca1c -DLV=72 -DFDSK=0
@@ -182,4 +195,4 @@ prev 2026.3 lv71 8f555b0 -DLV=71 -DFDSK=0
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.6: the build reproduces the published images and every form byte for byte, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"
+echo "CalcSim Chess C64 2026.7: the build reproduces the published images and every form byte for byte, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"

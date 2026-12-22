@@ -78,7 +78,7 @@ STREL = 1	; (LEO I) MAIN's one-time start runs from the load image, outside the 
 !ifndef CODEG { CODEG = 0 }
 !ifndef KDTX { KDTX = CODEG }	; FKDT's table in the GKEYS block
 !ifndef CODESH { CODESH = 0 }
-!ifndef FCASR { FCASR = 0 }	; (2026.4) 1: castling redraws the rook's new square (program/disp.a); the exhibit form only
+!ifndef FCASR { FCASR = 0 }	; 1: castling redraws the rook's new square (program/disp.a): the exhibit from 2026.4, the match and bot forms from 2026.7 (calcsim #4775)
 !ifndef FDSK { FDSK = 2 }	; (2026.5) KLOAD's loads under a time limit, the disk checked before each write (calcsim #4674):
 				; 2 checks the DOS's disk-change flag (2026.5); 1, the first form, held on 21 Dec 2026 and never
 				; released, sent "I0" and compared the disk's name and ID; 0 assembles 2026.4's disk code, byte
@@ -296,7 +296,11 @@ STMLEN	= STMEND - STMRUN
 ; and MAIN copies PSTK2's high half (the end-game king) into KTBRUN for SETEND
 	!align 255, 0
 PST2
+!if LV >= 75 {
+!source "engine/pst2-t12.a"
+} else {
 !source "engine/pst2-t11.a"
+}
 PSTK2	= PST2+$100
 PSTIX2
 	!byte $00,0,$00,$00

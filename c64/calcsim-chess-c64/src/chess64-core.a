@@ -42,7 +42,7 @@ FCXS	= 1
 FCAPE = 1
 FNOGK = 1	; no 16-bit game keys (the harness never claims a repetition)
 LCDEF = 1440	; L = 24 s at 60 Hz: the level of LEO VII's self-play tests, about 24 s a move
-!ifndef LV { LV = 74 }		; (2026.6) LEO VII.4; -DLV=72 gives 2026.4's core, -DLV=71 2026.3's (leo/engine/SIGNATURES)
+!ifndef LV { LV = 75 }		; (2026.7) LEO VII.5; -DLV=74 gives 2026.6's core (LEO VII.4), -DLV=72 gives 2026.4's core, -DLV=71 2026.3's (leo/engine/SIGNATURES)
 !if LV >= 74 {
 TTNB	= 2		; (LEO VII.4) the table's second bank where the match and bot forms have it (chess64.a), so that the
 TTBK1	= $8000		; same operands are tested (TPB1, TSB1)

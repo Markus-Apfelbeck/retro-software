@@ -1,0 +1,41 @@
+; LEO VII.5 (LV 75): the middle-game tables refitted, together with the root terms' weights (RCSET 5 in engine/rcws.a), on 103,847 quiet
+; positions of 4,224 of LEO VII.4's own test games, labelled by Stockfish 19 at 20,000 nodes; a ridge towards the old values.
+; Data only: no byte and no cycle more. engine/DESIGN.md, section 4.
+VALP = 100
+VALN = 366
+VALB = 402
+VALR = 484
+VALQ = 946
+	!byte $00,$00,$00,$00,$00,$00,$00,$00,$db,$db,$e2,$f4,$ed,$ea,$d9,$e2
+	!byte $d7,$e3,$d7,$cf,$ef,$08,$28,$fc,$ec,$ea,$ea,$e7,$ee,$f5,$eb,$f3
+	!byte $da,$ec,$e2,$e7,$f3,$f2,$22,$03,$dd,$e9,$ef,$fd,$0c,$f0,$fc,$d9
+	!byte $d6,$ef,$e7,$fd,$f9,$fc,$0b,$ec,$ee,$01,$01,$04,$06,$fc,$03,$f2
+	!byte $e5,$f3,$f6,$02,$11,$f9,$f9,$f0,$eb,$ff,$14,$17,$0c,$2c,$fb,$fe
+	!byte $f4,$fe,$0c,$22,$2c,$1a,$0f,$08,$ed,$04,$10,$12,$16,$0a,$04,$f3
+	!byte $44,$4a,$44,$4d,$61,$40,$57,$3c,$de,$ed,$07,$05,$06,$02,$f6,$e0
+	!byte $00,$00,$00,$00,$00,$00,$00,$00,$c5,$df,$e3,$ea,$eb,$e8,$dd,$c7
+	!byte $f0,$01,$f1,$f4,$f3,$ee,$fe,$fa,$f7,$f7,$f8,$00,$fb,$fe,$f2,$ef
+	!byte $ff,$fb,$00,$f5,$f4,$f9,$06,$04,$e7,$f7,$fc,$fd,$fd,$fe,$f5,$d7
+	!byte $ec,$09,$f9,$04,$04,$03,$09,$ff,$ea,$f7,$f4,$fe,$f7,$fc,$03,$ec
+	!byte $fc,$fd,$05,$0f,$0f,$04,$fb,$f9,$ee,$fe,$f9,$06,$05,$04,$f8,$02
+	!byte $fb,$fb,$05,$10,$0a,$0d,$fe,$04,$fa,$02,$02,$0d,$06,$0c,$fe,$fe
+	!byte $fe,$f9,$04,$0e,$03,$00,$07,$0b,$0b,$0b,$0d,$0e,$09,$0a,$06,$03
+	!byte $f0,$f1,$05,$ff,$04,$08,$00,$fc,$0f,$13,$11,$19,$0e,$13,$06,$05
+	!byte $f9,$fd,$fe,$fb,$fb,$fd,$ff,$f3,$07,$04,$08,$07,$06,$03,$02,$01
+PSTK_T	; (the second page: tables.a sets PSTK = PST+$100 here)
+	!byte $f6,$f9,$f5,$f8,$f8,$f9,$f8,$f3,$10,$fe,$01,$f5,$09,$02,$2c,$25
+	!byte $f2,$f9,$00,$fc,$01,$fc,$f6,$fe,$0e,$0b,$01,$f1,$f6,$06,$23,$29
+	!byte $f3,$fc,$ff,$fd,$05,$07,$fd,$fd,$f7,$ed,$e4,$e7,$e5,$f2,$f6,$f7
+	!byte $f5,$f7,$fe,$fc,$03,$03,$02,$03,$ed,$e1,$e7,$db,$d4,$de,$df,$ec
+	!byte $f7,$f8,$03,$fd,$02,$05,$00,$0b,$e3,$d9,$d4,$d3,$d5,$d5,$dd,$e4
+	!byte $f8,$ff,$fe,$00,$07,$0a,$04,$0e,$e3,$d8,$d6,$ce,$cc,$d9,$d9,$e3
+	!byte $f2,$f4,$fb,$fe,$fa,$02,$03,$04,$e2,$d9,$d9,$cf,$ce,$d9,$d8,$e2
+	!byte $f8,$00,$fd,$01,$02,$fd,$fb,$f8,$e3,$d9,$d9,$ce,$ce,$d8,$d8,$e2
+	!byte $d5,$e8,$f6,$ec,$f2,$ee,$fb,$f2,$00,$00,$00,$00,$00,$00,$00,$00
+	!byte $e8,$ea,$fb,$00,$f8,$01,$fa,$fc,$00,$00,$00,$00,$00,$00,$00,$00
+	!byte $e5,$ef,$ff,$06,$03,$01,$fc,$f5,$00,$00,$00,$00,$00,$00,$00,$00
+	!byte $e7,$f8,$03,$05,$08,$04,$fe,$ef,$00,$00,$00,$00,$00,$00,$00,$00
+	!byte $e7,$fe,$07,$0a,$0b,$08,$fb,$e8,$00,$00,$00,$00,$00,$00,$00,$00
+	!byte $e5,$fe,$0f,$0d,$0b,$07,$f7,$ea,$00,$00,$00,$00,$00,$00,$00,$00
+	!byte $e7,$ef,$fe,$02,$03,$f4,$f0,$e7,$00,$00,$00,$00,$00,$00,$00,$00
+	!byte $d7,$e0,$e9,$f3,$f1,$e9,$e2,$d8,$00,$00,$00,$00,$00,$00,$00,$00

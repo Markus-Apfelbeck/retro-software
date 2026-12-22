@@ -37,7 +37,9 @@ FNOGK	= 1	; no 16-bit game keys: the fivefold count is the arbiter's (FARBEND), 
 TMQ	= 1	; from the program's move 40 on, the allotment is the remaining time / 12.8 + the increment
 ; (2026.6) LEO VII.4 is LV 74, this form's default; -DLV=72 assembles the 2026.4 and 2026.5 form (LEO VII.2), -DLV=71
 ; the 2026.3 form (LEO VII.1), each byte for byte
-!ifndef LV { LV = 74 }
+; (2026.7) LEO VII.5 is LV 75, the default; -DLV=74 assembles the 2026.6 form (LEO VII.4), byte for byte
+!ifndef LV { LV = 75 }
+!if LV >= 75 { FCASR = 1 }	; (2026.7) castling: the rook is drawn on its new square at once (program/disp.a, calcsim #4775)
 !if LV >= 74 {
 TTNB	= 2	; (LEO VII.4) the transposition table's second bank: 1,024 entries (chess64.a)
 SAN1	= 1	; (LEO VII.4) ... in the pages of the record's move texts, which keeps one byte a ply instead

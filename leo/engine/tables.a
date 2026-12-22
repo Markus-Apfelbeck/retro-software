@@ -86,7 +86,11 @@ BOOKT
 ; the phase table QTAB is gone: EVAL maps the phase to q by a compare tree.)
 	!align 255, 0
 PST2
+!if LV >= 75 {
+!source "engine/pst2-t12.a"
+} else {
 !source "engine/pst2-t11.a"
+}
 PSTK2	= PST2+$100
 ; PSTIX2: as PSTIX (4 bytes per piece code 0-7: table offset in its page, table page, value low, value high),
 ; for the end-game set: the pages of PST2 / PSTK2 and the values VALxE. The pawn's value VALP is shared; the king

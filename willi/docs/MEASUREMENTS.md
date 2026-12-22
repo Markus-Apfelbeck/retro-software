@@ -581,6 +581,140 @@ before the first game; SPRT H0 0, H1 5:
 | screen, equal nodes (both played 96,256) | 95,600 / 96,000 registered | 2,676 | 0.530 | +20.8 [+10.6, +31.0] | [88, 317, 430, 353, 150] |
 | confirmation, equal 68040 time | 95,600 / 96,000 | 4,058 | 0.519 | +13.4 [+5.3, +21.6] | [147, 456, 713, 519, 194] |
 
+## Willi II.3 light on the A500 configuration (21 Dec 2026)
+
+The price a node of TTEval and GradedThreats together, by game phase (knight and bishop 1, rook 2,
+queen 4, at most 24), on m68k-run's exact 68000 model: the A500 program's configuration (light profile
+with QSearchTT, 256 KB table, the 68000 routines), 100 positions from self-play for each range, at the
+depth whose nodes a position lie nearest to 3,244.
+
+| Phase | Depth | Clocks a node, Willi II.2 light | Willi II.3 light | Ratio | Nodes, II.3 / II.2 | Budget, II.3 (II.2: 3,244) |
+|---|---|---|---|---|---|---|
+| 0-6 | 5 | 22,938.3 | 23,191.9 | 1.0111 | 0.901 | 3,209 |
+| 7-10 | 4 | 20,831.5 | 21,802.8 | 1.0466 | 0.865 | 3,100 |
+| 11-24 | 4 | 21,650.5 | 23,339.5 | 1.0780 | 0.694 | 3,009 |
+
+The rules add almost no work of their own. A node costs more on average because the nodes that go are
+the cheap ones. The table was measured on the build of the matches before they were registered, and
+again on the tree of the release: the same nodes, signatures and clocks.
+
+Self-play in that configuration, the same build with the options on (A) and off (B, Willi II.2 light),
+exact node stop, B at 3,244 nodes a move, A by the phase at the root; each match registered before its
+first game on openings of its own; SPRT H0 0, H1 5; 5,000 games each:
+
+| Match | A's nodes a move, phase 0-6 / 7-10 / 11-24 | Score | Elo | Pairs 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|---|
+| TTEval, screen | 3,241 / 3,222 / 3,194 | 0.537 | +25.5 [+17.5, +33.7] | [254, 439, 882, 536, 389] |
+| TTEval, confirmation | the same | 0.544 | +30.4 [+22.5, +38.4] | [228, 418, 937, 523, 394] |
+| GradedThreats, screen | 3,209 / 3,111 / 3,015 | 0.550 | +34.6 [+26.4, +42.8] | [259, 391, 867, 561, 422] |
+| GradedThreats, confirmation | the same | 0.553 | +37.2 [+29.0, +45.4] | [231, 422, 862, 553, 432] |
+| **both (Willi II.3 light)** | 3,209 / 3,100 / 3,009 | 0.573 | **+50.9 [+42.8, +59.1]** | [210, 362, 886, 575, 467] |
+
+These are gains over Willi II.2 light in games between the two, at equal 68000 time by the model. They
+are not rating gains against other programs.
+
+## Willi II.4 light on the A500 configuration (21 Dec 2026)
+
+The price a node of the four changes since Willi II.2 light (TTEval, GradedThreats, Razoring,
+SecondFit), measured as for Willi II.3 light above:
+
+| Phase | Depth | Clocks a node, Willi II.2 light | Willi II.4 light | Ratio | Nodes, II.4 / II.2 | Budget, II.4 (II.2: 3,244) |
+|---|---|---|---|---|---|---|
+| 0-6 | 5 | 22,947.4 | 22,871.9 | 0.9967 | 0.978 | 3,255 |
+| 7-10 | 4 | 20,837.0 | 20,889.9 | 1.0025 | 0.804 | 3,236 |
+| 11-24 | 4 | 21,653.3 | 22,694.4 | 1.0481 | 0.633 | 3,095 |
+
+Razoring saves nodes of the main search, which are dearer than the quiescence's, so a node costs less
+on average with it (0.968, 0.946 and 0.967 times, on top of TTEval and GradedThreats).
+
+Self-play in the A500 configuration at equal 68000 time, exact node stop, every match registered
+before its first game on openings of its own; the budgets by phase follow from the clocks a node:
+
+| Match | Games | Score | Elo | Pairs 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|---|
+| SecondFit on II.2 light | 5,000 | 0.543 | +30.2 [+21.7, +38.8] | [308, 366, 880, 476, 470] |
+| TTEval, GradedThreats, SecondFit v II.2 light | 5,000 | 0.613 | +80.0 [+71.2, +88.8] | [206, 292, 835, 499, 668] |
+| Razoring on TTEval and GradedThreats | 4,500 | 0.528 | +19.4 [+11.1, +27.7] | [234, 385, 831, 496, 304] |
+| Razoring on the three | 5,000 | 0.534 | +23.5 [+15.4, +31.7] | [277, 410, 905, 514, 394] |
+| the four v II.2 light | 5,000 | 0.636 | +96.9 [+88.1, +105.8] | [167, 268, 826, 517, 722] |
+| the first fit's end-game values in the four | 10,000 | 0.488 | -8.1 [-13.9, -2.3] | [730, 975, 1723, 942, 630] |
+| pruning by "improving" on TTEval and GradedThreats | 9,000 | 0.495 | -3.2 [-9.1, +2.8] | [596, 842, 1635, 902, 525] |
+| **Willi II.4 light v II.2 light, fixed sample (the release figure)** | 20,000 | 0.636 | **+96.8 [+92.4, +101.3]** | [700, 1025, 3292, 2108, 2875] |
+
+These are gains over the project's own versions; they are not rating gains against other programs.
+
+The second fit on games against other programs, none of them in the fit: the mean squared error of the
+game results on quiet positions, the scale K fitted for each set of weights, the interval from 2,000
+bootstrap samples of whole games.
+
+| Games | Positions | First fit | Second fit | Change |
+|---|---|---|---|---|
+| 3,561 ranking games, the project's programs v others | 119,186 | 0.127563 | 0.126553 | -0.79 % [-1.21, -0.33] |
+| 1,395 ranking games between other programs | 47,474 | 0.121428 | 0.121204 | -0.18 % [-0.95, +0.59] |
+| 34,229 games of Willi I v Stockfish 11 and 19 | 1,124,915 | 0.124009 | 0.121502 | -2.02 % [-2.19, -1.84] |
+| the last, phase 11-24 | 484,115 | 0.181235 | 0.174433 | -3.75 % [-3.95, -3.55] |
+| the last, phase 1-6 (end games) | 454,067 | 0.072277 | 0.072921 | **+0.89 %** [+0.63, +1.15] |
+
+Mate and tactics suites, positions from games against other programs, both versions at the node budgets
+of the matches (equal 68000 time). The judge is Stockfish 19, used as a black box. Mates: 1,500 positions
+with a forced mate in 2 to 6 moves; solved if the move played still mates by force (400,000 nodes of the
+judge). Tactics: 1,731 positions whose best move is at least 200 centipawns better than the second, at
+60,000 and again at 600,000 nodes; solved if that move is played. The last column is the exact McNemar
+test on the positions that only one of the two solves.
+
+| Suite | Willi II.2 light | Willi II.4 light | Solved by one only, II.2 / II.4 | p |
+|---|---|---|---|---|
+| mates, a forced mate kept | 1,443 (96.2 %) | 1,456 (97.1 %) | 9 / 22 | 0.03 |
+| mates, kept at the shortest | 1,142 (76.1 %) | 1,128 (75.2 %) | 90 / 76 | 0.31 |
+| tactics | 1,472 (85.0 %) | 1,497 (86.5 %) | 51 / 76 | 0.03 |
+| tactics, the best move is quiet | 488 of 683 (71.4 %) | 507 (74.2 %) | 34 / 53 | 0.05 |
+| tactics, end games (phase 0-6) | 340 of 387 (87.9 %) | 343 (88.6 %) | 9 / 12 | 0.66 |
+
+## Willi III.3 (22 Dec 2026)
+
+The time a node of the four changes (TTEval, GradedThreats, Razoring, SecondFit) in the full profile
+against Willi III.2, by game phase. The cost model is m68k-run's 68040 without caches, 100 positions a
+range. The NeXT is the emulated NeXTstation Color Turbo (OPENSTEP 4.2, NeXT cc, all routines, caches
+modelled): 10 positions a range, each searched to the depth whose nodes lie nearest to 96,000, CPU time
+of the process; the interval from 4,000 bootstrap samples of the positions.
+
+| Phase | Cost model | NeXT, ratio | NeXT, nodes/s, III.2 / III.3 | Budget played | Budget by the NeXT's ratio |
+|---|---|---|---|---|---|
+| 0-6 | 0.9664 (d10) | 0.970 [0.954, 0.986] | 7,063 / 7,285 | 99,338 | 99,025 |
+| 7-10 | 0.9821 (d9) | 0.997 [0.976, 1.017] | 7,035 / 7,057 | 97,750 | 96,291 |
+| 11-24 | 1.0859 (d9) | 1.084 [1.043, 1.114] | 6,604 / 6,093 | 88,406 | 88,573 |
+
+Self-play against Willi III.2 (96,000 nodes a move), Hash 16 MB, exact node stop, each match registered
+before its first game on openings of its own:
+
+| Match | Games | Score | Elo | Pairs 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|---|
+| screen (SPRT H0 0, H1 5) | 1,374 | 0.687 | +136.3 [+120.0, +153.2] | [22, 72, 176, 205, 212] |
+| **confirmation, fixed sample** | 4,000 | 0.673 | **+125.1 [+115.8, +134.6]** | [67, 211, 548, 622, 552] |
+
+The same budgets against Stockfish 11 (native arm64 build, one thread, Hash 16 MB, 12,000 nodes a move),
+registered before the first game: 1,000 openings from a list of named openings, both colours, the same for
+both arms. The odds are chosen to bring the scores near one half; they are not equal time. The intervals come
+from 10,000 bootstrap samples of the openings, both arms' games of an opening drawn together.
+
+| Against Stockfish 11 at 12,000 nodes | Games | Won / drawn / lost | Score | Elo |
+|---|---|---|---|---|
+| Willi III.2 | 2,000 | 567 / 288 / 1,145 | 0.356 | -103.4 [-118.1, -88.9] |
+| Willi III.3 | 2,000 | 695 / 344 / 961 | 0.434 | -46.5 [-60.5, -32.8] |
+| **difference** | | | | **+56.9 [+37.8, +76.4]** |
+
+The gain against another program is real at these odds and less than half of the gain in self-play.
+
+The mate and tactics suites of Willi II.4 light, at the same budgets (p from the exact sign test):
+
+| Suite | Willi III.2 | Willi III.3 | Solved by one only, III.2 / III.3 | p |
+|---|---|---|---|---|
+| mates, a forced mate kept | 1,482 (98.8 %) | 1,486 (99.1 %) | 5 / 9 | 0.42 |
+| mates, kept at the shortest | 1,326 (88.4 %) | 1,332 (88.8 %) | 65 / 71 | 0.67 |
+| tactics | 1,639 (94.7 %) | 1,653 (95.5 %) | 21 / 35 | 0.08 |
+| tactics, the best move is quiet | 609 of 683 (89.2 %) | 619 (90.6 %) | 16 / 26 | 0.16 |
+| tactics, end games (phase 0-6) | 370 of 387 (95.6 %) | 368 (95.1 %) | 7 / 5 | 0.77 |
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:

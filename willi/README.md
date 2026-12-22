@@ -9,14 +9,15 @@ R800 (MSX).
 |---|---|---|---|
 | CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | runs Willi I; its front end follows in `next/calcsim-chess-next/` |
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
-| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi II.2 light, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
+| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi II.4 light, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
 | CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
-The current version is **Willi III.2** (`CHANGELOG.md`): the full profile for the 68020 and later;
+The current version is **Willi III.3** (`CHANGELOG.md`): the full profile for the 68020 and later;
 the light profile for the 68000 and 68010 is Willi II.1 light (section "Profiles"), and CalcSim
-Chess Amiga 500 runs Willi II.2 light, that profile with QSearchTT on. The NeXT and DS90 programs
+Chess Amiga 500 runs Willi II.4 light, that profile with QSearchTT, TTEval, GradedThreats, Razoring
+and SecondFit on. The NeXT and DS90 programs
 above still run Willi I.
 
 ## What is in it
@@ -89,7 +90,7 @@ starts (the UCI option `Profile`, or `willi bench D Profile=light`):
 
 | Profile | Default for | What is on | Tables |
 |---|---|---|---|
-| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, LazyEval (Willi III), PartialRoot (Willi III.1) and GatedVerify (Willi III.2) | the build's (`WILLI_TT_MB`, 8 MB by default) |
+| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, LazyEval (Willi III), PartialRoot (Willi III.1), GatedVerify (Willi III.2) and TTEval, GradedThreats, Razoring and SecondFit (Willi III.3) | the build's (`WILLI_TT_MB`, 8 MB by default) |
 | `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack, LazyEval, QSearchTT and the continuation history; PartialRoot (Willi II.1 light) | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
 | `willi-I` | (the reference) | Willi I, node for node | |
 
@@ -125,16 +126,28 @@ Willi III.2 (21 Dec 2026) verifies a null-move cut-off only where the remaining 
 or the side to move has at most a rook's worth of pieces besides pawns, and tries no null move
 under a table upper bound below beta: against Willi III.1 at equal 68040 time (95,600 nodes a move
 against 96,000, about 15 s), **+13.4 Elo [+5.3, +21.6]** (4,058 games).
+Willi III.3 (22 Dec 2026) takes over the four changes of Willi II.4 light (TTEval, GradedThreats,
+Razoring, SecondFit): against Willi III.2 in self-play at equal 68040 time, about 15 s,
+**+125.1 Elo [+115.8, +134.6]** (4,000 games).
 
 ## CalcSim Chess Amiga 500
 
-`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II.2 light**: an AmigaDOS program and a
+`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II.4 light**: an AmigaDOS program and a
 bootable 880 KB disk for an Amiga 500 with Kickstart 1.3 and 1 MB of memory (512 KB of chip memory
-and the 512 KB expansion). The engine is the Willi III tree in its light profile with one default
-of this program, QSearchTT on (the quiescence search probes and stores the transposition table):
-Willi II.2 light. The light profile itself, Willi II.1 light, is Willi II light with PartialRoot
-on, which plays the best move of an unfinished iteration where one was searched to its end
-(`CHANGELOG.md`).
+and the 512 KB expansion). The engine is the Willi III tree in its light profile with five defaults
+of this program: QSearchTT (the quiescence search probes and stores the transposition table), TTEval
+(a stored search bound takes the static evaluation's place in the pruning rules), GradedThreats
+(a piece en prise spares only the moves that answer the threat from pruning), Razoring (far below
+alpha next to the horizon the quiescence decides) and SecondFit (the evaluation weights of the second
+fit, `c/eval_fit2.h`). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
+II.3 light, and all five are Willi II.4 light. The light profile itself, Willi II.1 light,
+is Willi II light with PartialRoot on, which plays the best move of an unfinished iteration where one
+was searched to its end (`CHANGELOG.md`).
+
+In self-play at equal 68000 time, 3,244 nodes a move for Willi II.2 light (about 15 s), Willi II.4
+light scored **+96.8 Elo [+92.4, +101.3]** against Willi II.2 light (20,000 games). That is a gain over
+the version before in games between the two; it is not a rating gain against other programs, which
+only games against them can show.
 
 **Why the light profile.** The full profile differs from the light one by the table in the
 quiescence and the continuation history. The continuation history's table alone (1,179,648 bytes)
@@ -143,16 +156,17 @@ with a 64 KB table at 10,000 nodes a move (section "Profiles"); at this program'
 its 15 s a move it gained +18.6 Elo [+14.9, +22.4] (23,424 games) at equal 68000 time; the figure
 first given, +39.4 [+35.7, +43.2], was measured at equal nodes (correction of 21 Dec 2026 in
 `CHANGELOG.md`, Willi II.2 light), so the A500 program has it on, as a
-default of the program and not of the light profile. The DS90's program keeps the light profile
-as it is until the option is measured at that machine's own table and budget. The light profile is also the one measured as the
+default of the program and not of the light profile. The other four are defaults of the
+program for the same reason. The DS90's program keeps the light profile
+as it is until the options are measured at that machine's own table and budget. The light profile is also the one measured as the
 stronger at equal time on the 68000.
 
-**Memory.** The program is 118,544 bytes of code and 210,596 bytes of uninitialised data (the
+**Memory.** The program is 122,724 bytes of code and 210,608 bytes of uninitialised data (the
 board, the pawn table, the search's tables); it takes a stack of 96 KB from the system for itself
 and the transposition table from the heap. The table is 256 KB (`-DWILLI_TT_KB=256`): what the
 megabyte leaves room for beside Kickstart, the CLI and the program, with about 250 KB still free
 (`willi mem` on the emulated A500 after the start: 196,296 bytes of chip memory and 57,848 bytes
-of other memory).
+of other memory, measured when the program had 118,544 bytes of code).
 
 **The stack's floor.** The A500 build limits how deep the search's frames may go: 72 KB below the
 program's start (`search_stack_floor`, set in `amiga/a500.c`), with the last 24 KB of the 96 KB
@@ -169,7 +183,8 @@ hold. Every other target has no floor.
 
 The light profile with 256 KB has its own signatures in `tests/signatures.json`
 (bench d4 51,099 nodes 40a5932c, the same for Willi II light and Willi II.1 light; Willi II.2 light
-40,019 nodes 89c58a1c). Against itself with a 64 KB table, 150 openings each with both
+40,019 nodes 89c58a1c, Willi II.3 light 21,209 nodes 6c2177b2,
+Willi II.4 light 19,612 nodes ef66c9a5). Against itself with a 64 KB table, 150 openings each with both
 colours (300 games a point), the 256 KB table scored 0.522 at 4,096 nodes a move (+15 Elo
 [-18, +48]), 0.540 at 16,384 (+28 [-4, +61]), 0.543 at 65,536 (+30 [+1, +60])
 and at 262,144 +64 Elo [+36, +94].
@@ -210,17 +225,20 @@ test harness reads without reading the screen.
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
 a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
-**The disks.** `amiga/images/calcsim-chess-a500-2026.5.adf` is the disk this tree builds, byte for
-byte: the build image of the tree of Willi III.2, not a release. Its engine is Willi II.2 light, the
-search of the released disk 2026.4, which `build.sh` checks on the 68000 model (bench 4 89c58a1c,
-benchnodes 5000 6527025f); its bytes differ from 2026.4's because the search code is shared with
-the full profile, which Willi III.2 changed. The released disks are
+**The disks.** `amiga/images/calcsim-chess-a500-2026.8.adf` is the disk this tree builds, byte for
+byte: the build image of the tree of Willi III.3, not a release. Its engine is Willi II.4 light, the
+search of `amiga/images/calcsim-chess-a500-2026.7.adf`, CalcSim Chess Amiga 500 2026.7, which
+`build.sh` checks on the 68000 model (bench 4 ef66c9a5, benchnodes 5000 fc019942); its bytes differ
+because the profile switch is shared with the full profile. The earlier released disks are
 `amiga/images/calcsim-chess-a500-2026.4.adf`, CalcSim Chess Amiga 500 2026.4, engine Willi II.2
 light, `amiga/images/calcsim-chess-a500-2026.2.adf`, CalcSim Chess Amiga 500 2026.2, engine Willi II.1
 light, and `amiga/images/calcsim-chess-a500-2026.1.adf`, 2026.1, engine Willi II light; each is
 rebuilt byte for byte from the tree of its release. `amiga/images/calcsim-chess-a500-2026.3.adf`
 was the build image of the tree of Willi III.1 (engine Willi II.1 light, the search of 2026.2): it
-was never tagged and was superseded by 2026.4 before any release. Their SHA-256 stand in `amiga/images/SHA256SUMS`. The bytes depend on
+was never tagged and was superseded by 2026.4 before any release. `amiga/images/calcsim-chess-a500-2026.5.adf`
+was the build image of the tree of Willi III.2 (engine Willi II.2 light, the search of 2026.4): it was
+never tagged and is not a release. `amiga/images/calcsim-chess-a500-2026.6.adf` (engine Willi II.3 light)
+was ready for release and was superseded by 2026.7 before it was published. Their SHA-256 stand in `amiga/images/SHA256SUMS`. The bytes depend on
 the compiler. The image is reproduced exactly by Debian's cross tools: GCC 14.2.0-19
 (`gcc-14-m68k-linux-gnu`, `m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0`) and binutils 2.44-3
 (`binutils-m68k-linux-gnu`). Ubuntu's GCC 13.3.0 builds a disk of the same search with other code.
@@ -233,7 +251,8 @@ the project's challenge site.
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi III.1, Willi III.2) and table size,
+Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi III.1, Willi III.2, Willi III.3)
+and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search
 to a fixed depth never stops in an iteration, so what a version does with an unfinished iteration
@@ -243,8 +262,8 @@ configuration, which therefore have their own lines): Willi II.1 light and Willi
 Willi III.1 and Willi III, differ there alone (Willi III.2 differs from Willi III.1 at every depth). Every build of every machine must reproduce them:
 
 ```
-build/willi bench 6               bench total d6 nodes 167991 signature 85e666db
-build/willi bench 6 Hash=1        bench total d6 nodes 168200 signature 7ac5e4ac
+build/willi bench 6               bench total d6 nodes 73549 signature e9983e4d
+build/willi bench 6 Hash=1        bench total d6 nodes 73571 signature bf718fa3
 build/willi bench 6 Profile=light bench total d6 nodes 233594 signature 2e28cdbb
 build/willi bench 6 Profile=willi-I  bench total d6 nodes 369953 signature d9cad803
 build/willi benchnodes 5000 Profile=light                    bench total n5000 nodes 46110 signature bcf46fef
@@ -268,7 +287,7 @@ sh willi/build.sh
 ```
 
 It checks the public-text rules, generates the routines, the KPK bitbase and the reduction table
-again and compares them with the committed files, builds the C as strict C89 five times (Willi III.2
+again and compares them with the committed files, builds the C as strict C89 five times (Willi III.3
 and Willi II.1 light on the host, Willi III.1, Willi III and Willi II from the first and Willi II light from the
 second by their options, the DS90's configuration, Willi I in both configurations) and runs each
 against its version in `tests/signatures.json` (about a minute). With

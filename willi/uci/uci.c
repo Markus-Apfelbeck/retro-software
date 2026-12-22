@@ -53,6 +53,8 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "LazyEval", &search_options.lazy_eval },
     { "PartialRoot", &search_options.partial_root },
     { "GatedVerify", &search_options.gated_verify },
+    { "GradedThreats", &search_options.graded_threats },
+    { "Razoring", &search_options.razoring },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
@@ -62,6 +64,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "PawnStructure", &eval_pawn_structure },
     { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
+    { "SecondFit", &eval_second_fit },
     { 0, 0 }
 };
 
@@ -91,7 +94,7 @@ int uci_set_option(const char *name, const char *value)
     for (i = 0; option_table[i].name; i++)
         if (strcmp(name, option_table[i].name) == 0) {
             *option_table[i].flag = strcmp(value, "true") == 0;
-            if (option_table[i].flag == &eval_tuned)
+            if (option_table[i].flag == &eval_tuned || option_table[i].flag == &eval_second_fit)
                 eval_use_tuned(eval_tuned);     /* weights, tables and pawn table at once */
             if (option_table[i].flag == &eval_pawn_structure)
                 eval_clear_pawn_table();        /* its entries hold the pawn terms summed without it */
@@ -263,7 +266,7 @@ int uci_loop(void)
             *nl = 0;
         if (strcmp(line, "uci") == 0) {
             printf("id name %s\nid author the CalcSim project\n", search_profile == WILLI_PROFILE_FULL
-                   ? "Willi III.2" : search_profile == WILLI_PROFILE_LIGHT ? "Willi II.1 light" : "Willi I");
+                   ? "Willi III.3" : search_profile == WILLI_PROFILE_LIGHT ? "Willi II.1 light" : "Willi I");
             printf("option name Hash type spin default %d min 1 max 256\n", WILLI_TT_MB);
 #ifdef WILLI_TT_KB
             printf("option name HashKB type spin default %d min 32 max 262144\n", WILLI_TT_KB);

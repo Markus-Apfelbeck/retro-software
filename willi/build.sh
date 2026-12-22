@@ -5,8 +5,8 @@
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
-#     each profile (c/config.h: Willi III.2 full, Willi II.1 light, Willi I; Willi II.2 light, the A500 program's,
-#     from the light builds by its option);
+#     each profile (c/config.h: Willi III.3 full, Willi II.1 light, Willi I; Willi II.4 light, the A500 program's,
+#     and Willi II.3 and II.2 light, from the light builds by their options);
 #   - each build against its version in tests/signatures.json: bench positions to fixed depths,
 #     the perft suite, the tree self-test and the search's A/B test, node for node;
 #   - if GNU as for m68k is installed (binutils-m68k-linux-gnu), the routine sets assemble;
@@ -47,8 +47,8 @@ python3 -I -B tools/kpkgen.py "$G/kpk" > /dev/null && python3 -I -B tools/kpk_c.
 cmp c/kpk_data.c "$G/kpk_data.c"
 
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror"
-# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III.2,
-# the full profile; Willi III.1, Willi III and Willi II from it by their options), the light profile on the host and the DS90's
+# Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III.3,
+# the full profile; Willi III.2, Willi III.1, Willi III and Willi II from it by their options), the light profile on the host and the DS90's
 # configuration (the light profile and its smaller tables), both Willi II.1 light (Willi II light
 # from them by its option), and Willi I from the same tree in both configurations (WILLI_PROFILE=0).
 check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
@@ -57,17 +57,28 @@ check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
   python3 -I -B tests/check.py "$b/willi" "$cfg" "$ver" > "$b/check-$cfg.txt" || { cat "$b/check-$cfg.txt"; exit 1; }
   tail -1 "$b/check-$cfg.txt"
 }
-check build default "Willi III.2" $STRICT -Wno-long-long
-# Willi III.1 (the full profile before Willi III.2) from the same build, by its option
-python3 -I -B tests/check.py build/willi default "Willi III.1" GatedVerify=false > build/check-willi31.txt \
+check build default "Willi III.3" $STRICT -Wno-long-long
+# the same program with the NeXT's stack floor (uci/main.c): the same nodes, and an answer on stacks of 512 KB and less,
+# where the program without the floor gives none
+make -s CC="$CC" B=build-stack CFLAGS="$STRICT -Wno-long-long -D_DEFAULT_SOURCE -DWILLI_STACK_FLOOR"
+python3 -I -B tests/check.py build-stack/willi default "Willi III.3" > build-stack/check.txt || { cat build-stack/check.txt; exit 1; }
+python3 -I -B tests/stack.py "$PWD/build/willi" "$PWD/build-stack/willi" > build-stack/stack.txt || { cat build-stack/stack.txt; exit 1; }
+tail -1 build-stack/stack.txt
+# Willi III.2 (the full profile before Willi III.3) from the same build, by its options
+OFF33="TTEval=false GradedThreats=false Razoring=false SecondFit=false"
+python3 -I -B tests/check.py build/willi default "Willi III.2" $OFF33 > build/check-willi32.txt \
+  || { cat build/check-willi32.txt; exit 1; }
+tail -1 build/check-willi32.txt
+# Willi III.1 (the full profile before Willi III.2) from the same build, by its options
+python3 -I -B tests/check.py build/willi default "Willi III.1" $OFF33 GatedVerify=false > build/check-willi31.txt \
   || { cat build/check-willi31.txt; exit 1; }
 tail -1 build/check-willi31.txt
 # Willi III (the full profile before Willi III.1) from the same build, by its options
-python3 -I -B tests/check.py build/willi default "Willi III" GatedVerify=false PartialRoot=false > build/check-willi3.txt \
+python3 -I -B tests/check.py build/willi default "Willi III" $OFF33 GatedVerify=false PartialRoot=false > build/check-willi3.txt \
   || { cat build/check-willi3.txt; exit 1; }
 tail -1 build/check-willi3.txt
 # Willi II (the full profile before Willi III) from the same build, by its options
-python3 -I -B tests/check.py build/willi default "Willi II" Mobility=true KingAttack=true LazyEval=false LazyMargin=150 PartialRoot=false GatedVerify=false \
+python3 -I -B tests/check.py build/willi default "Willi II" $OFF33 Mobility=true KingAttack=true LazyEval=false LazyMargin=150 PartialRoot=false GatedVerify=false \
   > build/check-willi2.txt || { cat build/check-willi2.txt; exit 1; }
 tail -1 build/check-willi2.txt
 check build-light default "Willi II.1 light" $STRICT -Wno-long-long -DWILLI_PROFILE=1
@@ -79,8 +90,21 @@ for cfg in default dnix; do
     || { cat "$b/check-willi2light.txt"; exit 1; }
   tail -1 "$b/check-willi2light.txt"
 done
-# Willi II.2 light (CalcSim Chess Amiga 500's engine: the light profile with QSearchTT on, a default of that
-# program only) from the same builds, by its option; the DS90's program stays Willi II.1 light
+# Willi II.4 light (CalcSim Chess Amiga 500's engine: the light profile with QSearchTT, TTEval, GradedThreats, Razoring
+# and SecondFit on, defaults of that program only), Willi II.3 light (the first three) and Willi II.2 light (QSearchTT
+# alone) from the same builds, by their options; the DS90's program stays Willi II.1 light
+for cfg in default dnix; do
+  b=build-light; [ $cfg = dnix ] && b=build-dnix
+  python3 -I -B tests/check.py "$b/willi" $cfg "Willi II.4 light" QSearchTT=true TTEval=true GradedThreats=true \
+    Razoring=true SecondFit=true > "$b/check-willi24light.txt" || { cat "$b/check-willi24light.txt"; exit 1; }
+  tail -1 "$b/check-willi24light.txt"
+done
+for cfg in default dnix; do
+  b=build-light; [ $cfg = dnix ] && b=build-dnix
+  python3 -I -B tests/check.py "$b/willi" $cfg "Willi II.3 light" QSearchTT=true TTEval=true GradedThreats=true \
+    > "$b/check-willi23light.txt" || { cat "$b/check-willi23light.txt"; exit 1; }
+  tail -1 "$b/check-willi23light.txt"
+done
 for cfg in default dnix; do
   b=build-light; [ $cfg = dnix ] && b=build-dnix
   python3 -I -B tests/check.py "$b/willi" $cfg "Willi II.2 light" QSearchTT=true > "$b/check-willi22light.txt" \
@@ -102,7 +126,7 @@ tail -1 build-a500/test.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.5.adf
+A500_DISK=calcsim-chess-a500-2026.8.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
@@ -139,15 +163,16 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     > build-amiga/test.txt || { cat build-amiga/test.txt; exit 1; }
   tail -1 build-amiga/test.txt
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
-  grep -q "nodes 40019 signature 89c58a1c" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II.2 light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
-  # The two lines are Willi II.2 light's with the program's 256 KB table (tests/signatures.json), the search of the
-  # disk 2026.4: a later tree may change the program's bytes (a new image in amiga/images) but not its search
-  # without a new version, and these lines prove it. (The released disk 2026.2, Willi II.1 light, gave bench 4
-  # 40a5932c and benchnodes 5000 3b734fee; it rebuilds from its tag.) A node limit is seen where the clock is
+  grep -q "nodes 19612 signature ef66c9a5" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II.4 light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  # The two lines are Willi II.4 light's with the program's 256 KB table (tests/signatures.json), the search of the
+  # disk 2026.7: a later tree may change the program's bytes (a new image in amiga/images) but not its search
+  # without a new version, and these lines prove it. (Bench 4 and benchnodes 5000 of the earlier released disks, each
+  # of which rebuilds from its tag: 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
+  # and 3b734fee.) A node limit is seen where the clock is
   # read, every WILLI_POLL nodes: 32 here as in the DS90's configuration, so the A500 program gives the dnix line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
-  grep -q "nodes 45245 signature 6527025f" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.2 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.2 light with 256 KB on the 68000 model (bench 4 89c58a1c, benchnodes 5000 6527025f)"
+  grep -q "nodes 45246 signature fc019942" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.4 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.4 light with 256 KB on the 68000 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
   # The disk this tree builds is the released one in amiga/images, byte for byte, under the
   # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
   # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built

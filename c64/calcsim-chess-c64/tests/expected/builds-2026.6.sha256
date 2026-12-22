@@ -1,0 +1,5 @@
+# (2026.7) The match and bot forms and the test core of 2026.6 (LEO VII.4), rebuilt by build.sh at LV 74 and the build id 9fae9e3 into
+# build/lv74/ (step 5b). The rest of 2026.6 (the loader, the exhibit, its overlays, the play disk) is 2026.5's, builds-2026.5.sha256.
+b745ed527c297d79d51202152869ff94b980b0783e1fda2b6db7fa205a819418  chess64-bot.prg
+d721daf46c3e89ab979ece92a12dd456ddc254da6e7c413468ebe82175e2363e  chess64-match.prg
+ac407b855025856a3c210ddd5b650ebad344cd91f8ab9ba310e8ccd7df7b247f  chess64-core.prg
