@@ -19,6 +19,8 @@ void amiga_freemem(unsigned long address, unsigned long size);
 unsigned long amiga_availmem(unsigned long requirements);
 unsigned long amiga_setsignal(unsigned long new_signals, unsigned long mask);
 unsigned long amiga_stack_base(void);
+unsigned long amiga_call(unsigned long base, long offset, long d0, long d1, long d2, long d3, long d4, long d5,
+                         unsigned long a0, unsigned long a1);
 void amiga_return(long status);
 
 unsigned long amiga_ticks(void);

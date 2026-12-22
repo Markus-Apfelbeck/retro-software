@@ -12,6 +12,7 @@
 | (exec/exec_lib, dos/dos_lib), which Kickstart 1.2 and 1.3 provide:
 |   exec: OpenLibrary -552, CloseLibrary -414, AllocMem -198, FreeMem -210, AvailMem -216,
 |         FindTask -294, SetSignal -306
+|   (those of the drawn board stand in screen.c)
 |   dos:  Read -42, Write -48, Input -54, Output -60, DateStamp -192
 |
 | GNU as, Motorola syntax (--register-prefix-optional). Our own code, MIT licence.
@@ -177,6 +178,22 @@ _amiga_setsignal:
 	move.l	_amiga_sysbase,a6
 	jsr	-306(a6)
 	move.l	(sp)+,a6
+	rts
+
+| ---- any library ----
+
+| unsigned long amiga_call(unsigned long base, long offset, long d0, long d1, long d2, long d3,
+|                          long d4, long d5, unsigned long a0, unsigned long a1):
+| the routine at a library's vector offset, with these registers (screen.c, the drawn board)
+	.globl	_amiga_call
+_amiga_call:
+	movem.l	d2-d7/a2-a6,-(sp)		| 11 longs: the arguments start at 48
+	move.l	48(sp),a6
+	move.l	52(sp),d7
+	movem.l	56(sp),d0-d5
+	movem.l	80(sp),a0-a1
+	jsr	0(a6,d7.l)
+	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
 | unsigned long amiga_stack_base(void): the lowest address of the program's own stack

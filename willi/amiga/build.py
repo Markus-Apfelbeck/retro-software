@@ -10,7 +10,7 @@ Builds, from the tree's engine and amiga/:
                       against a second link with both hunks moved)
   DIR/calcsim-chess-a500.adf
                       an 880 KB OFS disk that boots Kickstart 1.3 into the game: c/willi and
-                      s/startup-sequence ("willi play"), nothing else (tools/mkadf.py)
+                      s/startup-sequence ("willi board"), nothing else (tools/mkadf.py)
   DIR/willi-m68k.elf  the same program with tests/m68k's start-up code and system calls, for
                       tools/m68k-run's 68000 model (amiga/test.py)
 
@@ -39,7 +39,7 @@ sys.path.insert(0, M68K)
 import run  # noqa: E402  (the 68k test build's flags, core list and routine set)
 
 TT_KB = 256
-STARTUP = b"willi play\n"
+STARTUP = b"willi board\n"
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
 ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB]
 
@@ -61,7 +61,8 @@ def compile_all(cc, d, target):
     jobs = []
     for name in run.CORE:
         jobs.append(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", os.path.join(d, name + ".o")])
-    jobs.append(cflags + ["-c", os.path.join(HERE, "a500.c"), "-o", os.path.join(d, "a500.o")])
+    for name in ("a500", "view", "screen" if amiga else "screen_script"):
+        jobs.append(cflags + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
     jobs.append([cc] + ENGINE_FLAGS[:2] + run.COMMON + defs + ["-fno-builtin", "-fno-tree-loop-distribute-patterns",
                                                                "-c", os.path.join(M68K, "libc.c"), "-o",
                                                                os.path.join(d, "libc.o")])
