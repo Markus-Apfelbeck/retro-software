@@ -692,7 +692,28 @@ before its first game on openings of its own:
 | screen (SPRT H0 0, H1 5) | 1,374 | 0.687 | +136.3 [+120.0, +153.2] | [22, 72, 176, 205, 212] |
 | **confirmation, fixed sample** | 4,000 | @SC@ | **@EB@** | @PEN@ |
 
-@SFT@
+The same budgets against Stockfish 11 (native arm64 build, one thread, Hash 16 MB, 12,000 nodes a move),
+registered before the first game: 1,000 openings from a list of named openings, both colours, the same for
+both arms. The odds are chosen to bring the scores near one half; they are not equal time. The intervals come
+from 10,000 bootstrap samples of the openings, both arms' games of an opening drawn together.
+
+| Against Stockfish 11 at 12,000 nodes | Games | Won / drawn / lost | Score | Elo |
+|---|---|---|---|---|
+| Willi III.2 | 2,000 | 567 / 288 / 1,145 | 0.356 | -103.4 [-118.1, -88.9] |
+| Willi III.3 | 2,000 | 695 / 344 / 961 | 0.434 | -46.5 [-60.5, -32.8] |
+| **difference** | | | | **+56.9 [+37.8, +76.4]** |
+
+The gain against another program is real at these odds and less than half of the gain in self-play.
+
+The mate and tactics suites of Willi II.4 light, at the same budgets (p from the exact sign test):
+
+| Suite | Willi III.2 | Willi III.3 | Solved by one only, III.2 / III.3 | p |
+|---|---|---|---|---|
+| mates, a forced mate kept | 1,482 (98.8 %) | 1,486 (99.1 %) | 5 / 9 | 0.42 |
+| mates, kept at the shortest | 1,326 (88.4 %) | 1,332 (88.8 %) | 65 / 71 | 0.67 |
+| tactics | 1,639 (94.7 %) | 1,653 (95.5 %) | 21 / 35 | 0.08 |
+| tactics, the best move is quiet | 609 of 683 (89.2 %) | 619 (90.6 %) | 16 / 26 | 0.16 |
+| tactics, end games (phase 0-6) | 370 of 387 (95.6 %) | 368 (95.1 %) | 7 / 5 | 0.77 |
 
 ## Identity
 

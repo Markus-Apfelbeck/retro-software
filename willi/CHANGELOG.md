@@ -31,8 +31,13 @@ light), the DS90's program and Willi I search as before, node for node.
   Willi III.3 at most 1.5 % too many nodes, in the middle phase range.
 - **What the figure is:** a gain over the version before, in self-play. It is not a rating gain against
   other programs.
-- **Against another program:** @SF@
-- **Mate and tactics suites** at the same budgets: @MATE@ Of 1,731 tactical positions
+- **Against another program:** Stockfish 11, held to 12,000 nodes a move to bring the scores near one
+  half. Over the same 1,000 openings with both colours Willi III.3 scored 867 of 2,000 and Willi III.2
+  711 of 2,000 at the budgets above: a difference of **+56.9 Elo [+37.8, +76.4]**, less than half of the
+  self-play figure. Registered before the first game. It holds for this one opponent at these node odds;
+  it is no rating and no comparison with Stockfish at equal time.
+- **Mate and tactics suites** at the same budgets: of 1,500 forced mates in 2 to 6 moves Willi III.3
+  keeps 1,486 and Willi III.2 1,482 (p = 0.42). Of 1,731 tactical positions
   Willi III.3 finds the best move in 1,653, Willi III.2 in 1,639 (p = 0.08).
 - **Signatures:** "Willi III.3" (`tests/signatures.json`): bench d6 73,549 nodes e9983e4d, d8 286,408
   edfeac29, benchnodes 3500 36,894 8aa77d80. Willi III.2 is the same build with TTEval=false
