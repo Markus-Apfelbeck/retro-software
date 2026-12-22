@@ -29,7 +29,8 @@ and of the test core. **The exhibit is unchanged:** the play disk and its PRG ar
 - **Measured against another program,** as a condition of the release: against the results of earlier games with other
   programs the refit had fitted slightly worse than LEO VII.4 (loss +0.35 %). LEO VII.5 and LEO VII.4 each played 4,000
   games against Willi III.2, the project's 68000 engine, at 3,300 nodes a move, on the same 2,000 opening lines:
-  {GATE}. The rule, set before the first game: the interval of the difference must lie above −20 and reach above 0.
+  LEO VII.4 scored 2,094.5/4,000 (+1,779 =631 −1,590), LEO VII.5 2,177.5/4,000 (+1,834 =687 −1,479);
+  the difference is +14.5 Elo [+1.4, +27.6]. The rule, set before the first game: the interval of the difference must lie above −20 and reach above 0.
   One opponent, from the same project.
 - **Checked on the two released forms,** PAL and NTSC: the move list and the memory at power-on as for 2026.6; the
   picture after every kind of move against a full redraw (177 pictures for each form and video standard, all equal; 2026.6's match form, built with another build id, fails this test at each

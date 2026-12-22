@@ -332,7 +332,8 @@ was therefore not to be enough for a release.
 The screen (SPRT [0, 10]) passed at 784 pairs, +22.4 Elo [+7.3, +37.6]. The confirmation (SPRT [0, 5]) on opening lines no
 LEO version had played passed at 989 pairs, 1,076/1,978 (+855 =442 −681), +30.6 [+17.1, +44.3]; all 1,472 pairs delivered gave +29.8
 [+18.6, +41.1]. Then both versions met Willi III.2, the project's 68000 engine, at a fixed 3,300 nodes a move, 4,000 games
-each on the same 2,000 opening lines: {GATE}. The rule had been set before the first game: the interval of the
+each on the same 2,000 opening lines: LEO VII.4 scored 2,094.5/4,000 (+1,779 =631 −1,590), LEO VII.5 2,177.5/4,000 (+1,834 =687 −1,479);
+the difference is +14.5 Elo [+1.4, +27.6]. The rule had been set before the first game: the interval of the
 difference must lie above −20 and reach above 0.
 
 Three other ideas of these days did not make it: pruning late moves lost in its screen (−26.6 Elo [−47.0, −6.4], 432
