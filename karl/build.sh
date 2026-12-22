@@ -18,9 +18,10 @@ CC32=${CC32:-$CC}       # the compiler for the 32-bit build, if it is another on
 NAME="Karl"             # what the program calls itself
 START="Willi III.3"     # the version whose search it has
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror -Wno-long-long"
+X86="-m32 -march=pentiumpro -fno-pie -no-pie"      # code for a fixed address, as in a Windows program: one register more
 WILLI="make -s -C ../willi"
 
-$WILLI CC="$CC32" B=../karl/build CFLAGS="-m32 -march=pentiumpro $STRICT -DUCI_NAME='\"$NAME\"'"
+$WILLI CC="$CC32" B=../karl/build CFLAGS="$X86 $STRICT -DUCI_NAME='\"$NAME\"'"
 cp build/willi build/karl
 objdump -d build/*.o > build/code.txt
 grep -q 'elf32-i386' build/code.txt || { echo "karl: the objects are not 32-bit x86" >&2; exit 1; }
