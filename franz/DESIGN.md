@@ -156,17 +156,17 @@ LEO VII.4.
 
 | Clocks a node | 68B09E | the 68B09E's code on an HD6309 in native mode | the HD6309's own code |
 |---|---:|---:|---:|
-| node, stages, picking | 843 | 723 | 695 |
+| node, stages, picking | 840 | 721 | 693 |
 | generate captures | 566 | 525 | 505 |
 | make and unmake | 370 | 324 | 289 |
 | exchange and threats | 349 | 306 | 294 |
 | generate the other moves | 303 | 264 | 263 |
-| check and legality | 203 | 188 | 188 |
-| evaluation | 164 | 132 | 131 |
+| check and legality | 203 | 189 | 189 |
+| evaluation | 163 | 132 | 131 |
 | table | 51 | 42 | 42 |
-| the root, and what no part claims | 37 | 32 | 31 |
-| **all** | **2,886** | **2,536** | **2,438** |
-| nodes a second at 1.7898 MHz | 620 | 706 | 734 |
+| the root, and what no part claims | 38 | 30 | 29 |
+| **all** | **2,883** | **2,533** | **2,435** |
+| nodes a second at 1.7898 MHz | 621 | 707 | 735 |
 
 LEO VII.2 takes 3,991 clocks a node on its 6510 and searches 247 nodes a second. The figures are without video, sound
 and the clock's interrupt.
@@ -191,6 +191,7 @@ noted; the nodes stayed the same but for the third item:
 | Q, W, E and F in exchange, threats and make (HD6309 only); the end-game switch is written into the code | 31 |
 | Unmake, the call of a child and three short routines in place of calls | 24 |
 | The threats of a pawn or a knight are looked for on the squares it attacks, not over fifteen pieces | 14 |
+| A child's two flags are cleared by one store | 4 |
 
 (Measured one after the other on 25 of the positions. The root's tables came in between and cost 0.08 s a move.)
 
@@ -234,7 +235,7 @@ works in every node or every move; the other places are named.
 
 | Feature | Place in the engine | MC6809 | HD6309 | Verdict of the count | In the code now |
 |---|---|---:|---:|---|---|
-| Native mode | always on, from the first instruction | 2,886 a node, measured | 2,536 with the same code, measured | search; the largest single gain | in use |
+| Native mode | always on, from the first instruction | 2,883 a node, measured | 2,533 with the same code, measured | search; the largest single gain | in use |
 | E and F | slot and victim in make and unmake, as index registers (`E,X`) beside A and B | 59; 61 | 50; 43 | search | in use |
 | W | the move list's write pointer (`STD ,W++`, 6 clocks where Y takes 7), which leaves U for the piece list | 59 a capture stored | 31 | search | in use: both fast generators, make, the root's snapshot |
 | Q, LDQ, STQ | table entries: store, read a hit | 43; 33 | 33; 26 | search | in use: the list's four cells, the step to the next move, the squares of four pieces by one load in exchange and threats (8 clocks for 16) |

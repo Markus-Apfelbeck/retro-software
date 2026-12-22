@@ -20,7 +20,10 @@ The tests start it from a stand-in for the machine's ROM (`asm/standin.asm`) and
 ## The program
 
 `sh franz/build.sh` makes two cartridges of 32 KB, `build/coco1.rom` for a machine with an HD6309 and `build/coco0.rom` for the machine as
-sold, and one disk for both, `build/chess.dsk`: `RUN "CHESS"` starts it, and it finds out which processor is there. Type a move as `e2e4` (`e7e8n` for a promotion to a knight; the queen needs no letter) and press ENTER. The left arrow deletes.
+sold, and one disk for both, `build/chess.dsk`: `RUN "CHESS"` starts it, and it finds out which processor is there.
+
+A cartridge file has the half for $C000 first and the half for $8000 second; `tools/mkcart.py --address-order` writes them the other way
+round. No file has been tried on a real cartridge. Type a move as `e2e4` (`e7e8n` for a promotion to a knight; the queen needs no letter) and press ENTER. The left arrow deletes.
 
 | Command | |
 |---|---|

@@ -51,10 +51,12 @@ dependencies = [
 name = "exhibit-coco-common"
 version = "0.1.0"
 dependencies = [
+ "periph-coco-analog",
  "periph-coco-cassette",
  "periph-coco-disk",
  "periph-coco-keyboard",
  "periph-floppy-drive",
+ "periph-tape-codec-coco",
  "rsl-core",
  "rsl-state",
  "rsl-tape-export",
@@ -115,6 +117,14 @@ name = "periph-floppy-drive"
 version = "0.1.0"
 dependencies = [
  "rsl-state",
+]
+
+[[package]]
+name = "periph-tape-codec-coco"
+version = "0.1.0"
+dependencies = [
+ "rsl-tape-export",
+ "rsl-tape-restore",
 ]
 
 [[package]]

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""mkcart.py [--upper-first] BOOT COCO PICTURES CART.rom: a 32 KB cartridge from the boot code and the program (asm/boot.asm, asm/coco.asm).
+"""mkcart.py [--address-order] BOOT COCO PICTURES CART.rom: a 32 KB cartridge from the boot code and the program (asm/boot.asm, asm/coco.asm).
 
 BOOT, COCO and PICTURES name .bin and .sym files of asm6309.py (boot.asm, coco.asm, pictures.asm). The cartridge's upper 16 KB appear at $C000, where the machine starts it, the
 whole 32 KB at $8000 once the boot code has switched them on. $FE00 and up cannot be read there.
 
-The file has the halves in the order of their addresses, $8000 first. --upper-first writes the half for $C000 first, the order in which
-some Program Paks were dumped; what the processor sees is the same."""
+The file has the half for $C000 first, as the project's Color Computer 3 reads files of 32 KB. --address-order writes $8000 first; what
+the processor sees is the same."""
 import sys
 
 BOTTOM, START, TOP = 0x8000, 0xC000, 0xFE00
@@ -21,8 +21,8 @@ def load(name):
 
 def main():
     arguments = sys.argv[1:]
-    upper_first = arguments[0] == '--upper-first'
-    boot, coco, pictures, out = arguments[upper_first:]
+    address_order = arguments[0] == '--address-order'
+    boot, coco, pictures, out = arguments[address_order:]
     code, at = load(boot)
     image, s = load(coco)
     rom = bytearray(b'\xFF' * 0x8000)
@@ -49,7 +49,7 @@ def main():
     rom[START - BOTTOM:START - BOTTOM + len(code)] = code
     rom[START - BOTTOM + len(code):START - BOTTOM + len(code) + len(table)] = table
     with open(out, 'wb') as f:
-        f.write(rom[0x4000:] + rom[:0x4000] if upper_first else rom)
+        f.write(rom if address_order else rom[0x4000:] + rom[:0x4000])
     print(f'{out}: engine {len(parts[0][0])} bytes, program {len(parts[1][0])}, pictures {len(drawn)}, free {sum(r[1] - r[0] for r in free)}')
 
 

@@ -29,7 +29,7 @@ for form in 0 1; do
   python3 -I -B "$TOOL/asm6309.py" -D H6309=$form -D BANKS=0 -D QUIETT=0 -D EXACT=0 "$HERE/asm/main.asm" -o "$HERE/build/m$form.bin" \
     -s "$HERE/build/m$form.sym" -l "$HERE/build/m$form.lst"
 done
-# The program: both forms as a cartridge for the Color Computer 3. CARTRIDGE_UPPER_FIRST=1 writes the half for $C000 first (mkcart.py).
+# The program: both forms as a cartridge for the Color Computer 3.
 python3 -I -B "$HERE/tools/mkscreen.py" | cmp - "$HERE/asm/screen.inc"
 python3 -I -B "$HERE/tools/mkscreen.py" pictures | cmp - "$HERE/asm/pictures.asm"
 python3 -I -B "$TOOL/asm6309.py" "$HERE/asm/pictures.asm" -o "$HERE/build/pictures.bin" -s "$HERE/build/pictures.sym"
@@ -41,7 +41,7 @@ done
 for form in 0 1; do
   python3 -I -B "$TOOL/asm6309.py" -D H6309=$form -D BANKS=0 -D QUIETT=0 -D EXACT=0 "$HERE/asm/coco.asm" -o "$HERE/build/coco$form.bin" \
     -s "$HERE/build/coco$form.sym" -l "$HERE/build/coco$form.lst"
-  python3 -I -B "$HERE/tools/mkcart.py" ${CARTRIDGE_UPPER_FIRST:+--upper-first} "$HERE/build/boot" "$HERE/build/coco$form" "$HERE/build/pictures" "$HERE/build/coco$form.rom"
+  python3 -I -B "$HERE/tools/mkcart.py" "$HERE/build/boot" "$HERE/build/coco$form" "$HERE/build/pictures" "$HERE/build/coco$form.rom"
 done
 python3 -I -B "$HERE/tools/mkdisk.py" "$HERE/build" "$HERE/build/chess.dsk"
 if [ -e "$HERE/core" ]; then
