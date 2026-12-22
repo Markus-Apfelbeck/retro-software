@@ -49,7 +49,7 @@ exists yet:
 | search, with the choice of the next move | C | 17 % | 18 % |
 | move generation | C | 15 % | 15 % |
 | exchange evaluation | C | 14 % | 14 % |
-| threats against the side to move | C | 16 % | 13 % |
+| attacked pieces: can one be won | C | 16 % | 13 % |
 | evaluation, with pawns and king-and-pawn endings | C | 12 % | 12 % |
 | attack and legality tests | C | 10 % | 11 % |
 | make and unmake a move | C | 9 % | 9 % |
