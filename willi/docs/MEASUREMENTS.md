@@ -670,6 +670,30 @@ test on the positions that only one of the two solves.
 | tactics, the best move is quiet | 488 of 683 (71.4 %) | 507 (74.2 %) | 34 / 53 | 0.05 |
 | tactics, end games (phase 0-6) | 340 of 387 (87.9 %) | 343 (88.6 %) | 9 / 12 | 0.66 |
 
+## Willi III.3 (22 Dec 2026)
+
+The time a node of the four changes (TTEval, GradedThreats, Razoring, SecondFit) in the full profile
+against Willi III.2, by game phase. The cost model is m68k-run's 68040 without caches, 100 positions a
+range. The NeXT is the emulated NeXTstation Color Turbo (OPENSTEP 4.2, NeXT cc, all routines, caches
+modelled): 10 positions a range, each searched to the depth whose nodes lie nearest to 96,000, CPU time
+of the process; the interval from 4,000 bootstrap samples of the positions.
+
+| Phase | Cost model | NeXT, ratio | NeXT, nodes/s, III.2 / III.3 | Budget played | Budget by the NeXT's ratio |
+|---|---|---|---|---|---|
+| 0-6 | 0.9664 (d10) | 0.970 [0.954, 0.986] | 7,063 / 7,285 | 99,338 | 99,025 |
+| 7-10 | 0.9821 (d9) | 0.997 [0.976, 1.017] | 7,035 / 7,057 | 97,750 | 96,291 |
+| 11-24 | 1.0859 (d9) | 1.084 [1.043, 1.114] | 6,604 / 6,093 | 88,406 | 88,573 |
+
+Self-play against Willi III.2 (96,000 nodes a move), Hash 16 MB, exact node stop, each match registered
+before its first game on openings of its own:
+
+| Match | Games | Score | Elo | Pairs 0, 1/2, 1, 3/2, 2 |
+|---|---|---|---|---|
+| screen (SPRT H0 0, H1 5) | 1,374 | 0.687 | +136.3 [+120.0, +153.2] | [22, 72, 176, 205, 212] |
+| **confirmation, fixed sample** | 4,000 | @SC@ | **@EB@** | @PEN@ |
+
+@SFT@
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:

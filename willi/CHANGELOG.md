@@ -11,6 +11,38 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi III.3, 22 Dec 2026
+
+Willi III.3 changes the full profile, the default for the 68020 and later and for hosts: the four
+changes that make Willi II.4 light on the Amiga 500 (below) are on there as well, TTEval,
+GradedThreats, Razoring and SecondFit. The light profile, the A500 program's engine (Willi II.4
+light), the DS90's program and Willi I search as before, node for node.
+
+- **Against Willi III.2 in self-play at equal 68040 time:** 4,000 games, a fixed sample, score @SC@,
+  **@E@**. Registered before its first game, with an exact node stop checked before every
+  part, on openings that no test had played and that no game of the fit began from, 16 MB of table.
+  Willi III.2 searched 96,000 nodes a move, the median of 15 s at the NeXT ranking level; Willi III.3
+  99,338, 97,750 or 88,406 by the game phase of the position (0-6, 7-10, 11-24), from its clocks a
+  node on m68k-run's 68040 cost model (0.966, 0.982, 1.086). The screen before it, on other
+  openings, gave +136.3 [+120.0, +153.2] over 1,374 games.
+- **The time a node on the NeXT itself.** The cost model has no caches. On the emulated NeXTstation Color
+  Turbo, whose caches are modelled, the same engine took 0.970, 0.997 and 1.084 times Willi III.2's
+  time a node in the three phases (30 game positions near 96,000 nodes). By these ratios the match gave
+  Willi III.3 at most 1.5 % too many nodes, in the middle phase range.
+- **What the figure is:** a gain over the version before, in self-play. It is not a rating gain against
+  other programs.
+- **Against another program:** @SF@
+- **Mate and tactics suites** at the same budgets: @MATE@ Of 1,731 tactical positions
+  Willi III.3 finds the best move in 1,653, Willi III.2 in 1,639 (p = 0.08).
+- **Signatures:** "Willi III.3" (`tests/signatures.json`): bench d6 73,549 nodes e9983e4d, d8 286,408
+  edfeac29, benchnodes 3500 36,894 8aa77d80. Willi III.2 is the same build with TTEval=false
+  GradedThreats=false Razoring=false SecondFit=false (d6 85e666db, d8 4f3552a6), and the full
+  versions before it with these beside their own options; `build.sh` checks them all. The light
+  builds' lines for Profile=full follow the full profile. The UCI name is "Willi III.3".
+- **CalcSim Chess Amiga 500**, same nodes: the profile switch is shared, so this tree builds another
+  disk, `amiga/images/calcsim-chess-a500-2026.8.adf`, a build image and not a release. Its search is
+  2026.7's.
+
 ## Willi II.4 light, 21 Dec 2026
 
 Willi II.4 light is the engine of CalcSim Chess Amiga 500 2026.7: Willi II.3 light with Razoring and
