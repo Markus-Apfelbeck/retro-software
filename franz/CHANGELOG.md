@@ -9,7 +9,7 @@ against the version before.
 - The same search, node for node, in fewer clocks: 2,677 a node on the 68B09E and 2,274 on the HD6309, where 2026.1 took 2,883 and
   2,435 (`DESIGN.md`, section 6, has the changes).
 - A game that is replayed (after loading, taking back or RESET) is drawn once, at its end, and the replies to a move are listed only
-  when it gives check, to tell mate from check: 100 half-moves come from the disk in about two seconds, before in 11 to 13.
+  when it gives check, to tell mate from check: 100 half-moves come from the disk in about two seconds, before in 10 to 13.
 - No game of a registered test has been played.
 
 ## Franz I (CalcSim Chess CoCo 2026.1, December 2026)
