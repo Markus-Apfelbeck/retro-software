@@ -38,8 +38,8 @@ start:
 	move.l	d0,-(sp)
 	move.l	a0,-(sp)
 	jsr	_machine_run			| sys.c
-	move.l	d0,-(sp)
-	bsr.s	_machine_exit
+	move.l	d0,-(sp)			| main()'s result, and no way back from the call it falls into:
+	clr.l	-(sp)				| (a short branch to the next instruction does not exist)
 
 | void machine_exit(int status): user mode again, then EXIT2 (page 181), from any depth of the stack
 	.globl	_machine_exit

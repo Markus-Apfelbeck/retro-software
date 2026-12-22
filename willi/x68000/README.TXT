@@ -14,7 +14,7 @@ By keyboard, on the board's bottom line, each line ended by RETURN:
     e2e4, e7e8q     a move, with the piece a pawn becomes
     go              the computer takes the side to move and moves
     new             a new game, the computer with Black
-    time 8          seconds a move (15 at the start; the button offers 5 to 180)
+    time 8          seconds a move (15 at the start); or click the button
     depth 6         a fixed depth instead of a time
     engine white    the computer plays white, black or none
     fen ...         a position

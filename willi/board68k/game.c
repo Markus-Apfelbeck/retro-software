@@ -108,12 +108,21 @@ static unsigned long per_second(unsigned long nodes, long ms)
     return nodes / (unsigned long)ms * 1000ul + nodes % (unsigned long)ms * 1000ul / (unsigned long)ms;
 }
 
+/* Small letters in the first N characters of S: arguments, commands and moves count the same in capitals, which a machine's
+ * CAPS key makes the usual case. */
+static void small_letters(char *s, size_t n)
+{
+    for (; n && *s; n--, s++)
+        if (*s >= 'A' && *s <= 'Z')
+            *s = (char)(*s - 'A' + 'a');
+}
+
 /* "HashKB=N" among the arguments: the table's size for bench and nps */
 static void table_from_args(int argc, char **argv, int from)
 {
     int i;
     for (i = from; i < argc; i++)
-        if (strncmp(argv[i], "HashKB=", 7) == 0 && atol(argv[i] + 7) >= 32)
+        if (strncmp(argv[i], "hashkb=", 7) == 0 && atol(argv[i] + 7) >= 32)
             tt_init_kb(atol(argv[i] + 7));
 }
 
@@ -492,6 +501,9 @@ static int command(char *line)
         line[--n] = 0;
     while (*line == ' ')
         line++;
+    small_letters(line, 4);
+    if (strncmp(line, "fen ", 4) != 0)      /* a FEN tells White from Black by the letters' case */
+        small_letters(line, strlen(line));
     mb.lines++;
     mb.input = 0;
     if (strcmp(line, "quit") == 0)
@@ -529,12 +541,8 @@ static int command(char *line)
             engine_move();
         }
     } else {
-        char lower[8];
-        size_t i;
-        for (i = 0; i < n && i < sizeof lower - 1; i++)
-            lower[i] = (char)(line[i] >= 'A' && line[i] <= 'Z' ? line[i] - 'A' + 'a' : line[i]);
-        lower[i] = 0;
-        m = (n >= 4 && n <= 5 && !over) ? parse_uci_move(&board, lower) : 0;
+        n = strlen(line);
+        m = (n >= 4 && n <= 5 && !over) ? parse_uci_move(&board, line) : 0;
         if (!m || board.ply >= MAX_GAME) {
             mb.input = (unsigned char)(n >= 4 && n <= 5 ? 1 : 2);
             sprintf(text, "%.160s: %s", line, mb.input == 1 ? "not a legal move here" : "not understood");
@@ -749,7 +757,7 @@ static int cmd_play(int argc, char **argv)
             move_ms = atol(argv[++i]) * 1000L;
         else if (strcmp(argv[i], "-d") == 0 && i + 1 < argc)
             fixed_depth = atoi(argv[++i]);
-        else if (strcmp(argv[i], "-H") == 0 && i + 1 < argc)
+        else if (strcmp(argv[i], "-h") == 0 && i + 1 < argc)
             tt_init_kb(atol(argv[++i]));
         else if (strcmp(argv[i], "-c") == 0 && i + 1 < argc) {
             i++;
@@ -783,6 +791,9 @@ static int cmd_play(int argc, char **argv)
 
 static int dispatch(int argc, char **argv)
 {
+    int i;
+    for (i = 1; i < argc; i++)
+        small_letters(argv[i], strlen(argv[i]));
     if (argc >= 3 && strcmp(argv[1], "bench") == 0) {
         table_from_args(argc, argv, 3);
         return cmd_bench(atoi(argv[2]), 0);
