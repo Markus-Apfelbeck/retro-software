@@ -101,7 +101,7 @@ The processor sees eight windows of 8 KB, each filled by one of 64 blocks (SM 1.
 | $2000 | records (6 KB), attack tables | screen |
 | $4000 | 32 of the plies' pages | screen |
 | $6000 | 8 plies' pages, history, pawn terms | screen |
-| $8000 | engine code (from $7000) | screen (30,720 bytes at 320 x 192 in 16 colours) |
+| $8000 | engine code (from $6DE0) | screen (30,720 bytes at 320 x 192 in 16 colours) |
 | $A000 | engine code | program code |
 | $C000 | **the transposition table's window** | book, texts, pieces' pictures |
 | $E000 | engine code, the evaluation's rare parts | program code |
@@ -156,26 +156,26 @@ LEO VII.4.
 
 | Clocks a node | 68B09E | the 68B09E's code on an HD6309 in native mode | the HD6309's own code |
 |---|---:|---:|---:|
-| node, stages, picking | 811 | 695 | 674 |
+| node, stages, picking | 843 | 723 | 695 |
 | generate captures | 566 | 525 | 505 |
-| make and unmake | 428 | 374 | 333 |
-| exchange and threats | 365 | 320 | 306 |
+| make and unmake | 370 | 324 | 289 |
+| exchange and threats | 349 | 306 | 294 |
 | generate the other moves | 303 | 264 | 263 |
-| check and legality | 210 | 194 | 194 |
+| check and legality | 203 | 188 | 188 |
 | evaluation | 164 | 132 | 131 |
 | table | 51 | 42 | 42 |
-| the root, and what no part claims | 34 | 29 | 26 |
-| **all** | **2,932** | **2,575** | **2,474** |
-| nodes a second at 1.7898 MHz | 610 | 695 | 723 |
+| the root, and what no part claims | 37 | 32 | 31 |
+| **all** | **2,886** | **2,536** | **2,438** |
+| nodes a second at 1.7898 MHz | 620 | 706 | 734 |
 
 LEO VII.2 takes 3,991 clocks a node on its 6510 and searches 247 nodes a second. The figures are without video, sound
 and the clock's interrupt.
 
-- **Native mode** saves 12.2 % of the clocks with the code unchanged.
+- **Native mode** saves 12.1 % of the clocks with the code unchanged.
 - **The HD6309's own instructions** save 3.9 % more. The search spends its time on single bytes: a square, a slot, a test, a
   branch. The new registers help where words or several bytes move together, and section 7 says where that is.
 - **The calculation before the code existed** gave 2,783 clocks for the 68B09E (range 2,433 to 3,154) and 2,326 for the
-  HD6309 (2,034 to 2,643). Both measured values now lie inside the range, 5 and 6 % above its middle.
+  HD6309 (2,034 to 2,643). Both measured values now lie inside the range, 4 and 5 % above its middle.
 
 The first complete version took 3,758, 3,310 and 3,224 clocks a node. What brought it down, on both processors alike unless
 noted; the nodes stayed the same but for the third item:
@@ -189,8 +189,12 @@ noted; the nodes stayed the same but for the third item:
 | Pawns are looked at in place; no key where nobody can read it; a pawn retaker is looked for first; the swap in PICK | 45 |
 | The quiet generator has a copy of its loop for every slot | 36 |
 | Q, W, E and F in exchange, threats and make (HD6309 only); the end-game switch is written into the code | 31 |
+| Unmake, the call of a child and three short routines in place of calls | 24 |
+| The threats of a pawn or a knight are looked for on the squares it attacks, not over fifteen pieces | 14 |
 
 (Measured one after the other on 25 of the positions. The root's tables came in between and cost 0.08 s a move.)
+
+Tried and taken out again: a side far below alpha lists only the captures of the few pieces that can still help. It saved 0.4 %.
 
 **Calculated before the machine code** (`counts/estimate.py`): the counted fragments times how often LEO VII.2 runs
 each part, from a cycle profile over 150 game positions, 512,217 nodes.
@@ -230,7 +234,7 @@ works in every node or every move; the other places are named.
 
 | Feature | Place in the engine | MC6809 | HD6309 | Verdict of the count | In the code now |
 |---|---|---:|---:|---|---|
-| Native mode | always on, from the first instruction | 2,932 a node, measured | 2,575 with the same code, measured | search; the largest single gain | in use |
+| Native mode | always on, from the first instruction | 2,886 a node, measured | 2,536 with the same code, measured | search; the largest single gain | in use |
 | E and F | slot and victim in make and unmake, as index registers (`E,X`) beside A and B | 59; 61 | 50; 43 | search | in use |
 | W | the move list's write pointer (`STD ,W++`, 6 clocks where Y takes 7), which leaves U for the piece list | 59 a capture stored | 31 | search | in use: both fast generators, make, the root's snapshot |
 | Q, LDQ, STQ | table entries: store, read a hit | 43; 33 | 33; 26 | search | in use: the list's four cells, the step to the next move, the squares of four pieces by one load in exchange and threats (8 clocks for 16) |

@@ -5,8 +5,8 @@
 ; outposts. A node pays nothing for it. The addends are bytes from tables that mkdata.py rounds; they are summed in 16 bits.
 ; Each side is worked in its own view, Black's squares upside down.
 
-RVIEW   EQU $6E00       ; the board in the side's view, with margins of 40 cells: V_ bits, $80 off the board
-RHIGH   EQU $6F00       ; 10: by file + 1, the rank of the enemy pawn furthest from the side
+RVIEW   EQU $6D28       ; the board in the side's view, with margins of 40 cells: V_ bits, $80 off the board
+RHIGH   EQU $6DD0       ; 10: by file + 1, the rank of the enemy pawn furthest from the side
 V_COUNT EQU $01         ; the square counts when a piece reaches it: no own pawn on it, no enemy pawn attacks it
 V_PAWN  EQU $02         ; a pawn of either side: a line ends here
 V_DEF   EQU $04         ; an own pawn defends it

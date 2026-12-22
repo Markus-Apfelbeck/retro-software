@@ -100,3 +100,6 @@ PA2     LDU B,X
         INCLUDE "roottab.asm"
         INCLUDE "data.inc"
 CODEEND EQU *
+        IF *>WINDOW
+        ERROR "the code runs into the table's window"
+        ENDIF

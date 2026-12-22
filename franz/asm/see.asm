@@ -421,6 +421,8 @@ THREATS LDA <MTO
         LDX #KMASK
         LDA B,X
         STA <SDEPTH
+        BITA #A_WP+A_BP+A_N     ; a pawn or a knight: its few squares are looked at, not fifteen pieces
+        LBNE TRNEAR
         LDY #SATK
         LDB <SQT
         NEGB
@@ -512,6 +514,47 @@ TRSIDE  MACRO                   ; first slot; the king is left out
         TRSIDE $20
 TRYES   LDA #1
         RTS
+; TRCELL step: an enemy piece there? TR3 judges it. X = BRD + the piece's square, kept on the stack for the way back.
+TRCELL  MACRO
+        LDB \1,X
+        BITB <EMASK
+        BEQ .n\@
+        JSR TRONE
+        LBNE TRYES
+        LDX <SOFF
+.n\@
+        ENDM
+TRNEAR  LDX #BRD
+        LDB <SQT
+        ABX
+        STX <SOFF
+        BITA #A_N
+        BNE TRN1
+        BITA #A_WP
+        BEQ TRN2
+        TRCELL 15
+        TRCELL 17
+        CLRA
+        RTS
+TRN2    TRCELL -15
+        TRCELL -17
+        CLRA
+        RTS
+TRN1    TRCELL 33
+        TRCELL 31
+        TRCELL 18
+        TRCELL 14
+        TRCELL -14
+        TRCELL -18
+        TRCELL -31
+        TRCELL -33
+        CLRA
+        RTS
+TRONE   LDU #PL+1               ; B = the slot: its square, U = the entry behind its own
+        CLRA
+        LEAU D,U
+        LDB -1,U
+        BRA TR3                 ; (A = 0: no way to walk)
 TR2     CLRA                    ; not this one
         RTS
 TR3     STB <SFROM

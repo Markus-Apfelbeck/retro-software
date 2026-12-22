@@ -8,3 +8,6 @@ PROGRAM EQU 0           ; 1: the engine calls the program while it thinks (coco.
         INCLUDE "engine.asm"
         INCLUDE "perft.asm"
 IMGEND  EQU *
+        IF *>WINDOW
+        ERROR "the code runs into the table's window"
+        ENDIF

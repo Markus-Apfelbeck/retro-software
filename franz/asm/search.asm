@@ -607,11 +607,11 @@ PLYC    JSR GAVECHK
 PLYN    LDY <CHILD
         LDA #1
         STA CHKKNOW,Y
-PLYD    LDA <LEGAL
-        CMPA #4                 ; late quiet moves less deep
-        BLO PLY8
-        LDA <DEPTH
+PLYD    LDA <DEPTH              ; late quiet moves less deep
         CMPA #2
+        BLO PLY8B
+        LDA <LEGAL
+        CMPA #4
         BLO PLY8
         LDA <NFLAGS
         BITA #F_CHECK
@@ -637,6 +637,7 @@ PLY3    LDX <SCUR
         CMPD <ALPHA
         BLE PLY9
 PLY8    LDA <DEPTH
+PLY8B   TSTA
         BEQ PLY8A
         DECA
 PLY8A   CHILDOF
