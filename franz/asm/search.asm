@@ -103,6 +103,23 @@ QFETCH  MACRO
         ENDM
 
 ; QSEA: the quiescence node in DP, below a full-width node or one in check. BETA is set, LEND, SEND and ALPHA are not.
+QA5     CMPA #100
+        BLO QA5A
+        JSR INCHECK
+        BEQ QADRAW
+QA5A    JSR REPEAT
+        BEQ QA1
+QADRAW  CLRA
+        CLRB
+QA9     RTS
+QA6     QFETCH                  ; the reply to a check: every answer, no standing pat
+        JSR NODESET
+        LBNE EVAL
+        LDA #F_CHECK
+        STA <NFLAGS
+        JSR NOKILL
+        JSR GENEVA
+        JMP LOOP
 QSEA    DEC >NLEFT              ; (whoever made the child has cleared PKNOWN)
         BNE QA0
         JSR CLOCK
@@ -126,10 +143,13 @@ QA2     EQU *
         RTS
 QA2A    EQU *
         ENDIF
-        JSR EVAL
+        PREFIX QA
+        INCLUDE "blend.asm"     ; (EVAL)
+        PREFIX
         CMPD <BETA
-        BGE QA9
-        STD <STAND
+        BLT QA2B
+        RTS
+QA2B    STD <STAND
         QFETCH
         CMPD <STAND
         BGE QA3
@@ -140,23 +160,6 @@ QA3     LDA <QPLY
         JSR INCHECK
         LBEQ QN3
         LBRA QNCHK
-QA5     CMPA #100
-        BLO QA5A
-        JSR INCHECK
-        BEQ QADRAW
-QA5A    JSR REPEAT
-        BEQ QA1
-QADRAW  CLRA
-        CLRB
-QA9     RTS
-QA6     QFETCH                  ; the reply to a check: every answer, no standing pat
-        JSR NODESET
-        LBNE EVAL
-        LDA #F_CHECK
-        STA <NFLAGS
-        JSR NOKILL
-        JSR GENEVA
-        JMP LOOP
 
 ; ==== SEARCH ==========================================================================================================
 ; The full-width node in DP: its state (make), ALPHA, BETA, DEPTH, LEND, SEND. Out: D = the score, within the window or at its
@@ -184,7 +187,10 @@ QS9     JMP EVAL
 QNODE   DEC >NLEFT
         BNE QN1
         JSR CLOCK
-QN1     JSR EVAL
+QN1     EQU *
+        PREFIX QN
+        INCLUDE "blend.asm"     ; (EVAL)
+        PREFIX
         CMPD <BETA
         LBGE QN9
         STD <STAND
