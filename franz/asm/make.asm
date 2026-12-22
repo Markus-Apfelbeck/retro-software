@@ -4,10 +4,9 @@
 ; board and the lists to put back. The move is a word, from and to. Bit 7 of the first byte marks the moves that need more
 ; than this: promotions, castling, en passant (SPECIAL, below).
 
-; MAKE: the move D from the node in DP. Out: MOVE, MSLOT, MCAP; the child's state. Clobbers all.
+; MKBOARD: the move D, no special one, on the board and in the list; MSLOT, MCAP. X = PL; the slots in E, F (HD6309), the mover's in A (MC6809).
+MKBOARD MACRO
         IF H6309
-MAKE    STD <MOVE
-        LBMI MKSPEC
         LDX #BRD
         LDE A,X                 ; the mover's slot
         LDF B,X                 ; the victim's
@@ -16,7 +15,24 @@ MAKE    STD <MOVE
         STW <MSLOT
         LDX #PL
         STB E,X
-MKSTATE LDX #PPAGE              ; (E, F = the slots) X, U = its records on from and to
+        ELSE
+        LDX #BRD
+        LDA A,X
+        STA <MSLOT
+        LDA B,X
+        STA <MCAP
+        LDA <MFROM
+        CLR A,X
+        LDA <MSLOT
+        STA B,X
+        LDX #PL
+        STB A,X
+        ENDIF
+        ENDM
+; MKRECS: X, U = the mover's records on from and to.
+MKRECS  MACRO
+        LDX #PPAGE
+        IF H6309
         LDA E,X
         CLRB
         TFR D,X
@@ -31,6 +47,84 @@ MKSTATE LDX #PPAGE              ; (E, F = the slots) X, U = its records on from 
         LSLD
         LSLD
         ADDR D,U
+        ELSE
+        LDA A,X
+        STA <TMP
+        LDB <MTO
+        LDA #4
+        MUL
+        ADDA <TMP
+        TFR D,U
+        LDB <MFROM
+        LDA #4
+        MUL
+        ADDA <TMP
+        TFR D,X
+        ENDIF
+        ENDM
+; MKSCORE done: the child's state without its key, for a capture; on at `done`, or falls through (see MKNOKEY). In: X, U as MKRECS leaves
+; them, E, F or TMP; it loads Y = the child's page itself.
+MKSCORE MACRO
+        LDY #PPAGE              ; the victim's record lies as far into its pages as the mover's on the same square
+        IF H6309
+        LDA F,Y
+        SUBA E,Y
+        ELSE
+        LDB <MCAP
+        LDA B,Y
+        SUBA <TMP
+        ENDIF
+        CLRB
+        LEAY D,U
+        LDD <MG
+        SUBD RMG,X
+        ADDD RMG,U
+        SUBD RMG,Y
+        IF H6309
+        TFR D,W
+        ELSE
+        STD <TMP
+        ENDIF
+        LDD <EG
+        SUBD REG,X
+        ADDD REG,U
+        SUBD REG,Y
+        LDY <CHILD
+        STD EG,Y
+        IF H6309
+        STW MG,Y
+        ELSE
+        LDD <TMP
+        STD MG,Y
+        ENDIF
+        LDB <MCAP
+        LDX #PL
+        LDA #$80
+        STA B,X
+        LDX #PHS
+        LDA <PHASE
+        SUBA B,X
+        TFR A,B
+        LDA #$80
+        STD EPSQ,Y
+        CLRA                    ; the clock starts at 0
+        LDB <CASTL
+        STD HMC,Y
+        BEQ \1
+        LDX #CRM
+        LDA <MFROM
+        ANDB A,X
+        LDA <MTO
+        ANDB A,X
+        STB CASTL,Y
+        ENDM
+
+; MAKE: the move D from the node in DP. Out: MOVE, MSLOT, MCAP; the child's state. Clobbers all.
+        IF H6309
+MAKE    STD <MOVE
+        LBMI MKSPEC
+        MKBOARD
+MKSTATE MKRECS                  ; (E, F = the slots)
         LDY <CHILD
         TSTF
         BNE MK1
@@ -169,30 +263,8 @@ MKEP    JSR EPKEY
 
 MAKE    STD <MOVE
         LBMI MKSPEC
-        LDX #BRD
-        LDA A,X
-        STA <MSLOT
-        LDA B,X
-        STA <MCAP
-        LDA <MFROM
-        CLR A,X
-        LDA <MSLOT
-        STA B,X
-        LDX #PL
-        STB A,X
-MKSTATE LDX #PPAGE              ; (A = the slot)
-        LDA A,X
-        STA <TMP
-        LDB <MTO
-        LDA #4
-        MUL
-        ADDA <TMP
-        TFR D,U
-        LDB <MFROM
-        LDA #4
-        MUL
-        ADDA <TMP
-        TFR D,X
+        MKBOARD
+MKSTATE MKRECS                  ; (A = the slot)
         LDY <CHILD
         LDA <MCAP
         BNE MK1
@@ -320,61 +392,8 @@ MKEP    JSR EPKEY
 ; clock starts at 0 and cannot reach 4, from where repetitions are looked up: nobody reads their keys, so none is made. The same
 ; holds after a quiet move at depth 1 that leaves the clock at 2 or less: only one more quiet move, the reply to a check, can follow.
 ; (The proof is LEO's, leo/engine/engine.a, SRMV.) X, U = the mover's records; E, F = the two slots (HD6309), TMP = the mover's page (MC6809).
-MKNOKEY CLRA
-        LDB <CASTL
-        STD HMC,Y
-        LDY #PPAGE              ; the victim's record lies as far into its pages as the mover's on the same square
-        IF H6309
-        LDA F,Y
-        SUBA E,Y
-        ELSE
-        LDB <MCAP
-        LDA B,Y
-        SUBA <TMP
-        ENDIF
-        CLRB
-        LEAY D,U
-        LDD <MG
-        SUBD RMG,X
-        ADDD RMG,U
-        SUBD RMG,Y
-        IF H6309
-        TFR D,W
-        ELSE
-        STD <TMP
-        ENDIF
-        LDD <EG
-        SUBD REG,X
-        ADDD REG,U
-        SUBD REG,Y
-        LDY <CHILD
-        STD EG,Y
-        IF H6309
-        STW MG,Y
-        ELSE
-        LDD <TMP
-        STD MG,Y
-        ENDIF
-        LDB <MCAP
-        LDX #PL
-        LDA #$80
-        STA B,X
-        LDX #PHS
-        LDA <PHASE
-        SUBA B,X
-        TFR A,B
-        LDA #$80
-        STD EPSQ,Y
-        LDB <CASTL
-        BNE MKNK1
-        RTS
-MKNK1   LDX #CRM
-        LDA <MFROM
-        ANDB A,X
-        LDA <MTO
-        ANDB A,X
-        STB CASTL,Y
-        RTS
+MKNOKEY MKSCORE MKNK1
+MKNK1   RTS
 
 ; MKXKEY: the child's key ^= the key at X. Clobbers D.
 MKXKEY  LDD KEY,Y

@@ -312,12 +312,15 @@ QL3     LDX <SCUR
         LDA B,X
         BNE QL4
         JSR LOSS
-        BNE QL6
+        LBNE QL6
 QL4     LDX <LCUR
         LDD ,X
-        JSR MAKE
-        LDB <MFROM
-        BMI QL4A
+        LBMI QL4S
+        STD <MOVE               ; (MAKE in place: a capture, and no key is needed)
+        MKBOARD
+        MKRECS
+        MKSCORE QL4C
+QL4C    LDB <MFROM
         LDX <KLINE
         LDA B,X
         BEQ QL5
@@ -326,6 +329,7 @@ QL4     LDX <LCUR
         JSR ONLINE
         BEQ QL5
         BRA QL4B
+QL4S    JSR MAKE
 QL4A    JSR LEGAL1
         BEQ QL5
 QL4B    JSR UNMAKE
