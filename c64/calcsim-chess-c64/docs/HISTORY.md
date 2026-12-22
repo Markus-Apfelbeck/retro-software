@@ -314,7 +314,36 @@ reads the move texts whose pages the second bank takes; it keeps LEO VII.2 until
 public engine carries VII.4 as `LV` 74; its match and bot forms are the development tree's builds byte for byte, and
 its test core searches the measured core's trees on the bench and on 918 further gate positions.
 
-## 16. What the method was
+## 16. LEO VII.5 (21-22 December)
+
+LEO VII.4's weights for the tables made at the root had been fitted beside fixed piece-square tables that dated from
+before them. The next step fitted everything of that kind at once: the middle-game and end-game tables, the piece
+values and the root weights, on 103,847 quiet positions from 4,224 of LEO VII.4's own recorded test games. The label
+of a position was Stockfish 19's judgement at 20,000 nodes, and a ridge held the fit near the old values. On LEO's
+own opening lines held out of the fit, the loss as built fell by 3.3 % [2.2, 4.4]; on its ranking games against other
+programs, never trained on, by 2.1 % [1.2, 3.0].
+
+Two things were found before any game counted. The queen's terms added up to more than the one byte a square has: 5 of
+3,000 positions came out 256 points off when the engine was compared with the fit. Part of her weight moved into her
+value, and the assembler now checks every piece's bound. And against the results of earlier games with other programs,
+instead of Stockfish's judgement, the refit was slightly worse than LEO VII.4 (loss +0.35 %). A gain in self-play alone
+was therefore not to be enough for a release.
+
+The screen (SPRT [0, 10]) passed at 784 pairs, +22.4 Elo [+7.3, +37.6]. The confirmation (SPRT [0, 5]) on opening lines no
+LEO version had played passed at 989 pairs, 1,076/1,978 (+855 =442 −681), +30.6 [+17.1, +44.3]; all 1,472 pairs delivered gave +29.8
+[+18.6, +41.1]. Then both versions met Willi III.2, the project's 68000 engine, at a fixed 3,300 nodes a move, 4,000 games
+each on the same 2,000 opening lines: LEO VII.4 scored 2,094.5/4,000 (+1,779 =631 −1,590), LEO VII.5 2,177.5/4,000 (+1,834 =687 −1,479);
+the difference is +14.5 Elo [+1.4, +27.6]. The rule had been set before the first game: the interval of the
+difference must lie above −20 and reach above 0.
+
+Three other ideas of these days did not make it: pruning late moves lost in its screen (−26.6 Elo [−47.0, −6.4], 432
+pairs); using the transposition table's scores as the evaluation made LEO's trees larger, and returning scores outside
+the window saved at most 1.3 % of the time, so neither was played.
+
+LEO VII.5 is `LV` 75 of the public engine, in the match and bot forms of 2026.7, which also draw the castled rook on
+its new square (calcsim #4775). The exhibit keeps LEO VII.2.
+
+## 17. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its

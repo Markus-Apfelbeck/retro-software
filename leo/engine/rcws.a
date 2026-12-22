@@ -23,6 +23,25 @@ RCV_B = -5164
 RCV_R = -4413
 RCV_Q = 2074
 }
+!if RCSET = 5 {			; (LEO VII.5) refitted together with the tables pst-t12.a and pst2-t12.a
+RCW_N = 1323
+RCW_B = 1035
+RCW_V = 1550
+RCW_H = 807
+RCW_Q = 672
+RCZ_N = 6726
+RCZ_B = 1162
+RCZ_R = 8078
+RCZ_R3 = 4743
+RCZ_Q = 12127
+RCZ_Q3 = 3288
+RCO_N = 8832
+RCO_B = 6919
+RCV_N = -3189
+RCV_B = -5164
+RCV_R = -3901
+RCV_Q = 2074
+}
 !if RCSET = 0 {			; no addition: the trees of FRCT 0, for the gates
 RCW_N = 0
 RCW_B = 0
@@ -41,4 +60,11 @@ RCV_N = 0
 RCV_B = 0
 RCV_R = 0
 RCV_Q = 0
+}
+; the byte RCBLD adds in: a square's terms, biased by 128, must stay within +127 (rounding included). At most 8, 13, 7 + 7 and 27 squares
+!if RCSET {
+!if (8 * RCW_N + RCV_N + RCZ_N + RCO_N) / 256 > 125 { !error "RCSET: the knight's terms leave RCBLD's byte" }
+!if (13 * RCW_B + RCV_B + RCZ_B + RCO_B) / 256 > 125 { !error "RCSET: the bishop's terms leave RCBLD's byte" }
+!if (7 * RCW_V + 7 * RCW_H + RCV_R + RCZ_R) / 256 > 125 { !error "RCSET: the rook's terms leave RCBLD's byte" }
+!if (27 * RCW_Q + RCV_Q + RCZ_Q) / 256 > 126 { !error "RCSET: the queen's terms leave RCBLD's byte" }
 }

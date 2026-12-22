@@ -3,9 +3,10 @@
 # INITT and FEN on each position of the gate sets (DESIGN.md, section 6): go36 = the 36 go positions, game1000 = the
 # 1,000 game positions of the Xaver and Willi gates. The per-position results (best move, score, nodes) agree
 # wherever two rows have the same nodes and fingerprint: every machine searches the C64's tree at the same version,
-# except the PET (a quarter of the table, by design) and the C128 (eight times the table). Measured on 19 Dec 2026; the LV 74 row on 21 Dec 2026.
+# except the PET (a quarter of the table, by design) and the C128 (eight times the table). Measured on 19 Dec 2026; the LV 74 row on 21 Dec 2026, the LV 75 row on 22 Dec 2026.
 #
 # sha256                                                            file                engine                                   go36 nodes, fingerprint        game1000 nodes, fingerprint
+3cf1ce559be06d2457e602e8f946092a2edd0507f7b4e9af6b3cd592b30c86df  core-c64-vii5.prg  LEO VII.5, C64 (= C64 2026.7's core)      80,092 2da9829bd298b912    2,380,406 5692100fa4cf2d6e
 ac407b855025856a3c210ddd5b650ebad344cd91f8ab9ba310e8ccd7df7b247f  core-c64-vii4.prg  LEO VII.4, C64 (= C64 2026.6's core)      84,137 a17594053f1a9d12    2,438,569 a3f9a9cbc98ef13f
 3f339765de7999bfc2c1b7ed4c8415edfe1d76bc5d52c379e7f5ce18954c1a66  core-c64-vii2.prg  LEO VII.2, C64 (= C64 2026.4's core)      91,833 e600fc55dd60b2af    2,591,921 e177e23741feceb4
 5511780f367a3793734553ae1b4d073da3b91a763bf907b207ca65332a437052  core-c64.prg       LEO VII.1, C64 (= C64 2026.3's core)      91,804 20024aa1a6d74556    2,594,199 400fe053a1361ac0
