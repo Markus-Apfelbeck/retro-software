@@ -3,7 +3,11 @@
 PST	; piece-square tables (Michniewski), 0x88 layout: P/N, B/R on page PST; Q/K, KE on PSTK
 ; Signed bytes in centipawns, white's view, rank 1 first (rows $00-$70); black's squares are mirrored (eor $70)
 ; and the value negated. VTINIT folds them with the material values into VTAB ($CD00), which MAKE reads.
+!if LV >= 75 {
+!source "engine/pst-t12.a"	; (LEO VII.5) refitted on LEO VII.4's own games
+} else {
 !source "engine/pst-t11ks.a"	; king-side pawns: g3 -12, g4, g5, h4, h5 -20
+}
 ; (LEO V) QSDCUT relies on the piece values rising with the piece codes the capture order uses (P 1, N 2, B 5, R 6,
 ; Q 7): a delta-pruned victim is then worth at least as much as any victim scored below it
 !if (VALP > VALN) | (VALN > VALB) | (VALB > VALR) | (VALR > VALQ) { !error "QSDCUT: the piece values must rise with the codes" }
