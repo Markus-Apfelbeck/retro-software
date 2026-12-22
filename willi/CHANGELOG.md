@@ -48,6 +48,25 @@ light), the DS90's program and Willi I search as before, node for node.
   disk, `amiga/images/calcsim-chess-a500-2026.8.adf`, a build image and not a release. Its search is
   2026.7's.
 
+Same nodes, 22 Dec 2026: **CalcSim Chess Falcon 2026.1** (`falcon/images/calcsim-chess-falcon-2026.1.st`), the
+first version for the Atari Falcon030, engine Willi II.4 light with 256 KB of table, as on the Amiga 500, with the
+routines for the 68030. The signatures are that program's (bench 4 ef66c9a5, benchnodes 5000 fc019942), on the 68030
+model and on the emulated Falcon with 4 MB under TOS 4.04 and under EmuTOS 1.4.
+
+- **A drawn board** of 640 x 480 in fourteen colours, played with the mouse or by typing (`board68k/`, the X68000's).
+  A button sets the time a move, 5 to 180 seconds. Leaving the game brings the desktop back with its mode and colours.
+- **Speed** on the emulated Falcon: `bench 4` runs at 1,070 nodes a second under both systems, `benchnodes 5000` at
+  1,026 under TOS 4.04 and 1,025 under EmuTOS. From the opening position 15 seconds give depth 7, with 13,090 nodes
+  under TOS 4.04 and 13,059 under EmuTOS.
+- **Checked under both systems:** the start by double-click from the floppy; a whole game with the mouse to checkmate,
+  the button for a new game and leaving by its button, on a VGA monitor; and on a VGA and a colour monitor castling,
+  en passant, every promotion and four ends of a game, the board compared with the host's picture after each move,
+  pixel for pixel.
+- **Checked under EmuTOS only, by its opening screen:** a television, and the board as text on a monochrome monitor.
+- **With 1 MB of memory** TOS 4.04 leaves too little for the picture and the board is printed as text; under EmuTOS the
+  program does not start.
+- **Not checked on a real Falcon.**
+
 Same nodes, 22 Dec 2026: **CalcSim Chess X68000 2026.1**
 (`x68000/images/calcsim-chess-x68000-2026.1.xdf`), the first version for the Sharp X68000, engine Willi II.4
 light with 256 KB of table, as on the Amiga 500. The signatures are that program's (bench 4 ef66c9a5,
