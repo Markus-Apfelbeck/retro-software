@@ -2,11 +2,40 @@
 
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
 2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
-match and bot forms, while the exhibit keeps LEO VII.2. The engine went
+match and bot forms, while the exhibit keeps LEO VII.2; 2026.7 brings LEO VII.5 to the same two forms. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.7, 22 Dec 2026: engine LEO VII.5 in the match and bot forms; the exhibit keeps LEO VII.2
+
+A release of the match form and the bot form, `calcsim-chess-c64-2026.7-match.prg` and `calcsim-chess-c64-2026.7-bot.prg`,
+and of the test core. **The exhibit is unchanged:** the play disk and its PRG are 2026.5's, byte for byte, with LEO VII.2.
+
+- **Engine LEO VII.5** (`LV` 75 of `leo/engine`; 21-22 Dec). The piece-square tables, the piece values and the weights
+  of the tables made at the root (`RCSET` 5) were refitted together, by least squares with a ridge towards the old
+  values, on 103,847 quiet positions from 4,224 of LEO VII.4's own recorded test games, labelled by Stockfish 19 at
+  20,000 nodes. Only data changed: no byte of code and no cycle more.
+- **The castled rook** (`FCASR` 1, calcsim #4775). The match and bot forms draw the rook on its new square as soon as
+  a side castles. Until now it was missing from their picture until its square was drawn again; the board in memory
+  and the game were right. The exhibit has had this since 2026.4.
+- **Measured in self-play,** at 2026.6's level and conditions, pre-registered before the first game, 95 % intervals:
+  - LEO VII.5 against LEO VII.4: 1,076/1,978 (+855 =442 −681), +30.6 Elo [+17.1, +44.3] at the verdict, after 989 pairs of games
+    (SPRT [0, 5], H1), on opening lines no LEO version had played. All 1,472 pairs delivered, reported only:
+    +29.8 [+18.6, +41.1]. A test that stops at a lead tends to overstate the gain; the figure over all pairs is
+    given beside it for that reason.
+  - The screen before it (SPRT [0, 10]) was passed after 784 pairs, +22.4 [+7.3, +37.6].
+- **Measured against another program,** as a condition of the release: against the results of earlier games with other
+  programs the refit had fitted slightly worse than LEO VII.4 (loss +0.35 %). LEO VII.5 and LEO VII.4 each played 4,000
+  games against Willi III.2, the project's 68000 engine, at 3,300 nodes a move, on the same 2,000 opening lines:
+  {GATE}. The rule, set before the first game: the interval of the difference must lie above −20 and reach above 0.
+  One opponent, from the same project.
+- **Checked on the two released forms,** PAL and NTSC: the move list and the memory at power-on as for 2026.6; the
+  picture after every kind of move against a full redraw ({PICS}; 2026.6's match form fails this test at each
+  castling and nowhere else); the clocks ({CLOCKS}).
+- `build.sh` builds 2026.7, and from the same sources 2026.6's two forms and core (`LV` 74), 2026.5, its held first
+  form, 2026.4 and 2026.3, every product byte for byte; the images of 2026.1 to 2026.6 stay in `c64/images/`.
 
 ## 2026.6, 21 Dec 2026: engine LEO VII.4 in the match and bot forms; the exhibit keeps LEO VII.2
 
