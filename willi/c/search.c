@@ -1291,8 +1291,8 @@ static int threatens_after(Board *b, u32 m)
 /* ---- the main search ---- */
 
 /*
- * The lowest address the search's frames may reach, or 0 for no limit (every host, the NeXT, the
- * DS90). A frame of search() takes about 4.5 KB on the 68000 (its move lists), and the depth of
+ * The lowest address the search's frames may reach, or 0 for no limit (every host, the DS90; the
+ * NeXT's comes from the process's stack limit, uci/main.c). A frame of search() takes about 4.5 KB on the 68000 (its move lists), and the depth of
  * the recursion is not bounded by the ply alone: IID searches the same node again two plies
  * shallower, and again inside that, so a PV node without a table move at depth d stacks about d/2
  * frames. In a lost endgame the iterations run to depth 119 within a few seconds, and on 20 Dec

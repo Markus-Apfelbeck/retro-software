@@ -51,6 +51,16 @@ profile (Willi III.2) and Willi I search as before, node for node.
 
 ## Willi III.2, 21 Dec 2026
 
+- **Same nodes, 22 Dec 2026: the NeXT program no longer hangs on its 512 KB stack.** Where iterations
+  cost next to nothing (the engine is mated next move, a dead endgame), the search ran past depth 115
+  within seconds; iterative deepening inside a node had then stacked more frames than OPENSTEP's
+  512 KB hold, and the process went on spinning without a move. The command-line and UCI program now
+  sets the floor of the search's frames on the NeXT from the process's own stack limit
+  (`uci/main.c`), as the A500 program has done since 20 Dec: a node below the floor is scored like one
+  at the ply limit, and above it the search is unchanged, node for node. `tests/stack.py` runs the
+  same code on the host under stacks of 512, 384 and 256 KB, with the program without the floor as
+  the control that must fail; `build.sh` calls it. No other target changes.
+
 Willi III.2 changes the full profile, the default for the 68020 and later and for hosts, and with
 it the engine of the NeXT program: GatedVerify is on there. The light profile (Willi II.1 light,
 and Willi II.2 light in the A500 program), the DS90's program and Willi I search as before,
