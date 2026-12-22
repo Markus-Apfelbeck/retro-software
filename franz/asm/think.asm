@@ -194,6 +194,7 @@ TH8     LDB >RI
         JSR MAKE
         LDY <CHILD
         CLR CHKKNOW,Y
+        CLR PKNOWN,Y
         LDD >RALPHA
         STD <ALPHA
         LDD >RBETA

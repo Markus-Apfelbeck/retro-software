@@ -52,13 +52,13 @@ GAVECHK TFR DP,A
         BSR DIRECT
         BNE GA2
         LDY <CHILD
-        LDA #1
-        STA CHKKNOW,Y
+        LDD #$0100              ; and PKNOWN 0
+        STD CHKKNOW,Y
         CLRA
         RTS
 GA2     LDY <CHILD
-        LDA #3
-        STA CHKKNOW,Y
+        LDD #$0300
+        STD CHKKNOW,Y
         RTS
 
 ; DIRECT: does the move in the page X attack the king in slot B? Z clear: yes.

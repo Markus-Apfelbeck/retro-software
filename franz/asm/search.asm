@@ -103,8 +103,7 @@ QFETCH  MACRO
         ENDM
 
 ; QSEA: the quiescence node in DP, below a full-width node or one in check. BETA is set, LEND, SEND and ALPHA are not.
-QSEA    CLR <PKNOWN
-        DEC >NLEFT
+QSEA    DEC >NLEFT              ; (whoever made the child has cleared PKNOWN)
         BNE QA0
         JSR CLOCK
 QA0     LDA <HMC
@@ -162,8 +161,7 @@ QA6     QFETCH                  ; the reply to a check: every answer, no standin
 ; ==== SEARCH ==========================================================================================================
 ; The full-width node in DP: its state (make), ALPHA, BETA, DEPTH, LEND, SEND. Out: D = the score, within the window or at its
 ; edge; a quiescence node's static score may lie above BETA.
-SEARCH  CLR <PKNOWN
-        DEC >NLEFT              ; nodes are counted in sixteens; each time the clock is read
+SEARCH  DEC >NLEFT              ; nodes are counted in sixteens; each time the clock is read
         BNE SE0
         JSR CLOCK
 SE0     LDA <HMC
@@ -605,8 +603,8 @@ PLYC    JSR GAVECHK
         BNE PLY8
         BRA PLYD
 PLYN    LDY <CHILD
-        LDA #1
-        STA CHKKNOW,Y
+        LDD #$0100              ; no check; PKNOWN 0
+        STD CHKKNOW,Y
 PLYD    LDA <DEPTH              ; late quiet moves less deep
         CMPA #2
         BLO PLY8B
@@ -1176,8 +1174,8 @@ NM3     JSR EVAL
         CLRA
         LDB <CASTL
         STD HMC,Y
-        LDA #1                  ; passing the move gives no check
-        STA CHKKNOW,Y
+        LDD #$0100              ; passing the move gives no check; PKNOWN 0
+        STD CHKKNOW,Y
         LDA #$80
         LDB <PHASE
         STD EPSQ,Y
