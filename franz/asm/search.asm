@@ -659,6 +659,9 @@ LT6     EQU *
         NEGA
         DECA
         ADDA <DEPTH
+        IF QUIETT==0
+        BEQ PLYDJ               ; no depth left: started in place, too
+        ENDIF
         JSR CALL
         CMPD <ALPHA
         BLE PLY9
@@ -1024,8 +1027,8 @@ RM9     RTS
 SQUARES FCB 0,1,4,9,16,25,36,49,54
 
         IF QUIETT==0
-; Depth 1, more than a third of all moves here: the child is a quiescence node, and it is known whether it stands in check. Its start (QSEA) is
-; done in place, in its page. Most children stand pat: the move has not lifted alpha, and nobody needs its score.
+; Depth 1, or a late move with no depth left, together more than half of all moves here: the child is a quiescence node, and it is known whether it
+; stands in check. Its start (QSEA) is done in place, in its page. Most children stand pat: the move has not lifted alpha, and nobody needs its score.
 PO5     JSR QA5
         JMP PO7
 PO6     JSR QA6
@@ -1063,7 +1066,14 @@ PO7     NEGATE
         STD SCORE,X
         TFR X,D
         TFR A,DP
-        JMP PLY9A
+        LDA <DEPTH
+        CMPA #1
+        BEQ PO8
+        LDD <SCORE              ; a late move that was searched less deep has lifted alpha: again, in full
+        CMPD <ALPHA
+        BLE PO8
+        JMP PLY8
+PO8     JMP PLY9A
         ENDIF
 
 ; By depth from 3: the legal moves from which a late move loses two plies, and three.
