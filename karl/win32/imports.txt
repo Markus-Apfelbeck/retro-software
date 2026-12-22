@@ -1,4 +1,4 @@
-# What willi.exe may import (imports.py). Every name was found in the DLL's export table as Windows NT 4.0 Workstation
+# What karl.exe may import (imports.py). Every name was found in the DLL's export table as Windows NT 4.0 Workstation
 # with Service Pack 1 has it: kernel32.dll of 25 July 1996, msvcrt.dll of 26 July 1996.
 kernel32.dll DeleteCriticalSection
 kernel32.dll EnterCriticalSection

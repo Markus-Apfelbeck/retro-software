@@ -1,5 +1,5 @@
 /*
- * system.c -- what Willi's console program asks of its operating system, for Windows NT 4.0: two
+ * system.c -- what Karl's console program asks of its operating system, for Windows NT 4.0: two
  * clocks and the order to move now.
  *
  * Only calls that NT 4.0 has. The C library's own gettimeofday() is not used, so that nothing in the program depends on
@@ -63,7 +63,7 @@ static BOOL WINAPI console_event(DWORD event)
     return TRUE;
 }
 
-void willi_signal(int sig, void (*handler)(int))
+void karl_signal(int sig, void (*handler)(int))
 {
     if (sig != SIGUSR1)
         return;
