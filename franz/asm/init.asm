@@ -116,7 +116,7 @@ I7F     STA ,X
         INCA
         CMPA #8
         BNE I7B
-        LDA #$40                ; the king's own square: not 0, a king's move needs a look
+        LDA #LINEALL            ; the king's own square: not 0, a king's move needs a look
         STA >DIRT
         LDX #ALLINE
 I7G     STA ,X+

@@ -612,11 +612,11 @@ TAKEBAK MACRO
         LDA <MTO
         LDB <MCAP
         STB A,X
-        LDX #PL
-        TSTB
         BEQ .m\@
+        LDX #PL
         STA B,X
-.m\@    LDA <MFROM
+.m\@    LDX #PL
+        LDA <MFROM
         LDB <MSLOT
         STA B,X
         ENDIF

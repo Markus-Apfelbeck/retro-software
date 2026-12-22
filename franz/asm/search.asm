@@ -323,9 +323,14 @@ QL4     LDX <LCUR
         LDX <KLINE
         LDA B,X
         BEQ QL5
+        CMPA #LINEALL
+        BEQ QL4A
+        JSR ONLINE
+        BEQ QL5
+        BRA QL4B
 QL4A    JSR LEGAL1
         BEQ QL5
-        JSR UNMAKE
+QL4B    JSR UNMAKE
         BRA QL6
 ; The child: a quiescence node below one that is not in check and has made a capture or a queening: no repetition, no table, no
 ; late moves. It gets its beta and nothing else; what it needs beyond the static score it fetches from the parent's page itself.
@@ -478,6 +483,15 @@ TT1     CMPX <LEND
         ANDA #255-F_CAPTS       ; in check there is one stage
 TT2     STA <NFLAGS
         BRA LOOP
+; the rarer ways on from the loop
+LOOPST  JMP STAGE
+LOOPCH  JMP CHECKED
+LOOPQ   JSR QVERD
+        LBEQ PLAY
+        CMPA #1
+        LBEQ NEXT
+        LDD <ALPHA              ; nothing further on can lift alpha
+        RTS
 TT8     LDX <LCUR
         STX <LEND
         LDX <SCUR
@@ -494,7 +508,7 @@ TT10    LDA #F_QUIET
 ; ==== the moves ========================================================================================================
 LOOP    LDD <LEND
         SUBD <LCUR
-        LBEQ STAGE
+        BEQ LOOPST
         CMPD #2                 ; the last one needs no picking
         BEQ LP1
         LDA <NFLAGS
@@ -506,67 +520,9 @@ LOOP    LDD <LEND
         STA <NFLAGS
 LP1     LDA <NFLAGS
         BITA #F_CHECK
-        BNE CHECKED
+        BNE LOOPCH
         LDB <DEPTH
-        LBNE LP2
-        JSR QVERD
-        LBEQ PLAY
-        CMPA #1
-        LBEQ NEXT
-        LDD <ALPHA              ; nothing further on can lift alpha
-        RTS
-; The captures of a node in check: a king's move, a capture of a knight or a move onto the line to the king may help, no other.
-CHECKED LDA <KLINE
-        CMPA #ALLINE>>8
-        LBNE PLAY               ; (the evasions' list)
-        LDX <LCUR
-        LDD ,X
-        LBMI PLAY
-        LDX #PL
-        PSHS B
-        LDB <KSLOT
-        LDB B,X
-        STB <TMP
-        PULS B
-        CMPA <TMP
-        LBEQ PLAY
-        PSHS B
-        SUBB <TMP
-        LDX #DIRT
-        LDA B,X
-        PULS B
-        BNE CKD2
-        LDX #BRD                ; not on a line: a knight taken?
-        ABX
-        LDB ,X
-        LDX #KMASK
-        LDA B,X
-        BITA #A_N
-        BNE PLAY
-        JMP NEXT
-CKD2    LDX #BRD                ; the squares from the king to the target must be empty
-        STB <TMP+3
-        LDB <TMP
-        ABX
-        LDB #BRD&255
-        ADDB <TMP+3
-        STB <TMP+4
-        STA <TMP+5
-CKD3    LDA <TMP+5
-        LEAX A,X
-        TFR X,D
-        CMPB <TMP+4
-        BEQ CKD4
-        LDB ,X
-        BEQ CKD3
-        JMP NEXT
-CKD4    LDB ,X
-        BNE PLAY                ; a capture on the line
-        LDA <TMP+5              ; else the checking piece must stand behind
-        JSR DI5
-        BNE PLAY
-        JMP NEXT
-
+        BEQ LOOPQ
 LP2     ANDA #F_QUIET           ; a losing capture waits
         BEQ LP3
         LDA <PUTOFF
@@ -610,9 +566,14 @@ PLAY    LDX <LCUR
         LDX <KLINE              ; off every line through the own king: legal
         LDA B,X
         BEQ PLY1
+        CMPA #LINEALL
+        BEQ PLYL
+        JSR ONLINE
+        BEQ PLY1
+        BRA PLYU
 PLYL    JSR LEGAL1
         BEQ PLY1
-        JSR UNMAKE
+PLYU    JSR UNMAKE
         JMP NEXT
 PLY1    LDA <LEGAL
         BNE PLY2
@@ -1128,6 +1089,59 @@ QV5     EQU *
         RTS
 QV7     LDA #1
         RTS
+; The captures of a node in check: a king's move, a capture of a knight or a move onto the line to the king may help, no other.
+CHECKED LDA <KLINE
+        CMPA #ALLINE>>8
+        LBNE PLAY               ; (the evasions' list)
+        LDX <LCUR
+        LDD ,X
+        LBMI PLAY
+        LDX #PL
+        PSHS B
+        LDB <KSLOT
+        LDB B,X
+        STB <TMP
+        PULS B
+        CMPA <TMP
+        LBEQ PLAY
+        PSHS B
+        SUBB <TMP
+        LDX #DIRT
+        LDA B,X
+        PULS B
+        BNE CKD2
+        LDX #BRD                ; not on a line: a knight taken?
+        ABX
+        LDB ,X
+        LDX #KMASK
+        LDA B,X
+        BITA #A_N
+        LBNE PLAY
+        JMP NEXT
+CKD2    LDX #BRD                ; the squares from the king to the target must be empty
+        STB <TMP+3
+        LDB <TMP
+        ABX
+        LDB #BRD&255
+        ADDB <TMP+3
+        STB <TMP+4
+        STA <TMP+5
+CKD3    LDA <TMP+5
+        LEAX A,X
+        TFR X,D
+        CMPB <TMP+4
+        BEQ CKD4
+        LDB ,X
+        BEQ CKD3
+        JMP NEXT
+CKD4    LDB ,X
+        LBNE PLAY                ; a capture on the line
+        LDA <TMP+5              ; else the checking piece must stand behind
+        JSR DI5
+        LBNE PLAY
+        JMP NEXT
+
+
 ; 1: the victim is worth as much as the capturing piece or more; by 8 * victim + 7 - attacker
 QKEEP   FCB 0,0,0,0,0,0,0,0
         FCB 0,0,0,0,1,0,1,0     ; a pawn: by a king (it cannot be retaken) or a pawn

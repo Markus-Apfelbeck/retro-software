@@ -62,6 +62,7 @@ A_DIAG  EQU A_DN+A_DF
 A_ORTH  EQU A_ON+A_OF
 
 ; ---- the ply's page ----------------------------------------------------------------------------------------------------
+LINEALL EQU $40         ; what DIRT has for the king's own square and ALLINE everywhere: the full test
         SETDP 0
 KEY     EQU $00         ; 4
 MG      EQU $04         ; 2  White's view
