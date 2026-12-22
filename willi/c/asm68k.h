@@ -15,7 +15,8 @@
  *   ASM68K_GIVESCHECK  gives_check         givescheck.s
  *   ASM68K_SEEGE       see_ge_scan         seege.s (needs ASM68K_SEEATT)
  *   ASM68K_PAWNFILL    pawn_fill           pawnfill.s (68000 instructions in both sets)
- *   ASM68K_QSEARCH     the quiescence      qsearch.s (68000 instructions in both sets)
+ *   ASM68K_QSEARCH     the quiescence      qsearch.s (68000 instructions in both sets), and with
+ *                                          the transposition table qsearchtt.s
  *   ASM68K_CHECKINFO   check_info          checkinfo.s (68000 instructions in both sets)
  *   ASM68K_LEGALNIC    legal_not_in_check  legalnic.s (68000 instructions in both sets; needs
  *                                          ASM68K_ATTACKED)

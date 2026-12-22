@@ -906,6 +906,11 @@ static int qsearch_evasions_68k(int alpha, int beta, int ply)
 {
     return qsearch_evasions(alpha, beta, ply, qsearch_68k);
 }
+int qsearch_tt_68k(int alpha, int beta, int ply, int check);
+static int qsearch_evasions_tt_68k(int alpha, int beta, int ply)
+{
+    return qsearch_evasions(alpha, beta, ply, qsearch_tt_68k);
+}
 
 /*
  * What the routine reads and calls: the search's state by address, and the functions it
@@ -929,6 +934,7 @@ typedef struct {
     int (*in_check)(const Board *b);
     int *opt_delta, *opt_see_qs;
     u32 poll_mask;              /* WILLI_POLL - 1: poll() where the node count's bits under it are 0 */
+    int (*evasions_tt)(int alpha, int beta, int ply);
 } QsEnv;
 QsEnv qs_env = {
     &B, &stop, &seldepth,
@@ -939,7 +945,7 @@ QsEnv qs_env = {
 #endif
     evaluate, gives_check, make_move, unmake_move, gen_pseudo_captures, see_ge,
     legal_not_in_check, poll, qsearch_evasions_68k, insufficient_material, in_check,
-    &search_options.delta, &search_options.see_qs, WILLI_POLL - 1
+    &search_options.delta, &search_options.see_qs, WILLI_POLL - 1, qsearch_evasions_tt_68k
 };
 #include <stddef.h>
 #include "m68k/layout.h"
@@ -954,17 +960,40 @@ static int qs_layout_ok(void)
         && offsetof(QsEnv, opt_delta) == ASM_QS_OPT_DELTA && offsetof(QsEnv, opt_see_qs) == ASM_QS_OPT_SEE_QS
         && offsetof(QsEnv, stop) == ASM_QS_STOP && offsetof(QsEnv, seldepth) == ASM_QS_SELDEPTH
         && offsetof(QsEnv, nodes_hi) == ASM_QS_NODES_HI && offsetof(QsEnv, poll_mask) == ASM_QS_POLL_MASK
+        && offsetof(QsEnv, evasions_tt) == ASM_QS_EVASIONS_TT
+        && offsetof(TTEntry, move) == ASM_TT_MOVE && offsetof(TTEntry, score) == ASM_TT_SCORE
+        && offsetof(TTEntry, eval) == ASM_TT_EVAL && offsetof(TTEntry, depth) == ASM_TT_DEPTH
+        && offsetof(TTEntry, bound) == ASM_TT_BOUND && offsetof(TTEntry, age) == ASM_TT_AGE
+        && sizeof(TTEntry) == ASM_TT_SIZE && MATE_BOUND == ASM_TT_MATE_BOUND
         && MAX_PLY == 128;
 }
 #ifdef ASM68K_CHECK
 /* The routine and the C from the same position, each with its whole tree: the score, the node
- * count, the selective depth and the stop flag must agree. */
+ * count, the selective depth and the stop flag must agree. With the table (qs_tt) both start
+ * from the same table, what the C stored being taken back before the routine runs (tt.c
+ * tt_check_begin()), and must leave the same table behind. */
 static int qsearch(int alpha, int beta, int ply, int check)
 {
     u64 n0 = nodes, na;
     int sd0 = seldepth, st0 = stop, sda, sta, va, vc;
-    if (OPT.qs_tt)
-        return qsearch_c(alpha, beta, ply, check);     /* no twin yet: see below */
+    if (OPT.qs_tt) {
+        if (eval_mobility || eval_king_attack)
+            return qsearch_c(alpha, beta, ply, check); /* the lazy evaluation is the C's */
+        tt_check_begin();
+        vc = qsearch_c(alpha, beta, ply, check);
+        na = nodes, sda = seldepth, sta = stop;
+        tt_check_undo();
+        nodes = n0, seldepth = sd0, stop = st0;
+        va = qsearch_tt_68k(alpha, beta, ply, check);
+        if (va != vc || na != nodes || sda != seldepth || sta != stop || !tt_check_same()) {
+            char fen[100];
+            get_fen(B, fen);
+            fprintf(stderr, "qsearch with the table: 68k %d, C %d (nodes %lu, %lu; the table %s) at %s\n", va, vc,
+                    (unsigned long)nodes, (unsigned long)na, tt_check_same() ? "equal" : "differs", fen);
+            abort();
+        }
+        return va;
+    }
     va = qsearch_68k(alpha, beta, ply, check);
     na = nodes, sda = seldepth, sta = stop;
     nodes = n0, seldepth = sd0, stop = st0;
@@ -979,11 +1008,15 @@ static int qsearch(int alpha, int beta, int ply, int check)
     return vc;
 }
 #else
-/* Willi II's quiescence with the table (SearchOptions.qs_tt) has no assembly twin yet: with
- * the option on, the C searches on every target. */
+/* With the table (SearchOptions.qs_tt) the routine is qsearch_tt_68k; the evaluation's mobility and
+ * king attack, with their lazy evaluation, stay in the C. */
 static WILLI_INLINE int qsearch(int alpha, int beta, int ply, int check)
 {
-    return OPT.qs_tt ? qsearch_c(alpha, beta, ply, check) : qsearch_68k(alpha, beta, ply, check);
+    if (!OPT.qs_tt)
+        return qsearch_68k(alpha, beta, ply, check);
+    if (eval_mobility || eval_king_attack)
+        return qsearch_c(alpha, beta, ply, check);
+    return qsearch_tt_68k(alpha, beta, ply, check);
 }
 #endif
 #else
