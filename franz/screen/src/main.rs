@@ -2,6 +2,13 @@
 //!
 //! ROM is the machine's 32 KB ROM or the stand-in of asm/standin.asm. The words are done in turn:
 //!   fen=FEN       first of all words: the program begins with this position (the table START in the cartridge is changed)
+//!   disk=ROM,IMAGE  first of all: the disk interface with its ROM instead of the cartridge; the image, or blank
+//!   basic=LINE    a line for Disk BASIC (' stands for a quotation mark), then until it answers
+//!   text=yes      the text screen
+//!   trace=ADDR    until this address: the way there
+//!   eject=yes     no disk in drive 0 any more
+//!   says=yes      the program's line of text
+//!   out=FILE      drive 0's disk
 //!   monitor=tv    next: no RGB monitor is plugged in
 //!   tvshot=FILE   the picture on the composite output
 //!   sound=yes     the tones since the last such word
@@ -21,6 +28,8 @@
 use bus_coco_cartridge::RomCartridge;
 use chip_mc6809::{Mc6809, Variant};
 use exhibit_coco3::{board, Coco3, Memory, Television};
+use periph_coco_disk::{disk_from_image, image_from_disk, skip, DiskInterface, TRACKS};
+use periph_floppy_drive::SectorDisk;
 use periph_coco_keyboard::{BREAK, F1};
 
 /// SETB (asm/map.asm) for a FEN: squares and codes by slot, side, rights, e.p. square, clock. The FEN is trusted.
@@ -84,8 +93,10 @@ fn main() -> Result<(), String> {
         noise ^= noise << 5;
         *cell = noise as u8;
     }
-    let mut cartridge_rom = read(&cartridge)?;
     let mut args = args.peekable();
+    // disk=ROM,IMAGE: the disk interface in the slot instead of the cartridge
+    let disk = args.next_if(|w| w.starts_with("disk="));
+    let mut cartridge_rom = read(&cartridge)?;
     if let Some(fen) = args.next_if(|w| w.starts_with("fen=")) {
         let image = read(&cartridge.replace(".rom", ".bin"))?;
         let at = (symbol("START")? - symbol("CODE")?) as usize;
@@ -93,7 +104,15 @@ fn main() -> Result<(), String> {
         let place = cartridge_rom.windows(68).position(|w| w == table).ok_or("no table START in the cartridge")?;
         cartridge_rom[place..place + 68].copy_from_slice(&set_up(&fen[4..])?);
     }
-    m.board.insert(Box::new(RomCartridge::new(cartridge_rom, true).ok_or("not a cartridge")?));
+    if let Some(word) = disk {
+        let (rom, image) = word[5..].split_once(',').ok_or(usage)?;
+        let mut interface = DiskInterface::new(read(rom)?, Television::Ntsc.dot_hz()).ok_or("not a disk ROM")?;
+        let medium = if image == "blank" { SectorDisk::new() } else { disk_from_image(&read(image)?, skip::DSKINI).ok_or("not a disk image")? };
+        interface.insert(0, Box::new(medium));
+        m.board.insert(Box::new(interface));
+    } else {
+        m.board.insert(Box::new(RomCartridge::new(cartridge_rom, true).ok_or("not a cartridge")?));
+    }
     m.board.set_rgb_monitor(args.next_if(|w| w == "monitor=tv").is_none());
     m.reset();
     let asking = symbol("GETKEY")?..symbol("SCAN")?;
@@ -163,7 +182,7 @@ fn main() -> Result<(), String> {
                 println!("board {}", rows.join("/"));
             }
             "type" => {
-                if !m.type_line(value) {
+                if !m.type_line(&value.replace('\'', "\"")) {
                     return Err(format!("no key for a character of {value}"));
                 }
             }
@@ -244,6 +263,54 @@ fn main() -> Result<(), String> {
                     }
                 }
                 println!("heard {} ms, from {} to {}", heard.len() / 48, heard.iter().min().unwrap_or(&0), heard.iter().max().unwrap_or(&0));
+            }
+            // Disk BASIC: a line typed (a quotation mark is written '), then until OK stands last, or an error
+            "basic" => {
+                if !m.type_line(&value.replace('\'', "\"")) {
+                    return Err(format!("no key for a character of {value}"));
+                }
+                let end = m.board.fields + 60 * 240;
+                while m.board.fields < end {
+                    m.run_fields(6);
+                    let rows = m.board.text_screen();
+                    let last = rows.iter().map(|r| r.trim_end_matches(['#', ' '])).rev().find(|r| !r.is_empty()).unwrap_or("").to_string();
+                    if last == "OK" || last.contains("ERROR") {
+                        break;
+                    }
+                }
+            }
+            // until the processor comes to an address or for 1,200 fields: the 40 addresses before it
+            "trace" => {
+                let at = u16::from_str_radix(value.trim_end_matches('!'), 16).or_else(|_| symbol(value)).map_err(|e| e.to_string())?;
+                let end = m.board.fields + 1200;
+                let mut way = std::collections::VecDeque::new();
+                // =ADDR! : until the byte there changes
+                let old = m.board.peek(at);
+                while (if value.len() == 5 { m.board.peek(at) == old } else { m.cpu.pc != at }) && m.board.fields < end {
+                    way.push_back(m.cpu.pc);
+                    if way.len() > 40 {
+                        way.pop_front();
+                    }
+                    m.step();
+                }
+                println!("{:04X} S {:04X} from {}", m.cpu.pc, m.cpu.s, way.iter().map(|a| format!("{a:04X}")).collect::<Vec<_>>().join(" "));
+            }
+            "eject" => {
+                m.board.cartridge::<DiskInterface>().ok_or("no disk")?.eject(0);
+            }
+            // the program's line of text below the clocks, by its address
+            "says" => {
+                let text = m.board.peek(symbol("SAYS")?) as u16;
+                let at = text << 8 | m.board.peek(symbol("SAYS")? + 1) as u16;
+                println!("says {}", (0..20).map(|i| m.board.peek(at + i) as char).collect::<String>().trim_end());
+            }
+            "text" => println!("{}", m.board.text_screen().iter().map(|r| r.trim_end().to_string()).filter(|r| !r.is_empty()).collect::<Vec<_>>().join("\n")),
+            // drive 0's disk as an image of 35 tracks
+            "out" => {
+                let interface = m.board.cartridge::<DiskInterface>().ok_or("no disk")?;
+                let mut medium = interface.eject(0).ok_or("no disk in drive 0")?;
+                std::fs::write(value, image_from_disk(medium.as_mut(), TRACKS, 1).ok_or("not formatted")?).map_err(|e| e.to_string())?;
+                interface.insert(0, medium);
             }
             "peek" => {
                 let (a, n) = value.split_once(',').ok_or(usage)?;

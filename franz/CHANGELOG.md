@@ -11,6 +11,6 @@ against the version before.
   is seen; in check only the moves that can end the check are listed.
 - Machine code for the MC6809 and the HD6309 from one source, node for node the reference, with a clock and a game record.
 - The program: board in 320 x 192, clocks, list of moves, keyboard, sounds, colours for a monitor or a television, help page, both sides by hand, a game that goes on after RESET; a
-  cartridge for a machine with 128 KB, one form for each processor.
+  disk for both processors, on which games can be saved, and a cartridge for a machine with 128 KB, one form for each processor.
 - Not decided yet: the table in the quiescence, the evaluation blended over 24 phases.
 - No game of a registered test has been played.

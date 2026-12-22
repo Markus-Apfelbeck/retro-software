@@ -42,7 +42,9 @@ dependencies = [
  "bus-coco-cartridge",
  "chip-mc6809",
  "exhibit-coco3",
+ "periph-coco-disk",
  "periph-coco-keyboard",
+ "periph-floppy-drive",
 ]
 
 [[package]]

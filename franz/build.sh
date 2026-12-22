@@ -35,11 +35,15 @@ python3 -I -B "$HERE/tools/mkscreen.py" pictures | cmp - "$HERE/asm/pictures.asm
 python3 -I -B "$TOOL/asm6309.py" "$HERE/asm/pictures.asm" -o "$HERE/build/pictures.bin" -s "$HERE/build/pictures.sym"
 python3 -I -B "$TOOL/asm6309.py" "$HERE/asm/boot.asm" -o "$HERE/build/boot.bin" -s "$HERE/build/boot.sym"
 python3 -I -B "$TOOL/asm6309.py" "$HERE/asm/standin.asm" -o "$HERE/build/standin.rom"
+for part in loader disk; do
+  python3 -I -B "$TOOL/asm6309.py" "$HERE/asm/$part.asm" -o "$HERE/build/$part.bin" -s "$HERE/build/$part.sym"
+done
 for form in 0 1; do
   python3 -I -B "$TOOL/asm6309.py" -D H6309=$form -D BANKS=0 -D QUIETT=0 -D EXACT=0 "$HERE/asm/coco.asm" -o "$HERE/build/coco$form.bin" \
     -s "$HERE/build/coco$form.sym" -l "$HERE/build/coco$form.lst"
   python3 -I -B "$HERE/tools/mkcart.py" "$HERE/build/boot" "$HERE/build/coco$form" "$HERE/build/pictures" "$HERE/build/coco$form.rom"
 done
+python3 -I -B "$HERE/tools/mkdisk.py" "$HERE/build" "$HERE/build/chess.dsk"
 if [ -e "$HERE/core" ]; then
   cargo build --quiet --release --offline --manifest-path "$HERE/harness/Cargo.toml"
   RUN="${CARGO_TARGET_DIR:-$HERE/harness/target}/release/run6809"
@@ -77,9 +81,15 @@ else
 fi
 # The program on the project's Color Computer 3, if it is there: whole games and set positions, refereed by the reference engine.
 # COCO3_ROM names the machine's own 32 KB ROM, if there is one: the cartridge is then started by it as well.
+# COCO3_DISK_ROM, that of the disk interface, adds the disk version.
 if [ -e "$HERE/core3" ]; then
   cargo build --quiet --release --offline --manifest-path "$HERE/screen/Cargo.toml"
   python3 -I -B "$HERE/tests/screen.py" "${CARGO_TARGET_DIR:-$HERE/screen/target}/release/cocoscreen" "$HERE/build" ${COCO3_ROM:+"$COCO3_ROM"}
+  if [ -n "${COCO3_ROM:-}" ] && [ -n "${COCO3_DISK_ROM:-}" ]; then
+    python3 -I -B "$HERE/tests/disk.py" "${CARGO_TARGET_DIR:-$HERE/screen/target}/release/cocoscreen" "$HERE/build" "$COCO3_ROM" "$COCO3_DISK_ROM"
+  else
+    echo "franz: no ROMs of the machine and its disk interface named: the disk version is built, not run"
+  fi
 else
   echo "franz: no Color Computer 3 at franz/core3: the program is assembled, not run"
 fi

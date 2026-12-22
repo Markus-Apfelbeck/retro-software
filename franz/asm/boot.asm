@@ -14,22 +14,8 @@ B1      LDA ,X+
         CMPX #STAGEND
         BNE B1
         JMP $0E00
-STAGE2  LDX #$FF01              ; the PIAs ask for nothing: no horizontal, field, serial or cartridge interrupt
-        LDA ,X
-        ANDA #$FE
-        STA ,X
-        LDA 2,X
-        ANDA #$FE
-        STA 2,X
-        LDX #$FF21
-        LDA ,X
-        ANDA #$FE
-        STA ,X
-        LDA 2,X
-        ANDA #$FE
-        STA 2,X
-        CLR >$FF92              ; nor does the GIME
-        CLR >$FF93
+STAGE2  EQU *
+        INCLUDE "quiet.asm"
         LDX #$FFA0              ; the map of the search (task 0): blocks $38 to $3F
         LDA #$38
 B2      STA ,X+
@@ -54,6 +40,7 @@ B4      LDA ,U+
 B5      LDA #$39
         STA >$FFA1
         STA >$FFDF              ; RAM everywhere
+        LDY #0                  ; no disk
         JMP $E000
 STAGEND EQU *
 COPIES  EQU *

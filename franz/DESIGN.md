@@ -287,12 +287,15 @@ the range is tested before every division.
 **What the program uses now** (`asm/program.asm`): double speed; both task registers, one for the search and one for the screen;
 the constant page for the interrupt's entry; the border interrupt for the clocks and for the keyboard, whose keys it puts aside; 320 x 192 in 16 colours. It fits a machine
 with 128 KB: the screen in blocks $30 to $33, the transposition table in $3E, font, pieces and help page in $34, the rest in
-$38 to $3F, $35 to $37 free. The machine's start-up writes over blocks $38 and $3B to $3F when RESET is pressed (measured
+$38 to $3F. With the disk version block $35 holds a copy of BASIC's low memory and $36 the disk routines (`asm/disk.asm`); $37 is
+free. The disk ROM runs in that copy, with BASIC's interrupt entries, the ROMs switched on and the slow clock, and an HD6309 goes back
+to emulation mode for it by LDMD, because the ROM's interrupt code expects the 68B09E's stack. The machine's start-up writes over blocks $38 and $3B to $3F when RESET is pressed (measured
 from outside, `screen/`, `survey=yes`); a copy of the game lies in the upper part of $34, which it leaves alone. The interval
 timer sets the pace of the sounds, 8,000 samples a second, so both processors give the same pitch: 656 Hz and 40 ms for a move,
 two notes for a capture and for a check, three for mate (measured on the emulated machine). The timer is asked at $FF93 and no
 interrupt is taken, because nothing else runs meanwhile. A second palette serves a television; the monitor's line at the port
-(SM 1.4, FF22 bit 3) chooses between the two. Not yet: scrolling, the 80-column display, the larger table, the disk.
+(SM 1.4, FF22 bit 3) chooses between the two. Not yet: scrolling, the 80-column display, the
+larger table.
 
 ### Open points
 
@@ -384,7 +387,7 @@ Fewer clocks to the same depth are not strength; the tests at equal time decide.
 | 3 | nothing | stage 3's switches (done); the tests wait for free compute hosts |
 | 4 | the processor models | board, generator, make and unmake in machine code, both forms; perft (done) |
 | 5 | the same | search, evaluation, table, the root's tables; node identity on the gate positions; clock and game record (done); speed, by the profile |
-| 6 | the video, timer and keyboard models | the program with board, clocks, list of moves and keyboard, as a cartridge (done); sound; the disk |
+| 6 | the video, timer and keyboard models | the program with board, clocks, list of moves and keyboard, as a cartridge ; sound; the disk (done) |
 | 7 | all of it | games; every claim registered before its first game |
 
 ## 11. Risks

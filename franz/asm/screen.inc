@@ -2,7 +2,7 @@
 ; in the screen's map (pictures.asm): the font, characters $20 to $7E, eight rows of five dots from bit 7; the help page
 FONT    EQU $A000
 HELP    EQU $A928
-HELPN   EQU 19
+HELPN   EQU 21
 ; the pieces by code: 22 rows of 6 bytes
 PIECES  FDB 0,$A2F8,$A400,$A508,0,$A610,$A718,$A820,0,$A37C,$A484,$A58C,0,$A694,$A79C,$A8A4
 ; two pixels of a piece on a square to one byte of the screen: 16 bytes for each colour of the square

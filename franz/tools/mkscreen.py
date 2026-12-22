@@ -68,6 +68,8 @@ new       a new game
 go        Franz takes the side to move
 hand      both sides by hand
 back      takes back two half-moves
+save 1    keeps the game on the disk, 1 to 9
+load 1    brings it back
 time 30   seconds a move for Franz
 flip      turns the board round
 sound     on, off
@@ -96,6 +98,7 @@ def pictures():
     for kind, (outline, solid, mask) in sorted(figures.items()):
         for side, dark in ((0, outline), (8, solid)):
             put(f'PIC{kind + side}', piece(dark, mask))
+    assert len(HELP.splitlines()) <= 21, 'the help page is longer than the screen'
     text = []
     for line in HELP.split('\n'):
         assert len(line) <= 48

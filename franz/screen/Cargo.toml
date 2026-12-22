@@ -11,6 +11,8 @@ publish = false
 exhibit-coco3 = { path = "../core3/exhibits/coco3" }
 bus-coco-cartridge = { path = "../core3/crates/components/bus-coco-cartridge" }
 periph-coco-keyboard = { path = "../core3/crates/components/periph-coco-keyboard" }
+periph-coco-disk = { path = "../core3/crates/components/periph-coco-disk" }
+periph-floppy-drive = { path = "../core3/crates/components/periph-floppy-drive" }
 chip-mc6809 = { path = "../core3/crates/components/chip-mc6809" }
 
 [profile.release]

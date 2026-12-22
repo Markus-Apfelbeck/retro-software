@@ -11,6 +11,7 @@ FIELDS  EQU 60          ; ticks a second
         ORG $E000
 PROG    EQU *
 ENTRY   ORCC #$50
+        STY HASDISK             ; $D15C from the disk's loader
         CLRA
         TFR A,DP
         LDS #STACK
@@ -161,7 +162,10 @@ TU1     STA MOVER
         JSR DRAWCL
         JSR ENDTEST
         BEQ TU2
-        JSR SAY                 ; the game is over: X = why
+        TST HOLD                ; the game is over: X = why
+        BNE TU5
+        JSR SAY
+TU5     CLR HOLD
         LDA #1
         STA OVER
         JMP ASK
@@ -172,7 +176,10 @@ TU2     CLR OVER
         JSR SEARCHM
         BRA TURN
 TU3     LDX #TYOURS
+        TST HOLD
+        BNE TU4
         JSR SAY
+TU4     CLR HOLD
 ASK     JSR READLN
         LDX #WORDS              ; a command?
 AS1     LDU ,X++                ; its routine; 0 ends the table
@@ -213,6 +220,12 @@ WORDS   FDB NEWGAME
         FDB CHELP
         FCC "help"
         FCB 0
+        FDB CSAVE
+        FCC "save"
+        FCB 0
+        FDB CLOAD
+        FCC "load"
+        FCB 0
         FDB CTV
         FCC "tv"
         FCB 0
@@ -239,6 +252,140 @@ CGO1    STA FRANZ
 ; CHAND: both sides are moved by hand.
 CHAND   LDA #2
         BRA CGO1
+; ---- games on the disk ---------------------------------------------------------------------------------------------------
+; A game: RECID, then LEVEL, FRANZ, FLIP; CLOCKS; the sum; the number of half-moves; the moves.
+RECORD  EQU $3000
+RECID   FCC "FRANZ1"
+RECDATA EQU RECORD+6
+CSAVE   JSR DISKIN
+        LDX #RECID
+        LDY #RECORD
+PSV1     LDA ,X+
+        STA ,Y+
+        CMPY #RECDATA
+        BNE PSV1
+        LDD LEVEL
+        STD ,Y++
+        LDD FRANZ
+        STD ,Y++
+        LDX #CLOCKS
+PSV2     LDD ,X++
+        STD ,Y++
+        CMPX #CLOCKS+8
+        BNE PSV2
+        LDD GAMESUM
+        STD ,Y++
+        LDD PLYNO1
+        STD ,Y++
+        LDX #GAME
+PSV3     LDD ,X++
+        STD ,Y++
+        CMPX #GAME+2*MAXGAME
+        BNE PSV3
+        LDA #1
+        JSR DISKDO
+        JSR DISKOUT
+        LDX #TSAVED
+        TSTA
+        BEQ SV4
+        BSR DISKSAY
+SV4     LDA #1                  ; the text stays until a key goes down
+        STA HOLD
+        JSR SAY
+        JMP TURN
+; DISKSAY: X = the text for the error A.
+DISKSAY LDX #DTEXTS-2
+        LSLA
+        LDX A,X
+        RTS
+DTEXTS  FDB TNOGAME,TNOREAD,TFULL,TPROT
+
+CLOAD   JSR DISKIN
+        LDA #2
+        JSR DISKDO
+        TSTA
+        BNE LD9
+        LDX #RECID              ; one of this program's games, whole?
+        LDY #RECORD
+LD1     LDA ,X+
+        CMPA ,Y+
+        BNE LD8
+        CMPY #RECDATA
+        BNE LD1
+        LDD RECDATA+14
+        CMPD #MAXGAME
+        BHI LD8
+        TFR D,Y
+        LDX #RECDATA+16
+        LDD RECDATA
+        ADDD RECDATA+2
+        JSR SU1
+        CMPD RECDATA+12
+        BNE LD8
+        LDX #RECDATA
+        LDD ,X++
+        STD LEVEL
+        LDD ,X++
+        STD FRANZ
+        LDY #CLOCKS
+LD2     LDD ,X++
+        STD ,Y++
+        CMPY #CLOCKS+8
+        BNE LD2
+        LEAX 2,X
+        LDD ,X++
+        STD PLYNO1
+        LDY #GAME
+LD3     LDD ,X++
+        STD ,Y++
+        CMPY #GAME+2*MAXGAME
+        BNE LD3
+        BSR DISKOUT
+        CLR OVER
+        LDD >TICKS
+        STD SINCE
+        LDD PLYNO1
+        JMP REPLAY
+LD8     LDA #2
+LD9     BSR DISKOUT
+        JSR DISKSAY
+        JMP SV4
+
+; DISKIN: is there a disk and a figure from 1 to 9 behind the command? Then the disk's block is at $2000 and no interrupt comes.
+DISKIN  LDD HASDISK
+        CMPD #$D15C
+        BNE DI30
+        LDB TYPED+5
+        CMPB #'1
+        BLO DI31
+        CMPB #'9
+        BHI DI31
+        STB WKIND
+        ORCC #$50
+        LDA #$36
+        STA >$FFA1
+        RTS
+DI30    LDX #TNODISK
+        BRA DI32
+DI31    LDX #TFIGURE
+DI32    LEAS 2,S
+        JMP SV4
+; DISKDO: the operation A. A = its result.
+DISKDO  LDB WKIND
+        IF H6309
+        LDMD #0                 ; the disk ROM expects the 68B09E's interrupts
+        ENDIF
+        JSR $2000
+        IF H6309
+        LDMD #1
+        ENDIF
+        RTS
+; DISKOUT: the engine's block again. Keeps A.
+DISKOUT LDB #$39
+        STB >$FFA1
+        ANDCC #$EF
+        RTS
+
 CTV     LDA TV                  ; the other palette
         EORA #1
         STA TV
@@ -313,7 +460,7 @@ CHELP   LDA #1                  ; no clock on this page
         STA HIDDEN
         JSR WIPE
         LDX #HELP
-        LDU #SCREEN+10*LINE+10
+        LDU #SCREEN+2*LINE+10
         LDA #HELPN              ; lines
 HE1     PSHS A
         PSHS U
@@ -1335,10 +1482,18 @@ NAME    LDX #TFRANZ
         CMPA FRANZ
         BEQ NA1
         LDX #TYOU
+        LDB FRANZ
+        CMPB #2
+        BNE NA1
+        LDX #TSIDEW             ; both by hand
+        TSTA
+        BEQ NA1
+        LDX #TSIDEB
 NA1     JMP PRINT
 
 ; SAY: the line below the board's panel: X = the text, 20 characters.
-SAY     LDU #SCREEN+21*8*LINE+100
+SAY     STX SAYS
+        LDU #SCREEN+21*8*LINE+100
         JMP PRINT
 
 ; PRINT: the text X (0 ends it) at U in task 1's map. U = behind it. Clobbers A, B, X, Y.
@@ -1606,6 +1761,10 @@ TFRANZ  FCC "Franz"
         FCB 0
 TYOU    FCC "You  "
         FCB 0
+TSIDEW  FCC "White"
+        FCB 0
+TSIDEB  FCC "Black"
+        FCB 0
 TYOURS  FCC "Your move           "
         FCB 0
 TTHINKS FCC "Franz is thinking   "
@@ -1623,6 +1782,20 @@ TFIFTY  FCC "Fifty moves: draw   "
 TTHIRD  FCC "Third time: draw    "
         FCB 0
 TDEAD   FCC "No mate left: draw  "
+        FCB 0
+TSAVED  FCC "Game saved          "
+        FCB 0
+TNOGAME FCC "No such game        "
+        FCB 0
+TNOREAD FCC "Disk error          "
+        FCB 0
+TFULL   FCC "The disk is full    "
+        FCB 0
+TPROT   FCC "Write protected     "
+        FCB 0
+TNODISK FCC "No disk here        "
+        FCB 0
+TFIGURE FCC "Say save 1 to save 9"
         FCB 0
 TTRAP   FCC "Program fault. new? "
         FCB 0
@@ -1655,6 +1828,7 @@ PROGEND EQU *
 ; ---- variables ------------------------------------------------------------------------------------------------------
 LISTROWS EQU 9
 MAXGAME EQU 400
+HASDISK RMB 2           ; $D15C: disk.asm is in its block
 VARS1   EQU *
 MARKED  RMB 2           ; MARK, once a game has been set up
 GAMESUM RMB 2
@@ -1662,6 +1836,7 @@ LEVEL   RMB 2           ; ticks a move
 FRANZ   RMB 1           ; Franz's side: 0 White, 1 Black, 2 neither
 FLIP    RMB 1           ; 1: Black below
 TRAPS   RMB 1
+HOLD    RMB 1           ; 1: the line of text is not to be written over
 SOUNDON RMB 1
 TV      RMB 1           ; 1: the palette for a television
 TOPLAY  RMB 1
@@ -1669,6 +1844,7 @@ STEP    RMB 1
 LENGTH  RMB 1
 LOUD    RMB 1
 PHASEAT RMB 1
+SAYS    RMB 2           ; the text shown last (the tests look at it)
 OVER    RMB 1
 HIDDEN  RMB 1           ; 1: the help page is shown
 SAID    RMB 1           ; how the game has ended: 0 not yet, 1 stalemate, 2 White mates, 3 Black mates, 4 fifty moves, 5 third time,
