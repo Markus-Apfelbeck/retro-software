@@ -410,8 +410,8 @@ SOUND   TFR DP,A                ; the parent's move
 SOYES   LDB #1
         RTS
 
-; THREATS: Z clear: the piece that has just moved from this node attacks one of more worth, or one (pawns apart) that
-; nothing defends.
+; THREATS: does the piece that has just moved from this node attack one of more worth, or one (pawns apart) that nothing
+; defends? A part of the loop of the moves: it goes on at PLY8 if so, else at LATE (search.asm).
 THREATS LDA <MTO
         ANDA #$77
         STA <SQT                ; here the square it attacks from
@@ -488,8 +488,7 @@ TRSIDE  MACRO                   ; first slot; the king is left out
         TRSLOT \1+13
         TRSLOT \1+14
         TRSLOT \1+15
-        CLRA
-        RTS
+        JMP LATE
         ENDM
         ELSE
 TRSIDE  MACRO                   ; first slot; the king is left out
@@ -508,14 +507,12 @@ TRSIDE  MACRO                   ; first slot; the king is left out
         TRSLOT \1+13
         TRSLOT \1+14
         TRSLOT \1+15
-        CLRA
-        RTS
+        JMP LATE
         ENDM
         ENDIF
 THRB    TRSIDE $20
-TSIZE   EQU (*-2-THRB)/15
-TRYES   LDA #1
-        RTS
+TSIZE   EQU (*-3-THRB)/15
+TRYES   JMP PLY8
 ; TRCELL step: an enemy piece there? TR3 judges it. X = BRD + the piece's square, kept on the stack for the way back.
 TRCELL  MACRO
         LDB \1,X
@@ -536,12 +533,10 @@ TRNEAR  LDX #BRD
         BEQ TRN2
         TRCELL 15
         TRCELL 17
-        CLRA
-        RTS
+        JMP LATE
 TRN2    TRCELL -15
         TRCELL -17
-        CLRA
-        RTS
+        JMP LATE
 TRN1    TRCELL 33
         TRCELL 31
         TRCELL 18
@@ -550,8 +545,7 @@ TRN1    TRCELL 33
         TRCELL -18
         TRCELL -31
         TRCELL -33
-        CLRA
-        RTS
+        JMP LATE
 TRONE   LDU #PL+1               ; B = the slot: its square, U = the entry behind its own
         CLRA
         LEAU D,U

@@ -181,22 +181,6 @@ QS9     JMP EVAL
 
         IF QUIETT==0
 ; ---- quiescence below quiescence ------------------------------------------------------------------------------------------
-; More than half of all nodes. The parent is a quiescence node not in check that has made a capture or a queening: no
-; repetition, no table, no late moves. The child gets its beta and nothing else; what it needs beyond the static score it
-; fetches from the parent's page itself.
-QCHILD  LDY <CHILD
-        LDD #0
-        STD CHKKNOW,Y           ; and PKNOWN
-        LDD <ALPHA
-        NEGATE
-        STD BETA,Y
-        LDA <CHILD
-        PSHS DP
-        TFR A,DP
-        BSR QNODE
-        PULS DP
-        NEGATE
-        RTS
 QNODE   DEC >NLEFT
         BNE QN1
         JSR CLOCK
@@ -267,10 +251,41 @@ QL1     LDD <LEND
         LBEQ QL8
         CMPD #2
         BEQ QL2
-        JSR PICK
+        LDX <SEND               ; (PICK in place: no table's move here, fewer than 128 captures)
+        LDA #$FF
+        STA -1,X
+        LDX <SCUR
+        LDA ,-X
+        LEAY ,X
+QP1     CMPA ,-X
+        BHS QP1
+        CMPX <SEND
+        BLO QP2
+        LDA ,X
+        LEAY ,X
+        BRA QP1
+QP2     LDX <SCUR
+        LEAX -1,X
+        STY <TMP
+        CMPX <TMP
+        BEQ QL2                 ; it stands in front already
+        LDB ,X
+        STB ,Y
+        STA ,X
+        TFR X,D                 ; how many entries on
+        SUBB <TMP+1
+        LSLB
+        LDX <LCUR
+        LDU ,X
+        ABX
+        LDD ,X
+        STU ,X
+        LDX <LCUR
+        STD ,X
+        BRA QL2A
 QL2     LDX <LCUR
         LDD ,X
-        BPL QL3
+QL2A    BPL QL3
         ANDA #$88
         ANDB #$88
         CMPD #$8000
@@ -287,7 +302,7 @@ QL3     LDX <SCUR
         LDD ,X                  ; the victim's value and the margin
         ADDD <STAND
         CMPD <ALPHA
-        BLE QL7
+        LBLE QL7
         LDX #QKEEP
         LDB <TMP
         LDA B,X
@@ -306,8 +321,21 @@ QL4A    JSR LEGAL1
         BEQ QL5
         JSR UNMAKE
         BRA QL6
+; The child: a quiescence node below one that is not in check and has made a capture or a queening: no repetition, no table, no
+; late moves. It gets its beta and nothing else; what it needs beyond the static score it fetches from the parent's page itself.
 QL5     CLR <SPLIT
-        JSR QCHILD
+        LDY <CHILD
+        LDD #0
+        STD CHKKNOW,Y           ; and PKNOWN
+        LDD <ALPHA
+        NEGATE
+        STD BETA,Y
+        LDA <CHILD
+        PSHS DP
+        TFR A,DP
+        JSR QNODE
+        PULS DP
+        NEGATE
         STD <SCORE
         TAKEBAK
         LDD <SCORE
@@ -626,8 +654,30 @@ PLY3    LDX <SCUR
         LDA -1,X
         CMPA #$37
         BHS PLY8
-        JSR LATE
-        BEQ PLY8
+        JMP THREATS             ; it goes on at LATE, or at PLY8 when the piece threatens something
+LATE    LDB #1                  ; the plies the move is searched less deep
+        LDA <DEPTH
+        SUBA #3
+        BLO LT5
+        CMPA #4
+        BLS LT1
+        LDA #4
+LT1     LDX #LATE2
+        LEAX A,X
+        LDA <LEGAL
+        CMPA ,X
+        BLO LT5
+        INCB
+        CMPA 5,X
+        BLO LT5
+        INCB
+LT5     LDA <DEPTH
+        DECA
+        PSHS B
+        CMPA ,S+
+        BLO LT6
+        TFR B,A
+LT6     EQU *
         NEGA
         DECA
         ADDA <DEPTH
@@ -995,35 +1045,7 @@ RM3     STA ,X
 RM9     RTS
 SQUARES FCB 0,1,4,9,16,25,36,49,54
 
-; LATE: A = the plies the late move just made is searched less deep, and the flags.
-LATE    JSR THREATS
-        BNE LT0
-        LDB #1
-        LDA <DEPTH
-        SUBA #3
-        BLO LT5
-        CMPA #4
-        BLS LT1
-        LDA #4
-LT1     LDX #LATE2
-        LEAX A,X
-        LDA <LEGAL
-        CMPA ,X
-        BLO LT5
-        INCB
-        CMPA 5,X
-        BLO LT5
-        INCB
-LT5     LDA <DEPTH
-        DECA
-        PSHS B
-        CMPA ,S+
-        BLO LT6
-        TFR B,A
-LT6     TSTA
-        RTS
-LT0     CLRA
-        RTS
+; By depth from 3: the legal moves from which a late move loses two plies, and three.
 LATE2   FCB 18,10,7,6,5
         FCB 255,255,255,24,19
 
