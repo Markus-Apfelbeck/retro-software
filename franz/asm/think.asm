@@ -343,8 +343,8 @@ ISEND   LDA #$8C                ; CMPX #
         BSR IESW
 IE9     RTS
 IESW    STA >EVDONE
-        STA >QA_EVDONE
         IF QUIETT==0
+        STA >PO_EVDONE
         STA >QN_EVDONE
         ENDIF
         RTS

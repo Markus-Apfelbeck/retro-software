@@ -143,9 +143,7 @@ QA2     EQU *
         RTS
 QA2A    EQU *
         ENDIF
-        PREFIX QA
-        INCLUDE "blend.asm"     ; (EVAL)
-        PREFIX
+        JSR EVAL
         CMPD <BETA
         BLT QA2B
         RTS
@@ -597,13 +595,22 @@ PLY2    INCA
 PLYC    JSR GAVECHK
         BNE PLY8
         BRA PLYD
+        IF QUIETT==0
+PLYDJ   JMP PLYO
+        ENDIF
 PLYN    LDY <CHILD
         LDD #$0100              ; no check; PKNOWN 0
         STD CHKKNOW,Y
-PLYD    LDA <DEPTH              ; late quiet moves less deep
+PLYD    LDA <DEPTH
+        IF QUIETT==0
+        CMPA #1
+        BEQ PLYDJ
+        BLO PLY8A
+        ELSE
         CMPA #2
         BLO PLY8B
-        LDA <LEGAL
+        ENDIF
+        LDA <LEGAL              ; late quiet moves less deep
         CMPA #4
         BLO PLY8
         LDA <NFLAGS
@@ -657,7 +664,7 @@ PLY8B   TSTA
         DECA
 PLY8A   CHILDOF
 PLY9    STD <SCORE
-        TAKEBAK
+PLY9A   TAKEBAK
         LDD <SCORE
         CMPD <ALPHA
         BLE NEXT
@@ -1011,6 +1018,49 @@ RM3     STA ,X
         STD <K1
 RM9     RTS
 SQUARES FCB 0,1,4,9,16,25,36,49,54
+
+        IF QUIETT==0
+; Depth 1, more than a third of all moves here: the child is a quiescence node, and it is known whether it stands in check. Its start (QSEA) is
+; done in place, in its page. Most children stand pat: the move has not lifted alpha, and nobody needs its score.
+PO5     JSR QA5
+        JMP PO7
+PO6     JSR QA6
+        JMP PO7
+PLYO    LDY <CHILD
+        CLRA
+        STA DEPTH,Y
+        STA QPLY,Y
+        LDD <ALPHA
+        NEGATE
+        STD BETA,Y
+        LDA <CHILD
+        TFR A,DP
+        DEC >NLEFT
+        BNE PO1
+        JSR CLOCK
+PO1     LDA <HMC
+        CMPA #4
+        BHS PO5
+        LDA <CHKKNOW
+        LSRA
+        BNE PO6
+        PREFIX PO
+        INCLUDE "blend.asm"     ; (EVAL)
+        PREFIX
+        CMPD <BETA
+        BLT PO4
+        LDA <PARENT
+        TFR A,DP
+        TAKEBAK
+        JMP NEXT
+PO4     JSR QA2B
+PO7     NEGATE
+        LDX <PARENT
+        STD SCORE,X
+        TFR X,D
+        TFR A,DP
+        JMP PLY9A
+        ENDIF
 
 ; By depth from 3: the legal moves from which a late move loses two plies, and three.
 LATE2   FCB 18,10,7,6,5

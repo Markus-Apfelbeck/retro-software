@@ -6,10 +6,7 @@
 ; EXACT   1: the evaluation blended over 24 phases by MULD (the HD6309 form only)
 PROGRAM EQU 0           ; 1: the engine calls the program while it thinks (coco.asm)
         INCLUDE "engine.asm"
-        INCLUDE "perft.asm"
-IMGEND  EQU *
-        IF *>WINDOW
-        ERROR "the code runs into the table's window"
-        ENDIF
-        ORG $E000               ; (in the program: behind it, program.asm)
+        ORG $E000               ; what the search does not need (in the program it lies behind it, program.asm)
+        INCLUDE "think.asm"
         INCLUDE "roottab.asm"
+        INCLUDE "perft.asm"
