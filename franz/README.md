@@ -13,35 +13,15 @@ the 68B09E.
 
 *The program on the CalcSim project's Color Computer 3, HD6309 form, Franz playing both sides at 15 seconds a move.*
 
-**Status: in work, not released.** The engine is complete in machine code and visits the same nodes as its reference in C on both processors.
-The program around it runs on the project's emulated Color Computer 3 with 128 KB. It has not run on a real one.
-The tests start it from a stand-in for the machine's ROM (`asm/standin.asm`) and, where the host has it, from the ROM itself. `DESIGN.md`, section 6, has the measured speed.
+**Released** in [CalcSim Chess CoCo 2026.1](../coco3/calcsim-chess-coco/README.md), as Franz I: how to run it, its commands and what it does not have
+are there. The engine's machine code visits the same nodes as its reference in C, on both processors. Everything was checked in emulation; nothing has
+run on a real machine. `DESIGN.md`, section 6, has the measured speed.
 
 ## The program
 
-`sh franz/build.sh` makes two cartridges of 32 KB, `build/coco1.rom` for a machine with an HD6309 and `build/coco0.rom` for the machine as
-sold, and one disk for both, `build/chess.dsk`: `RUN "CHESS"` starts it, and it finds out which processor is there.
-
-A cartridge file has the half for $C000 first and the half for $8000 second; `tools/mkcart.py --address-order` writes them the other way
-round. No file has been tried on a real cartridge. Type a move as `e2e4` (`e7e8n` for a promotion to a knight; the queen needs no letter) and press ENTER. The left arrow deletes.
-
-| Command | |
-|---|---|
-| `new` | a new game |
-| `go` | Franz takes the side to move |
-| `hand` | both sides are moved by hand |
-| `back` | takes back the last two half-moves |
-| `flip` | turns the board round |
-| `time 30` | seconds a move for Franz, 1 to 999; 15 at the start |
-| `save 1`, `load 1` | keeps the game on the disk and brings it back, 1 to 9; with the disk version |
-| `sound` | sounds off, and on again |
-| `tv` | the colours for a television, and back to those for an RGB monitor |
-| `help` or F1 | the help page |
-| BREAK, while Franz thinks | move now |
-| RESET | the game goes on where it was; with the disk version, after `RUN "CHESS"` |
-
-The program asks the machine whether an RGB monitor is plugged in and chooses its colours by the answer. The colours for a
-television were chosen on the project's model of the composite output, not on a real set.
+`sh franz/build.sh` makes the disk and the cartridges in `build/` and tests them; `sh coco3/build.sh` makes only them and compares them with the
+published ones. A cartridge file has the half for $C000 first and the half for $8000 second; `tools/mkcart.py --address-order` writes them the
+other way round. No file has been tried on a real cartridge.
 
 ### The disk
 

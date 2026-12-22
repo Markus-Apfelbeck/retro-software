@@ -9,6 +9,7 @@
 //!   eject=yes     no disk in drive 0 any more
 //!   says=yes      the program's line of text
 //!   out=FILE      drive 0's disk
+//!   memory=512    first of all: 512 KB instead of 128
 //!   monitor=tv    next: no RGB monitor is plugged in
 //!   tvshot=FILE   the picture on the composite output
 //!   sound=yes     the tones since the last such word
@@ -84,7 +85,9 @@ fn main() -> Result<(), String> {
             .and_then(|(a, _)| u16::from_str_radix(a, 16).ok())
             .ok_or(format!("no symbol {name}"))
     };
-    let mut m = Coco3::with_cpu(Mc6809::new(variant), read(&rom)?, Memory::K128, Television::Ntsc).ok_or("the ROM has 32 KB")?;
+    let mut args = args.peekable();
+    let memory = if args.next_if(|w| w == "memory=512").is_some() { Memory::K512 } else { Memory::K128 };
+    let mut m = Coco3::with_cpu(Mc6809::new(variant), read(&rom)?, memory, Television::Ntsc).ok_or("the ROM has 32 KB")?;
     // Memory holds anything after the power comes on.
     let mut noise = 0x2A6D_365Bu32;
     for cell in m.board.store.ram.iter_mut() {
@@ -93,7 +96,6 @@ fn main() -> Result<(), String> {
         noise ^= noise << 5;
         *cell = noise as u8;
     }
-    let mut args = args.peekable();
     // disk=ROM,IMAGE: the disk interface in the slot instead of the cartridge
     let disk = args.next_if(|w| w.starts_with("disk="));
     let mut cartridge_rom = read(&cartridge)?;

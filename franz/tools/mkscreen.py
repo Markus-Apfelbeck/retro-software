@@ -59,7 +59,7 @@ def start():
     return square + code + [0, 15, 0x80, 0]
 
 
-HELP = """Moves
+HELP = """CalcSim Chess CoCo 2026.1, engine Franz I
 e2e4      from, to, ENTER
 e7e8n     queening: q r b n (q may be left out)
 <-        deletes
