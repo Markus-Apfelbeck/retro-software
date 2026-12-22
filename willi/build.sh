@@ -58,6 +58,12 @@ check() {   # check BUILD_DIR CONFIG VERSION CFLAGS...
   tail -1 "$b/check-$cfg.txt"
 }
 check build default "Willi III.2" $STRICT -Wno-long-long
+# the same program with the NeXT's stack floor (uci/main.c): the same nodes, and an answer on stacks of 512 KB and less,
+# where the program without the floor gives none
+make -s CC="$CC" B=build-stack CFLAGS="$STRICT -Wno-long-long -D_DEFAULT_SOURCE -DWILLI_STACK_FLOOR"
+python3 -I -B tests/check.py build-stack/willi default "Willi III.2" > build-stack/check.txt || { cat build-stack/check.txt; exit 1; }
+python3 -I -B tests/stack.py "$PWD/build/willi" "$PWD/build-stack/willi" > build-stack/stack.txt || { cat build-stack/stack.txt; exit 1; }
+tail -1 build-stack/stack.txt
 # Willi III.1 (the full profile before Willi III.2) from the same build, by its option
 python3 -I -B tests/check.py build/willi default "Willi III.1" GatedVerify=false > build/check-willi31.txt \
   || { cat build/check-willi31.txt; exit 1; }

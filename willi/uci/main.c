@@ -568,6 +568,26 @@ static int set_options(int argc, char **argv, int from)
     return 0;
 }
 
+#if defined(NeXT) || defined(__NeXT__) || defined(WILLI_STACK_FLOOR)
+/*
+ * The floor of the search's frames (search.c, search_stack_floor) from this process's own stack
+ * limit. OPENSTEP 4.2 gives a process 512 KB; a frame of search() takes about 9 KB there, and
+ * iterative deepening inside a node stacks half the depth in frames at one node. In a position
+ * whose iterations cost next to nothing (the engine is mated next move) the search passes depth
+ * 115 within two seconds, and the frame that crossed the limit left the process spinning, without
+ * a move and deaf to "quit" (22 Dec 2026). A node below the floor is scored like one at the ply
+ * limit; above it nothing changes, node for node. STACK_RESERVE is left for what lies above
+ * main()'s frame (the arguments, the environment) and for the quiescence below the deepest frame.
+ */
+#define STACK_RESERVE (96L * 1024)
+static void set_stack_floor(char *here)
+{
+    struct rlimit rl;
+    if (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY && (long)rl.rlim_cur > 2 * STACK_RESERVE)
+        search_stack_floor = here - ((long)rl.rlim_cur - STACK_RESERVE);
+}
+#endif
+
 int main(int argc, char **argv)
 {
     static Board b;
@@ -575,6 +595,10 @@ int main(int argc, char **argv)
     const char *fen;
     int depth;
 
+#if defined(NeXT) || defined(__NeXT__) || defined(WILLI_STACK_FLOOR)
+    char here;
+    set_stack_floor(&here);
+#endif
     setbuf(stdout, NULL);
     if (!asm68k_layout_ok() || !eval_asm_layout_ok()) {
         fprintf(stderr, "willi: the 68040 routines' Board offsets do not match this build\n");
