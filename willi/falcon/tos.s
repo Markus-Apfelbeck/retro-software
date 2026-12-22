@@ -21,10 +21,7 @@ start:
 	move.w	#0x4a,-(sp)			| Mshrink
 	trap	#1
 	lea	12(sp),sp
-	jsr	_tos_main			| tos.c
-	move.w	d0,-(sp)
-	move.w	#0x4c,-(sp)			| Pterm
-	trap	#1
+	jsr	_tos_main			| tos.c; does not come back
 
 | long tos_call(long trap, const void *args, long bytes): the arguments of a GEMDOS (1), BIOS (13) or
 | XBIOS (14) call, laid out as they stand on the stack, the call's number first. TOS may change d0 to d2

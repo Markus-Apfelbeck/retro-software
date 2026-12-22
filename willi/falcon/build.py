@@ -3,7 +3,7 @@
 
   python3 falcon/build.py [--cc m68k-linux-gnu-gcc] [--out DIR]
 
-Builds DIR/willi.elf, the program as linked at 0 with its relocations, and DIR/WILLI.PRG, the file GEMDOS loads
+Builds DIR/chess.elf, the program as linked at 0 with its relocations, and DIR/CHESS.PRG, the file GEMDOS loads
 (tools/elf2prg.py; the relocations checked against a second link at another address).
 
 The engine is Willi II.4 light, the profile and the tables of the 68000 machines (-DWILLI_PROFILE=1, -DWILLI_SMALL=1)
@@ -25,13 +25,13 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 WILLI = os.path.dirname(HERE)
 M68K = os.path.join(WILLI, "tests", "m68k")
-FRONT = os.path.join(WILLI, "amiga")            # the game and its drawn board
+FRONT = os.path.join(WILLI, "board68k")         # the game and its drawn board
 sys.path.insert(0, M68K)
 import run  # noqa: E402  (the 68k test build's flags, core list and routine sets)
 
 SHIFT = 0x12340                                 # the second link, for elf2prg --check
 FLAGS = ["-m68030", "-msoft-float", "-DASM68K", "-DWILLI_PROFILE=1", "-DWILLI_SMALL=1", "-DWILLI_TT_KB=256",
-         "-DWILLI_M68K_HZ=16000000ul", "-DWILLI_SYS_EXTERN", "-DWILLI_FALCON"]
+         "-DWILLI_M68K_HZ=16000000ul", "-DWILLI_SYS_EXTERN"]
 
 
 def sh(cmd):
@@ -56,7 +56,7 @@ def main():
     routines = os.path.join(WILLI, "m68k", run.TARGETS["68030"]["set"])
     jobs = [(asm, os.path.join(HERE, "tos.s")), (c + lib, os.path.join(M68K, "libc.c"))]
     jobs += [(c, os.path.join(WILLI, "c", name + ".c")) for name in run.CORE]
-    jobs += [(c, os.path.join(FRONT, name + ".c")) for name in ("a500", "view")]
+    jobs += [(c, os.path.join(FRONT, name + ".c")) for name in ("game", "view", "sys")]
     jobs += [(c, os.path.join(HERE, name + ".c")) for name in ("tos", "screen")]
     jobs += [(asm, os.path.join(routines, name)) for name in sorted(os.listdir(routines))]
     objs = []
@@ -67,18 +67,18 @@ def main():
 
     link = [a.cc, "-m68030", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
             "-Wl,--emit-relocs,-N,--build-id=none,--no-warn-rwx-segments"]
-    sh(link + ["-o", path("willi.elf")] + objs)
-    sh(link + ["-Wl,--defsym=LINK_BASE=%#x" % SHIFT, "-o", path("willi-moved.elf")] + objs)
+    sh(link + ["-o", path("chess.elf")] + objs)
+    sh(link + ["-Wl,--defsym=LINK_BASE=%#x" % SHIFT, "-o", path("chess-moved.elf")] + objs)
     for obj in objs:                            # each object's code alone, without the data that shares the text section
         code = sh([a.cc[:-3] + "objdump", "-d", "--section=.text", obj])
         found = re.findall(r"^ *[0-9a-f]+:\t[0-9a-f ]+\t(?:f[a-z]|p(?:move|test|flush|load)).*$", code, re.M)
         if found:
             raise SystemExit("build.py: %s has coprocessor instructions:\n%s" % (os.path.basename(obj), "\n".join(found[:5])))
-    prg = path("WILLI.PRG")
-    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2prg.py"), path("willi.elf"), prg, "--check",
-              path("willi-moved.elf"), str(SHIFT)]).strip())
+    prg = path("CHESS.PRG")
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2prg.py"), path("chess.elf"), prg, "--check",
+              path("chess-moved.elf"), str(SHIFT)]).strip())
     with open(prg, "rb") as f:
-        line = "%s  WILLI.PRG" % hashlib.sha256(f.read()).hexdigest()
+        line = "%s  CHESS.PRG" % hashlib.sha256(f.read()).hexdigest()
     with open(path("SHA256SUMS"), "w") as f:
         f.write(line + "\n")
     print(line)

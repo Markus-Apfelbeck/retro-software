@@ -23,8 +23,6 @@ typedef unsigned short UWord;
 typedef unsigned char UByte;
 
 #define PLANES 4
-#define WIDTH 640
-#define HEIGHT 480
 
 /* VsetMode's bits */
 #define MODE_16_COLOURS 0x02
@@ -36,11 +34,8 @@ typedef unsigned char UByte;
 #define MONITOR_MONO 0
 #define MONITOR_VGA 2
 
-#define INKS 8
-static const unsigned long colours[INKS] = {
-    0x223333ul, 0xffffeeul, 0xddccaaul, 0x889977ul, 0x111111ul, 0xeecc55ul, 0x444444ul, 0xbbbbaaul
-};
-static unsigned long old_colours[INKS];
+static const UByte colours[INK_COUNT][3] = VIEW_COLOURS;
+static unsigned long new_colours[INK_COUNT], old_colours[INK_COUNT];    /* as VsetRGB() takes them: 0, R, G, B */
 
 static UByte *picture;                  /* the first of the 640 columns */
 static long picture_block, old_picture;
@@ -87,8 +82,8 @@ static UWord under[POINTER][2 * PLANES];
 
 static void pointer_words(int restore)
 {
-    int row, i, n = drawn_x >> 4 < WIDTH / 16 - 1 ? 2 * PLANES : PLANES;
-    for (row = 0; row < POINTER && drawn_y + row < HEIGHT; row++) {
+    int row, i, n = drawn_x >> 4 < SCREEN_W / 16 - 1 ? 2 * PLANES : PLANES;
+    for (row = 0; row < POINTER && drawn_y + row < SCREEN_H; row++) {
         UWord *p = (UWord *)(picture + (long)(drawn_y + row) * line_bytes) + (drawn_x >> 4) * PLANES;
         for (i = 0; i < n; i++)
             if (restore)
@@ -107,12 +102,12 @@ static void pointer_erase(void)
 
 static void pointer_draw(void)
 {
-    int row, right = WIDTH - 1 - mouse_x;
+    int row, right = SCREEN_W - 1 - mouse_x;
     unsigned inside = right >= 15 ? 0xffffu : 0xffffu << (15 - right);
     drawn_x = mouse_x;
     drawn_y = mouse_y;
     pointer_words(0);
-    for (row = 0; row < POINTER && drawn_y + row < HEIGHT; row++) {
+    for (row = 0; row < POINTER && drawn_y + row < SCREEN_H; row++) {
         put_bits(INK_BLACK, drawn_x, drawn_y + row, pointer_edge[row] & inside);
         put_bits(INK_WHITE, drawn_x, drawn_y + row, pointer_body[row] & inside);
     }
@@ -159,8 +154,8 @@ void mouse_packet(const UByte *packet)
     int now = packet[0] & 3;
     if ((packet[0] & 0xfc) != 0xf8)
         return;
-    mouse_x = bounded(mouse_x + (signed char)packet[1], WIDTH);
-    mouse_y = bounded(mouse_y + (signed char)packet[2], HEIGHT);
+    mouse_x = bounded(mouse_x + (signed char)packet[1], SCREEN_W);
+    mouse_y = bounded(mouse_y + (signed char)packet[2], SCREEN_H);
     if ((now & 2) && !(buttons & 2) && clicks_made - clicks_taken < CLICKS) {
         click[clicks_made % CLICKS].x = (short)mouse_x;
         click[clicks_made % CLICKS].y = (short)mouse_y;
@@ -196,7 +191,7 @@ static void palette(int op, const unsigned long *rgb)   /* VsetRGB, VgetRGB */
     TosWordsLong t;
     t.op = (short)op;
     t.a = 0;
-    t.b = INKS;
+    t.b = INK_COUNT;
     t.c = (long)rgb;
     tos_call(TOS_XBIOS, &t, sizeof t);
 }
@@ -232,7 +227,7 @@ static long give_vectors_back(void)
 
 #define FONT_ROWS 16
 static const UByte *font;
-static int font_bytes, font_first, font_top;
+static int font_bytes, font_first;
 
 /* The system's own 8 x 16 characters: the font header's fields by their offsets. */
 static int find_font(void)
@@ -243,7 +238,6 @@ static int find_font(void)
         const UWord *h = (const UWord *)fonts[i];
         if (h[52 / 2] == 8 && h[82 / 2] == FONT_ROWS) {
             font_first = h[36 / 2];
-            font_top = h[40 / 2];
             font_bytes = h[80 / 2];
             font = *(const UByte *const *)(fonts[i] + 76);
             return 1;
@@ -256,17 +250,20 @@ int screen_open(void)
 {
     int monitor = (int)tos_none(TOS_XBIOS, 89), mode, left = 0;
     long size;
+    int i;
+    for (i = 0; i < INK_COUNT; i++)
+        new_colours[i] = (unsigned long)colours[i][0] << 16 | (unsigned long)colours[i][1] << 8 | colours[i][2];
     old_mode = video_mode(-1);
     mode = MODE_16_COLOURS | MODE_80_COLUMNS | (old_mode & MODE_PAL);
-    line_bytes = WIDTH / 8 * PLANES;
+    line_bytes = SCREEN_W / 8 * PLANES;
     if (monitor == MONITOR_VGA)
         mode |= MODE_VGA;
     else {
         mode |= MODE_OVERSCAN | MODE_INTERLACE;
         line_bytes = 768 / 8 * PLANES;
-        left = (768 - WIDTH) / 2 / 8 * PLANES;
+        left = (768 - SCREEN_W) / 2 / 8 * PLANES;
     }
-    size = (long)line_bytes * HEIGHT;
+    size = (long)line_bytes * SCREEN_H;
     if (monitor == MONITOR_MONO || !find_font())
         return 0;
     picture_block = tos_alloc(size + 255, TOS_ST_RAM);
@@ -280,10 +277,10 @@ int screen_open(void)
     wait_blank();
     show_picture((long)picture);
     video_mode(mode);
-    palette(93, colours);
+    palette(93, new_colours);
     picture += left;
-    mouse_x = WIDTH / 2;
-    mouse_y = HEIGHT / 2;
+    mouse_x = SCREEN_W / 2;
+    mouse_y = SCREEN_H / 2;
     pointer_drawn = pointer_held = buttons = 0;
     clicks_made = clicks_taken = 0;
     if (!tos_supervisor(take_vectors)) {
@@ -343,24 +340,22 @@ void screen_fill(int ink, int x, int y, int w, int h)
 
 void screen_shape(int ink, int piece, int mask, int x, int y)
 {
-    int row;
-    hold_pointer(x, y, 24, 24);
-    for (row = 0; row < 24; row++) {
-        unsigned long bits = piece_masks[piece][mask][row];
-        put_bits(ink, x, y + row, (unsigned)(bits >> 16));
-        put_bits(ink, x + 16, y + row, (unsigned)(bits & 0xffff));
-    }
+    int row, i;
+    hold_pointer(x, y, PIECE_SIZE, PIECE_SIZE);
+    for (row = 0; row < PIECE_SIZE; row++)
+        for (i = 0; i < PIECE_SIZE / 16; i++)
+            if (piece_masks[piece][mask][row][i])
+                put_bits(ink, x + 16 * i, y + row, piece_masks[piece][mask][row][i]);
     free_pointer();
 }
 
 void screen_text(int ink, int x, int y, const char *s)
 {
     int row;
-    hold_pointer(x, y - font_top, 8 * (int)strlen(s), FONT_ROWS);
+    hold_pointer(x, y, 8 * (int)strlen(s), FONT_ROWS);
     for (; *s; s++, x += 8)
         for (row = 0; row < FONT_ROWS; row++)
-            put_bits(ink, x, y - font_top + row,
-                     (unsigned)font[(long)row * font_bytes + (UByte)*s - font_first] << 8);
+            put_bits(ink, x, y + row, (unsigned)font[(long)row * font_bytes + (UByte)*s - font_first] << 8);
     free_pointer();
 }
 
