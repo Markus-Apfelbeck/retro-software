@@ -25,6 +25,14 @@
 #include "tt.h"
 #include "uci.h"
 
+/* The name a GUI shows. A program of another name built from these sources sets UCI_NAME (karl/build.sh). */
+#ifdef UCI_NAME
+#define ENGINE_NAME UCI_NAME
+#else
+#define ENGINE_NAME (search_profile == WILLI_PROFILE_FULL ? "Willi III.3" \
+                     : search_profile == WILLI_PROFILE_LIGHT ? "Willi II.1 light" : "Willi I")
+#endif
+
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 static struct { const char *name; int *flag; } option_table[] = {
@@ -266,8 +274,7 @@ int uci_loop(void)
         if (nl)
             *nl = 0;
         if (strcmp(line, "uci") == 0) {
-            printf("id name %s\nid author the CalcSim project\n", search_profile == WILLI_PROFILE_FULL
-                   ? "Willi III.3" : search_profile == WILLI_PROFILE_LIGHT ? "Willi II.1 light" : "Willi I");
+            printf("id name %s\nid author the CalcSim project\n", ENGINE_NAME);
             printf("option name Hash type spin default %d min 1 max 256\n", WILLI_TT_MB);
 #ifdef WILLI_TT_KB
             printf("option name HashKB type spin default %d min 32 max 262144\n", WILLI_TT_KB);

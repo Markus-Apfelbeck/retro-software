@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""test_uci: the PC's console program in a UCI dialogue, against another build of the same sources.
+"""test_uci: Karl in a UCI dialogue, against the program it starts from.
 
-  python3 pc/test_uci.py PROGRAM REFERENCE VERSION
+  python3 test_uci.py PROGRAM NAME REFERENCE REFERENCE_NAME
 
-Both programs get the same lines through a pipe. Their answers must agree line for line, apart from times and the
-process number: the same options, iterations, scores, nodes and moves. The positions have castling, en passant,
+Both programs get the same lines through a pipe. Their answers must agree line for line, apart from the
+name, times and the process number: the same options, iterations, scores, nodes and moves. The positions have castling, en passant,
 promotion, mate, stalemate and a long game behind them. PROGRAM must also
-  - give VERSION as its name;
+  - give NAME as its name, as REFERENCE gives REFERENCE_NAME;
   - take lines that end in CR LF, as Windows programs send them;
   - keep a time limit;
   - end with status 0 on "quit" and when its input closes.
@@ -58,9 +58,9 @@ def talk(program, lines, end="\n"):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         raise SystemExit(__doc__)
-    program, reference, version = sys.argv[1:]
+    program, name, reference, reference_name = sys.argv[1:]
     fails = 0
 
     def report(ok, what):
@@ -70,17 +70,18 @@ def main():
 
     want = talk(reference, DIALOGUE + ["quit"])
     got = talk(program, DIALOGUE + ["quit"])
+    names = (got.pop(0), want.pop(0))
+    report(names == ("id name " + name, "id name " + reference_name), "the names: %s, %s" % names)
     for w, g in zip(want, got):
         if w != g:
             print("  want %s\n  got  %s" % (w, g))
             break
     report(got == want, "the dialogue: %d lines, %d searches" % (len(want), sum(l.startswith("bestmove") for l in want)))
-    report(got[0] == "id name " + version, "the name: %s" % got[0])
     moves = [l.split()[1] for l in got if l.startswith("bestmove")]
     report(len(moves) == sum(l.startswith("go") for l in DIALOGUE) and moves[3] == "a7a8q" and moves[5] == "0000",
            "a move for every search: %s" % " ".join(moves))
-    report(talk(program, DIALOGUE + ["quit"], "\r\n") == want, "lines that end in CR LF")
-    report(talk(program, DIALOGUE) == want, "the end of the input ends the program")
+    report(talk(program, DIALOGUE + ["quit"], "\r\n")[1:] == want, "lines that end in CR LF")
+    report(talk(program, DIALOGUE)[1:] == want, "the end of the input ends the program")
 
     began = time.monotonic()
     timed = talk(program, ["position startpos", "go movetime 1000", "quit"])
