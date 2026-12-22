@@ -74,6 +74,8 @@ EXTRA = [("68000", "68000-512k", "asm", ["bench", "4", "mem"], "512k"),
          ("68000", "68000-willi1", "check", ["bench", "4"], None),
          ("68030", "68030-willi1", "check", ["bench", "4"], None),
          ("68040", "68040-willi1", "check", ["bench", "4"], None)]
+EVALTEST = ["68000", "68030", "68040"]     # evaltest.c: the evaluation routine beside its C on random boards
+EVAL_POSITIONS = "250"                     # a class (four) and fit (two), each under four option settings
 COMMON = ["-O2", "-ffreestanding", "-nostdinc", "-isystem", os.path.join(HERE, "inc"),
           "-fleading-underscore", "-fno-pic", "-fno-pie", "-Wall", "-Wno-unused-function"]
 VARIANTS = {"c": [], "check": ["-DASM68K", "-DASM68K_CHECK"], "asm": ["-DASM68K"]}
@@ -161,6 +163,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         elfs = {(t, v): pool.submit(build, a.cc, a.out, t, v) for t in TARGETS
                 for v in TARGETS[t].get("variants", VARIANTS)}
+        evals = {t: pool.submit(build, a.cc, a.out, t, "asm", mains=[os.path.join(HERE, "evaltest.c")],
+                                name=t + "-evaltest") for t in EVALTEST}
         elfs = {k: f.result() for k, f in elfs.items()}
 
         jobs = []                        # (cpu, target, variant, args, ram)
@@ -172,7 +176,9 @@ def main():
             jobs.append((cpu, target, "asm", ["verify", "2"], None))
         jobs += EXTRA
         futures = [(j, pool.submit(run, a.runner, j[0], elfs[(j[1], j[2])], j[3], j[4])) for j in jobs]
+        evals = {t: pool.submit(run, a.runner, t, f.result(), [EVAL_POSITIONS]) for t, f in evals.items()}
         results = [(j, f.result()) for j, f in futures]
+        evals = {t: f.result() for t, f in evals.items()}
 
     fails = 0
     clocks = {}
@@ -203,6 +209,12 @@ def main():
             fails += 1
             if err.strip():
                 print("    " + err.strip().replace("\n", "\n    "))
+
+    for t, (code, out, err, stats) in evals.items():
+        ok = code == 0 and out.endswith("evaltest: all equal\n")
+        print("%s %s evaluate on random boards, %s a class: %s"
+              % ("PASS" if ok else "FAIL", t, EVAL_POSITIONS, "equal to the C" if ok else (out + err).strip()))
+        fails += not ok
 
     print("clocks a node of the searches, bench d4 (reported, not checked):")
     for cpu, model in (("68000", "exact"), ("68010", "exact"), ("68020", "cost model, instruction cache"),
