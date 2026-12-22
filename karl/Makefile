@@ -9,7 +9,7 @@ ASM ?=
 B = build
 CORE = board movegen perft see eval eval_tuned kpk_data tt search
 PROG = uci main
-ROUTINES =
+ROUTINES = exchange
 EXTRAOBJS ?=
 OBJS = $(CORE:%=$(B)/%.o) $(PROG:%=$(B)/%.o) $(if $(findstring -DKARL_ASM,$(ASM)),$(ROUTINES:%=$(B)/%.o)) $(EXTRAOBJS)
 HDRS = $(wildcard c/*.h uci/*.h p6/*.h)
@@ -39,3 +39,7 @@ $(B)/karl-linux: $(OBJS) $(B)/bare-libc.o $(B)/bare-linux.o
 
 $(B)/karl-pc: $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o bare/pc.ld
 	gcc -m32 -nostdlib -static -no-pie -Wl,--build-id=none -T bare/pc.ld -o $@ $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o
+
+# Every routine beside its C with all arguments (tests/twins.c); for the check build.
+$(B)/twins: tests/twins.c $(CORE:%=$(B)/%.o) $(ROUTINES:%=$(B)/%.o)
+	$(CC) $(CFLAGS) $(ASM) -Ic -I. -o $@ $^

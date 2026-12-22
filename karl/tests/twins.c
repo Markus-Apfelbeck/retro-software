@@ -1,0 +1,96 @@
+/*
+ * twins.c -- calls the assembly routines beside their C with every argument, on the positions of random games.
+ *
+ *   twins POSITIONS-FILE [GAMES [SEED]]
+ *
+ * Linked with the check build (asm.h: KARL_ASM_CHECK), whose routines stop the program at the first difference. A search
+ * asks for few promotions, few captures en passant and few bounds; this program asks for all of them. The file holds
+ * one FEN a line, what follows a semicolon or a # is ignored; each game starts from the next one and makes up to
+ * 120 random legal moves. The numbers are the same on every machine. Our own code, MIT licence.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "movegen.h"
+#include "eval.h"
+#include "see.h"
+
+static u32 seed = 1;
+
+static u32 number(void)
+{
+    seed ^= seed << 13;
+    seed ^= (seed & 0xffffffffUL) >> 17;
+    seed ^= seed << 5;
+    return seed;
+}
+
+static unsigned long calls;
+
+static void position(Board *b)
+{
+    static const int bounds[] = { -900, -100, -1, 0, 1, 10, 100, 101, 170, 180, 320, 330, 400, 500, 580, 900 };
+    u32 moves[MAX_MOVES];
+    CheckInfo ci;
+    int n, i, k, s;
+
+    for (s = 0; s < 128; s++)
+        if (!OFFBOARD(s) && SQUARES(b)[s] != EMPTY) {
+            (void)en_prise(b, s);
+            calls++;
+        }
+    check_info(b, &ci);
+    n = gen_pseudo(b, &ci, moves);
+    for (i = 0; i < n; i++) {
+        if (KIND(SQUARES(b)[M_TO(moves[i])]) == KING)
+            continue;
+        for (k = 0; k < (int)(sizeof bounds / sizeof bounds[0]); k++)
+            (void)see_ge(b, moves[i], bounds[k]);
+        /* the exact balance and its neighbours: the bounds where the answer changes */
+        k = see(b, moves[i]);
+        if ((see_ge(b, moves[i], k) & ~see_ge(b, moves[i], k + 1)) != 1) {
+            printf("see_ge does not agree with see\n");
+            exit(1);
+        }
+        calls += sizeof bounds / sizeof bounds[0] + 2;
+    }
+}
+
+int main(int argc, char **argv)
+{
+    static Board b;
+    static char lines[256][128];
+    int games = argc > 2 ? atoi(argv[2]) : 200, count = 0, g;
+    unsigned long positions = 0;
+    FILE *f = argc > 1 ? fopen(argv[1], "r") : 0;
+
+    if (!f)
+        return 2;
+    if (argc > 3)
+        seed = (u32)atoi(argv[3]);
+    while (count < 256 && fgets(lines[count], sizeof lines[0], f)) {
+        lines[count][strcspn(lines[count], "#;\r\n")] = 0;
+        if (lines[count][0])
+            count++;
+    }
+    fclose(f);
+    init_tables();
+    eval_init();
+    for (g = 0; g < games && count; g++) {
+        int ply;
+        if (set_fen(&b, lines[g % count]) != 0)
+            continue;
+        for (ply = 0; ply < 120; ply++) {
+            u32 moves[MAX_MOVES];
+            int n;
+            position(&b);
+            positions++;
+            n = gen_legal(&b, moves);
+            if (!n)
+                break;
+            make_move(&b, moves[number() % (unsigned)n]);
+        }
+    }
+    printf("twins: %d games, %lu positions, %lu calls, no difference\n", games, positions, calls);
+    return count ? 0 : 1;
+}

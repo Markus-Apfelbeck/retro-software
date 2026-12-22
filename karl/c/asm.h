@@ -5,9 +5,19 @@
  * itself. KARL_ASM switches all of them on. KARL_ASM_CHECK runs each routine that is on beside its C on every call and
  * stops the program at the first difference.
  *
+ * tests/faults.py plants faults in the assembly and expects that check to find them.
+ *
  * Our own code, MIT licence.
  */
 #ifndef KARL_ASM_H
 #define KARL_ASM_H
+
+#ifdef KARL_ASM
+#define KARL_ASM_ENPRISE        /* en_prise(): p6/exchange.S */
+#define KARL_ASM_SEEGE          /* see_ge(): p6/exchange.S */
+#endif
+
+/* Arguments in EAX, EDX and ECX (p6/p6.h). */
+#define KARL_P6CALL __attribute__((regparm(3)))
 
 #endif

@@ -264,6 +264,7 @@ int see(Board *b, u32 m)
  * in see(), so the answer is see()'s; with SEE_GE_CHECK, see_ge() runs see() beside itself
  * on every call and aborts on a difference.
  */
+#if !defined(KARL_ASM_SEEGE) || defined(KARL_ASM_CHECK)
 static int see_ge_scan_c(Board *b, u32 m, int t)
 {
     int lifted[34], liftedp[34];
@@ -282,7 +283,7 @@ static int see_ge_scan_c(Board *b, u32 m, int t)
     bound = gain0 - t;      /* the condition: max(0, U_1) <= bound */
     if (bound < 0)
         return 0;
-    if (on_square - bound <= 0)
+    if (on_square <= bound)
         return 1;           /* even losing the piece on 'to' keeps the balance at t */
 
     for (i = 0; i < 8; i++) {
@@ -302,6 +303,14 @@ static int see_ge_scan_c(Board *b, u32 m, int t)
     upper = 1;              /* the condition on max(0, U_k+1): "<= bound" (1) or ">= bound" (0) */
     side ^= 1;
     for (;;) {
+        /*
+         * U_k+1 <= on_square, the piece that recapture k+1 would win, so that piece alone can settle the condition:
+         * "<= bound" holds, or ">= bound" fails, whether there is a recapture or not.
+         */
+        if (upper ? on_square <= bound : on_square < bound) {
+            answer = upper;
+            break;
+        }
         /* Recapture k+1 exists? If not, max(0, U_k+1) = 0. */
         s = k < 31 ? see_attacker(b, to, side, &r) : NO_SQ;
         if (s != NO_SQ && KIND(SQUARES(b)[s]) == KING) {
@@ -321,10 +330,6 @@ static int see_ge_scan_c(Board *b, u32 m, int t)
         bound = on_square - bound;
         upper = !upper;
         on_square = piece_value[KIND(SQUARES(b)[s])];
-        if (upper ? bound < 0 : bound <= 0) {
-            answer = !upper;
-            break;
-        }
         if (KIND(SQUARES(b)[s]) != KING) {
             lifted[n] = s;
             liftedp[n++] = SQUARES(b)[s];
@@ -337,30 +342,53 @@ static int see_ge_scan_c(Board *b, u32 m, int t)
         SQUARES(b)[lifted[i]] = liftedp[i];
     return answer;
 }
+#endif
 
-#define see_ge_scan see_ge_scan_c
-
-#ifdef SEE_GE_CHECK
+#if defined(KARL_ASM_CHECK) || defined(SEE_GE_CHECK)
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+/* The check builds (asm.h): stop at the first difference, with what is needed to see it again. */
+static void differ(const Board *b, const char *routine, const char *arguments, int p6, int c)
+{
+    char fen[100];
+    get_fen(b, fen);
+    fprintf(stderr, "%s: %d, C %d, %s, %s\n", routine, p6, c, arguments, fen);
+    abort();
+}
 #endif
 
+#if defined(KARL_ASM_SEEGE) && defined(KARL_ASM_CHECK)
+/* The routine beside its C: the same answer, and the board's squares as they were. */
+int KARL_P6CALL see_ge_p6(Board *b, u32 m, int t);
 int see_ge(Board *b, u32 m, int t)
 {
-#ifdef SEE_GE_CHECK
-    int fast = see_ge_scan(b, m, t), full = see(b, m) >= t;
-    if (fast != full) {
-        char fen[100], mv[6];
-        get_fen(b, fen);
+    int before[sizeof b->squares / sizeof b->squares[0]], c, p6, moved;
+    char mv[24];
+    c = see_ge_scan_c(b, m, t);
+    memcpy(before, b->squares, sizeof before);
+    p6 = see_ge_p6(b, m, t);
+    moved = memcmp(before, b->squares, sizeof before) != 0;
+    if (p6 != c || moved) {
+        memcpy(b->squares, before, sizeof before);
         move_to_uci(m, mv);
-        fprintf(stderr, "see_ge: %d, see %d, t %d, %s %s\n", fast, see(b, m), t, mv, fen);
-        abort();
+        sprintf(mv + strlen(mv), " t %d", t);
+        differ(b, moved ? "see_ge (board changed)" : "see_ge", mv, p6, c);
     }
-    return fast;
-#else
-    return see_ge_scan(b, m, t);
-#endif
+    return c;
 }
+#elif !defined(KARL_ASM_SEEGE)
+int see_ge(Board *b, u32 m, int t)
+{
+    int answer = see_ge_scan_c(b, m, t);
+#ifdef SEE_GE_CHECK
+    if (answer != (see(b, m) >= t))
+        differ(b, "see_ge against see", "", answer, !answer);
+#endif
+    return answer;
+}
+#endif
 
 static const int diag_steps[4] = { 15, 17, -15, -17 };
 static const int line_steps[4] = { 1, -1, 16, -16 };
@@ -461,6 +489,20 @@ int en_prise_c(Board *b, int s)
     }
     return enemy && !own;
 }
+
+#if defined(KARL_ASM_ENPRISE) && defined(KARL_ASM_CHECK)
+int KARL_P6CALL en_prise_p6(Board *b, int s);
+int en_prise(Board *b, int s)
+{
+    int c = en_prise_c(b, s), p6 = en_prise_p6(b, s);
+    char square[16];
+    if (p6 != c) {
+        sprintf(square, "square %d", s);
+        differ(b, "en_prise", square, p6, c);
+    }
+    return c;
+}
+#endif
 
 /*
  * Does the piece on s (just moved there; the side to move is the other side) attack a piece of

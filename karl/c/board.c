@@ -2,9 +2,11 @@
  * board.c -- Karl, the engine core: tables, FEN, make/unmake, attack test.
  * Our own code, MIT licence. See board.h for the representation.
  */
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "board.h"
+#include "p6/layout.h"
 
 PieceSquare piece_sq[16][128];
 u32 z_castle_lo[16], z_castle_hi[16];
@@ -32,6 +34,8 @@ int castle_mask[128];
  * [^sm]: Guy L. Steele Jr., Doug Lea and Christine H. Flood, "Fast Splittable Pseudorandom
  *   Number Generators", OOPSLA 2014, 453-472.
  */
+KARL_LAYOUT_CHECKS;
+
 static u64 rng_state;
 static u64 rng64(void)
 {
