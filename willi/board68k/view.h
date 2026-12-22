@@ -19,10 +19,11 @@ typedef struct {
     const char *name[2];                /* White's and Black's name and time used */
     char time[2][10];
     char move[VIEW_ROWS][12];           /* the last pairs of moves, the newest last */
+    char level[32];                     /* the engine's time a move, on a button */
     char line[VIEW_COLUMNS + 1];
 } View;
 
-enum { EV_KEY, EV_SQUARE, EV_CHOICE, EV_NEW, EV_NONE, EV_END, EV_QUIT };
+enum { EV_KEY, EV_SQUARE, EV_CHOICE, EV_NEW, EV_NONE, EV_END, EV_QUIT, EV_LEVEL };
 typedef struct { int kind, value; } ViewEvent;  /* the key, the square, or the piece chosen: 'q', 'r', 'b', 'n' */
 
 int view_open(void);                    /* 0: no screen to be had */

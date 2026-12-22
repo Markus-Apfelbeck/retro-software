@@ -20,6 +20,8 @@
 #define BUTTON_W 72
 #define BUTTON_H 26
 #define QUIT_X (SIDE_X + 80)
+#define LEVEL_Y (BUTTON_Y + 34)
+#define LEVEL_W (QUIT_X + BUTTON_W - SIDE_X)
 #define LINE_Y 460
 
 static const char pieces[] = "PNBRQK";  /* the order of pieces.h */
@@ -121,10 +123,10 @@ static void draw_labels(int flip)
     }
 }
 
-static void draw_button(int x, const char *s)
+static void draw_button(int x, int y, int w, const char *s)
 {
-    screen_fill(INK_BUTTON, x, BUTTON_Y, BUTTON_W, BUTTON_H);
-    screen_text(INK_WHITE, x + (BUTTON_W - 8 * (int)strlen(s)) / 2, BUTTON_Y + 5, s);
+    screen_fill(INK_BUTTON, x, y, w, BUTTON_H);
+    screen_text(INK_WHITE, x + (w - 8 * (int)strlen(s)) / 2, y + 5, s);
 }
 
 void view_redraw(void)
@@ -137,9 +139,11 @@ void view_show(const View *v)
     int i, turn = fresh || v->flip != shown.flip;
     if (fresh) {
         screen_fill(INK_GROUND, 0, 0, SCREEN_W, SCREEN_H);
-        draw_button(SIDE_X, "New game");
-        draw_button(QUIT_X, "Quit");
+        draw_button(SIDE_X, BUTTON_Y, BUTTON_W, "New game");
+        draw_button(QUIT_X, BUTTON_Y, BUTTON_W, "Quit");
     }
+    if (fresh || strcmp(v->level, shown.level) != 0)
+        draw_button(SIDE_X, LEVEL_Y, LEVEL_W, v->level);
     if (turn) {
         memset(square_shown, 0, sizeof square_shown);
         draw_labels(v->flip);
@@ -190,6 +194,8 @@ void view_wait(ViewEvent *e)
         e->kind = EV_NEW;
     } else if (y >= BUTTON_Y && y < BUTTON_Y + BUTTON_H && x >= QUIT_X && x < QUIT_X + BUTTON_W) {
         e->kind = EV_QUIT;
+    } else if (y >= LEVEL_Y && y < LEVEL_Y + BUTTON_H && x >= SIDE_X && x < SIDE_X + LEVEL_W) {
+        e->kind = EV_LEVEL;
     } else if (x >= BOARD_X && x < BOARD_X + 8 * SQ_SIZE && y >= BOARD_Y && y < BOARD_Y + 8 * SQ_SIZE) {
         int column = (x - BOARD_X) / SQ_SIZE, row = (y - BOARD_Y) / SQ_SIZE;
         if (is_offer(&shown, column, row)) {

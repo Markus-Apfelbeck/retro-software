@@ -102,7 +102,7 @@ ENDS = [
 ]
 
 
-NEW_GAME, QUIT = "click 500 340", "click 590 340"
+NEW_GAME, QUIT, LEVEL = "click 500 340", "click 590 340", "click 550 375"
 
 
 def click(square, flip=False):
@@ -248,6 +248,12 @@ def main(argv):
                            capture_output=True, text=True, timeout=3600)
         report(r.returncode == 0 and "d2d4" not in r.stdout and
                ("line Click again to leave the game." in r.stdout) == (clicks == 2), "board: left by its button, clicked %d" % clicks)
+
+    texts = subprocess.run(cmd + ["board", "-t", "8", "-c", "none"], input="\n".join([LEVEL] * 5 + ["type depth 4", LEVEL, "type quit"]) + "\n",
+                           capture_output=True, text=True, timeout=3600).stdout.split("\n")
+    levels = [t[6:] for t in texts if t.startswith("level ")]
+    want = ["%d s a move" % t for t in (8, 15, 30, 60, 180, 5)] + ["Depth 4", "5 s a move"]
+    report(levels == want, "board: the time a move by its button: %s" % ", ".join(levels))
 
     print("board68k/test.py: %s" % ("all cases pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
