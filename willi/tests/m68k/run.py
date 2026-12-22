@@ -12,7 +12,7 @@ on tools/m68k-run's processor models:
   68040          the default configuration and the 68020-040 routine set
 
 Each processor runs three builds of the same sources, in the profile c/config.h gives it (the
-68000 and 68010 Willi II.1 light, the 68020 to 68040 Willi III.2, the full profile):
+68000 and 68010 Willi II.1 light, the 68020 to 68040 Willi III.3, the full profile):
   c      the C alone                                           bench d4
   check  the routines with their C beside them on every call   bench d4 (a difference stops it)
          (-DASM68K -DASM68K_CHECK)
@@ -57,9 +57,9 @@ VERIFY_FENS = [
 # address error; -fno-store-merging keeps the stores as written.
 TARGETS = {
     "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000", "version": "Willi II.1 light"},
-    "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.2"},
-    "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi III.2"},
-    "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III.2"},
+    "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.3"},
+    "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi III.3"},
+    "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III.3"},
     "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64"], "set": "68000",
                    "version": "Willi II.1 light", "table": "HashKB=64", "variants": ["asm"]},
     "68000-willi1": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX", "-DWILLI_PROFILE=0"], "set": "68000",
@@ -218,7 +218,7 @@ def main():
         print("  68000 (exact), Willi II.1 light in a %s machine, 64 KB table: %.0f; the program %d bytes, the heap"
               " (the table) %d, the stack at most %d, %d of %d bytes unused" % (ram, cn, image, heap, stack,
                                                                                total - image - heap - stack, total))
-    print("m68k: Willi II.1 light on the 68000 and 68010, Willi III.2 on the 68020, 68030 and 68040, Willi I beside"
+    print("m68k: Willi II.1 light on the 68000 and 68010, Willi III.3 on the 68020, 68030 and 68040, Willi I beside"
           " its C: %s" % ("every build node for node the host's" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
 
