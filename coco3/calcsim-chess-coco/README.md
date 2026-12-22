@@ -1,4 +1,4 @@
-# CalcSim Chess CoCo 2026.1
+# CalcSim Chess CoCo 2026.2
 
 A chess program for the Tandy Color Computer 3 with 128 KB or more. It shows a board of 320 x 192 pixels in 16 colours, both clocks, the
 list of moves, and what its engine has found. Moves are typed. It comes as a disk that serves every Color Computer 3, and as
@@ -55,9 +55,9 @@ The program asks the machine whether an RGB monitor is plugged in and chooses it
 
 | File | What |
 |---|---|
-| `../images/calcsim-chess-coco-2026.1.dsk` | the disk, 35 tracks, for either processor |
-| `../images/calcsim-chess-coco-2026.1-68b09e.rom` | the cartridge file for the machine as sold, 32 KB |
-| `../images/calcsim-chess-coco-2026.1-hd6309.rom` | the cartridge file for a machine with an HD6309, 32 KB |
+| `../images/calcsim-chess-coco-2026.2.dsk` | the disk, 35 tracks, for either processor |
+| `../images/calcsim-chess-coco-2026.2-68b09e.rom` | the cartridge file for the machine as sold, 32 KB |
+| `../images/calcsim-chess-coco-2026.2-hd6309.rom` | the cartridge file for a machine with an HD6309, 32 KB |
 
 Their SHA-256 are in `../images/SHA256SUMS`.
 
@@ -67,16 +67,17 @@ Measured on the project's processor models without video, 150 middle-game positi
 
 | | Clocks a node | Nodes a second at 1.79 MHz |
 |---|---:|---:|
-| 68B09E | 2,883 | 621 |
-| HD6309 | 2,435 | 735 |
+| 68B09E | 2,677 | 669 |
+| HD6309 | 2,274 | 787 |
 
-These are speeds, not playing strength. No figure for its strength exists yet.
+2026.1 took 2,883 and 2,435 clocks for the same nodes. These are speeds, not playing strength. No figure for its strength exists yet.
 
 ## What it does not have
 
 - no opening book, and no thinking on the opponent's time
 - the clocks count sixty to the second; on a PAL machine with 50 fields a second they run slow. PAL machines have not been tried
 - the hash table is the same small one on every machine; 512 KB bring nothing yet
+- a long game takes its time to come back from the disk, because every move is made again: about ten seconds for 100 half-moves
 - a write-protected disk should give the message "Write protected"; this has not been tried
 
 ## How it was checked

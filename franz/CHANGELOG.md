@@ -4,6 +4,12 @@ A version of Franz names a search, not a build: it is defined by the signatures 
 the machine code must search it node for node. A change of play makes a new version only after a registered self-play test
 against the version before.
 
+## Franz I, faster (CalcSim Chess CoCo 2026.2, December 2026)
+
+- The same search, node for node, in fewer clocks: 2,677 a node on the 68B09E and 2,274 on the HD6309, where 2026.1 took 2,883 and
+  2,435 (`DESIGN.md`, section 6, has the changes).
+- No game of a registered test has been played.
+
 ## Franz I (CalcSim Chess CoCo 2026.1, December 2026)
 
 - The search is LEO VII.4's (reference in C, node for node LEO's own core on 1,269 positions), with two corrections:
