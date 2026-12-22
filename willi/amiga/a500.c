@@ -612,12 +612,21 @@ static int command(char *line)
 
 /* ---- the drawn board ---- */
 
+/* Hours, minutes and seconds, "0:02:15"; the hours stop at 9. */
 static void time_text(char *out, long ms)
 {
-    long s = ms / 1000;
+    static const char form[] = "0:00:00";
+    static const int unit[] = { 3600, 0, 600, 60, 0, 10, 1 };
+    long s = ms > 0 ? ms / 1000 : 0;
+    int i;
     if (s > 9 * 3600L + 3599)
         s = 9 * 3600L + 3599;
-    sprintf(out, "%ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
+    strcpy(out, form);
+    for (i = 0; form[i]; i++)
+        if (unit[i]) {
+            out[i] = (char)('0' + s / unit[i]);
+            s %= unit[i];
+        }
 }
 
 /* The last pairs of moves, White's at the left, the newest on the lowest row; a game that Black began starts

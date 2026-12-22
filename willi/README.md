@@ -162,7 +162,7 @@ program for the same reason. The DS90's program keeps the light profile
 as it is until the options are measured at that machine's own table and budget. The light profile is also the one measured as the
 stronger at equal time on the 68000.
 
-**Memory.** The program is 133,168 bytes of code and 211,420 bytes of uninitialised data (the
+**Memory.** The program is 133,292 bytes of code and 211,420 bytes of uninitialised data (the
 board, the pawn table, the search's tables); it takes a stack of 96 KB from the system for itself
 and the transposition table from the heap. The table is 256 KB (`-DWILLI_TT_KB=256`): what the
 megabyte leaves room for beside Kickstart, the CLI and the program, with about 250 KB still free
