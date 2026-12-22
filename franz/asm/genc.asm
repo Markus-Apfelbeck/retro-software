@@ -103,14 +103,13 @@ CJ\1    LDB >PL+FIRST+\1        ; (a pawn's copy: BRA to its own part instead)
         ENDIF
         JMP >GRET               ; (operand written by PATCHG)
 .p\@    LDB >PL+FIRST+\1        ; a pawn: its two captures are looked at in place
-        BMI .n\@
         LDX #BRD
         ABX
         CMPB #RANK7
         IF UP>0
-        BHS .c\@                ; before its last rank it may queen
+        BHS .c\@                ; before its last rank it may queen; a captured one, $80, goes the same way
         ELSE
-        BLO .c\@
+        BLT .c\@
         ENDIF
         LDA UP-1,X              ; both in one test: their colour bits together
         ORA UP+1,X
@@ -163,13 +162,15 @@ CPAWN   LDB <GFROM
         IF UP>0
         BHS CPROMO
         ELSE
-        BLO CPROMO
+        BLT CPROMO
         ENDIF
         PROBE1 UP-1,#1
         PROBE1 UP+1,#1
         BACK
 ; a pawn before its last rank: the general generator, with the real stack
-CPROMO  STS <SEND
+CPROMO  TSTB
+        BMI CPR2                ; captured
+        STS <SEND
         LDS >SAVES
         LDB ,X
         STB <GSLOT
@@ -195,7 +196,7 @@ CPR1    EQU *
         ENDIF
         STS >SAVES
         LDS <SEND
-        BACK
+CPR2    BACK
 
 ; A knight's or a king's squares seldom hold an enemy: four or eight are asked at once, by their colour bits together.
 CKNIGHT LDB 33,X
