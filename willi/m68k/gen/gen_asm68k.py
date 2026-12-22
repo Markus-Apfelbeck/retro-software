@@ -2493,16 +2493,121 @@ def genfull000():
     return "\n".join(L) + "\n"
 
 
+def mop_up(a, b, d7, tmp, sum_, aux, out):
+    """The mop-up term of eval.c eval_sums() for a board (address register b) on which at least one
+    side has no pawns: added to d7, the end-game sum; then on to the label out.
+
+    The C multiplies: four material values by two counts each, and the centre and king distances
+    by their weights, ten products of 32 bits. Here every product is read from a table that
+    eval_init() builds from the same weights: mop_material[kind][count difference + 16],
+    mop_edge[square] and mop_kings[square difference + 119]. Kinds of equal count, the common
+    case, cost a compare. White's surplus in pieces is Black's deficit, so one sum serves both
+    sides, and only one of them can be a rook ahead."""
+    Lo = LAYOUT
+
+    def index(op, disp, dst):
+        """op aux@(disp + 2 * tmp),dst; the 68000 has no scaled index."""
+        if T68000:
+            a("\taddl %s,%s" % (tmp, tmp))
+            a("\t%s %s@(%d,%s:l),%s" % (op, aux, disp, tmp, dst))
+        else:
+            a("\t%s %s@(%d,%s:l:2),%s" % (op, aux, disp, tmp, dst))
+
+    a("\tlea _mop_material+%d,%s" % (2 * 64 + 32, aux))   # row 2 (rooks), difference 0
+    a("\tmoveq #0,%s" % sum_)
+    for k in range(2, 6):                                # knight .. queen
+        a("\tmoveq #0,%s" % tmp)
+        a("\tmoveb %s@(%d),%s" % (b, Lo["B_COUNT"] + 4 * k + 3, tmp))
+        a("\tsubb %s@(%d),%s" % (b, Lo["B_COUNT"] + 4 * (8 + k) + 3, tmp))
+        a("\tjeq Lev_mk%d" % k)
+        a("\textw %s" % tmp)
+        a("\textl %s" % tmp)
+        index("addw", 64 * (k - 4), sum_)
+        a("Lev_mk%d:" % k)
+    a("\textl %s" % sum_)
+    for c in (0, 1):                                     # the side ahead
+        o = 1 - c
+        nxt = "Lev_mop1" if c == 0 else out
+        if c == 1:
+            a("\tnegl %s" % sum_)
+        a("\tcmpl _W+16,%s" % sum_)                     # W.material[ROOK]
+        a("\tjlt %s" % nxt)
+        a("\ttstb %s@(%d)" % (b, Lo["B_COUNT"] + 4 * (8 * o + 1) + 3))   # the other side's pawns
+        a("\tjne %s" % out)
+        a("\tlea _mop_edge,%s" % aux)
+        a("\tmovel %s@(%d),%s" % (b, Lo["B_KING"] + 4 * o, tmp))
+        index("movew", 0, sum_)
+        a("\textl %s" % sum_)
+        a("\t%s %s,%s" % ("addl" if c == 0 else "subl", sum_, d7))
+        a("\tmovel %s@(%d),%s" % (b, Lo["B_KING"] + 4 * o, tmp))
+        a("\tsubl %s@(%d),%s" % (b, Lo["B_KING"] + 4 * c, tmp))
+        a("\tlea _mop_kings+238,%s" % aux)
+        index("movew", 0, sum_)
+        a("\textl %s" % sum_)
+        a("\t%s %s,%s" % ("addl" if c == 0 else "subl", sum_, d7))
+        a("\tjra %s" % out)
+        if c == 0:
+            a("Lev_mop1:")
+
+
+def pawn_ending(a, b, pe, d7, tmp, n, cnt, aux, base):
+    """The pawn-ending terms of eval.c eval_sums() (only kings and pawns on the board), added to
+    d7: 64 for each pawn of the difference, and 512 for each passer that the defending king
+    cannot catch (the rule of the square: its distance to the queening square, from king_dist[],
+    is more than the passer's moves, one more when the defender is to move)."""
+    Lo = LAYOUT
+    a("\tmovel %s@(%d),%s" % (b, Lo["B_COUNT"] + 4 * 1, tmp))
+    a("\tsubl %s@(%d),%s" % (b, Lo["B_COUNT"] + 4 * 9, tmp))
+    a("\tasll #6,%s" % tmp)
+    a("\taddl %s,%s" % (tmp, d7))
+    a("\tlea _king_dist,%s" % base)
+    for c in (0, 1):
+        o = 1 - c
+        t = "Lev_sq%d" % c
+        a("\tmoveq #0,%s" % cnt)
+        a("\tmoveb %s@(%d),%s" % (pe, PE["npass"] + c, cnt))
+        a("\tjeq %s_end" % t)
+        a("\tlea %s@(%d),%s" % (pe, PE["passer"] + 8 * c, aux))
+        a("\tsubql #1,%s" % cnt)
+        a("%s_loop:" % t)
+        a("\tmoveq #0,%s" % n)
+        a("\tmoveb %s@+,%s" % (aux, n))                  # the passer; its stop square is one on
+        a("\tmoveq #7,%s" % tmp)
+        a("\tandl %s,%s" % (n, tmp))                     # its file
+        a("\tlsrw #4,%s" % n)                           # its rank 0..7
+        if c == 0:
+            a("\taddl #112,%s" % tmp)                   # the queening square
+            a("\tsubqw #7,%s" % n)
+            a("\tnegw %s" % n)
+        # n = 8 - r, r the stop square's relative rank: 7 - the pawn's own
+        a("\tcmpw #4,%s" % n)
+        a("\tjgt %s_next" % t)                          # r < 4: not yet on the 5th rank
+        a("\tsubl %s@(%d),%s" % (b, Lo["B_KING"] + 4 * o, tmp))
+        a("\tmoveb %s@(119,%s:l),%s" % (base, tmp, tmp))
+        a("\textw %s" % tmp)
+        a("\tsubw %s,%s" % (n, tmp))                     # distance - n
+        a("\tcmpb #%d,%s@(%d)" % (c, b, Lo["B_SIDE"] + 3))
+        a("\tjeq %s_own" % t)
+        a("\tsubqw #1,%s" % tmp)                        # the defender to move
+        a("%s_own:" % t)
+        a("\ttstw %s" % tmp)
+        a("\tjle %s_next" % t)
+        a("\t%s #512,%s" % ("addl" if c == 0 else "subl", d7))
+        a("%s_next:" % t)
+        a("\tdbra %s,%s_loop" % (cnt, t))
+        a("%s_end:" % t)
+
+
 def evaluate68k():
-    """int evaluate_68k(const Board *b): eval.c evaluate_c() when both sides have pawns (so the
-    mop-up term is 0 and KPK cannot apply), PawnEndings does not apply (it is off, or the phase is
-    not 0), and none of Willi II's eval_mobility, eval_king_attack, eval_piece_terms is on;
-    PasserKings is computed here. Otherwise a jump to evaluate_c before anything is done."""
+    """int evaluate_68k(const Board *b): eval.c evaluate_c() when none of Willi II's eval_mobility,
+    eval_king_attack, eval_piece_terms is on, but for king and pawn against king, which the C looks up
+    in its bitbase. The common case, pawns on both sides and a piece on the board, runs straight through;
+    the end games are out of line (mop_up(), pawn_ending(); 22 Dec 2026)."""
     Lo = LAYOUT
     L = []
     a = L.append
-    a("| evaluate_68k(b): eval.c evaluate_c() for the common case (pawns on both sides, PawnEndings")
-    a("| not at phase 0, no C-only Willi II term on); every other position jumps to the C.")
+    a("| evaluate_68k(b): eval.c evaluate_c() for every position but king and pawn")
+    a("| against king, with no C-only Willi II term on; those jump to the C.")
     a("| Generated by m68k/gen/gen_asm68k.py;")
     a("| do not edit.")
     a("| a0 board, a1 squares, a2 pawn entry, a3 weights; d6 mg, d7 eg (White minus Black),")
@@ -2512,13 +2617,12 @@ def evaluate68k():
     a("\t.globl _evaluate_68k")
     a("_evaluate_68k:")
     a("\tmovel sp@(4),a0")
-    # KPK needs no test: a KPK position has pawns on one side only and goes to the C below.
-    # PasserKings is computed here (after the side terms); PawnEndings only matters at phase 0
-    # (Willi II, 17 Dec 2026).
+    # PasserKings is computed here (after the side terms); PawnEndings only matters at phase 0,
+    # and so does KPK, which Lev_p0 tests (Willi II, 17 and 22 Dec 2026).
     a("\ttstl _eval_pawn_endings")
     a("\tjeq Lev_pe")
     a("\ttstl a0@(%d)" % Lo["B_PHASE"])
-    a("\tjeq _evaluate_c")
+    a("\tjeq Lev_p0")
     a("Lev_pe:")
     a("\ttstl _eval_mobility")                         # Willi II terms (17 Dec 2026): the C
     a("\tjne _evaluate_c")
@@ -2527,9 +2631,9 @@ def evaluate68k():
     a("\ttstl _eval_piece_terms")
     a("\tjne _evaluate_c")
     a("\ttstl a0@(%d)" % (Lo["B_COUNT"] + 4 * 1))     # white pawns
-    a("\tjeq _evaluate_c")
+    a("\tjeq Lev_np")
     a("\ttstl a0@(%d)" % (Lo["B_COUNT"] + 4 * 9))     # black pawns
-    a("\tjeq _evaluate_c")
+    a("\tjeq Lev_np")
     a("\tmoveml #0x3f38,sp@-")                          # d2-d7, a2-a4: 9 registers
     # the pawn entry
     # the index: pkey_lo & pawn_mask, the C's mask (a short: the table's size is the build's,
@@ -2566,6 +2670,7 @@ def evaluate68k():
     a("\taddl a2@(%d),d6" % PE["mg"])
     a("\tmovel a0@(%d),d7" % (Lo["B_PSQ"] + 4))
     a("\taddl a2@(%d),d7" % PE["eg"])
+    a("Lev_go:")
     for c in (0, 1):
         o = 1 - c
         back, fwd = (0, 16) if c == 0 else (7, -16)
@@ -2666,6 +2771,7 @@ def evaluate68k():
     # passer whose stop square S lies on the 5th rank or beyond (relative rank r >= 4), eg gains
     # (2 x the defending king's distance to S - the own king's) << (r - 3); distances from
     # king_dist[], indexed by the 0x88 difference + 119.
+    a("Lev_ps:")
     a("\ttstl _eval_passer_kings")
     a("\tjeq Lev_pkend")
     a("\tlea _king_dist,a4")
@@ -2763,6 +2869,64 @@ def evaluate68k():
     a("\tmovel d6,d0")
     a("\tmoveml sp@+,#0x1cfc")
     a("\trts")
+    # Out of line: the end games (22 Dec 2026). A side without pawns: the mop-up term is added to
+    # the end-game sum before the rest of the terms, so the common case has no test for it.
+    a("Lev_np:")
+    a("\ttstl a0@(%d)" % Lo["B_PHASE"])
+    a("\tjeq _evaluate_c")                             # PawnEndings off at phase 0: KPK is the C's
+    a("\tmoveml #0x3f38,sp@-")
+    a("\tjbsr Lev_entry")
+    mop_up(a, "a0", "d7", "d0", "d1", "a4", "Lev_go")
+    # Kings and pawns only. The king shield is skipped: the middle-game sum has no weight at
+    # phase 0.
+    a("Lev_p0:")
+    for opt in ("mobility", "king_attack", "piece_terms"):
+        a("\ttstl _eval_%s" % opt)
+        a("\tjne _evaluate_c")
+    a("\tmovel a0@(%d),d0" % Lo["B_PCOUNT"])
+    a("\taddl a0@(%d),d0" % (Lo["B_PCOUNT"] + 4))
+    a("\tsubql #3,d0")
+    a("\tjeq _evaluate_c")                             # KPK: the bitbase, in C
+    a("\tmoveml #0x3f38,sp@-")
+    a("\tjbsr Lev_entry")
+    pawn_ending(a, "a0", "a2", "d7", "d0", "d1", "d2", "a4", "a1")
+    a("\tjra Lev_ps")
+    # the pawn entry to a2, squares and weights to a1 and a3, the sums to d6 and d7
+    a("Lev_entry:")
+    a("\tmoveq #0,d0")
+    a("\tmovew a0@(%d),d0" % (Lo["B_PKEY"] + 2))
+    a("\tandw _pawn_mask,d0")
+    a("\tmovel d0,d1")
+    a("\tasll #5,d0")
+    a("\taddl d1,d1")
+    a("\taddl d1,d0")
+    a("\taddl d1,d1")
+    a("\taddl d1,d0")
+    a("\tlea _pawn_table,a2")
+    a("\taddal d0,a2")
+    a("\ttstb a2@(%d)" % PE["used"])
+    a("\tjeq Lev_efill")
+    a("\tmovel a0@(%d),d0" % Lo["B_PKEY"])
+    a("\tcmpl a2@(%d),d0" % PE["lo"])
+    a("\tjne Lev_efill")
+    a("\tmovel a0@(%d),d0" % (Lo["B_PKEY"] + 4))
+    a("\tcmpl a2@(%d),d0" % PE["hi"])
+    a("\tjeq Lev_ehit")
+    a("Lev_efill:")
+    a("\tmovel a0,d2")                                 # kept over the call
+    a("\tmovel a2,sp@-")
+    a("\tmovel a0,sp@-")
+    a("\tjbsr _eval_pawn_fill")
+    a("\taddql #8,sp")
+    a("\tmoveal d2,a0")
+    a("Lev_ehit:")
+    a("\tlea a0@(%d),a1" % Lo["B_SQ"])
+    a("\tlea _W,a3")
+    a("\tmovel a0@(%d),d6" % Lo["B_PSQ"])
+    a("\taddl a2@(%d),d6" % PE["mg"])
+    a("\tmovel a0@(%d),d7" % (Lo["B_PSQ"] + 4))
+    a("\taddl a2@(%d),d7" % PE["eg"])
+    a("\trts")
     if T68000:
         a("Lev_wide:")
         a("\tmoveml sp@+,#0x1cfc")
@@ -2816,8 +2980,8 @@ def evaluate000():
     L = []
     a = L.append
     SQ = Lo["B_SQ"]
-    a("| evaluate_68k(b): eval.c evaluate_c() for the common case (pawns on both sides, PawnEndings")
-    a("| not at phase 0, no C-only Willi II term on); every other position goes to the C. Written for the 68000 by")
+    a("| evaluate_68k(b): eval.c evaluate_c() for every position but king and pawn")
+    a("| against king, with no C-only Willi II term on; those go to the C. Written for the 68000 by")
     a("| m68k/gen/gen_asm68k.py; do not edit.")
     a("| Register entry _evaluate_68k_r (docs/ABI.md): a4 the board, the score back in d0; it")
     a("| changes only d0-d3 and a0-a2. d2 mg, d3 eg (White minus Black), a2 the pawn entry;")
@@ -2835,13 +2999,12 @@ def evaluate000():
     a("\t.globl _evaluate_68k_r")
     a("| the register entry")
     a("_evaluate_68k_r:")
-    # Willi II (17 Dec 2026): KPK needs no test (a KPK position has pawns on one side only and
-    # goes to the C below); PasserKings is computed here (out of line, Lev_pk); PawnEndings
-    # sends only phase-0 positions to the C; Mobility, KingAttack and PieceTerms are the C's.
+    # PasserKings is computed here (out of line, Lev_pk), as are the end games (Lev_np, a side
+    # without pawns; Lev_p0, kings and pawns); Mobility, KingAttack and PieceTerms are the C's.
     a("\ttstl _eval_pawn_endings")
     a("\tjeq Lev_pe")
     a("\ttstl a4@(%d)" % Lo["B_PHASE"])
-    a("\tjeq Lev_c")
+    a("\tjeq Lev_p0")
     a("Lev_pe:")
     a("\ttstl _eval_mobility")
     a("\tjne Lev_c")
@@ -2850,9 +3013,9 @@ def evaluate000():
     a("\ttstl _eval_piece_terms")
     a("\tjne Lev_c")
     a("\ttstb a4@(%d)" % (Lo["B_COUNT"] + 4 * 1 + 3))   # white pawns (at most 8: the low byte)
-    a("\tjeq Lev_c")
+    a("\tjeq Lev_np")
     a("\ttstb a4@(%d)" % (Lo["B_COUNT"] + 4 * 9 + 3))   # black pawns
-    a("\tjeq Lev_c")
+    a("\tjeq Lev_np")
     # the pawn entry: pawn_table[pkey_lo & pawn_mask], 38 bytes an entry (the mask is the C's:
     # the table's size is the build's, config.h WILLI_PAWN_ENTRIES; 18 Dec 2026)
     a("\tmovew a4@(%d),d0" % (Lo["B_PKEY"] + 2))
@@ -2873,6 +3036,7 @@ def evaluate000():
     a("\taddl a2@(%d),d2" % PE["mg"])
     a("\tmovel a4@(%d),d3" % (Lo["B_PSQ"] + 4))
     a("\taddl a2@(%d),d3" % PE["eg"])
+    a("Lev_go:")
     # file_nibbles[] of each side's pawn files: White's to a0, Black's to a1
     a("\tlea _file_nibbles,a0")
     for c, dst in ((0, "d1"), (1, "a1")):
@@ -2958,6 +3122,7 @@ def evaluate000():
             a("\t%s _W+%d,d2" % (sub, W_OFF["shield_none"]))
             a(nxt + ":")
         a("%s_end:" % t)
+    a("Lev_ps:")
     a("\ttstl _eval_passer_kings")
     a("\tjne Lev_pk")
     a("Lev_pkr:")
@@ -3053,6 +3218,52 @@ def evaluate000():
         a("%s_end:" % t)
     a("\tmoveml sp@+,#0x0070")
     a("\tjra Lev_pkr")
+    # Out of line: the end games (22 Dec 2026). A side without pawns: the mop-up term is added to
+    # the end-game sum before the rest of the terms, so the common case has no test for it.
+    a("Lev_np:")
+    a("\ttstl a4@(%d)" % Lo["B_PHASE"])
+    a("\tjeq Lev_c")                                   # PawnEndings off at phase 0: KPK is the C's
+    a("\tjbsr Lev_entry")
+    mop_up(a, "a4", "d3", "d0", "d1", "a0", "Lev_go")
+    # Kings and pawns only. The middle-game sum has no weight at phase 0 and is left at 0.
+    a("Lev_p0:")
+    for opt in ("mobility", "king_attack", "piece_terms"):
+        a("\ttstl _eval_%s" % opt)
+        a("\tjne Lev_c")
+    a("\tmoveb a4@(%d),d0" % (Lo["B_PCOUNT"] + 3))
+    a("\taddb a4@(%d),d0" % (Lo["B_PCOUNT"] + 7))
+    a("\tcmpb #3,d0")
+    a("\tjeq Lev_c")                                   # KPK: the bitbase, in C
+    a("\tjbsr Lev_entry")
+    pawn_ending(a, "a4", "a2", "d3", "d0", "d1", "d2", "a0", "a1")
+    a("\tmoveq #0,d2")
+    a("\tjra Lev_ps")
+    # the pawn entry to a2, the sums to d2 and d3
+    a("Lev_entry:")
+    a("\tmovew a4@(%d),d0" % (Lo["B_PKEY"] + 2))
+    a("\tandw _pawn_mask,d0")
+    a("\tmulu #%d,d0" % PE["size"])
+    a("\tlea _pawn_table,a2")
+    a("\taddal d0,a2")
+    a("\ttstb a2@(%d)" % PE["used"])
+    a("\tjeq Lev_efill")
+    a("\tmovel a4@(%d),d0" % Lo["B_PKEY"])
+    a("\tcmpl a2@(%d),d0" % PE["lo"])
+    a("\tjne Lev_efill")
+    a("\tmovel a4@(%d),d0" % (Lo["B_PKEY"] + 4))
+    a("\tcmpl a2@(%d),d0" % PE["hi"])
+    a("\tjeq Lev_ehit")
+    a("Lev_efill:")
+    a("\tmovel a2,sp@-")
+    a("\tmovel a4,sp@-")
+    a("\tjbsr _eval_pawn_fill")
+    a("\taddql #8,sp")
+    a("Lev_ehit:")
+    a("\tmovel a4@(%d),d2" % Lo["B_PSQ"])
+    a("\taddl a2@(%d),d2" % PE["mg"])
+    a("\tmovel a4@(%d),d3" % (Lo["B_PSQ"] + 4))
+    a("\taddl a2@(%d),d3" % PE["eg"])
+    a("\trts")
     a("Lev_c:")
     a("\tmovel a4,sp@-")
     a("\tjbsr _evaluate_c")
