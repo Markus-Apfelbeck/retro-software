@@ -3,7 +3,11 @@
 ## 2026.2
 
 A faster engine, still Franz I: it visits the same nodes and finds the same moves at the same depth. In the measurement of the README a
-node takes 7.2 % fewer clocks on the 68B09E and 6.6 % fewer on the HD6309. The program is otherwise unchanged. Games saved by 2026.1 can be loaded.
+node takes 7.2 % fewer clocks on the 68B09E and 6.6 % fewer on the HD6309. Games saved by 2026.1 can be loaded.
+
+A long game comes back sooner. Loading a game of 100 half-moves takes about two seconds, disk included; in 2026.1 it took 13 on the
+68B09E and 11 on the HD6309. Taking moves back and going on after RESET gain the same way. While it lasts, the line under the board's
+panel says "Saving the game", "Loading the game" or "Replaying the moves".
 
 ## 2026.1
 

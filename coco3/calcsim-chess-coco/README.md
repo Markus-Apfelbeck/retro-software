@@ -77,7 +77,6 @@ Measured on the project's processor models without video, 150 middle-game positi
 - no opening book, and no thinking on the opponent's time
 - the clocks count sixty to the second; on a PAL machine with 50 fields a second they run slow. PAL machines have not been tried
 - the hash table is the same small one on every machine; 512 KB bring nothing yet
-- a long game takes its time to come back from the disk, because every move is made again: about ten seconds for 100 half-moves
 - a write-protected disk should give the message "Write protected"; this has not been tried
 
 ## How it was checked
@@ -88,7 +87,7 @@ On the emulated machine with 128 KB, on both processors, from the disk and from 
   sides, en passant, the four promotions; every move, end and final position compared with the engine's reference in C
 - whole games of Franz against itself, to the end
 - RESET in the middle of a game; sounds; the colours for both kinds of display
-- games saved and loaded, also from one processor to the other; a full disk, a damaged game, an empty drive
+- games saved and loaded, also from one processor to the other and up to 200 half-moves long; a full disk, a damaged game, an empty drive
 - on the HD6309, an undefined instruction and a division by zero: the processor's trap leads back to the program
 - with 512 KB: a whole game and saving
 
