@@ -8,9 +8,11 @@
  * Kickstart, with the result it should have (22 Dec 2026).
  *
  * KickSlopStart 0.2.73 gives a key typed in this window to the AmigaDOS window behind it as well, where the lines
- * would stand at the prompt after the game. There, and only on that version, each Return typed here is followed by
- * reading one line from the console. Another version may have the fault mended, and the read would then wait for
- * ever; without it the worst is a prompt with old moves on it.
+ * would run as commands after the game. While the screen stands the console hands none over, and it keeps the
+ * first 63 characters only. So on that version, and on no other, screen_close() reads as many lines as Returns were
+ * typed among those 63; what is left of an unfinished line stands at the prompt. Another version may have the fault
+ * mended, and the read would then wait for a line that never comes; without the read the worst is a prompt that
+ * answers old moves with "unknown command".
  *
  * Our own code, MIT licence.
  */
@@ -93,6 +95,8 @@ static ULong graphics, intuition, screen, window, rastport;
 static ULong shapes;                    /* piece_masks and the g in chip memory, where the blitter reads */
 #define SHAPES_BYTES (sizeof piece_masks + 16)
 static int keys_reach_console;
+static int keys_typed, lines_typed;     /* lines_typed: those the console has whole */
+#define CONSOLE_KEEPS 63
 
 static ULong call(ULong base, long offset, long d0, ULong a0, ULong a1)
 {
@@ -162,6 +166,19 @@ int screen_open(void)
     return 1;
 }
 
+/* The lines that KickSlopStart's console has got from the keys typed here. */
+static void take_console_lines(void)
+{
+    char c[80];
+    while (lines_typed > 0) {
+        long n = amiga_read(amiga_input(), c, sizeof c);
+        if (n <= 0)
+            break;
+        if (c[n - 1] == '\n')
+            lines_typed--;
+    }
+}
+
 void screen_close(void)
 {
     if (window)
@@ -178,6 +195,8 @@ void screen_close(void)
     if (graphics)
         call(amiga_sysbase, CloseLibrary, 0, 0, graphics);
     window = screen = shapes = intuition = graphics = 0;
+    if (keys_reach_console)
+        take_console_lines();
 }
 
 static void pen(int ink)
@@ -217,16 +236,6 @@ void screen_text(int ink, int x, int y, const char *s)
     }
 }
 
-/* The line that KickSlopStart's console got from the keys typed here. */
-static void take_console_line(void)
-{
-    char c[80];
-    long n;
-    do
-        n = amiga_read(amiga_input(), c, sizeof c);
-    while (n > 0 && c[n - 1] != '\n');
-}
-
 /* The next message of the window: a key, 0 for a click, -1 for any other, -2 for none. */
 static int take_message(int *x, int *y)
 {
@@ -241,8 +250,10 @@ static int take_message(int *x, int *y)
     *y = *(short *)(m + MESSAGE_MOUSE_Y);
     call(amiga_sysbase, ReplyMsg, 0, 0, m);
     if (class == VANILLAKEY && code) {
-        if (code == 13 && keys_reach_console)
-            take_console_line();
+        if (keys_typed < CONSOLE_KEEPS) {
+            keys_typed++;
+            lines_typed += code == 13;
+        }
         return code;
     }
     return class == MOUSEBUTTONS && code == SELECTDOWN ? 0 : -1;

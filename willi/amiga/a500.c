@@ -618,17 +618,17 @@ static void time_text(char *out, long ms)
     sprintf(out, "%ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
 }
 
-/* The last pairs of moves, White's at the left; a game begun by Black starts with a gap. */
+/* The last pairs of moves, White's at the left, the newest on the lowest row; a game that Black began starts
+ * with a gap. */
 static void move_list(View *v)
 {
-    int rows = (moves_made + black_began + 1) / 2, first = rows > VIEW_ROWS ? rows - VIEW_ROWS : 0, i;
-    int n = 2 * first - black_began;
+    int i, n = 2 * ((moves_made + black_began + 1) / 2 - VIEW_ROWS) - black_began;
     for (i = 0; i < VIEW_ROWS; i++, n += 2) {
-        const char *white = n < 0 ? "..." : n < moves_made ? recent[n % (2 * VIEW_ROWS)] : "";
+        const char *white = n >= 0 ? recent[n % (2 * VIEW_ROWS)] : "...";
         const char *black = n + 1 < moves_made ? recent[(n + 1) % (2 * VIEW_ROWS)] : "";
-        sprintf(v->move[i], "%s%s%s", white, strlen(white) == 5 ? "" : " ", black);
-        if (n < 0 && !moves_made)
-            v->move[i][0] = 0;
+        v->move[i][0] = 0;
+        if (n >= -1 && moves_made)
+            sprintf(v->move[i], "%s%s%s", white, strlen(white) == 5 ? "" : " ", black);
     }
 }
 

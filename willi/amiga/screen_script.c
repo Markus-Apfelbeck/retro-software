@@ -76,6 +76,7 @@ int screen_wait(int *x, int *y)
             then_return = 0;
             return 13;
         }
+        next_key = "";                  /* not into the line now read */
         if (!fgets(script, sizeof script, stdin))
             return -1;
         if (strchr(script, '\n'))
