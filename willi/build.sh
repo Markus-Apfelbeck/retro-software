@@ -126,7 +126,7 @@ tail -1 build-a500/test.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.7-r2.adf
+A500_DISK=calcsim-chess-a500-2026.9.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }

@@ -25,6 +25,8 @@
  *                              free chip and other memory (each: in all/the largest block)
  *   willi play [-t SECS] [-d DEPTH] [-c white|black|none] [-H KB]
  *                              a game at the console (default 15 s a move, the engine Black)
+ *   willi board [the same]     the same game on a drawn board (view.c, screen.c), by mouse or by
+ *                              the commands below, typed on the board's bottom line
  *
  * In a game, one command a line:
  *   e2e4, e7e8q ...   the player's move (coordinates, the promotion piece as a letter); the

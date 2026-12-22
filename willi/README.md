@@ -40,8 +40,9 @@ tests/              signatures.json (the versions' signatures), check.py, the pe
 tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
                     for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py;
                     elf2hunk.py (an ELF to an AmigaOS load file) and mkadf.py (an AmigaDOS disk)
-amiga/              CalcSim Chess Amiga 500: the front end (a500.c), the AmigaOS layer (amigaos.s,
-                    amigaos.c), the linker script, build.py (program and disk) and test.py (its game)
+amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn board (view.c, screen.c, the
+                    pieces in pieces.h and pieces.py, screen_script.c for the tests), the AmigaOS layer
+                    (amigaos.s, amigaos.c), the linker script, build.py (program and disk) and test.py
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
                     ABI.md (the routines' C and register entries)
 build.sh, Makefile  the host build and every check
@@ -161,7 +162,7 @@ program for the same reason. The DS90's program keeps the light profile
 as it is until the options are measured at that machine's own table and budget. The light profile is also the one measured as the
 stronger at equal time on the 68000.
 
-**Memory.** The program is 122,876 bytes of code and 210,608 bytes of uninitialised data (the
+**Memory.** The program is 133,168 bytes of code and 211,420 bytes of uninitialised data (the
 board, the pawn table, the search's tables); it takes a stack of 96 KB from the system for itself
 and the transposition table from the heap. The table is 256 KB (`-DWILLI_TT_KB=256`): what the
 megabyte leaves room for beside Kickstart, the CLI and the program, with about 250 KB still free
@@ -213,21 +214,29 @@ call before: with 2 s a move, the time from the `go` key to the reply beyond the
 1.273 s to 0.524 s on the A500 model (mean of 8 moves from the start position; the text on the
 screen is the same, character for character).
 
-**Playing.** The disk starts `willi play`: the engine plays Black, 15 s a move. Moves are typed as
-`e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
+**Playing.** The disk starts `willi board`, a drawn board on a screen of its own: the engine plays Black,
+15 s a move. A click on a piece and a click on its square make a move; a pawn on the last rank is offered
+its four pieces; "New game" starts again. `willi play` is the same game with a printed board. In both,
+moves are typed as `e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
 `fen FEN`, `engine white|black|none`, `time S`, `depth D`, `position`, `board` and `quit`. The
 program announces checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient
-material. The board shows White's pieces as capitals and Black's as small letters in inverse video.
+material. The printed board shows White's pieces as capitals and Black's as small letters in inverse video.
 The disk runs on Kickstart 1.3 and on KickSlopStart, the free Kickstart. At the CLI, `willi bench D`, `willi benchnodes N`, `willi nps S [-b]` and `willi mem` measure. The program
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
 
+The drawn board's screen takes 31 KB of chip memory while it stands. It costs the search no time that can be
+measured: 30 s from the start position gave 6,912 nodes on KickSlopStart and 6,880 on Kickstart 1.3, with it
+and without it. The whole board is drawn in 0.33 s and 0.18 s, a square with its piece in 6 ms and 4 ms (22 Dec
+2026, on the A500 model; the drawing measured with a test program of the same calls).
+
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
-a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
+a game, typed and by clicks, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
-**The disks.** `amiga/images/calcsim-chess-a500-2026.7-r2.adf`, CalcSim Chess Amiga 500 2026.7
-revision 2, is the disk this tree builds, byte for byte. Its engine is Willi II.4 light, the search of
+**The disks.** `amiga/images/calcsim-chess-a500-2026.9.adf`, CalcSim Chess Amiga 500 2026.9 with the drawn
+board, is the disk this tree builds, byte for byte. `amiga/images/calcsim-chess-a500-2026.7-r2.adf` is 2026.7
+revision 2. Its engine is Willi II.4 light, the search of
 `amiga/images/calcsim-chess-a500-2026.7.adf`, 2026.7, which `build.sh` checks on the 68000 model
 (bench 4 ef66c9a5, benchnodes 5000 fc019942); the revision changes the program's text and its return
 code (`CHANGELOG.md`). `amiga/images/calcsim-chess-a500-2026.8.adf` was the build image of the tree of
