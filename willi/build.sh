@@ -144,6 +144,10 @@ X68_DISK=calcsim-chess-x68000-2026.1.xdf   # the X68000's, in x68000/images, und
 (cd x68000/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: x68000/images differs from its SHA256SUMS" >&2; exit 1; }
 [ "$(ls x68000/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' x68000/images/SHA256SUMS | sort)" ] \
   || { echo "willi: x68000/images and its SHA256SUMS name different files" >&2; exit 1; }
+FALCON_DISK=calcsim-chess-falcon-2026.1.st # the Falcon's, in falcon/images, likewise
+(cd falcon/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: falcon/images differs from its SHA256SUMS" >&2; exit 1; }
+[ "$(ls falcon/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' falcon/images/SHA256SUMS | sort)" ] \
+  || { echo "willi: falcon/images and its SHA256SUMS name different files" >&2; exit 1; }
 grep -q "  $A500_DISK\$" amiga/images/SHA256SUMS || { echo "willi: $A500_DISK is not in amiga/images/SHA256SUMS" >&2; exit 1; }
 
 if command -v m68k-linux-gnu-as > /dev/null 2>&1; then
@@ -227,6 +231,13 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     grep -q "${what#*:}" build-falcon/bench.txt || { echo "willi: the Falcon program's ${what%%:*} is not Willi II.4 light with 256 KB" >&2; cat build-falcon/bench.txt; exit 1; }
   done
   echo "willi: CalcSim Chess Falcon builds, plays and searches Willi II.4 light with 256 KB on the 68030 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
+  built=$(sha256sum < build-falcon/calcsim-chess-falcon.st | cut -d' ' -f1)
+  if [ "$(m68k-linux-gnu-gcc --version | head -1)" = "$A500_GCC" ] && [ "$(m68k-linux-gnu-as --version | head -1)" = "$A500_AS" ]; then
+    cmp build-falcon/calcsim-chess-falcon.st "falcon/images/$FALCON_DISK" || { echo "willi: the floppy built ($built) is not falcon/images/$FALCON_DISK" >&2; exit 1; }
+    echo "willi: the floppy built is falcon/images/$FALCON_DISK, byte for byte"
+  else
+    echo "willi: the floppy built is $built; not compared with falcon/images/$FALCON_DISK"
+  fi
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
   exit 1

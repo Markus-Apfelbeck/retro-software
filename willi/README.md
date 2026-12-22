@@ -12,7 +12,7 @@ R800 (MSX).
 | CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi II.4 light, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess X68000 | Sharp X68000 with 2 MB, Human68k | 68000, 10 and 16.67 MHz | engine Willi II.4 light, as the Amiga 500's; `x68000/` (section "CalcSim Chess X68000") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
-| CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
+| CalcSim Chess Falcon | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | 68030, 16 MHz | engine Willi II.4 light, as the Amiga 500's; `falcon/` (section "CalcSim Chess Falcon") |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
 The current version is **Willi III.3** (`CHANGELOG.md`): the full profile for the 68020 and later;
@@ -41,7 +41,8 @@ tests/              signatures.json (the versions' signatures), check.py, the pe
 tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
                     for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py;
                     elf2hunk.py (an ELF to an AmigaOS load file) and mkadf.py (an AmigaDOS disk);
-                    elf2x.py (an ELF to a Human68k program) and mkxdf.py (a Human68k floppy)
+                    elf2x.py (an ELF to a Human68k program) and mkxdf.py (a Human68k floppy);
+                    elf2prg.py (an ELF to a TOS program) and mkst.py (an Atari floppy)
 amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn board (view.c, screen.c, the
                     pieces in pieces.h and pieces.py, screen_script.c for the tests), the AmigaOS layer
                     (amigaos.s, amigaos.c), the linker script, build.py (program and disk) and test.py
@@ -50,6 +51,8 @@ board68k/           the game with a drawn board of 640 x 480 for machines with a
                     a machine adds the calls of machine.h and view.h
 x68000/             CalcSim Chess X68000: Human68k's calls (x68os.s, x68machine.c), the graphics screen and mouse
                     (screen.c), the linker script and build.py (program and floppy)
+falcon/             CalcSim Chess Falcon: TOS's calls (tos.s, tos.c), the screen, mouse and keys (screen.c), the
+                    linker script and build.py (program and floppy)
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
                     ABI.md (the routines' C and register entries)
 build.sh, Makefile  the host build and every check
@@ -285,6 +288,28 @@ describes it. The letters on the screen come from the machine's own character RO
 in the program or on the floppy.
 
     python3 x68000/build.py        # build-x68000/CHESS.X and calcsim-chess-x68000.xdf
+
+## CalcSim Chess Falcon
+
+`falcon/` builds **CalcSim Chess Falcon, engine Willi II.4 light**: `CHESS.PRG`, a program for TOS 4 and EmuTOS on an
+Atari Falcon030 with 4 MB of memory, and a 720 KB floppy that holds it. It is opened from the desktop. The engine has
+the Amiga 500 program's options and its table of 256 KB and searches the same nodes, with the routines for the 68030.
+It uses neither the DSP56001 nor a coprocessor.
+
+**The game** is the X68000's (`board68k/`): a board of 640 x 480 with fourteen colours, played with the mouse or by
+typing moves, and a button for the time a move. On a VGA monitor it fills the screen; on a colour monitor or a
+television it stands in the middle of 768 x 480, with overscan and interlace. The picture is memory of the program's
+own, so that leaving the game brings the desktop back with its mode and colours. The pointer moves while the engine
+thinks. With a monochrome monitor, or too little memory for the picture, the board is printed as text.
+`falcon/README.TXT`, on the floppy, lists the commands.
+
+**How it is made.** GCC and GNU binutils for the 68000 family build it; no library or header of the Atari's is used.
+The system's calls, the program file and the floppy's layout are written from The Atari Compendium (1994) and Atari's
+Falcon030 Developer Documentation (1993); TOS and EmuTOS were only run, not read. `tools/elf2prg.py` writes the
+program file and compares its relocations with a second link at another address. The letters on the screen are the
+system's own font while the game runs; none are in the program or on the floppy.
+
+    python3 falcon/build.py        # build-falcon/CHESS.PRG and calcsim-chess-falcon.st
 
 ## Versions and signatures
 

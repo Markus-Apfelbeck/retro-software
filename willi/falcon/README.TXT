@@ -1,9 +1,9 @@
 CalcSim Chess Falcon                                engine Willi II.4 light
 
-A game of chess against the computer, for the Atari Falcon030 with a VGA
-monitor, a colour monitor or a television, under TOS 4 or EmuTOS. A
-monochrome monitor (SM124) shows the board as text. Start it from the desktop:
-open CHESS.PRG.
+A game of chess against the computer, for the Atari Falcon030 with 4 MB of
+memory and a VGA monitor, a colour monitor or a television, under TOS 4 or
+EmuTOS. Open CHESS.PRG from the desktop. With a monochrome monitor, or too
+little memory for the picture, the board is printed as text.
 
 By mouse: click a piece, then the square it goes to. A promoted pawn offers
 four pieces; click one. The wide button sets the computer's time a move, from
