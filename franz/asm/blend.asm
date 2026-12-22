@@ -13,7 +13,7 @@
         LDD <EG
         LSLD
         MULD ,X
-        BRA EV8
+        JMP EV8
         ELSE
         BHS EV0
         LDX #EVTAB
