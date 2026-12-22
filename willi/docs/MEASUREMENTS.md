@@ -722,7 +722,7 @@ The same nodes, in fewer clocks. Two places still ran in C in the released progr
 - **The evaluation's end games.** `evaluate.s` left to the C every position with a side without pawns, or
   with nothing but kings and pawns: 45 % of the evaluations at phase 0-6 and 16 to 18 % at 7-10. It now does all but
   king and pawn against king, which the C looks up in its bitbase. The mop-up term's ten products are
-  read from three tables that `eval_init()` fills from the weights (742 bytes and 256 for the material).
+  read from three tables that `eval_init()` fills from the weights (990 bytes together).
   The common case has no test more than before.
 - **The quiescence with the transposition table** (`qsearchtt.s`): `qsearch.s` with the probe and the store of `tt.c`
   written out in it, for the option QSearchTT.
