@@ -109,10 +109,8 @@ CJ\1    LDB >PL+FIRST+\1        ; (a pawn's copy: BRA to its own part instead)
         ELSE
         BLO .c\@
         ENDIF
-        LDA UP-1,X
-        BITA #ENEMY
-        BNE .c\@
-        LDA UP+1,X
+        LDA UP-1,X              ; both in one test: their colour bits together
+        ORA UP+1,X
         BITA #ENEMY
         BEQ .n\@
 .c\@    STB <GFROM
@@ -196,16 +194,39 @@ CPR1    EQU *
         LDS <SEND
         BACK
 
-CKNIGHT PROBE1 33,#2
+; A knight's or a king's squares seldom hold an enemy: four or eight are asked at once, by their colour bits together.
+CKNIGHT LDB 33,X
+        ORB 31,X
+        ORB 18,X
+        ORB 14,X
+        BITB #ENEMY
+        BEQ CKN1
+        PROBE1 33,#2
         PROBE1 31,#2
         PROBE1 18,#2
         PROBE1 14,#2
+CKN1    LDB -14,X
+        ORB -18,X
+        ORB -31,X
+        ORB -33,X
+        BITB #ENEMY
+        BEQ CKN2
         PROBE1 -14,#2
         PROBE1 -18,#2
         PROBE1 -31,#2
         PROBE1 -33,#2
-        BACK
-CKING   PROBE1 1,#3
+CKN2    BACK
+CKING   LDB 1,X
+        ORB -1,X
+        ORB 16,X
+        ORB -16,X
+        ORB 17,X
+        ORB 15,X
+        ORB -17,X
+        ORB -15,X
+        BITB #ENEMY
+        BEQ CKN2
+        PROBE1 1,#3
         PROBE1 -1,#3
         PROBE1 16,#3
         PROBE1 -16,#3
