@@ -3,8 +3,8 @@
 ; The rare parts are calls: they do the rest by EVAL's own copy.
         LDB <PHASE
         CMPB #24
-        BHS EV0
         IF EXACT
+        LBHS EV0
         CMPB #3
         LBLO EVFEW
         LDX #EVWT-6             ; over 24 phases: 2 * (eg - mg) * weight, the product's high word
@@ -15,6 +15,7 @@
         MULD ,X
         BRA EV8
         ELSE
+        BHS EV0
         LDX #EVTAB
         LSLB
         ABX

@@ -226,26 +226,29 @@ EX9     LDA <SGAIN
 ; LOSS: does the capture at LCUR (no special move) lose material, and does an enemy piece stand ready to retake at all? Z clear: yes.
 ; The sign of the exchange is known at the first retaker worth less than the capturer costs beyond its victim, so most
 ; captures are settled by one pass that stops there, and by none if the victim is worth as much as the capturer.
+; LOSSBY: the same, A = the capturer's value less the victim's, more than 0.
 LOSS    LDX <LCUR
+        LDD ,X
+        LDX #BRD
+        LDB B,X
+        LDA A,X
+        LDX #SEEV
+        LDB B,X
+        STB <SSWAP
+        LDA A,X
+        SUBA <SSWAP
+        LBLS LOFINE
+LOSSBY  STA <SSWAP              ; what the retaker must be worth less than
+        LDX <LCUR
         LDD ,X
         STB <SQT
         STA <SFIRST
         LDX #BRD
-        LDB B,X
-        LDX #SEEV
-        LDA B,X
-        STA <SSWAP
-        LDX #BRD
-        LDB <SFIRST
-        ABX
+        LEAX A,X
         LDB ,X
         STB <SFIRST+1
         CLR ,X                  ; the capturer has left its square
-        LDX #SEEV
-        LDA B,X
-        SUBA <SSWAP
-        LBLS LOFINE
-        STA <SSWAP              ; what the retaker must be worth less than
+        LDA <SSWAP
         DECA
         BNE LO1
         INCA
@@ -358,8 +361,7 @@ LOYES   LDA #1
 LOFOUL  BSR LOBACK
         LDA #1
         RTS
-LOFINE  BSR LOBACK
-        CLRA
+LOFINE  CLRA
         RTS
 LOBACK  LDX #BRD
         LDB <SFIRST

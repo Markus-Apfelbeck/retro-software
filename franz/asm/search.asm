@@ -307,11 +307,11 @@ QL3     LDX <SCUR
         ADDD <STAND
         CMPD <ALPHA
         LBLE QL7
-        LDX #QKEEP
+        LDX #QRISK
         LDB <TMP
         LDA B,X
-        BNE QL4
-        JSR LOSS
+        BEQ QL4
+        JSR LOSSBY
         LBNE QL6
 QL4     LDX <LCUR
         LDD ,X
@@ -1123,11 +1123,11 @@ QV1D    STB <TMP
         ADDD <STAND
         CMPD <ALPHA
         BLE QV5
-        LDX #QKEEP
+        LDX #QRISK
         LDB <TMP
         LDA B,X
-        BNE QV0
-        JSR LOSS
+        BEQ QV0
+        JSR LOSSBY
         BNE QV7
 QV0     CLRA
         RTS
@@ -1196,15 +1196,16 @@ CKD4    LDB ,X
         JMP NEXT
 
 
-; 1: the victim is worth as much as the capturing piece or more; by 8 * victim + 7 - attacker
-QKEEP   FCB 0,0,0,0,0,0,0,0
-        FCB 0,0,0,0,1,0,1,0     ; a pawn: by a king (it cannot be retaken) or a pawn
-        FCB 0,0,0,0,1,1,1,0     ; a knight: also by a knight
-        FCB 0,0,0,0,1,0,0,0     ; (a king)
+; What a capture risks, by 8 * victim + 7 - attacker: the attacker's exchange value less the victim's; 0: nothing, the victim is worth as
+; much or more, or a king takes.
+QRISK   FCB 0,0,0,0,0,0,0,0
+        FCB 8,4,2,0,0,2,0,0     ; a pawn: nothing for a king (it cannot be retaken) or a pawn
+        FCB 6,2,0,0,0,0,0,0     ; a knight
+        FCB 0,0,0,0,0,0,0,0     ; (a king)
         FCB 0,0,0,0,0,0,0,0
-        FCB 0,0,1,0,1,1,1,0     ; a bishop: also by a bishop
-        FCB 0,1,1,0,1,1,1,0     ; a rook: also by a rook
-        FCB 1,1,1,0,1,1,1,0     ; a queen
+        FCB 6,2,0,0,0,0,0,0     ; a bishop
+        FCB 4,0,0,0,0,0,0,0     ; a rook
+        FCB 0,0,0,0,0,0,0,0     ; a queen
 DELTA   FDB 200,300,557,200,200,584,679,1119
 
 ; LOSES: Z clear: the capture at LCUR loses material. By its order score: 8 * victim + 7 - attacker + $39.
