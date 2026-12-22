@@ -151,7 +151,7 @@ EvalWeights W = {
  * and the king attack off in the full profile too: they gain at a fixed number of nodes, but on
  * the 68040 their scan costs more time than that is worth. */
 int eval_tuned = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
-int eval_second_fit = 0;
+int eval_second_fit = WILLI_PROFILE == WILLI_PROFILE_FULL;
 int eval_bishop_pair = 1;
 int eval_passer_kings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;
 int eval_pawn_endings = WILLI_PROFILE >= WILLI_PROFILE_LIGHT;

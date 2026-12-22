@@ -85,14 +85,14 @@
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
  * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
  * the continuation history, (Willi III) LazyEval and (Willi III.2) GatedVerify in the full
- * one, and PartialRoot in both (Willi II.1 light, Willi III.1). TTEval, GradedThreats and Razoring
- * are off in both: they are measured for CalcSim Chess Amiga 500, which turns them on
- * (amiga/a500.c). */
+ * one, and PartialRoot in both (Willi II.1 light, Willi III.1). TTEval, GradedThreats, Razoring
+ * and SecondFit (eval.c) are on in the full one (Willi III.3) and off in the light one, where
+ * CalcSim Chess Amiga 500 turns them on for itself (amiga/a500.c). */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, 0, 0 };
+                                 W2_ON, W2_ON, W2_FULL, W2_FULL, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, W2_FULL, W2_FULL };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -109,8 +109,7 @@ int profile_by_name(const char *name)
  * 68000 the first three each cost more time than they gained, and GatedVerify was measured on
  * the 68040 alone: CHANGELOG.md). Mobility and KingAttack were in the
  * full profile of Willi II; Willi III has them off everywhere (config.h). The options not yet
- * measured for a profile (TTEval, GradedThreats, Razoring, SecondFit, PawnStructure, PieceTerms,
- * ThreatMoves, SafeChecks) are left as they are. */
+ * measured (PawnStructure, PieceTerms, ThreatMoves, SafeChecks) are left as they are. */
 void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
@@ -118,11 +117,14 @@ void search_set_profile(int profile)
     OPT.partial_root = w2;          /* Willi II.1 light and Willi III.1 (21 Dec 2026) */
     OPT.qs_tt = OPT.lazy_eval = full;
     OPT.gated_verify = full;        /* Willi III.2 (21 Dec 2026) */
+    OPT.tt_eval = OPT.graded_threats = OPT.razoring = full;     /* Willi III.3 (22 Dec 2026) */
     OPT.cont_hist = full && WILLI_CONTHIST;
     eval_passer_kings = eval_pawn_endings = eval_kpk = w2;
     eval_mobility = eval_king_attack = 0;     /* Willi III: off in every profile (config.h) */
-    if (eval_tuned != w2)
+    if (eval_tuned != w2 || eval_second_fit != full) {
+        eval_second_fit = full;     /* Willi III.3: the second fit of the weights */
         eval_use_tuned(w2);         /* rebuilds the tables and clears the pawn table */
+    }
     search_profile = profile;
 }
 
