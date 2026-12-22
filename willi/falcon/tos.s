@@ -56,7 +56,7 @@ _tos_call:
 _tos_fonts:
 	movem.l	d2/a2,-(sp)
 	.word	0xa000
-	move.l	a1,d0
+	move.l	a1,a0				| GCC takes a pointer from a0
 	movem.l	(sp)+,d2/a2
 	rts
 

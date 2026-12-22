@@ -229,17 +229,16 @@ static long give_vectors_back(void)
 static const UByte *font;
 static int font_bytes, font_first;
 
-/* The system's own 8 x 16 characters: the font header's fields by their offsets. */
+/* The system's own 8 x 16 characters, found among Line-A's font headers; the fields by their offsets. */
 static int find_font(void)
 {
     const UByte *const *fonts = (const UByte *const *)tos_fonts();
-    int i;
-    for (i = 0; fonts[i]; i++) {
-        const UWord *h = (const UWord *)fonts[i];
-        if (h[52 / 2] == 8 && h[82 / 2] == FONT_ROWS) {
-            font_first = h[36 / 2];
-            font_bytes = h[80 / 2];
-            font = *(const UByte *const *)(fonts[i] + 76);
+    for (; *fonts; fonts++) {
+        const UWord *header = (const UWord *)*fonts;
+        if (header[52 / 2] == 8 && header[82 / 2] == FONT_ROWS) {
+            font_first = header[36 / 2];
+            font_bytes = header[80 / 2];
+            font = *(const UByte *const *)(*fonts + 76);
             return 1;
         }
     }
