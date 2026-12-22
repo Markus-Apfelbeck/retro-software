@@ -85,13 +85,14 @@
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
  * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
  * the continuation history, (Willi III) LazyEval and (Willi III.2) GatedVerify in the full
- * one, and PartialRoot in both (Willi II.1 light, Willi III.1). TTEval and GradedThreats are off
- * in both: they are measured for CalcSim Chess Amiga 500, which turns them on (amiga/a500.c). */
+ * one, and PartialRoot in both (Willi II.1 light, Willi III.1). TTEval, GradedThreats and Razoring
+ * are off in both: they are measured for CalcSim Chess Amiga 500, which turns them on
+ * (amiga/a500.c). */
 #define W2_ON (WILLI_PROFILE >= WILLI_PROFILE_LIGHT)
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, 0 };
+                                 W2_ON, W2_ON, W2_FULL, 0, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, 0, 0 };
 #define OPT search_options
 
 int search_profile = WILLI_PROFILE;
@@ -108,8 +109,8 @@ int profile_by_name(const char *name)
  * 68000 the first three each cost more time than they gained, and GatedVerify was measured on
  * the 68040 alone: CHANGELOG.md). Mobility and KingAttack were in the
  * full profile of Willi II; Willi III has them off everywhere (config.h). The options not yet
- * measured for a profile (TTEval, GradedThreats, PawnStructure, PieceTerms, ThreatMoves,
- * SafeChecks) are left as they are. */
+ * measured for a profile (TTEval, GradedThreats, Razoring, SecondFit, PawnStructure, PieceTerms,
+ * ThreatMoves, SafeChecks) are left as they are. */
 void search_set_profile(int profile)
 {
     int w2 = profile >= WILLI_PROFILE_LIGHT, full = profile == WILLI_PROFILE_FULL;
@@ -1268,6 +1269,7 @@ static int safe_check(Board *b)
  * 3 + d * d often described; at depth 8 on the bench positions they search 12 % fewer nodes
  * than Willi I, against 3 % for 3 + d * d (17 Dec 2026). */
 #define LMP_DEPTH 3
+#define RAZOR_MARGIN 250           /* centipawns a ply (Razoring) */
 static const unsigned char lmp_count[LMP_DEPTH + 1] = { 0, 3, 5, 8 };
 
 /* A pawn push to the mover's 6th or 7th rank (rule 3 of the threat policy), asked before the move. */
@@ -1427,6 +1429,27 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
                 return eval - lost;
         } else if (lost == 0)
             return eval;
+    }
+
+    /*
+     * Razoring (Willi II.4 light): one or two plies from the horizon, with the evaluation
+     * RAZOR_MARGIN a ply or more below alpha, no quiet move is expected to make up the distance, so
+     * the quiescence search is asked first. If it does not find the position above alpha either,
+     * its value stands and the node's quiet moves are not generated at all; if it does, a capture
+     * was the answer and the node is searched as usual. The idea is Birmingham and Kent's, whose
+     * razoring cut on the static evaluation alone;[^razor] asking the quiescence first is the
+     * common later form. It is the mirror image of reverse futility above.
+     *
+     * [^razor]: J. A. Birmingham and P. Kent, "Tree-Searching and Tree-Pruning Techniques", in
+     *   M. R. B. Clarke (ed.), Advances in Computer Chess 1 (Edinburgh, 1977), 89-107.
+     */
+    if (OPT.razoring && !is_pv && !incheck && ply > 0 && depth <= 2 && alpha > -MATE_BOUND
+        && eval + RAZOR_MARGIN * depth <= alpha) {
+        v = qsearch(alpha, alpha + 1, ply, 0);
+        if (stop)
+            return 0;
+        if (v <= alpha)
+            return v;
     }
 
     /*
