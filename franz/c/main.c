@@ -10,7 +10,7 @@
  *   franz go D FEN            one search
  *
  * Options before the command (engine.h): losers-last two-banks root-tables banks=N quiet-table exact-blend
- * own-order ply-keys evasions.
+ * own-order ply-keys evasions big-victims.
  * The only file of the engine that uses the C library.
  */
 #include <stdio.h>
@@ -433,6 +433,8 @@ int main(int argc, char **argv)
             options.ply_keys = 1;
         else if (!strcmp(argv[1], "evasions"))
             options.evasions = 1;
+        else if (!strcmp(argv[1], "big-victims"))
+            options.big_victims = 1;
         else
             break;
     }

@@ -308,7 +308,10 @@ static int search(int ply, int depth, int alpha, int beta)
             if (quiet_ply[ply] != 0 && in_check())
                 flags = IN_CHECK;
             no_killers();
-            if (generate(GEN_CAPTURES))
+            if (options.big_victims && !flags && alpha - stand_pat - DELTA_MARGIN >= value_mg(KNIGHT)
+                && generate_big_captures(alpha - stand_pat - DELTA_MARGIN))
+                ;
+            else if (generate(GEN_CAPTURES))
                 flags |= QUEENING;
             put_first(at, table_from, table_to);
         }

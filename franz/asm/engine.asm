@@ -91,6 +91,7 @@ PA2     LDU B,X
         PULS D,U,Y,PC
         INCLUDE "genquiet.asm"
         INCLUDE "evade.asm"
+        INCLUDE "bigvict.asm"
         INCLUDE "eval.asm"
         INCLUDE "see.asm"
         INCLUDE "table.asm"

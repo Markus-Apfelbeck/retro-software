@@ -246,7 +246,13 @@ QN3     TFR DP,A
         ADDB #$80
         LDA #DIRT>>8
         STD <KLINE
-        JSR CAPTS
+        LDD <ALPHA
+        SUBD <STAND
+        CMPD #557               ; the margin and a knight
+        BLT QN4
+        JSR GENBIG
+        BNE QL1
+QN4     JSR CAPTS
 QL1     LDD <LEND
         SUBD <LCUR
         LBEQ QL8
