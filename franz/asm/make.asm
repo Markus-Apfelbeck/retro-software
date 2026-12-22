@@ -589,23 +589,24 @@ MOVROOK STD <TMP
         RTS
 
 ; ==== UNMAKE: the board and the lists as before MOVE. Clobbers D, X (and W). ============================================
+; TAKEBAK: the same in place, a special move by UMSPEC. It saves the 11 clocks of a call at every node.
+TAKEBAK MACRO
+        LDD <MOVE
+        BPL .p\@
+        JSR UMSPEC
+        BRA .n\@
         IF H6309
-UNMAKE  LDD <MOVE
-        BMI UMSPEC
-        LDW <MSLOT
+.p\@    LDW <MSLOT
         LDX #BRD
         STE A,X
         STF B,X
         LDX #PL
         STA E,X
         TSTF
-        BEQ UM1
+        BEQ .n\@
         STB F,X
-UM1     RTS
         ELSE
-UNMAKE  LDD <MOVE
-        BMI UMSPEC
-        LDX #BRD
+.p\@    LDX #BRD
         LDB <MSLOT
         STB A,X
         LDA <MTO
@@ -613,13 +614,16 @@ UNMAKE  LDD <MOVE
         STB A,X
         LDX #PL
         TSTB
-        BEQ UM1
+        BEQ .m\@
         STA B,X
-UM1     LDA <MFROM
+.m\@    LDA <MFROM
         LDB <MSLOT
         STA B,X
-        RTS
         ENDIF
+.n\@
+        ENDM
+UNMAKE  TAKEBAK
+        RTS
 
 UMSPEC  STD <GSAVE
         JSR SPKIND

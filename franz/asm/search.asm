@@ -19,35 +19,36 @@ ONWARD  MACRO
 
 ; ==== a child =========================================================================================================
 ; CALL: searches the node after MOVE to the depth A with the window turned round. Out: D = its score from here.
-CALL    LDY <CHILD
+CHILDOF MACRO
+        LDY <CHILD
         STA DEPTH,Y             ; (keeps CHKKNOW)
-        BNE CA1
+        BNE .ca1\@
         LDB <SPLIT              ; the quiescence's plies: 0 below a full-width node
-        BNE CA0
+        BNE .ca0\@
         LDB <QPLY
         INCB
-        BRA CA0A
-CA0     CLRB
-CA0A    STB QPLY,Y
+        BRA .ca0a\@
+.ca0\@     CLRB
+.ca0a\@    STB QPLY,Y
         LDD <ALPHA              ; the rest is fetched by QFETCH, if the static score does not end the node
         NEGATE
         STD BETA,Y
         LDA <CHILD
         PSHS DP
         TFR A,DP
-        BSR QSEA
+        JSR QSEA
         PULS DP
         NEGATE
-        RTS
+        BRA .e\@
         IF H6309
-CA1     LDD <BETA
+.ca1\@     LDD <BETA
         NEGD
         STD ALPHA,Y
         LDD <ALPHA
         NEGD
         STD BETA,Y
         ELSE
-CA1     LDD <BETA
+.ca1\@     LDD <BETA
         COMA
         NEGB
         SBCA #255
@@ -79,6 +80,9 @@ CA1     LDD <BETA
         NEGB
         SBCA #255
         ENDIF
+.e\@
+        ENDM
+CALL    CHILDOF
         RTS
 
 ; QFETCH: the lists' ends and alpha from the parent's page. X = that page, D = alpha. (Clobbers W.)
@@ -108,8 +112,12 @@ QA0     LDA <HMC
         BHS QA5
 QA1     LDA <QPLY
         BNE QA2
+        LDA <CHKKNOW            ; the parent knows it, but for the root
+        BNE QA1A
         JSR INCHECK
-        BNE QA6
+        BRA QA1B
+QA1A    LSRA
+QA1B    BNE QA6
 QA2     EQU *
         IF QUIETT
         QFETCH
@@ -246,7 +254,16 @@ QN3     TFR DP,A
         ADDB #$80
         LDA #DIRT>>8
         STD <KLINE
-        JSR CAPTS
+        CLR >QUEENED            ; (CAPTS in place)
+        LDA <BLACKTM
+        BNE QN4
+        JSR W_GENC
+        BRA QN5
+QN4     JSR B_GENC
+QN5     LDA >QUEENED
+        BEQ QL1
+        LDA #F_QUEEN
+        STA <NFLAGS
 QL1     LDD <LEND
         SUBD <LCUR
         LBEQ QL8
@@ -294,7 +311,7 @@ QL4A    JSR LEGAL1
 QL5     CLR <SPLIT
         JSR QCHILD
         STD <SCORE
-        JSR UNMAKE
+        TAKEBAK
         LDD <SCORE
         CMPD <ALPHA
         BLE QL6
@@ -622,9 +639,9 @@ PLY3    LDX <SCUR
 PLY8    LDA <DEPTH
         BEQ PLY8A
         DECA
-PLY8A   JSR CALL
+PLY8A   CHILDOF
 PLY9    STD <SCORE
-        JSR UNMAKE
+        TAKEBAK
         LDD <SCORE
         CMPD <ALPHA
         BLE NEXT
