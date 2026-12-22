@@ -4,8 +4,9 @@
   python3 falcon/build.py [--cc m68k-linux-gnu-gcc] [--out DIR]
 
 Builds DIR/chess.elf, the program as linked at 0 with its relocations, and DIR/CHESS.PRG, the file GEMDOS loads
-(tools/elf2prg.py; the relocations checked against a second link at another address). DIR/chess-m68k.elf is the same
-engine and game with tests/m68k's start-up code and system calls, for tools/m68k-run's 68030 (board68k/test.py).
+(tools/elf2prg.py; the relocations checked against a second link at another address), and the floppy
+DIR/calcsim-chess-falcon.st with the program, its README and the licence (tools/mkst.py). DIR/chess-m68k.elf is the
+same engine and game with tests/m68k's start-up code and system calls, for tools/m68k-run's 68030 (board68k/test.py).
 
 The engine is Willi II.4 light, the profile and the tables of the 68000 machines (-DWILLI_PROFILE=1, -DWILLI_SMALL=1)
 with the 68030's routines alone (m68k/68020-030, -DASM68K) and a table of 256 KB. No instruction of a coprocessor
@@ -87,15 +88,24 @@ def main():
     prg = path("CHESS.PRG")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2prg.py"), path("chess.elf"), prg, "--check",
               path("chess-moved.elf"), str(SHIFT)]).strip())
-    with open(prg, "rb") as f:
-        line = "%s  CHESS.PRG" % hashlib.sha256(f.read()).hexdigest()
-    with open(path("SHA256SUMS"), "w") as f:
-        f.write(line + "\n")
-    print(line)
-
     sh([a.cc, "-m68030", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(M68K, "link.ld"),
         "-Wl,-N,--build-id=none,--no-warn-rwx-segments", "-o", path("chess-m68k.elf")]
        + compile_all(a.cc, path("obj-m68k"), "m68k"))
+
+    for name, source in (("README.TXT", os.path.join(HERE, "README.TXT")), ("LICENSE.TXT", os.path.join(WILLI, "LICENSE"))):
+        with open(source, "rb") as f, open(path(name), "wb") as g:
+            g.write(f.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    disk = path("calcsim-chess-falcon.st")
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkst.py"), disk, "CHESS"]
+             + ["%s=%s" % (n, path(n)) for n in ("CHESS.PRG", "README.TXT", "LICENSE.TXT")]).strip())
+
+    sums = []
+    for name in ("CHESS.PRG", "calcsim-chess-falcon.st", "chess-m68k.elf"):
+        with open(path(name), "rb") as f:
+            sums.append("%s  %s" % (hashlib.sha256(f.read()).hexdigest(), name))
+    with open(path("SHA256SUMS"), "w") as f:
+        f.write("\n".join(sums) + "\n")
+    print("\n".join(sums))
     return 0
 
 

@@ -21,7 +21,7 @@
 #   - the released A500 disks in amiga/images match amiga/images/SHA256SUMS;
 #   - the A500 program's front end on the host, its game (amiga/test.py);
 #   - the game with a drawn board of 640 x 480 (board68k/) on the host, its game (board68k/test.py), and as the
-#     X68000's program and floppy (x68000/build.py) the same checks as the A500's;
+#     X68000's and the Falcon's program and floppy (x68000/build.py, falcon/build.py) the same checks as the A500's;
 #   - CalcSim Chess DS90 (ds90/) on the host, its tests (ds90/tests/run.sh);
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
@@ -216,6 +216,17 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   else
     echo "willi: the floppy built is $built; not compared with x68000/images/$X68_DISK"
   fi
+  # CalcSim Chess Falcon: the TOS program, its floppy, and the same program on the 68030 model; the same engine again
+  python3 -I -B falcon/build.py --cc m68k-linux-gnu-gcc --out build-falcon > build/falcon.txt || { cat build/falcon.txt; exit 1; }
+  python3 -I -B board68k/test.py build-falcon/chess-m68k.elf ../tools/m68k-run/target/release/m68k-run 68030 \
+    > build-falcon/test.txt || { cat build-falcon/test.txt; exit 1; }
+  tail -1 build-falcon/test.txt
+  for what in "bench 4:nodes 19612 signature ef66c9a5" "benchnodes 5000:nodes 45246 signature fc019942"; do
+    # shellcheck disable=SC2086  (the command's two words)
+    ../tools/m68k-run/target/release/m68k-run --cpu 68030 build-falcon/chess-m68k.elf ${what%%:*} > build-falcon/bench.txt
+    grep -q "${what#*:}" build-falcon/bench.txt || { echo "willi: the Falcon program's ${what%%:*} is not Willi II.4 light with 256 KB" >&2; cat build-falcon/bench.txt; exit 1; }
+  done
+  echo "willi: CalcSim Chess Falcon builds, plays and searches Willi II.4 light with 256 KB on the 68030 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
   exit 1
