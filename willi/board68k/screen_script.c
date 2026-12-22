@@ -9,7 +9,8 @@
  *   shot            prints the picture, 480 lines of 640 letters (the inks, "a" the first)
  *
  * Text is drawn as a pattern that depends on the character: a machine's font is its own. What is written on
- * the bottom line is printed as well ("line ..."), so that a test can read it. Our own code, MIT licence.
+ * the bottom line and on the button for the time is printed as well ("line ...", "level ..."), so that a test can
+ * read it. Our own code, MIT licence.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -62,6 +63,8 @@ void screen_text(int ink, int x, int y, const char *s)
     int j;
     if (y == 460)
         printf("line %s\n", s);
+    if (y == 367)
+        printf("level %s\n", s);
     for (; *s; s++, x += 8)
         for (j = 0; j < 14; j++)
             if (*s >> j / 2 & 1)

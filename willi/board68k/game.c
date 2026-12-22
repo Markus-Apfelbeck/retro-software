@@ -634,9 +634,27 @@ static void show_view(const char *typed, int selected, int promoting)
         v.name[c] = engine_side == 2 ? (c == WHITE ? "White" : "Black") : c == engine_side ? "Willi" : "You";
         time_text(v.time[c], used_ms[c]);
     }
+    if (fixed_depth)
+        sprintf(v.level, "Depth %d", fixed_depth);
+    else
+        sprintf(v.level, "%ld s a move", move_ms / 1000);
     move_list(&v);
     bottom_line(v.line, typed);
     view_show(&v);
+}
+
+/* The next of the times that the button offers; after a time typed the next longer one, after a depth
+ * the first. */
+static void next_level(void)
+{
+    static const int seconds[] = { 5, 15, 30, 60, 180 };
+    int i, n = (int)(sizeof seconds / sizeof seconds[0]);
+    if (fixed_depth)
+        move_ms = 0;
+    for (i = 0; i < n && seconds[i] * 1000L <= move_ms; i++)
+        ;
+    move_ms = seconds[i % n] * 1000L;
+    fixed_depth = 0;
 }
 
 /* The player's clicks and keys become the lines that command() reads: a piece and its target the move,
@@ -677,6 +695,8 @@ static void board_loop(void)
                 say(e.kind == EV_NEW ? "Click again for a new game." : "Click again to leave the game.");
             }
             typed[n = 0] = 0;
+        } else if (e.kind == EV_LEVEL) {
+            next_level();
         } else if (e.kind == EV_SQUARE) {
             int sq = SQ(e.value & 7, e.value >> 3), p = SQUARES(&board)[sq];
             typed[n = 0] = 0;
@@ -749,7 +769,7 @@ static int cmd_play(int argc, char **argv)
     mb_publish();
     if (drawn) {
         if (!moves_made && !over)
-            say("Click a piece and its target, or type: e2e4, go, new, time 5, quit.");
+            say("Click a piece and its target, or type: e2e4, go, new, time 8, quit.");
         board_loop();
         view_close();
         return 0;

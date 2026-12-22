@@ -20,6 +20,8 @@
 #     the toolchain the released image was built with, the disk built is that image, byte for byte;
 #   - the released A500 disks in amiga/images match amiga/images/SHA256SUMS;
 #   - the A500 program's front end on the host, its game (amiga/test.py);
+#   - the game with a drawn board of 640 x 480 (board68k/) on the host, its game (board68k/test.py), and as the
+#     X68000's program and floppy (x68000/build.py) the same checks as the A500's;
 #   - CalcSim Chess DS90 (ds90/) on the host, its tests (ds90/tests/run.sh);
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
@@ -123,6 +125,12 @@ $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -o build-
   amiga/a500.c amiga/view.c amiga/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
 python3 -I -B amiga/test.py build-a500/willi > build-a500/test.txt || { cat build-a500/test.txt; exit 1; }
 tail -1 build-a500/test.txt
+# The game with a drawn board of 640 x 480 (board68k/, the X68000's), on the host in the same way
+mkdir -p build-board68k
+$CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -Iboard68k -Iboard68k/host -o build-board68k/chess \
+  board68k/game.c board68k/view.c board68k/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
+python3 -I -B board68k/test.py build-board68k/chess > build-board68k/test.txt || { cat build-board68k/test.txt; exit 1; }
+tail -1 build-board68k/test.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
@@ -132,6 +140,10 @@ A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
 [ "$(ls amiga/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' amiga/images/SHA256SUMS | sort)" ] \
   || { echo "willi: amiga/images and its SHA256SUMS name different files" >&2; exit 1; }
+X68_DISK=calcsim-chess-x68000-2026.1.xdf   # the X68000's, in x68000/images, under the same rules and toolchain
+(cd x68000/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: x68000/images differs from its SHA256SUMS" >&2; exit 1; }
+[ "$(ls x68000/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' x68000/images/SHA256SUMS | sort)" ] \
+  || { echo "willi: x68000/images and its SHA256SUMS name different files" >&2; exit 1; }
 grep -q "  $A500_DISK\$" amiga/images/SHA256SUMS || { echo "willi: $A500_DISK is not in amiga/images/SHA256SUMS" >&2; exit 1; }
 
 if command -v m68k-linux-gnu-as > /dev/null 2>&1; then
@@ -184,6 +196,25 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     echo "willi: the disk built is amiga/images/$A500_DISK, byte for byte"
   else
     echo "willi: the disk built is $built; not compared with amiga/images/$A500_DISK (its toolchain: $A500_GCC; $A500_AS)"
+  fi
+  # CalcSim Chess X68000: the Human68k program, its floppy, and the same program on the 68000 model; the same
+  # engine as the Amiga 500's, so the same two lines
+  python3 -I -B x68000/build.py --cc m68k-linux-gnu-gcc --out build-x68000 > build/x68000.txt || { cat build/x68000.txt; exit 1; }
+  python3 -I -B board68k/test.py build-x68000/chess-m68k.elf ../tools/m68k-run/target/release/m68k-run 68000 \
+    > build-x68000/test.txt || { cat build-x68000/test.txt; exit 1; }
+  tail -1 build-x68000/test.txt
+  for what in "bench 4:nodes 19612 signature ef66c9a5" "benchnodes 5000:nodes 45246 signature fc019942"; do
+    # shellcheck disable=SC2086  (the command's two words)
+    ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-x68000/chess-m68k.elf ${what%%:*} > build-x68000/bench.txt
+    grep -q "${what#*:}" build-x68000/bench.txt || { echo "willi: the X68000 program's ${what%%:*} is not Willi II.4 light with 256 KB" >&2; cat build-x68000/bench.txt; exit 1; }
+  done
+  echo "willi: CalcSim Chess X68000 builds, plays and searches Willi II.4 light with 256 KB on the 68000 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
+  built=$(sha256sum < build-x68000/calcsim-chess-x68000.xdf | cut -d' ' -f1)
+  if [ "$(m68k-linux-gnu-gcc --version | head -1)" = "$A500_GCC" ] && [ "$(m68k-linux-gnu-as --version | head -1)" = "$A500_AS" ]; then
+    cmp build-x68000/calcsim-chess-x68000.xdf "x68000/images/$X68_DISK" || { echo "willi: the floppy built ($built) is not x68000/images/$X68_DISK" >&2; exit 1; }
+    echo "willi: the floppy built is x68000/images/$X68_DISK, byte for byte"
+  else
+    echo "willi: the floppy built is $built; not compared with x68000/images/$X68_DISK"
   fi
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2
