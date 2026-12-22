@@ -14,7 +14,7 @@ R800 (MSX).
 | CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
-The current version is **Willi III.2** (`CHANGELOG.md`): the full profile for the 68020 and later;
+The current version is **Willi III.3** (`CHANGELOG.md`): the full profile for the 68020 and later;
 the light profile for the 68000 and 68010 is Willi II.1 light (section "Profiles"), and CalcSim
 Chess Amiga 500 runs Willi II.4 light, that profile with QSearchTT, TTEval, GradedThreats, Razoring
 and SecondFit on. The NeXT and DS90 programs
@@ -90,7 +90,7 @@ starts (the UCI option `Profile`, or `willi bench D Profile=light`):
 
 | Profile | Default for | What is on | Tables |
 |---|---|---|---|
-| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, LazyEval (Willi III), PartialRoot (Willi III.1) and GatedVerify (Willi III.2) | the build's (`WILLI_TT_MB`, 8 MB by default) |
+| `full` | the 68020 to 68060, hosts | every change of Willi II but Mobility and KingAttack, LazyEval (Willi III), PartialRoot (Willi III.1), GatedVerify (Willi III.2) and TTEval, GradedThreats, Razoring and SecondFit (Willi III.3) | the build's (`WILLI_TT_MB`, 8 MB by default) |
 | `light` | the 68000, 68010, the DIAB DS90 | the same without Mobility, KingAttack, LazyEval, QSearchTT and the continuation history; PartialRoot (Willi II.1 light) | pawn table 1,024 entries; on a 512 KB machine a 64 KB transposition table (`HashKB=64`) |
 | `willi-I` | (the reference) | Willi I, node for node | |
 
@@ -126,6 +126,9 @@ Willi III.2 (21 Dec 2026) verifies a null-move cut-off only where the remaining 
 or the side to move has at most a rook's worth of pieces besides pawns, and tries no null move
 under a table upper bound below beta: against Willi III.1 at equal 68040 time (95,600 nodes a move
 against 96,000, about 15 s), **+13.4 Elo [+5.3, +21.6]** (4,058 games).
+Willi III.3 (22 Dec 2026) takes over the four changes of Willi II.4 light (TTEval, GradedThreats,
+Razoring, SecondFit): against Willi III.2 in self-play at equal 68040 time, about 15 s,
+**@E@** (4,000 games).
 
 ## CalcSim Chess Amiga 500
 
@@ -222,9 +225,11 @@ test harness reads without reading the screen.
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
 a game, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
-**The disks.** `amiga/images/calcsim-chess-a500-2026.7.adf` is the disk this tree builds, byte for
-byte: CalcSim Chess Amiga 500 2026.7, engine Willi II.4 light, whose search `build.sh` checks on the
-68000 model (bench 4 ef66c9a5, benchnodes 5000 fc019942). The earlier released disks are
+**The disks.** `amiga/images/calcsim-chess-a500-2026.8.adf` is the disk this tree builds, byte for
+byte: the build image of the tree of Willi III.3, not a release. Its engine is Willi II.4 light, the
+search of `amiga/images/calcsim-chess-a500-2026.7.adf`, CalcSim Chess Amiga 500 2026.7, which
+`build.sh` checks on the 68000 model (bench 4 ef66c9a5, benchnodes 5000 fc019942); its bytes differ
+because the profile switch is shared with the full profile. The earlier released disks are
 `amiga/images/calcsim-chess-a500-2026.4.adf`, CalcSim Chess Amiga 500 2026.4, engine Willi II.2
 light, `amiga/images/calcsim-chess-a500-2026.2.adf`, CalcSim Chess Amiga 500 2026.2, engine Willi II.1
 light, and `amiga/images/calcsim-chess-a500-2026.1.adf`, 2026.1, engine Willi II light; each is
@@ -246,7 +251,7 @@ the project's challenge site.
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi III.1, Willi III.2)
+Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi III.1, Willi III.2, Willi III.3)
 and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search
@@ -257,8 +262,8 @@ configuration, which therefore have their own lines): Willi II.1 light and Willi
 Willi III.1 and Willi III, differ there alone (Willi III.2 differs from Willi III.1 at every depth). Every build of every machine must reproduce them:
 
 ```
-build/willi bench 6               bench total d6 nodes 167991 signature 85e666db
-build/willi bench 6 Hash=1        bench total d6 nodes 168200 signature 7ac5e4ac
+build/willi bench 6               bench total d6 nodes 73549 signature e9983e4d
+build/willi bench 6 Hash=1        bench total d6 nodes 73571 signature bf718fa3
 build/willi bench 6 Profile=light bench total d6 nodes 233594 signature 2e28cdbb
 build/willi bench 6 Profile=willi-I  bench total d6 nodes 369953 signature d9cad803
 build/willi benchnodes 5000 Profile=light                    bench total n5000 nodes 46110 signature bcf46fef
@@ -282,7 +287,7 @@ sh willi/build.sh
 ```
 
 It checks the public-text rules, generates the routines, the KPK bitbase and the reduction table
-again and compares them with the committed files, builds the C as strict C89 five times (Willi III.2
+again and compares them with the committed files, builds the C as strict C89 five times (Willi III.3
 and Willi II.1 light on the host, Willi III.1, Willi III and Willi II from the first and Willi II light from the
 second by their options, the DS90's configuration, Willi I in both configurations) and runs each
 against its version in `tests/signatures.json` (about a minute). With
