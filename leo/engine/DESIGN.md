@@ -198,7 +198,8 @@ C128 core of the c128-tt8 test also searches the 36 positions at depth 5 in 239,
 **LEO VII.5 (LV 75) on the C64.** `core-c64-vii5.prg` (`3cf1ce55`) is the test core of CalcSim Chess C64 2026.7. It searches the
 trees of the development tree's core that played VII.5's self-play confirmation: every move, score and node count equal
 on 918 positions (the bench's 36 at depth 5, 150 middle-game at depth 5, 600 from games at depth 4, 83 end-game at depth
-6, 49 from lost games at depth 5). At depth 4 its totals on the two sets here are {GO36} and {G1000}. The match and bot forms are the
+6, 49 from lost games at depth 5). At depth 4 its totals on the two sets here are 80,092 nodes,
+`2da9829bd298b912`, and 2,380,406 nodes, `5692100fa4cf2d6e`. The match and bot forms are the
 development tree's builds at 4e4ed91 byte for byte. Every other row and every released image stayed the same.
 
 **LEO VII.4 (LV 74) on the C64.** `core-c64-vii4.prg` (`ac407b85`) is the test core of CalcSim Chess C64 2026.6. It searches

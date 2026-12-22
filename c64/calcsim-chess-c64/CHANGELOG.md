@@ -32,8 +32,10 @@ and of the test core. **The exhibit is unchanged:** the play disk and its PRG ar
   {GATE}. The rule, set before the first game: the interval of the difference must lie above −20 and reach above 0.
   One opponent, from the same project.
 - **Checked on the two released forms,** PAL and NTSC: the move list and the memory at power-on as for 2026.6; the
-  picture after every kind of move against a full redraw ({PICS}; 2026.6's match form, built with another build id, fails this test at each
-  castling and nowhere else); the clocks ({CLOCKS}).
+  picture after every kind of move against a full redraw (177 pictures for each form and video standard, all equal; 2026.6's match form, built with another build id, fails this test at each
+  castling and nowhere else); the clocks (the match form at 15 s a move, 6 games on each video standard, own
+  clock 13.74 s a move on average and 26.28 s at most on PAL, 13.46 s and 20.00 s on NTSC; at 15 min + 10 s, 2 games
+  each, no flag; the bot form at 15 s, 2 games each, at most 19.73 s; every game to a FIDE end).
 - `build.sh` builds 2026.7, and from the same sources 2026.6's two forms and core (`LV` 74), 2026.5, its held first
   form, 2026.4 and 2026.3, every product byte for byte; the images of 2026.1 to 2026.6 stay in `c64/images/`.
 
