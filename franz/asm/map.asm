@@ -46,7 +46,7 @@ RANKB   EQU $3C10       ; 10: Black's
 FRAMES  EQU $4000       ; a page for each ply, 0 to 40
 SETB    EQU $6900       ; what SETUP reads: 32 squares by slot (bit 7: none), 32 codes, side (0, 8), rights, e.p., clock
 SNAP    EQU $6A00       ; 768: the board and the tables by slot as they are at the root
-CODE    EQU $6F10
+CODE    EQU $7000
 
 ; Kinds of attack.
 A_WP    EQU $01

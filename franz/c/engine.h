@@ -110,7 +110,6 @@ typedef struct {
                                  * killers (movegen.c) */
     int ply_keys;               /* repetitions are looked up by the ply, so also behind a null move (search.c) */
     int evasions;               /* in check only moves that can end the check are listed, in one stage (movegen.c) */
-    int big_victims;            /* far below alpha the quiescence lists only the captures that can reach it (movegen.c) */
 } Options;
 extern Options options;
 
@@ -142,7 +141,6 @@ extern Move killer[2];                  /* the killers the generator orders by *
 extern u8 history[16][128];
 int generate(int what);                 /* the side's moves; 1 if a queening is among captures */
 void generate_piece(int slot);
-int generate_big_captures(int need);    /* the captures of pieces worth more than need; 0: not done, a queening is near */
 void generate_evasions(void);           /* the side to move is in check: what can end it */
 int generate_legal(void);               /* from the bottom of the stack; returns their number */
 

@@ -205,35 +205,6 @@ void generate_piece(int slot)
 }
 
 /*
- * Options.big_victims: for a side that lies a knight's worth or more too far below alpha. The bishops, rooks and queens worth more than
- * `need`, by slot, and for each the pieces that take it, by slot. A side with a piece on its seventh rank gets the usual list.
- */
-int generate_big_captures(int need)
-{
-    int seventh = pos.side == WHITE ? 0x60 : 0x10, own = FIRST_SLOT(pos.side), enemy = FIRST_SLOT(pos.side ^ BLACK), f, v, slot, to;
-
-    for (f = 0; f < 8; f++)
-        if (pos.board[seventh + f] && SIDE(pos.board[seventh + f]) == pos.side)
-            return 0;
-    wanted = GEN_CAPTURES;
-    queening = 0;
-    for (v = enemy + 1; v < enemy + 16; v++) {
-        to = pos.square[v];
-        if (to == GONE || KIND(pos.board[to]) < BISHOP || value_mg(KIND(pos.board[to])) <= need)
-            continue;
-        for (slot = own; slot < own + 16; slot++) {
-            from = pos.square[slot];
-            if (from == GONE)
-                continue;
-            history_piece = piece = pos.board[from];
-            if (reaches(piece, from, to) && (KIND(piece) < BISHOP || line_open(from, to)))
-                put(to, 0);
-        }
-    }
-    return 1;
-}
-
-/*
  * Options.evasions: the answers to a check. The king's steps; then, if one piece alone gives the check, for each square
  * where it can be ended (its own, then those between it and the king, from the king on) the pieces that reach the square,
  * by slot, and last the pawns that step there or take en passant. A pinned piece or a king that steps into an attack is
