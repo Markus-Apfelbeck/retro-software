@@ -62,6 +62,8 @@ TARGETS = {
     "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III.3"},
     "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64"], "set": "68000",
                    "version": "Willi II.1 light", "table": "HashKB=64", "variants": ["asm"]},
+    "68000-a500": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+                   "set": "68000", "version": "Willi II.4 light", "table": "HashKB=256", "variants": ["check"]},
     "68000-willi1": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX", "-DWILLI_PROFILE=0"], "set": "68000",
                      "version": "Willi I", "variants": ["check"]},
     "68030-willi1": {"flags": ["-m68030", "-DWILLI_PROFILE=0"], "set": "68020-030", "version": "Willi I",
@@ -71,6 +73,7 @@ TARGETS = {
 }
 RUNS = [("68000", "68000"), ("68010", "68000"), ("68020", "68020"), ("68030", "68030"), ("68040", "68040")]
 EXTRA = [("68000", "68000-512k", "asm", ["bench", "4", "mem"], "512k"),
+         ("68000", "68000-a500", "check", ["bench", "4"], None),
          ("68000", "68000-willi1", "check", ["bench", "4"], None),
          ("68030", "68030-willi1", "check", ["bench", "4"], None),
          ("68040", "68040-willi1", "check", ["bench", "4"], None)]

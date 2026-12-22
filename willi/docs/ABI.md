@@ -37,6 +37,8 @@ drift apart: there is one body.
 | `_legal_not_in_check_68k_r` | d0 = the move; 1 (legal) or 0 back in d0 | `_qsearch_68k` |
 | `_gives_check_68k_r` | d0 = the move; 1 (check) or 0 back in d0 | `_qsearch_68k` |
 
+`_qsearch_tt_68k`, the quiescence with the transposition table, calls what `_qsearch_68k` calls, by the same entries.
+
 Make, unmake and gives-check keep a second copy of their body for the register entry, beside the C entry's own, because the
 search's C calls them as often as the quiescence does (gives-check more often) and a C entry that calls the register entry would cost those
 calls more than the register entry saves. Their register entries hand en passant and castling to the C functions
