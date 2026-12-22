@@ -287,6 +287,8 @@ static int cmd_mem(void)
 /* ---- the game ---- */
 
 
+#define COLUMNS 60                     /* a line of the AmigaDOS window at the start holds 61 */
+
 static int engine_side = BLACK;        /* WHITE, BLACK, or 2: neither */
 static long move_ms = 15000;
 static int fixed_depth = 0;
@@ -370,11 +372,16 @@ static const char *const result_text[] = { "", "1-0", "0-1", "1/2-1/2" };
  * as a packet to its handler task and back: on the A500 at 7 MHz the board's 84 printf() calls,
  * one a square, took about 1.2 s (the driver's machine time per move at 2 s a move was 3.3 s
  * against 2.05 s of search, 20 Dec 2026), and that time is the program's own in a timed game.
- * The text is the same, character for character.
+ *
+ * Black's pieces stand in inverse video (the console's SGR sequences ESC[7m and ESC[0m) as well as in
+ * small letters: in the font of KickSlopStart, the free Kickstart, a small p is hardly to be told from
+ * a capital P. The blank before the letter is marked with it, for the letters touch the left edge of
+ * their cells and would run into the window's colour there. The text holds 250 characters, and 8 more
+ * for each marked piece.
  */
 static void show_board(void)
 {
-    char text[400], *o = text;
+    char text[24 * 11 + 64 * 8], *o = text;
     int r, f;
     o += sprintf(o, "\n   +-----------------+\n");
     for (r = 7; r >= 0; r--) {
@@ -386,9 +393,11 @@ static void show_board(void)
             int p = SQUARES(&board)[SQ(f, r)];
             char c = (char)(p == EMPTY ? ((r + f) & 1 ? ' ' : '.') : " PNBRQK"[KIND(p)]);
             if (p != EMPTY && COLOUR(p) == BLACK)
-                c = (char)(c - 'A' + 'a');
-            *o++ = ' ';
-            *o++ = c;
+                o += sprintf(o, "\33[7m %c\33[0m", c - 'A' + 'a');
+            else {
+                *o++ = ' ';
+                *o++ = c;
+            }
         }
         o += sprintf(o, " |\n");
     }
@@ -399,7 +408,7 @@ static void show_board(void)
 static void prompt(void)
 {
     if (over)
-        printf("Game over: %s, %s. 'new' starts a new game.\n", result_text[mb.result],
+        printf("Game over: %s, %s.\n'new' starts a new game.\n", result_text[mb.result],
                reason_text[mb.reason]);
     else
         printf("%s to move. Your move: ", board.side == WHITE ? "White" : "Black");
@@ -420,7 +429,7 @@ static void engine_move(void)
 {
     SearchLimits lim;
     SearchResult res;
-    char mv[6], num[24];
+    char mv[6], num[24], line[100];
     long t;
 
     mb.state = ST_THINKING;
@@ -448,8 +457,11 @@ static void engine_move(void)
     mb.depth = (unsigned char)res.depth;
     u64_to_str(res.nodes, num);
     show_board();
-    printf("Willi plays %s (depth %d, score %d, %s nodes, %ld.%02ld s)\n", mv, res.depth, res.score,
-           num, t / 1000, t % 1000 / 10);
+    sprintf(line, "Willi plays %s (depth %d, score %d, %s nodes, %ld.%02ld s)", mv, res.depth, res.score,
+            num, t / 1000, t % 1000 / 10);
+    if (strlen(line) > COLUMNS)
+        *(strchr(line, '(') - 1) = '\n';  /* the figures on a line of their own */
+    printf("%s\n", line);
     after_move();
 }
 
@@ -555,9 +567,10 @@ static int cmd_play(int argc, char **argv)
             engine = strcmp(argv[i], "white") == 0 ? WHITE : strcmp(argv[i], "none") == 0 ? 2 : BLACK;
         }
     }
-    printf("CalcSim Chess Amiga 500, engine Willi II.4 light (Willi III tree)\n"
-           "Moves: e2e4, e7e8q. Also: go, new, fen F, engine white|black|none,\n"
-           "time S, depth D, position, board, quit.\n");
+    printf("CalcSim Chess Amiga 500, engine Willi II.4 light\n"
+           "White: capital letters. Black: small letters, marked.\n"
+           "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
+           "engine white|black|none, position, board, quit.\n");
     new_game(START_FEN, engine);
     if (engine == WHITE)
         engine_move();
