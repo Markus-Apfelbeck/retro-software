@@ -1,0 +1,45 @@
+{
+  "comment": "Karl's search, defined by its results: the bench positions of uci/main.c searched to a fixed depth (nodes, and the signature over best moves, scores and node counts), the perft suite, the tree self-test and the search's own A/B test, each line with the options it sets. A build is correct when it reproduces every line. So far Karl searches the tree of Willi III.3, and these are that version's lines (../../willi/tests/signatures.json); build.sh compares the two files as long as that is so.",
+  "versions": {
+    "Karl": {
+      "bench": [
+        {"depth": 6, "options": ["Hash=8"], "nodes": 73549, "signature": "e9983e4d"},
+        {"depth": 8, "options": [], "nodes": 286408, "signature": "edfeac29"},
+        {"depth": 8, "options": ["GatedVerify=false"], "nodes": 338871, "signature": "1ccf29af"},
+        {"depth": 6, "options": [], "nodes": 73549, "signature": "e9983e4d"},
+        {"depth": 5, "options": [], "nodes": 41341, "signature": "4ace6ba9"},
+        {"depth": 8, "options": ["TunedEval=false"], "nodes": 241692, "signature": "d7e473d6"},
+        {"depth": 8, "options": ["Mobility=true"], "nodes": 340713, "signature": "6d3f51d3"},
+        {"depth": 8, "options": ["KingAttack=true"], "nodes": 289848, "signature": "dd59d349"},
+        {"depth": 8, "options": ["Mobility=true", "KingAttack=true"], "nodes": 253141, "signature": "48eda114"},
+        {"depth": 8, "options": ["Mobility=true", "KingAttack=true", "LazyMargin=150"], "nodes": 252841, "signature": "1aed9986"},
+        {"depth": 8, "options": ["Mobility=true", "KingAttack=true", "LazyEval=false"], "nodes": 262575, "signature": "db67552e"},
+        {"depth": 8, "options": ["PasserKings=false"], "nodes": 284444, "signature": "42930090"},
+        {"depth": 8, "options": ["PawnEndings=false"], "nodes": 287556, "signature": "1aff2076"},
+        {"depth": 8, "options": ["KPK=false"], "nodes": 286405, "signature": "e8e0224c"},
+        {"depth": 8, "options": ["LateMovePruning=false"], "nodes": 454249, "signature": "22f0d9f1"},
+        {"depth": 8, "options": ["History2=false"], "nodes": 264017, "signature": "191f72cc"},
+        {"depth": 8, "options": ["ContHistory=false"], "nodes": 281200, "signature": "f21b8aca"},
+        {"depth": 8, "options": ["QSearchTT=false"], "nodes": 337693, "signature": "034e7061"},
+        {"depth": 8, "options": ["StrongerReductions=false"], "nodes": 319092, "signature": "74fdc5f1"},
+        {"depth": 8, "options": ["DeepRFP=false"], "nodes": 355648, "signature": "4596e4bb"},
+        {"depth": 8, "options": ["ThreatMoves=true"], "nodes": 440579, "signature": "8457d5f3"},
+        {"depth": 8, "options": ["SafeChecks=true"], "nodes": 272268, "signature": "5df52d5d"},
+        {"depth": 8, "options": ["BishopPair=false"], "nodes": 300079, "signature": "67a4f9c3"},
+        {"depth": 8, "options": ["PawnStructure=true"], "nodes": 247969, "signature": "c44bffb9"},
+        {"depth": 8, "options": ["PieceTerms=true"], "nodes": 257143, "signature": "51c79e6e"},
+        {"depth": 8, "options": ["TTEval=true"], "nodes": 286408, "signature": "edfeac29"},
+        {"depth": 8, "options": ["Profile=light"], "nodes": 1072164, "signature": "c530bcbe"},
+        {"depth": 8, "options": ["Profile=willi-I"], "nodes": 1736736, "signature": "1f5e20b3"},
+        {"depth": 8, "options": ["Hash=1"], "nodes": 289503, "signature": "a4d2f961"},
+        {"depth": 6, "options": ["Hash=1"], "nodes": 73571, "signature": "bf718fa3"},
+        {"depth": 5, "options": ["Hash=1"], "nodes": 41342, "signature": "5767612a"},
+        {"depth": 4, "options": ["Hash=1"], "nodes": 20483, "signature": "24bc38f0"},
+        {"max_nodes": 3500, "options": [], "nodes": 36894, "signature": "8aa77d80"}
+      ],
+      "perft_suite": {"file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
+      "verify": {"depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
+      "abtest": {"file": "abtest.fen", "depth": 4, "differ": 0}
+    }
+  }
+}

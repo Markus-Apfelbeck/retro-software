@@ -4,9 +4,16 @@ Karl is the CalcSim project's chess engine for 32-bit x86: a console program tha
 under Windows NT 4.0. It is native x86 code, compiled from C for that processor. It contains no 68000 code and emulates
 no 68000.
 
-Karl starts as Willi III.3's C engine, compiled for the Pentium Pro, and is developed on its own from there. So far the
-two search the same tree, so there is no second copy of the sources: Karl is built from `../willi/c` and `../willi/uci`,
-and `build.sh` sets its name. Its own sources follow with its first own change.
+Karl started as Willi III.3's C engine, compiled for the Pentium Pro, and is developed on its own from there. It has its
+own sources since the first assembly routine: the switches between C and assembly are in the C files, and the data will
+be laid out for this processor. So far the two engines search the same tree, node for node.
+
+| Folder | What |
+|---|---|
+| `c/`, `uci/` | the engine and its UCI program, strict C89, for 32 and 64 bits |
+| `p6/` | the hot paths in assembly for the Pentium Pro (below) |
+| `win32/` | what the Windows program asks of its system |
+| `tests/` | the signatures and the program that checks them |
 
 **In development: nothing has been released.** The versions are in `CHANGELOG.md`.
 
@@ -31,8 +38,9 @@ it.
 
 - **Processor.** The program is compiled for the Pentium Pro (`-march=pentiumpro`), which has neither MMX nor SSE. The
   build disassembles its objects and fails if one of those instructions is in them.
-- **Search.** Every line of Willi III.3 in `../willi/tests/signatures.json`: 33 benches with different options, the
-  perft suite, the tree self-test and the search's A/B test. A node that differs is a failure.
+- **Search.** Every line of `tests/signatures.json`: 33 benches with different options, the perft suite, the tree
+  self-test and the search's A/B test, in a 64-bit and in the 32-bit build. A node that differs is a failure. The lines
+  are those of Willi III.3 (`../willi/tests/signatures.json`), and the build compares the two files.
 - **Dialogue.** `test_uci.py` gives Karl and Willi, built for the host, the same UCI lines. The answers must be the same
   except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
   of line end, a time limit, the signal to move now, and the end of the input.
@@ -40,7 +48,8 @@ it.
   import only the functions in `win32/imports.txt`, each of which was found in the DLLs of NT 4.0 with Service Pack 1.
   The names are checked, not yet the behaviour on that system.
 
-These checks prove the starting point. If a later Willi searches another tree, they fail, and Karl gets its own sources.
+When Karl first searches a tree of its own, it gets a version and signatures of its own, and the comparison with Willi
+ends.
 
 ## C and assembly
 
