@@ -48,6 +48,25 @@ light), the DS90's program and Willi I search as before, node for node.
   disk, `amiga/images/calcsim-chess-a500-2026.8.adf`, a build image and not a release. Its search is
   2026.7's.
 
+Same nodes, 22 Dec 2026: **CalcSim Chess Amiga 500 2026.7, revision 2**
+(`amiga/images/calcsim-chess-a500-2026.7-r2.adf`), engine Willi II.4 light as in 2026.7. The signatures
+of the A500 program are unchanged (bench 4 ef66c9a5, benchnodes 5000 fc019942); only its text and its
+way out differ:
+
+- **Black's pieces are marked** in inverse video. In the font of KickSlopStart, the free Kickstart, the
+  small p of a black pawn looked like the capital P of a white one (calcsim #4953). The letters stay:
+  capitals for White, small letters for Black.
+- **The lines of a game fit the window** at the start, which holds 61 characters a line: the heading, the
+  commands, the end of the game and the engine's answer, whose figures take a line of their own where
+  they need it (calcsim #4868). A position printed as FEN and the lines of the measuring commands stay
+  whole and may still break at the edge.
+- **`quit` returns 0.** The entry code passed no status to its way out, so the CLI wrote `willi failed
+  returncode 47912` or another number (calcsim #4952).
+- **Cost:** the board with all pieces takes 0.74 s to print on Kickstart 1.3 and 0.76 s on KickSlopStart
+  0.2.73, where 2026.7 takes 0.58 and 0.66 s. The search's time is as before.
+- **Checked** on the emulated Amiga 500 with both ROMs: the start, 1.e4 d5 after 15.1 s, a game of the
+  engine with itself at depth 2 to checkmate after 47 plies, `quit`. The final position is the host's.
+
 ## Willi II.4 light, 21 Dec 2026
 
 Willi II.4 light is the engine of CalcSim Chess Amiga 500 2026.7: Willi II.3 light with Razoring and

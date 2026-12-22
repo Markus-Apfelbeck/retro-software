@@ -150,7 +150,7 @@ def main(argv):
         script += ["engine none", "fen " + fen, "depth 119", "go"]
     out = play(cmd, script)
     plays = [l.split("Willi plays ", 1)[1].split()[0] for l in out.split("\n") if "Willi plays " in l]
-    deep = [l.split("(depth ", 1)[1].split(",")[0] for l in out.split("\n") if "Willi plays " in l]
+    deep = [l.split("(depth ", 1)[1].split(",")[0] for l in out.split("\n") if "(depth " in l]
     for (fen, want), have, d in zip(DEEP, plays, deep):
         report(have == want, "engine %s %s at depth %s in %s (the stack's floor)" % ("White" if " w " in fen else "Black", have, d, fen))
     report(len(plays) == len(DEEP), "deep searches answered: %d of %d" % (len(plays), len(DEEP)))
