@@ -28,3 +28,14 @@ $(B)/%.o: p6/%.S $(HDRS) | $(B)
 
 $(B):
 	mkdir -p $@
+
+# The same objects without a C library or a system (bare/): bare-linux for tools/p6sim.c, bare-pc for a bare PC.
+BARE = gcc -m32 -march=pentiumpro -O2 -Wall -Wextra -ffreestanding -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -Wno-builtin-declaration-mismatch
+$(B)/bare-%.o: bare/%.c bare/sys.h | $(B)
+	$(BARE) -c $< -o $@
+
+$(B)/karl-linux: $(OBJS) $(B)/bare-libc.o $(B)/bare-linux.o
+	gcc -m32 -nostdlib -static -no-pie -o $@ $^
+
+$(B)/karl-pc: $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o bare/pc.ld
+	gcc -m32 -nostdlib -static -no-pie -Wl,--build-id=none -T bare/pc.ld -o $@ $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o
