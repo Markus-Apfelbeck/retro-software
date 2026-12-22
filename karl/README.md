@@ -6,7 +6,7 @@ no 68000.
 
 Karl starts as Willi III.3's C engine, compiled for the Pentium Pro, and is developed on its own from there. So far the
 two search the same tree, so there is no second copy of the sources: Karl is built from `../willi/c` and `../willi/uci`,
-and `build.sh` sets its name. Its own sources follow with the first change of its search.
+and `build.sh` sets its name. Its own sources follow with its first own change.
 
 **In development: nothing has been released.** The versions are in `CHANGELOG.md`.
 
@@ -41,6 +41,30 @@ it.
   The names are checked, not yet the behaviour on that system.
 
 These checks prove the starting point. If a later Willi searches another tree, they fail, and Karl gets its own sources.
+
+## C and assembly
+
+The C is the specification. The parts that take most of the time are to get twins in assembly, written for the Pentium
+Pro, one switch per routine. Each twin has to give the C's result on every call, so that the nodes stay the same. None
+exists yet:
+
+| Part | Runs as | Share of the instructions | Share of the clocks, calculated |
+|---|---|---|---|
+| search, with the choice of the next move | C | 17 % | 18 % |
+| move generation | C | 15 % | 15 % |
+| exchange evaluation | C | 14 % | 14 % |
+| threats against the side to move | C | 16 % | 13 % |
+| evaluation, with pawns and king-and-pawn endings | C | 12 % | 12 % |
+| attack and legality tests | C | 10 % | 11 % |
+| make and unmake a move | C | 9 % | 9 % |
+| quiescence | C | 4 % | 5 % |
+| hash table | C | 1 % | 1 % |
+| sorting the moves | C | 1 % | 1 % |
+
+Measured on 22 Dec 2026 in the 32-bit Linux build: 9.2 million instructions, followed one by one in 92 samples from a
+bench of 12 plies, 3,285 instructions a node. The clocks are calculated, not measured: 1.3 micro-operations an
+instruction and two of them a clock (assumed), 12 clocks for each branch a model of the Pentium Pro's predictor gets
+wrong, 5 for each miss in a model of its 8 KB instruction cache. Data caches and dependencies are left out.
 
 ## What it does not do yet
 

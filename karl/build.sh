@@ -24,6 +24,7 @@ START="Willi III.3"     # the version whose search it has
 # _DEFAULT_SOURCE: in strict C89 glibc's signal() is System V's, whose handler serves once; the second SIGUSR1 would
 # end the program
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror -Wno-long-long -D_DEFAULT_SOURCE"
+X86="-m32 -march=pentiumpro -fno-pie -no-pie"      # code for a fixed address, as in the Windows program: one register more
 SETNAME="-DUCI_NAME='\"$NAME\"'"
 WILLI="make -s -C ../willi"
 
@@ -36,7 +37,7 @@ no_mmx() {      # no_mmx BUILD_DIR FORMAT [OBJDUMP]: the objects are 32-bit x86 
   fi
 }
 
-$WILLI CC="$CC32" B=../karl/build CFLAGS="-m32 -march=pentiumpro $STRICT $SETNAME"
+$WILLI CC="$CC32" B=../karl/build CFLAGS="$X86 $STRICT $SETNAME"
 cp build/willi build/karl
 no_mmx build elf32-i386
 python3 -I -B ../willi/tests/check.py build/karl default "$START" > build/check.txt || { cat build/check.txt; exit 1; }
