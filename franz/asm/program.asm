@@ -1823,6 +1823,8 @@ TCLOCK  FCC "0:00:00"
         FCB 0
 ZERO    FCB 0
         INCLUDE "screen.inc"
+; The engine's work at the root, needed once a move, lies here: the room below the table's window is for the search.
+        INCLUDE "roottab.asm"
 PROGEND EQU *
 
 ; ---- variables ------------------------------------------------------------------------------------------------------

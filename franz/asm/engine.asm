@@ -97,7 +97,6 @@ PA2     LDU B,X
         INCLUDE "quick.asm"
         INCLUDE "search.asm"
         INCLUDE "think.asm"
-        INCLUDE "roottab.asm"
         INCLUDE "data.inc"
 CODEEND EQU *
         IF *>WINDOW

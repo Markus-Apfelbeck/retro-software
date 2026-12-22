@@ -11,3 +11,5 @@ IMGEND  EQU *
         IF *>WINDOW
         ERROR "the code runs into the table's window"
         ENDIF
+        ORG $E000               ; (in the program: behind it, program.asm)
+        INCLUDE "roottab.asm"
