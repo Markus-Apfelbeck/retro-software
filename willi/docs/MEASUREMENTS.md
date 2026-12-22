@@ -690,7 +690,7 @@ before its first game on openings of its own:
 | Match | Games | Score | Elo | Pairs 0, 1/2, 1, 3/2, 2 |
 |---|---|---|---|---|
 | screen (SPRT H0 0, H1 5) | 1,374 | 0.687 | +136.3 [+120.0, +153.2] | [22, 72, 176, 205, 212] |
-| **confirmation, fixed sample** | 4,000 | @SC@ | **@EB@** | @PEN@ |
+| **confirmation, fixed sample** | 4,000 | 0.673 | **+125.1 [+115.8, +134.6]** | [67, 211, 548, 622, 552] |
 
 The same budgets against Stockfish 11 (native arm64 build, one thread, Hash 16 MB, 12,000 nodes a move),
 registered before the first game: 1,000 openings from a list of named openings, both colours, the same for

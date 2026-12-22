@@ -18,8 +18,8 @@ changes that make Willi II.4 light on the Amiga 500 (below) are on there as well
 GradedThreats, Razoring and SecondFit. The light profile, the A500 program's engine (Willi II.4
 light), the DS90's program and Willi I search as before, node for node.
 
-- **Against Willi III.2 in self-play at equal 68040 time:** 4,000 games, a fixed sample, score @SC@,
-  **@E@**. Registered before its first game, with an exact node stop checked before every
+- **Against Willi III.2 in self-play at equal 68040 time:** 4,000 games, a fixed sample, score 0.673,
+  **+125.1 Elo [+115.8, +134.6]**. Registered before its first game, with an exact node stop checked before every
   part, on openings that no test had played and that no game of the fit began from, 16 MB of table.
   Willi III.2 searched 96,000 nodes a move, the median of 15 s at the NeXT ranking level; Willi III.3
   99,338, 97,750 or 88,406 by the game phase of the position (0-6, 7-10, 11-24), from its clocks a

@@ -128,7 +128,7 @@ under a table upper bound below beta: against Willi III.1 at equal 68040 time (9
 against 96,000, about 15 s), **+13.4 Elo [+5.3, +21.6]** (4,058 games).
 Willi III.3 (22 Dec 2026) takes over the four changes of Willi II.4 light (TTEval, GradedThreats,
 Razoring, SecondFit): against Willi III.2 in self-play at equal 68040 time, about 15 s,
-**@E@** (4,000 games).
+**+125.1 Elo [+115.8, +134.6]** (4,000 games).
 
 ## CalcSim Chess Amiga 500
 
