@@ -8,7 +8,10 @@
  * overscan and interlace, and the 640 columns stand in its middle. The ST's monochrome monitor cannot show it.
  *
  * The mouse packets come through KBDVECS' mousevec, and the pointer is drawn at the vertical blank, so that it moves
- * while the engine thinks. A drawing call takes the pointer off the picture first if it stands in the way. Keys are
+ * while the engine thinks. A drawing call takes the pointer off the picture first if it stands in the way. The system
+ * does not see the packets meanwhile, so its own variables for the pointer are kept true here: whoever reads them,
+ * such as an emulator that leads the pointer to a place, finds it where it is drawn. They get their old values back,
+ * which are those of the pointer in the desktop's picture. Keys are
  * read with the BIOS, which knows no Control-C: GEMDOS would end the program with its interrupt routines in place.
  *
  * Calls and structures: The Atari Compendium (S. Sanders, 1994), 3.27 to 3.30, 4.78, 4.104 to 4.109, 5.10 and 8.7 to
@@ -79,6 +82,7 @@ static const UWord pointer_body[POINTER] = {
     0x0300, 0x0000
 };
 static volatile int mouse_x, mouse_y;   /* set at interrupts */
+static volatile int buttons;            /* as in a packet: bit 1 the left, bit 0 the right */
 static volatile int pointer_held;       /* a drawing call is at work: the vertical blank leaves the picture alone */
 static int pointer_drawn, drawn_x, drawn_y;
 static UWord under[POINTER][2 * PLANES];
@@ -139,12 +143,60 @@ static void free_pointer(void)
     pointer_held = 0;
 }
 
+/* ---- the system's variables for the pointer ---- */
+
+/* Line-A's variables as words from its address (Compendium, 8.3 to 8.5) */
+#define GCURX (-602 / 2)
+#define GCURY (-600 / 2)
+#define MOUSE_BT (-596 / 2)             /* bit 0 the left button, bit 1 the right */
+#define V_HID_CNT (-346 / 2)            /* 0: the text cursor is shown */
+#define V_REZ_HZ (-12 / 2)
+#define V_REZ_VT (-4 / 2)
+#define BYTES_LIN (-2 / 2)
+#define LA_PLANES 0
+#define LA_WIDTH (2 / 2)
+
+static const short kept_at[] = { GCURX, GCURY, MOUSE_BT, V_REZ_HZ, V_REZ_VT, BYTES_LIN, LA_PLANES, LA_WIDTH };
+#define KEPT ((int)(sizeof kept_at / sizeof kept_at[0]))
+static short kept[KEPT];
+static volatile short *line_a;
+static int left_columns;                /* the screen's columns to the left of the picture's 640 */
+
+static void tell_pointer(void)
+{
+    line_a[GCURX] = (short)(mouse_x + left_columns);
+    line_a[GCURY] = (short)mouse_y;
+    line_a[MOUSE_BT] = (short)((buttons >> 1 & 1) | (buttons & 1) << 1);
+}
+
+/* The size of the screen is told as well where it is not the desktop's. The text cursor's blinking reckons with it,
+ * so that it stays as it is if that cursor is shown. */
+static void tell_system(void)
+{
+    int i, width = SCREEN_W + 2 * left_columns;
+    for (i = 0; i < KEPT; i++)
+        kept[i] = line_a[kept_at[i]];
+    if (line_a[V_HID_CNT] && (line_a[V_REZ_HZ] != width || line_a[V_REZ_VT] != SCREEN_H)) {
+        line_a[V_REZ_HZ] = (short)width;
+        line_a[V_REZ_VT] = SCREEN_H;
+        line_a[BYTES_LIN] = line_a[LA_WIDTH] = (short)line_bytes;
+        line_a[LA_PLANES] = PLANES;
+    }
+    tell_pointer();
+}
+
+static void untell_system(void)
+{
+    int i;
+    for (i = 0; i < KEPT; i++)
+        line_a[kept_at[i]] = kept[i];
+}
+
 /* ---- the mouse's packets ---- */
 
 #define CLICKS 16                       /* a power of two */
 static volatile struct { short x, y; } click[CLICKS];
 static volatile unsigned clicks_made, clicks_taken;
-static volatile int buttons;
 
 static int bounded(int v, int limit)
 {
@@ -165,6 +217,7 @@ void mouse_packet(const UByte *packet)
         clicks_made++;
     }
     buttons = now;
+    tell_pointer();
 }
 
 /* ---- the system's calls ---- */
@@ -212,8 +265,11 @@ static short st_colour(int i, int value)                /* Setcolor; -1 asks onl
 #define MOUSEVEC 4                      /* the fifth long of KBDVECS */
 #define NVBLS (*(volatile short *)0x454)
 #define VBLQUEUE (*(long *volatile *)0x456)
+#define CONTERM (*(volatile UByte *)0x484)
+#define KEY_REPEAT 2
 static long *kbdvecs, old_mousevec;
 static int blank_slot;
+static UByte old_conterm;
 
 static long take_vectors(void)
 {
@@ -222,16 +278,21 @@ static long take_vectors(void)
         ;
     if (blank_slot == NVBLS)
         return 0;
+    tell_system();
     old_mousevec = kbdvecs[MOUSEVEC];
     kbdvecs[MOUSEVEC] = (long)tos_mousevec;
     queue[blank_slot] = (long)tos_vbl;
+    old_conterm = CONTERM;
+    CONTERM = old_conterm & ~KEY_REPEAT;
     return 1;
 }
 
 static long give_vectors_back(void)
 {
     kbdvecs[MOUSEVEC] = old_mousevec;
+    untell_system();
     VBLQUEUE[blank_slot] = 0;
+    CONTERM = old_conterm;
     return 0;
 }
 
@@ -259,7 +320,7 @@ static int find_font(void)
 
 int screen_open(void)
 {
-    int monitor = (int)tos_none(TOS_XBIOS, 89), mode, left = 0;
+    int monitor = (int)tos_none(TOS_XBIOS, 89), mode;
     long size;
     int i;
     for (i = 0; i < INK_COUNT; i++)
@@ -267,12 +328,13 @@ int screen_open(void)
     old_mode = video_mode(-1);
     mode = MODE_16_COLOURS | MODE_80_COLUMNS | (old_mode & MODE_PAL);
     line_bytes = SCREEN_W / 8 * PLANES;
+    left_columns = 0;
     if (monitor == MONITOR_VGA)
         mode |= MODE_VGA;
     else {
         mode |= MODE_OVERSCAN | MODE_INTERLACE;
         line_bytes = 768 / 8 * PLANES;
-        left = (768 - SCREEN_W) / 2 / 8 * PLANES;
+        left_columns = (768 - SCREEN_W) / 2;
     }
     size = (long)line_bytes * SCREEN_H;
     if (monitor == MONITOR_MONO || !find_font())
@@ -292,7 +354,8 @@ int screen_open(void)
     show_picture((long)picture);
     video_mode(mode);
     palette(93, new_colours);
-    picture += left;
+    picture += left_columns / 8 * PLANES;
+    line_a = tos_line_a();
     mouse_x = SCREEN_W / 2;
     mouse_y = SCREEN_H / 2;
     pointer_drawn = pointer_held = buttons = 0;
@@ -377,16 +440,25 @@ void screen_text(int ink, int x, int y, const char *s)
     free_pointer();
 }
 
-static int take_key(void)               /* a key's character, 0 for a key without one, -1: none was pressed */
+/* A key's character, or 0. Keys and mouse packets share one serial line, and a packet that has lost its first byte
+ * reads as keys: a movement of 100 is the numeric pad's ")", whose release never comes. The system's key repeat is
+ * therefore off while the game has the screen, and only the characters of moves and commands are taken. */
+static int take_key(void)
 {
-    return tos_word(TOS_BIOS, 1, 2) ? (int)(tos_word(TOS_BIOS, 2, 2) & 0xff) : -1;
+    int c;
+    while (tos_word(TOS_BIOS, 1, 2)) {
+        c = (int)(tos_word(TOS_BIOS, 2, 2) & 0xff);
+        if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c && strchr(" /-\r\b\033\177", c)))
+            return c;
+    }
+    return 0;
 }
 
 int screen_wait(int *x, int *y)
 {
     for (;;) {
         int key = take_key();
-        if (key > 0)
+        if (key)
             return key;
         if (clicks_taken != clicks_made) {
             *x = click[clicks_taken % CLICKS].x;

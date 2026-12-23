@@ -60,6 +60,14 @@ _tos_fonts:
 	movem.l	(sp)+,d2/a2
 	rts
 
+| short *tos_line_a(void): the address of Line-A's variables (Compendium, 8.3 to 8.5)
+	.globl	_tos_line_a
+_tos_line_a:
+	movem.l	d2/a2,-(sp)
+	.word	0xa000
+	movem.l	(sp)+,d2/a2
+	rts
+
 | The keyboard processor's mouse packets (KBDVECS, mousevec: the packet's address in a0) and the vertical
 | blank (a slot of the VBL queue). Every register is kept.
 	.globl	_tos_mousevec, _tos_vbl

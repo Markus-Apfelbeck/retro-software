@@ -8,6 +8,7 @@
 
 long tos_call(long trap, const void *args, long bytes);
 const void *const *tos_fonts(void);
+short *tos_line_a(void);
 void tos_mousevec(void);
 void tos_vbl(void);
 
