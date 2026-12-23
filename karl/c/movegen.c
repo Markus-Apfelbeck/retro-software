@@ -335,68 +335,59 @@ int gen_pseudo(const Board *b, const CheckInfo *ci, u32 *moves)
 static int gen_captures_c(const Board *b, u32 *moves)
 {
     const int *sq = SQUARES(b);
-    int us = b->side, n = 0, i, j, from, to, q;
+    int us = b->side, n = 0, j, kind, from, to, q;
     int fwd = us == WHITE ? 16 : -16;
     int last_rank = us == WHITE ? 7 : 0;
     unsigned enemy_base = (unsigned)MAKE_PIECE(us ^ 1, PAWN);  /* them*8 + 1 */
     int ep = b->ep;
-    const int *plist = b->plist[us];
-    int count = b->pcount[us];
+    u32 set;
 
 #define ENEMY(q) ((unsigned)(q) - enemy_base < 6u)
-    for (i = 0; i < count; i++) {
-        from = plist[i];
-        switch (KIND(sq[from])) {
-        case PAWN:
-            to = from + fwd;
-            if (RANK_OF(to) == last_rank) {
-                if (sq[to] == EMPTY)
-                    ADD(from, to, QUEEN, 0);
-                q = sq[to - 1];
-                if (ENEMY(q))
-                    ADD(from, to - 1, QUEEN, F_CAPTURE);
-                q = sq[to + 1];
-                if (ENEMY(q))
-                    ADD(from, to + 1, QUEEN, F_CAPTURE);
-            } else {
-                q = sq[to - 1];
-                if (ENEMY(q))
-                    ADD(from, to - 1, 0, F_CAPTURE);
-                q = sq[to + 1];
-                if (ENEMY(q))
-                    ADD(from, to + 1, 0, F_CAPTURE);
-                if (ep != NO_SQ && (to - 1 == ep || to + 1 == ep))
-                    ADD(from, ep, 0, F_CAPTURE | F_EP);
-            }
-            break;
-        case KNIGHT:
-            for (j = 0; j < 8; j++) {
-                to = from + knight_steps[j];
-                if (ENEMY(sq[to]))
-                    ADD(from, to, 0, F_CAPTURE);
-            }
-            break;
-        case KING:
-            for (j = 0; j < 8; j++) {
-                to = from + king_steps[j];
-                if (ENEMY(sq[to]))
-                    ADD(from, to, 0, F_CAPTURE);
-            }
-            break;
-        default:                            /* bishop, rook, queen */
-            {
-                const int *steps = slider_steps[KIND(sq[from])];
-                int nsteps = KIND(sq[from]) == QUEEN ? 8 : 4;
-                for (j = 0; j < nsteps; j++) {
-                    int d = steps[j];
-                    for (to = from + d; (q = sq[to]) == EMPTY; to += d)
-                        ;
-                    if (ENEMY(q))
-                        ADD(from, to, 0, F_CAPTURE);
-                }
-            }
-            break;
+    FOR_EACH_PIECE(b, us, MAKE_PIECE(us, PAWN), set, from) {
+        to = from + fwd;
+        if (RANK_OF(to) == last_rank) {
+            if (sq[to] == EMPTY)
+                ADD(from, to, QUEEN, 0);
+            q = sq[to - 1];
+            if (ENEMY(q))
+                ADD(from, to - 1, QUEEN, F_CAPTURE);
+            q = sq[to + 1];
+            if (ENEMY(q))
+                ADD(from, to + 1, QUEEN, F_CAPTURE);
+        } else {
+            q = sq[to - 1];
+            if (ENEMY(q))
+                ADD(from, to - 1, 0, F_CAPTURE);
+            q = sq[to + 1];
+            if (ENEMY(q))
+                ADD(from, to + 1, 0, F_CAPTURE);
+            if (ep != NO_SQ && (to - 1 == ep || to + 1 == ep))
+                ADD(from, ep, 0, F_CAPTURE | F_EP);
         }
+    }
+    FOR_EACH_PIECE(b, us, MAKE_PIECE(us, KNIGHT), set, from)
+        for (j = 0; j < 8; j++) {
+            to = from + knight_steps[j];
+            if (ENEMY(sq[to]))
+                ADD(from, to, 0, F_CAPTURE);
+        }
+    for (kind = BISHOP; kind <= QUEEN; kind++)
+        FOR_EACH_PIECE(b, us, MAKE_PIECE(us, kind), set, from) {
+            const int *steps = slider_steps[kind];
+            int nsteps = kind == QUEEN ? 8 : 4;
+            for (j = 0; j < nsteps; j++) {
+                int d = steps[j];
+                for (to = from + d; (q = sq[to]) == EMPTY; to += d)
+                    ;
+                if (ENEMY(q))
+                    ADD(from, to, 0, F_CAPTURE);
+            }
+        }
+    from = b->king[us];
+    for (j = 0; j < 8; j++) {
+        to = from + king_steps[j];
+        if (ENEMY(sq[to]))
+            ADD(from, to, 0, F_CAPTURE);
     }
 #undef ENEMY
     return n;

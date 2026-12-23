@@ -22,8 +22,9 @@
 #define B_PKEY 1592
 #define B_ROOKF 1600
 #define B_COUNT 1608
-#define B_PLY 1672
-#define B_HIST 1676
+#define B_SLOTS 1672
+#define B_PLY 1736
+#define B_HIST 1740
 
 /* Undo: from castle on, the words of the board in the board's order. */
 #define U_MOVE 0
@@ -77,6 +78,7 @@
     KARL_LAYOUT(Board, pkey_lo, B_PKEY); \
     KARL_LAYOUT(Board, rook_files, B_ROOKF); \
     KARL_LAYOUT(Board, count, B_COUNT); \
+    KARL_LAYOUT(Board, slots, B_SLOTS); \
     KARL_LAYOUT(Board, ply, B_PLY); \
     KARL_LAYOUT(Board, hist, B_HIST); \
     KARL_LAYOUT(Undo, move, U_MOVE); \

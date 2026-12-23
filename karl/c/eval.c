@@ -304,7 +304,7 @@ unsigned short pawn_mask = PAWN_TABLE - 1;    /* and the index mask */
  */
 static void pawn_fill_c(const Board *b, PawnEntry *e)
 {
-    const int *sq = SQUARES(b);
+    u32 set;
     int ranks[2][10];                   /* files 0..7 at index 1..8, an empty file on either side */
     int pawn[2][16], n[2];
     int c, i, f;
@@ -314,13 +314,10 @@ static void pawn_fill_c(const Board *b, PawnEntry *e)
         int own = MAKE_PIECE(c, PAWN), k = 0, files = 0;
         for (f = 0; f < 10; f++)
             ranks[c][f] = 0;
-        for (i = 0; i < b->pcount[c]; i++) {
-            int s = b->plist[c][i];
-            if (sq[s] == own) {
-                pawn[c][k++] = s;
-                files |= 1 << FILE_OF(s);
-                ranks[c][FILE_OF(s) + 1] |= 1 << RANK_OF(s);
-            }
+        FOR_EACH_PIECE(b, c, own, set, i) {
+            pawn[c][k++] = i;
+            files |= 1 << FILE_OF(i);
+            ranks[c][FILE_OF(i) + 1] |= 1 << RANK_OF(i);
         }
         n[c] = k;
         e->no_pawn[c] = file_nibbles[~files & 0xff];

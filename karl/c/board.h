@@ -121,6 +121,7 @@ typedef struct {
     u32 rook_files[2];          /* rooks per file, a 4-bit count per file (file f at bits 4f..4f+3),
                                  * for the rook-file terms without a piece-list scan */
     int count[16];              /* pieces on the board by piece code */
+    u32 slots[16];              /* by piece code, the slots of its side's plist that hold one: bit i for slot i */
     int ply;                    /* number of moves made since set_fen */
     Undo hist[MAX_HIST];
 } Board;
@@ -137,6 +138,20 @@ typedef struct {
     int mg, eg;                 /* material + piece-square value, middle game and end game */
 } PieceSquare;
 extern PieceSquare piece_sq[16][128];
+
+/*
+ * The lists by kind. A plist keeps its pieces in an order that captures stir, and which kind comes next in it cannot be
+ * guessed. Board.slots tells the kinds apart without moving anything: a move to an empty square changes no slot, and a
+ * capture two words. FOR_EACH_PIECE runs over the pieces p of side c in the order of their slots; s is the square.
+ */
+#ifdef __GNUC__
+#define LOW_BIT(x) __builtin_ctz(x)
+#else
+int low_bit(u32 x);
+#define LOW_BIT(x) low_bit(x)
+#endif
+#define FOR_EACH_PIECE(b, c, p, set, s) \
+    for ((set) = (b)->slots[p]; (set) != 0 && ((s) = (b)->plist[c][LOW_BIT(set)], 1); (set) &= (set) - 1)
 
 /* The other Zobrist keys. */
 extern u32 z_castle_lo[16], z_castle_hi[16];

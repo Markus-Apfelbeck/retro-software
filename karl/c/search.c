@@ -953,15 +953,13 @@ typedef struct {
 /* The static part (the en-prise list); the null-move threat is filled in by the search. */
 static void static_threats(Board *b, Threats *t)
 {
-    int i, us = b->side;
+    int k, s, us = b->side;
+    u32 set;
     t->n = 0;
-    for (i = 0; i < b->pcount[us]; i++) {
-        int s = b->plist[us][i], k = KIND(SQUARES(b)[s]);
-        if (k == PAWN || k == KING)
-            continue;
-        if (en_prise(b, s))
-            t->sq[t->n++] = s;
-    }
+    for (k = KNIGHT; k <= QUEEN; k++)
+        FOR_EACH_PIECE(b, us, MAKE_PIECE(us, k), set, s)
+            if (en_prise(b, s))
+                t->sq[t->n++] = s;
 }
 
 /* The value of the side to move's most valuable knight, bishop, rook or queen en prise, or 0: the
@@ -971,19 +969,12 @@ static void static_threats(Board *b, Threats *t)
  * saves tests. */
 static int max_en_prise_value(Board *b)
 {
-    const int *sq = SQUARES(b);
-    int us = b->side, k, i;
-    for (k = QUEEN; k >= KNIGHT; k--) {
-        int p = MAKE_PIECE(us, k), left = b->count[p];
-        for (i = 0; left > 0; i++) {
-            int s = b->plist[us][i];
-            if (sq[s] == p) {
-                if (en_prise(b, s))
-                    return piece_value[k];
-                left--;
-            }
-        }
-    }
+    int us = b->side, k, s;
+    u32 set;
+    for (k = QUEEN; k >= KNIGHT; k--)
+        FOR_EACH_PIECE(b, us, MAKE_PIECE(us, k), set, s)
+            if (en_prise(b, s))
+                return piece_value[k];
     return 0;
 }
 
@@ -1008,24 +999,16 @@ static KARL_INLINE int answers_threat(const Threats *t, u32 m)
 
 static int has_nonpawn(const Board *b, int c)
 {
-    int i;
-    for (i = 0; i < b->pcount[c]; i++) {
-        int k = KIND(SQUARES(b)[b->plist[c][i]]);
-        if (k != PAWN && k != KING)
-            return 1;
-    }
-    return 0;
+    const u32 *slots = &b->slots[MAKE_PIECE(c, 0)];
+    return (slots[KNIGHT] | slots[BISHOP] | slots[ROOK] | slots[QUEEN]) != 0;
 }
 
 /* The non-pawn material of side c in pawn units (knight and bishop 3, rook 5, queen 9): the
  * measure GatedVerify uses for "at most a rook". */
 static int nonpawn_units(const Board *b, int c)
 {
-    static const signed char units[7] = { 0, 0, 3, 3, 5, 9, 0 };
-    int i, sum = 0;
-    for (i = 0; i < b->pcount[c]; i++)
-        sum += units[KIND(SQUARES(b)[b->plist[c][i]])];
-    return sum;
+    const int *count = &b->count[MAKE_PIECE(c, 0)];
+    return 3 * (count[KNIGHT] + count[BISHOP]) + 5 * count[ROOK] + 9 * count[QUEEN];
 }
 
 /*

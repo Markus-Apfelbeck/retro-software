@@ -117,8 +117,19 @@ static KARL_INLINE void add_piece(Board *b, int s, int p)
     else if (KIND(p) == ROOK)
         ROOK_IN(b, c, s);
     SQUARES(b)[s] = p;
+    b->slots[p] |= (u32)1 << b->pcount[c];
     b->pidx[s] = b->pcount[c];
     b->plist[c][b->pcount[c]++] = s;
+}
+
+/*
+ * Piece p leaves slot i, and the piece that 'last' stands for moves from slot n, the end, to i; or all of that back
+ * again, for the change is its own inverse. When i is the end itself, the second change is none.
+ */
+static KARL_INLINE void change_slots(Board *b, int p, int i, int last, int n)
+{
+    b->slots[p] ^= (u32)1 << i;
+    b->slots[SQUARES(b)[last]] ^= ((u32)1 << i) ^ ((u32)1 << n);
 }
 
 static KARL_INLINE void remove_piece(Board *b, int s)
@@ -134,6 +145,7 @@ static KARL_INLINE void remove_piece(Board *b, int s)
     else if (KIND(p) == ROOK)
         ROOK_OUT(b, c, s);
     /* Swap the last entry into the hole; the order changes, deterministically. */
+    change_slots(b, p, i, last, b->pcount[c]);
     b->plist[c][i] = last;
     b->pidx[last] = i;
     SQUARES(b)[s] = EMPTY;
@@ -165,6 +177,7 @@ static KARL_INLINE void put_back(Board *b, int s, int p, int slot)
     int c = COLOUR(p);
     int n = b->pcount[c]++;
     b->count[p]++;
+    change_slots(b, p, slot, b->plist[c][slot], n);
     if (slot != n) {
         int moved = b->plist[c][slot];
         b->plist[c][n] = moved;
@@ -193,6 +206,16 @@ static KARL_INLINE void move_piece(Board *b, int from, int to)
     b->pidx[to] = i;
     b->plist[COLOUR(p)][i] = to;
 }
+
+#ifndef __GNUC__
+int low_bit(u32 x)
+{
+    int n = 0;
+    while (!(x & 1))
+        x >>= 1, n++;
+    return n;
+}
+#endif
 
 #define XOR_PIECE(b, p, s) \
     ((b)->key_lo ^= piece_sq[p][s].lo, (b)->key_hi ^= piece_sq[p][s].hi)
@@ -415,6 +438,8 @@ void make_move_c(Board *b, u32 m)
         b->phase += phase_weight_of[q] - phase_weight_of[p];
         b->count[p]--;
         b->count[q]++;
+        b->slots[p] ^= (u32)1 << b->pidx[to];
+        b->slots[q] ^= (u32)1 << b->pidx[to];
         PAWN_KEY(b, p, to);
         if (KIND(q) == ROOK)
             ROOK_IN(b, us, to);
@@ -476,6 +501,8 @@ void unmake_move_c(Board *b)
         SQUARES(b)[to] = p;
         b->count[q]--;
         b->count[p]++;
+        b->slots[q] ^= (u32)1 << b->pidx[to];
+        b->slots[p] ^= (u32)1 << b->pidx[to];
     }
     move_back(b, to, from);
     if (KIND(SQUARES(b)[from]) == KING) {
@@ -672,6 +699,18 @@ int check_board(const Board *b)
             return 7;
         if (rf[0] != b->rook_files[0] || rf[1] != b->rook_files[1])
             return 9;
+    }
+    /* The slots by kind against the lists. */
+    {
+        u32 slots[16];
+        for (i = 0; i < 16; i++)
+            slots[i] = 0;
+        for (c = 0; c < 2; c++)
+            for (i = 0; i < b->pcount[c]; i++)
+                slots[SQUARES(b)[b->plist[c][i]]] |= (u32)1 << i;
+        for (i = 0; i < 16; i++)
+            if (slots[i] != b->slots[i])
+                return 10;
     }
     return 0;
 }

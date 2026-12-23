@@ -42,6 +42,16 @@ u64 perft(Board *b, int depth)
     return total;
 }
 
+/* The n moves of a list, the pawns' first, then the knights' and so on to the king's; those of one kind keep their order. */
+static void by_kind(const Board *b, const u32 *moves, int n, u32 *sorted)
+{
+    int kind, i;
+    for (kind = PAWN; kind <= KING; kind++)
+        for (i = 0; i < n; i++)
+            if (KIND(SQUARES(b)[M_FROM(moves[i])]) == kind)
+                *sorted++ = moves[i];
+}
+
 /*
  * Walk the tree to 'depth' with a make at every node and check, at every node:
  *   - the redundant state (piece lists, king squares, the incremental key) against a
@@ -61,21 +71,23 @@ u64 verify_tree(Board *b, int depth, const char **err)
 
     if ((rc = check_board(b)) != 0) {
         static const char *msg[] = { "", "piece list", "piece count", "king square", "zobrist key",
-                                     "evaluation sums", "piece counts by kind", "pawn key", "off-board margin", "rook files" };
+                                     "evaluation sums", "piece counts by kind", "pawn key", "off-board margin", "rook files",
+                                     "slots by kind" };
         *err = msg[rc];
         return 0;
     }
     if (depth == 0)
         return 1;
     {
-        /* The tactical generator must yield exactly the legal captures and queen
-         * promotions, in the full generator's order. */
-        u32 all[MAX_MOVES], tac[MAX_MOVES];
+        /* The tactical generator must yield exactly the legal captures and queen promotions, kind
+         * after kind, in the full generator's order within a kind. */
+        u32 all[MAX_MOVES], tac[MAX_MOVES], kinds[MAX_MOVES];
         int na = gen_legal(b, all), nt = gen_tactical(b, tac), k = 0;
+        by_kind(b, all, na, kinds);
         for (i = 0; i < na; i++)
-            if ((M_FLAGS(all[i]) & F_CAPTURE) ? (M_PROMO(all[i]) == 0 || M_PROMO(all[i]) == QUEEN)
-                                              : M_PROMO(all[i]) == QUEEN) {
-                if (k >= nt || tac[k] != all[i]) {
+            if ((M_FLAGS(kinds[i]) & F_CAPTURE) ? (M_PROMO(kinds[i]) == 0 || M_PROMO(kinds[i]) == QUEEN)
+                                              : M_PROMO(kinds[i]) == QUEEN) {
+                if (k >= nt || tac[k] != kinds[i]) {
                     *err = "tactical generator differs from the filtered full list";
                     return 0;
                 }
@@ -86,10 +98,11 @@ u64 verify_tree(Board *b, int depth, const char **err)
             return 0;
         }
         /* The quiescence's own pseudo-legal capture generator against generate()'s
-         * tactical mode: the same moves in the same order. */
+         * tactical mode, which goes by the piece list: the same comparison. */
         {
-            u32 ref[MAX_MOVES];
-            int nr = gen_pseudo_tactical_reference(b, ref), nc = gen_pseudo_captures(b, tac), x;
+            u32 list[MAX_MOVES], ref[MAX_MOVES];
+            int nr = gen_pseudo_tactical_reference(b, list), nc = gen_pseudo_captures(b, tac), x;
+            by_kind(b, list, nr, ref);
             if (nr != nc) {
                 *err = "capture generator differs from the tactical reference (count)";
                 return 0;
