@@ -2,9 +2,9 @@
 """faults.py BUILD-DIR: does the check build notice a wrong assembly routine?
 
 Each fault below changes one place of p6/. The changed file is assembled, linked with the objects of the check build in
-BUILD-DIR (build.sh) and tests/twins.c and run: the program must stop with that routine's name. A fault that is not
-found, or a text that is no longer in the source, fails this test. CC32 names the 32-bit compiler. Our own code, MIT
-licence.
+BUILD-DIR (build.sh) and tests/twins.c, or tests/picks.c for p6/picker.S, and run: the program must stop with that
+routine's name. A fault that is not found, or a text that is no longer in the source, fails this test. CC32 names the
+32-bit compiler. Our own code, MIT licence.
 """
 import os
 import pathlib
@@ -138,6 +138,20 @@ FAULTS = [
     ("evaluate", "evaluate.S", "cmovgl  %esi, %ebp", 1, "nop"),
     ("evaluate", "evaluate.S", "sarl    $31, %ecx", 1, "shrl    $31, %ecx"),
     ("evaluate", "evaluate.S", "xorl    %ebx, %edx", 1, "nop"),
+    ("order_quiets", "picker.S", "testl   $PROMOTION | CAPTURE_MOVE, %ecx", 1, "testl   $PROMOTION, %ecx"),
+    ("order_quiets", "picker.S", "cmpl    O_TRIED(%esp), %ecx", 1, "cmpl    O_TRIED+4(%esp), %ecx"),
+    ("order_quiets", "picker.S", "cmpl    O_TRIED+12(%esp), %ecx", 1, "cmpl    O_TRIED+8(%esp), %ecx"),
+    ("order_quiets", "picker.S", "cmpl    O_TRIED(%esp), %ecx", 2, "cmpl    O_TRIED+4(%esp), %ecx"),
+    ("order_quiets", "picker.S", "cmpl    $QUEEN << 14, %eax", 1, "cmpl    $ROOK << 14, %eax"),
+    ("order_quiets", "picker.S", "negl    %eax", 1, "nop"),
+    ("order_quiets", "picker.S", ".long 0, 0, 128, 256, 384, 512, 640", 1, ".long 0, 0, 128, 256, 384, 512, 512"),
+    ("order_quiets", "picker.S", ".long   (s + (s & 7)) & 0xfe", 1, ".long   s & 0xfe"),
+    ("order_quiets", "picker.S", "movswl  (%ebx,%edx), %ecx", 1, "movzwl  (%ebx,%edx), %ecx"),
+    ("order_quiets", "picker.S", "addl    O_ROW2(%esp), %edx", 1, "addl    %ebx, %edx"),
+    ("order_quiets", "picker.S", "leal    (1 << 27) + 1023(%esi), %eax", 1, "leal    (1 << 25) + 1023(%esi), %eax"),
+    ("order_quiets", "picker.S", "subl    %esi, %ecx", 1, "subl    O_END(%esp), %ecx"),
+    ("order_quiets", "picker.S", "ja      2f", 1, "jg      2f"),
+    ("order_quiets", "picker.S", "jbe     1b", 1, "jmp     2f"),
 ]
 
 
@@ -163,11 +177,13 @@ def main():
                 subprocess.run(compiler + ["-I", folder, "-I", str(sources), "-I", str(HERE / "c"), "-c", str(source),
                                            "-o", str(objects[-1])], check=True)
             replaced = {o.name for o in objects}
-            rest = [o for o in sorted(build.glob("*.o")) if o.name not in replaced and o.name not in skipped
+            # tests/picks.c asks for the picker's lists; it includes search.c
+            test, own = ("picks", ("search.o",)) if name == "picker.S" else ("twins", ())
+            rest = [o for o in sorted(build.glob("*.o")) if o.name not in replaced and o.name not in skipped + own
                     and not o.name.startswith("bare-")]
-            program = pathlib.Path(folder, "twins")
+            program = pathlib.Path(folder, test)
             subprocess.run(compiler + ["-I", str(HERE), "-I", str(HERE / "c"), "-o", str(program),
-                                       str(HERE / "tests/twins.c")] + [str(o) for o in rest + objects], check=True)
+                                       str(HERE / "tests" / (test + ".c"))] + [str(o) for o in rest + objects], check=True)
             message = "ran to the end"
             try:
                 run = subprocess.run([program, str(HERE / "tests/perftsuite.epd"), "300"], capture_output=True, text=True,

@@ -11,6 +11,8 @@
 #     the tree Karl started from, so their lines are those of Willi III.3, and the two files are compared;
 #   - the routines against their C with all arguments in random games (tests/twins.c), and faults planted in the
 #     routines, each of which that comparison must find (tests/faults.py, and tests/netfaults.py for the network);
+#   - the choice of the next move against its specification, every list to its end (tests/picks.c), and the C and the
+#     assembly with every option turned over (tests/options.py);
 #   - the quiescence search, which cannot run beside its C, by what each node writes down in two programs, and faults
 #     planted in it (tests/qtrace.py, tests/qnodes.c, tests/qfaults.py);
 #   - the clock model against loops whose clocks the manual gives (tools/p6sim_test.py); no figure depends on it here;
@@ -75,6 +77,13 @@ four() {
   make -s CC="$CC32" B="$1-check" CFLAGS="$X86 $STRICT" ASM="-DKARL_ASM -DKARL_ASM_CHECK" NET="$3" "$1-check/karl" "$1-check/twins"
   check "$1-check" "$2"
   "$1-check/twins" tests/perftsuite.epd 300
+  for b in "$1-c" "$1" "$1-check"; do
+    asm=; [ "$b" = "$1" ] && asm=-DKARL_ASM; [ "$b" = "$1-check" ] && asm="-DKARL_ASM -DKARL_ASM_CHECK"
+    make -s CC="$CC32" B="$b" CFLAGS="$X86 $STRICT" ASM="$asm" NET="$3" "$b/picks"
+    "$b/picks" tests/perftsuite.epd 300
+  done
+  python3 -I -B tests/options.py "$1-c/karl" "$1/karl" > "$1/options.txt" || { cat "$1/options.txt"; exit 1; }
+  tail -1 "$1/options.txt"
 }
 
 faults() {      # faults PROGRAM BUILD_DIR: every planted fault is found

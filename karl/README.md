@@ -48,7 +48,7 @@ it.
 - **The evaluation before the network.** The same four builds with `NET=`, against 33 benches and the rest. These lines
   are Willi III.3's (`../willi/tests/signatures.json`), and the build compares the two files.
 - **Assembly.** A check build runs every assembly routine beside its C on each call and stops at the first difference.
-  `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 102 faults in
+  `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 126 faults in
   the assembly and `tests/netfaults.py` 13 in the network's, one at a time, and each must be found.
 - **Dialogue.** `test_uci.py` gives Karl and a second program the same UCI lines: Karl's C built for the host, and Willi for
   the build with the evaluation before the network. The answers must be the same except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
@@ -73,7 +73,8 @@ of it instead, with the arguments, the value and the table's entries, and the tw
 | the network: its sums after a move, its output | assembly (`net/net_p6.S`); castling, en passant and promotion in C |
 | the evaluation before the network, for pawns and kings that the pawn table knows | assembly (`p6/evaluate.S`); otherwise C |
 | the quiescence search with its use of the hash table, the legality of a move out of check | assembly (`p6/qsearch.S`); a node in check in C |
-| search, choice of the next move, the hash table for the search | C |
+| the order of a node's quiet moves | assembly (`p6/picker.S`); with the options of earlier versions in C |
+| search, the other moves' order, the hash table for the search | C |
 
 Counted and calculated on 23 Dec 2026 with `tools/p6sim.c` for the 41,341 nodes of `bench 5`, with the evaluation before the
 network. The instructions are
@@ -104,6 +105,15 @@ again as the mean of four orders of linking:
 | the network, the quiescence search in C | 1,654 | 1,745 |
 | + the hash table's entry fetched before the network's step | 1,636 | 1,734 |
 | + the quiescence search and the legality test in assembly | 1,564 | 1,666 |
+| + the order of the quiet moves in assembly | 1,474 | 1,566 |
+| + the search compiled with its options as constants | 1,445 | 1,541 |
+| + a capture's exchange calculated only when its turn comes | 1,387 | 1,480 |
+
+The main search is compiled twice from one source: once with the build's own options as constants, for games, and once for
+any other setting. A capture that would lose material is now found when its turn comes instead of before the first is
+tried, so a cut-off saves the exchanges of the rest; the order of the moves is the same.
+`tests/picks.c` compares whole lists with the order that the C specifies, and `tests/options.py` turns every option over
+in the C and in the program with the assembly.
 
 The table's entry is fetched by a store of the 0 that is already there (`tt_touch()`, `c/tt.h`): a Pentium Pro has no
 instruction to fetch a line in advance. A load in its place holds up what follows and costs 26 and 11 clocks a node more on

@@ -474,43 +474,28 @@ typedef struct {
     CheckInfo ci;
 } Picker;
 
-/* The order key of a capture (also of a losing one, which is ranked again when its turn comes). */
-static int capture_score(const Board *b, u32 c)
-{
-    return mvv_lva(b, c) + (M_PROMO(c) ? 1000 : 0);
-}
-
-/*
- * The capture stage's list: of the n legal captures and queen promotions, in generation order, the table
- * move is dropped (it was tried); the queen promotions without capture and the captures that do
- * not lose material stay, packed to the front with their scores; the others are set aside after
- * the *nbad there. Returns the count kept.
- */
-static int pick_captures_c(Board *b, u32 *moves, int *scores, int n, u32 tt, u32 *aside, int *nbad)
+/* The capture stage's list: the n legal captures and queen promotions, in generation order, without the table move, which
+ * was tried; packed to the front with their scores. Returns the count kept. */
+static int pick_captures(const Board *b, u32 *moves, int *scores, int n, u32 tt)
 {
     int i, k = 0;
     for (i = 0; i < n; i++) {
         u32 c = moves[i];
-        int promo = M_PROMO(c);
         if (c == tt)
             continue;
-        if (M_FLAGS(c) & F_CAPTURE) {
-            int victim = (M_FLAGS(c) & F_EP) ? PAWN : KIND(SQUARES(b)[M_TO(c)]);
-            if ((!promo && piece_value[victim] >= piece_value[KIND(SQUARES(b)[M_FROM(c)])]) || see_ge(b, c, 0)) {
-                moves[k] = c;
-                scores[k++] = S_GOODCAP + capture_score(b, c);
-            } else {
-                aside[(*nbad)++] = c;
-            }
-        } else {
-            moves[k] = c;
-            scores[k++] = S_QPROMO;
-        }
+        moves[k] = c;
+        scores[k++] = M_FLAGS(c) & F_CAPTURE ? S_GOODCAP + mvv_lva(b, c) + (M_PROMO(c) ? 1000 : 0) : S_QPROMO;
     }
     return k;
 }
 
-#define pick_captures pick_captures_c
+/* Does the capture lose no material? One of a piece worth at least the capturer cannot (the exchange can be stopped after
+ * it: SEE >= victim - attacker >= 0), so the swap-off is run only for the others. */
+static KARL_INLINE int good_capture(Board *b, u32 c)
+{
+    int victim = M_FLAGS(c) & F_EP ? PAWN : KIND(SQUARES(b)[M_TO(c)]);
+    return (!M_PROMO(c) && piece_value[victim] >= piece_value[KIND(SQUARES(b)[M_FROM(c)])]) || see_ge(b, c, 0);
+}
 
 static KARL_ALWAYS_INLINE void picker_init(Picker *pk, Board *b, u32 ttmove, int ply, int incheck, const int std)
 {
@@ -581,12 +566,29 @@ static int pick_quiets_c(Board *b, u32 *moves, int *scores, int n, const u32 *tr
 
 #define pick_quiets pick_quiets_c
 
-#ifdef KARL_ASM_QUIETS
+#ifdef KARL_ASM_PICKER
 /* The same list with its scores and in its order at once, for History2, whose scores fit into 17 bits. */
 typedef char quiets_p6_offsets[offsetof(Picker, nunder) == 16 && offsetof(Picker, tt) == 32 && offsetof(Picker, counter) == 44
     && offsetof(Picker, moves) == 48 && offsetof(Picker, scores) == 48 + 1024 && offsetof(Picker, aside) == 48 + 2048
     && 3 * HIST_MAX < 1 << 16 ? 1 : -1];
 int KARL_P6CALL order_quiets_p6(const Board *b, Picker *pk, int n, const short *row1, const short *row2);
+
+/* Move i of the assembly's order, whose words hold the move's place in the list. */
+#define ORDERED(pk, i) ((pk)->moves[(1023 - ((pk)->scores[i] & 1023)) / 4])
+
+#ifdef KARL_ASM_CHECK
+static void check_order(const char *routine, const Picker *pk, const Picker *c)
+{
+    int i;
+    for (i = 0; i < c->n && c->n == pk->n; i++)
+        if (ORDERED(pk, i) != c->moves[i])
+            break;
+    if (i != pk->n || c->n != pk->n || c->nunder != pk->nunder || memcmp(c->aside, pk->aside, sizeof c->aside) != 0) {
+        fprintf(stderr, "%s: %d moves, C %d, first difference at %d\n", routine, pk->n, c->n, i);
+        abort();
+    }
+}
+#endif
 
 static void order_quiets(Board *b, Picker *pk)
 {
@@ -605,45 +607,24 @@ static void order_quiets(Board *b, Picker *pk)
 #endif
     pk->n = order_quiets_p6(b, pk, pk->n, row1, row2);
 #ifdef KARL_ASM_CHECK
-    for (i = 0; i < c.n && c.n == pk->n; i++)
-        if (pk->moves[(1023 - (pk->scores[i] & 1023)) / 4] != c.moves[i])
-            break;
-    if (i != pk->n || c.n != pk->n || c.nunder != pk->nunder || memcmp(c.aside, pk->aside, sizeof c.aside) != 0) {
-        fprintf(stderr, "order_quiets: %d moves, C %d, first difference at %d\n", pk->n, c.n, i);
-        abort();
-    }
+    check_order("order_quiets", pk, &c);
 #endif
 }
 #endif
 
 /* The end of next_move()'s order, which few nodes reach: losing captures, then under-promotions. */
-static KARL_COLD u32 next_late(Picker *pk, const Board *b)
+static KARL_COLD u32 next_late(Picker *pk)
 {
+    pk->special = 0;
     if (pk->stage == ST_BAD) {
-        if (pk->i < pk->nbad) {
-            /* the best of the rest, first in list order on a tie (a list of a few) */
-            int j, bj = pk->i, bs = capture_score(b, pk->aside[pk->i]);
-            u32 m;
-            for (j = pk->i + 1; j < pk->nbad; j++) {
-                int sj = capture_score(b, pk->aside[j]);
-                if (sj > bs)
-                    bj = j, bs = sj;
-            }
-            m = pk->aside[bj];
-            for (j = bj; j > pk->i; j--)
-                pk->aside[j] = pk->aside[j - 1];
-            pk->i++;
-            pk->special = 0;
-            return m;
-        }
+        if (pk->i < pk->nbad)
+            return pk->aside[pk->i++];
         pk->i = 0;
         pk->stage = ST_UNDER;
     }
     if (pk->stage == ST_UNDER) {
-        if (pk->i < pk->nunder) {
-            pk->special = 0;
+        if (pk->i < pk->nunder)
             return pk->aside[MAX_MOVES - 1 - pk->i++];
-        }
         pk->stage = ST_DONE;
     }
     return 0;
@@ -674,15 +655,21 @@ static KARL_ALWAYS_INLINE u32 next_move(Picker *pk, Board *b, const int std)
             /* captures and queen promotions, legal, in generation order */
             check_info(b, &pk->ci);
             pk->n = gen_tactical_ci(b, &pk->ci, pk->moves);
-            pk->n = pick_captures(b, pk->moves, pk->scores, pk->n, pk->tt, pk->aside, &pk->nbad);
+            pk->n = pick_captures(b, pk->moves, pk->scores, pk->n, pk->tt);
             pk->i = 0;
             pk->stage = ST_CAP;
             break;
         case ST_CAP:
-            if (pk->i < pk->n) {
+            /* A capture is asked for its exchange only when its turn comes: a cut-off saves the rest. Those that lose are
+             * set aside as they come, so by score, equal scores in generation order. */
+            while (pk->i < pk->n) {
                 pick_stable(pk->moves, pk->scores, pk->n, pk->i);
-                pk->special = 1;
-                return pk->moves[pk->i++];
+                m = pk->moves[pk->i++];
+                if (!(M_FLAGS(m) & F_CAPTURE) || good_capture(b, m)) {
+                    pk->special = 1;
+                    return m;
+                }
+                pk->aside[pk->nbad++] = m;
             }
             pk->stage = ST_KILLER1;
             break;
@@ -718,7 +705,7 @@ static KARL_ALWAYS_INLINE u32 next_move(Picker *pk, Board *b, const int std)
             /* the rest of the full list: quiet moves (not yet tried) by history, and the
              * under-promotions kept aside in generation order */
             pk->n = gen_legal_ci(b, &pk->ci, pk->moves);
-#ifdef KARL_ASM_QUIETS
+#ifdef KARL_ASM_PICKER
             if (NODE_OPT.history2) {
                 order_quiets(b, pk);
                 pk->i = 0;
@@ -754,18 +741,19 @@ static KARL_ALWAYS_INLINE u32 next_move(Picker *pk, Board *b, const int std)
             pk->i = 0;
             pk->stage = ST_BAD;
             break;
-#ifdef KARL_ASM_QUIETS
+#ifdef KARL_ASM_PICKER
         case ST_ORDERED:
             if (pk->i < pk->n) {
                 pk->special = 0;
-                return pk->moves[(1023 - (pk->scores[pk->i++] & 1023)) / 4];
+                pk->i++;
+                return ORDERED(pk, pk->i - 1);
             }
             pk->i = 0;
             pk->stage = ST_BAD;
             break;
 #endif
         default:
-            return next_late(pk, b);
+            return next_late(pk);
         }
     }
 }

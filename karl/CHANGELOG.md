@@ -26,6 +26,10 @@ without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (first run
 - **The quiescence search in assembly** (`p6/qsearch.S`), with its probe and store of the hash table, and the legality of a
   move out of check. The table's entry is asked for before the network's step, whose time covers the wait for memory.
   5 % fewer clocks a node on both models; the same nodes, compared one by one.
+- **The main search's choice of moves.** The quiet moves are put in order in assembly (`p6/picker.S`), each as one word of
+  score and place; the search is compiled a second time with the build's own options as constants; a capture's exchange
+  is calculated when its turn comes, not for all of them first. 11 % fewer clocks a node on both models; the
+  same nodes with every option.
 - **C arranged for the Pentium Pro.** The pawn table keeps the king shield and the kings' distances to passed pawns for
   the kings that asked last; pawns are gathered as sets of ranks; the rook and bishop-pair terms are computed without
   branches; one table tells which piece reaches the king. The same values and nodes.

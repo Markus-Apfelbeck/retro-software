@@ -4,12 +4,16 @@
  *
  * A node that asks for its quiet moves nearly always tries them all (93 of 100 lists, 28 moves each), so the list is
  * sorted at once. A move's score and its place in the list share one word, the score above; no two words are equal then,
- * and equal scores stay in list order without a rule for them. Each word is inserted as soon as it is made.
+ * and equal scores stay in list order without a rule for them. Each word is inserted as soon as it is made. The low ten
+ * bits of a word are 1023 less four times the move's index.
+ *
+ * The captures stay in C: the same routine for them, tried on 23 Dec 2026, saved 6 clocks a node of 1,387 on p6sim and 8
+ * of 1,481 on the pipeline model.
  * Conventions and rules: p6.h. Our own code, MIT licence.
  */
 #include "p6.h"
 
-#if defined(KARL_ASM_QUIETS)
+#if defined(KARL_ASM_PICKER)
 
 /* Picker; c/search.c checks these. */
 #define PK_NUNDER 16
@@ -44,8 +48,8 @@
 /*
  * int order_quiets_p6(const Board *b [EAX], Picker *pk [EDX], int n [ECX], const short *row1, const short *row2 [stack])
  *
- * Of the n moves in pk->moves the quiet ones not yet tried go into pk->scores as words, the best first; the low ten bits
- * of a word are 1023 less four times the move's index. Under-promotions are set aside. Returns the number of words.
+ * Of the n moves in pk->moves the quiet ones not yet tried go into pk->scores as words, the best first. Under-promotions
+ * are set aside. Returns the number of words.
  *
  * ESI  the move's address        EDI  where the next word is added
  * EBP  the board's squares       EBX  row1

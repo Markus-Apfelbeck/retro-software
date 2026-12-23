@@ -60,6 +60,10 @@ $(B)/twins: tests/twins.c $(CORE:%=$(B)/%.o) $(ROUTINES:%=$(B)/%.o) $(NETOBJS)
 $(B)/qnodes: tests/qnodes.c c/search.c $(filter-out $(B)/uci.o $(B)/main.o $(B)/search.o,$(OBJS))
 	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ tests/qnodes.c $(filter-out $(B)/uci.o $(B)/main.o $(B)/search.o,$(OBJS))
 
+# The staged picker against its specification, lists asked for to their end (tests/picks.c).
+$(B)/picks: tests/picks.c c/search.c $(filter-out $(B)/uci.o $(B)/main.o $(B)/search.o,$(OBJS))
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ tests/picks.c $(filter-out $(B)/uci.o $(B)/main.o $(B)/search.o,$(OBJS))
+
 # The network's training data (tools/netdata.c).
 $(B)/netdata: tools/netdata.c $(filter-out $(B)/uci.o $(B)/main.o,$(OBJS))
 	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ $^
