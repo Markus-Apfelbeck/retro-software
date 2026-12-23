@@ -10,7 +10,7 @@ ASM ?=
 B = build
 CORE = board movegen perft see eval eval_tuned kpk_data tt search
 PROG = uci main
-ROUTINES = checks evaluate exchange make moves
+ROUTINES = checks evaluate exchange make moves qsearch
 EXTRAOBJS ?=
 # The evaluation is the network of net/. NET= builds the one before it, so that their match can be repeated.
 NET ?= -DKARL_NET
@@ -55,6 +55,10 @@ $(B)/karl-pc: $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o bare/pc.ld
 # Every routine beside its C with all arguments (tests/twins.c); for the check build.
 $(B)/twins: tests/twins.c $(CORE:%=$(B)/%.o) $(ROUTINES:%=$(B)/%.o) $(NETOBJS)
 	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ $^
+
+# The quiescence search with every kind of argument (tests/qnodes.c); for the two builds that tests/qtrace.py compares.
+$(B)/qnodes: tests/qnodes.c c/search.c $(filter-out $(B)/uci.o $(B)/main.o $(B)/search.o,$(OBJS))
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ tests/qnodes.c $(filter-out $(B)/uci.o $(B)/main.o $(B)/search.o,$(OBJS))
 
 # The network's training data (tools/netdata.c).
 $(B)/netdata: tools/netdata.c $(filter-out $(B)/uci.o $(B)/main.o,$(OBJS))

@@ -79,6 +79,10 @@ static void position(Board *b)
     for (i = 0; i < n; i++) {
         if (KIND(SQUARES(b)[M_TO(moves[i])]) == KING)
             continue;
+        if (!ci.checkers) {
+            (void)legal_not_in_check(b, moves[i]);
+            calls++;
+        }
         for (k = 0; k < (int)(sizeof bounds / sizeof bounds[0]); k++)
             (void)see_ge(b, moves[i], bounds[k]);
         /* the exact balance and its neighbours: the bounds where the answer changes */

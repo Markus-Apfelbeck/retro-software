@@ -61,6 +61,8 @@ it.
 
 The C is the specification. The parts that take most of the time have twins in assembly, written for the Pentium Pro,
 one switch per routine (`c/asm.h`). Each twin gives the C's result on every call, so the nodes stay the same.
+The quiescence search calls itself and changes the hash table, so it cannot run beside its C; two programs write down every node
+of it instead, with the arguments, the value and the table's entries, and the two lists must agree (`tests/qtrace.py`).
 
 | Part | Runs as |
 |---|---|
@@ -70,7 +72,8 @@ one switch per routine (`c/asm.h`). Each twin gives the C's result on every call
 | checks, pins, the legal moves out of check | assembly (`p6/checks.S`); evasions and more than one pin in C |
 | the network: its sums after a move, its output | assembly (`net/net_p6.S`); castling, en passant and promotion in C |
 | the evaluation before the network, for pawns and kings that the pawn table knows | assembly (`p6/evaluate.S`); otherwise C |
-| search, quiescence, choice of the next move, hash table | C |
+| the quiescence search with its use of the hash table, the legality of a move out of check | assembly (`p6/qsearch.S`); a node in check in C |
+| search, choice of the next move, the hash table for the search | C |
 
 Counted and calculated on 23 Dec 2026 with `tools/p6sim.c` for the 41,341 nodes of `bench 5`, with the evaluation before the
 network. The instructions are
@@ -92,6 +95,19 @@ The second model is the clock of the project's own emulated Pentium Pro, written
 Both columns are means of four orders of linking. The two were compared on small loops, which corrected two rules of
 `p6sim`. Both are calculations. Neither column has paging: with pages of 4 KB, as a program under Windows NT has them,
 the last line's program takes about 13 clocks a node more on the second model with the 8 MB hash table.
+
+The quiescence search came after the network, so it is counted with it, over the 38,990 nodes of today's `bench 5` and
+again as the mean of four orders of linking:
+
+| Step | Clocks a node on the model `p6sim` | Clocks a node on the second model |
+|---|---|---|
+| the network, the quiescence search in C | 1,654 | 1,745 |
+| + the hash table's entry fetched before the network's step | 1,636 | 1,734 |
+| + the quiescence search and the legality test in assembly | 1,564 | 1,666 |
+
+The table's entry is fetched by a store of the 0 that is already there (`tt_touch()`, `c/tt.h`): a Pentium Pro has no
+instruction to fetch a line in advance. A load in its place holds up what follows and costs 26 and 11 clocks a node more on
+the two models. `p6sim` does not count that such a line is later written back to memory.
 
 On a processor of today (Core i9-13900T, shared with other work) ten runs of `bench 12` took 3.5 s in the middle at the
 start and 2.6 s after the fourth line of the table. The single runs of one program differed by almost a factor of two,

@@ -285,6 +285,7 @@ int pseudo_legal(const Board *b, const CheckInfo *ci, u32 m)
 #if defined(KARL_ASM_CHECK) && (defined(KARL_ASM_MOVES))
 #include <stdio.h>
 #include <stdlib.h>
+#include <stddef.h>
 
 /* The check builds (asm.h): the same moves in the same order, or stop. */
 static void same_moves(const Board *b, const char *routine, const u32 *p6, int n6, const u32 *c, int nc)
@@ -512,6 +513,28 @@ int legal_not_in_check_c(Board *b, u32 m)
         return 0;
     return kind != ((d == 15 || d == -15 || d == 17 || d == -17) ? BISHOP : ROOK);
 }
+
+#if defined(KARL_ASM_LEGAL) && defined(KARL_ASM_CHECK)
+/* Everything but pidx[]: making a move, as both do for en passant, leaves a slot's number on a square now empty. */
+int legal_not_in_check(Board *b, u32 m)
+{
+    static Board before;
+    int c, p6;
+    memcpy(&before, b, offsetof(Board, hist));
+    p6 = legal_not_in_check_p6(b, m);
+    if (memcmp(&before, b, offsetof(Board, pidx)) != 0
+        || memcmp(&before.castle, &b->castle, offsetof(Board, hist) - offsetof(Board, castle)) != 0) {
+        fprintf(stderr, "legal_not_in_check: move %lx changed the board\n", (unsigned long)m);
+        abort();
+    }
+    c = legal_not_in_check_c(b, m);
+    if (c != p6) {
+        fprintf(stderr, "legal_not_in_check: move %lx: %d, the C %d\n", (unsigned long)m, p6, c);
+        abort();
+    }
+    return p6;
+}
+#endif
 
 int gen_legal(Board *b, u32 *moves)
 {

@@ -23,6 +23,9 @@ without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (first run
   pieces are gone through kind by kind. The order inside a kind is the old one, and the nodes are the same.
 - **The quiescence search's next capture** is looked for when it is wanted, without jumps, instead of sorting them all
   first. The same order and nodes.
+- **The quiescence search in assembly** (`p6/qsearch.S`), with its probe and store of the hash table, and the legality of a
+  move out of check. The table's entry is asked for before the network's step, whose time covers the wait for memory.
+  5 % fewer clocks a node on both models; the same nodes, compared one by one.
 - **C arranged for the Pentium Pro.** The pawn table keeps the king shield and the kings' distances to passed pawns for
   the kings that asked last; pawns are gathered as sets of ranks; the rook and bishop-pair terms are computed without
   branches; one table tells which piece reaches the king. The same values and nodes.

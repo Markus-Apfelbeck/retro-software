@@ -27,7 +27,16 @@ int gen_pseudo_tactical_reference(const Board *b, u32 *moves);  /* generate()'s 
 int legal(Board *b, const CheckInfo *ci, u32 m);
 /* legal() when the side to move is not in check */
 int legal_not_in_check_c(Board *b, u32 m);
+#ifdef KARL_ASM_LEGAL
+int KARL_P6CALL legal_not_in_check_p6(Board *b, u32 m);
+#endif
+#if defined(KARL_ASM_LEGAL) && defined(KARL_ASM_CHECK)
+int legal_not_in_check(Board *b, u32 m);
+#elif defined(KARL_ASM_LEGAL)
+#define legal_not_in_check legal_not_in_check_p6
+#else
 #define legal_not_in_check legal_not_in_check_c
+#endif
 int pseudo_legal(const Board *b, const CheckInfo *ci, u32 m);
 int legal_by_make(Board *b, u32 m);     /* the slow reference, for self-tests */
 int gen_legal(Board *b, u32 *moves);

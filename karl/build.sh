@@ -11,6 +11,8 @@
 #     the tree Karl started from, so their lines are those of Willi III.3, and the two files are compared;
 #   - the routines against their C with all arguments in random games (tests/twins.c), and faults planted in the
 #     routines, each of which that comparison must find (tests/faults.py, and tests/netfaults.py for the network);
+#   - the quiescence search, which cannot run beside its C, by what each node writes down in two programs, and faults
+#     planted in it (tests/qtrace.py, tests/qnodes.c, tests/qfaults.py);
 #   - the clock model against loops whose clocks the manual gives (tools/p6sim_test.py); no figure depends on it here;
 #   - the UCI dialogue (test_uci.py): the program against its own C alone, and the one with the earlier evaluation
 #     against Willi, the engine Karl started from: the same lines but for the name;
@@ -84,6 +86,22 @@ four build "$NAME" -DKARL_NET
 four build-own "$BEFORE" ""
 faults faults build-own-check
 faults netfaults build-check
+
+# trace NAME NET: the quiescence search of the C and of p6/qsearch.S, node by node (tests/qtrace.py)
+trace() {
+  for how in "c -DKARL_QTRACE" "asm -DKARL_ASM -DKARL_QTRACE"; do
+    make -s CC="$CC32" B="build-trace-$1-${how%% *}" CFLAGS="$X86 $STRICT" ASM="${how#* }" NET="$2" \
+      "build-trace-$1-${how%% *}/karl" "build-trace-$1-${how%% *}/qnodes"
+  done
+  python3 -I -B tests/qtrace.py "build-trace-$1-c" "build-trace-$1-asm" > "build-trace-$1-asm/qtrace.txt" ||
+    { cat "build-trace-$1-asm/qtrace.txt"; exit 1; }
+  tail -1 "build-trace-$1-asm/qtrace.txt"
+}
+trace net -DKARL_NET
+trace own ""
+CC32=$CC32 python3 -B tests/qfaults.py build-trace-net-c build-trace-net-asm > build-trace-net-asm/qfaults.txt ||
+  { cat build-trace-net-asm/qfaults.txt; exit 1; }
+tail -1 build-trace-net-asm/qfaults.txt
 "$CC" -O2 -Wall -Wextra -o build-check/p6sim tools/p6sim.c
 python3 -I -B tools/p6sim_test.py build-check/p6sim > build-check/p6sim.txt || { cat build-check/p6sim.txt; exit 1; }
 echo "p6sim: $(grep -c '^ok' build-check/p6sim.txt) loops within the manual's rules"

@@ -18,8 +18,14 @@
 #define KARL_ASM_ATTACKED       /* attacked(): p6/exchange.S, with see_ge() */
 #define KARL_ASM_CHECKS         /* check_info(), gives_check(), legal_filter(): p6/checks.S */
 #define KARL_ASM_EVAL           /* evaluate(), the common way: p6/evaluate.S */
+#define KARL_ASM_LEGAL          /* legal_not_in_check(): p6/qsearch.S, with attacked() */
 #define KARL_ASM_MAKE           /* make_move(), unmake_move(): p6/make.S */
 #define KARL_ASM_MOVES          /* gen_captures(), generate(): p6/moves.S */
+#ifndef KARL_ASM_CHECK
+/* qsearch(): p6/qsearch.S, with all of the above. A node changes the counts and the table and calls itself, so it cannot
+ * run beside its C: the check build searches with the C, and tests/qtrace.py compares the two node by node. */
+#define KARL_ASM_QSEARCH
+#endif
 #ifdef KARL_NET
 #define KARL_ASM_NET            /* the network's steps and output: net/net_p6.S */
 #endif

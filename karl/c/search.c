@@ -71,6 +71,7 @@
  *
  * Our own code, MIT licence.
  */
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -93,6 +94,14 @@
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
                                  W2_ON, W2_ON, W2_FULL, W2_FULL, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, W2_FULL, W2_FULL };
 #define OPT search_options
+
+/* make_move() for a position whose table entry will be asked for: the key is ready before the network's step, and the
+ * step's time covers the wait for memory (tt.h). */
+#if defined(KARL_NET) && defined(KARL_ASM_NET) && defined(KARL_ASM_MAKE) && !defined(KARL_ASM_CHECK)
+#define make_move_to_probe(b, m) (make_move_p6(b, m), tt_touch(b), net_step_p6(b))
+#else
+#define make_move_to_probe(b, m) (make_move(b, m), tt_touch(b))
+#endif
 
 int search_profile = KARL_PROFILE;
 
@@ -136,9 +145,12 @@ typedef struct {
     u32 move;                   /* move made from this node towards the child */
 } PlyData;
 
-static Board *B;
-static u64 nodes, node_limit;
-static int stop, seldepth, root_depth;
+/* p6/qsearch.S reads and writes the first four, so they are not static. */
+Board *B;
+u64 nodes;
+int stop, seldepth;
+static u64 node_limit;
+static int root_depth;
 static u32 root_raised;             /* the root move last searched to the end above alpha at the iteration's depth */
 
 /* "Move now" from a GUI: the search does not read stdin while it thinks, so the app signals
@@ -718,8 +730,8 @@ static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const 
 /* ---- quiescence ---- */
 
 /* The quiescence, as a parameter of the evasions' search. */
-typedef int (*QsFn)(int alpha, int beta, int ply, int check);
-static int qsearch_c(int alpha, int beta, int ply, int check);
+typedef int KARL_P6CALL (*QsFn)(int alpha, int beta, int ply, int check);
+static int KARL_P6CALL qsearch_c(int alpha, int beta, int ply, int check);
 
 /* Lazy evaluation in the quiescence (option LazyEval): the margin by which the evaluation
  * without mobility and the king attack must clear the window. 100: at equal 68040 time against
@@ -745,7 +757,7 @@ static int evaluate_without_mobility(const Board *b)
 static int qsearch_move(u32 m, int alpha, int beta, int ply, QsFn qs)
 {
     int child_check = gives_check(B, m), v;
-    make_move(B, m);
+    make_move_to_probe(B, m);
     v = -qs(-beta, -alpha, ply + 1, child_check);
     unmake_move(B);
     return v;
@@ -783,7 +795,13 @@ static int qsearch_evasions(int alpha, int beta, int ply, QsFn qs)
     return best;
 }
 
-#define qsearch qsearch_c
+#ifdef KARL_QTRACE
+/* tests/qtrace.py: every node of the quiescence, by the C or by p6/qsearch.S, is written down when it ends. */
+static int KARL_P6CALL qsearch_traced_c(int alpha, int beta, int ply, int check);
+#define qsearch_child qsearch_traced_c
+#else
+#define qsearch_child qsearch_c
+#endif
 
 /*
  * The quiescence search. 'check': whether the side to move is in check, when the caller knows
@@ -818,7 +836,7 @@ static int qsearch_evasions(int alpha, int beta, int ply, QsFn qs)
  *     1 MB table, where the quiescence's results crowd the main search's out, 9,013,412 and
  *     8,416,797; Willi I 8,924,707 and 9,512,173).
  */
-static int qsearch_c(int alpha, int beta, int ply, int check)
+static int KARL_P6CALL qsearch_c(int alpha, int beta, int ply, int check)
 {
     int n, i, best, stand, sev, v, incheck, alpha0, tthit = 0;
     u32 ttmove = 0, bestmove = 0;
@@ -838,7 +856,7 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
 
     incheck = check >= 0 ? check : in_check(B);
     if (incheck)
-        return qsearch_evasions(alpha, beta, ply, qsearch_c);
+        return qsearch_evasions(alpha, beta, ply, qsearch_child);
 
     alpha0 = alpha;
     if (OPT.qs_tt && tt_probe(B, ply, &hit)) {
@@ -918,7 +936,7 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
             }
             if (!legal_not_in_check(B, m))
                 continue;
-            v = qsearch_move(m, alpha, beta, ply, qsearch_c);
+            v = qsearch_move(m, alpha, beta, ply, qsearch_child);
             if (stop)
                 return 0;
             if (v > best) {
@@ -937,6 +955,79 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
                    best >= beta ? TT_LOWER : best > alpha0 ? TT_EXACT : TT_UPPER);
     return best;
 }
+
+#ifdef KARL_QTRACE
+/* One record of 18 words: the node's position and arguments, its value, what it left in the counts and in the table. */
+static void trace_node(const int *arg, int v)
+{
+    static FILE *f;
+    u32 r[18];
+    if (!f && (f = fopen(getenv("KARL_QTRACE"), "wb")) == 0)
+        abort();
+    r[0] = B->key_lo;
+    r[1] = B->key_hi;
+    r[2] = (u32)arg[0];
+    r[3] = (u32)arg[1];
+    r[4] = (u32)arg[2];
+    r[5] = (u32)arg[3];
+    r[6] = (u32)v;
+    r[7] = (u32)nodes;
+    r[8] = (u32)(nodes >> 32);
+    r[9] = (u32)seldepth | (u32)stop << 16;
+    memcpy(r + 10, &tt_table[(B->key_lo & tt_mask) * 2], 32);
+    fwrite(r, sizeof r, 1, f);
+}
+
+#define TRACED(name, node) \
+    int KARL_P6CALL name(int alpha, int beta, int ply, int check) \
+    { \
+        int arg[4], v; \
+        arg[0] = alpha; \
+        arg[1] = beta; \
+        arg[2] = ply; \
+        arg[3] = check; \
+        v = node(alpha, beta, ply, check); \
+        trace_node(arg, v); \
+        return v; \
+    }
+static TRACED(qsearch_traced_c, qsearch_c)
+#endif
+
+#ifdef KARL_ASM_QSEARCH
+/* The assembly's node stands for the C's with these options and constants. */
+#define QSEARCH_P6_OPTIONS (OPT.qs_tt && OPT.delta && OPT.see_qs && !(OPT.lazy_eval && (eval_mobility || eval_king_attack)))
+typedef char qsearch_p6_constants[MAX_PLY - 2 == 126 && MATE_BOUND == 29000 && sizeof(TTEntry) == 16
+    && offsetof(TTEntry, move) == 4 && offsetof(TTEntry, score) == 8 && offsetof(TTEntry, eval) == 10
+    && offsetof(TTEntry, depth) == 12 && offsetof(TTEntry, bound) == 13 && offsetof(TTEntry, age) == 14
+    && offsetof(TTEntry, pad) == 15 && TT_UPPER == 1 && TT_LOWER == 2 && TT_EXACT == 3 ? 1 : -1];
+
+int KARL_P6CALL qsearch_p6(int alpha, int beta, int ply, int check);
+#ifdef KARL_QTRACE
+int KARL_P6CALL qsearch_traced(int alpha, int beta, int ply, int check);
+TRACED(qsearch_traced, qsearch_p6)
+#define QSEARCH_P6 qsearch_traced
+#else
+#define QSEARCH_P6 qsearch_p6
+#endif
+
+/* What the assembly leaves to the C: the look at the clock, and a node in check. */
+void search_poll(void);
+void search_poll(void)
+{
+    poll();
+}
+
+int KARL_P6CALL qsearch_evade(int alpha, int beta, int ply);
+int KARL_P6CALL qsearch_evade(int alpha, int beta, int ply)
+{
+    return qsearch_evasions(alpha, beta, ply, QSEARCH_P6);
+}
+
+#define qsearch(alpha, beta, ply, check) \
+    (QSEARCH_P6_OPTIONS ? QSEARCH_P6(alpha, beta, ply, check) : qsearch_child(alpha, beta, ply, check))
+#else
+#define qsearch qsearch_child
+#endif
 
 /* ---- the threat policy's helpers ---- */
 
@@ -1341,7 +1432,7 @@ research:
             }
         }
 
-        make_move(B, m);
+        make_move_to_probe(B, m);
 
         legal++;
         pd[ply].move = m;

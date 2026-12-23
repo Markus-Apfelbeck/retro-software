@@ -28,6 +28,20 @@ typedef struct {
     int score, eval, depth, bound;
 } TTHit;
 
+/* The table, its number of buckets less 1 and the age of its new entries, for tt_touch() and p6/qsearch.S. */
+extern TTEntry *tt_table;
+extern u32 tt_mask;
+extern int tt_age;
+
+/*
+ * tt_touch(): the bucket of the position on the board will be wanted soon. A search finds it in no cache almost every
+ * time, and a Pentium Pro then waits some 40 clocks. It has no instruction to fetch a line in advance, and a load
+ * would hold up everything behind it once the reorder buffer is full. A store waits in the store buffer instead: this
+ * one writes the 0 that 'pad' always holds, so the table stays the same. The price is a line that goes back to
+ * memory although nothing in it has changed.
+ */
+#define tt_touch(b) ((void)(*(volatile unsigned char *)&tt_table[((b)->key_lo & tt_mask) * 2].pad = 0))
+
 int tt_init(int megabytes);
 int tt_init_kb(long kilobytes);              /* the same in kilobytes (a machine below 1 MB) */
 void tt_clear(void);
