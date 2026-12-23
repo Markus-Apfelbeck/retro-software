@@ -793,7 +793,7 @@ static int cmd_play(int argc, char **argv)
     }
     drawn = strcmp(argv[1], "board") == 0 && view_open();
     if (!drawn)
-        printf("CalcSim Chess Amiga 500, engine Willi II.4 light\n"
+        printf("CalcSim Chess Amiga 500, engine Willi II.4 light, TEST A\n"
                "White: capital letters. Black: small letters, marked.\n"
                "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
                "engine white|black|none, position, board, quit.\n");
