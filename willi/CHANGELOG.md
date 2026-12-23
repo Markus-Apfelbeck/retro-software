@@ -55,14 +55,20 @@ model and on the emulated Falcon with 4 MB under TOS 4.04 and under EmuTOS 1.4.
 
 - **A drawn board** of 640 x 480 in fourteen colours, played with the mouse or by typing (`board68k/`, the X68000's).
   A button sets the time a move, 5 to 180 seconds. Leaving the game brings the desktop back with its mode and colours.
-- **Speed** on the emulated Falcon: `bench 4` runs at 1,070 nodes a second under both systems, `benchnodes 5000` at
-  1,026 under TOS 4.04 and 1,025 under EmuTOS. From the opening position 15 seconds give depth 7, with 13,090 nodes
-  under TOS 4.04 and 13,059 under EmuTOS.
-- **Checked under both systems:** the start by double-click from the floppy; a whole game with the mouse to checkmate,
-  the button for a new game and leaving by its button, on a VGA monitor; and on a VGA and a colour monitor castling,
+- **Speed** on the emulated Falcon: `bench 4` runs at 1,068 nodes a second under TOS 4.04 and 1,069 under
+  EmuTOS, `benchnodes 5000` at 1,025 and 1,026. From the opening position 15 seconds give depth 7, with 13,122 nodes
+  under TOS 4.04 and 13,090 under EmuTOS.
+- **The system's pointer variables** (Line-A: place, buttons, size of the screen) follow the pointer the game draws,
+  and get their old values back at the end: an emulator that leads the pointer by them finds it.
+- **A mouse packet that has lost its first byte** reads as key presses. The key repeat is off during the game and only
+  the characters of moves and commands are taken, so that such a key leaves one character at most.
+- **Checked under both systems:** the start by double-click from the floppy; a whole game to checkmate,
+  the button for a new game and leaving by its button, on a VGA and a colour monitor, the pointer led by the system's
+  variables alone and every second move typed while the mouse moves; and on a VGA and a colour monitor castling,
   en passant, every promotion and four ends of a game, the board compared with the host's picture after each move,
   pixel for pixel.
-- **Checked under EmuTOS only, by its opening screen:** a television, and the board as text on a monochrome monitor.
+- **Checked under EmuTOS only, by the opening screen and a few moves:** a television, and the board as text on a
+  monochrome monitor.
 - **With 1 MB of memory** TOS 4.04 leaves too little for the picture and the board is printed as text; under EmuTOS the
   program does not start.
 - **Not checked on a real Falcon.**
