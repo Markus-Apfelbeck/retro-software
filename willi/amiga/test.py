@@ -21,9 +21,13 @@ and reads what the program prints:
           key and given up, a refused move, the end of a game, a new game by its button, moves typed
           with a correction; and after every one of them the picture, drawn square by square as it
           changed, is the picture drawn afresh
+  book    the opening book (amiga/willi.book, book.c): its moves are those of tools/book/book.lines, by
+          any order of moves; the same seed gives the same choice; "book off" and a missing file leave
+          the program without it
 
 Our own code, MIT licence.
 """
+import os
 import subprocess
 import sys
 
@@ -156,9 +160,50 @@ def board_script(cmd, lines, side="none"):
     return r.stdout.split("\n")
 
 
-def play(cmd, lines):
+HERE = os.path.dirname(os.path.abspath(__file__))
+BOOK = os.path.join(HERE, "willi.book")
+BOOK_LINES = os.path.join(HERE, "..", "tools", "book", "book.lines")
+TWO_ORDERS = [("d2d4 g8f6 c2c4", "c2c4 g8f6 d2d4"), ("d2d4 d7d5 c2c4", "c2c4 d7d5 d2d4")]
+
+
+def book_moves():
+    """tools/book/book.lines as {the first four fields of a FEN: its moves}"""
+    out = {}
+    with open(BOOK_LINES, encoding="utf-8") as f:
+        for line in f:
+            fen, move, _ = line.split(";")
+            out.setdefault(" ".join(fen.split()[:4]), set()).add(move)
+    return out
+
+
+def book_cases(cmd, report):
+    lines = book_moves()
+    start = " ".join(START.split()[:4])
+    script = []
+    for seed in range(1, 13):
+        script += ["new", "engine none", "seed %d" % seed, "engine white"]
+    first, again = ([l.split("Willi plays ", 1)[1] for l in play(cmd, script, BOOK).split("\n") if "Willi plays " in l]
+                    for _ in range(2))
+    names = [l.split()[0] for l in first]
+    report(len(first) == 12 and all("(book)" in l for l in first) and set(names) <= lines[start],
+           "book: White's first moves %s, all of the list" % " ".join(sorted(set(names))))
+    report(first == again and len(set(names)) > 1, "book: the seed decides, and not always for the same move")
+    for one, two in TWO_ORDERS:
+        got = []
+        for moves in (one, two):
+            out = play(cmd, ["new", "engine none"] + moves.split() + ["seed 5", "go"], BOOK)
+            got.append([l.split("Willi plays ", 1)[1] for l in out.split("\n") if "Willi plays " in l])
+        report(got[0] == got[1] and len(got[0]) == 1 and "(book)" in got[0][0],
+               "book: %s and %s are one position: %s" % (one, two, got[0]))
+    out = play(cmd, ["book off", "e2e4"], BOOK)
+    report("The opening book is off." in out and "Willi plays" in out and "(book)" not in out, "book: off")
+    out = play(cmd, ["e2e4", "book on"], "off")
+    report("(book)" not in out and "There is no book on this disk." in out, "book: none")
+
+
+def play(cmd, lines, book="off"):
     text = "\n".join(lines + ["quit"]) + "\n"
-    r = subprocess.run(cmd + ["play", "-d", "3"], input=text, capture_output=True, text=True, timeout=3600)
+    r = subprocess.run(cmd + ["play", "-d", "3", "-b", book], input=text, capture_output=True, text=True, timeout=3600)
     if r.returncode != 0:
         raise SystemExit("test.py: %s ended with status %d\n%s" % (cmd, r.returncode, r.stderr))
     return r.stdout
@@ -237,6 +282,8 @@ def main(argv):
     report(asked and "position " + START in out, "board: a new game, asked once more in a running one")
     out = board_script(cmd, ["type f2f3", "type e7e5", "type g2g4", "type d8h4", NEW_GAME])
     report("position " + START in out, "board: a new game at once after the end")
+
+    book_cases(cmd, report)
 
     print("amiga/test.py: %s" % ("all cases pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
