@@ -5020,7 +5020,6 @@ def main_68000(m68k):
     for name, text, spare in (("seeatt", seeatt000(), None),
                               ("genfull", minimal_save(genfull000), None),
                               ("evaluate", evaluate000(), None),
-                              ("makemove", makemove000_r(), None),
                               ("pawnfill", minimal_save(pawnfill), None),
                               ("qsearch", reg_variant(qsearch68k)[0], None),
                               ("checkinfo", minimal_save(checkinfo68k), None),

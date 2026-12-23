@@ -248,8 +248,6 @@ int set_fen(Board *b, const char *fen)
     for (s = -SQ_MARGIN; s < 128 + SQ_MARGIN; s++)
         if (s < 0 || s >= 128 || OFFBOARD(s))
             SQUARES(b)[s] = OFF;
-    for (s = 0; s < 128; s++)
-        b->pidx[s] = -1;
     b->king[0] = b->king[1] = NO_SQ;
 
     while ((c = *f++) != 0 && c != ' ') {
@@ -293,6 +291,16 @@ int set_fen(Board *b, const char *fen)
         case 'q': b->castle |= CASTLE_BQ; break;
         default: break;
         }
+    /* A right to castle needs its king and rook at home: no piece could end another one, and make_move() on the
+     * 68000 asks for the rights only when a king or a rook moves or a rook is captured. */
+    for (s = WHITE; s <= BLACK; s++) {
+        int home = SQ(0, 7 * s), wing = s == WHITE ? CASTLE_WK : CASTLE_BK;
+        int king_home = SQUARES(b)[home + 4] == MAKE_PIECE(s, KING);
+        if (!king_home || SQUARES(b)[home + 7] != MAKE_PIECE(s, ROOK))
+            b->castle &= ~wing;
+        if (!king_home || SQUARES(b)[home] != MAKE_PIECE(s, ROOK))
+            b->castle &= ~(wing << 1);
+    }
     while (*f == ' ')
         f++;
     b->ep = NO_SQ;
@@ -305,8 +313,10 @@ int set_fen(Board *b, const char *fen)
     b->fifty = 0;
     b->fullmove = 1;
     (void)sscanf(f, " %d %d", &b->fifty, &b->fullmove);   /* both fields are optional */
-    if (b->fullmove < 1)
+    if (b->fullmove < 1 || b->fullmove > 30000)
         b->fullmove = 1;
+    if (b->fifty < 0 || b->fifty > 1000)
+        b->fifty = 0;
     compute_key(b, &b->key_lo, &b->key_hi);
     /* The side that has just moved cannot be in check: such a position is unreachable, and
      * every check test that reasons from the last move (gives_check) would be wrong on it.
@@ -732,19 +742,47 @@ void make_move_68k(Board *b, u32 m);
 void unmake_move_68k(Board *b);
 
 /*
- * The equivalence test of the 68040 make/unmake: from the same board, the routine and
+ * The equivalence test of the 68k make/unmake: from the same board, the routine and
  * the C; everything before the history and the history record of this ply must agree.
  */
 #define HEAD_BYTES ((int)offsetof(Board, hist))
 static unsigned char saved[sizeof(Board)], by_asm[sizeof(Board)];
 
+/*
+ * What an undo record holds: every routine fills it up to psq_eg; the 68000 one the rest only where the move
+ * changes it (m68k/gen/native000.py makemove()). The fields it may leave out are cleared in a record before two are
+ * compared, and overwritten before the 68000 unmake reads it: it must not use them.
+ */
+static void leave_out(Undo *u, int p, u32 value)
+{
+#if !defined(__mc68020__) && !defined(__mc68030__) && !defined(__mc68040__) && !defined(__mc68060__)
+    int c, v = u->captured;
+    if (M_PROMO(u->move) || (M_FLAGS(u->move) & (F_EP | F_CASTLE)))
+        return;                                     /* a record of the C */
+    if (v == EMPTY)
+        u->phase = (int)value;
+    if (KIND(p) != PAWN && KIND(v) != PAWN)
+        u->pkey_lo = u->pkey_hi = value;
+    for (c = 0; c < 2; c++)
+        if (p != MAKE_PIECE(c, ROOK) && v != MAKE_PIECE(c, ROOK))
+            u->rook_files[c] = value;
+#else
+    (void)u;
+    (void)p;
+    (void)value;
+#endif
+}
+
 static void check_same(const Board *b, int h, const char *what, u32 m)
 {
-    if (memcmp(b, by_asm, HEAD_BYTES) != 0
-        || memcmp(&b->hist[h], &((const Board *)by_asm)->hist[h], sizeof(Undo)) != 0) {
+    int p = SQUARES(b)[b->ply > h ? M_TO(m) : M_FROM(m)];
+    Undo mine = ((const Board *)by_asm)->hist[h], theirs = b->hist[h];
+    leave_out(&mine, p, 0);
+    leave_out(&theirs, p, 0);
+    if (memcmp(b, by_asm, HEAD_BYTES) != 0 || memcmp(&mine, &theirs, sizeof(Undo)) != 0) {
         char mv[6];
         move_to_uci(m, mv);
-        fprintf(stderr, "%s: the 68040 routine and the C differ after %s\n", what, mv);
+        fprintf(stderr, "%s: the 68k routine and the C differ after %s\n", what, mv);
         abort();
     }
 }
@@ -767,8 +805,11 @@ void unmake_move(Board *b)
 {
     int h = b->ply - 1;
     u32 m = b->hist[h].move;
+    Undo record = b->hist[h];
     memcpy(saved, b, HEAD_BYTES);
+    leave_out(&b->hist[h], SQUARES(b)[M_TO(m)], 0xdeadbeef);
     unmake_move_68k(b);
+    b->hist[h] = record;
     memcpy(by_asm, b, HEAD_BYTES);
     memcpy(&((Board *)by_asm)->hist[h], &b->hist[h], sizeof(Undo));
     memcpy(b, saved, HEAD_BYTES);
