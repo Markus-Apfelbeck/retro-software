@@ -53,21 +53,27 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "ContHistory", &search_options.cont_hist },
     { "StrongerReductions", &search_options.stronger_reductions },
     { "DeepRFP", &search_options.deep_rfp },
+#ifndef KARL_NET        /* these change terms that the network has replaced */
     { "LazyEval", &search_options.lazy_eval },
+#endif
     { "PartialRoot", &search_options.partial_root },
     { "GatedVerify", &search_options.gated_verify },
     { "GradedThreats", &search_options.graded_threats },
     { "Razoring", &search_options.razoring },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
+#ifndef KARL_NET
     { "BishopPair", &eval_bishop_pair },
+#endif
     { "PasserKings", &eval_passer_kings },
+#ifndef KARL_NET
     { "Mobility", &eval_mobility },
     { "KingAttack", &eval_king_attack },
     { "PawnStructure", &eval_pawn_structure },
     { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
     { "SecondFit", &eval_second_fit },
+#endif
     { 0, 0 }
 };
 
@@ -75,10 +81,12 @@ static struct { const char *name; int *flag; } option_table[] = {
 int uci_set_option(const char *name, const char *value)
 {
     int i;
+#ifndef KARL_NET
     if (strcmp(name, "LazyMargin") == 0) {     /* LazyEval's margin in centipawns */
         lazy_margin = atoi(value) > 0 ? atoi(value) : 1;
         return 0;
     }
+#endif
     if (strcmp(name, "Hash") == 0) {
         tt_init(atoi(value) > 0 ? atoi(value) : 1);
         return 0;
@@ -274,7 +282,9 @@ int uci_loop(void)
 #else
             printf("option name HashKB type spin default %d min 32 max 262144\n", KARL_TT_MB * 1024);
 #endif
+#ifndef KARL_NET
             printf("option name LazyMargin type spin default %d min 1 max 1000\n", lazy_margin);
+#endif
             printf("option name Profile type combo default %s var full var light var willi-I\n",
                    search_profile == KARL_PROFILE_FULL ? "full" : search_profile == KARL_PROFILE_LIGHT
                    ? "light" : "willi-I");

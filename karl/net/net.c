@@ -1,5 +1,5 @@
 /*
- * net.c -- Karl's experiment: a small integer network in evaluate()'s place (KARL_NET; off by default).
+ * net.c -- Karl's evaluation, a small integer network (KARL_NET, on unless the build says NET=).
  *
  * The network has 768 inputs, one for each kind of piece on each square, seen from White's side and, with the colours
  * exchanged and the board turned upside down, from Black's. A view has NET_H sums of its inputs' weights. They are kept for

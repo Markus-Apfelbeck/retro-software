@@ -3,6 +3,7 @@
 #   make CC="gcc -m32" CFLAGS=...            C only
 #   make ... ASM=-DKARL_ASM                  with the Pentium Pro routines (c/asm.h)
 #   make ... ASM="-DKARL_ASM -DKARL_ASM_CHECK"   each routine beside its C on every call
+#   make ... NET=                            the earlier evaluation, Willi III.3's, in place of the network
 CC ?= cc
 CFLAGS ?= -O2 -std=c89 -pedantic -Wall -Wextra -Wno-long-long
 ASM ?=
@@ -11,8 +12,8 @@ CORE = board movegen perft see eval eval_tuned kpk_data tt search
 PROG = uci main
 ROUTINES = checks evaluate exchange make moves
 EXTRAOBJS ?=
-# NET=-DKARL_NET: the experiment of net/, a network in the evaluation's place.
-NET ?=
+# The evaluation is the network of net/. NET= builds the one before it, so that their match can be repeated.
+NET ?= -DKARL_NET
 NETOBJS = $(if $(NET),$(B)/net.o $(if $(findstring -DKARL_ASM,$(ASM)),$(B)/net_p6.o))
 OBJS = $(CORE:%=$(B)/%.o) $(PROG:%=$(B)/%.o) $(if $(findstring -DKARL_ASM,$(ASM)),$(ROUTINES:%=$(B)/%.o)) $(NETOBJS) $(EXTRAOBJS)
 HDRS = $(wildcard c/*.h uci/*.h p6/*.h net/*.h)
@@ -52,9 +53,9 @@ $(B)/karl-pc: $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o bare/pc.ld
 	gcc -m32 -nostdlib -static -no-pie -Wl,--build-id=none -T bare/pc.ld -o $@ $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o
 
 # Every routine beside its C with all arguments (tests/twins.c); for the check build.
-$(B)/twins: tests/twins.c $(CORE:%=$(B)/%.o) $(ROUTINES:%=$(B)/%.o)
+$(B)/twins: tests/twins.c $(CORE:%=$(B)/%.o) $(ROUTINES:%=$(B)/%.o) $(NETOBJS)
 	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ $^
 
-# The data of the network's experiment (tools/netdata.c).
+# The network's training data (tools/netdata.c).
 $(B)/netdata: tools/netdata.c $(filter-out $(B)/uci.o $(B)/main.o,$(OBJS))
 	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ $^

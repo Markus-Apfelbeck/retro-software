@@ -1,19 +1,23 @@
 /*
- * netdata.c -- the data for the network that may one day take the evaluation's place: openings, games, positions.
+ * netdata.c -- the data for the network that is Karl's evaluation: openings, games, positions.
  *
  *   netdata openings SEED FIRST N DEPTH LIMIT     N openings of 8 or 9 random plies: "moves<TAB>score<TAB>key"
  *   netdata games OPENINGS FIRST N DEPTH          the lines FIRST .. FIRST + N - 1, played by Karl against itself
+ *   netdata games OPENINGS FIRST N DEPTH KARL     the same lines against KARL, a UCI program built from these sources with
+ *                                                 NET= : in turn as it is, with Mobility and KingAttack, and as Willi I
  *   netdata positions OUT < GAMES                 the quiet positions of these games, each once, as records of 32 bytes
  *   netdata evals SHARE < RECORDS > EVALS         evaluate() of this build for the records of one share, 16 bits each
  *
- * Only Karl plays and only Karl scores. Everything is decided by the arguments (each opening has a random sequence of its
+ * Only our own programs play, and this build alone scores, also the positions in which the other one moves. Everything is decided by the arguments (each opening has a random sequence of its
  * own, each game starts with empty tables, the search ends by depth), so any host makes the same data again, whatever the
  * number of jobs. A game is one line: the opening's number, the result for White (2, 1, 0 in half points), the opening's
- * number of plies and then "move score" for every ply; an opening's ply has the score "-". Own work, MIT licence.
+ * number of plies and then "move score" for every ply; an opening's ply has the score "-". After a score, "!" says that this
+ * build's move would have been a capture or a promotion and "." that it would not, where the other program moved. Own work, MIT licence.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "board.h"
 #include "movegen.h"
 #include "eval.h"
@@ -88,9 +92,54 @@ static int openings(unsigned seed, unsigned first, unsigned n, int depth, int li
     return 0;
 }
 
-static int games(const char *path, unsigned first, unsigned n, int depth)
+/* The other program, at the ends of two pipes. */
+static FILE *to_other, *from_other;
+
+static void start_other(const char *path)
 {
-    static char out[MAX_PLIES * 16];
+    int in[2], out[2];
+    if (pipe(in) != 0 || pipe(out) != 0) {
+        perror("pipe");
+        exit(1);
+    }
+    switch (fork()) {
+    case -1:
+        perror("fork");
+        exit(1);
+    case 0:
+        dup2(in[0], 0);
+        dup2(out[1], 1);
+        close(in[0]), close(in[1]), close(out[0]), close(out[1]);
+        execl(path, path, (char *)0);
+        perror(path);
+        _exit(1);
+    }
+    close(in[0]);
+    close(out[1]);
+    to_other = fdopen(in[1], "w");
+    from_other = fdopen(out[0], "r");
+}
+
+/* Its move after the moves of 'played' ("position startpos moves ..."). */
+static u32 other_move(const char *played, int depth)
+{
+    char line[1024];
+    fprintf(to_other, "%s\ngo depth %d\n", played, depth);
+    fflush(to_other);
+    while (fgets(line, sizeof line, from_other))
+        if (strncmp(line, "bestmove ", 9) == 0) {
+            line[9 + strcspn(line + 9, " \r\n")] = 0;
+            return read_move(line + 9);
+        }
+    fprintf(stderr, "netdata: the other program has ended\n");
+    exit(1);
+}
+
+static int games(const char *path, unsigned first, unsigned n, int depth, const char *other)
+{
+    static const char *const style[3] = { "", "setoption name Mobility value true\nsetoption name KingAttack value true\n",
+                                          "setoption name Profile value willi-I\n" };
+    static char out[MAX_PLIES * 16], played[MAX_PLIES * 6 + 40];
     char line[256], one[8], *tok;
     unsigned at = 0;
     FILE *f = fopen(path, "r");
@@ -98,9 +147,12 @@ static int games(const char *path, unsigned first, unsigned n, int depth)
         perror(path);
         return 1;
     }
+    if (other)
+        start_other(other);
     for (; at < first + n && fgets(line, sizeof line, f); at++) {
         int plies = 0, open, result = 1;
-        char *o = out;
+        int other_side = other ? (int)(at / 3 % 2) ^ 1 : -1;    /* this build is White in every other game with a style */
+        char *o = out, *q = played + sprintf(played, "position startpos moves");
         if (at < first)
             continue;
         line[strcspn(line, "\t\r\n")] = 0;
@@ -108,11 +160,14 @@ static int games(const char *path, unsigned first, unsigned n, int depth)
         for (tok = strtok(line, " "); tok; tok = strtok(0, " "), plies++) {
             make_move(&b, read_move(tok));
             o += sprintf(o, " %s -", tok);
+            q += sprintf(q, " %s", tok);
         }
         open = plies;
         search_clear();
+        if (other)              /* the full profile takes back what the game before has set */
+            fprintf(to_other, "setoption name Profile value full\n%sucinewgame\n", style[at % 3]);
         for (; plies < MAX_PLIES; plies++) {
-            u32 moves[MAX_MOVES];
+            u32 moves[MAX_MOVES], m;
             SearchResult r;
             if (!gen_legal(&b, moves)) {
                 if (in_check(&b))
@@ -122,9 +177,12 @@ static int games(const char *path, unsigned first, unsigned n, int depth)
             if (b.fifty >= 100 || is_repetition(&b) || insufficient_material(&b))
                 break;
             think_to(depth, &r);
-            move_to_uci(r.best, one);
-            o += sprintf(o, " %s %d", one, r.score);
-            make_move(&b, r.best);
+            m = b.side == other_side ? other_move(played, depth) : r.best;
+            move_to_uci(m, one);
+            o += sprintf(o, " %s %d%s", one, r.score, b.side != other_side ? ""
+                         : (M_FLAGS(r.best) & F_CAPTURE) || M_PROMO(r.best) ? "!" : ".");
+            q += sprintf(q, " %s", one);
+            make_move(&b, m);
         }
         printf("%u %d %d%s\n", at, result, open, out);
         fflush(stdout);
@@ -198,14 +256,15 @@ static int positions(const char *path)
         set_fen(&b, START);
         for (ply = 0; (mt = strtok(0, " \n")) != 0; ply++) {
             u32 m = read_move(mt);
-            int score;
+            int score, mark;
             st = strtok(0, " \n");
             if (ply >= open) {
                 all++;
                 score = atoi(st);
+                mark = st[strlen(st) - 1];
                 if (in_check(&b))
                     check++;
-                else if ((M_FLAGS(m) & F_CAPTURE) || M_PROMO(m))
+                else if (mark == '!' || (mark != '.' && ((M_FLAGS(m) & F_CAPTURE) || M_PROMO(m))))
                     tactical++;
                 else if (score >= MAX_SCORE || score <= -MAX_SCORE)
                     decided++;
@@ -289,12 +348,12 @@ int main(int argc, char **argv)
     search_init();
     if (argc == 7 && strcmp(argv[1], "openings") == 0)
         return openings((unsigned)atol(argv[2]), (unsigned)atol(argv[3]), (unsigned)atol(argv[4]), atoi(argv[5]), atoi(argv[6]));
-    if (argc == 6 && strcmp(argv[1], "games") == 0)
-        return games(argv[2], (unsigned)atol(argv[3]), (unsigned)atol(argv[4]), atoi(argv[5]));
+    if ((argc == 6 || argc == 7) && strcmp(argv[1], "games") == 0)
+        return games(argv[2], (unsigned)atol(argv[3]), (unsigned)atol(argv[4]), atoi(argv[5]), argc == 7 ? argv[6] : 0);
     if (argc == 3 && strcmp(argv[1], "positions") == 0)
         return positions(argv[2]);
     if (argc == 3 && strcmp(argv[1], "evals") == 0)
         return evals(atoi(argv[2]));
-    fprintf(stderr, "usage: netdata openings SEED FIRST N DEPTH LIMIT | games OPENINGS FIRST N DEPTH | positions OUT < GAMES\n               | evals SHARE < RECORDS\n");
+    fprintf(stderr, "usage: netdata openings SEED FIRST N DEPTH LIMIT | games OPENINGS FIRST N DEPTH [KARL] | positions OUT < GAMES\n               | evals SHARE < RECORDS\n");
     return 2;
 }

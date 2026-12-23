@@ -1,5 +1,5 @@
-"""netfaults.py BUILD: plants one fault after another in net/net_p6.S and expects the check build to stop (KARL_NET).
-BUILD is a check build with NET=-DKARL_NET; the faulty object replaces net_p6.o in a program of its own."""
+"""netfaults.py BUILD: plants one fault after another in net/net_p6.S and expects the check build BUILD to stop.
+The faulty object replaces net_p6.o in a program of its own. CC32 names the 32-bit compiler. Our own code, MIT licence."""
 import os, subprocess, sys, tempfile
 FAULTS = [
     ("a step's added row", "addl    i(%ecx,%ebp), %edx\n        subl    i(%ecx,%ebx), %edx\n        movl", "addl    i(%ecx,%ebp), %edx\n        subl    4+i(%ecx,%ebx), %edx\n        movl"),
@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as d:
         with open(d + "/net_p6.S", "w") as f:
             f.write(source.replace(right, wrong))
         subprocess.run(cc + ["-m32", "-DKARL_ASM", "-DKARL_ASM_CHECK", "-DKARL_NET", "-Ic", "-I.", "-Inet", "-c", d + "/net_p6.S", "-o", d + "/net_p6.o"], check=True)
-        objects = [build + "/" + o for o in sorted(os.listdir(build)) if o.endswith(".o") and o not in ("net_p6.o", "netdata.o")]
+        objects = [build + "/" + o for o in sorted(os.listdir(build)) if o.endswith(".o") and o != "net_p6.o" and not o.startswith("bare-")]
         subprocess.run(cc + ["-m32", "-no-pie", "-o", d + "/karl"] + objects + [d + "/net_p6.o"], check=True)
         r = subprocess.run([d + "/karl", "bench", "6"], capture_output=True, text=True, timeout=300)
         found = r.returncode != 0 and "net_" in r.stderr

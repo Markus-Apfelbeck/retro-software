@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""test_uci: Karl in a UCI dialogue, against the program it starts from.
+"""test_uci: Karl in a UCI dialogue, against another build or the program it started from.
 
   python3 test_uci.py PROGRAM NAME REFERENCE REFERENCE_NAME [RECORD]
-      REFERENCE  that program, or a file of its answers (.txt) where it cannot run
+      REFERENCE  the other program, or a file of its answers (.txt) where it cannot run
       RECORD     writes REFERENCE's answers to this file
 
 Both programs get the same lines through a pipe. Their answers must agree line for line, apart from the
