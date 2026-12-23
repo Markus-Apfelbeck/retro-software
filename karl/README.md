@@ -106,7 +106,9 @@ side's king alone, keep the evaluation of `c/eval.c`.
 
 **Trained on Karl's own games only.** Karl played 200,000 games against itself at 8 plies a move, from random openings
 that it had checked itself. The 13.8 million training positions carry Karl's own search scores and the games' results;
-no game, score or weight of another program was used. Another tenth of the games was held back: on its 1.7 million positions the
+no game, score or weight of another program was used for it. One older link exists: the evaluation that gave those scores had
+been fitted to the results of Willi's games against itself, and their first 8 plies had been chosen with Stockfish 19 as the judge.
+No score of that program entered the fit. Another tenth of the games was held back: on its 1.7 million positions the
 network's squared error is 0.0141, against 0.0154 for the evaluation before.
 
 **One match decided.** The plan was written before the first game: the two versions at equal clocks on the project's own
