@@ -1,0 +1,4 @@
+Karl (22 Dec 2026): the chess engine of the CalcSim project for 32-bit x86 and Windows NT 4.0, by the CalcSim project.
+new (MIT): build.sh, test_uci.py and the documents.
+source: the engine and its UCI program are those of Willi III.3, compiled from ../willi/c and ../willi/uci of this repository; their origin is in ../willi/PROVENANCE.
+taken: nothing else.

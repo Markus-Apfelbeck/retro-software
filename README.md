@@ -51,7 +51,8 @@ Shared parts: [`leo/`](leo/README.md), LEO, the 6502 chess engine of the C64, C1
 source with a build option per machine), [`xaver/`](xaver/README.md), Xaver, the Z80 chess engine of the MSX and ZX
 Spectrum programs (one source with a build option per machine), [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
 68000 and 68020-040 assembly; one source tree for the NeXT, the DIAB DS90 and the planned Amiga and Falcon
-programs), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
+programs), [`karl/`](karl/README.md), Karl, the 32-bit x86 chess engine for Windows NT 4.0 (C89, at present built from
+Willi's sources; in development, nothing released), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
 tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and `rom-check`).
 
 ## Repository layout
@@ -74,6 +75,7 @@ README.md, LICENSE, build.sh        this overview, the MIT licence, the build of
 leo/                                LEO, the 6502 chess engine: one tree for every 6502 machine's chess program
 xaver/                              Xaver, the Z80 chess engine: one tree for the MSX and ZX Spectrum programs
 willi/                              Willi, the 68k chess engine: one tree for every 68k machine's chess program
+karl/                               Karl, the 32-bit x86 chess engine for Windows NT 4.0 (in development)
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
 ```
@@ -83,8 +85,9 @@ check. The tools each machine needs are listed at the top of its `build.sh`: Nod
 everywhere; Rust for the IBM 5100, the Micral N, the Datapoint 2200 and the MSX; sjasmplus 1.21.0 and Pillow for the
 MSX and the MZ-2500; ACME 0.97 for LEO (`sh leo/build.sh`), the C128 and the NES; ACME 0.97 and VICE's `c1541` for the C64, the VC 20
 and the PET; a C compiler for the NeXT host checks and for Willi (`sh willi/build.sh`; with GNU
-binutils and gcc for m68k and Rust it also runs the engine on the 68k models of `tools/m68k-run`). Continuous integration (`.github/workflows/verify.yml`)
-runs the same builds, one machine (and Willi) per job.
+binutils and gcc for m68k and Rust it also runs the engine on the 68k models of `tools/m68k-run`); a C compiler with its
+32-bit C library for Karl (`sh karl/build.sh`). Continuous integration (`.github/workflows/verify.yml`)
+runs the same builds, one machine (and Willi and Karl) per job.
 
 Where a program differs from the pattern, its README says so: the Datapoint 2200 tapes are in
 `datapoint2200/calcsim-chess-datapoint2200/build/` with their `SHA256SUMS`, the T100, Altair and Poly-88 programs

@@ -1,0 +1,11 @@
+Karl, the x86 chess engine of the CalcSim project: notice on its parts and their terms
+
+1. This folder
+
+   The build, the tests and the documents are the project's own work under the MIT licence (LICENSE).
+
+2. The engine
+
+   Karl is compiled from Willi's sources (../willi/c and ../willi/uci), also the project's own work
+   under the MIT licence. ../willi/NOTICE applies to them in full: the published piece-square
+   values the evaluation starts from, the KPK bitbase, and the clean-room statement.
