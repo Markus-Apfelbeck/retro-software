@@ -13,7 +13,7 @@
 #include <string.h>
 #include "simon.h"
 
-static _Alignas(8) unsigned char arena[131072];
+static _Alignas(8) unsigned char arena[110592];
 static const char *const ending[] = { "unfinished", "checkmate", "stalemate",
     "draw by repetition", "draw by the fifty-move rule", "draw by material" };
 

@@ -28,15 +28,53 @@ static void build_reach(state_t *s)
         }
         s->reach[0x77 + line[i]] |= R_KING;
     }
+    for (int d = 0; d < 240; d++) {               /* d - 0x77 = king - square */
+        for (int i = 0; i < 8; i++) {
+            int rest = d - knight[i];
+            if (rest >= 0 && rest < 240 && (s->reach[rest] & R_KING))
+                s->reach[d] |= R_KNIGHT_NEAR;
+        }
+        static const int8_t lines[8] = { 17, 15, -15, -17, 16, 1, -1, -16 };
+        for (int i = 0; i < 8; i++)
+            for (int n = 1; n < 8; n++) {
+                int rest = d - n * lines[i];
+                if (rest >= 0 && rest < 240 && (s->reach[rest] & R_KING))
+                    s->toward[d] |= (uint8_t)(1 << i);
+            }
+    }
     s->reach[0x77 + 15] |= R_PAWN_W;
     s->reach[0x77 + 17] |= R_PAWN_W;
     s->reach[0x77 - 15] |= R_PAWN_B;
     s->reach[0x77 - 17] |= R_PAWN_B;
 }
 
+static int32_t packed(const simon_pair_t pair)
+{
+    return PACK(pair[0], pair[1]);
+}
+
 void simon_build_scores(state_t *s)
 {
     const simon_weights_t *w = &s->weights;
+    terms_t *t = &s->terms;
+
+    for (int i = 0; i < 4; i++) {
+        t->mobility[i] = packed(w->mobility[i]);
+        t->king_ring[i] = packed(w->king_ring[i]);
+    }
+    for (int i = 0; i < 8; i++) t->pawn_passed[i] = packed(w->pawn_passed[i]);
+    t->bishop_pair = packed(w->bishop_pair);
+    t->rook_open = packed(w->rook_open);
+    t->rook_half_open = packed(w->rook_half_open);
+    t->pawn_isolated = packed(w->pawn_isolated);
+    t->pawn_doubled = packed(w->pawn_doubled);
+    t->pawn_connected = packed(w->pawn_connected);
+    t->passed_blocked = packed(w->passed_blocked);
+    t->shelter_missing = packed(w->shelter_missing);
+    t->shelter_far = packed(w->shelter_far);
+    t->tempo = packed(w->tempo);
+    /* An entry of zeros is right, not only empty: no pawns, no value. */
+    memset(s->pawn_cache, 0, sizeof s->pawn_cache);
 
     for (int type = PAWN; type <= KING; type++)
         for (int i = 0; i < 64; i++) {
@@ -102,12 +140,12 @@ static void put(state_t *s, int sq, int piece)
     if (TYPE(piece) == KING && slot != 0) {      /* the king has slot 0 */
         int moved = s->list[side][0];
         s->list[side][slot] = (uint8_t)moved;
-        s->board[moved + 8] = (uint8_t)slot;
+        SLOT(s, moved) = (uint8_t)(EDGE + slot);
         slot = 0;
     }
     s->list[side][slot] = (uint8_t)sq;
     s->board[sq] = (uint8_t)piece;
-    s->board[sq + 8] = (uint8_t)slot;
+    SLOT(s, sq) = (uint8_t)(EDGE + slot);
     s->number[piece]++;
     s->phase = (uint8_t)(s->phase + (0x042110 >> (TYPE(piece) - 1) * 4 & 15));
     if (TYPE(piece) == PAWN)
@@ -138,7 +176,10 @@ void simon_unpack(state_t *s, const packed_t *p)
         { SQ(4, 0), SQ(7, 0), WHITE }, { SQ(4, 0), SQ(0, 0), WHITE },
         { SQ(4, 7), SQ(7, 7), BLACK }, { SQ(4, 7), SQ(0, 7), BLACK } };
 
-    memset(s->board, 0, sizeof s->board);
+    memset(s->rim_below, EDGE, sizeof s->rim_below);
+    memset(s->board, EDGE, sizeof s->board);
+    memset(s->rim_above, EDGE, sizeof s->rim_above);
+    for (int rank = 0; rank < 8; rank++) memset(s->board + SQ(0, rank), 0, 8);
     memset(s->list, 0, sizeof s->list);
     memset(s->count, 0, sizeof s->count);
     memset(s->number, 0, sizeof s->number);

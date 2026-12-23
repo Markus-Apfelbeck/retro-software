@@ -6,13 +6,12 @@
  * hurry the engine.  A firmware replaces the four functions that use Serial.
  */
 #include <Arduino.h>
+#include <simon_esp32.h>
 #include "game_task.h"
 
-static const size_t ARENA_BYTES = 96 * 1024;
+static size_t arena_bytes;
 static void *arena;
 
-static uint32_t now_us() { return micros(); }
-static void pause_1ms() { vTaskDelay(1); }
 static void show(const char *text) { Serial.println(text); }
 static void restore(const char *fen) { Serial.println(fen); }
 static void drive(const op_move_t *m)
@@ -48,11 +47,11 @@ static board_event_t look(op_move_t *m)
 
 static void engine_task(void *)
 {
-    static const board_t board = {now_us, pause_1ms, look, drive, restore, show};
+    static const board_t board = {simon_esp32_clock, simon_esp32_pause, look, drive, restore, show};
     static const game_setup_t setup = {1, 10, 5000};
 
     for (;;)
-        if (game_play(&board, &setup, arena, ARENA_BYTES) < 0) {
+        if (game_play(&board, &setup, arena, arena_bytes) < 0) {
             Serial.println("engine error");
             vTaskDelay(portMAX_DELAY);
         }
@@ -61,12 +60,9 @@ static void engine_task(void *)
 void setup()
 {
     /* First of all, before anything has broken the memory into pieces. */
-    arena = heap_caps_malloc(ARENA_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     Serial.begin(115200);
-    if (!arena) {
-        Serial.println("no memory for the engine");
-        return;
-    }
+    arena = simon_esp32_take_arena(&arena_bytes);
+    if (!arena) return;
     /* Core 1: the radio runs on core 0.  Priority 1: everything else goes first. */
     xTaskCreatePinnedToCore(engine_task, "simon", 4096, NULL, 1, NULL, 1);
 }

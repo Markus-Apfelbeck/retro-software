@@ -1,0 +1,6 @@
+# The processor at its full clock, as in the firmware; code for speed.
+CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# The searches run longer than the idle task's watchdog likes.
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n

@@ -7,6 +7,8 @@
 #   make m32        32-bit, without any C library (x86 Linux)
 #   make sanitize   native, stopping at undefined behaviour
 #   make cplusplus  both headers compiled as C++
+#   make package    the ESP32 component put together by port/pack.sh, and the
+#                   example game loop played on the desktop from it
 #   make objects    what the object files need, and how large they are
 #   make esp32      on Espressif's emulator of the chip; needs XTENSA and QEMU, below
 #   make faults     the test tested: a stand-in engine with 17 built-in errors
@@ -39,8 +41,8 @@ vpath %.c $(sort $(dir $(ENGINE))) .
 XTENSA  ?= xtensa-esp32-elf
 QEMU    ?= qemu-system-xtensa
 
-.PHONY: all native received m32 sanitize cplusplus objects faults esp32
-all: cplusplus objects native received m32 sanitize
+.PHONY: all native received m32 sanitize cplusplus objects faults esp32 package
+all: cplusplus objects native received m32 sanitize package
 
 $(BUILD) $(BUILD)/engine $(BUILD)/faults:
 	@mkdir -p $@
@@ -78,6 +80,13 @@ $(BUILD)/engine/%.o: %.c $(HEADERS) | $(BUILD)/engine
 	$(CC) -Os $(FREE) $(NOFLOAT) -Werror -fno-pie -fno-stack-protector -c -o $@ $<
 objects: $(OBJECTS)
 	@echo "== $@"; ./check_objects.sh nm size $(OBJECTS)
+
+# mktemp -u: pack.sh wants to make the directory itself, a new one each time.
+package: | $(BUILD)
+	@echo "== $@"; set -e; to=`mktemp -u $(abspath $(BUILD))/package.XXXXXX`; $(ROOT)/port/pack.sh $$to; \
+	    $(CC) -O2 -std=c11 -Wall -Wextra -Werror -I$$to/src $$to/src/*.c \
+	        $$to/examples/board_loop/game_task.c $$to/examples/board_loop/desktop.c -o $$to.loop; \
+	    $$to.loop | tail -1
 
 # The intact stand-in must pass, every faulty one must be caught.
 faults: | $(BUILD)/faults

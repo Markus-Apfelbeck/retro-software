@@ -55,3 +55,22 @@ uint16_t book_entry(const uint8_t *book, uint32_t i, uint8_t *weight, uint8_t *p
     *ply = e[7];
     return (uint16_t)(e[4] | e[5] << 8);
 }
+
+/* "NAM1", count, bytes of text; count times key and offset, sorted by key; the text. */
+const char *book_name(const uint8_t *book, size_t bytes, uint32_t key)
+{
+    size_t start = HEADER + (size_t)word(book + 4) * ENTRY, room;
+    if (bytes < start + 12) return 0;
+    const uint8_t *names = book + start, *e;
+    if (names[0] != 'N' || names[1] != 'A' || names[2] != 'M' || names[3] != '1') return 0;
+    uint32_t n = word(names + 4), text = word(names + 8), low = 0, high = n;
+    room = bytes - start - 12;
+    if (n > room / 6 || text > room - n * 6 || !text || names[12 + n * 6 + text - 1]) return 0;
+    while (low < high) {
+        uint32_t mid = (low + high) / 2;
+        if (word(names + 12 + mid * 6) < key) low = mid + 1; else high = mid;
+    }
+    e = names + 12 + low * 6;
+    if (low == n || word(e) != key || (uint32_t)(e[4] | e[5] << 8) >= text) return 0;
+    return (const char *)names + 12 + n * 6 + (e[4] | e[5] << 8);
+}

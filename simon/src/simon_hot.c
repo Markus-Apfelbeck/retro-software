@@ -98,51 +98,67 @@ SIMON_HOT int simon_gives_check(const state_t *s, const frame_t *f)
 #define CAPTURE_VALUE(victim, attacker) \
     ((unsigned)(TYPE(victim) * 8 + KING - TYPE(attacker)))
 
+/* A line ends at the first byte that is not 0, on the board or on its rim, and
+ * the mask knows whether that is an enemy: see EDGE. */
+#define CAPTURE(to)                                                          \
+    do {                                                                     \
+        const uint8_t *target = (to);                                        \
+        if (enemies >> *target & 1)                                          \
+            *out++ = ENTRY(CAPTURE_VALUE(*target, piece),                    \
+                           MOVE(from, target - board));                      \
+    } while (0)
+#define CAPTURE_ON_LINE(step)                                                \
+    do {                                                                     \
+        const uint8_t *to = at + (step);                                     \
+        while (!*to) to += (step);                                           \
+        CAPTURE(to);                                                         \
+    } while (0)
+
 SIMON_HOT entry_t *simon_captures(const state_t *s, entry_t *out)
 {
-    const uint8_t *board = s->board;
+    /* by way of the whole state, as the lines leave the array `board` */
+    const uint8_t *board = (const uint8_t *)s + offsetof(state_t, board);
     int us = s->side;
+    uint32_t enemies = PIECES_OF(us ^ 1);
     const uint8_t *p = s->list[us], *end = p + s->count[us];
 
     do {
         int from = *p++;
-        int piece = board[from];
+        const uint8_t *at = board + from;
+        int piece = *at;
 
         if (TYPE(piece) == PAWN) {
             int up = from + FORWARD(us);
             int promotes = OWN_RANK(up, us) == 7 ? 6 * 8 : 0;
+            if (!(promotes | s->ep)) {               /* nearly all pawns */
+                CAPTURE(board + up - 1);
+                CAPTURE(board + up + 1);
+                continue;
+            }
             for (int to = up - 1; to <= up + 1; to += 2) {
-                if (OFF_BOARD(to)) continue;
-                if (board[to]) {
-                    if (COLOUR(board[to]) != us)
-                        *out++ = ENTRY(CAPTURE_VALUE(board[to], piece) + promotes,
-                                       MOVE(from, to));
-                } else if (to == s->ep && to) {
+                int target = board[to];
+                if (enemies >> target & 1)
+                    *out++ = ENTRY(CAPTURE_VALUE(target, piece) + promotes,
+                                   MOVE(from, to));
+                else if (to == s->ep && to)
                     *out++ = ENTRY(CAPTURE_VALUE(piece, piece), MOVE(from, to));
-                }
             }
             if (promotes && !board[up])
                 *out++ = ENTRY(promotes, MOVE(from, up));
-        } else if (IS_SLIDER(piece)) {
-            const int8_t *step = line_steps + (TYPE(piece) == ROOK ? 4 : 0);
-            const int8_t *last = line_steps + (TYPE(piece) == BISHOP ? 4 : 8);
-            do {
-                int to = from, target;
-                do {
-                    to += *step;
-                    if (OFF_BOARD(to)) goto next_line;
-                    target = board[to];
-                } while (!target);
-                if (COLOUR(target) != us)
-                    *out++ = ENTRY(CAPTURE_VALUE(target, piece), MOVE(from, to));
-            next_line:;
-            } while (++step != last);
+        } else if (TYPE(piece) == KNIGHT) {
+            CAPTURE(at + 33); CAPTURE(at + 31); CAPTURE(at + 18); CAPTURE(at + 14);
+            CAPTURE(at - 14); CAPTURE(at - 18); CAPTURE(at - 31); CAPTURE(at - 33);
+        } else if (TYPE(piece) == KING) {
+            CAPTURE(at + 17); CAPTURE(at + 15); CAPTURE(at - 15); CAPTURE(at - 17);
+            CAPTURE(at + 16); CAPTURE(at + 1);  CAPTURE(at - 1);  CAPTURE(at - 16);
         } else {
-            const int8_t *step = TYPE(piece) == KNIGHT ? knight_steps : line_steps;
-            for (int i = 0; i < 8; i++) {
-                int to = from + step[i];
-                if (!OFF_BOARD(to) && board[to] && COLOUR(board[to]) != us)
-                    *out++ = ENTRY(CAPTURE_VALUE(board[to], piece), MOVE(from, to));
+            if (TYPE(piece) != ROOK) {
+                CAPTURE_ON_LINE(17);  CAPTURE_ON_LINE(15);
+                CAPTURE_ON_LINE(-15); CAPTURE_ON_LINE(-17);
+            }
+            if (TYPE(piece) != BISHOP) {
+                CAPTURE_ON_LINE(16);  CAPTURE_ON_LINE(1);
+                CAPTURE_ON_LINE(-1);  CAPTURE_ON_LINE(-16);
             }
         }
     } while (p != end);
@@ -250,12 +266,12 @@ int simon_possible(const state_t *s, move_t m)
 
 static inline void move_piece(state_t *s, int from, int to)
 {
-    int piece = s->board[from], slot = s->board[from + 8];
+    int piece = s->board[from], slot = SLOT(s, from);
 
     s->board[from] = 0;
     s->board[to] = (uint8_t)piece;
-    s->board[to + 8] = (uint8_t)slot;
-    s->list[COLOUR(piece)][slot] = (uint8_t)to;
+    SLOT(s, to) = (uint8_t)slot;
+    s->list[COLOUR(piece)][slot - EDGE] = (uint8_t)to;
 }
 
 static inline void score_piece(state_t *s, int piece, int from, int to)
@@ -300,10 +316,10 @@ SIMON_HOT int simon_make(state_t *s, frame_t *f, move_t m)
     f->captured = (uint8_t)captured;
     if (captured) {
         const cell_t *c = CELL(s, captured, target);
-        int slot = s->board[target + 8];
+        int slot = SLOT(s, target) - EDGE;
         int last = s->list[them][--s->count[them]];
         s->list[them][slot] = (uint8_t)last;       /* the last fills the gap */
-        s->board[last + 8] = (uint8_t)slot;
+        SLOT(s, last) = (uint8_t)(EDGE + slot);
         f->captured_slot = (uint8_t)slot;
         s->board[target] = 0;
         s->number[captured]--;
@@ -418,10 +434,10 @@ SIMON_HOT void simon_unmake(state_t *s, const frame_t *f)
         int slot = f->captured_slot, last = s->count[them]++;
         int moved = s->list[them][slot];
         s->list[them][last] = (uint8_t)moved;
-        s->board[moved + 8] = (uint8_t)last;
+        SLOT(s, moved) = (uint8_t)(EDGE + last);
         s->list[them][slot] = (uint8_t)target;
         s->board[target] = f->captured;
-        s->board[target + 8] = (uint8_t)slot;
+        SLOT(s, target) = (uint8_t)(EDGE + slot);
         s->number[f->captured]++;
         if (TYPE(f->captured) == PAWN)
             s->pawns[them][FILE_OF(target) + 1] ^= (uint8_t)(1 << RANK_OF(target));
@@ -434,20 +450,22 @@ SIMON_HOT_DATA static const uint8_t worth[8] = { 0, 1, 3, 3, 5, 9, 100, 0 };
 
 /* The square of the least valuable piece of `side` that attacks `sq`, or -1.
  * Pieces already used in the exchange are gone from the board. */
-static int least_attacker(const state_t *s, int sq, int side)
+SIMON_APART static int least_attacker(const state_t *s, int sq, int side)
 {
+    const uint8_t *p = s->list[side], *end = p + s->count[side];
+    const uint8_t *reach = s->reach + 0x77 + sq, *board = s->board;
     int best = -1, best_worth = 255;
 
-    for (int i = 0; i < s->count[side]; i++) {
-        int from = s->list[side][i];
-        int piece = s->board[from];
-        int d = DIFF(from, sq);
-        if (!(s->reach[d] & reach_of[piece])) continue;
+    do {
+        int from = *p++;
+        int piece = board[from];
+        if (!(reach[-from] & reach_of[piece])) continue;
         if (worth[TYPE(piece)] >= best_worth) continue;
-        if (IS_SLIDER(piece) && !clear_between(s, from, sq, s->step[d])) continue;
+        if (IS_SLIDER(piece)
+            && !clear_between(s, from, sq, s->step[DIFF(from, sq)])) continue;
         best = from;
         best_worth = worth[TYPE(piece)];
-    }
+    } while (p != end);
     return best;
 }
 

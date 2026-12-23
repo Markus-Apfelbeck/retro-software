@@ -11,7 +11,7 @@
  */
 #include <stddef.h>
 #include <stdint.h>
-#include "../abi_port.h"
+#include "abi_port.h"
 
 #if !defined(__i386__)
 #error "build with -m32"
@@ -72,6 +72,7 @@ uint32_t abi_port_micros(void)
 static _Alignas(16) unsigned char block[132 * 1024];
 static _Alignas(16) unsigned char stack[STACK_BYTES];
 
+void abi_port_release(void *block_of_memory) { (void)block_of_memory; }
 void *abi_port_block(size_t *bytes) { *bytes = sizeof block; return block; }
 
 /* switch_stack(fn, argument, top): the classic exchange of esp, kept in ebx. */
@@ -94,6 +95,6 @@ uint32_t abi_port_on_stack(void (*fn)(void *), void *argument)
 
 __attribute__((used, noreturn, force_align_arg_pointer)) void _start(void)
 {
-    system_call(SYS_EXIT, abi_test_run() ? 1 : 0, 0, 0);
+    system_call(SYS_EXIT, abi_test_run(1) ? 1 : 0, 0, 0);
     for (;;) { }
 }

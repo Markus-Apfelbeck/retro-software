@@ -52,6 +52,14 @@ enum { WHITE = 0, BLACK = 1 };
 /* Rank as the owner of the piece counts it. */
 #define OWN_RANK(sq, colour) (RANK_OF(sq) ^ ((colour) ? 7 : 0))
 
+/* Every byte of the board that is no square, and two rows below and above it,
+ * holds EDGE or more.  A line of squares therefore ends at the first byte that
+ * is not 0, at the board's edge too, and one shift of a mask with a bit per
+ * piece code tells an enemy from both an own piece and the edge. */
+#define EDGE                 16
+#define SLOT(s, sq)          ((s)->board[(sq) + 8])     /* EDGE + list slot */
+#define PIECES_OF(colour)    ((colour) ? 0x2aa8u : 0x1554u)
+
 /* ---- Moves ---------------------------------------------------------------- */
 
 /* 16 bits: from (7), to (7), promotion (2: queen, rook, bishop, knight).
@@ -104,7 +112,8 @@ typedef struct { int32_t a; uint32_t b; } cell_t;
 
 /* Bits of `reach`: which pieces can go from one square to another. */
 enum { R_PAWN_W = 1, R_PAWN_B = 2, R_KNIGHT = 4, R_DIAGONAL = 8,
-       R_STRAIGHT = 16, R_KING = 32 };
+       R_STRAIGHT = 16, R_KING = 32,
+       R_KNIGHT_NEAR = 64 };         /* a knight's jump ends next to `to`    */
 #define DIFF(from, to)       ((to) - (from) + 0x77)
 
 /* ---- One ply ----------------------------------------------------------------- */
@@ -151,6 +160,7 @@ typedef struct {
     uint8_t  book;       /* half-moves of opening theory it knows              */
 } level_t;
 #define LEVELS 21
+extern const char *const simon_level_names[LEVELS];
 #ifdef SIMON_TUNE
 extern level_t simon_levels[LEVELS];
 #else
@@ -160,7 +170,8 @@ extern const level_t simon_levels[LEVELS];
 /* ---- Settings ----------------------------------------------------------------- */
 
 enum { SET_LEVEL, SET_MOVE_TIME, SET_DEPTH, SET_NODES, SET_SEED, SET_BOOK,
-       SET_VARIETY, SETTINGS };
+       SET_VARIETY, SET_REPERTOIRE, SET_RESERVE, SET_PONDER,
+       SET_RESIGN, SET_DRAWS, SETTINGS };
 
 /* ---- The whole engine ------------------------------------------------------- */
 
@@ -171,9 +182,29 @@ typedef struct {
     uint16_t fullmove;
 } packed_t;
 
+/* The weights the evaluation adds, middlegame and endgame packed in one word. */
 typedef struct {
-    /* the position */
-    uint8_t  board[128];             /* piece at sq; its list slot at sq + 8 */
+    int32_t mobility[4], king_ring[4];
+    int32_t bishop_pair, rook_open, rook_half_open;
+    int32_t pawn_isolated, pawn_doubled, pawn_connected, pawn_passed[8];
+    int32_t passed_blocked, shelter_missing, shelter_far, tempo;
+} terms_t;
+
+/* What the pawns are worth by themselves.  They change in few moves, so most
+ * positions find the answer here.  `files` is the whole content of pawns[][]. */
+typedef struct {
+    uint32_t files[4];
+    int32_t  sum;                    /* White's less Black's                 */
+    uint8_t  passed[2];              /* a bit per file                       */
+} pawn_entry_t;
+#define PAWN_ENTRIES 64
+
+typedef struct {
+    /* the position: everything up to `reach` is copied as one block */
+    uint8_t  rim_below[36];          /* EDGE, see below                      */
+    uint8_t  board[128];             /* piece at sq; at sq + 8 EDGE + its slot
+                                        in the list                          */
+    uint8_t  rim_above[28];
     uint8_t  list[2][16];            /* squares of the pieces, king first    */
     uint8_t  count[2];
     uint8_t  side;
@@ -182,14 +213,29 @@ typedef struct {
     uint8_t  fifty;
     uint8_t  phase;                  /* 24 with all pieces, 0 with pawns only*/
     uint8_t  number[PIECES];         /* how many of each piece               */
-    uint8_t  pawns[2][10];           /* a bit per rank; file + 1, so that the
+    union {
+        struct {
+            uint8_t before[3];
+            uint8_t pawns[2][12];    /* a bit per rank; file + 1, so that the
                                         neighbours of a and h files exist    */
+        };
+        uint32_t pawn_words[7];      /* White's files are words 1 and 2,
+                                        Black's 4 and 5                      */
+    };
     uint32_t key_lo, key_hi;
     int32_t  psq;                    /* sum of CELL_SCORE, White's view      */
+    uint16_t fullmove;
+    uint8_t  taken_on;               /* where the last move captured, or 0xff */
+    union {                          /* name of the opening, in the bytes of */
+        const char *opening;         /* the book, or NULL.  The unions keep  */
+        uint64_t opening_room;       /* the size the same on 32 and 64 bits. */
+    };
 
     /* geometry, built by init */
     uint8_t  reach[240];
     int8_t   step[240];
+    uint8_t  toward[240];            /* which lines from a square come next to a
+                                        king: a bit per direction, simon_eval.c */
     uint8_t  castle_keep[128];       /* rights left after touching a square  */
 
     uint32_t castle_key[16][2];
@@ -197,20 +243,37 @@ typedef struct {
     uint32_t side_key[2];
 
     simon_weights_t weights;
+    terms_t  terms;                  /* the same, by simon_build_scores()    */
+    pawn_entry_t pawn_cache[PAWN_ENTRIES];
 
     /* the search */
-    slot_t  *table;
+    union { slot_t *table; uint64_t table_room; };  /* as large on 32 bits as on
+                                        64: equal arenas, equal hash tables,
+                                        equal games on chip and desktop */
     uint32_t table_pairs;
     int      ply;
     uint32_t nodes;
     uint32_t node_limit;             /* absolute, 0xffffffff = none          */
-    uint32_t slice_nodes;            /* the slice ends here, without a clock */
-    uint32_t slice_first;            /* nodes when it began                  */
     uint32_t time_limit, soft_limit; /* microseconds, 0xffffffff = none      */
+    uint32_t hard_limit;             /* time_limit may be nearer for a while */
     uint32_t elapsed;                /* microseconds, saturating             */
-    uint32_t last_tick;
-    uint32_t slice_start, slice_length;
-    uint8_t  running, finished, age;
+    uint32_t last_tick;              /* clock, or nodes if there is no clock */
+    uint32_t slice_length, slice_spent;
+    uint32_t slice_first;            /* nodes when the slice began           */
+    uint32_t credit;                 /* time spent on the person's time      */
+    uint32_t depth_first;            /* nodes when this depth began          */
+    uint32_t move_first;             /* nodes when this root move began      */
+    uint32_t best_nodes;             /* spent on the best move of this depth */
+    uint8_t  stable;                 /* depths since the best move changed   */
+    uint8_t  recapture;              /* the best move takes back             */
+    uint8_t  running;                /* one of the RUN_ values               */
+    uint8_t  finished, age;
+    uint8_t  ponder_done;            /* nothing left to look at              */
+    uint8_t  game_state;             /* of the game, while a search runs     */
+    uint8_t  hopeless[2];            /* for each side: moves in a row whose    */
+    uint16_t hopeless_at[2];         /* search found so, and the last of them  */
+    move_t   guess;                  /* the reply being pondered             */
+    move_t   expected;               /* what the last search expects next    */
     uint8_t  depth, depth_limit, seldepth;
     uint8_t  depth_done;
     uint8_t  level;
@@ -228,20 +291,38 @@ typedef struct {
 
     /* the game */
     packed_t start;
-    uint16_t fullmove;
     uint16_t game_length;
     uint16_t history_length;
     move_t   game[GAME_MOVES];
     int32_t  setting[SETTINGS];
-    const uint8_t *book;             /* the firmware's bytes, or NULL */
+    union {                          /* the firmware's bytes, or NULL        */
+        const uint8_t *book;
+        uint64_t book_room;
+    };
+    uint8_t  has_names;
     uint8_t  from_book;
-    size_t   arena_used;
+    uint32_t arena_used;
 
     uint32_t history[HISTORY];
-    frame_t  frames[MAX_PLY + 2];
-    entry_t  pool[MOVE_POOL];
+    frame_t  frames[MAX_PLY + 2];    /* the last one belongs to the interface */
+    entry_t  pool[MOVE_POOL + MOVE_RESERVE];            /* the end of it too  */
     cell_t   cells[12 * 128];
+
+    /* While a search runs, the board shows what it looks at.  The game's own
+     * position waits in `real`; `aside` takes the other one during a question. */
+    _Alignas(8) uint32_t real[76];
+    _Alignas(8) uint32_t aside[76];
 } state_t;
+
+#define POSITION_BYTES offsetof(state_t, reach)
+_Static_assert(POSITION_BYTES <= sizeof(uint32_t[76]), "position does not fit");
+_Static_assert(POSITION_BYTES > sizeof(uint32_t[68]), "room wasted");
+_Static_assert(offsetof(state_t, pawns) + 1 == offsetof(state_t, pawn_words[1]),
+               "pawn files are not words");
+#define DESK(s)        (&(s)->frames[MAX_PLY + 1])
+
+enum { RUN_IDLE, RUN_SEARCH, RUN_PONDER,
+       RUN_HIT };                    /* guessed right, not begun yet         */
 
 /* ---- simon_board.c ------------------------------------------------------------ */
 
@@ -267,13 +348,15 @@ int      simon_exchange(state_t *s, move_t m);         /* in pawns           */
 
 /* ---- simon_eval.c --------------------------------------------------------------- */
 
-int  simon_evaluate(const state_t *s);        /* for the side to move */
+int  simon_evaluate(state_t *s, int alpha, int beta);  /* for the side to move */
 
 /* ---- simon_search.c --------------------------------------------------------------- */
 
 void simon_search_start(state_t *s);          /* limits are set, root is legal */
 int  simon_search_run(state_t *s);            /* 1 finished, 0 slice over */
 void simon_search_unwind(state_t *s);
+void simon_advance_time(state_t *s);
+move_t simon_table_move(const state_t *s);    /* 0 if it knows none       */
 int  simon_repetitions(const state_t *s);     /* earlier occurrences      */
 int  simon_legal_list(state_t *s, entry_t *out);
 
@@ -282,13 +365,21 @@ int  simon_legal_list(state_t *s, entry_t *out);
 int    simon_overlooked(const state_t *s, const frame_t *f, move_t m);
 move_t simon_choose(state_t *s);              /* the move to play, at the end */
 
+/* ---- simon_time.c --------------------------------------------------------- */
+
+void simon_share_clock(const simon_limits_t *lim, uint32_t reserve, int fullmove,
+                       uint32_t *soft, uint32_t *hard);
+int  simon_time_spent(state_t *s, int drop, uint32_t depth_nodes);
+
 /* ---- simon_book.c --------------------------------------------------------- */
 
 int    simon_book_check(const uint8_t *book, size_t bytes);
-move_t simon_book_move(const state_t *s, const entry_t *legal, int plies, uint32_t lot);
+move_t simon_book_move(const state_t *s, const entry_t *legal, int plies,
+                       unsigned repertoire, uint32_t lot);
+const char *simon_book_name(const state_t *s, const char *before);
 
 /* The clock survives op_engine_init, so it lives outside the arena. */
-extern simon_clock_fn simon_clock;
+extern simon_clock_fn simon_now;
 
 static inline uint32_t simon_scramble(uint32_t x)
 {

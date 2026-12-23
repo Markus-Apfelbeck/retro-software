@@ -62,6 +62,10 @@ player *player_open(const char *spec)
         else if (!strcmp(name, "millis")) b.millis = v;
         else if (!strcmp(name, "depth"))  b.depth = (int)v;
         else if (!strcmp(name, "seed"))   b.seed = v;
+        else if (!strcmp(name, "speed"))  b.speed = v;
+        else if (!strcmp(name, "lag"))    b.lag = v;
+        else if (!strcmp(name, "pause"))  b.pause = v;
+        else if (!strcmp(name, "clock"))  sscanf(value, "%u+%u", &b.clock_ms, &b.increment_ms);
         else {
             size_t used = strlen(engine);
             snprintf(engine + used, sizeof engine - used, "%s%s=%s", used ? "," : "", name, value);
@@ -72,8 +76,8 @@ player *player_open(const char *spec)
         if (l) { l->base = b; l->base.new_game = lots_new_game; l->base.think = lots_think; l->base.close = lots_close; }
         return l ? &l->base : 0;
     }
-    if (!b.nodes && !b.millis && !b.depth) {
-        fprintf(stderr, "player: \"%s\" has no budget (nodes=, depth= or millis=)\n", spec);
+    if (!b.nodes && !b.millis && !b.depth && !b.clock_ms) {
+        fprintf(stderr, "player: \"%s\" has no budget (nodes=, depth=, millis= or clock=)\n", spec);
         return 0;
     }
     if (!strcmp(text, "lib")) made = player_lib(path, engine, &b);

@@ -15,6 +15,7 @@
 
 static uint32_t now, last_pause, longest, pauses, dice = 7, looks;
 static int moves, taken_back, hurried;
+enum { ENGINE_SIDE = 0 };                       /* White */
 
 static uint32_t now_us(void) { return now += 40; }
 
@@ -34,7 +35,7 @@ static board_event_t look(op_move_t *move)
     int n = simon_legal_moves(NULL, list, 218);
 
     looks++;
-    if (n == SIMON_E_BUSY) {                    /* the engine is thinking */
+    if (simon_side_to_move() == ENGINE_SIDE) {  /* it is thinking */
         if (moves == 6 && !hurried && looks % 50 == 0) { hurried = 1; return BOARD_MOVE_NOW; }
         return BOARD_NOTHING;
     }
@@ -63,8 +64,8 @@ static void show(const char *text) { printf("  [%s]\n", text); }
 int main(void)
 {
     static const board_t BOARD = {now_us, pause_1ms, look, drive, restore, show};
-    static const game_setup_t SETUP = {0, 20, 300};
-    static unsigned char arena[96 * 1024];
+    static const game_setup_t SETUP = {ENGINE_SIDE, 20, 300};
+    static unsigned char arena[108 * 1024];
     int state = game_play(&BOARD, &SETUP, arena, sizeof arena);
 
     printf("%s: %d moves by the person, %u pauses, longest time between two: %u us\n",
