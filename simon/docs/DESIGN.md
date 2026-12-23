@@ -65,6 +65,12 @@ aspiration window, principal variation search, transposition table, null move,
 late move reductions, futility margins near the leaves, killer moves and
 history, exchange evaluation for the order of captures, quiescence search.
 
+The search of captures at the end of a line goes on until none is worth making. With
+many queens on the board that can take millions of positions. When 4,000 positions
+have been looked at and not even the first depth is finished, the later half-moves of
+such a line may take only the piece that moved last. Ordinary positions finish the
+first depth within a few hundred positions and are not touched by this.
+
 ## Transposition table
 
 It takes what the arena leaves, in pairs of 8-byte entries: 22 bits of key,
@@ -89,12 +95,13 @@ more positions a second in the middle game; on the ESP32 it has not been measure
 ## Time
 
 A chess clock is turned into two limits (`src/simon_time.c`). The hard limit is
-never passed. The soft limit is the time after which no new depth begins. It is
-stretched when the best move changes from depth to depth, when its value drops, or
-when the work is spread over several moves; it is shortened when nearly all work
-goes into one move, and most of all if that move takes back a piece. A single legal
-move is played at once. What a move costs outside the engine (setting `reserve`) is
-kept back for this move and for all moves still expected.
+never passed. The soft limit is the time after which no new depth begins; a depth
+once begun may go on until the hard limit. The soft limit is stretched when the best
+move changes from depth to depth, when its value drops, or when the work is spread
+over several moves; it is shortened when nearly all work goes into one move, and
+most of all if that move takes back a piece. A single legal move is played at once.
+What a move costs outside the engine (setting `reserve`) is kept back for this move
+and for all moves still expected.
 
 Thinking on the person's time searches the position after the reply the engine
 expects. If the reply comes, that search goes on as the search for the answer, and

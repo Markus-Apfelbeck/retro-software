@@ -26,10 +26,11 @@ cp "$root"/tests/abi/abi_test.c "$root"/tests/abi/abi_port.h "$root"/tests/abi/r
    "$root"/tests/abi/rules.h "$root"/tests/abi/port/esp32.c "$root"/tests/abi/port/xtensa_stack.h \
    "$root"/sim/workload.c "$root"/sim/workload.h "$to/examples/board_bench/"
 # The check sums of the bench belong to this engine: a desktop build supplies them.
+# The name ends in .h because Arduino copies no other files of a sketch.
 work=$(mktemp -d)
 ${CC:-cc} -O2 -I"$root/include" -I"$root/sim" -DSIM_MAIN -DSIM_NODES=20000u \
     "$root"/src/*.c "$root/sim/workload.c" -o "$work/workload"
-"$work/workload" 2>&1 | sed -n 's/.* sum \([0-9a-f]*\)$/    0x\1u,/p' > "$to/examples/board_bench/expected.inc"
+"$work/workload" 2>&1 | sed -n 's/.* sum \([0-9a-f]*\)$/    0x\1u,/p' > "$to/examples/board_bench/expected.h"
 rm "$work/workload"
 rmdir "$work"
 echo "$to: Simon $version"

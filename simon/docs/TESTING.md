@@ -12,7 +12,7 @@ table; it takes a few minutes. It needs make and a C and C++ compiler with the
 |---|---|---|
 | Rules | `build/perft-fast 5` | The number of positions after 1 to 5 half-moves from 19 starting positions, 594,535,501 in all, equals the known numbers: every legal move is found and no other. |
 | Board | `build/perft 3` | On the way, every position after a move and after taking it back is compared with one built afresh: keys, sums, piece lists, check. |
-| Engine | `build/api build/simon.book` | Settings, book, clock, repetition, mate and stalemate, through the public functions. |
+| Engine | `build/api build/simon.book` | Settings, book, clock, repetition, mate and stalemate, a first depth within 10,000 positions on a board full of queens, through the public functions. |
 | Games | `build/game` | Five complete games between levels; every move legal, every game ends. |
 | Time | `build/timeuse 3` | The engine keeps within its time in seven time controls, with pauses, motors and thinking on the person's time. |
 | Clocks | `build/clock 20000` | See below. |
@@ -44,10 +44,10 @@ are legal in the judgement of a second set of rules. It is built
 
 ### Time
 
-`build/timeuse 300` was run once for version 0.2: 2,100 games, 300 in each of seven time
+`build/timeuse 300` was run once for version 0.2.1: 2,100 games, 300 in each of seven time
 controls, among them 1 s for a whole game, 20 s + 3 s with motors that take 2 s a move,
 and 10 moves in 5 s again and again. No flag fell. The least time left on a clock in
-any game was 28 ms, in the last of these. The clock there is made up and moves on a
+any game was 24 ms, in the last of these. The clock there is made up and moves on a
 little with every look at it, so this shows the arithmetic, not a real board.
 
 ### Clocks
@@ -88,6 +88,20 @@ played its game on the emulator with 110,592 bytes; its task used 1.8 KB of the 
 of stack. With the made-up time of `desktop.c` the chip's program plays the same game
 as the desktop, move for move.
 
+The Arduino sketches `board_bench` and `board_loop` were compiled from the packed
+library with Espressif's cores 2.0.17 (ESP-IDF 4.4.7, GCC 8.4) and 4.0.0 (ESP-IDF 6.1,
+GCC 15.2), without a warning, and ran on the emulator with both. The bench: 94 checks,
+0 failed, six searches equal to the desktop's. The game loop: moves typed over the
+serial port, a wrong one among them, and a takeback.
+
+One start of the game loop with core 2.0.17 crashed on the emulator, while the core was
+starting the second processor and before any code of Simon ran. An empty sketch crashed
+once in the same place in up to 40 starts. Whether a real chip does so is not known.
+
+The bench checks real time, and so needs an emulator that counts it by instructions
+(`-icount shift=2`). Without that a busy computer makes slices late, and the check
+"real slices end within 500 us" fails.
+
 The emulator executes the chip's instructions correctly but not at the chip's
 speed. How fast the engine will be is estimated in `SPEED.md`.
 
@@ -105,5 +119,4 @@ compare Simon with itself and say nothing about a rating. See `LEVELS.md`.
   `port/examples/board_bench` is made to find out.
 - Time in all tests is made up: a counter that moves on when it is read. Real
   interrupts are less regular.
-- The Arduino sketches have not been compiled.
 - The levels are compared with each other, not with people.
