@@ -109,13 +109,13 @@ int search_profile = WILLI_PROFILE;
 #include "tune.h"
 #undef TUNE
 
-/* The model of the 68000's clocks (a -DWILLI_TUNE build on the host): each kind of work the search does is counted and
+/* The model of the 68000's clocks (a -DWILLI_TUNE -DWILLI_CLOCKS build, on the host): each kind of work the search does is counted and
  * weighed in clocks (work_clocks[], fitted to m68k-run's exact 68000), so that two settings can be given the same time
  * and not the same nodes: a rule that prunes moves costs clocks at the node that prunes them. With T_CLK a node limit N
  * stands for N * T_CLK clocks. No other build has any of it. */
 enum { W_MAIN, W_MEVAL, W_GENCAP, W_GENQUIET, W_QUIETS, W_MOVES, W_THREATS, W_ENPRISE, W_EVASIONS,
        W_QS, W_QEVAL, W_QGEN, W_QCAPS, W_QCHECK, W_N };
-#ifdef WILLI_TUNE
+#ifdef WILLI_CLOCKS
 unsigned long work_counts[W_N];
 long work_clocks[W_N];
 static double work;
@@ -303,7 +303,7 @@ static long elapsed_ms(void)
 
 static void poll(void)
 {
-#ifdef WILLI_TUNE
+#ifdef WILLI_CLOCKS
     if (T_CLK) {
         if (node_limit && work >= (double)node_limit * T_CLK)
             stop = 1;
@@ -724,6 +724,7 @@ static u32 next_move(Picker *pk, Board *b)
             /* captures and queen promotions, legal, in generation order */
             check_info(b, &pk->ci);
             pk->n = gen_tactical_ci(b, &pk->ci, pk->moves);
+            WORK(W_GENCAP, 1);
             pk->n = pick_captures(b, pk->moves, pk->scores, pk->n, pk->tt, pk->aside, &pk->nbad);
             pk->i = 0;
             pk->stage = ST_CAP;
@@ -1365,7 +1366,7 @@ static int threatens_after(Board *b, u32 m)
 
 /* ---- the main search ---- */
 
-#ifdef WILLI_TUNE
+#ifdef WILLI_CLOCKS
 /* The reductions from T_LMRA (the constant, in hundredths) and T_LMRB (the divisor, in hundredths), the table's own form
  * (tools/gen_lmr.py); made again when either has changed. */
 #include <math.h>
@@ -1860,7 +1861,7 @@ static long bank;
 
 static long bank_spent(void)
 {
-#ifdef WILLI_TUNE
+#ifdef WILLI_CLOCKS
     if (node_limit && T_CLK)
         return (long)(work / T_CLK);
 #endif
@@ -1901,8 +1902,9 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     long level = 0;             /* the time bank's level: 0 when the bank does not apply */
 
     B = b;
-#ifdef WILLI_TUNE
+#ifdef WILLI_CLOCKS
     work = 0;
+    memset(work_counts, 0, sizeof work_counts);
     lmr_make();
 #endif
     net_prepare(b);

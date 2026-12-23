@@ -82,7 +82,10 @@ static struct { const char *name; int *v; } tune_table[] = {
     { 0, 0 }
 };
 #undef TUNE
+#ifdef WILLI_CLOCKS
 extern long work_clocks[];
+extern unsigned long work_counts[];
+#endif
 #endif
 
 /* One UCI option by name; also used by the command line (main.c: bench with options). */
@@ -95,10 +98,12 @@ int uci_set_option(const char *name, const char *value)
             *tune_table[i].v = atoi(value);
             return 0;
         }
+#ifdef WILLI_CLOCKS
     if (strncmp(name, "W_", 2) == 0) {
         work_clocks[atoi(name + 2)] = atol(value);
         return 0;
     }
+#endif
 #endif
     if (strcmp(name, "LazyMargin") == 0) {     /* LazyEval's margin in centipawns */
         lazy_margin = atoi(value) > 0 ? atoi(value) : 1;
@@ -208,6 +213,15 @@ static void go(Board *b, const char *line)
         lim.max_depth = 64;         /* "go infinite" or a bare "go": a limit is needed */
 
     think(b, &lim, &res);
+#ifdef WILLI_CLOCKS
+    if (T_SHOW) {
+        int i;
+        printf("info string nodes %ld work", (long)res.nodes);
+        for (i = 0; i < 14; i++)
+            printf(" %lu", work_counts[i]);
+        printf("\n");
+    }
+#endif
     move_to_uci(res.best, mv);
     if (res.ponder) {
         move_to_uci(res.ponder, pm);

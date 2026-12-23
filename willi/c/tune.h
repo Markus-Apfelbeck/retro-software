@@ -26,10 +26,11 @@ TUNE(T_GVU, 5)          /* ... or with at most this non-pawn material in pawns *
 TUNE(T_LMRD, 3)         /* late-move reductions: from this depth on, */
 TUNE(T_LMRM, 4)         /* ... from this legal move on, */
 TUNE(T_LMRQ, 1)         /* ... to no less than this depth */
-TUNE(T_LMRA, 75)        /* ... the table's constant, hundredths (a WILLI_TUNE build; else tools/gen_lmr.py) */
+TUNE(T_LMRA, 75)        /* ... the table's constant, hundredths (a WILLI_CLOCKS build; else tools/gen_lmr.py) */
 TUNE(T_LMRB, 200)       /* ... the table's divisor, hundredths (the same) */
 TUNE(T_HLMR, 0)         /* ... a history beyond +-this moves the reduction by one ply (0: none) */
-TUNE(T_CLK, 0)          /* a WILLI_TUNE build: clocks that one unit of the node limit stands for (0: a node) */
+TUNE(T_SHOW, 0)         /* a WILLI_CLOCKS build: the work done is printed after every search */
+TUNE(T_CLK, 0)          /* the same: clocks that one unit of the node limit stands for (0: a node) */
 /* TimeBank, in hundredths of the level: an iteration that ends at or after s is the last; s is */
 TUNE(T_TBN, 60)         /* as a rule, */
 TUNE(T_TBL, 45)         /* when the last T_TBE iterations kept the move, */
