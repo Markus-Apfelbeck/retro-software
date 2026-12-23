@@ -9,19 +9,19 @@ component (copy it into the project's `components/`). In it:
 - `examples/board_loop` shows a complete game loop: a person's moves are checked,
   the engine thinks in slices of 2 ms, "move now", takeback, end of the game.
   `desktop.c` beside it runs the same loop on a desktop with a made-up clock.
-- In preparation: `examples/board_bench`, which runs the conformity test and measures
-  the speed on a real board.
+- `examples/board_bench` runs the conformity test and measures the speed. Please run
+  it once on a real board and send back what it prints.
 
 What the engine needs:
 
 | | |
 |---|---|
-| Memory | one block of about 108 KB in internal RAM; from about 30 KB on it works |
+| Memory | one block of about 108 KB in internal RAM; from about 34 KB on it works |
 | Task | its own, pinned to the core without the radio, priority 1, 4 KB of stack |
 | Clock | `simon_set_clock`, microseconds |
 
-A block of 108 KB in one piece is hard to get once WiFi and Bluetooth are up:
-allocate it first, before they start (`heap_caps_malloc(n, MALLOC_CAP_INTERNAL |
-MALLOC_CAP_8BIT)`), and check with `heap_caps_get_largest_free_block`.
+108 KB is the largest block the chip can give for certain. `simon_esp32.h` has a
+function that takes it, or less with a message; call it before WiFi and Bluetooth
+start.
 
 If instruction memory runs short, build with `-DSIMON_IN_IRAM=0`.

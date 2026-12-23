@@ -16,7 +16,8 @@
 
 enum { SLICE_US = 5000 };
 
-static unsigned char arena[128 * 1024] __attribute__((aligned(16)));
+/* The working memory of the target, so that a desktop plays as the board does. */
+static unsigned char arena[108 * 1024] __attribute__((aligned(16)));
 
 static uint32_t now_us(void)
 {

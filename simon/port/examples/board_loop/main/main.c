@@ -5,17 +5,14 @@
  * here: the person plays the first legal move, everything is printed.
  */
 #include <stdio.h>
-#include "esp_heap_caps.h"
-#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "simon_esp32.h"
 #include "game_task.h"
 
-#define ARENA_BYTES (96 * 1024)
+static size_t arena_bytes;
 static void *arena;
 
-static uint32_t now_us(void) { return (uint32_t)esp_timer_get_time(); }
-static void pause_1ms(void) { vTaskDelay(1); }
 static void show(const char *text) { printf("%s\n", text); }
 static void drive(const op_move_t *m) { printf("engine: %s%s\n", m->from, m->to); }
 
@@ -26,17 +23,17 @@ static board_event_t look(op_move_t *move)
 
 static void engine_task(void *unused)
 {
-    static const board_t BOARD = {now_us, pause_1ms, look, drive, show, show};
+    static const board_t BOARD = {simon_esp32_clock, simon_esp32_pause, look, drive, show, show};
     static const game_setup_t SETUP = {1, 10, 1000};
 
     (void)unused;
-    printf("result %d\n", game_play(&BOARD, &SETUP, arena, ARENA_BYTES));
+    printf("result %d\n", game_play(&BOARD, &SETUP, arena, arena_bytes));
     vTaskDelete(NULL);
 }
 
 void app_main(void)
 {
-    arena = heap_caps_malloc(ARENA_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    arena = simon_esp32_take_arena(&arena_bytes);
     if (arena)
         xTaskCreatePinnedToCore(engine_task, "simon", 4096, NULL, 1, NULL, 1);
 }

@@ -9,7 +9,7 @@
  * speed, the counts and the results are not.
  */
 #include <stdio.h>
-#include "../abi_port.h"
+#include "abi_port.h"
 #include "xtensa_stack.h"
 
 static uint32_t cycles(void)
@@ -33,6 +33,7 @@ uint32_t abi_port_micros(void)
 void abi_port_write(const char *text) { fputs(text, stdout); fflush(stdout); }
 uint32_t abi_port_on_stack(void (*fn)(void *), void *argument) { return painted_call(fn, argument); }
 
+void abi_port_release(void *block_of_memory) { (void)block_of_memory; }
 void *abi_port_block(size_t *bytes)
 {
     static uint32_t block[(128u * 1024u + 1024u) / 4u];
@@ -40,4 +41,4 @@ void *abi_port_block(size_t *bytes)
     return block;
 }
 
-int main(void) { return abi_test_run() ? 1 : 0; }
+int main(void) { return abi_test_run(1) ? 1 : 0; }

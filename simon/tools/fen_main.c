@@ -16,7 +16,8 @@
 #include <string.h>
 #include <unistd.h>
 
-static unsigned char arena[128 * 1024] __attribute__((aligned(16)));
+/* The working memory of the target, so that a desktop plays as the board does. */
+static unsigned char arena[108 * 1024] __attribute__((aligned(16)));
 
 int main(int argc, char **argv)
 {

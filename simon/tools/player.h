@@ -9,8 +9,17 @@
  *   uci:./engine,Hash=1        any program that speaks UCI, for an outside yardstick
  *   random:                    a legal move by lot; the floor below the lowest level
  *
- * Settings after the comma are the engine's own. Four belong to the match runner and are the
- * budget of a move: nodes=N, depth=N, millis=N, and seed=N where the player has one.
+ * Settings after the comma are the engine's own, except those that belong to the match runner:
+ * the budget of a move, nodes=N, depth=N or millis=N; seed=N; and a chess clock,
+ *
+ *   clock=BASE+INC             milliseconds for the whole game and added after each move
+ *   speed=N                    the player's processor, simulated: N positions a millisecond
+ *   lag=N                      microseconds each move costs that the engine does not see
+ *   pause=N                    now and then the processor is away for up to N microseconds
+ *
+ * With speed= time is computed and not measured. The engine reads a clock that runs as it would
+ * on a processor of that speed, so a game with a clock takes no longer than any other, does not
+ * depend on what else the computer does, and comes out the same every time.
  */
 #ifndef SIMON_PLAYER_H
 #define SIMON_PLAYER_H
@@ -22,6 +31,7 @@ typedef struct {
     int         score;      /* centipawns for the side to move */
     int         depth;
     uint64_t    nodes;
+    uint64_t    micros;     /* time used, as the chess clock counts it */
 } answer;
 
 typedef struct player player;
@@ -35,6 +45,9 @@ struct player {
     void  (*close)(player *);
     uint32_t nodes, millis, seed;
     int   depth;
+    uint32_t clock_ms, increment_ms;        /* 0, 0 = no chess clock */
+    uint32_t speed, lag, pause;
+    uint64_t left;                          /* on the chess clock, microseconds; kept by the match */
 };
 
 /* Null, with the reason on stderr, when the player cannot be had. */

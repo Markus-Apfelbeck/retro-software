@@ -28,20 +28,30 @@ enum { GO, PAUSE, STOP };
 
 /* ---- Limits ------------------------------------------------------------------ */
 
+/* Adds the time since the last look at the clock. */
+void simon_advance_time(state_t *s)
+{
+    uint32_t now, passed;
+
+    if (simon_now) {
+        now = simon_now();
+        passed = now - s->last_tick;
+    } else {
+        now = s->nodes;
+        passed = (now - s->last_tick) * SIMON_NODE_MICROS;
+    }
+    s->last_tick = now;
+    s->elapsed = s->elapsed + passed < passed ? 0xffffffffu : s->elapsed + passed;
+    s->slice_spent += passed;
+}
+
 static int limits(state_t *s)
 {
     if (s->nodes >= s->node_limit) return STOP;
     if (s->nodes % SIMON_CLOCK_INTERVAL) return GO;
-    if (!simon_clock)
-        return s->nodes >= s->slice_nodes && s->nodes != s->slice_first ? PAUSE : GO;
-
-    uint32_t now = simon_clock(), passed = now - s->last_tick;
-    s->last_tick = now;
-    s->elapsed = s->elapsed + passed < passed ? 0xffffffffu : s->elapsed + passed;
+    simon_advance_time(s);
     if (s->elapsed >= s->time_limit) return STOP;
-    if (now - s->slice_start >= s->slice_length && s->nodes != s->slice_first)
-        return PAUSE;
-    return GO;
+    return s->slice_spent >= s->slice_length && s->nodes != s->slice_first ? PAUSE : GO;
 }
 
 /* ---- Transposition table ------------------------------------------------------- */
@@ -88,6 +98,13 @@ static int from_table(const slot_t *t, int ply)
     if (t->score >= MATE_BOUND) return t->score - ply;
     if (t->score <= -MATE_BOUND) return t->score + ply;
     return t->score;
+}
+
+move_t simon_table_move(const state_t *s)
+{
+    const slot_t *t = probe(s);
+
+    return t ? t->move : 0;
 }
 
 /* ---- Draws --------------------------------------------------------------------- */
@@ -267,6 +284,8 @@ static void start_iteration(state_t *s)
     f->list = f->next = 0;
     f->end = f->bad = s->root_moves;
     f->tried = f->skipped = 0;
+    s->depth_first = s->nodes;
+    s->best_nodes = 0;
 }
 
 /* The best move goes to the front, the others keep their order. */
@@ -286,10 +305,11 @@ static void root_move_to_front(state_t *s, move_t m)
 static int end_iteration(state_t *s)
 {
     frame_t *f = s->frames;
-    int score = f->best;
+    int score = f->best, drop;
 
     if (score <= s->window_low && s->window_low > -INFINITE) {
         s->window_low = -INFINITE;           /* worse than expected: again */
+        s->time_limit = s->hard_limit;
         return 0;
     }
     root_move_to_front(s, f->best_move);
@@ -297,6 +317,10 @@ static int end_iteration(state_t *s)
         s->window_high = INFINITE;           /* better than expected: again */
         return 0;
     }
+    drop = s->depth_done ? s->done_score - score : 0;
+    if (s->depth_done && f->best_move == s->done_pv[0]) s->stable++;
+    else                                                s->stable = 0;
+    s->recapture = TO(f->best_move) == s->taken_on;
     s->depth_done = s->depth;
     s->done_score = (int16_t)score;
     s->root_best = s->margin ? simon_choose(s) : f->best_move;
@@ -304,7 +328,8 @@ static int end_iteration(state_t *s)
     memcpy(s->done_pv, s->pv[0], sizeof s->done_pv);
 
     if (s->depth >= s->depth_limit) return 1;
-    if (s->elapsed >= s->soft_limit) return 1;
+    simon_advance_time(s);
+    if (simon_time_spent(s, drop, s->nodes - s->depth_first)) return 1;
     if (score >= MATE - s->depth || score <= -MATE + s->depth) return 1;
     if (s->root_moves == 1 && s->depth >= 4) return 1;
 
@@ -331,6 +356,7 @@ void simon_search_start(state_t *s)
     s->window_low = -INFINITE;
     s->window_high = INFINITE;
     s->root_best = ENTRY_MOVE(s->pool[0]);
+    s->stable = s->recapture = 0;
     s->history[s->history_length] = s->key_lo;
     memset(s->pv_length, 0, sizeof s->pv_length);
     for (int i = 0; i < MAX_PLY + 2; i++)
@@ -339,8 +365,6 @@ void simon_search_start(state_t *s)
         for (int sq = 0; sq < 128; sq = (sq + 9) & ~8)
             CELL_HISTORY(CELL(s, piece, sq)) >>= 2;
     start_iteration(s);
-    s->running = 1;
-    s->finished = 0;
 }
 
 void simon_search_unwind(state_t *s)
@@ -392,7 +416,7 @@ enter:
     }
     f->list = f[-1].end;
     if (s->ply >= MAX_PLY || f->list > MOVE_POOL - MOVE_RESERVE) {
-        v = simon_evaluate(s);
+        v = simon_evaluate(s, f->alpha, f->beta);
         goto leave;
     }
 
@@ -406,7 +430,7 @@ enter:
     if (f->depth <= 0 && !f->in_check) {
         /* Quiescence: the side to move may stop capturing at any time. */
         f->stage = STAGE_CAPTURES_NEW;
-        f->eval = (int16_t)simon_evaluate(s);
+        f->eval = (int16_t)simon_evaluate(s, f->alpha, f->beta);
         f->best = f->eval;
         v = f->best;
         if (v >= f->beta) goto leave;
@@ -425,7 +449,7 @@ enter:
     }
 
     if (!f->in_check) {
-        f->eval = (int16_t)simon_evaluate(s);
+        f->eval = (int16_t)simon_evaluate(s, f->alpha, f->beta);
         if (f->beta - f->alpha == 1 && f->beta < MATE_BOUND && f->beta > -MATE_BOUND) {
             /* So far ahead that the few plies left will not change it. */
             v = f->eval - 90 * f->depth;
@@ -466,6 +490,7 @@ next:
         f->skipped = 1;
         goto next;
     }
+    if (s->ply == 0) s->move_first = s->nodes;
     if (!simon_make(s, f, m)) goto next;
     f->tried++;
     f[1].in_check = (uint8_t)simon_gives_check(s, f);
@@ -531,6 +556,7 @@ leave:
         if (v > f->best) {
             f->best = (int16_t)v;
             f->best_move = m;
+            s->best_nodes = s->nodes - s->move_first;
             if (!s->depth_done) s->root_best = m;   /* better than the first move */
             keep_line(s, 0, m);
             if (v - s->margin - 1 > f->alpha) f->alpha = (int16_t)(v - s->margin - 1);
@@ -542,7 +568,10 @@ leave:
         if (v > f->alpha) {
             f->best_move = m;
             keep_line(s, s->ply, m);
-            if (s->ply == 0) s->root_best = m;      /* counts even if cut short */
+            if (s->ply == 0) {
+                s->root_best = m;                   /* counts even if cut short */
+                s->best_nodes = s->nodes - s->move_first;
+            }
             if (v >= f->beta) {
                 if (s->ply == 0) {
                     f->next = f->end;               /* wider window, same depth */

@@ -8,7 +8,7 @@ r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1 ;D1 6 ;D2 264 ;
 rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8 ;D1 44 ;D2 1486 ;D3 62379 ;D4 2103487 ;D5 89941194
 r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10 ;D1 46 ;D2 2079 ;D3 89890 ;D4 3894594 ;D5 164075551 ;D6 6923051137
 # Special cases: en passant that opens a line, promotions, castling through and out of check, pins.
-# Counts by our own engine Karl.
+# Counts by another engine from the same hands, written independently of this one.
 3k4/3p4/8/K1P4r/8/8/8/8 b - - 0 1 ;D1 18 ;D2 92 ;D3 1670 ;D4 10138 ;D5 185429
 8/8/8/8/k2Pp2Q/8/8/3K4 b - d3 0 1 ;D1 6 ;D2 136 ;D3 863 ;D4 20471 ;D5 117741
 8/8/1k6/2b5/2pP4/8/5K2/8 b - d3 0 1 ;D1 15 ;D2 126 ;D3 1928 ;D4 13931 ;D5 206379

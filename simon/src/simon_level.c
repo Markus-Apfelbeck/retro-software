@@ -46,6 +46,16 @@ level_t simon_levels[LEVELS] = {
     {       0,    0,      0,       0,      0,   255 },
 };
 
+/* For the person at the board.  The steps are ours; they have not been measured
+ * against people. */
+const char *const simon_level_names[LEVELS] = {
+    "Beginner 1", "Beginner 2", "Beginner 3", "Beginner 4",
+    "Casual 1", "Casual 2", "Casual 3", "Casual 4", "Casual 5",
+    "Club 1", "Club 2", "Club 3", "Club 4", "Club 5",
+    "Strong 1", "Strong 2", "Strong 3", "Strong 4", "Strong 5", "Strong 6",
+    "Full strength"
+};
+
 /* Is this move not noticed in the present search?  The answer depends on
  * position, move and search, not on when it is asked, so a move overlooked
  * once stays overlooked wherever the same position turns up.  What nobody

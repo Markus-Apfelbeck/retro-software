@@ -26,8 +26,13 @@ names their relation, so one look at a 240-byte table tells whether a piece can
 attack a square at all; only then is a line walked.
 
 The unused half of the 0x88 board is put to work: `board[sq + 8]` holds the place
-of the piece in its list, and in the big table (next section) it holds two more
-values of the same square.
+of the piece in its list, plus 16, and in the big table (next section) it holds two
+more values of the same square.
+
+Two rows of bytes below and above the board hold 16 as well. No byte outside the
+board is therefore ever 0, and a line of squares ends at the first byte that is not
+empty, without a test for the edge. One shift of a mask with a bit for each kind of
+enemy piece then tells an enemy from an own piece and from the edge.
 
 ## One table for everything that changes with a move
 
@@ -38,7 +43,10 @@ one step), both halves of the hash key, and the history counter of quiet moves.
 
 Pawns are also kept as one byte a file and side, a bit a rank. Doubled, isolated,
 connected and passed pawns, open files and the king's shelter are then
-operations on two or three bytes, and no pawn hash table is needed.
+operations on two or three bytes. Few moves touch a pawn, so what the pawns are
+worth by themselves is kept for 64 pawn positions in the arena. The entry is compared
+with all sixteen bytes: it is right or not used. In searches of 100,000 positions
+seven of ten questions were answered from it.
 
 ## The search is a loop
 
@@ -72,20 +80,47 @@ linear in them apart from the taper between middlegame and endgame, so that they
 can be fitted to results of Simon's own games. The present numbers are set by
 hand.
 
+Looking at every piece takes about two fifths of all time. It is skipped where the
+search only needs to know that a value lies far outside its window: if material
+and squares alone, which are kept up to date with every move, are more than two and
+a half pawns outside, they are the answer. On a desktop this gives about a tenth
+more positions a second in the middle game; on the ESP32 it has not been measured.
+
+## Time
+
+A chess clock is turned into two limits (`src/simon_time.c`). The hard limit is
+never passed. The soft limit is the time after which no new depth begins. It is
+stretched when the best move changes from depth to depth, when its value drops, or
+when the work is spread over several moves; it is shortened when nearly all work
+goes into one move, and most of all if that move takes back a piece. A single legal
+move is played at once. What a move costs outside the engine (setting `reserve`) is
+kept back for this move and for all moves still expected.
+
+Thinking on the person's time searches the position after the reply the engine
+expects. If the reply comes, that search goes on as the search for the answer, and
+the time it has already used counts towards the soft limit but not against the
+clock. If another move comes, the search ends and only the transposition table
+keeps what was learnt.
+
+While a search runs, the board in the arena shows what the search looks at. The
+position of the game waits in a copy, so questions about the game can be answered
+between two slices.
+
 ## Levels
 
-See `src/simon_level.c`. A weak level looks less far and overlooks some moves, the
-same ones as long as the same position is considered. It does not throw in random
-moves. One row of numbers a level.
+See `docs/LEVELS.md` and `src/simon_level.c`. A weak level looks less far and
+overlooks some moves, the same ones as long as the same position is considered. It
+does not throw in random moves. One row of numbers a level.
 
 ## Arena
 
 | Part | Bytes |
 |---|---|
 | tables per piece and square | 12,288 |
-| move lists | 5,632 |
+| move lists | 6,528 |
 | plies | 3,696 |
 | weights | 1,664 |
 | moves of the game, for takeback | 1,024 |
-| geometry, repetition keys, position, rest | about 2,100 |
-| transposition table | the rest: about 10,300 entries of 108 KB |
+| values of pawn positions | 1,536 |
+| geometry, repetition keys, position, rest | about 3,150 |
+| transposition table | the rest: about 10,100 entries of 108 KB |

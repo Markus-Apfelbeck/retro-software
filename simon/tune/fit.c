@@ -71,7 +71,7 @@ static int evaluate(const position *p)
 
 static void start_engine(void)
 {
-    enum { ARENA = 131072 };
+    enum { ARENA = 110592 };
     if (op_engine_init(malloc(ARENA), ARENA) < 0) _exit(1);
     op_engine_new_game();
 }

@@ -8,7 +8,7 @@
 #include <string.h>
 #include <time.h>
 #include <ucontext.h>
-#include "../abi_port.h"
+#include "abi_port.h"
 
 #define STACK_BYTES (256u * 1024u)
 #define PAINT 0xC5
@@ -25,6 +25,7 @@ uint32_t abi_port_micros(void)
     return (uint32_t)((uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u);
 }
 
+void abi_port_release(void *block_of_memory) { (void)block_of_memory; }
 void *abi_port_block(size_t *bytes) { *bytes = sizeof block; return block; }
 
 /* makecontext passes integers only, hence the two variables. */
@@ -51,4 +52,4 @@ uint32_t abi_port_on_stack(void (*fn)(void *), void *argument)
     return STACK_BYTES - untouched;
 }
 
-int main(void) { return abi_test_run() ? 1 : 0; }
+int main(void) { return abi_test_run(1) ? 1 : 0; }

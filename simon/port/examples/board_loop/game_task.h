@@ -20,7 +20,7 @@ typedef enum { BOARD_NOTHING, BOARD_MOVE, BOARD_TAKE_BACK, BOARD_MOVE_NOW } boar
 
 typedef struct {
     uint32_t (*now_us)(void);                  /* free-running microseconds */
-    void (*pause)(void);                       /* give way to other tasks, about 1 ms */
+    void (*pause)(void);                       /* give way to other tasks */
     board_event_t (*look)(op_move_t *move);    /* what has the person done? */
     void (*drive)(const op_move_t *move);      /* move a piece; also rook and captured pawn */
     void (*restore)(const char *fen);          /* set the pieces up like this again */

@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include "simon_internal.h"
 
-static _Alignas(8) unsigned char arena[131072];
+static _Alignas(8) unsigned char arena[110592];
 static state_t *s;
 static entry_t lists[16][256];
 static frame_t frames[16];
@@ -45,9 +45,17 @@ static void check_state(const frame_t *f)
     for (int side = 0; side < 2; side++)
         for (int i = 0; i < s->count[side]; i++) {
             int sq = s->list[side][i];
-            if (!s->board[sq] || COLOUR(s->board[sq]) != side || s->board[sq + 8] != i)
+            if (!s->board[sq] || COLOUR(s->board[sq]) != side || SLOT(s, sq) != EDGE + i)
                 fail("piece list");
         }
+    /* lines of squares end at the rim only if no byte of it is taken for one */
+    for (size_t i = 0; i < sizeof s->rim_below; i++)
+        if (s->rim_below[i] != EDGE) fail("rim below the board");
+    for (size_t i = 0; i < sizeof s->rim_above; i++)
+        if (s->rim_above[i] != EDGE) fail("rim above the board");
+    for (int sq = 0; sq < 128; sq++)
+        if (OFF_BOARD(sq) ? s->board[sq] < EDGE || s->board[sq] >= 2 * EDGE
+                          : s->board[sq] >= PIECES) fail("board");
     if (f->in_check != simon_attacked(s, s->list[s->side][0], s->side ^ 1))
         fail("gives_check");
 }

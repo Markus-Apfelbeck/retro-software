@@ -5,7 +5,8 @@
  *
  * The test sees the engine as a firmware does: through its C functions and
  * nothing else.  It runs unchanged on a desktop and on the chip (abi_port.h)
- * and prints one line per check, "ok" or "NOT OK", and a count at the end.
+ * and prints one line per check, "ok" or "NOT OK", and a count at the end; or, if
+ * asked to be brief, the failed checks and the count.
  *
  * Two builds:
  *   default                 the received contract and the additions of simon.h
@@ -40,7 +41,7 @@
 
 /* ---- Reporting ----------------------------------------------------------- */
 
-static int checks, failures;
+static int checks, failures, verbose;
 
 static void write_number(uint32_t value)
 {
@@ -53,6 +54,7 @@ static void write_number(uint32_t value)
 
 static void note(const char *text, uint32_t value, const char *unit)
 {
+    if (!verbose) return;
     abi_port_write("  # ");
     abi_port_write(text);
     abi_port_write(" ");
@@ -65,6 +67,7 @@ static int check(int passed, const char *what)
 {
     checks++;
     if (!passed) failures++;
+    else if (!verbose) return 1;
     abi_port_write(passed ? "ok      " : "NOT OK  ");
     abi_port_write(what);
     abi_port_write("\n");
@@ -190,9 +193,11 @@ static void check_init(void)
     int good;
 
     check(op_engine_name() && op_engine_name()[0], "the engine has a name");
-    abi_port_write("  # ");
-    abi_port_write(op_engine_name() ? op_engine_name() : "(none)");
-    abi_port_write("\n");
+    if (verbose) {
+        abi_port_write("  # ");
+        abi_port_write(op_engine_name() ? op_engine_name() : "(none)");
+        abi_port_write("\n");
+    }
 
     check(op_engine_set_position_fen(START) < 0, "a position before init is refused");
     check(op_engine_bestmove(&LIM, &out) < 0, "bestmove before init is refused");
@@ -508,10 +513,7 @@ static void check_time(void)
 static uint32_t fake_now, fake_tick, fake_reads;
 static uint32_t fake_clock(void)
 {
-    /* An engine that never sees its time pass is hurried to an end, so that the
-     * check on the number of readings can report it. */
-    if (++fake_reads > 20000u)
-        return fake_now += 1000000u;
+    fake_reads++;
     return fake_now += fake_tick;
 }
 
@@ -532,7 +534,9 @@ static void check_clock(void)
     fake_tick = 100;
     fake_reads = 0;
     fake_now = 0xFFFFF000u;                 /* wraps after some forty reads */
-    check(ask(MIDDLE, 100, 0, 20, &m) == 1, "a clock that wraps during the search: a legal move");
+    /* The depth is out of reach within the time; it ends the search of an engine
+     * that the wrap has made blind to time, so that the next check reports it. */
+    check(ask(MIDDLE, 100, 9, 20, &m) == 1, "a clock that wraps during the search: a legal move");
     note("clock reads of 100 us for 100 ms:", fake_reads, "");
     check(fake_reads >= 200 && fake_reads <= 1050, "... and neither cut short nor overrun");
     fake_tick = 0;
@@ -556,7 +560,7 @@ static void check_slices(void)
     /* Counted: a slice of 2000 us with 50 us per reading has room for 40 readings. */
     simon_set_clock(fake_clock);
     fake_tick = 50;
-    begin_middle(200, 0);
+    begin_middle(200, 1000000);             /* positions: only if time does not end it */
     for (slices = 0; slices < 1000u && !result; slices++) {
         fake_reads = 0;
         result = op_engine_step(2000, &out);
@@ -944,8 +948,9 @@ static void check_stack(void)
     check(most <= ABI_STACK_LIMIT, "no call needs more stack than that");
 }
 
-int abi_test_run(void)
+int abi_test_run(int all)
 {
+    verbose = all;
     checks = failures = guards_broken = 0;
     block = abi_port_block(&block_size);
     if (!check(block && block_size >= ARENA_PROMISED + 2 * GUARD_BYTES + 8, "memory for an arena of 96 KB"))
@@ -974,6 +979,9 @@ int abi_test_run(void)
     check_games();
     check_stack();
     check(!guards_broken, "nothing outside the arena was written");
+
+    op_engine_init(0, 0);                   /* the engine lets go of the memory */
+    abi_port_release(block);
 
     write_number((uint32_t)checks);
     abi_port_write(" checks, ");

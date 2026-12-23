@@ -17,7 +17,8 @@
  *
  * The referee (rules.c) checks every move and names every result. A game ends by checkmate,
  * stalemate, threefold repetition, fifty moves or dead material, and as a draw after MAX_PLIES;
- * nobody resigns and no score decides. An illegal move loses the game and makes the whole match
+ * nobody resigns and no score decides. A player with a clock (see player.h) also loses when its
+ * time runs out. An illegal move loses the game and makes the whole match
  * FAULTY (exit 1), since such a result measures a bug.
  */
 #include "player.h"
@@ -57,7 +58,7 @@ static int play(player *side[2], long pair, int game, char *json)
     static r_pos h[MAX_PLIES + 2];
     static char line[MAX_PLIES * 6 + 8];
     int score[MAX_PLIES], depth[MAX_PLIES], n = 1, half_points = 1, book;
-    uint64_t nodes[2] = {0, 0};
+    uint64_t nodes[2] = {0, 0}, least[2];
     char copy[256], *o = json;
     const char *end = "length";
     r_state state;
@@ -73,7 +74,10 @@ static int play(player *side[2], long pair, int game, char *json)
     }
     book = n - 1;
     /* The seed differs from game to game but not from run to run. */
-    for (int i = 0; i < 2; i++) side[i]->new_game(side[i], seed * 1000003u + (uint32_t)pair * 2 + (uint32_t)game);
+    for (int i = 0; i < 2; i++) {
+        side[i]->new_game(side[i], seed * 1000003u + (uint32_t)pair * 2 + (uint32_t)game);
+        least[i] = side[i]->left = (uint64_t)side[i]->clock_ms * 1000;
+    }
 
     while ((state = r_judge(h, n)) == R_PLAYING && n <= MAX_PLIES) {
         int who = h[n - 1].black ^ game;       /* 0 = A */
@@ -90,6 +94,15 @@ static int play(player *side[2], long pair, int game, char *json)
             break;
         }
         nodes[who] += a.nodes;
+        if (side[who]->clock_ms) {
+            if (a.micros > side[who]->left) {
+                end = "time"; half_points = who ? 2 : 0; least[who] = 0;
+                break;
+            }
+            side[who]->left -= a.micros;
+            if (side[who]->left < least[who]) least[who] = side[who]->left;
+            side[who]->left += (uint64_t)side[who]->increment_ms * 1000;
+        }
         score[n - 1] = a.score; depth[n - 1] = a.depth;
         sprintf(line + strlen(line), "%s%s", n > 1 ? " " : "", a.move);
         h[n] = h[n - 1]; r_play(&h[n], m); n++;
@@ -100,8 +113,9 @@ static int play(player *side[2], long pair, int game, char *json)
         if (state == R_CHECKMATE) half_points = h[n - 1].black ^ game ? 2 : 0;   /* the side to move is mated */
     }
     o += sprintf(o, "{\"pair\":%ld,\"game\":%d,\"a\":\"%s\",\"score\":%g,\"end\":\"%s\",\"book\":%d,\"plies\":%d,"
-                 "\"nodes\":[%llu,%llu],\"moves\":\"%s\",\"cp\":[", pair, game, game ? "black" : "white",
-                 half_points / 2.0, end, book, n - 1, (unsigned long long)nodes[0], (unsigned long long)nodes[1], line);
+                 "\"nodes\":[%llu,%llu],\"least_ms\":[%llu,%llu],\"moves\":\"%s\",\"cp\":[", pair, game, game ? "black" : "white",
+                 half_points / 2.0, end, book, n - 1, (unsigned long long)nodes[0], (unsigned long long)nodes[1],
+                 (unsigned long long)least[0] / 1000, (unsigned long long)least[1] / 1000, line);
     for (int i = book; i < n - 1; i++) o += sprintf(o, "%s%d", i > book ? "," : "", score[i]);
     o += sprintf(o, "],\"depth\":[");
     for (int i = book; i < n - 1; i++) o += sprintf(o, "%s%d", i > book ? "," : "", depth[i]);
@@ -222,7 +236,7 @@ int main(int argc, char **argv)
     }
 
     pairs score = {{0}};
-    long judged = 0;
+    long judged = 0, on_time = 0;
     time_t begun = time(0);
     for (open_pipes = workers; open_pipes && !verdict && judged < count; ) {
         if (poll(fd, (nfds_t)workers, -1) < 0) continue;
@@ -247,6 +261,7 @@ int main(int argc, char **argv)
                 finished *f = &done[judged++];
                 fputs(f->text, out);
                 faults += strstr(f->text, "\"end\":\"illegal\"") != 0;
+                for (char *t = f->text; (t = strstr(t, "\"end\":\"time\"")); t++) on_time++;
                 free(f->text); f->text = 0;
                 score.count[f->points]++;
                 if (judged % 100 == 0) { report("...", &score, elo0, elo1, test); fflush(out); }
@@ -263,6 +278,7 @@ int main(int argc, char **argv)
     printf("A %s\nB %s\n", spec[0], spec[1]);
     report("RESULT", &score, elo0, elo1, test);
     if (test) printf("TEST [%g, %g] bounds %.2f %.2f: %s\n", elo0, elo1, lower, upper, verdict ? verdict : "no decision");
+    if (on_time) printf("LOST ON TIME: %ld games\n", on_time);
     printf("time %ld s, %d workers\n", (long)(time(0) - begun), workers);
     if (faults || (!verdict && judged < count)) { printf("FAULTY: %d faults, %ld of %ld pairs\n", faults, judged, count); return 1; }
     return 0;

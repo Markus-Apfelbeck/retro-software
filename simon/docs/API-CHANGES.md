@@ -4,6 +4,10 @@ For the authors of the firmware. The received contract, `openphantom_engine.h`,
 is implemented as it stands: a firmware that includes only that header links
 and plays. Everything below is additional and lives in `include/simon.h`.
 
+More: [INTEGRATION.md](INTEGRATION.md) leads step by step into a firmware,
+[REFERENCE.md](REFERENCE.md) lists every function, setting and error, and
+[CLOCKS.md](CLOCKS.md) describes the optional chess clocks of `simon_clock.h`.
+
 ## Three points in the received contract
 
 1. **Include guard.** `openphantom_engine.h` has none, so a file that includes it
@@ -40,19 +44,29 @@ op_move_t move;
 int r = simon_begin(&lim);               /* 1 started, 0 no legal move      */
 if (r == 1) {
     while ((r = op_engine_step(2000, &move)) == 0)
-        vTaskDelay(1);                   /* motion, network, buttons        */
+        simon_esp32_pause();             /* motion, network, buttons        */
     /* r == 1: move is valid; r < 0: error */
 }
 ```
 
+- `simon_esp32_pause` is in `simon_esp32.h`. A plain `vTaskDelay(1)` after every slice
+  would waste most of the time: see [INTEGRATION.md](INTEGRATION.md).
 - `simon_begin(NULL)` takes level and time from the settings.
   `op_engine_step` without `simon_begin` does the same by itself.
 - `max_millis` runs from `simon_begin` on, pauses between the slices included.
 - `simon_abort(&move)` ends the search at once and gives the best move so far. It
   is always a legal move, even before the first step ("move now" button).
-- `op_engine_new_game` and `op_engine_set_position_fen` end a running search;
-  all other calls that need the position return `SIMON_E_BUSY` meanwhile.
-- Chess clocks: `remaining_ms`, `increment_ms` and `moves_to_go` in the limits.
+- `op_engine_new_game` and `op_engine_set_position_fen` end a running search.
+  Questions about the game (`simon_state`, `simon_legal_moves`, `simon_get_fen`
+  and so on) may be asked at any time; making and taking back a move return
+  `SIMON_E_BUSY` while the engine thinks about its own move.
+- **Chess clocks:** `remaining_ms`, `increment_ms` and `moves_to_go` in the limits.
+  `simon_clock.h` keeps both clocks and fills them in. The setting `reserve`
+  tells the engine what a move costs outside of it: motors, network, pauses.
+- **Thinking on the person's time:** `simon_ponder(&lim, &guess)` after the engine's
+  move, then `op_engine_step` as before; it returns 0 every time. Report the
+  person's move and begin the next search as usual: if the guess was right, the
+  search goes on where it was.
 - The search keeps its whole state in the arena and does not call itself, so the
   task needs little stack however deep the search goes.
 
@@ -82,8 +96,9 @@ simon_make_move(&move);
 
 `simon_info()` gives value, distance to mate, depth, positions searched and the
 line expected. A **hint** for the person is an ordinary search on the person's
-turn with `skill = 20`; the move is not made. `resign` and `accept_draw` in the
-same structure are suggestions with preliminary limits.
+turn with `skill = 20`; the move is not made. After a search, `resign` and
+`accept_draw` in the same structure say whether the engine gives up and whether
+it would take a draw now; the settings `resign` and `draws` govern both.
 
 ## Settings
 
@@ -94,25 +109,31 @@ by name. Settings hold until changed or until `op_engine_init`.
 
 | Name | Range | Preset | Meaning |
 |---|---|---|---|
-| `level` | 0..20 | 8 | playing strength (preliminary until calibrated) |
+| `level` | 0..20 | 8 | playing strength, with a name for each step |
 | `move_time` | 50..3600000 | 5000 | ms per move, if the limits give nothing else |
 | `depth` | 0..60 | 0 | half-moves to look ahead at most, 0 = no limit |
 | `nodes` | 0..10^9 | 0 | positions per move at most, 0 = no limit |
 | `seed` | 0.. | 0 | fixed value: repeatable games; 0: different each time |
 | `book` | 0, 1 | 1 | play from the opening book, if there is one |
 | `variety` | 0, 1 | 1 | draw among the book's moves; 0: always its first choice |
+| `repertoire` | 0..4 | 0 | kind of openings: any, classical, sharp, quiet, rare |
+| `reserve` | 0..30000 | 100 | ms per move lost outside the engine; counts with a chess clock |
+| `ponder` | 0, 1 | 1 | allows `simon_ponder` to think on the person's time |
+| `resign` | 0, 1 | 1 | give up when hopeless for the third move running |
+| `draws` | 0..2 | 1 | accept a draw: never, when not better, always |
 
-A setting is listed only once it works. Planned next: playing style, draw offers.
+A setting is listed only once it works. Planned next: playing style.
 
 ## Opening book
 
 `simon_set_book(bytes, length)` after `op_engine_init`. The bytes may lie in flash
 as a constant array or in a buffer read from the file system; they are read in
-place and must stay there. The present book has about 15 KB. Weak levels know
-fewer moves of it. `simon_info` tells with `from_book` that a move came from it.
+place and must stay there. There are three books of 4, 21 and 36 KB
+([BOOK.md](BOOK.md)); weak levels know fewer moves of them. `simon_opening()` gives
+the name of the opening for a display ("Sicilian, Dragon"), or `NULL`. `simon_info` tells with `from_book` that a move came from it.
 
 ## Memory
 
-`simon_arena_min()` is the smallest arena accepted (about 30 KB); everything
+`simon_arena_min()` is the smallest arena accepted (about 34 KB); everything
 beyond it becomes transposition table. `simon_arena_used()` gives the bytes in
 use. The arena need not be aligned. Outside of it the engine has two pointers.
