@@ -8,6 +8,10 @@ Karl starts as Willi III.3's C engine, compiled for the Pentium Pro, and is deve
 two search the same tree, so there is no second copy of the sources: Karl is built from `../willi/c` and `../willi/uci`,
 and `build.sh` sets its name. Its own sources follow with its first own change.
 
+Its evaluation is therefore Willi's too. It was fitted to the results of games that Willi's versions played against
+themselves and each other; the opening positions of those games had been chosen as balanced with the help of the engine
+Stockfish 19. No score of that engine entered the fit.
+
 **In development: nothing has been released.** The versions are in `CHANGELOG.md`.
 
 | Target | Status |
