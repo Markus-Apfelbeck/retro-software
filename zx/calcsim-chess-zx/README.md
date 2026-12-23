@@ -8,13 +8,14 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 | Image | Release | Engine | State |
 |---|---|---|---|
 | 48K tape, `../images/calcsim-chess-zx-2026.4.tap` | 2026.4 | Xaver IV | released 20 Dec 2026; this source builds it |
-| 128K tape, `../images/calcsim-chess-zx128-2026.3.tap` | 2026.3 | Xaver IV | released 20 Dec 2026; the build of retro-software 8425b39 |
+| 128K tape, `../images/calcsim-chess-zx128-2026.4.tap` | 2026.4 | Xaver IV with the cure of calcsim #4710 | released 23 Dec 2026; this source builds it |
+| 128K tape, `../images/calcsim-chess-zx128-2026.3.tap` | 2026.3 | Xaver IV | released 20 Dec 2026, replaced by 2026.4; the build of retro-software 8425b39 |
 | 48K tape, `../images/calcsim-chess-zx-2026.2-r2.tap` | 2026.2 revision 2 | Xaver III | released 20 Dec 2026; the build of retro-software c39312c |
-| 128K tape, `build/calcsim-chess-zx128-2026.4.tap` | 2026.4, not released | Xaver IV with the cure of calcsim #4710 | in test (the key repair and `FTTE`); this source builds it |
 | Interface 2 cartridge, `../images/calcsim-chess-zx-2026.4.rom` | 2026.4 | Xaver IV | released 20 Dec 2026, a file of 2026.4; this source builds it |
 
 **2026.4** (20 Dec 2026) brings Xaver IV to the 48K tape and takes every key once: the fifty-move rule inside the search, fewer T-states a node
-for the same tree, and rook and king tables that know the position's pawn files (`CHANGELOG.md`). **2026.3** is the
+for the same tree, and rook and king tables that know the position's pawn files (`CHANGELOG.md`). The 128K
+tape 2026.4 (23 Dec 2026) takes every key once too, and bytes left in the table's banks no longer steer its search. **2026.3** is the
 first release for the 128K: Xaver IV with a transposition table of 32 KB in two RAM banks, piece-square
 tables chosen for the position's pawns and kings from a third, and the engine's analysis in the rows the 48K keeps for its
 variables (*The 128K tape* below; `CHANGELOG.md`). **2026.2** gave the 48K CalcSim Chess C64's 3.5 KB transposition table in
@@ -37,7 +38,8 @@ level as a limit.
 ## Run it
 
 **In the browser:** the ZX Spectrum 48K exhibit at exhibit.nullo.de, Library, "CalcSim Chess ZX Spectrum": Start
-loads the tape and runs it; "CalcSim Chess ZX Spectrum 128K" there starts the 128K tape on the Spectrum 128.
+loads the tape and runs it; "CalcSim Chess ZX Spectrum 128K" there starts the 128K tape on the Spectrum 128 (the entry names its release; 2026.3 until
+the exhibit takes 2026.4).
 **On a real Spectrum:** write the .tap to a cassette (or play it from a tape-file player
 into EAR) and type `LOAD ""`; on a 128K choose Tape Loader.
 
@@ -83,7 +85,7 @@ Keys may overlap: a key is taken once, when it goes down, whatever another key o
 tapes 2026.2, 2026.2 revision 2 and 2026.3 take a second key there (calcsim #4611): with them, let go of the key first,
 then the shift.
 
-**Known point: let go of one key before the next** (calcsim #4611, both tapes as well). When two keys overlap in fast typing
+**Known point of the same earlier tapes: let go of one key before the next** (calcsim #4611). When two keys overlap in fast typing
 and the second goes up first, the line can get a character too many or too few: "e2" becomes "e2e", "h5" becomes "h". No
 move is made by it: ENTER answers "Not a move or a command". `0` takes the last character back before ENTER.
 
@@ -97,7 +99,9 @@ empties only the depth bytes of its table in RAM banks 4 and 6. Bytes an earlier
 the engine looks up; its moves are then tried in another order, so the searched tree and the time to a move can differ
 from a start in empty memory, and so can the move. Every move is legal. Measured on the emulated Spectrum 128 with the
 banks holding a search's own table before loading: in 5 positions the tree changed in 5 and the move in 1; with random
-bytes, 8 searches showed no change. The 48K tape and the cartridge empty their whole table (5B00h-68FFh) at the start.
+bytes, 8 searches showed no change. The 128K tape 2026.4
+does not have the condition: a slot whose depth byte is 0 is empty, whatever its other bytes say. The 48K tape and the
+cartridge empty their whole table (5B00h-68FFh) at the start.
 
 ## Levels
 
@@ -200,10 +204,10 @@ same number of nodes the Spectrum therefore searches other trees than CalcSim Ch
 
 ## The 128K tape
 
-The 128K tape (`../images/calcsim-chess-zx128-2026.3.tap`; this source builds its successor in test, `build/calcsim-chess-zx128-2026.4.tap`) is this program for the ZX Spectrum 128K, +2, +2A and +3 in 128K mode: the same
-source assembled with `-DMODEL128=1` (`src/main.asm`, `src/strip.asm`) around Xaver IV, the engine's 128K build `zx128iv.bin`
-(`xaver/engine`, `-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1`); the successor in test takes `zx128ive.bin`, the same with
-`-DFTTE=1` (calcsim #4710). The keys, levels, board and panel are those above; four
+The 128K tape (`../images/calcsim-chess-zx128-2026.4.tap`) is this program for the ZX Spectrum 128K, +2, +2A and +3 in 128K mode: the same
+source assembled with `-DMODEL128=1` (`src/main.asm`, `src/strip.asm`) around Xaver IV, the engine's 128K build `zx128ive.bin`
+(`xaver/engine`, `-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1`); 2026.3 has `zx128iv.bin`, the same without
+`FTTE` (calcsim #4710). The keys, levels, board and panel are those above; four
 things differ.
 
 ![The 128K tape after the engine's reply](docs/shots/calcsim-chess-zx128-2026.3-game.png)
@@ -228,9 +232,11 @@ things differ.
 - **A tone.** When the engine has moved, the AY's channel A sounds about 1 kHz (1.7734 MHz / 16 / 111) from volume 13
   down one step a frame, a quarter of a second.
 
-**Strength.** In a match of 1,000 games registered before the first one, against Quirkafleeg 128K 1.0 (20 Dec 2026; both
+**Strength.** Measured with 2026.3; 2026.4's strength was not measured anew. From empty memory its engine searches the
+same trees (36 + 1,000 positions at 2,048 nodes, 0.04 % more T-states). In a match of 1,000 games registered before the
+first one, against Quirkafleeg 128K 1.0 (20 Dec 2026; both
 programs as shipped, Quirkafleeg with its own opening book, CalcSim Chess without one, pondering off; level AVG10 on
-both, an average of 10 s a move; two emulated ZX Spectrum 128s), it scored 656 of 978 points (+595 =122 -261): +124 Elo,
+both, an average of 10 s a move; two emulated ZX Spectrum 128s), 2026.3 scored 656 of 978 points (+595 =122 -261): +124 Elo,
 95 % interval +103 to +147. CalcSim Chess ZX Spectrum 128K 2026.3 is stronger than Quirkafleeg 128K 1.0 at 10 s a move
 under these conditions. 22 further games stopped at a program's ply limit and were not scored; with every one of them
 counted as a draw the figure is +121, +100 to +142, and with every one counted as a loss for CalcSim Chess +112, +91 to

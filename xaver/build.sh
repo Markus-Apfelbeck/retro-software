@@ -25,7 +25,7 @@
 #   zx128iv  zx128iv.bin MACH 2, XV 5, FAVD 0, FPMK 1, FRTB 1: Xaver IV on the 128K (CalcSim Chess ZX Spectrum 2026.3, its 128K
 #                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
 #   zx128ive zx128ive.bin the same and FTTE 1 (calcsim #4710: an empty slot of the table is never found; TTCLR clears only the
-#                        depth planes in banks 4 and 6): the 128K tape after 2026.3; zx128ive.img, its tables, equals zx128iv.img
+#                        depth planes in banks 4 and 6): the 128K tape 2026.4; zx128ive.img, its tables, equals zx128iv.img
 #   t100r2   t100r2.bin  MACH 3, XV 4, FTTOB 1: the engine of CalcSim Chess T100 2026.1 and its revision 2, for its signature
 #   t100     t100.bin    MACH 3, XV 4, FTTOB 1, FTTE 1: core.bin's engine with the cure of calcsim #4710, for the Toshiba T100
 #                        and Pasopia PA7010 (CalcSim Chess T100 2026.1 revision 3), 0100h-3FFFh
