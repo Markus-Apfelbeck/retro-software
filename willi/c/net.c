@@ -7,9 +7,11 @@
  * Where the weights come from: PROVENANCE.
  *
  * Four sums of 8 bits share a long word, sum 0 in the highest byte, where MOVE.B (An)+ meets it first.
- * A byte holds its sum plus 128 and is never negative, so that ADD.L and SUB.L of whole rows add four
- * sums exactly as long as each stays within -128..127, for which the training provides; one that does not
- * wraps, in C and assembly alike. Clip, weight and rounding are one table of 256 words a sum.
+ * A byte holds its sum plus the sum's own offset, so that ADD.L and SUB.L of whole rows add four sums
+ * exactly as long as each stays within -offset .. 255 - offset. The offsets place that window where the
+ * sums of real positions lie. A sum outside it wraps and moves its neighbour by one, in C and assembly
+ * alike: the NET_CHECK build counts such positions, and each new network's rate is to be reported.
+ * Clip, weight and rounding are one table of 256 words a sum.
  *
  * The sums are made only where a position is evaluated. A place in the ring belongs to a ply and
  * carries the Zobrist key of the position its sums are for; net_sums() walks back along the undo
@@ -35,7 +37,8 @@ static const u32 net_in[768][2][NET_H / 4] = {        /* by piece and square: it
 #include "net_weights.h"
 };
 static const u32 net_start[NET_H / 4] = { NET_START };
-static const short net_weight[2][NET_H] = { NET_OUT };
+static const int net_weight[2][NET_H] = { NET_OUT };
+static const unsigned char net_offset[NET_H] = { NET_OFFSET };
 
 #define RING 128                    /* a power of two, at least the longest search path */
 #define NET_LONGS (NET_H / 2)       /* the long words of both views */
@@ -69,8 +72,9 @@ void net_init(void)
     for (v = 0; v < 2; v++)
         for (i = 0; i < NET_H; i++)
             for (k = 0; k < 256; k++) {         /* the weights are in 1/256 of 1/32 centipawn */
-                int x = k < 128 ? 0 : k > 128 + NET_Q ? NET_Q : k - 128;
-                net_product[v * NET_H + i][k] = (short)(((int)net_weight[v][i] * x + 512) >> 10);
+                int x = k - net_offset[i];
+                x = x < 0 ? 0 : x > NET_Q ? NET_Q : x;
+                net_product[v * NET_H + i][k] = (short)((net_weight[v][i] * x + 512) >> 10);
             }
     for (i = 0; i < RING; i++)
         net_ring[i].key[0] = net_ring[i].key[1] = 0;
@@ -195,6 +199,54 @@ static const u32 *net_sums(const Board *b)
     return net_ring[ply & (RING - 1)].sum;
 }
 
+#ifdef NET_CHECK                    /* tests only */
+#include <stdio.h>
+static unsigned long net_seen, net_wrapped;
+
+static void report(void)
+{
+    fprintf(stderr, "net: %lu evaluations, %lu with a sum outside its window\n", net_seen, net_wrapped);
+}
+
+/* A row's weights as they were before the packing: a negative one has borrowed from the byte above it. */
+static void unpack(const u32 *row, int *to, int sign)
+{
+    int i, k;
+    for (i = 0; i < NET_H / 4; i++) {
+        u32 w = row[i];
+        for (k = 3; k >= 0; k--) {
+            int x = (int)((w & 255) ^ 128) - 128;
+            to[4 * i + k] += sign * x;
+            w = (w - (u32)x) >> 8;
+        }
+    }
+}
+
+/* The sums t are those of a count anew, and that count in ints stays within the window. */
+static void check(const Board *b, const u32 *t)
+{
+    u32 c[NET_LONGS];
+    int sum[NET_H], v, i, k, side, out = 0;
+    count(b, c);
+    if (memcmp(c, t, sizeof c) != 0)
+        abort();
+    if (net_seen++ == 0)
+        atexit(report);
+    for (v = 0; v < 2; v++) {
+        for (i = 0; i < NET_H; i++)         /* the start words hold bytes, all of them positive */
+            sum[i] = (int)(net_start[i >> 2] >> (24 - 8 * (i & 3)) & 255);
+        for (side = 0; side < 2; side++)
+            for (k = 0; k < b->pcount[side]; k++) {
+                int s = b->plist[side][k];
+                unpack(ROW(SQUARES(b)[s], s) + v * (NET_H / 4), sum, 1);
+            }
+        for (i = 0; i < NET_H; i++)
+            out |= sum[i] < 0 || sum[i] > 255;
+    }
+    net_wrapped += out;
+}
+#endif
+
 /* Before a search: the root's sums, so that no position in it is far from a place that holds. */
 void net_prepare(const Board *b)
 {
@@ -214,10 +266,7 @@ int evaluate_net(const Board *b)
     const u32 *t = net_sums(b);
     int side, i, sum = net_out_bias;
 #ifdef NET_CHECK
-    u32 c[NET_LONGS];
-    count(b, c);
-    if (memcmp(c, t, sizeof c) != 0)
-        abort();
+    check(b, t);
 #endif
     TALLY(net_outs);
     for (side = 0; side < 2; side++)
