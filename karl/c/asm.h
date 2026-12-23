@@ -25,7 +25,11 @@
 #endif
 #endif
 
-/* Arguments in EAX, EDX and ECX (p6/p6.h). */
+/* Arguments in EAX, EDX and ECX (p6/p6.h); other processors, which run the C alone, do not know this convention. */
+#ifdef __i386__
 #define KARL_P6CALL __attribute__((regparm(3)))
+#else
+#define KARL_P6CALL
+#endif
 
 #endif
