@@ -167,15 +167,12 @@ def seege():
             a("\tjeq %s" % none)
             # it may capture only if nothing attacks the square once it has left its own
             a("\tclrw (a2)")
-            a("\tmoveq #%d,d0" % (1 - side))
-            a("\tmovl d0,-(a7)")
             a("\tmovl a1,d0")
             a("\tsubl a3,d0")
             a("\tlsrl #2,d0")
-            a("\tmovl d0,-(a7)")
-            a("\tmovl a4,-(a7)")
-            a("\tjbsr _attacked_68k")
-            a("\tlea 12(a7),a7")
+            a("\tmoveq #%d,d1" % (1 - side))
+            a("\tmovl a4,a1")
+            a("\tjbsr _attacked_68k_r")
             a("\tmovw #%d,(a2)" % (own + 6))
             a("\ttstl d0")
             a("\tjne %s" % none)
@@ -956,4 +953,572 @@ def qsearchtt():
     return "\n".join(L) + "\n"
 
 
-ROUTINES = {"seege": seege, "gencap": gencap, "qsearchtt": qsearchtt}
+
+def rays(a, tag, dirs, base, codes):
+    """The rays in dirs from the low word at base: each walked to its first piece, whose code goes to
+    d0; codes: the pairs (code, label) it is asked for, in rising order. Falls through at the end."""
+    for i, d in enumerate(dirs):
+        G = "%s%d" % (tag, i)
+        for k in range(1, 8):
+            a("\tmovw %d(%s),d0" % (4 * d * k, base))
+            a("\tjne %s" % G)
+        a("\tjra %sn" % G)
+        a(G + ":")
+        last = 0
+        for code, lab in codes:
+            sub_imm(a, code - last, "d0")
+            a("\tjeq %s" % lab)
+            last = code
+        a(G + "n:")
+
+
+def king_next(a, tag, king, board, cell, tmp, no):
+    """Falls through if the king whose square is the board's long word at king stands next to cell; else
+    to no. A king that has been lifted from its square stands nowhere."""
+    a("\tmovl %d(%s),d0" % (king, board))
+    a("\taddw d0,d0")
+    a("\taddw d0,d0")
+    a("\tlea 0(%s,d0),%s" % (board, tmp))
+    a("\tlea 194(%s),%s" % (tmp, tmp))
+    a("\tmovl %s,d0" % tmp)
+    a("\tsubl %s,d0" % cell)
+    a("\tjpl %sp" % tag)
+    a("\tnegl d0")
+    a(tag + "p:")
+    a("\tcmpw #68,d0")
+    a("\tjhi %s" % no)
+    a("\tjeq %sy" % tag)
+    a("\tsubqw #4,d0")
+    a("\tjeq %sy" % tag)
+    a("\tsubw #56,d0")
+    a("\tjeq %sy" % tag)
+    a("\tsubqw #4,d0")
+    a("\tjne %s" % no)
+    a(tag + "y:")
+    a("\ttstw (%s)" % tmp)
+    a("\tjeq %s" % no)
+
+
+def attacked():
+    """attacked_68k: is a square attacked by a side?"""
+    L = []
+    a = L.append
+    a(HEAD)
+    a("| attacked_68k(b, s, by): board.c attacked_c(), the same answer for every board, square and side.")
+    a("| Knights and sliders are looked for only where the side has one, and its king by the square it is on.")
+    a("| Register entry _attacked_68k_r: a1 the board, d0 the square, d1 the side; the answer in d0 (and")
+    a("| the flags after it); d0, d1, a0, a1 changed, as by the C entry. a0 the low word of the cell of the square.")
+    a("\t.text")
+    a("\t.align 1")
+    a("\t.globl _attacked_68k")
+    a("\t.globl _attacked_68k_r")
+    a("_attacked_68k:")
+    a("\tmovl 4(a7),a1")
+    a("\tmovl 8(a7),d0")
+    a("\tmovl 12(a7),d1")
+    a("_attacked_68k_r:")
+    a("\taddw d0,d0")
+    a("\taddw d0,d0")
+    a("\tlea 0(a1,d0),a0")
+    a("\tlea 194(a0),a0")
+    a("\ttstb d1")
+    a("\tjne Lat_b")
+    for by, col in ((0, "w"), (1, "b")):
+        T = "Lat_%s" % col
+        own = 8 * by
+        cnt = lambda k: B_COUNT + 4 * (own + k) + 3
+        a(T + ":")
+        a("\tmoveq #%d,d0" % (own + 1))
+        for o in ([-15, -17] if by == 0 else [15, 17]):
+            a("\tcmpb %d(a0),d0" % (4 * o + 1))
+            a("\tjeq %s_y1" % T)
+        a("\ttstb %d(a1)" % cnt(2))
+        a("\tjeq %s_nn" % T)
+        a("\taddqw #1,d0")
+        for o in KNIGHT:
+            a("\tcmpb %d(a0),d0" % (4 * o + 1))
+            a("\tjeq %s_y1" % T)
+        a("\tjra %s_nn" % T)
+        a(T + "_y1:")
+        a("\tmoveq #1,d0")
+        a("\trts")
+        a(T + "_nn:")
+        for grp, dirs, kind in (("d", DIAG, 3), ("o", LINE, 4)):
+            a("\tmovb %d(a1),d0" % cnt(kind))
+            a("\torb %d(a1),d0" % cnt(5))
+            a("\tjeq %s_%sx" % (T, grp))
+            rays(a, "%s_%s" % (T, grp), dirs, "a0", ((own + kind, "%s_y%s" % (T, grp)), (own + 5, "%s_y%s" % (T, grp))))
+            a("\tjra %s_%sx" % (T, grp))
+            a("%s_y%s:" % (T, grp))
+            a("\tmoveq #1,d0")
+            a("\trts")
+            a("%s_%sx:" % (T, grp))
+        king_next(a, T + "_k", B_KING + 4 * by, "a1", "a0", "a1", T + "_no")
+        a("\tmoveq #1,d0")
+        a("\trts")
+        a(T + "_no:")
+        a("\tmoveq #0,d0")
+        a("\trts")
+    return "\n".join(L) + "\n"
+
+
+def dir_between(d):
+    """board.c dir_between[]: the unit step of a difference of two squares, or 0."""
+    for k in range(1, 8):
+        for st in KING:
+            if d == st * k:
+                return st
+    return 0
+
+
+def giveschk():
+    """gives_check_68k: does a move check the enemy king?"""
+    L = []
+    a = L.append
+    a(HEAD)
+    a("| gives_check_68k(b, m): movegen.c gives_check_c(), the same answer; castling and en passant go to the C.")
+    a("| Register entry _gives_check_68k_r: a4 the board, a3 its squares, d0 the move; the answer in d0;")
+    a("| d0-d3, a0-a2 changed. Two reads of one table settle most moves: by the difference of a square and the")
+    a("| square of the enemy king it says which pieces of a colour on that square aim at the king, one bit a kind,")
+    a("| and with a slider bit set that the two stand on one line (for a discovered check).")
+    a("| d1 from, d2 to, d3 the piece, a0 the table from the square of the king, a1 dir_between from there.")
+    a("\t.text")
+    a("\t.align 1")
+    a("\t.globl _gives_check_68k")
+    a("\t.globl _gives_check_68k_r")
+    for entry in ("c", "r"):
+        T = "Lgk%s" % entry
+
+        def leave(v):
+            a("\tmoveq #%d,d0" % v)
+            if entry == "c":
+                a("\tmoveml (a7)+,#<a2,a3,a4,d2,d3>")
+            a("\trts")
+
+        if entry == "c":
+            a("_gives_check_68k:")
+            a("\tmovl 8(a7),d0")
+            a("\tandl #%d,d0" % (6 << 17))
+            a("\tjne _gives_check_c")
+            a("\tmoveml #<a2,a3,a4,d2,d3>,-(a7)")
+            a("\tmovl 24(a7),a4")
+            a("\tmovl 28(a7),d0")
+            a("\tlea 192(a4),a3")
+            a("\tmovl d0,d1")
+            a("\tandl #%d,d1" % (7 << 14))
+        else:
+            a("_gives_check_68k_r:")
+            a("\tmovl d0,d1")
+            a("\tandl #%d,d1" % (6 << 17 | 7 << 14))
+        a("\tjne %s_special" % T)
+        a(T + "_go:")
+        a("\tmoveq #0,d2")
+        a("\tmovw d0,d2")
+        a("\tandw #0x3f80,d2")
+        a("\tlsrw #7,d2")
+        a("\tmoveq #127,d1")
+        a("\tandw d0,d1")
+        a("\tmovl d1,d3")
+        a("\taddw d3,d3")
+        a("\taddw d3,d3")
+        a("\tmovb 3(a3,d3),d3")
+        a(T + "_kind:")
+        a("\ttstb %d(a4)" % (B_SIDE + 3))
+        a("\tjne %s_b" % T)
+        a("\tlea Lgk_w+119,a0")
+        a("\tsubl %d(a4),a0" % (B_KING + 4))
+        a("\tbtst d3,0(a0,d2)")
+        a("\tjeq %s_disc" % T)
+        a("\tjra %s_direct" % T)
+        a(T + "_b:")
+        a("\tlea Lgk_b+119,a0")
+        a("\tsubl %d(a4),a0" % B_KING)
+        a("\tbtst d3,0(a0,d2)")
+        a("\tjne %s_direct" % T)
+        a(T + "_disc:")
+        a("\tmoveq #0x18,d0")
+        a("\tandb 0(a0,d1),d0")
+        a("\tjne %s_line" % T)
+        leave(0)
+        # the piece aims at the king from its new square: a pawn and a knight check at once, a slider
+        # if nothing stands between (the square it left counts as empty)
+        a(T + "_direct:")
+        a("\tandw #7,d3")
+        a("\tsubqw #3,d3")
+        a("\tjcs %s_yes" % T)
+        a("\tlea _dir_between+119,a1")
+        a("\tlea %d(a4),a2" % B_KING)
+        a("\ttstb %d(a4)" % (B_SIDE + 3))
+        a("\tjne %s_dk" % T)
+        a("\taddql #4,a2")
+        a(T + "_dk:")
+        a("\tmovl (a2),d0")
+        a("\tsubl d0,a1")
+        a("\tmovb 0(a1,d2),d3")
+        a("\textw d3")
+        a("\tmovw d3,a1")                       # the step from the king towards the piece, times 4
+        a("\taddl a1,a1")
+        a("\taddl a1,a1")
+        a("\taddw d0,d0")
+        a("\taddw d0,d0")
+        a("\tlea 2(a3,d0),a2")
+        a("\tmovl d1,d0")
+        a("\taddw d0,d0")
+        a("\taddw d0,d0")
+        a("\tlsll #2,d2")
+        a("\tmovl a3,-(a7)")
+        a("\tlea 2(a3,d0),a3")                  # the cell left, and in d0 the cell of to
+        a("\tmovl d2,d0")
+        a("\taddl (a7),d0")
+        a("\taddql #2,d0")
+        a(T + "_w:")
+        a("\taddl a1,a2")
+        a("\tcmpl a2,d0")
+        a("\tjeq %s_seen" % T)
+        a("\ttstw (a2)")
+        a("\tjeq %s_w" % T)
+        a("\tcmpl a3,a2")
+        a("\tjeq %s_w" % T)
+        a("\tmovl (a7)+,a3")
+        a("\tlsrw #2,d2")
+        a("\tjra %s_disc" % T)
+        a(T + "_seen:")
+        a("\tmovl (a7)+,a3")
+        a(T + "_yes:")
+        leave(1)
+        # the square left is on a line with the king: is it open to the king, does the move leave the
+        # line, and does a slider of ours stand behind?
+        a(T + "_line:")
+        a("\tlea _dir_between+119,a1")
+        a("\tlea %d(a4),a2" % B_KING)
+        a("\ttstb %d(a4)" % (B_SIDE + 3))
+        a("\tjne %s_lk" % T)
+        a("\taddql #4,a2")
+        a(T + "_lk:")
+        a("\tmovl (a2),d0")
+        a("\tsubl d0,a1")
+        a("\tmovb 0(a1,d1),d3")
+        a("\tcmpb 0(a1,d2),d3")
+        a("\tjeq %s_no" % T)
+        a("\textw d3")
+        a("\tmovw d3,a1")
+        a("\taddl a1,a1")
+        a("\taddl a1,a1")
+        a("\taddw d0,d0")
+        a("\taddw d0,d0")
+        a("\tlea 2(a3,d0),a2")
+        a("\taddw d1,d1")
+        a("\taddw d1,d1")
+        a("\tlea 2(a3,d1),a0")
+        a(T + "_l1:")
+        a("\taddl a1,a2")
+        a("\ttstw (a2)")
+        a("\tjeq %s_l1" % T)
+        a("\tcmpl a0,a2")
+        a("\tjne %s_no" % T)
+        a(T + "_l2:")
+        a("\taddl a1,a2")
+        a("\tmovw (a2),d0")
+        a("\tjeq %s_l2" % T)
+        a("\ttstb %d(a4)" % (B_SIDE + 3))
+        a("\tjeq %s_l3" % T)
+        a("\tsubqw #8,d0")
+        a(T + "_l3:")
+        a("\tcmpw #5,d0")
+        a("\tjeq %s_yes" % T)
+        a("\tbtst #0,d3")                       # an odd step of 1 is a line, of 15 or 17 a diagonal
+        a("\tjeq %s_l4" % T)
+        a("\tcmpw #1,d3")
+        a("\tjeq %s_l4" % T)
+        a("\tcmpw #-1,d3")
+        a("\tjeq %s_l4" % T)
+        a("\tcmpw #3,d0")
+        a("\tjeq %s_yes" % T)
+        a("\tjra %s_no" % T)
+        a(T + "_l4:")
+        a("\tcmpw #4,d0")
+        a("\tjeq %s_yes" % T)
+        a(T + "_no:")
+        leave(0)
+        a(T + "_special:")
+        if entry == "r":
+            a("\tmovl d0,d1")
+            a("\tandl #%d,d1" % (6 << 17))
+            a("\tjeq %s_promo" % T)
+            a("\tmovl d0,-(a7)")
+            a("\tmovl a4,-(a7)")
+            a("\tjsr _gives_check_c")
+            a("\taddql #8,a7")
+            a("\trts")
+            a(T + "_promo:")
+        a("\tmoveq #0,d2")                      # the promoted piece: the kind is enough for the table
+        a("\tmovw d0,d2")
+        a("\tandw #0x3f80,d2")
+        a("\tlsrw #7,d2")
+        a("\tmovl d0,d3")
+        a("\tlsll #2,d3")
+        a("\tswap d3")
+        a("\tandw #7,d3")
+        a("\tmoveq #127,d1")
+        a("\tandw d0,d1")
+        a("\tjra %s_kind" % T)
+    for c, col in ((0, "w"), (1, "b")):         # by (square - square of the king) + 119
+        a("Lgk_%s:" % col)
+        t = []
+        for i in range(239):
+            x, v = i - 119, 0
+            if x in ((-15, -17) if c == 0 else (15, 17)):
+                v |= 2
+            if x in KNIGHT:
+                v |= 4
+            d = dir_between(x)
+            if d in DIAG:
+                v |= 0x28
+            elif d:
+                v |= 0x30
+            t.append(v)
+        t.append(0)
+        for i in range(0, 240, 16):
+            a("\t.byte %s" % ",".join("%d" % v for v in t[i:i + 16]))
+    return "\n".join(L) + "\n"
+
+
+def enprise():
+    """en_prise_68k: is a knight, bishop, rook or queen in danger?"""
+    L = []
+    a = L.append
+    a(HEAD)
+    a("| en_prise_68k(b, s): see.c en_prise_c(), the same answer; a pawn or a king goes to the C.")
+    a("| The enemy is looked at first, in rising order of value: one worth less than the piece answers 1. Our")
+    a("| defenders matter only where another enemy attacks, so they are asked for (attacked_68k) only then; a pawn")
+    a("| that defends a knight or a bishop ends the search early.")
+    a("| a0 the low word of the cell of s, a1 the board, d1 the kind of the piece, d2 an attacker was seen.")
+    a("\t.text")
+    a("\t.align 1")
+    a("\t.globl _en_prise_68k")
+    a("_en_prise_68k:")
+    a("\tmovl 4(a7),a1")
+    a("\tmovl 8(a7),d0")
+    a("\taddw d0,d0")
+    a("\taddw d0,d0")
+    a("\tlea 0(a1,d0),a0")
+    a("\tlea 194(a0),a0")
+    a("\tmovw (a0),d1")
+    a("\tmoveq #7,d0")
+    a("\tandw d1,d0")
+    a("\tsubqw #2,d0")
+    a("\tcmpw #3,d0")
+    a("\tjhi _en_prise_c")
+    a("\tmovl d2,-(a7)")
+    a("\tmoveq #0,d2")
+    a("\tbtst #3,d1")
+    a("\tjne Lep_b")
+    for c, col in ((0, "w"), (1, "b")):
+        T = "Lep_%s" % col
+        own, en = 8 * c, 8 * (1 - c)
+        cnt = lambda k: B_COUNT + 4 * (en + k) + 3
+        ahead = [15, 17] if c == 0 else [-15, -17]
+        a(T + ":")
+        if c:
+            a("\tsubqw #8,d1")
+        a("\tmoveq #%d,d0" % (en + 1))
+        for o in ahead:
+            a("\tcmpb %d(a0),d0" % (4 * o + 1))
+            a("\tjeq %s_y1" % T)
+        a("\tcmpw #2,d1")                       # a knight with a pawn behind it: nothing is worth less
+        a("\tjne %s_np" % T)
+        a("\tmoveq #%d,d0" % (own + 1))
+        for o in ahead:
+            a("\tcmpb %d(a0),d0" % (-4 * o + 1))
+            a("\tjeq %s_n1" % T)
+        a(T + "_np:")
+        a("\ttstb %d(a1)" % cnt(2))
+        a("\tjeq %s_nn" % T)
+        a("\tmoveq #%d,d0" % (en + 2))
+        for o in KNIGHT:
+            a("\tcmpb %d(a0),d0" % (4 * o + 1))
+            a("\tjeq %s_n" % T)
+        a("\tjra %s_nn" % T)
+        a(T + "_n1:")
+        a("\tmoveq #0,d0")
+        a("\tmovl (a7)+,d2")
+        a("\ttstl d0")
+        a("\trts")
+        a(T + "_n:")
+        a("\tcmpw #2,d1")
+        a("\tjne %s_y1" % T)
+        a("\tmoveq #1,d2")
+        a("\tjra %s_nn" % T)
+        a(T + "_y1:")
+        a("\tmoveq #1,d0")
+        a("\tmovl (a7)+,d2")
+        a("\trts")
+        a(T + "_nn:")
+        a("\tcmpw #3,d1")
+        a("\tjne %s_nb" % T)
+        a("\tmoveq #%d,d0" % (own + 1))
+        for o in ahead:
+            a("\tcmpb %d(a0),d0" % (-4 * o + 1))
+            a("\tjeq %s_n1" % T)
+        a(T + "_nb:")
+        for grp, dirs, kind in (("d", DIAG, 3), ("o", LINE, 4)):
+            a("\tmovb %d(a1),d0" % cnt(kind))
+            a("\torb %d(a1),d0" % cnt(5))
+            a("\tjeq %s_%sx" % (T, grp))
+            for i, d in enumerate(dirs):
+                G = "%s_%s%d" % (T, grp, i)
+                for k in range(1, 8):
+                    a("\tmovw %d(a0),d0" % (4 * d * k))
+                    a("\tjne %s" % G)
+                a("\tjra %sn" % G)
+                a(G + ":")
+                sub_imm(a, en + kind, "d0")
+                a("\tjeq %sk" % G)
+                a("\tsubqw #%d,d0" % (5 - kind))
+                a("\tjne %sn" % G)
+                a("\tmoveq #1,d2")
+                a("\tjra %sn" % G)
+                a(G + "k:")
+                a("\tmoveq #1,d2")
+                a("\tcmpw #%d,d1" % kind)
+                a("\tjhi %s_y1" % T)
+                a(G + "n:")
+            a("%s_%sx:" % (T, grp))
+        a("\ttstw d2")
+        a("\tjne %s_own" % T)
+        a("\tmovl a1,-(a7)")
+        king_next(a, T + "_k", B_KING + 4 * (1 - c), "a1", "a0", "a1", T + "_none")
+        a("\tmovl (a7)+,a1")
+        a(T + "_own:")
+        a("\tmovl a0,d0")
+        a("\tsubl a1,d0")
+        a("\tsubw #194,d0")
+        a("\tlsrw #2,d0")
+        a("\tmoveq #%d,d1" % c)
+        a("\tmovl (a7)+,d2")
+        a("\tjbsr _attacked_68k_r")
+        a("\teorw #1,d0")
+        a("\trts")
+        a(T + "_none:")
+        a("\taddql #4,a7")
+        a("\tmovl (a7)+,d2")
+        a("\tmoveq #0,d0")
+        a("\trts")
+    return "\n".join(L) + "\n"
+
+
+def legalnic():
+    """legal_not_in_check_68k: a pseudo-legal move of a side not in check."""
+    L = []
+    a = L.append
+    a(HEAD)
+    a("| legal_not_in_check_68k(b, m): movegen.c legal_not_in_check_c(), the same answer for every board and move.")
+    a("| Register entry _legal_not_in_check_68k_r: a4 the board, a3 its squares, d0 the move; the answer in d0;")
+    a("| d0-d3, a0-a2 changed. a0 dir_between from the square of the king, d1 from, d2 the unit step.")
+    a("\t.text")
+    a("\t.align 1")
+    a("\t.globl _legal_not_in_check_68k")
+    a("\t.globl _legal_not_in_check_68k_r")
+    a("_legal_not_in_check_68k:")
+    a("\tmoveml #<a2,a3,a4,d2,d3>,-(a7)")
+    a("\tmovl 24(a7),a4")
+    a("\tmovl 28(a7),d0")
+    a("\tlea 192(a4),a3")
+    a("\tjbsr _legal_not_in_check_68k_r")
+    a("\tmoveml (a7)+,#<a2,a3,a4,d2,d3>")
+    a("\trts")
+    a("_legal_not_in_check_68k_r:")
+    a("\tlea _dir_between+119,a0")
+    a("\tmoveq #127,d1")
+    a("\tandw d0,d1")
+    a("\ttstb %d(a4)" % (B_SIDE + 3))
+    a("\tjne Lln_b")
+    for us, col in ((0, "w"), (1, "b")):
+        T = "Lln_%s" % col
+        king = B_KING + 4 * us
+        a(T + ":")
+        a("\tsubl %d(a4),a0" % king)
+        a("\tmovb 0(a0,d1),d2")
+        a("\tjne %s_line" % T)
+        a("\tbtst #18,d0")
+        a("\tjne Lln_ep")
+        a("\tcmpw %d(a4),d1" % (king + 2))
+        a("\tjeq %s_king" % T)
+        a("\tmoveq #1,d0")
+        a("\trts")
+        a(T + "_king:")
+        a("\tlslw #2,d1")
+        a("\tlea 2(a3,d1),a2")
+        a("\tclrw (a2)")                        # the king does not hide a square behind it
+        a("\tandl #0x3f80,d0")
+        a("\tlsrw #7,d0")
+        a("\tmoveq #%d,d1" % (1 - us))
+        a("\tmovl a4,a1")
+        a("\tjbsr _attacked_68k_r")
+        a("\tmovw #%d,(a2)" % (8 * us + 6))
+        a("\teorw #1,d0")
+        a("\trts")
+        a(T + "_line:")
+        a("\tbtst #18,d0")
+        a("\tjne Lln_ep")
+        a("\tandl #0x3f80,d0")
+        a("\tlsrw #7,d0")
+        a("\tcmpb 0(a0,d0),d2")                 # it stays on the line of the king
+        a("\tjeq %s_yes" % T)
+        a("\textw d2")
+        a("\tmovw d2,a1")
+        a("\taddl a1,a1")
+        a("\taddl a1,a1")
+        a("\taddw d1,d1")
+        a("\taddw d1,d1")
+        a("\tlea 2(a3,d1),a0")
+        a("\tmovl %d(a4),d0" % king)
+        a("\taddw d0,d0")
+        a("\taddw d0,d0")
+        a("\tlea 2(a3,d0),a2")
+        a(T + "_w1:")
+        a("\taddl a1,a2")
+        a("\ttstw (a2)")
+        a("\tjeq %s_w1" % T)
+        a("\tcmpl a0,a2")
+        a("\tjne %s_yes" % T)
+        a(T + "_w2:")
+        a("\taddl a1,a2")
+        a("\tmovw (a2),d0")
+        a("\tjeq %s_w2" % T)
+        sub_imm(a, 8 * (1 - us) + 5, "d0")      # an enemy queen pins on every line
+        a("\tjeq %s_no" % T)
+        a("\taddqw #1,d0")
+        a("\tjeq %s_rook" % T)
+        a("\taddqw #1,d0")
+        a("\tjne %s_yes" % T)
+        a("\tbtst #0,d2")                       # a bishop: on the diagonals
+        a("\tjeq %s_yes" % T)
+        a("\taddqw #1,d2")
+        a("\tjeq %s_yes" % T)
+        a("\tsubqw #2,d2")
+        a("\tjeq %s_yes" % T)
+        a(T + "_no:")
+        a("\tmoveq #0,d0")
+        a("\trts")
+        a(T + "_rook:")
+        a("\tbtst #0,d2")
+        a("\tjeq %s_no" % T)
+        a("\taddqw #1,d2")
+        a("\tjeq %s_no" % T)
+        a("\tsubqw #2,d2")
+        a("\tjeq %s_no" % T)
+        a(T + "_yes:")
+        a("\tmoveq #1,d0")
+        a("\trts")
+    a("Lln_ep:")
+    a("\tmovl d0,-(a7)")
+    a("\tmovl a4,-(a7)")
+    a("\tjbsr _legal_by_make")
+    a("\taddql #8,a7")
+    a("\trts")
+    return "\n".join(L) + "\n"
+
+
+ROUTINES = {"seege": seege, "gencap": gencap, "qsearchtt": qsearchtt, "attacked": attacked, "givescheck": giveschk,
+            "enprise": enprise, "legalnic": legalnic}

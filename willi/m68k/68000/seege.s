@@ -331,15 +331,12 @@ Lsg_w_u_k:
 	tstw (a2)
 	jeq Lsg_yes
 	clrw (a2)
-	moveq #0,d0
-	movl d0,-(a7)
 	movl a1,d0
 	subl a3,d0
 	lsrl #2,d0
-	movl d0,-(a7)
-	movl a4,-(a7)
-	jbsr _attacked_68k
-	lea 12(a7),a7
+	moveq #0,d1
+	movl a4,a1
+	jbsr _attacked_68k_r
 	movw #14,(a2)
 	tstl d0
 	jne Lsg_yes
@@ -702,15 +699,12 @@ Lsg_w_l_k:
 	tstw (a2)
 	jeq Lsg_no
 	clrw (a2)
-	moveq #1,d0
-	movl d0,-(a7)
 	movl a1,d0
 	subl a3,d0
 	lsrl #2,d0
-	movl d0,-(a7)
-	movl a4,-(a7)
-	jbsr _attacked_68k
-	lea 12(a7),a7
+	moveq #1,d1
+	movl a4,a1
+	jbsr _attacked_68k_r
 	movw #6,(a2)
 	tstl d0
 	jne Lsg_no
@@ -1074,15 +1068,12 @@ Lsg_b_u_k:
 	tstw (a2)
 	jeq Lsg_yes
 	clrw (a2)
-	moveq #1,d0
-	movl d0,-(a7)
 	movl a1,d0
 	subl a3,d0
 	lsrl #2,d0
-	movl d0,-(a7)
-	movl a4,-(a7)
-	jbsr _attacked_68k
-	lea 12(a7),a7
+	moveq #1,d1
+	movl a4,a1
+	jbsr _attacked_68k_r
 	movw #6,(a2)
 	tstl d0
 	jne Lsg_yes
@@ -1445,15 +1436,12 @@ Lsg_b_l_k:
 	tstw (a2)
 	jeq Lsg_no
 	clrw (a2)
-	moveq #0,d0
-	movl d0,-(a7)
 	movl a1,d0
 	subl a3,d0
 	lsrl #2,d0
-	movl d0,-(a7)
-	movl a4,-(a7)
-	jbsr _attacked_68k
-	lea 12(a7),a7
+	moveq #0,d1
+	movl a4,a1
+	jbsr _attacked_68k_r
 	movw #14,(a2)
 	tstl d0
 	jne Lsg_no

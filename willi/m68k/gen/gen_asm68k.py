@@ -5018,15 +5018,12 @@ def main_68000(m68k):
     # translated make/unmake until 17 Dec 2026; the 68000's own routines base it themselves.)
     rebase = {}
     for name, text, spare in (("seeatt", seeatt000(), None),
-                              ("enprise", enprise(), None), ("attacked", attacked68k(), None),
-                              ("givescheck", giveschk000_r(), "a3"),
                               ("genfull", minimal_save(genfull000), None),
                               ("evaluate", evaluate000(), None),
                               ("makemove", makemove000_r(), None),
                               ("pawnfill", minimal_save(pawnfill), None),
                               ("qsearch", reg_variant(qsearch68k)[0], None),
                               ("checkinfo", minimal_save(checkinfo68k), None),
-                              ("legalnic", legalnic68k(), None),
                               ("legalfilt", minimal_save(legalfilt68k), None),
                               ("sortstable", minimal_save(sortstable68k), None),
                               ("pickcap", minimal_save(pickcap68k), None),
