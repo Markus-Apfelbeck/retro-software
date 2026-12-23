@@ -169,11 +169,15 @@ def play(cmd, lines):
 
 
 class Game:
-    """A game at "willi play", a command and its answer at a time."""
+    """A game at "willi play", a command and its answer at a time. m68k-run reads its input whole before it
+    starts, so there each command plays the game anew."""
 
     def __init__(self, cmd, *args):
-        self.p = subprocess.Popen(cmd + ["play"] + list(args), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        self.until()
+        self.cmd, self.lines = cmd + ["play"] + list(args), []
+        self.p = None
+        if len(cmd) == 1:
+            self.p = subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            self.until()
 
     def until(self):
         text = b""
@@ -185,11 +189,18 @@ class Game:
         return text.decode()
 
     def say(self, line):
-        self.p.stdin.write((line + "\n").encode())
-        self.p.stdin.flush()
-        return self.until()
+        self.lines.append(line)
+        if self.p:
+            self.p.stdin.write((line + "\n").encode())
+            self.p.stdin.flush()
+            return self.until()
+        r = subprocess.run(self.cmd, input="\n".join(self.lines + ["quit"]) + "\n", capture_output=True, text=True,
+                           timeout=3600)
+        return r.stdout.replace("new game.\n", "Your move: ").split("Your move: ")[len(self.lines)]
 
     def close(self):
+        if not self.p:
+            return 0
         self.p.stdin.write(b"quit\n")
         self.p.stdin.close()
         self.p.stdout.read()
@@ -204,10 +215,10 @@ def ponder_game(cmd, first, replies, depth, unexpected):
               "a1a2 a2a1 a1b1 b1a1 h1h2 h2h1 b2b3 g2g3 b3b4 g3g4 c2c3 d2d3").split()
     out = g.say(first)
     moves.append(first)
-    for n in range(replies):
+    for n in range(replies + 1):
         lines.append(out.split("Willi plays ", 1)[1].split(" s)")[0].rsplit(",", 1)[0].replace("\n", " "))
         moves.append(lines[-1].split()[0])
-        if "Game over" in out:
+        if n == replies or "Game over" in out:
             break
         want = g.say("ponder").split("expects ", 1)[1].split()[0]
         for m in others if unexpected(n) or want == "no" else [want]:
@@ -299,20 +310,21 @@ def main(argv):
     report("position " + START in out, "board: a new game at once after the end")
 
     # thinking on the player's time: every reply expected, then the same moves with the option off
-    moves, lines, fen, counts, status = ponder_game(cmd, "e2e4", 20, 4, lambda n: False)
+    model = len(argv) == 3              # shorter games there: see Game
+    moves, lines, fen, counts, status = ponder_game(cmd, "e2e4", 6 if model else 20, 4, lambda n: False)
     g = Game(cmd, "-d", "4")
     off = [g.say(m) for m in moves[::2]]
     off = [t.split("Willi plays ", 1)[1].split(" s)")[0].rsplit(",", 1)[0].replace("\n", " ") for t in off if "Willi plays" in t]
     g.close()
-    report(status == 0 and len(lines) >= 20 and lines == off[:len(lines)],
+    report(status == 0 and len(lines) > (6 if model else 20) and lines == off[:len(lines)],
            "ponder: %d answers to expected moves, moves and nodes as with the option off" % len(lines))
     changes, ok = 0, True
-    for first in "e2e4 d2d4 c2c4 g1f3 b2b3 f2f4".split():
-        moves, lines, fen, counts, status = ponder_game(cmd, first, 60, 3, lambda n: n % 2 == 1)
+    for first in ["d2d4"] if model else "e2e4 d2d4 c2c4 g1f3 b2b3 f2f4".split():
+        moves, lines, fen, counts, status = ponder_game(cmd, first, 8 if model else 60, 3, lambda n: n % 2 == 1)
         out = play(cmd, ["engine none"] + moves + ["position"])
         ok &= status == 0 and "position " + fen in out and "not a legal" not in out
         changes += len(lines) - 1
-    report(ok and changes >= 50, "ponder: %d replies, expected and unexpected in turn, answered" % changes)
+    report(ok and changes >= (8 if model else 50), "ponder: %d replies, expected and unexpected in turn, answered" % changes)
     out = board_script(cmd, ["click 270 178", click("e2"), click("e4"), "type ponder", "click 270 178", "keys !"], "black")
     said = [l[5:] for l in out if l.startswith("line Willi")]
     report(any("your time as well" in l for l in said) and any("expects" in l for l in said)

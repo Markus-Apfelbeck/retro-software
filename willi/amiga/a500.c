@@ -543,12 +543,38 @@ static u32 expected_reply(void)
     return 0;
 }
 
+/* The search given up; it ends within WILLI_POLL nodes, beside what the program does next. */
+static void ponder_drop(void)
+{
+    if (pondering)
+        search_stop_request = 1;
+    pondering = 0;
+    ponder_publish();
+}
+
+/* The same, and it has ended: the engine, its tables and its stack are free. */
+static void ponder_stop(void)
+{
+#ifdef WILLI_AMIGA
+    if (amiga_child_runs()) {
+        long t = now_ms();
+        do {
+            search_stop_request = 1;    /* in every turn: think() clears it when it begins */
+            amiga_delay(1);
+        } while (amiga_child_runs());
+        mb.stopped = (unsigned short)(now_ms() - t);
+    }
+#endif
+    ponder_drop();
+}
+
 static void ponder_start(void)
 {
     char *b = ponder_board();
     int n = board.fifty < board.ply ? board.fifty : board.ply;
     if (ponder_on && !pondering && !over && moves_made && engine_side == (board.side ^ 1) && n <= 100
         && board.ply + 4 <= PONDER_FIRST && (expected = expected_reply()) != 0) {
+        ponder_stop();                  /* one that was dropped may still be on its way out */
         memcpy(b, &board, offsetof(Board, hist));
         memcpy(b + offsetof(Board, hist), &board.hist[board.ply - n], (size_t)n * sizeof(Undo));
         memcpy(b + offsetof(Board, ply), &n, sizeof n);
@@ -566,23 +592,6 @@ static void ponder_start(void)
 #endif
         pondering = 1;
     }
-    ponder_publish();
-}
-
-/* The search given up: after this the engine and its tables are free. */
-static void ponder_stop(void)
-{
-#ifdef WILLI_AMIGA
-    long t = now_ms();
-    if (!pondering)
-        return;
-    while (amiga_child_runs()) {
-        search_stop_request = 1;        /* again in every turn: think() clears it when it begins */
-        amiga_delay(1);
-    }
-    mb.stopped = (unsigned short)(now_ms() - t);
-#endif
-    pondering = 0;
     ponder_publish();
 }
 
@@ -734,8 +743,9 @@ static int command(char *line)
         ponder_stop();
         fixed_depth = atoi(line + 6);
     } else if (strcmp(line, "ponder on") == 0 || strcmp(line, "ponder off") == 0) {
-        ponder_stop();
         ponder_on = line[8] == 'n';
+        if (!ponder_on)
+            ponder_drop();
         say(ponder_on ? "Willi now thinks on your time as well." : "Willi thinks on its own time only.");
     } else if (strcmp(line, "ponder") == 0) {
         if (pondering)
@@ -763,7 +773,7 @@ static int command(char *line)
                 mb.hits += hit;
                 mb.misses += !hit;
                 if (!hit)
-                    search_stop_request = 1;    /* it stops while the move is drawn */
+                    ponder_drop();      /* it ends while the move is drawn */
             }
             reply = 0;
             play_move(m, now_ms() - turn_began);
