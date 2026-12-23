@@ -185,17 +185,28 @@ SYM(make_move_p6):
         movl    B_PIDX(%esi,%ebp,4), %ecx
         movl    %eax, U_CAPTURED(%edi)
         movl    %ecx, U_CAPSLOT(%edi)
-        shrl    $3, %eax                        /* its side */
         pushl   %ebx
+        pushl   %edi
+        movl    B_SLOTS(%esi,%eax,4), %ebx      /* its slot leaves its kind */
+        xorl    %edi, %edi
+        btcl    %ecx, %ebx
+        movl    %ebx, B_SLOTS(%esi,%eax,4)
+        shrl    $3, %eax                        /* its side */
+        btsl    %ecx, %edi
         movl    B_PCOUNT(%esi,%eax,4), %edx
         decl    %edx
         movl    %edx, B_PCOUNT(%esi,%eax,4)
+        btcl    %edx, %edi                      /* the slot and the last one, or nothing if they are the same */
         shll    $4, %eax
         addl    %eax, %edx
         addl    %ecx, %eax
         movl    B_PLIST(%esi,%edx,4), %ebx
+        movl    B_SQ(%esi,%ebx,4), %edx         /* the last entry's piece changes its slot */
         movl    %ebx, B_PLIST(%esi,%eax,4)
         movl    %ecx, B_PIDX(%esi,%ebx,4)
+        xorl    B_SLOTS(%esi,%edx,4), %edi
+        movl    %edi, B_SLOTS(%esi,%edx,4)
+        popl    %edi
         popl    %ebx
         jmp     .Lmake_go
 /* And its share of the sums, the keys and the counts. */
@@ -368,9 +379,16 @@ SYM(unmake_move_p6):
         movl    B_COUNT(%esi,%edx,4), %eax
         incl    %eax
         movl    %eax, B_COUNT(%esi,%edx,4)
-        shrl    $3, %edx
         movl    U_CAPSLOT(%edi), %ecx
+        movl    B_SLOTS(%esi,%edx,4), %ebx
+        pushl   %edi
+        btcl    %ecx, %ebx
+        xorl    %edi, %edi
+        movl    %ebx, B_SLOTS(%esi,%edx,4)
+        shrl    $3, %edx
+        btsl    %ecx, %edi
         movl    B_PCOUNT(%esi,%edx,4), %eax
+        btcl    %eax, %edi
         leal    1(%eax), %ebx
         movl    %ebx, B_PCOUNT(%esi,%edx,4)
         shll    $6, %edx
@@ -379,7 +397,11 @@ SYM(unmake_move_p6):
         movl    %ebx, (%edx,%eax,4)
         movl    %eax, B_PIDX(%esi,%ebx,4)       /* but for the square's own slot, which comes last */
         movl    %ebp, (%edx,%ecx,4)
+        movl    B_SQ(%esi,%ebx,4), %edx         /* the piece that goes back to the end */
         movl    %ecx, B_PIDX(%esi,%ebp,4)
+        xorl    B_SLOTS(%esi,%edx,4), %edi
+        movl    %edi, B_SLOTS(%esi,%edx,4)
+        popl    %edi
         jmp     .Lunmake_state
 .Lunmake_c:
         pushl   %eax

@@ -5,17 +5,22 @@
  *
  * What is slow in a generator on this processor is guessing: which kind the next piece is, whether a square holds an
  * enemy, how far a ray goes. So:
- *   - each kind's code ends with its own jump to the next piece's code. The branch buffer remembers one target for each
+ *   - gen_captures goes kind by kind, by Board.slots: a loop for each kind and no jump that depends on the kind. It
+ *     may, because the search picks captures by the kinds taken and taking, and the order of the list only decides
+ *     between equals, which are of one kind;
+ *   - generate has to keep the order of the piece list, for quiet moves of different kinds are often equal. There each
+ *     kind's code ends with its own jump to the next piece's code. The branch buffer remembers one target for each
  *     jump, and what follows a pawn is mostly a pawn. Three other ways were tried on tools/p6sim.c, each over four
  *     orders of linking: a call for each slot of the piece list (guessed much better, but more code and micro-ops),
  *     and comparisons in two forms; none was faster;
- *   - the colours have pawn code of their own, reached by the same jump;
+ *   - the colours have pawn code of their own;
  *   - knights, kings and pawns look at all their squares at once and only then ask whether there is anything to take;
  *   - a move is stored before it is known to be one, and the list grows by the answer (KEEP).
  *
  * EDX  the piece's square, as an address      EDI  where the next move goes
  * ECX  the piece's moves without the step: from + (from << 7), with F_CAPTURE in gen_captures
- * ESI  the next entry of the piece list       EBP  the enemy's pieces as bits
+ * ESI  the next entry of the piece list (generate) or the kind's slots still to come
+ * EBP  the enemy's pieces as bits
  * EAX, EBX  for the moment
  */
 #include "p6.h"
@@ -105,13 +110,48 @@
         .p2align 4
 .Lenemy: .long 0x7e00, 0x007e
 
-/* int gen_captures_p6(const Board *b [EAX], u32 *moves [EDX]): captures, en passant and queen promotions. */
-        .p2align 5
-.Lcap:  .long 0, .Lcap_wp, .Lcap_n, .Lcap_b, .Lcap_r, .Lcap_q, .Lcap_k, 0
-        .long 0, .Lcap_bp, .Lcap_n, .Lcap_b, .Lcap_r, .Lcap_q, .Lcap_k, 0
+/*
+ * int gen_captures_p6(const Board *b [EAX], u32 *moves [EDX]): captures, en passant and queen promotions, kind after
+ * kind. ESI holds the slots of the kind's pieces that are still to come.
+ */
+#define C_LIST 0                        /* the side's piece list */
+#define C_SQ 4                          /* SQUARES(b) */
+#define C_EP 8
+#define C_MOVES 12
+#define C_SLOTS 16                      /* the side's half of Board.slots */
+#define C_KING 20
+#define C_SIZE 24
 
-        .macro  CAPNEXT
-        NEXT    .Lcap, .Lcap_done, CAPTURE
+        /* The pieces of a kind, if there are any. */
+        .macro  KIND_ kind, none
+        movl    C_SLOTS(%esp), %eax
+        movl    4*(\kind)(%eax), %esi
+        testl   %esi, %esi
+        je      \none
+        .endm
+
+        /* The piece on square ECX. */
+        .macro  ONSQUARE
+        movl    C_SQ(%esp), %ebx
+        leal    (%ebx,%ecx,4), %edx
+        movl    %ecx, %ebx
+        shll    $7, %ecx
+        leal    CAPTURE(%ecx,%ebx), %ecx
+        .endm
+
+        /* The piece in the lowest slot of ESI, which leaves the set. */
+        .macro  PIECE
+        bsfl    %esi, %ecx
+        movl    C_LIST(%esp), %eax
+        leal    -1(%esi), %ebx
+        movl    (%eax,%ecx,4), %ecx
+        andl    %ebx, %esi
+        ONSQUARE
+        .endm
+
+        .macro  MORE loop
+        testl   %esi, %esi
+        jne     \loop
         .endm
 
         /* The capture at a ray's end, if any; out of line, as is the walk beyond two squares (CAPFAR). */
@@ -153,10 +193,34 @@
         .p2align 4
         .globl  SYM(gen_captures_p6)
 SYM(gen_captures_p6):
-        ENTER
-        CAPNEXT
+        pushl   %ebp
+        pushl   %edi
+        pushl   %esi
+        pushl   %ebx
+        subl    $C_SIZE, %esp
+        movl    B_SIDE(%eax), %ecx
+        movl    B_EP(%eax), %ebx
+        movl    %edx, %edi
+        movl    %edx, C_MOVES(%esp)
+        movl    .Lenemy(,%ecx,4), %ebp
+        movl    B_KING(%eax,%ecx,4), %edx
+        movl    %ebx, C_EP(%esp)
+        shll    $5, %ecx
+        movl    %edx, C_KING(%esp)
+        leal    B_SLOTS(%eax,%ecx), %ebx
+        leal    B_PLIST(%eax,%ecx,2), %edx
+        movl    %ebx, C_SLOTS(%esp)
+        addl    $B_SQ, %eax
+        movl    %edx, C_LIST(%esp)
+        movl    %eax, C_SQ(%esp)
+        movl    4*PAWN(%ebx), %esi
+        testl   %esi, %esi
+        je      .Lcap_knights
+        testl   $2, %ebp                        /* a white pawn is an enemy */
+        jne     .Lcap_bp
         .p2align 4
 .Lcap_wp:
+        PIECE
         xorl    %ebx, %ebx
         cmpl    $CAPTURE+FROM(0x60), %ecx
         jae     .Lcap_wp_last
@@ -165,24 +229,15 @@ SYM(gen_captures_p6):
         testl   %ebp, %ebx
         jne     .Lcap_wp_take
 .Lcap_wp_ep:
-        cmpl    $NO_SQ, G_EP(%esp)
-        jne     .Lcap_ep
-        CAPNEXT
-        .p2align 4
-.Lcap_bp:
-        xorl    %ebx, %ebx
-        cmpl    $CAPTURE+FROM(0x20), %ecx
-        jb      .Lcap_bp_last
-        PUT     -17, %edx, %ebx
-        PUT     -15, %edx, %ebx
-        testl   %ebp, %ebx
-        jne     .Lcap_bp_take
-.Lcap_bp_ep:
-        cmpl    $NO_SQ, G_EP(%esp)
-        jne     .Lcap_ep
-        CAPNEXT
+        cmpl    $NO_SQ, C_EP(%esp)
+        jne     .Lcap_wp_ep2
+.Lcap_wp_more:
+        MORE    .Lcap_wp
+.Lcap_knights:
+        KIND_   KNIGHT, .Lcap_bishops
         .p2align 4
 .Lcap_n:
+        PIECE
         xorl    %ebx, %ebx
         PUT     33, %edx, %ebx
         PUT     31, %edx, %ebx
@@ -194,10 +249,45 @@ SYM(gen_captures_p6):
         PUT     -33, %edx, %ebx
         testl   %ebp, %ebx
         jne     .Lcap_n_take
-.Lcap_next:
-        CAPNEXT
+.Lcap_n_more:
+        MORE    .Lcap_n
+.Lcap_bishops:
+        KIND_   BISHOP, .Lcap_rooks
         .p2align 4
-.Lcap_k:
+.Lcap_b:
+        PIECE
+        CAPRAY  15, 1
+        CAPRAY  17, 2
+        CAPRAY  -15, 3
+        CAPRAY  -17, 4
+        MORE    .Lcap_b
+.Lcap_rooks:
+        KIND_   ROOK, .Lcap_queens
+        .p2align 4
+.Lcap_r:
+        PIECE
+        CAPRAY  1, 5
+        CAPRAY  -1, 6
+        CAPRAY  16, 7
+        CAPRAY  -16, 8
+        MORE    .Lcap_r
+.Lcap_queens:
+        KIND_   QUEEN, .Lcap_king
+        .p2align 4
+.Lcap_q:                                        /* the lines, then the diagonals in another order than a bishop's */
+        PIECE
+        CAPRAY  1, 9
+        CAPRAY  -1, 10
+        CAPRAY  16, 11
+        CAPRAY  -16, 12
+        CAPRAY  15, 13
+        CAPRAY  -15, 14
+        CAPRAY  17, 15
+        CAPRAY  -17, 16
+        MORE    .Lcap_q
+.Lcap_king:
+        movl    C_KING(%esp), %ecx
+        ONSQUARE
         xorl    %ebx, %ebx
         PUT     1, %edx, %ebx
         PUT     -1, %edx, %ebx
@@ -209,34 +299,32 @@ SYM(gen_captures_p6):
         PUT     -17, %edx, %ebx
         testl   %ebp, %ebx
         jne     .Lcap_k_take
-        CAPNEXT
-        .p2align 4
-.Lcap_b:
-        CAPRAY  15, 1
-        CAPRAY  17, 2
-        CAPRAY  -15, 3
-        CAPRAY  -17, 4
-        CAPNEXT
-        .p2align 4
-.Lcap_r:
-        CAPRAY  1, 5
-        CAPRAY  -1, 6
-        CAPRAY  16, 7
-        CAPRAY  -16, 8
-        CAPNEXT
-        .p2align 4
-.Lcap_q:                                        /* the lines, then the diagonals in another order than a bishop's */
-        CAPRAY  1, 9
-        CAPRAY  -1, 10
-        CAPRAY  16, 11
-        CAPRAY  -16, 12
-        CAPRAY  15, 13
-        CAPRAY  -15, 14
-        CAPRAY  17, 15
-        CAPRAY  -17, 16
-        CAPNEXT
 .Lcap_done:
-        LEAVE_
+        movl    %edi, %eax
+        subl    C_MOVES(%esp), %eax
+        addl    $C_SIZE, %esp
+        popl    %ebx
+        sarl    $2, %eax
+        popl    %esi
+        popl    %edi
+        popl    %ebp
+        ret
+        .p2align 4
+.Lcap_bp:
+        PIECE
+        xorl    %ebx, %ebx
+        cmpl    $CAPTURE+FROM(0x20), %ecx
+        jb      .Lcap_bp_last
+        PUT     -17, %edx, %ebx
+        PUT     -15, %edx, %ebx
+        testl   %ebp, %ebx
+        jne     .Lcap_bp_take
+.Lcap_bp_ep:
+        cmpl    $NO_SQ, C_EP(%esp)
+        jne     .Lcap_bp_ep2
+.Lcap_bp_more:
+        MORE    .Lcap_bp
+        jmp     .Lcap_knights
 
 .Lcap_wp_take:
         TAKE    15
@@ -255,7 +343,7 @@ SYM(gen_captures_p6):
         TAKE    -18
         TAKE    -31
         TAKE    -33
-        jmp     .Lcap_next
+        jmp     .Lcap_n_more
 .Lcap_k_take:
         TAKE    1
         TAKE    -1
@@ -265,10 +353,11 @@ SYM(gen_captures_p6):
         TAKE    -15
         TAKE    17
         TAKE    -17
-        jmp     .Lcap_next
-.Lcap_ep:                                       /* en passant: 15 or 17 away, 225 or 289 when squared */
+        jmp     .Lcap_done
+        /* En passant: 15 or 17 away, 225 or 289 when squared. */
+        .macro  CAPEP more
         movl    %ecx, %eax
-        movl    G_EP(%esp), %ebx
+        movl    C_EP(%esp), %ebx
         andl    $127, %eax
         subl    %eax, %ebx
         movl    %ebx, %eax
@@ -276,11 +365,16 @@ SYM(gen_captures_p6):
         subl    $225, %eax
         shll    $7, %ebx
         testl   $~64, %eax
-        jne     .Lcap_next
+        jne     \more
         leal    EP(%ecx,%ebx), %ebx
         movl    %ebx, (%edi)
         addl    $4, %edi
-        jmp     .Lcap_next
+        jmp     \more
+        .endm
+.Lcap_wp_ep2:
+        CAPEP   .Lcap_wp_more
+.Lcap_bp_ep2:
+        CAPEP   .Lcap_bp_more
 .Lcap_wp_last:
         cmpl    $1, 64(%edx)                    /* the square ahead is empty */
         sbbl    %eax, %eax
@@ -290,7 +384,7 @@ SYM(gen_captures_p6):
         addl    %eax, %edi
         TAKE    15, PROMOTE(QUEEN)
         TAKE    17, PROMOTE(QUEEN)
-        jmp     .Lcap_next
+        jmp     .Lcap_wp_more
 .Lcap_bp_last:
         cmpl    $1, -64(%edx)
         sbbl    %eax, %eax
@@ -300,7 +394,7 @@ SYM(gen_captures_p6):
         addl    %eax, %edi
         TAKE    -17, PROMOTE(QUEEN)
         TAKE    -15, PROMOTE(QUEEN)
-        jmp     .Lcap_next
+        jmp     .Lcap_bp_more
         CAPFAR  15, 1
         CAPFAR  17, 2
         CAPFAR  -15, 3
