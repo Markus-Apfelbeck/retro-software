@@ -1,0 +1,5 @@
+Simon (23 Dec 2026): a chess engine for embedded devices, by the CalcSim project.
+new (MIT): the engine, the additions to the interface, the opening lines, the tests, the tools and the documents.
+source: include/openphantom_engine.h is the engine interface of the OpenPhantom firmware, as received from its authors; an include guard was added.
+methods: published techniques of computer chess, as described in the literature; no code, table, weight or book of another chess program was used.
+tests: the move counts in tests/core/perftsuite.epd were computed with Karl, the project's x86 engine.
