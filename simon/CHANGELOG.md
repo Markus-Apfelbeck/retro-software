@@ -2,6 +2,33 @@
 
 Changes to the interface are additive, or named here under "Interface".
 
+## 0.4 (23 December 2026)
+
+- **A small neural network values the positions**, in the place of the hand-set evaluation.
+  It was trained from Simon's own games and scores only (`docs/NETWORK.md` tells how, and
+  how to do it again). Against 0.3, on openings made and judged by Simon:
+
+  | Network | 0.3 | Elo points | Games |
+  |---|---|---|---|
+  | 76,400 positions a move | 60,000 | +198 [+177, +221] | 1,000 |
+  | 12,000 | 12,000 | +152 [+126, +180] | 600 |
+  | 6,000 | 12,000 | -50 [-76, -25] | 600 |
+
+  The first line gives both the same work on an ESP32, by an estimate of the cycles
+  (`docs/SPEED.md`). **No real board has confirmed that speed.** The other two show what
+  the network is worth if the estimate is wrong.
+  With chess clocks, 1,000 games each: +221 [+200, +244] at 10 seconds a game and 0.1 a
+  move, +222 [+200, +245] at 60 seconds a game, no game lost on time. That clock is made up
+  and moves on with the positions searched, at the estimated speeds.
+- **It costs memory:** 21 to 22 KB more flash and at least 6 KB more of the memory block,
+  40,383 bytes instead of 34,047. The block of 108 KB holds as before. Built with
+  `-DSIMON_NET=0` the engine keeps the hand-set evaluation and its size.
+- **Levels** spaced and measured again with the network: 130 Elo points a step on average,
+  90 to 161, in 15,600 games between levels of Simon (`docs/LEVELS.md`). They play
+  differently from those of 0.3, and their names stay. Built with `-DSIMON_NET=0` the
+  engine has the same rows, but the distances were not measured for that build.
+- Interface: unchanged.
+
 ## 0.3 (23 December 2026)
 
 - **Stronger than 0.2.1**, in games from openings made and judged by Simon:

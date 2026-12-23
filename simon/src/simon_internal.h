@@ -116,6 +116,18 @@ enum { R_PAWN_W = 1, R_PAWN_B = 2, R_KNIGHT = 4, R_DIAGONAL = 8,
        R_KNIGHT_NEAR = 64 };         /* a knight's jump ends next to `to`    */
 #define DIFF(from, to)       ((to) - (from) + 0x77)
 
+/* ---- The network ----------------------------------------------------------- */
+
+/* See simon_net.c.  For each side NET_H sums, two in a word. */
+#if SIMON_NET
+#ifndef NET_FILE
+#define NET_FILE "simon_net_weights.h"     /* written by tune/nettrain.c */
+#endif
+#include NET_FILE
+#define NET_WORDS (NET_H / 2)
+_Static_assert(NET_H % 4 == 0, "four weights share a word");
+#endif
+
 /* ---- One ply ----------------------------------------------------------------- */
 
 /* The search does not call itself: a ply lives here, so that it can stop at
@@ -125,6 +137,7 @@ typedef struct {
     uint32_t key_lo, key_hi;
     int32_t  psq;
     move_t   made;
+    uint8_t  moved;                  /* the piece, a pawn if it was promoted  */
     uint8_t  captured, captured_slot, promoted;
     uint8_t  castle, ep, fifty, phase;
 
@@ -140,6 +153,10 @@ typedef struct {
     uint8_t  tried;                  /* legal moves met so far */
     uint8_t  skipped;                /* a move was not seen, see simon_level.c */
     int8_t   next_depth;             /* of the child, before any reduction */
+#if SIMON_NET
+    uint8_t  summed;                 /* `sums` belong to the position here    */
+    uint32_t sums[2][NET_WORDS];     /* as White and as Black sees it         */
+#endif
 } frame_t;
 
 /* ---- Transposition table --------------------------------------------------- */
@@ -369,6 +386,15 @@ int      simon_exchange(state_t *s, move_t m);         /* in pawns           */
 /* ---- simon_eval.c --------------------------------------------------------------- */
 
 int  simon_evaluate(state_t *s, int alpha, int beta);  /* for the side to move */
+
+/* ---- simon_net.c ---------------------------------------------------------- */
+
+#if SIMON_NET
+void simon_net_refresh(state_t *s);           /* sums of the present ply      */
+int  simon_net_value(state_t *s);             /* for the side to move         */
+int  simon_net_weigh(const uint32_t *sums, const int16_t *w);     /* for tests */
+int  simon_net_weigh_c(const uint32_t *sums, const int16_t *w);   /* its C twin */
+#endif
 
 /* ---- simon_search.c --------------------------------------------------------------- */
 

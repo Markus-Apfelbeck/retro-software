@@ -6,6 +6,9 @@
 #
 # Arduino wants sources and headers side by side in src/, the repository keeps
 # them apart; so the component is assembled and never edited.
+#
+# DEFS="-DNAME=value ..." builds the component with these switches, and the check
+# sums of the bench with them.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 to=$1
@@ -28,9 +31,12 @@ cp "$root"/tests/abi/abi_test.c "$root"/tests/abi/abi_port.h "$root"/tests/abi/r
 # The check sums of the bench belong to this engine: a desktop build supplies them.
 # The name ends in .h because Arduino copies no other files of a sketch.
 work=$(mktemp -d)
-${CC:-cc} -O2 -I"$root/include" -I"$root/sim" -DSIM_MAIN -DSIM_NODES=20000u \
+${CC:-cc} -O2 ${DEFS:-} -I"$root/include" -I"$root/sim" -DSIM_MAIN -DSIM_NODES=20000u \
     "$root"/src/*.c "$root/sim/workload.c" -o "$work/workload"
 "$work/workload" 2>&1 | sed -n 's/.* sum \([0-9a-f]*\)$/    0x\1u,/p' > "$to/examples/board_bench/expected.h"
 rm "$work/workload"
 rmdir "$work"
+if [ -n "${DEFS:-}" ]; then
+    echo "target_compile_options(\${COMPONENT_LIB} PUBLIC $DEFS)" >> "$to/CMakeLists.txt"
+fi
 echo "$to: Simon $version"

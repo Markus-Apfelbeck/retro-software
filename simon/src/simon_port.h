@@ -27,6 +27,21 @@
 #define SIMON_HOT_DATA
 #endif
 
+/* 1 values positions with the small network, 0 with the hand-set evaluation, which
+ * needs 21 to 22 KB less flash and 6 KB less memory (docs/NETWORK.md). */
+#ifndef SIMON_NET
+#define SIMON_NET 1
+#endif
+
+/* The network's weights, 18 KB, and a hook with which the speed estimate follows
+ * which of them are read. */
+#ifndef SIMON_NET_DATA
+#define SIMON_NET_DATA
+#endif
+#ifndef SIMON_NET_SEEN
+#define SIMON_NET_SEEN(row) ((void)0)
+#endif
+
 /* Inner loops in assembly for the Xtensa LX6, each beside its C twin.  0 takes the
  * twins; both give the same results (tests/xtensa). */
 #ifndef SIMON_ASM

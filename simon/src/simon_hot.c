@@ -506,6 +506,7 @@ SIMON_HOT int simon_make(state_t *s, frame_t *f, move_t m)
     f->key_lo = s->key_lo;
     f->key_hi = s->key_hi;
     f->psq = s->psq;
+    f->moved = (uint8_t)piece;
     f->castle = s->castle;
     f->ep = s->ep;
     f->fifty = s->fifty;

@@ -134,7 +134,8 @@ int main(int argc, char **argv)
     }
 
     /* so many queens that the search of all captures would not end: a first depth
-     * within 10,000 positions all the same (docs/DESIGN.md, "The search is a loop") */
+     * within 20,000 positions all the same (docs/DESIGN.md, "The search is a loop").
+     * How many it takes depends on the evaluation, 1,000 to 10,007 with those tried. */
     {
         static const char *const crowded[] = {
             "q2k2q1/2nqn2b/1n1P1n1b/2rnr2Q/1NQ1QN1Q/3Q3B/2RQR2B/Q2K2Q1 w - - 0 1",
@@ -146,7 +147,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < 4; i++) {
             CHECK(op_engine_set_position_fen(crowded[i]) == 0);
             CHECK(op_engine_bestmove(&one, &m) == 1 && simon_info(&info) == 0);
-            CHECK(info.depth == 1 && info.nodes < 10000);
+            CHECK(info.depth == 1 && info.nodes < 20000);
         }
     }
 
