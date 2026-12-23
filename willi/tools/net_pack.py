@@ -13,7 +13,7 @@ head, body = text.split("#ifdef NET_ROWS")
 H = val("NET_H")
 line = lambda n: head.split("#define %s(X)" % n)[1].split("\n")[0]
 bias = ints(line("NET_BIAS"))
-out = [[v for g in re.findall(r"X\((-?\d+),(-?\d+),(-?\d+)\)", line("NET_OUT%d" % k)) for v in g[1:]] for k in (0, 1)]
+out = [[int(v) for g in re.findall(r"X\((-?\d+),(-?\d+),(-?\d+)\)", line("NET_OUT%d" % k)) for v in g[1:]] for k in (0, 1)]
 offset = ints(line("NET_OFFSET")) if "#define NET_OFFSET(X)" in head else [96] * H     # the trainer's, or one for all
 if re.search(r"#define NET_MIRROR [^0]", head):
     raise SystemExit("net_pack.py: a mirrored network; c/net.c does not mirror")
@@ -32,7 +32,7 @@ pack = lambda v: ["0x%08xu" % (sum(x << (24 - 8 * i) for i, x in enumerate(v[j:j
 print("/* Packed by tools/net_pack.py from weights with sha256\n * %s; do not edit. */" % hashlib.sha256(raw).hexdigest())
 print("#define NET_H %d\n#define NET_Q %d\n#define NET_OUT_BIAS %d" % (H, val("NET_Q"), val("NET_OUT_BIAS")))
 print("#define NET_START %s" % ", ".join(pack([b + o for b, o in zip(bias, offset)])))
-print("#define NET_OUT { %s }, \\\n    { %s }" % tuple(", ".join(o) for o in out))
+print("#define NET_OUT { %s }, \\\n    { %s }" % tuple(", ".join(map(str, o)) for o in out))
 print("#define NET_OFFSET %s" % ", ".join(map(str, offset)))
 print("#ifdef NET_ROWS")
 for i, r in enumerate(rows):                       # the other view: the other colour's piece on the square turned upside down
