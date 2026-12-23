@@ -8,23 +8,28 @@ Karl starts as Willi III.3's C engine, compiled for the Pentium Pro, and is deve
 two search the same tree, so there is no second copy of the sources: Karl is built from `../willi/c` and `../willi/uci`,
 and `build.sh` sets its name. Its own sources follow with its first own change.
 
+Its evaluation is therefore Willi's too. It was fitted to the results of games that Willi's versions played against
+themselves and each other; the opening positions of those games had been chosen as balanced with the help of the engine
+Stockfish 19. No score of that engine entered the fit.
+
 **In development: nothing has been released.** The versions are in `CHANGELOG.md`.
 
 | Target | Status |
 |---|---|
 | Linux, 32 bits: `karl` | builds and is tested by `build.sh`, also in CI |
-| Windows NT 4.0, console: `karl.exe` | planned: the same program with a Windows C library |
+| Windows NT 4.0, console: `karl.exe` | builds; CI tests it on Windows Server 2022. Not yet run on Windows NT 4.0 |
 | Windows NT 4.0, window | planned: a program of its own that talks to the console program |
 
 ## Build it
 
 ```
-sh karl/build.sh        builds karl/build/karl and checks it
+sh karl/build.sh        builds karl/build/karl and karl/build-win/karl.exe and checks them
 ```
 
 It needs Python 3, make, binutils and a C compiler with its 32-bit C library (`gcc-multilib` on Debian and Ubuntu, a
 package that cannot be installed beside the m68k cross compiler, so Willi and Karl have a CI job each). `CC32` names the
-compiler for the 32-bit build if it is not `CC`.
+compiler for the 32-bit build if it is not `CC`. The Windows program needs `gcc-mingw-w64-i686` and is left out without
+it.
 
 ## What is checked
 
@@ -34,7 +39,10 @@ compiler for the 32-bit build if it is not `CC`.
   perft suite, the tree self-test and the search's A/B test. A node that differs is a failure.
 - **Dialogue.** `test_uci.py` gives Karl and Willi, built for the host, the same UCI lines. The answers must be the same
   except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
-  of line end, a time limit, and the end of the input.
+  of line end, a time limit, the signal to move now, and the end of the input.
+- **Windows NT 4.0.** `karl.exe` uses the C library that comes with NT, and `win32/system.c` supplies the clocks. It may
+  import only the functions in `win32/imports.txt`, each of which was found in the DLLs of NT 4.0 with Service Pack 1.
+  The names are checked, not yet the behaviour on that system.
 
 These checks prove the starting point. If a later Willi searches another tree, they fail, and Karl gets its own sources.
 
@@ -65,8 +73,7 @@ wrong, 5 for each miss in a model of its 8 KB instruction cache. Data caches and
 ## What it does not do yet
 
 The search does not read its input while it thinks: `stop` has no effect, `go infinite` ends at a fixed depth, and every
-other `go` needs a limit. On Linux the signal SIGUSR1 ends a search; Windows NT has no such signal, so the Windows
-program needs another way.
+other `go` needs a limit. The signal SIGUSR1 ends a search on Linux, Ctrl+Break under Windows.
 
 No playing strength and no speed on a Pentium Pro is claimed here; neither has been measured.
 

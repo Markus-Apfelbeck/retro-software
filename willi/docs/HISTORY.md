@@ -155,7 +155,10 @@ tested on its own in self-play before anything was combined:
   fitted to the results of 31,227 self-play games by Texel's method: a logistic link from the
   evaluation to the game's result, minimised over the weights (Österlund 2014; the same idea as
   Buro's statistical feature combination of 1995). The fit split every piece-square table into a
-  middle-game and an end-game table, which the hand tables could not express.
+  middle-game and an end-game table, which the hand tables could not express. The opening
+  positions of those games had been chosen as balanced with the help of the engine Stockfish 19,
+  and so had those of the later games of Willi against itself that the second fit used. No score
+  of that engine entered either fit.
 - **Where the search looks.** Late-move pruning near the horizon, adaptive null-move reductions
   (Heinz 1999), a stronger late-move-reduction table and reverse futility over six plies, each
   bounded by the threat policy that Willi I had from LEO: a move that answers a threat is never
