@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "eval.h"
+#include "net.h"
 
 /* Tables from White's side, rank 8 first, as Michniewski prints them; index by
  * (7 - rank) * 8 + file for White and rank * 8 + file for Black. */
@@ -1055,6 +1056,8 @@ int evaluate_c(const Board *b)
 {
     int mg, eg;
 
+    if (eval_net && net_applies(b))
+        return evaluate_net(b);
     eval_sums(b, &mg, &eg);
     if (!eval_mobility && !eval_king_attack) {
         eval_base_mg = mg;

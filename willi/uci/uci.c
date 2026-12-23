@@ -22,6 +22,7 @@
 #include "movegen.h"
 #include "search.h"
 #include "eval.h"
+#include "net.h"
 #include "tt.h"
 #include "uci.h"
 
@@ -65,6 +66,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
     { "SecondFit", &eval_second_fit },
+    { "Net", &eval_net },
     { 0, 0 }
 };
 
