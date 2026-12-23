@@ -10,7 +10,13 @@ text = raw.decode("ascii")
 val = lambda n: int(re.search(r"#define %s (-?\d+)" % n, text).group(1))
 ints = lambda s: [int(x) for x in re.findall(r"-?\d+", s)]
 head, body = text.split("#ifdef NET_ROWS")
+flags = set(re.findall(r"#define (\w+)", head))
+unknown = flags - set("NET_H NET_Q NET_SHIFT NET_OUT_BIAS NET_OFFSET NET_BIAS NET_OUT0 NET_OUT1 NET_MIRROR NET_SQUARE".split())
+if unknown:
+    raise SystemExit("net_pack.py: unknown in the weights file: %s" % ", ".join(sorted(unknown)))
 H = val("NET_H")
+if val("NET_SHIFT") != 5 or H not in (16, 32):
+    raise SystemExit("net_pack.py: c/net.c wants NET_SHIFT 5 and 16 or 32 sums")
 line = lambda n: head.split("#define %s(X)" % n)[1].split("\n")[0]
 bias = ints(line("NET_BIAS"))
 out = [[int(v) for g in re.findall(r"X\((-?\d+),(-?\d+),(-?\d+)\)", line("NET_OUT%d" % k)) for v in g[1:]] for k in (0, 1)]
@@ -21,8 +27,8 @@ rows = [ints(l) for l in body.splitlines() if l.startswith("{")]
 assert len(rows) == 768 and len(bias) == H and all(len(r) == H for r in rows) and all(len(o) == H for o in out) and len(offset) == H
 assert all(0 <= b + o <= 255 for b, o in zip(bias, offset))
 # c/net.c's products and total are words
-top = [[max((w * x + 512) >> 10 for x in (0, val("NET_Q"))) for w in o] for o in out]
-low = [[min((w * x + 512) >> 10 for x in (0, val("NET_Q"))) for w in o] for o in out]
+top = [[max(0, (w * val("NET_Q") + 512) >> 10) for w in o] for o in out]     # the largest value, squared or not
+low = [[min(0, (w * val("NET_Q") + 512) >> 10) for w in o] for o in out]
 total = [sum(map(sum, t)) + (val("NET_OUT_BIAS") >> 2) for t in (low, top)]
 if min(map(min, low)) < -32768 or max(map(max, top)) > 32767:
     raise SystemExit("net_pack.py: a product does not fit a word")
@@ -31,6 +37,7 @@ if total[0] < -32768 or total[1] > 32767:
 pack = lambda v: ["0x%08xu" % (sum(x << (24 - 8 * i) for i, x in enumerate(v[j:j + 4])) & 0xffffffff) for j in range(0, H, 4)]
 print("/* Packed by tools/net_pack.py from weights with sha256\n * %s; do not edit. */" % hashlib.sha256(raw).hexdigest())
 print("#define NET_H %d\n#define NET_Q %d\n#define NET_OUT_BIAS %d" % (H, val("NET_Q"), val("NET_OUT_BIAS")))
+print("#define NET_SQUARE %d" % ("NET_SQUARE" in flags))
 print("#define NET_START %s" % ", ".join(pack([b + o for b, o in zip(bias, offset)])))
 print("#define NET_OUT { %s }, \\\n    { %s }" % tuple(", ".join(map(str, o)) for o in out))
 print("#define NET_OFFSET %s" % ", ".join(map(str, offset)))

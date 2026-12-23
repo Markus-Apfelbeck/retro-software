@@ -60,6 +60,16 @@ short net_out_bias = NET_OUT_BIAS >> 2;
 
 int eval_net = 0;
 
+/* A clipped sum's part of the total, in 1/8 centipawn, rounded down; the weights are in 1/256 of 1/32 centipawn. In a
+ * squared network the clipped sum counts squared, divided by its clip. */
+static int product(int w, int x)
+{
+    int unit = NET_SQUARE ? 1024 * NET_Q : 1024, y = w * (NET_SQUARE ? x * x : x) + unit / 2;
+    if (x == 0)                     /* most of the table; saves a 68000 its division */
+        return 0;
+    return y >= 0 ? y / unit : -((unit - 1 - y) / unit);
+}
+
 void net_init(void)
 {
     int v, p, s, i, k;
@@ -71,10 +81,10 @@ void net_init(void)
             net_square[s] = (u32)(((s + (s & 7)) >> 1) * (int)sizeof net_in[0]);
     for (v = 0; v < 2; v++)
         for (i = 0; i < NET_H; i++)
-            for (k = 0; k < 256; k++) {         /* the weights are in 1/256 of 1/32 centipawn */
+            for (k = 0; k < 256; k++) {
                 int x = k - net_offset[i];
                 x = x < 0 ? 0 : x > NET_Q ? NET_Q : x;
-                net_product[v * NET_H + i][k] = (short)((net_weight[v][i] * x + 512) >> 10);
+                net_product[v * NET_H + i][k] = (short)product(net_weight[v][i], x);
             }
     for (i = 0; i < RING; i++)
         net_ring[i].key[0] = net_ring[i].key[1] = 0;
