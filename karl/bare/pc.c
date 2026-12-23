@@ -10,6 +10,9 @@
  * After a reset the caches are off and all memory is uncacheable (Intel Architecture Software Developer's Manual,
  * volume 3, 11.10; cited after PPRO-CORE); no BIOS has changed that here, so the program does: every address is written back
  * (IA32_MTRR_DEF_TYPE = 806h) and CR0's CD and NW are cleared. Not for a PC with devices in its memory's range.
+ *
+ * KARL_PAGING: the memory is reached through pages of 4 KB, each at its own address, as a program under Windows NT reaches
+ * it. Then the processor's 32 and 64 translation entries (IA SDM volume 3, table 11-1) count: without paging no access misses them.
  * Our own code, MIT licence.
  */
 #include "sys.h"
@@ -58,6 +61,19 @@ void start(unsigned from, unsigned to, char *line)
     argv[0] = name;
     top = from;
     end = to - STACK;
+#ifdef KARL_PAGING
+    {   /* one table of 1,024 pages for each 4 MB, behind the program; then the directory */
+        unsigned *entry = (unsigned *)top, *directory, pages = (to + 4095) >> 12, tables = (pages + 1023) >> 10, i;
+        for (i = 0; i < tables * 1024; i++)
+            entry[i] = i < pages ? i << 12 | 7 : 0;             /* present, writable, for users */
+        directory = entry + tables * 1024;
+        for (i = 0; i < 1024; i++)
+            directory[i] = i < tables ? (unsigned)(entry + i * 1024) | 7 : 0;
+        top = (unsigned)(directory + 1024);
+        __asm__ volatile("movl %0, %%cr3; movl %%cr0, %%eax; orl $0x80000000, %%eax; movl %%eax, %%cr0; jmp 1f; 1:"
+                         : : "r"(directory) : "eax", "memory");
+    }
+#endif
     while (line && *line && argc < 63) {
         while (*line == ' ')
             *line++ = 0;

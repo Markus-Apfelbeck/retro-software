@@ -86,9 +86,10 @@ because the place of the code alone moves them by up to 2 %.
 | + captures kind by kind | 1,902 | 33 | 1,740 | 1,830 |
 | + the quiescence search's next capture without jumps | 1,892 | 32 | 1,720 | 1,790 |
 
-The second model is the clock of the project's own emulated Pentium Pro, written from the same manual by someone else;
-its reading is provisional. Both columns are means of four orders of linking. The two were compared on small loops,
-which corrected two rules of `p6sim`. Both are calculations.
+The second model is the clock of the project's own emulated Pentium Pro, written from the same manual by someone else.
+Both columns are means of four orders of linking. The two were compared on small loops, which corrected two rules of
+`p6sim`. Both are calculations. Neither column has paging: with pages of 4 KB, as a program under Windows NT has them,
+the last line's program takes about 13 clocks a node more on the second model with the 8 MB hash table.
 
 On a processor of today (Core i9-13900T, shared with other work) ten runs of `bench 12` took 3.5 s in the middle at the
 start and 2.6 s after the fourth line of the table. The single runs of one program differed by almost a factor of two,
@@ -98,8 +99,10 @@ so this shows the direction and no more.
 
 The UCI option `Hash` sets it, 1 to 256 MB, 8 MB unless told otherwise; `HashKB` does the same in kilobytes. A larger
 table saves nodes only in long searches: `bench 13` takes 6.95 million nodes with 8 MB, 6.56 with 16, 6.44 with 32 and
-6.65 with 64; `bench 11` saves 0.2 % with 32 MB. What a larger table costs in missed address translations
-has not been measured yet, so the default stays.
+6.65 with 64; `bench 11` saves 0.2 % with 32 MB. A larger table costs little time a node: on the second
+model with pages of 4 KB, the search of `bench 9` takes 1,954 clocks a node with 8 MB, 1,955 with 16 and 1,959 with 32
+(one order of linking; without pages 1,941 with each). Clearing it for a new game takes about 0.15 s with 8 MB and 0.54 s
+with 32 on that model. The default stays 8 MB, because no match has shown a gain yet.
 
 ## What it does not do yet
 
