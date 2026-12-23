@@ -12,7 +12,10 @@ PieceSquare piece_sq[16][128];
 u32 z_castle_lo[16], z_castle_hi[16];
 u32 z_ep_lo[8], z_ep_hi[8];
 u32 z_side_lo, z_side_hi;
+static const int knight_steps[8] = { 33, 31, 18, 14, -14, -18, -31, -33 };
+#define REACH_BIT(kind) ((1 << (kind)) | (1 << ((kind) + 8)))       /* of both colours */
 signed char dir_between[239];
+unsigned short reach[239];
 int phase_weight_of[16];
 
 /*
@@ -69,6 +72,17 @@ void init_tables(void)
     for (i = 0; i < 8; i++)
         for (k = 1; k < 8; k++)
             dir_between[queen_dirs[i] * k + 119] = (signed char)queen_dirs[i];
+    memset(reach, 0, sizeof reach);
+    for (i = 0; i < 239; i++)
+        if (dir_between[i])                     /* 15 and 17 are odd, 16 is even, 1 is the rank */
+            reach[i] = (dir_between[i] & 1) && dir_between[i] != 1 && dir_between[i] != -1
+                       ? REACH_BIT(BISHOP) | REACH_BIT(QUEEN) : REACH_BIT(ROOK) | REACH_BIT(QUEEN);
+    for (i = 0; i < 8; i++)
+        reach[knight_steps[i] + 119] |= REACH_BIT(KNIGHT);
+    reach[15 + 119] |= 1 << MAKE_PIECE(WHITE, PAWN);
+    reach[17 + 119] |= 1 << MAKE_PIECE(WHITE, PAWN);
+    reach[-15 + 119] |= 1 << MAKE_PIECE(BLACK, PAWN);
+    reach[-17 + 119] |= 1 << MAKE_PIECE(BLACK, PAWN);
 
     for (s = 0; s < 128; s++)
         castle_mask[s] = 15;

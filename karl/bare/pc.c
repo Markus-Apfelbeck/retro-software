@@ -5,7 +5,12 @@
  *   EBX  the end of the memory, also in ESP
  *   ECX  the command line, a string that ends in 0
  * Text goes through the first serial port (3F8h), polled. The program ends with HLT, its status in EAX. The clock is
- * the time stamp counter at KARL_HZ. The upper 8 MB are the stack's. Our own code, MIT licence.
+ * the time stamp counter at KARL_HZ. The upper 8 MB are the stack's.
+ *
+ * After a reset the caches are off and all memory is uncacheable (Intel Architecture Software Developer's Manual,
+ * volume 3, 11.10; cited after PPRO-CORE); no BIOS has changed that here, so the program does: every address is written back
+ * (IA32_MTRR_DEF_TYPE = 806h) and CR0's CD and NW are cleared. Not for a PC with devices in its memory's range.
+ * Our own code, MIT licence.
  */
 #include "sys.h"
 
@@ -18,7 +23,18 @@ int main(int argc, char **argv);
 void exit(int status);
 
 __asm__(".globl _start\n"
-        "_start: andl $-32, %esp\n"
+        "_start: movl %eax, %esi\n"
+        "    movl %ecx, %edi\n"
+        "    movl $0x2ff, %ecx\n"
+        "    movl $0x806, %eax\n"
+        "    xorl %edx, %edx\n"
+        "    wrmsr\n"
+        "    movl %cr0, %eax\n"
+        "    andl $0x9fffffff, %eax\n"
+        "    movl %eax, %cr0\n"
+        "    movl %esi, %eax\n"
+        "    movl %edi, %ecx\n"
+        "    andl $-32, %esp\n"
         "    subl $20, %esp\n"
         "    pushl %ecx\n"
         "    pushl %ebx\n"

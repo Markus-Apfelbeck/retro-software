@@ -56,7 +56,8 @@ FAULTS = [
     ("gen_captures", "moves.S", "cmpl    $CAPTURE+FROM(0x60), %ecx", 1, "cmpl    $CAPTURE+FROM(0x70), %ecx"),
     ("gen_captures", "moves.S", "cmpl    $CAPTURE+FROM(0x20), %ecx", 1, "cmpl    $CAPTURE+FROM(0x10), %ecx"),
     ("gen_captures", "moves.S", "TAKE    -31\n", 1, "TAKE    -33\n"),
-    ("gen_captures", "moves.S", "CAPRAY  -15, 14\n        CAPRAY  17, 15", 1, "CAPRAY  17, 15\n        CAPRAY  -15, 14"),
+    ("gen_captures", "moves.S", "CAPRAY  -15, 14\n        CAPRAY  17, 15", 1,
+     "CAPRAY  17, 15\n        CAPRAY  -15, 14"),
     ("gen_captures", "moves.S", "leal    TO(-(\\step))(%ecx,%ebx), %ebx", 1, "leal    (%ecx,%ebx), %ebx"),
     ("gen_captures", "moves.S", "cmpl    $1, 4*(\\step)(%edx) ", 1, "cmpl    $0, 4*(\\step)(%edx) "),
     ("gen_captures", "moves.S", "testl   $~64, %eax", 1, "testl   $~0, %eax"),
@@ -82,6 +83,29 @@ FAULTS = [
     ("unmake_move", "make.S", "movl    %ebx, B_KING(%esi,%ecx)", 1, "movl    %ebp, B_KING(%esi,%ecx)"),
     ("unmake_move", "make.S", "movl    %eax, B_PIDX(%esi,%ebx,4)       /*", 1, "/*"),
     ("unmake_move", "make.S", "subl    %ecx, %eax\n        movl    %ecx, B_SIDE", 1, "movl    %ecx, B_SIDE"),
+    ("check_info", "checks.S", "subl    %ebx, %edx\n        movl    B_SQ", 1,
+     "subl    %ebx, %edx\n        negl    %edx\n        movl    B_SQ"),
+    ("check_info", "checks.S", "cmpl    B_SIDE(%eax), %esi\n        jne     3f", 1, "cmpl    B_SIDE(%eax), %esi"),
+    ("check_info", "checks.S", "movl    %edx, CI_PIN_DIR(%ebp,%esi,4)", 1, "movl    %ecx, CI_PIN_DIR(%ebp,%esi,4)"),
+    ("check_info", "checks.S", "movl    %ebx, CI_CHECKER(%ebp)", 1, "movl    %edi, CI_CHECKER(%ebp)"),
+    ("check_info", "checks.S", "testl   %edx, %edx\n        je      .Lci_check", 1,
+     "testl   %edx, %edx\n        je      .Lci_on"),
+    ("gives_check", "checks.S", "cmpl    %edx, %ecx                      /* and", 1, "cmpl    %edx, %edx /* and"),
+    ("gives_check", "checks.S", "cmpl    B_SIDE-B_SQ(%esi), %edi\n        sete", 1,
+     "cmpl    B_SIDE-B_SQ(%esi), %edi\n        setne"),
+    ("gives_check", "checks.S", "cmpl    %ebx, %eax                      /* the square", 1,
+     "cmpl    %ebp, %eax /* the square"),
+    ("gives_check", "checks.S", "andl    $8, %ecx\n        orl     %edx, %ecx", 1,
+     "andl    $8, %edx\n        orl     %edx, %ecx"),
+    ("gives_check", "checks.S", "SYM(reach)+238(,%edx,4)", 1, "SYM(reach)+238(,%edx,2)"),
+    ("gives_check", "checks.S", "je      .Lgc_yes                        /* a knight", 1,
+     "je      .Lgc_from /* a knight"),
+    ("legal_filter", "checks.S", "cmpl    %ebp, %ecx\n        je      .Llf_test", 1,
+     "cmpl    %ebp, %ebx\n        je      .Llf_test"),
+    ("legal_filter", "checks.S", "cmovnel CI_PIN_SQ(%edx), %eax", 1, "cmovel  CI_PIN_SQ(%edx), %eax"),
+    ("legal_filter", "checks.S", "jae     .Llf_test", 1, "nop"),
+    ("legal_filter", "checks.S", "shrl    $1, %ebx                        /* none", 1, "shrl    $2, %ebx /* none"),
+    ("legal_filter", "checks.S", "movl    -4(%esi), %edx", 1, "movl    (%esi), %edx"),
 ]
 
 
@@ -110,8 +134,8 @@ def main():
             rest = [o for o in sorted(build.glob("*.o")) if o.name not in replaced and o.name not in skipped
                     and not o.name.startswith("bare-")]
             program = pathlib.Path(folder, "twins")
-            subprocess.run(compiler + ["-I", str(HERE), "-I", str(HERE / "c"), "-o", str(program), str(HERE / "tests/twins.c")]
-                           + [str(o) for o in rest + objects], check=True)
+            subprocess.run(compiler + ["-I", str(HERE), "-I", str(HERE / "c"), "-o", str(program),
+                                       str(HERE / "tests/twins.c")] + [str(o) for o in rest + objects], check=True)
             message = "ran to the end"
             try:
                 run = subprocess.run([program, str(HERE / "tests/perftsuite.epd"), "300"], capture_output=True, text=True,

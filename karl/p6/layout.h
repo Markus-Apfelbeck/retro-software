@@ -38,6 +38,13 @@
 #define U_PKEY 44
 #define U_ROOKF 52
 
+/* CheckInfo; c/movegen.c checks these. */
+#define CI_CHECKERS 0
+#define CI_CHECKER 4
+#define CI_NPINS 8
+#define CI_PIN_SQ 12
+#define CI_PIN_DIR 44
+
 #define KARL_LAYOUT(type, field, at) typedef char karl_layout_##type##_##field[offsetof(type, field) == (at) ? 1 : -1]
 #define KARL_LAYOUT_CHECKS \
     typedef char karl_layout_squares[offsetof(Board, squares) + SQ_MARGIN * sizeof(int) == B_SQ ? 1 : -1]; \

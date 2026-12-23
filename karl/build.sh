@@ -10,6 +10,7 @@
 #     Karl searches the tree it started from, those are the lines of Willi III.3, and the two files are compared;
 #   - the routines against their C with all arguments in random games (tests/twins.c), and faults planted in the
 #     routines, each of which that comparison must find (tests/faults.py);
+#   - the clock model against loops whose clocks the manual gives (tools/p6sim_test.py); no figure depends on it here;
 #   - the UCI dialogue against Willi, the engine Karl started from, built for this host: the same lines but for the
 #     name (test_uci.py);
 #   - if the cross compiler is installed (gcc-mingw-w64-i686), karl.exe: the system's calls come from win32/, and the
@@ -70,6 +71,9 @@ check build-check
 build-check/twins tests/perftsuite.epd 300
 CC32=$CC32 python3 -I -B tests/faults.py build-check > build-check/faults.txt || { cat build-check/faults.txt; exit 1; }
 tail -1 build-check/faults.txt
+"$CC" -O2 -Wall -Wextra -o build-check/p6sim tools/p6sim.c
+python3 -I -B tools/p6sim_test.py build-check/p6sim > build-check/p6sim.txt || { cat build-check/p6sim.txt; exit 1; }
+echo "p6sim: $(grep -c '^ok' build-check/p6sim.txt) loops within the manual's rules"
 
 make -s -C ../willi CC="$CC" B=../karl/build-willi CFLAGS="$STRICT"
 python3 -I -B test_uci.py build/karl "$NAME" build-willi/willi "$START" build/dialogue.txt > build/uci.txt || { cat build/uci.txt; exit 1; }

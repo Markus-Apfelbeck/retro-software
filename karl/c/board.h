@@ -147,6 +147,9 @@ extern int phase_weight_of[16];
 
 /* Geometry tables, indexed by (to - from + 119). */
 extern signed char dir_between[239];    /* unit step from 'from' towards 'to', or 0 */
+/* reach[to - from + 119]: bit p is set if piece p on 'from' attacks 'to' on an empty board; the kings are left out,
+ * for no king gives check. One test in place of the branches on a piece's kind, which are guessed badly. */
+extern unsigned short reach[239];
 
 void init_tables(void);
 int set_fen(Board *b, const char *fen);  /* 0 on success, -1 on a malformed FEN */

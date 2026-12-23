@@ -18,7 +18,7 @@ CASES = [
     ("multiplications", "imull %eax, %eax\n", 3.95, 4.1, "latency 4"),
     ("a chain of loads", "movl (%esi), %esi\n", 2.95, 3.1, "latency 3"),
     ("two loads", "movl (%esi), %eax\nmovl (%esi), %ebx\n", 1.95, 2.1, "one load port"),
-    ("store and load again", "movl %eax, (%esi)\nmovl (%esi), %eax\n", 3.9, 6, "the store's data"),
+    ("store and load again", "movl %eax, (%esi)\nmovl (%esi), %eax\n", 2.9, 3.2, "the store's data, in its own clock (table 2-1, note 2)"),
     ("narrow store, wide load", "movb %al, (%esi)\nmovl (%esi), %eax\n", 6, 20, "waits until the store has retired"),
     ("partial register", "movb $1, %al\naddl %eax, %ebx\n", 7, 16, "waits until AL's write retires (3-7)"),
     ("cleared first", "xorl %eax, %eax\nmovb $1, %al\naddl %eax, %ebx\n", 1, 2, "no stall after XOR (3-8)"),
@@ -27,6 +27,7 @@ CASES = [
     ("jumps, taken", "jmp 1f\n.p2align 4\n1:\n", 1.95, 2.6, "one clock lost for each (2-9)"),
     ("jumps, eight in a block", "jmp 1f\n1:\n", 3, 8, "more than the four entries of a set"),
     ("branch, never taken", "testl %esp, %esp\nje 1f\n1:\n", 0.95, 1.3, "guessed"),
+    ("branch back, never taken", "1:\ntestl %esp, %esp\nje 1b\n", 0.95, 1.5, "guessed wrong once, then known (2-9)"),
     ("branch, random", "imull $1103515245, %edi\naddl $12345, %edi\nmovl %edi, %eax\nshrl $30, %eax\ntestl $1, %eax\nje 1f\n"
      "nop\n1:\n", 9, 22, "half of the guesses wrong at 10 to 15 clocks, and the chain"),
     ("calls and returns", "call 9f\n", 2, 8, "the return stack"),

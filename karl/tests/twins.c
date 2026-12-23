@@ -1,7 +1,7 @@
 /*
  * twins.c -- calls the assembly routines beside their C with every argument, on the positions of random games.
  *
- *   twins POSITIONS-FILE [GAMES [SEED]]
+ *   twins POSITIONS-FILE [GAMES [SEED]]        ("-": the positions come from the standard input)
  *
  * Linked with the check build (asm.h: KARL_ASM_CHECK), whose routines stop the program at the first difference. A search
  * asks for few promotions, few captures en passant and few bounds; this program asks for all of them. The file holds
@@ -79,7 +79,7 @@ int main(int argc, char **argv)
     static char lines[256][128];
     int games = argc > 2 ? atoi(argv[2]) : 200, count = 0, g;
     unsigned long positions = 0;
-    FILE *f = argc > 1 ? fopen(argv[1], "r") : 0;
+    FILE *f = argc < 2 ? 0 : strcmp(argv[1], "-") == 0 ? stdin : fopen(argv[1], "r");
 
     if (!f)
         return 2;
@@ -99,12 +99,15 @@ int main(int argc, char **argv)
             continue;
         for (ply = 0; ply < 120; ply++) {
             u32 moves[MAX_MOVES];
-            int n;
+            int n, i;
             position(&b);
             positions++;
-            n = gen_legal(&b, moves);
+            n = gen_legal(&b, moves);           /* check_info() and legal_filter() */
             if (!n)
                 break;
+            for (i = 0; i < n; i++)
+                (void)gives_check(&b, moves[i]);
+            calls += (unsigned long)n + 2;
             make_move(&b, moves[number() % (unsigned)n]);
         }
     }

@@ -341,7 +341,9 @@ static int branch(u32 at, u32 end, int cond, int taken, u32 target, int is_call,
     else r = cond || is_call < 2 ? 1 : 2;       /* an indirect branch without an entry is a wrong guess */
     if (is_call) rsb[rsb_top++ & 15] = end;
     if (is_ret) rsb_top--;
-    if (!hit && taken) {                        /* a taken branch gets an entry (assumed) */
+    /* "Once the branch is executed, the BTB is updated" (p. 2-9). One not taken and guessed so is as well off without an
+     * entry (the Pentium's rule, p. 2-3; for this processor assumed). */
+    if (!hit && (taken || r == 2)) {
         w = v;
         memset(&btb[set][w], 0, sizeof btb[set][w]);
         memset(btb[set][w].count, 2, 16);
@@ -513,14 +515,16 @@ static u64 load(u32 a, int n, u64 ready, int old, u64 not_before, u64 *r)
     u64 at = rename_uop(old, not_before) + 2, done = 0;
     int i;
     if (at < ready) at = ready;
-    if (at < st_addr) at = st_addr;         /* assumed: the addresses of the stores before it are known */
+    /* A load may start in the clock of the store that it reads (table 2-1, notes 2 and 3). Assumed: it waits until the
+     * addresses of all stores before it are known. */
+    if (at + 1 < st_addr) at = st_addr - 1;
     for (i = 1; i <= 16; i++) {
         unsigned k = (st_i - i) & 15;
         if (!st[k].n || st[k].commit <= at) continue;
         if (a < st[k].a + st[k].n && st[k].a < a + n) {
             if (a == st[k].a && n <= st[k].n) {
                 at = dispatch(2, at);
-                done = (at > st[k].std ? at : st[k].std) + 3;
+                done = (at + 1 > st[k].std ? at + 1 : st[k].std) + 2;
             } else {                        /* other size or place: wait until the store has reached the cache */
                 at = st[k].commit + 1;
                 cur->stall++;

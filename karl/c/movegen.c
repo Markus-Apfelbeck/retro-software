@@ -33,45 +33,29 @@ void check_info_c(const Board *b, CheckInfo *ci)
 {
     int us = b->side, them = us ^ 1;
     int k = b->king[us];
-    int i, t, p, own;
+    int i, t, own;
     const int *sq = SQUARES(b);
 
     ci->checkers = 0;
     ci->npins = 0;
 
-    /* Contact checks: pawn and knight. */
-    if (us == WHITE) {
-        t = k + 15; if (sq[t] == MAKE_PIECE(BLACK, PAWN)) ci->checkers++, ci->checker = t;
-        t = k + 17; if (sq[t] == MAKE_PIECE(BLACK, PAWN)) ci->checkers++, ci->checker = t;
-    } else {
-        t = k - 15; if (sq[t] == MAKE_PIECE(WHITE, PAWN)) ci->checkers++, ci->checker = t;
-        t = k - 17; if (sq[t] == MAKE_PIECE(WHITE, PAWN)) ci->checkers++, ci->checker = t;
-    }
-    p = MAKE_PIECE(them, KNIGHT);
-    for (i = 0; i < 8; i++) {
-        t = k + knight_steps[i];
-        if (sq[t] == p)
-            ci->checkers++, ci->checker = t;
-    }
-
     /*
-     * Slider checks and pins, from the enemy sliders' side: a slider on a line through the
-     * king that it moves along gives check if nothing stands between, and pins the piece
-     * between if that is the only one and ours. A slider behind another piece of its own or
-     * behind two pieces does neither. Most sliders are on no line through the king, which
-     * one table read tells, so this costs less than walking the eight rays from the king
-     * (and finds the same checks and pins; their order in CheckInfo carries no meaning,
-     * and 'checker' is read only when there is exactly one).
+     * Checks and pins, from the enemy pieces' side: one that would attack the king on an empty board gives check if
+     * nothing stands between, and pins the piece between if that is the only one and ours. A slider behind another
+     * piece of its own or behind two pieces does neither. Most pieces do not reach the king's square, which one table
+     * read tells. The order of checks and pins in CheckInfo carries no meaning, and 'checker' is read only when there
+     * is exactly one.
      */
     for (i = 0; i < b->pcount[them]; i++) {
-        int s = b->plist[them][i], kind = KIND(sq[s]), d, between;
-        if (kind < BISHOP || kind > QUEEN)
+        int s = b->plist[them][i], d, between;
+        if (!((reach[k - s + 119] >> sq[s]) & 1))
             continue;
         d = dir_between[s - k + 119];       /* unit step from the king towards s, or 0 */
-        if (d == 0)
+        if (d == 0) {                       /* a knight */
+            ci->checkers++;
+            ci->checker = s;
             continue;
-        if (kind != QUEEN && (kind == BISHOP) != (d == 15 || d == -15 || d == 17 || d == -17))
-            continue;
+        }
         own = NO_SQ;
         between = 0;
         for (t = k + d; t != s; t += d)
@@ -661,9 +645,10 @@ u32 parse_uci_move(Board *b, const char *s)
  */
 int gives_check_c(Board *b, u32 m)
 {
+    const int *sq = SQUARES(b);
     int from = M_FROM(m), to = M_TO(m), us = b->side, ksq = b->king[us ^ 1];
-    int kind = M_PROMO(m) ? M_PROMO(m) : KIND(SQUARES(b)[from]);
-    int d, t, p, diff;
+    int piece = M_PROMO(m) ? MAKE_PIECE(us, M_PROMO(m)) : sq[from];
+    int d, t, p;
 
     if (M_FLAGS(m) & (F_CASTLE | F_EP)) {
         int r;
@@ -672,33 +657,15 @@ int gives_check_c(Board *b, u32 m)
         unmake_move(b);
         return r;
     }
-    /* Direct check. */
-    diff = ksq - to;
-    switch (kind) {
-    case PAWN:
-        if (us == WHITE ? (diff == 15 || diff == 17) : (diff == -15 || diff == -17))
+    /* Direct check: the piece reaches the king from 'to', and nothing but the piece itself stood between. */
+    if ((reach[ksq - to + 119] >> piece) & 1) {
+        d = dir_between[ksq - to + 119];
+        if (d == 0)
+            return 1;                       /* a knight */
+        for (t = to + d; t != ksq && (sq[t] == EMPTY || t == from); t += d)
+            ;
+        if (t == ksq)
             return 1;
-        break;
-    case KNIGHT:
-        if (diff == 33 || diff == 31 || diff == 18 || diff == 14
-            || diff == -14 || diff == -18 || diff == -31 || diff == -33)
-            return 1;
-        break;
-    case BISHOP: case ROOK: case QUEEN:
-        d = dir_between[diff + 119];
-        if (d) {
-            int diagonal = (d == 15 || d == -15 || d == 17 || d == -17);
-            if (kind == QUEEN || (kind == BISHOP) == diagonal) {
-                for (t = to + d; t != ksq; t += d)
-                    if (SQUARES(b)[t] != EMPTY && t != from)
-                        break;
-                if (t == ksq)
-                    return 1;
-            }
-        }
-        break;
-    default:
-        break;
     }
     /* Discovered check: 'from' on a line to the king, left by the move, with nothing between
      * it and the king and one of our sliders of the line's kind behind it. */
@@ -706,12 +673,66 @@ int gives_check_c(Board *b, u32 m)
     if (d == 0 || dir_between[ksq - to + 119] == d)
         return 0;
     for (t = from + d; t != ksq; t += d)
-        if (SQUARES(b)[t] != EMPTY)
+        if (sq[t] != EMPTY)
             return 0;
-    for (t = from - d; ; t -= d)
-        if ((p = SQUARES(b)[t]) != EMPTY) {
-            int k = KIND(p), diagonal = (d == 15 || d == -15 || d == 17 || d == -17);
-            return COLOUR(p) == us && (k == QUEEN || k == (diagonal ? BISHOP : ROOK));
-        }
-    return 0;
+    for (t = from - d; (p = sq[t]) == EMPTY; t -= d)
+        ;
+    /* two steps along the line: only a slider of that kind reaches so far (and the margin is no piece) */
+    return (int)((reach[2 * d + 119] >> p) & 1) && COLOUR(p) == us;
 }
+
+#if defined(KARL_ASM_CHECKS)
+#include <stddef.h>
+#include "p6/layout.h"
+KARL_LAYOUT(CheckInfo, checkers, CI_CHECKERS);
+KARL_LAYOUT(CheckInfo, checker, CI_CHECKER);
+KARL_LAYOUT(CheckInfo, npins, CI_NPINS);
+KARL_LAYOUT(CheckInfo, pin_sq, CI_PIN_SQ);
+KARL_LAYOUT(CheckInfo, pin_dir, CI_PIN_DIR);
+#endif
+
+#if defined(KARL_ASM_CHECKS) && defined(KARL_ASM_CHECK)
+/* The routines of p6/checks.S beside their C. */
+static void stop_different(const Board *b, const char *routine, u32 m, int p6, int c)
+{
+    char fen[100], move[6];
+    get_fen(b, fen);
+    move_to_uci(m, move);
+    fprintf(stderr, "%s: %d, C %d, move %s, %s\n", routine, p6, c, m ? move : "none", fen);
+    abort();
+}
+
+void check_info(const Board *b, CheckInfo *ci)
+{
+    CheckInfo c;
+    int i, same;
+    check_info_c(b, &c);
+    check_info_p6(b, ci);
+    same = c.checkers == ci->checkers && c.npins == ci->npins && (c.checkers == 0 || c.checker == ci->checker);
+    for (i = 0; same && i < c.npins; i++)
+        same = c.pin_sq[i] == ci->pin_sq[i] && c.pin_dir[i] == ci->pin_dir[i];
+    if (!same)
+        stop_different(b, "check_info", 0, ci->checkers * 100 + ci->npins, c.checkers * 100 + c.npins);
+}
+
+int gives_check(Board *b, u32 m)
+{
+    int c = gives_check_c(b, m), p6 = gives_check_p6(b, m);
+    if (!p6 != !c)
+        stop_different(b, "gives_check", m, p6, c);
+    return p6;
+}
+
+int legal_filter(Board *b, const CheckInfo *ci, const u32 *pseudo, int n, u32 *moves)
+{
+    u32 cm[MAX_MOVES], pm[MAX_MOVES];
+    int c = legal_filter_c(b, ci, pseudo, n, cm), p6 = legal_filter_p6(b, ci, pseudo, n, pm), i;
+    for (i = 0; i < c && p6 == c; i++)
+        if (cm[i] != pm[i])
+            stop_different(b, "legal_filter", pm[i], i, i);
+    if (p6 != c)
+        stop_different(b, "legal_filter", 0, p6, c);
+    memcpy(moves, pm, (size_t)p6 * sizeof pm[0]);
+    return p6;
+}
+#endif

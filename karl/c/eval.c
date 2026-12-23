@@ -219,10 +219,7 @@ u32 file_nibbles[256];
  * partial sums never carry into the next nibble. */
 static KARL_INLINE int nibble_sum(u32 x)
 {
-    x += x >> 16;
-    x += x >> 8;
-    x += x >> 4;
-    return (int)(x & 15);
+    return (int)((x * 0x11111111) >> 28);       /* the top nibble of the product is the sum of all; one multiplication */
 }
 
 /* king_dist[x - y + 119]: the king's distance (max of file and rank distance) between 0x88
@@ -282,17 +279,19 @@ void eval_init(void)
  */
 typedef struct {
     u32 lo, hi;                 /* pawn key; valid only if 'used' */
-    int mg, eg;                 /* pawn terms, White minus Black */
-    unsigned char files[2];     /* bit f: the side has a pawn on file f */
-    unsigned char used;
-    unsigned char npass[2];     /* passed pawns per side ... */
+    short mg, eg;               /* pawn terms, White minus Black */
     /* What the pawns and the kings' squares give together, for the kings that asked last: a king moves seldom, and
-     * the terms are most of the evaluation's work. No square is 255. The words above and these are one cache line. */
-    unsigned char kings[2];
-    unsigned char spare;
+     * the terms are most of the evaluation's work. No square is 255. */
     short king_mg, king_eg;     /* White minus Black */
-    unsigned char passer[2][8]; /* ... and the passed pawns' squares */
-    u32 fill[4];                /* to 64 bytes: two lines */
+    unsigned char kings[2];
+    unsigned char used;
+    unsigned char spare;
+    unsigned char npass[2];     /* passed pawns per side */
+    short spare2;
+    u32 no_pawn[2];             /* 0xF in nibble f: the side has no pawn on file f (as the board's rook_files) */
+    /* 32 bytes, a line of the Pentium Pro's cache: a hit reads no more */
+    unsigned char passer[2][8]; /* the passed pawns' squares */
+    u32 fill[4];
 } PawnEntry;
 
 #define PAWN_TABLE KARL_PAWN_ENTRIES
@@ -324,7 +323,7 @@ static void pawn_fill_c(const Board *b, PawnEntry *e)
             }
         }
         n[c] = k;
-        e->files[c] = (unsigned char)files;
+        e->no_pawn[c] = file_nibbles[~files & 0xff];
         e->npass[c] = 0;
     }
     /* Each side's terms summed, then added for White and subtracted for Black (15 Dec
@@ -817,43 +816,22 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
     eg += pe->king_eg;
 
     /*
-     * The side terms, summed per side and added or subtracted once: until 15 Dec 2026
-     * each term was multiplied by the side's sign, a 32-bit multiply per term on the 68040
-     * (and n x weight where n, the rooks on a file kind, is almost always 1). Same sums.
+     * Rooks on files without own pawns: open, or half-open against enemy pawns. The board keeps a 4-bit count of rooks
+     * per file (rook_files), the pawn table a nibble mask of the files without pawns. The numbers are multiplied by the
+     * weights without asking whether they are 0 or 1: on this processor a multiplication is done in 4 clocks and can
+     * overlap the next one (Table 2-1 of the manual), and a wrong guess costs 10 to 15.
      */
-    for (c = 0; c < 2; c++) {
-        int o = c ^ 1, smg = 0, seg = 0;
-        /*
-         * Rooks on files without own pawns: open, or half-open against enemy pawns. The
-         * board keeps a 4-bit count of rooks per file (rook_files); the files that score are
-         * a mask from the pawn table, widened to a nibble mask by file_nibbles[]; the rooks
-         * on them are the sum of the masked nibbles. Until 15 Dec 2026 this scanned the
-         * piece list for rooks: 36 % of evaluate()'s time. Same sum, cut work.
-         */
-        if (b->rook_files[c]) {
-            int own = pe->files[c], their = pe->files[o];
-            int n_open = nibble_sum(b->rook_files[c] & file_nibbles[~(own | their) & 0xff]);
-            int n_half = nibble_sum(b->rook_files[c] & file_nibbles[~own & their & 0xff]);
-            if (n_open) {
-                smg += n_open == 1 ? W.rook_open_mg : n_open * W.rook_open_mg;
-                seg += n_open == 1 ? W.rook_open_eg : n_open * W.rook_open_eg;
-            }
-            if (n_half) {
-                smg += n_half == 1 ? W.rook_half_mg : n_half * W.rook_half_mg;
-                seg += n_half == 1 ? W.rook_half_eg : n_half * W.rook_half_eg;
-            }
-        }
-        if (eval_bishop_pair && b->count[MAKE_PIECE(c, BISHOP)] >= 2) {
-            smg += W.bishop_pair_mg;
-            seg += W.bishop_pair_eg;
-        }
-        if (c == WHITE) {
-            mg += smg;
-            eg += seg;
-        } else {
-            mg -= smg;
-            eg -= seg;
-        }
+    {
+        u32 wfree = b->rook_files[WHITE] & pe->no_pawn[WHITE], bfree = b->rook_files[BLACK] & pe->no_pawn[BLACK];
+        int n_open = nibble_sum(wfree & pe->no_pawn[BLACK]) - nibble_sum(bfree & pe->no_pawn[WHITE]);
+        int n_half = nibble_sum(wfree) - nibble_sum(bfree) - n_open;
+        mg += n_open * W.rook_open_mg + n_half * W.rook_half_mg;
+        eg += n_open * W.rook_open_eg + n_half * W.rook_half_eg;
+    }
+    if (eval_bishop_pair) {
+        int pairs = (b->count[MAKE_PIECE(WHITE, BISHOP)] >= 2) - (b->count[MAKE_PIECE(BLACK, BISHOP)] >= 2);
+        mg += pairs * W.bishop_pair_mg;
+        eg += pairs * W.bishop_pair_eg;
     }
 
     /*

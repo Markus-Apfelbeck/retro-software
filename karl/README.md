@@ -13,7 +13,9 @@ be laid out for this processor. So far the two engines search the same tree, nod
 | `c/`, `uci/` | the engine and its UCI program, strict C89, for 32 and 64 bits |
 | `p6/` | the hot paths in assembly for the Pentium Pro (below) |
 | `win32/` | what the Windows program asks of its system |
-| `tests/` | the signatures and the program that checks them |
+| `bare/` | the few functions the engine needs in place of a C library and a system, for the clock model and a bare PC |
+| `tests/` | the signatures, the comparison of assembly and C, and the planted faults |
+| `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts |
 
 **In development: nothing has been released.** The versions are in `CHANGELOG.md`.
 
@@ -39,8 +41,12 @@ it.
 - **Processor.** The program is compiled for the Pentium Pro (`-march=pentiumpro`), which has neither MMX nor SSE. The
   build disassembles its objects and fails if one of those instructions is in them.
 - **Search.** Every line of `tests/signatures.json`: 33 benches with different options, the perft suite, the tree
-  self-test and the search's A/B test, in a 64-bit and in the 32-bit build. A node that differs is a failure. The lines
-  are those of Willi III.3 (`../willi/tests/signatures.json`), and the build compares the two files.
+  self-test and the search's A/B test, in four builds: the C alone in 64 and in 32 bits, the program with its assembly,
+  and the check build below. A node that differs is a failure. The lines are those of Willi III.3
+  (`../willi/tests/signatures.json`), and the build compares the two files.
+- **Assembly.** A check build runs every assembly routine beside its C on each call and stops at the first difference.
+  `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 80 faults in
+  the assembly, one at a time, and each must be found.
 - **Dialogue.** `test_uci.py` gives Karl and Willi, built for the host, the same UCI lines. The answers must be the same
   except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
   of line end, a time limit, the signal to move now, and the end of the input.
@@ -53,27 +59,33 @@ ends.
 
 ## C and assembly
 
-The C is the specification. The parts that take most of the time are to get twins in assembly, written for the Pentium
-Pro, one switch per routine. Each twin has to give the C's result on every call, so that the nodes stay the same. None
-exists yet:
+The C is the specification. The parts that take most of the time have twins in assembly, written for the Pentium Pro,
+one switch per routine (`c/asm.h`). Each twin gives the C's result on every call, so the nodes stay the same.
 
-| Part | Runs as | Share of the instructions | Share of the clocks, calculated |
+| Part | Runs as |
+|---|---|
+| exchange evaluation, attacked pieces, attack test | assembly (`p6/exchange.S`) |
+| captures and move generation | assembly (`p6/moves.S`); castling in C |
+| make and unmake a move | assembly (`p6/make.S`); castling, en passant, promotions and double steps in C |
+| checks, pins, the legal moves out of check | assembly (`p6/checks.S`); evasions and more than one pin in C |
+| evaluation | C, arranged for this processor |
+| search, quiescence, choice of the next move, hash table | C |
+
+Counted and calculated on 23 Dec 2026 with `tools/p6sim.c` for the 41,341 nodes of `bench 5`. The instructions are
+exact. The clocks and wrong guesses are the model's: they follow Intel's optimisation manual (242816-003, 1997) and
+published measurements, and no real Pentium Pro has confirmed them. The clocks are the mean of four orders of linking,
+because the place of the code alone moves them by up to 2 %.
+
+| Step | Instructions a node | Wrong guesses a node, model | Clocks a node, model |
 |---|---|---|---|
-| search, with the choice of the next move | C | 17 % | 18 % |
-| move generation | C | 15 % | 15 % |
-| exchange evaluation | C | 14 % | 14 % |
-| attacked pieces: can one be won | C | 16 % | 13 % |
-| evaluation, with pawns and king-and-pawn endings | C | 12 % | 12 % |
-| attack and legality tests | C | 10 % | 11 % |
-| make and unmake a move | C | 9 % | 9 % |
-| quiescence | C | 4 % | 5 % |
-| hash table | C | 1 % | 1 % |
-| sorting the moves | C | 1 % | 1 % |
+| the C it started from | 3,038 | 64 | 2,820 |
+| + exchanges in assembly | 2,527 | 50 | 2,370 |
+| + move generation, attack test, make and unmake; king terms kept with the pawns | 2,100 | 40 | 2,010 |
+| + checks and legality; evaluation without branches | 1,956 | 38 | 1,850 |
 
-Measured on 22 Dec 2026 in the 32-bit Linux build: 9.2 million instructions, followed one by one in 92 samples from a
-bench of 12 plies, 3,285 instructions a node. The clocks are calculated, not measured: 1.3 micro-operations an
-instruction and two of them a clock (assumed), 12 clocks for each branch a model of the Pentium Pro's predictor gets
-wrong, 5 for each miss in a model of its 8 KB instruction cache. Data caches and dependencies are left out.
+On a processor of today (Core i9-13900T, shared with other work) ten runs of `bench 12` took 3.5 s in the middle at the
+start and 2.6 s now. The single runs of one program differed by up to a factor of two, so this shows the direction and
+no more.
 
 ## What it does not do yet
 
