@@ -5,15 +5,18 @@ A version of Karl names a search, as Willi's do (`../willi/README.md`, "Versions
 ## In development, not released
 
 The starting point: the search of Willi III.3, node for node, as a 32-bit x86 console program for the Pentium Pro
-without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (tested on a Windows of today, not yet on Windows
-NT itself). The UCI name is "Karl", without a version number until the first release.
+without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (first run there on
+23 Dec 2026, on the project's emulated PC). The UCI name is "Karl", without a version number until the first release.
 
 - **Own sources.** The C, the UCI program and the tests are in this folder; Willi's 68000 routines and the settings for
   other machines are left out. The same nodes.
 - **Assembly for the Pentium Pro** (`p6/`): the exchange evaluation, the test for attacked pieces, the attack test, the
   captures and the move generator, make and unmake, the tests for checks and legality, the evaluation's common
-  way. The same nodes. Each routine has
-  its C twin beside it in a check build, and faults planted in it are found.
+  way. The same nodes. Each routine has its C twin beside it in a check build, and faults planted in it are found.
+- **Piece lists by kind.** A word a kind holds the list slots of its pieces, so that captures, pawns and threatened
+  pieces are gone through kind by kind. The order inside a kind is the old one, and the nodes are the same.
+- **The quiescence search's next capture** is looked for when it is wanted, without jumps, instead of sorting them all
+  first. The same order and nodes.
 - **C arranged for the Pentium Pro.** The pawn table keeps the king shield and the kings' distances to passed pawns for
   the kings that asked last; pawns are gathered as sets of ranks; the rook and bishop-pair terms are computed without
   branches; one table tells which piece reaches the king. The same values and nodes.

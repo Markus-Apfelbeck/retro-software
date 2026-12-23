@@ -22,7 +22,7 @@ be laid out for this processor. So far the two engines search the same tree, nod
 | Target | Status |
 |---|---|
 | Linux, 32 bits: `karl` | builds and is tested by `build.sh`, also in CI |
-| Windows NT 4.0, console: `karl.exe` | builds; CI tests it on Windows Server 2022. Not yet run on Windows NT 4.0 |
+| Windows NT 4.0, console: `karl.exe` | builds. Ran on Windows NT 4.0 (Service Pack 6) on the project's emulated Pentium Pro PC: `bench 4` and `bench 5` with the expected nodes and signatures, a short UCI dialogue. On Windows 11 the C and the assembly program give the signatures of `bench 8`, `11` and `12` and Linux's answers in a dialogue |
 | Windows NT 4.0, window | planned: a program of its own that talks to the console program |
 
 ## Build it
@@ -45,14 +45,14 @@ it.
   and the check build below. A node that differs is a failure. The lines are those of Willi III.3
   (`../willi/tests/signatures.json`), and the build compares the two files.
 - **Assembly.** A check build runs every assembly routine beside its C on each call and stops at the first difference.
-  `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 94 faults in
+  `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 102 faults in
   the assembly, one at a time, and each must be found.
 - **Dialogue.** `test_uci.py` gives Karl and Willi, built for the host, the same UCI lines. The answers must be the same
   except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
   of line end, a time limit, the signal to move now, and the end of the input.
 - **Windows NT 4.0.** `karl.exe` uses the C library that comes with NT, and `win32/system.c` supplies the clocks. It may
   import only the functions in `win32/imports.txt`, each of which was found in the DLLs of NT 4.0 with Service Pack 1.
-  The names are checked, not yet the behaviour on that system.
+  The build checks the names; the behaviour was seen in one run on NT 4.0 with Service Pack 6, on an emulated PC.
 
 When Karl first searches a tree of its own, it gets a version and signatures of its own, and the comparison with Willi
 ends.
@@ -76,21 +76,30 @@ exact. The clocks and wrong guesses are the model's: they follow Intel's optimis
 published measurements, and no real Pentium Pro has confirmed them. The clocks are the mean of four orders of linking,
 because the place of the code alone moves them by up to 2 %.
 
-| Step | Instructions a node | Wrong guesses a node | Clocks a node, `p6sim` | Clocks a node, second model |
+| Step | Instructions a node | Wrong guesses a node | Clocks a node on the model `p6sim` | Clocks a node on the second model |
 |---|---|---|---|---|
-| the C it started from | 3,038 | 64 | 2,820 | 3,020 |
-| + exchanges in assembly | 2,527 | 50 | 2,370 | 2,570 |
-| + move generation, attack test, make and unmake; king terms kept with the pawns | 2,100 | 40 | 2,010 | 2,130 |
-| + checks and legality; evaluation without branches | 1,956 | 38 | 1,850 | 1,950 |
-| + the evaluation's common way | 1,908 | 38 | 1,810 | 1,890 |
+| the C it started from | 3,038 | 64 | 2,820 | 3,080 |
+| + exchanges in assembly | 2,527 | 50 | 2,370 | 2,580 |
+| + move generation, attack test, make and unmake; king terms kept with the pawns | 2,100 | 40 | 2,010 | 2,150 |
+| + checks and legality; evaluation without branches | 1,956 | 38 | 1,850 | 1,980 |
+| + the evaluation's common way | 1,908 | 38 | 1,810 | 1,910 |
+| + captures kind by kind | 1,902 | 33 | 1,740 | 1,830 |
+| + the quiescence search's next capture without jumps | 1,892 | 32 | 1,720 | 1,790 |
 
 The second model is the clock of the project's own emulated Pentium Pro, written from the same manual by someone else;
-its reading is provisional and for one order of linking. The two were compared on small loops, which corrected two rules
-of `p6sim`. Both are calculations.
+its reading is provisional. Both columns are means of four orders of linking. The two were compared on small loops,
+which corrected two rules of `p6sim`. Both are calculations.
 
 On a processor of today (Core i9-13900T, shared with other work) ten runs of `bench 12` took 3.5 s in the middle at the
 start and 2.6 s after the fourth line of the table. The single runs of one program differed by almost a factor of two,
 so this shows the direction and no more.
+
+## The hash table's size
+
+The UCI option `Hash` sets it, 1 to 256 MB, 8 MB unless told otherwise; `HashKB` does the same in kilobytes. A larger
+table saves nodes only in long searches: `bench 13` takes 6.95 million nodes with 8 MB, 6.56 with 16, 6.44 with 32 and
+6.65 with 64; `bench 11` saves 0.2 % with 32 MB. What a larger table costs in missed address translations
+has not been measured yet, so the default stays.
 
 ## What it does not do yet
 

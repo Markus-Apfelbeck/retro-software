@@ -874,41 +874,37 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
         alpha = stand;
     best = stand;
     {
-        /* The order key: promotions (a capture first, the bigger victim first), then the
-         * victims from the queen down, each victim's attackers from the pawn up. Sorted in
-         * place by insertion, stable (the lists are short: a handful of moves). */
-        static const int victim_rank[8] = { 0, 5, 4, 3, 2, 1, 0, 0 };  /* by kind: Q 1st .. P 5th */
-        u32 moves[MAX_MOVES];
-        int keys[MAX_MOVES];
-        int j;
+        /*
+         * The order: the table's move first, if it is one of ours; then promotions (a capture first, the
+         * bigger victim first); then the victims from the queen down, each victim's attackers from the
+         * pawn up; equals as generated. An entry is this key above the move's index, so that no two are
+         * equal. The first of the rest is looked for only when it is wanted: many nodes end before the
+         * last capture, and which one is first cannot be guessed (conditional moves, no jumps).
+         */
+        /* 16 times a victim's place, the queen 1st, the pawn 5th; en passant finds an empty square */
+        static const int victim_rank[8] = { 5 * 16, 5 * 16, 4 * 16, 3 * 16, 2 * 16, 1 * 16, 0, 0 };
+        const int *sq = SQUARES(B);
+        u32 moves[MAX_MOVES], order[MAX_MOVES];
+        int left;
 
         n = gen_pseudo_captures(B, moves);
         for (i = 0; i < n; i++) {
             u32 m = moves[i];
-            int key;
+            int key = victim_rank[KIND(sq[M_TO(m)])] + KIND(sq[M_FROM(m)]);
             if (M_PROMO(m))
-                key = (M_FLAGS(m) & F_CAPTURE) ? 8 - KIND(SQUARES(B)[M_TO(m)]) : 8;
-            else
-                key = 16 * victim_rank[(M_FLAGS(m) & F_EP) ? PAWN : KIND(SQUARES(B)[M_TO(m)])]
-                    + KIND(SQUARES(B)[M_FROM(m)]);
-            for (j = i; j > 0 && keys[j - 1] > key; j--) {
-                moves[j] = moves[j - 1];
-                keys[j] = keys[j - 1];
-            }
-            moves[j] = m;
-            keys[j] = key;
+                key = (M_FLAGS(m) & F_CAPTURE) ? 8 - KIND(sq[M_TO(m)]) : 8;
+            key = m == ttmove ? 0 : key;
+            order[i] = ((u32)key << 8) | (u32)i;
         }
-        if (ttmove)
-            /* the table's move first (only if it is one of ours: a capture or promotion) */
-            for (i = 1; i < n; i++)
-                if (moves[i] == ttmove) {
-                    for (j = i; j > 0; j--)
-                        moves[j] = moves[j - 1];
-                    moves[0] = ttmove;
-                    break;
-                }
-        for (i = 0; i < n; i++) {
-            u32 m = moves[i];
+        for (left = n; left > 0; ) {
+            u32 m, first = order[0];
+            int at = 0;
+            for (i = 1; i < left; i++) {
+                at = order[i] < first ? i : at;
+                first = order[i] < first ? order[i] : first;
+            }
+            order[at] = order[--left];
+            m = moves[first & 255];
             if (!M_PROMO(m) && m != ttmove) {
                 int victim = (M_FLAGS(m) & F_EP) ? PAWN : KIND(SQUARES(B)[M_TO(m)]);
                 /* Delta pruning: even winning this victim cleanly cannot lift the score to
