@@ -5036,7 +5036,8 @@ def main_68000(m68k):
             f.write(to68000.translate(text, name, spare, rebase.get(name)))
     import net000                                       # written in the assembler's own syntax
     with open(os.path.join(out, "net.s"), "w") as f:
-        f.write(net000.text(LAYOUT))
+        width = open(os.path.join(os.path.dirname(M68K), "c", "net_weights.h")).read().split("#define NET_H ")[1].split()[0]
+        f.write(net000.text(LAYOUT, int(width)))
     T68000 = False
 
 

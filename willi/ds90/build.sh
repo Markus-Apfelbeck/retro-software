@@ -8,12 +8,12 @@
 # it stays under 200 (tests/run.sh checks it).
 A=-DASM68K
 S="gencap enprise seeatt makemove genfull evaluate attacked givescheck seege"
-S="$S pawnfill qsearch checkinfo legalnic legalfilt sortstable pickcap pickquiet mobscan"
+S="$S pawnfill qsearch checkinfo legalnic legalfilt sortstable pickcap pickquiet mobscan net"
 case "$1" in
 check)	A="-DASM68K -DASM68K_CHECK" ;;
 c)	A= S= ;;
 esac
-E="dnixport board movegen perft see eval eval_tuned kpk_data tt search"
+E="dnixport board movegen perft see eval eval_tuned net kpk_data tt search"
 for f in $E uci main regis san game dchess
 do
 	echo "== $f"

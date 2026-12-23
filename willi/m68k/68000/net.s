@@ -12,20 +12,22 @@ _net_eval_68k_r:
 	cmpb 1047(a4),d0
 	jeq _evaluate_hand_68k_r
 	moveml #<d4,d5,d6,d7,a3,a5,a6>,-(a7)
-	lea _net_key,a3
 | the place of the board's own ply: does it hold already?
+	lea _net_ring,a3
 	moveq #0,d6
 	movw 1674(a4),d6
 	movl d6,d0
 	andw #127,d0
-	lslw #3,d0
+	lslw #6,d0
 	lea 0(a3,d0),a0
 	movl 1572(a4),d1
 	movl 1576(a4),d2
 	cmpl (a0),d1
 	jne Lnt_new
 	cmpl 4(a0),d2
-	jeq Lnt_out
+	jne Lnt_new
+	addql #8,a0
+	jra Lnt_out
 Lnt_new:
 	movl d1,(a0)+
 	movl d2,(a0)
@@ -41,13 +43,13 @@ Lnt_back:
 	addqw #1,d7
 	movl d6,d0
 	andw #127,d0
-	lslw #3,d0
-	lea 0(a3,d0),a0
+	lslw #6,d0
+	lea 0(a3,d0),a6
 	movl 24(a5),d1
-	cmpl (a0)+,d1
+	cmpl (a6)+,d1
 	jne Lnt_older
 	movl 28(a5),d1
-	cmpl (a0),d1
+	cmpl (a6)+,d1
 	jeq Lnt_step
 Lnt_older:
 	cmpw #12,d7
@@ -58,29 +60,34 @@ Lnt_count:
 	movl a4,-(a7)
 	jbsr _net_recount
 	addql #4,a7
+	moveq #0,d0
+	movw 1674(a4),d0
+	andw #127,d0
+	lslw #6,d0
+	lea _net_ring+8,a0
+	addl d0,a0
 	jra Lnt_out
-| one move forward: from the sums a6 to the sums a3 of the next place
+| one move forward, from the sums at a6: d5 the target square and d4 the other one, each times 4
 Lnt_step:
 	movl (a5),d3
 	jeq Lnt_pass
-	movl d3,d5
-	lsrl #7,d5
-	moveq #127,d4
-	andl d4,d5
-	andl d3,d4
-	moveq #1,d0
-	cmpw d0,d7
+	moveq #0,d5
+	movw d3,d5
+	lsrw #5,d5
+	andw #508,d5
+	moveq #0,d4
+	movw d3,d4
+	addw d4,d4
+	addw d4,d4
+	andw #508,d4
+	cmpw #1,d7
 	jne Lnt_then
-	movl d5,d0
-	addw d0,d0
-	addw d0,d0
 	lea 195(a4),a0
 	moveq #0,d2
-	moveb 0(a0,d0),d2
+	moveb 0(a0,d5),d2
 Lnt_piece:
 	movl d2,d1
-	movl d3,d0
-	andl #114688,d0
+	andl #114688,d3
 	jeq Lnt_rows
 	andw #8,d1
 	addqw #1,d1
@@ -89,33 +96,20 @@ Lnt_rows:
 	addw d1,d1
 	addw d2,d2
 	addw d2,d2
-	addw d4,d4
-	addw d4,d4
-	addw d5,d5
-	addw d5,d5
 	lea _net_rows,a2
 	lea _net_square,a3
+	movl 0(a2,d2),a0
+	addl 0(a3,d5),a0
+	movl 0(a2,d1),a1
+	addl 0(a3,d4),a1
 	movl 4(a5),d0
 	jne Lnt_take
-	movl 64(a2,d2),a0
-	addw 2(a3,d5),a0
-	movl 64(a2,d1),a1
-	addw 2(a3,d4),a1
-	moveml #<a0,a1>,-(a7)
-	movl 0(a2,d2),a0
-	addw 0(a3,d5),a0
-	movl 0(a2,d1),a1
-	addw 0(a3,d4),a1
-	movl d6,d0
 	addqw #1,d6
-	movl d6,d1
+	movl d6,d0
 	andw #127,d0
-	lslw #5,d0
-	andw #127,d1
-	lslw #5,d1
-	lea _net_sum,a3
-	lea 0(a3,d0),a6
-	lea 0(a3,d1),a3
+	lslw #6,d0
+	lea _net_ring+8,a3
+	addl d0,a3
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -127,7 +121,6 @@ Lnt_rows:
 	subl (a1)+,d3
 	moveml #<d0,d1,d2,d3>,(a3)
 	lea 16(a3),a3
-	moveml (a7)+,#<a0,a1>
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -140,47 +133,34 @@ Lnt_rows:
 	moveml #<d0,d1,d2,d3>,(a3)
 	btst #3,1(a5)
 	jne Lnt_castle
-Lnt_next0:
+Lnt_next:
 	subqw #1,d7
-	jeq Lnt_out
-	jra Lnt_keep
+	jeq Lnt_last
+| the place on the way holds now as well: the next record keeps its key; its sums are the next step's start
+Lnt_keep:
+	lea 60(a5),a5
+	lea -24(a3),a6
+	movl 24(a5),(a6)+
+	movl 28(a5),(a6)+
+	jra Lnt_step
+| a capture: the taken piece d0 stood on the target, or behind it en passant
 Lnt_take:
-| the taken piece d3 and its square d0: the target, or behind it en passant
-	movl d0,d3
-	addw d3,d3
-	addw d3,d3
-	movl d5,d0
+	addw d0,d0
+	addw d0,d0
+	movl 0(a2,d0),a2
 	btst #2,1(a5)
 	jeq Lnt_tsq
-	andw #28,d0
-	movw d4,-(a7)
-	andw #448,(a7)
-	addw (a7)+,d0
+	andw #448,d4
+	andw #28,d5
+	addw d4,d5
 Lnt_tsq:
-	movl 64(a2,d2),a0
-	addw 2(a3,d5),a0
-	movl 64(a2,d1),a1
-	addw 2(a3,d4),a1
-	movl 64(a2,d3),a6
-	addw 2(a3,d0),a6
-	moveml #<a0,a1,a6>,-(a7)
-	movl 0(a2,d2),a0
-	addw 0(a3,d5),a0
-	movl 0(a2,d1),a1
-	addw 0(a3,d4),a1
-	movl 0(a2,d3),a6
-	addw 0(a3,d0),a6
-	movl a6,a2
-	movl d6,d0
+	addl 0(a3,d5),a2
 	addqw #1,d6
-	movl d6,d1
+	movl d6,d0
 	andw #127,d0
-	lslw #5,d0
-	andw #127,d1
-	lslw #5,d1
-	lea _net_sum,a3
-	lea 0(a3,d0),a6
-	lea 0(a3,d1),a3
+	lslw #6,d0
+	lea _net_ring+8,a3
+	addl d0,a3
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -196,7 +176,6 @@ Lnt_tsq:
 	subl (a2)+,d3
 	moveml #<d0,d1,d2,d3>,(a3)
 	lea 16(a3),a3
-	moveml (a7)+,#<a0,a1,a2>
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -211,32 +190,291 @@ Lnt_tsq:
 	subl (a2)+,d2
 	subl (a2)+,d3
 	moveml #<d0,d1,d2,d3>,(a3)
-Lnt_next1:
 	subqw #1,d7
-	jeq Lnt_out
-	jra Lnt_keep
-| the place on the way holds now as well: the next record keeps its key
-Lnt_keep:
-	lea 60(a5),a5
-	lea _net_key,a3
-	movl d6,d0
-	andw #127,d0
-	lslw #3,d0
-	lea 0(a3,d0),a0
-	movl 24(a5),(a0)+
-	movl 28(a5),(a0)
-	jra Lnt_step
+	jne Lnt_keep
+Lnt_last:
+	lea -16(a3),a0
+| the output from the sums at a0: the side to move's view first
+Lnt_out:
+	lea _net_product,a1
+	movw _net_out_bias,d1
+	moveq #0,d0
+	tstb 899(a4)
+	jne Lnt_black
+	movw #0,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #256,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #512,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #768,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #1024,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #1280,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #1536,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #1792,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #2048,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #2304,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #2560,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #2816,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #3072,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #3328,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #3584,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #3840,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #4096,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #4352,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #4608,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #4864,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #5120,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #5376,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #5632,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #5888,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #6144,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #6400,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #6656,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #6912,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #7168,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #7424,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #7680,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #7936,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+Lnt_done:
+	asrw #3,d1
+	movw d1,d0
+	extl d0
+	moveml (a7)+,#<d4,d5,d6,d7,a3,a5,a6>
+	rts
+Lnt_black:
+	lea 16(a0),a0
+	movw #0,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #256,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #512,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #768,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #1024,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #1280,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #1536,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #1792,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #2048,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #2304,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #2560,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #2816,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #3072,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #3328,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #3584,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #3840,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	lea -32(a0),a0
+	movw #4096,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #4352,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #4608,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #4864,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #5120,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #5376,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #5632,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #5888,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #6144,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #6400,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #6656,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #6912,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #7168,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #7424,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #7680,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	movw #7936,d0
+	moveb (a0)+,d0
+	addw d0,d0
+	addw 0(a1,d0),d1
+	jra Lnt_done
+| a null move: the sums stay
 Lnt_pass:
-	movl d6,d0
 	addqw #1,d6
-	movl d6,d1
+	movl d6,d0
 	andw #127,d0
-	lslw #5,d0
-	andw #127,d1
-	lslw #5,d1
-	lea _net_sum,a3
-	lea 0(a3,d0),a6
-	lea 0(a3,d1),a3
+	lslw #6,d0
+	lea _net_ring+8,a3
+	addl d0,a3
 	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+
@@ -245,9 +483,13 @@ Lnt_pass:
 	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+
-	jra Lnt_next0
+	lea -16(a3),a3
+	jra Lnt_next
+| the piece on the target square, several moves ago
 Lnt_then:
-	movl d5,-(a7)
+	movl d5,d0
+	lsrw #2,d0
+	movl d0,-(a7)
 	movl d7,d0
 	subql #1,d0
 	movl d0,-(a7)
@@ -262,346 +504,4 @@ Lnt_castle:
 	movl d6,-(a7)
 	jbsr _net_castle
 	addql #8,a7
-	jra Lnt_next0
-| the output: the side to move's view first
-Lnt_out:
-	moveq #0,d0
-	movw 1674(a4),d0
-	andw #127,d0
-	lslw #5,d0
-	lea _net_sum,a0
-	addl d0,a0
-	lea _net_product,a1
-	movw _net_out_bias,d1
-	tstb 899(a4)
-	jne Lnt_black
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-Lnt_done:
-	asrw #3,d1
-	movw d1,d0
-	extl d0
-	moveml (a7)+,#<d4,d5,d6,d7,a3,a5,a6>
-	rts
-Lnt_black:
-	lea 16(a0),a0
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	lea -32(a0),a0
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	moveq #0,d0
-	moveb (a0)+,d0
-	addw d0,d0
-	addw 0(a1,d0),d1
-	lea 512(a1),a1
-	jra Lnt_done
+	jra Lnt_next
