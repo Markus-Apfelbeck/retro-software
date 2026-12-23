@@ -23,8 +23,9 @@
  *                              time, nodes a second; -b: with the display's bitplanes off
  *   willi mem                  where the program's hunks and stack are, the heap's bytes, the
  *                              free chip and other memory (each: in all/the largest block)
- *   willi play [-t SECS] [-d DEPTH] [-c white|black|none] [-H KB]
- *                              a game at the console (default 15 s a move, the engine Black)
+ *   willi play [-t SECS] [-d DEPTH] [-c white|black|none] [-H KB] [-b off|FILE]
+ *                              a game at the console (default 15 s a move, the engine Black);
+ *                              -b: without the opening book, or with another one (book.c)
  *   willi board [the same]     the same game on a drawn board (view.c, screen.c), by mouse or by
  *                              the commands below, typed on the board's bottom line
  *
@@ -38,6 +39,8 @@
  *   engine C          the engine plays white, black or none (two players); it moves at once
  *                     if it is to move
  *   time S, depth D   seconds a move (depth 0), or a fixed depth
+ *   book on|off       the opening book (book.c), on from the start where the disk has it
+ *   seed N            the book's choices follow from the number N alone (matches, tests)
  *   position          the position as FEN
  *   board, quit
  *
@@ -54,6 +57,7 @@
  *      bench, nps or mem in fen, 5 the program has ended (the record stays where it was)
  *  13  engine (u8): 0 White, 1 Black, 2 neither      28 ms (u32, the search's time)
  *  14  move (6 bytes): the engine's last move, UCI    32 depth (u8)
+ *      (a move from the book: depth, score, nodes and ms are 0)
  *  33  result (u8): 0 none, 1 1-0, 2 0-1, 3 1/2-1/2   34 reason (u8): 1 mate, 2 stalemate,
  *      3 fifty moves, 4 threefold repetition, 5 insufficient material
  *  35  input (u8): the last command 0 done, 1 an illegal move, 2 not understood
@@ -75,6 +79,7 @@
 #include "eval.h"
 #include "tt.h"
 #include "view.h"
+#include "book.h"
 #ifdef WILLI_AMIGA
 #include "amigaos.h"
 #endif
@@ -296,6 +301,7 @@ static int engine_side = BLACK;        /* WHITE, BLACK, or 2: neither */
 static long move_ms = 15000;
 static int fixed_depth = 0;
 static int over = 0;
+static int book_on = 1;                /* the opening book, where one was read (book.c) */
 
 /* What the drawn board shows besides the position. */
 static int drawn = 0;                  /* "willi board": the board is drawn (view.c), not printed */
@@ -465,15 +471,37 @@ static void after_move(void)
 
 static void show_view(const char *typed, int selected, int promoting);
 
+/* The engine's move m is made and entered in the mailbox. */
+static void engine_plays(u32 m, char *mv, long ms)
+{
+    move_to_uci(m, mv);
+    play_move(m, ms);
+    memset(mb.move, 0, sizeof mb.move);
+    memcpy(mb.move, mv, strlen(mv));
+    mb.ms = (unsigned long)ms;
+}
+
 static void engine_move(void)
 {
     SearchLimits lim;
     SearchResult res;
     char mv[6], num[24], line[100];
     long t;
+    u32 m;
 
     mb.state = ST_THINKING;
     mb_publish();
+    if (book_on && (m = book_move(&board)) != 0) {
+        engine_plays(m, mv, 0);
+        mb.score = 0;
+        mb.nodes = 0;
+        mb.depth = 0;
+        show_board();
+        if (!drawn)
+            printf("Willi plays %s (book)\n", mv);
+        after_move();
+        return;
+    }
     memset(&lim, 0, sizeof lim);
     lim.quiet = 1;
     if (fixed_depth > 0)
@@ -494,13 +522,9 @@ static void engine_move(void)
         over = 1;
         return;
     }
-    move_to_uci(res.best, mv);
-    play_move(res.best, t);
-    memset(mb.move, 0, sizeof mb.move);
-    memcpy(mb.move, mv, strlen(mv));
+    engine_plays(res.best, mv, t);
     mb.score = (short)res.score;
     mb.nodes = (unsigned long)res.nodes;
-    mb.ms = (unsigned long)t;
     mb.depth = (unsigned char)res.depth;
     u64_to_str(res.nodes, num);
     show_board();
@@ -579,6 +603,14 @@ static int command(char *line)
         fixed_depth = 0;
     } else if (strncmp(line, "depth ", 6) == 0 && atoi(line + 6) > 0) {
         fixed_depth = atoi(line + 6);
+    } else if (strcmp(line, "book on") == 0 || strcmp(line, "book off") == 0) {
+        book_on = line[6] == 'n';
+        if (book_on && !book_moves())
+            say("There is no book on this disk.");
+        else
+            say(book_on ? "The opening book is on." : "The opening book is off.");
+    } else if (strncmp(line, "seed ", 5) == 0) {
+        book_seed((u32)atol(line + 5));
     } else if (strcmp(line, "go") == 0) {
         if (!over) {
             engine_side = board.side;
@@ -778,6 +810,7 @@ static void board_loop(void)
 static int cmd_play(int argc, char **argv)
 {
     char line[160];
+    const char *book = BOOK_FILE;
     int i, engine = BLACK;
     for (i = 2; i < argc; i++) {
         if (strcmp(argv[i], "-t") == 0 && i + 1 < argc)
@@ -786,17 +819,21 @@ static int cmd_play(int argc, char **argv)
             fixed_depth = atoi(argv[++i]);
         else if (strcmp(argv[i], "-H") == 0 && i + 1 < argc)
             tt_init_kb(atol(argv[++i]));
+        else if (strcmp(argv[i], "-b") == 0 && i + 1 < argc)
+            book = argv[++i];
         else if (strcmp(argv[i], "-c") == 0 && i + 1 < argc) {
             i++;
             engine = strcmp(argv[i], "white") == 0 ? WHITE : strcmp(argv[i], "none") == 0 ? 2 : BLACK;
         }
     }
     drawn = strcmp(argv[1], "board") == 0 && view_open();
+    if (strcmp(book, "off") != 0)
+        book_open(book);                /* after the screen, which needs its chip memory first */
     if (!drawn)
         printf("CalcSim Chess Amiga 500, engine Willi II.4 light, TEST A\n"
                "White: capital letters. Black: small letters, marked.\n"
                "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
-               "engine white|black|none, position, board, quit.\n");
+               "engine white|black|none, book on|off, position, board, quit.\n");
     new_game(START_FEN, engine);
     if (engine == WHITE)
         engine_move();
@@ -837,7 +874,7 @@ static int dispatch(int argc, char **argv)
     if (argc >= 2 && (strcmp(argv[1], "play") == 0 || strcmp(argv[1], "board") == 0))
         return cmd_play(argc, argv);
     printf("usage: willi bench D [HashKB=N] | nps SECS [HashKB=N] [-b] | mem\n"
-           "       willi play|board [-t S] [-d D] [-c white|black|none] [-H KB]\n");
+           "       willi play|board [-t S] [-d D] [-c white|black|none] [-H KB] [-b off|FILE]\n");
     return 5;
 }
 
@@ -879,6 +916,7 @@ int main(int argc, char **argv)
     eval_second_fit = 1;
     eval_use_tuned(1);              /* builds the tables of the second fit */
     r = dispatch(argc, argv);
+    book_close();
     mb.state = ST_EXITED;
     mb.seq++;
     return r;
