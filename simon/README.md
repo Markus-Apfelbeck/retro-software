@@ -1,7 +1,7 @@
 # Simon, a chess engine for embedded devices
 
 Simon is a small chess engine in portable C for devices with little memory and no operating system to lean on. Its
-first target is the ESP32 inside a robotic chess board: one core at 240 MHz and one block of 96 to 128 KB of memory.
+first target is the ESP32 inside a robotic chess board: one core at 240 MHz and one block of about 108 KB of memory.
 It implements the engine interface of the OpenPhantom firmware, `include/openphantom_engine.h`.
 
 **Status: version 0.1, in development.** The rules, the search, the levels, the settings and the opening book work.
@@ -11,7 +11,7 @@ Changes to the interface are additive or named in [`CHANGELOG.md`](CHANGELOG.md)
 |---|---|
 | Language | C11, freestanding, C interface; also compiles into Arduino and ESP-IDF projects |
 | Code and constants | about 19 KB (`-Os`) or 21 KB (`-O2`), ESP32 compiler GCC 8.4.0 |
-| Memory | one block handed over by the firmware, 96 to 128 KB recommended, about 30 KB at least; two pointers outside it |
+| Memory | one block handed over by the firmware, about 108 KB on the ESP32 (its largest single block); about 30 KB at least; two pointers outside it |
 | Allocation, files, floating point | none |
 | Outside functions | `memcpy`, `memmove`, `memset` |
 | C stack | under 400 bytes for a call, whatever the depth |
@@ -32,7 +32,7 @@ The smallest use, with the received interface alone and one addition, the clock:
 ```c
 #include "simon.h"
 
-static uint8_t arena[96 * 1024];
+static uint8_t arena[108 * 1024];
 static uint32_t now_us(void) { return (uint32_t)esp_timer_get_time(); }
 
 op_engine_limits_t limits = { .max_millis = 3000, .max_depth = 0, .skill = 8 };

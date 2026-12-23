@@ -6,7 +6,7 @@ The first machine is an Xtensa LX6 at 240 MHz: 32-bit registers, no 64-bit ones,
 a fast multiply, shift-and-add in one instruction, no useful vector unit.
 Constants and most code lie in flash behind a small cache; fast memory for code
 is scarce; the arena lies in internal SRAM and answers without waiting. The
-engine gets one core, 96 to 128 KB, no heap, no operating system, and must give
+engine gets one core, about 108 KB, no heap, no operating system, and must give
 the processor back every few milliseconds.
 
 ## Language
@@ -88,4 +88,4 @@ moves. One row of numbers a level.
 | weights | 1,664 |
 | moves of the game, for takeback | 1,024 |
 | geometry, repetition keys, position, rest | about 2,100 |
-| transposition table | the rest: about 13,000 entries of 128 KB |
+| transposition table | the rest: about 10,300 entries of 108 KB |

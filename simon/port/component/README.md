@@ -16,11 +16,11 @@ What the engine needs:
 
 | | |
 |---|---|
-| Memory | one block of 96 to 128 KB in internal RAM; from about 30 KB on it works |
+| Memory | one block of about 108 KB in internal RAM; from about 30 KB on it works |
 | Task | its own, pinned to the core without the radio, priority 1, 4 KB of stack |
 | Clock | `simon_set_clock`, microseconds |
 
-A block of 128 KB in one piece is hard to get once WiFi and Bluetooth are up:
+A block of 108 KB in one piece is hard to get once WiFi and Bluetooth are up:
 allocate it first, before they start (`heap_caps_malloc(n, MALLOC_CAP_INTERNAL |
 MALLOC_CAP_8BIT)`), and check with `heap_caps_get_largest_free_block`.
 
