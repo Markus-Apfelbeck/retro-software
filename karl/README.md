@@ -76,16 +76,21 @@ exact. The clocks and wrong guesses are the model's: they follow Intel's optimis
 published measurements, and no real Pentium Pro has confirmed them. The clocks are the mean of four orders of linking,
 because the place of the code alone moves them by up to 2 %.
 
-| Step | Instructions a node | Wrong guesses a node, model | Clocks a node, model |
-|---|---|---|---|
-| the C it started from | 3,038 | 64 | 2,820 |
-| + exchanges in assembly | 2,527 | 50 | 2,370 |
-| + move generation, attack test, make and unmake; king terms kept with the pawns | 2,100 | 40 | 2,010 |
-| + checks and legality; evaluation without branches | 1,956 | 38 | 1,850 |
+| Step | Instructions a node | Wrong guesses a node | Clocks a node, `p6sim` | Clocks a node, second model |
+|---|---|---|---|---|
+| the C it started from | 3,038 | 64 | 2,820 | 3,020 |
+| + exchanges in assembly | 2,527 | 50 | 2,370 | 2,570 |
+| + move generation, attack test, make and unmake; king terms kept with the pawns | 2,100 | 40 | 2,010 | 2,130 |
+| + checks and legality; evaluation without branches | 1,956 | 38 | 1,850 | 1,950 |
+| + the evaluation's common way | 1,908 | 38 | 1,810 | 1,890 |
+
+The second model is the clock of the project's own emulated Pentium Pro, written from the same manual by someone else;
+its reading is provisional and for one order of linking. The two were compared on small loops, which corrected two rules
+of `p6sim`. Both are calculations.
 
 On a processor of today (Core i9-13900T, shared with other work) ten runs of `bench 12` took 3.5 s in the middle at the
-start and 2.6 s now. The single runs of one program differed by up to a factor of two, so this shows the direction and
-no more.
+start and 2.6 s after the fourth line of the table. The single runs of one program differed by almost a factor of two,
+so this shows the direction and no more.
 
 ## What it does not do yet
 
