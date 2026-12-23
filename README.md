@@ -42,6 +42,7 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [CalcSim Chess VC 20 2026.1](vc20/calcsim-chess-vc20/README.md) | [Commodore VC 20 (VIC-20)](vc20/README.md) | the chess program of the C64, engine LEO VII, node for node, for the VC 20 with 32 KB of expansion, PAL or NTSC; a disk, a tape and the PRG (checked in emulation only) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh vc20/build.sh` |
 | [CalcSim Chess PET 2026.1](pet/calcsim-chess-pet/README.md) | [Commodore PET 4032, 8032](pet/README.md) | the chess program of the C64, engine LEO VII with a quarter of its table, for the PET with BASIC 4 and 32 KB, 40 or 80 columns; a disk, a tape and the PRG (checked in emulation only) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh pet/build.sh` |
 | [CalcSim Chess NES 2026.1](nes/calcsim-chess-nes/README.md) | [Nintendo Entertainment System](nes/README.md) | the chess program of the C64, release 2026.1 with the engine LEO VII (released as "the core of LEO VI.3"), for an MMC5 cartridge with 64 KB of work RAM, and the cartridge's self-test (both checked in emulation only; reports from real cartridges welcome) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh nes/build.sh` |
+| [CalcSim Chess CoCo 2026.1](coco3/calcsim-chess-coco/README.md) | [Tandy Color Computer 3](coco3/README.md) | a chess program with a board in 16 colours, engine Franz I, in a form for the 68B09E of the machine as sold and one for the HD6309, an upgrade chip; a disk for both, on which games are saved, and two cartridge files (checked in emulation only) | 6809 and HD6309 assembly (`tools/asm6309`), Python | MIT (MicroChess notice) | `sh coco3/build.sh` |
 | [CalcSim Chess PC-1500 2026.1](pc1500/calcsim-chess-pc1500/README.md) | [Sharp PC-1500A with the CE-161](pc1500/README.md) | the engine of CalcSim Chess C64 in its reduced form LEO pocket, node for node, on the pocket computer's line of 26 characters, the board printed on the CE-150 (checked in emulation only) | LH5801 assembly (the museum's assembler), BASIC | MIT (MicroChess notice) | `sh pc1500/build.sh` |
 | [CalcSim Chess MZ-2500 – 2026.1](mz2500/calcsim-chess-mz2500/README.md) | [Sharp MZ-2500](mz2500/README.md) | a chess program for the MZ-2531 (the MZ-2521 in reduced form): the engine of CalcSim Chess MSX with a platform layer for the MZ-2500, derived from MicroChess; a bootable disk | Z80 assembly (sjasmplus), Python | MIT (MicroChess notice) | `sh mz2500/calcsim-chess-mz2500/build.sh` |
 | [Messiah.app](next/messiah/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | *Messiah* on the DSP56001 with light on the NeXTdimension; work in progress | Objective-C, DSP56001 assembly | MIT; score data CC BY-SA 4.0 (`NOTICE`) | in OPENSTEP; on a host `sh next/messiah/gen.sh` |
@@ -60,7 +61,7 @@ tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and 
 ```
 README.md, LICENSE, build.sh        this overview, the MIT licence, the build of everything
 <machine>/                          one folder per machine: altair, poly88, t100, ibm5100, micral-n,
-                                    datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, mz2500, next
+                                    datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, mz2500, coco3, next
   README.md                         the machine, its programs, how to run and build them
   build.sh                          builds every program of the machine and checks every image
   images/                           the ready-to-run images (tapes, disks, cartridges) and their SHA256SUMS
@@ -75,6 +76,7 @@ README.md, LICENSE, build.sh        this overview, the MIT licence, the build of
 leo/                                LEO, the 6502 chess engine: one tree for every 6502 machine's chess program
 xaver/                              Xaver, the Z80 chess engine: one tree for the MSX and ZX Spectrum programs
 willi/                              Willi, the 68k chess engine: one tree for every 68k machine's chess program
+franz/                              Franz, the MC6809 and HD6309 chess engine, and the source of the Tandy Color Computer 3's chess program
 karl/                               Karl, the 32-bit x86 chess engine for Windows NT 4.0 (in development)
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
