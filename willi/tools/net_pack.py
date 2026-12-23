@@ -2,7 +2,7 @@
 """net_pack.py WEIGHTS.h > c/net_weights.h: the trainer's weights as the long words of c/net.c.
 
 A long word holds four sums of 8 bits, the first in the highest byte. A row is the arithmetic sum of its weights in their
-places, so a negative weight borrows from its neighbour, and the sum of all rows is right again (c/net.c). Our own code,
+places, both views' of a piece and square side by side; a negative weight borrows from its neighbour there, and the sum of all rows is right again (c/net.c). Our own code,
 MIT licence."""
 import hashlib, re, sys
 raw = open(sys.argv[1], "rb").read()
@@ -22,6 +22,6 @@ print("#define NET_H %d\n#define NET_Q %d\n#define NET_OUT_BIAS %d" % (H, val("N
 print("#define NET_START %s" % ", ".join(pack([b + 128 for b in bias])))
 print("#define NET_OUT { %s }, \\\n    { %s }" % tuple(", ".join(o) for o in out))
 print("#ifdef NET_ROWS")
-for r in rows:
-    print("{%s}," % ",".join(pack(r)))
+for i, r in enumerate(rows):                       # the other view: the other colour's piece on the square turned upside down
+    print("{{%s},{%s}}," % (",".join(pack(r)), ",".join(pack(rows[(i + 384) % 768 ^ 56]))))
 print("#endif")
