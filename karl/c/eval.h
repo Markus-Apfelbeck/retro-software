@@ -69,7 +69,9 @@ int evaluate_c(const Board *b);
 int evaluate_with_mobility(const Board *b);
 extern int eval_base_mg, eval_base_eg;
 extern const Board *eval_base_board;
-#if defined(KARL_ASM_EVAL) && defined(KARL_ASM_CHECK)
+#ifdef KARL_NET
+#define evaluate evaluate_net
+#elif defined(KARL_ASM_EVAL) && defined(KARL_ASM_CHECK)
 int evaluate(const Board *b);
 #elif defined(KARL_ASM_EVAL)
 int KARL_P6CALL evaluate_p6(const Board *b);

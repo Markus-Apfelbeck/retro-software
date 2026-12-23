@@ -11,20 +11,29 @@ CORE = board movegen perft see eval eval_tuned kpk_data tt search
 PROG = uci main
 ROUTINES = checks evaluate exchange make moves
 EXTRAOBJS ?=
-OBJS = $(CORE:%=$(B)/%.o) $(PROG:%=$(B)/%.o) $(if $(findstring -DKARL_ASM,$(ASM)),$(ROUTINES:%=$(B)/%.o)) $(EXTRAOBJS)
-HDRS = $(wildcard c/*.h uci/*.h p6/*.h)
+# NET=-DKARL_NET: the experiment of net/, a network in the evaluation's place.
+NET ?=
+NETOBJS = $(if $(NET),$(B)/net.o $(if $(findstring -DKARL_ASM,$(ASM)),$(B)/net_p6.o))
+OBJS = $(CORE:%=$(B)/%.o) $(PROG:%=$(B)/%.o) $(if $(findstring -DKARL_ASM,$(ASM)),$(ROUTINES:%=$(B)/%.o)) $(NETOBJS) $(EXTRAOBJS)
+HDRS = $(wildcard c/*.h uci/*.h p6/*.h net/*.h)
 
 $(B)/karl: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS)
 
 $(B)/%.o: c/%.c $(HDRS) | $(B)
-	$(CC) $(CFLAGS) $(ASM) -Ic -I. -c $< -o $@
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -c $< -o $@
 
 $(B)/%.o: uci/%.c $(HDRS) | $(B)
-	$(CC) $(CFLAGS) $(ASM) -Ic -I. -c $< -o $@
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -c $< -o $@
 
 $(B)/%.o: p6/%.S $(HDRS) | $(B)
-	$(CC) $(CFLAGS) $(ASM) -Ic -I. -c $< -o $@
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -c $< -o $@
+
+$(B)/%.o: net/%.c $(HDRS) | $(B)
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -c $< -o $@
+
+$(B)/%.o: net/%.S $(HDRS) | $(B)
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -c $< -o $@
 
 $(B):
 	mkdir -p $@
@@ -42,8 +51,8 @@ $(B)/karl-pc: $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o bare/pc.ld
 
 # Every routine beside its C with all arguments (tests/twins.c); for the check build.
 $(B)/twins: tests/twins.c $(CORE:%=$(B)/%.o) $(ROUTINES:%=$(B)/%.o)
-	$(CC) $(CFLAGS) $(ASM) -Ic -I. -o $@ $^
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ $^
 
 # The data of the network's experiment (tools/netdata.c).
 $(B)/netdata: tools/netdata.c $(filter-out $(B)/uci.o $(B)/main.o,$(OBJS))
-	$(CC) $(CFLAGS) $(ASM) -Ic -I. -o $@ $^
+	$(CC) $(CFLAGS) $(ASM) $(NET) -Ic -I. -o $@ $^

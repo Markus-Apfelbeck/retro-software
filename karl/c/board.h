@@ -184,6 +184,30 @@ void KARL_P6CALL unmake_move_p6(Board *b);
 #define make_move make_move_c
 #define unmake_move unmake_move_c
 #endif
+/* KARL_NET: the network's sums follow every move (net/net.c). */
+#ifdef KARL_NET
+#include "net/net.h"
+#if !defined(KARL_ASM_NET)
+#define NET_STEP net_step_c
+#elif defined(KARL_ASM_CHECK)
+void net_step_check(const Board *b);
+#define NET_STEP net_step_check
+#else
+#define NET_STEP net_step_p6
+#endif
+#ifndef KARL_BOARD_INSIDE
+#if defined(make_move)
+#undef make_move
+#endif
+#if !defined(KARL_ASM_MAKE)
+#define make_move(b, m) (make_move_c(b, m), NET_STEP(b))
+#elif defined(KARL_ASM_CHECK)
+#define make_move(b, m) (make_move(b, m), NET_STEP(b))
+#else
+#define make_move(b, m) (make_move_p6(b, m), NET_STEP(b))
+#endif
+#endif
+#endif
 /* attacked(): is square s attacked by side 'by'? */
 int attacked_c(const Board *b, int s, int by);
 #if defined(KARL_ASM_ATTACKED) && defined(KARL_ASM_CHECK)

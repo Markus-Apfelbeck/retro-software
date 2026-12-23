@@ -1329,7 +1329,7 @@ KARL_LAYOUT(EvalWeights, rook_half_mg, W_ROOK_HALF);
 KARL_LAYOUT(EvalWeights, tempo, W_TEMPO);
 #endif
 
-#if defined(KARL_ASM_EVAL) && defined(KARL_ASM_CHECK)
+#if defined(KARL_ASM_EVAL) && defined(KARL_ASM_CHECK) && !defined(KARL_NET)
 #include <stdio.h>
 #include <stdlib.h>
 int KARL_P6CALL evaluate_p6(const Board *b);

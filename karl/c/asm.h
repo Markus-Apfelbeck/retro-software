@@ -20,6 +20,9 @@
 #define KARL_ASM_EVAL           /* evaluate(), the common way: p6/evaluate.S */
 #define KARL_ASM_MAKE           /* make_move(), unmake_move(): p6/make.S */
 #define KARL_ASM_MOVES          /* gen_captures(), generate(): p6/moves.S */
+#ifdef KARL_NET
+#define KARL_ASM_NET            /* the network's steps and output: net/net_p6.S */
+#endif
 #endif
 
 /* Arguments in EAX, EDX and ECX (p6/p6.h). */

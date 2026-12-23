@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#define KARL_BOARD_INSIDE       /* the moves alone, without the network's step */
 #include "board.h"
 #include "p6/layout.h"
 
@@ -298,6 +299,9 @@ int set_fen(Board *b, const char *fen)
      * The equivalence gate carried one (Kh8 against Qh6 with White to move) until 14 Dec. */
     if (attacked(b, b->king[b->side ^ 1], b->side))
         return -1;
+#ifdef KARL_NET
+    net_refresh(b);
+#endif
     return 0;
 }
 
@@ -742,6 +746,9 @@ void make_null(Board *b)
     b->key_lo ^= z_side_lo;
     b->key_hi ^= z_side_hi;
     b->ply++;
+#ifdef KARL_NET
+    NET_STEP(b);
+#endif
 }
 
 void unmake_null(Board *b)
