@@ -81,5 +81,43 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-multilib > /dev/null
           cc --version | head -1
+      - name: the Windows cross compiler (karl)
+        if: matrix.machine == 'karl'
+        run: |
+          sudo apt-get install -y -qq gcc-mingw-w64-i686 > /dev/null
+          i686-w64-mingw32-gcc --version | head -1
+          echo KARL_REQUIRE_MINGW=1 >> "$GITHUB_ENV"
       - name: build and compare
         run: sh ${{ matrix.machine }}/build.sh
+      - name: karl.exe and the answers it has to give (karl)
+        if: matrix.machine == 'karl'
+        uses: actions/upload-artifact@v4
+        with:
+          name: karl
+          path: |
+            karl/build-win/karl.exe
+            karl/build/dialogue.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  # Karl's Windows program on a Windows of today, which still runs 32-bit programs: the signatures and the UCI dialogue.
+  # Windows NT 4.0 itself is not tested here.
+  karl-windows:
+    name: karl on Windows
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: karl
+          path: karl
+      - name: signatures
+        run: python -I -B willi/tests/check.py karl/build-win/karl.exe default "Willi III.3"
+      - name: UCI dialogue
+        run: python -I -B karl/test_uci.py karl/build-win/karl.exe Karl karl/build/dialogue.txt "Willi III.3"

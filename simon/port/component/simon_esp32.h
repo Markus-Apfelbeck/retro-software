@@ -33,9 +33,10 @@ static inline void simon_esp32_pause(void)
 }
 
 /* The largest free block up to 108 KB, with its size in *bytes.  Less than that is
- * taken with a message: the hash table shrinks, nothing else changes.  NULL if
- * there is not even simon_arena_min().  Call it before WiFi and Bluetooth start,
- * keep the block, and give it back with heap_caps_free(). */
+ * taken too: the hash table shrinks, nothing else changes.  A message tells of it
+ * if more than 1 KB is missing; the 48 bytes that are with Arduino's core 4.0.0
+ * make no difference.  NULL if there is not even simon_arena_min().  Call it before
+ * WiFi and Bluetooth start, keep the block, and give it back with heap_caps_free(). */
 static inline void *simon_esp32_take_arena(size_t *bytes)
 {
     const uint32_t kind = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
@@ -52,7 +53,7 @@ static inline void *simon_esp32_take_arena(size_t *bytes)
         printf("Simon: no memory, the largest free block has %u bytes, %u are needed\n",
                (unsigned)largest, (unsigned)simon_arena_min());
         *bytes = 0;
-    } else if (*bytes < SIMON_ESP32_ARENA) {
+    } else if (*bytes + 1024u < SIMON_ESP32_ARENA) {
         printf("Simon: %u bytes instead of %u, the hash table is smaller\n",
                (unsigned)*bytes, (unsigned)SIMON_ESP32_ARENA);
     }

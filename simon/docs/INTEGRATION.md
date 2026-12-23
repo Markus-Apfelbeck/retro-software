@@ -4,9 +4,9 @@ For ESP-IDF 4.4 and for the Arduino core. The interface itself is described in
 `include/simon.h`, and the additions to the received contract in
 `docs/API-CHANGES.md`.
 
-What has been tried: both examples were compiled with ESP-IDF 4.4.8 and ran on
-Espressif's emulator. The two `.ino` files have not been compiled yet, and no real
-board has run anything. Reports are welcome.
+What has been tried: the examples were compiled with ESP-IDF 4.4.8, and `board_bench`
+and `board_loop` also as Arduino sketches with Espressif's cores 2.0.17 and 4.0.0. All
+ran on Espressif's emulator. No real board has run anything. Reports are welcome.
 
 ## 1. Add the engine
 
@@ -18,7 +18,8 @@ This makes one directory that serves both build systems.
 
 - **ESP-IDF:** put it into the project's `components/` and add `simon` to `REQUIRES`
   of the component that uses it, if that component lists its requirements.
-- **Arduino:** put it into `libraries/`.
+- **Arduino:** put it into `libraries/`. The sketches then are under File, Examples,
+  Simon. Core 2.0.17 needs Python's module `serial` on Linux.
 
 Then `#include "simon.h"` for the engine and `#include "simon_esp32.h"` for the
 helpers used below.
