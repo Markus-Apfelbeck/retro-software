@@ -82,6 +82,7 @@
 #include "see.h"
 #include "perft.h"
 #include "lmr.h"
+#include "call68k.h"
 
 /* The build's profile (config.h) sets Willi II's options: late-move pruning, History2, the
  * stronger reductions and the deeper reverse futility in both Willi II profiles, QSearchTT,
@@ -1010,8 +1011,14 @@ QsEnv qs_env = {
 #else
     (u32 *)&nodes, (u32 *)0,
 #endif
+#ifdef WILLI_CALL68K                    /* call68k.h: names of calls, not of functions */
+    evaluate, gives_check_68k, make_move_68k, unmake_move_68k, gen_pseudo_captures, see_ge_scan_68k,
+    legal_not_in_check_68k,
+#else
     evaluate, gives_check, make_move, unmake_move, gen_pseudo_captures, see_ge,
-    legal_not_in_check, poll, qsearch_evasions_68k, insufficient_material, in_check,
+    legal_not_in_check,
+#endif
+    poll, qsearch_evasions_68k, insufficient_material, in_check,
     &search_options.delta, &search_options.see_qs, WILLI_POLL - 1, qsearch_evasions_tt_68k
 };
 #include <stddef.h>
