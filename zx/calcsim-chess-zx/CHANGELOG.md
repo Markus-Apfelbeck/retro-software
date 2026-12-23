@@ -1,16 +1,18 @@
 # Changelog
 
-## 2026.4, in test: the 128K tape, with the cure of calcsim #4710
+## 2026.4, 23 Dec 2026: the 128K tape, with the cure of calcsim #4710
 
-The 128K tape `build/calcsim-chess-zx128-2026.4.tap` (sha256 20353537f0ee...) is built from this source and is not
-released; its release waits for the project's decision. It carries the 48K tape's key repair (below) and the engine
-`zx128ive.bin`, Xaver IV's 128K build with one change (`-DFTTE=1`).
+The 128K tape `../images/calcsim-chess-zx128-2026.4.tap` (sha256 20353537f0ee...) replaces 2026.3. It carries the 48K
+tape's key repair (calcsim #4611, below) and the engine `zx128ive.bin`, Xaver IV's 128K build with one change
+(`-DFTTE=1`). Levels, keys, board and analysis strip are 2026.3's.
 
 - **Fixed: bytes left in the table's banks could steer the search** (calcsim #4710). At the start the 128K's engine
   empties only the depth bytes of its table in banks 4 and 6, and its lookup compared a slot's check bytes before its
   depth: a slot never stored, but holding bytes an earlier program left there, could match a position, and its move was
   tried first. The searched tree and the time to a move changed, and sometimes the move; every move stayed legal.
-  `FTTE` reads the depth byte first, and a depth of 0 is an empty slot. The released 2026.3 keeps the condition.
+  `FTTE` reads the depth byte first, and a depth of 0 is an empty slot. The tape 2026.3 keeps the condition.
+- **Fixed: every key is taken once** (calcsim #4611), as on the 48K tape 2026.4: a shift let go just before its key, and
+  two keys that overlap in fast typing, no longer give an extra or a missing character.
 - **Measured on these bytes**, on the emulated Spectrum 128 with its ROMs. With the banks holding a search's own table
   before loading, five positions give the trees and moves of a start in empty memory (2026.3's engine: the tree changed
   in 5 of 5, the move in 1). From empty memory the cured engine searches 2026.3's trees on 36 + 1,000 positions at
@@ -19,14 +21,15 @@ released; its release waits for the project's decision. It carries the 48K tape'
   control fails); pictures after every kind of move, 0 remarks; 2,220 command lines of finished games, no search; a
   shift let go early 0 of 64 wrong, overlapping keys 0 of 20, 17 of 17 overlap moves played; a whole game typed by hand
   rules against the 48K tape, 169 plies.
-- **Not measured:** the program's stack on the 128K; the strength against 2026.3 or against another program.
+- **Not measured:** the program's stack on the 128K; the strength, against 2026.3 or against another program (2026.3's
+  match result stays 2026.3's); a real Spectrum. Every test ran in emulation.
 
 ## 2026.4, 20 Dec 2026: the 48K tape, with the engine Xaver IV
 
 The Interface 2 cartridge, `calcsim-chess-zx-2026.4.rom` (03aea982c115...), is a further file of this release since 20 Dec
 2026: the same program and engine, byte for byte, with 2026.4 in its title; its gates (random RAM, a typed game, the
 stack, the table emptied whole) ran on these bytes. The 128K tape
-stays 2026.3; its successor 2026.4, with the key repair below and the cure of calcsim #4710, is in test (above).
+followed on 23 Dec 2026 (above).
 
 - **Fixed: captures before the first search** (calcsim #4557). The program could overlook captures at its first move when
   memory was not empty at the start, and could refuse a legal capture before it. The engine now clears the byte concerned
@@ -48,8 +51,8 @@ stays 2026.3; its successor 2026.4, with the key repair below and the cure of ca
 - **Room on the 48K.** The engine leaves 370 bytes of its window to the program (2026.3: 562). The opening book's walker and
   the bitbase's probe, which the Spectrum programs never used, are left out of it; the pawn-file code and part of the
   key page stand in their place (`src/textkeys.asm` is new). Keys, screen and levels are unchanged.
-- **The 128K tape** stays in test, now as 2026.4: it takes the key repair below and the cure of calcsim #4710 (`FTTE`: an
-  empty slot of the table is never found), which changes its engine (above).
+- **The 128K tape** was not part of this release; its 2026.4, with the key repair below and the cure of calcsim #4710
+  (`FTTE`: an empty slot of the table is never found), followed on 23 Dec 2026 (above).
 
 ## 2026.4, continued: every key is taken once (calcsim #4611)
 
