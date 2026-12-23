@@ -1,20 +1,20 @@
 /*
  * net.c -- Willi's evaluation by a small integer network (option Net), for the 68000.
  *
- * The network is that of the project's own engine Karl (karl/net): 768 inputs, one for each kind of
- * piece on each square, seen from White's side and, with the colours exchanged and the board turned
- * upside down, from Black's; NET_H sums a view; the output clips each sum to 0..127 and adds the
- * clipped values of both views, the side to move's first, each times a weight. The weights were
- * trained on Karl's games against itself with Karl's own scores (PROVENANCE).
+ * 768 inputs, one for each kind of piece on each square, seen from White's side and, with the colours
+ * exchanged and the board turned upside down, from Black's; NET_H sums a view; the output clips each sum
+ * to 0..NET_Q and adds the clipped values of both views, the side to move's first, each times a weight.
+ * Where the weights come from: PROVENANCE.
  *
- * Two sums of 16 bits share a long word, lo + hi * 65536 as one number, so that one ADD.L adds both
- * exactly. Reading hi as the upper word rounds a negative lo down into it: hi is then smaller by 1.
- * That rounding belongs to the definition.
+ * Four sums of 8 bits share a long word, sum 0 in the highest byte, where MOVE.B (An)+ meets it first.
+ * A byte holds its sum plus 128 and is never negative, so that ADD.L and SUB.L of whole rows add four
+ * sums exactly as long as each stays within -128..127, for which the training provides; one that does not
+ * wraps, in C and assembly alike. Clip, weight and rounding are one table of 256 words a sum.
  *
  * The sums are made only where a position is evaluated. A place in the ring belongs to a ply and
  * carries the Zobrist key of the position its sums are for; net_sums() walks back along the undo
  * records to the last ply whose place carries the right key and steps forward from there, or counts
- * the board anew when that ply is too far away. make_move() and unmake_move() know nothing of it.
+ * the board anew when there is none; net_prepare() gives a search the root's. make_move() and unmake_move() know nothing of it.
  * Sums are integers, so the way to them does not change them.
  *
  * Positions with kings and pawns only, or with a side that has its king alone, keep the hand-set
@@ -24,29 +24,50 @@
  */
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 #include "board.h"
 #include "net.h"
 
-#define P(lo, hi) ((u32)((lo) + (hi) * 65536))
+#include "net_weights.h"
 #define NET_ROWS
-static const u32 net_in[768][8] = {
+static const u32 net_in[768][NET_H / 4] = {
 #include "net_weights.h"
 };
-#define BIAS(lo, hi) P(lo, hi),
-#define OUT(at, lo, hi) lo, hi,
-static const u32 net_bias[NET_H / 2] = { NET_BIAS(BIAS) };
-static const short net_weight[2][NET_H] = { { NET_OUT0(OUT) }, { NET_OUT1(OUT) } };
+static const u32 net_start[NET_H / 4] = { NET_START };
+static const short net_weight[2][NET_H] = { NET_OUT };
 
 #define RING 128                    /* a power of two, at least the longest search path */
-#define FAR_BACK 6                  /* steps that cost more than counting the pieces anew */
+#define FAR_BACK 12                 /* the longest way back; a step that is made serves every later position below it */
 
-typedef struct {
-    u32 key_lo, key_hi;             /* the position; 0, 0: none */
-    u32 sum[2][NET_H / 2];          /* by view: White's, Black's */
-} NetSums;
-static NetSums ring[RING];
+/* The ring, and the tables made from the weights once; not static: m68k/68000/net.s works on them. */
+u32 net_key[RING][2];               /* the position whose sums a place holds; 0, 0: none */
+u32 net_sum[RING][2][NET_H / 4];    /* by view: White's, Black's */
+const u32 *net_rows[2][16];         /* by view and piece: the row of the piece on the view's first square */
+short net_square[128][2];           /* by 0x88 square and view: how many bytes further the square's row is */
+short net_product[2 * NET_H][256];  /* by sum and its byte: the clipped value times its weight, in 1/8 centipawn */
+short net_out_bias = NET_OUT_BIAS >> 2;
 
 int eval_net = 0;
+
+void net_init(void)
+{
+    int v, p, s, i, k;
+    for (v = 0; v < 2; v++) {
+        for (p = 0; p < 16; p++)
+            if (KIND(p) >= PAWN && KIND(p) <= KING)
+                net_rows[v][p] = net_in[(KIND(p) - 1 + (COLOUR(p) == v ? 0 : 6)) * 64];
+        for (s = 0; s < 128; s++)
+            if (!(s & 0x88))
+                net_square[s][v] = (short)((((s + (s & 7)) >> 1) ^ (v ? 56 : 0)) * (int)sizeof net_in[0]);
+        for (i = 0; i < NET_H; i++)
+            for (k = 0; k < 256; k++) {         /* the weights are in 1/256 of 1/32 centipawn */
+                int x = k < 128 ? 0 : k > 128 + NET_Q ? NET_Q : k - 128;
+                net_product[v * NET_H + i][k] = (short)(((int)net_weight[v][i] * x + 512) >> 10);
+            }
+    }
+    for (i = 0; i < RING; i++)
+        net_key[i][0] = net_key[i][1] = 0;
+}
 
 #ifdef NET_COUNT                    /* how much work a search gives the network (tests only) */
 unsigned long net_outs, net_steps, net_takes, net_passes, net_counts;
@@ -56,31 +77,44 @@ unsigned long net_outs, net_steps, net_takes, net_passes, net_counts;
 #endif
 
 /* The row of piece p on 0x88 square s in a view. */
-static const u32 *row(int view, int p, int s)
-{
-    int own = COLOUR(p) == view, sq64 = ((s + (s & 7)) >> 1) ^ (view ? 56 : 0);
-    return net_in[(KIND(p) - 1 + (own ? 0 : 6)) * 64 + sq64];
-}
+#define ROW(v, p, s) ((const u32 *)((const char *)net_rows[v][p] + net_square[s][v]))
 
-static void count(const Board *b, NetSums *t)
+static void count(const Board *b, u32 (*t)[NET_H / 4])
 {
     int v, c, i, k;
     TALLY(net_counts);
     for (v = 0; v < 2; v++) {
-        for (i = 0; i < NET_H / 2; i++)
-            t->sum[v][i] = net_bias[i];
+        for (i = 0; i < NET_H / 4; i++)
+            t[v][i] = net_start[i];
         for (c = 0; c < 2; c++)
             for (k = 0; k < b->pcount[c]; k++) {
                 int s = b->plist[c][k];
-                const u32 *on = row(v, SQUARES(b)[s], s);
-                for (i = 0; i < NET_H / 2; i++)
-                    t->sum[v][i] += on[i];
+                const u32 *on = ROW(v, SQUARES(b)[s], s);
+                for (i = 0; i < NET_H / 4; i++)
+                    t[v][i] += on[i];
             }
     }
 }
 
+/* The rook's part of a castling move. */
+static void castle(u32 (*t)[NET_H / 4], u32 m)
+{
+    int from = M_FROM(m), to = M_TO(m), rook = MAKE_PIECE(RANK_OF(to) ? BLACK : WHITE, ROOK), v, i;
+    for (v = 0; v < 2; v++) {
+        const u32 *on = ROW(v, rook, to > from ? to - 1 : to + 1), *off = ROW(v, rook, to > from ? to + 1 : to - 2);
+        for (i = 0; i < NET_H / 4; i++)
+            t[v][i] += on[i] - off[i];
+    }
+}
+
+/* The same for m68k/68000/net.s: the sums stand in the place of ply. */
+void net_castle(int ply, u32 m)
+{
+    castle(net_sum[ply & (RING - 1)], m);
+}
+
 /* The sums t after a move from the sums f before it; p is the piece on the target square after it. */
-static void step(NetSums *t, const NetSums *f, const Undo *u, int p)
+static void step(u32 (*t)[NET_H / 4], u32 (*f)[NET_H / 4], const Undo *u, int p)
 {
     u32 m = u->move;
     int from = M_FROM(m), to = M_TO(m), fl = M_FLAGS(m), v, i;
@@ -94,31 +128,26 @@ static void step(NetSums *t, const NetSums *f, const Undo *u, int p)
     for (v = 0; v < 2; v++) {
         const u32 *on, *off;
         if (!m) {
-            for (i = 0; i < NET_H / 2; i++)
-                t->sum[v][i] = f->sum[v][i];
+            for (i = 0; i < NET_H / 4; i++)
+                t[v][i] = f[v][i];
             continue;
         }
-        on = row(v, p, to);
-        off = row(v, M_PROMO(m) ? MAKE_PIECE(COLOUR(p), PAWN) : p, from);
-        for (i = 0; i < NET_H / 2; i++)
-            t->sum[v][i] = f->sum[v][i] + on[i] - off[i];
+        on = ROW(v, p, to);
+        off = ROW(v, M_PROMO(m) ? MAKE_PIECE(COLOUR(p), PAWN) : p, from);
+        for (i = 0; i < NET_H / 4; i++)
+            t[v][i] = f[v][i] + on[i] - off[i];
         if (u->captured != EMPTY) {
-            off = row(v, u->captured, (fl & F_EP) ? (from & 0x70) | (to & 7) : to);
-            for (i = 0; i < NET_H / 2; i++)
-                t->sum[v][i] -= off[i];
-        }
-        if (fl & F_CASTLE) {
-            int rook = MAKE_PIECE(COLOUR(p), ROOK);
-            on = row(v, rook, to > from ? to - 1 : to + 1);
-            off = row(v, rook, to > from ? to + 1 : to - 2);
-            for (i = 0; i < NET_H / 2; i++)
-                t->sum[v][i] += on[i] - off[i];
+            off = ROW(v, u->captured, (fl & F_EP) ? (from & 0x70) | (to & 7) : to);
+            for (i = 0; i < NET_H / 4; i++)
+                t[v][i] -= off[i];
         }
     }
+    if (m && (fl & F_CASTLE))
+        castle(t, m);
 }
 
 /* The piece that stood on square s after the move before record u[1], where only the records u[1] .. u[n] followed. */
-static int piece_then(const Board *b, const Undo *u, int n, int s)
+int net_piece_then(const Board *b, const Undo *u, int n, int s)
 {
     int i;
     for (i = 1; i <= n; i++) {
@@ -135,30 +164,45 @@ static int piece_then(const Board *b, const Undo *u, int n, int s)
     return SQUARES(b)[s];
 }
 
-static const NetSums *net_sums(const Board *b)
+/* The board's sums counted anew into its ply's place. */
+void net_recount(const Board *b)
 {
-    int ply = b->ply, p;
-    NetSums *t = &ring[ply & (RING - 1)];
-    if (t->key_lo == b->key_lo && t->key_hi == b->key_hi)
-        return t;
-    t->key_lo = b->key_lo;
-    t->key_hi = b->key_hi;
+    u32 *key = net_key[b->ply & (RING - 1)];
+    key[0] = b->key_lo;
+    key[1] = b->key_hi;
+    count(b, net_sum[b->ply & (RING - 1)]);
+}
+
+/* The sums of the board's position, by view. */
+static u32 (*net_sums(const Board *b))[NET_H / 4]
+{
+    int ply = b->ply, p, to;
+    u32 *key = net_key[ply & (RING - 1)];
+    if (key[0] == b->key_lo && key[1] == b->key_hi)
+        return net_sum[ply & (RING - 1)];
     for (p = ply - 1; p >= 0 && ply - p <= FAR_BACK; p--) {
         const Undo *u = &b->hist[p];
-        const NetSums *f = &ring[p & (RING - 1)];
-        if (f->key_lo == u->key_lo && f->key_hi == u->key_hi) {
+        key = net_key[p & (RING - 1)];
+        if (key[0] == u->key_lo && key[1] == u->key_hi) {
             for (; p < ply; p++) {
                 u = &b->hist[p];
-                t = &ring[(p + 1) & (RING - 1)];
-                step(t, &ring[p & (RING - 1)], u, u->move ? piece_then(b, u, ply - 1 - p, M_TO(u->move)) : EMPTY);
-                t->key_lo = p + 1 < ply ? u[1].key_lo : b->key_lo;
-                t->key_hi = p + 1 < ply ? u[1].key_hi : b->key_hi;
+                to = (p + 1) & (RING - 1);
+                step(net_sum[to], net_sum[p & (RING - 1)], u, u->move ? net_piece_then(b, u, ply - 1 - p, M_TO(u->move)) : EMPTY);
+                net_key[to][0] = p + 1 < ply ? u[1].key_lo : b->key_lo;
+                net_key[to][1] = p + 1 < ply ? u[1].key_hi : b->key_hi;
             }
-            return t;
+            return net_sum[ply & (RING - 1)];
         }
     }
-    count(b, t);
-    return t;
+    net_recount(b);
+    return net_sum[ply & (RING - 1)];
+}
+
+/* Before a search: the root's sums, so that no position in it is far from a place that holds. */
+void net_prepare(const Board *b)
+{
+    if (eval_net)
+        net_sums(b);
 }
 
 int net_applies(const Board *b)
@@ -169,27 +213,19 @@ int net_applies(const Board *b)
 /* A shift of a negative number: every compiler this builds with keeps the sign, as the 68000's ASR does. */
 int evaluate_net(const Board *b)
 {
-    const NetSums *t = net_sums(b);
-    int side, i, sum = NET_OUT_BIAS;
-    TALLY(net_outs);
+    u32 (*t)[NET_H / 4] = net_sums(b);
+    int side, i, sum = net_out_bias;
 #ifdef NET_CHECK
     {
-        NetSums c;
-        int v;
-        count(b, &c);
-        for (v = 0; v < 2; v++)
-            for (i = 0; i < NET_H / 2; i++)
-                if (c.sum[v][i] != t->sum[v][i])
-                    abort();
+        u32 c[2][NET_H / 4];
+        count(b, c);
+        if (memcmp(c, t, sizeof c) != 0)
+            abort();
     }
 #endif
-    for (side = 0; side < 2; side++) {
-        const u32 *a = t->sum[b->side ^ side];
-        const short *w = net_weight[side];
-        for (i = 0; i < NET_H / 2; i++) {
-            int lo = (short)(a[i] & 0xffff), hi = (short)(a[i] >> 16);
-            sum += (lo < 0 ? 0 : lo > 127 ? 127 : lo) * w[2 * i] + (hi < 0 ? 0 : hi > 127 ? 127 : hi) * w[2 * i + 1];
-        }
-    }
-    return sum >> NET_SHIFT;
+    TALLY(net_outs);
+    for (side = 0; side < 2; side++)
+        for (i = 0; i < NET_H; i++)
+            sum += net_product[side * NET_H + i][t[b->side ^ side][i >> 2] >> (24 - 8 * (i & 3)) & 255];
+    return sum >> 3;
 }

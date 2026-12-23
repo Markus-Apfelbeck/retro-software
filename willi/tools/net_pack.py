@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""net_pack.py WEIGHTS.h > c/net_weights.h: the trainer's weights as the long words of c/net.c.
+
+A long word holds four sums of 8 bits, the first in the highest byte. A row is the arithmetic sum of its weights in their
+places, so a negative weight borrows from its neighbour, and the sum of all rows is right again (c/net.c). Our own code,
+MIT licence."""
+import hashlib, re, sys
+raw = open(sys.argv[1], "rb").read()
+text = raw.decode("ascii")
+val = lambda n: int(re.search(r"#define %s (-?\d+)" % n, text).group(1))
+ints = lambda s: [int(x) for x in re.findall(r"-?\d+", s)]
+head, body = text.split("#ifdef NET_ROWS")
+H = val("NET_H")
+line = lambda n: head.split("#define %s(X)" % n)[1].split("\n")[0]
+bias = ints(line("NET_BIAS"))
+out = [[v for g in re.findall(r"X\((-?\d+),(-?\d+),(-?\d+)\)", line("NET_OUT%d" % k)) for v in g[1:]] for k in (0, 1)]
+rows = [ints(l) for l in body.splitlines() if l.startswith("{")]
+assert len(rows) == 768 and len(bias) == H and all(len(r) == H for r in rows) and all(len(o) == H for o in out)
+pack = lambda v: ["0x%08xu" % (sum(x << (24 - 8 * i) for i, x in enumerate(v[j:j + 4])) & 0xffffffff) for j in range(0, H, 4)]
+print("/* Packed by tools/net_pack.py from weights with sha256\n * %s; do not edit. */" % hashlib.sha256(raw).hexdigest())
+print("#define NET_H %d\n#define NET_Q %d\n#define NET_OUT_BIAS %d" % (H, val("NET_Q"), val("NET_OUT_BIAS")))
+print("#define NET_START %s" % ", ".join(pack([b + 128 for b in bias])))
+print("#define NET_OUT { %s }, \\\n    { %s }" % tuple(", ".join(o) for o in out))
+print("#ifdef NET_ROWS")
+for r in rows:
+    print("{%s}," % ",".join(pack(r)))
+print("#endif")

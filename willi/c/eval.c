@@ -243,6 +243,7 @@ void eval_init(void)
     static int first = 1;
     int c, k, s, df, dr;
     if (first) {
+        net_init();
         /* Willi II (18 Dec 2026): TunedEval is on by default. The first call takes the fitted
          * tables through eval_use_tuned(), which keeps the hand set for the option's off state
          * and calls back here to build piece_sq[] from the fitted set. */

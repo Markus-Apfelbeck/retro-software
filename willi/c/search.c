@@ -78,6 +78,7 @@
 #include "search.h"
 #include "movegen.h"
 #include "eval.h"
+#include "net.h"
 #include "see.h"
 #include "perft.h"
 #include "lmr.h"
@@ -1780,6 +1781,7 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     int i;
 
     B = b;
+    net_prepare(b);
     nodes = 0;
     stop = 0;
     search_stop_request = 0;
