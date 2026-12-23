@@ -51,6 +51,21 @@ light), the DS90's program and Willi I search as before, node for node.
   disk, `amiga/images/calcsim-chess-a500-2026.8.adf`, a build image and not a release. Its search is
   2026.7's.
 
+Same nodes, 22 Dec 2026: **CalcSim Chess Amiga 500 2026.9** (`amiga/images/calcsim-chess-a500-2026.9.adf`),
+engine Willi II.4 light as in 2026.7, with the same signatures (bench 4 ef66c9a5, benchnodes 5000
+fc019942). The disk starts with a drawn board:
+
+- **A board on a screen of its own**, 320 x 256 in eight colours, with the names, the time each side has used,
+  the last twelve moves and a line of text. The pieces are own drawings (`amiga/pieces.py`).
+- **Moves by mouse:** a click on the piece, a click on its square. A pawn on the last rank is offered queen,
+  rook, bishop and knight, by click or key. "New game" asks once more in a running game. Clicks made while
+  the engine thinks are dropped.
+- **Everything typed before still works**, moves and commands. When the engine plays White, the board is turned.
+- **The printed board stays:** `willi play` at the prompt is the program of 2026.7 revision 2, text for text.
+  The game falls back to it when there is no memory for the screen.
+- **After `quit` on KickSlopStart 0.2.73** the program takes back the lines that this ROM also gave to the window
+  behind. The ROM keeps 63 characters of them; an unfinished line among those is left at the prompt.
+
 Same nodes, 22 Dec 2026: **CalcSim Chess Amiga 500 2026.7, revision 2**
 (`amiga/images/calcsim-chess-a500-2026.7-r2.adf`), engine Willi II.4 light as in 2026.7. The signatures
 of the A500 program are unchanged (bench 4 ef66c9a5, benchnodes 5000 fc019942); only its text and its

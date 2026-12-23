@@ -5,7 +5,7 @@
  */
 #include "simon_internal.h"
 
-#define SIMON_NAME "Simon 0.2"
+#define SIMON_NAME "Simon 0.2.1"
 
 /* The only two variables outside the arena. */
 static state_t *engine;
@@ -485,7 +485,7 @@ static void set_limits(state_t *s, const simon_limits_t *given)
     s->depth_limit = (uint8_t)depth;
     s->node_limit = lim.max_nodes ? lim.max_nodes : FOREVER;
     if (l->nodes) s->node_limit = lesser(s->node_limit, l->nodes);
-    s->time_limit = s->hard_limit = hard ? to_micros(hard) : FOREVER;
+    s->hard_limit = hard ? to_micros(hard) : FOREVER;
     s->soft_limit = hard ? to_micros(soft) : FOREVER;
     s->level = (uint8_t)level;
     s->overlook = l->overlook;
@@ -616,7 +616,7 @@ int simon_ponder(const simon_limits_t *limits, op_move_t *guess)
         stop(s);
         return 0;
     }
-    s->time_limit = s->hard_limit = s->soft_limit = FOREVER;
+    s->hard_limit = s->soft_limit = FOREVER;
     return 1;
 }
 

@@ -2,6 +2,35 @@
 
 Changes to the interface are additive, or named here under "Interface".
 
+## 0.2.1 (23 December 2026)
+
+- **Levels measured.** The numbers behind levels 0 to 19 are new, and `docs/LEVELS.md`
+  gives the distance of each level from the one below, from 15,600 games between levels:
+  116 Elo points a step on average, 67 to 189. These are distances between levels of
+  Simon, not ratings.
+- **Changed behaviour:** the levels keep their names, but play differently. The caps of
+  the upper levels are lower: level 19 stops at 53,300 positions instead of 200,000.
+- **Defect of 0.1 and 0.2 removed:** in positions with many queens on both sides the
+  search of captures did not come to an end, so that not even the first depth was
+  finished, after 5,000,000 positions in some of them. Limits on time and positions
+  still held, but the move played then was a poor one. Such positions arise when they are
+  set up by hand, hardly ever in a game. The first depth now takes under 10,000 positions
+  in the four positions of the test. This limit does not touch
+  ordinary play: 19,829 searches in games at all levels gave the same moves, values and
+  numbers of positions with it as without it.
+- **Time use, changed behaviour:** a depth once begun may now use the time up to the
+  hard limit for the move, with a chess clock as with a fixed time per move. Before, it
+  was cut off earlier, and the time spent on it was often lost. Moves can therefore take
+  somewhat longer than in 0.2, but never longer than allowed. Against the same version
+  with the old rule it gained 66 Elo points [+52, +81] in 1,400 games at 10 seconds a
+  game and 0.1 a move, on a made-up clock. No game was lost on time in 3,600 more, at
+  six time controls from 1 second a game to 10 seconds and 0.1 a move, with pauses of up
+  to 20 ms. With a fixed time per move the gain has not been measured.
+- **Arduino:** the sketch `board_bench` did not compile in 0.2, because Arduino
+  leaves out one of its files. Both sketches are now compiled with Espressif's cores
+  2.0.17 and 4.0.0 and run on the emulated chip.
+- Interface: unchanged.
+
 ## 0.2 (23 December 2026)
 
 **Changed behaviour:** `simon_state`, `simon_legal_moves` and `simon_get_fen` now answer
