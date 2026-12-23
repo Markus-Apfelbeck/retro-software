@@ -16,6 +16,7 @@
 #define MOVES_Y 58
 #define BUTTON_Y 150
 #define BUTTON_H 15
+#define PONDER_Y 172                    /* the switch below it, a box and its name */
 #define LINE_Y 250
 
 static const char pieces[] = "PNBRQK";  /* the order of pieces.h */
@@ -124,6 +125,13 @@ void view_show(const View *v)
         screen_fill(INK_BLACK, SIDE_X - 2, BUTTON_Y, 8 * 8 + 6, BUTTON_H);
         screen_text(INK_WHITE, SIDE_X + 1, BUTTON_Y + 10, "New game");
     }
+    if (fresh || v->ponder != shown.ponder) {
+        screen_fill(INK_GREY, SIDE_X, PONDER_Y + 2, 11, 11);
+        screen_fill(INK_GROUND, SIDE_X + 1, PONDER_Y + 3, 9, 9);
+        if (v->ponder)
+            screen_fill(INK_MARK, SIDE_X + 3, PONDER_Y + 5, 5, 5);
+        draw_field(v->ponder ? INK_WHITE : INK_GREY, SIDE_X + 16, PONDER_Y + 10, 6, "Ponder");
+    }
     if (turn) {
         memset(square_shown, 0, sizeof square_shown);
         draw_labels(v->flip);
@@ -172,6 +180,8 @@ void view_wait(ViewEvent *e)
         return;
     if (x >= SIDE_X - 2 && y >= BUTTON_Y && y < BUTTON_Y + BUTTON_H) {
         e->kind = EV_NEW;
+    } else if (x >= SIDE_X - 2 && y >= PONDER_Y && y < PONDER_Y + BUTTON_H) {
+        e->kind = EV_PONDER;
     } else if (x >= BOARD_X && x < BOARD_X + 8 * SQ_SIZE && y >= BOARD_Y && y < BOARD_Y + 8 * SQ_SIZE) {
         int column = (x - BOARD_X) / SQ_SIZE, row = (y - BOARD_Y) / SQ_SIZE;
         if (is_offer(&shown, column, row)) {

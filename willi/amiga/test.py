@@ -21,6 +21,10 @@ and reads what the program prints:
           key and given up, a refused move, the end of a game, a new game by its button, moves typed
           with a correction; and after every one of them the picture, drawn square by square as it
           changed, is the picture drawn afresh
+  ponder  thinking on the player's time, at a fixed depth: a game in which every reply is the expected
+          one has the moves and nodes of the same game with the option off; games of more than 50
+          replies in all that are expected and unexpected in turn, answered each time, end in the
+          position that their moves lead to; the switch on the drawn board
 
 Our own code, MIT licence.
 """
@@ -164,6 +168,62 @@ def play(cmd, lines):
     return r.stdout
 
 
+class Game:
+    """A game at "willi play", a command and its answer at a time."""
+
+    def __init__(self, cmd, *args):
+        self.p = subprocess.Popen(cmd + ["play"] + list(args), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.until()
+
+    def until(self):
+        text = b""
+        while not text.endswith(b"Your move: ") and b"new game.\n" not in text:
+            c = self.p.stdout.read(1)
+            if not c:
+                break
+            text += c
+        return text.decode()
+
+    def say(self, line):
+        self.p.stdin.write((line + "\n").encode())
+        self.p.stdin.flush()
+        return self.until()
+
+    def close(self):
+        self.p.stdin.write(b"quit\n")
+        self.p.stdin.close()
+        self.p.stdout.read()
+        return self.p.wait()
+
+
+def ponder_game(cmd, first, replies, depth, unexpected):
+    """A game with the option on: its moves, the engine's lines, the position; unexpected(n): reply n is another
+    move than the expected one (a king's or rook's pawn's or a knight's step, the first that is legal)."""
+    g, moves, lines = Game(cmd, "-d", str(depth), "-p"), [], []
+    others = ("a2a3 h2h3 b1c3 g1f3 a3a4 h3h4 a4a5 h4h5 c3b1 f3g1 e1e2 e1f1 e1d1 e2e1 e2e3 f1g1 g1h1 h1g1 g1f1 d1c1 c1d1 "
+              "a1a2 a2a1 a1b1 b1a1 h1h2 h2h1 b2b3 g2g3 b3b4 g3g4 c2c3 d2d3").split()
+    out = g.say(first)
+    moves.append(first)
+    for n in range(replies):
+        lines.append(out.split("Willi plays ", 1)[1].split(" s)")[0].rsplit(",", 1)[0].replace("\n", " "))
+        moves.append(lines[-1].split()[0])
+        if "Game over" in out:
+            break
+        want = g.say("ponder").split("expects ", 1)[1].split()[0]
+        for m in others if unexpected(n) or want == "no" else [want]:
+            if unexpected(n) and m == want:
+                continue
+            out = g.say(m)
+            if "not a legal" not in out:
+                break
+        else:
+            break
+        moves.append(m)
+    fen = g.say("position").split("position ", 1)[1].split("\n")[0]
+    counts = g.say("ponder")
+    return moves, lines, fen, counts, g.close()
+
+
 def main(argv):
     if len(argv) not in (2, 3):
         raise SystemExit(__doc__.split("\n\n")[1])
@@ -237,6 +297,28 @@ def main(argv):
     report(asked and "position " + START in out, "board: a new game, asked once more in a running one")
     out = board_script(cmd, ["type f2f3", "type e7e5", "type g2g4", "type d8h4", NEW_GAME])
     report("position " + START in out, "board: a new game at once after the end")
+
+    # thinking on the player's time: every reply expected, then the same moves with the option off
+    moves, lines, fen, counts, status = ponder_game(cmd, "e2e4", 20, 4, lambda n: False)
+    g = Game(cmd, "-d", "4")
+    off = [g.say(m) for m in moves[::2]]
+    off = [t.split("Willi plays ", 1)[1].split(" s)")[0].rsplit(",", 1)[0].replace("\n", " ") for t in off if "Willi plays" in t]
+    g.close()
+    report(status == 0 and len(lines) >= 20 and lines == off[:len(lines)],
+           "ponder: %d answers to expected moves, moves and nodes as with the option off" % len(lines))
+    changes, ok = 0, True
+    for first in "e2e4 d2d4 c2c4 g1f3 b2b3 f2f4".split():
+        moves, lines, fen, counts, status = ponder_game(cmd, first, 60, 3, lambda n: n % 2 == 1)
+        out = play(cmd, ["engine none"] + moves + ["position"])
+        ok &= status == 0 and "position " + fen in out and "not a legal" not in out
+        changes += len(lines) - 1
+    report(ok and changes >= 50, "ponder: %d replies, expected and unexpected in turn, answered" % changes)
+    out = board_script(cmd, ["click 270 178", click("e2"), click("e4"), "type ponder", "click 270 178", "keys !"], "black")
+    said = [l[5:] for l in out if l.startswith("line Willi")]
+    report(any("your time as well" in l for l in said) and any("expects" in l for l in said)
+           and any("own time only" in l for l in said), "ponder: the switch on the drawn board")
+    sums = [l for l in out if l.startswith("sum ")]
+    report(sums[-2] == sums[-1], "ponder: the picture is the one drawn afresh")
 
     print("amiga/test.py: %s" % ("all cases pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0

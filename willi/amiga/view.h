@@ -16,13 +16,14 @@ typedef struct {
     int mark[2];                        /* framed squares, or -1 */
     int choice;                         /* 0, or the colour ('w', 'b') of the four pieces offered to a promoted pawn */
     int flip;                           /* Black at the bottom */
+    int ponder;                         /* the engine thinks on the player's time as well */
     const char *name[2];                /* White's and Black's name and time used */
     char time[2][10];
     char move[VIEW_ROWS][12];           /* the last pairs of moves, the newest last */
     char line[VIEW_COLUMNS + 1];
 } View;
 
-enum { EV_KEY, EV_SQUARE, EV_CHOICE, EV_NEW, EV_NONE, EV_END };
+enum { EV_KEY, EV_SQUARE, EV_CHOICE, EV_NEW, EV_PONDER, EV_NONE, EV_END };
 typedef struct { int kind, value; } ViewEvent;  /* the key, the square, or the piece chosen: 'q', 'r', 'b', 'n' */
 
 int view_open(void);                    /* 0: no screen to be had */
