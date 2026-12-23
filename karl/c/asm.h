@@ -21,6 +21,7 @@
 #define KARL_ASM_LEGAL          /* legal_not_in_check(): p6/qsearch.S, with attacked() */
 #define KARL_ASM_MAKE           /* make_move(), unmake_move(): p6/make.S */
 #define KARL_ASM_MOVES          /* gen_captures(), generate(): p6/moves.S */
+#define KARL_ASM_QUIETS         /* the order of the quiet moves: p6/picker.S */
 #ifndef KARL_ASM_CHECK
 /* qsearch(): p6/qsearch.S, with all of the above. A node changes the counts and the table and calls itself, so it cannot
  * run beside its C: the check build searches with the C, and tests/qtrace.py compares the two node by node. */

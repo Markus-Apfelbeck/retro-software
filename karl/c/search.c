@@ -160,7 +160,7 @@ volatile int search_stop_request;
 static long soft_ms, hard_ms;
 static struct timeval t_start;
 static PlyData pd[MAX_PLY + 4];
-static int history[16][128];
+int history[16][128];               /* p6/picker.S reads it */
 static u32 countermove[16][128];
 
 /*
@@ -447,7 +447,7 @@ static void sort_stable_c(u32 *moves, int *scores, int n)
  * selection did not keep. Nodes in check take the single list (evasions are few).
  */
 enum { ST_TT, ST_GEN_CAP, ST_CAP, ST_KILLER1, ST_KILLER2, ST_COUNTER, ST_GEN_QUIET, ST_QUIET,
-       ST_BAD, ST_UNDER, ST_EVASIONS, ST_DONE };
+       ST_ORDERED, ST_BAD, ST_UNDER, ST_EVASIONS, ST_DONE };
 
 typedef struct {
     int stage, n, i, nbad, nunder, sorted, special, ply;
@@ -567,6 +567,41 @@ static int pick_quiets_c(Board *b, u32 *moves, int *scores, int n, const u32 *tr
 
 #define pick_quiets pick_quiets_c
 
+#ifdef KARL_ASM_QUIETS
+/* The same list with its scores and in its order at once, for History2, whose scores fit into 17 bits. */
+typedef char quiets_p6_offsets[offsetof(Picker, nunder) == 16 && offsetof(Picker, tt) == 32 && offsetof(Picker, counter) == 44
+    && offsetof(Picker, moves) == 48 && offsetof(Picker, scores) == 48 + 1024 && offsetof(Picker, aside) == 48 + 2048
+    && 3 * HIST_MAX < 1 << 16 ? 1 : -1];
+int KARL_P6CALL order_quiets_p6(const Board *b, Picker *pk, int n, const short *row1, const short *row2);
+
+static void order_quiets(Board *b, Picker *pk)
+{
+    static const short none[CONT_KEYS];         /* a node after a pass, or near the root, has no context */
+    const short *row1 = cont_row1[pk->ply] ? cont_row1[pk->ply] : none;
+    const short *row2 = cont_row2[pk->ply] ? cont_row2[pk->ply] : none;
+#ifdef KARL_ASM_CHECK
+    static Picker c;
+    int i;
+    c = *pk;
+    c.n = pick_quiets(b, c.moves, c.scores, c.n, &c.tt, c.aside + MAX_MOVES - 1, &c.nunder, &history[0][0]);
+    for (i = 0; i < c.n; i++)
+        c.scores[i] = quiet_history(b, c.moves[i], c.ply);
+    for (i = 0; i < c.n; i++)
+        pick_stable(c.moves, c.scores, c.n, i);
+#endif
+    pk->n = order_quiets_p6(b, pk, pk->n, row1, row2);
+#ifdef KARL_ASM_CHECK
+    for (i = 0; i < c.n && c.n == pk->n; i++)
+        if (pk->moves[(1023 - (pk->scores[i] & 1023)) / 4] != c.moves[i])
+            break;
+    if (i != pk->n || c.n != pk->n || c.nunder != pk->nunder || memcmp(c.aside, pk->aside, sizeof c.aside) != 0) {
+        fprintf(stderr, "order_quiets: %d moves, C %d, first difference at %d\n", pk->n, c.n, i);
+        abort();
+    }
+#endif
+}
+#endif
+
 /* The next move, or 0. pk->special: the move belongs to the bands the search does not prune
  * or reduce (table move, queen promotion, good capture, killers, countermove). */
 static u32 next_move(Picker *pk, Board *b)
@@ -636,6 +671,14 @@ static u32 next_move(Picker *pk, Board *b)
             /* the rest of the full list: quiet moves (not yet tried) by history, and the
              * under-promotions kept aside in generation order */
             pk->n = gen_legal_ci(b, &pk->ci, pk->moves);
+#ifdef KARL_ASM_QUIETS
+            if (OPT.history2) {
+                order_quiets(b, pk);
+                pk->i = 0;
+                pk->stage = ST_ORDERED;
+                break;
+            }
+#endif
             pk->n = pick_quiets(b, pk->moves, pk->scores, pk->n, &pk->tt, pk->aside + MAX_MOVES - 1,
                                 &pk->nunder, &history[0][0]);
             if (OPT.history2) {
@@ -664,6 +707,16 @@ static u32 next_move(Picker *pk, Board *b)
             pk->i = 0;
             pk->stage = ST_BAD;
             break;
+#ifdef KARL_ASM_QUIETS
+        case ST_ORDERED:
+            if (pk->i < pk->n) {
+                pk->special = 0;
+                return pk->moves[(1023 - (pk->scores[pk->i++] & 1023)) / 4];
+            }
+            pk->i = 0;
+            pk->stage = ST_BAD;
+            break;
+#endif
         case ST_BAD:
             if (pk->i < pk->nbad) {
                 /* the best of the rest, first in list order on a tie (a list of a few) */
