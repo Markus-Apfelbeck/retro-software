@@ -3160,6 +3160,10 @@ def evaluate000():
     a("\t.globl _evaluate_68k_r")
     a("| the register entry")
     a("_evaluate_68k_r:")
+    a("\ttstl _eval_net")
+    a("\tjne _net_eval_68k_r")                         # net.s, which comes back for the end games
+    a("\t.globl _evaluate_hand_68k_r")
+    a("_evaluate_hand_68k_r:")
     # PasserKings is computed here (out of line, Lev_pk), as are the end games (Lev_np, a side
     # without pawns; Lev_p0, kings and pawns); Mobility, KingAttack and PieceTerms are the C's.
     a("\ttstl _eval_pawn_endings")
@@ -5030,6 +5034,9 @@ def main_68000(m68k):
                               ("mobscan", minimal_save(mobscan), None)):
         with open(os.path.join(out, name + ".s"), "w") as f:
             f.write(to68000.translate(text, name, spare, rebase.get(name)))
+    import net000                                       # written in the assembler's own syntax
+    with open(os.path.join(out, "net.s"), "w") as f:
+        f.write(net000.text(LAYOUT))
     T68000 = False
 
 
