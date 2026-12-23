@@ -4,6 +4,7 @@
  *   netdata openings SEED FIRST N DEPTH LIMIT     N openings of 8 or 9 random plies: "moves<TAB>score<TAB>key"
  *   netdata games OPENINGS FIRST N DEPTH          the lines FIRST .. FIRST + N - 1, played by Karl against itself
  *   netdata positions OUT < GAMES                 the quiet positions of these games, each once, as records of 32 bytes
+ *   netdata evals SHARE < RECORDS > EVALS         evaluate() of this build for the records of one share, 16 bits each
  *
  * Only Karl plays and only Karl scores. Everything is decided by the arguments (each opening has a random sequence of its
  * own, each game starts with empty tables, the search ends by depth), so any host makes the same data again, whatever the
@@ -238,6 +239,49 @@ static int positions(const char *path)
     return 0;
 }
 
+/* The position is set up from its text, as any other: this is the evaluation that the search uses. */
+static int evals(int share)
+{
+    Record r;
+    while (fread(&r, sizeof r, 1, stdin) == 1) {
+        char fen[100], *f = fen;
+        int row, col, n[8], k = 0, i;
+        short v;
+        if (r.share != share)
+            continue;
+        for (i = 0; i < 8; i++)
+            for (n[i] = 0, col = 0; col < 8; col++)
+                n[i] += r.occupied[i] >> col & 1;
+        for (row = 7; row >= 0; row--) {
+            int gap = 0;
+            for (k = 0, i = 0; i < row; i++)
+                k += n[i];
+            for (col = 0; col < 8; col++) {
+                if (!(r.occupied[row] >> col & 1)) {
+                    gap++;
+                    continue;
+                }
+                if (gap)
+                    *f++ = (char)('0' + gap);
+                gap = 0;
+                *f++ = "PNBRQKpnbrqk"[r.pieces[k >> 1] >> (k & 1 ? 4 : 0) & 15];
+                k++;
+            }
+            if (gap)
+                *f++ = (char)('0' + gap);
+            *f++ = row ? '/' : ' ';
+        }
+        strcpy(f, r.side == WHITE ? "w - - 0 1" : "b - - 0 1");
+        if (set_fen(&b, fen) != 0) {
+            fprintf(stderr, "netdata: %s\n", fen);
+            return 1;
+        }
+        v = (short)evaluate(&b);
+        fwrite(&v, sizeof v, 1, stdout);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     init_tables();
@@ -249,6 +293,8 @@ int main(int argc, char **argv)
         return games(argv[2], (unsigned)atol(argv[3]), (unsigned)atol(argv[4]), atoi(argv[5]));
     if (argc == 3 && strcmp(argv[1], "positions") == 0)
         return positions(argv[2]);
-    fprintf(stderr, "usage: netdata openings SEED FIRST N DEPTH LIMIT | games OPENINGS FIRST N DEPTH | positions OUT < GAMES\n");
+    if (argc == 3 && strcmp(argv[1], "evals") == 0)
+        return evals(atoi(argv[2]));
+    fprintf(stderr, "usage: netdata openings SEED FIRST N DEPTH LIMIT | games OPENINGS FIRST N DEPTH | positions OUT < GAMES\n               | evals SHARE < RECORDS\n");
     return 2;
 }
