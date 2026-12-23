@@ -32,6 +32,7 @@ static int any_score(int near)
 
 static void node(Board *b, const u32 *moves, int n)
 {
+    const int std = is_standard();      /* qsearch() asks for it, as in the search */
     TTEntry *e = &tt_table[(b->key_lo & tt_mask) * 2];
     int i, near = evaluate(b), alpha, beta, ply = number() % 8 ? (int)(number() % 60) : 120 + (int)(number() % 7);
     for (i = 0; i < 2; i++) {

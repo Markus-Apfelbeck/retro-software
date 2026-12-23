@@ -91,9 +91,23 @@
 #define W2_ON (KARL_PROFILE >= KARL_PROFILE_LIGHT)
 #define W2_FULL (KARL_PROFILE == KARL_PROFILE_FULL)
 #define W2_CONT (KARL_PROFILE == KARL_PROFILE_FULL)
-SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, W2_FULL, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, W2_FULL, W2_FULL };
+#define STANDARD_OPTIONS { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, \
+                           W2_ON, W2_ON, W2_FULL, W2_FULL, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, W2_FULL, W2_FULL }
+SearchOptions search_options = STANDARD_OPTIONS;
 #define OPT search_options
+
+/* The main search is compiled twice from one source: search_standard() for the build's own options, which are constants
+ * there, and search_any() for every other setting. The functions of a node take which of the two they belong to as their
+ * last argument, std, and read the options through NODE_OPT. A game never leaves the first, so its nodes neither test an
+ * option nor carry the code of one that is off. */
+static const SearchOptions standard_options = STANDARD_OPTIONS;
+#define NODE_OPT (*(std ? &standard_options : &search_options))
+#define EVAL_SCANS (!std && (eval_mobility || eval_king_attack))        /* the terms that LazyEval saves are on */
+
+static int is_standard(void)
+{
+    return memcmp(&search_options, &standard_options, sizeof standard_options) == 0 && !eval_mobility && !eval_king_attack;
+}
 
 /* make_move() for a position whose table entry will be asked for: the key is ready before the network's step, and the
  * step's time covers the wait for memory (tt.h). */
@@ -208,11 +222,11 @@ static const short cont_piece[16] = { 0, 0, 64, 128, 192, 256, 320, 0, 0, 384, 4
 /* The context of the node at this ply: the rows of the last move and of our move before it.
  * The node at ply - 1 set its own row before it made the move that led here (its picker comes
  * first), so that row is reused; after a null move there is no context. */
-static void cont_context(const Board *b, int ply)
+static KARL_ALWAYS_INLINE void cont_context(const Board *b, int ply, const int std)
 {
     u32 prev = ply > 0 ? pd[ply - 1].move : 0;
     cont_row1[ply] = cont_row2[ply] = 0;
-    if (!prev || !OPT.cont_hist)
+    if (!prev || !NODE_OPT.cont_hist)
         return;
     cont_row1[ply] = conthist[CONT_KEY(SQUARES(b)[M_TO(prev)], M_TO(prev))];
     if (ply > 1 && pd[ply - 2].move)
@@ -238,9 +252,9 @@ static KARL_INLINE int quiet_history(const Board *b, u32 m, int ply)
  * bounded terms above (each within +-HIST_MAX, so within +-3 * HIST_MAX). Read it at the node
  * whose picker was set up for this ply (the continuation context is the picker's).
  */
-static KARL_INLINE int search_history(const Board *b, u32 m, int ply)
+static KARL_INLINE int search_history(const Board *b, u32 m, int ply, const int std)
 {
-    return OPT.history2 ? quiet_history(b, m, ply) : history[SQUARES(b)[M_FROM(m)] & 15][M_TO(m)];
+    return NODE_OPT.history2 ? quiet_history(b, m, ply) : history[SQUARES(b)[M_FROM(m)] & 15][M_TO(m)];
 }
 
 /* One step towards the bound. |h| <= HIST_MAX and |bonus| <= 3,872 both fit in 16 bits. */
@@ -305,7 +319,7 @@ static KARL_INLINE int mvv_lva(const Board *b, u32 m)
     return victim * 16 - KIND(SQUARES(b)[M_FROM(m)]);
 }
 
-static void score_moves(Board *b, const u32 *moves, int *scores, int n, u32 ttmove, int ply)
+static KARL_COLD void score_moves(Board *b, const u32 *moves, int *scores, int n, u32 ttmove, int ply, const int std)
 {
     int i;
     u32 prev = ply > 0 ? pd[ply - 1].move : 0;
@@ -333,7 +347,7 @@ static void score_moves(Board *b, const u32 *moves, int *scores, int n, u32 ttmo
             scores[i] = S_KILLER2;
         else if (m == cm)
             scores[i] = S_COUNTER;
-        else if (OPT.history2)
+        else if (NODE_OPT.history2)
             scores[i] = quiet_history(b, m, ply);
         else
             scores[i] = history[SQUARES(b)[M_FROM(m)] & 15][M_TO(m)];
@@ -498,11 +512,11 @@ static int pick_captures_c(Board *b, u32 *moves, int *scores, int n, u32 tt, u32
 
 #define pick_captures pick_captures_c
 
-static void picker_init(Picker *pk, Board *b, u32 ttmove, int ply, int incheck)
+static KARL_ALWAYS_INLINE void picker_init(Picker *pk, Board *b, u32 ttmove, int ply, int incheck, const int std)
 {
     u32 prev = ply > 0 ? pd[ply - 1].move : 0;
-    if (OPT.history2)
-        cont_context(b, ply);
+    if (NODE_OPT.history2)
+        cont_context(b, ply, std);
     pk->ply = ply;
     pk->tt = ttmove;
     pk->killer1 = pd[ply].killer[0];
@@ -512,7 +526,7 @@ static void picker_init(Picker *pk, Board *b, u32 ttmove, int ply, int incheck)
     pk->i = pk->n = 0;
     if (incheck) {
         pk->n = gen_legal(b, pk->moves);
-        score_moves(b, pk->moves, pk->scores, pk->n, ttmove, ply);
+        score_moves(b, pk->moves, pk->scores, pk->n, ttmove, ply, std);
         pk->stage = ST_EVASIONS;
     } else {
         pk->stage = ST_TT;          /* the CheckInfo waits for the generators */
@@ -602,9 +616,42 @@ static void order_quiets(Board *b, Picker *pk)
 }
 #endif
 
+/* The end of next_move()'s order, which few nodes reach: losing captures, then under-promotions. */
+static KARL_COLD u32 next_late(Picker *pk, const Board *b)
+{
+    if (pk->stage == ST_BAD) {
+        if (pk->i < pk->nbad) {
+            /* the best of the rest, first in list order on a tie (a list of a few) */
+            int j, bj = pk->i, bs = capture_score(b, pk->aside[pk->i]);
+            u32 m;
+            for (j = pk->i + 1; j < pk->nbad; j++) {
+                int sj = capture_score(b, pk->aside[j]);
+                if (sj > bs)
+                    bj = j, bs = sj;
+            }
+            m = pk->aside[bj];
+            for (j = bj; j > pk->i; j--)
+                pk->aside[j] = pk->aside[j - 1];
+            pk->i++;
+            pk->special = 0;
+            return m;
+        }
+        pk->i = 0;
+        pk->stage = ST_UNDER;
+    }
+    if (pk->stage == ST_UNDER) {
+        if (pk->i < pk->nunder) {
+            pk->special = 0;
+            return pk->aside[MAX_MOVES - 1 - pk->i++];
+        }
+        pk->stage = ST_DONE;
+    }
+    return 0;
+}
+
 /* The next move, or 0. pk->special: the move belongs to the bands the search does not prune
  * or reduce (table move, queen promotion, good capture, killers, countermove). */
-static u32 next_move(Picker *pk, Board *b)
+static KARL_ALWAYS_INLINE u32 next_move(Picker *pk, Board *b, const int std)
 {
     u32 m;
     for (;;) {
@@ -672,7 +719,7 @@ static u32 next_move(Picker *pk, Board *b)
              * under-promotions kept aside in generation order */
             pk->n = gen_legal_ci(b, &pk->ci, pk->moves);
 #ifdef KARL_ASM_QUIETS
-            if (OPT.history2) {
+            if (NODE_OPT.history2) {
                 order_quiets(b, pk);
                 pk->i = 0;
                 pk->stage = ST_ORDERED;
@@ -681,7 +728,7 @@ static u32 next_move(Picker *pk, Board *b)
 #endif
             pk->n = pick_quiets(b, pk->moves, pk->scores, pk->n, &pk->tt, pk->aside + MAX_MOVES - 1,
                                 &pk->nunder, &history[0][0]);
-            if (OPT.history2) {
+            if (NODE_OPT.history2) {
                 /* Willi II: the same list, scored by the bounded and continuation history
                  * instead. The scores that pick_quiets() wrote from the
                  * old table are replaced here. */
@@ -717,39 +764,13 @@ static u32 next_move(Picker *pk, Board *b)
             pk->stage = ST_BAD;
             break;
 #endif
-        case ST_BAD:
-            if (pk->i < pk->nbad) {
-                /* the best of the rest, first in list order on a tie (a list of a few) */
-                int j, bj = pk->i, bs = capture_score(b, pk->aside[pk->i]);
-                for (j = pk->i + 1; j < pk->nbad; j++) {
-                    int sj = capture_score(b, pk->aside[j]);
-                    if (sj > bs)
-                        bj = j, bs = sj;
-                }
-                m = pk->aside[bj];
-                for (j = bj; j > pk->i; j--)
-                    pk->aside[j] = pk->aside[j - 1];
-                pk->i++;
-                pk->special = 0;
-                return m;
-            }
-            pk->i = 0;
-            pk->stage = ST_UNDER;
-            break;
-        case ST_UNDER:
-            if (pk->i < pk->nunder) {
-                pk->special = 0;
-                return pk->aside[MAX_MOVES - 1 - pk->i++];
-            }
-            pk->stage = ST_DONE;
-            break;
         default:
-            return 0;
+            return next_late(pk, b);
         }
     }
 }
 
-static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const u32 *tried, int ntried)
+static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const u32 *tried, int ntried, const int std)
 {
     int bonus = depth * depth, i, p, t;
     u32 prev = ply > 0 ? pd[ply - 1].move : 0;
@@ -759,7 +780,7 @@ static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const 
     }
     if (prev)
         countermove[SQUARES(b)[M_TO(prev)] & 15][M_TO(prev)] = m;
-    if (OPT.history2) {
+    if (NODE_OPT.history2) {
         /* 32 d^2, at most 3,872 (depth 11): a quarter of the bound per cut-off at most */
         bonus = depth > 11 ? 3872 : 32 * depth * depth;
         history2_update(b, m, bonus, ply);
@@ -1048,7 +1069,7 @@ static TRACED(qsearch_traced_c, qsearch_c)
 
 #ifdef KARL_ASM_QSEARCH
 /* The assembly's node stands for the C's with these options and constants. */
-#define QSEARCH_P6_OPTIONS (OPT.qs_tt && OPT.delta && OPT.see_qs && !(OPT.lazy_eval && (eval_mobility || eval_king_attack)))
+#define QSEARCH_P6_OPTIONS (NODE_OPT.qs_tt && NODE_OPT.delta && NODE_OPT.see_qs && !(NODE_OPT.lazy_eval && EVAL_SCANS))
 typedef char qsearch_p6_constants[MAX_PLY - 2 == 126 && MATE_BOUND == 29000 && sizeof(TTEntry) == 16
     && offsetof(TTEntry, move) == 4 && offsetof(TTEntry, score) == 8 && offsetof(TTEntry, eval) == 10
     && offsetof(TTEntry, depth) == 12 && offsetof(TTEntry, bound) == 13 && offsetof(TTEntry, age) == 14
@@ -1079,7 +1100,7 @@ int KARL_P6CALL qsearch_evade(int alpha, int beta, int ply)
 #define qsearch(alpha, beta, ply, check) \
     (QSEARCH_P6_OPTIONS ? QSEARCH_P6(alpha, beta, ply, check) : qsearch_child(alpha, beta, ply, check))
 #else
-#define qsearch qsearch_child
+#define qsearch(alpha, beta, ply, check) ((void)std, qsearch_child(alpha, beta, ply, check))
 #endif
 
 /* ---- the threat policy's helpers ---- */
@@ -1212,7 +1233,13 @@ static int threatens_after(Board *b, u32 m)
 
 /* ---- the main search ---- */
 
-static int search(int alpha, int beta, int depth, int ply, int verify, int do_null, int check)
+static int search_standard(int alpha, int beta, int depth, int ply, int verify, int do_null, int check);
+static int search_any(int alpha, int beta, int depth, int ply, int verify, int do_null, int check);
+#define search(alpha, beta, depth, ply, verify, do_null, check) \
+    (std ? search_standard(alpha, beta, depth, ply, verify, do_null, check) \
+         : search_any(alpha, beta, depth, ply, verify, do_null, check))
+
+static KARL_ALWAYS_INLINE int search_node(int alpha, int beta, int depth, int ply, int verify, int do_null, int check, const int std)
 {
     u32 tried[MAX_MOVES], mv;
     Picker pk;
@@ -1228,36 +1255,36 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         return qsearch(alpha, beta, ply, check);
 
     nodes++;
-    if ((nodes & (KARL_POLL - 1)) == 0)
+    if (KARL_RARE((nodes & (KARL_POLL - 1)) == 0))
         poll();
-    if (stop)
+    if (KARL_RARE(stop))
         return 0;
     pd[ply].best = 0;
     if (ply > seldepth)
         seldepth = ply;
 
     if (ply > 0) {
-        if (B->fifty >= 100 || is_repetition(B) || INSUFFICIENT_MATERIAL(B))
+        if (KARL_RARE(B->fifty >= 100) || is_repetition(B) || KARL_RARE(INSUFFICIENT_MATERIAL(B)))
             return 0;
         /* Mate distance pruning: no line from here can beat a mate already found nearer the root. */
-        if (alpha < -MATE + ply)
+        if (KARL_RARE(alpha < -MATE + ply))
             alpha = -MATE + ply;
-        if (beta > MATE - ply - 1)
+        if (KARL_RARE(beta > MATE - ply - 1))
             beta = MATE - ply - 1;
         if (alpha >= beta)
             return alpha;
-        if (ply >= MAX_PLY - 4)
+        if (KARL_RARE(ply >= MAX_PLY - 4))
             return evaluate(B);
     }
     alpha0 = alpha;
 
     incheck = check >= 0 ? check : in_check(B);
-    if (incheck && OPT.check_ext && ply < 2 * root_depth + 8 && (!OPT.safe_checks || safe_check(B))) {
+    if (incheck && NODE_OPT.check_ext && ply < 2 * root_depth + 8 && (!NODE_OPT.safe_checks || safe_check(B))) {
         depth++;
         extended = 1;
     }
 
-    if (OPT.tt && tt_probe(B, ply, &hit)) {
+    if (NODE_OPT.tt && tt_probe(B, ply, &hit)) {
         tthit = 1;
         ttmove = hit.move;
         if (!is_pv && hit.depth >= depth
@@ -1275,7 +1302,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         eval = static_eval = -INF;
     else if (tthit)
         eval = static_eval = hit.eval;
-    else if (OPT.lazy_eval && (eval_mobility || eval_king_attack)) {
+    else if (NODE_OPT.lazy_eval && EVAL_SCANS) {
         /* Lazy evaluation here too (see qsearch_c()): the rules below compare the static
          * evaluation with beta (reverse futility, the null move) or with alpha less at most
          * 350 (futility); far enough outside on either side, the two terms would not change
@@ -1293,14 +1320,14 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      * the static evaluation replaces it for the pruning rules below (reverse futility, the
      * null move's condition, futility): a searched bound is better information than the
      * static guess. The table keeps the static evaluation itself (static_eval). */
-    if (OPT.tt_eval && tthit && !incheck && hit.score > -MATE_BOUND && hit.score < MATE_BOUND
+    if (NODE_OPT.tt_eval && tthit && !incheck && hit.score > -MATE_BOUND && hit.score < MATE_BOUND
         && ((hit.bound == TT_LOWER && hit.score > eval) || (hit.bound == TT_UPPER && hit.score < eval)))
         eval = hit.score;
     /* The en-prise list costs two attacker scans per piece, and most nodes never ask for it
      * (a cut-off comes first, or no rule that consults it applies): it is built on first use. */
     th.n = 0;
     th.nullthreat = 0;
-    threats_known = incheck || !OPT.threat_policy;
+    threats_known = incheck || !NODE_OPT.threat_policy;
 #define NEED_THREATS() do { if (!threats_known) { static_threats(B, &th); threats_known = 1; } } while (0)
 
     /*
@@ -1315,8 +1342,8 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      * the threat list had a piece en prise, and each of them lost every pruning rule.
      * The option DeepRFP chooses Willi II's form; off, the rule is Willi I's.
      */
-    if (OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= (OPT.deep_rfp ? 6 : 3)
-        && beta > -MATE_BOUND && beta < MATE_BOUND && eval - (OPT.deep_rfp ? 80 : 100) * depth >= beta) {
+    if (NODE_OPT.rfp && !is_pv && !incheck && ply > 0 && depth <= (NODE_OPT.deep_rfp ? 6 : 3)
+        && beta > -MATE_BOUND && beta < MATE_BOUND && eval - (NODE_OPT.deep_rfp ? 80 : 100) * depth >= beta) {
         /* The rule needs only the most valuable piece en prise: without the list, the pieces are
          * asked queen first and the first one en prise answers (Willi III, 19 Dec 2026; the same
          * value as from the list, fewer en-prise tests). The list is built later if a rule below
@@ -1330,7 +1357,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
             }
         } else
             lost = max_en_prise_value(B);
-        if (OPT.deep_rfp) {
+        if (NODE_OPT.deep_rfp) {
             if (eval - lost - 80 * depth >= beta)
                 return eval - lost;
         } else if (lost == 0)
@@ -1349,10 +1376,10 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      * [^razor]: J. A. Birmingham and P. Kent, "Tree-Searching and Tree-Pruning Techniques", in
      *   M. R. B. Clarke (ed.), Advances in Computer Chess 1 (Edinburgh, 1977), 89-107.
      */
-    if (OPT.razoring && !is_pv && !incheck && ply > 0 && depth <= 2 && alpha > -MATE_BOUND
+    if (NODE_OPT.razoring && !is_pv && !incheck && ply > 0 && depth <= 2 && alpha > -MATE_BOUND
         && eval + RAZOR_MARGIN * depth <= alpha) {
         v = qsearch(alpha, alpha + 1, ply, 0);
-        if (stop)
+        if (KARL_RARE(stop))
             return 0;
         if (v <= alpha)
             return v;
@@ -1388,20 +1415,20 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      *
      * [^anmp]: E. A. Heinz, "Adaptive Null-Move Pruning", ICCA Journal 22/3 (1999), 123-132.
      */
-    if (OPT.nullmove && !is_pv && !incheck && do_null && ply > 0 && depth >= 2
+    if (NODE_OPT.nullmove && !is_pv && !incheck && do_null && ply > 0 && depth >= 2
         && eval >= beta && has_nonpawn(B, B->side)
-        && !(OPT.gated_verify && tthit && hit.bound == TT_UPPER && hit.score < beta)) {
-        int R = OPT.stronger_reductions ? 3 + depth / 4 + ((eval - beta) / 200 < 2 ? (eval - beta) / 200 : 2) : 3;
+        && !(NODE_OPT.gated_verify && tthit && hit.bound == TT_UPPER && hit.score < beta)) {
+        int R = NODE_OPT.stronger_reductions ? 3 + depth / 4 + ((eval - beta) / 200 < 2 ? (eval - beta) / 200 : 2) : 3;
         make_null(B);
         pd[ply].move = 0;
         pd[ply + 1].best = 0;       /* a child that drops into the quiescence leaves no move */
         v = -search(-beta, -beta + 1, depth - 1 - R, ply + 1, verify, 0, 0);   /* after a pass: no check */
         unmake_null(B);
-        if (stop)
+        if (KARL_RARE(stop))
             return 0;
         if (v >= beta) {
-            if (!(OPT.verify && verify)
-                || (OPT.gated_verify && depth < 8 && nonpawn_units(B, B->side) > 5))
+            if (!(NODE_OPT.verify && verify)
+                || (NODE_OPT.gated_verify && depth < 8 && nonpawn_units(B, B->side) > 5))
                 return v >= MATE_BOUND ? beta : v;
             /* Verify instead of cutting: search this node one ply shallower with
              * verification off below it; a zugzwang shows up as a failure there. */
@@ -1410,7 +1437,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
             fail_high = 1;
         } else {
             th.nullthreat = pd[ply + 1].best;
-            if (OPT.threat_policy && v <= -MATE_BOUND && !extended && ply < 2 * root_depth + 8) {
+            if (NODE_OPT.threat_policy && v <= -MATE_BOUND && !extended && ply < 2 * root_depth + 8) {
                 depth++;            /* the pass gets us mated: a mate threat */
                 extended = 1;
             }
@@ -1418,18 +1445,18 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     }
 
     /* Iterative deepening inside the node (IID): a PV node without a table move finds one first. */
-    if (OPT.iid && is_pv && !ttmove && depth >= 5) {
+    if (KARL_RARE(NODE_OPT.iid && is_pv && !ttmove && depth >= 5)) {
         search(alpha, beta, depth - 2, ply, verify, 0, incheck);
-        if (stop)
+        if (KARL_RARE(stop))
             return 0;
         ttmove = pd[ply].best;
     }
 
 research:
-    picker_init(&pk, B, ttmove, ply, incheck);
+    picker_init(&pk, B, ttmove, ply, incheck, std);
     best = -INF;
     bestmove = 0;
-    for (n = 0, legal = 0; (mv = next_move(&pk, B)) != 0; ) {
+    for (n = 0, legal = 0; (mv = next_move(&pk, B, std)) != 0; ) {
         u32 m = mv;
         int is_cap, is_promo, checks, quiet, new_depth, r = 0, special;
         n++;                                        /* legal moves seen, pruned ones included */
@@ -1445,9 +1472,9 @@ research:
             /* Futility: a quiet move near the leaves cannot lift the score to alpha. Never for an
              * answer to a threat, never before one legal move is searched, and without
              * GradedThreats never under a static threat. */
-            int may_prune = OPT.futility && !is_pv && legal > 0 && depth <= 2
+            int may_prune = NODE_OPT.futility && !is_pv && legal > 0 && depth <= 2
                 && alpha > -MATE_BOUND && eval + (depth == 1 ? 150 : 350) <= alpha;
-            int may_reduce = OPT.lmr && depth >= 3 && legal >= 3;
+            int may_reduce = NODE_OPT.lmr && depth >= 3 && legal >= 3;
             /*
              * Late-move pruning (move-count pruning). Near the horizon, once the table move,
              * the good captures, the killers, the countermove and the first quiet moves by
@@ -1470,17 +1497,17 @@ research:
              * answers a threat, a check, a promotion, a capture or a pawn push to the 6th or
              * 7th rank, and it waits until one move has been searched without a mate score.
              */
-            int may_lmp = OPT.lmp && !is_pv && depth <= LMP_DEPTH && n > lmp_count[depth]
+            int may_lmp = NODE_OPT.lmp && !is_pv && depth <= LMP_DEPTH && n > lmp_count[depth]
                 && legal > 0 && best > -MATE_BOUND;
             if (may_prune || may_reduce || may_lmp) {
                 NEED_THREATS();
-                if (OPT.threat_policy && answers_threat(&th, m))
+                if (NODE_OPT.threat_policy && answers_threat(&th, m))
                     special = 1;
-                if (may_prune && !special && (th.n == 0 || OPT.graded_threats))
+                if (may_prune && !special && (th.n == 0 || NODE_OPT.graded_threats))
                     continue;
-                if (may_lmp && !special && (th.n == 0 || (OPT.graded_threats && n > 2 * lmp_count[depth]))
+                if (may_lmp && !special && (th.n == 0 || (NODE_OPT.graded_threats && n > 2 * lmp_count[depth]))
                     && !th.nullthreat && !advanced_pawn_push(B, m)
-                    && !(OPT.threat_moves && threatens_after(B, m)))
+                    && !(NODE_OPT.threat_moves && threatens_after(B, m)))
                     continue;
             }
         }
@@ -1494,18 +1521,18 @@ research:
         if (legal == 1) {
             v = -search(-beta, -alpha, new_depth, ply + 1, verify, 1, checks);
         } else {
-            if (OPT.lmr && depth >= 3 && legal >= 4 && quiet && !incheck && !checks && !special) {
+            if (NODE_OPT.lmr && depth >= 3 && legal >= 4 && quiet && !incheck && !checks && !special) {
                 int rel = B->side == BLACK ? RANK_OF(M_TO(m)) : 7 - RANK_OF(M_TO(m));
                 int pawn_push = KIND(SQUARES(B)[M_TO(m)]) == PAWN && rel >= 5;
                 /* FTHR (LEO's rule; +24.8 Elo [+12.8, +37.0] in LEO's self-play test): a quiet move whose
                  * piece now attacks a more valuable enemy piece, or an undefended one, threatens
                  * to win material next ply; reducing it hid the refutations that LEO's study
                  * found. It is the attacker's side of the threat policy above. */
-                if (!pawn_push && !(OPT.threat_moves && threatens(B, M_TO(m)))) {
-                    r = (OPT.stronger_reductions ? lmr_table : lmr_table1)[depth < 63 ? depth : 63][legal < 63 ? legal : 63];
+                if (!pawn_push && !(NODE_OPT.threat_moves && threatens(B, M_TO(m)))) {
+                    r = (NODE_OPT.stronger_reductions ? lmr_table : lmr_table1)[depth < 63 ? depth : 63][legal < 63 ? legal : 63];
                     if (is_pv)
                         r--;
-                    if (OPT.threat_policy && ((th.n && !OPT.graded_threats) || th.nullthreat))
+                    if (NODE_OPT.threat_policy && ((th.n && !NODE_OPT.graded_threats) || th.nullthreat))
                         r--;
                     if (r < 0)
                         r = 0;
@@ -1513,7 +1540,7 @@ research:
                         r = new_depth - 1 > 0 ? new_depth - 1 : 0;
                 }
             }
-            if (OPT.pvs) {
+            if (NODE_OPT.pvs) {
                 v = -search(-alpha - 1, -alpha, new_depth - r, ply + 1, verify, 1, checks);
                 if (v > alpha && r)
                     v = -search(-alpha - 1, -alpha, new_depth, ply + 1, verify, 1, checks);
@@ -1526,7 +1553,7 @@ research:
             }
         }
         unmake_move(B);
-        if (stop)
+        if (KARL_RARE(stop))
             return 0;
         if (quiet)
             tried[ntried++] = m;
@@ -1546,7 +1573,7 @@ research:
                 pvlen[ply] = pvlen[ply + 1] > ply + 1 ? pvlen[ply + 1] : ply + 1;
                 if (v >= beta) {
                     if (quiet)
-                        update_quiet_stats(B, m, depth, ply, tried, ntried);
+                        update_quiet_stats(B, m, depth, ply, tried, ntried, std);
                     break;
                 }
             }
@@ -1559,7 +1586,7 @@ research:
         return alpha0 > eval ? alpha0 : eval;
 
     /* Verification failed to confirm the null cut-off: a zugzwang; search again at full depth. */
-    if (fail_high && best < beta) {
+    if (KARL_RARE(fail_high && best < beta)) {
         depth++;
         fail_high = 0;
         verify = 1;
@@ -1567,10 +1594,20 @@ research:
         goto research;
     }
 
-    if (OPT.tt)
+    if (NODE_OPT.tt)
         tt_store(B, ply, bestmove, best, static_eval == -INF ? 0 : static_eval, depth,
                  best >= beta ? TT_LOWER : best > alpha0 ? TT_EXACT : TT_UPPER);
     return best;
+}
+
+static int search_standard(int alpha, int beta, int depth, int ply, int verify, int do_null, int check)
+{
+    return search_node(alpha, beta, depth, ply, verify, do_null, check, 1);
+}
+
+static KARL_COLD int search_any(int alpha, int beta, int depth, int ply, int verify, int do_null, int check)
+{
+    return search_node(alpha, beta, depth, ply, verify, do_null, check, 0);
 }
 
 /* ---- root ---- */
@@ -1635,6 +1672,7 @@ void search_clear(void)
 
 void think(Board *b, const SearchLimits *lim, SearchResult *res)
 {
+    const int std = is_standard();
     int depth, score = 0, prev = 0, maxd = lim->max_depth ? lim->max_depth : MAX_PLY - 8;
     u32 best = 0, ponder = 0;
     int i;
@@ -1754,6 +1792,7 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
  */
 int alphabeta_reference(Board *b, int alpha, int beta, int depth, int ply, u64 *n)
 {
+    const int std = 0;
     u32 moves[MAX_MOVES];
     int i, cnt, v;
     B = b;
@@ -1801,7 +1840,7 @@ int search_fixed_nosel(Board *b, int depth, u64 *n, u32 *bestmove)
     hard_ms = soft_ms = 0;
     root_depth = depth;
     gettimeofday(&t_start, NULL);
-    v = search(-INF, INF, depth, 0, 1, 1, -1);
+    v = search_any(-INF, INF, depth, 0, 1, 1, -1);
     *n = nodes;
     *bestmove = pvlen[0] > 0 ? PV(0, 0) : 0;
     search_options = saved;

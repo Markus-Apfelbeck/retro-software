@@ -11,6 +11,9 @@
  *                   never a node.
  *   KARL_POLL      the nodes between two looks at the clock and the stop request (a power of two). It changes no node.
  *   KARL_INLINE    "__inline__" for GNU C compilers, nothing elsewhere.
+ *   KARL_ALWAYS_INLINE, KARL_COLD, KARL_RARE(condition)
+ *                  inlined in any case; kept out of line, away from the code that runs often;
+ *                  a condition that seldom holds. Hints to GNU C compilers, nothing elsewhere.
  *   KARL_PROFILE   which of the measured changes of Willi, the engine Karl started from, are on from the program's
  *                   start. Each change is a UCI option as well, and the option "Profile" sets them all at once.
  *                   2 (full): every accepted change up to Willi III.3; without Mobility and KingAttack, which cost more
@@ -44,8 +47,14 @@
 
 #ifdef __GNUC__
 #define KARL_INLINE __inline__
+#define KARL_ALWAYS_INLINE __inline__ __attribute__((always_inline))
+#define KARL_COLD __attribute__((noinline, cold))
+#define KARL_RARE(x) __builtin_expect((x) != 0, 0)
 #else
 #define KARL_INLINE
+#define KARL_ALWAYS_INLINE
+#define KARL_COLD
+#define KARL_RARE(x) (x)
 #endif
 
 #endif
