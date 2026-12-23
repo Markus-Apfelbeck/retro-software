@@ -20,6 +20,14 @@ if re.search(r"#define NET_MIRROR [^0]", head):
 rows = [ints(l) for l in body.splitlines() if l.startswith("{")]
 assert len(rows) == 768 and len(bias) == H and all(len(r) == H for r in rows) and all(len(o) == H for o in out) and len(offset) == H
 assert all(0 <= b + o <= 255 for b, o in zip(bias, offset))
+# c/net.c's products and total are words
+top = [[max((w * x + 512) >> 10 for x in (0, val("NET_Q"))) for w in o] for o in out]
+low = [[min((w * x + 512) >> 10 for x in (0, val("NET_Q"))) for w in o] for o in out]
+total = [sum(map(sum, t)) + (val("NET_OUT_BIAS") >> 2) for t in (low, top)]
+if min(map(min, low)) < -32768 or max(map(max, top)) > 32767:
+    raise SystemExit("net_pack.py: a product does not fit a word")
+if total[0] < -32768 or total[1] > 32767:
+    print("net_pack.py: warning: the total could reach %d .. %d, more than a word" % tuple(total), file=sys.stderr)
 pack = lambda v: ["0x%08xu" % (sum(x << (24 - 8 * i) for i, x in enumerate(v[j:j + 4])) & 0xffffffff) for j in range(0, H, 4)]
 print("/* Packed by tools/net_pack.py from weights with sha256\n * %s; do not edit. */" % hashlib.sha256(raw).hexdigest())
 print("#define NET_H %d\n#define NET_Q %d\n#define NET_OUT_BIAS %d" % (H, val("NET_Q"), val("NET_OUT_BIAS")))
