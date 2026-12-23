@@ -236,8 +236,10 @@ static void print_evals(Board *b, const char *fen)
     int off, pk, pend;
     off = evaluate(b);
     eval_passer_kings = 1;
+    eval_clear_pawn_table();            /* its entries hold the kings' terms summed without it */
     pk = evaluate(b);
     eval_passer_kings = 0;
+    eval_clear_pawn_table();
     eval_pawn_endings = 1;
     pend = evaluate(b);
     eval_pawn_endings = 0;

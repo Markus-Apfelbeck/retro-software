@@ -15,6 +15,9 @@
 #ifdef KARL_ASM
 #define KARL_ASM_ENPRISE        /* en_prise(): p6/exchange.S */
 #define KARL_ASM_SEEGE          /* see_ge(): p6/exchange.S */
+#define KARL_ASM_ATTACKED       /* attacked(): p6/exchange.S, with see_ge() */
+#define KARL_ASM_MAKE           /* make_move(), unmake_move(): p6/make.S */
+#define KARL_ASM_MOVES          /* gen_captures(), generate(): p6/moves.S */
 #endif
 
 /* Arguments in EAX, EDX and ECX (p6/p6.h). */

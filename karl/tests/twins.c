@@ -34,11 +34,26 @@ static void position(Board *b)
     CheckInfo ci;
     int n, i, k, s;
 
+    /* the pawn table's kept terms (eval.c) against the same terms summed anew */
+    k = evaluate(b);
+    eval_clear_pawn_table();
+    if (evaluate(b) != k) {
+        printf("evaluate: the pawn table changed the value\n");
+        exit(1);
+    }
+    for (s = 0; s < 128; s++)
+        if (!OFFBOARD(s)) {
+            (void)attacked(b, s, WHITE);
+            (void)attacked(b, s, BLACK);
+            calls += 2;
+        }
     for (s = 0; s < 128; s++)
         if (!OFFBOARD(s) && SQUARES(b)[s] != EMPTY) {
             (void)en_prise(b, s);
             calls++;
         }
+    calls += 2;
+    (void)gen_pseudo_captures(b, moves);
     check_info(b, &ci);
     n = gen_pseudo(b, &ci, moves);
     for (i = 0; i < n; i++) {
@@ -52,7 +67,9 @@ static void position(Board *b)
             printf("see_ge does not agree with see\n");
             exit(1);
         }
-        calls += sizeof bounds / sizeof bounds[0] + 2;
+        make_move(b, moves[i]);
+        unmake_move(b);
+        calls += sizeof bounds / sizeof bounds[0] + 4;
     }
 }
 

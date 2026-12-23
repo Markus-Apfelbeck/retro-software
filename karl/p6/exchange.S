@@ -300,19 +300,17 @@ SYM(see_ge_p6):
         jc      .Lfind_queen
         shrl    $1, %edx
         movl    B_KING(%eax,%edx), %ecx         /* the king: a step away, and not lifted? */
-        leal    B_SQ(%eax,%ecx,4), %ecx
-        movl    %ecx, %eax
-        subl    %edi, %ecx
-        sarl    $2, %ecx
-        movsbl  SYM(dir_between)+119(%ecx), %edx
-        cmpl    %ecx, %edx
+        leal    B_SQ(%eax,%ecx,4), %edx
+        xorl    %eax, %eax
+        movl    %edx, %ecx
+        subl    %edi, %edx
+        sarl    $2, %edx
+        cmpb    $1, SYM(king_dist)+119(%edx)
         jne     4f
-        cmpl    $0, (%eax)
+        cmpl    $0, (%ecx)
         je      4f
         movl    $KING, %eax
-        ret
-4:      xorl    %eax, %eax
-        ret
+4:      ret
 .Lfind_pawn:
         movl    $PAWN, %eax
         ret
@@ -435,6 +433,30 @@ SYM(see_ge_p6):
         movl    B_SIDE(%ecx), %edx
         leal    S_LIST+16(%esp), %ecx
         jmp     .Lge_first
+#endif
+
+#if defined(KARL_ASM_ATTACKED)
+/*
+ * int attacked_p6(const Board *b [EAX], int s [EDX], int by [ECX]): is there a least valuable attacker? The search for it
+ * is see_ge's, whose code is mostly in the cache already.
+ */
+        .text
+        .p2align 4
+        .globl  SYM(attacked_p6)
+SYM(attacked_p6):
+        pushl   %edi
+        pushl   %ebp
+        pushl   %eax                            /* S_B, as the search expects it */
+        leal    B_SQ(%eax,%edx,4), %edi
+        leal    (,%ecx,8), %edx
+        call    .Lge_find
+        popl    %ecx
+        cmpl    $1, %eax
+        popl    %ebp
+        sbbl    %eax, %eax
+        popl    %edi
+        incl    %eax
+        ret
 #endif
 
 #ifndef _WIN32

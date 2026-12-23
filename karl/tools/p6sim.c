@@ -27,11 +27,14 @@
  *   - a register read wider than it was written waits until the write retires, unless it was cleared by XOR or SUB
  *     (p. 3-7, 3-8);
  *   - a load of the same size and place as a store before it takes the store's data (table 2-1, note 2).
- * Assumed, where that manual gives no figure (marked "assumed" below): the reorder buffer's 40 and the reservation
- * station's 20 entries, 12 store buffers, the organisation of the branch buffer (4 ways, 16 counters a branch), 16 return
- * addresses, 5 clocks for a line from the second cache (256 KB, 4 ways) and 40 for one from memory, 64 data pages of
- * 4 KB known and 10 clocks for another, 37 clocks for a 32-bit division, that a load waits for the addresses of the
- * stores before it. Code fetched after a wrong guess, and what it does to the caches, is left out.
+ * From D. Bhandarkar and J. Ding, "Performance Characterization of the Pentium Pro Processor", HPCA-3 (1997), p. 2: 40
+ * entries in the reorder buffer, 20 in the reservation station. From L. McVoy and C. Staelin, "lmbench: Portable Tools
+ * for Performance Analysis", USENIX 1996, table 6 (30 and 179 ns at 200 MHz, and one clock): 7 clocks for a load from
+ * the second cache and 37 for one from memory, 3 of which are those of the first cache.
+ * Assumed, where these give no figure (marked "assumed" below): 12 store buffers, the organisation of the branch buffer
+ * (4 ways, 16 counters a branch), 16 return addresses, 64 data pages of 4 KB known and 10 clocks for another, 37 clocks
+ * for a 32-bit division, that a load waits for the addresses of the stores before it. Code fetched after a wrong guess,
+ * and what it does to the caches, is left out.
  *
  * It takes the instructions that the compiler makes for -march=pentiumpro and those of p6/, and stops at any other.
  * Needs a 64-bit little-endian host. Our own code, MIT licence.
@@ -289,11 +292,11 @@ static void decode(Insn *x, u32 at)
 
 /* ---- the clock model ---- */
 
-#define ROB 40                  /* assumed */
-#define RS 20                   /* assumed */
+#define ROB 40
+#define RS 20
 #define STORES 12               /* assumed */
-#define L2_CLOCKS 5             /* assumed: beyond a hit in the first cache */
-#define MEM_CLOCKS 40           /* p. 2-8 says 11 to 14 cycles, read here as bus clocks of three (200 and 66 MHz) */
+#define L2_CLOCKS 4             /* beyond a hit in the first cache */
+#define MEM_CLOCKS 34
 #define WALK_CLOCKS 10          /* assumed */
 #define DIV_CLOCKS 37           /* assumed */
 #define FRONT 5                 /* stages from the fetch to the decoders' output (figure 2-3: IFU0 to ID1) */
@@ -476,6 +479,7 @@ static u64 use(int r, int size, int high, int *old, u64 *not_before)
     if (size == 1 && high && p == 1) wide = 0;
     if (wide && reg[r].retired >= dec_clock + 1) {
         if (reg[r].retired + 1 > *not_before) *not_before = reg[r].retired + 1;
+        if (al_clock + 7 > *not_before) *not_before = al_clock + 7;     /* at least 7 clocks (p. 3-7) */
         cur->stall++;
         total_stall++;
     }

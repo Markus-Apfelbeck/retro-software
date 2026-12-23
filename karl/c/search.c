@@ -124,6 +124,7 @@ void search_set_profile(int profile)
         eval_second_fit = full;     /* Willi III.3: the second fit of the weights */
         eval_use_tuned(w2);         /* rebuilds the tables and clears the pawn table */
     }
+    eval_clear_pawn_table();        /* its entries hold terms that the switches above turn on and off */
     search_profile = profile;
 }
 

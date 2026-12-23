@@ -491,6 +491,43 @@ void unmake_move_c(Board *b)
     b->key_hi = u->key_hi;
 }
 
+#if defined(KARL_ASM_MAKE) && defined(KARL_ASM_CHECK)
+#include <stdlib.h>
+void KARL_P6CALL make_move_p6(Board *b, u32 m);
+void KARL_P6CALL unmake_move_p6(Board *b);
+
+/* The routine beside its C: everything on the board but the older undo records, and the record in question. */
+static void same_board(Board *b, const char *routine, u32 m, Undo *u, void (*c)(Board *, u32), void (*p6)(Board *, u32))
+{
+    static char before[offsetof(Board, hist)], after[offsetof(Board, hist)];
+    Undo ubefore = *u, uafter;
+    size_t i;
+    memcpy(before, b, sizeof before);
+    c(b, m);
+    memcpy(after, b, sizeof after);
+    uafter = *u;
+    memcpy(b, before, sizeof before);
+    *u = ubefore;
+    p6(b, m);
+    for (i = 0; i < sizeof after && ((char *)b)[i] == after[i]; i++)
+        ;
+    if (i < sizeof after || memcmp(u, &uafter, sizeof uafter) != 0) {
+        char fen[100], move[6];
+        memcpy(b, before, sizeof before);
+        get_fen(b, fen);
+        move_to_uci(m, move);
+        fprintf(stderr, "%s: differs from the C at byte %lu, %s, %s\n", routine, (unsigned long)i, move, fen);
+        abort();
+    }
+}
+
+static void make_p6(Board *b, u32 m) { make_move_p6(b, m); }
+static void unmake_p6(Board *b, u32 m) { (void)m; unmake_move_p6(b); }
+static void unmake_c(Board *b, u32 m) { (void)m; unmake_move_c(b); }
+void make_move(Board *b, u32 m) { same_board(b, "make_move", m, &b->hist[b->ply], make_move_c, make_p6); }
+void unmake_move(Board *b) { Undo *u = &b->hist[b->ply - 1]; same_board(b, "unmake_move", u->move, u, unmake_c, unmake_p6); }
+#endif
+
 /* ---- attack test ---- */
 
 /*
@@ -546,6 +583,22 @@ int attacked_c(const Board *b, int s, int by)
     }
     return 0;
 }
+
+#if defined(KARL_ASM_ATTACKED) && defined(KARL_ASM_CHECK)
+#include <stdlib.h>
+int KARL_P6CALL attacked_p6(const Board *b, int s, int by);
+int attacked(const Board *b, int s, int by)
+{
+    int c = attacked_c(b, s, by), p6 = attacked_p6(b, s, by);
+    if (p6 != c) {
+        char fen[100];
+        get_fen(b, fen);
+        fprintf(stderr, "attacked: %d, C %d, square %d by %d, %s\n", p6, c, s, by, fen);
+        abort();
+    }
+    return c;
+}
+#endif
 
 /* ---- consistency check (debug and self-test only) ---- */
 

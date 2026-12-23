@@ -9,7 +9,7 @@ ASM ?=
 B = build
 CORE = board movegen perft see eval eval_tuned kpk_data tt search
 PROG = uci main
-ROUTINES = exchange
+ROUTINES = exchange make moves
 EXTRAOBJS ?=
 OBJS = $(CORE:%=$(B)/%.o) $(PROG:%=$(B)/%.o) $(if $(findstring -DKARL_ASM,$(ASM)),$(ROUTINES:%=$(B)/%.o)) $(EXTRAOBJS)
 HDRS = $(wildcard c/*.h uci/*.h p6/*.h)

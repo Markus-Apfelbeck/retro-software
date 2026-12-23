@@ -4,7 +4,6 @@
 #ifndef KARL_SEE_H
 #define KARL_SEE_H
 
-#include "asm.h"
 #include "board.h"
 
 extern const int piece_value[8];   /* by kind, centipawns (king large, for SEE only) */

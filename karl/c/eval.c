@@ -286,70 +286,65 @@ typedef struct {
     unsigned char files[2];     /* bit f: the side has a pawn on file f */
     unsigned char used;
     unsigned char npass[2];     /* passed pawns per side ... */
-    unsigned char passer[2][8]; /* ... and their squares (for the king terms, which the
-                                 * pawn key cannot cover: they depend on the kings) */
+    /* What the pawns and the kings' squares give together, for the kings that asked last: a king moves seldom, and
+     * the terms are most of the evaluation's work. No square is 255. The words above and these are one cache line. */
+    unsigned char kings[2];
+    unsigned char spare;
+    short king_mg, king_eg;     /* White minus Black */
+    unsigned char passer[2][8]; /* ... and the passed pawns' squares */
+    u32 fill[4];                /* to 64 bytes: two lines */
 } PawnEntry;
 
 #define PAWN_TABLE KARL_PAWN_ENTRIES
 PawnEntry pawn_table[PAWN_TABLE];
 unsigned short pawn_mask = PAWN_TABLE - 1;    /* and the index mask */
 
-/* Fill pawn-table entry e for the board's pawns (a miss of pawn_entry()). */
+/*
+ * Fill pawn-table entry e for the board's pawns (a miss of pawn_entry()). Each side's pawns are first gathered as a set
+ * of ranks per file, bit r for rank r; "behind", "ahead" and "beside" are then masks of such sets.
+ */
 static void pawn_fill_c(const Board *b, PawnEntry *e)
 {
-    int pawns[2][10];                   /* pawn count per file, files 0..7 at index 1..8 */
-    int rearmost[2][10];                /* rank of the rearmost own pawn per file (relative) */
-    int c, i, f, s, rel;
+    const int *sq = SQUARES(b);
+    int ranks[2][10];                   /* files 0..7 at index 1..8, an empty file on either side */
+    int pawn[2][16], n[2];
+    int c, i, f;
 
-    for (c = 0; c < 2; c++)
-        for (f = 0; f < 10; f++) {
-            pawns[c][f] = 0;
-            rearmost[c][f] = 8;
-        }
     e->mg = e->eg = 0;
-    e->files[WHITE] = e->files[BLACK] = 0;
-    e->npass[WHITE] = e->npass[BLACK] = 0;
-    for (c = 0; c < 2; c++)
+    for (c = 0; c < 2; c++) {
+        int own = MAKE_PIECE(c, PAWN), k = 0, files = 0;
+        for (f = 0; f < 10; f++)
+            ranks[c][f] = 0;
         for (i = 0; i < b->pcount[c]; i++) {
-            s = b->plist[c][i];
-            if (KIND(SQUARES(b)[s]) != PAWN)
-                continue;
-            f = FILE_OF(s);
-            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
-            pawns[c][f + 1]++;
-            if (rel < rearmost[c][f + 1])
-                rearmost[c][f + 1] = rel;
-            e->files[c] |= (unsigned char)(1 << f);
+            int s = b->plist[c][i];
+            if (sq[s] == own) {
+                pawn[c][k++] = s;
+                files |= 1 << FILE_OF(s);
+                ranks[c][FILE_OF(s) + 1] |= 1 << RANK_OF(s);
+            }
         }
+        n[c] = k;
+        e->files[c] = (unsigned char)files;
+        e->npass[c] = 0;
+    }
     /* Each side's terms summed, then added for White and subtracted for Black (15 Dec
      * 2026), as evaluate_c() does. */
     for (c = 0; c < 2; c++) {
-        int o = c ^ 1, smg = 0, seg = 0;
-        for (i = 0; i < b->pcount[c]; i++) {
-            int passed = 1, ff;
-            s = b->plist[c][i];
-            if (KIND(SQUARES(b)[s]) != PAWN)
-                continue;
-            f = FILE_OF(s) + 1;
-            rel = c == WHITE ? RANK_OF(s) : 7 - RANK_OF(s);
-            if (pawns[c][f] > 1 && rel != rearmost[c][f]) {    /* charge each extra pawn once */
+        int smg = 0, seg = 0;
+        for (i = 0; i < n[c]; i++) {
+            int s = pawn[c][i], r = RANK_OF(s), below = (1 << r) - 1, above = ~(below * 2 + 1);
+            const int *own = &ranks[c][FILE_OF(s)], *their = &ranks[c ^ 1][FILE_OF(s)];     /* the file to the left */
+            if (own[1] & (c == WHITE ? below : above)) {        /* doubled: charge each extra pawn once */
                 smg -= W.doubled_mg;
                 seg -= W.doubled_eg;
             }
-            if (pawns[c][f - 1] == 0 && pawns[c][f + 1] == 0) {
+            if (!(own[0] | own[2])) {
                 smg -= W.isolated_mg;
                 seg -= W.isolated_eg;
             }
-            /* Passed: no enemy pawn ahead on this file or the two beside it. The enemy pawn
-             * nearest to its own back rank on a file is its rearmost one (relative rank ro,
-             * absolute rank 7 - ro for an enemy of White, ro for an enemy of Black, with no
-             * pawn as ro = 8); it is ahead of ours exactly when that rank lies beyond ours. */
-            for (ff = f - 1; ff <= f + 1 && passed; ff++) {
-                int ro = rearmost[o][ff];
-                if (ro < 8 && (c == WHITE ? 7 - ro > RANK_OF(s) : ro < RANK_OF(s)))
-                    passed = 0;
-            }
-            if (passed) {
+            /* Passed: no enemy pawn ahead on this file or the two beside it. */
+            if (!((their[0] | their[1] | their[2]) & (c == WHITE ? above : below))) {
+                int rel = c == WHITE ? r : 7 - r;
                 smg += W.passed_mg[rel];
                 seg += W.passed_eg[rel];
                 if (e->npass[c] < 8)
@@ -367,6 +362,7 @@ static void pawn_fill_c(const Board *b, PawnEntry *e)
     e->lo = b->pkey_lo;
     e->hi = b->pkey_hi;
     e->used = 1;
+    e->kings[WHITE] = e->kings[BLACK] = 255;
 }
 
 #define pawn_fill pawn_fill_c
@@ -464,7 +460,7 @@ void eval_clear_pawn_table(void)
 }
 
 /* The pawn table's entry for the board's pawns; a hit costs no call (15 Dec 2026). */
-static KARL_INLINE const PawnEntry *pawn_entry(const Board *b)
+static KARL_INLINE PawnEntry *pawn_entry(const Board *b)
 {
     PawnEntry *e = &pawn_table[b->pkey_lo & (PAWN_TABLE - 1)];
     if (!(e->used && e->lo == b->pkey_lo && e->hi == b->pkey_hi))
@@ -741,43 +737,16 @@ static void add_mobility_terms(const Board *b, int *mg, int *eg)
              - king_attack_score(ms.katt_units[BLACK], ms.katt_n[BLACK]);
 }
 
-void eval_sums(const Board *b, int *mg_out, int *eg_out)
+/*
+ * The terms of the pawns and the two kings' squares alone: the king shield and the kings' distances to passed pawns.
+ * Kept in the pawn table's entry until a king has moved.
+ */
+static void king_terms(const Board *b, PawnEntry *pe)
 {
-    const PawnEntry *pe = pawn_entry(b);
-    int mg = b->psq_mg + pe->mg, eg = b->psq_eg + pe->eg;
-    int c, i;
+    int mg = 0, eg = 0, c, i;
 
-    /*
-     * The side terms, summed per side and added or subtracted once: until 15 Dec 2026
-     * each term was multiplied by the side's sign, a 32-bit multiply per term on the 68040
-     * (and n x weight where n, the rooks on a file kind, is almost always 1). Same sums.
-     */
     for (c = 0; c < 2; c++) {
-        int o = c ^ 1, smg = 0, seg = 0;
-        /*
-         * Rooks on files without own pawns: open, or half-open against enemy pawns. The
-         * board keeps a 4-bit count of rooks per file (rook_files); the files that score are
-         * a mask from the pawn table, widened to a nibble mask by file_nibbles[]; the rooks
-         * on them are the sum of the masked nibbles. Until 15 Dec 2026 this scanned the
-         * piece list for rooks: 36 % of evaluate()'s time. Same sum, cut work.
-         */
-        if (b->rook_files[c]) {
-            int own = pe->files[c], their = pe->files[o];
-            int n_open = nibble_sum(b->rook_files[c] & file_nibbles[~(own | their) & 0xff]);
-            int n_half = nibble_sum(b->rook_files[c] & file_nibbles[~own & their & 0xff]);
-            if (n_open) {
-                smg += n_open == 1 ? W.rook_open_mg : n_open * W.rook_open_mg;
-                seg += n_open == 1 ? W.rook_open_eg : n_open * W.rook_open_eg;
-            }
-            if (n_half) {
-                smg += n_half == 1 ? W.rook_half_mg : n_half * W.rook_half_mg;
-                seg += n_half == 1 ? W.rook_half_eg : n_half * W.rook_half_eg;
-            }
-        }
-        if (eval_bishop_pair && b->count[MAKE_PIECE(c, BISHOP)] >= 2) {
-            smg += W.bishop_pair_mg;
-            seg += W.bishop_pair_eg;
-        }
+        int smg = 0;
         /* King shield (middle game only): a king on its back rank, castled to either wing. */
         {
             int ks = b->king[c], kf = FILE_OF(ks), kr = RANK_OF(ks);
@@ -796,13 +765,7 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
                 }
             }
         }
-        if (c == WHITE) {
-            mg += smg;
-            eg += seg;
-        } else {
-            mg -= smg;
-            eg -= seg;
-        }
+        mg += c == WHITE ? smg : -smg;
     }
 
     /*
@@ -835,6 +798,63 @@ void eval_sums(const Board *b, int *mg_out, int *eg_out)
                 eg += sign * (1 << (r - 3)) * (2 * dt - du);
             }
         }
+
+    pe->king_mg = (short)mg;
+    pe->king_eg = (short)eg;
+    pe->kings[WHITE] = (unsigned char)b->king[WHITE];
+    pe->kings[BLACK] = (unsigned char)b->king[BLACK];
+}
+
+void eval_sums(const Board *b, int *mg_out, int *eg_out)
+{
+    PawnEntry *pe = pawn_entry(b);
+    int mg = b->psq_mg + pe->mg, eg = b->psq_eg + pe->eg;
+    int c, i;
+
+    if (pe->kings[WHITE] != b->king[WHITE] || pe->kings[BLACK] != b->king[BLACK])
+        king_terms(b, pe);
+    mg += pe->king_mg;
+    eg += pe->king_eg;
+
+    /*
+     * The side terms, summed per side and added or subtracted once: until 15 Dec 2026
+     * each term was multiplied by the side's sign, a 32-bit multiply per term on the 68040
+     * (and n x weight where n, the rooks on a file kind, is almost always 1). Same sums.
+     */
+    for (c = 0; c < 2; c++) {
+        int o = c ^ 1, smg = 0, seg = 0;
+        /*
+         * Rooks on files without own pawns: open, or half-open against enemy pawns. The
+         * board keeps a 4-bit count of rooks per file (rook_files); the files that score are
+         * a mask from the pawn table, widened to a nibble mask by file_nibbles[]; the rooks
+         * on them are the sum of the masked nibbles. Until 15 Dec 2026 this scanned the
+         * piece list for rooks: 36 % of evaluate()'s time. Same sum, cut work.
+         */
+        if (b->rook_files[c]) {
+            int own = pe->files[c], their = pe->files[o];
+            int n_open = nibble_sum(b->rook_files[c] & file_nibbles[~(own | their) & 0xff]);
+            int n_half = nibble_sum(b->rook_files[c] & file_nibbles[~own & their & 0xff]);
+            if (n_open) {
+                smg += n_open == 1 ? W.rook_open_mg : n_open * W.rook_open_mg;
+                seg += n_open == 1 ? W.rook_open_eg : n_open * W.rook_open_eg;
+            }
+            if (n_half) {
+                smg += n_half == 1 ? W.rook_half_mg : n_half * W.rook_half_mg;
+                seg += n_half == 1 ? W.rook_half_eg : n_half * W.rook_half_eg;
+            }
+        }
+        if (eval_bishop_pair && b->count[MAKE_PIECE(c, BISHOP)] >= 2) {
+            smg += W.bishop_pair_mg;
+            seg += W.bishop_pair_eg;
+        }
+        if (c == WHITE) {
+            mg += smg;
+            eg += seg;
+        } else {
+            mg -= smg;
+            eg -= seg;
+        }
+    }
 
     /*
      * Pawn endings (LEO's term; +6.7 Elo [-1.0, +14.5] in LEO's non-regression test; it fixed

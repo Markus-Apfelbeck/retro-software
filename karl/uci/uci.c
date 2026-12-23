@@ -99,7 +99,7 @@ int uci_set_option(const char *name, const char *value)
             *option_table[i].flag = strcmp(value, "true") == 0;
             if (option_table[i].flag == &eval_tuned || option_table[i].flag == &eval_second_fit)
                 eval_use_tuned(eval_tuned);     /* weights, tables and pawn table at once */
-            if (option_table[i].flag == &eval_pawn_structure)
+            if (option_table[i].flag == &eval_pawn_structure || option_table[i].flag == &eval_passer_kings)
                 eval_clear_pawn_table();        /* its entries hold the pawn terms summed without it */
             return 0;
         }

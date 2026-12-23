@@ -2,8 +2,9 @@
 """faults.py BUILD-DIR: does the check build notice a wrong assembly routine?
 
 Each fault below changes one place of p6/. The changed file is assembled, linked with the objects of the check build in
-BUILD-DIR (build.sh) and tests/twins.c and run: the program must stop with that routine's name. A fault that is not found, or a text that
-is no longer in the source, fails this test. CC32 names the 32-bit compiler. Our own code, MIT licence.
+BUILD-DIR (build.sh) and tests/twins.c and run: the program must stop with that routine's name. A fault that is not
+found, or a text that is no longer in the source, fails this test. CC32 names the 32-bit compiler. Our own code, MIT
+licence.
 """
 import os
 import pathlib
@@ -36,7 +37,7 @@ FAULTS = [
     ("see_ge", "exchange.S", "andl    $BIT(BISHOP) | BIT(QUEEN), %ecx", 2, "andl    $BIT(BISHOP), %ecx"),
     ("see_ge", "exchange.S", "andl    $BIT(ROOK) | BIT(QUEEN), %ecx", 2, "andl    $BIT(ROOK) | BIT(BISHOP), %ecx"),
     ("see_ge", "exchange.S", "leal    QUEEN(%edx), %ecx", 1, "leal    KING(%edx), %ecx"),
-    ("see_ge", "exchange.S", "cmpl    $0, (%eax)\n        je      4f", 1, "cmpl    $0, (%eax)\n        jne     4f"),
+    ("see_ge", "exchange.S", "cmpl    $0, (%ecx)\n        je      4f", 1, "cmpl    $0, (%ecx)\n        jne     4f"),
     ("see_ge", "exchange.S", "movl    $BISHOP, %eax", 1, "movl    $PAWN, %eax"),
     ("see_ge", "exchange.S", "jge     .Lge_lift", 1, "jg      .Lge_lift"),
     ("see_ge", "exchange.S", "orl     %ecx, %ebp", 1, "movl    %ecx, %ebp"),
@@ -49,6 +50,38 @@ FAULTS = [
     ("see_ge", "exchange.S", "leal    S_LIST+16(%esp), %ecx", 1, "leal    S_LIST+8(%esp), %ecx"),
     ("see_ge (board changed)", "exchange.S", "movl    %ebx, (%eax)\n        cmpl    %edx, %ecx", 1,
      "cmpl    %edx, %ecx"),
+    ("attacked", "exchange.S", "leal    (,%ecx,8), %edx", 1, "leal    8(,%ecx,8), %edx\n        andl    $8, %edx"),
+    ("attacked", "exchange.S", "cmpb    $1, SYM(king_dist)", 1, "cmpb    $2, SYM(king_dist)"),
+    ("gen_captures", "moves.S", ".Lenemy: .long 0x7e00, 0x007e", 1, ".Lenemy: .long 0x7e00, 0x005e"),
+    ("gen_captures", "moves.S", "cmpl    $CAPTURE+FROM(0x60), %ecx", 1, "cmpl    $CAPTURE+FROM(0x70), %ecx"),
+    ("gen_captures", "moves.S", "cmpl    $CAPTURE+FROM(0x20), %ecx", 1, "cmpl    $CAPTURE+FROM(0x10), %ecx"),
+    ("gen_captures", "moves.S", "TAKE    -31\n", 1, "TAKE    -33\n"),
+    ("gen_captures", "moves.S", "CAPRAY  -15, 14\n        CAPRAY  17, 15", 1, "CAPRAY  17, 15\n        CAPRAY  -15, 14"),
+    ("gen_captures", "moves.S", "leal    TO(-(\\step))(%ecx,%ebx), %ebx", 1, "leal    (%ecx,%ebx), %ebx"),
+    ("gen_captures", "moves.S", "cmpl    $1, 4*(\\step)(%edx) ", 1, "cmpl    $0, 4*(\\step)(%edx) "),
+    ("gen_captures", "moves.S", "testl   $~64, %eax", 1, "testl   $~0, %eax"),
+    ("gen_captures", "moves.S", "leal    EP(%ecx,%ebx), %ebx", 1, "leal    (%ecx,%ebx), %ebx"),
+    ("generate", "moves.S", "STEP    -18", 1, "STEP    -17"),
+    ("generate", "moves.S", "leal    TO(32)+DOUBLE(%ecx), %ebx", 1, "leal    TO(32)(%ecx), %ebx"),
+    ("generate", "moves.S", "orl     -128(%edx), %eax", 1, "movl    -128(%edx), %eax"),
+    ("generate", "moves.S", "2:      addl    $CAPTURE, %ebx", 1, "2:      addl    $0, %ebx"),
+    ("generate", "moves.S", "subl    $PROMOTE(1), %ebx\n        movl    %ebx, 8(%edi)", 1, "movl    %ebx, 8(%edi)"),
+    ("generate", "moves.S", "LASTRANK -16, -17, -15", 1, "LASTRANK -16, -15, -17"),
+    ("generate", "moves.S", "leal    CAPTURE+EP(%ecx,%ebx), %ebx", 1, "leal    EP(%ecx,%ebx), %ebx"),
+    ("make_move", "make.S", "xorl    SYM(z_side_hi), %edx", 1, "xorl    SYM(z_side_lo), %edx"),
+    ("make_move", "make.S", "subl    PS(12)(%ebx), %edx", 1, "addl    PS(12)(%ebx), %edx"),
+    ("make_move", "make.S", "movl    %ecx, U_ROOKF+4(%edi)", 1, "movl    %edx, U_ROOKF+4(%edi)"),
+    ("make_move", "make.S", "movl    %ecx, B_FIFTY(%esi)\n        jmp     .Lmake_kind", 1, "jmp     .Lmake_kind"),
+    ("make_move", "make.S", "addl    %eax, %ebx\n        movl    %ebx, B_ROOKF", 1, "movl    %ebx, B_ROOKF"),
+    ("make_move", "make.S", "movl    %ecx, B_KING(%esi,%edx,4)", 1, "movl    %ecx, B_KING(%esi)"),
+    ("make_move", "make.S", "movl    %ecx, B_PIDX(%esi,%ebx,4)\n        popl", 1, "popl"),
+    ("make_move", "make.S", "subl    %ebp, %ecx", 1, "addl    %ebp, %ecx"),
+    ("make_move", "make.S", "xorl    SYM(z_ep_hi)(,%ecx,4), %eax", 1, "xorl    SYM(z_ep_lo)(,%ecx,4), %eax"),
+    ("make_move", "make.S", "andl    SYM(castle_mask)(,%ecx,4), %eax", 1, "testl   %eax, %eax"),
+    ("unmake_move", "make.S", "0, 8, 16, 24, 32, 40", 1, "0, 8, 16, 24, 32"),
+    ("unmake_move", "make.S", "movl    %ebx, B_KING(%esi,%ecx)", 1, "movl    %ebp, B_KING(%esi,%ecx)"),
+    ("unmake_move", "make.S", "movl    %eax, B_PIDX(%esi,%ebx,4)       /*", 1, "/*"),
+    ("unmake_move", "make.S", "subl    %ecx, %eax\n        movl    %ecx, B_SIDE", 1, "movl    %ecx, B_SIDE"),
 ]
 
 
@@ -87,7 +120,9 @@ def main():
                     message = (run.stderr + run.stdout).strip()[:110] or "exit code %d" % run.returncode
             except subprocess.TimeoutExpired:
                 message = "did not end"
-        found = message.startswith((routine + ":", routine + " ("))
+        # attacked() uses see_ge()'s search for the attacker: of a fault there, whichever runs first tells
+        names = ("see_ge", "attacked") if routine in ("see_ge", "attacked") else (routine,)
+        found = message.startswith(tuple(n + end for n in names for end in (":", " (")))
         bad += not found
         print("%s fault %d in %s: %s" % ("ok " if found else "BAD", number, routine, message), flush=True)
     print("faults: %d planted, %d not found by their check" % (len(FAULTS), bad))

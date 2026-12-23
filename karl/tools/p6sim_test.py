@@ -20,7 +20,7 @@ CASES = [
     ("two loads", "movl (%esi), %eax\nmovl (%esi), %ebx\n", 1.95, 2.1, "one load port"),
     ("store and load again", "movl %eax, (%esi)\nmovl (%esi), %eax\n", 3.9, 6, "the store's data"),
     ("narrow store, wide load", "movb %al, (%esi)\nmovl (%esi), %eax\n", 6, 20, "waits until the store has retired"),
-    ("partial register", "movb $1, %al\naddl %eax, %ebx\n", 5, 16, "waits until AL's write retires (3-7)"),
+    ("partial register", "movb $1, %al\naddl %eax, %ebx\n", 7, 16, "waits until AL's write retires (3-7)"),
     ("cleared first", "xorl %eax, %eax\nmovb $1, %al\naddl %eax, %ebx\n", 1, 2, "no stall after XOR (3-8)"),
     ("4-1-1 decoding, bad", "addl %eax, (%esi)\naddl %ebx, 4(%esi)\n", 1.95, 8, "4 micro-ops: first decoder only"),
     ("conditional moves", "cmovel %eax, %ebx\n", 1.9, 2.1, "2 micro-ops in a chain"),

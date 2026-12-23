@@ -6,7 +6,7 @@
  *
  *   KARL_TT_MB     the transposition table's default size in megabytes. The bench signatures depend on it.
  *   KARL_TT_KB     the same in kilobytes (if set, it takes the place of KARL_TT_MB).
- *   KARL_PAWN_ENTRIES  the pawn table's entries (a power of two; 40 bytes each). The table caches values computed from
+ *   KARL_PAWN_ENTRIES  the pawn table's entries (a power of two; 64 bytes each). The table caches values computed from
  *                   the pawns alone and keyed by all 64 bits of their key, so its size changes the time a node takes,
  *                   never a node.
  *   KARL_POLL      the nodes between two looks at the clock and the stop request (a power of two). It changes no node.

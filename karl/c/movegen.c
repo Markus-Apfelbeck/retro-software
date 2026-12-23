@@ -220,7 +220,9 @@ static int castling(const Board *b, const CheckInfo *ci, u32 *moves, int n)
     return n;
 }
 
-#define generate generate_c
+#ifdef KARL_ASM_MOVES
+int KARL_P6CALL generate_p6(const Board *b, u32 *moves);    /* generate_c(), not tactical, before castling */
+#endif
 
 /*
  * Would the full generator produce m in this position? For moves that come from elsewhere:
@@ -296,9 +298,38 @@ int pseudo_legal(const Board *b, const CheckInfo *ci, u32 m)
     return 1;
 }
 
+#if defined(KARL_ASM_CHECK) && (defined(KARL_ASM_MOVES))
+#include <stdio.h>
+#include <stdlib.h>
+
+/* The check builds (asm.h): the same moves in the same order, or stop. */
+static void same_moves(const Board *b, const char *routine, const u32 *p6, int n6, const u32 *c, int nc)
+{
+    char fen[100];
+    int i;
+    for (i = 0; i < n6 && i < nc && p6[i] == c[i]; i++)
+        ;
+    if (i == n6 && i == nc)
+        return;
+    get_fen(b, fen);
+    fprintf(stderr, "%s: %d moves, C %d, first difference at %d, %s\n", routine, n6, nc, i, fen);
+    abort();
+}
+#endif
+
 int gen_pseudo(const Board *b, const CheckInfo *ci, u32 *moves)
 {
-    return generate(b, ci, moves, 0);
+#ifdef KARL_ASM_MOVES
+    int n = generate_p6(b, moves);
+#ifdef KARL_ASM_CHECK
+    static CheckInfo no_castling = { 1, 0, 0, { 0 }, { 0 } };   /* a side in check does not castle */
+    u32 c[MAX_MOVES];
+    same_moves(b, "generate", moves, n, c, generate_c(b, &no_castling, c, 0));
+#endif
+    return castling(b, ci, moves, n);
+#else
+    return generate_c(b, ci, moves, 0);
+#endif
 }
 
 /*
@@ -316,6 +347,7 @@ int gen_pseudo(const Board *b, const CheckInfo *ci, u32 *moves)
  * with generate()'s at every node of its trees, besides the legal-level comparison it already
  * made. It cuts work, so its gain does not hang on the emulator's cache model.
  */
+#if !defined(KARL_ASM_MOVES) || defined(KARL_ASM_CHECK)
 static int gen_captures_c(const Board *b, u32 *moves)
 {
     const int *sq = SQUARES(b);
@@ -386,7 +418,24 @@ static int gen_captures_c(const Board *b, u32 *moves)
     return n;
 }
 
+#endif
+
+#if defined(KARL_ASM_MOVES)
+int KARL_P6CALL gen_captures_p6(const Board *b, u32 *moves);
+#endif
+#if defined(KARL_ASM_MOVES) && defined(KARL_ASM_CHECK)
+static int gen_captures(const Board *b, u32 *moves)
+{
+    u32 c[MAX_MOVES];
+    int n = gen_captures_p6(b, moves);
+    same_moves(b, "gen_captures", moves, n, c, gen_captures_c(b, c));
+    return n;
+}
+#elif defined(KARL_ASM_MOVES)
+#define gen_captures gen_captures_p6
+#else
 #define gen_captures gen_captures_c
+#endif
 
 int gen_pseudo_tactical(const Board *b, const CheckInfo *ci, u32 *moves)
 {
@@ -403,7 +452,7 @@ int gen_pseudo_captures(const Board *b, u32 *moves)
 /* generate()'s own tactical mode, for verify_tree()'s comparison with gen_captures(). */
 int gen_pseudo_tactical_reference(const Board *b, u32 *moves)
 {
-    return generate(b, (const CheckInfo *)0, moves, 1);
+    return generate_c(b, (const CheckInfo *)0, moves, 1);
 }
 
 int legal_by_make(Board *b, u32 m)

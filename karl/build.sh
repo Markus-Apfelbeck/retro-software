@@ -5,8 +5,11 @@
 # can be tested without that machine: what differs under Windows is the C library, not the search.
 #   - the C in c/ and uci/ is strict C89, compiled for the Pentium Pro: no MMX and no SSE, which that processor lacks.
 #     The objects are searched for such instructions, so a changed flag or compiler default shows;
-#   - every line of tests/signatures.json, node for node, in a 64-bit and in the 32-bit build. As long as Karl searches
-#     the tree it started from, those are the lines of Willi III.3, and the two files are compared;
+#   - every line of tests/signatures.json, node for node, in four builds: the C alone in 64 and in 32 bits, the program
+#     with the assembly routines of p6/, and a check build that runs each routine beside its C on every call. As long as
+#     Karl searches the tree it started from, those are the lines of Willi III.3, and the two files are compared;
+#   - the routines against their C with all arguments in random games (tests/twins.c), and faults planted in the
+#     routines, each of which that comparison must find (tests/faults.py);
 #   - the UCI dialogue against Willi, the engine Karl started from, built for this host: the same lines but for the
 #     name (test_uci.py);
 #   - if the cross compiler is installed (gcc-mingw-w64-i686), karl.exe: the system's calls come from win32/, and the
@@ -57,9 +60,16 @@ cmp c/kpk_data.c ../willi/c/kpk_data.c
 
 make -s CC="$CC" B=build-64 CFLAGS="$STRICT"
 check build-64
-make -s CC="$CC32" B=build CFLAGS="$X86 $STRICT"
+make -s CC="$CC32" B=build-c CFLAGS="$X86 $STRICT"
+check build-c
+make -s CC="$CC32" B=build CFLAGS="$X86 $STRICT" ASM=-DKARL_ASM
 no_mmx build elf32-i386
 check build
+make -s CC="$CC32" B=build-check CFLAGS="$X86 $STRICT" ASM="-DKARL_ASM -DKARL_ASM_CHECK" build-check/karl build-check/twins
+check build-check
+build-check/twins tests/perftsuite.epd 300
+CC32=$CC32 python3 -I -B tests/faults.py build-check > build-check/faults.txt || { cat build-check/faults.txt; exit 1; }
+tail -1 build-check/faults.txt
 
 make -s -C ../willi CC="$CC" B=../karl/build-willi CFLAGS="$STRICT"
 python3 -I -B test_uci.py build/karl "$NAME" build-willi/willi "$START" build/dialogue.txt > build/uci.txt || { cat build/uci.txt; exit 1; }
@@ -72,7 +82,7 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
   mkdir -p $W
   FLAGS="-march=pentiumpro -O2 -std=gnu89 -Wall -Wextra -Werror -Wno-long-long"
   $MINGW-gcc $FLAGS -Iwin32 -c win32/system.c -o $W/system.o
-  make -s CC=$MINGW-gcc B=$W CFLAGS="$FLAGS -Iwin32" EXTRAOBJS=$W/system.o
+  make -s CC=$MINGW-gcc B=$W CFLAGS="$FLAGS -Iwin32" ASM=-DKARL_ASM EXTRAOBJS=$W/system.o
   # 8 MB of stack instead of 1: a frame of the search is large, and it may go more than 100 plies deep
   $MINGW-gcc -s -Wl,--stack,8388608 -Wl,--major-os-version=4,--minor-os-version=0 \
     -Wl,--major-subsystem-version=4,--minor-subsystem-version=0 -Wl,--no-insert-timestamp -o $W/karl.exe $W/*.o

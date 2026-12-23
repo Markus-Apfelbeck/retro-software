@@ -154,11 +154,28 @@ void get_fen(const Board *b, char *out); /* out needs >= 100 bytes */
 /* make_move() and unmake_move(): the C is the specification (make_move_c, unmake_move_c). */
 void make_move_c(Board *b, u32 m);
 void unmake_move_c(Board *b);
+#if defined(KARL_ASM_MAKE) && defined(KARL_ASM_CHECK)
+void make_move(Board *b, u32 m);
+void unmake_move(Board *b);
+#elif defined(KARL_ASM_MAKE)
+void KARL_P6CALL make_move_p6(Board *b, u32 m);
+void KARL_P6CALL unmake_move_p6(Board *b);
+#define make_move make_move_p6
+#define unmake_move unmake_move_p6
+#else
 #define make_move make_move_c
 #define unmake_move unmake_move_c
+#endif
 /* attacked(): is square s attacked by side 'by'? */
 int attacked_c(const Board *b, int s, int by);
+#if defined(KARL_ASM_ATTACKED) && defined(KARL_ASM_CHECK)
+int attacked(const Board *b, int s, int by);
+#elif defined(KARL_ASM_ATTACKED)
+int KARL_P6CALL attacked_p6(const Board *b, int s, int by);
+#define attacked attacked_p6
+#else
 #define attacked attacked_c
+#endif
 void compute_key(const Board *b, u32 *lo, u32 *hi);
 int check_board(const Board *b);         /* 0 if all redundant state is consistent */
 void move_to_uci(u32 m, char *out);      /* out needs >= 6 bytes */
