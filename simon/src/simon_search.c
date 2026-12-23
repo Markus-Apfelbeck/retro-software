@@ -50,7 +50,7 @@ static int limits(state_t *s)
     if (s->nodes >= s->node_limit) return STOP;
     if (s->nodes % SIMON_CLOCK_INTERVAL) return GO;
     simon_advance_time(s);
-    if (s->elapsed >= s->time_limit) return STOP;
+    if (s->elapsed >= s->hard_limit) return STOP;
     return s->slice_spent >= s->slice_length && s->nodes != s->slice_first ? PAUSE : GO;
 }
 
@@ -137,6 +137,15 @@ static move_t take_best(state_t *s, frame_t *f)
     return ENTRY_MOVE(e);
 }
 
+/* All captures are searched to their end, which takes a few hundred positions as
+ * a rule.  With many queens on the board it may take millions, and not even the
+ * first depth would be finished.  When that shows, by so many positions without a
+ * finished depth, only the piece that moved last may still be taken, from the
+ * third half-move of the capture search on. */
+#ifndef CROWDED
+#define CROWDED 4000
+#endif
+
 /* The next move worth trying, 0 at the end.  Lists are generated only when
  * the moves before them have not cut the ply off. */
 static move_t next_move(state_t *s, frame_t *f)
@@ -169,6 +178,8 @@ static move_t next_move(state_t *s, frame_t *f)
         }
         m = take_best(s, f);
         if (m == f->hash_move) break;
+        if (quiescent && f->depth <= -2 && TO(m) != TO(f[-1].made)
+            && s->nodes > CROWDED && !s->depth_done) break;
         /* A capture that loses material waits until last; in the quiescence
          * search it is left out. */
         if (s->board[TO(m)] && TYPE(s->board[FROM(m)]) > TYPE(s->board[TO(m)])
@@ -309,7 +320,6 @@ static int end_iteration(state_t *s)
 
     if (score <= s->window_low && s->window_low > -INFINITE) {
         s->window_low = -INFINITE;           /* worse than expected: again */
-        s->time_limit = s->hard_limit;
         return 0;
     }
     root_move_to_front(s, f->best_move);
@@ -437,8 +447,6 @@ enter:
         if (v > f->alpha) f->alpha = (int16_t)v;
         goto next;
     }
-    if (f->depth < 0) f->depth = 0;
-
     t = probe(s);
     if (t) {
         f->hash_move = t->move;

@@ -254,8 +254,7 @@ typedef struct {
     int      ply;
     uint32_t nodes;
     uint32_t node_limit;             /* absolute, 0xffffffff = none          */
-    uint32_t time_limit, soft_limit; /* microseconds, 0xffffffff = none      */
-    uint32_t hard_limit;             /* time_limit may be nearer for a while */
+    uint32_t soft_limit, hard_limit; /* microseconds, 0xffffffff = none      */
     uint32_t elapsed;                /* microseconds, saturating             */
     uint32_t last_tick;              /* clock, or nodes if there is no clock */
     uint32_t slice_length, slice_spent;

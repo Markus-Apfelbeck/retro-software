@@ -3,6 +3,6 @@ new (MIT): the engine, the additions to the interface, the opening lines, the te
 source: include/openphantom_engine.h is the engine interface of the OpenPhantom firmware, as received from its authors; an include guard was added.
 methods: published techniques of computer chess, as described in the literature; no code, table, weight or book of another chess program was used.
 evaluation: all numbers are set by hand from general knowledge of the game, the tables of squares by simple formulas (distance from the centre, rank); none is taken from another program or fitted to games.
-levels: the numbers of src/simon_level.c are set by hand.
+levels: the numbers of src/simon_level.c were first set by hand and then spaced by the results of an earlier ladder of games between the levels. Its start positions were random moves, pre-selected as balanced by another, unreleased engine of the same author, whose evaluation had been fitted to games from openings judged by a third-party engine. No score, move or game of either engine entered Simon. The distances published in docs/LEVELS.md were measured in later games, on openings made and judged by Simon alone.
 opening book: lines, names and repertoires are written from general knowledge of opening theory; no file, collection of games, book or judgement of another program was used. Simon alone looked at the ends of the lines, 300,000 positions each; four lines were changed after that.
 tests: the move counts in tests/core/perftsuite.epd were computed with Karl, the project's x86 engine.

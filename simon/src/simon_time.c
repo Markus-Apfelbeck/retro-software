@@ -79,10 +79,5 @@ int simon_time_spent(state_t *s, int drop, uint32_t depth_nodes)
     if (clear && s->recapture && s->stable >= 3) part /= 3;
 
     wanted = lesser(s->soft_limit / 16, FOREVER / 64) * (uint32_t)part;
-    if (spent >= wanted || spent >= s->hard_limit) return 1;
-
-    /* A depth that turns out much longer than hoped for is cut off, unless its
-     * first move disappoints: then simon_search_run asks for all the time. */
-    s->time_limit = lesser(s->hard_limit, wanted < FOREVER / 2 ? wanted * 2 : FOREVER);
-    return 0;
+    return spent >= wanted || spent >= s->hard_limit;
 }

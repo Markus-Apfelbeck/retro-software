@@ -133,6 +133,23 @@ int main(int argc, char **argv)
         }
     }
 
+    /* so many queens that the search of all captures would not end: a first depth
+     * within 10,000 positions all the same (docs/DESIGN.md, "The search is a loop") */
+    {
+        static const char *const crowded[] = {
+            "q2k2q1/2nqn2b/1n1P1n1b/2rnr2Q/1NQ1QN1Q/3Q3B/2RQR2B/Q2K2Q1 w - - 0 1",
+            "6k1/1qqqqqq1/2qqq3/8/8/3QQQ2/1QQQQQQ1/1K6 w - - 0 1",
+            "qqqqkqqq/q7/8/8/8/8/7Q/QQQQKQQQ w - - 0 1",
+            "1k6/1q1q1q1q/q1q1q1q1/8/8/1Q1Q1Q1Q/Q1Q1Q1Q1/6K1 w - - 0 1",
+        };
+        op_engine_limits_t one = { .max_depth = 1, .skill = 20 };
+        for (int i = 0; i < 4; i++) {
+            CHECK(op_engine_set_position_fen(crowded[i]) == 0);
+            CHECK(op_engine_bestmove(&one, &m) == 1 && simon_info(&info) == 0);
+            CHECK(info.depth == 1 && info.nodes < 10000);
+        }
+    }
+
     /* flag falls: who could still have won? */
     CHECK(op_engine_set_position_fen("4k3/8/8/8/8/8/8/4KQ2 w - - 0 1") == 0);
     CHECK(simon_can_mate(0) == 1 && simon_can_mate(1) == 0);
