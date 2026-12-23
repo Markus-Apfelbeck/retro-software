@@ -43,3 +43,7 @@ $(B)/karl-pc: $(OBJS) $(B)/bare-libc.o $(B)/bare-pc.o bare/pc.ld
 # Every routine beside its C with all arguments (tests/twins.c); for the check build.
 $(B)/twins: tests/twins.c $(CORE:%=$(B)/%.o) $(ROUTINES:%=$(B)/%.o)
 	$(CC) $(CFLAGS) $(ASM) -Ic -I. -o $@ $^
+
+# The data of the network's experiment (tools/netdata.c).
+$(B)/netdata: tools/netdata.c $(filter-out $(B)/uci.o $(B)/main.o,$(OBJS))
+	$(CC) $(CFLAGS) $(ASM) -Ic -I. -o $@ $^

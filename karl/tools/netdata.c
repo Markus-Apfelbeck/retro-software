@@ -1,0 +1,254 @@
+/*
+ * netdata.c -- the data for the network that may one day take the evaluation's place: openings, games, positions.
+ *
+ *   netdata openings SEED FIRST N DEPTH LIMIT     N openings of 8 or 9 random plies: "moves<TAB>score<TAB>key"
+ *   netdata games OPENINGS FIRST N DEPTH          the lines FIRST .. FIRST + N - 1, played by Karl against itself
+ *   netdata positions OUT < GAMES                 the quiet positions of these games, each once, as records of 32 bytes
+ *
+ * Only Karl plays and only Karl scores. Everything is decided by the arguments (each opening has a random sequence of its
+ * own, each game starts with empty tables, the search ends by depth), so any host makes the same data again, whatever the
+ * number of jobs. A game is one line: the opening's number, the result for White (2, 1, 0 in half points), the opening's
+ * number of plies and then "move score" for every ply; an opening's ply has the score "-". Own work, MIT licence.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "board.h"
+#include "movegen.h"
+#include "eval.h"
+#include "search.h"
+
+#define START "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+#define MAX_PLIES 400           /* a game that reaches them is a draw */
+#define MAX_SCORE 1500          /* centipawns; beyond them the game is decided and the score teaches little */
+
+static Board b;
+
+/* Marsaglia's xorshift generator with 64 bits (J. Stat. Software 8/14, 2003, p. 4: shifts 13, 7, 17). */
+static u64 rnd_state;
+static unsigned rnd(unsigned n)
+{
+    rnd_state ^= rnd_state << 13;
+    rnd_state ^= rnd_state >> 7;
+    rnd_state ^= rnd_state << 17;
+    return (unsigned)((rnd_state >> 32) % n);
+}
+
+static u32 read_move(const char *t)
+{
+    u32 m = parse_uci_move(&b, t);
+    if (!m) {
+        fprintf(stderr, "netdata: no legal move %s\n", t);
+        exit(1);
+    }
+    return m;
+}
+
+static void think_to(int depth, SearchResult *r)
+{
+    SearchLimits lim;
+    memset(&lim, 0, sizeof lim);
+    lim.max_depth = depth;
+    lim.quiet = 1;
+    think(&b, &lim, r);
+}
+
+static int openings(unsigned seed, unsigned first, unsigned n, int depth, int limit)
+{
+    unsigned i;
+    for (i = first; i < first + n; i++) {
+        rnd_state = (((u64)seed << 32) | (i + 1)) * 0x9E3779B97F4A7C15ull;
+        for (;;) {
+            char text[80] = "", one[8];
+            int plies = 8 + (int)rnd(2), k;
+            u32 moves[MAX_MOVES];
+            SearchResult r;
+            set_fen(&b, START);
+            for (k = 0; k < plies; k++) {
+                int c = gen_legal(&b, moves);
+                u32 m;
+                if (!c)
+                    break;
+                m = moves[rnd((unsigned)c)];
+                move_to_uci(m, one);
+                sprintf(text + strlen(text), k ? " %s" : "%s", one);
+                make_move(&b, m);
+            }
+            if (k < plies || in_check(&b) || !gen_legal(&b, moves))
+                continue;
+            search_clear();
+            think_to(depth, &r);
+            if (r.score > limit || r.score < -limit)
+                continue;
+            printf("%s\t%d\t%08lx%08lx\n", text, r.score, (unsigned long)b.key_hi, (unsigned long)b.key_lo);
+            break;
+        }
+    }
+    return 0;
+}
+
+static int games(const char *path, unsigned first, unsigned n, int depth)
+{
+    static char out[MAX_PLIES * 16];
+    char line[256], one[8], *tok;
+    unsigned at = 0;
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        perror(path);
+        return 1;
+    }
+    for (; at < first + n && fgets(line, sizeof line, f); at++) {
+        int plies = 0, open, result = 1;
+        char *o = out;
+        if (at < first)
+            continue;
+        line[strcspn(line, "\t\r\n")] = 0;
+        set_fen(&b, START);
+        for (tok = strtok(line, " "); tok; tok = strtok(0, " "), plies++) {
+            make_move(&b, read_move(tok));
+            o += sprintf(o, " %s -", tok);
+        }
+        open = plies;
+        search_clear();
+        for (; plies < MAX_PLIES; plies++) {
+            u32 moves[MAX_MOVES];
+            SearchResult r;
+            if (!gen_legal(&b, moves)) {
+                if (in_check(&b))
+                    result = b.side == WHITE ? 0 : 2;
+                break;
+            }
+            if (b.fifty >= 100 || is_repetition(&b) || insufficient_material(&b))
+                break;
+            think_to(depth, &r);
+            move_to_uci(r.best, one);
+            o += sprintf(o, " %s %d", one, r.score);
+            make_move(&b, r.best);
+        }
+        printf("%u %d %d%s\n", at, result, open, out);
+        fflush(stdout);
+    }
+    fclose(f);
+    return 0;
+}
+
+/* A record: the occupied squares (a1 = bit 0), their pieces in that order (kind - 1 + 6 for Black, 4 bits each), the score
+ * and the result for the side to move, that side, and the game's number modulo 10, which decides its share. */
+typedef struct {
+    unsigned char occupied[8], pieces[16];
+    short score;
+    unsigned char result, side, share, spare[3];
+} Record;
+
+static u64 *seen;              /* the positions' 64-bit keys, open addressing */
+static unsigned long slots, used;
+static int is_new(u64 key)
+{
+    unsigned long i;
+    if (!key)
+        key = 1;
+    for (i = (unsigned long)(key % slots); seen[i]; i = (i + 1) % slots)
+        if (seen[i] == key)
+            return 0;
+    if (++used > slots / 10 * 9) {
+        fprintf(stderr, "netdata: too many positions\n");
+        exit(1);
+    }
+    seen[i] = key;
+    return 1;
+}
+
+static void pack(Record *r)
+{
+    int s, n = 0;
+    memset(r, 0, sizeof *r);
+    for (s = 0; s < 64; s++) {
+        int p = SQUARES(&b)[(s >> 3) * 16 + (s & 7)];
+        if (p == EMPTY)
+            continue;
+        r->occupied[s >> 3] |= (unsigned char)(1 << (s & 7));
+        r->pieces[n >> 1] |= (unsigned char)((KIND(p) - 1 + 6 * COLOUR(p)) << (n & 1 ? 4 : 0));
+        n++;
+    }
+}
+
+static int positions(const char *path)
+{
+    static char line[MAX_PLIES * 16];
+    unsigned long n_games = 0, all = 0, check = 0, tactical = 0, decided = 0, other = 0, twice = 0, kept = 0, by_share[10];
+    long half[3];
+    FILE *out = fopen(path, "wb");
+    if (!out) {
+        perror(path);
+        return 1;
+    }
+    memset(by_share, 0, sizeof by_share);
+    memset(half, 0, sizeof half);
+    slots = 80000023ul;         /* a prime; 640 MB */
+    seen = (u64 *)calloc(slots, sizeof *seen);
+    if (!seen)
+        return 1;
+    while (fgets(line, sizeof line, stdin)) {
+        unsigned number = (unsigned)atol(strtok(line, " "));
+        int result = atoi(strtok(0, " ")), open = atoi(strtok(0, " ")), ply;
+        char *mt, *st;
+        n_games++;
+        half[result]++;
+        set_fen(&b, START);
+        for (ply = 0; (mt = strtok(0, " \n")) != 0; ply++) {
+            u32 m = read_move(mt);
+            int score;
+            st = strtok(0, " \n");
+            if (ply >= open) {
+                all++;
+                score = atoi(st);
+                if (in_check(&b))
+                    check++;
+                else if ((M_FLAGS(m) & F_CAPTURE) || M_PROMO(m))
+                    tactical++;
+                else if (score >= MAX_SCORE || score <= -MAX_SCORE)
+                    decided++;
+                else if (b.phase == 0 || b.pcount[WHITE] == 1 || b.pcount[BLACK] == 1)
+                    other++;            /* these keep Karl's own evaluation */
+                else if (!is_new(((u64)b.key_hi << 32) | b.key_lo))
+                    twice++;
+                else {
+                    Record r;
+                    pack(&r);
+                    r.score = (short)score;
+                    r.side = (unsigned char)b.side;
+                    r.result = (unsigned char)(b.side == WHITE ? result : 2 - result);
+                    r.share = (unsigned char)(number % 10);
+                    by_share[number % 10]++;
+                    kept++;
+                    fwrite(&r, sizeof r, 1, out);
+                }
+            }
+            make_move(&b, m);
+        }
+    }
+    printf("games %lu: White won %ld, drawn %ld, Black won %ld\n", n_games, half[2], half[1], half[0]);
+    printf("positions %lu; in check %lu, capture or promotion best %lu, decided %lu, own evaluation kept %lu, seen before %lu\n",
+           all, check, tactical, decided, other, twice);
+    printf("kept %lu; share 8 %lu, share 9 %lu\n", kept, by_share[8], by_share[9]);
+    if (fclose(out) != 0) {
+        perror(path);
+        return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    init_tables();
+    eval_init();
+    search_init();
+    if (argc == 7 && strcmp(argv[1], "openings") == 0)
+        return openings((unsigned)atol(argv[2]), (unsigned)atol(argv[3]), (unsigned)atol(argv[4]), atoi(argv[5]), atoi(argv[6]));
+    if (argc == 6 && strcmp(argv[1], "games") == 0)
+        return games(argv[2], (unsigned)atol(argv[3]), (unsigned)atol(argv[4]), atoi(argv[5]));
+    if (argc == 3 && strcmp(argv[1], "positions") == 0)
+        return positions(argv[2]);
+    fprintf(stderr, "usage: netdata openings SEED FIRST N DEPTH LIMIT | games OPENINGS FIRST N DEPTH | positions OUT < GAMES\n");
+    return 2;
+}
