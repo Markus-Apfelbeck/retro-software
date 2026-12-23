@@ -81,6 +81,10 @@ before it is made, so a wrong hit can cost quality but never legality.
 
 ## Evaluation
 
+A small neural network values the positions; `NETWORK.md` describes it. A build with
+`-DSIMON_NET=0`, and every build in an endgame where one side has only its king or
+neither has a piece, uses the hand-set evaluation, which the rest of this section is about.
+
 Integers only. All numbers are in `src/simon_weights.c`, and the evaluation is
 linear in them apart from the taper between middlegame and endgame, so that they
 can be fitted to results of Simon's own games. The present numbers are set by

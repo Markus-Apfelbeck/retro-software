@@ -5,7 +5,7 @@
  */
 #include "simon_internal.h"
 
-#define SIMON_NAME "Simon 0.3"
+#define SIMON_NAME "Simon 0.4"
 
 /* The only two variables outside the arena. */
 static state_t *engine;
@@ -806,6 +806,9 @@ level_t *simon_tune_level(int level)
 
 int simon_tune_eval(void)
 {
+#if SIMON_NET
+    if (engine) simon_net_refresh(engine);
+#endif
     int score = engine ? simon_evaluate(engine, -INFINITE, INFINITE) : 0;
     return engine && engine->side ? -score : score;
 }

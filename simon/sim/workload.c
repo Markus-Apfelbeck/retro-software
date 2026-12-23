@@ -40,8 +40,20 @@ uint32_t workload_run(int position, uint32_t nodes, simon_info_t *info)
 
 #ifdef SIM_MAIN
 /* lx6cost counts between these two. */
-__attribute__((noinline)) void sim_start(void) { __asm__ volatile(""); }
-__attribute__((noinline)) void sim_stop(void) { __asm__ volatile(""); }
+static int counting;
+__attribute__((noinline)) void sim_start(void) { counting = 1; __asm__ volatile(""); }
+__attribute__((noinline)) void sim_stop(void) { counting = 0; __asm__ volatile(""); }
+
+#ifndef __XTENSA__
+/* For sim_port.h: the rows of the network in the order they are read. */
+void sim_row(int number)
+{
+    if (counting) {
+        putchar(number & 255);
+        putchar(number >> 8);
+    }
+}
+#endif
 
 int main(void)
 {

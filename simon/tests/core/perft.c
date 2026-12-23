@@ -75,6 +75,10 @@ static void check_state(const frame_t *f)
         turned.castle = (uint8_t)(p.castle >> 2 | (p.castle & 3) << 2);
         turned.ep = 0;
         simon_unpack(&fresh, &turned);
+#if SIMON_NET                                          /* no search has begun */
+        simon_net_refresh(s);
+        simon_net_refresh(&fresh);
+#endif
         int here = simon_evaluate(s, -INFINITE, INFINITE);
         int there = simon_evaluate(&fresh, -INFINITE, INFINITE);
         int off = here > there ? here - there : there - here;

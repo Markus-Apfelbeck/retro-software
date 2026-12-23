@@ -8,28 +8,31 @@
 # optimisation.  SETS=likely runs one set only, LIST=function adds the cycles of
 # each of its instructions, MISS=cycles sets the price of a line from flash, FLUSH=cycles the
 # time between two losses of the cache.  Results go to build/sim/; docs/SPEED.md tells what the three sets of
-# costs stand for and where they come from.
+# costs stand for and where they come from.  With DEFS=-DSIMON_NET=0 the hand-set evaluation is
+# counted, with COSTS=weights=0 the network with its weights in internal memory.
 set -eu
 cd "$(dirname "$0")/.."
 nodes=${1:-3000}
 XTENSA=${XTENSA:-xtensa-esp32-elf}
 QEMU=${QEMU:-qemu-system-xtensa}
 OPT=${OPT:--O2}
-out=build/sim
+DEFS=${DEFS:-}
+COSTS=${COSTS:-}
+out=${OUT:-build/sim}
 mkdir -p $out
 ${CC:-cc} -O2 -Wall -Wextra -o $out/lx6cost sim/lx6cost.c
-${CC:-cc} -O2 -Iinclude -Isim -DSIM_MAIN -DSIM_NODES="$nodes" src/*.c sim/workload.c -o $out/workload
-$XTENSA-gcc $OPT -g -mlongcalls -std=gnu11 -Iinclude -Isim -DSIM_MAIN -DSIM_NODES="$nodes" \
+${CC:-cc} -O2 $DEFS -DSIMON_PORT_FILE='"sim_port.h"' -Iinclude -Isim -DSIM_MAIN -DSIM_NODES="$nodes" src/*.c sim/workload.c -o $out/workload
+$XTENSA-gcc $OPT -g -mlongcalls -std=gnu11 $DEFS -DSIMON_PORT_FILE='"sim_port.h"' -Iinclude -Isim -DSIM_MAIN -DSIM_NODES="$nodes" \
     src/*.c sim/workload.c -specs=sim.elf.specs -specs=sys.qemu.specs \
     -Wl,--defsym=entire_dram_seg=1 -o $out/workload.elf
 $XTENSA-objdump -d $out/workload.elf > $out/workload.dis
-$out/workload 2> $out/desktop.txt
+$out/workload 2> $out/desktop.txt > $out/rows.bin
 
 estimate() {    # name costs...
     name=$1; shift
     $QEMU -M esp32 -d exec,nochain -D /dev/stdout -nographic -monitor none -serial none \
         -semihosting -kernel $out/workload.elf 2> $out/chip.err |
-        grep '^Trace' | $out/lx6cost $out/workload.dis $((nodes * 6)) "$@" > $out/$name.txt
+        grep '^Trace' | $out/lx6cost $out/workload.dis $((nodes * 6)) rows=$out/rows.bin "$@" $COSTS > $out/$name.txt
     grep sum $out/chip.err > $out/chip.txt
     cmp -s $out/chip.txt $out/desktop.txt || { echo "the chip searched something else than the desktop"; exit 1; }
     echo "$name: $(grep 'per position' $out/$name.txt)"

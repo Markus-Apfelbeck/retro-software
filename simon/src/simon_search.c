@@ -449,6 +449,9 @@ void simon_search_start(state_t *s)
     for (int piece = 2; piece < PIECES; piece++)
         for (int sq = 0; sq < 128; sq = (sq + 9) & ~8)
             CELL_HISTORY(CELL(s, piece, sq)) >>= 2;
+#if SIMON_NET
+    simon_net_refresh(s);
+#endif
     start_iteration(s);
 }
 
@@ -462,6 +465,12 @@ void simon_search_unwind(state_t *s)
 }
 
 /* ---- The search ------------------------------------------------------------------------ */
+
+#if SIMON_NET
+#define NOT_SUMMED(frame) ((frame)->summed = 0)
+#else
+#define NOT_SUMMED(frame) ((void)0)
+#endif
 
 /* Hand a window and a depth to the ply below and go there. */
 #define CHILD(low, high, plies) \
@@ -554,6 +563,7 @@ enter:
             if (f->depth >= 2 && f->eval >= f->beta && f[-1].mode != MODE_NULL
                 && s->count[s->side] - s->number[PIECE(PAWN, s->side)] > 1) {
                 make_null(s, f);
+                NOT_SUMMED(f + 1);
                 f->mode = MODE_NULL;
                 f[1].in_check = 0;
                 CHILD(-f->beta, -f->beta + 1, f->depth - 3 - f->depth / 5);
@@ -596,6 +606,7 @@ next:
     }
     if (s->ply == 0) s->move_first = s->nodes;
     if (!simon_make(s, f, m)) goto next;
+    NOT_SUMMED(f + 1);
     f->tried++;
     f[1].in_check = (uint8_t)simon_gives_check(s, f);
     quiet = !f->captured && !f->promoted;

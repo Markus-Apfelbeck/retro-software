@@ -290,6 +290,10 @@ int simon_evaluate(state_t *s, int alpha, int beta)
     const pawn_entry_t *pawns;
     int score, ahead_side;
 
+#if SIMON_NET
+    if (s->phase && s->count[0] > 1 && s->count[1] > 1) return simon_net_value(s);
+#endif
+
     if (s->phase > 2) {
         score = taper(s, sum);
         if (s->side) score = -score;
