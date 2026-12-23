@@ -53,7 +53,8 @@ source with a build option per machine), [`xaver/`](xaver/README.md), Xaver, the
 Spectrum programs (one source with a build option per machine), [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
 68000 and 68020-040 assembly; one source tree for the NeXT, the DIAB DS90 and the planned Amiga and Falcon
 programs), [`karl/`](karl/README.md), Karl, the 32-bit x86 chess engine for Windows NT 4.0 (C89, at present built from
-Willi's sources; in development, nothing released), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
+Willi's sources; in development, nothing released), [`simon/`](simon/README.md), Simon, a chess engine in C for embedded
+devices, first the ESP32 in a robotic chess board (version 0.1, in development), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
 tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and `rom-check`).
 
 ## Repository layout
@@ -78,6 +79,7 @@ xaver/                              Xaver, the Z80 chess engine: one tree for th
 willi/                              Willi, the 68k chess engine: one tree for every 68k machine's chess program
 franz/                              Franz, the MC6809 and HD6309 chess engine, and the source of the Tandy Color Computer 3's chess program
 karl/                               Karl, the 32-bit x86 chess engine for Windows NT 4.0 (in development)
+simon/                              Simon, the chess engine for embedded devices, first the ESP32 (in development)
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
 ```
