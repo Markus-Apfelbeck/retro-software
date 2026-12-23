@@ -56,6 +56,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "GatedVerify", &search_options.gated_verify },
     { "GradedThreats", &search_options.graded_threats },
     { "Razoring", &search_options.razoring },
+    { "TimeBank", &search_options.time_bank },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
@@ -70,10 +71,35 @@ static struct { const char *name; int *flag; } option_table[] = {
     { 0, 0 }
 };
 
+#ifdef WILLI_TUNE
+/* The search's constants by name (c/tune.h), and the clock model's weights (search.c) as W_0, W_1, ... */
+#define TUNE(name, value) extern int name;
+#include "tune.h"
+#undef TUNE
+#define TUNE(name, value) { #name, &name },
+static struct { const char *name; int *v; } tune_table[] = {
+#include "tune.h"
+    { 0, 0 }
+};
+#undef TUNE
+extern long work_clocks[];
+#endif
+
 /* One UCI option by name; also used by the command line (main.c: bench with options). */
 int uci_set_option(const char *name, const char *value)
 {
     int i;
+#ifdef WILLI_TUNE
+    for (i = 0; tune_table[i].name; i++)
+        if (strcmp(name, tune_table[i].name) == 0) {
+            *tune_table[i].v = atoi(value);
+            return 0;
+        }
+    if (strncmp(name, "W_", 2) == 0) {
+        work_clocks[atoi(name + 2)] = atol(value);
+        return 0;
+    }
+#endif
     if (strcmp(name, "LazyMargin") == 0) {     /* LazyEval's margin in centipawns */
         lazy_margin = atoi(value) > 0 ? atoi(value) : 1;
         return 0;

@@ -1,0 +1,43 @@
+/*
+ * tune.h -- the search's constants, one line each: TUNE(name, value). search.c includes it to define them, as constants
+ * or, in a -DWILLI_TUNE build, as variables that UCI options of the same names set (uci.c includes it for the names).
+ * Centipawns and plies where nothing else is said. Our own code, MIT licence.
+ */
+TUNE(T_RFP, 80)         /* reverse futility: margin a ply (DeepRFP) */
+TUNE(T_RFPD, 6)         /* ... its reach */
+TUNE(T_FUT1, 150)       /* futility: margin one ply from the horizon */
+TUNE(T_FUT2, 350)       /* ... two plies */
+TUNE(T_FUT3, 0)         /* ... three plies (0: none) */
+TUNE(T_LMP1, 3)         /* late-move pruning: moves searched one ply from the horizon */
+TUNE(T_LMP2, 5)         /* ... two plies */
+TUNE(T_LMP3, 8)         /* ... three plies */
+TUNE(T_LMP4, 0)         /* ... four plies (0: none) */
+TUNE(T_LMPG, 8)         /* GradedThreats: the count's factor under a static threat, in quarters */
+TUNE(T_BADC, 0)         /* losing captures left out up to so many plies from the horizon (0: none) */
+TUNE(T_DELTA, 200)      /* quiescence: delta margin (the 68000 routine has it as well) */
+TUNE(T_ASP, 50)         /* aspiration half-window */
+TUNE(T_RAZ, 250)        /* razoring: margin a ply */
+TUNE(T_RAZD, 2)         /* ... its reach */
+TUNE(T_IIR, 0)          /* no table move at this depth or more: one ply less (0: none) */
+TUNE(T_NULLR, 3)        /* null move: the least reduction (StrongerReductions) */
+TUNE(T_NULLD, 2)        /* ... from this depth on */
+TUNE(T_GVD, 8)          /* GatedVerify: verified from this depth on, */
+TUNE(T_GVU, 5)          /* ... or with at most this non-pawn material in pawns */
+TUNE(T_LMRD, 3)         /* late-move reductions: from this depth on, */
+TUNE(T_LMRM, 4)         /* ... from this legal move on, */
+TUNE(T_LMRQ, 1)         /* ... to no less than this depth */
+TUNE(T_LMRA, 75)        /* ... the table's constant, hundredths (a WILLI_TUNE build; else tools/gen_lmr.py) */
+TUNE(T_LMRB, 200)       /* ... the table's divisor, hundredths (the same) */
+TUNE(T_HLMR, 0)         /* ... a history beyond +-this moves the reduction by one ply (0: none) */
+TUNE(T_CLK, 0)          /* a WILLI_TUNE build: clocks that one unit of the node limit stands for (0: a node) */
+/* TimeBank, in hundredths of the level: an iteration that ends at or after s is the last; s is */
+TUNE(T_TBN, 60)         /* as a rule, */
+TUNE(T_TBL, 45)         /* when the last T_TBE iterations kept the move, */
+TUNE(T_TBE, 3)
+TUNE(T_TBC, 90)         /* when the last iteration changed the move, */
+TUNE(T_TBD, 130)        /* when its score fell by T_TBS or more; */
+TUNE(T_TBS, 30)
+TUNE(T_TBK, 15)         /* s grows by so many hundredths for each level in the bank; */
+TUNE(T_TBH, 200)        /* inside an iteration the search stops here, */
+TUNE(T_TBF, 300)        /* or here after a fail low at the root; */
+TUNE(T_TBM, 10)         /* the bank holds at most so many levels */
