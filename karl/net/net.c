@@ -119,16 +119,23 @@ int net_out_c(const Board *b)
     return sum >> NET_SHIFT;
 }
 
-static int own_evaluation(const Board *b)
+int KARL_P6CALL own_evaluation(const Board *b)
 {
-    Board *w = (Board *)b;                      /* the two sums are this function's alone in this build */
+    Board *w = (Board *)b;                      /* the sums are this function's alone in this build */
     int c, i;
     w->psq_mg = w->psq_eg = 0;
+    w->pkey_lo = w->pkey_hi = 0;
+    w->rook_files[0] = w->rook_files[1] = 0;
     for (c = 0; c < 2; c++)
         for (i = 0; i < b->pcount[c]; i++) {
             int s = b->plist[c][i], p = SQUARES(b)[s];
             w->psq_mg += piece_sq[p][s].mg;
             w->psq_eg += piece_sq[p][s].eg;
+            if (KIND(p) == PAWN) {
+                w->pkey_lo ^= piece_sq[p][s].lo;
+                w->pkey_hi ^= piece_sq[p][s].hi;
+            } else if (KIND(p) == ROOK)
+                w->rook_files[c] += (u32)1 << (4 * FILE_OF(s));
         }
     return evaluate_c(b);
 }
@@ -162,15 +169,15 @@ static int net_out(const Board *b)
     }
     return v;
 }
-#elif defined(KARL_ASM_NET)
-#define net_out net_out_p6
-#else
+#elif !defined(KARL_ASM_NET)
 #define net_out net_out_c
 #endif
 
+#if !defined(KARL_ASM_NET) || defined(KARL_ASM_CHECK)
 int evaluate_net(const Board *b)
 {
     if (b->phase == 0 || b->pcount[WHITE] == 1 || b->pcount[BLACK] == 1)
         return own_evaluation(b);
     return net_out(b);
 }
+#endif

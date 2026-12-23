@@ -79,6 +79,7 @@ SYM(make_move_p6):
         movl    %ecx, B_KEY(%esi)
         movl    %edx, B_KEY+4(%esi)
 
+#ifndef KARL_NET
         movl    B_PSQ(%esi), %ecx
         movl    B_PSQ+4(%esi), %edx
         movl    %ecx, U_PSQ(%edi)
@@ -89,7 +90,9 @@ SYM(make_move_p6):
         subl    PS(12)(%ebx), %edx
         movl    %ecx, B_PSQ(%esi)
         movl    %edx, B_PSQ+4(%esi)
+#endif
 
+#ifndef KARL_NET
         movl    B_PHASE(%esi), %ecx
         movl    B_PKEY(%esi), %edx
         movl    %ecx, U_PHASE(%edi)
@@ -99,8 +102,15 @@ SYM(make_move_p6):
         movl    %ecx, U_PKEY+4(%edi)
         movl    %edx, U_ROOKF(%edi)
         movl    B_ROOKF+4(%esi), %ecx
+#else
+        movl    B_PHASE(%esi), %ecx
+#endif
         movl    B_FIFTY(%esi), %edx
+#ifndef KARL_NET
         movl    %ecx, U_ROOKF+4(%edi)
+#else
+        movl    %ecx, U_PHASE(%edi)
+#endif
         movl    %edx, U_FIFTY(%edi)
         incl    %edx
         movl    B_EP(%esi), %ecx
@@ -124,8 +134,10 @@ SYM(make_move_p6):
         movl    %ecx, B_SIDE(%esi)
         cmpl    $PAWN, %eax
         je      .Lmake_pawn
+#ifndef KARL_NET
         cmpl    $ROOK, %eax
         je      .Lmake_rook
+#endif
         cmpl    $KING, %eax
         je      .Lmake_king
 .Lmake_kind:
@@ -140,6 +152,7 @@ SYM(make_move_p6):
         ret
 
 .Lmake_pawn:
+#ifndef KARL_NET
         movl    B_PKEY(%esi), %ecx
         movl    B_PKEY+4(%esi), %edx
         xorl    PS(0)(%ebx), %ecx
@@ -148,9 +161,11 @@ SYM(make_move_p6):
         xorl    PS(4)(%ebp), %edx
         movl    %ecx, B_PKEY(%esi)
         movl    %edx, B_PKEY+4(%esi)
+#endif
         xorl    %ecx, %ecx
         movl    %ecx, B_FIFTY(%esi)
         jmp     .Lmake_kind
+#ifndef KARL_NET
 .Lmake_rook:                                    /* four bits a file; the side to move has changed already */
         movl    B_SIDE(%esi), %edx
         movl    %ebx, %ecx
@@ -169,6 +184,7 @@ SYM(make_move_p6):
         addl    %eax, %ebx
         movl    %ebx, B_ROOKF(%esi,%edx,4)
         jmp     .Lmake_kind
+#endif
 .Lmake_king:
         movl    U_MOVE(%edi), %ecx
         movl    B_SIDE(%esi), %edx
@@ -225,12 +241,14 @@ SYM(make_move_p6):
         xorl    PS(4)(%ebx), %edx
         movl    %ecx, B_KEY(%esi)
         movl    %edx, B_KEY+4(%esi)
+#ifndef KARL_NET
         movl    B_PSQ(%esi), %ecx
         movl    B_PSQ+4(%esi), %edx
         subl    PS(8)(%ebx), %ecx
         subl    PS(12)(%ebx), %edx
         movl    %ecx, B_PSQ(%esi)
         movl    %edx, B_PSQ+4(%esi)
+#endif
         movl    B_PHASE(%esi), %ecx
         movl    B_COUNT(%esi,%eax,4), %edx
         subl    %ebp, %ecx
@@ -240,6 +258,7 @@ SYM(make_move_p6):
         xorl    %ecx, %ecx
         movl    %eax, %edx
         movl    %ecx, B_FIFTY(%esi)
+#ifndef KARL_NET
         andl    $7, %eax
         cmpl    $PAWN, %eax
         je      1f
@@ -262,6 +281,9 @@ SYM(make_move_p6):
         movl    %ecx, B_PKEY(%esi)
         movl    %edx, B_PKEY+4(%esi)
         jmp     .Lmake_done
+#else
+        jmp     .Lmake_done
+#endif
 
 /* The last move was a double step: its square leaves the key. */
 .Lmake_ep:
@@ -359,12 +381,25 @@ SYM(unmake_move_p6):
         testl   %edx, %edx
         jne     .Lunmake_take
 .Lunmake_state:
+#ifndef KARL_NET
         .irp    word, 0, 8, 16, 24, 32, 40
         movl    U_CASTLE+\word(%edi), %eax
         movl    U_CASTLE+4+\word(%edi), %ecx
         movl    %eax, B_CASTLE+\word(%esi)
         movl    %ecx, B_CASTLE+4+\word(%esi)
         .endr
+#else                                           /* castle, ep, fifty and the key; the phase */
+        .irp    word, 0, 8
+        movl    U_CASTLE+\word(%edi), %eax
+        movl    U_CASTLE+4+\word(%edi), %ecx
+        movl    %eax, B_CASTLE+\word(%esi)
+        movl    %ecx, B_CASTLE+4+\word(%esi)
+        .endr
+        movl    U_KEY+4(%edi), %eax
+        movl    U_PHASE(%edi), %ecx
+        movl    %eax, B_KEY+4(%esi)
+        movl    %ecx, B_PHASE(%esi)
+#endif
         popl    %ebp
         popl    %edi
         popl    %esi

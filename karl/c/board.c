@@ -97,6 +97,14 @@ void init_tables(void)
 
 /* ---- piece-list primitives (keys are updated by the callers) ---- */
 
+/* The network's build keeps none of the evaluation's sums; net/net.c makes them when a position needs them. */
+#ifdef KARL_NET
+#define EVAL_PUT(b, p, s) ((void)0)
+#define EVAL_TAKE(b, p, s) ((void)0)
+#define PAWN_KEY(b, p, s) ((void)0)
+#define ROOK_IN(b, c, s) ((void)0)
+#define ROOK_OUT(b, c, s) ((void)0)
+#else
 /* The evaluation's running sums for piece p entering (+1) or leaving (-1) square s. */
 #define EVAL_PUT(b, p, s) ((b)->psq_mg += piece_sq[p][s].mg, (b)->psq_eg += piece_sq[p][s].eg)
 #define EVAL_TAKE(b, p, s) ((b)->psq_mg -= piece_sq[p][s].mg, (b)->psq_eg -= piece_sq[p][s].eg)
@@ -106,6 +114,7 @@ void init_tables(void)
  * rooks a side (two and eight promotions), so a 4-bit count never overflows. */
 #define ROOK_IN(b, c, s) ((b)->rook_files[c] += (u32)1 << (4 * FILE_OF(s)))
 #define ROOK_OUT(b, c, s) ((b)->rook_files[c] -= (u32)1 << (4 * FILE_OF(s)))
+#endif
 
 static KARL_INLINE void add_piece(Board *b, int s, int p)
 {
@@ -193,8 +202,10 @@ static KARL_INLINE void move_piece(Board *b, int from, int to)
 {
     int p = SQUARES(b)[from];
     int i = b->pidx[from];
+#ifndef KARL_NET
     b->psq_mg += piece_sq[p][to].mg - piece_sq[p][from].mg;
     b->psq_eg += piece_sq[p][to].eg - piece_sq[p][from].eg;
+#endif
     if (KIND(p) == PAWN) {
         PAWN_KEY(b, p, from);
         PAWN_KEY(b, p, to);
@@ -400,13 +411,17 @@ void make_move_c(Board *b, u32 m)
     u->fifty = b->fifty;
     u->key_lo = b->key_lo;
     u->key_hi = b->key_hi;
+#ifndef KARL_NET
     u->psq_mg = b->psq_mg;
     u->psq_eg = b->psq_eg;
+#endif
     u->phase = b->phase;
+#ifndef KARL_NET
     u->pkey_lo = b->pkey_lo;
     u->pkey_hi = b->pkey_hi;
     u->rook_files[0] = b->rook_files[0];
     u->rook_files[1] = b->rook_files[1];
+#endif
 
     if (b->ep != NO_SQ) {
         b->key_lo ^= z_ep_lo[FILE_OF(b->ep)];
@@ -522,13 +537,17 @@ void unmake_move_c(Board *b)
     else if (u->captured != EMPTY)
         put_back(b, to, u->captured, u->capslot);
 
+#ifndef KARL_NET
     b->psq_mg = u->psq_mg;
     b->psq_eg = u->psq_eg;
+#endif
     b->phase = u->phase;
+#ifndef KARL_NET
     b->pkey_lo = u->pkey_lo;
     b->pkey_hi = u->pkey_hi;
     b->rook_files[0] = u->rook_files[0];
     b->rook_files[1] = u->rook_files[1];
+#endif
     b->castle = u->castle;
     b->ep = u->ep;
     b->fifty = u->fifty;
@@ -694,15 +713,22 @@ int check_board(const Board *b)
                 if (KIND(p) == ROOK)
                     rf[COLOUR(p)] += (u32)1 << (4 * FILE_OF(s));
             }
+#ifdef KARL_NET
+        if (phase != b->phase)
+            return 5;
+#else
         if (mg != b->psq_mg || eg != b->psq_eg || phase != b->phase)
             return 5;
+#endif
         for (p = 0; p < 16; p++)
             if (count[p] != b->count[p])
                 return 6;
+#ifndef KARL_NET
         if (lo != b->pkey_lo || hi != b->pkey_hi)
             return 7;
         if (rf[0] != b->rook_files[0] || rf[1] != b->rook_files[1])
             return 9;
+#endif
     }
     /* The slots by kind against the lists. */
     {

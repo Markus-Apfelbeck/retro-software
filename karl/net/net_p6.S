@@ -114,7 +114,7 @@ SYM(net_step_p6):
 .Lstep_c:
         jmp     SYM(net_step_c)
 
-/* int net_out_p6(const Board *b [EAX]): ESI and EDI the views, the side to move's first; ECX the sum */
+/* int net_out_p6(const Board *b [EAX]), all of evaluate_net(). ESI and EDI the views, the side to move's first; ECX the sum */
         .macro  OUT view, at, lo, hi
         movl    \at(\view), %eax
         movswl  %ax, %ebx
@@ -132,6 +132,13 @@ SYM(net_step_p6):
         .p2align 4
         .globl  SYM(net_out_p6)
 SYM(net_out_p6):
+        movl    B_PHASE(%eax), %ecx
+        testl   %ecx, %ecx                      /* the positions that keep Karl's evaluation */
+        je      .Lown
+        cmpl    $1, B_PCOUNT(%eax)
+        je      .Lown
+        cmpl    $1, B_PCOUNT+4(%eax)
+        je      .Lown
         pushl   %ebx
         pushl   %esi
         pushl   %edi
@@ -151,5 +158,7 @@ SYM(net_out_p6):
         popl    %esi
         popl    %ebx
         ret
+.Lown:
+        jmp     SYM(own_evaluation)
 
 #endif
