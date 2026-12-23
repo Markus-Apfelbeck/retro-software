@@ -4,10 +4,16 @@ A version of Karl names a search, as Willi's do (`../willi/README.md`, "Versions
 
 ## In development, not released
 
-The starting point: the search of Willi III.3, node for node, as a 32-bit x86 console program for the Pentium Pro
+The starting point was the search of Willi III.3, node for node, as a 32-bit x86 console program for the Pentium Pro
 without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (first run there on
 23 Dec 2026, on the project's emulated PC). The UCI name is "Karl", without a version number until the first release.
 
+- **A network evaluates** (`net/`): 768 inputs, 16 sums a side, whole numbers, trained on 200,000 games of Karl against itself with
+  Karl's own scores. Against its own previous version, at equal clocks on the project's own model of the Pentium Pro and
+  not a rating: 5,200 games, score 0.755, +196 Elo [+187, +205]; planned as at most 20,000 pairs and decided at the first look.
+  Against Willi III.2 with twice the nodes it scored 1,476
+  points of 2,000, the version before it 1,025. Karl now searches a tree of its own: `bench 8` 326,720 nodes, signature 32104137. `make NET=` builds
+  the evaluation before it, with Willi III.3's nodes. The UCI options of the terms that the network replaced are gone.
 - **Own sources.** The C, the UCI program and the tests are in this folder; Willi's 68000 routines and the settings for
   other machines are left out. The same nodes.
 - **Assembly for the Pentium Pro** (`p6/`): the exchange evaluation, the test for attacked pieces, the attack test, the

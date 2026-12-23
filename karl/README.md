@@ -6,23 +6,25 @@ no 68000.
 
 Karl started as Willi III.3's C engine, compiled for the Pentium Pro, and is developed on its own from there. It has its
 own sources since the first assembly routine: the switches between C and assembly are in the C files, and the data will
-be laid out for this processor. So far the two engines search the same tree, node for node.
+be laid out for this processor. Its evaluation is now a small network of its own (`net/`, below). With the evaluation it
+had before (`make NET=`), it searches Willi III.3's tree, node for node.
 
 | Folder | What |
 |---|---|
 | `c/`, `uci/` | the engine and its UCI program, strict C89, for 32 and 64 bits |
 | `p6/` | the hot paths in assembly for the Pentium Pro (below) |
+| `net/` | the network that evaluates a position: its C, its assembly and its weights |
 | `win32/` | what the Windows program asks of its system |
 | `bare/` | the few functions the engine needs in place of a C library and a system, for the clock model and a bare PC |
 | `tests/` | the signatures, the comparison of assembly and C, and the planted faults |
-| `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts |
+| `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts; the network's data (`netdata.c`) and training (`nettrain.c`) |
 
 **In development: nothing has been released.** The versions are in `CHANGELOG.md`.
 
 | Target | Status |
 |---|---|
 | Linux, 32 bits: `karl` | builds and is tested by `build.sh`, also in CI |
-| Windows NT 4.0, console: `karl.exe` | builds. Ran on Windows NT 4.0 (Service Pack 6) on the project's emulated Pentium Pro PC: `bench 4` and `bench 5` with the expected nodes and signatures, a short UCI dialogue. On Windows 11 the C and the assembly program give the signatures of `bench 8`, `11` and `12` and Linux's answers in a dialogue |
+| Windows NT 4.0, console: `karl.exe` | builds. Before the network it ran on Windows NT 4.0 (Service Pack 6) on the project's emulated Pentium Pro PC: `bench 4` and `bench 5` with the expected nodes and signatures, a short UCI dialogue. On Windows 11 the C and the assembly program give the signatures of `bench 8`, `11` and `12` and Linux's answers in a dialogue |
 | Windows NT 4.0, window | planned: a program of its own that talks to the console program |
 
 ## Build it
@@ -40,22 +42,20 @@ it.
 
 - **Processor.** The program is compiled for the Pentium Pro (`-march=pentiumpro`), which has neither MMX nor SSE. The
   build disassembles its objects and fails if one of those instructions is in them.
-- **Search.** Every line of `tests/signatures.json`: 33 benches with different options, the perft suite, the tree
+- **Search.** Every line of `tests/signatures.json`: 24 benches with different options, the perft suite, the tree
   self-test and the search's A/B test, in four builds: the C alone in 64 and in 32 bits, the program with its assembly,
-  and the check build below. A node that differs is a failure. The lines are those of Willi III.3
-  (`../willi/tests/signatures.json`), and the build compares the two files.
+  and the check build below. A node that differs is a failure.
+- **The evaluation before the network.** The same four builds with `NET=`, against 33 benches and the rest. These lines
+  are Willi III.3's (`../willi/tests/signatures.json`), and the build compares the two files.
 - **Assembly.** A check build runs every assembly routine beside its C on each call and stops at the first difference.
   `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 102 faults in
-  the assembly, one at a time, and each must be found.
-- **Dialogue.** `test_uci.py` gives Karl and Willi, built for the host, the same UCI lines. The answers must be the same
-  except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
+  the assembly and `tests/netfaults.py` 13 in the network's, one at a time, and each must be found.
+- **Dialogue.** `test_uci.py` gives Karl and a second program the same UCI lines: Karl's C built for the host, and Willi for
+  the build with the evaluation before the network. The answers must be the same except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
   of line end, a time limit, the signal to move now, and the end of the input.
 - **Windows NT 4.0.** `karl.exe` uses the C library that comes with NT, and `win32/system.c` supplies the clocks. It may
   import only the functions in `win32/imports.txt`, each of which was found in the DLLs of NT 4.0 with Service Pack 1.
   The build checks the names; the behaviour was seen in one run on NT 4.0 with Service Pack 6, on an emulated PC.
-
-When Karl first searches a tree of its own, it gets a version and signatures of its own, and the comparison with Willi
-ends.
 
 ## C and assembly
 
@@ -68,10 +68,12 @@ one switch per routine (`c/asm.h`). Each twin gives the C's result on every call
 | captures and move generation | assembly (`p6/moves.S`); castling in C |
 | make and unmake a move | assembly (`p6/make.S`); castling, en passant, promotions and double steps in C |
 | checks, pins, the legal moves out of check | assembly (`p6/checks.S`); evasions and more than one pin in C |
-| evaluation, for pawns and kings that the pawn table knows | assembly (`p6/evaluate.S`); otherwise C |
+| the network: its sums after a move, its output | assembly (`net/net_p6.S`); castling, en passant and promotion in C |
+| the evaluation before the network, for pawns and kings that the pawn table knows | assembly (`p6/evaluate.S`); otherwise C |
 | search, quiescence, choice of the next move, hash table | C |
 
-Counted and calculated on 23 Dec 2026 with `tools/p6sim.c` for the 41,341 nodes of `bench 5`. The instructions are
+Counted and calculated on 23 Dec 2026 with `tools/p6sim.c` for the 41,341 nodes of `bench 5`, with the evaluation before the
+network. The instructions are
 exact. The clocks and wrong guesses are the model's: they follow Intel's optimisation manual (242816-003, 1997) and
 published measurements, and no real Pentium Pro has confirmed them. The clocks are the mean of four orders of linking,
 because the place of the code alone moves them by up to 2 %.
@@ -95,10 +97,39 @@ On a processor of today (Core i9-13900T, shared with other work) ten runs of `be
 start and 2.6 s after the fourth line of the table. The single runs of one program differed by almost a factor of two,
 so this shows the direction and no more.
 
+## The network
+
+The network has 768 inputs, one for each kind of piece on each square, seen from both sides, one layer of 16 sums a side and
+32 output weights, all whole numbers (`net/net.c`). A move changes the sums by the rows of the pieces it moves or takes. On the
+Pentium Pro two sums share a 32-bit word and one addition adds both. Positions with kings and pawns only, or with one
+side's king alone, keep the evaluation of `c/eval.c`.
+
+**Trained on Karl's own games only.** Karl played 200,000 games against itself at 8 plies a move, from random openings
+that it had checked itself. The 13.8 million training positions carry Karl's own search scores and the games' results;
+no game, score or weight of another program was used. Another tenth of the games was held back: on its 1.7 million positions the
+network's squared error is 0.0141, against 0.0154 for the evaluation before.
+
+**One match decided.** The plan was written before the first game: the two versions at equal clocks on the project's own
+models of the Pentium Pro, on openings that no test had played, at most 20,000 pairs. The clocks a node came from 32 positions of
+real games, and the ratio less favourable to the network set the nodes a move.
+
+| Phase | Before, clocks a node | Network, clocks a node | Nodes a move, before | Nodes a move, network |
+|---|---|---|---|---|
+| middle game | 2,037 | 1,983 | 100,000 | 102,682 |
+| end game | 1,746 | 1,732 | 100,000 | 100,777 |
+
+The network won 3,402 games, drew 1,052 and lost 746 of 5,200: a score of 0.755, or +196 Elo [+187, +205] against its own
+previous version, at equal clocks on the project's own model of the Pentium Pro. That is not a rating. It says nothing about other
+opponents or a real Pentium Pro.
+
+A second check, not a verdict, used another opponent, though still a relative: Willi III.2 with 200,000 nodes a move, 1,000 openings
+with both colours, the same for both versions of Karl. The network version, with the nodes of the table, scored 1,476 of 2,000 points
+and the version before it 1,025. The network was to be adopted if it scored at least as many.
+
 ## The hash table's size
 
 The UCI option `Hash` sets it, 1 to 256 MB, 8 MB unless told otherwise; `HashKB` does the same in kilobytes. A larger
-table saves nodes only in long searches: `bench 13` takes 6.95 million nodes with 8 MB, 6.56 with 16, 6.44 with 32 and
+table saves nodes only in long searches (measured with the evaluation before the network): `bench 13` takes 6.95 million nodes with 8 MB, 6.56 with 16, 6.44 with 32 and
 6.65 with 64; `bench 11` saves 0.2 % with 32 MB. A larger table costs little time a node: on the second
 model with pages of 4 KB, the search of `bench 9` takes 1,954 clocks a node with 8 MB, 1,955 with 16 and 1,959 with 32
 (one order of linking; without pages 1,941 with each). Clearing it for a new game takes about 0.15 s with 8 MB and 0.54 s
@@ -109,7 +140,7 @@ with 32 on that model. The default stays 8 MB, because no match has shown a gain
 The search does not read its input while it thinks: `stop` has no effect, `go infinite` ends at a fixed depth, and every
 other `go` needs a limit. The signal SIGUSR1 ends a search on Linux, Ctrl+Break under Windows.
 
-No playing strength and no speed on a Pentium Pro is claimed here; neither has been measured.
+No playing strength against other programs and no speed on a Pentium Pro is claimed here; neither has been measured.
 
 ## Licence
 

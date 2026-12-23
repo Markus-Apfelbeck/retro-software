@@ -1,4 +1,4 @@
 Karl (22 Dec 2026): the chess engine of the CalcSim project for 32-bit x86 and Windows NT 4.0, by the CalcSim project.
-new (MIT): build.sh, Makefile, test_uci.py, win32/ (the system calls of the Windows program), p6/ (the assembly for the Pentium Pro) and the documents.
-source: c/, uci/ and tests/ are those of Willi III.3 (../willi, this repository) without its 68000 routines and the settings of other machines; ../willi/PROVENANCE has their origin. The search is that version's, node for node (build.sh).
+new (MIT): build.sh, Makefile, test_uci.py, win32/ (the system calls of the Windows program), p6/ (the assembly for the Pentium Pro), net/ (the network; its weights were trained by tools/nettrain.c on 200,000 games of Karl against itself, 23 Dec 2026, with Karl's own scores alone) and the documents.
+source: c/, uci/ and tests/ are those of Willi III.3 (../willi, this repository) without its 68000 routines and the settings of other machines; ../willi/PROVENANCE has their origin. Built with NET=, the search is that version's, node for node (build.sh).
 taken: nothing else.
