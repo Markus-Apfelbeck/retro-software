@@ -51,7 +51,8 @@ start:
 	move.l	d1,TC_SPUPPER(a0)
 	move.l	d1,sp
 	jsr	_amiga_main			| amigaos.c: the arguments, main(), the clean-up
-	bra.s	_amiga_return
+	move.l	d0,-(sp)			| main's result is amiga_return's argument
+	bsr.s	_amiga_return			| does not come back
 
 no_stack:
 	move.l	_amiga_dosbase,a1
