@@ -119,6 +119,7 @@ by name. Settings hold until changed or until `op_engine_init`.
 | `repertoire` | 0..4 | 0 | kind of openings: any, classical, sharp, quiet, rare |
 | `reserve` | 0..30000 | 100 | ms per move lost outside the engine; counts with a chess clock |
 | `ponder` | 0, 1 | 1 | allows `simon_ponder` to think on the person's time |
+| `adapt` | 0, 1 | 0 | the level follows the person's results (`simon_game_over`) |
 | `resign` | 0, 1 | 1 | give up when hopeless for the third move running |
 | `draws` | 0..2 | 1 | accept a draw: never, when not better, always |
 

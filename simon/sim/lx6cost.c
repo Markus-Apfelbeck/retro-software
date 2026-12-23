@@ -37,7 +37,7 @@ static struct { const char *name; int value; } costs[] = {
     {"taken", 3},         /* lost after a taken branch, jump, call, return     */
     {"unaligned", 1},     /* more if the target straddles two fetch words      */
     {"exception", 5},     /* entering a window handler                         */
-    {"miss", 260},        /* a line from flash                                 */
+    {"miss", 300},        /* a line from flash                                 */
     {"hot_in_ram", 1},    /* 1: section .iram1 functions of simon_hot.c in RAM */
     {"flush_every", 0},   /* cycles after which others have used up the cache  */
 };

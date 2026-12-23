@@ -48,3 +48,4 @@ void board_drive(const op_move_t *m)
 void board_restore(const char *fen) { printf("  pieces back to %s\n", fen); }
 void board_times(uint32_t white_ms, uint32_t black_ms) { (void)white_ms; (void)black_ms; }
 void board_say(const char *what, const char *more) { printf("  [%s%s%s]\n", what, *more ? " " : "", more); }
+void board_record(void *unused, const char *text) { (void)unused; fputs(text, stdout); }

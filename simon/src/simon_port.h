@@ -27,6 +27,16 @@
 #define SIMON_HOT_DATA
 #endif
 
+/* Inner loops in assembly for the Xtensa LX6, each beside its C twin.  0 takes the
+ * twins; both give the same results (tests/xtensa). */
+#ifndef SIMON_ASM
+#ifdef __XTENSA__
+#define SIMON_ASM 1
+#else
+#define SIMON_ASM 0
+#endif
+#endif
+
 /* A function that must not be merged into its caller, because its loop needs the
  * registers for itself. */
 #ifndef SIMON_APART
@@ -34,6 +44,25 @@
 #define SIMON_APART __attribute__((noinline))
 #else
 #define SIMON_APART
+#endif
+#endif
+
+/* A function that a build may leave without a caller: the C twin of a loop in
+ * assembly, which the tests still compare with it. */
+#ifndef SIMON_SPARE
+#ifdef __GNUC__
+#define SIMON_SPARE __attribute__((unused))
+#else
+#define SIMON_SPARE
+#endif
+#endif
+
+/* A condition that seldom holds: a branch taken costs three times one not taken. */
+#ifndef SIMON_RARELY
+#ifdef __GNUC__
+#define SIMON_RARELY(condition) __builtin_expect(!!(condition), 0)
+#else
+#define SIMON_RARELY(condition) (condition)
 #endif
 #endif
 

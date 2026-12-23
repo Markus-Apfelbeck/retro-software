@@ -2,6 +2,53 @@
 
 Changes to the interface are additive, or named here under "Interface".
 
+## 0.3 (23 December 2026)
+
+- **Stronger than 0.2.1**, in games from openings made and judged by Simon:
+
+  | Each side has | Elo points | Games |
+  |---|---|---|
+  | 30,000 positions a move | +115 [+98, +133] | 1,200 |
+  | 90,000 positions a move | +144 [+118, +171] | 600 |
+  | 300,000 positions a move | +144 [+111, +181] | 300 |
+  | 10 seconds a game and 0.1 a move | +89 [+78, +100] | 3,000 |
+  | 60 seconds a game | +123 [+105, +141] | 1,000 |
+
+  The first three are about 1, 3 and 10 seconds a move on an ESP32, estimated with the
+  unfavourable figure for the middle game (`docs/SPEED.md`). The games with chess clocks ran on
+  a made-up clock, pauses included, before the change of the reductions, the last of the
+  single changes below. No game was lost on time in 12,400 more, at eight time controls.
+- **Levels** spaced and measured again with the new search: 120 Elo points a step on
+  average, 87 to 154, in 15,600 games between levels of Simon (`docs/LEVELS.md`). They
+  keep their names, but each plays a little differently from 0.2.1.
+- **Coach** (`simon_coach.h`, optional): what is wrong with a position that was set up,
+  what speaks for a move, and whether the last move was good (`docs/COACH.md`).
+- **Game record** (`simon_pgn.h`, optional): moves in the usual short notation, PGN written
+  and read in small pieces (`docs/PGN.md`).
+- **A level that follows the person**: the setting `adapt` and `simon_game_over`.
+- **Arduino**: a third sketch, the first game, which also writes the game down as PGN. The
+  three busy files of the engine ask for speed where Arduino compiles for size: 8 to 10 %
+  more positions a second on the emulated chip, for 940 to 1,528 bytes of flash.
+- A small ESP-IDF firmware grew by 6,176 bytes with the game record and by 5,024 with the
+  coach, library functions included (`docs/SPEED.md` has the size of the parts alone).
+- The evaluation knows the kings' distance to passed pawns, pieces attacked by
+  pawns, and outposts: +45 Elo points [+34, +55]. Near the leaves of the search late quiet
+  moves are left out: +19 [+9, +30]. Each is measured against the same version without it,
+  in 3,000 games at 12,000 positions a move, from openings made and judged by Simon.
+- The search of captures uses what the transposition table knows, and a position the table
+  does not know is searched less deep at first: +31 [+20, +41], measured in the same way.
+- The search of captures has a limit of its own in every position. In 3,000 games it cost
+  no measurable strength: +10 [0, +20]. Together with the change before it: +32 [+22, +43],
+  and +43 [+21, +65] in 600 games at 60,000 positions a move.
+- Quiet moves that cannot make up a deficit are left out in the last six plies instead of
+  two: +13 [+3, +23].
+- Late quiet moves are searched less deep where they never succeeded before or where the
+  table names a better move, and deeper where they often succeeded: together +12 [+5, +19]
+  in 6,000 games. Neither of the two alone showed a gain beyond doubt.
+- **Defect of 0.2 removed:** with 50 ms for each move the engine's flag fell in about one
+  move out of 25,000, because only a sixteenth of the time was kept back.
+  `simon_clock_limits` now keeps back 2 ms more.
+
 ## 0.2.1 (23 December 2026)
 
 - **Levels measured.** The numbers behind levels 0 to 19 are new, and `docs/LEVELS.md`

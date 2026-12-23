@@ -6,7 +6,8 @@
 #
 # XTENSA is the toolchain's prefix, QEMU Espressif's emulator, OPT the
 # optimisation.  SETS=likely runs one set only, LIST=function adds the cycles of
-# each of its instructions.  Results go to build/sim/; docs/SPEED.md tells what the three sets of
+# each of its instructions, MISS=cycles sets the price of a line from flash, FLUSH=cycles the
+# time between two losses of the cache.  Results go to build/sim/; docs/SPEED.md tells what the three sets of
 # costs stand for and where they come from.
 set -eu
 cd "$(dirname "$0")/.."
@@ -34,7 +35,8 @@ estimate() {    # name costs...
     echo "$name: $(grep 'per position' $out/$name.txt)"
 }
 # flush_every: cycles between two moments at which other tasks have used up the
-# cache: never, at every slice of 2 ms, every 1 ms.
-case ${SETS:-all} in all|favourable) estimate favourable   load=1 taken=2 miss=200 ;; esac
-case ${SETS:-all} in all|likely) estimate likely       load=2 taken=3 miss=260 flush_every=480000 ${LIST:+list=$LIST} ;; esac
-case ${SETS:-all} in all|unfavourable) estimate unfavourable load=2 taken=4 miss=520 flush_every=240000 hot_in_ram=0 ;; esac
+# cache: never, at every slice of 2 ms, and as fast as 32 KB can be loaded at 960
+# cycles a line, which is every 4 ms.
+case ${SETS:-all} in all|favourable) estimate favourable   load=1 taken=2 miss=${MISS:-260} ;; esac
+case ${SETS:-all} in all|likely) estimate likely       load=2 taken=3 miss=${MISS:-300} flush_every=${FLUSH:-480000} ${LIST:+list=$LIST} ;; esac
+case ${SETS:-all} in all|unfavourable) estimate unfavourable load=2 taken=4 miss=${MISS:-960} flush_every=983000 hot_in_ram=0 ;; esac
