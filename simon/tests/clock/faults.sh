@@ -2,25 +2,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Markus Apfelbeck
 #
-# faults.sh SOURCE BUILD - the test tested: does clock.c notice an error?
-#
-# Each line below plants one error into a copy of simon_clock.c.  The test must
-# fail with every one of them, or it does not test what it seems to.
-set -eu
-here=$(cd "$(dirname "$0")" && pwd)
-source=$1; build=$2; n=0
-mkdir -p "$build"
-
-plant() {      # what, sed expression
-    n=$((n + 1))
-    sed "$2" "$source" > "$build/$n.c"
-    if cmp -s "$source" "$build/$n.c"; then echo "fault $n ($1): nothing to change"; exit 1; fi
-    ${CC:-cc} -std=c11 -O1 -w -I"$here/../../include" -o "$build/$n" "$here/clock.c" "$build/$n.c"
-    if timeout 60 "$build/$n" 2000 > "$build/$n.log" 2>&1; then
-        echo "fault $n ($1) goes unnoticed"; exit 1
-    fi
-    echo "fault $n, $1: $(tail -n 1 "$build/$n.log")"
-}
+# faults.sh - errors planted into the chess clocks, see tests/plant.sh.
+cd "$(dirname "$0")/../.."
+source=src/simon_clock.c build=build/clock-faults with=tests/clock/clock.c run=2000
+. tests/plant.sh
 
 plant 'time between two looks lost'      's/c->counted_us += ms \* 1000;/c->counted_us = now_us;/'
 plant 'counter taken as signed'          's/(now_us - c->counted_us) \/ 1000/(uint32_t)((int32_t)(now_us - c->counted_us) \/ 1000)/'
@@ -50,6 +35,6 @@ plant 'given time lost on takeback'      's/\*before = add(\*before, ms);//'
 plant 'given time to the wrong side'     's/side == clock->side ? 2 : 1/side == clock->side ? 1 : 2/'
 plant 'sum starts again at zero'         's/return sum < a || .*/return sum;/'
 plant 'delay not told to the engine'     's/add(left, simon_clock_delay(clock, now_us))/left/'
-plant 'no reserve for a move'            's/left -= left \/ 16;//'
+plant 'no reserve for a move'            's/left = left > left \/ 16 + 2 ? left - left \/ 16 - 2 : 1;//'
 plant 'moves to go from the other side'  's/place_t place = whose_turn(clock);/place_t place = find_place(clock->control[side], clock->moves[side ^ 1]);/'
 echo "clock faults: all $n noticed"

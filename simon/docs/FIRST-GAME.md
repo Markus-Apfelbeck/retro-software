@@ -2,9 +2,9 @@
 
 Everything a firmware needs to know to play one complete game, on one page. The
 program that goes with it is `port/examples/first_game/first_game.c`, about 200
-lines: level, opening book, chess clocks, takeback, hint, and thinking on the
-person's time. It runs on a desktop and on the chip as it stands, with a made-up
-person at the board.
+lines: level, opening book, chess clocks, takeback, hint, thinking on the person's
+time, and the game written down as PGN at the end. It runs on a desktop and on the
+chip as it stands, with a made-up person at the board.
 
 ## 1. Try it at the desk
 
@@ -22,10 +22,10 @@ The number is the level, 0 to 20. These are all the files the engine needs: `src
 
 `sh port/pack.sh DIRECTORY/simon` writes a component for ESP-IDF, which is an Arduino
 library at the same time, with the book inside. In it, `examples/first_game` is a
-complete ESP-IDF project. [INTEGRATION.md](INTEGRATION.md) has the details: memory,
-task, watchdog, settings page.
+complete ESP-IDF project and an Arduino sketch. [INTEGRATION.md](INTEGRATION.md) has
+the details: memory, task, watchdog, settings page.
 
-For your own board write the seven functions of `first_game.h`, in place of
+For your own board write the eight functions of `first_game.h`, in place of
 `person.c`:
 
 | Function | Does |
@@ -37,6 +37,7 @@ For your own board write the seven functions of `first_game.h`, in place of
 | `board_restore` | puts the pieces back to a position, given as FEN |
 | `board_times` | shows both clocks |
 | `board_say` | shows a text |
+| `board_record` | takes the finished game as PGN text, piece by piece, for a file or a web page |
 
 ## 3. The order of calls
 
@@ -52,8 +53,10 @@ For each game:
 |---|---|
 | `simon_ponder`, then `op_engine_step` again and again | `simon_clock_limits`, `simon_begin` |
 | the person moves: `simon_make_move` | `op_engine_step` until it returns 1 |
-| `simon_clock_move` | `simon_clock_pause`, `simon_info`, move the piece |
-| | `simon_make_move`, `simon_clock_move`, `simon_clock_resume` |
+| `simon_clock_move`, `simon_pgn_time` | `simon_clock_pause`, `simon_info`, move the piece |
+| | `simon_make_move`, `simon_clock_move`, `simon_pgn_time`, `simon_clock_resume` |
+
+4. `simon_pgn_write`, if the game is to be kept.
 
 ## 4. What surprises
 
@@ -85,6 +88,6 @@ For each game:
 ## 5. Read on
 
 [REFERENCE.md](REFERENCE.md) for every function and setting,
-[CLOCKS.md](CLOCKS.md) for time controls, [BOOK.md](BOOK.md) for the three sizes of
+[CLOCKS.md](CLOCKS.md) for time controls, [PGN.md](PGN.md) for the game record, [BOOK.md](BOOK.md) for the three sizes of
 the book, and [API-CHANGES.md](API-CHANGES.md) for what differs from the received
 interface.

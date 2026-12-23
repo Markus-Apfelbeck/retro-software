@@ -4,7 +4,7 @@ What is tested, how to run it, and what the results do not show.
 
 `sh build.sh` builds everything for the desktop and runs all tests of the first
 table; it takes a few minutes. It needs make and a C and C++ compiler with the
-32-bit C library. The figures on this page are those of version 0.2.
+32-bit C library. The figures on this page are those of version 0.3.
 
 ## On the desktop
 
@@ -17,6 +17,7 @@ table; it takes a few minutes. It needs make and a C and C++ compiler with the
 | Time | `build/timeuse 3` | The engine keeps within its time in seven time controls, with pauses, motors and thinking on the person's time. |
 | Clocks | `build/clock 20000` | See below. |
 | Clock and engine | `build/together 3` | The engine plays on `simon_clock.h` in five pairings of time controls, and its flag never falls. |
+| Written game | `build/pgn 100` | See below. |
 | Interface | `make -C tests/abi` | The conformity test, next section. |
 | Referee | `make -C tools check` | The separate rules of the match runner, and that its statistics err as rarely as they promise. |
 | First game | `build/first_game` | The program of `FIRST-GAME.md` plays a whole game with takeback, hint and a wrong move. |
@@ -44,10 +45,10 @@ are legal in the judgement of a second set of rules. It is built
 
 ### Time
 
-`build/timeuse 300` was run once for version 0.2.1: 2,100 games, 300 in each of seven time
+`build/timeuse 300` was run once for version 0.3: 2,100 games, 300 in each of seven time
 controls, among them 1 s for a whole game, 20 s + 3 s with motors that take 2 s a move,
 and 10 moves in 5 s again and again. No flag fell. The least time left on a clock in
-any game was 24 ms, in the last of these. The clock there is made up and moves on a
+any game was 27 ms, in the last of these. The clock there is made up and moves on a
 little with every look at it, so this shows the arithmetic, not a real board.
 
 ### Clocks
@@ -64,14 +65,32 @@ Both clocks were written by the same author from the same reading of the rules. 
 comparison finds slips, not a misunderstanding; against that stand the worked
 examples, which can be checked by head.
 
+### Written game
+
+`tests/pgn/pgn.c` compares whole texts letter for letter, reads texts with comments,
+variations and errors in pieces of every small size, and writes during a search, which
+must go on as if nothing had been asked. In random games every move is written twice:
+by `simon_move_text`, and by a second writer that finds the shortest clear text by
+trying. Each game is written, read back to the same position, and written again.
+1,200 games with 406,000 half-moves gave no difference; 302 of them were longer than
+the engine keeps. The same test runs on the emulated ESP32: 100 games, no difference.
+Damaged texts must do no harm to the memory.
+
+Texts by other programs, which are not part of this repository, were read as well:
+9,040 games with 1,000,015 half-moves and 171,418 clock times. An independent chess
+library found the same number of moves, final positions, results and clock times in all
+of them. Only one of the games was written by a web site, Lichess; the others come from
+programs that play or run matches.
+
 ## Tests of the tests
 
 A test that cannot fail shows nothing. Errors are therefore planted on purpose:
 
 - `make -C tests/abi faults`: a small stand-in engine with 17 built-in errors. The
   conformity test finds each of them, and passes the one without.
-- `make faults`: 30 errors planted one by one in copies of `src/simon_clock.c`. The
-  clocks' test finds each of them.
+- `make faults`: errors planted one by one, 30 in copies of `src/simon_clock.c` and 32 in
+  copies of `src/simon_pgn.c`. The tests of the clocks and of the written game find each
+  of them.
 
 ## On the emulated chip
 
@@ -81,18 +100,35 @@ With the ESP32 compiler and Espressif's emulator, whose names are given as
 | Command | What it shows |
 |---|---|
 | `make -C tests/abi esp32` | the conformity test, compiled for the chip |
+| `make -C tests/xtensa esp32` | the loops in assembly against their C twins, on random boards |
 | `make clock-esp32` | the clocks' test, 20,000 games; the figures it prints are the desktop's |
+
+The bench `board_bench`, built from the sources of 0.3 as an ESP-IDF 4.4.8 project and
+run on the emulator with 110,592 bytes: 94 checks, 0 failed; six searches equal to the
+desktop's; the latest of 649 slices of 2 ms ended 0.18 ms after its time.
+
+The test of the game record (`tests/pgn/pgn.c`), compiled for the chip, writes and reads
+its 100 games there and prints the desktop's figures.
 
 The example `first_game` was built from the package as an ESP-IDF 4.4.8 project and
 played its game on the emulator with 110,592 bytes; its task used 1.8 KB of the 4 KB
 of stack. With the made-up time of `desktop.c` the chip's program plays the same game
 as the desktop, move for move.
 
-The Arduino sketches `board_bench` and `board_loop` were compiled from the packed
-library with Espressif's cores 2.0.17 (ESP-IDF 4.4.7, GCC 8.4) and 4.0.0 (ESP-IDF 6.1,
-GCC 15.2), without a warning, and ran on the emulator with both. The bench: 94 checks,
-0 failed, six searches equal to the desktop's. The game loop: moves typed over the
-serial port, a wrong one among them, and a takeback.
+The three Arduino sketches were compiled from the packed library with Espressif's
+Arduino core 2.0.17 (ESP-IDF 4.4.7, GCC 8.4) and 4.0.0 (ESP-IDF 6.1, GCC 15.2), without
+a warning. On the emulator:
+
+| Sketch | Core | Result |
+|---|---|---|
+| `first_game` | 2.0.17, 4.0.0 | a whole game to mate, then its record |
+| `board_bench` | 2.0.17, 4.0.0 | 94 checks, 0 failed; six searches equal to the desktop's with the same arena |
+| `board_loop` | 2.0.17, 4.0.0 | moves typed over the serial port, a wrong one among them, and a takeback |
+
+With both cores the largest free block of memory was 110,544 bytes, 48 fewer than the
+108 KB for which the bench knows the check sums. One of the six searches therefore ends
+differently, and the bench calls the searches "not comparable". A desktop with 110,544
+bytes gives the chip's result in all six.
 
 One start of the game loop with core 2.0.17 crashed on the emulator, while the core was
 starting the second processor and before any code of Simon ran. An empty sketch crashed

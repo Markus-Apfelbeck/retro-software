@@ -70,6 +70,13 @@ void simon_build_scores(state_t *s)
     t->pawn_doubled = packed(w->pawn_doubled);
     t->pawn_connected = packed(w->pawn_connected);
     t->passed_blocked = packed(w->passed_blocked);
+    t->passed_supported = packed(w->passed_supported);
+    t->passed_own_king = packed(w->passed_own_king);
+    t->passed_enemy_king = packed(w->passed_enemy_king);
+    t->threat_minor = packed(w->threat_minor);
+    t->threat_major = packed(w->threat_major);
+    t->outpost = packed(w->outpost);
+    t->outpost_supported = packed(w->outpost_supported);
     t->shelter_missing = packed(w->shelter_missing);
     t->shelter_far = packed(w->shelter_far);
     t->tempo = packed(w->tempo);

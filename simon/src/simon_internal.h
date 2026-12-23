@@ -171,7 +171,7 @@ extern const level_t simon_levels[LEVELS];
 
 enum { SET_LEVEL, SET_MOVE_TIME, SET_DEPTH, SET_NODES, SET_SEED, SET_BOOK,
        SET_VARIETY, SET_REPERTOIRE, SET_RESERVE, SET_PONDER,
-       SET_RESIGN, SET_DRAWS, SETTINGS };
+       SET_RESIGN, SET_DRAWS, SET_ADAPT, SETTINGS };
 
 /* ---- The whole engine ------------------------------------------------------- */
 
@@ -187,7 +187,9 @@ typedef struct {
     int32_t mobility[4], king_ring[4];
     int32_t bishop_pair, rook_open, rook_half_open;
     int32_t pawn_isolated, pawn_doubled, pawn_connected, pawn_passed[8];
-    int32_t passed_blocked, shelter_missing, shelter_far, tempo;
+    int32_t passed_blocked, passed_supported, passed_own_king, passed_enemy_king;
+    int32_t threat_minor, threat_major, outpost, outpost_supported;
+    int32_t shelter_missing, shelter_far, tempo;
 } terms_t;
 
 /* What the pawns are worth by themselves.  They change in few moves, so most
@@ -299,6 +301,8 @@ typedef struct {
         uint64_t book_room;
     };
     uint8_t  has_names;
+    int8_t   last_result;            /* for the level that adapts */
+    uint8_t  equal_results;
     uint8_t  from_book;
     uint32_t arena_used;
 
@@ -332,6 +336,23 @@ int  simon_write_fen(const state_t *s, char *buffer, size_t bytes);
 void simon_pack(const state_t *s, packed_t *p);
 void simon_unpack(state_t *s, const packed_t *p);
 int  simon_material_draw(const state_t *s);
+
+/* ---- simon_api.c, for the optional files -------------------------------------- */
+
+state_t *simon_engine(void);                  /* NULL before op_engine_init */
+void   simon_write_square(char *c, int sq);
+void   simon_write_move(op_move_t *out, move_t m, int promotes);
+move_t simon_read_move(const op_move_t *in);  /* 0 if the text is no move   */
+int    simon_promotes(const state_t *s, move_t m);
+
+/* Between the first and the second of these the board shows the position of the
+ * game, whether a search is under way or not, and anything may be done to it. */
+void   simon_show_game(state_t *s);
+void   simon_show_search(state_t *s);
+/* For the board as it is then: */
+void   simon_look_at_king(state_t *s);        /* before asking is_legal     */
+int    simon_is_legal(state_t *s, move_t m);
+void   simon_step_on(state_t *s, move_t m);   /* makes a legal move         */
 
 /* ---- simon_hot.c ---------------------------------------------------------------- */
 

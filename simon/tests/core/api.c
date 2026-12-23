@@ -208,6 +208,16 @@ int main(int argc, char **argv)
         simon_info(&info);
         CHECK(!info.from_book && info.depth > 2);
     }
+    /* the level follows the person: one step, two from the third equal result on */
+    simon_set("level", 8);
+    CHECK(simon_game_over(1) == 8);                /* off */
+    simon_set("adapt", 1);
+    CHECK(simon_game_over(2) == SIMON_E_ARGUMENT);
+    CHECK(simon_game_over(1) == 9 && simon_game_over(1) == 10 && simon_game_over(1) == 12);
+    CHECK(simon_game_over(0) == 12 && simon_game_over(1) == 13 && simon_game_over(-1) == 12);
+    for (int i = 0; i < 20; i++) simon_game_over(-1);
+    CHECK(simon_game_over(-1) == 0);
+    simon_set("adapt", 0);
     puts("api: ok");
     return 0;
 }

@@ -65,11 +65,11 @@ aspiration window, principal variation search, transposition table, null move,
 late move reductions, futility margins near the leaves, killer moves and
 history, exchange evaluation for the order of captures, quiescence search.
 
-The search of captures at the end of a line goes on until none is worth making. With
-many queens on the board that can take millions of positions. When 4,000 positions
-have been looked at and not even the first depth is finished, the later half-moves of
-such a line may take only the piece that moved last. Ordinary positions finish the
-first depth within a few hundred positions and are not touched by this.
+The search of captures at the end of a line has a limit: from the fifth half-move on
+only the piece that moved last may be taken. In games this costs no measurable
+strength. With many queens on the board even that takes long; when 4,000 positions
+have been looked at and not even the first depth is finished, the limit holds from the
+third half-move on.
 
 ## Transposition table
 

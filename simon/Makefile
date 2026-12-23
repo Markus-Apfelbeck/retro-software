@@ -23,23 +23,34 @@ build/clock build/together: build/%: tests/clock/%.c $(SRC) $(HDR)
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(WARN) -fsanitize=undefined,address -Iinclude $< $(SRC) -o $@
 
+build/pgn: tests/pgn/pgn.c $(SRC) $(HDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(WARN) -fsanitize=undefined,address -Iinclude $< $(SRC) -o $@
+
+build/coach: tests/coach/coach.c $(SRC) $(HDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(WARN) -fsanitize=undefined,address -Iinclude $< $(SRC) -o $@
+
 build/perft-fast: tests/core/perft.c $(SRC) $(HDR)
 	@mkdir -p build
 	$(CC) -O2 $(WARN) -Iinclude -Isrc $< $(SRC) -o $@
 
-test: build/perft-fast build/perft build/game build/api build/timeuse build/clock build/together
+test: build/coach build/pgn build/perft-fast build/perft build/game build/api build/timeuse build/clock build/together
 	$(MAKE) -s -C book
 	build/api build/simon.book
+	build/coach
 	build/clock 20000
+	build/pgn 100
 	build/together 3
 	build/timeuse 3
 	build/perft 3
 	build/perft-fast 5
 	build/game
 
-# The test of the clock tested: 30 errors planted into copies of simon_clock.c.
-faults:
-	tests/clock/faults.sh src/simon_clock.c build/clock-faults
+# The tests tested: errors planted into copies of simon_clock.c and simon_pgn.c.
+faults: all
+	tests/clock/faults.sh
+	tests/pgn/faults.sh
 
 # The documents against headers and code; needs python3.
 build/tables: tests/docs/tables.c $(SRC) $(HDR)

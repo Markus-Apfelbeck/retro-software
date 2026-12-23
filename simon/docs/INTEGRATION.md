@@ -1,12 +1,12 @@
 # Putting Simon into a firmware for the ESP32
 
-For ESP-IDF 4.4 and for the Arduino core. The interface itself is described in
-`include/simon.h`, and the additions to the received contract in
+For ESP-IDF 4.4 and for Espressif's Arduino core. The interface itself is described
+in `include/simon.h`, and the additions to the received contract in
 `docs/API-CHANGES.md`.
 
-What has been tried: the examples were compiled with ESP-IDF 4.4.8, and `board_bench`
-and `board_loop` also as Arduino sketches with Espressif's cores 2.0.17 and 4.0.0. All
-ran on Espressif's emulator. No real board has run anything. Reports are welcome.
+What has been tried: the three examples were compiled with ESP-IDF 4.4.8 and as
+Arduino sketches with the cores 2.0.17 and 4.0.0, and ran on Espressif's emulator.
+No real board has run anything. Reports are welcome.
 
 ## 1. Add the engine
 
@@ -73,7 +73,7 @@ xTaskCreatePinnedToCore(engine_task, "simon", 4096, NULL, 1, NULL, 1);
 - **Core 1**, because ESP-IDF puts the WiFi task on core 0 unless told otherwise.
 - **Priority 1**, below motors and sensors. They then interrupt the engine whenever
   they have work, whatever the length of a slice.
-- **4 KB of stack.** The engine itself needs at most 432 bytes; the rest is for the
+- **4 KB of stack.** The engine itself needs at most 448 bytes; the rest is for the
   task's own code, `printf` and interrupts.
 
 ## 5. Think in slices
@@ -90,6 +90,10 @@ while (r >= 0 && (r = op_engine_step(2000, &move)) == 0) {
 
 If there is no legal move, `simon_begin` returns 0 and the first `op_engine_step`
 returns `SIMON_E_NO_MOVE`, so the loop ends by itself.
+
+**Always give a limit on time or on positions.** A limit on depth alone does not bound
+the work: in positions with many queens on both sides, such as only a set-up board
+shows, a depth after the first can take millions of positions.
 
 **Beware of `vTaskDelay(1)` after every slice.** ESP-IDF's tick is 10 ms long unless
 `CONFIG_FREERTOS_HZ` says otherwise. The engine would work 2 ms and then sleep up to
