@@ -120,13 +120,13 @@ echo "willi: CalcSim Chess DS90's host tests pass"
 # move for both colours and every end of a game, as amiga/test.py types them at "willi play"
 mkdir -p build-a500
 $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -o build-a500/willi \
-  amiga/a500.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
+  amiga/a500.c amiga/view.c amiga/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
 python3 -I -B amiga/test.py build-a500/willi > build-a500/test.txt || { cat build-a500/test.txt; exit 1; }
 tail -1 build-a500/test.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.7-r2.adf
+A500_DISK=calcsim-chess-a500-2026.9.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
