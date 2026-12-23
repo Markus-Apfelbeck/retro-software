@@ -32,10 +32,30 @@ static void position(Board *b)
     static const int bounds[] = { -900, -100, -1, 0, 1, 10, 100, 101, 170, 180, 320, 330, 400, 500, 580, 900 };
     u32 moves[MAX_MOVES];
     CheckInfo ci;
+    static u32 last_lo, last_hi;
+    static int odd;
+    u32 lo = b->pkey_lo, hi = b->pkey_hi;
     int n, i, k, s;
 
-    /* the pawn table's kept terms (eval.c) against the same terms summed anew */
+    /* the last position's pawns are in the table: where only a king has moved, its terms are another king's */
     k = evaluate(b);
+
+    /* The last position's entry is still there. This position's pawns under a key that differs from theirs in
+     * one half alone, by turns the high and the low one, must not be taken for them. 1 << 20 does not change the place
+     * in the table. */
+    odd ^= 1;
+    b->pkey_lo = odd ? last_lo : last_lo ^ (u32)1 << 20;
+    b->pkey_hi = odd ? last_hi ^ 1 : last_hi;
+    (void)evaluate(b);
+    b->pkey_lo = last_lo = lo;
+    b->pkey_hi = last_hi = hi;
+
+    /* the pawn table's kept terms (eval.c) against the same terms summed anew */
+    (void)evaluate(b);
+    if (evaluate(b) != k) {
+        printf("evaluate: the pawn table changed the value\n");
+        exit(1);
+    }
     eval_clear_pawn_table();
     if (evaluate(b) != k) {
         printf("evaluate: the pawn table changed the value\n");

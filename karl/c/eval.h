@@ -69,7 +69,14 @@ int evaluate_c(const Board *b);
 int evaluate_with_mobility(const Board *b);
 extern int eval_base_mg, eval_base_eg;
 extern const Board *eval_base_board;
+#if defined(KARL_ASM_EVAL) && defined(KARL_ASM_CHECK)
+int evaluate(const Board *b);
+#elif defined(KARL_ASM_EVAL)
+int KARL_P6CALL evaluate_p6(const Board *b);
+#define evaluate evaluate_p6
+#else
 #define evaluate evaluate_c
+#endif
 /* Texel tuning: the sums before the blend, and the evaluation as a linear form. */
 void eval_sums(const Board *b, int *mg, int *eg);   /* White minus Black */
 int eval_nparams(void);

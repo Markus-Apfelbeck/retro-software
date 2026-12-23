@@ -45,7 +45,7 @@ it.
   and the check build below. A node that differs is a failure. The lines are those of Willi III.3
   (`../willi/tests/signatures.json`), and the build compares the two files.
 - **Assembly.** A check build runs every assembly routine beside its C on each call and stops at the first difference.
-  `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 80 faults in
+  `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 94 faults in
   the assembly, one at a time, and each must be found.
 - **Dialogue.** `test_uci.py` gives Karl and Willi, built for the host, the same UCI lines. The answers must be the same
   except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
@@ -68,7 +68,7 @@ one switch per routine (`c/asm.h`). Each twin gives the C's result on every call
 | captures and move generation | assembly (`p6/moves.S`); castling in C |
 | make and unmake a move | assembly (`p6/make.S`); castling, en passant, promotions and double steps in C |
 | checks, pins, the legal moves out of check | assembly (`p6/checks.S`); evasions and more than one pin in C |
-| evaluation | C, arranged for this processor |
+| evaluation, for pawns and kings that the pawn table knows | assembly (`p6/evaluate.S`); otherwise C |
 | search, quiescence, choice of the next move, hash table | C |
 
 Counted and calculated on 23 Dec 2026 with `tools/p6sim.c` for the 41,341 nodes of `bench 5`. The instructions are

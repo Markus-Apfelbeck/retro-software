@@ -1314,3 +1314,44 @@ void eval_use_tuned(int on)
     eval_init();
     memset(pawn_table, 0, sizeof pawn_table);
 }
+
+#if defined(KARL_ASM_EVAL)
+#include <stddef.h>
+#include "p6/layout.h"
+typedef char karl_layout_pawn_entry[sizeof(PawnEntry) == 64 ? 1 : -1];
+KARL_LAYOUT(PawnEntry, lo, PE_KEY);
+KARL_LAYOUT(PawnEntry, mg, PE_MG);
+KARL_LAYOUT(PawnEntry, eg, PE_EG);
+KARL_LAYOUT(PawnEntry, king_mg, PE_KING_MG);
+KARL_LAYOUT(PawnEntry, king_eg, PE_KING_EG);
+KARL_LAYOUT(PawnEntry, kings, PE_KINGS);
+KARL_LAYOUT(PawnEntry, no_pawn, PE_NO_PAWN);
+KARL_LAYOUT(EvalWeights, bishop_pair_mg, W_BISHOP_PAIR);
+KARL_LAYOUT(EvalWeights, rook_open_mg, W_ROOK_OPEN);
+KARL_LAYOUT(EvalWeights, rook_half_mg, W_ROOK_HALF);
+KARL_LAYOUT(EvalWeights, tempo, W_TEMPO);
+#endif
+
+#if defined(KARL_ASM_EVAL) && defined(KARL_ASM_CHECK)
+#include <stdio.h>
+#include <stdlib.h>
+int KARL_P6CALL evaluate_p6(const Board *b);
+
+/* The routine first, so that it meets the pawn table as the search leaves it; then the C, with the kept sums. */
+int evaluate(const Board *b)
+{
+    int p6, c, mg, eg;
+    const Board *board;
+    p6 = evaluate_p6(b);
+    mg = eval_base_mg, eg = eval_base_eg, board = eval_base_board;
+    c = evaluate_c(b);
+    if (p6 != c || (!eval_mobility && !eval_king_attack
+                    && (mg != eval_base_mg || eg != eval_base_eg || board != eval_base_board))) {
+        char fen[100];
+        get_fen(b, fen);
+        fprintf(stderr, "evaluate: %d (%d %d), C %d (%d %d), %s\n", p6, mg, eg, c, eval_base_mg, eval_base_eg, fen);
+        abort();
+    }
+    return c;
+}
+#endif

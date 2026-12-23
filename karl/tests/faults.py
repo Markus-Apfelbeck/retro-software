@@ -106,6 +106,20 @@ FAULTS = [
     ("legal_filter", "checks.S", "jae     .Llf_test", 1, "nop"),
     ("legal_filter", "checks.S", "shrl    $1, %ebx                        /* none", 1, "shrl    $2, %ebx /* none"),
     ("legal_filter", "checks.S", "movl    -4(%esi), %edx", 1, "movl    (%esi), %edx"),
+    ("evaluate", "evaluate.S", "cmpl    PE_KEY+4(%ebx), %edx\n        jne     .Lev_c", 1, "nop"),
+    ("evaluate", "evaluate.S", "cmpl    PE_KEY(%ebx), %ecx\n        jne     .Lev_c", 1, "nop"),
+    ("evaluate", "evaluate.S", "cmpl    %ecx, %edx\n        jne     .Lev_c", 1, "nop"),
+    ("evaluate", "evaluate.S", "testl   %ebp, %ebp\n        je      .Lev_c", 1, "nop"),
+    ("evaluate", "evaluate.S", "movl    B_COUNT+4*PAWN(%eax), %ecx", 1, "movl    B_PHASE(%eax), %ecx"),
+    ("evaluate", "evaluate.S", "andl    %esi, %edx", 1, "andl    %edi, %edx"),
+    ("evaluate", "evaluate.S", "subl    %edx, %esi", 1, "nop"),
+    ("evaluate", "evaluate.S", "SYM(W)+W_ROOK_HALF+4", 1, "SYM(W)+W_ROOK_HALF"),
+    ("evaluate", "evaluate.S", "subl    %edi, %esi                      /* 1:", 1, "addl    %edi, %esi /* 1:"),
+    ("evaluate", "evaluate.S", "movswl  PE_KING_EG(%ebx), %edi", 1, "movswl  PE_KING_MG(%ebx), %edi"),
+    ("evaluate", "evaluate.S", "movl    %edx, SYM(eval_base_eg)", 1, "movl    %ecx, SYM(eval_base_eg)"),
+    ("evaluate", "evaluate.S", "cmovgl  %esi, %ebp", 1, "nop"),
+    ("evaluate", "evaluate.S", "sarl    $31, %ecx", 1, "shrl    $31, %ecx"),
+    ("evaluate", "evaluate.S", "xorl    %ebx, %edx", 1, "nop"),
 ]
 
 

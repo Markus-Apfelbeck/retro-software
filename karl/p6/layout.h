@@ -45,6 +45,19 @@
 #define CI_PIN_SQ 12
 #define CI_PIN_DIR 44
 
+/* PawnEntry and EvalWeights; c/eval.c checks these. A pair is the middle game's and the end game's weight. */
+#define PE_KEY 0
+#define PE_MG 8
+#define PE_EG 10
+#define PE_KING_MG 12
+#define PE_KING_EG 14
+#define PE_KINGS 16
+#define PE_NO_PAWN 24
+#define W_BISHOP_PAIR 108
+#define W_ROOK_OPEN 116
+#define W_ROOK_HALF 124
+#define W_TEMPO 148
+
 #define KARL_LAYOUT(type, field, at) typedef char karl_layout_##type##_##field[offsetof(type, field) == (at) ? 1 : -1]
 #define KARL_LAYOUT_CHECKS \
     typedef char karl_layout_squares[offsetof(Board, squares) + SQ_MARGIN * sizeof(int) == B_SQ ? 1 : -1]; \

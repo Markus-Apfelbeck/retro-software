@@ -22,7 +22,8 @@
 #include <string.h>
 #include "tt.h"
 
-static TTEntry *table;
+static void *block;         /* what malloc() gave */
+static TTEntry *table;      /* the same from the next multiple of 32: a bucket is one line of the cache, not half of two */
 static u32 nbuckets_mask;   /* buckets - 1 (a power of two) */
 static int age;
 
@@ -34,14 +35,15 @@ int tt_init(int megabytes)
 int tt_init_kb(long kilobytes)
 {
     u32 buckets = 1;
-    if (table)
-        free(table);
+    if (block)
+        free(block);
     /* the largest power of two of 32-byte buckets that fits */
     while ((u32)buckets * 2u * 32u <= (u32)kilobytes * 1024u)
         buckets *= 2;
-    table = (TTEntry *)malloc((size_t)buckets * 2 * sizeof(TTEntry));
-    if (!table)
+    block = malloc((size_t)buckets * 2 * sizeof(TTEntry) + 31);
+    if (!block)
         return -1;
+    table = (TTEntry *)((char *)block + (32 - ((size_t)block & 31)) % 32);
     nbuckets_mask = buckets - 1;
     tt_clear();
     return 0;

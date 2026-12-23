@@ -17,6 +17,7 @@
 #define KARL_ASM_SEEGE          /* see_ge(): p6/exchange.S */
 #define KARL_ASM_ATTACKED       /* attacked(): p6/exchange.S, with see_ge() */
 #define KARL_ASM_CHECKS         /* check_info(), gives_check(), legal_filter(): p6/checks.S */
+#define KARL_ASM_EVAL           /* evaluate(), the common way: p6/evaluate.S */
 #define KARL_ASM_MAKE           /* make_move(), unmake_move(): p6/make.S */
 #define KARL_ASM_MOVES          /* gen_captures(), generate(): p6/moves.S */
 #endif
