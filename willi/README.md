@@ -305,6 +305,16 @@ KickSlopStart it is 8 KB.
 ROM**, which keeps more of the megabyte for itself: it takes the title away and says how much memory is missing. Where a table of 256 KB does not
 fit, the program takes a smaller one, says so on the bottom line and leaves the book on the disk.
 
+**With a second disk drive** connected, even an empty one, less memory is free, and the program starts reduced (measured on the emulated
+Amiga 500 with 1 MB). It says so on the bottom line; on Kickstart 1.3 the first words of that message do not fit on the line.
+
+| Start | One drive | Two drives |
+|---|---|---|
+| Kickstart 1.3 | table 256 KB, opening book | table 128 KB, no opening book |
+| KickSlopStart | table 256 KB, opening book | table 256 KB, no opening book |
+
+What the smaller table costs in strength is not measured. The match above was played with one drive.
+
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
 a game, typed and by clicks, on the host and on m68k-run's 68000 model; `build.sh` runs both.

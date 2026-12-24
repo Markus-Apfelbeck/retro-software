@@ -47,6 +47,8 @@ node for node.
   search ends 0.24 s before the level, for the nodes until its next look at the clock and the entry of the answer. Until 2026.9 the level
   was the search's alone and a move took up to 0.14 s more than it.
 - **ROMs:** it starts on Kickstart 1.3 and on KickSlopStart. It does not start on the AROS ROM, which leaves too little of the megabyte.
+- **Known limit, a second disk drive:** with one connected the opening book finds no memory, and on Kickstart 1.3 the table has 128 KB in the
+  place of 256 KB. The program says so and plays on (`README.md`, "With a second disk drive").
 - **Signatures:** "Willi IV NN64" (`tests/signatures.json`), with the 256 KB table: bench d4 12,652 nodes 88469d2e, d8 211,744 b691cf83, benchnodes
   5000 45,243 9610764d.
 - **Memory:** the program's variables are several hunks, and the program takes a smaller transposition table when 256 KB are not free.
