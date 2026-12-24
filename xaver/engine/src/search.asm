@@ -1933,11 +1933,22 @@ ELAPS:  di
         ld      (NODES),hl
         ld      (NODES+2),hl
         xor     a
+        IF !(FNDI && (MACH = 1 || MACH = 2))
         ld      (ABORT),a
+        ENDIF
         ld      (RKIND),a
         ld      (RDEP),a
         ld      (RLAST),a
         di
+        IF FNDI && (MACH = 1 || MACH = 2)
+        ld      (ABORT),a               ; ABORT, SRMSK and SRABT together: a stop before is lost whole, one after is kept whole
+        ld      a,NDMASK
+        ld      (SRMSK),a
+        IF FABR
+        ld      a,7Dh                   ; LD A,L
+        ld      (SRABT),a
+        ENDIF
+        ENDIF
         ld      hl,(TIMER)
         ei
         ld      (TSTART),hl
@@ -1993,10 +2004,11 @@ ELAPS:  di
         ENDM
 THINK:
         IF FCOLD
-        IF FNDI
+        IF FNDI && !(MACH = 1 || MACH = 2)
 ;  A stop from the frame interrupt must not come between these stores and THKS's 'ld (ABORT),a': it would leave its RET at
 ;  SRABT with ABORT clear again, and the search would drop every child's score. HHALF lies between them, half a frame on an
 ;  MSX2. Interrupts stay off until THKS reads TIMER and enables them; a stop held back there counts as one after the start.
+;  (The ZX Spectrum's interrupt is a pulse, lost and not held back when it falls into a DI: there THKS does it, THKSETB.)
         di
         ld      a,NDMASK                ; (before THKS clears ABORT)
         ld      (SRMSK),a
