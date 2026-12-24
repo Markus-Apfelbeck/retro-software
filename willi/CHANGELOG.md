@@ -11,6 +11,19 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Thinking on the player's time, CalcSim Chess Amiga 500, 24 Dec 2026
+
+Same nodes with the switch off, which is how the program starts.
+
+- **"Willi thinks on your time"** in the menu, `ponder on|off`, `-p`. While the player thinks, the engine searches the position
+  after the reply that it expects. If that move is played, the search goes on for the engine's own time in full; at any other
+  move it stops within 32 nodes.
+- It runs in a task of its own below the program's priority. A key, a click, the menu and a move taken back are answered as
+  soon as without it; a new game waits up to a tenth of a second for the search to end.
+- It takes no memory but its code: the search's board stands in undo records that a game does not reach, its stack is the engine's.
+- Worth in 2,000 games against itself with the switch off, both players using the same time a move (the engine without its
+  network, 3,500 nodes a move): +135 Elo [+122, +149]; the expected move came in 70 of 100 cases.
+
 ## Front end of CalcSim Chess Amiga 500, 24 Dec 2026
 
 Same nodes: the search and the evaluation are untouched, the signatures are the engine's.

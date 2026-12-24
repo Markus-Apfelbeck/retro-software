@@ -25,6 +25,13 @@
  *
  * Our own code, MIT licence.
  */
+#include "config.h"
+#if !WILLI_NET                      /* a build without the network: what the evaluation routine still names */
+#include <stdlib.h>
+int eval_net = 0;
+void net_eval_68k_r(void);
+void net_eval_68k_r(void) { abort(); }
+#else
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -288,3 +295,4 @@ int evaluate_net(const Board *b)
             sum += net_product[NET_ROW(t[(b->side ^ side) * (NET_H / 4) + (i >> 2)] >> (24 - 8 * (i & 3)) & 255)][side * NET_H + i];
     return (short)sum >> 3;
 }
+#endif

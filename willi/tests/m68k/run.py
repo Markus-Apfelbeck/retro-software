@@ -64,7 +64,7 @@ TARGETS = {
     "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.3"},
     "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi III.3"},
     "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III.3"},
-    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64", "-ffunction-sections",
+    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64", "-DWILLI_NET=0", "-ffunction-sections",
                              "-fdata-sections"], "set": "68000", "gc": True,
                    "version": "Willi II.1 light", "table": "HashKB=64", "variants": ["asm"]},
     "68000-a500": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
@@ -129,6 +129,8 @@ def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None,
     if variant != "c":
         sdir = os.path.join(WILLI, "m68k", t["set"])
         for s in sorted(os.listdir(sdir)):
+            if s == "net.s" and "-DWILLI_NET=0" in flags:
+                continue                  # the network's routines, beside a c/net.c without the network
             src = os.path.join(sdir, s)
             if t["set"] == "68000":       # D-NIX syntax: the register lists rewritten for GNU as
                 text = sh([sys.executable, "-I", "-B", os.path.join(WILLI, "m68k", "gen", "dnix2gas.py"), src])
