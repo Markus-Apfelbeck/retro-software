@@ -191,18 +191,14 @@ static void stop_karl(void)
     thinking = 0;
 }
 
-static void start_karl(void)
+static int start_karl(void)             /* 0: he does not start */
 {
     char *o = text, m[8], go[80];
     int i;
 
     RedrawWindow(window, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);  /* the player's move first: Karl may have to be loaded */
-    if (!engine_start(window)) {
-        options.player = TWO_PLAYERS;
-        MessageBoxA(window, "Karl does not start. The file karl.exe belongs beside this program.\nTwo players can still play.", TITLE,
-                    MB_OK | MB_ICONEXCLAMATION);
-        return;
-    }
+    if (!engine_start(window))
+        return 0;
     if (game_start())
         o += sprintf(o, "position fen %s", game_start());
     else
@@ -221,20 +217,28 @@ static void start_karl(void)
     thinking = 1;
     ticking = 1;
     since = GetTickCount();
+    return 1;
 }
 
 /* After every change of the game or of the players. */
 static void turn(void)
 {
+    int missing = 0;
     if (thinking && !karls_turn())
         stop_karl();
-    if (!thinking && karls_turn())
-        start_karl();
+    if (!thinking && karls_turn() && !start_karl()) {
+        options.player = TWO_PLAYERS;
+        missing = 1;
+    }
     if (options.player == TWO_PLAYERS)
         say(thinking_text, "");
     board_lock(karls_turn());
     show_status();
     show_clocks();
+    /* last: while the message stands, the window behind it already tells how things are */
+    if (missing)
+        MessageBoxA(window, "Karl does not start. The file karl.exe belongs beside this program.\nTwo players can still play.", TITLE,
+                    MB_OK | MB_ICONEXCLAMATION);
 }
 
 static void game_changed(void)
