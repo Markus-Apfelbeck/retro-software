@@ -1,15 +1,16 @@
 /*
  * a500.c -- CalcSim Chess Amiga 500: Willi at the AmigaDOS CLI of an Amiga 500 (Kickstart 1.3,
- * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II.4 light.
+ * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II.5 light.
  *
  * The engine is the tree's own (c/), built for the 68000 with its 68000 routines (m68k/68000),
  * in the light profile that c/config.h gives a 68000 build: the Willi III tree, whose full
  * profile needs a continuation-history table of 1,179,648 bytes, more than the machine's whole
- * megabyte. Willi II.4 light is that profile with five machine defaults of this program: the
+ * megabyte. Willi II.5 light is that profile with six machine defaults of this program: the
  * quiescence search probes and stores the transposition table (QSearchTT), a stored search bound
  * takes the static evaluation's place in the pruning rules (TTEval), a piece en prise spares
  * only the moves that answer the threat (GradedThreats), far below alpha next to the horizon the
- * quiescence decides (Razoring), and the evaluation weights are the second fit's (SecondFit).
+ * quiescence decides (Razoring), the evaluation weights are the second fit's (SecondFit), and a small
+ * network takes the place of that evaluation wherever a piece other than kings and pawns stands (Net, c/net.c).
  * They were measured at this machine's table and its nodes a move (CHANGELOG.md); the shared
  * light profile, the DS90's included, keeps them off. The same file builds for the A500 (amiga/build.py: -DWILLI_AMIGA, the AmigaOS layer
  * of amigaos.c), for tools/m68k-run's 68000 model and for a host, so that the game logic is
@@ -1222,7 +1223,7 @@ static int cmd_play(int argc, char **argv)
     }
     drawn = strcmp(argv[1], "board") == 0 && view_open(drawn_rows);
     if (!drawn)
-        printf("CalcSim Chess Amiga 500, engine Willi II.4 light and network, TEST B\n"
+        printf("CalcSim Chess Amiga 500, engine Willi II.5 light\n"
                "White: capital letters. Black: small letters, marked.\n"
                "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
                "engine white|black|none, position, board, quit,\n"
@@ -1305,11 +1306,13 @@ int main(int argc, char **argv)
     search_options.tt_eval = search_options.graded_threats = 1;
     /* Willi II.4 light (21 Dec 2026): Razoring and the second fit of the evaluation weights on as well.
      * With TTEval and GradedThreats, against Willi II.2 light in self-play at equal 68000 time,
-     * +96.8 Elo [+92.4, +101.3] (CHANGELOG.md, Willi II.4 light). The bench and benchnodes lines
-     * of this program are Willi II.4 light's (tests/signatures.json). */
+     * +96.8 Elo [+92.4, +101.3] (CHANGELOG.md, Willi II.4 light). */
     search_options.razoring = 1;
     eval_second_fit = 1;
-    eval_net = 1;                   /* the network in the hand-set evaluation's place (c/net.c) */
+    /* Willi II.5 light (24 Dec 2026): the network in the hand-set evaluation's place (c/net.c;
+     * CHANGELOG.md, Willi II.5 light). The bench and benchnodes lines of this program are its own
+     * (tests/signatures.json). */
+    eval_net = 1;
     eval_use_tuned(1);              /* builds the tables of the second fit */
     r = dispatch(argc, argv);
     mb.state = ST_EXITED;

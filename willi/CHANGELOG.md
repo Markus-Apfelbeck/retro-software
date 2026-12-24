@@ -11,6 +11,28 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi II.5 light, 24 Dec 2026
+
+Willi II.5 light is the engine of CalcSim Chess Amiga 500: Willi II.4 light with a **network** in the place of the hand-set
+evaluation (option Net, on in that program only), and much faster routines for the 68000. All other profiles search as before,
+node for node.
+
+- **The network:** 768 inputs, 64 sums for each side, clipped, squared and weighted (`README.md`, "The network"). It was trained first on
+  500,000 games of the project's engine Simon against itself, then on positions from games of Simon and Willi
+  **with scores computed by Stockfish 19**, run as a separate program (`NOTICE`, section 6).
+- **Against the engine of 2026.7 and 2026.9 in self-play at equal 68000 time:** @TOTAL@ Willi II.4 light searched 3,500 nodes a move and
+  Willi II.5 light 4,590, from their clocks a node on m68k-run's exact 68000 model by the least favourable game phase. This is a gain over the
+  version before in games between the two; it is not a rating gain against other programs.
+- **What each step gave** (2,000 games each at equal 68000 time, 95 % intervals): 32 sums in the place of 16 +88.2 [+74.2, +102.5]; squared
+  sums with the Stockfish step +40.0 [+26.4, +53.7]; 64 sums in the place of 32 +50.4 [+37.5, +63.4]; 5.5 million scored positions in the place
+  of 1.2 million +17.0 [+3.8, +30.4]; share 0.8 of the score in the training's target in the place of 0.7 +17.0 [+4.1, +30.1].
+- **What gave nothing:** a table of 512 KB, output weights 15 % larger, shares 0.3, 0.5 and 0.9, a second seed.
+- **The 68000 routines** for the exchange test, captures, attack and check tests, make and unmake, the legality filter and the quiet stage are
+  written anew: 16,739, 15,287 and 14,504 clocks a node with 24 to 11, 10 to 7 and 6 to 0 points of game phase, where the released 2026.9 takes 21,974,
+  20,218 and 21,789 without a network (depth 3).
+- **Memory:** the program's variables are several hunks, and the program takes a smaller transposition table when 256 KB are not free.
+- `WILLI_NET=0` builds the engine without the network, for machines with 512 KB.
+
 ## Thinking on the player's time, CalcSim Chess Amiga 500, 24 Dec 2026
 
 Same nodes with the switch off, which is how the program starts.

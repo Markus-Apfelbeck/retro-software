@@ -218,6 +218,20 @@
       "verify": {"config": ["default", "dnix"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
       "abtest": {"config": ["default", "dnix"], "file": "abtest.fen", "depth": 4, "differ": 0}
     },
+    "Willi II.5 light": {
+      "bench": [
+        {"config": ["default", "dnix"], "depth": 6, "options": ["Hash=8"], "nodes": 77792, "signature": "8b7ac296"},
+        {"config": ["default", "dnix"], "depth": 8, "options": ["HashKB=256"], "nodes": 386695, "signature": "ca3771cd"},
+        {"config": ["default", "dnix"], "depth": 6, "options": ["HashKB=256"], "nodes": 78106, "signature": "1eff0902"},
+        {"config": ["default", "dnix"], "depth": 5, "options": ["HashKB=256"], "nodes": 36345, "signature": "95eb6877"},
+        {"config": ["default", "dnix"], "depth": 4, "options": ["HashKB=256"], "nodes": 15993, "signature": "177467b4"},
+        {"config": ["default"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 46109, "signature": "3320c20c"},
+        {"config": ["dnix"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 45244, "signature": "574368e6"}
+      ],
+      "perft_suite": {"config": ["default", "dnix"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
+      "verify": {"config": ["default", "dnix"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
+      "abtest": {"config": ["default", "dnix"], "file": "abtest.fen", "depth": 4, "differ": 0}
+    },
     "Willi III.1": {
       "bench": [
         {"config": ["default"], "depth": 6, "options": ["Hash=8"], "nodes": 195172, "signature": "d263c620"},

@@ -136,15 +136,15 @@ Razoring, SecondFit): against Willi III.2 in self-play at equal 68040 time, abou
 
 ## CalcSim Chess Amiga 500
 
-`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II.4 light**: an AmigaDOS program and a
+`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II.5 light**: an AmigaDOS program and a
 bootable 880 KB disk for an Amiga 500 with Kickstart 1.3 and 1 MB of memory (512 KB of chip memory
-and the 512 KB expansion). The engine is the Willi III tree in its light profile with five defaults
+and the 512 KB expansion). The engine is the Willi III tree in its light profile with six defaults
 of this program: QSearchTT (the quiescence search probes and stores the transposition table), TTEval
 (a stored search bound takes the static evaluation's place in the pruning rules), GradedThreats
 (a piece en prise spares only the moves that answer the threat from pruning), Razoring (far below
-alpha next to the horizon the quiescence decides) and SecondFit (the evaluation weights of the second
-fit, `c/eval_fit2.h`). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
-II.3 light, and all five are Willi II.4 light. The light profile itself, Willi II.1 light,
+alpha next to the horizon the quiescence decides), SecondFit (the evaluation weights of the second
+fit, `c/eval_fit2.h`) and Net (a small network evaluates; the section below). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
+II.3 light, with Razoring and SecondFit Willi II.4 light, and all six are Willi II.5 light. The light profile itself, Willi II.1 light,
 is Willi II light with PartialRoot on, which plays the best move of an unfinished iteration where one
 was searched to its end (`CHANGELOG.md`).
 
@@ -152,6 +152,15 @@ In self-play at equal 68000 time, 3,244 nodes a move for Willi II.2 light (about
 light scored **+96.8 Elo [+92.4, +101.3]** against Willi II.2 light (20,000 games). That is a gain over
 the version before in games between the two; it is not a rating gain against other programs, which
 only games against them can show.
+
+**The network.** Willi II.5 light evaluates with a small network (`c/net.c`; the weights in `c/net_weights.h`). Its
+inputs are the 768 pairs of a man and a square. For each side it keeps 64 sums, which change by one row of the table for
+each man that moves; each sum is clipped, squared and weighted, and the total is the value. The sums are bytes, four in a long
+word, so a 68000 without a fast multiplication updates them with additions, and it takes the products from a table. With
+nothing but kings and pawns on the board, or a lone king, the hand-set evaluation stays. The project trained the weights
+on games of its own engines Simon and Willi. In the second step of the training the positions carried **scores computed by
+Stockfish 19**, which also selected the balanced openings of Willi's games. It was run as a separate program; no code, network or
+table of Stockfish is in Willi (`NOTICE`, section 6).
 
 **Why the light profile.** The full profile differs from the light one by the table in the
 quiescence and the continuation history. The continuation history's table alone (1,179,648 bytes)
@@ -288,7 +297,7 @@ the project's challenge site.
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi III.1, Willi III.2, Willi III.3)
+Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi II.5 light, Willi III.1, Willi III.2, Willi III.3)
 and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search

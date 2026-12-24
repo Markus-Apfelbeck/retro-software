@@ -31,3 +31,16 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
    Chess.app is built on), not Crafty, not Stockfish, not any program Willi has played. Other
    programs were only ever run as black boxes. Compilers and assemblers (NeXT cc, the Diab D-CC,
    GNU binutils) are used as tools; nothing of theirs is in these files.
+
+6. The network of Willi II.5 light
+
+   c/net_weights.h holds the weights of the small network that evaluates positions in CalcSim
+   Chess Amiga 500 (option Net). The project trained them itself. They were first trained on
+   positions from 500,000 games that the project's engine Simon played against itself, with Simon's
+   own scores and the results of the games. They were then trained further on positions from games
+   of Simon and of Willi, each against itself or its own versions, scored by the program Stockfish 19
+   (stockfishchess.org, GPL version 3; 5,000 nodes a position). Stockfish 19 also selected the balanced
+   openings of Willi's games. Stockfish was used only as a separate program through its UCI
+   interface; none of its source code or network files was read or is contained here. No game of
+   any other program was used. The network's design and its code (c/net.c, m68k/gen/net000.py) are
+   the project's own.
