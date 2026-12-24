@@ -416,7 +416,7 @@ static int take_back(void)
     return n;
 }
 
-static void mb_publish(void)
+static void mb_publish(int state)
 {
     char fen[100];
     get_fen(&board, fen);
@@ -424,6 +424,7 @@ static void mb_publish(void)
     memcpy(mb.fen, fen, strlen(fen) < sizeof mb.fen ? strlen(fen) : sizeof mb.fen - 1);
     mb.ply = (unsigned short)board.ply;
     mb.engine = (unsigned char)engine_side;
+    mb.state = (unsigned char)state;    /* with the position there, for a reader that looks at the state alone */
     mb.seq++;                           /* last: a reader that sees it sees the rest */
 }
 
@@ -714,8 +715,7 @@ static void engine_move(int hit)
     long t;
     u32 m;
 
-    mb.state = ST_THINKING;
-    mb_publish();
+    mb_publish(ST_THINKING);
     if (gambit_wanted && (m = front_gambit_move(&board, chance())) != 0) {
         if (drawn)
             show_view("", NO_SQ, 0);    /* the player's move first */
@@ -924,8 +924,7 @@ static int command(char *line)
             }
         }
     }
-    mb.state = over ? ST_OVER : ST_PLAYER;
-    mb_publish();
+    mb_publish(over ? ST_OVER : ST_PLAYER);
     prompt();
     ponder_start();
     return 0;
@@ -1011,9 +1010,10 @@ static void bottom_line(View *v, const char *typed)
     v->line[n] = 0;
 }
 
+static View v;                          /* what the player sees */
+
 static void show_view(const char *typed, int selected, int promoting)
 {
-    static View v;
     int i, c, name = moves_made ? named[(moves_made - 1) % KEPT] : 0, gambit = front_gambit_of(name), ahead;
     for (i = 0; i < 64; i++) {
         int p = SQUARES(&board)[SQ(i & 7, i >> 3)];
@@ -1097,11 +1097,16 @@ static int menu_loop(void)
 static void board_loop(void)
 {
     char typed[100], move[8];
-    int n = 0, selected = NO_SQ, promoting = 0;
+    int n = 0, selected = NO_SQ, promoting = 0, plain = 0;
     typed[0] = 0;
     for (;;) {
         ViewEvent e;
-        show_view(typed, selected, promoting);
+        if (plain) {
+            bottom_line(&v, typed);
+            view_typed(&v);
+        } else
+            show_view(typed, selected, promoting);
+        plain = 0;
         do {
             view_wait(&e);
             if (e.kind == EV_TICK && !over && moves_made && (now_ms() - turn_began) / 1000 != running_ms / 1000) {
@@ -1111,6 +1116,7 @@ static void board_loop(void)
         } while (e.kind == EV_TICK || e.kind == EV_ELSEWHERE);
         if (e.kind == EV_TICK)
             continue;
+        plain = e.kind == EV_KEY && selected == NO_SQ && e.value != 13 && e.value != 9 && e.value != KEY_HELP;
         note[0] = 0;
         if (e.kind == EV_END)
             return;
@@ -1206,8 +1212,7 @@ static int cmd_play(int argc, char **argv)
     new_game(START_FEN, engine);
     if (engine == WHITE)
         engine_move(0);
-    mb.state = over ? ST_OVER : ST_PLAYER;
-    mb_publish();
+    mb_publish(over ? ST_OVER : ST_PLAYER);
     ponder_start();
     if (drawn) {
         board_loop();

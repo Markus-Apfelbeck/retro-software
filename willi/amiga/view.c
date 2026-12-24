@@ -306,13 +306,21 @@ static void draw_bottom(const View *v)
         y += 9;
     }
     if (fresh || strcmp(v->line, shown.line) != 0 || v->idle != shown.idle || (!TALL && v->opening != shown.opening)) {
+        static int stood;               /* a line stands there */
+        static int from;                /* the first character drawn */
         const char *s = v->line;
-        while (gfx_text_width(s) > w)   /* of a line too long, its end */
-            s++;
+        int width = gfx_text_width(s), x = 4, old = from, i = 0;
+        while (width > w)               /* of a line too long, its end */
+            width -= gfx_width(*s++);
+        from = (int)(s - v->line);
+        if (!fresh && TALL && stood && old == from)  /* what is typed at its end costs its own characters alone */
+            while (s[i] && s[i] == shown.line[from + i])
+                x += gfx_width(s[i++]);
+        stood = 1;
         if (!TALL && v->idle && v->opening[0])
             draw_field(INK_GROUND, INK_GOLD, 4, y, w, v->opening);
         else
-            draw_field(INK_GROUND, INK_WHITE, 4, y, w, s);
+            draw_field(INK_GROUND, INK_WHITE, x, y, w + 4 - x, s + i);
         screen_drawn(v->line);
     }
     if (fresh || strcmp(v->button, shown.button) != 0) {
@@ -320,6 +328,14 @@ static void draw_bottom(const View *v)
         gfx_fill(screen, INK_PANEL, BUTTON_X, top, BUTTON_W, h);
         gfx_text(screen, INK_WHITE, BUTTON_X + (BUTTON_W - gfx_text_width(v->button)) / 2, top + (TALL ? 3 : 1), v->button);
     }
+}
+
+/* While a line is typed nothing else changes. */
+void view_typed(const View *v)
+{
+    draw_bottom(v);
+    strcpy(shown.line, v->line);
+    shown.idle = v->idle;
 }
 
 void view_show(const View *v)

@@ -39,7 +39,7 @@ sys.path.insert(0, M68K)
 import run  # noqa: E402  (the 68k test build's flags, core list and routine set)
 
 TT_KB = 256
-STARTUP = b"willi board\n"
+STARTUP = b"intro board\n"
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
 ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB]
 
@@ -107,12 +107,27 @@ def main():
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), elf, hunk, "--check", elf2,
               str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "sounds.raw")]).strip())
 
+    # the intro: a program of its own, which shows the title while it loads c/willi
+    d = os.path.join(out, "obj-intro")
+    os.makedirs(d, exist_ok=True)
+    iobjs = [os.path.join(d, n + ".o") for n in ("start", "intro", "sound")]
+    sh([a.cc, "-m68000", "-c", "-Wa,--register-prefix-optional", os.path.join(HERE, "intro.s"), "-o", iobjs[0]])
+    for n, o in zip(("intro", "sound"), iobjs[1:]):
+        sh([a.cc] + ENGINE_FLAGS[:2] + run.COMMON + ["-std=gnu89", "-DTUNE_ONLY", "-I" + HERE, "-c", os.path.join(HERE, n + ".c"), "-o", o])
+    ielf, ielf2, intro = (os.path.join(out, n) for n in ("intro.elf", "intro-moved.elf", "intro"))
+    sh(link + ["-o", ielf] + iobjs)
+    sh(link + ["-Wl,-Ttext=%#x,-Tbss=%#x" % (CODE_SHIFT, 0x800000 + BSS_SHIFT), "-o", ielf2] + iobjs)
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), ielf, intro, "--check", ielf2,
+              str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "intro.raw")]).strip())
+
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "packhunk.py"), hunk, hunk + ".pak"]).strip())
+
     startup = os.path.join(out, "startup-sequence")
     with open(startup, "wb") as f:
         f.write(STARTUP)
     adf = os.path.join(out, "calcsim-chess-a500.adf")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkadf.py"), adf, "CalcSim Chess",
-              "c/willi=" + hunk, "s/startup-sequence=" + startup]).strip())
+              "c/intro=" + intro, "c/willi.pak=" + hunk + ".pak", "c/willi=" + hunk, "s/startup-sequence=" + startup]).strip())
 
     mobjs = compile_all(a.cc, os.path.join(out, "obj-m68k"), "m68k")
     melf = os.path.join(out, "willi-m68k.elf")

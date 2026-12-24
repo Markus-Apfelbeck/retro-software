@@ -29,6 +29,7 @@ void gfx_man(const Canvas *c, int black, int kind, int rows, int x, int y);   /*
 void gfx_dot(const Canvas *c, int ink, int x, int y);                         /* a round mark, 8 x 8 */
 void gfx_icon(const Canvas *c, int kind, int body, int edge, int x, int y);   /* a captured man, kind 0-4 */
 int gfx_text(const Canvas *c, int ink, int x, int y, const char *s);          /* y: the top row; returns the x behind it */
+int gfx_width(char ch);                 /* of one character and the gap behind it */
 int gfx_text_width(const char *s);
 /* words x 16 points by rows, from any place on a word's edge to another */
 void gfx_copy(const Canvas *to, int to_word, int to_y, const Canvas *from, int from_word, int from_y, int words, int rows);

@@ -116,6 +116,11 @@ int gfx_text(const Canvas *c, int ink, int x, int y, const char *s)
     return x;
 }
 
+int gfx_width(char ch)
+{
+    return glyph(ch)->width + 1;
+}
+
 int gfx_text_width(const char *s)
 {
     int w = 0;
