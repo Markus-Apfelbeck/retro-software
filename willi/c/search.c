@@ -1430,8 +1430,8 @@ static int safe_check(Board *b)
 /* A pawn push to the mover's 6th or 7th rank (rule 3 of the threat policy), asked before the move. */
 static int advanced_pawn_push(const Board *b, u32 m)
 {
-    int to = M_TO(m), rel = b->side == WHITE ? RANK_OF(to) : 7 - RANK_OF(to);
-    return KIND(SQUARES(b)[M_FROM(m)]) == PAWN && rel >= 5;
+    u32 rank = m & (0x70u << 7);    /* the target's, asked before the piece: no shifts for a 68000 */
+    return (b->side == WHITE ? rank >= 0x50u << 7 : rank <= 0x20u << 7) && KIND(SQUARES(b)[M_FROM(m)]) == PAWN;
 }
 
 /* FTHR's question for a move not yet made: does the moved piece attack a more valuable or an
@@ -1451,19 +1451,18 @@ static int threatens_after(Board *b, u32 m)
  * ones no such rule may touch: checks, answers to a threat and, for late-move pruning (keep_pushes), pawn pushes to the
  * 6th and 7th rank. The tree is the same.
  */
-static int prune_quiets_c(Board *b, u32 *moves, int *scores, int n, const Threats *t, int keep_pushes)
+static int prune_quiets(Board *b, u32 *moves, int *scores, int n, const Threats *t, int keep_pushes)
 {
-    int i, k = 0;
+    int i, k = 0, threat = t->n > 0 || t->nullthreat != 0;
     for (i = 0; i < n; i++) {
         u32 m = moves[i];
-        if (gives_check(b, m) || answers_threat(t, m) || (keep_pushes && advanced_pawn_push(b, m))) {
+        if (gives_check(b, m) || (threat && answers_threat(t, m)) || (keep_pushes && advanced_pawn_push(b, m))) {
             moves[k] = m;
             scores[k++] = scores[i];
         }
     }
     return k;
 }
-#define prune_quiets prune_quiets_c
 
 /* ---- the main search ---- */
 
