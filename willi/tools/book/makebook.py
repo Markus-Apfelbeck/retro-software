@@ -387,7 +387,7 @@ def main():
     ap.add_argument("--checks")
     ap.add_argument("--stockfish")
     ap.add_argument("--jobs", type=int, default=2)
-    ap.add_argument("--entries", type=int, default=6000)
+    ap.add_argument("--entries", type=int, default=5400)
     ap.add_argument("--until")
     ap.add_argument("--out")
     a = ap.parse_args()

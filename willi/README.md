@@ -225,9 +225,9 @@ The disk runs on Kickstart 1.3 and on KickSlopStart, the free Kickstart. At the 
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
 
-**The opening book.** The disk carries a book, `s/willi.book` (39,016 bytes; `amiga/willi.book`), which the program
+**The opening book.** The disk carries a book, `s/willi.book` (32,416 bytes; `amiga/willi.book`), which the program
 reads into chip memory at its start and asks before each of its moves (`amiga/book.c`). It is a set of
-4,675 positions with 6,500 moves, found by the engine's own position key, so a game that comes to one of
+3,825 positions with 5,400 moves, found by the engine's own position key, so a game that comes to one of
 them by another order of moves is in the book too; where a position has several moves, one is drawn by
 weight. A move from the book is played at once and costs no search. `book off` and `book on` switch it, `willi play
 -b off` starts without it, `seed N` makes its choices repeatable, and a disk without the file gives
