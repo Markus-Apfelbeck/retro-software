@@ -1994,6 +1994,10 @@ ELAPS:  di
 THINK:
         IF FCOLD
         IF FNDI
+;  A stop from the frame interrupt must not come between these stores and THKS's 'ld (ABORT),a': it would leave its RET at
+;  SRABT with ABORT clear again, and the search would drop every child's score. HHALF lies between them, half a frame on an
+;  MSX2. Interrupts stay off until THKS reads TIMER and enables them; a stop held back there counts as one after the start.
+        di
         ld      a,NDMASK                ; (before THKS clears ABORT)
         ld      (SRMSK),a
         IF FABR
