@@ -25,6 +25,20 @@
         IFNDEF  NMARG
         DEFINE  NMARG 50
         ENDIF
+        IFNDEF  NSCAL                   ; the network's scale: 16ths of Xaver's centipawns in one unit of its output tables; every
+        DEFINE  NSCAL 76                ; network has its own, fitted on positions with known scores
+        ENDIF
+NSCI    EQU     NSCAL / 16
+        IF NSCAL & 1                    ; the fraction NSCF / 2^NSCS in its lowest terms
+NSCS    EQU     4
+        ELSEIF NSCAL & 2
+NSCS    EQU     3
+        ELSEIF NSCAL & 4
+NSCS    EQU     2
+        ELSE
+NSCS    EQU     1
+        ENDIF
+NSCF    EQU     (NSCAL & 15) >> (4 - NSCS)
         IFNDEF  FBKR
         DEFINE  FBKR 0                  ; 1: a king alone against mating material is not the network's (NBARE)
         ENDIF
@@ -36,6 +50,7 @@ NETBRD  EQU     9F80h
 RFROM   EQU     MFROM - CASTL           ; in a record
 VBIAS   EQU     2000h
 VASK    EQU     6000h
+        ASSERT  NSCI = 1 || NSCI = 2 || NSCI = 4
         ASSERT  MACH = 0 && FUN0 && !FUST && UNDLEN = 12 && MCAP = CASTL + 7 && (UNDO & 0FFFh) = 0
 
 ; VALUE: DE = VAL, on to NASK when the network must be asked; few men are looked at first (NFEW, which may answer itself)
@@ -177,18 +192,42 @@ NCALL:  ld      a,0                     ; (NDATA) the routine's segment
         out     (0FEh),a
         ld      a,b
         call    NETV
-.scale: ld      d,h                     ; x 19 / 4: Xaver's centipawns
+.scale: ld      d,h                     ; x NSCAL / 16: Xaver's centipawns, the whole part and the fraction apart, rounded down
         ld      e,l
+        IF NSCF
+        IF NSCF & 8
         add     hl,hl
+        IF NSCF & 4
         add     hl,de
+        ENDIF
+        ENDIF
+        IF NSCF & 12
+        add     hl,hl
+        IF NSCF & 2
+        add     hl,de
+        ENDIF
+        ENDIF
+        IF NSCF & 14
+        add     hl,hl
+        IF NSCF & 1
+        add     hl,de
+        ENDIF
+        ENDIF
+        REPT NSCS
         sra     h
         rr      l
-        sra     h
-        rr      l
+        ENDR
         ex      de,hl
+        ENDIF
+        IF NSCI >= 2
         add     hl,hl
+        ENDIF
+        IF NSCI = 4
         add     hl,hl
+        ENDIF
+        IF NSCF
         add     hl,de
+        ENDIF
         ex      de,hl
         ret
 
