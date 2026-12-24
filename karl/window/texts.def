@@ -1,0 +1,133 @@
+/*
+ * texts.def -- every text the window shows, in English, German, French and Japanese (texts.c, menu.c). UTF-8.
+ *
+ * One row a text, so that no language can lack one. The placeholders of a row stand in the same order in all four languages, and in
+ * one menu no two entries have the same key behind "&"; tests/texts.py checks both. What Karl is told, and games as files, are not
+ * texts: they are the same in every language.
+ */
+
+/* the program, as titles have it */
+T(NAME, NAME, NAME, NAME, NAME)
+
+/* the pieces' letters in the move list: knight, bishop, rook, queen, king */
+T(LETTERS, "NBRQK", "SLTDK", "CFTDR", "NBRQK")
+
+/* the clocks */
+T(WHITE, "White", "Weiß", "Blancs", "白")
+T(BLACK, "Black", "Schwarz", "Noirs", "黒")
+T(WHITE_YOU, "White: You", "Weiß: Sie", "Blancs : vous", "白: あなた")
+T(BLACK_YOU, "Black: You", "Schwarz: Sie", "Noirs : vous", "黒: あなた")
+T(WHITE_KARL, "White: " PLAYER, "Weiß: " PLAYER, "Blancs : " PLAYER, "白: " PLAYER)
+T(BLACK_KARL, "Black: " PLAYER, "Schwarz: " PLAYER, "Noirs : " PLAYER, "黒: " PLAYER)
+
+/* the line below the board */
+T(CHECK, "Check. ", "Schach. ", "Échec. ", "チェック。")
+T(THINKS, PLAYER " is thinking.", PLAYER " denkt nach.", PLAYER " réfléchit.", PLAYER " が考えています。")
+T(WHITE_MOVES, "White to move.", "Weiß am Zug.", "Trait aux Blancs.", "白の番です。")
+T(BLACK_MOVES, "Black to move.", "Schwarz am Zug.", "Trait aux Noirs.", "黒の番です。")
+T(WHITE_WINS, "Checkmate. White wins.", "Schachmatt. Weiß gewinnt.", "Échec et mat. Les Blancs gagnent.", "チェックメイト。白の勝ちです。")
+T(BLACK_WINS, "Checkmate. Black wins.", "Schachmatt. Schwarz gewinnt.", "Échec et mat. Les Noirs gagnent.", "チェックメイト。黒の勝ちです。")
+T(WHITE_TIME, "White's time is over. Black wins.", "Weiß hat die Zeit überschritten. Schwarz gewinnt.",
+  "Les Blancs ont dépassé le temps. Les Noirs gagnent.", "白の時間切れです。黒の勝ちです。")
+T(BLACK_TIME, "Black's time is over. White wins.", "Schwarz hat die Zeit überschritten. Weiß gewinnt.",
+  "Les Noirs ont dépassé le temps. Les Blancs gagnent.", "黒の時間切れです。白の勝ちです。")
+T(WHITE_TIME_DRAW, "Draw: White's time is over, but Black cannot mate.", "Remis: Weiß hat keine Zeit mehr, aber Schwarz kann nicht mattsetzen.",
+  "Nulle : les Blancs n'ont plus de temps, mais les Noirs ne peuvent pas mater.", "引き分け: 白の時間切れですが、黒はメイトできません。")
+T(BLACK_TIME_DRAW, "Draw: Black's time is over, but White cannot mate.", "Remis: Schwarz hat keine Zeit mehr, aber Weiß kann nicht mattsetzen.",
+  "Nulle : les Noirs n'ont plus de temps, mais les Blancs ne peuvent pas mater.", "引き分け: 黒の時間切れですが、白はメイトできません。")
+T(STALEMATE, "Draw: stalemate.", "Remis: Patt.", "Nulle : pat.", "引き分け: ステイルメイト。")
+T(REPETITION, "Draw: the same position for the third time.", "Remis: dieselbe Stellung zum dritten Mal.",
+  "Nulle : la même position pour la troisième fois.", "引き分け: 同じ局面が3回現れました。")
+T(FIFTY, "Draw: fifty moves without a capture or a pawn move.", "Remis: fünfzig Züge ohne Schlagen und ohne Bauernzug.",
+  "Nulle : cinquante coups sans prise ni coup de pion.", "引き分け: 駒の取りもポーンの動きもないまま50手が過ぎました。")
+T(MATERIAL, "Draw: neither side can mate.", "Remis: Keine Seite kann mattsetzen.", "Nulle : aucun camp ne peut mater.",
+  "引き分け: どちらもメイトできません。")
+T(TOO_LONG, "The game is too long to go on.", "Die Partie ist zu lang, um weiterzugehen.", "La partie est trop longue pour continuer.",
+  "対局が長すぎるため、続けられません。")
+T(STOPPED, PLAYER " has stopped. Two players can go on.", PLAYER " ist ausgefallen. Zu zweit geht es weiter.",
+  PLAYER " s'est arrêté. Deux joueurs peuvent continuer.", PLAYER " が停止しました。2人での対局は続けられます。")
+
+/* what Karl thinks: depth, sign, pawns, hundredths, the line it expects */
+T(SCORE, "Depth %d    White %s%d.%02d\n%s", "Tiefe %d    Weiß %s%d,%02d\n%s", "Prof. %d    Blancs %s%d,%02d\n%s", "深さ %d    白 %s%d.%02d\n%s")
+T(WHITE_MATES_IN, "Depth %d    White mates in %d\n%s", "Tiefe %d    Weiß setzt matt in %d\n%s", "Prof. %d    Mat des Blancs en %d\n%s",
+  "深さ %d    白が %d 手でメイト\n%s")
+T(BLACK_MATES_IN, "Depth %d    Black mates in %d\n%s", "Tiefe %d    Schwarz setzt matt in %d\n%s", "Prof. %d    Mat des Noirs en %d\n%s",
+  "深さ %d    黒が %d 手でメイト\n%s")
+T(FROM_BOOK, "Opening book", "Eröffnungsbuch", "Livre d'ouvertures", "定跡")
+T(WEAKER, "Weaker play", "Schwächeres Spiel", "Jeu plus faible", "弱めの設定")
+
+/* messages */
+T(NO_KARL, PLAYER " does not start. The file karl.exe belongs beside this program.\nTwo players can still play.",
+  PLAYER " startet nicht. Die Datei karl.exe gehört neben dieses Programm.\nZu zweit kann trotzdem gespielt werden.",
+  PLAYER " ne démarre pas. Le fichier karl.exe doit se trouver à côté de ce programme.\nDeux joueurs peuvent tout de même jouer.",
+  PLAYER " を起動できません。karl.exe をこのプログラムと同じフォルダーに置いてください。\n2人での対局はできます。")
+T(NOT_ON_CLIPBOARD, "The clipboard holds no chess game or position.", "Die Zwischenablage enthält keine Schachpartie oder Stellung.",
+  "Le Presse-papiers ne contient ni partie ni position d'échecs.", "クリップボードにチェスの棋譜や局面がありません。")
+T(NOT_IN_FILE, "This file holds no chess game.", "Diese Datei enthält keine Schachpartie.", "Ce fichier ne contient pas de partie d'échecs.",
+  "このファイルにはチェスの棋譜がありません。")
+T(WHITE_ILLEGAL, "White's move %d cannot be read or is not legal.\nThe game is shown up to there.",
+  "Der %d. Zug von Weiß ist nicht lesbar oder nicht erlaubt.\nDie Partie wird bis dorthin gezeigt.",
+  "Le coup %d des Blancs est illisible ou illégal.\nLa partie est montrée jusque-là.",
+  "白の %d 手目が読めないか、反則です。\nその手前まで表示します。")
+T(BLACK_ILLEGAL, "Black's move %d cannot be read or is not legal.\nThe game is shown up to there.",
+  "Der %d. Zug von Schwarz ist nicht lesbar oder nicht erlaubt.\nDie Partie wird bis dorthin gezeigt.",
+  "Le coup %d des Noirs est illisible ou illégal.\nLa partie est montrée jusque-là.",
+  "黒の %d 手目が読めないか、反則です。\nその手前まで表示します。")
+T(CANNOT_READ, "This file cannot be read:", "Diese Datei kann nicht gelesen werden:", "Ce fichier ne peut pas être lu :", "このファイルを読み込めません:")
+T(CANNOT_WRITE, "The game could not be written to this file:", "Die Partie konnte nicht in diese Datei geschrieben werden:",
+  "La partie n'a pas pu être écrite dans ce fichier :", "このファイルに棋譜を書き込めませんでした:")
+T(CHESS_GAMES, "Chess games (*.pgn)", "Schachpartien (*.pgn)", "Parties d'échecs (*.pgn)", "チェスの棋譜 (*.pgn)")
+T(ALL_FILES, "All files (*.*)", "Alle Dateien (*.*)", "Tous les fichiers (*.*)", "すべてのファイル (*.*)")
+T(ABOUT_TITLE, "About " NAME, "Info über " NAME, "À propos de " NAME, NAME " について")
+T(ABOUT_TEXT, NAME " " EDITION " " VERSION "\nEngine: " ENGINE ", written for the Pentium Pro\n\nThe CalcSim project, 2026. MIT licence.",
+  NAME " " EDITION " " VERSION "\nEngine: " ENGINE ", geschrieben für den Pentium Pro\n\nDas CalcSim-Projekt, 2026. MIT-Lizenz.",
+  NAME " " EDITION " " VERSION "\nMoteur : " ENGINE ", écrit pour le Pentium Pro\n\nLe projet CalcSim, 2026. Licence MIT.",
+  NAME " " EDITION " " VERSION "\nエンジン: " ENGINE " (Pentium Pro 向け)\n\nCalcSim プロジェクト、2026年。MIT ライセンス。")
+
+/* the menu */
+T(M_GAME, "&Game", "&Partie", "&Partie", "ゲーム(&G)")
+T(M_NEW, "&New Game\tCtrl+N", "&Neue Partie\tStrg+N", "&Nouvelle partie\tCtrl+N", "新しいゲーム(&N)\tCtrl+N")
+T(M_OPEN, "&Open...\tCtrl+O", "Ö&ffnen...\tStrg+O", "&Ouvrir...\tCtrl+O", "開く(&O)...\tCtrl+O")
+T(M_SAVE, "&Save As...\tCtrl+S", "Speichern &unter...\tStrg+S", "&Enregistrer sous...\tCtrl+S", "名前を付けて保存(&S)...\tCtrl+S")
+T(M_EXIT, "E&xit", "&Beenden", "&Quitter", "終了(&X)")
+T(M_EDIT, "&Edit", "&Bearbeiten", "&Edition", "編集(&E)")
+T(M_COPY_GAME, "&Copy Game\tCtrl+C", "Partie &kopieren\tStrg+C", "&Copier la partie\tCtrl+C", "棋譜をコピー(&C)\tCtrl+C")
+T(M_COPY_POSITION, "Copy P&osition", "&Stellung kopieren", "Copier la &position", "局面をコピー(&O)")
+T(M_PASTE, "&Paste Game or Position\tCtrl+V", "Partie oder Stellung &einfügen\tStrg+V", "C&oller une partie ou une position\tCtrl+V",
+  "棋譜または局面を貼り付け(&P)\tCtrl+V")
+T(M_MOVE, "&Move", "&Zug", "&Coup", "指し手(&M)")
+T(M_BACK, "&Take Back\tCtrl+Z", "Zu&rücknehmen\tStrg+Z", "&Reprendre le coup\tCtrl+Z", "待った(&T)\tCtrl+Z")
+T(M_NOW, "Move &Now\tCtrl+M", "Sofort &ziehen\tStrg+M", "Jouer tout de &suite\tCtrl+M", "すぐに指す(&N)\tCtrl+M")
+T(M_SIDE_WHITE, "You Play &White", "Sie spielen &Weiß", "Vous jouez les &Blancs", "白を持つ(&W)")
+T(M_SIDE_BLACK, "You Play &Black", "Sie spielen &Schwarz", "Vous jouez les &Noirs", "黒を持つ(&B)")
+T(M_SIDE_BOTH, "Two &Players", "Zwei S&pieler", "&Deux joueurs", "2人で対局(&P)")
+T(M_LEVEL, "&Level", "&Stufe", "&Niveau", "レベル(&L)")
+T(M_2_SECONDS, "&2 Seconds a Move", "&2 Sekunden je Zug", "&2 secondes par coup", "1手2秒(&2)")
+T(M_5_SECONDS, "&5 Seconds a Move", "&5 Sekunden je Zug", "&5 secondes par coup", "1手5秒(&5)")
+T(M_15_SECONDS, "&15 Seconds a Move", "&15 Sekunden je Zug", "&15 secondes par coup", "1手15秒(&1)")
+T(M_1_MINUTE, "1 &Minute a Move", "1 &Minute je Zug", "1 &minute par coup", "1手1分(&M)")
+T(M_3_MINUTES, "&3 Minutes a Move", "&3 Minuten je Zug", "&3 minutes par coup", "1手3分(&3)")
+T(M_5_MINUTES, "5 Minutes a &Game", "5 Minuten je &Partie", "5 minutes par &partie", "1局5分(&G)")
+T(M_30_MINUTES, "30 Minutes a G&ame", "30 Minuten je P&artie", "30 minutes par p&artie", "1局30分(&A)")
+T(M_2_HOURS, "2 &Hours a Game", "2 &Stunden je Partie", "2 &heures par partie", "1局2時間(&H)")
+T(M_WEAKER, "&Weaker Play", "Sch&wächer spielen", "&Jeu plus faible", "弱くする(&W)")
+T(M_FULL, "&Full Strength", "&Volle Stärke", "&Force entière", "最強(&F)")
+T(M_WEAKER_1, "&1 (a little weaker)", "&1 (etwas schwächer)", "&1 (un peu plus faible)", "&1 (少し弱い)")
+T(M_WEAKER_N, "&%d", "&%d", "&%d", "&%d")
+T(M_WEAKEST, "&%d (weakest)", "&%d (am schwächsten)", "&%d (le plus faible)", "&%d (最も弱い)")
+T(M_BOOK, "&Opening Book", "&Eröffnungsbuch", "Livre d'&ouvertures", "定跡を使う(&O)")
+T(M_VIEW, "&View", "&Ansicht", "&Affichage", "表示(&V)")
+T(M_FLIP, "&Flip Board\tCtrl+F", "Brett &drehen\tStrg+F", "&Retourner l'échiquier\tCtrl+F", "盤を反転(&F)\tCtrl+F")
+T(M_THINKING, PLAYER "'s &Thinking\tCtrl+T", "&Gedanken von " PLAYER "\tStrg+T", "Ré&flexion de " PLAYER "\tCtrl+T", PLAYER " の読み(&T)\tCtrl+T")
+T(M_LANGUAGE, "&Language", "&Sprache (Language)", "&Langue (Language)", "言語(&L) (Language)")
+T(M_HELP, "&Help", "&Hilfe", "Ai&de", "ヘルプ(&H)")
+T(M_ABOUT, "&About " NAME "...", "&Info über " NAME "...", "&À propos de " NAME "...", NAME " について(&A)...")
+T(M_QUEEN, "&Queen", "&Dame", "&Dame", "クイーン(&Q)")
+T(M_ROOK, "&Rook", "&Turm", "&Tour", "ルーク(&R)")
+T(M_BISHOP, "&Bishop", "&Läufer", "&Fou", "ビショップ(&B)")
+T(M_KNIGHT, "K&night", "&Springer", "&Cavalier", "ナイト(&N)")
+/* each language in itself */
+T(M_ENGLISH, "&English", "&English", "&English", "&English")
+T(M_GERMAN, "&Deutsch", "&Deutsch", "&Deutsch", "&Deutsch")
+T(M_FRENCH, "&Français", "&Français", "&Français", "&Français")
+T(M_JAPANESE, "&Japanese", "&Japanisch (Japanese)", "&Japonais (Japanese)", "日本語(&J)")

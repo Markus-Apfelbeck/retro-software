@@ -3,6 +3,16 @@
 A version of Karl names a search, as Willi's do (`../willi/README.md`, "Versions and signatures"). The release for Windows NT counts by
 year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
 
+## After 2026.1 (not released)
+
+- **An opening book from Karl's own searches** (`book/`, UCI option `OwnBook`). `book/grow.py` grows a tree from the starting position,
+  each position searched by Karl itself; no other program's book, games or scores are used. The window has it on, the UCI program
+  off.
+- **Eight weaker opponents** (`uci/skill.c`, UCI option `Skill`; Level, Weaker Play). A weak Karl looks at each move only a few plies
+  deep and misjudges it by chance.
+- **German, French and Japanese** (`window/texts.def`; View, Language). The window starts in the language of Windows. Japanese needs a
+  Windows that can show it. Moves have the language's own letters on the screen and English ones in files.
+
 ## Karl I NN16, in CalcSim Chess Windows NT 2026.1 (25 December 2026)
 
 The starting point was the search of Willi III.3, node for node, as a 32-bit x86 console program for the Pentium Pro

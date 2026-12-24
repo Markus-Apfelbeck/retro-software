@@ -19,7 +19,7 @@
 #   - the UCI dialogue (test_uci.py): the program against its own C alone, and the one with the earlier evaluation
 #     against Willi, the engine Karl started from: the same lines but for the name;
 #   - won endings against a bare king, played to the mate (tests/endings.py);
-#   - the window's game (window/test_game.c), its rules and its notation;
+#   - the window's game (window/test_game.c), its rules and its notation; its texts in four languages (tests/texts.py);
 #   - if the cross compiler is installed (gcc-mingw-w64-i686), karl.exe: the system's calls come from win32/, and the
 #     program may import only the functions named in win32/imports.txt, all of which NT 4.0 has. CI runs karl.exe on a
 #     Windows of today against the same signatures and the recorded dialogue.
@@ -136,6 +136,7 @@ mkdir -p build-game
 "$CC" $STRICT -Wno-overlength-strings -Ic -I. -Iwindow window/test_game.c window/game.c window/pgn.c c/board.c c/movegen.c -o build-game/test_game
 build-game/test_game > build-game/game.txt || { cat build-game/game.txt; exit 1; }
 tail -1 build-game/game.txt
+python3 -I -B tests/texts.py
 
 MINGW=i686-w64-mingw32
 if command -v $MINGW-gcc > /dev/null 2>&1; then
@@ -156,7 +157,7 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
   python3 -I -B window/icon.py $W/chess.ico
   cmp $W/chess.ico window/chess.ico
   FLAGS="$FLAGS -DWINVER=0x0400 -D_WIN32_WINNT=0x0400 -Ic -I. -Iwindow"
-  for f in window/main window/engine window/files window/settings window/boardwin window/pieces window/game window/pgn c/board c/movegen; do
+  for f in window/main window/engine window/files window/settings window/texts window/menu window/boardwin window/pieces window/game window/pgn c/board c/movegen; do
     $MINGW-gcc $FLAGS -c $f.c -o $W/${f#*/}.o
   done
   $MINGW-windres -DWINVER=0x0400 -Iwindow -I. window/window.rc $W/window.o

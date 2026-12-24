@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""floppy.py CSCHESS.EXE KARL.EXE OUT.img: the release as a 1.44 MB floppy with both programs, README.TXT, LICENSE.TXT and
-NOTICE.TXT, the terms of the few parts of the compiler's runtime that the linker puts into both programs.
+"""floppy.py CSCHESS.EXE KARL.EXE OUT.img: the release as a 1.44 MB floppy with both programs, README.TXT in four languages, LICENSE.TXT
+and NOTICE.TXT, the terms of the few parts of the compiler's runtime that the linker puts into both programs.
 
 A FAT12 volume as MS-DOS formats it (80 tracks, 2 sides, 18 sectors), written here byte by byte with fixed dates, so that the same
 programs always give the same image. The boot sector only says that the disk does not start a system. Our own code, MIT licence.
@@ -19,12 +19,12 @@ TIME = 12 << 11
 DATA = 1 + 2 * FAT_SECTORS + ROOT_ENTRIES * 32 // SECTOR
 
 
-def text(path):
-    """A text file with the release's name in it, lines ended as Notepad wants them."""
-    s = path.read_text(encoding="ascii")
+def text(path, page="ascii"):
+    """A text file with the release's name in it, lines ended and letters coded as Notepad wants them."""
+    s = path.read_text(encoding="utf-8")
     for name, value in version.words().items():
         s = s.replace("@%s@" % name, value)
-    return s.replace("\n", "\r\n").encode("ascii")
+    return s.replace("\n", "\r\n").encode(page)
 
 
 def boot():
@@ -42,7 +42,9 @@ def main():
     if len(sys.argv) != 4:
         raise SystemExit(__doc__)
     files = [("CSCHESS EXE", pathlib.Path(sys.argv[1]).read_bytes()), ("KARL    EXE", pathlib.Path(sys.argv[2]).read_bytes()),
-             ("README  TXT", text(HERE / "README.TXT")), ("LICENSE TXT", text(HERE.parent / "LICENSE")),
+             ("README  TXT", text(HERE / "README.TXT")), ("LIESMICHTXT", text(HERE / "LIESMICH.TXT", "cp1252")),
+             ("LISEZMOITXT", text(HERE / "LISEZMOI.TXT", "cp1252")), ("README_JTXT", text(HERE / "README_J.TXT", "cp932")),
+             ("LICENSE TXT", text(HERE.parent / "LICENSE")),
              ("NOTICE  TXT", text(HERE / "NOTICE.TXT"))]
     fat = [0xFF0, 0xFFF]
     root = struct.pack("<11sB10sHHHI", b"CSCHESS    ", 0x08, bytes(10), TIME, DATE, 0, 0)

@@ -82,7 +82,9 @@ over two pipes; Karl thinks just below the window's priority, so the window answ
   The same sources and compiler give the same bytes.
 - **Ends:** mate, stalemate, the third repetition, fifty moves, too little material and time are recognised and named. The two kinds of draw
   that a player would have to claim are given at once.
-- **Kept:** the window's place, the side, the level and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim
+- **Weaker play, the opening book** (Level) and **the language** (View): eight weaker opponents (`uci/skill.c`); a book from Karl's own searches
+  (`uci/book.c`); English, German, French and Japanese (`window/texts.def`).
+- **Kept:** the window's place, the side, the level, the language and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim
   Chess`). Nothing else is written there.
 
 ## C and assembly
@@ -216,7 +218,8 @@ of nodes asked for, and looked for input less often.
 
 ## What it does not do yet
 
-Karl does not think on the opponent's time (`go ponder`), and it has no opening book and no weaker levels.
+Karl does not think on the opponent's time (`go ponder`). The window's Japanese texts have not been seen on a
+Japanese Windows yet.
 
 No speed on a real Pentium Pro is claimed here; it has not been measured.
 

@@ -9,8 +9,9 @@
 
 #define KEY "Software\\CalcSim\\" NAME
 
-#define SETTINGS 10
-static const char *const names[SETTINGS] = { "X", "Y", "Width", "Height", "Largest", "Player", "Level", "Thinking", "Weaker", "Book" };
+#define SETTINGS 11
+static const char *const names[SETTINGS] = { "X", "Y", "Width", "Height", "Largest", "Player", "Level", "Thinking", "Weaker", "Book",
+                                              "Language" };
 
 void settings_read(Settings *s)
 {
