@@ -129,6 +129,8 @@ def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None,
     if variant != "c":
         sdir = os.path.join(WILLI, "m68k", t["set"])
         for s in sorted(os.listdir(sdir)):
+            if s == "net.s" and "-DWILLI_NET=0" in flags:
+                continue                  # the network's routines, beside a c/net.c without the network
             src = os.path.join(sdir, s)
             if t["set"] == "68000":       # D-NIX syntax: the register lists rewritten for GNU as
                 text = sh([sys.executable, "-I", "-B", os.path.join(WILLI, "m68k", "gen", "dnix2gas.py"), src])

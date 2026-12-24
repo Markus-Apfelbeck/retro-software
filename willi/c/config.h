@@ -50,7 +50,7 @@
  *                   time a node takes, never a node.
  *
  *   WILLI_NET       0: a build without the network (c/net.c, about 200 KB of tables), for a machine
- *                   with 512 KB; the option Net then does nothing. Default: 1.
+ *                   with 512 KB, linked without net.s; the option Net is not there. Default: 1.
  *   WILLI_POLL      the nodes between two looks at the clock and the stop request (a power of
  *                   two): 1,024, or 32 when WILLI_SMALL. A 68000 at 7 MHz searches about 280
  *                   nodes a second from the opening position, so 1,024 nodes are 3.7 s, and a
