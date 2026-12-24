@@ -120,10 +120,10 @@ echo "willi: CalcSim Chess DS90's host tests pass"
 # move for both colours and every end of a game, as amiga/test.py types them at "willi play"
 mkdir -p build-a500
 $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -o build-a500/willi \
-  amiga/a500.c amiga/book.c amiga/view.c amiga/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
+  amiga/a500.c amiga/book.c amiga/view.c amiga/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
 # the opening book on the disk is the list tools/book/book.lines, packed by the engine's own keys
 $CC $STRICT -D_DEFAULT_SOURCE -Wno-long-long -Ic -I. -o build-a500/booktool tools/book/booktool.c amiga/book.c \
-  c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
+  c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
 build-a500/booktool pack build-a500/willi.book < tools/book/book.lines
 cmp build-a500/willi.book amiga/willi.book || { echo "willi: amiga/willi.book is not tools/book/book.lines" >&2; exit 1; }
 python3 -I -B amiga/test.py build-a500/willi > build-a500/test.txt || { cat build-a500/test.txt; exit 1; }

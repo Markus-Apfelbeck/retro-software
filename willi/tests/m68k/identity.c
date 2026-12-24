@@ -26,6 +26,7 @@
 #include "perft.h"
 #include "search.h"
 #include "eval.h"
+#include "net.h"
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -162,6 +163,7 @@ int main(int argc, char **argv)
     search_options.graded_threats = 1;
     search_options.razoring = 1;
     eval_second_fit = 1;
+    eval_net = 1;
 #endif
     eval_init();
     search_init();

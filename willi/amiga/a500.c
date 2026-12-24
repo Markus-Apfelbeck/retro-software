@@ -41,6 +41,9 @@
  *   time S, depth D   seconds a move (depth 0), or a fixed depth
  *   book on|off       the opening book (book.c), on from the start where the disk has it
  *   seed N            the book's choices follow from the number N alone (matches, tests)
+ *   average on|off    the seconds a move are an average (on: clear moves save time, hard ones may take up to three
+ *                     times S out of what was saved, never more than S times the moves played), or the most
+ *                     for every move (off, the default); without a word: says which
  *   position          the position as FEN
  *   board, quit
  *
@@ -77,6 +80,7 @@
 #include "perft.h"
 #include "search.h"
 #include "eval.h"
+#include "net.h"
 #include "tt.h"
 #include "view.h"
 #include "book.h"
@@ -300,6 +304,7 @@ static int cmd_mem(void)
 static int engine_side = BLACK;        /* WHITE, BLACK, or 2: neither */
 static long move_ms = 15000;
 static int fixed_depth = 0;
+static int average_time = 0;            /* "average on": the time bank (c/search.c) in the game's searches */
 static int over = 0;
 static int book_on = 1;                /* the opening book, where one was read (book.c) */
 
@@ -514,7 +519,9 @@ static void engine_move(void)
         note[0] = 0;
     }
     t = now_ms();
+    search_options.time_bank = average_time;    /* only here: the bench and nps commands have fixed limits */
     think(&board, &lim, &res);
+    search_options.time_bank = 0;
     t = now_ms() - t;
     if (drawn)
         view_forget_clicks();
@@ -601,6 +608,10 @@ static int command(char *line)
     } else if (strncmp(line, "time ", 5) == 0 && atol(line + 5) > 0) {
         move_ms = atol(line + 5) * 1000L;
         fixed_depth = 0;
+    } else if (strcmp(line, "average on") == 0 || strcmp(line, "average off") == 0 || strcmp(line, "average") == 0) {
+        if (n > 7)
+            average_time = line[9] == 'n';
+        say(average_time ? "Time a move: on average." : "Time a move: at most.");
     } else if (strncmp(line, "depth ", 6) == 0 && atoi(line + 6) > 0) {
         fixed_depth = atoi(line + 6);
     } else if (strcmp(line, "book on") == 0 || strcmp(line, "book off") == 0) {
@@ -830,7 +841,7 @@ static int cmd_play(int argc, char **argv)
     if (strcmp(book, "off") != 0)
         book_open(book);                /* after the screen, which needs its chip memory first */
     if (!drawn)
-        printf("CalcSim Chess Amiga 500, engine Willi II.4 light, TEST A\n"
+        printf("CalcSim Chess Amiga 500, engine Willi II.4 light and network, TEST B\n"
                "White: capital letters. Black: small letters, marked.\n"
                "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
                "engine white|black|none, book on|off, position, board, quit.\n");
@@ -914,6 +925,7 @@ int main(int argc, char **argv)
      * of this program are Willi II.4 light's (tests/signatures.json). */
     search_options.razoring = 1;
     eval_second_fit = 1;
+    eval_net = 1;                   /* the network in the hand-set evaluation's place (c/net.c) */
     eval_use_tuned(1);              /* builds the tables of the second fit */
     r = dispatch(argc, argv);
     book_close();

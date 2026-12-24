@@ -88,8 +88,9 @@ int eval_param(int i, char *name);                  /* weight i's value; its nam
 int eval_features(const Board *b, int *fmg, int *feg);  /* counts per weight; -1: not linear */            /* the 68040 evaluate's offsets hold (1 without ASM68K) */
 int insufficient_material(const Board *b);
 /* The same answer without a call in the common case (more than four pieces on the board, where
- * insufficient_material() returns 0 at once): the search asks at every node (15 Dec 2026). */
+ * insufficient_material() returns 0 at once): the search asks at every node (15 Dec 2026). Nor with a pawn. */
 #define INSUFFICIENT_MATERIAL(b) \
-    ((b)->pcount[WHITE] + (b)->pcount[BLACK] <= 4 && insufficient_material(b))
+    ((b)->pcount[WHITE] + (b)->pcount[BLACK] <= 4 && !((b)->count[PAWN] | (b)->count[8 + PAWN]) \
+     && insufficient_material(b))
 
 #endif

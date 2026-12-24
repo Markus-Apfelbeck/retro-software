@@ -22,6 +22,7 @@
 #include "movegen.h"
 #include "search.h"
 #include "eval.h"
+#include "net.h"
 #include "tt.h"
 #include "uci.h"
 
@@ -55,6 +56,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "GatedVerify", &search_options.gated_verify },
     { "GradedThreats", &search_options.graded_threats },
     { "Razoring", &search_options.razoring },
+    { "TimeBank", &search_options.time_bank },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
@@ -65,13 +67,44 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
     { "SecondFit", &eval_second_fit },
+    { "Net", &eval_net },
     { 0, 0 }
 };
+
+#ifdef WILLI_TUNE
+/* The search's constants by name (c/tune.h), and the clock model's weights (search.c) as W_0, W_1, ... */
+#define TUNE(name, value) extern int name;
+#include "tune.h"
+#undef TUNE
+#define TUNE(name, value) { #name, &name },
+static struct { const char *name; int *v; } tune_table[] = {
+#include "tune.h"
+    { 0, 0 }
+};
+#undef TUNE
+#ifdef WILLI_CLOCKS
+extern long work_clocks[];
+extern unsigned long work_counts[];
+#endif
+#endif
 
 /* One UCI option by name; also used by the command line (main.c: bench with options). */
 int uci_set_option(const char *name, const char *value)
 {
     int i;
+#ifdef WILLI_TUNE
+    for (i = 0; tune_table[i].name; i++)
+        if (strcmp(name, tune_table[i].name) == 0) {
+            *tune_table[i].v = atoi(value);
+            return 0;
+        }
+#ifdef WILLI_CLOCKS
+    if (strncmp(name, "W_", 2) == 0) {
+        work_clocks[atoi(name + 2)] = atol(value);
+        return 0;
+    }
+#endif
+#endif
     if (strcmp(name, "LazyMargin") == 0) {     /* LazyEval's margin in centipawns */
         lazy_margin = atoi(value) > 0 ? atoi(value) : 1;
         return 0;
@@ -180,6 +213,15 @@ static void go(Board *b, const char *line)
         lim.max_depth = 64;         /* "go infinite" or a bare "go": a limit is needed */
 
     think(b, &lim, &res);
+#ifdef WILLI_CLOCKS
+    if (T_SHOW) {
+        int i;
+        printf("info string nodes %ld work", (long)res.nodes);
+        for (i = 0; i < 14; i++)
+            printf(" %lu", work_counts[i]);
+        printf("\n");
+    }
+#endif
     move_to_uci(res.best, mv);
     if (res.ponder) {
         move_to_uci(res.ponder, pm);

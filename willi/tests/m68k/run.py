@@ -45,7 +45,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WILLI = os.path.dirname(os.path.dirname(HERE))
-CORE = ["board", "movegen", "see", "eval", "eval_tuned", "kpk_data", "tt", "search", "perft"]
+CORE = ["board", "movegen", "see", "eval", "eval_tuned", "net", "kpk_data", "tt", "search", "perft"]
 VERIFY_FENS = [
     "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
     "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
@@ -55,15 +55,24 @@ VERIFY_FENS = [
 # GCC 14 merges neighbouring byte stores into one word store even at an odd offset when it
 # compiles for the 68000 (the pawn table's npass[] at offset 19), which the 68000 answers with an
 # address error; -fno-store-merging keeps the stores as written.
+# The options of the A500 program (amiga/a500.c), as identity.c sets them with -DWILLI_A500_OPTIONS. A target that names
+# them under "host" is compared with the host's bench under the same options.
+A500 = ["Profile=light", "HashKB=256", "QSearchTT=true", "TTEval=true", "GradedThreats=true", "SecondFit=true",
+        "Razoring=true", "Net=true"]
 TARGETS = {
     "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000", "version": "Willi II.1 light"},
     "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.3"},
     "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi III.3"},
     "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III.3"},
-    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64"], "set": "68000",
+    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64", "-ffunction-sections",
+                             "-fdata-sections"], "set": "68000", "gc": True,
                    "version": "Willi II.1 light", "table": "HashKB=64", "variants": ["asm"]},
     "68000-a500": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
-                   "set": "68000", "version": "Willi II.4 light", "table": "HashKB=256", "variants": ["check"]},
+                   "set": "68000", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
+    "68030-a500": {"flags": ["-m68030", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+                   "set": "68020-030", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
+    "68040-a500": {"flags": ["-m68040", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+                   "set": "68020-040", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
     "68000-willi1": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX", "-DWILLI_PROFILE=0"], "set": "68000",
                      "version": "Willi I", "variants": ["check"]},
     "68030-willi1": {"flags": ["-m68030", "-DWILLI_PROFILE=0"], "set": "68020-030", "version": "Willi I",
@@ -74,6 +83,8 @@ TARGETS = {
 RUNS = [("68000", "68000"), ("68010", "68000"), ("68020", "68020"), ("68030", "68030"), ("68040", "68040")]
 EXTRA = [("68000", "68000-512k", "asm", ["bench", "4", "mem"], "512k"),
          ("68000", "68000-a500", "check", ["bench", "4"], None),
+         ("68030", "68030-a500", "check", ["bench", "4"], None),
+         ("68040", "68040-a500", "check", ["bench", "4"], None),
          ("68000", "68000-willi1", "check", ["bench", "4"], None),
          ("68030", "68030-willi1", "check", ["bench", "4"], None),
          ("68040", "68040-willi1", "check", ["bench", "4"], None)]
@@ -129,7 +140,8 @@ def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None,
             objs.append(o)
     elf = d + ".elf"
     sh([cc] + flags[:1] + ["-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
-                                "-Wl,-N,--build-id=none,--no-warn-rwx-segments", "-o", elf] + objs)
+                                "-Wl,%s-N,--build-id=none,--no-warn-rwx-segments"
+                                % ("--gc-sections," if t.get("gc") else ""), "-o", elf] + objs)
     return elf
 
 
@@ -154,6 +166,9 @@ def main():
 
     def want_bench(target, depth):
         t = TARGETS[target]
+        if "host" in t:
+            w = sh([a.host, "bench", str(depth)] + t["host"]).split("bench total")[1].split()
+            return int(w[2]), w[4]
         for b in spec[t["version"]]["bench"]:
             if b["options"] == [t.get("table", "Hash=1")] and b.get("depth") == depth:
                 return b["nodes"], b["signature"]

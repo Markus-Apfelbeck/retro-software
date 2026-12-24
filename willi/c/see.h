@@ -26,5 +26,8 @@ int en_prise(Board *b, int s);
 #define en_prise en_prise_c
 #endif
 int threatens(const Board *b, int s);
+#if defined(ASM68K_SEEGE) && !defined(ASM68K_CHECK)
+int see_ge_scan_68k(Board *b, u32 m, int t);
+#endif
 
 #endif
