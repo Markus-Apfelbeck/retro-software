@@ -122,6 +122,9 @@ C_INPUT   EQU 47h               ; the input line
 ; 224 bytes. The variables take the pages 56h and 57h, the game record the pages 50h-55h (RECAD).
 ;------------------------------------------------------------------------------
 HIDDEN    EQU 5000h                ; the bottom third's bitmap (rows 16-23); row 16 is bytes 00h-1Fh of each page
+        IFNDEF KEYONE
+        DEFINE KEYONE 0
+        ENDIF
         IF MODEL128
         ORG     5B00h                   ; the 128K: 5B00h-5FFFh, BASIC's until START takes the machine over
         ELSE
@@ -199,6 +202,9 @@ CLKBUF:   DS 16                 ; the clock line (IRQ)
 NUMBUF:   DS 8
 FENBUF:   DS 96
 ENAME:    DS 2                  ; the engine's name string (in the engine)
+        IF KEYONE
+KANY:     DS 1                  ; not 0: a key was down a frame ago (KROWS follows it)
+        ENDIF
 KROWS:    DS 8                  ; the half-rows as the last frame read them (1 = down), CAPS SHIFT's first
 KROW:     DS 2                  ; where the last key taken is in KROWS
         IF MODEL128
@@ -646,6 +652,7 @@ HMS:    ld      bc,3600
 ; down. The codes: the ASCII character (lower case; with CAPS SHIFT upper case), 0Dh ENTER, 20h SPACE, 08h-0Bh the
 ; cursor keys (CAPS SHIFT 5-8: left, down, up, right), 0Ch DELETE (CAPS SHIFT 0), '?' (SYMBOL SHIFT C).
 ; SPACE while the engine thinks stops it (ENG_ABORT) instead of being queued.
+; KEYONE (the 128K): a frame without a key, the usual one in a search, costs one read of all half-rows, not eight.
 ;==============================================================================
 K_LEFT    EQU 08h
 K_RIGHT   EQU 09h
@@ -665,7 +672,26 @@ KMAP:   DB      0, "zxcv"               ; FEFE: CAPS SHIFT, Z, X, C, V
         DB      " ", 1, "mnb"           ; 7FFE: SPACE, SYMBOL SHIFT, M, N, B
 
         ASSERT  HIGH KMAP = HIGH (KMAP + 40)
-KSCAN:  ld      hl,KROWS
+KSCAN:
+        IF KEYONE
+        xor     a                       ; all half-rows in one read: is any key down at all?
+        in      a,(0FEh)
+        or      0E0h
+        inc     a
+        ld      hl,KANY
+        jr      nz,.any
+        or      (hl)
+        ret     z                       ; none, and none a frame ago: most frames of a search
+        ld      b,9                     ; the last one has gone up: KANY and KROWS as a whole scan would leave them
+.none:  ld      (hl),0
+        inc     hl
+        djnz    .none
+        ret
+.any:   ld      (hl),a
+        inc     hl                      ; KROWS
+        ELSE
+        ld      hl,KROWS
+        ENDIF
         ld      de,KMAP
         ld      bc,0FEFEh
 .row:   in      a,(c)
