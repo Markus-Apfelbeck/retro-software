@@ -233,6 +233,18 @@ void screen_close(void)
         take_console_lines();
 }
 
+/* For every end of the program: the board, or a title picture that no board has taken over, goes. */
+void screen_leave(void)
+{
+    if (!screen) {
+        intuition = call(amiga_sysbase, OpenLibrary, 0, 0, (ULong)"intuition.library");
+        if (!intuition)
+            return;
+        find_intro();
+    }
+    screen_close();
+}
+
 /* The men's and the board's colours, and the pointer's three (17 to 19, sprite 0). */
 void screen_colours(const unsigned short rgb[16])
 {

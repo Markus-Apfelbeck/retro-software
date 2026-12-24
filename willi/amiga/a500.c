@@ -1330,6 +1330,12 @@ int main(int argc, char **argv)
     }
     gettimeofday(&t0, NULL);
     mb_init();
+#ifdef WILLI_AMIGA
+    if (amiga_availmem(MEMF_LARGEST) < TABLE_LEAST) {
+        amiga_no_memory(TABLE_LEAST);
+        return 20;
+    }
+#endif
     init_tables();
     eval_init();
     search_init();

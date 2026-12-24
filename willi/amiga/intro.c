@@ -523,25 +523,51 @@ static ULong load(const char *name)
     return first;
 }
 
+/* A hunk as LoadSeg() of Kickstart 1.3 lays it out: before the BPTR to the next stands the size of its block. */
+static int is_hunk(ULong at, ULong contents)
+{
+    ULong size = LONG_AT(at, -4);
+    return size >= contents + 8 && size <= contents + 16;
+}
+
+/* Nothing to play: the picture goes, for the words stand on the screen behind it. */
+static void give_up(void)
+{
+    static const char words[] = "CalcSim Chess: not enough free memory, or the disk cannot be read.\n"
+        "It runs on an Amiga with 1 MB and Kickstart 1.3 or KickSlopStart.\n";
+    if (window)
+        call(intuition, -72, 0, window, 0);     /* CloseWindow */
+    if (screen)
+        call(intuition, -66, 0, screen, 0);     /* CloseScreen */
+    window = screen = 0;
+    amiga_call(amiga_dosbase, -48, 0, (long)dos(-60, 0, 0), (long)words, sizeof words - 1, 0, 0, 0, 0);     /* Write(Output()) */
+}
+
 ULong intro_known;                              /* intro.s: the intro's own hunks may be given back */
 
 ULong intro(void)
 {
     ULong bss = amiga_next_hunk(), data = LONG_AT(bss, 0) << 2, size = LONG_AT(data, -4), first, picture;
-    int old = WORD_AT(amiga_dosbase, 20) == 34;         /* lib_Version: Kickstart 1.3's; the hunks' layout is known */
+    int old = WORD_AT(amiga_dosbase, 20) == 34;         /* lib_Version: Kickstart 1.3's, whose disk's blocks load() reads */
+    int known = is_hunk(data, RAW_BYTES);              /* then the intro can give its hunks back */
     intro_waves = exec(AllocMem, WAVES_BYTES, MEMF_CHIP, 0, 0);
     if (intro_waves)
         exec(CopyMem, WAVES_BYTES, 0, data + 4, intro_waves);
     /* The packed picture goes out of the way of the program's hunks: its own, the last, is given back at once. */
-    picture = old ? upper(size) : 0;
+    picture = known ? upper(size) : 0;
     if (picture) {
         exec(CopyMem, (long)size - 8, 0, data + 4, picture);
         LONG_AT(bss, 0) = 0;
         exec(FreeMem, (long)size, 0, 0, data - 4);
         title_open(picture);
         exec(FreeMem, (long)size, 0, 0, picture);
-    } else
+    } else {
         title_open(data + 4);
+        if (known) {
+            LONG_AT(bss, 0) = 0;
+            exec(FreeMem, (long)size, 0, 0, data - 4);
+        }
+    }
     sound_open();
     tune_play();
     first = old ? load("c/willi.pak") : 0;
@@ -556,7 +582,9 @@ ULong intro(void)
         field();
     }
     sound_close();
-    intro_known = (ULong)old;
+    if (!first)
+        give_up();
+    intro_known = (ULong)known;
     if (intro_waves)
         exec(FreeMem, WAVES_BYTES, 0, 0, intro_waves);
     /* the screen and its window stay: the program takes them for its board */

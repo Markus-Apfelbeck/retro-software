@@ -130,6 +130,32 @@ unsigned long amiga_ticks(void)
     return ticks_now() - start_ticks;
 }
 
+void screen_leave(void);                /* screen.c */
+
+void amiga_no_memory(unsigned long piece)
+{
+    static const char before[] = "CalcSim Chess needs at least ", after[] = " KB more free memory.\n"
+        "It runs on an Amiga with 1 MB and Kickstart 1.3 or KickSlopStart.\n";
+    unsigned long all = piece > TABLE_LEAST ? piece + TABLE_LEAST : piece, free, largest, more;
+    char digits[8];
+    int n = sizeof digits;
+    long out;
+    screen_leave();                     /* else its picture would hide what is said */
+    free = amiga_availmem(0);
+    largest = amiga_availmem(MEMF_LARGEST);
+    more = piece > largest ? piece - largest : 0;
+    if (all > free && all - free > more)
+        more = all - free;
+    more = (more + 1023) >> 10;
+    do
+        digits[--n] = (char)('0' + more % 10);
+    while ((more /= 10) != 0);
+    out = amiga_output();
+    amiga_write(out, before, sizeof before - 1);
+    amiga_write(out, digits + n, (long)(sizeof digits - n));
+    amiga_write(out, after, sizeof after - 1);
+}
+
 static void free_all(void)
 {
     while (blocks) {
@@ -144,6 +170,7 @@ long willi_sys(long n, long a, long b, long c)
 {
     switch (n) {
     case SYS_EXIT:
+        screen_leave();
         free_all();
         amiga_return(a);
         return 0;                                   /* not reached */

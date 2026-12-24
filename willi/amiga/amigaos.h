@@ -28,6 +28,11 @@ void amiga_add_child(void *task);       /* exec AddTask() of a task that runs am
 extern unsigned long amiga_stack_bytes; /* the program's stack */
 extern volatile long amiga_child_ended;
 
+/* Said when the program cannot start: the title picture goes, and how much is missing at least. `piece` is what was asked
+ * for in one piece; the engine's stack and its smallest table are needed in all. */
+#define TABLE_LEAST (32 * 1024ul + 64)  /* c/search.c, search_init(), with the heap's own words */
+void amiga_no_memory(unsigned long piece);
+
 unsigned long amiga_ticks(void);
 unsigned long amiga_start_ticks(void);  /* the program's start, 1/50 s since 1 Jan 1978 */        /* 1/50 s since the program started (amigaos.c) */
 

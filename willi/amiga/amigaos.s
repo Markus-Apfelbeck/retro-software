@@ -56,6 +56,10 @@ start:
 	bsr.s	_amiga_return			| does not come back
 
 no_stack:
+	move.l	#STACK_BYTES,-(sp)		| amigaos.c: what is missing, said on the CLI's own stack
+	jsr	_amiga_no_memory
+	addq.l	#4,sp
+	move.l	_amiga_sysbase,a6
 	move.l	_amiga_dosbase,a1
 	jsr	-414(a6)			| CloseLibrary
 no_dos:
