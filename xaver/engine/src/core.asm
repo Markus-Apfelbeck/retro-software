@@ -845,6 +845,11 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FSOD: the search loop asks the capture stage's bit itself. In the quiet stage no move is asked for SEEOD; in the capture
+; stage and for the table's move none is asked for futility: their order scores are 40h and more, or LEGAL is 0.
+        IFNDEF FSOD
+        DEFINE FSOD 0
+        ENDIF
 ; FPK2: PICK scans in two loops: as long as no better entry has turned up nothing is stored, and the end of that loop is the
 ; end of the pick, the best move being first already (six picks in ten). Needs FPKA.
         IFNDEF FPK2

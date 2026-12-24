@@ -510,8 +510,20 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         jp      z,QSPRN                 ; FQS: a quiescence move: prune or make
         ENDIF
         IF FSEEO
+        IF FSOD
+        ASSERT  FTT && !FLMP
+        ld      a,(INCHK)
+        bit     6,a                     ; (FSOD)
+        jr      z,.sod
+        and     21h
+        call    z,SEEOD                 ; FSEEO: a losing capture of the capture stage waits
+        jp      z,SRNEXT
+        jr      SRMK
+.sod:
+        ELSE
         call    SEEOD                   ; FSEEO: a losing capture of the capture stage waits
         jp      z,SRNEXT
+        ENDIF
         ld      a,(DEPTH)
         ENDIF
         IF FLMP
@@ -1047,10 +1059,13 @@ MVROOM: MVROOMB
 ;   Out:      Z: deferred; NZ: search it.
 ;   Clobbers: everything, IX, IY.
 ;------------------------------------------------------------------------------
-SEEOD:  ld      a,(INCHK)
+SEEOD:
+        IF !FSOD                        ; (FSOD: asked by the search loop)
+        ld      a,(INCHK)
         and     61h
         cp      40h
         ret     nz                      ; in check, the table move, or no quiet stage owed
+        ENDIF
         ld      hl,(MVCUR)
         inc     l
         inc     l
