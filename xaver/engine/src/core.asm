@@ -809,10 +809,22 @@ PEQH    EQU 2
         DISPLAY "FUST is written for Xaver III's options on the 128K (FTP, FPPX, FMK1, FQS, FLMR, FOVL, no FPBB)"
         ASSERT  0
         ENDIF
+; FZKP (24 Dec 2026): the key is kept by PLY and not copied for every move. A full-width node and an evasion node store
+; their key in ZKH once (ZKPUT); MAKE reads the parent's key there and writes the child's to ZK, so the undo record needs
+; no key and UNMAKE leaves ZK stale. Whoever reads ZK after a move was taken back fetches it first (ZKGET): TTSTO, the
+; root, and the second search of a reduced move. The null move's second NULLK only turns the side. Same tree; the
+; record is four words and the victim's instead of six.
 ; FEVK: the evasions of a quiescence node are made by MAKE1: a key only when the clock stands at 3 or more (its argument
 ; holds one ply further down: below an evasion there are captures and queening pushes only).
+        IFNDEF FZKP
+        DEFINE FZKP 0
+        ENDIF
         IFNDEF FEVK
         DEFINE FEVK 0
+        ENDIF
+        IF FZKP && !FUST
+        DISPLAY "FZKP is written for FUST's keys by PLY"
+        ASSERT  0
         ENDIF
 ; FPMK: a quiet move at DEPTH 1 whose child would end on its stand pat is settled without making it (pmk.asm).
         IFNDEF FPMK

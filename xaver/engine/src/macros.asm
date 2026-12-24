@@ -198,10 +198,12 @@
         push    hl
         ld      hl,(SCORE+1)            ; SCORE, ZK
         push    hl
+        IF !FZKP
         ld      hl,(ZK+1)
         push    hl
         ld      hl,(ZK+3)               ; ZK, SCORE2
         push    hl
+        ENDIF
         ld      hl,(SCORE2+1)           ; SCORE2, PHASE
         push    hl
         ENDM

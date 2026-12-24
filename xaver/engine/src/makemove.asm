@@ -53,9 +53,24 @@
 ;------------------------------------------------------------------------------
 MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         exx                             ; B2: the key's piece and side terms,
+        IF FZKP
+        ld      a,(PLY)                 ; FZKP: the parent's key, kept by PLY
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      h,HIGH ZKH
+        ld      c,(hl)
+        inc     l
+        ld      b,(hl)
+        inc     l
+        ld      e,(hl)
+        inc     l
+        ld      d,(hl)
+        ELSE
         ld      bc,(ZK)                 ; summed in the alternate registers
         ld      de,(ZK+2)
-        IF FUST
+        ENDIF
+        IF FUST && !FZKP
         ld      a,(PLY)                 ; FUST: the key before the move, for REPS
         add     a,a
         add     a,a
@@ -207,6 +222,34 @@ MAKEQ:  call    MKCORE
         and     (hl)
         ld      (CASTL),a
         jp      MAKE.mk9
+
+        IF FZKP
+;------------------------------------------------------------------------------
+; ZKPUT, ZKGET (FZKP): ZK to the node's place in ZKH, and back. About 130 T each with the call. Clobber A, BC, DE, HL
+; (ZKGET1: the key of the child, PLY + 1).
+;------------------------------------------------------------------------------
+ZKPUT:  ld      a,(PLY)
+        add     a,a
+        add     a,a
+        ld      e,a
+        ld      d,HIGH ZKH
+        ld      hl,ZK
+        jr      ZKCPY
+ZKGET1: ld      a,(PLY)
+        inc     a
+        jr      ZKGET + 3
+ZKGET:  ld      a,(PLY)
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      h,HIGH ZKH
+        ld      de,ZK
+ZKCPY:  ldi
+        ldi
+        ldi
+        ldi
+        ret
+        ENDIF
 
         IF FMK1
 ;------------------------------------------------------------------------------
@@ -857,10 +900,12 @@ UNMAKE:
         IF FUST
         pop     hl
         ld      (SCORE2+1),hl           ; SCORE2, PHASE
+        IF !FZKP
         pop     hl
         ld      (ZK+3),hl
         pop     hl
         ld      (ZK+1),hl
+        ENDIF
         pop     hl
         ld      (SCORE+1),hl
         pop     hl

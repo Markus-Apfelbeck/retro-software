@@ -478,6 +478,11 @@ TTSTO:  ld      b,a
         inc     h
 .s2:    TSTKIN
         push    hl                      ; the score to store
+        IF FZKP
+        push    bc                      ; (B = the depth byte)
+        call    ZKGET                   ; FZKP: ZK is a child's key by now
+        pop     bc
+        ENDIF
         IF MACH = 2
         ld      a,(DEPTH)               ; MACH 2: the cells read while the table's bank is in, copied to bank 5
         ld      (TTDS),a

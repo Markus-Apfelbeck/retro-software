@@ -88,7 +88,15 @@ ENDG    EQU VARS+35     ; king table: 08h middle game, 80h end game
 ; MCSQ are MAKE's cells only (ILLEG, CHKQ). When the key arrived on 10 Dec
 ; 2026 the record grew to 16 bytes and the depth-3 bench to 11,374 T-states
 ; per node (+9.8 %); cutting the record to 11 bytes brought it to 11,165.
+        IF FZKP
+ZK      EQU RB + 032Bh  ; FZKP: the key behind the record (4)
+        ELSE
 ZK      EQU RB + 0326h  ; the 32-bit Zobrist key of the position (4)
+        ENDIF
+        IF FZKP
+MCAP    EQU RB + 0329h  ; FZKP: CASTL .. PHASE are four words
+MCSL    EQU RB + 032Ah
+        ELSE
         IF FUST
 MCAP    EQU RB + 032Dh  ; FUST: the victim last; CASTL .. PHASE are six words, pushed before the move (UPUSH)
 MCSL    EQU RB + 032Eh
@@ -96,10 +104,16 @@ MCSL    EQU RB + 032Eh
 MCAP    EQU RB + 032Ah  ; captured piece or 0
 MCSL    EQU RB + 032Bh  ; captured piece's slot
         ENDIF
+        ENDIF
 ; FTP's two cells follow in the record: the end-game score and the phase (UNDLEN 14 with FTP; the
 ; bytes are reserved in every build, the symbols exist only with FTP, so the harness's incremental check
 ; compares them only where they exist)
         IF FTP
+        IF FZKP
+SCORE2  EQU RB + 0326h
+PHASE   EQU RB + 0328h
+UNDLEN  EQU MCSL + 1 - CASTL
+        ELSE
         IF FUST
 SCORE2  EQU RB + 032Ah
 PHASE   EQU RB + 032Ch
@@ -108,6 +122,7 @@ UNDLEN  EQU MCSL + 1 - CASTL
 SCORE2  EQU RB + 032Ch  ; FTP: the end-game set's material + PST, kings excluded, white's view (2)
 PHASE   EQU RB + 032Eh  ; FTP: N + B + 2 R + 4 Q of both sides (uncapped), as the 6510's PHASE
 UNDLEN  EQU PHASE + 1 - CASTL
+        ENDIF
         ENDIF
         ELSE
 UNDLEN  EQU MCSL + 1 - CASTL

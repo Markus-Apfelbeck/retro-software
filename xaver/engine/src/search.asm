@@ -72,17 +72,32 @@ SEARCH: call    NODEC
         ENDIF
         call    REPS
         jr      nz,.sr0
-.drw:   ld      hl,8000h
+.drw:
+        IF FZKP
+        call    ZKPUT                   ; (FZKP: every return of a node with DEPTH leaves its key in ZKH)
+        ENDIF
+        ld      hl,8000h
         ret
+        IF FZKP
+.evk:   call    ZKPUT
+        jp      EVAL
+        ENDIF
 .sr0:
         ld      a,(PLY)
         cp      MAXPLY
+        IF FZKP
+        jr      nc,.evk
+        ELSE
         jp      nc,EVAL
+        ENDIF
         IF FMVG
         ld      a,(MVPUT+1)             ; FMVG: below MVSAFE the longest list fits (one page compare a node)
         cp      HIGH MVSAFE
         jr      c,.mvok
         call    MVROOM
+        IF FZKP
+        jr      c,.evk
+        ENDIF
         jp      c,EVAL                  ; this node's list could pass MVLIM: the static score
 .mvok:
         ELSE
@@ -105,6 +120,9 @@ SEARCH: call    NODEC
         ld      hl,DEPTH                ; check extension
         inc     (hl)
 .sr1:
+        IF FZKP
+        call    ZKPUT                   ; FZKP: the node's key, for its moves, TTSTO and REPS
+        ENDIF
         IF FTT
         call    TTPRB                   ; FTT: a table cut-off (null windows only),
         ret     c                       ; HL = the value; TTMF = the stored move
@@ -255,7 +273,11 @@ SEARCH: call    NODEC
         call    CHILD                   ; DE = v
         pop     hl
         ld      (EPSQ),hl
+        IF FZKP
+        call    MAKE.mk9                ; FZKP: the key is not needed again, only the side
+        ELSE
         call    NULLK
+        ENDIF
         pop     hl
         ld      (TTMF),hl
         ld      a,(ABORT)
@@ -351,6 +373,9 @@ QS:
         jr      z,QSN
         ld      a,11h                   ; in check (bit 0) | the evasion node (bit 4)
         ld      (INCHK),a
+        IF FZKP
+        call    ZKPUT
+        ENDIF
         call    NOKILL
         jp      SRGEN                   ; (QSTG is 0: every move)
 QSN:
@@ -665,6 +690,16 @@ SRCALL:
         or      a
         sbc     hl,de
         jr      nc,SRAFT                ; ALPHA >= the score: kept
+        IF FZKP
+        ld      a,(PLY)                 ; FZKP: the child's key again. A child reduced to DEPTH 0 left ZK alone (a move
+        add     a,LMRP & 0FFh           ; that gives check is not reduced, so it has no evasions) and stored none
+        ld      l,a
+        ld      h,LMRP >> 8
+        ld      a,(DEPTH)
+        dec     a
+        cp      (hl)
+        call    nz,ZKGET1
+        ENDIF
         call    MVREST
         ld      a,1
         ld      (LMRNO),a
@@ -1776,6 +1811,9 @@ ID2:
         IF FUST
         xor     a                       ; FUST: MAKE stores the root's key at ply 0
         ld      (PLY),a
+        IF FZKP
+        call    ZKPUT
+        ENDIF
         UPUSH                           ; (the root's make and unmake are balanced too)
         ENDIF
         ld      hl,(RIDX)
@@ -1809,6 +1847,10 @@ IDRET:                                  ; (FQSC: the root, see QS)
         exx                             ; (the score in DE', as at SRAFT)
         ld      hl,(RIDX)
         call    UNMAKE
+        IF FZKP
+        xor     a                       ; (PLY is still the child's here)
+        call    ZKGET + 3               ; FZKP: the root's key
+        ENDIF
         exx
         ELSE
         push    hl
