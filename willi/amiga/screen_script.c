@@ -35,6 +35,7 @@ const Canvas *screen_open(int rows)
 
 void screen_close(void) { }
 void screen_forget_clicks(void) { }
+int screen_key_waits(void) { return 0; }
 void screen_raw_keys(int on) { (void)on; }
 void screen_tune(int on) { printf("tune %d\n", on); }
 void screen_field(void) { }

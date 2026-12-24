@@ -970,7 +970,13 @@ static void move_list(View *v)
     memset(v->move, 0, sizeof v->move);
     for (i = 0; i < v->rows; i++) {
         int n = 2 * (first + i) - black_began;
-        sprintf(v->move[i].number, "%d", (first + i + 1) % 1000);
+        unsigned short number = (unsigned short)((first + i + 1) % 1000);
+        char *o = v->move[i].number;
+        if (number > 99)                /* not sprintf(): 16 of them are felt on the clock */
+            *o++ = (char)('0' + number / 100);
+        if (number > 9)
+            *o++ = (char)('0' + number / 10 % 10);
+        *o = (char)('0' + number % 10);
         strcpy(v->move[i].white, n < 0 ? "..." : written[n % KEPT]);
         if (n + 1 < moves_made)
             strcpy(v->move[i].black, written[(n + 1) % KEPT]);

@@ -73,6 +73,7 @@ const Canvas *screen_open(int rows);    /* the picture, 320 points wide, or 0 */
 void screen_close(void);
 void screen_colours(const unsigned short rgb[16]);
 void screen_raw_keys(int on);           /* in a menu: the cursor keys count and letters do not */
+int screen_key_waits(void);             /* a typed key has not been read yet */
 void screen_field(void);                /* waits for the beam to begin its next picture */
 void screen_tune(int on);               /* only while the program waits in a menu */
 void screen_sound(int sound);           /* begins it and returns at once */
