@@ -452,6 +452,90 @@ PKGONE: xor     a
         HROW
         ret
         ENDM
+        MACRO   EVFTB
+EVFT:   and     7                       ; EVF's second half: HL = 'from' on the board, C = the mover, B = the flag
+        cp      3
+        jr      nz,.n
+        ld      a,b                     ; a king: castling is ILLEG's (NZ), else the test is on 'to'
+        or      a
+        ret     nz
+        ld      b,d
+        jr      .t
+.n:     ld      a,(STM)                 ; another piece: on the king's square
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      b,(hl)
+        ld      a,d
+        sub     b
+        add     a,77h
+        ld      l,a
+        IF FCKR
+        ld      h,DIRTH
+        ld      h,(hl)
+        ld      a,(PLY)
+        add     a,a
+        add     a,QSEV & 0FFh
+        ld      l,a
+        ld      a,h                     ; the line of 'to'
+        ld      h,QSEV >> 8
+        ld      l,(hl)
+        ld      h,DIRTH
+        cp      (hl)
+        jr      z,.on
+        xor     a                       ; not the line of the check: it cannot help
+        ret
+.on:
+        ELSE
+        ld      h,ATKH
+        ld      a,(hl)
+        or      a
+        ret     z                       ; 'to' is on none of his lines: it cannot help
+        ENDIF
+        ld      h,BRDH
+        ld      l,e
+.t:     ld      (hl),0                  ; the board as after the move
+        push    hl
+        ld      l,d
+        ld      a,(hl)
+        ld      (hl),c
+        push    hl
+        ld      l,b
+        ld      b,a
+        push    bc
+        ld      a,l
+        call    ATTOPP
+        pop     bc
+        pop     hl
+        ld      (hl),b
+        pop     hl
+        ld      (hl),c
+        dec     a                       ; attacked (A was 1): Z, illegal; else NZ
+        ret
+        ENDM
+        MACRO   ELAPSB
+        di
+        ld      hl,(TIMER)
+        ei
+        ld      de,(TSTART)
+        or      a
+        sbc     hl,de
+        ret
+        ENDM
+; CKST (FCKR): after CHKQ's yes (C = the king, L = the checker's square) the checker's place to QSEV[PLY]. Clobbers A, E, HL.
+        MACRO   CKSTB
+CKST:   ld      a,l
+        sub     c
+        add     a,77h
+        ld      e,a
+        ld      a,(PLY)
+        add     a,a
+        add     a,QSEV & 0FFh
+        ld      l,a
+        ld      h,QSEV >> 8
+        ld      (hl),e
+        ret
+        ENDM
         MACRO   MVRESTB                 ; (MVREST's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
         ld      hl,(MVCUR)
         ld      c,(hl)

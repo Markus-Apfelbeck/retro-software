@@ -757,10 +757,17 @@ CHKQ:
         ld      a,(hl)
         and     b
         jr      z,.disc                 ; no attack from 'to' on any line
+        IF FCKR
+        ld      h,DIRTH                 ; (B for a slider, below)
+        ld      b,(hl)
+        ld      l,d                     ; (CKST's checker)
+        ENDIF
         and     0Fh
         jp      nz,AKYES                ; pawn, knight, king: no line to block
+        IF !FCKR
         ld      h,DIRTH                 ; a slider: the line from the king to
         ld      b,(hl)                  ; 'to' must be empty
+        ENDIF
         ld      h,BRDH
         ld      l,c
 .w1:    ld      a,l

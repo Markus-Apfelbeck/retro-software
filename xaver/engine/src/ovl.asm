@@ -57,6 +57,9 @@ OVLA2S:
         IF FRTP && FRTB
         INCLUDE "rtb.asm"
         ENDIF
+        IF FCKR && MACH = 2
+        EVFTB                           ; (search.asm)
+        ENDIF
 OVLA2E:
         DISPLAY "FOVL 3C00h: ", /D, OVLA2E - OVLA2S, " of 256 bytes"
         ASSERT  OVLA2E <= OVLA2 + 100h, "ovl.asm: the code overflows 3C00h-3CFFh"
@@ -162,6 +165,15 @@ OVLU1E:
         ASSERT  OVLU1E - OVLU1S <= 128, "ovl.asm: chunk U1 overflows its 128 bytes"
         DISPLAY "FOVL OVLU: ", /D, OVLU1E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
         ASSERT  OVLU1E <= OVLUE, "ovl.asm: the code overflows OVLU-OVLUE"
+        IF FCKR && MACH != 2
+
+        OVLCHUNK ZB2 + 700h, OVLU1E     ; the lower half of code 7's page
+OVLU2S:
+        CKSTB
+OVLU2E:
+        ENT
+        ASSERT  OVLU2E - OVLU2S <= 128 && OVLU2E <= OVLUE, "ovl.asm: CKST"
+        ENDIF
         IF FSEEF && MACH = 2
 
         OVLCHUNK ZB2 + 700h, OVLU1E     ; chunk U2, the lower half of code 7's page
@@ -255,6 +267,11 @@ OVLCP:  ld      hl,PSTPG1
         IF OVLU1E > OVLU1S
         ld      hl,ZB2 + 600h           ; U1, after U0 (DE)
         ld      bc,OVLU1E - OVLU1S
+        ldir
+        ENDIF
+        IF FCKR && MACH != 2
+        ld      hl,ZB2 + 700h
+        ld      bc,OVLU2E - OVLU2S
         ldir
         ENDIF
         IF FSEEF && MACH = 2

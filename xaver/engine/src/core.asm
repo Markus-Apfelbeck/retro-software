@@ -849,6 +849,12 @@ PEQH    EQU 2
         IFNDEF FPKA
         DEFINE FPKA 0
         ENDIF
+; FCKR: a node in check keeps where the checker stands from its king (its place in DIRT and ATK), in its QSEV cell: no node
+; in check reads a stand pat. A move of another piece helps only on the line of the check (DIRT equal; a knight's is 0), so
+; EVF drops the others before it asks for attackers.
+        IFNDEF FCKR
+        DEFINE FCKR 0
+        ENDIF
 ; FDP1: a move of a DEPTH 1 node goes to its quiescence child without the reduction's cells (LMRP, LMRNO): it is never
 ; reduced, so nothing is searched again, and CHILD reads no reduction for it.
         IFNDEF FDP1

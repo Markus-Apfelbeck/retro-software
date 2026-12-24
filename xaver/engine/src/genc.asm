@@ -739,13 +739,9 @@ QSEVF:  ld      hl,(MVCUR)
         ENDIF
         IF FNDI
         ASSERT  FCOLD
-ELAPS:  di
-        ld      hl,(TIMER)
-        ei
-        ld      de,(TSTART)
-        or      a
-        sbc     hl,de
-        ret
+        IF !(FCKR && MACH = 2)
+ELAPS:  ELAPSB
+        ENDIF
         ENDIF
         INCLUDE "pmk.asm"
         IF FPMK

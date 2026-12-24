@@ -134,6 +134,9 @@ SEARCH: call    NODEC
         call    CXSAFE                  ; FCXS: a check that loses the checker by exchange earns no ply
         jr      z,.sr1
         ENDIF
+        IF FCKR
+        call    CKST
+        ENDIF
         ld      hl,DEPTH                ; check extension
         inc     (hl)
 .sr1:
@@ -427,6 +430,9 @@ QS:
         call    CHKQ
         or      a
         jr      z,QSN
+        IF FCKR
+        call    CKST
+        ENDIF
         ld      a,11h                   ; in check (bit 0) | the evasion node (bit 4)
         ld      (INCHK),a
         IF FZKP
@@ -475,6 +481,9 @@ QSN:
         ENDIF
         call    CHKQ
 .qs3:   ld      (INCHK),a
+        IF FCKR
+        call    nz,CKST                 ; (CHKQ's flags; Z from .qs2)
+        ENDIF
         call    NOKILL
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
@@ -1349,47 +1358,12 @@ MVREST: MVRESTB
         IF FKPM
 ; ILLEGS: ILLEG for the search, where EVF has tested the king's moves but for castling.
         IF FEVL
-EVFT:   and     7                       ; EVF's second half: HL = 'from' on the board, C = the mover, B = the flag
-        cp      3
-        jr      nz,.n
-        ld      a,b                     ; a king: castling is ILLEG's (NZ), else the test is on 'to'
-        or      a
-        ret     nz
-        ld      b,d
-        jr      .t
-.n:     ld      a,(STM)                 ; another piece: on the king's square
-        add     a,a
-        ld      l,a
-        ld      h,PLISTH
-        ld      b,(hl)
-        ld      a,d
-        sub     b
-        add     a,77h
-        ld      l,a
-        ld      h,ATKH
-        ld      a,(hl)
-        or      a
-        ret     z                       ; 'to' is on none of his lines: it cannot help
-        ld      h,BRDH
-        ld      l,e
-.t:     ld      (hl),0                  ; the board as after the move
-        push    hl
-        ld      l,d
-        ld      a,(hl)
-        ld      (hl),c
-        push    hl
-        ld      l,b
-        ld      b,a
-        push    bc
-        ld      a,l
-        call    ATTOPP
-        pop     bc
-        pop     hl
-        ld      (hl),b
-        pop     hl
-        ld      (hl),c
-        dec     a                       ; attacked (A was 1): Z, illegal; else NZ
-        ret
+        IF FCKR && MACH = 2
+        CKSTB                           ; (EVFT in ovl.asm, ELAPS from genc.asm's gap)
+ELAPS:  ELAPSB
+        ELSE
+        EVFTB
+        ENDIF
         ELSE
 ILLEGS:
         ld      a,ixh
