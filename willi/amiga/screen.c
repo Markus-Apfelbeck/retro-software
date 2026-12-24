@@ -139,6 +139,7 @@ static void close_both(void)
 
 const Canvas *screen_open(int rows)
 {
+    static const UWord dark[20];
     struct TextAttr topaz;
     struct NewScreen ns;
     struct NewWindow nw;
@@ -154,12 +155,10 @@ const Canvas *screen_open(int rows)
     if (!rows)
         rows = (*(UByte *)(graphics + DISPLAY_FLAGS) & 5) == 1 ? 200 : 256;
 
-    /* The intro's screen has the form of the board's: it stays, dark until the board is drawn. */
+    /* The intro's screen has the form of the board's: it stays. Either screen is dark until the board is drawn. */
     find_intro();
     if (screen && window && *(short *)(screen + SCREEN_HEIGHT) == rows) {
-        static const UWord dark[20];
         ULong m;
-        call(graphics, LoadRGB4, 20, screen + SCREEN_VIEWPORT, (ULong)dark);
         call(intuition, ModifyIDCMP, EVENTS | VANILLAKEY, window, 0);
         while ((m = call(amiga_sysbase, GetMsg, 0, *(ULong *)(window + WINDOW_USERPORT), 0)) != 0)
             call(amiga_sysbase, ReplyMsg, 0, 0, m);
@@ -196,6 +195,7 @@ const Canvas *screen_open(int rows)
         return 0;
     }
 have_both:
+    call(graphics, LoadRGB4, 20, screen + SCREEN_VIEWPORT, (ULong)dark);
     bitmap = *(ULong *)(*(ULong *)(window + WINDOW_RPORT) + RPORT_BITMAP);
     for (i = 0; i < 4; i++)
         picture.plane[i] = *(UByte **)(bitmap + BITMAP_PLANES + 4 * i);
