@@ -752,6 +752,15 @@ CHKQ:
         sub     c
         add     a,77h
         ld      l,a
+        IF FKPM
+        ld      h,DIRTH
+        ld      a,(hl)
+        or      a
+        ret     z                       ; no line (most moves)
+        ld      b,a                     ; B = the step from the king
+        ld      h,ATKH
+        ld      d,(hl)                  ; D = 60h rank/file, 50h diagonal
+        ELSE
         ld      h,ATKH
         ld      d,(hl)                  ; D = 60h rank/file, 50h diagonal, else 0
         ld      h,DIRTH
@@ -759,6 +768,7 @@ CHKQ:
         or      a
         ret     z
         ld      b,a                     ; B = the step from the king
+        ENDIF
         ld      h,BRDH
         ld      l,c
 .w2:    ld      a,l
@@ -774,7 +784,7 @@ CHKQ:
         ld      e,a                     ; the first piece: an enemy slider of the
         ld      a,(STM)                 ; line's kind?
         xor     8
-        bit     5,d
+.knd:   bit     5,d                     ; (ILLEG joins with FKPM)
         jr      z,.diag
         or      6
         ld      b,a
@@ -804,7 +814,15 @@ CHKQ:
 ;   Out:      NZ: illegal (the move must be taken back); Z: legal.
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
+        IF FKPM
+ILLEG:  ld      a,ixh
+        and     7
+        cp      3
+        jp      z,ILKG
+ILNK:   ld      a,(STM)                 ; after MAKE: the opponent
+        ELSE
 ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
+        ENDIF
         ld      (ATBY),a
         xor     8
         add     a,a
@@ -814,13 +832,40 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         ld      a,ixl
         or      a
         jp      m,ILFULL                ; en passant
+        IF !FKPM
         ld      a,ixh
         and     7
         cp      3
         jr      z,ILFULL                ; king move
+        ENDIF
         ld      a,(INCHK)
         and     1
         jr      nz,ILFULL               ; was in check
+        IF FKPM
+        ASSERT  F88
+        ld      a,(MFROM)
+        sub     c
+        add     a,77h
+        ld      l,a
+        ld      h,DIRTH
+        ld      a,(hl)
+        or      a
+        ret     z                       ; the vacated square is on no line
+        ld      b,a
+        ld      h,ATKH
+        ld      d,(hl)                  ; D = the line's kind, as in CHKQ
+        ld      h,BRDH
+        ld      l,c
+.walk:  ld      a,l
+        add     a,b
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        jr      z,.walk
+        ld      e,a                     ; the first piece on the line: a slider of its kind?
+        ld      a,(ATBY)
+        jp      CHKQ.knd
+        ELSE
         ld      a,(MFROM)
         sub     c
         add     a,77h
@@ -867,6 +912,7 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         jp      z,AKYES
 .ok:    xor     a
         ret
+        ENDIF
 ILFULL: ld      a,c
         jp      ATTKD
 

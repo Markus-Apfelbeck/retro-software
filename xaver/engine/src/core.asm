@@ -822,6 +822,12 @@ PEQH    EQU 2
         IFNDEF FEVK
         DEFINE FEVK 0
         ENDIF
+; FKPM: a king move is tested before MAKE, with the king off its square, by the attack test ILLEG made after it. An
+; illegal one is never made (they were 18 % of all makes), a legal one is not tested again (ILLEGS). Castling stays with
+; ILLEG. Same moves searched in the same order, as with FEVF.
+        IFNDEF FKPM
+        DEFINE FKPM 0
+        ENDIF
 ; FZMV: MAKE's key a byte at a time from memory to memory, both squares of the mover in one pass, the side's term as a
 ; constant; a subroutine (ZKX) for the rarer terms. Same keys.
         IFNDEF FZMV

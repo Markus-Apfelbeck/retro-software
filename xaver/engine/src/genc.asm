@@ -647,6 +647,9 @@ EVF:    ld      e,(hl)                  ; E = from
         ld      a,(hl)
         or      a
         ret     m                       ; e.p. (NZ)
+        IF FKPM
+        ld      b,a                     ; (the flag)
+        ENDIF
         ld      h,BRDH
         ld      l,e
         ld      a,(hl)
@@ -665,9 +668,29 @@ EVF:    ld      e,(hl)                  ; E = from
         ld      a,(hl)
         or      a
         ret
+        IF FKPM
+.nz:    ld      a,b                     ; castling: NZ, ILLEG's
+        or      a
+        ret     nz
+        ld      b,(hl)                  ; the king off his square, so that he does not shade 'to' behind him
+        ld      (hl),a
+        push    bc
+        push    hl
+        ld      a,d
+        call    ATTOPP
+        pop     hl
+        pop     bc
+        ld      (hl),b
+        dec     a                       ; attacked (A was 1): Z, else NZ
+        ELSE
 .nz:    or      a                       ; (A = 3)
+        ENDIF
         ret
 ; QSEVF (FEVF): QSPRN's move in check: skipped when EVF finds it illegal, else made.
+        IF FKPM
+QSKG:   dec     e                       ; E = the attacker's rank: 1 a king
+        jp      nz,SRQMK
+        ENDIF
 QSEVF:  ld      hl,(MVCUR)
         call    EVF
         jp      z,SRNEXT

@@ -559,9 +559,19 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         ENDIF
 SRMK:
         IF FEVF
+        IF FKPM
+        ld      hl,(MVCUR)              ; FKPM: a king move, whether in check or not
+        ld      l,(hl)
+        ld      h,BRDH
+        ld      a,(hl)
+        and     7
+        cp      3
+        jr      z,.ev
+        ENDIF
         ld      a,(INCHK)               ; FEVF: in check, a move that cannot be legal is skipped unmade
         rra
         jr      nc,.ev9
+.ev:
         ld      hl,(MVCUR)
         call    EVF
         jp      z,SRNEXT
@@ -586,7 +596,11 @@ SRMK:
         ld      hl,(MCAP)               ; the record's last word: the victim
         push    hl
         ENDIF
+        IF FKPM
+        call    ILLEGS
+        ELSE
         call    ILLEG
+        ENDIF
         jp      nz,SRSKIP
         ld      hl,LEGAL
         inc     (hl)
@@ -1102,7 +1116,11 @@ QSPRN:  ld      a,(INCHK)
         ld      l,a
         ld      a,(hl)
         cp      e
+        IF FKPM
+        jp      nc,QSKG                 ; the victim is worth as much or more: searched (a king: if he may)
+        ELSE
         jp      nc,SRQMK                 ; the victim is worth as much or more: searched
+        ENDIF
         ld      hl,(MVCUR)
         inc     l
         ld      a,(hl)                  ; A = to
@@ -1150,7 +1168,11 @@ SRQMK:
         ld      hl,(MCAP)
         push    hl
         ENDIF
+        IF FKPM
+        call    ILLEGS
+        ELSE
         call    ILLEG
+        ENDIF
         jp      nz,SRSKIP
         ld      hl,LEGAL
         inc     (hl)
@@ -1215,6 +1237,24 @@ MVREST: MVRESTB
         ENDIF
         IF FSEEF && MACH != 2
         SEEXB
+        ENDIF
+        IF FKPM
+; ILLEGS: ILLEG for the search, where EVF has tested the king's moves but for castling.
+ILLEGS: ld      a,ixh
+        and     7
+        cp      3
+        jp      nz,ILNK
+        ld      a,ixl
+        or      a
+        ret     z                       ; (A = 0)
+ILKG:   ld      a,(STM)
+        ld      (ATBY),a
+        xor     8
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      a,(hl)
+        jp      ATTKD
         ENDIF
 SRCUT:  call    KILUPD                  ; beta cut-off
         IF FTT
