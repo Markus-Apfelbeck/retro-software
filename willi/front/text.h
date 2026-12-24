@@ -63,7 +63,10 @@
     T(HELP_8, "engine white / black / none") \
     T(HELP_9, "gambits off / sometimes / often") \
     T(HELP_10, "sound on / off     music on / off") \
-    T(HELP_11, "fen ...     a position")
+    T(HELP_11, "fen ...     a position") \
+    T(ABOUT_1, "Release %s, engine %s.") \
+    T(ABOUT_2, "NN64: a neural network with 64 sums") \
+    T(ABOUT_3, "for each side judges the positions.")
 
 /* The long ones. No program holds this list: makefront.py packs it with the gambits' texts (front_long()). */
 #define LONG_TEXTS(T) \

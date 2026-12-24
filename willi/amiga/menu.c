@@ -9,6 +9,7 @@
 #include <string.h>
 #include "view.h"
 #include "menu.h"
+#include "version.h"
 #include "../front/front.h"
 
 #define START "RNBQKBNRPPPPPPPP                                pppppppprnbqkbnr"
@@ -193,14 +194,19 @@ static void gambits(void)
 static void keys(void)
 {
     Panel p;
+    char about[48];
     int i;
     memset(&p, 0, sizeof p);
     p.title = text(TXT_KEYS);
     for (i = 0; i < 11; i++)
         p.label[i + (i > 2)] = text(TXT_HELP_1 + i);
-    p.label[13] = text(TXT_BACK_TO_GAME);
-    p.rows = 14;
-    p.chosen = 13;
+    sprintf(about, text(TXT_ABOUT_1), RELEASE, ENGINE);
+    p.label[13] = about;
+    p.label[14] = text(TXT_ABOUT_2);
+    p.label[15] = text(TXT_ABOUT_3);
+    p.label[16] = text(TXT_BACK_TO_GAME);
+    p.rows = 17;
+    p.chosen = 16;
     choose(&p);
 }
 

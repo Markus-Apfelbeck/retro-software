@@ -102,6 +102,7 @@
 #include "tt.h"
 #include "view.h"
 #include "menu.h"
+#include "version.h"
 #include "book.h"
 #include "../front/front.h"
 #ifdef WILLI_AMIGA
@@ -1272,7 +1273,7 @@ static int cmd_play(int argc, char **argv)
     if (table_kb >= WILLI_TT_KB && strcmp(book, "off") != 0)    /* the last to ask for memory: the program can do without it */
         no_book = book_open(book);
     if (!drawn)
-        printf("CalcSim Chess Amiga 500, engine Willi II.5 light\n"
+        printf("CalcSim Chess Amiga 500 " RELEASE ", engine " ENGINE "\n"
                "White: capital letters. Black: small letters, marked.\n"
                "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
                "engine white|black|none, book on|off, position, board, quit,\n"

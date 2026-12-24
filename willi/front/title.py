@@ -7,6 +7,8 @@ picture() returns 256 rows of 320 inks from 0 to 15; what matters lies in rows 2
 The men are pieces.py's shapes at a larger size, with their light spread over more tones by an ordered pattern. A machine's own
 script turns the inks into its picture (amiga/intro_data.py). All drawn by numbers here; our own code, MIT licence.
 """
+import os
+import re
 import sys
 
 import fontread
@@ -77,7 +79,41 @@ def text(p, s, x, y, ink, k=1):
     return x
 
 
-BAR = (196, 206, 100, 2)                                # x, y, width, height: how much of the program has come from the disk
+# The sign the board's text face does not have, on its nine rows.
+COPYRIGHT = ["..#####..", ".#.....#.", "#..###..#", "#.#...#.#", "#.#.....#", "#.#...#.#", "#..###..#", ".#.....#.", "..#####.."]
+
+
+def line(p, s, x, y, ink):
+    """A line of small text on the squares: the points around each letter are dark, so that the squares' dots leave it alone."""
+    q = [[0] * W for _ in range(H)]
+    if s[0] == "\u00a9":
+        for r, row in enumerate(COPYRIGHT):
+            for c, v in enumerate(row):
+                q[y + r][x + c] = v == "#"
+        text(q, s[1:], x + 9, y, 1)
+    else:
+        text(q, s, x, y, 1)
+    for r in range(y - 1, y + 10):
+        for c in range(x - 1, W - 1):
+            if q[r][c]:
+                p[r][c] = ink
+            elif any(q[r + j][c + i] for j in (-1, 0, 1) for i in (-1, 0, 1)):
+                p[r][c] = GROUND
+
+
+LEFT = 184                                              # the writing's left edge
+BAR = (LEFT, 206, 100, 2)                                # x, y, width, height: how much of the program has come from the disk
+
+
+def named(what):
+    """RELEASE or ENGINE from amiga/version.h, their one place."""
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amiga", "version.h")) as f:
+        return re.search(r'^#define %s "(.*)"$' % what, f.read(), re.M).group(1)
+
+
+LINES = [("Release %s," % named("RELEASE"), 140, DIM), ("driven by " + named("ENGINE"), 151, DIM),
+         ("We get better", 172, WHITE), ("with every game", 183, WHITE),
+         ("\u00a9 2026 by Markus Apfelbeck", 215, DIM)]
 
 
 def picture():
@@ -85,9 +121,11 @@ def picture():
     board(p)
     man(p, "knight", 142, 178, 104, STEEL, 4, .8)
     man(p, "king", 82, 218, 172, IVORY, 6, .9)
-    text(p, "CalcSim", 196, 74, WHITE, 2)
-    text(p, "Chess", 196, 96, WHITE, 2)
-    text(p, "Amiga 500", 197, 122, GOLD)
+    text(p, "CalcSim", LEFT, 74, WHITE, 2)
+    text(p, "Chess", LEFT, 96, WHITE, 2)
+    text(p, "Amiga 500", LEFT + 1, 122, GOLD)
+    for s, y, ink in LINES:
+        line(p, s, LEFT + 1, y, ink)
     x, y, w, h = BAR
     for j in range(h):
         p[y + j][x:x + w] = [FIELD2] * w
