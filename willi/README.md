@@ -230,7 +230,7 @@ The disk runs on Kickstart 1.3 and on KickSlopStart, the free Kickstart. At the 
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
 
-The drawn board has sixteen colours and takes 40 KB of chip memory while it stands, the sounds 15 KB. Nothing moves and no
+The drawn board has sixteen colours and takes 40 KB of chip memory while it stands, the sounds 8 KB. Nothing moves and no
 handler runs while the engine thinks; a sound that has begun is played by Paula alone. The figures are in `CHANGELOG.md`.
 
 **Gambits.** `front/gambits.txt` has 30 gambits with what is given and what is gained. Each line was checked with
@@ -243,8 +243,9 @@ a move on a host, no book). In those games only three of the 30 came about to th
 Gambit and the Budapest Gambit.
 
 **The start.** The disk runs `c/intro`, which shows the title and plays the tune while it reads `c/willi.pak`, the
-packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 21.0 s after power-on on
-Kickstart 1.3, 23.0 s without the intro and with the smaller program of 23 Dec 2026; on KickSlopStart 26.0 s and 22.5 s.
+packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 35.5 s after power-on on
+Kickstart 1.3, against 41.5 s for the same engine with the old board and no intro. The intro gives its memory back, and its screen
+becomes the board's: with the board open, 47,200 bytes stay free beside the table of 256 KB, 33,272 of them in one block.
 
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of

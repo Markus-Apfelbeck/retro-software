@@ -26,18 +26,19 @@ Same nodes: the search and the evaluation are untouched, the signatures are the 
 - **After every key** only what has changed is drawn, so lines typed fast are read as fast as before.
 - The texts of the board are in one table (`front/text.h`), ready for other languages.
 
-Measured on the A500 model with Kickstart 1.3, against the program of 23 Dec 2026 (base `d151bebc`):
+Measured on the A500 model with Kickstart 1.3, against the same engine with the old board (commit `b95d48e`):
 
-| Measurement | before | with the new front end |
+| Measurement | old board | new front end |
 |---|---|---|
-| `willi bench 4` at the prompt, 19,612 nodes, ef66c9a5 | 62.54 s | 62.52 s |
-| `willi benchnodes 5000` at the prompt, 45,246 nodes, fc019942 | 152.64 s | 152.66 s |
-| ten positions on the drawn board, 15 s a move | 41,922 nodes | 41,858 nodes |
-| the same ten to depth 5, 34,976 nodes | 114.84 s | 114.92 s |
+| `willi bench 4` at the prompt, 16,386 nodes, cf8ddae6 | 43.26 s | 43.20 s |
+| `willi benchnodes 5000` at the prompt, 45,244 nodes, 40d63b8e | 120.52 s | 120.46 s |
+| ten positions on the drawn board, 15 s a move | 51,719 nodes in 150.76 s | 51,624 nodes in 150.52 s |
+| the same ten to depth 5, 34,607 nodes | 91.54 s | 91.60 s |
 
-The engine looks at the clock every 32 nodes: at 15 s a move, eight of the ten positions give the same count and two give
-32 nodes fewer. While the drawn board stands, 67.6 KB less memory is free than before; the position table keeps its 256 KB.
-The engine's reply is on the board and in the mailbox 0.1 to 0.5 s after the search (0.1 s or less before), which is the piece's way
+The engine looks at the clock every 32 nodes: at 15 s a move seven of the ten positions give the same count and three give
+one step fewer.
+While the board stands, 47.2 KB are free beside the position table of 256 KB (87.3 KB with the old board).
+The engine's reply is on the board and in the mailbox 0.1 to 0.9 s after the search (0.1 s or less before), which is the piece's way
 across the board; the search's own time does not include it.
 
 ## Willi III.3, 22 Dec 2026
