@@ -22,9 +22,6 @@
         IFNDEF  NMARG
         DEFINE  NMARG 75
         ENDIF
-        IFNDEF  NETSEG
-        DEFINE  NETSEG 12               ; the segment of the routine; the rows' are in the two before it
-        ENDIF
         IFNDEF  FBKR
         DEFINE  FBKR 0                  ; 1: a king alone against mating material is not the network's (NBARE)
         ENDIF
@@ -150,7 +147,7 @@ NASK:   ld      hl,(UNDOP)
         jp      EVNET
 
 ; NCALL: DE = the network's value, White's view, in centipawns; B plies wait, C = the level
-NCALL:  ld      a,NETSEG
+NCALL:  ld      a,0                     ; (NDATA) the routine's segment
         out     (0FEh),a
         ld      a,b
         call    NETV
@@ -419,7 +416,7 @@ NEAR:   or      a
         ret
 
 ; NSTART: level 0, before the first iteration: its sums from the board, its value
-NSTART: ld      a,NETSEG
+NSTART: ld      a,(NCALL + 1)
         out     (0FEh),a
         ld      hl,BRDH << 8
         ld      de,NETBRD
@@ -431,6 +428,38 @@ NSTART: ld      a,NETSEG
         ld      (NROOT),de
         ret
 NROOT:  DW      0
+
+; NDATA: ENG_DATA for the network's files (api.asm): A = the file - 1, 4 and 5 the rows, 6 the routine; B = 0 ask, 1 loaded
+NDATA:  sub     4
+        ret     c                       ; id 4: the table sets are not this engine's
+        cp      3
+        ccf
+        ret     c
+        ld      e,c                     ; E = page 1's segment
+        ld      c,a
+        call    SEGIX
+        ret     c
+        ld      hl,NETV
+        dec     b
+        ret     nz                      ; (NC)
+        bit     1,c
+        ret     z
+        ld      (NCALL + 1),a
+        ld      b,a
+        ld      c,0
+        call    SEGIX
+        push    af
+        inc     c
+        call    SEGIX
+        ld      d,a
+        ld      a,b
+        di
+        out     (0FEh),a
+        pop     af
+        call    NETI
+        call    UIMAP0
+        or      a
+        ret
 ; what a move gains for White that takes the man, by his code, centipawns
         IF LOW $ > 0E0h
         ALIGN   256
