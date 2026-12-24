@@ -1,0 +1,58 @@
+/* window.rc -- the menu and the keys of CalcSim Chess for Windows NT 4.0. Our own work, MIT licence. */
+#include <windows.h>
+#include "window.h"
+
+ID_MENU MENU
+BEGIN
+    POPUP "&Game"
+    BEGIN
+        MENUITEM "&New Game\tCtrl+N", CM_NEW
+        MENUITEM "&Open...\tCtrl+O", CM_OPEN, GRAYED
+        MENUITEM "&Save As...\tCtrl+S", CM_SAVE, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", CM_EXIT
+    END
+    POPUP "&Move"
+    BEGIN
+        MENUITEM "&Take Back\tCtrl+Z", CM_BACK
+        MENUITEM "Move &Now\tCtrl+M", CM_NOW, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "You Play &White", CM_SIDE_WHITE, GRAYED
+        MENUITEM "You Play &Black", CM_SIDE_BLACK, GRAYED
+        MENUITEM "Two &Players", CM_SIDE_BOTH, CHECKED
+    END
+    POPUP "&Level"
+    BEGIN
+        MENUITEM "&2 Seconds a Move", CM_LEVEL, GRAYED
+        MENUITEM "&5 Seconds a Move", CM_LEVEL + 1, GRAYED
+        MENUITEM "&15 Seconds a Move", CM_LEVEL + 2, GRAYED
+        MENUITEM "&1 Minute a Move", CM_LEVEL + 3, GRAYED
+        MENUITEM "&3 Minutes a Move", CM_LEVEL + 4, GRAYED
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Flip Board\tCtrl+F", CM_FLIP
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About CalcSim Chess...", CM_ABOUT
+    END
+END
+
+ID_PROMOTION MENU
+BEGIN
+    POPUP "x"
+    BEGIN
+        MENUITEM "&Queen", CM_PROMOTE + 5
+        MENUITEM "&Rook", CM_PROMOTE + 4
+        MENUITEM "&Bishop", CM_PROMOTE + 3
+        MENUITEM "K&night", CM_PROMOTE + 2
+    END
+END
+
+ID_KEYS ACCELERATORS
+BEGIN
+    "N", CM_NEW, VIRTKEY, CONTROL
+    "Z", CM_BACK, VIRTKEY, CONTROL
+    "F", CM_FLIP, VIRTKEY, CONTROL
+END
