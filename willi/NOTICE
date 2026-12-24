@@ -25,7 +25,15 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
    tools/kpk_c.py); build.sh generates it again and compares it byte for byte. Its counts agree
    with those H. G. Muller published for his KPK generator (TalkChess, 21 March 2013).
 
-5. Clean room
+5. The opening book of the A500 program
+
+   amiga/willi.book was made with Stockfish 19 (the Stockfish developers, GPL v3), run as a
+   separate program over UCI: the moves and their scores are its answers to the positions that
+   tools/book/makebook.py asked about. No code, network file or table of Stockfish is in this
+   folder. The names and moves in tools/book/theory.txt and gambits.txt are general opening
+   theory, written down for this book. No other program's opening book was used.
+
+6. Clean room
 
    No other chess program's source was read in writing Willi: not GNU Chess (which NeXT's
    Chess.app is built on), not Crafty, not Stockfish, not any program Willi has played. Other

@@ -225,6 +225,20 @@ The disk runs on Kickstart 1.3 and on KickSlopStart, the free Kickstart. At the 
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
 
+**The opening book.** The disk carries a book, `s/willi.book` (@BYTES@ bytes; `amiga/willi.book`), which the program
+reads into chip memory at its start and asks before each of its moves (`amiga/book.c`). It is a set of
+@POSITIONS@ positions with @MOVES@ moves, found by the engine's own position key, so a game that comes to one of
+them by another order of moves is in the book too; where a position has several moves, one is drawn by
+weight. A move from the book is played at once and costs no search. `book off` and `book on` switch it, `willi play
+-b off` starts without it, `seed N` makes its choices repeatable, and a disk without the file gives
+the program as it was. `bench`, `benchnodes` and `nps` never use it.
+The book was made for this program with Stockfish 19, run as a program over UCI: it proposed the moves
+and scored every position (`tools/book/makebook.py` has the rules, `tools/book/scores.json.gz` and
+`checks.json.gz` the scores). The replies it prepares for are Stockfish's best ones and those that
+`tools/book/theory.txt` and `gambits.txt` name from general opening theory. It contains no other program's book.
+`tools/book/book.lines` is the book in readable form; `build.sh` packs it again and compares, and
+`tools/book/provebook.py` checks its properties.
+
 The drawn board's screen takes 31 KB of chip memory while it stands. It costs the search no time that can be
 measured: 30 s from the start position gave 6,912 nodes on KickSlopStart and 6,880 on Kickstart 1.3, with it
 and without it. The whole board is drawn in 0.33 s and 0.18 s, a square with its piece in 6 ms and 4 ms (22 Dec

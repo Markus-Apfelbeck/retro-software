@@ -14,8 +14,9 @@ Stockfish 19 to depth DEPTH with the MULTIPV best moves, one thread, 32 MB of ta
 that a score does not depend on what was searched before.
   * Where the program is to move, the book takes the moves within a margin of the best, the more of them the earlier in
     the game (own_rule), each valued by the search of the position it leads to and drawn in play by a weight that
-    falls with its loss. A move is refused if that value is below FLOOR for the program, or if a reply of the
-    opponent in the tree leaves the program no move above FLOOR.
+    falls with its loss. A move below FLOOR for the program is taken only if the position holds nothing better by
+    more than NEAR (after 1.e4 e5 2.Nf3 Black's best is -39 already), and none below SINK, nor one after which a
+    reply of the opponent in the tree leaves the program nothing above REFUTED.
   * Where the opponent is to move, the replies are Stockfish's best ones, the replies of general theory and the gambits,
     mixed by SHARE. The product of the shares along the way is the chance to come to a position; the positions
     are searched in the order of that chance, and the book ends where it falls below a limit, which is chosen so that
@@ -25,7 +26,9 @@ A position reached by two orders of moves is one position, with the chances of b
 gather searches what the tree asks for and appends each result to --scores (one JSON line each), until the book has
 --entries moves or the time is up; it can be stopped and started. check searches the position after every move of the
 book once more, alone and deeper (CHECK_DEPTH). build writes the book as "FEN;move;weight" lines for booktool pack; with
---checks a move below CHECK_FLOOR in the deeper search is left out. build needs no Stockfish.
+--checks the deeper value of a move takes the place of the first one, and the rules are applied to it. build also
+takes out the moves by which a game inside the book could come round to a position it had (circles).
+build needs no Stockfish.
 
 Our own code, MIT licence.
 """
@@ -45,17 +48,20 @@ import chess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEPTH, MULTIPV, CHECK_DEPTH = 16, 4, 18
-FLOOR, CHECK_FLOOR = -35, -40           # centipawns for the program; the first two plies of the game: 5 lower
+FLOOR, NEAR, SINK, REFUTED = -30, 5, -46, -55     # centipawns, from the program's side
 GAMBIT = 4e-4
 SHARE = {"stockfish": 0.45, "theory": 0.30, "gambit": 0.25}
 MAX_PLY = 30
 START = chess.Board().epd()
 
-# White's first move and Black's answers to the two main ones are set by hand, for variety; their values are checked
-# as every other move's. (epd: {move: weight})
+# The first moves are set by hand, for variety; their values are checked as every other move's. The weights after 1.e4
+# follow 1,200 pairs of trial games of the program at the A500's nodes a move, a trial book against no book: with Black it
+# scored 0.61 after 1...c6, 0.49 after 1...c5, 0.47 after 1...e6, 0.39 after 1...e5 (0.32 with 2...d6, now left out).
+# (the moves before: {move: weight})
 FIRST = {
     (): {"e2e4": 12, "d2d4": 12, "c2c4": 4, "g1f3": 4},
-    ("e2e4",): {"e7e5": 10, "c7c5": 6, "e7e6": 6, "c7c6": 6},
+    ("e2e4",): {"c7c6": 14, "c7c5": 6, "e7e6": 5, "e7e5": 4},
+    ("e2e4", "e7e5", "g1f3"): {"b8c6": 8, "g8f6": 8},
     ("d2d4",): {"d7d5": 8, "g8f6": 10},
 }
 
@@ -118,7 +124,8 @@ def read_json(path):
 class Tree:
     """The book as far as the scores go: self.moves {epd: {uci: (value, weight)}}, self.wanted [(chance, epd)]."""
 
-    def __init__(self, scores, checks, theory, gambits, limit):
+    def __init__(self, scores, checks, theory, gambits, limit, cut=()):
+        self.cut = cut                  # {(epd, move)}: moves taken out because of a circle
         self.scores, self.checks, self.theory, self.gambits, self.limit = scores, checks, theory, gambits, limit
         self.moves, self.chance, self.ply, self.colour, self.refused = {}, {}, {}, {}, 0
         self.wanted = collections.defaultdict(float)
@@ -139,10 +146,6 @@ class Tree:
             return -self.checks[after][0][1]
         return -self.scores[after][0][1] if after in self.scores and self.scores[after] else None
 
-    def floor(self, epd, uci, ply):
-        base = CHECK_FLOOR if Position.step(epd, uci) in self.checks else FLOOR
-        return base - (5 if ply < 2 else 0)
-
     def replies(self, epd):
         parts = {}
         pv = self.scores[epd]
@@ -159,14 +162,14 @@ class Tree:
                 out[u] += SHARE[n] / whole * w / s
         return out
 
-    def refuted(self, epd, uci, ply):
+    def refuted(self, epd, uci):
         """does a reply in the tree leave the program below the floor?"""
         after = Position.step(epd, uci)
         if after not in self.scores:
             return False
         for u in self.replies(after):
             nxt = self.scores.get(Position.step(after, u))
-            if nxt and nxt[0][1] < FLOOR - 10:
+            if nxt and nxt[0][1] < REFUTED:
                 return True
         return False
 
@@ -201,7 +204,7 @@ class Tree:
             pv = self.scores[epd]
             ask = [u for u, s in pv if s >= pv[0][1] - margin - 5][:most + 1] if pv else []
             if most == 1:
-                ask = ask[:1] if self.good(epd, ask[:1], ply) else [u for u, s in pv if s >= pv[0][1] - 20][:3]
+                ask = ask[:1] if self.good(epd, ask[:1]) else [u for u, s in pv if s >= pv[0][1] - 20][:3]
         have, missing = {}, False
         for u in ask:
             if chess.Move.from_uci(u).promotion:
@@ -210,7 +213,7 @@ class Tree:
             if v is None:
                 self.wanted[Position.step(epd, u)] = max(self.wanted[Position.step(epd, u)], p)
                 missing = True
-            elif v < self.floor(epd, u, ply) or self.refuted(epd, u, ply):
+            elif v < SINK or (epd, u) in self.cut or self.refuted(epd, u):
                 self.refused += 1
             else:
                 have[u] = v
@@ -220,7 +223,8 @@ class Tree:
         if epd in self.first:
             weight = {u: self.first[epd][u] for u in have}
         else:
-            keep = sorted((u for u in have if have[u] >= best - margin), key=lambda u: (-have[u], u))[:most]
+            low = min(FLOOR, best - NEAR)
+            keep = sorted((u for u in have if have[u] >= max(best - margin, low)), key=lambda u: (-have[u], u))[:most]
             weight = {u: max(1, round(12 * math.exp((have[u] - best) / 10))) for u in keep}
         if epd not in self.moves:
             self.moves[epd] = {u: (have[u], w) for u, w in weight.items()}
@@ -229,10 +233,10 @@ class Tree:
         s = sum(weight.values())
         return {u: w / s for u, w in weight.items()}
 
-    def good(self, epd, moves, ply):
+    def good(self, epd, moves):
         for u in moves:
             v = self.value(epd, u)
-            if v is not None and (v < self.floor(epd, u, ply) or self.refuted(epd, u, ply)):
+            if v is not None and (v < SINK or (epd, u) in self.cut or self.refuted(epd, u)):
                 return False
         return True
 
@@ -314,13 +318,48 @@ def late(until):
     return 0 <= (now.hour * 60 + now.minute) - (h * 60 + m) < 720
 
 
-def limit_for(scores, checks, theory, gambits, entries):
+def circle(tree):
+    """a move of the book by which a game can come back to a position it has had, or None"""
+    after = {}
+    for epd, moves in tree.moves.items():
+        for u in moves:
+            b = chess.Board(Position.step(epd, u) + " 0 1")
+            for m in list(b.legal_moves):
+                if b.is_irreversible(m):
+                    continue
+                b.push(m)
+                if b.epd() in tree.moves:
+                    after.setdefault(epd, []).append((u, b.epd()))
+                b.pop()
+    state = {}
+    for root in sorted(after):
+        if root in state:
+            continue
+        state[root], path = 1, [(root, iter(after[root]), None)]
+        while path:
+            epd, it, _ = path[-1]
+            for u, n in it:
+                if state.get(n) == 1:   # the circle is the path from n to here; its rarest position gives way
+                    i = [x[0] for x in path].index(n)
+                    ring = [(path[k][0], path[k + 1][2]) for k in range(i, len(path) - 1)] + [(epd, u)]
+                    return min(ring, key=lambda x: (tree.chance[x[0]], x))
+                if n not in state and n in after:
+                    state[n] = 1
+                    path.append((n, iter(after[n]), u))
+                    break
+            else:
+                state[epd] = 2
+                path.pop()
+    return None
+
+
+def limit_for(scores, checks, theory, gambits, entries, cut=()):
     """the largest tree of at most `entries` moves"""
     lo, hi = 1e-7, 1.0
     tree = None
     for _ in range(18):
         mid = math.sqrt(lo * hi)
-        t = Tree(scores, checks, theory, gambits, mid)
+        t = Tree(scores, checks, theory, gambits, mid, cut)
         if t.entries() > entries:
             lo = mid
         else:
@@ -362,7 +401,7 @@ def main():
                 a.entries), flush=True)
             if not want or full >= a.entries:
                 break
-            search_all([e for e, _ in want[:max(8 * a.jobs, len(scores) // 25)]], a.stockfish, a.jobs, DEPTH, MULTIPV, sink, engines)
+            search_all([e for e, _ in want[:max(8 * a.jobs, min(200, len(scores) // 25))]], a.stockfish, a.jobs, DEPTH, MULTIPV, sink, engines)
         return 0
 
     if a.what == "check":
@@ -383,7 +422,13 @@ def main():
             search_all(list(dict.fromkeys(todo))[:300], a.stockfish, a.jobs, CHECK_DEPTH, 1, sink2, engines)
         return 0
 
-    t = limit_for(scores, checks, theory, gambits, a.entries)
+    cut = set()
+    while True:
+        t = limit_for(scores, checks, theory, gambits, a.entries, cut)
+        c = circle(t)
+        if not c:
+            break
+        cut.add(c)
     with open(a.out, "w", encoding="utf-8") as f:
         for epd in sorted(t.moves):
             for u, (v, w) in sorted(t.moves[epd].items()):
@@ -391,6 +436,7 @@ def main():
     plies = collections.Counter()
     for e, m in t.moves.items():
         plies[t.ply[e]] += len(m)
+    print("makebook: %d moves taken out because of circles" % len(cut))
     print("makebook: %d positions, %d moves (%d positions with a choice), chance down to %.1e; moves at each ply: %s" % (
         len(t.moves), t.entries(), sum(len(m) > 1 for m in t.moves.values()), t.limit,
         " ".join("%d:%d" % x for x in sorted(plies.items()))))
