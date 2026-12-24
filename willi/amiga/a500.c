@@ -38,6 +38,9 @@
  *   engine C          the engine plays white, black or none (two players); it moves at once
  *                     if it is to move
  *   time S, depth D   seconds a move (depth 0), or a fixed depth
+ *   average on|off    the seconds a move are an average (on: clear moves save time, hard ones may take up to three
+ *                     times S out of what was saved, never more than S times the moves played), or the same for
+ *                     every move (off)
  *   position          the position as FEN
  *   board, quit
  *
@@ -296,6 +299,7 @@ static int cmd_mem(void)
 static int engine_side = BLACK;        /* WHITE, BLACK, or 2: neither */
 static long move_ms = 15000;
 static int fixed_depth = 0;
+static int average_time = 1;            /* "average on": the time bank (c/search.c) in the game's searches */
 static int over = 0;
 
 /* What the drawn board shows besides the position. */
@@ -487,7 +491,9 @@ static void engine_move(void)
         note[0] = 0;
     }
     t = now_ms();
+    search_options.time_bank = average_time;    /* only here: the bench and nps commands have fixed limits */
     think(&board, &lim, &res);
+    search_options.time_bank = 0;
     t = now_ms() - t;
     if (drawn)
         view_forget_clicks();
@@ -578,6 +584,8 @@ static int command(char *line)
     } else if (strncmp(line, "time ", 5) == 0 && atol(line + 5) > 0) {
         move_ms = atol(line + 5) * 1000L;
         fixed_depth = 0;
+    } else if (strcmp(line, "average on") == 0 || strcmp(line, "average off") == 0) {
+        average_time = line[9] == 'n';
     } else if (strncmp(line, "depth ", 6) == 0 && atoi(line + 6) > 0) {
         fixed_depth = atoi(line + 6);
     } else if (strcmp(line, "go") == 0) {
