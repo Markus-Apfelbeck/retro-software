@@ -127,9 +127,10 @@ def main():
     # the intro: a program of its own, which shows the title while it loads c/willi
     d = os.path.join(out, "obj-intro")
     os.makedirs(d, exist_ok=True)
-    iobjs = [os.path.join(d, n + ".o") for n in ("start", "intro", "sound")]
-    sh([a.cc, "-m68000", "-c", "-Wa,--register-prefix-optional", os.path.join(HERE, "intro.s"), "-o", iobjs[0]])
-    for n, o in zip(("intro", "sound"), iobjs[1:]):
+    iobjs = [os.path.join(d, n + ".o") for n in ("start", "intro", "sound", "mulsi3")]
+    for n, o in (("intro.s", iobjs[0]), ("mulsi3.s", iobjs[3])):
+        sh([a.cc, "-m68000", "-c", "-Wa,--register-prefix-optional", os.path.join(HERE, n), "-o", o])
+    for n, o in zip(("intro", "sound"), iobjs[1:3]):
         sh([a.cc] + ENGINE_FLAGS[:2] + run.COMMON + ["-std=gnu89", "-Os", "-DTUNE_ONLY", "-I" + HERE, "-c", os.path.join(HERE, n + ".c"), "-o", o])
     ielf, ielf2, intro = (os.path.join(out, n) for n in ("intro.elf", "intro-moved.elf", "intro"))
     ilink = [os.path.join(HERE, "link-intro.ld") if x.endswith("link.ld") else x for x in link]
