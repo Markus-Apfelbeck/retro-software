@@ -255,11 +255,19 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      a,(ATBY)                ; rooks and queens: code AND 0Eh = colour + 6
         or      6
         ld      b,a
+        IF FRI1
+        call    RAYOR
+        ELSE
         ld      d,01h
         call    RAYO
+        ENDIF
         ret     nz
+        IF FRI1
+        call    RAYOL
+        ELSE
         ld      d,0FFh
         call    RAYO
+        ENDIF
         ret     nz
         ld      d,10h
         call    RAYO
@@ -317,6 +325,21 @@ AKYES:  ld      a,1
 ; RAYO / RAYD - the first piece from square C along step D: an orthogonal
 ; (RAYO) or diagonal (RAYD) slider of the code in B? NZ yes, Z no. Clobbers
 ; AF, L. RAYO: 184 T per node on the Z80, 58 cycles on the R800.
+        IF FRI1
+RAYOR:  ld      l,c                     ; (FRI1) to the right
+.walk:  inc     l
+        ld      a,(hl)
+        or      a
+        jr      z,.walk
+        jr      RAYO.end
+RAYOL:  ld      l,c                     ; to the left
+.walk:  dec     l
+        ld      a,(hl)
+        or      a
+        jr      z,.walk
+        jr      RAYO.end
+        ASSERT  F88
+        ENDIF
 RAYO:   ld      l,c
 .walk:  ld      a,l
         add     a,d
@@ -328,7 +351,7 @@ RAYO:   ld      l,c
         ld      a,(hl)
         or      a
         jr      z,.walk
-        and     0Eh                     ; AND 0Eh merges rook (6) and queen (7) of the colour,
+.end:   and     0Eh                     ; AND 0Eh merges rook (6) and queen (7) of the colour,
         cp      b                       ; so one compare finds either on a rank or file
         jr      z,AKYES
 .no:    xor     a

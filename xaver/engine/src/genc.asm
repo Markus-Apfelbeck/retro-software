@@ -297,9 +297,7 @@ GCLEND: ld      (MVPUT),de
 ; XRAY step, base: CRAY with the range test
         MACRO   XRAY step, base
         ld      l,b
-1:      ld      a,l
-        add     a,step
-        ld      l,a
+1:      RSTEP   step
         ld      a,(hl)
         or      a
         jr      z,1B

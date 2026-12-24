@@ -849,6 +849,24 @@ PEQH    EQU 2
         IFNDEF FPKA
         DEFINE FPKA 0
         ENDIF
+; FRI1: the walks one file to the right or left step with INC L / DEC L.
+        IFNDEF FRI1
+        DEFINE FRI1 0
+        ENDIF
+; RSTEP n: HL one step along a ray (FRI1); clobbers A, or keeps it for the steps 1 and -1
+        MACRO   RSTEP n
+        IF FRI1 && n = 1
+        inc     l
+        ELSE
+        IF FRI1 && n = 0FFh
+        dec     l
+        ELSE
+        ld      a,l
+        add     a,n
+        ld      l,a
+        ENDIF
+        ENDIF
+        ENDM
 ; FNDI: SEARCH counts its node itself; one test covers the clock point and an abort (ENG_ABORT clears the mask SRMSK, so
 ; every later node takes the slow way and finds ABORT). THINK sets the mask again.
         IFNDEF FNDI
