@@ -4,7 +4,8 @@
   python3 amiga/art.py
 
 The men come in two heights for 28 points of width: 28 rows for PAL's points, which are nearly square, and 22 for NTSC's, which are
-taller than wide. Each row is a mask and four planes, the leftmost point the highest bit. Our own code, MIT licence.
+taller than wide. Each row is four planes, the leftmost point the highest bit; no man has a point of ink 0, so the planes
+together are the mask. Our own code, MIT licence.
 """
 import os
 import sys
@@ -22,9 +23,8 @@ def man(name, black, rows):
     out = []
     for r in pieces.render(name, 28, rows):
         ink = [None if t is None else INKS[black][t] for t in r]
-        words = [sum((v is not None) << (31 - x) for x, v in enumerate(ink))]
-        words += [sum((v is not None and v >> p & 1) << (31 - x) for x, v in enumerate(ink)) for p in range(4)]
-        out.append("{ 0x%08xul, { 0x%08xul, 0x%08xul, 0x%08xul, 0x%08xul } }" % tuple(words))
+        words = [sum((v is not None and v >> p & 1) << (31 - x) for x, v in enumerate(ink)) for p in range(4)]
+        out.append("{ { 0x%08xul, 0x%08xul, 0x%08xul, 0x%08xul } }" % tuple(words))
     return out
 
 
@@ -44,7 +44,7 @@ def bits(row, char):
 
 def main():
     o = ["/* art.h -- the men, the text face and the icons as bit planes; written by art.py from willi/front. Own drawings, MIT. */",
-         "typedef struct { unsigned long mask, plane[4]; } art_row;",
+         "typedef struct { unsigned long plane[4]; } art_row;",
          "typedef struct { unsigned char width; unsigned short rows[9]; } art_glyph;"]
     for rows in (28, 22):
         o.append("static const art_row art_men%d[2][6][%d] = {" % (rows, rows))

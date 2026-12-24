@@ -312,7 +312,7 @@ static int over = 0;
 static int drawn = 0;                  /* "willi board": the board is drawn (view.c), not printed */
 static int drawn_rows = 0;             /* -r: the picture's rows; 0: the machine's own */
 static char note[100];                 /* an answer to a command, on the bottom line until the next key or click */
-#define KEPT 256                       /* a power of two; the list shows the last 16 pairs of these */
+#define KEPT 64                        /* a power of two; the list shows the last 16 pairs of these */
 static char written[KEPT][8];          /* the moves in algebraic notation; move n of the game stands at n % KEPT */
 static unsigned char named[KEPT];      /* the opening's name after each of them (front_find(), the last one found) */
 static int moves_made;

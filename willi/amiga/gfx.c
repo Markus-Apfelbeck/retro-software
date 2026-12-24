@@ -55,11 +55,11 @@ void gfx_man(const Canvas *c, int black, int kind, int rows, int x, int y)
     const art_row *a = rows == 28 ? art_men28[black][kind] : art_men22[black][kind];
     int shift = x & 15, at = y * c->row_bytes + (x >> 4) * 2, j, p;
     for (j = 0; j < rows; j++, a++, at += c->row_bytes) {
-        ULong keep = ~(a->mask >> shift), tail = 0;
-        if (!a->mask)
+        ULong mask = a->plane[0] | a->plane[1] | a->plane[2] | a->plane[3], keep = ~(mask >> shift), tail = 0;
+        if (!mask)
             continue;
         if (shift > 4)                  /* the points beyond the long */
-            tail = (a->mask << (16 - shift)) & 0xffff;
+            tail = (mask << (16 - shift)) & 0xffff;
         for (p = 0; p < 4; p++) {
             unsigned char *q = c->plane[p] + at;
             PUT32(q, (GET32(q) & keep) | (a->plane[p] >> shift));

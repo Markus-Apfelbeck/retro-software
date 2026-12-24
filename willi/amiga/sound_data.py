@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""sound_data: willi/front's sounds and tune for Paula: writes sound_data.h beside this file (python3 amiga/sound_data.py).
+"""sound_data: willi/front's sounds and tune for Paula: writes sound_data.h and sounds.raw beside this file (python3 amiga/sound_data.py).
 
 Samples are signed bytes at PERIOD colour clocks of the PAL machine (3,546,895 Hz) a point, the long bells at twice that.
+sounds.raw goes into the program as a hunk of chip memory (tools/elf2hunk.py --chip), so the samples exist once.
 Our own code, MIT licence.
 """
 import os
@@ -37,8 +38,7 @@ def main():
         waves.append((len(data), sounds.WAVES[name][0] // 2, name))
         data += [byte(v) for v in sounds.wave(name)]
     data += [0, 0]                                      # what a channel repeats after its sound: silence
-    o += ["#define SAMPLE_BYTES %d" % len(data), "#define SILENCE_AT %d" % (len(data) - 2), "static const signed char sample_bytes[SAMPLE_BYTES] = {"]
-    o += rows(data, "%d", 28) + ["};", "typedef struct { unsigned short at, words, period; } SoundAt;",
+    o += ["#define SAMPLE_BYTES %d" % len(data), "#define SILENCE_AT %d" % (len(data) - 2), "typedef struct { unsigned short at, words, period; } SoundAt;",
                                  "static const SoundAt sounds_at[] = {  /* in the order of SOUND_MOVE and the rest */"]
     o += ["    { %d, %d, %d },  /* %s */" % t for t in table] + ["};", "static const SoundAt waves_at[] = {  /* bass, lead, chord */"]
     o += ["    { %d, %d, 0 },  /* %s */" % t for t in waves] + ["};"]
@@ -52,6 +52,8 @@ def main():
     o += rows([min(65535, round(CLOCK / (440 * 2 ** ((n - 69) / 12.0) * 16))) for n in range(lo, hi + 1)], "%d", 12) + ["};"]
     with open(os.path.join(HERE, "sound_data.h"), "w") as f:
         f.write("\n".join(o) + "\n")
+    with open(os.path.join(HERE, "sounds.raw"), "wb") as f:
+        f.write(bytes(v & 255 for v in data))
     print("sound_data: %d bytes of samples, %d rows" % (len(data), len(t)))
 
 

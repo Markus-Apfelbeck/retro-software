@@ -39,7 +39,7 @@ typedef unsigned char UByte;
 #define RemIntServer -174
 #define VERTB 5
 
-static signed char *samples;            /* in chip memory */
+static ULong samples;                   /* sounds.raw, a hunk of the program in chip memory */
 static int ready, tune_on;
 static ULong request[17];               /* struct IOAudio, 68 bytes; struct MsgPort, 34 bytes */
 static ULong port[9];
@@ -80,12 +80,13 @@ int sound_open(void)
 {
     if (ready)
         return 1;
-    samples = (signed char *)amiga_allocmem(SAMPLE_BYTES, MEMF_CHIP);
-    if (!samples || !take_channels()) {
+    /* the program's hunks: code, BSS, samples; before each stands the next one's address in longs (a BPTR) */
+    samples = amiga_next_hunk();
+    samples = (LONG_AT(samples, 0) << 2) + 4;
+    if (samples == 4 || !take_channels()) {
         sound_close();
         return 0;
     }
-    memcpy(samples, sample_bytes, SAMPLE_BYTES);
     ready = 1;
     return 1;
 }
@@ -101,11 +102,8 @@ void sound_close(void)
         exec(CloseDevice, 0, 0, 0, (ULong)request);
     if (port_signal >= 0)
         exec(FreeSignal, port_signal, 0, 0, 0);
-    if (samples)
-        amiga_freemem((ULong)samples, SAMPLE_BYTES);
     device_open = 0;
     port_signal = -1;
-    samples = 0;
 }
 
 /* Waits for n lines of the picture, 64 microseconds each. */
@@ -129,7 +127,7 @@ void sound_play(int sound)
     CUSTOM(DMACON) = 3;
     lines(2 + s->period / 64);          /* until the channels have seen that their DMA is off: two points of the last sound */
     for (c = 0; c < 2; c++) {
-        CUSTOM_LONG(AUDIO(c)) = (ULong)(samples + s->at);
+        CUSTOM_LONG(AUDIO(c)) = samples + s->at;
         CUSTOM(AUDIO(c) + 4) = s->words;
         CUSTOM(AUDIO(c) + 6) = s->period;
         CUSTOM(AUDIO(c) + 8) = 64;
@@ -137,7 +135,7 @@ void sound_play(int sound)
     CUSTOM(DMACON) = SET | 3;
     lines(3);                           /* the registers have been read: now what comes after the sound */
     for (c = 0; c < 2; c++) {
-        CUSTOM_LONG(AUDIO(c)) = (ULong)(samples + SILENCE_AT);
+        CUSTOM_LONG(AUDIO(c)) = samples + SILENCE_AT;
         CUSTOM(AUDIO(c) + 4) = 1;
     }
 }
@@ -206,7 +204,7 @@ void tune_play(void)
     lines(12);
     for (v = 0; v < VOICES; v++) {
         const SoundAt *w = &waves_at[of_voice[v]];
-        CUSTOM_LONG(AUDIO(v)) = (ULong)(samples + w->at);
+        CUSTOM_LONG(AUDIO(v)) = samples + w->at;
         CUSTOM(AUDIO(v) + 4) = w->words;
         CUSTOM(AUDIO(v) + 6) = 500;
         CUSTOM(AUDIO(v) + 8) = 0;

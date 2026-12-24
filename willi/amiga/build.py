@@ -61,9 +61,10 @@ def compile_all(cc, d, target):
     jobs = []
     for name in run.CORE:
         jobs.append(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", os.path.join(d, name + ".o")])
+    small = cflags + ["-Os"]        # the front end by size: the memory belongs to the engine, and none of this runs while it thinks
     for name in ("a500", "view", "gfx", "menu") + (("screen", "sound") if amiga else ("screen_script",)):
-        jobs.append(cflags + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
-    jobs.append(cflags + ["-c", os.path.join(WILLI, "front", "front.c"), "-o", os.path.join(d, "front.o")])
+        jobs.append(small + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
+    jobs.append(small + ["-c", os.path.join(WILLI, "front", "front.c"), "-o", os.path.join(d, "front.o")])
     jobs.append([cc] + ENGINE_FLAGS[:2] + run.COMMON + defs + ["-fno-builtin", "-fno-tree-loop-distribute-patterns",
                                                                "-c", os.path.join(M68K, "libc.c"), "-o",
                                                                os.path.join(d, "libc.o")])
@@ -104,7 +105,7 @@ def main():
     sh(link + ["-Wl,-Ttext=%#x,-Tbss=%#x" % (CODE_SHIFT, 0x800000 + BSS_SHIFT), "-o", elf2] + objs)
     hunk = os.path.join(out, "willi")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), elf, hunk, "--check", elf2,
-              str(CODE_SHIFT), str(BSS_SHIFT)]).strip())
+              str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "sounds.raw")]).strip())
 
     startup = os.path.join(out, "startup-sequence")
     with open(startup, "wb") as f:

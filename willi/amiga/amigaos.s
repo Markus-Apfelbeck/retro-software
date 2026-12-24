@@ -205,6 +205,15 @@ _amiga_tune_server:
 	moveq	#0,d0
 	rts
 
+| unsigned long amiga_next_hunk(void): the BSS hunk's place in the segment list that LoadSeg made: the long before a hunk
+| holds a quarter of the next one's address
+	.globl	_amiga_next_hunk
+_amiga_next_hunk:
+	lea	start,a0
+	move.l	-(a0),d0
+	lsl.l	#2,d0
+	rts
+
 | unsigned long amiga_stack_base(void): the lowest address of the program's own stack
 	.globl	_amiga_stack_base
 _amiga_stack_base:
