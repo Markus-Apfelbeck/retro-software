@@ -849,6 +849,16 @@ PEQH    EQU 2
         IFNDEF FPKA
         DEFINE FPKA 0
         ENDIF
+; FDP1: a move of a DEPTH 1 node goes to its quiescence child without the reduction's cells (LMRP, LMRNO): it is never
+; reduced, so nothing is searched again, and CHILD reads no reduction for it.
+        IFNDEF FDP1
+        DEFINE FDP1 0
+        ENDIF
+; FABR: no test of ABORT after each child: ENG_ABORT writes RET over the instruction behind 'ld hl,(ALPHA)' (SRABT), which
+; makes of it what SRRET is. THINK puts the instruction back.
+        IFNDEF FABR
+        DEFINE FABR 0
+        ENDIF
 ; FRI1: the walks one file to the right or left step with INC L / DEC L.
         IFNDEF FRI1
         DEFINE FRI1 0

@@ -1084,7 +1084,13 @@ ENG_RESULT:
         ret
 ENG_ABORT:
         push    af
+        IF FABR
+        ASSERT  FNDI
+        ld      a,0C9h                  ; RET
+        ld      (SRABT),a
+        ELSE
         ld      a,1
+        ENDIF
         ld      (ABORT),a
         IF FNDI
         xor     a

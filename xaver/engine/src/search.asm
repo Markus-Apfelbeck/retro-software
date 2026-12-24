@@ -668,6 +668,12 @@ SRCALL:
 ;  LMRT[min(DEPTH, 7)][min(LEGAL, 31)], at most DEPTH - 1. LMRNO (the re-search)
 ;  takes R = 0. R is kept by PLY in LMRP for the re-search test. A reduced
 ;  move that scores above ALPHA is searched again at full depth (MVREST).
+        IF FDP1
+        ASSERT  FLMR && FQS && FCH0
+        ld      a,(DEPTH)               ; (1 or more: QSPRN has the moves of DEPTH 0)
+        dec     a
+        jp      z,.d1
+        ENDIF
         ld      a,(PLY)
         add     a,LMRP & 0FFh
         ld      l,a
@@ -676,9 +682,11 @@ SRCALL:
         ld      a,(LMRNO)
         or      a
         jr      nz,.lm0
+        IF !FDP1
         ld      a,(DEPTH)
         cp      2
         jr      c,.lm9
+        ENDIF
         ld      a,(LEGAL)
         cp      4
         jr      c,.lm9
@@ -753,13 +761,20 @@ SRCALL:
         ld      a,(hl)
         or      a
         jr      z,SRAFT
+        IF !FABR
         ld      a,(ABORT)
         or      a
         jr      nz,SRAFT
+        ENDIF
         ld      hl,(ALPHA)
         or      a
         sbc     hl,de
         jr      nc,SRAFT                ; ALPHA >= the score: kept
+        IF FABR
+        ld      a,(ABORT)
+        or      a
+        jr      nz,SRAFT
+        ENDIF
         IF FZKP
         ld      a,(PLY)                 ; FZKP: the child's key again. A child reduced to DEPTH 0 left ZK alone (a move
         add     a,LMRP & 0FFh           ; that gives check is not reduced, so it has no evasions) and stored none
@@ -775,6 +790,9 @@ SRCALL:
         ld      (LMRNO),a
         jp      SRCALL
         ENDIF
+        IF FDP1
+.d1:    call    CHILD1
+        ENDIF
         IF FUST
 SRAFT:  exx                             ; (SRQMK's children join here) the score waits in DE': the record is on the stack
         ld      hl,(MVCUR)
@@ -786,11 +804,13 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
         call    UNMAKE
         pop     de
         ENDIF
+        IF !FABR
         ld      a,(ABORT)
         or      a
         jp      nz,SRRET
+        ENDIF
         ld      hl,(ALPHA)
-        ld      a,l
+SRABT:  ld      a,l                     ; (FABR: RET after an abort)
         sub     e
         ld      a,h
         sbc     a,d
@@ -838,16 +858,33 @@ CHILD0: ld      a,(PLY)
         dec     a
         cp      (hl)
         jr      nz,CHILD                ; not DEPTH 0
+        IF !FDP1
         ld      c,(hl)                  ; C = R
+        ENDIF
         ld      a,(HMC)
+        cp      4
+        IF FDP1
+        jr      c,CHILD1.c2
+        ELSE
+        jr      c,.c1
+        ENDIF
+        ld      a,(ALPHA+1)
+        add     a,a
+        jr      nc,CH0NO
+        IF FDP1
+        jr      CHILD1.c2               ; DEPTH 0 below DEPTH 2 or more: reduced, so the move gives no check
+CHILD1: ld      a,(HMC)                 ; the same for a move of DEPTH 1, never reduced
         cp      4
         jr      c,.c1
         ld      a,(ALPHA+1)
         add     a,a
         jr      nc,CH0NO
+.c1:
+        ELSE
 .c1:    inc     c
         dec     c
         jr      nz,.c2                  ; reduced: the move gives no check
+        ENDIF
         call    CHKQ
         or      a
         jr      nz,CH0NO
@@ -910,16 +947,25 @@ CHILD:
         ld      (BETA),de
         ld      hl,(DEPTH)              ; DEPTH, LEGAL
         push    hl
+        IF FDP1
+        ld      c,l                     ; C = DEPTH (1 or more)
+        ELSE
         ld      a,l                     ; C = DEPTH - 1, not below 0
         or      a
         jr      z,.sr2
         dec     a
 .sr2:   ld      c,a
+        ENDIF
         ld      hl,(INCHK)              ; INCHK, PLY
         push    hl
         ld      a,h
         inc     a
         ld      (PLY),a                 ; the child's PLY
+        IF FDP1
+        dec     c
+        ld      a,c
+        jr      z,.sr2                  ; (a move of DEPTH 1 has no reduction, nor a cell for it)
+        ENDIF
         IF FLMR
         ld      a,h                     ; FLMR: DEPTH -= R = LMRP[PLY]
         add     a,LMRP & 0FFh
@@ -927,9 +973,15 @@ CHILD:
         ld      h,LMRP >> 8
         ld      a,c
         sub     (hl)
+        IF !FDP1
         ld      c,a
         ENDIF
+        ENDIF
+        IF FDP1
+.sr2:
+        ELSE
         ld      a,c
+        ENDIF
         ld      (DEPTH),a
         ld      hl,(MVCUR)
         push    hl
@@ -1942,6 +1994,10 @@ THINK:
         IF FNDI
         ld      a,NDMASK                ; (before THKS clears ABORT)
         ld      (SRMSK),a
+        IF FABR
+        ld      a,7Dh                   ; LD A,L
+        ld      (SRABT),a
+        ENDIF
         ENDIF
         call    THKS                    ; NZ: THINK ends (one legal move, or a book move)
         ret     nz
