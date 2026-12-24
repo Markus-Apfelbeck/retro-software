@@ -6,8 +6,8 @@
 | d7 n; d0 scratch.
 	.text
 	.align 1
-	.globl _sort_stable_68k
-_sort_stable_68k:
+	.globl _sort_merge_68k
+_sort_merge_68k:
 	moveml #<a2,a3,a4,a5,a6,d2,d3,d5,d6,d7>,-(a7)
 	movl 44(a7),d2
 	movl 48(a7),d3
@@ -101,6 +101,66 @@ Lss_back:
 Lss_out:
 	moveml (a7)+,#<a2,a3,a4,a5,a6,d2,d3,d5,d6,d7>
 	rts
+| sort_stable_68k(moves, scores, n), by m68k/gen/native000.py: search.c sort_stable_c(), whose order is the only
+| stable one. Most quiet moves have the score of their neighbour, so an insertion sort has little to move: a
+| score in its place costs 48 clocks. Lists of more than 48 moves go to the merge sort.
+| a0 behind the score looked at, a1 the scores, a2 and a3 the shift, d0 the score, d1 its place * 4, d2 how far.
+	.text
+	.align 1
+	.globl _sort_stable_68k
+_sort_stable_68k:
+	movl 12(a7),d1
+	cmpw #48,d1
+	jgt _sort_merge_68k
+	subqw #2,d1
+	jlt Lsi_ret
+	moveml #<a2,a3,d2,d3,d4>,-(a7)
+	movw d1,d4
+	movl 28(a7),a1
+	lea 4(a1),a0
+Lsi_l:
+	movl (a0)+,d0
+	cmpl -8(a0),d0
+	jgt Lsi_ins
+Lsi_n:
+	dbra d4,Lsi_l
+	moveml (a7)+,#<a2,a3,d2,d3,d4>
+Lsi_ret:
+	rts
+Lsi_ins:
+	movl a0,d1
+	subl a1,d1
+	movw d1,d2
+	lsrw #2,d2
+	subqw #3,d2
+	lea -8(a0),a2
+	jlt Lsi_at
+Lsi_f:
+	cmpl -(a2),d0
+	dble d2,Lsi_f
+	jgt Lsi_at
+	addqw #4,a2
+Lsi_at:
+	movl a0,d2
+	subl a2,d2
+	lsrw #2,d2
+	subqw #2,d2
+	movw d2,d3
+	movl a0,a3
+	lea -4(a0),a2
+Lsi_s:
+	movl -(a2),-(a3)
+	dbra d2,Lsi_s
+	movl d0,(a2)
+	movl 24(a7),a3
+	addl d1,a3
+	lea -4(a3),a2
+	movl (a2),d0
+Lsi_m:
+	movl -(a2),-(a3)
+	dbra d3,Lsi_m
+	movl d0,(a2)
+	jra Lsi_n
 | pick_stable_68k(moves, scores, n, i), by m68k/gen/native000.py: search.c pick_stable_c(). The scan is a
 | compare and a dblt; a1 stands behind the best score so far.
 	.align 1

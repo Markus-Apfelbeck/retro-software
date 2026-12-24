@@ -2486,8 +2486,78 @@ def checkinfo():
     return "\n".join(L) + "\n"
 
 
+INSERTION = 48
+
+
+def sortstable():
+    """sort_stable() for the 68000: insertion for short lists, in front of the translated merge sort."""
+    L = []
+    a = L.append
+    a("| sort_stable_68k(moves, scores, n), by m68k/gen/native000.py: search.c sort_stable_c(), whose order is the only")
+    a("| stable one. Most quiet moves have the score of their neighbour, so an insertion sort has little to move: a")
+    a("| score in its place costs 48 clocks. Lists of more than %d moves go to the merge sort." % INSERTION)
+    a("| a0 behind the score looked at, a1 the scores, a2 and a3 the shift, d0 the score, d1 its place * 4, d2 how far.")
+    a("\t.text")
+    a("\t.align 1")
+    a("\t.globl _sort_stable_68k")
+    a("_sort_stable_68k:")
+    a("\tmovl 12(a7),d1")
+    a("\tcmpw #%d,d1" % INSERTION)
+    a("\tjgt _sort_merge_68k")
+    a("\tsubqw #2,d1")
+    a("\tjlt Lsi_ret")
+    a("\tmoveml #<a2,a3,d2,d3,d4>,-(a7)")
+    a("\tmovw d1,d4")
+    a("\tmovl 28(a7),a1")
+    a("\tlea 4(a1),a0")
+    a("Lsi_l:")
+    a("\tmovl (a0)+,d0")
+    a("\tcmpl -8(a0),d0")
+    a("\tjgt Lsi_ins")
+    a("Lsi_n:")
+    a("\tdbra d4,Lsi_l")
+    a("\tmoveml (a7)+,#<a2,a3,d2,d3,d4>")
+    a("Lsi_ret:")
+    a("\trts")
+    a("Lsi_ins:")
+    a("\tmovl a0,d1")
+    a("\tsubl a1,d1")                               # 4 * i + 4
+    a("\tmovw d1,d2")
+    a("\tlsrw #2,d2")
+    a("\tsubqw #3,d2")                              # i - 2: the scores before the neighbour, less one
+    a("\tlea -8(a0),a2")
+    a("\tjlt Lsi_at")
+    a("Lsi_f:")
+    a("\tcmpl -(a2),d0")
+    a("\tdble d2,Lsi_f")
+    a("\tjgt Lsi_at")                               # the front of the list
+    a("\taddqw #4,a2")
+    a("Lsi_at:")                                    # a2 the place of the score
+    a("\tmovl a0,d2")
+    a("\tsubl a2,d2")
+    a("\tlsrw #2,d2")
+    a("\tsubqw #2,d2")                              # i - place - 1
+    a("\tmovw d2,d3")
+    a("\tmovl a0,a3")
+    a("\tlea -4(a0),a2")
+    a("Lsi_s:")
+    a("\tmovl -(a2),-(a3)")
+    a("\tdbra d2,Lsi_s")
+    a("\tmovl d0,(a2)")
+    a("\tmovl 24(a7),a3")
+    a("\taddl d1,a3")
+    a("\tlea -4(a3),a2")
+    a("\tmovl (a2),d0")
+    a("Lsi_m:")
+    a("\tmovl -(a2),-(a3)")
+    a("\tdbra d3,Lsi_m")
+    a("\tmovl d0,(a2)")
+    a("\tjra Lsi_n")
+    return "\n".join(L) + "\n"
+
+
 ROUTINES = {"seege": seege, "gencap": gencap, "qsearchtt": qsearchtt, "attacked": attacked, "givescheck": giveschk,
             "enprise": enprise, "legalnic": legalnic, "makemove": makemove, "legalfilt": legalfilt,
             "checkinfo": checkinfo}
 # text behind a translated routine of the same file
-APPEND = {"sortstable": pickstable}
+APPEND = {"sortstable": lambda: sortstable() + pickstable()}

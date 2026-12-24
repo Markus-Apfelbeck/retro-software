@@ -5022,7 +5022,8 @@ def main_68000(m68k):
                               ("evaluate", evaluate000(), None),
                               ("pawnfill", minimal_save(pawnfill), None),
                               ("qsearch", reg_variant(qsearch68k)[0], None),
-                              ("sortstable", minimal_save(sortstable68k), None),
+                              ("sortstable", minimal_save(sortstable68k).replace("_sort_stable_68k", "_sort_merge_68k"),
+                               None),
                               ("pickcap", minimal_save(pickcap68k), None),
                               ("pickquiet", minimal_save(pickquiet68k), None),
                               ("mobscan", minimal_save(mobscan), None)):
