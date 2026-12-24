@@ -28,6 +28,7 @@ and reads what the program prints:
 
 Our own code, MIT licence.
 """
+import re
 import subprocess
 import sys
 
@@ -356,6 +357,11 @@ def main(argv):
            and any("own time only" in l for l in said), "ponder: the switch on the drawn board")
     sums = [l for l in out if l.startswith("sum ")]
     report(sums[-2] == sums[-1], "ponder: the picture is the one drawn afresh")
+
+    # the level is a limit: no move of a game over it, from the command to the answer, and none ends far below it
+    out = play(cmd, ["engine none", "time 2"] + ["go"] * (8 if model else 4) + ["quit"])
+    took = [float(t) for t in re.findall(r"(\d+\.\d\d) s\)", out)]
+    report(len(took) >= 4 and max(took) <= 2.0 and min(took) > 1.6, "time: %d moves at 2 s, the longest %.2f s" % (len(took), max(took + [0])))
 
     print("amiga/test.py: %s" % ("all cases pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0

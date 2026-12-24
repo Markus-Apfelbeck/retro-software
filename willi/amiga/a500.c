@@ -321,6 +321,12 @@ static int cmd_mem(void)
 
 static int engine_side = BLACK;        /* WHITE, BLACK, or 2: neither */
 static long move_ms = 15000;
+/* The level is a limit on every move, from the player's Return or click to the answer in the mailbox, the drawing
+ * between them included. The search looks at the clock every WILLI_POLL nodes, on the 68000 up to 0.14 s apart,
+ * and the clock has steps of 0.02 s: so much and the entry of the answer are kept back. */
+#define ANSWER_MS 240
+static long asked;                     /* when the command came that the engine answers */
+
 static int fixed_depth = 0;
 static int average_time = 0;            /* "average on": the time bank (c/search.c) in the game's searches */
 static int over = 0;
@@ -420,6 +426,13 @@ static int take_back(void)
         running_ms = 0;
     }
     return n;
+}
+
+/* What the engine has left of its time for this move; never 0, which think() takes for no limit. */
+static long time_left(void)
+{
+    long left = asked + move_ms - ANSWER_MS - now_ms();
+    return left > 100 ? left : 100;
 }
 
 static void mb_publish(int state)
@@ -563,7 +576,7 @@ static void after_move(void)
 /*
  * While the player thinks, the engine searches the position after the reply that it expects to its last
  * move. If that move is played (a hit), the search goes on as the search for the engine's move, with all it has
- * found, and gets the engine's own time in full from then on; it answers at once where it has already
+ * found, and gets the engine's own time from then on; it answers at once where it has already
  * ended (a mate, a fixed depth). At any other move it stops within WILLI_POLL nodes, about a tenth of a
  * second on the A500, and the engine thinks as it does with the option off.
  *
@@ -684,9 +697,8 @@ static void ponder_start(void)
 static void ponder_finish(SearchResult *res)
 {
 #ifdef WILLI_AMIGA
-    long t = now_ms();
     while (amiga_child_runs()) {
-        long left = move_ms - (now_ms() - t);
+        long left = asked + move_ms - ANSWER_MS - now_ms();
         if (!fixed_depth && left <= 0)
             search_stop_request = 1;
         /* a tenth of a second at most, for a search that ends by itself; the last wait ends in time */
@@ -741,8 +753,6 @@ static void engine_move(int hit)
     lim.quiet = 1;
     if (fixed_depth > 0)
         lim.max_depth = fixed_depth;
-    else
-        lim.movetime_ms = move_ms;
     if (drawn) {
         say(text(TXT_THINKING));
         show_view("", NO_SQ, 0);
@@ -750,7 +760,8 @@ static void engine_move(int hit)
     }
     if (!hit)
         ponder_stop();
-    t = now_ms();
+    if (fixed_depth <= 0)
+        lim.movetime_ms = time_left();
     if (hit)
         ponder_finish(&res);            /* at most the seconds a move; what is saved for hard moves stays */
     else {
@@ -758,7 +769,7 @@ static void engine_move(int hit)
         think(&board, &lim, &res);
         search_options.time_bank = 0;
     }
-    t = now_ms() - t;
+    t = now_ms() - asked;
     if (drawn)
         view_forget_clicks();
     if (!res.best) {                    /* not reached: game_over() saw no legal move first */
@@ -781,6 +792,7 @@ static void engine_move(int hit)
     if (!drawn)
         printf("%s\n", line);
     after_move();
+    mb.ms = (unsigned long)(now_ms() - asked);  /* only the mailbox's state is still to be entered */
 }
 
 static void new_game(const char *fen, int engine)
@@ -825,6 +837,7 @@ static int command(char *line)
     char answer[200];
     size_t n = strlen(line);
     u32 m;
+    asked = now_ms();
     while (n && (line[n - 1] == '\n' || line[n - 1] == '\r' || line[n - 1] == ' '))
         line[--n] = 0;
     while (*line == ' ')
@@ -1230,6 +1243,7 @@ static int cmd_play(int argc, char **argv)
                "engine white|black|none, position, board, quit,\n"
                "ponder on|off: thinks on your time as well, or not.\n");
     new_game(START_FEN, engine);
+    asked = now_ms();
     if (engine == WHITE)
         engine_move(0);
     mb_publish(over ? ST_OVER : ST_PLAYER);
