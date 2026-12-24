@@ -45,35 +45,43 @@ static int choose(Panel *p)
 
 /* ---- pages: a text beside a board on which moves are shown ---- */
 
-static View page;
+static View *page_at;                   /* on the stack of menu_choose() */
+
+/* Room for a page's text: two in turn, for the view knows a new text by its address. */
+static char (*words_at)[2 * FRONT_LONGEST];
+static char *side_words(void)
+{
+    static int turn;
+    return words_at[turn ^= 1];
+}
 
 static void page_begin(const char *name)
 {
-    memset(&page, 0, sizeof page);
-    memcpy(page.piece, START, 64);
-    page.mark[0] = page.mark[1] = page.chosen = page.check = page.slide_from = -1;
-    page.name[0] = page.name[1] = "";
-    page.to_move = 2;
-    page.balance = -1;
-    page.page = 1;
-    page.opening = name;
+    memset(page_at, 0, sizeof *page_at);
+    memcpy(page_at->piece, START, 64);
+    page_at->mark[0] = page_at->mark[1] = page_at->chosen = page_at->check = page_at->slide_from = -1;
+    page_at->name[0] = page_at->name[1] = "";
+    page_at->to_move = 2;
+    page_at->balance = -1;
+    page_at->page = 1;
+    page_at->opening = name;
 }
 
 static void page_ply(unsigned int ply, int glide)
 {
-    front_apply(page.piece, ply);
-    page.mark[0] = FROM16(ply);
-    page.mark[1] = TO16(ply);
-    page.slide_from = glide ? FROM16(ply) : -1;
-    page.slide_to = TO16(ply);
+    front_apply(page_at->piece, ply);
+    page_at->mark[0] = FROM16(ply);
+    page_at->mark[1] = TO16(ply);
+    page_at->slide_from = glide ? FROM16(ply) : -1;
+    page_at->slide_to = TO16(ply);
 }
 
 /* 1 forward, -1 back, 0: enough */
 static int page_turn(int first, int last)
 {
-    page.button = text(last ? TXT_DONE : TXT_NEXT_STEP);
-    view_show(&page);
-    page.slide_from = -1;
+    page_at->button = text(last ? TXT_DONE : TXT_NEXT_STEP);
+    view_show(page_at);
+    page_at->slide_from = -1;
     for (;;) {
         ViewEvent e;
         view_wait(&e);
@@ -93,18 +101,18 @@ static void lesson(void)
     page_begin(text(TXT_LESSON));
     while (turn) {
         const LessonStep *s = &front_lesson[step];
-        page.side_text = text(s->text);
-        sprintf(page.line, "%d / %d", step + 1, front_lesson_steps);
+        page_at->side_text = front_long(LONG_LESSON(step), side_words());
+        sprintf(page_at->line, "%d / %d", step + 1, front_lesson_steps);
         if (turn < 0) {                 /* back: the position is made again from the start */
-            memcpy(page.piece, START, 64);
-            page.mark[0] = page.mark[1] = -1;
+            memcpy(page_at->piece, START, 64);
+            page_at->mark[0] = page_at->mark[1] = -1;
             for (i = 0; i <= step; i++)
                 for (j = 0; j < front_lesson[i].plies; j++)
                     page_ply(front_lesson[i].ply[j], 0);
         } else
             for (j = 0; j < s->plies; j++) {
                 if (j) {
-                    view_show(&page);
+                    view_show(page_at);
                     for (i = 0; i < 15; i++)
                         screen_field();
                 }
@@ -130,20 +138,21 @@ static void numbered(char *out, const char *line)
 
 static void gambit_page(int g)
 {
-    static char words[2][220];          /* two in turn, for the view knows a new text by its address */
-    static int turn_of;
+    char one[FRONT_LONGEST];
     const Gambit *t = &front_gambits[g];
     int step = 0, turn = 1, i;
-    char *w = words[turn_of ^= 1];
+    char *w = side_words(), *o = w;
     page_begin(t->name);
-    sprintf(w, "%s. %s%s. %s%s. %s", t->name, text(TXT_GIVES), t->gives, text(TXT_GETS), t->gets, t->idea);
-    page.side_text = w;
-    page.flip = t->black;
-    numbered(page.line, t->line);
+    o += sprintf(o, "%s. %s%s. ", t->name, text(TXT_GIVES), front_long(LONG_GAMBIT(g, LONG_GIVES), one));
+    o += sprintf(o, "%s%s. ", text(TXT_GETS), front_long(LONG_GAMBIT(g, LONG_GETS), one));
+    front_long(LONG_GAMBIT(g, LONG_IDEA), o);
+    page_at->side_text = w;
+    page_at->flip = t->black;
+    numbered(page_at->line, front_long(LONG_GAMBIT(g, LONG_LINE), one));
     while (turn) {
         if (turn < 0) {
-            memcpy(page.piece, START, 64);
-            page.mark[0] = page.mark[1] = -1;
+            memcpy(page_at->piece, START, 64);
+            page_at->mark[0] = page_at->mark[1] = -1;
             for (i = 0; i < step; i++)
                 page_ply(front_plies[t->first + i], 0);
         } else if (step)
@@ -208,7 +217,11 @@ int menu_choose(const MenuState *m, int *row, char line[40])
     static const char *const often[] = { "off", "sometimes", "often" };
     static char seconds[8];
     Panel p;
+    View here;
+    char words[2][2 * FRONT_LONGEST];
     int i, k;
+    page_at = &here;
+    words_at = words;
     *line = 0;
     for (;;) {
         memset(&p, 0, sizeof p);

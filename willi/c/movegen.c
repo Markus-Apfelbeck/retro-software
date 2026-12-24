@@ -22,6 +22,7 @@
  */
 #include <string.h>
 #include "movegen.h"
+#include "call68k.h"
 
 static const int knight_steps[8] = { 33, 31, 18, 14, -14, -18, -31, -33 };
 static const int king_steps[8] = { 1, -1, 16, -16, 15, -15, 17, -17 };

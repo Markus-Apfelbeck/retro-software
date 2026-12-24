@@ -1,20 +1,20 @@
 /* sound_data.h -- written by sound_data.py from willi/front/sounds.py. Our own sounds and tune, MIT licence. */
-#define SAMPLE_BYTES 15370
-#define SILENCE_AT 15368
+#define SAMPLE_BYTES 8174
+#define SILENCE_AT 8172
 typedef struct { unsigned short at, words, period; } SoundAt;
 static const SoundAt sounds_at[] = {  /* in the order of SOUND_MOVE and the rest */
-    { 0, 548, 340 },  /* move */
-    { 1096, 887, 340 },  /* capture */
-    { 2870, 1304, 340 },  /* castle */
-    { 5478, 1457, 560 },  /* promote */
-    { 8392, 1108, 480 },  /* check */
-    { 10608, 2217, 760 },  /* mate */
-    { 15042, 115, 340 },  /* menu */
+    { 0, 388, 480 },  /* move */
+    { 776, 517, 480 },  /* capture */
+    { 1810, 702, 480 },  /* castle */
+    { 3214, 700, 760 },  /* promote */
+    { 4614, 686, 620 },  /* check */
+    { 5986, 964, 920 },  /* mate */
+    { 7914, 81, 480 },  /* menu */
 };
 static const SoundAt waves_at[] = {  /* bass, lead, chord */
-    { 15272, 32, 0 },  /* bass */
-    { 15336, 8, 0 },  /* lead */
-    { 15352, 8, 0 },  /* chord */
+    { 8076, 32, 0 },  /* bass */
+    { 8140, 8, 0 },  /* lead */
+    { 8156, 8, 0 },  /* chord */
 };
 #define TUNE_ROWS 128
 #define TUNE_TICKS 6

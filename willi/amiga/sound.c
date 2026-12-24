@@ -18,7 +18,7 @@
 #include "sound.h"
 #include "sound_data.h"
 
-/* In the intro (-DTUNE_ONLY) the samples are the waves alone, at the head of its chip memory (intro_data.py). */
+/* In the intro (-DTUNE_ONLY) the samples are the waves alone, in chip memory that it takes (intro_data.py). */
 #ifdef TUNE_ONLY
 #define WAVES_BEGIN (waves_at[0].at)
 #else
@@ -46,6 +46,9 @@ typedef unsigned char UByte;
 #define RemIntServer -174
 #define VERTB 5
 
+#ifdef TUNE_ONLY
+ULong intro_waves;                      /* intro.c: the waves and the silence behind them, in chip memory */
+#endif
 static ULong samples;                   /* sounds.raw, a hunk of the program in chip memory */
 static int ready, tune_on;
 static ULong request[17];               /* struct IOAudio, 68 bytes; struct MsgPort, 34 bytes */
@@ -87,10 +90,16 @@ int sound_open(void)
 {
     if (ready)
         return 1;
-    /* the program's hunks: code, BSS, samples; before each stands the next one's address in longs (a BPTR) */
+#ifdef TUNE_ONLY
+    samples = intro_waves;
+#else
+    /* the samples are the program's last hunk; before each hunk stands the next one's address in longs (a BPTR) */
     samples = amiga_next_hunk();
-    samples = (LONG_AT(samples, 0) << 2) + 4;
-    if (samples == 4 || !take_channels()) {
+    while (LONG_AT(samples, 0))
+        samples = LONG_AT(samples, 0) << 2;
+    samples += 4;
+#endif
+    if (!samples || !take_channels()) {
         sound_close();
         return 0;
     }

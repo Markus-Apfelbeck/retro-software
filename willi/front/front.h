@@ -26,10 +26,17 @@ int front_gambit_of(int found);
 #define TO16(m) ((int)((m) >> 4) & 63)
 
 typedef struct {
-    const char *name, *line, *gives, *gets, *idea;      /* line: "d4 d5 c4" */
+    const char *name;
     unsigned char black, moves;         /* Black gives; the plies up to the offer */
     unsigned short first;               /* the first ply in front_plies[] */
 } Gambit;
+/* A gambit's other texts and the lesson's are packed: front_long() writes one to `to`, FRONT_LONGEST bytes. */
+#define FRONT_LONGEST 200
+enum { LONG_LINE, LONG_GIVES, LONG_GETS, LONG_IDEA, LONG_EACH };      /* the line: "d4 d5 c4" */
+#define LONG_GAMBIT(g, which) (LONG_EACH * (g) + (which))
+#define LONG_LESSON(step) (LONG_EACH * front_gambit_count + (step))
+char *front_long(int text, char *to);
+
 extern const Gambit front_gambits[];
 extern const int front_gambit_count;
 extern const unsigned short front_plies[];
@@ -37,8 +44,8 @@ extern const unsigned short front_plies[];
 /* A legal move that leads to one of the gambits for the side to move, chosen by a random number, or 0. */
 u32 front_gambit_move(Board *b, u32 random);
 
-/* The lesson: a text and the plies shown with it, in steps. */
-typedef struct { int text; int plies; unsigned short ply[2]; } LessonStep;
+/* The lesson: the plies shown with each step's text. */
+typedef struct { int plies; unsigned short ply[2]; } LessonStep;
 extern const LessonStep front_lesson[];
 extern const int front_lesson_steps;
 

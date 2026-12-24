@@ -58,7 +58,10 @@
     T(HELP_8, "engine white / black / none") \
     T(HELP_9, "gambits off / sometimes / often") \
     T(HELP_10, "sound on / off     music on / off") \
-    T(HELP_11, "fen ...     a position") \
+    T(HELP_11, "fen ...     a position")
+
+/* The long ones. No program holds this list: makefront.py packs it with the gambits' texts (front_long()). */
+#define LONG_TEXTS(T) \
     T(LESSON_1, "A gambit is an opening in which a player offers a pawn, or more, on purpose. Not for nothing: the pieces come out faster, or lines open, or the centre is won.") \
     T(LESSON_2, "An example. White and Black each put a pawn in the centre.") \
     T(LESSON_3, "Now White offers the c-pawn: the Queen's Gambit. Black may take it.") \

@@ -10,14 +10,17 @@
  * hunks lie in memory and are linked as LoadSeg() does it, so UnLoadSeg() can free them. Whatever goes
  * otherwise than on our own disk (another drive, another file system, a file in pieces): LoadSeg() loads c/willi.
  *
- * A key or a click ends the tune and the fading. The picture stays until the program's own screen is there, which then closes
- * it (screen.c): so there is no flash of the empty workbench between the two.
+ * A key or a click ends the tune and the fading. The picture stays, and the program draws its board on the same screen
+ * (screen.c): so there is no flash of the empty workbench between the two, and no hole in the memory where the picture was.
+ * The table for the search wants 256 KB in one piece, and a machine of 1 MB has no more than one such piece.
  *
  * Our own code, MIT licence.
  */
 #include "amigaos.h"
 #include "sound.h"
 #include "intro_data.h"
+
+extern unsigned long intro_waves;               /* sound.c */
 
 typedef unsigned long ULong;
 typedef unsigned short UWord;
@@ -28,6 +31,7 @@ typedef unsigned char UByte;
 
 /* exec.library */
 #define AllocMem -198
+#define AllocAbs -204
 #define FreeMem -210
 #define FindTask -294
 #define AllocSignal -330
@@ -87,6 +91,14 @@ static ULong exec(long offset, long d0, long d1, ULong a0, ULong a1)
 static ULong dos(long offset, long d1, long d2)
 {
     return amiga_call(amiga_dosbase, offset, 0, d1, d2, 0, 0, 0, 0, 0);
+}
+
+/* Chip memory for a while, at the upper end of it, so that no hole stays between what the program takes. */
+static ULong upper(ULong size)
+{
+    ULong at = (LONG_AT(amiga_sysbase, 62) - size) & ~7ul;      /* MaxLocMem */
+    at = exec(AllocAbs, (long)size, 0, 0, at);
+    return at ? at : exec(AllocMem, (long)size, MEMF_CHIP, 0, 0);
 }
 
 void *memset(void *to, int c, unsigned long n)
@@ -187,6 +199,8 @@ static void field(void)
     }
 }
 
+extern const char intro_name[];                 /* intro.s */
+
 static void title_open(ULong picture)
 {
     static struct { short left, top, width, height, depth; UByte pens[2]; UWord view, type; ULong font, title, gadgets, bitmap; } ns;
@@ -203,7 +217,7 @@ static void title_open(ULong picture)
     ns.height = nw.height = (short)rows;
     ns.depth = 4;
     ns.type = 15 | 0x100 | 0x80;                /* CUSTOMSCREEN, SCREENQUIET, SCREENBEHIND: unseen until it is dark */
-    ns.title = (ULong)"willi.intro";            /* screen.c looks for it */
+    ns.title = (ULong)intro_name;
     screen = call(intuition, OpenScreen, 0, (ULong)&ns, 0);
     if (!screen)
         return;
@@ -266,8 +280,9 @@ static void disk_close(void)
 
 /* ---- the program ---- */
 
-#define MOST_HUNKS 4
+#define MOST_HUNKS 8
 static ULong hunk[MOST_HUNKS], hunk_size[MOST_HUNKS];
+static UByte empty[MOST_HUNKS];                 /* BSS: nothing in the file */
 static int hunks;
 
 /* The packed file, as far as it has come, and the stream that is being unpacked. */
@@ -298,7 +313,7 @@ static int hunks_open(const ULong *f)
     if (f[0] != 0x57504b31 || f[1] > MOST_HUNKS)        /* "WPK1" */
         return 0;
     for (i = 0; i < (int)f[1]; i++) {
-        ULong size = (f[2 + i] & 0x3fffffff) * 4 + 8, at;
+        ULong size = (f[2 + i] & 0x3ffffffful) * 4 + 8, at;
         at = exec(AllocMem, (long)size, (long)(MEMF_CLEAR | (f[2 + i] >> 30 & 1 ? MEMF_CHIP : 1ul)), 0, 0);
         if (!at)
             return 0;
@@ -307,6 +322,7 @@ static int hunks_open(const ULong *f)
         LONG_AT(at, 0) = size;                  /* as dos.library keeps it: the size, the next hunk, the contents */
         if (i)
             LONG_AT(hunk[i - 1], 4) = (at + 4) >> 2;
+        empty[i] = (UByte)(f[2 + i] >> 31);
     }
     return 1;
 }
@@ -319,7 +335,6 @@ static void hunks_free(void)
     }
 }
 
-#define BSS_HUNK 1                              /* has no contents */
 
 /* The next stream: a hunk's contents, or the relocations. */
 static int next_part(void)
@@ -329,7 +344,9 @@ static int next_part(void)
         unpacked = 1;
         return 0;
     }
-    part += part + 1 == BSS_HUNK ? 2 : 1;
+    do
+        part++;
+    while (part < hunks && empty[part]);
     n = byte_long(in);
     in += 4;
     if (part < hunks) {
@@ -393,7 +410,7 @@ static void relocate(void)
     const UByte *r = (const UByte *)relocs;
     int from, to;
     for (from = 0; from < hunks; from++)
-        for (to = 0; from != BSS_HUNK && to < hunks; to++) {
+        for (to = 0; !empty[from] && to < hunks; to++) {
             ULong at = hunk[from] + 8 - 2;
             int d;
             while ((d = *r++) != 0) {
@@ -402,7 +419,8 @@ static void relocate(void)
                     r += 2;
                 }
                 at += (ULong)(UWord)d << 1;
-                LONG_AT(at, 0) += hunk[to] + 8;
+                if (d != 0xffff)
+                    LONG_AT(at, 0) += hunk[to] + 8;
             }
         }
 }
@@ -455,7 +473,7 @@ static ULong load(const char *name)
     dos(UnLock, (long)lock, 0);
     if (header < 2 || header >= TRACKS * 11 || !disk_open())
         return 0;
-    buffer = exec(AllocMem, TRACK, MEMF_CHIP, 0, 0);
+    buffer = upper(TRACK);
     for (t = quotient(header, 11); buffer && t < TRACKS && !all_in && track(t, buffer); t++) {
         for (s = 0; s < 11; s++) {
             ULong b = buffer + s * SECTOR, n;
@@ -505,11 +523,25 @@ static ULong load(const char *name)
     return first;
 }
 
+ULong intro_known;                              /* intro.s: the intro's own hunks may be given back */
+
 ULong intro(void)
 {
-    ULong bss = amiga_next_hunk(), chip = LONG_AT(bss, 0) << 2, first;
+    ULong bss = amiga_next_hunk(), data = LONG_AT(bss, 0) << 2, size = LONG_AT(data, -4), first, picture;
     int old = WORD_AT(amiga_dosbase, 20) == 34;         /* lib_Version: Kickstart 1.3's; the hunks' layout is known */
-    title_open(chip + 4);
+    intro_waves = exec(AllocMem, WAVES_BYTES, MEMF_CHIP, 0, 0);
+    if (intro_waves)
+        exec(CopyMem, WAVES_BYTES, 0, data + 4, intro_waves);
+    /* The packed picture goes out of the way of the program's hunks: its own, the last, is given back at once. */
+    picture = old ? upper(size) : 0;
+    if (picture) {
+        exec(CopyMem, (long)size - 8, 0, data + 4, picture);
+        LONG_AT(bss, 0) = 0;
+        exec(FreeMem, (long)size, 0, 0, data - 4);
+        title_open(picture);
+        exec(FreeMem, (long)size, 0, 0, picture);
+    } else
+        title_open(data + 4);
     sound_open();
     tune_play();
     first = old ? load("c/willi.pak") : 0;
@@ -524,11 +556,10 @@ ULong intro(void)
         field();
     }
     sound_close();
-    if (old) {                                          /* the picture is on the screen: its hunk, the last, goes */
-        LONG_AT(bss, 0) = 0;
-        exec(FreeMem, (long)LONG_AT(chip, -4), 0, 0, chip - 4);
-    }
-    /* the window stays with its screen: Intuition would wipe the picture away with it */
+    intro_known = (ULong)old;
+    if (intro_waves)
+        exec(FreeMem, WAVES_BYTES, 0, 0, intro_waves);
+    /* the screen and its window stay: the program takes them for its board */
     if (intuition)
         call(amiga_sysbase, CloseLibrary, 0, 0, intuition);
     if (graphics)

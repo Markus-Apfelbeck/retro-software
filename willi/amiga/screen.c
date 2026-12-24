@@ -78,6 +78,7 @@ struct NewWindow {
 
 /* fields of a Screen, a Window and an IntuiMessage */
 #define SCREEN_VIEWPORT 44
+#define SCREEN_HEIGHT 14
 #define SCREEN_FIRST_WINDOW 4
 #define SCREEN_TITLE 22
 #define FIRST_SCREEN 60                 /* of IntuitionBase */
@@ -108,22 +109,32 @@ static int is_kickslopstart_0_2_73(void)
         && memcmp((const char *)0xfc001c, "KickSlopStart v0.2.73", 22) == 0;
 }
 
-/* The title picture that the intro has left standing (intro.c), found by its name; 1: it was there. */
-static int close_intro(void)
+/* The title picture that the intro has left standing (intro.c), found by its name, and its window. */
+static void find_intro(void)
 {
+    static const char title[] = "CalcSim Chess";
     ULong s = *(ULong *)(intuition + FIRST_SCREEN);
     for (; s; s = *(ULong *)s) {
         const char *name = *(const char **)(s + SCREEN_TITLE);
         if (name && strcmp(name, "willi.intro") == 0) {
-            ULong w = *(ULong *)(s + SCREEN_FIRST_WINDOW);
-            if (w)
-                call(intuition, CloseWindow, 0, w, 0);
-            call(intuition, CloseScreen, 0, s, 0);
-            return 1;
+            screen = s;
+            window = *(ULong *)(s + SCREEN_FIRST_WINDOW);
+            *(const char **)(s + SCREEN_TITLE) = *(const char **)(s + SCREEN_TITLE + 4) = title;     /* and the default one */
+            return;
         }
     }
-    return 0;
 }
+
+static void close_both(void)
+{
+    if (window)
+        call(intuition, CloseWindow, 0, window, 0);
+    if (screen)
+        call(intuition, CloseScreen, 0, screen, 0);
+    window = screen = 0;
+}
+
+#define EVENTS (MOUSEBUTTONS | INTUITICKS)
 
 const Canvas *screen_open(int rows)
 {
@@ -142,6 +153,19 @@ const Canvas *screen_open(int rows)
     if (!rows)
         rows = (*(UByte *)(graphics + DISPLAY_FLAGS) & 5) == 1 ? 200 : 256;
 
+    /* The intro's screen has the form of the board's: it stays, dark until the board is drawn. */
+    find_intro();
+    if (screen && window && *(short *)(screen + SCREEN_HEIGHT) == rows) {
+        static const UWord dark[20];
+        ULong m;
+        call(graphics, LoadRGB4, 20, screen + SCREEN_VIEWPORT, (ULong)dark);
+        call(intuition, ModifyIDCMP, EVENTS | VANILLAKEY, window, 0);
+        while ((m = call(amiga_sysbase, GetMsg, 0, *(ULong *)(window + WINDOW_USERPORT), 0)) != 0)
+            call(amiga_sysbase, ReplyMsg, 0, 0, m);
+        goto have_both;
+    }
+    close_both();
+
     memset(&topaz, 0, sizeof topaz);
     topaz.name = (ULong)"topaz.font";
     topaz.size = 8;
@@ -152,8 +176,6 @@ const Canvas *screen_open(int rows)
     ns.type = CUSTOMSCREEN | SCREENQUIET;
     ns.font = (ULong)&topaz;
     screen = call(intuition, OpenScreen, 0, (ULong)&ns, 0);
-    if (!screen && close_intro())
-        screen = call(intuition, OpenScreen, 0, (ULong)&ns, 0);     /* in its memory */
     if (!screen) {
         screen_close();
         return 0;
@@ -163,7 +185,7 @@ const Canvas *screen_open(int rows)
     memset(&nw, 0, sizeof nw);
     nw.width = 320;
     nw.height = (short)rows;
-    nw.idcmp = MOUSEBUTTONS | VANILLAKEY | INTUITICKS;
+    nw.idcmp = EVENTS | VANILLAKEY;
     nw.flags = BACKDROP | BORDERLESS | ACTIVATE | RMBTRAP;
     nw.screen = screen;
     nw.type = CUSTOMSCREEN;
@@ -172,12 +194,12 @@ const Canvas *screen_open(int rows)
         screen_close();
         return 0;
     }
+have_both:
     bitmap = *(ULong *)(*(ULong *)(window + WINDOW_RPORT) + RPORT_BITMAP);
     for (i = 0; i < 4; i++)
         picture.plane[i] = *(UByte **)(bitmap + BITMAP_PLANES + 4 * i);
     picture.row_bytes = *(UWord *)(bitmap + BITMAP_ROWBYTES);
     picture.height = rows;
-    close_intro();
     keys_reach_console = is_kickslopstart_0_2_73();
     sound_open();
     return &picture;
@@ -199,17 +221,13 @@ static void take_console_lines(void)
 void screen_close(void)
 {
     sound_close();
-    if (intuition)
-        close_intro();
-    if (window)
-        call(intuition, CloseWindow, 0, window, 0);
-    if (screen)
-        call(intuition, CloseScreen, 0, screen, 0);
-    if (intuition)
+    if (intuition) {
+        close_both();
         call(amiga_sysbase, CloseLibrary, 0, 0, intuition);
+    }
     if (graphics)
         call(amiga_sysbase, CloseLibrary, 0, 0, graphics);
-    window = screen = intuition = graphics = 0;
+    intuition = graphics = 0;
     if (keys_reach_console)
         take_console_lines();
 }
@@ -233,7 +251,7 @@ void screen_raw_keys(int on)
 {
     static int raw;
     if (raw != on)
-        call(intuition, ModifyIDCMP, MOUSEBUTTONS | INTUITICKS | (on ? RAWKEY : VANILLAKEY), window, 0);
+        call(intuition, ModifyIDCMP, EVENTS | (on ? RAWKEY : VANILLAKEY), window, 0);
     raw = on;
 }
 

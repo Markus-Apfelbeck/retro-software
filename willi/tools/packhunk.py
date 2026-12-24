@@ -2,7 +2,7 @@
 """packhunk: a hunk file made smaller for the intro's loader (amiga/intro.c): python3 tools/packhunk.py PROGRAM OUT
 
   long     "WPK1"
-  long     the number of hunks, then a long for each as in HUNK_HEADER: its longs, bit 30: chip memory
+  long     the number of hunks, then a long for each as in HUNK_HEADER: its longs, bit 30: chip memory, bit 31: no contents
   then, for each hunk that has contents, a stream of its bytes, and last a stream of the relocations
 
 A stream is a long, the bytes it gives, then items:
@@ -13,7 +13,7 @@ No item needs more than 129 bytes of input, so the loader can unpack what has co
 the cheapest way through the bytes (a shortest path from the end), over the longest matches near and far.
 
 The relocations: for each hunk with contents and each target hunk a list of the steps from one long to the next, halved: a byte
-from 1 to 254, or 255 and a word; 0 ends the list. The first step is from the hunk's begin, plus 2.
+from 1 to 254, or 255 and a word; 0 ends the list. The word 65535 is a step to no long, on the way to one farther off. The first step is from the hunk's begin, plus 2.
 
 Our own code, MIT licence.
 """
@@ -102,6 +102,9 @@ def steps(offsets):
     out, last = bytearray(), -2
     for o in sorted(offsets):
         d = (o - last) // 2
+        while d >= 65535:
+            out += b"\xff\xff\xff"
+            d -= 65535
         out += bytes([d]) if d < 255 else b"\xff" + struct.pack(">H", d)
         last = o
     return bytes(out) + b"\0"
@@ -111,7 +114,8 @@ def main(argv):
     with open(argv[1], "rb") as f:
         blob = f.read()
     hunks, relocs = elf2hunk.read_hunks(blob)
-    out = b"WPK1" + struct.pack(">I", len(hunks)) + blob[20:20 + 4 * len(hunks)]
+    out = b"WPK1" + struct.pack(">I", len(hunks)) + b"".join(
+        struct.pack(">I", struct.unpack_from(">I", blob, 20 + 4 * i)[0] | (not isinstance(h, bytes)) << 31) for i, h in enumerate(hunks))
     parts = [h for h in hunks if isinstance(h, bytes)]
     parts.append(b"".join(steps(o for (i, o), h in relocs.items() if i == k and h == t)
                           for k, h0 in enumerate(hunks) if isinstance(h0, bytes) for t in range(len(hunks))))

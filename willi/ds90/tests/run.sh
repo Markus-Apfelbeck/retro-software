@@ -16,7 +16,7 @@ mkdir -p "$OUT/ref" "$OUT/got"
 CC=${CC:-cc}
 CFLAGS="-O1 -Wall -Wno-unused-function -DDNIX -I$WILLI/c -I$HERE"
 ENGINE=
-for f in board movegen perft see eval eval_tuned kpk_data tt search; do ENGINE="$ENGINE $WILLI/c/$f.c"; done
+for f in board movegen perft see eval eval_tuned net kpk_data tt search; do ENGINE="$ENGINE $WILLI/c/$f.c"; done
 DCHESS="$HERE/regis.c $HERE/san.c $HERE/game.c"
 fail=0
 

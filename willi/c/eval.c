@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "eval.h"
+#include "net.h"
 
 /* Tables from White's side, rank 8 first, as Michniewski prints them; index by
  * (7 - rank) * 8 + file for White and rank * 8 + file for Black. */
@@ -242,6 +243,7 @@ void eval_init(void)
     static int first = 1;
     int c, k, s, df, dr;
     if (first) {
+        net_init();
         /* Willi II (18 Dec 2026): TunedEval is on by default. The first call takes the fitted
          * tables through eval_use_tuned(), which keeps the hand set for the option's off state
          * and calls back here to build piece_sq[] from the fitted set. */
@@ -1055,6 +1057,8 @@ int evaluate_c(const Board *b)
 {
     int mg, eg;
 
+    if (eval_net && net_applies(b))
+        return evaluate_net(b);
     eval_sums(b, &mg, &eg);
     if (!eval_mobility && !eval_king_attack) {
         eval_base_mg = mg;
@@ -1092,6 +1096,9 @@ int insufficient_material(const Board *b)
 {
     int c, i, minors[2] = { 0, 0 }, bishop_colour[2] = { -1, -1 };
     if (b->pcount[WHITE] + b->pcount[BLACK] > 4)
+        return 0;
+    /* the usual answer without a walk through the lists */
+    if (b->count[PAWN] | b->count[ROOK] | b->count[QUEEN] | b->count[8 + PAWN] | b->count[8 + ROOK] | b->count[8 + QUEEN])
         return 0;
     for (c = 0; c < 2; c++)
         for (i = 0; i < b->pcount[c]; i++) {

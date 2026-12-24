@@ -52,19 +52,28 @@ void gfx_fill(const Canvas *c, int ink, int x, int y, int w, int h)
 /* A row of up to 32 points, highest bit first, at x: a long and the word behind it. */
 void gfx_man(const Canvas *c, int black, int kind, int rows, int x, int y)
 {
-    const art_row *a = rows == 28 ? art_men28[black][kind] : art_men22[black][kind];
+    const art_row *a = rows == 28 ? art_men28[kind] : art_men22[kind];
     int shift = x & 15, at = y * c->row_bytes + (x >> 4) * 2, j, p;
     for (j = 0; j < rows; j++, a++, at += c->row_bytes) {
-        ULong mask = a->plane[0] | a->plane[1] | a->plane[2] | a->plane[3], keep = ~(mask >> shift), tail = 0;
+        ULong ink[4], mask = a->plane[0] | a->plane[1] | a->plane[2], keep = ~(mask >> shift), tail = 0;
         if (!mask)
             continue;
+        ink[0] = a->plane[0];
+        ink[1] = a->plane[1];
+        ink[2] = a->plane[2];
+        ink[3] = 0;
+        if (black) {                    /* 7 and 6 become 10, 5 becomes 9, 4 becomes 8; 3, the line, stays */
+            ink[0] &= ~(a->plane[1] & a->plane[2]);
+            ink[3] = a->plane[2];
+            ink[2] = 0;
+        }
         if (shift > 4)                  /* the points beyond the long */
             tail = (mask << (16 - shift)) & 0xffff;
         for (p = 0; p < 4; p++) {
             unsigned char *q = c->plane[p] + at;
-            PUT32(q, (GET32(q) & keep) | (a->plane[p] >> shift));
+            PUT32(q, (GET32(q) & keep) | (ink[p] >> shift));
             if (tail)
-                PUT16(q + 4, (GET16(q + 4) & ~tail) | ((a->plane[p] << (16 - shift)) & 0xffff));
+                PUT16(q + 4, (GET16(q + 4) & ~tail) | ((ink[p] << (16 - shift)) & 0xffff));
         }
     }
 }
@@ -110,7 +119,11 @@ int gfx_text(const Canvas *c, int ink, int x, int y, const char *s)
 {
     for (; *s; s++) {
         const art_glyph *g = glyph(*s);
-        points(c, ink, x, y, g->rows, TEXT_ROWS);
+        unsigned short rows[TEXT_ROWS];
+        int j;
+        for (j = 0; j < TEXT_ROWS; j++)
+            rows[j] = (unsigned short)(g->rows[j] << 8);
+        points(c, ink, x, y, rows, TEXT_ROWS);
         x += g->width + 1;
     }
     return x;
