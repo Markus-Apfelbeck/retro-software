@@ -2531,6 +2531,88 @@ def checkinfo():
     return "\n".join(L) + "\n"
 
 
+def pickquiet():
+    """pick_quiets() for the 68000."""
+    L = []
+    a = L.append
+    a(HEAD)
+    a("| pick_quiets_68k(b, moves, scores, n, tried, aside_top, nunder, hist): search.c pick_quiets_c(), the same.")
+    a("| One test asks for promotion and capture together; the moves of a piece follow one another, so the row of")
+    a("| the history is looked up when the from square changes.")
+    a("| a0 scores, a1 the row, a2 moves kept, a3 the low word of the cell of a1, a4 hist, a5 the last from square,")
+    a("| a6 moves; d3 the count, d4-d7 the moves tried.")
+    a("\t.text")
+    a("\t.align 1")
+    a("\t.globl _pick_quiets_68k")
+    a("_pick_quiets_68k:")
+    a("\tmoveml #<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>,-(a7)")
+    a("\tmovl 48(a7),a3")
+    a("\tlea 194(a3),a3")
+    a("\tmovl 52(a7),a6")
+    a("\tmovl a6,a2")
+    a("\tmovl 56(a7),a0")
+    a("\tmovl 60(a7),d3")
+    a("\tmovl 64(a7),a1")
+    a("\tmoveml (a1),#<d4,d5,d6,d7>")
+    a("\tmovl 76(a7),a4")
+    a("\tmovw #-1,a5")
+    a("\tsubqw #1,d3")
+    a("\tjlt Lpq_out")
+    a("Lpq_l:")
+    a("\tmovl (a6)+,d2")
+    a("\tmovl d2,d0")
+    a("\tandl #%d,d0" % (7 << 14 | F_CAPTURE))
+    a("\tjne Lpq_other")
+    for r in ("d4", "d5", "d6", "d7"):
+        a("\tcmpl %s,d2" % r)
+        a("\tjeq Lpq_n")
+    a("\tmovl d2,(a2)+")
+    a("\tmoveq #127,d1")
+    a("\tandw d2,d1")
+    a("\tcmpw d1,a5")
+    a("\tjne Lpq_from")
+    a("Lpq_row:")
+    a("\tmovw d2,d0")                               # clean above: the and left nothing
+    a("\tlsrw #5,d0")
+    a("\tandw #0x1fc,d0")
+    a("\tmovl 0(a1,d0),(a0)+")
+    a("Lpq_n:")
+    a("\tdbra d3,Lpq_l")
+    a("Lpq_out:")
+    a("\tmovl a2,d0")
+    a("\tsubl 52(a7),d0")
+    a("\tasrl #2,d0")
+    a("\tmoveml (a7)+,#<a2,a3,a4,a5,a6,d2,d3,d4,d5,d6,d7>")
+    a("\trts")
+    a("Lpq_from:")
+    a("\tmovw d1,a5")
+    shl2(a, "d1")
+    a("\tmovw 0(a3,d1),d1")
+    a("\tlslw #8,d1")                               # 128 squares of 4 bytes a piece
+    a("\taddw d1,d1")
+    a("\tlea 0(a4,d1),a1")
+    a("\tjra Lpq_row")
+    a("Lpq_other:")                                 # an under-promotion goes aside, the rest falls away
+    a("\tandl #%d,d0" % (7 << 14))
+    a("\tjeq Lpq_n")
+    a("\tcmpl #%d,d0" % (5 << 14))
+    a("\tjeq Lpq_n")
+    a("\tcmpl d4,d2")
+    a("\tjeq Lpq_n")
+    a("\tmovl a1,-(a7)")
+    a("\tmovl 76(a7),a1")
+    a("\tmovl (a1),d0")
+    a("\taddql #1,(a1)")
+    a("\taddl d0,d0")
+    a("\taddl d0,d0")
+    a("\tmovl 72(a7),a1")
+    a("\tsubl d0,a1")
+    a("\tmovl d2,(a1)")
+    a("\tmovl (a7)+,a1")
+    a("\tjra Lpq_n")
+    return "\n".join(L) + "\n"
+
+
 INSERTION = 48
 
 
@@ -2603,6 +2685,6 @@ def sortstable():
 
 ROUTINES = {"seege": seege, "gencap": gencap, "qsearchtt": qsearchtt, "attacked": attacked, "givescheck": giveschk,
             "enprise": enprise, "legalnic": legalnic, "makemove": makemove, "legalfilt": legalfilt,
-            "checkinfo": checkinfo}
+            "checkinfo": checkinfo, "pickquiet": pickquiet}
 # text behind a translated routine of the same file
 APPEND = {"sortstable": lambda: sortstable() + pickstable()}

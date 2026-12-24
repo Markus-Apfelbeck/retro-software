@@ -5025,7 +5025,6 @@ def main_68000(m68k):
                               ("sortstable", minimal_save(sortstable68k).replace("_sort_stable_68k", "_sort_merge_68k"),
                                None),
                               ("pickcap", minimal_save(pickcap68k), None),
-                              ("pickquiet", minimal_save(pickquiet68k), None),
                               ("mobscan", minimal_save(mobscan), None)):
         with open(os.path.join(out, name + ".s"), "w") as f:
             f.write(to68000.translate(text, name, spare, rebase.get(name)))
