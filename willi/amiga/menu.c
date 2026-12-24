@@ -206,15 +206,15 @@ static void keys(void)
 
 /* ---- the menu ---- */
 
-enum { NEW_WHITE, NEW_BLACK, NEW_TWO, BACK, SIDES, LEVEL, GAMBITS, LESSON, LIST, SOUND, MUSIC, COLOURS, TURN, KEYS, QUIT, LEAVE, ROWS };
+enum { NEW_WHITE, NEW_BLACK, NEW_TWO, BACK, SIDES, LEVEL, PONDER, GAMBITS, LESSON, LIST, SOUND, MUSIC, COLOURS, TURN, KEYS, QUIT, LEAVE, ROWS };
 
 int menu_choose(const MenuState *m, int *row, char line[40])
 {
     static const short labels[ROWS] = {
-        TXT_NEW_WHITE, TXT_NEW_BLACK, TXT_NEW_TWO, TXT_TAKE_BACK, TXT_CHANGE_SIDES, TXT_LEVEL, TXT_GAMBITS_PLAYED, TXT_LESSON, TXT_GAMBIT_LIST,
+        TXT_NEW_WHITE, TXT_NEW_BLACK, TXT_NEW_TWO, TXT_TAKE_BACK, TXT_CHANGE_SIDES, TXT_LEVEL, TXT_PONDER, TXT_GAMBITS_PLAYED, TXT_LESSON, TXT_GAMBIT_LIST,
         TXT_SOUND, TXT_MUSIC, TXT_COLOURS, TXT_TURN_BOARD, TXT_KEYS, TXT_QUIT, TXT_BACK_TO_GAME
     };
-    static const char *const commands[ROWS] = { "new white", "new black", "new two", "back", "go", 0, 0, 0, 0, 0, 0, 0, "flip", 0, "quit", 0 };
+    static const char *const commands[ROWS] = { "new white", "new black", "new two", "back", "go", 0, 0, 0, 0, 0, 0, 0, 0, "flip", 0, "quit", 0 };
     static const unsigned char levels[] = { 5, 10, 15, 30, 60, 180 };
     static const char *const often[] = { "off", "sometimes", "often" };
     static char seconds[8];
@@ -234,6 +234,7 @@ int menu_choose(const MenuState *m, int *row, char line[40])
             p.label[i] = text(labels[i]);
         sprintf(seconds, "%ld", m->seconds);
         p.value[LEVEL] = m->seconds ? seconds : "-";
+        p.value[PONDER] = text(m->ponder ? TXT_ON : TXT_OFF);
         p.value[GAMBITS] = text(m->gambits == 0 ? TXT_OFF : m->gambits == 1 ? TXT_SOMETIMES : TXT_OFTEN);
         p.value[SOUND] = text(m->sound ? TXT_ON : TXT_OFF);
         p.value[MUSIC] = text(m->music ? TXT_ON : TXT_OFF);
@@ -245,6 +246,9 @@ int menu_choose(const MenuState *m, int *row, char line[40])
             for (i = 0; i < (int)sizeof levels && levels[i] <= m->seconds; i++)
                 ;
             sprintf(line, "time %d", levels[i % sizeof levels]);
+            return 1;
+        case PONDER:
+            strcpy(line, m->ponder ? "ponder off" : "ponder on");
             return 1;
         case GAMBITS:
             sprintf(line, "gambits %s", often[(m->gambits + 1) % 3]);

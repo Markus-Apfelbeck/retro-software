@@ -29,6 +29,7 @@
     T(TAKE_BACK, "Take back a move") \
     T(CHANGE_SIDES, "Change sides: Willi moves") \
     T(LEVEL, "Seconds a move") \
+    T(PONDER, "Willi thinks on your time") \
     T(SOUND, "Sound") \
     T(MUSIC, "Music in the menu") \
     T(GAMBITS_PLAYED, "Willi plays gambits") \

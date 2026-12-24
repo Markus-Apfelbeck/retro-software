@@ -4,7 +4,7 @@
 
 typedef struct {
     long seconds;                       /* a move; 0: a fixed depth */
-    int sound, music, gambits, walnut;
+    int sound, music, gambits, walnut, ponder;
 } MenuState;
 
 /* Shows the menu until the player chooses: line is then the command to run, or empty. row keeps the chosen row

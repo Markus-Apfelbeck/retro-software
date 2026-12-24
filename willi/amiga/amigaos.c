@@ -72,8 +72,61 @@ unsigned long amiga_start_ticks(void)
     return start_ticks;
 }
 
+/*
+ * The child task. Its stack is the program's own below the first PROGRAM_KEEPS bytes: the program goes deeper
+ * than that only in a search, and no search of the program's runs beside the child (a500.c), so the engine's
+ * room serves both in turn. search_stack_floor, an address, holds for either.
+ *
+ * The task record is struct Task of the Amiga ROM Kernel Reference Manual (exec/tasks.h), 92 bytes. At
+ * its end the child forbids task switching, says that it has ended and removes itself (amigaos.s), so that
+ * the program sees the word only when nothing uses the record or the stack any more.
+ */
+#define PROGRAM_KEEPS 12288ul
+#define TASK_BYTES 92
+#define TASK_TYPE 8                     /* ln_Type: NT_TASK is 1 */
+#define TASK_PRIORITY 9
+#define TASK_NAME 10
+#define TASK_SPREG 54
+#define TASK_SPLOWER 58
+#define TASK_SPUPPER 62
+#define TASK_MEMENTRY 74                /* struct List, which RemTask() walks */
+#define EXEC_THISTASK 276
+#define FIELD(type, at) (*(type *)((char *)child + (at)))
+
+static unsigned long child[TASK_BYTES / 4];
+static void (*child_run)(void);
+
+void amiga_child_start(void (*run)(void))
+{
+    unsigned long low = amiga_stack_base(), list = (unsigned long)&FIELD(char, TASK_MEMENTRY);
+    memset(child, 0, sizeof child);
+    FIELD(char, TASK_TYPE) = 1;
+    FIELD(signed char, TASK_PRIORITY) = -1;
+    FIELD(unsigned long, TASK_NAME) = (unsigned long)"willi.ponder";
+    FIELD(unsigned long, TASK_SPLOWER) = low;
+    FIELD(unsigned long, TASK_SPREG) = FIELD(unsigned long, TASK_SPUPPER) = low + amiga_stack_bytes - PROGRAM_KEEPS;
+    FIELD(unsigned long, TASK_MEMENTRY) = list + 4;     /* an empty list: head, tail, last */
+    FIELD(unsigned long, TASK_MEMENTRY + 8) = list;
+    child_run = run;
+    amiga_child_ended = 0;
+    amiga_add_child(child);
+}
+
+void amiga_child_body(void)
+{
+    child_run();
+}
+
+int amiga_child_runs(void)
+{
+    return child_run && !amiga_child_ended;
+}
+
 unsigned long amiga_ticks(void)
 {
+    /* DateStamp() is for processes alone: the search in the child has no limit of time and reads 0. */
+    if (*(unsigned long *)(amiga_sysbase + EXEC_THISTASK) == (unsigned long)child)
+        return 0;
     return ticks_now() - start_ticks;
 }
 
