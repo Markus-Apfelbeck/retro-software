@@ -41,6 +41,12 @@
 ; and 211 on the FS-A1ST; the disk's rotation bounds it, not the CPU (a byte
 ; sum cut from 57 to 40 T a byte changed nothing, and spreading the blocks
 ; over the disk only moved the time within the noise).
+;
+; The network (XNET). A mapper with four free segments or more plays another engine, NETENG.BIN: its search with the network's evaluation,
+; whose rows and routine are NETA, NETB and NETR.BIN (ENG_DATA ids 5 to 7). With less memory everything is as it was. The engine started
+; from CHESSENG.BIN counts the segments; NETENG.BIN is then read over it, at 0100h, and started in its place. It has no evaluation of its
+; own, so if one of the four files is damaged or missing, CHESSENG.BIN is read again and started again. When NETENG.BIN itself
+; is missing (a loader's start of the cartridge: not staged), nothing has been overwritten and the first engine plays on.
 ;==============================================================================
 
 DLCH    EQU ENGCHK              ; 4 KB read at a time into ENGLOAD's buffer (C000h-CFFFh:
@@ -65,6 +71,18 @@ DLTAB:  DB      1, 1, "KPKA    BIN"     ; per file: the ENG_DATA id, its bit in 
         ENDIF
 DLTABE:
 DLTSZ   EQU 17
+        IF XNET
+DLNET:  DB      0, 10h, "NETENG  BIN"   ; id 0: an engine, to 0100h
+        DW      NENGLEN, NENGSUM
+        DB      5, 20h, "NETA    BIN"
+        DW      NETALEN, NETASUM
+        DB      6, 40h, "NETB    BIN"
+        DW      NETBLEN, NETBSUM
+        DB      7, 80h, "NETR    BIN"
+        DW      NETRLEN, NETRSUM
+DLPLN:  DB      0, 10h, "CHESSENGBIN"
+        DW      E_FILEEND - E_API_TAB, ENGSUM
+        ENDIF
 
 ; DATLOAD: load the data files of DLTAB (the KPK bitbase halves, the opening
 ; book), as described above.
@@ -73,6 +91,45 @@ DATLOAD:
         ld      de,KCOPY                ; this code lives, so it cannot run from here
         ld      bc,KCOPYE - KCOPYS
         ldir
+        IF XNET
+        ld      a,(ESEGN)
+        cp      4
+        jr      c,.plain
+        ld      hl,DLNET
+        ld      b,1
+        call    DLRUN
+        ld      a,(DLIN)
+        or      a
+        jr      nz,.start
+        ld      a,(DLDST + 1)           ; not one block read: the first engine is still whole
+        dec     a
+        jr      z,.plain
+        jr      .again
+.start: call    ENGSTART
+        ld      hl,DLNET + DLTSZ
+        ld      b,3
+        call    DLRUN
+        ld      a,(DLIN)
+        cp      0F0h
+        jr      nz,.again
+        ld      a,3
+        ld      (RTST),a
+        ld      hl,DLTAB                ; the bitbase and the book
+        ld      b,3
+        jr      DLRUN
+.again: xor     a
+        ld      (DLIN),a
+        ld      hl,DLPLN
+        ld      b,1
+        call    DLRUN
+        ld      a,(DLIN)
+        or      a
+        jr      nz,.first
+        ld      (ENGOK),a               ; (A = 0) no engine at all: the title says so
+        ret
+.first: call    ENGSTART
+.plain:
+        ENDIF
         ld      hl,DLTAB
 .f:     ld      (DLENT),hl
         call    DLFILE
@@ -91,10 +148,30 @@ DATLOAD:
         ENDIF
         ret
 
+        IF XNET
+; DLRUN: the files of B entries from HL on
+DLRUN:  push    bc
+        ld      (DLENT),hl
+        call    DLFILE
+        ld      hl,(DLENT)
+        ld      de,DLTSZ
+        add     hl,de
+        pop     bc
+        djnz    DLRUN
+        ret
+        ENDIF
+
 ; DLFILE: the file of the entry at DLENT
 ;   Clobbers: all registers (outside code is called).
 DLFILE: ld      ix,(DLENT)
         ld      a,(ix+0)                ; A = the file id, B = 0: ask
+        IF XNET
+        ld      hl,E_API_TAB
+        or      a
+        ld      a,(UISEG)               ; an engine: page 2 stays as it is for the copy
+        jr      z,.got
+        ld      a,(ix+0)
+        ENDIF
         ld      b,0
         ENGCALL A_DATA                  ; its segment and load address
         IF XAVERIV
@@ -102,7 +179,7 @@ DLFILE: ld      ix,(DLENT)
         ELSE
         ret     c                       ; the engine holds none for it
         ENDIF
-        ld      (DLSEG),a
+.got:   ld      (DLSEG),a
         ld      (DLDST),hl
         ld      ix,(DLENT)
         ld      e,(ix+13)               ; the end must stay in page 2
@@ -168,6 +245,9 @@ DLFILE: ld      ix,(DLENT)
         ld      e,a
         ld      (DLSUM),de
         pop     bc
+        IF XNET
+        call    RAMIN                   ; an engine goes to page 0, where the disk call has left the ROM
+        ENDIF
         ld      hl,DLBUF
         ld      de,(DLDST)
         ld      a,(DLSEG)
@@ -199,10 +279,19 @@ DLFILE: ld      ix,(DLENT)
         xor     a
         ld      (DLOKF),a
         ld      ix,(DLENT)
+        IF XNET
+        ld      a,(P1SEG)               ; (id 7 wants to know the segment of the engine's RAM)
+        ld      c,a
         ld      a,(ix+0)
+        or      a
+        jr      z,.eng
+        ELSE
+        ld      a,(ix+0)
+        ENDIF
         ld      b,1
         ENGCALL A_DATA                  ; loaded (the book: CY = a wrong header)
         ret     c
+.eng:
         ld      ix,(DLENT)
         ld      a,(DLIN)                ; one bit per file reported loaded
         or      (ix+1)

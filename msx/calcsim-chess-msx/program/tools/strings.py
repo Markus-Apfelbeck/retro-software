@@ -142,6 +142,9 @@ if XAVERIV:
     ]
     SK.KANA.update({'S_EDITION': SK.KANA['S_EDITION'].replace('Xaver III.1', 'Xaver IV'), 'S_HT0': 'ﾃｰﾌﾞﾙ: ﾅｼ (ﾐﾖﾐｺﾐ)',
                     'S_HT1': 'ﾃｰﾌﾞﾙ: ﾅｼ (ﾒﾓﾘ ﾌﾞｿｸ)', 'S_HT2': 'ﾃｰﾌﾞﾙ: ｼﾖｳﾁｭｳ'})
+    if os.environ.get('XNETENG'):               # RTST 3
+        STRINGS.append(('S_HT3', 'Network: in use', 'Netz: aktiv', '評価網:使用中', 'the same place: the engine plays with the neural network'))
+        SK.KANA['S_HT3'] = 'ﾈｯﾄ: ｼﾖｳﾁｭｳ'
 
 if AVGLV:
     AVG = {'S_SEC': (' s avg.', ' s mittl.', 's ﾍｲｷﾝ', 's ﾍｲｷﾝ', 'panel, after the level\'s seconds: an average, "Lv 4  10 s avg."; the row is 11 lines high, so half-width kana'),

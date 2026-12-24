@@ -88,6 +88,20 @@ def main(root, eng, files=None):
         data = open(files + '.img', 'rb').read()
         en.append(f'TABLEN     EQU {len(data)}')
         en.append(f'TABSUM     EQU 0x{sum(data) & 0xFFFF:04X}')
+    net = os.environ.get('XNETENG')
+    if net:             # the network's engine and files (build.sh); the program calls both engines through one set of addresses
+        ns = {}
+        for line in open(net + '.sym'):
+            t = line.split()
+            if len(t) >= 3 and t[1] == 'EQU' and '.' not in t[0]:
+                ns[t[0].rstrip(':')] = int(t[2], 16)
+        for k in ('API_TAB', 'MAXNP', 'QSTG'):
+            assert ns[k] == sym[k], f'{k} is not at the same address in both engines'
+        for k, f in (('ENG', files + '.bin'), ('NENG', net + '.bin'), ('NETA', net + '.neta'), ('NETB', net + '.netb'), ('NETR', net + '.netr')):
+            data = open(f, 'rb').read()
+            if k != 'ENG':
+                en.append(f'{k}LEN    EQU {len(data)}')
+            en.append(f'{k}SUM    EQU 0x{sum(data) & 0xFFFF:04X}')
     w(os.path.join(g, 'engine.inc'), en)
     # text tables: DBLN (a nibble with each bit doubled), SC15 (a byte widened to 12 bits: each bit pair (a, b)
     # becomes (a, a OR b, b), text.asm), stored low byte first

@@ -59,6 +59,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
 export XAVERIV="${XAVERIV:-1}"                  # 1: the engine is Xaver IV, with TABLES.BIN (program/src/datload.asm): 2026.8.
                                                 # XIVENG names another build's three files, .bin, .sym and .img, without the ending
+                                                # XNETENG names the network's engine and files, .bin .sym .neta .netb .netr, without
+                                                # the ending: the engine for 128 KB and more (datload.asm); unset: none
 export AVGLV="${AVGLV:-1}"                      # 1: the levels are averages (program/src/avg.asm): from 2026.7
 export DKABCL="${DKABCL:-$AVGLV}"                # 1: the disk ROM's abort exit set rightly (program/src/disk.asm): from 2026.7 r2
 if [ "$XAVERIV" != 0 ]; then                    # Xaver IV only with both: 2026.8
@@ -75,11 +77,12 @@ fi
 export SOURCE_DATE_EPOCH                        # 2026.4, its r2 and 2026.3 r5: 1797552000, 18 December; r3: 1797465600,
                                                 # 17 December; 2026.3: 1797120000, 13 December; 2026.1 and 2026.2:
                                                 # 1797033600)
+xnet=0; [ -z "${XNETENG:-}" ] || xnet=1
 mkdir -p program/build/cart program/build/bin program/src/gen build
 
 asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>, keep the outputs only on a clean log
     d=$1; s=$2; sym=$3; outs=$4; shift 4
-    log=$(cd "$d" && sjasmplus --nologo --sym="$sym" -DAVGLV="$AVGLV" -DXAVERIV="$XAVERIV" -DDKABCL="$DKABCL" ${DKPAD:+-DDKPAD=$DKPAD} "$@" "$s" 2>&1)
+    log=$(cd "$d" && sjasmplus --nologo --sym="$sym" -DAVGLV="$AVGLV" -DXAVERIV="$XAVERIV" -DDKABCL="$DKABCL" -DXNET=$xnet ${DKPAD:+-DDKPAD=$DKPAD} "$@" "$s" 2>&1)
     echo "$log" | grep -E "error|warning"
     if ! echo "$log" | grep -q "^Errors: 0,"; then
         for f in $outs; do rm -f "$f"; done
@@ -103,6 +106,9 @@ cp "$E/build/kpk-d.bin" build/KPKD.BIN
 cp "$E/data/book.bin" build/BOOK.BIN
 data="build/CHESSENG.BIN build/KPKA.BIN build/KPKD.BIN build/BOOK.BIN"
 [ "$XAVERIV" = 0 ] || { cp "$X.img" build/TABLES.BIN; data="$data build/TABLES.BIN"; }
+[ -z "${XNETENG:-}" ] || for f in ENG.bin A.neta B.netb R.netr; do
+    cp "$XNETENG.${f#*.}" "build/NET${f%.*}.BIN"; data="$data build/NET${f%.*}.BIN"
+done
 python3 program/tools/mkdsk.py "build/$rel.dsk" $p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN $data || exit 1
 python3 program/tools/mkrom.py "build/$rel.rom" $p/cart/ui.sym $p/cart/BANK0.BIN $p/cart/CHESSMSX.BIN \
     $p/cart/CHESSSTR.BIN $p/cart/CHESSSTK.BIN $data || exit 1
