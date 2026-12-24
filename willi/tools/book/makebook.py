@@ -54,15 +54,17 @@ SHARE = {"stockfish": 0.45, "theory": 0.30, "gambit": 0.25}
 MAX_PLY = 30
 START = chess.Board().epd()
 
-# The first moves are set by hand, for variety; their values are checked as every other move's. The weights after 1.e4
-# follow 1,200 pairs of trial games of the program at the A500's nodes a move, a trial book against no book: with Black it
-# scored 0.61 after 1...c6, 0.49 after 1...c5, 0.47 after 1...e6, 0.39 after 1...e5 (0.32 with 2...d6, now left out).
+# The first moves are set by hand, for variety; their values are checked as every other move's. With Black the weights follow
+# trial games of the program at the A500's nodes a move against itself without a book. The engine with the network (900
+# pairs) scored with the book after 1.e4 c6 0.58, 1...e5 0.58, 1...c5 0.54, 1...e6 0.47; after 1.d4 Nf6 0.51, 1...d5 0.39
+# (without the book 0.49 and 0.39). The engine before it (1,200 pairs) had liked 1...c6 best as well, and 1.e4 e5 2.Nf3 d6
+# least (0.32), which is left out.
 # (the moves before: {move: weight})
 FIRST = {
     (): {"e2e4": 12, "d2d4": 12, "c2c4": 4, "g1f3": 4},
-    ("e2e4",): {"c7c6": 14, "c7c5": 6, "e7e6": 5, "e7e5": 4},
+    ("e2e4",): {"c7c6": 14, "c7c5": 6, "e7e5": 6, "e7e6": 4},
     ("e2e4", "e7e5", "g1f3"): {"b8c6": 8, "g8f6": 8},
-    ("d2d4",): {"d7d5": 8, "g8f6": 10},
+    ("d2d4",): {"g8f6": 14, "d7d5": 5},
 }
 
 
@@ -367,6 +369,17 @@ def limit_for(scores, checks, theory, gambits, entries, cut=()):
     return tree
 
 
+def finished(scores, checks, theory, gambits, entries):
+    """the largest book of at most `entries` moves without circles, and the moves taken out for that"""
+    cut = set()
+    while True:
+        t = limit_for(scores, checks, theory, gambits, entries, cut)
+        c = circle(t)
+        if not c:
+            return t, cut
+        cut.add(c)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("what", choices=("gather", "check", "build"))
@@ -412,7 +425,7 @@ def main():
             out.write(json.dumps({"epd": epd, "pv": pv}) + "\n")
             out.flush()
         while not late(a.until):
-            t = limit_for(scores, checks, theory, gambits, a.entries)
+            t, _ = finished(scores, checks, theory, gambits, a.entries)
             todo = [(t.chance[e], Position.step(e, u)) for e, m in t.moves.items() for u in m]
             todo = [c for _, c in sorted(todo, key=lambda x: (-x[0], x[1])) if c not in checks]
             print("%s moves %d still to check %d" % (datetime.datetime.now(datetime.timezone.utc).strftime("%H:%MZ"),
@@ -422,13 +435,7 @@ def main():
             search_all(list(dict.fromkeys(todo))[:300], a.stockfish, a.jobs, CHECK_DEPTH, 1, sink2, engines)
         return 0
 
-    cut = set()
-    while True:
-        t = limit_for(scores, checks, theory, gambits, a.entries, cut)
-        c = circle(t)
-        if not c:
-            break
-        cut.add(c)
+    t, cut = finished(scores, checks, theory, gambits, a.entries)
     with open(a.out, "w", encoding="utf-8") as f:
         for epd in sorted(t.moves):
             for u, (v, w) in sorted(t.moves[epd].items()):
