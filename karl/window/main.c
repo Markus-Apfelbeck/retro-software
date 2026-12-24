@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "window.h"
+#include "version.h"
 #include "game.h"
 #include "pgn.h"
 
@@ -348,7 +349,7 @@ static void about(void)
     m.cbSize = sizeof m;
     m.hwndOwner = window;
     m.hInstance = instance;
-    m.lpszText = TITLE " for Windows NT 4.0\nEngine: Karl, written for the Pentium Pro\n\nThe CalcSim project, 2026. MIT licence.";
+    m.lpszText = TITLE " Windows NT " VERSION "\nEngine: " ENGINE ", written for the Pentium Pro\n\nThe CalcSim project, 2026. MIT licence.";
     m.lpszCaption = "About " TITLE;
     m.dwStyle = MB_OK | MB_USERICON;
     m.lpszIcon = MAKEINTRESOURCEA(ID_ICON);

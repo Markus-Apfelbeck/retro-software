@@ -1,8 +1,35 @@
 /* window.rc -- the menu and the keys of CalcSim Chess for Windows NT 4.0. Our own work, MIT licence. */
 #include <windows.h>
 #include "window.h"
+#include "version.h"
 
 ID_ICON ICON "chess.ico"
+
+1 VERSIONINFO
+FILEVERSION VERSION_NUMBERS
+PRODUCTVERSION VERSION_NUMBERS
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904E4"
+        BEGIN
+            VALUE "CompanyName", "The CalcSim project"
+            VALUE "FileDescription", "CalcSim Chess"
+            VALUE "FileVersion", VERSION
+            VALUE "InternalName", "cschess"
+            VALUE "LegalCopyright", "2026, the CalcSim project. MIT licence."
+            VALUE "OriginalFilename", "cschess.exe"
+            VALUE "ProductName", "CalcSim Chess Windows NT"
+            VALUE "ProductVersion", VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1252
+    END
+END
 
 ID_MENU MENU
 BEGIN

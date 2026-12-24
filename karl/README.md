@@ -20,7 +20,8 @@ had before (`make NET=`), it searches Willi III.3's tree, node for node.
 | `tests/` | the signatures, the comparison of assembly and C, and the planted faults |
 | `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts; the network's data (`netdata.c`) and training (`nettrain.c`) |
 
-**In development: nothing has been released.** The versions are in `CHANGELOG.md`.
+**The first version, CalcSim Chess Windows NT 2026.1 with the engine Karl I, is prepared and not released yet.** The versions are in
+`CHANGELOG.md`. Its playing strength has not been measured, and it has run on an emulated PC only.
 
 | Target | Status |
 |---|---|
@@ -75,6 +76,8 @@ over two pipes; Karl thinks just below the window's priority, so the window answ
 - **Karl's line:** the depth, the score as White sees it, and the moves Karl expects. View turns it off.
 - **Games:** Open and Save As read and write PGN; a file with several games gives its first. Copy Game, Copy Position (FEN) and Paste
   use the clipboard. After a game is opened or pasted two players are set; choose a side and Karl plays the other.
+- **The release** is a 1.44 MB floppy, `karl/build-window/calcsim-chess-nt.img` (`window/floppy.py`): the two programs, `README.TXT` and the licence.
+  The same sources and compiler give the same bytes.
 - **Ends:** mate, stalemate, the third repetition, fifty moves, too little material and time are recognised and named. The two kinds of draw
   that a player would have to claim are given at once.
 - **Kept:** the window's place, the side, the level and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim

@@ -30,7 +30,7 @@ set -eu
 cd "$(dirname "$0")"
 CC=${CC:-cc}
 CC32=${CC32:-$CC}       # the compiler for the 32-bit build, if it is another one
-NAME="Karl"             # what the program calls itself
+NAME="Karl I"           # what the program calls itself
 START="Willi III.3"     # the version whose search it started from
 BEFORE="Karl before the network"    # that search in Karl's sources, in tests/signatures.json
 # _DEFAULT_SOURCE: in strict C89 glibc's signal() is System V's, whose handler serves once; the second SIGUSR1 would
@@ -159,6 +159,8 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
     -Wl,--no-insert-timestamp -o $W/cschess.exe $W/*.o -lgdi32 -luser32 -lcomdlg32 -ladvapi32
   no_mmx $W pe-i386 $MINGW-objdump
   python3 -I -B win32/imports.py $MINGW-objdump $W/cschess.exe win32/imports-window.txt
+  python3 -I -B window/floppy.py $W/cschess.exe build-win/karl.exe $W/calcsim-chess-nt.img
+  sha256sum $W/cschess.exe build-win/karl.exe $W/calcsim-chess-nt.img
 elif [ "${KARL_REQUIRE_MINGW:-0}" = 1 ]; then
   echo "karl: the Windows program needs $MINGW-gcc" >&2
   exit 1

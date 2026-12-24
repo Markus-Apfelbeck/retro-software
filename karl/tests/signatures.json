@@ -41,7 +41,7 @@
       "verify": {"depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},
       "abtest": {"file": "abtest.fen", "depth": 4, "differ": 0}
     },
-    "Karl": {
+    "Karl I": {
       "bench": [
         {"depth": 6, "options": ["Hash=8"], "nodes": 87311, "signature": "61f78276"},
         {"depth": 8, "options": [], "nodes": 326720, "signature": "32104137"},

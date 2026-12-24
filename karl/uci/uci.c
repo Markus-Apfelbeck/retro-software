@@ -26,8 +26,8 @@
 #include "uci.h"
 #include "input.h"
 
-/* The name a GUI shows; a version number comes with the first release. */
-#define ENGINE_NAME "Karl"
+/* The name a GUI shows. */
+#define ENGINE_NAME "Karl I"
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
