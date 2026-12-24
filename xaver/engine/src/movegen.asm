@@ -1005,6 +1005,18 @@ GEN:    ld      a,(STM)
         cp      0CCh
         jr      z,.next                 ; captured
         ld      (GFROM),a
+        IF FGNQ
+        ld      hl,KIL1                 ; a killer's piece? ADDQ: JR to the killer tests, else LD A,n
+        ld      b,18h
+        cp      (hl)
+        jr      z,.kp
+        ld      l,LOW KIL2
+        cp      (hl)
+        jr      z,.kp
+        ld      b,3Eh
+.kp:    ld      hl,ADDQ
+        ld      (hl),b
+        ENDIF
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)
@@ -1082,15 +1094,25 @@ SLIDE:  ld      h,BRDH
 .ray:   ld      a,(de)                  ; walk the ray: one add, the 0x88 test, the look-up
         add     a,b
         ld      b,a
+        IF FGNQ
+        ld      l,a
+        ELSE
         and     88h
         jr      nz,.end
         ld      l,b
+        ENDIF
         ld      a,(hl)
         or      a
         jr      nz,.hit
         call    ADDQ                    ; an empty square: a quiet move
         jr      .ray
+        IF FGNQ
+        ASSERT  F88
+.hit:   jp      m,.end                  ; (off the board)
+        ld      l,a
+        ELSE
 .hit:   ld      l,a
+        ENDIF
         ld      a,(GCODE)
         xor     l                       ; a piece of the other colour (bit 3 differs): a capture;
         and     8                       ; own pieces stop the ray without a move
@@ -1111,6 +1133,19 @@ GKING:  ld      de,DIRS
 ; STEP: the one-step pieces, knight and king: each of the C offsets at DE from
 ; GFROM. An empty target is a move (not when CAPONL asks for captures only), an
 ; enemy piece a capture (ADD0).
+        IF FGNQ
+STEP:
+.st1:   ld      hl,GFROM
+        ld      a,(de)
+        add     a,(hl)
+        ld      b,a
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        or      a
+        jr      z,.st2
+        jp      m,.st3                  ; (off the board)
+        ELSE
 STEP:   ld      h,BRDH
 .st1:   ld      a,(GFROM)
         ld      b,a
@@ -1123,6 +1158,7 @@ STEP:   ld      h,BRDH
         ld      a,(hl)
         or      a
         jr      z,.st2
+        ENDIF
         ld      l,a
         ld      a,(GCODE)
         xor     l
@@ -1306,6 +1342,49 @@ PROMRK: ld      a,(STM)
 ;   Keeps:    B, C, DE.  Clobbers: AF, HL.
 ;   Cycles:   398 T-states per node on the Z80, 166 cycles on the R800.
 ;------------------------------------------------------------------------------
+        IF FGNQ
+        ASSERT  FHIST && (KIL1 >> 8) == (KIL2 >> 8)
+ADDQ:   jr      .kil                    ; (GEN: 18h, or 3Eh for a piece on no killer's square)
+.hist:  ld      hl,(HCUR)               ; FHIST: not a killer: the history byte
+        ld      a,l                     ; HIST[piece][to] (0-36h)
+        or      b
+        ld      l,a
+        ld      a,(hl)
+.store: ld      hl,(MVPUT)
+        ex      af,af'
+        ld      a,(GFROM)
+        ld      (hl),a
+        inc     l
+        ld      (hl),b
+        inc     l
+        ld      (hl),0
+        inc     l
+        ex      af,af'
+        ld      (hl),a
+        inc     hl
+        ld      (MVPUT),hl
+        ld      h,BRDH
+        ret
+.kil:   ld      a,(GFROM)
+        ld      hl,KIL1                 ; killer 1 matches from and to: order score 38h
+        cp      (hl)
+        jr      nz,.k2
+        inc     l
+        ld      a,b
+        cp      (hl)
+        ld      a,38h
+        jr      z,.store
+        ld      a,(GFROM)
+.k2:    ld      l,LOW KIL2
+        cp      (hl)
+        jr      nz,.hist
+        inc     l
+        ld      a,b
+        cp      (hl)
+        jr      nz,.hist
+        ld      a,37h
+        jr      .store
+        ELSE
 ADDQ:   ld      hl,(MVPUT)
         ld      a,(GFROM)
         ld      (hl),a
@@ -1354,6 +1433,7 @@ ADDQ:   ld      hl,(MVPUT)
         ld      (MVPUT),hl
         ld      h,BRDH
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; ADDMV - store GFROM -> B with flag A and its order score

@@ -97,8 +97,13 @@ GQSLOT: ld      a,ixl
         ld      l,a
         ld      h,PLISTH
         ld      a,(hl)
+        IF FGNQ
+        or      a
+        call    p,GQPIECE               ; (captured: 0CCh)
+        ELSE
         cp      0CCh
         call    nz,GQPIECE              ; (captured: 0CCh)
+        ENDIF
         inc     ixl
         ld      a,ixl
         and     0Fh

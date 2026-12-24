@@ -848,8 +848,15 @@ GENC:   ld      de,(MVPUT)
 GCK_    DEFL    0
         DUP     16
         ld      a,(ix+GCK_)
+        IF FGNQ
+        or      a
+        call    p,GCDISP                ; (0CCh: captured)
+        ELSE
         cp      0CCh
+        ENDIF
+        IF !FGNQ
         call    nz,GCDISP               ; a piece on the board: its handler
+        ENDIF
 GCK_    DEFL    GCK_ + 1
         EDUP
         ld      (MVPUT),de
