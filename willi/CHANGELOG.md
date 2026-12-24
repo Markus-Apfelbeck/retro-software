@@ -11,12 +11,33 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
-## Keys and clicks in their order, not released yet
+## Willi IV NN64 with its second network, CalcSim Chess Amiga 500 2026.11, 25 Dec 2026
+
+CalcSim Chess Amiga 500 2026.11 (`amiga/images/calcsim-chess-a500-2026.11.adf`) keeps the engine's name and shape and has a new network and new pruning constants.
+All other profiles search as before, node for node.
+
+- **Against 2026.10 in self-play:** +23.0 Elo [+14.7, +31.2] in 5,000 games (+1996 =1338 -1666) at 74 million modelled 68000 clocks a move for both, on
+  2,500 new opening lines with both colours, registered before the first game and read once. The model counts the work of the search and was checked
+  against the exact 68000 of m68k-run; screen, system and memory waits are not in it. This is a gain over the version before in games between the two;
+  it is not a rating gain against other programs.
+- **The network** has the same 64 sums for each side and costs the same time. Its second training step saw 14,015,770 positions **with scores computed by
+  Stockfish 19**, run as a separate program, in the place of 5,506,778 (`NOTICE`, section 6). It is the network that was left out of 2026.10 because its second match then
+  did not show a gain for certain.
+- **The pruning constants** (NetMargins, `c/tune.h`) were fitted a second time with a network in the engine. The late-move reductions have a new table and
+  look at a move's history, the count of late-move pruning at depth 4 and the start of the reductions have a value of their own with the network.
+- **Limits of the sums:** in positions with several extra queens a single sum can leave its byte, and the value is then wrong by up to 229 centipawns in the positions
+  tried (2026.10's network: 504). In searches from positions of real games it did not happen in 4.28 million evaluations.
+- **A click that chooses nothing** on the drawn board leaves the typed line as it is.
+- **Signatures:** "Willi IV NN64" (`tests/signatures.json`) now holds this search. With the 256 KB table: bench d4 10,063 nodes f4e2ffbb, d8 169,887 e5fdf659,
+  benchnodes 5000 45,243 920b0aeb. The search of 2026.10 (88469d2e, b691cf83, 9610764d) is built from its tag.
+- Opening book, gambits, menu, sounds and memory needs are those of 2026.10. It starts on Kickstart 1.3 and on KickSlopStart, not on the AROS ROM.
+
+## Keys and clicks in their order, CalcSim Chess Falcon, not released yet
 
 - **CalcSim Chess Falcon:** a line typed right after a click on the board could lose its first letters. The game read waiting keys before a
   waiting click, so the click came late and cleared what had been typed. Keys and clicks now come in the order in which they were made
   (`falcon/screen.c`; test `falcon/test_input.c`, run by `build.sh`).
-- **Falcon and Amiga 500:** a click that chooses nothing leaves the typed line as it is (`board68k/game.c`, `amiga/a500.c`).
+- A click that chooses nothing leaves the typed line as it is (`board68k/game.c`; on the Amiga 500 since 2026.11).
 
 ## Willi IV NN64, CalcSim Chess Amiga 500 2026.10, 24 Dec 2026
 

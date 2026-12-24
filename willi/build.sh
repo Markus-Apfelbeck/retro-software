@@ -169,7 +169,7 @@ tail -1 build-board68k/input.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.10.adf
+A500_DISK=calcsim-chess-a500-2026.11.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
@@ -214,7 +214,7 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   # The two lines are Willi IV NN64's with the program's 256 KB table (tests/signatures.json), the search of the
   # disk A500_DISK: a later tree may change the program's bytes (a new image in amiga/images) but not its search
   # without a new version, and these lines prove it. (Bench 4 and benchnodes 5000 of the earlier released disks, each
-  # of which rebuilds from its tag: 2026.7 to 2026.9, Willi II.4 light, ef66c9a5 and fc019942; 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
+  # of which rebuilds from its tag: 2026.10, Willi IV NN64 with its first network, 88469d2e and 9610764d; 2026.7 to 2026.9, Willi II.4 light, ef66c9a5 and fc019942; 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
   # and 3b734fee.) A node limit is seen where the clock is
   # read, every WILLI_POLL nodes: 32 here as in the DS90's configuration, so the A500 program gives the dnix line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt

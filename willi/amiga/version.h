@@ -6,6 +6,6 @@
  */
 #ifndef WILLI_AMIGA_VERSION_H
 #define WILLI_AMIGA_VERSION_H
-#define RELEASE "2026.10"
+#define RELEASE "2026.11"
 #define ENGINE "Willi IV NN64"
 #endif
