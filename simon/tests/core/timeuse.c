@@ -11,6 +11,11 @@
  * minutes, and are the same each time.  Both sides are the engine; the
  * thinking is cut into slices with pauses, and every move costs some time for
  * the motors.  A flag that falls fails the test.
+ *
+ * A move cannot cost less than three or four looks at this clock, 1 to 2 ms.  With
+ * one second for the whole game and nothing kept in reserve the time therefore
+ * comes to an end if a game is long enough, whatever the engine does: once in
+ * 1,200 games, at half-move 388.  Such games are ended after 300 half-moves.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,16 +44,17 @@ typedef struct {
     uint32_t motors_ms;            /* cost of a move, on the engine's clock  */
     int reserve_ms;                /* what the engine is told about it       */
     int ponder;
+    int half_moves;                /* a game ends after so many, 0 = 400     */
 } control_t;
 
 static const control_t controls[] = {
-    { "1 s for the game",                 1000,     0,  0,    0,    0, 0 },
-    { "1 s, reserve set for nothing",     1000,     0,  0,    0,  100, 0 },
-    { "10 s for the game, pondering",    10000,     0,  0,    0,    0, 1 },
-    { "5 s + 0.1 s",                      5000,   100,  0,    5,   10, 0 },
-    { "20 s + 3 s, motors take 2 s",     20000,  3000,  0, 2000, 2100, 0 },
-    { "20 s + 3 s, the same, pondering", 20000,  3000,  0, 2000, 2100, 1 },
-    { "10 moves in 5 s, again and again", 5000,     0, 10,   10,   20, 0 },
+    { "1 s for the game",                 1000,     0,  0,    0,    0, 0, 300 },
+    { "1 s, reserve set for nothing",     1000,     0,  0,    0,  100, 0, 0 },
+    { "10 s for the game, pondering",    10000,     0,  0,    0,    0, 1, 0 },
+    { "5 s + 0.1 s",                      5000,   100,  0,    5,   10, 0, 0 },
+    { "20 s + 3 s, motors take 2 s",     20000,  3000,  0, 2000, 2100, 0, 0 },
+    { "20 s + 3 s, the same, pondering", 20000,  3000,  0, 2000, 2100, 1, 0 },
+    { "10 moves in 5 s, again and again", 5000,     0, 10,   10,   20, 0, 0 },
 };
 
 typedef struct { uint32_t least, moves, hits, thought, total; uint32_t ends[6]; } sums_t;
@@ -60,7 +66,7 @@ static void game(const control_t *c, sums_t *sums)
     op_move_t move, guess;
 
     op_engine_new_game();
-    for (int plies = 0; plies < 400 && (state = simon_state()) == SIMON_ONGOING; plies++) {
+    for (int plies = 0; plies < (c->half_moves ? c->half_moves : 400) && (state = simon_state()) == SIMON_ONGOING; plies++) {
         simon_limits_t lim = { .base = { .skill = 20 } };
         uint32_t start = now, used;
 

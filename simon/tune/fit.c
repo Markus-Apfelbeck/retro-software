@@ -199,7 +199,10 @@ static void write_weights(const char *path, const simon_weights_t *w)
     ONE(bishop_pair); ONE(rook_open); ONE(rook_half_open);
     ONE(pawn_isolated); ONE(pawn_doubled); ONE(pawn_connected);
     PAIRS(pawn_passed, 8);
-    ONE(passed_blocked); ONE(shelter_missing); ONE(shelter_far); ONE(tempo);
+    ONE(passed_blocked); ONE(passed_supported);
+    ONE(passed_own_king); ONE(passed_enemy_king);
+    ONE(threat_minor); ONE(threat_major); ONE(outpost); ONE(outpost_supported);
+    ONE(shelter_missing); ONE(shelter_far); ONE(tempo);
     fprintf(f, "};\n");
     fclose(f);
 }

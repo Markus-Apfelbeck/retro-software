@@ -58,6 +58,34 @@ static void check_state(const frame_t *f)
                           : s->board[sq] >= PIECES) fail("board");
     if (f->in_check != simon_attacked(s, s->list[s->side][0], s->side ^ 1))
         fail("gives_check");
+
+    /* With the colours exchanged and the board turned over, the value for the
+     * side to move is the same, but for the last unit: the taper rounds down as
+     * White sees it.  That unit can decide whether a lead without pawns reaches
+     * 400 or is divided by eight. */
+    {
+        packed_t turned = p;
+        for (int sq = 0; sq < 64; sq++) {
+            int piece = p.half[(sq ^ 56) >> 1] >> (sq & 1) * 4 & 15;
+            if (piece) piece ^= 1;
+            if (sq & 1) turned.half[sq >> 1] |= (uint8_t)(piece << 4);
+            else        turned.half[sq >> 1] = (uint8_t)piece;
+        }
+        turned.side ^= 1;
+        turned.castle = (uint8_t)(p.castle >> 2 | (p.castle & 3) << 2);
+        turned.ep = 0;
+        simon_unpack(&fresh, &turned);
+#if SIMON_NET                                          /* no search has begun */
+        simon_net_refresh(s);
+        simon_net_refresh(&fresh);
+#endif
+        int here = simon_evaluate(s, -INFINITE, INFINITE);
+        int there = simon_evaluate(&fresh, -INFINITE, INFINITE);
+        int off = here > there ? here - there : there - here;
+        int limit = here == 400 || here == -400 || there == 400 || there == -400;
+        if (off > 1 && !(limit && off == 400 - 399 / 8))
+            fail("value of the mirror image");
+    }
 }
 
 static unsigned long long perft(int depth)

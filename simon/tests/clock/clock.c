@@ -301,7 +301,7 @@ static void example_limits(void)
     CHECK(lim.base.max_millis == 0 && lim.base.skill == 12);
     turn(0);
     CHECK(simon_clock_limits(&clock_, NOW, &lim) == 1);
-    CHECK(lim.base.max_millis == 15000 && lim.remaining_ms == 0 && lim.increment_ms == 0);
+    CHECK(lim.base.max_millis == 14998 && lim.remaining_ms == 0 && lim.increment_ms == 0);
     lim.base.max_millis = 200;                 /* the caller wants it faster */
     CHECK(simon_clock_limits(&clock_, NOW, &lim) == 1 && lim.base.max_millis == 200);
     CHECK(simon_clock_limits(&clock_, NOW, NULL) == SIMON_E_ARGUMENT);
@@ -533,7 +533,7 @@ static void compare(uint32_t game)
     if (!r) return;
     if (kind == SIMON_TIME_NONE || kind == SIMON_TIME_PER_MOVE) {
         SAME(lim.remaining_ms, 0);
-        SAME(lim.base.max_millis, kind ? mine - mine / 16 : 0);
+        SAME(lim.base.max_millis, !kind ? 0 : mine > 3 ? mine - mine / 16 - 2 : 1);
     } else {
         SAME(lim.remaining_ms, mine + wait);
         SAME(lim.increment_ms, p.bonus_ms);

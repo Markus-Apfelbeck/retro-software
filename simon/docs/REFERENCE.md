@@ -1,8 +1,8 @@
 # Reference
 
-Every function, structure, setting and error of the three public headers. How to
+Every function, structure, setting and error of the public headers. How to
 put them together is told elsewhere: `INTEGRATION.md` for the firmware,
-`CLOCKS.md` for chess clocks, `LEVELS.md` for the playing strength, `BOOK.md` for
+`CLOCKS.md` for chess clocks, `PGN.md` for the written game, `LEVELS.md` for the playing strength, `BOOK.md` for
 the openings.
 
 `tests/docs/check_docs.py` compares this file with the headers and the code:
@@ -13,6 +13,8 @@ declarations, members, values, ranges and presets.
 | `openphantom_engine.h` | the interface as the firmware defined it |
 | `simon.h` | everything the engine offers beyond it; includes the former |
 | `simon_clock.h` | the players' chess clocks, optional; includes `simon.h` |
+| `simon_coach.h` | help for the person, optional; includes `simon.h` |
+| `simon_pgn.h` | short notation and the written game, optional; includes `simon_clock.h` |
 
 ## Common to all calls
 
@@ -47,6 +49,7 @@ declarations, members, values, ranges and presets.
 | `SIMON_PERIODS` | 4 | periods in a time control |
 | `SIMON_CLOCK_TAKEBACK` | 32 | half-moves the clock can take back |
 | `SIMON_NO_LIMIT` | 4294967295 | time left on a clock without a limit |
+| `SIMON_MOVE_TEXT_MAX` | 8 | bytes for a move in short notation |
 
 ## Start
 
@@ -207,6 +210,7 @@ int simon_setting_count(void);
 const simon_setting_t *simon_setting(int index);
 int simon_get(const char *name, int32_t *value);
 int simon_set(const char *name, int32_t value);
+int simon_game_over(int person);
 ```
 
 - `simon_setting` describes setting 0 to `simon_setting_count() - 1`, and gives
@@ -215,6 +219,10 @@ int simon_set(const char *name, int32_t value);
   a value out of range; the old value stays.
 - A value holds from the next search on, until changed or until `op_engine_init`.
   Store settings by name: names stay, the order may change.
+- `simon_game_over` tells the result of a game: 1 = the person won, 0 = drawn, -1 = lost.
+  With the setting `adapt` on, `level` goes up by one after a win and down by one
+  after a defeat, by two from the third equal result in a row on. Returns the level for
+  the next game; store it. With `adapt` off nothing changes.
 
 | Name | Least | Most | Preset | Meaning |
 |---|---|---|---|---|
@@ -230,6 +238,7 @@ int simon_set(const char *name, int32_t value);
 | `ponder` | 0 | 1 | 1 | think on the person's time, when the firmware calls `simon_ponder` |
 | `resign` | 0 | 1 | 1 | give up when hopeless; shown by `simon_info` |
 | `draws` | 0 | 2 | 1 | accept a draw: 0 = Never, 1 = When not better, 2 = Always; shown by `simon_info` |
+| `adapt` | 0 | 1 | 0 | the level follows the person's results, see `simon_game_over` |
 
 ### `simon_setting_t`
 
@@ -369,3 +378,192 @@ May be read, but is written by the functions only.
 | `SIMON_FLAG_NONE` | 0 | both have time |
 | `SIMON_FLAG_WHITE` | 1 | White's flag has fallen |
 | `SIMON_FLAG_BLACK` | 2 | Black's flag has fallen |
+
+## Coach
+
+In `simon_coach.h`; [COACH.md](COACH.md) explains it with examples.
+
+```c
+int simon_check_fen(const char *fen, simon_fault_t *fault);
+const char *simon_fault_text(int kind);
+int simon_why(const op_move_t *move, simon_why_t *out, int max);
+int simon_why_text(const simon_why_t *why, char *buffer, size_t bytes);
+int simon_judge_start(simon_judge_t *judge, const simon_limits_t *limits);
+int simon_judge_step(simon_judge_t *judge, uint32_t budget_micros);
+int simon_judge_cancel(simon_judge_t *judge);
+const char *simon_verdict_text(int verdict);
+```
+
+- `simon_check_fen` returns 0 if the position is possible, 1 if not, with the reason in
+  `*fault`. Neither the game nor a search is touched.
+- `simon_fault_text` and `simon_verdict_text` return an English text, `""` for a number
+  that has none.
+- `simon_why` writes at most `max` reasons for a legal move in the present position, the
+  most important first, and returns how many. `SIMON_E_MOVE` if the move is not
+  legal. A search under way is not disturbed.
+- `simon_why_text` writes one reason, at most 48 bytes; a smaller buffer gets a cut text.
+- `simon_judge_start` begins to judge the last move of the game and takes it back for a
+  while. `limits` holds for each of two searches; `NULL` means 1 s. `SIMON_E_MOVE`
+  if there is no last move, `SIMON_E_BUSY` during a search.
+- `simon_judge_step` works for the given time. 1 = finished, 0 = not yet, negative = error;
+  after 1 and after an error the game is as before. `SIMON_E_ARGUMENT` if the limits were
+  too small to value anything.
+- `simon_judge_cancel` ends the judging and restores the game. Harmless if none is
+  under way.
+
+### `simon_fault_t`
+
+| Member | Meaning |
+|---|---|
+| `kind` | what is wrong, see `simon_fault_kind_t` |
+| `side` | whose pieces, 0 = White, 1 = Black |
+| `square` | where, or `""` |
+
+### `simon_fault_kind_t`
+
+| Name | Value | Meaning |
+|---|---|---|
+| `SIMON_FAULT_NONE` | 0 | the position is possible |
+| `SIMON_FAULT_TEXT` | 1 | not a FEN |
+| `SIMON_FAULT_NO_KING` | 2 | a king is missing |
+| `SIMON_FAULT_KINGS` | 3 | more than one king of a colour; `square` is one of them |
+| `SIMON_FAULT_PAWN_ROW` | 4 | a pawn on the first or last row |
+| `SIMON_FAULT_PAWNS` | 5 | more than eight pawns |
+| `SIMON_FAULT_PIECES` | 6 | more pieces than promotions can explain |
+| `SIMON_FAULT_KINGS_TOUCH` | 7 | the kings stand next to each other |
+| `SIMON_FAULT_CHECK` | 8 | the side that is not to move is in check |
+| `SIMON_FAULTS` | 9 | how many there are |
+
+### `simon_why_t`
+
+| Member | Meaning |
+|---|---|
+| `kind` | the reason, see `simon_why_kind_t` |
+| `moves` | with `SIMON_WHY_MATE`: in how many moves |
+| `piece` | the piece it is about, `'p'`, `'n'`, `'b'`, `'r'`, `'q'`, or 0 |
+| `square` | its square, or `""`; with `SIMON_WHY_SAVES` the one it stood on before the move |
+
+### `simon_why_kind_t`
+
+| Name | Value | Meaning |
+|---|---|---|
+| `SIMON_WHY_NOTHING` | 0 | not used in answers |
+| `SIMON_WHY_MATE` | 1 | mates, or forces mate |
+| `SIMON_WHY_WINS` | 2 | takes this piece and comes out ahead |
+| `SIMON_WHY_PROMOTES` | 3 | a pawn becomes a piece |
+| `SIMON_WHY_THREATENS_MATE` | 4 | mate next move if nothing is done |
+| `SIMON_WHY_SAVES` | 5 | this piece was about to be lost |
+| `SIMON_WHY_THREATENS` | 6 | could win this piece next |
+| `SIMON_WHY_EXCHANGES` | 7 | takes this piece and comes out even |
+| `SIMON_WHY_CHECK` | 8 | gives check |
+| `SIMON_WHY_CASTLES` | 9 | castles |
+| `SIMON_WHYS` | 10 | how many there are |
+
+### `simon_judge_t`
+
+| Member | Meaning |
+|---|---|
+| `verdict` | see `simon_verdict_t` |
+| `played` | the move that was judged |
+| `better` | the engine's own choice |
+| `played_cp` | value of the played move in hundredths of a pawn, for the side that made it |
+| `better_cp` | value of the engine's choice, likewise |
+| `phase` | the engine's own |
+| `hopeless` | the engine's own |
+| `hopeless_at` | the engine's own |
+| `limits` | the engine's own |
+
+### `simon_verdict_t`
+
+| Name | Value | Meaning |
+|---|---|---|
+| `SIMON_MOVE_BEST` | 0 | the engine would have played it |
+| `SIMON_MOVE_GOOD` | 1 | nearly as good |
+| `SIMON_MOVE_INACCURACY` | 2 | costs a little |
+| `SIMON_MOVE_MISTAKE` | 3 | costs about a pawn in an even game |
+| `SIMON_MOVE_BLUNDER` | 4 | costs more |
+
+## The written game
+
+```c
+int simon_move_text(const op_move_t *move, char *buffer, size_t bytes);
+int simon_move_from_text(const char *text, op_move_t *move);
+void simon_pgn_times_clear(simon_pgn_times_t *times);
+int simon_pgn_time(simon_pgn_times_t *times, uint32_t left_ms);
+int simon_pgn_write(const simon_pgn_tags_t *tags, void (*put)(void *context, const char *text), void *context);
+void simon_pgn_read_start(simon_pgn_reader_t *reader, simon_pgn_times_t *times, simon_pgn_tag_fn tag, void *context);
+int simon_pgn_read(simon_pgn_reader_t *reader, const char *text, size_t length);
+typedef void (*simon_pgn_tag_fn)(void *context, const char *name, const char *value);
+```
+
+- `simon_move_text` writes a legal move of the present position in short notation.
+  `SIMON_E_MOVE` if it is not legal, `SIMON_E_ARGUMENT` if `bytes` is less than
+  `SIMON_MOVE_TEXT_MAX`. Allowed during a search.
+- `simon_move_from_text` finds the legal move that is meant. `SIMON_E_MOVE` if there is
+  none, or more than one. Allowed during a search.
+- `simon_pgn_times_clear` forgets all times; for a new game.
+- `simon_pgn_time` notes the time left of the side that has just moved, after
+  `simon_make_move`. `SIMON_NO_LIMIT` means not known.
+- `simon_pgn_write` writes the game through `put`. `tags` may be `NULL`. Allowed during
+  a search. `SIMON_E_ARGUMENT` if `put` is `NULL` or the result is no `simon_result_t`.
+- `simon_pgn_read_start` gets ready for one game. `times` and `tag` may be `NULL`.
+- `simon_pgn_read` reads the next piece of the text; `length` 0 says that it is over.
+  1 = the game is complete, 0 = more is needed, or there was no game. `SIMON_E_MOVE`
+  and `SIMON_E_FEN` at an error in the text, `SIMON_E_STATE` if the reader has finished
+  or failed before. It ends a search under way.
+- A `simon_pgn_tag_fn` gets each tag of the text; both strings are gone after the call.
+
+### `simon_pgn_times_t`
+
+| Member | Meaning |
+|---|---|
+| `left_s` | the caller's array: seconds left, 65535 = not known |
+| `room` | entries in it |
+
+### `simon_pgn_tags_t`
+
+| Member | Meaning |
+|---|---|
+| `event` | text, `NULL` = not known; so for the next five |
+| `site` | place |
+| `date` | as `"2026.12.23"` |
+| `round` | round |
+| `white` | name |
+| `black` | name |
+| `termination` | how the game ended, such as `"time forfeit"`, or `NULL` |
+| `control` | time control, or `NULL` |
+| `times` | clock times, or `NULL` |
+| `result` | a `simon_result_t` |
+
+### `simon_result_t`
+
+| Name | Value | Meaning |
+|---|---|---|
+| `SIMON_RESULT_BOARD` | 0 | as the board says |
+| `SIMON_RESULT_WHITE` | 1 | White has won |
+| `SIMON_RESULT_BLACK` | 2 | Black has won |
+| `SIMON_RESULT_DRAW` | 3 | draw |
+| `SIMON_RESULT_OPEN` | 4 | not finished, or not known |
+
+### `simon_pgn_reader_t`
+
+May be read, but is written by the functions only.
+
+| Member | Meaning |
+|---|---|
+| `times` | as given to `simon_pgn_read_start` |
+| `tag` | the same |
+| `context` | the same |
+| `used` | bytes of the last piece that belong to this game |
+| `moves` | half-moves read |
+| `result` | a `simon_result_t`, when the game is complete |
+| `text` | after `SIMON_E_MOVE` the word that is no move |
+| `name` | the reader's own |
+| `seconds` | the same |
+| `number` | the same |
+| `state` | the same |
+| `begun` | the same |
+| `depth` | the same |
+| `clock` | the same |
+| `length` | the same |
+| `line_start` | the same |

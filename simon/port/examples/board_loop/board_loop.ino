@@ -2,8 +2,9 @@
  * Copyright (c) 2026 Markus Apfelbeck
  *
  * board_loop.ino - the game loop in a task of its own, played over the serial
- * monitor.  Type moves like "e2e4" or "e7e8q", "back" to take back, "now" to
- * hurry the engine.  A firmware replaces the four functions that use Serial.
+ * monitor.  Wait for "ready": a line typed before it can be lost.  Then type
+ * moves like "e2e4" or "e7e8q", "back" to take back, "now" to hurry the engine.
+ * A firmware replaces the four functions that use Serial.
  */
 #include <Arduino.h>
 #include <simon_esp32.h>
@@ -62,9 +63,10 @@ void setup()
     /* First of all, before anything has broken the memory into pieces. */
     Serial.begin(115200);
     arena = simon_esp32_take_arena(&arena_bytes);
-    if (!arena) return;
+    if (!arena) return;                     /* the reason has been printed */
     /* Core 1: the radio runs on core 0.  Priority 1: everything else goes first. */
-    xTaskCreatePinnedToCore(engine_task, "simon", 4096, NULL, 1, NULL, 1);
+    if (xTaskCreatePinnedToCore(engine_task, "simon", 4096, NULL, 1, NULL, 1) == pdPASS)
+        Serial.println("ready");
 }
 
 void loop() { vTaskDelay(1000); }

@@ -25,6 +25,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "amigaos.h"
+#include <sys/time.h>
 
 #ifndef WILLI_M68K_HZ
 #error "amigaos.c needs WILLI_M68K_HZ (the clock rate SYS_CLOCK counts at)"
@@ -42,7 +43,10 @@
 
 int main(int argc, char **argv);
 
-extern char willi_bss_start[], willi_bss_end[];    /* amiga/link.ld */
+/* amiga/link.ld: the BSS's hunks */
+extern char willi_bss_start[], willi_bss_end[];
+extern char willi_bss1_start[], willi_bss1_end[], willi_bss2_start[], willi_bss2_end[];
+extern char willi_bss3_start[], willi_bss3_end[];
 
 static long out_fh, in_fh;
 static unsigned long start_ticks;
@@ -69,9 +73,99 @@ unsigned long amiga_start_ticks(void)
     return start_ticks;
 }
 
+/*
+ * The child task. Its stack is the program's own below the first PROGRAM_KEEPS bytes: the program goes deeper
+ * than that only in a search, and no search of the program's runs beside the child (a500.c), so the engine's
+ * room serves both in turn. search_stack_floor, an address, holds for either.
+ *
+ * The task record is struct Task of the Amiga ROM Kernel Reference Manual (exec/tasks.h), 92 bytes. At
+ * its end the child forbids task switching, says that it has ended and removes itself (amigaos.s), so that
+ * the program sees the word only when nothing uses the record or the stack any more.
+ */
+#define PROGRAM_KEEPS 12288ul
+#define TASK_BYTES 92
+#define TASK_TYPE 8                     /* ln_Type: NT_TASK is 1 */
+#define TASK_PRIORITY 9
+#define TASK_NAME 10
+#define TASK_SPREG 54
+#define TASK_SPLOWER 58
+#define TASK_SPUPPER 62
+#define TASK_MEMENTRY 74                /* struct List, which RemTask() walks */
+#define EXEC_THISTASK 276
+#define FIELD(type, at) (*(type *)((char *)child + (at)))
+
+static unsigned long child[TASK_BYTES / 4];
+static void (*child_run)(void);
+
+void amiga_child_start(void (*run)(void))
+{
+    unsigned long low = amiga_stack_base(), list = (unsigned long)&FIELD(char, TASK_MEMENTRY);
+    memset(child, 0, sizeof child);
+    FIELD(char, TASK_TYPE) = 1;
+    FIELD(signed char, TASK_PRIORITY) = -1;
+    FIELD(unsigned long, TASK_NAME) = (unsigned long)"willi.ponder";
+    FIELD(unsigned long, TASK_SPLOWER) = low;
+    FIELD(unsigned long, TASK_SPREG) = FIELD(unsigned long, TASK_SPUPPER) = low + amiga_stack_bytes - PROGRAM_KEEPS;
+    FIELD(unsigned long, TASK_MEMENTRY) = list + 4;     /* an empty list: head, tail, last */
+    FIELD(unsigned long, TASK_MEMENTRY + 8) = list;
+    child_run = run;
+    amiga_child_ended = 0;
+    amiga_add_child(child);
+}
+
+void amiga_child_body(void)
+{
+    child_run();
+}
+
+int amiga_child_runs(void)
+{
+    return child_run && !amiga_child_ended;
+}
+
 unsigned long amiga_ticks(void)
 {
+    /* DateStamp() is for processes alone: the search in the child has no limit of time and reads 0. */
+    if (*(unsigned long *)(amiga_sysbase + EXEC_THISTASK) == (unsigned long)child)
+        return 0;
     return ticks_now() - start_ticks;
+}
+
+/* The engine's clock, from the ticks of 1/50 s straight. The same microseconds as by SYS_CLOCK, whose 64-bit divisions
+ * took the 68000 5 ms at each look at the clock, once every 32 nodes. */
+int gettimeofday(struct timeval *tv, void *tz)
+{
+    unsigned long t = amiga_ticks();
+    (void)tz;
+    tv->tv_sec = (long)(t / 50);
+    tv->tv_usec = (long)(t % 50) * 20000L;
+    return 0;
+}
+
+void screen_leave(void);                /* screen.c */
+
+void amiga_no_memory(unsigned long piece)
+{
+    static const char before[] = "CalcSim Chess needs at least ", after[] = " KB more free memory.\n"
+        "It runs on an Amiga with 1 MB and Kickstart 1.3 or KickSlopStart.\n";
+    unsigned long all = piece > TABLE_LEAST ? piece + TABLE_LEAST : piece, free, largest, more;
+    char digits[8];
+    int n = sizeof digits;
+    long out;
+    screen_leave();                     /* else its picture would hide what is said */
+    free = amiga_availmem(0);
+    largest = amiga_availmem(MEMF_LARGEST);
+    more = piece > largest ? piece - largest : 0;
+    if (all > free && all - free > more)
+        more = all - free;
+    more = (more + 1023) >> 10;
+    do
+        digits[--n] = (char)('0' + more % 10);
+    while ((more /= 10) != 0);
+    out = amiga_output();
+    amiga_write(out, before, sizeof before - 1);
+    amiga_write(out, digits + n, (long)(sizeof digits - n));
+    amiga_write(out, after, sizeof after - 1);
 }
 
 static void free_all(void)
@@ -88,6 +182,7 @@ long willi_sys(long n, long a, long b, long c)
 {
     switch (n) {
     case SYS_EXIT:
+        screen_leave();
         free_all();
         amiga_return(a);
         return 0;                                   /* not reached */
@@ -177,6 +272,9 @@ static int split_args(void)
 long amiga_main(void)
 {
     int argc, status;
+    memset(willi_bss1_start, 0, (size_t)(willi_bss1_end - willi_bss1_start));
+    memset(willi_bss2_start, 0, (size_t)(willi_bss2_end - willi_bss2_start));
+    memset(willi_bss3_start, 0, (size_t)(willi_bss3_end - willi_bss3_start));
     memset(willi_bss_start, 0, (size_t)(willi_bss_end - willi_bss_start));
     out_fh = amiga_output();
     in_fh = amiga_input();

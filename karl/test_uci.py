@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """test_uci: Karl in a UCI dialogue, against the program it starts from.
 
-  python3 test_uci.py PROGRAM NAME REFERENCE REFERENCE_NAME
+  python3 test_uci.py PROGRAM NAME REFERENCE REFERENCE_NAME [RECORD]
+      REFERENCE  that program, or a file of its answers (.txt) where it cannot run
+      RECORD     writes REFERENCE's answers to this file
 
 Both programs get the same lines through a pipe. Their answers must agree line for line, apart from the
 name, times and the process number: the same options, iterations, scores, nodes and moves. The positions have castling, en passant,
@@ -9,13 +11,17 @@ promotion, mate, stalemate and a long game behind them. PROGRAM must also
   - give NAME as its name, as REFERENCE gives REFERENCE_NAME;
   - take lines that end in CR LF, as Windows programs send them;
   - keep a time limit;
+  - end a search at the signal to move now, more than once (SIGUSR1; under Windows Ctrl+Break, win32/signal.h);
   - end with status 0 on "quit" and when its input closes.
 
 Our own code, MIT licence.
 """
+import os
 import re
+import signal
 import subprocess
 import sys
+import threading
 import time
 
 SHUFFLE = " ".join(["g1f3 g8f6 f3g1 f6g8"] * 60)      # 240 half-moves
@@ -57,10 +63,36 @@ def talk(program, lines, end="\n"):
     return [re.sub(r" (time|nps) \d+", "", l) for l in out]
 
 
+def move_now(program):
+    """Two searches without a limit in reach, each ended by the signal: the seconds from signal to move, or None."""
+    windows = os.name == "nt"
+    p = subprocess.Popen([program], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
+                         creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if windows else 0)
+    watchdog = threading.Timer(30, p.kill)
+    watchdog.start()
+    took = []
+    for _ in range(2):
+        p.stdin.write("position startpos\ngo depth 100\n")
+        while p.stdout.readline().startswith(("id ", "option ")):
+            pass                                        # the search has begun when its first line comes
+        time.sleep(0.5)
+        sent = time.monotonic()
+        p.send_signal(signal.CTRL_BREAK_EVENT if windows else signal.SIGUSR1)
+        while (line := p.stdout.readline()) and not line.startswith("bestmove "):
+            pass
+        if not line:
+            break
+        took.append(time.monotonic() - sent)
+    p.stdin.close()
+    p.wait()
+    watchdog.cancel()
+    return max(took) if len(took) == 2 and p.returncode == 0 else None
+
+
 def main():
-    if len(sys.argv) != 5:
+    if len(sys.argv) not in (5, 6):
         raise SystemExit(__doc__)
-    program, name, reference, reference_name = sys.argv[1:]
+    program, name, reference, reference_name = sys.argv[1:5]
     fails = 0
 
     def report(ok, what):
@@ -68,7 +100,14 @@ def main():
         print("%s %s" % ("PASS" if ok else "FAIL", what))
         fails += not ok
 
-    want = talk(reference, DIALOGUE + ["quit"])
+    if reference.endswith(".txt"):
+        with open(reference) as f:
+            want = f.read().splitlines()
+    else:
+        want = talk(reference, DIALOGUE + ["quit"])
+    if len(sys.argv) == 6:
+        with open(sys.argv[5], "w") as f:
+            f.write("\n".join(want) + "\n")
     got = talk(program, DIALOGUE + ["quit"])
     names = (got.pop(0), want.pop(0))
     report(names == ("id name " + name, "id name " + reference_name), "the names: %s, %s" % names)
@@ -87,6 +126,9 @@ def main():
     timed = talk(program, ["position startpos", "go movetime 1000", "quit"])
     took = time.monotonic() - began
     report(timed[-1].startswith("bestmove ") and 0.4 < took < 2.0, "one second for a move: %.2f s" % took)
+
+    took = move_now(program)
+    report(took is not None and took < 1.0, "the signal to move now: %s" % ("no move" if took is None else "%.2f s" % took))
 
     print("%s: the UCI dialogue, %s" % (program, "all checks pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0

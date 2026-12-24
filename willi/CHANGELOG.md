@@ -11,6 +11,105 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi IV NN64, CalcSim Chess Amiga 500 2026.10, 24 Dec 2026
+
+Willi IV NN64 is the engine of CalcSim Chess Amiga 500 2026.10 (`amiga/images/calcsim-chess-a500-2026.10.adf`): Willi II.4 light with a **network** in the place of the hand-set
+evaluation (options Net and NetMargins, on in that program only), and much faster routines for the 68000. All other profiles search as before,
+node for node.
+
+- **The name:** NN64 stands for a small neural network with 64 sums for each side. The engine was tested as **"Willi II.5 light, test version"**;
+  since then the name, the title picture, the page of keys and the loading of the opening book (off in those games) have changed. The search is
+  the same, node for node.
+- **Against Quirkafleeg A500 0.9**, 15 s a move, on the emulated Amiga 500 with 1 MB and Kickstart 1.3, opening books and thinking on the
+  opponent's time off, registered before the first game: 82.6 % (+603 =116 -81) [80.4, 84.8] in 800 games; the first 500 alone
+  82.2 % (+378 =66 -56) [79.3, 85.1]. On the opening lines of those 500 games 2026.7 scored 35.5 % (+126 =103 -271)
+  [31.8, 39.2]; 2026.9 scored 36.8 % (+102 =90 -208) [32.6, 40.9] in 400 games.
+- **The network:** 768 inputs, 64 sums for each side, clipped, squared and weighted (`README.md`, "The network"). It was trained first on
+  500,000 games of the project's engine Simon against itself, then on positions from games of Simon and Willi
+  **with scores computed by Stockfish 19**, run as a separate program (`NOTICE`, section 6).
+- **Against the engine of 2026.7 and 2026.9 in self-play at equal 68000 time:** +439.6 Elo [+416.1, +466.1], 2,000 games. Willi II.4 light searched 3,500 nodes a move and
+  Willi IV NN64 4,590, from their clocks a node on m68k-run's exact 68000 model by the least favourable game phase. This is a gain over the
+  version before in games between the two; it is not a rating gain against other programs.
+- **What each step gave** (2,000 games each at equal 68000 time, 95 % intervals): 32 sums in the place of 16 +88.2 [+74.2, +102.5]; squared
+  sums with the Stockfish step +40.0 [+26.4, +53.7]; 64 sums in the place of 32 +50.4 [+37.5, +63.4]; 5.5 million scored positions in the place
+  of 1.2 million +17.0 [+3.8, +30.4]; share 0.8 of the score in the training's target in the place of 0.7 +17.0 [+4.1, +30.1].
+- **Pruning constants fitted with the network** (NetMargins, `c/tune.h`: the margins of reverse futility, futility and razoring, the
+  aspiration window, the counts of late-move pruning, the table of late-move reductions): +56.6 [+44.0, +69.4] against the constants of the
+  hand-set evaluation, 2,000 games at equal nodes; a node takes 2 % fewer clocks with them.
+- **What gave nothing:** a table of 512 KB, output weights 15 % larger, shares 0.3, 0.5 and 0.9, a second seed, 5.7 million positions
+  with 193,655 far-won ones. Two networks from 14 million positions gained about 20 in a first match of 2,000 games and +11.5 [-1.6, +24.6]
+  and +1.9 [-10.9, +14.8] in a second one, and were left out: the rule was that the second match alone decides.
+- **The 68000 routines** for the exchange test, captures, attack and check tests, make and unmake, the legality filter and the quiet stage are
+  written anew: 16,415, 14,876 and 14,096 clocks a node with 24 to 11, 10 to 7 and 6 to 0 points of game phase, where the released 2026.9 takes 21,974,
+  20,218 and 21,789 without a network (depth 3).
+- **A look at the clock** takes the ticks of 1/50 s as they are, without divisions in 64 bits: about 4 % more nodes at 15 s a move (seven
+  positions).
+- **The level is a limit:** the time of a move counts from Return or the click to the answer, the drawing between them included, and the
+  search ends 0.24 s before the level, for the nodes until its next look at the clock and the entry of the answer. Until 2026.9 the level
+  was the search's alone and a move took up to 0.14 s more than it.
+- **ROMs:** it starts on Kickstart 1.3 and on KickSlopStart. It does not start on the AROS ROM, which leaves too little of the megabyte.
+- **With a second disk drive** connected the opening book is loaded as well. On Kickstart 1.3 the table then has 128 KB in the place of
+  256 KB, and the program says so (`README.md`, "With a second disk drive").
+- **Signatures:** "Willi IV NN64" (`tests/signatures.json`), with the 256 KB table: bench d4 12,652 nodes 88469d2e, d8 211,744 b691cf83, benchnodes
+  5000 45,243 9610764d.
+- **Memory:** the program's variables are several hunks, and the program takes a smaller transposition table when 256 KB are not free.
+- `WILLI_NET=0` builds the engine without the network, for machines with 512 KB.
+
+## Thinking on the player's time, CalcSim Chess Amiga 500, 24 Dec 2026
+
+Same nodes with the switch off, which is how the program starts.
+
+- **"Willi thinks on your time"** in the menu, `ponder on|off`, `-p`. While the player thinks, the engine searches the position
+  after the reply that it expects. If that move is played, the search goes on for the engine's own time in full; at any other
+  move it stops within 32 nodes.
+- It runs in a task of its own below the program's priority. A key, a click, the menu and a move taken back are answered as
+  soon as without it; a new game waits up to a tenth of a second for the search to end.
+- It takes no memory but its code: the search's board stands in undo records that a game does not reach, its stack is the engine's.
+- Worth in 2,000 games against itself with the switch off, both players using the same time a move (the engine without its
+  network, 3,500 nodes a move): +135 Elo [+122, +149]; the expected move came in 70 of 100 cases.
+  With the network, in 600 games of a model at 4,600 nodes a move: +143.8 Elo [+119.9, +169.0]. Both figures hold against an opponent that
+  does not think on the other side's time.
+
+## Front end of CalcSim Chess Amiga 500, 24 Dec 2026
+
+Same nodes: the search and the evaluation are untouched, the signatures are the engine's. In the engine's files only the making of
+one table has changed, not the table.
+
+- **A new board**, 320 x 256 in sixteen colours, with own pieces lit from the side, the last move, the legal squares of
+  a chosen piece, check, both clocks, the moves in chess notation, the men taken, the score with its depth and the opening's name. Two sets
+  of colours, "midnight" and "walnut". A piece glides to its square; a typed move stands at once.
+- **A menu** for everything the program can do, by mouse and by keys. Commands and the mailbox stay as they were; new
+  commands are listed in `amiga/a500.c`.
+- **Sounds** for a move, a capture, castling, promotion, check and mate, and a tune, all computed by `front/sounds.py`.
+- **An intro** over the loading time.
+- **Gambits**: 30 lines with their ideas, a lesson, and an engine that plays them when asked to.
+- **After every key** only what has changed is drawn, so lines typed fast are read as fast as before.
+- The texts of the board are in one table (`front/text.h`), ready for other languages.
+- **The start is shorter**: the network's table of products is made by adding instead of dividing, the same table byte for byte.
+  The player's turn comes 29 s after power-on on Kickstart 1.3, the opening book included.
+- **A look at the clock** takes 5 ms less: the time comes from the ticks of 1/50 s without 64-bit divisions. A search with a limit
+  of time looks every 32 nodes, so it gets about 4 % further.
+- **An opening book** of 5,400 moves in 3,825 positions (`amiga/willi.book`). Its moves are **Stockfish 19's own choice**, not only scored by it
+  (`NOTICE`, section 7). Against the same engine without a book: +25.1 Elo [+16.4, +34.0] from the initial position (4,000 games), no gain
+  from 16 usual openings (4,096 games).
+- **The opening book** is read into pages of 512 bytes, four at a time where there is room, so it also finds room with KickSlopStart, and has a check sum. Without a
+  sound book the program plays on and says so on the bottom line.
+- **Too little memory** is said in plain words, with how much is missing. The AROS ROM leaves too little of 1 MB.
+
+Measured on the A500 model with Kickstart 1.3, every row from the same build, against the same engine and time limit with
+the old board and the old clock:
+
+| Measurement | old board | new front end |
+|---|---|---|
+| `willi bench 4` at the prompt, 12,652 nodes, 88469d2e | 33.48 s | 33.32 s |
+| `willi benchnodes 5000` at the prompt, 45,243 nodes, 9610764d | 118.84 s | 118.82 s |
+| ten positions on the drawn board, 15 s a move | 51,873 nodes in 148.76 s | 54,081 nodes in 148.66 s |
+| the same ten to depth 5, 33,747 nodes, with the drawing | 89.52 s | 90.26 s |
+
+The last row has no limit of time and shows the drawing alone: 0.07 s a move more than the old board's in this test, where the
+two names change at each move. With a limit the faster clock gives back more than that.
+With the board open, 16 KB are free beside the position table of 256 KB and the book.
+
 ## Willi III.3, 22 Dec 2026
 
 Same nodes, 22 Dec 2026: the UCI front end (`uci/uci.c`) no longer adds a meaningless ponder move to `bestmove 0000`
@@ -50,6 +149,46 @@ light), the DS90's program and Willi I search as before, node for node.
 - **CalcSim Chess Amiga 500**, same nodes: the profile switch is shared, so this tree builds another
   disk, `amiga/images/calcsim-chess-a500-2026.8.adf`, a build image and not a release. Its search is
   2026.7's.
+
+Same nodes, 22 Dec 2026: **CalcSim Chess Falcon 2026.1** (`falcon/images/calcsim-chess-falcon-2026.1.st`), the
+first version for the Atari Falcon030, engine Willi II.4 light with 256 KB of table, as on the Amiga 500, with the
+routines for the 68030. The signatures are that program's (bench 4 ef66c9a5, benchnodes 5000 fc019942), on the 68030
+model and on the emulated Falcon with 4 MB under TOS 4.04 and under EmuTOS 1.4.
+
+- **A drawn board** of 640 x 480 in fourteen colours, played with the mouse or by typing (`board68k/`).
+  A button sets the time a move, 5 to 180 seconds. Leaving the game brings the desktop back with its mode and colours.
+- **Speed** on the emulated Falcon: `bench 4` runs at 1,068 nodes a second under TOS 4.04 and 1,069 under
+  EmuTOS, `benchnodes 5000` at 1,025 and 1,026. From the opening position 15 seconds give depth 7, with 13,122 nodes
+  under TOS 4.04 and 13,090 under EmuTOS.
+- **The system's pointer variables** (Line-A: place, buttons, size of the screen) follow the pointer the game draws,
+  and get their old values back at the end: an emulator that leads the pointer by them finds it.
+- **A mouse packet that has lost its first byte** reads as key presses. The key repeat is off during the game and only
+  the characters of moves and commands are taken, so that such a key leaves one character at most.
+- **Checked under both systems:** the start by double-click from the floppy; a whole game to checkmate,
+  the button for a new game and leaving by its button, on a VGA and a colour monitor, the pointer led by the system's
+  variables alone and every second move typed while the mouse moves; and on a VGA and a colour monitor castling,
+  en passant, every promotion and four ends of a game, the board compared with the host's picture after each move,
+  pixel for pixel.
+- **Checked under EmuTOS only, by the opening screen and a few moves:** a television, and the board as text on a
+  monochrome monitor.
+- **With 1 MB of memory** TOS 4.04 leaves too little for the picture and the board is printed as text; under EmuTOS the
+  program does not start.
+- **Not checked on a real Falcon.**
+
+Same nodes, 22 Dec 2026: **CalcSim Chess Amiga 500 2026.9** (`amiga/images/calcsim-chess-a500-2026.9.adf`),
+engine Willi II.4 light as in 2026.7, with the same signatures (bench 4 ef66c9a5, benchnodes 5000
+fc019942). The disk starts with a drawn board:
+
+- **A board on a screen of its own**, 320 x 256 in eight colours, with the names, the time each side has used,
+  the last twelve moves and a line of text. The pieces are own drawings (`amiga/pieces.py`).
+- **Moves by mouse:** a click on the piece, a click on its square. A pawn on the last rank is offered queen,
+  rook, bishop and knight, by click or key. "New game" asks once more in a running game. Clicks made while
+  the engine thinks are dropped.
+- **Everything typed before still works**, moves and commands. When the engine plays White, the board is turned.
+- **The printed board stays:** `willi play` at the prompt is the program of 2026.7 revision 2, text for text.
+  The game falls back to it when there is no memory for the screen.
+- **After `quit` on KickSlopStart 0.2.73** the program takes back the lines that this ROM also gave to the window
+  behind. The ROM keeps 63 characters of them; an unfinished line among those is left at the prompt.
 
 Same nodes, 22 Dec 2026: **CalcSim Chess Amiga 500 2026.7, revision 2**
 (`amiga/images/calcsim-chess-a500-2026.7-r2.adf`), engine Willi II.4 light as in 2026.7. The signatures

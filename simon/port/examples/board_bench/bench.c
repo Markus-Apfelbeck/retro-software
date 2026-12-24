@@ -21,6 +21,9 @@
 #include "esp_heap_caps.h"
 #include "esp_idf_version.h"
 #include "esp_system.h"
+#if ESP_IDF_VERSION_MAJOR >= 5
+#include "esp_chip_info.h"
+#endif
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
@@ -66,7 +69,7 @@ static void describe_board(void)
 
 /* From a desktop, 20000 positions each, 108 KB arena, seed 1; see workload.c. */
 static const uint32_t EXPECTED[WORKLOAD_POSITIONS] = {
-#include "expected.inc"
+#include "expected.h"
 };
 
 static int measure_searches(size_t arena_bytes)

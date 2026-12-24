@@ -17,7 +17,10 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
 
    The evaluation starts from Tomasz Michniewski's "Simplified Evaluation Function" tables
    (2005), as published on the Chess Programming Wiki, used as published values (c/eval.c).
-   The optional fitted set (c/eval_tuned.c) is at present the same values.
+   The fitted sets (c/eval_tuned.c, c/eval_fit2.h) start from the hand weights and were fitted to
+   the results of Willi's games against itself. The opening positions of those games had been
+   chosen as balanced with the help of the engine Stockfish 19, run as a black box; no score of
+   that engine entered the fits.
 
 4. The KPK bitbase
 
@@ -31,3 +34,26 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
    Chess.app is built on), not Crafty, not Stockfish, not any program Willi has played. Other
    programs were only ever run as black boxes. Compilers and assemblers (NeXT cc, the Diab D-CC,
    GNU binutils) are used as tools; nothing of theirs is in these files.
+
+6. The network of Willi IV NN64 (called "Willi II.5 light" while it was tested)
+
+   c/net_weights.h holds the weights of the small network that evaluates positions in CalcSim
+   Chess Amiga 500 (option Net). The project trained them itself. They were first trained on
+   41,845,825 positions from 500,000 games that the project's engine Simon played against itself, with
+   Simon's own scores and the results of the games. They were then trained further on 5,506,778
+   positions, 945,838 from games of Simon and 4,560,940 from games of Willi, each against itself or its
+   own versions, scored by the program Stockfish 19 (stockfishchess.org, GPL version 3; 5,000 nodes a
+   position). Stockfish 19 also selected the balanced
+   openings of Willi's games. Stockfish was used only as a separate program through its UCI
+   interface; none of its source code or network files was read or is contained here. No game of
+   any other program was used. The network's design and its code (c/net.c, m68k/gen/net000.py) are
+   the project's own.
+
+7. The opening book of the A500 program
+
+   The moves of the opening book amiga/willi.book are Stockfish 19's own choice (the Stockfish
+   developers, GPL v3), not only scored by it: it was run as a separate program over UCI, and the
+   moves and their scores are its answers to the positions that tools/book/makebook.py asked
+   about. No code, network file or table of Stockfish is in this
+   folder. The names and moves in tools/book/theory.txt and gambits.txt are general opening
+   theory, written down for this book. No other program's opening book was used.

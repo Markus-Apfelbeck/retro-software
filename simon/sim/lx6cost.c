@@ -17,11 +17,15 @@
  *
  * The costs are arguments, not facts: docs/SPEED.md tells where they come from, and the
  * result is given for a favourable, a likely and an unfavourable set of them.
+ *   - so do the weights of the network, if they lie in flash.  Which are read is
+ *     not in the emulator's list: an EXCW, which does nothing, marks the place in
+ *     the code, and a run on the desktop has written the squares in their order.
+ *
  * What the model leaves out: the other core and DMA competing for the same
  * memory bank, interrupts, and waiting for data tables in flash other than the
  * literals of the code.
  *
- *   lx6cost DISASSEMBLY NODES [name=value ...] [list=function] < trace
+ *   lx6cost DISASSEMBLY NODES [name=value ...] [list=function] [rows=file] < trace
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -37,20 +41,23 @@ static struct { const char *name; int value; } costs[] = {
     {"taken", 3},         /* lost after a taken branch, jump, call, return     */
     {"unaligned", 1},     /* more if the target straddles two fetch words      */
     {"exception", 5},     /* entering a window handler                         */
-    {"miss", 260},        /* a line from flash                                 */
+    {"miss", 300},        /* a line from flash                                 */
     {"hot_in_ram", 1},    /* 1: section .iram1 functions of simon_hot.c in RAM */
     {"flush_every", 0},   /* cycles after which others have used up the cache  */
+    {"weights", 1},       /* 0: in RAM; 1: in flash, a row for each view;
+                             2: in flash, both views side by side              */
+    {"row", 32},          /* bytes in a row of weights                         */
 };
-enum { LOAD, MUL, DIV, TAKEN, UNALIGNED, EXCEPTION, MISS, HOT_IN_RAM, FLUSH_EVERY };
+enum { LOAD, MUL, DIV, TAKEN, UNALIGNED, EXCEPTION, MISS, HOT_IN_RAM, FLUSH_EVERY, WEIGHTS, ROW };
 #define COST(which) (costs[which].value)
 
 /* ---- The program ------------------------------------------------------------------- */
 
 typedef enum { K_ALU, K_LOAD, K_STORE, K_MUL, K_DIV, K_BRANCH, K_JUMP, K_CALL, K_RETURN,
-               K_LOOP, K_LITERAL, K_OTHER, KINDS } kind_t;
+               K_LOOP, K_LITERAL, K_OTHER, K_MARK, KINDS } kind_t;
 static const char *const KIND_NAMES[KINDS] = {
     "arithmetic, moves", "loads", "stores", "multiplications", "divisions", "branches", "jumps",
-    "calls", "returns", "loop starts", "literals (l32r)", "other"};
+    "calls", "returns", "loop starts", "literals (l32r)", "other", "marks"};
 
 typedef struct {
     uint32_t address;
@@ -83,6 +90,7 @@ static int begins(const char *a, const char *b) { return !strncmp(a, b, strlen(b
 static kind_t kind_of(const char *m)
 {
     if (is(m, "l32r")) return K_LITERAL;
+    if (is(m, "excw")) return K_MARK;
     if (begins(m, "l8") || begins(m, "l16") || begins(m, "l32")) return K_LOAD;
     if (begins(m, "s8i") || begins(m, "s16i") || begins(m, "s32")) return K_STORE;
     if (begins(m, "mul")) return K_MUL;
@@ -102,6 +110,8 @@ static void read_insn(uint32_t address, int length, const char *mnemonic, char *
 {
     insn_t *i = &program[insns_read];
     kind_t kind = kind_of(mnemonic);
+    int accumulates = begins(mnemonic, "mula.") || begins(mnemonic, "muls.") || begins(mnemonic, "mul.")
+                      || begins(mnemonic, "umul.");           /* MAC16: no result in a register */
     uint16_t regs[4] = {0, 0, 0, 0};
     int n = 0;
 
@@ -123,7 +133,7 @@ static void read_insn(uint32_t address, int length, const char *mnemonic, char *
     for (char *t = strtok(operands, ", "); t && n < 4; t = strtok(0, ", "), n++)
         if (t[0] == 'a' && t[1] >= '0' && t[1] <= '9')
             regs[n] = (uint16_t)(1u << atoi(t + 1));
-    if (kind == K_STORE || kind == K_BRANCH || kind == K_LOOP || kind == K_JUMP || kind == K_CALL) {
+    if (accumulates || kind == K_STORE || kind == K_BRANCH || kind == K_LOOP || kind == K_JUMP || kind == K_CALL) {
         i->reads = regs[0] | regs[1] | regs[2] | regs[3];
     } else {
         i->writes = regs[0];
@@ -180,11 +190,33 @@ static int cache_misses(uint32_t address)
 static uint64_t now, ready[16], kinds[KINDS], waits_load, waits_jump, waits_miss, last_flush, total;
 static uint32_t last_line;
 
+static FILE *rows_read;             /* the number of each row, low byte first */
+static uint64_t row_misses, rows_seen;
+
+static void read_row(function_t *g)
+{
+    unsigned char r[2];
+    uint32_t address, bytes = (uint32_t)COST(ROW);
+
+    if (!rows_read || fread(r, 1, 2, rows_read) != 2) { fprintf(stderr, "no row for a mark\n"); exit(1); }
+    rows_seen++;
+    if (!COST(WEIGHTS)) return;
+    address = 0x3f400000u + (r[0] + 256u * r[1]) * bytes;
+    for (uint32_t a = address & ~(LINE - 1u); a < address + bytes; a += LINE)
+        if (cache_misses(a)) {
+            now += (unsigned)COST(MISS);
+            waits_miss += (unsigned)COST(MISS);
+            g->cycles += (unsigned)COST(MISS);
+            row_misses++;
+        }
+}
+
 static void execute(insn_t *i)
 {
     function_t *g = &functions[i->function];
     uint64_t begun = now, start = now;
 
+    if (i->kind == K_MARK) { read_row(g); return; }
     if (g->in_flash) {
         /* A line is asked for once while the run stays inside it. */
         for (uint32_t a = i->address; a <= i->address + i->length - 1u; a += i->length - 1u)
@@ -277,6 +309,7 @@ int main(int argc, char **argv)
     for (int i = 3; i < argc; i++) {
         size_t k, n = sizeof costs / sizeof costs[0];
         if (begins(argv[i], "list=")) { list = argv[i] + 5; continue; }
+        if (begins(argv[i], "rows=")) { rows_read = fopen(argv[i] + 5, "rb"); continue; }
         char *equals = strchr(argv[i], '=');
         for (k = 0; equals && k < n; k++)
             if (!strncmp(argv[i], costs[k].name, (size_t)(equals - argv[i])) && !costs[k].name[equals - argv[i]])
@@ -328,6 +361,9 @@ int main(int argc, char **argv)
     if (nodes > 0)
         printf("per position: %.0f instructions, %.0f cycles; at 240 MHz %.1f positions per ms\n",
                (double)total / nodes, (double)now / nodes, 240000.0 * nodes / (double)now);
+    if (rows_seen && nodes > 0)
+        printf("rows of weights: %.2f a position, %.2f lines from flash\n", (double)rows_seen / nodes,
+               (double)row_misses / nodes);
     for (int k = 0; k < KINDS; k++)
         printf("  %-20s %5.1f %%\n", KIND_NAMES[k], 100.0 * (double)kinds[k] / (double)total);
     for (int k = 0; list && k < insns_read; k++)

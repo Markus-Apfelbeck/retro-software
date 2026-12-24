@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "eval.h"
+#include "net.h"
 
 /* Tables from White's side, rank 8 first, as Michniewski prints them; index by
  * (7 - rank) * 8 + file for White and rank * 8 + file for Black. */
@@ -229,11 +230,22 @@ static WILLI_INLINE int nibble_sum(u32 x)
  * squares x and y; for m68k/evaluate.s's kings-and-passers term (filled by eval_init). */
 unsigned char king_dist[239];
 
+/* The mop-up term's products for m68k/evaluate.s, which looks them up where eval_sums()
+ * multiplies (22 Dec 2026; a 32-bit product is a library call on the 68000). Filled by
+ * eval_init() from the weights: material[k] times a difference of counts d as
+ * mop_material[k - KNIGHT][d + 16]; mop_centre times a square's distance from the centre; and
+ * mop_kings times (14 - the kings' file and rank distances), by the difference of their squares. */
+short mop_material[4][32], mop_edge[128], mop_kings[239];
+static int centre_distance(int s);
+
 void eval_init(void)
 {
     static int first = 1;
     int c, k, s, df, dr;
     if (first) {
+#if WILLI_NET
+        net_init();
+#endif
         /* Willi II (18 Dec 2026): TunedEval is on by default. The first call takes the fitted
          * tables through eval_use_tuned(), which keeps the hand set for the option's off state
          * and calls back here to build piece_sq[] from the fitted set. */
@@ -247,6 +259,15 @@ void eval_init(void)
         for (dr = -7; dr <= 7; dr++)
             king_dist[dr * 16 + df + 119] = (unsigned char)((df < 0 ? -df : df) > (dr < 0 ? -dr : dr)
                                                             ? (df < 0 ? -df : df) : (dr < 0 ? -dr : dr));
+    for (df = -7; df <= 7; df++)
+        for (dr = -7; dr <= 7; dr++)
+            mop_kings[dr * 16 + df + 119] =
+                (short)(W.mop_kings * (14 - (df < 0 ? -df : df) - (dr < 0 ? -dr : dr)));
+    for (s = 0; s < 128; s++)
+        mop_edge[s] = (short)(OFFBOARD(s) ? 0 : W.mop_centre * centre_distance(s));
+    for (k = KNIGHT; k <= QUEEN; k++)
+        for (s = 0; s < 32; s++)
+            mop_material[k - KNIGHT][s] = (short)(W.material[k] * (s - 16));
     for (s = 0; s < 256; s++)
         for (k = 0, file_nibbles[s] = 0; k < 8; k++)
             if (s & (1 << k))
@@ -513,6 +534,7 @@ int eval_asm_layout_ok(void)
     return sizeof(PawnEntry) == ASM_PE_SIZE && offsetof(PawnEntry, mg) == ASM_PE_MG
         && offsetof(PawnEntry, eg) == ASM_PE_EG && offsetof(PawnEntry, files) == ASM_PE_FILES
         && offsetof(PawnEntry, used) == ASM_PE_USED && offsetof(PawnEntry, hi) == ASM_PE_HI
+        && offsetof(EvalWeights, material[ROOK]) == 16
         && offsetof(EvalWeights, bishop_pair_mg) == ASM_W_BISHOP_PAIR_MG
         && offsetof(EvalWeights, rook_open_mg) == ASM_W_ROOK_OPEN_MG
         && offsetof(EvalWeights, rook_half_mg) == ASM_W_ROOK_HALF_MG
@@ -1037,6 +1059,10 @@ int evaluate_c(const Board *b)
 {
     int mg, eg;
 
+#if WILLI_NET
+    if (eval_net && net_applies(b))
+        return evaluate_net(b);
+#endif
     eval_sums(b, &mg, &eg);
     if (!eval_mobility && !eval_king_attack) {
         eval_base_mg = mg;
@@ -1074,6 +1100,9 @@ int insufficient_material(const Board *b)
 {
     int c, i, minors[2] = { 0, 0 }, bishop_colour[2] = { -1, -1 };
     if (b->pcount[WHITE] + b->pcount[BLACK] > 4)
+        return 0;
+    /* the usual answer without a walk through the lists */
+    if (b->count[PAWN] | b->count[ROOK] | b->count[QUEEN] | b->count[8 + PAWN] | b->count[8 + ROOK] | b->count[8 + QUEEN])
         return 0;
     for (c = 0; c < 2; c++)
         for (i = 0; i < b->pcount[c]; i++) {

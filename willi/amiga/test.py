@@ -16,11 +16,26 @@ and reads what the program prints:
           for each colour (the only legal move), a promotion for each colour
   ends    checkmate for each colour, stalemate, threefold repetition, the fifty-move rule and
           insufficient material, each announced with its result
+  board   the drawn board ("willi board" on screen_script.c's picture in memory): moves by clicks for
+          both sides, the board turned when the engine has White, a promotion's choice by click, by
+          key and given up, a refused move, the end of a game, the menu with all it holds, moves typed
+          with a correction; and after every one of them the picture, drawn square by square as it
+          changed, is the picture drawn afresh
+  ponder  thinking on the player's time, at a fixed depth: a game in which every reply is the expected
+          one has the moves and nodes of the same game with the option off; games of more than 50
+          replies in all that are expected and unexpected in turn, answered each time, end in the
+          position that their moves lead to; the switch on the drawn board
+  book    the opening book (amiga/willi.book, book.c): its moves are those of tools/book/book.lines, by
+          any order of moves; the same seed gives the same choice; "book off" and a missing file leave
+          the program without it
 
 Our own code, MIT licence.
 """
+import os
+import re
 import subprocess
 import sys
+import tempfile
 
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 CASTLE = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R %s KQkq - 0 1"
@@ -97,12 +112,215 @@ ENDS = [
 ]
 
 
-def play(cmd, lines):
+MENU = "menu"
+DOWN = "keys }"
+
+
+def click(square, flip=False):
+    """The script's line for a click in the middle of a square (view.c's layout)."""
+    column, row = ord(square[0]) - 97, 8 - int(square[1])
+    if flip:
+        column, row = 7 - column, 7 - row
+    return "click %d %d" % (12 + 28 * column + 14, 3 + 28 * row + 14)
+
+
+# (what, the script, the position it ends in, the bottom line at the end)
+BOARD = [
+    ("a capture by two clicks",
+     ["type fen k7/8/8/8/8/6r1/7P/7K w - - 0 1", click("h2"), click("g3")],
+     "k7/8/8/8/8/6P1/8/7K b - - 0 1", "Black to move: _"),
+    ("another piece chosen, then a capture", ["type fen " + MOVES[3][0], click("g1"), click("e4"), click("d5")],
+     MOVES[3][2], "Black to move: _"),
+    ("a piece put back by a second click", [click("g1"), click("g1"), click("f3")], START, "White to move: _"),
+    ("Black's move", ["type fen " + MOVES[14][0], click("e7"), click("e6")], MOVES[14][2],
+     "White to move: _"),
+    ("castling: the king's two squares", ["type fen " + CASTLE % "w", click("e1"), click("g1")],
+     "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R4RK1 b kq - 1 1", "Black to move: _"),
+    ("an illegal move refused", [click("e2"), click("e5")], START, "e2e5: not a legal move here"),
+    ("a promotion, the rook clicked", ["type fen " + PROMO_W, click("a7"), click("a8"), click("d5")],
+     "Rn2k3/8/8/8/8/8/8/4K3 b - - 0 1", "Black to move: _"),
+    ("a promotion, n typed", ["type fen " + PROMO_W, click("a7"), click("b8"), "keys N"],
+     "1N2k3/8/8/8/8/8/8/4K3 b - - 0 1", "1/2-1/2, insufficient material."),
+    ("a promotion of Black's, the queen clicked", ["type fen " + PROMO_B, click("a2"), click("b1"), click("c5")],
+     "4k3/8/8/8/8/8/8/1q2K3 w - - 0 2", "White to move: _"),
+    ("a promotion given up", ["type fen " + PROMO_W, click("a7"), click("a8"), click("h1")], PROMO_W,
+     "White to move: _"),
+    ("typed, with Backspace and Esc", ["keys d2!", "type e2e<<e2<<2e4"], MOVES[2][2], "Black to move: _"),
+    ("the end of a game", ["type " + m for m in "f2f3 e7e5 g2g4 d8h4".split()],
+     "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "0-1, checkmate."),
+    ("no move after the end", ["type " + m for m in "f2f3 e7e5 g2g4 d8h4".split()] + [click("a2"), click("a3")],
+     "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "0-1, checkmate."),
+    ("a long line shows its end", ["keys fen " + "8/" * 30], START, None),
+]
+
+
+def rows_down(n):
+    return ["keys " + "}" * n, "type "]
+
+
+# (what, the script after e2e4 by clicks, the position it ends in)
+MENUS = [
+    ("left again", [MENU, "keys !"], MOVES[2][2]),
+    ("a new game with White", [MENU] + rows_down(0), START),
+    ("a new game for two", [MENU] + rows_down(2), START),
+    ("a move taken back", [MENU] + rows_down(3), START),
+    ("the sides changed, the engine answers", [MENU] + rows_down(4) + ["type engine none", "type back"], MOVES[2][2]),
+    ("time, thinking on your time, gambits, sound, tune, colours, the board turned twice",
+     [MENU, "type }}}}}", "type }", "type }", "type }}}", "type }", "type }", "type }", MENU] + rows_down(13), MOVES[2][2]),
+    ("the lesson step by step, once back", [MENU, "type }}}}}}}}", "keys   ", "keys <", "keys       ", "keys !"], MOVES[2][2]),
+    ("two gambits by the cursor and a click on the list", [MENU, "type }}}}}}}}}", "type }", "keys             ", "type }", "keys   !", "keys !", "keys !"],
+     MOVES[2][2]),
+    ("the keys", [MENU, "type }}}}}}}}}}}}}}", "keys !", "keys !"], MOVES[2][2]),
+]
+
+
+def board_script(cmd, lines, side="none"):
+    """The lines printed by "willi board"; each picture must be the one drawn afresh (command "board")."""
+    script = []
+    for line in lines:
+        script += [line, "sum"]
+    script += ["keys !", "type position", "type board", "sum", "type quit"]
+    r = subprocess.run(cmd + ["board", "-d", "3", "-b", "off", "-c", side], input="\n".join(script) + "\n", capture_output=True,
+                       text=True, timeout=3600)
+    if r.returncode != 0:
+        raise SystemExit("test.py: board ended with status %d\n%s%s" % (r.returncode, r.stdout[-400:], r.stderr))
+    return r.stdout.split("\n")
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BOOK = os.path.join(HERE, "willi.book")
+BOOK_LINES = os.path.join(HERE, "..", "tools", "book", "book.lines")
+TWO_ORDERS = [("d2d4 g8f6 c2c4", "c2c4 g8f6 d2d4"), ("d2d4 d7d5 c2c4", "c2c4 d7d5 d2d4")]
+
+
+def book_moves():
+    """tools/book/book.lines as {the first four fields of a FEN: its moves}"""
+    out = {}
+    with open(BOOK_LINES, encoding="utf-8") as f:
+        for line in f:
+            fen, move, _ = line.split(";")
+            out.setdefault(" ".join(fen.split()[:4]), set()).add(move)
+    return out
+
+
+def book_cases(cmd, report):
+    lines = book_moves()
+    start = " ".join(START.split()[:4])
+    script = []
+    for seed in range(1, 13):
+        script += ["new", "engine none", "seed %d" % seed, "engine white"]
+    first, again = ([l.split("Willi plays ", 1)[1] for l in play(cmd, script, BOOK).split("\n") if "Willi plays " in l]
+                    for _ in range(2))
+    names = [l.split()[0] for l in first]
+    report(len(first) == 12 and all("(book)" in l for l in first) and set(names) <= lines[start],
+           "book: White's first moves %s, all of the list" % " ".join(sorted(set(names))))
+    report(first == again and len(set(names)) > 1, "book: the seed decides, and not always for the same move")
+    for one, two in TWO_ORDERS:
+        got = []
+        for moves in (one, two):
+            out = play(cmd, ["new", "engine none"] + moves.split() + ["book on", "seed 5", "go"], BOOK)
+            got.append([l.split("Willi plays ", 1)[1] for l in out.split("\n") if "Willi plays " in l])
+        report(got[0] == got[1] and len(got[0]) == 1 and "(book)" in got[0][0],
+               "book: %s and %s are one position: %s" % (one, two, got[0]))
+    out = play(cmd, ["book off", "e2e4"], BOOK)
+    report("The opening book is off." in out and "Willi plays" in out and "(book)" not in out, "book: off")
+    for what, lines in (("a position set up", ["fen " + START]), ("moves typed for both sides", ["engine none", "e2e4", "e7e5", "g1f3", "go"])):
+        out = play(cmd, lines + (["go"] if lines[0].startswith("fen") else []), BOOK)
+        report("Willi plays" in out and "(book)" not in out, "book: not asked after " + what)
+    if len(cmd) == 1:                   # the model has no files
+        whole = open(BOOK, "rb").read()
+        with tempfile.TemporaryDirectory() as d:
+            for what, data, says in (("no file", None, "No opening book"), ("an empty file", b"", "cannot be read"),
+                                     ("half of it", whole[:len(whole) // 2], "cannot be read"), ("a byte short", whole[:-1], "cannot be read"),
+                                     ("one bit wrong", whole[:9000] + bytes([whole[9000] ^ 4]) + whole[9001:], "cannot be read"),
+                                     ("another file", b"x" * 9000, "cannot be read"), ("too large", whole[:12] + b"\x26\0" + whole[14:] + bytes(9000), "cannot be read")):
+                path = os.path.join(d, "book")
+                if data is not None:
+                    with open(path, "wb") as f:
+                        f.write(data)
+                out = play(cmd, ["e2e4"], path if data is not None else path + "-none")
+                report(says in out and "Willi plays" in out and "(book)" not in out, "book: %s: said, and played without" % what)
+            out = play(cmd, ["e2e4"], os.path.join(d, "none"), "-H", "64")
+            report("a table of 64 KB, no opening book." in out and "Willi plays" in out and "(book)" not in out, "book: none and a smaller table: both said")
+    out = play(cmd, ["e2e4"], BOOK, "-H", "64")
+    report("a table of 64 KB, not 256." in out and "(book)" in out, "book: in use beside a smaller table, which is said")
+    out = play(cmd, ["e2e4", "book on"], "off")
+    report("(book)" not in out and "There is no book on this disk." in out, "book: none")
+
+
+def play(cmd, lines, book="off", *more):
     text = "\n".join(lines + ["quit"]) + "\n"
-    r = subprocess.run(cmd + ["play", "-d", "3"], input=text, capture_output=True, text=True, timeout=3600)
+    r = subprocess.run(cmd + ["play", "-d", "3", "-b", book] + list(more), input=text, capture_output=True, text=True, timeout=3600)
     if r.returncode != 0:
         raise SystemExit("test.py: %s ended with status %d\n%s" % (cmd, r.returncode, r.stderr))
     return r.stdout
+
+
+class Game:
+    """A game at "willi play", a command and its answer at a time. m68k-run reads its input whole before it
+    starts, so there each command plays the game anew."""
+
+    def __init__(self, cmd, *args):
+        self.cmd, self.lines = cmd + ["play", "-b", "off"] + list(args), []
+        self.p = None
+        if len(cmd) == 1:
+            self.p = subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            self.until()
+
+    def until(self):
+        text = b""
+        while not text.endswith(b"Your move: ") and b"new game.\n" not in text:
+            c = self.p.stdout.read(1)
+            if not c:
+                break
+            text += c
+        return text.decode()
+
+    def say(self, line):
+        self.lines.append(line)
+        if self.p:
+            self.p.stdin.write((line + "\n").encode())
+            self.p.stdin.flush()
+            return self.until()
+        r = subprocess.run(self.cmd, input="\n".join(self.lines + ["quit"]) + "\n", capture_output=True, text=True,
+                           timeout=3600)
+        return r.stdout.replace("new game.\n", "Your move: ").split("Your move: ")[len(self.lines)]
+
+    def close(self):
+        if not self.p:
+            return 0
+        self.p.stdin.write(b"quit\n")
+        self.p.stdin.close()
+        self.p.stdout.read()
+        return self.p.wait()
+
+
+def ponder_game(cmd, first, replies, depth, unexpected):
+    """A game with the option on: its moves, the engine's lines, the position; unexpected(n): reply n is another
+    move than the expected one (a king's or rook's pawn's or a knight's step, the first that is legal)."""
+    g, moves, lines = Game(cmd, "-d", str(depth), "-p"), [], []
+    others = ("a2a3 h2h3 b1c3 g1f3 a3a4 h3h4 a4a5 h4h5 c3b1 f3g1 e1e2 e1f1 e1d1 e2e1 e2e3 f1g1 g1h1 h1g1 g1f1 d1c1 c1d1 "
+              "a1a2 a2a1 a1b1 b1a1 h1h2 h2h1 b2b3 g2g3 b3b4 g3g4 c2c3 d2d3").split()
+    out = g.say(first)
+    moves.append(first)
+    for n in range(replies + 1):
+        lines.append(out.split("Willi plays ", 1)[1].split(" s)")[0].rsplit(",", 1)[0].replace("\n", " "))
+        moves.append(lines[-1].split()[0])
+        if n == replies or "Game over" in out:
+            break
+        want = g.say("ponder").split("expects ", 1)[1].split()[0]
+        for m in others if unexpected(n) or want == "no" else [want]:
+            if unexpected(n) and m == want:
+                continue
+            out = g.say(m)
+            if "not a legal" not in out:
+                break
+        else:
+            break
+        moves.append(m)
+    fen = g.say("position").split("position ", 1)[1].split("\n")[0]
+    counts = g.say("ponder")
+    return moves, lines, fen, counts, g.close()
 
 
 def main(argv):
@@ -158,6 +376,59 @@ def main(argv):
     for fen, moves, want in ENDS:
         out = play(cmd, ["engine none", "fen " + fen] + moves.split())
         report("Game over: %s." % want in out, "%s after %s from %s" % (want, moves, fen))
+
+    for what, lines, fen, bottom in BOARD:
+        out = board_script(cmd, lines)
+        got = [l[9:] for l in out if l.startswith("position ")]
+        # the bottom line as it stood at the last "sum" before "position" was typed
+        sums = [i for i, l in enumerate(out) if l.startswith("sum ")]
+        before = [l[5:] for l in out[:sums[-2]] if l.startswith("line ")][-1]
+        report(got == [fen] and (before == bottom or (bottom is None and before.endswith("8/8/_"))), "board: %s -> %s | %s" % (what, got and got[0], before))
+        if not lines[-1].startswith("keys fen") and "not a legal" not in (bottom or ""):
+            report(out[sums[-2]] == out[sums[-1]], "board: %s: the picture is the one drawn afresh" % what)
+    # the engine with White: the board is turned, so the same squares are clicked at other places
+    out = board_script(cmd, ["type fen " + MOVES[14][0], click("e7", True), click("e6", True)], "white")
+    report(any(l.startswith("line Your move: _") for l in out) and "line Willi is thinking ..." in out and not any("not a legal" in l for l in out),
+           "board: a move on the turned board, answered")
+    e2e4 = [click("e2"), click("e4")]
+    for what, lines, fen in MENUS:
+        out = board_script(cmd, e2e4 + lines)
+        sums = [l for l in out if l.startswith("sum ")]
+        report("position " + fen in out and sums[-2] == sums[-1], "board: the menu: %s; the picture is the one drawn afresh" % what)
+    out = board_script(cmd, ["type music on", MENU, "keys !"] + e2e4)
+    tune = [l for l in out if l.startswith(("tune ", "sound "))]
+    report(tune == ["tune 1", "tune 0", "sound 1"], "board: the tune ends with the menu, a move sounds")
+    out = board_script(cmd, ["type sound off"] + e2e4)
+    report(not any(l.startswith("sound ") for l in out), "board: no sound when it is switched off")
+
+    # thinking on the player's time: every reply expected, then the same moves with the option off
+    model = len(argv) == 3              # shorter games there: see Game
+    moves, lines, fen, counts, status = ponder_game(cmd, "e2e4", 6 if model else 20, 4, lambda n: False)
+    g = Game(cmd, "-d", "4")
+    off = [g.say(m) for m in moves[::2]]
+    off = [t.split("Willi plays ", 1)[1].split(" s)")[0].rsplit(",", 1)[0].replace("\n", " ") for t in off if "Willi plays" in t]
+    g.close()
+    report(status == 0 and len(lines) > (6 if model else 20) and lines == off[:len(lines)],
+           "ponder: %d answers to expected moves, moves and nodes as with the option off" % len(lines))
+    changes, ok = 0, True
+    for first in ["d2d4"] if model else "e2e4 d2d4 c2c4 g1f3 b2b3 f2f4".split():
+        moves, lines, fen, counts, status = ponder_game(cmd, first, 8 if model else 60, 3, lambda n: n % 2 == 1)
+        out = play(cmd, ["engine none"] + moves + ["position"])
+        ok &= status == 0 and "position " + fen in out and "not a legal" not in out
+        changes += len(lines) - 1
+    report(ok and changes >= (8 if model else 50), "ponder: %d replies, expected and unexpected in turn, answered" % changes)
+    out = board_script(cmd, ["type ponder on", click("e2"), click("e4"), "type ponder", "type ponder off", "keys !"], "black")
+    said = [l[5:] for l in out if l.startswith("line Willi")]
+    report(any("your time as well" in l for l in said) and any("expects" in l for l in said)
+           and any("own time only" in l for l in said), "ponder: the switch on the drawn board")
+    sums = [l for l in out if l.startswith("sum ")]
+    report(sums[-2] == sums[-1], "ponder: the picture is the one drawn afresh")
+
+    book_cases(cmd, report)
+    # the level is a limit: no move of a game over it, from the command to the answer, and none ends far below it
+    out = play(cmd, ["book off", "engine none", "time 2"] + ["go"] * (8 if model else 4) + ["quit"])
+    took = [float(t) for t in re.findall(r"(\d+\.\d\d) s\)", out)]
+    report(len(took) >= 4 and max(took) <= 2.0 and min(took) > 1.6, "time: %d moves at 2 s, the longest %.2f s" % (len(took), max(took + [0])))
 
     print("amiga/test.py: %s" % ("all cases pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
