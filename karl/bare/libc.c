@@ -50,6 +50,15 @@ void *memcpy(void *d, const void *s, size_t n)
     return d;
 }
 
+void *memchr(const void *s, int c, size_t n)
+{
+    const unsigned char *p = s;
+    for (; n; n--, p++)
+        if (*p == (unsigned char)c)
+            return (void *)p;
+    return 0;
+}
+
 void *memmove(void *d, const void *s, size_t n)
 {
     unsigned char *p = d;
@@ -113,6 +122,22 @@ char *strstr(const char *h, const char *n)
         if (strncmp(h, n, k) == 0)
             return (char *)h;
     return k ? NULL : (char *)h;
+}
+
+/* The input while the engine thinks (uci/input.c): without a system no line can come then, and reading waits by itself. */
+struct pollfd;
+int poll(struct pollfd *fds, unsigned long n, int ms);
+int poll(struct pollfd *fds, unsigned long n, int ms)
+{
+    (void)fds, (void)n;
+    return ms != 0;
+}
+
+int read(int fd, void *to, size_t n);
+int read(int fd, void *to, size_t n)
+{
+    (void)fd;
+    return sys_read(to, (int)n);
 }
 
 /* strtok: one tokenizer state, as the C library's (the UCI front end reads a move list with it). */

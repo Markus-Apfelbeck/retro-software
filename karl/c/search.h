@@ -60,6 +60,7 @@ extern int search_profile;                   /* the last profile set (the build'
 
 void search_init(void);                      /* once at start */
 extern volatile int search_stop_request;      /* set by a signal handler: stop at the next poll */
+extern int (*search_look)(void);               /* called at every poll if set: a look at the input; 1 = stop now */
 void search_clear(void);                     /* new game: history, killers, table */
 void think(Board *b, const SearchLimits *lim, SearchResult *res);
 int alphabeta_reference(Board *b, int alpha, int beta, int depth, int ply, u64 *nodes);

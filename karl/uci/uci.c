@@ -1,10 +1,10 @@
 /*
  * uci.c -- Karl: the text front end's engine part. A subset of the Universal Chess
  * Interface (S. Meyer-Kahlen, 2000-2006) on stdin and stdout, enough for the match harness
- * and for a GUI: uci, isready, ucinewgame, setoption, position, go, quit. The search is
- * single-threaded and does not read stdin while it thinks, so "go" needs a limit (depth,
- * nodes, movetime or a clock); "stop" is accepted and ignored. A GUI that wants a move now
- * sends SIGUSR1 instead, which the search notices at its next poll.
+ * and for a GUI: uci, isready, ucinewgame, setoption, position, go, stop, quit. The search is
+ * single-threaded and looks at the input at its polls (input.c): "stop" ends it, "isready" is
+ * answered. "go infinite", or a bare "go", thinks until "stop". SIGUSR1 (Ctrl+Break under
+ * Windows) also means move now. There is no pondering.
  *
  * Every selective technique is a UCI check option (SearchOptions), so that a game or a
  * position can be replayed with one of them off. "Profile" (full, light, willi-I) sets all of
@@ -24,6 +24,7 @@
 #include "eval.h"
 #include "tt.h"
 #include "uci.h"
+#include "input.h"
 
 /* The name a GUI shows; a version number comes with the first release. */
 #define ENGINE_NAME "Karl"
@@ -155,6 +156,16 @@ static long arg_long(const char *line, const char *key)
     return -1;
 }
 
+static int endless;             /* the search has no limit of its own */
+static int asked;               /* the GUI has asked for the move */
+
+static int look(void)
+{
+    if (!asked)
+        asked = input_look(endless);
+    return asked;
+}
+
 static void go(Board *b, const char *line)
 {
     SearchLimits lim;
@@ -186,10 +197,13 @@ static void go(Board *b, const char *line)
         lim.soft_ms = target / 2 > 1 ? target / 2 : 1;
         lim.hard_ms = hard > 1 ? hard : 1;
     }
-    if (!lim.max_depth && !lim.max_nodes && !lim.movetime_ms && !lim.hard_ms)
-        lim.max_depth = 64;         /* "go infinite" or a bare "go": a limit is needed */
-
+    endless = !lim.max_depth && !lim.max_nodes && !lim.movetime_ms && !lim.hard_ms;
+    search_look = look;
+    asked = 0;
     think(b, &lim, &res);
+    /* UCI: the move of an endless search is given only when it is asked for, however soon the search has come to its end. */
+    while (endless && !asked && !search_stop_request && !input_rest())
+        ;
     move_to_uci(res.best, mv);
     if (res.ponder) {
         move_to_uci(res.ponder, pm);
@@ -267,13 +281,7 @@ int uci_loop(void)
 
     signal(SIGUSR1, on_usr1);
     set_fen(&b, START_FEN);
-    while (fgets(line, sizeof line, stdin)) {
-        char *nl = strchr(line, '\n');
-        if (nl)
-            *nl = 0;
-        nl = strchr(line, '\r');
-        if (nl)
-            *nl = 0;
+    while (input_line(line, sizeof line)) {
         if (strcmp(line, "uci") == 0) {
             printf("id name %s\nid author the CalcSim project\n", ENGINE_NAME);
             printf("option name Hash type spin default %d min 1 max 256\n", KARL_TT_MB);

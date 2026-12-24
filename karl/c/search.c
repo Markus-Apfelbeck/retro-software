@@ -171,6 +171,7 @@ static u32 root_raised;             /* the root move last searched to the end ab
  * the engine (SIGUSR1, uci.c) and the handler sets this; poll() turns it into a stop at its
  * next call. Clearing it at the start of every search makes a late signal harmless. */
 volatile int search_stop_request;
+int (*search_look)(void);
 static long soft_ms, hard_ms;
 static struct timeval t_start;
 static PlyData pd[MAX_PLY + 4];
@@ -298,7 +299,7 @@ static void poll(void)
         stop = 1;
     if (hard_ms && elapsed_ms() >= hard_ms)
         stop = 1;
-    if (search_stop_request)
+    if (search_stop_request || (search_look && search_look()))
         stop = 1;
 }
 

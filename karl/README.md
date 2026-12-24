@@ -52,7 +52,8 @@ it.
   the assembly and `tests/netfaults.py` 13 in the network's, one at a time, and each must be found.
 - **Dialogue.** `test_uci.py` gives Karl and a second program the same UCI lines: Karl's C built for the host, and Willi for
   the build with the evaluation before the network. The answers must be the same except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
-  of line end, a time limit, the signal to move now, and the end of the input.
+  of line end, a time limit, orders that come while it thinks (`stop`, `isready`, `quit`), the signal to move now, and the
+  end of the input.
 - **Windows NT 4.0.** `karl.exe` uses the C library that comes with NT, and `win32/system.c` supplies the clocks. It may
   import only the functions in `win32/imports.txt`, each of which was found in the DLLs of NT 4.0 with Service Pack 1.
   The build checks the names; the behaviour was seen in one run on NT 4.0 with Service Pack 6, on an emulated PC.
@@ -165,8 +166,7 @@ with 32 on that model. The default stays 8 MB, because no match has shown a gain
 
 ## What it does not do yet
 
-The search does not read its input while it thinks: `stop` has no effect, `go infinite` ends at a fixed depth, and every
-other `go` needs a limit. The signal SIGUSR1 ends a search on Linux, Ctrl+Break under Windows.
+Karl does not think on the opponent's time (`go ponder`), and it has no opening book and no weaker levels.
 
 No playing strength against other programs and no speed on a Pentium Pro is claimed here; neither has been measured.
 
