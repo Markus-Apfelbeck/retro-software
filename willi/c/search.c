@@ -1310,7 +1310,7 @@ static void static_threats(Board *b, Threats *t)
  * count (the walk stops at the last piece of the kind), the first one en prise answers (Willi III,
  * 19 Dec 2026). On the bench positions, 62 % of the nodes that ask have a piece en prise: the order
  * saves tests. */
-static int max_en_prise_value(Board *b)
+static int max_en_prise_value_c(Board *b)
 {
     const int *sq = SQUARES(b);
     int us = b->side, k, i;
@@ -1327,6 +1327,25 @@ static int max_en_prise_value(Board *b)
     }
     return 0;
 }
+
+#if defined(ASM68K_ENPRISE) && defined(ASM68K_SET68000)
+int max_en_prise_68k(Board *b);
+#ifdef ASM68K_CHECK
+static int max_en_prise_value(Board *b)
+{
+    int a = max_en_prise_68k(b), c = max_en_prise_value_c(b);
+    if (a != c) {
+        fprintf(stderr, "max_en_prise: 68k %d, C %d\n", a, c);
+        abort();
+    }
+    return a;
+}
+#else
+#define max_en_prise_value max_en_prise_68k
+#endif
+#else
+#define max_en_prise_value max_en_prise_value_c
+#endif
 
 /* Does m answer a threat: move a threatened piece, take the threatening piece, or block? */
 static WILLI_INLINE int answers_threat(const Threats *t, u32 m)

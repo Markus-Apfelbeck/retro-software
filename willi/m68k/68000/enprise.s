@@ -20,6 +20,7 @@ _en_prise_68k:
 	subqw #2,d0
 	cmpw #3,d0
 	jhi _en_prise_c
+Lep_go:
 	movl d2,-(a7)
 	moveq #0,d2
 	btst #3,d1
@@ -668,4 +669,195 @@ Lep_b_none:
 	addql #4,a7
 	movl (a7)+,d2
 	moveq #0,d0
+	rts
+| max_en_prise_68k(b): search.c max_en_prise_value_c(): the value of the most valuable piece of the side to
+| move that is en prise, or 0. The list is searched for each kind, the queens first.
+| a2 the list, a3 the low word of the cell of a1, a4 the board, d3 the piece, d4 how many are left.
+	.globl _max_en_prise_68k
+_max_en_prise_68k:
+	movl 4(a7),a1
+	moveml #<a2,a3,a4,d3,d4>,-(a7)
+	movl a1,a4
+	lea 194(a1),a3
+	tstb 899(a1)
+	jne Lmp_b
+Lmp_w:
+	moveq #0,d4
+	movb 1631(a4),d4
+	jeq Lmp_w5x
+	subqw #1,d4
+	moveq #5,d3
+	lea 912(a4),a2
+Lmp_w5l:
+	movl (a2)+,d0
+	addw d0,d0
+	addw d0,d0
+	cmpw 0(a3,d0),d3
+	jne Lmp_w5l
+	lea 0(a3,d0),a0
+	movl a4,a1
+	movw d3,d1
+	jbsr Lep_go
+	tstw d0
+	jne Lmp_5
+	dbra d4,Lmp_w5l
+Lmp_w5x:
+	moveq #0,d4
+	movb 1627(a4),d4
+	jeq Lmp_w4x
+	subqw #1,d4
+	moveq #4,d3
+	lea 912(a4),a2
+Lmp_w4l:
+	movl (a2)+,d0
+	addw d0,d0
+	addw d0,d0
+	cmpw 0(a3,d0),d3
+	jne Lmp_w4l
+	lea 0(a3,d0),a0
+	movl a4,a1
+	movw d3,d1
+	jbsr Lep_go
+	tstw d0
+	jne Lmp_4
+	dbra d4,Lmp_w4l
+Lmp_w4x:
+	moveq #0,d4
+	movb 1623(a4),d4
+	jeq Lmp_w3x
+	subqw #1,d4
+	moveq #3,d3
+	lea 912(a4),a2
+Lmp_w3l:
+	movl (a2)+,d0
+	addw d0,d0
+	addw d0,d0
+	cmpw 0(a3,d0),d3
+	jne Lmp_w3l
+	lea 0(a3,d0),a0
+	movl a4,a1
+	movw d3,d1
+	jbsr Lep_go
+	tstw d0
+	jne Lmp_3
+	dbra d4,Lmp_w3l
+Lmp_w3x:
+	moveq #0,d4
+	movb 1619(a4),d4
+	jeq Lmp_w2x
+	subqw #1,d4
+	moveq #2,d3
+	lea 912(a4),a2
+Lmp_w2l:
+	movl (a2)+,d0
+	addw d0,d0
+	addw d0,d0
+	cmpw 0(a3,d0),d3
+	jne Lmp_w2l
+	lea 0(a3,d0),a0
+	movl a4,a1
+	movw d3,d1
+	jbsr Lep_go
+	tstw d0
+	jne Lmp_2
+	dbra d4,Lmp_w2l
+Lmp_w2x:
+	moveq #0,d0
+	jra Lmp_out
+Lmp_b:
+	moveq #0,d4
+	movb 1663(a4),d4
+	jeq Lmp_b5x
+	subqw #1,d4
+	moveq #13,d3
+	lea 976(a4),a2
+Lmp_b5l:
+	movl (a2)+,d0
+	addw d0,d0
+	addw d0,d0
+	cmpw 0(a3,d0),d3
+	jne Lmp_b5l
+	lea 0(a3,d0),a0
+	movl a4,a1
+	movw d3,d1
+	jbsr Lep_go
+	tstw d0
+	jne Lmp_5
+	dbra d4,Lmp_b5l
+Lmp_b5x:
+	moveq #0,d4
+	movb 1659(a4),d4
+	jeq Lmp_b4x
+	subqw #1,d4
+	moveq #12,d3
+	lea 976(a4),a2
+Lmp_b4l:
+	movl (a2)+,d0
+	addw d0,d0
+	addw d0,d0
+	cmpw 0(a3,d0),d3
+	jne Lmp_b4l
+	lea 0(a3,d0),a0
+	movl a4,a1
+	movw d3,d1
+	jbsr Lep_go
+	tstw d0
+	jne Lmp_4
+	dbra d4,Lmp_b4l
+Lmp_b4x:
+	moveq #0,d4
+	movb 1655(a4),d4
+	jeq Lmp_b3x
+	subqw #1,d4
+	moveq #11,d3
+	lea 976(a4),a2
+Lmp_b3l:
+	movl (a2)+,d0
+	addw d0,d0
+	addw d0,d0
+	cmpw 0(a3,d0),d3
+	jne Lmp_b3l
+	lea 0(a3,d0),a0
+	movl a4,a1
+	movw d3,d1
+	jbsr Lep_go
+	tstw d0
+	jne Lmp_3
+	dbra d4,Lmp_b3l
+Lmp_b3x:
+	moveq #0,d4
+	movb 1651(a4),d4
+	jeq Lmp_b2x
+	subqw #1,d4
+	moveq #10,d3
+	lea 976(a4),a2
+Lmp_b2l:
+	movl (a2)+,d0
+	addw d0,d0
+	addw d0,d0
+	cmpw 0(a3,d0),d3
+	jne Lmp_b2l
+	lea 0(a3,d0),a0
+	movl a4,a1
+	movw d3,d1
+	jbsr Lep_go
+	tstw d0
+	jne Lmp_2
+	dbra d4,Lmp_b2l
+Lmp_b2x:
+	moveq #0,d0
+	jra Lmp_out
+Lmp_5:
+	movl #900,d0
+	jra Lmp_out
+Lmp_4:
+	movl #500,d0
+	jra Lmp_out
+Lmp_3:
+	movl #330,d0
+	jra Lmp_out
+Lmp_2:
+	movl #320,d0
+Lmp_out:
+	moveml (a7)+,#<a2,a3,a4,d3,d4>
 	rts

@@ -6,7 +6,7 @@
  * routine, so that a port can take them one at a time (the DIAB DS90's 68010 took them one
  * by one on 15 Dec 2026):
  *   ASM68K_GENCAP      gen_captures        gencap.s
- *   ASM68K_ENPRISE     en_prise            enprise.s
+ *   ASM68K_ENPRISE     en_prise            enprise.s (in the 68000 set with the most valuable piece en prise)
  *   ASM68K_SEEATT      see_attacker        seeatt.s
  *   ASM68K_MAKEMOVE    make_move, unmake   makemove.s
  *   ASM68K_GENFULL     the full generator  genfull.s
