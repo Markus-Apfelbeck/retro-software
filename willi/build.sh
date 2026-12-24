@@ -120,7 +120,20 @@ echo "willi: CalcSim Chess DS90's host tests pass"
 # move for both colours and every end of a game, as amiga/test.py types them at "willi play"
 mkdir -p build-a500
 $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -o build-a500/willi \
-  amiga/a500.c amiga/view.c amiga/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
+  amiga/a500.c amiga/view.c amiga/gfx.c amiga/menu.c amiga/screen_script.c front/front.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
+# the names, gambits and notations of willi/front against the engine's own board; and what is written by scripts is up to date
+$CC $STRICT -Wno-long-long -Ic -I. -o build-a500/test_front front/test_front.c front/front.c \
+  c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/kpk_data.c c/tt.c c/search.c
+build-a500/test_front
+for made in "front/makefront.py front/front_data.h" "amiga/art.py amiga/art.h" "amiga/sound_data.py amiga/sound_data.h amiga/sounds.raw" \
+  "amiga/intro_data.py amiga/intro_data.h amiga/intro.raw"; do
+  set -- $made
+  script=$1; shift
+  mkdir -p build-a500/was
+  cp "$@" build-a500/was/
+  python3 -B "$script" > /dev/null
+  for f in "$@"; do cmp "$f" "build-a500/was/${f##*/}" || { echo "willi: $f is older than $script" >&2; exit 1; }; done
+done
 python3 -I -B amiga/test.py build-a500/willi > build-a500/test.txt || { cat build-a500/test.txt; exit 1; }
 tail -1 build-a500/test.txt
 
