@@ -51,10 +51,20 @@
 ;   Stack:    about 14 bytes a ply; 222 bytes at ply 16 measured on 11 Dec
 ;             2026, so MAXPLY 40 bounds it near 580 of the engine's 1 KB.
 ;------------------------------------------------------------------------------
+        IF FNDI
+SEARCH: ld      hl,NODES
+        inc     (hl)
+        ld      a,(hl)
+SRMSK   EQU     $ + 1
+        and     NDMASK
+        jr      z,.nd
+.nd0:
+        ELSE
 SEARCH: call    NODEC
         ld      a,(ABORT)
         or      a
         jp      nz,SRRET
+        ENDIF
         ld      a,(HMC)                 ; a repetition is a draw (HMC >= 4)
         cp      4
         jr      c,.sr0
@@ -81,6 +91,13 @@ SEARCH: call    NODEC
         IF FZKP
 .evk:   call    ZKPUT
         jp      EVAL
+        ENDIF
+        IF FNDI
+.nd:    call    NODEC.nc                ; the clock point (or the search is aborted)
+        ld      a,(ABORT)
+        or      a
+        jr      z,.nd0
+        jp      SRRET
         ENDIF
 .sr0:
         ld      a,(PLY)
@@ -1756,6 +1773,37 @@ KILUPD: ld      a,(MCAP)                ; (restored by UNMAKE's record)
 ; the program's interrupt writes TIMER).
 ;   Clobbers: AF, DE, HL.
 ;------------------------------------------------------------------------------
+        IF FNDI
+NODEC:  ld      hl,NODES
+        inc     (hl)
+        ld      a,(hl)
+        and     NDMASK
+        ret     nz
+.nc:    ld      a,(hl)                  ; (from SEARCH too)
+        or      a
+        jr      nz,.nc1
+        inc     hl
+        inc     (hl)
+        jr      nz,.nc1
+        inc     hl
+        inc     (hl)
+        jr      nz,.nc1
+        inc     hl
+        inc     (hl)
+.nc1:   ld      hl,(NBUDG)              ; the API's node budget (0: none)
+        ld      a,h
+        or      l
+        call    nz,NBCHK
+        call    ELAPS
+        ex      de,hl
+        ld      hl,(TLIMIT)
+        ld      a,e
+        sub     l
+        ld      a,d
+        sbc     a,h
+        ret     c
+        jp      ENG_ABORT
+        ELSE
 NODEC:  ld      hl,NODES
         inc     (hl)
         ld      a,(hl)
@@ -1790,8 +1838,10 @@ NODEC:  ld      hl,NODES
         ld      a,1
         ld      (ABORT),a
         ret
+        ENDIF
 ; ELAPS: HL = the frames since TSTART (TIMER read with interrupts off, so both
 ; bytes belong together).
+        IF !FNDI                        ; (FNDI: in genc.asm's gap)
 ELAPS:  di
         ld      hl,(TIMER)
         ei
@@ -1799,6 +1849,7 @@ ELAPS:  di
         or      a
         sbc     hl,de
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; THINK - choose a move
@@ -1888,6 +1939,10 @@ ELAPS:  di
         ENDM
 THINK:
         IF FCOLD
+        IF FNDI
+        ld      a,NDMASK                ; (before THKS clears ABORT)
+        ld      (SRMSK),a
+        ENDIF
         call    THKS                    ; NZ: THINK ends (one legal move, or a book move)
         ret     nz
         ELSE

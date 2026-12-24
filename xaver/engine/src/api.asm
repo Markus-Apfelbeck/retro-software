@@ -881,9 +881,13 @@ NBCHK:  ld      a,(NODES+2)
         or      a
         sbc     hl,de
         ret     c
+        IF FNDI
+.over:  jp      ENG_ABORT
+        ELSE
 .over:  ld      a,1
         ld      (ABORT),a
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; ENG_STATE (0115h) - the game state
@@ -1082,6 +1086,10 @@ ENG_ABORT:
         push    af
         ld      a,1
         ld      (ABORT),a
+        IF FNDI
+        xor     a
+        ld      (SRMSK),a
+        ENDIF
         pop     af
         ret
 ENG_SETCB:

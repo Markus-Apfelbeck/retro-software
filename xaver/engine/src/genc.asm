@@ -739,6 +739,16 @@ QSEVF:  ld      hl,(MVCUR)
         jp      z,SRNEXT
         jp      SRQMK
         ENDIF
+        IF FNDI
+        ASSERT  FCOLD
+ELAPS:  di
+        ld      hl,(TIMER)
+        ei
+        ld      de,(TSTART)
+        or      a
+        sbc     hl,de
+        ret
+        ENDIF
         INCLUDE "pmk.asm"
         IF FPMK
         PMKB

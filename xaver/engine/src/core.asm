@@ -845,6 +845,16 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FNDI: SEARCH counts its node itself; one test covers the clock point and an abort (ENG_ABORT clears the mask SRMSK, so
+; every later node takes the slow way and finds ABORT). THINK sets the mask again.
+        IFNDEF FNDI
+        DEFINE FNDI 0
+        ENDIF
+        IF FPOLL
+NDMASK  EQU 1Fh                         ; the clock is compared every NDMASK + 1 nodes
+        ELSE
+NDMASK  EQU 3Fh
+        ENDIF
 ; FZMV: MAKE's key a byte at a time from memory to memory, both squares of the mover in one pass, the side's term as a
 ; constant; a subroutine (ZKX) for the rarer terms. Same keys.
         IFNDEF FZMV
