@@ -845,6 +845,10 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FPKA: PICK's scan keeps the best score in A and compares it with the list (cp (hl)).
+        IFNDEF FPKA
+        DEFINE FPKA 0
+        ENDIF
 ; FNDI: SEARCH counts its node itself; one test covers the clock point and an abort (ENG_ABORT clears the mask SRMSK, so
 ; every later node takes the slow way and finds ABORT). THINK sets the mask again.
         IFNDEF FNDI

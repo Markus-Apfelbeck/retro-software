@@ -328,18 +328,27 @@ PKSWL   DEFL    0
         inc     l
         inc     l                       ; HL: the score byte of the first entry
         ld      (PKBEST),hl
-        ld      a,(hl)
+        ld      a,(hl)                  ; (FPKA) A = the best score so far
+        IF !FPKA
         inc     a
         ld      c,a                     ; C = best score so far + 1
+        ENDIF
         dec     b
         jr      z,.done
         ld      de,4
 .scan:  add     hl,de
+        IF FPKA
+        cp      (hl)
+        jr      c,.more                 ; strictly better (the first maximum wins)
+        djnz    .scan
+.done:  or      a
+        ELSE
         ld      a,(hl)
         cp      c
         jr      nc,.more                ; strictly better (the first maximum wins)
         djnz    .scan
 .done:  dec     c
+        ENDIF
         jr      nz,.swap
         ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
         or      80h
@@ -349,8 +358,13 @@ PKSWL   DEFL    0
         cp      h
         jr      nz,.pk0
         jp      gone
-.more:  inc     a
+.more:
+        IF FPKA
+        ld      a,(hl)
+        ELSE
+        inc     a
         ld      c,a
+        ENDIF
         ld      (PKBEST),hl
         djnz    .scan
         jr      .done
