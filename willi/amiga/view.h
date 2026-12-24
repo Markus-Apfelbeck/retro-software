@@ -55,6 +55,7 @@ typedef struct { int kind, value; } ViewEvent;  /* the key, the square, the piec
 int view_open(int rows);                /* rows: 256, 200 or 0, the machine's own; result 0: no screen to be had */
 void view_close(void);
 void view_typed(const View *v);         /* as view_show(), when nothing but the line below differs */
+void view_page_ends(const char *button);        /* its texts go, the menu comes back */
 void view_show(const View *v);          /* draws what has changed since the last call */
 void view_redraw(void);                 /* the next view_show() draws everything */
 void view_panel(const Panel *p);        /* draws the list, or what has changed in it; view_show() takes it away */

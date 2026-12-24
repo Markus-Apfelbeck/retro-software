@@ -338,6 +338,19 @@ void view_typed(const View *v)
     shown.idle = v->idle;
 }
 
+/* A page is left for the menu, which covers the board: its text beside the board and below goes as well. */
+void view_page_ends(const char *button)
+{
+    View v = shown;
+    v.side_text = 0;
+    v.opening = "";
+    v.button = button;
+    v.line[0] = 0;
+    draw_moves(&v);
+    draw_bottom(&v);
+    shown = v;
+}
+
 void view_show(const View *v)
 {
     int i, turn = fresh || v->flip != shown.flip;

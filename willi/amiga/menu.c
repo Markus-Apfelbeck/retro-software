@@ -183,8 +183,10 @@ static void gambits(void)
             return;
         if (k == each)
             from = from + each < front_gambit_count ? from + each : 0;
-        else
+        else {
             gambit_page(from + k);
+            view_page_ends(text(TXT_MENU));
+        }
     }
 }
 
@@ -258,6 +260,7 @@ int menu_choose(const MenuState *m, int *row, char line[40])
             return 1;
         case LESSON:
             lesson();
+            view_page_ends(text(TXT_MENU));
             break;
         case LIST:
             gambits();
