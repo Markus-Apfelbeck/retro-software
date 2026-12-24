@@ -161,8 +161,8 @@ programs, and gambits and the average time were off for Willi. The match was reg
 
 | Opponent Quirkafleeg A500 0.9 | Games | Score | 95 % interval |
 |---|---|---|---|
-| **2026.10** (as Willi II.5 light, test version), all games | 800 | [TO FILL BEFORE THE RELEASE: RESULT-800] | [TO FILL BEFORE THE RELEASE: INTERVAL-800] |
-| the same, the first 500 alone (the opening lines of 2026.7's match) | 500 | [TO FILL BEFORE THE RELEASE: RESULT-500] | [TO FILL BEFORE THE RELEASE: INTERVAL-500] |
+| **2026.10** (as Willi II.5 light, test version), all games | 800 | 82.6 % (+603 =116 -81) | [80.4, 84.8] |
+| the same, the first 500 alone (the opening lines of 2026.7's match) | 500 | 82.2 % (+378 =66 -56) | [79.3, 85.1] |
 | 2026.7, engine Willi II.4 light | 500 | 35.5 % (+126 =103 -271) | [31.8, 39.2] |
 | 2026.9, the same engine with a drawn board | 400 | 36.8 % (+102 =90 -208) | [32.6, 40.9] |
 

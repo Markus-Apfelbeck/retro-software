@@ -21,8 +21,8 @@ node for node.
   since then the name, the title picture, the page of keys and the loading of the opening book (off in those games) have changed. The search is
   the same, node for node.
 - **Against Quirkafleeg A500 0.9**, 15 s a move, on the emulated Amiga 500 with 1 MB and Kickstart 1.3, opening books and thinking on the
-  opponent's time off, registered before the first game: [TO FILL BEFORE THE RELEASE: RESULT-800] [TO FILL BEFORE THE RELEASE: INTERVAL-800] in 800 games; the first 500 alone
-  [TO FILL BEFORE THE RELEASE: RESULT-500] [TO FILL BEFORE THE RELEASE: INTERVAL-500]. On the opening lines of those 500 games 2026.7 scored 35.5 % (+126 =103 -271)
+  opponent's time off, registered before the first game: 82.6 % (+603 =116 -81) [80.4, 84.8] in 800 games; the first 500 alone
+  82.2 % (+378 =66 -56) [79.3, 85.1]. On the opening lines of those 500 games 2026.7 scored 35.5 % (+126 =103 -271)
   [31.8, 39.2]; 2026.9 scored 36.8 % (+102 =90 -208) [32.6, 40.9] in 400 games.
 - **The network:** 768 inputs, 64 sums for each side, clipped, squared and weighted (`README.md`, "The network"). It was trained first on
   500,000 games of the project's engine Simon against itself, then on positions from games of Simon and Willi
