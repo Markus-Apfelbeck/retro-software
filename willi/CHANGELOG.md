@@ -11,6 +11,13 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Keys and clicks in their order, not released yet
+
+- **CalcSim Chess Falcon:** a line typed right after a click on the board could lose its first letters. The game read waiting keys before a
+  waiting click, so the click came late and cleared what had been typed. Keys and clicks now come in the order in which they were made
+  (`falcon/screen.c`; test `falcon/test_input.c`, run by `build.sh`).
+- **Falcon and Amiga 500:** a click that chooses nothing leaves the typed line as it is (`board68k/game.c`, `amiga/a500.c`).
+
 ## Willi IV NN64, CalcSim Chess Amiga 500 2026.10, 24 Dec 2026
 
 Willi IV NN64 is the engine of CalcSim Chess Amiga 500 2026.10 (`amiga/images/calcsim-chess-a500-2026.10.adf`): Willi II.4 light with a **network** in the place of the hand-set

@@ -162,6 +162,10 @@ $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -Iboard68
   board68k/game.c board68k/view.c board68k/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
 python3 -I -B board68k/test.py build-board68k/chess > build-board68k/test.txt || { cat build-board68k/test.txt; exit 1; }
 tail -1 build-board68k/test.txt
+# the Falcon's keys and clicks in their order (falcon/screen.c with a keyboard buffer in the place of TOS's)
+$CC -w -Ifalcon -Iboard68k -Ic -I. -o build-board68k/test_input falcon/test_input.c
+build-board68k/test_input > build-board68k/input.txt || { cat build-board68k/input.txt; exit 1; }
+tail -1 build-board68k/input.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
