@@ -22,9 +22,9 @@
 #include <string.h>
 #include "tt.h"
 
-static TTEntry *table;
-static u32 nbuckets_mask;   /* buckets - 1 (a power of two) */
-static int age;
+TTEntry *tt_table;          /* not static: m68k/qsearchtt.s reads the three */
+u32 tt_mask;                /* buckets - 1 (a power of two) */
+int tt_age;
 
 int tt_init(int megabytes)
 {
@@ -34,28 +34,28 @@ int tt_init(int megabytes)
 int tt_init_kb(long kilobytes)
 {
     u32 buckets = 1;
-    if (table)
-        free(table);
+    if (tt_table)
+        free(tt_table);
     /* the largest power of two of 32-byte buckets that fits */
     while ((u32)buckets * 2u * 32u <= (u32)kilobytes * 1024u)
         buckets *= 2;
-    table = (TTEntry *)malloc((size_t)buckets * 2 * sizeof(TTEntry));
-    if (!table)
+    tt_table = (TTEntry *)malloc((size_t)buckets * 2 * sizeof(TTEntry));
+    if (!tt_table)
         return -1;
-    nbuckets_mask = buckets - 1;
+    tt_mask = buckets - 1;
     tt_clear();
     return 0;
 }
 
 void tt_clear(void)
 {
-    memset(table, 0, (size_t)(nbuckets_mask + 1) * 2 * sizeof(TTEntry));
-    age = 0;
+    memset(tt_table, 0, (size_t)(tt_mask + 1) * 2 * sizeof(TTEntry));
+    tt_age = 0;
 }
 
 void tt_new_search(void)
 {
-    age = (age + 1) & 63;
+    tt_age = (tt_age + 1) & 63;
 }
 
 static int to_tt(int score, int ply)
@@ -74,7 +74,7 @@ static int from_tt(int score, int ply)
 
 int tt_probe(const Board *b, int ply, TTHit *hit)
 {
-    TTEntry *e = &table[(b->key_lo & nbuckets_mask) * 2];
+    TTEntry *e = &tt_table[(b->key_lo & tt_mask) * 2];
     int i;
     for (i = 0; i < 2; i++, e++)
         if (e->check == b->key_hi && e->bound) {
@@ -88,8 +88,78 @@ int tt_probe(const Board *b, int ply, TTHit *hit)
     return 0;
 }
 
+#ifdef ASM68K_CHECK
+#include <stdio.h>
+/*
+ * The check of m68k/qsearchtt.s against the C (search.c qsearch()): the C's quiescence runs first
+ * and every slot it stores to is noted with its old contents; then they are put back, what was
+ * stored is kept, and the routine runs on the table the C had. Equal are the slots noted, and at
+ * every 256th call the whole table, against a copy that has the C's stores in it.
+ */
+#define NOTES 16384
+static struct { TTEntry *slot; TTEntry old, stored; } notes[NOTES];
+static int nnotes, noting, whole;
+static unsigned long check_calls;
+static TTEntry *copy;
+static u32 copy_mask;
+
+static void note(TTEntry *slot)
+{
+    if (nnotes == NOTES) {
+        fprintf(stderr, "tt.c: more than %d stores in one quiescence\n", NOTES);
+        abort();
+    }
+    notes[nnotes].slot = slot;
+    notes[nnotes++].old = *slot;
+}
+
+void tt_check_begin(void)
+{
+    size_t size = (size_t)(tt_mask + 1) * 2 * sizeof(TTEntry);
+    nnotes = 0;
+    noting = 1;
+    whole = (check_calls++ & 255) == 0;
+    if (whole) {
+        if (!copy || copy_mask != tt_mask) {
+            free(copy);
+            copy = (TTEntry *)malloc(size);
+            copy_mask = tt_mask;
+            if (!copy)
+                abort();
+        }
+        memcpy(copy, tt_table, size);
+    }
+}
+
+void tt_check_undo(void)
+{
+    int i;
+    noting = 0;
+    for (i = 0; i < nnotes; i++) {
+        notes[i].stored = *notes[i].slot;       /* its last contents, for a slot noted twice as well */
+        if (whole)
+            copy[notes[i].slot - tt_table] = notes[i].stored;
+    }
+    for (i = nnotes - 1; i >= 0; i--)
+        *notes[i].slot = notes[i].old;
+}
+
+int tt_check_same(void)
+{
+    int i;
+    for (i = 0; i < nnotes; i++)
+        if (memcmp(notes[i].slot, &notes[i].stored, sizeof(TTEntry)) != 0)
+            return 0;
+    return !whole || memcmp(copy, tt_table, (size_t)(tt_mask + 1) * 2 * sizeof(TTEntry)) == 0;
+}
+#endif
+
 static void put_entry(TTEntry *slot, const Board *b, int ply, u32 move, int score, int eval, int depth, int bound)
 {
+#ifdef ASM68K_CHECK
+    if (noting)
+        note(slot);
+#endif
     if (move == 0 && slot->check == b->key_hi && slot->bound)
         move = slot->move;          /* keep a known best move when this result has none */
     slot->check = b->key_hi;
@@ -98,24 +168,24 @@ static void put_entry(TTEntry *slot, const Board *b, int ply, u32 move, int scor
     slot->eval = (short)eval;
     slot->depth = (unsigned char)depth;
     slot->bound = (unsigned char)bound;
-    slot->age = (unsigned char)age;
+    slot->age = (unsigned char)tt_age;
 }
 
 void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth, int bound)
 {
-    TTEntry *e = &table[(b->key_lo & nbuckets_mask) * 2];
+    TTEntry *e = &tt_table[(b->key_lo & tt_mask) * 2];
     if (depth < 0)
         depth = 0;
     if (e[0].check == b->key_hi && e[0].bound) {
         /* Same position in the deep slot: replace unless a deeper result of this search
          * would give way to a shallow bound; that one goes to the always-replace slot. */
-        if (depth >= e[0].depth || e[0].age != age || bound == TT_EXACT)
+        if (depth >= e[0].depth || e[0].age != tt_age || bound == TT_EXACT)
             put_entry(&e[0], b, ply, move, score, eval, depth, bound);
         else
             put_entry(&e[1], b, ply, move, score, eval, depth, bound);
     } else if (e[1].check == b->key_hi && e[1].bound) {
         put_entry(&e[1], b, ply, move, score, eval, depth, bound);
-    } else if (e[0].age != age || depth >= e[0].depth) {
+    } else if (e[0].age != tt_age || depth >= e[0].depth) {
         e[1] = e[0];                /* the displaced deep entry keeps a second chance */
         put_entry(&e[0], b, ply, move, score, eval, depth, bound);
     } else {
@@ -131,14 +201,14 @@ void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth,
  */
 void tt_store_q(const Board *b, int ply, u32 move, int score, int eval, int bound)
 {
-    TTEntry *e = &table[(b->key_lo & nbuckets_mask) * 2];
+    TTEntry *e = &tt_table[(b->key_lo & tt_mask) * 2];
     if (e[0].check == b->key_hi && e[0].bound) {
-        if (e[0].depth == 0 || e[0].age != age)
+        if (e[0].depth == 0 || e[0].age != tt_age)
             put_entry(&e[0], b, ply, move, score, eval, 0, bound);
     } else if (e[1].check == b->key_hi && e[1].bound) {
-        if (e[1].depth == 0 || e[1].age != age)
+        if (e[1].depth == 0 || e[1].age != tt_age)
             put_entry(&e[1], b, ply, move, score, eval, 0, bound);
-    } else if (!e[0].bound || e[0].age != age) {
+    } else if (!e[0].bound || e[0].age != tt_age) {
         put_entry(&e[0], b, ply, move, score, eval, 0, bound);
     } else {
         put_entry(&e[1], b, ply, move, score, eval, 0, bound);
@@ -148,9 +218,9 @@ void tt_store_q(const Board *b, int ply, u32 move, int score, int eval, int boun
 /* Fill in per mille of the first 1,000 buckets' slots used by the current search (UCI hashfull). */
 int tt_hashfull(void)
 {
-    u32 i, n = 0, lim = nbuckets_mask + 1 < 500 ? nbuckets_mask + 1 : 500;
+    u32 i, n = 0, lim = tt_mask + 1 < 500 ? tt_mask + 1 : 500;
     for (i = 0; i < lim * 2; i++)
-        if (table[i].bound && table[i].age == age)
+        if (tt_table[i].bound && tt_table[i].age == tt_age)
             n++;
     return (int)(n * 1000 / (lim * 2));
 }

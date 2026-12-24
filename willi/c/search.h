@@ -32,6 +32,8 @@ typedef struct {
     int graded_threats;         /* a piece en prise no longer switches futility, late-move pruning and one ply of reduction off
                                  * for the quiet moves that do not answer the threat (Willi II.3 light, a default of the A500 program) */
     int razoring;               /* the quiescence decides far below alpha within two plies of the horizon (Willi II.4 light, as above) */
+    int time_bank;              /* a fixed time a move is an average: clear moves save, hard ones spend (off) */
+    int net_margins;            /* the pruning constants fitted with the network's evaluation (tune.h; off) */
 } SearchOptions;
 
 typedef struct {

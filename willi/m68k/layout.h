@@ -61,6 +61,16 @@
 #define ASM_QS_OPT_DELTA 64
 #define ASM_QS_OPT_SEE_QS 68
 #define ASM_QS_POLL_MASK 72
+#define ASM_QS_EVASIONS_TT 76
+#define ASM_TT_CHECK 0
+#define ASM_TT_MOVE 4
+#define ASM_TT_SCORE 8
+#define ASM_TT_EVAL 10
+#define ASM_TT_DEPTH 12
+#define ASM_TT_BOUND 13
+#define ASM_TT_AGE 14
+#define ASM_TT_SIZE 16
+#define ASM_TT_MATE_BOUND 29000
 #define ASM_CI_CHECKERS 0
 #define ASM_CI_CHECKER 4
 #define ASM_CI_NPINS 8

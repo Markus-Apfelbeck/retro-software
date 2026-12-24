@@ -33,6 +33,7 @@ import run  # noqa: E402  (the 68k test build's flags, core list and routine set
 
 SHIFT = 0x12340                                 # the second link, for elf2prg --check
 FLAGS = ["-m68030", "-msoft-float", "-DASM68K", "-DWILLI_PROFILE=1", "-DWILLI_SMALL=1", "-DWILLI_TT_KB=256",
+         "-DWILLI_NET=0",                       # Willi II.4 light: the hand-set evaluation, no network in the program
          "-DWILLI_M68K_HZ=16000000ul"]
 
 

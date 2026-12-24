@@ -39,9 +39,19 @@ sys.path.insert(0, M68K)
 import run  # noqa: E402  (the 68k test build's flags, core list and routine set)
 
 TT_KB = 256
-STARTUP = b"willi board\n"
+STARTUP = b"intro board\n"
+BOOK = os.path.join(HERE, "willi.book")
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
-ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB]
+# a500.c's search options as constants (search.c, WILLI_FIXED_OPTIONS): think() stops if the two differ
+OPTIONS = ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1,.net_margins=1"
+ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB,
+                "-DWILLI_FIXED_OPTIONS=" + OPTIONS,
+                # the network leaves the hand-set evaluation, and with it the pawn table, only the endings
+                # of kings and pawns: 128 entries (4,864 bytes) instead of 1,024
+                "-DWILLI_PAWN_ENTRIES=128"]
+# Each function in a section of its own, and the link leaves out what nothing calls (the C behind the assembly routines, the
+# routines of the other configurations): memory for the rest of the machine.
+SECTIONS = ["-ffunction-sections", "-fdata-sections"]
 
 
 def sh(cmd):
@@ -55,14 +65,23 @@ def compile_all(cc, d, target):
     """The objects of one target ("amiga" or "m68k"): engine, routines, front end, library."""
     os.makedirs(d, exist_ok=True)
     amiga = target == "amiga"
-    defs = ["-DWILLI_M68K_HZ=7000000ul"] + (["-DWILLI_AMIGA", "-DWILLI_SYS_EXTERN"] if amiga else [])
-    cflags = [cc] + ENGINE_FLAGS + run.COMMON + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
+    defs = ["-DWILLI_M68K_HZ=7000000ul"] + (["-DWILLI_AMIGA", "-DWILLI_SYS_EXTERN", "-DWILLI_CLOCK_EXTERN"] if amiga else [])
+    cflags = [cc] + ENGINE_FLAGS + run.COMMON + SECTIONS + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
                                                  "-I" + HERE] + defs
     jobs = []
     for name in run.CORE:
         jobs.append(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", os.path.join(d, name + ".o")])
-    for name in ("a500", "view", "screen" if amiga else "screen_script"):
-        jobs.append(cflags + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
+    if not amiga:                   # the model has no files: the book is part of the program (book.c)
+        cflags.append("-DWILLI_BOOK_LINKED")
+        src = os.path.join(d, "book_data.s")
+        with open(src, "w") as f:
+            f.write("\t.section .rodata\n\t.even\n\t.globl\t_willi_book_data\n_willi_book_data:\n\t.incbin\t\"%s\"\n"
+                    % BOOK)
+        jobs.append([cc, "-m68000", "-c", src, "-o", os.path.join(d, "book_data.o")])
+    small = cflags + ["-Os"]        # the front end by size: the memory belongs to the engine, and none of this runs while it thinks
+    for name in ("a500", "book", "view", "gfx", "menu") + (("screen", "sound") if amiga else ("screen_script",)):
+        jobs.append((cflags if name == "gfx" else small) + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
+    jobs.append(small + ["-c", os.path.join(WILLI, "front", "front.c"), "-o", os.path.join(d, "front.o")])
     jobs.append([cc] + ENGINE_FLAGS[:2] + run.COMMON + defs + ["-fno-builtin", "-fno-tree-loop-distribute-patterns",
                                                                "-c", os.path.join(M68K, "libc.c"), "-o",
                                                                os.path.join(d, "libc.o")])
@@ -98,24 +117,42 @@ def main():
     objs = compile_all(a.cc, os.path.join(out, "obj-amiga"), "amiga")
     elf, elf2 = os.path.join(out, "willi.elf"), os.path.join(out, "willi-moved.elf")
     link = [a.cc, "-m68000", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
-            "-Wl,--emit-relocs,-N,--build-id=none,--no-warn-rwx-segments"]
+            "-Wl,--gc-sections,--emit-relocs,-N,--build-id=none,--no-warn-rwx-segments"]
     sh(link + ["-o", elf] + objs)
-    sh(link + ["-Wl,-Ttext=%#x,-Tbss=%#x" % (CODE_SHIFT, 0x800000 + BSS_SHIFT), "-o", elf2] + objs)
+    sh(link + ["-Wl,-Ttext=%#x,--defsym=BSS_SHIFT=%#x" % (CODE_SHIFT, BSS_SHIFT), "-o", elf2] + objs)
     hunk = os.path.join(out, "willi")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), elf, hunk, "--check", elf2,
-              str(CODE_SHIFT), str(BSS_SHIFT)]).strip())
+              str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "sounds.raw"), "--chip-bss"]).strip())
+
+    # the intro: a program of its own, which shows the title while it loads c/willi
+    d = os.path.join(out, "obj-intro")
+    os.makedirs(d, exist_ok=True)
+    iobjs = [os.path.join(d, n + ".o") for n in ("start", "intro", "sound", "mulsi3")]
+    for n, o in (("intro.s", iobjs[0]), ("mulsi3.s", iobjs[3])):
+        sh([a.cc, "-m68000", "-c", "-Wa,--register-prefix-optional", os.path.join(HERE, n), "-o", o])
+    for n, o in zip(("intro", "sound"), iobjs[1:3]):
+        sh([a.cc] + ENGINE_FLAGS[:2] + run.COMMON + ["-std=gnu89", "-Os", "-DTUNE_ONLY", "-I" + HERE, "-c", os.path.join(HERE, n + ".c"), "-o", o])
+    ielf, ielf2, intro = (os.path.join(out, n) for n in ("intro.elf", "intro-moved.elf", "intro"))
+    ilink = [os.path.join(HERE, "link-intro.ld") if x.endswith("link.ld") else x for x in link]
+    sh(ilink + ["-o", ielf] + iobjs)
+    sh(ilink + ["-Wl,-Ttext=%#x,--defsym=BSS_SHIFT=%#x" % (CODE_SHIFT, BSS_SHIFT), "-o", ielf2] + iobjs)
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), ielf, intro, "--check", ielf2,
+              str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "intro.raw")]).strip())
+
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "packhunk.py"), hunk, hunk + ".pak"]).strip())
 
     startup = os.path.join(out, "startup-sequence")
     with open(startup, "wb") as f:
         f.write(STARTUP)
     adf = os.path.join(out, "calcsim-chess-a500.adf")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkadf.py"), adf, "CalcSim Chess",
-              "c/willi=" + hunk, "s/startup-sequence=" + startup]).strip())
+              "c/intro=" + intro, "c/willi.pak=" + hunk + ".pak", "c/willi=" + hunk, "s/startup-sequence=" + startup,
+              "s/willi.book=" + BOOK]).strip())
 
     mobjs = compile_all(a.cc, os.path.join(out, "obj-m68k"), "m68k")
     melf = os.path.join(out, "willi-m68k.elf")
     sh([a.cc, "-m68000", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(M68K, "link.ld"),
-        "-Wl,-N,--build-id=none,--no-warn-rwx-segments", "-o", melf] + mobjs)
+        "-Wl,--gc-sections,-N,--build-id=none,--no-warn-rwx-segments", "-o", melf] + mobjs)
 
     sums = []
     for p in (hunk, adf, melf):

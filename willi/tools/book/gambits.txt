@@ -1,0 +1,176 @@
+# Gambits of general theory, for the replies of the opponent that the book must have an answer to.
+# As theory.txt; the gambit is the last move or stands shortly before it.
+King's Gambit: e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5
+King's Gambit, d5: e4 e5 f4 exf4 Nf3 d5 exd5 Nf6 Bc4
+King's Gambit, Falkbeer: e4 e5 f4 d5 exd5 e4 d3 Nf6
+King's Gambit, Nc3 lines: e4 e5 f4 exf4 Nc3 Qh4+ Ke2
+King's Gambit, Bishop's: e4 e5 f4 exf4 Bc4 Nf6 Nc3
+King's Gambit, Kieseritzky: e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 Nf6 Bc4 d5 exd5 Bd6
+King's Gambit, Muzio: e4 e5 f4 exf4 Nf3 g5 Bc4 g4 O-O gxf3 Qxf3
+King's Gambit, Philidor: e4 e5 f4 exf4 Nf3 g5 Bc4 Bg7 h4 h6 d4 d6
+King's Gambit, Breyer: e4 e5 f4 exf4 Qf3
+King's Gambit, Fischer: e4 e5 f4 exf4 Nf3 d6 d4 g5 h4 g4 Ng1
+King's Gambit, Cunningham: e4 e5 f4 exf4 Nf3 Be7 Bc4 Nf6
+Smith-Morra: e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bc4 e6 O-O Nf6 Qe2 Be7 Rd1
+Smith-Morra, a6: e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 a6 O-O Nge7
+Smith-Morra, declined Nf6: e4 c5 d4 cxd4 c3 Nf6 e5 Nd5 Nf3 Nc6 cxd4 d6 Bc4
+Smith-Morra, declined d3: e4 c5 d4 cxd4 c3 d3 Bxd3
+Smith-Morra, declined d5: e4 c5 d4 cxd4 c3 d5 exd5 Qxd5 cxd4
+Sicilian, Wing Gambit: e4 c5 b4 cxb4 a3 d5 exd5 Qxd5 Nf3 e5
+Sicilian, Wing Gambit delayed: e4 c5 Nf3 d6 b4 cxb4 d4 Nf6 Bd3
+Sicilian, Morra by Nf3: e4 c5 Nf3 d6 d4 cxd4 c3 dxc3 Nxc3
+Sicilian, Nf3 Nc6 c3 gambit: e4 c5 Nf3 Nc6 d4 cxd4 c3 dxc3 Nxc3
+Sicilian, Nf3 e6 c3 gambit: e4 c5 Nf3 e6 d4 cxd4 c3 dxc3 Nxc3
+Sicilian, Grand Prix gambit: e4 c5 f4 d5 exd5 Nf6
+Danish: e4 e5 d4 exd4 c3 dxc3 Bc4 cxb2 Bxb2 d5 Bxd5 Nf6
+Danish, declined: e4 e5 d4 exd4 c3 d5 exd5 Qxd5 cxd4
+Goering: e4 e5 Nf3 Nc6 d4 exd4 c3 dxc3 Nxc3 Bb4 Bc4 d6
+Goering, declined: e4 e5 Nf3 Nc6 d4 exd4 c3 d5 exd5 Qxd5 cxd4 Bg4
+Scotch Gambit: e4 e5 Nf3 Nc6 d4 exd4 Bc4 Nf6 e5 d5 Bb5 Ne4 Nxd4
+Scotch Gambit, Bc5: e4 e5 Nf3 Nc6 d4 exd4 Bc4 Bc5 c3 Nf6 e5 d5
+Scotch Gambit, Max Lange: e4 e5 Nf3 Nc6 d4 exd4 Bc4 Nf6 O-O Nxe4 Re1 d5 Bxd5 Qxd5 Nc3
+Evans: e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nge7
+Evans, Be7: e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Be7 d4 Na5
+Evans, declined: e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 a6
+Italian Gambit: e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d4 Bxd4 Nxd4 Nxd4
+Italian, Moeller: e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 Nxe4 O-O Bxc3 d5
+Two Knights, Fegatello: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke6 Nc3
+Two Knights, Traxler: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5 Nxf7 Bxf2+ Kxf2 Nxe4+
+Two Knights, Traxler Bxf7: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5 Bxf7+ Ke7 Bb3
+Two Knights, Fritz: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nd4 c3 b5 Bf1 Nxd5
+Two Knights, Ulvestad: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 b5 Bf1 Nd4
+Two Knights, Nakhmanson: e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Nxe4 Nc3
+Two Knights, Lolli: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 d4
+Blackburne: e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5
+Rousseau: e4 e5 Nf3 Nc6 Bc4 f5 d4
+Jerome: e4 e5 Nf3 Nc6 Bc4 Bc5 Bxf7+ Kxf7 Nxe5+ Nxe5
+Marshall: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O c3 d5 exd5 Nxd5 Nxe5 Nxe5 Rxe5 c6 d4
+Marshall, a4: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O a4 Bb7
+Schliemann: e4 e5 Nf3 Nc6 Bb5 f5 Nc3 fxe4 Nxe4 d5
+Schliemann, d3: e4 e5 Nf3 Nc6 Bb5 f5 d3 fxe4 dxe4 Nf6
+Ruy Lopez, Centre: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 d4 exd4 O-O Be7
+Halloween: e4 e5 Nf3 Nc6 Nc3 Nf6 Nxe5 Nxe5 d4 Ng6 e5 Ng8
+Belgrade: e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nd5 Be7
+Four Knights, Rubinstein: e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Nd4 Nxe5 Qe7 f4
+Ponziani: e4 e5 Nf3 Nc6 c3 Nf6 d4 Nxe4 d5 Ne7 Nxe5
+Ponziani, d5: e4 e5 Nf3 Nc6 c3 d5 Qa4 Nf6 Nxe5 Bd6
+Latvian: e4 e5 Nf3 f5 Nxe5 Qf6 d4 d6 Nc4 fxe4 Nc3
+Latvian, Bc4: e4 e5 Nf3 f5 Nxe5 Nc6 Nxc6 dxc6
+Elephant: e4 e5 Nf3 d5 exd5 e4 Qe2 Nf6
+Elephant, Bd6: e4 e5 Nf3 d5 exd5 Bd6 d4 e4 Ne5
+Petroff, Cochrane: e4 e5 Nf3 Nf6 Nxe5 d6 Nxf7 Kxf7 d4
+Petroff, Stafford: e4 e5 Nf3 Nf6 Nxe5 Nc6 Nxc6 dxc6 d3 Bc5 Be2
+Petroff, Boden: e4 e5 Nf3 Nf6 Bc4 Nxe4 Nc3 Nxc3 dxc3 f6
+Philidor countergambit: e4 e5 Nf3 d6 d4 f5
+Damiano: e4 e5 Nf3 f6 Nxe5 fxe5 Qh5+
+Vienna Gambit: e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Be7
+Vienna Gambit, Nc6: e4 e5 Nc3 Nc6 f4 exf4 Nf3 g5 d4
+Vienna, Frankenstein-Dracula: e4 e5 Nc3 Nf6 Bc4 Nxe4 Qh5 Nd6 Bb3
+Urusov: e4 e5 Bc4 Nf6 d4 exd4 Nf3 Nxe4 Qxd4 Nf6
+Bishop's, Calabrese: e4 e5 Bc4 f5
+Centre Game: e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4 Bd2 O-O
+Portuguese: e4 e5 Bb5 c6 Ba4 Nf6
+Wayward queen: e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6
+French, Milner-Barry: e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 O-O Bd7
+French, Milner-Barry accepted: e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4 Bd7 O-O Nxd4 Nxd4 Qxd4 Nc3
+French, Wing: e4 e6 Nf3 d5 e5 c5 b4 cxb4 a3
+French, Alekhine-Chatard: e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 h4
+French, Winawer Alekhine: e4 e6 d4 d5 Nc3 Bb4 Ne2 dxe4 a3 Be7
+French, Winawer Bd2: e4 e6 d4 d5 Nc3 Bb4 Bd2 dxe4 Qg4
+French, Diemer-Duhm: e4 e6 d4 d5 c4 dxe4 Nc3 Nf6 f3
+French, Reuben Fine: e4 e6 d4 d5 Be3 dxe4 Nd2 Nf6 f3
+French, Franco-Benoni: e4 e6 d4 f5 exf5 exf5
+Caro-Kann, Fantasy: e4 c6 d4 d5 f3 dxe4 fxe4 e5 Nf3
+Caro-Kann, Mieses: e4 c6 d4 d5 Nc3 dxe4 f3
+Caro-Kann, Von Hennig: e4 c6 d4 d5 Nc3 dxe4 Bc4 Nf6 f3
+Caro-Kann, Panov gambit: e4 c6 d4 d5 exd5 cxd5 c4 Nf6 c5
+Caro-Kann, Accelerated Panov: e4 c6 c4 d5 exd5 cxd5 cxd5 Nf6
+Scandinavian, Icelandic: e4 d5 exd5 Nf6 c4 e6 dxe6 Bxe6 d4
+Scandinavian, Portuguese: e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 Bb5+ Nbd7
+Scandinavian, Blackburne: e4 d5 exd5 c6 dxc6 Nxc6 Nf3
+Scandinavian, Tennison: e4 d5 Nf3 dxe4 Ng5
+Scandinavian, declined to Blackmar: e4 d5 d4 dxe4 Nc3 Nf6 f3 exf3 Nxf3
+Alekhine, Danish: e4 Nf6 Nc3 d5 e5 Ne4
+Alekhine, Omega: e4 Nf6 d4 Nxe4 Bd3 d5
+Alekhine, Krejcik: e4 Nf6 Bc4 Nxe4 Bxf7+ Kxf7 Qh5+
+Nimzowitsch, Colorado: e4 Nc6 Nf3 f5 exf5 d5
+Borg: e4 g5 d4 Bg7
+Owen, Greco: e4 b6 d4 Bb7 Bd3 f5 exf5 Bxg2 Qh5+ g6 fxg6
+Blackmar-Diemer: d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 g6 Bc4 Bg7
+Blackmar-Diemer, Bf5: d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bf5
+Blackmar-Diemer, Ryder: d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Qxf3
+Blackmar-Diemer, Lemberger: d4 d5 e4 dxe4 Nc3 e5
+Queen's Gambit Accepted: d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6
+Queen's Gambit Accepted, e4: d4 d5 c4 dxc4 e4 e5 Nf3 exd4 Bxc4
+Queen's Gambit Accepted, Nf6: d4 d5 c4 dxc4 e4 Nf6 e5 Nd5 Bxc4
+Queen's Gambit Accepted, held: d4 d5 c4 dxc4 e4 b5 a4 c6 axb5 cxb5 Nc3
+Albin: d4 d5 c4 e5 dxe5 d4 Nf3 Nc6 g3 Nge7 Bg2
+Albin, Bg4: d4 d5 c4 e5 dxe5 d4 Nf3 Nc6 g3 Be6 Nbd2 Qd7
+Chigorin: d4 d5 c4 Nc6 Nc3 dxc4 Nf3 Nf6 e4 Bg4
+Baltic: d4 d5 c4 Bf5 cxd5 Bxb1
+Austrian: d4 d5 c4 c5 cxd5 Nf6
+Marshall Defence: d4 d5 c4 Nf6 cxd5 Nxd5 e4 Nf6 Nc3
+Schara-Hennig: d4 d5 c4 e6 Nc3 c5 cxd5 cxd4 Qxd4 Nc6 Qd1 exd5 Qxd5 Bd7
+Semi-Slav, Marshall: d4 d5 c4 c6 Nc3 e6 e4 dxe4 Nxe4 Bb4+ Bd2 Qxd4 Bxb4 Qxe4+ Be2
+Semi-Slav, Botvinnik: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 dxc4 e4 b5 e5 h6 Bh4 g5
+Semi-Slav, Moscow gambit: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 h6 Bh4 dxc4 e4 g5 Bg3 b5
+Semi-Slav, Shabalov: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Qc2 Bd6 g4
+Slav, Geller: d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Nd5 a4
+Slav, Winawer: d4 d5 c4 c6 Nc3 e5
+Noteboom: d4 d5 c4 c6 Nc3 e6 Nf3 dxc4 e3 b5 a4 Bb4
+Catalan, open: d4 d5 c4 e6 Nf3 Nf6 g3 dxc4 Bg2 Nc6
+Benko: d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 g6 Nc3 Bxa6
+Benko, declined: d4 Nf6 c4 c5 d5 b5 Nf3 g6
+Blumenfeld: d4 Nf6 c4 e6 Nf3 c5 d5 b5 Bg5 exd5 cxd5 d6
+Budapest: d4 Nf6 c4 e5 dxe5 Ng4 Bf4 Nc6 Nf3 Bb4+ Nbd2 Qe7
+Budapest, Fajarowicz: d4 Nf6 c4 e5 dxe5 Ne4 Nf3 Bb4+
+Englund: d4 e5 dxe5 Nc6 Nf3 Qe7 Nc3 Nxe5
+Englund, Bf4: d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Nc3
+Englund, Soller: d4 e5 dxe5 f6 exf6 Nxf6
+Englund, Hartlaub: d4 e5 dxe5 d6 exd6 Bxd6
+Franco-Sicilian gambit: d4 c5 dxc5 e6
+Old Benoni: d4 c5 d5 e5 e4 d6
+Benoni, Snake: d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 Bd6
+Dutch, Staunton: d4 f5 e4 fxe4 Nc3 Nf6 Bg5 Nc6 d5 Ne5
+Dutch, Staunton f3: d4 f5 e4 fxe4 Nc3 Nf6 f3 exf3
+Dutch, Korchnoi: d4 f5 h3 Nf6 g4
+Dutch, Krejcik: d4 f5 g4 fxg4 h3
+Trompowsky gambit: d4 Nf6 Bg5 Ne4 Bf4 c5 d5 Qb6
+Gibbins: d4 Nf6 g4 Nxg4 e4 d6
+Omega: d4 Nf6 e4 Nxe4 Bd3
+Gruenfeld gambit: d4 Nf6 c4 g6 Nc3 d5 Bf4 Bg7 e3 O-O cxd5 Nxd5 Nxd5 Qxd5 Bxc7
+Nimzo, Spielmann: d4 Nf6 c4 e6 Nc3 Bb4 g4
+Queen's Indian, Polugaevsky: d4 Nf6 c4 e6 Nf3 b6 g3 Bb7 Bg2 Be7 O-O O-O d5 exd5 Nh4
+Nimzo, Romanishin gambit: d4 Nf6 c4 e6 g3 e5
+King's Indian, Bg5 Four Pawns: d4 Nf6 c4 g6 Nc3 Bg7 e4 O-O e5 Ne8 f4 d6
+From: f4 e5 fxe5 d6 exd6 Bxd6 Nf3 g5 d4 g4
+From, Nc6: f4 e5 fxe5 Nc6 Nf3 g5
+Bird, King's Gambit: f4 e5 e4 exf4 Nf3
+Grob: g4 d5 Bg2 Bxg4 c4 c6 Qb3
+Grob, e5: g4 d5 h3 e5 Bg2
+Polish: b4 e5 Bb2 Bxb4 Bxe5 Nf6
+Polish, f6: b4 e5 Bb2 f6 b5 d5
+Polish, d5: b4 d5 Bb2 Nf6 e3 Bf5
+Reti gambit: Nf3 d5 e4 dxe4 Ng5
+Reti accepted: Nf3 d5 c4 dxc4 Na3 e5
+Reti, Lisitsyn: Nf3 f5 e4 fxe4 Ng5 Nf6 d3 e5
+Reti, Wing: Nf3 d5 b4 Nf6 Bb2
+Ross: Nf3 e5 Nxe5 Nc6 Nxc6 dxc6
+Nf3, Herrstroem: Nf3 g5 Nxg5 e5
+English, Jaenisch: c4 b5 cxb5 a6
+English, Halibut: c4 b5 cxb5 Bb7
+English, Bellon: c4 e5 Nc3 Nf6 Nf3 e4 Ng5 b5
+English, Mikenas gambit: c4 Nf6 Nc3 e6 e4 c5 e5 Ng8 Nf3 Nc6 d4 cxd4 Nxd4 Nxe5
+English, Wing: c4 c5 b4 cxb4 a3
+English, Zilbermints: c4 g5 d4
+Dunst, Hoed: Nc3 d5 e4 dxe4 Bc4 Nf6 d3
+Dunst, e5 f4: Nc3 e5 f4 exf4
+Larsen, Wing: b3 e5 Bb2 d6 f4
+Hammerschlag: f3 e5 Kf2
+Ware, Meadow Hay: a4 e5 a5
+Anderssen: a3 e5 c4 Nf6
+Van't Kruijs: e3 e5 d4 exd4 exd4 d5
+Saragossa: c3 e5 d4 exd4 cxd4 d5
+Mieses: d3 d5 Nf3 Nf6 g3
+Clemenz: h3 e5 e4 Nf6
+Kadas: h4 e5 d4 exd4 c3 dxc3 Nxc3

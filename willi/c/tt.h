@@ -37,4 +37,14 @@ void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth,
 void tt_store_q(const Board *b, int ply, u32 move, int score, int eval, int bound);
 int tt_hashfull(void);
 
+/* The table itself, for m68k/qsearchtt.s, which probes and stores in place. */
+extern TTEntry *tt_table;
+extern u32 tt_mask;                          /* buckets - 1 */
+extern int tt_age;
+#ifdef ASM68K_CHECK
+void tt_check_begin(void);                   /* note what tt_store_q() overwrites from here on */
+void tt_check_undo(void);                    /* put it back, keeping what was stored */
+int tt_check_same(void);                     /* 1: the table holds again what was stored then */
+#endif
+
 #endif
