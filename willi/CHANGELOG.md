@@ -22,8 +22,8 @@ node for node.
   the same, node for node.
 - **Against Quirkafleeg A500 0.9**, 15 s a move, on the emulated Amiga 500 with 1 MB and Kickstart 1.3, opening books and thinking on the
   opponent's time off, registered before the first game: [TO FILL BEFORE THE RELEASE: RESULT-800] [TO FILL BEFORE THE RELEASE: INTERVAL-800] in 800 games; the first 500 alone
-  [TO FILL BEFORE THE RELEASE: RESULT-500] [TO FILL BEFORE THE RELEASE: INTERVAL-500]. On the opening lines of those 500 games 2026.7 scored [TO FILL BEFORE THE RELEASE: RESULT-2026.7]
-  [TO FILL BEFORE THE RELEASE: INTERVAL-2026.7]; 2026.9 scored [TO FILL BEFORE THE RELEASE: RESULT-2026.9] [TO FILL BEFORE THE RELEASE: INTERVAL-2026.9] in [TO FILL BEFORE THE RELEASE: GAMES-2026.9] games.
+  [TO FILL BEFORE THE RELEASE: RESULT-500] [TO FILL BEFORE THE RELEASE: INTERVAL-500]. On the opening lines of those 500 games 2026.7 scored 35.5 % (+126 =103 -271)
+  [31.8, 39.2]; 2026.9 scored 36.8 % (+102 =90 -208) [32.6, 40.9] in 400 games.
 - **The network:** 768 inputs, 64 sums for each side, clipped, squared and weighted (`README.md`, "The network"). It was trained first on
   500,000 games of the project's engine Simon against itself, then on positions from games of Simon and Willi
   **with scores computed by Stockfish 19**, run as a separate program (`NOTICE`, section 6).

@@ -163,8 +163,8 @@ programs, and gambits and the average time were off for Willi. The match was reg
 |---|---|---|---|
 | **2026.10** (as Willi II.5 light, test version), all games | 800 | [TO FILL BEFORE THE RELEASE: RESULT-800] | [TO FILL BEFORE THE RELEASE: INTERVAL-800] |
 | the same, the first 500 alone (the opening lines of 2026.7's match) | 500 | [TO FILL BEFORE THE RELEASE: RESULT-500] | [TO FILL BEFORE THE RELEASE: INTERVAL-500] |
-| 2026.7, engine Willi II.4 light | [TO FILL BEFORE THE RELEASE: GAMES-2026.7] | [TO FILL BEFORE THE RELEASE: RESULT-2026.7] | [TO FILL BEFORE THE RELEASE: INTERVAL-2026.7] |
-| 2026.9, the same engine with a drawn board | [TO FILL BEFORE THE RELEASE: GAMES-2026.9] | [TO FILL BEFORE THE RELEASE: RESULT-2026.9] | [TO FILL BEFORE THE RELEASE: INTERVAL-2026.9] |
+| 2026.7, engine Willi II.4 light | 500 | 35.5 % (+126 =103 -271) | [31.8, 39.2] |
+| 2026.9, the same engine with a drawn board | 400 | 36.8 % (+102 =90 -208) | [32.6, 40.9] |
 
 These figures hold for this one opponent under these conditions. In self-play at equal 68000 time Willi IV NN64 scored **+439.6 Elo
 [+416.1, +466.1]** against Willi II.4 light, the engine of 2026.7 and 2026.9 (2,000 games).
