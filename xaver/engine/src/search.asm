@@ -499,6 +499,15 @@ SRGEN2: ld      hl,(MVPUT)
 SRLOOP:
         IF FPKX
         ld      hl,(MVCUR)
+        IF FNXF
+        jr      SRLP1
+SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
+        inc     l                       ; (an entry lies within a page)
+        inc     l
+        inc     l
+        inc     hl
+        ld      (MVCUR),hl
+        ENDIF
 SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         ELSE
         call    PICK
@@ -1414,6 +1423,9 @@ SRCUT:  call    KILUPD                  ; beta cut-off
         ret
 SRSKIP: ld      hl,(MVCUR)
         call    UNMAKE
+        IF FNXF
+        jp      SRNEXT
+        ELSE
 SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
         IF FPKX
         inc     l                       ; (an entry lies within a page)
@@ -1427,6 +1439,7 @@ SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
         add     hl,de
         ld      (MVCUR),hl
         jp      SRLOOP
+        ENDIF
         ENDIF
 SREND:
         IF FSTG

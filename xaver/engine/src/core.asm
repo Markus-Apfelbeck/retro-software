@@ -845,6 +845,11 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FNXF: the next move's step (SRNEXT) stands before the picker and runs on into it; the line test after a move (ILNK) writes
+; no ATBY.
+        IFNDEF FNXF
+        DEFINE FNXF 0
+        ENDIF
 ; FSOD: the search loop asks the capture stage's bit itself. In the quiet stage no move is asked for SEEOD; in the capture
 ; stage and for the table's move none is asked for futility: their order scores are 40h and more, or LEGAL is 0.
         IFNDEF FSOD

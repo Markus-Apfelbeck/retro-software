@@ -859,7 +859,9 @@ ILNK:   ld      a,(STM)                 ; after MAKE: the opponent
         ELSE
 ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         ENDIF
+        IF !(FNXF && FKPM)
         ld      (ATBY),a
+        ENDIF
         xor     8
         add     a,a
         ld      l,a
@@ -901,7 +903,11 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         or      a
         jr      z,.walk
         ld      e,a                     ; the first piece on the line: a slider of its kind?
+        IF FNXF
+        ld      a,(STM)
+        ELSE
         ld      a,(ATBY)
+        ENDIF
         jp      CHKQ.knd
         ELSE
         ld      a,(MFROM)
@@ -951,7 +957,13 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
 .ok:    xor     a
         ret
         ENDIF
+        IF FNXF && FKPM
+ILFULL: ld      a,(STM)
+        ld      (ATBY),a
+        ld      a,c
+        ELSE
 ILFULL: ld      a,c
+        ENDIF
         jp      ATTKD
 
 ;------------------------------------------------------------------------------
