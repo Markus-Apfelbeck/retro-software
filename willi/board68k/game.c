@@ -1,6 +1,6 @@
 /*
  * game.c -- CalcSim Chess with a drawn board of 640 x 480 in 16 colours, for the 68000 family's machines
- * that can show one (falcon/): the game, its commands and its board, the same source for every
+ * that can show one (x68000/, falcon/): the game, its commands and its board, the same source for every
  * machine. A machine adds its screen (view.h), its system calls (machine.h, sys.c) and its build.py. The
  * program is the Amiga 500's (amiga/a500.c, release 2026.9) with a larger board.
  *
