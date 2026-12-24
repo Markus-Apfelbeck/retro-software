@@ -14,7 +14,7 @@ its signatures, and every later tree still searches the earlier ones node for no
 ## Willi II.5 light, 24 Dec 2026
 
 Willi II.5 light is the engine of CalcSim Chess Amiga 500: Willi II.4 light with a **network** in the place of the hand-set
-evaluation (option Net, on in that program only), and much faster routines for the 68000. All other profiles search as before,
+evaluation (options Net and NetMargins, on in that program only), and much faster routines for the 68000. All other profiles search as before,
 node for node.
 
 - **The network:** 768 inputs, 64 sums for each side, clipped, squared and weighted (`README.md`, "The network"). It was trained first on
@@ -26,6 +26,9 @@ node for node.
 - **What each step gave** (2,000 games each at equal 68000 time, 95 % intervals): 32 sums in the place of 16 +88.2 [+74.2, +102.5]; squared
   sums with the Stockfish step +40.0 [+26.4, +53.7]; 64 sums in the place of 32 +50.4 [+37.5, +63.4]; 5.5 million scored positions in the place
   of 1.2 million +17.0 [+3.8, +30.4]; share 0.8 of the score in the training's target in the place of 0.7 +17.0 [+4.1, +30.1].
+- **Pruning constants fitted with the network** (NetMargins, `c/tune.h`: the margins of reverse futility, futility and razoring, the
+  aspiration window, the counts of late-move pruning, the table of late-move reductions): +56.6 [+44.0, +69.4] against the constants of the
+  hand-set evaluation, 2,000 games at equal nodes; a node takes 2 % fewer clocks with them.
 - **What gave nothing:** a table of 512 KB, output weights 15 % larger, shares 0.3, 0.5 and 0.9, a second seed.
 - **The 68000 routines** for the exchange test, captures, attack and check tests, make and unmake, the legality filter and the quiet stage are
   written anew: 16,739, 15,287 and 14,504 clocks a node with 24 to 11, 10 to 7 and 6 to 0 points of game phase, where the released 2026.9 takes 21,974,

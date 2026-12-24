@@ -138,13 +138,14 @@ Razoring, SecondFit): against Willi III.2 in self-play at equal 68040 time, abou
 
 `amiga/` builds **CalcSim Chess Amiga 500, engine Willi II.5 light**: an AmigaDOS program and a
 bootable 880 KB disk for an Amiga 500 with Kickstart 1.3 and 1 MB of memory (512 KB of chip memory
-and the 512 KB expansion). The engine is the Willi III tree in its light profile with six defaults
+and the 512 KB expansion). The engine is the Willi III tree in its light profile with seven defaults
 of this program: QSearchTT (the quiescence search probes and stores the transposition table), TTEval
 (a stored search bound takes the static evaluation's place in the pruning rules), GradedThreats
 (a piece en prise spares only the moves that answer the threat from pruning), Razoring (far below
 alpha next to the horizon the quiescence decides), SecondFit (the evaluation weights of the second
-fit, `c/eval_fit2.h`) and Net (a small network evaluates; the section below). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
-II.3 light, with Razoring and SecondFit Willi II.4 light, and all six are Willi II.5 light. The light profile itself, Willi II.1 light,
+fit, `c/eval_fit2.h`) Net (a small network evaluates; the section below) and
+NetMargins (the pruning constants fitted with it, `c/tune.h`). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
+II.3 light, with Razoring and SecondFit Willi II.4 light, and with the network, Net and NetMargins, Willi II.5 light. The light profile itself, Willi II.1 light,
 is Willi II light with PartialRoot on, which plays the best move of an unfinished iteration where one
 was searched to its end (`CHANGELOG.md`).
 
