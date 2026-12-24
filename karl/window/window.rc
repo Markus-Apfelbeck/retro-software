@@ -16,12 +16,12 @@ BEGIN
         BLOCK "040904E4"
         BEGIN
             VALUE "CompanyName", "The CalcSim project"
-            VALUE "FileDescription", "CalcSim Chess"
+            VALUE "FileDescription", NAME
             VALUE "FileVersion", VERSION
             VALUE "InternalName", "cschess"
             VALUE "LegalCopyright", "2026, the CalcSim project. MIT licence."
             VALUE "OriginalFilename", "cschess.exe"
-            VALUE "ProductName", "CalcSim Chess Windows NT"
+            VALUE "ProductName", NAME " " EDITION
             VALUE "ProductVersion", VERSION
         END
     END
@@ -71,11 +71,11 @@ BEGIN
     POPUP "&View"
     BEGIN
         MENUITEM "&Flip Board\tCtrl+F", CM_FLIP
-        MENUITEM "Karl's &Thinking\tCtrl+T", CM_THINKING
+        MENUITEM PLAYER "'s &Thinking\tCtrl+T", CM_THINKING
     END
     POPUP "&Help"
     BEGIN
-        MENUITEM "&About CalcSim Chess...", CM_ABOUT
+        MENUITEM "&About " NAME "...", CM_ABOUT
     END
 END
 

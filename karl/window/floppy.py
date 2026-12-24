@@ -18,7 +18,7 @@ DATA = 1 + 2 * FAT_SECTORS + ROOT_ENTRIES * 32 // SECTOR
 
 def text(path):
     """A text file with the release's name in it, lines ended as Notepad wants them."""
-    names = dict(re.findall(r'#define (\w+) "([^"]+)"', (HERE / "version.h").read_text()))
+    names = dict(re.findall(r'#define (\w+) "([^"]+)"', (HERE.parent / "version.h").read_text()))
     s = path.read_text(encoding="ascii")
     for name, value in names.items():
         s = s.replace("@%s@" % name, value)

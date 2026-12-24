@@ -30,7 +30,8 @@ set -eu
 cd "$(dirname "$0")"
 CC=${CC:-cc}
 CC32=${CC32:-$CC}       # the compiler for the 32-bit build, if it is another one
-NAME="Karl I"           # what the program calls itself
+NAME=$(sed -n 's/^#define ENGINE "\(.*\)".*/\1/p' version.h)     # what the program calls itself
+NOW="Karl"              # its search in tests/signatures.json
 START="Willi III.3"     # the version whose search it started from
 BEFORE="Karl before the network"    # that search in Karl's sources, in tests/signatures.json
 # _DEFAULT_SOURCE: in strict C89 glibc's signal() is System V's, whose handler serves once; the second SIGUSR1 would
@@ -93,7 +94,7 @@ faults() {      # faults PROGRAM BUILD_DIR: every planted fault is found
   tail -1 "$2/$1.txt"
 }
 
-four build "$NAME" -DKARL_NET
+four build "$NOW" -DKARL_NET
 four build-own "$BEFORE" ""
 faults faults build-own-check
 faults netfaults build-check
@@ -154,7 +155,7 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
   for f in window/main window/engine window/files window/settings window/boardwin window/pieces window/game window/pgn c/board c/movegen; do
     $MINGW-gcc $FLAGS -c $f.c -o $W/${f#*/}.o
   done
-  $MINGW-windres -DWINVER=0x0400 -Iwindow window/window.rc $W/window.o
+  $MINGW-windres -DWINVER=0x0400 -Iwindow -I. window/window.rc $W/window.o
   $MINGW-gcc -s -mwindows -Wl,--major-os-version=4,--minor-os-version=0 -Wl,--major-subsystem-version=4,--minor-subsystem-version=0 \
     -Wl,--no-insert-timestamp -o $W/cschess.exe $W/*.o -lgdi32 -luser32 -lcomdlg32 -ladvapi32
   no_mmx $W pe-i386 $MINGW-objdump

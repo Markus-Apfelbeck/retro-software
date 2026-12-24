@@ -16,7 +16,7 @@ EXTRAOBJS ?=
 NET ?= -DKARL_NET
 NETOBJS = $(if $(NET),$(B)/net.o $(if $(findstring -DKARL_ASM,$(ASM)),$(B)/net_p6.o))
 OBJS = $(CORE:%=$(B)/%.o) $(PROG:%=$(B)/%.o) $(if $(findstring -DKARL_ASM,$(ASM)),$(ROUTINES:%=$(B)/%.o)) $(NETOBJS) $(EXTRAOBJS)
-HDRS = $(wildcard c/*.h uci/*.h p6/*.h net/*.h)
+HDRS = version.h $(wildcard c/*.h uci/*.h p6/*.h net/*.h)
 
 $(B)/karl: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS)

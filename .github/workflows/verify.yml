@@ -122,4 +122,4 @@ jobs:
       - name: signatures
         run: python -I -B karl/tests/check.py karl/build-win/karl.exe
       - name: UCI dialogue
-        run: python -I -B karl/test_uci.py karl/build-win/karl.exe "Karl I" karl/build/dialogue.txt "Karl I"
+        run: python -I -B karl/test_uci.py karl/build-win/karl.exe - karl/build/dialogue.txt -

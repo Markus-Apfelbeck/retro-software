@@ -5,8 +5,9 @@
  */
 #include <windows.h>
 #include "window.h"
+#include "version.h"
 
-#define KEY "Software\\CalcSim\\CalcSim Chess"
+#define KEY "Software\\CalcSim\\" NAME
 
 static const char *const names[] = { "X", "Y", "Width", "Height", "Largest", "Player", "Level", "Thinking" };
 

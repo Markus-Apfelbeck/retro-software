@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include "window.h"
+#include "version.h"
 
 static int choose(HWND w, char *path, int save)
 {
@@ -26,7 +27,7 @@ static int failed(HWND w, const char *what, const char *path)
 {
     char t[MAX_PATH + 80];
     wsprintfA(t, "%s\n%s", what, path);
-    MessageBoxA(w, t, "CalcSim Chess", MB_OK | MB_ICONEXCLAMATION);
+    MessageBoxA(w, t, NAME, MB_OK | MB_ICONEXCLAMATION);
     return 0;
 }
 

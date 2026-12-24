@@ -15,7 +15,6 @@
 #include "game.h"
 #include "pgn.h"
 
-#define TITLE "CalcSim Chess"
 #define TWO_PLAYERS 2
 
 /* Sizes in dots. */
@@ -82,7 +81,7 @@ static void draw_clock(const DRAWITEMSTRUCT *d)
     SetBkMode(d->hDC, TRANSPARENT);
     SetTextColor(d->hDC, GetSysColor(turn ? COLOR_WINDOWTEXT : COLOR_BTNTEXT));
     SelectObject(d->hDC, turn ? bold : font);
-    wsprintfA(s, options.player == TWO_PLAYERS ? "%s" : "%s: %s", side == WHITE ? "White" : "Black", side == options.player ? "You" : "Karl");
+    wsprintfA(s, options.player == TWO_PLAYERS ? "%s" : "%s: %s", side == WHITE ? "White" : "Black", side == options.player ? "You" : PLAYER);
     DrawTextA(d->hDC, s, -1, &r, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
     wsprintfA(s, "%d:%02d:%02d", (int)(t / 3600), (int)(t / 60 % 60), (int)(t % 60));
     DrawTextA(d->hDC, s, -1, &r, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
@@ -112,7 +111,7 @@ static void show_status(void)
     char t[120];
     switch (game_state()) {
     case GAME_ON:
-        wsprintfA(t, "%s%s", game_check() ? "Check. " : "", thinking ? "Karl is thinking." : side == WHITE ? "White to move." : "Black to move.");
+        wsprintfA(t, "%s%s", game_check() ? "Check. " : "", thinking ? PLAYER " is thinking." : side == WHITE ? "White to move." : "Black to move.");
         s = t;
         break;
     case GAME_MATE:
@@ -238,7 +237,7 @@ static void turn(void)
     show_clocks();
     /* last: while the message stands, the window behind it already tells how things are */
     if (missing)
-        MessageBoxA(window, "Karl does not start. The file karl.exe belongs beside this program.\nTwo players can still play.", TITLE,
+        MessageBoxA(window, PLAYER " does not start. The file karl.exe belongs beside this program.\nTwo players can still play.", NAME,
                     MB_OK | MB_ICONEXCLAMATION);
 }
 
@@ -301,8 +300,8 @@ static const char *game_as_text(void)
     SYSTEMTIME t;
     if (!loaded) {
         GetLocalTime(&t);
-        lstrcpyA(names.white, options.player == TWO_PLAYERS ? "?" : options.player == WHITE ? "Player" : "Karl");
-        lstrcpyA(names.black, options.player == TWO_PLAYERS ? "?" : options.player == BLACK ? "Player" : "Karl");
+        lstrcpyA(names.white, options.player == TWO_PLAYERS ? "?" : options.player == WHITE ? "Player" : PLAYER);
+        lstrcpyA(names.black, options.player == TWO_PLAYERS ? "?" : options.player == BLACK ? "Player" : PLAYER);
         wsprintfA(names.date, "%04d.%02d.%02d", t.wYear, t.wMonth, t.wDay);
     }
     pgn_write(text, &names, "\r\n");
@@ -322,7 +321,7 @@ static void take_text(int position_too)
     if (!position_too || !game_set(position))
         bad = pgn_read(text, &names);
     if (bad < 0) {
-        MessageBoxA(window, position_too ? "The clipboard holds no chess game or position." : "This file holds no chess game.", TITLE,
+        MessageBoxA(window, position_too ? "The clipboard holds no chess game or position." : "This file holds no chess game.", NAME,
                     MB_OK | MB_ICONEXCLAMATION);
         turn();
         return;
@@ -336,7 +335,7 @@ static void take_text(int position_too)
         n = game_first_side() == WHITE ? bad - 1 : bad;
         wsprintfA(t, "%s's move %d cannot be read or is not legal.\nThe game is shown up to there.", n & 1 ? "Black" : "White",
                   game_first() + n / 2);
-        MessageBoxA(window, t, TITLE, MB_OK | MB_ICONEXCLAMATION);
+        MessageBoxA(window, t, NAME, MB_OK | MB_ICONEXCLAMATION);
     }
 }
 
@@ -349,8 +348,8 @@ static void about(void)
     m.cbSize = sizeof m;
     m.hwndOwner = window;
     m.hInstance = instance;
-    m.lpszText = TITLE " Windows NT " VERSION "\nEngine: " ENGINE ", written for the Pentium Pro\n\nThe CalcSim project, 2026. MIT licence.";
-    m.lpszCaption = "About " TITLE;
+    m.lpszText = NAME " " EDITION " " VERSION "\nEngine: " ENGINE ", written for the Pentium Pro\n\nThe CalcSim project, 2026. MIT licence.";
+    m.lpszCaption = "About " NAME;
     m.dwStyle = MB_OK | MB_USERICON;
     m.lpszIcon = MAKEINTRESOURCEA(ID_ICON);
     MessageBoxIndirectA(&m);
@@ -451,7 +450,7 @@ static void from_karl(char *line)
         thinking = unwanted = 0;
         options.player = TWO_PLAYERS;
         turn();
-        say(status, "Karl has stopped. Two players can go on.");
+        say(status, PLAYER " has stopped. Two players can go on.");
         return;
     }
     if (!strncmp(line, "bestmove ", 9)) {
@@ -626,7 +625,7 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
     if (!RegisterClassA(&c))
         return 1;
     place(&r);
-    w = CreateWindowA("CalcSimChess", TITLE, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, r.left, r.top, r.right - r.left, r.bottom - r.top,
+    w = CreateWindowA("CalcSimChess", NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, r.left, r.top, r.right - r.left, r.bottom - r.top,
                       NULL, NULL, self, NULL);
     if (!w)
         return 1;
