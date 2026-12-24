@@ -323,8 +323,8 @@ UNDOE   EQU UNDO + 160  ;   nine at most, the root one
         ASSERT  (ZKH & 0FFh) == 0 && ZKH + 4 * (MAXPLY + 1) <= UNDO && (UNDO & 0Fh) == 0
         ELSE
 UNDO    EQU RB + 1000h  ; undo records, 16 bytes apart: MAXPLY of them (a node at PLY >= MAXPLY makes no move)
-UNDO0   EQU UNDO - 16   ; UNDOP with no move made: it points at the last record, and MAKE goes on by 16 before it
-                        ;   writes. (Up to 2026.8 it began at UNDO, so the 40th record lay on OVLU's first 14 bytes.)
+UNDO0   EQU UNDO - 16 * FUN0 ; UNDOP with no move made. MAKE goes on by 16 before it writes: with FUN0 the first record lies at UNDO.
+                        ;   Up to 2026.8 it lay 16 higher, so the 40th record covered OVLU's first 14 bytes.
         ENDIF
         IF FOVL
         IF FUST

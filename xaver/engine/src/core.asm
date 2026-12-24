@@ -277,6 +277,10 @@
         DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II), 3 (Xaver III), 4 (Xaver III.1) or 5 (Xaver IV, in work)"
         ASSERT  0
         ENDIF
+; FUN0 (MSX): the undo records begin at UNDO itself, so that the 40th stays below OVLU (vars.asm UNDO0). 0: as released.
+        IFNDEF FUN0
+        DEFINE FUN0 0
+        ENDIF
 ; FNET: the network's engine (MSX, 128 KB and up). The network gives every value but the dead draws, so the engine's own
 ; evaluation is not built, except the mop-up: no SCORE and SCORE2 in MAKE and in the undo record, no passed pawns, no
 ; table sets for the root, no quiet move settled from the scores (FPMK). The record holds MAKE's from, to, flag and mover in their place: the
