@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """elf2hunk: an AmigaDOS executable (hunk file) from a 68000 ELF linked by amiga/link.ld.
 
-  python3 tools/elf2hunk.py PROGRAM.elf OUT [--check OTHER.elf CODE_SHIFT BSS_SHIFT]
+  python3 tools/elf2hunk.py PROGRAM.elf OUT [--check OTHER.elf CODE_SHIFT BSS_SHIFT] [--chip FILE]
 
 The ELF is a static link with its relocations kept (ld --emit-relocs), the code (text, read-only
 data, data) at address 0 and the BSS at BSS_BASE, apart from it (amiga/link.ld). The hunk file
@@ -22,6 +22,10 @@ BSS_BASE + BSS size] is hunk 1's and becomes its offset there. Program-counter-r
 relocations need no entry, but one that reaches from the code into the BSS cannot be loaded
 (the hunks lie wherever LoadSeg puts them) and is an error, as is any other kind.
 
+--chip: a third hunk, HUNK_DATA (0x3EA) with the chip-memory bit in its size, holds the bytes of FILE: what the
+custom chips have to reach comes from the disk straight to its place. No relocation points there; the
+program finds it by the segment list, which LoadSeg() links through the long before each hunk.
+
 --check: the same program linked once more with the code CODE_SHIFT bytes and the BSS BSS_SHIFT
 bytes higher (amiga/build.py links both). Every long that differs between the two links must be
 a relocation entry found here, shifted by its own hunk's amount, and no other byte may differ:
@@ -34,6 +38,7 @@ import sys
 
 BSS_BASE = 0x800000
 HUNK_HEADER, HUNK_CODE, HUNK_BSS, HUNK_RELOC32, HUNK_END = 0x3F3, 0x3E9, 0x3EB, 0x3EC, 0x3F2
+HUNK_DATA, HUNKF_CHIP = 0x3EA, 0x40000000
 SHT_PROGBITS, SHT_SYMTAB, SHT_RELA, SHT_NOBITS = 1, 2, 4, 8
 SHF_ALLOC = 2
 R_68K_NONE, R_68K_32, R_68K_PC32, R_68K_PC16, R_68K_PC8 = 0, 1, 4, 5, 6
@@ -126,9 +131,10 @@ def relocations(elf, code, bss_size):
     return relocs
 
 
-def hunk_file(code, bss_size, relocs):
+def hunk_file(code, bss_size, relocs, chip=b""):
     longs = lambda *v: struct.pack(">%dI" % len(v), *v)
-    out = longs(HUNK_HEADER, 0, 2, 0, 1, len(code) // 4, (bss_size + 3) // 4)
+    more = [len(chip) // 4 | HUNKF_CHIP] if chip else []
+    out = longs(HUNK_HEADER, 0, 2 + len(more), 0, 1 + len(more), len(code) // 4, (bss_size + 3) // 4, *more)
     out += longs(HUNK_CODE, len(code) // 4) + bytes(code)
     if relocs:
         out += longs(HUNK_RELOC32)
@@ -138,6 +144,8 @@ def hunk_file(code, bss_size, relocs):
                 out += longs(len(offs), hunk, *offs)
         out += longs(0)
     out += longs(HUNK_END, HUNK_BSS, (bss_size + 3) // 4, HUNK_END)
+    if chip:
+        out += longs(HUNK_DATA, len(chip) // 4) + chip + longs(HUNK_END)
     return out
 
 
@@ -158,7 +166,7 @@ def read_hunks(blob):
     hunks, relocs, i = [], {}, 0
     while pos < len(blob):
         t = take() & 0x3FFFFFFF
-        if t == HUNK_CODE:
+        if t in (HUNK_CODE, HUNK_DATA):
             k = take()
             hunks.append(bytes(blob[pos:pos + 4 * k]))
             pos += 4 * k
@@ -202,6 +210,12 @@ def check(code, relocs, other_path, code_shift, bss_shift):
 
 
 def main(argv):
+    chip = b""
+    if len(argv) > 2 and argv[-2] == "--chip":
+        with open(argv[-1], "rb") as f:
+            chip = f.read()
+        chip += bytes(-len(chip) % 4)
+        argv = argv[:-2]
     if len(argv) not in (3, 7) or (len(argv) == 7 and argv[3] != "--check"):
         raise SystemExit(__doc__.split("\n\n")[1])
     elf = Elf(argv[1])
@@ -209,14 +223,14 @@ def main(argv):
     relocs = relocations(elf, code, bss_size)
     if len(argv) == 7:
         check(code, relocs, argv[4], int(argv[5], 0), int(argv[6], 0))
-    blob = hunk_file(code, bss_size, relocs)
+    blob = hunk_file(code, bss_size, relocs, chip)
     hunks, back = read_hunks(blob)
-    if hunks[0] != bytes(code) or back != {(0, o): h for o, h in relocs.items()}:
+    if hunks[0] != bytes(code) or hunks[2:] != ([chip] if chip else []) or back != {(0, o): h for o, h in relocs.items()}:
         raise SystemExit("elf2hunk: the file does not read back as written")
     with open(argv[2], "wb") as f:
         f.write(blob)
-    print("elf2hunk: %s: code %d bytes, BSS %d bytes, %d relocations (%d to the code, %d to the BSS), file %d bytes"
-          % (argv[2], len(code), bss_size, len(relocs), sum(1 for h in relocs.values() if h == 0),
+    print("elf2hunk: %s: code %d bytes, BSS %d bytes, chip %d bytes, %d relocations (%d to the code, %d to the BSS), file %d bytes"
+          % (argv[2], len(code), bss_size, len(chip), len(relocs), sum(1 for h in relocs.values() if h == 0),
              sum(1 for h in relocs.values() if h == 1), len(blob)))
     return 0
 

@@ -26,14 +26,18 @@
  *   willi play [-t SECS] [-d DEPTH] [-c white|black|none] [-H KB] [-p]
  *                              a game at the console (default 15 s a move, the engine Black)
  *                              -p: the engine also thinks on the player's time (command ponder)
- *   willi board [the same]     the same game on a drawn board (view.c, screen.c), by mouse or by
- *                              the commands below, typed on the board's bottom line
+ *   willi board [the same] [-r 200|256]
+ *                              the same game on a drawn board (view.c, screen.c), by mouse, by
+ *                              its menu (right button, Tab) or by the commands below, typed on the
+ *                              bottom line; -r: rows of the picture (else the machine's, PAL or NTSC)
  *
  * In a game, one command a line:
  *   e2e4, e7e8q ...   the player's move (coordinates, the promotion piece as a letter); the
  *                     engine replies when it is its turn
  *   go                the engine takes the side to move and moves
- *   new               a new game, the engine Black
+ *   new               a new game, the engine Black; new white, new black: the player's colour;
+ *                     new two: two players
+ *   back              takes the player's last move back, and the engine's answer
  *   fen FEN           the position FEN, the engine the side not to move (unless it plays
  *                     neither side: then neither)
  *   engine C          the engine plays white, black or none (two players); it moves at once
@@ -41,6 +45,10 @@
  *   time S, depth D   seconds a move (depth 0), or a fixed depth
  *   ponder on|off     the engine thinks on the player's time as well, or only on its own;
  *                     ponder alone: the move it expects now
+ *   gambits W         off (as delivered), sometimes (one game in four) or often (three in four):
+ *                     the engine opens with a gambit of front/gambits.txt where the game lets it
+ *   sound S, music S  on or off; the sounds of the drawn board, the tune while its menu is open
+ *   colours C, flip   midnight or walnut; the board turned
  *   position          the position as FEN
  *   board, quit
  *
@@ -57,6 +65,7 @@
  *      bench, nps or mem in fen, 5 the program has ended (the record stays where it was)
  *  13  engine (u8): 0 White, 1 Black, 2 neither      28 ms (u32, the search's time)
  *  14  move (6 bytes): the engine's last move, UCI    32 depth (u8)
+ *      (a gambit's move, not searched: depth, score, nodes and ms are 0)
  *  33  result (u8): 0 none, 1 1-0, 2 0-1, 3 1/2-1/2   34 reason (u8): 1 mate, 2 stalemate,
  *      3 fifty moves, 4 threefold repetition, 5 insufficient material
  *  35  input (u8): the last command 0 done, 1 an illegal move, 2 not understood
@@ -83,6 +92,8 @@
 #include "net.h"
 #include "tt.h"
 #include "view.h"
+#include "menu.h"
+#include "../front/front.h"
 #ifdef WILLI_AMIGA
 #include "amigaos.h"
 #endif
@@ -310,11 +321,24 @@ static int over = 0;
 
 /* What the drawn board shows besides the position. */
 static int drawn = 0;                  /* "willi board": the board is drawn (view.c), not printed */
+static int drawn_rows = 0;             /* -r: the picture's rows; 0: the machine's own */
 static char note[100];                 /* an answer to a command, on the bottom line until the next key or click */
-static char recent[2 * VIEW_ROWS][6];  /* the last moves; move n of the game stands at n % (2 * VIEW_ROWS) */
+#define KEPT 64                        /* a power of two; the list shows the last 16 pairs of these */
+static char written[KEPT][8];          /* the moves in algebraic notation; move n of the game stands at n % KEPT */
+static unsigned char named[KEPT];      /* the opening's name after each of them (front_find(), the last one found) */
 static int moves_made;
 static int black_began;                /* the position set up had Black to move */
 static long used_ms[2], turn_began;    /* White's and Black's thinking time; since when the player has the move */
+static long running_ms;                /* of the player's present turn, as the clock on the screen has it */
+static int scored;                     /* the engine's last move: 0 none yet, 1 searched, 2 not searched */
+static long white_score;               /* its score as White sees it */
+static int by_hand;                    /* the move being played was clicked, so it glides; a typed one is there at once */
+static int glide_from = -1, glide_to, sound_due;
+static int turned_board, walnut;
+static int sound_on = 1, music_on;
+static unsigned char began[16];         /* the men each side had when the game began, by piece */
+static int gambit_level;               /* 0 off, 1 sometimes, 2 often, 3 always (tests) */
+static int gambit_wanted;              /* drawn at the start of each game */
 
 /* An answer of one line: printed, or on the drawn board's bottom line. */
 static void say(const char *text)
@@ -329,14 +353,67 @@ static void say(const char *text)
         printf("%s\n", text);
 }
 
+/* A number that no player can foresee, for the choice among gambits: the engine never sees it. */
+static u32 chance(void)
+{
+    static u32 state = 2463534242u;     /* xorshift32 (Marsaglia, J. Stat. Software 8/14, 2003) */
+    int i;
+#ifdef WILLI_AMIGA
+    state ^= *(volatile unsigned short *)0xdff006;      /* VHPOSR: the beam's place on the screen */
+#endif
+    state ^= (u32)now_ms() << 8;
+    if (!state)
+        state = 1;
+    for (i = 0; i < 4; i++) {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+    }
+    return state >> 16;
+}
+
+static void want_gambit(void)
+{
+    gambit_wanted = (int)(chance() & 3) < (gambit_level == 1 ? 1 : gambit_level == 2 ? 3 : gambit_level == 3 ? 4 : 0);
+}
+
 static void play_move(u32 m, long ms)
 {
-    char mv[6];
-    move_to_uci(m, mv);
-    strcpy(recent[moves_made++ % (2 * VIEW_ROWS)], mv);
+    int found, flags = M_FLAGS(m), k = moves_made % KEPT, check;
+    front_san(&board, m, written[k]);
+    if (by_hand) {
+        glide_from = 8 * RANK_OF(M_FROM(m)) + FILE_OF(M_FROM(m));
+        glide_to = 8 * RANK_OF(M_TO(m)) + FILE_OF(M_TO(m));
+    }
+    check = written[k][strlen(written[k]) - 1];
+    sound_due = check == '#' ? SOUND_MATE : check == '+' ? SOUND_CHECK : M_PROMO(m) ? SOUND_PROMOTE
+              : flags & F_CASTLE ? SOUND_CASTLE : flags & (F_CAPTURE | F_EP) ? SOUND_CAPTURE : SOUND_MOVE;
     used_ms[board.side] += ms;
     make_move(&board, m);
+    found = front_find(&board);
+    named[k] = (unsigned char)(found ? found : moves_made ? named[(moves_made - 1) % KEPT] : 0);
+    moves_made++;
     turn_began = now_ms();
+    running_ms = 0;
+}
+
+/* The player's last move taken back, with the engine's answer to it; 0: there is none. */
+static int take_back(void)
+{
+    int n = 0;
+    while (moves_made && (!n || board.side == engine_side)) {
+        unmake_move(&board);
+        moves_made--;
+        n++;
+    }
+    if (n) {
+        over = 0;
+        mb.result = mb.reason = 0;
+        memset(mb.move, 0, sizeof mb.move);
+        turn_began = now_ms();
+        running_ms = 0;
+    }
+    return n;
 }
 
 static void mb_publish(void)
@@ -616,6 +693,18 @@ static void ponder_finish(SearchResult *res)
 
 static void show_view(const char *typed, int selected, int promoting);
 
+/* The engine's move m is made and entered in the mailbox; its figures are the caller's. */
+static void engine_plays(u32 m, char *mv, long ms)
+{
+    move_to_uci(m, mv);
+    by_hand = drawn;                    /* it glides, after the mailbox has it */
+    play_move(m, ms);
+    by_hand = 0;
+    memset(mb.move, 0, sizeof mb.move);
+    memcpy(mb.move, mv, strlen(mv));
+    mb.ms = (unsigned long)ms;
+}
+
 /* hit: the player's move was the expected one, and the search for its answer has begun already */
 static void engine_move(int hit)
 {
@@ -623,9 +712,25 @@ static void engine_move(int hit)
     SearchResult res;
     char mv[6], num[24], line[100];
     long t;
+    u32 m;
 
     mb.state = ST_THINKING;
     mb_publish();
+    if (gambit_wanted && (m = front_gambit_move(&board, chance())) != 0) {
+        if (drawn)
+            show_view("", NO_SQ, 0);    /* the player's move first */
+        ponder_stop();
+        engine_plays(m, mv, 0);
+        mb.score = 0;
+        mb.nodes = 0;
+        mb.depth = 0;
+        scored = 2;
+        show_board();
+        if (!drawn)
+            printf("Willi plays %s (gambit)\n", mv);
+        after_move();
+        return;
+    }
     memset(&lim, 0, sizeof lim);
     lim.quiet = 1;
     if (fixed_depth > 0)
@@ -633,7 +738,7 @@ static void engine_move(int hit)
     else
         lim.movetime_ms = move_ms;
     if (drawn) {
-        say("Willi is thinking.");
+        say(text(TXT_THINKING));
         show_view("", NO_SQ, 0);
         note[0] = 0;
     }
@@ -651,14 +756,12 @@ static void engine_move(int hit)
         over = 1;
         return;
     }
-    move_to_uci(res.best, mv);
-    play_move(res.best, t);
+    engine_plays(res.best, mv, t);
     reply = res.ponder;
-    memset(mb.move, 0, sizeof mb.move);
-    memcpy(mb.move, mv, strlen(mv));
     mb.score = (short)res.score;
     mb.nodes = (unsigned long)res.nodes;
-    mb.ms = (unsigned long)t;
+    white_score = engine_side == WHITE ? res.score : -(long)res.score;
+    scored = 1;
     mb.depth = (unsigned char)res.depth;
     u64_to_str(res.nodes, num);
     show_board();
@@ -673,7 +776,8 @@ static void engine_move(int hit)
 
 static void new_game(const char *fen, int engine)
 {
-    char before[100], text[180];
+    char before[100], answer[180];
+    int i;
     ponder_stop();
     reply = 0;
     get_fen(&board, before);
@@ -682,10 +786,12 @@ static void new_game(const char *fen, int engine)
          * comes back (without its history, which only the repetition count misses) */
         set_fen(&board, before);
         mb.input = 2;
-        sprintf(text, "not a position: %.150s", fen);
-        say(text);
+        sprintf(answer, "not a position: %.150s", fen);
+        say(answer);
         return;
     }
+    for (i = 0; i < 16; i++)
+        began[i] = (unsigned char)board.count[i];
     search_clear();
     engine_side = engine;
     over = 0;
@@ -693,6 +799,11 @@ static void new_game(const char *fen, int engine)
     black_began = board.side == BLACK;
     used_ms[WHITE] = used_ms[BLACK] = 0;
     turn_began = now_ms();
+    running_ms = 0;
+    scored = 0;
+    glide_from = -1;
+    sound_due = 0;
+    want_gambit();
     mb.result = mb.reason = 0;
     memset(mb.move, 0, sizeof mb.move);
     after_move();
@@ -702,7 +813,7 @@ static void new_game(const char *fen, int engine)
 /* One command from the player; the engine's reply when it is due. */
 static int command(char *line)
 {
-    char text[200];
+    char answer[200];
     size_t n = strlen(line);
     u32 m;
     while (n && (line[n - 1] == '\n' || line[n - 1] == '\r' || line[n - 1] == ' '))
@@ -723,8 +834,34 @@ static int command(char *line)
         printf("position %s\n", fen);
         if (drawn)                      /* longer than the bottom line */
             say("Printed in the window behind.");
-    } else if (strcmp(line, "new") == 0) {
+    } else if (strcmp(line, "new") == 0 || strcmp(line, "new white") == 0) {
         new_game(START_FEN, BLACK);
+    } else if (strcmp(line, "new two") == 0) {
+        new_game(START_FEN, 2);
+    } else if (strcmp(line, "new black") == 0) {
+        new_game(START_FEN, WHITE);
+        engine_move(0);
+    } else if (strcmp(line, "back") == 0) {
+        ponder_stop();
+        reply = 0;
+        if (take_back())
+            show_board();
+        else
+            say(text(TXT_NOTHING_TO_TAKE_BACK));
+    } else if (strncmp(line, "gambits ", 8) == 0) {
+        const char *w = line + 8;
+        gambit_level = strcmp(w, "sometimes") == 0 ? 1 : strcmp(w, "often") == 0 ? 2 : strcmp(w, "always") == 0 ? 3 : 0;
+        want_gambit();
+    } else if (strcmp(line, "sound on") == 0 || strcmp(line, "sound off") == 0) {
+        sound_on = line[7] == 'n';
+    } else if (strcmp(line, "music on") == 0 || strcmp(line, "music off") == 0) {
+        music_on = line[7] == 'n';
+    } else if (strcmp(line, "flip") == 0) {
+        turned_board ^= 1;
+    } else if (strcmp(line, "colours midnight") == 0 || strcmp(line, "colours walnut") == 0) {
+        walnut = line[8] == 'w';
+        if (drawn)
+            view_colours(walnut);
     } else if (strncmp(line, "fen ", 4) == 0) {
         /* the engine takes the side not to move: the FEN's second field */
         const char *f = strchr(line + 4, ' ');
@@ -750,8 +887,8 @@ static int command(char *line)
         say(ponder_on ? "Willi now thinks on your time as well." : "Willi thinks on its own time only.");
     } else if (strcmp(line, "ponder") == 0) {
         if (pondering)
-            sprintf(text, "Willi expects %s (%u of %u right).", mb.expected, mb.hits, mb.hits + mb.misses);
-        say(pondering ? text : "Willi expects no move.");
+            sprintf(answer, "Willi expects %s (%u of %u right).", mb.expected, mb.hits, mb.hits + mb.misses);
+        say(pondering ? answer : "Willi expects no move.");
     } else if (strcmp(line, "go") == 0) {
         if (!over) {
             engine_side = board.side;
@@ -766,8 +903,8 @@ static int command(char *line)
         m = (n >= 4 && n <= 5 && !over) ? parse_uci_move(&board, lower) : 0;
         if (!m || board.ply >= MAX_GAME) {
             mb.input = (unsigned char)(n >= 4 && n <= 5 ? 1 : 2);
-            sprintf(text, "%.160s: %s", line, mb.input == 1 ? "not a legal move here" : "not understood");
-            say(text);
+            sprintf(answer, "%.160s: %s", line, mb.input == 1 ? "not a legal move here" : "not understood");
+            say(answer);
         } else {
             int hit = pondering && m == expected;
             if (pondering) {
@@ -796,7 +933,7 @@ static int command(char *line)
 
 /* ---- the drawn board ---- */
 
-/* Hours, minutes and seconds, "0:02:15"; the hours stop at 9. */
+/* Minutes and seconds, "2:15", and from the first hour on "1:02:15"; the hours stop at 9. */
 static void time_text(char *out, long ms)
 {
     static const char form[] = "0:00:00";
@@ -811,73 +948,147 @@ static void time_text(char *out, long ms)
             out[i] = (char)('0' + s / unit[i]);
             s %= unit[i];
         }
+    while (out[4] && (out[0] == '0' || out[0] == ':'))
+        memmove(out, out + 1, strlen(out));
 }
 
-/* The last pairs of moves, White's at the left, the newest on the lowest row; a game that Black began starts
- * with a gap. */
+/* The last pairs of moves, the newest on the lowest row. */
 static void move_list(View *v)
 {
-    int i, n = 2 * ((moves_made + black_began + 1) / 2 - VIEW_ROWS) - black_began;
-    for (i = 0; i < VIEW_ROWS; i++, n += 2) {
-        const char *white = n >= 0 ? recent[n % (2 * VIEW_ROWS)] : "...";
-        const char *black = n + 1 < moves_made ? recent[(n + 1) % (2 * VIEW_ROWS)] : "";
-        v->move[i][0] = 0;
-        if (n >= -1 && moves_made)
-            sprintf(v->move[i], "%s%s%s", white, strlen(white) == 5 ? "" : " ", black);
+    int pairs = (moves_made + black_began + 1) / 2, first = pairs > VIEW_ROWS ? pairs - VIEW_ROWS : 0, i;
+    v->rows = pairs - first;
+    memset(v->move, 0, sizeof v->move);
+    for (i = 0; i < v->rows; i++) {
+        int n = 2 * (first + i) - black_began;
+        sprintf(v->move[i].number, "%d", (first + i + 1) % 1000);
+        strcpy(v->move[i].white, n < 0 ? "..." : written[n % KEPT]);
+        if (n + 1 < moves_made)
+            strcpy(v->move[i].black, written[(n + 1) % KEPT]);
     }
 }
 
-static void bottom_line(char *out, const char *typed)
+/* The engine's score as White sees it, and its part of the bar. */
+static void score_text(View *v)
 {
-    char text[200];
-    const char *from = text;
-    size_t n;
-    if (note[0])
-        sprintf(text, "%s", note);
-    else if (over && !typed[0])
-        sprintf(text, "%s, %s.", result_text[mb.result], reason_text[mb.reason]);
-    else if (strlen(typed) > 5)
-        sprintf(text, "%s_", typed);
-    else if (mb.move[0] && moves_made && engine_side != 2 && board.side != engine_side)
-        sprintf(text, "Willi plays %s.  Your move: %s_", mb.move, typed);
+    long s = white_score, size = s < 0 ? -s : s;
+    v->balance = -1;
+    v->value[0] = v->depth[0] = 0;
+    if (scored == 2)
+        strcpy(v->depth, text(TXT_FROM_BOOK));
+    if (scored != 1)
+        return;
+    v->balance = (int)(36 + 36 * s / (size + 150));
+    if (size >= MATE_BOUND)
+        sprintf(v->value, "%c#%ld", s < 0 ? '-' : '+', (MATE - size + 1) / 2);
     else
-        sprintf(text, "%s to move. Your move: %s_", board.side == WHITE ? "White" : "Black", typed);
-    n = strlen(text);
-    if (n > VIEW_COLUMNS) {             /* the beginning of an answer, the end of what is being typed */
-        if (!note[0])
-            from += n - VIEW_COLUMNS;
-        n = VIEW_COLUMNS;
+        sprintf(v->value, "%c%ld.%02ld", s < 0 ? '-' : '+', size / 100 % 100, size % 100);
+    sprintf(v->depth, text(TXT_DEPTH), mb.depth);
+}
+
+static void bottom_line(View *v, const char *typed)
+{
+    char line[220];
+    const char *from = line;
+    size_t n;
+    v->idle = 0;
+    if (note[0])
+        strcpy(line, note);
+    else if (over && !typed[0])
+        sprintf(line, "%s, %s.", result_text[mb.result], reason_text[mb.reason]);
+    else if (strlen(typed) > 5)
+        sprintf(line, "%s_", typed);
+    else {
+        sprintf(line, text(engine_side != 2 && board.side != engine_side ? TXT_YOUR_MOVE : board.side == WHITE ? TXT_WHITE_MOVES : TXT_BLACK_MOVES), typed);
+        v->idle = !typed[0];
     }
-    memcpy(out, from, n);
-    out[n] = 0;
+    n = strlen(line);
+    if (n > VIEW_LINE) {                /* the beginning of an answer, the end of what is being typed */
+        if (!note[0])
+            from += n - VIEW_LINE;
+        n = VIEW_LINE;
+    }
+    memcpy(v->line, from, n);
+    v->line[n] = 0;
 }
 
 static void show_view(const char *typed, int selected, int promoting)
 {
     static View v;
-    int i, c;
+    int i, c, name = moves_made ? named[(moves_made - 1) % KEPT] : 0, gambit = front_gambit_of(name), ahead;
     for (i = 0; i < 64; i++) {
         int p = SQUARES(&board)[SQ(i & 7, i >> 3)];
         v.piece[i] = (char)(p == EMPTY ? ' ' : (COLOUR(p) == WHITE ? " PNBRQK" : " pnbrqk")[KIND(p)]);
     }
-    v.mark[0] = v.mark[1] = -1;
-    if (selected != NO_SQ)
-        v.mark[0] = 8 * RANK_OF(selected) + FILE_OF(selected);
-    else if (moves_made) {
-        const char *last = recent[(moves_made - 1) % (2 * VIEW_ROWS)];
-        v.mark[0] = 8 * (last[1] - '1') + last[0] - 'a';
-        v.mark[1] = 8 * (last[3] - '1') + last[2] - 'a';
+    memset(v.legal, 0, sizeof v.legal);
+    v.mark[0] = v.mark[1] = v.chosen = v.check = -1;
+    if (moves_made) {
+        u32 last = board.hist[board.ply - 1].move;
+        v.mark[0] = 8 * RANK_OF(M_FROM(last)) + FILE_OF(M_FROM(last));
+        v.mark[1] = 8 * RANK_OF(M_TO(last)) + FILE_OF(M_TO(last));
+    }
+    if (in_check(&board))
+        v.check = 8 * RANK_OF(board.king[board.side]) + FILE_OF(board.king[board.side]);
+    if (selected != NO_SQ) {
+        u32 moves[MAX_MOVES];
+        int n = gen_legal(&board, moves);
+        v.chosen = 8 * RANK_OF(selected) + FILE_OF(selected);
+        for (i = 0; i < n; i++)
+            if (M_FROM(moves[i]) == selected)
+                v.legal[8 * RANK_OF(M_TO(moves[i])) + FILE_OF(M_TO(moves[i]))] = 1;
     }
     v.choice = !promoting ? 0 : board.side == WHITE ? 'w' : 'b';
-    v.flip = engine_side == WHITE;
-    v.ponder = ponder_on;
+    v.flip = (engine_side == WHITE) ^ turned_board;
+    v.slide_from = glide_from;
+    v.slide_to = glide_to;
+    v.sound = sound_on ? sound_due : 0;
+    glide_from = -1;
+    sound_due = 0;
+    v.to_move = over ? 2 : board.side;
+    ahead = front_lost(&board, began, WHITE, v.lost[WHITE]);   /* what White is short of */
+    front_lost(&board, began, BLACK, v.lost[BLACK]);
+    v.ahead[WHITE][0] = v.ahead[BLACK][0] = 0;
+    if (ahead)
+        sprintf(v.ahead[ahead > 0], "+%d", ahead > 0 ? ahead : -ahead);
     for (c = 0; c < 2; c++) {
-        v.name[c] = engine_side == 2 ? (c == WHITE ? "White" : "Black") : c == engine_side ? "Willi" : "You";
-        time_text(v.time[c], used_ms[c]);
+        v.name[c] = text(engine_side == 2 ? (c == WHITE ? TXT_WHITE_SIDE : TXT_BLACK_SIDE) : c == engine_side ? TXT_ENGINE : TXT_YOU);
+        time_text(v.time[c], used_ms[c] + (c == board.side ? running_ms : 0));
     }
     move_list(&v);
-    bottom_line(v.line, typed);
+    v.side_text = gambit >= 0 ? front_gambits[gambit].idea : 0;
+    v.page = 0;
+    v.button = text(TXT_MENU);
+    score_text(&v);
+    v.opening = front_name(name);
+    bottom_line(&v, typed);
     view_show(&v);
+}
+
+/* The menu: each choice is a command, as if typed; the switches keep it open. */
+static int menu_loop(void)
+{
+    char line[40];
+    int row = 0;
+    for (;;) {
+        MenuState m;
+        int stays;
+        m.seconds = fixed_depth ? 0 : move_ms / 1000;
+        m.sound = sound_on;
+        m.music = music_on;
+        m.gambits = gambit_level > 2 ? 2 : gambit_level;
+        m.walnut = walnut;
+        m.ponder = ponder_on;
+        if (music_on)
+            screen_tune(1);
+        stays = menu_choose(&m, &row, line);
+        if (!stays || strcmp(line, "music off") == 0)
+            screen_tune(0);
+        if (!line[0])
+            return 0;
+        if (command(line))
+            return 1;
+        if (!stays)
+            return 0;
+    }
 }
 
 /* The player's clicks and keys become the lines that command() reads: a piece and its target the move,
@@ -886,41 +1097,40 @@ static void show_view(const char *typed, int selected, int promoting)
 static void board_loop(void)
 {
     char typed[100], move[8];
-    int n = 0, selected = NO_SQ, promoting = 0, asked = 0;
+    int n = 0, selected = NO_SQ, promoting = 0;
     typed[0] = 0;
     for (;;) {
         ViewEvent e;
-        int again = asked;
         show_view(typed, selected, promoting);
-        view_wait(&e);
-        if (e.kind == EV_NONE)
+        do {
+            view_wait(&e);
+            if (e.kind == EV_TICK && !over && moves_made && (now_ms() - turn_began) / 1000 != running_ms / 1000) {
+                running_ms = now_ms() - turn_began;
+                break;
+            }
+        } while (e.kind == EV_TICK || e.kind == EV_ELSEWHERE);
+        if (e.kind == EV_TICK)
             continue;
         note[0] = 0;
-        asked = 0;
         if (e.kind == EV_END)
             return;
-        if (promoting) {
+        if (e.kind == EV_MENU || e.kind == EV_BUTTON || (e.kind == EV_KEY && (e.value == 9 || e.value == KEY_HELP))) {
+            selected = NO_SQ;
+            promoting = 0;
+            if (menu_loop())
+                return;
+            typed[n = 0] = 0;
+        } else if (promoting) {
             int c = e.kind == EV_KEY && e.value >= 'A' && e.value <= 'Z' ? e.value - 'A' + 'a' : e.value;
             promoting = 0;
             selected = NO_SQ;
-            if ((e.kind == EV_KEY || e.kind == EV_CHOICE) && strchr("qrbn", c)) {
+            if ((e.kind == EV_KEY || e.kind == EV_CHOICE) && c > 0 && c < 128 && strchr("qrbn", c)) {
                 move[4] = (char)c;
                 move[5] = 0;
+                by_hand = 1;
                 command(move);
+                by_hand = 0;
             }
-        } else if (e.kind == EV_NEW) {
-            selected = NO_SQ;
-            if (over || !moves_made || again)
-                command(strcpy(typed, "new"));
-            else {
-                asked = 1;
-                say("Click again for a new game.");
-            }
-            typed[n = 0] = 0;
-        } else if (e.kind == EV_PONDER) {
-            selected = NO_SQ;
-            command(strcpy(typed, ponder_on ? "ponder off" : "ponder on"));
-            typed[n = 0] = 0;
         } else if (e.kind == EV_SQUARE) {
             int sq = SQ(e.value & 7, e.value >> 3), p = SQUARES(&board)[sq];
             typed[n = 0] = 0;
@@ -936,11 +1146,13 @@ static void board_loop(void)
                 strcpy(move + 4, "q");
                 if (KIND(SQUARES(&board)[selected]) == PAWN && parse_uci_move(&board, move)) {
                     promoting = 1;
-                    say("Promote to: click a piece.");
+                    say(text(TXT_PROMOTE));
                 } else {
                     move[4] = 0;
                     selected = NO_SQ;
+                    by_hand = 1;
                     command(move);
+                    by_hand = 0;
                 }
             }
         } else if (e.kind == EV_KEY) {
@@ -977,12 +1189,14 @@ static int cmd_play(int argc, char **argv)
             tt_init_kb(atol(argv[++i]));
         else if (strcmp(argv[i], "-p") == 0)
             ponder_on = 1;
+        else if (strcmp(argv[i], "-r") == 0 && i + 1 < argc)
+            drawn_rows = atoi(argv[++i]) == 200 ? 200 : 256;
         else if (strcmp(argv[i], "-c") == 0 && i + 1 < argc) {
             i++;
             engine = strcmp(argv[i], "white") == 0 ? WHITE : strcmp(argv[i], "none") == 0 ? 2 : BLACK;
         }
     }
-    drawn = strcmp(argv[1], "board") == 0 && view_open();
+    drawn = strcmp(argv[1], "board") == 0 && view_open(drawn_rows);
     if (!drawn)
         printf("CalcSim Chess Amiga 500, engine Willi II.4 light and network, TEST B\n"
                "White: capital letters. Black: small letters, marked.\n"
@@ -1032,7 +1246,7 @@ static int dispatch(int argc, char **argv)
     if (argc >= 2 && (strcmp(argv[1], "play") == 0 || strcmp(argv[1], "board") == 0))
         return cmd_play(argc, argv);
     printf("usage: willi bench D [HashKB=N] | nps SECS [HashKB=N] [-b] | mem\n"
-           "       willi play|board [-t S] [-d D] [-c white|black|none] [-H KB] [-p]\n");
+           "       willi play|board [-t S] [-d D] [-c white|black|none] [-H KB] [-r 200|256] [-p]\n");
     return 5;
 }
 

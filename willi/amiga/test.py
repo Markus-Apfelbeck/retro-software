@@ -325,7 +325,7 @@ def main(argv):
         ok &= status == 0 and "position " + fen in out and "not a legal" not in out
         changes += len(lines) - 1
     report(ok and changes >= (8 if model else 50), "ponder: %d replies, expected and unexpected in turn, answered" % changes)
-    out = board_script(cmd, ["click 270 178", click("e2"), click("e4"), "type ponder", "click 270 178", "keys !"], "black")
+    out = board_script(cmd, ["type ponder on", click("e2"), click("e4"), "type ponder", "type ponder off", "keys !"], "black")
     said = [l[5:] for l in out if l.startswith("line Willi")]
     report(any("your time as well" in l for l in said) and any("expects" in l for l in said)
            and any("own time only" in l for l in said), "ponder: the switch on the drawn board")

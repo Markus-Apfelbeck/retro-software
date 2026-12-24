@@ -1,0 +1,31 @@
+# name | giver | value after the offer | cost of the giver's moves in all, centipawns, Stockfish 19 at depth 20
+Queen's Gambit | White | +23 | 1
+King's Gambit | White | -48 | 77
+Evans Gambit | White | -12 | 48
+Scotch Gambit | White | -1 | 28
+Goering Gambit | White | -19 | 46
+Danish Gambit | White | -18 | 46
+Smith-Morra Gambit | White | -15 | 51
+Vienna Gambit | White | -17 | 53
+Italian Gambit | White | -15 | 52
+Urusov Gambit | White | -24 | 99
+Blackmar-Diemer Gambit | White | -61 | 92
+Catalan Gambit | White | +29 | 21
+Milner-Barry Gambit | White | -10 | 71
+Alekhine-Chatard Attack | White | +68 | 36
+Staunton Gambit | White | +6 | 43
+Sicilian Wing Gambit | White | -34 | 64
+Polugaevsky Gambit | White | +37 | 18
+Geller Gambit | White | -1 | 58
+Benko Gambit | Black | -74 | 33
+Albin Countergambit | Black | -83 | 60
+Budapest Gambit | Black | -75 | 46
+Marshall Attack | Black | -53 | 30
+Falkbeer Countergambit | Black | +12 | 36
+Schliemann Gambit | Black | -70 | 48
+Blumenfeld Gambit | Black | -68 | 44
+Schara Gambit | Black | -39 | 18
+Icelandic Gambit | Black | -43 | 28
+From's Gambit | Black | -38 | 0
+Two Knights Gambit | Black | -15 | 13
+Anti-Moscow Gambit | White | +29 | 16

@@ -227,6 +227,24 @@ _amiga_call:
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+| The tune's server in the chain of the vertical blank (sound.c). C keeps d2-d7 and a2-a6; a server hands the chain
+| on with Z set, and a0 has to be the custom chips' base for the servers behind it.
+	.globl	_amiga_tune_server
+_amiga_tune_server:
+	jsr	_amiga_tune_tick
+	lea	0xdff000,a0
+	moveq	#0,d0
+	rts
+
+| unsigned long amiga_next_hunk(void): the BSS hunk's place in the segment list that LoadSeg made: the long before a hunk
+| holds a quarter of the next one's address
+	.globl	_amiga_next_hunk
+_amiga_next_hunk:
+	lea	start,a0
+	move.l	-(a0),d0
+	lsl.l	#2,d0
+	rts
+
 | unsigned long amiga_stack_base(void): the lowest address of the program's own stack
 	.globl	_amiga_stack_base
 _amiga_stack_base:
