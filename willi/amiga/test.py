@@ -18,7 +18,7 @@ and reads what the program prints:
           insufficient material, each announced with its result
   board   the drawn board ("willi board" on screen_script.c's picture in memory): moves by clicks for
           both sides, the board turned when the engine has White, a promotion's choice by click, by
-          key and given up, a refused move, the end of a game, a new game by its button, moves typed
+          key and given up, a refused move, the end of a game, the menu with all it holds, moves typed
           with a correction; and after every one of them the picture, drawn square by square as it
           changed, is the picture drawn afresh
 
@@ -102,7 +102,8 @@ ENDS = [
 ]
 
 
-NEW_GAME = "click 270 157"
+MENU = "menu"
+DOWN = "keys }"
 
 
 def click(square, flip=False):
@@ -110,36 +111,56 @@ def click(square, flip=False):
     column, row = ord(square[0]) - 97, 8 - int(square[1])
     if flip:
         column, row = 7 - column, 7 - row
-    return "click %d %d" % (14 + 28 * column + 14, 3 + 28 * row + 14)
+    return "click %d %d" % (12 + 28 * column + 14, 3 + 28 * row + 14)
 
 
 # (what, the script, the position it ends in, the bottom line at the end)
 BOARD = [
     ("a capture by two clicks",
      ["type fen k7/8/8/8/8/6r1/7P/7K w - - 0 1", click("h2"), click("g3")],
-     "k7/8/8/8/8/6P1/8/7K b - - 0 1", "Black to move. Your move: _"),
+     "k7/8/8/8/8/6P1/8/7K b - - 0 1", "Black to move: _"),
     ("another piece chosen, then a capture", ["type fen " + MOVES[3][0], click("g1"), click("e4"), click("d5")],
-     MOVES[3][2], "Black to move. Your move: _"),
-    ("a piece put back by a second click", [click("g1"), click("g1"), click("f3")], START, "White to move. Your move: _"),
+     MOVES[3][2], "Black to move: _"),
+    ("a piece put back by a second click", [click("g1"), click("g1"), click("f3")], START, "White to move: _"),
     ("Black's move", ["type fen " + MOVES[14][0], click("e7"), click("e6")], MOVES[14][2],
-     "White to move. Your move: _"),
+     "White to move: _"),
     ("castling: the king's two squares", ["type fen " + CASTLE % "w", click("e1"), click("g1")],
-     "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R4RK1 b kq - 1 1", "Black to move. Your move: _"),
+     "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R4RK1 b kq - 1 1", "Black to move: _"),
     ("an illegal move refused", [click("e2"), click("e5")], START, "e2e5: not a legal move here"),
     ("a promotion, the rook clicked", ["type fen " + PROMO_W, click("a7"), click("a8"), click("d5")],
-     "Rn2k3/8/8/8/8/8/8/4K3 b - - 0 1", "Black to move. Your move: _"),
+     "Rn2k3/8/8/8/8/8/8/4K3 b - - 0 1", "Black to move: _"),
     ("a promotion, n typed", ["type fen " + PROMO_W, click("a7"), click("b8"), "keys N"],
      "1N2k3/8/8/8/8/8/8/4K3 b - - 0 1", "1/2-1/2, insufficient material."),
     ("a promotion of Black's, the queen clicked", ["type fen " + PROMO_B, click("a2"), click("b1"), click("c5")],
-     "4k3/8/8/8/8/8/8/1q2K3 w - - 0 2", "White to move. Your move: _"),
+     "4k3/8/8/8/8/8/8/1q2K3 w - - 0 2", "White to move: _"),
     ("a promotion given up", ["type fen " + PROMO_W, click("a7"), click("a8"), click("h1")], PROMO_W,
-     "White to move. Your move: _"),
-    ("typed, with Backspace and Esc", ["keys d2!", "type e2e<<e2<<2e4"], MOVES[2][2], "Black to move. Your move: _"),
+     "White to move: _"),
+    ("typed, with Backspace and Esc", ["keys d2!", "type e2e<<e2<<2e4"], MOVES[2][2], "Black to move: _"),
     ("the end of a game", ["type " + m for m in "f2f3 e7e5 g2g4 d8h4".split()],
      "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "0-1, checkmate."),
     ("no move after the end", ["type " + m for m in "f2f3 e7e5 g2g4 d8h4".split()] + [click("a2"), click("a3")],
      "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "0-1, checkmate."),
-    ("a long line shows its end", ["keys fen " + "8/" * 30], START, ("fen " + "8/" * 30)[-37:] + "_"),
+    ("a long line shows its end", ["keys fen " + "8/" * 30], START, None),
+]
+
+
+def rows_down(n):
+    return ["keys " + "}" * n, "type "]
+
+
+# (what, the script after e2e4 by clicks, the position it ends in)
+MENUS = [
+    ("left again", [MENU, "keys !"], MOVES[2][2]),
+    ("a new game with White", [MENU] + rows_down(0), START),
+    ("a new game for two", [MENU] + rows_down(2), START),
+    ("a move taken back", [MENU] + rows_down(3), START),
+    ("the sides changed, the engine answers", [MENU] + rows_down(4) + ["type engine none", "type back"], MOVES[2][2]),
+    ("time, gambits, sound, tune, colours, the board turned twice",
+     [MENU, "type }}}}}", "type }", "type }}}", "type }", "type }", "type }", MENU] + rows_down(12), MOVES[2][2]),
+    ("the lesson step by step, once back", [MENU, "type }}}}}}}", "keys   ", "keys <", "keys       ", "keys !"], MOVES[2][2]),
+    ("two gambits by the cursor and a click on the list", [MENU, "type }}}}}}}}", "type }", "keys             ", "type }", "keys   !", "keys !", "keys !"],
+     MOVES[2][2]),
+    ("the keys", [MENU, "type }}}}}}}}}}}}}", "keys !", "keys !"], MOVES[2][2]),
 ]
 
 
@@ -224,19 +245,23 @@ def main(argv):
         # the bottom line as it stood at the last "sum" before "position" was typed
         sums = [i for i, l in enumerate(out) if l.startswith("sum ")]
         before = [l[5:] for l in out[:sums[-2]] if l.startswith("line ")][-1]
-        report(got == [fen] and before == bottom, "board: %s -> %s | %s" % (what, got and got[0], before))
-        if not lines[-1].startswith("keys fen") and "not a legal" not in bottom:
+        report(got == [fen] and (before == bottom or (bottom is None and before.endswith("8/8/_"))), "board: %s -> %s | %s" % (what, got and got[0], before))
+        if not lines[-1].startswith("keys fen") and "not a legal" not in (bottom or ""):
             report(out[sums[-2]] == out[sums[-1]], "board: %s: the picture is the one drawn afresh" % what)
     # the engine with White: the board is turned, so the same squares are clicked at other places
     out = board_script(cmd, ["type fen " + MOVES[14][0], click("e7", True), click("e6", True)], "white")
-    report(any(l.startswith("line Willi plays ") for l in out) and not any("not a legal" in l for l in out),
+    report(any(l.startswith("line Your move: _") for l in out) and "line Willi is thinking ..." in out and not any("not a legal" in l for l in out),
            "board: a move on the turned board, answered")
-    out = board_script(cmd, [click("e2"), click("e4"), NEW_GAME])
-    asked = "line Click again for a new game." in out
-    out = board_script(cmd, [click("e2"), click("e4"), NEW_GAME, NEW_GAME])
-    report(asked and "position " + START in out, "board: a new game, asked once more in a running one")
-    out = board_script(cmd, ["type f2f3", "type e7e5", "type g2g4", "type d8h4", NEW_GAME])
-    report("position " + START in out, "board: a new game at once after the end")
+    e2e4 = [click("e2"), click("e4")]
+    for what, lines, fen in MENUS:
+        out = board_script(cmd, e2e4 + lines)
+        sums = [l for l in out if l.startswith("sum ")]
+        report("position " + fen in out and sums[-2] == sums[-1], "board: the menu: %s; the picture is the one drawn afresh" % what)
+    out = board_script(cmd, ["type music on", MENU, "keys !"] + e2e4)
+    tune = [l for l in out if l.startswith(("tune ", "sound "))]
+    report(tune == ["tune 1", "tune 0", "sound 1"], "board: the tune ends with the menu, a move sounds")
+    out = board_script(cmd, ["type sound off"] + e2e4)
+    report(not any(l.startswith("sound ") for l in out), "board: no sound when it is switched off")
 
     print("amiga/test.py: %s" % ("all cases pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0

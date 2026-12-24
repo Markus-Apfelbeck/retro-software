@@ -42,9 +42,10 @@
 
 int main(int argc, char **argv);
 
-/* amiga/link.ld: the BSS's three hunks */
+/* amiga/link.ld: the BSS's hunks */
 extern char willi_bss_start[], willi_bss_end[];
 extern char willi_bss1_start[], willi_bss1_end[], willi_bss2_start[], willi_bss2_end[];
+extern char willi_bss3_start[], willi_bss3_end[];
 
 static long out_fh, in_fh;
 static unsigned long start_ticks;
@@ -181,6 +182,7 @@ long amiga_main(void)
     int argc, status;
     memset(willi_bss1_start, 0, (size_t)(willi_bss1_end - willi_bss1_start));
     memset(willi_bss2_start, 0, (size_t)(willi_bss2_end - willi_bss2_start));
+    memset(willi_bss3_start, 0, (size_t)(willi_bss3_end - willi_bss3_start));
     memset(willi_bss_start, 0, (size_t)(willi_bss_end - willi_bss_start));
     out_fh = amiga_output();
     in_fh = amiga_input();

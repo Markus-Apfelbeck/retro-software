@@ -39,7 +39,7 @@ sys.path.insert(0, M68K)
 import run  # noqa: E402  (the 68k test build's flags, core list and routine set)
 
 TT_KB = 256
-STARTUP = b"willi board\n"
+STARTUP = b"intro board\n"
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
 # a500.c's search options as constants (search.c, WILLI_FIXED_OPTIONS): think() stops if the two differ
 OPTIONS = ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1"
@@ -70,8 +70,10 @@ def compile_all(cc, d, target):
     jobs = []
     for name in run.CORE:
         jobs.append(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", os.path.join(d, name + ".o")])
-    for name in ("a500", "view", "screen" if amiga else "screen_script"):
-        jobs.append(cflags + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
+    small = cflags + ["-Os"]        # the front end by size: the memory belongs to the engine, and none of this runs while it thinks
+    for name in ("a500", "view", "gfx", "menu") + (("screen", "sound") if amiga else ("screen_script",)):
+        jobs.append((cflags if name == "gfx" else small) + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
+    jobs.append(small + ["-c", os.path.join(WILLI, "front", "front.c"), "-o", os.path.join(d, "front.o")])
     jobs.append([cc] + ENGINE_FLAGS[:2] + run.COMMON + defs + ["-fno-builtin", "-fno-tree-loop-distribute-patterns",
                                                                "-c", os.path.join(M68K, "libc.c"), "-o",
                                                                os.path.join(d, "libc.o")])
@@ -112,14 +114,30 @@ def main():
     sh(link + ["-Wl,-Ttext=%#x,--defsym=BSS_SHIFT=%#x" % (CODE_SHIFT, BSS_SHIFT), "-o", elf2] + objs)
     hunk = os.path.join(out, "willi")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), elf, hunk, "--check", elf2,
-              str(CODE_SHIFT), str(BSS_SHIFT)]).strip())
+              str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "sounds.raw"), "--chip-bss"]).strip())
+
+    # the intro: a program of its own, which shows the title while it loads c/willi
+    d = os.path.join(out, "obj-intro")
+    os.makedirs(d, exist_ok=True)
+    iobjs = [os.path.join(d, n + ".o") for n in ("start", "intro", "sound")]
+    sh([a.cc, "-m68000", "-c", "-Wa,--register-prefix-optional", os.path.join(HERE, "intro.s"), "-o", iobjs[0]])
+    for n, o in zip(("intro", "sound"), iobjs[1:]):
+        sh([a.cc] + ENGINE_FLAGS[:2] + run.COMMON + ["-std=gnu89", "-Os", "-DTUNE_ONLY", "-I" + HERE, "-c", os.path.join(HERE, n + ".c"), "-o", o])
+    ielf, ielf2, intro = (os.path.join(out, n) for n in ("intro.elf", "intro-moved.elf", "intro"))
+    ilink = [os.path.join(HERE, "link-intro.ld") if x.endswith("link.ld") else x for x in link]
+    sh(ilink + ["-o", ielf] + iobjs)
+    sh(ilink + ["-Wl,-Ttext=%#x,--defsym=BSS_SHIFT=%#x" % (CODE_SHIFT, BSS_SHIFT), "-o", ielf2] + iobjs)
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), ielf, intro, "--check", ielf2,
+              str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "intro.raw")]).strip())
+
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "packhunk.py"), hunk, hunk + ".pak"]).strip())
 
     startup = os.path.join(out, "startup-sequence")
     with open(startup, "wb") as f:
         f.write(STARTUP)
     adf = os.path.join(out, "calcsim-chess-a500.adf")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkadf.py"), adf, "CalcSim Chess",
-              "c/willi=" + hunk, "s/startup-sequence=" + startup]).strip())
+              "c/intro=" + intro, "c/willi.pak=" + hunk + ".pak", "c/willi=" + hunk, "s/startup-sequence=" + startup]).strip())
 
     mobjs = compile_all(a.cc, os.path.join(out, "obj-m68k"), "m68k")
     melf = os.path.join(out, "willi-m68k.elf")

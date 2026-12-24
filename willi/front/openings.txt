@@ -1,0 +1,121 @@
+# Names of openings of general theory, for the line below the board: "name: moves". The program shows the name of the last position it
+# met that stands here, by whatever order of moves. Written down from general knowledge; no foreign list. A gambit of
+# gambits.txt needs no line here.
+King's Pawn: e4
+Queen's Pawn: d4
+English Opening: c4
+Reti Opening: Nf3
+Bird's Opening: f4
+Larsen's Opening: b3
+Orang-Utan: b4
+Grob's Attack: g4
+Dunst Opening: Nc3
+King's Fianchetto: g3
+Open Game: e4 e5
+King's Knight Opening: e4 e5 Nf3
+Bishop's Opening: e4 e5 Bc4
+Vienna Game: e4 e5 Nc3
+Centre Game: e4 e5 d4 exd4 Qxd4
+Philidor Defence: e4 e5 Nf3 d6
+Petroff Defence: e4 e5 Nf3 Nf6
+Petroff, classical: e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4
+Petroff, Steinitz: e4 e5 Nf3 Nf6 d4
+Italian Game: e4 e5 Nf3 Nc6 Bc4
+Giuoco Piano: e4 e5 Nf3 Nc6 Bc4 Bc5
+Giuoco Pianissimo: e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3
+Hungarian Defence: e4 e5 Nf3 Nc6 Bc4 Be7
+Two Knights Defence: e4 e5 Nf3 Nc6 Bc4 Nf6
+Two Knights, 4 Ng5: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5
+Two Knights, 4 d3: e4 e5 Nf3 Nc6 Bc4 Nf6 d3
+Fried Liver Attack: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7
+Scotch Game: e4 e5 Nf3 Nc6 d4 exd4 Nxd4
+Scotch, classical: e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5
+Ponziani Opening: e4 e5 Nf3 Nc6 c3
+Three Knights: e4 e5 Nf3 Nc6 Nc3
+Four Knights: e4 e5 Nf3 Nc6 Nc3 Nf6
+Ruy Lopez: e4 e5 Nf3 Nc6 Bb5
+Ruy Lopez, Berlin: e4 e5 Nf3 Nc6 Bb5 Nf6
+Ruy Lopez, classical: e4 e5 Nf3 Nc6 Bb5 Bc5
+Ruy Lopez, Steinitz: e4 e5 Nf3 Nc6 Bb5 d6
+Ruy Lopez, Bird: e4 e5 Nf3 Nc6 Bb5 Nd4
+Ruy Lopez, Morphy: e4 e5 Nf3 Nc6 Bb5 a6 Ba4
+Ruy Lopez, exchange: e4 e5 Nf3 Nc6 Bb5 a6 Bxc6
+Ruy Lopez, open: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4
+Ruy Lopez, closed: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7
+Ruy Lopez, Chigorin: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5
+Ruy Lopez, Breyer: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8
+Ruy Lopez, Zaitsev: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Bb7
+Sicilian Defence: e4 c5
+Sicilian, closed: e4 c5 Nc3
+Sicilian, Alapin: e4 c5 c3
+Sicilian, open: e4 c5 Nf3 d6 d4
+Sicilian, Rossolimo: e4 c5 Nf3 Nc6 Bb5
+Sicilian, Moscow: e4 c5 Nf3 d6 Bb5+
+Sicilian, Najdorf: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6
+Sicilian, Dragon: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6
+Sicilian, Scheveningen: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 e6
+Sicilian, Rauzer: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bg5
+Sicilian, classical: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6
+Sicilian, Sveshnikov: e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5
+Sicilian, fast Dragon: e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6
+Sicilian, Taimanov: e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6
+Sicilian, Kan: e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6
+French Defence: e4 e6
+French, advance: e4 e6 d4 d5 e5
+French, exchange: e4 e6 d4 d5 exd5 exd5
+French, Tarrasch: e4 e6 d4 d5 Nd2
+French, Winawer: e4 e6 d4 d5 Nc3 Bb4
+French, classical: e4 e6 d4 d5 Nc3 Nf6
+French, Rubinstein: e4 e6 d4 d5 Nc3 dxe4
+Caro-Kann Defence: e4 c6
+Caro-Kann, advance: e4 c6 d4 d5 e5
+Caro-Kann, exchange: e4 c6 d4 d5 exd5 cxd5
+Caro-Kann, Panov: e4 c6 d4 d5 exd5 cxd5 c4
+Caro-Kann, classical: e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5
+Caro-Kann, two knights: e4 c6 Nc3 d5 Nf3
+Scandinavian Defence: e4 d5
+Scandinavian, 3 ... Qa5: e4 d5 exd5 Qxd5 Nc3 Qa5
+Alekhine's Defence: e4 Nf6
+Pirc Defence: e4 d6 d4 Nf6 Nc3 g6
+Modern Defence: e4 g6
+Nimzowitsch Defence: e4 Nc6
+Owen's Defence: e4 b6
+Closed Game: d4 d5
+Queen's Gambit accepted: d4 d5 c4 dxc4
+Queen's Gambit declined: d4 d5 c4 e6
+Queen's Gambit, exchange: d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5
+Orthodox Defence: d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7
+Tarrasch Defence: d4 d5 c4 e6 Nc3 c5
+Ragozin Defence: d4 d5 c4 e6 Nf3 Nf6 Nc3 Bb4
+Slav Defence: d4 d5 c4 c6
+Slav, exchange: d4 d5 c4 c6 cxd5 cxd5
+Semi-Slav Defence: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6
+Semi-Slav, Meran: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4
+Chigorin Defence: d4 d5 c4 Nc6
+London System: d4 d5 Nf3 Nf6 Bf4
+London System: d4 d5 Bf4
+Colle System: d4 d5 Nf3 Nf6 e3
+Indian Game: d4 Nf6
+Trompowsky Attack: d4 Nf6 Bg5
+Torre Attack: d4 Nf6 Nf3 e6 Bg5
+Catalan Opening: d4 Nf6 c4 e6 g3
+Nimzo-Indian Defence: d4 Nf6 c4 e6 Nc3 Bb4
+Nimzo-Indian, classical: d4 Nf6 c4 e6 Nc3 Bb4 Qc2
+Nimzo-Indian, Rubinstein: d4 Nf6 c4 e6 Nc3 Bb4 e3
+Queen's Indian Defence: d4 Nf6 c4 e6 Nf3 b6
+Bogo-Indian Defence: d4 Nf6 c4 e6 Nf3 Bb4+
+King's Indian Defence: d4 Nf6 c4 g6 Nc3 Bg7
+King's Indian, classical: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O
+King's Indian, Saemisch: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3
+King's Indian, four pawns: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f4
+Gruenfeld Defence: d4 Nf6 c4 g6 Nc3 d5
+Gruenfeld, exchange: d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4
+Modern Benoni: d4 Nf6 c4 c5 d5 e6
+Benoni Defence: d4 c5
+Dutch Defence: d4 f5
+Dutch, Leningrad: d4 f5 g3 Nf6 Bg2 g6
+Dutch, Stonewall: d4 f5 g3 Nf6 Bg2 e6 Nf3 d5
+English, symmetrical: c4 c5
+English, reversed Sicilian: c4 e5
+English, four knights: c4 e5 Nc3 Nf6 Nf3 Nc6
+King's Indian Attack: Nf3 d5 g3
