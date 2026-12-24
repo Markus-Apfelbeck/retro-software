@@ -845,6 +845,16 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FSGJ: the exchange's judges of a line's first piece reject what is neither of the two sliders with one compare; and SEE
+; stops before it looks for the next taker when even his taking would leave his side below zero (SEEX's callers read the
+; sign alone; SEE's number is no longer exact, so FCXS, which reads it, cannot be set).
+        IFNDEF FSGJ
+        DEFINE FSGJ 0
+        ENDIF
+        IF FSGJ && FCXS
+        DISPLAY "FSGJ: SEE gives the sign, FCXS reads the number"
+        ASSERT  0
+        ENDIF
 ; FRIN: the attack test's six rays in line instead of six calls (needs FRI1). MVREST makes room in the gap before GCT.
         IFNDEF FRIN
         DEFINE FRIN 0
