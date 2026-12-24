@@ -239,13 +239,15 @@ def book_cases(cmd, report):
                         f.write(data)
                 out = play(cmd, ["e2e4"], path if data is not None else path + "-none")
                 report(says in out and "Willi plays" in out and "(book)" not in out, "book: %s: said, and played without" % what)
+    out = play(cmd, ["e2e4"], BOOK, "-H", "64")
+    report("a table of 64 KB, not 256" in out and "Willi plays" in out and "(book)" not in out, "book: none beside a smaller table, which is said")
     out = play(cmd, ["e2e4", "book on"], "off")
     report("(book)" not in out and "There is no book on this disk." in out, "book: none")
 
 
-def play(cmd, lines, book="off"):
+def play(cmd, lines, book="off", *more):
     text = "\n".join(lines + ["quit"]) + "\n"
-    r = subprocess.run(cmd + ["play", "-d", "3", "-b", book], input=text, capture_output=True, text=True, timeout=3600)
+    r = subprocess.run(cmd + ["play", "-d", "3", "-b", book] + list(more), input=text, capture_output=True, text=True, timeout=3600)
     if r.returncode != 0:
         raise SystemExit("test.py: %s ended with status %d\n%s" % (cmd, r.returncode, r.stderr))
     return r.stdout
