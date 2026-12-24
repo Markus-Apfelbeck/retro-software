@@ -18,7 +18,7 @@ _net_eval_68k_r:
 	movw 1674(a4),d6
 	movl d6,d0
 	andw #127,d0
-	lslw #7,d0
+	lslw #8,d0
 	lea 0(a3,d0),a0
 	movl 1572(a4),d1
 	movl 1576(a4),d2
@@ -43,7 +43,7 @@ Lnt_back:
 	addqw #1,d7
 	movl d6,d0
 	andw #127,d0
-	lslw #7,d0
+	lslw #8,d0
 	lea 0(a3,d0),a6
 	movl 24(a5),d1
 	cmpl (a6)+,d1
@@ -63,7 +63,7 @@ Lnt_count:
 	moveq #0,d0
 	movw 1674(a4),d0
 	andw #127,d0
-	lslw #7,d0
+	lslw #8,d0
 	lea _net_ring+8,a0
 	addl d0,a0
 	jra Lnt_out
@@ -107,9 +107,53 @@ Lnt_rows:
 	addqw #1,d6
 	movl d6,d0
 	andw #127,d0
-	lslw #7,d0
+	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -161,7 +205,7 @@ Lnt_next:
 | the place on the way holds now as well: the next record keeps its key; its sums are the next step's start
 Lnt_keep:
 	lea 60(a5),a5
-	lea -56(a3),a6
+	lea -120(a3),a6
 	movl 24(a5),(a6)+
 	movl 28(a5),(a6)+
 	jra Lnt_step
@@ -180,9 +224,69 @@ Lnt_tsq:
 	addqw #1,d6
 	movl d6,d0
 	andw #127,d0
-	lslw #7,d0
+	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	subl (a2)+,d0
+	subl (a2)+,d1
+	subl (a2)+,d2
+	subl (a2)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	subl (a2)+,d0
+	subl (a2)+,d1
+	subl (a2)+,d2
+	subl (a2)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	subl (a2)+,d0
+	subl (a2)+,d1
+	subl (a2)+,d2
+	subl (a2)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	subl (a2)+,d0
+	subl (a2)+,d1
+	subl (a2)+,d2
+	subl (a2)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -245,7 +349,7 @@ Lnt_tsq:
 	subqw #1,d7
 	jne Lnt_keep
 Lnt_last:
-	lea -48(a3),a0
+	lea -112(a3),a0
 | the output from the sums at a0: the side to move's view first
 Lnt_out:
 	lea _net_product+32896,a1
@@ -429,6 +533,182 @@ Lnt_out:
 	.word 0xd271,0x20fe | addw -2(a1,d2.w),d1
 	swap d2
 	.word 0xd271,0x20fa | addw -6(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0004 | addw 4(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0000 | addw 0(a1,d0.w),d1
+	.word 0xd271,0x2006 | addw 6(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2002 | addw 2(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x000c | addw 12(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0008 | addw 8(a1,d0.w),d1
+	.word 0xd271,0x200e | addw 14(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x200a | addw 10(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0014 | addw 20(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0010 | addw 16(a1,d0.w),d1
+	.word 0xd271,0x2016 | addw 22(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2012 | addw 18(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x001c | addw 28(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0018 | addw 24(a1,d0.w),d1
+	.word 0xd271,0x201e | addw 30(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x201a | addw 26(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0024 | addw 36(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0020 | addw 32(a1,d0.w),d1
+	.word 0xd271,0x2026 | addw 38(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2022 | addw 34(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x002c | addw 44(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0028 | addw 40(a1,d0.w),d1
+	.word 0xd271,0x202e | addw 46(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x202a | addw 42(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0034 | addw 52(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0030 | addw 48(a1,d0.w),d1
+	.word 0xd271,0x2036 | addw 54(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2032 | addw 50(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x003c | addw 60(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0038 | addw 56(a1,d0.w),d1
+	.word 0xd271,0x203e | addw 62(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x203a | addw 58(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0044 | addw 68(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0040 | addw 64(a1,d0.w),d1
+	.word 0xd271,0x2046 | addw 70(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2042 | addw 66(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x004c | addw 76(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0048 | addw 72(a1,d0.w),d1
+	.word 0xd271,0x204e | addw 78(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x204a | addw 74(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0054 | addw 84(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0050 | addw 80(a1,d0.w),d1
+	.word 0xd271,0x2056 | addw 86(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2052 | addw 82(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x005c | addw 92(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0058 | addw 88(a1,d0.w),d1
+	.word 0xd271,0x205e | addw 94(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x205a | addw 90(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0064 | addw 100(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0060 | addw 96(a1,d0.w),d1
+	.word 0xd271,0x2066 | addw 102(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2062 | addw 98(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x006c | addw 108(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0068 | addw 104(a1,d0.w),d1
+	.word 0xd271,0x206e | addw 110(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x206a | addw 106(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0074 | addw 116(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0070 | addw 112(a1,d0.w),d1
+	.word 0xd271,0x2076 | addw 118(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2072 | addw 114(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x007c | addw 124(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0078 | addw 120(a1,d0.w),d1
+	.word 0xd271,0x207e | addw 126(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x207a | addw 122(a1,d2.w),d1
 Lnt_done:
 	asrw #3,d1
 	movw d1,d0
@@ -436,7 +716,7 @@ Lnt_done:
 	moveml (a7)+,#<d4,d5,d6,d7,a3,a5,a6>
 	rts
 Lnt_black:
-	lea 32(a0),a0
+	lea 64(a0),a0
 	movl (a0)+,d0
 	movl d0,d2
 	andl d6,d0
@@ -525,7 +805,6 @@ Lnt_black:
 	.word 0xd271,0x20be | addw -66(a1,d2.w),d1
 	swap d2
 	.word 0xd271,0x20ba | addw -70(a1,d2.w),d1
-	lea -64(a0),a0
 	movl (a0)+,d0
 	movl d0,d2
 	andl d6,d0
@@ -614,15 +893,208 @@ Lnt_black:
 	.word 0xd271,0x20fe | addw -2(a1,d2.w),d1
 	swap d2
 	.word 0xd271,0x20fa | addw -6(a1,d2.w),d1
+	lea -128(a0),a0
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0004 | addw 4(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0000 | addw 0(a1,d0.w),d1
+	.word 0xd271,0x2006 | addw 6(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2002 | addw 2(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x000c | addw 12(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0008 | addw 8(a1,d0.w),d1
+	.word 0xd271,0x200e | addw 14(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x200a | addw 10(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0014 | addw 20(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0010 | addw 16(a1,d0.w),d1
+	.word 0xd271,0x2016 | addw 22(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2012 | addw 18(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x001c | addw 28(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0018 | addw 24(a1,d0.w),d1
+	.word 0xd271,0x201e | addw 30(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x201a | addw 26(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0024 | addw 36(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0020 | addw 32(a1,d0.w),d1
+	.word 0xd271,0x2026 | addw 38(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2022 | addw 34(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x002c | addw 44(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0028 | addw 40(a1,d0.w),d1
+	.word 0xd271,0x202e | addw 46(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x202a | addw 42(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0034 | addw 52(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0030 | addw 48(a1,d0.w),d1
+	.word 0xd271,0x2036 | addw 54(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2032 | addw 50(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x003c | addw 60(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0038 | addw 56(a1,d0.w),d1
+	.word 0xd271,0x203e | addw 62(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x203a | addw 58(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0044 | addw 68(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0040 | addw 64(a1,d0.w),d1
+	.word 0xd271,0x2046 | addw 70(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2042 | addw 66(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x004c | addw 76(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0048 | addw 72(a1,d0.w),d1
+	.word 0xd271,0x204e | addw 78(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x204a | addw 74(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0054 | addw 84(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0050 | addw 80(a1,d0.w),d1
+	.word 0xd271,0x2056 | addw 86(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2052 | addw 82(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x005c | addw 92(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0058 | addw 88(a1,d0.w),d1
+	.word 0xd271,0x205e | addw 94(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x205a | addw 90(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0064 | addw 100(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0060 | addw 96(a1,d0.w),d1
+	.word 0xd271,0x2066 | addw 102(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2062 | addw 98(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x006c | addw 108(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0068 | addw 104(a1,d0.w),d1
+	.word 0xd271,0x206e | addw 110(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x206a | addw 106(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x0074 | addw 116(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0070 | addw 112(a1,d0.w),d1
+	.word 0xd271,0x2076 | addw 118(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x2072 | addw 114(a1,d2.w),d1
+	movl (a0)+,d0
+	movl d0,d2
+	andl d6,d0
+	eorl d0,d2
+	lsll #8,d2
+	.word 0xd271,0x007c | addw 124(a1,d0.w),d1
+	swap d0
+	.word 0xd271,0x0078 | addw 120(a1,d0.w),d1
+	.word 0xd271,0x207e | addw 126(a1,d2.w),d1
+	swap d2
+	.word 0xd271,0x207a | addw 122(a1,d2.w),d1
 	jra Lnt_done
 | a null move: the sums stay
 Lnt_pass:
 	addqw #1,d6
 	movl d6,d0
 	andw #127,d0
-	lslw #7,d0
+	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+

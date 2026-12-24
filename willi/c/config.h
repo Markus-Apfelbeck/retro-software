@@ -42,6 +42,8 @@
  *                   out or makes smaller are left out or smaller in the build as well:
  *   WILLI_CONTHIST  1: the continuation history's table (1,179,648 bytes) is in the build.
  *                   Default: not WILLI_SMALL.
+ *   WILLI_PV_MOVES      the moves kept of each principal variation: all (130), or 16 on the
+ *                       68000 and 68010 (8,320 bytes instead of 34,060)
  *   WILLI_PAWN_ENTRIES  the pawn table's entries (a power of two; 38 bytes each): 16,384, or
  *                   1,024 when WILLI_SMALL. The pawn table caches values computed from the
  *                   pawns alone and keyed by all 64 bits of their key, so its size changes the
@@ -114,6 +116,13 @@
 #define WILLI_POLL 32
 #else
 #define WILLI_POLL 1024
+#endif
+#endif
+#ifndef WILLI_PV_MOVES
+#if WILLI_SMALL
+#define WILLI_PV_MOVES 16
+#else
+#define WILLI_PV_MOVES 130
 #endif
 #endif
 #ifndef WILLI_PAWN_ENTRIES

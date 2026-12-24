@@ -27,11 +27,11 @@ def bell(t, f, strength, length):
 
 SOUNDS = {      # name: (seconds, parts)
     "move": (.105, knock(0)),
-    "capture": (.17, knock(0, 1.25, .8) + knock(.055, .82, 1.0)),
-    "castle": (.25, knock(0) + knock(.125, .9)),
-    "promote": (.46, bell(0, 587.3, .7, .07) + bell(.085, 740, .7, .07) + bell(.17, 880, .9, .11)),
-    "check": (.30, knock(0, 1.0, .7) + bell(.03, 880, .7, .06) + bell(.12, 698.5, .7, .07)),
-    "mate": (.95, knock(0, .8, .8) + bell(.05, 440, .5, .2) + bell(.05, 349.2, .5, .22) + bell(.25, 293.7, .7, .27) + bell(.25, 146.8, .8, .3)),
+    "capture": (.14, knock(0, 1.25, .8) + knock(.055, .82, 1.0)),
+    "castle": (.19, knock(0) + knock(.11, .9)),
+    "promote": (.30, bell(0, 587.3, .7, .06) + bell(.075, 740, .7, .06) + bell(.15, 880, .9, .08)),
+    "check": (.24, knock(0, 1.0, .7) + bell(.03, 880, .7, .05) + bell(.11, 698.5, .7, .06)),
+    "mate": (.50, knock(0, .8, .8) + bell(.05, 440, .5, .16) + bell(.05, 349.2, .5, .18) + bell(.2, 293.7, .7, .2) + bell(.2, 146.8, .8, .24)),
     "menu": (.022, [(0, 1250, .5, .004, "tone"), (0, 2600, .25, .002, "tone")]),
 }
 ORDER = ["move", "capture", "castle", "promote", "check", "mate", "menu"]       # as in view.h

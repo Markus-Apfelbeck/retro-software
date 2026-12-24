@@ -75,7 +75,7 @@ static unsigned char all[16];
 int main(void)
 {
     int g, i, j;
-    char out[16];
+    char out[16], text_out[FRONT_LONGEST];
     init_tables();
     eval_init();
     for (g = 0; g < front_gambit_count; g++) {
@@ -116,6 +116,8 @@ int main(void)
     set_fen(&b, "rnb1kbnr/ppp1pppp/8/8/8/8/PPPP1PPP/RNBQKB1R w KQkq - 0 1");
     if (front_lost(&b, all, WHITE, out) != 3 + 1 - 9 - 1 || strcmp(out, "PN") != 0 || front_lost(&b, all, BLACK, out) != 6 || strcmp(out, "PQ") != 0)
         fault("front_lost()", out);
+    if (strncmp(front_long(LONG_GAMBIT(0, LONG_LINE), text_out), "d4 ", 3) != 0 || strncmp(front_long(LONG_LESSON(front_lesson_steps - 1), text_out), "Many ", 5) != 0)
+        fault("front_long()", text_out);
     printf("test_front: %d gambits, the lesson and %d notations agree with the engine's board\n", front_gambit_count, i);
     return 0;
 }

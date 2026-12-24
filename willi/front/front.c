@@ -17,8 +17,6 @@ u32 front_key(const Board *b)
 }
 
 #ifndef FRONT_KEYS_ONLY           /* keytool.c makes front_data.h with front_key() alone */
-typedef struct { u32 key; unsigned short name; } NameAt;
-typedef struct { u32 key; unsigned short move; } MoveAt;
 #include "front_data.h"
 
 const int front_gambit_count = GAMBITS;
@@ -28,18 +26,39 @@ static const char *const english[] = { TEXTS(TEXT_STRING) };
 
 const char *text(int id) { return english[id]; }
 
+/* A byte from 128 on stands for two others, each a letter or such a byte again (Gage's byte pairs, C Users Journal 12/2, 1994). */
+char *front_long(int text, char *to)
+{
+    const unsigned char *s = long_texts;
+    unsigned char later[16];
+    char *o = to;
+    int n = 0;
+    while (text > 0)
+        text -= !*s++;
+    while (n || *s) {
+        int c = n ? later[--n] : *s++;
+        while (c > 127) {
+            later[n++] = long_pairs[c - 128][1];
+            c = long_pairs[c - 128][0];
+        }
+        *o++ = (char)c;
+    }
+    *o = 0;
+    return to;
+}
+
 int front_find(const Board *b)
 {
     u32 key = front_key(b);
     int lo = 0, hi = NAMES_AT;
     while (lo < hi) {
         int mid = (lo + hi) >> 1;
-        if (names_at[mid].key < key)
+        if (name_keys[mid] < key)
             lo = mid + 1;
         else
             hi = mid;
     }
-    return lo < NAMES_AT && names_at[lo].key == key ? names_at[lo].name + 1 : 0;
+    return lo < NAMES_AT && name_keys[lo] == key ? names_at[lo] + 1 : 0;
 }
 
 int front_gambit_of(int found) { return found > OPENINGS ? found - OPENINGS - 1 : -1; }
@@ -55,13 +74,13 @@ u32 front_gambit_move(Board *b, u32 random)
     u32 moves[MAX_MOVES], fits[8], key = front_key(b);
     int i, j, n, k = 0, sum = 0;
     unsigned char weight[8];
-    for (i = 0; i < MOVES_AT && moves_at[i].key < key; i++)
+    for (i = 0; i < MOVES_AT && move_keys[i] < key; i++)
         ;
-    if (i == MOVES_AT || moves_at[i].key != key)
+    if (i == MOVES_AT || move_keys[i] != key)
         return 0;
     n = gen_legal(b, moves);
-    for (; i < MOVES_AT && k < 8 && moves_at[i].key == key; i++) {
-        unsigned int m = moves_at[i].move;
+    for (; i < MOVES_AT && k < 8 && move_keys[i] == key; i++) {
+        unsigned int m = moves_at[i];
         int from = SQ(FROM16(m) & 7, FROM16(m) >> 3), to = SQ(TO16(m) & 7, TO16(m) >> 3);
         for (j = 0; j < n; j++)
             if (M_FROM(moves[j]) == from && M_TO(moves[j]) == to) {
@@ -81,13 +100,13 @@ u32 front_gambit_move(Board *b, u32 random)
 #define P(from, to) (unsigned short)((from) << 10 | (to) << 4)
 #define AT(file, rank) (8 * (rank) - 8 + (file) - 'a')
 const LessonStep front_lesson[] = {
-    { TXT_LESSON_1, 0, { 0, 0 } },
-    { TXT_LESSON_2, 2, { P(AT('d', 2), AT('d', 4)), P(AT('d', 7), AT('d', 5)) } },
-    { TXT_LESSON_3, 1, { P(AT('c', 2), AT('c', 4)), 0 } },
-    { TXT_LESSON_4, 1, { P(AT('d', 5), AT('c', 4)), 0 } },
-    { TXT_LESSON_5, 1, { P(AT('e', 2), AT('e', 3)), 0 } },
-    { TXT_LESSON_6, 2, { P(AT('g', 8), AT('f', 6)), P(AT('f', 1), AT('c', 4)) } },
-    { TXT_LESSON_7, 0, { 0, 0 } }
+    { 0, { 0, 0 } },
+    { 2, { P(AT('d', 2), AT('d', 4)), P(AT('d', 7), AT('d', 5)) } },
+    { 1, { P(AT('c', 2), AT('c', 4)), 0 } },
+    { 1, { P(AT('d', 5), AT('c', 4)), 0 } },
+    { 1, { P(AT('e', 2), AT('e', 3)), 0 } },
+    { 2, { P(AT('g', 8), AT('f', 6)), P(AT('f', 1), AT('c', 4)) } },
+    { 0, { 0, 0 } }
 };
 const int front_lesson_steps = sizeof front_lesson / sizeof *front_lesson;
 

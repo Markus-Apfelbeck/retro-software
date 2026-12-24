@@ -371,8 +371,8 @@ static int see_ge_scan_c(Board *b, u32 m, int t)
  * 2026; it calls see_attacker_68k, so it needs ASM68K_SEEATT too). With ASM68K_CHECK both run
  * on every call, from the same board, and the answers and the boards after must agree.
  */
-#if defined(ASM68K_SEEGE) && !defined(ASM68K_SEEATT)
-#error "ASM68K_SEEGE needs ASM68K_SEEATT: m68k/seege.s calls see_attacker_68k"
+#if defined(ASM68K_SEEGE) && !(defined(ASM68K_SEEATT) && defined(ASM68K_ATTACKED))
+#error "ASM68K_SEEGE needs ASM68K_SEEATT and ASM68K_ATTACKED: m68k/seege.s calls their routines"
 #endif
 #if defined(ASM68K_SEEGE)
 int see_ge_scan_68k(Board *b, u32 m, int t);
@@ -411,6 +411,7 @@ static int see_ge_scan(Board *b, u32 m, int t)
 #include <stdlib.h>
 #endif
 
+#ifndef see_ge                      /* see.h: the routine itself where nothing is checked beside it */
 int see_ge(Board *b, u32 m, int t)
 {
 #ifdef SEE_GE_CHECK
@@ -427,6 +428,7 @@ int see_ge(Board *b, u32 m, int t)
     return see_ge_scan(b, m, t);
 #endif
 }
+#endif
 
 static const int diag_steps[4] = { 15, 17, -15, -17 };
 static const int line_steps[4] = { 1, -1, 16, -16 };

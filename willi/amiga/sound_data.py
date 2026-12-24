@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """sound_data: willi/front's sounds and tune for Paula: writes sound_data.h and sounds.raw beside this file (python3 amiga/sound_data.py).
 
-Samples are signed bytes at PERIOD colour clocks of the PAL machine (3,546,895 Hz) a point, the long bells at twice that.
+Samples are signed bytes at PERIOD colour clocks of the PAL machine (3,546,895 Hz) a point, the bells at a slower rate: every byte is memory that the engine's tables and the opening book want.
 sounds.raw goes into the program as a hunk of chip memory (tools/elf2hunk.py --chip), so the samples exist once.
 Our own code, MIT licence.
 """
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "front"))
 import sounds  # noqa: E402
 
 CLOCK = 3546895
-PERIOD = {"promote": 560, "check": 480, "mate": 760}       # the others 340 (10,432 Hz)
+PERIOD = {"promote": 760, "check": 620, "mate": 920}       # the others 480 (7,389 Hz)
 
 
 def rows(values, form, width):
@@ -28,7 +28,7 @@ def main():
     o = ["/* sound_data.h -- written by sound_data.py from willi/front/sounds.py. Our own sounds and tune, MIT licence. */"]
     data, table = [], []
     for name in sounds.ORDER:
-        p = PERIOD.get(name, 340)
+        p = PERIOD.get(name, 480)
         s = [byte(v) for v in sounds.render(name, CLOCK / p)]
         s += [0] * (len(s) & 1)
         table.append((len(data), len(s) // 2, p, name))

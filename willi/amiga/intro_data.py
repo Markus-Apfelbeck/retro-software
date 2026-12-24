@@ -35,7 +35,7 @@ def packed(rows):
 
 def main():
     raw = bytes(sound_data.byte(v) & 255 for name in ("bass", "lead", "chord") for v in sounds.wave(name)) + b"\0\0"
-    at, p = [], title.picture()
+    waves, at, p = len(raw), [], title.picture()
     for plane in range(4):
         at.append(len(raw))
         raw += packed([bytes(sum((r[x + i] >> plane & 1) << (7 - i) for i in range(8)) for x in range(0, title.W, 8)) for r in p])
@@ -43,6 +43,7 @@ def main():
         f.write(raw)
     with open(os.path.join(HERE, "intro_data.h"), "w") as f:
         f.write("/* intro_data.h -- written by intro_data.py from willi/front/title.py. Our own picture, MIT licence. */\n")
+        f.write("#define WAVES_BYTES %d\n" % waves)
         f.write("static const unsigned short picture_at[4] = { %s };\n" % ", ".join(map(str, at)))
         f.write("static const unsigned short colours[16] = { %s };\n" % ", ".join("0x%03x" % c for c in title.COLOURS))
         f.write("static const unsigned char groups[16] = { %s };        /* the order in which they come out of the dark */\n" % ", ".join(map(str, title.GROUPS)))

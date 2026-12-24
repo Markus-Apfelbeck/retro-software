@@ -185,7 +185,6 @@ static void draw_labels(int flip)
 #define PATCH_ROWS 48
 #define STEP 14                         /* the farthest that it moves in one picture, in points */
 #define UNDER_WORDS 3
-static unsigned short patch_bits[4][PATCH_ROWS][PATCH_WORDS], under_bits[4][28][UNDER_WORDS];
 
 static void canvas_of(Canvas *c, unsigned short *bits, int words, int rows)
 {
@@ -198,6 +197,7 @@ static void canvas_of(Canvas *c, unsigned short *bits, int words, int rows)
 
 static void slide(const View *v)
 {
+    unsigned short patch_bits[4][PATCH_ROWS][PATCH_WORDS], under_bits[4][28][UNDER_WORDS];     /* on the stack, which is the search's when it runs */
     Canvas patch, under;
     int from = turned(v->slide_from & 7, 7 - (v->slide_from >> 3), v->flip), to = turned(v->slide_to & 7, 7 - (v->slide_to >> 3), v->flip);
     int c0 = from & 7, r0 = 7 - (from >> 3), c1 = to & 7, r1 = 7 - (to >> 3);
