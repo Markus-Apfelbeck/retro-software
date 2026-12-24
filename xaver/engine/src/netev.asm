@@ -23,7 +23,7 @@
 ;   In, out, clobbers: EVAL's; the second register set too, when the network is asked.
 ;==============================================================================
         IFNDEF  NMARG
-        DEFINE  NMARG 75
+        DEFINE  NMARG 50
         ENDIF
         IFNDEF  FBKR
         DEFINE  FBKR 0                  ; 1: a king alone against mating material is not the network's (NBARE)
