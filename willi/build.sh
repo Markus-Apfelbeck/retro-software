@@ -136,6 +136,11 @@ for made in "front/makefront.py front/front_data.h" "amiga/art.py amiga/art.h" "
   "amiga/intro_data.py amiga/intro_data.h amiga/intro.raw"; do
   set -- $made
   script=$1; shift
+  # makefront.py needs python-chess, which a build must not: its table is checked against the engine's board by test_front.c
+  if [ "$script" = front/makefront.py ] && ! python3 -c "import chess" 2> /dev/null; then
+    echo "willi: python-chess is not installed; $* not made again"
+    continue
+  fi
   mkdir -p build-a500/was
   cp "$@" build-a500/was/
   python3 -B "$script" > /dev/null
