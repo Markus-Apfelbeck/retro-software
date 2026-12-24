@@ -66,6 +66,8 @@ Same nodes with the switch off, which is how the program starts.
 - It takes no memory but its code: the search's board stands in undo records that a game does not reach, its stack is the engine's.
 - Worth in 2,000 games against itself with the switch off, both players using the same time a move (the engine without its
   network, 3,500 nodes a move): +135 Elo [+122, +149]; the expected move came in 70 of 100 cases.
+  With the network, in 600 games of a model at 4,600 nodes a move: +143.8 Elo [+119.9, +169.0]. Both figures hold against an opponent that
+  does not think on the other side's time.
 
 ## Front end of CalcSim Chess Amiga 500, 24 Dec 2026
 
@@ -86,6 +88,9 @@ one table has changed, not the table.
   The player's turn comes 29 s after power-on on Kickstart 1.3, the opening book included.
 - **A look at the clock** takes 5 ms less: the time comes from the ticks of 1/50 s without 64-bit divisions. A search with a limit
   of time looks every 32 nodes, so it gets about 4 % further.
+- **An opening book** of 5,400 moves in 3,825 positions (`amiga/willi.book`). Its moves are **Stockfish 19's own choice**, not only scored by it
+  (`NOTICE`, section 7). Against the same engine without a book: +25.1 Elo [+16.4, +34.0] from the initial position (4,000 games), no gain
+  from 16 usual openings (4,096 games).
 - **The opening book** is read into pieces of 2 KB, so it also finds room with KickSlopStart, and has a check sum. Without a
   sound book the program plays on and says so on the bottom line.
 - **Too little memory** is said in plain words, with how much is missing. The AROS ROM leaves too little of 1 MB.

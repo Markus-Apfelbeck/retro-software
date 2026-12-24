@@ -266,6 +266,8 @@ stops within 32 nodes, and the engine thinks as it does without the switch. `pon
 move. The search runs in an exec task of its own below the program's priority, so that a key or a click is
 answered as soon as without it, and it takes no memory: its board stands in undo records that a game does not reach
 (after about 750 plies the engine thinks on its own time only), its stack is the engine's room in the program's.
+In a model, 600 games at 4,600 nodes a move on a host against the same engine without the switch, it was worth +143.8 Elo [+119.9, +169.0].
+That holds against an opponent that does not think on the other side's time; it was not measured against one that does.
 The switch is off at the start. With it off the program's moves, scores and nodes are the same as before.
 
 The drawn board has sixteen colours and takes 40 KB of chip memory while it stands, the sounds 8 KB. Nothing moves and no
@@ -279,10 +281,12 @@ weight. A move from the book is played at once and costs no search. `book off` a
 -b off` starts without it, `seed N` makes its choices repeatable. The file carries a check sum: where it is
 missing, short, damaged or finds no memory, the program plays without it and says so on the bottom line. In a game from
 a position set up it is not asked. `bench`, `benchnodes` and `nps` never use it.
-The book was made for this program with Stockfish 19, run as a program over UCI: it proposed the moves
+**The moves of the book are Stockfish 19's own choice**, not only scored by it. It was run as a separate program over UCI: it proposed the moves
 and scored every position (`tools/book/makebook.py` has the rules, `tools/book/scores.json.gz` and
 `checks.json.gz` the scores). The replies it prepares for are Stockfish's best ones and those that
 `tools/book/theory.txt` and `gambits.txt` name from general opening theory. It contains no other program's book.
+Against the same engine without a book it gained +25.1 Elo [+16.4, +34.0] in games from the initial position (4,000 games, 4,590 nodes a
+move); in games from 16 usual openings it showed no gain (4,096 games). These games say nothing about other opponents.
 `tools/book/book.lines` is the book in readable form; `build.sh` packs it again and compares, and
 `tools/book/provebook.py` checks its properties.
 
