@@ -2356,7 +2356,138 @@ def pickstable():
     return "\n".join(L) + "\n"
 
 
+def checkinfo():
+    """check_info() for the 68000."""
+    L = []
+    a = L.append
+    a(HEAD)
+    a("| check_info_68k(b, ci): movegen.c check_info_c(), the same checkers and pins in the same order.")
+    a("| Most enemy pieces are on no line through the king: the loop over them is a load, a look into dir_between[]")
+    a("| and a dbne. On a line the first piece is asked for, not each square compared with the slider.")
+    a("| a0 the low word of the cell of a1, a1 ci, a2 the enemy list, a3 dir_between around the king, a4 the king * 4,")
+    a("| d3 checkers, d4 pins * 4, d5 the count.")
+    a("\t.text")
+    a("\t.align 1")
+    a("\t.globl _check_info_68k")
+    a("_check_info_68k:")
+    a("\tmovl 4(a7),a0")
+    a("\tmovl 8(a7),a1")
+    a("\tmoveml #<a2,a3,a4,d2,d3,d4,d5,d6>,-(a7)")
+    a("\tmoveq #0,d3")
+    a("\tmoveq #0,d4")
+    a("\ttstb %d(a0)" % (B_SIDE + 3))
+    a("\tjne Lci_b")
+    for c, col in ((0, "w"), (1, "b")):
+        o = 1 - c
+        T = "Lci_%s" % col
+        a(T + ":")
+        a("\tmovl %d(a0),d2" % (B_KING + 4 * c))
+        a("\tlea _dir_between+119,a3")
+        a("\tsubl d2,a3")
+        a("\tmovl d2,d1")
+        shl2(a, "d1")
+        a("\tlea 0(a0,d1),a4")
+        a("\tlea 194(a4),a4")
+        a("\tmoveq #%d,d0" % (8 * o + 1))
+        contact = []
+        for i, off in enumerate((15, 17) if c == 0 else (-15, -17)):
+            a("\tcmpb %d(a4),d0" % (4 * off + 1))
+            a("\tjeq %s_p%d" % (T, i))
+            a("%s_p%dx:" % (T, i))
+            contact.append(("p%d" % i, off))
+        a("\ttstb %d(a0)" % (B_COUNT + 4 * (8 * o + 2) + 3))
+        a("\tjeq %s_s" % T)
+        a("\taddqw #1,d0")
+        for i, off in enumerate(KNIGHT):
+            a("\tcmpb %d(a4),d0" % (4 * off + 1))
+            a("\tjeq %s_n%d" % (T, i))
+            a("%s_n%dx:" % (T, i))
+            contact.append(("n%d" % i, off))
+        a(T + "_s:")
+        a("\tmovl d1,a4")
+        a("\tlea %d(a0),a2" % (B_PLIST + 64 * o))
+        a("\tmovw %d(a0),d5" % (B_PCOUNT + 4 * o + 2))
+        a("\tsubqw #1,d5")
+        a("\tlea 194(a0),a0")
+        a(T + "_l:")
+        a("\tmovl (a2)+,d1")
+        a("\tmovb 0(a3,d1),d0")
+        a("\tdbne d5,%s_l" % T)
+        a("\tjeq Lci_end")
+        shl2(a, "d1")
+        a("\tmovl d1,d2")
+        a("\tmovw 0(a0,d1),d6")
+        a("\tandw #7,d6")
+        a("\tsubqw #3,d6")
+        a("\tcmpw #2,d6")
+        a("\tjhi %s_x" % T)
+        a("\textw d0")
+        a("\tcmpw #2,d6")
+        a("\tjeq %s_k" % T)
+        a("\tbtst #0,d0")
+        a("\tjeq %s_o" % T)
+        a("\tmovw d0,d1")
+        a("\taddqw #1,d1")
+        a("\tcmpw #2,d1")
+        a("\tjls %s_o" % T)
+        a("\ttstw d6")                              # a diagonal: a bishop
+        a("\tjne %s_x" % T)
+        a("\tjra %s_k" % T)
+        a(T + "_o:")
+        a("\ttstw d6")                              # a rank or a file: a rook
+        a("\tjeq %s_x" % T)
+        a(T + "_k:")
+        shl2(a, "d0")
+        a("\tmovl a4,d1")
+        a(T + "_1:")
+        a("\taddw d0,d1")
+        a("\tmovw 0(a0,d1),d6")
+        a("\tjeq %s_1" % T)
+        a("\tcmpw d2,d1")
+        a("\tjeq %s_c" % T)
+        a("\tcmpw #8,d6")
+        a("\t%s %s_x" % ("jhi" if c == 0 else "jcs", T))
+        a("\tmovl d1,d6")                           # our own piece: the slider must be the next
+        a(T + "_2:")
+        a("\taddw d0,d1")
+        a("\ttstw 0(a0,d1)")
+        a("\tjeq %s_2" % T)
+        a("\tcmpw d2,d1")
+        a("\tjne %s_x" % T)
+        a("\tlsrw #2,d6")
+        a("\tmovl d6,12(a1,d4)")
+        a("\tasrw #2,d0")
+        a("\textl d0")
+        a("\tmovl d0,44(a1,d4)")
+        a("\taddqw #4,d4")
+        a(T + "_x:")
+        a("\tdbra d5,%s_l" % T)
+        if c == 0:
+            a("Lci_end:")
+            a("\tmovl d3,(a1)")
+            a("\tlsrw #2,d4")
+            a("\tmovl d4,8(a1)")
+            a("\tmoveml (a7)+,#<a2,a3,a4,d2,d3,d4,d5,d6>")
+            a("\trts")
+        else:
+            a("\tjra Lci_end")
+        a(T + "_c:")
+        a("\taddqw #1,d3")
+        a("\tlsrw #2,d1")
+        a("\tmovl d1,4(a1)")
+        a("\tjra %s_x" % T)
+        for tag, off in contact:
+            a("%s_%s:" % (T, tag))
+            a("\taddqw #1,d3")
+            a("\tmoveq #%d,d6" % off)
+            a("\taddl d2,d6")
+            a("\tmovl d6,4(a1)")
+            a("\tjra %s_%sx" % (T, tag))
+    return "\n".join(L) + "\n"
+
+
 ROUTINES = {"seege": seege, "gencap": gencap, "qsearchtt": qsearchtt, "attacked": attacked, "givescheck": giveschk,
-            "enprise": enprise, "legalnic": legalnic, "makemove": makemove, "legalfilt": legalfilt}
+            "enprise": enprise, "legalnic": legalnic, "makemove": makemove, "legalfilt": legalfilt,
+            "checkinfo": checkinfo}
 # text behind a translated routine of the same file
 APPEND = {"sortstable": pickstable}
