@@ -82,7 +82,7 @@ profile() {
 
 # the speed steps of 24 Dec 2026 (core.asm describes each); without FZKP, which only the ZX Spectrum 128K has room for
 MSXSPEED="-DFEVK=1 -DFZKP=0 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -DFPKA=1 -DFRI1=1"
-MSXSPEED="$MSXSPEED -DFDP1=1 -DFABR=1 -DFCKR=1 -DFPK2=1 -DFSOD=1 -DFNXF=1 -DFRI2=1 -DFGNQ=1 -DFRIN=1 -DFSGJ=1"
+MSXSPEED="$MSXSPEED -DFDP1=1 -DFABR=1 -DFCKR=1 -DFPK2=1 -DFSOD=1 -DFNXF=1 -DFRI2=1 -DFGNQ=1 -DFRIN=1 -DFSGJ=1 -DFTHM=1"
 
 profile xaver1.bin -DXV=1
 profile xaver2.bin -DXV=2
