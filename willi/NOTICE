@@ -35,7 +35,7 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
    programs were only ever run as black boxes. Compilers and assemblers (NeXT cc, the Diab D-CC,
    GNU binutils) are used as tools; nothing of theirs is in these files.
 
-6. The network of Willi II.5 light
+6. The network of Willi IV NN64 (called "Willi II.5 light" while it was tested)
 
    c/net_weights.h holds the weights of the small network that evaluates positions in CalcSim
    Chess Amiga 500 (option Net). The project trained them itself. They were first trained on

@@ -1,11 +1,11 @@
 /*
  * a500.c -- CalcSim Chess Amiga 500: Willi at the AmigaDOS CLI of an Amiga 500 (Kickstart 1.3,
- * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi II.5 light.
+ * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi IV NN64 (version.h).
  *
  * The engine is the tree's own (c/), built for the 68000 with its 68000 routines (m68k/68000),
  * in the light profile that c/config.h gives a 68000 build: the Willi III tree, whose full
  * profile needs a continuation-history table of 1,179,648 bytes, more than the machine's whole
- * megabyte. Willi II.5 light is that profile with seven machine defaults of this program: the
+ * megabyte. Willi IV NN64 is that profile with seven machine defaults of this program: the
  * quiescence search probes and stores the transposition table (QSearchTT), a stored search bound
  * takes the static evaluation's place in the pruning rules (TTEval), a piece en prise spares
  * only the moves that answer the threat (GradedThreats), far below alpha next to the horizon the
@@ -1376,8 +1376,8 @@ int main(int argc, char **argv)
      * +96.8 Elo [+92.4, +101.3] (CHANGELOG.md, Willi II.4 light). */
     search_options.razoring = 1;
     eval_second_fit = 1;
-    /* Willi II.5 light (24 Dec 2026): the network in the hand-set evaluation's place (c/net.c;
-     * CHANGELOG.md, Willi II.5 light). The bench and benchnodes lines of this program are its own
+    /* Willi IV NN64 (24 Dec 2026): the network in the hand-set evaluation's place (c/net.c;
+     * CHANGELOG.md, Willi IV NN64). The bench and benchnodes lines of this program are its own
      * (tests/signatures.json). */
     eval_net = 1;
     search_options.net_margins = 1; /* and the pruning constants fitted with it (c/tune.h) */

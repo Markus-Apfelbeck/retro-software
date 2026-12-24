@@ -11,17 +11,23 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
-## Willi II.5 light, 24 Dec 2026
+## Willi IV NN64, CalcSim Chess Amiga 500 2026.10, 24 Dec 2026
 
-Willi II.5 light is the engine of CalcSim Chess Amiga 500: Willi II.4 light with a **network** in the place of the hand-set
+Willi IV NN64 is the engine of CalcSim Chess Amiga 500 2026.10 (`amiga/images/calcsim-chess-a500-2026.10.adf`): Willi II.4 light with a **network** in the place of the hand-set
 evaluation (options Net and NetMargins, on in that program only), and much faster routines for the 68000. All other profiles search as before,
 node for node.
 
+- **The name:** NN64 stands for a small neural network with 64 sums for each side. The engine was tested as **"Willi II.5 light, test version"**;
+  since then only the name, the title picture and the page of keys have changed. The search is the same, node for node.
+- **Against Quirkafleeg A500 0.9**, 15 s a move, on the emulated Amiga 500 with 1 MB and Kickstart 1.3, opening books and thinking on the
+  opponent's time off, registered before the first game: [TO FILL BEFORE THE RELEASE: RESULT-800] [TO FILL BEFORE THE RELEASE: INTERVAL-800] in 800 games; the first 500 alone
+  [TO FILL BEFORE THE RELEASE: RESULT-500] [TO FILL BEFORE THE RELEASE: INTERVAL-500]. On the opening lines of those 500 games 2026.7 scored [TO FILL BEFORE THE RELEASE: RESULT-2026.7]
+  [TO FILL BEFORE THE RELEASE: INTERVAL-2026.7]; 2026.9 scored [TO FILL BEFORE THE RELEASE: RESULT-2026.9] [TO FILL BEFORE THE RELEASE: INTERVAL-2026.9] in [TO FILL BEFORE THE RELEASE: GAMES-2026.9] games.
 - **The network:** 768 inputs, 64 sums for each side, clipped, squared and weighted (`README.md`, "The network"). It was trained first on
   500,000 games of the project's engine Simon against itself, then on positions from games of Simon and Willi
   **with scores computed by Stockfish 19**, run as a separate program (`NOTICE`, section 6).
 - **Against the engine of 2026.7 and 2026.9 in self-play at equal 68000 time:** +439.6 Elo [+416.1, +466.1], 2,000 games. Willi II.4 light searched 3,500 nodes a move and
-  Willi II.5 light 4,590, from their clocks a node on m68k-run's exact 68000 model by the least favourable game phase. This is a gain over the
+  Willi IV NN64 4,590, from their clocks a node on m68k-run's exact 68000 model by the least favourable game phase. This is a gain over the
   version before in games between the two; it is not a rating gain against other programs.
 - **What each step gave** (2,000 games each at equal 68000 time, 95 % intervals): 32 sums in the place of 16 +88.2 [+74.2, +102.5]; squared
   sums with the Stockfish step +40.0 [+26.4, +53.7]; 64 sums in the place of 32 +50.4 [+37.5, +63.4]; 5.5 million scored positions in the place
@@ -40,6 +46,9 @@ node for node.
 - **The level is a limit:** the time of a move counts from Return or the click to the answer, the drawing between them included, and the
   search ends 0.24 s before the level, for the nodes until its next look at the clock and the entry of the answer. Until 2026.9 the level
   was the search's alone and a move took up to 0.14 s more than it.
+- **ROMs:** it starts on Kickstart 1.3 and on KickSlopStart. It does not start on the AROS ROM, which leaves too little of the megabyte.
+- **Signatures:** "Willi IV NN64" (`tests/signatures.json`), with the 256 KB table: bench d4 12,652 nodes 88469d2e, d8 211,744 b691cf83, benchnodes
+  5000 45,243 9610764d.
 - **Memory:** the program's variables are several hunks, and the program takes a smaller transposition table when 256 KB are not free.
 - `WILLI_NET=0` builds the engine without the network, for machines with 512 KB.
 
