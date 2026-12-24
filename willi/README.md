@@ -11,7 +11,7 @@ R800 (MSX).
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
 | CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi IV NN64, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
-| CalcSim Chess Falcon | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | 68030, 16 MHz | engine Willi II.4 light, as the Amiga 500's; `falcon/` (section "CalcSim Chess Falcon") |
+| CalcSim Chess Falcon | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | 68030, 16 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `falcon/` (section "CalcSim Chess Falcon") |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
 The current version is **Willi III.3** (`CHANGELOG.md`): the full profile for the 68020 and later;
@@ -361,7 +361,7 @@ the project's challenge site.
 
 `falcon/` builds **CalcSim Chess Falcon, engine Willi II.4 light**: `CHESS.PRG`, a program for TOS 4 and EmuTOS on an
 Atari Falcon030 with 4 MB of memory, and a 720 KB floppy that holds it. It is opened from the desktop. The engine has
-the Amiga 500 program's options and its table of 256 KB and searches the same nodes, with the routines for the 68030.
+the options of the Amiga 500's 2026.7 and 2026.9 and their table of 256 KB and searches the same nodes, with the routines for the 68030.
 It uses neither the DSP56001 nor a coprocessor.
 
 **The game** (`board68k/`) draws a board of 640 x 480 with fourteen colours and pieces of 48 x 48 drawn for it. It is
@@ -378,6 +378,10 @@ program file and compares its relocations with a second link at another address.
 system's own font while the game runs; none are in the program or on the floppy.
 
     python3 falcon/build.py        # build-falcon/CHESS.PRG and calcsim-chess-falcon.st
+
+`falcon/images/calcsim-chess-falcon-2026.1.st` is the released floppy, CalcSim Chess Falcon 2026.1, rebuilt byte for byte from the
+tree of its release. The engine's routines have changed since, so this tree builds other bytes of the same search; `build.sh` checks
+the search and the game, and the released floppy against `falcon/images/SHA256SUMS`.
 
 ## Versions and signatures
 

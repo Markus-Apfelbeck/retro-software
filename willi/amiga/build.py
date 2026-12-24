@@ -65,7 +65,7 @@ def compile_all(cc, d, target):
     """The objects of one target ("amiga" or "m68k"): engine, routines, front end, library."""
     os.makedirs(d, exist_ok=True)
     amiga = target == "amiga"
-    defs = ["-DWILLI_M68K_HZ=7000000ul"] + (["-DWILLI_AMIGA", "-DWILLI_SYS_EXTERN"] if amiga else [])
+    defs = ["-DWILLI_M68K_HZ=7000000ul"] + (["-DWILLI_AMIGA", "-DWILLI_SYS_EXTERN", "-DWILLI_CLOCK_EXTERN"] if amiga else [])
     cflags = [cc] + ENGINE_FLAGS + run.COMMON + SECTIONS + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
                                                  "-I" + HERE] + defs
     jobs = []
