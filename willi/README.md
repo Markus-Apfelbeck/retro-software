@@ -40,8 +40,11 @@ tests/              signatures.json (the versions' signatures), check.py, the pe
 tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
                     for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py;
                     elf2hunk.py (an ELF to an AmigaOS load file) and mkadf.py (an AmigaDOS disk)
-amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn board (view.c, screen.c, the
-                    pieces in pieces.h and pieces.py, screen_script.c for the tests), the AmigaOS layer
+front/              what the drawn boards share, without a call of any machine: opening names, gambits and
+                    the lesson (front.c, openings.txt, gambits.txt), all texts in one table (text.h), the
+                    pieces, letters, sounds, tune and title picture as recipes (pieces.py, sounds.py, title.py)
+amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn board (view.c, gfx.c, menu.c,
+                    screen.c, screen_script.c for the tests), sounds (sound.c), the intro (intro.c), the AmigaOS layer
                     (amigaos.s, amigaos.c), the linker script, build.py (program and disk) and test.py
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
                     ABI.md (the routines' C and register entries)
@@ -216,19 +219,29 @@ screen is the same, character for character).
 
 **Playing.** The disk starts `willi board`, a drawn board on a screen of its own: the engine plays Black,
 15 s a move. A click on a piece and a click on its square make a move; a pawn on the last rank is offered
-its four pieces; "New game" starts again. `willi play` is the same game with a printed board. In both,
+its four pieces. The menu (the button, the right mouse button or Tab; cursor keys and Return) has new games, a move
+taken back, the level, gambits, sound, the tune, colours, the board turned and the keys. `willi play` is the same game with a printed board. In both,
 moves are typed as `e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
-`fen FEN`, `engine white|black|none`, `time S`, `depth D`, `position`, `board` and `quit`. The
+`new white|black|two`, `back`, `gambits off|sometimes|often`, `sound on|off`, `music on|off`,
+`colours midnight|walnut`, `flip`, `fen FEN`, `engine white|black|none`, `time S`, `depth D`, `position`, `board` and `quit`. The
 program announces checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient
 material. The printed board shows White's pieces as capitals and Black's as small letters in inverse video.
 The disk runs on Kickstart 1.3 and on KickSlopStart, the free Kickstart. At the CLI, `willi bench D`, `willi benchnodes N`, `willi nps S [-b]` and `willi mem` measure. The program
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
 
-The drawn board's screen takes 31 KB of chip memory while it stands. It costs the search no time that can be
-measured: 30 s from the start position gave 6,912 nodes on KickSlopStart and 6,880 on Kickstart 1.3, with it
-and without it. The whole board is drawn in 0.33 s and 0.18 s, a square with its piece in 6 ms and 4 ms (22 Dec
-2026, on the A500 model; the drawing measured with a test program of the same calls).
+The drawn board has sixteen colours and takes 40 KB of chip memory while it stands, the sounds 15 KB. Nothing moves and no
+handler runs while the engine thinks; a sound that has begun is played by Paula alone. The figures are in `CHANGELOG.md`.
+
+**Gambits.** `front/gambits.txt` has 30 gambits with what is given and what is gained. Each line was checked with
+Stockfish 19 (`front/score_gambits.py`, `front/gambits-scores.txt`): none leaves its side worse than 0.90 pawns behind.
+The menu shows each on the board step by step, and a lesson explains what a gambit is. With "Willi plays
+gambits" on, the engine opens with one where the game lets it, in one game of four or in three of four. It is off
+as delivered.
+
+**The start.** The disk runs `c/intro`, which shows the title and plays the tune while it reads `c/willi.pak`, the
+packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 21.0 s after power-on on
+Kickstart 1.3, 23.0 s without the intro and with the smaller program of 23 Dec 2026; on KickSlopStart 26.0 s and 22.5 s.
 
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of

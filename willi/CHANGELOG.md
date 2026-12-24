@@ -11,6 +11,21 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Front end of CalcSim Chess Amiga 500, 24 Dec 2026
+
+Same nodes: the search and the evaluation are untouched, the signatures are the engine's.
+
+- **A new board**, 320 x 256 in sixteen colours, with own pieces lit from the side, the last move, the legal squares of
+  a chosen piece, check, both clocks, the moves in chess notation, the men taken, the score with its depth and the opening's name. Two sets
+  of colours, "midnight" and "walnut". A piece glides to its square; a typed move stands at once.
+- **A menu** for everything the program can do, by mouse and by keys. Commands and the mailbox stay as they were; new
+  commands are listed in `amiga/a500.c`.
+- **Sounds** for a move, a capture, castling, promotion, check and mate, and a tune, all computed by `front/sounds.py`.
+- **An intro** over the loading time.
+- **Gambits**: 30 lines with their ideas, a lesson, and an engine that plays them when asked to.
+- **After every key** only what has changed is drawn, so lines typed fast are read as fast as before.
+- The texts of the board are in one table (`front/text.h`), ready for other languages.
+
 ## Willi III.3, 22 Dec 2026
 
 Willi III.3 changes the full profile, the default for the 68020 and later and for hosts: the four
