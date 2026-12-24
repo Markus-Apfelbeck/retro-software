@@ -1200,12 +1200,15 @@ static void board_loop(void)
             }
         } else if (e.kind == EV_SQUARE) {
             int sq = SQ(e.value & 7, e.value >> 3), p = SQUARES(&board)[sq];
+            int own = !over && p != EMPTY && COLOUR(p) == board.side;
+            if (selected == NO_SQ && !own)
+                continue;                       /* a click that chooses nothing leaves the typed line alone */
             typed[n = 0] = 0;
             if (over || sq == selected)
                 selected = NO_SQ;
-            else if (p != EMPTY && COLOUR(p) == board.side)
+            else if (own)
                 selected = sq;
-            else if (selected != NO_SQ) {
+            else {
                 move[0] = (char)('a' + FILE_OF(selected));
                 move[1] = (char)('1' + RANK_OF(selected));
                 move[2] = (char)('a' + FILE_OF(sq));
