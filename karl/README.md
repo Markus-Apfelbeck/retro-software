@@ -20,7 +20,7 @@ had before (`make NET=`), it searches Willi III.3's tree, node for node.
 | `tests/` | the signatures, the comparison of assembly and C, and the planted faults |
 | `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts; the network's data (`netdata.c`) and training (`nettrain.c`) |
 
-**The first version, CalcSim Chess Windows NT 2026.1 with the engine Karl I, is prepared and not released yet.** The versions are in
+**The first version, CalcSim Chess Windows NT 2026.1 with the engine Karl I NN16, is prepared and not released yet.** The versions are in
 `CHANGELOG.md`. Its playing strength has not been measured, and it has run on an emulated PC only.
 
 | Target | Status |

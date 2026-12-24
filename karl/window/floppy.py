@@ -5,11 +5,13 @@ A FAT12 volume as MS-DOS formats it (80 tracks, 2 sides, 18 sectors), written he
 programs always give the same image. The boot sector only says that the disk does not start a system. Our own code, MIT licence.
 """
 import pathlib
-import re
 import struct
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import version  # noqa: E402
+
 SECTOR, SECTORS, FAT_SECTORS, ROOT_ENTRIES = 512, 2880, 9, 224
 DATE = (2026 - 1980) << 9 | 12 << 5 | 24        # 24 Dec 2026, 12:00
 TIME = 12 << 11
@@ -18,9 +20,8 @@ DATA = 1 + 2 * FAT_SECTORS + ROOT_ENTRIES * 32 // SECTOR
 
 def text(path):
     """A text file with the release's name in it, lines ended as Notepad wants them."""
-    names = dict(re.findall(r'#define (\w+) "([^"]+)"', (HERE.parent / "version.h").read_text()))
     s = path.read_text(encoding="ascii")
-    for name, value in names.items():
+    for name, value in version.words().items():
         s = s.replace("@%s@" % name, value)
     return s.replace("\n", "\r\n").encode("ascii")
 

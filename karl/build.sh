@@ -30,7 +30,8 @@ set -eu
 cd "$(dirname "$0")"
 CC=${CC:-cc}
 CC32=${CC32:-$CC}       # the compiler for the 32-bit build, if it is another one
-NAME=$(sed -n 's/^#define ENGINE "\(.*\)".*/\1/p' version.h)     # what the program calls itself
+NAME=$(python3 -I -B version.py ENGINE)     # what the program calls itself,
+OLD=$(python3 -I -B version.py SEARCH)      # and with the evaluation before the network
 NOW="Karl"              # its search in tests/signatures.json
 START="Willi III.3"     # the version whose search it started from
 BEFORE="Karl before the network"    # that search in Karl's sources, in tests/signatures.json
@@ -119,12 +120,12 @@ python3 -I -B tools/p6sim_test.py build-check/p6sim > build-check/p6sim.txt || {
 echo "p6sim: $(grep -c '^ok' build-check/p6sim.txt) loops within the manual's rules"
 
 make -s -C ../willi CC="$CC" B=../karl/build-willi CFLAGS="$STRICT"
-dialogue() {    # dialogue BUILD_DIR REFERENCE ITS_NAME
-  python3 -I -B test_uci.py "$1/karl" "$NAME" "$2" "$3" "$1/dialogue.txt" > "$1/uci.txt" || { cat "$1/uci.txt"; exit 1; }
+dialogue() {    # dialogue BUILD_DIR NAME REFERENCE ITS_NAME
+  python3 -I -B test_uci.py "$1/karl" "$2" "$3" "$4" "$1/dialogue.txt" > "$1/uci.txt" || { cat "$1/uci.txt"; exit 1; }
   tail -1 "$1/uci.txt"
 }
-dialogue build build-64/karl "$NAME"
-dialogue build-own build-willi/willi "$START"
+dialogue build "$NAME" build-64/karl "$NAME"
+dialogue build-own "$OLD" build-willi/willi "$START"
 echo "karl: $NAME ($(wc -c < build/karl) bytes, 32 bits) uses no MMX or SSE; with its earlier evaluation it searches as $START"
 
 # the window's game: notation, the ends of a game, taking back; without a window, on this host

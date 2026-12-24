@@ -17,6 +17,7 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "The CalcSim project"
             VALUE "FileDescription", NAME
+            VALUE "Comments", "Engine: " ENGINE
             VALUE "FileVersion", VERSION
             VALUE "InternalName", "cschess"
             VALUE "LegalCopyright", "2026, the CalcSim project. MIT licence."

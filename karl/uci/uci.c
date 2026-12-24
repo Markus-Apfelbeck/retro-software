@@ -281,7 +281,12 @@ int uci_loop(void)
     set_fen(&b, START_FEN);
     while (input_line(line, sizeof line)) {
         if (strcmp(line, "uci") == 0) {
-            printf("id name %s\nid author the CalcSim project\n", ENGINE);
+#ifdef KARL_NET
+            printf("id name %s\n", ENGINE);
+#else
+            printf("id name %s\n", SEARCH);
+#endif
+            printf("id author the CalcSim project\n");
             printf("option name Hash type spin default %d min 1 max 256\n", KARL_TT_MB);
 #ifdef KARL_TT_KB
             printf("option name HashKB type spin default %d min 32 max 262144\n", KARL_TT_KB);

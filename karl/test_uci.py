@@ -8,7 +8,7 @@
 Both programs get the same lines through a pipe. Their answers must agree line for line, apart from the
 name, times and the process number: the same options, iterations, scores, nodes and moves. The positions have castling, en passant,
 promotion, mate, stalemate and a long game behind them. PROGRAM must also
-  - give NAME as its name, as REFERENCE gives REFERENCE_NAME ("-": the name in version.h);
+  - give NAME as its name, as REFERENCE gives REFERENCE_NAME ("-": the engine's name in version.h);
   - take lines that end in CR LF, as Windows programs send them;
   - keep a time limit;
   - obey while it thinks: answer "isready", end at "stop", give the move of an endless search only when asked, and keep the
@@ -135,8 +135,10 @@ def main():
     if len(sys.argv) not in (5, 6):
         raise SystemExit(__doc__)
     program, name, reference, reference_name = sys.argv[1:5]
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "version.h")) as f:
-        now = re.search('#define ENGINE "(.*)"', f.read()).group(1)
+    if "-" in (name, reference_name):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import version
+        now = version.words()["ENGINE"]
     name, reference_name = (now if n == "-" else n for n in (name, reference_name))
     fails = 0
 
