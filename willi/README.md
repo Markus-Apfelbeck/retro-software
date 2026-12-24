@@ -317,6 +317,8 @@ fit, the program takes a smaller one and says so on the bottom line. Where the b
 | Kickstart 1.3 | table 256 KB, opening book | table 128 KB, opening book |
 | KickSlopStart | table 256 KB, opening book | table 256 KB, opening book |
 
+The table holds for the start from the disk. On Kickstart 1.3 with two drives, `willi board` typed after `quit` finds room for the table of
+256 KB but not for the book, and the program says that; a new start from the disk brings the book back.
 What the smaller table costs in strength is not measured. The match above was played with one drive.
 
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
