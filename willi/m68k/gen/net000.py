@@ -18,7 +18,7 @@ def text(L, sums=16, ring=128, far=12):
     o = []
     a = o.append
     blocks = sums // 8                                  # of 16 bytes, both views together
-    place = {16: 6, 32: 7}[sums]                        # the shift from a ply to its place
+    place = {16: 6, 32: 7, 48: 8, 64: 8}[sums]                        # the shift from a ply to its place
     last = 16 * (blocks - 1)                            # where a3 stands in the sums after a step
     key, undo = L["B_KEY"], L["UNDO_SIZE"]
     a("| The network's evaluation for the 68000 (c/net.c); written by m68k/gen/net000.py; do not edit.")
@@ -187,7 +187,9 @@ def text(L, sums=16, ring=128, far=12):
 
     def half(first):
         for i in range(sums):
-            a("\tmovw #%d,d0" % ((first + i) * 256))
+            if first + i == 64:                         # an index register is a signed word: table 64 on, from there
+                a("\taddl #%d,a1" % (64 * 512))
+            a("\tmovw #%d,d0" % ((first + i) % 64 * 256))
             a("\tmoveb (a0)+,d0")
             a("\taddw d0,d0")
             a("\taddw 0(a1,d0),d1")

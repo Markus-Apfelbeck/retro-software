@@ -44,11 +44,12 @@ static const unsigned char net_offset[NET_H] = { NET_OFFSET };
 #define NET_LONGS (NET_H / 2)       /* the long words of both views */
 #define FAR_BACK 12                 /* the longest way back; a step that is made serves every later position below it */
 
-/* A ply's place: 64 bytes for 16 sums a view, 128 for 32, so that its address is a shift. */
+/* A ply's place: 64 bytes for 16 sums a view, 128 for 32, 256 for 48 and 64, so that its address is a shift. */
+#define PLACE_LONGS (NET_H == 16 ? 16 : NET_H == 32 ? 32 : 64)
 typedef struct {
     u32 key[2];                     /* the position whose sums it holds; 0, 0: none */
     u32 sum[NET_LONGS];             /* White's view, then Black's */
-    u32 free[NET_LONGS - 2];
+    u32 free[PLACE_LONGS - 2 - NET_LONGS];
 } NetPlace;
 
 /* The ring, and the tables made from the weights once; not static: m68k/68000/net.s works on them. */
