@@ -31,7 +31,7 @@ node for node.
   hand-set evaluation, 2,000 games at equal nodes; a node takes 2 % fewer clocks with them.
 - **What gave nothing:** a table of 512 KB, output weights 15 % larger, shares 0.3, 0.5 and 0.9, a second seed.
 - **The 68000 routines** for the exchange test, captures, attack and check tests, make and unmake, the legality filter and the quiet stage are
-  written anew: 16,739, 15,287 and 14,504 clocks a node with 24 to 11, 10 to 7 and 6 to 0 points of game phase, where the released 2026.9 takes 21,974,
+  written anew: 16,415, 14,876 and 14,096 clocks a node with 24 to 11, 10 to 7 and 6 to 0 points of game phase, where the released 2026.9 takes 21,974,
   20,218 and 21,789 without a network (depth 3).
 - **The level is a limit:** the time of a move counts from Return or the click to the answer, the drawing between them included, and the
   search ends 0.24 s before the level, for the nodes until its next look at the clock and the entry of the answer. Until 2026.9 the level
