@@ -238,6 +238,9 @@ Stockfish 19 (`front/score_gambits.py`, `front/gambits-scores.txt`): none leaves
 The menu shows each on the board step by step, and a lesson explains what a gambit is. With "Willi plays
 gambits" on, the engine opens with one where the game lets it, in one game of four or in three of four. It is off
 as delivered.
+Played at every chance, against the same engine without gambits, it scored 48.4 % (+-1.9, 2,000 games of 2,800 to 4,200 nodes
+a move on a host, no book). In those games only three of the 30 came about to their end: the Queen's Gambit, the Blackmar-Diemer
+Gambit and the Budapest Gambit.
 
 **The start.** The disk runs `c/intro`, which shows the title and plays the tune while it reads `c/willi.pak`, the
 packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 21.0 s after power-on on
