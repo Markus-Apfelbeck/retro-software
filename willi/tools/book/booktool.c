@@ -59,6 +59,7 @@ static int pack(const char *out)
     char line[200];
     static int count[10001];
     static unsigned char file[BOOK_BYTES];
+    BookSum sum = { 0, 0 };
     long size;
     int n = 0, p = 0, i, k, b;
     FILE *f;
@@ -129,7 +130,7 @@ static int pack(const char *out)
     if (fread(file, 1, (size_t)size, f) != (size_t)size)
         return 1;
     fseek(f, 14L, SEEK_SET);
-    put(f, book_sum(file + 16, size - 16), 2);
+    put(f, book_sum(file + 16, size - 16, &sum), 2);
     return fclose(f) != 0;
 }
 

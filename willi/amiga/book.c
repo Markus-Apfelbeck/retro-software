@@ -23,6 +23,9 @@
  * Every word of it stands at an even address: GCC 14 for the 68000 reads two neighbouring bytes as one word,
  * and at an odd address the 68000 answers that with an address error.
  *
+ * In memory the part after the header lies in pages of 2 KB, taken one by one: beside the screen and the table an A500 has
+ * enough free memory for the book, but with KickSlopStart only in pieces of up to 11 KB.
+ *
  * It takes its memory last, after the screen and the table. Without the file, or without room for it, the
  * program plays without a book and says so (a500.c, cmd_play()).
  *
@@ -47,9 +50,11 @@
 #define MOST 10000                      /* positions, and moves, a book may have */
 #define BOOK_LAST 20                    /* the longest line of the book ends before this move of a game */
 
-static const unsigned char *book;       /* the file after its header, or 0 */
+#define PAGE 2048                       /* even, so that no word lies across two pages */
+#define PAGES ((int)((BOOK_BYTES - HEADER + PAGE - 1) / PAGE))
+static const unsigned char *page[PAGES];        /* the file after its header; the first is 0 without a book */
 static int book_n, book_positions;
-static const unsigned char *book_low, *book_list;      /* the positions' bytes, and the moves */
+static long book_low, book_list;        /* where the positions' bytes and the moves begin */
 static u32 state = 2463534242u;         /* xorshift32's (Marsaglia, J. Stat. Software 8/14, 2003) */
 static int seeded;
 
@@ -67,21 +72,22 @@ static long book_bytes(const unsigned char *h)
     return book_n && bytes <= BOOK_BYTES - HEADER ? bytes : 0;
 }
 
-static void book_at(const unsigned char *p)
+static void book_parts(void)
 {
-    book = p;
-    book_low = p + BUCKETS + 2L * book_positions;
+    book_low = BUCKETS + 2L * book_positions;
     book_list = book_low + ((book_positions + 1) & ~1);
 }
 
-u32 book_sum(const unsigned char *p, long bytes)
+static u32 at8(long at) { return page[at / PAGE][at % PAGE]; }
+static u32 at16(long at) { return get16(page[at / PAGE] + at % PAGE); }
+
+u32 book_sum(const unsigned char *p, long bytes, BookSum *sum)
 {
-    u32 a = 0, b = 0;
     for (; bytes > 0; bytes -= 2, p += 2) {
-        a += get16(p);
-        b += a;
+        sum->a += get16(p);
+        sum->b += sum->a;
     }
-    return (b ^ b >> 16) & 0xffff;
+    return (sum->b ^ sum->b >> 16) & 0xffff;
 }
 
 #ifdef WILLI_BOOK_LINKED
@@ -91,19 +97,22 @@ extern const unsigned char willi_book_data[];
 int book_open(const char *path)
 {
     long bytes = book_bytes(willi_book_data);
+    BookSum sum = { 0, 0 };
+    int i;
     (void)path;
-    book = 0;
-    if (!bytes || book_sum(willi_book_data + HEADER, bytes) != get16(willi_book_data + 14)) {
-        book_n = 0;
+    if (!bytes || book_sum(willi_book_data + HEADER, bytes, &sum) != get16(willi_book_data + 14)) {
+        book_close();
         return BOOK_BAD;
     }
-    book_at(willi_book_data + HEADER);
+    for (i = 0; i < PAGES; i++)
+        page[i] = willi_book_data + HEADER + (long)i * PAGE;
+    book_parts();
     return BOOK_OPEN;
 }
 
 void book_close(void)
 {
-    book = 0;
+    page[0] = 0;
     book_n = 0;
 }
 
@@ -145,8 +154,7 @@ static void room_give(unsigned char *p, long n) { (void)n; free(p); }
 static long questions(long window) { return window; }
 #endif
 
-static unsigned char *room;
-static long room_size;
+static long page_size(long rest) { return rest < PAGE ? rest : PAGE; }
 
 static int read_all(File f, unsigned char *to, long n)
 {
@@ -162,14 +170,24 @@ static int read_book(File f)
 {
     unsigned short words[HEADER / 2];
     unsigned char *head = (unsigned char *)words;
-    if (!read_all(f, head, HEADER) || (room_size = book_bytes(head)) == 0)
+    BookSum sum = { 0, 0 };
+    u32 is = 0;
+    long rest;
+    int i;
+    if (!read_all(f, head, HEADER) || (rest = book_bytes(head)) == 0)
         return BOOK_BAD;
-    room = room_take(room_size);
-    if (!room)
-        return BOOK_NO_ROOM;
-    if (!read_all(f, room, room_size) || book_sum(room, room_size) != get16(head + 14))
+    for (i = 0; rest > 0; i++, rest -= PAGE) {
+        unsigned char *p = room_take(PAGE);
+        if (!p)
+            return BOOK_NO_ROOM;
+        page[i] = p;
+        if (!read_all(f, p, page_size(rest)))
+            return BOOK_BAD;
+        is = book_sum(p, page_size(rest), &sum);
+    }
+    if (is != get16(head + 14))
         return BOOK_BAD;
-    book_at(room);
+    book_parts();
     return BOOK_OPEN;
 }
 
@@ -185,17 +203,19 @@ int book_open(const char *path)
         file_close(f);
     }
     questions(was);
-    if (!book)
+    if (is != BOOK_OPEN)
         book_close();
     return is;
 }
 
 void book_close(void)
 {
-    if (room)
-        room_give(room, room_size);
-    room = 0;
-    book = 0;
+    int i;
+    for (i = 0; i < PAGES; i++) {
+        if (page[i])
+            room_give((unsigned char *)page[i], PAGE);
+        page[i] = 0;
+    }
     book_n = 0;
 }
 #endif
@@ -258,19 +278,19 @@ u32 book_key(const Board *b)
 u32 book_move(const Board *b)
 {
     u32 moves[MAX_MOVES], fits[4], weight[4], sum = 0, key, r;
-    const unsigned char *bucket, *high, *low, *move;
+    long bucket, high, low, move;
     int left, count = 0, n, k = 0, i;
-    if (!book || b->fullmove > BOOK_LAST)
+    if (!page[0] || b->fullmove > BOOK_LAST)
         return 0;
     key = book_key(b) >> 2;
-    bucket = book + (key >> 22) * 4;
-    high = book + BUCKETS + 2 * get16(bucket);
-    low = book_low + get16(bucket);
-    move = book_list + 2 * get16(bucket + 2);
+    bucket = (long)(key >> 22) * 4;
+    high = BUCKETS + 2 * (long)at16(bucket);
+    low = book_low + (long)at16(bucket);
+    move = book_list + 2 * (long)at16(bucket + 2);
     key &= 0x3fffff;
-    for (left = (int)(get16(bucket + 4) - get16(bucket)); left > 0; left--, high += 2, low++) {     /* about 15 */
-        count = (*low & 3) + 1;
-        if ((get16(high) << 6 | *low >> 2) == key)
+    for (left = (int)(at16(bucket + 4) - at16(bucket)); left > 0; left--, high += 2, low++) {     /* about 15 */
+        count = (int)(at8(low) & 3) + 1;
+        if ((at16(high) << 6 | at8(low) >> 2) == key)
             break;
         move += 2 * count;
     }
@@ -278,7 +298,7 @@ u32 book_move(const Board *b)
         return 0;
     n = gen_legal((Board *)b, moves);
     for (; count > 0; count--, move += 2) {
-        u32 rec = get16(move);
+        u32 rec = at16(move);
         int from = SQ((int)(rec >> 10) & 7, (int)(rec >> 13)), to = SQ((int)(rec >> 4) & 7, (int)(rec >> 7) & 7);
         for (i = 0; i < n; i++)
             if (M_FROM(moves[i]) == from && M_TO(moves[i]) == to && !M_PROMO(moves[i])) {
