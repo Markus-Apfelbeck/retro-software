@@ -22,8 +22,8 @@ the network's sums a side.
   the evaluation before it, with Willi III.3's nodes. The UCI options of the terms that the network replaced are gone.
 - **Won endings against a bare king are won.** Played from 719 positions with the pawn on the seventh rank, at 30,000 nodes a move, two ended
   in a draw by the fifty-move rule: Karl's own evaluation, which it keeps for a bare king, put the pawn above the queen
-  and hardly asked the king to come nearer. Both are changed (`net/net.c`), and `tests/endings.py` plays such endings. No
-  bench line changes.
+  and hardly asked the king to come nearer. Both are changed (`net/net.c`), and `tests/endings.py` plays such endings. Of
+  the 24 bench lines only two that search far more nodes than the program does by itself meet a bare king and change.
 - **Own sources.** The C, the UCI program and the tests are in this folder; Willi's 68000 routines and the settings for
   other machines are left out. The same nodes.
 - **Assembly for the Pentium Pro** (`p6/`): the exchange evaluation, the test for attacked pieces, the attack test, the
