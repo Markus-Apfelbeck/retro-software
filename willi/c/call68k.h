@@ -12,7 +12,7 @@
 #define WILLI_CALL68K_H
 
 #if defined(ASM68K) && !defined(ASM68K_CHECK) && defined(WILLI_FIXED_OPTIONS) && defined(__GNUC__) \
-    && (defined(__mc68000__) || defined(mc68000)) && !defined(__mc68020__)
+    && (defined(__mc68000__) || defined(mc68000)) && defined(ASM68K_SET68000)
 
 #define WILLI_CALL68K
 #define CALL68K(routine, b, x0, x1) __extension__ ({ \

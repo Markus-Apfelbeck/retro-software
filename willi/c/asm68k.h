@@ -21,7 +21,8 @@
  *   ASM68K_LEGALNIC    legal_not_in_check  legalnic.s (68000 instructions in both sets; needs
  *                                          ASM68K_ATTACKED)
  *   ASM68K_LEGALFILT   legal_filter        legalfilt.s (68000 instructions in both sets)
- *   ASM68K_SORT        the picker's sort   sortstable.s (68000 instructions in both sets)
+ *   ASM68K_SORT        the picker's sort   sortstable.s (68000 instructions in both sets), and in the 68000
+ *                                          set its single pick
  *   ASM68K_PICKCAP     the capture stage   pickcap.s (68000 instructions in both sets)
  *   ASM68K_PICKQUIET   the quiet stage     pickquiet.s (68000 instructions in both sets)
  *   ASM68K_MOBSCAN     the mobility scan   mobscan.s (68000 instructions in both sets)
@@ -33,6 +34,12 @@
  */
 #ifndef WILLI_ASM68K_H
 #define WILLI_ASM68K_H
+
+/* The 68000 set is the one of a compiler for the 68000 or 68010 (NeXT cc names no processor it could be told by). */
+#if !defined(__mc68020__) && !defined(__mc68030__) && !defined(__mc68040__) && !defined(__mc68060__) \
+    && !defined(NeXT) && !defined(__NeXT__)
+#define ASM68K_SET68000
+#endif
 
 #ifdef ASM68K
 #define ASM68K_GENCAP

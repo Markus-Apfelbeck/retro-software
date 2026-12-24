@@ -413,7 +413,7 @@ static WILLI_INLINE void pick(u32 *moves, int *scores, int n, int i)
 
 /* Selection that keeps the order of equal scores: the best remaining move is brought to
  * position i and the moves before it move up by one, so ties come out in list order. */
-static void pick_stable(u32 *moves, int *scores, int n, int i)
+static void pick_stable_c(u32 *moves, int *scores, int n, int i)
 {
     int j, b = i, bs = scores[i];
     /* the best score so far in a register (NeXT cc reloaded scores[b] every step) */
@@ -431,6 +431,29 @@ static void pick_stable(u32 *moves, int *scores, int n, int i)
         scores[i] = ts;
     }
 }
+
+#if defined(ASM68K_SORT) && defined(ASM68K_SET68000)
+void pick_stable_68k(u32 *moves, int *scores, int n, int i);
+#ifdef ASM68K_CHECK
+static void pick_stable(u32 *moves, int *scores, int n, int i)
+{
+    u32 cm[MAX_MOVES];
+    int cs[MAX_MOVES];
+    memcpy(cm, moves, n * sizeof *cm);
+    memcpy(cs, scores, n * sizeof *cs);
+    pick_stable_c(cm, cs, n, i);
+    pick_stable_68k(moves, scores, n, i);
+    if (memcmp(cm, moves, n * sizeof *cm) != 0 || memcmp(cs, scores, n * sizeof *cs) != 0) {
+        fprintf(stderr, "pick_stable: 68k and C differ, pick %d of %d\n", i, n);
+        abort();
+    }
+}
+#else
+#define pick_stable pick_stable_68k
+#endif
+#else
+#define pick_stable pick_stable_c
+#endif
 
 /*
  * The rest of a list in pick_stable() order at once: by score, highest first, equal scores in
@@ -452,7 +475,7 @@ static void sort_stable_c(u32 *moves, int *scores, int n)
     for (i = 0; i < n; i++)
         cm[i] = moves[i], cs[i] = scores[i];
     for (i = 0; i < n; i++)
-        pick_stable(cm, cs, n, i);
+        pick_stable_c(cm, cs, n, i);
 #endif
     for (w = 1; w < n; w *= 2) {
         for (lo = 0; lo < n; lo += 2 * w) {

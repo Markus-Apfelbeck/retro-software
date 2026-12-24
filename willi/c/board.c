@@ -755,7 +755,7 @@ static unsigned char saved[sizeof(Board)], by_asm[sizeof(Board)];
  */
 static void leave_out(Undo *u, int p, u32 value)
 {
-#if !defined(__mc68020__) && !defined(__mc68030__) && !defined(__mc68040__) && !defined(__mc68060__)
+#ifdef ASM68K_SET68000
     int c, v = u->captured;
     if (M_PROMO(u->move) || (M_FLAGS(u->move) & (F_EP | F_CASTLE)))
         return;                                     /* a record of the C */

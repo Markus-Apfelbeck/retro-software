@@ -5039,6 +5039,9 @@ def main_68000(m68k):
     for name, gen in native000.ROUTINES.items():
         with open(os.path.join(out, name + ".s"), "w") as f:
             f.write(check(gen()))
+    for name, gen in native000.APPEND.items():
+        with open(os.path.join(out, name + ".s"), "a") as f:
+            f.write(check(gen()))
 
 
 def main_68020(m68k):

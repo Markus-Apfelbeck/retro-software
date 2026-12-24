@@ -338,9 +338,6 @@ Lgc_piece:
 	jne Lgc_np
 	jmp (a6)
 Lgc_np:
-	movw d1,d4
-	lslw #7,d4
-	addw d1,d4
 	subqw #1,d0
 	jeq Lgc_knight
 	subqw #1,d0
@@ -352,92 +349,43 @@ Lgc_np:
 Lgc_king:
 	movw 4(a3),d0
 	btst d0,d6
-	jeq Lgc_king_0
-	movw #128,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #6,d0
-	movw d0,(a5)+
+	jne Lgc_king_0c
 Lgc_king_0:
 	movw -4(a3),d0
 	btst d0,d6
-	jeq Lgc_king_1
-	movw #-128,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #6,d0
-	movw d0,(a5)+
+	jne Lgc_king_1c
 Lgc_king_1:
 	movw 64(a3),d0
 	btst d0,d6
-	jeq Lgc_king_2
-	movw #2048,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #6,d0
-	movw d0,(a5)+
+	jne Lgc_king_2c
 Lgc_king_2:
 	movw -64(a3),d0
 	btst d0,d6
-	jeq Lgc_king_3
-	movw #-2048,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #6,d0
-	movw d0,(a5)+
+	jne Lgc_king_3c
 Lgc_king_3:
 	movw 60(a3),d0
 	btst d0,d6
-	jeq Lgc_king_4
-	movw #1920,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #6,d0
-	movw d0,(a5)+
+	jne Lgc_king_4c
 Lgc_king_4:
 	movw -60(a3),d0
 	btst d0,d6
-	jeq Lgc_king_5
-	movw #-1920,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #6,d0
-	movw d0,(a5)+
+	jne Lgc_king_5c
 Lgc_king_5:
 	movw 68(a3),d0
 	btst d0,d6
-	jeq Lgc_king_6
-	movw #2176,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #6,d0
-	movw d0,(a5)+
+	jne Lgc_king_6c
 Lgc_king_6:
 	movw -68(a3),d0
 	btst d0,d6
-	jeq Lgc_king_7
-	movw #-2176,d3
+	jne Lgc_king_7c
+Lgc_king_7:
+	dbra d7,Lgc_piece
+	jra Lgc_done
+Lgc_king_0c:
+	movw #128,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -445,97 +393,138 @@ Lgc_king_6:
 	addw d5,d0
 	addqw #6,d0
 	movw d0,(a5)+
-Lgc_king_7:
-	jra Lgc_next
+	jra Lgc_king_0
+Lgc_king_1c:
+	movw #-128,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #6,d0
+	movw d0,(a5)+
+	jra Lgc_king_1
+Lgc_king_2c:
+	movw #2048,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #6,d0
+	movw d0,(a5)+
+	jra Lgc_king_2
+Lgc_king_3c:
+	movw #-2048,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #6,d0
+	movw d0,(a5)+
+	jra Lgc_king_3
+Lgc_king_4c:
+	movw #1920,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #6,d0
+	movw d0,(a5)+
+	jra Lgc_king_4
+Lgc_king_5c:
+	movw #-1920,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #6,d0
+	movw d0,(a5)+
+	jra Lgc_king_5
+Lgc_king_6c:
+	movw #2176,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #6,d0
+	movw d0,(a5)+
+	jra Lgc_king_6
+Lgc_king_7c:
+	movw #-2176,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #6,d0
+	movw d0,(a5)+
+	jra Lgc_king_7
 Lgc_knight:
 	movw 132(a3),d0
 	btst d0,d6
-	jeq Lgc_knight_0
-	movw #4224,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #2,d0
-	movw d0,(a5)+
+	jne Lgc_knight_0c
 Lgc_knight_0:
 	movw 124(a3),d0
 	btst d0,d6
-	jeq Lgc_knight_1
-	movw #3968,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #2,d0
-	movw d0,(a5)+
+	jne Lgc_knight_1c
 Lgc_knight_1:
 	movw 72(a3),d0
 	btst d0,d6
-	jeq Lgc_knight_2
-	movw #2304,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #2,d0
-	movw d0,(a5)+
+	jne Lgc_knight_2c
 Lgc_knight_2:
 	movw 56(a3),d0
 	btst d0,d6
-	jeq Lgc_knight_3
-	movw #1792,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #2,d0
-	movw d0,(a5)+
+	jne Lgc_knight_3c
 Lgc_knight_3:
 	movw -56(a3),d0
 	btst d0,d6
-	jeq Lgc_knight_4
-	movw #-1792,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #2,d0
-	movw d0,(a5)+
+	jne Lgc_knight_4c
 Lgc_knight_4:
 	movw -72(a3),d0
 	btst d0,d6
-	jeq Lgc_knight_5
-	movw #-2304,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #2,d0
-	movw d0,(a5)+
+	jne Lgc_knight_5c
 Lgc_knight_5:
 	movw -124(a3),d0
 	btst d0,d6
-	jeq Lgc_knight_6
-	movw #-3968,d3
-	addw d4,d3
-	movl d3,(a1)+
-	lslb #4,d0
-	negw d0
-	addw d5,d0
-	addqw #2,d0
-	movw d0,(a5)+
+	jne Lgc_knight_6c
 Lgc_knight_6:
 	movw -132(a3),d0
 	btst d0,d6
-	jeq Lgc_knight_7
-	movw #-4224,d3
+	jne Lgc_knight_7c
+Lgc_knight_7:
+	dbra d7,Lgc_piece
+	jra Lgc_done
+Lgc_knight_0c:
+	movw #4224,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -543,8 +532,98 @@ Lgc_knight_6:
 	addw d5,d0
 	addqw #2,d0
 	movw d0,(a5)+
-Lgc_knight_7:
-	jra Lgc_next
+	jra Lgc_knight_0
+Lgc_knight_1c:
+	movw #3968,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #2,d0
+	movw d0,(a5)+
+	jra Lgc_knight_1
+Lgc_knight_2c:
+	movw #2304,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #2,d0
+	movw d0,(a5)+
+	jra Lgc_knight_2
+Lgc_knight_3c:
+	movw #1792,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #2,d0
+	movw d0,(a5)+
+	jra Lgc_knight_3
+Lgc_knight_4c:
+	movw #-1792,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #2,d0
+	movw d0,(a5)+
+	jra Lgc_knight_4
+Lgc_knight_5c:
+	movw #-2304,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #2,d0
+	movw d0,(a5)+
+	jra Lgc_knight_5
+Lgc_knight_6c:
+	movw #-3968,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #2,d0
+	movw d0,(a5)+
+	jra Lgc_knight_6
+Lgc_knight_7c:
+	movw #-4224,d3
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
+	addw d4,d3
+	movl d3,(a1)+
+	lslb #4,d0
+	negw d0
+	addw d5,d0
+	addqw #2,d0
+	movw d0,(a5)+
+	jra Lgc_knight_7
 Lgc_bishop:
 	movw 60(a3),d0
 	jne Lgc_bishop_0_1
@@ -596,6 +675,9 @@ Lgc_bishop_0_1:
 	jeq Lgc_bishop_0
 	movw #1920,d3
 Lgc_bishop_0_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -654,6 +736,9 @@ Lgc_bishop_1_1:
 	jeq Lgc_bishop_1
 	movw #2176,d3
 Lgc_bishop_1_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -712,6 +797,9 @@ Lgc_bishop_2_1:
 	jeq Lgc_bishop_2
 	movw #-1920,d3
 Lgc_bishop_2_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -770,6 +858,9 @@ Lgc_bishop_3_1:
 	jeq Lgc_bishop_3
 	movw #-2176,d3
 Lgc_bishop_3_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -778,7 +869,8 @@ Lgc_bishop_3_e:
 	addqw #3,d0
 	movw d0,(a5)+
 Lgc_bishop_3:
-	jra Lgc_next
+	dbra d7,Lgc_piece
+	jra Lgc_done
 Lgc_rook:
 	movw 4(a3),d0
 	jne Lgc_rook_0_1
@@ -830,6 +922,9 @@ Lgc_rook_0_1:
 	jeq Lgc_rook_0
 	movw #128,d3
 Lgc_rook_0_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -888,6 +983,9 @@ Lgc_rook_1_1:
 	jeq Lgc_rook_1
 	movw #-128,d3
 Lgc_rook_1_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -946,6 +1044,9 @@ Lgc_rook_2_1:
 	jeq Lgc_rook_2
 	movw #2048,d3
 Lgc_rook_2_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1004,6 +1105,9 @@ Lgc_rook_3_1:
 	jeq Lgc_rook_3
 	movw #-2048,d3
 Lgc_rook_3_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1012,7 +1116,8 @@ Lgc_rook_3_e:
 	addqw #4,d0
 	movw d0,(a5)+
 Lgc_rook_3:
-	jra Lgc_next
+	dbra d7,Lgc_piece
+	jra Lgc_done
 Lgc_queen:
 	movw 4(a3),d0
 	jne Lgc_queen_0_1
@@ -1064,6 +1169,9 @@ Lgc_queen_0_1:
 	jeq Lgc_queen_0
 	movw #128,d3
 Lgc_queen_0_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1122,6 +1230,9 @@ Lgc_queen_1_1:
 	jeq Lgc_queen_1
 	movw #-128,d3
 Lgc_queen_1_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1180,6 +1291,9 @@ Lgc_queen_2_1:
 	jeq Lgc_queen_2
 	movw #2048,d3
 Lgc_queen_2_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1238,6 +1352,9 @@ Lgc_queen_3_1:
 	jeq Lgc_queen_3
 	movw #-2048,d3
 Lgc_queen_3_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1296,6 +1413,9 @@ Lgc_queen_4_1:
 	jeq Lgc_queen_4
 	movw #1920,d3
 Lgc_queen_4_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1354,6 +1474,9 @@ Lgc_queen_5_1:
 	jeq Lgc_queen_5
 	movw #-1920,d3
 Lgc_queen_5_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1412,6 +1535,9 @@ Lgc_queen_6_1:
 	jeq Lgc_queen_6
 	movw #2176,d3
 Lgc_queen_6_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1470,6 +1596,9 @@ Lgc_queen_7_1:
 	jeq Lgc_queen_7
 	movw #-2176,d3
 Lgc_queen_7_e:
+	movw d1,d4
+	lslw #7,d4
+	addw d1,d4
 	addw d4,d3
 	movl d3,(a1)+
 	lslb #4,d0
@@ -1478,4 +1607,5 @@ Lgc_queen_7_e:
 	addqw #5,d0
 	movw d0,(a5)+
 Lgc_queen_7:
-	jra Lgc_next
+	dbra d7,Lgc_piece
+	jra Lgc_done

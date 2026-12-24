@@ -393,6 +393,11 @@ def gencap():
         a("\tmovw d0,(a5)+")
 
     def emit(kind):
+        """The capture by the piece on d1 with d3 = the flag, 128 * the way: from is computed here and not
+        for each piece, most of which capture nothing."""
+        a("\tmovw d1,d4")
+        a("\tlslw #7,d4")
+        a("\taddw d1,d4")
         a("\taddw d4,d3")
         a("\tmovl d3,(a1)+")
         key(kind)
@@ -478,9 +483,6 @@ def gencap():
     a("\tjne Lgc_np")
     a("\tjmp (a6)")
     a("Lgc_np:")
-    a("\tmovw d1,d4")
-    a("\tlslw #7,d4")
-    a("\taddw d1,d4")
     for name in ("knight", "bishop", "rook", "queen"):
         a("\tsubqw #1,d0")
         a("\tjeq Lgc_%s" % name)
@@ -490,11 +492,16 @@ def gencap():
             lab = "Lgc_%s_%d" % (name, i)
             a("\tmovw %d(a3),d0" % (4 * st))
             a("\tbtst d0,d6")
-            a("\tjeq %s" % lab)
+            a("\tjne %sc" % lab)
+            a(lab + ":")
+        a("\tdbra d7,Lgc_piece")
+        a("\tjra Lgc_done")
+        for i, st in enumerate(steps):
+            lab = "Lgc_%s_%d" % (name, i)
+            a(lab + "c:")
             a("\tmovw #%d,d3" % (128 * st))
             emit(kind)
-            a(lab + ":")
-        a("\tjra Lgc_next")
+            a("\tjra %s" % lab)
     for name, dirs, kind in (("bishop", BISHOP, 3), ("rook", LINE, 4), ("queen", KING, 5)):
         a("Lgc_%s:" % name)
         for i, d in enumerate(dirs):
@@ -513,7 +520,8 @@ def gencap():
             a(G + "_e:")
             emit(kind)
             a(G + ":")
-        a("\tjra Lgc_next")
+        a("\tdbra d7,Lgc_piece")
+        a("\tjra Lgc_done")
     return "\n".join(L) + "\n"
 
 
@@ -2289,5 +2297,66 @@ def pins(a, tag, no):
     a("Llf_%sfree:" % tag)
 
 
+def pickstable():
+    """pick_stable() for the 68000 (in sortstable.s, behind the sort)."""
+    L = []
+    a = L.append
+    a("| pick_stable_68k(moves, scores, n, i), by m68k/gen/native000.py: search.c pick_stable_c(). The scan is a")
+    a("| compare and a dblt; a1 stands behind the best score so far.")
+    a("\t.align 1")
+    a("\t.globl _pick_stable_68k")
+    a("_pick_stable_68k:")
+    a("\tmovl 12(a7),d1")
+    a("\tmovl 16(a7),d0")
+    a("\tsubw d0,d1")
+    a("\tsubqw #2,d1")
+    a("\tjlt Lps_ret")                              # the last one: no choice
+    shl2(a, "d0")
+    a("\tmovl 8(a7),a0")
+    a("\taddl d0,a0")
+    a("\tmovl d2,-(a7)")
+    a("\tmovl (a0)+,d2")
+    a("\tmovl a0,a1")
+    a("Lps_l:")
+    a("\tcmpl (a0)+,d2")
+    a("\tdblt d1,Lps_l")
+    a("\tjge Lps_done")
+    a("\tmovl a0,a1")
+    a("\tmovl -4(a0),d2")
+    a("\tdbra d1,Lps_l")
+    a("Lps_done:")
+    a("\tmovl a1,d1")
+    a("\tsubl 12(a7),d1")
+    a("\tsubl d0,d1")
+    a("\tlsrw #2,d1")
+    a("\tsubqw #2,d1")                              # b - i - 1
+    a("\tjlt Lps_same")
+    a("\tmovl a1,d0")
+    a("\tsubl 12(a7),d0")
+    a("\tmovl d3,-(a7)")
+    a("\tmovw d1,d3")
+    a("\tlea -4(a1),a0")
+    a("Lps_s:")
+    a("\tmovl -(a0),-(a1)")
+    a("\tdbra d3,Lps_s")
+    a("\tmovl d2,(a0)")
+    a("\tmovl 12(a7),a1")
+    a("\taddl d0,a1")
+    a("\tlea -4(a1),a0")
+    a("\tmovl (a0),d2")
+    a("Lps_m:")
+    a("\tmovl -(a0),-(a1)")
+    a("\tdbra d1,Lps_m")
+    a("\tmovl d2,(a0)")
+    a("\tmovl (a7)+,d3")
+    a("Lps_same:")
+    a("\tmovl (a7)+,d2")
+    a("Lps_ret:")
+    a("\trts")
+    return "\n".join(L) + "\n"
+
+
 ROUTINES = {"seege": seege, "gencap": gencap, "qsearchtt": qsearchtt, "attacked": attacked, "givescheck": giveschk,
             "enprise": enprise, "legalnic": legalnic, "makemove": makemove, "legalfilt": legalfilt}
+# text behind a translated routine of the same file
+APPEND = {"sortstable": pickstable}

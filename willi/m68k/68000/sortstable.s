@@ -101,3 +101,56 @@ Lss_back:
 Lss_out:
 	moveml (a7)+,#<a2,a3,a4,a5,a6,d2,d3,d5,d6,d7>
 	rts
+| pick_stable_68k(moves, scores, n, i), by m68k/gen/native000.py: search.c pick_stable_c(). The scan is a
+| compare and a dblt; a1 stands behind the best score so far.
+	.align 1
+	.globl _pick_stable_68k
+_pick_stable_68k:
+	movl 12(a7),d1
+	movl 16(a7),d0
+	subw d0,d1
+	subqw #2,d1
+	jlt Lps_ret
+	addw d0,d0
+	addw d0,d0
+	movl 8(a7),a0
+	addl d0,a0
+	movl d2,-(a7)
+	movl (a0)+,d2
+	movl a0,a1
+Lps_l:
+	cmpl (a0)+,d2
+	dblt d1,Lps_l
+	jge Lps_done
+	movl a0,a1
+	movl -4(a0),d2
+	dbra d1,Lps_l
+Lps_done:
+	movl a1,d1
+	subl 12(a7),d1
+	subl d0,d1
+	lsrw #2,d1
+	subqw #2,d1
+	jlt Lps_same
+	movl a1,d0
+	subl 12(a7),d0
+	movl d3,-(a7)
+	movw d1,d3
+	lea -4(a1),a0
+Lps_s:
+	movl -(a0),-(a1)
+	dbra d3,Lps_s
+	movl d2,(a0)
+	movl 12(a7),a1
+	addl d0,a1
+	lea -4(a1),a0
+	movl (a0),d2
+Lps_m:
+	movl -(a0),-(a1)
+	dbra d1,Lps_m
+	movl d2,(a0)
+	movl (a7)+,d3
+Lps_same:
+	movl (a7)+,d2
+Lps_ret:
+	rts
