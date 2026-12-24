@@ -849,7 +849,7 @@ static int command(char *line)
         new_game(START_FEN, WHITE);
         engine_move(0);
     } else if (strcmp(line, "back") == 0) {
-        ponder_stop();
+        ponder_drop();                  /* the moves are taken back on the game's board, which the search does not read */
         reply = 0;
         if (take_back())
             show_board();
