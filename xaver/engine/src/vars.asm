@@ -54,7 +54,9 @@ STM     EQU RB + 0320h  ; side to move: 0 white, 8 black
 CASTL   EQU RB + 0321h  ; 1 W O-O, 2 W O-O-O, 4 B O-O, 8 B O-O-O
 EPSQ    EQU RB + 0322h  ; en passant target square, or 0CCh
 HMC     EQU RB + 0323h  ; half-moves since the last capture or pawn move
+        IF !FNET
 SCORE   EQU RB + 0324h  ; material + PST without kings, white's view (2)
+        ENDIF
 POSLEN  EQU 38          ; PLIST .. SCORE+1
 
 ; ---- engine cells (one page; the names are CalcSim Chess Poly-88's, so the harness
@@ -88,6 +90,19 @@ ENDG    EQU VARS+35     ; king table: 08h middle game, 80h end game
 ; MCSQ are MAKE's cells only (ILLEG, CHKQ). When the key arrived on 10 Dec
 ; 2026 the record grew to 16 bytes and the depth-3 bench to 11,374 T-states
 ; per node (+9.8 %); cutting the record to 11 bytes brought it to 11,165.
+        IF FNET
+; FNET: the record is CASTL .. PHASE and the move's four cells behind them, 14 bytes; UNMAKE takes the first ten back.
+ZK      EQU RB + 0324h
+MCAP    EQU RB + 0328h
+MCSL    EQU RB + 0329h
+PHASE   EQU RB + 032Ah
+UNDLEN  EQU PHASE + 1 - CASTL
+MFROM   EQU RB + 032Bh
+MTO     EQU RB + 032Ch
+MFLAG   EQU RB + 032Dh
+MPC     EQU RB + 032Eh
+MCSQ    EQU RB + 032Fh
+        ELSE
         IF FZKP
 ZK      EQU RB + 032Bh  ; FZKP: the key behind the record (4)
         ELSE
@@ -132,6 +147,7 @@ MTO     EQU RB + 0330h
 MFLAG   EQU RB + 0331h
 MPC     EQU RB + 0332h  ; moving piece
 MCSQ    EQU RB + 0333h  ; captured piece's square (differs from MTO for e.p.)
+        ENDIF
         IF MACH = 2
 ZXIM2   EQU 0FEFEh      ; the 128K: the program's IM 2 entry, a JR to ZXIM2J (2 bytes), and ZXIM2J a JP to the
 ZXIM2J  EQU 0FE80h      ;   interrupt (3 bytes): in bank 0 (FB00h-FEFFh, unused: the stack is in bank 5) and in

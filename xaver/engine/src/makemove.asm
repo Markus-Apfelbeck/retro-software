@@ -471,7 +471,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (UNDOP),hl
         ex      de,hl
         ld      hl,CASTL
-        REPT    UNDLEN
+        REPT    UNDLEN + 4 * FNET
         ldi
         ENDR
         exx
@@ -599,6 +599,16 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (hl),0
         ENDIF
         ENDIF
+        IF FNET
+        ld      a,iyh                   ; FNET: only the phase loses the victim's weight
+        and     7
+        or      PHWL
+        ld      l,a
+        ld      h,PHWH
+        ld      a,(PHASE)
+        sub     (hl)
+        ld      (PHASE),a
+        ELSE
         IF FVD8
         ld      de,(SCORE)
         ENDIF
@@ -637,6 +647,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         call    VTSUB
         ld      (SCORE2),de
         ENDIF
+        ENDIF
         IF !(FMKV && FUST)
         jr      .mk6
 .mk5:   ld      a,ixh                   ; a quiet move: pawn 0, else + 1
@@ -664,6 +675,20 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ENDIF
         ENDIF
 .mk6:
+        IF FNET
+        ld      a,ixl
+        and     7
+        jr      z,.v17
+        or      PHWL                    ; a promotion: the phase gains the new piece's weight
+        ld      l,a
+        ld      h,PHWH
+        ld      a,(PHASE)
+        add     a,(hl)
+        ld      (PHASE),a
+.v17:   ld      a,ixl
+        ld      l,a                     ; L = the flag
+        ret
+        ELSE
         IF FVD8
 ; FVD8: the mover's material is in both of his values, so the change of a score is the difference of two table
 ; bytes. Over every move that comes here it fits one signed byte: at most 84 with the built-in tables. Nothing checks
@@ -922,6 +947,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,a                     ; L = the flag (phase C reads its bit 5)
         ENDIF
         ret
+        ENDIF
         ENDIF
 
 .ep:    xor     c                       ; en passant: the victim stands on
@@ -1471,6 +1497,28 @@ PBUN:   ld      h,BRDH
 ; [1] Chess Programming Wiki, "Tapered Eval",
 ;     https://www.chessprogramming.org/Tapered_Eval
 ;------------------------------------------------------------------------------
+        IF FNET
+EVAL:   ld      a,(PHASE)
+        cp      3
+        jr      nc,EVHM
+        ld      c,a                     ; FDEAD's rule, as below
+        ld      a,(EPCN+1)
+        ld      b,a
+        ld      a,(EPCN+9)
+        or      b
+        jr      nz,EVHM
+        ld      a,c
+        cp      2
+        jr      c,.dead
+        ld      a,(EPCN+2)
+        ld      b,a
+        ld      a,(EPCN+10)
+        or      b
+        cp      2
+        jr      nz,EVHM
+.dead:  ld      hl,8000h
+        ret
+        ELSE
 EVAL:
         IF FKEV
         ld      hl,(SCORE)              ; (FKEV) the kings' table values are in SCORE and SCORE2
@@ -1586,6 +1634,7 @@ EVALX:                                  ; (FPMK enters here with HL = mg, DE = e
         call    MUEV                    ; FMU: the mop-up
         ENDIF
         jr      EVHM
+        ENDIF
         ELSE
 ; EVAL without FTP: the untapered evaluation (the note before IF FTP above):
 ; SCORE plus the two kings' table values for ENDG's phase, from the side to
@@ -2464,7 +2513,11 @@ PPBEH:  DB      00h, 01h, 03h, 07h, 0Fh, 1Fh, 3Fh, 7Fh       ; the ranks below r
 PPVE:   DB      0, 0, 10, 15, 25, 40, 60, 0                   ; (tunable) by relative rank, the end game
         ENDIF
 
-        IF FMU
+        IF FNET
+EPK1V   EQU     16                      ; (api.asm's version text asks for them)
+EPK2V   EQU     8
+        ENDIF
+        IF FMU && !FNET
 ;------------------------------------------------------------------------------
 ; MUEV (FMU) - the mop-up, CalcSim Chess C64's term
 ;

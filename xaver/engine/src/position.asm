@@ -192,8 +192,11 @@ CLRPOS: ld      hl,BRD
 ;   Clobbers: AF, BC, DE, HL, BC', DE', HL'.
 ;   Cycles:   cold (set-up, take-back).
 ;------------------------------------------------------------------------------
-CALCSC: ld      hl,0
+CALCSC:
+        IF !FNET
+        ld      hl,0
         ld      (SCORE),hl
+        ENDIF
         IF FPP
         ld      a,l
         IF FPST
@@ -209,7 +212,7 @@ CALCSC: ld      hl,0
         IF FPBB
         ld      (PBON),a                ; (FPBB) and no placement kept (PBSET builds it at THINK)
         ENDIF
-        IF FTP
+        IF FTP && !FNET
         ld      (SCORE2),hl             ; FTP: the end-game score from 0 too
         ENDIF
         IF FPC
@@ -237,7 +240,7 @@ CALCSC: ld      hl,0
         and     0Fh                     ; A = the piece, L = its square again (VTGET sets H)
         ld      l,e
         ENDIF
-        IF FTP
+        IF FTP && !FNET
         push    hl                      ; FTP: SCORE2 += VT2[piece][square]
         push    af
         add     a,VT2H
@@ -251,7 +254,9 @@ CALCSC: ld      hl,0
         pop     af
         pop     hl
         ENDIF
+        IF !FNET
         call    SCADDV
+        ENDIF
 .cs2:   inc     c
         ld      a,c
         cp      32
@@ -320,11 +325,13 @@ VTGET:  add     a,VTH
         ld      d,(hl)
         ret
 ; SCADDV: SCORE += VT[piece A][square L] (see VTGET above).
+        IF !FNET
 SCADDV: call    VTGET
         ld      hl,(SCORE)
         add     hl,de
         ld      (SCORE),hl
         ret
+        ENDIF
         IF !FGAP                        ; (nothing calls it)
 SCSUBV: call    VTGET
         ld      hl,(SCORE)

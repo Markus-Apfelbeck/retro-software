@@ -277,6 +277,32 @@
         DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II), 3 (Xaver III), 4 (Xaver III.1) or 5 (Xaver IV, in work)"
         ASSERT  0
         ENDIF
+; FNET: the network's engine (MSX, 128 KB and up). The network gives every value but the dead draws, so the engine's own
+; evaluation is not built: no SCORE and SCORE2 in MAKE and in the undo record, no passed pawns, no mop-up, no table sets for
+; the root, no quiet move settled from the scores (FPMK). The record holds MAKE's from, to, flag and mover in their place: the
+; network reads there which men changed. EVAL ends at EVHM with the network's value for White in DE (netev.asm; the harness
+; puts it there until the build with the network). FNET 0 is the engine as before, byte for byte.
+        IFNDEF FNET
+        DEFINE FNET 0
+        ENDIF
+        IF FNET
+        DEFINE FPP 0
+        DEFINE PEND 0
+        DEFINE FPPK 0
+        DEFINE FPPX 0
+        DEFINE FPPC 0
+        DEFINE FPPS 0
+        DEFINE FPPF 0
+        DEFINE FPPL 0
+        DEFINE FPPY 0
+        DEFINE FPST 0
+        DEFINE FRTB 0
+        DEFINE FPMK 0
+        DEFINE FQDC 1
+        DEFINE FSEEF 1
+        DEFINE FGCX 1
+        DEFINE FCH0 1
+        ENDIF
         IFNDEF FQS
         DEFINE FQS 1                    ; delta and defended-victim pruning in the quiescence (10 Dec 2026)
         ENDIF
