@@ -53,6 +53,29 @@
         ld      e,a
         ENDM
 
+; ZMV k, side (FZMV): byte k of the child's key: the parent's at DE, the mover's two terms at H:C and H:B, the side's.
+        MACRO   ZMV k, side
+        ld      l,c
+        ld      a,(hl)
+        ld      l,b
+        xor     (hl)
+        ex      de,hl
+        xor     (hl)
+        xor     side
+        IF FZKP
+        ex      de,hl
+        ld      (ZK + k),a
+        ELSE
+        ld      (hl),a
+        ex      de,hl
+        ENDIF
+        ENDM
+
+ZSIDE0  EQU     03Dh                    ; ZCE4's entry 32, the side to move (from ZINIT's generator, the same on every
+ZSIDE1  EQU     07Dh                    ;   machine; the harness's zcheck compares every key with the one from scratch,
+ZSIDE2  EQU     0A2h                    ;   which reads the entry itself)
+ZSIDE3  EQU     04Bh
+
 
 ;------------------------------------------------------------------------------
 ; NEGM - negate a 16-bit score in HL (negamax's sign flip between plies)

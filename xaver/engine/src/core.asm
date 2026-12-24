@@ -822,6 +822,19 @@ PEQH    EQU 2
         IFNDEF FEVK
         DEFINE FEVK 0
         ENDIF
+; FZMV: MAKE's key a byte at a time from memory to memory, both squares of the mover in one pass, the side's term as a
+; constant; a subroutine (ZKX) for the rarer terms. Same keys.
+        IFNDEF FZMV
+        DEFINE FZMV 0
+        ENDIF
+        IF FZMV && FUST && !FZKP
+        DISPLAY "FZMV on the 128K needs FZKP (FUST's MAKE stores the parent's key)"
+        ASSERT  0
+        ENDIF
+; FFLG: MAKE and UNMAKE ask once whether the move is a castling, e.p. or a promotion, not once for each.
+        IFNDEF FFLG
+        DEFINE FFLG 0
+        ENDIF
         IF FZKP && !FUST
         DISPLAY "FZKP is written for FUST's keys by PLY"
         ASSERT  0

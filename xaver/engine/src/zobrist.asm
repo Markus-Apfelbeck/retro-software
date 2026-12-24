@@ -97,6 +97,24 @@ ZCEX:   add     a,a
 ; ZFULL - ZK from scratch (CALCSC): every piece, then castling, e.p., side.
 ; Clobbers AF, C, HL and the alternate BC', DE', HL'.
 ;------------------------------------------------------------------------------
+        IF FZMV
+ZFULL:  ld      hl,0
+        ld      (ZK),hl
+        ld      (ZK+2),hl
+        ld      c,l                     ; C = the slot
+.zf1:   ld      h,PLISTH
+        ld      l,c
+        ld      a,(hl)
+        cp      0CCh
+        jr      z,.zf2
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)                  ; A = the piece
+        call    ZKX
+.zf2:   inc     c
+        bit     5,c
+        jr      z,.zf1
+        ELSE
 ZFULL:  exx
         ld      bc,0
         ld      d,b
@@ -124,6 +142,7 @@ ZFULL:  exx
         ld      (ZK),bc
         ld      (ZK+2),de
         exx
+        ENDIF
         ld      a,(CASTL)
         call    ZCEX
         ld      a,(EPSQ)
