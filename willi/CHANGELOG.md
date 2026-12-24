@@ -39,7 +39,7 @@ The engine looks at the clock every 32 nodes: at 15 s a move seven of the ten po
 one step fewer.
 While the board stands, 46.8 KB are free beside the position table of 256 KB (87.3 KB with the old board).
 From a typed move's Return to the engine's reply in the mailbox pass 0.08 to 0.14 s more than the search's own time (0.04 to 0.10 s
-with the old board; the first move of a session more, in both): the reply is there before it is drawn, and the first key typed ends the glide of the last one.
+with the old board): the reply is there before it is drawn, and the first key typed ends the glide of the last one.
 
 ## Willi III.3, 22 Dec 2026
 
