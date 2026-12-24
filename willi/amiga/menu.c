@@ -94,7 +94,7 @@ static void lesson(void)
     while (turn) {
         const LessonStep *s = &front_lesson[step];
         page.side_text = text(s->text);
-        strcpy(page.line, page.opening);
+        sprintf(page.line, "%d / %d", step + 1, front_lesson_steps);
         if (turn < 0) {                 /* back: the position is made again from the start */
             memcpy(page.piece, START, 64);
             page.mark[0] = page.mark[1] = -1;

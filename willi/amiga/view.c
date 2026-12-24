@@ -235,7 +235,7 @@ static void draw_lost(const View *v, int colour, int y)
 {
     const char *s = v->lost[colour];
     int n = (int)strlen(s), step = n > 8 ? 4 : 7, x = SIDE_X;
-    gfx_fill(screen, INK_GROUND, SIDE_X, y, SIDE_W + 2, ICON_ROWS);
+    gfx_fill(screen, INK_GROUND, SIDE_X, y - 1, SIDE_W + 2, ICON_ROWS > TEXT_ROWS ? ICON_ROWS + 1 : TEXT_ROWS + 1);
     for (; *s; s++, x += step)
         gfx_icon(screen, (int)(strchr(pieces, *s) - pieces), colour ? INK_EBONY : INK_BONE, colour ? INK_EBONY2 : INK_BONE3, x, y);
     draw_right(INK_DIM, SIDE_END, y - 1, v->ahead[colour ^ 1]);

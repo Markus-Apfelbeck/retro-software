@@ -50,6 +50,6 @@ void front_san(Board *b, u32 m, char *out);
 
 /* The men that a colour has lost, "PPN": at most 15 and the end. The value is what the colour is short of in
  * pawns (negative: it is ahead). */
-int front_lost(const Board *b, int colour, char out[16]);
+int front_lost(const Board *b, const unsigned char began[16], int colour, char out[16]);
 
 #endif

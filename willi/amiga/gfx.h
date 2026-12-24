@@ -27,7 +27,6 @@ enum {
 void gfx_fill(const Canvas *c, int ink, int x, int y, int w, int h);
 void gfx_man(const Canvas *c, int black, int kind, int rows, int x, int y);   /* kind 0-5: P N B R Q K; rows 28 or 22 */
 void gfx_dot(const Canvas *c, int ink, int x, int y);                         /* a round mark, 8 x 8 */
-void gfx_corners(const Canvas *c, int ink, int x, int y, int w, int h);       /* the corners of a square */
 void gfx_icon(const Canvas *c, int kind, int body, int edge, int x, int y);   /* a captured man, kind 0-4 */
 int gfx_text(const Canvas *c, int ink, int x, int y, const char *s);          /* y: the top row; returns the x behind it */
 int gfx_text_width(const char *s);

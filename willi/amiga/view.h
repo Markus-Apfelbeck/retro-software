@@ -72,6 +72,7 @@ void screen_close(void);
 void screen_colours(const unsigned short rgb[16]);
 void screen_raw_keys(int on);           /* in a menu: the cursor keys count and letters do not */
 void screen_field(void);                /* waits for the beam to begin its next picture */
+void screen_tune(int on);               /* only while the program waits in a menu */
 void screen_sound(int sound);           /* begins it and returns at once */
 void screen_drawn(const char *line);    /* the bottom line that now stands there (for the tests) */
 int screen_wait(int *x, int *y);        /* a key's character or KEY_..., or HAND_... */

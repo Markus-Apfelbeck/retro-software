@@ -62,13 +62,15 @@ static const char *const sans[][3] = {
     { "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1", "e8c8", "O-O-O" },
     { "4k3/8/8/8/8/5N2/8/1N2K3 w - - 0 1", "b1d2", "Nbd2" },
     { "7k/R7/8/8/8/8/8/R3K3 w - - 0 1", "a1a4", "R1a4" },
-    { "7k/8/8/3Q3Q/8/8/8/K6Q w - - 0 1", "h5e2", "Q5e2" },
+    { "k7/8/8/7Q/8/8/7Q/K7 w - - 0 1", "h5e5", "Q5e5" },
     { "7k/8/8/1Q3Q2/8/8/8/KQ6 w - - 0 1", "b5d3", "Qb5d3" },
     { "4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8q", "a8Q+" },
     { "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3", "e5f6", "exf6" },
     { "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2", "d8h4", "Qh4#" },
     { 0, 0, 0 }
 };
+
+static unsigned char all[16];
 
 int main(void)
 {
@@ -96,6 +98,8 @@ int main(void)
             fault("not found by its position (front_data.h is older than the engine's keys?)", t->name);
     }
     start();
+    for (i = 0; i < 16; i++)
+        all[i] = (unsigned char)b.count[i];
     for (i = 0; i < front_lesson_steps; i++)
         for (j = 0; j < front_lesson[i].plies; j++)
             play(front_lesson[i].ply[j], "the lesson");
@@ -110,7 +114,7 @@ int main(void)
             fault(out, sans[i][2]);
     }
     set_fen(&b, "rnb1kbnr/ppp1pppp/8/8/8/8/PPPP1PPP/RNBQKB1R w KQkq - 0 1");
-    if (front_lost(&b, WHITE, out) != 3 + 1 - 9 - 1 || strcmp(out, "PN") != 0 || front_lost(&b, BLACK, out) != 6 || strcmp(out, "PQ") != 0)
+    if (front_lost(&b, all, WHITE, out) != 3 + 1 - 9 - 1 || strcmp(out, "PN") != 0 || front_lost(&b, all, BLACK, out) != 6 || strcmp(out, "PQ") != 0)
         fault("front_lost()", out);
     printf("test_front: %d gambits, the lesson and %d notations agree with the engine's board\n", front_gambit_count, i);
     return 0;

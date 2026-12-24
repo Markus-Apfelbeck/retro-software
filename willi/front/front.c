@@ -148,14 +148,14 @@ void front_san(Board *b, u32 m, char *out)
     *out = 0;
 }
 
-int front_lost(const Board *b, int colour, char out[16])
+int front_lost(const Board *b, const unsigned char began[16], int colour, char out[16])
 {
-    static const unsigned char start[] = { 0, 8, 2, 2, 2, 1 }, worth[] = { 0, 1, 3, 3, 5, 9 };
+    static const unsigned char worth[] = { 0, 1, 3, 3, 5, 9 };
     int kind, i, n = 0, value = 0;
     for (kind = PAWN; kind <= QUEEN; kind++) {
         int own = b->count[MAKE_PIECE(colour, kind)];
         value += worth[kind] * (b->count[MAKE_PIECE(colour ^ 1, kind)] - own);
-        for (i = own; i < start[kind] && n < 15; i++)
+        for (i = own; i < began[MAKE_PIECE(colour, kind)] && n < 15; i++)
             out[n++] = " PNBRQ"[kind];
     }
     out[n] = 0;

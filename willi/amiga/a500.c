@@ -325,6 +325,7 @@ static int by_hand;                    /* the move being played was clicked, so 
 static int glide_from = -1, glide_to, sound_due;
 static int turned_board, walnut;
 static int sound_on = 1, music_on;
+static unsigned char began[16];         /* the men each side had when the game began, by piece */
 static int gambit_level;               /* 0 off, 1 sometimes, 2 often, 3 always (tests) */
 static int gambit_wanted;              /* drawn at the start of each game */
 
@@ -617,6 +618,7 @@ static void engine_move(void)
 static void new_game(const char *fen, int engine)
 {
     char before[100], answer[180];
+    int i;
     get_fen(&board, before);
     if (set_fen(&board, fen) != 0) {
         /* a FEN that set_fen() refuses leaves the board undefined: the position before it
@@ -627,6 +629,8 @@ static void new_game(const char *fen, int engine)
         say(answer);
         return;
     }
+    for (i = 0; i < 16; i++)
+        began[i] = (unsigned char)board.count[i];
     search_clear();
     engine_side = engine;
     over = 0;
@@ -853,8 +857,8 @@ static void show_view(const char *typed, int selected, int promoting)
     glide_from = -1;
     sound_due = 0;
     v.to_move = over ? 2 : board.side;
-    ahead = front_lost(&board, WHITE, v.lost[WHITE]);   /* what White is short of */
-    front_lost(&board, BLACK, v.lost[BLACK]);
+    ahead = front_lost(&board, began, WHITE, v.lost[WHITE]);   /* what White is short of */
+    front_lost(&board, began, BLACK, v.lost[BLACK]);
     v.ahead[WHITE][0] = v.ahead[BLACK][0] = 0;
     if (ahead)
         sprintf(v.ahead[ahead > 0], "+%d", ahead > 0 ? ahead : -ahead);
@@ -885,7 +889,11 @@ static int menu_loop(void)
         m.music = music_on;
         m.gambits = gambit_level > 2 ? 2 : gambit_level;
         m.walnut = walnut;
+        if (music_on)
+            screen_tune(1);
         stays = menu_choose(&m, &row, line);
+        if (!stays || strcmp(line, "music off") == 0)
+            screen_tune(0);
         if (!line[0])
             return 0;
         if (command(line))

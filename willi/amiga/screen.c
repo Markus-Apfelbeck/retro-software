@@ -217,6 +217,14 @@ void screen_field(void)
     call(graphics, WaitTOF, 0, 0, 0);
 }
 
+void screen_tune(int on)
+{
+    if (on)
+        tune_play();
+    else
+        tune_stop();
+}
+
 void screen_sound(int sound)
 {
     sound_play(sound);

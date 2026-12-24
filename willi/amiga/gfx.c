@@ -94,17 +94,6 @@ void gfx_dot(const Canvas *c, int ink, int x, int y)
     points(c, ink, x, y, dot, 8);
 }
 
-void gfx_corners(const Canvas *c, int ink, int x, int y, int w, int h)
-{
-    int i;
-    for (i = 0; i < 6; i++) {
-        gfx_fill(c, ink, x, y + i, 6 - i, 1);
-        gfx_fill(c, ink, x + w - 6 + i, y + i, 6 - i, 1);
-        gfx_fill(c, ink, x, y + h - 1 - i, 6 - i, 1);
-        gfx_fill(c, ink, x + w - 6 + i, y + h - 1 - i, 6 - i, 1);
-    }
-}
-
 void gfx_icon(const Canvas *c, int kind, int body, int edge, int x, int y)
 {
     points(c, body, x, y, art_icons[kind][0], ICON_ROWS);
