@@ -79,7 +79,7 @@ The machine-conditional code, all of it:
 
 ## 4. The version: LV
 
-`LV` chooses the engine's version, as Xaver's `XV` does: 75 is LEO VII.5 and 74 LEO VII.4, for the C64 only; 72 is LEO VII.2, for the
+`LV` chooses the engine's version, as Xaver's `XV` does: 80 is LEO VIII NN8 (8 sums for each side), for the C64's match form only; 75 is LEO VII.5 and 74 LEO VII.4, for the C64 only; 72 is LEO VII.2, for the
 C64 and the C128; 71 is LEO VII.1, the
 default and the newest version on every machine; 70 is LEO VII. LV 70 leaves out exactly the three corrections of LEO VII.1 (MAKE's e.p. square only when an enemy pawn can
 take, PPEV's kept passed-pawn term recorded with its side to move, THINK0's zeroing of the root frame's cells
@@ -140,6 +140,22 @@ tables and piece values `pst-t12.a` and `pst2-t12.a` for `pst-t11ks.a` and `pst2
 were refitted together on positions of LEO VII.4's own games. RCBLD adds a square's terms in one byte; `rcws.a` checks at
 assembly time that no piece's terms can leave it.
 
+LV 80 (CalcSim Chess C64 2026.8, the match form) is LEO VIII. Two things are new.
+
+- **The evaluation.** `nnet.a` computes a small network (its form and training: `../net/README.md`). `SCORE` holds the
+  count of material alone, changed by captures and promotions. MAKE only lowers `NNTZ`, the highest undo record whose sums
+  stand; EVAL adds the network's last value on the way here to the material, and only if the result lies within 100
+  centipawns of the window are the sums made, from the last record that has them, by the men that moved since. PPEV and
+  the mop-up are added when the root is an end game (`FMPP`). The piece-square tables, `VTAB` and `RCBLD` are gone from
+  the form; its tables stand at $8000-$8BFF and $9C00-$A7FF (weights), $9100 (rows), $9200 (ramp), $BE00 (last
+  values) and $CD00 (sums). They take the second table bank's room (`TTNB` 1).
+- **Speed, the same trees.** Each step has its switch, on from LV 80, described at its definition in `engine.a`; `FZP3` is
+  in `vars.a`. `FKL` is the largest change of the inner loop: below depth 2 no position key is made, and the repetition
+  test puts the missing moves' keys together where it needs them.
+
+The network's tables are placed for the C64's match form (`nnform.a`), so there is no test core of LV 80 here, and the
+assembler refuses LV 80 without that form. The core of the self-play matches lies in the development tree.
+
 The rule for the machines: every machine builds from the one current engine, and a released image stays as
 released. A program's top file names the version of its release (`LV = 70` in the VC 20, PET and NES 2026.1 tops),
 so its build reproduces the released image byte for byte; its next release moves to the current engine. What the
@@ -160,7 +176,7 @@ every release since LEO I).
 
 | Program | Front end | Its top files | Engine version |
 |---|---|---|---|
-| CalcSim Chess C64 2026.7 | `c64/calcsim-chess-c64/` (program/, book/, the boot loader) | `chess64-exhibit.a`, `-bot.a`, `-match.a`, `-core.a` | LV 75 in `-bot.a`, `-match.a` and `-core.a`, LV 72 in `-exhibit.a` (at `-DLV=74` the three are 2026.6's, at `-DLV=72` the bot and match files are 2026.5's, at `-DLV=71` all are 2026.3's) |
+| CalcSim Chess C64 2026.8 | `c64/calcsim-chess-c64/` (program/, book/, the boot loader) | `chess64-exhibit.a`, `-bot.a`, `-match.a`, `-core.a` | LV 80 in `-match.a`, LV 75 in `-bot.a` and `-core.a`, LV 72 in `-exhibit.a` (at `-DLV=75` the match file is 2026.7's, at `-DLV=74` the three are 2026.6's, at `-DLV=72` the bot and match files are 2026.5's, at `-DLV=71` all are 2026.3's) |
 | CalcSim Chess C128 2026.2 | `c128/calcsim-chess-c128/` (the 80-column shell, the loader) | `chess128-core.a` | LV 72 (at `-DLV=71` the same files are 2026.1) |
 | CalcSim Chess VC 20 2026.1 | `vc20/calcsim-chess-vc20/` (cbm/ shell, vc20/ screen and keys) | `chess-vc20.a`, `bench-vc20.a` | LV 70 |
 | CalcSim Chess PET 2026.1 | `pet/calcsim-chess-pet/` (cbm/ shell, pet/ screen and keys) | `chess-pet.a`, `bench-pet.a` | LV 70 |
@@ -265,7 +281,7 @@ exhibit of 2026.3 must fail at every castling (calcsim #4569).
 - Every change to `leo/engine` keeps every row of `SIGNATURES`, or adds a new LV with its own rows and the node
   counts of section 6, measured; an older LV stays buildable byte for byte.
 - A change that is meant to leave the search unchanged shows it node for node on both sets, on every machine.
-- LEO VII.2 landed here as LV 72 with CalcSim Chess C64 2026.4, LEO VII.4 as LV 74 with 2026.6, LEO VII.5 as LV 75 with 2026.7; the next version
+- LEO VII.2 landed here as LV 72 with CalcSim Chess C64 2026.4, LEO VII.4 as LV 74 with 2026.6, LEO VII.5 as LV 75 with 2026.7, LEO VIII as LV 80 with 2026.8; the next version
   takes the next LV, here and not in a machine's folder.
 - The open pull request that adds FQTT to `c64/calcsim-chess-c64/src/engine` (retro-software #70) has to move to
   `leo/engine`.

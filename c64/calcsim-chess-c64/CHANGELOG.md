@@ -2,11 +2,65 @@
 
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
 2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
-match and bot forms, while the exhibit keeps LEO VII.2; 2026.7 brings LEO VII.5 to the same two forms. The engine went
+match and bot forms, while the exhibit keeps LEO VII.2; 2026.7 brings LEO VII.5 to the same two forms; 2026.8 brings
+LEO VIII, with a neural network, to the match form. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.8, 25 Dec 2026: engine LEO VIII NN8, with a neural network; one file to load, from disk or tape
+
+A release of the match form with a new engine: `calcsim-chess-c64-2026.8.prg`, the same program on a play disk,
+`-2026.8.d64`, and on a tape, `-2026.8.tap`. The museum's exhibit stays on 2026.5 (LEO VII.2) and the bot form on 2026.7
+(LEO VII.5).
+
+- **Engine LEO VIII NN8** (`LV` 80 of `leo/engine`; 23-24 Dec). A small neural network judges the position in place of the
+  piece-square tables and the other hand-made terms: two views of the board, eight sums each, 6,144 weights of one byte,
+  computed by the 6510 itself (`leo/engine/nnet.a`). Passed pawns and the mop-up of LEO VII stay for end games.
+  NN8 stands for the network's 8 sums for each side; the panel beside the board has 14 columns and says "CHESS LEO VIII". The
+  network's tables take the room of the second table bank, so the transposition table has 512 entries again.
+- **Where the network comes from.** It was trained on positions from games of the project's engines, against
+  each other and against other programs, labelled by **Stockfish 19**
+  and **Rebel 17**, both run as programs. No code and no network of another program was read or is in this one. The network
+  file, its description and the tool that turns it into source are in `leo/net/`, under the MIT License.
+- **Faster, the same moves at the same depth.** In this release: the key of a position is no longer kept in the last two
+  plies (`FKL`); passed pawns, making and unmaking moves with less work (`FPPX`, `FSMK`); captures that surely lose are
+  left out without working through the exchange (`FSURE`); four cells more in zero page (`FZP3`); the network's sums are
+  handed on without copying (`FNNT`). Together 2.4 to 4.6 % less time. The steps of the same kind that came
+  before them are in it too (`FMIC`, `FZPL`, `FINK`, `FSTP`, `FAQP`, `FVQR`, `FABT`, `FSLP`, `FSEX`, `FSPA`, `FADY` and, in the
+  display, `FQIRQ` with `FSPMV`: fewer interrupts and no sprites on the input line while the program thinks).
+- **One file, packed.** The program is 26,506 bytes instead of 45,057 and unpacks itself. The board stands about 72
+  seconds after the start of loading from disk, and after about 8 minutes from tape.
+- **Draws by the rules.** This form now ends a game itself at the fifth repetition and after 75 moves without a capture
+  or a pawn move, and "=" claims the third repetition, as in the exhibit.
+- **Repaired:** SPACE ("move now") was sometimes not taken (calcsim #5126); "Book move" could stand in the status line at the
+  start; after a short game, F6 left lines of the statistics under the move list (calcsim #5141); the bottom border could
+  open for a moment while the cursor stood on the board.
+- **Measured in self-play,** 15 s a move, every program paying for its own code, registered before the first game, 95 %
+  intervals: LEO VIII's engine before the last speed steps against LEO VII.5 with the earlier ones, 2,000 games:
+  52.92 % [50.92, 54.93], +20.3 Elo [+6.4, +34.3].
+- **Measured against Quirkafleeg C64 1.3.0** as released, on emulated PAL C64s in machine time, both at 15 s a move, books and
+  pondering off. Every opening line, 8 moves a side, was played with both colours; draws by the FIDE rules, and at 400 plies.
+  The conditions were written down before the first game, each score was read once, with all games there; no game was
+  void. 95 % intervals, the lines drawn again. They hold for these conditions; other time controls were not measured:
+  - A first match of 2,000 games, played by the engine before its last finish and without a rule to pass: 52.62 % [50.65, 54.62] (+914 =277 −809).
+  - The deciding match, with exactly the released file, on 2,000 opening lines kept back for it, one attempt, won only if
+    the whole interval lies above 50 %: **won, 52.66 % [51.25, 54.11]** in 4,000 games (+1,811 =591 −1,598), +18.5 Elo [+8.7, +28.6].
+  - The file, the disk and the tape carry that program byte for byte. NN8 was added to the name afterwards, only on the
+    loading screen, in the disk's title and in the texts.
+- **Not in this release, and waiting for the next:**
+  - a second form of the network, added to the whole hand-made evaluation instead of replacing it. In its own match
+    against the same reference it scored 53.87 % [51.85, 55.90], +27.0 Elo [+12.8, +41.2], 2,000 games. The two forms have not
+    played each other, and that form had no room yet for all the speed steps;
+  - a faster change of the clocks between two moves (`FTSL`);
+  - clearing the values of the transposition table when the end-game terms are switched on (calcsim #5135).
+- **Tried and left out:** a network trained further on more games (+3.0 Elo [−10.6, +16.5], 2,000 games at equal nodes) and
+  searching a node without a table move one ply less deep (+2.9 Elo [−5.9, +12.0], 4,000 games): neither showed a gain.
+- **What this form does not have:** no score file after the game, unlike the exhibit; and no loss on time: its clocks run,
+  but neither side's flag ends the game.
+- `build.sh` builds 2026.8, and from the same sources 2026.7, 2026.6, 2026.5, its held first form, 2026.4 and 2026.3, every
+  product byte for byte.
 
 ## 2026.7, 22 Dec 2026: engine LEO VII.5 in the match and bot forms; the exhibit keeps LEO VII.2
 

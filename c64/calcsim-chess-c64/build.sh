@@ -1,7 +1,8 @@
 #!/bin/sh
-# build.sh: builds CalcSim Chess C64 - 2026.7 from this folder and checks every product byte for byte against the
-# published hashes. 2026.7 is the match and bot forms with the engine LEO VII.5 (LV 75) and the core beside them; the
-# exhibit, its loader and overlays, and so the play disk and the exhibit's PRG, stay 2026.5's (LEO VII.2), byte for byte.
+# build.sh: builds CalcSim Chess C64 - 2026.8 from this folder and checks every product byte for byte against the
+# published hashes. 2026.8 is the match form with the engine LEO VIII (LV 80), as one packed file, a play disk and a
+# tape. The bot form and the core beside them stay 2026.7's (LEO VII.5); the exhibit, its loader and overlays stay
+# 2026.5's (LEO VII.2); all of these byte for byte.
 #   sh c64/calcsim-chess-c64/build.sh            (from anywhere)
 #
 # Steps:
@@ -11,16 +12,18 @@
 #        chess64-match.a    -> build/chess64-match.prg     the arbiter's match form (15 min + 10 s)
 #        chess64-boot.a     -> build/chess64-boot.prg      the title screen and loader, "CHESS64" on the play disk
 #        chess64-core.a     -> build/chess64-core.prg      the engine alone, for the test harness (tests/README.md)
+#      the loader once more at LV 80 -> build/chess64-boot-viii.prg  2026.8's title screen and loader
 #      and the memory-map check of each program form (tools/memmap.py against tools/memmap.txt);
 #  (2) the exhibit once more with SAVIMG = 1, from which tools/overlays.py cuts the two disk overlays
 #      build/chess64-sta.prg ("CHESS64.STA") and build/chess64-sav.prg ("CHESS64.SAV");
 #  (3) the play disk build/calcsim-chess-c64-2026.5.d64 (c1541: a formatted disk "chess64,c6" and the four files,
 #      the loader first) and the PRG build/calcsim-chess-c64-2026.5.prg (the exhibit, which also runs on its own),
-#      both unchanged in 2026.7; and the match and bot forms as the images build/calcsim-chess-c64-2026.7-match.prg
-#      and build/calcsim-chess-c64-2026.7-bot.prg;
+#      both unchanged since 2026.5; the bot form of 2026.7 as build/calcsim-chess-c64-2026.7-bot.prg;
+#      2026.8: the match form packed into one file that unpacks itself (tools/pack/), build/calcsim-chess-c64-2026.8.prg,
+#      the same file behind its loader on a play disk, -2026.8.d64, and as a tape, -2026.8.tap (tools/cbmtap.py);
 #  (4) the generated sources once more from their generators (the opening books, the title screen, the figurines)
 #      and a comparison with the files in src/; the figurines need Pillow and are skipped without it;
-#  (5) the four images against ../images/SHA256SUMS and every other product against tests/expected/builds.sha256;
+#  (5) the images against ../images/SHA256SUMS and every other product against tests/expected/builds.sha256;
 #      and the previous releases from the same sources, every product the same way (step 5b);
 #  (6) tests/run.sh, the tests that need no emulator (an independent perft, the expected results' consistency).
 # Besides, every program form passes the memory-map check and the evaluation tables the range check of the tapered
@@ -28,26 +31,31 @@
 #
 # Reproducibility: nothing in the build reads the clock or the path. ACME writes no dates, and c1541 writes none into
 # a D64 (a 1541 directory has no time stamps). SOURCE_DATE_EPOCH is set to the release date all the same, for any
-# tool that would look (22 Dec 2026, 00:00 UTC; set together with the date in the docs). The one value from outside
+# tool that would look (25 Dec 2026, 00:00 UTC; set together with the date in the docs). The one value from outside
 # the sources is the build id that the program carries in four bytes ("BID", src/chess64.a): the development commit
-# the release was cut from, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC. (2026.7) The match
+# the release was cut from, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC. (2026.8) The match
+# form of 2026.8 still carries 2026.7's id, 4e4ed91: it was not renewed, and the released bytes are those that passed the
+# tests; its sources are at d762178 in the development tree. (2026.7) The match
 # and bot forms and the core are cut from 4e4ed91 (DEVCOMMIT; 2026.6's from 9fae9e3); the exhibit and the loader keep
 # 2026.5's id 373ca1c (EXCOMMIT), so that their bytes, and the disk's, stay 2026.5's. (2026.5) 2026.5 kept 2026.4's build id: its one
 # change, the disk code of the exhibit's two overlays and of KLOAD (FDSK), was written in this repository, not in the
 # development tree, and with the same id every form but the exhibit stayed byte for byte 2026.4's.
 #
-# Needs: ACME 0.97 (the 6502 cross-assembler; the build refuses another release), c1541 from VICE (3.7 or newer),
+# The network's sources in ../../leo/engine (nnw.a, nnwt.a) are written again from ../../leo/net/m8-1c.net in step (4).
+#
+# Needs: a C compiler (the packer), ACME 0.97 (the 6502 cross-assembler; the build refuses another release), c1541 from VICE (3.7 or newer),
 # Python 3.8 or newer; Pillow only for the regeneration check of the figurines.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE"
-: "${SOURCE_DATE_EPOCH:=1797897600}"
+: "${SOURCE_DATE_EPOCH:=1798156800}"
 export SOURCE_DATE_EPOCH
 REL=calcsim-chess-c64-2026.5		# the exhibit's images (unchanged in 2026.7)
-REL7=calcsim-chess-c64-2026.7		# the match and bot forms' images
+REL7=calcsim-chess-c64-2026.7		# the bot form's image
+REL8=calcsim-chess-c64-2026.8		# the match form: the packed program, its disk and its tape
 DEVCOMMIT=4e4ed91			# the match form, the bot form, the core
 EXCOMMIT=373ca1c			# the exhibit and the loader
-for tool in python3 acme c1541; do
+for tool in python3 acme c1541 "${CC:-cc}"; do
   command -v "$tool" > /dev/null || { echo "build.sh: $tool is not installed (README, Build it)" >&2; exit 1; }
 done
 acme --version 2>&1 | grep -q 'release 0\.97 ' || {
@@ -70,6 +78,7 @@ asm() {
 
 # (1) the forms, the loader, the engine alone; the memory map of each program form
 for t in chess64-exhibit chess64-bot chess64-match chess64-boot chess64-core; do asm "$t" "$t"; done
+asm chess64-boot chess64-boot-viii -DLV=80
 for t in chess64-exhibit chess64-bot chess64-match; do
   python3 -B tools/memmap.py "build/$t" tools/memmap.txt > build/memmap-$t.txt ||
     { cat build/memmap-$t.txt >&2; echo "build.sh: $t fails the memory-map check" >&2; exit 1; }
@@ -94,8 +103,14 @@ c1541 "build/$REL.d64" -write build/chess64-exhibit.prg chess64.main > /dev/null
 c1541 "build/$REL.d64" -write build/chess64-sav.prg chess64.sav > /dev/null 2>&1
 c1541 "build/$REL.d64" -write build/chess64-sta.prg chess64.sta > /dev/null 2>&1
 cp build/chess64-exhibit.prg "build/$REL.prg"
-cp build/chess64-match.prg "build/$REL7-match.prg"
 cp build/chess64-bot.prg "build/$REL7-bot.prg"
+# 2026.8: the packed match form, its play disk and its tape
+sh tools/pack/pack.sh build/chess64-match.prg "build/$REL8.prg" > build/pack.txt
+rm -f "build/$REL8.d64"
+c1541 -format "leo viii nn8,c6" d64 "build/$REL8.d64" > /dev/null 2>&1
+c1541 "build/$REL8.d64" -write build/chess64-boot-viii.prg chess64 > /dev/null 2>&1
+c1541 "build/$REL8.d64" -write "build/$REL8.prg" chess64.main > /dev/null 2>&1
+python3 -B tools/cbmtap.py c64 CHESS "build/$REL8.prg" "build/$REL8.tap"
 
 # (4) the generated sources from their generators
 mkdir -p build/gen
@@ -105,15 +120,20 @@ python3 -B tools/loadscreen.py build/gen/loadscr.a > /dev/null
 cmp build/gen/loadscr.a src/program/loadscr.a
 python3 -B tools/loadscreen.py build/gen/loadscr-vii1.a "CHESS64 LEO VII.1" > /dev/null
 cmp build/gen/loadscr-vii1.a src/program/loadscr-vii1.a
+python3 -B tools/loadscreen.py build/gen/loadscr-viii.a "" 2026.8 > /dev/null
+cmp build/gen/loadscr-viii.a src/program/loadscr-viii.a
+python3 -B "$LEO/net/netsrc.py" "$LEO/net/m8-1c.net" build/gen
+cmp build/gen/nnw.a "$LEO/engine/nnw.a"
+cmp build/gen/nnwt.a "$LEO/engine/nnwt.a"
 if python3 -c 'import PIL' 2> /dev/null; then
   python3 -B tools/gen_glyphs.py build/gen/glyphs.a > /dev/null
   cmp build/gen/glyphs.a src/program/gfx/glyphs.a
   cmp build/gen/glyph8.a src/program/gfx/glyph8.a
   python3 -B tools/gen_glyphs.py --bold build/gen/glyph24b.a > /dev/null
   cmp build/gen/glyph24b.a src/program/gfx/glyph24b.a
-  echo "generated sources: the books, the title screen and the figurines are made again, the same as in src/"
+  echo "generated sources: the books, the title screen, the network and the figurines are made again, the same as in src/"
 else
-  echo "generated sources: the books and the title screen are made again, the same as in src/ (no Pillow: figurines not checked)"
+  echo "generated sources: the books, the title screen and the network are made again, the same as in src/ (no Pillow: figurines not checked)"
 fi
 
 # (5) every product against its published hash
@@ -126,8 +146,8 @@ for sums, prefix in ((os.path.join(here, '..', 'images', 'SHA256SUMS'), ''), (os
         if line.strip() and not line.startswith('#'):
             h, name = line.split()
             want[name] = h
-names = ['calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-match.prg',
-         'calcsim-chess-c64-2026.7-bot.prg', 'chess64-bot.prg', 'chess64-match.prg',
+names = ['calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-bot.prg',
+         'calcsim-chess-c64-2026.8.prg', 'calcsim-chess-c64-2026.8.d64', 'calcsim-chess-c64-2026.8.tap', 'chess64-boot-viii.prg', 'chess64-bot.prg', 'chess64-match.prg',
          'chess64-boot.prg', 'chess64-sta.prg', 'chess64-sav.prg', 'chess64-core.prg']
 bad = 0
 for n in names:
@@ -139,6 +159,7 @@ sys.exit(1 if bad else 0)
 PY
 # (5b) the previous releases from the same sources, each with its own switches and build id, into build/<dir>/:
 #      every product byte for byte against ../images/SHA256SUMS and tests/expected/builds-<release>.sha256.
+#      2026.7 (LEO VII.5): its match form, LV 75 at 4e4ed91, in build/lv75/ (its bot form and core are built above);
 #      2026.6 (LEO VII.4): its match and bot forms and its core, LV 74 at 9fae9e3, in build/lv74/ (its other products are 2026.5's);
 #      2026.5 (LEO VII.2 in every form): LV 72 at 373ca1c, in build/lv72/;
 #      2026.5's first form, held on 21 Dec 2026 and never released: LV 72 and FDSK 1, at 373ca1c, in build/fdsk1/ (its products in
@@ -178,6 +199,10 @@ for n in [f'calcsim-chess-c64-{rel}.d64', f'calcsim-chess-c64-{rel}.prg', 'chess
 sys.exit(1 if bad else 0)
 PY2
 }
+mkdir -p build/lv75
+asm chess64-match lv75/chess64-match -DLV=75
+cmp build/lv75/chess64-match.prg ../images/calcsim-chess-c64-2026.7-match.prg
+echo "2026.7 OK: chess64-match.prg"
 mkdir -p build/lv74
 for f in match bot core; do
   (cd src && acme -I "$LEO" -DBUILDC=$((0x9fae9e3)) -DBUILDDIRTY=0 -DLV=74 -f cbm -o "$B/lv74/chess64-$f.prg" \
@@ -195,4 +220,4 @@ prev 2026.3 lv71 8f555b0 -DLV=71 -DFDSK=0
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.7: the build reproduces the published images and every form byte for byte, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"
+echo "CalcSim Chess C64 2026.8: the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"

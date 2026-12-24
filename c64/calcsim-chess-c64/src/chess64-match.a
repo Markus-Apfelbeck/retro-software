@@ -32,17 +32,41 @@ FINC	= 1	; the increment level "15 min + 10 s" on the machine clock
 FT1K	= 1	; one frame more charged per program move (the relay's last key to the clock's start)
 FNOFLG	= 1	; no flag on either of the program's clocks: only the arbiter ends a game on time
 FNOVFLG	= 1
+!ifndef LV { LV = 80 }	; the engine's version: LEO VIII (below)
+!if LV < 80 {
 FARBEND	= 1	; draws by repetition and by the 75-move rule are the arbiter's
+} else {
+FARBEND	= 0	; (2026.8) the fivefold repetition and the 75-move rule end the game; the claim at the third with \"=\"
+}
 FNOGK	= 1	; no 16-bit game keys: the fivefold count is the arbiter's (FARBEND), the search keeps its own keys
 TMQ	= 1	; from the program's move 40 on, the allotment is the remaining time / 12.8 + the increment
 ; (2026.6) LEO VII.4 is LV 74, this form's default; -DLV=72 assembles the 2026.4 and 2026.5 form (LEO VII.2), -DLV=71
 ; the 2026.3 form (LEO VII.1), each byte for byte
 ; (2026.7) LEO VII.5 is LV 75, the default; -DLV=74 assembles the 2026.6 form (LEO VII.4), byte for byte
-!ifndef LV { LV = 75 }
+; (2026.8) LEO VIII is LV 80, the default; -DLV=75 assembles the 2026.7 form (LEO VII.5), byte for byte
 !if LV >= 75 { FCASR = 1 }	; (2026.7) castling: the rook is drawn on its new square at once (program/disp.a, calcsim #4775)
-!if LV >= 74 {
+!if (LV >= 74) & (LV < 80) {
 TTNB	= 2	; (LEO VII.4) the transposition table's second bank: 1,024 entries (chess64.a)
 SAN1	= 1	; (LEO VII.4) ... in the pages of the record's move texts, which keeps one byte a ply instead
+}
+!if LV >= 80 {
+TTNB	= 1	; (LEO VIII) 512 entries again: the network's weights take the second bank's room ...
+SAN1	= 1	; ... and the move texts' pages
+NNFORM	= 1	; the network's tables (engine/nnform.a): each kind of man on pages of its own, $8000-$8BFF and $9C00-$A7FF
+ZTAB	= $9300	; the one key table: keys at $9400-$97C2
+ZRB	= $9300	; the program's second piece in the page before them
+ZGK	= $9800	; the ring of the game's keys
+VTAB2	= $5c00	; (no such table: only SATK, the page before it, is made)
+NACC	= $cd00	; the network's sums, in VTAB's room
+NNKL	= $be00	; the network's last value by record, in the king tables' room
+NNKH	= $be2a
+FZP3	= 1	; speed, the same trees: four cells more in zero page (engine/vars.a)
+FZRC	= 1	; draws by repetition are counted with the search's keys (engine/engine.a)
+FQIRQ	= 1	; speed: two short interrupts a frame while no sprite is on the board (program/disp.a)
+FQBOT	= 1	; ... with the input line's sprites set in time for line 250
+FSPMV	= 1	; speed: "SPACE moves" stands in the panel while the program thinks, and the input line's sprites are off
+FSPQ	= 1	; SPACE counts from the start of the program's turn (calcsim #5126)
+FRKI	= 1	; the status line's kind of move cleared at the start
 }
 !if LV >= 72 {
 FAKU	= 2	; ATTKD's eight rays unrolled: the same search (2026.4: room again, from CODEG)

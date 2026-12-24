@@ -1,0 +1,5 @@
+; written by leo/net/netsrc.py from leo/net/m8-1c.net
+NNBIAS	!byte $df, $ff, $e6, $ee, $29, $24, $f6, $32
+	!byte $df, $ff, $e6, $ee, $29, $24, $f6, $32
+NNBH	!byte $00, $80, $84, $a4, $00, $88, $9c, $a0, $00, $82, $86, $a6, $00, $8a, $9e, $a2
+NNVX = 3		; a man's page EOR this: the other view's

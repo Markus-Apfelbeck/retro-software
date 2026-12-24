@@ -159,10 +159,16 @@ KPUT	cmp #$20
 	bne +
 	ldx THINKC
 	beq +
+!if FSPQ {
+	lda #$81
+	sta THINKC
+SPLIM	bit THINKC		; SPACE pressed (bit 7): the time limit is 0. Clobbers A
+	bpl SPLX
+}
 	lda #0
 	sta TLIMIT
 	sta TLIMIT+1
-	rts
+SPLX	rts
 +
 	cmp #KRET		; (FAVG) the RETURN's frame, as the keyboard scan saw it: the arbiter's T0 (T0SKEY); the
 	bne KPT1		; ponder search takes its keys only every 64 nodes (PONHOOK), far too late for T0
@@ -180,6 +186,24 @@ KPT1
 	beq +
 	sta KQT
 +	rts
+!if FSPQ {
+; SPCOL: the program thinks from here on (THINKC, a bit 7 already there kept); the SPACEs at the head of the queue are
+; taken as "move now". Those behind other keys belong to what was typed ahead and stay. Clobbers A, X.
+SPCOL	lda THINKC
+	bne +
+	inc THINKC		; (KPUT leaves a THINKC of 0 alone, so no press falls between the two)
++
+-	ldx KQH
+	cpx KQT
+	beq SPLIM
+	lda KEYQ,x
+	cmp #$20
+	bne SPLIM
+	jsr GETKEY
+	lda #$81
+	sta THINKC
+	bne -			; (always)
+}
 
 ; ---------------------------------------------------------------- the main program's part
 ; GETKEY: waits for a key (A)
@@ -1071,7 +1095,11 @@ PONHOOK	lda PONING
 	lda #$ff
 	sta TLIMIT
 	sta TLIMIT+1
-+	lda #$0f		; the new limit: every 16 nodes again until its last TNEARF frames
++
+!if FSPQ {
+	jsr SPCOL		; (#5126) a SPACE that came right behind the RETURN, or while the limit was made
+}
+	lda #$0f		; (w4-tcap2) the new limit: every 16 nodes again until its last TNEARF frames
 	sta NCMASK
 	rts
 
@@ -1350,8 +1378,12 @@ HINT	lda #<MTHINK
 	sta MODE+1
 	lda BOOKUSE
 	sta BOOKOK
+!if FSPQ {
+	jsr SPCOL
+} else {
 	lda #1
 	sta THINKC
+}
 	jsr THINK
 	lda #0
 	sta THINKC
