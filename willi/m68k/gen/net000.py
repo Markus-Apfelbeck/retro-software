@@ -5,8 +5,9 @@ tables 8-1 to 8-11):
   - a step works on blocks of four long words: one MOVEM each way, an ADD.L (An)+,Dn and a SUB.L (An)+,Dn a long word;
     both views' rows of a piece and square lie side by side, so that one search and one pointer serve both views;
   - a ply's key and sums share a place, and the way back to the last place that holds ends at its sums;
-  - the output has no test and no multiplication: one table a sum holds clip and product for all 256 values of its byte,
-    and the number of the table goes into the index with the byte.
+  - the output has no test and no multiplication: a table holds clip and product for all 256 values of a sum's byte. A
+    row of it takes 256 bytes, so that a byte in the upper half of a word is the row's offset, and the sum's place in the
+    row is the displacement; one shift serves two sums: 30 clocks a sum.
 Castling, a count from nothing and a piece's kind several moves ago are the C's (net_castle(), net_recount(),
 net_piece_then()).
 
@@ -179,20 +180,30 @@ def text(L, sums=16, ring=128, far=12):
 
     a("| the output from the sums at a0: the side to move's view first")
     a("Lnt_out:")
-    a("\tlea _net_product,a1")
+    a("\tlea _net_product+%d,a1" % (128 * 256 + 128))   # the middle row, the middle sum
+    a("\tmovl #-16711936,d6")                          # 0xff00ff00
     a("\tmovw _net_out_bias,d1")
-    a("\tmoveq #0,d0")
     a("\ttstb %d(a4)" % (L["B_SIDE"] + 3))
     a("\tjne Lnt_black")
 
+    def add(i, r):
+        """ADD.W d8(A1,Dr.W),D1 as machine words: the D-NIX assembler writes every index register as a long word, and here
+        its upper half is another sum."""
+        disp = 2 * i - 128
+        a("\t.word 0xd271,0x%04x | addw %d(a1,d%d.w),d1" % (r << 12 | disp & 255, disp, r))
+
     def half(first):
-        for i in range(sums):
-            if first + i == 64:                         # an index register is a signed word: table 64 on, from there
-                a("\taddl #%d,a1" % (64 * 512))
-            a("\tmovw #%d,d0" % ((first + i) % 64 * 256))
-            a("\tmoveb (a0)+,d0")
-            a("\taddw d0,d0")
-            a("\taddw 0(a1,d0),d1")
+        """Four sums at a time: a byte in the upper half of a word is its row's offset in the table of products."""
+        for i in range(first, first + sums, 4):
+            a("\tmovl (a0)+,d0")
+            a("\tmovl d0,d2")
+            a("\tandl d6,d0")
+            a("\teorl d0,d2")
+            a("\tlsll #8,d2")
+            for k, r in ((2, 0), (3, 2)):
+                add(i + k, r)
+                a("\tswap d%d" % r)
+                add(i + k - 2, r)
 
     half(0)
     half(sums)
