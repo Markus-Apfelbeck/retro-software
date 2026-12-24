@@ -1,0 +1,240 @@
+# Simon's opening book, written by hand. How to write lines of your own: docs/BOOK.md.
+#
+#     Name, variation [cs] x3: e4 e5 Nf3 ...
+#
+# One line of play each. Both sides' moves are learnt. The more lines go through a move, the more
+# often it is chosen; "x3" counts a line three times. A move marked "?" is answered but never
+# played: the person at the board may choose it, Simon does not. The letters say to which
+# repertoires a line belongs: c classical, s sharp, q quiet, o off the beaten track. A line whose
+# name begins with "~" arrives in another opening by its own way and gives no name.
+# "= Name: moves" only names the position after the moves. Order does not matter, transpositions
+# are found by the compiler.
+#
+# What a line should do: reach a sound, playable position that shows a person something typical.
+# Not the longest theory; a game that leaves the book at move six is a good game.
+
+# ---- Names where lines part ----
+= King's pawn: e4
+= Open game: e4 e5
+= King's knight: e4 e5 Nf3
+= Italian: e4 e5 Nf3 Nc6 Bc4
+= Italian: e4 e5 Nf3 Nc6 Bc4 Bc5
+= Two knights: e4 e5 Nf3 Nc6 Bc4 Nf6
+= Three knights: e4 e5 Nf3 Nc6 Nc3
+= Four knights: e4 e5 Nf3 Nc6 Nc3 Nf6
+= Scotch: e4 e5 Nf3 Nc6 d4
+= Sicilian: e4 c5
+= Sicilian, open: e4 c5 Nf3 d6 d4 cxd4 Nxd4
+= Queen's pawn: d4
+= Closed game: d4 d5
+= Queen's gambit: d4 d5 c4
+= Queen's gambit declined: d4 d5 c4 e6
+= Slav: d4 d5 c4 c6
+= Semi-Slav: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6
+= Indian game: d4 Nf6
+= Indian game: d4 Nf6 c4
+= Indian game, e6: d4 Nf6 c4 e6
+= Nimzo-Indian: d4 Nf6 c4 e6 Nc3 Bb4
+= Queen's Indian: d4 Nf6 c4 e6 Nf3 b6
+= King's Indian: d4 Nf6 c4 g6
+= King's Indian: d4 Nf6 c4 g6 Nc3 Bg7
+= Gruenfeld: d4 Nf6 c4 g6 Nc3 d5
+= Dutch: d4 f5
+= English: c4
+= English, symmetrical: c4 c5
+= Bird: f4
+= Reti: Nf3
+= Reti: Nf3 d5
+
+# ---- 1.e4 e5 ----
+Italian, quiet [cq] x3: e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1 a6 a4 Ba7
+Italian, quiet, early a6 [cq]: e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 a6 O-O d6 Bb3 Ba7
+Italian, centre [c]: e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Bxd2+ Nbxd2 d5 exd5 Nxd5 Qb3 Nce7 O-O O-O
+Italian, four knights [q]: e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 d6 c3 O-O
+Italian, slow knights [q]: e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 Nc3 d6 Be3 Bb6
+Two knights, quiet [cq] x2: e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7 O-O O-O Re1 d6 c3 Na5 Bb5 a6 Ba4 b5 Bc2 c5
+Two knights, quiet, bishop out [cq]: e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5 c3 d6 O-O O-O
+Two knights, attack [s]: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4 Ne5 Bd6 d4
+Two knights, open centre [s]: e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 e5 d5 Bb5 Ne4 Nxd4 Bd7 Bxc6 bxc6 O-O Bc5
+Evans gambit [so]: e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 d6 Qb3 Qd7 dxe5 Bb6
+Spanish, closed [c] x3: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2 c5 d4 Qc7
+Spanish, closed, bishop b7 [c]: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Bb7 d4 Re8
+Spanish, slow [q]: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 d3 b5 Bb3 d6 a4 Bd7
+Spanish, open [cs]: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Bc5 Nbd2 O-O
+Spanish, exchange [q]: e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O f6 d4 exd4 Nxd4 c5 Nb3 Qxd1 Rxd1 Bg4
+Spanish, Berlin [cq] x2: e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8 Nc3 Ke8
+Spanish, Berlin, quiet [cq] x2: e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Bc5 c3 O-O O-O d6 Nbd2 a6
+Spanish, bishop c5 [c]: e4 e5 Nf3 Nc6 Bb5 Bc5 c3 Nf6 O-O O-O d4 Bb6
+Spanish, old [q]: e4 e5 Nf3 Nc6 Bb5 d6 d4 Bd7 Nc3 Nf6 O-O Be7 Re1 exd4 Nxd4 O-O
+Scotch, knight f6 [c] x2: e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6 b3 g6
+Scotch, bishop c5 [c] x2: e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3 Nge7 Bc4 O-O O-O Bb6
+Scotch, four knights [c]: e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nxd4 Bb4 Nxc6 bxc6 Bd3 d5 exd5 cxd5 O-O O-O Bg5 c6
+Scotch gambit [so]: e4 e5 Nf3 Nc6 d4 exd4 Bc4 Nf6 O-O Nxe4 Re1 d5 Bxd5 Qxd5 Nc3 Qa5 Nxe4 Be6
+Four knights, Spanish [cq]: e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Bb4 O-O O-O d3 d6 Bg5 Bxc3 bxc3 Qe7
+Petroff [cq] x2: e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4 Be2 O-O
+Petroff, knights off [q]: e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 Nc3 Nxc3 dxc3 Be7 Be3 Nc6 Qd2 Be6 O-O-O Qd7
+Petroff, centre [q]: e4 e5 Nf3 Nf6 d4 Nxe4 Bd3 d5 Nxe5 Nd7 Nxd7 Bxd7 O-O Bd6
+Philidor [qo]: e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O a4 c6
+Philidor, exchange [qo]: e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3 Be7 Be2 O-O O-O Re8
+Vienna [so]: e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Be7 d4 O-O Bd3 f5
+Vienna, quiet [qo]: e4 e5 Nc3 Nf6 Bc4 Nc6 d3 Bb4 Ne2 d5 exd5 Nxd5
+Bishop's opening [qo] x2: e4 e5 Bc4 Nf6 d3 c6 Nf3 d5 Bb3 Bd6 exd5 Nxd5 O-O O-O
+King's gambit [so]: e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 Nf6 Bc4 d5 exd5 Bd6 d4 Nh5 O-O
+King's gambit, solid [so]: e4 e5 f4 exf4 Nf3 d5 exd5 Nf6 Bc4 Nxd5 O-O Be7 Bxd5 Qxd5 Nc3 Qd8 d4 O-O
+Centre game [so]: e4 e5 d4? exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4 Bd2 O-O O-O-O Re8
+Danish gambit [so]: e4 e5 d4? exd4 c3? d5 exd5 Qxd5 cxd4 Nc6 Nf3 Bg4 Nc3 Bb4
+Queen's raid [so]: e4 e5 Qh5? Nc6 Bc4 g6 Qf3 Nf6 Ne2 Bg7
+Damiano [s]: e4 e5 Nf3 f6? Nxe5 Qe7 Nf3 Qxe4+ Be2 Nc6 O-O
+Latvian [so]: e4 e5 Nf3 f5? Nxe5 Qf6 d4 d6 Nc4 fxe4 Nc3 Qg6
+
+# ---- Sicilian ----
+Sicilian, Najdorf, English [cs] x2: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7
+Sicilian, Najdorf, quiet [c] x2: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5 Nb3 Be7 O-O O-O Be3 Be6
+Sicilian, Najdorf, bishop g5 [cs]: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Be7 Qf3 Qc7 O-O-O Nbd7 g4 b5
+Sicilian, Najdorf, bishop c4 [cs]: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bc4 e6 Bb3 b5 O-O Be7 Qf3 Qc7
+Sicilian, Dragon [cs] x2: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7 f3 O-O Qd2 Nc6 Bc4 Bd7 O-O-O Rc8 Bb3 Ne5
+Sicilian, Dragon, quiet [cq]: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be2 Bg7 O-O O-O Be3 Nc6 Nb3 Be6
+Sicilian, classical [cs]: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bg5 e6 Qd2 a6 O-O-O Bd7 f4 b5
+Sicilian, Scheveningen [c]: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 e6 Be2 Be7 O-O O-O f4 Nc6 Be3 Bd7
+Sicilian, Sveshnikov [cs] x2: e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5 d6 Bg5 a6 Na3 b5 Nd5 Be7 Bxf6 Bxf6 c3 O-O
+Sicilian, accelerated [c]: e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6
+Sicilian, accelerated, bind [c]: e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 c4 Bg7 Be3 Nf6 Nc3 O-O Be2 d6 O-O Bd7
+Sicilian, Taimanov [c]: e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 Be3 a6 Qd2 Nf6 O-O-O Bb4 f3 Ne5
+Sicilian, Kan [o]: e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 Nf6 O-O Qc7 Qe2 d6 c4 g6
+Sicilian, four knights [c]: e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Nxc6 bxc6 e5 Nd5 Ne4 Qc7 f4 Qb6
+Sicilian, Moscow [q]: e4 c5 Nf3 d6 Bb5+ Bd7 Bxd7+ Qxd7 O-O Nc6 c3 Nf6 Re1 e6 d4 cxd4 cxd4 d5
+Sicilian, Rossolimo [q]: e4 c5 Nf3 Nc6 Bb5 g6 O-O Bg7 Re1 Nf6 c3 O-O d4
+Sicilian, Rossolimo, e6 [q]: e4 c5 Nf3 Nc6 Bb5 e6 O-O Nge7 Re1 a6 Bf1 d5
+Sicilian, Alapin, knight [q] x2: e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6 Bc4 Nb6 Bb5 dxe5 Nxe5 Bd7
+Sicilian, Alapin, pawn [q]: e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 e6 Bd3 Be7 O-O O-O
+Sicilian, closed [q] x2: e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 Be3 e6 Qd2 Rb8 Nge2 Nd4
+Sicilian, grand prix [so]: e4 c5 Nc3 Nc6 f4 g6 Nf3 Bg7 Bb5 Nd4 O-O Nxb5 Nxb5 d5
+Sicilian, Morra gambit [so]: e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bc4 e6 O-O Nf6 Qe2 Be7
+Sicilian, early bishop [o]: e4 c5 Bc4? e6 Nc3 Nc6 Nf3 Nf6 d3 Be7
+
+# ---- French ----
+French, Winawer [cs] x2: e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Nf3 Nbc6 a4 Qa5 Bd2 Bd7
+French, Winawer, queen [cs]: e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Qg4 O-O Bd3 Nbc6
+French, classical [c] x2: e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3 Nc6 Be3 a6 Qd2 b5
+French, classical, bishop g5 [c]: e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5
+French, Rubinstein [q]: e4 e6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Nf3 Ngf6 Nxf6+ Nxf6 Bd3 c5 dxc5 Bxc5 O-O O-O
+French, Tarrasch [cs] x2: e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6 exf6 Nxf6 O-O Bd6
+French, Tarrasch, open [cq]: e4 e6 d4 d5 Nd2 c5 exd5 exd5 Ngf3 Nc6 Bb5 Bd6 dxc5 Bxc5 O-O Ne7 Nb3 Bd6
+French, advance [c] x2: e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 Nh6 b4 cxd4 cxd4 Nf5
+French, advance, bishop d7 [c]: e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Bd7 Be2 Nge7 O-O Ng6
+French, exchange [q]: e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O Bg5 Bg4
+
+# ---- Caro-Kann ----
+Caro-Kann, classical [cq] x2: e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6
+Caro-Kann, knight f6 [cq]: e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Nxf6+ exf6 c3 Bd6 Bd3 O-O Ne2 Re8
+Caro-Kann, knight d7 [cq]: e4 c6 d4 d5 Nd2 dxe4 Nxe4 Nd7 Nf3 Ngf6 Nxf6+ Nxf6 Bd3 Bg4
+Caro-Kann, advance [cq] x2: e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 Nd7 O-O Ne7 Nbd2 h6 Nb3 Bh7
+Caro-Kann, exchange [q]: e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4 Bg4 Qb3 Qd7
+Caro-Kann, Panov [cq]: e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6 Nf3 Be7 cxd5 Nxd5 Bd3 Nc6 O-O O-O
+Caro-Kann, two knights [q]: e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3 e6 d3 Nf6
+
+# ---- Other answers to 1.e4 ----
+Scandinavian [qo] x2: e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2 e6
+Scandinavian, queen d6 [qo]: e4 d5 exd5 Qxd5 Nc3 Qd6 d4 Nf6 Nf3 c6 g3 Bg4 Bg2 e6
+Scandinavian, knight [o]: e4 d5 exd5 Nf6 d4 Nxd5 Nf3 g6 c4 Nb6 Nc3 Bg7 Be2 O-O O-O
+Pirc, Austrian [so]: e4 d6 d4 Nf6 Nc3 g6 f4 Bg7 Nf3 O-O Bd3 Na6 O-O c5
+Pirc, classical [o] x2: e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O c6 a4 Nbd7
+Modern [so]: e4 g6 d4 Bg7 Nc3 d6 Be3 a6 Qd2 b5 f3 Bb7
+Modern, with c4 [o]: e4 g6 d4 Bg7 c4 d6 Nc3 Nf6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7
+Alekhine [so]: e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 c4 Nb6
+Alekhine, exchange [o]: e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 exd6 cxd6 Nc3 g6 Be3 Bg7 Rc1 O-O
+Nimzowitsch defence [o]: e4 Nc6 d4 d5 e5 Bf5 c3 e6 Nf3 Nge7 Be2
+Owen defence [o]: e4 b6? d4 Bb7 Bd3 e6 Nf3 c5 c3 Nf6 Qe2 Be7 O-O
+Saint George defence [o]: e4 a6? d4 b5 Nf3 Bb7 Bd3 e6 O-O c5 c3
+Carr defence [o]: e4 h6? d4 d6 Nf3 Nf6 Nc3 g6 Bd3 Bg7 O-O
+Basman defence [o]: e4 g5? d4 h6 Nc3 d6 h4 gxh4 Rxh4 Nf6
+
+# ---- 1.d4 d5 ----
+Queen's gambit declined [cq] x3: d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6 cxd5 Nxd5 Bxe7 Qxe7 Nxd5 exd5
+Queen's gambit declined, bishop f4 [cq] x2: d4 d5 c4 e6 Nc3 Nf6 Nf3 Be7 Bf4 O-O e3 c5 dxc5 Bxc5 Qc2 Nc6 a3 Qa5
+Queen's gambit declined, exchange [cq] x2: d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6 Bd3 Nbd7 Qc2 O-O Nf3 Re8 O-O Nf8
+Queen's gambit declined, Tarrasch [cq]: d4 d5 c4 e6 Nc3 c5 cxd5 exd5 Nf3 Nc6 g3 Nf6 Bg2 Be7 O-O O-O
+Queen's gambit declined, semi-Tarrasch [cq]: d4 d5 c4 e6 Nf3 c5 e3 Nf6 Nc3 Nc6 a3 a6 dxc5 Bxc5 b4 Ba7 Bb2 O-O
+Slav [cq] x2: d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O O-O Qe2 Nbd7
+Slav, bishop out [cq]: d4 d5 c4 c6 Nf3 Nf6 e3 Bf5 Nc3 e6 Nh4 Bg6 Nxg6 hxg6 Bd3 Nbd7
+Slav, exchange [cq]: d4 d5 c4 c6 cxd5 cxd5 Nc3 Nf6 Bf4 Nc6 e3 Bf5 Nf3 e6 Bb5 Nd7
+Semi-Slav [cs] x2: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5 Bd3 Bb7 O-O a6
+Semi-Slav, quiet [cq]: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Qc2 Bd6 Bd3 O-O O-O
+Queen's gambit accepted [cq] x2: d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6 dxc5 Qxd1 Rxd1 Bxc5
+Queen's gambit accepted, e4 [cs]: d4 d5 c4 dxc4 e4 e5 Nf3 exd4 Bxc4 Nc6 O-O Be6 Bxe6 fxe6
+Catalan [cq] x2: d4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6 Qxc4 b5 Qc2 Bb7
+Albin gambit [so]: d4 d5 c4 e5? dxe5 d4 Nf3 Nc6 g3 Bg4 Bg2 Qd7 O-O
+Chigorin defence [o]: d4 d5 c4 Nc6 Nc3 dxc4 Nf3 Nf6 e4 Bg4 Be3 e6 Bxc4
+Baltic defence [o]: d4 d5 c4 Bf5? cxd5 Bxb1 Qa4+ c6 Rxb1 Qxd5 Nf3
+London [q] x3: d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O Bd3 b6
+London, against g6 [q]: d4 Nf6 Bf4 g6 Nf3 Bg7 e3 O-O Be2 d6 h3 c5 O-O
+London, knight first [q]: d4 d5 Nf3 Nf6 Bf4 c5 e3 Nc6 c3 e6 Nbd2 Bd6 Bg3 O-O
+Colle [q]: d4 d5 Nf3 Nf6 e3 e6 Bd3 c5 c3 Nc6 Nbd2 Bd6 O-O O-O dxc5 Bxc5 e4 Qc7
+Colle-Zukertort [q]: d4 d5 Nf3 Nf6 e3 e6 Bd3 c5 b3 Nc6 O-O Bd6 Bb2 O-O
+Blackmar gambit [so]: d4 d5 e4? dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bf5 Bc4 e6 O-O
+Veresov [o]: d4 d5 Nc3 Nf6 Bg5 Nbd7 Nf3 g6 e3 Bg7 Bd3 O-O O-O c5
+
+# ---- 1.d4 Nf6 ----
+Nimzo-Indian, e3 [cq] x2: d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4 Qc7
+Nimzo-Indian, queen c2 [c] x2: d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3+ Qxc3 b6 Bg5 Bb7 e3 d6
+Nimzo-Indian, a3 [c]: d4 Nf6 c4 e6 Nc3 Bb4 a3 Bxc3+ bxc3 c5 e3 Nc6 Bd3 O-O
+Queen's Indian, g3 [cq] x2: d4 Nf6 c4 e6 Nf3 b6 g3 Bb7 Bg2 Be7 O-O O-O Nc3 Ne4 Qc2 Nxc3 Qxc3 c5
+Queen's Indian, bishop a6 [cq]: d4 Nf6 c4 e6 Nf3 b6 g3 Ba6 b3 Bb4+ Bd2 Be7 Bg2 c6
+Queen's Indian, e3 [cq]: d4 Nf6 c4 e6 Nf3 b6 e3 Bb7 Bd3 d5 O-O Bd6 Nc3 O-O
+Bogo-Indian [cq]: d4 Nf6 c4 e6 Nf3 Bb4+ Bd2 Qe7 g3 Nc6 Bg2 Bxd2+ Nbxd2 d6 O-O O-O
+King's Indian, classical [cs] x3: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7 Be3 f5 f3 f4
+King's Indian, Saemisch [cs]: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3 c5 Nge2 Nc6 d5 Ne5
+King's Indian, fianchetto [cq]: d4 Nf6 c4 g6 Nf3 Bg7 g3 O-O Bg2 d6 O-O Nbd7 Nc3 e5 e4 c6
+King's Indian, four pawns [s]: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f4 O-O Nf3 c5 d5 e6 Be2 exd5 cxd5
+Gruenfeld, exchange [cs] x2: d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Be3 Qa5 Qd2 O-O
+Gruenfeld, bishop c4 [cs]: d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Bc4 c5 Ne2 Nc6 Be3 O-O O-O
+Gruenfeld, queen b3 [c]: d4 Nf6 c4 g6 Nc3 d5 Nf3 Bg7 Qb3 dxc4 Qxc4 O-O e4 a6
+Benoni [s]: d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6 e4 g6 Nf3 Bg7 Be2 O-O O-O Re8 Nd2 Na6
+Benko gambit [s]: d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 g6 Nc3 Bxa6 e4 Bxf1 Kxf1 d6
+Budapest gambit [so]: d4 Nf6 c4 e5 dxe5 Ng4 Bf4 Nc6 Nf3 Bb4+ Nbd2 Qe7 e3 Ngxe5
+Old Indian [q]: d4 Nf6 c4 d6 Nc3 e5 Nf3 Nbd7 e4 Be7 Be2 O-O O-O c6
+Trompowsky [so]: d4 Nf6 Bg5 e6 e4 h6 Bxf6 Qxf6 Nf3 d6 Nc3 g6 Qd2
+Torre [qo]: d4 Nf6 Nf3 e6 Bg5 c5 e3 Be7 Nbd2 b6 c3 O-O Bd3 Bb7
+
+# ---- Other answers to 1.d4 ----
+Dutch, Leningrad [so]: d4 f5 g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O c4 d6 Nc3 Qe8
+Dutch, Stonewall [o]: d4 f5 c4 Nf6 g3 e6 Bg2 d5 Nf3 c6 O-O Bd6 b3 Qe7
+Old Benoni [o]: d4 c5? d5 e5 e4 d6 Nc3 Be7 Nf3 Nf6 h3 O-O
+Englund [so]: d4 e5? dxe5 Nc6 Nf3 Qe7 Nc3 Nxe5 e4
+Horwitz defence [q]: d4 e6 c4 Nf6 Nc3 d5 Nf3 Be7
+
+# ---- Flank openings ----
+English, four knights [c] x2: c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O Be7 d3 O-O
+English, four knights, bishop b4 [c]: c4 e5 Nc3 Nf6 Nf3 Nc6 g3 Bb4 Bg2 O-O O-O e4 Ng5 Bxc3 bxc3 Re8
+English, closed [q]: c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 e4 Nge7 Nge2 O-O O-O
+English, symmetrical [q] x2: c4 c5 Nf3 Nf6 Nc3 Nc6 g3 g6 Bg2 Bg7 O-O O-O d4 cxd4 Nxd4 Nxd4 Qxd4 d6
+English, symmetrical, centre [q]: c4 c5 Nc3 Nf6 g3 d5 cxd5 Nxd5 Bg2 Nc7 Nf3 Nc6 O-O e5
+~English to queen's gambit [cq] x2: c4 e6 Nc3 d5 d4 Nf6 Nf3 Be7 Bf4 O-O e3 c5
+English, Slav way [q]: c4 c6 Nf3 d5 g3 Nf6 Bg2 Bf5 O-O e6 d3 Be7
+~English to King's Indian [cq]: c4 Nf6 Nc3 g6 e4 d6 d4 Bg7 Nf3 O-O
+Reti [cq] x2: Nf3 d5 c4 e6 g3 Nf6 Bg2 Be7 O-O O-O b3 c5 Bb2 Nc6
+Reti, pawn taken [cq]: Nf3 d5 c4 dxc4 e3 Nf6 Bxc4 e6 O-O c5 b3 Nc6
+~Reti to queen's gambit [cq]: Nf3 d5 d4 Nf6 c4 e6 Nc3 Be7 Bg5 h6 Bh4 O-O e3
+King's Indian attack [q]: Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5 e4 Nc6 Re1 b5
+King's Indian attack, bishop g4 [q]: Nf3 d5 g3 c6 Bg2 Bg4 O-O Nd7 d3 Ngf6 Nbd2 e5 e4
+~Reti to King's Indian [cq]: Nf3 Nf6 c4 g6 Nc3 Bg7 d4 O-O e4 d6
+~Reti to English [cq]: Nf3 c5 c4 Nc6 Nc3 Nf6 g3 d5 cxd5 Nxd5 Bg2
+Hungarian [qo]: g3 d5 Bg2 Nf6 Nf3 c6 O-O Bg4
+Bird [o]: f4 d5 Nf3 g6 e3 Bg7 Be2 Nf6 O-O O-O
+From gambit, declined [so]: f4 e5? fxe5 d6 exd6 Bxd6 Nf3 g5 g3 g4 Nh4
+Larsen [o]: b3 e5 Bb2 Nc6 e3 Nf6 Bb5 Bd6 Na3
+Larsen, d5 [o]: b3 d5 Bb2 Nf6 Nf3 e6 e3 Be7 c4 O-O
+Van Geet [o]: Nc3 d5 d4 Nf6 Bg5 Nbd7
+Van Geet, e4 [o]: Nc3 d5 e4 d4 Nce2 e5 Ng3 Be6
+Van 't Kruijs [o]: e3? e5 d4 exd4 exd4 d5 Nf3 Nf6
+Mieses [o]: d3? d5 Nf3 Nf6 g3 c5 Bg2 Nc6
+Saragossa [o]: c3? d5 d4 Nf6 Bf4 Bf5
+Polish [o]: b4? e5 Bb2 Bxb4 Bxe5 Nf6 c4 O-O
+Grob [o]: g4? d5 Bg2 Bxg4 c4 c6 cxd5 cxd5 Qb3 Nf6
+Anderssen [o]: a3? e5 c4 Nf6 Nc3 d5 cxd5 Nxd5
+Clemenz [o]: h3? e5 e4 Nf6 Nc3 Bb4
+Kadas [o]: h4? e5 e4 d5 exd5 Nf6
+Ware [o]: a4? e5 e4 Nf6 Nc3 Bb4
+Amar [o]: Nh3? d5 g3 e5 Bg2 Nf6
+Durkin [o]: Na3? e5 Nc4 Nc6
+Barnes [o]: f3? e5 e4 Nf6 Nc3 Bc5
