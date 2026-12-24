@@ -1,65 +1,568 @@
 /*
- * main.c -- CalcSim Chess for Windows NT 4.0: the window, its menu and what the commands do.
+ * main.c -- CalcSim Chess for Windows NT 4.0: the window, the clocks, the move list, and Karl as the opponent.
+ *
+ * The game is in game.c, the board on the screen in boardwin.c, and Karl is a process of its own (engine.c). This file holds what
+ * connects them: whose turn it is, who thinks, and how long.
  *
  * Only what Windows NT 4.0 has (win32/imports-window.txt). Our own code, MIT licence.
  */
 #include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "window.h"
 #include "game.h"
+#include "pgn.h"
 
 #define TITLE "CalcSim Chess"
-#define LEAST 260                       /* the smallest window that still shows a board */
+#define TWO_PLAYERS 2
+
+/* Sizes in dots. */
+#define PANEL 188                       /* the right side */
+#define GAP 4
+#define CLOCK 26
+#define THINKING 74                     /* five lines of text */
+#define STATUS 20
+#define LEAST_WIDTH 420
+#define LEAST_HEIGHT 330
+
+enum { ID_BOARD = 200, ID_CLOCK_ABOVE, ID_CLOCK_BELOW, ID_LIST, ID_THINKING, ID_STATUS };
+
+static const struct { long move, game; } levels[] = {   /* milliseconds for a move, or for a whole game */
+    { 2000, 0 }, { 5000, 0 }, { 15000, 0 }, { 60000, 0 }, { 180000, 0 }, { 0, 300000 }, { 0, 1800000 }, { 0, 7200000 } };
+#define LEVELS (int)(sizeof levels / sizeof levels[0])
 
 static HINSTANCE instance;
-static HWND board;
+static HWND window, board, clocks[2], list, thinking_text, status;     /* clocks: above and below */
+static HFONT font, bold;
+static Settings options;
+static PgnNames names;
+static int loaded;                      /* the names are those of a file */
 
-static void command(HWND w, int c)
+/* The time each side has used, after every half-move too, so that taking back gives it back. */
+static long spent[2], spent_at[GAME_MOVES + 1][2];
+static DWORD since;                     /* when the side to move began */
+static int ticking;                     /* not before the first move of a game or of a loaded position */
+
+static int thinking;                    /* Karl looks for a move */
+static int unwanted;                    /* searches that were stopped and whose moves are still to come */
+static char text[PGN_SIZE];
+
+/* ---- The clocks ---- */
+
+static void settle(void)
 {
-    switch (c) {
-    case CM_NEW:
-        game_new();
-        board_changed(board);
+    DWORD now = GetTickCount();
+    if (ticking && game_state() == GAME_ON)
+        spent[game_board()->side] += (long)(now - since);
+    since = now;
+}
+
+static void clear_clocks(void)
+{
+    ZeroMemory(spent, sizeof spent);
+    ZeroMemory(spent_at, sizeof spent_at);
+    ticking = 0;
+}
+
+static void draw_clock(const DRAWITEMSTRUCT *d)
+{
+    int side = (d->CtlID == ID_CLOCK_BELOW) == board_flipped() ? BLACK : WHITE, turn = game_board()->side == side && game_state() == GAME_ON;
+    long t = levels[options.level].game ? levels[options.level].game - spent[side] + 999 : spent[side];
+    RECT r = d->rcItem;
+    char s[40];
+
+    if (t < 0)
+        t = 0;
+    t /= 1000;
+    FillRect(d->hDC, &r, GetSysColorBrush(turn ? COLOR_WINDOW : COLOR_BTNFACE));
+    DrawEdge(d->hDC, &r, BDR_SUNKENOUTER, BF_RECT);
+    InflateRect(&r, -6, 0);
+    SetBkMode(d->hDC, TRANSPARENT);
+    SetTextColor(d->hDC, GetSysColor(turn ? COLOR_WINDOWTEXT : COLOR_BTNTEXT));
+    SelectObject(d->hDC, turn ? bold : font);
+    wsprintfA(s, options.player == TWO_PLAYERS ? "%s" : "%s: %s", side == WHITE ? "White" : "Black", side == options.player ? "You" : "Karl");
+    DrawTextA(d->hDC, s, -1, &r, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    wsprintfA(s, "%d:%02d:%02d", (int)(t / 3600), (int)(t / 60 % 60), (int)(t % 60));
+    DrawTextA(d->hDC, s, -1, &r, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+}
+
+static void show_clocks(void)
+{
+    InvalidateRect(clocks[0], NULL, FALSE);
+    InvalidateRect(clocks[1], NULL, FALSE);
+}
+
+/* ---- What the window says ---- */
+
+static void say(HWND w, const char *s)
+{
+    char now[1024];
+    GetWindowTextA(w, now, sizeof now);
+    if (lstrcmpA(now, s))
+        SetWindowTextA(w, s);
+}
+
+static void show_status(void)
+{
+    static const char *const sides[] = { "White", "Black" };
+    int side = game_board()->side;
+    const char *s = "";
+    char t[120];
+    switch (game_state()) {
+    case GAME_ON:
+        wsprintfA(t, "%s%s", game_check() ? "Check. " : "", thinking ? "Karl is thinking." : side == WHITE ? "White to move." : "Black to move.");
+        s = t;
         break;
-    case CM_BACK:
-        if (!game_back())
-            MessageBeep(MB_OK);
-        board_changed(board);
+    case GAME_MATE:
+        wsprintfA(t, "Checkmate. %s wins.", sides[!side]);
+        s = t;
+        break;
+    case GAME_TIME:
+        if (game_can_mate(!side))
+            wsprintfA(t, "%s's time is over. %s wins.", sides[side], sides[!side]);
+        else
+            wsprintfA(t, "Draw: %s's time is over, but %s cannot mate.", sides[side], sides[!side]);
+        s = t;
+        break;
+    case GAME_STALEMATE: s = "Draw: stalemate."; break;
+    case GAME_REPETITION: s = "Draw: the same position for the third time."; break;
+    case GAME_FIFTY: s = "Draw: fifty moves without a capture or a pawn move."; break;
+    case GAME_MATERIAL: s = "Draw: neither side can mate."; break;
+    case GAME_LONG: s = "The game is too long to go on."; break;
+    }
+    say(status, s);
+}
+
+static void show_moves(void)
+{
+    int i = 0, n = game_first(), side = game_first_side(), rows;
+    char row[48];
+
+    SendMessage(list, WM_SETREDRAW, FALSE, 0);
+    SendMessage(list, LB_RESETCONTENT, 0, 0);
+    while (i < game_count()) {
+        const char *white = side == WHITE ? game_text(i++) : "...", *black = i < game_count() ? game_text(i++) : "";
+        side = WHITE;
+        wsprintfA(row, "%d.\t%s\t%s", n++, white, black);
+        SendMessageA(list, LB_ADDSTRING, 0, (LPARAM)row);
+    }
+    rows = (int)SendMessage(list, LB_GETCOUNT, 0, 0);
+    if (rows > 0)
+        SendMessage(list, LB_SETTOPINDEX, (WPARAM)rows - 1, 0);
+    SendMessage(list, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(list, NULL, TRUE);
+}
+
+/* An "info" line of Karl's: depth, score for White, the line it expects. */
+static void show_thinking(const char *line)
+{
+    const char *pv = strstr(line, " pv "), *depth = strstr(line, " depth "), *cp = strstr(line, " score cp "), *mate = strstr(line, " score mate ");
+    char moves[300], s[420], score[40];
+    int sign = game_board()->side == WHITE ? 1 : -1, v;
+
+    if (!pv || !depth || (!cp && !mate))
+        return;
+    if (mate) {
+        v = atoi(mate + 12) * sign;
+        wsprintfA(score, "%s mates in %d", v > 0 ? "White" : "Black", abs(v));
+    } else {
+        v = atoi(cp + 10) * sign;
+        wsprintfA(score, "White %s%d.%02d", v < 0 ? "-" : "+", abs(v) / 100, abs(v) % 100);
+    }
+    game_line(pv + 4, moves, sizeof moves);
+    wsprintfA(s, "Depth %d    %s\n%s", atoi(depth + 7), score, moves);
+    say(thinking_text, s);
+}
+
+/* ---- Whose turn it is ---- */
+
+static int karls_turn(void)
+{
+    return options.player != TWO_PLAYERS && game_state() == GAME_ON && game_board()->side != options.player;
+}
+
+static void stop_karl(void)
+{
+    if (!thinking)
+        return;
+    engine_say("stop");
+    unwanted++;
+    thinking = 0;
+}
+
+static void start_karl(void)
+{
+    char *o = text, m[8], go[80];
+    int i;
+
+    RedrawWindow(window, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);  /* the player's move first: Karl may have to be loaded */
+    if (!engine_start(window)) {
+        options.player = TWO_PLAYERS;
+        MessageBoxA(window, "Karl does not start. The file karl.exe belongs beside this program.\nTwo players can still play.", TITLE,
+                    MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    if (game_start())
+        o += sprintf(o, "position fen %s", game_start());
+    else
+        o += sprintf(o, "position startpos");
+    for (i = 0; i < game_count(); i++) {
+        move_to_uci(game_move(i), m);
+        o += sprintf(o, "%s %s", i ? "" : " moves", m);
+    }
+    engine_say(text);
+    if (levels[options.level].move)
+        wsprintfA(go, "go movetime %d", (int)levels[options.level].move);
+    else
+        wsprintfA(go, "go wtime %d btime %d", (int)max(1, levels[options.level].game - spent[WHITE]),
+                  (int)max(1, levels[options.level].game - spent[BLACK]));
+    engine_say(go);
+    thinking = 1;
+    ticking = 1;
+    since = GetTickCount();
+}
+
+/* After every change of the game or of the players. */
+static void turn(void)
+{
+    if (thinking && !karls_turn())
+        stop_karl();
+    if (!thinking && karls_turn())
+        start_karl();
+    board_lock(karls_turn());
+    show_status();
+    show_clocks();
+}
+
+static void game_changed(void)
+{
+    show_moves();
+    board_changed(board);
+    turn();
+}
+
+static void play(u32 m)
+{
+    settle();
+    if (!game_play(m))
+        return;
+    spent_at[game_count()][WHITE] = spent[WHITE];
+    spent_at[game_count()][BLACK] = spent[BLACK];
+    ticking = 1;
+    game_changed();
+}
+
+static void take_back(void)
+{
+    if (!game_count()) {
+        MessageBeep(MB_OK);
+        return;
+    }
+    stop_karl();
+    settle();
+    /* Against Karl, back to a move of the player's; if that would leave nothing, Karl begins anew. */
+    game_back();
+    if (karls_turn() && game_count())
+        game_back();
+    CopyMemory(spent, spent_at[game_count()], sizeof spent);
+    say(thinking_text, "");
+    game_changed();
+}
+
+static void new_game(void)
+{
+    stop_karl();
+    game_new();
+    clear_clocks();
+    loaded = 0;
+    say(thinking_text, "");
+    if (options.player != TWO_PLAYERS)
+        engine_say("ucinewgame");
+    game_changed();
+}
+
+static void flip_to_player(void)
+{
+    board_flip(board, options.player == BLACK);
+}
+
+/* ---- Games as text ---- */
+
+static const char *game_as_text(void)
+{
+    SYSTEMTIME t;
+    if (!loaded) {
+        GetLocalTime(&t);
+        lstrcpyA(names.white, options.player == TWO_PLAYERS ? "?" : options.player == WHITE ? "Player" : "Karl");
+        lstrcpyA(names.black, options.player == TWO_PLAYERS ? "?" : options.player == BLACK ? "Player" : "Karl");
+        wsprintfA(names.date, "%04d.%02d.%02d", t.wYear, t.wMonth, t.wDay);
+    }
+    pgn_write(text, &names, "\r\n");
+    return text;
+}
+
+/* A game or a position that comes from outside. Two players then: Karl does not go on by itself in somebody's game. */
+static void take_text(int position_too)
+{
+    char t[120], position[100];
+    int bad = 0, n;
+
+    stop_karl();
+    for (n = 0; n < 99 && text[n] && text[n] != '\r' && text[n] != '\n'; n++)
+        position[n] = text[n];
+    position[n] = 0;
+    if (!position_too || !game_set(position))
+        bad = pgn_read(text, &names);
+    if (bad < 0) {
+        MessageBoxA(window, position_too ? "The clipboard holds no chess game or position." : "This file holds no chess game.", TITLE,
+                    MB_OK | MB_ICONEXCLAMATION);
+        turn();
+        return;
+    }
+    loaded = !position_too || strstr(text, "[") != NULL;
+    options.player = TWO_PLAYERS;
+    clear_clocks();
+    say(thinking_text, "");
+    game_changed();
+    if (bad > 0) {
+        n = game_first_side() == WHITE ? bad - 1 : bad;
+        wsprintfA(t, "%s's move %d cannot be read or is not legal.\nThe game is shown up to there.", n & 1 ? "Black" : "White",
+                  game_first() + n / 2);
+        MessageBoxA(window, t, TITLE, MB_OK | MB_ICONEXCLAMATION);
+    }
+}
+
+/* ---- The window ---- */
+
+static void about(void)
+{
+    MSGBOXPARAMSA m;
+    ZeroMemory(&m, sizeof m);
+    m.cbSize = sizeof m;
+    m.hwndOwner = window;
+    m.hInstance = instance;
+    m.lpszText = TITLE " for Windows NT 4.0\nEngine: Karl, written for the Pentium Pro\n\nThe CalcSim project, 2026. MIT licence.";
+    m.lpszCaption = "About " TITLE;
+    m.dwStyle = MB_OK | MB_USERICON;
+    m.lpszIcon = MAKEINTRESOURCEA(ID_ICON);
+    MessageBoxIndirectA(&m);
+}
+
+static void arrange(void)
+{
+    RECT r;
+    int x, height, below;
+    GetClientRect(window, &r);
+    height = r.bottom - STATUS - GAP;
+    x = r.right - PANEL;
+    below = options.thinking ? THINKING + GAP : 0;
+    MoveWindow(board, 0, GAP, x - GAP, height - GAP, TRUE);
+    MoveWindow(clocks[0], x, GAP, PANEL - GAP, CLOCK, TRUE);
+    MoveWindow(list, x, 2 * GAP + CLOCK, PANEL - GAP, height - 2 * CLOCK - 4 * GAP - below, TRUE);
+    MoveWindow(clocks[1], x, height - below - CLOCK, PANEL - GAP, CLOCK, TRUE);
+    MoveWindow(thinking_text, x, height - THINKING, PANEL - GAP, THINKING, TRUE);
+    ShowWindow(thinking_text, options.thinking ? SW_SHOWNA : SW_HIDE);
+    MoveWindow(status, GAP, r.bottom - STATUS - 1, r.right - 2 * GAP, STATUS - 1, TRUE);
+}
+
+static void menu_state(HMENU m)
+{
+    CheckMenuRadioItem(m, CM_SIDE_WHITE, CM_SIDE_BOTH, CM_SIDE_WHITE + options.player, MF_BYCOMMAND);
+    CheckMenuRadioItem(m, CM_LEVEL, CM_LEVEL + LEVELS - 1, CM_LEVEL + options.level, MF_BYCOMMAND);
+    CheckMenuItem(m, CM_THINKING, options.thinking ? MF_CHECKED : MF_UNCHECKED);
+    EnableMenuItem(m, CM_NOW, thinking ? MF_ENABLED : MF_GRAYED);
+    EnableMenuItem(m, CM_BACK, game_count() ? MF_ENABLED : MF_GRAYED);
+    EnableMenuItem(m, CM_PASTE, IsClipboardFormatAvailable(CF_TEXT) ? MF_ENABLED : MF_GRAYED);
+}
+
+static void command(int c)
+{
+    char fen[100];
+    if (c >= CM_LEVEL && c < CM_LEVEL + LEVELS) {
+        options.level = c - CM_LEVEL;
+        if (levels[options.level].game) {       /* both clocks start with the full time */
+            ZeroMemory(spent, sizeof spent);
+            ZeroMemory(spent_at, sizeof spent_at);
+            since = GetTickCount();
+        }
+        show_clocks();
+        return;
+    }
+    switch (c) {
+    case CM_NEW: new_game(); break;
+    case CM_OPEN:
+        if (file_open(window, text, sizeof text))
+            take_text(0);
+        break;
+    case CM_SAVE:
+        game_as_text();
+        file_save(window, text, lstrlenA(text));
+        break;
+    case CM_EXIT: SendMessage(window, WM_CLOSE, 0, 0); break;
+    case CM_COPY_GAME: clipboard_put(window, game_as_text()); break;
+    case CM_COPY_POSITION:
+        get_fen(game_board(), fen);
+        clipboard_put(window, fen);
+        break;
+    case CM_PASTE:
+        if (clipboard_get(window, text, sizeof text))
+            take_text(1);
+        break;
+    case CM_BACK: take_back(); break;
+    case CM_NOW:
+        if (thinking)
+            engine_say("stop");
+        break;
+    case CM_SIDE_WHITE:
+    case CM_SIDE_BLACK:
+    case CM_SIDE_BOTH:
+        settle();
+        options.player = c - CM_SIDE_WHITE;
+        if (options.player != TWO_PLAYERS)
+            flip_to_player();
+        turn();
         break;
     case CM_FLIP:
-        board_flip(board);
+        board_flip(board, !board_flipped());
+        show_clocks();
         break;
-    case CM_EXIT:
-        SendMessage(w, WM_CLOSE, 0, 0);
+    case CM_THINKING:
+        options.thinking = !options.thinking;
+        arrange();
         break;
-    case CM_ABOUT:
-        MessageBoxA(w, TITLE " for Windows NT 4.0\nEngine: Karl, for the Pentium Pro\n\n"
-                    "The CalcSim project, 2026. MIT licence.", "About " TITLE, MB_OK | MB_ICONINFORMATION);
-        break;
+    case CM_ABOUT: about(); break;
     }
+}
+
+static void from_karl(char *line)
+{
+    if (!line) {                                /* Karl has ended without being asked to */
+        engine_end();
+        thinking = unwanted = 0;
+        options.player = TWO_PLAYERS;
+        turn();
+        say(status, "Karl has stopped. Two players can go on.");
+        return;
+    }
+    if (!strncmp(line, "bestmove ", 9)) {
+        if (unwanted) {
+            unwanted--;
+        } else if (thinking) {
+            thinking = 0;
+            play(game_read(strtok(line + 9, " ")));
+        }
+    } else if (thinking && !unwanted) {
+        show_thinking(line);
+    }
+    HeapFree(GetProcessHeap(), 0, line);
+}
+
+static void tick(void)
+{
+    static long seconds[2];
+    settle();
+    if (levels[options.level].game && game_state() == GAME_ON && spent[game_board()->side] >= levels[options.level].game) {
+        game_time_over();
+        turn();
+    }
+    if (seconds[0] != spent[0] / 1000 || seconds[1] != spent[1] / 1000)
+        show_clocks();
+    seconds[0] = spent[0] / 1000;
+    seconds[1] = spent[1] / 1000;
+}
+
+static HWND child(const char *class, DWORD style, DWORD outside, int id)
+{
+    HWND w = CreateWindowExA(outside, class, "", WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, window, (HMENU)(INT_PTR)id, instance, NULL);
+    SendMessage(w, WM_SETFONT, (WPARAM)font, 0);
+    return w;
+}
+
+static int create(HWND w)
+{
+    static const int stops[] = { 18, 52 };
+    LOGFONTA f;
+    window = w;
+    font = GetStockObject(DEFAULT_GUI_FONT);
+    GetObjectA(font, sizeof f, &f);
+    f.lfWeight = FW_BOLD;
+    bold = CreateFontIndirectA(&f);
+    board = child(board_class, 0, 0, ID_BOARD);
+    clocks[0] = child("STATIC", SS_OWNERDRAW, 0, ID_CLOCK_ABOVE);
+    clocks[1] = child("STATIC", SS_OWNERDRAW, 0, ID_CLOCK_BELOW);
+    list = child("LISTBOX", WS_VSCROLL | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT | LBS_NOSEL | LBS_NOTIFY, WS_EX_CLIENTEDGE, ID_LIST);
+    SendMessage(list, LB_SETTABSTOPS, 2, (LPARAM)stops);
+    thinking_text = child("STATIC", SS_LEFT | SS_NOPREFIX, WS_EX_STATICEDGE, ID_THINKING);
+    status = child("STATIC", SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_CENTERIMAGE, WS_EX_STATICEDGE, ID_STATUS);
+    flip_to_player();
+    SetTimer(w, 1, 200, NULL);
+    PostMessage(w, WM_COMMAND, CM_NEW, 0);      /* when the window stands; Karl may begin */
+    return board && list && status ? 0 : -1;
+}
+
+static void keep_options(void)
+{
+    WINDOWPLACEMENT p;
+    p.length = sizeof p;
+    if (GetWindowPlacement(window, &p)) {
+        options.x = p.rcNormalPosition.left;
+        options.y = p.rcNormalPosition.top;
+        options.width = p.rcNormalPosition.right - p.rcNormalPosition.left;
+        options.height = p.rcNormalPosition.bottom - p.rcNormalPosition.top;
+        options.largest = p.showCmd == SW_SHOWMAXIMIZED || (p.flags & WPF_RESTORETOMAXIMIZED);
+    }
+    settings_write(&options);
 }
 
 static LRESULT CALLBACK window_proc(HWND w, UINT message, WPARAM a, LPARAM b)
 {
     switch (message) {
     case WM_CREATE:
-        board = CreateWindowA(board_class, "", WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, w, NULL, instance, NULL);
-        return board ? 0 : -1;
+        return create(w);
     case WM_SIZE:
-        MoveWindow(board, 0, 0, LOWORD(b), HIWORD(b), TRUE);
+        if (a != SIZE_MINIMIZED)
+            arrange();
         return 0;
     case WM_GETMINMAXINFO:
-        ((MINMAXINFO *)b)->ptMinTrackSize.x = LEAST;
-        ((MINMAXINFO *)b)->ptMinTrackSize.y = LEAST;
+        ((MINMAXINFO *)b)->ptMinTrackSize.x = LEAST_WIDTH;
+        ((MINMAXINFO *)b)->ptMinTrackSize.y = LEAST_HEIGHT;
         return 0;
     case WM_SETFOCUS:
         SetFocus(board);
         return 0;
+    case WM_DRAWITEM:
+        draw_clock((const DRAWITEMSTRUCT *)b);
+        return TRUE;
+    case WM_INITMENU:
+        menu_state((HMENU)a);
+        return 0;
+    case WM_TIMER:
+        tick();
+        return 0;
     case WM_BOARD_MOVE:
-        game_play((u32)a);
-        board_changed(board);
+        play((u32)a);
+        return 0;
+    case WM_ENGINE:
+        from_karl((char *)b);
         return 0;
     case WM_COMMAND:
-        command(w, LOWORD(a));
+        if (LOWORD(a) == ID_LIST) {
+            if (HIWORD(a) == LBN_SETFOCUS)      /* the keys belong to the board */
+                SetFocus(board);
+            return 0;
+        }
+        command(LOWORD(a));
+        return 0;
+    case WM_ENDSESSION:
+        if (a)
+            keep_options();
+        return 0;
+    case WM_CLOSE:
+        keep_options();
+        ShowWindow(w, SW_HIDE);
+        engine_end();
+        DestroyWindow(w);
         return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
@@ -68,16 +571,39 @@ static LRESULT CALLBACK window_proc(HWND w, UINT message, WPARAM a, LPARAM b)
     return DefWindowProc(w, message, a, b);
 }
 
+/* The window as it was; if there is no such place on this screen, the middle, with a board of 64 dots a square at most. */
+static void place(RECT *r)
+{
+    RECT work, both;
+    int height;
+    SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0);
+    SetRect(r, options.x, options.y, options.x + options.width, options.y + options.height);
+    if (options.set && options.width >= LEAST_WIDTH && options.height >= LEAST_HEIGHT && IntersectRect(&both, r, &work)
+        && both.right - both.left >= 100 && both.bottom - both.top >= 100)
+        return;
+    SetRect(r, 0, 0, 0, 0);
+    AdjustWindowRect(r, WS_OVERLAPPEDWINDOW, TRUE);
+    height = min(work.bottom - work.top - (r->bottom - r->top) - 4, 8 * 64 + 28 + STATUS + 2 * GAP);
+    r->bottom += height;
+    r->right += height - STATUS - GAP + PANEL;
+    OffsetRect(r, (work.left + work.right - r->right - r->left) / 2, (work.top + work.bottom - r->bottom - r->top) / 2);
+}
+
 int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
 {
     WNDCLASSA c;
     HACCEL keys;
     HWND w;
     MSG m;
-    RECT work, r;
+    RECT r;
 
     (void)before, (void)line;
     instance = self;
+    settings_read(&options);
+    if (options.player < 0 || options.player > TWO_PLAYERS)
+        options.player = WHITE;
+    if (options.level < 0 || options.level >= LEVELS)
+        options.level = 1;
     game_new();
     board_register(self);
     ZeroMemory(&c, sizeof c);
@@ -90,18 +616,12 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
     c.lpszClassName = "CalcSimChess";
     if (!RegisterClassA(&c))
         return 1;
-    /* A board that fits above the taskbar of a small screen, and no larger than 64 dots a square on a large one. */
-    SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0);
-    r.left = r.top = 0;
-    r.bottom = min(work.bottom - work.top - 60, 8 * 64 + 24);
-    r.right = r.bottom;
-    AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, TRUE);
-    OffsetRect(&r, (work.left + work.right - r.right - r.left) / 2, (work.top + work.bottom - r.bottom - r.top) / 2);
-    w = CreateWindowA("CalcSimChess", TITLE, WS_OVERLAPPEDWINDOW, r.left, r.top, r.right - r.left, r.bottom - r.top,
+    place(&r);
+    w = CreateWindowA("CalcSimChess", TITLE, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, r.left, r.top, r.right - r.left, r.bottom - r.top,
                       NULL, NULL, self, NULL);
     if (!w)
         return 1;
-    ShowWindow(w, show);
+    ShowWindow(w, options.largest && (show == SW_SHOWNORMAL || show == SW_SHOWDEFAULT) ? SW_SHOWMAXIMIZED : show);
     UpdateWindow(w);
     keys = LoadAccelerators(self, MAKEINTRESOURCE(ID_KEYS));
     while (GetMessage(&m, NULL, 0, 0) > 0)

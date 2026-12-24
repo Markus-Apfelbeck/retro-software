@@ -15,6 +15,9 @@
 #define CM_OPEN 101
 #define CM_SAVE 102
 #define CM_EXIT 103
+#define CM_COPY_GAME 104
+#define CM_COPY_POSITION 105
+#define CM_PASTE 106
 #define CM_BACK 110
 #define CM_NOW 111
 #define CM_SIDE_WHITE 120
@@ -22,6 +25,7 @@
 #define CM_SIDE_BOTH 122
 #define CM_LEVEL 130                    /* and the next numbers */
 #define CM_FLIP 140
+#define CM_THINKING 141
 #define CM_ABOUT 150
 #define CM_PROMOTE 160                  /* + the kind */
 
@@ -30,9 +34,33 @@ void draw_piece(HDC dc, int piece, int x, int y, int square);
 
 extern const char board_class[];        /* the board's window class (boardwin.c) */
 void board_register(HINSTANCE instance);
-void board_flip(HWND board);
+void board_flip(HWND board, int black_below);
+int board_flipped(void);
+void board_lock(int on);                /* while it is on, the board takes no moves */
 void board_changed(HWND board);         /* the game has changed: draw it anew */
 #define WM_BOARD_MOVE (WM_USER + 1)     /* to the parent: wParam is the move played on the board by hand */
+
+/* Karl, a program of its own at the other end of two pipes (engine.c). Each line it writes comes as a message; lParam is the line,
+ * to be given back with HeapFree(GetProcessHeap()). lParam 0: Karl has ended. */
+#define WM_ENGINE (WM_USER + 2)
+int engine_start(HWND window);          /* 0: karl.exe is not there or does not start */
+void engine_say(const char *line);
+void engine_end(void);
+
+/* Games as files and on the clipboard (files.c). They return 0 if nothing came of it, and have then said why. */
+int file_open(HWND window, char *text, int size);
+int file_save(HWND window, const char *text, int size);
+int clipboard_put(HWND window, const char *text);
+int clipboard_get(HWND window, char *text, int size);
+
+/* The options, one key under HKEY_CURRENT_USER (settings.c). */
+typedef struct {
+    int x, y, width, height, largest;   /* the window */
+    int player;                         /* WHITE, BLACK, or 2: two players */
+    int level, thinking, set;
+} Settings;
+void settings_read(Settings *s);
+void settings_write(const Settings *s);
 #endif
 
 #endif

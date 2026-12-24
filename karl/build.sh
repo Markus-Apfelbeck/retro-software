@@ -128,7 +128,7 @@ echo "karl: $NAME ($(wc -c < build/karl) bytes, 32 bits) uses no MMX or SSE; wit
 
 # the window's game: notation, the ends of a game, taking back; without a window, on this host
 mkdir -p build-game
-"$CC" $STRICT -Ic -I. -Iwindow window/test_game.c window/game.c c/board.c c/movegen.c -o build-game/test_game
+"$CC" $STRICT -Wno-overlength-strings -Ic -I. -Iwindow window/test_game.c window/game.c window/pgn.c c/board.c c/movegen.c -o build-game/test_game
 build-game/test_game > build-game/game.txt || { cat build-game/game.txt; exit 1; }
 tail -1 build-game/game.txt
 
@@ -148,14 +148,15 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
   # the window: a program of its own, with the engine's board and rules (window/)
   W=build-window
   mkdir -p $W
+  python3 -I -B window/icon.py $W/chess.ico
+  cmp $W/chess.ico window/chess.ico
   FLAGS="$FLAGS -DWINVER=0x0400 -D_WIN32_WINNT=0x0400 -Ic -I. -Iwindow"
-  for f in window/main window/boardwin window/pieces window/game c/board c/movegen; do
+  for f in window/main window/engine window/files window/settings window/boardwin window/pieces window/game window/pgn c/board c/movegen; do
     $MINGW-gcc $FLAGS -c $f.c -o $W/${f#*/}.o
   done
   $MINGW-windres -DWINVER=0x0400 -Iwindow window/window.rc $W/window.o
   $MINGW-gcc -s -mwindows -Wl,--major-os-version=4,--minor-os-version=0 -Wl,--major-subsystem-version=4,--minor-subsystem-version=0 \
-    -Wl,--no-insert-timestamp -o $W/cschess.exe $W/main.o $W/boardwin.o $W/pieces.o $W/game.o $W/board.o $W/movegen.o $W/window.o \
-    -lgdi32 -luser32
+    -Wl,--no-insert-timestamp -o $W/cschess.exe $W/*.o -lgdi32 -luser32 -lcomdlg32 -ladvapi32
   no_mmx $W pe-i386 $MINGW-objdump
   python3 -I -B win32/imports.py $MINGW-objdump $W/cschess.exe win32/imports-window.txt
 elif [ "${KARL_REQUIRE_MINGW:-0}" = 1 ]; then

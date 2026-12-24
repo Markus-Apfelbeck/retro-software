@@ -2,36 +2,49 @@
 #include <windows.h>
 #include "window.h"
 
+ID_ICON ICON "chess.ico"
+
 ID_MENU MENU
 BEGIN
     POPUP "&Game"
     BEGIN
         MENUITEM "&New Game\tCtrl+N", CM_NEW
-        MENUITEM "&Open...\tCtrl+O", CM_OPEN, GRAYED
-        MENUITEM "&Save As...\tCtrl+S", CM_SAVE, GRAYED
+        MENUITEM "&Open...\tCtrl+O", CM_OPEN
+        MENUITEM "&Save As...\tCtrl+S", CM_SAVE
         MENUITEM SEPARATOR
         MENUITEM "E&xit", CM_EXIT
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Copy Game\tCtrl+C", CM_COPY_GAME
+        MENUITEM "Copy P&osition", CM_COPY_POSITION
+        MENUITEM "&Paste Game or Position\tCtrl+V", CM_PASTE
     END
     POPUP "&Move"
     BEGIN
         MENUITEM "&Take Back\tCtrl+Z", CM_BACK
-        MENUITEM "Move &Now\tCtrl+M", CM_NOW, GRAYED
+        MENUITEM "Move &Now\tCtrl+M", CM_NOW
         MENUITEM SEPARATOR
-        MENUITEM "You Play &White", CM_SIDE_WHITE, GRAYED
-        MENUITEM "You Play &Black", CM_SIDE_BLACK, GRAYED
-        MENUITEM "Two &Players", CM_SIDE_BOTH, CHECKED
+        MENUITEM "You Play &White", CM_SIDE_WHITE
+        MENUITEM "You Play &Black", CM_SIDE_BLACK
+        MENUITEM "Two &Players", CM_SIDE_BOTH
     END
     POPUP "&Level"
     BEGIN
-        MENUITEM "&2 Seconds a Move", CM_LEVEL, GRAYED
-        MENUITEM "&5 Seconds a Move", CM_LEVEL + 1, GRAYED
-        MENUITEM "&15 Seconds a Move", CM_LEVEL + 2, GRAYED
-        MENUITEM "&1 Minute a Move", CM_LEVEL + 3, GRAYED
-        MENUITEM "&3 Minutes a Move", CM_LEVEL + 4, GRAYED
+        MENUITEM "&2 Seconds a Move", CM_LEVEL
+        MENUITEM "&5 Seconds a Move", CM_LEVEL + 1
+        MENUITEM "&15 Seconds a Move", CM_LEVEL + 2
+        MENUITEM "&1 Minute a Move", CM_LEVEL + 3
+        MENUITEM "&3 Minutes a Move", CM_LEVEL + 4
+        MENUITEM SEPARATOR
+        MENUITEM "5 Minutes a &Game", CM_LEVEL + 5
+        MENUITEM "30 Minutes a G&ame", CM_LEVEL + 6
+        MENUITEM "2 &Hours a Game", CM_LEVEL + 7
     END
     POPUP "&View"
     BEGIN
         MENUITEM "&Flip Board\tCtrl+F", CM_FLIP
+        MENUITEM "Karl's &Thinking\tCtrl+T", CM_THINKING
     END
     POPUP "&Help"
     BEGIN
@@ -53,6 +66,12 @@ END
 ID_KEYS ACCELERATORS
 BEGIN
     "N", CM_NEW, VIRTKEY, CONTROL
+    "O", CM_OPEN, VIRTKEY, CONTROL
+    "S", CM_SAVE, VIRTKEY, CONTROL
+    "C", CM_COPY_GAME, VIRTKEY, CONTROL
+    "V", CM_PASTE, VIRTKEY, CONTROL
+    "M", CM_NOW, VIRTKEY, CONTROL
+    "T", CM_THINKING, VIRTKEY, CONTROL
     "Z", CM_BACK, VIRTKEY, CONTROL
     "F", CM_FLIP, VIRTKEY, CONTROL
 END

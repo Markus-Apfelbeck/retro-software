@@ -16,7 +16,7 @@ const char board_class[] = "CalcSimChessBoard";
 
 /* Colours of the 20 that Windows keeps at 256 colours, so that every display shows them without dots. */
 #define LIGHT RGB(255, 251, 240)
-#define DARK RGB(160, 160, 164)
+#define DARK RGB(192, 192, 192)
 #define MARK RGB(0, 0, 128)
 #define LAST RGB(0, 128, 128)
 
@@ -24,6 +24,7 @@ static int flipped, square = 1, left, top;      /* of the picture: a square's si
 static int picked = NO_SQ;                      /* the piece that waits for its target */
 static int frame = SQ(4, 1), frame_shown;       /* the keys' frame */
 static int dragging, moved;
+static int locked;                              /* no moves by hand now */
 static POINT hand, begun;                       /* the mouse while a piece is drawn along */
 
 static void corner(int s, int *x, int *y)
@@ -125,7 +126,7 @@ static void letters(HDC dc)
         DrawTextA(dc, &t, 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         t = (char)('a' + (flipped ? 7 - i : i));
         SetRect(&r, left + i * square, top + 8 * square + 1, left + (i + 1) * square, top + 8 * square + max(12, square * 3 / 8));
-        DrawTextA(dc, &t, 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        DrawTextA(dc, &t, 1, &r, DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOCLIP);
     }
     SelectObject(dc, old);
     DeleteObject(font);
@@ -193,7 +194,7 @@ static void pick(HWND w, int s)
 static int own_piece(int s)
 {
     int piece = s == NO_SQ ? EMPTY : SQUARES(game_board())[s];
-    return piece != EMPTY && COLOUR(piece) == game_board()->side && game_state() == GAME_ON;
+    return !locked && piece != EMPTY && COLOUR(piece) == game_board()->side && game_state() == GAME_ON;
 }
 
 /* The picked piece to square s, if it may go there. */
@@ -342,13 +343,18 @@ void board_register(HINSTANCE instance)
     RegisterClassA(&c);
 }
 
-void board_flip(HWND w)
+void board_flip(HWND w, int black_below)
 {
-    flipped = !flipped;
+    flipped = black_below;
     InvalidateRect(w, NULL, FALSE);
 }
 
+int board_flipped(void) { return flipped; }
+void board_lock(int on) { locked = on; }
+
 void board_changed(HWND w)
 {
+    if (dragging)
+        ReleaseCapture();
     pick(w, NO_SQ);
 }
