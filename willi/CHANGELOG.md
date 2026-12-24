@@ -26,7 +26,8 @@ Same nodes with the switch off, which is how the program starts.
 
 ## Front end of CalcSim Chess Amiga 500, 24 Dec 2026
 
-Same nodes: the search and the evaluation are untouched, the signatures are the engine's.
+Same nodes: the search and the evaluation are untouched, the signatures are the engine's. In the engine's files only the making of
+one table has changed, not the table.
 
 - **A new board**, 320 x 256 in sixteen colours, with own pieces lit from the side, the last move, the legal squares of
   a chosen piece, check, both clocks, the moves in chess notation, the men taken, the score with its depth and the opening's name. Two sets
@@ -38,20 +39,23 @@ Same nodes: the search and the evaluation are untouched, the signatures are the 
 - **Gambits**: 30 lines with their ideas, a lesson, and an engine that plays them when asked to.
 - **After every key** only what has changed is drawn, so lines typed fast are read as fast as before.
 - The texts of the board are in one table (`front/text.h`), ready for other languages.
+- **The start is shorter**: the network's table of products is made by adding instead of dividing, the same table byte for byte.
+  The player's turn comes 25.5 s after power-on, 41.0 s with the old board.
 
-Measured on the A500 model with Kickstart 1.3, against the same engine with the old board (commit `b95d48e`):
+Measured on the A500 model with Kickstart 1.3, against the same engine with the old board (`9aedb89`;
+the last two rows `b95d48e` and the front end of the same hour):
 
 | Measurement | old board | new front end |
 |---|---|---|
-| `willi bench 4` at the prompt, 16,386 nodes, cf8ddae6 | 43.26 s | 43.20 s |
-| `willi benchnodes 5000` at the prompt, 45,244 nodes, 40d63b8e | 120.52 s | 120.46 s |
+| `willi bench 4` at the prompt, 15,993 nodes, 177467b4 | 43.36 s | 43.34 s |
+| `willi benchnodes 5000` at the prompt, 45,244 nodes, 574368e6 | 120.92 s | 120.90 s |
 | ten positions on the drawn board, 15 s a move | 51,719 nodes in 150.76 s | 51,624 nodes in 150.52 s |
 | the same ten to depth 5, 34,607 nodes | 91.54 s | 91.60 s |
 
 The engine looks at the clock every 32 nodes: at 15 s a move seven of the ten positions give the same count and three give
 one step fewer.
-While the board stands, 46.8 KB are free beside the position table of 256 KB (87.3 KB with the old board).
-From a typed move's Return to the engine's reply in the mailbox pass 0.08 to 0.14 s more than the search's own time (0.04 to 0.10 s
+While the board stands, 44.1 KB are free beside the position table of 256 KB (87.3 KB with the old board).
+From a typed move's Return to the engine's reply in the mailbox pass 0.08 to 0.16 s more than the search's own time (0.04 to 0.10 s
 with the old board): the reply is there before it is drawn, and the first key typed ends the glide of the last one.
 
 ## Willi III.3, 22 Dec 2026
