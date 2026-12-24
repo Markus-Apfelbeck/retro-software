@@ -435,6 +435,8 @@ void view_show(const View *v)
     if (fresh || v->page != shown.page || v->balance != shown.balance || strcmp(v->value, shown.value) != 0 || strcmp(v->depth, shown.depth) != 0)
         draw_value(v);
     draw_bottom(v);
+    if (fresh)
+        view_colours(0);
     shown = *v;
     fresh = 0;
 }
@@ -485,8 +487,7 @@ int view_open(int rows)
     if (!screen)
         return 0;
     square_h = screen->height >= 256 ? 28 : 22;
-    view_colours(0);
-    fresh = 1;
+    fresh = 1;                          /* the first picture brings the colours, when it is whole */
     return 1;
 }
 
