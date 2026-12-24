@@ -1,23 +1,27 @@
 /*
- * book.c -- the opening book of the A500 program: one file on the disk, held in chip memory.
+ * book.c -- the opening book of the A500 program: one file on the disk, held in memory.
  *
- * The file (written by tools/book/pack.py), every number big-endian:
+ * The file (written by tools/book/booktool.c), every number big-endian:
  *
- *   0  "WILLBOOK"      8  version (u16, 1)      10  moves n (u16)      12  0 (u32)
- *  16  n records of 6 bytes, sorted by key:  the position's key (u32),
- *      the move (u16): from (6 bits, 8 x rank + file) | to (6) | weight 1-15 (4)
+ *   0  "WILLBOOK"      8  version (u16, 2)      10  positions p (u16)      12  moves m (u16)      14  0 (u16)
+ *  16  256 pairs (u16, u16): the first position and the first move of each bucket, and a last pair p, m;
+ *      a position's bucket is the upper 8 bits of its key
+ *      p words, sorted by key: the next 16 bits of each position's key
+ *      p bytes: the next 6 bits of the key | moves - 1 (2 bits); a zero byte where p is odd
+ *      m moves (u16), those of a position together: from (6 bits, 8 x rank + file) | to (6) | weight 1-15 (4)
  *
  * A position's key is the low half of the engine's Zobrist key, with the en-passant square in it only
  * where a pawn stands ready to capture there: 1.d4 Nf6 2.c4 and 1.c4 Nf6 2.d4 are one position. The
  * book is thus a set of positions and not of lines, and a game that comes back to one of them by
- * another order of moves is in the book again. Two positions may share a key; a move is therefore
- * played only if it is legal, and the chance that a position outside the book meets one of its keys
- * is n / 2^32, about one in a million.
+ * another order of moves is in the book again. A position outside the book meets one of its 30-bit keys with a
+ * chance of p / 2^30, four in a million; so a move is played only if it is legal, and after BOOK_LAST moves of
+ * a game the book is not asked any more.
  *
- * Chip memory, because the search never reads the book: the expansion memory, which the custom chips
- * do not slow down in the same way, stays with the program, its stack and its tables. Where no chip
- * memory is left in one piece, any other will do. Without the file, or without room for it, the program
- * plays without a book.
+ * Every word of it stands at an even address: GCC 14 for the 68000 reads two neighbouring bytes as one word,
+ * and at an odd address the 68000 answers that with an address error.
+ *
+ * It takes its memory last, after the screen and the table. Without the file, or without room for it, the
+ * program plays without a book.
  *
  * Our own code, MIT licence.
  */
@@ -36,21 +40,33 @@
 #endif
 
 #define HEADER 16
-#define RECORD 6
-#define MOST 10000                      /* moves a book may have: 60 KB */
+#define BUCKETS (257 * 4)
+#define MOST 10000                      /* positions, and moves, a book may have */
+#define BOOK_LAST 20                    /* the longest line of the book ends before this move of a game */
 
-static const unsigned char *book;       /* the records, or 0 */
-static int book_n;
+static const unsigned char *book;       /* the file after its header, or 0 */
+static int book_n, book_positions;
+static const unsigned char *book_low, *book_list;      /* the positions' bytes, and the moves */
 static u32 state = 2463534242u;         /* xorshift32's (Marsaglia, J. Stat. Software 8/14, 2003) */
 static int seeded;
 
 static u32 get16(const unsigned char *p) { return ((u32)p[0] << 8) | p[1]; }
-static u32 get32(const unsigned char *p) { return (get16(p) << 16) | get16(p + 2); }
 
-static int header_moves(const unsigned char *h)
+/* The bytes after the header h, or 0: not a book. Sets the two counts. */
+static long book_bytes(const unsigned char *h)
 {
-    int n = (int)get16(h + 10);
-    return memcmp(h, "WILLBOOK", 8) == 0 && get16(h + 8) == 1 && n <= MOST ? n : 0;
+    book_positions = (int)get16(h + 10);
+    book_n = (int)get16(h + 12);
+    if (memcmp(h, "WILLBOOK", 8) != 0 || get16(h + 8) != 2 || book_positions > MOST || book_n > MOST)
+        book_n = 0;
+    return book_n ? BUCKETS + 2L * book_positions + ((book_positions + 1) & ~1) + 2L * book_n : 0;
+}
+
+static void book_at(const unsigned char *p)
+{
+    book = p;
+    book_low = p + BUCKETS + 2L * book_positions;
+    book_list = book_low + ((book_positions + 1) & ~1);
 }
 
 #ifdef WILLI_AMIGA
@@ -58,30 +74,28 @@ static int header_moves(const unsigned char *h)
 #define DOS_OPEN -30L
 #define DOS_CLOSE -36L
 #define MODE_OLDFILE 1005L
-#define MEMF_ANY 0ul
+#define MEMF_PUBLIC 1ul
 
 static unsigned char *room;
 static unsigned long room_size;
 
 int book_open(const char *path)
 {
-    unsigned char head[HEADER];
+    unsigned short words[HEADER / 2];
+    unsigned char *head = (unsigned char *)words;
     long fh, want, got = 0, r;
     book_close();
     fh = (long)amiga_call(amiga_dosbase, DOS_OPEN, 0, (long)path, MODE_OLDFILE, 0, 0, 0, 0, 0);
     if (!fh)
         return 0;
-    if (amiga_read(fh, head, HEADER) == HEADER && (book_n = header_moves(head)) != 0) {
-        want = (long)book_n * RECORD;
-        room = (unsigned char *)amiga_allocmem((unsigned long)want, MEMF_CHIP);
-        if (!room)
-            room = (unsigned char *)amiga_allocmem((unsigned long)want, MEMF_ANY);
+    if (amiga_read(fh, head, HEADER) == HEADER && (want = book_bytes(head)) != 0) {
+        room = (unsigned char *)amiga_allocmem((unsigned long)want, MEMF_PUBLIC);
         if (room) {
             room_size = (unsigned long)want;
             while (got < want && (r = amiga_read(fh, room + got, want - got)) > 0)
                 got += r;
             if (got == want)
-                book = room;
+                book_at(room);
         }
     }
     amiga_call(amiga_dosbase, DOS_CLOSE, 0, fh, 0, 0, 0, 0, 0, 0);
@@ -99,8 +113,8 @@ void book_close(void)
     book_n = 0;
 }
 
-/* The time since the start and the video beam's place on the screen (VHPOSR, $DFF006): a player's
- * moves come at no fixed time, so neither repeats from game to game. */
+/* The time since the start and the video beam's place on the screen (VHPOSR, $DFF006; Amiga Hardware
+ * Reference Manual): a player's moves come at no fixed time, so neither repeats from game to game. */
 static u32 chance(void)
 {
     return ((u32)amiga_ticks() << 16) ^ *(volatile unsigned short *)0xdff006;
@@ -113,8 +127,9 @@ extern const unsigned char willi_book_data[];
 int book_open(const char *path)
 {
     (void)path;
-    book_n = header_moves(willi_book_data);
-    book = book_n ? willi_book_data + HEADER : 0;
+    book = 0;
+    if (book_bytes(willi_book_data))
+        book_at(willi_book_data + HEADER);
     return book_n;
 }
 
@@ -130,16 +145,18 @@ static unsigned char *room;
 
 int book_open(const char *path)
 {
-    unsigned char head[HEADER];
+    unsigned short words[HEADER / 2];
+    unsigned char *head = (unsigned char *)words;
+    long want;
     FILE *f;
     book_close();
     f = fopen(path, "rb");
     if (!f)
         return 0;
-    if (fread(head, 1, HEADER, f) == HEADER && (book_n = header_moves(head)) != 0) {
-        room = (unsigned char *)malloc((size_t)book_n * RECORD);
-        if (room && fread(room, RECORD, (size_t)book_n, f) == (size_t)book_n)
-            book = room;
+    if (fread(head, 1, HEADER, f) == HEADER && (want = book_bytes(head)) != 0) {
+        room = (unsigned char *)malloc((size_t)want);
+        if (room && fread(room, 1, (size_t)want, f) == (size_t)want)
+            book_at(room);
     }
     fclose(f);
     if (!book)
@@ -205,23 +222,28 @@ u32 book_key(const Board *b)
 
 u32 book_move(const Board *b)
 {
-    u32 moves[MAX_MOVES], fits[16], weight[16], sum = 0, key, r;
-    int lo = 0, hi = book_n, n, k = 0, i;
-    if (!book)
+    u32 moves[MAX_MOVES], fits[4], weight[4], sum = 0, key, r;
+    const unsigned char *bucket, *high, *low, *move;
+    int left, count = 0, n, k = 0, i;
+    if (!book || b->fullmove > BOOK_LAST)
         return 0;
-    key = book_key(b);
-    while (lo < hi) {                   /* the first record whose key is not below the position's */
-        int mid = (lo + hi) >> 1;
-        if (get32(book + mid * RECORD) < key)
-            lo = mid + 1;
-        else
-            hi = mid;
+    key = book_key(b) >> 2;
+    bucket = book + (key >> 22) * 4;
+    high = book + BUCKETS + 2 * get16(bucket);
+    low = book_low + get16(bucket);
+    move = book_list + 2 * get16(bucket + 2);
+    key &= 0x3fffff;
+    for (left = (int)(get16(bucket + 4) - get16(bucket)); left > 0; left--, high += 2, low++) {     /* about 15 */
+        count = (*low & 3) + 1;
+        if ((get16(high) << 6 | *low >> 2) == key)
+            break;
+        move += 2 * count;
     }
-    if (lo == book_n || get32(book + lo * RECORD) != key)
+    if (left <= 0)
         return 0;
     n = gen_legal((Board *)b, moves);
-    for (; lo < book_n && k < 16 && get32(book + lo * RECORD) == key; lo++) {
-        u32 rec = get16(book + lo * RECORD + 4);
+    for (; count > 0; count--, move += 2) {
+        u32 rec = get16(move);
         int from = SQ((int)(rec >> 10) & 7, (int)(rec >> 13)), to = SQ((int)(rec >> 4) & 7, (int)(rec >> 7) & 7);
         for (i = 0; i < n; i++)
             if (M_FROM(moves[i]) == from && M_TO(moves[i]) == to && !M_PROMO(moves[i])) {

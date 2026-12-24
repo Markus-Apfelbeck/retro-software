@@ -11,9 +11,9 @@
 | The library vector offsets are those of the Amiga ROM Kernel Reference Manual's include files
 | (exec/exec_lib, dos/dos_lib), which Kickstart 1.2 and 1.3 provide:
 |   exec: OpenLibrary -552, CloseLibrary -414, AllocMem -198, FreeMem -210, AvailMem -216,
-|         FindTask -294, SetSignal -306
+|         FindTask -294, SetSignal -306, AddTask -282, RemTask -288, Forbid -132
 |   (those of the drawn board stand in screen.c)
-|   dos:  Read -42, Write -48, Input -54, Output -60, DateStamp -192
+|   dos:  Read -42, Write -48, Input -54, Output -60, DateStamp -192, Delay -198
 |
 | GNU as, Motorola syntax (--register-prefix-optional). Our own code, MIT licence.
 
@@ -137,7 +137,38 @@ _amiga_datestamp:
 	move.l	(sp)+,a6
 	rts
 
+| void amiga_delay(long ticks): the process sleeps for so many 1/50 s
+	.globl	_amiga_delay
+_amiga_delay:
+	move.l	a6,-(sp)
+	move.l	8(sp),d1
+	move.l	_amiga_dosbase,a6
+	jsr	-198(a6)
+	move.l	(sp)+,a6
+	rts
+
 | ---- exec.library ----
+
+| void amiga_add_child(struct Task *task): the task starts at child_entry
+	.globl	_amiga_add_child
+_amiga_add_child:
+	movem.l	a2-a3/a6,-(sp)
+	move.l	16(sp),a1
+	lea	child_entry(pc),a2
+	sub.l	a3,a3				| no other end than the one below
+	move.l	_amiga_sysbase,a6
+	jsr	-282(a6)			| AddTask
+	movem.l	(sp)+,a2-a3/a6
+	rts
+
+child_entry:
+	jsr	_amiga_child_body
+	move.l	_amiga_sysbase,a6
+	jsr	-132(a6)			| Forbid: ends with the task
+	moveq	#1,d0
+	move.l	d0,_amiga_child_ended
+	sub.l	a1,a1
+	jsr	-288(a6)			| RemTask(NULL): does not come back
 
 | unsigned long amiga_allocmem(unsigned long size, unsigned long requirements): the address, or 0
 	.globl	_amiga_allocmem
@@ -196,6 +227,24 @@ _amiga_call:
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+| The tune's server in the chain of the vertical blank (sound.c). C keeps d2-d7 and a2-a6; a server hands the chain
+| on with Z set, and a0 has to be the custom chips' base for the servers behind it.
+	.globl	_amiga_tune_server
+_amiga_tune_server:
+	jsr	_amiga_tune_tick
+	lea	0xdff000,a0
+	moveq	#0,d0
+	rts
+
+| unsigned long amiga_next_hunk(void): the BSS hunk's place in the segment list that LoadSeg made: the long before a hunk
+| holds a quarter of the next one's address
+	.globl	_amiga_next_hunk
+_amiga_next_hunk:
+	lea	start,a0
+	move.l	-(a0),d0
+	lsl.l	#2,d0
+	rts
+
 | unsigned long amiga_stack_base(void): the lowest address of the program's own stack
 	.globl	_amiga_stack_base
 _amiga_stack_base:
@@ -207,6 +256,9 @@ _amiga_stack_base:
 	.section .data
 	.even
 	.globl	_amiga_sysbase, _amiga_dosbase, _amiga_arg_line, _amiga_arg_len
+	.globl	_amiga_stack_bytes, _amiga_child_ended
+_amiga_stack_bytes:	.long	STACK_BYTES
+_amiga_child_ended:	.long	0
 _amiga_sysbase:	.long	0
 _amiga_dosbase:	.long	0
 _amiga_arg_line:	.long	0

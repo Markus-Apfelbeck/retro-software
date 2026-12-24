@@ -243,7 +243,9 @@ void eval_init(void)
     static int first = 1;
     int c, k, s, df, dr;
     if (first) {
+#if WILLI_NET
         net_init();
+#endif
         /* Willi II (18 Dec 2026): TunedEval is on by default. The first call takes the fitted
          * tables through eval_use_tuned(), which keeps the hand set for the option's off state
          * and calls back here to build piece_sq[] from the fitted set. */
@@ -1057,8 +1059,10 @@ int evaluate_c(const Board *b)
 {
     int mg, eg;
 
+#if WILLI_NET
     if (eval_net && net_applies(b))
         return evaluate_net(b);
+#endif
     eval_sums(b, &mg, &eg);
     if (!eval_mobility && !eval_king_attack) {
         eval_base_mg = mg;

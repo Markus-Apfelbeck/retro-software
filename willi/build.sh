@@ -5,7 +5,7 @@
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
-#     each profile (c/config.h: Willi III.3 full, Willi II.1 light, Willi I; Willi II.4 light, the A500 program's,
+#     each profile (c/config.h: Willi III.3 full, Willi II.1 light, Willi I; Willi II.4 light and II.5 light, the A500 program's,
 #     and Willi II.3 and II.2 light, from the light builds by their options);
 #   - each build against its version in tests/signatures.json: bench positions to fixed depths,
 #     the perft suite, the tree self-test and the search's A/B test, node for node;
@@ -90,7 +90,14 @@ for cfg in default dnix; do
     || { cat "$b/check-willi2light.txt"; exit 1; }
   tail -1 "$b/check-willi2light.txt"
 done
-# Willi II.4 light (CalcSim Chess Amiga 500's engine: the light profile with QSearchTT, TTEval, GradedThreats, Razoring
+# Willi II.5 light (CalcSim Chess Amiga 500's engine: Willi II.4 light with the network, options Net and NetMargins)
+for cfg in default dnix; do
+  b=build-light; [ $cfg = dnix ] && b=build-dnix
+  python3 -I -B tests/check.py "$b/willi" $cfg "Willi II.5 light" QSearchTT=true TTEval=true GradedThreats=true \
+    Razoring=true SecondFit=true Net=true NetMargins=true > "$b/check-willi25light.txt" || { cat "$b/check-willi25light.txt"; exit 1; }
+  tail -1 "$b/check-willi25light.txt"
+done
+# Willi II.4 light (that program's engine up to 2026.9: the light profile with QSearchTT, TTEval, GradedThreats, Razoring
 # and SecondFit on, defaults of that program only), Willi II.3 light (the first three) and Willi II.2 light (QSearchTT
 # alone) from the same builds, by their options; the DS90's program stays Willi II.1 light
 for cfg in default dnix; do
@@ -120,7 +127,20 @@ echo "willi: CalcSim Chess DS90's host tests pass"
 # move for both colours and every end of a game, as amiga/test.py types them at "willi play"
 mkdir -p build-a500
 $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -o build-a500/willi \
-  amiga/a500.c amiga/book.c amiga/view.c amiga/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
+  amiga/a500.c amiga/book.c amiga/view.c amiga/gfx.c amiga/menu.c amiga/screen_script.c front/front.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
+# the names, gambits and notations of willi/front against the engine's own board; and what is written by scripts is up to date
+$CC $STRICT -Wno-long-long -Ic -I. -o build-a500/test_front front/test_front.c front/front.c \
+  c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
+build-a500/test_front
+for made in "front/makefront.py front/front_data.h" "amiga/art.py amiga/art.h" "amiga/sound_data.py amiga/sound_data.h amiga/sounds.raw" \
+  "amiga/intro_data.py amiga/intro_data.h amiga/intro.raw"; do
+  set -- $made
+  script=$1; shift
+  mkdir -p build-a500/was
+  cp "$@" build-a500/was/
+  python3 -B "$script" > /dev/null
+  for f in "$@"; do cmp "$f" "build-a500/was/${f##*/}" || { echo "willi: $f is older than $script" >&2; exit 1; }; done
+done
 # the opening book on the disk is the list tools/book/book.lines, packed by the engine's own keys
 $CC $STRICT -D_DEFAULT_SOURCE -Wno-long-long -Ic -I. -o build-a500/booktool tools/book/booktool.c amiga/book.c \
   c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
@@ -168,16 +188,16 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     > build-amiga/test.txt || { cat build-amiga/test.txt; exit 1; }
   tail -1 build-amiga/test.txt
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
-  grep -q "nodes 19612 signature ef66c9a5" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II.4 light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
-  # The two lines are Willi II.4 light's with the program's 256 KB table (tests/signatures.json), the search of the
-  # disk 2026.7: a later tree may change the program's bytes (a new image in amiga/images) but not its search
+  grep -q "nodes 12652 signature 88469d2e" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi II.5 light with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  # The two lines are Willi II.5 light's with the program's 256 KB table (tests/signatures.json), the search of the
+  # disk A500_DISK: a later tree may change the program's bytes (a new image in amiga/images) but not its search
   # without a new version, and these lines prove it. (Bench 4 and benchnodes 5000 of the earlier released disks, each
-  # of which rebuilds from its tag: 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
+  # of which rebuilds from its tag: 2026.7 to 2026.9, Willi II.4 light, ef66c9a5 and fc019942; 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
   # and 3b734fee.) A node limit is seen where the clock is
   # read, every WILLI_POLL nodes: 32 here as in the DS90's configuration, so the A500 program gives the dnix line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
-  grep -q "nodes 45246 signature fc019942" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.4 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.4 light with 256 KB on the 68000 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
+  grep -q "nodes 45243 signature 9610764d" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi II.5 light with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi II.5 light with 256 KB on the 68000 model (bench 4 88469d2e, benchnodes 5000 9610764d)"
   # The disk this tree builds is the released one in amiga/images, byte for byte, under the
   # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
   # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built

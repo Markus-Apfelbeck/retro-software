@@ -11,6 +11,78 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi II.5 light, 24 Dec 2026
+
+Willi II.5 light is the engine of CalcSim Chess Amiga 500: Willi II.4 light with a **network** in the place of the hand-set
+evaluation (options Net and NetMargins, on in that program only), and much faster routines for the 68000. All other profiles search as before,
+node for node.
+
+- **The network:** 768 inputs, 64 sums for each side, clipped, squared and weighted (`README.md`, "The network"). It was trained first on
+  500,000 games of the project's engine Simon against itself, then on positions from games of Simon and Willi
+  **with scores computed by Stockfish 19**, run as a separate program (`NOTICE`, section 6).
+- **Against the engine of 2026.7 and 2026.9 in self-play at equal 68000 time:** @TOTAL@ Willi II.4 light searched 3,500 nodes a move and
+  Willi II.5 light 4,590, from their clocks a node on m68k-run's exact 68000 model by the least favourable game phase. This is a gain over the
+  version before in games between the two; it is not a rating gain against other programs.
+- **What each step gave** (2,000 games each at equal 68000 time, 95 % intervals): 32 sums in the place of 16 +88.2 [+74.2, +102.5]; squared
+  sums with the Stockfish step +40.0 [+26.4, +53.7]; 64 sums in the place of 32 +50.4 [+37.5, +63.4]; 5.5 million scored positions in the place
+  of 1.2 million +17.0 [+3.8, +30.4]; share 0.8 of the score in the training's target in the place of 0.7 +17.0 [+4.1, +30.1].
+- **Pruning constants fitted with the network** (NetMargins, `c/tune.h`: the margins of reverse futility, futility and razoring, the
+  aspiration window, the counts of late-move pruning, the table of late-move reductions): +56.6 [+44.0, +69.4] against the constants of the
+  hand-set evaluation, 2,000 games at equal nodes; a node takes 2 % fewer clocks with them.
+- **What gave nothing:** a table of 512 KB, output weights 15 % larger, shares 0.3, 0.5 and 0.9, a second seed.
+- **The 68000 routines** for the exchange test, captures, attack and check tests, make and unmake, the legality filter and the quiet stage are
+  written anew: 16,739, 15,287 and 14,504 clocks a node with 24 to 11, 10 to 7 and 6 to 0 points of game phase, where the released 2026.9 takes 21,974,
+  20,218 and 21,789 without a network (depth 3).
+- **Memory:** the program's variables are several hunks, and the program takes a smaller transposition table when 256 KB are not free.
+- `WILLI_NET=0` builds the engine without the network, for machines with 512 KB.
+
+## Thinking on the player's time, CalcSim Chess Amiga 500, 24 Dec 2026
+
+Same nodes with the switch off, which is how the program starts.
+
+- **"Willi thinks on your time"** in the menu, `ponder on|off`, `-p`. While the player thinks, the engine searches the position
+  after the reply that it expects. If that move is played, the search goes on for the engine's own time in full; at any other
+  move it stops within 32 nodes.
+- It runs in a task of its own below the program's priority. A key, a click, the menu and a move taken back are answered as
+  soon as without it; a new game waits up to a tenth of a second for the search to end.
+- It takes no memory but its code: the search's board stands in undo records that a game does not reach, its stack is the engine's.
+- Worth in 2,000 games against itself with the switch off, both players using the same time a move (the engine without its
+  network, 3,500 nodes a move): +135 Elo [+122, +149]; the expected move came in 70 of 100 cases.
+
+## Front end of CalcSim Chess Amiga 500, 24 Dec 2026
+
+Same nodes: the search and the evaluation are untouched, the signatures are the engine's. In the engine's files only the making of
+one table has changed, not the table.
+
+- **A new board**, 320 x 256 in sixteen colours, with own pieces lit from the side, the last move, the legal squares of
+  a chosen piece, check, both clocks, the moves in chess notation, the men taken, the score with its depth and the opening's name. Two sets
+  of colours, "midnight" and "walnut". A piece glides to its square; a typed move stands at once.
+- **A menu** for everything the program can do, by mouse and by keys. Commands and the mailbox stay as they were; new
+  commands are listed in `amiga/a500.c`.
+- **Sounds** for a move, a capture, castling, promotion, check and mate, and a tune, all computed by `front/sounds.py`.
+- **An intro** over the loading time.
+- **Gambits**: 30 lines with their ideas, a lesson, and an engine that plays them when asked to.
+- **After every key** only what has changed is drawn, so lines typed fast are read as fast as before.
+- The texts of the board are in one table (`front/text.h`), ready for other languages.
+- **The start is shorter**: the network's table of products is made by adding instead of dividing, the same table byte for byte.
+  The player's turn comes 25.5 s after power-on, 41.0 s with the old board.
+
+Measured on the A500 model with Kickstart 1.3, against the same engine with the old board (`9aedb89`;
+the last two rows `b95d48e` and the front end of the same hour):
+
+| Measurement | old board | new front end |
+|---|---|---|
+| `willi bench 4` at the prompt, 15,993 nodes, 177467b4 | 43.36 s | 43.34 s |
+| `willi benchnodes 5000` at the prompt, 45,244 nodes, 574368e6 | 120.92 s | 120.90 s |
+| ten positions on the drawn board, 15 s a move | 51,719 nodes in 150.76 s | 51,624 nodes in 150.52 s |
+| the same ten to depth 5, 34,607 nodes | 91.54 s | 91.60 s |
+
+The engine looks at the clock every 32 nodes: at 15 s a move seven of the ten positions give the same count and three give
+one step fewer.
+While the board stands, 44.1 KB are free beside the position table of 256 KB (87.3 KB with the old board).
+From a typed move's Return to the engine's reply in the mailbox pass 0.08 to 0.16 s more than the search's own time (0.04 to 0.10 s
+with the old board): the reply is there before it is drawn, and the first key typed ends the glide of the last one.
+
 ## Willi III.3, 22 Dec 2026
 
 Willi III.3 changes the full profile, the default for the 68020 and later and for hosts: the four

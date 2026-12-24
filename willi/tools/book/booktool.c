@@ -22,7 +22,7 @@
 
 typedef struct {
     u32 key;
-    unsigned move;                      /* the record's second word */
+    unsigned move;                      /* as the file has it */
     char fen[100];
 } Entry;
 
@@ -57,7 +57,8 @@ static int pack(const char *out)
 {
     static Entry e[10001];
     char line[200];
-    int n = 0, i;
+    static int count[10001];
+    int n = 0, p = 0, i, k, b;
     FILE *f;
     while (fgets(line, sizeof line, stdin)) {
         char *mv = strchr(line, ';'), *w = mv ? strchr(mv + 1, ';') : 0;
@@ -80,23 +81,41 @@ static int pack(const char *out)
         strcpy(e[n++].fen, line);
     }
     qsort(e, (size_t)n, sizeof e[0], by_key);
-    for (i = 1; i < n; i++)
-        if (e[i].key == e[i - 1].key
-            && (!same_position(e[i].fen, e[i - 1].fen) || (e[i].move >> 4) == (e[i - 1].move >> 4))) {
+    for (i = 0; i < n; i++) {
+        int first = !i || e[i].key >> 2 != e[i - 1].key >> 2;
+        if (!first && (!same_position(e[i].fen, e[i - 1].fen) || (e[i].move >> 4) == (e[i - 1].move >> 4))) {
             fprintf(stderr, "booktool: one key or one move twice: %s | %s\n", e[i - 1].fen, e[i].fen);
             return 1;
         }
+        if (first)
+            count[p++] = 0;
+        if (++count[p - 1] > 4) {
+            fprintf(stderr, "booktool: more than four moves: %s\n", e[i].fen);
+            return 1;
+        }
+    }
     f = fopen(out, "wb");
     if (!f)
         return 1;
     fwrite("WILLBOOK", 1, 8, f);
-    put(f, 1, 2);
+    put(f, 2, 2);
+    put(f, (u32)p, 2);
     put(f, (u32)n, 2);
-    put(f, 0, 4);
-    for (i = 0; i < n; i++) {
-        put(f, e[i].key, 4);
-        put(f, e[i].move, 2);
+    put(f, 0, 2);
+    for (b = i = k = 0; b < 257; b++) {
+        while (i < n && (int)(e[i].key >> 24) < b)
+            i += count[k++];
+        put(f, (u32)k, 2);
+        put(f, (u32)i, 2);
     }
+    for (i = k = 0; k < p; i += count[k++])
+        put(f, e[i].key >> 8, 2);
+    for (i = k = 0; k < p; i += count[k++])
+        put(f, (e[i].key & 0xfc) | (u32)(count[k] - 1), 1);
+    if (p & 1)
+        put(f, 0, 1);
+    for (i = 0; i < n; i++)
+        put(f, e[i].move, 2);
     return fclose(f) != 0;
 }
 

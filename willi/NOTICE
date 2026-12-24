@@ -25,17 +25,30 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
    tools/kpk_c.py); build.sh generates it again and compares it byte for byte. Its counts agree
    with those H. G. Muller published for his KPK generator (TalkChess, 21 March 2013).
 
-5. The opening book of the A500 program
+5. Clean room
+
+   No other chess program's source was read in writing Willi: not GNU Chess (which NeXT's
+   Chess.app is built on), not Crafty, not Stockfish, not any program Willi has played. Other
+   programs were only ever run as black boxes. Compilers and assemblers (NeXT cc, the Diab D-CC,
+   GNU binutils) are used as tools; nothing of theirs is in these files.
+
+6. The network of Willi II.5 light
+
+   c/net_weights.h holds the weights of the small network that evaluates positions in CalcSim
+   Chess Amiga 500 (option Net). The project trained them itself. They were first trained on
+   positions from 500,000 games that the project's engine Simon played against itself, with Simon's
+   own scores and the results of the games. They were then trained further on positions from games
+   of Simon and of Willi, each against itself or its own versions, scored by the program Stockfish 19
+   (stockfishchess.org, GPL version 3; 5,000 nodes a position). Stockfish 19 also selected the balanced
+   openings of Willi's games. Stockfish was used only as a separate program through its UCI
+   interface; none of its source code or network files was read or is contained here. No game of
+   any other program was used. The network's design and its code (c/net.c, m68k/gen/net000.py) are
+   the project's own.
+
+7. The opening book of the A500 program
 
    amiga/willi.book was made with Stockfish 19 (the Stockfish developers, GPL v3), run as a
    separate program over UCI: the moves and their scores are its answers to the positions that
    tools/book/makebook.py asked about. No code, network file or table of Stockfish is in this
    folder. The names and moves in tools/book/theory.txt and gambits.txt are general opening
    theory, written down for this book. No other program's opening book was used.
-
-6. Clean room
-
-   No other chess program's source was read in writing Willi: not GNU Chess (which NeXT's
-   Chess.app is built on), not Crafty, not Stockfish, not any program Willi has played. Other
-   programs were only ever run as black boxes. Compilers and assemblers (NeXT cc, the Diab D-CC,
-   GNU binutils) are used as tools; nothing of theirs is in these files.

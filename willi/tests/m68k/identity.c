@@ -164,6 +164,7 @@ int main(int argc, char **argv)
     search_options.razoring = 1;
     eval_second_fit = 1;
     eval_net = 1;
+    search_options.net_margins = 1;
 #endif
     eval_init();
     search_init();

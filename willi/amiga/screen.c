@@ -1,11 +1,12 @@
 /*
- * screen.c -- view.h's screen on the Amiga: a custom screen of intuition.library, 320 x 256 in eight colours, one
- * borderless window on it for the mouse and the keys, and graphics.library's drawing. The screen takes 31 KB of
- * chip memory, which screen_close() gives back.
+ * screen.c -- view.h's screen on the Amiga: a custom screen of intuition.library, 320 points wide in sixteen colours, one
+ * borderless window on it for the mouse and the keys. The drawing goes straight into the screen's bit planes (gfx.c); the ROM
+ * draws nothing here but the pointer. 256 rows on a PAL machine, 200 on an NTSC one. The picture takes 40 KB of chip
+ * memory, which screen_close() gives back. In low resolution the display reads up to four planes in bus cycles that the 68000
+ * cannot use, so the sixteen colours take no time from the engine (measured, CHANGELOG.md).
  *
  * The library vector offsets and the structures are those of the Amiga ROM Kernel Reference Manual's include files
- * for Kickstart 1.2 and 1.3. Every call used here was run on Kickstart 1.3 and on KickSlopStart 0.2.73, the free
- * Kickstart, with the result it should have (22 Dec 2026).
+ * for Kickstart 1.2 and 1.3.
  *
  * KickSlopStart 0.2.73 gives a key typed in this window to the AmigaDOS window behind it as well, where the lines
  * would run as commands after the game. While the screen stands the console hands none over, and it keeps the
@@ -19,7 +20,7 @@
 #include <string.h>
 #include "amigaos.h"
 #include "view.h"
-#include "pieces.h"
+#include "sound.h"
 
 typedef unsigned long ULong;            /* 32 bits on the 68000 */
 typedef unsigned short UWord;
@@ -36,16 +37,12 @@ typedef unsigned char UByte;
 #define OpenWindow -204
 #define ShowTitle -282
 #define CloseWindow -72
+#define ModifyIDCMP -150
 #define CloseScreen -66
 /* graphics.library */
 #define LoadRGB4 -192
-#define WaitBlit -228
-#define Move -240
-#define RectFill -306
-#define SetAPen -342
-#define SetDrMd -354
-#define Text -60
-#define BltTemplate -36
+#define WaitTOF -270
+#define DISPLAY_FLAGS 207               /* GfxBase, the low byte: bit 0 NTSC, bit 2 PAL */
 
 struct TextAttr {
     ULong name;
@@ -74,26 +71,30 @@ struct NewWindow {
 #define RMBTRAP 0x10000ul
 #define MOUSEBUTTONS 0x8ul
 #define VANILLAKEY 0x200000ul
+#define RAWKEY 0x400ul
+#define INTUITICKS 0x400000ul           /* ten a second, one at a time: the next comes after the answer to the last */
 #define SELECTDOWN 0x68
-#define MEMF_CHIP_ONLY 2ul
+#define MENUDOWN 0x69
 
 /* fields of a Screen, a Window and an IntuiMessage */
 #define SCREEN_VIEWPORT 44
+#define SCREEN_HEIGHT 14
+#define SCREEN_FIRST_WINDOW 4
+#define SCREEN_TITLE 22
+#define FIRST_SCREEN 60                 /* of IntuitionBase */
 #define WINDOW_RPORT 50
 #define WINDOW_USERPORT 86
+#define RPORT_BITMAP 4
+#define BITMAP_ROWBYTES 0
+#define BITMAP_PLANES 8
 #define MESSAGE_CLASS 20
+#define PORT_MESSAGES 20                /* of a MsgPort: the list's first node, whose first long is 0 at the end */
 #define MESSAGE_CODE 24
 #define MESSAGE_MOUSE_X 32
 #define MESSAGE_MOUSE_Y 34
 
-static const UWord colours[8] = { 0x233, 0xffe, 0xdca, 0x897, 0x111, 0xec5, 0x444, 0xbba };
-
-/* KickSlopStart's small g is hardly to be told from a 9; this one is drawn on every ROM. */
-static const UByte small_g[8] = { 0x00, 0x00, 0x76, 0xcc, 0xcc, 0x7c, 0x0c, 0xf8 };
-
-static ULong graphics, intuition, screen, window, rastport;
-static ULong shapes;                    /* piece_masks and the g in chip memory, where the blitter reads */
-#define SHAPES_BYTES (sizeof piece_masks + 16)
+static ULong graphics, intuition, screen, window;
+static Canvas picture;
 static int keys_reach_console;
 static int keys_typed, lines_typed;     /* lines_typed: those the console has whole */
 #define CONSOLE_KEEPS 63
@@ -109,34 +110,69 @@ static int is_kickslopstart_0_2_73(void)
         && memcmp((const char *)0xfc001c, "KickSlopStart v0.2.73", 22) == 0;
 }
 
-int screen_open(void)
+/* The title picture that the intro has left standing (intro.c), found by its name, and its window. */
+static void find_intro(void)
 {
+    static const char title[] = "CalcSim Chess";
+    ULong s = *(ULong *)(intuition + FIRST_SCREEN);
+    for (; s; s = *(ULong *)s) {
+        const char *name = *(const char **)(s + SCREEN_TITLE);
+        if (name && strcmp(name, "willi.intro") == 0) {
+            screen = s;
+            window = *(ULong *)(s + SCREEN_FIRST_WINDOW);
+            *(const char **)(s + SCREEN_TITLE) = *(const char **)(s + SCREEN_TITLE + 4) = title;     /* and the default one */
+            return;
+        }
+    }
+}
+
+static void close_both(void)
+{
+    if (window)
+        call(intuition, CloseWindow, 0, window, 0);
+    if (screen)
+        call(intuition, CloseScreen, 0, screen, 0);
+    window = screen = 0;
+}
+
+#define EVENTS (MOUSEBUTTONS | INTUITICKS)
+
+const Canvas *screen_open(int rows)
+{
+    static const UWord dark[20];
     struct TextAttr topaz;
     struct NewScreen ns;
     struct NewWindow nw;
-    UWord *g;
+    ULong bitmap;
     int i;
 
     graphics = call(amiga_sysbase, OpenLibrary, 0, 0, (ULong)"graphics.library");
     intuition = call(amiga_sysbase, OpenLibrary, 0, 0, (ULong)"intuition.library");
-    shapes = amiga_allocmem(SHAPES_BYTES, MEMF_CHIP_ONLY);
-    if (!graphics || !intuition || !shapes) {
+    if (!graphics || !intuition) {
         screen_close();
         return 0;
     }
-    memcpy((void *)shapes, piece_masks, sizeof piece_masks);
-    g = (UWord *)(shapes + sizeof piece_masks);
-    for (i = 0; i < 8; i++)
-        g[i] = (UWord)(small_g[i] << 8);
+    if (!rows)
+        rows = (*(UByte *)(graphics + DISPLAY_FLAGS) & 5) == 1 ? 200 : 256;
+
+    /* The intro's screen has the form of the board's: it stays. Either screen is dark until the board is drawn. */
+    find_intro();
+    if (screen && window && *(short *)(screen + SCREEN_HEIGHT) == rows) {
+        ULong m;
+        call(intuition, ModifyIDCMP, EVENTS | VANILLAKEY, window, 0);
+        while ((m = call(amiga_sysbase, GetMsg, 0, *(ULong *)(window + WINDOW_USERPORT), 0)) != 0)
+            call(amiga_sysbase, ReplyMsg, 0, 0, m);
+        goto have_both;
+    }
+    close_both();
 
     memset(&topaz, 0, sizeof topaz);
     topaz.name = (ULong)"topaz.font";
     topaz.size = 8;
     memset(&ns, 0, sizeof ns);
     ns.width = 320;
-    ns.height = 256;
-    ns.depth = 3;
-    ns.block_pen = 1;
+    ns.height = (short)rows;
+    ns.depth = 4;
     ns.type = CUSTOMSCREEN | SCREENQUIET;
     ns.font = (ULong)&topaz;
     screen = call(intuition, OpenScreen, 0, (ULong)&ns, 0);
@@ -145,13 +181,11 @@ int screen_open(void)
         return 0;
     }
     call(intuition, ShowTitle, 0, screen, 0);   /* 0: Kickstart 1.3 draws the title bar over the board otherwise */
-    call(graphics, LoadRGB4, 8, screen + SCREEN_VIEWPORT, (ULong)colours);
 
     memset(&nw, 0, sizeof nw);
     nw.width = 320;
-    nw.height = 256;
-    nw.block_pen = 1;
-    nw.idcmp = MOUSEBUTTONS | VANILLAKEY;
+    nw.height = (short)rows;
+    nw.idcmp = EVENTS | VANILLAKEY;
     nw.flags = BACKDROP | BORDERLESS | ACTIVATE | RMBTRAP;
     nw.screen = screen;
     nw.type = CUSTOMSCREEN;
@@ -160,10 +194,16 @@ int screen_open(void)
         screen_close();
         return 0;
     }
-    rastport = *(ULong *)(window + WINDOW_RPORT);
-    call(graphics, SetDrMd, 0, 0, rastport);    /* JAM1: text and shapes without a ground */
+have_both:
+    call(graphics, LoadRGB4, 20, screen + SCREEN_VIEWPORT, (ULong)dark);
+    bitmap = *(ULong *)(*(ULong *)(window + WINDOW_RPORT) + RPORT_BITMAP);
+    for (i = 0; i < 4; i++)
+        picture.plane[i] = *(UByte **)(bitmap + BITMAP_PLANES + 4 * i);
+    picture.row_bytes = *(UWord *)(bitmap + BITMAP_ROWBYTES);
+    picture.height = rows;
     keys_reach_console = is_kickslopstart_0_2_73();
-    return 1;
+    sound_open();
+    return &picture;
 }
 
 /* The lines that KickSlopStart's console has got from the keys typed here. */
@@ -181,69 +221,74 @@ static void take_console_lines(void)
 
 void screen_close(void)
 {
-    if (window)
-        call(intuition, CloseWindow, 0, window, 0);
-    if (screen)
-        call(intuition, CloseScreen, 0, screen, 0);
-    if (shapes) {
-        if (graphics)
-            call(graphics, WaitBlit, 0, 0, 0);
-        amiga_freemem(shapes, SHAPES_BYTES);
-    }
-    if (intuition)
+    sound_close();
+    if (intuition) {
+        close_both();
         call(amiga_sysbase, CloseLibrary, 0, 0, intuition);
+    }
     if (graphics)
         call(amiga_sysbase, CloseLibrary, 0, 0, graphics);
-    window = screen = shapes = intuition = graphics = 0;
+    intuition = graphics = 0;
     if (keys_reach_console)
         take_console_lines();
 }
 
-static void pen(int ink)
+/* The men's and the board's colours, and the pointer's three (17 to 19, sprite 0). */
+void screen_colours(const unsigned short rgb[16])
 {
-    call(graphics, SetAPen, ink, 0, rastport);
+    UWord all[20];
+    int i;
+    for (i = 0; i < 16; i++)
+        all[i] = rgb[i];
+    all[16] = 0;
+    all[17] = rgb[INK_RED];
+    all[18] = rgb[INK_LINE];
+    all[19] = rgb[INK_WHITE];
+    call(graphics, LoadRGB4, 20, screen + SCREEN_VIEWPORT, (ULong)all);
 }
 
-void screen_fill(int ink, int x, int y, int w, int h)
+/* Kickstart 1.3 hands over characters or key numbers, not both: with VANILLAKEY the cursor keys say nothing. */
+void screen_raw_keys(int on)
 {
-    pen(ink);
-    amiga_call(graphics, RectFill, x, y, x + w - 1, y + h - 1, 0, 0, 0, rastport);
+    static int raw;
+    if (raw != on)
+        call(intuition, ModifyIDCMP, EVENTS | (on ? RAWKEY : VANILLAKEY), window, 0);
+    raw = on;
 }
 
-/* BltTemplate(source, bit, modulo, rastport, x, y, width, height) */
-void screen_shape(int ink, int piece, int mask, int x, int y)
+void screen_field(void)
 {
-    pen(ink);
-    amiga_call(graphics, BltTemplate, 0, 4, x, y, 24, 24, shapes + (ULong)(piece * 4 + mask) * 96, rastport);
+    call(graphics, WaitTOF, 0, 0, 0);
 }
 
-void screen_text(int ink, int x, int y, const char *s)
+void screen_tune(int on)
 {
-    pen(ink);
-    while (*s) {
-        int n = 0;
-        while (s[n] && s[n] != 'g')
-            n++;
-        if (n) {
-            amiga_call(graphics, Move, x, y, 0, 0, 0, 0, 0, rastport);
-            call(graphics, Text, n, (ULong)s, rastport);
-        } else {
-            n = 1;
-            amiga_call(graphics, BltTemplate, 0, 2, x, y - 6, 8, 8, shapes + sizeof piece_masks, rastport);
-        }
-        s += n;
-        x += 8 * n;
-    }
+    if (on)
+        tune_play();
+    else
+        tune_stop();
 }
 
-/* The next message of the window: a key, 0 for a click, -1 for any other, -2 for none. */
+void screen_sound(int sound)
+{
+    sound_play(sound);
+}
+
+void screen_drawn(const char *line)
+{
+    (void)line;
+}
+
+/* The next message of the window: a key, one of HAND_..., or 1 more than NOTHING for a message that says nothing here. */
+#define NOTHING -100
+#define OTHER -99
 static int take_message(int *x, int *y)
 {
     ULong port = *(ULong *)(window + WINDOW_USERPORT), m, class;
     UWord code;
     m = call(amiga_sysbase, GetMsg, 0, port, 0);
     if (!m)
-        return -2;
+        return NOTHING;
     class = *(ULong *)(m + MESSAGE_CLASS);
     code = *(UWord *)(m + MESSAGE_CODE);
     *x = *(short *)(m + MESSAGE_MOUSE_X);
@@ -256,11 +301,32 @@ static int take_message(int *x, int *y)
         }
         return code;
     }
-    return class == MOUSEBUTTONS && code == SELECTDOWN ? 0 : -1;
+    if (class == RAWKEY) {              /* in menus; releases have bit 7 set */
+        static const UByte raw[] = { 0x4c, 0x4d, 0x4f, 0x4e, 0x5f, 0x44, 0x43, 0x45, 0x40, 0x42, 0x41 };
+        static const short key[] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_HELP, 13, 13, 27, ' ', 9, 8 };
+        int i;
+        for (i = 0; i < (int)sizeof raw; i++)
+            if (raw[i] == code)
+                return key[i];
+        return OTHER;
+    }
+    if (class == INTUITICKS)
+        return HAND_TICK;
+    return class != MOUSEBUTTONS ? OTHER : code == SELECTDOWN ? HAND_CLICK : code == MENUDOWN ? HAND_MENU : OTHER;
+}
+
+/* 1: a key has been typed that no one has read yet. The port's list of messages is only looked at. */
+int screen_key_waits(void)
+{
+    ULong m = *(ULong *)(*(ULong *)(window + WINDOW_USERPORT) + PORT_MESSAGES);
+    for (; *(ULong *)m; m = *(ULong *)m)
+        if (*(ULong *)(m + MESSAGE_CLASS) & (VANILLAKEY | RAWKEY))
+            return 1;
+    return 0;
 }
 
 /* Keys typed while the engine was thinking, kept when the clicks among them are dropped. */
-static UByte early[64];
+static short early[64];
 static int early_n, early_at;
 
 int screen_wait(int *x, int *y)
@@ -270,9 +336,9 @@ int screen_wait(int *x, int *y)
     early_n = early_at = 0;
     for (;;) {
         int k = take_message(x, y);
-        if (k >= 0)
+        if (k > OTHER)
             return k;
-        if (k == -2)
+        if (k == NOTHING)
             call(amiga_sysbase, WaitPort, 0, *(ULong *)(window + WINDOW_USERPORT), 0);
     }
 }
@@ -282,7 +348,7 @@ void screen_forget_clicks(void)
     int k, x, y;
     if (early_at == early_n)
         early_n = early_at = 0;
-    while ((k = take_message(&x, &y)) != -2)
-        if (k > 0 && early_n < (int)sizeof early)
-            early[early_n++] = (UByte)k;
+    while ((k = take_message(&x, &y)) != NOTHING)
+        if (k > 0 && early_n < (int)(sizeof early / sizeof *early))
+            early[early_n++] = (short)k;
 }

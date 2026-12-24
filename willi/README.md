@@ -40,8 +40,11 @@ tests/              signatures.json (the versions' signatures), check.py, the pe
 tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
                     for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py;
                     elf2hunk.py (an ELF to an AmigaOS load file) and mkadf.py (an AmigaDOS disk)
-amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn board (view.c, screen.c, the
-                    pieces in pieces.h and pieces.py, screen_script.c for the tests), the AmigaOS layer
+front/              what the drawn boards share, without a call of any machine: opening names, gambits and
+                    the lesson (front.c, openings.txt, gambits.txt), all texts in one table (text.h), the
+                    pieces, letters, sounds, tune and title picture as recipes (pieces.py, sounds.py, title.py)
+amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn board (view.c, gfx.c, menu.c,
+                    screen.c, screen_script.c for the tests), sounds (sound.c), the intro (intro.c), the AmigaOS layer
                     (amigaos.s, amigaos.c), the linker script, build.py (program and disk) and test.py
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
                     ABI.md (the routines' C and register entries)
@@ -133,15 +136,16 @@ Razoring, SecondFit): against Willi III.2 in self-play at equal 68040 time, abou
 
 ## CalcSim Chess Amiga 500
 
-`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II.4 light**: an AmigaDOS program and a
+`amiga/` builds **CalcSim Chess Amiga 500, engine Willi II.5 light**: an AmigaDOS program and a
 bootable 880 KB disk for an Amiga 500 with Kickstart 1.3 and 1 MB of memory (512 KB of chip memory
-and the 512 KB expansion). The engine is the Willi III tree in its light profile with five defaults
+and the 512 KB expansion). The engine is the Willi III tree in its light profile with seven defaults
 of this program: QSearchTT (the quiescence search probes and stores the transposition table), TTEval
 (a stored search bound takes the static evaluation's place in the pruning rules), GradedThreats
 (a piece en prise spares only the moves that answer the threat from pruning), Razoring (far below
-alpha next to the horizon the quiescence decides) and SecondFit (the evaluation weights of the second
-fit, `c/eval_fit2.h`). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
-II.3 light, and all five are Willi II.4 light. The light profile itself, Willi II.1 light,
+alpha next to the horizon the quiescence decides), SecondFit (the evaluation weights of the second
+fit, `c/eval_fit2.h`), Net (a small network evaluates; the section below) and
+NetMargins (the pruning constants fitted with it, `c/tune.h`). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
+II.3 light, with Razoring and SecondFit Willi II.4 light, and with the network, Net and NetMargins, Willi II.5 light. The light profile itself, Willi II.1 light,
 is Willi II light with PartialRoot on, which plays the best move of an unfinished iteration where one
 was searched to its end (`CHANGELOG.md`).
 
@@ -149,6 +153,15 @@ In self-play at equal 68000 time, 3,244 nodes a move for Willi II.2 light (about
 light scored **+96.8 Elo [+92.4, +101.3]** against Willi II.2 light (20,000 games). That is a gain over
 the version before in games between the two; it is not a rating gain against other programs, which
 only games against them can show.
+
+**The network.** Willi II.5 light evaluates with a small network (`c/net.c`; the weights in `c/net_weights.h`). Its
+inputs are the 768 pairs of a man and a square. For each side it keeps 64 sums, which change by one row of the table for
+each man that moves; each sum is clipped, squared and weighted, and the total is the value. The sums are bytes, four in a long
+word, so a 68000 without a fast multiplication updates them with additions, and it takes the products from a table. With
+nothing but kings and pawns on the board, or a lone king, the hand-set evaluation stays. The project trained the weights
+on games of its own engines Simon and Willi. In the second step of the training the positions carried **scores computed by
+Stockfish 19**, which also selected the balanced openings of Willi's games. It was run as a separate program; no code, network or
+table of Stockfish is in Willi (`NOTICE`, section 6).
 
 **Why the light profile.** The full profile differs from the light one by the table in the
 quiescence and the continuation history. The continuation history's table alone (1,179,648 bytes)
@@ -216,22 +229,36 @@ screen is the same, character for character).
 
 **Playing.** The disk starts `willi board`, a drawn board on a screen of its own: the engine plays Black,
 15 s a move. A click on a piece and a click on its square make a move; a pawn on the last rank is offered
-its four pieces; "New game" starts again. `willi play` is the same game with a printed board. In both,
+its four pieces. The menu (the button, the right mouse button or Tab; cursor keys and Return) has new games, a move
+taken back, the level, gambits, sound, the tune, colours, the board turned and the keys. `willi play` is the same game with a printed board. In both,
 moves are typed as `e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
-`fen FEN`, `engine white|black|none`, `time S`, `depth D`, `position`, `board` and `quit`. The
+`new white|black|two`, `back`, `gambits off|sometimes|often`, `sound on|off`, `music on|off`,
+`colours midnight|walnut`, `flip`, `fen FEN`, `engine white|black|none`, `time S`, `depth D`, `ponder on|off`, `position`, `board` and `quit`. The
 program announces checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient
 material. The printed board shows White's pieces as capitals and Black's as small letters in inverse video.
 The disk runs on Kickstart 1.3 and on KickSlopStart, the free Kickstart. At the CLI, `willi bench D`, `willi benchnodes N`, `willi nps S [-b]` and `willi mem` measure. The program
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
 
-**The opening book.** The disk carries a book, `s/willi.book` (32,416 bytes; `amiga/willi.book`), which the program
-reads into chip memory at its start and asks before each of its moves (`amiga/book.c`). It is a set of
+**Thinking on the player's time.** With "Willi thinks on your time" in the menu, `ponder on` or `-p` after
+`willi board`, the engine searches the position after the reply that it expects while the player thinks. If that
+move is played, the search goes on with what it has found and gets the engine's own time in full; at any other move it
+stops within 32 nodes, and the engine thinks as it does without the switch. `ponder` alone names the expected
+move. The search runs in an exec task of its own below the program's priority, so that a key or a click is
+answered as soon as without it, and it takes no memory: its board stands in undo records that a game does not reach
+(after about 750 plies the engine thinks on its own time only), its stack is the engine's room in the program's.
+The switch is off at the start. With it off the program's moves, scores and nodes are the same as before.
+
+The drawn board has sixteen colours and takes 40 KB of chip memory while it stands, the sounds 8 KB. Nothing moves and no
+handler runs while the engine thinks; a sound that has begun is played by Paula alone. The figures are in `CHANGELOG.md`.
+
+**The opening book.** The disk carries a book, `s/willi.book` (23,320 bytes; `amiga/willi.book`), which the program
+reads into memory at its start, the last thing it asks memory for, and asks before each of its moves (`amiga/book.c`). It is a set of
 3,825 positions with 5,400 moves, found by the engine's own position key, so a game that comes to one of
 them by another order of moves is in the book too; where a position has several moves, one is drawn by
 weight. A move from the book is played at once and costs no search. `book off` and `book on` switch it, `willi play
--b off` starts without it, `seed N` makes its choices repeatable, and a disk without the file gives
-the program as it was. `bench`, `benchnodes` and `nps` never use it.
+-b off` starts without it, `seed N` makes its choices repeatable, and a disk without the file leaves
+the program without it. `bench`, `benchnodes` and `nps` never use it.
 The book was made for this program with Stockfish 19, run as a program over UCI: it proposed the moves
 and scored every position (`tools/book/makebook.py` has the rules, `tools/book/scores.json.gz` and
 `checks.json.gz` the scores). The replies it prepares for are Stockfish's best ones and those that
@@ -239,10 +266,19 @@ and scored every position (`tools/book/makebook.py` has the rules, `tools/book/s
 `tools/book/book.lines` is the book in readable form; `build.sh` packs it again and compares, and
 `tools/book/provebook.py` checks its properties.
 
-The drawn board's screen takes 31 KB of chip memory while it stands. It costs the search no time that can be
-measured: 30 s from the start position gave 6,912 nodes on KickSlopStart and 6,880 on Kickstart 1.3, with it
-and without it. The whole board is drawn in 0.33 s and 0.18 s, a square with its piece in 6 ms and 4 ms (22 Dec
-2026, on the A500 model; the drawing measured with a test program of the same calls).
+**Gambits.** `front/gambits.txt` has 30 gambits with what is given and what is gained. Each line was checked with
+Stockfish 19 (`front/score_gambits.py`, `front/gambits-scores.txt`): none leaves its side worse than 0.90 pawns behind.
+The menu shows each on the board step by step, and a lesson explains what a gambit is. With "Willi plays
+gambits" on, the engine opens with one where the game lets it, in one game of four or in three of four. It is off
+as delivered.
+Played at every chance, against the same engine without gambits, it scored 48.4 % (+-1.9, 2,000 games of 2,800 to 4,200 nodes
+a move on a host, no book). In those games only three of the 30 came about to their end: the Queen's Gambit, the Blackmar-Diemer
+Gambit and the Budapest Gambit.
+
+**The start.** The disk runs `c/intro`, which shows the title and plays the tune while it reads `c/willi.pak`, the
+packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 25.5 s after power-on on
+Kickstart 1.3; the same engine with the old board and no intro took 41.0 s. The intro gives its memory back, and its screen
+becomes the board's: with the board open, 44,104 bytes stay free beside the table of 256 KB, 33,088 of them in one block.
 
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
@@ -276,7 +312,7 @@ the project's challenge site.
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi III.1, Willi III.2, Willi III.3)
+Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi II.5 light, Willi III.1, Willi III.2, Willi III.3)
 and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search

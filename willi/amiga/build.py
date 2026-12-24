@@ -10,10 +10,9 @@ Builds, from the tree's engine and amiga/:
                       against a second link with both hunks moved)
   DIR/calcsim-chess-a500.adf
                       an 880 KB OFS disk that boots Kickstart 1.3 into the game: c/willi and
-                      s/startup-sequence ("willi board") and s/willi.book, the opening book
-                      (amiga/willi.book, made by tools/book), nothing else (tools/mkadf.py)
+                      s/startup-sequence ("willi board"), nothing else (tools/mkadf.py)
   DIR/willi-m68k.elf  the same program with tests/m68k's start-up code and system calls, for
-                      tools/m68k-run's 68000 model (amiga/test.py), the book linked in
+                      tools/m68k-run's 68000 model (amiga/test.py)
 
 The engine is built as run.py builds the 68000's 512 KB runs: the light profile (c/config.h's
 default for a 68000 target), the 68000 routines alone (-DASM68K), GCC with
@@ -40,11 +39,11 @@ sys.path.insert(0, M68K)
 import run  # noqa: E402  (the 68k test build's flags, core list and routine set)
 
 TT_KB = 256
-STARTUP = b"willi board\n"
+STARTUP = b"intro board\n"
 BOOK = os.path.join(HERE, "willi.book")
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
 # a500.c's search options as constants (search.c, WILLI_FIXED_OPTIONS): think() stops if the two differ
-OPTIONS = ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1"
+OPTIONS = ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1,.net_margins=1"
 ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB,
                 "-DWILLI_FIXED_OPTIONS=" + OPTIONS,
                 # the network leaves the hand-set evaluation, and with it the pawn table, only the endings
@@ -79,8 +78,10 @@ def compile_all(cc, d, target):
             f.write("\t.section .rodata\n\t.even\n\t.globl\t_willi_book_data\n_willi_book_data:\n\t.incbin\t\"%s\"\n"
                     % BOOK)
         jobs.append([cc, "-m68000", "-c", src, "-o", os.path.join(d, "book_data.o")])
-    for name in ("a500", "book", "view", "screen" if amiga else "screen_script"):
-        jobs.append(cflags + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
+    small = cflags + ["-Os"]        # the front end by size: the memory belongs to the engine, and none of this runs while it thinks
+    for name in ("a500", "book", "view", "gfx", "menu") + (("screen", "sound") if amiga else ("screen_script",)):
+        jobs.append((cflags if name == "gfx" else small) + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
+    jobs.append(small + ["-c", os.path.join(WILLI, "front", "front.c"), "-o", os.path.join(d, "front.o")])
     jobs.append([cc] + ENGINE_FLAGS[:2] + run.COMMON + defs + ["-fno-builtin", "-fno-tree-loop-distribute-patterns",
                                                                "-c", os.path.join(M68K, "libc.c"), "-o",
                                                                os.path.join(d, "libc.o")])
@@ -121,14 +122,30 @@ def main():
     sh(link + ["-Wl,-Ttext=%#x,--defsym=BSS_SHIFT=%#x" % (CODE_SHIFT, BSS_SHIFT), "-o", elf2] + objs)
     hunk = os.path.join(out, "willi")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), elf, hunk, "--check", elf2,
-              str(CODE_SHIFT), str(BSS_SHIFT)]).strip())
+              str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "sounds.raw"), "--chip-bss"]).strip())
+
+    # the intro: a program of its own, which shows the title while it loads c/willi
+    d = os.path.join(out, "obj-intro")
+    os.makedirs(d, exist_ok=True)
+    iobjs = [os.path.join(d, n + ".o") for n in ("start", "intro", "sound")]
+    sh([a.cc, "-m68000", "-c", "-Wa,--register-prefix-optional", os.path.join(HERE, "intro.s"), "-o", iobjs[0]])
+    for n, o in zip(("intro", "sound"), iobjs[1:]):
+        sh([a.cc] + ENGINE_FLAGS[:2] + run.COMMON + ["-std=gnu89", "-Os", "-DTUNE_ONLY", "-I" + HERE, "-c", os.path.join(HERE, n + ".c"), "-o", o])
+    ielf, ielf2, intro = (os.path.join(out, n) for n in ("intro.elf", "intro-moved.elf", "intro"))
+    ilink = [os.path.join(HERE, "link-intro.ld") if x.endswith("link.ld") else x for x in link]
+    sh(ilink + ["-o", ielf] + iobjs)
+    sh(ilink + ["-Wl,-Ttext=%#x,--defsym=BSS_SHIFT=%#x" % (CODE_SHIFT, BSS_SHIFT), "-o", ielf2] + iobjs)
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), ielf, intro, "--check", ielf2,
+              str(CODE_SHIFT), str(BSS_SHIFT), "--chip", os.path.join(HERE, "intro.raw")]).strip())
+
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "packhunk.py"), hunk, hunk + ".pak"]).strip())
 
     startup = os.path.join(out, "startup-sequence")
     with open(startup, "wb") as f:
         f.write(STARTUP)
     adf = os.path.join(out, "calcsim-chess-a500.adf")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkadf.py"), adf, "CalcSim Chess",
-              "c/willi=" + hunk, "s/startup-sequence=" + startup,
+              "c/intro=" + intro, "c/willi.pak=" + hunk + ".pak", "c/willi=" + hunk, "s/startup-sequence=" + startup,
               "s/willi.book=" + BOOK]).strip())
 
     mobjs = compile_all(a.cc, os.path.join(out, "obj-m68k"), "m68k")
