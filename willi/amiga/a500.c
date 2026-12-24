@@ -405,7 +405,7 @@ static int take_back(void)
     return n;
 }
 
-static void mb_publish(void)
+static void mb_publish(int state)
 {
     char fen[100];
     get_fen(&board, fen);
@@ -413,6 +413,7 @@ static void mb_publish(void)
     memcpy(mb.fen, fen, strlen(fen) < sizeof mb.fen ? strlen(fen) : sizeof mb.fen - 1);
     mb.ply = (unsigned short)board.ply;
     mb.engine = (unsigned char)engine_side;
+    mb.state = (unsigned char)state;    /* with the position there, for a reader that looks at the state alone */
     mb.seq++;                           /* last: a reader that sees it sees the rest */
 }
 
@@ -562,8 +563,7 @@ static void engine_move(void)
     long t;
     u32 m;
 
-    mb.state = ST_THINKING;
-    mb_publish();
+    mb_publish(ST_THINKING);
     if (gambit_wanted && (m = front_gambit_move(&board, chance())) != 0) {
         if (drawn)
             show_view("", NO_SQ, 0);    /* the player's move first */
@@ -738,8 +738,7 @@ static int command(char *line)
                 show_board();
         }
     }
-    mb.state = over ? ST_OVER : ST_PLAYER;
-    mb_publish();
+    mb_publish(over ? ST_OVER : ST_PLAYER);
     prompt();
     return 0;
 }
@@ -1022,8 +1021,7 @@ static int cmd_play(int argc, char **argv)
     new_game(START_FEN, engine);
     if (engine == WHITE)
         engine_move();
-    mb.state = over ? ST_OVER : ST_PLAYER;
-    mb_publish();
+    mb_publish(over ? ST_OVER : ST_PLAYER);
     if (drawn) {
         board_loop();
         view_close();
