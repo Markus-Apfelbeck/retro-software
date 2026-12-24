@@ -17,7 +17,10 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
 
    The evaluation starts from Tomasz Michniewski's "Simplified Evaluation Function" tables
    (2005), as published on the Chess Programming Wiki, used as published values (c/eval.c).
-   The optional fitted set (c/eval_tuned.c) is at present the same values.
+   The fitted sets (c/eval_tuned.c, c/eval_fit2.h) start from the hand weights and were fitted to
+   the results of Willi's games against itself. The opening positions of those games had been
+   chosen as balanced with the help of the engine Stockfish 19, run as a black box; no score of
+   that engine entered the fits.
 
 4. The KPK bitbase
 

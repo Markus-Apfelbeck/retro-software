@@ -57,8 +57,10 @@ static exchange evaluation, staged move picking by killers, countermove, a bound
 a continuation history, check extension, adaptive verified null move, reverse futility and
 futility pruning, late-move pruning and late move reductions, under a threat policy that never
 prunes or reduces a move that answers a threat; a tapered evaluation with mobility and an attack
-on the king, its weights fitted to game results (Texel's method). The sources cite the
-literature each technique comes from.
+on the king, its weights fitted to game results (Texel's method). The games of that fit were
+played by Willi against itself; their opening positions had been chosen as balanced with the
+help of the engine Stockfish 19, and no score of that engine entered the fit. The sources cite
+the literature each technique comes from.
 
 **The C is the specification.** Every routine in assembly has a C twin that it must equal: built
 with `-DASM68K_CHECK`, the engine runs both on every call and stops at the first difference. A

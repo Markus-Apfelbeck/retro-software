@@ -1,4 +1,5 @@
 Karl (22 Dec 2026): the chess engine of the CalcSim project for 32-bit x86 and Windows NT 4.0, by the CalcSim project.
-new (MIT): build.sh, test_uci.py and the documents.
+new (MIT): build.sh, test_uci.py, win32/ (the system calls of the Windows program) and the documents.
 source: the engine and its UCI program are those of Willi III.3, compiled from ../willi/c and ../willi/uci of this repository; their origin is in ../willi/PROVENANCE.
+fitted: the evaluation's values, to the results of games of Willi's versions against themselves and each other. The opening positions of those games had been chosen as balanced with the help of the engine Stockfish 19; no score of that engine entered the fit.
 taken: nothing else.

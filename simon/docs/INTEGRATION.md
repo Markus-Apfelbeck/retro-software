@@ -1,12 +1,12 @@
 # Putting Simon into a firmware for the ESP32
 
-For ESP-IDF 4.4 and for the Arduino core. The interface itself is described in
-`include/simon.h`, and the additions to the received contract in
+For ESP-IDF 4.4 and for Espressif's Arduino core. The interface itself is described
+in `include/simon.h`, and the additions to the received contract in
 `docs/API-CHANGES.md`.
 
-What has been tried: both examples were compiled with ESP-IDF 4.4.8 and ran on
-Espressif's emulator. The two `.ino` files have not been compiled yet, and no real
-board has run anything. Reports are welcome.
+What has been tried: the three examples were compiled with ESP-IDF 4.4.8 and as
+Arduino sketches with the cores 2.0.17 and 4.0.0, and ran on Espressif's emulator.
+No real board has run anything. Reports are welcome.
 
 ## 1. Add the engine
 
@@ -18,7 +18,8 @@ This makes one directory that serves both build systems.
 
 - **ESP-IDF:** put it into the project's `components/` and add `simon` to `REQUIRES`
   of the component that uses it, if that component lists its requirements.
-- **Arduino:** put it into `libraries/`.
+- **Arduino:** put it into `libraries/`. The sketches then are under File, Examples,
+  Simon. Core 2.0.17 needs Python's module `serial` on Linux.
 
 Then `#include "simon.h"` for the engine and `#include "simon_esp32.h"` for the
 helpers used below.
@@ -50,7 +51,8 @@ at 0x3FFE0000 and 0x3FFE3F20 and so cuts the data memory in two: the upper part 
 in use, Bluetooth's 64 KB.
 
 With less than 108 KB the hash table shrinks and the engine plays a little weaker;
-nothing else changes. The least it accepts is `simon_arena_min()`, about 34 KB.
+nothing else changes. The least it accepts is `simon_arena_min()`, about 40 KB, or 34 when built
+without the network.
 
 Check what is left for the radio. After WiFi and Bluetooth have started, print
 `heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)` and
@@ -72,7 +74,7 @@ xTaskCreatePinnedToCore(engine_task, "simon", 4096, NULL, 1, NULL, 1);
 - **Core 1**, because ESP-IDF puts the WiFi task on core 0 unless told otherwise.
 - **Priority 1**, below motors and sensors. They then interrupt the engine whenever
   they have work, whatever the length of a slice.
-- **4 KB of stack.** The engine itself needs at most 432 bytes; the rest is for the
+- **4 KB of stack.** The engine itself needs at most 480 bytes; the rest is for the
   task's own code, `printf` and interrupts.
 
 ## 5. Think in slices
@@ -89,6 +91,10 @@ while (r >= 0 && (r = op_engine_step(2000, &move)) == 0) {
 
 If there is no legal move, `simon_begin` returns 0 and the first `op_engine_step`
 returns `SIMON_E_NO_MOVE`, so the loop ends by itself.
+
+**Always give a limit on time or on positions.** A limit on depth alone does not bound
+the work: in positions with many queens on both sides, such as only a set-up board
+shows, a depth after the first can take millions of positions.
 
 **Beware of `vTaskDelay(1)` after every slice.** ESP-IDF's tick is 10 ms long unless
 `CONFIG_FREERTOS_HZ` says otherwise. The engine would work 2 ms and then sleep up to

@@ -4,11 +4,11 @@
 """check_docs.py TABLES - do the documents say what the code says?
 
 TABLES is the program built from tables.c.  Checked are
-  - docs/REFERENCE.md against the three public headers, both ways: every
+  - docs/REFERENCE.md against the public headers, both ways: every
     function with its exact declaration, every member of every structure, every
     enumerator and constant with its value, every setting with its range;
-  - docs/CLOCKS.md: the list of ready-made time controls, and that its program
-    text compiles;
+  - docs/CLOCKS.md: the list of ready-made time controls;
+  - that the program text in CLOCKS.md, COACH.md and PGN.md compiles;
   - all documents: no name of the interface that does not exist, no link to a
     file that is not there.
 Whether the sentences are true remains for people to judge.
@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-HEADERS = ["openphantom_engine.h", "simon.h", "simon_clock.h"]
+HEADERS = ["openphantom_engine.h", "simon.h", "simon_clock.h", "simon_coach.h", "simon_pgn.h"]
 ELSEWHERE = {"core-isa.h"}             # files of the chip's toolchain
 errors = []
 
@@ -123,21 +123,39 @@ for line in subprocess.run([sys.argv[1]], capture_output=True, text=True, check=
         presets.append(rest)
 compare("setting", {k: [int(n) for n in v[:3]] for k, v in sections["Settings"].items()}, settings)
 
+# ---- Programs in the text ------------------------------------------------------------
+
+
+def compile_text(name, before):
+    text = (ROOT / "docs" / name).read_text()
+    program = before + "\n".join(re.findall(r"```c\n(.*?)```", text, flags=re.S))
+    result = subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fsyntax-only",
+                             f"-I{ROOT}/include", "-xc", "-"], input=program, text=True,
+                            capture_output=True)
+    if result.returncode:
+        error(f"{name}: the program does not compile\n" + result.stderr)
+
+
+compile_text("COACH.md", """#include "simon_coach.h"
+void show(const char *); void light_up(const char *); void pause_briefly(void);
+void show_move(const char *, const op_move_t *);
+""")
+
 # ---- The clocks ---------------------------------------------------------------------
 
 clocks = (ROOT / "docs/CLOCKS.md").read_text()
 listed = [line for line in clocks.partition("## Ready-made")[2].splitlines() if line.startswith("| `")]
 if listed != presets:
     error("CLOCKS.md: the ready-made time controls should be\n" + "\n".join(presets))
-program = """#include "simon_clock.h"
+compile_text("CLOCKS.md", """#include "simon_clock.h"
 void begin_game(void); int person_has_moved(const op_move_t *); int engine_moves(uint8_t);
 uint32_t now_us(void); void pause_briefly(void); void drive(const op_move_t *);
 int person_moved(op_move_t *); int wait_for_person(uint8_t);
-""" + "\n".join(re.findall(r"```c\n(.*?)```", clocks, flags=re.S))
-result = subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fsyntax-only",
-                         f"-I{ROOT}/include", "-xc", "-"], input=program, text=True, capture_output=True)
-if result.returncode:
-    error("CLOCKS.md: the program does not compile\n" + result.stderr)
+""")
+compile_text("PGN.md", """#include <stdio.h>
+#include "simon_pgn.h"
+uint32_t now_us(void);
+""")
 
 # ---- All documents --------------------------------------------------------------------
 

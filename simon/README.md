@@ -4,18 +4,18 @@ Simon is a small chess engine in portable C for devices with little memory and n
 first target is the ESP32 inside a robotic chess board: one core at 240 MHz and one block of about 108 KB of memory.
 It implements the engine interface of the OpenPhantom firmware, `include/openphantom_engine.h`.
 
-**Status: version 0.2, in development.** The rules, the search, the levels, the settings, the opening book, chess clocks
+**Status: version 0.4, in development.** The rules, the search, the levels, the settings, the opening book, chess clocks
 and thinking on the person's time work.
 Changes to the interface are additive or named in [`CHANGELOG.md`](CHANGELOG.md).
 
 | What a firmware has to know | |
 |---|---|
 | Language | C11, freestanding, C interface; also compiles into Arduino and ESP-IDF projects |
-| Code and constants | about 24 KB (`-Os`) or 27 KB (`-O2`), and 3 KB more for the optional chess clocks; ESP32 compiler GCC 8.4.0 |
-| Memory | one block handed over by the firmware, about 108 KB on the ESP32 (its largest single block); about 34 KB at least; two pointers outside it |
+| Code and constants | about 46 KB (`-Os`) or 52 KB (`-O2`), 18 KB of them the network's weights; 25 or 29 KB when built without the network (`-DSIMON_NET=0`); and 3 to 6 KB more for each optional part that is used: chess clocks, coach, game record; ESP32 compiler GCC 8.4.0 |
+| Memory | one block handed over by the firmware, about 108 KB on the ESP32 (its largest single block); about 40 KB at least, 34 without the network; two pointers outside it |
 | Allocation, files, floating point | none |
 | Outside functions | `memcpy`, `memmove`, `memset` |
-| C stack | at most 400 bytes for a call (`-O2`; 432 with `-Os`), whatever the depth |
+| C stack | at most 480 bytes for a call, whatever the depth |
 | Thinking | in one call, or in slices of a few milliseconds that give the processor back |
 
 ## Start here
@@ -26,13 +26,15 @@ Changes to the interface are additive or named in [`CHANGELOG.md`](CHANGELOG.md)
    slices, errors.
 3. [`docs/API-CHANGES.md`](docs/API-CHANGES.md): for the authors of the firmware's interface: what the received header
    does, and what Simon adds.
-4. [`docs/REFERENCE.md`](docs/REFERENCE.md): every function, structure, setting and error of the three headers.
+4. [`docs/REFERENCE.md`](docs/REFERENCE.md): every function, structure, setting and error of the headers.
 5. [`docs/CLOCKS.md`](docs/CLOCKS.md): chess clocks for person and engine, from bullet to tournament and days per move,
    and thinking on the person's time.
 6. [`docs/LEVELS.md`](docs/LEVELS.md) and [`docs/BOOK.md`](docs/BOOK.md): the 21 levels and what makes them weak, the
    opening book in three sizes, names of openings, repertoires.
-7. [`docs/TESTING.md`](docs/TESTING.md): what is tested, how, and what is not shown.
-8. [`docs/DESIGN.md`](docs/DESIGN.md) and [`docs/SPEED.md`](docs/SPEED.md): why the engine is built as it is, and the
+7. [`docs/PGN.md`](docs/PGN.md): the game written down and read back, and moves in short notation.
+   [`docs/COACH.md`](docs/COACH.md): checking a position that was set up, reasons for a hint, a word on the last move.
+8. [`docs/TESTING.md`](docs/TESTING.md): what is tested, how, and what is not shown.
+9. [`docs/DESIGN.md`](docs/DESIGN.md) and [`docs/SPEED.md`](docs/SPEED.md): why the engine is built as it is, and the
    speed to expect.
 
 The smallest use, with the received interface alone and one addition, the clock:
@@ -77,15 +79,14 @@ What it checks:
 
 - **Speed and strength on a real board.** The engine has run on an emulated ESP32, which plays exactly like the desktop
   but does not show the chip's speed.
-- **The levels.** In first matches the higher level won, but the distances between levels are uneven and no
-  level stands for a rating yet.
-- **The evaluation's numbers** are set by hand so far.
+- **The levels against people.** The distances between levels are measured in games of Simon against itself; no level
+  stands for a rating.
 
 ## Directories
 
 | Directory | Contents |
 |---|---|
-| `include/` | `openphantom_engine.h`, the interface as received; `simon.h`, the additions; `simon_clock.h`, chess clocks |
+| `include/` | `openphantom_engine.h`, the interface as received; `simon.h`, the additions; `simon_clock.h`, chess clocks; `simon_pgn.h`, the written game; `simon_coach.h`, the coach |
 | `src/` | the engine |
 | `docs/` | guide, reference, clocks, tests, design |
 | `port/` | the ESP32 component and its example |

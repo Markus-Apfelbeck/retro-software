@@ -16,7 +16,7 @@ What the engine needs:
 
 | | |
 |---|---|
-| Memory | one block of about 108 KB in internal RAM; from about 34 KB on it works |
+| Memory | one block of about 108 KB in internal RAM; from about 40 KB on it works |
 | Task | its own, pinned to the core without the radio, priority 1, 4 KB of stack |
 | Clock | `simon_set_clock`, microseconds |
 

@@ -6,6 +6,10 @@
  * Material and squares are kept up to date by make(); here come the terms that
  * depend on how the pieces stand to each other.  Integers only.
  */
+#include "simon_port.h"
+#ifdef SIMON_FOR_SPEED
+#pragma GCC optimize ("O2")       /* before the inline functions of the next file */
+#endif
 #include "simon_internal.h"
 
 static inline int lowest_bit(int x)
@@ -17,6 +21,15 @@ static inline int lowest_bit(int x)
     while (!(x >> n & 1)) n++;
     return n;
 #endif
+}
+
+static inline int distance(int a, int b)
+{
+    int files = FILE_OF(a) - FILE_OF(b), ranks = RANK_OF(a) - RANK_OF(b);
+
+    if (files < 0) files = -files;
+    if (ranks < 0) ranks = -ranks;
+    return files > ranks ? files : ranks;
 }
 
 /* ---- Pawns ---------------------------------------------------------------- */
@@ -41,14 +54,15 @@ static int32_t pawn_terms(const state_t *s, int us, uint8_t *passed)
 
         for (int left = mine[0]; left; left &= left - 1) {
             int rank = lowest_bit(left), front = ahead(rank, us);
-            if (!beside)
-                sum += t->pawn_isolated;
-            else if (beside & (1 << rank | (us ? 2 << rank : 1 << rank >> 1)))
-                sum += t->pawn_connected;
+            int connected = beside & (1 << rank | (us ? 2 << rank : 1 << rank >> 1));
+            if (!beside)        sum += t->pawn_isolated;
+            else if (connected) sum += t->pawn_connected;
             if (mine[0] & front) {
                 sum += t->pawn_doubled;
             } else if (!(against & front)) {
-                sum += t->pawn_passed[us ? 7 - rank : rank];
+                int own = us ? 7 - rank : rank;
+                sum += t->pawn_passed[own];
+                if (connected) sum += t->passed_supported * own;
                 *passed |= (uint8_t)(1 << file);
             }
         }
@@ -77,19 +91,27 @@ static const pawn_entry_t *pawn_entry(state_t *s)
     return e;
 }
 
-/* Passed pawns of one side with a piece in front of them. */
-static int blocked(const state_t *s, int passed, int us)
+/* What passed pawns are worth beyond that: is the way free, and which king is
+ * nearer to it? */
+static int32_t passed_terms(const state_t *s, int passed, int us)
 {
-    int n = 0;
+    const terms_t *t = &s->terms;
+    int32_t sum = 0;
 
     for (; passed; passed &= passed - 1) {
-        int file = lowest_bit(passed), sq = file;
+        int file = lowest_bit(passed), pawns = s->pawns[us][file + 1];
+        int own = 0, next;
         /* the foremost pawn of the file is the passed one */
-        if (us) while (!(s->pawns[us][file + 1] >> RANK_OF(sq) & 1)) sq += 16;
-        else    while (s->pawns[us][file + 1] >> RANK_OF(sq) > 1)    sq += 16;
-        n += s->board[sq + FORWARD(us)] != 0;
+        if (us) own = 7 - lowest_bit(pawns);
+        else    while (pawns >> own > 1) own++;
+        next = SQ(file, us ? 6 - own : own + 1);
+        if (s->board[next]) sum += t->passed_blocked;
+        if (own > 2)                   /* the race of the kings to the pawn */
+            sum += (t->passed_own_king * distance(s->list[us][0], next)
+                    + t->passed_enemy_king * distance(s->list[us ^ 1][0], next))
+                 * (own - 2);
     }
-    return n;
+    return sum;
 }
 
 /* ---- Pieces --------------------------------------------------------------- */
@@ -182,6 +204,27 @@ static inline int32_t piece_terms(const state_t *s, int sq, int type, int us)
     return sum;
 }
 
+/* How a piece stands towards the pawns: attacked by one, or on a square from
+ * which none can drive it away. */
+static inline int32_t post_terms(const state_t *s, int sq, int type, int us)
+{
+    const terms_t *t = &s->terms;
+    const uint8_t *theirs = s->pawns[us ^ 1] + FILE_OF(sq) + 1;
+    int rank = RANK_OF(sq), beside = theirs[-1] | theirs[1];
+    /* Ranks shifted up by one, so that the rank behind the first is there too:
+     * enemy pawns attack from the rank ahead, own ones protect from behind. */
+    int attacked = beside << 1 >> (us ? rank : rank + 2) & 1;
+
+    if (attacked) return type <= BISHOP ? t->threat_minor : t->threat_major;
+    if (type <= BISHOP && (us ? rank == 3 || rank == 2 : rank == 4 || rank == 5)
+        && !(beside & ahead(rank, us))) {
+        const uint8_t *mine = s->pawns[us] + FILE_OF(sq) + 1;
+        int protected = (mine[-1] | mine[1]) << 1 >> (us ? rank + 2 : rank) & 1;
+        return protected ? t->outpost + t->outpost_supported : t->outpost;
+    }
+    return 0;
+}
+
 /* ---- Kings ---------------------------------------------------------------- */
 
 static inline int32_t shelter(const terms_t *t, int pawns, int near)
@@ -201,15 +244,6 @@ static inline int32_t king_terms(const state_t *s, int sq, int us)
     pawns = s->pawns[us] + file;                  /* pawns[] counts from 1 */
     return shelter(t, pawns[0], near) + shelter(t, pawns[1], near)
          + shelter(t, pawns[2], near);
-}
-
-static inline int distance(int a, int b)
-{
-    int files = FILE_OF(a) - FILE_OF(b), ranks = RANK_OF(a) - RANK_OF(b);
-
-    if (files < 0) files = -files;
-    if (ranks < 0) ranks = -ranks;
-    return files > ranks ? files : ranks;
 }
 
 /* Winning against a bare king: drive it to the edge and bring the own king
@@ -256,6 +290,10 @@ int simon_evaluate(state_t *s, int alpha, int beta)
     const pawn_entry_t *pawns;
     int score, ahead_side;
 
+#if SIMON_NET
+    if (s->phase && s->count[0] > 1 && s->count[1] > 1) return simon_net_value(s);
+#endif
+
     if (s->phase > 2) {
         score = taper(s, sum);
         if (s->side) score = -score;
@@ -264,21 +302,19 @@ int simon_evaluate(state_t *s, int alpha, int beta)
     pawns = pawn_entry(s);
     sum += pawns->sum;
     for (int us = 0; us < 2; us++) {
-        const uint8_t *p = s->list[us], *end = p + s->count[us];
+        const uint8_t *p = s->list[us];
+        int left = s->count[us] - s->number[PIECE(PAWN, us)];
         int32_t part = king_terms(s, *p, us);
 
-        for (;;) {
+        while (--left) {                          /* the king is done */
             int piece;
-            do {                                  /* pawns are done already */
-                if (++p == end) goto side_done;
-                piece = s->board[*p];
-            } while (piece <= PIECE(PAWN, BLACK));
-            part += piece_terms(s, *p, TYPE(piece), us);
+            do piece = s->board[*++p]; while (piece <= PIECE(PAWN, BLACK));
+            part += piece_terms(s, *p, TYPE(piece), us)
+                  + post_terms(s, *p, TYPE(piece), us);
         }
-    side_done:
         if (s->number[PIECE(BISHOP, us)] > 1) part += s->terms.bishop_pair;
         if (pawns->passed[us])
-            part += s->terms.passed_blocked * blocked(s, pawns->passed[us], us);
+            part += passed_terms(s, pawns->passed[us], us);
         side_sum[us] = part;
     }
     side_sum[s->side] += s->terms.tempo;

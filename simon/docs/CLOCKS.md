@@ -67,6 +67,11 @@ Three things to know:
   the engine's piece. What is still lost while the engine's clock runs, such as
   the pauses between the slices, belongs into the setting `reserve`. (A pause on the
   ESP32: `simon_esp32_pause`, see [INTEGRATION.md](INTEGRATION.md).)
+- **Measure what a move loses, and set `reserve` to it**, above all for very fast
+  games. Too little risks the flag. Too much costs strength only where the time per
+  move is about as long as the reserve: with pauses of up to 20 ms, 25 ms in place of
+  the preset 100 gained 33 Elo points [+23, +43] in 3,000 games at 10 s + 0.1 s, and
+  nothing measurable at 60 s and at 60 s + 0.6 s, in 1,000 games each.
 - **The time controls are not copied.** They stay where they are, as constants or
   in memory, for as long as the clock is used.
 
@@ -178,9 +183,11 @@ quick play and for drills, and just as well for correspondence with days per mov
 (`days-3`). The longest time any clock can hold is 49 days.
 
 For the engine `simon_clock_limits` sets `max_millis` and keeps back one
-sixteenth, because the flag falls at the very end of the time. With slices of
-2 ms and pauses of 1 ms that was enough down to 50 ms per move. A firmware with
-longer pauses should keep them well below a sixteenth of the time.
+sixteenth and 2 ms, because the flag falls at the very end of the time. With
+slices of 2 ms and pauses of 1 ms that was enough down to 50 ms per move: no flag
+fell in 140,715 moves, half of them with 50 ms and half with 100, on a made-up
+clock. A firmware with longer pauses should keep them well below a sixteenth of the
+time.
 
 ### No limit, and different times
 
