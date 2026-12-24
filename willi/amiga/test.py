@@ -240,8 +240,10 @@ def book_cases(cmd, report):
                         f.write(data)
                 out = play(cmd, ["e2e4"], path if data is not None else path + "-none")
                 report(says in out and "Willi plays" in out and "(book)" not in out, "book: %s: said, and played without" % what)
+            out = play(cmd, ["e2e4"], os.path.join(d, "none"), "-H", "64")
+            report("a table of 64 KB, no opening book." in out and "Willi plays" in out and "(book)" not in out, "book: none and a smaller table: both said")
     out = play(cmd, ["e2e4"], BOOK, "-H", "64")
-    report("a table of 64 KB, not 256" in out and "Willi plays" in out and "(book)" not in out, "book: none beside a smaller table, which is said")
+    report("a table of 64 KB, not 256." in out and "(book)" in out, "book: in use beside a smaller table, which is said")
     out = play(cmd, ["e2e4", "book on"], "off")
     report("(book)" not in out and "There is no book on this disk." in out, "book: none")
 
