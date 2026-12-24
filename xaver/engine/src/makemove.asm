@@ -1497,6 +1497,13 @@ PBUN:   ld      h,BRDH
 ; [1] Chess Programming Wiki, "Tapered Eval",
 ;     https://www.chessprogramming.org/Tapered_Eval
 ;------------------------------------------------------------------------------
+        IF FNET = 2
+        INCLUDE "netev.asm"
+        ELSE
+EVALQ   EQU     EVAL                    ; (one evaluation for every caller; netev.asm tells them apart)
+EVALC   EQU     EVAL
+EVALD   EQU     EVAL
+EVALN   EQU     EVAL
         IF FNET
 EVAL:   ld      a,(PHASE)
         cp      3
@@ -1518,6 +1525,9 @@ EVAL:   ld      a,(PHASE)
         jr      nz,EVNET
 .dead:  ld      hl,8000h
         ret
+        ENDIF
+        ENDIF
+        IF FNET
 EVNET:  ld      a,(ENDG)                ; DE = the network's value for White; the mop-up stays beside it: without it the
         cp      80h                     ; network's games of K + Q and K + R v K end in fifty-move draws
         call    z,MUEV

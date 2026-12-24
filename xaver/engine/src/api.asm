@@ -271,7 +271,11 @@ SEGDIV: xor     a
         ELSE
         cp      8
         jr      c,.v1
+        IF FNET
+        sub     7                       ; three more, the network's: rows and tables two, the routine and its sums one
+        ELSE
         sub     4
+        ENDIF
         jr      .v2
 .v1:    cp      3
         jr      c,.v2
