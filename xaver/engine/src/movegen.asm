@@ -43,6 +43,17 @@
         jp      z,AKYES
 1:
         ENDM
+        MACRO   AKTL step
+        HOPL    c, step
+        IF !F88
+        and     88h
+        jr      nz,1F
+        ENDIF
+        ld      a,(hl)
+        cp      b
+        jp      z,AKYES
+1:
+        ENDM
 
 ;------------------------------------------------------------------------------
 ; GENLEG - the legal moves of the side to move, at MVSTK
@@ -172,9 +183,14 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      a,(hl)
         cp      b
         jp      z,AKYES
+        IF FRI2
+.p2:    inc     l                       ; the other capture square: two files to the right
+        inc     l
+        ELSE
 .p2:    ld      a,l
         add     a,2                     ; the other capture square: two files to the right
         ld      l,a
+        ENDIF
         IF !F88
         and     88h
         jr      nz,.knight
@@ -197,13 +213,13 @@ ATTKD:  ld      c,a                     ; C = the square
         or      2
         ld      b,a
         AKT     21h
-        AKT     1Fh
+        AKTL    1Fh
         AKT     12h
         AKT     0Eh
         AKT     0F2h
         AKT     0EEh
         AKT     0E1h
-        AKT     0DFh
+        AKTL    0DFh
 .king:
         IF FAKK
 ; (FAKK) The attacking king stands where its slot says (0 White's, 16 Black's; never taken): one look-up of the

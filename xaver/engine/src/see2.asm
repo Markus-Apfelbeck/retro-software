@@ -70,6 +70,13 @@
         cp      2
         call    z,SGC3
         ENDM
+        MACRO   SGKTL step              ; a knight of the side on T + step?
+        HOPL    e, step
+        ld      a,(hl)
+        xor     d
+        cp      2
+        call    z,SGC3
+        ENDM
         MACRO   SGRAY step, judge       ; the first piece from T along step, judged by SGSD or SGSO
         ld      l,e
 1:      RSTEP   step
@@ -134,13 +141,13 @@ SEELVA: ld      a,(SEET)
         or      a
         jr      z,.dg
         SGKT    21h
-        SGKT    1Fh
+        SGKTL   1Fh
         SGKT    12h
         SGKT    0Eh
         SGKT    0F2h
         SGKT    0EEh
         SGKT    0E1h
-        SGKT    0DFh
+        SGKTL   0DFh
 .dg:    ld      a,d                     ; the diagonals (if the side has a bishop or a queen)
         or      EPCNL + 5
         ld      l,a

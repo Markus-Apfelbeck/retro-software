@@ -898,6 +898,32 @@ PEQH    EQU 2
         ENDIF
         ENDIF
         ENDM
+; FRI2: a step test two files from the one before it goes there by INC L or DEC L twice (L is still that square).
+        IFNDEF FRI2
+        DEFINE FRI2 0
+        ENDIF
+; HOP from, n: L = from + n. HOPR / HOPL from, n: the same, two files right or left of the square L holds
+        MACRO   HOP from, n
+        ld      a,from
+        add     a,n
+        ld      l,a
+        ENDM
+        MACRO   HOPR from, n
+        IF FRI2
+        inc     l
+        inc     l
+        ELSE
+        HOP     from, n
+        ENDIF
+        ENDM
+        MACRO   HOPL from, n
+        IF FRI2
+        dec     l
+        dec     l
+        ELSE
+        HOP     from, n
+        ENDIF
+        ENDM
 ; FNDI: SEARCH counts its node itself; one test covers the clock point and an abort (ENG_ABORT clears the mask SRMSK, so
 ; every later node takes the slow way and finds ABORT). THINK sets the mask again.
         IFNDEF FNDI

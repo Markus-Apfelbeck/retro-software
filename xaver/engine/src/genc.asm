@@ -281,9 +281,29 @@ GCLEND: ld      (MVPUT),de
 ; en passant only on the rank where it can take so; the others' empty squares cost no look at EPSQ. 260 bytes less.
 ; XSTEP step, store: the square B + step; an enemy there: to the store (XHIT), which comes back
         MACRO   XSTEP step, store
+        IF FRI2 && step = 1
+        ld      l,b
+        inc     l
+        ELSE
         ld      a,b
         add     a,step
         ld      l,a
+        ENDIF
+        ld      a,(hl)
+        sub     c
+        cp      7
+        jr      c,store
+        ENDM
+; XSTEPR, XSTEPL: XSTEP two files right or left of the step before (FRI2)
+        MACRO   XSTEPR step, store
+        HOPR    b, step
+        ld      a,(hl)
+        sub     c
+        cp      7
+        jr      c,store
+        ENDM
+        MACRO   XSTEPL step, store
+        HOPL    b, step
         ld      a,(hl)
         sub     c
         cp      7
@@ -354,13 +374,13 @@ GCLEND: ld      (MVPUT),de
 
 GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
         XSTEP   21h, .s1
-.r1:    XSTEP   1Fh, .s2
+.r1:    XSTEPL  1Fh, .s2
 .r2:    XSTEP   12h, .s3
 .r3:    XSTEP   0Eh, .s4
 .r4:    XSTEP   0F2h, .s5
 .r5:    XSTEP   0EEh, .s6
 .r6:    XSTEP   0E1h, .s7
-.r7:    XSTEP   0DFh, .s8
+.r7:    XSTEPL  0DFh, .s8
         ret
 .s1:    call    GCSN
         jr      .r1
@@ -380,13 +400,13 @@ GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
 GCSN:   STCR    3Eh
 GCK:    ld      h,BRDH                  ; king (40h - 3)
         XSTEP   01h, .s1
-.r1:    XSTEP   0FFh, .s2
+.r1:    XSTEPL  0FFh, .s2
 .r2:    XSTEP   10h, .s3
 .r3:    XSTEP   0F0h, .s4
 .r4:    XSTEP   11h, .s5
-.r5:    XSTEP   0Fh, .s6
+.r5:    XSTEPL  0Fh, .s6
 .r6:    XSTEP   0EFh, .s7
-.r7:    XSTEP   0F1h, .s8
+.r7:    XSTEPR  0F1h, .s8
         ret
 .s1:    call    GCSK
         jr      .r1
@@ -431,7 +451,7 @@ GCPW:   ld      h,BRDH                  ; white pawn
         cp      40h
         jr      nc,GCSP.hi
         XSTEP   0Fh, .s1
-.r1:    XSTEP   11h, .s2
+.r1:    XSTEPR  11h, .s2
         ret
 .s1:    call    GCSP
         jr      .r1
@@ -450,7 +470,7 @@ GCPB:   ld      h,BRDH                  ; black pawn
         cp      40h
         jr      c,.lo
         XSTEP   0EFh, .s1
-.r1:    XSTEP   0F1h, .s2
+.r1:    XSTEPR  0F1h, .s2
         ret
 .s1:    call    GCSP
         jr      .r1
