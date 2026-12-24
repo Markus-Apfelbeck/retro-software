@@ -26,7 +26,7 @@
 #                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
 #   zx128ive zx128ive.bin the same and FTTE 1 (calcsim #4710: an empty slot of the table is never found; TTCLR clears only the
 #                        depth planes in banks 4 and 6): the 128K tape 2026.4; zx128ive.img, its tables, equals zx128iv.img
-#   zx128ivs zx128ivs.bin zx128ive and the speed options (SPEED below, FZKP): the same tree in 10.7 % fewer T-states a node: CalcSim
+#   zx128ivs zx128ivs.bin zx128ive and the speed options (SPEED below, FZKP): the same tree in 9.7 % fewer T-states a node: CalcSim
 #                        Chess ZX Spectrum 2026.5's 128K tape; zx128ivs.img, its tables, equals zx128iv.img
 #   zx48ivs  zx48ivs.bin zx48ivc and the speed options, FUN0 1 (calcsim #5127: the 40th undo record off the code beside it):
 #                        2026.5's 48K tape and cartridge

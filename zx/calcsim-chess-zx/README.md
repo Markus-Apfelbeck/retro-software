@@ -16,7 +16,7 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 | 48K tape, `../images/calcsim-chess-zx-2026.2-r2.tap` | 2026.2 revision 2 | Xaver III | released 20 Dec 2026; the build of retro-software c39312c |
 | Interface 2 cartridge, `../images/calcsim-chess-zx-2026.4.rom` | 2026.4 | Xaver IV | released 20 Dec 2026, replaced by 2026.5; the build of retro-software 781452c |
 
-**2026.5** plays 2026.4's chess in less time: the same trees with 10.7 % fewer T-states a node on the 128K and @T48@ on
+**2026.5** plays 2026.4's chess in less time: the same trees with 9.7 % fewer T-states a node on the 128K and 9.1 % fewer on
 the 48K (`CHANGELOG.md`).
 **2026.4** (20 Dec 2026) brings Xaver IV to the 48K tape and takes every key once: the fifty-move rule inside the search, fewer T-states a node
 for the same tree, and rook and king tables that know the position's pawn files (`CHANGELOG.md`). The 128K
@@ -154,7 +154,7 @@ pieces were drawn for this program (`tools/pieces.py`); the letters are the Spec
   memory segment.
 - **2026.5's engine**, `zx48ivs.bin`: 2026.4's options, shorter ways to the same tree, and the undo record of the 40th
   half-move below the root off the code that shows the expected line (`FUN0`, calcsim #5127). From empty memory it gives
-  2026.4's move, score, depth, node count and tree fingerprint on the 36 + 1,000 test positions at 2,048 nodes, in @T48@
+  2026.4's move, score, depth, node count and tree fingerprint on the 36 + 1,000 test positions at 2,048 nodes, in 10,634
   T-states a node on the 1,000 against 11,703. Its strength is not measured.
 - **Xaver IV on the 48K.** 2026.4's engine, `zx48ivc.bin` (`-DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1`), differs from 2026.3's in four ways (and has
   the cure of calcsim #4593, `FTTOB`, as the 128K's engine has it):
@@ -290,14 +290,15 @@ the shadow's bank back.
 
 **Time a node, and contention.** Bank 5 is contended by the ULA on the 128K and +2; the engine's code, its RAM and the
 table banks are not. Xaver IV keeps its stack in bank 0 and uses bank 5 only while a table bank is in. 2026.5's engine
-takes 10,474 T-states a node on 100 positions from games at 2,048 nodes, against 11,729 for 2026.4's (10.7 % fewer). For 2026.3, on 250 positions from
+takes 10,485 T-states a node on 1,000 positions from games at 2,048 nodes, against 11,607 for 2026.4's (9.7 % fewer). For 2026.3, on 250 positions from
 games, 490,822 nodes, with the contention and the program's interrupt counted, the harness gave 11,654 T-states a node,
 against 13,319 for Xaver III.1 on the same machine (12.5 % fewer). The +2A and +3 contend banks 4-7 instead, so there the
 table is contended; not measured.
 
 ## The cartridge
 
-`../images/calcsim-chess-zx-2026.5.rom` (sha256 0f00baa21cd5...) is the 48K program on a Sinclair ZX Interface 2 ROM cartridge, a file of release 2026.5: the 48K tape's program and engine, byte for byte. Its gates ran on these bytes: @GCART@ Plugged in, its
+`../images/calcsim-chess-zx-2026.5.rom` (sha256 0f00baa21cd5...) is the 48K program on a Sinclair ZX Interface 2 ROM cartridge, a file of release 2026.5: the 48K tape's program and engine, byte for byte. Its gates ran on these bytes: 8 random fills
+of the RAM, a whole game of 97 plies typed by hand rules against the 128K tape, to mate, and the program's stack. Plugged in, its
 16 KB replace the Spectrum's ROM at 0000h-3FFFh, and the machine starts in it at power-on.
 
 ![The cartridge's title page, in its own character set](docs/shots/calcsim-chess-zx-2026.4-cart-title.png)
@@ -335,7 +336,7 @@ The 48K tape:
 | 5800h-5AFFh | the attributes; rows 17-23 blue on blue |
 | 5B00h-68FFh | the engine's transposition table (14 pages) [the variables, then free] |
 | 6900h-7FAFh | the program, to the stack's first byte (to 7EFFh at most in 2026.2) [6000h-7EFFh with the record] |
-| 7FB0h-7FFFh | the program's stack, 80 bytes (ENG_THINK moves to the engine's): @STK@; 62 at most by the code, the interrupt included (SP >= 7FC2h), 18 to spare [7F00h-7FFFh] |
+| 7FB0h-7FFFh | the program's stack, 80 bytes (ENG_THINK moves to the engine's): 56 used at most over every gate run of 2026.5 (lowest SP 7FC8h; 2026.4: 58); 62 at most by the code, the interrupt included (SP >= 7FC2h), 18 to spare [7F00h-7FFFh] |
 | 8000h-80FFh | the IM 2 vector table: 256 bytes of C3h |
 | 8100h-BFFFh | the engine, its 16,128-byte file; the jump table at 8100h; the free bytes between its code and its key tables (`ZXGAP`, AE8Eh-AFFFh) hold most of the key page, loaded after the engine; B400h-B4FFh, the page of the book walker this build does not have, holds the rest of it, the title page's code and two messages, and is part of the engine's tape block |
 | C000h-FFFFh | the engine's RAM; C3C3h holds the program's `JP IRQ` |
