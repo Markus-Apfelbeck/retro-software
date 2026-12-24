@@ -845,6 +845,11 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FTHM: the threat test looks at the vectors from the mover to the victims, with the other colour's attack bit: the same
+; answer (every kind but the pawn goes both ways), one complement a slot less. Needs FTHS.
+        IFNDEF FTHM
+        DEFINE FTHM 0
+        ENDIF
 ; FSGJ: the exchange's judges of a line's first piece reject what is neither of the two sliders with one compare; and SEE
 ; stops before it looks for the next taker when even his taking would leave his side below zero (SEEX's callers read the
 ; sign alone; SEE's number is no longer exact, so FCXS, which reads it, cannot be set).
