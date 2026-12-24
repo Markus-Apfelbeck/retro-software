@@ -5,12 +5,13 @@
  * The engine is the tree's own (c/), built for the 68000 with its 68000 routines (m68k/68000),
  * in the light profile that c/config.h gives a 68000 build: the Willi III tree, whose full
  * profile needs a continuation-history table of 1,179,648 bytes, more than the machine's whole
- * megabyte. Willi II.5 light is that profile with six machine defaults of this program: the
+ * megabyte. Willi II.5 light is that profile with seven machine defaults of this program: the
  * quiescence search probes and stores the transposition table (QSearchTT), a stored search bound
  * takes the static evaluation's place in the pruning rules (TTEval), a piece en prise spares
  * only the moves that answer the threat (GradedThreats), far below alpha next to the horizon the
  * quiescence decides (Razoring), the evaluation weights are the second fit's (SecondFit), and a small
- * network takes the place of that evaluation wherever a piece other than kings and pawns stands (Net, c/net.c).
+ * network takes the place of that evaluation wherever a piece other than kings and pawns stands (Net, c/net.c), with
+ * pruning constants fitted to it (NetMargins, c/tune.h).
  * They were measured at this machine's table and its nodes a move (CHANGELOG.md); the shared
  * light profile, the DS90's included, keeps them off. The same file builds for the A500 (amiga/build.py: -DWILLI_AMIGA, the AmigaOS layer
  * of amigaos.c), for tools/m68k-run's 68000 model and for a host, so that the game logic is
@@ -1313,6 +1314,7 @@ int main(int argc, char **argv)
      * CHANGELOG.md, Willi II.5 light). The bench and benchnodes lines of this program are its own
      * (tests/signatures.json). */
     eval_net = 1;
+    search_options.net_margins = 1; /* and the pruning constants fitted with it (c/tune.h) */
     eval_use_tuned(1);              /* builds the tables of the second fit */
     r = dispatch(argc, argv);
     mb.state = ST_EXITED;

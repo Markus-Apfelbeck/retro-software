@@ -42,7 +42,7 @@ TT_KB = 256
 STARTUP = b"intro board\n"
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
 # a500.c's search options as constants (search.c, WILLI_FIXED_OPTIONS): think() stops if the two differ
-OPTIONS = ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1"
+OPTIONS = ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1,.net_margins=1"
 ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB,
                 "-DWILLI_FIXED_OPTIONS=" + OPTIONS,
                 # the network leaves the hand-set evaluation, and with it the pawn table, only the endings

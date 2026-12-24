@@ -58,7 +58,7 @@ VERIFY_FENS = [
 # The options of the A500 program (amiga/a500.c), as identity.c sets them with -DWILLI_A500_OPTIONS. A target that names
 # them under "host" is compared with the host's bench under the same options.
 A500 = ["Profile=light", "HashKB=256", "QSearchTT=true", "TTEval=true", "GradedThreats=true", "SecondFit=true",
-        "Razoring=true", "Net=true"]
+        "Razoring=true", "Net=true", "NetMargins=true"]
 TARGETS = {
     "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000", "version": "Willi II.1 light"},
     "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.3"},
