@@ -27,12 +27,14 @@
 #include "uci.h"
 #include "input.h"
 #include "book.h"
+#include "skill.h"
 #include "version.h"
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 static int own_book;            /* play from the opening book: UCI's own name for it is OwnBook */
-static u32 chance;              /* which of its moves; 0: by the clock */
+static int skill;               /* 1 to SKILLS: play weaker (skill.c); 0: full strength */
+static u32 fixed_chance;        /* what the book and a weak Karl choose by; 0: the clock */
 
 static struct { const char *name; int *flag; } option_table[] = {
     { "OwnBook", &own_book },
@@ -96,8 +98,12 @@ int uci_set_option(const char *name, const char *value)
         tt_init(atoi(value) > 0 ? atoi(value) : 1);
         return 0;
     }
-    if (strcmp(name, "BookChoice") == 0) {     /* the same number, the same moves: for tests */
-        chance = (u32)atol(value);
+    if (strcmp(name, "Chance") == 0) {         /* the same number, the same moves: for tests */
+        fixed_chance = (u32)atol(value);
+        return 0;
+    }
+    if (strcmp(name, "Skill") == 0) {
+        skill = atoi(value) > 0 && atoi(value) <= SKILLS ? atoi(value) : 0;
         return 0;
     }
     if (strcmp(name, "HashKB") == 0) {         /* the table in kilobytes: a machine below 1 MB */
@@ -174,6 +180,16 @@ static int look(void)
     return asked;
 }
 
+/* The clock's hundredths, spread over the word by Knuth's multiplier (2^32 divided by the golden ratio). */
+static u32 chance(void)
+{
+    struct timeval t;
+    if (fixed_chance)
+        return fixed_chance;
+    gettimeofday(&t, NULL);
+    return (u32)((((u32)t.tv_sec * 100 + (u32)t.tv_usec / 10000) * 2654435769UL & 0xffffffffUL) >> 8);
+}
+
 static void go(Board *b, const char *line)
 {
     SearchLimits lim;
@@ -182,17 +198,14 @@ static void go(Board *b, const char *line)
     long t, remaining, inc, mtg;
 
     endless = strstr(line, "infinite") != 0;
-    if (own_book && !endless) {
-        /* the clock's hundredths, spread over the word by Knuth's multiplier (2^32 divided by the golden ratio) */
-        struct timeval t;
-        u32 m, x = chance;
-        gettimeofday(&t, NULL);
-        if (!x)
-            x = (((u32)t.tv_sec * 100 + (u32)t.tv_usec / 10000) * 2654435769UL & 0xffffffffUL) >> 8;
-        m = book_move(b, x);
+    if ((own_book || skill) && !endless) {
+        u32 x = chance(), m = own_book ? book_move(b, x) : 0, moves[MAX_MOVES];
+        const char *how = "book";
+        if (!m && skill && gen_legal(b, moves))
+            how = "skill", m = skill_move(b, skill, x);
         if (m) {
             move_to_uci(m, mv);
-            printf("info string book\nbestmove %s\n", mv);
+            printf("info string %s\nbestmove %s\n", how, mv);
             fflush(stdout);
             return;
         }
@@ -325,7 +338,8 @@ int uci_loop(void)
             printf("option name Profile type combo default %s var full var light var willi-I\n",
                    search_profile == KARL_PROFILE_FULL ? "full" : search_profile == KARL_PROFILE_LIGHT
                    ? "light" : "willi-I");
-            printf("option name BookChoice type spin default 0 min 0 max 2147483647\n");
+            printf("option name Skill type spin default 0 min 0 max %d\n", SKILLS);
+            printf("option name Chance type spin default 0 min 0 max 2147483647\n");
             for (i = 0; option_table[i].name; i++)
                 printf("option name %s type check default %s\n", option_table[i].name,
                        *option_table[i].flag ? "true" : "false");

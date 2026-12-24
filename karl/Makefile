@@ -9,7 +9,7 @@ CFLAGS ?= -O2 -std=c89 -pedantic -Wall -Wextra -Wno-long-long
 ASM ?=
 B = build
 CORE = board movegen perft see eval eval_tuned kpk_data tt search
-PROG = uci main input book
+PROG = uci main input book skill
 ROUTINES = checks evaluate exchange make moves picker qsearch
 EXTRAOBJS ?=
 # The evaluation is the network of net/. NET= builds the one before it, so that their match can be repeated.
