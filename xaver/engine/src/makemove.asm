@@ -237,13 +237,21 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         jr      z,.mk8b
         ld      d,(hl)                  ; B2: changed: the old and the new
         ld      (hl),a                  ; square's keys
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
         ld      a,d
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
 .mk8b:  ld      a,(CASTL)               ; castling rights: the masks of the
         or      a                       ; squares left and entered
         jr      z,.mk9
@@ -410,6 +418,70 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,b
         jp      m,.ep
         ENDIF
+        IF FMKV
+        ASSERT  FFLG && FVD8 && FPC
+        ld      iyl,a                   ; FMKV: IYL = the victim's square, IYH = the victim
+        ld      l,a
+        ld      a,(hl)
+        ld      (hl),d                  ; the piece arriving (.sp: the promotion's)
+        ld      (MCAP),a
+        ld      iyh,a
+        or      a
+        jr      nz,.vc
+.qa:    inc     h                       ; a quiet move: only the mover's slot
+        ex      af,af'
+        ld      (hl),a                  ; SLT[to] = the mover's slot
+        ld      l,a
+        ld      h,PLISTH
+        ld      (hl),b                  ; PLIST[slot] = to
+        IF FUST
+        ld      a,ixh                   ; a pawn 0, else + 1
+        and     7
+        dec     a
+        ld      hl,HMC
+        jr      z,.qp
+        inc     (hl)
+        jp      .mk6
+.qp:    ld      (hl),a
+        ld      a,(ENDG)                ; (FPST) a pawn move: the next kept term
+        add     a,a
+        jp      nc,.mk6
+        call    PPPUSH
+        jp      .mk6
+        ASSERT  FPST && !FPBB
+        ELSE
+        jr      .mkb
+        ENDIF
+.vc:    inc     h                       ; a capture: the mover's slot for the victim's, whose place is struck off
+        ld      e,(hl)
+        ex      af,af'
+        ld      (hl),a
+        ld      l,a
+        ld      h,PLISTH
+        ld      (hl),b
+        ld      a,e
+        ld      (MCSL),a
+        ld      l,a
+        ld      (hl),0CCh
+        IF !FUST
+.mkb:   exx                             ; (B) the record, in the alternate set: B = to and C = from stay
+        ld      hl,(UNDOP)
+        ld      de,16
+        add     hl,de
+        ld      (UNDOP),hl
+        ex      de,hl
+        ld      hl,CASTL
+        REPT    UNDLEN
+        ldi
+        ENDR
+        exx
+        ld      a,iyh                   ; (the record between: asked again)
+        or      a
+        jr      z,.mk5
+        ELSE
+.vsc:   ld      a,iyh                   ; (B) the caller has pushed the state (UPUSH)
+        ENDIF
+        ELSE
         IF !FVD8
         ld      (MCSQ),a                ; the victim's square is 'to' (no reader: FVD8 leaves the store out)
         ENDIF
@@ -484,6 +556,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,iyh
         or      a
         jr      z,.mk5
+        ENDIF
         IF FPC
         ld      h,EPCNH                 ; FPC: the victim leaves the piece counts
         or      EPCNL                   ; (L = 0F0h OR its code)
@@ -564,6 +637,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         call    VTSUB
         ld      (SCORE2),de
         ENDIF
+        IF !(FMKV && FUST)
         jr      .mk6
 .mk5:   ld      a,ixh                   ; a quiet move: pawn 0, else + 1
         and     7
@@ -587,6 +661,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,(ENDG)                ; (FPBB) the pawns' placement, kept while PPEV runs (ENDG 80h)
         add     a,a
         call    c,PBMV
+        ENDIF
         ENDIF
 .mk6:
         IF FVD8
@@ -852,7 +927,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 .ep:    xor     c                       ; en passant: the victim stands on
         and     0Fh                     ; the target's file, the mover's rank
         xor     c
+        IF !FMKV
         ld      (MCSQ),a
+        ENDIF
         ld      iyl,a
         ld      l,a
         ld      a,(hl)
@@ -865,7 +942,24 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,a
         ld      h,PLISTH
         ld      (hl),0CCh
+        IF FMKV
+        ld      h,BRDH                  ; the pawn arrives
+        ld      l,b
+        ld      (hl),d
+        IF !FUST
+        jp      .qa
+        ELSE
+        inc     h
+        ex      af,af'
+        ld      (hl),a
+        ld      l,a
+        ld      h,PLISTH
+        ld      (hl),b
+        jp      .vsc
+        ENDIF
+        ELSE
         jp      .mk2
+        ENDIF
         IF FTP && !FVD8
 .s2add: ld      l,a                     ; (FTP) DE += VT2 at square A, page H
         ld      a,e

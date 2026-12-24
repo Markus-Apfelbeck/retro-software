@@ -451,8 +451,10 @@ PKGONE: xor     a
         xor     a
         ld      (MFLAG),a
         ld      (MCAP),a
+        IF !FMKV
         ld      a,b
         ld      (MCSQ),a
+        ENDIF
         ret
         ENDM
         MACRO   RSORTB                  ; (RSORT's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
@@ -499,9 +501,13 @@ AVOID:  call    AVEPX                   ; ZK without the e.p. term
 AVEPX:  ld      a,(EPSQ)
         cp      0CCh
         ret     z
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
         ld      a,28
         jp      ZCEX
         ENDM

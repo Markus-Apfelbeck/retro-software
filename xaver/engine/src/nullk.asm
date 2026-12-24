@@ -25,9 +25,13 @@
 ;           one node.
 ;------------------------------------------------------------------------------
 NULLK:  ld      a,(EPSQ)                ; the old e.p. entry: 16 + file
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
         ld      a,16 + 12               ; the "none" entry (0CCh AND 15 = 12)
         call    ZCEX
         ld      a,32                    ; the side to move

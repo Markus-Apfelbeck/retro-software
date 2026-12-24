@@ -841,6 +841,10 @@ PEQH    EQU 2
         IFNDEF FEV1
         DEFINE FEV1 0
         ENDIF
+; FMKV: MKCORE asks once whether the move captures; the piece arrives as the victim is read.
+        IFNDEF FMKV
+        DEFINE FMKV 0
+        ENDIF
 ; FZMV: MAKE's key a byte at a time from memory to memory, both squares of the mover in one pass, the side's term as a
 ; constant; a subroutine (ZKX) for the rarer terms. Same keys.
         IFNDEF FZMV

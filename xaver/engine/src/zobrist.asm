@@ -72,6 +72,10 @@
 ;------------------------------------------------------------------------------
 ; ZCEX - ZK ^= ZCE4 entry A (castling 0-15, e.p. 16-31, side 32). Clobbers AF, HL.
 ;------------------------------------------------------------------------------
+        IF FMKV
+ZCEP:   and     15                      ; e.p. square A: entry 16 + file (28 = none, 0CCh)
+        or      16
+        ENDIF
 ZCEX:   add     a,a
         add     a,a
         ld      l,a
@@ -146,9 +150,13 @@ ZFULL:  exx
         ld      a,(CASTL)
         call    ZCEX
         ld      a,(EPSQ)
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
         ld      a,(STM)
         or      a
         ret     z
