@@ -80,6 +80,7 @@
 #include "perft.h"
 #include "search.h"
 #include "eval.h"
+#include "net.h"
 #include "tt.h"
 #include "view.h"
 #ifdef WILLI_AMIGA
@@ -983,7 +984,7 @@ static int cmd_play(int argc, char **argv)
     }
     drawn = strcmp(argv[1], "board") == 0 && view_open();
     if (!drawn)
-        printf("CalcSim Chess Amiga 500, engine Willi II.4 light, TEST A\n"
+        printf("CalcSim Chess Amiga 500, engine Willi II.4 light and network, TEST B\n"
                "White: capital letters. Black: small letters, marked.\n"
                "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
                "engine white|black|none, position, board, quit,\n"
@@ -1071,6 +1072,7 @@ int main(int argc, char **argv)
      * of this program are Willi II.4 light's (tests/signatures.json). */
     search_options.razoring = 1;
     eval_second_fit = 1;
+    eval_net = 1;                   /* the network in the hand-set evaluation's place (c/net.c) */
     eval_use_tuned(1);              /* builds the tables of the second fit */
     r = dispatch(argc, argv);
     mb.state = ST_EXITED;

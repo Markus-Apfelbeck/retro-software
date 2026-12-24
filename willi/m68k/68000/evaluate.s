@@ -18,6 +18,10 @@ _evaluate_68k:
 	.globl _evaluate_68k_r
 | the register entry
 _evaluate_68k_r:
+	tstl _eval_net
+	jne _net_eval_68k_r
+	.globl _evaluate_hand_68k_r
+_evaluate_hand_68k_r:
 	tstl _eval_pawn_endings
 	jeq Lev_pe
 	tstl 1588(a4)
