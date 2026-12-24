@@ -1369,7 +1369,7 @@ SRQMK   EQU SRMK
 ; the child's last UNMAKE record and are set too (the move is quiet: MCAP 0).
 ; Clobbers AF, BC, HL.
 ;------------------------------------------------------------------------------
-        IF !FGAP
+        IF !FGAP || (FRIN && MACH != 2)
 MVREST: MVRESTB
         ENDIF
         ENDIF

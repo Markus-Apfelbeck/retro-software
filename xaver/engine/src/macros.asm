@@ -564,10 +564,12 @@ CKST:   ld      a,l
         inc     l
         ld      b,(hl)
         ld      (MFROM),bc              ; MFROM, MTO
+        IF !FRIN                        ; (MPC is read inside MKCORE alone)
         ld      h,BRDH
         ld      l,b
         ld      a,(hl)
         ld      (MPC),a
+        ENDIF
         xor     a
         ld      (MFLAG),a
         ld      (MCAP),a

@@ -179,6 +179,9 @@ OVLU2E:
         OVLCHUNK ZB2 + 700h, OVLU1E     ; chunk U2, the lower half of code 7's page
 OVLU2S:
         SEEXB
+        IF FRIN
+MVREST: MVRESTB                         ; (from genc.asm's gap)
+        ENDIF
 OVLU2E:
         ENT
         ASSERT  OVLU2E - OVLU2S <= 128 && OVLU2E <= OVLUE, "ovl.asm: chunk U2"

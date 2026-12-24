@@ -769,7 +769,9 @@ ELAPS:  ELAPSB
         ENDIF
         IF FGAP                         ; (search.asm's routines, from behind GCT: the window gains their bytes)
 HLAST:  HLASTB
+        IF !FRIN
 MVREST: MVRESTB
+        ENDIF
 RSORT:  RSORTB
         ENDIF
         IF FOVM && FAVD                 ; (avoid.asm's, once a THINK; the key generator, once a start; ENG_BOARD)

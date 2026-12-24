@@ -30,6 +30,17 @@
 ; AKT - is piece B on square C + step? Jumps to AKYES if so; H = BRDH.
 ; Unrolled per step (immediate offset, no table pointer, no loop test): 10 Dec
 ; 2026, part of a pass that cut the depth-3 bench by 2.9 %.
+; AKRAY step, mask (FRIN): the first piece from square C along step: B under the mask? Jumps to AKYES if so; H = BRDH.
+        MACRO   AKRAY step, mask
+        ld      l,c
+1:      RSTEP   step
+        ld      a,(hl)
+        or      a
+        jr      z,1B
+        and     mask
+        cp      b
+        jp      z,AKYES
+        ENDM
         MACRO   AKT step
         ld      a,c
         add     a,step
@@ -271,6 +282,12 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      a,(ATBY)                ; rooks and queens: code AND 0Eh = colour + 6
         or      6
         ld      b,a
+        IF FRIN
+        AKRAY   01h, 0Eh                ; AND 0Eh merges rook (6) and queen (7) of the colour
+        AKRAY   0FFh, 0Eh
+        AKRAY   10h, 0Eh
+        AKRAY   0F0h, 0Eh
+        ELSE
         IF FRI1
         call    RAYOR
         ELSE
@@ -291,6 +308,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      d,0F0h
         call    RAYO
         ret     nz
+        ENDIF
 .diag:
         IF FATK
         ld      a,(ATBY)                ; (FATK) no bishop or queen of that colour: no diagonal rays
@@ -307,6 +325,14 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      a,(ATBY)                ; bishops and queens: code AND 0Dh = colour + 5
         or      5
         ld      b,a
+        IF FRIN
+        AKRAY   11h, 0Dh                ; AND 0Dh merges bishop (5) and queen (7) the same way
+        AKRAY   0Fh, 0Dh
+        AKRAY   0EFh, 0Dh
+        AKRAY   0F1h, 0Dh
+        xor     a
+        ret
+        ELSE
         ld      d,11h
         call    RAYD
         ret     nz
@@ -318,6 +344,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ret     nz
         ld      d,0F1h
         jr      RAYD
+        ENDIF
 
 ; AKSTEP - is piece B on square C + one of the steps at DE (0-terminated)? Clobbers AF, DE, L.
 ; (Nothing calls it since the steps are unrolled; FOVS and FOVM leave it out.)
@@ -341,6 +368,7 @@ AKYES:  ld      a,1
 ; RAYO / RAYD - the first piece from square C along step D: an orthogonal
 ; (RAYO) or diagonal (RAYD) slider of the code in B? NZ yes, Z no. Clobbers
 ; AF, L. RAYO: 184 T per node on the Z80, 58 cycles on the R800.
+        IF !FRIN
         IF FRI1
 RAYOR:  ld      l,c                     ; (FRI1) to the right
 .walk:  inc     l
@@ -389,6 +417,7 @@ RAYD:   ld      l,c
         jr      z,AKYES
 .no:    xor     a
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; THRT - does the move just made threaten a winning capture? (for FTHR)

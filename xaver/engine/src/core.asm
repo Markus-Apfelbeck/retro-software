@@ -845,6 +845,10 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FRIN: the attack test's six rays in line instead of six calls (needs FRI1). MVREST makes room in the gap before GCT.
+        IFNDEF FRIN
+        DEFINE FRIN 0
+        ENDIF
 ; FGNQ: GEN's inner routines (every move, in check): a piece on no killer's square stores its quiet moves without the killer
 ; tests (GEN writes the choice into ADDQ's first byte), a ray or a step asks the board alone (F88's sentinel 80h), and the
 ; capture generator finds a captured slot (0CCh) by its sign.
