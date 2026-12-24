@@ -13,7 +13,7 @@
  *
  * Three kinds of position keep Karl's own evaluation, which has exact knowledge or a purpose there: kings and pawns only,
  * a side with its king alone, and king and pawn against king. The board does not keep that evaluation's sums in this build;
- * they are made when such a position comes. The C is the specification for net/net_p6.S. Our own code, MIT licence.
+ * they are made when such a position comes. Against a bare king two things are added to it (own_evaluation()). The C is the specification for net/net_p6.S. Our own code, MIT licence.
  */
 #include <stddef.h>
 #define KARL_BOARD_INSIDE       /* the board's make_move(), without the network's step */
@@ -119,10 +119,22 @@ int net_out_c(const Board *b)
     return sum >> NET_SHIFT;
 }
 
+/*
+ * Against a bare king the evaluation has to show the way to the mate, which is further off than a short search sees. Karl's
+ * earlier evaluation left two gaps, and tests/endings.py has the draws that came of them:
+ *   - king and pawn: the terms for a won pawn add up to about 1,400 on the seventh rank, and the queen that it becomes is
+ *     worth about 1,050. The search put the promotion off. Half of the sum keeps the order among pawn positions, and
+ *     any queen is better;
+ *   - with pieces, the winning king's way to the other one counted 4 a step, less than what the pieces gain and lose by moving
+ *     about. NEAR more for each step.
+ * Only these positions change; the earlier evaluation itself (make NET=) stays Willi III.3's.
+ */
+#define NEAR 6
+
 int KARL_P6CALL own_evaluation(const Board *b)
 {
     Board *w = (Board *)b;                      /* the sums are this function's alone in this build */
-    int c, i;
+    int c, i, v;
     w->psq_mg = w->psq_eg = 0;
     w->pkey_lo = w->pkey_hi = 0;
     w->rook_files[0] = w->rook_files[1] = 0;
@@ -137,7 +149,17 @@ int KARL_P6CALL own_evaluation(const Board *b)
             } else if (KIND(p) == ROOK)
                 w->rook_files[c] += (u32)1 << (4 * FILE_OF(s));
         }
-    return evaluate_c(b);
+    v = evaluate_c(b);
+    if (b->pcount[WHITE] == 1 || b->pcount[BLACK] == 1) {
+        if (b->phase == 0)
+            v /= 2;
+        else {
+            int f = FILE_OF(b->king[WHITE]) - FILE_OF(b->king[BLACK]), r = RANK_OF(b->king[WHITE]) - RANK_OF(b->king[BLACK]);
+            int near = NEAR * (14 - (f < 0 ? -f : f) - (r < 0 ? -r : r));
+            v += b->pcount[b->side] == 1 ? -near : near;
+        }
+    }
+    return v;
 }
 
 #if defined(KARL_ASM_NET) && defined(KARL_ASM_CHECK)

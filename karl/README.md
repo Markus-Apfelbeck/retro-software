@@ -52,6 +52,7 @@ it.
 - **Assembly.** A check build runs every assembly routine beside its C on each call and stops at the first difference.
   `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 126 faults in
   the assembly and `tests/netfaults.py` 13 in the network's, one at a time, and each must be found.
+- **Endings.** `tests/endings.py` plays won positions against a bare king to the mate, before the fifty-move rule makes them draws.
 - **Dialogue.** `test_uci.py` gives Karl and a second program the same UCI lines: Karl's C built for the host, and Willi for
   the build with the evaluation before the network. The answers must be the same except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
   of line end, a time limit, orders that come while it thinks (`stop`, `isready`, `quit`), the signal to move now, and the

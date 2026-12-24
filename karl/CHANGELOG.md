@@ -20,6 +20,10 @@ the network's sums a side.
   Against Willi III.2 with twice the nodes it scored 1,476
   points of 2,000, the version before it 1,025. Karl now searches a tree of its own: `bench 8` 326,720 nodes, signature 32104137. `make NET=` builds
   the evaluation before it, with Willi III.3's nodes. The UCI options of the terms that the network replaced are gone.
+- **Won endings against a bare king are won.** Played from 719 positions with the pawn on the seventh rank, at 30,000 nodes a move, two ended
+  in a draw by the fifty-move rule: Karl's own evaluation, which it keeps for a bare king, put the pawn above the queen
+  and hardly asked the king to come nearer. Both are changed (`net/net.c`), and `tests/endings.py` plays such endings. No
+  bench line changes.
 - **Own sources.** The C, the UCI program and the tests are in this folder; Willi's 68000 routines and the settings for
   other machines are left out. The same nodes.
 - **Assembly for the Pentium Pro** (`p6/`): the exchange evaluation, the test for attacked pieces, the attack test, the
