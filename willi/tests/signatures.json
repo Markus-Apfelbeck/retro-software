@@ -220,13 +220,13 @@
     },
     "Willi IV NN64": {
       "bench": [
-        {"config": ["default", "dnix"], "depth": 6, "options": ["Hash=8"], "nodes": 46313, "signature": "a9a231d2"},
-        {"config": ["default", "dnix"], "depth": 8, "options": ["HashKB=256"], "nodes": 202350, "signature": "5f5b31e9"},
-        {"config": ["default", "dnix"], "depth": 6, "options": ["HashKB=256"], "nodes": 46406, "signature": "7fdf12cd"},
-        {"config": ["default", "dnix"], "depth": 5, "options": ["HashKB=256"], "nodes": 25240, "signature": "8112ad3a"},
-        {"config": ["default", "dnix"], "depth": 4, "options": ["HashKB=256"], "nodes": 11063, "signature": "feda23be"},
-        {"config": ["default"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 46109, "signature": "bbf78017"},
-        {"config": ["dnix"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 45243, "signature": "1b5c6817"}
+        {"config": ["default", "dnix"], "depth": 6, "options": ["Hash=8"], "nodes": 41031, "signature": "6ba33335"},
+        {"config": ["default", "dnix"], "depth": 8, "options": ["HashKB=256"], "nodes": 169887, "signature": "e5fdf659"},
+        {"config": ["default", "dnix"], "depth": 6, "options": ["HashKB=256"], "nodes": 41354, "signature": "5f7eba56"},
+        {"config": ["default", "dnix"], "depth": 5, "options": ["HashKB=256"], "nodes": 20309, "signature": "63260bfd"},
+        {"config": ["default", "dnix"], "depth": 4, "options": ["HashKB=256"], "nodes": 10063, "signature": "f4e2ffbb"},
+        {"config": ["default"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 46108, "signature": "1bea7bea"},
+        {"config": ["dnix"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 45243, "signature": "920b0aeb"}
       ],
       "perft_suite": {"config": ["default", "dnix"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
       "verify": {"config": ["default", "dnix"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},

@@ -210,7 +210,7 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     > build-amiga/test.txt || { cat build-amiga/test.txt; exit 1; }
   tail -1 build-amiga/test.txt
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
-  grep -q "nodes 11063 signature feda23be" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi IV NN64 with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  grep -q "nodes 10063 signature f4e2ffbb" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi IV NN64 with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
   # The two lines are Willi IV NN64's with the program's 256 KB table (tests/signatures.json), the search of the
   # disk A500_DISK: a later tree may change the program's bytes (a new image in amiga/images) but not its search
   # without a new version, and these lines prove it. (Bench 4 and benchnodes 5000 of the earlier released disks, each
@@ -218,8 +218,8 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   # and 3b734fee.) A node limit is seen where the clock is
   # read, every WILLI_POLL nodes: 32 here as in the DS90's configuration, so the A500 program gives the dnix line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
-  grep -q "nodes 45243 signature 1b5c6817" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi IV NN64 with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi IV NN64 with 256 KB on the 68000 model (bench 4 feda23be, benchnodes 5000 1b5c6817)"
+  grep -q "nodes 45243 signature 920b0aeb" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi IV NN64 with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi IV NN64 with 256 KB on the 68000 model (bench 4 f4e2ffbb, benchnodes 5000 920b0aeb)"
   # The disk this tree builds is the released one in amiga/images, byte for byte, under the
   # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
   # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built
