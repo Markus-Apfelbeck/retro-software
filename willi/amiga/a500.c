@@ -39,8 +39,8 @@
  *                     if it is to move
  *   time S, depth D   seconds a move (depth 0), or a fixed depth
  *   average on|off    the seconds a move are an average (on: clear moves save time, hard ones may take up to three
- *                     times S out of what was saved, never more than S times the moves played), or the same for
- *                     every move (off)
+ *                     times S out of what was saved, never more than S times the moves played), or the most
+ *                     for every move (off, the default); without a word: says which
  *   position          the position as FEN
  *   board, quit
  *
@@ -299,7 +299,7 @@ static int cmd_mem(void)
 static int engine_side = BLACK;        /* WHITE, BLACK, or 2: neither */
 static long move_ms = 15000;
 static int fixed_depth = 0;
-static int average_time = 1;            /* "average on": the time bank (c/search.c) in the game's searches */
+static int average_time = 0;            /* "average on": the time bank (c/search.c) in the game's searches */
 static int over = 0;
 
 /* What the drawn board shows besides the position. */
@@ -584,8 +584,10 @@ static int command(char *line)
     } else if (strncmp(line, "time ", 5) == 0 && atol(line + 5) > 0) {
         move_ms = atol(line + 5) * 1000L;
         fixed_depth = 0;
-    } else if (strcmp(line, "average on") == 0 || strcmp(line, "average off") == 0) {
-        average_time = line[9] == 'n';
+    } else if (strcmp(line, "average on") == 0 || strcmp(line, "average off") == 0 || strcmp(line, "average") == 0) {
+        if (n > 7)
+            average_time = line[9] == 'n';
+        say(average_time ? "Time a move: on average." : "Time a move: at most.");
     } else if (strncmp(line, "depth ", 6) == 0 && atoi(line + 6) > 0) {
         fixed_depth = atoi(line + 6);
     } else if (strcmp(line, "go") == 0) {
