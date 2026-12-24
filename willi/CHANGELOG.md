@@ -37,7 +37,7 @@ Measured on the A500 model with Kickstart 1.3, against the program of 23 Dec 202
 
 The engine looks at the clock every 32 nodes: at 15 s a move, eight of the ten positions give the same count and two give
 32 nodes fewer. While the drawn board stands, 67.6 KB less memory is free than before; the position table keeps its 256 KB.
-The engine's reply is on the board and in the mailbox 0.3 to 0.5 s after the search (0.1 s before), which is the piece's way
+The engine's reply is on the board and in the mailbox 0.1 to 0.5 s after the search (0.1 s or less before), which is the piece's way
 across the board; the search's own time does not include it.
 
 ## Willi III.3, 22 Dec 2026
