@@ -277,6 +277,11 @@
         DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II), 3 (Xaver III), 4 (Xaver III.1) or 5 (Xaver IV, in work)"
         ASSERT  0
         ENDIF
+; FUN0: the undo records begin at UNDO itself, so that the 40th stays below OVLU (vars.asm UNDO0; not with FUST, whose
+; records lie elsewhere). 0: as released.
+        IFNDEF FUN0
+        DEFINE FUN0 0
+        ENDIF
         IFNDEF FQS
         DEFINE FQS 1                    ; delta and defended-victim pruning in the quiescence (10 Dec 2026)
         ENDIF

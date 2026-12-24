@@ -26,6 +26,10 @@
 #                        tape), and zx128iv.img, its root tables with the routine that fills them, for RAM bank 3
 #   zx128ive zx128ive.bin the same and FTTE 1 (calcsim #4710: an empty slot of the table is never found; TTCLR clears only the
 #                        depth planes in banks 4 and 6): the 128K tape 2026.4; zx128ive.img, its tables, equals zx128iv.img
+#   zx128ivs zx128ivs.bin zx128ive and the speed options (SPEED below, FZKP): the same tree in 10.7 % fewer T-states a node: CalcSim
+#                        Chess ZX Spectrum 2026.5's 128K tape; zx128ivs.img, its tables, equals zx128iv.img
+#   zx48ivs  zx48ivs.bin zx48ivc and the speed options, FUN0 1 (calcsim #5127: the 40th undo record off the code beside it):
+#                        2026.5's 48K tape and cartridge
 #   t100r2   t100r2.bin  MACH 3, XV 4, FTTOB 1: the engine of CalcSim Chess T100 2026.1 and its revision 2, for its signature
 #   t100     t100.bin    MACH 3, XV 4, FTTOB 1, FTTE 1: core.bin's engine with the cure of calcsim #4710, for the Toshiba T100
 #                        and Pasopia PA7010 (CalcSim Chess T100 2026.1 revision 3), 0100h-3FFFh
@@ -78,6 +82,8 @@ profile() {
     esac
 }
 
+# the speed options of 2026.5, each a shorter way to the same tree (core.asm)
+SPEED="-DFEVK=1 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -DFPKA=1 -DFRI1=1 -DFDP1=1 -DFABR=1 -DFCKR=1 -DFPK2=1 -DFSOD=1 -DFNXF=1 -DFRI2=1 -DFGNQ=1 -DFRIN=1 -DFSGJ=1"
 profile xaver1.bin -DXV=1
 profile xaver2.bin -DXV=2
 profile xaver3.bin -DXV=3
@@ -91,6 +97,8 @@ profile zx48iv.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=0 --lst=..
 profile zx48ivc.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1 --lst=../build/zx48ivc.lst
 profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 --lst=../build/zx128iv.lst
 profile zx128ive.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 --lst=../build/zx128ive.lst
+profile zx48ivs.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1 $SPEED -DFUN0=1 --lst=../build/zx48ivs.lst
+profile zx128ivs.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 $SPEED -DFZKP=1 --lst=../build/zx128ivs.lst
 profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst

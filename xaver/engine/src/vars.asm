@@ -303,10 +303,13 @@ PKRT    EQU RB + 0E20h  ; FPPK: the run address of ppk.asm (to 4F7Fh at most; th
 ZKH     EQU RB + 1000h  ; FUST: the keys on the search path, 4 bytes by PLY (0 .. MAXPLY: to 10A3h), for REPS
 UNDO    EQU RB + 10B0h  ; undo records of the callers outside the search (MAKEC), ten of 16 bytes: the PV walk holds
 UNDOE   EQU UNDO + 160  ;   nine at most, the root one
+UNDO0   EQU UNDO        ; UNDOP with no move made
         ASSERT  (ZKH & 0FFh) == 0 && ZKH + 4 * (MAXPLY + 1) <= UNDO && (UNDO & 0Fh) == 0
         ELSE
 UNDO    EQU RB + 1000h  ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
                         ;   makes no move, so UNDOP stays at or below UNDO + 16 x MAXPLY)
+UNDO0   EQU UNDO - 16 * FUN0 ; UNDOP with no move made. MAKE goes on by 16 before it writes: with FUN0 the first record lies at
+                        ;   UNDO; without it 16 higher, and the 40th covers OVLU's first 14 bytes (calcsim #5127).
         ENDIF
         IF FOVL
         IF FUST
