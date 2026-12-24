@@ -17,5 +17,11 @@ Karl, the x86 chess engine of the CalcSim project: notice on its parts and their
 4. Clean room
 
    No other chess program's source was read in writing Karl or Willi. Compilers and assemblers are used as
-   tools; nothing of theirs is in these files. What the assembly assumes about the Pentium Pro comes from
+   tools; nothing of theirs is in these files (the Windows programs built from them: section 5). What the assembly assumes about the Pentium Pro comes from
    Intel's manuals, which it cites.
+
+5. The built Windows programs
+
+   The linker adds small parts of the compiler's runtime to karl.exe and cschess.exe: start-up code of mingw-w64 (public
+   domain and Zope Public License 2.1) and of GCC's libgcc (GPL version 3 with the GCC Runtime Library Exception).
+   window/NOTICE.TXT names them with their terms and goes with the programs on the floppy.

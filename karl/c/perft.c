@@ -9,8 +9,8 @@
  * same set of moves; they do not show that both visit the same positions in the same order
  * with the same Zobrist keys, and a search's node counts depend on exactly that. So every
  * depth-1 node folds its key and its move count into an order-sensitive checksum
- * (sum = sum * 31 + (key_lo ^ count), modulo 2^32). Equal checksums on adam and on the
- * NeXT mean the same traversal, bit for bit; that is the identity gate of every build.
+ * (sum = sum * 31 + (key_lo ^ count), modulo 2^32). Equal checksums on two
+ * machines mean the same traversal, bit for bit; that is the identity gate of every build.
  *
  * Our own code, MIT licence.
  */

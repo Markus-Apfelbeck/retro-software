@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""floppy.py CSCHESS.EXE KARL.EXE OUT.img: the release as a 1.44 MB floppy with both programs, README.TXT and LICENSE.TXT.
+"""floppy.py CSCHESS.EXE KARL.EXE OUT.img: the release as a 1.44 MB floppy with both programs, README.TXT, LICENSE.TXT and
+NOTICE.TXT, the terms of the few parts of the compiler's runtime that the linker puts into both programs.
 
 A FAT12 volume as MS-DOS formats it (80 tracks, 2 sides, 18 sectors), written here byte by byte with fixed dates, so that the same
 programs always give the same image. The boot sector only says that the disk does not start a system. Our own code, MIT licence.
@@ -13,7 +14,7 @@ sys.path.insert(0, str(HERE.parent))
 import version  # noqa: E402
 
 SECTOR, SECTORS, FAT_SECTORS, ROOT_ENTRIES = 512, 2880, 9, 224
-DATE = (2026 - 1980) << 9 | 12 << 5 | 24        # 24 Dec 2026, 12:00
+DATE = (2026 - 1980) << 9 | 12 << 5 | 25        # 25 Dec 2026, 12:00: the day of the release
 TIME = 12 << 11
 DATA = 1 + 2 * FAT_SECTORS + ROOT_ENTRIES * 32 // SECTOR
 
@@ -41,7 +42,8 @@ def main():
     if len(sys.argv) != 4:
         raise SystemExit(__doc__)
     files = [("CSCHESS EXE", pathlib.Path(sys.argv[1]).read_bytes()), ("KARL    EXE", pathlib.Path(sys.argv[2]).read_bytes()),
-             ("README  TXT", text(HERE / "README.TXT")), ("LICENSE TXT", text(HERE.parent / "LICENSE"))]
+             ("README  TXT", text(HERE / "README.TXT")), ("LICENSE TXT", text(HERE.parent / "LICENSE")),
+             ("NOTICE  TXT", text(HERE / "NOTICE.TXT"))]
     fat = [0xFF0, 0xFFF]
     root = struct.pack("<11sB10sHHHI", b"CSCHESS    ", 0x08, bytes(10), TIME, DATE, 0, 0)
     data = b""

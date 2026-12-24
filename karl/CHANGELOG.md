@@ -3,7 +3,7 @@
 A version of Karl names a search, as Willi's do (`../willi/README.md`, "Versions and signatures"). The release for Windows NT counts by
 year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
 
-## Karl I NN16, in CalcSim Chess Windows NT 2026.1 (not released yet)
+## Karl I NN16, in CalcSim Chess Windows NT 2026.1 (25 December 2026)
 
 The starting point was the search of Willi III.3, node for node, as a 32-bit x86 console program for the Pentium Pro
 without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (first run there on
