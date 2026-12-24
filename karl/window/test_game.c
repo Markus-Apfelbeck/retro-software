@@ -109,7 +109,9 @@ int main(void)
         char line[80];
         game_new();
         game_line("e2e4 e7e5 d1h5 b8c6 f1c4 g8f6 h5f7", line, sizeof line);
-        check("an engine's line", !strcmp(line, "1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6 4.Qxf7+") && game_count() == 0 && game_board()->ply == 0);
+        check("an engine's line", !strcmp(line, "1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6 4.Qxf7#") && game_count() == 0 && game_board()->ply == 0);
+        game_line("f2f3 e7e5 g2g4 d8h4", line, sizeof line);
+        check("an engine's line that ends in mate", !strcmp(line, "1.f3 e5 2.g4 Qh4#"));
         game_line("e2e4 e7e5 d1h5", line, 12);
         check("an engine's line, cut", !strcmp(line, "1.e4 e5"));
     }

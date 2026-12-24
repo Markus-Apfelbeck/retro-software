@@ -15,6 +15,7 @@ had before (`make NET=`), it searches Willi III.3's tree, node for node.
 | `p6/` | the hot paths in assembly for the Pentium Pro (below) |
 | `net/` | the network that evaluates a position: its C, its assembly and its weights |
 | `win32/` | what the Windows program asks of its system |
+| `window/` | CalcSim Chess, the window for Windows NT 4.0 in which Karl is the opponent |
 | `bare/` | the few functions the engine needs in place of a C library and a system, for the clock model and a bare PC |
 | `tests/` | the signatures, the comparison of assembly and C, and the planted faults |
 | `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts; the network's data (`netdata.c`) and training (`nettrain.c`) |
@@ -25,12 +26,12 @@ had before (`make NET=`), it searches Willi III.3's tree, node for node.
 |---|---|
 | Linux, 32 bits: `karl` | builds and is tested by `build.sh`, also in CI |
 | Windows NT 4.0, console: `karl.exe` | builds. Before the network it ran on Windows NT 4.0 (Service Pack 6) on the project's emulated Pentium Pro PC: `bench 4` and `bench 5` with the expected nodes and signatures, a short UCI dialogue. On Windows 11 the C and the assembly program give the signatures of `bench 8`, `11` and `12` and Linux's answers in a dialogue |
-| Windows NT 4.0, window | planned: a program of its own that talks to the console program |
+| Windows NT 4.0, window: `cschess.exe` | plays under Windows NT 4.0 (Service Pack 6) on the same emulated PC; English texts only ("The window", below) |
 
 ## Build it
 
 ```
-sh karl/build.sh        builds karl/build/karl and karl/build-win/karl.exe and checks them
+sh karl/build.sh        builds karl/build/karl, karl/build-win/karl.exe and karl/build-window/cschess.exe and checks them
 ```
 
 It needs Python 3, make, binutils and a C compiler with its 32-bit C library (`gcc-multilib` on Debian and Ubuntu, a
@@ -57,6 +58,27 @@ it.
 - **Windows NT 4.0.** `karl.exe` uses the C library that comes with NT, and `win32/system.c` supplies the clocks. It may
   import only the functions in `win32/imports.txt`, each of which was found in the DLLs of NT 4.0 with Service Pack 1.
   The build checks the names; the behaviour was seen in one run on NT 4.0 with Service Pack 6, on an emulated PC.
+
+- **The window.** `window/test_game.c` checks on any host its rules, the short notation, the ends of a game, and reading and
+  writing games. The build compares its imports with `win32/imports-window.txt`, names found in NT 4.0's own DLLs with Service Pack
+  6a. How the window looks and answers was seen by hand and by script on the emulated PC; no automatic test covers it.
+
+## The window
+
+`cschess.exe` and `karl.exe` belong into the same folder. The window starts Karl as a process of its own and talks to it by UCI
+over two pipes; Karl thinks just below the window's priority, so the window answers while it does.
+
+- **Moves:** draw a piece to its square, click both squares, or use the arrow keys and Enter. Dots show where a piece can go.
+- **Levels:** 2, 5 or 15 seconds, 1 or 3 minutes a move; 5 minutes, 30 minutes or 2 hours a game, where the clocks run down and time
+  decides. At the levels by the move the clocks count the time used.
+- **Move:** take back, move now, play White, Black, or two players.
+- **Karl's line:** the depth, the score as White sees it, and the moves Karl expects. View turns it off.
+- **Games:** Open and Save As read and write PGN; a file with several games gives its first. Copy Game, Copy Position (FEN) and Paste
+  use the clipboard. After a game is opened or pasted two players are set; choose a side and Karl plays the other.
+- **Ends:** mate, stalemate, the third repetition, fifty moves, too little material and time are recognised and named. The two kinds of draw
+  that a player would have to claim are given at once.
+- **Kept:** the window's place, the side, the level and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim
+  Chess`). Nothing else is written there.
 
 ## C and assembly
 

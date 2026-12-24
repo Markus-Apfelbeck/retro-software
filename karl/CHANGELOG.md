@@ -8,6 +8,8 @@ The starting point was the search of Willi III.3, node for node, as a 32-bit x86
 without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (first run there on
 23 Dec 2026, on the project's emulated PC). The UCI name is "Karl", without a version number until the first release.
 
+- **A window for Windows NT 4.0** (`window/`, `cschess.exe`): board, clocks, move list, eight levels, taking back, both sides or two players, games
+  as PGN, the clipboard. Karl is a process of its own behind it.
 - **Karl listens while it thinks** (`uci/input.c`): `stop` ends a search, `isready` is answered, and `go infinite` thinks until it is
   asked for its move. The nodes of a search with a limit are the same.
 - **A network evaluates** (`net/`): 768 inputs, 16 sums a side, whole numbers, trained on 200,000 games of Karl against itself with

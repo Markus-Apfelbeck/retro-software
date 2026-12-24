@@ -230,6 +230,8 @@ static void turn(void)
         stop_karl();
     if (!thinking && karls_turn())
         start_karl();
+    if (options.player == TWO_PLAYERS)
+        say(thinking_text, "");
     board_lock(karls_turn());
     show_status();
     show_clocks();
@@ -364,6 +366,8 @@ static void arrange(void)
     MoveWindow(thinking_text, x, height - THINKING, PANEL - GAP, THINKING, TRUE);
     ShowWindow(thinking_text, options.thinking ? SW_SHOWNA : SW_HIDE);
     MoveWindow(status, GAP, r.bottom - STATUS - 1, r.right - 2 * GAP, STATUS - 1, TRUE);
+    /* a moved window's old edge would stay as a line inside its new place */
+    RedrawWindow(window, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
 }
 
 static void menu_state(HMENU m)

@@ -321,8 +321,10 @@ void game_line(const char *moves, char *out, int size)
         e = notation(move, e);
         make_move(&board, move);
         made++;
-        if (game_check())
-            *e++ = '+';
+        if (game_check()) {
+            u32 all[MAX_MOVES];
+            *e++ = gen_legal(&board, all) ? '+' : '#';
+        }
         *e = 0;
         if (used + (int)strlen(t) + 2 > size)
             break;
