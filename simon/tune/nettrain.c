@@ -4,7 +4,7 @@
  * nettrain.c - trains the network of src/simon_net.c on the positions that
  * netdata.c has collected, and writes its integers.
  *
- *   nettrain POSITIONS SEED OUT.h [EPOCHS]
+ *   nettrain POSITIONS SEED OUT.h [EPOCHS [CHECKPOINT]]
  *
  * One layer of H sums over the pieces, computed for White's view and for Black's
  * with the same weights, clipped to 0..1; the 2 H clipped values, the side to
@@ -14,6 +14,10 @@
  * predict their results best.  Optimiser: Adam (Kingma and Ba, ICLR 2015,
  * algorithm 1).  Games 0 to 7 of every ten train, 8 decides when to stop, 9 is
  * not looked at here.
+ *
+ * With a CHECKPOINT the state is written to that file after every epoch, and a later
+ * start with the same arguments goes on from it.  The weights are then the same, bit
+ * for bit, as without the interruption.  EPOCHS is 60 if not given; 0 means 60.
  *
  * The integers are the floats times 127 (inputs) and S * 32 / 127 (outputs),
  * rounded.  The engine adds two sums in one 32-bit word, which makes the upper
@@ -46,6 +50,15 @@ static long n_train, n_valid;
 static Net net, best, grad, m1, m2;
 static float S;
 
+/* All that an epoch leaves behind, except the order of the positions: that follows from the seed. */
+static struct {
+    long hidden, records, step;
+    unsigned long seed;
+    double lowest;
+    float rate;
+    int epoch, since, since_cut;        /* epochs done, epochs since the lowest error, and since then or the last cut of the rate */
+} at;
+
 static unsigned long long state;
 static unsigned rnd(unsigned n)
 {
@@ -53,6 +66,17 @@ static unsigned rnd(unsigned n)
     state ^= state >> 7;
     state ^= state << 17;
     return (unsigned)((state >> 32) % n);
+}
+
+static void shuffle(void)               /* Fisher and Yates */
+{
+    long k;
+    for (k = n_train - 1; k > 0; k--) {
+        long j = (long)((((unsigned long long)rnd(1u << 31) << 31) | rnd(1u << 31)) % (unsigned long long)(k + 1));
+        unsigned t = train[k];
+        train[k] = train[j];
+        train[j] = t;
+    }
 }
 
 static float logistic(float x) { return 1 / (1 + expf(-x)); }
@@ -152,18 +176,51 @@ static void write_net(const char *path, unsigned long seed)
         exit(1);
 }
 
+/* Written beside the old one and then renamed, so that a stop at any moment leaves a whole file. */
+static void save(const char *path)
+{
+    char beside[1024];
+    FILE *f;
+    if (snprintf(beside, sizeof beside, "%s.new", path) >= (int)sizeof beside || !(f = fopen(beside, "wb"))
+        || fwrite(&at, sizeof at, 1, f) != 1 || fwrite(&net, sizeof net, 1, f) != 1 || fwrite(&best, sizeof best, 1, f) != 1
+        || fwrite(&m1, sizeof m1, 1, f) != 1 || fwrite(&m2, sizeof m2, 1, f) != 1 || fclose(f) != 0 || rename(beside, path) != 0) {
+        perror(path);
+        exit(1);
+    }
+}
+
+/* Goes on from a checkpoint, if there is one: the state as it was, and the shuffles done until then once more. */
+static void resume(const char *path, unsigned long seed, long records)
+{
+    FILE *f = fopen(path, "rb");
+    int i;
+    if (!f)
+        return;
+    if (fread(&at, sizeof at, 1, f) != 1 || fread(&net, sizeof net, 1, f) != 1 || fread(&best, sizeof best, 1, f) != 1
+        || fread(&m1, sizeof m1, 1, f) != 1 || fread(&m2, sizeof m2, 1, f) != 1
+        || at.hidden != H || at.records != records || at.seed != seed) {
+        fprintf(stderr, "%s: not a checkpoint of this training\n", path);
+        exit(1);
+    }
+    fclose(f);
+    for (i = 0; i < at.epoch; i++)
+        shuffle();
+    printf("goes on after epoch %d\n", at.epoch);
+    fflush(stdout);
+}
+
 int main(int argc, char **argv)
 {
     FILE *f;
-    long n, k, step = 0;
-    int epoch, epochs = 60, since = 0, since_cut = 0, i;
+    long n, k;
+    int epochs = 60, i;
     unsigned long seed;
-    float rate = 0.001f, a, b;
-    double lowest = 1e9;
+    float a, b;
+    const char *checkpoint = argc > 5 ? argv[5] : 0;
     if (argc < 4 || !(f = fopen(argv[1], "rb")))
         return 2;
     seed = strtoul(argv[2], 0, 10);
-    if (argc > 4)
+    if (argc > 4 && atoi(argv[4]) > 0)
         epochs = atoi(argv[4]);
     fseek(f, 0, SEEK_END);
     n = ftell(f) / (long)sizeof(Record);
@@ -171,8 +228,13 @@ int main(int argc, char **argv)
     data = malloc(n * sizeof *data);
     train = malloc(n * sizeof *train);
     valid = malloc(n * sizeof *valid);
-    if (!data || !train || !valid || fread(data, sizeof *data, n, f) != (size_t)n)
+    if (!data || !train || !valid)
         return 1;
+    for (k = 0; k < n; k += i) {        /* in pieces: some systems do not read 2 GB at once */
+        i = n - k < 1 << 20 ? (int)(n - k) : 1 << 20;
+        if (fread(data + k, sizeof *data, i, f) != (size_t)i)
+            return 1;
+    }
     fclose(f);
     for (k = 0; k < n; k++)
         if (data[k].share < 8)
@@ -198,15 +260,17 @@ int main(int argc, char **argv)
         net.bias[i] = 0.5f;
     for (i = 0; i < 2 * H; i++)
         net.out[i] = ((int)rnd(2001) - 1000) * 0.0005f;
-    for (epoch = 1; epoch <= epochs; epoch++) {
+    at.hidden = H;
+    at.records = n;
+    at.seed = seed;
+    at.rate = 0.001f;
+    at.lowest = 1e9;
+    if (checkpoint)
+        resume(checkpoint, seed, n);
+    while (at.epoch < epochs && at.since < 6) {
         double seen = 0, v;
         float lim = 127.0f * 127 / (S * (1 << SHIFT));
-        for (k = n_train - 1; k > 0; k--) {     /* Fisher and Yates' shuffle */
-            long j = (long)((((unsigned long long)rnd(1u << 31) << 31) | rnd(1u << 31)) % (unsigned long long)(k + 1));
-            unsigned t = train[k];
-            train[k] = train[j];
-            train[j] = t;
-        }
+        shuffle();
         for (k = 0; k + BATCH <= n_train; k += BATCH) {
             float *p = (float *)&net, *g = (float *)&grad, *u = (float *)&m1, *w = (float *)&m2, c1, c2;
             int j;
@@ -235,13 +299,13 @@ int main(int argc, char **argv)
                             grad.in[fe[v2][q]][i] += da[i];
                 }
             }
-            step++;
-            c1 = 1 - powf(0.9f, (float)step);
-            c2 = 1 - powf(0.999f, (float)step);
+            at.step++;
+            c1 = 1 - powf(0.9f, (float)at.step);
+            c2 = 1 - powf(0.999f, (float)at.step);
             for (i = 0; i < NP; i++) {
                 u[i] = 0.9f * u[i] + 0.1f * g[i];
                 w[i] = 0.999f * w[i] + 0.001f * g[i] * g[i];
-                p[i] -= rate * (u[i] / c1) / (sqrtf(w[i] / c2) + 1e-8f);
+                p[i] -= at.rate * (u[i] / c1) / (sqrtf(w[i] / c2) + 1e-8f);
             }
             for (i = 0; i < 768 * H; i++)
                 p[i] = clamp(p[i], LIMIT_IN);
@@ -251,23 +315,24 @@ int main(int argc, char **argv)
                 net.out[i] = clamp(net.out[i], lim);
         }
         v = error_of(&net, valid, n_valid);
-        since++;
-        since_cut++;
-        if (v < lowest) {
-            lowest = v;
+        at.epoch++;
+        at.since++;
+        at.since_cut++;
+        if (v < at.lowest) {
+            at.lowest = v;
             best = net;
-            since = since_cut = 0;
+            at.since = at.since_cut = 0;
         }
-        printf("epoch %d rate %.2g training %.6f validation %.6f%s\n", epoch, rate, seen / (k ? k : 1), v, since ? "" : " *");
+        printf("epoch %d rate %.2g training %.6f validation %.6f%s\n", at.epoch, at.rate, seen / (k ? k : 1), v, at.since ? "" : " *");
         fflush(stdout);
-        if (since >= 6)
-            break;
-        if (since_cut >= 2) {
-            rate *= 0.3f;
-            since_cut = 0;
+        if (at.since_cut >= 2) {
+            at.rate *= 0.3f;
+            at.since_cut = 0;
         }
+        if (checkpoint)
+            save(checkpoint);
     }
-    printf("seed %lu lowest validation error %.6f\n", seed, lowest);
+    printf("seed %lu lowest validation error %.6f\n", seed, at.lowest);
     write_net(argv[3], seed);
     return 0;
 }

@@ -937,6 +937,12 @@ static void check_stack(void)
     uint32_t base = abi_port_on_stack(call_nothing, 0), most = 0;
     unsigned i;
 
+    /* An interrupt saves its registers on the running stack.  One that falls into the
+     * empty call would make the base larger than a short engine call. */
+    for (i = 0; i < 8; i++) {
+        uint32_t again = abi_port_on_stack(call_nothing, 0);
+        if (again < base) base = again;
+    }
     start_engine(ARENA_PROMISED, 0, 0xEE);
     for (i = 0; i < sizeof CALLS / sizeof CALLS[0]; i++) {
         uint32_t used = abi_port_on_stack(CALLS[i].call, 0) - base;

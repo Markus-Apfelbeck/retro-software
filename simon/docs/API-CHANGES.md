@@ -135,6 +135,6 @@ the name of the opening for a display ("Sicilian, Dragon"), or `NULL`. `simon_in
 
 ## Memory
 
-`simon_arena_min()` is the smallest arena accepted (about 40 KB); everything
+`simon_arena_min()` is the smallest arena accepted (about 42 KB); everything
 beyond it becomes transposition table. `simon_arena_used()` gives the bytes in
 use. The arena need not be aligned. Outside of it the engine has two pointers.
