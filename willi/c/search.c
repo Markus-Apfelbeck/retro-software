@@ -1384,9 +1384,9 @@ static void lmr_make(void)
         }
     lmr_tuned_a = T_LMRA, lmr_tuned_b = T_LMRB;
 }
-#define LMR_R(d, m) (OPT.stronger_reductions ? lmr_tuned : lmr_table1)[d][m]
+#define LMR_R(d, m) (OPT.stronger_reductions ? lmr_tuned[d][m] : lmr_table1[d][m])
 #else
-#define LMR_R(d, m) (OPT.stronger_reductions ? lmr_table : lmr_table1)[d][m]
+#define LMR_R(d, m) (OPT.stronger_reductions ? lmr_table[d][m] : lmr_table1[d][m])
 #endif
 
 /*
