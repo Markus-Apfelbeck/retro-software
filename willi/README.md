@@ -280,7 +280,7 @@ Gambit and the Budapest Gambit.
 packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 29 s after power-on on
 Kickstart 1.3 and 34 s with KickSlopStart, the opening book included. The intro gives its memory back, and its screen
 becomes the board's. With the board open on Kickstart 1.3, 16 KB stay free beside the table of 256 KB and the book; with
-KickSlopStart it is 5 KB.
+KickSlopStart it is 8 KB.
 
 **Memory.** The program needs 1 MB with Kickstart 1.3 or KickSlopStart. The AROS ROM keeps more of it for itself, and the
 program does not start there: it takes the title away and says how much memory is missing. Where a table of 256 KB does not
