@@ -7,9 +7,9 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 
 | Image | Release | Engine | State |
 |---|---|---|---|
-| 48K tape, `../images/calcsim-chess-zx-2026.5.tap` | 2026.5 | Xaver IV, faster, with the cure of calcsim #5127 | @STATE@; this source builds it |
-| 128K tape, `../images/calcsim-chess-zx128-2026.5.tap` | 2026.5 | Xaver IV, faster | @STATE@; this source builds it |
-| Interface 2 cartridge, `../images/calcsim-chess-zx-2026.5.rom` | 2026.5 | the 48K tape's | @STATE@; this source builds it |
+| 48K tape, `../images/calcsim-chess-zx-2026.5.tap` | 2026.5 | Xaver IV, faster, with the cure of calcsim #5127 | released 25 Dec 2026; this source builds it |
+| 128K tape, `../images/calcsim-chess-zx128-2026.5.tap` | 2026.5 | Xaver IV, faster | released 25 Dec 2026; this source builds it |
+| Interface 2 cartridge, `../images/calcsim-chess-zx-2026.5.rom` | 2026.5 | the 48K tape's | released 25 Dec 2026; this source builds it |
 | 48K tape, `../images/calcsim-chess-zx-2026.4.tap` | 2026.4 | Xaver IV | released 20 Dec 2026, replaced by 2026.5; the build of retro-software 781452c |
 | 128K tape, `../images/calcsim-chess-zx128-2026.4.tap` | 2026.4 | Xaver IV with the cure of calcsim #4710 | released 23 Dec 2026, replaced by 2026.5; the build of retro-software 781452c |
 | 128K tape, `../images/calcsim-chess-zx128-2026.3.tap` | 2026.3 | Xaver IV | released 20 Dec 2026, replaced by 2026.4; the build of retro-software 8425b39 |

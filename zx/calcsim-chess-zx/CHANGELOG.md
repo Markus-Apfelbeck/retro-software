@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.5, @DATE@: the same chess in less time, on both tapes and the cartridge
+## 2026.5, 25 Dec 2026: the same chess in less time, on both tapes and the cartridge
 
 The images `../images/calcsim-chess-zx-2026.5.tap` (48K, sha256 0d3852d75509...), `calcsim-chess-zx128-2026.5.tap` (128K,
 8533cccba2e2...) and `calcsim-chess-zx-2026.5.rom` (Interface 2 cartridge, 0f00baa21cd5...). Levels, keys, screen and program are
