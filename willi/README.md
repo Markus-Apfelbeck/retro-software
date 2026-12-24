@@ -257,8 +257,9 @@ reads into memory at its start, the last thing it asks memory for, and asks befo
 3,825 positions with 5,400 moves, found by the engine's own position key, so a game that comes to one of
 them by another order of moves is in the book too; where a position has several moves, one is drawn by
 weight. A move from the book is played at once and costs no search. `book off` and `book on` switch it, `willi play
--b off` starts without it, `seed N` makes its choices repeatable, and a disk without the file leaves
-the program without it. `bench`, `benchnodes` and `nps` never use it.
+-b off` starts without it, `seed N` makes its choices repeatable. The file carries a check sum: where it is
+missing, short, damaged or finds no memory, the program plays without it and says so on the bottom line. In a game from
+a position set up it is not asked. `bench`, `benchnodes` and `nps` never use it.
 The book was made for this program with Stockfish 19, run as a program over UCI: it proposed the moves
 and scored every position (`tools/book/makebook.py` has the rules, `tools/book/scores.json.gz` and
 `checks.json.gz` the scores). The replies it prepares for are Stockfish's best ones and those that
@@ -276,9 +277,14 @@ a move on a host, no book). In those games only three of the 30 came about to th
 Gambit and the Budapest Gambit.
 
 **The start.** The disk runs `c/intro`, which shows the title and plays the tune while it reads `c/willi.pak`, the
-packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 25.5 s after power-on on
-Kickstart 1.3; the same engine with the old board and no intro took 41.0 s. The intro gives its memory back, and its screen
-becomes the board's: with the board open, 44,104 bytes stay free beside the table of 256 KB, 33,088 of them in one block.
+packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 29 s after power-on on
+Kickstart 1.3 and 34 s with KickSlopStart, the opening book included. The intro gives its memory back, and its screen
+becomes the board's. With the board open on Kickstart 1.3, 16 KB stay free beside the table of 256 KB and the book; with
+KickSlopStart it is 5 KB.
+
+**Memory.** The program needs 1 MB with Kickstart 1.3 or KickSlopStart. The AROS ROM keeps more of it for itself, and the
+program does not start there: it takes the title away and says how much memory is missing. Where a table of 256 KB does not
+fit, the program takes a smaller one, says so on the bottom line and leaves the book on the disk.
 
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
