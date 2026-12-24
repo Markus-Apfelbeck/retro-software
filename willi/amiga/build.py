@@ -61,8 +61,9 @@ def compile_all(cc, d, target):
     jobs = []
     for name in run.CORE:
         jobs.append(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", os.path.join(d, name + ".o")])
-    for name in ("a500", "view", "screen" if amiga else "screen_script"):
+    for name in ("a500", "view", "gfx", "menu") + (("screen", "sound") if amiga else ("screen_script",)):
         jobs.append(cflags + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
+    jobs.append(cflags + ["-c", os.path.join(WILLI, "front", "front.c"), "-o", os.path.join(d, "front.o")])
     jobs.append([cc] + ENGINE_FLAGS[:2] + run.COMMON + defs + ["-fno-builtin", "-fno-tree-loop-distribute-patterns",
                                                                "-c", os.path.join(M68K, "libc.c"), "-o",
                                                                os.path.join(d, "libc.o")])
