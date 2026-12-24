@@ -17,8 +17,8 @@ unknown = flags - set("NET_H NET_Q NET_SHIFT NET_OUT_BIAS NET_OFFSET NET_BIAS NE
 if unknown:
     raise SystemExit("net_pack.py: unknown in the weights file: %s" % ", ".join(sorted(unknown)))
 H = val("NET_H")
-if val("NET_SHIFT") != 5 or H not in (16, 32):
-    raise SystemExit("net_pack.py: c/net.c wants NET_SHIFT 5 and 16 or 32 sums")
+if val("NET_SHIFT") != 5 or H not in (16, 32, 48, 64):
+    raise SystemExit("net_pack.py: c/net.c wants NET_SHIFT 5 and 16, 32, 48 or 64 sums")
 line = lambda n: head.split("#define %s(X)" % n)[1].split("\n")[0]
 bias = ints(line("NET_BIAS"))
 out = [[int(v) for g in re.findall(r"X\((-?\d+),(-?\d+),(-?\d+)\)", line("NET_OUT%d" % k)) for v in g[1:]] for k in (0, 1)]

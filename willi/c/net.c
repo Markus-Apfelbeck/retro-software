@@ -11,7 +11,7 @@
  * exactly as long as each stays within -offset .. 255 - offset. The offsets place that window where the
  * sums of real positions lie. A sum outside it wraps and moves its neighbour by one, in C and assembly
  * alike: the NET_CHECK build counts such positions, and each new network's rate is to be reported.
- * Clip, weight and rounding are one table of 256 words a sum.
+ * Clip, weight and rounding are one table, a row of 256 bytes for each value of a sum's byte.
  *
  * The sums are made only where a position is evaluated. A place in the ring belongs to a ply and
  * carries the Zobrist key of the position its sums are for; net_sums() walks back along the undo
@@ -44,18 +44,22 @@ static const unsigned char net_offset[NET_H] = { NET_OFFSET };
 #define NET_LONGS (NET_H / 2)       /* the long words of both views */
 #define FAR_BACK 12                 /* the longest way back; a step that is made serves every later position below it */
 
-/* A ply's place: 64 bytes for 16 sums a view, 128 for 32, so that its address is a shift. */
+/* A ply's place: 64 bytes for 16 sums a view, 128 for 32, 256 for 48 and 64, so that its address is a shift. */
+#define PLACE_LONGS (NET_H == 16 ? 16 : NET_H == 32 ? 32 : 64)
 typedef struct {
     u32 key[2];                     /* the position whose sums it holds; 0, 0: none */
     u32 sum[NET_LONGS];             /* White's view, then Black's */
-    u32 free[NET_LONGS - 2];
+    u32 free[PLACE_LONGS - 2 - NET_LONGS];
 } NetPlace;
 
 /* The ring, and the tables made from the weights once; not static: m68k/68000/net.s works on them. */
 NetPlace net_ring[RING];
 const u32 *net_rows[16];            /* by piece: its rows on a1 */
 u32 net_square[128];                /* by 0x88 square: how many bytes further the square's rows are */
-short net_product[2 * NET_H][256];  /* by sum and its byte: the clipped value times its weight, in 1/8 centipawn */
+/* By a sum's byte and the sum: the clipped value times its weight, in 1/8 centipawn. The rows stand in the order of the
+ * byte as a signed number, so that the byte in the upper half of a word is the row's offset from the middle. */
+short net_product[256][128];
+#define NET_ROW(k) ((k) ^ 128)
 short net_out_bias = NET_OUT_BIAS >> 2;
 
 int eval_net = 0;
@@ -84,7 +88,7 @@ void net_init(void)
             for (k = 0; k < 256; k++) {
                 int x = k - net_offset[i];
                 x = x < 0 ? 0 : x > NET_Q ? NET_Q : x;
-                net_product[v * NET_H + i][k] = (short)product(net_weight[v][i], x);
+                net_product[NET_ROW(k)][v * NET_H + i] = (short)product(net_weight[v][i], x);
             }
     for (i = 0; i < RING; i++)
         net_ring[i].key[0] = net_ring[i].key[1] = 0;
@@ -281,6 +285,6 @@ int evaluate_net(const Board *b)
     TALLY(net_outs);
     for (side = 0; side < 2; side++)
         for (i = 0; i < NET_H; i++)
-            sum += net_product[side * NET_H + i][t[(b->side ^ side) * (NET_H / 4) + (i >> 2)] >> (24 - 8 * (i & 3)) & 255];
+            sum += net_product[NET_ROW(t[(b->side ^ side) * (NET_H / 4) + (i >> 2)] >> (24 - 8 * (i & 3)) & 255)][side * NET_H + i];
     return (short)sum >> 3;
 }
