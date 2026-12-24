@@ -2107,7 +2107,9 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     memset(work_counts, 0, sizeof work_counts);
     lmr_make();
 #endif
+#if WILLI_NET
     net_prepare(b);
+#endif
 #ifdef WILLI_FIXED_OPTIONS
     {
         SearchOptions o = search_options;

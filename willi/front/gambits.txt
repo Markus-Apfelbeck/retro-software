@@ -1,0 +1,34 @@
+# The gambits that the program names, explains and, if asked to, plays. One line each:
+#   name | moves up to the offer | what is given | what is gained | the idea, one sentence
+# Written from general knowledge of chess. Each line is checked by score_gambits.py: legal, and the
+# side that gives stands no worse than the limit there by Stockfish 19 (gambits-scores.txt).
+Queen's Gambit | d4 d5 c4 | the c-pawn | the centre | White offers a wing pawn to draw Black's pawn away from the centre.
+King's Gambit | e4 e5 f4 | the f-pawn | an open f-file | White opens the f-file and aims at the square f7.
+Evans Gambit | e4 e5 Nf3 Nc6 Bc4 Bc5 b4 | the b-pawn | time | White wins time against the bishop and builds a centre with c3 and d4.
+Scotch Gambit | e4 e5 Nf3 Nc6 d4 exd4 Bc4 | the d-pawn | quick play | White develops before taking the pawn back and looks at f7.
+Goering Gambit | e4 e5 Nf3 Nc6 d4 exd4 c3 | one or two pawns | open lines | White opens the centre while Black's king is still at home.
+Danish Gambit | e4 e5 d4 exd4 c3 | up to two pawns | two strong bishops | White gives pawns so that both bishops look at Black's king.
+Smith-Morra Gambit | e4 c5 d4 cxd4 c3 | a pawn | open c- and d-files | White gets free play for the pieces and files for both rooks.
+Vienna Gambit | e4 e5 Nc3 Nf6 f4 | the f-pawn | the centre | White strikes at e5 with the knight already covering e4.
+Italian Gambit | e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d4 | the d-pawn | open lines | White has castled and opens the game at once.
+Urusov Gambit | e4 e5 Bc4 Nf6 d4 exd4 Nf3 | the e-pawn | quick play | White lets the e-pawn go and brings the queen to d4 with tempo.
+Blackmar-Diemer Gambit | d4 d5 e4 dxe4 Nc3 Nf6 f3 | a pawn | an open f-file | White gives a centre pawn for quick development and play on the f-file.
+Catalan Gambit | d4 Nf6 c4 e6 g3 d5 Bg2 dxc4 Nf3 | the c-pawn | the long diagonal | White leaves the pawn and presses with the bishop from g2.
+Milner-Barry Gambit | e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4 Bd7 O-O | the d-pawn | play against the king | White castles and lets Black's queen take pawns while the pieces come out.
+Alekhine-Chatard Attack | e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 h4 | the h-pawn | an open h-file | White offers a pawn so that the rook on h1 joins the attack.
+Staunton Gambit | d4 f5 e4 | the e-pawn | quick play | White opens the centre, for Black's move f5 has weakened the king.
+Sicilian Wing Gambit | e4 c5 b4 | the b-pawn | the centre | White draws the c-pawn away and takes the centre with d4.
+Polugaevsky Gambit | d4 Nf6 c4 e6 Nf3 b6 g3 Bb7 Bg2 Be7 O-O O-O d5 | a pawn | space and the f5-square | White shuts in the bishop on b7 and brings a knight to f5.
+Geller Gambit | d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 | the c-pawn | a broad centre | White lets Black keep the pawn on c4 and pushes on with e5.
+Benko Gambit | d4 Nf6 c4 c5 d5 b5 | the b-pawn | open a- and b-files | Black's rooks and the bishop on g7 press on the queen's side for a long time.
+Albin Countergambit | d4 d5 c4 e5 | the e-pawn | a wedge on d4 | Black gets a pawn on d4 that is in White's way.
+Budapest Gambit | d4 Nf6 c4 e5 | the e-pawn | quick play | Black's knight goes to g4 and wins the pawn back or stands well.
+Marshall Attack | e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O c3 d5 | the e-pawn | an attack on the king | Black gives a centre pawn and brings queen and bishops against the white king.
+Falkbeer Countergambit | e4 e5 f4 d5 | a pawn | time and a wedge on e4 | Black answers one gambit with another and does not take on f4.
+Schliemann Gambit | e4 e5 Nf3 Nc6 Bb5 f5 | the f-pawn | an open f-file | Black fights for the centre at once, at some risk for the king.
+Blumenfeld Gambit | d4 Nf6 c4 e6 Nf3 c5 d5 b5 | the b-pawn | a broad centre | Black gives a wing pawn and builds a centre with d5 and e6.
+Schara Gambit | d4 d5 c4 e6 Nc3 c5 cxd5 cxd4 | a pawn | time | Black gains time by moves that hit White's queen.
+Icelandic Gambit | e4 d5 exd5 Nf6 c4 e6 | a pawn | quick play | Black opens the e-file and brings the pieces out fast.
+From's Gambit | f4 e5 | the e-pawn | play against the king | Black opens the diagonal to h2, which White's first move has weakened.
+Two Knights Gambit | e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 | a pawn | time | Black drives the bishop and the knight back and takes over the play.
+Anti-Moscow Gambit | d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 h6 Bh4 | the c-pawn | the centre | White keeps the bishop and lets Black take on c4.

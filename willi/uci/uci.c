@@ -68,7 +68,9 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
     { "SecondFit", &eval_second_fit },
+#if WILLI_NET
     { "Net", &eval_net },
+#endif
     { 0, 0 }
 };
 

@@ -11,6 +11,49 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Thinking on the player's time, CalcSim Chess Amiga 500, 24 Dec 2026
+
+Same nodes with the switch off, which is how the program starts.
+
+- **"Willi thinks on your time"** in the menu, `ponder on|off`, `-p`. While the player thinks, the engine searches the position
+  after the reply that it expects. If that move is played, the search goes on for the engine's own time in full; at any other
+  move it stops within 32 nodes.
+- It runs in a task of its own below the program's priority. A key, a click, the menu and a move taken back are answered as
+  soon as without it; a new game waits up to a tenth of a second for the search to end.
+- It takes no memory but its code: the search's board stands in undo records that a game does not reach, its stack is the engine's.
+- Worth in 2,000 games against itself with the switch off, both players using the same time a move (the engine without its
+  network, 3,500 nodes a move): +135 Elo [+122, +149]; the expected move came in 70 of 100 cases.
+
+## Front end of CalcSim Chess Amiga 500, 24 Dec 2026
+
+Same nodes: the search and the evaluation are untouched, the signatures are the engine's.
+
+- **A new board**, 320 x 256 in sixteen colours, with own pieces lit from the side, the last move, the legal squares of
+  a chosen piece, check, both clocks, the moves in chess notation, the men taken, the score with its depth and the opening's name. Two sets
+  of colours, "midnight" and "walnut". A piece glides to its square; a typed move stands at once.
+- **A menu** for everything the program can do, by mouse and by keys. Commands and the mailbox stay as they were; new
+  commands are listed in `amiga/a500.c`.
+- **Sounds** for a move, a capture, castling, promotion, check and mate, and a tune, all computed by `front/sounds.py`.
+- **An intro** over the loading time.
+- **Gambits**: 30 lines with their ideas, a lesson, and an engine that plays them when asked to.
+- **After every key** only what has changed is drawn, so lines typed fast are read as fast as before.
+- The texts of the board are in one table (`front/text.h`), ready for other languages.
+
+Measured on the A500 model with Kickstart 1.3, against the same engine with the old board (commit `b95d48e`):
+
+| Measurement | old board | new front end |
+|---|---|---|
+| `willi bench 4` at the prompt, 16,386 nodes, cf8ddae6 | 43.26 s | 43.20 s |
+| `willi benchnodes 5000` at the prompt, 45,244 nodes, 40d63b8e | 120.52 s | 120.46 s |
+| ten positions on the drawn board, 15 s a move | 51,719 nodes in 150.76 s | 51,624 nodes in 150.52 s |
+| the same ten to depth 5, 34,607 nodes | 91.54 s | 91.60 s |
+
+The engine looks at the clock every 32 nodes: at 15 s a move seven of the ten positions give the same count and three give
+one step fewer.
+While the board stands, 46.8 KB are free beside the position table of 256 KB (87.3 KB with the old board).
+From a typed move's Return to the engine's reply in the mailbox pass 0.08 to 0.14 s more than the search's own time (0.04 to 0.10 s
+with the old board): the reply is there before it is drawn, and the first key typed ends the glide of the last one.
+
 ## Willi III.3, 22 Dec 2026
 
 Willi III.3 changes the full profile, the default for the 68020 and later and for hosts: the four
