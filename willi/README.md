@@ -143,7 +143,7 @@ of this program: QSearchTT (the quiescence search probes and stores the transpos
 (a stored search bound takes the static evaluation's place in the pruning rules), GradedThreats
 (a piece en prise spares only the moves that answer the threat from pruning), Razoring (far below
 alpha next to the horizon the quiescence decides), SecondFit (the evaluation weights of the second
-fit, `c/eval_fit2.h`) Net (a small network evaluates; the section below) and
+fit, `c/eval_fit2.h`), Net (a small network evaluates; the section below) and
 NetMargins (the pruning constants fitted with it, `c/tune.h`). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
 II.3 light, with Razoring and SecondFit Willi II.4 light, and with the network, Net and NetMargins, Willi II.5 light. The light profile itself, Willi II.1 light,
 is Willi II light with PartialRoot on, which plays the best move of an unfinished iteration where one
