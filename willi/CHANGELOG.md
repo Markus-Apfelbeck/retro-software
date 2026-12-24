@@ -20,7 +20,7 @@ node for node.
 - **The network:** 768 inputs, 64 sums for each side, clipped, squared and weighted (`README.md`, "The network"). It was trained first on
   500,000 games of the project's engine Simon against itself, then on positions from games of Simon and Willi
   **with scores computed by Stockfish 19**, run as a separate program (`NOTICE`, section 6).
-- **Against the engine of 2026.7 and 2026.9 in self-play at equal 68000 time:** @TOTAL@ Willi II.4 light searched 3,500 nodes a move and
+- **Against the engine of 2026.7 and 2026.9 in self-play at equal 68000 time:** +439.6 Elo [+416.1, +466.1], 2,000 games. Willi II.4 light searched 3,500 nodes a move and
   Willi II.5 light 4,590, from their clocks a node on m68k-run's exact 68000 model by the least favourable game phase. This is a gain over the
   version before in games between the two; it is not a rating gain against other programs.
 - **What each step gave** (2,000 games each at equal 68000 time, 95 % intervals): 32 sums in the place of 16 +88.2 [+74.2, +102.5]; squared
@@ -29,10 +29,14 @@ node for node.
 - **Pruning constants fitted with the network** (NetMargins, `c/tune.h`: the margins of reverse futility, futility and razoring, the
   aspiration window, the counts of late-move pruning, the table of late-move reductions): +56.6 [+44.0, +69.4] against the constants of the
   hand-set evaluation, 2,000 games at equal nodes; a node takes 2 % fewer clocks with them.
-- **What gave nothing:** a table of 512 KB, output weights 15 % larger, shares 0.3, 0.5 and 0.9, a second seed.
+- **What gave nothing:** a table of 512 KB, output weights 15 % larger, shares 0.3, 0.5 and 0.9, a second seed, 5.7 million positions
+  with 193,655 far-won ones. Two networks from 14 million positions gained about 20 in a first match of 2,000 games and +11.5 [-1.6, +24.6]
+  and +1.9 [-10.9, +14.8] in a second one, and were left out: the rule was that the second match alone decides.
 - **The 68000 routines** for the exchange test, captures, attack and check tests, make and unmake, the legality filter and the quiet stage are
   written anew: 16,415, 14,876 and 14,096 clocks a node with 24 to 11, 10 to 7 and 6 to 0 points of game phase, where the released 2026.9 takes 21,974,
   20,218 and 21,789 without a network (depth 3).
+- **A look at the clock** takes the ticks of 1/50 s as they are, without divisions in 64 bits: about 4 % more nodes at 15 s a move (seven
+  positions).
 - **The level is a limit:** the time of a move counts from Return or the click to the answer, the drawing between them included, and the
   search ends 0.24 s before the level, for the nodes until its next look at the clock and the entry of the answer. Until 2026.9 the level
   was the search's alone and a move took up to 0.14 s more than it.
