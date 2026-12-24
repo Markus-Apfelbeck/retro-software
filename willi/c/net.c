@@ -71,19 +71,39 @@ short net_out_bias = NET_OUT_BIAS >> 2;
 
 int eval_net = 0;
 
-/* A clipped sum's part of the total, in 1/8 centipawn, rounded down; the weights are in 1/256 of 1/32 centipawn. In a
- * squared network the clipped sum counts squared, divided by its clip. */
-static int product(int w, int x)
+/* One sum's column of net_product, for the bytes k in their order. A clipped sum x gives x times its weight w (in a squared
+ * network x * x * w / NET_Q), in 1/8 centipawn, rounded; the weights are in 1/256 of 1/32 centipawn. That is
+ * the floor of (w * x * x + unit / 2) / unit, and from one x to the next it goes on by a step: `rest` keeps what is
+ * left over. The divisions that
+ * this saves took an Amiga 500 nine seconds at every start. */
+static void product_column(int column, int w, int offset)
 {
-    int unit = NET_SQUARE ? 1024 * NET_Q : 1024, y = w * (NET_SQUARE ? x * x : x) + unit / 2;
-    if (x == 0)                     /* most of the table; saves a 68000 its division */
-        return 0;
-    return y >= 0 ? y / unit : -((unit - 1 - y) / unit);
+    const long unit = NET_SQUARE ? 1024L * NET_Q : 1024;
+    long rest = unit / 2, step = w;
+    short value = 0;
+    int k;
+    for (k = offset < 0 ? offset : 0; k < 256; k++) {
+        if (k > offset && k - offset <= NET_Q) {
+            rest += step;
+            if (NET_SQUARE)
+                step += 2 * (long)w;        /* x * x grows by 2 x - 1 */
+            while (rest >= unit) {
+                rest -= unit;
+                value++;
+            }
+            while (rest < 0) {
+                rest += unit;
+                value--;
+            }
+        }
+        if (k >= 0)
+            net_product[NET_ROW(k)][column] = value;
+    }
 }
 
 void net_init(void)
 {
-    int v, p, s, i, k;
+    int v, p, s, i;
     for (p = 0; p < 16; p++)
         if (KIND(p) >= PAWN && KIND(p) <= KING)
             net_rows[p] = net_in[(KIND(p) - 1 + (COLOUR(p) == WHITE ? 0 : 6)) * 64][0];
@@ -92,11 +112,7 @@ void net_init(void)
             net_square[s] = (u32)(((s + (s & 7)) >> 1) * (int)sizeof net_in[0]);
     for (v = 0; v < 2; v++)
         for (i = 0; i < NET_H; i++)
-            for (k = 0; k < 256; k++) {
-                int x = k - net_offset[i];
-                x = x < 0 ? 0 : x > NET_Q ? NET_Q : x;
-                net_product[NET_ROW(k)][v * NET_H + i] = (short)product(net_weight[v][i], x);
-            }
+            product_column(v * NET_H + i, net_weight[v][i], net_offset[i]);
     for (i = 0; i < RING; i++)
         net_ring[i].key[0] = net_ring[i].key[1] = 0;
 }
