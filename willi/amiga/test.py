@@ -32,6 +32,7 @@ and reads what the program prints:
 Our own code, MIT licence.
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -422,6 +423,10 @@ def main(argv):
     report(sums[-2] == sums[-1], "ponder: the picture is the one drawn afresh")
 
     book_cases(cmd, report)
+    # the level is a limit: no move of a game over it, from the command to the answer, and none ends far below it
+    out = play(cmd, ["book off", "engine none", "time 2"] + ["go"] * (8 if model else 4) + ["quit"])
+    took = [float(t) for t in re.findall(r"(\d+\.\d\d) s\)", out)]
+    report(len(took) >= 4 and max(took) <= 2.0 and min(took) > 1.6, "time: %d moves at 2 s, the longest %.2f s" % (len(took), max(took + [0])))
 
     print("amiga/test.py: %s" % ("all cases pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
