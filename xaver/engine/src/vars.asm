@@ -66,7 +66,7 @@ GFROM   EQU VARS+0      ; generator: from square
 GCODE   EQU VARS+1      ; generator: moving piece
 THRV    EQU VARS+2      ; FTHR: THRT's victim square (VARS+2 was CAPONL, GEN's captures-only switch, until 2026.2)
 MVPUT   EQU VARS+3      ; next free move entry (2)
-UNDOP   EQU VARS+5      ; next free undo record (2)
+UNDOP   EQU VARS+5      ; the last undo record (FUST: the next free one) (2)
 KIL1    EQU VARS+7      ; killer 1 of this node (from, to)
 KIL2    EQU VARS+9      ; killer 2
 ATBY    EQU VARS+11     ; attacking colour for ATTKD
@@ -318,11 +318,13 @@ PKRT    EQU RB + 0E20h  ; FPPK: the run address of ppk.asm (to 4F7Fh at most; th
         IF FUST
 ZKH     EQU RB + 1000h  ; FUST: the keys on the search path, 4 bytes by PLY (0 .. MAXPLY: to 10A3h), for REPS
 UNDO    EQU RB + 10B0h  ; undo records of the callers outside the search (MAKEC), ten of 16 bytes: the PV walk holds
+UNDO0   EQU UNDO        ; (UNDOP with no move made: MAKEC writes there and goes on after it)
 UNDOE   EQU UNDO + 160  ;   nine at most, the root one
         ASSERT  (ZKH & 0FFh) == 0 && ZKH + 4 * (MAXPLY + 1) <= UNDO && (UNDO & 0Fh) == 0
         ELSE
-UNDO    EQU RB + 1000h  ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
-                        ;   makes no move, so UNDOP stays at or below UNDO + 16 x MAXPLY)
+UNDO    EQU RB + 1000h  ; undo records, 16 bytes apart: MAXPLY of them (a node at PLY >= MAXPLY makes no move)
+UNDO0   EQU UNDO - 16   ; UNDOP with no move made: it points at the last record, and MAKE goes on by 16 before it
+                        ;   writes. (Up to 2026.8 it began at UNDO, so the 40th record lay on OVLU's first 14 bytes.)
         ENDIF
         IF FOVL
         IF FUST

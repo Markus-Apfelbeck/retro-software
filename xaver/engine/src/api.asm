@@ -549,7 +549,7 @@ ENG_LEGAL:
         ret     c
         push    hl
         call    MAKEC
-        ld      hl,UNDO                 ; a game move is final: undo records are only for the
+        ld      hl,UNDO0                ; a game move is final: undo records are only for the
         ld      (UNDOP),hl              ; search, so the stack starts empty again
         ld      hl,(NPLY)               ; GAME[NPLY] = from, to, flag
         ld      d,h
@@ -596,7 +596,7 @@ ENG_TAKEBACK:
         push    bc
         push    hl
         call    MAKEC
-        ld      hl,UNDO
+        ld      hl,UNDO0
         ld      (UNDOP),hl
         pop     hl
         inc     hl
