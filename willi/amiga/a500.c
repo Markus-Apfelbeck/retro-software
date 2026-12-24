@@ -1270,7 +1270,7 @@ static int cmd_play(int argc, char **argv)
     }
     drawn = strcmp(argv[1], "board") == 0 && view_open(drawn_rows);
     table_kb = (long)((tt_mask + 1) * 2 * sizeof(TTEntry) / 1024);
-    if (table_kb >= WILLI_TT_KB && strcmp(book, "off") != 0)    /* the last to ask for memory: the program can do without it */
+    if (strcmp(book, "off") != 0)       /* the last to ask for memory: the program can do without it */
         no_book = book_open(book);
     if (!drawn)
         printf("CalcSim Chess Amiga 500 " RELEASE ", engine " ENGINE "\n"
@@ -1284,7 +1284,7 @@ static int cmd_play(int argc, char **argv)
         engine_move(0);
     if (table_kb < WILLI_TT_KB || no_book != BOOK_OPEN) {
         if (table_kb < WILLI_TT_KB)
-            sprintf(line, text(TXT_SMALL_TABLE), table_kb, (long)WILLI_TT_KB);
+            sprintf(line, text(no_book == BOOK_OPEN ? TXT_SMALL_TABLE : TXT_SMALL_NO_BOOK), table_kb, (long)WILLI_TT_KB);
         else
             strcpy(line, text(no_book == BOOK_NONE ? TXT_BOOK_NONE : no_book == BOOK_BAD ? TXT_BOOK_BAD : TXT_BOOK_MEMORY));
         say(line);

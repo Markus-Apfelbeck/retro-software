@@ -23,8 +23,8 @@
  * Every word of it stands at an even address: GCC 14 for the 68000 reads two neighbouring bytes as one word,
  * and at an odd address the 68000 answers that with an address error.
  *
- * In memory the part after the header lies in pages of 2 KB, taken one by one: beside the screen and the table an A500 has
- * enough free memory for the book, but with KickSlopStart only in pieces of up to 11 KB.
+ * In memory the part after the header lies in pages of 512 bytes, taken four at a time or one by one: beside the screen and the table an A500
+ * has enough free memory for the book, but with KickSlopStart and two disk drives only in pieces of up to 7.5 KB.
  *
  * It takes its memory last, after the screen and the table. Without the file, or without room for it, the
  * program plays without a book and says so (a500.c, cmd_play()).
@@ -50,7 +50,7 @@
 #define MOST 10000                      /* positions, and moves, a book may have */
 #define BOOK_LAST 20                    /* the longest line of the book ends before this move of a game */
 
-#define PAGE 2048                       /* even, so that no word lies across two pages */
+#define PAGE 512                        /* even, so that no word lies across two pages; small, for memory in many pieces */
 #define PAGES ((int)((BOOK_BYTES - HEADER + PAGE - 1) / PAGE))
 static const unsigned char *page[PAGES];        /* the file after its header; the first is 0 without a book */
 static int book_n, book_positions;
@@ -154,6 +154,11 @@ static void room_give(unsigned char *p, long n) { (void)n; free(p); }
 static long questions(long window) { return window; }
 #endif
 
+/* KickSlopStart gives a few pieces of 2 KB with less loss than many of 512 bytes, so four pages are taken as one
+ * piece as long as there is one. */
+#define BLOCK 4
+static unsigned char whole[PAGES / BLOCK + 1];  /* this block of pages is one piece */
+
 static long page_size(long rest) { return rest < PAGE ? rest : PAGE; }
 
 static int read_all(File f, unsigned char *to, long n)
@@ -177,10 +182,16 @@ static int read_book(File f)
     if (!read_all(f, head, HEADER) || (rest = book_bytes(head)) == 0)
         return BOOK_BAD;
     for (i = 0; rest > 0; i++, rest -= PAGE) {
-        unsigned char *p = room_take(PAGE);
+        unsigned char *p;
+        if (i % BLOCK == 0)
+            whole[i / BLOCK] = rest > (BLOCK - 1) * PAGE && (page[i] = room_take(BLOCK * PAGE)) != 0;
+        if (!whole[i / BLOCK])
+            page[i] = room_take(PAGE);
+        else if (i % BLOCK)
+            page[i] = page[i - 1] + PAGE;
+        p = (unsigned char *)page[i];
         if (!p)
             return BOOK_NO_ROOM;
-        page[i] = p;
         if (!read_all(f, p, page_size(rest)))
             return BOOK_BAD;
         is = book_sum(p, page_size(rest), &sum);
@@ -212,8 +223,8 @@ void book_close(void)
 {
     int i;
     for (i = 0; i < PAGES; i++) {
-        if (page[i])
-            room_give((unsigned char *)page[i], PAGE);
+        if (page[i] && (!whole[i / BLOCK] || i % BLOCK == 0))
+            room_give((unsigned char *)page[i], whole[i / BLOCK] ? BLOCK * PAGE : PAGE);
         page[i] = 0;
     }
     book_n = 0;
