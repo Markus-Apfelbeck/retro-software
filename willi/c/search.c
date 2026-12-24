@@ -1489,6 +1489,28 @@ static int prune_quiets(Board *b, u32 *moves, int *scores, int n, const Threats 
 
 /* ---- the main search ---- */
 
+/* The root's moves (T_ROOT): from the second iteration on the best move first and the others by the nodes that their
+ * trees took in the iteration before: a move that is hard to refute has a large tree, and of the moves that an unfinished
+ * iteration still reaches these are the ones that may take the best move's place. */
+static struct { u32 move; u32 nodes; } root_list[MAX_MOVES];
+static int root_moves;
+
+static void root_sort(u32 best)
+{
+    int i, j;
+    for (i = 0; i < root_moves; i++)
+        if (root_list[i].move == best)
+            root_list[i].nodes = 0xffffffffu;
+    for (i = 1; i < root_moves; i++) {
+        u32 m = root_list[i].move, n = root_list[i].nodes;
+        for (j = i; j > 0 && root_list[j - 1].nodes < n; j--)
+            root_list[j] = root_list[j - 1];
+        root_list[j].move = m, root_list[j].nodes = n;
+    }
+    for (i = 0; i < root_moves; i++)
+        root_list[i].nodes = 0;
+}
+
 #ifdef WILLI_CLOCKS
 /* The reductions from T_LMRA (the constant, in hundredths) and T_LMRB (the divisor, in hundredths), the table's own form
  * (tools/gen_lmr.py); made again when either has changed. */
@@ -1720,9 +1742,9 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      * [^anmp]: E. A. Heinz, "Adaptive Null-Move Pruning", ICCA Journal 22/3 (1999), 123-132.
      */
     if (OPT.nullmove && !is_pv && !incheck && do_null && ply > 0 && depth >= T_NULLD
-        && eval >= beta && has_nonpawn(b, b->side)
+        && eval >= beta + T_NULLM && has_nonpawn(b, b->side)
         && !(OPT.gated_verify && tthit && hit.bound == TT_UPPER && hit.score < beta)) {
-        int R = OPT.stronger_reductions ? T_NULLR + depth / 4 + (eval - beta >= 400 ? 2 : eval - beta >= 200) : 3;
+        int R = OPT.stronger_reductions ? T_NULLR + depth / 4 + (eval - beta >= 2 * T_NULLE ? 2 : eval - beta >= T_NULLE) : 3;
         make_null(b);
         pd[ply].move = 0;
         pd[ply + 1].best = 0;       /* a child that drops into the quiescence leaves no move */
@@ -1768,7 +1790,9 @@ research:
     rest_pruned = 0;
     best = -INF;
     bestmove = 0;
-    for (n = 0, legal = 0; (mv = next_move(&pk, b)) != 0; ) {
+    for (n = 0, legal = 0; (mv = T_ROOT && ply == 0 && root_depth > 2 ? (n < root_moves ? root_list[n].move : 0)
+                                               : next_move(&pk, b)) != 0; ) {
+        u64 nodes_before = nodes;
         u32 m = mv;
         int is_cap, is_promo, checks, quiet, new_depth, r = 0, special, hist = 0;
         WORK(W_MOVES, 1);
@@ -1776,7 +1800,7 @@ research:
         is_cap = (M_FLAGS(m) & F_CAPTURE) != 0;
         is_promo = M_PROMO(m) != 0;
         quiet = !is_cap && !is_promo;
-        special = pk.special;                       /* table move, good capture, killer, countermove */
+        special = T_ROOT && ply == 0 && root_depth > 2 ? n == 1 : pk.special;   /* table move, good capture, killer, countermove */
         checks = gives_check(b, m);
 
         /* Only a quiet, non-checking move out of check can be pruned or reduced; for such a
@@ -1888,6 +1912,12 @@ research:
             }
         }
         unmake_move(b);
+        if (T_ROOT && ply == 0) {
+            int k;
+            for (k = 0; k < root_moves && root_list[k].move != m; k++) ;
+            if (k < root_moves)
+                root_list[k].nodes += (u32)(nodes - nodes_before);
+        }
         if (stop)
             return 0;
         if (quiet)
@@ -2107,6 +2137,11 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
         }
         best = moves[0];            /* never return without a legal move */
         only_move = n == 1;
+        if (T_ROOT) {
+            for (i = 0; i < n; i++)
+                root_list[i].move = moves[i], root_list[i].nodes = 0;
+            root_moves = n;
+        }
     }
     if (search_options.time_bank && (lim->movetime_ms || lim->max_nodes)) {
         level = lim->max_nodes ? (long)lim->max_nodes : lim->movetime_ms;
@@ -2116,6 +2151,8 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     for (depth = 1; depth <= maxd; depth++) {
         int alpha = -INF, beta = INF, delta = T_ASP;
         root_depth = depth;
+        if (T_ROOT && depth > 1)
+            root_sort(best);
         root_raised = 0;
         seldepth = 0;
         if (OPT.aspiration && depth >= 4 && prev > -MATE_BOUND && prev < MATE_BOUND) {

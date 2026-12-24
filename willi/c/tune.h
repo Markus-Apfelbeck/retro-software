@@ -22,6 +22,9 @@ TUNE2(T_RAZ, 250, 165)       /* razoring: margin a ply */
 TUNE(T_RAZD, 2)         /* ... its reach */
 TUNE(T_IIR, 0)          /* no table move at this depth or more: one ply less (0: none) */
 TUNE(T_NULLR, 3)        /* null move: the least reduction (StrongerReductions) */
+TUNE(T_NULLM, 0)        /* ... with the evaluation at least this above beta */
+TUNE(T_NULLE, 200)      /* ... one ply more for each of these above beta, two at most */
+TUNE(T_ROOT, 0)         /* 1: the root's moves by the size of their trees in the iteration before */
 TUNE(T_NULLD, 2)        /* ... from this depth on */
 TUNE(T_GVD, 8)          /* GatedVerify: verified from this depth on, */
 TUNE(T_GVU, 5)          /* ... or with at most this non-pawn material in pawns */
