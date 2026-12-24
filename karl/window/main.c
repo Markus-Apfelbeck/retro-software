@@ -161,6 +161,10 @@ static void show_thinking(const char *line)
     char moves[300], s[420], score[40];
     int sign = game_board()->side == WHITE ? 1 : -1, v;
 
+    if (!strcmp(line, "info string book"))      /* these two moves come without a search to tell of */
+        say(thinking_text, "Opening book");
+    else if (!strcmp(line, "info string skill"))
+        say(thinking_text, "Weaker play");
     if (!pv || !depth || (!cp && !mate))
         return;
     if (mate) {
@@ -208,6 +212,9 @@ static int start_karl(void)             /* 0: he does not start */
         o += sprintf(o, "%s %s", i ? "" : " moves", m);
     }
     engine_say(text);
+    wsprintfA(go, "setoption name Skill value %d", options.skill ? SKILLS + 1 - options.skill : 0);
+    engine_say(go);
+    engine_say(options.book ? "setoption name OwnBook value true" : "setoption name OwnBook value false");
     if (levels[options.level].move)
         wsprintfA(go, "go movetime %d", (int)levels[options.level].move);
     else
@@ -378,6 +385,8 @@ static void menu_state(HMENU m)
 {
     CheckMenuRadioItem(m, CM_SIDE_WHITE, CM_SIDE_BOTH, CM_SIDE_WHITE + options.player, MF_BYCOMMAND);
     CheckMenuRadioItem(m, CM_LEVEL, CM_LEVEL + LEVELS - 1, CM_LEVEL + options.level, MF_BYCOMMAND);
+    CheckMenuRadioItem(m, CM_SKILL, CM_SKILL + SKILLS, CM_SKILL + options.skill, MF_BYCOMMAND);
+    CheckMenuItem(m, CM_BOOK, options.book ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(m, CM_THINKING, options.thinking ? MF_CHECKED : MF_UNCHECKED);
     EnableMenuItem(m, CM_NOW, thinking ? MF_ENABLED : MF_GRAYED);
     EnableMenuItem(m, CM_BACK, game_count() ? MF_ENABLED : MF_GRAYED);
@@ -397,7 +406,12 @@ static void command(int c)
         show_clocks();
         return;
     }
+    if (c >= CM_SKILL && c <= CM_SKILL + SKILLS) {
+        options.skill = c - CM_SKILL;           /* from the next move on */
+        return;
+    }
     switch (c) {
+    case CM_BOOK: options.book = !options.book; break;
     case CM_NEW: new_game(); break;
     case CM_OPEN:
         if (file_open(window, text, sizeof text))
@@ -612,6 +626,8 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
         options.player = WHITE;
     if (options.level < 0 || options.level >= LEVELS)
         options.level = 1;
+    if (options.skill < 0 || options.skill > SKILLS)
+        options.skill = 0;
     game_new();
     board_register(self);
     ZeroMemory(&c, sizeof c);

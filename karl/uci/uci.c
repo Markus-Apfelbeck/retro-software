@@ -199,7 +199,8 @@ static void go(Board *b, const char *line)
 
     endless = strstr(line, "infinite") != 0;
     if ((own_book || skill) && !endless) {
-        u32 x = chance(), m = own_book ? book_move(b, x) : 0, moves[MAX_MOVES];
+        /* the weaker half plays without the book: good openings and then its own moves would be two players */
+        u32 x = chance(), m = own_book && (!skill || skill > SKILLS / 2) ? book_move(b, x) : 0, moves[MAX_MOVES];
         const char *how = "book";
         if (!m && skill && gen_legal(b, moves))
             how = "skill", m = skill_move(b, skill, x);

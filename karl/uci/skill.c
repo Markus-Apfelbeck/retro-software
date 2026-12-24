@@ -19,7 +19,7 @@
 #include "skill.h"
 
 static const struct { int depth, error; } skills[SKILLS + 1] = {
-    { 0, 0 }, { 1, 600 }, { 1, 300 }, { 1, 140 }, { 2, 80 }, { 3, 40 }
+    { 0, 0 }, { 1, 600 }, { 1, 430 }, { 1, 300 }, { 1, 200 }, { 1, 110 }, { 2, 130 }, { 2, 70 }, { 3, 50 }
 };
 
 /* Marsaglia's xorshift for words of 32 bits (Journal of Statistical Software 8, no. 14, 2003), the triple 13, 17, 5 */

@@ -68,6 +68,20 @@ BEGIN
         MENUITEM "5 Minutes a &Game", CM_LEVEL + 5
         MENUITEM "30 Minutes a G&ame", CM_LEVEL + 6
         MENUITEM "2 &Hours a Game", CM_LEVEL + 7
+        MENUITEM SEPARATOR
+        POPUP "&Weaker Play"
+        BEGIN
+            MENUITEM "&Full Strength", CM_SKILL + 0
+            MENUITEM "&1 (a little weaker)", CM_SKILL + 1
+            MENUITEM "&2", CM_SKILL + 2
+            MENUITEM "&3", CM_SKILL + 3
+            MENUITEM "&4", CM_SKILL + 4
+            MENUITEM "&5", CM_SKILL + 5
+            MENUITEM "&6", CM_SKILL + 6
+            MENUITEM "&7", CM_SKILL + 7
+            MENUITEM "&8 (weakest)", CM_SKILL + 8
+        END
+        MENUITEM "&Opening Book", CM_BOOK
     END
     POPUP "&View"
     BEGIN

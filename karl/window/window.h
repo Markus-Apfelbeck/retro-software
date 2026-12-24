@@ -26,8 +26,11 @@
 #define CM_LEVEL 130                    /* and the next numbers */
 #define CM_FLIP 140
 #define CM_THINKING 141
+#define CM_BOOK 142
 #define CM_ABOUT 150
 #define CM_PROMOTE 160                  /* + the kind */
+#define CM_SKILL 170                    /* + how much weaker Karl plays: 0 full strength, SKILLS the weakest */
+#define SKILLS 8                        /* as in uci/skill.h */
 
 #ifndef RC_INVOKED
 void draw_piece(HDC dc, int piece, int x, int y, int square);
@@ -57,7 +60,8 @@ int clipboard_get(HWND window, char *text, int size);
 typedef struct {
     int x, y, width, height, largest;   /* the window */
     int player;                         /* WHITE, BLACK, or 2: two players */
-    int level, thinking, set;
+    int level, thinking, skill, book;
+    int set;                            /* the place is known; not in the registry */
 } Settings;
 void settings_read(Settings *s);
 void settings_write(const Settings *s);
