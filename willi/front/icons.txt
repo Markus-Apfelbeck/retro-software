@@ -1,0 +1,51 @@
+# The captured men in the side panel, 8 x 9: own drawings. "#" outline, "o" body.
+= pawn
+........
+..###...
+.#ooo#..
+.#ooo#..
+..#o#...
+.#ooo#..
+#ooooo#.
+#######.
+........
+= knight
+..#.....
+.#o###..
+#ooooo#.
+#o##oo#.
+.#.#oo#.
+..#ooo#.
+.#oooo#.
+#######.
+........
+= bishop
+...#....
+..#o#...
+.#oo##..
+.#o#o#..
+.#ooo#..
+..#o#...
+#ooooo#.
+#######.
+........
+= rook
+.#.#.#..
+#o#o#o#.
+#ooooo#.
+.#ooo#..
+.#ooo#..
+.#ooo#..
+#ooooo#.
+#######.
+........
+= queen
+#..#..#.
+o#.o.#o.
+#o#o#o#.
+#ooooo#.
+.#ooo#..
+..#o#...
+#ooooo#.
+#######.
+........

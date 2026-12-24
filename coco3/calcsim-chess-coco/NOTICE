@@ -1,0 +1,31 @@
+CalcSim Chess CoCo 2026.2: notice on its parts and their terms
+
+1. The program and the engine
+
+   The source (../../franz), the assembler (../../tools/asm6309) and the documents are the project's own work, MIT (LICENSE). The
+   engine Franz takes its search and its evaluation from LEO, the project's 6502 engine (../../leo), which is derived from
+   MicroChess, Copyright 1976 Peter Jennings, benlo.com. Peter Jennings has given the project his consent to use MicroChess and
+   its derivations.
+
+2. The evaluation's numbers
+
+   They are LEO's as of LEO VII.4. The piece-square tables were fitted by the project's tuner on positions from its own games, labelled by
+   Stockfish 19 run as a black box; the tables the engine started from were Tomasz Michniewski's "Simplified Evaluation Function"
+   values as published on the Chess Programming Wiki (../../leo/NOTICE). The weights of the tables made at the root were fitted by
+   least squares on quiet middle-game positions of the project's own games (../../franz/c/roottab.c).
+
+3. The figurines and the font
+
+   The pieces are the figurines of CalcSim Chess C64, the font is CalcSim Chess NES's; both were drawn for the project
+   (../../nes/calcsim-chess-nes/NOTICE, section 4).
+
+4. The machine
+
+   The program was written from Tandy's "Service Manual, Color Computer 3" and "Color Computer Disk System", Hitachi's and Motorola's
+   data sheets, and the published descriptions of the HD6309 that ../../tools/asm6309/README.md names. What the manuals leave open about
+   the files of SAVEM and SAVE was measured on the output of Disk Extended Color BASIC 1.1. No code of Tandy's or Microsoft's ROMs is in
+   the program or was read for it; the disk version calls the disk ROM through the routine that Tandy's manual describes.
+
+5. What is not here
+
+   No ROM of any machine, and no code or data of any other chess program.

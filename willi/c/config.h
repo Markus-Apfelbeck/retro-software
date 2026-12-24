@@ -42,11 +42,15 @@
  *                   out or makes smaller are left out or smaller in the build as well:
  *   WILLI_CONTHIST  1: the continuation history's table (1,179,648 bytes) is in the build.
  *                   Default: not WILLI_SMALL.
+ *   WILLI_PV_MOVES      the moves kept of each principal variation: all (130), or 16 on the
+ *                       68000 and 68010 (8,320 bytes instead of 34,060)
  *   WILLI_PAWN_ENTRIES  the pawn table's entries (a power of two; 38 bytes each): 16,384, or
  *                   1,024 when WILLI_SMALL. The pawn table caches values computed from the
  *                   pawns alone and keyed by all 64 bits of their key, so its size changes the
  *                   time a node takes, never a node.
  *
+ *   WILLI_NET       0: a build without the network (c/net.c, about 200 KB of tables), for a machine
+ *                   with 512 KB, linked without net.s; the option Net is not there. Default: 1.
  *   WILLI_POLL      the nodes between two looks at the clock and the stop request (a power of
  *                   two): 1,024, or 32 when WILLI_SMALL. A 68000 at 7 MHz searches about 280
  *                   nodes a second from the opening position, so 1,024 nodes are 3.7 s, and a
@@ -109,11 +113,21 @@
 #ifndef WILLI_CONTHIST
 #define WILLI_CONTHIST (!WILLI_SMALL)
 #endif
+#ifndef WILLI_NET
+#define WILLI_NET 1
+#endif
 #ifndef WILLI_POLL
 #if WILLI_SMALL
 #define WILLI_POLL 32
 #else
 #define WILLI_POLL 1024
+#endif
+#endif
+#ifndef WILLI_PV_MOVES
+#if WILLI_SMALL
+#define WILLI_PV_MOVES 16
+#else
+#define WILLI_PV_MOVES 130
 #endif
 #endif
 #ifndef WILLI_PAWN_ENTRIES

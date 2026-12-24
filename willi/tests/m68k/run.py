@@ -45,7 +45,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WILLI = os.path.dirname(os.path.dirname(HERE))
-CORE = ["board", "movegen", "see", "eval", "eval_tuned", "kpk_data", "tt", "search", "perft"]
+CORE = ["board", "movegen", "see", "eval", "eval_tuned", "net", "kpk_data", "tt", "search", "perft"]
 VERIFY_FENS = [
     "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
     "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
@@ -55,13 +55,24 @@ VERIFY_FENS = [
 # GCC 14 merges neighbouring byte stores into one word store even at an odd offset when it
 # compiles for the 68000 (the pawn table's npass[] at offset 19), which the 68000 answers with an
 # address error; -fno-store-merging keeps the stores as written.
+# The options of the A500 program (amiga/a500.c), as identity.c sets them with -DWILLI_A500_OPTIONS. A target that names
+# them under "host" is compared with the host's bench under the same options.
+A500 = ["Profile=light", "HashKB=256", "QSearchTT=true", "TTEval=true", "GradedThreats=true", "SecondFit=true",
+        "Razoring=true", "Net=true", "NetMargins=true"]
 TARGETS = {
     "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000", "version": "Willi II.1 light"},
     "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.3"},
     "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi III.3"},
     "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III.3"},
-    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64"], "set": "68000",
+    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64", "-DWILLI_NET=0", "-ffunction-sections",
+                             "-fdata-sections"], "set": "68000", "gc": True,
                    "version": "Willi II.1 light", "table": "HashKB=64", "variants": ["asm"]},
+    "68000-a500": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+                   "set": "68000", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
+    "68030-a500": {"flags": ["-m68030", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+                   "set": "68020-030", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
+    "68040-a500": {"flags": ["-m68040", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+                   "set": "68020-040", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
     "68000-willi1": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX", "-DWILLI_PROFILE=0"], "set": "68000",
                      "version": "Willi I", "variants": ["check"]},
     "68030-willi1": {"flags": ["-m68030", "-DWILLI_PROFILE=0"], "set": "68020-030", "version": "Willi I",
@@ -71,9 +82,14 @@ TARGETS = {
 }
 RUNS = [("68000", "68000"), ("68010", "68000"), ("68020", "68020"), ("68030", "68030"), ("68040", "68040")]
 EXTRA = [("68000", "68000-512k", "asm", ["bench", "4", "mem"], "512k"),
+         ("68000", "68000-a500", "check", ["bench", "4"], None),
+         ("68030", "68030-a500", "check", ["bench", "4"], None),
+         ("68040", "68040-a500", "check", ["bench", "4"], None),
          ("68000", "68000-willi1", "check", ["bench", "4"], None),
          ("68030", "68030-willi1", "check", ["bench", "4"], None),
          ("68040", "68040-willi1", "check", ["bench", "4"], None)]
+EVALTEST = ["68000", "68030", "68040"]     # evaltest.c: the evaluation routine beside its C on random boards
+EVAL_POSITIONS = "250"                     # a class (four) and fit (two), each under four option settings
 COMMON = ["-O2", "-ffreestanding", "-nostdinc", "-isystem", os.path.join(HERE, "inc"),
           "-fleading-underscore", "-fno-pic", "-fno-pie", "-Wall", "-Wno-unused-function"]
 VARIANTS = {"c": [], "check": ["-DASM68K", "-DASM68K_CHECK"], "asm": ["-DASM68K"]}
@@ -113,6 +129,8 @@ def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None,
     if variant != "c":
         sdir = os.path.join(WILLI, "m68k", t["set"])
         for s in sorted(os.listdir(sdir)):
+            if s == "net.s" and "-DWILLI_NET=0" in flags:
+                continue                  # the network's routines, beside a c/net.c without the network
             src = os.path.join(sdir, s)
             if t["set"] == "68000":       # D-NIX syntax: the register lists rewritten for GNU as
                 text = sh([sys.executable, "-I", "-B", os.path.join(WILLI, "m68k", "gen", "dnix2gas.py"), src])
@@ -124,7 +142,8 @@ def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None,
             objs.append(o)
     elf = d + ".elf"
     sh([cc] + flags[:1] + ["-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
-                                "-Wl,-N,--build-id=none,--no-warn-rwx-segments", "-o", elf] + objs)
+                                "-Wl,%s-N,--build-id=none,--no-warn-rwx-segments"
+                                % ("--gc-sections," if t.get("gc") else ""), "-o", elf] + objs)
     return elf
 
 
@@ -149,6 +168,9 @@ def main():
 
     def want_bench(target, depth):
         t = TARGETS[target]
+        if "host" in t:
+            w = sh([a.host, "bench", str(depth)] + t["host"]).split("bench total")[1].split()
+            return int(w[2]), w[4]
         for b in spec[t["version"]]["bench"]:
             if b["options"] == [t.get("table", "Hash=1")] and b.get("depth") == depth:
                 return b["nodes"], b["signature"]
@@ -161,6 +183,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         elfs = {(t, v): pool.submit(build, a.cc, a.out, t, v) for t in TARGETS
                 for v in TARGETS[t].get("variants", VARIANTS)}
+        evals = {t: pool.submit(build, a.cc, a.out, t, "asm", mains=[os.path.join(HERE, "evaltest.c")],
+                                name=t + "-evaltest") for t in EVALTEST}
         elfs = {k: f.result() for k, f in elfs.items()}
 
         jobs = []                        # (cpu, target, variant, args, ram)
@@ -172,7 +196,9 @@ def main():
             jobs.append((cpu, target, "asm", ["verify", "2"], None))
         jobs += EXTRA
         futures = [(j, pool.submit(run, a.runner, j[0], elfs[(j[1], j[2])], j[3], j[4])) for j in jobs]
+        evals = {t: pool.submit(run, a.runner, t, f.result(), [EVAL_POSITIONS]) for t, f in evals.items()}
         results = [(j, f.result()) for j, f in futures]
+        evals = {t: f.result() for t, f in evals.items()}
 
     fails = 0
     clocks = {}
@@ -203,6 +229,12 @@ def main():
             fails += 1
             if err.strip():
                 print("    " + err.strip().replace("\n", "\n    "))
+
+    for t, (code, out, err, stats) in evals.items():
+        ok = code == 0 and out.endswith("evaltest: all equal\n")
+        print("%s %s evaluate on random boards, %s a class: %s"
+              % ("PASS" if ok else "FAIL", t, EVAL_POSITIONS, "equal to the C" if ok else (out + err).strip()))
+        fails += not ok
 
     print("clocks a node of the searches, bench d4 (reported, not checked):")
     for cpu, model in (("68000", "exact"), ("68010", "exact"), ("68020", "cost model, instruction cache"),

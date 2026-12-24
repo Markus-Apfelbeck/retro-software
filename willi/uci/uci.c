@@ -22,6 +22,7 @@
 #include "movegen.h"
 #include "search.h"
 #include "eval.h"
+#include "net.h"
 #include "tt.h"
 #include "uci.h"
 
@@ -63,6 +64,8 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "GatedVerify", &search_options.gated_verify },
     { "GradedThreats", &search_options.graded_threats },
     { "Razoring", &search_options.razoring },
+    { "TimeBank", &search_options.time_bank },
+    { "NetMargins", &search_options.net_margins },
     { "PawnEndings", &eval_pawn_endings },
     { "KPK", &eval_kpk },
     { "BishopPair", &eval_bishop_pair },
@@ -73,13 +76,50 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "PieceTerms", &eval_piece_terms },
     { "TunedEval", &eval_tuned },
     { "SecondFit", &eval_second_fit },
+#if WILLI_NET
+    { "Net", &eval_net },
+#endif
     { 0, 0 }
 };
+
+#ifdef WILLI_TUNE
+/* The search's constants by name (c/tune.h), and the clock model's weights (search.c) as W_0, W_1, ... */
+#define TUNE(name, value) extern int name;
+#define TUNE2(name, value, net) extern int name;
+#include "tune.h"
+#undef TUNE
+#undef TUNE2
+#define TUNE(name, value) { #name, &name, value, value },
+#define TUNE2(name, value, net) { #name, &name, value, net },
+static struct { const char *name; int *v, hand, net; } tune_table[] = {
+#include "tune.h"
+    { 0, 0, 0, 0 }
+};
+#undef TUNE
+#undef TUNE2
+#ifdef WILLI_CLOCKS
+extern long work_clocks[];
+extern unsigned long work_counts[];
+#endif
+#endif
 
 /* One UCI option by name; also used by the command line (main.c: bench with options). */
 int uci_set_option(const char *name, const char *value)
 {
     int i;
+#ifdef WILLI_TUNE
+    for (i = 0; tune_table[i].name; i++)
+        if (strcmp(name, tune_table[i].name) == 0) {
+            *tune_table[i].v = atoi(value);
+            return 0;
+        }
+#ifdef WILLI_CLOCKS
+    if (strncmp(name, "W_", 2) == 0) {
+        work_clocks[atoi(name + 2)] = atol(value);
+        return 0;
+    }
+#endif
+#endif
     if (strcmp(name, "LazyMargin") == 0) {     /* LazyEval's margin in centipawns */
         lazy_margin = atoi(value) > 0 ? atoi(value) : 1;
         return 0;
@@ -102,6 +142,14 @@ int uci_set_option(const char *name, const char *value)
     for (i = 0; option_table[i].name; i++)
         if (strcmp(name, option_table[i].name) == 0) {
             *option_table[i].flag = strcmp(value, "true") == 0;
+#ifdef WILLI_TUNE
+            if (option_table[i].flag == &search_options.net_margins) {
+                int k;                  /* every constant of c/tune.h at once; a T_ option after it changes one */
+                for (k = 0; tune_table[k].name; k++)
+                    if (tune_table[k].hand != tune_table[k].net)
+                        *tune_table[k].v = search_options.net_margins ? tune_table[k].net : tune_table[k].hand;
+            }
+#endif
             if (option_table[i].flag == &eval_tuned || option_table[i].flag == &eval_second_fit)
                 eval_use_tuned(eval_tuned);     /* weights, tables and pawn table at once */
             if (option_table[i].flag == &eval_pawn_structure)
@@ -189,6 +237,15 @@ static void go(Board *b, const char *line)
         lim.max_depth = 64;         /* "go infinite" or a bare "go": a limit is needed */
 
     think(b, &lim, &res);
+#ifdef WILLI_CLOCKS
+    if (T_SHOW) {
+        int i;
+        printf("info string nodes %ld work", (long)res.nodes);
+        for (i = 0; i < 14; i++)
+            printf(" %lu", work_counts[i]);
+        printf("\n");
+    }
+#endif
     move_to_uci(res.best, mv);
     if (res.ponder) {
         move_to_uci(res.ponder, pm);

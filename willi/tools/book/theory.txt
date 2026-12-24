@@ -1,0 +1,113 @@
+# The openings a player is likely to meet: names and moves of general opening theory, written down for
+# this book. They only say which replies of the opponent the book prepares for; every move the book
+# itself plays is chosen and checked by Stockfish 19 (makebook.py). One line each, "name: moves".
+Ruy Lopez, closed: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2 c5 d4
+Ruy Lopez, Breyer: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7
+Ruy Lopez, Berlin: e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8
+Ruy Lopez, Berlin with d3: e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Bc5 c3 O-O
+Ruy Lopez, Open: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3
+Ruy Lopez, Exchange: e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O f6 d4 exd4 Nxd4 c5
+Ruy Lopez, Steinitz deferred: e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 c3 Bd7 d4
+Ruy Lopez, Classical: e4 e5 Nf3 Nc6 Bb5 Bc5 c3 Nf6 d4
+Ruy Lopez, Bird: e4 e5 Nf3 Nc6 Bb5 Nd4 Nxd4 exd4 O-O c6
+Italian, quiet: e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1 a6 Bb3 Ba7
+Italian, centre: e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Bxd2+ Nbxd2 d5 exd5 Nxd5
+Two Knights, quiet: e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7 O-O O-O Re1 d6 c3
+Two Knights, main line: e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4 Ne5
+Scotch: e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4
+Scotch, Classical: e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3 Nge7 Bc4
+Four Knights: e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Bb4 O-O O-O d3 d6 Bg5
+Four Knights, Scotch: e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nxd4 Bb4 Nxc6 bxc6 Bd3 d5 exd5 cxd5 O-O O-O
+Petroff: e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7
+Petroff, 3 d4: e4 e5 Nf3 Nf6 d4 Nxe4 Bd3 d5 Nxe5 Nd7
+Philidor: e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O
+Vienna: e4 e5 Nc3 Nf6 g3 d5 exd5 Nxd5 Bg2
+Bishop's Opening: e4 e5 Bc4 Nf6 d3 c6 Nf3 d5 Bb3 Bd6
+Sicilian, Najdorf 6 Bg5: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Be7 Qf3 Qc7 O-O-O Nbd7
+Sicilian, Najdorf 6 Be3: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O
+Sicilian, Najdorf 6 Be2: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5 Nb3 Be7 O-O O-O
+Sicilian, Najdorf 6 Bc4: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bc4 e6 Bb3 b5 O-O Be7
+Sicilian, Dragon: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7 f3 O-O Qd2 Nc6 Bc4 Bd7 O-O-O
+Sicilian, Scheveningen: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 e6 Be2 Be7 O-O O-O
+Sicilian, Classical: e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bg5 e6 Qd2 a6 O-O-O
+Sicilian, Sveshnikov: e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5 d6 Bg5 a6 Na3 b5 Nd5 Be7
+Sicilian, Accelerated Dragon: e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 c4 Bg7 Be3 Nf6 Nc3 O-O
+Sicilian, Kan: e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 Nf6 O-O Qc7
+Sicilian, Taimanov: e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 Be3 a6
+Sicilian, Four Knights: e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Nxc6 bxc6 e5 Nd5 Ne4
+Sicilian, Rossolimo: e4 c5 Nf3 Nc6 Bb5 g6 O-O Bg7 Re1 e5
+Sicilian, Moscow: e4 c5 Nf3 d6 Bb5+ Bd7 Bxd7+ Qxd7 O-O Nc6 c3 Nf6
+Sicilian, 2 c3: e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6
+Sicilian, 2 c3 d5: e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 e6
+Sicilian, Closed: e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6
+French, Winawer: e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Qg4 O-O Bd3
+French, Classical: e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5
+French, Steinitz: e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3 Nc6 Be3
+French, Tarrasch: e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6
+French, Tarrasch 3 c5: e4 e6 d4 d5 Nd2 c5 exd5 exd5 Ngf3 Nc6 Bb5 Bd6
+French, Advance: e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 c4
+French, Exchange: e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O
+French, Rubinstein: e4 e6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Nf3 Ngf6
+Caro-Kann, Classical: e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7
+Caro-Kann, Advance: e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 Be3
+Caro-Kann, Advance c5: e4 c6 d4 d5 e5 c5 dxc5 Nc6
+Caro-Kann, Exchange: e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4
+Caro-Kann, Panov: e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6 Nf3 Be7
+Caro-Kann, Two Knights: e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3
+Caro-Kann, Tartakower: e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Nxf6+ exf6
+Pirc: e4 d6 d4 Nf6 Nc3 g6 f4 Bg7 Nf3 O-O Bd3
+Pirc, quiet: e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O
+Modern: e4 g6 d4 Bg7 Nc3 d6 Be3 a6
+Scandinavian: e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5
+Scandinavian, Qd6: e4 d5 exd5 Qxd5 Nc3 Qd6 d4 Nf6 Nf3 a6
+Scandinavian, Nf6: e4 d5 exd5 Nf6 d4 Nxd5 Nf3 g6 c4 Nb6
+Alekhine: e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6
+Alekhine, Four Pawns: e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4 dxe5 fxe5 Nc6
+Nimzowitsch: e4 Nc6 Nf3 d5 exd5 Qxd5 Nc3
+Owen: e4 b6 d4 Bb7 Bd3 e6 Nf3 c5
+Queen's Gambit Declined: d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6
+QGD, Exchange: d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6 Bd3 Nbd7
+QGD, Bf4: d4 d5 c4 e6 Nc3 Nf6 Nf3 Be7 Bf4 O-O e3 c5
+QGD, Ragozin: d4 d5 c4 e6 Nc3 Nf6 Nf3 Bb4 cxd5 exd5 Bg5
+Semi-Tarrasch: d4 d5 c4 e6 Nc3 Nf6 Nf3 c5 cxd5 Nxd5 e4 Nxc3 bxc3 cxd4 cxd4
+Tarrasch: d4 d5 c4 e6 Nc3 c5 cxd5 exd5 Nf3 Nc6 g3 Nf6 Bg2 Be7
+Slav: d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4
+Slav, Exchange: d4 d5 c4 c6 cxd5 cxd5 Nc3 Nf6 Bf4 Nc6 e3 Bf5
+Slav, a6: d4 d5 c4 c6 Nf3 Nf6 Nc3 a6 e3 b5
+Semi-Slav, Meran: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5 Bd3 Bb7
+Semi-Slav, Bg5: d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 h6 Bxf6 Qxf6 e3 Nd7
+Catalan: d4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6
+Nimzo-Indian, e3: d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O
+Nimzo-Indian, Qc2: d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3+ Qxc3 d5 Nf3
+Queen's Indian: d4 Nf6 c4 e6 Nf3 b6 g3 Ba6 b3 Bb4+ Bd2 Be7
+Bogo-Indian: d4 Nf6 c4 e6 Nf3 Bb4+ Bd2 Qe7 g3 Nc6
+King's Indian, Classical: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7
+King's Indian, Saemisch: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3
+King's Indian, Fianchetto: d4 Nf6 c4 g6 Nf3 Bg7 g3 O-O Bg2 d6 O-O Nbd7
+King's Indian, Four Pawns: d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f4 O-O Nf3 c5
+Gruenfeld, Exchange: d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Rb1 O-O
+Gruenfeld, Russian: d4 Nf6 c4 g6 Nc3 d5 Nf3 Bg7 Qb3 dxc4 Qxc4 O-O e4
+Gruenfeld, Bf4: d4 Nf6 c4 g6 Nc3 d5 Bf4 Bg7 e3 c5
+Benoni: d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6 e4 g6 Nf3 Bg7
+Dutch, Leningrad: d4 f5 g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O c4 d6
+Dutch, Stonewall: d4 f5 c4 Nf6 g3 e6 Bg2 d5 Nf3 c6 O-O Bd6
+London: d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6
+London v Nf6: d4 Nf6 Nf3 e6 Bf4 c5 e3
+Torre: d4 Nf6 Nf3 e6 Bg5 c5 e3 Be7
+Trompowsky: d4 Nf6 Bg5 Ne4 Bf4 c5 f3 Qa5+ c3 Nf6
+Colle: d4 d5 Nf3 Nf6 e3 e6 Bd3 c5 c3 Nc6 Nbd2
+Veresov: d4 d5 Nc3 Nf6 Bg5 Nbd7 Nf3
+Jobava: d4 d5 Nc3 Nf6 Bf4 c5 e3
+English, Four Knights: c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6
+English, reversed Sicilian: c4 e5 g3 Nf6 Bg2 d5 cxd5 Nxd5
+English, symmetrical: c4 c5 Nf3 Nf6 Nc3 Nc6 g3 g6 Bg2 Bg7
+English, e6: c4 e6 Nc3 d5 d4 Nf6
+English, c6: c4 c6 Nf3 d5 b3 Nf6
+Reti: Nf3 d5 c4 e6 g3 Nf6 Bg2 Be7 O-O O-O b3
+Reti, d4: Nf3 d5 c4 d4 g3 c5
+King's Indian Attack: Nf3 d5 g3 Nf6 Bg2 c6 O-O Bg4 d3 Nbd7
+Nf3 Nf6: Nf3 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5
+Larsen: b3 e5 Bb2 Nc6 e3 Nf6
+Bird: f4 d5 Nf3 Nf6 e3 g6
+Dunst: Nc3 d5 e4 d4 Nce2 e5
+g3: g3 d5 Bg2 Nf6

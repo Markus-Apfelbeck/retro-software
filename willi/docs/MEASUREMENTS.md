@@ -715,6 +715,45 @@ The mate and tactics suites of Willi II.4 light, at the same budgets (p from the
 | tactics, the best move is quiet | 609 of 683 (89.2 %) | 619 (90.6 %) | 16 / 26 | 0.16 |
 | tactics, end games (phase 0-6) | 370 of 387 (95.6 %) | 368 (95.1 %) | 7 / 5 | 0.77 |
 
+## Two routines for the 68000 and the 68040 (22 Dec 2026)
+
+The same nodes, in fewer clocks. Two places still ran in C in the released programs' settings:
+
+- **The evaluation's end games.** `evaluate.s` left to the C every position with a side without pawns, or
+  with nothing but kings and pawns: 45 % of the evaluations at phase 0-6 and 16 to 18 % at 7-10. It now does all but
+  king and pawn against king, which the C looks up in its bitbase. The mop-up term's ten products are
+  read from three tables that `eval_init()` fills from the weights (990 bytes together).
+  The common case has no test more than before.
+- **The quiescence with the transposition table** (`qsearchtt.s`): `qsearch.s` with the probe and the store of `tt.c`
+  written out in it, for the option QSearchTT.
+
+One call of the evaluation on random boards (`tests/m68k/evaltest.c`, 300 a class, the first fit's weights):
+
+| Board | 68000, C | 68000, routine | 68040, C | 68040, routine |
+|---|---|---|---|---|
+| one side without pawns | 14,647 | 3,017 | 1,219 | 518 |
+| no pawns | 16,833 | 2,375 | 1,310 | 423 |
+| kings and pawns | 12,819 | 2,991 | 1,250 | 540 |
+
+Clocks a node in the search, 100 positions from self-play a phase range, the hash table's clear between them
+included:
+
+| Machine | Phase | Depth | Nodes | Before | Evaluation | Both | Change |
+|---|---|---|---|---|---|---|---|
+| 68000, Willi II.4 light | 0-6 | 5 | 259,075 | 22,871.9 | 19,038.1 | 18,636.8 | -18.5 % |
+| | 7-10 | 4 | 161,769 | 20,889.9 | 19,315.7 | 18,660.0 | -10.7 % |
+| | 11-24 | 4 | 154,608 | 22,694.4 | 22,692.6 | 21,707.3 | -4.3 % |
+| 68040, Willi III.3 | 0-6 | 7 | 1,136,500 | 3,214.0 | 3,013.2 | 2,996.3 | -6.8 % |
+| | 7-10 | 6 | 680,970 | 3,234.2 | 3,155.5 | 3,131.3 | -3.2 % |
+| | 11-24 | 6 | 632,240 | 3,736.5 | 3,736.4 | 3,704.0 | -0.9 % |
+
+The 68000's clocks are exact. The 68040's are a cost model's without its caches; the NeXT has not been
+measured with these routines. No game has been played with them: what the time saved is worth in
+strength is not known.
+
+In the check build (`-DASM68K_CHECK`) the quiescence with the table starts twice from the same table: what
+the C stored is put back before the routine runs, and both must leave the same entries.
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:

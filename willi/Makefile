@@ -21,9 +21,9 @@ CODEMODEL ?=
 ASM68K ?=
 ASMSET ?= 68020-040
 B = build
-CORE = board movegen perft see eval eval_tuned kpk_data tt search
+CORE = board movegen perft see eval eval_tuned kpk_data net tt search
 PROG = uci main
-ROUTINES = gencap enprise seeatt seege makemove genfull evaluate attacked givescheck pawnfill qsearch \
+ROUTINES = gencap enprise seeatt seege makemove genfull evaluate attacked givescheck pawnfill qsearch qsearchtt \
            checkinfo legalnic legalfilt sortstable pickcap pickquiet mobscan
 ALLASM = $(ROUTINES:%=$(B)/m68k/%.o)
 ASMOBJS ?= $(if $(findstring -DASM68K ,$(ASM68K) ),$(ALLASM),)
