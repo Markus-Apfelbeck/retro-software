@@ -25,6 +25,9 @@
         IFNDEF  NETSEG
         DEFINE  NETSEG 12               ; the segment of the routine; the rows' are in the two before it
         ENDIF
+        IFNDEF  FBKR
+        DEFINE  FBKR 0                  ; 1: a king alone against mating material is not the network's (NBARE)
+        ENDIF
 NETV    EQU     8000h
 NETI    EQU     8003h
 NETR    EQU     8006h
@@ -171,7 +174,12 @@ NCALL:  ld      a,NETSEG
 NLAZY:  ld      a,(PHASE)
         cp      3
         jr      c,.few
-.live:  ld      hl,(UNDOP)
+.live:
+        IF FBKR
+        cp      13                      ; one side without a man: the other has 12 at most, but for men won by promotion
+        call    c,NBARE
+        ENDIF
+        ld      hl,(UNDOP)
         bit     4,h
         jr      z,.root
         ld      a,l
@@ -199,8 +207,8 @@ NLAZY:  ld      a,(PHASE)
         ld      b,a
         ld      a,(EPCN+9)
         or      b
-        jr      nz,.live
         ld      a,c
+        jr      nz,.live
         cp      2
         jr      c,.dead
         ld      a,(EPCN+2)
@@ -208,6 +216,7 @@ NLAZY:  ld      a,(PHASE)
         ld      a,(EPCN+10)
         or      b
         cp      2
+        ld      a,c
         jr      nz,.live
 .dead:  pop     hl
         ld      hl,8000h
@@ -279,6 +288,110 @@ NLAZY:  ld      a,(PHASE)
 .promo: pop     hl
         scf
         ret
+
+        IF FBKR
+; NBARE: a king alone against a rook, a queen, two bishops, or bishop and knight (MUCAN): the network, trained on games that end before, does not find
+; the mates. The value is 1,024 (so that the last man taken pays), the men and the mop-up's bonus; it is the level's from now on, and the
+; caller of the evaluation gets it without the mop-up a second time. Comes back if the board is another. Clobbers all but IX, IY.
+NBARE:  ld      hl,EPCN + 1
+        call    .men
+        ld      c,8                     ; C = the strong side
+        jr      z,.weak
+        ld      l,LOW EPCN + 9
+        call    .men
+        ret     nz
+        ld      c,a
+.weak:  ld      a,LOW EPCN
+        add     a,c
+        ld      l,a
+        call    MUCAN
+        ret     nc
+        ld      de,1024
+        ld      b,7
+.m1:    ld      a,LOW EPCN
+        add     a,c
+        add     a,b
+        ld      l,a
+        ld      h,EPCNH
+        ld      a,(hl)
+        or      a
+        jr      z,.m3
+        push    bc
+        ld      c,a
+        ld      a,b
+        add     a,a
+        add     a,LOW (NWORTH + 16)
+        ld      l,a
+        ld      h,HIGH NWORTH
+        ld      a,(hl)
+        inc     l
+        ld      h,(hl)
+        ld      l,a
+        ex      de,hl
+.m2:    add     hl,de
+        dec     c
+        jr      nz,.m2
+        ex      de,hl
+        pop     bc
+.m3:    djnz    .m1
+        ld      a,(PLIST)
+        ld      b,a
+        ld      a,(PLIST + 16)
+        ld      l,a
+        ld      a,c
+        push    af
+        or      a
+        ld      a,l
+        jr      z,.k1                   ; A = the lone king, B = the other
+        ld      a,b
+        ld      b,l
+.k1:    call    MUBON
+        add     a,e
+        ld      e,a
+        jr      nc,$ + 3
+        inc     d
+        pop     af
+        or      a
+        jr      z,.k2
+        xor     a
+        sub     e
+        ld      e,a
+        sbc     a,a
+        sub     d
+        ld      d,a
+.k2:    ld      hl,(UNDOP)
+        bit     4,h
+        jr      z,.k3
+        ld      a,l
+        or      RFROM
+        ld      l,a
+        set     3,(hl)
+        inc     l
+        set     3,(hl)
+        inc     l
+        inc     l
+        inc     l
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        jr      .k4
+.k3:    ld      (NROOT),de
+.k4:    pop     hl
+        pop     hl
+        jp      EVHM
+.men:   ld      a,(hl)                  ; A = 0, Z: no man but the king; L = a side's pawns
+        inc     l
+        or      (hl)
+        inc     l
+        inc     l
+        inc     l
+        or      (hl)
+        inc     l
+        or      (hl)
+        inc     l
+        or      (hl)
+        ret
+        ENDIF
 
 ; NOWN, NOTHER: HL = the value DE for the side to move, for the other, biased by 8000h. Clobber A.
 NOTHER: ld      a,(STM)
