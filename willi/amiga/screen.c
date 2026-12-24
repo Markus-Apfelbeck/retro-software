@@ -38,6 +38,7 @@ typedef unsigned char UByte;
 #define ShowTitle -282
 #define CloseWindow -72
 #define ModifyIDCMP -150
+#define ActivateWindow -450
 #define CloseScreen -66
 /* graphics.library */
 #define LoadRGB4 -192
@@ -178,6 +179,9 @@ const Canvas *screen_open(int rows)
     picture.row_bytes = *(UWord *)(bitmap + BITMAP_ROWBYTES);
     picture.height = rows;
     close_intro();
+    /* Intuition gives the keyboard to a new window at one of its next ticks; if the intro's window, which has it until then,
+     * is closed before that, no window has it on Kickstart 1.3, and keys are lost until the first click. */
+    call(intuition, ActivateWindow, 0, window, 0);
     keys_reach_console = is_kickslopstart_0_2_73();
     sound_open();
     return &picture;
