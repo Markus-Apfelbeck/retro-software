@@ -68,23 +68,26 @@ one table has changed, not the table.
 - **After every key** only what has changed is drawn, so lines typed fast are read as fast as before.
 - The texts of the board are in one table (`front/text.h`), ready for other languages.
 - **The start is shorter**: the network's table of products is made by adding instead of dividing, the same table byte for byte.
-  The player's turn comes 25.5 s after power-on, 41.0 s with the old board.
+  The player's turn comes 29 s after power-on on Kickstart 1.3, the opening book included.
+- **A look at the clock** takes 5 ms less: the time comes from the ticks of 1/50 s without 64-bit divisions. A search with a limit
+  of time looks every 32 nodes, so it gets about 4 % further.
+- **The opening book** is read into pieces of 2 KB, so it also finds room with KickSlopStart, and has a check sum. Without a
+  sound book the program plays on and says so on the bottom line.
+- **Too little memory** is said in plain words, with how much is missing. The AROS ROM leaves too little of 1 MB.
 
-Measured on the A500 model with Kickstart 1.3, against the same engine with the old board (`9aedb89`;
-the last two rows `b95d48e` and the front end of the same hour):
+Measured on the A500 model with Kickstart 1.3, every row from the same build, against the same engine and time limit with
+the old board and the old clock:
 
 | Measurement | old board | new front end |
 |---|---|---|
-| `willi bench 4` at the prompt, 15,993 nodes, 177467b4 | 43.36 s | 43.34 s |
-| `willi benchnodes 5000` at the prompt, 45,244 nodes, 574368e6 | 120.92 s | 120.90 s |
-| ten positions on the drawn board, 15 s a move | 51,719 nodes in 150.76 s | 51,624 nodes in 150.52 s |
-| the same ten to depth 5, 34,607 nodes | 91.54 s | 91.60 s |
+| `willi bench 4` at the prompt, 12,652 nodes, 88469d2e | 33.48 s | 33.32 s |
+| `willi benchnodes 5000` at the prompt, 45,243 nodes, 9610764d | 118.84 s | 118.82 s |
+| ten positions on the drawn board, 15 s a move | 51,873 nodes in 148.76 s | 54,081 nodes in 148.66 s |
+| the same ten to depth 5, 33,747 nodes, with the drawing | 89.52 s | 90.26 s |
 
-The engine looks at the clock every 32 nodes: at 15 s a move seven of the ten positions give the same count and three give
-one step fewer.
-While the board stands, 44.1 KB are free beside the position table of 256 KB (87.3 KB with the old board).
-From a typed move's Return to the engine's reply in the mailbox pass 0.08 to 0.16 s more than the search's own time (0.04 to 0.10 s
-with the old board): the reply is there before it is drawn, and the first key typed ends the glide of the last one.
+The last row has no limit of time and shows the drawing alone: 0.07 s a move more than the old board's in this test, where the
+two names change at each move. With a limit the faster clock gives back more than that.
+With the board open, 16 KB are free beside the position table of 256 KB and the book.
 
 ## Willi III.3, 22 Dec 2026
 
