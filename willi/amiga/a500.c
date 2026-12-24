@@ -824,9 +824,10 @@ static void bottom_line(View *v, const char *typed)
     v->line[n] = 0;
 }
 
+static View v;                          /* what the player sees */
+
 static void show_view(const char *typed, int selected, int promoting)
 {
-    static View v;
     int i, c, name = moves_made ? named[(moves_made - 1) % KEPT] : 0, gambit = front_gambit_of(name), ahead;
     for (i = 0; i < 64; i++) {
         int p = SQUARES(&board)[SQ(i & 7, i >> 3)];
@@ -909,11 +910,16 @@ static int menu_loop(void)
 static void board_loop(void)
 {
     char typed[100], move[8];
-    int n = 0, selected = NO_SQ, promoting = 0;
+    int n = 0, selected = NO_SQ, promoting = 0, plain = 0;
     typed[0] = 0;
     for (;;) {
         ViewEvent e;
-        show_view(typed, selected, promoting);
+        if (plain) {
+            bottom_line(&v, typed);
+            view_typed(&v);
+        } else
+            show_view(typed, selected, promoting);
+        plain = 0;
         do {
             view_wait(&e);
             if (e.kind == EV_TICK && !over && moves_made && (now_ms() - turn_began) / 1000 != running_ms / 1000) {
@@ -923,6 +929,7 @@ static void board_loop(void)
         } while (e.kind == EV_TICK || e.kind == EV_ELSEWHERE);
         if (e.kind == EV_TICK)
             continue;
+        plain = e.kind == EV_KEY && selected == NO_SQ && e.value != 13 && e.value != 9 && e.value != KEY_HELP;
         note[0] = 0;
         if (e.kind == EV_END)
             return;

@@ -78,6 +78,9 @@ struct NewWindow {
 
 /* fields of a Screen, a Window and an IntuiMessage */
 #define SCREEN_VIEWPORT 44
+#define SCREEN_FIRST_WINDOW 4
+#define SCREEN_TITLE 22
+#define FIRST_SCREEN 60                 /* of IntuitionBase */
 #define WINDOW_RPORT 50
 #define WINDOW_USERPORT 86
 #define RPORT_BITMAP 4
@@ -103,6 +106,23 @@ static int is_kickslopstart_0_2_73(void)
 {
     return memcmp((const char *)0xfc0018, "KSS!", 4) == 0
         && memcmp((const char *)0xfc001c, "KickSlopStart v0.2.73", 22) == 0;
+}
+
+/* The title picture that the intro has left standing (intro.c), found by its name; 1: it was there. */
+static int close_intro(void)
+{
+    ULong s = *(ULong *)(intuition + FIRST_SCREEN);
+    for (; s; s = *(ULong *)s) {
+        const char *name = *(const char **)(s + SCREEN_TITLE);
+        if (name && strcmp(name, "willi.intro") == 0) {
+            ULong w = *(ULong *)(s + SCREEN_FIRST_WINDOW);
+            if (w)
+                call(intuition, CloseWindow, 0, w, 0);
+            call(intuition, CloseScreen, 0, s, 0);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 const Canvas *screen_open(int rows)
@@ -132,6 +152,8 @@ const Canvas *screen_open(int rows)
     ns.type = CUSTOMSCREEN | SCREENQUIET;
     ns.font = (ULong)&topaz;
     screen = call(intuition, OpenScreen, 0, (ULong)&ns, 0);
+    if (!screen && close_intro())
+        screen = call(intuition, OpenScreen, 0, (ULong)&ns, 0);     /* in its memory */
     if (!screen) {
         screen_close();
         return 0;
@@ -155,6 +177,7 @@ const Canvas *screen_open(int rows)
         picture.plane[i] = *(UByte **)(bitmap + BITMAP_PLANES + 4 * i);
     picture.row_bytes = *(UWord *)(bitmap + BITMAP_ROWBYTES);
     picture.height = rows;
+    close_intro();
     keys_reach_console = is_kickslopstart_0_2_73();
     sound_open();
     return &picture;
@@ -176,6 +199,8 @@ static void take_console_lines(void)
 void screen_close(void)
 {
     sound_close();
+    if (intuition)
+        close_intro();
     if (window)
         call(intuition, CloseWindow, 0, window, 0);
     if (screen)

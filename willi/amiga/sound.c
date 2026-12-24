@@ -18,6 +18,13 @@
 #include "sound.h"
 #include "sound_data.h"
 
+/* In the intro (-DTUNE_ONLY) the samples are the waves alone, at the head of its chip memory (intro_data.py). */
+#ifdef TUNE_ONLY
+#define WAVES_BEGIN (waves_at[0].at)
+#else
+#define WAVES_BEGIN 0
+#endif
+
 typedef unsigned long ULong;
 typedef unsigned short UWord;
 typedef unsigned char UByte;
@@ -116,6 +123,7 @@ static void lines(int n)
     }
 }
 
+#ifndef TUNE_ONLY
 void sound_play(int sound)
 {
     const SoundAt *s = &sounds_at[sound - 1];
@@ -139,6 +147,8 @@ void sound_play(int sound)
         CUSTOM(AUDIO(c) + 4) = 1;
     }
 }
+
+#endif
 
 /* ---- the tune ---- */
 
@@ -169,14 +179,16 @@ void amiga_tune_tick(void)
     int v;
     if (tick == 0) {
         const unsigned char *r = tune_rows[row];
-        int late = (row + TUNE_ROWS - ECHO_ROWS) % TUNE_ROWS;
+        int late = row < ECHO_ROWS ? row + TUNE_ROWS - ECHO_ROWS : row - ECHO_ROWS;
         begin(BASS, r[0], 56, 14);
         begin(LEAD, r[1], 52, 9);
         begin(CHORD, r[2], 22, 16);
         begin(ECHO, tune_rows[late][1], 20, 5);
-        row = (row + 1) % TUNE_ROWS;
+        if (++row == TUNE_ROWS)
+            row = 0;
     }
-    tick = (tick + 1) % TUNE_TICKS;
+    if (++tick == TUNE_TICKS)
+        tick = 0;
     for (v = 0; v < VOICES; v++) {
         int p = voice[v].period;
         if (v == LEAD && voice[v].age > 12)
@@ -204,7 +216,7 @@ void tune_play(void)
     lines(12);
     for (v = 0; v < VOICES; v++) {
         const SoundAt *w = &waves_at[of_voice[v]];
-        CUSTOM_LONG(AUDIO(v)) = samples + w->at;
+        CUSTOM_LONG(AUDIO(v)) = samples + w->at - WAVES_BEGIN;
         CUSTOM(AUDIO(v) + 4) = w->words;
         CUSTOM(AUDIO(v) + 6) = 500;
         CUSTOM(AUDIO(v) + 8) = 0;
