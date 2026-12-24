@@ -34,6 +34,7 @@ Our own code, MIT licence.
 import os
 import subprocess
 import sys
+import tempfile
 
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 CASTLE = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R %s KQkq - 0 1"
@@ -216,12 +217,28 @@ def book_cases(cmd, report):
     for one, two in TWO_ORDERS:
         got = []
         for moves in (one, two):
-            out = play(cmd, ["new", "engine none"] + moves.split() + ["seed 5", "go"], BOOK)
+            out = play(cmd, ["new", "engine none"] + moves.split() + ["book on", "seed 5", "go"], BOOK)
             got.append([l.split("Willi plays ", 1)[1] for l in out.split("\n") if "Willi plays " in l])
         report(got[0] == got[1] and len(got[0]) == 1 and "(book)" in got[0][0],
                "book: %s and %s are one position: %s" % (one, two, got[0]))
     out = play(cmd, ["book off", "e2e4"], BOOK)
     report("The opening book is off." in out and "Willi plays" in out and "(book)" not in out, "book: off")
+    for what, lines in (("a position set up", ["fen " + START]), ("moves typed for both sides", ["engine none", "e2e4", "e7e5", "g1f3", "go"])):
+        out = play(cmd, lines + (["go"] if lines[0].startswith("fen") else []), BOOK)
+        report("Willi plays" in out and "(book)" not in out, "book: not asked after " + what)
+    if len(cmd) == 1:                   # the model has no files
+        whole = open(BOOK, "rb").read()
+        with tempfile.TemporaryDirectory() as d:
+            for what, data, says in (("no file", None, "No opening book"), ("an empty file", b"", "cannot be read"),
+                                     ("half of it", whole[:len(whole) // 2], "cannot be read"), ("a byte short", whole[:-1], "cannot be read"),
+                                     ("one bit wrong", whole[:9000] + bytes([whole[9000] ^ 4]) + whole[9001:], "cannot be read"),
+                                     ("another file", b"x" * 9000, "cannot be read"), ("too large", whole[:12] + b"\x26\0" + whole[14:] + bytes(9000), "cannot be read")):
+                path = os.path.join(d, "book")
+                if data is not None:
+                    with open(path, "wb") as f:
+                        f.write(data)
+                out = play(cmd, ["e2e4"], path if data is not None else path + "-none")
+                report(says in out and "Willi plays" in out and "(book)" not in out, "book: %s: said, and played without" % what)
     out = play(cmd, ["e2e4", "book on"], "off")
     report("(book)" not in out and "There is no book on this disk." in out, "book: none")
 

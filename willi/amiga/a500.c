@@ -46,7 +46,8 @@
  *   engine C          the engine plays white, black or none (two players); it moves at once
  *                     if it is to move
  *   time S, depth D   seconds a move (depth 0), or a fixed depth
- *   book on|off       the opening book (book.c), on from the start where the disk has it
+ *   book on|off       the opening book (book.c), on from the start where the disk has it. It is not asked in a game
+ *                     from a position set up (fen) or after moves typed for the engine's side, until "book on"
  *   seed N            the book's choices follow from the number N alone (matches, tests)
  *   ponder on|off     the engine thinks on the player's time as well, or only on its own;
  *                     ponder alone: the move it expects now
@@ -329,6 +330,8 @@ static int fixed_depth = 0;
 static int average_time = 0;            /* "average on": the time bank (c/search.c) in the game's searches */
 static int over = 0;
 static int book_on = 1;                /* the opening book, where one was read (book.c) */
+static int from_start;                 /* the game began at the start position, and no one has made a move for the engine; else the
+                                        * book is not asked, unless the player says "book on" */
 
 /* What the drawn board shows besides the position. */
 static int drawn = 0;                  /* "willi board": the board is drawn (view.c), not printed */
@@ -729,7 +732,7 @@ static void engine_move(int hit)
 
     mb_publish(ST_THINKING);
     m = gambit_wanted ? front_gambit_move(&board, chance()) : 0;
-    if (!m && book_on) {
+    if (!m && book_on && from_start) {
         m = book_move(&board);
         source = "book";
     }
@@ -814,6 +817,7 @@ static void new_game(const char *fen, int engine)
         began[i] = (unsigned char)board.count[i];
     search_clear();
     engine_side = engine;
+    from_start = 1;
     over = 0;
     moves_made = 0;
     black_began = board.side == BLACK;
@@ -887,6 +891,7 @@ static int command(char *line)
         const char *f = strchr(line + 4, ' ');
         int side = f && f[1] == 'b' ? BLACK : WHITE;
         new_game(line + 4, engine_side == 2 ? 2 : side ^ 1);
+        from_start = 0;
     } else if (strncmp(line, "engine ", 7) == 0) {
         ponder_stop();
         engine_side = strcmp(line + 7, "white") == 0 ? WHITE : strcmp(line + 7, "black") == 0 ? BLACK : 2;
@@ -914,7 +919,7 @@ static int command(char *line)
             sprintf(answer, "Willi expects %s (%u of %u right).", mb.expected, mb.hits, mb.hits + mb.misses);
         say(pondering ? answer : "Willi expects no move.");
     } else if (strcmp(line, "book on") == 0 || strcmp(line, "book off") == 0) {
-        book_on = line[6] == 'n';
+        book_on = from_start = line[6] == 'n';
         if (book_on && !book_moves())
             say("There is no book on this disk.");
         else
@@ -946,6 +951,8 @@ static int command(char *line)
                     ponder_drop();      /* it ends while the move is drawn */
             }
             reply = 0;
+            if (board.side == engine_side || engine_side == 2)
+                from_start = 0;
             play_move(m, now_ms() - turn_began);
             after_move();
             if (!over && board.side == engine_side)
@@ -1224,6 +1231,7 @@ static void board_loop(void)
 static int cmd_play(int argc, char **argv)
 {
     const char *book = BOOK_FILE;
+    int no_book = BOOK_OPEN;
     char line[160];
     int i, engine = BLACK;
     for (i = 2; i < argc; i++) {
@@ -1245,8 +1253,8 @@ static int cmd_play(int argc, char **argv)
         }
     }
     drawn = strcmp(argv[1], "board") == 0 && view_open(drawn_rows);
-    if (strcmp(book, "off") != 0)
-        book_open(book);                /* the last to ask for memory: the program can do without it */
+    if (strcmp(book, "off") != 0)       /* the last to ask for memory: the program can do without it */
+        no_book = book_open(book);
     if (!drawn)
         printf("CalcSim Chess Amiga 500, engine Willi II.5 light\n"
                "White: capital letters. Black: small letters, marked.\n"
@@ -1256,6 +1264,11 @@ static int cmd_play(int argc, char **argv)
     new_game(START_FEN, engine);
     if (engine == WHITE)
         engine_move(0);
+    if (no_book != BOOK_OPEN) {
+        say(text(no_book == BOOK_NONE ? TXT_BOOK_NONE : no_book == BOOK_BAD ? TXT_BOOK_BAD : TXT_BOOK_MEMORY));
+        if (drawn)
+            show_view("", NO_SQ, 0);
+    }
     mb_publish(over ? ST_OVER : ST_PLAYER);
     ponder_start();
     if (drawn) {

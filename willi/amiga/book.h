@@ -6,7 +6,12 @@
 
 #define BOOK_FILE "s:willi.book"        /* on the program's disk (amiga/build.py) */
 
-int book_open(const char *path);        /* the number of moves read, or 0: no book, the program plays without */
+#define BOOK_BYTES 28672L               /* of the file at most: the 1 MB machine's largest piece of free memory, less a margin */
+
+/* What came of book_open(). In every case but the first the program plays without a book. */
+enum { BOOK_OPEN, BOOK_NONE, BOOK_BAD, BOOK_NO_ROOM };
+int book_open(const char *path);
+u32 book_sum(const unsigned char *p, long bytes);       /* what the header of a book has at 14, of all after the header */
 void book_close(void);
 int book_moves(void);                   /* moves in the open book, 0 without one */
 void book_seed(u32 seed);               /* from here on the choices follow from the seed alone (tests, matches) */

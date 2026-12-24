@@ -58,6 +58,8 @@ static int pack(const char *out)
     static Entry e[10001];
     char line[200];
     static int count[10001];
+    static unsigned char file[BOOK_BYTES];
+    long size;
     int n = 0, p = 0, i, k, b;
     FILE *f;
     while (fgets(line, sizeof line, stdin)) {
@@ -94,7 +96,7 @@ static int pack(const char *out)
             return 1;
         }
     }
-    f = fopen(out, "wb");
+    f = fopen(out, "w+b");
     if (!f)
         return 1;
     fwrite("WILLBOOK", 1, 8, f);
@@ -116,6 +118,18 @@ static int pack(const char *out)
         put(f, 0, 1);
     for (i = 0; i < n; i++)
         put(f, e[i].move, 2);
+    size = ftell(f);
+    if (size > BOOK_BYTES) {
+        fprintf(stderr, "booktool: %ld bytes, more than the %ld that a book may have\n", size, BOOK_BYTES);
+        fclose(f);
+        remove(out);
+        return 1;
+    }
+    rewind(f);
+    if (fread(file, 1, (size_t)size, f) != (size_t)size)
+        return 1;
+    fseek(f, 14L, SEEK_SET);
+    put(f, book_sum(file + 16, size - 16), 2);
     return fclose(f) != 0;
 }
 
@@ -126,7 +140,7 @@ int main(int argc, char **argv)
     eval_init();
     if (argc == 3 && strcmp(argv[1], "pack") == 0)
         return pack(argv[2]);
-    if (argc != 3 || strcmp(argv[1], "probe") != 0 || !book_open(argv[2])) {
+    if (argc != 3 || strcmp(argv[1], "probe") != 0 || book_open(argv[2]) != BOOK_OPEN) {
         fprintf(stderr, "usage: booktool pack OUT | probe BOOK\n");
         return 2;
     }
