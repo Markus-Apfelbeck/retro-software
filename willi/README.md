@@ -252,6 +252,20 @@ The switch is off at the start. With it off the program's moves, scores and node
 The drawn board has sixteen colours and takes 40 KB of chip memory while it stands, the sounds 8 KB. Nothing moves and no
 handler runs while the engine thinks; a sound that has begun is played by Paula alone. The figures are in `CHANGELOG.md`.
 
+**The opening book.** The disk carries a book, `s/willi.book` (23,320 bytes; `amiga/willi.book`), which the program
+reads into memory at its start, the last thing it asks memory for, and asks before each of its moves (`amiga/book.c`). It is a set of
+3,825 positions with 5,400 moves, found by the engine's own position key, so a game that comes to one of
+them by another order of moves is in the book too; where a position has several moves, one is drawn by
+weight. A move from the book is played at once and costs no search. `book off` and `book on` switch it, `willi play
+-b off` starts without it, `seed N` makes its choices repeatable, and a disk without the file leaves
+the program without it. `bench`, `benchnodes` and `nps` never use it.
+The book was made for this program with Stockfish 19, run as a program over UCI: it proposed the moves
+and scored every position (`tools/book/makebook.py` has the rules, `tools/book/scores.json.gz` and
+`checks.json.gz` the scores). The replies it prepares for are Stockfish's best ones and those that
+`tools/book/theory.txt` and `gambits.txt` name from general opening theory. It contains no other program's book.
+`tools/book/book.lines` is the book in readable form; `build.sh` packs it again and compares, and
+`tools/book/provebook.py` checks its properties.
+
 **Gambits.** `front/gambits.txt` has 30 gambits with what is given and what is gained. Each line was checked with
 Stockfish 19 (`front/score_gambits.py`, `front/gambits-scores.txt`): none leaves its side worse than 0.90 pawns behind.
 The menu shows each on the board step by step, and a lesson explains what a gambit is. With "Willi plays
