@@ -988,16 +988,17 @@ static int command(char *line)
 static void time_text(char *out, long ms)
 {
     static const char form[] = "0:00:00";
-    static const int unit[] = { 3600, 0, 600, 60, 0, 10, 1 };
-    long s = ms > 0 ? ms / 1000 : 0;
+    static const unsigned short unit[] = { 3600, 0, 600, 60, 0, 10, 1 };
+    unsigned short s;                   /* 16 bits, which the 68000 divides itself */
     int i;
-    if (s > 9 * 3600L + 3599)
-        s = 9 * 3600L + 3599;
+    if (ms > 35999999)
+        ms = 35999999;
+    s = (unsigned short)(ms > 0 ? ms / 1000 : 0);
     strcpy(out, form);
     for (i = 0; form[i]; i++)
         if (unit[i]) {
             out[i] = (char)('0' + s / unit[i]);
-            s %= unit[i];
+            s = (unsigned short)(s % unit[i]);
         }
     while (out[4] && (out[0] == '0' || out[0] == ':'))
         memmove(out, out + 1, strlen(out));

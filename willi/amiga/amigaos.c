@@ -25,6 +25,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "amigaos.h"
+#include <sys/time.h>
 
 #ifndef WILLI_M68K_HZ
 #error "amigaos.c needs WILLI_M68K_HZ (the clock rate SYS_CLOCK counts at)"
@@ -128,6 +129,17 @@ unsigned long amiga_ticks(void)
     if (*(unsigned long *)(amiga_sysbase + EXEC_THISTASK) == (unsigned long)child)
         return 0;
     return ticks_now() - start_ticks;
+}
+
+/* The engine's clock, from the ticks of 1/50 s straight. The same microseconds as by SYS_CLOCK, whose 64-bit divisions
+ * took the 68000 5 ms at each look at the clock, once every 32 nodes. */
+int gettimeofday(struct timeval *tv, void *tz)
+{
+    unsigned long t = amiga_ticks();
+    (void)tz;
+    tv->tv_sec = (long)(t / 50);
+    tv->tv_usec = (long)(t % 50) * 20000L;
+    return 0;
 }
 
 void screen_leave(void);                /* screen.c */
