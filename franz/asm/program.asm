@@ -257,7 +257,8 @@ CHAND   LDA #2
 RECORD  EQU $3000
 RECID   FCC "FRANZ1"
 RECDATA EQU RECORD+6
-CSAVE   JSR DISKIN
+CSAVE   LDX #TSAVES
+        JSR DISKIN
         LDX #RECID
         LDY #RECORD
 PSV1     LDA ,X+
@@ -300,7 +301,8 @@ DISKSAY LDX #DTEXTS-2
         RTS
 DTEXTS  FDB TNOGAME,TNOREAD,TFULL,TPROT
 
-CLOAD   JSR DISKIN
+CLOAD   LDX #TLOADS
+        JSR DISKIN
         LDA #2
         JSR DISKDO
         TSTA
@@ -351,7 +353,7 @@ LD9     BSR DISKOUT
         JSR DISKSAY
         JMP SV4
 
-; DISKIN: is there a disk and a figure from 1 to 9 behind the command? Then the disk's block is at $2000 and no interrupt comes.
+; DISKIN: is there a disk and a figure from 1 to 9 behind the command? Then the line says X, the disk's block is at $2000 and no interrupt comes.
 DISKIN  LDD HASDISK
         CMPD #$D15C
         BNE DI30
@@ -361,6 +363,7 @@ DISKIN  LDD HASDISK
         CMPB #'9
         BHI DI31
         STB WKIND
+        JSR SAY
         ORCC #$50
         LDA #$36
         STA >$FFA1
@@ -444,6 +447,8 @@ REPLAY  STD UNTIL               ; the first D half-moves again from the start
         LDD #0
         STD PLYNO1
         JSR LAYOUT
+        LDX #TREPLAY
+        JSR SAY
 CB2     LDD PLYNO1
         CMPD UNTIL
         BEQ CB3
@@ -453,7 +458,8 @@ CB2     LDD PLYNO1
         LDD D,X
         JSR PLAYMV
         BRA CB2
-CB3     JMP TURN
+CB3     JSR SHOWLST
+        JMP TURN
 
 ; CHELP: the help page, until a key goes down.
 CHELP   LDA #1                  ; no clock on this page
@@ -541,7 +547,7 @@ DO4     CMPA #35
         BNE DO2
         LDB #4
 DO5     STB TOPLAY
-        RTS
+        JMP SHOWLST
 ; CHARGE: the time since SINCE goes on the clock of the side to move, unless the game is over.
 CHARGE  TST OVER
         BNE DO1
@@ -582,9 +588,9 @@ PM1     JSR WRITE               ; the move's text, from the position before it
         STB LASTT
         LDD MOVEW
         JSR GAMEMOV
-        JSR ROOTGEN
         JSR INCHKR
         BEQ PM3
+        JSR ROOTGEN             ; no move left: mate
         LDA #43
         TST >RCOUNT
         BNE PM2
@@ -839,7 +845,7 @@ WRSQ    PSHS A
         RTS
 LETTERS FCC " PNK?BRQ"
 
-; LISTIT: TEXT into the list of moves, which shows the last eleven pairs.
+; LISTIT: TEXT into the list of moves, which holds the last LISTROWS pairs.
 LISTIT  LDB PLYNO1+1
         BITB #1
         BNE LI5
@@ -886,6 +892,7 @@ LI7     LDA ,Y+
         STA ,X+
         DECB
         BNE LI7
+        RTS
 ; SHOWLST: the list on the screen.
 SHOWLST CLR COUNT
 SL1     LDA COUNT
@@ -1793,6 +1800,12 @@ TFULL   FCC "The disk is full    "
         FCB 0
 TPROT   FCC "Write protected     "
         FCB 0
+TLOADS  FCC "Loading the game    "
+        FCB 0
+TSAVES  FCC "Saving the game     "
+        FCB 0
+TREPLAY FCC "Replaying the moves "
+        FCB 0
 TNODISK FCC "No disk here        "
         FCB 0
 TFIGURE FCC "Say save 1 to save 9"
@@ -1823,6 +1836,9 @@ TCLOCK  FCC "0:00:00"
         FCB 0
 ZERO    FCB 0
         INCLUDE "screen.inc"
+; The engine's work at the root, needed once a move, lies here: the room below the table's window is for the search.
+        INCLUDE "think.asm"
+        INCLUDE "roottab.asm"
 PROGEND EQU *
 
 ; ---- variables ------------------------------------------------------------------------------------------------------

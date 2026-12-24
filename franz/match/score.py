@@ -2,11 +2,15 @@
 """score.py FRANZ GAMES.jsonl: the match result from Franz's side, with a 95 % interval over pairs.
 
 FRANZ is the reference engine; it computes every game's end again from the moves. Prints score, games, wins, draws, losses, the
-five kinds of pairs, the Elo difference with its interval, and what each side spent."""
+five kinds of pairs, the Elo difference with its interval, and what each side spent: the mean time of all its moves, and of those that
+used the limit. A side with one legal move, or with a mate found, answers early."""
 import json
 import math
 import subprocess
 import sys
+
+CLOCK = {'Franz': 28636360 / 16, 'LEO': 985248}     # Hz: the CoCo 3 at double speed, the PAL C64
+AT_LIMIT = 14.0                                     # seconds: a longer move has used the limit, which is about 14.7
 
 
 def elo(p):
@@ -38,14 +42,20 @@ def main():
     for g in games:
         ends[g['end']] = ends.get(g['end'], 0) + 1
     print('ends:', ', '.join(f'{k} {v}' for k, v in sorted(ends.items(), key=lambda x: -x[1])))
-    for name, white in (('Franz', 'white'), ('the other', 'black')):
+    at_limit = {}
+    for name, white in (('Franz', 'white'), ('LEO', 'black')):
         rows = []
         for g in games:
             plies = len(g['moves'].split())
             first = plies - len(g['searched'])
             rows += [s for i, s in enumerate(g['searched'], first) if (i % 2 == 0) == (g['franz'] == white)]
-        print(f'{name}: {len(rows)} moves, {sum(r[3] for r in rows) / len(rows):.0f} clocks, {sum(r[2] for r in rows) / len(rows):.0f} nodes, depth '
-              f'{sum(r[1] for r in rows) / len(rows):.2f} a move, longest {max(r[3] for r in rows)} clocks')
+        seconds = [r[3] / CLOCK[name] for r in rows]
+        limit = [x for x in seconds if x > AT_LIMIT]
+        at_limit[name] = sum(limit) / len(limit) if limit else 0
+        print(f'{name}: {len(rows)} moves of {sum(seconds) / len(rows):.3f} s; {len(limit)} at the limit, of {at_limit[name]:.3f} s; longest '
+              f'{max(seconds):.3f} s; {sum(r[2] for r in rows) / len(rows):.0f} nodes and depth {sum(r[1] for r in rows) / len(rows):.2f} a move')
+    if at_limit['LEO']:
+        print(f'time at the limit: Franz {100 * (at_limit["Franz"] / at_limit["LEO"] - 1):+.2f} % against LEO')
 
 
 if __name__ == '__main__':

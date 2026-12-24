@@ -10,7 +10,7 @@ import sys
 
 ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'asm')
 PARTS = [('make and unmake', ['make']), ('generate captures', ['genc']), ('generate the other moves', ['genquiet', 'gen', 'evade']),
-         ('check and legality', ['quick', 'attack']), ('evaluation', ['eval']), ('exchange and threats', ['see']),
+         ('check and legality', ['quick', 'attack']), ('evaluation', ['eval', 'blend']), ('exchange and threats', ['see']),
          ('table', ['table']), ('node, stages, picking', ['search', 'main']), ('root and start', ['think', 'init', 'perft'])]
 
 
@@ -32,7 +32,7 @@ def main():
     sums, unknown = {}, 0.0
     for row in rows:
         name, clocks = row.split()[:2]
-        part = home.get(re.sub(r'^[WB]_', '', name))
+        part = home.get(re.sub(r'^(W|B|QN|PO)_', '', name))
         if part is None:
             unknown += float(clocks)
         else:
