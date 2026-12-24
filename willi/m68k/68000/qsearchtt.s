@@ -38,6 +38,10 @@ Lqs_poll:
 	jeq Lqs_np
 	jra Lqs_ret0
 Lqs_few:
+	tstb 1615(a4)
+	jne Lqs_mat
+	tstb 1647(a4)
+	jne Lqs_mat
 	movl a4,-(a7)
 	movl 56(a5),a0
 	jsr (a0)

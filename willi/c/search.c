@@ -1700,7 +1700,7 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     if (OPT.nullmove && !is_pv && !incheck && do_null && ply > 0 && depth >= T_NULLD
         && eval >= beta && has_nonpawn(b, b->side)
         && !(OPT.gated_verify && tthit && hit.bound == TT_UPPER && hit.score < beta)) {
-        int R = OPT.stronger_reductions ? T_NULLR + depth / 4 + ((eval - beta) / 200 < 2 ? (eval - beta) / 200 : 2) : 3;
+        int R = OPT.stronger_reductions ? T_NULLR + depth / 4 + (eval - beta >= 400 ? 2 : eval - beta >= 200) : 3;
         make_null(b);
         pd[ply].move = 0;
         pd[ply + 1].best = 0;       /* a child that drops into the quiescence leaves no move */

@@ -580,6 +580,10 @@ def qsearchtt():
     a("\tjeq Lqs_np")
     a("\tjra Lqs_ret0")
     a("Lqs_few:")
+    a("\ttstb %d(a4)" % (B_COUNT + 4 * 1 + 3))      # a pawn: enough
+    a("\tjne Lqs_mat")
+    a("\ttstb %d(a4)" % (B_COUNT + 4 * 9 + 3))
+    a("\tjne Lqs_mat")
     a("\tmovl a4,-(a7)")
     a("\tmovl %d(a5),a0" % QS["insufficient"])
     a("\tjsr (a0)")
