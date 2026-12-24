@@ -327,7 +327,9 @@ PKSWL   DEFL    0
         inc     l
         inc     l
         inc     l                       ; HL: the score byte of the first entry
+        IF !FPK2
         ld      (PKBEST),hl
+        ENDIF
         ld      a,(hl)                  ; (FPKA) A = the best score so far
         IF !FPKA
         inc     a
@@ -342,6 +344,9 @@ PKSWL   DEFL    0
         jr      c,.more                 ; strictly better (the first maximum wins)
         djnz    .scan
 .done:  or      a
+        IF FPK2
+        jr      nz,.in                  ; the first is the best
+        ENDIF
         ELSE
         ld      a,(hl)
         cp      c
@@ -349,11 +354,17 @@ PKSWL   DEFL    0
         djnz    .scan
 .done:  dec     c
         ENDIF
+        IF !FPK2
         jr      nz,.swap
+        ENDIF
         ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
         or      80h
         ld      (INCHK),a
+        IF FPK2
+        jr      .in                     ; (0 is the first)
+        ELSE
         jr      .swap
+        ENDIF
 .end:   ld      a,(MVHI+1)
         cp      h
         jr      nz,.pk0
@@ -366,19 +377,30 @@ PKSWL   DEFL    0
         ld      c,a
         ENDIF
         ld      (PKBEST),hl
+        IF FPK2
+        djnz    .scan2
+        jr      .swap
+.scan2: add     hl,de
+        cp      (hl)
+        jr      c,.more
+        djnz    .scan2
+        ELSE
         djnz    .scan
         jr      .done
+        ENDIF
 .swap:  ld      de,(PKBEST)
         dec     e
         dec     e
         dec     e                       ; DE = the best entry
         ld      hl,(MVCUR)
+        IF !FPK2
         ld      a,l
         cp      e
         jr      nz,.sw1
         ld      a,h
         cp      d
         jr      z,.in
+        ENDIF
 .sw1:
         IF PKSWL                        ; the routine: the swap as a loop, for its 128-byte chunk
         ld      c,4

@@ -845,6 +845,11 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FPK2: PICK scans in two loops: as long as no better entry has turned up nothing is stored, and the end of that loop is the
+; end of the pick, the best move being first already (six picks in ten). Needs FPKA.
+        IFNDEF FPK2
+        DEFINE FPK2 0
+        ENDIF
 ; FPKA: PICK's scan keeps the best score in A and compares it with the list (cp (hl)).
         IFNDEF FPKA
         DEFINE FPKA 0
