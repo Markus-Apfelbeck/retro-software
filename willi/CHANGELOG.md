@@ -26,6 +26,20 @@ Same nodes: the search and the evaluation are untouched, the signatures are the 
 - **After every key** only what has changed is drawn, so lines typed fast are read as fast as before.
 - The texts of the board are in one table (`front/text.h`), ready for other languages.
 
+Measured on the A500 model with Kickstart 1.3, against the program of 23 Dec 2026 (base `d151bebc`):
+
+| Measurement | before | with the new front end |
+|---|---|---|
+| `willi bench 4` at the prompt, 19,612 nodes, ef66c9a5 | 62.54 s | 62.52 s |
+| `willi benchnodes 5000` at the prompt, 45,246 nodes, fc019942 | 152.64 s | 152.66 s |
+| ten positions on the drawn board, 15 s a move | 41,922 nodes | 41,858 nodes |
+| the same ten to depth 5, 34,976 nodes | 114.84 s | 114.94 s |
+
+The engine looks at the clock every 32 nodes: at 15 s a move, eight of the ten positions give the same count and two give
+32 nodes fewer. While the drawn board stands, 67.6 KB less memory is free than before; the position table keeps its 256 KB.
+The engine's reply is on the board and in the mailbox 0.3 to 0.5 s after the search (0.1 s before), which is the piece's way
+across the board; the search's own time does not include it.
+
 ## Willi III.3, 22 Dec 2026
 
 Willi III.3 changes the full profile, the default for the 68020 and later and for hosts: the four
