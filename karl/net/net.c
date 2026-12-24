@@ -129,7 +129,7 @@ int net_out_c(const Board *b)
  *     about. NEAR more for each step.
  * Only these positions change; the earlier evaluation itself (make NET=) stays Willi III.3's.
  */
-#define NEAR 6
+#define NEAR 12
 
 int KARL_P6CALL own_evaluation(const Board *b)
 {
