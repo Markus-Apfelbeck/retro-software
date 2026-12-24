@@ -18,7 +18,8 @@ evaluation (options Net and NetMargins, on in that program only), and much faste
 node for node.
 
 - **The name:** NN64 stands for a small neural network with 64 sums for each side. The engine was tested as **"Willi II.5 light, test version"**;
-  since then only the name, the title picture and the page of keys have changed. The search is the same, node for node.
+  since then the name, the title picture, the page of keys and the loading of the opening book (off in those games) have changed. The search is
+  the same, node for node.
 - **Against Quirkafleeg A500 0.9**, 15 s a move, on the emulated Amiga 500 with 1 MB and Kickstart 1.3, opening books and thinking on the
   opponent's time off, registered before the first game: [TO FILL BEFORE THE RELEASE: RESULT-800] [TO FILL BEFORE THE RELEASE: INTERVAL-800] in 800 games; the first 500 alone
   [TO FILL BEFORE THE RELEASE: RESULT-500] [TO FILL BEFORE THE RELEASE: INTERVAL-500]. On the opening lines of those 500 games 2026.7 scored [TO FILL BEFORE THE RELEASE: RESULT-2026.7]
@@ -47,8 +48,8 @@ node for node.
   search ends 0.24 s before the level, for the nodes until its next look at the clock and the entry of the answer. Until 2026.9 the level
   was the search's alone and a move took up to 0.14 s more than it.
 - **ROMs:** it starts on Kickstart 1.3 and on KickSlopStart. It does not start on the AROS ROM, which leaves too little of the megabyte.
-- **Known limit, a second disk drive:** with one connected the opening book finds no memory, and on Kickstart 1.3 the table has 128 KB in the
-  place of 256 KB. The program says so and plays on (`README.md`, "With a second disk drive").
+- **With a second disk drive** connected the opening book is loaded as well. On Kickstart 1.3 the table then has 128 KB in the place of
+  256 KB, and the program says so (`README.md`, "With a second disk drive").
 - **Signatures:** "Willi IV NN64" (`tests/signatures.json`), with the 256 KB table: bench d4 12,652 nodes 88469d2e, d8 211,744 b691cf83, benchnodes
   5000 45,243 9610764d.
 - **Memory:** the program's variables are several hunks, and the program takes a smaller transposition table when 256 KB are not free.
@@ -91,7 +92,7 @@ one table has changed, not the table.
 - **An opening book** of 5,400 moves in 3,825 positions (`amiga/willi.book`). Its moves are **Stockfish 19's own choice**, not only scored by it
   (`NOTICE`, section 7). Against the same engine without a book: +25.1 Elo [+16.4, +34.0] from the initial position (4,000 games), no gain
   from 16 usual openings (4,096 games).
-- **The opening book** is read into pieces of 2 KB, so it also finds room with KickSlopStart, and has a check sum. Without a
+- **The opening book** is read into pages of 512 bytes, four at a time where there is room, so it also finds room with KickSlopStart, and has a check sum. Without a
   sound book the program plays on and says so on the bottom line.
 - **Too little memory** is said in plain words, with how much is missing. The AROS ROM leaves too little of 1 MB.
 

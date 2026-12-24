@@ -154,7 +154,8 @@ is Willi II light with PartialRoot on, which plays the best move of an unfinishe
 was searched to its end (`CHANGELOG.md`).
 
 **Tested as "Willi II.5 light, test version".** In its match of 800 games the same engine played under this working name; since
-then only the name, the title picture and the page of keys have changed. The opponent was Quirkafleeg A500 0.9, on the project's
+then the name, the title picture and the page of keys have changed, and the opening book, which was off in those games, is loaded in
+smaller pieces. The search, the evaluation, the network, the tables and the clock are the same, byte for byte. The opponent was Quirkafleeg A500 0.9, on the project's
 emulated Amiga 500 with 1 MB and Kickstart 1.3, 15 s a move. The opening book and thinking on the opponent's time were off for both
 programs, and gambits and the average time were off for Willi. The match was registered before its first game.
 
@@ -303,19 +304,18 @@ Gambit and the Budapest Gambit.
 packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 29 s after power-on on
 Kickstart 1.3 and 34 s with KickSlopStart, the opening book included. The intro gives its memory back, and its screen
 becomes the board's. With the board open on Kickstart 1.3, 16 KB stay free beside the table of 256 KB and the book; with
-KickSlopStart it is 8 KB.
+KickSlopStart it is 8 KB, and 4 KB when a second disk drive is connected.
 
 **What it runs on.** The program needs 1 MB and starts on Kickstart 1.3 and on KickSlopStart, the free Kickstart. **It does not start on the AROS
 ROM**, which keeps more of the megabyte for itself: it takes the title away and says how much memory is missing. Where a table of 256 KB does not
-fit, the program takes a smaller one, says so on the bottom line and leaves the book on the disk.
+fit, the program takes a smaller one and says so on the bottom line. Where the book finds no room, it stays on the disk, and the program says that too.
 
-**With a second disk drive** connected, even an empty one, less memory is free, and the program starts reduced (measured on the emulated
-Amiga 500 with 1 MB). It says so on the bottom line; on Kickstart 1.3 the first words of that message do not fit on the line.
+**With a second disk drive** connected, even an empty one, less memory is free (measured on the emulated Amiga 500 with 1 MB):
 
 | Start | One drive | Two drives |
 |---|---|---|
-| Kickstart 1.3 | table 256 KB, opening book | table 128 KB, no opening book |
-| KickSlopStart | table 256 KB, opening book | table 256 KB, no opening book |
+| Kickstart 1.3 | table 256 KB, opening book | table 128 KB, opening book |
+| KickSlopStart | table 256 KB, opening book | table 256 KB, opening book |
 
 What the smaller table costs in strength is not measured. The match above was played with one drive.
 
