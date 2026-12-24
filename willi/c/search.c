@@ -287,9 +287,17 @@ static void history2_update(const Board *b, u32 m, int bonus, int ply)
 
 /* The triangular PV: row ply holds the moves from ply on, so it needs MAX_PLY + 2 - ply entries;
  * stored as a triangle (pv_row[ply] + j addresses move j of row ply), half the bytes of the
- * square array, 34 KB instead of 68 KB (18 Dec 2026, for the 68000's 512 KB machines). */
+ * square array, 34 KB instead of 68 KB (18 Dec 2026, for the 68000's 512 KB machines). A build
+ * may keep only the first WILLI_PV_MOVES moves of each line (config.h): the search itself uses the
+ * first two of the root's, so this shortens what is printed and changes no node. */
 #define PV_N (MAX_PLY + 2)
+#if WILLI_PV_MOVES < PV_N
+#define PV_ROW(ply) (PV_N - (ply) < WILLI_PV_MOVES ? PV_N - (ply) : WILLI_PV_MOVES)
+static u32 pv_tri[PV_N * WILLI_PV_MOVES];
+#else
+#define PV_ROW(ply) (PV_N - (ply))
 static u32 pv_tri[PV_N * (PV_N + 1) / 2];
+#endif
 static unsigned short pv_row[PV_N];
 #define PV(ply, j) pv_tri[pv_row[ply] + (j)]
 static int pvlen[MAX_PLY + 2];
@@ -1751,14 +1759,16 @@ research:
             bestmove = m;
             pd[ply].best = m;
             if (v > alpha) {
-                int j;
+                int j, end = pvlen[ply + 1];
                 alpha = v;
                 if (ply == 0 && depth >= root_depth)
                     root_raised = m;    /* not the root's IID, which searches at depth - 2 */
                 PV(ply, ply) = m;
-                for (j = ply + 1; j < pvlen[ply + 1]; j++)
+                if (end > ply + PV_ROW(ply))
+                    end = ply + PV_ROW(ply);
+                for (j = ply + 1; j < end; j++)
                     PV(ply, j) = PV(ply + 1, j);
-                pvlen[ply] = pvlen[ply + 1] > ply + 1 ? pvlen[ply + 1] : ply + 1;
+                pvlen[ply] = end > ply + 1 ? end : ply + 1;
                 if (v >= beta) {
                     if (quiet)
                         update_quiet_stats(B, m, depth, ply, tried, ntried);
@@ -1829,7 +1839,7 @@ void search_init(void)
     int i, start = 0;
     for (i = 0; i < PV_N; i++) {
         pv_row[i] = (unsigned short)(start - i);
-        start += PV_N - i;
+        start += PV_ROW(i);
     }
 #ifdef ASM68K_QSEARCH
     if (!qs_layout_ok()) {
@@ -1838,7 +1848,11 @@ void search_init(void)
     }
 #endif
 #ifdef WILLI_TT_KB
-    if (tt_init_kb(WILLI_TT_KB) != 0) {
+    /* With less memory than the machine it is built for (a second drive's buffers on an A500), a
+     * smaller table: the program plays on, a little weaker. */
+    for (i = WILLI_TT_KB; i >= 32 && tt_init_kb(i) != 0; i /= 2)
+        ;
+    if (i < 32) {
 #else
     if (tt_init(WILLI_TT_MB) != 0) {
 #endif

@@ -41,7 +41,11 @@ import run  # noqa: E402  (the 68k test build's flags, core list and routine set
 TT_KB = 256
 STARTUP = b"willi board\n"
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
-ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB]
+ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB,
+                # the network leaves the hand-set evaluation, and with it the pawn table, only the endings
+                # of kings and pawns: 128 entries (4,864 bytes) instead of 1,024
+                "-DWILLI_PAWN_ENTRIES=128"]
+CORE = [name for name in run.CORE if name != "perft"]    # the program does not use the move generator's own check
 
 
 def sh(cmd):
@@ -55,11 +59,11 @@ def compile_all(cc, d, target):
     """The objects of one target ("amiga" or "m68k"): engine, routines, front end, library."""
     os.makedirs(d, exist_ok=True)
     amiga = target == "amiga"
-    defs = ["-DWILLI_M68K_HZ=7000000ul"] + (["-DWILLI_AMIGA", "-DWILLI_SYS_EXTERN"] if amiga else [])
+    defs = ["-DWILLI_M68K_HZ=7000000ul"] + (["-DWILLI_AMIGA", "-DWILLI_SYS_EXTERN", "-fdata-sections"] if amiga else [])
     cflags = [cc] + ENGINE_FLAGS + run.COMMON + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
                                                  "-I" + HERE] + defs
     jobs = []
-    for name in run.CORE:
+    for name in CORE:
         jobs.append(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", os.path.join(d, name + ".o")])
     for name in ("a500", "view", "screen" if amiga else "screen_script"):
         jobs.append(cflags + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
@@ -100,7 +104,7 @@ def main():
     link = [a.cc, "-m68000", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
             "-Wl,--emit-relocs,-N,--build-id=none,--no-warn-rwx-segments"]
     sh(link + ["-o", elf] + objs)
-    sh(link + ["-Wl,-Ttext=%#x,-Tbss=%#x" % (CODE_SHIFT, 0x800000 + BSS_SHIFT), "-o", elf2] + objs)
+    sh(link + ["-Wl,-Ttext=%#x,--defsym=BSS_SHIFT=%#x" % (CODE_SHIFT, BSS_SHIFT), "-o", elf2] + objs)
     hunk = os.path.join(out, "willi")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), elf, hunk, "--check", elf2,
               str(CODE_SHIFT), str(BSS_SHIFT)]).strip())
