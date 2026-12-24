@@ -91,6 +91,10 @@ def move_now(program):
     return max(took) if len(took) == 2 and p.returncode == 0 else None
 
 
+# options that Willi has and Karl has not; all are off unless they are asked for
+WILLIS = ["option name %s type check default false" % o for o in ("TimeBank", "NetMargins", "Net")]
+
+
 def orders(program):
     """What the program does with lines that come while it thinks: a list of faults."""
     faults = []
@@ -143,6 +147,8 @@ def main():
             want = f.read().splitlines()
     else:
         want = talk(reference, DIALOGUE + ["quit"])
+    if reference_name != name:
+        want = [l for l in want if l not in WILLIS]
     if len(sys.argv) == 6:
         with open(sys.argv[5], "w") as f:
             f.write("\n".join(want) + "\n")
