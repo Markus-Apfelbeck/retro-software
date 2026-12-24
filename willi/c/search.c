@@ -94,7 +94,7 @@
 #define W2_FULL (WILLI_PROFILE == WILLI_PROFILE_FULL)
 #define W2_CONT (WILLI_PROFILE == WILLI_PROFILE_FULL && WILLI_CONTHIST)
 SearchOptions search_options = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
-                                 W2_ON, W2_ON, W2_FULL, W2_FULL, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, W2_FULL, W2_FULL, 0 };
+                                 W2_ON, W2_ON, W2_FULL, W2_FULL, W2_CONT, W2_ON, W2_ON, W2_FULL, W2_ON, W2_FULL, W2_FULL, W2_FULL, 0, 0 };
 #ifdef WILLI_FIXED_OPTIONS
 /* A program that never changes its options can have them as constants: on the 68000 reading one costs
  * 20 clocks and the test of it 8 to 12, some thirty times a node, and the code that they switch off need not be
@@ -117,11 +117,26 @@ int search_profile = WILLI_PROFILE;
  * release off. */
 #ifdef WILLI_TUNE
 #define TUNE(name, value) int name = value;
+#define TUNE2(name, value, net) int name = value;       /* NetMargins sets them all: uci.c */
 #else
 #define TUNE(name, value) enum { name = value };
+#define TUNE2(name, value, net) enum { name##_HAND = value, name##_NET = net };
 #endif
 #include "tune.h"
 #undef TUNE
+#undef TUNE2
+#ifndef WILLI_TUNE
+#define BY_EVAL(hand, net) (OPT.net_margins ? net : hand)
+#define T_RFP BY_EVAL(T_RFP_HAND, T_RFP_NET)
+#define T_FUT1 BY_EVAL(T_FUT1_HAND, T_FUT1_NET)
+#define T_FUT2 BY_EVAL(T_FUT2_HAND, T_FUT2_NET)
+#define T_LMP1 BY_EVAL(T_LMP1_HAND, T_LMP1_NET)
+#define T_LMP2 BY_EVAL(T_LMP2_HAND, T_LMP2_NET)
+#define T_LMP3 BY_EVAL(T_LMP3_HAND, T_LMP3_NET)
+#define T_LMPG BY_EVAL(T_LMPG_HAND, T_LMPG_NET)
+#define T_ASP BY_EVAL(T_ASP_HAND, T_ASP_NET)
+#define T_RAZ BY_EVAL(T_RAZ_HAND, T_RAZ_NET)
+#endif
 
 /* The model of the 68000's clocks (a -DWILLI_TUNE -DWILLI_CLOCKS build, on the host): each kind of work the search does is counted and
  * weighed in clocks (work_clocks[], fitted to m68k-run's exact 68000), so that two settings can be given the same time
@@ -1494,7 +1509,7 @@ static void lmr_make(void)
 }
 #define LMR_R(d, m) (OPT.stronger_reductions ? lmr_tuned[d][m] : lmr_table1[d][m])
 #else
-#define LMR_R(d, m) (OPT.stronger_reductions ? lmr_table[d][m] : lmr_table1[d][m])
+#define LMR_R(d, m) (OPT.net_margins ? lmr_table_net[d][m] : OPT.stronger_reductions ? lmr_table[d][m] : lmr_table1[d][m])
 #endif
 
 /*
