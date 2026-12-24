@@ -19,6 +19,10 @@
     T(PROMOTE, "Promote to: click a piece.") \
     T(DEPTH, "depth %d") \
     T(FROM_BOOK, "book") \
+    T(SMALL_TABLE, "Little memory: a table of %ld KB, not %ld, and no opening book.") \
+    T(BOOK_NONE, "No opening book on this disk: Willi plays without.") \
+    T(BOOK_BAD, "The opening book cannot be read: Willi plays without.") \
+    T(BOOK_MEMORY, "No memory for the opening book: Willi plays without.") \
     T(ON, "on") \
     T(OFF, "off") \
     T(SOMETIMES, "sometimes") \

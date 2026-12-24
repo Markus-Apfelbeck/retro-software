@@ -43,7 +43,7 @@ def main():
         f.write(raw)
     with open(os.path.join(HERE, "intro_data.h"), "w") as f:
         f.write("/* intro_data.h -- written by intro_data.py from willi/front/title.py. Our own picture, MIT licence. */\n")
-        f.write("#define WAVES_BYTES %d\n" % waves)
+        f.write("#define WAVES_BYTES %d\n#define RAW_BYTES %d\n" % (waves, len(raw)))
         f.write("static const unsigned short picture_at[4] = { %s };\n" % ", ".join(map(str, at)))
         f.write("static const unsigned short colours[16] = { %s };\n" % ", ".join("0x%03x" % c for c in title.COLOURS))
         f.write("static const unsigned char groups[16] = { %s };        /* the order in which they come out of the dark */\n" % ", ".join(map(str, title.GROUPS)))

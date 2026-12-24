@@ -25,6 +25,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "amigaos.h"
+#include <sys/time.h>
 
 #ifndef WILLI_M68K_HZ
 #error "amigaos.c needs WILLI_M68K_HZ (the clock rate SYS_CLOCK counts at)"
@@ -130,6 +131,43 @@ unsigned long amiga_ticks(void)
     return ticks_now() - start_ticks;
 }
 
+/* The engine's clock, from the ticks of 1/50 s straight. The same microseconds as by SYS_CLOCK, whose 64-bit divisions
+ * took the 68000 5 ms at each look at the clock, once every 32 nodes. */
+int gettimeofday(struct timeval *tv, void *tz)
+{
+    unsigned long t = amiga_ticks();
+    (void)tz;
+    tv->tv_sec = (long)(t / 50);
+    tv->tv_usec = (long)(t % 50) * 20000L;
+    return 0;
+}
+
+void screen_leave(void);                /* screen.c */
+
+void amiga_no_memory(unsigned long piece)
+{
+    static const char before[] = "CalcSim Chess needs at least ", after[] = " KB more free memory.\n"
+        "It runs on an Amiga with 1 MB and Kickstart 1.3 or KickSlopStart.\n";
+    unsigned long all = piece > TABLE_LEAST ? piece + TABLE_LEAST : piece, free, largest, more;
+    char digits[8];
+    int n = sizeof digits;
+    long out;
+    screen_leave();                     /* else its picture would hide what is said */
+    free = amiga_availmem(0);
+    largest = amiga_availmem(MEMF_LARGEST);
+    more = piece > largest ? piece - largest : 0;
+    if (all > free && all - free > more)
+        more = all - free;
+    more = (more + 1023) >> 10;
+    do
+        digits[--n] = (char)('0' + more % 10);
+    while ((more /= 10) != 0);
+    out = amiga_output();
+    amiga_write(out, before, sizeof before - 1);
+    amiga_write(out, digits + n, (long)(sizeof digits - n));
+    amiga_write(out, after, sizeof after - 1);
+}
+
 static void free_all(void)
 {
     while (blocks) {
@@ -144,6 +182,7 @@ long willi_sys(long n, long a, long b, long c)
 {
     switch (n) {
     case SYS_EXIT:
+        screen_leave();
         free_all();
         amiga_return(a);
         return 0;                                   /* not reached */

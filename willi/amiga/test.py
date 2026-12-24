@@ -25,12 +25,17 @@ and reads what the program prints:
           one has the moves and nodes of the same game with the option off; games of more than 50
           replies in all that are expected and unexpected in turn, answered each time, end in the
           position that their moves lead to; the switch on the drawn board
+  book    the opening book (amiga/willi.book, book.c): its moves are those of tools/book/book.lines, by
+          any order of moves; the same seed gives the same choice; "book off" and a missing file leave
+          the program without it
 
 Our own code, MIT licence.
 """
+import os
 import re
 import subprocess
 import sys
+import tempfile
 
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 CASTLE = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R %s KQkq - 0 1"
@@ -175,16 +180,75 @@ def board_script(cmd, lines, side="none"):
     for line in lines:
         script += [line, "sum"]
     script += ["keys !", "type position", "type board", "sum", "type quit"]
-    r = subprocess.run(cmd + ["board", "-d", "3", "-c", side], input="\n".join(script) + "\n", capture_output=True,
+    r = subprocess.run(cmd + ["board", "-d", "3", "-b", "off", "-c", side], input="\n".join(script) + "\n", capture_output=True,
                        text=True, timeout=3600)
     if r.returncode != 0:
         raise SystemExit("test.py: board ended with status %d\n%s%s" % (r.returncode, r.stdout[-400:], r.stderr))
     return r.stdout.split("\n")
 
 
-def play(cmd, lines):
+HERE = os.path.dirname(os.path.abspath(__file__))
+BOOK = os.path.join(HERE, "willi.book")
+BOOK_LINES = os.path.join(HERE, "..", "tools", "book", "book.lines")
+TWO_ORDERS = [("d2d4 g8f6 c2c4", "c2c4 g8f6 d2d4"), ("d2d4 d7d5 c2c4", "c2c4 d7d5 d2d4")]
+
+
+def book_moves():
+    """tools/book/book.lines as {the first four fields of a FEN: its moves}"""
+    out = {}
+    with open(BOOK_LINES, encoding="utf-8") as f:
+        for line in f:
+            fen, move, _ = line.split(";")
+            out.setdefault(" ".join(fen.split()[:4]), set()).add(move)
+    return out
+
+
+def book_cases(cmd, report):
+    lines = book_moves()
+    start = " ".join(START.split()[:4])
+    script = []
+    for seed in range(1, 13):
+        script += ["new", "engine none", "seed %d" % seed, "engine white"]
+    first, again = ([l.split("Willi plays ", 1)[1] for l in play(cmd, script, BOOK).split("\n") if "Willi plays " in l]
+                    for _ in range(2))
+    names = [l.split()[0] for l in first]
+    report(len(first) == 12 and all("(book)" in l for l in first) and set(names) <= lines[start],
+           "book: White's first moves %s, all of the list" % " ".join(sorted(set(names))))
+    report(first == again and len(set(names)) > 1, "book: the seed decides, and not always for the same move")
+    for one, two in TWO_ORDERS:
+        got = []
+        for moves in (one, two):
+            out = play(cmd, ["new", "engine none"] + moves.split() + ["book on", "seed 5", "go"], BOOK)
+            got.append([l.split("Willi plays ", 1)[1] for l in out.split("\n") if "Willi plays " in l])
+        report(got[0] == got[1] and len(got[0]) == 1 and "(book)" in got[0][0],
+               "book: %s and %s are one position: %s" % (one, two, got[0]))
+    out = play(cmd, ["book off", "e2e4"], BOOK)
+    report("The opening book is off." in out and "Willi plays" in out and "(book)" not in out, "book: off")
+    for what, lines in (("a position set up", ["fen " + START]), ("moves typed for both sides", ["engine none", "e2e4", "e7e5", "g1f3", "go"])):
+        out = play(cmd, lines + (["go"] if lines[0].startswith("fen") else []), BOOK)
+        report("Willi plays" in out and "(book)" not in out, "book: not asked after " + what)
+    if len(cmd) == 1:                   # the model has no files
+        whole = open(BOOK, "rb").read()
+        with tempfile.TemporaryDirectory() as d:
+            for what, data, says in (("no file", None, "No opening book"), ("an empty file", b"", "cannot be read"),
+                                     ("half of it", whole[:len(whole) // 2], "cannot be read"), ("a byte short", whole[:-1], "cannot be read"),
+                                     ("one bit wrong", whole[:9000] + bytes([whole[9000] ^ 4]) + whole[9001:], "cannot be read"),
+                                     ("another file", b"x" * 9000, "cannot be read"), ("too large", whole[:12] + b"\x26\0" + whole[14:] + bytes(9000), "cannot be read")):
+                path = os.path.join(d, "book")
+                if data is not None:
+                    with open(path, "wb") as f:
+                        f.write(data)
+                out = play(cmd, ["e2e4"], path if data is not None else path + "-none")
+                report(says in out and "Willi plays" in out and "(book)" not in out, "book: %s: said, and played without" % what)
+    out = play(cmd, ["e2e4"], BOOK, "-H", "64")
+    report("a table of 64 KB, not 256" in out and "Willi plays" in out and "(book)" not in out, "book: none beside a smaller table, which is said")
+    out = play(cmd, ["e2e4", "book on"], "off")
+    report("(book)" not in out and "There is no book on this disk." in out, "book: none")
+
+
+def play(cmd, lines, book="off", *more):
     text = "\n".join(lines + ["quit"]) + "\n"
-    r = subprocess.run(cmd + ["play", "-d", "3"], input=text, capture_output=True, text=True, timeout=3600)
+    r = subprocess.run(cmd + ["play", "-d", "3", "-b", book] + list(more), input=text, capture_output=True, text=True, timeout=3600)
     if r.returncode != 0:
         raise SystemExit("test.py: %s ended with status %d\n%s" % (cmd, r.returncode, r.stderr))
     return r.stdout
@@ -195,7 +259,7 @@ class Game:
     starts, so there each command plays the game anew."""
 
     def __init__(self, cmd, *args):
-        self.cmd, self.lines = cmd + ["play"] + list(args), []
+        self.cmd, self.lines = cmd + ["play", "-b", "off"] + list(args), []
         self.p = None
         if len(cmd) == 1:
             self.p = subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -358,8 +422,9 @@ def main(argv):
     sums = [l for l in out if l.startswith("sum ")]
     report(sums[-2] == sums[-1], "ponder: the picture is the one drawn afresh")
 
+    book_cases(cmd, report)
     # the level is a limit: no move of a game over it, from the command to the answer, and none ends far below it
-    out = play(cmd, ["engine none", "time 2"] + ["go"] * (8 if model else 4) + ["quit"])
+    out = play(cmd, ["book off", "engine none", "time 2"] + ["go"] * (8 if model else 4) + ["quit"])
     took = [float(t) for t in re.findall(r"(\d+\.\d\d) s\)", out)]
     report(len(took) >= 4 and max(took) <= 2.0 and min(took) > 1.6, "time: %d moves at 2 s, the longest %.2f s" % (len(took), max(took + [0])))
 

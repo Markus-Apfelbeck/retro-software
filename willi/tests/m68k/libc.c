@@ -268,7 +268,9 @@ void m68k_counters(unsigned long c[4])
     sys(SYS_CLOCK, (long)c, 0, 0);
 }
 
-#ifdef WILLI_M68K_HZ
+#ifdef WILLI_SYS_EXTERN
+/* gettimeofday() is the system's file's: there a clock need not pass through a count of clocks. */
+#elif defined(WILLI_M68K_HZ)
 /* The machine's own time: the runner's clocks at the processor's clock rate WILLI_M68K_HZ (a
  * multiple of 1 MHz), so that the engine's time limits are the real machine's (the UCI program
  * of uci68k.c). */

@@ -25,9 +25,10 @@
  *                              time, nodes a second; -b: with the display's bitplanes off
  *   willi mem                  where the program's hunks and stack are, the heap's bytes, the
  *                              free chip and other memory (each: in all/the largest block)
- *   willi play [-t SECS] [-d DEPTH] [-c white|black|none] [-H KB] [-p]
+ *   willi play [-t SECS] [-d DEPTH] [-c white|black|none] [-H KB] [-p] [-b off|FILE]
  *                              a game at the console (default 15 s a move, the engine Black)
  *                              -p: the engine also thinks on the player's time (command ponder)
+ *                              -b: without the opening book, or with another one (book.c)
  *   willi board [the same] [-r 200|256]
  *                              the same game on a drawn board (view.c, screen.c), by mouse, by
  *                              its menu (right button, Tab) or by the commands below, typed on the
@@ -45,6 +46,9 @@
  *   engine C          the engine plays white, black or none (two players); it moves at once
  *                     if it is to move
  *   time S, depth D   seconds a move (depth 0), or a fixed depth
+ *   book on|off       the opening book (book.c), on from the start where the disk has it. It is not asked in a game
+ *                     from a position set up (fen) or after moves typed for the engine's side, until "book on"
+ *   seed N            the book's choices follow from the number N alone (matches, tests)
  *   ponder on|off     the engine thinks on the player's time as well, or only on its own;
  *                     ponder alone: the move it expects now
  *   gambits W         off (as delivered), sometimes (one game in four) or often (three in four):
@@ -70,7 +74,7 @@
  *      bench, nps or mem in fen, 5 the program has ended (the record stays where it was)
  *  13  engine (u8): 0 White, 1 Black, 2 neither      28 ms (u32, the search's time)
  *  14  move (6 bytes): the engine's last move, UCI    32 depth (u8)
- *      (a gambit's move, not searched: depth, score, nodes and ms are 0)
+ *      (a gambit's or the book's move, not searched: depth, score, nodes and ms are 0)
  *  33  result (u8): 0 none, 1 1-0, 2 0-1, 3 1/2-1/2   34 reason (u8): 1 mate, 2 stalemate,
  *      3 fifty moves, 4 threefold repetition, 5 insufficient material
  *  35  input (u8): the last command 0 done, 1 an illegal move, 2 not understood
@@ -98,6 +102,7 @@
 #include "tt.h"
 #include "view.h"
 #include "menu.h"
+#include "book.h"
 #include "../front/front.h"
 #ifdef WILLI_AMIGA
 #include "amigaos.h"
@@ -330,6 +335,9 @@ static long asked;                     /* when the command came that the engine 
 static int fixed_depth = 0;
 static int average_time = 0;            /* "average on": the time bank (c/search.c) in the game's searches */
 static int over = 0;
+static int book_on = 1;                /* the opening book, where one was read (book.c) */
+static int from_start;                 /* the game began at the start position, and no one has made a move for the engine; else the
+                                        * book is not asked, unless the player says "book on" */
 
 /* What the drawn board shows besides the position. */
 static int drawn = 0;                  /* "willi board": the board is drawn (view.c), not printed */
@@ -729,12 +737,18 @@ static void engine_move(int hit)
 {
     SearchLimits lim;
     SearchResult res;
+    const char *source = "gambit";
     char mv[6], num[24], line[100];
     long t;
     u32 m;
 
     mb_publish(ST_THINKING);
-    if (gambit_wanted && (m = front_gambit_move(&board, chance())) != 0) {
+    m = gambit_wanted ? front_gambit_move(&board, chance()) : 0;
+    if (!m && book_on && from_start) {
+        m = book_move(&board);
+        source = "book";
+    }
+    if (m) {
         if (drawn)
             show_view("", NO_SQ, 0);    /* the player's move first */
         ponder_stop();
@@ -745,7 +759,7 @@ static void engine_move(int hit)
         scored = 2;
         show_board();
         if (!drawn)
-            printf("Willi plays %s (gambit)\n", mv);
+            printf("Willi plays %s (%s)\n", mv, source);
         after_move();
         return;
     }
@@ -815,6 +829,7 @@ static void new_game(const char *fen, int engine)
         began[i] = (unsigned char)board.count[i];
     search_clear();
     engine_side = engine;
+    from_start = 1;
     over = 0;
     moves_made = 0;
     black_began = board.side == BLACK;
@@ -889,6 +904,7 @@ static int command(char *line)
         const char *f = strchr(line + 4, ' ');
         int side = f && f[1] == 'b' ? BLACK : WHITE;
         new_game(line + 4, engine_side == 2 ? 2 : side ^ 1);
+        from_start = 0;
     } else if (strncmp(line, "engine ", 7) == 0) {
         ponder_stop();
         engine_side = strcmp(line + 7, "white") == 0 ? WHITE : strcmp(line + 7, "black") == 0 ? BLACK : 2;
@@ -915,6 +931,14 @@ static int command(char *line)
         if (pondering)
             sprintf(answer, "Willi expects %s (%u of %u right).", mb.expected, mb.hits, mb.hits + mb.misses);
         say(pondering ? answer : "Willi expects no move.");
+    } else if (strcmp(line, "book on") == 0 || strcmp(line, "book off") == 0) {
+        book_on = from_start = line[6] == 'n';
+        if (book_on && !book_moves())
+            say("There is no book on this disk.");
+        else
+            say(book_on ? "The opening book is on." : "The opening book is off.");
+    } else if (strncmp(line, "seed ", 5) == 0) {
+        book_seed((u32)atol(line + 5));
     } else if (strcmp(line, "go") == 0) {
         if (!over) {
             engine_side = board.side;
@@ -940,6 +964,8 @@ static int command(char *line)
                     ponder_drop();      /* it ends while the move is drawn */
             }
             reply = 0;
+            if (board.side == engine_side || engine_side == 2)
+                from_start = 0;
             play_move(m, now_ms() - turn_began);
             after_move();
             if (!over && board.side == engine_side)
@@ -962,16 +988,17 @@ static int command(char *line)
 static void time_text(char *out, long ms)
 {
     static const char form[] = "0:00:00";
-    static const int unit[] = { 3600, 0, 600, 60, 0, 10, 1 };
-    long s = ms > 0 ? ms / 1000 : 0;
+    static const unsigned short unit[] = { 3600, 0, 600, 60, 0, 10, 1 };
+    unsigned short s;                   /* 16 bits, which the 68000 divides itself */
     int i;
-    if (s > 9 * 3600L + 3599)
-        s = 9 * 3600L + 3599;
+    if (ms > 35999999)
+        ms = 35999999;
+    s = (unsigned short)(ms > 0 ? ms / 1000 : 0);
     strcpy(out, form);
     for (i = 0; form[i]; i++)
         if (unit[i]) {
             out[i] = (char)('0' + s / unit[i]);
-            s %= unit[i];
+            s = (unsigned short)(s % unit[i]);
         }
     while (out[4] && (out[0] == '0' || out[0] == ':'))
         memmove(out, out + 1, strlen(out));
@@ -1217,6 +1244,9 @@ static void board_loop(void)
  * drawn board's screen the game is printed. */
 static int cmd_play(int argc, char **argv)
 {
+    const char *book = BOOK_FILE;
+    int no_book = BOOK_OPEN;
+    long table_kb;
     char line[160];
     int i, engine = BLACK;
     for (i = 2; i < argc; i++) {
@@ -1226,6 +1256,8 @@ static int cmd_play(int argc, char **argv)
             fixed_depth = atoi(argv[++i]);
         else if (strcmp(argv[i], "-H") == 0 && i + 1 < argc)
             tt_init_kb(atol(argv[++i]));
+        else if (strcmp(argv[i], "-b") == 0 && i + 1 < argc)
+            book = argv[++i];
         else if (strcmp(argv[i], "-p") == 0)
             ponder_on = 1;
         else if (strcmp(argv[i], "-r") == 0 && i + 1 < argc)
@@ -1236,16 +1268,28 @@ static int cmd_play(int argc, char **argv)
         }
     }
     drawn = strcmp(argv[1], "board") == 0 && view_open(drawn_rows);
+    table_kb = (long)((tt_mask + 1) * 2 * sizeof(TTEntry) / 1024);
+    if (table_kb >= WILLI_TT_KB && strcmp(book, "off") != 0)    /* the last to ask for memory: the program can do without it */
+        no_book = book_open(book);
     if (!drawn)
         printf("CalcSim Chess Amiga 500, engine Willi II.5 light\n"
                "White: capital letters. Black: small letters, marked.\n"
                "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
-               "engine white|black|none, position, board, quit,\n"
+               "engine white|black|none, book on|off, position, board, quit,\n"
                "ponder on|off: thinks on your time as well, or not.\n");
     new_game(START_FEN, engine);
     asked = now_ms();
     if (engine == WHITE)
         engine_move(0);
+    if (table_kb < WILLI_TT_KB || no_book != BOOK_OPEN) {
+        if (table_kb < WILLI_TT_KB)
+            sprintf(line, text(TXT_SMALL_TABLE), table_kb, (long)WILLI_TT_KB);
+        else
+            strcpy(line, text(no_book == BOOK_NONE ? TXT_BOOK_NONE : no_book == BOOK_BAD ? TXT_BOOK_BAD : TXT_BOOK_MEMORY));
+        say(line);
+        if (drawn)
+            show_view("", NO_SQ, 0);
+    }
     mb_publish(over ? ST_OVER : ST_PLAYER);
     ponder_start();
     if (drawn) {
@@ -1285,7 +1329,8 @@ static int dispatch(int argc, char **argv)
     if (argc >= 2 && (strcmp(argv[1], "play") == 0 || strcmp(argv[1], "board") == 0))
         return cmd_play(argc, argv);
     printf("usage: willi bench D [HashKB=N] | nps SECS [HashKB=N] [-b] | mem\n"
-           "       willi play|board [-t S] [-d D] [-c white|black|none] [-H KB] [-r 200|256] [-p]\n");
+           "       willi play|board [-t S] [-d D] [-c white|black|none] [-H KB] [-r 200|256] [-p]\n"
+           "                        [-b off|FILE]\n");
     return 5;
 }
 
@@ -1306,6 +1351,12 @@ int main(int argc, char **argv)
     }
     gettimeofday(&t0, NULL);
     mb_init();
+#ifdef WILLI_AMIGA
+    if (amiga_availmem(MEMF_LARGEST) < TABLE_LEAST) {
+        amiga_no_memory(TABLE_LEAST);
+        return 20;
+    }
+#endif
     init_tables();
     eval_init();
     search_init();
@@ -1331,6 +1382,7 @@ int main(int argc, char **argv)
     search_options.net_margins = 1; /* and the pruning constants fitted with it (c/tune.h) */
     eval_use_tuned(1);              /* builds the tables of the second fit */
     r = dispatch(argc, argv);
+    book_close();
     mb.state = ST_EXITED;
     mb.seq++;
     return r;

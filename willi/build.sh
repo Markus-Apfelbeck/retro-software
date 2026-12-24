@@ -127,7 +127,7 @@ echo "willi: CalcSim Chess DS90's host tests pass"
 # move for both colours and every end of a game, as amiga/test.py types them at "willi play"
 mkdir -p build-a500
 $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -o build-a500/willi \
-  amiga/a500.c amiga/view.c amiga/gfx.c amiga/menu.c amiga/screen_script.c front/front.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
+  amiga/a500.c amiga/book.c amiga/view.c amiga/gfx.c amiga/menu.c amiga/screen_script.c front/front.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
 # the names, gambits and notations of willi/front against the engine's own board; and what is written by scripts is up to date
 $CC $STRICT -Wno-long-long -Ic -I. -o build-a500/test_front front/test_front.c front/front.c \
   c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
@@ -141,6 +141,11 @@ for made in "front/makefront.py front/front_data.h" "amiga/art.py amiga/art.h" "
   python3 -B "$script" > /dev/null
   for f in "$@"; do cmp "$f" "build-a500/was/${f##*/}" || { echo "willi: $f is older than $script" >&2; exit 1; }; done
 done
+# the opening book on the disk is the list tools/book/book.lines, packed by the engine's own keys
+$CC $STRICT -D_DEFAULT_SOURCE -Wno-long-long -Ic -I. -o build-a500/booktool tools/book/booktool.c amiga/book.c \
+  c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
+build-a500/booktool pack build-a500/willi.book < tools/book/book.lines
+cmp build-a500/willi.book amiga/willi.book || { echo "willi: amiga/willi.book is not tools/book/book.lines" >&2; exit 1; }
 python3 -I -B amiga/test.py build-a500/willi > build-a500/test.txt || { cat build-a500/test.txt; exit 1; }
 tail -1 build-a500/test.txt
 

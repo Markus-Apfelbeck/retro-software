@@ -81,19 +81,26 @@ void gfx_man(const Canvas *c, int black, int kind, int rows, int x, int y)
 /* Rows of up to 16 points in one ink; bits holds the points from bit 15 down. */
 static void points(const Canvas *c, int ink, int x, int y, const unsigned short *bits, int rows)
 {
-    int shift = x & 15, j, p;
-    for (p = 0; p < 4; p++) {
-        unsigned char *q = c->plane[p] + y * c->row_bytes + (x >> 4) * 2;
-        for (j = 0; j < rows; j++, q += c->row_bytes) {
-            ULong v = (ULong)bits[j] << 16 >> shift;
-            if (!v)
-                continue;
-            if (!(v & 0xffff)) {        /* most: within one word */
-                v >>= 16;
-                PUT16(q, ink >> p & 1 ? GET16(q) | v : GET16(q) & ~v);
-            } else
-                PUT32(q, ink >> p & 1 ? GET32(q) | v : GET32(q) & ~v);
-        }
+    long at = (long)y * c->row_bytes + (x >> 4) * 2;
+    int shift = x & 15, step = c->row_bytes, on[4], j, p;
+    for (p = 0; p < 4; p++)
+        on[p] = ink >> p & 1;
+    for (j = 0; j < rows; j++, at += step) {    /* the shift, the 68000's dear part, once for the four planes */
+        ULong v;
+        if (!bits[j])
+            continue;
+        v = (ULong)bits[j] << 16 >> shift;
+        if (!(v & 0xffff)) {            /* most: within one word */
+            unsigned short w = (unsigned short)(v >> 16);
+            for (p = 0; p < 4; p++) {
+                unsigned char *q = c->plane[p] + at;
+                PUT16(q, on[p] ? GET16(q) | w : GET16(q) & ~w);
+            }
+        } else
+            for (p = 0; p < 4; p++) {
+                unsigned char *q = c->plane[p] + at;
+                PUT32(q, on[p] ? GET32(q) | v : GET32(q) & ~v);
+            }
     }
 }
 

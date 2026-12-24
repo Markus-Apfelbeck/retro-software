@@ -40,6 +40,7 @@ import run  # noqa: E402  (the 68k test build's flags, core list and routine set
 
 TT_KB = 256
 STARTUP = b"intro board\n"
+BOOK = os.path.join(HERE, "willi.book")
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
 # a500.c's search options as constants (search.c, WILLI_FIXED_OPTIONS): think() stops if the two differ
 OPTIONS = ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1,.net_margins=1"
@@ -70,8 +71,15 @@ def compile_all(cc, d, target):
     jobs = []
     for name in run.CORE:
         jobs.append(cflags + ["-c", os.path.join(WILLI, "c", name + ".c"), "-o", os.path.join(d, name + ".o")])
+    if not amiga:                   # the model has no files: the book is part of the program (book.c)
+        cflags.append("-DWILLI_BOOK_LINKED")
+        src = os.path.join(d, "book_data.s")
+        with open(src, "w") as f:
+            f.write("\t.section .rodata\n\t.even\n\t.globl\t_willi_book_data\n_willi_book_data:\n\t.incbin\t\"%s\"\n"
+                    % BOOK)
+        jobs.append([cc, "-m68000", "-c", src, "-o", os.path.join(d, "book_data.o")])
     small = cflags + ["-Os"]        # the front end by size: the memory belongs to the engine, and none of this runs while it thinks
-    for name in ("a500", "view", "gfx", "menu") + (("screen", "sound") if amiga else ("screen_script",)):
+    for name in ("a500", "book", "view", "gfx", "menu") + (("screen", "sound") if amiga else ("screen_script",)):
         jobs.append((cflags if name == "gfx" else small) + ["-c", os.path.join(HERE, name + ".c"), "-o", os.path.join(d, name + ".o")])
     jobs.append(small + ["-c", os.path.join(WILLI, "front", "front.c"), "-o", os.path.join(d, "front.o")])
     jobs.append([cc] + ENGINE_FLAGS[:2] + run.COMMON + defs + ["-fno-builtin", "-fno-tree-loop-distribute-patterns",
@@ -137,7 +145,8 @@ def main():
         f.write(STARTUP)
     adf = os.path.join(out, "calcsim-chess-a500.adf")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkadf.py"), adf, "CalcSim Chess",
-              "c/intro=" + intro, "c/willi.pak=" + hunk + ".pak", "c/willi=" + hunk, "s/startup-sequence=" + startup]).strip())
+              "c/intro=" + intro, "c/willi.pak=" + hunk + ".pak", "c/willi=" + hunk, "s/startup-sequence=" + startup,
+              "s/willi.book=" + BOOK]).strip())
 
     mobjs = compile_all(a.cc, os.path.join(out, "obj-m68k"), "m68k")
     melf = os.path.join(out, "willi-m68k.elf")

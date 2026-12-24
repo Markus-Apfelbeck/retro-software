@@ -44,3 +44,11 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
    interface; none of its source code or network files was read or is contained here. No game of
    any other program was used. The network's design and its code (c/net.c, m68k/gen/net000.py) are
    the project's own.
+
+7. The opening book of the A500 program
+
+   amiga/willi.book was made with Stockfish 19 (the Stockfish developers, GPL v3), run as a
+   separate program over UCI: the moves and their scores are its answers to the positions that
+   tools/book/makebook.py asked about. No code, network file or table of Stockfish is in this
+   folder. The names and moves in tools/book/theory.txt and gambits.txt are general opening
+   theory, written down for this book. No other program's opening book was used.
