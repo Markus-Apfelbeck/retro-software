@@ -245,7 +245,7 @@ Gambit and the Budapest Gambit.
 **The start.** The disk runs `c/intro`, which shows the title and plays the tune while it reads `c/willi.pak`, the
 packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 35.5 s after power-on on
 Kickstart 1.3, against 41.5 s for the same engine with the old board and no intro. The intro gives its memory back, and its screen
-becomes the board's: with the board open, 47,200 bytes stay free beside the table of 256 KB, 33,272 of them in one block.
+becomes the board's: with the board open, 46,752 bytes stay free beside the table of 256 KB, 33,272 of them in one block.
 
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
