@@ -9,14 +9,14 @@ CFLAGS ?= -O2 -std=c89 -pedantic -Wall -Wextra -Wno-long-long
 ASM ?=
 B = build
 CORE = board movegen perft see eval eval_tuned kpk_data tt search
-PROG = uci main input
+PROG = uci main input book
 ROUTINES = checks evaluate exchange make moves picker qsearch
 EXTRAOBJS ?=
 # The evaluation is the network of net/. NET= builds the one before it, so that their match can be repeated.
 NET ?= -DKARL_NET
 NETOBJS = $(if $(NET),$(B)/net.o $(if $(findstring -DKARL_ASM,$(ASM)),$(B)/net_p6.o))
 OBJS = $(CORE:%=$(B)/%.o) $(PROG:%=$(B)/%.o) $(if $(findstring -DKARL_ASM,$(ASM)),$(ROUTINES:%=$(B)/%.o)) $(NETOBJS) $(EXTRAOBJS)
-HDRS = version.h $(wildcard c/*.h uci/*.h p6/*.h net/*.h)
+HDRS = version.h $(wildcard c/*.h uci/*.h p6/*.h net/*.h book/*.h)
 
 $(B)/karl: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS)
