@@ -31,6 +31,8 @@
 #                        and Pasopia PA7010 (CalcSim Chess T100 2026.1 revision 3), 0100h-3FFFh
 #   msxiv    msxiv.bin   MACH 0, XV 5, FRTB 1: Xaver IV for the MSX (CalcSim Chess MSX 2026.8); its table sets (msxiv.img,
 #                        TABLES.BIN) go through ENG_DATA, from a 128 KB mapper up (FSEGB; with -DFSEGB=0 from 256 KB)
+#   msxivs   msxivs.bin  MACH 0, XV 5, FRTB 1 and the speed steps (MSXSPEED below): Xaver IV's moves, scores and nodes in fewer
+#                        cycles, the base of the MSX's next release, in test
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
@@ -78,6 +80,10 @@ profile() {
     esac
 }
 
+# the speed steps of 24 Dec 2026 (core.asm describes each); without FZKP, which only the ZX Spectrum 128K has room for
+MSXSPEED="-DFEVK=1 -DFZKP=0 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -DFPKA=1 -DFRI1=1"
+MSXSPEED="$MSXSPEED -DFDP1=1 -DFABR=1 -DFCKR=1 -DFPK2=1 -DFSOD=1 -DFNXF=1 -DFRI2=1 -DFGNQ=1 -DFRIN=1 -DFSGJ=1"
+
 profile xaver1.bin -DXV=1
 profile xaver2.bin -DXV=2
 profile xaver3.bin -DXV=3
@@ -95,6 +101,7 @@ profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst
 profile msxiv.bin -DXV=5 -DFRTB=1 --lst=../build/msxiv.lst
+profile msxivs.bin -DXV=5 -DFRTB=1 $MSXSPEED --lst=../build/msxivs.lst
 # core.bin last: every profile assembles to build/core.bin and is renamed
 profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1

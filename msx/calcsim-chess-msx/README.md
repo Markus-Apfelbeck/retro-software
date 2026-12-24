@@ -375,7 +375,7 @@ time a node or in Elo with the number of games, and whether it was adopted.
 | `../../xaver/engine/` | the Xaver engine (shared with CalcSim Chess ZX Spectrum since 19 Dec 2026; before, `engine/` here): `src/core.asm` (top file, feature flags, the machine option `MACH`, memory map), search, evaluation, the API; `SIGNATURES`; `tools/kpkgen.py`, the bitbase generator; `data/book.bin`, the opening book (`../../xaver/README.md`) |
 | `program/src/` | the program around the engine: `main.asm` (top file), screen, text, input, menus, game, disk; `fshim.asm` (the file shim of the cartridge and CHESS.BIN) and `cart.asm` (the cartridge's bank 0) |
 | `program/tools/` | the generators of the program's font, kana, pieces, layout, language tables, and the writers of the disk (`mkdsk.py`), the cartridge (`mkrom.py`) and CHESS.BIN (`mkbin.py`) |
-| `tests/` | `test_status_lines.py` (unittest, run by `../build.sh`): every status line fits its box; `openmsx/blackbox.py`: the mouse (castling by clicks and drags, both colours, the board turned or not) and the status box's edge, played on an emulated FS-A1ST in openMSX used as a black box (needs openMSX and the machine's ROMs, so not run in CI) |
+| `tests/` | `test_status_lines.py` (unittest, run by `../build.sh`): every status line fits its box; `openmsx/blackbox.py`: the mouse (castling by clicks and drags, both colours, the board turned or not) and the status box's edge, played on an emulated FS-A1ST in openMSX used as a black box (needs openMSX and the machine's ROMs, so not run in CI); `openmsx/stop.py`: SPACE pressed at the start of a search, 60 times on each of four machines; no stop may be half undone. Both must pass before a release |
 | `build.sh` | the whole build |
 
 ## Licence
