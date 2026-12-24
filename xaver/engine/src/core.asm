@@ -809,6 +809,11 @@ PEQH    EQU 2
         DISPLAY "FUST is written for Xaver III's options on the 128K (FTP, FPPX, FMK1, FQS, FLMR, FOVL, no FPBB)"
         ASSERT  0
         ENDIF
+; FEVK: the evasions of a quiescence node are made by MAKE1: a key only when the clock stands at 3 or more (its argument
+; holds one ply further down: below an evasion there are captures and queening pushes only).
+        IFNDEF FEVK
+        DEFINE FEVK 0
+        ENDIF
 ; FPMK: a quiet move at DEPTH 1 whose child would end on its stand pat is settled without making it (pmk.asm).
         IFNDEF FPMK
         IF XV >= 5                      ; every machine: the Spectrums (2026.3, 2026.4) and the MSX (2026.8)

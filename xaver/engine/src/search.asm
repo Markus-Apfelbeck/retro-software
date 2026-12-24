@@ -1105,7 +1105,11 @@ SRQMK:
         jr      nz,.qm1
         call    MAKEQ
         jr      .qm2
+        IF FEVK
+.qm1:   call    MAKE1
+        ELSE
 .qm1:   call    MAKE
+        ENDIF
 .qm2:
         IF FUST
         ld      hl,(MCAP)
