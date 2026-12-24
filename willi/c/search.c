@@ -1489,6 +1489,13 @@ static int prune_quiets(Board *b, u32 *moves, int *scores, int n, const Threats 
 
 /* ---- the main search ---- */
 
+/* T_CORR: for each pawn structure (its key's low bits) and side to move, the mean difference between what searches found
+ * and the static evaluation, in 32nds of a centipawn; the pruning rules below read the evaluation with it. A structure
+ * lasts for many moves of a game, so what the searches of the last moves found is worth something in the next. */
+#define CORR_N 1024
+static short corr[2][CORR_N];
+#define CORR(b) corr[(b)->side][(b)->pkey_lo & (CORR_N - 1)]
+
 /* The root's moves (T_ROOT): from the second iteration on the best move first and the others by the nodes that their
  * trees took in the iteration before: a move that is hard to refute has a large tree, and of the moves that an unfinished
  * iteration still reaches these are the ones that may take the best move's place. */
@@ -1640,6 +1647,8 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         WORK(W_MEVAL, 1);
         eval = static_eval = evaluate(b);
     }
+    if (T_CORR && !incheck)
+        eval += CORR(b) / 32;
     /* TTEval (Willi II.3 light; off in the profiles): a stored bound on the right side of
      * the static evaluation replaces it for the pruning rules below (reverse futility, the
      * null move's condition, futility): a searched bound is better information than the
@@ -1961,6 +1970,12 @@ research:
         goto research;
     }
 
+    if (T_CORR && !incheck && best > -MATE_BOUND && best < MATE_BOUND && !(bestmove && (M_FLAGS(bestmove) & F_CAPTURE))
+        && !(best >= beta && best <= static_eval) && !(best <= alpha0 && best >= static_eval)) {
+        int d = best - static_eval, w = depth * T_CORRW < 64 ? depth * T_CORRW : 64, c = CORR(b);
+        d = d > 300 ? 300 : d < -300 ? -300 : d;
+        CORR(b) = (short)(c + (d * 32 - c) * w / 256);
+    }
     if (OPT.tt)
         tt_store(b, ply, bestmove, best, static_eval == -INF ? 0 : static_eval, depth,
                  best >= beta ? TT_LOWER : best > alpha0 ? TT_EXACT : TT_UPPER);
@@ -2073,6 +2088,8 @@ void search_clear(void)
     memset(conthist, 0, sizeof conthist);
 #endif
     memset(countermove, 0, sizeof countermove);
+    if (T_CORR)
+        memset(corr, 0, sizeof corr);
     memset(pd, 0, sizeof pd);
     tt_clear();
 }
