@@ -218,12 +218,21 @@ screen is the same, character for character).
 15 s a move. A click on a piece and a click on its square make a move; a pawn on the last rank is offered
 its four pieces; "New game" starts again. `willi play` is the same game with a printed board. In both,
 moves are typed as `e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
-`fen FEN`, `engine white|black|none`, `time S`, `depth D`, `position`, `board` and `quit`. The
+`fen FEN`, `engine white|black|none`, `time S`, `depth D`, `ponder on|off`, `position`, `board` and `quit`. The
 program announces checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient
 material. The printed board shows White's pieces as capitals and Black's as small letters in inverse video.
 The disk runs on Kickstart 1.3 and on KickSlopStart, the free Kickstart. At the CLI, `willi bench D`, `willi benchnodes N`, `willi nps S [-b]` and `willi mem` measure. The program
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
+
+**Thinking on the player's time.** With the switch "Ponder" beside the drawn board, `ponder on` or `-p` after
+`willi board`, the engine searches the position after the reply that it expects while the player thinks. If that
+move is played, the search goes on with what it has found and gets the engine's own time in full; at any other move it
+stops within 32 nodes, and the engine thinks as it does without the switch. `ponder` alone names the expected
+move. The search runs in an exec task of its own below the program's priority, so that a key or a click is
+answered as soon as without it, and it takes no memory: its board stands in undo records that a game does not reach
+(after about 750 plies the engine thinks on its own time only), its stack is the engine's room in the program's.
+The switch is off at the start. With it off the program's moves, scores and nodes are the same as before.
 
 The drawn board's screen takes 31 KB of chip memory while it stands. It costs the search no time that can be
 measured: 30 s from the start position gave 6,912 nodes on KickSlopStart and 6,880 on Kickstart 1.3, with it
