@@ -20,7 +20,7 @@ All other profiles search as before, node for node.
   2,500 new opening lines with both colours, registered before the first game and read once. The model counts the work of the search and was checked
   against the exact 68000 of m68k-run; screen, system and memory waits are not in it. This is a gain over the version before in games between the two;
   it is not a rating gain against other programs.
-- **The network** has the same 64 sums for each side and costs the same time. Its second training step saw 14,015,770 positions **with scores computed by
+- **The network** has the same 64 sums for each side and costs the same time. Its second training step had 14,015,770 positions, one in nine as a check, **with scores computed by
   Stockfish 19**, run as a separate program, in the place of 5,506,778 (`NOTICE`, section 6). It is the network that was left out of 2026.10 because its second match then
   did not show a gain for certain.
 - **The pruning constants** (NetMargins, `c/tune.h`) were fitted a second time with a network in the engine. The late-move reductions have a new table and
