@@ -38,8 +38,8 @@ Measured on the A500 model with Kickstart 1.3, against the same engine with the 
 The engine looks at the clock every 32 nodes: at 15 s a move seven of the ten positions give the same count and three give
 one step fewer.
 While the board stands, 46.8 KB are free beside the position table of 256 KB (87.3 KB with the old board).
-The engine's reply is on the board and in the mailbox 0.1 to 0.9 s after the search (0.1 s or less before), which is the piece's way
-across the board; the search's own time does not include it.
+From a typed move's Return to the engine's reply in the mailbox pass 0.08 to 0.14 s more than the search's own time (0.04 to 0.10 s
+with the old board; the first move of a session more, in both): the reply is there before it is drawn, and the first key typed ends the glide of the last one.
 
 ## Willi III.3, 22 Dec 2026
 

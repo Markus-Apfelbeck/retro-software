@@ -217,6 +217,10 @@ static void slide(const View *v)
         long t = (long)k * 256 / steps, ease = (t * t * (768 - 2 * t)) >> 16;
         int nx = x0 + (int)((dx * ease) >> 8), ny = y0 + (int)((dy * ease) >> 8);
         int wx = (nx < x ? nx : x) >> 4, wy = ny < y ? ny : y, rows = (ny < y ? y - ny : ny - y) + square_h;
+        if (screen_key_waits()) {           /* the player types already: the clock runs, the board stands at once */
+            gfx_copy(screen, x >> 4, y, &under, 0, 0, UNDER_WORDS, square_h);
+            break;
+        }
         gfx_copy(&patch, 0, 0, screen, wx, wy, PATCH_WORDS, rows);
         gfx_copy(&patch, (x >> 4) - wx, y - wy, &under, 0, 0, UNDER_WORDS, square_h);
         gfx_copy(&under, 0, 0, &patch, (nx >> 4) - wx, ny - wy, UNDER_WORDS, square_h);
@@ -241,25 +245,64 @@ static void draw_lost(const View *v, int colour, int y)
     draw_right(INK_DIM, SIDE_END, y - 1, v->ahead[colour ^ 1]);
 }
 
+/* The rows for moves above a gambit's text of so many lines, and the first of v's that stands there. */
+static int rows_shown(const View *v, int text_rows, int *first)
+{
+    int rows = (PANEL_END - 17 - PANEL_Y - 3) / ROW_H - (text_rows ? text_rows + 1 : 0);
+    if (rows > VIEW_ROWS)
+        rows = VIEW_ROWS;
+    *first = v->rows > rows ? v->rows - rows : 0;
+    return v->rows - *first;
+}
+
+static void draw_row(const View *v, int i, int y)
+{
+    const ViewMoves *m = &v->move[i];
+    int last = i == v->rows - 1;
+    draw_right(INK_DIM, SIDE_X + 11, y, m->number);
+    gfx_text(screen, last ? m->black[0] ? INK_WHITE : INK_GOLD : INK_BONE2, SIDE_X + 15, y, m->white);
+    gfx_text(screen, last ? INK_GOLD : INK_BONE2, SIDE_X + 44, y, m->black);
+}
+
+/* A move more, with nothing else new in the panel: the rows go up by one when they are full, and only those that differ are
+ * drawn. The engine waits for this picture before it thinks. 0: the panel has to be drawn whole. */
+static int draw_next_move(const View *v, int text_rows)
+{
+    int first, was_first, n = rows_shown(v, text_rows, &first), was = rows_shown(&shown, text_rows, &was_first), up = 0, k;
+    if (fresh || v->page || shown.page || v->side_text != shown.side_text || !was)
+        return 0;
+    if (strcmp(v->move[first].number, shown.move[was_first].number) != 0)
+        up = 1;
+    if (n < was || n > was + 1 || (up && n > was))
+        return 0;
+    for (k = 0; k < was - up; k++)
+        if (strcmp(v->move[first + k].number, shown.move[was_first + up + k].number) != 0)
+            return 0;
+    if (up)
+        gfx_copy(screen, SIDE_X >> 4, PANEL_Y + 3, screen, SIDE_X >> 4, PANEL_Y + 3 + ROW_H, 20 - (SIDE_X >> 4), (was - 1) * ROW_H);
+    for (k = 0; k < n; k++) {
+        int i = first + k, o = was_first + up + k, y = PANEL_Y + 3 + ROW_H * k;
+        if (o < shown.rows && (i == v->rows - 1) == (o == shown.rows - 1) && memcmp(&v->move[i], &shown.move[o], sizeof v->move[i]) == 0)
+            continue;
+        gfx_fill(screen, INK_PANEL, SIDE_X - 3, y, SIDE_W + 6, ROW_H);
+        draw_row(v, i, y);
+    }
+    return 1;
+}
+
 static void draw_moves(const View *v)
 {
-    int y = PANEL_Y + 3, end = PANEL_END - (v->page ? 2 : 17), room = (end - y) / ROW_H, text_rows = 0, i, first;
+    int y = PANEL_Y + 3, end = PANEL_END - (v->page ? 2 : 17), text_rows = 0, first, n;
     char line[40];
-    gfx_fill(screen, INK_PANEL, SIDE_X - 3, PANEL_Y, SIDE_W + 6, end - PANEL_Y);
     if (v->side_text)
         text_rows = wrapped_lines(v->side_text, SIDE_W);
+    if (draw_next_move(v, text_rows))
+        return;
+    gfx_fill(screen, INK_PANEL, SIDE_X - 3, PANEL_Y, SIDE_W + 6, end - PANEL_Y);
     if (!v->page) {
-        int rows = room - (text_rows ? text_rows + 1 : 0);
-        if (rows > VIEW_ROWS)
-            rows = VIEW_ROWS;
-        first = v->rows > rows ? v->rows - rows : 0;
-        for (i = first; i < v->rows; i++, y += ROW_H) {
-            const ViewMoves *m = &v->move[i];
-            int last = i == v->rows - 1;
-            draw_right(INK_DIM, SIDE_X + 11, y, m->number);
-            gfx_text(screen, last ? m->black[0] ? INK_WHITE : INK_GOLD : INK_BONE2, SIDE_X + 15, y, m->white);
-            gfx_text(screen, last ? INK_GOLD : INK_BONE2, SIDE_X + 44, y, m->black);
-        }
+        n = rows_shown(v, text_rows, &first);
+        for (; n > 0; n--, first++, y += ROW_H)
+            draw_row(v, first, y);
         y = end - ROW_H * text_rows;
     }
     if (v->side_text) {

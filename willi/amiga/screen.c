@@ -88,6 +88,7 @@ struct NewWindow {
 #define BITMAP_ROWBYTES 0
 #define BITMAP_PLANES 8
 #define MESSAGE_CLASS 20
+#define PORT_MESSAGES 20                /* of a MsgPort: the list's first node, whose first long is 0 at the end */
 #define MESSAGE_CODE 24
 #define MESSAGE_MOUSE_X 32
 #define MESSAGE_MOUSE_Y 34
@@ -312,6 +313,16 @@ static int take_message(int *x, int *y)
     if (class == INTUITICKS)
         return HAND_TICK;
     return class != MOUSEBUTTONS ? OTHER : code == SELECTDOWN ? HAND_CLICK : code == MENUDOWN ? HAND_MENU : OTHER;
+}
+
+/* 1: a key has been typed that no one has read yet. The port's list of messages is only looked at. */
+int screen_key_waits(void)
+{
+    ULong m = *(ULong *)(*(ULong *)(window + WINDOW_USERPORT) + PORT_MESSAGES);
+    for (; *(ULong *)m; m = *(ULong *)m)
+        if (*(ULong *)(m + MESSAGE_CLASS) & (VANILLAKEY | RAWKEY))
+            return 1;
+    return 0;
 }
 
 /* Keys typed while the engine was thinking, kept when the clicks among them are dropped. */
