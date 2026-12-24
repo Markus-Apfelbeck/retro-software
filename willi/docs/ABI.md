@@ -29,24 +29,29 @@ drift apart: there is one body.
 
 | Register entry | Arguments | Called by |
 |---|---|---|
-| `_see_attacker_68k_r` | d0 = the square, d1 = the side whose attacker is wanted, a0 = the remembered rays (`SeeRays *`) | `_see_ge_scan_68k` |
+| `_see_attacker_68k_r` | d0 = the square, d1 = the side whose attacker is wanted, a0 = the remembered rays (`SeeRays *`) | no routine since 24 Dec 2026 |
+| `_see_ge_68k_r` | d0 = the move, d1 = the bound; 1 or 0 back in d0 | the C |
+| `_see_go_68k_r` | a plain capture: d2 = victim less bound (0 or more), d3 = the capturing piece's value (more than d2), a1 and a2 = the low words of the cells of to and from | `_see_ge_68k_r`, `_qsearch_tt_68k` |
 | `_gen_captures_68k_r` | a0 = where the moves go; the count back in d0 | `_qsearch_68k` |
-| `_make_move_68k_r` | d0 = the move | `_qsearch_68k` |
-| `_unmake_move_68k_r` | none | `_qsearch_68k` |
-| `_evaluate_68k_r` | none; the score back in d0 | `_qsearch_68k` |
-| `_legal_not_in_check_68k_r` | d0 = the move; 1 (legal) or 0 back in d0 | `_qsearch_68k` |
-| `_gives_check_68k_r` | d0 = the move; 1 (check) or 0 back in d0 | `_qsearch_68k` |
+| `_gen_captures_keys_68k_r` | a0 = the moves, a1 = their order keys (words), d0 = a bit for each kind of victim wanted; the count back in d0 | `_qsearch_tt_68k` |
+| `_make_move_68k_r` | d0 = the move | the quiescence, the C |
+| `_unmake_move_68k_r` | none | the quiescence, the C |
+| `_evaluate_68k_r` | none; the score back in d0 | the quiescence |
+| `_legal_not_in_check_68k_r` | d0 = the move; 1 (legal) or 0 back in d0 | the quiescence, the C |
+| `_gives_check_68k_r` | d0 = the move; 1 (check) or 0 back in d0 | the quiescence, the C |
+| `_attacked_68k_r` | outside the convention: a1 = the board, d0 = the square, d1 = the side; the answer in d0; d0, d1, a0, a1 change and no other | the exchange, legality, en-prise and filter routines, the C |
 
-`_qsearch_tt_68k`, the quiescence with the transposition table, calls what `_qsearch_68k` calls, by the same entries.
+"The quiescence" is `_qsearch_68k` and `_qsearch_tt_68k`, the one with the transposition table. "The C" is `c/call68k.h`: in a program
+for the 68000 whose options are constants (`WILLI_FIXED_OPTIONS`, the A500 program) the search and the move generator load the registers
+themselves and call the register entry, which saves the stack and the MOVEM of the C convention.
 
-Make, unmake and gives-check keep a second copy of their body for the register entry, beside the C entry's own, because the
-search's C calls them as often as the quiescence does (gives-check more often) and a C entry that calls the register entry would cost those
-calls more than the register entry saves. Their register entries hand en passant and castling to the C functions
-by the C convention. The evaluation and the quiet legality test live in the scratch registers alone
-(d0-d3, a0-a2): their register entries save nothing (the legality test calls the attack test and
-legal_by_make() by the C convention, which keeps everything else), and their C entries keep the C
-caller's registers around one call of them. The quiescence's C entry keeps d2, d3 and a2 for its C caller; its recursion keeps what it
-needs across a call in d4-d7, a5, a6 and its frame.
+Since 24 Dec 2026 most routines of the 68000 set are written for it by `m68k/gen/native000.py` and no longer translated from the
+68020-040 form. A C entry of these saves the registers of the convention and calls the register entry. Make and unmake use the
+scratch registers alone and save nothing. En passant, castling and promotion go to the C functions by the C convention.
+
+**The undo record.** The 68000's make fills a record up to `psq_eg`, and of the rest only what its move changes: `phase` for a capture, the
+pawn key if a pawn moves or is taken, `rook_files` of a colour whose rook moves or is taken. Its unmake reads no more than that. The check
+build compares the records without the fields that may be left out, and overwrites those before the 68000's unmake runs.
 
 The 68020-040 set carries the legality test's register entry (its routines with 68000 instructions are the same in both sets), but
 its quiescence calls the routines through `qs_env`. Its routines keep the C convention, which costs a 68040 far less

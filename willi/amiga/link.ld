@@ -1,18 +1,28 @@
 /* link.ld: the A500 program, linked so that tools/elf2hunk.py can cut it into AmigaDOS hunks.
  * The code hunk (text, read-only data and data, in that order, the entry first) is linked at 0
  * and the BSS hunk at BSS_BASE, apart from it, so that every address the program holds names
- * its hunk by its range alone: [0, end of code] or [BSS_BASE, BSS_BASE + its size]. The link
+ * its hunk by its range alone: [0, end of code] or [a BSS base, that base + its size]. The link
  * keeps its relocations (--emit-relocs): each R_68K_32 becomes a HUNK_RELOC32 entry. build.py
- * links a second time with -Ttext and -Tbss moved, for elf2hunk's --check. */
+ * links a second time with -Ttext and BSS_SHIFT moved, for elf2hunk's --check.
+ *
+ * The BSS is three hunks, not one (24 Dec 2026). A stock A500 has its 1 MB in two halves, about 458
+ * and 493 KB of them free at the program's start; one BSS block of 250 KB beside the code left no
+ * block of 256 KB for the transposition table in either half, with 200 KB free in all. The largest
+ * arrays stand in two hunks of their own (-fdata-sections names their sections). */
 ENTRY(start)
 BSS_BASE = 0x800000;
+BSS_SHIFT = DEFINED(BSS_SHIFT) ? BSS_SHIFT : 0;
 SECTIONS
 {
     . = 0;
     .text : { _willi_code_start = .; *(.text.start) *(.text .text.*) }
     .rodata : { *(.rodata .rodata.*) }
     .data : { *(.data .data.*) }
-    . = BSS_BASE;
-    .bss (NOLOAD) : { _willi_bss_start = .; *(.bss .bss.*) *(COMMON) . = ALIGN(4); _willi_bss_end = .; }
+    .bss1 BSS_BASE + BSS_SHIFT (NOLOAD) : { _willi_bss1_start = .;
+        *(.bss.net_product .bss.net_ring) . = ALIGN(4); _willi_bss1_end = .; }
+    .bss2 BSS_BASE + 0x100000 + 2 * BSS_SHIFT (NOLOAD) : { _willi_bss2_start = .;
+        *(.bss.board .bss.piece_sq) . = ALIGN(4); _willi_bss2_end = .; }
+    .bss BSS_BASE + 0x200000 + 3 * BSS_SHIFT (NOLOAD) : { _willi_bss_start = .;
+        *(.bss .bss.*) *(COMMON) . = ALIGN(4); _willi_bss_end = .; }
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

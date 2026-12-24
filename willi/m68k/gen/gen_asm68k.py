@@ -5017,22 +5017,14 @@ def main_68000(m68k):
     # (The translator's rebasing of the board register, see to68000.translate(), served the
     # translated make/unmake until 17 Dec 2026; the 68000's own routines base it themselves.)
     rebase = {}
-    for name, text, spare in (("gencap", gencap000_r(), None), ("seeatt", seeatt000(), None),
-                              ("enprise", enprise(), None), ("attacked", attacked68k(), None),
-                              ("givescheck", giveschk000_r(), "a3"),
+    for name, text, spare in (("seeatt", seeatt000(), None),
                               ("genfull", minimal_save(genfull000), None),
                               ("evaluate", evaluate000(), None),
-                              ("seege", minimal_save(seege68k), None),
-                              ("makemove", makemove000_r(), None),
                               ("pawnfill", minimal_save(pawnfill), None),
                               ("qsearch", reg_variant(qsearch68k)[0], None),
-                              ("qsearchtt", reg_variant(qsearchtt68k)[0], None),
-                              ("checkinfo", minimal_save(checkinfo68k), None),
-                              ("legalnic", legalnic68k(), None),
-                              ("legalfilt", minimal_save(legalfilt68k), None),
-                              ("sortstable", minimal_save(sortstable68k), None),
+                              ("sortstable", minimal_save(sortstable68k).replace("_sort_stable_68k", "_sort_merge_68k"),
+                               None),
                               ("pickcap", minimal_save(pickcap68k), None),
-                              ("pickquiet", minimal_save(pickquiet68k), None),
                               ("mobscan", minimal_save(mobscan), None)):
         with open(os.path.join(out, name + ".s"), "w") as f:
             f.write(to68000.translate(text, name, spare, rebase.get(name)))
@@ -5041,6 +5033,14 @@ def main_68000(m68k):
         width = open(os.path.join(os.path.dirname(M68K), "c", "net_weights.h")).read().split("#define NET_H ")[1].split()[0]
         f.write(net000.text(LAYOUT, int(width)))
     T68000 = False
+    # The routines written for the 68000 itself, not translated (24 Dec 2026)
+    import native000
+    for name, gen in native000.ROUTINES.items():
+        with open(os.path.join(out, name + ".s"), "w") as f:
+            f.write(check(gen()))
+    for name, gen in native000.APPEND.items():
+        with open(os.path.join(out, name + ".s"), "a") as f:
+            f.write(check(gen()))
 
 
 def main_68020(m68k):

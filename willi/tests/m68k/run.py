@@ -64,7 +64,8 @@ TARGETS = {
     "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.3"},
     "68030": {"flags": ["-m68030"], "set": "68020-030", "version": "Willi III.3"},
     "68040": {"flags": ["-m68040"], "set": "68020-040", "version": "Willi III.3"},
-    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64"], "set": "68000",
+    "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64", "-ffunction-sections",
+                             "-fdata-sections"], "set": "68000", "gc": True,
                    "version": "Willi II.1 light", "table": "HashKB=64", "variants": ["asm"]},
     "68000-a500": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
                    "set": "68000", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
@@ -139,7 +140,8 @@ def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None,
             objs.append(o)
     elf = d + ".elf"
     sh([cc] + flags[:1] + ["-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
-                                "-Wl,-N,--build-id=none,--no-warn-rwx-segments", "-o", elf] + objs)
+                                "-Wl,%s-N,--build-id=none,--no-warn-rwx-segments"
+                                % ("--gc-sections," if t.get("gc") else ""), "-o", elf] + objs)
     return elf
 
 

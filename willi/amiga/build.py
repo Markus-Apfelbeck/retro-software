@@ -41,7 +41,16 @@ import run  # noqa: E402  (the 68k test build's flags, core list and routine set
 TT_KB = 256
 STARTUP = b"willi board\n"
 CODE_SHIFT, BSS_SHIFT = 0x10000, 0x20000          # the second link, for elf2hunk --check
-ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB]
+# a500.c's search options as constants (search.c, WILLI_FIXED_OPTIONS): think() stops if the two differ
+OPTIONS = ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1"
+ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K", "-DWILLI_TT_KB=%d" % TT_KB,
+                "-DWILLI_FIXED_OPTIONS=" + OPTIONS,
+                # the network leaves the hand-set evaluation, and with it the pawn table, only the endings
+                # of kings and pawns: 128 entries (4,864 bytes) instead of 1,024
+                "-DWILLI_PAWN_ENTRIES=128"]
+# Each function in a section of its own, and the link leaves out what nothing calls (the C behind the assembly routines, the
+# routines of the other configurations): memory for the rest of the machine.
+SECTIONS = ["-ffunction-sections", "-fdata-sections"]
 
 
 def sh(cmd):
@@ -56,7 +65,7 @@ def compile_all(cc, d, target):
     os.makedirs(d, exist_ok=True)
     amiga = target == "amiga"
     defs = ["-DWILLI_M68K_HZ=7000000ul"] + (["-DWILLI_AMIGA", "-DWILLI_SYS_EXTERN"] if amiga else [])
-    cflags = [cc] + ENGINE_FLAGS + run.COMMON + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
+    cflags = [cc] + ENGINE_FLAGS + run.COMMON + SECTIONS + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
                                                  "-I" + HERE] + defs
     jobs = []
     for name in run.CORE:
@@ -98,9 +107,9 @@ def main():
     objs = compile_all(a.cc, os.path.join(out, "obj-amiga"), "amiga")
     elf, elf2 = os.path.join(out, "willi.elf"), os.path.join(out, "willi-moved.elf")
     link = [a.cc, "-m68000", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(HERE, "link.ld"),
-            "-Wl,--emit-relocs,-N,--build-id=none,--no-warn-rwx-segments"]
+            "-Wl,--gc-sections,--emit-relocs,-N,--build-id=none,--no-warn-rwx-segments"]
     sh(link + ["-o", elf] + objs)
-    sh(link + ["-Wl,-Ttext=%#x,-Tbss=%#x" % (CODE_SHIFT, 0x800000 + BSS_SHIFT), "-o", elf2] + objs)
+    sh(link + ["-Wl,-Ttext=%#x,--defsym=BSS_SHIFT=%#x" % (CODE_SHIFT, BSS_SHIFT), "-o", elf2] + objs)
     hunk = os.path.join(out, "willi")
     print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "elf2hunk.py"), elf, hunk, "--check", elf2,
               str(CODE_SHIFT), str(BSS_SHIFT)]).strip())
@@ -115,7 +124,7 @@ def main():
     mobjs = compile_all(a.cc, os.path.join(out, "obj-m68k"), "m68k")
     melf = os.path.join(out, "willi-m68k.elf")
     sh([a.cc, "-m68000", "-nostdlib", "-static", "-no-pie", "-T", os.path.join(M68K, "link.ld"),
-        "-Wl,-N,--build-id=none,--no-warn-rwx-segments", "-o", melf] + mobjs)
+        "-Wl,--gc-sections,-N,--build-id=none,--no-warn-rwx-segments", "-o", melf] + mobjs)
 
     sums = []
     for p in (hunk, adf, melf):

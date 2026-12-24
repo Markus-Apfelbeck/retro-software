@@ -1097,6 +1097,9 @@ int insufficient_material(const Board *b)
     int c, i, minors[2] = { 0, 0 }, bishop_colour[2] = { -1, -1 };
     if (b->pcount[WHITE] + b->pcount[BLACK] > 4)
         return 0;
+    /* the usual answer without a walk through the lists */
+    if (b->count[PAWN] | b->count[ROOK] | b->count[QUEEN] | b->count[8 + PAWN] | b->count[8 + ROOK] | b->count[8 + QUEEN])
+        return 0;
     for (c = 0; c < 2; c++)
         for (i = 0; i < b->pcount[c]; i++) {
             int s = b->plist[c][i], k = KIND(SQUARES(b)[s]);
