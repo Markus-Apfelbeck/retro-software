@@ -278,9 +278,9 @@
         ASSERT  0
         ENDIF
 ; FNET: the network's engine (MSX, 128 KB and up). The network gives every value but the dead draws, so the engine's own
-; evaluation is not built: no SCORE and SCORE2 in MAKE and in the undo record, no passed pawns, no mop-up, no table sets for
-; the root, no quiet move settled from the scores (FPMK). The record holds MAKE's from, to, flag and mover in their place: the
-; network reads there which men changed. EVAL ends at EVHM with the network's value for White in DE (netev.asm; the harness
+; evaluation is not built, except the mop-up: no SCORE and SCORE2 in MAKE and in the undo record, no passed pawns, no
+; table sets for the root, no quiet move settled from the scores (FPMK). The record holds MAKE's from, to, flag and mover in their place: the
+; network reads there which men changed. EVAL has the network's value for White in DE at EVNET (netev.asm; the harness
 ; puts it there until the build with the network). FNET 0 is the engine as before, byte for byte.
         IFNDEF FNET
         DEFINE FNET 0

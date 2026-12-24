@@ -1500,13 +1500,13 @@ PBUN:   ld      h,BRDH
         IF FNET
 EVAL:   ld      a,(PHASE)
         cp      3
-        jr      nc,EVHM
+        jr      nc,EVNET
         ld      c,a                     ; FDEAD's rule, as below
         ld      a,(EPCN+1)
         ld      b,a
         ld      a,(EPCN+9)
         or      b
-        jr      nz,EVHM
+        jr      nz,EVNET
         ld      a,c
         cp      2
         jr      c,.dead
@@ -1515,9 +1515,13 @@ EVAL:   ld      a,(PHASE)
         ld      a,(EPCN+10)
         or      b
         cp      2
-        jr      nz,EVHM
+        jr      nz,EVNET
 .dead:  ld      hl,8000h
         ret
+EVNET:  ld      a,(ENDG)                ; DE = the network's value for White; the mop-up stays beside it: without it the
+        cp      80h                     ; network's games of K + Q and K + R v K end in fifty-move draws
+        call    z,MUEV
+        jr      EVHM
         ELSE
 EVAL:
         IF FKEV
@@ -1624,6 +1628,7 @@ EVALX:                                  ; (FPMK enters here with HL = mg, DE = e
         ENDIF
         ex      de,hl                   ; HL = eg
 .q8:    ex      de,hl                   ; DE = RV, white's view
+EVNET:                                  ; (FNET's engine has the network's value here)
         ld      a,(ENDG)                ; the end-game terms (ENDG still from SETEND; the 6510's PPMG 0
         cp      80h                     ; order: PPEV1, then MUEV; both are sums)
         jr      nz,EVHM
@@ -2513,11 +2518,7 @@ PPBEH:  DB      00h, 01h, 03h, 07h, 0Fh, 1Fh, 3Fh, 7Fh       ; the ranks below r
 PPVE:   DB      0, 0, 10, 15, 25, 40, 60, 0                   ; (tunable) by relative rank, the end game
         ENDIF
 
-        IF FNET
-EPK1V   EQU     16                      ; (api.asm's version text asks for them)
-EPK2V   EQU     8
-        ENDIF
-        IF FMU && !FNET
+        IF FMU
 ;------------------------------------------------------------------------------
 ; MUEV (FMU) - the mop-up, CalcSim Chess C64's term
 ;
