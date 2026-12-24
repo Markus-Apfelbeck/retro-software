@@ -22,79 +22,9 @@ TIMES2  MACRO
         ENDM
         ENDIF
 
-EVAL    LDB <PHASE
-        CMPB #24
-        BHS EV0
-        IF EXACT
-        CMPB #3
-        LBLO EVDEAD
-        LDX #EVWT-6             ; over 24 phases: 2 * (eg - mg) * weight, the product's high word
-        ABX
-        ABX
-        LDD <EG
-        LSLD
-        MULD ,X
-        BRA EV8
-        ELSE
-        LDX #EVTAB
-        LSLB
-        ABX
-        LDD <EG
-        JMP [,X]
-        ENDIF
-EV0     LDD <MG
-        BRA EVDONE
-EV6     STD <TMP                ; 6/8
-        TIMES2
-        ADDD <TMP
-        BRA EV2
-EV7     TIMES2                  ; 7/8 = (8 - 1)/8
-        TIMES2
-        TIMES2
-        SUBD <EG
-        BRA EV1
-EV5     TIMES2
-        TIMES2
-        ADDD <EG
-        BRA EV1
-EV3     TIMES2
-        ADDD <EG
-EV1     SHIFT1
-EV2     SHIFT1
-EV4     SHIFT1
-EV8     ADDD <MG
-EVDONE  CMPX #EVEND             ; ISEND writes the opcode: JMP when the end game's terms are on, CMPX, which does nothing, when not
-EVCLOCK CMPD #150               ; ahead or behind by 150: the clock's pressure
-        BGE EVP
-        CMPD #-150
-        BLE EVM
-EVSIDE  TST <BLACKTM
-        BNE EVNEG
+EVAL    EQU *
+        INCLUDE "blend.asm"
         RTS
-EVNEG   NEGATE
-        RTS
-EVP     SUBB <HMC
-        SBCA #0
-        SUBB <HMC
-        SBCA #0
-        CMPD #150
-        BGE EVSIDE
-        LDD #150
-        BRA EVSIDE
-EVM     ADDB <HMC
-        ADCA #0
-        ADDB <HMC
-        ADCA #0
-        CMPD #-150
-        BLE EVSIDE
-        LDD #-150
-        BRA EVSIDE
-        IF EXACT                ; 32768 * (24 - phase) / 24, phase 3 to 23
-EVWT    FDB 28672,27306,25941,24576,23210,21845,20480,19114,17749,16384,15018
-        FDB 13653,12288,10922,9557,8192,6826,5461,4096,2730,1365
-        ENDIF
-EVTAB   FDB EVDEAD,EVDEAD,EVDEAD,EV7,EV7,EV7,EV6,EV6,EV6,EV5,EV5,EV5
-        FDB EV4,EV4,EV4,EV3,EV3,EV3,EV2,EV2,EV2,EV1,EV1,EV1
 
 ; Almost no pieces: with no pawn either and at most a minor piece, or two knights, nobody wins.
 EVDEAD  JSR MATERIAL

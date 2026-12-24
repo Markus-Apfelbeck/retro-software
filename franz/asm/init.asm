@@ -116,7 +116,7 @@ I7F     STA ,X
         INCA
         CMPA #8
         BNE I7B
-        LDA #$40                ; the king's own square: not 0, a king's move needs a look
+        LDA #LINEALL            ; the king's own square: not 0, a king's move needs a look
         STA >DIRT
         LDX #ALLINE
 I7G     STA ,X+
@@ -354,7 +354,72 @@ SETSLOT PSHS D
         STA B,X
         LDA ,S
         JSR PATCHG              ; the generators' jumps for this slot
+        BSR HEADSP
         PULS D,PC
+
+; The first word of a slot's copy in a loop over the pieces: LDB >PL + slot, or a branch to the next copy. A slot that is empty at the
+; root stays so in the whole search and is passed over in every loop; a pawn in those of LEASTL, which looks for pawns on the
+; board, and of THREATS, which does not count them. In GENC the slots that are not empty have their word from PATCHG.
+; HEADS: for the root; the slot in B, its square on the stack. HEADSP: after a change of the piece, LEASTL and THREATS only. Both keep D and Y.
+HEADSP  PSHS D,Y
+        BSR ISPAWN
+        LDY #HTAB+6
+        BRA HD2
+HEADS   PSHS D,Y
+        LDY #HTAB
+        LDA 6,S
+        BMI HD1
+        LEAY 3,Y
+        BSR ISPAWN
+        LSRA                    ; GENQUI: no branch
+        BRA HD2
+HD1     LDA #$F0
+HD2     BITB #$10
+        BNE HD3
+        LEAY HTABB-HTAB,Y
+HD3     ANDB #$0F
+        BEQ HD9                 ; a king
+        PSHS D                  ; a bit for each loop, 1: the branch; the copy's number
+HD4     LDA 1,S
+        LDB ,Y                  ; the size of a copy
+        BEQ HD8
+        MUL
+        ADDD 1,Y
+        TFR D,X
+        LDA #$20
+        LDB ,Y
+        SUBB #2
+        LSL ,S
+        BCS HD5
+        LDD #$F600+PL/256
+HD5     STD ,X
+        LEAY 3,Y
+        BRA HD4
+HD8     LEAS 2,S
+HD9     PULS D,Y,PC
+ISPAWN  LDX #CODES              ; A = $C0 for a pawn, else 0. Clobbers X.
+        LDA B,X
+        ANDA #7
+        CMPA #1
+        BEQ IP1
+        CLRA
+        RTS
+IP1     LDA #$C0
+        RTS
+HEAD    MACRO                   ; the size of a copy, the first copy
+        FCB \1
+        FDB \2
+        ENDM
+HTAB    HEAD W_CSIZE,W_CJ0
+        HEAD QSIZE,QJ0
+        HEAD LSIZE,LEASTW
+        HEAD TSIZE,THRW-TSIZE
+        FCB 0
+HTABB   HEAD B_CSIZE,B_CJ0
+        HEAD QSIZE,QJ16
+        HEAD LSIZE,LEASTB
+        HEAD TSIZE,THRB-TSIZE
+        FCB 0
 
 ; SETUP: the position of SETB into the board, the lists and ply 0's page. DP = FRAMES' page.
 SETUP   LDX #BRD-64
@@ -385,7 +450,8 @@ S5      LDA ,U                  ; the square
         STB A,X
         LDA 32,U
         JSR SETSLOT
-S6      PULS A
+S6      JSR HEADS
+        PULS A
         LEAU 1,U
         INCB
         CMPB #$30

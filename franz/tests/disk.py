@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 import mkdisk  # noqa: E402
 
 FORMS = (('coco1', '6309'), ('coco0', '6809'))
+RELOAD = 150    # fields from the command's first letter to the prompt, for 64 half-moves
 
 
 def files(path):
@@ -71,17 +72,21 @@ def main():
         if set(after) - set(before) != {'GAME1/CHS', 'GAME9/CHS'} or any(after[k] != before[k] for k in before):
             failures += 1
             print(f'disk: {cpu}: files {sorted(after)}')
-    # each processor reads the other's game after a new start; Franz then plays 60 half-moves, which needs all of the engine's memory whole
+    # each processor reads the other's game after a new start; Franz then plays 60 half-moves, which needs all of the engine's memory whole;
+    # the long game is saved and comes back the same, and without a long wait
     for (form, cpu), (other, _) in zip(FORMS, reversed(FORMS)):
-        text = run(form, cpu, other + '.dsk', *start, 'type=load 1', 'wait=400', 'moves=yes', 'type=time 1', 'wait=30', 'auto=60', 'board=yes', 'moves=yes')
+        text = run(form, cpu, other + '.dsk', *start, 'type=load 1', 'wait=400', 'moves=yes', 'type=time 1', 'wait=30', 'auto=60', 'moves=yes', 'type=hand', 'until=100',
+                   'type=save 2', 'wait=500', 'type=new', 'until=100', 'type=load 2', 'until=2000', 'board=yes', 'moves=yes')
         moves = re.findall(r'^moves (.*)$', text, re.M)
+        fields = int(re.findall(r'^prompt after (\d+) fields$', text, re.M)[-1])
         said, board = re.search(r'^said (\d)\n.*\Z', text[text.rfind('moves '):], re.M | re.S), re.search(r'^board (.*)$', text, re.M)
         end = subprocess.run([os.path.join(build, 'franz'), 'referee'], input=(moves or ['?'])[-1] + '\n', capture_output=True, text=True).stdout.strip()
-        if len(moves) != 2 or moves[0] != 'e2e4 e7e5 g1f3 b8c6' or len(moves[1].split()) < 44 or not said or not board or end.split('\t')[1:] != [board[1]]:
+        if len(moves) != 3 or moves[1] != moves[2] or fields > RELOAD or moves[0] != 'e2e4 e7e5 g1f3 b8c6' or len(moves[1].split()) < 44 or not said or not board or end.split('\t')[1:] != [board[1]]:
             failures += 1
-            print(f'disk: {cpu} plays on from the other\'s game: {moves}, the referee {end}\n{text[-500:]}')
+            print(f'disk: {cpu} plays on from the other\'s game: {moves}, the referee {end}, loaded in {fields} fields\n{text[-500:]}')
         else:
-            print(f'disk: {cpu}: saves and loads, reads the other\'s game and plays on: {len(moves[1].split())} half-moves, the referee agrees')
+            print(f'disk: {cpu}: saves and loads, reads the other\'s game and plays on: {len(moves[1].split())} half-moves, the referee agrees; '
+                  f'loaded again in {fields} fields')
     # a full disk, a damaged game, no disk
     full = mkdisk.Disk()
     with open(os.path.join(build, 'chess.dsk'), 'rb') as f:
