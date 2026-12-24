@@ -5,7 +5,7 @@
  * set to one word of silence, which the channel repeats when the sound is over. No interrupt, no handler and no timer serve a
  * sound; Paula fetches it in bus cycles that the 68000 cannot use. So a sound may ring on while the engine thinks.
  *
- * The tune needs a hand every 1/50 s: a server in exec's chain for the vertical blank, 0.3 ms a time (measured), which is there
+ * The tune needs a hand every 1/50 s: a server in exec's chain for the vertical blank, which is there
  * only while the tune plays. sound_play() ends the tune, and the front end plays it in menus alone.
  *
  * The channels are taken from audio.device, as the ROM Kernel Reference Manual asks (OpenDevice() with a request that names
