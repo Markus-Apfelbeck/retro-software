@@ -471,7 +471,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (UNDOP),hl
         ex      de,hl
         ld      hl,CASTL
-        REPT    UNDLEN + 4 * FNET
+        REPT    UNDLEN + 4 * ((FNET + 1) / 2)
         ldi
         ENDR
         exx
@@ -608,6 +608,20 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,(PHASE)
         sub     (hl)
         ld      (PHASE),a
+        IF FNET = 2
+        ld      a,iyh                   ; and the value handed on
+        add     a,a
+        add     a,LOW NWORTH
+        ld      l,a
+        ld      h,HIGH NWORTH
+        ld      a,(VAL)
+        add     a,(hl)
+        ld      (VAL),a
+        inc     l
+        ld      a,(VAL + 1)
+        adc     a,(hl)
+        ld      (VAL + 1),a
+        ENDIF
         ELSE
         IF FVD8
         ld      de,(SCORE)
@@ -685,6 +699,10 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,(PHASE)
         add     a,(hl)
         ld      (PHASE),a
+        IF FNET = 2
+        ld      a,HIGH VASK             ; the network is asked next
+        ld      (VAL + 1),a
+        ENDIF
 .v17:   ld      a,ixl
         ld      l,a                     ; L = the flag
         ret

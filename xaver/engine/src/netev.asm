@@ -5,12 +5,15 @@
 ; position is close to its parent's with the man that the move took, so that value is handed on, and the network is asked only when it lies within
 ; NMARG centipawns of a bound the caller compares with. After a promotion the network is always asked.
 ;
+; VAL is that value, White's view + VBIAS. It belongs to the position: MAKE keeps the parent's in the undo record and adds the man taken (NWORTH),
+; UNMAKE puts it back, and the network's value takes its place. Bit 14 clear: a value, -8,192 to 8,191; set: ask (VASK, a promotion's).
+;
 ; The marks. Level L is the board after the L-th move made since the root (a null move makes no record and keeps the level); its record is at
-; UNDO0 + 16 L (makemove.asm). MAKE writes 14 of its 16 bytes, and the free bits of the squares there come out clear, so a new
-; position starts with no mark set and MAKE has nothing to do for it:
-;   +0Ah from   bit 3: the value stands at +0Eh (White's view, a word), bit 7: the level's sums stand in the network's segment
-;   +0Bh to     bit 3: that value is the network's
-; Level 0 has both, with its value in NROOT.
+; UNDO0 + 16 L (makemove.asm). The free bits of its two squares come out of MAKE clear, so a new position starts with no mark set and
+; MAKE has nothing to do for it:
+;   from   bit 7: the level's sums stand in the network's segment
+;   to     bit 3: VAL is the network's
+; Level 0 has both.
 ;
 ;   EVALQ   stand pat: ALPHA and BETA count
 ;   EVALC   a child before its search (PLY not yet raised): the same bounds from the other side
@@ -28,43 +31,61 @@
 NETV    EQU     8000h
 NETI    EQU     8003h
 NETR    EQU     8006h
+NETV1   EQU     8009h                   ; one ply waits, HL = its record
 NETBRD  EQU     9F80h
-RFROM   EQU     0Ah                     ; in a record
-        ASSERT  MACH = 0 && FUN0 && !FUST && UNDLEN = 10 && MFROM = CASTL + RFROM && MCAP = CASTL + 7 && (UNDO & 0FFFh) = 0
+RFROM   EQU     MFROM - CASTL           ; in a record
+VBIAS   EQU     2000h
+VASK    EQU     6000h
+        ASSERT  MACH = 0 && FUN0 && !FUST && UNDLEN = 12 && MCAP = CASTL + 7 && (UNDO & 0FFFh) = 0
 
-EVALQ:  call    NLAZY
-        jp      c,NASK
-        call    NOWN
-NWIN:   ld      bc,(ALPHA)              ; HL = the value: ALPHA - NMARG .. BETA + NMARG asks
+; VALUE: DE = VAL, on to NASK when the network must be asked; few men are looked at first (NFEW, which may answer itself)
+        MACRO   VALUE
+        ld      a,(PHASE)
+        cp      3 + 10 * FBKR           ; one side without a man: the other has 12 at most, but for men won by promotion
+        call    c,NFEW
+        ld      de,(VAL)
+        bit     6,d
+        jp      nz,NASK
+        ENDM
+
+EVALC:  VALUE
+        ld      a,(STM)
+        or      a
+        jr      z,NBLK
+NWHT:   ld      hl,8000h - VBIAS        ; HL = the value for the side whose bounds count, biased by 8000h
+        add     hl,de
+        jr      NWIN
+EVALQ:  VALUE
+        ld      a,(STM)
+        or      a
+        jr      z,NWHT
+NBLK:   ld      hl,8000h + VBIAS
+        or      a
+        sbc     hl,de
+NWIN:   ld      bc,(ALPHA)              ; ALPHA - NMARG .. BETA + NMARG asks
         or      a
         sbc     hl,bc
+        jr      nc,.up
         ld      bc,NMARG
         add     hl,bc
-        push    hl
-        ld      hl,(BETA)
-        ld      bc,(ALPHA)
+        jp      nc,EVDE
+        jp      NASK
+.up:    add     hl,bc
+        ld      bc,(BETA)
         or      a
         sbc     hl,bc
-        ld      bc,2 * NMARG
-        add     hl,bc
-        pop     bc
-        or      a
-        sbc     hl,bc
-        jr      nc,NASK
-        jp      EVNET
-EVALC:  call    NLAZY
         jp      c,NASK
-        call    NOTHER
-        jr      NWIN
-EVALN:  call    NLAZY
-        jr      c,NASK
+        ld      bc,NMARG + 1
+        sbc     hl,bc
+        jp      nc,EVDE
+        jp      NASK
+EVALN:  VALUE
         call    NOWN
 NBETA:  ld      bc,(BETA)
         call    NEAR
-        jp      nc,EVNET
+        jp      nc,EVDE
         jr      NASK
-EVALD:  call    NLAZY
-        jr      c,NASK
+EVALD:  VALUE
         call    NOWN
         push    hl
         ld      a,(DEPTH)
@@ -83,67 +104,72 @@ EVALD:  call    NLAZY
         jr      z,.d2
         ld      a,(MFLAG)               ; behind a null move no other follows
         cp      0C0h
-        jp      z,EVNET
+        jp      z,EVDE
         jr      NBETA
 .d2:    ld      bc,150
         add     hl,bc
         ld      bc,(ALPHA)
         call    NEAR
-        jp      nc,EVNET
+        jp      nc,EVDE
         jr      NASK
-EVAL:   call    NLAZY
+EVAL:   VALUE
 
 ; NASK: the network's value of the level at UNDOP. The plies before it whose sums do not stand yet are made with it; its own are not kept.
 NASK:   ld      hl,(UNDOP)
+        bit     4,h
+        jr      z,EVVAL                 ; level 0
         ld      a,l
-        or      RFROM
+        or      RFROM + 1
         ld      l,a
-        push    hl
+        bit     3,(hl)
+        jr      nz,EVVAL                ; asked before
+        set     3,(hl)
+        dec     l
         ld      b,0                     ; B = the plies that wait
         bit     7,(hl)
-        jr      nz,.n1
-        inc     b
-.n0:    ld      a,l
+        jr      nz,.go
+.n0:    inc     b
+        ld      a,l
         sub     10h
         ld      l,a
         jr      nc,$ + 3
         dec     h
         bit     4,h
-        jr      z,.n1                   ; level 0
+        jr      z,.go                   ; level 0
         bit     7,(hl)
-        jr      nz,.n1
+        jr      nz,.go
         set     7,(hl)
-        inc     b
         jr      .n0
-.n1:    pop     hl
-        push    hl
+.go:    ld      hl,(UNDOP)
+        ld      a,b
+        dec     a
+        jr      z,.one
         ld      a,h                     ; C = the level
-        rrca
-        rrca
-        rrca
-        rrca
-        and     0F0h
+        and     0Fh
         ld      c,a
         ld      a,l
-        rrca
-        rrca
-        rrca
-        rrca
-        and     0Fh
+        and     0F0h
         or      c
+        rlca
+        rlca
+        rlca
+        rlca
         inc     a
         ld      c,a
         call    NCALL
-        pop     hl
-        set     3,(hl)
-        inc     l
-        set     3,(hl)
-        inc     l
-        inc     l
-        inc     l
-        ld      (hl),e
-        inc     l
-        ld      (hl),d
+        jr      .put
+.one:   ld      a,(NCALL + 1)
+        out     (0FEh),a
+        call    NETV1
+        call    NCALL.scale
+.put:   ld      hl,VBIAS
+        add     hl,de
+        ld      (VAL),hl
+        jp      EVNET
+EVVAL:  ld      de,(VAL)
+EVDE:   ld      a,d                     ; DE = VAL
+        sub     HIGH VBIAS
+        ld      d,a
         jp      EVNET
 
 ; NCALL: DE = the network's value, White's view, in centipawns; B plies wait, C = the level
@@ -151,7 +177,7 @@ NCALL:  ld      a,0                     ; (NDATA) the routine's segment
         out     (0FEh),a
         ld      a,b
         call    NETV
-        ld      d,h                     ; x 19 / 4: Xaver's centipawns
+.scale: ld      d,h                     ; x 19 / 4: Xaver's centipawns
         ld      e,l
         add     hl,hl
         add     hl,de
@@ -166,40 +192,13 @@ NCALL:  ld      a,0                     ; (NDATA) the routine's segment
         ex      de,hl
         ret
 
-; NLAZY: DE = the value handed on, White's view; CY: the network must be asked. Does not come back when nothing is left to do: at a dead draw
-; (FDEAD) and where the network's value stands already.
-NLAZY:  ld      a,(PHASE)
-        cp      3
-        jr      c,.few
-.live:
+; NFEW: few men (A = PHASE). Does not come back at a dead draw (FDEAD's rule, makemove.asm) and with a king alone (NBARE).
+NFEW:
         IF FBKR
-        cp      13                      ; one side without a man: the other has 12 at most, but for men won by promotion
-        call    c,NBARE
+        cp      3
+        jr      nc,NBARE
         ENDIF
-        ld      hl,(UNDOP)
-        bit     4,h
-        jr      z,.root
-        ld      a,l
-        or      RFROM
-        ld      l,a
-        bit     3,(hl)
-        jr      z,.walk
-        inc     l
-        ld      c,(hl)
-        inc     l
-        inc     l
-        inc     l
-        ld      e,(hl)
-        inc     l
-        ld      d,(hl)
-        ld      a,c
-        and     8
-        ret     z                       ; (NC)
-.known: pop     hl
-        jp      EVNET
-.root:  ld      de,(NROOT)
-        jr      .known
-.few:   ld      c,a                     ; FDEAD's rule (makemove.asm)
+        ld      c,a
         ld      a,(EPCN+1)
         ld      b,a
         ld      a,(EPCN+9)
@@ -213,82 +212,18 @@ NLAZY:  ld      a,(PHASE)
         ld      a,(EPCN+10)
         or      b
         cp      2
-        ld      a,c
         jr      nz,.live
 .dead:  pop     hl
         ld      hl,8000h
         ret
-.walk:  push    hl
-        ld      de,0                    ; DE = what the moves have taken since the last value
-.w1:    inc     l
-        inc     l
-        ld      a,(hl)                  ; the flag: en passant, a promotion?
-        and     87h
-        jr      nz,.odd
-        ld      a,l
-        sub     5
-        ld      l,a
-        ld      a,(hl)                  ; the man taken
-.w2:    or      a
-        jr      z,.w3
-        add     a,a
-        add     a,LOW NWORTH
-        ld      c,a
-        ld      b,HIGH NWORTH
-        ld      a,(bc)
-        add     a,e
-        ld      e,a
-        inc     c
-        ld      a,(bc)
-        adc     a,d
-        ld      d,a
-.w3:    ld      a,l
-        and     0F0h
-        sub     10h - RFROM
-        ld      l,a
-        jr      nc,$ + 3
-        dec     h
-        bit     4,h
-        jr      z,.w4
-        bit     3,(hl)
-        jr      z,.w1
-        inc     l
-        inc     l
-        inc     l
-        inc     l
-        jr      .w5
-.w4:    ld      hl,NROOT
-.w5:    ld      a,(hl)
-        add     a,e
-        ld      e,a
-        inc     hl
-        ld      a,(hl)
-        adc     a,d
-        ld      d,a
-        pop     hl
-        set     3,(hl)
-        inc     l
-        inc     l
-        inc     l
-        inc     l
-        ld      (hl),e
-        inc     l
-        ld      (hl),d
-        or      a
+.live:
+        IF !FBKR
         ret
-.odd:   rlca
-        jr      nc,.promo
-        inc     l
-        ld      a,(hl)                  ; a pawn of the other colour
-        xor     8
-        jr      .w2
-.promo: pop     hl
-        scf
-        ret
+        ENDIF
 
         IF FBKR
 ; NBARE: a king alone against a rook, a queen, two bishops, or bishop and knight (MUCAN): the network, trained on games that end before, does not find
-; the mates. The value is 1,024 (so that the last man taken pays), the men and the mop-up's bonus; it is the level's from now on, and the
+; the mates. The value is 1,024 (so that the last man taken pays), the men and the mop-up's bonus; it is VAL from now on, and the
 ; caller of the evaluation gets it without the mop-up a second time. Comes back if the board is another. Clobbers all but IX, IY.
 NBARE:  ld      hl,EPCN + 1
         call    .men
@@ -356,24 +291,9 @@ NBARE:  ld      hl,EPCN + 1
         sbc     a,a
         sub     d
         ld      d,a
-.k2:    ld      hl,(UNDOP)
-        bit     4,h
-        jr      z,.k3
-        ld      a,l
-        or      RFROM
-        ld      l,a
-        set     3,(hl)
-        inc     l
-        set     3,(hl)
-        inc     l
-        inc     l
-        inc     l
-        ld      (hl),e
-        inc     l
-        ld      (hl),d
-        jr      .k4
-.k3:    ld      (NROOT),de
-.k4:    pop     hl
+.k2:    ld      hl,VBIAS
+        add     hl,de
+        ld      (VAL),hl
         pop     hl
         jp      EVHM
 .men:   ld      a,(hl)                  ; A = 0, Z: no man but the king; L = a side's pawns
@@ -390,17 +310,18 @@ NBARE:  ld      hl,EPCN + 1
         ret
         ENDIF
 
-; NOWN, NOTHER: HL = the value DE for the side to move, for the other, biased by 8000h. Clobber A.
+; NOWN, NOTHER: HL = VAL in DE for the side to move, for the other, biased by 8000h. Clobber A.
 NOTHER: ld      a,(STM)
         xor     8
         jr      NOWN.n1
 NOWN:   ld      a,(STM)
         or      a
-.n1:    ld      hl,8000h
-        jr      nz,.n2
+.n1:    jr      nz,.n2
+        ld      hl,8000h - VBIAS
         add     hl,de
         ret
-.n2:    or      a
+.n2:    ld      hl,8000h + VBIAS
+        or      a
         sbc     hl,de
         ret
 ; NEAR: CY: HL lies within NMARG of BC. Clobbers A, BC, HL.
@@ -425,9 +346,10 @@ NSTART: ld      a,(NCALL + 1)
         call    NETR
         ld      bc,0
         call    NCALL
-        ld      (NROOT),de
+        ld      hl,VBIAS
+        add     hl,de
+        ld      (VAL),hl
         ret
-NROOT:  DW      0
 
 ; NDATA: ENG_DATA for the network's files (api.asm): A = the file - 1, 4 and 5 the rows, 6 the routine; B = 0 ask, 1 loaded
 NDATA:  sub     4

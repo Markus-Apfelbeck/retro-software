@@ -92,16 +92,22 @@ ENDG    EQU VARS+35     ; king table: 08h middle game, 80h end game
 ; per node (+9.8 %); cutting the record to 11 bytes brought it to 11,165.
         IF FNET
 ; FNET: the record is CASTL .. PHASE and the move's four cells behind them, 14 bytes; UNMAKE takes the first ten back.
+; FNET 2: VAL between them, 16 bytes; UNMAKE takes back twelve (netev.asm).
 ZK      EQU RB + 0324h
 MCAP    EQU RB + 0328h
 MCSL    EQU RB + 0329h
 PHASE   EQU RB + 032Ah
-UNDLEN  EQU PHASE + 1 - CASTL
-MFROM   EQU RB + 032Bh
-MTO     EQU RB + 032Ch
-MFLAG   EQU RB + 032Dh
-MPC     EQU RB + 032Eh
-MCSQ    EQU RB + 032Fh
+        IF FNET = 2
+VAL     EQU PHASE + 1   ; the value handed on (2): White's view + VBIAS
+MFROM   EQU VAL + 2
+        ELSE
+MFROM   EQU PHASE + 1
+        ENDIF
+UNDLEN  EQU MFROM - CASTL
+MTO     EQU MFROM + 1
+MFLAG   EQU MFROM + 2
+MPC     EQU MFROM + 3
+MCSQ    EQU MFROM + 4
         ELSE
         IF FZKP
 ZK      EQU RB + 032Bh  ; FZKP: the key behind the record (4)
