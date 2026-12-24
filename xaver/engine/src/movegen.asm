@@ -815,7 +815,13 @@ CHKQ:
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
         IF FKPM
-ILLEG:  ld      a,ixh
+ILLEG:
+        IF FEVL
+        ld      a,(INCHK)
+        rra
+        jp      c,ILKG                  ; was in check
+        ENDIF
+        ld      a,ixh
         and     7
         cp      3
         jp      z,ILKG
@@ -838,9 +844,11 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         cp      3
         jr      z,ILFULL                ; king move
         ENDIF
+        IF !FEVL
         ld      a,(INCHK)
         and     1
         jr      nz,ILFULL               ; was in check
+        ENDIF
         IF FKPM
         ASSERT  F88
         ld      a,(MFROM)

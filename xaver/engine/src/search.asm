@@ -137,6 +137,19 @@ SEARCH: call    NODEC
         ld      a,(INCHK)
         or      a
         jr      nz,.rf9
+        IF FEV1
+        call    EVAL                    ; FEV1: once for the three tests that ask (null move and futility below)
+        ld      (.evc),hl
+        ENDIF
+        IF FEV1
+        ld      hl,(BETA)               ; BETA below 6891h (-6000) or from 9770h (+6000) up: no
+        ld      de,10000h - 6891h
+        add     hl,de
+        jr      nc,.rf9
+        ld      de,10000h - (9770h - 6891h)
+        add     hl,de
+        jr      c,.rf9
+        ELSE
         ld      hl,(BETA)               ; BETA >= 9770h (+6000): no
         ld      de,10000h - 9770h
         add     hl,de
@@ -145,6 +158,16 @@ SEARCH: call    NODEC
         ld      de,10000h - 6891h
         add     hl,de
         jr      nc,.rf9
+        ENDIF
+        IF FEV1
+        ld      a,(DEPTH)
+        ld      b,a
+        ld      de,-100                 ; the margin, 100 a ply (the biased score cannot come near 0)
+.evc    EQU     $ + 1
+        ld      hl,0                    ; HL = static eval (the operand is the cell)
+.rf1:   add     hl,de
+        djnz    .rf1
+        ELSE
         call    EVAL                    ; HL = static eval
         ld      a,(DEPTH)
         add     a,a
@@ -162,6 +185,7 @@ SEARCH: call    NODEC
         or      a
         sbc     hl,de                   ; static - margin (below 0 biased: no)
         jr      c,.rf9
+        ENDIF
         ld      de,(BETA)
         or      a
         sbc     hl,de
@@ -219,7 +243,11 @@ SEARCH: call    NODEC
 ;  the node pays 30-60 T.
         ld      a,(DEPTH)
         cp      2
+        IF FEV1
+        jp      c,.nm9
+        ELSE
         jr      c,.nm9
+        ENDIF
         ld      a,(INCHK)
         or      a
         jr      nz,.nm9
@@ -240,7 +268,14 @@ SEARCH: call    NODEC
         inc     l
         or      (hl)
         jr      z,.nm9
+        IF FEV1
+        ld      a,(DEPTH)
+        cp      4
+        ld      hl,(.evc)              ; (not in check here: DEPTH 2 and 3 have it)
+        call    nc,EVAL
+        ELSE
         call    EVAL
+        ENDIF
         ld      de,(BETA)
         or      a
         sbc     hl,de
@@ -299,7 +334,11 @@ SEARCH: call    NODEC
         ld      a,(INCHK)
         or      a
         jr      nz,.sr1b
+        IF FEV1
+        ld      hl,(.evc)              ; (DEPTH 1: no null move came between)
+        ELSE
         call    EVAL
+        ENDIF
         ld      de,150                  ; margin: 1.5 pawns
         add     hl,de
         ld      (FUTV),hl
@@ -1240,7 +1279,51 @@ MVREST: MVRESTB
         ENDIF
         IF FKPM
 ; ILLEGS: ILLEG for the search, where EVF has tested the king's moves but for castling.
-ILLEGS: ld      a,ixh
+        IF FEVL
+EVFT:   and     7                       ; EVF's second half: HL = 'from' on the board, C = the mover, B = the flag
+        cp      3
+        jr      nz,.n
+        ld      a,b                     ; a king: castling is ILLEG's (NZ), else the test is on 'to'
+        or      a
+        ret     nz
+        ld      b,d
+        jr      .t
+.n:     ld      a,(STM)                 ; another piece: on the king's square
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      b,(hl)
+        ld      a,d
+        sub     b
+        add     a,77h
+        ld      l,a
+        ld      h,ATKH
+        ld      a,(hl)
+        or      a
+        ret     z                       ; 'to' is on none of his lines: it cannot help
+        ld      h,BRDH
+        ld      l,e
+.t:     ld      (hl),0                  ; the board as after the move
+        push    hl
+        ld      l,d
+        ld      a,(hl)
+        ld      (hl),c
+        push    hl
+        ld      l,b
+        ld      b,a
+        push    bc
+        ld      a,l
+        call    ATTOPP
+        pop     bc
+        pop     hl
+        ld      (hl),b
+        pop     hl
+        ld      (hl),c
+        dec     a                       ; attacked (A was 1): Z, illegal; else NZ
+        ret
+        ELSE
+ILLEGS:
+        ld      a,ixh
         and     7
         cp      3
         jp      nz,ILNK
@@ -1255,6 +1338,7 @@ ILKG:   ld      a,(STM)
         ld      h,PLISTH
         ld      a,(hl)
         jp      ATTKD
+        ENDIF
         ENDIF
 SRCUT:  call    KILUPD                  ; beta cut-off
         IF FTT

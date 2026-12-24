@@ -640,6 +640,21 @@ SEESL:  ld      c,a                     ; C = its square
 ; moves are searched, in the same order. King moves and e.p. are left to ILLEG.
 ;   Out:      Z: skip (illegal); NZ: make it.  Clobbers AF, DE, HL.
 ;------------------------------------------------------------------------------
+        IF FEVL
+EVF:    ld      e,(hl)                  ; E = from
+        inc     l
+        ld      d,(hl)                  ; D = to
+        inc     l
+        ld      a,(hl)
+        or      a
+        ret     m                       ; e.p. (NZ)
+        ld      b,a                     ; B = the flag
+        ld      h,BRDH
+        ld      l,e
+        ld      c,(hl)                  ; C = the mover
+        ld      a,c
+        jp      EVFT
+        ELSE
 EVF:    ld      e,(hl)                  ; E = from
         inc     l
         ld      d,(hl)                  ; D = to
@@ -686,7 +701,35 @@ EVF:    ld      e,(hl)                  ; E = from
 .nz:    or      a                       ; (A = 3)
         ENDIF
         ret
+        ENDIF
 ; QSEVF (FEVF): QSPRN's move in check: skipped when EVF finds it illegal, else made.
+        IF FEVL
+; ILLEGS: ILLEG for the search, where EVF has tested the king's moves and the evasions but for castling and e.p.
+ILLEGS: ld      a,(INCHK)
+        rra
+        jr      nc,.nc
+        ld      a,ixl                   ; an evasion: EVF has tested it, but for e.p.
+        rla
+        jr      c,ILKG
+        xor     a
+        ret
+.nc:
+        ld      a,ixh
+        and     7
+        cp      3
+        jp      nz,ILNK
+        ld      a,ixl
+        or      a
+        ret     z                       ; (A = 0)
+ILKG:   ld      a,(STM)
+        ld      (ATBY),a
+        xor     8
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      a,(hl)
+        jp      ATTKD
+        ENDIF
         IF FKPM
 QSKG:   dec     e                       ; E = the attacker's rank: 1 a king
         jp      nz,SRQMK

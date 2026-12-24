@@ -828,6 +828,19 @@ PEQH    EQU 2
         IFNDEF FKPM
         DEFINE FKPM 0
         ENDIF
+; FEVL: the same for every evasion: the piece is put on 'to' on the board alone, and ATTKD asks for the king. No move is
+; made in check but a legal one (and e.p.).
+        IFNDEF FEVL
+        DEFINE FEVL 0
+        ENDIF
+        IF FEVL && !FKPM
+        DISPLAY "FEVL extends FKPM"
+        ASSERT  0
+        ENDIF
+; FEV1: the static evaluation of a node at DEPTH 1 to 3 once, for reverse futility, the null move and futility.
+        IFNDEF FEV1
+        DEFINE FEV1 0
+        ENDIF
 ; FZMV: MAKE's key a byte at a time from memory to memory, both squares of the mover in one pass, the side's term as a
 ; constant; a subroutine (ZKX) for the rarer terms. Same keys.
         IFNDEF FZMV
