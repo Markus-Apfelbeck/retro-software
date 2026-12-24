@@ -6,25 +6,25 @@ only the groups.
 | Level | Name | Looks at most at | Half-moves ahead | Overlooks a move | Margin | Book, half-moves |
 |---|---|---|---|---|---|---|
 | 0 | Beginner 1 | 600 positions | 1 | 55 % | 100 | 2 |
-| 1 | Beginner 2 | 600 positions | 1 | 45 % | 81 | 2 |
-| 2 | Beginner 3 | 700 positions | 1 | 36 % | 62 | 3 |
-| 3 | Beginner 4 | 900 positions | 2 | 34 % | 56 | 4 |
-| 4 | Casual 1 | 1,000 positions | 2 | 29 % | 45 | 4 |
-| 5 | Casual 2 | 1,200 positions | 3 | 25 % | 38 | 6 |
-| 6 | Casual 3 | 1,700 positions | 3 | 21 % | 31 | 6 |
-| 7 | Casual 4 | 2,100 positions | 3 | 18 % | 27 | 7 |
-| 8 | Casual 5 | 3,000 positions | 3 | 14 % | 21 | 8 |
-| 9 | Club 1 | 4,200 positions | 4 | 12 % | 18 | 9 |
-| 10 | Club 2 | 5,900 positions | 5 | 9 % | 13 | 10 |
-| 11 | Club 3 | 7,600 positions | 5 | 7 % | 11 | 11 |
-| 12 | Club 4 | 9,900 positions | 6 | 5 % | 7 | 12 |
-| 13 | Club 5 | 13,100 positions | 6 | 4 % | 3 | 13 |
-| 14 | Strong 1 | 16,800 positions | 6 | 2 % | 1 | 15 |
-| 15 | Strong 2 | 19,600 positions | 7 | 2 % | none | 17 |
-| 16 | Strong 3 | 22,800 positions | 8 | 1 % | none | 18 |
-| 17 | Strong 4 | 26,400 positions | no limit | 1 % | none | 19 |
-| 18 | Strong 5 | 35,900 positions | no limit | no | none | 23 |
-| 19 | Strong 6 | 60,400 positions | no limit | no | none | 40 |
+| 1 | Beginner 2 | 600 positions | 1 | 46 % | 84 | 2 |
+| 2 | Beginner 3 | 700 positions | 1 | 38 % | 66 | 3 |
+| 3 | Beginner 4 | 900 positions | 2 | 35 % | 59 | 4 |
+| 4 | Casual 1 | 1,000 positions | 2 | 29 % | 47 | 4 |
+| 5 | Casual 2 | 1,200 positions | 3 | 26 % | 39 | 6 |
+| 6 | Casual 3 | 1,600 positions | 3 | 23 % | 33 | 6 |
+| 7 | Casual 4 | 2,000 positions | 3 | 19 % | 28 | 7 |
+| 8 | Casual 5 | 2,700 positions | 3 | 15 % | 23 | 8 |
+| 9 | Club 1 | 3,800 positions | 4 | 12 % | 19 | 9 |
+| 10 | Club 2 | 5,600 positions | 5 | 10 % | 14 | 10 |
+| 11 | Club 3 | 7,200 positions | 5 | 7 % | 11 | 11 |
+| 12 | Club 4 | 8,900 positions | 6 | 6 % | 8 | 12 |
+| 13 | Club 5 | 12,100 positions | 6 | 4 % | 4 | 13 |
+| 14 | Strong 1 | 17,000 positions | 6 | 2 % | 1 | 15 |
+| 15 | Strong 2 | 19,500 positions | 7 | 2 % | none | 17 |
+| 16 | Strong 3 | 23,300 positions | 8 | 1 % | none | 18 |
+| 17 | Strong 4 | 26,200 positions | no limit | 1 % | none | 19 |
+| 18 | Strong 5 | 33,100 positions | no limit | no | none | 22 |
+| 19 | Strong 6 | 58,800 positions | no limit | no | none | 39 |
 | 20 | Full strength | no limit | no limit | no | none | all |
 
 `simon_setting(i)->choices` holds the names. They are names, not titles: no level has
@@ -71,30 +71,30 @@ same moves every time.
 | Level | Above the level below | Above level 0 |
 |---|---|---|
 | 0 | | 0 |
-| 1 | 153 ± 29 | 153 |
-| 2 | 130 ± 25 | 283 |
-| 3 | 135 ± 24 | 417 |
-| 4 | 122 ± 25 | 539 |
-| 5 | 133 ± 24 | 672 |
-| 6 | 103 ± 25 | 775 |
-| 7 | 136 ± 26 | 912 |
-| 8 | 133 ± 26 | 1045 |
-| 9 | 133 ± 27 | 1178 |
-| 10 | 161 ± 26 | 1339 |
-| 11 | 115 ± 26 | 1454 |
-| 12 | 153 ± 26 | 1607 |
-| 13 | 109 ± 24 | 1716 |
-| 14 | 90 ± 25 | 1807 |
-| 15 | 130 ± 24 | 1936 |
-| 16 | 123 ± 24 | 2060 |
-| 17 | 143 ± 23 | 2203 |
-| 18 | 152 ± 22 | 2355 |
-| 19 | 117 ± 21 | 2471 |
-| 20 | 125 ± 24 | 2596 |
+| 1 | 121 ± 27 | 121 |
+| 2 | 127 ± 25 | 248 |
+| 3 | 171 ± 26 | 419 |
+| 4 | 123 ± 25 | 542 |
+| 5 | 144 ± 26 | 686 |
+| 6 | 88 ± 24 | 774 |
+| 7 | 123 ± 25 | 897 |
+| 8 | 172 ± 28 | 1069 |
+| 9 | 111 ± 26 | 1180 |
+| 10 | 137 ± 26 | 1317 |
+| 11 | 138 ± 25 | 1454 |
+| 12 | 116 ± 26 | 1570 |
+| 13 | 143 ± 25 | 1713 |
+| 14 | 121 ± 25 | 1834 |
+| 15 | 178 ± 27 | 2012 |
+| 16 | 80 ± 23 | 2092 |
+| 17 | 151 ± 23 | 2242 |
+| 18 | 144 ± 22 | 2387 |
+| 19 | 144 ± 21 | 2530 |
+| 20 | 138 ± 23 | 2668 |
 
 The figures are Elo points between levels of Simon, with 95 % intervals. Together level 20 is
-2,596 ± 82 above level 0, 130 a step on average. The steps are not quite even: the smallest
-is 90, the largest 161, a little more than chance alone would make of even ones. Each level beat
+2,668 ± 82 above level 0, 133 a step on average. The steps are not quite even: the smallest
+is 80, the largest 178, clearly more than chance alone would make of even ones. Each level beat
 the one below it and the one below that, and none of the intervals reaches zero.
 
 The table holds for the engine with its network. Built with `-DSIMON_NET=0` the engine has the same
@@ -107,7 +107,7 @@ How it was measured: 39 pairings, each level against its neighbour and against t
 one, 400 games each, 15,600 in all. Every opening is eight or nine legal moves by lot, kept if
 Simon itself sees neither side ahead by more than 0.8 pawns, and is played twice with colours
 changed. Such openings leave the opening book at once, so it plays no part here. The steps
-are the least-squares solution of all 39 results. Level 20 had 114,300 positions a move, an
+are the least-squares solution of all 39 results. Level 20 had 110,000 positions a move, an
 estimate of what an ESP32 looks at in three seconds of the middle game; with more time, or on a
 faster processor, the last step is different. No clock was running, so the
 engine's rules for its time played no part. `tune/ladder.py` plays and evaluates such a
@@ -123,27 +123,27 @@ on the board that were played.
 
 | Level | Moves judged | Given away per move | Capture seen | Mate missed | Walks into mate | Capture missed | Leaves hanging | Other |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 1,253 | 135 | 36 % | 0.1 | 0.1 | 2.8 | 3.8 | 3.7 |
-| 1 | 2,367 | 124 | 41 % | 0.5 | 0.2 | 2.0 | 3.6 | 3.2 |
-| 2 | 2,348 | 114 | 50 % | 0.3 | 0.1 | 1.6 | 3.4 | 3.0 |
-| 3 | 2,530 | 97 | 54 % | 0.1 | 0.2 | 1.3 | 3.0 | 2.7 |
-| 4 | 2,609 | 86 | 62 % | 0.2 | 0.1 | 0.9 | 3.1 | 1.9 |
-| 5 | 2,682 | 74 | 66 % | 0.1 | 0.1 | 0.8 | 2.6 | 1.9 |
-| 6 | 2,624 | 76 | 69 % | 0.1 | 0.1 | 0.8 | 2.6 | 1.8 |
-| 7 | 2,571 | 63 | 69 % | 0.1 | 0.2 | 0.7 | 2.2 | 1.7 |
-| 8 | 2,828 | 51 | 74 % | 0.1 | 0.1 | 0.3 | 2.0 | 1.2 |
-| 9 | 2,902 | 46 | 77 % | 0.0 | 0.1 | 0.7 | 1.4 | 0.9 |
-| 10 | 3,050 | 39 | 73 % | 0.1 | 0.1 | 0.4 | 1.2 | 0.8 |
-| 11 | 3,225 | 34 | 76 % | 0.0 | 0.1 | 0.3 | 1.1 | 0.6 |
-| 12 | 3,928 | 28 | 77 % | 0.0 | 0.1 | 0.3 | 0.8 | 0.6 |
-| 13 | 4,452 | 24 | 78 % | 0.0 | 0.1 | 0.2 | 0.7 | 0.5 |
-| 14 | 4,617 | 19 | 78 % | 0.0 | 0.1 | 0.1 | 0.6 | 0.3 |
-| 15 | 5,364 | 15 | 81 % | 0.0 | 0.1 | 0.1 | 0.3 | 0.3 |
-| 16 | 5,976 | 12 | 86 % | 0.0 | 0.0 | 0.1 | 0.2 | 0.2 |
-| 17 | 6,533 | 8 | 84 % | 0.0 | 0.0 | 0.0 | 0.1 | 0.2 |
-| 18 | 6,560 | 5 | 86 % | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 |
-| 19 | 6,641 | 4 | 89 % | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 |
-| 20 | 3,526 | 2 | 88 % | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 0 | 1,168 | 154 | 32 % | 0.6 | 0.4 | 2.9 | 3.8 | 3.8 |
+| 1 | 2,224 | 133 | 43 % | 0.3 | 0.3 | 2.0 | 3.6 | 3.5 |
+| 2 | 2,136 | 115 | 45 % | 0.4 | 0.3 | 1.7 | 3.5 | 2.8 |
+| 3 | 2,176 | 93 | 53 % | 0.2 | 0.1 | 1.3 | 3.1 | 2.3 |
+| 4 | 2,332 | 82 | 63 % | 0.1 | 0.2 | 1.0 | 2.9 | 1.9 |
+| 5 | 2,345 | 73 | 63 % | 0.0 | 0.1 | 1.1 | 2.7 | 1.4 |
+| 6 | 2,380 | 71 | 66 % | 0.1 | 0.1 | 0.7 | 2.8 | 1.4 |
+| 7 | 2,597 | 61 | 72 % | 0.1 | 0.1 | 0.6 | 2.3 | 1.3 |
+| 8 | 2,775 | 51 | 71 % | 0.1 | 0.2 | 0.6 | 1.8 | 1.1 |
+| 9 | 2,929 | 50 | 76 % | 0.1 | 0.2 | 0.7 | 1.5 | 1.0 |
+| 10 | 2,898 | 42 | 74 % | 0.0 | 0.1 | 0.4 | 1.4 | 0.9 |
+| 11 | 3,115 | 32 | 77 % | 0.0 | 0.1 | 0.3 | 0.9 | 0.7 |
+| 12 | 3,315 | 29 | 78 % | 0.0 | 0.1 | 0.3 | 0.8 | 0.6 |
+| 13 | 3,722 | 27 | 74 % | 0.0 | 0.1 | 0.4 | 0.6 | 0.5 |
+| 14 | 4,550 | 22 | 80 % | 0.1 | 0.1 | 0.1 | 0.5 | 0.6 |
+| 15 | 5,286 | 15 | 85 % | 0.0 | 0.0 | 0.1 | 0.3 | 0.3 |
+| 16 | 5,685 | 13 | 82 % | 0.0 | 0.0 | 0.1 | 0.2 | 0.3 |
+| 17 | 5,593 | 9 | 86 % | 0.0 | 0.1 | 0.0 | 0.1 | 0.2 |
+| 18 | 6,129 | 7 | 87 % | 0.0 | 0.0 | 0.0 | 0.1 | 0.2 |
+| 19 | 6,801 | 4 | 87 % | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 |
+| 20 | 3,483 | 4 | 88 % | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 |
 
 Beginners mostly leave pieces hanging, and the mistakes become fewer from level to level.
 At the top the table says little, because the
@@ -153,10 +153,11 @@ A game of level 5 (White) against level 6, with the judge's remarks. The first e
 were drawn by lot:
 
 ```
-1. e4 d6 2. h3 Nc6 3. Na3 e5 4. f3 Nb4 5. Bc4 Qh4+ 6. Kf1 Be7 7. Qe1 Qg5? {capture
-missed; Qxe1+ was better} 8. d3 Qh5 9. Qxb4 Bf6 10. c3 b6 11. Nb5 Bh4? {leaves
-hanging; Kd7 was better} 12. Nxc7+ Ke7 13. Nxa8 Be6 14. Nc7 Bd7 15. Nb5 Bxb5 16. Bxb5
-Kf8? {walks into mate; Nf6 was better} 17. Qxd6+ Ne7 18. Qd8# 1-0
+1. b4 Nh6 2. g4 a5 3. h4 f5 4. c4 Ra7 5. g5 Nf7 6. b5 e6 7. Bb2 d6 8. a3 Bd7 9. Qc2 f4
+10. d4 b6 11. Nf3 Be7 12. Nc3 c6 13. Bh3 O-O 14. Rc1 Bc8 15. Nd1 d5 16. bxc6 Nxc6?
+{leaves hanging; Rc7 was better} 17. cxd5 Rc7 18. dxc6 Bf6?? {leaves hanging; Qd6 was
+better} 19. gxf6 Qd5 20. Qc3 Ba6 21. Rg1 Qb5? {leaves hanging; g6 was better} 22.
+Rxg7+ Kh8 23. e4?? {walks into mate; Qc2 was better} 23... Qe2# 0-1
 ```
 
 ## A level that follows the person
@@ -165,7 +166,7 @@ With the setting `adapt` on, the firmware reports each result with `simon_game_o
 goes up by one after a win and down by one after a defeat, and by two from the third equal
 result in a row on. A draw changes nothing.
 
-`tune/adapt.py` simulates this with even steps of a chosen size. With 130 points a step, a person
+`tune/adapt.py` simulates this with even steps of a chosen size. With 133 points a step, a person
 six levels away from the preset is met within 1.4 levels on average after five games and within
 1.0 after ten. That is a calculation with players of constant strength, not an experiment with
 people.

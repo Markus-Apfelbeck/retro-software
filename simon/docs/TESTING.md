@@ -4,7 +4,7 @@ What is tested, how to run it, and what the results do not show.
 
 `sh build.sh` builds everything for the desktop and runs all tests of the first
 table; it takes a few minutes. It needs make and a C and C++ compiler with the
-32-bit C library. The figures on this page are those of version 0.4, unless another is named.
+32-bit C library. The figures on this page are those of version 0.5, unless another is named.
 
 ## On the desktop
 
@@ -45,11 +45,18 @@ are legal in the judgement of a second set of rules. It is built
 
 ### Time
 
-`build/timeuse 300` was run once for version 0.4: 2,100 games, 300 in each of seven time
+`build/timeuse 300` was run once for version 0.5: 2,100 games, 300 in each of seven time
 controls, among them 1 s for a whole game, 20 s + 3 s with motors that take 2 s a move,
 and 10 moves in 5 s again and again. No flag fell. The least time left on a clock in
-any game was 30 ms, in the last of these. The clock there is made up and moves on a
+any game was 28 ms, in the last of these. The clock there is made up and moves on a
 little with every look at it, so this shows the arithmetic, not a real board.
+
+There is a limit. A move costs 1 to 2 ms at least, on this clock. With one second for the whole
+game and the setting `reserve` at 0, the time comes to an end if a game is long enough: it
+happened once in 1,200 such games of version 0.5, at half-move 388, and not in 1,200 of 0.4, none of
+which was longer than 350. The test therefore ends these games after 300 half-moves. With the
+preset reserve of 100 ms no flag fell in 1,200 games of one second with either version, and at least
+175 ms were left.
 
 ### Clocks
 
@@ -109,7 +116,7 @@ The bench `board_bench`, built as an ESP-IDF 4.4.8 project and run on the emulat
 
 | Build | Conformity | Six searches | Slices of 2 ms | The latest ended |
 |---|---|---|---|---|
-| with the network | 94 checks, 0 failed | equal to the desktop's | 482 | 0.28 ms after its time |
+| with the network | 94 checks, 0 failed | equal to the desktop's | 504 | 0.20 ms after its time |
 | hand-set evaluation, sources of 0.3 | 94 checks, 0 failed | equal to the desktop's | 649 | 0.18 ms after its time |
 
 The clocks and the game record do not depend on the evaluation; their tests on the chip
@@ -133,17 +140,22 @@ a warning, with the network. On the emulator:
 | `board_bench` | 2.0.17, 4.0.0 | 94 checks, 0 failed; six searches equal to the desktop's with the same arena |
 | `board_loop` | 2.0.17, 4.0.0 | moves typed over the serial port, a wrong one among them, and a takeback |
 
-With both cores the largest free block of memory was 110,544 bytes, 48 fewer than the
-108 KB for which the bench knows the check sums. Two of the six searches therefore end
+In `board_bench` the largest free block of memory was 110,544 bytes with both cores, 48 fewer than the
+108 KB for which the bench knows the check sums. One of the six searches therefore ends
 differently, and the bench calls the searches "not comparable". A desktop with 110,544
 bytes gives the chip's result in all six.
 
 Some starts crash on the emulator while the Arduino core is starting the second
 processor, before any code of Simon runs. With core 4.0.0 this happened in 7 of 100
 starts of the game loop and in 2 of 100 of an empty sketch, each time in the same
-function of the core. With core 2.0.17 it was seen once with the game loop and once with
-an empty sketch. After such a crash the chip starts again by itself. Whether a real chip
-crashes in this way is not known.
+function of the core; in a later series on a busy computer in 4 of 60 starts of the game
+loop, and in 15 of 60 with core 2.0.17. After such a crash the chip starts again by
+itself. Whether a real chip crashes in this way is not known.
+
+`board_loop` prints "ready" when it listens; a line typed before that can be lost. In 60
+starts with the first move typed two seconds after the boot message, 23 lost it; typed
+again, it was always answered. In 60 starts with the first move typed after the sketch had
+answered a test line, none was lost.
 
 The bench checks real time, and so needs an emulator that counts it by instructions
 (`-icount shift=2`). Without that a busy computer makes slices late, and the check

@@ -11,7 +11,7 @@ R800 (MSX).
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
 | CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi IV NN64, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
-| CalcSim Chess Falcon | Atari Falcon030 | 68030, 16 MHz (and the DSP56001) | planned |
+| CalcSim Chess Falcon | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | 68030, 16 MHz | engine Willi II.4 light, as the Amiga 500's; `falcon/` (section "CalcSim Chess Falcon") |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
 The current version is **Willi III.3** (`CHANGELOG.md`): the full profile for the 68020 and later;
@@ -39,13 +39,19 @@ tests/              signatures.json (the versions' signatures), check.py, the pe
                     a small C library (libc.c), the start-up code and the linker script
 tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
                     for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py;
-                    elf2hunk.py (an ELF to an AmigaOS load file) and mkadf.py (an AmigaDOS disk)
+                    elf2hunk.py (an ELF to an AmigaOS load file) and mkadf.py (an AmigaDOS disk);
+                    elf2prg.py (an ELF to a TOS program) and mkst.py (an Atari floppy)
 front/              what the drawn boards share, without a call of any machine: opening names, gambits and
                     the lesson (front.c, openings.txt, gambits.txt), all texts in one table (text.h), the
                     pieces, letters, sounds, tune and title picture as recipes (pieces.py, sounds.py, title.py)
 amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn board (view.c, gfx.c, menu.c,
                     screen.c, screen_script.c for the tests), sounds (sound.c), the intro (intro.c), the AmigaOS layer
                     (amigaos.s, amigaos.c), the linker script, build.py (program and disk) and test.py
+board68k/           the game with a drawn board of 640 x 480 for machines with a mouse: game.c, view.c, the pieces
+                    (pieces.py, pieces.h), sys.c (the library's calls), screen_script.c and test.py for the tests;
+                    a machine adds the calls of machine.h and view.h
+falcon/             CalcSim Chess Falcon: TOS's calls (tos.s, tos.c), the screen, mouse and keys (screen.c), the
+                    linker script and build.py (program and floppy)
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
                     ABI.md (the routines' C and register entries)
 build.sh, Makefile  the host build and every check
@@ -306,6 +312,8 @@ Kickstart 1.3 and 34 s with KickSlopStart, the opening book included. The intro 
 becomes the board's. With the board open on Kickstart 1.3, 16 KB stay free beside the table of 256 KB and the book; with
 KickSlopStart it is 8 KB, and 4 KB when a second disk drive is connected.
 
+**Checked in emulation only.** Every check ran on the project's emulated Amiga 500. The disk has never been run on a real Amiga 500.
+
 **What it runs on.** The program needs 1 MB and starts on Kickstart 1.3 and on KickSlopStart, the free Kickstart. **It does not start on the AROS
 ROM**, which keeps more of the megabyte for itself: it takes the title away and says how much memory is missing. Where a table of 256 KB does not
 fit, the program takes a smaller one and says so on the bottom line. Where the book finds no room, it stays on the disk, and the program says that too.
@@ -348,6 +356,28 @@ image and stops at the first byte that differs. Under any other toolchain it pri
 the disk it built and says it was not compared. A change of the program's bytes is a new image
 under a new name and a new row in the list. The ranked games and their results are published on
 the project's challenge site.
+
+## CalcSim Chess Falcon
+
+`falcon/` builds **CalcSim Chess Falcon, engine Willi II.4 light**: `CHESS.PRG`, a program for TOS 4 and EmuTOS on an
+Atari Falcon030 with 4 MB of memory, and a 720 KB floppy that holds it. It is opened from the desktop. The engine has
+the Amiga 500 program's options and its table of 256 KB and searches the same nodes, with the routines for the 68030.
+It uses neither the DSP56001 nor a coprocessor.
+
+**The game** (`board68k/`) draws a board of 640 x 480 with fourteen colours and pieces of 48 x 48 drawn for it. It is
+played with the mouse or by typing moves; a button steps through 5, 15, 30, 60 and 180 seconds a move. On a VGA
+monitor it fills the screen; on a colour monitor or a television it stands in the middle of 768 x 480, with overscan
+and interlace. The picture is memory of the program's own, so that leaving the game brings the desktop back with its
+mode and colours. The pointer moves while the engine thinks. With a monochrome monitor, or too little memory for the
+picture, the board is printed as text. `falcon/README.TXT`, on the floppy, lists the commands.
+
+**How it is made.** GCC and GNU binutils for the 68000 family build it; no library or header of the Atari's is used.
+The system's calls, the program file and the floppy's layout are written from The Atari Compendium (1994) and Atari's
+Falcon030 Developer Documentation (1993); TOS and EmuTOS were only run, not read. `tools/elf2prg.py` writes the
+program file and compares its relocations with a second link at another address. The letters on the screen are the
+system's own font while the game runs; none are in the program or on the floppy.
+
+    python3 falcon/build.py        # build-falcon/CHESS.PRG and calcsim-chess-falcon.st
 
 ## Versions and signatures
 

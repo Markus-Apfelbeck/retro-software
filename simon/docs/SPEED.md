@@ -12,9 +12,9 @@ strength, compiled with `-O2`:
 | | unfavourable | likely | favourable |
 |---|---|---|---|
 | **with the network** (as built by default) | | | |
-| middle game (four positions) | 36,000 | 62,000 | 90,000 |
-| endgame (two positions) | 49,000 | 78,000 | 116,000 |
-| all six together | 39,000 | 66,000 | 97,000 |
+| middle game (four positions) | 36,000 | 60,000 | 86,000 |
+| endgame (two positions) | 38,000 | 72,000 | 106,000 |
+| all six together | 37,000 | 64,000 | 92,000 |
 | **with the hand-set evaluation** (`SIMON_NET` 0) | | | |
 | middle game | 32,000 | 43,000 | 58,000 |
 | endgame | 56,000 | 76,000 | 103,000 |
@@ -24,39 +24,41 @@ The same in cycles a position, all six together:
 
 | | unfavourable | likely | favourable |
 |---|---|---|---|
-| network | 6,104 | 3,617 | 2,462 |
-| of these, for weights in flash | 1,588 | 349 | 21 |
+| network | 6,551 | 3,770 | 2,606 |
+| of these, for weights in flash | 1,814 | 364 | 83 |
 | hand-set evaluation | 6,444 | 4,741 | 3,551 |
-| positions with the network for one without | 1.06 | 1.31 | 1.44 |
+| positions with the network for one without | 0.98 | 1.26 | 1.36 |
 
-With 20,000 positions a search instead of 3,000 the likely case gives 3,614 and 4,602
-cycles, 1.27 positions for one: 1.36 in the middle game, 1.04 in the endgame. The two
+**In the unfavourable case the network is slightly slower than the hand-set evaluation**, in
+the endgame clearly: 6,366 cycles against 4,266.
+
+With 20,000 positions a search instead of 3,000 the likely case gives 3,764 and 4,602
+cycles, 1.22 positions for one: 1.31 in the middle game, 0.98 in the endgame. The two
 builds search different trees, so this compares averages, not the same work done twice.
 
-**The network depends on the flash.** It reads 105 bytes of weights for a position. In
+**The network depends on the flash.** It reads 140 bytes of weights for a position. In
 the likely case one line of the cache a position is missing and has to be loaded. The
 price in the table is the difference to a count in which the weights cost no time; it
 holds these lines and the code they push out of the cache. In the unfavourable case it
-takes most of the network's lead in speed, and in the endgame the network is then the
-slower of the two. What fewer positions mean for the playing
-strength is in `NETWORK.md`. With the weights in internal memory, 18 KB, the
-unfavourable case would come to 4,516 cycles.
+takes all of the network's lead in speed. What fewer positions mean for the playing
+strength is in `NETWORK.md`. With the weights in internal memory, 24 KB, the
+unfavourable case would come to 4,737 cycles.
 
-`-Os` instead of `-O2` makes the program smaller by 5.6 KB with the network and 3.7 KB
-without. In the likely case it is then 2 % slower, or 9 %.
+`-Os` instead of `-O2` makes the program smaller by 6.2 KB with the network and 3.7 KB
+without. In the likely case it is then less than 1 % slower with the network, and 9 % without.
 
 The setting of the flash chip, with likely costs otherwise; the cache is lost every 2 ms,
 or as often as the slower flash allows:
 
 | Flash | Cycles for a line of 32 bytes | Positions a second, network | hand-set evaluation |
 |---|---|---|---|
-| QIO, 80 MHz | 258 + 40 | 66,300 | 50,600 |
-| DIO, 80 MHz | 462 + 40 | 55,800 | 46,300 |
-| QIO, 40 MHz | 510 + 40 | 55,400 | 46,200 |
-| DIO, 40 MHz (what ESP-IDF 4.4 presets) | 918 + 40 | 52,000 | 45,500 |
+| QIO, 80 MHz | 258 + 40 | 63,700 | 50,600 |
+| DIO, 80 MHz | 462 + 40 | 53,200 | 46,300 |
+| QIO, 40 MHz | 510 + 40 | 52,600 | 46,200 |
+| DIO, 40 MHz (what ESP-IDF 4.4 presets) | 918 + 40 | 48,500 | 45,500 |
 
-Earlier versions, hand-set evaluation, likely case: 0.3 took 4,739 cycles a position,
-0.2.1 took 5,033.
+Earlier versions, likely case: 0.4, with a network of 24 sums, took 3,617 cycles a position;
+0.3 and 0.2.1, with the hand-set evaluation, 4,739 and 5,033.
 
 ## How it is made
 
@@ -65,10 +67,10 @@ There are two parts, and they are not equally certain.
 **The instructions are counted.** The engine is compiled for the chip, and
 Espressif's emulator executes the chip's own code: six searches of 3,000
 positions each. The emulator lists every block of instructions it executes, and
-`sim/lx6cost.c` follows this list. One position takes 2,034 instructions on
+`sim/lx6cost.c` follows this list. One position takes 2,126 instructions on
 average with the network and 2,826 without. An earlier state of the engine was
-counted a second time by the emulator's own counter; the two counts differed by 0.02 %. The searches give the
-same move, value, depth and number of positions as a desktop.
+counted a second time by the emulator's own counter; the two counts differed by 0.02 %.
+The searches give the same move, value, depth and number of positions as a desktop.
 
 **What an instruction costs is assumed.** The emulator does not model time. The
 program adds these costs, in cycles of the processor:
@@ -130,31 +132,31 @@ changes of the search in 0.3:
 | 2.0.17 | 83,236 positions a second | 90,188 | +940 bytes | 456 |
 | 4.0.0 | 83,515 | 92,016 | +1,528 bytes | 568 |
 
-With the network the same bench gives 121,773 positions a second with
-core 2.0.17 and 122,267 with 4.0.0. It counts no waiting for flash.
+With the network the same bench gives 116,886 positions a second with
+core 2.0.17 and 116,754 with 4.0.0. It counts no waiting for flash.
 
 To repeat the estimate: `XTENSA=xtensa-esp32-elf QEMU=qemu-system-xtensa sim/estimate.sh`,
 and with `DEFS=-DSIMON_NET=0` for the hand-set evaluation.
 
 ## Where the time goes
 
-Likely case, all six positions, cycles a position; 3,617 with the network, 4,741 with the
+Likely case, all six positions, cycles a position; 3,770 with the network, 4,741 with the
 hand-set evaluation:
 
 | Function | Network | Hand-set evaluation |
 |---|---|---|
-| `simon_net_value`, the network | 1,128 | - |
-| `simon_evaluate`, the hand-set evaluation | 43 | 1,846 |
+| `simon_net_value`, the network | 1,304 | - |
+| `simon_evaluate`, the hand-set evaluation | 49 | 1,846 |
 | `pawn_terms`, pawn positions not met before | - | 333 |
-| `simon_search_run` | 828 | 881 |
-| `simon_make` | 337 | 354 |
-| `simon_captures` | 269 | 283 |
-| `least_attacker`, for exchanges | 211 | 222 |
-| `simon_unmake` | 132 | 139 |
-| `bring_greatest`, the choice of the next move | 122 | 134 |
-| all others | 547 | 549 |
+| `simon_search_run` | 833 | 881 |
+| `simon_make` | 321 | 354 |
+| `simon_captures` | 270 | 283 |
+| `least_attacker`, for exchanges | 203 | 222 |
+| `simon_unmake` | 127 | 139 |
+| `bring_greatest`, the choice of the next move | 117 | 134 |
+| all others | 546 | 549 |
 
-Of the network's cycles 23 % are waiting for flash, 14 % follow taken branches, 7 % are
+Of the network's cycles 24 % are waiting for flash, 13 % follow taken branches, 7 % are
 waiting for loaded values. With the hand-set evaluation it is 13, 18 and 9 %. What remains
 of that one with the network is for endgames without pieces or against a bare king, and for
 the question whether the position is one.
@@ -183,20 +185,20 @@ products, likely costs).
 These are properties of the compiled program and hold on the chip as they stand
 (GCC 8.4.0):
 
-- Program and constants: with the network 46,201 bytes with `-Os`, 51,790 with `-O2`, 18,432
+- Program and constants: with the network 52,585 bytes with `-Os`, 58,769 with `-O2`, 24,576
   of them weights; with the hand-set evaluation 25,683 and 29,378. The optional parts
   add, when a firmware uses them: chess clocks 2,830 or 3,027, coach 4,117 or 4,820, game
   record 4,747 or 5,976. These are sums of the compiled files; what a whole firmware
   grows by also contains library functions it did not need before.
-- Smallest arena: 40,383 bytes with the network, 34,047 without.
+- Smallest arena: 42,495 bytes with the network, 34,047 without.
 - Memory outside the arena: two pointers, 8 bytes.
-- Stack: with the network at most 480 bytes for any call with `-O2`, 448 with `-Os`; without it
+- Stack: with the network at most 512 bytes for any call with `-O2`, 448 with `-Os`; without it
   448 with both. Computed from the call graph
   (`sim/stack_bound.py`); interrupts and the firmware's clock function come on top.
 
 ## Lateness of a slice
 
 `op_engine_step` looks at the clock once in eight positions. On the emulator,
-counting one cycle for each instruction, the latest of 482 slices of 2 ms ended
-0.28 ms after its time with the network, and the latest of 649 ended 0.18 ms after it
+counting one cycle for each instruction, the latest of 504 slices of 2 ms ended
+0.20 ms after its time with the network, and the latest of 649 ended 0.18 ms after it
 with the hand-set evaluation. On a board this will be longer; the bench reports it.
