@@ -1,7 +1,7 @@
 # Every program in this repository rebuilt from its sources, and every published image compared byte for byte,
 # one machine per job (each machine's build.sh says what it builds and what it needs; willi/, the 68k chess engine,
-# has a job of its own); then the repository's rules: the ROM folders' placeholders match their manifests, and no
-# ROM image is tracked under any name.
+# and karl/, the x86 chess engine, have a job each); then the repository's rules: the ROM folders' placeholders match
+# their manifests, and no ROM image is tracked under any name.
 # GitHub's own runners only: this is a public repository.
 name: verify
 
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [willi, xaver, leo, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, mz2500, next]
+        machine: [willi, karl, xaver, leo, franz, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, mz2500, coco3, next]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,5 +75,11 @@ jobs:
           m68k-linux-gnu-gcc --version | head -1
           cargo --version
           echo WILLI_REQUIRE_M68K=1 >> "$GITHUB_ENV"
+      - name: the 32-bit C library (karl)
+        if: matrix.machine == 'karl'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-multilib > /dev/null
+          cc --version | head -1
       - name: build and compare
         run: sh ${{ matrix.machine }}/build.sh

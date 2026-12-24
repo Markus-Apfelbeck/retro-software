@@ -1,0 +1,14 @@
+{
+  "what": "bench D over tests/leo-vii2.txt (1,269 positions): nodes and signature of the searches the reference can be set to",
+  "bench": {
+    "LEO VII.2": { "options": [], "depth": 4, "nodes": 3226812, "signature": "c60d8db1" },
+    "LEO VII.4": { "options": ["losers-last", "two-banks", "root-tables"], "depth": 4, "nodes": 3042242, "signature": "5c5fa2ea" },
+    "LEO VII.4, own-order": { "options": ["losers-last", "two-banks", "root-tables", "own-order"], "depth": 4, "nodes": 3042204, "signature": "4270f5d8" },
+    "LEO VII.4, exact-blend": { "options": ["losers-last", "two-banks", "root-tables", "exact-blend"], "depth": 4, "nodes": 3043767, "signature": "50c84f33" },
+    "128 KB": { "options": ["losers-last", "root-tables", "banks=4"], "depth": 4, "nodes": 3035326, "signature": "fe289c7a" },
+    "512 KB": { "options": ["losers-last", "root-tables", "banks=32"], "depth": 4, "nodes": 3035713, "signature": "0718ccff" },
+    "128 KB, quiet-table": { "options": ["losers-last", "root-tables", "banks=4", "quiet-table"], "depth": 4, "nodes": 2824359, "signature": "eb8008b5" },
+    "512 KB, quiet-table": { "options": ["losers-last", "root-tables", "banks=32", "quiet-table"], "depth": 4, "nodes": 2816070, "signature": "9daf2aa1" },
+    "machine code (machine-options.txt)": { "options": ["evasions", "own-order", "ply-keys", "losers-last", "two-banks", "root-tables"], "depth": 4, "nodes": 3048667, "signature": "4c4cdb14" }
+  }
+}

@@ -6,7 +6,7 @@
 #   (2) the generated includes: src/gen/engine.inc (the jump table's address, the IM 2 entry and the engine's free room, from zx48ivc.sym),
 #       src/gen/version.inc, src/gen/pieces.inc (tools/pieces.py);
 #   (3) the program, src/main.asm -> build/CHESSZX.BIN (6900h; 2026.1: 6000h);
-#   (4) the 48K tape, build/calcsim-chess-zx-2026.4.tap, in test (tools/mktap.py): the BASIC loader, the program, the engine;
+#   (4) the 48K tape, build/calcsim-chess-zx-2026.4.tap (tools/mktap.py): the BASIC loader, the program, the engine;
 #   (5) the tapes' sha256 against ../images/SHA256SUMS when that file names them;
 #   (6) the 128K tape, build/calcsim-chess-zx128-<release>.tap: the same source with -DMODEL128=1 (main.asm's 128K
 #       memory map: the program at 6000h, the record in bank 7, the cold text at 7B00h, rows 17-23 the analysis
@@ -21,7 +21,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
-rel=2026.4                                      # the 128K tape: the key repair (#4611) and the cure of #4710 (FTTE), in test
+rel=2026.4                                      # the 128K tape, released 23 Dec 2026: the key repair (#4611) and the cure of #4710 (FTTE)
 rel48=2026.4                                    # the 48K tape with Xaver IV, released 20 Dec 2026
 cart=$rel48                                     # the cartridge: the 48K tape's program and engine, a file of its release
 tap=calcsim-chess-zx-$rel48.tap
