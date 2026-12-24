@@ -46,7 +46,7 @@ static struct { const char *name; int value; } costs[] = {
     {"flush_every", 0},   /* cycles after which others have used up the cache  */
     {"weights", 1},       /* 0: in RAM; 1: in flash, a row for each view;
                              2: in flash, both views side by side              */
-    {"row", 24},          /* bytes in a row of weights                         */
+    {"row", 32},          /* bytes in a row of weights                         */
 };
 enum { LOAD, MUL, DIV, TAKEN, UNALIGNED, EXCEPTION, MISS, HOT_IN_RAM, FLUSH_EVERY, WEIGHTS, ROW };
 #define COST(which) (costs[which].value)

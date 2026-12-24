@@ -4,18 +4,18 @@ Simon is a small chess engine in portable C for devices with little memory and n
 first target is the ESP32 inside a robotic chess board: one core at 240 MHz and one block of about 108 KB of memory.
 It implements the engine interface of the OpenPhantom firmware, `include/openphantom_engine.h`.
 
-**Status: version 0.4, in development.** The rules, the search, the levels, the settings, the opening book, chess clocks
+**Status: version 0.5, in development.** The rules, the search, the levels, the settings, the opening book, chess clocks
 and thinking on the person's time work.
 Changes to the interface are additive or named in [`CHANGELOG.md`](CHANGELOG.md).
 
 | What a firmware has to know | |
 |---|---|
 | Language | C11, freestanding, C interface; also compiles into Arduino and ESP-IDF projects |
-| Code and constants | about 46 KB (`-Os`) or 52 KB (`-O2`), 18 KB of them the network's weights; 25 or 29 KB when built without the network (`-DSIMON_NET=0`); and 3 to 6 KB more for each optional part that is used: chess clocks, coach, game record; ESP32 compiler GCC 8.4.0 |
-| Memory | one block handed over by the firmware, about 108 KB on the ESP32 (its largest single block); about 40 KB at least, 34 without the network; two pointers outside it |
+| Code and constants | about 53 KB (`-Os`) or 59 KB (`-O2`), 25 KB of them the network's weights; 25 or 29 KB when built without the network (`-DSIMON_NET=0`); and 3 to 6 KB more for each optional part that is used: chess clocks, coach, game record; ESP32 compiler GCC 8.4.0 |
+| Memory | one block handed over by the firmware, about 108 KB on the ESP32 (its largest single block); about 42 KB at least, 34 without the network; two pointers outside it |
 | Allocation, files, floating point | none |
 | Outside functions | `memcpy`, `memmove`, `memset` |
-| C stack | at most 480 bytes for a call, whatever the depth |
+| C stack | at most 512 bytes for a call, whatever the depth |
 | Thinking | in one call, or in slices of a few milliseconds that give the processor back |
 
 ## Start here

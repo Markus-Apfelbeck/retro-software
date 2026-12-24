@@ -20,6 +20,8 @@ DEFS=${DEFS:-}
 COSTS=${COSTS:-}
 out=${OUT:-build/sim}
 mkdir -p $out
+# A row of the network's weights has a byte for each of its sums.
+row=$(sed -n 's/^#define NET_H \([0-9]*\).*/\1/p' src/simon_net_weights.h)
 ${CC:-cc} -O2 -Wall -Wextra -o $out/lx6cost sim/lx6cost.c
 ${CC:-cc} -O2 $DEFS -DSIMON_PORT_FILE='"sim_port.h"' -Iinclude -Isim -DSIM_MAIN -DSIM_NODES="$nodes" src/*.c sim/workload.c -o $out/workload
 $XTENSA-gcc $OPT -g -mlongcalls -std=gnu11 $DEFS -DSIMON_PORT_FILE='"sim_port.h"' -Iinclude -Isim -DSIM_MAIN -DSIM_NODES="$nodes" \
@@ -32,7 +34,7 @@ estimate() {    # name costs...
     name=$1; shift
     $QEMU -M esp32 -d exec,nochain -D /dev/stdout -nographic -monitor none -serial none \
         -semihosting -kernel $out/workload.elf 2> $out/chip.err |
-        grep '^Trace' | $out/lx6cost $out/workload.dis $((nodes * 6)) rows=$out/rows.bin "$@" $COSTS > $out/$name.txt
+        grep '^Trace' | $out/lx6cost $out/workload.dis $((nodes * 6)) rows=$out/rows.bin row=$row "$@" $COSTS > $out/$name.txt
     grep sum $out/chip.err > $out/chip.txt
     cmp -s $out/chip.txt $out/desktop.txt || { echo "the chip searched something else than the desktop"; exit 1; }
     echo "$name: $(grep 'per position' $out/$name.txt)"

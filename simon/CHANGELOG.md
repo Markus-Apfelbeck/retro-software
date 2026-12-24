@@ -2,6 +2,38 @@
 
 Changes to the interface are additive, or named here under "Interface".
 
+## 0.5 (24 December 2026)
+
+- **A new network**, wider and trained on better games: 32 sums instead of 24, from 500,000
+  games that Simon played with a network instead of the hand-set evaluation. No other engine
+  had a part in it (`docs/NETWORK.md`). Against 0.4, on openings made and judged by Simon:
+
+  | 0.5 | 0.4 | Elo points | Games |
+  |---|---|---|---|
+  | 57,600 positions a move | 60,000 | +87 [+75, +100] | 2,000 |
+  | 10 seconds a game and 0.1 a move | the same | +72 [+54, +90] | 1,000 |
+  | 60 seconds a game | the same | +101 [+83, +119] | 1,000 |
+
+  Both sides have the same work on an ESP32, by an estimate of the cycles (`docs/SPEED.md`).
+  The clock is made up and moves on with the positions searched; no game was lost on time.
+  **No real board has confirmed that speed.**
+
+- **It costs a little more** than 0.4: 6 to 7 KB of flash, 2 KB of the memory block (at least
+  42,495 bytes instead of 40,383) and 32 bytes of stack. The block of 108 KB holds as before. A
+  position takes about 4 % more cycles, by the estimate.
+- **Training can be interrupted:** `tune/nettrain.c` keeps its state in a file if it is given one,
+  and goes on from there with the same result.
+- **Levels** spaced and measured again with the wider network: 133 Elo points a step on average,
+  80 to 178, in 15,600 games between levels of Simon (`docs/LEVELS.md`). The steps are less even
+  than in 0.4; each level is stronger than the one below it. They play differently from those of
+  0.4, and their names stay.
+- **The Arduino example `board_loop` says when it is ready.** A line typed before that could be
+  lost, and the sketch then stayed silent.
+- **A false alarm of the conformity test on the chip is gone.** An interrupt during the test's
+  reference measurement could make the check of the stack fail, in about one run out of 25. The
+  test was wrong, not the engine.
+- Interface: unchanged.
+
 ## 0.4 (23 December 2026)
 
 - **A small neural network values the positions**, in the place of the hand-set evaluation.

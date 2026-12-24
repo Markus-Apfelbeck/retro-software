@@ -51,7 +51,7 @@ at 0x3FFE0000 and 0x3FFE3F20 and so cuts the data memory in two: the upper part 
 in use, Bluetooth's 64 KB.
 
 With less than 108 KB the hash table shrinks and the engine plays a little weaker;
-nothing else changes. The least it accepts is `simon_arena_min()`, about 40 KB, or 34 when built
+nothing else changes. The least it accepts is `simon_arena_min()`, about 42 KB, or 34 when built
 without the network.
 
 Check what is left for the radio. After WiFi and Bluetooth have started, print
@@ -74,7 +74,7 @@ xTaskCreatePinnedToCore(engine_task, "simon", 4096, NULL, 1, NULL, 1);
 - **Core 1**, because ESP-IDF puts the WiFi task on core 0 unless told otherwise.
 - **Priority 1**, below motors and sensors. They then interrupt the engine whenever
   they have work, whatever the length of a slice.
-- **4 KB of stack.** The engine itself needs at most 480 bytes; the rest is for the
+- **4 KB of stack.** The engine itself needs at most 512 bytes; the rest is for the
   task's own code, `printf` and interrupts.
 
 ## 5. Think in slices
