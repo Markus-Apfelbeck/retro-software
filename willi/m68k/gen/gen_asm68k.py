@@ -5023,7 +5023,6 @@ def main_68000(m68k):
                               ("pawnfill", minimal_save(pawnfill), None),
                               ("qsearch", reg_variant(qsearch68k)[0], None),
                               ("checkinfo", minimal_save(checkinfo68k), None),
-                              ("legalfilt", minimal_save(legalfilt68k), None),
                               ("sortstable", minimal_save(sortstable68k), None),
                               ("pickcap", minimal_save(pickcap68k), None),
                               ("pickquiet", minimal_save(pickquiet68k), None),
