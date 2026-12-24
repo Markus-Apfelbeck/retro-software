@@ -15,8 +15,9 @@
  * is n / 2^32, about one in a million.
  *
  * Chip memory, because the search never reads the book: the expansion memory, which the custom chips
- * do not slow down in the same way, stays with the program, its stack and its tables. Without the
- * file, or without room for it, the program plays without a book.
+ * do not slow down in the same way, stays with the program, its stack and its tables. Where no chip
+ * memory is left in one piece, any other will do. Without the file, or without room for it, the program
+ * plays without a book.
  *
  * Our own code, MIT licence.
  */
@@ -57,6 +58,7 @@ static int header_moves(const unsigned char *h)
 #define DOS_OPEN -30L
 #define DOS_CLOSE -36L
 #define MODE_OLDFILE 1005L
+#define MEMF_ANY 0ul
 
 static unsigned char *room;
 static unsigned long room_size;
@@ -72,6 +74,8 @@ int book_open(const char *path)
     if (amiga_read(fh, head, HEADER) == HEADER && (book_n = header_moves(head)) != 0) {
         want = (long)book_n * RECORD;
         room = (unsigned char *)amiga_allocmem((unsigned long)want, MEMF_CHIP);
+        if (!room)
+            room = (unsigned char *)amiga_allocmem((unsigned long)want, MEMF_ANY);
         if (room) {
             room_size = (unsigned long)want;
             while (got < want && (r = amiga_read(fh, room + got, want - got)) > 0)
