@@ -889,6 +889,7 @@ int main(int argc, char **argv)
     search_options.razoring = 1;
     eval_second_fit = 1;
     eval_net = 1;                   /* the network in the hand-set evaluation's place (c/net.c) */
+    search_options.net_margins = 1; /* and the pruning constants fitted with it (c/tune.h) */
     eval_use_tuned(1);              /* builds the tables of the second fit */
     r = dispatch(argc, argv);
     mb.state = ST_EXITED;
