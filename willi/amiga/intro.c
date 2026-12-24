@@ -420,6 +420,7 @@ static int new_field(void)
 /* Reads a track; meanwhile what is here is unpacked and the picture goes on. 0: an error. */
 static int track(int n, ULong to)
 {
+    int before = field_n;
     WORD_AT(request, 28) = CMD_READ;
     LONG_AT(request, 36) = TRACK;
     LONG_AT(request, 40) = to;
@@ -434,6 +435,12 @@ static int track(int n, ULong to)
         }
     }
     exec(WaitIO, 0, 0, 0, (ULong)request);
+    if (field_n == before) {            /* KickSlopStart comes back only with the track read: the time that this took */
+        field_n += 12;
+        field();
+        if (hunks)
+            unpack_items(4000);
+    }
     return BYTE_AT(request, 31) == 0;
 }
 
@@ -506,8 +513,12 @@ ULong intro(void)
     sound_open();
     tune_play();
     first = old ? load("c/willi.pak") : 0;
-    if (!first)
+    if (!first) {                       /* nothing moves while AmigaDOS loads: the picture at once in its full light */
+        field_n = 160;
+        if (screen)
+            light();
         first = dos(LoadSeg, (long)"c/willi", 0);
+    }
     while (screen && field_n < 100 && !over) {          /* from a fast disk: time for the light to come up */
         wait_field();
         field();
