@@ -11,9 +11,10 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
-## Willi IV NN64 with its second network, CalcSim Chess Amiga 500 2026.11, 25 Dec 2026
+## Willi IV.1 NN64, CalcSim Chess Amiga 500 2026.11, 25 Dec 2026
 
-CalcSim Chess Amiga 500 2026.11 (`amiga/images/calcsim-chess-a500-2026.11.adf`) keeps the engine's name and shape and has a new network and new pruning constants.
+CalcSim Chess Amiga 500 2026.11 (`amiga/images/calcsim-chess-a500-2026.11.adf`) has the engine Willi IV.1 NN64: Willi IV NN64 with a new
+network of the same shape and new pruning constants.
 All other profiles search as before, node for node.
 
 - **Against 2026.10 in self-play:** +23.0 Elo [+14.7, +31.2] in 5,000 games (+1996 =1338 -1666) at 74 million modelled 68000 clocks a move for both, on
@@ -28,8 +29,8 @@ All other profiles search as before, node for node.
 - **Limits of the sums:** in positions with several extra queens a single sum can leave its byte, and the value is then wrong by up to 229 centipawns in the positions
   tried (2026.10's network: 504). In searches from positions of real games it did not happen in 4.28 million evaluations.
 - **A click that chooses nothing** on the drawn board leaves the typed line as it is.
-- **Signatures:** "Willi IV NN64" (`tests/signatures.json`) now holds this search. With the 256 KB table: bench d4 10,063 nodes f4e2ffbb, d8 169,887 e5fdf659,
-  benchnodes 5000 45,243 920b0aeb. The search of 2026.10 (88469d2e, b691cf83, 9610764d) is built from its tag.
+- **Signatures:** "Willi IV.1 NN64" (`tests/signatures.json`). With the 256 KB table: bench d4 10,063 nodes f4e2ffbb, d8 169,887 e5fdf659,
+  benchnodes 5000 45,243 920b0aeb. The search of Willi IV NN64 (88469d2e, b691cf83, 9610764d) is built from the tag of 2026.10.
 - Opening book, gambits, menu, sounds and memory needs are those of 2026.10. It starts on Kickstart 1.3 and on KickSlopStart, not on the AROS ROM.
 
 ## Keys and clicks in their order, CalcSim Chess Falcon, not released yet
