@@ -9,7 +9,7 @@ R800 (MSX).
 |---|---|---|---|
 | CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | runs Willi I; its front end follows in `next/calcsim-chess-next/` |
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
-| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi IV NN64, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
+| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi IV.1 NN64, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess X68000 | Sharp X68000 with 2 MB, Human68k | 68000, 10 and 16.67 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `x68000/` (section "CalcSim Chess X68000") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
 | CalcSim Chess Falcon | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | 68030, 16 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `falcon/` (section "CalcSim Chess Falcon") |
@@ -312,9 +312,11 @@ Stockfish 19 (`front/score_gambits.py`, `front/gambits-scores.txt`): none leaves
 The menu shows each on the board step by step, and a lesson explains what a gambit is. With "Willi plays
 gambits" on, the engine opens with one where the game lets it, in one game of four or in three of four. It is off
 as delivered.
-Played at every chance, against the same engine without gambits, it scored 48.4 % (+-1.9, 2,000 games of 2,800 to 4,200 nodes
-a move on a host, no book). In those games only three of the 30 came about to their end: the Queen's Gambit, the Blackmar-Diemer
-Gambit and the Budapest Gambit.
+Played at every chance, against the same engine without gambits, it scored 49.2 % (+-1.9, 2,000 games of 2,800 to 4,200 nodes
+a move on a host, no book, with the program's own settings). So these games do not show for certain that the gambits cost anything. Only four of
+the 30 came about to their end, all with White: the Smith-Morra Gambit, the Sicilian Wing Gambit, the Queen's Gambit and the
+Blackmar-Diemer Gambit. (An earlier form of this text said 48.4 %. That run had no network and five other settings of the program off, on both
+sides.)
 
 **The start.** The disk runs `c/intro`, which shows the title and plays the tune while it reads `c/willi.pak`, the
 packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 29 s after power-on on
