@@ -45,6 +45,7 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [CalcSim Chess CoCo 2026.2](coco3/calcsim-chess-coco/README.md) | [Tandy Color Computer 3](coco3/README.md) | a chess program with a board in 16 colours, engine Franz I, in a form for the 68B09E of the machine as sold and one for the HD6309, an upgrade chip; a disk for both, on which games are saved, and two cartridge files (checked in emulation only) | 6809 and HD6309 assembly (`tools/asm6309`), Python | MIT (MicroChess notice) | `sh coco3/build.sh` |
 | [CalcSim Chess PC-1500 2026.1](pc1500/calcsim-chess-pc1500/README.md) | [Sharp PC-1500A with the CE-161](pc1500/README.md) | the engine of CalcSim Chess C64 in its reduced form LEO pocket, node for node, on the pocket computer's line of 26 characters, the board printed on the CE-150 (checked in emulation only) | LH5801 assembly (the museum's assembler), BASIC | MIT (MicroChess notice) | `sh pc1500/build.sh` |
 | [CalcSim Chess MZ-2500 – 2026.1](mz2500/calcsim-chess-mz2500/README.md) | [Sharp MZ-2500](mz2500/README.md) | a chess program for the MZ-2531 (the MZ-2521 in reduced form): the engine of CalcSim Chess MSX with a platform layer for the MZ-2500, derived from MicroChess; a bootable disk | Z80 assembly (sjasmplus), Python | MIT (MicroChess notice) | `sh mz2500/calcsim-chess-mz2500/build.sh` |
+| [CalcSim Chess Windows NT 2026.1](karl/README.md) | PC with a Pentium Pro, Windows NT 4.0 | a chess program with a window of its own, played by mouse or keys, engine Karl I NN16, a small neural network trained on the engine's own games; a floppy (checked in emulation only) | C89, Pentium Pro assembly | MIT; parts of the compiler's runtime (`NOTICE`) | `sh karl/build.sh` |
 | [Messiah.app](next/messiah/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | *Messiah* on the DSP56001 with light on the NeXTdimension; work in progress | Objective-C, DSP56001 assembly | MIT; score data CC BY-SA 4.0 (`NOTICE`) | in OPENSTEP; on a host `sh next/messiah/gen.sh` |
 | [HP41CV.app](next/hp41cv/README.md) | NeXT, OPENSTEP 4.2 | an HP-41CV with printer, card reader and modules, its processor modelled in portable C89 | Objective-C, C89 (m68k) | MIT; the prebuilt bundle's ROM images © Hewlett-Packard | in OPENSTEP (`make`); on a host `sh next/hp41cv/check.sh` |
 
@@ -52,8 +53,8 @@ Shared parts: [`leo/`](leo/README.md), LEO, the 6502 chess engine of the C64, C1
 source with a build option per machine), [`xaver/`](xaver/README.md), Xaver, the Z80 chess engine of the MSX and ZX
 Spectrum programs (one source with a build option per machine), [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
 68000 and 68020-040 assembly; one source tree for the NeXT, the DIAB DS90 and the planned Amiga and Falcon
-programs), [`karl/`](karl/README.md), Karl, the 32-bit x86 chess engine for Windows NT 4.0 (C89, at present built from
-Willi's sources; in development, nothing released), [`simon/`](simon/README.md), Simon, a chess engine in C for embedded
+programs), [`karl/`](karl/README.md), Karl, the 32-bit x86 chess engine for Windows NT 4.0 and the source of its chess program (C89
+with assembly for the Pentium Pro), [`simon/`](simon/README.md), Simon, a chess engine in C for embedded
 devices, first the ESP32 in a robotic chess board (version 0.1, in development), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
 tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and `rom-check`).
 
@@ -78,7 +79,7 @@ leo/                                LEO, the 6502 chess engine: one tree for eve
 xaver/                              Xaver, the Z80 chess engine: one tree for the MSX and ZX Spectrum programs
 willi/                              Willi, the 68k chess engine: one tree for every 68k machine's chess program
 franz/                              Franz, the MC6809 and HD6309 chess engine, and the source of the Tandy Color Computer 3's chess program
-karl/                               Karl, the 32-bit x86 chess engine for Windows NT 4.0 (in development)
+karl/                               Karl, the 32-bit x86 chess engine, and CalcSim Chess for Windows NT 4.0
 simon/                              Simon, the chess engine for embedded devices, first the ESP32 (in development)
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
