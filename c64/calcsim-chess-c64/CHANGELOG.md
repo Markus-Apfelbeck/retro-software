@@ -30,13 +30,15 @@ A release of the match form with a new engine: `calcsim-chess-c64-2026.8.prg`, t
   handed on without copying (`FNNT`). Together 2.4 to 4.6 % less time. The steps of the same kind that came
   before them are in it too (`FMIC`, `FZPL`, `FINK`, `FSTP`, `FAQP`, `FVQR`, `FABT`, `FSLP`, `FSEX`, `FSPA`, `FADY` and, in the
   display, `FQIRQ` with `FSPMV`: fewer interrupts and no sprites on the input line while the program thinks).
-- **One file, packed.** The program is 26,506 bytes instead of 45,057 and unpacks itself. The board stands about 72
+- **One file, packed.** The program is 26,517 bytes instead of 45,057 and unpacks itself. The board stands about 72
   seconds after the start of loading from disk, and after about 8 minutes from tape.
 - **Draws by the rules.** This form now ends a game itself at the fifth repetition and after 75 moves without a capture
   or a pawn move, and "=" claims the third repetition, as in the exhibit.
 - **Repaired:** SPACE ("move now") was sometimes not taken (calcsim #5126); "Book move" could stand in the status line at the
   start; after a short game, F6 left lines of the statistics under the move list (calcsim #5141); the bottom border could
-  open for a moment while the cursor stood on the board.
+  open for a moment while the cursor stood on the board. After the match: the search overlooked draws by repetition,
+  almost only with Black, when LEO was behind, because one key was read from the BASIC ROM at the start (calcsim #5174; in
+  every version since 2026.1). The announcement of draws was right before, too.
 - **Measured in self-play,** 15 s a move, every program paying for its own code, registered before the first game, 95 %
   intervals: LEO VIII's engine before the last speed steps against LEO VII.5 with the earlier ones, 2,000 games:
   52.92 % [50.92, 54.93], +20.3 Elo [+6.4, +34.3].
@@ -45,10 +47,11 @@ A release of the match form with a new engine: `calcsim-chess-c64-2026.8.prg`, t
   The conditions were written down before the first game, each score was read once, with all games there; no game was
   void. 95 % intervals, the lines drawn again. They hold for these conditions; other time controls were not measured:
   - A first match of 2,000 games, played by the engine before its last finish and without a rule to pass: 52.62 % [50.65, 54.62] (+914 =277 −809).
-  - The deciding match, with exactly the released file, on 2,000 opening lines kept back for it, one attempt, won only if
+  - The deciding match, with this program before the last correction (file `9d374bba`), on 2,000 opening lines kept back for it, one attempt, won only if
     the whole interval lies above 50 %: **won, 52.66 % [51.25, 54.11]** in 4,000 games (+1,811 =591 −1,598), +18.5 Elo [+8.7, +28.6].
-  - The file, the disk and the tape carry that program byte for byte. NN8 was added to the name afterwards, only on the
-    loading screen, in the disk's title and in the texts.
+  - The released file differs from that program by one correction in its start code, ten bytes (see "Repaired"). Its effect
+    on playing strength is not measured. NN8 was added to the name afterwards, only on the loading screen, in the disk's
+    title and in the texts.
 - **Not in this release, and waiting for the next:**
   - a second form of the network, added to the whole hand-made evaluation instead of replacing it. In its own match
     against the same reference it scored 53.87 % [51.85, 55.90], +27.0 Elo [+12.8, +41.2], 2,000 games. The two forms have not

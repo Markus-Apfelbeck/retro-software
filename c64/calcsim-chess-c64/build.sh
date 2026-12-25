@@ -35,7 +35,8 @@
 # the sources is the build id that the program carries in four bytes ("BID", src/chess64.a): the development commit
 # the release was cut from, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC. (2026.8) The match
 # form of 2026.8 still carries 2026.7's id, 4e4ed91: it was not renewed, and the released bytes are those that passed the
-# tests; its sources are at d762178 in the development tree. (2026.7) The match
+# tests; its sources are at d762178 in the development tree, but for the correction of calcsim #5174 in src/program/start.a.
+# (2026.7) The match
 # and bot forms and the core are cut from 4e4ed91 (DEVCOMMIT; 2026.6's from 9fae9e3); the exhibit and the loader keep
 # 2026.5's id 373ca1c (EXCOMMIT), so that their bytes, and the disk's, stay 2026.5's. (2026.5) 2026.5 kept 2026.4's build id: its one
 # change, the disk code of the exhibit's two overlays and of KLOAD (FDSK), was written in this repository, not in the

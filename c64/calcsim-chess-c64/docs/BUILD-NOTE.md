@@ -136,10 +136,10 @@ not in this release.
 | `chess64-sta.prg` | `CHESS64.STA` on the disk | `20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e` |
 | `chess64-sav.prg` | `CHESS64.SAV` on the disk | `19a6943ea5b32deb0f6d38d8edcb0a1ab619f9be202c96a5317e528c9f67843d` |
 | `chess64-bot.prg` (= `calcsim-chess-c64-2026.7-bot.prg`) | the online bot; `../images/` | `9e7b15f12307c29981e1e247c5773c5426721195e90bdf1394ae3691b5d765b5` |
-| `chess64-match.prg` | packed into the next one | `8c02cb4d3393a3a6268bc6441dccaf73a677e14b34dafdcd4920a84aec457f04` |
-| `calcsim-chess-c64-2026.8.prg` | `../images/`; `CHESS64.MAIN` on its disk | `9d374bbaafbb6c10885e98535e328590dd73b6893413df1017a8b2fa498d3e5d` |
-| `calcsim-chess-c64-2026.8.d64` | `../images/` | `751520157a6ab8a1fbd0def9daf2f07c5bc28d0e448d95736363fe87c213cf6e` |
-| `calcsim-chess-c64-2026.8.tap` | `../images/` | `81ee876c82a41a1563ee3e4e8e9daaeefb521bc542402820cd323ad3b016d288` |
+| `chess64-match.prg` | packed into the next one | `b7021a7d610c48d94af91970c60acc2b59d84d6cfe91af0a94daa9e7cc5d2eed` |
+| `calcsim-chess-c64-2026.8.prg` | `../images/`; `CHESS64.MAIN` on its disk | `9b19832a712f490f70c6ce6b65ba064460309c09fa82a4786116cf636df9e986` |
+| `calcsim-chess-c64-2026.8.d64` | `../images/` | `7a97a92aef25feff517aa64632c2e6206c9f885ba3a84c3ed86d533045e61ec4` |
+| `calcsim-chess-c64-2026.8.tap` | `../images/` | `9521a2df0834dcfc75267c002ed7cf17a61920ee25640e1b69bbf6dd177c6f5c` |
 | `chess64-boot-viii.prg` | `CHESS64` on 2026.8's disk | `4e5704dc40c745fcdc3011a563488ba66b52cce63b386d44ec66a906af912b49` |
 | `lv75/chess64-match.prg` (= `calcsim-chess-c64-2026.7-match.prg`) | the match form of 2026.7 | `2d349885d5e85a8cd675e9252521160389d4ce06137dc6cec1d602cde1e4ddf1` |
 | `chess64-core.prg` | the test harness | `ac407b855025856a3c210ddd5b650ebad344cd91f8ab9ba310e8ccd7df7b247f` |

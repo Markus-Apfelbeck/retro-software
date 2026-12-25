@@ -37,7 +37,17 @@ MAIN	sei
 	sta GTRRUN,x
 	dex
 	bpl -
+!if LV >= 80 {
+	lda $01			; (LEO VIII, calcsim #5174) ZINIT reads the keys back from ZCE to put the side-to-move key into MAKE. ZCE
+	pha			; lies under the BASIC ROM, still switched in here: the versions before put four of the ROM's bytes into
+	and #$fe		; MAKE, while the null move, the promotions and the root's key took the table's, so that the search
+	sta $01			; overlooked repetitions of positions of the game
+}
 	jsr ZINIT		; (LEO I) the Zobrist keys, once (fixed seed; INITT made the same tables again for every game)
+!if LV >= 80 {
+	pla
+	sta $01
+}
 	lda #<BOOKLD		; the books to BOOKRUN (before FONT is filled over the load image)
 	sta PT
 	lda #>BOOKLD
