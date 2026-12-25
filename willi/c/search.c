@@ -136,6 +136,10 @@ int search_profile = WILLI_PROFILE;
 #define T_LMPG BY_EVAL(T_LMPG_HAND, T_LMPG_NET)
 #define T_ASP BY_EVAL(T_ASP_HAND, T_ASP_NET)
 #define T_RAZ BY_EVAL(T_RAZ_HAND, T_RAZ_NET)
+#define T_RAZD BY_EVAL(T_RAZD_HAND, T_RAZD_NET)
+#define T_LMP4 BY_EVAL(T_LMP4_HAND, T_LMP4_NET)
+#define T_LMRM BY_EVAL(T_LMRM_HAND, T_LMRM_NET)
+#define T_HLMR BY_EVAL(T_HLMR_HAND, T_HLMR_NET)
 #endif
 
 /* The model of the 68000's clocks (a -DWILLI_TUNE -DWILLI_CLOCKS build, on the host): each kind of work the search does is counted and
@@ -1872,7 +1876,7 @@ research:
         if (T_BADC && depth <= T_BADC && pk.stage == ST_BAD && !is_pv && !incheck && !checks && !is_promo && legal > 0
             && best > -MATE_BOUND)
             continue;
-        if (T_HLMR && quiet && !special && depth >= T_LMRD)
+        if (T_HLMR && quiet && !special && depth >= T_LMRD && legal >= T_LMRM - 1)
             hist = search_history(b, m, ply);
         make_move(b, m);
 
