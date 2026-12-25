@@ -95,6 +95,25 @@ ISR2	= $f4
 NEWGAME	inc GAMENR
 	jsr INITT
 	jsr NEWPOS
+!if LV >= 81 {
+	lda #8			; (LEO VIII.1) the same cells in fewer bytes, which pay for RKIND: without it the status line of the
+	sta COMPS		; new game said "Book move" when the last game's last search had been one. The program plays Black
+	lda #$14		; the cursor on e2
+	sta CURSQ
+	lda #1
+	sta BOOKOK
+	lsr			; A = 0
+	sta RKIND
+	sta GRES
+	sta NEWREQ
+	sta GMAX
+	sta GMAX+1
+	ldx #STEND - 1 - LOST	; LOST, PROMO, LOST0, PROMO0, MVOFS, CLKS, CLKSUB (one loop), the statistics
+-	sta LOST,x
+	dex
+	bpl -
+	stx PICKSQ		; X = $FF
+} else {
 	lda #1
 	sta BOOKOK
 	lda #8			; the program plays Black; the visitor White
@@ -112,6 +131,7 @@ NEWGAME	inc GAMENR
 -	sta LOST,x
 	dex
 	bpl -
+}
 	jsr DRWALL0
 !if FSPMV = 0 { jsr SHOWIN }
 
