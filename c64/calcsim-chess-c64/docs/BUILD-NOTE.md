@@ -37,7 +37,7 @@ the engine's sources in `../../leo/engine` and its network in `../../leo/net` (L
 5. **Write the media:** `c1541 -format "chess64,c6" d64`, then the files in this order: `chess64` (the loader, first,
    so that `LOAD"*",8` finds it), `chess64.main` (the exhibit), `chess64.sav`, `chess64.sta`. The PRG
    `calcsim-chess-c64-2026.5.prg` is a copy of the exhibit; `calcsim-chess-c64-2026.7-bot.prg` a copy of the bot
-   form. (2026.8) `tools/pack/pack.sh` packs the match form into `calcsim-chess-c64-2026.8.prg`, a file that unpacks itself
+   form, `calcsim-chess-c64-2026.8.1-bot.prg` of the bot form assembled at `-DLV=80`. (2026.8) `tools/pack/pack.sh` packs the match form into `calcsim-chess-c64-2026.8.prg`, a file that unpacks itself
    to the same 45,055 bytes; the disk `-2026.8.d64` holds `chess64` (the loader at `-DLV=80`) and `chess64.main` (the packed
    file); `tools/cbmtap.py` writes the packed file as the tape `-2026.8.tap`, in the KERNAL's own format.
 6. **Regenerate the generated sources** into `build/gen/` and compare them with `src/` byte for byte:
@@ -141,6 +141,7 @@ number of promotions. The program's announcement of draws is not affected.
 | `chess64-sta.prg` | `CHESS64.STA` on the disk | `20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e` |
 | `chess64-sav.prg` | `CHESS64.SAV` on the disk | `19a6943ea5b32deb0f6d38d8edcb0a1ab619f9be202c96a5317e528c9f67843d` |
 | `chess64-bot.prg` (= `calcsim-chess-c64-2026.7-bot.prg`) | the online bot; `../images/` | `9e7b15f12307c29981e1e247c5773c5426721195e90bdf1394ae3691b5d765b5` |
+| `chess64-bot-viii.prg` (= `calcsim-chess-c64-2026.8.1-bot.prg`) | the online bot with LEO VIII; `../images/` | `7d0a5b61d34de0e674b50af9b58c68bce796d0d6edece29b266eb028b81f427e` |
 | `chess64-match.prg` | packed into the next one | `b7021a7d610c48d94af91970c60acc2b59d84d6cfe91af0a94daa9e7cc5d2eed` |
 | `calcsim-chess-c64-2026.8.prg` | `../images/`; `CHESS64.MAIN` on its disk | `9b19832a712f490f70c6ce6b65ba064460309c09fa82a4786116cf636df9e986` |
 | `calcsim-chess-c64-2026.8.d64` | `../images/` | `7a97a92aef25feff517aa64632c2e6206c9f885ba3a84c3ed86d533045e61ec4` |
@@ -157,6 +158,12 @@ to $6DC4. The game's cells lie in the killer table's tail from $65A0. The memory
 load segments for the exhibit, 95 and 20 for the bot, 93 and 20 for the match form. (2026.6) The bot and the match
 form also hold the second bank at $8000-$8BFF (where SANBUF lay) and in the key tables' freed pages $9800 and $9C00,
 the notation's display tables and the input's key table in the freed pages ZRA $9000 and ZRB $9400, Black's piece tables at $A400 and RCBLD at $A680.
+
+**The bot form at LV 80** (2026.8.1) has the switches of the match column, with these differences: FINC, TMQ and FT1K are 0, FAV and AV17 are 1.
+Without the increment level's own clock (`program/finc.a`) the resident high block ends at $8D87, and the avoid block lies at $8E68-$8F7B, where
+it lies in 2026.7. LEO VIII's programs draw their keys for one key table (FZ1), so a position has another key than in LEO VII: the list is
+`avoid-c64-17-fz1.a`, the same 17 positions keyed again; `avoid.a` chooses it by FZ1. Everything else is the match form's, and the search is the
+same outside the 17 positions.
 
 **Room for the next change.** Free below SATK: one byte in the exhibit, 13 in the bot, 108 in the match form of 2026.7. In the match form of 2026.8 SATK
 lies at $5B00 and the code ends at $5A97: 105 bytes. The next

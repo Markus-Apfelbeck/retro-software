@@ -1,8 +1,10 @@
 # The products of build.sh besides the images pinned in c64/images/SHA256SUMS (sha256, file in build/).
 # The release set of CalcSim Chess C64 2026.8: the match form with LEO VIII (LV 80), byte for byte the development tree's
-# build of d762178 that was tested and played, and its loader. The bot form and the core are 2026.7's (LEO VII.5); the
+# build of d762178 that was tested and played, and its loader. chess64-bot-viii.prg is 2026.8.1's bot form with
+# LEO VIII; chess64-bot.prg and the core are 2026.7's (LEO VII.5); the
 # exhibit's loader and its two overlays are 2026.5's (LEO VII.2).
 b7021a7d610c48d94af91970c60acc2b59d84d6cfe91af0a94daa9e7cc5d2eed  chess64-match.prg
+7d0a5b61d34de0e674b50af9b58c68bce796d0d6edece29b266eb028b81f427e  chess64-bot-viii.prg
 4e5704dc40c745fcdc3011a563488ba66b52cce63b386d44ec66a906af912b49  chess64-boot-viii.prg
 9e7b15f12307c29981e1e247c5773c5426721195e90bdf1394ae3691b5d765b5  chess64-bot.prg
 988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017  chess64-boot.prg
