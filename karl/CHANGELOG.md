@@ -9,7 +9,9 @@ year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
   each position searched by Karl itself; no other program's book, games or scores are used. The window has it on, the UCI program
   off.
 - **Eight weaker opponents** (`uci/skill.c`, UCI option `Skill`; Level, Weaker Play). A weak Karl looks at each move only a few plies
-  deep and misjudges it by chance.
+  deep and misjudges it by chance. In Karl's own games, 200 for each pair of neighbours, `Skill` 2 to 8 scored 83 to 90 % against the
+  one below (+279 to +392 Elo), and Karl at 20,000 nodes a move scored 92 % against `Skill` 8 (+424). These are differences among Karl's own
+  levels, not ratings. The menu counts the other way: 1 is a little weaker, 8 the weakest.
 - **German, French and Japanese** (`window/texts.def`; View, Language). The window starts in the language of Windows. Japanese needs a
   Windows that can show it. Moves have the language's own letters on the screen and English ones in files.
 

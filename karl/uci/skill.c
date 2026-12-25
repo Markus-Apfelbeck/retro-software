@@ -3,10 +3,11 @@
  *
  * Less time alone makes no weak opponent: after a hundredth of a second Karl still sees every short combination. So a weak Karl
  * looks at each move for itself, only DEPTH plies deep, and misjudges it by chance, by up to ERROR centipawns either way (the
- * sum of two equal chances, so that small errors are the most frequent). It plays the move that then looks best. A piece left standing is thus overlooked
- * now and then, the more often the smaller it is; a mate that it sees it gives.
+ * difference of two equal chances, so that small errors are the most frequent). It plays the move that then looks best. A piece
+ * left standing is thus overlooked now and then, the more often the smaller it is; a mate that it sees it gives.
  *
- * The table is chosen so that neighbouring skills are apart by a like step in games against each other (CHANGELOG.md).
+ * The table was found by games: neighbouring skills are 280 to 420 Elo apart, and the last is as far from Karl at 20,000 nodes a
+ * move (CHANGELOG.md).
  *
  * Our own code, MIT licence.
  */
@@ -19,7 +20,7 @@
 #include "skill.h"
 
 static const struct { int depth, error; } skills[SKILLS + 1] = {
-    { 0, 0 }, { 1, 600 }, { 1, 430 }, { 1, 300 }, { 1, 200 }, { 1, 110 }, { 2, 130 }, { 2, 70 }, { 3, 50 }
+    { 0, 0 }, { 1, 600 }, { 1, 370 }, { 1, 220 }, { 1, 110 }, { 2, 102 }, { 3, 80 }, { 3, 40 }, { 4, 25 }
 };
 
 /* Marsaglia's xorshift for words of 32 bits (Journal of Statistical Software 8, no. 14, 2003), the triple 13, 17, 5 */
