@@ -21,7 +21,8 @@ had before (`make NET=`), it searches Willi III.3's tree, node for node.
 | `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts; the network's data (`netdata.c`) and training (`nettrain.c`) |
 
 **The first version is CalcSim Chess Windows NT 2026.1 of 25 December 2026, with the engine Karl I NN16**: a floppy with both programs. The versions are in
-`CHANGELOG.md`. Its playing strength has not been measured, and it has run on an emulated PC only.
+`CHANGELOG.md`. Its playing strength on a Pentium Pro or under Windows NT has not been measured; "Test matches" below has two matches of the
+engine on a modern computer. Under Windows NT it has run on an emulated PC only.
 
 | Target | Status |
 |---|---|
@@ -190,11 +191,34 @@ model with pages of 4 KB, the search of `bench 9` takes 1,954 clocks a node with
 (one order of linking; without pages 1,941 with each). Clearing it for a new game takes about 0.15 s with 8 MB and 0.54 s
 with 32 on that model. The default stays 8 MB, because no match has shown a gain yet.
 
+## Test matches
+
+Its playing strength on a Pentium Pro or under Windows NT has not been measured. The engine's C code played two test matches against Stockfish 19,
+built and run on a modern computer; it was not the program under Windows.
+
+| Stockfish 19 set to | Games | Won | Drawn | Lost | Karl's score | 95 % interval |
+|---|---|---|---|---|---|---|
+| 2300 | 1,400 | 1,067 | 67 | 266 | 78.6 % | 76.5 to 80.7 % |
+| 2800 | 1,400 | 155 | 304 | 941 | 21.9 % | 20.1 to 23.7 % |
+
+Both sides had 100,000 nodes a move, and Karl played without an opening book. 700 given opening lines were played twice in each match, with colours
+changed; the lines had been chosen as balanced with Stockfish 19 as the judge. Stockfish was limited by its own option UCI_Elo. Each score holds only
+against that setting: it is no rating of Karl, and it is not comparable with the scores of the project's other programs against Stockfish, which had
+other numbers of nodes. No game of these matches is used to train Karl.
+
+The first match was interrupted after 238 games by the time limit of the run, and their score had been seen before it went on. The planned number of
+games stayed. The match program then looked for input less often; before going on it gave every move of the 238 games again. The full record will
+follow on the challenge site.
+
+The matches were played with the state of commit `8f93460`. Every file of the evaluation, the network and the search is the same, byte for byte, in
+the release; of the engine's C only a comment in `c/perft.c` differs. The match program was built without the assembly, stopped at exactly the number
+of nodes asked for, and looked for input less often.
+
 ## What it does not do yet
 
 Karl does not think on the opponent's time (`go ponder`), and it has no opening book and no weaker levels.
 
-No playing strength against other programs and no speed on a Pentium Pro is claimed here; neither has been measured.
+No speed on a real Pentium Pro is claimed here; it has not been measured.
 
 ## Licence
 
