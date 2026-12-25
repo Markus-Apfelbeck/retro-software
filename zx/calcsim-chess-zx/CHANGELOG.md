@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026.5, 25 Dec 2026: the same chess in less time, on both tapes and the cartridge
+
+The images `../images/calcsim-chess-zx-2026.5.tap` (48K, sha256 0d3852d75509...), `calcsim-chess-zx128-2026.5.tap` (128K,
+8533cccba2e2...) and `calcsim-chess-zx-2026.5.rom` (Interface 2 cartridge, 0f00baa21cd5...). Levels, keys, screen and program are
+2026.4's; the engine is Xaver IV with shorter ways to the same tree.
+
+- **Faster, with the same trees.** From empty memory the engine searches 2026.4's trees, move for move and node for
+  node. The 128K's takes 9.7 % fewer T-states a node on 1,000 positions from games (2,048 nodes a position, the engine
+  alone); the 48K's 9.1 % fewer. The time goes out of many small places: king moves are tested before they are made, a
+  move that leaves a check standing is dropped by two look-ups, a position is valued once, the exchange on a square ends
+  at the first bound that decides it, and the attack test and the walks along a rank run without a call.
+- **Fixed on the 48K tape and the cartridge: the 40th half-move below the root** (calcsim #5127). The undo record of a
+  move at that depth lay on the first 14 bytes of the code that shows the expected line. No search from a real position
+  was seen to reach it. The 128K keeps these records elsewhere and never had the fault.
+- **Strength, 128K.** 1,000 games registered before the first one, against Quirkafleeg 128K 1.2 (both programs as
+  shipped, Quirkafleeg with its own opening book, CalcSim Chess without one, pondering off, AVG10 on both, two emulated
+  ZX Spectrum 128s): 59.2 % of 959 scored games (+498 =140 -321), 95 % interval 55.6 to 61.5 %. 41 games stopped at
+  Quirkafleeg's limit of 250 half-moves and were not scored. On the lines scored in both matches it scored 3.9 percentage points more than
+  2026.4, 95 % interval 0.5 to 7.3 points. The tape played was this one but for the release number on its title page.
+- **Not measured:** the strength of the 48K tape 2026.5; a real Spectrum. Every test ran in emulation.
+- **Gates on these bytes:** the trees of 2026.4 on 36 + 1,000 positions, on both machines; a stop at every instant of the
+  search's set-up on the 48K (2,705 by key, 205 by the clock, all right); the 48K tape and the cartridge started from
+  memory filled at random (8 fills each), and the 128K tape's searches from filled memory as from empty memory; all
+  3,670,016 table hints on the 48K, none leading out of the engine; the byte of calcsim #4557 at each of its 256 values;
+  pictures after 15 typed games, 2,220 command lines in finished games, 64 early shift releases, 20 overlapping pairs and
+  17 moves typed with such a pair, on each machine; three whole games typed by hand rules, 48K and cartridge against the
+  128K, to mate. The 48K program's stack used 56 of its 80 bytes at most.
+
 ## 2026.4, 23 Dec 2026: the 128K tape, with the cure of calcsim #4710
 
 The 128K tape `../images/calcsim-chess-zx128-2026.4.tap` (sha256 20353537f0ee...) replaces 2026.3. It carries the 48K

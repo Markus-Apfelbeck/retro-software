@@ -30,10 +30,32 @@
 ; AKT - is piece B on square C + step? Jumps to AKYES if so; H = BRDH.
 ; Unrolled per step (immediate offset, no table pointer, no loop test): 10 Dec
 ; 2026, part of a pass that cut the depth-3 bench by 2.9 %.
+; AKRAY step, mask (FRIN): the first piece from square C along step: B under the mask? Jumps to AKYES if so; H = BRDH.
+        MACRO   AKRAY step, mask
+        ld      l,c
+1:      RSTEP   step
+        ld      a,(hl)
+        or      a
+        jr      z,1B
+        and     mask
+        cp      b
+        jp      z,AKYES
+        ENDM
         MACRO   AKT step
         ld      a,c
         add     a,step
         ld      l,a
+        IF !F88
+        and     88h
+        jr      nz,1F
+        ENDIF
+        ld      a,(hl)
+        cp      b
+        jp      z,AKYES
+1:
+        ENDM
+        MACRO   AKTL step
+        HOPL    c, step
         IF !F88
         and     88h
         jr      nz,1F
@@ -172,9 +194,14 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      a,(hl)
         cp      b
         jp      z,AKYES
+        IF FRI2
+.p2:    inc     l                       ; the other capture square: two files to the right
+        inc     l
+        ELSE
 .p2:    ld      a,l
         add     a,2                     ; the other capture square: two files to the right
         ld      l,a
+        ENDIF
         IF !F88
         and     88h
         jr      nz,.knight
@@ -197,13 +224,13 @@ ATTKD:  ld      c,a                     ; C = the square
         or      2
         ld      b,a
         AKT     21h
-        AKT     1Fh
+        AKTL    1Fh
         AKT     12h
         AKT     0Eh
         AKT     0F2h
         AKT     0EEh
         AKT     0E1h
-        AKT     0DFh
+        AKTL    0DFh
 .king:
         IF FAKK
 ; (FAKK) The attacking king stands where its slot says (0 White's, 16 Black's; never taken): one look-up of the
@@ -255,11 +282,25 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      a,(ATBY)                ; rooks and queens: code AND 0Eh = colour + 6
         or      6
         ld      b,a
+        IF FRIN
+        AKRAY   01h, 0Eh                ; AND 0Eh merges rook (6) and queen (7) of the colour
+        AKRAY   0FFh, 0Eh
+        AKRAY   10h, 0Eh
+        AKRAY   0F0h, 0Eh
+        ELSE
+        IF FRI1
+        call    RAYOR
+        ELSE
         ld      d,01h
         call    RAYO
+        ENDIF
         ret     nz
+        IF FRI1
+        call    RAYOL
+        ELSE
         ld      d,0FFh
         call    RAYO
+        ENDIF
         ret     nz
         ld      d,10h
         call    RAYO
@@ -267,6 +308,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      d,0F0h
         call    RAYO
         ret     nz
+        ENDIF
 .diag:
         IF FATK
         ld      a,(ATBY)                ; (FATK) no bishop or queen of that colour: no diagonal rays
@@ -283,6 +325,14 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      a,(ATBY)                ; bishops and queens: code AND 0Dh = colour + 5
         or      5
         ld      b,a
+        IF FRIN
+        AKRAY   11h, 0Dh                ; AND 0Dh merges bishop (5) and queen (7) the same way
+        AKRAY   0Fh, 0Dh
+        AKRAY   0EFh, 0Dh
+        AKRAY   0F1h, 0Dh
+        xor     a
+        ret
+        ELSE
         ld      d,11h
         call    RAYD
         ret     nz
@@ -294,6 +344,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ret     nz
         ld      d,0F1h
         jr      RAYD
+        ENDIF
 
 ; AKSTEP - is piece B on square C + one of the steps at DE (0-terminated)? Clobbers AF, DE, L.
 ; (Nothing calls it since the steps are unrolled; FOVS and FOVM leave it out.)
@@ -317,6 +368,22 @@ AKYES:  ld      a,1
 ; RAYO / RAYD - the first piece from square C along step D: an orthogonal
 ; (RAYO) or diagonal (RAYD) slider of the code in B? NZ yes, Z no. Clobbers
 ; AF, L. RAYO: 184 T per node on the Z80, 58 cycles on the R800.
+        IF !FRIN
+        IF FRI1
+RAYOR:  ld      l,c                     ; (FRI1) to the right
+.walk:  inc     l
+        ld      a,(hl)
+        or      a
+        jr      z,.walk
+        jr      RAYO.end
+RAYOL:  ld      l,c                     ; to the left
+.walk:  dec     l
+        ld      a,(hl)
+        or      a
+        jr      z,.walk
+        jr      RAYO.end
+        ASSERT  F88
+        ENDIF
 RAYO:   ld      l,c
 .walk:  ld      a,l
         add     a,d
@@ -328,7 +395,7 @@ RAYO:   ld      l,c
         ld      a,(hl)
         or      a
         jr      z,.walk
-        and     0Eh                     ; AND 0Eh merges rook (6) and queen (7) of the colour,
+.end:   and     0Eh                     ; AND 0Eh merges rook (6) and queen (7) of the colour,
         cp      b                       ; so one compare finds either on a rank or file
         jr      z,AKYES
 .no:    xor     a
@@ -350,6 +417,7 @@ RAYD:   ld      l,c
         jr      z,AKYES
 .no:    xor     a
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; THRT - does the move just made threaten a winning capture? (for FTHR)
@@ -734,10 +802,17 @@ CHKQ:
         ld      a,(hl)
         and     b
         jr      z,.disc                 ; no attack from 'to' on any line
+        IF FCKR
+        ld      h,DIRTH                 ; (B for a slider, below)
+        ld      b,(hl)
+        ld      l,d                     ; (CKST's checker)
+        ENDIF
         and     0Fh
         jp      nz,AKYES                ; pawn, knight, king: no line to block
+        IF !FCKR
         ld      h,DIRTH                 ; a slider: the line from the king to
         ld      b,(hl)                  ; 'to' must be empty
+        ENDIF
         ld      h,BRDH
         ld      l,c
 .w1:    ld      a,l
@@ -752,6 +827,15 @@ CHKQ:
         sub     c
         add     a,77h
         ld      l,a
+        IF FKPM
+        ld      h,DIRTH
+        ld      a,(hl)
+        or      a
+        ret     z                       ; no line (most moves)
+        ld      b,a                     ; B = the step from the king
+        ld      h,ATKH
+        ld      d,(hl)                  ; D = 60h rank/file, 50h diagonal
+        ELSE
         ld      h,ATKH
         ld      d,(hl)                  ; D = 60h rank/file, 50h diagonal, else 0
         ld      h,DIRTH
@@ -759,6 +843,7 @@ CHKQ:
         or      a
         ret     z
         ld      b,a                     ; B = the step from the king
+        ENDIF
         ld      h,BRDH
         ld      l,c
 .w2:    ld      a,l
@@ -774,7 +859,7 @@ CHKQ:
         ld      e,a                     ; the first piece: an enemy slider of the
         ld      a,(STM)                 ; line's kind?
         xor     8
-        bit     5,d
+.knd:   bit     5,d                     ; (ILLEG joins with FKPM)
         jr      z,.diag
         or      6
         ld      b,a
@@ -804,8 +889,24 @@ CHKQ:
 ;   Out:      NZ: illegal (the move must be taken back); Z: legal.
 ;   Clobbers: AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
+        IF FKPM
+ILLEG:
+        IF FEVL
+        ld      a,(INCHK)
+        rra
+        jp      c,ILKG                  ; was in check
+        ENDIF
+        ld      a,ixh
+        and     7
+        cp      3
+        jp      z,ILKG
+ILNK:   ld      a,(STM)                 ; after MAKE: the opponent
+        ELSE
 ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
+        ENDIF
+        IF !(FNXF && FKPM)
         ld      (ATBY),a
+        ENDIF
         xor     8
         add     a,a
         ld      l,a
@@ -814,13 +915,46 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         ld      a,ixl
         or      a
         jp      m,ILFULL                ; en passant
+        IF !FKPM
         ld      a,ixh
         and     7
         cp      3
         jr      z,ILFULL                ; king move
+        ENDIF
+        IF !FEVL
         ld      a,(INCHK)
         and     1
         jr      nz,ILFULL               ; was in check
+        ENDIF
+        IF FKPM
+        ASSERT  F88
+        ld      a,(MFROM)
+        sub     c
+        add     a,77h
+        ld      l,a
+        ld      h,DIRTH
+        ld      a,(hl)
+        or      a
+        ret     z                       ; the vacated square is on no line
+        ld      b,a
+        ld      h,ATKH
+        ld      d,(hl)                  ; D = the line's kind, as in CHKQ
+        ld      h,BRDH
+        ld      l,c
+.walk:  ld      a,l
+        add     a,b
+        ld      l,a
+        ld      a,(hl)
+        or      a
+        jr      z,.walk
+        ld      e,a                     ; the first piece on the line: a slider of its kind?
+        IF FNXF
+        ld      a,(STM)
+        ELSE
+        ld      a,(ATBY)
+        ENDIF
+        jp      CHKQ.knd
+        ELSE
         ld      a,(MFROM)
         sub     c
         add     a,77h
@@ -867,7 +1001,14 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         jp      z,AKYES
 .ok:    xor     a
         ret
+        ENDIF
+        IF FNXF && FKPM
+ILFULL: ld      a,(STM)
+        ld      (ATBY),a
+        ld      a,c
+        ELSE
 ILFULL: ld      a,c
+        ENDIF
         jp      ATTKD
 
 ;------------------------------------------------------------------------------
@@ -893,6 +1034,18 @@ GEN:    ld      a,(STM)
         cp      0CCh
         jr      z,.next                 ; captured
         ld      (GFROM),a
+        IF FGNQ
+        ld      hl,KIL1                 ; a killer's piece? ADDQ: JR to the killer tests, else LD A,n
+        ld      b,18h
+        cp      (hl)
+        jr      z,.kp
+        ld      l,LOW KIL2
+        cp      (hl)
+        jr      z,.kp
+        ld      b,3Eh
+.kp:    ld      hl,ADDQ
+        ld      (hl),b
+        ENDIF
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)
@@ -970,15 +1123,25 @@ SLIDE:  ld      h,BRDH
 .ray:   ld      a,(de)                  ; walk the ray: one add, the 0x88 test, the look-up
         add     a,b
         ld      b,a
+        IF FGNQ
+        ld      l,a
+        ELSE
         and     88h
         jr      nz,.end
         ld      l,b
+        ENDIF
         ld      a,(hl)
         or      a
         jr      nz,.hit
         call    ADDQ                    ; an empty square: a quiet move
         jr      .ray
+        IF FGNQ
+        ASSERT  F88
+.hit:   jp      m,.end                  ; (off the board)
+        ld      l,a
+        ELSE
 .hit:   ld      l,a
+        ENDIF
         ld      a,(GCODE)
         xor     l                       ; a piece of the other colour (bit 3 differs): a capture;
         and     8                       ; own pieces stop the ray without a move
@@ -999,6 +1162,19 @@ GKING:  ld      de,DIRS
 ; STEP: the one-step pieces, knight and king: each of the C offsets at DE from
 ; GFROM. An empty target is a move (not when CAPONL asks for captures only), an
 ; enemy piece a capture (ADD0).
+        IF FGNQ
+STEP:
+.st1:   ld      hl,GFROM
+        ld      a,(de)
+        add     a,(hl)
+        ld      b,a
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)
+        or      a
+        jr      z,.st2
+        jp      m,.st3                  ; (off the board)
+        ELSE
 STEP:   ld      h,BRDH
 .st1:   ld      a,(GFROM)
         ld      b,a
@@ -1011,6 +1187,7 @@ STEP:   ld      h,BRDH
         ld      a,(hl)
         or      a
         jr      z,.st2
+        ENDIF
         ld      l,a
         ld      a,(GCODE)
         xor     l
@@ -1194,6 +1371,49 @@ PROMRK: ld      a,(STM)
 ;   Keeps:    B, C, DE.  Clobbers: AF, HL.
 ;   Cycles:   398 T-states per node on the Z80, 166 cycles on the R800.
 ;------------------------------------------------------------------------------
+        IF FGNQ
+        ASSERT  FHIST && (KIL1 >> 8) == (KIL2 >> 8)
+ADDQ:   jr      .kil                    ; (GEN: 18h, or 3Eh for a piece on no killer's square)
+.hist:  ld      hl,(HCUR)               ; FHIST: not a killer: the history byte
+        ld      a,l                     ; HIST[piece][to] (0-36h)
+        or      b
+        ld      l,a
+        ld      a,(hl)
+.store: ld      hl,(MVPUT)
+        ex      af,af'
+        ld      a,(GFROM)
+        ld      (hl),a
+        inc     l
+        ld      (hl),b
+        inc     l
+        ld      (hl),0
+        inc     l
+        ex      af,af'
+        ld      (hl),a
+        inc     hl
+        ld      (MVPUT),hl
+        ld      h,BRDH
+        ret
+.kil:   ld      a,(GFROM)
+        ld      hl,KIL1                 ; killer 1 matches from and to: order score 38h
+        cp      (hl)
+        jr      nz,.k2
+        inc     l
+        ld      a,b
+        cp      (hl)
+        ld      a,38h
+        jr      z,.store
+        ld      a,(GFROM)
+.k2:    ld      l,LOW KIL2
+        cp      (hl)
+        jr      nz,.hist
+        inc     l
+        ld      a,b
+        cp      (hl)
+        jr      nz,.hist
+        ld      a,37h
+        jr      .store
+        ELSE
 ADDQ:   ld      hl,(MVPUT)
         ld      a,(GFROM)
         ld      (hl),a
@@ -1242,6 +1462,7 @@ ADDQ:   ld      hl,(MVPUT)
         ld      (MVPUT),hl
         ld      h,BRDH
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; ADDMV - store GFROM -> B with flag A and its order score

@@ -53,6 +53,29 @@
         ld      e,a
         ENDM
 
+; ZMV k, side (FZMV): byte k of the child's key: the parent's at DE, the mover's two terms at H:C and H:B, the side's.
+        MACRO   ZMV k, side
+        ld      l,c
+        ld      a,(hl)
+        ld      l,b
+        xor     (hl)
+        ex      de,hl
+        xor     (hl)
+        xor     side
+        IF FZKP
+        ex      de,hl
+        ld      (ZK + k),a
+        ELSE
+        ld      (hl),a
+        ex      de,hl
+        ENDIF
+        ENDM
+
+ZSIDE0  EQU     03Dh                    ; ZCE4's entry 32, the side to move (from ZINIT's generator, the same on every
+ZSIDE1  EQU     07Dh                    ;   machine; the harness's zcheck compares every key with the one from scratch,
+ZSIDE2  EQU     0A2h                    ;   which reads the entry itself)
+ZSIDE3  EQU     04Bh
+
 
 ;------------------------------------------------------------------------------
 ; NEGM - negate a 16-bit score in HL (negamax's sign flip between plies)
@@ -198,10 +221,12 @@
         push    hl
         ld      hl,(SCORE+1)            ; SCORE, ZK
         push    hl
+        IF !FZKP
         ld      hl,(ZK+1)
         push    hl
         ld      hl,(ZK+3)               ; ZK, SCORE2
         push    hl
+        ENDIF
         ld      hl,(SCORE2+1)           ; SCORE2, PHASE
         push    hl
         ENDM
@@ -302,44 +327,80 @@ PKSWL   DEFL    0
         inc     l
         inc     l
         inc     l                       ; HL: the score byte of the first entry
+        IF !FPK2
         ld      (PKBEST),hl
-        ld      a,(hl)
+        ENDIF
+        ld      a,(hl)                  ; (FPKA) A = the best score so far
+        IF !FPKA
         inc     a
         ld      c,a                     ; C = best score so far + 1
+        ENDIF
         dec     b
         jr      z,.done
         ld      de,4
 .scan:  add     hl,de
+        IF FPKA
+        cp      (hl)
+        jr      c,.more                 ; strictly better (the first maximum wins)
+        djnz    .scan
+.done:  or      a
+        IF FPK2
+        jr      nz,.in                  ; the first is the best
+        ENDIF
+        ELSE
         ld      a,(hl)
         cp      c
         jr      nc,.more                ; strictly better (the first maximum wins)
         djnz    .scan
 .done:  dec     c
+        ENDIF
+        IF !FPK2
         jr      nz,.swap
+        ENDIF
         ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
         or      80h
         ld      (INCHK),a
+        IF FPK2
+        jr      .in                     ; (0 is the first)
+        ELSE
         jr      .swap
+        ENDIF
 .end:   ld      a,(MVHI+1)
         cp      h
         jr      nz,.pk0
         jp      gone
-.more:  inc     a
+.more:
+        IF FPKA
+        ld      a,(hl)
+        ELSE
+        inc     a
         ld      c,a
+        ENDIF
         ld      (PKBEST),hl
+        IF FPK2
+        djnz    .scan2
+        jr      .swap
+.scan2: add     hl,de
+        cp      (hl)
+        jr      c,.more
+        djnz    .scan2
+        ELSE
         djnz    .scan
         jr      .done
+        ENDIF
 .swap:  ld      de,(PKBEST)
         dec     e
         dec     e
         dec     e                       ; DE = the best entry
         ld      hl,(MVCUR)
+        IF !FPK2
         ld      a,l
         cp      e
         jr      nz,.sw1
         ld      a,h
         cp      d
         jr      z,.in
+        ENDIF
 .sw1:
         IF PKSWL                        ; the routine: the swap as a loop, for its 128-byte chunk
         ld      c,4
@@ -413,21 +474,109 @@ PKGONE: xor     a
         HROW
         ret
         ENDM
+        MACRO   EVFTB
+EVFT:   and     7                       ; EVF's second half: HL = 'from' on the board, C = the mover, B = the flag
+        cp      3
+        jr      nz,.n
+        ld      a,b                     ; a king: castling is ILLEG's (NZ), else the test is on 'to'
+        or      a
+        ret     nz
+        ld      b,d
+        jr      .t
+.n:     ld      a,(STM)                 ; another piece: on the king's square
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      b,(hl)
+        ld      a,d
+        sub     b
+        add     a,77h
+        ld      l,a
+        IF FCKR
+        ld      h,DIRTH
+        ld      h,(hl)
+        ld      a,(PLY)
+        add     a,a
+        add     a,QSEV & 0FFh
+        ld      l,a
+        ld      a,h                     ; the line of 'to'
+        ld      h,QSEV >> 8
+        ld      l,(hl)
+        ld      h,DIRTH
+        cp      (hl)
+        jr      z,.on
+        xor     a                       ; not the line of the check: it cannot help
+        ret
+.on:
+        ELSE
+        ld      h,ATKH
+        ld      a,(hl)
+        or      a
+        ret     z                       ; 'to' is on none of his lines: it cannot help
+        ENDIF
+        ld      h,BRDH
+        ld      l,e
+.t:     ld      (hl),0                  ; the board as after the move
+        push    hl
+        ld      l,d
+        ld      a,(hl)
+        ld      (hl),c
+        push    hl
+        ld      l,b
+        ld      b,a
+        push    bc
+        ld      a,l
+        call    ATTOPP
+        pop     bc
+        pop     hl
+        ld      (hl),b
+        pop     hl
+        ld      (hl),c
+        dec     a                       ; attacked (A was 1): Z, illegal; else NZ
+        ret
+        ENDM
+        MACRO   ELAPSB
+        di
+        ld      hl,(TIMER)
+        ei
+        ld      de,(TSTART)
+        or      a
+        sbc     hl,de
+        ret
+        ENDM
+; CKST (FCKR): after CHKQ's yes (C = the king, L = the checker's square) the checker's place to QSEV[PLY]. Clobbers A, E, HL.
+        MACRO   CKSTB
+CKST:   ld      a,l
+        sub     c
+        add     a,77h
+        ld      e,a
+        ld      a,(PLY)
+        add     a,a
+        add     a,QSEV & 0FFh
+        ld      l,a
+        ld      h,QSEV >> 8
+        ld      (hl),e
+        ret
+        ENDM
         MACRO   MVRESTB                 ; (MVREST's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
         ld      hl,(MVCUR)
         ld      c,(hl)
         inc     l
         ld      b,(hl)
         ld      (MFROM),bc              ; MFROM, MTO
+        IF !FRIN                        ; (MPC is read inside MKCORE alone)
         ld      h,BRDH
         ld      l,b
         ld      a,(hl)
         ld      (MPC),a
+        ENDIF
         xor     a
         ld      (MFLAG),a
         ld      (MCAP),a
+        IF !FMKV
         ld      a,b
         ld      (MCSQ),a
+        ENDIF
         ret
         ENDM
         MACRO   RSORTB                  ; (RSORT's body: assembled in search.asm, or with FGAP before GCT, genc.asm)
@@ -474,9 +623,13 @@ AVOID:  call    AVEPX                   ; ZK without the e.p. term
 AVEPX:  ld      a,(EPSQ)
         cp      0CCh
         ret     z
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
         ld      a,28
         jp      ZCEX
         ENDM

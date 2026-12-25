@@ -112,8 +112,16 @@ SEE:    ld      hl,(MVCUR)
         sub     (hl)
         inc     l
         ld      (hl),a                  ; gain[d+1] = the value on the square - gain[d]
+        IF FSGJ
+        ld      a,b                     ; the other side takes the value now on the square: is it less than this gain?
+        cp      (hl)
+        jr      nc,.s2                  ; no (0 <= gain[d] <= B, the new d): go on
+        bit     7,(hl)
+        jr      z,.s3                   ; yes: he loses whether he takes or not
+        ELSE
         or      a
         jp      p,.s2                   ; gain[d] >= 0 (the new d): go on
+        ENDIF
         dec     l
         ld      a,(hl)                  ; gain[d-1] > 0 as well: no side wants to go on
         or      a

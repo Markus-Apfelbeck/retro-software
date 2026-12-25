@@ -281,9 +281,29 @@ GCLEND: ld      (MVPUT),de
 ; en passant only on the rank where it can take so; the others' empty squares cost no look at EPSQ. 260 bytes less.
 ; XSTEP step, store: the square B + step; an enemy there: to the store (XHIT), which comes back
         MACRO   XSTEP step, store
+        IF FRI2 && step = 1
+        ld      l,b
+        inc     l
+        ELSE
         ld      a,b
         add     a,step
         ld      l,a
+        ENDIF
+        ld      a,(hl)
+        sub     c
+        cp      7
+        jr      c,store
+        ENDM
+; XSTEPR, XSTEPL: XSTEP two files right or left of the step before (FRI2)
+        MACRO   XSTEPR step, store
+        HOPR    b, step
+        ld      a,(hl)
+        sub     c
+        cp      7
+        jr      c,store
+        ENDM
+        MACRO   XSTEPL step, store
+        HOPL    b, step
         ld      a,(hl)
         sub     c
         cp      7
@@ -297,9 +317,7 @@ GCLEND: ld      (MVPUT),de
 ; XRAY step, base: CRAY with the range test
         MACRO   XRAY step, base
         ld      l,b
-1:      ld      a,l
-        add     a,step
-        ld      l,a
+1:      RSTEP   step
         ld      a,(hl)
         or      a
         jr      z,1B
@@ -356,13 +374,13 @@ GCLEND: ld      (MVPUT),de
 
 GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
         XSTEP   21h, .s1
-.r1:    XSTEP   1Fh, .s2
+.r1:    XSTEPL  1Fh, .s2
 .r2:    XSTEP   12h, .s3
 .r3:    XSTEP   0Eh, .s4
 .r4:    XSTEP   0F2h, .s5
 .r5:    XSTEP   0EEh, .s6
 .r6:    XSTEP   0E1h, .s7
-.r7:    XSTEP   0DFh, .s8
+.r7:    XSTEPL  0DFh, .s8
         ret
 .s1:    call    GCSN
         jr      .r1
@@ -382,13 +400,13 @@ GCN:    ld      h,BRDH                  ; knight (base 40h - 2)
 GCSN:   STCR    3Eh
 GCK:    ld      h,BRDH                  ; king (40h - 3)
         XSTEP   01h, .s1
-.r1:    XSTEP   0FFh, .s2
+.r1:    XSTEPL  0FFh, .s2
 .r2:    XSTEP   10h, .s3
 .r3:    XSTEP   0F0h, .s4
 .r4:    XSTEP   11h, .s5
-.r5:    XSTEP   0Fh, .s6
+.r5:    XSTEPL  0Fh, .s6
 .r6:    XSTEP   0EFh, .s7
-.r7:    XSTEP   0F1h, .s8
+.r7:    XSTEPR  0F1h, .s8
         ret
 .s1:    call    GCSK
         jr      .r1
@@ -433,7 +451,7 @@ GCPW:   ld      h,BRDH                  ; white pawn
         cp      40h
         jr      nc,GCSP.hi
         XSTEP   0Fh, .s1
-.r1:    XSTEP   11h, .s2
+.r1:    XSTEPR  11h, .s2
         ret
 .s1:    call    GCSP
         jr      .r1
@@ -452,7 +470,7 @@ GCPB:   ld      h,BRDH                  ; black pawn
         cp      40h
         jr      c,.lo
         XSTEP   0EFh, .s1
-.r1:    XSTEP   0F1h, .s2
+.r1:    XSTEPR  0F1h, .s2
         ret
 .s1:    call    GCSP
         jr      .r1
@@ -640,6 +658,7 @@ SEESL:  ld      c,a                     ; C = its square
 ; moves are searched, in the same order. King moves and e.p. are left to ILLEG.
 ;   Out:      Z: skip (illegal); NZ: make it.  Clobbers AF, DE, HL.
 ;------------------------------------------------------------------------------
+        IF FEVL
 EVF:    ld      e,(hl)                  ; E = from
         inc     l
         ld      d,(hl)                  ; D = to
@@ -647,6 +666,23 @@ EVF:    ld      e,(hl)                  ; E = from
         ld      a,(hl)
         or      a
         ret     m                       ; e.p. (NZ)
+        ld      b,a                     ; B = the flag
+        ld      h,BRDH
+        ld      l,e
+        ld      c,(hl)                  ; C = the mover
+        ld      a,c
+        jp      EVFT
+        ELSE
+EVF:    ld      e,(hl)                  ; E = from
+        inc     l
+        ld      d,(hl)                  ; D = to
+        inc     l
+        ld      a,(hl)
+        or      a
+        ret     m                       ; e.p. (NZ)
+        IF FKPM
+        ld      b,a                     ; (the flag)
+        ENDIF
         ld      h,BRDH
         ld      l,e
         ld      a,(hl)
@@ -665,13 +701,67 @@ EVF:    ld      e,(hl)                  ; E = from
         ld      a,(hl)
         or      a
         ret
+        IF FKPM
+.nz:    ld      a,b                     ; castling: NZ, ILLEG's
+        or      a
+        ret     nz
+        ld      b,(hl)                  ; the king off his square, so that he does not shade 'to' behind him
+        ld      (hl),a
+        push    bc
+        push    hl
+        ld      a,d
+        call    ATTOPP
+        pop     hl
+        pop     bc
+        ld      (hl),b
+        dec     a                       ; attacked (A was 1): Z, else NZ
+        ELSE
 .nz:    or      a                       ; (A = 3)
+        ENDIF
         ret
+        ENDIF
 ; QSEVF (FEVF): QSPRN's move in check: skipped when EVF finds it illegal, else made.
+        IF FEVL
+; ILLEGS: ILLEG for the search, where EVF has tested the king's moves and the evasions but for castling and e.p.
+ILLEGS: ld      a,(INCHK)
+        rra
+        jr      nc,.nc
+        ld      a,ixl                   ; an evasion: EVF has tested it, but for e.p.
+        rla
+        jr      c,ILKG
+        xor     a
+        ret
+.nc:
+        ld      a,ixh
+        and     7
+        cp      3
+        jp      nz,ILNK
+        ld      a,ixl
+        or      a
+        ret     z                       ; (A = 0)
+ILKG:   ld      a,(STM)
+        ld      (ATBY),a
+        xor     8
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      a,(hl)
+        jp      ATTKD
+        ENDIF
+        IF FKPM
+QSKG:   dec     e                       ; E = the attacker's rank: 1 a king
+        jp      nz,SRQMK
+        ENDIF
 QSEVF:  ld      hl,(MVCUR)
         call    EVF
         jp      z,SRNEXT
         jp      SRQMK
+        ENDIF
+        IF FNDI
+        ASSERT  FCOLD
+        IF !(FCKR && MACH = 2)
+ELAPS:  ELAPSB
+        ENDIF
         ENDIF
         INCLUDE "pmk.asm"
         IF FPMK
@@ -679,7 +769,9 @@ QSEVF:  ld      hl,(MVCUR)
         ENDIF
         IF FGAP                         ; (search.asm's routines, from behind GCT: the window gains their bytes)
 HLAST:  HLASTB
+        IF !FRIN
 MVREST: MVRESTB
+        ENDIF
 RSORT:  RSORTB
         ENDIF
         IF FOVM && FAVD                 ; (avoid.asm's, once a THINK; the key generator, once a start; ENG_BOARD)
@@ -758,8 +850,15 @@ GENC:   ld      de,(MVPUT)
 GCK_    DEFL    0
         DUP     16
         ld      a,(ix+GCK_)
+        IF FGNQ
+        or      a
+        call    p,GCDISP                ; (0CCh: captured)
+        ELSE
         cp      0CCh
+        ENDIF
+        IF !FGNQ
         call    nz,GCDISP               ; a piece on the board: its handler
+        ENDIF
 GCK_    DEFL    GCK_ + 1
         EDUP
         ld      (MVPUT),de

@@ -70,11 +70,16 @@
         cp      2
         call    z,SGC3
         ENDM
+        MACRO   SGKTL step              ; a knight of the side on T + step?
+        HOPL    e, step
+        ld      a,(hl)
+        xor     d
+        cp      2
+        call    z,SGC3
+        ENDM
         MACRO   SGRAY step, judge       ; the first piece from T along step, judged by SGSD or SGSO
         ld      l,e
-1:      ld      a,l
-        add     a,step
-        ld      l,a
+1:      RSTEP   step
         ld      a,(hl)
         or      a
         jr      z,1B                    ; empty (or emptied by the exchange): on along the line
@@ -136,13 +141,13 @@ SEELVA: ld      a,(SEET)
         or      a
         jr      z,.dg
         SGKT    21h
-        SGKT    1Fh
+        SGKTL   1Fh
         SGKT    12h
         SGKT    0Eh
         SGKT    0F2h
         SGKT    0EEh
         SGKT    0E1h
-        SGKT    0DFh
+        SGKTL   0DFh
 .dg:    ld      a,d                     ; the diagonals (if the side has a bishop or a queen)
         or      EPCNL + 5
         ld      l,a
@@ -206,6 +211,25 @@ SEELVA: ld      a,(SEET)
 ; SGSD / SGSO: the first piece A on a diagonal / on a rank or file from T (at L): the side's bishop (3) or queen
 ; (9) / rook (5) or queen (9) is a candidate (SGC). SGC3: a knight or bishop at L. SGC: the piece at L of value A
 ; replaces the best (B, C, IXL) if it is cheaper, or as cheap and in a lower slot. Keep D, E, H. Clobber A, L.
+        IF FSGJ
+SGSD:   xor     d
+        and     0FDh
+        cp      5                       ; 5 or 7
+        ret     nz
+        bit     1,(hl)
+        jr      z,SGC3
+        ld      a,9
+        jr      SGC
+SGSO:   xor     d
+        and     0FEh
+        cp      6                       ; 6 or 7
+        ret     nz
+        bit     0,(hl)
+        ld      a,5
+        jr      z,SGC
+        ld      a,9
+        jr      SGC
+        ELSE
 SGSD:   xor     d
         cp      5
         jr      z,SGC3
@@ -222,6 +246,7 @@ SGSO:   xor     d
         jr      SGC
 .q:     ld      a,9
         jr      SGC
+        ENDIF
 SGC3:   ld      a,3
 SGC:    cp      b
         jr      c,.take                 ; cheaper

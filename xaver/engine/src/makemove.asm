@@ -52,10 +52,102 @@
 ; (-1.0 %), Z80 16,421 -> 16,396 T/n (-0.2 %); mates d4 R800 -1.1 %.
 ;------------------------------------------------------------------------------
 MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
+        IF FZMV
+        exx                             ; FZMV: the key, a byte at a time: the mover's term on 'from' and on 'to', the
+        IF FZKP                         ; parent's byte and the side's
+        ld      a,(PLY)
+        add     a,a
+        add     a,a
+        ld      e,a
+        ld      d,HIGH ZKH              ; DE = the parent's key
+        ELSE
+        ld      de,ZK
+        ENDIF
+        ld      bc,(MFROM)              ; C = from, B = to
+        ld      a,ixh
+        add     a,VTH
+        ld      h,a
+        set     7,c
+        set     7,b
+        ZMV     0, ZSIDE0
+        inc     e
+        set     3,c
+        set     3,b
+        ZMV     1, ZSIDE1
+        inc     e
+        inc     e
+        ld      a,h
+        add     a,ZB2H - VTH
+        ld      h,a
+        ZMV     3, ZSIDE3
+        dec     e
+        res     3,c
+        res     3,b
+        ZMV     2, ZSIDE2
+        ld      a,iyh                   ; the victim leaves its square
+        or      a
+        jr      z,.zk1
+        ld      a,iyl
+        ld      l,a
+        ld      a,iyh
+        call    ZKX
+.zk1:   ld      a,ixl
+        and     47h
+        jr      z,.zk2
+        ld      a,(MTO)                 ; a promotion: not the pawn on 'to', the new piece (castling: the king, twice)
+        ld      l,a
+        push    hl
+        ld      a,ixh
+        call    ZKX
+        pop     hl
+        push    hl
+        ld      h,BRDH
+        ld      a,(hl)
+        call    ZKX
+        pop     hl
+        ld      a,ixl
+        and     40h
+        jr      z,.zk2
+        ld      a,l                     ; castling: the rook, H -> F or A -> D
+        and     0Fh
+        cp      6
+        ld      bc,0FE01h               ; O-O: h = g + 1, then f = h - 2
+        jr      z,.zr
+        ld      bc,003FEh               ; O-O-O: a = c - 2, then d = a + 3
+.zr:    ld      a,l
+        add     a,c
+        ld      l,a
+        add     a,b
+        ld      b,a
+        ld      a,ixh
+        and     8
+        or      6
+        ld      c,a
+        call    ZKX
+        ld      l,b
+        ld      a,c
+        call    ZKX
+.zk2:   exx
+        ELSE
         exx                             ; B2: the key's piece and side terms,
+        IF FZKP
+        ld      a,(PLY)                 ; FZKP: the parent's key, kept by PLY
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      h,HIGH ZKH
+        ld      c,(hl)
+        inc     l
+        ld      b,(hl)
+        inc     l
+        ld      e,(hl)
+        inc     l
+        ld      d,(hl)
+        ELSE
         ld      bc,(ZK)                 ; summed in the alternate registers
         ld      de,(ZK+2)
-        IF FUST
+        ENDIF
+        IF FUST && !FZKP
         ld      a,(PLY)                 ; FUST: the key before the move, for REPS
         add     a,a
         add     a,a
@@ -133,6 +225,7 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         ld      (ZK),bc
         ld      (ZK+2),de
         exx
+        ENDIF
         ld      a,0CCh                  ; the en passant square
         bit     5,l
         jr      z,.mk8
@@ -144,13 +237,21 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         jr      z,.mk8b
         ld      d,(hl)                  ; B2: changed: the old and the new
         ld      (hl),a                  ; square's keys
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
         ld      a,d
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
 .mk8b:  ld      a,(CASTL)               ; castling rights: the masks of the
         or      a                       ; squares left and entered
         jr      z,.mk9
@@ -208,6 +309,67 @@ MAKEQ:  call    MKCORE
         ld      (CASTL),a
         jp      MAKE.mk9
 
+        IF FZMV
+;------------------------------------------------------------------------------
+; ZKX (FZMV): ZK ^= the term of piece A on square L (what ZT adds up in registers, here in memory). Clobbers A, DE, HL.
+; Captures, promotions and castling take it, and the key from scratch.
+;------------------------------------------------------------------------------
+ZKX:    add     a,VTH
+        ld      h,a
+        ld      de,ZK
+        set     7,l
+        ld      a,(de)
+        xor     (hl)
+        ld      (de),a
+        inc     e
+        set     3,l
+        ld      a,(de)
+        xor     (hl)
+        ld      (de),a
+        inc     e
+        ld      a,h
+        add     a,ZB2H - VTH
+        ld      h,a
+        res     3,l
+        ld      a,(de)
+        xor     (hl)
+        ld      (de),a
+        inc     e
+        set     3,l
+        ld      a,(de)
+        xor     (hl)
+        ld      (de),a
+        ret
+        ENDIF
+
+        IF FZKP
+;------------------------------------------------------------------------------
+; ZKPUT, ZKGET (FZKP): ZK to the node's place in ZKH, and back. About 130 T each with the call. Clobber A, BC, DE, HL
+; (ZKGET1: the key of the child, PLY + 1).
+;------------------------------------------------------------------------------
+ZKPUT:  ld      a,(PLY)
+        add     a,a
+        add     a,a
+        ld      e,a
+        ld      d,HIGH ZKH
+        ld      hl,ZK
+        jr      ZKCPY
+ZKGET1: ld      a,(PLY)
+        inc     a
+        jr      ZKGET + 3
+ZKGET:  ld      a,(PLY)
+        add     a,a
+        add     a,a
+        ld      l,a
+        ld      h,HIGH ZKH
+        ld      de,ZK
+ZKCPY:  ldi
+        ldi
+        ldi
+        ldi
+        ret
+        ENDIF
+
         IF FMK1
 ;------------------------------------------------------------------------------
 ; MAKE1 (FMK1): MAKE for a node at DEPTH 1, whose children are quiescence nodes.
@@ -245,10 +407,81 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,(hl)
         ex      af,af'                  ; A' = the mover's slot
         dec     h
+        IF FFLG
+        ld      a,e                     ; FFLG: castling, e.p. and promotions leave the line once
+        and     0C7h
+        jp      nz,.sp
+.pl:    ld      a,b
+        ELSE
         ld      a,e
         or      a
         ld      a,b
         jp      m,.ep
+        ENDIF
+        IF FMKV
+        ASSERT  FFLG && FVD8 && FPC
+        ld      iyl,a                   ; FMKV: IYL = the victim's square, IYH = the victim
+        ld      l,a
+        ld      a,(hl)
+        ld      (hl),d                  ; the piece arriving (.sp: the promotion's)
+        ld      (MCAP),a
+        ld      iyh,a
+        or      a
+        jr      nz,.vc
+.qa:    inc     h                       ; a quiet move: only the mover's slot
+        ex      af,af'
+        ld      (hl),a                  ; SLT[to] = the mover's slot
+        ld      l,a
+        ld      h,PLISTH
+        ld      (hl),b                  ; PLIST[slot] = to
+        IF FUST
+        ld      a,ixh                   ; a pawn 0, else + 1
+        and     7
+        dec     a
+        ld      hl,HMC
+        jr      z,.qp
+        inc     (hl)
+        jp      .mk6
+.qp:    ld      (hl),a
+        ld      a,(ENDG)                ; (FPST) a pawn move: the next kept term
+        add     a,a
+        jp      nc,.mk6
+        call    PPPUSH
+        jp      .mk6
+        ASSERT  FPST && !FPBB
+        ELSE
+        jr      .mkb
+        ENDIF
+.vc:    inc     h                       ; a capture: the mover's slot for the victim's, whose place is struck off
+        ld      e,(hl)
+        ex      af,af'
+        ld      (hl),a
+        ld      l,a
+        ld      h,PLISTH
+        ld      (hl),b
+        ld      a,e
+        ld      (MCSL),a
+        ld      l,a
+        ld      (hl),0CCh
+        IF !FUST
+.mkb:   exx                             ; (B) the record, in the alternate set: B = to and C = from stay
+        ld      hl,(UNDOP)
+        ld      de,16
+        add     hl,de
+        ld      (UNDOP),hl
+        ex      de,hl
+        ld      hl,CASTL
+        REPT    UNDLEN
+        ldi
+        ENDR
+        exx
+        ld      a,iyh                   ; (the record between: asked again)
+        or      a
+        jr      z,.mk5
+        ELSE
+.vsc:   ld      a,iyh                   ; (B) the caller has pushed the state (UPUSH)
+        ENDIF
+        ELSE
         IF !FVD8
         ld      (MCSQ),a                ; the victim's square is 'to' (no reader: FVD8 leaves the store out)
         ENDIF
@@ -265,10 +498,14 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,a
         ld      h,PLISTH
         ld      (hl),0CCh
+        IF FFLG
+.mk2:   ld      a,d                     ; the piece arriving (.sp: the promotion's)
+        ELSE
 .mk2:   ld      a,e                     ; the piece arriving: the mover, or
         and     7                       ; the promotion piece of its colour
         jp      nz,.promo
         ld      a,d
+        ENDIF
 .mk3:   ld      h,BRDH
         ld      l,b
         ld      (hl),a
@@ -278,6 +515,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,a
         ld      h,PLISTH
         ld      (hl),b                  ; PLIST[slot] = to
+        IF !FFLG
         bit     6,e
         jr      z,.mkb
         ld      a,b                     ; castling: the rook, on the board
@@ -296,6 +534,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      c,a
 .rook:  call    MOVPC
         ld      bc,(MFROM)              ; (MOVPC took B and C)
+        ENDIF
         IF FUST
 .mkb:                                   ; (B) the caller has pushed the state (UPUSH)
         ELSE
@@ -317,6 +556,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,iyh
         or      a
         jr      z,.mk5
+        ENDIF
         IF FPC
         ld      h,EPCNH                 ; FPC: the victim leaves the piece counts
         or      EPCNL                   ; (L = 0F0h OR its code)
@@ -397,6 +637,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         call    VTSUB
         ld      (SCORE2),de
         ENDIF
+        IF !(FMKV && FUST)
         jr      .mk6
 .mk5:   ld      a,ixh                   ; a quiet move: pawn 0, else + 1
         and     7
@@ -420,6 +661,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,(ENDG)                ; (FPBB) the pawns' placement, kept while PPEV runs (ENDG 80h)
         add     a,a
         call    c,PBMV
+        ENDIF
         ENDIF
 .mk6:
         IF FVD8
@@ -685,7 +927,9 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 .ep:    xor     c                       ; en passant: the victim stands on
         and     0Fh                     ; the target's file, the mover's rank
         xor     c
+        IF !FMKV
         ld      (MCSQ),a
+        ENDIF
         ld      iyl,a
         ld      l,a
         ld      a,(hl)
@@ -698,7 +942,24 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,a
         ld      h,PLISTH
         ld      (hl),0CCh
+        IF FMKV
+        ld      h,BRDH                  ; the pawn arrives
+        ld      l,b
+        ld      (hl),d
+        IF !FUST
+        jp      .qa
+        ELSE
+        inc     h
+        ex      af,af'
+        ld      (hl),a
+        ld      l,a
+        ld      h,PLISTH
+        ld      (hl),b
+        jp      .vsc
+        ENDIF
+        ELSE
         jp      .mk2
+        ENDIF
         IF FTP && !FVD8
 .s2add: ld      l,a                     ; (FTP) DE += VT2 at square A, page H
         ld      a,e
@@ -710,6 +971,51 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      d,a
         ret
         ENDIF
+        IF FFLG
+        ASSERT  FPC && FVD8             ; (written for them)
+.sp:    ld      a,b
+        jp      m,.ep                   ; e.p.: the victim elsewhere, then .mk2
+        bit     6,e
+        jr      z,.pro
+        ld      a,b                     ; castling: the rook first, the king's own squares after it
+        and     0Fh
+        cp      6
+        ld      a,b
+        jr      nz,.qside
+        inc     a                       ; O-O: h -> f
+        ld      b,a
+        sub     2
+        ld      c,a
+        jr      .rook
+.qside: sub     2                       ; O-O-O: a -> d
+        ld      b,a
+        add     a,3
+        ld      c,a
+.rook:  call    MOVPC
+        ld      bc,(MFROM)              ; (MOVPC took B and C)
+        ld      de,(MFLAG)
+        jr      .sp9
+.pro:   ld      a,e
+        and     7
+        ld      h,a                     ; H = the promotion's type (2, 5, 6, 7)
+        ld      a,d                     ; the pawn D leaves the counts, the new piece of its colour enters them
+        or      EPCNL
+        ld      l,a
+        ld      a,h
+        ld      h,EPCNH
+        dec     (hl)
+        ld      h,a
+        ld      a,l
+        and     0F8h
+        or      h
+        ld      l,a
+        ld      h,EPCNH
+        inc     (hl)
+        and     0Fh
+        ld      d,a                     ; D = the piece arriving (IXH and MPC keep the pawn)
+.sp9:   ld      h,BRDH
+        jp      .pl
+        ELSE
 .promo: IF FPC
         ld      h,a                     ; H = the promotion's type (2, 5, 6, 7)
         ld      a,d                     ; FPC: the pawn D leaves the counts ...
@@ -733,6 +1039,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         and     8
         or      l
         jp      .mk3
+        ENDIF
         ENDIF
 
         IF FVD8
@@ -857,10 +1164,12 @@ UNMAKE:
         IF FUST
         pop     hl
         ld      (SCORE2+1),hl           ; SCORE2, PHASE
+        IF !FZKP
         pop     hl
         ld      (ZK+3),hl
         pop     hl
         ld      (ZK+1),hl
+        ENDIF
         pop     hl
         ld      (SCORE+1),hl
         pop     hl
@@ -884,8 +1193,15 @@ UNMAKE:
         ld      l,b
         ld      d,(hl)                  ; D = the piece on 'to'
         ld      (hl),0
+        IF FFLG
+        and     47h                     ; FFLG: neither a castling nor a promotion
+        jr      z,.um0
+        and     7
+        jr      z,.uca
+        ELSE
         and     7
         jr      z,.um0
+        ENDIF
         IF FPC
         ld      a,d                     ; a promotion: the pawn returns; FPC: the promoted
         or      EPCNL                   ; piece D leaves the piece counts, the pawn of its colour
@@ -941,17 +1257,40 @@ UNMAKE:
         ld      d,l
         ld      l,a
         ld      (hl),d
-.um1:   bit     6,e
+.um1:
+        IF !FFLG
+        bit     6,e
         call    nz,UNCAST
+        ENDIF
         ld      hl,STM
         ld      a,(hl)
         xor     8
         ld      (hl),a
         IF FUST
         jp      (ix)
+        IF FFLG
+.uca:   push    bc                      ; castling: the rook first, the king's own squares after it
+        push    de
+        call    UNCAST
+        pop     de
+        pop     bc
+        ld      h,BRDH
+        ld      l,b
+        jr      .um0
+        ENDIF
 UNCAST: ld      a,b                     ; B = the king's 'to'
         ELSE
         ret
+        IF FFLG
+.uca:   push    bc                      ; castling: the rook first, the king's own squares after it
+        push    de
+        call    UNCAST
+        pop     de
+        pop     bc
+        ld      h,BRDH
+        ld      l,b
+        jr      .um0
+        ENDIF
 UNCAST: ld      a,b                     ; B = the king's 'to'
         ENDIF
         ld      b,a

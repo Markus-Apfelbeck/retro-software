@@ -72,6 +72,10 @@
 ;------------------------------------------------------------------------------
 ; ZCEX - ZK ^= ZCE4 entry A (castling 0-15, e.p. 16-31, side 32). Clobbers AF, HL.
 ;------------------------------------------------------------------------------
+        IF FMKV
+ZCEP:   and     15                      ; e.p. square A: entry 16 + file (28 = none, 0CCh)
+        or      16
+        ENDIF
 ZCEX:   add     a,a
         add     a,a
         ld      l,a
@@ -97,6 +101,24 @@ ZCEX:   add     a,a
 ; ZFULL - ZK from scratch (CALCSC): every piece, then castling, e.p., side.
 ; Clobbers AF, C, HL and the alternate BC', DE', HL'.
 ;------------------------------------------------------------------------------
+        IF FZMV
+ZFULL:  ld      hl,0
+        ld      (ZK),hl
+        ld      (ZK+2),hl
+        ld      c,l                     ; C = the slot
+.zf1:   ld      h,PLISTH
+        ld      l,c
+        ld      a,(hl)
+        cp      0CCh
+        jr      z,.zf2
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)                  ; A = the piece
+        call    ZKX
+.zf2:   inc     c
+        bit     5,c
+        jr      z,.zf1
+        ELSE
 ZFULL:  exx
         ld      bc,0
         ld      d,b
@@ -124,12 +146,17 @@ ZFULL:  exx
         ld      (ZK),bc
         ld      (ZK+2),de
         exx
+        ENDIF
         ld      a,(CASTL)
         call    ZCEX
         ld      a,(EPSQ)
+        IF FMKV
+        call    ZCEP
+        ELSE
         and     15
         or      16
         call    ZCEX
+        ENDIF
         ld      a,(STM)
         or      a
         ret     z

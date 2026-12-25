@@ -57,6 +57,9 @@ OVLA2S:
         IF FRTP && FRTB
         INCLUDE "rtb.asm"
         ENDIF
+        IF FCKR && MACH = 2
+        EVFTB                           ; (search.asm)
+        ENDIF
 OVLA2E:
         DISPLAY "FOVL 3C00h: ", /D, OVLA2E - OVLA2S, " of 256 bytes"
         ASSERT  OVLA2E <= OVLA2 + 100h, "ovl.asm: the code overflows 3C00h-3CFFh"
@@ -83,12 +86,26 @@ INSUF:  INSUFB
 MVROOM: MVROOMB                         ; (the 128K: PVWALK's place is free here)
         ENDIF
         IF FUST
+        IF FZKP
+UNDREC  EQU UNDLEN + 4                  ; FZKP: the caller's key behind the record
+        ELSE
+UNDREC  EQU UNDLEN
+        ENDIF
 ;------------------------------------------------------------------------------
 ; MAKEC, UNMAKEC (FUST): MAKE and UNMAKE for the callers outside the search, which keep no balanced stack between the
 ; two (the root, the PV walk, the legal moves, perft, the game's moves). The record lies behind UNDOP as it would on
 ; the stack. In: HL = the move entry. Clobber what MAKE and UNMAKE clobber.
 ;------------------------------------------------------------------------------
 MAKEC:  ex      de,hl
+        IF FZKP
+        push    de
+        call    ZKPUT                   ; FZKP: MAKE reads the key there
+        pop     de
+        ld      hl,(ZK)
+        push    hl
+        ld      hl,(ZK+2)
+        push    hl
+        ENDIF
         UPUSH
         ex      de,hl
         call    MAKE
@@ -98,7 +115,7 @@ MAKEC:  ex      de,hl
         add     hl,sp
         ld      de,(UNDOP)
         push    de
-        ld      bc,UNDLEN
+        ld      bc,UNDREC
         ldir
         pop     de                      ; (HL = the stack above the record)
         ld      sp,hl
@@ -107,9 +124,11 @@ MAKEC:  ex      de,hl
         ld      (UNDOP),hl
         ret
 UNMAKEC:
+        IF !FZKP                        ; (FZKP: the return address stays above the record)
         pop     ix
+        ENDIF
         ex      de,hl                   ; DE = the entry
-        ld      hl,-UNDLEN
+        ld      hl,-UNDREC
         add     hl,sp
         ld      sp,hl                   ; room for the record
         push    de
@@ -118,11 +137,20 @@ UNMAKEC:
         ld      bc,-16
         add     hl,bc
         ld      (UNDOP),hl
-        ld      bc,UNDLEN
+        ld      bc,UNDREC
         ldir
         pop     hl
+        IF FZKP
+        call    UNMAKE
+        pop     hl
+        ld      (ZK+2),hl
+        pop     hl
+        ld      (ZK),hl
+        ret
+        ELSE
         push    ix
         jp      UNMAKE
+        ENDIF
         ENDIF
 OVLU0E:
         ENT
@@ -137,11 +165,23 @@ OVLU1E:
         ASSERT  OVLU1E - OVLU1S <= 128, "ovl.asm: chunk U1 overflows its 128 bytes"
         DISPLAY "FOVL OVLU: ", /D, OVLU1E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
         ASSERT  OVLU1E <= OVLUE, "ovl.asm: the code overflows OVLU-OVLUE"
+        IF FCKR && MACH != 2
+
+        OVLCHUNK ZB2 + 700h, OVLU1E     ; the lower half of code 7's page
+OVLU2S:
+        CKSTB
+OVLU2E:
+        ENT
+        ASSERT  OVLU2E - OVLU2S <= 128 && OVLU2E <= OVLUE, "ovl.asm: CKST"
+        ENDIF
         IF FSEEF && MACH = 2
 
         OVLCHUNK ZB2 + 700h, OVLU1E     ; chunk U2, the lower half of code 7's page
 OVLU2S:
         SEEXB
+        IF FRIN
+MVREST: MVRESTB                         ; (from genc.asm's gap)
+        ENDIF
 OVLU2E:
         ENT
         ASSERT  OVLU2E - OVLU2S <= 128 && OVLU2E <= OVLUE, "ovl.asm: chunk U2"
@@ -230,6 +270,11 @@ OVLCP:  ld      hl,PSTPG1
         IF OVLU1E > OVLU1S
         ld      hl,ZB2 + 600h           ; U1, after U0 (DE)
         ld      bc,OVLU1E - OVLU1S
+        ldir
+        ENDIF
+        IF FCKR && MACH != 2
+        ld      hl,ZB2 + 700h
+        ld      bc,OVLU2E - OVLU2S
         ldir
         ENDIF
         IF FSEEF && MACH = 2

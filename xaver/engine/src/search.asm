@@ -51,10 +51,20 @@
 ;   Stack:    about 14 bytes a ply; 222 bytes at ply 16 measured on 11 Dec
 ;             2026, so MAXPLY 40 bounds it near 580 of the engine's 1 KB.
 ;------------------------------------------------------------------------------
+        IF FNDI
+SEARCH: ld      hl,NODES
+        inc     (hl)
+        ld      a,(hl)
+SRMSK   EQU     $ + 1
+        and     NDMASK
+        jr      z,.nd
+.nd0:
+        ELSE
 SEARCH: call    NODEC
         ld      a,(ABORT)
         or      a
         jp      nz,SRRET
+        ENDIF
         ld      a,(HMC)                 ; a repetition is a draw (HMC >= 4)
         cp      4
         jr      c,.sr0
@@ -72,17 +82,39 @@ SEARCH: call    NODEC
         ENDIF
         call    REPS
         jr      nz,.sr0
-.drw:   ld      hl,8000h
+.drw:
+        IF FZKP
+        call    ZKPUT                   ; (FZKP: every return of a node with DEPTH leaves its key in ZKH)
+        ENDIF
+        ld      hl,8000h
         ret
+        IF FZKP
+.evk:   call    ZKPUT
+        jp      EVAL
+        ENDIF
+        IF FNDI
+.nd:    call    NODEC.nc                ; the clock point (or the search is aborted)
+        ld      a,(ABORT)
+        or      a
+        jr      z,.nd0
+        jp      SRRET
+        ENDIF
 .sr0:
         ld      a,(PLY)
         cp      MAXPLY
+        IF FZKP
+        jr      nc,.evk
+        ELSE
         jp      nc,EVAL
+        ENDIF
         IF FMVG
         ld      a,(MVPUT+1)             ; FMVG: below MVSAFE the longest list fits (one page compare a node)
         cp      HIGH MVSAFE
         jr      c,.mvok
         call    MVROOM
+        IF FZKP
+        jr      c,.evk
+        ENDIF
         jp      c,EVAL                  ; this node's list could pass MVLIM: the static score
 .mvok:
         ELSE
@@ -102,9 +134,15 @@ SEARCH: call    NODEC
         call    CXSAFE                  ; FCXS: a check that loses the checker by exchange earns no ply
         jr      z,.sr1
         ENDIF
+        IF FCKR
+        call    CKST
+        ENDIF
         ld      hl,DEPTH                ; check extension
         inc     (hl)
 .sr1:
+        IF FZKP
+        call    ZKPUT                   ; FZKP: the node's key, for its moves, TTSTO and REPS
+        ENDIF
         IF FTT
         call    TTPRB                   ; FTT: a table cut-off (null windows only),
         ret     c                       ; HL = the value; TTMF = the stored move
@@ -119,6 +157,19 @@ SEARCH: call    NODEC
         ld      a,(INCHK)
         or      a
         jr      nz,.rf9
+        IF FEV1
+        call    EVAL                    ; FEV1: once for the three tests that ask (null move and futility below)
+        ld      (.evc),hl
+        ENDIF
+        IF FEV1
+        ld      hl,(BETA)               ; BETA below 6891h (-6000) or from 9770h (+6000) up: no
+        ld      de,10000h - 6891h
+        add     hl,de
+        jr      nc,.rf9
+        ld      de,10000h - (9770h - 6891h)
+        add     hl,de
+        jr      c,.rf9
+        ELSE
         ld      hl,(BETA)               ; BETA >= 9770h (+6000): no
         ld      de,10000h - 9770h
         add     hl,de
@@ -127,6 +178,16 @@ SEARCH: call    NODEC
         ld      de,10000h - 6891h
         add     hl,de
         jr      nc,.rf9
+        ENDIF
+        IF FEV1
+        ld      a,(DEPTH)
+        ld      b,a
+        ld      de,-100                 ; the margin, 100 a ply (the biased score cannot come near 0)
+.evc    EQU     $ + 1
+        ld      hl,0                    ; HL = static eval (the operand is the cell)
+.rf1:   add     hl,de
+        djnz    .rf1
+        ELSE
         call    EVAL                    ; HL = static eval
         ld      a,(DEPTH)
         add     a,a
@@ -144,6 +205,7 @@ SEARCH: call    NODEC
         or      a
         sbc     hl,de                   ; static - margin (below 0 biased: no)
         jr      c,.rf9
+        ENDIF
         ld      de,(BETA)
         or      a
         sbc     hl,de
@@ -201,7 +263,11 @@ SEARCH: call    NODEC
 ;  the node pays 30-60 T.
         ld      a,(DEPTH)
         cp      2
+        IF FEV1
+        jp      c,.nm9
+        ELSE
         jr      c,.nm9
+        ENDIF
         ld      a,(INCHK)
         or      a
         jr      nz,.nm9
@@ -222,7 +288,14 @@ SEARCH: call    NODEC
         inc     l
         or      (hl)
         jr      z,.nm9
+        IF FEV1
+        ld      a,(DEPTH)
+        cp      4
+        ld      hl,(.evc)              ; (not in check here: DEPTH 2 and 3 have it)
+        call    nc,EVAL
+        ELSE
         call    EVAL
+        ENDIF
         ld      de,(BETA)
         or      a
         sbc     hl,de
@@ -255,7 +328,11 @@ SEARCH: call    NODEC
         call    CHILD                   ; DE = v
         pop     hl
         ld      (EPSQ),hl
+        IF FZKP
+        call    MAKE.mk9                ; FZKP: the key is not needed again, only the side
+        ELSE
         call    NULLK
+        ENDIF
         pop     hl
         ld      (TTMF),hl
         ld      a,(ABORT)
@@ -277,7 +354,11 @@ SEARCH: call    NODEC
         ld      a,(INCHK)
         or      a
         jr      nz,.sr1b
+        IF FEV1
+        ld      hl,(.evc)              ; (DEPTH 1: no null move came between)
+        ELSE
         call    EVAL
+        ENDIF
         ld      de,150                  ; margin: 1.5 pawns
         add     hl,de
         ld      (FUTV),hl
@@ -349,8 +430,14 @@ QS:
         call    CHKQ
         or      a
         jr      z,QSN
+        IF FCKR
+        call    CKST
+        ENDIF
         ld      a,11h                   ; in check (bit 0) | the evasion node (bit 4)
         ld      (INCHK),a
+        IF FZKP
+        call    ZKPUT
+        ENDIF
         call    NOKILL
         jp      SRGEN                   ; (QSTG is 0: every move)
 QSN:
@@ -394,6 +481,9 @@ QSN:
         ENDIF
         call    CHKQ
 .qs3:   ld      (INCHK),a
+        IF FCKR
+        call    nz,CKST                 ; (CHKQ's flags; Z from .qs2)
+        ENDIF
         call    NOKILL
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
@@ -409,6 +499,15 @@ SRGEN2: ld      hl,(MVPUT)
 SRLOOP:
         IF FPKX
         ld      hl,(MVCUR)
+        IF FNXF
+        jr      SRLP1
+SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
+        inc     l                       ; (an entry lies within a page)
+        inc     l
+        inc     l
+        inc     hl
+        ld      (MVCUR),hl
+        ENDIF
 SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         ELSE
         call    PICK
@@ -420,8 +519,20 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         jp      z,QSPRN                 ; FQS: a quiescence move: prune or make
         ENDIF
         IF FSEEO
+        IF FSOD
+        ASSERT  FTT && !FLMP
+        ld      a,(INCHK)
+        bit     6,a                     ; (FSOD)
+        jr      z,.sod
+        and     21h
+        call    z,SEEOD                 ; FSEEO: a losing capture of the capture stage waits
+        jp      z,SRNEXT
+        jr      SRMK
+.sod:
+        ELSE
         call    SEEOD                   ; FSEEO: a losing capture of the capture stage waits
         jp      z,SRNEXT
+        ENDIF
         ld      a,(DEPTH)
         ENDIF
         IF FLMP
@@ -534,9 +645,19 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         ENDIF
 SRMK:
         IF FEVF
+        IF FKPM
+        ld      hl,(MVCUR)              ; FKPM: a king move, whether in check or not
+        ld      l,(hl)
+        ld      h,BRDH
+        ld      a,(hl)
+        and     7
+        cp      3
+        jr      z,.ev
+        ENDIF
         ld      a,(INCHK)               ; FEVF: in check, a move that cannot be legal is skipped unmade
         rra
         jr      nc,.ev9
+.ev:
         ld      hl,(MVCUR)
         call    EVF
         jp      z,SRNEXT
@@ -561,7 +682,11 @@ SRMK:
         ld      hl,(MCAP)               ; the record's last word: the victim
         push    hl
         ENDIF
+        IF FKPM
+        call    ILLEGS
+        ELSE
         call    ILLEG
+        ENDIF
         jp      nz,SRSKIP
         ld      hl,LEGAL
         inc     (hl)
@@ -573,6 +698,12 @@ SRCALL:
 ;  LMRT[min(DEPTH, 7)][min(LEGAL, 31)], at most DEPTH - 1. LMRNO (the re-search)
 ;  takes R = 0. R is kept by PLY in LMRP for the re-search test. A reduced
 ;  move that scores above ALPHA is searched again at full depth (MVREST).
+        IF FDP1
+        ASSERT  FLMR && FQS && FCH0
+        ld      a,(DEPTH)               ; (1 or more: QSPRN has the moves of DEPTH 0)
+        dec     a
+        jp      z,.d1
+        ENDIF
         ld      a,(PLY)
         add     a,LMRP & 0FFh
         ld      l,a
@@ -581,9 +712,11 @@ SRCALL:
         ld      a,(LMRNO)
         or      a
         jr      nz,.lm0
+        IF !FDP1
         ld      a,(DEPTH)
         cp      2
         jr      c,.lm9
+        ENDIF
         ld      a,(LEGAL)
         cp      4
         jr      c,.lm9
@@ -658,17 +791,37 @@ SRCALL:
         ld      a,(hl)
         or      a
         jr      z,SRAFT
+        IF !FABR
         ld      a,(ABORT)
         or      a
         jr      nz,SRAFT
+        ENDIF
         ld      hl,(ALPHA)
         or      a
         sbc     hl,de
         jr      nc,SRAFT                ; ALPHA >= the score: kept
+        IF FABR
+        ld      a,(ABORT)
+        or      a
+        jr      nz,SRAFT
+        ENDIF
+        IF FZKP
+        ld      a,(PLY)                 ; FZKP: the child's key again. A child reduced to DEPTH 0 left ZK alone (a move
+        add     a,LMRP & 0FFh           ; that gives check is not reduced, so it has no evasions) and stored none
+        ld      l,a
+        ld      h,LMRP >> 8
+        ld      a,(DEPTH)
+        dec     a
+        cp      (hl)
+        call    nz,ZKGET1
+        ENDIF
         call    MVREST
         ld      a,1
         ld      (LMRNO),a
         jp      SRCALL
+        ENDIF
+        IF FDP1
+.d1:    call    CHILD1
         ENDIF
         IF FUST
 SRAFT:  exx                             ; (SRQMK's children join here) the score waits in DE': the record is on the stack
@@ -681,11 +834,13 @@ SRAFT:  push    de                      ; (SRQMK's children join here)
         call    UNMAKE
         pop     de
         ENDIF
+        IF !FABR
         ld      a,(ABORT)
         or      a
         jp      nz,SRRET
+        ENDIF
         ld      hl,(ALPHA)
-        ld      a,l
+SRABT:  ld      a,l                     ; (FABR: RET after an abort)
         sub     e
         ld      a,h
         sbc     a,d
@@ -733,16 +888,33 @@ CHILD0: ld      a,(PLY)
         dec     a
         cp      (hl)
         jr      nz,CHILD                ; not DEPTH 0
+        IF !FDP1
         ld      c,(hl)                  ; C = R
+        ENDIF
         ld      a,(HMC)
+        cp      4
+        IF FDP1
+        jr      c,CHILD1.c2
+        ELSE
+        jr      c,.c1
+        ENDIF
+        ld      a,(ALPHA+1)
+        add     a,a
+        jr      nc,CH0NO
+        IF FDP1
+        jr      CHILD1.c2               ; DEPTH 0 below DEPTH 2 or more: reduced, so the move gives no check
+CHILD1: ld      a,(HMC)                 ; the same for a move of DEPTH 1, never reduced
         cp      4
         jr      c,.c1
         ld      a,(ALPHA+1)
         add     a,a
         jr      nc,CH0NO
+.c1:
+        ELSE
 .c1:    inc     c
         dec     c
         jr      nz,.c2                  ; reduced: the move gives no check
+        ENDIF
         call    CHKQ
         or      a
         jr      nz,CH0NO
@@ -805,16 +977,25 @@ CHILD:
         ld      (BETA),de
         ld      hl,(DEPTH)              ; DEPTH, LEGAL
         push    hl
+        IF FDP1
+        ld      c,l                     ; C = DEPTH (1 or more)
+        ELSE
         ld      a,l                     ; C = DEPTH - 1, not below 0
         or      a
         jr      z,.sr2
         dec     a
 .sr2:   ld      c,a
+        ENDIF
         ld      hl,(INCHK)              ; INCHK, PLY
         push    hl
         ld      a,h
         inc     a
         ld      (PLY),a                 ; the child's PLY
+        IF FDP1
+        dec     c
+        ld      a,c
+        jr      z,.sr2                  ; (a move of DEPTH 1 has no reduction, nor a cell for it)
+        ENDIF
         IF FLMR
         ld      a,h                     ; FLMR: DEPTH -= R = LMRP[PLY]
         add     a,LMRP & 0FFh
@@ -822,9 +1003,15 @@ CHILD:
         ld      h,LMRP >> 8
         ld      a,c
         sub     (hl)
+        IF !FDP1
         ld      c,a
         ENDIF
+        ENDIF
+        IF FDP1
+.sr2:
+        ELSE
         ld      a,c
+        ENDIF
         ld      (DEPTH),a
         ld      hl,(MVCUR)
         push    hl
@@ -881,10 +1068,13 @@ MVROOM: MVROOMB
 ;   Out:      Z: deferred; NZ: search it.
 ;   Clobbers: everything, IX, IY.
 ;------------------------------------------------------------------------------
-SEEOD:  ld      a,(INCHK)
+SEEOD:
+        IF !FSOD                        ; (FSOD: asked by the search loop)
+        ld      a,(INCHK)
         and     61h
         cp      40h
         ret     nz                      ; in check, the table move, or no quiet stage owed
+        ENDIF
         ld      hl,(MVCUR)
         inc     l
         inc     l
@@ -1067,7 +1257,11 @@ QSPRN:  ld      a,(INCHK)
         ld      l,a
         ld      a,(hl)
         cp      e
+        IF FKPM
+        jp      nc,QSKG                 ; the victim is worth as much or more: searched (a king: if he may)
+        ELSE
         jp      nc,SRQMK                 ; the victim is worth as much or more: searched
+        ENDIF
         ld      hl,(MVCUR)
         inc     l
         ld      a,(hl)                  ; A = to
@@ -1105,13 +1299,21 @@ SRQMK:
         jr      nz,.qm1
         call    MAKEQ
         jr      .qm2
+        IF FEVK
+.qm1:   call    MAKE1
+        ELSE
 .qm1:   call    MAKE
+        ENDIF
 .qm2:
         IF FUST
         ld      hl,(MCAP)
         push    hl
         ENDIF
+        IF FKPM
+        call    ILLEGS
+        ELSE
         call    ILLEG
+        ENDIF
         jp      nz,SRSKIP
         ld      hl,LEGAL
         inc     (hl)
@@ -1167,7 +1369,7 @@ SRQMK   EQU SRMK
 ; the child's last UNMAKE record and are set too (the move is quiet: MCAP 0).
 ; Clobbers AF, BC, HL.
 ;------------------------------------------------------------------------------
-        IF !FGAP
+        IF !FGAP || (FRIN && MACH != 2)
 MVREST: MVRESTB
         ENDIF
         ENDIF
@@ -1176,6 +1378,34 @@ MVREST: MVRESTB
         ENDIF
         IF FSEEF && MACH != 2
         SEEXB
+        ENDIF
+        IF FKPM
+; ILLEGS: ILLEG for the search, where EVF has tested the king's moves but for castling.
+        IF FEVL
+        IF FCKR && MACH = 2
+        CKSTB                           ; (EVFT in ovl.asm, ELAPS from genc.asm's gap)
+ELAPS:  ELAPSB
+        ELSE
+        EVFTB
+        ENDIF
+        ELSE
+ILLEGS:
+        ld      a,ixh
+        and     7
+        cp      3
+        jp      nz,ILNK
+        ld      a,ixl
+        or      a
+        ret     z                       ; (A = 0)
+ILKG:   ld      a,(STM)
+        ld      (ATBY),a
+        xor     8
+        add     a,a
+        ld      l,a
+        ld      h,PLISTH
+        ld      a,(hl)
+        jp      ATTKD
+        ENDIF
         ENDIF
 SRCUT:  call    KILUPD                  ; beta cut-off
         IF FTT
@@ -1193,6 +1423,9 @@ SRCUT:  call    KILUPD                  ; beta cut-off
         ret
 SRSKIP: ld      hl,(MVCUR)
         call    UNMAKE
+        IF FNXF
+        jp      SRNEXT
+        ELSE
 SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
         IF FPKX
         inc     l                       ; (an entry lies within a page)
@@ -1206,6 +1439,7 @@ SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
         add     hl,de
         ld      (MVCUR),hl
         jp      SRLOOP
+        ENDIF
         ENDIF
 SREND:
         IF FSTG
@@ -1593,6 +1827,37 @@ KILUPD: ld      a,(MCAP)                ; (restored by UNMAKE's record)
 ; the program's interrupt writes TIMER).
 ;   Clobbers: AF, DE, HL.
 ;------------------------------------------------------------------------------
+        IF FNDI
+NODEC:  ld      hl,NODES
+        inc     (hl)
+        ld      a,(hl)
+        and     NDMASK
+        ret     nz
+.nc:    ld      a,(hl)                  ; (from SEARCH too)
+        or      a
+        jr      nz,.nc1
+        inc     hl
+        inc     (hl)
+        jr      nz,.nc1
+        inc     hl
+        inc     (hl)
+        jr      nz,.nc1
+        inc     hl
+        inc     (hl)
+.nc1:   ld      hl,(NBUDG)              ; the API's node budget (0: none)
+        ld      a,h
+        or      l
+        call    nz,NBCHK
+        call    ELAPS
+        ex      de,hl
+        ld      hl,(TLIMIT)
+        ld      a,e
+        sub     l
+        ld      a,d
+        sbc     a,h
+        ret     c
+        jp      ENG_ABORT
+        ELSE
 NODEC:  ld      hl,NODES
         inc     (hl)
         ld      a,(hl)
@@ -1627,8 +1892,10 @@ NODEC:  ld      hl,NODES
         ld      a,1
         ld      (ABORT),a
         ret
+        ENDIF
 ; ELAPS: HL = the frames since TSTART (TIMER read with interrupts off, so both
 ; bytes belong together).
+        IF !FNDI                        ; (FNDI: in genc.asm's gap)
 ELAPS:  di
         ld      hl,(TIMER)
         ei
@@ -1636,6 +1903,7 @@ ELAPS:  di
         or      a
         sbc     hl,de
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; THINK - choose a move
@@ -1665,11 +1933,22 @@ ELAPS:  di
         ld      (NODES),hl
         ld      (NODES+2),hl
         xor     a
+        IF !(FNDI && (MACH = 1 || MACH = 2))
         ld      (ABORT),a
+        ENDIF
         ld      (RKIND),a
         ld      (RDEP),a
         ld      (RLAST),a
         di
+        IF FNDI && (MACH = 1 || MACH = 2)
+        ld      (ABORT),a               ; ABORT, SRMSK and SRABT together: a stop before is lost whole, one after is kept whole
+        ld      a,NDMASK
+        ld      (SRMSK),a
+        IF FABR
+        ld      a,7Dh                   ; LD A,L
+        ld      (SRABT),a
+        ENDIF
+        ENDIF
         ld      hl,(TIMER)
         ei
         ld      (TSTART),hl
@@ -1725,6 +2004,19 @@ ELAPS:  di
         ENDM
 THINK:
         IF FCOLD
+        IF FNDI && !(MACH = 1 || MACH = 2)
+;  A stop from the frame interrupt must not come between these stores and THKS's 'ld (ABORT),a': it would leave its RET at
+;  SRABT with ABORT clear again, and the search would drop every child's score. HHALF lies between them, half a frame on an
+;  MSX2. Interrupts stay off until THKS reads TIMER and enables them; a stop held back there counts as one after the start.
+;  (The ZX Spectrum's interrupt is a pulse, lost and not held back when it falls into a DI: there THKS does it, THKSETB.)
+        di
+        ld      a,NDMASK                ; (before THKS clears ABORT)
+        ld      (SRMSK),a
+        IF FABR
+        ld      a,7Dh                   ; LD A,L
+        ld      (SRABT),a
+        ENDIF
+        ENDIF
         call    THKS                    ; NZ: THINK ends (one legal move, or a book move)
         ret     nz
         ELSE
@@ -1772,6 +2064,9 @@ ID2:
         IF FUST
         xor     a                       ; FUST: MAKE stores the root's key at ply 0
         ld      (PLY),a
+        IF FZKP
+        call    ZKPUT
+        ENDIF
         UPUSH                           ; (the root's make and unmake are balanced too)
         ENDIF
         ld      hl,(RIDX)
@@ -1805,6 +2100,10 @@ IDRET:                                  ; (FQSC: the root, see QS)
         exx                             ; (the score in DE', as at SRAFT)
         ld      hl,(RIDX)
         call    UNMAKE
+        IF FZKP
+        xor     a                       ; (PLY is still the child's here)
+        call    ZKGET + 3               ; FZKP: the root's key
+        ENDIF
         exx
         ELSE
         push    hl

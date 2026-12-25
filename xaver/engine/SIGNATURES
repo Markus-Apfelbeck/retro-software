@@ -37,6 +37,9 @@ a77c5d83e67942d3fe2e6850c1fea42bfeab81fd5fa5739e939e38bc62abac29  zx128ive.bin t
 # counts 87,068 for zx128iv.bin, zx128ive.bin and the MSX build with the same options, position for position alike;
 # it does not reproduce zx128iv.bin's 86,557 above (nor does the go mode on that MSX build, with any of its table
 # settings), so neither its figure nor 86,557 is written here as zx128ive.bin's.
+57e515e3cff9c56e2cf2bb8a41965126e51f2bfbd2e41c9cff7dea45f4a9bf7d  zx128ivs.bin zx128ive with the speed options, the same tree (xaver/build.sh SPEED, -DFZKP=1; CalcSim Chess ZX Spectrum 128K 2026.5)  (note)
+60eb8d4151a7b10ad57e81ff80b50fce9a94d1528dfe71e4ddff14a0de205118  zx128ivs.img its tables, the same bytes as zx128iv.img
+7a3a80f8a1b677366f785210e34ffb0afb3087302588f4028cd749f96292bc4d  zx48ivs.bin  zx48ivc with the speed options, the same tree, and -DFUN0=1 (calcsim #5127; CalcSim Chess ZX Spectrum 48K 2026.5)
 c6a229b446f68950a7b3bdb42563420214b0285f7816f67ab2b8fe6a9b5ed08b  t100r2.bin  Xaver III.1 with the cure, Toshiba T100 and Pasopia (-DMACH=3 -DXV=4 -DFTTOB=1; 2026.1, 2026.1 r2)  87,042
 f1517a6273fd69b6f1d12b228e615ef4b717edb8602f3f22d5dc4776c3a345f3  t100.bin    Xaver III.1, T100 and Pasopia, empty slots never found (-DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1; #4710)  87,042
 2370b14655495e5c5f7209048e50101451015989eb0318459435c26efe5b165b  msxiv.bin   Xaver IV, MSX (-DXV=5 -DFRTB=1; CalcSim Chess MSX 2026.8)

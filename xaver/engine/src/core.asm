@@ -277,6 +277,11 @@
         DISPLAY "XV: 1 (Xaver 1), 2 (Xaver II), 3 (Xaver III), 4 (Xaver III.1) or 5 (Xaver IV, in work)"
         ASSERT  0
         ENDIF
+; FUN0: the undo records begin at UNDO itself, so that the 40th stays below OVLU (vars.asm UNDO0; not with FUST, whose
+; records lie elsewhere). 0: as released.
+        IFNDEF FUN0
+        DEFINE FUN0 0
+        ENDIF
         IFNDEF FQS
         DEFINE FQS 1                    ; delta and defended-victim pruning in the quiescence (10 Dec 2026)
         ENDIF
@@ -807,6 +812,168 @@ PEQH    EQU 2
         ENDIF
         IF FUST && !(FTP && FPPX && FMK1 && FQS && FLMR && FOVL && (MACH = 2) && !FPBB)
         DISPLAY "FUST is written for Xaver III's options on the 128K (FTP, FPPX, FMK1, FQS, FLMR, FOVL, no FPBB)"
+        ASSERT  0
+        ENDIF
+; FZKP (24 Dec 2026): the key is kept by PLY and not copied for every move. A full-width node and an evasion node store
+; their key in ZKH once (ZKPUT); MAKE reads the parent's key there and writes the child's to ZK, so the undo record needs
+; no key and UNMAKE leaves ZK stale. Whoever reads ZK after a move was taken back fetches it first (ZKGET): TTSTO, the
+; root, and the second search of a reduced move. The null move's second NULLK only turns the side. Same tree; the
+; record is four words and the victim's instead of six.
+; FEVK: the evasions of a quiescence node are made by MAKE1: a key only when the clock stands at 3 or more (its argument
+; holds one ply further down: below an evasion there are captures and queening pushes only).
+        IFNDEF FZKP
+        DEFINE FZKP 0
+        ENDIF
+        IFNDEF FEVK
+        DEFINE FEVK 0
+        ENDIF
+; FKPM: a king move is tested before MAKE, with the king off its square, by the attack test ILLEG made after it. An
+; illegal one is never made (they were 18 % of all makes), a legal one is not tested again (ILLEGS). Castling stays with
+; ILLEG. Same moves searched in the same order, as with FEVF.
+        IFNDEF FKPM
+        DEFINE FKPM 0
+        ENDIF
+; FEVL: the same for every evasion: the piece is put on 'to' on the board alone, and ATTKD asks for the king. No move is
+; made in check but a legal one (and e.p.).
+        IFNDEF FEVL
+        DEFINE FEVL 0
+        ENDIF
+        IF FEVL && !FKPM
+        DISPLAY "FEVL extends FKPM"
+        ASSERT  0
+        ENDIF
+; FEV1: the static evaluation of a node at DEPTH 1 to 3 once, for reverse futility, the null move and futility.
+        IFNDEF FEV1
+        DEFINE FEV1 0
+        ENDIF
+; FMKV: MKCORE asks once whether the move captures; the piece arrives as the victim is read.
+        IFNDEF FMKV
+        DEFINE FMKV 0
+        ENDIF
+; FSGJ: the exchange's judges of a line's first piece reject what is neither of the two sliders with one compare; and SEE
+; stops before it looks for the next taker when even his taking would leave his side below zero (SEEX's callers read the
+; sign alone; SEE's number is no longer exact, so FCXS, which reads it, cannot be set).
+        IFNDEF FSGJ
+        DEFINE FSGJ 0
+        ENDIF
+        IF FSGJ && FCXS
+        DISPLAY "FSGJ: SEE gives the sign, FCXS reads the number"
+        ASSERT  0
+        ENDIF
+; FRIN: the attack test's six rays in line instead of six calls (needs FRI1). MVREST makes room in the gap before GCT.
+        IFNDEF FRIN
+        DEFINE FRIN 0
+        ENDIF
+; FGNQ: GEN's inner routines (every move, in check): a piece on no killer's square stores its quiet moves without the killer
+; tests (GEN writes the choice into ADDQ's first byte), a ray or a step asks the board alone (F88's sentinel 80h), and the
+; capture generator finds a captured slot (0CCh) by its sign.
+        IFNDEF FGNQ
+        DEFINE FGNQ 0
+        ENDIF
+; FNXF: the next move's step (SRNEXT) stands before the picker and runs on into it; the line test after a move (ILNK) writes
+; no ATBY.
+        IFNDEF FNXF
+        DEFINE FNXF 0
+        ENDIF
+; FSOD: the search loop asks the capture stage's bit itself. In the quiet stage no move is asked for SEEOD; in the capture
+; stage and for the table's move none is asked for futility: their order scores are 40h and more, or LEGAL is 0.
+        IFNDEF FSOD
+        DEFINE FSOD 0
+        ENDIF
+; FPK2: PICK scans in two loops: as long as no better entry has turned up nothing is stored, and the end of that loop is the
+; end of the pick, the best move being first already (six picks in ten). Needs FPKA.
+        IFNDEF FPK2
+        DEFINE FPK2 0
+        ENDIF
+; FPKA: PICK's scan keeps the best score in A and compares it with the list (cp (hl)).
+        IFNDEF FPKA
+        DEFINE FPKA 0
+        ENDIF
+; FCKR: a node in check keeps where the checker stands from its king (its place in DIRT and ATK), in its QSEV cell: no node
+; in check reads a stand pat. A move of another piece helps only on the line of the check (DIRT equal; a knight's is 0), so
+; EVF drops the others before it asks for attackers.
+        IFNDEF FCKR
+        DEFINE FCKR 0
+        ENDIF
+; FDP1: a move of a DEPTH 1 node goes to its quiescence child without the reduction's cells (LMRP, LMRNO): it is never
+; reduced, so nothing is searched again, and CHILD reads no reduction for it.
+        IFNDEF FDP1
+        DEFINE FDP1 0
+        ENDIF
+; FABR: no test of ABORT after each child: ENG_ABORT writes RET over the instruction behind 'ld hl,(ALPHA)' (SRABT), which
+; makes of it what SRRET is. THINK puts the instruction back.
+        IFNDEF FABR
+        DEFINE FABR 0
+        ENDIF
+; FRI1: the walks one file to the right or left step with INC L / DEC L.
+        IFNDEF FRI1
+        DEFINE FRI1 0
+        ENDIF
+; RSTEP n: HL one step along a ray (FRI1); clobbers A, or keeps it for the steps 1 and -1
+        MACRO   RSTEP n
+        IF FRI1 && n = 1
+        inc     l
+        ELSE
+        IF FRI1 && n = 0FFh
+        dec     l
+        ELSE
+        ld      a,l
+        add     a,n
+        ld      l,a
+        ENDIF
+        ENDIF
+        ENDM
+; FRI2: a step test two files from the one before it goes there by INC L or DEC L twice (L is still that square).
+        IFNDEF FRI2
+        DEFINE FRI2 0
+        ENDIF
+; HOP from, n: L = from + n. HOPR / HOPL from, n: the same, two files right or left of the square L holds
+        MACRO   HOP from, n
+        ld      a,from
+        add     a,n
+        ld      l,a
+        ENDM
+        MACRO   HOPR from, n
+        IF FRI2
+        inc     l
+        inc     l
+        ELSE
+        HOP     from, n
+        ENDIF
+        ENDM
+        MACRO   HOPL from, n
+        IF FRI2
+        dec     l
+        dec     l
+        ELSE
+        HOP     from, n
+        ENDIF
+        ENDM
+; FNDI: SEARCH counts its node itself; one test covers the clock point and an abort (ENG_ABORT clears the mask SRMSK, so
+; every later node takes the slow way and finds ABORT). THINK sets the mask again.
+        IFNDEF FNDI
+        DEFINE FNDI 0
+        ENDIF
+        IF FPOLL
+NDMASK  EQU 1Fh                         ; the clock is compared every NDMASK + 1 nodes
+        ELSE
+NDMASK  EQU 3Fh
+        ENDIF
+; FZMV: MAKE's key a byte at a time from memory to memory, both squares of the mover in one pass, the side's term as a
+; constant; a subroutine (ZKX) for the rarer terms. Same keys.
+        IFNDEF FZMV
+        DEFINE FZMV 0
+        ENDIF
+        IF FZMV && FUST && !FZKP
+        DISPLAY "FZMV on the 128K needs FZKP (FUST's MAKE stores the parent's key)"
+        ASSERT  0
+        ENDIF
+; FFLG: MAKE and UNMAKE ask once whether the move is a castling, e.p. or a promotion, not once for each.
+        IFNDEF FFLG
+        DEFINE FFLG 0
+        ENDIF
+        IF FZKP && !FUST
+        DISPLAY "FZKP is written for FUST's keys by PLY"
         ASSERT  0
         ENDIF
 ; FPMK: a quiet move at DEPTH 1 whose child would end on its stand pat is settled without making it (pmk.asm).

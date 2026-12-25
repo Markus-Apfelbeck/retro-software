@@ -56,7 +56,7 @@ INITT:
         ld      hl,(HISTP0 << 8) + 08h  ; HCUR: code 1's row (HCT's entry for no code)
         ld      (HCUR),hl
         ENDIF
-        ld      hl,UNDO
+        ld      hl,UNDO0
         ld      (UNDOP),hl
         ret
 I1DONE: DB      0                       ; 1 after INIT1 (0 in the file)
@@ -141,7 +141,7 @@ NEWPOS: call    CLRPOS
 NEWGM:  call    CALCSC
         ld      hl,0
         ld      (NPLY),hl
-        ld      hl,UNDO
+        ld      hl,UNDO0
         ld      (UNDOP),hl
         call    SNAPSV
         jp      KEYREC

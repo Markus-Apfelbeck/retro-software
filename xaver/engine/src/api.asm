@@ -549,7 +549,7 @@ ENG_LEGAL:
         ret     c
         push    hl
         call    MAKEC
-        ld      hl,UNDO                 ; a game move is final: undo records are only for the
+        ld      hl,UNDO0                ; a game move is final: undo records are only for the
         ld      (UNDOP),hl              ; search, so the stack starts empty again
         ld      hl,(NPLY)               ; GAME[NPLY] = from, to, flag
         ld      d,h
@@ -596,7 +596,7 @@ ENG_TAKEBACK:
         push    bc
         push    hl
         call    MAKEC
-        ld      hl,UNDO
+        ld      hl,UNDO0
         ld      (UNDOP),hl
         pop     hl
         inc     hl
@@ -881,9 +881,13 @@ NBCHK:  ld      a,(NODES+2)
         or      a
         sbc     hl,de
         ret     c
+        IF FNDI
+.over:  jp      ENG_ABORT
+        ELSE
 .over:  ld      a,1
         ld      (ABORT),a
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; ENG_STATE (0115h) - the game state
@@ -1080,8 +1084,18 @@ ENG_RESULT:
         ret
 ENG_ABORT:
         push    af
+        IF FABR
+        ASSERT  FNDI
+        ld      a,0C9h                  ; RET
+        ld      (SRABT),a
+        ELSE
         ld      a,1
+        ENDIF
         ld      (ABORT),a
+        IF FNDI
+        xor     a
+        ld      (SRMSK),a
+        ENDIF
         pop     af
         ret
 ENG_SETCB:
