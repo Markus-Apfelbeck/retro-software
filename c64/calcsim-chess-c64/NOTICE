@@ -1,4 +1,4 @@
-CalcSim Chess C64 2026.7: notice on its parts and their terms
+CalcSim Chess C64 2026.8: notice on its parts and their terms
 
 1. The program and the engine
 
@@ -28,6 +28,13 @@ CalcSim Chess C64 2026.7: notice on its parts and their terms
    black box. The tables the engine started from were Tomasz Michniewski's
    "Simplified Evaluation Function" values as published on the Chess
    Programming Wiki.
+
+   The network of LEO VIII (../../leo/net/m8-1c.net, and nnw.a and nnwt.a
+   in ../../leo/engine, written from it) is the project's own work, MIT.
+   It was trained on positions from games of the project's engines, against
+   each other and against other programs, labelled by
+   Stockfish 19 (GPL-3.0) and Rebel 17, both run as black boxes over UCI.
+   No code and no network of either is here, and neither was read.
 
 4. The key layout
 

@@ -29,8 +29,15 @@ INLC = 1
 FLMK = SCHEME = 2	; (LEO II item 1) the program's last move marked with corner brackets
 HBRKC = 5	; the hint's brackets (LEO II, "?"): green
 BRKC = 14	; their colour: light blue (red, purple, green and blue were compared on screen shots)
+!ifndef FQBOT { FQBOT = 0 }	; (LEO VIII, with FQIRQ) 1: the input line's sprites set in time for line 250
 DRWALL0	= LMKALL		; the whole screen without marks (new game, moves back or forward)
+!ifndef FSPQ { FSPQ = 0 }	; (LEO VIII, #5126) SPACE counts from the start of the program's turn, not only once the search runs (KPUT, c64/input.a)
+!ifndef FSPMV { FSPMV = 0 }	; (LEO VIII, speed) while the program thinks, "SPACE moves" stands in the key block and the input line's seven
+				; sprites are off: their data fetches took 1.9 % of the search's time
+!ifndef FQIRQ { FQIRQ = 0 }	; (LEO VIII, speed) two short interrupts a frame while no sprite is on the board, in place of three with busy waits
+!if FQIRQ { P13LINE = 243 } else {
 P13LINE = 246			; (LEO VI) the input line's raster interrupt: two lines later than the former 244, so its colour
+}
 				; stores fall into the ECM delay (two lines of busy waiting less a frame; see the interrupt)
 ; The panel's rows (columns 25-39). PANEL2 (LEO II item 2, project decision 10 Dec): clear blocks, each with its own
 ; paper: the title, Black's clock (and "+n"), Black's tray, the move list, the status ("Your move", "Thinking" with
@@ -106,7 +113,7 @@ NEWGAME	inc GAMENR
 	dex
 	bpl -
 	jsr DRWALL0
-	jsr SHOWIN
+!if FSPMV = 0 { jsr SHOWIN }
 
 ; ---------------------------------------------------------------- one move
 TURN	jsr GENLEG
@@ -132,7 +139,7 @@ TURN	jsr GENLEG
 ; could end a game on CalcSim Chess C64's word alone: a void. REPCNT itself counts right (earlier plies 0..NPLY-1, the game ends
 ; at 4 earlier = the 5th occurrence); the MSX port's second-occurrence draw has no counterpart here. Mate,
 ; stalemate and the dead-position test (material only) stay: none can be wrong.
-!if FNOGK & (1 - FARBEND) { !error "FNOGK needs FARBEND (the fivefold count reads GKEYS)" }
+!if FNOGK & (1 - FARBEND) & (1 - FZRC) { !error "FNOGK needs FARBEND or FZRC (the fivefold count reads GKEYS or, with FZRC, ZGK)" }
 !if FARBEND = 0 {
 	jsr REPCNT		; fivefold repetition (Art. 9.6.1)
 	cmp #4
@@ -174,6 +181,10 @@ FLAGNO
 	cmp STM
 	beq .prog
 	jsr DRAWSTAT		; (LEO II) "Your move" (or "Book, your move")
+!if FSPQ {
+	lda #0			; the visitor types: SPACE is a key again
+	sta THINKC
+}
 	jsr VISITOR
 	bcc +
 	jmp .made		; (long branch: the full-move clock hooks)
@@ -187,8 +198,16 @@ FLAGNO
 +	jsr DRWALL0
 	jmp TURN
 .prog	; think: the clock of the side to move runs
+!if FSPQ {
+	jsr SPCOL		; (#5126) from here on SPACE means "move now", one that waits included
+}
 	jsr DRAWSTAT		; (LEO II) "Thinking"; THIUPD adds the depth and the best move
+!if FSPMV {
+	lda #0			; the input line is off while the program thinks (VISITOR draws it again)
+	sta INMASK
+} else {
 	jsr SHOWIN
+}
 	jsr SETMODE		; MODE (frames) and DLIM from the level
 	jsr AVGSET		; (LEO V, FAVG) the 15 s level as an average (program/input.a)
 	jsr PRESET		; the move's time from the RETURN taken (T0S); FAVGCAP: APRE, ASLK0
@@ -205,8 +224,10 @@ FLAGNO
 	jsr STT0		; (LEO II) the statistics: the decision starts
 	jsr PONUSE		; the ponder search already thought on this position (a hit): its result
 	bcs .ponok
+!if FSPQ = 0 {
 	lda #1
 	sta THINKC		; SPACE: move now
+}
 	jsr THINK
 .ponok
 	lda AVGT		; (FAVGCAP) a ponder hit on the average level is a searched move too (RKIND 0)
@@ -220,7 +241,9 @@ FLAGNO
 	sta PRGDEP
 	jsr STACC		; (LEO II) the statistics: depth, nodes, time of this decision
 	lda #0
+!if FSPQ = 0 {		; (FSPQ: it stays set while the move is shown; a late SPACE is dropped)
 	sta THINKC
+}
 	sta CLKON
 	; find the chosen move in the legal list (RKIND: 0 search, 1 book, 2 only move)
 	jsr GENLEG
@@ -264,6 +287,10 @@ FLAGNO
 	jmp TURN
 
 ENDG1	sta GRES
+!if FSPQ {
+	lda #0
+	sta THINKC
+}
 	jsr SHOWIN
 	jsr DRAWSTAT
 	jsr STSHV		; (LEO II) the statistics in the move list's block (the overlay, program/stats.a)
@@ -1083,10 +1110,10 @@ DRAWLIST
 	lda T3			; shown when that ply has been made
 	cmp NPLY+1
 	bcc +
-	bne .lend
+	bne .lpast
 	lda T2
 	cmp NPLY
-	bcs .lend
+	bcs .lpast
 +	lda #PCOL
 	sta DCOL
 	jsr LSTNUM		; move number (1-999), right-aligned in 2 or 3 places (PANEL2: its "." falls under
@@ -1117,6 +1144,8 @@ DRAWLIST
 	cmp #PR_LIST + PR_LISTN
 	bne .lline
 .lend	jmp FRAMER
+!if LV >= 80 { .lpast = .lnext } else { .lpast = .lend }	; past the last move (LV 80, calcsim #5141): the rows below are written
+				; blank too, for the statistics may have stood there
 LSTNUM	lda LISTF		; the number LISTF + MVOFS
 	clc
 	adc MVOFS
@@ -1576,6 +1605,7 @@ DRAWCLK	lda STM			; (outside the search: STM is the side to move)
 ; searches for its side (THIUPD then shows the depth and the best move so far); "Your move", or "Book move" after a
 ; book move of the program, with the compute mode and pondering at the row's end (PANTAG). Main program only.
 DRAWSTAT
+!if FSPMV { jsr DRAWKEYS }
 	lda #PCOL
 	sta DCOL
 	lda #PR_STAT
@@ -1610,6 +1640,27 @@ DRAWSTAT
 	sta DROW
 	jsr PRSTR
 	jmp FRAMER
+!if FSPMV {
+; DRAWKEYS: the key block's second row: SPACE while the program thinks for its side (no other key works then), else the usual two keys
+DRAWKEYS
+	lda GRES
+	bne +
+	lda STM
+	cmp COMPS
+	bne +
+	lda #<SAUTO
+	ldx #>SAUTO
+	bne ++
++	lda #<(MKEYS + 16)
+	ldx #>(MKEYS + 16)
+++	sta P1
+	stx P1+1
+	lda #PCOL
+	sta DCOL
+	lda #PR_BOX + 1
+	sta DROW
+	jmp PRSTR
+}
 ; PANTAG: the status row's end: "1541" (columns 36-39) while the co-processor is on, else "pon" (37-39) while
 ; pondering (the words left of it end at column 34)
 PANTAG
@@ -1736,21 +1787,29 @@ SHOWIN	ldx #23
 -	sta INLINE,x
 	dex
 	bpl -
+!if FSPMV = 0 {
 	lda GRES
 	beq +
+}
 	ldx #0
 -	lda SGAMEOV,x
 	beq ++
 	sta INLINE,x
 	inx
 	bne -
+!if FSPMV = 0 {
 +	ldx #0
 -	lda SAUTO,x
 	beq ++
 	sta INLINE,x
 	inx
 	bne -
+}
+!if FSPMV = 0 {
 ++	jmp RENDIN
+} else {
+++
+}
 ; RENDIN: INLINE (24 screen codes) into the 8 input-line sprite blocks (3 characters per sprite, 8 rows)
 RENDIN	lda #0
 	sta T3			; character
@@ -1901,6 +1960,259 @@ PALNTSC	lda #0
 +	lda #50
 	sta RATE
 	rts
+!if FQIRQ {
+; ---------------------------------------------------------------- the interrupt (FQIRQ)
+; Two switches of the picture have to land between the last pixel of one raster line (cycle 55) and the first of the next (cycle 16):
+; after line 250 to ECM text, whose idle fetch is the white strip with the input line, and after line 50 back to the bitmap. The same
+; write clears RSEL, which must be 0 from line 248 to line 251, so that the bottom border stays open.
+; No sprite on the board (SHEN 0, so always while the program thinks): stages $80 (line 250) and $40 (line 50) only. The input line's
+; sprites keep their registers from the last stage 0; the interrupt starts on the line itself and the stage's own stores fill the
+; cycles up to the write, where the older handler polled $D012 for 3 to 5 lines, three times a frame.
+; A sprite on the board: stage $80 sees SHEN and hands over to stage 1 (line 12: the board's sprites), stage $40 to stage 0 (P13LINE: the
+; input line's sprites, then on into stage $80). A frame's work (VFRAMES, TIMER, keys, clock) is done once in either case.
+IRQ	pha
+	asl $d019		; (the read-modify-write acknowledges)
+	bit ISTAGE
+	bmi IRQBOT
+	bvc +
+	jmp IRQTOP
++	txa
+	pha
+	tya
+	pha
+	lda ISTAGE
+	beq +
+	jmp IRQSPR
++	; --- stage 0: the input line's sprites, from line 243 on (the cursor's last line is 242)
+!if FQBOT {
+	; (LEO VIII) from here to line 250 there are 7 lines, 441 cycles, 40 of them the bad line's; one loop for everything needs about 460. The constants without the loop: about 410.
+	; (A switch that comes after line 250 closes the bottom border; the next picture can then begin with a line in the footer's colour.)
+	lda #252
+	!for s, 0, 7 { sta $d001 + 2 * s }
+	lda #INLC
+	!for s, 0, 7 { sta $d027 + s }
+	ldy #7
+	ldx #14
+-	lda INLX,y
+	sta $d000,x
+	lda INPTR,y
+	sta SCRM + $3f8,y
+	dex
+	dex
+	dey
+	bpl -
+
+} else {
+	ldy #7
+	ldx #14
+-	lda INLX,y
+	sta $d000,x
+	lda #252
+	sta $d001,x
+	lda INPTR,y
+	sta SCRM + $3f8,y
+	lda #INLC
+	sta $d027,y
+	dex
+	dex
+	dey
+	bpl -
+}
+	lda #0
+	sta $d010
+	sta IDLEB
+	sta $d01b
+	sta $d017		; (the cursor's Y expansion: not for the input line)
+!if FQBOT {
+	lda #250		; line 250's interrupt comes in a loop of 3 cycles, as line 50's does in stage 3: the write below has to land behind the last pixel of line 250 and
+	sta $d012		; before line 251 begins (cycles 56 to 62), and a loop that asks $D012 comes in anywhere within 9
+	lda #$80
+	sta ISTAGE
+	inc IRQWT
+	cli
+-	jmp -
+} else {
+-	lda $d012
+	cmp #250
+	bcc -
+	pla			; line 250, cycle 5 to 13; with these the write below lands as it does from the interrupt
+	tay
+	pla
+	tax
+	pha
+	pla
+	pha
+	pla
+}
+	; --- stage $80: line 250, the write 30 cycles from here
+IRQBOT	lda INMASK		; (w4-disp135) only the input line's sprites with ink (the others show nothing)
+	sta $d015
+	lda #50			; next: line 50
+	sta $d012
+	lda #$40
+	sta ISTAGE
+	nop
+	nop
+	lda #$53
+	sta $d011
+!if FQBOT {
+	lda IRQWT
+	beq +
+	pla			; it came in stage 0's loop: its frame (A, P, PC) is dropped, stage 0 ends here
+	pla
+	pla
+	pla
+	lda #0
+	sta IRQWT
+	pla
+	tay
+	pla
+	tax
++
+}
+	lda SHEN
+	bne ++
+	inc VFRAMES
+	inc TIMER
+	bne +
+	inc TIMER+1
++
+-	lda ICLKP
+	bne IRQCLK
+	pla
+NMI	rti
+++	lda #12			; sprites on the board: line 12
+	sta $d012
+	lda #1
+	sta ISTAGE
+	bne -
+IRQCLK	txa			; the clock's text (about 36 lines, once a second) with the interrupt open
+	pha
+	tya
+	pha
+	ldx ICLKP
+	lda #0
+	sta ICLKP
+	dex
+	cli
+	jsr ICLK
+.out	pla
+	tay
+	pla
+	tax
+	pla
+	rti
+	; --- stage $40: line 50, the write 24 cycles from here
+IRQTOP	lda #$80		; next: line 250
+	sta ISTAGE
+	lda #250
+	sta $d012
+	pha			; (7 cycles)
+	pla
+	lda #$3b
+	sta $d011
+	lda IRQWT
+	bne IRQSPB		; it came in stage 3's loop
+	sta $dc00		; any key down at all? (all columns at once)
+	lda $dc01
+	and KLAST
+	sta $dc00		; ($ff when no key is down: the joystick is read behind it)
+	and $dc00
+	cmp #$ff
+	bne IRQKEY
+	lda JLAST
+	bne IRQKEY		; keyboard and joystick idle, now and before: nothing for KEYSCAN to do
+IRQSEC	lda CLKON		; the clock of the side to move
+	beq +
+	stx T0IRQ
+	tax
+	inc CLKSUB-1,x
+	lda CLKSUB-1,x
+	cmp RATE
+	bcs ++
+-	ldx T0IRQ
++	pla
+	rti
+++	lda #0
+	sta CLKSUB-1,x
+	stx ICLKP		; (w4-key) the clock's text later: ICLKP = 1 + the clock
+	dex
+	bne ++
+	inc CLKS
+	bne -
+	inc CLKS+1
+	bne -
+++	inc CLKS+2
+	bne -
+	inc CLKS+3
+	bne -
+IRQSPB	lda #P13LINE		; sprites on the board: stage 0 before the next line 250; this interrupt came in stage 3's loop:
+	sta $d012		; its frame (A, P, PC) is dropped, stage 3 ends here
+	pla
+	pla
+	pla
+	pla
+	lda #0
+	sta IRQWT
+	sta ISTAGE
+	beq IRQKE2
+IRQKEY	txa
+	pha
+	tya
+	pha
+IRQKE2	jsr KEYSCAN		; every frame (a release shorter than two frames is still seen)
+	pla
+	tay
+	pla
+	tax
+	jmp IRQSEC
+IRQSPR	lsr
+	beq ++
+	; --- stage 3: line 48: line 50's interrupt comes in a loop of 3 cycles, not in the program, whose instructions move it by up to 8:
+	; the cursor on the eighth rank takes 5 cycles at the end of line 50 and leaves no room for that
+	lda #50
+	sta $d012
+	lda #$40
+	sta ISTAGE
+	inc IRQWT
+	cli
+-	jmp -
+++	; --- stage 1: line 12, sprites 0-3 (gliding pieces, cursor) from the shadow registers
+	inc VFRAMES
+	inc TIMER
+	bne +
+	inc TIMER+1
++	ldx #3
+	ldy #6
+-	lda SPSX,x
+	sta $d000,y
+	lda SPSY,x
+	sta $d001,y
+	lda SHP,x
+	sta SCRM+$3f8,x
+	lda SHC,x
+	sta $d027,x
+	lda #PAPER
+	sta $d02b,x
+	dey
+	dey
+	dex
+	bpl -
+	lda SHMSB
+	and #$0f
+	sta $d010
+	lda SHYX		; the cursor (sprite 0) Y-expanded
+	sta $d017
+	lda SHEN
+	sta $d015
+	lda #48			; next: line 48
+	sta $d012
+	lda #3
+	sta ISTAGE
+	jmp .out
+IRQWT	!byte 0			; 1: stage 3 waits for line 50
+FILLROW				; (for tools/irqcost.py's interrupt ranges)
+} else {
 
 ; ---------------------------------------------------------------- the interrupt: two raster lines
 ; line 249: sprites to the input line, the bottom border stays open, at line 251 ECM text (white idle)
@@ -2066,6 +2378,7 @@ NMI	rti
 	sta ISTAGE
 	jmp .out
 FILLROW				; (style e: no fills; the label stays as a mark for the interrupt-cost measurements)
+}
 ICLK	; the clock X in the interrupt (its own pointers: ISRA, ISR0-ISR2)
 	lda P0
 	pha

@@ -26,6 +26,7 @@ MAINGO	= $080d			; the main program's entry: "jmp MAIN" right behind its BASIC l
 PTR	= $fb			; a zero-page pointer free for programs (BASIC and the KERNAL leave $FB-$FE alone)
 DST	= $fd			; the decoder's target pointer ($FD-$FE, free for programs like $FB-$FC)
 
+!ifndef LV { LV = 72 }		; the engine version of the program it loads: the title screen's name and sentence
 	* = $0801
 	!word +, 2026		; a BASIC line: 2026 SYS2061, so that RUN starts the code below
 	!byte $9e		; (the SYS token)
@@ -44,6 +45,13 @@ BOOT	lda #<LSCR		; the screen codes to $0400 (the screen BASIC shows)
 	ldx #>LCOL
 	ldy #$d8
 	jsr RLDEC
+!if LV >= 80 {
+	ldx #RELLEN - 1		; the release name, centred in row 2
+-	lda RELNAME, x
+	sta $0400 + 2 * 40 + (40 - RELLEN) / 2, x
+	dex
+	bpl -
+}
 	jsr ASKNAME		; (LEO II scores) the player's name, before anything loads
 	ldx #STAGE2END - STAGE2 - 1
 -	lda STAGE2LD, x		; STAGE2 is under 256 bytes: one indexed loop
@@ -136,13 +144,20 @@ ASKNAME	ldx #22
 NAMETO	= 4			; the wait for the first key, in steps of 256 jiffies (about 17 s)
 NAMEQ	!text "YOUR NAME? "
 NAMEQE
+; (2026.8) LV 80: the sentence of 2026.8, and row 2 free for the name in program/release.a.
 ; (2026.4) the title screen by the engine version: LV 72 (the default) "CHESS64 LEO VII.2"; LV 71 the 2026.3 screen
-!ifndef LV { LV = 72 }
-!if LV >= 72 {
+!if LV >= 80 {
+!source "program/loadscr-viii.a"
+!source "program/release.a"
+RELNAME
+!convtab scr { +relname }
+RELLEN	= * - RELNAME
+!if RELLEN > 40 { !error "the release name is wider than the screen" }
+} else { !if LV >= 72 {
 !source "program/loadscr.a"
 } else {
 !source "program/loadscr-vii1.a"
-}
+} }
 
 STAGE2LD
 !pseudopc $c000 {
