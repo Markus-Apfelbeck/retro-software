@@ -455,9 +455,17 @@ RAYD:   ld      l,c
 THRT:   ld      a,(MTO)
         ld      l,a
         ld      h,BRDH
+        IF FTHM
+        cpl
+        add     a,78h
+        ld      c,a                     ; C = 77h - the mover's square: and the victim's, that is the index
+        ld      a,(hl)
+        xor     8
+        ELSE
         add     a,78h
         ld      c,a                     ; C = the mover's square + 78h: less the victim's and 1, that is the index
         ld      a,(hl)
+        ENDIF
         or      0F0h
         ld      l,a
         ld      h,ATKH
@@ -469,7 +477,9 @@ THRT:   ld      a,(MTO)
         ld      d,PLISTH                ; DE = the last slot of the side to move
 .t0:    REPT    3
         ld      a,(de)
+        IF !FTHM
         cpl
+        ENDIF
         add     a,c
         ld      l,a
         ld      a,(hl)
@@ -492,14 +502,23 @@ THRT:   ld      a,(MTO)
         ld      a,(de)
         ld      l,a
         jr      nz,.at                  ; a pawn's, knight's or king's step: nothing between
+        IF FTHM
+        add     a,c                     ; a slider: walk from MTO by DIRT[victim - MTO + 77h]
+        ELSE
         sub     c                       ; a slider: walk from MTO by DIRT[victim - MTO + 77h]
         add     a,77h + 78h
+        ENDIF
         ld      l,a
         ld      h,DIRTH
         push    bc
         ld      b,(hl)                  ; B = the step
+        IF FTHM
+        ld      a,77h
+        sub     c
+        ELSE
         ld      a,c
         sub     78h
+        ENDIF
         ld      l,a
         ld      h,BRDH
         ld      a,(de)
@@ -526,8 +545,13 @@ THRT:   ld      a,(MTO)
         push    bc
         push    de
         ld      d,a
+        IF FTHM
+        ld      a,77h
+        sub     c
+        ELSE
         ld      a,c
         sub     78h
+        ENDIF
         ld      l,a
         ld      h,BRDH
         ld      a,(hl)                  ; the mover's

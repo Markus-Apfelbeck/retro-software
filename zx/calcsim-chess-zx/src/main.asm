@@ -122,6 +122,9 @@ C_INPUT   EQU 47h               ; the input line
 ; 224 bytes. The variables take the pages 56h and 57h, the game record the pages 50h-55h (RECAD).
 ;------------------------------------------------------------------------------
 HIDDEN    EQU 5000h                ; the bottom third's bitmap (rows 16-23); row 16 is bytes 00h-1Fh of each page
+        IFNDEF KEYONE
+        DEFINE KEYONE 0
+        ENDIF
         IF MODEL128
         ORG     5B00h                   ; the 128K: 5B00h-5FFFh, BASIC's until START takes the machine over
         ELSE
@@ -199,6 +202,9 @@ CLKBUF:   DS 16                 ; the clock line (IRQ)
 NUMBUF:   DS 8
 FENBUF:   DS 96
 ENAME:    DS 2                  ; the engine's name string (in the engine)
+        IF KEYONE
+KANY:     DS 1                  ; not 0: a key was down a frame ago (KROWS follows it)
+        ENDIF
 KROWS:    DS 8                  ; the half-rows as the last frame read them (1 = down), CAPS SHIFT's first
 KROW:     DS 2                  ; where the last key taken is in KROWS
         IF MODEL128
@@ -238,7 +244,7 @@ E_LIMIT   EQU 7
         ORG     PROGORG
         IF MODEL128
 ;------------------------------------------------------------------------------
-; START (the 128K): the paging tested, the variables and the strip cleared, the
+; START (the 128K): the paging tested, the network loaded, the variables and the strip cleared, the
 ; IM 2 entry written into every bank that can be at C000h, then the engine
 ; with banks 4 and 6 for its table (1 and 3 listed as spares: ENG_INIT's list).
 ;------------------------------------------------------------------------------
@@ -251,28 +257,6 @@ START:  di
         call    BANKA
         ld      a,C_FRAME & 7
         out     (0FEh),a                ; the frame's blue border, no sound
-        IFDEF RTIMG
-        ld      hl,0C000h               ; RTIMG KB of the engine's table sets (xaver rtb.asm), which the tape left in
-        ld      b,RTIMG                 ; bank 0, to bank 3; before the paging test writes to C000h. On a machine that
-.rt:    push    bc                      ; does not page this copies the block onto itself
-        ld      a,ZXRAM
-        call    BANKA
-        push    hl
-        ld      de,BSS                  ; through the variables' room, zeroed below
-        ld      bc,400h
-        ldir
-        pop     de
-        ld      a,ZXRAM + 3
-        call    BANKA
-        ld      hl,BSS
-        ld      bc,400h
-        ldir
-        ex      de,hl
-        pop     bc
-        djnz    .rt
-        ld      a,ZXRAM
-        call    BANKA
-        ENDIF
         ld      hl,0C000h               ; paging or not: a 48K, or a 128K that the menu's "48 BASIC" has locked,
         ld      (hl),55h                ; shows one RAM at C000h whatever 7FFDh says
         ld      a,ZXRAM + 1
@@ -295,7 +279,8 @@ START:  di
         ld      hl,T_NO128C
         call    PRATA
         halt                            ; (interrupts off: for good)
-.paged: xor     a
+.paged: call    NETLD                   ; the tape's last three blocks
+        xor     a
         ld      hl,BSS                  ; the variables zeroed (5B00h-5FFFh)
         ld      de,BSS + 1
         ld      bc,PROGORG - BSS - 1
@@ -350,10 +335,63 @@ START:  di
         ld      (ENAME),hl
         ld      hl,CBTHINK
         call    A_SETCB
-        jr      START2
+        jp      START2
         ASSERT  ZXIM2J - (ZXIM2 + 2) >= -128
 SEGL:   DB      ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3
 VBANKS: DB      ZXRAM + 0, ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3, ZXRAM + 7, 0
+
+; NETLD: the network to banks 1 and 3 and the value cache's code to bank 7, whose other bytes are zeroed, by the ROM's LD-BYTES [1] straight
+; from the tape. The blocks have no headers; a block's flag byte is its bank, so after a tape error, or with the tape at the wrong place, the
+; ROM passes over every other block, and winding back is enough. BASIC's variables must still stand: LD-BYTES returns through SA/LD-RET, which
+; restores the border from BORDCR, ends with EI, and with SPACE held stops in BASIC as LOAD does.
+; [1] Logan and O'Hara, The Complete Spectrum ROM Disassembly, Melbourne House, 1983, 0556h and 053Fh.
+LDBYTES EQU     0556h
+NETLD:  ld      a,ZXRAM + 7
+        call    BANKA
+        ld      hl,0C000h
+        ld      de,0C001h
+        ld      bc,3FFFh
+        ld      (hl),l
+        ldir
+        call    CLS
+        ld      bc,0800h
+        ld      hl,T_LOADN
+        ld      e,C_TEXT
+        call    PRATA
+        ld      hl,NETBLK
+.block: ld      a,(hl)
+        or      a
+        ret     z
+        push    hl
+        add     a,ZXRAM
+        call    BANKA
+        inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)                  ; DE = the length
+        inc     hl
+        ld      b,(hl)
+        ld      c,0                     ; BC = the address
+.again: push    bc
+        push    de
+        push    bc
+        pop     ix
+        ld      a,(BANKSH)
+        sub     ZXRAM                   ; the flag byte
+        scf
+        call    LDBYTES
+        di
+        pop     de
+        pop     bc
+        jr      nc,.again
+        pop     hl
+        ld      de,4
+        add     hl,de
+        jr      .block
+NETBLK: DB      1, 00h, 40h, 0C0h       ; bank, length (2), the address's high byte
+        DB      3, 00h, 40h, 0C0h
+        DB      7, LOW B7LEN, HIGH B7LEN, 0C5h
+        DB      0
 
 ; BANKA: A = 7FFDh's value (ZXRAM + bank), BANKSH first (the IRQ's ABORTX restores the bank from it). Keeps all
 ; but nothing: A and the flags as they were.
@@ -646,6 +684,7 @@ HMS:    ld      bc,3600
 ; down. The codes: the ASCII character (lower case; with CAPS SHIFT upper case), 0Dh ENTER, 20h SPACE, 08h-0Bh the
 ; cursor keys (CAPS SHIFT 5-8: left, down, up, right), 0Ch DELETE (CAPS SHIFT 0), '?' (SYMBOL SHIFT C).
 ; SPACE while the engine thinks stops it (ENG_ABORT) instead of being queued.
+; KEYONE (the 128K): a frame without a key, the usual one in a search, costs one read of all half-rows, not eight.
 ;==============================================================================
 K_LEFT    EQU 08h
 K_RIGHT   EQU 09h
@@ -665,7 +704,26 @@ KMAP:   DB      0, "zxcv"               ; FEFE: CAPS SHIFT, Z, X, C, V
         DB      " ", 1, "mnb"           ; 7FFE: SPACE, SYMBOL SHIFT, M, N, B
 
         ASSERT  HIGH KMAP = HIGH (KMAP + 40)
-KSCAN:  ld      hl,KROWS
+KSCAN:
+        IF KEYONE
+        xor     a                       ; all half-rows in one read: is any key down at all?
+        in      a,(0FEh)
+        or      0E0h
+        inc     a
+        ld      hl,KANY
+        jr      nz,.any
+        or      (hl)
+        ret     z                       ; none, and none a frame ago: most frames of a search
+        ld      b,9                     ; the last one has gone up: KANY and KROWS as a whole scan would leave them
+.none:  ld      (hl),0
+        inc     hl
+        djnz    .none
+        ret
+.any:   ld      (hl),a
+        inc     hl                      ; KROWS
+        ELSE
+        ld      hl,KROWS
+        ENDIF
         ld      de,KMAP
         ld      bc,0FEFEh
 .row:   in      a,(c)

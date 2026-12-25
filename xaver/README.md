@@ -47,6 +47,7 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `zx128iv.bin`, `zx128iv.img` | `-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1` | Xaver IV, ZX Spectrum 128K, the table in banks 4 and 6; its table sets and their routine for bank 3 | CalcSim Chess ZX Spectrum 128K 2026.3 |
 | `zx128ive.bin`, `zx128ive.img` | the same and `-DFTTE=1` | the same with the cure of calcsim #4710 (an empty table slot is never found) | CalcSim Chess ZX Spectrum 128K 2026.4 |
 | `zx128ivs.bin`, `zx128ivs.img` | the same, the speed options and `-DFZKP=1` | the same tree in 9.7 % fewer T-states a node | CalcSim Chess ZX Spectrum 128K 2026.5 |
+| `zx128n.bin`, `zx128n.net`, `zx128n.b7` | `-DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1`, the speed options and `NET` in `build.sh` | Xaver V NN32, ZX Spectrum 128K: a network of 32 sums for each side (`data/zx128-net32.zn`) in the evaluation's place; the network for banks 1 and 3; the code of the value store for bank 7 | CalcSim Chess ZX Spectrum 128K 2026.6 |
 | `t100.bin` | `-DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1` | Xaver III.1, Toshiba T100 and Pasopia PA7010, a table of 2,048 entries whose empty slots are never found (calcsim #4710) | CalcSim Chess T100 2026.1 revision 3 |
 | `t100r2.bin` | `-DMACH=3 -DXV=4 -DFTTOB=1` | Xaver III.1, Toshiba T100 and Pasopia PA7010, a table of 2,048 entries | CalcSim Chess T100 2026.1, 2026.1 revision 2 |
 

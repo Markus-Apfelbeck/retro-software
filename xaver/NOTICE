@@ -19,3 +19,11 @@ Xaver, the Z80 chess engine: notice on its parts and their terms
    C64's tuned tables (the project's own work, MIT); pst-t0.asm holds Tomasz
    Michniewski's "Simplified Evaluation Function" values as published on the
    Chess Programming Wiki.
+
+4. The network of Xaver V NN32
+
+   engine/data/zx128-net32.zn is the project's own work, MIT. It was trained
+   on positions from games of the project's engines, against each other and
+   against other programs, labelled by Stockfish 19 (GPL-3.0) and Rebel 17,
+   both run as black boxes over UCI. No code and no network of either is
+   here, and neither was read.

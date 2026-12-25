@@ -143,6 +143,46 @@ VTINIT: ld      hl,VT
         ld      bc,1000h-1
         ld      (hl),0
         ldir
+        IF FNOV
+        ld      hl,PHWT                 ; FNOV: no value tables; the code that takes their place
+        ld      de,PHW
+        ld      bc,8
+        ldir
+        ld      hl,OVNT
+        ld      a,OVNN
+.nv:    ex      af,af'
+        ld      c,(hl)
+        inc     hl
+        ld      b,(hl)
+        inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      a,(hl)
+        inc     hl
+        push    hl
+        ld      h,(hl)
+        ld      l,a
+        ldir
+        pop     hl
+        inc     hl
+        ex      af,af'
+        dec     a
+        jr      nz,.nv
+        ret
+; how long, to where, from where
+OVNT:   DW      OVN1E - OVN1S, OVN1S, ZB2 + 0D00h, OVN2E - OVN2S, OVN2S, ZB2 + 0E80h, OVN3E - OVN3S, OVN3S, ZB2 + 100h
+        DW      OVN4E - OVN4S, OVN4S, ZB2 + 200h, OVN5E - OVN5S, OVN5S, ZB2 + 300h, OVN6E - OVN6S, OVN6S, ZB2 + 900h
+        DW      OVN7E - OVN7S, OVN7S, ZB2 + 0A00h
+        IF FNET = 2
+        DW      OVN8E - OVN8S, OVN8S, ZB2 + 0B00h, OVN9E - OVN9S, OVN9S, ZB2 + 800h, OVN10E - OVN10S, OVN10S, ZB2 + 880h
+        IF NCACH
+        DW      OVN11E - OVN11S, OVN11S, OVL0FREE, OVN12E - OVN12S, OVN12S, OVLCPE
+        ENDIF
+        ENDIF
+OVNN    EQU     ($ - OVNT) / 6
+        ELSE
         ld      a,VTH                   ; the middle-game set (or the only one)
         ld      hl,PSTIX
         IF FTP
@@ -195,6 +235,7 @@ VTSET:  ld      (VTPB),a
         cp      16
         jr      nz,.code
         ret
+        ENDIF
 
         I1END 2
 

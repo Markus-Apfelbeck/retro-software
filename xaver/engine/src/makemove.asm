@@ -471,7 +471,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (UNDOP),hl
         ex      de,hl
         ld      hl,CASTL
-        REPT    UNDLEN
+        REPT    UNDLEN + 4 * ((FNET + 1) / 2)
         ldi
         ENDR
         exx
@@ -599,6 +599,30 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      (hl),0
         ENDIF
         ENDIF
+        IF FNET
+        ld      a,iyh                   ; FNET: only the phase loses the victim's weight
+        and     7
+        or      PHWL
+        ld      l,a
+        ld      h,PHWH
+        ld      a,(PHASE)
+        sub     (hl)
+        ld      (PHASE),a
+        IF FNET = 2
+        ld      a,iyh                   ; and the value handed on
+        add     a,a
+        add     a,LOW NWORTH
+        ld      l,a
+        ld      h,HIGH NWORTH
+        ld      a,(VAL)
+        add     a,(hl)
+        ld      (VAL),a
+        inc     l
+        ld      a,(VAL + 1)
+        adc     a,(hl)
+        ld      (VAL + 1),a
+        ENDIF
+        ELSE
         IF FVD8
         ld      de,(SCORE)
         ENDIF
@@ -637,6 +661,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         call    VTSUB
         ld      (SCORE2),de
         ENDIF
+        ENDIF
         IF !(FMKV && FUST)
         jr      .mk6
 .mk5:   ld      a,ixh                   ; a quiet move: pawn 0, else + 1
@@ -664,6 +689,24 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ENDIF
         ENDIF
 .mk6:
+        IF FNET
+        ld      a,ixl
+        and     7
+        jr      z,.v17
+        or      PHWL                    ; a promotion: the phase gains the new piece's weight
+        ld      l,a
+        ld      h,PHWH
+        ld      a,(PHASE)
+        add     a,(hl)
+        ld      (PHASE),a
+        IF FNET = 2
+        ld      a,HIGH VASK             ; the network is asked next
+        ld      (VAL + 1),a
+        ENDIF
+.v17:   ld      a,ixl
+        ld      l,a                     ; L = the flag
+        ret
+        ELSE
         IF FVD8
 ; FVD8: the mover's material is in both of his values, so the change of a score is the difference of two table
 ; bytes. Over every move that comes here it fits one signed byte: at most 84 with the built-in tables. Nothing checks
@@ -922,6 +965,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      l,a                     ; L = the flag (phase C reads its bit 5)
         ENDIF
         ret
+        ENDIF
         ENDIF
 
 .ep:    xor     c                       ; en passant: the victim stands on
@@ -1471,6 +1515,42 @@ PBUN:   ld      h,BRDH
 ; [1] Chess Programming Wiki, "Tapered Eval",
 ;     https://www.chessprogramming.org/Tapered_Eval
 ;------------------------------------------------------------------------------
+        IF FNET = 2
+        INCLUDE "netev.asm"
+        ELSE
+EVALQ   EQU     EVAL                    ; (one evaluation for every caller; netev.asm tells them apart)
+EVALC   EQU     EVAL
+EVALD   EQU     EVAL
+EVALN   EQU     EVAL
+        IF FNET
+EVAL:   ld      a,(PHASE)
+        cp      3
+        jr      nc,EVNET
+        ld      c,a                     ; FDEAD's rule, as below
+        ld      a,(EPCN+1)
+        ld      b,a
+        ld      a,(EPCN+9)
+        or      b
+        jr      nz,EVNET
+        ld      a,c
+        cp      2
+        jr      c,.dead
+        ld      a,(EPCN+2)
+        ld      b,a
+        ld      a,(EPCN+10)
+        or      b
+        cp      2
+        jr      nz,EVNET
+.dead:  ld      hl,8000h
+        ret
+        ENDIF
+        ENDIF
+        IF FNET
+EVNET:  ld      a,(ENDG)                ; DE = the network's value for White; the mop-up stays beside it: without it the
+        cp      80h                     ; network's games of K + Q and K + R v K end in fifty-move draws
+        call    z,MUEV
+        jr      EVHM
+        ELSE
 EVAL:
         IF FKEV
         ld      hl,(SCORE)              ; (FKEV) the kings' table values are in SCORE and SCORE2
@@ -1576,6 +1656,7 @@ EVALX:                                  ; (FPMK enters here with HL = mg, DE = e
         ENDIF
         ex      de,hl                   ; HL = eg
 .q8:    ex      de,hl                   ; DE = RV, white's view
+EVNET:                                  ; (FNET's engine has the network's value here)
         ld      a,(ENDG)                ; the end-game terms (ENDG still from SETEND; the 6510's PPMG 0
         cp      80h                     ; order: PPEV1, then MUEV; both are sums)
         jr      nz,EVHM
@@ -1586,6 +1667,7 @@ EVALX:                                  ; (FPMK enters here with HL = mg, DE = e
         call    MUEV                    ; FMU: the mop-up
         ENDIF
         jr      EVHM
+        ENDIF
         ELSE
 ; EVAL without FTP: the untapered evaluation (the note before IF FTP above):
 ; SCORE plus the two kings' table values for ENDG's phase, from the side to
@@ -2508,6 +2590,7 @@ EPK2V   EQU     EPK2
 EPK2V   EQU     8                       ; (LEO III: -DEPK2=2)
         ENDIF
         ASSERT  6 * EPK1V + 14 * EPK2V < 256
+        MACRO   MUEVB
 MUEV:   ld      h,EPCNH
         ld      l,EPCNL+1               ; white's pawns
         ld      a,(hl)
@@ -2572,6 +2655,8 @@ MUEV:   ld      h,EPCNH
         ret     nc
         dec     d
         ret
+        ENDM
+        MACRO   MUMATB
 ; MUMAT: A = 3 (N + B) + 5 R + 9 Q of the colour whose counts start at L
 ; (EPCNL or EPCNL + 8; H = EPCNH). 8 bits: the counts are small. Clobbers B, L.
 MUMAT:  inc     l
@@ -2626,6 +2711,8 @@ MUCAN:  ld      a,l
         ret     z
 .cy:    scf
         ret
+        ENDM
+        MACRO   MUBONB
 ; MUBON: A = the mop-up bonus for the weak king on square A (0x88) and the
 ; strong king on square B: MUT1[centre distance] + MUT2[the kings' distance].
 ; Clobbers B, C, H, L.
@@ -2700,6 +2787,12 @@ MUT2:
         DUP     15, I
         DB      ((14 - I) * EPK2V) & 0FFh
         EDUP
+        ENDM
+        IF !FNOV                        ; (FNOV: in ovl.asm)
+        MUEVB
+        MUMATB
+        MUBONB
+        ENDIF
         ENDIF
 
 ;------------------------------------------------------------------------------

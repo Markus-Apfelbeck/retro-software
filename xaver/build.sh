@@ -28,6 +28,9 @@
 #                        depth planes in banks 4 and 6): the 128K tape 2026.4; zx128ive.img, its tables, equals zx128iv.img
 #   zx128ivs zx128ivs.bin zx128ive and the speed options (SPEED below, FZKP): the same tree in 9.7 % fewer T-states a node: CalcSim
 #                        Chess ZX Spectrum 2026.5's 128K tape; zx128ivs.img, its tables, equals zx128iv.img
+#   zx128n   zx128n.bin  MACH 2, XV 5, FNET 2: Xaver V on the 128K, whose values are a network's (32 sums a side): CalcSim Chess ZX
+#                        Spectrum 2026.6's 128K tape; zx128n.net, the network for RAM banks 1 and 3; zx128n.b7, the code
+#                        of the value cache for bank 7 at C500h
 #   zx48ivs  zx48ivs.bin zx48ivc and the speed options, FUN0 1 (calcsim #5127: the 40th undo record off the code beside it):
 #                        2026.5's 48K tape and cartridge
 #   t100r2   t100r2.bin  MACH 3, XV 4, FTTOB 1: the engine of CalcSim Chess T100 2026.1 and its revision 2, for its signature
@@ -62,11 +65,21 @@ profile() {
         echo "BUILD FAILED: core.asm $*"; exit 1
     fi
     [ "$f" = core.bin ] || mv build/core.bin "build/$f"
+    case "$*" in *-DNCACH=1*)                       # the network's banks and the value cache's code for bank 7
+        mv build/core.b7 "build/$b.b7"
+        python3 -B tools/netbanks.py data/zx128-net32.zn "build/$b.net" || exit 1
+        for x in b7 net; do
+            want=$(awk -v f="$b.$x" '$2 == f {print $1}' SIGNATURES); got=$(sha "build/$b.$x")
+            [ "$want" = "$got" ] || { echo "engine signature MISMATCH: $b.$x $got (want ${want:-none})"; exit 1; }
+            echo "engine signature OK: $b.$x $got"
+        done;;
+    esac
     want=$(awk -v f="$f" '$2 == f {print $1}' SIGNATURES)
     got=$(sha "build/$f")
     if [ "$want" = "$got" ]; then echo "engine signature OK: $f $got"
     else echo "engine signature MISMATCH: $f $got (want ${want:-none})"; exit 1; fi
-    case "$*" in *-DXV=5*)
+    case "$*" in *-DFNET=2*) ;;                     # (no value tables: nothing for stepbound.py to bound)
+    *-DXV=5*)
         case "$*" in
         *-DFRTB=1*)                                 # the tables and the routine that fills them, for the machine's bank 3
             python3 -B tools/rtimage.py src "build/$b.sym" data/rtlean2.txt "build/$b.img" || exit 1
@@ -84,6 +97,10 @@ profile() {
 
 # the speed options of 2026.5, each a shorter way to the same tree (core.asm)
 SPEED="-DFEVK=1 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -DFPKA=1 -DFRI1=1 -DFDP1=1 -DFABR=1 -DFCKR=1 -DFPK2=1 -DFSOD=1 -DFNXF=1 -DFRI2=1 -DFGNQ=1 -DFRIN=1 -DFSGJ=1"
+
+# the network's engine on the ZX Spectrum 128K (netev.asm, xnetzx.asm, ncache.asm; data/zx128-net32.zn, 32 sums a side)
+NET="-DFNET=2 -DNSUM=32 -DNSCAL=41 -DFBKR=1 -DFASTC=1 -DNCACH=1"
+
 profile xaver1.bin -DXV=1
 profile xaver2.bin -DXV=2
 profile xaver3.bin -DXV=3
@@ -99,6 +116,7 @@ profile zx128iv.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 --lst=../build/zx
 profile zx128ive.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 --lst=../build/zx128ive.lst
 profile zx48ivs.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1 $SPEED -DFUN0=1 --lst=../build/zx48ivs.lst
 profile zx128ivs.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 $SPEED -DFZKP=1 --lst=../build/zx128ivs.lst
+profile zx128n.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1 $SPEED -DFTHM=1 -DFZKP=0 -DFUN0=1 $NET --lst=../build/zx128n.lst
 profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst

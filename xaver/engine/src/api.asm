@@ -155,6 +155,9 @@ ENG_INIT:
         ld      de,ESEGL
         ld      hl,ANAME
         ret
+        IF FNET = 2 && MACH = 2
+ANAME:  DB      "Xaver V", 0                    ; the network's engine
+        ELSE
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
         IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && (!FSEEO || (FAKK && FSEG && FCKD && (FAVD || MACH) && (FKPS || MACH)))
         IF FPPX && FPPF && FPPL && FPPS && FKEV && FEVI && FMK1 && FGCU && FGCJ && FSEU && F88 && FATK && FTHV && FEVF && FOVL
@@ -190,6 +193,7 @@ ANAME:  DB      "CHESSMSX-2026 LEO IV+", 0      ; 2026.1: LEO IV + SEE + mop (re
 ANAME:  DB      "CHESSMSX-2026 LEO III", 0      ; the whole LEO III set
         ELSE
 ANAME:  DB      "CHESSMSX-2026 C5", 0           ; any other feature set
+        ENDIF
         ENDIF
         ENDIF
         ENDIF

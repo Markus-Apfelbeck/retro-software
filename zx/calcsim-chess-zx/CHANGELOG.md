@@ -1,5 +1,54 @@
 # Changelog
 
+## 2026.6, 25 Dec 2026: the 128K tape, with the engine Xaver V NN32 and its neural network
+
+The 128K tape `../images/calcsim-chess-zx128-2026.6.tap` (sha256 1917a066d12f...) replaces 2026.5. The 48K tape and the
+Interface 2 cartridge stay 2026.5. Keys, levels, board and analysis strip are 2026.5's.
+
+- **Engine Xaver V NN32.** A small neural network judges the positions in place of the piece-square tables and the other
+  hand-set terms. NN32 stands for its 32 sums for each side. The network takes RAM banks 1
+  and 3 (32 KB), and 2,048 values already computed are kept in bank 7. The search, the transposition table and the time
+  manager are 2026.5's. A king alone against mating material is still judged by rule.
+- **Where the network comes from.** It was trained on positions from games of the project's engines, against each other
+  and against other programs, labelled by **Stockfish 19** and **Rebel 17**, both run as programs. No code and no network of
+  another program was read or is in this one. The network file is `../../xaver/engine/data/zx128-net32.zn`, under the MIT License.
+- **Strength against Quirkafleeg 128K 1.2**, registered before the first game: **70.6 % of 977 scored games (+649 =82 -246)**, 95 %
+  interval 67.7 to 73.1 %, over the 477 lines with both games scored. Both programs as shipped, Quirkafleeg with its own
+  opening book, CalcSim Chess without one, pondering off, AVG10 on both, two emulated ZX Spectrum 128s, 500 opening lines of
+  12 half-moves with both colours. 23 of the 1,000 games stopped at Quirkafleeg's limit of 250 half-moves and were not scored;
+  CalcSim Chess was ahead in material in 14 of them, level in 1 and behind in 8. With each counted as a draw the score is 70.2 %.
+  None of the 500 lines starts from a position in the network's training data; in 3 the position one half-move before the start is there with the
+  colours exchanged, and without them it is 70.5 % of 971 games, 67.6 to 73.0 %.
+  The tape that played (sha256 a88b32bc8213...) differs from the released one in the title page only, which then said "Xaver V":
+  12 bytes there and the addresses of two calls. Engine, network and store are the same bytes; in 20 of the match's games, replayed with the
+  recorded replies, the released tape made the recorded move 1,097 times in 1,098. The tape that played makes the one other move too
+  when the first key comes 0.007 s later.
+  2026.5 scored 59.2 % on other lines (its interval: over the 459
+  lines with both games scored); the difference between the two matches is not a measured gain.
+- **Strength against 2026.5**, engine against engine on the emulated machine, 10 s a move, no book: 65.1 % of 500 games (+303 =45 -152),
+  +108.3 Elo, 95 % interval +78.5 to +139.8. This engine did not have the store in bank 7 yet; it searches the same trees in
+  slightly more time. Three of the 250 opening lines start from, or one half-move after, a position the network was trained on; without them it is
+  64.9 % of 494 games, +106.6 Elo, +76.7 to +138.2. Without two more, whose position is there with the colours exchanged, it is
+  65.1 % of 490 games, +108.3 Elo, +78.3 to +140.0. It is self-play, which says little about other opponents.
+- **Known weakness: men still at home.** The network was trained on few positions in which one side is far ahead while most men
+  stand on their first squares, and it values such men too low there. With White to move in
+  `rnbqkbnr/P1ppppp1/8/7p/8/8/1PPPPPPP/RNBQKBNR` the engine plays Nc3 instead of a7xb8=Q, up to 20,000 nodes; 2026.5 takes the
+  knight within 300. A second network, trained against this, was right there but not shown stronger in games: 49.4 % of 4,000
+  against this one at 10 s a move, -4.4 Elo [-14.3, +5.5]. So this one stays.
+- **End games.** King and queen, king and rook, and king and two bishops against a king were mated in 40 of 40 positions each. King, bishop and
+  knight against a king was mated in 1 of 40 (2026.5's evaluation: 3 of 40): the program does not know this mate. In won pawn and rook
+  endings it won 52 of 60 with rook and pawn against rook, 56 of 60 with pawn against pawn and 58 of 60 with two pawns against one;
+  2026.5's evaluation won 53, 59 and 58.
+- **Fewer nodes, longer loading.** A node takes 13,099 T-states on 149 positions from games (3,000 nodes each), against 10,248 for 2026.5
+  there. The tape has 56.9 KB instead of 32.9 KB and takes about six minutes at the ROM's speed. Its last three blocks have
+  no headers: the program loads them itself.
+- **Not measured:** other time controls; other opponents; a real Spectrum. Every test ran in emulation.
+- **Gates on these bytes:** the trees of the network's reference model on 149 positions and 8 deep ones, node for node; stops at every step of the
+  search's set-up (3,030 by key, 410 by the clock, all right); the same search from memory filled at random as from empty memory;
+  the table's banks filled before loading; the network's banks as built after loading; pictures after every kind of move; 2,220 command
+  lines in finished games, 64 early shift releases, 20 overlapping pairs and 17 moves typed with such a pair; every key given to the repetition
+  test right and no repetition missed in 24 searches of 1,024 nodes, half with each colour to move.
+
 ## 2026.5, 25 Dec 2026: the same chess in less time, on both tapes and the cartridge
 
 The images `../images/calcsim-chess-zx-2026.5.tap` (48K, sha256 0d3852d75509...), `calcsim-chess-zx128-2026.5.tap` (128K,

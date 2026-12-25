@@ -158,7 +158,7 @@ SEARCH: call    NODEC
         or      a
         jr      nz,.rf9
         IF FEV1
-        call    EVAL                    ; FEV1: once for the three tests that ask (null move and futility below)
+        call    EVALD                    ; FEV1: once for the three tests that ask (null move and futility below)
         ld      (.evc),hl
         ENDIF
         IF FEV1
@@ -188,7 +188,7 @@ SEARCH: call    NODEC
 .rf1:   add     hl,de
         djnz    .rf1
         ELSE
-        call    EVAL                    ; HL = static eval
+        call    EVALD                    ; HL = static eval
         ld      a,(DEPTH)
         add     a,a
         add     a,RFPMT & 0FFh
@@ -292,9 +292,9 @@ SEARCH: call    NODEC
         ld      a,(DEPTH)
         cp      4
         ld      hl,(.evc)              ; (not in check here: DEPTH 2 and 3 have it)
-        call    nc,EVAL
+        call    nc,EVALN
         ELSE
-        call    EVAL
+        call    EVALN
         ENDIF
         ld      de,(BETA)
         or      a
@@ -357,7 +357,7 @@ SEARCH: call    NODEC
         IF FEV1
         ld      hl,(.evc)              ; (DEPTH 1: no null move came between)
         ELSE
-        call    EVAL
+        call    EVALD
         ENDIF
         ld      de,150                  ; margin: 1.5 pawns
         add     hl,de
@@ -442,7 +442,7 @@ QS:
         jp      SRGEN                   ; (QSTG is 0: every move)
 QSN:
         ENDIF
-        call    EVAL                    ; stand pat
+        call    EVALQ                    ; stand pat
         ex      de,hl
         ld      hl,(BETA)
         ld      a,e
@@ -918,7 +918,7 @@ CHILD1: ld      a,(HMC)                 ; the same for a move of DEPTH 1, never 
         call    CHKQ
         or      a
         jr      nz,CH0NO
-.c2:    call    EVAL
+.c2:    call    EVALC
         ld      (CH0E),hl
         ld      de,(ALPHA)
         add     hl,de                   ; CY: eval >= -ALPHA
@@ -2027,6 +2027,9 @@ THINK:
         ret
 .tk1:   call    BOOK
         ret     nz
+        ENDIF
+        IF FNET = 2
+        call    NSTART
         ENDIF
         ld      a,1
         ld      (CDEP),a
