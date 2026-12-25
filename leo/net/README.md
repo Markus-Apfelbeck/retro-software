@@ -38,5 +38,5 @@ measured in games stands in `../../c64/calcsim-chess-c64/CHANGELOG.md`.
 
 ## From the file to the program
 
-`python3 netsrc.py m8-1c.net ../engine` writes `../engine/nnw.a` and `../engine/nnwt.a`, the network as assembler
-sources. The build of CalcSim Chess C64 does the same and compares. The head of `netsrc.py` describes the file's format.
+`python3 netsrc.py m8-1c.net ../engine` writes `../engine/nnw.a`, `../engine/nnw128.a` (the C128's places) and
+`../engine/nnwt.a`, the network as assembler sources. The builds of CalcSim Chess C64 and C128 do the same and compare. The head of `netsrc.py` describes the file's format.

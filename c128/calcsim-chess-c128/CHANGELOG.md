@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026.3, 25 Dec 2026: engine LEO VIII NN8
+
+- **A small neural network judges the position**, the one of CalcSim Chess C64 2026.8 (`../../leo/net`): 8 sums for each side,
+  6,144 weights of one byte, no multiplication. The rest of the evaluation (material and, in end games, passed pawns and
+  mop-up) and the rules of the search are that program's as well.
+- **Measured against 2026.2** (engine LEO VII.2): 68.12 % [66.17, 70.03] in 2,000 games (+1,231 =263 -506), +132 Elo
+  [+117, +147], 95 % intervals. 1,000 opening lines of 8 moves a side, each with both colours, about 10 s a move as on level
+  3, books off; conditions registered before the first game, the score read once. It was engine against engine in a test
+  program that models the C128's processor and memory, not the finished program with its screen and keyboard. It says nothing
+  about other programs or other levels.
+- **The engine is faster, with the same tree:** sixteen steps in `../../leo/engine` that the C64's match form does not have
+  (`core.a` names them).
+- **The disk holds one packed program** and its unpacker, because the engine is 8,704 bytes longer than before. In the VICE
+  emulator the board appears about 18 seconds after power-on with a 1571 and about 72 with a 1541 (2026.2: 19 and 71).
+- **Repaired:** the move typed after SPACE ("move now") was refused as "NOT A LEGAL MOVE", because the space stood in front of
+  it. 2026.1 and 2026.2 have this fault; there the move is taken when it is typed again.
+- Nothing else in the program changes: the board, the keys, the levels and the opening book are 2026.2's. The sources still
+  give 2026.2 and 2026.1 byte for byte (`build.sh`, step 8), and their disks stay in `../images`.
+- **Known limit:** levels 5 and 6 show "1 MIN" and "3 MIN" on the screen, but think about 24 s a move, no longer than level 4
+  (measured: 24.0 s a move on both). 2026.2 has the same fault.
+- Checked in emulation only, PAL and NTSC; no report from a real C128 yet.
+
 ## 2026.2, 20 Dec 2026: engine LEO VII.2
 
 - **The engine is LEO VII.2**, the engine of CalcSim Chess C64 2026.4: LEO VII.1's search in fewer cycles. On 1,000
@@ -34,6 +56,6 @@
   (`../../leo/engine`, machine 1), with the transposition table in the second 64 KB bank: 4,096 entries, eight times
   the C64's (+35.5 Elo [+20.8, +50.4] in 1,168 self-play games at 24 s a move, measured with LEO VII).
 - The program: a board of 7 x 3 character squares, both clocks, the last eight moves and the search's figures; typed
-  moves, the program on either side or both, two players, seven levels (2 s to 3 min a move on average, or depth 5),
+  moves, the program on either side or both, two players, seven levels (marked 2 s to 3 min a move on average, or depth 5),
   a move back, move now.
 - Checked in emulation only, PAL and NTSC; no report from a real C128 yet.

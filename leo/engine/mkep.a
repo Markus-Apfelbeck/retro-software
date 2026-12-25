@@ -1,0 +1,19 @@
+; MKEP: the en-passant move's head of MAKEC (engine.a: before MAKE, or with FMIL before SRMV)
+MKEP	dey
+	lda (MVCUR),y
+	sta MTO
+	sta U_TO,x
+	and #$0f
+	sta TA
+	dey
+	lda (MVCUR),y		; MFROM (MKC loads it again)
+	and #$f0
+	ora TA
+	iny
+!if FMIL {
+	beq +			; (never: Y = 1)
+	jmp MKC
++
+} else {
+	bne MKC			; (always: Y = 1)
+}

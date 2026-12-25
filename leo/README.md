@@ -41,7 +41,8 @@ runs on every machine; 70 is LEO VII. Every older release stays buildable byte f
 | CalcSim Chess C64 2026.4 | LEO VII.2 (its images in `../c64/images`; rebuilt at FDSK 0 byte for byte, by the C64 program's `build.sh`) |
 | CalcSim Chess C64 2026.3 | LEO VII.1 (its images in `../c64/images`; rebuilt from this tree at LV 71 byte for byte, by the C64 program's `build.sh`) |
 | CalcSim Chess C64 2026.2 | LEO VII (its images in `../c64/images`; rebuilt from this tree at LV 70 byte for byte) |
-| CalcSim Chess C128 2026.2 | LEO VII.2 with the table in bank 1 |
+| CalcSim Chess C128 2026.3 | LEO VIII NN8 with the table in bank 1 (LV 80) and sixteen speed steps more than the C64's match form (`engine/core.a`), the same trees |
+| CalcSim Chess C128 2026.2 | LEO VII.2 with the table in bank 1 (rebuilt at LV 72 byte for byte) |
 | CalcSim Chess C128 2026.1 | LEO VII.1 with the table in bank 1 (its image in `../c128/images`; rebuilt from this tree at LV 71 byte for byte, by the C128 program's `build.sh`) |
 | CalcSim Chess VC 20 2026.1 | LEO VII |
 | CalcSim Chess PET 2026.1 | LEO VII with a quarter of the table |
