@@ -9,7 +9,7 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 |---|---|---|---|
 | 48K tape, `../images/calcsim-chess-zx-2026.5.tap` | 2026.5 | Xaver IV, faster, with the cure of calcsim #5127 | released 25 Dec 2026; this source builds it |
 | 128K tape, `../images/calcsim-chess-zx128-2026.6.tap` | 2026.6 | Xaver V NN32, with a neural network | released 25 Dec 2026; this source builds it |
-| 128K tape, `../images/calcsim-chess-zx128-2026.5.tap` | 2026.5 | Xaver IV, faster | released 25 Dec 2026, replaced by 2026.6; the build of retro-software @C5@ |
+| 128K tape, `../images/calcsim-chess-zx128-2026.5.tap` | 2026.5 | Xaver IV, faster | released 25 Dec 2026, replaced by 2026.6; the build of retro-software 646e28d |
 | Interface 2 cartridge, `../images/calcsim-chess-zx-2026.5.rom` | 2026.5 | the 48K tape's | released 25 Dec 2026; this source builds it |
 | 48K tape, `../images/calcsim-chess-zx-2026.4.tap` | 2026.4 | Xaver IV | released 20 Dec 2026, replaced by 2026.5; the build of retro-software 781452c |
 | 128K tape, `../images/calcsim-chess-zx128-2026.4.tap` | 2026.4 | Xaver IV with the cure of calcsim #4710 | released 23 Dec 2026, replaced by 2026.5; the build of retro-software 781452c |
@@ -406,7 +406,7 @@ Python 3 and a C compiler (for ZX0's compressor).
 The build has no dates or paths in it: it reproduces a tape byte for byte. The released 48K tapes are
 rebuilt from this folder's history: 2026.1 from commit 01e9226, 2026.2 from 9b36064, its revision 2 from c39312c; the
 128K tape 2026.3 from 8425b39; the three images of 2026.4 from 781452c; the
-128K tape 2026.5 from @C5@. `tests/test_text.py` checks that
+128K tape 2026.5 from 646e28d. `tests/test_text.py` checks that
 every line the program shows fits its place on the screen.
 
 ## Layout
