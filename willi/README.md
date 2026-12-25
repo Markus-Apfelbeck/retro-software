@@ -7,8 +7,8 @@ R800 (MSX).
 
 | Program | Machine | Processor | Status |
 |---|---|---|---|
-| CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | runs Willi I; its front end follows in `next/calcsim-chess-next/` |
-| CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
+| CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | engine Willi III.3 since 2026.3; the OPENSTEP program itself is not in this repository |
+| CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | the light profile; `ds90/` |
 | CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi IV.1 NN64, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess X68000 | Sharp X68000 with 2 MB, Human68k | 68000, 10 and 16.67 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `x68000/` (section "CalcSim Chess X68000") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
@@ -18,8 +18,7 @@ R800 (MSX).
 The current version is **Willi III.3** (`CHANGELOG.md`): the full profile for the 68020 and later;
 the light profile for the 68000 and 68010 is Willi II.1 light (section "Profiles"), and CalcSim
 Chess Amiga 500 runs Willi IV.1 NN64 since 2026.11 (2026.10: Willi IV NN64), that profile with QSearchTT, TTEval, GradedThreats, Razoring
-and SecondFit on and a small neural network in the place of the hand-set evaluation. The NeXT and DS90 programs
-above still run Willi I.
+and SecondFit on and a small neural network in the place of the hand-set evaluation.
 
 ## What is in it
 
@@ -180,6 +179,10 @@ programs, and gambits and the average time were off for Willi. The match was reg
 | 2026.7, engine Willi II.4 light | 500 | 35.5 % (+126 =103 -271) | [31.8, 39.2] |
 | 2026.9, the same engine with a drawn board | 400 | 36.8 % (+102 =90 -208) | [32.6, 40.9] |
 
+The engine of 2026.11 played 800 games against the same opponent under the same conditions, on other opening lines and on the test disk
+before the engine's name was changed: **81.2 % (+593 =113 -94) [78.9, 83.5]**. The two results show no difference between
+2026.10 and 2026.11 against this opponent.
+
 These figures hold for this one opponent under these conditions, and for the releases named. In self-play at equal 68000 time the engine of 2026.10 scored **+439.6 Elo
 [+416.1, +466.1]** against Willi II.4 light, the engine of 2026.7 and 2026.9 (2,000 games).
 
@@ -339,7 +342,7 @@ fit, the program takes a smaller one and says so on the bottom line. Where the b
 
 The table holds for the start from the disk. On Kickstart 1.3 with two drives, `willi board` typed after `quit` finds room for the table of
 256 KB but not for the book, and the program says that; a new start from the disk brings the book back.
-What the smaller table costs in strength is not measured. The match against Quirkafleeg was played with one drive.
+What the smaller table costs in strength is not measured. The matches of 2026.10 and 2026.11 against Quirkafleeg were played with one drive.
 
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
