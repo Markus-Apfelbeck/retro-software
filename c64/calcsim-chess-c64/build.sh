@@ -38,6 +38,8 @@
 # the release was cut from, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC. (2026.8) The match
 # form of 2026.8 still carries 2026.7's id, 4e4ed91: it was not renewed, and the released bytes are those that passed the
 # tests; its sources are at d762178 in the development tree, but for the correction of calcsim #5174 in src/program/start.a.
+# (2026.9) The match form with LEO VIII.1 carries 4e4ed91 too, not renewed; its sources are at daf391d in the development
+# tree, but for the status line's correction, which was made here.
 # (2026.8.1) The bot form
 # with LEO VIII carries b9be621, the commit of its development branch at which it was tested (BOT8COMMIT). (2026.7) The match
 # and bot forms and the core are cut from 4e4ed91 (DEVCOMMIT; 2026.6's from 9fae9e3); the exhibit and the loader keep
@@ -240,4 +242,4 @@ prev 2026.3 lv71 8f555b0 -DLV=71 -DFDSK=0
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.8 and 2026.8.1 (bot form): the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"
+echo "CalcSim Chess C64 2026.9, 2026.8 and 2026.8.1 (bot form): the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"

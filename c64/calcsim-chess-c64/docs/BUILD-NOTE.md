@@ -1,6 +1,6 @@
-# CalcSim Chess C64 – 2026.8: build note
+# CalcSim Chess C64 – 2026.9: build note
 
-The build note of release 2026.8 (engine LEO VIII NN8 in the match form, LEO VII.5 in the bot form and the test core; the exhibit, its
+The build note of release 2026.9 (engine LEO VIII.1 NN8 in the match form; the bot form is 2026.8.1's with LEO VIII NN8, and 2026.7's with LEO VII.5 is still built, as is the test core; the exhibit, its
 play disk and its PRG are 2026.5's: engine LEO VII.2, with the disk code of calcsim #4674). It is kept current with the code: a change to the build, a
 switch, a memory range or a published hash changes this note in the same commit.
 
@@ -39,7 +39,8 @@ the engine's sources in `../../leo/engine` and its network in `../../leo/net` (L
    `calcsim-chess-c64-2026.5.prg` is a copy of the exhibit; `calcsim-chess-c64-2026.7-bot.prg` a copy of the bot
    form, `calcsim-chess-c64-2026.8.1-bot.prg` of the bot form assembled at `-DLV=80`. (2026.8) `tools/pack/pack.sh` packs the match form into `calcsim-chess-c64-2026.8.prg`, a file that unpacks itself
    to the same 45,055 bytes; the disk `-2026.8.d64` holds `chess64` (the loader at `-DLV=80`) and `chess64.main` (the packed
-   file); `tools/cbmtap.py` writes the packed file as the tape `-2026.8.tap`, in the KERNAL's own format.
+   file); `tools/cbmtap.py` writes the packed file as the tape `-2026.8.tap`, in the KERNAL's own format. (2026.9) The same steps at
+   `-DLV=81` make `calcsim-chess-c64-2026.9.prg`, `.d64` and `.tap`; without `LV` the match file is still 2026.8's.
 6. **Regenerate the generated sources** into `build/gen/` and compare them with `src/` byte for byte:
    `tools/book/emit.py src/book/white.lines src/book/black.lines` → `src/book/book2.a`;
    `tools/loadscreen.py` → `src/program/loadscr.a`, with 2026.3's name `loadscr-vii1.a`, and with 2026.8's sentence `loadscr-viii.a`; `../../leo/net/netsrc.py` →
@@ -131,6 +132,11 @@ position keys, because `ZINIT` reads the side-to-move key back from `ZCE`, which
 version since 2026.1, LEO's search can overlook a draw by repetition, with Black, or with White after an odd
 number of promotions. The program's announcement of draws is not affected.
 
+**LV 81 (2026.9).** The block `!if LV >= 81` in `src/chess64-match.a` holds every switch LEO VIII.1 adds: `FGTS` 1, `FSQM` 1, `FAN6` 1, `FGPG` 2 and `FNXL` 1
+(speed, the same trees) and `FTSL` 1 (the clock); each is described where `engine.a` defines it. `RKIND`, the kind of the last search, from which the status
+line takes "Book move", is cleared by `NEWGAME` (`src/program/disp.a`) and `REPLAY` (`src/program/inputc.a`). Both places save as many bytes as that needs, so
+no address of the engine depends on it.
+
 ## 4. The products
 
 | File (build/) | Where it goes | SHA-256 |
@@ -147,6 +153,11 @@ number of promotions. The program's announcement of draws is not affected.
 | `calcsim-chess-c64-2026.8.d64` | `../images/` | `7a97a92aef25feff517aa64632c2e6206c9f885ba3a84c3ed86d533045e61ec4` |
 | `calcsim-chess-c64-2026.8.tap` | `../images/` | `9521a2df0834dcfc75267c002ed7cf17a61920ee25640e1b69bbf6dd177c6f5c` |
 | `chess64-boot-viii.prg` | `CHESS64` on 2026.8's disk | `4e5704dc40c745fcdc3011a563488ba66b52cce63b386d44ec66a906af912b49` |
+| `chess64-match-viii1.prg` | packed into the next one | `4bbfca9b1113dabfcebd88d70800f95490bcbdacedd0253ef15c2f4c0c5f0a02` |
+| `calcsim-chess-c64-2026.9.prg` | `../images/`; `CHESS64.MAIN` on its disk | `3c124f51cf1573cbaf7d160dc1abf7c180f81e11c08a9d4807281bc28db04ed3` |
+| `calcsim-chess-c64-2026.9.d64` | `../images/` | `d58267f09072006a403a527c12c07e1e8cc292dff946c0713db1eee438073559` |
+| `calcsim-chess-c64-2026.9.tap` | `../images/` | `37a7b563547b5bce54b216171c3c559f0e7f6cb236b871bf4b6d806b203101c6` |
+| `chess64-boot-viii1.prg` | `CHESS64` on 2026.9's disk | `594823f88bace69e9c29e803c9d8052516869b859833a1d583968aec781c8b9f` |
 | `lv75/chess64-match.prg` (= `calcsim-chess-c64-2026.7-match.prg`) | the match form of 2026.7 | `2d349885d5e85a8cd675e9252521160389d4ce06137dc6cec1d602cde1e4ddf1` |
 | `chess64-core.prg` | the test harness | `ac407b855025856a3c210ddd5b650ebad344cd91f8ab9ba310e8ccd7df7b247f` |
 
@@ -183,6 +194,8 @@ more it assembles, with two it stops.
   The exhibit and clock gates ran on exactly these bytes, the engine gates on the core and on test cores in the forms'
   layouts. (2026.8) The match form of 2026.8 still carries `4e4ed91`: the
   number was not renewed, and the bytes stay those that were tested; its sources are the development commit `d762178`.
+  (2026.9) The match form of 2026.9 carries `4e4ed91` as well, for the same reason; its sources are the development commit `daf391d`, and the
+  correction of the status line was made here.
   (2026.7) The bot, the match form and the core carry `4e4ed91` (2026.6: `9fae9e3`), the development commit they were cut from,
   and are its builds byte for byte; the exhibit and the loader keep `373ca1c`, so that the play disk stays 2026.5's.
   (2026.5) 2026.5 keeps `373ca1c`: its change, the disk code, was made in this repository and not in the

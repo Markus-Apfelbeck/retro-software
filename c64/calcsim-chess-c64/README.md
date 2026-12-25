@@ -1,13 +1,13 @@
-# CalcSim Chess C64 2026.8
+# CalcSim Chess C64 2026.9
 
 A chess program for a stock Commodore 64, PAL or NTSC, written in 6510 assembly in December 2026: a hires board in
 the style of the diagrams in the FIDE Laws of Chess, its own figurines, captured pieces in trays beside the board, a
 move list in figurine notation, two clocks, moves typed in standard notation or made with the cursor or a joystick,
 and pondering on the visitor's time. No memory expansion, no cartridge, no fast loader: the machine as it left the
-shop, with one 1541. This folder holds the source of release **2026.8** of 25 Dec 2026. Its match form
-plays with the engine **LEO VIII NN8**, in which a small neural network judges the position, computed by the 6510 itself
-(`../../leo/net/README.md` says where it comes from). It comes as one file, on a disk and on a tape. Release **2026.8.1**, of the same day, adds the bot form with
-the same engine; it is for online play through a relay, not for playing at the machine. The exhibit, its play disk and its PRG are 2026.5's, with
+shop, with one 1541. This folder holds the source of release **2026.9** of @DATE. Its match form
+plays with the engine **LEO VIII.1 NN8**, in which a small neural network judges the position, computed by the 6510 itself
+(`../../leo/net/README.md` says where it comes from). It comes as one file, on a disk and on a tape. Release **2026.8.1** is the bot form with
+LEO VIII NN8; it is for online play through a relay, not for playing at the machine. The exhibit, its play disk and its PRG are 2026.5's, with
 **LEO VII.2**, all byte for byte. The later engines do not yet fit the exhibit's memory (calcsim #4757).
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
@@ -21,10 +21,10 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
 - **In the museum:** <https://exhibit.nullo.de/exhibit/c64-rust?software=c64.software.chess64-2026> opens the public
   C64 exhibit with the program loaded; the title screen appears, then the board. The museum's library entry
   "CalcSim Chess C64 (calcsim, 2026)" offers the same disk.
-- **LEO VIII NN8 on a real C64:** write `../images/calcsim-chess-c64-2026.8.d64` to a disk, put it in the 1541 and type
+- **LEO VIII.1 NN8 on a real C64:** write `../images/calcsim-chess-c64-2026.9.d64` to a disk, put it in the 1541 and type
   `LOAD"CHESS64",8` and `RUN`; the board stands after about 72 seconds. From tape
-  (`../images/calcsim-chess-c64-2026.8.tap`): `LOAD` and `RUN`, about 8 minutes. The file
-  `../images/calcsim-chess-c64-2026.8.prg` starts alone from any medium. This form writes nothing to the disk, and no
+  (`../images/calcsim-chess-c64-2026.9.tap`): `LOAD` and `RUN`, about 8 minutes. The file
+  `../images/calcsim-chess-c64-2026.9.prg` starts alone from any medium. This form writes nothing to the disk, and no
   flag ends a game; its keys are those below.
 - **The exhibit's program on a real C64:** write the play disk (`../images/calcsim-chess-c64-2026.5.d64`) to a 5.25" disk, put it in the
   1541 and type `LOAD"CHESS64",8` (or `LOAD"*",8`) and `RUN`. The title screen asks for your name (RETURN skips),
@@ -182,6 +182,9 @@ SHA-256:
 
 | Product | SHA-256 |
 |---|---|
+| `calcsim-chess-c64-2026.9.prg` (match form with LEO VIII.1, packed) | `3c124f51cf1573cbaf7d160dc1abf7c180f81e11c08a9d4807281bc28db04ed3` |
+| `calcsim-chess-c64-2026.9.d64` (its play disk) | `d58267f09072006a403a527c12c07e1e8cc292dff946c0713db1eee438073559` |
+| `calcsim-chess-c64-2026.9.tap` (its tape) | `37a7b563547b5bce54b216171c3c559f0e7f6cb236b871bf4b6d806b203101c6` |
 | `calcsim-chess-c64-2026.5.d64` (play disk) | `f34e1289b1556c60ea004e9eabd08b81b3b436dcac4d5562efb67da29d80c1e2` |
 | `calcsim-chess-c64-2026.5.prg` (exhibit, `CHESS64.MAIN`) | `73594a217107ab84190839c10c3195b75601761eee2448412d3f4fdce46eaee7` |
 | `calcsim-chess-c64-2026.7-bot.prg` (bot form, `chess64-bot.prg`) | `9e7b15f12307c29981e1e247c5773c5426721195e90bdf1394ae3691b5d765b5` |

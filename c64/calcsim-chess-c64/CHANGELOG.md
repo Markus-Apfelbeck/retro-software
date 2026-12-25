@@ -3,11 +3,27 @@
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
 2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
 match and bot forms, while the exhibit keeps LEO VII.2; 2026.7 brings LEO VII.5 to the same two forms; 2026.8 brings
-LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form. The engine went
+LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form; 2026.9 brings LEO VIII.1 to the match form. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.9, @DATE: engine LEO VIII.1 NN8 in the match form
+
+A release of the match form only: `calcsim-chess-c64-2026.9.prg`, the same program on a play disk, `-2026.9.d64`, and on a tape,
+`-2026.9.tap`. The bot form stays 2026.8.1's, the exhibit 2026.5's.
+
+- **Engine LEO VIII.1 NN8** (`LV` 81 of `leo/engine`). The network, the evaluation and the search are LEO VIII's: at the same depth it
+  gives the same moves. It gets there in about 3.6 % less time (150 positions from middle games 3.57 %, 600 mixed positions 3.56 %,
+  positions from lost games 3.60 %, mates 2.67 %).
+- **The time saved is used** (`FTSL`). On the average level of 15 s a move the program spends what it saved on earlier moves, and it starts no
+  further depth that would mostly be cut off.
+- **Repaired:** the status line could go on saying "Book move" after F7 (new game) and after `-` and `+` (one move back or forward) when the
+  last move of the game before had come from the opening book and thinking on the opponent's time was switched off (key `p`). It now says "Your move".
+  The fault was in 2026.8, too.
+- **Measured against 2026.8,** @RESULT
+- `build.sh` builds 2026.9, and from the same sources 2026.8.1, 2026.8 and the older releases, every product byte for byte.
 
 ## 2026.8.1, 25 Dec 2026: the bot form with engine LEO VIII NN8
 
