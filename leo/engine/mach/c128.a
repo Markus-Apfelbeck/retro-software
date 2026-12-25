@@ -22,3 +22,16 @@ TTBK5	= $9000
 TTBK6	= $a000
 TTBK7	= $b000
 }
+; LV 80, LEO VIII: a small network judges the position (engine/nnet.a). Its weights, 6,144 bytes, lie where the hand-made
+; evaluation had its tables ($B000-$BBFF) and in the RAM behind the I/O block ($D000-$D7FF, $DC00-$DFFF), its sums at
+; $D800-$DAFF. So the engine runs with RAM at $D000-$DFFF: TTCRA, the MMU's configuration outside the table's windows, is
+; $3F, not $3E, and whoever calls the engine selects the I/O block again after every call.
+!ifndef LV { LV = 71 }
+!if LV >= 80 {
+TTCRA	= $3f
+TTK1C	= $5c00
+TTK1D	= $5d00
+VTAB2	= $5900
+NACC	= $d800
+}
+!ifndef TTCRA { TTCRA = $3e }

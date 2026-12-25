@@ -22,8 +22,10 @@ NNH	= 8
 ; the planes: sum k (0 to 7 White's view, 8 to 15 Black's) of record u at NACC + 256 (k / 6) + NNST (k mod 6) + u: six to
 ; a page, so that no load crosses one. Records 0 to NNTZ (zero page) stand, all in the planes but NNOW, whose sums are the
 ; operands. A record behind NNTZ has NNTZ's value; a record on the way gets its place in the planes and that value.
-!if NNFORM = 0 { !error "the network's tables are placed for the C64 match form only (engine/nnform.a)" }
+!ifndef NNFORM { NNFORM = 0 }
+!if (NNFORM = 0) & (MACH != 1) { !error "the network's tables are placed for the C64 match form (engine/nnform.a) and the C128 (mach/c128.a) only" }
 !if FZP3 = 0 { !error "NNTZ lies in zero page (FZP3)" }
+!ifndef FNKZ { FNKZ = (MACH = 1) }	; 1: the root's kept value begins with 0; without it, with what the memory held, until the root has been asked
 NNOW	= NACC + 2 * 256 + 4 * NNST	; the record whose sums are the operands
 NNCL	= NNOW + 1		; its correction, for White
 NNCH	= NNOW + 2
@@ -39,6 +41,58 @@ NNST	= 42			; records 0 .. MAXPLY + 1
 ; NNKL, NNKH: the network's last value by record, White's view
 !ifndef NNKL { NNKL = NNE4 + 1 }
 !ifndef NNKH { NNKH = NNKL + NNST }
+!ifndef FEVD { FEVD = 0 }
+!if FEVD {
+; FEVD (LEO after VIII, 24 Dec 2026): material and the network's last value in one sum for each side to move, from the cells of the score: one test of
+; STM instead of two, and the biased high byte is stored once. White: score + value; Black: 0 - score - value; both + $8000. Leaves A = RV+1.
+!macro nnval .s {
+	ldx NNTZ		; the last record that stands
+	cpx UIX
+	bcc +
+	ldx UIX
+	stx NNTZ
++	lda STM
+	bne +
+	clc
+	lda .s
+	adc NNKL,x
+	sta RV
+	lda .s + 1
+	adc NNKH,x
+	eor #$80
+	jmp ++
++	sec
+	lda #0
+	sbc .s
+	sta RV
+	lda #$80
+	sbc .s + 1
+	tay
+	sec
+	lda RV
+	sbc NNKL,x
+	sta RV
+	tya
+	sbc NNKH,x
+++	sta RV + 1
+}
+EVAL	ldx PHASE
+	cpx #3
+	bcs EVM
+	jmp EVDEAD
+EVMU	lda SCORE		; an end-game root: the mop-up and the passed pawns as well
+	sta RV
+	lda SCORE+1
+	sta RV+1
+	jsr MUEV
+	jsr PPEV1
+	+nnval RV
+	jmp EVMW
+EVM	bit ENDG
+	bmi EVMU
+	+nnval SCORE
+EVMW
+} else {
 ; FMAT: material (SCORE, kept by captures and promotions), with the mop-up under an end-game root, for the side to move, biased; no pawns and
 ; phase 0 to 2: EVDEAD first. The network then corrects it as it would the hand-made score.
 EVAL	ldx PHASE
@@ -78,7 +132,7 @@ EVM1	eor #$80
 	lda #$80
 	sbc SCORE+1
 EVM2	sta RV+1
- 	ldx NNTZ		; + the network's value where it was last asked on the way here: the last record that stands
+	ldx NNTZ		; + the network's value where it was last asked on the way here: the last record that stands
 	cpx UIX
 	bcc +
 	ldx UIX
@@ -100,6 +154,7 @@ EVM2	sta RV+1
 	lda RV+1
 	sbc NNKH,x
 ++	sta RV+1
+}
 	ldx RV			; RV <= ALPHA - NNM or RV >= BETA + NNM: not asked (A:X = RV, high byte first: the low one counts only within a page)
 	cpx ALPHA
 	sbc ALPHA+1
@@ -122,8 +177,12 @@ EVM2	sta RV+1
 	cmp #NNM
 	bcc NNASK
 NNX
+!if FMKA {
+	lda MFLAG		; (after a promotion the parent's value says too little: always asked. EVAL comes before the node's own moves:
+} else {			; MFLAG is still that of the move that led here)
 	ldx UIX			; (after a promotion the parent's value says too little: always asked)
 	lda U_FLAG-1,x
+}
 	and #7
 	bne NNASK
 	rts
@@ -704,6 +763,11 @@ NNRK	lda U_PC-1,x		; A = the rook of the mover's colour
 NNROOT	ldx UIX
 	jsr NNPL0
 	stx NNTZ
+!if FNKZ {
+	lda #0			; NNASK takes the change against record NNTZ's value: at the root there is none yet
+	sta NNKL,x
+	sta NNKH,x
+}
 	dex
 	stx NNOW		; (no record: $ff)
 	inx
@@ -733,4 +797,13 @@ NNROOT	ldx UIX
 	bpl -
 	jmp NNASK		; the root's own value (RV is free)
 
+!if MACH = 1 {
+!source "engine/nnw128.a"	; the bias and the pages of the kinds' weights on the C128, and the rows and the ramp behind the code
+!source "engine/nnwt.a"		; (the weights themselves: the program's engine file, behind the code)
+!align 255, 0
+	+nnrows
+!align 255, 0
+	+nnramp
+} else {
 !source "engine/nnw.a"		; the bias and the pages of the kinds' weights (engine/nnform.a places the rest)
+}

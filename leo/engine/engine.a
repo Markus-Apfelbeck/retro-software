@@ -51,6 +51,52 @@
 ; LEO VI.3), kept buildable byte for byte so that those releases can be rebuilt from this one source. LV 70 leaves
 ; out exactly the three corrections of LEO VII.1 (MAKE's e.p. square, PPEV's side to move, THINK0's root frame
 ; cells); every other line is the same in both.
+!ifndef FSCN { FSCN = 0 }	; the scan for the best move reads the scores into Y: A stays $FF for SBX, no TXA an entry
+!ifndef FXPL { FXPL = 0 }	; SEARCH is entered with X = PLY and keeps it up to the leaf's head
+!ifndef FMKA { FMKA = 0 }	; registers that hold a cell already: MAKE's test of KQ, STM behind MAKE, the flag at the network's window
+!ifndef FGTS { FGTS = 0 }	; (tabgtr.a) GTR has an entry for each routine (15), not for each code (32): 51 bytes of its page free
+!macro gt3 {			; (FGTS) the offset of each piece code's entry in GTR, + 16 for captures only
+	!byte 0, 3, 6, 9, 0, 12, 15, 18, 0, 21, 6, 9, 0, 12, 15, 18
+	!byte 0, 24, 27, 30, 0, 33, 36, 39, 0, 42, 27, 30, 0, 33, 36, 39
+}
+!ifndef FEVD { FEVD = 0 }	; (nnet.a) material and the network's value in one sum
+!ifndef FEGP { FEGP = 0 }	; MAKE and UNMAKE look after the kept pawn term (PPOK, PPOKP) under an end-game root only: PPEV is asked nowhere else
+!ifndef FHIC { FHIC = 0 }	; scores are compared from the high byte: the stand pat with BETA and ALPHA, the delta test
+!macro pkswap {			; the entries at PKBEST and MVCUR exchanged, TB = PKBEST's score (see PK7)
+	ldy #3
+	lda (MVCUR),y		; byte 3, the order score: MVCUR's into the best entry's place, TB into MVCUR's
+	sta (PKBEST),y
+	lda TB
+	sta (MVCUR),y
+	dey
+	lax (PKBEST),y		; bytes 2, 1, 0: flag, to, from exchanged through X
+	lda (MVCUR),y
+	sta (PKBEST),y
+	txa
+	sta (MVCUR),y
+	dey
+	lax (PKBEST),y
+	lda (MVCUR),y
+	sta (PKBEST),y
+	txa
+	sta (MVCUR),y
+	dey
+	lax (PKBEST),y
+	lda (MVCUR),y
+	sta (PKBEST),y
+	txa
+	sta (MVCUR),y
+}
+!ifndef FSWP { FSWP = 0 }	; the swap that brings the best move to the front, where it is asked for
+!ifndef FLRI { FLRI = 0 }	; the threat test runs into LMRR, LMRR into the child's call; R = 1 at DEPTH 2 without its arithmetic
+!ifndef FSLI { FSLI = 0 }	; an exchange's list of attackers is made where it is asked for, not by a call
+!ifndef FMIL { FMIL = 0 }	; MAKEC and UNMAKE stand in the move loop itself; every other caller comes through a small routine that ends them with RTS
+!ifndef FSTQ { FSTQ = 0 }	; the knight's and king's captures look at a target in A; GSTC reads it again for the few that are taken
+!ifndef FPQ7 { FPQ7 = 0 }	; the pawn's captures: ranks 2-6 fall through
+!ifndef FEGJ { FEGJ = 0 }	; FEGP's two tests of ENDG as an opcode that SETEND sets once a search
+!if FEGJ & ((FEGP = 0) | (FMIL = 0)) { !error "FEGJ: FEGP and FMIL" }
+!ifndef FCMS { FCMS = 0 }	; a capture takes the victim's worth off SCORE in MAKE itself, from a table with signs; the key's part is one routine
+!ifndef FKQ5 { FKQ5 = 0 }	; a quiet arrival without a key asks KQ before it asks the man and his colour (FMAT: nothing else depends on them there)
 ;
 ; LV 72's three corrections (19 Dec 2026) are for defects that an independent review of
 ; LEO found in every released form (calcsim #4516, #4517); each has its own switch, on from LV 72, so that a test can
@@ -88,7 +134,7 @@
 !ifndef FPRT { FPRT = (LV >= 72) }
 !ifndef F50 { F50 = (LV >= 72) }
 !ifndef FDEAD { FDEAD = (LV >= 72) }
-!if (LV >= 74) & (MACH > 0) { !error "LV 74 (LEO VII.4) is written for the C64's map: its tables lie in the C64 forms' free RAM" }
+!if (LV >= 74) & (MACH > 0) & ((MACH > 1) | (LV < 80)) { !error "LV 74 (LEO VII.4) is written for the C64's map: its tables lie in the C64 forms' free RAM; the C128 (MACH 1) has room for LEO VIII's (mach/c128.a)" }
 !ifndef FSEEO { FSEEO = (LV >= 74) }	; (S1) a losing capture of a full-width node waits until the quiet moves are done
 !ifndef FROOM { FROOM = 2 * FSEEO }	; (S1) code no path of these builds reaches, left out (the same trees): room for FSEEO.
 				; 1: two tests of DEPTH 0 in the quiet stage; 2: also 45 B no path reaches or reads (ADD0, PPEV's
@@ -170,7 +216,7 @@ ZKST = $400 }
 !if FSMK & (FMIC = 0) { !error "FSMK is written for FMIC" }
 !if FPPX & (FMIC = 0) { !error "FPPX is written for FMIC" }
 !if FKL & ((FZPL = 0) | (FZ1 = 0) | (ZGKR = 0)) { !error "FKL needs FZPL, FZ1 and ZGKR" }
-!if FMAT & ((FMIC = 0) | (FZPL = 0) | FRCT) { !error "FMAT needs FMIC and FZPL, and no FRCT (there are no piece-square tables to condition)" }
+!if FMAT & ((FMIC = 0) | (FZPL = 0) | (FRCT & (MACH = 0))) { !error "FMAT needs FMIC and FZPL, and no FRCT (there are no piece-square tables to condition)" }
 ; What the pruning of captures (VQL, VQH: the delta margin) takes a captured piece to be worth. Where a network judges
 ; the position, taking a piece moves the score by more than VALx: of 3,622 captures 1.7 % passed VALx + 200 (rook and
 ; queen 12.8 %), against 0.1 % with the hand-made evaluation. With the network's own means it is 0.1 % again.
@@ -228,6 +274,16 @@ TTPAGES	= (14 * TTPS + $ff) >> 8
 !macro ttclose {		; (TT128) back to bank 0 (A, X, Y and the flags kept)
 !if TT128 {
 	sta $ff01
+}
+}
+!macro ttcloseq {		; the probe's window: up to LEO VII.2 it stays open to the probe's exits, ...
+!if LV < 80 {
+	+ttclose
+}
+}
+!macro ttclosep {		; ... in LEO VIII it closes behind the reads of the planes
+!if LV >= 80 {
+	+ttclose
 }
 }
 DLIM0 = 30	; the depth limit of THINK's iterations (MAXPLY 40 bounds the search below it)
@@ -378,7 +434,21 @@ FTPPH = FTP & FPC	; the phase of the tapered evaluation kept in PHASE beside the
 ; "clc; adc #$77". EVERY DIRT lookup must index with the plain difference (finding 1 of the code-efficiency audit:
 ; a merged lookup with the old bias silently searched another tree; grep 'adc #$77' when adding one).
 ; In: nothing. Out: UIX = 0, DLIM = DLIM0. Clobbers A, X, Y, MTMP. Run once at start (and by the harness per position).
+!macro mmuset {		; (TT128) the MMU as the engine wants it
+!if TT128 {
+	lda #TTCRA		; (TT128) PCRA: bank 0, RAM, I/O on or, for LEO VIII, RAM there too (LCRA closes a window)
+	sta $d501
+	lda #$7f		; PCRB: bank 1, RAM everywhere (LCRB opens one)
+	sta $d502
+	lda #$07		; RCR: 16 KB of common RAM at the bottom, VIC bank 0
+	sta $d506
+!if TTCRA != $3e {
+	sta $ff01		; from here on the engine sees no I/O block; its caller selects it again after every call
+}
+}
+}
 INITT
+!if LV >= 80 { +mmuset }
 	lda #0			; (FAVG) the hard level unless the harness or the shell sets AVGT
 	sta AVGT
 	sta AVGT+1
@@ -390,14 +460,7 @@ INITT
 	sta LCRED+1
 	lda #DLIM0
 	sta DLIM
-!if TT128 {
-	lda #$3e		; (TT128) PCRA: bank 0, RAM, I/O on (LCRA closes a window)
-	sta $d501
-	lda #$7f		; PCRB: bank 1, RAM everywhere (LCRB opens one)
-	sta $d502
-	lda #$07		; RCR: 16 KB of common RAM at the bottom, VIC bank 0
-	sta $d506
-}
+!if LV < 80 { +mmuset }
 	lda #0			; the check filter off (RAM is not cleared on the C64)
 	sta QCHK
 	lda #0			; (LEO V) every MAKE updates the key until SRMV says otherwise (RAM is not cleared)
@@ -2093,9 +2156,14 @@ GKF3	iny
 ; cell (7 cycles) or one that looks like an own piece (16) is passed; anything else is confirmed by GSTC, which
 ; tests the square (a cell off the board holds a slot number, 0 or any byte)
 !macro STQP .d {
+!if FSTQ {
+	lda BRD + .d, x
+	beq .n
+} else {
 	ldy BRD + .d, x
 	beq .n
 	tya
+}
 	eor GCODE
 	and #8
 	beq .n
@@ -2117,6 +2185,9 @@ GSTC	clc			; the capture GFROM -> GFROM + A when that square is on the board; X 
 	tax
 	and #$88
 	bne +
+!if FSTQ {
+	ldy BRD,x
+}
 	jsr ADDCV
 +	ldx GFROM
 	rts
@@ -2357,6 +2428,13 @@ GCRB	rts
 	jmp GPPRO
 .r	rts
 }
+!if FPQ7 {
+GPWQ6	cpx #$70
+	bcs GPWC
+GPWQ7	+PAWNQ7 $10, GPWC	; rank 7: captures, then the queening step
+GPWQ	cpx #$60		; (X = GFROM) ranks 2-6: the captures only
+	bcs GPWQ6
+} else {
 ; (LEO II) The rank of the 7th-rank test by compares on X (= GFROM) itself: below $60 (White) or from $20 up
 ; (Black), the common case, takes 5 cycles instead of 8 (TXA, AND, CMP, BEQ). The second compare keeps a pawn on
 ; its last rank (only in a set-up position) on the plain capture path, as the AND #$F0 test did.
@@ -2365,12 +2443,21 @@ GPWQ	cpx #$60		; (X = GFROM) ranks 2-6: the captures only
 	bcc GPWC
 	cpx #$70
 	bcc GPWQ7		; rank 7: captures, then the queening step
+}
 GPWC	+PCAP2 $0f, $11, $70, 1	; white pawn captures (left, right)
+!if FPQ7 {
+GPBQ6	cpx #$10
+	bcc GPBC
+GPBQ7	+PAWNQ7 $f0, GPBC	; rank 2
+GPBQ	cpx #$20		; ranks 7-3
+	bcc GPBQ6
+} else {
 GPBQ7	+PAWNQ7 $f0, GPBC
 GPBQ	cpx #$20		; ranks 7-3
 	bcs GPBC
 	cpx #$10
 	bcs GPBQ7		; rank 2
+}
 GPBC	+PCAP2 -$11, -$0f, $00, 0
 GPWF	+PAWN $10, $10, $70, 0, GPWC
 GPBF	+PAWN $f0, $60, $00, 0, GPBC
@@ -2401,7 +2488,11 @@ MVVB	= $ccf0 + RP_CC
 GT3	!for .i, 0, 31 { !byte <GTR + 3 * .i }	; (PET, VC 20) GTR within one page, at any offset: no page-aligned 96
 				; bytes are free there (the program's map checks it where GTR is defined)
 } else {
+!if FGTS {
+GT3	+gt3
+} else {
 GT3	!for .i, 0, 31 { !byte 3 * .i }
+}
 }
 MVVB	!for c, 0, 15 { !byte $39 + 8 * (c & 7) }	; $40 + 8 * victim - 7, by the victim's piece code (LEO I)
 }	; $40 + 8 * victim - 7, by the victim's piece code (LEO I)
@@ -2792,6 +2883,7 @@ AMS	ldy #3
 	dec SCOREE+1
 .sex
 }
+!if FKQ5 = 0 {
 !if FKL {
 	bit KQ
 	bmi .kx
@@ -2799,6 +2891,7 @@ AMS	ldy #3
 	lda HMC			; (LEO V) a key-free MAKE (HMC < KQ, set by SRMV): no key chain. (LEO V) The
 	cmp KQ			; test sits after the operand patches (the miss path above), so this copy's cached key
 	bcc .kx			; pages stay those of its cached code; a local label: the body is assembled twice
+}
 }
 !if FZPL {
 	ldy MPC			; (LEO VIII, FZPL) the four key pages of this kind: p, p + 4, p + 8, p + 12
@@ -2877,326 +2970,22 @@ AMS	ldy #3
 ; callers now; the gates do not use it.
 ; MKEP (LEO II): an en-passant move's MTO, then its victim square (MTO's file, MFROM's rank) into MKC with Y = 1
 ; (LEO III: placed before MAKE, so MAKEC's BMI MKEP and the BNE MKC back are short branches in every build)
-MKEP	dey
-	lda (MVCUR),y
-	sta MTO
-	sta U_TO,x
-	and #$0f
-	sta TA
-	dey
-	lda (MVCUR),y		; MFROM (MKC loads it again)
-	and #$f0
-	ora TA
-	iny
-	bne MKC			; (always: Y = 1)
+!if FMIL = 0 { !source "engine/mkep.a" }
 ; MAKE: play the move entry at MVCUR (MAKEC: the same with HLp already set): board, piece list, castling,
 ; en passant, the incremental score and key, and the undo record UIX for UNMAKE.
 MAKE	+mvw MVCUR, HLp
-MAKEC	ldx UIX			; (MVCUR = the move entry)
-	ldy #2
-	lda (MVCUR),y
-	sta MFLAG
-	sta U_FLAG,x
-	bmi MKEP		; en passant
-	dey
-	lda (MVCUR),y
-	sta MTO
-	sta U_TO,x
-MKC	sta MCSQ		; (A = the victim's square; Y = 1)
-!if FSMK = 0 {
-	sta U_CSQ,x
-}
-	dey
-	lda (MVCUR),y
-	sta MFROM
-	sta U_FROM,x
-	tay
-	lda BRD,y
-	sta MPC
-	sta U_PC,x
-!if FNET {
-	cpx NNTZ		; (LEO VIII) the sums stand up to record X at most (nnet.a)
-	bcs +
-	stx NNTZ
-+
-}
-	lda BRD+SLOTO,y
-	sta MSLOT
-	sta U_SLOT,x
-!if FMIC = 0 {
-	ldy MCSQ
-	lda BRD,y
-	sta MCAP
-	sta U_CAP,x
-	beq MK2
-	lda BRD+SLOTO,y
-	sta MCSL
-	sta U_CSL,x
-}
-MK2	lda CASTL
-!if FKL {
-	ora KQ			; (FKL) bit 7: a record without a key
-}
-	sta U_CASTL,x
-	lda EPSQ
-	sta U_EP,x
-	lda HMC
-	sta U_HMC,x
-!if FMAT = 0 {			; (FMAT: material changes only with a capture or a promotion, saved there)
-	lda SCORE
-	sta U_SCL,x
-	lda SCORE+1
-	sta U_SCH,x
-}
-!if FMAT = 0 {
-	lda SCOREE		; (t6, FTP) eg - mg into its undo planes 13-14 (U_S2L/U_S2H, vars.a),
-				; the same record index X as SCORE; UNMAKE restores it the same way
-	sta U_S2L,x
-	lda SCOREE+1
-	sta U_S2H,x
-}
-!if FKL {
-	bit KQ
-	bmi +
-}
-	lda ZK			; ZKS[u] = ZK, then the old castling rights and e.p. square out
-	sta ZKS,x
-	lda ZK+1
-	sta ZKS+UPL,x
-	lda ZK+2
-	sta ZKS+2*UPL,x
-	lda ZK+3
-	sta ZKS+3*UPL,x
-+
-	inc UIX
-!if FMIC {
-	ldy MCSQ		; (LEO VIII) the victim, asked for once: here, behind the record's stores
-	lda BRD,y
-	sta MCAP
-	sta U_CAP,x
-	beq MK3
-!if FSMK {
-	tya
-	sta U_CSQ,x
-}
-	lda BRD+SLOTO,y
-!if FZP3 = 0 {
-	sta MCSL
-}
-	sta U_CSL,x
-	tay
-!if FMAT {
-	lda SCORE
-	sta U_SCL,x
-	lda SCORE+1
-	sta U_SCH,x
-}
+MAKEC
+!if FMIL {
+	ldy #$60		; the move loop's MAKE ends here with RTS (the next instruction's opcode, LDX #, patched)
+	sty MKEND
+	jsr MKBODY
+	ldy #$a2
+	sty MKEND
+	rts			; A = STM
 } else {
-	lda MCAP
-	beq MK3
-	ldy MCSL
-}
-	lda #$cc
-	sta PLIST,y
-	ldx MCAP		; (LEO I) the piece counts, inline: only captures and promotions change them
-	dec EPCN,x
-	lda PHASE		; (LEO II) the phase loses the victim's weight (PHW: N, B 1, R 2, Q 4); 14
-	sec			; cycles per capture, against the 55 of the sum in every EVAL
-	sbc PHW,x
-	sta PHASE
-	ldx MCSQ
-	lda #0
-	sta BRD,x
-	sta HMC			; (LEO V) HMC = 0 (MK3P's work) before SCSUB, whose key-free test reads it
-	sta PPOK
-	lda MPC			; (LEO VII) the pawns change only if the mover or the victim is a pawn
-	and #7
-	cmp #1
-	beq ++
-	lda MCAP
-	and #7
-	cmp #1
-	bne +
-++	lda #0
-	sta PPOKP
-+
-	lda MCAP
-	jsr SCSUB
-	jmp MK4
-MK3	lda MPC
-	and #7
-	cmp #1
-	beq MK3P
-	inc HMC
-	bne MK4			; (HMC < 256)
-MK3P	lda #0
-	sta HMC
-	sta PPOK
-	sta PPOKP		; a pawn moved (with FKQ only pawn moves come here)
-MK4	ldx MFROM
-	lda #0
-	sta BRD,x
-	lda MFLAG
-!if FSMK {
-	beq MK5
-}
-	and #7
-	beq MK5
-	sta TA			; a promotion: the pawn out, the new piece in
-!if FMAT {
-	lda MCAP		; (a capture has saved the material already)
-	bne +
-	ldy UIX
-	lda SCORE
-	sta U_SCL-1,y
-	lda SCORE+1
-	sta U_SCH-1,y
-+
-}
-	lda MPC
-	jsr SCSUB		; (X = MFROM)
-	lda MPC
-	and #8
-	ora TA
-	sta TB
-	tax			; (LEO I) the piece counts: the new piece in, the pawn out
-	inc EPCN,x
-	lda PHASE		; (LEO II) the phase gains the new piece's weight (the pawn's is 0)
-	clc
-	adc PHW,x
-	sta PHASE
-	lda TB			; (A = the new piece again, for SCADD below)
-	ldx MPC
-	dec EPCN,x
-	ldx MTO
-	jsr SCADD
-!if FKL {
-	bit KQ
-	bmi +
-}
-	ldy #32			; (LEO I) the side to move (the other moves fold it into scmove's chain)
-	jsr ZCX
-+
-	lda TB
-	jmp MK6
-MK5
-!if FSMK {
-	ldy MPC
-} else {
-	lda MPC			; (W4) the same piece out of MFROM and into MTO: one decode
-}
-!if FMIC {
-!if FSMK = 0 {
-	tay
-}
-	cpy #8			; Black's codes from 8
-	bcc +
-} else {
-	tay			; (LEO V) Y = the code; White's copy inline, Black's out of line (SCMB, back to MK5X)
-	and #8
-	beq +
-}
-	jmp SCMB
-+	+scbody ~ZS0, ~ZS1, ~ZS2, ~ZS3, 0
-MK5X	lda MPC
-MK6	ldx MTO			; A = the piece arriving (LEO II: no copy in TB; nothing after MAKE reads it, and the
-				; promotion path, the only one that needs it, keeps its own in TB)
-	sta BRD,x
-	lda MSLOT
-	sta BRD+SLOTO,x
-	tay
-	stx PLIST,y
-	bit EPSQ		; (LEO I) the old e.p. square (there is seldom one) out; (LEO II) "none" is $CC, the only
-	bmi +			; value with bit 7 set (as PCAP2 tests it): BIT/BMI, 6 cycles where LDA/CMP/BEQ took 8
-	jsr ZEPT
-	lda #$cc
-	sta EPSQ
-+	lda MFLAG		; (LEO I) one test for castling and the double push
-!if FSMK {
-	beq MK9
-}
-	and #$60
-	beq MK9
-	and #$40
-	bne MKCA
-!if LV >= 71 {
-; (LEO VII.1, calcsim #4189) the e.p. square only when the opponent can take: an enemy pawn on the target's rank
-; beside it (0x88: a neighbour off the board has bit 3 set). Else EPSQ stays "none" ($CC, written above or already so),
-; so a position repeated after a double step that allows no e.p. capture keys and compares as the same position
-; (FIDE 9.2.3), in the search's repetition test and in the game's threefold count alike. The test is pseudo-legal: a
-; neighbour pinned to its king (the capture illegal) still sets the square, as every double push did before; that
-; residue is rare and errs only toward a missed repetition, never a false one.
-	ldx MTO
-	inx
-	txa
-	and #$88
-	bne +
-	lda MPC			; the mover's pawn (colour | 1); the opponent's is the other colour
-	eor #8
-	cmp BRD,x
-	beq MKEPD
-+	ldx MTO
-	dex
-	txa
-	and #$88
-	bne MK9
-	lda MPC
-	eor #8
-	cmp BRD,x
-	bne MK9
-MKEPD
-}				; (LV 70, LEO VII: every double push sets the e.p. square)
-	lda MFROM		; a double push: the new e.p. square in
-	clc
-	adc MTO
-	lsr
-	sta EPSQ
-	jsr ZEPT
-	jmp MK9
-MKCA	jsr CRSQ		; castling: the rook from its corner (TA) to the square beside the king (TC)
-	jsr MOVPC
-	ldx TA
-	lda TD
-	jsr SCSUB
-	ldx TC
-	lda TD
-	jsr SCADD
-; (LEO I) The e.p. square and the castling rights change on few moves: their keys are toggled where they change (the
-; e.p. key as "old out, none in" then "none out, new in": the same net key as a pairwise toggle), and the rights
-; come from one mask per square of the first and last rank (CR1, CR8: CRTAB's masks by file).
-MK9	lda CASTL
-	beq MK11
-	ldx MFROM		; only moves from or to the first or last rank matter
-	cpx #8
-	bcs +
-	and CR1,x
-+	cpx #$70
-	bcc +
-	and CR8-$70,x
-+	ldx MTO
-	cpx #8
-	bcs +
-	and CR1,x
-+	cpx #$70
-	bcc +
-	and CR8-$70,x
-+	cmp CASTL
-	beq MK11
-	ldy CASTL		; the old rights' key out, the new in
-	sta CASTL
-!if FKL {
-	bit KQ
-	bmi MK11
-}
-	jsr ZCX
-	ldy CASTL
-	jsr ZCX
-MK11
-
-	lda STM
-	eor #8
-	sta STM
+!source "engine/mkbody.a"
 	rts			; (LEO I: every key is toggled where its state changes)
+}
 ; SCMB (LEO V): scmove's copy for a black mover (MK5 jumps here with Y = A = the code), with its own operand
 ; cache; back to MK5X like White's inline copy.
 SCMB	+scbody ~ZSB0, ~ZSB1, ~ZSB2, ~ZSB3, 1
@@ -3229,130 +3018,17 @@ CR8	!byte $f7, $ff, $ff, $ff, $f3, $ff, $ff, $fb	; a8-h8
 ; move that are read afterwards (listed below; the search relies on them), STM flipped back. Clobbers A, X, Y (TA,
 ; TC in UNCAST). Every field is restored from the record: SCORE and ZK are not recomputed, so a record that was
 ; copied or saved incompletely shows up here (see).
-UNMAKE	dec UIX
-	ldx UIX
-	lda HMC			; (LEO I) the move taken back had reset the clock (HMC is still as its MAKE
-	bne +			; left it: every deeper move and the null move restored it): a capture or a pawn move
-	sta PPOK
-	lda U_PC,x		; (LEO VII) and the pawns change back if the mover or the victim was a pawn
-	and #7
-	cmp #1
-	beq ++
-	lda U_CAP,x
-	and #7
-	cmp #1
-	bne +
-++	lda #0
-	sta PPOKP
-+
-!if FKL {
-	lda U_CASTL,x		; (FKL) no key was saved: ZK stands
-	bmi +
+UNMAKE
+!if FMIL {
+	lda #$60		; (as MAKEC: the next instruction's opcode, LDA ABORT, patched)
+	sta UMEND
+	jsr UMBODY
+	lda #$a5
+	sta UMEND
+	rts
+} else {
+!source "engine/umbody.a"
 }
-	lda ZKS,x
-	sta ZK
-	lda ZKS+UPL,x
-	sta ZK+1
-	lda ZKS+2*UPL,x
-	sta ZK+2
-	lda ZKS+3*UPL,x
-	sta ZK+3
-!if FKL {
-	lda U_CASTL,x
-+	and #$7f
-	sta CASTL
-}
-	lda U_FLAG,x
-	sta MFLAG
-!if FKL = 0 {
-	lda U_CASTL,x
-	sta CASTL
-}
-	lda U_EP,x
-	sta EPSQ
-	lda U_HMC,x
-	sta HMC
-!if FMAT = 0 {
-	lda U_SCL,x
-	sta SCORE
-	lda U_SCH,x
-	sta SCORE+1
-}
-!if FMAT = 0 {
-	lda U_S2L,x
-	sta SCOREE
-	lda U_S2H,x
-	sta SCOREE+1
-}
-	ldy U_TO,x		; (LEO I) the board back straight from the planes (X = the record until the mover's
-	sty MTO			; slot takes it): MTO emptied, then the victim (MCSQ is MTO unless e.p.), then
-	lda #0			; the mover. Every M* cell read after UNMAKE is left as MAKE had it: MFROM, MTO, MFLAG,
-	sta BRD,y		; MPC, MCAP (KILUPD, the TT move, the search), MCSQ for PMUND and EPUM (FPH, FEP), MSLOT
-	lda U_CAP,x		; for EPUM (FEP). (LEO II) MCSL, and MSLOT and MCSQ without those flags, are read
-	sta MCAP		; after no UNMAKE (MAKE sets them afresh, MVREST from the record): not written here.
-	beq UMQ			; the captured piece's slot and square only for a capture
-	ldy U_CSQ,x
-	sta BRD,y
-	tax			; (LEO I) the piece counts, inline
-	inc EPCN,x
-	lda PHASE		; (LEO II) the victim's phase weight back
-	clc
-	adc PHW,x
-	sta PHASE
-	ldx UIX
-!if FMAT {
-	lda U_SCL,x		; (FMAT) the material back: here and after a promotion
-	sta SCORE
-	lda U_SCH,x
-	sta SCORE+1
-}
-	lda U_CSL,x
-	sta BRD+SLOTO,y
-	tax
-	sty PLIST,x
-	ldx UIX
-UMQ	ldy U_FROM,x
-	sty MFROM
-	lda U_PC,x
-	sta MPC
-	sta BRD,y
-	lda U_SLOT,x
-	sta BRD+SLOTO,y
-	tax
-	sty PLIST,x
-UM1	lda MFLAG
-!if FSMK {
-	beq UM2
-}
-	and #$47		; castling or a promotion (never both)
-	beq UM2
-	and #7
-	beq UMCA
-	sta TD			; a promotion back: the new piece out, the pawn in
-!if FMAT {
-	ldx UIX
-	lda U_SCL,x
-	sta SCORE
-	lda U_SCH,x
-	sta SCORE+1
-}
-	lda MPC
-	and #8
-	ora TD
-	tax
-	dec EPCN,x
-	lda PHASE		; (LEO II) the new piece's phase weight out again
-	sec
-	sbc PHW,x
-	sta PHASE
-	ldx MPC
-	inc EPCN,x
-	bne UM2			; (a count after inc: never 0)
-UMCA
-	jsr UNCAST
-UM2	lda STM
-	eor #8
-	sta STM
 	rts
 ; CRSQ (LEO I: one routine for MAKE and UNCAST): for the castling move to MTO, TA = the rook's corner (h or a),
 ; TC = the rook's square beside the king (f or d)
@@ -3534,7 +3210,7 @@ VBN	adc SCOREE		; E < 0: the low byte, then the high byte - 1 + its carry
 VBX
 }
 !if FKL {
-	bit KQ
+VAX	bit KQ
 	bpl +
 } else {
 	lda HMC			; (LEO V) key-free: done
@@ -3543,6 +3219,7 @@ VBX
 }
 	rts
 +
+VAK				; the key alone: Y = the code, X = the square
 !if FZPL {
 !if FMAT = 0 {
 	ldy VAPC+1
@@ -3618,6 +3295,9 @@ VSN	adc SCOREE		; -E < 0
 	dec SCOREE+1
 VSX
 }
+!if FCMS {
+	jmp VAX			; (FCMS: only castling and promotions come here: one copy of the key part is enough)
+} else {
 !if FKL {
 	bit KQ
 	bpl +
@@ -3638,10 +3318,19 @@ VSX
 	ora ZIX,y
 }
 	+ztail ~ZQ0, ~ZQ1, ~ZQ2, ~ZQ3
+}
 !if FMAT {
 ; the pieces' worth by code, P N K . B R Q: LEO's exchange values (net/rowsm.py trains on the same)
 PVLO	!byte 0, <100, <300, 0, 0, <320, <500, <950, 0, <100, <300, 0, 0, <320, <500, <950
+!if FCMS {
+PVSL	= * - 8			; White's codes: + (the second half of PVLO), Black's: -
+	!byte 0, <(-100 & $ffff), <(-300 & $ffff), 0, 0, <(-320 & $ffff), <(-500 & $ffff), <(-950 & $ffff)
+}
 PVHI	!byte 0, >100, >300, 0, 0, >320, >500, >950, 0, >100, >300, 0, 0, >320, >500, >950
+!if FCMS {
+PVSH	= * - 8
+	!byte 0, >(-100 & $ffff), >(-300 & $ffff), 0, 0, >(-320 & $ffff), >(-500 & $ffff), >(-950 & $ffff)
+}
 }
 ; SCMOVE: piece A (not a promotion) from MFROM to MTO: SCORE and ZK as SCSUB(A, MFROM) then SCADD(A, MTO),
 ; with one decode: the value change VT[to] - VT[from] (mod 2^16, so the same SCORE), and ZK ^= key(from) ^ key(to).
@@ -4890,6 +4579,14 @@ SETEND
 	bne SE1
 +	lda #$08
 SE1	sta ENDG
+!if FEGJ {
+	asl			; C: an end game
+	lda #$4c
+	bcc +
+	lda #$2c
++	sta EGJU
+	sta EGJM
+}
 !if FMAT = 0 {		; (FMAT: no piece-square table)
 ; (LEO I) this phase's king table (PSTK + ENDG) into VT's king half, sign-extended, and SCORE made
 ; again from scratch with it: SCORE = material + tables including both kings, whatever phase the last search had.
@@ -5225,12 +4922,21 @@ QPEP	lda #1			; e.p.: a pawn
 	sta TL
 	lda QSEVH,x
 	adc VQH,y
+!if FHIC {
+	cmp ALPHA+1
+	bcc QPDC
+	bne +
+	lda ALPHA
+	cmp TL
+} else {
 	sta TA
 	lda ALPHA
 	cmp TL
 	lda ALPHA+1
 	sbc TA
+}
 	bcs QPDC		; (LEO V) the delta rule's own exit: the delta cut (QPDC)
++
 	ldy #0			; the capturing piece's type
 	lax (MVCUR),y
 	lda BRD,x
@@ -5446,13 +5152,23 @@ SEEGO	lda TL
 	cpy #31
 	bcc SEE1
 SEE3	ldy SEEN		; the board back
+!if FSLI {
+	dey			; (SEEN is at least 1)
+-	ldx SEESQ,y
+	lda SEEPC,y
+	sta BRD,x
+	dey
+	bpl -
+} else {
 -	dey
 	bmi +
 	ldx SEESQ,y
 	lda SEEPC,y
 	sta BRD,x
 	jmp -
-+	ldy SEED		; gain[d-1] = -max(-gain[d-1], gain[d]) from the deepest d
++
+}
+	ldy SEED		; gain[d-1] = -max(-gain[d-1], gain[d]) from the deepest d
 	beq SEE5
 -	lda #0			; A = -gain[d-1]
 	sec
@@ -5475,6 +5191,7 @@ SEE3	ldy SEEN		; the board back
 	bne -
 SEE5	lda SEEG
 	rts
+!if FSLI = 0 {
 ; SEELVA (FSEEL, LEO VI.1, 12 Dec 2026): the same answer as the slot walk below, from a list.
 ;
 ; The profile of LEO VI's core (profiled at depth 4 on the bench positions) put a fifth of all cycles into the exchange
@@ -5499,7 +5216,10 @@ SEELVA	lda SEESD
 	lda SLEND,x
 	bpl +
 	jsr SLMAKE		; the colour's first call in this SEE: its list (A = the end)
-+	sta SEEEND
++
+}
+!macro slwalk {
+	sta SEEEND
 	lda #$ff
 	sta SEEBV
 	lda SEESD
@@ -5550,7 +5270,37 @@ SLYES	ldx SEEBS
 	lda SEEBV
 	sec
 	rts
+}
+!if FSLI = 0 {
+	+slwalk
+}
 !if FSLP {
+!if FSLI {
+SEELVA	lda SEESD
+	lsr
+	lsr
+	lsr
+	tax			; the colour: 0 white, 1 black
+	lda SLEND,x
+	bpl SL0			; its list is made
+	txa
+	asl
+	asl
+	asl
+	asl
+	sta SEEEND		; the list's next entry: the list begins where the slots do
+	adc #(PLIST - $f0) & $ff ; (C clear)
+	sta SM1 + 1
+	ldy #$f0
+	lda #<(SATK + $80)	; SMOP's operand: SATK + $80 - SEET, so that SMOP reads the entry of from - SEET
+	sec			; at SATK + $80 + from - SEET with X = from itself (squares are 0..$77: no wrap)
+	sbc SEET
+	sta SMOP + 1
+	lda #>(SATK + $80)
+	sbc #0
+	sta SMOP + 2		; (A: SATK's page or the next, not 0)
+	bne SM1			; (always)
+}
 ; (LEO VIII, FSLP) the same list from the same tests with less around them. Y runs from $F0 to 0, so that INY itself says when the 16
 ; slots are done; the slots' address carries the colour (PLIST - $F0 or PLIST + 16 - $F0, in page zero modulo 256). A captured piece is
 ; the only square with bit 7. The kinds are ANDed in a register: KMSK of an empty square is 0, so the board needs no test of its own.
@@ -5599,7 +5349,12 @@ SMEND	lda SEESD		; the list is made: its end for this colour
 	tax
 	lda SEEEND
 	sta SLEND,x
+!if FSLI {
+SL0	+slwalk
+} else {
 	rts
+}
+!if FSLI = 0 {
 SLMAKE	txa
 	asl
 	asl
@@ -5617,6 +5372,7 @@ SLMAKE	txa
 	sbc #0
 	sta SMOP + 2		; (A: SATK's page or the next, not 0)
 	bne SM1			; (always)
+}
 } else {
 ; SLMAKE (LEO VII): the same list as LEO VI.1's form, from one table lookup per piece.
 ;
@@ -5976,9 +5732,11 @@ TTPRB	ldx PLY
 	+ttopen			; (TT128) from here to every exit only zero page and the planes
 	jsr TTFIND
 	bcs +
+	+ttclosep
 	jmp TPMISS		; (long branch)
 +
 	jsr TTGET
+	+ttclosep
 	lda TD			; stored depth >= DEPTH?
 }
 	and #$1f
@@ -6048,7 +5806,7 @@ TPB0	lda TD
 	bcs TPB
 	+mvw RV, TV
 	sec
-	+ttclose
+	+ttcloseq
 	rts
 TPLOW	lda TV
 	cmp BETA
@@ -6057,7 +5815,7 @@ TPLOW	lda TV
 	bcc TPMISS
 TPB	+mvw RV, BETA
 	sec
-	+ttclose
+	+ttcloseq
 	rts
 TPUP	lda ALPHA
 	cmp TV
@@ -6066,10 +5824,10 @@ TPUP	lda ALPHA
 	bcc TPMISS
 TPA	+mvw RV, ALPHA
 	sec
-	+ttclose
+	+ttcloseq
 	rts
 TPMISS	clc
-	+ttclose
+	+ttcloseq
 	rts
 !if TTAX & (TTNB = 2) {
 ; (LEO VII.4, TTNB 2 with TTAX) The second bank's copies of the probe's and the store's plane accesses, at TTBK1. A
@@ -6618,22 +6376,48 @@ THRAT	ldx TC			; attacked: worth more than the mover?
 	tay
 	txa
 	bne THR0		; defended
+!if FLRI {
+THRYES	ldx PLY			; a threat of a winning capture: no reduction, and the child is not in check
+	lda #$80
+	sta FR_RD,x
+	jmp SRD1
+THRNO				; (runs into LMRR's rest)
+} else {
 THRYES	sec
 	rts
 THRNO	clc
 	rts
+}
+!if FLRI {
+LMRR	= THRT
+!if * <> THRNO { !error "FLRI: LMRR's rest must follow THRNO" }
+	lda DEPTH
+	cmp #2
+	bne LMR3
+	ldx PLY			; DEPTH 2: R = 1, a child of DEPTH 0
+	lda #$81
+	sta FR_RD,x
+	lda #0
+	jmp SRRD2
+LMR3
+} else {
 LMRR				; (LEO I: the caller asks INCK and comes here only when the move gives no check)
+}
+!if FLRI = 0 {
 	jsr THRT		; a threat of a winning capture: no reduction
 	bcc +
 	lda #0
 	rts
 +
+}
 	lda DEPTH
+!if FLRI = 0 {
 	cmp #3			; (LEO VII) DEPTH 2: R = 1. The table's row 2 is >= 1 from the 4th legal move on,
 	bcs +			; and the cap below (DEPTH - 1 - LMRMIN) makes it exactly 1 there.
 	lda #1
 	bne LMRRT
 +
+}
 	cmp #8			; (LEO VII) DEPTH 3-7: R = 1 + one for each threshold LEGAL reaches (engine/lmrth-0.a,
 	bcc +			; checked against the table for every LEGAL from 4 on). LEGAL
 	lda #7			; above 31 needs no clamp: every threshold is <= 31 or 255.
@@ -6657,7 +6441,16 @@ LMRRT	sta TL
 	cmp TL
 	bcc LMRRX
 	lda TL
-LMRRX	rts
+LMRRX
+!if FLRI {
+	ora #$80
+	ldx PLY
+	sta FR_RD,x
+	and #$7f
+	jmp SRRD
+} else {
+	rts
+}
 !source "engine/lmrth-0.a"
 
 ;***: reverse futility pruning (static null move) ***
@@ -7133,6 +6926,9 @@ NULLK2	lda STM
 ; FRSV keeps one copy for the quiescence's evasion path.
 !macro frsv {
 	ldx PLY
+	+frsx
+}
+!macro frsx {			; (X = PLY)
 	lda LEGAL
 	sta FR_LEG-1,x
 	lda INCHK
@@ -7222,6 +7018,9 @@ NCMK	and #$0f		; the clock every 16 nodes (NCMASK $0F), every node (0) within TN
 !if FABT {
 	bne SRNQ
 SRNC	jsr NCS
+!if FXPL {
+	ldx PLY
+}
 	lda ABORT		; (a stop from the keyboard is seen by the move loop after the UNMAKE, or here within 16 nodes)
 	beq SRNQ
 	jmp SRRET
@@ -7247,12 +7046,23 @@ SR50	jsr INCK		; check: a draw. In check: the node is searched (a mate is a mate
 SRREP				; is the same (mate first, then the clock). 9 bytes; at HMC < 100 two compares more.
 }
 	jsr REPS
+!if FXPL {
+	bne ++
+} else {
 	bne +
+}
 SRDRW	+ldw RV, $8000		; (SRDRW: the draw, also EVAL's for dead material, FDEAD)
 	rts
+!if FXPL {
+++	ldx PLY
+}
 +
+!if FXPL {
+	cpx #MAXPLY
+} else {
 	lda PLY
 	cmp #MAXPLY
+}
 	bcs SREV
 	lda MVPUT+1		; MVPUT >= MVLIM: evaluate
 	cmp #>MVLIM
@@ -7323,7 +7133,9 @@ SR1F
 ;  (CAPONL 1), plus with QSCMODE 2 the quiet checks of the frontier's futile nodes (QCHK, SRQGC).
 ;  Hot: quiescence nodes are a large share of all nodes; most end at the stand pat or after a few captures.
 QS
+!if FXPL = 0 {
 	ldx PLY			; the quiescence ply: 0 below a full-width node, else the parent's + 1
+}
 	lda FR_DEP-1,x
 ; (LEO II) With QSEVP 0 each branch knows its answer: below a full-width node the ply is 0 = QSEVP (no compare);
 ; one ply deeper it is at least 1, never QSEVP (the add leaves A non-zero). 14 and 22 cycles, 20 and 25 before.
@@ -7349,11 +7161,22 @@ QSINK	jsr INCK		; the quiescence ply QSEVP in check (the reply to a check): ever
 	jmp SRGEN
 QSN
 	jsr EVAL		; stand pat
+!if FHIC {
+	lda RV+1
+	cmp BETA+1		; eval >= BETA: return BETA
+	bcc QS1
+	bne +
+	lda RV
+	cmp BETA
+	bcc QS1
++
+} else {
 	lda RV
 	cmp BETA		; eval >= BETA: return BETA
 	lda RV+1
 	sbc BETA+1
 	bcc QS1
+}
 ; (LEO V, QSFS) The stand-pat cut-off returns the static score itself (RV = eval >= BETA) instead of BETA: 12
 ; cycles at about 55 % of all nodes. Node-identical: every reader of a child's score first asks ALPHA >= v with
 ; v = -RV, and the parent's ALPHA is -BETA of the child (SRCALL sets BETA = -FR_AL; THINK sets BETA = -RALPHA and
@@ -7365,6 +7188,23 @@ QSN
 ; about 57 % of the quiescence nodes that stop at the stand pat. ALPHA = eval when eval >= ALPHA (when they are
 ; equal the store changes nothing), so the compare starts from A = RV: 3 cycles and 2 bytes less.
 QS1
+!if FHIC {
+	ldx PLY
+	lda RV
+	sta QSEVL,x
+	lda RV+1
+	sta QSEVH,x
+	cmp ALPHA+1		; eval >= ALPHA: ALPHA = eval
+	bcc QS2
+	bne +
+	lda RV
+	cmp ALPHA
+	bcc QS2
+	lda RV+1
++	sta ALPHA+1
+	lda RV
+	sta ALPHA
+} else {
 	ldx PLY
 	lda RV+1
 	sta QSEVH,x
@@ -7375,7 +7215,13 @@ QS1
 	sbc ALPHA+1
 	bcc QS2
 	+mvw ALPHA, RV
-QS2	+frsv			; (LEO I) the parent's list cells (X = PLY); (LEO V) inline
+}
+QS2
+!if FXPL {
+	+frsx			; (X = PLY since QS1)
+} else {
+	+frsv			; (LEO I) the parent's list cells (X = PLY); (LEO V) inline
+}
 				; (LEO I) at the quiescence ply QSEVP the head asked INCK already and got 0 (EVAL moves
 	lda QSPL,x		; nothing): no second test
 	eor #QSEVP
@@ -7411,6 +7257,10 @@ SRLPA	cmp MVHI		; (LEO V) SRNEXT enters here with A = MVCUR
 	cmp MVHI+1
 	bne +
 	jmp SRSTG
+!if FSWP {
+PKFAR	jsr PKOLD		; (rare) 64 entries or more
+	jmp SPKX
+}
 +	lda INCHK		; only 0-scored moves left: the list as it stands
 	bmi SPKX
 	sec
@@ -7419,10 +7269,15 @@ SRLPA	cmp MVHI		; (LEO V) SRNEXT enters here with A = MVCUR
 	tay			; the list's length in bytes
 	lda MVHI+1
 	sbc MVCUR+1
+!if FSWP {
+	bne PKFAR
+} else {
 	beq +
 	jsr PKOLD		; (rare) 64 entries or more
 	jmp SPKX
-+	dey			; the last entry's score
++
+}
+	dey			; the last entry's score
 	lda (MVCUR),y
 	sta TB
 	sty TA			; the best entry's score offset
@@ -7439,12 +7294,22 @@ SRLPA	cmp MVHI		; (LEO V) SRNEXT enters here with A = MVCUR
 	tya			; A = X = Y, then X = Y - 4 (C set: Y > 3)
 	tax
 	sbx #4
+!if FSCN {
+	lda #$ff		; (X AND $FF) - 4
+SPKB1	ldy $ffff,x		; (patched: MVCUR)
+	cpy TB
+	bcc SPKB4		; lower than the best so far
+	sty TB
+	stx TA
+SPKB4
+} else {
 SPKB1	lda $ffff,x		; (patched: MVCUR)
 	cmp TB
 	bcc SPKB4		; lower than the best so far
 	sta TB
 	stx TA
 SPKB4	txa
+}
 	sbx #4
 	bcs SPKB1		; no borrow: the entry at X is next (offset 3 was the last)
 SPKB2	lda TB
@@ -7461,7 +7326,11 @@ SPKB2	lda TB
 	lda MVCUR+1
 	adc #0
 	sta PKBEST+1
+!if FSWP {
+	+pkswap			; the swap (score byte from TB)
+} else {
 	jsr PK7			; the swap (score byte from TB)
+}
 SPKX
 	lda DEPTH
 	bne SRFUT		; (LEO V) the quiescence: QSPRN inline, a kept move goes on at SRMV or SRMK (DEPTH 0:
@@ -7646,6 +7515,33 @@ SRWS	sbx #0			; (patched)
 ; piece can be on MTO), CMP MTO with A = TC (5 cycles) instead of the piece code's AND and CMP (9). MFROM - TC is
 ; formed from A as ~TC + 1 + MFROM. The same moves take the same test as before: e.p., king moves and nodes in
 ; check ILFULL, the rest DIRT and ILLN.
+!macro fulltst {			; a move of a node in check: MAKE, then the full test (SRLF)
+!if FKL {
+	lda #1			; (FKL) as at SRMV
+	cmp DEPTH
+	lda #0
+	ror
+	sta KQ
+}
+	jsr MAKEC		; a move of a node in check: MAKE, then the full test (ILFULL needs TC, ATBY)
+!if FKL {
+	ldx #0
+	stx KQ
+}
+!if FMKA = 0 {
+	lda STM
+}
+	sta ATBY
+	eor #8
+	asl
+	tax
+	lda PLIST,x
+	sta TC			; the mover's king
+}
+!if FMIL {			; (nothing falls in here; before the body of MAKEC, so that the branches to it stay short)
+SRMVC	+fulltst
+	jmp SRLF
+}
 SRMV
 !if FKL {
 	lda #1			; (FKL) $80 at DEPTH 0 and 1
@@ -7671,13 +7567,22 @@ SRMV
 +
 }
 	sta KQ
+!if FMIL {
+MKBODY
+!source "engine/mkbody.a"
+MKEND	ldx #0			; (its opcode is RTS for the callers of MAKEC)
+!if (ABORT > $ff) | FEP | FPVS { !error "FMIL: ABORT must stand in page zero" }
+} else {
 	jsr MAKEC		; (LEO III: the entry at MVCUR, no copy into HLp)
 	ldx #0
+}
 	stx KQ
 ; (LEO V) SRMV sets KQ for the key-free MAKE and is still entered only from a node not in check: QSPRN's QPK
 ; and the in-check filter's not-in-check branch. SRMVC (a node in check) leaves KQ at 0, so
 ; its MAKE keeps the key (correct for any child; only slower than it could be, see the audit's next ideas).
+!if FMKA = 0 {			; (FMKA: A = STM, MAKE's last step)
 	lda STM
+}
 	sta ATBY
 	eor #8
 	asl
@@ -7703,26 +7608,9 @@ SRMV
 	jsr ILLN		; the line from the king through MFROM (A = the step)
 	beq SRLG
 	jmp SRSKIP
-SRMVC
-!if FKL {
-	lda #1			; (FKL) as at SRMV
-	cmp DEPTH
-	lda #0
-	ror
-	sta KQ
+!if FMIL = 0 {
+SRMVC	+fulltst
 }
-	jsr MAKEC		; a move of a node in check: MAKE, then the full test (ILFULL needs TC, ATBY)
-!if FKL {
-	ldx #0
-	stx KQ
-}
-	lda STM
-	sta ATBY
-	eor #8
-	asl
-	tax
-	lda PLIST,x
-	sta TC			; the mover's king
 SRLF	jsr ILFULL
 	beq SRLG
 	jmp SRSKIP
@@ -7818,7 +7706,17 @@ SRCALL
 	cmp #$37
 	bcs SRD1
 	jsr INCK		; gives check: no reduction (FR_RD stays 0)
+!if FXPL {
+	beq +
+	ldx PLY
+	bpl SRD1		; (always)
++
+} else {
 	bne SRD1
+}
+!if FLRI {
+	jmp LMRR		; the threat test and the reduction; back at SRD1 (none) or SRRD
+} else {
 	jsr LMRR		; R from the table (0: none)
 	ora #$80		; (LEO I) bit 7: the child is not in check (its own INCK is skipped)
 	ldx PLY
@@ -7826,16 +7724,27 @@ SRCALL
 	and #$7f
 	beq SRD1
 	jmp SRRD		; R > 0: the reduced call site
+}
 SRD1	dec DEPTH
+!if FXPL {
+SR2	inx			; X = PLY here on every way (gate: planted by chwin, LMRR's way loads it)
+	stx PLY
+} else {
 SR2	inc PLY
+}
 	jsr SEARCH
 	dec PLY
 	ldx PLY
 	+chrst	; (LMRSP)
 SRLM9
+!if FMIL {
+UMBODY
+!source "engine/umbody.a"
+} else {
 	jsr UNMAKE		; (LEO I) UNMAKE and its tails (UNCAST, MOVPC, PMUND, EPUM with EPDT, EPPF, EPRADD) write
+}
 				; neither RV nor RV+1: no push and pull around it
-	lda ABORT
+UMEND	lda ABORT
 	beq +
 	jmp SRRET		; (long branch)
 +
@@ -7900,8 +7809,11 @@ SRCRT	rts
 SRRD	eor #$ff
 	clc
 	adc DEPTH
-	sta DEPTH
+SRRD2	sta DEPTH
 	inc PLY
+!if FXPL {
+	ldx PLY
+}
 	jsr SEARCH
 	dec PLY
 	ldx PLY
@@ -8407,29 +8319,20 @@ PK6	lda PKBEST
 	beq PKNZ
 ; (LEO II) The swap unrolled, and its score byte from TB: both scans leave the best entry's score there, so
 ; byte 3 needs no load from PKBEST. 108 cycles a swap where the loop took 125 (no page crossings).
-PK7	ldy #3
-	lda (MVCUR),y		; byte 3, the order score: MVCUR's into the best entry's place, TB into MVCUR's
-	sta (PKBEST),y
-	lda TB
-	sta (MVCUR),y
-	dey
-	lax (PKBEST),y		; bytes 2, 1, 0: flag, to, from exchanged through X
+PK7
+!if FSWP {
+	ldy #3			; (FSWP) here only for the root's order and for lists of 64 entries: the short form
+-	lda (PKBEST),y
+	tax
 	lda (MVCUR),y
 	sta (PKBEST),y
 	txa
 	sta (MVCUR),y
 	dey
-	lax (PKBEST),y
-	lda (MVCUR),y
-	sta (PKBEST),y
-	txa
-	sta (MVCUR),y
-	dey
-	lax (PKBEST),y
-	lda (MVCUR),y
-	sta (PKBEST),y
-	txa
-	sta (MVCUR),y
+	bpl -
+} else {
+	+pkswap
+}
 PKNZ	lda #1
 PKRET	rts
 ; killer moves: two quiet moves per ply that caused a cut-off, tried right after the captures
@@ -8922,6 +8825,9 @@ ID2B	sec			; BETA = -RALPHA
 	lda #0			; (LEO I) no LMR test for this child: FR_RD bit 7 of ply 0 clear
 	sta FR_RD
 	+mvw MVPUT, RMHI
+!if FXPL {
+	ldx PLY
+}
 	jsr SEARCH
 	sec			; RV = -RV
 	lda #0

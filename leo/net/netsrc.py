@@ -10,6 +10,7 @@ NET (little endian): two int32 (views, H); 768 x H int8, the weights by kind (P 
 int16, the middle of every sum's range, from which a byte is read back as a signed number.
 
 OUTDIR/nnw.a   the bias, and the page of every kind's weights by LEO's piece code
+OUTDIR/nnw128.a  the same for the Commodore 128, whose weights lie elsewhere (engine/mach/c128.a)
 OUTDIR/nnwt.a  the weights, the squares' row addresses and the ramp over a whole byte, as macros (engine/nnform.a
                puts them where the match form has room)
 """
@@ -22,6 +23,8 @@ SIZE = 512                      # bytes of one kind's weights: 64 rows of 8
 # The page-aligned homes of the twelve kinds. The two colours of a kind lie two pages apart on even pages, so that the
 # other side's view of a man is its address with one EOR of the page.
 HOMES = (0x8000, 0x8400, 0x8800, 0x9C00, 0xA000, 0xA400, 0x8200, 0x8600, 0x8A00, 0x9E00, 0xA200, 0xA600)
+# The same on the Commodore 128: in the RAM behind its I/O block and where the hand-made evaluation had its tables
+HOMES128 = (0xD000, 0xD400, 0xDC00, 0xB000, 0xB400, 0xB800, 0xD200, 0xD600, 0xDE00, 0xB200, 0xB600, 0xBA00)
 # LEO's piece codes 1 P, 2 N, 3 K, 5 B, 6 R, 7 Q (+ 8 for Black) -> the network's kinds
 KIND = {1: 0, 2: 1, 5: 2, 6: 3, 7: 4, 3: 5}
 
@@ -67,19 +70,17 @@ def main(net, out):
     h, weights, bias, ramp, middle = read(net)
     name = os.path.basename(net)
 
-    def page(code, view):
+    def page(homes, code):
         kind = KIND.get(code & 7)
-        if kind is None:
-            return 0
-        other = (code >> 3 & 1) != view
-        return HOMES[kind + 6 * other] >> 8
+        return 0 if kind is None else homes[kind + 6 * (code >> 3 & 1)] >> 8
 
-    flip = HOMES[0] >> 8 ^ HOMES[6] >> 8 ^ 1
-    with open(os.path.join(out, "nnw.a"), "w") as f:
-        f.write(f"; written by leo/net/netsrc.py from leo/net/{name}\n")
-        f.write("NNBIAS\t" + lines(list(bias) * 2, h).lstrip("\t"))
-        f.write("NNBH" + lines([page(c, 0) for c in range(16)]))
-        f.write(f"NNVX = {flip}\t\t; a man's page EOR this: the other view's\n")
+    for out_name, homes in (("nnw.a", HOMES), ("nnw128.a", HOMES128)):
+        flip = homes[0] >> 8 ^ homes[6] >> 8 ^ 1
+        with open(os.path.join(out, out_name), "w") as f:
+            f.write(f"; written by leo/net/netsrc.py from leo/net/{name}\n")
+            f.write("NNBIAS\t" + lines(list(bias) * 2, h).lstrip("\t"))
+            f.write("NNBH" + lines([page(homes, c) for c in range(16)]))
+            f.write(f"NNVX = {flip}\t\t; a man's page EOR this: the other view's\n")
 
     def answer(byte):
         s = middle + ((byte - middle + 128) & 255) - 128

@@ -3,6 +3,24 @@
 ; 32 JMPs of 3 bytes in one page: entry = 3 x (code | 16 for captures only); GT3 holds those low bytes, so GEN's
 ; "jsr GTR" (GJSR) is re-aimed by one store and never crosses a page. Codes 0 and 4 (no piece) go to GCR (rts).
 ; (from engine/tables.a; the includer aligns the page)
+!if FGTS {
+; (FGTS) one entry for each of the 15 routines; GT3 (engine.a, made by c64/start.a under TABGEN) holds their offsets
+GTR	jmp GCR
+	jmp GPWF
+	jmp GKNF
+	jmp GKGF
+	jmp GBIF
+	jmp GROF
+	jmp GQUF
+	jmp GPBF
+	jmp GPWQ
+	jmp GKNQ
+	jmp GKGQ
+	jmp GBIQ
+	jmp GROQ
+	jmp GQUQ
+	jmp GPBQ
+} else {
 GTR	jmp GCR
 	jmp GPWF
 	jmp GKNF
@@ -35,3 +53,4 @@ GTR	jmp GCR
 	jmp GBIQ
 	jmp GROQ
 	jmp GQUQ
+}

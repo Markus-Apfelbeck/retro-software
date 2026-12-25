@@ -1,0 +1,131 @@
+; UNMAKE's body (engine.a: at UNMAKE, or with FMIL in the move loop at SRLM9)
+	dec UIX
+	ldx UIX
+!if FEGJ {
+EGJU	jmp +			; (FEGJ: patched at SETEND: JMP in the middle game, BIT abs, that is nothing, under an end-game root)
+} else { !if FEGP {
+	bit ENDG
+	bpl +
+} }
+	lda HMC			; (LEO I) the move taken back had reset the clock (HMC is still as its MAKE
+	bne +			; left it: every deeper move and the null move restored it): a capture or a pawn move
+	sta PPOK
+	lda U_PC,x		; (LEO VII) and the pawns change back if the mover or the victim was a pawn
+	and #7
+	cmp #1
+	beq ++
+	lda U_CAP,x
+	and #7
+	cmp #1
+	bne +
+++	lda #0
+	sta PPOKP
++
+!if FKL {
+	lda U_CASTL,x		; (FKL) no key was saved: ZK stands
+	bmi +
+}
+	lda ZKS,x
+	sta ZK
+	lda ZKS+UPL,x
+	sta ZK+1
+	lda ZKS+2*UPL,x
+	sta ZK+2
+	lda ZKS+3*UPL,x
+	sta ZK+3
+!if FKL {
+	lda U_CASTL,x
++	and #$7f
+	sta CASTL
+}
+	lda U_FLAG,x
+	sta MFLAG
+!if FKL = 0 {
+	lda U_CASTL,x
+	sta CASTL
+}
+	lda U_EP,x
+	sta EPSQ
+	lda U_HMC,x
+	sta HMC
+!if FMAT = 0 {
+	lda U_SCL,x
+	sta SCORE
+	lda U_SCH,x
+	sta SCORE+1
+}
+!if FMAT = 0 {
+	lda U_S2L,x
+	sta SCOREE
+	lda U_S2H,x
+	sta SCOREE+1
+}
+	ldy U_TO,x		; (LEO I) the board back straight from the planes (X = the record until the mover's
+	sty MTO			; slot takes it): MTO emptied, then the victim (MCSQ is MTO unless e.p.), then
+	lda #0			; the mover. Every M* cell read after UNMAKE is left as MAKE had it: MFROM, MTO, MFLAG,
+	sta BRD,y		; MPC, MCAP (KILUPD, the TT move, the search), MCSQ for PMUND and EPUM (FPH, FEP), MSLOT
+	lda U_CAP,x		; for EPUM (FEP). (LEO II) MCSL, and MSLOT and MCSQ without those flags, are read
+	sta MCAP		; after no UNMAKE (MAKE sets them afresh, MVREST from the record): not written here.
+	beq UMQ			; the captured piece's slot and square only for a capture
+	ldy U_CSQ,x
+	sta BRD,y
+	tax			; (LEO I) the piece counts, inline
+	inc EPCN,x
+	lda PHASE		; (LEO II) the victim's phase weight back
+	clc
+	adc PHW,x
+	sta PHASE
+	ldx UIX
+!if FMAT {
+	lda U_SCL,x		; (FMAT) the material back: here and after a promotion
+	sta SCORE
+	lda U_SCH,x
+	sta SCORE+1
+}
+	lda U_CSL,x
+	sta BRD+SLOTO,y
+	tax
+	sty PLIST,x
+	ldx UIX
+UMQ	ldy U_FROM,x
+	sty MFROM
+	lda U_PC,x
+	sta MPC
+	sta BRD,y
+	lda U_SLOT,x
+	sta BRD+SLOTO,y
+	tax
+	sty PLIST,x
+UM1	lda MFLAG
+!if FSMK {
+	beq UM2
+}
+	and #$47		; castling or a promotion (never both)
+	beq UM2
+	and #7
+	beq UMCA
+	sta TD			; a promotion back: the new piece out, the pawn in
+!if FMAT {
+	ldx UIX
+	lda U_SCL,x
+	sta SCORE
+	lda U_SCH,x
+	sta SCORE+1
+}
+	lda MPC
+	and #8
+	ora TD
+	tax
+	dec EPCN,x
+	lda PHASE		; (LEO II) the new piece's phase weight out again
+	sec
+	sbc PHW,x
+	sta PHASE
+	ldx MPC
+	inc EPCN,x
+	bne UM2			; (a count after inc: never 0)
+UMCA
+	jsr UNCAST
+UM2	lda STM
+	eor #8
+	sta STM

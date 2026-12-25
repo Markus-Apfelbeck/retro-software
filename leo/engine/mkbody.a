@@ -1,0 +1,345 @@
+; MAKEC's body (engine.a: at MAKEC, or with FMIL in the move loop at SRMV)
+	ldx UIX			; (MVCUR = the move entry)
+	ldy #2
+	lda (MVCUR),y
+	sta MFLAG
+	sta U_FLAG,x
+!if FMIL {
+	bpl +
+	jmp MKEP		; en passant (too far for a branch here)
++
+} else {
+	bmi MKEP		; en passant
+}
+	dey
+	lda (MVCUR),y
+	sta MTO
+	sta U_TO,x
+MKC	sta MCSQ		; (A = the victim's square; Y = 1)
+!if FSMK = 0 {
+	sta U_CSQ,x
+}
+	dey
+	lda (MVCUR),y
+	sta MFROM
+	sta U_FROM,x
+	tay
+	lda BRD,y
+	sta MPC
+	sta U_PC,x
+!if FNET {
+	cpx NNTZ		; (LEO VIII) the sums stand up to record X at most (nnet.a)
+	bcs +
+	stx NNTZ
++
+}
+	lda BRD+SLOTO,y
+	sta MSLOT
+	sta U_SLOT,x
+!if FMIC = 0 {
+	ldy MCSQ
+	lda BRD,y
+	sta MCAP
+	sta U_CAP,x
+	beq MK2
+	lda BRD+SLOTO,y
+	sta MCSL
+	sta U_CSL,x
+}
+MK2
+!if FMKA = 0 {			; (FMKA: last of all, for the flag)
+	lda CASTL
+!if FKL {
+	ora KQ			; (FKL) bit 7: a record without a key
+}
+	sta U_CASTL,x
+}
+	lda EPSQ
+	sta U_EP,x
+	lda HMC
+	sta U_HMC,x
+!if FMAT = 0 {			; (FMAT: material changes only with a capture or a promotion, saved there)
+	lda SCORE
+	sta U_SCL,x
+	lda SCORE+1
+	sta U_SCH,x
+}
+!if FMAT = 0 {
+	lda SCOREE		; (t6, FTP) eg - mg into its undo planes 13-14 (U_S2L/U_S2H, vars.a),
+				; the same record index X as SCORE; UNMAKE restores it the same way
+	sta U_S2L,x
+	lda SCOREE+1
+	sta U_S2H,x
+}
+!if FMKA {
+	lda CASTL
+	ora KQ			; (FKL) bit 7: a record without a key
+	sta U_CASTL,x
+	bmi +
+} else { !if FKL {
+	bit KQ
+	bmi +
+} }
+	lda ZK			; ZKS[u] = ZK, then the old castling rights and e.p. square out
+	sta ZKS,x
+	lda ZK+1
+	sta ZKS+UPL,x
+	lda ZK+2
+	sta ZKS+2*UPL,x
+	lda ZK+3
+	sta ZKS+3*UPL,x
++
+	inc UIX
+!if FMIC {
+	ldy MCSQ		; (LEO VIII) the victim, asked for once: here, behind the record's stores
+	lda BRD,y
+	sta MCAP
+	sta U_CAP,x
+	beq MK3
+!if FSMK {
+	tya
+	sta U_CSQ,x
+}
+	lda BRD+SLOTO,y
+!if FZP3 = 0 {
+	sta MCSL
+}
+	sta U_CSL,x
+	tay
+!if FMAT {
+	lda SCORE
+	sta U_SCL,x
+	lda SCORE+1
+	sta U_SCH,x
+}
+} else {
+	lda MCAP
+	beq MK3
+	ldy MCSL
+}
+	lda #$cc
+	sta PLIST,y
+	ldx MCAP		; (LEO I) the piece counts, inline: only captures and promotions change them
+	dec EPCN,x
+	lda PHASE		; (LEO II) the phase loses the victim's weight (PHW: N, B 1, R 2, Q 4); 14
+	sec			; cycles per capture, against the 55 of the sum in every EVAL
+	sbc PHW,x
+	sta PHASE
+!if FCMS {			; (the material without the victim: C is set, the phase was at least his weight)
+	lda SCORE
+	sbc PVSL,x
+	sta SCORE
+	lda SCORE+1
+	sbc PVSH,x
+	sta SCORE+1
+}
+	ldx MCSQ
+	lda #0
+	sta BRD,x
+	sta HMC			; (LEO V) HMC = 0 (MK3P's work) before SCSUB, whose key-free test reads it
+!if FEGJ {
+EGJM	jmp +			; (FEGJ: patched at SETEND: JMP in the middle game, BIT abs, that is nothing, under an end-game root)
+} else { !if FEGP {
+	bit ENDG
+	bpl +
+} }
+	sta PPOK
+	lda MPC			; (LEO VII) the pawns change only if the mover or the victim is a pawn
+	and #7
+	cmp #1
+	beq ++
+	lda MCAP
+	and #7
+	cmp #1
+	bne +
+++	lda #0
+	sta PPOKP
++
+!if FCMS {
+	bit KQ
+	bmi MK4
+	ldy MCAP
+	jsr VAK			; the key without the victim (X = MCSQ)
+} else {
+	lda MCAP
+	jsr SCSUB
+}
+	jmp MK4
+!if FMIL { !source "engine/mkep.a" }	; (nothing falls in here)
+MK3	lda MPC
+	and #7
+	cmp #1
+	beq MK3P
+	inc HMC
+	bne MK4			; (HMC < 256)
+MK3P	lda #0
+	sta HMC
+	sta PPOK
+	sta PPOKP		; a pawn moved (with FKQ only pawn moves come here)
+MK4	ldx MFROM
+	lda #0
+	sta BRD,x
+	lda MFLAG
+!if FSMK {
+	beq MK5
+}
+	and #7
+	beq MK5
+	sta TA			; a promotion: the pawn out, the new piece in
+!if FMAT {
+	lda MCAP		; (a capture has saved the material already)
+	bne +
+	ldy UIX
+	lda SCORE
+	sta U_SCL-1,y
+	lda SCORE+1
+	sta U_SCH-1,y
++
+}
+	lda MPC
+	jsr SCSUB		; (X = MFROM)
+	lda MPC
+	and #8
+	ora TA
+	sta TB
+	tax			; (LEO I) the piece counts: the new piece in, the pawn out
+	inc EPCN,x
+	lda PHASE		; (LEO II) the phase gains the new piece's weight (the pawn's is 0)
+	clc
+	adc PHW,x
+	sta PHASE
+	lda TB			; (A = the new piece again, for SCADD below)
+	ldx MPC
+	dec EPCN,x
+	ldx MTO
+	jsr SCADD
+!if FKL {
+	bit KQ
+	bmi +
+}
+	ldy #32			; (LEO I) the side to move (the other moves fold it into scmove's chain)
+	jsr ZCX
++
+	lda TB
+	jmp MK6
+MK5
+!if FKQ5 {
+	bit KQ
+	bmi MK5X		; no key, nothing to do
+}
+!if FSMK {
+	ldy MPC
+} else {
+	lda MPC			; (W4) the same piece out of MFROM and into MTO: one decode
+}
+!if FMIC {
+!if FSMK = 0 {
+	tay
+}
+	cpy #8			; Black's codes from 8
+	bcc +
+} else {
+	tay			; (LEO V) Y = the code; White's copy inline, Black's out of line (SCMB, back to MK5X)
+	and #8
+	beq +
+}
+	jmp SCMB
++	+scbody ~ZS0, ~ZS1, ~ZS2, ~ZS3, 0
+MK5X	lda MPC
+MK6	ldx MTO			; A = the piece arriving (LEO II: no copy in TB; nothing after MAKE reads it, and the
+				; promotion path, the only one that needs it, keeps its own in TB)
+	sta BRD,x
+	lda MSLOT
+	sta BRD+SLOTO,x
+	tay
+	stx PLIST,y
+	bit EPSQ		; (LEO I) the old e.p. square (there is seldom one) out; (LEO II) "none" is $CC, the only
+	bmi +			; value with bit 7 set (as PCAP2 tests it): BIT/BMI, 6 cycles where LDA/CMP/BEQ took 8
+	jsr ZEPT
+	lda #$cc
+	sta EPSQ
++	lda MFLAG		; (LEO I) one test for castling and the double push
+!if FSMK {
+	beq MK9
+}
+	and #$60
+	beq MK9
+	and #$40
+	bne MKCA
+!if LV >= 71 {
+; (LEO VII.1, calcsim #4189) the e.p. square only when the opponent can take: an enemy pawn on the target's rank
+; beside it (0x88: a neighbour off the board has bit 3 set). Else EPSQ stays "none" ($CC, written above or already so),
+; so a position repeated after a double step that allows no e.p. capture keys and compares as the same position
+; (FIDE 9.2.3), in the search's repetition test and in the game's threefold count alike. The test is pseudo-legal: a
+; neighbour pinned to its king (the capture illegal) still sets the square, as every double push did before; that
+; residue is rare and errs only toward a missed repetition, never a false one.
+	ldx MTO
+	inx
+	txa
+	and #$88
+	bne +
+	lda MPC			; the mover's pawn (colour | 1); the opponent's is the other colour
+	eor #8
+	cmp BRD,x
+	beq MKEPD
++	ldx MTO
+	dex
+	txa
+	and #$88
+	bne MK9
+	lda MPC
+	eor #8
+	cmp BRD,x
+	bne MK9
+MKEPD
+}				; (LV 70, LEO VII: every double push sets the e.p. square)
+	lda MFROM		; a double push: the new e.p. square in
+	clc
+	adc MTO
+	lsr
+	sta EPSQ
+	jsr ZEPT
+	jmp MK9
+MKCA	jsr CRSQ		; castling: the rook from its corner (TA) to the square beside the king (TC)
+	jsr MOVPC
+	ldx TA
+	lda TD
+	jsr SCSUB
+	ldx TC
+	lda TD
+	jsr SCADD
+; (LEO I) The e.p. square and the castling rights change on few moves: their keys are toggled where they change (the
+; e.p. key as "old out, none in" then "none out, new in": the same net key as a pairwise toggle), and the rights
+; come from one mask per square of the first and last rank (CR1, CR8: CRTAB's masks by file).
+MK9	lda CASTL
+	beq MK11
+	ldx MFROM		; only moves from or to the first or last rank matter
+	cpx #8
+	bcs +
+	and CR1,x
++	cpx #$70
+	bcc +
+	and CR8-$70,x
++	ldx MTO
+	cpx #8
+	bcs +
+	and CR1,x
++	cpx #$70
+	bcc +
+	and CR8-$70,x
++	cmp CASTL
+	beq MK11
+	ldy CASTL		; the old rights' key out, the new in
+	sta CASTL
+!if FKL {
+	bit KQ
+	bmi MK11
+}
+	jsr ZCX
+	ldy CASTL
+	jsr ZCX
+MK11
+
+	lda STM
+	eor #8
+	sta STM

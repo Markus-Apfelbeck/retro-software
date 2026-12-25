@@ -196,6 +196,10 @@ ATBY	= $23		; attacking colour
 KQ	= $24
 NNTZ	= $30
 PPCV	= $8a		; 2
+!ifndef TTAX { TTAX = 1 }
+!if TTAX = 0 {
+TTP	= $f0		; 2: (the C128) the table's pointer path needs its cell beside PPCV: two free ones
+}
 } else {
 }
 GTO	= $25		; generator: target square
