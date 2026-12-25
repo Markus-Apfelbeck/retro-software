@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""test_uci: Karl in a UCI dialogue, against the program it starts from.
+"""test_uci: Karl in a UCI dialogue, against another build or the program it started from.
 
   python3 test_uci.py PROGRAM NAME REFERENCE REFERENCE_NAME [RECORD]
-      REFERENCE  that program, or a file of its answers (.txt) where it cannot run
+      REFERENCE  the other program, or a file of its answers (.txt) where it cannot run
       RECORD     writes REFERENCE's answers to this file
 
 Both programs get the same lines through a pipe. Their answers must agree line for line, apart from the
 name, times and the process number: the same options, iterations, scores, nodes and moves. The positions have castling, en passant,
 promotion, mate, stalemate and a long game behind them. PROGRAM must also
-  - give NAME as its name, as REFERENCE gives REFERENCE_NAME;
+  - give NAME as its name, as REFERENCE gives REFERENCE_NAME ("-": the engine's name in version.h);
   - take lines that end in CR LF, as Windows programs send them;
   - keep a time limit;
+  - obey while it thinks: answer "isready", end at "stop", give the move of an endless search only when asked, and keep the
+    order of lines that were sent ahead of time;
   - end a search at the signal to move now, more than once (SIGUSR1; under Windows Ctrl+Break, win32/signal.h);
   - end with status 0 on "quit" and when its input closes.
 
@@ -89,10 +91,55 @@ def move_now(program):
     return max(took) if len(took) == 2 and p.returncode == 0 else None
 
 
+# options that Willi has and Karl has not; all are off unless they are asked for
+WILLIS = ["option name %s type check default false" % o for o in ("TimeBank", "NetMargins", "Net")]
+
+
+def orders(program):
+    """What the program does with lines that come while it thinks: a list of faults."""
+    faults = []
+
+    def play(what, steps, want, longest):
+        """steps: (line, seconds to wait after it); want: the answers without the search's own lines."""
+        p = subprocess.Popen([program], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        watchdog = threading.Timer(30, p.kill)
+        watchdog.start()
+        began = time.monotonic()
+        for line, wait in steps:
+            p.stdin.write(line + "\n")
+            p.stdin.flush()
+            time.sleep(wait)
+        p.stdin.close()
+        out = [l.split()[0] for l in p.stdout.read().splitlines() if not l.startswith("info ")]
+        p.wait()
+        watchdog.cancel()
+        took = time.monotonic() - began - sum(w for _, w in steps)
+        if out != want or p.returncode or took > longest:
+            faults.append("%s: %s, status %s, %.2f s" % (what, out, p.returncode, took))
+
+    mate = "position fen 7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
+    play("stop", [("position startpos", 0), ("go infinite", 0.5), ("isready", 0.3), ("stop", 0.3), ("go depth 2", 0)],
+         ["readyok", "bestmove", "bestmove"], 1)
+    play("stop at once", [("position startpos", 0), ("go infinite", 0), ("stop", 0)], ["bestmove"], 1)
+    play("stop with a depth", [("position startpos", 0), ("go depth 100", 0.3), ("stop", 0)], ["bestmove"], 1)
+    play("an endless search that is at its end", [(mate, 0), ("go infinite", 1), ("isready", 0.3), ("stop", 0)],
+         ["readyok", "bestmove"], 1)
+    play("quit", [("position startpos", 0), ("go infinite", 0.3), ("quit", 0)], ["bestmove"], 1)
+    play("the end of the input", [("position startpos", 0), ("go infinite", 0.3)], ["bestmove"], 1)
+    play("lines ahead of time", [("position startpos", 0), ("go depth 6", 0), (mate, 0), ("isready", 0), ("go depth 3", 0)],
+         ["bestmove", "readyok", "bestmove"], 5)
+    return faults
+
+
 def main():
     if len(sys.argv) not in (5, 6):
         raise SystemExit(__doc__)
     program, name, reference, reference_name = sys.argv[1:5]
+    if "-" in (name, reference_name):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import version
+        now = version.words()["ENGINE"]
+    name, reference_name = (now if n == "-" else n for n in (name, reference_name))
     fails = 0
 
     def report(ok, what):
@@ -105,6 +152,8 @@ def main():
             want = f.read().splitlines()
     else:
         want = talk(reference, DIALOGUE + ["quit"])
+    if reference_name != name:
+        want = [l for l in want if l not in WILLIS]
     if len(sys.argv) == 6:
         with open(sys.argv[5], "w") as f:
             f.write("\n".join(want) + "\n")
@@ -126,6 +175,9 @@ def main():
     timed = talk(program, ["position startpos", "go movetime 1000", "quit"])
     took = time.monotonic() - began
     report(timed[-1].startswith("bestmove ") and 0.4 < took < 2.0, "one second for a move: %.2f s" % took)
+
+    faults = orders(program)
+    report(not faults, "orders while it thinks%s" % "".join("\n  " + f for f in faults))
 
     took = move_now(program)
     report(took is not None and took < 1.0, "the signal to move now: %s" % ("no move" if took is None else "%.2f s" % took))

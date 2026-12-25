@@ -1,5 +1,9 @@
 # What karl.exe may import (imports.py). Every name was found in the DLL's export table as Windows NT 4.0 Workstation
 # with Service Pack 1 has it: kernel32.dll of 25 July 1996, msvcrt.dll of 26 July 1996.
+# The names for the input's thread were found in the same DLLs as Service Pack 6a has them.
+kernel32.dll CloseHandle
+kernel32.dll CreateEventA
+kernel32.dll CreateThread
 kernel32.dll DeleteCriticalSection
 kernel32.dll EnterCriticalSection
 kernel32.dll FreeLibrary
@@ -8,16 +12,20 @@ kernel32.dll GetLastError
 kernel32.dll GetModuleHandleA
 kernel32.dll GetProcAddress
 kernel32.dll GetProcessTimes
+kernel32.dll GetStdHandle
 kernel32.dll GetTickCount
 kernel32.dll InitializeCriticalSection
 kernel32.dll LeaveCriticalSection
 kernel32.dll LoadLibraryA
+kernel32.dll ReadFile
 kernel32.dll SetConsoleCtrlHandler
+kernel32.dll SetEvent
 kernel32.dll SetUnhandledExceptionFilter
 kernel32.dll Sleep
 kernel32.dll TlsGetValue
 kernel32.dll VirtualProtect
 kernel32.dll VirtualQuery
+kernel32.dll WaitForSingleObject
 msvcrt.dll __getmainargs
 msvcrt.dll __initenv
 msvcrt.dll __p__commode
@@ -44,6 +52,7 @@ msvcrt.dll fprintf
 msvcrt.dll free
 msvcrt.dll fwrite
 msvcrt.dll malloc
+msvcrt.dll memchr
 msvcrt.dll memcmp
 msvcrt.dll memcpy
 msvcrt.dll memmove
