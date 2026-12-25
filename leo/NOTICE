@@ -19,7 +19,16 @@ LEO, the 6502 chess engine: notice on its parts and their terms
    Michniewski's "Simplified Evaluation Function" values as published on
    the Chess Programming Wiki.
 
-3. What is not here
+3. The network
+
+   net/m8-1c.net, and engine/nnw.a and engine/nnwt.a written from it by
+   net/netsrc.py, are the project's own work, MIT (LICENSE). The network
+   was trained on positions from games of the project's engines, against
+   each other and against other programs, labelled by
+   Stockfish 19 (GPL-3.0) and Rebel 17, both run as black boxes over UCI.
+   No code and no network of either is here, and neither was read.
+
+4. What is not here
 
    No ROM of any machine and no code or data of any other chess program.
    The opening books are the programs' own (c64/calcsim-chess-c64/src/book,

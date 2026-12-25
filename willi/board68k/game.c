@@ -1,6 +1,6 @@
 /*
  * game.c -- CalcSim Chess with a drawn board of 640 x 480 in 16 colours, for the 68000 family's machines
- * that can show one (falcon/): the game, its commands and its board, the same source for every
+ * that can show one (x68000/, falcon/): the game, its commands and its board, the same source for every
  * machine. A machine adds its screen (view.h), its system calls (machine.h, sys.c) and its build.py. The
  * program is the Amiga 500's (amiga/a500.c, release 2026.9) with a larger board.
  *
@@ -707,12 +707,15 @@ static void board_loop(void)
             next_level();
         } else if (e.kind == EV_SQUARE) {
             int sq = SQ(e.value & 7, e.value >> 3), p = SQUARES(&board)[sq];
+            int own = !over && p != EMPTY && COLOUR(p) == board.side;
+            if (selected == NO_SQ && !own)
+                continue;                       /* a click that chooses nothing leaves the typed line alone */
             typed[n = 0] = 0;
             if (over || sq == selected)
                 selected = NO_SQ;
-            else if (p != EMPTY && COLOUR(p) == board.side)
+            else if (own)
                 selected = sq;
-            else if (selected != NO_SQ) {
+            else {
                 move[0] = (char)('a' + FILE_OF(selected));
                 move[1] = (char)('1' + RANK_OF(selected));
                 move[2] = (char)('a' + FILE_OF(sq));

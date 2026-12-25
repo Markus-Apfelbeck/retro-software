@@ -5,7 +5,7 @@
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
 #     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
-#     each profile (c/config.h: Willi III.3 full, Willi II.1 light, Willi I; Willi IV NN64 and Willi II.4 light, the A500 program's,
+#     each profile (c/config.h: Willi III.3 full, Willi II.1 light, Willi I; Willi IV.1 NN64 and Willi II.4 light, the A500 program's,
 #     and Willi II.3 and II.2 light, from the light builds by their options);
 #   - each build against its version in tests/signatures.json: bench positions to fixed depths,
 #     the perft suite, the tree self-test and the search's A/B test, node for node;
@@ -21,8 +21,8 @@
 #   - the released A500 disks in amiga/images match amiga/images/SHA256SUMS;
 #   - the A500 program's front end on the host, its game (amiga/test.py);
 #   - the game with a drawn board of 640 x 480 (board68k/) on the host, its game (board68k/test.py), and as the
-#     Falcon's program and floppy (falcon/build.py) the same checks as the A500's, but no comparison
-#     of the floppy: the released one is the build of the tree of its release;
+#     X68000's and the Falcon's program and floppy (x68000/build.py, falcon/build.py) the same checks as the A500's,
+#     but no comparison of the floppies: the released ones are the builds of the trees of their releases;
 #   - CalcSim Chess DS90 (ds90/) on the host, its tests (ds90/tests/run.sh);
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
@@ -93,10 +93,10 @@ for cfg in default dnix; do
     || { cat "$b/check-willi2light.txt"; exit 1; }
   tail -1 "$b/check-willi2light.txt"
 done
-# Willi IV NN64 (CalcSim Chess Amiga 500's engine: Willi II.4 light with the network, options Net and NetMargins)
+# Willi IV.1 NN64 (CalcSim Chess Amiga 500's engine: Willi II.4 light with the network, options Net and NetMargins)
 for cfg in default dnix; do
   b=build-light; [ $cfg = dnix ] && b=build-dnix
-  python3 -I -B tests/check.py "$b/willi" $cfg "Willi IV NN64" QSearchTT=true TTEval=true GradedThreats=true \
+  python3 -I -B tests/check.py "$b/willi" $cfg "Willi IV.1 NN64" QSearchTT=true TTEval=true GradedThreats=true \
     Razoring=true SecondFit=true Net=true NetMargins=true > "$b/check-willi4nn64.txt" || { cat "$b/check-willi4nn64.txt"; exit 1; }
   tail -1 "$b/check-willi4nn64.txt"
 done
@@ -162,15 +162,23 @@ $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -Iboard68
   board68k/game.c board68k/view.c board68k/screen_script.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
 python3 -I -B board68k/test.py build-board68k/chess > build-board68k/test.txt || { cat build-board68k/test.txt; exit 1; }
 tail -1 build-board68k/test.txt
+# the Falcon's keys and clicks in their order (falcon/screen.c with a keyboard buffer in the place of TOS's)
+$CC -w -Ifalcon -Iboard68k -Ic -I. -o build-board68k/test_input falcon/test_input.c
+build-board68k/test_input > build-board68k/input.txt || { cat build-board68k/input.txt; exit 1; }
+tail -1 build-board68k/input.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.10.adf
+A500_DISK=calcsim-chess-a500-2026.11.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
 [ "$(ls amiga/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' amiga/images/SHA256SUMS | sort)" ] \
   || { echo "willi: amiga/images and its SHA256SUMS name different files" >&2; exit 1; }
+X68_DISK=calcsim-chess-x68000-2026.1.xdf   # the X68000's, in x68000/images: released, its bytes stay
+(cd x68000/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: x68000/images differs from its SHA256SUMS" >&2; exit 1; }
+[ "$(ls x68000/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' x68000/images/SHA256SUMS | sort)" ] \
+  || { echo "willi: x68000/images and its SHA256SUMS name different files" >&2; exit 1; }
 FALCON_DISK=calcsim-chess-falcon-2026.1.st # the Falcon's, in falcon/images: released, its bytes stay
 (cd falcon/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: falcon/images differs from its SHA256SUMS" >&2; exit 1; }
 [ "$(ls falcon/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' falcon/images/SHA256SUMS | sort)" ] \
@@ -206,16 +214,16 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     > build-amiga/test.txt || { cat build-amiga/test.txt; exit 1; }
   tail -1 build-amiga/test.txt
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
-  grep -q "nodes 12652 signature 88469d2e" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi IV NN64 with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
-  # The two lines are Willi IV NN64's with the program's 256 KB table (tests/signatures.json), the search of the
+  grep -q "nodes 10063 signature f4e2ffbb" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi IV.1 NN64 with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  # The two lines are Willi IV.1 NN64's with the program's 256 KB table (tests/signatures.json), the search of the
   # disk A500_DISK: a later tree may change the program's bytes (a new image in amiga/images) but not its search
   # without a new version, and these lines prove it. (Bench 4 and benchnodes 5000 of the earlier released disks, each
-  # of which rebuilds from its tag: 2026.7 to 2026.9, Willi II.4 light, ef66c9a5 and fc019942; 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
+  # of which rebuilds from its tag: 2026.10, Willi IV NN64, 88469d2e and 9610764d; 2026.7 to 2026.9, Willi II.4 light, ef66c9a5 and fc019942; 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
   # and 3b734fee.) A node limit is seen where the clock is
   # read, every WILLI_POLL nodes: 32 here as in the DS90's configuration, so the A500 program gives the dnix line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
-  grep -q "nodes 45243 signature 9610764d" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi IV NN64 with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi IV NN64 with 256 KB on the 68000 model (bench 4 88469d2e, benchnodes 5000 9610764d)"
+  grep -q "nodes 45243 signature 920b0aeb" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi IV.1 NN64 with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi IV.1 NN64 with 256 KB on the 68000 model (bench 4 f4e2ffbb, benchnodes 5000 920b0aeb)"
   # The disk this tree builds is the released one in amiga/images, byte for byte, under the
   # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
   # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built
@@ -228,6 +236,19 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   else
     echo "willi: the disk built is $built; not compared with amiga/images/$A500_DISK (its toolchain: $A500_GCC; $A500_AS)"
   fi
+  # CalcSim Chess X68000: the Human68k program, its floppy, and the same program on the 68000 model; the
+  # engine of the Amiga 500's 2026.7 and 2026.9, so their two lines
+  python3 -I -B x68000/build.py --cc m68k-linux-gnu-gcc --out build-x68000 > build/x68000.txt || { cat build/x68000.txt; exit 1; }
+  python3 -I -B board68k/test.py build-x68000/chess-m68k.elf ../tools/m68k-run/target/release/m68k-run 68000 \
+    > build-x68000/test.txt || { cat build-x68000/test.txt; exit 1; }
+  tail -1 build-x68000/test.txt
+  for what in "bench 4:nodes 19612 signature ef66c9a5" "benchnodes 5000:nodes 45246 signature fc019942"; do
+    # shellcheck disable=SC2086  (the command's two words)
+    ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-x68000/chess-m68k.elf ${what%%:*} > build-x68000/bench.txt
+    grep -q "${what#*:}" build-x68000/bench.txt || { echo "willi: the X68000 program's ${what%%:*} is not Willi II.4 light with 256 KB" >&2; cat build-x68000/bench.txt; exit 1; }
+  done
+  echo "willi: CalcSim Chess X68000 builds, plays and searches Willi II.4 light with 256 KB on the 68000 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
+  echo "willi: the floppy built is $(sha256sum < build-x68000/calcsim-chess-x68000.xdf | cut -d' ' -f1), the released x68000/images/$X68_DISK that of its release's tree"
   # CalcSim Chess Falcon: the TOS program, its floppy, and the same program on the 68030 model: the
   # engine of the Amiga 500's 2026.7 and 2026.9, so their two lines
   python3 -I -B falcon/build.py --cc m68k-linux-gnu-gcc --out build-falcon > build/falcon.txt || { cat build/falcon.txt; exit 1; }
@@ -240,8 +261,8 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     grep -q "${what#*:}" build-falcon/bench.txt || { echo "willi: the Falcon program's ${what%%:*} is not Willi II.4 light with 256 KB" >&2; cat build-falcon/bench.txt; exit 1; }
   done
   echo "willi: CalcSim Chess Falcon builds, plays and searches Willi II.4 light with 256 KB on the 68030 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
-  # The released floppy is not compared: it is the build of the tree of its release, before the engine's routines changed
-  # for Willi IV NN64. A new Falcon release is a new image here, compared byte for byte as the A500's is above.
+  # The released floppies are not compared: each is the build of the tree of its release, before the engine's routines changed
+  # for Willi IV NN64. A new release is a new image here, compared byte for byte as the A500's is above.
   echo "willi: the floppy built is $(sha256sum < build-falcon/calcsim-chess-falcon.st | cut -d' ' -f1), the released falcon/images/$FALCON_DISK that of its release's tree"
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2

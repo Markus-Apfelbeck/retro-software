@@ -13,6 +13,8 @@
 ; SETLFS $FFBA, LOAD $FFD5 (A = 0; secondary address 1: to the file's own address).
 !cpu 6502
 !ifndef BOOT { BOOT = 1 }
+!ifndef PACKED { PACKED = 0 }	; 1: the engine and the shell are one packed file, CHESS128.CO; its unpacker, CHESS128.UP, comes first (unpack128.a)
+PACKAT	= $2000
 !ifndef BOOKS { BOOKS = 0 }	; 1: the core's books are a third file, CHESS128.BK (a form with the larger book)
 PALNTS	= $0a03
 FA	= $ba			; the KERNAL's current device
@@ -40,6 +42,18 @@ GO	lda PALNTS
 	bne +
 	lda #8
 +	sta DEV
+!if PACKED {
+	lda #0			; (PACKED) the unpacker, a short file, then the stream, both to bank 0 (unpack128.a)
+	ldx #<NAMESH
+	ldy #NAMEC - NAMESH
+	jsr LD
+	bcs .err
+	lda #0
+	ldx #<NAMEC
+	ldy #NAMEBK - NAMEC
+	jsr LD
+	bcs .err
+} else {
 	lda #0			; the shell: bank 0
 	ldx #<NAMESH
 	ldy #NAMEC - NAMESH
@@ -50,6 +64,7 @@ GO	lda PALNTS
 	ldy #NAMEBK - NAMEC
 	jsr LD
 	bcs .err
+}
 !if BOOKS {
 	lda #1			; (BOOKS) the books: bank 1, at their own address ($8000)
 	ldx #<NAMEBK
@@ -60,7 +75,7 @@ GO	lda PALNTS
 	sei
 	lda #$3e
 	sta $ff00
-	jmp SHELL
+!if PACKED { jmp PACKAT } else { jmp SHELL }
 .err	rts			; (back to the KERNAL or BASIC, which report nothing; the disk is not this program's)
 ; LD: loads the file named at NAMESH page + X, Y characters, into bank A
 LD	stx .nl+1
@@ -78,7 +93,8 @@ LD	stx .nl+1
 	lda #0
 	jmp $ffd5
 DEV	!byte 8
-NAMESH	!text "CHESS128.SH"
+NAMESH
+!if PACKED { !text "CHESS128.UP" } else { !text "CHESS128.SH" }
 NAMEC	!text "CHESS128.CO"
 NAMEBK	!text "CHESS128.BK"
 NAMEEND

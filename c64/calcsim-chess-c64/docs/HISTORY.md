@@ -343,7 +343,29 @@ the window saved at most 1.3 % of the time, so neither was played.
 LEO VII.5 is `LV` 75 of the public engine, in the match and bot forms of 2026.7, which also draw the castled rook on
 its new square (calcsim #4775). The exhibit keeps LEO VII.2.
 
-## 17. What the method was
+## 17. LEO VIII NN8 (23-24 December)
+
+Until LEO VII.5 every term of the evaluation had been thought of by a person and only its weight fitted. LEO VIII turns
+that round: a small network sees nothing but which man stands where, and what the squares are worth to each other it
+learned from 2.7 million positions from the games of the project's engines, as Stockfish 19 and Rebel 17 judged them.
+
+The question was whether 1 MHz can pay for it. The first forms were computed by the computer that ran the test, at the
+same number of nodes for both sides. They showed how much there was to win, and that such a figure is not strength: on
+the machine every sum costs time. So the network was cut to what a 6510 does well. No multiplication; sums of one byte;
+one ramp for all; two views that share their weights; and it is asked only where material and the last answer on the
+way leave the decision open. In the program's own code, and paying for it, the network with the count of material scored
+52.92 % [50.92, 54.93] in 2,000 games against the same search with LEO VII.5's evaluation.
+
+A second form kept the whole hand-made evaluation and added the network to it. It scored 53.87 % [51.85, 55.90] against
+the same reference. The two were not played against each other and their intervals overlap widely. A rule written down
+before the second match was sent out asked for a clear lead of the larger form, because it leaves less memory for speed;
+the lead was not that large, so the smaller form went on. (The margin had been raised after the first match's result was
+known and before the second had a game.) The other one waits for the next version.
+
+Not every step helped. A network trained further on more games was no better in 2,000 games, and searching less deep
+where the table knows no move gained nothing in 4,000. Neither is in the program.
+
+## 18. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its

@@ -2,6 +2,16 @@
 
 Changes to the interface are additive, or named here under "Interface".
 
+## 0.6 (25 December 2026)
+
+- **Levels in even steps.** All rows between the lowest and the highest level are set anew, and
+  levels 14 to 16 in a smoother way: depth, oversights and positions now change little by little
+  there. Measured in 46,800 games between levels of Simon, on new openings and with the rows fixed
+  before: 130 Elo points a step on average, 112 to 147, each to about 15 points (0.5: 80 to 178,
+  each to about 25). Level 20 is 2,593 ± 46 above level 0 (`docs/LEVELS.md`). The levels keep
+  their names; at the same `seed` they play other moves than those of 0.5.
+- The engine at full strength, its memory and the interface are unchanged.
+
 ## 0.5 (24 December 2026)
 
 - **A new network**, wider and trained on better games: 32 sums instead of 24, from 500,000

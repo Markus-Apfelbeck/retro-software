@@ -1,0 +1,6 @@
+; The release's name, in one place: the loader's title (chess64-boot-viii.a) and the score file's head (program/scsave.a)
+; take it from here. In small letters: !convtab turns them into screen codes or PETSCII. At most 40 characters; the
+; loader centres it.
+!macro relname {
+	!text "calcsim chess c64 2026.8 leo viii nn8"
+}
