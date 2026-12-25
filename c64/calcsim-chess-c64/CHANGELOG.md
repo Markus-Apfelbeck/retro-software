@@ -38,7 +38,8 @@ A release of the match form with a new engine: `calcsim-chess-c64-2026.8.prg`, t
   start; after a short game, F6 left lines of the statistics under the move list (calcsim #5141); the bottom border could
   open for a moment while the cursor stood on the board. After the match: when it was
   behind, LEO's search could overlook a draw by repetition, with Black, or with White after an odd number of promotions,
-  because one key was read from the BASIC ROM at the start (calcsim #5174; in every version since 2026.1). The announcement of draws was right before, too.
+  because one key was read from the BASIC ROM at the start (calcsim #5174; in every version since 2026.1). The
+  announcement of draws was right before, too.
 - **Measured in self-play,** 15 s a move, every program paying for its own code, registered before the first game, 95 %
   intervals: LEO VIII's engine before the last speed steps against LEO VII.5 with the earlier ones, 2,000 games:
   52.92 % [50.92, 54.93], +20.3 Elo [+6.4, +34.3].
@@ -49,9 +50,10 @@ A release of the match form with a new engine: `calcsim-chess-c64-2026.8.prg`, t
   - A first match of 2,000 games, played by the engine before its last finish and without a rule to pass: 52.62 % [50.65, 54.62] (+914 =277 −809).
   - The deciding match, with this program before the last correction (file `9d374bba`), on 2,000 opening lines kept back for it, one attempt, won only if
     the whole interval lies above 50 %: **won, 52.66 % [51.25, 54.11]** in 4,000 games (+1,811 =591 −1,598), +18.5 Elo [+8.7, +28.6].
-  - The released file differs from that program by one correction in its start code, ten bytes (see "Repaired"). Its effect
-    on playing strength is not measured. NN8 was added to the name afterwards, only on the loading screen, in the disk's
-    title and in the texts.
+  - The released file differs from that program by one correction in its start code, ten bytes (see "Repaired"). The two
+    then played 200 games (100 opening lines, both colours, 15 s a move, registered before the first game): 53.25 %
+    [48.75, 57.75] for the released file (+82 =49 −69). No loss is shown, and no gain either; 200 games cannot show a
+    small loss. NN8 was added to the name afterwards, only on the loading screen, in the disk's title and in the texts.
 - **Not in this release, and waiting for the next:**
   - a second form of the network, added to the whole hand-made evaluation instead of replacing it. In its own match
     against the same reference it scored 53.87 % [51.85, 55.90], +27.0 Elo [+12.8, +41.2], 2,000 games. The two forms have not
