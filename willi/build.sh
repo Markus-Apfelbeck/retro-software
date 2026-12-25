@@ -21,8 +21,8 @@
 #   - the released A500 disks in amiga/images match amiga/images/SHA256SUMS;
 #   - the A500 program's front end on the host, its game (amiga/test.py);
 #   - the game with a drawn board of 640 x 480 (board68k/) on the host, its game (board68k/test.py), and as the
-#     Falcon's program and floppy (falcon/build.py) the same checks as the A500's, but no comparison
-#     of the floppy: the released one is the build of the tree of its release;
+#     X68000's and the Falcon's program and floppy (x68000/build.py, falcon/build.py) the same checks as the A500's,
+#     but no comparison of the floppies: the released ones are the builds of the trees of their releases;
 #   - CalcSim Chess DS90 (ds90/) on the host, its tests (ds90/tests/run.sh);
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
@@ -171,6 +171,10 @@ A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
 [ "$(ls amiga/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' amiga/images/SHA256SUMS | sort)" ] \
   || { echo "willi: amiga/images and its SHA256SUMS name different files" >&2; exit 1; }
+X68_DISK=calcsim-chess-x68000-2026.1.xdf   # the X68000's, in x68000/images: released, its bytes stay
+(cd x68000/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: x68000/images differs from its SHA256SUMS" >&2; exit 1; }
+[ "$(ls x68000/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' x68000/images/SHA256SUMS | sort)" ] \
+  || { echo "willi: x68000/images and its SHA256SUMS name different files" >&2; exit 1; }
 FALCON_DISK=calcsim-chess-falcon-2026.1.st # the Falcon's, in falcon/images: released, its bytes stay
 (cd falcon/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: falcon/images differs from its SHA256SUMS" >&2; exit 1; }
 [ "$(ls falcon/images | grep -v '^SHA256SUMS$' | sort)" = "$(awk '{print $2}' falcon/images/SHA256SUMS | sort)" ] \
@@ -228,6 +232,19 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   else
     echo "willi: the disk built is $built; not compared with amiga/images/$A500_DISK (its toolchain: $A500_GCC; $A500_AS)"
   fi
+  # CalcSim Chess X68000: the Human68k program, its floppy, and the same program on the 68000 model; the
+  # engine of the Amiga 500's 2026.7 and 2026.9, so their two lines
+  python3 -I -B x68000/build.py --cc m68k-linux-gnu-gcc --out build-x68000 > build/x68000.txt || { cat build/x68000.txt; exit 1; }
+  python3 -I -B board68k/test.py build-x68000/chess-m68k.elf ../tools/m68k-run/target/release/m68k-run 68000 \
+    > build-x68000/test.txt || { cat build-x68000/test.txt; exit 1; }
+  tail -1 build-x68000/test.txt
+  for what in "bench 4:nodes 19612 signature ef66c9a5" "benchnodes 5000:nodes 45246 signature fc019942"; do
+    # shellcheck disable=SC2086  (the command's two words)
+    ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-x68000/chess-m68k.elf ${what%%:*} > build-x68000/bench.txt
+    grep -q "${what#*:}" build-x68000/bench.txt || { echo "willi: the X68000 program's ${what%%:*} is not Willi II.4 light with 256 KB" >&2; cat build-x68000/bench.txt; exit 1; }
+  done
+  echo "willi: CalcSim Chess X68000 builds, plays and searches Willi II.4 light with 256 KB on the 68000 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
+  echo "willi: the floppy built is $(sha256sum < build-x68000/calcsim-chess-x68000.xdf | cut -d' ' -f1), the released x68000/images/$X68_DISK that of its release's tree"
   # CalcSim Chess Falcon: the TOS program, its floppy, and the same program on the 68030 model: the
   # engine of the Amiga 500's 2026.7 and 2026.9, so their two lines
   python3 -I -B falcon/build.py --cc m68k-linux-gnu-gcc --out build-falcon > build/falcon.txt || { cat build/falcon.txt; exit 1; }
@@ -240,8 +257,8 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
     grep -q "${what#*:}" build-falcon/bench.txt || { echo "willi: the Falcon program's ${what%%:*} is not Willi II.4 light with 256 KB" >&2; cat build-falcon/bench.txt; exit 1; }
   done
   echo "willi: CalcSim Chess Falcon builds, plays and searches Willi II.4 light with 256 KB on the 68030 model (bench 4 ef66c9a5, benchnodes 5000 fc019942)"
-  # The released floppy is not compared: it is the build of the tree of its release, before the engine's routines changed
-  # for Willi IV NN64. A new Falcon release is a new image here, compared byte for byte as the A500's is above.
+  # The released floppies are not compared: each is the build of the tree of its release, before the engine's routines changed
+  # for Willi IV NN64. A new release is a new image here, compared byte for byte as the A500's is above.
   echo "willi: the floppy built is $(sha256sum < build-falcon/calcsim-chess-falcon.st | cut -d' ' -f1), the released falcon/images/$FALCON_DISK that of its release's tree"
 elif [ "${WILLI_REQUIRE_M68K:-0}" = 1 ]; then
   echo "willi: the 68k identity runs need m68k-linux-gnu-gcc and cargo" >&2

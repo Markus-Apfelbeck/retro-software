@@ -10,6 +10,7 @@ R800 (MSX).
 | CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | runs Willi I; its front end follows in `next/calcsim-chess-next/` |
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | runs Willi I; its front end follows in `ds90/calcsim-chess-ds90/` |
 | CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi IV NN64, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
+| CalcSim Chess X68000 | Sharp X68000 with 2 MB, Human68k | 68000, 10 and 16.67 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `x68000/` (section "CalcSim Chess X68000") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
 | CalcSim Chess Falcon | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | 68030, 16 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `falcon/` (section "CalcSim Chess Falcon") |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
@@ -40,6 +41,7 @@ tests/              signatures.json (the versions' signatures), check.py, the pe
 tools/              the KPK and late-move-reduction table generators, the profile mappers (profmap.py
                     for the NeXT's sampler, m68kprof.py for m68k-run's exact profile), lint_public.py;
                     elf2hunk.py (an ELF to an AmigaOS load file) and mkadf.py (an AmigaDOS disk);
+                    elf2x.py (an ELF to a Human68k program) and mkxdf.py (a Human68k floppy);
                     elf2prg.py (an ELF to a TOS program) and mkst.py (an Atari floppy)
 front/              what the drawn boards share, without a call of any machine: opening names, gambits and
                     the lesson (front.c, openings.txt, gambits.txt), all texts in one table (text.h), the
@@ -50,6 +52,8 @@ amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn b
 board68k/           the game with a drawn board of 640 x 480 for machines with a mouse: game.c, view.c, the pieces
                     (pieces.py, pieces.h), sys.c (the library's calls), screen_script.c and test.py for the tests;
                     a machine adds the calls of machine.h and view.h
+x68000/             CalcSim Chess X68000: Human68k's calls (x68os.s, x68machine.c), the graphics screen and mouse
+                    (screen.c), the linker script and build.py (program and floppy)
 falcon/             CalcSim Chess Falcon: TOS's calls (tos.s, tos.c), the screen, mouse and keys (screen.c), the
                     linker script and build.py (program and floppy)
 docs/               HISTORY.md (how the engine came about), MEASUREMENTS.md (the figures behind it),
@@ -356,6 +360,30 @@ image and stops at the first byte that differs. Under any other toolchain it pri
 the disk it built and says it was not compared. A change of the program's bytes is a new image
 under a new name and a new row in the list. The ranked games and their results are published on
 the project's challenge site.
+
+## CalcSim Chess X68000
+
+`x68000/` builds **CalcSim Chess X68000, engine Willi II.4 light**: `CHESS.X`, a program for Human68k on a
+Sharp X68000 with 2 MB of memory, and a 1232 KB floppy that holds it. The floppy does not start by itself: it goes
+into the second drive beside a Human68k disk, and `B:CHESS` starts the game. The engine is that of the Amiga 500's
+2026.7 and 2026.9, with the same options, the same routines for the 68000 and the same table of 256 KB, and it searches the same nodes.
+
+**The game** (`board68k/`) draws a board of 640 x 480 with fourteen colours and pieces of 48 x 48 drawn for it, in
+the middle of the X68000's 768 x 512 graphics screen at 31 kHz. It is played with the mouse or by typing moves; a
+button steps through 5, 15, 30, 60 and 180 seconds a move. `x68000/README.TXT`, on the floppy, lists the commands.
+`B:CHESS PLAY` keeps to text.
+
+**How it is made.** GCC and GNU binutils for the 68000 build it; no compiler, library or header of Sharp's is used.
+The system's calls are written from Sharp's printed programming manuals. These give no layout of an .X file: the
+layout was read off the programs of the Human68k 3.02 disk that Sharp released in 2000, and `tools/elf2x.py`
+describes it. The letters on the screen come from the machine's own character ROM while the game runs; none are
+in the program or on the floppy.
+
+    python3 x68000/build.py        # build-x68000/CHESS.X and calcsim-chess-x68000.xdf
+
+`x68000/images/calcsim-chess-x68000-2026.1.xdf` is the released floppy, CalcSim Chess X68000 2026.1, rebuilt byte for byte from the
+tree of its release. The engine's routines have changed since, so this tree builds other bytes of the same search; `build.sh` checks
+the search and the game, and the released floppy against `x68000/images/SHA256SUMS`.
 
 ## CalcSim Chess Falcon
 
