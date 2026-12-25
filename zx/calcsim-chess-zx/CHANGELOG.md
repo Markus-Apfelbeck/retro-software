@@ -1,12 +1,12 @@
 # Changelog
 
-## 2026.6, @DATE@: the 128K tape, with the engine Xaver V NN32 and its neural network
+## 2026.6, 25 Dec 2026: the 128K tape, with the engine Xaver V NN32 and its neural network
 
-The 128K tape `../images/calcsim-chess-zx128-2026.6.tap` (sha256 a88b32bc8213...) replaces 2026.5. The 48K tape and the
+The 128K tape `../images/calcsim-chess-zx128-2026.6.tap` (sha256 1917a066d12f...) replaces 2026.5. The 48K tape and the
 Interface 2 cartridge stay 2026.5. Keys, levels, board and analysis strip are 2026.5's.
 
 - **Engine Xaver V NN32.** A small neural network judges the positions in place of the piece-square tables and the other
-  hand-set terms. NN32 stands for its 32 sums for each side; the title page says "Xaver V". The network takes RAM banks 1
+  hand-set terms. NN32 stands for its 32 sums for each side. The network takes RAM banks 1
   and 3 (32 KB), and 2,048 values already computed are kept in bank 7. The search, the transposition table and the time
   manager are 2026.5's. A king alone against mating material is still judged by rule.
 - **Where the network comes from.** It was trained on positions from games of the project's engines, against each other
@@ -19,7 +19,11 @@ Interface 2 cartridge stay 2026.5. Keys, levels, board and analysis strip are 20
   CalcSim Chess was ahead in material in 14 of them, level in 1 and behind in 8. With each counted as a draw the score is 70.2 %.
   None of the 500 lines starts from a position in the network's training data; in 3 the position one half-move before the start is there with the
   colours exchanged, and without them it is 70.5 % of 971 games, 67.6 to 73.0 %.
-  The tape released is the tape that played, byte for byte. 2026.5 scored 59.2 % on other lines (its interval: over the 459
+  The tape that played (sha256 a88b32bc8213...) differs from the released one in the title page only, which then said "Xaver V":
+  12 bytes there and the addresses of two calls. Engine, network and store are the same bytes; in 20 of the match's games, replayed with the
+  recorded replies, the released tape made the recorded move 1,097 times in 1,098. The tape that played makes the one other move too
+  when the first key comes 0.007 s later.
+  2026.5 scored 59.2 % on other lines (its interval: over the 459
   lines with both games scored); the difference between the two matches is not a measured gain.
 - **Strength against 2026.5**, engine against engine on the emulated machine, 10 s a move, no book: 65.1 % of 500 games (+303 =45 -152),
   +108.3 Elo, 95 % interval +78.5 to +139.8. This engine did not have the store in bank 7 yet; it searches the same trees in

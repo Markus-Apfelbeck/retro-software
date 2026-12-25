@@ -8,7 +8,7 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 | Image | Release | Engine | State |
 |---|---|---|---|
 | 48K tape, `../images/calcsim-chess-zx-2026.5.tap` | 2026.5 | Xaver IV, faster, with the cure of calcsim #5127 | released 25 Dec 2026; this source builds it |
-| 128K tape, `../images/calcsim-chess-zx128-2026.6.tap` | 2026.6 | Xaver V NN32, with a neural network | released @DATE@; this source builds it |
+| 128K tape, `../images/calcsim-chess-zx128-2026.6.tap` | 2026.6 | Xaver V NN32, with a neural network | released 25 Dec 2026; this source builds it |
 | 128K tape, `../images/calcsim-chess-zx128-2026.5.tap` | 2026.5 | Xaver IV, faster | released 25 Dec 2026, replaced by 2026.6; the build of retro-software @C5@ |
 | Interface 2 cartridge, `../images/calcsim-chess-zx-2026.5.rom` | 2026.5 | the 48K tape's | released 25 Dec 2026; this source builds it |
 | 48K tape, `../images/calcsim-chess-zx-2026.4.tap` | 2026.4 | Xaver IV | released 20 Dec 2026, replaced by 2026.5; the build of retro-software 781452c |
@@ -17,7 +17,7 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 | 48K tape, `../images/calcsim-chess-zx-2026.2-r2.tap` | 2026.2 revision 2 | Xaver III | released 20 Dec 2026; the build of retro-software c39312c |
 | Interface 2 cartridge, `../images/calcsim-chess-zx-2026.4.rom` | 2026.4 | Xaver IV | released 20 Dec 2026, replaced by 2026.5; the build of retro-software 781452c |
 
-**2026.6** (@DATE@) is a release for the 128K alone: its engine, **Xaver V NN32**, judges positions with a small neural network, 32 sums
+**2026.6** (25 Dec 2026) is a release for the 128K alone: its engine, **Xaver V NN32**, judges positions with a small neural network, 32 sums
 for each side, kept in two more RAM banks (*The 128K tape* below). Against Quirkafleeg 128K 1.2 it scored 70.6 % of 977 games (*Strength*).
 The 48K tape and the cartridge stay 2026.5.
 **2026.5** plays 2026.4's chess in less time: the same trees with 9.7 % fewer T-states a node on the 128K and 9.1 % fewer on
@@ -260,7 +260,8 @@ of 10 s a move; two emulated ZX Spectrum 128s; 500 opening lines of 12 half-move
 **70.6 % of 977 games** (+649 =82 -246), 95 % interval 67.7 to 73.1 %, over the 477 lines with both games scored. The other 23
 games stopped at Quirkafleeg's limit of 250 half-moves and were not scored; in 14 of them CalcSim Chess was ahead in material, in 1
 level, in 8 behind. With each of them counted as a draw the score is 70.2 %. In 3 of the 500 lines the position one half-move before the
-start is in the network's training data with the colours exchanged; without them it is 70.5 % of 971 games, 67.6 to 73.0 %. The released tape is the one that played, byte for byte.
+start is in the network's training data with the colours exchanged; without them it is 70.5 % of 971 games, 67.6 to 73.0 %. The tape that played differs from the released one in the
+title page only, which then said "Xaver V" without the NN32; engine, network and store are the same bytes.
 
 Against 2026.5 its engine scored 65.1 % of 500 games (+303 =45 -152) at 10 s a move without a book, +108.3 Elo, 95 % interval +78.5 to
 +139.8. Three of the 250 opening lines start from, or one half-move after, a position the network was trained on; without them it is 64.9 %, +106.6 Elo,

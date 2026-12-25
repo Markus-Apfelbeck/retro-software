@@ -62,6 +62,10 @@ TITLEN: ld      de,MSGBUF               ; the engine's name
         call    STRCPY
         ld      hl,(ENAME)
         call    STRCPY
+        IF MODEL128
+        ld      hl,T_NET                ; the network's size, which the engine's own name leaves out
+        call    STRCPY
+        ENDIF
         xor     a
         ld      (de),a
         ld      hl,MSGBUF
@@ -77,4 +81,7 @@ TITLEN: ld      de,MSGBUF               ; the engine's name
         call    PRATA
         call    KFLUSH
         jp      GETKEY
+        IF MODEL128
+T_NET:    DB " NN32", 0                 ; a network of 32 sums for each side
+        ENDIF
 
