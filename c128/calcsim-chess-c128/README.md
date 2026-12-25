@@ -32,8 +32,13 @@ Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.co
 | SPACE | while the program thinks: move now |
 
 The levels are the average time a move over the game (the program may spend more on one move and less on another,
-up to the limit): 1: 2 s (limit 5 s), 2: 5 s (12.5 s), 3, the start: 10 s (25 s), 4: 24 s (60 s), 5: 1 min (2.5 min),
-6: 3 min (7.5 min), 7: depth 5 with no book and no clock. A game ends at checkmate or stalemate, the third
+up to the limit): 1: 2 s (limit 5 s), 2: 5 s (12.5 s), 3, the start: 10 s (25 s), 4: 24 s (60 s), 5 and 6:
+about 24 s as well (see below), 7: depth 5 with no book and no clock.
+
+**Known limit:** levels 5 and 6 show "1 MIN" and "3 MIN" on the screen, but in this version they think about 24 s a move, no
+longer than level 4 (measured on the finished disk: 24.0 s a move on both). 2026.2 has the same fault.
+
+A game ends at checkmate or stalemate, the third
 occurrence of a position, the 50-move rule, too little material to mate, or 400 plies.
 
 ## How it works
