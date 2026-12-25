@@ -126,6 +126,11 @@ on from LV 72: `FPRT` (the ponder search sees the game's repetitions), `F50` (th
 measured and not kept stay defined as 0 (`engine.a`, "Features that were built, measured and not kept"): their code is
 not in this release.
 
+**The start code of 2026.8 (calcsim #5174).** `MAIN` (`src/program/start.a`) switches the BASIC ROM out while `ZINIT` makes the
+position keys, because `ZINIT` reads the side-to-move key back from `ZCE`, which lies under that ROM. Without this, as in every
+version since 2026.1, when it is behind, LEO's search can overlook a draw by repetition, with Black, or with White after an odd
+number of promotions. The program's announcement of draws is not affected.
+
 ## 4. The products
 
 | File (build/) | Where it goes | SHA-256 |

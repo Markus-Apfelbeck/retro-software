@@ -36,9 +36,9 @@ A release of the match form with a new engine: `calcsim-chess-c64-2026.8.prg`, t
   or a pawn move, and "=" claims the third repetition, as in the exhibit.
 - **Repaired:** SPACE ("move now") was sometimes not taken (calcsim #5126); "Book move" could stand in the status line at the
   start; after a short game, F6 left lines of the statistics under the move list (calcsim #5141); the bottom border could
-  open for a moment while the cursor stood on the board. After the match: the search overlooked draws by repetition,
-  almost only with Black, when LEO was behind, because one key was read from the BASIC ROM at the start (calcsim #5174; in
-  every version since 2026.1). The announcement of draws was right before, too.
+  open for a moment while the cursor stood on the board. After the match: when it was
+  behind, LEO's search could overlook a draw by repetition, with Black, or with White after an odd number of promotions,
+  because one key was read from the BASIC ROM at the start (calcsim #5174; in every version since 2026.1). The announcement of draws was right before, too.
 - **Measured in self-play,** 15 s a move, every program paying for its own code, registered before the first game, 95 %
   intervals: LEO VIII's engine before the last speed steps against LEO VII.5 with the earlier ones, 2,000 games:
   52.92 % [50.92, 54.93], +20.3 Elo [+6.4, +34.3].
