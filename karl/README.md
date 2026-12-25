@@ -210,7 +210,7 @@ The first match was interrupted after 238 games by the time limit of the run, an
 games stayed. The match program then looked for input less often; before going on it gave every move of the 238 games again. The full record will
 follow on the challenge site.
 
-The matches were played with the state of commit `8f93460`. Every file of the evaluation, the network and the search is the same, byte for byte, in
+The matches were played with the sources of 24 December 2026, before the release. Every file of the evaluation, the network and the search is the same, byte for byte, in
 the release; of the engine's C only a comment in `c/perft.c` differs. The match program was built without the assembly, stopped at exactly the number
 of nodes asked for, and looked for input less often.
 
