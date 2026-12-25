@@ -56,6 +56,7 @@ cd "$HERE"
 export SOURCE_DATE_EPOCH
 REL=calcsim-chess-c64-2026.5		# the exhibit's images (unchanged in 2026.7)
 REL7=calcsim-chess-c64-2026.7		# the bot form's image
+REL9=calcsim-chess-c64-2026.9		# the match form with LEO VIII.1 (LV 81): the packed program, its disk and its tape
 REL81=calcsim-chess-c64-2026.8.1		# the bot form with LEO VIII
 REL8=calcsim-chess-c64-2026.8		# the match form: the packed program, its disk and its tape
 DEVCOMMIT=4e4ed91			# the match form, the bot form, the core
@@ -85,8 +86,10 @@ asm() {
 # (1) the forms, the loader, the engine alone; the memory map of each program form
 for t in chess64-exhibit chess64-bot chess64-match chess64-boot chess64-core; do asm "$t" "$t"; done
 asm chess64-boot chess64-boot-viii -DLV=80
+asm chess64-boot chess64-boot-viii1 -DLV=81
+asm chess64-match chess64-match-viii1 -DLV=81
 asm chess64-bot chess64-bot-viii -DLV=80
-for t in chess64-exhibit chess64-bot chess64-bot-viii chess64-match; do
+for t in chess64-exhibit chess64-bot chess64-bot-viii chess64-match chess64-match-viii1; do
   python3 -B tools/memmap.py "build/$t" tools/memmap.txt > build/memmap-$t.txt ||
     { cat build/memmap-$t.txt >&2; echo "build.sh: $t fails the memory-map check" >&2; exit 1; }
 done
@@ -119,6 +122,14 @@ c1541 -format "leo viii nn8,c6" d64 "build/$REL8.d64" > /dev/null 2>&1
 c1541 "build/$REL8.d64" -write build/chess64-boot-viii.prg chess64 > /dev/null 2>&1
 c1541 "build/$REL8.d64" -write "build/$REL8.prg" chess64.main > /dev/null 2>&1
 python3 -B tools/cbmtap.py c64 CHESS "build/$REL8.prg" "build/$REL8.tap"
+
+# 2026.9: the same three files with LEO VIII.1
+sh tools/pack/pack.sh build/chess64-match-viii1.prg "build/$REL9.prg" >> build/pack.txt
+rm -f "build/$REL9.d64"
+c1541 -format "leo viii.1 nn8,c6" d64 "build/$REL9.d64" > /dev/null 2>&1
+c1541 "build/$REL9.d64" -write build/chess64-boot-viii1.prg chess64 > /dev/null 2>&1
+c1541 "build/$REL9.d64" -write "build/$REL9.prg" chess64.main > /dev/null 2>&1
+python3 -B tools/cbmtap.py c64 CHESS "build/$REL9.prg" "build/$REL9.tap"
 
 # (4) the generated sources from their generators
 mkdir -p build/gen
@@ -154,7 +165,8 @@ for sums, prefix in ((os.path.join(here, '..', 'images', 'SHA256SUMS'), ''), (os
         if line.strip() and not line.startswith('#'):
             h, name = line.split()
             want[name] = h
-names = ['calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-bot.prg',
+names = ['calcsim-chess-c64-2026.9.prg', 'calcsim-chess-c64-2026.9.d64', 'calcsim-chess-c64-2026.9.tap', 'chess64-match-viii1.prg', 'chess64-boot-viii1.prg',
+         'calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-bot.prg',
          'calcsim-chess-c64-2026.8.1-bot.prg', 'chess64-bot-viii.prg', 'calcsim-chess-c64-2026.8.prg', 'calcsim-chess-c64-2026.8.d64', 'calcsim-chess-c64-2026.8.tap', 'chess64-boot-viii.prg', 'chess64-bot.prg', 'chess64-match.prg',
          'chess64-boot.prg', 'chess64-sta.prg', 'chess64-sav.prg', 'chess64-core.prg']
 bad = 0
