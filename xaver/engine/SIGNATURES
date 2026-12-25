@@ -44,3 +44,6 @@ c6a229b446f68950a7b3bdb42563420214b0285f7816f67ab2b8fe6a9b5ed08b  t100r2.bin  Xa
 f1517a6273fd69b6f1d12b228e615ef4b717edb8602f3f22d5dc4776c3a345f3  t100.bin    Xaver III.1, T100 and Pasopia, empty slots never found (-DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1; #4710)  87,042
 2370b14655495e5c5f7209048e50101451015989eb0318459435c26efe5b165b  msxiv.bin   Xaver IV, MSX (-DXV=5 -DFRTB=1; CalcSim Chess MSX 2026.8)
 7d945041a22c453566b182dd1230761336a939f0301a9938ad0e888ac7f0e426  msxiv.img   its tables and the routine that fills them (tools/rtimage.py, data/rtlean2.txt)
+0ffb3cb634dfb04fa51ef09099b284deed1b937887b8b2724b3c89ba2b57abc1  zx128n.bin  Xaver V, ZX Spectrum 128K, the network's engine (xaver/build.sh SPEED and NET, -DFTTE=1 -DFTHM=1 -DFUN0=1; the 128K tape 2026.6)
+5377a05e4ba2372ab741574ad8af6946b46a761eae09cef603b2ecde3c38b4f5  zx128n.net  its network for RAM banks 1 and 3 (tools/netbanks.py, data/zx128-net32.zn)
+1e312ef272e4a2ceb83354d639919090032889207159cdb53dcf51d2d0515ff4  zx128n.b7   the value cache's code for RAM bank 7 at C500h (src/ncache.asm)

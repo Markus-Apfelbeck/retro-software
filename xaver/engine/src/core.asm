@@ -282,6 +282,48 @@
         IFNDEF FUN0
         DEFINE FUN0 0
         ENDIF
+; FNET: the network's engine (ZX Spectrum 128K). The network gives every value but the dead draws, so the engine's own
+; evaluation is not built, except the mop-up: no SCORE and SCORE2 in MAKE and in the undo record, no passed pawns, no
+; table sets for the root, no quiet move settled from the scores (FPMK). The record holds MAKE's from, to, flag and mover in their place: the
+; network reads there which men changed. EVAL has the network's value for White in DE at EVNET (netev.asm; the harness
+; puts it there until the build with the network). FNET 0 is the engine as before, byte for byte.
+        IFNDEF FNET
+        DEFINE FNET 0
+        ENDIF
+        IFNDEF NSUM
+        DEFINE NSUM 32                  ; the network's sums a side, 32 or 16 (MACH 2: xnetzx.asm)
+        ENDIF
+        IFNDEF NCACH
+        DEFINE NCACH 0                  ; 1: the network's values kept by position in RAM bank 7 (ncache.asm; MACH 2)
+        ENDIF
+        IF FNET
+        IF MACH = 2
+        DEFINE FUST 0
+        DEFINE FOVM 1
+        DEFINE FNOV 1
+        ENDIF
+        DEFINE FPP 0
+        DEFINE PEND 0
+        DEFINE FPPK 0
+        DEFINE FPPX 0
+        DEFINE FPPC 0
+        DEFINE FPPS 0
+        DEFINE FPPF 0
+        DEFINE FPPL 0
+        DEFINE FPPY 0
+        DEFINE FPST 0
+        DEFINE FRTB 0
+        DEFINE FPMK 0
+        DEFINE FQDC 1
+        DEFINE FSEEF 1
+        DEFINE FGCX 1
+        DEFINE FCH0 1
+        ENDIF
+; FNOV: the 128K's network engine: without the value tables there is room for code in RAM bank 0 (ovl.asm), which makes the window's for the
+; network's routine.
+        IFNDEF FNOV
+        DEFINE FNOV 0
+        ENDIF
         IFNDEF FQS
         DEFINE FQS 1                    ; delta and defended-victim pruning in the quiescence (10 Dec 2026)
         ENDIF
@@ -850,6 +892,11 @@ PEQH    EQU 2
         IFNDEF FMKV
         DEFINE FMKV 0
         ENDIF
+; FTHM: the threat test looks at the vectors from the mover to the victims, with the other colour's attack bit: the same
+; answer (every kind but the pawn goes both ways), one complement a slot less. Needs FTHS.
+        IFNDEF FTHM
+        DEFINE FTHM 0
+        ENDIF
 ; FSGJ: the exchange's judges of a line's first piece reject what is neither of the two sliders with one compare; and SEE
 ; stops before it looks for the next taker when even his taking would leave his side below zero (SEEX's callers read the
 ; sign alone; SEE's number is no longer exact, so FCXS, which reads it, cannot be set).
@@ -1134,6 +1181,7 @@ WIN     EQU     8000h
         ENDIF
         INCLUDE "vars.asm"
         INCLUDE "macros.asm"
+        INCLUDE "ncache.asm"
 
         ORG     CB + 0100h
         IF MACH = 2
@@ -1181,6 +1229,9 @@ API_TAB:
         ENDIF
         INCLUDE "see2.asm"               ; FSEE's SEELVA and SEEBK (out of GCT's gap since GENQ took it)
         INCLUDE "tables.asm"
+        IF FNET = 2 && MACH = 2
+        INCLUDE "xnetzx.asm"            ; the network's routine; its rows are in one or two RAM banks
+        ENDIF
 ; FRTP: the root's table code (rtab.asm, rtb.asm) in the K+P v K probe's page OVLA2 instead of the window, where a build has
 ; no probe: Xaver IV on the Spectrums, whose programs load no bitbase.
         IFNDEF FRTP
@@ -1262,6 +1313,9 @@ SEEEND:
         INCLUDE "pst-t0.asm"            ; Michniewski's simplified tables
         ENDIF
         ENDIF
+        IF FNOV
+        INCLUDE "ovn.asm"               ; (over the tables, which only give names here)
+        ENDIF
 DATAEND:
         IF FOVL
 FILEEND EQU     ZB2 + 1000h             ; FOVL: ovl.asm's chunk U0 in code 15's page, 3F00h-3FFFh
@@ -1271,3 +1325,7 @@ FILEEND EQU     DATAEND
         ASSERT  FILEEND <= CB + 4000h, "the engine file reaches page 1 (the program loads at most 0100h-3FFFh)"
 
         SAVEBIN "../build/core.bin", CB + 0100h, FILEEND - (CB + 0100h)
+        IF NCACH
+        NCBANK
+        SAVEBIN "../build/core.b7", NC7, NC7E - NC7
+        ENDIF

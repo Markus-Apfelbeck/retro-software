@@ -54,7 +54,9 @@ STM     EQU RB + 0320h  ; side to move: 0 white, 8 black
 CASTL   EQU RB + 0321h  ; 1 W O-O, 2 W O-O-O, 4 B O-O, 8 B O-O-O
 EPSQ    EQU RB + 0322h  ; en passant target square, or 0CCh
 HMC     EQU RB + 0323h  ; half-moves since the last capture or pawn move
+        IF !FNET
 SCORE   EQU RB + 0324h  ; material + PST without kings, white's view (2)
+        ENDIF
 POSLEN  EQU 38          ; PLIST .. SCORE+1
 
 ; ---- engine cells (one page; the names are CalcSim Chess Poly-88's, so the harness
@@ -64,7 +66,7 @@ GFROM   EQU VARS+0      ; generator: from square
 GCODE   EQU VARS+1      ; generator: moving piece
 THRV    EQU VARS+2      ; FTHR: THRT's victim square (VARS+2 was CAPONL, GEN's captures-only switch, until 2026.2)
 MVPUT   EQU VARS+3      ; next free move entry (2)
-UNDOP   EQU VARS+5      ; next free undo record (2)
+UNDOP   EQU VARS+5      ; the last undo record (FUST: the next free one) (2)
 KIL1    EQU VARS+7      ; killer 1 of this node (from, to)
 KIL2    EQU VARS+9      ; killer 2
 ATBY    EQU VARS+11     ; attacking colour for ATTKD
@@ -88,6 +90,25 @@ ENDG    EQU VARS+35     ; king table: 08h middle game, 80h end game
 ; MCSQ are MAKE's cells only (ILLEG, CHKQ). When the key arrived on 10 Dec
 ; 2026 the record grew to 16 bytes and the depth-3 bench to 11,374 T-states
 ; per node (+9.8 %); cutting the record to 11 bytes brought it to 11,165.
+        IF FNET
+; FNET: the record is CASTL .. PHASE and the move's four cells behind them, 14 bytes; UNMAKE takes the first ten back.
+; FNET 2: VAL between them, 16 bytes; UNMAKE takes back twelve (netev.asm).
+ZK      EQU RB + 0324h
+MCAP    EQU RB + 0328h
+MCSL    EQU RB + 0329h
+PHASE   EQU RB + 032Ah
+        IF FNET = 2
+VAL     EQU PHASE + 1   ; the value handed on (2): White's view + VBIAS
+MFROM   EQU VAL + 2
+        ELSE
+MFROM   EQU PHASE + 1
+        ENDIF
+UNDLEN  EQU MFROM - CASTL
+MTO     EQU MFROM + 1
+MFLAG   EQU MFROM + 2
+MPC     EQU MFROM + 3
+MCSQ    EQU MFROM + 4
+        ELSE
         IF FZKP
 ZK      EQU RB + 032Bh  ; FZKP: the key behind the record (4)
         ELSE
@@ -132,6 +153,7 @@ MTO     EQU RB + 0330h
 MFLAG   EQU RB + 0331h
 MPC     EQU RB + 0332h  ; moving piece
 MCSQ    EQU RB + 0333h  ; captured piece's square (differs from MTO for e.p.)
+        ENDIF
         IF MACH = 2
 ZXIM2   EQU 0FEFEh      ; the 128K: the program's IM 2 entry, a JR to ZXIM2J (2 bytes), and ZXIM2J a JP to the
 ZXIM2J  EQU 0FE80h      ;   interrupt (3 bytes): in bank 0 (FB00h-FEFFh, unused: the stack is in bank 5) and in
@@ -302,8 +324,8 @@ PKRT    EQU RB + 0E20h  ; FPPK: the run address of ppk.asm (to 4F7Fh at most; th
         IF FUST
 ZKH     EQU RB + 1000h  ; FUST: the keys on the search path, 4 bytes by PLY (0 .. MAXPLY: to 10A3h), for REPS
 UNDO    EQU RB + 10B0h  ; undo records of the callers outside the search (MAKEC), ten of 16 bytes: the PV walk holds
+UNDO0   EQU UNDO        ; (UNDOP with no move made: MAKEC writes there and goes on after it)
 UNDOE   EQU UNDO + 160  ;   nine at most, the root one
-UNDO0   EQU UNDO        ; UNDOP with no move made
         ASSERT  (ZKH & 0FFh) == 0 && ZKH + 4 * (MAXPLY + 1) <= UNDO && (UNDO & 0Fh) == 0
         ELSE
 UNDO    EQU RB + 1000h  ; undo records, 16 bytes apart (64; the search uses MAXPLY of them: a node at PLY >= MAXPLY
