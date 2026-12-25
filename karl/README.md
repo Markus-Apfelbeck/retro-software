@@ -153,6 +153,40 @@ On a processor of today (Core i9-13900T, shared with other work) ten runs of `be
 start and 2.6 s after the fourth line of the table. The single runs of one program differed by almost a factor of two,
 so this shows the direction and no more.
 
+### Where a node's time goes, and what was tried last
+
+Counted on 25 Dec 2026 on `p6sim` for `bench 5` (38,990 nodes, one order of linking): 1,596 instructions and 1,398 clocks a node.
+
+| Part | Share of the clocks |
+|---|---|
+| move generation | 21.5 % |
+| search and quiescence | 21.3 % |
+| exchanges | 14.6 % |
+| network | 13.7 % |
+| make and unmake | 11.9 % |
+| checks and legality | 9.3 % |
+| move choice | 4.3 % |
+| hash table | 1.0 % |
+| evaluation by hand | 0.1 % |
+| other | 2.3 % |
+
+`bench 7`, with four times the nodes, moves no share by more than 1.2 points. The second model counts whole runs only: 1,490
+clocks a node with pages of 4 KB, the mean of four orders of linking.
+
+Three changes were looked at. None is in the program:
+
+| Change | `p6sim` | Second model |
+|---|---|---|
+| exchanges: all attackers found in one pass over the pieces | -2.3 % | -0.2 % |
+| the functions placed in an order found by trial | -1.7 % | -1.4 %, less than orders of linking differ by themselves (2.6 %) |
+| the network's step only when a value is asked for, and a memory of values | about -1 %, an estimate | not measured |
+
+**Open:** the two models disagree on the first change, and the reason is not known. A step is taken only if both models show it
+beyond the differences between orders of linking.
+
+Judging a position before its move is made was tried as well. Four nodes in ten end at once, so their boards need not be
+made. The tree stayed the same and a node took 40 instructions less, but slightly more clocks: 1,367 against 1,356 on `p6sim`.
+
 ## The network
 
 The network has 768 inputs, one for each kind of piece on each square, seen from both sides, one layer of 16 sums a side and
