@@ -68,6 +68,34 @@ FSPMV	= 1	; speed: "SPACE moves" stands in the panel while the program thinks, a
 FSPQ	= 1	; SPACE counts from the start of the program's turn (calcsim #5126)
 FRKI	= 1	; the status line's kind of move cleared at the start
 }
+!if LV >= 81 {
+; (LEO VIII.1) speed, the same trees: the steps the C128's 2026.3 has already (engine/core.a) ...
+FSCN	= 1
+FXPL	= 1
+FMKA	= 1
+FEVD	= 1
+FEGP	= 1
+FKQ5	= 1
+FHIC	= 1
+FSWP	= 1
+FLRI	= 1
+FSLI	= 1
+FMIL	= 1
+FSTQ	= 1
+FPQ7	= 1
+FEGJ	= 1
+FCMS	= 1
+FGTS	= 1
+; ... and four more (engine/engine.a)
+FSQM	= 1	; the passed-pawn test's rank masks by square ...
+RBIT	= $9180	; ... in 128 bytes behind the network's rows that nothing else uses
+RBEH	= $9188
+FAN6	= 1	; "a pawn?" in MAKE and UNMAKE without a compare
+FGPG	= 2	; the captures-only generator entered without a JMP on the way
+FNXL	= 1	; the step to the next move runs into the loop's head
+; the clock, which changes how long the program thinks, not what it finds in that time
+FTSL	= 1	; on the 15 s level the time saved is spent, and no iteration starts that would mostly be cut off
+}
 !if LV >= 72 {
 FAKU	= 2	; ATTKD's eight rays unrolled: the same search (2026.4: room again, from CODEG)
 FGU	= 16	; (LEO VII.2) GEN's captures-only slots as 16 copies, no count and no end test: the same search

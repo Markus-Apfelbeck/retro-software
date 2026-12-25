@@ -33,7 +33,11 @@ R11	!scr "1/2 time", 0
 ; LEO VII.1 (19 Dec 2026, a point release): the panel keeps "CHESS64 LEOVII"; the loader and SCHEAD read "CHESS64 LEO VII.1".
 ; LEO VII.2 (2026.4, a point release again): the panel keeps "CHESS64 LEOVII"; the loader and SCHEAD read "CHESS64 LEO VII.2".
 !if LV >= 80 {
+!if LV >= 81 {
+MTITLE	!scr "LEO VIII.1 NN8", 0	; (LEO VIII.1) the engine and its network with 8 sums a side, the panel's 14 columns
+} else {
 MTITLE	!scr "CHESS LEO VIII", 0	; (LEO VIII) the engine, 14 columns; the product's name is in program/release.a
+}
 } else {
 MTITLE	!scr "CHESS64 LEOVII", 0
 }

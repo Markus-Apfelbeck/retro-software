@@ -13,6 +13,7 @@ GTR	jmp GCR
 	jmp GROF
 	jmp GQUF
 	jmp GPBF
+!if FGPG = 0 {
 	jmp GPWQ
 	jmp GKNQ
 	jmp GKGQ
@@ -20,6 +21,7 @@ GTR	jmp GCR
 	jmp GROQ
 	jmp GQUQ
 	jmp GPBQ
+}
 } else {
 GTR	jmp GCR
 	jmp GPWF

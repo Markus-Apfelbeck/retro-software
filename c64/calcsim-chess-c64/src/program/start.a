@@ -296,12 +296,26 @@ MAIN	sei
 }
 	; (LEO V space plan B) the tables made here, after every copy into their RAM (CAPCMP's page, the cold block)
 	ldx #31			; GT3[i] = 3 i (MUL3 is its head)
+!if FGTS {
+-	lda GT3D,x		; (LEO VIII.1, FGTS) from a list: the entries of GTR are fewer than the codes
+	sta GT3,x
+	dex
+	bpl -
+	ldx #20			; MUL3 for itself
+	lda #60
+-	sta MUL3,x
+	sec
+	sbc #3
+	dex
+	bpl -
+} else {
 	lda #93
 -	sta GT3,x
 	sec
 	sbc #3
 	dex
 	bpl -
+}
 	ldx #15			; MVVB[c] = $39 + 8 (c & 7)
 -	txa
 	and #7
@@ -320,4 +334,7 @@ MAIN	sei
 	+tabad G24ADL, G24ADH, G24, 64, 18
 	+tabad G16ADL, G16ADH, G16, 32, 12
 	jmp NEWGAME
+!if FGTS {
+GT3D	+gt3
+}
 CRDAT	!byte $fd, $ff, $ff, $ff, $fc, $ff, $ff, $fe, $f7, $ff, $ff, $ff, $f3, $ff, $ff, $fb
