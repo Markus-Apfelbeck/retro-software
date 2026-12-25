@@ -1,11 +1,10 @@
 # The products of build.sh besides the images pinned in c64/images/SHA256SUMS (sha256, file in build/).
-# The release set of CalcSim Chess C64 2026.7: the match and bot forms with LEO VII.5 (LV 75), cut from the development
-# tree at 4e4ed91, byte for byte its builds of the two forms; the loader and the exhibit's two overlays are 2026.5's
-# bytes (the exhibit keeps LEO VII.2). chess64-core.prg is LEO VII.5 alone, laid out as the engine for the test harness;
-# it searches the trees of the development tree's match-form core (the self-play confirmation's): every move, score and
-# node count the same on 918 positions (the bench of 36 d5, game150 d5, gp600 d4, eg-reh 83 d6, loss49 d5).
+# The release set of CalcSim Chess C64 2026.8: the match form with LEO VIII (LV 80), byte for byte the development tree's
+# build of d762178 that was tested and played, and its loader. The bot form and the core are 2026.7's (LEO VII.5); the
+# exhibit's loader and its two overlays are 2026.5's (LEO VII.2).
+b7021a7d610c48d94af91970c60acc2b59d84d6cfe91af0a94daa9e7cc5d2eed  chess64-match.prg
+4e5704dc40c745fcdc3011a563488ba66b52cce63b386d44ec66a906af912b49  chess64-boot-viii.prg
 9e7b15f12307c29981e1e247c5773c5426721195e90bdf1394ae3691b5d765b5  chess64-bot.prg
-2d349885d5e85a8cd675e9252521160389d4ce06137dc6cec1d602cde1e4ddf1  chess64-match.prg
 988b912557aaeb12a0a18d915ad09ddc41d80901db80bc99222c427df0519017  chess64-boot.prg
 20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e  chess64-sta.prg
 19a6943ea5b32deb0f6d38d8edcb0a1ab619f9be202c96a5317e528c9f67843d  chess64-sav.prg

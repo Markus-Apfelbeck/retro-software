@@ -189,6 +189,15 @@ GFROM	= $20		; generator: from square
 GCODE	= $21		; generator: piece
 CAPONL	= $22		; 1: captures and queening only
 ATBY	= $23		; attacking colour
+; (LEO after VIII, 24 Dec 2026) FZP3: four cells here that nothing uses any more take the hottest absolute ones: AKCNT's KQ, MCSL's
+; (FMIC reads MCSL nowhere) the network's NNT, TTP's (TTAX addresses the table without it) the pawn term PPCV. One cycle and one byte an access.
+!ifndef FZP3 { FZP3 = 0 }
+!if FZP3 {
+KQ	= $24
+NNTZ	= $30
+PPCV	= $8a		; 2
+} else {
+}
 GTO	= $25		; generator: target square
 KIL1	= $26		; killers of this ply (from, to)
 KIL2	= $28
@@ -198,7 +207,9 @@ MFLAG	= $2c
 MPC	= $2d		; moving piece
 MSLOT	= $2e
 MCAP	= $2f		; captured piece or 0
+!if FZP3 = 0 {
 MCSL	= $30
+}
 MCSQ	= $31
 MTMP	= $32
 NODES	= $33		; 4 bytes
@@ -238,7 +249,9 @@ ZK	= $82		; 4
 ZPTR	= $86		; 2: table pointer (low byte always 0)
 ZT	= $88
 RI	= $89		; repetition walk: plies back
+!if FZP3 = 0 {
 TTP	= $8a		; 2: (TTAX 0) the transposition table's slot pointer
+}
 TTMF	= $8c		; the table's move for this node (from, to; $ff none)
 TTMT	= $8d
 TV	= $8e		; 2: a score from the table
@@ -322,7 +335,9 @@ PPOK	= $8fe1 + RP_8F		; (LEO I, FPP without PPTAB) 1: PPCV is the current pawns'
 !if LV >= 72 { PPDF = $ed } else {
 PPDF	= $8fe2 + RP_8F		; (LEO VII) the pawns' part of the kept term is that of the last full scan (PPOKP)
 }
+!if FZP3 = 0 {
 KQ	= $8ff1 + RP_8F		; (LEO V) MAKE skips the key update when HMC < KQ (SRMV sets it, 0 otherwise); $8FF2 FKZ (LEO V), $8FF3 MTXW, $8FF4-$8FF8 the kings' terms of the passed pawns, $8FF9 the pawn endings, $8FFA the side to move of the kept passed-pawn term, $8FFB-$8FFF free
+}
 PKKW	= $8ff4 + RP_8F		; (LEO VII) the kings PPEV's kept term was made for: White's, Black's
 PKKB	= $8ff5 + RP_8F
 !if LV >= 72 { PKS = $e8 : PKF = $e9 : PKT2 = $ea } else {
@@ -337,7 +352,7 @@ NCMASK	= NCMK + 1	; NODEC's clock-check mask: $0F every 16 nodes, 0 every node n
 VTAB	= $cd00 + RP_CD		; piece values (material + table) by type and square, 3 pages (VTINIT): P N | B R | Q K (docs/DESIGN.md)
 ZOB	= $9000 + RP_90		; Zobrist keys of piece p on square s: byte b at page $90 + 4b + (p >> 2), index s | ZORM[p & 3]
 			; (ZROOM: at page ZPG[p] + 4b, index s | ZIX[p], engine.a)
-ZGK	= $a000 + RP_A0		; the game's position keys: 4 planes of 512 (byte b of position n at ZGK + $200 b + n)
+!ifndef ZGK { ZGK = $a000 + RP_A0 }		; the game's position keys: 4 planes of 512 (byte b of position n at ZGK + $200 b + n)
 ZCE	= $a800 + RP_A8		; castling rights 0-15, e.p. 16 + (EPSQ & 15), side to move 32: 4 planes of 64
 ZKS	= $a900 + RP_A9		; key before each made move, by undo record: ZKSPL planes of UPL
 TTBF	= $aa00 + RP_AA		; per ply: the move that raised alpha (from $ff: none yet)
@@ -348,7 +363,7 @@ QCKS	= $aaac + RP_AA		; the king the quiet stage's checks aim at
 QCHK	= $aaad + RP_AA		; 1 while the quiescence's quiet stage keeps only checks
 QSEVL	= $aac0 + RP_AA		; per ply: the quiescence node's stand-pat score (2 planes of 64)
 QSEVH	= $ab00 + RP_AB
-HIST	= $ac00 + RP_AC		; history (B8): 4 pages, index as the Zobrist planes (piece >> 2 page; square | ZORM)
+!ifndef HIST { HIST = $ac00 + RP_AC }		; history (B8): 4 pages, index as the Zobrist planes (piece >> 2 page; square | ZORM)
 NULLPLY	= $ab91 + RP_AB		; null move: the ply of the node directly below a null move ($ff none)
 KTBRUN	= $be00 + RN_KTBRUN		; (LEO I, TABREL) PSTK's run copy: the king tables SETEND reads ($BE08-$BEF7); NF's area, free while FNULL = 0
 GTRRUN	= $bf00 + RN_GTRRUN		; (LEO I, TABREL) GTR's run address ($BF00-$BF5F), page-aligned; NF's area too
@@ -412,7 +427,9 @@ CMT	= $6480 + RP_64		; FCM: countermove to-square, same index
 ; PK $BFFA-$BFFC, PKT $BFFD-$BFFF; the table at $AC00-$AFFF, HIST's pages: FPP's table and FHIST exclude each other).
 PPW	= $bfe0 + RP_BF		; white pawns' rank bits per file (index file + 1; 0 and 9 the guards)
 PPB	= $bff0 + RP_BF		; black pawns' rank bits per file
+!if FZP3 = 0 {
 PPCV	= $bfeb + RP_BF		; the term (2)
+}
 PPHA	= $ac00 + RP_AC		; the table: check PK+1, check PK+2 ^ ENDG, value lo, value hi (4 planes of 256)
 PK	= $bffa + RP_BF		; the pawn key (3)
 PPLW	= $abef + RP_AB		; the white pawns' squares (8)

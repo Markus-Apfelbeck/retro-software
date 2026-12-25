@@ -49,6 +49,7 @@ NFIO = 0	; (LEO IV) NF under I/O (engine.a): TABREL stays on beside the null mov
 !ifndef TTK1D { TTK1D = $9c00 }
 !if SAN1 = 0 { !error "TTNB 2: the second bank takes SANBUF's pages (SAN1 1)" }
 }
+!ifndef NNFORM { NNFORM = 0 }	; (LEO VIII) 1: the match form carries a network (engine/nnform.a, engine/nnforms.a)
 SPIO = FBOOK2	; (LEO V space plan A) the SAN parser as an overlay: stored under I/O at SPIOA, copied to
 				; SPRUN for each call (engine/san.a); 0 = resident, as before (byte-identical)
 !ifndef FNOVFLG { FNOVFLG = 0 }	; (match builds) the visitor's flag on the program's own clock does not end the game (the arbiter's clock governs)
@@ -58,7 +59,7 @@ FINCSU = 1	; (FINC) F1 restarts both display clocks: the set opening is charged 
 !ifndef FARBEND { FARBEND = 0 }	; (match build) no automatic draw by repetition or the 75-move rule from the program: the arbiter ends them
 TABGEN = FBOOK2	; (LEO V space plan B) GT3, MVVB, CR1/CR8, MUL3, G24AD*, G16AD* made at start in cold RAM
 SPIOA	= $da00		; three pages of the engine's range under I/O ($DA00-$DCFF; NF's home under NFIO, so not with NFIO)
-SPRUN	= $7c00		; MVSTK's top (MVLIM $7F00), as the statistics overlay's run copy: free outside a search
+!ifndef SPRUN { SPRUN = $7c00 }		; MVSTK's top (MVLIM $7F00), as the statistics overlay's run copy: free outside a search
 !if NFIO { !error "SPIO and NFIO both use $DA00-$DCFF" }
 !if FBOOK2 = 0 { !error "SPIO is for FBOOK2 builds (the copy at start rides in the books' $01 = $34 window)" }
 TABREL = (1 - FNULL) | NFIO | FNSTK	; (LEO I) the page-aligned tables outside the code window (below, after the load-image
@@ -96,7 +97,7 @@ SCHEME = 2	; (LEO II) the look: the LEO II board and panel (program/disp.a; LEO 
 FTHI = SCHEME = 2	; (LEO II item 4) THINK calls THIUPD after each iteration (the thinking info)
 ; (LEO II, FTP) the tapered evaluation's second value table VTAB2 in the exhibit: 3 pages of the load image's dead tail
 ; below FONT, written by VTIN2 once MAIN has copied out every segment stored there (program/start.a)
-VTAB2 = $5900
+!ifndef VTAB2 { VTAB2 = $5900 }
 !ifndef LV { LV = 72 }		; (2026.4) the C64 program's engine: LEO VII.2 (../../../leo/engine/engine.a)
 !source "engine/vars.a"
 	* = $0801
@@ -139,7 +140,7 @@ BUILDID	!text "BID"
 CODEEND
 !if CODEEND > FONT { !error "code runs into FONT" }
 !if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }
-!if VTAB2 + $300 > FONT { !error "FTP: VTAB2 runs into FONT" }
+!if (VTAB2 + $300 > FONT) & (FMAT = 0) { !error "FTP: VTAB2 runs into FONT" }
 !if CODEEND > SATK { !error "the code runs into SATK (the page below VTAB2)" }
 ; the FBOOK2 books: loaded after the code, copied to BOOKRUN by BKCOPY at start (docs/DESIGN.md): $B000 is the
 ; transposition table's area, free while FTT = 0
@@ -204,7 +205,7 @@ UIHILEN	= UIHIEND - UIHIRUN
 ; project decision of 10 Dec), and copied from there to $7C00 by STSHV at the end of a game, each time
 ; before it is drawn (a search may overwrite it afterwards)
 STOIO	= $dd00
-STORUN	= $7c00
+!ifndef STORUN { STORUN = $7c00 }
 !if FSTDISK {
 ; (LEO V, FSTDISK) the play disk's exhibit: the statistics' display is the disk overlay "CHESS64.STA" (assembled for
 ; STORUN only in a SAVIMG build, cut out by tools/overlays.py); the load image holds only the resident loader KLOAD
@@ -226,7 +227,7 @@ STOEND
 }
 STOLEN	= STOEND - STORUN
 !if STOIO + STOLEN > $dff0 { !error "the statistics overlay exceeds $DD00-$DFEF" }
-!if STOEND > $8000 { !error "the statistics overlay's run copy exceeds MVSTK ($7C00-$7FFF)" }
+!if STOEND > MVEND { !error "the statistics overlay's run copy exceeds MVSTK ($7C00-$7FFF)" }
 }
 !if STOIO < $dd00 { !error "the statistics overlay below $DD00 (the engine's range under I/O)" }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
@@ -290,6 +291,7 @@ STMLEN	= STMEND - STMRUN
 ; image, and INITT does not call it again (nothing rewrites VT but SETEND's king half). PSTK is copied to KTBRUN for
 ; SETEND, GTR (assembled for GTRRUN) to its page: both in NF's area ($BE00-$BF67), free while FNULL = 0.
 !if FNULL & (1 - NFIO) & (1 - FNSTK) { !error "TABREL uses NF's area ($BE00-$BF5F): not with FNULL unless NF is under I/O (NFIO) or on the stack (FNSTK)" }
+!if FMAT = 0 {		; (FMAT: no piece-square tables)
 	!align 255, 0
 !source "engine/tabpst.a"
 ; (LEO II, FTP) the end-game set PST2 / PSTK2 and its index PSTIX2, here in the load image like PST: VTIN2 reads them,
@@ -316,6 +318,13 @@ FTPTEND
 !source "engine/vtinit.a"
 VTIEND
 !if (VTIEND > VTAB2) & (PST < VTAB2 + $300) { !error "FTP: VTAB2 lies over the tables or VTINIT that VTIN2 still reads" }
+} else {
+VALP = 100		; the exchange values of tabpst.a, which the quiet search's margin reads (VQL)
+VALN = 366
+VALB = 402
+VALR = 484
+VALQ = 946
+}
 GTRLD
 !pseudopc GTRRUN {
 !source "engine/tabgtr.a"
@@ -440,7 +449,7 @@ CGLEN	= CGEND - CGRUN
 !if ZROOM {
 !if (1 - STREL) | (1 - CODEHI) { !error "ZROOM: MAIN copies the pages after ZINIT's and the high block's load image" }
 ZRA	= ZOB
-ZRB	= ZOB + $400
+!ifndef ZRB { ZRB = ZOB + $400 }
 ZRALD
 !pseudopc ZRA {
 !source "program/distab.a"	; the display's tables
@@ -481,4 +490,7 @@ SAVEND
 !if SAVEND > $7c00 { !error "CHESS64.SAV exceeds $7900-$7BFF" }
 !if FDSK = 1 { !if KLEND > SCREF { !error "KLOAD's run copy runs into SCDISK's name and ID (SCREF)" } }
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
+}
+!if NNFORM {
+!source "engine/nnform.a"
 }
