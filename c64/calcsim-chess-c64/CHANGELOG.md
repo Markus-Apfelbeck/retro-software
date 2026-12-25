@@ -3,11 +3,29 @@
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
 2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
 match and bot forms, while the exhibit keeps LEO VII.2; 2026.7 brings LEO VII.5 to the same two forms; 2026.8 brings
-LEO VIII, with a neural network, to the match form. The engine went
+LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.8.1, 25 Dec 2026: the bot form with engine LEO VIII NN8
+
+A release of the bot form only, `calcsim-chess-c64-2026.8.1-bot.prg`: the program that plays online through a relay. The match form, its disk and its
+tape stay 2026.8's, the exhibit 2026.5's.
+
+- **Engine LEO VIII NN8,** the engine and the network of 2026.8 (`leo/net/README.md`), in place of LEO VII.5. In 400 test positions it gives the same
+  move, score, depth and number of nodes as LEO VIII's engine on its own.
+- **The avoid list for LEO VIII.** The bot form does not play 17 moves in 17 positions, moves with which the bot lost earlier online games, each of
+  them at least two. The positions and moves come from the bot's own lost games on lichess.org and are those of 2026.7. LEO VIII numbers positions in
+  another way than LEO VII, so the list was made again for it. Tried at 9 and 18 s a move: none of the 17 moves is played; 2026.8 without the list plays
+  the old move in 8 of the 34 tries.
+- **Repetitions.** The bot form of 2026.7 could end a game by a fivefold repetition that was not on the board, and its search could overlook a real
+  repetition. Both corrections are in this form, as in 2026.8.
+- **Pondering** takes the expected reply from the table of positions, as the match form does.
+- **Tested:** the 400 positions, repetitions, the ends of games and 83 screens (the same as 2026.8's), and four complete games through the bot's client,
+  offline: two at 5 min + 3 s in real time with pondering, two at 15 min + 10 s in machine time, all without a fault.
+- **Not tested:** its playing strength against other programs, and what pondering is worth with this engine. No figure of strength is given for this form.
 
 ## 2026.8, 25 Dec 2026: engine LEO VIII NN8, with a neural network; one file to load, from disk or tape
 
