@@ -33,6 +33,7 @@
 #                        TABLES.BIN) go through ENG_DATA, from a 128 KB mapper up (FSEGB; with -DFSEGB=0 from 256 KB)
 #   msxivs   msxivs.bin  MACH 0, XV 5, FRTB 1 and the speed steps (MSXSPEED below): Xaver IV's moves, scores and nodes in fewer
 #                        cycles, the base of the MSX's next release, in test
+#   msxivp   msxivp.bin  msxivs with FPVS 3, the zero-window search of the root's moves: other trees, in test
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
@@ -102,6 +103,7 @@ profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst
 profile msxiv.bin -DXV=5 -DFRTB=1 --lst=../build/msxiv.lst
 profile msxivs.bin -DXV=5 -DFRTB=1 $MSXSPEED --lst=../build/msxivs.lst
+profile msxivp.bin -DXV=5 -DFRTB=1 $MSXSPEED -DFPVS=3 --lst=../build/msxivp.lst
 # core.bin last: every profile assembles to build/core.bin and is renamed
 profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1

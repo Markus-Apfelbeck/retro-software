@@ -43,3 +43,5 @@ f1517a6273fd69b6f1d12b228e615ef4b717edb8602f3f22d5dc4776c3a345f3  t100.bin    Xa
 7d945041a22c453566b182dd1230761336a939f0301a9938ad0e888ac7f0e426  msxiv.img   its tables and the routine that fills them (tools/rtimage.py, data/rtlean2.txt)
 7113a70e35d49310e6994ef21fa19213252297a0dd05f74e598d01234f1b0ed4  msxivs.bin  Xaver IV with the speed steps, MSX (build.sh MSXSPEED; the trees of msxiv.bin; in test)
 7d945041a22c453566b182dd1230761336a939f0301a9938ad0e888ac7f0e426  msxivs.img  its tables, msxiv.img's
+30d64f5f4ea29a6766ae1b99c1c11092cb2116cc2650869a8982cef5f8c49df5  msxivp.bin  msxivs with the zero-window search of the root's moves (-DFPVS=3; in test)
+7d945041a22c453566b182dd1230761336a939f0301a9938ad0e888ac7f0e426  msxivp.img  its tables, msxiv.img's
