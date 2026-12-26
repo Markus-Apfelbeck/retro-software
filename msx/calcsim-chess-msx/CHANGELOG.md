@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.9, @DATE@: the engine Xaver V NN32, with a neural network from 128 KB on
+## 2026.9, 28 Dec 2026: the engine Xaver V NN32, with a neural network from 128 KB on
 
 What a player notices: on a machine with 128 KB of mapped RAM or more the computer plays with a new engine, Xaver V NN32. The help
 page (F8) names the engine that plays, and its last line says whether the network is in use. Keys, menus, levels and saved games are as in
@@ -19,7 +19,10 @@ page (F8) names the engine that plays, and its last line says whether the networ
 - **Strength, MSX2 with 128 KB (Z80):** 66.8 % of 1,000 games (+609 =118 -273) against 2026.8's engine, +121.5 Elo, 95 % interval +100.8 to
   +143.0. Engine against engine, 10 seconds a move on average, no book, 500 opening lines with both colours, registered before the first game, fixed in
   length. The figure belongs to the whole version. It is self-play, which says little about other opponents.
-- @TR-CHANGELOG@
+- **Strength, turbo R (R800, 256 KB):** 72.6 % of 994 games, +169.6 Elo, 95 % interval +148.2 to +192.2, under the same conditions on other
+  opening lines. 3 line pairs with a game of 400 half-moves were left out. A first match had scored 73.3 % over 990 games and counts as not
+  shown, because its rule wanted both sides' mean time within 1.0 % of each other and the new engine had used 1.62 % less; it is not added
+  in.
 - **Known weakness: men still at home.** With White to move in `rnbqkbnr/P1ppppp1/8/7p/8/8/1PPPPPPP/RNBQKBNR` the engine does not take the
   knight on b8, up to 40,000 nodes; 2026.8 does. The network was trained on few such positions.
 - **End games.** King and queen, king and rook, and king and two bishops against a king were mated in 40 of 40 positions each; king,
@@ -32,7 +35,8 @@ page (F8) names the engine that plays, and its last line says whether the networ
   The four new Japanese texts on the network have had no review yet. No Japanese text was checked by a native speaker.
 - **Still open:** the transposition table is cleared only in part at the start (calcsim #4715); two disk faults (calcsim #4668, #4690).
 - **Not measured:** other levels, the turbo R's Z80, other opponents, a real machine. Every test ran in emulation.
-- **Gates on these bytes:** @GATES@
+- **Gates on these bytes:** the program's 30 tests: 30 of 30 passed (games by the average rule on five models and all three media, every
+  reply legal; menus; finished games; SHIFT; the key queue; forward; hold; the black-box start tests; SPACE at the start of a search).
 
 ## 2026.8, 21 Dec 2026: the engine Xaver IV, with table sets from 128 KB on
 

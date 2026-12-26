@@ -3,14 +3,14 @@
 A chess program for the MSX2, the MSX2+ and the MSX turbo R, written in Z80 assembly in December 2026. One program
 serves every machine, on a 720 KB disk, on a ROM cartridge or as a single file to BLOAD. On a turbo R the same
 engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on the Z80 at 3.58 MHz, and F10
-switches between them during a game. This folder holds the source of release **2026.9** of @DATE@.
+switches between them during a game. This folder holds the source of release **2026.9** of 28 Dec 2026.
 
-The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64;
-its source lives in `../../xaver/`. Release 2026.9 carries **Xaver V NN32** for machines with 128 KB of mapped RAM or
-more: a small neural network judges the positions in place of the hand-set evaluation, and the search needs less time. In
-self-play at level 4 (10 seconds a move on average) it scored 66.8 % against Xaver IV on a 128 KB MSX2's Z80, +121.5 Elo
-[+100.8, +143.0] over 1,000 games. @TR-SHORT@ Machines with 64 KB play Xaver IV's moves
-in less time (see "2026.9, Xaver V NN32" below).
+The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64; its
+source lives in `../../xaver/`. Release 2026.9 carries **Xaver V NN32** for machines with 128 KB of mapped RAM or
+more: a small neural network judges the positions in place of the hand-set evaluation, and the search needs less time.
+In self-play at level 4 (10 seconds a move on average) it scored 66.8 % against Xaver IV on a 128 KB MSX2's Z80,
++121.5 Elo [+100.8, +143.0] over 1,000 games. On the turbo R's R800 it scored 72.6 %, +169.6 [+148.2, +192.2] over 994
+games. Machines with 64 KB play Xaver IV's moves in less time (see "2026.9, Xaver V NN32" below).
 Release 2026.8 carries **Xaver IV**: Xaver III.1 with three corrections in the search,
 9 % fewer cycles a node on both processors, and nine sets of tables for the root's pawns and kings, chosen at the start
 of each search from a sixth data file, `TABLES.BIN`, on machines with 128 KB of mapped RAM or more. In self-play at
@@ -216,12 +216,13 @@ of 12 half-moves with both colours, fixed in length and registered before the fi
 | Machine | Games | Score | Elo, 95 % |
 |---|---|---|---|
 | MSX2 with 128 KB, Z80 | 1,000 (+609 =118 -273) | 66.8 % | +121.5 [+100.8, +143.0] |
-@TR-ROW@
+| turbo R, R800, 256 KB | 994 (+664 =116 -214) | 72.6 % | +169.6 [+148.2, +192.2] |
 
-On the turbo R two matches were played. The first scored 73.3 % over 990 games and counts as not shown: its rule wanted both sides'
-mean time a move within 1.0 % of each other, and the new engine had used 1.62 % less. The second, on new opening lines, was registered with a
-rule that forbids only more time; it alone decides.@TR-LONG@ 64 KB machines, the turbo R's Z80, the other levels and other
-opponents were not matched.
+On the turbo R two matches were played. The first scored 73.3 % over 990 games and counts as not shown: its rule wanted both
+sides' mean time a move within 1.0 % of each other, and the new engine had used 1.62 % less. The second, on new opening lines, was
+registered with a rule that forbids only more time; it alone decides. It passed: 72.6 % over 994 games, +169.6 Elo [+148.2,
++192.2], with -1.52 % time a move. 3 line pairs with a game of 400 half-moves were left out. 64 KB machines, the turbo R's Z80,
+the other levels and other opponents were not matched.
 
 *Known weaknesses.* The network was trained on few positions in which one side is far ahead while most men stand on their first squares, and
 values such men too low there: with White to move in `rnbqkbnr/P1ppppp1/8/7p/8/8/1PPPPPPP/RNBQKBNR` the engine does not take the knight on
@@ -415,9 +416,9 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 5. checks each image against `../images/SHA256SUMS`.
 
 The build has no dates or paths in it, so it is byte-reproducible: it gives the images of 2026.9,
-sha256 `@SHA-DSK@` (disk),
-`@SHA-ROM@` (cartridge) and
-`@SHA-BIN@` (CHESS.BIN). Before it writes the language tables
+sha256 `abb52e107f16d95b969a035a83b33f57ee93eaba7ccfc1aa69807c23263030fe` (disk),
+`e2f7437783460c7e61be11ee419b483275b76d1cf23a72ab962c85ca8c182bce` (cartridge) and
+`6dba79c30368df0e6f949cc1ce603632c5abc634d26cc9c19ee767cacc01f0c9` (CHESS.BIN). Before it writes the language tables
 it measures every status line on the program's font and stops on one wider than the status box, and it stops when
 the help page's heading leaves less than a space before the name line or a help line runs past the page. The images
 of 2026.8 (rebuilt with `XNET=0 sh build.sh`), of 2026.7 revision 2 (rebuilt with `XAVERIV=0 sh build.sh`), of 2026.7's first release (`XAVERIV=0 DKABCL=0`), of 2026.6 revision 2 (`XAVERIV=0 AVGLV=0`), 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made
