@@ -39,7 +39,7 @@ T(STALEMATE, "Draw: stalemate.", "Remis: Patt.", "Nulle : pat.", "引き分け: 
 T(REPETITION, "Draw: the same position for the third time.", "Remis: dieselbe Stellung zum dritten Mal.",
   "Nulle : la même position pour la troisième fois.", "引き分け: 同じ局面が3回現れました。")
 T(FIFTY, "Draw: fifty moves without a capture or a pawn move.", "Remis: fünfzig Züge ohne Schlagen und ohne Bauernzug.",
-  "Nulle : cinquante coups sans prise ni coup de pion.", "引き分け: 駒の取りもポーンの動きもないまま50手が過ぎました。")
+  "Nulle : cinquante coups sans prise ni coup de pion.", "引き分け: 双方が駒を取らず、ポーンも動かさず、50手ずつ指しました。")
 T(MATERIAL, "Draw: neither side can mate.", "Remis: Keine Seite kann mattsetzen.", "Nulle : aucun camp ne peut mater.",
   "引き分け: どちらもメイトできません。")
 T(TOO_LONG, "The game is too long to go on.", "Die Partie ist zu lang, um weiterzugehen.", "La partie est trop longue pour continuer.",
@@ -53,7 +53,7 @@ T(WHITE_MATES_IN, "Depth %d    White mates in %d\n%s", "Tiefe %d    Weiß setzt 
   "深さ %d    白が %d 手でメイト\n%s")
 T(BLACK_MATES_IN, "Depth %d    Black mates in %d\n%s", "Tiefe %d    Schwarz setzt matt in %d\n%s", "Prof. %d    Mat des Noirs en %d\n%s",
   "深さ %d    黒が %d 手でメイト\n%s")
-T(FROM_BOOK, "Opening book", "Eröffnungsbuch", "Livre d'ouvertures", "定跡")
+T(FROM_BOOK, "Opening book", "Eröffnungsbuch", "Livre d'ouvertures", "定跡集")
 T(WEAKER, "Weaker play", "Schwächeres Spiel", "Jeu plus faible", "弱めの設定")
 
 /* messages */
@@ -96,8 +96,8 @@ T(M_COPY_POSITION, "Copy P&osition", "&Stellung kopieren", "Copier la &position"
 T(M_PASTE, "&Paste Game or Position\tCtrl+V", "Partie oder Stellung &einfügen\tStrg+V", "C&oller une partie ou une position\tCtrl+V",
   "棋譜または局面を貼り付け(&P)\tCtrl+V")
 T(M_MOVE, "&Move", "&Zug", "&Coup", "指し手(&M)")
-T(M_BACK, "&Take Back\tCtrl+Z", "Zu&rücknehmen\tStrg+Z", "&Reprendre le coup\tCtrl+Z", "待った(&T)\tCtrl+Z")
-T(M_NOW, "Move &Now\tCtrl+M", "Sofort &ziehen\tStrg+M", "Jouer tout de &suite\tCtrl+M", "すぐに指す(&N)\tCtrl+M")
+T(M_BACK, "&Take Back\tCtrl+Z", "Zu&rücknehmen\tStrg+Z", "&Reprendre le coup\tCtrl+Z", "1手戻す(&T)\tCtrl+Z")
+T(M_NOW, "Move &Now\tCtrl+M", "Sofort &ziehen\tStrg+M", "Jouer tout de &suite\tCtrl+M", "すぐに指させる(&N)\tCtrl+M")
 T(M_SIDE_WHITE, "You Play &White", "Sie spielen &Weiß", "Vous jouez les &Blancs", "白を持つ(&W)")
 T(M_SIDE_BLACK, "You Play &Black", "Sie spielen &Schwarz", "Vous jouez les &Noirs", "黒を持つ(&B)")
 T(M_SIDE_BOTH, "Two &Players", "Zwei S&pieler", "&Deux joueurs", "2人で対局(&P)")
@@ -115,7 +115,7 @@ T(M_FULL, "&Full Strength", "&Volle Stärke", "&Force entière", "最強(&F)")
 T(M_WEAKER_1, "&1 (a little weaker)", "&1 (etwas schwächer)", "&1 (un peu plus faible)", "&1 (少し弱い)")
 T(M_WEAKER_N, "&%d", "&%d", "&%d", "&%d")
 T(M_WEAKEST, "&%d (weakest)", "&%d (am schwächsten)", "&%d (le plus faible)", "&%d (最も弱い)")
-T(M_BOOK, "&Opening Book", "&Eröffnungsbuch", "Livre d'&ouvertures", "定跡を使う(&O)")
+T(M_BOOK, "&Opening Book", "&Eröffnungsbuch", "Livre d'&ouvertures", "定跡集を使う(&O)")
 T(M_VIEW, "&View", "&Ansicht", "&Affichage", "表示(&V)")
 T(M_FLIP, "&Flip Board\tCtrl+F", "Brett &drehen\tStrg+F", "&Retourner l'échiquier\tCtrl+F", "盤を反転(&F)\tCtrl+F")
 T(M_THINKING, PLAYER "'s &Thinking\tCtrl+T", "&Gedanken von " PLAYER "\tStrg+T", "Ré&flexion de " PLAYER "\tCtrl+T", PLAYER " の読み(&T)\tCtrl+T")

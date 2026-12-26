@@ -14,6 +14,7 @@ year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
   levels, not ratings. The menu counts the other way: 1 is a little weaker, 8 the weakest.
 - **German, French and Japanese** (`window/texts.def`; View, Language). The window starts in the language of Windows. Japanese needs a
   Windows that can show it. Moves have the language's own letters on the screen and English ones in files.
+  The Japanese texts were reviewed by a second AI model, 26 Dec 2026; no Japanese reader has checked them.
 
 ## Karl I NN16, in CalcSim Chess Windows NT 2026.1 (25 December 2026)
 
