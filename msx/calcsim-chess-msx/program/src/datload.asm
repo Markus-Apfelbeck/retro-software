@@ -128,7 +128,10 @@ DATLOAD:
         ld      (ENGOK),a               ; (A = 0) no engine at all: the title says so
         ret
 .first: call    ENGSTART
-.plain:
+.plain: ld      hl,"I" + 256 * "V"      ; the name of the engine that plays (panel.asm NAMEF)
+        ld      (NAMEIV),hl
+        xor     a
+        ld      (NAMEIV + 2),a
         ENDIF
         ld      hl,DLTAB
 .f:     ld      (DLENT),hl

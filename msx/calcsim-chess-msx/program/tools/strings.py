@@ -24,7 +24,8 @@ import strings_kana as SK  # noqa: E402
 LANGS = ('EN', 'DE', 'JA')
 AVGLV = os.environ.get('AVGLV', '1') != '0'     # the levels' seconds are an average (src/avg.asm); build.sh sets both
 XAVERIV = os.environ.get('XAVERIV', '1') != '0' # the engine is Xaver IV, with TABLES.BIN (src/datload.asm); likewise
-RELNAME = '2026.8' if XAVERIV else '2026.7' if AVGLV else '2026.6'   # the release in the title; NAMEF (src/panel.asm) too
+XNET = bool(os.environ.get('XNETENG'))           # the network's engine and files are on the media (src/datload.asm): from 2026.9
+RELNAME = '2026.9' if XNET else '2026.8' if XAVERIV else '2026.7' if AVGLV else '2026.6'   # the release in the title; NAMEF (src/panel.asm) too
 
 # id, English, German, Japanese, context for the reviewer
 STRINGS = [
@@ -142,9 +143,13 @@ if XAVERIV:
     ]
     SK.KANA.update({'S_EDITION': SK.KANA['S_EDITION'].replace('Xaver III.1', 'Xaver IV'), 'S_HT0': 'ﾃｰﾌﾞﾙ: ﾅｼ (ﾐﾖﾐｺﾐ)',
                     'S_HT1': 'ﾃｰﾌﾞﾙ: ﾅｼ (ﾒﾓﾘ ﾌﾞｿｸ)', 'S_HT2': 'ﾃｰﾌﾞﾙ: ｼﾖｳﾁｭｳ'})
-    if os.environ.get('XNETENG'):               # RTST 3
-        STRINGS.append(('S_HT3', 'Network: in use', 'Netz: aktiv', '評価網:使用中', 'the same place: the engine plays with the neural network'))
-        SK.KANA['S_HT3'] = 'ﾈｯﾄ: ｼﾖｳﾁｭｳ'
+if XNET:                                        # Xaver V NN32 from 128 KB on. Without its network the program plays Xaver IV; the line says why
+    NET = {'S_EDITION': ('Xaver V NN32 for the MSX2 and the turbo R', 'Xaver V NN32 für MSX2 und turbo R', 'MSX2・turbo R版 Xaver V NN32', 'MSX2･turbo R ﾊﾞﾝ Xaver V NN32'),
+           'S_HT0': ('Network: off, not loaded', 'Netz: aus, nicht geladen', 'NN評価:未読込', 'NN ﾋｮｳｶ: ﾅｼ (ﾐﾖﾐｺﾐ)'),
+           'S_HT1': ('Network: off, too little RAM', 'Netz: aus, zu wenig RAM', 'NN評価:RAM不足', 'NN ﾋｮｳｶ: ﾅｼ (ﾒﾓﾘ ﾌﾞｿｸ)')}
+    STRINGS = [(s[0], *NET[s[0]][:3], s[4]) if s[0] in NET else s for s in STRINGS] + [
+        ('S_HT3', 'Network: in use', 'Netz: aktiv', 'NN評価:使用中', 'the same place: the engine plays with the neural network')]     # RTST 3
+    SK.KANA.update({k: v[3] for k, v in NET.items()} | {'S_HT3': 'NN ﾋｮｳｶ: ｼﾖｳﾁｭｳ'})
 
 if AVGLV:
     AVG = {'S_SEC': (' s avg.', ' s mittl.', 's ﾍｲｷﾝ', 's ﾍｲｷﾝ', 'panel, after the level\'s seconds: an average, "Lv 4  10 s avg."; the row is 11 lines high, so half-width kana'),
@@ -352,9 +357,9 @@ HELP_GAP = 7
 HELP_IDS = tuple(f'S_H{i}' for i in range(10))
 
 
-def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'panel.asm'), iv=XAVERIV):
-    """NAMEF's text as the program draws it (94h, the en dash, as '–'); panel.asm has three: Xaver IV's (iv), AVGLV
-    1's, AVGLV 0's"""
+def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'panel.asm'), iv=XAVERIV, net=XNET):
+    """NAMEF's text as the program draws it (94h, the en dash, as '–'); panel.asm has four: the network's (net), Xaver
+    IV's (iv), AVGLV 1's, AVGLV 0's"""
     import re
     with open(path, encoding='utf-8') as f:
         lines = f.read().splitlines()
@@ -366,9 +371,9 @@ def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 's
             for part in re.findall(r'"[^"]*"|[0-9A-Fa-f]+h', m.group(1)):
                 out += part[1:-1] if part.startswith('"') else chr(int(part[:-1], 16)).replace('\x94', '–')
             found.append(out)
-    if len(found) != 3:
-        raise ValueError(f'{len(found)} NAMEF in {path}, 3 expected')
-    return found[0 if iv else 1 if AVGLV else 2]
+    if len(found) != 4:
+        raise ValueError(f'{len(found)} NAMEF in {path}, 4 expected')
+    return found[0 if net else 1 if iv else 2 if AVGLV else 3]
 
 
 def check_help_title(name=None):

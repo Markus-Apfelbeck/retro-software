@@ -439,7 +439,12 @@ S2P:    DB      "  2P", 0
 ; PGN being Latin-1). "Xaver IV" names the engine of 2026.8, "Xaver III.1" that of 2026.6 and 2026.7 (xaver/engine, ENG_INIT's
 ; name string): change it with the engine. The test builds of Xaver IV before 2026.8 read "test Xaver IV". 2026.5 carried Xaver III, 2026.4 Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both;
 ; the 2026.1 disk named the engine line LEO IV+.
-        IF XAVERIV
+; 2026.9 carries Xaver V NN32 and, for machines on which its network does not run, Xaver IV: there the loader writes "IV" and a 0 over
+; "V N" (datload.asm), so that the help page and a saved game name the engine that plays.
+        IF XNET
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.9 Xaver V NN32", 0
+NAMEIV  EQU $ - 7
+        ELSEIF XAVERIV
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.8 Xaver IV", 0
         ELSE
         IF AVGLV
