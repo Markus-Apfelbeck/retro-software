@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026.9, @DATE@: the engine Xaver V NN32, with a neural network from 128 KB on
+
+What a player notices: on a machine with 128 KB of mapped RAM or more the computer plays with a new engine, Xaver V NN32. The help
+page (F8) names the engine that plays, and its last line says whether the network is in use. Keys, menus, levels and saved games are as in
+2026.8. The cartridge has 256 KB instead of 128 KB; its mapper is still ASCII8.
+
+- **The network** takes the place of the hand-set evaluation. NN32 stands for its 32 sums for each side. It is the network
+  of CalcSim Chess ZX Spectrum 128K 2026.6, the same file. It was trained on positions from games of the project's engines, against each other and
+  against other programs, labelled by **Stockfish 19** and **Rebel 17**, both run as programs. No code and no network of another
+  program was read or is in this one.
+- **The network needs 128 KB of mapped RAM.** With 64 KB the program plays Xaver IV, 2026.8's moves in fewer cycles, and the help page says
+  "Network: off, too little RAM". No match was played there: from empty memory the engine searches 2026.8's trees, move for move and node for node.
+- **The search** needs fewer cycles for the same tree, and looks at the root's later moves with a zero-window search, which passed its registered
+  self-play test on the turbo R.
+- **Strength, MSX2 with 128 KB (Z80):** 66.8 % of 1,000 games (+609 =118 -273) against 2026.8's engine, +121.5 Elo, 95 % interval +100.8 to
+  +143.0. Engine against engine, 10 seconds a move on average, no book, 500 opening lines with both colours, registered before the first game, fixed in
+  length. The figure belongs to the whole version. It is self-play, which says little about other opponents.
+- @TR-CHANGELOG@
+- **Known weakness: men still at home.** With White to move in `rnbqkbnr/P1ppppp1/8/7p/8/8/1PPPPPPP/RNBQKBNR` the engine does not take the
+  knight on b8, up to 40,000 nodes; 2026.8 does. The network was trained on few such positions.
+- **End games.** King and queen, king and rook, and king and two bishops against a king were mated in 40 of 40 positions each; king,
+  bishop and knight in 1 of 40: the program does not know this mate.
+- **Repetitions:** in both engines every key given to the repetition test was right and none was missed, with either side to move (26 searches a
+  machine; MSX2, both turbo Rs, 64 KB), and the program ends the game at the third occurrence.
+- **From a loader** such as SofaROM the cartridge plays Xaver IV with its book, without the network: its files are read into video memory first, and
+  the network does not fit there. Power the machine on with the cartridge in its slot for the network.
+- The README has the section on the average levels in Japanese. It and the screen texts on the levels were reviewed by a second AI model, 26 Dec 2026.
+  The four new Japanese texts on the network have had no review yet. No Japanese text was checked by a native speaker.
+- **Not measured:** other levels, the turbo R's Z80, other opponents, a real machine. Every test ran in emulation.
+- **Gates on these bytes:** @GATES@
+
 ## 2026.8, 21 Dec 2026: the engine Xaver IV, with table sets from 128 KB on
 
 What a player notices: on a machine with 128 KB of mapped RAM or more, the computer plays with a new engine, Xaver IV.
