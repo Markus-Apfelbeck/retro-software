@@ -122,7 +122,9 @@ user32.dll CloseClipboard
 user32.dll CreateMenu
 user32.dll CreatePopupMenu
 user32.dll CreateWindowExA
+user32.dll CreateWindowExW
 user32.dll DefWindowProcA
+user32.dll DefWindowProcW
 user32.dll DestroyMenu
 user32.dll DestroyWindow
 user32.dll DispatchMessageA
@@ -161,6 +163,7 @@ user32.dll PostMessageA
 user32.dll PostQuitMessage
 user32.dll RedrawWindow
 user32.dll RegisterClassA
+user32.dll RegisterClassW
 user32.dll ReleaseCapture
 user32.dll SendMessageA
 user32.dll SetCapture
