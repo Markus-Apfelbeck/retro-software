@@ -11,6 +11,7 @@
 #        chess64-bot.a      -> build/chess64-bot.prg       the online bot's form
 #        chess64-match.a    -> build/chess64-match.prg     the arbiter's match form (15 min + 10 s)
 #        the bot form once more at LV 80 -> build/chess64-bot-viii.prg  2026.8.1's bot form (LEO VIII)
+#        and at LV 81 -> build/chess64-bot-viii1.prg                    2026.9.1's bot form (LEO VIII.1)
 #        chess64-boot.a     -> build/chess64-boot.prg      the title screen and loader, "CHESS64" on the play disk
 #        chess64-core.a     -> build/chess64-core.prg      the engine alone, for the test harness (tests/README.md)
 #      the loader once more at LV 80 -> build/chess64-boot-viii.prg  2026.8's title screen and loader
@@ -40,7 +41,7 @@
 # tests; its sources are at d762178 in the development tree, but for the correction of calcsim #5174 in src/program/start.a.
 # (2026.9) The match form with LEO VIII.1 carries 4e4ed91 too, not renewed; its sources are at daf391d in the development
 # tree, but for the status line's correction, which was made here.
-# (2026.8.1) The bot form
+# (2026.9.1) The bot form with LEO VIII.1 carries an id of its own, 2ac33d1 (BOT9COMMIT). (2026.8.1) The bot form
 # with LEO VIII carries b9be621, the commit of its development branch at which it was tested (BOT8COMMIT). (2026.7) The match
 # and bot forms and the core are cut from 4e4ed91 (DEVCOMMIT; 2026.6's from 9fae9e3); the exhibit and the loader keep
 # 2026.5's id 373ca1c (EXCOMMIT), so that their bytes, and the disk's, stay 2026.5's. (2026.5) 2026.5 kept 2026.4's build id: its one
@@ -60,9 +61,11 @@ REL=calcsim-chess-c64-2026.5		# the exhibit's images (unchanged in 2026.7)
 REL7=calcsim-chess-c64-2026.7		# the bot form's image
 REL9=calcsim-chess-c64-2026.9		# the match form with LEO VIII.1 (LV 81): the packed program, its disk and its tape
 REL81=calcsim-chess-c64-2026.8.1		# the bot form with LEO VIII
+REL91=calcsim-chess-c64-2026.9.1		# the bot form with LEO VIII.1
 REL8=calcsim-chess-c64-2026.8		# the match form: the packed program, its disk and its tape
 DEVCOMMIT=4e4ed91			# the match form, the bot form, the core
 BOT8COMMIT=b9be621			# the bot form of 2026.8.1
+BOT9COMMIT=2ac33d1			# the bot form of 2026.9.1
 EXCOMMIT=373ca1c			# the exhibit and the loader
 for tool in python3 acme c1541 "${CC:-cc}"; do
   command -v "$tool" > /dev/null || { echo "build.sh: $tool is not installed (README, Build it)" >&2; exit 1; }
@@ -80,7 +83,7 @@ LEO=$(cd ../../leo && pwd)
 # to src/, then to ../../leo (the engine). Any error stops the build, a branch out of range included: the sources carry every long branch they need.
 asm() {
   s=$1; o=$2; shift 2
-  case $o in chess64-exhibit*|chess64-boot*) bid=$EXCOMMIT;; chess64-bot-viii) bid=$BOT8COMMIT;; *) bid=$DEVCOMMIT;; esac
+  case $o in chess64-exhibit*|chess64-boot*) bid=$EXCOMMIT;; chess64-bot-viii) bid=$BOT8COMMIT;; chess64-bot-viii1) bid=$BOT9COMMIT;; *) bid=$DEVCOMMIT;; esac
   (cd src && acme -I "$LEO" -DBUILDC=$((0x$bid)) -DBUILDDIRTY=0 "$@" -f cbm -o "$B/$o.prg" \
     --symbollist "$B/$o.sym" -r "$B/$o.lst" "$s.a") || { echo "build.sh: $s.a failed to assemble" >&2; exit 1; }
 }
@@ -91,7 +94,8 @@ asm chess64-boot chess64-boot-viii -DLV=80
 asm chess64-boot chess64-boot-viii1 -DLV=81
 asm chess64-match chess64-match-viii1 -DLV=81
 asm chess64-bot chess64-bot-viii -DLV=80
-for t in chess64-exhibit chess64-bot chess64-bot-viii chess64-match chess64-match-viii1; do
+asm chess64-bot chess64-bot-viii1 -DLV=81
+for t in chess64-exhibit chess64-bot chess64-bot-viii chess64-bot-viii1 chess64-match chess64-match-viii1; do
   python3 -B tools/memmap.py "build/$t" tools/memmap.txt > build/memmap-$t.txt ||
     { cat build/memmap-$t.txt >&2; echo "build.sh: $t fails the memory-map check" >&2; exit 1; }
 done
@@ -117,6 +121,7 @@ c1541 "build/$REL.d64" -write build/chess64-sta.prg chess64.sta > /dev/null 2>&1
 cp build/chess64-exhibit.prg "build/$REL.prg"
 cp build/chess64-bot.prg "build/$REL7-bot.prg"
 cp build/chess64-bot-viii.prg "build/$REL81-bot.prg"
+cp build/chess64-bot-viii1.prg "build/$REL91-bot.prg"
 # 2026.8: the packed match form, its play disk and its tape
 sh tools/pack/pack.sh build/chess64-match.prg "build/$REL8.prg" > build/pack.txt
 rm -f "build/$REL8.d64"
@@ -167,7 +172,7 @@ for sums, prefix in ((os.path.join(here, '..', 'images', 'SHA256SUMS'), ''), (os
         if line.strip() and not line.startswith('#'):
             h, name = line.split()
             want[name] = h
-names = ['calcsim-chess-c64-2026.9.prg', 'calcsim-chess-c64-2026.9.d64', 'calcsim-chess-c64-2026.9.tap', 'chess64-match-viii1.prg', 'chess64-boot-viii1.prg',
+names = ['calcsim-chess-c64-2026.9.1-bot.prg', 'chess64-bot-viii1.prg', 'calcsim-chess-c64-2026.9.prg', 'calcsim-chess-c64-2026.9.d64', 'calcsim-chess-c64-2026.9.tap', 'chess64-match-viii1.prg', 'chess64-boot-viii1.prg',
          'calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-bot.prg',
          'calcsim-chess-c64-2026.8.1-bot.prg', 'chess64-bot-viii.prg', 'calcsim-chess-c64-2026.8.prg', 'calcsim-chess-c64-2026.8.d64', 'calcsim-chess-c64-2026.8.tap', 'chess64-boot-viii.prg', 'chess64-bot.prg', 'chess64-match.prg',
          'chess64-boot.prg', 'chess64-sta.prg', 'chess64-sav.prg', 'chess64-core.prg']
@@ -242,4 +247,4 @@ prev 2026.3 lv71 8f555b0 -DLV=71 -DFDSK=0
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.9, 2026.8 and 2026.8.1 (bot form): the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"
+echo "CalcSim Chess C64 2026.9 and 2026.9.1 (bot form), 2026.8 and 2026.8.1 (bot form): the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"

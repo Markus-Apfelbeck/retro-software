@@ -1,6 +1,6 @@
 # CalcSim Chess C64 – 2026.9: build note
 
-The build note of release 2026.9 (engine LEO VIII.1 NN8 in the match form; the bot form is 2026.8.1's with LEO VIII NN8, and 2026.7's with LEO VII.5 is still built, as is the test core; the exhibit, its
+The build note of release 2026.9 (engine LEO VIII.1 NN8 in the match form; the bot form is 2026.9.1's with the same engine; those of 2026.8.1 with LEO VIII NN8 and 2026.7 with LEO VII.5 are still built, as is the test core; the exhibit, its
 play disk and its PRG are 2026.5's: engine LEO VII.2, with the disk code of calcsim #4674). It is kept current with the code: a change to the build, a
 switch, a memory range or a published hash changes this note in the same commit.
 
@@ -147,6 +147,7 @@ no address of the engine depends on it.
 | `chess64-sta.prg` | `CHESS64.STA` on the disk | `20218b43f87b0576a70dee138e005be56eb975926846773bd4a9394cab5fde1e` |
 | `chess64-sav.prg` | `CHESS64.SAV` on the disk | `19a6943ea5b32deb0f6d38d8edcb0a1ab619f9be202c96a5317e528c9f67843d` |
 | `chess64-bot.prg` (= `calcsim-chess-c64-2026.7-bot.prg`) | the online bot; `../images/` | `9e7b15f12307c29981e1e247c5773c5426721195e90bdf1394ae3691b5d765b5` |
+| `chess64-bot-viii1.prg` (= `calcsim-chess-c64-2026.9.1-bot.prg`) | the online bot with LEO VIII.1; `../images/` | `5e0112aa6996a72de555cb656fbd67008d3b99817482d17733cc6df270500161` |
 | `chess64-bot-viii.prg` (= `calcsim-chess-c64-2026.8.1-bot.prg`) | the online bot with LEO VIII; `../images/` | `7d0a5b61d34de0e674b50af9b58c68bce796d0d6edece29b266eb028b81f427e` |
 | `chess64-match.prg` | packed into the next one | `b7021a7d610c48d94af91970c60acc2b59d84d6cfe91af0a94daa9e7cc5d2eed` |
 | `calcsim-chess-c64-2026.8.prg` | `../images/`; `CHESS64.MAIN` on its disk | `9b19832a712f490f70c6ce6b65ba064460309c09fa82a4786116cf636df9e986` |
@@ -175,6 +176,9 @@ Without the increment level's own clock (`program/finc.a`) the resident high blo
 it lies in 2026.7. LEO VIII's programs draw their keys for one key table (FZ1), so a position has another key than in LEO VII: the list is
 `avoid-c64-17-fz1.a`, the same 17 positions keyed again; `avoid.a` chooses it by FZ1. Everything else is the match form's, and the search is the
 same outside the 17 positions.
+
+**The bot form at LV 81** (2026.9.1) is the bot form at LV 80 with the same block of switches as the match form ("LV 81" above); the avoid list is unchanged. It carries a
+build id of its own, `2ac33d1`, the commit of its development branch at which it was tested.
 
 **Room for the next change.** Free below SATK: one byte in the exhibit, 13 in the bot, 108 in the match form of 2026.7. In the match form of 2026.8 SATK
 lies at $5B00 and the code ends at $5A97: 105 bytes. The next
