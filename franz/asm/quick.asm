@@ -106,7 +106,7 @@ DI5     LEAX A,X
         LDB ,X
         BEQ DI5
         BMI DINO
-        STB <TMP+1
+DI5A    STB <TMP+1
         LDY #KMASK
         LDB B,Y
         TSTA
@@ -146,6 +146,27 @@ DIFULL  LDB <TMP                ; a special move: the full test of the side to m
         JMP W_ATTACK
 DIF1    JMP B_ATTACK
 
+; ONLINE: the same for a move off a line through the own king, whose step KLINE has given in A: not the king's own, node not in check.
+; Most such lines end at an own piece or at the edge.
+ONLINE  LDX #PL
+        LDB <KSLOT
+        LDB B,X
+        LDX #BRD
+        ABX
+ON1     LEAX A,X
+        LDB ,X
+        BEQ ON1
+        BITB <EMASK
+        BNE ON2
+        RTS                     ; (Z set)
+ON2     PSHS B
+        LDX #PL
+        LDB <KSLOT
+        LDB B,X
+        STB <TMP
+        PULS B
+        BRA DI5A
+
 ; LEGAL1: does the move just made from this node leave its own king attacked? Z clear: yes, not legal.
 LEGAL1  LDX #PL
         LDB <KSLOT
@@ -161,7 +182,7 @@ LEGAL1  LDX #PL
         SUBA <TMP
         LDY #DIRT
         LDA A,Y
-        BNE DI4
+        LBNE DI4
         RTS
 LG1F    LDX #BRD
         ABX

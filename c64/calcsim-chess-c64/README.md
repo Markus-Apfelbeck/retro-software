@@ -1,13 +1,14 @@
-# CalcSim Chess C64 2026.7
+# CalcSim Chess C64 2026.9
 
 A chess program for a stock Commodore 64, PAL or NTSC, written in 6510 assembly in December 2026: a hires board in
 the style of the diagrams in the FIDE Laws of Chess, its own figurines, captured pieces in trays beside the board, a
 move list in figurine notation, two clocks, moves typed in standard notation or made with the cursor or a joystick,
 and pondering on the visitor's time. No memory expansion, no cartridge, no fast loader: the machine as it left the
-shop, with one 1541. This folder holds the source of release **2026.7** of 22 Dec 2026. Its match and bot forms
-play with the engine **LEO VII.5**; the exhibit, its play disk and its PRG are 2026.5's, byte for byte, with the
-engine **LEO VII.2** (2026.5 changed how the program uses the disk, calcsim #4674). LEO VII.4 and LEO VII.5 do not yet fit the
-exhibit's memory (calcsim #4757).
+shop, with one 1541. This folder holds the source of release **2026.9** of 26 Dec 2026. Its match form
+plays with the engine **LEO VIII.1 NN8**, in which a small neural network judges the position, computed by the 6510 itself
+(`../../leo/net/README.md` says where it comes from). It comes as one file, on a disk and on a tape. Release **2026.9.1**, of the same day, is the bot form with
+the same engine; it is for online play through a relay, not for playing at the machine. The exhibit, its play disk and its PRG are 2026.5's, with
+**LEO VII.2**, all byte for byte. The later engines do not yet fit the exhibit's memory (calcsim #4757).
 
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
 The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so that its players feel at home.
@@ -18,9 +19,14 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
 ## Run it
 
 - **In the museum:** <https://exhibit.nullo.de/exhibit/c64-rust?software=c64.software.chess64-2026> opens the public
-  C64 exhibit with the program loaded; the title screen appears, then the board. The museum's library entry
-  "CalcSim Chess C64 (calcsim, 2026)" offers the same disk.
-- **On a real C64:** write the play disk (`../images/calcsim-chess-c64-2026.5.d64`) to a 5.25" disk, put it in the
+  C64 exhibit and loads the match form from its play disk; the title screen appears, then the board. The museum's library entry
+  "CalcSim Chess C64" names the version it starts and offers its disk. It may be the version before this one for a short time after a release.
+- **LEO VIII.1 NN8 on a real C64:** write `../images/calcsim-chess-c64-2026.9.d64` to a disk, put it in the 1541 and type
+  `LOAD"CHESS64",8` and `RUN`; the board stands after about 74 seconds (PAL). From tape
+  (`../images/calcsim-chess-c64-2026.9.tap`): `LOAD` and `RUN`, about 8 minutes. The file
+  `../images/calcsim-chess-c64-2026.9.prg` starts alone from any medium. This form writes nothing to the disk, and no
+  flag ends a game; its keys are those below.
+- **The exhibit's program on a real C64:** write the play disk (`../images/calcsim-chess-c64-2026.5.d64`) to a 5.25" disk, put it in the
   1541 and type `LOAD"CHESS64",8` (or `LOAD"*",8`) and `RUN`. The title screen asks for your name (RETURN skips),
   then loads the program from the same drive with the KERNAL and starts it (`docs/images/title-loading-pal.png`).
 - **The program alone:** `../images/calcsim-chess-c64-2026.5.prg` is the main program (on the disk it is the file
@@ -62,8 +68,10 @@ play disk:
 | `../images/calcsim-chess-c64-2026.7-match.prg` | the match form (`chess64-match.prg`) | 32,276 bytes |
 | `../images/calcsim-chess-c64-2026.7-bot.prg` | the bot form (`chess64-bot.prg`) | 31,724 bytes |
 
-Their SHA-256 are in `../images/SHA256SUMS`; the museum offers the play disk and the PRG for download, with the same
-hashes. Every form of the program is built by `build.sh` and pinned in `tests/expected/builds.sha256`.
+The bot form of 2026.9.1, with LEO VIII.1 NN8, is `../images/calcsim-chess-c64-2026.9.1-bot.prg` (`chess64-bot.a` at `-DLV=81`), 45,057 bytes, not packed. That of 2026.8.1, with LEO VIII NN8, is `../images/calcsim-chess-c64-2026.8.1-bot.prg` (`chess64-bot.a` at `-DLV=80`), 45,057 bytes, not packed.
+
+Their SHA-256 are in `../images/SHA256SUMS`; the files the museum's library entry offers for download, 2026.5's and
+those of the version it starts, have the same hashes. Every form of the program is built by `build.sh` and pinned in `tests/expected/builds.sha256`.
 
 ## How it works
 
@@ -174,9 +182,14 @@ SHA-256:
 
 | Product | SHA-256 |
 |---|---|
+| `calcsim-chess-c64-2026.9.prg` (match form with LEO VIII.1, packed) | `3c124f51cf1573cbaf7d160dc1abf7c180f81e11c08a9d4807281bc28db04ed3` |
+| `calcsim-chess-c64-2026.9.d64` (its play disk) | `d58267f09072006a403a527c12c07e1e8cc292dff946c0713db1eee438073559` |
+| `calcsim-chess-c64-2026.9.tap` (its tape) | `37a7b563547b5bce54b216171c3c559f0e7f6cb236b871bf4b6d806b203101c6` |
 | `calcsim-chess-c64-2026.5.d64` (play disk) | `f34e1289b1556c60ea004e9eabd08b81b3b436dcac4d5562efb67da29d80c1e2` |
 | `calcsim-chess-c64-2026.5.prg` (exhibit, `CHESS64.MAIN`) | `73594a217107ab84190839c10c3195b75601761eee2448412d3f4fdce46eaee7` |
 | `calcsim-chess-c64-2026.7-bot.prg` (bot form, `chess64-bot.prg`) | `9e7b15f12307c29981e1e247c5773c5426721195e90bdf1394ae3691b5d765b5` |
+| `calcsim-chess-c64-2026.9.1-bot.prg` (bot form with LEO VIII.1, `chess64-bot-viii1.prg`) | `5e0112aa6996a72de555cb656fbd67008d3b99817482d17733cc6df270500161` |
+| `calcsim-chess-c64-2026.8.1-bot.prg` (bot form with LEO VIII, `chess64-bot-viii.prg`) | `7d0a5b61d34de0e674b50af9b58c68bce796d0d6edece29b266eb028b81f427e` |
 | `calcsim-chess-c64-2026.7-match.prg` (match form, `chess64-match.prg`) | `2d349885d5e85a8cd675e9252521160389d4ce06137dc6cec1d602cde1e4ddf1` |
 
 The build is byte-reproducible: nothing in it reads the clock or the path, and `SOURCE_DATE_EPOCH` is set to the
@@ -195,7 +208,8 @@ three forms and their switches.
 
 In 2026.7 the match and bot forms search with LEO VII.5 (LV 75) and the exhibit with LEO VII.2 (LV 72). The two
 forms of LEO VII.5 search alike; they differ in speed options that cost bytes (`docs/BUILD-NOTE.md`, section 3), and
-the bot alone takes the avoid list's moves out of the root list in their 17 positions.
+the bot alone takes the avoid list's moves out of the root list in their 17 positions. The bot forms of 2026.8.1 and 2026.9.1 have the match
+forms' engines of 2026.8 (LV 80) and 2026.9 (LV 81) and the same 17 positions.
 
 ## Layout
 

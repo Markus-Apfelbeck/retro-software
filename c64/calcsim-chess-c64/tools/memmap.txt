@@ -45,7 +45,7 @@ region seel             SLSQ         SLBASE+$62     search   when FSEEL   # SEEL
 region cxs              CXMV         CXMV+2         search   when FCXS   # CXSAFE's two-byte move entry for SEE, after SEELVA's lists
 region orx              ORCNT        ORCNT+1        search   when FORX   # ONEREP's count of legal moves
 region code             $0801        CODEEND        res
-region vtab2            VTAB2        VTAB2+$300     res main when FTP
+region vtab2            VTAB2        VTAB2+$300     res main when FTP and not FMAT
 region font             FONT         FONT+$400      res main
 region satk             SATK         SATK+$100      res main   # the attack geometry table, made by INITT (NEWGAME, after every copy out of the image)
 # ---------------- the engine's work area $6000-$7FFF
@@ -91,10 +91,12 @@ region hicopy           HIEND        HIRUN+$300     start main when CODEHI   # M
 region avoid            AVRUN        AVEND          res main when has('AVLD')   # (LEO VII.2) RAVOID and the avoid list AVT in the high block's copy
 region engcells         $8fa0        $9000          res                     # FEP, FMU, FPP, VK*, KQ, FKZ cells
 region zob              ZOB          ZOB+$1000      res      when not ZROOM
-region zob0             ZOB+$100     ZOB+$400       res      when ZROOM       # (LV 74) the keys: pages 1-3 of each plane
-region zob1             ZOB+$500     ZOB+$800       res      when ZROOM
-region zob2             ZOB+$900     ZOB+$c00       res      when ZROOM
-region zob3             ZOB+$d00     ZOB+$1000      res      when ZROOM
+region zob1tab          ZTAB+$100    ZTAB+$3c3      res      when FZ1         # (LEO VIII) one key table: 768 + 3 x 65 bytes; the page's rest is written once by ZINIT
+region zob1tab.rest     ZTAB+$3c3    ZTAB+$500      res main when FZ1
+region zob0             ZOB+$100     ZOB+$400       res      when ZROOM and not FZ1       # (LV 74) the keys: pages 1-3 of each plane
+region zob1             ZOB+$500     ZOB+$800       res      when ZROOM and not FZ1
+region zob2             ZOB+$900     ZOB+$c00       res      when ZROOM and not FZ1
+region zob3             ZOB+$d00     ZOB+$1000      res      when ZROOM and not FZ1
 region zra              ZRA          ZRAEND         res main when ZROOM       # (LV 74) the program's pieces in the planes' first pages
 region zrb              ZRB          ZRBEND         res main when ZROOM
 region zgk              ZGK          ZGK+4*ZGKST    res                     # (LV 74) ZGKR: a ring of 256 positions, $400; else $800
@@ -112,7 +114,7 @@ region hist             HIST         HIST+$400      res      when FHIST
 region pptab            PPHA         PPHA+$400      res      when FPP & PPTAB
 region ttb              TTB          TTB+$e00       res      when FTT
 region nf               NF           NF+9*40        res      when FNULL & (NFIO == 0) & (FNSTK == 0)
-region ktb              KTBRUN       KTBRUN+$100    res main when TABREL
+region ktb              KTBRUN       KTBRUN+$100    res main when TABREL and not FMAT
 region gtr              GTRRUN       GTREND         res main when TABREL
 region w2cells          $bf68        $bf6b          res
 region see              SEESQ        SEEG+32        res
@@ -131,7 +133,14 @@ region g24ad            G24ADL       G24ADH+18      res main when TABGEN
 region g8               $cca0        G8END          res main when has('G8LD')
 region gt3              GT3          GT3+32         res main when TABGEN
 region mvvb             MVVB         MVVB+16        res main when TABGEN
-region vtab             VTAB         VTAB+$300      res main
+region vtab             VTAB         VTAB+$300      res main when not FMAT
+# (LEO VIII) the network in the match form (../../leo/engine/nnform.a)
+region nn.w0            NNW0         NNW0+$c00      res main when NNFORM       # the weights of six kinds of men, copied by MAIN
+region nn.w3            NNW3         NNW3+$c00      res      when NNFORM       # the other six, at their own places in the load file
+region nn.rows          NNRL         NNRL+$80       res      when NNFORM       # the squares' rows
+region nn.ramp          NNRAMP       NNRAMP+$100    res      when NNFORM       # the ramp
+region nn.sums          NACC         NNE1+4         res      when NNFORM       # 16 sums for 42 records, and the output's cells
+region nn.last          NNKL         NNKH+42        res      when NNFORM       # the network's last value by record
 region books            BOOKRUN      BOOKEND        res main when FBOOK2
 region spioa            SPIOA        SPIOA+SPOLEN   res main when SPIO
 region nfio             $da00        $da00+9*40     res      when NFIO
@@ -157,7 +166,11 @@ load stats.cells        STNLD        STNLD+STNLEN   when has('STNLD')
 load t0k                T0KLD        T0KLD+T0KLEN   when has('T0KLD')
 load stats.arith        STHLD        STHLD+STHLEN   when has('STHLD')
 load stats.mul          STMLD        STMLD+STMLEN   when has('STMLD')
-load pst                PST          VTIEND         when TABREL
+load pst                PST          VTIEND         when TABREL and not FMAT
+load nn.w3              NNW3         NNW3+$c00      when NNFORM
+load nn.rows            NNRL         NNRL+$80       when NNFORM
+load nn.ramp            NNRAMP       NNRAMP+$100    when NNFORM
+load nn.w0              NNLD         NNLDE          when NNFORM
 load gtr                GTRLD        GTRLD+GTREND-GTRRUN when TABREL
 load g16                G16LD        G16LD+G16END-CMF when has('G16LD')
 load g8                 G8LD         G8LD+G8END-$cca0 when has('G8LD')
@@ -173,3 +186,4 @@ load sav                SAVLD        SAVLD+SAVEND-SAVRUN when has('SAVLD')
 # ---------------- declared overlaps
 share keyq fqv (LEO VII.2) FQV is not in this release: its cells are unused, the type-ahead queue lives there
 share hicopy avoid (LEO VII.2) the avoid block lies in the high block's three-page copy on purpose: that copy is what puts it at AVRUN, and no start-up code runs there
+share zob1tab.rest hist ZINIT writes the rest of its last page once in MAIN; NEWGAME's INITT clears the history afterwards

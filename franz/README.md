@@ -13,7 +13,7 @@ the 68B09E.
 
 *The program on the CalcSim project's Color Computer 3, HD6309 form, Franz playing both sides at 15 seconds a move.*
 
-**Released** in [CalcSim Chess CoCo 2026.1](../coco3/calcsim-chess-coco/README.md), as Franz I: how to run it, its commands and what it does not have
+**Released** in [CalcSim Chess CoCo 2026.2](../coco3/calcsim-chess-coco/README.md), as Franz I: how to run it, its commands and what it does not have
 are there. The engine's machine code visits the same nodes as its reference in C, on both processors. Everything was checked in emulation; nothing has
 run on a real machine. `DESIGN.md`, section 6, has the measured speed.
 

@@ -1,10 +1,11 @@
-# CalcSim Chess C64 – 2026.7: design
+# CalcSim Chess C64 – 2026.8: design
 
-This note describes the program as released: engine LEO VII.2 in the exhibit and the program around it (the match and
-bot forms of 2026.7 play with LEO VII.5: LEO VII.4 with refitted tables, whose three steps `../../leo/engine/DESIGN.md`, section 4, and `CHANGELOG.md`
-describe), on a stock C64 (PAL or NTSC)
-with a 1541. The sources say the same thing routine by routine; this is the map. `HISTORY.md` says how it came to
-be, `LESSONS.md` what was learned on the way, `BUILD-NOTE.md` how it is built.
+This note describes the program as released: engine LEO VII.2 in the exhibit and the program around it, on a stock C64
+(PAL or NTSC) with a 1541. The match form of 2026.8 plays with LEO VIII NN8, whose evaluation is a small network
+(`../../leo/engine/DESIGN.md`, section 4, LV 80); of section 5 below only the count of material holds for it and, in end
+games, the passed pawns and the mop-up. The bot form plays with LEO VII.5, described in the same place. The sources say
+the same thing routine by routine; this is the map. `HISTORY.md` says how it came to be, `LESSONS.md` what was learned on
+the way, `BUILD-NOTE.md` how it is built.
 
 ## 1. Constraints and choices
 

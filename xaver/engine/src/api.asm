@@ -155,6 +155,9 @@ ENG_INIT:
         ld      de,ESEGL
         ld      hl,ANAME
         ret
+        IF FNET = 2 && MACH = 2
+ANAME:  DB      "Xaver V", 0                    ; the network's engine
+        ELSE
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
         IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && (!FSEEO || (FAKK && FSEG && FCKD && (FAVD || MACH) && (FKPS || MACH)))
         IF FPPX && FPPF && FPPL && FPPS && FKEV && FEVI && FMK1 && FGCU && FGCJ && FSEU && F88 && FATK && FTHV && FEVF && FOVL
@@ -190,6 +193,7 @@ ANAME:  DB      "CHESSMSX-2026 LEO IV+", 0      ; 2026.1: LEO IV + SEE + mop (re
 ANAME:  DB      "CHESSMSX-2026 LEO III", 0      ; the whole LEO III set
         ELSE
 ANAME:  DB      "CHESSMSX-2026 C5", 0           ; any other feature set
+        ENDIF
         ENDIF
         ENDIF
         ENDIF
@@ -262,7 +266,7 @@ SEGDIV: xor     a
         inc     a
         ld      (TTOFF),a
         ld      a,(ESEGN)
-        IF FNET
+        IF FNET && MACH = 0
         cp      7
         jr      c,.v1
         sub     2
@@ -341,7 +345,7 @@ ENG_DATA:
         jr      z,BKDATA
         dec     a
         cp      2
-        IF FNET = 2
+        IF FNET = 2 && MACH = 0
         jp      nc,NDATA                ; ids 5 to 7 (netev.asm)
         ELSE
         IF FRTB && MACH = 0
@@ -351,7 +355,7 @@ ENG_DATA:
         ret     c                       ; not a file of this engine
         ENDIF
         ENDIF
-        IF FNET = 2
+        IF FNET = 2 && MACH = 0
         add     a,3                     ; behind the network's
         ld      c,a
         call    SEGIX
@@ -391,7 +395,7 @@ ENG_DATA:
 ; "FBK2" (the segment mapped under DI, the program's put back) and sets BKLD.
 ;------------------------------------------------------------------------------
 BKDATA:
-        IF FNET = 2
+        IF FNET = 2 && MACH = 0
         ld      c,2
         ELSE
         ld      c,1

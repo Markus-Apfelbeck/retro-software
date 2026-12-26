@@ -103,6 +103,23 @@ QFETCH  MACRO
         ENDM
 
 ; QSEA: the quiescence node in DP, below a full-width node or one in check. BETA is set, LEND, SEND and ALPHA are not.
+QA5     CMPA #100
+        BLO QA5A
+        JSR INCHECK
+        BEQ QADRAW
+QA5A    JSR REPEAT
+        BEQ QA1
+QADRAW  CLRA
+        CLRB
+QA9     RTS
+QA6     QFETCH                  ; the reply to a check: every answer, no standing pat
+        JSR NODESET
+        LBNE EVAL
+        LDA #F_CHECK
+        STA <NFLAGS
+        JSR NOKILL
+        JSR GENEVA
+        JMP LOOP
 QSEA    DEC >NLEFT              ; (whoever made the child has cleared PKNOWN)
         BNE QA0
         JSR CLOCK
@@ -128,8 +145,9 @@ QA2A    EQU *
         ENDIF
         JSR EVAL
         CMPD <BETA
-        BGE QA9
-        STD <STAND
+        BLT QA2B
+        RTS
+QA2B    STD <STAND
         QFETCH
         CMPD <STAND
         BGE QA3
@@ -140,23 +158,6 @@ QA3     LDA <QPLY
         JSR INCHECK
         LBEQ QN3
         LBRA QNCHK
-QA5     CMPA #100
-        BLO QA5A
-        JSR INCHECK
-        BEQ QADRAW
-QA5A    JSR REPEAT
-        BEQ QA1
-QADRAW  CLRA
-        CLRB
-QA9     RTS
-QA6     QFETCH                  ; the reply to a check: every answer, no standing pat
-        JSR NODESET
-        LBNE EVAL
-        LDA #F_CHECK
-        STA <NFLAGS
-        JSR NOKILL
-        JSR GENEVA
-        JMP LOOP
 
 ; ==== SEARCH ==========================================================================================================
 ; The full-width node in DP: its state (make), ALPHA, BETA, DEPTH, LEND, SEND. Out: D = the score, within the window or at its
@@ -181,26 +182,13 @@ QS9     JMP EVAL
 
         IF QUIETT==0
 ; ---- quiescence below quiescence ------------------------------------------------------------------------------------------
-; More than half of all nodes. The parent is a quiescence node not in check that has made a capture or a queening: no
-; repetition, no table, no late moves. The child gets its beta and nothing else; what it needs beyond the static score it
-; fetches from the parent's page itself.
-QCHILD  LDY <CHILD
-        LDD #0
-        STD CHKKNOW,Y           ; and PKNOWN
-        LDD <ALPHA
-        NEGATE
-        STD BETA,Y
-        LDA <CHILD
-        PSHS DP
-        TFR A,DP
-        BSR QNODE
-        PULS DP
-        NEGATE
-        RTS
 QNODE   DEC >NLEFT
         BNE QN1
         JSR CLOCK
-QN1     JSR EVAL
+QN1     EQU *
+        PREFIX QN
+        INCLUDE "blend.asm"     ; (EVAL)
+        PREFIX
         CMPD <BETA
         LBGE QN9
         STD <STAND
@@ -267,10 +255,41 @@ QL1     LDD <LEND
         LBEQ QL8
         CMPD #2
         BEQ QL2
-        JSR PICK
+        LDX <SEND               ; (PICK in place: no table's move here, fewer than 128 captures)
+        LDA #$FF
+        STA -1,X
+        LDX <SCUR
+        LDA ,-X
+        LEAY ,X
+QP1     CMPA ,-X
+        BHS QP1
+        CMPX <SEND
+        BLO QP2
+        LDA ,X
+        LEAY ,X
+        BRA QP1
+QP2     LDX <SCUR
+        LEAX -1,X
+        STY <TMP
+        CMPX <TMP
+        BEQ QL2                 ; it stands in front already
+        LDB ,X
+        STB ,Y
+        STA ,X
+        TFR X,D                 ; how many entries on
+        SUBB <TMP+1
+        LSLB
+        LDX <LCUR
+        LDU ,X
+        ABX
+        LDD ,X
+        STU ,X
+        LDX <LCUR
+        STD ,X
+        BRA QL2A
 QL2     LDX <LCUR
         LDD ,X
-        BPL QL3
+QL2A    BPL QL3
         ANDA #$88
         ANDB #$88
         CMPD #$8000
@@ -287,27 +306,49 @@ QL3     LDX <SCUR
         LDD ,X                  ; the victim's value and the margin
         ADDD <STAND
         CMPD <ALPHA
-        BLE QL7
-        LDX #QKEEP
+        LBLE QL7
+        LDX #QRISK
         LDB <TMP
         LDA B,X
-        BNE QL4
-        JSR LOSS
-        BNE QL6
+        BEQ QL4
+        JSR LOSSBY
+        LBNE QL6
 QL4     LDX <LCUR
         LDD ,X
-        JSR MAKE
-        LDB <MFROM
-        BMI QL4A
+        LBMI QL4S
+        STD <MOVE               ; (MAKE in place: a capture, and no key is needed)
+        MKBOARD
+        MKRECS
+        MKSCORE QL4C
+QL4C    LDB <MFROM
         LDX <KLINE
         LDA B,X
         BEQ QL5
+        CMPA #LINEALL
+        BEQ QL4A
+        JSR ONLINE
+        BEQ QL5
+        BRA QL4B
+QL4S    JSR MAKE
 QL4A    JSR LEGAL1
         BEQ QL5
-        JSR UNMAKE
+QL4B    JSR UNMAKE
         BRA QL6
+; The child: a quiescence node below one that is not in check and has made a capture or a queening: no repetition, no table, no
+; late moves. It gets its beta and nothing else; what it needs beyond the static score it fetches from the parent's page itself.
 QL5     CLR <SPLIT
-        JSR QCHILD
+        LDY <CHILD
+        LDD #0
+        STD CHKKNOW,Y           ; and PKNOWN
+        LDD <ALPHA
+        NEGATE
+        STD BETA,Y
+        LDA <CHILD
+        PSHS DP
+        TFR A,DP
+        JSR QNODE
+        PULS DP
+        NEGATE
         STD <SCORE
         TAKEBAK
         LDD <SCORE
@@ -444,6 +485,15 @@ TT1     CMPX <LEND
         ANDA #255-F_CAPTS       ; in check there is one stage
 TT2     STA <NFLAGS
         BRA LOOP
+; the rarer ways on from the loop
+LOOPST  JMP STAGE
+LOOPCH  JMP CHECKED
+LOOPQ   JSR QVERD
+        LBEQ PLAY
+        CMPA #1
+        LBEQ NEXT
+        LDD <ALPHA              ; nothing further on can lift alpha
+        RTS
 TT8     LDX <LCUR
         STX <LEND
         LDX <SCUR
@@ -460,7 +510,7 @@ TT10    LDA #F_QUIET
 ; ==== the moves ========================================================================================================
 LOOP    LDD <LEND
         SUBD <LCUR
-        LBEQ STAGE
+        BEQ LOOPST
         CMPD #2                 ; the last one needs no picking
         BEQ LP1
         LDA <NFLAGS
@@ -472,67 +522,9 @@ LOOP    LDD <LEND
         STA <NFLAGS
 LP1     LDA <NFLAGS
         BITA #F_CHECK
-        BNE CHECKED
+        BNE LOOPCH
         LDB <DEPTH
-        LBNE LP2
-        JSR QVERD
-        LBEQ PLAY
-        CMPA #1
-        LBEQ NEXT
-        LDD <ALPHA              ; nothing further on can lift alpha
-        RTS
-; The captures of a node in check: a king's move, a capture of a knight or a move onto the line to the king may help, no other.
-CHECKED LDA <KLINE
-        CMPA #ALLINE>>8
-        LBNE PLAY               ; (the evasions' list)
-        LDX <LCUR
-        LDD ,X
-        LBMI PLAY
-        LDX #PL
-        PSHS B
-        LDB <KSLOT
-        LDB B,X
-        STB <TMP
-        PULS B
-        CMPA <TMP
-        LBEQ PLAY
-        PSHS B
-        SUBB <TMP
-        LDX #DIRT
-        LDA B,X
-        PULS B
-        BNE CKD2
-        LDX #BRD                ; not on a line: a knight taken?
-        ABX
-        LDB ,X
-        LDX #KMASK
-        LDA B,X
-        BITA #A_N
-        BNE PLAY
-        JMP NEXT
-CKD2    LDX #BRD                ; the squares from the king to the target must be empty
-        STB <TMP+3
-        LDB <TMP
-        ABX
-        LDB #BRD&255
-        ADDB <TMP+3
-        STB <TMP+4
-        STA <TMP+5
-CKD3    LDA <TMP+5
-        LEAX A,X
-        TFR X,D
-        CMPB <TMP+4
-        BEQ CKD4
-        LDB ,X
-        BEQ CKD3
-        JMP NEXT
-CKD4    LDB ,X
-        BNE PLAY                ; a capture on the line
-        LDA <TMP+5              ; else the checking piece must stand behind
-        JSR DI5
-        BNE PLAY
-        JMP NEXT
-
+        BEQ LOOPQ
 LP2     ANDA #F_QUIET           ; a losing capture waits
         BEQ LP3
         LDA <PUTOFF
@@ -576,9 +568,14 @@ PLAY    LDX <LCUR
         LDX <KLINE              ; off every line through the own king: legal
         LDA B,X
         BEQ PLY1
+        CMPA #LINEALL
+        BEQ PLYL
+        JSR ONLINE
+        BEQ PLY1
+        BRA PLYU
 PLYL    JSR LEGAL1
         BEQ PLY1
-        JSR UNMAKE
+PLYU    JSR UNMAKE
         JMP NEXT
 PLY1    LDA <LEGAL
         BNE PLY2
@@ -602,13 +599,22 @@ PLY2    INCA
 PLYC    JSR GAVECHK
         BNE PLY8
         BRA PLYD
+        IF QUIETT==0
+PLYDJ   JMP PLYO
+        ENDIF
 PLYN    LDY <CHILD
         LDD #$0100              ; no check; PKNOWN 0
         STD CHKKNOW,Y
-PLYD    LDA <DEPTH              ; late quiet moves less deep
+PLYD    LDA <DEPTH
+        IF QUIETT==0
+        CMPA #1
+        BEQ PLYDJ
+        BLO PLY8A
+        ELSE
         CMPA #2
         BLO PLY8B
-        LDA <LEGAL
+        ENDIF
+        LDA <LEGAL              ; late quiet moves less deep
         CMPA #4
         BLO PLY8
         LDA <NFLAGS
@@ -626,11 +632,36 @@ PLY3    LDX <SCUR
         LDA -1,X
         CMPA #$37
         BHS PLY8
-        JSR LATE
-        BEQ PLY8
+        JMP THREATS             ; it goes on at LATE, or at PLY8 when the piece threatens something
+LATE    LDB #1                  ; the plies the move is searched less deep
+        LDA <DEPTH
+        SUBA #3
+        BLO LT5
+        CMPA #4
+        BLS LT1
+        LDA #4
+LT1     LDX #LATE2
+        LEAX A,X
+        LDA <LEGAL
+        CMPA ,X
+        BLO LT5
+        INCB
+        CMPA 5,X
+        BLO LT5
+        INCB
+LT5     LDA <DEPTH
+        DECA
+        PSHS B
+        CMPA ,S+
+        BLO LT6
+        TFR B,A
+LT6     EQU *
         NEGA
         DECA
         ADDA <DEPTH
+        IF QUIETT==0
+        BEQ PLYDJ               ; no depth left: started in place, too
+        ENDIF
         JSR CALL
         CMPD <ALPHA
         BLE PLY9
@@ -640,7 +671,7 @@ PLY8B   TSTA
         DECA
 PLY8A   CHILDOF
 PLY9    STD <SCORE
-        TAKEBAK
+PLY9A   TAKEBAK
         LDD <SCORE
         CMPD <ALPHA
         BLE NEXT
@@ -995,35 +1026,57 @@ RM3     STA ,X
 RM9     RTS
 SQUARES FCB 0,1,4,9,16,25,36,49,54
 
-; LATE: A = the plies the late move just made is searched less deep, and the flags.
-LATE    JSR THREATS
-        BNE LT0
-        LDB #1
-        LDA <DEPTH
-        SUBA #3
-        BLO LT5
+        IF QUIETT==0
+; Depth 1, or a late move with no depth left, together more than half of all moves here: the child is a quiescence node, and it is known whether it
+; stands in check. Its start (QSEA) is done in place, in its page. Most children stand pat: the move has not lifted alpha, and nobody needs its score.
+PO5     JSR QA5
+        JMP PO7
+PO6     JSR QA6
+        JMP PO7
+PLYO    LDY <CHILD
+        CLRA
+        STA DEPTH,Y
+        STA QPLY,Y
+        LDD <ALPHA
+        NEGATE
+        STD BETA,Y
+        LDA <CHILD
+        TFR A,DP
+        DEC >NLEFT
+        BNE PO1
+        JSR CLOCK
+PO1     LDA <HMC
         CMPA #4
-        BLS LT1
-        LDA #4
-LT1     LDX #LATE2
-        LEAX A,X
-        LDA <LEGAL
-        CMPA ,X
-        BLO LT5
-        INCB
-        CMPA 5,X
-        BLO LT5
-        INCB
-LT5     LDA <DEPTH
-        DECA
-        PSHS B
-        CMPA ,S+
-        BLO LT6
-        TFR B,A
-LT6     TSTA
-        RTS
-LT0     CLRA
-        RTS
+        BHS PO5
+        LDA <CHKKNOW
+        LSRA
+        BNE PO6
+        PREFIX PO
+        INCLUDE "blend.asm"     ; (EVAL)
+        PREFIX
+        CMPD <BETA
+        BLT PO4
+        LDA <PARENT
+        TFR A,DP
+        TAKEBAK
+        JMP NEXT
+PO4     JSR QA2B
+PO7     NEGATE
+        LDX <PARENT
+        STD SCORE,X
+        TFR X,D
+        TFR A,DP
+        LDA <DEPTH
+        CMPA #1
+        BEQ PO8
+        LDD <SCORE              ; a late move that was searched less deep has lifted alpha: again, in full
+        CMPD <ALPHA
+        BLE PO8
+        JMP PLY8
+PO8     JMP PLY9A
+        ENDIF
+
+; By depth from 3: the legal moves from which a late move loses two plies, and three.
 LATE2   FCB 18,10,7,6,5
         FCB 255,255,255,24,19
 
@@ -1080,11 +1133,11 @@ QV1D    STB <TMP
         ADDD <STAND
         CMPD <ALPHA
         BLE QV5
-        LDX #QKEEP
+        LDX #QRISK
         LDB <TMP
         LDA B,X
-        BNE QV0
-        JSR LOSS
+        BEQ QV0
+        JSR LOSSBY
         BNE QV7
 QV0     CLRA
         RTS
@@ -1100,15 +1153,69 @@ QV5     EQU *
         RTS
 QV7     LDA #1
         RTS
-; 1: the victim is worth as much as the capturing piece or more; by 8 * victim + 7 - attacker
-QKEEP   FCB 0,0,0,0,0,0,0,0
-        FCB 0,0,0,0,1,0,1,0     ; a pawn: by a king (it cannot be retaken) or a pawn
-        FCB 0,0,0,0,1,1,1,0     ; a knight: also by a knight
-        FCB 0,0,0,0,1,0,0,0     ; (a king)
+; The captures of a node in check: a king's move, a capture of a knight or a move onto the line to the king may help, no other.
+CHECKED LDA <KLINE
+        CMPA #ALLINE>>8
+        LBNE PLAY               ; (the evasions' list)
+        LDX <LCUR
+        LDD ,X
+        LBMI PLAY
+        LDX #PL
+        PSHS B
+        LDB <KSLOT
+        LDB B,X
+        STB <TMP
+        PULS B
+        CMPA <TMP
+        LBEQ PLAY
+        PSHS B
+        SUBB <TMP
+        LDX #DIRT
+        LDA B,X
+        PULS B
+        BNE CKD2
+        LDX #BRD                ; not on a line: a knight taken?
+        ABX
+        LDB ,X
+        LDX #KMASK
+        LDA B,X
+        BITA #A_N
+        LBNE PLAY
+        JMP NEXT
+CKD2    LDX #BRD                ; the squares from the king to the target must be empty
+        STB <TMP+3
+        LDB <TMP
+        ABX
+        LDB #BRD&255
+        ADDB <TMP+3
+        STB <TMP+4
+        STA <TMP+5
+CKD3    LDA <TMP+5
+        LEAX A,X
+        TFR X,D
+        CMPB <TMP+4
+        BEQ CKD4
+        LDB ,X
+        BEQ CKD3
+        JMP NEXT
+CKD4    LDB ,X
+        LBNE PLAY                ; a capture on the line
+        LDA <TMP+5              ; else the checking piece must stand behind
+        JSR DI5
+        LBNE PLAY
+        JMP NEXT
+
+
+; What a capture risks, by 8 * victim + 7 - attacker: the attacker's exchange value less the victim's; 0: nothing, the victim is worth as
+; much or more, or a king takes.
+QRISK   FCB 0,0,0,0,0,0,0,0
+        FCB 8,4,2,0,0,2,0,0     ; a pawn: nothing for a king (it cannot be retaken) or a pawn
+        FCB 6,2,0,0,0,0,0,0     ; a knight
+        FCB 0,0,0,0,0,0,0,0     ; (a king)
         FCB 0,0,0,0,0,0,0,0
-        FCB 0,0,1,0,1,1,1,0     ; a bishop: also by a bishop
-        FCB 0,1,1,0,1,1,1,0     ; a rook: also by a rook
-        FCB 1,1,1,0,1,1,1,0     ; a queen
+        FCB 6,2,0,0,0,0,0,0     ; a bishop
+        FCB 4,0,0,0,0,0,0,0     ; a rook
+        FCB 0,0,0,0,0,0,0,0     ; a queen
 DELTA   FDB 200,300,557,200,200,584,679,1119
 
 ; LOSES: Z clear: the capture at LCUR loses material. By its order score: 8 * victim + 7 - attacker + $39.

@@ -1,0 +1,809 @@
+; nnet.a (LEO VIII, FNET): a small network in place of the hand-made evaluation. Its weights: engine/nnw.a and nnwt.a,
+; written by ../net/netsrc.py from ../net/m8-1c.net (how it was trained: ../net/README.md).
+;
+; Form: two views of the board, one from each side, with the same weights (the other side's board has colours and ranks
+; exchanged). NNH = 8 sums a view; a sum is the total of one signed byte for every man on the board, by its kind, colour
+; and square, kept in one byte: exact as long as the true value stays inside a range of 256, which the training holds
+; it to. A sum counts between 0 and 32 (NNRAMP: 0 .. 50 in units of 2 cp, flat outside). White's view with the even
+; sums plus and the odd sums minus, Black's view the other way round, corrects the count of material, for White.
+;
+; Asked late:
+;   - MAKEC only lowers NNTZ, the highest record whose sums stand. UNMAKE does nothing: the parent's sums still stand.
+;   - EVAL asks the network only if material plus the network's last value on the way here lies in (ALPHA - NNM,
+;     BETA + NNM). Then the sums are made from the last record whose sums stand, by the men that moved since.
+;     (Sums made on demand: an idea of Stockfish's; asking only near the window: the old lazy evaluation; the last
+;     value added first: from Xaver, the project's Z80 engine.)
+; A null move keeps UIX and so the sums. Records: UNDO's planes (vars.a). The pointers PT, PT2 and VD are free at every
+; EVAL.
+NNH	= 8
+!ifndef NNM { NNM = 100 }	; the window's margin (2 .. 255)
+!ifndef NACC { !error "NACC: the page of the network's sums (the form sets it)" }
+!if NACC & $ff { !error "NACC must be a page" }
+; the planes: sum k (0 to 7 White's view, 8 to 15 Black's) of record u at NACC + 256 (k / 6) + NNST (k mod 6) + u: six to
+; a page, so that no load crosses one. Records 0 to NNTZ (zero page) stand, all in the planes but NNOW, whose sums are the
+; operands. A record behind NNTZ has NNTZ's value; a record on the way gets its place in the planes and that value.
+!ifndef NNFORM { NNFORM = 0 }
+!if (NNFORM = 0) & (MACH != 1) { !error "the network's tables are placed for the C64 match form (engine/nnform.a) and the C128 (mach/c128.a) only" }
+!if FZP3 = 0 { !error "NNTZ lies in zero page (FZP3)" }
+!ifndef FNKZ { FNKZ = (MACH = 1) }	; 1: the root's kept value begins with 0; without it, with what the memory held, until the root has been asked
+NNOW	= NACC + 2 * 256 + 4 * NNST	; the record whose sums are the operands
+NNCL	= NNOW + 1		; its correction, for White
+NNCH	= NNOW + 2
+NNE1	= NNOW + 3
+NNE2	= NNE1 + 1
+NNE3	= NNE1 + 2
+NNE4	= NNE1 + 3
+NNO	= PT			; rows of the man leaving, arriving, taken
+NNN	= PT2
+NNC	= VD
+NNST	= 42			; records 0 .. MAXPLY + 1
+
+; NNKL, NNKH: the network's last value by record, White's view
+!ifndef NNKL { NNKL = NNE4 + 1 }
+!ifndef NNKH { NNKH = NNKL + NNST }
+!ifndef FEVD { FEVD = 0 }
+!if FEVD {
+; FEVD (LEO after VIII, 24 Dec 2026): material and the network's last value in one sum for each side to move, from the cells of the score: one test of
+; STM instead of two, and the biased high byte is stored once. White: score + value; Black: 0 - score - value; both + $8000. Leaves A = RV+1.
+!macro nnval .s {
+	ldx NNTZ		; the last record that stands
+	cpx UIX
+	bcc +
+	ldx UIX
+	stx NNTZ
++	lda STM
+	bne +
+	clc
+	lda .s
+	adc NNKL,x
+	sta RV
+	lda .s + 1
+	adc NNKH,x
+	eor #$80
+	jmp ++
++	sec
+	lda #0
+	sbc .s
+	sta RV
+	lda #$80
+	sbc .s + 1
+	tay
+	sec
+	lda RV
+	sbc NNKL,x
+	sta RV
+	tya
+	sbc NNKH,x
+++	sta RV + 1
+}
+EVAL	ldx PHASE
+	cpx #3
+	bcs EVM
+	jmp EVDEAD
+EVMU	lda SCORE		; an end-game root: the mop-up and the passed pawns as well
+	sta RV
+	lda SCORE+1
+	sta RV+1
+	jsr MUEV
+	jsr PPEV1
+	+nnval RV
+	jmp EVMW
+EVM	bit ENDG
+	bmi EVMU
+	+nnval SCORE
+EVMW
+} else {
+; FMAT: material (SCORE, kept by captures and promotions), with the mop-up under an end-game root, for the side to move, biased; no pawns and
+; phase 0 to 2: EVDEAD first. The network then corrects it as it would the hand-made score.
+EVAL	ldx PHASE
+	cpx #3
+	bcs EVM
+	jmp EVDEAD
+EVMU	lda SCORE
+	sta RV
+	lda SCORE+1
+	sta RV+1
+	jsr MUEV
+	jsr PPEV1
+	lda STM
+	beq EVM0
+	sec			; Black to move
+	lda #0
+	sbc RV
+	sta RV
+	lda #$80
+	sbc RV+1
+	jmp EVM2
+EVM0	lda RV+1
+	jmp EVM1
+EVM	bit ENDG
+	bmi EVMU
+	lda STM
+	bne +
+	lda SCORE
+	sta RV
+	lda SCORE+1
+EVM1	eor #$80
+	jmp EVM2
++	sec
+	lda #0
+	sbc SCORE
+	sta RV
+	lda #$80
+	sbc SCORE+1
+EVM2	sta RV+1
+	ldx NNTZ		; + the network's value where it was last asked on the way here: the last record that stands
+	cpx UIX
+	bcc +
+	ldx UIX
+	stx NNTZ
++
+	lda STM
+	bne +
+	clc
+	lda RV
+	adc NNKL,x
+	sta RV
+	lda RV+1
+	adc NNKH,x
+	jmp ++
++	sec
+	lda RV
+	sbc NNKL,x
+	sta RV
+	lda RV+1
+	sbc NNKH,x
+++	sta RV+1
+}
+	ldx RV			; RV <= ALPHA - NNM or RV >= BETA + NNM: not asked (A:X = RV, high byte first: the low one counts only within a page)
+	cpx ALPHA
+	sbc ALPHA+1
+	bcs ++			; (ALPHA <= RV)
+	cmp #$ff
+	bne NNX
+	txa			; 0 < ALPHA - RV <= 256: RV - ALPHA, low byte 0 .. $ff
+	sec
+	sbc ALPHA
+	cmp #$101 - NNM
+	bcc NNX
+	bcs NNASK		; (always; ALPHA < BETA, so RV is below BETA too)
+++	lda RV+1
+	cpx BETA
+	sbc BETA+1
+	bcc NNASK
+	bne NNX
+	txa
+	sbc BETA		; (C = 1)
+	cmp #NNM
+	bcc NNASK
+NNX
+!if FMKA {
+	lda MFLAG		; (after a promotion the parent's value says too little: always asked. EVAL comes before the node's own moves:
+} else {			; MFLAG is still that of the move that led here)
+	ldx UIX			; (after a promotion the parent's value says too little: always asked)
+	lda U_FLAG-1,x
+}
+	and #7
+	bne NNASK
+	rts
+NNASK
+	ldx NNTZ		; (<= UIX)
+	cpx NNOW
+	beq +
+	cpx UIX
+	bne NNGOJ		; from a record in the planes
+	beq NNSTO		; (always)
++	cpx UIX
+	bne NNFLS
+	rts			; asked again (after a null move): RV holds the value already
+NNGOJ	jmp NNGO
+; the record stands in the planes itself (the root; a parent whose sums were moved there): a quiet move that takes and adds the same row
+NNSTO	lda NNBH+1
+	sta NNO+1
+	sta NNN+1
+	lda #0
+	sta NNO
+	sta NNN
+	jmp NNKQ
+; the operands become the parent of what follows: into the planes, record X
+NNFLS
+	lda NO0+1
+	sta NACC+0,x
+	lda NO1+1
+	sta NACC+42,x
+	lda NO2+1
+	sta NACC+84,x
+	lda NO3+1
+	sta NACC+126,x
+	lda NO4+1
+	sta NACC+168,x
+	lda NO5+1
+	sta NACC+210,x
+	lda NO6+1
+	sta NACC+256,x
+	lda NO7+1
+	sta NACC+298,x
+	lda NO8+1
+	sta NACC+340,x
+	lda NO9+1
+	sta NACC+382,x
+	lda NO10+1
+	sta NACC+424,x
+	lda NO11+1
+	sta NACC+466,x
+	lda NO12+1
+	sta NACC+512,x
+	lda NO13+1
+	sta NACC+554,x
+	lda NO14+1
+	sta NACC+596,x
+	lda NO15+1
+	sta NACC+638,x
+; the sums of record X + 1 from those of record X and its move, into the output's operands
+NNGO	lda U_FLAG,x
+	and #$c7
+	beq +			; (long branch)
+	jmp NNSP
++
+	ldy U_PC,x
+	lda NNBH,y
+	sta NNO+1
+	sta NNN+1
+NNPR	ldy U_FROM,x
+	lda NNRL,y
+	sta NNO
+	cpy #$40		; ranks 5 to 8: the block's second page
+	bcc +
+	inc NNO+1
++	ldy U_TO,x
+	lda NNRL,y
+	sta NNN
+	cpy #$40
+	bcc +
+	inc NNN+1
++	ldy U_CAP,x
+	bne +			; (long branch)
+	jmp NNKQ
++
+	lda NNBH,y
+	adc #0			; (C from the square: the page)
+	sta NNC+1
+	lda NNN
+	sta NNC
+	ldy #0
+	lda NACC+0,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO0+1
+	iny
+	lda NACC+42,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO1+1
+	iny
+	lda NACC+84,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO2+1
+	iny
+	lda NACC+126,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO3+1
+	iny
+	lda NACC+168,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO4+1
+	iny
+	lda NACC+210,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO5+1
+	iny
+	lda NACC+256,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO6+1
+	iny
+	lda NACC+298,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO7+1
+	lda NNO+1
+	eor #NNVX		; Black's view
+	sta NNO+1
+	lda NNN+1
+	eor #NNVX		; Black's view
+	sta NNN+1
+	lda NNC+1
+	eor #NNVX		; Black's view
+	sta NNC+1
+	lda NACC+638,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO15+1
+	dey
+	lda NACC+596,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO14+1
+	dey
+	lda NACC+554,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO13+1
+	dey
+	lda NACC+512,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO12+1
+	dey
+	lda NACC+466,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO11+1
+	dey
+	lda NACC+424,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO10+1
+	dey
+	lda NACC+382,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO9+1
+	dey
+	lda NACC+340,x
+	sec
+	sbc (NNO),y
+	sec
+	sbc (NNC),y
+	clc
+	adc (NNN),y
+	sta NO8+1
+	jmp NNKE
+; promotion: the new man arrives
+NNSP	and #7
+	beq NNSLO
+	sta NNE1
+	lda U_PC,x
+	tay
+	and #8
+	ora NNE1
+	sta NNE1
+	lda NNBH,y
+	sta NNO+1
+	ldy NNE1
+	lda NNBH,y
+	sta NNN+1
+	jmp NNPR
+; castling and en passant: in the planes, one man after the other
+NNSLO	jsr NNSLW
+	jsr NNHND
+	cpx UIX
+	beq +			; (long branch)
+	jmp NNGO
++
+	jmp NNSTO
+NNMOR	bcs +
+	jsr NNHND
+	jmp NNFLS		; a record on the way: into the planes
++	dex			; (from NNSTO)
+	bmi +			; (long branch)
+	jmp NNSET		; (always)
++
+NNKQ
+	ldy #0
+	lda NACC+0,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO0+1
+	iny
+	lda NACC+42,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO1+1
+	iny
+	lda NACC+84,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO2+1
+	iny
+	lda NACC+126,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO3+1
+	iny
+	lda NACC+168,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO4+1
+	iny
+	lda NACC+210,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO5+1
+	iny
+	lda NACC+256,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO6+1
+	iny
+	lda NACC+298,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO7+1
+	lda NNO+1
+	eor #NNVX		; Black's view
+	sta NNO+1
+	lda NNN+1
+	eor #NNVX		; Black's view
+	sta NNN+1
+	lda NACC+638,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO15+1
+	dey
+	lda NACC+596,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO14+1
+	dey
+	lda NACC+554,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO13+1
+	dey
+	lda NACC+512,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO12+1
+	dey
+	lda NACC+466,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO11+1
+	dey
+	lda NACC+424,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO10+1
+	dey
+	lda NACC+382,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO9+1
+	dey
+	lda NACC+340,x
+	sec
+	sbc (NNO),y
+	clc
+	adc (NNN),y
+	sta NO8+1
+NNKE	inx
+	cpx UIX
+	beq +			; (long branch)
+	jmp NNMOR
++
+NNSET	stx NNOW
+
+; the output: P = White's even sums and Black's odd ones, N = the others; five ramps of at most 50 pass no 255,
+; so each is five terms, three terms and one carry
+NO1	lda NNRAMP
+	clc
+NO3	adc NNRAMP
+NO5	adc NNRAMP
+NO7	adc NNRAMP
+NO8	adc NNRAMP
+	sta NNC
+NO10	lda NNRAMP
+NO12	adc NNRAMP
+NO14	adc NNRAMP
+	adc NNC
+	ldy #0
+	bcc +
+	dey
++	sta NNN
+NO0	lda NNRAMP
+	clc
+NO2	adc NNRAMP
+NO4	adc NNRAMP
+NO6	adc NNRAMP
+NO9	adc NNRAMP
+	sta NNC
+NO11	lda NNRAMP
+NO13	adc NNRAMP
+NO15	adc NNRAMP
+	adc NNC
+	bcc +
+	iny
++	sec
+	sbc NNN
+	tax
+	tya
+	sbc #0
+	cpx #$80		; 2 cp a unit
+	rol
+	sta NNN + 1
+	txa
+	asl
+	sta NNN
+	ldx UIX			; RV holds the value of record NNTZ already: only the change is added
+	ldy NNTZ
+	sec
+	sbc NNKL,y
+	sta NNC
+	lda NNN + 1
+	sbc NNKH,y
+	sta NNC + 1
+	lda NNN
+	sta NNKL,x
+	lda NNN + 1
+	sta NNKH,x
+	stx NNTZ
+NNDL = NNC
+NNDH = NNC + 1
+	ldy STM
+	bne +
+	clc			; White to move: RV + correction
+	lda RV
+	adc NNDL
+	sta RV
+	lda RV+1
+	adc NNDH
+	sta RV+1
+	rts
++	sec
+	lda RV
+	sbc NNDL
+	sta RV
+	lda RV+1
+	sbc NNDH
+	sta RV+1
+	rts
+
+; NNSLW: castling or en passant of record X: record X + 1's sums in the planes. Leaves X + 1.
+NNHND	lda NNKL-1,x		; a record on the way: its value is its parent's
+	sta NNKL,x
+	lda NNKH-1,x
+	sta NNKH,x
+	rts
+NNSLW	inx
+	jsr NNPL0
+-	txa			; the parent's sums
+	tay
+	dey
+	lda (NNN),y
+	iny
+	sta (NNN),y
+	jsr NNNXT
+	cmp #4 * NNST
+	bne -
+	ldy NNN+1
+	cpy #(>NACC) + 2
+	bne -
+	ldy U_FROM-1,x
+	lda U_PC-1,x
+	jsr NNSUB
+	ldy U_TO-1,x
+	lda U_PC-1,x
+	jsr NNADD
+	ldy U_CSQ-1,x
+	lda U_CAP-1,x
+	bne NNSUB		; en passant: the pawn taken
+	ldy U_TO-1,x		; castling: the rook from h to f or from a to d
+	iny
+	tya
+	and #4
+	bne +
+	dey
+	dey
+	dey
++	jsr NNRK
+	jsr NNSUB
+	ldy U_FROM-1,x
+	iny
+	lda U_TO-1,x
+	and #4
+	bne +
+	dey
+	dey
++	jsr NNRK
+; NNADD, NNSUB: man A on square Y into / out of the sums of record X in the planes, both views. Slow (castling, en passant, the root).
+NNADD	sty NNE3
+	ldy #0
+	beq +
+NNSUB	sty NNE3
+	ldy #$ff
++	sty NNE2
+	tay
+	lda NNBH,y
+	ldy NNE3
+	cpy #$40
+	adc #0
+	sta NNO+1
+	lda NNRL,y
+	sta NNO
+	jsr NNPL0
+	jsr NNROW
+	lda NNO			; Black's view (C is set: 8 back)
+	sbc #8
+	sta NNO
+	lda NNO+1
+	eor #NNVX
+	sta NNO+1
+NNROW	ldy #0
+	lda NNE2		; $FF: the complement and a carry, so subtract
+	cmp #$80
+	lda (NNO),y
+	eor NNE2
+	sta NNE1
+	txa
+	tay
+	lda (NNN),y
+	adc NNE1
+	sta (NNN),y
+	jsr NNNXT
+	inc NNO
+	lda NNO
+	and #7
+	bne NNROW
+	sec
+	rts
+NNPL0	lda #>NACC		; NNN = the first plane; A = 0
+	sta NNN+1
+	lda #0
+	sta NNN
+	rts
+NNNXT	lda NNN			; NNN = the next plane; A = its low byte
+	clc
+	adc #NNST
+	cmp #6 * NNST
+	bcc +
+	inc NNN+1
+	lda #0
++	sta NNN
+	rts
+NNRK	lda U_PC-1,x		; A = the rook of the mover's colour
+	eor #3 XOR 6
+	rts
+
+; NNROOT: the root's sums from the board, record UIX (0). Once a search, after SETEND.
+NNROOT	ldx UIX
+	jsr NNPL0
+	stx NNTZ
+!if FNKZ {
+	lda #0			; NNASK takes the change against record NNTZ's value: at the root there is none yet
+	sta NNKL,x
+	sta NNKH,x
+}
+	dex
+	stx NNOW		; (no record: $ff)
+	inx
+	tay
+-	lda NNBIAS,y		; (twice the eight: tools/nnw.py)
+	sty NNE4
+	pha
+	txa
+	tay
+	pla
+	sta (NNN),y
+	jsr NNNXT
+	ldy NNE4
+	iny
+	cpy #16
+	bne -
+	ldy #$77
+-	tya
+	and #$88
+	bne +
+	lda BRD,y
+	beq +
+	sty NNE4
+	jsr NNADD
+	ldy NNE4
++	dey
+	bpl -
+	jmp NNASK		; the root's own value (RV is free)
+
+!if MACH = 1 {
+!source "engine/nnw128.a"	; the bias and the pages of the kinds' weights on the C128, and the rows and the ramp behind the code
+!source "engine/nnwt.a"		; (the weights themselves: the program's engine file, behind the code)
+!align 255, 0
+	+nnrows
+!align 255, 0
+	+nnramp
+} else {
+!source "engine/nnw.a"		; the bias and the pages of the kinds' weights (engine/nnform.a places the rest)
+}

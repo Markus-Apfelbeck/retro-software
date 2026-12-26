@@ -1,5 +1,6 @@
 ;==============================================================================
-; netev.asm - the network's value in the search (FNET 2; the routine that computes it is xnet.asm, in a mapper segment)
+; netev.asm - the network's value in the search (FNET 2; the routine that computes it is xnet.asm in a mapper segment on the MSX, xnetzx.asm on the
+; ZX Spectrum 128K)
 ;
 ; Lazy evaluation on the parent's value. A node seldom needs its evaluation itself, only whether it lies above or below a bound. The value of a
 ; position is close to its parent's with the man that the move took, so that value is handed on, and the network is asked only when it lies within
@@ -11,7 +12,7 @@
 ; The marks. Level L is the board after the L-th move made since the root (a null move makes no record and keeps the level); its record is at
 ; UNDO0 + 16 L (makemove.asm). The free bits of its two squares come out of MAKE clear, so a new position starts with no mark set and
 ; MAKE has nothing to do for it:
-;   from   bit 7: the level's sums stand in the network's segment
+;   from   bit 7: the level's sums stand in the network's memory
 ;   to     bit 3: VAL is the network's
 ; Level 0 has both.
 ;
@@ -42,16 +43,21 @@ NSCF    EQU     (NSCAL & 15) >> (4 - NSCS)
         IFNDEF  FBKR
         DEFINE  FBKR 0                  ; 1: a king alone against mating material is not the network's (NBARE)
         ENDIF
+        IF MACH = 0
 NETV    EQU     8000h
 NETI    EQU     8003h
 NETR    EQU     8006h
 NETV1   EQU     8009h                   ; one ply waits, HL = its record
 NETBRD  EQU     9F80h
+        ELSE
+NETV    EQU     NX.NETV
+NETV1   EQU     NX.NETV1
+        ENDIF
 RFROM   EQU     MFROM - CASTL           ; in a record
 VBIAS   EQU     2000h
 VASK    EQU     6000h
         ASSERT  NSCI = 1 || NSCI = 2 || NSCI = 4
-        ASSERT  MACH = 0 && FUN0 && !FUST && UNDLEN = 12 && MCAP = CASTL + 7 && (UNDO & 0FFFh) = 0
+        ASSERT  (MACH = 0 || MACH = 2) && FUN0 && !FUST && UNDLEN = 12 && MCAP = CASTL + 7 && (UNDO & 0FFFh) = 0
 
 ; VALUE: DE = VAL, on to NASK when the network must be asked; few men are looked at first (NFEW, which may answer itself)
         MACRO   VALUE
@@ -63,6 +69,7 @@ VASK    EQU     6000h
         jp      nz,NASK
         ENDM
 
+        MACRO   NEVQ
 EVALC:  VALUE
         ld      a,(STM)
         or      a
@@ -94,12 +101,27 @@ NWIN:   ld      bc,(ALPHA)              ; ALPHA - NMARG .. BETA + NMARG asks
         sbc     hl,bc
         jp      nc,EVDE
         jp      NASK
+        ENDM
+        IF !FNOV                        ; (FNOV: in ovn.asm)
+        NEVQ
+        ENDIF
+        MACRO   NEVAL
+EVAL:   VALUE
+        IF FNOV
+        jp      NASK
+        ENDIF
+        ENDM
+        MACRO   NEVD
 EVALN:  VALUE
         call    NOWN
 NBETA:  ld      bc,(BETA)
         call    NEAR
         jp      nc,EVDE
+        IF FNOV
+        jp      NASK
+        ELSE
         jr      NASK
+        ENDIF
 EVALD:  VALUE
         call    NOWN
         push    hl
@@ -113,7 +135,11 @@ EVALD:  VALUE
         ld      bc,(BETA)
         call    NEAR
         pop     hl
+        IF FNOV
+        jp      c,NASK
+        ELSE
         jr      c,NASK
+        ENDIF
         ld      a,(DEPTH)
         dec     a
         jr      z,.d2
@@ -126,8 +152,16 @@ EVALD:  VALUE
         ld      bc,(ALPHA)
         call    NEAR
         jp      nc,EVDE
+        IF FNOV
+        jp      NASK
+        ELSE
         jr      NASK
-EVAL:   VALUE
+        ENDIF
+        ENDM
+        IF !FNOV                        ; (FNOV: in ovn.asm)
+        NEVD
+        NEVAL
+        ENDIF
 
 ; NASK: the network's value of the level at UNDOP. The plies before it whose sums do not stand yet are made with it; its own are not kept.
 NASK:   ld      hl,(UNDOP)
@@ -139,7 +173,16 @@ NASK:   ld      hl,(UNDOP)
         bit     3,(hl)
         jr      nz,EVVAL                ; asked before
         set     3,(hl)
-        dec     l
+        IF NCACH
+        call    NCKEY                   ; (ncache.asm) CY: HL = the value, else the record as above
+        jr      c,NASK1.kept
+        ENDIF
+        IF MACH = 2 && NSUM = 32
+        ld      a,h
+        cp      HIGH UNDO + 1
+        jr      nc,NFAR                 ; from level 17 on
+        ENDIF
+NASK1:  dec     l
         ld      b,0                     ; B = the plies that wait
         bit     7,(hl)
         jr      nz,.go
@@ -172,15 +215,30 @@ NASK:   ld      hl,(UNDOP)
         inc     a
         ld      c,a
         call    NCALL
-        jr      .put
-.one:   ld      a,(NCALL + 1)
+        jr      NPUT
+.one:
+        IF MACH = 0
+        ld      a,(NCALL + 1)
         out     (0FEh),a
+        ENDIF
         call    NETV1
-        call    NCALL.scale
-.put:   ld      hl,VBIAS
+.kept:  call    NCALL.scale
+NPUT:   ld      hl,VBIAS
         add     hl,de
         ld      (VAL),hl
         jp      EVNET
+        IF MACH = 2 && NSUM = 32
+; NFAR: from level NSLOTS - 1 on there is one place for all, and the sums are made from the board
+NFAR:   jr      nz,.far
+        ld      a,l
+        cp      LOW ((NX.NSLOTS - 2) << 4)
+        jr      c,NASK1
+.far:   ld      a,NX.NSLOTS - 1
+        call    NX.NREFR
+        ld      bc,NX.NSLOTS - 1
+        call    NCALL
+        jp      NPUT
+        ENDIF
 EVVAL:  ld      de,(VAL)
 EVDE:   ld      a,d                     ; DE = VAL
         sub     HIGH VBIAS
@@ -188,8 +246,11 @@ EVDE:   ld      a,d                     ; DE = VAL
         jp      EVNET
 
 ; NCALL: DE = the network's value, White's view, in centipawns; B plies wait, C = the level
-NCALL:  ld      a,0                     ; (NDATA) the routine's segment
+NCALL:
+        IF MACH = 0
+        ld      a,0                     ; (NDATA) the routine's segment
         out     (0FEh),a
+        ENDIF
         ld      a,b
         call    NETV
 .scale: ld      d,h                     ; x NSCAL / 16: Xaver's centipawns, the whole part and the fraction apart, rounded down
@@ -235,7 +296,11 @@ NCALL:  ld      a,0                     ; (NDATA) the routine's segment
 NFEW:
         IF FBKR
         cp      3
+        IF FNOV
+        jp      nc,NBARE
+        ELSE
         jr      nc,NBARE
+        ENDIF
         ENDIF
         ld      c,a
         ld      a,(EPCN+1)
@@ -258,12 +323,15 @@ NFEW:
 .live:
         IF !FBKR
         ret
-        ENDIF
+        ELSEIF FNOV
+        jp      NBARE
+        ENDIF                           ; (else on into NBARE)
 
         IF FBKR
 ; NBARE: a king alone against a rook, a queen, two bishops, or bishop and knight (MUCAN): the network, trained on games that end before, does not find
 ; the mates. The value is 1,024 (so that the last man taken pays), the men and the mop-up's bonus; it is VAL from now on, and the
 ; caller of the evaluation gets it without the mop-up a second time. Comes back if the board is another. Clobbers all but IX, IY.
+        MACRO   NBAREB
 NBARE:  ld      hl,EPCN + 1
         call    .men
         ld      c,8                     ; C = the strong side
@@ -347,15 +415,20 @@ NBARE:  ld      hl,EPCN + 1
         inc     l
         or      (hl)
         ret
+        ENDM
+        IF !FNOV
+        NBAREB
+        ENDIF
         ENDIF
 
+        MACRO   NEVN
 ; NOWN, NOTHER: HL = VAL in DE for the side to move, for the other, biased by 8000h. Clobber A.
 NOTHER: ld      a,(STM)
         xor     8
-        jr      NOWN.n1
+        jr      NOWN1
 NOWN:   ld      a,(STM)
         or      a
-.n1:    jr      nz,.n2
+NOWN1:  jr      nz,.n2
         ld      hl,8000h - VBIAS
         add     hl,de
         ret
@@ -375,14 +448,28 @@ NEAR:   or      a
         cp      2 * NMARG + 1
         ret
 
+        ENDM
+        IF !FNOV                        ; (FNOV: in ovn.asm)
+        NEVN
+        ENDIF
 ; NSTART: level 0, before the first iteration: its sums from the board, its value
-NSTART: ld      a,(NCALL + 1)
+NSTART:
+        IF MACH = 0
+        ld      a,(NCALL + 1)
         out     (0FEh),a
         ld      hl,BRDH << 8
         ld      de,NETBRD
         ld      bc,80h
         ldir
         call    NETR
+        ELSE
+        call    NX.NINIT
+        xor     a
+        call    NX.NREFR
+        IF NCACH
+        call    NCKEY0
+        ENDIF
+        ENDIF
         ld      bc,0
         call    NCALL
         ld      hl,VBIAS
@@ -390,6 +477,7 @@ NSTART: ld      a,(NCALL + 1)
         ld      (VAL),hl
         ret
 
+        IF MACH = 0
 ; NDATA: ENG_DATA for the network's files (api.asm): A = the file - 1, 4 and 5 the rows, 6 the routine; B = 0 ask, 1 loaded
 NDATA:  sub     4
         ret     c                       ; id 4: the table sets are not this engine's
@@ -421,6 +509,7 @@ NDATA:  sub     4
         call    UIMAP0
         or      a
         ret
+        ENDIF
 ; what a move gains for White that takes the man, by his code, centipawns
         IF LOW $ > 0E0h
         ALIGN   256

@@ -4,7 +4,8 @@ What is tested, how to run it, and what the results do not show.
 
 `sh build.sh` builds everything for the desktop and runs all tests of the first
 table; it takes a few minutes. It needs make and a C and C++ compiler with the
-32-bit C library. The figures on this page are those of version 0.5, unless another is named.
+32-bit C library. The figures on this page are those of version 0.5, unless
+another is named; 0.6 differs from it only in the table of the levels.
 
 ## On the desktop
 

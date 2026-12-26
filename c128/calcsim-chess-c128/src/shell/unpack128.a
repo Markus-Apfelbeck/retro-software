@@ -1,0 +1,194 @@
+; unpack128.a: the unpacker of the program, CHESS128.UP (the coding: ../../../../c64/calcsim-chess-c64/tools/pack/c64pack.c). The loader (boot.a) loads it to bank 0 at $2000,
+; then the packed program, CHESS128.CO, to $2200, and jumps to $2000 with interrupts off and CR = $3E. Two files, because in VICE's 1571
+; the first file after the boot sector comes at about 270 ms a block and every later one at about 110: the long one goes second.
+;
+; The packed image is the engine's file ($0801 to $6FFF: the code, then the weights' 24 pages) with the shell behind it. It is
+; unpacked into bank 1 from $0801 on; the shell then goes to bank 0 at $E000 and is entered. The machine then stands as it does
+; when the three parts are loaded one by one, but for the rest of the stream in bank 0 and the shell's copy in bank 1.
+;
+; The unpacker runs at $0200-$03FF. The first KB is common to both banks (RCR = $04, the KERNAL's setting), so the code stays
+; visible while CR selects bank 1. The stream is read through $FF01 (bank 0, all RAM) and everything else through $FF02 (bank 1,
+; all RAM): the MMU's preset configurations as the KERNAL leaves them, a store loads them and changes no register of the 8502.
+; The 8502 runs at 2 MHz from here on, and the 40-column picture is blanked first, as the shell does it.
+;
+; Used: $02, $F7-$FE, $0200-$03FF. None of it is needed once the KERNAL is gone.
+!cpu 6502
+!source "build/PARAMS.a"
+!source "build/image.a"		; SHAT = the shell's place in the image, SHPAGES = its pages
+CR	= $ff00
+B0	= $ff01			; a store here selects bank 0, all RAM
+B1	= $ff02			; and here bank 1
+SHELL	= $e000
+RUNAT	= $0200
+STREAM	= $2200			; the second file, CHESS128.CO
+
+BITS	= $02			; the bits still to come, a 1 behind the last
+SRC	= $f7			; the stream, in bank 0
+DST	= $f9			; the next byte of the image, in bank 1
+REF	= $fb			; what is copied; before that, the distance
+LEN	= $fd			; a copy's length, 0 = 256
+CNT	= $fe
+
+	* = $2000
+	lda #0
+	sta $d020		; the border black, the 40-column picture off, then 2 MHz
+	lda $d011
+	and #$6f
+	sta $d011
+	lda #1
+	sta $d030
+	ldx #0
+-	lda ULOAD, x
+	sta RUNAT, x
+	lda ULOAD + 256, x
+	sta RUNAT + 256, x
+	inx
+	bne -
+	jmp RUNAT
+
+ULOAD
+!pseudopc RUNAT {
+	ldy #0			; (0 from here on, but for the copy)
+	lda #<STREAM
+	sta SRC
+	lda #>STREAM
+	sta SRC+1
+	lda #<LOADAT
+	sta DST
+	lda #>LOADAT
+	sta DST+1
+	lda #$80
+	sta BITS		; no bit yet
+	sta B1
+	sta LOADAT-1		; (the shell copies whole pages, so this cell too: it gets a value, as every other byte does)
+
+!macro bit {			; C = the next bit. Keeps X and Y, clobbers A
+	asl BITS
+	bne +
+	jsr FILL
++
+}
+!macro byte {			; A = the stream's next byte. Keeps C, X and Y
+	sta B0
+	lda (SRC), y
+	sta B1
+	inc SRC
+	bne +
+	inc SRC+1
++
+}
+
+NEXT	+bit
+	bcc COPY
+	+byte			; a byte
+	sta (DST), y
+	inc DST
+	bne NEXT
+	inc DST+1
+	bne NEXT		; (always)
+
+COPY	ldx #1			; the length less one: from 1 upward, "1 b" appends b, "0" ends
+	stx LEN
+-	+bit
+	bcc +
+	+bit
+	rol LEN
+	bcc -
+	bcs DONE		; above 255: the end
++	ldx #0
+	stx REF
+	stx REF+1
+	lda LEN
+	cmp #2			; C: three bytes or more, the second four classes
+	bcc +
+	ldx #1
++	inc LEN
+	jsr CLASS		; X = 2 X + the next bit
+	jsr CLASS
+	lda WIDTH, x
+	beq ++			; no further bits
+	cmp #8
+	php			; (C: a whole byte follows)
+	and #7			; (widths up to 15)
+	beq +
+	sta CNT
+-	+bit
+	rol REF
+	dec CNT
+	bne -
++	plp
+	bcc ++
+	lda REF
+	sta REF+1
+	+byte
+	sta REF
+++	clc			; the distance = these bits + the class's base; the source = DST - distance
+	lda REF
+	adc BASELO, x
+	sta REF
+	lda REF+1
+	adc BASEHI, x
+	sta REF+1
+	sec
+	lda DST
+	sbc REF
+	sta REF
+	lda DST+1
+	sbc REF+1
+	sta REF+1
+-	lda (REF), y
+	sta (DST), y
+	iny
+	cpy LEN
+	bne -
+	tya			; (0 after 256 bytes)
+	beq +
+	clc
+	adc DST
+	sta DST
+	ldy #0
+	bcc JNEXT
++	inc DST+1
+JNEXT	jmp NEXT
+
+DONE	lda #<SHAT		; the shell from the image to bank 0, page by page
+	sta SRC
+	lda #>SHAT
+	sta SRC+1
+	lda #<SHELL
+	sta DST
+	lda #>SHELL
+	sta DST+1
+	ldx #SHPAGES
+-	sta B1
+	lda (SRC), y
+	sta B0
+	sta (DST), y
+	iny
+	bne -
+	inc SRC+1
+	inc DST+1
+	dex
+	bne -
+	lda #$3e		; as the shell expects it: bank 0, RAM, I/O on
+	sta CR
+	jmp SHELL
+
+CLASS	+bit
+	txa
+	rol
+	tax
+	rts
+
+FILL	+byte			; (C = 1, the mark that was shifted out: it goes in behind the new bits)
+	rol
+	sta BITS
+	rts
+
+WIDTH	+widths
+BASELO	+baselo
+BASEHI	+basehi
+UEND
+}
+!if UEND > $0400 { !error "the unpacker exceeds the common KB" }
+!if * > STREAM { !error "the unpacker reaches the stream" }

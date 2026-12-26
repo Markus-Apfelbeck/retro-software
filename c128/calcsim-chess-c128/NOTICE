@@ -1,4 +1,4 @@
-CalcSim Chess C128 2026.2: notice on its parts and their terms
+CalcSim Chess C128 2026.3: notice on its parts and their terms
 
 1. The program and the engine
 
@@ -8,7 +8,12 @@ CalcSim Chess C128 2026.2: notice on its parts and their terms
    benlo.com. Peter Jennings has given the project his consent to use
    MicroChess and its derivations. The engine is LEO (../../leo, its
    notice ../../leo/NOTICE), the engine of CalcSim Chess C64, which
-   descends from MicroChess through CalcSim Chess Poly-88.
+   descends from MicroChess through CalcSim Chess Poly-88. Its network
+   (../../leo/net) is the project's own: trained on positions from games
+   of the project's engines, against each other and against other
+   programs, labelled by Stockfish 19 and Rebel 17, both run as
+   programs. No code and no network of another program was read or is
+   in this one.
 
 2. The opening table
 

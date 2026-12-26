@@ -21,7 +21,7 @@ import math, sys
 
 N = 64
 TABLES = [("lmr_table1", 0.75, 2.5, "Willi I"), ("lmr_table", 0.75, 2.0, "Willi II"),
-          ("lmr_table_net", 1.07, 1.39, "NetMargins")]
+          ("lmr_table_net", 1.01, 1.38, "NetMargins")]
 
 
 def table(name, base, divisor, label):

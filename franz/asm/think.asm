@@ -328,9 +328,9 @@ LG9     LDX 4,S
         LEAS 8,S
         RTS
 
-; ISEND: ENDGAME = 1, and the switch at EVDONE (eval.asm) set, unless a side has a queen with a rook or two minor pieces beside it.
+; ISEND: ENDGAME = 1, and the switches at EVDONE (blend.asm) set, unless a side has a queen with a rook or two minor pieces beside it.
 ISEND   LDA #$8C                ; CMPX #
-        STA >EVDONE
+        BSR IESW
         CLR >ENDGAME
         LDB #$10
         BSR IE1
@@ -340,8 +340,14 @@ ISEND   LDA #$8C                ; CMPX #
         BNE IE9
         INC >ENDGAME
         LDA #$7E                ; JMP
-        STA >EVDONE
+        BSR IESW
 IE9     RTS
+IESW    STA >EVDONE
+        IF QUIETT==0
+        STA >PO_EVDONE
+        STA >QN_EVDONE
+        ENDIF
+        RTS
 IE1     LDU #PL
         LEAU B,U
         CLRA                    ; queens

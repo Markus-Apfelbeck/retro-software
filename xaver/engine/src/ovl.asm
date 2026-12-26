@@ -42,6 +42,11 @@ OVLA1S:
         IF FOVM
 SETEND: SETENDB                         ; (makemove.asm)
         ENDIF
+        IF FNOV && FNET = 2
+        MODULE  NX
+        NXPREP                          ; (xnetzx.asm)
+        ENDMODULE
+        ENDIF
 OVLA1E:
         DISPLAY "FOVL 3400h: ", /D, OVLA1E - OVLA1S, " of 256 bytes"
         ASSERT  OVLA1E <= OVLA1 + 100h, "ovl.asm: the code overflows 3400h-34FFh"
@@ -59,6 +64,11 @@ OVLA2S:
         ENDIF
         IF FCKR && MACH = 2
         EVFTB                           ; (search.asm)
+        ENDIF
+        IF FNOV && FNET = 2
+        MODULE  NX
+        NXREFR                          ; (xnetzx.asm)
+        ENDMODULE
         ENDIF
 OVLA2E:
         DISPLAY "FOVL 3C00h: ", /D, OVLA2E - OVLA2S, " of 256 bytes"
@@ -154,6 +164,7 @@ UNMAKEC:
         ENDIF
 OVLU0E:
         ENT
+OVL0FREE:                               ; (NCACH: ovn.asm)
         ASSERT  OVLU0E - OVLU0S <= 256, "ovl.asm: chunk U0 overflows its 256 bytes"
 
         OVLCHUNK ZB2 + 600h, OVLU0E     ; chunk U1, the lower half of code 6's page
@@ -186,7 +197,7 @@ OVLU2E:
         ENT
         ASSERT  OVLU2E - OVLU2S <= 128 && OVLU2E <= OVLUE, "ovl.asm: chunk U2"
         DISPLAY "FOVL OVLU with U2: ", /D, OVLU2E - OVLU, " of ", /D, OVLUE - OVLU, " bytes"
-        IF FPKX
+        IF FPKX && !FNOV
 
         OVLCHUNK ZB2 + 900h, OVLU2E     ; chunk U3, the lower half of code 9's page
 OVLU3S:
@@ -259,10 +270,13 @@ OVLU5E:
 ;   Clobbers: BC, DE, HL.
 ;------------------------------------------------------------------------------
         ORG     ZB2 + 500h
-OVLCP:  ld      hl,PSTPG1
+OVLCP:
+        IF !FNOV
+        ld      hl,PSTPG1
         ld      de,PSTRD1
         ld      bc,512
         ldir
+        ENDIF
         ld      hl,ZB2 + 0F00h          ; U0
         ld      de,OVLU
         ld      bc,OVLU0E - OVLU0S
@@ -281,7 +295,7 @@ OVLCP:  ld      hl,PSTPG1
         ld      hl,ZB2 + 700h           ; U2
         ld      bc,OVLU2E - OVLU2S
         ldir
-        IF FPKX
+        IF FPKX && !FNOV
         ld      hl,ZB2 + 900h           ; U3
         ld      bc,OVLU3E - OVLU3S
         ldir
@@ -309,4 +323,5 @@ OVLCP:  ld      hl,PSTPG1
         ld      (RTKEY),a
         ENDIF
         ret
+OVLCPE:
         ASSERT  $ <= ZB2 + 580h

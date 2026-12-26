@@ -96,6 +96,8 @@ jobs:
           name: karl
           path: |
             karl/build-win/karl.exe
+            karl/build-window/cschess.exe
+            karl/build-window/calcsim-chess-nt.img
             karl/build/dialogue.txt
           if-no-files-found: error
           retention-days: 7
@@ -118,6 +120,6 @@ jobs:
           name: karl
           path: karl
       - name: signatures
-        run: python -I -B willi/tests/check.py karl/build-win/karl.exe default "Willi III.3"
+        run: python -I -B karl/tests/check.py karl/build-win/karl.exe
       - name: UCI dialogue
-        run: python -I -B karl/test_uci.py karl/build-win/karl.exe Karl karl/build/dialogue.txt "Willi III.3"
+        run: python -I -B karl/test_uci.py karl/build-win/karl.exe - karl/build/dialogue.txt -

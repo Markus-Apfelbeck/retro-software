@@ -156,26 +156,26 @@ LEO VII.4.
 
 | Clocks a node | 68B09E | the 68B09E's code on an HD6309 in native mode | the HD6309's own code |
 |---|---:|---:|---:|
-| node, stages, picking | 840 | 721 | 693 |
-| generate captures | 566 | 525 | 505 |
-| make and unmake | 370 | 324 | 289 |
-| exchange and threats | 349 | 306 | 294 |
-| generate the other moves | 303 | 264 | 263 |
-| check and legality | 203 | 189 | 189 |
-| evaluation | 163 | 132 | 131 |
+| node, stages, picking | 840 | 722 | 694 |
+| generate captures | 520 | 482 | 466 |
+| make and unmake | 284 | 250 | 223 |
+| exchange and threats | 282 | 246 | 246 |
+| generate the other moves | 303 | 263 | 262 |
+| check and legality | 176 | 164 | 164 |
+| evaluation | 184 | 150 | 145 |
 | table | 51 | 42 | 42 |
-| the root, and what no part claims | 38 | 30 | 29 |
-| **all** | **2,883** | **2,533** | **2,435** |
-| nodes a second at 1.7898 MHz | 621 | 707 | 735 |
+| the root, and what no part claims | 37 | 32 | 32 |
+| **all** | **2,677** | **2,351** | **2,274** |
+| nodes a second at 1.7898 MHz | 669 | 761 | 787 |
 
 LEO VII.2 takes 3,991 clocks a node on its 6510 and searches 247 nodes a second. The figures are without video, sound
 and the clock's interrupt.
 
-- **Native mode** saves 12.1 % of the clocks with the code unchanged.
-- **The HD6309's own instructions** save 3.9 % more. The search spends its time on single bytes: a square, a slot, a test, a
+- **Native mode** saves 12.2 % of the clocks with the code unchanged.
+- **The HD6309's own instructions** save 3.3 % more. The search spends its time on single bytes: a square, a slot, a test, a
   branch. The new registers help where words or several bytes move together, and section 7 says where that is.
 - **The calculation before the code existed** gave 2,783 clocks for the 68B09E (range 2,433 to 3,154) and 2,326 for the
-  HD6309 (2,034 to 2,643). Both measured values now lie inside the range, 4 and 5 % above its middle.
+  HD6309 (2,034 to 2,643). Both measured values now lie 4 and 2 % below it.
 
 The first complete version took 3,758, 3,310 and 3,224 clocks a node. What brought it down, on both processors alike unless
 noted; the nodes stayed the same but for the third item:
@@ -194,6 +194,20 @@ noted; the nodes stayed the same but for the third item:
 | A child's two flags are cleared by one store | 4 |
 
 (Measured one after the other on 25 of the positions. The root's tables came in between and cost 0.08 s a move.)
+
+CalcSim Chess CoCo 2026.1 stood at 2,883, 2,533 and 2,435 clocks a node in the measurement above. 2026.2 has these changes, again with the same nodes:
+
+- The squares a king, a knight or a pawn captures on are asked together: their slots are joined by `ORB`, and one test tells that no enemy
+  stands there, which is the usual answer (`genc.asm`).
+- A slot that is empty at the root stays empty in the whole search. Its copy in every loop over the pieces starts with a branch to the next
+  copy. The exchange looks for pawns on the board, two squares, and the threat test does not count them, so both pass their slots over in
+  the same way (`init.asm`, HEADS). On the HD6309 this took the place of loading four squares at once by LDQ.
+- The test whether a move uncovers its own king starts from the step that the kings' lines have given already, and ends at the first own piece
+  (`quick.asm`, ONLINE).
+- One table says what a capture risks, by victim and attacker (`search.asm`, QRISK).
+- The start of a quiescence node is done in place where its parent has no depth left. If it stands pat, no score is handed back, because
+  nobody needs it (`search.asm`, PLYO). The quiescence makes its captures, picks them and scores its children in place as well.
+- The work at the root lies behind the program at $E000, which made the room for all this.
 
 Tried and taken out again: a side far below alpha lists only the captures of the few pieces that can still help. It saved 0.4 %.
 
@@ -235,10 +249,10 @@ works in every node or every move; the other places are named.
 
 | Feature | Place in the engine | MC6809 | HD6309 | Verdict of the count | In the code now |
 |---|---|---:|---:|---|---|
-| Native mode | always on, from the first instruction | 2,883 a node, measured | 2,533 with the same code, measured | search; the largest single gain | in use |
+| Native mode | always on, from the first instruction | 2,677 a node, measured | 2,351 with the same code, measured | search; the largest single gain | in use |
 | E and F | slot and victim in make and unmake, as index registers (`E,X`) beside A and B | 59; 61 | 50; 43 | search | in use |
 | W | the move list's write pointer (`STD ,W++`, 6 clocks where Y takes 7), which leaves U for the piece list | 59 a capture stored | 31 | search | in use: both fast generators, make, the root's snapshot |
-| Q, LDQ, STQ | table entries: store, read a hit | 43; 33 | 33; 26 | search | in use: the list's four cells, the step to the next move, the squares of four pieces by one load in exchange and threats (8 clocks for 16) |
+| Q, LDQ, STQ | table entries: store, read a hit | 43; 33 | 33; 26 | search | in use: the list's four cells, the step to the next move. Four pieces' squares by one load in exchange and threats (8 clocks for 16) were in use in 2026.1; passing over empty slots saves more |
 | LDQ as a test | four squares of a rank empty at once: rooks on open ranks, castling | 18 | 12 | search; 8 a square otherwise | not used: the generators look at a line's first square, which is rarely empty enough for four |
 | V as a constant | alpha at the full-width node, compared by `CMPR V,D` | 10 | 7 (8 from the page) | search, 1 clock a compare; V is set again on return | not used: 1 clock a compare |
 | V through reset | V is not $FFFF: the machine was reset, not switched on; the game in memory is offered again | a marker in memory, which can lie | 4 + 3 | start; the search never leaves $FFFF in V | in use: after RESET the game goes on only if V still has its mark, beside the mark and the sum in memory |

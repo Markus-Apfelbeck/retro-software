@@ -13,6 +13,7 @@ DIRS	!byte $01,$ff,$10,$f0		; rook (MOVEX, 1977)
 ;  KNOFF: the 8 knight steps (+33, +31, +18, +14 and their negatives), 0-ended; DIRS + 9, so "ldy #KNOFF-DIRS"
 ;  indexes it from DIRS.
 KNOFF	!byte $21,$1f,$12,$0e,$f2,$ee,$e1,$df,0
+!if (FMAT & TABREL) = 0 {	; (LEO VIII, FMAT: no piece-square tables in the match form)
 ; per piece type: table offset, page, material (2); the 8080's pages 21H/22H are PST/PSTK here
 ; PSTIX: 4 bytes per piece code 0-7 (index = 4 x code): the table's offset within its page, the page, the
 ; material value (lo, hi). Two tables share a page: the 0x88 board uses columns 0-7 of each 16-byte row, the
@@ -27,6 +28,7 @@ PSTIX
 	!byte $80,>PST,<VALB,>VALB
 	!byte $88,>PST,<VALR,>VALR
 	!byte $00,>PSTK,<VALQ,>VALQ
+}
 ;  (LEO I) CRTAB, the castling-rights masks by square, became CR1/CR8 next to MAKE in engine.a.
 ;  SETUP: the white start position as (piece code, square) pairs in slot order: K e1 (slot 0), Q d1, R a1, R h1,
 ;  B c1, B f1, N b1, N g1, then the pawns a2-h2. NEWPOS gives black the same with bit 3 set and the rank mirrored

@@ -53,6 +53,31 @@ TTK1C	= $9800
 TTK1D	= $9c00
 VTAB2	= $5900		; (LEO VII.4) the difference table where the forms have it: the code needs the room below $5900
 }
+!if (LV >= 80) & (MACH = 1) {	; (LEO VIII on the C128) speed, the same trees, as in the C64's match form
+FZP3	= 1		; four cells more in zero page (vars.a)
+FKNL	= 1		; the knights' loops
+FNSTK	= 1		; the null move's saved cells on the stack
+FGU	= 16		; GEN's captures-only slots as 16 copies
+FRCT	= 2		; LEO VII's piece tables are still made at the root and read by nothing: the program holds the engine
+			; of its 2,000 test games byte for byte
+; the speed steps after LEO VIII's match form (engine.a and nnet.a name each): the same trees in less time
+!ifndef FSCN { FSCN = 1 }
+!ifndef FXPL { FXPL = 1 }
+!ifndef FMKA { FMKA = 1 }
+!ifndef FEVD { FEVD = 1 }
+!ifndef FEGP { FEGP = 1 }
+!ifndef FKQ5 { FKQ5 = 1 }
+!ifndef FHIC { FHIC = 1 }
+!ifndef FSWP { FSWP = 1 }
+!ifndef FLRI { FLRI = 1 }
+!ifndef FSLI { FSLI = 1 }
+!ifndef FMIL { FMIL = 1 }
+!ifndef FSTQ { FSTQ = 1 }
+!ifndef FPQ7 { FPQ7 = 1 }
+!ifndef FEGJ { FEGJ = 1 }
+!ifndef FCMS { FCMS = 1 }
+!ifndef FGTS { FGTS = 1 }
+}
 !source "engine/vars.a"
 !if COREBASIC {
 !source "engine/sanzp.a"

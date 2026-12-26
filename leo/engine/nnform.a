@@ -1,0 +1,27 @@
+; nnform.a (LEO VIII, NNFORM): the network's tables in the C64's match form, behind the program's own load image, so that
+; the file is loaded up to $B7FF. What lies at its own place needs no copy: only the six pieces for $8000-$8BFF, where the
+; load image's tail lies first, are stored in the hash table's pages and copied by MAIN (program/start.a) once the image
+; is used up. $9180-$91FF is free.
+!source "engine/nnwt.a"
+!if * > $9100 { !error "NNFORM: the old load image runs into the network" }
+	* = $9100
+	+nnrows
+	* = $9200
+	+nnramp
+	* = NNW3
+	+nnw3
+	+nnw9
+	+nnw4
+	+nnw10
+	+nnw5
+	+nnw11
+!if * > $ac00 { !error "NNFORM: the men's tables run into the load pages" }
+	* = $ac00
+NNLD	+nnw0
+	+nnw6
+	+nnw1
+	+nnw7
+	+nnw2
+	+nnw8
+NNLDE
+!if (NNLDE - NNLD != $c00) | (NNW0 != $8000) | (NNW8 != $8a00) | (NNW3 != $9c00) | (NNW11 != $a600) { !error "NNFORM: MAIN copies twelve pages to $8000" }

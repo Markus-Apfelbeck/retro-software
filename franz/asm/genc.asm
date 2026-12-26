@@ -27,7 +27,8 @@ STORE   MACRO
         SUBB \1
         PSHS B
         TFR A,B
-        LDA <GFROM
+        LDA <GPTR+1             ; from: the board lies within one page
+        SUBA #BRD&255
         STD ,U++
         LDX <GPTR
         ENDIF
@@ -89,7 +90,9 @@ GC0     STS >SAVES
 COPYSLOT MACRO
 CJ\1    LDB >PL+FIRST+\1        ; (a pawn's copy: BRA to its own part instead)
         BMI .n\@
+        IF H6309
         STB <GFROM
+        ENDIF
         LDX #BRD
         ABX
         IF H6309
@@ -100,19 +103,16 @@ CJ\1    LDB >PL+FIRST+\1        ; (a pawn's copy: BRA to its own part instead)
         ENDIF
         JMP >GRET               ; (operand written by PATCHG)
 .p\@    LDB >PL+FIRST+\1        ; a pawn: its two captures are looked at in place
-        BMI .n\@
         LDX #BRD
         ABX
         CMPB #RANK7
         IF UP>0
-        BHS .c\@                ; before its last rank it may queen
+        BHS .c\@                ; before its last rank it may queen; a captured one, $80, goes the same way
         ELSE
-        BLO .c\@
+        BLT .c\@
         ENDIF
-        LDA UP-1,X
-        BITA #ENEMY
-        BNE .c\@
-        LDA UP+1,X
+        LDA UP-1,X              ; both in one test: their colour bits together
+        ORA UP+1,X
         BITA #ENEMY
         BEQ .n\@
 .c\@    STB <GFROM
@@ -153,7 +153,7 @@ CSIZE   EQU CJ1-CJ0
         IF H6309                ; where the copy's jump lies
 CJMP    EQU 3+2+2+3+1+3
         ELSE
-CJMP    EQU 3+2+2+3+1+2+4
+CJMP    EQU 3+2+3+1+2+4
         ENDIF
 COPER   EQU CJ0+CJMP+1          ; the first copy's operand
 
@@ -162,13 +162,15 @@ CPAWN   LDB <GFROM
         IF UP>0
         BHS CPROMO
         ELSE
-        BLO CPROMO
+        BLT CPROMO
         ENDIF
         PROBE1 UP-1,#1
         PROBE1 UP+1,#1
         BACK
 ; a pawn before its last rank: the general generator, with the real stack
-CPROMO  STS <SEND
+CPROMO  TSTB
+        BMI CPR2                ; captured
+        STS <SEND
         LDS >SAVES
         LDB ,X
         STB <GSLOT
@@ -194,18 +196,41 @@ CPR1    EQU *
         ENDIF
         STS >SAVES
         LDS <SEND
-        BACK
+CPR2    BACK
 
-CKNIGHT PROBE1 33,#2
+; A knight's or a king's squares seldom hold an enemy: four or eight are asked at once, by their colour bits together.
+CKNIGHT LDB 33,X
+        ORB 31,X
+        ORB 18,X
+        ORB 14,X
+        BITB #ENEMY
+        BEQ CKN1
+        PROBE1 33,#2
         PROBE1 31,#2
         PROBE1 18,#2
         PROBE1 14,#2
+CKN1    LDB -14,X
+        ORB -18,X
+        ORB -31,X
+        ORB -33,X
+        BITB #ENEMY
+        BEQ CKN2
         PROBE1 -14,#2
         PROBE1 -18,#2
         PROBE1 -31,#2
         PROBE1 -33,#2
-        BACK
-CKING   PROBE1 1,#3
+CKN2    BACK
+CKING   LDB 1,X
+        ORB -1,X
+        ORB 16,X
+        ORB -16,X
+        ORB 17,X
+        ORB 15,X
+        ORB -17,X
+        ORB -15,X
+        BITB #ENEMY
+        BEQ CKN2
+        PROBE1 1,#3
         PROBE1 -1,#3
         PROBE1 16,#3
         PROBE1 -16,#3

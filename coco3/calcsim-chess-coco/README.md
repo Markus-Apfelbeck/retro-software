@@ -1,4 +1,4 @@
-# CalcSim Chess CoCo 2026.1
+# CalcSim Chess CoCo 2026.2
 
 A chess program for the Tandy Color Computer 3 with 128 KB or more. It shows a board of 320 x 192 pixels in 16 colours, both clocks, the
 list of moves, and what its engine has found. Moves are typed. It comes as a disk that serves every Color Computer 3, and as
@@ -55,9 +55,9 @@ The program asks the machine whether an RGB monitor is plugged in and chooses it
 
 | File | What |
 |---|---|
-| `../images/calcsim-chess-coco-2026.1.dsk` | the disk, 35 tracks, for either processor |
-| `../images/calcsim-chess-coco-2026.1-68b09e.rom` | the cartridge file for the machine as sold, 32 KB |
-| `../images/calcsim-chess-coco-2026.1-hd6309.rom` | the cartridge file for a machine with an HD6309, 32 KB |
+| `../images/calcsim-chess-coco-2026.2.dsk` | the disk, 35 tracks, for either processor |
+| `../images/calcsim-chess-coco-2026.2-68b09e.rom` | the cartridge file for the machine as sold, 32 KB |
+| `../images/calcsim-chess-coco-2026.2-hd6309.rom` | the cartridge file for a machine with an HD6309, 32 KB |
 
 Their SHA-256 are in `../images/SHA256SUMS`.
 
@@ -67,10 +67,10 @@ Measured on the project's processor models without video, 150 middle-game positi
 
 | | Clocks a node | Nodes a second at 1.79 MHz |
 |---|---:|---:|
-| 68B09E | 2,883 | 621 |
-| HD6309 | 2,435 | 735 |
+| 68B09E | 2,677 | 669 |
+| HD6309 | 2,274 | 787 |
 
-These are speeds, not playing strength. No figure for its strength exists yet.
+2026.1 took 2,883 and 2,435 clocks for the same nodes. These are speeds, not playing strength. No figure for its strength exists yet.
 
 ## What it does not have
 
@@ -87,7 +87,7 @@ On the emulated machine with 128 KB, on both processors, from the disk and from 
   sides, en passant, the four promotions; every move, end and final position compared with the engine's reference in C
 - whole games of Franz against itself, to the end
 - RESET in the middle of a game; sounds; the colours for both kinds of display
-- games saved and loaded, also from one processor to the other; a full disk, a damaged game, an empty drive
+- games saved and loaded, also from one processor to the other and up to 200 half-moves long; a full disk, a damaged game, an empty drive
 - on the HD6309, an undefined instruction and a division by zero: the processor's trap leads back to the program
 - with 512 KB: a whole game and saving
 

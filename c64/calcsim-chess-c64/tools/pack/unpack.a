@@ -1,0 +1,180 @@
+; unpack.a: the program file with its unpacker (the coding: c64pack.c). Loaded and started like the program itself: LOAD, RUN,
+; or a jump to $080D from another loader. PARAMS.a and STREAM.bin come from c64pack.
+;
+; 1. The stream moves up, so that it ends below TOP ($CF00); the unpacker moves to TOP.
+; 2. The unpacker writes the program from LOADAT upward. BASIC's ROM is out, since the program reaches $B7FF; the KERNAL's ROM and the
+;    I/O chips stay, and so do the interrupts: they never see a changed vector. The screen is not touched: what stood there stays.
+; 3. BASIC's ROM is back, and the program starts at $080D as after RUN.
+;
+; Used: $0002, $F7-$FE (free for programs), $C000-$CFFF and the program's own memory. Nothing else is written.
+
+	!source "PARAMS.a"
+	* = $0801
+	!word +, 2026		; 2026 SYS2061, the program's own line
+	!byte $9e
+	!text "2061", 0
++	!word 0
+
+BITS	= $02			; the bits still to come, a 1 behind the last
+SRC	= $f7			; the stream
+DST	= $f9			; the next byte of the program
+REF	= $fb			; what is copied; before that, the distance
+LEN	= $fd			; a copy's length, 0 = 256
+CNT	= $fe
+START	= $080d
+
+	ldx #UEND - UNPACK - 1	; ($080D) the unpacker to TOP (at most 256 bytes)
+-	lda ULOAD, x
+	sta UNPACK, x
+	dex
+	cpx #$ff
+	bne -
+	lda #<(STREAM + 256 * (PAGES - 1))
+	sta SRC
+	lda #>(STREAM + 256 * (PAGES - 1))
+	sta SRC+1
+	lda #0
+	sta DST
+	lda #>TOP - 1
+	sta DST+1
+	ldx #PAGES
+	ldy #0			; the last page first, each from its end: source and target may overlap
+-	dey
+	lda (SRC), y
+	sta (DST), y
+	tya
+	bne -
+	dec SRC+1
+	dec DST+1
+	dex
+	bne -
+	inc DST+1		; DST = the stream's first page
+	lda DST+1
+	sta SRC+1
+	stx SRC
+	jmp UNPACK		; (X = 0, Y = 0)
+
+ULOAD
+!pseudopc TOP {
+UNPACK
+	lda #<LOADAT		; (Y = 0 from here on, but for the copy)
+	sta DST
+	lda #>LOADAT
+	sta DST+1
+	lda #$80
+	sta BITS		; no bit yet
+	lda $01
+	and #$fe
+	sta $01			; RAM at $A000-$BFFF
+
+!macro bit {			; C = the next bit. Keeps X and Y, clobbers A
+	asl BITS
+	bne +
+	jsr FILL
++
+}
+
+NEXT	+bit
+	bcc COPY
+	lda (SRC), y		; a byte
+	inc SRC
+	bne +
+	inc SRC+1
++	sta (DST), y
+	inc DST
+	bne NEXT
+	inc DST+1
+	bne NEXT		; (always)
+
+COPY	ldx #1			; the length less one: from 1 upward, "1 b" appends b, "0" ends
+	stx LEN
+-	+bit
+	bcc +
+	+bit
+	rol LEN
+	bcc -
+	lda $01			; above 255: the end
+	ora #1
+	sta $01
+	jmp START
++	ldx #0
+	stx REF
+	stx REF+1
+	lda LEN
+	cmp #2			; C: three bytes or more, the second four classes
+	bcc +
+	ldx #1
++	inc LEN
+	jsr CLASS		; X = 2 X + the next bit
+	jsr CLASS
+	lda WIDTH, x
+	beq ++			; no further bits
+	cmp #8
+	php			; (C: a whole byte follows)
+	and #7			; (widths up to 15)
+	beq +
+	sta CNT
+-	+bit
+	rol REF
+	dec CNT
+	bne -
++	plp
+	bcc ++
+	lda REF
+	sta REF+1
+	lda (SRC), y
+	inc SRC
+	bne +
+	inc SRC+1
++	sta REF
+++	clc			; the distance = these bits + the class's base; the source = DST - distance
+	lda REF
+	adc BASELO, x
+	sta REF
+	lda REF+1
+	adc BASEHI, x
+	sta REF+1
+	sec
+	lda DST
+	sbc REF
+	sta REF
+	lda DST+1
+	sbc REF+1
+	sta REF+1
+-	lda (REF), y
+	sta (DST), y
+	iny
+	cpy LEN
+	bne -
+	tya			; (0 after 256 bytes)
+	beq +
+	clc
+	adc DST
+	sta DST
+	ldy #0
+	bcc JNEXT
++	inc DST+1
+JNEXT	jmp NEXT
+
+CLASS	+bit
+	txa
+	rol
+	tax
+	rts
+
+FILL	lda (SRC), y		; (C = 1, the mark that was shifted out: it goes in behind the new bits)
+	inc SRC
+	bne +
+	inc SRC+1
++	rol
+	sta BITS
+	rts
+
+WIDTH	+widths
+BASELO	+baselo
+BASEHI	+basehi
+UEND
+}
+!if TOP - 256 * PAGES < ULOAD { !error "the moved stream would lie over the code that moves it" }
+!if UEND - UNPACK > 256 { !error "the unpacker exceeds a page" }
+STREAM	!bin "STREAM.bin"

@@ -1,6 +1,8 @@
-# The products of build.sh besides the disk pinned in c128/images/SHA256SUMS (sha256, file in build/). chess128-co.prg
-# is LEO's C128 core at LEO VII.2, the same bytes as ../../leo/engine/SIGNATURES's core-c128-vii2.prg.
-013a27cc24dee35d8dfa0a9ab0b36bffdcb377fb7520224fe1644f08a40dafdd  chess128-co.prg
-a5b500ba9e896ff93ff42f73b01f3cd993eb81942eeeaf3d59aa42f24caf3cf3  chess128-sh.prg
-24a3dbf7fa9aab0a70e308eb98f363190df14da1fa26cfc050e15ea3e15e96db  chess128-ldr.prg
-e816960eff95dc60d73bebaef712b0321cddadeb030181d9166f67433213a73b  boot128.bin
+# The products of build.sh besides the disk pinned in c128/images/SHA256SUMS (sha256, file in build/), release 2026.3: the engine LEO VIII
+# with its weights, the shell, the stream packed from both, its unpacker and the loader's two forms.
+21bd4c9d6eae7822c6f9b776e45f822ec6d38226d970902d27f529a51e506992  chess128-co.prg
+3fdade6ab392f441b11779c1fcc007d6dbbec1fd07c50a4a0aa0439fb17c1650  chess128-sh.prg
+5a9d63287808fe26b3ea73b43e983950ac675ddab396a8916d16ede6b36855fe  chess128-packed.prg
+738b81466c2cbb7ba94e90a958b694b3a93f8ff6d931a5b03dd6dbfd81539c7c  chess128-up.prg
+8b42f3076a046cfbd19b400276f6d1443e4535015dbfb7a121cb201323ad410e  chess128-ldr.prg
+ce66f397c7d791acfc74688d7985dac90da9b2753e289caa8562efea0cd4553b  boot128.bin

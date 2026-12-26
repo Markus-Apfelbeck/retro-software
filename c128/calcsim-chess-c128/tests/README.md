@@ -1,12 +1,26 @@
 # CalcSim Chess C128: the checks
 
+## 2026.3
+
+| Check | Result |
+|---|---|
+| power-on with the disk in drive 8, PAL and NTSC; a disk without the boot sector: `LOAD"CHESS128",8`, `RUN` (PAL) | the board |
+| level 7 after 1.e4, PAL and NTSC | 5,472 nodes, as the engine alone; 678 ticks of 1/60 s = 11.30 s against 11.251 s |
+| SPACE while the program thinks, then a move typed | the move is taken; 2026.2 refuses it (the test's control) |
+| the program against itself, four games to the mate | 569 plies, all legal |
+| the board after each of 167 positions, all take-backs, PAL and NTSC | no square wrong |
+| other contents of the RAM at power-on, PAL and NTSC | the runs are equal, and every read of a byte that nothing has written is explained |
+| 302 screens against 2026.2's, outside the version line and the clocks | 301 equal; one was caught in the middle of drawing, the next picture is equal |
+
+The match against 2026.2 stands in `../CHANGELOG.md`. The figures below are those of 2026.2 and 2026.1.
+
 The checks ran in the project's test harness and in the museum's C128 (calcsim-native's c128 machine, driven
 headless); this folder keeps what a build can check without either: `expected/builds.sha256`, the products of
-`build.sh` besides the disk (which `../../images/SHA256SUMS` pins).
+`build.sh` besides the disk, and `builds-2026.2.sha256`, `builds-2026.1.sha256` for the earlier releases (the disks `../../images/SHA256SUMS` pins).
 
 ## The engine
 
-`chess128-co.prg` is LEO's C128 core at LEO VII.2, `../../../leo/engine/cores/c128.a`, the same bytes as
+2026.2's `chess128-co.prg` is LEO's C128 core at LEO VII.2, `../../../leo/engine/cores/c128.a`, the same bytes as
 `core-c128-vii2.prg` in `../../../leo/engine/SIGNATURES`, where its node counts on the gate sets stand (36 positions and
 1,000 game positions at depth 4: 90,872 and 2,573,857 nodes; 2026.1's `core-c128.prg`: 90,843 and 2,576,135).
 On the 36 positions at depth 5 it searches 239,486 nodes in 483.3 machine seconds. 2026.1's engine searched 239,489

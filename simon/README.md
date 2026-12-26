@@ -4,7 +4,7 @@ Simon is a small chess engine in portable C for devices with little memory and n
 first target is the ESP32 inside a robotic chess board: one core at 240 MHz and one block of about 108 KB of memory.
 It implements the engine interface of the OpenPhantom firmware, `include/openphantom_engine.h`.
 
-**Status: version 0.5, in development.** The rules, the search, the levels, the settings, the opening book, chess clocks
+**Status: version 0.6, in development.** The rules, the search, the levels, the settings, the opening book, chess clocks
 and thinking on the person's time work.
 Changes to the interface are additive or named in [`CHANGELOG.md`](CHANGELOG.md).
 

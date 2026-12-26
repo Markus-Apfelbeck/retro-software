@@ -2590,6 +2590,7 @@ EPK2V   EQU     EPK2
 EPK2V   EQU     8                       ; (LEO III: -DEPK2=2)
         ENDIF
         ASSERT  6 * EPK1V + 14 * EPK2V < 256
+        MACRO   MUEVB
 MUEV:   ld      h,EPCNH
         ld      l,EPCNL+1               ; white's pawns
         ld      a,(hl)
@@ -2654,6 +2655,8 @@ MUEV:   ld      h,EPCNH
         ret     nc
         dec     d
         ret
+        ENDM
+        MACRO   MUMATB
 ; MUMAT: A = 3 (N + B) + 5 R + 9 Q of the colour whose counts start at L
 ; (EPCNL or EPCNL + 8; H = EPCNH). 8 bits: the counts are small. Clobbers B, L.
 MUMAT:  inc     l
@@ -2708,6 +2711,8 @@ MUCAN:  ld      a,l
         ret     z
 .cy:    scf
         ret
+        ENDM
+        MACRO   MUBONB
 ; MUBON: A = the mop-up bonus for the weak king on square A (0x88) and the
 ; strong king on square B: MUT1[centre distance] + MUT2[the kings' distance].
 ; Clobbers B, C, H, L.
@@ -2782,6 +2787,12 @@ MUT2:
         DUP     15, I
         DB      ((14 - I) * EPK2V) & 0FFh
         EDUP
+        ENDM
+        IF !FNOV                        ; (FNOV: in ovl.asm)
+        MUEVB
+        MUMATB
+        MUBONB
+        ENDIF
         ENDIF
 
 ;------------------------------------------------------------------------------

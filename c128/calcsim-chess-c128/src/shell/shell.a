@@ -1,4 +1,4 @@
-; CalcSim Chess C128 2026.2: the 80-column shell. MIT, see LICENSE.
+; CalcSim Chess C128 2026.3: the 80-column shell. MIT, see LICENSE.
 ;
 ; The machine: a Commodore 128 in C128 mode, the 8502 at 2 MHz all the time, the 80-column VDC (8563/8568) as the
 ; display, MMU bank 0 with all RAM and the I/O block on (CR = $3E). The engine (src/chess128-core.a: LEO's C128
@@ -24,19 +24,34 @@
 ;
 ; Assembled with ACME 0.97 after the core: the core's symbol list is sourced, so every engine address comes from the
 ; core build that is loaded beside this shell (build.sh). The list also carries LV, the engine's version: beside a core at
-; LV 71 this source gives release 2026.1 byte for byte, so that its image stays reproducible (build.sh checks it).
+; LV 71 this source gives release 2026.1 byte for byte and at LV 72 release 2026.2, so that their images stay
+; reproducible (build.sh checks them).
 !cpu 6502
 !source "build/core.sym"		; (build.sh: the chosen core's symbol list)
 
+; An engine with a network (LEO VIII) keeps its weights in the RAM behind the I/O block (TTCRA $3F): each call then goes
+; through macro eng, which switches the block off before and on after; LCRA and LCRC take the value from PCRA and PCRC, so
+; no register and no flag changes, and an interrupt saves and restores the configuration as it does for the table's windows.
+!ifdef TTCRA { ENGRAM = TTCRA != $3e } else { ENGRAM = 0 }
+!ifdef ZGKR { ENGRING = ZGKR * ZGKST } else { ENGRING = 0 }
+NNFILE	= $5800			; the weights in bank 1, as the engine's file brings them
+!if ENGRAM { !if CODEEND > NNFILE { !error "the engine reaches the weights' pages in its file" } }
+!macro eng .x {
+!if ENGRAM { sta $ff01 }
+	jsr .x
+!if ENGRAM { sta $ff03 }
+}
+
 ; ---------------------------------------------------------------- hardware
 CR	= $ff00			; the MMU's configuration register (every C128-mode configuration)
-RCR	= $d506			; the MMU's RAM configuration register (common RAM)
+MMURCR	= $d506			; the MMU's RAM configuration register (common RAM)
 VDCA	= $d600			; the VDC's address/status register
 VDCD	= $d601			; the VDC's data register
 CIA1	= $dc00
 CIA2	= $dd00
 VIC	= $d000
 CRALL0	= $3e			; bank 0, RAM everywhere, I/O on
+!if ENGRAM { CRCOPY = $3f } else { CRCOPY = CRALL0 }
 CRALL1	= $7e			; the same with bank 1
 
 ; ---------------------------------------------------------------- the shell's zero page ($90-$D9, zp.shell)
@@ -121,7 +136,7 @@ SHSTART	sei
 ; code and the buffer stay visible while CR selects bank 1); then the books, when the core has them (CHESS128.BK, loaded
 ; to bank 1 at their own address); then RCR back to the KERNAL's $04
 	lda #$0a
-	sta RCR
+	sta MMURCR
 	lda #0
 	sta ZS
 	lda #$08
@@ -135,7 +150,7 @@ SHSTART	sei
 	sta CPBUF,y
 	iny
 	bne -
-	lda #CRALL0
+	lda #CRCOPY		; bank 0, with the RAM behind the I/O block when the weights go there
 	sta CR
 -	lda CPBUF,y
 	sta (ZS),y
@@ -157,8 +172,39 @@ SHSTART	sei
 !if <BOOKW { !error "the books must start on a page" }
 !if BOOKW <= CODEEND { !error "the books must lie above the code" }
 }
+!if ENGRAM {
+; the weights: 24 pages behind the core in its file (NNFILE, ../chess128-core.a), to the places the engine reads them at
+	ldx #0
+.wp	lda #CRALL1
+	sta CR
+	txa
+	clc
+	adc #>NNFILE
+	sta ZS+1
+	ldy #0
+-	lda (ZS),y
+	sta CPBUF,y
+	iny
+	bne -
+	lda #CRCOPY
+	sta CR
+	lda .wt,x
+	sta ZS+1
+-	lda CPBUF,y
+	sta (ZS),y
+	iny
+	bne -
+	inx
+	cpx #24
+	bne .wp
+	lda #CRALL0
+	sta CR
+	bne .wx
+.wt	!byte $d0, $d1, $d2, $d3, $d4, $d5, $d6, $d7, $dc, $dd, $de, $df, $b0, $b1, $b2, $b3, $b4, $b5, $b6, $b7, $b8, $b9, $ba, $bb
+.wx
+}
 	lda #$04
-	sta RCR
+	sta MMURCR
 ; the machine: no KERNAL interrupt, CIA 1 timer A at 60 Hz, the keyboard's lines, the VIC blanked, 2 MHz
 	lda #$7f
 	sta CIA1+$0d
@@ -238,13 +284,20 @@ SHSTART	sei
 	sta COMP		; the visitor plays White
 	lda #1
 	sta COMP+1
+!if ENGRAM {
+	lda #CRALL0		; PCRC = $3E: a store to LCRC selects the I/O block, whatever the register holds (macro eng)
+	sta $d503
+}
 	jsr INITT		; the engine's tables (once; NEWPOS starts each game)
+!if ENGRAM {
+	sta $ff03		; (INITT leaves the MMU as the engine wants it)
+}
 ; ---------------------------------------------------------------- a new game
 !zone newgame
 NEWGAME	ldx #$ff
 	txs
 	cli
-	jsr NEWPOS
+	+eng NEWPOS
 	jsr SETLEV
 	lda #0
 	sta OVER
@@ -302,7 +355,7 @@ OVERWT	lda #0
 ; ---------------------------------------------------------------- the end of the game (as the harness decides it)
 ; ENDCHK: GENLEG (the legal moves at MVSTK..MVHI, INCHK); OVER = the end's message number, or 0. MSG = the status.
 !zone endchk
-ENDCHK	jsr GENLEG
+ENDCHK	+eng GENLEG
 	lda MVHI
 	cmp #<MVSTK
 	bne .some
@@ -332,7 +385,7 @@ ENDCHK	jsr GENLEG
 	bcc +
 	lda #M_FIFTY
 	bne .end
-+	jsr INSUF		; Z: neither side can mate
++	+eng INSUF		; Z: neither side can mate
 	bne +
 	lda #M_MATER
 	bne .end
@@ -368,6 +421,7 @@ REPS3	lda #0
 	lda HMC
 	sta ZD			; plies still reachable
 	lda NPLY
+!if ENGRING = $80 { and #$7f }
 	sta ZW
 	lda NPLY+1
 	sta ZA
@@ -376,6 +430,33 @@ REPS3	lda #0
 	bcc .rno
 	sbc #2
 	sta ZD
+;	(ENGRING: LEO VIII keeps the last 256 or 128 positions, planes of $100 or $80 bytes; HMC is below 100 here)
+!if ENGRING {
+	lda ZW			; the ply 2 back, in the ring
+	sec
+	sbc #2
+!if ENGRING = $80 { and #$7f }
+	sta ZW
+	lda #>ZGK
+	sta ZW+1
+	ldx #0
+	ldy #0
+.r2	lda (ZW),y
+	cmp ZK,x
+	bne .r1
+	inx
+	cpx #4
+	beq .r3
+!if ENGRING = $80 {
+	tya
+	eor #$80
+	tay
+	bmi .r2			; two planes a page
+}
+	inc ZW+1
+	bne .r2			; (always)
+.r3
+} else {
 	lda ZW			; the ply 2 back
 	sec
 	sbc #2
@@ -396,6 +477,7 @@ REPS3	lda #0
 	inx
 	cpx #4
 	bne .r2
+}
 	inc ZC
 	lda ZC
 	cmp #2
@@ -427,7 +509,7 @@ PROGMV	lda #M_THINK
 	lda #1
 	sta INTHINK
 	cli
-	jsr THINK
+	+eng THINK
 	sei
 	lda #0
 	sta INTHINK
@@ -456,7 +538,7 @@ PROGMV	lda #M_THINK
 	sta SHOWN
 ; the move in the legal list: from and to; the promotion piece only when a pawn reaches the last rank (the harness's
 ; rule in its games)
-	jsr GENLEG
+	+eng GENLEG
 	lda #<MVSTK
 	sta ZM
 	lda #>MVSTK
@@ -581,7 +663,12 @@ VISITMV	lda #0
 	bne +
 	jsr TAKEBK
 	rts
-+	ldx INLEN		; a character of the move
++
+!if LV >= 80 {
+	cmp #' '		; (2026.3) no part of a move: SPACE that ended the program's search stood here as the first character
+	beq .vk			; of the visitor's next move, which was then refused
+}
+	ldx INLEN		; a character of the move
 	cpx #5
 	bcs .vk
 	sta VBUF,x
@@ -591,7 +678,7 @@ VISITMV	lda #0
 ; RETURN: parse, find the move among the legal ones, play it
 .ret	jsr PARSE
 	bcs .bad
-	jsr GENLEG
+	+eng GENLEG
 	lda #<MVSTK
 	sta ZM
 	lda #>MVSTK
@@ -706,7 +793,7 @@ PLAY	ldx #ROWIN		; the input line cleared (the visitor's next move shows it agai
 	sta HLp
 	lda ZM+1
 	sta HLp+1
-	jsr GAMEMV
+	+eng GAMEMV
 	jsr DRAWBRD
 	jsr DRAWLST
 	jsr DRAWSR
@@ -763,7 +850,7 @@ TAKEBK	lda NPLY
 	lda #>TBUF
 	sta ZM+1
 	jsr .tcopy
-	jsr NEWPOS
+	+eng NEWPOS
 	jsr SETLEV
 	lda #$ff
 	sta LASTF
@@ -785,7 +872,7 @@ TAKEBK	lda NPLY
 	sta HLp
 	lda ZM+1
 	sta HLp+1
-	jsr GAMEMV
+	+eng GAMEMV
 	lda ZM
 	clc
 	adc #3
@@ -1457,7 +1544,11 @@ STATIC	!byte 24, 3, COLTEXT
 	!scr "calcsim chess c128", 0
 	!byte 1, PX, COLTEXT
 !if LV >= 72 {
+!if ENGRAM {
+	!scr "2026.3 leo viii nn8", 0
+} else {
 	!scr "2026.2 leo vii.2 2mhz", 0
+}
 } else {
 	!scr "2026.1 leo vii.1 2mhz", 0
 }

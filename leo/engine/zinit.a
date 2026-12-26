@@ -16,11 +16,11 @@ ZINIT	lda #0
 	sta ZK+2
 	lda #$e7
 	sta ZK+3
-	lda #>ZOB		; 16 pages from ZOB, then ZCE's 256 bytes
+!if FZ1 { lda #(>ZTAB) + 1 } else { lda #>ZOB }	; 16 pages from ZOB (FZ1: four from ZTAB's second), then ZCE's 256 bytes
 	sta ZPTR+1
 	ldy #0
 -	jsr ZRND
-!if ZROOM {
+!if ZROOM & (FZ1 = 0) {
 	jsr ZPUT
 } else {
 	sta (ZPTR),y
@@ -29,7 +29,7 @@ ZINIT	lda #0
 	bne -
 	inc ZPTR+1
 	lda ZPTR+1
-	cmp #(>ZOB) + 16
+!if FZ1 { cmp #(>ZTAB) + 5 } else { cmp #(>ZOB) + 16 }
 	bne -
 -	jsr ZRND
 	sta ZCE,y
@@ -57,7 +57,7 @@ ZINIT	lda #0
 	lda ZCE+192+32
 	sta ZSB3+1
 	rts
-!if ZROOM {
+!if ZROOM & (FZ1 = 0) {
 ; ZPUT (ZROOM): the key byte A of the old layout's place (ZPTR),Y to the place it has now. An entry's piece code mod 4 is in
 ; bits 3 and 7 of Y, code / 4 in the page. Codes 0, 4, 8, 12: no piece, the byte is dropped. Codes 1-3 (the plane's first page):
 ; to the dropped entries of the plane's pages 1, 2, 3. The others stay. Keeps Y; clobbers A, X.

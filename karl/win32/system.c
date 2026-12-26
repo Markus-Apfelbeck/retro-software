@@ -1,6 +1,6 @@
 /*
  * system.c -- what Karl's console program asks of its operating system, for Windows NT 4.0: two
- * clocks and the order to move now.
+ * clocks, the order to move now, and the input while it thinks.
  *
  * Only calls that NT 4.0 has. The C library's own gettimeofday() is not used, so that nothing in the program depends on
  * what a later Windows offers. GetTickCount() counts milliseconds and moves with the system's clock interrupt, every
@@ -13,6 +13,7 @@
 #include <signal.h>
 #include <sys/time.h>
 #include <sys/resource.h>
+#include "uci/input.h"
 
 int gettimeofday(struct timeval *t, void *zone)
 {
@@ -76,4 +77,64 @@ int profil(void *buffer, unsigned long size, unsigned long offset, unsigned int 
 {
     (void)buffer, (void)size, (void)offset, (void)scale;
     return -1;
+}
+
+/*
+ * The input. A pipe can be asked how much waits in it, a console cannot be asked for whole lines, and a file never waits: a
+ * thread that reads and waits serves all three. It fills a ring, and the engine takes from it. Each of the two moves only
+ * its own end of the ring, and on the x86 a word is written in one piece, so the ring needs no lock.
+ */
+#define RING 16384              /* a power of two */
+static volatile char ring[RING];
+static volatile LONG written, taken, closed;
+static HANDLE more, room;
+
+static DWORD WINAPI reader(LPVOID unused)
+{
+    HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD n;
+
+    (void)unused;
+    for (;;) {
+        LONG at = written & (RING - 1), space;
+        while ((space = RING - (written - taken)) == 0)
+            WaitForSingleObject(room, 100);
+        if (space > RING - at)
+            space = RING - at;
+        if (!ReadFile(in, (char *)ring + at, (DWORD)space, &n, NULL) || n == 0)
+            break;              /* the other end of the pipe is closed, or the file has ended */
+        written += (LONG)n;
+        SetEvent(more);
+    }
+    closed = 1;
+    SetEvent(more);
+    return 0;
+}
+
+int input_bytes(char *to, int size, int wait)
+{
+    static int started;
+    int n = 0;
+
+    if (!started) {
+        DWORD id;
+        HANDLE thread;
+        started = 1;
+        more = CreateEventA(NULL, FALSE, FALSE, NULL);
+        room = CreateEventA(NULL, FALSE, FALSE, NULL);
+        thread = CreateThread(NULL, 65536, reader, NULL, 0, &id);
+        if (!thread)
+            closed = 1;
+        else
+            CloseHandle(thread);
+    }
+    if (written == taken && !closed && wait)
+        WaitForSingleObject(more, 100);         /* not for ever: Ctrl+Break is only a flag */
+    while (n < size && taken != written)
+        to[n++] = ring[taken++ & (RING - 1)];
+    if (n) {
+        SetEvent(room);
+        return n;
+    }
+    return closed && written == taken ? -1 : 0;
 }

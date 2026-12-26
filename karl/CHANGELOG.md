@@ -1,9 +1,47 @@
 # Karl: changes
 
-A version of Karl names a search, as Willi's do (`../willi/README.md`, "Versions and signatures").
+A version of Karl names a search, as Willi's do (`../willi/README.md`, "Versions and signatures"). The release for Windows NT counts by
+year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
 
-## In development, not released
+## Karl I NN16, in CalcSim Chess Windows NT 2026.1 (25 December 2026)
 
-The starting point: the search of Willi III.3, node for node, as a 32-bit x86 console program for the Pentium Pro
-without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (tested on a Windows of today, not yet on Windows
-NT itself). The UCI name is "Karl", without a version number until the first release.
+The starting point was the search of Willi III.3, node for node, as a 32-bit x86 console program for the Pentium Pro
+without MMX and SSE, for Linux and, as `karl.exe`, for Windows NT 4.0 (first run there on
+23 Dec 2026, on the project's emulated PC). The UCI name is "Karl I NN16"; the number is that of
+the network's sums a side.
+
+- **A window for Windows NT 4.0** (`window/`, `cschess.exe`): board, clocks, move list, eight levels, taking back, both sides or two players, games
+  as PGN, the clipboard. Karl is a process of its own behind it.
+- **Karl listens while it thinks** (`uci/input.c`): `stop` ends a search, `isready` is answered, and `go infinite` thinks until it is
+  asked for its move. The nodes of a search with a limit are the same.
+- **A network evaluates** (`net/`): 768 inputs, 16 sums a side, whole numbers, trained on 200,000 games of Karl against itself with
+  Karl's own scores. Against its own previous version, at equal clocks on the project's own model of the Pentium Pro and
+  not a rating: 5,200 games, score 0.755, +196 Elo [+187, +205]; planned as at most 20,000 pairs and decided at the first look.
+  Against Willi III.2 with twice the nodes it scored 1,476
+  points of 2,000, the version before it 1,025. Karl now searches a tree of its own: `bench 8` 326,720 nodes, signature 32104137. `make NET=` builds
+  the evaluation before it, with Willi III.3's nodes. The UCI options of the terms that the network replaced are gone.
+- **Won endings against a bare king are won.** Played from 719 positions with the pawn on the seventh rank, at 30,000 nodes a move, two ended
+  in a draw by the fifty-move rule: Karl's own evaluation, which it keeps for a bare king, put the pawn above the queen
+  and hardly asked the king to come nearer. Both are changed (`net/net.c`), and `tests/endings.py` plays such endings. Of
+  the 24 bench lines only two that search far more nodes than the program does by itself meet a bare king and change.
+- **Own sources.** The C, the UCI program and the tests are in this folder; Willi's 68000 routines and the settings for
+  other machines are left out. The same nodes.
+- **Assembly for the Pentium Pro** (`p6/`): the exchange evaluation, the test for attacked pieces, the attack test, the
+  captures and the move generator, make and unmake, the tests for checks and legality, the evaluation's common
+  way. The same nodes. Each routine has its C twin beside it in a check build, and faults planted in it are found.
+- **Piece lists by kind.** A word a kind holds the list slots of its pieces, so that captures, pawns and threatened
+  pieces are gone through kind by kind. The order inside a kind is the old one, and the nodes are the same.
+- **The quiescence search's next capture** is looked for when it is wanted, without jumps, instead of sorting them all
+  first. The same order and nodes.
+- **The quiescence search in assembly** (`p6/qsearch.S`), with its probe and store of the hash table, and the legality of a
+  move out of check. The table's entry is asked for before the network's step, whose time covers the wait for memory.
+  5 % fewer clocks a node on both models; the same nodes, compared one by one.
+- **The main search's choice of moves.** The quiet moves are put in order in assembly (`p6/picker.S`), each as one word of
+  score and place; the search is compiled a second time with the build's own options as constants; a capture's exchange
+  is calculated when its turn comes, not for all of them first. 11 % fewer clocks a node on both models; the
+  same nodes with every option.
+- **C arranged for the Pentium Pro.** The pawn table keeps the king shield and the kings' distances to passed pawns for
+  the kings that asked last; pawns are gathered as sets of ranks; the rook and bishop-pair terms are computed without
+  branches; one table tells which piece reaches the king. The same values and nodes.
+- **A clock model** (`tools/p6sim.c`), after Intel's optimisation manual and published measurements. It shows where time
+  goes and compares versions of a routine; it has not been compared with a real Pentium Pro.

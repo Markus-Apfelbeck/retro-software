@@ -5,21 +5,21 @@
  * place of the hand-set one.
  * Centipawns and plies where nothing else is said. Our own code, MIT licence.
  */
-TUNE2(T_RFP, 80, 42)        /* reverse futility: margin a ply (DeepRFP) */
+TUNE2(T_RFP, 80, 46)        /* reverse futility: margin a ply (DeepRFP) */
 TUNE(T_RFPD, 6)         /* ... its reach */
-TUNE2(T_FUT1, 150, 50)      /* futility: margin one ply from the horizon */
-TUNE2(T_FUT2, 350, 230)      /* ... two plies */
+TUNE2(T_FUT1, 150, 26)      /* futility: margin one ply from the horizon */
+TUNE2(T_FUT2, 350, 240)      /* ... two plies */
 TUNE(T_FUT3, 0)         /* ... three plies (0: none) */
-TUNE2(T_LMP1, 3, 7)        /* late-move pruning: moves searched one ply from the horizon */
-TUNE2(T_LMP2, 5, 8)        /* ... two plies */
-TUNE2(T_LMP3, 8, 9)        /* ... three plies */
-TUNE(T_LMP4, 0)         /* ... four plies (0: none) */
-TUNE2(T_LMPG, 8, 5)        /* GradedThreats: the count's factor under a static threat, in quarters */
+TUNE2(T_LMP1, 3, 8)        /* late-move pruning: moves searched one ply from the horizon */
+TUNE2(T_LMP2, 5, 6)        /* ... two plies */
+TUNE2(T_LMP3, 8, 10)        /* ... three plies */
+TUNE2(T_LMP4, 0, 10)         /* ... four plies (0: none) */
+TUNE2(T_LMPG, 8, 2)        /* GradedThreats: the count's factor under a static threat, in quarters */
 TUNE(T_BADC, 0)         /* losing captures left out up to so many plies from the horizon (0: none) */
 TUNE(T_DELTA, 200)      /* quiescence: delta margin (the 68000 routine has it as well) */
-TUNE2(T_ASP, 50, 10)        /* aspiration half-window */
-TUNE2(T_RAZ, 250, 165)       /* razoring: margin a ply */
-TUNE(T_RAZD, 2)         /* ... its reach */
+TUNE2(T_ASP, 50, 5)        /* aspiration half-window */
+TUNE2(T_RAZ, 250, 145)       /* razoring: margin a ply */
+TUNE2(T_RAZD, 2, 3)         /* ... its reach */
 TUNE(T_IIR, 0)          /* no table move at this depth or more: one ply less (0: none) */
 TUNE(T_NULLR, 3)        /* null move: the least reduction (StrongerReductions) */
 TUNE(T_NULLM, 0)        /* ... with the evaluation at least this above beta */
@@ -31,11 +31,11 @@ TUNE(T_NULLD, 2)        /* ... from this depth on */
 TUNE(T_GVD, 8)          /* GatedVerify: verified from this depth on, */
 TUNE(T_GVU, 5)          /* ... or with at most this non-pawn material in pawns */
 TUNE(T_LMRD, 3)         /* late-move reductions: from this depth on, */
-TUNE(T_LMRM, 4)         /* ... from this legal move on, */
+TUNE2(T_LMRM, 4, 3)         /* ... from this legal move on, */
 TUNE(T_LMRQ, 1)         /* ... to no less than this depth */
-TUNE2(T_LMRA, 75, 107)       /* ... the table's constant, hundredths (a WILLI_CLOCKS build; else the tables of tools/gen_lmr.py) */
-TUNE2(T_LMRB, 200, 139)      /* ... the table's divisor, hundredths (the same) */
-TUNE(T_HLMR, 0)         /* ... a history beyond +-this moves the reduction by one ply (0: none) */
+TUNE2(T_LMRA, 75, 101)       /* ... the table's constant, hundredths (a WILLI_CLOCKS build; else the tables of tools/gen_lmr.py) */
+TUNE2(T_LMRB, 200, 138)      /* ... the table's divisor, hundredths (the same) */
+TUNE2(T_HLMR, 0, 2200)         /* ... a history beyond +-this moves the reduction by one ply (0: none) */
 TUNE(T_SHOW, 0)         /* a WILLI_CLOCKS build: the work done is printed after every search */
 TUNE(T_CLK, 0)          /* the same: clocks that one unit of the node limit stands for (0: a node) */
 /* TimeBank, in hundredths of the level: an iteration that ends at or after s is the last; s is */

@@ -42,7 +42,7 @@ This gives, for example:
 [Date "2026.12.23"]
 [Round "?"]
 [White "Ann"]
-[Black "Simon 0.5"]
+[Black "Simon 0.6"]
 [Result "0-1"]
 [TimeControl "180+2"]
 

@@ -195,8 +195,12 @@ static void untell_system(void)
 /* ---- the mouse's packets ---- */
 
 #define CLICKS 16                       /* a power of two */
-static volatile struct { short x, y; } click[CLICKS];
+static volatile struct { short x, y, last_key; } click[CLICKS];
 static volatile unsigned clicks_made, clicks_taken;
+
+/* The keyboard's buffer (Iorec; The Atari Compendium, chapter 4). The system puts a key in at `last`, Bconin takes one at
+ * `first`; both are byte offsets, equal when no key waits. A click notes `last`, so that keys and clicks keep their order. */
+static const volatile struct { long buffer; short size, first, last; } *keys;
 
 static int bounded(int v, int limit)
 {
@@ -214,6 +218,7 @@ void mouse_packet(const UByte *packet)
     if ((now & 2) && !(buttons & 2) && clicks_made - clicks_taken < CLICKS) {
         click[clicks_made % CLICKS].x = (short)mouse_x;
         click[clicks_made % CLICKS].y = (short)mouse_y;
+        click[clicks_made % CLICKS].last_key = keys->last;
         clicks_made++;
     }
     buttons = now;
@@ -345,6 +350,7 @@ int screen_open(void)
     picture = (UByte *)((picture_block + 255) & ~255L);
     memset(picture, 0, (size_t)size);
     kbdvecs = (long *)tos_none(TOS_XBIOS, 34);
+    keys = (const void *)tos_word(TOS_XBIOS, 14, 1);
     old_picture = tos_none(TOS_XBIOS, 2);
     palette(94, old_colours);
     if (old_mode & MODE_ST)
@@ -440,13 +446,21 @@ void screen_text(int ink, int x, int y, const char *s)
     free_pointer();
 }
 
+/* 1: a key waits that was struck before the oldest click. Without a key in the buffer the click is always next. */
+static int key_is_next(void)
+{
+    if (!tos_word(TOS_BIOS, 1, 2))
+        return 0;
+    return clicks_taken == clicks_made || keys->first != click[clicks_taken % CLICKS].last_key;
+}
+
 /* A key's character, or 0. Keys and mouse packets share one serial line, and a packet that has lost its first byte
  * reads as keys: a movement of 100 is the numeric pad's ")", whose release never comes. The system's key repeat is
  * therefore off while the game has the screen, and only the characters of moves and commands are taken. */
 static int take_key(void)
 {
     int c;
-    while (tos_word(TOS_BIOS, 1, 2)) {
+    while (key_is_next()) {
         c = (int)(tos_word(TOS_BIOS, 2, 2) & 0xff);
         if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c && strchr(" /-\r\b\033\177", c)))
             return c;
@@ -454,6 +468,8 @@ static int take_key(void)
     return 0;
 }
 
+/* Keys and clicks in the order in which they were made: a click may choose nothing and still ends a selection, and a
+ * line typed right after it must not lose its first letters to it. */
 int screen_wait(int *x, int *y)
 {
     for (;;) {
