@@ -250,6 +250,7 @@ adds its transposition table, opening book, K+P v K bitbase and, since 2026.8, t
 - **What it shows:** the title, then the board. On a turbo R the panel reads "R800 7.16 MHz" without a key pressed.
   Keys 1, 2 and 3 on the title choose English, German or Japanese.
   The Japanese texts are machine-drafted and have not been checked by a native speaker.
+  Those on the levels' average times, on the screen and below, were reviewed by a second AI model, 26 Dec 2026.
   - Moves: cursor keys and SPACE, the mouse in port 1, or a joystick in port 2. With the mouse, click the piece
     and then its target, or drag it there; castling is the king's move to g1 or c1 (g8 or c8), the marked square.
     A second click on the picked-up piece puts it back.
@@ -275,6 +276,25 @@ adds its transposition table, opening book, K+P v K bitbase and, since 2026.8, t
     a loaded game, a move taken back or replayed, and another level start the account afresh. A hint takes half the
     level's time at most. The rule is in `program/src/avg.asm`; `AVGLV=0 sh build.sh` builds 2026.6 revision 2, whose
     levels are limits, byte for byte.
+
+    The same section in Japanese:
+
+    レベルの秒数は平均です。レベル4では、コンピュータは1手に平均で約10秒考えます。1手だけを見ると、最長で約20秒かかることがあります。
+    指す手がはっきりしているときは早めに指し、余った時間を取っておきます。最有力の手が次々に変わる局面で、その時間を使います。
+    「レベル」メニューには平均と最長の両方が、盤の横のパネルには平均が表示されます。
+
+    | レベル | 1手の平均時間 | 1手の最長時間(約) |
+    |---|---|---|
+    | 1 | 1秒 | 2秒 |
+    | 2 | 2秒 | 4秒 |
+    | 3 | 5秒 | 10秒 |
+    | 4 | 10秒 | 20秒 |
+    | 5 | 30秒 | 60秒 |
+    | 6 | 60秒 | 120秒 |
+
+    コンピュータは一定の間隔で時計を確認するため、Z80では最長時間をさらに最大約1秒超えることがあります。
+    ヒントにかかる時間は、長くてもレベルの秒数の半分です。
+    新しい対局を始めたとき、対局を読み込んだとき、指し手を戻したり進めたりしたとき、レベルを変えたときは、取っておいた時間がゼロに戻ります。
   - A game ends at 200 moves (400 plies) at the latest, drawn. Taking a move back walks the whole game again
     from its start: near the limit one step takes about a minute on the Z80 and about ten seconds on the R800. `+`
     plays one move on from the position on the board and takes a fraction of a second.
