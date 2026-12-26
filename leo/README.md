@@ -23,7 +23,7 @@ is checked node for node against the C64's at the same version (`engine/DESIGN.m
 | 3 | PET 2001/4032/8032 with 32 KB | `engine/mach/pet.a` | pages moved below $8000; a quarter of the table |
 | 4 | NES on an MMC5 cartridge | `engine/mach/nes.a` | pages moved into the MMC5's RAM banks and ExRAM; the books in a ROM bank |
 
-`LV` chooses the version: 81 is LEO VIII.1 NN8, LEO VIII in less time and with a better use of the clock, for the C64's match form only; 80 is LEO VIII NN8, with a small neural network for the evaluation (`net/README.md`), for the C64's
+`LV` chooses the version: 81 is LEO VIII.1 NN8, LEO VIII in less time and with a better use of the clock, for the C64's match and bot forms; 80 is LEO VIII NN8, with a small neural network for the evaluation (`net/README.md`), for the C64's
 match form only; 75 is LEO VII.5, LEO VII.4 with refitted piece tables and root weights (data only), for the
 same memory map; 74 is LEO VII.4, LEO VII.2 with losing captures searched last, twice the transposition
 table and piece tables made at the root, for the C64's memory map only (its tables lie in the C64 forms' free RAM);
@@ -34,7 +34,8 @@ runs on every machine; 70 is LEO VII. Every older release stays buildable byte f
 
 | Program | Engine |
 |---|---|
-| CalcSim Chess C64 2026.9 | LEO VIII.1 NN8 in the match form (LV 81); the bot form is 2026.8.1's, the exhibit 2026.5's |
+| CalcSim Chess C64 2026.9.1 | LEO VIII.1 NN8 in the bot form (LV 81); nothing else is new |
+| CalcSim Chess C64 2026.9 | LEO VIII.1 NN8 in the match form (LV 81); the exhibit is 2026.5's |
 | CalcSim Chess C64 2026.8.1 | LEO VIII NN8 in the bot form (LV 80); nothing else is new |
 | CalcSim Chess C64 2026.8 | LEO VIII NN8 in the match form (LV 80); the bot form is 2026.7's, the exhibit 2026.5's |
 | CalcSim Chess C64 2026.7 | LEO VII.5 in the match and bot forms (LV 75); the exhibit, its disk and its PRG are 2026.5's, LEO VII.2 |

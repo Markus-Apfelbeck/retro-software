@@ -3,16 +3,29 @@
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
 2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
 match and bot forms, while the exhibit keeps LEO VII.2; 2026.7 brings LEO VII.5 to the same two forms; 2026.8 brings
-LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form; 2026.9 brings LEO VIII.1 to the match form. The engine went
+LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form; 2026.9 brings LEO VIII.1 to the match form, and 2026.9.1 to the bot form. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
 
+## 2026.9.1, 26 Dec 2026: the bot form with engine LEO VIII.1 NN8
+
+A release of the bot form only, `calcsim-chess-c64-2026.9.1-bot.prg`: the program that plays online through a relay. The match form, its disk and its
+tape stay 2026.9's, the exhibit 2026.5's.
+
+- **Engine LEO VIII.1 NN8,** the engine of 2026.9, in place of LEO VIII: the same moves at the same depth in about 3.6 % less time. Of the avoid list's 17
+  moves none is played in 34 tries at 9 and 18 s a move.
+- **The status line** no longer keeps saying "Book move" after a new game or a step back or forward, as in 2026.9.
+- **Tested,** in emulation: 400 positions, in which it gives the same move, score, depth and number of nodes as LEO VIII.1's engine on its own; repetitions,
+  the ends of games and 83 screens (the same as 2026.9's); and four complete games through the bot's client, offline: two at 5 min + 3 s in real time with
+  pondering, two at 15 min + 10 s in machine time, all without a fault.
+- **Not tested:** its playing strength. The match in which 2026.9 was stronger than 2026.8 was played by the match forms; the bot form has no match of its own.
+
 ## 2026.9, 26 Dec 2026: engine LEO VIII.1 NN8 in the match form
 
 A release of the match form only: `calcsim-chess-c64-2026.9.prg`, the same program on a play disk, `-2026.9.d64`, and on a tape,
-`-2026.9.tap`. The bot form stays 2026.8.1's, the exhibit 2026.5's.
+`-2026.9.tap`. The bot form stayed 2026.8.1's with this release, the exhibit 2026.5's.
 
 - **Engine LEO VIII.1 NN8** (`LV` 81 of `leo/engine`). The network, the evaluation and the search are LEO VIII's: at the same depth it
   gives the same moves. It gets there in about 3.6 % less time (150 positions from middle games 3.57 %, 600 mixed positions 3.56 %,

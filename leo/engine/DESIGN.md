@@ -79,7 +79,7 @@ The machine-conditional code, all of it:
 
 ## 4. The version: LV
 
-`LV` chooses the engine's version, as Xaver's `XV` does: 81 is LEO VIII.1 NN8, for the C64's match form only; 80 is LEO VIII NN8 (8 sums for each side), for the C64's match form only; 75 is LEO VII.5 and 74 LEO VII.4, for the C64 only; 72 is LEO VII.2, for the
+`LV` chooses the engine's version, as Xaver's `XV` does: 81 is LEO VIII.1 NN8, for the C64's match and bot forms; 80 is LEO VIII NN8 (8 sums for each side), for the C64's match form only; 75 is LEO VII.5 and 74 LEO VII.4, for the C64 only; 72 is LEO VII.2, for the
 C64 and the C128; 71 is LEO VII.1, the
 default and the newest version on every machine; 70 is LEO VII. LV 70 leaves out exactly the three corrections of LEO VII.1 (MAKE's e.p. square only when an enemy pawn can
 take, PPEV's kept passed-pawn term recorded with its side to move, THINK0's zeroing of the root frame's cells
