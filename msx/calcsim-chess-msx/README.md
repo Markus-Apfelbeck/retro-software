@@ -260,7 +260,8 @@ and which dated measurement decided its form.
 ## Run it
 
 **Needs:** an MSX2, MSX2+ or MSX turbo R. With 128 KB of mapped RAM or more (every turbo R, most MSX2) the engine
-is Xaver V NN32, with its network, transposition table, opening book and K+P v K bitbase. **The network needs 128 KB:** with
+is Xaver V NN32, with its network, a transposition table and the opening book; the K+P v K bitbase joins them where seven segments of 16 KB
+are free (22 on the FS-A1GT; not on a 128 KB MSX2 with 4 nor on the FS-A1ST with 6, as measured in emulation). **The network needs 128 KB:** with
 64 KB (the Panasonic FS-A1WSX, for one) the program plays Xaver IV, without any of them. MSX1 is not supported.
 
 - **In the museum:** the program is in the library of the public MSX exhibit (2026.3 with the museum's next

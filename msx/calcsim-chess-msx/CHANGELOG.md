@@ -12,6 +12,8 @@ page (F8) names the engine that plays, and its last line says whether the networ
   program was read or is in this one.
 - **The network needs 128 KB of mapped RAM.** With 64 KB the program plays Xaver IV, 2026.8's moves in fewer cycles, and the help page says
   "Network: off, too little RAM". No match was played there: from empty memory the engine searches 2026.8's trees, move for move and node for node.
+- **Memory.** With 128 KB the network takes three of the four free 16 KB segments (the opening book shares one of them), the transposition table
+  one. The K+P v K bitbase, which 2026.8 used there, now needs seven free segments (the FS-A1GT has 22, the FS-A1ST 6).
 - **The search** needs fewer cycles for the same tree, and looks at the root's later moves with a zero-window search, which passed its registered
   self-play test on the turbo R.
 - **Strength, MSX2 with 128 KB (Z80):** 66.8 % of 1,000 games (+609 =118 -273) against 2026.8's engine, +121.5 Elo, 95 % interval +100.8 to
@@ -28,6 +30,7 @@ page (F8) names the engine that plays, and its last line says whether the networ
   the network does not fit there. Power the machine on with the cartridge in its slot for the network.
 - The README has the section on the average levels in Japanese. It and the screen texts on the levels were reviewed by a second AI model, 26 Dec 2026.
   The four new Japanese texts on the network have had no review yet. No Japanese text was checked by a native speaker.
+- **Still open:** the transposition table is cleared only in part at the start (calcsim #4715); two disk faults (calcsim #4668, #4690).
 - **Not measured:** other levels, the turbo R's Z80, other opponents, a real machine. Every test ran in emulation.
 - **Gates on these bytes:** @GATES@
 
