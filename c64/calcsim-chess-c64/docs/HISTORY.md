@@ -373,7 +373,7 @@ score and the number of nodes have to be the same.
 
 A gain so small is hard to see on the board. The match against 2026.8 was therefore laid out for 10,000 games, and the rule was written down before
 the first: released at half the points or more, called stronger only if the whole 95 % interval lies above one half. It scored 51.79 % [50.95, 52.59],
-+12.4 Elo [+6.6, +18.0]: a small step, but a sure one.
++12.4 Elo [+6.6, +18.0]: a small step, and the whole interval lies above one half.
 
 ## 19. What the method was
 

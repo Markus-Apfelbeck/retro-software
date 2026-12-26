@@ -19,10 +19,10 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
 ## Run it
 
 - **In the museum:** <https://exhibit.nullo.de/exhibit/c64-rust?software=c64.software.chess64-2026> opens the public
-  C64 exhibit with the program loaded; the title screen appears, then the board. The museum's library entry
-  "CalcSim Chess C64 (calcsim, 2026)" offers the same disk.
+  C64 exhibit and loads the match form from its play disk; the title screen appears, then the board. The museum's library entry
+  "CalcSim Chess C64" names the version it starts and offers its disk. It may be the version before this one for a short time after a release.
 - **LEO VIII.1 NN8 on a real C64:** write `../images/calcsim-chess-c64-2026.9.d64` to a disk, put it in the 1541 and type
-  `LOAD"CHESS64",8` and `RUN`; the board stands after about 72 seconds. From tape
+  `LOAD"CHESS64",8` and `RUN`; the board stands after about 74 seconds (PAL). From tape
   (`../images/calcsim-chess-c64-2026.9.tap`): `LOAD` and `RUN`, about 8 minutes. The file
   `../images/calcsim-chess-c64-2026.9.prg` starts alone from any medium. This form writes nothing to the disk, and no
   flag ends a game; its keys are those below.
@@ -70,8 +70,8 @@ play disk:
 
 The bot form of 2026.8.1, with LEO VIII NN8, is `../images/calcsim-chess-c64-2026.8.1-bot.prg` (`chess64-bot.a` at `-DLV=80`), 45,057 bytes, not packed.
 
-Their SHA-256 are in `../images/SHA256SUMS`; the museum offers the play disk and the PRG for download, with the same
-hashes. Every form of the program is built by `build.sh` and pinned in `tests/expected/builds.sha256`.
+Their SHA-256 are in `../images/SHA256SUMS`; the files the museum's library entry offers for download, 2026.5's and
+those of the version it starts, have the same hashes. Every form of the program is built by `build.sh` and pinned in `tests/expected/builds.sha256`.
 
 ## How it works
 
