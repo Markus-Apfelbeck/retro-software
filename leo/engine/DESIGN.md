@@ -153,7 +153,7 @@ LV 80 (CalcSim Chess C64 2026.8, the match form) is LEO VIII. Two things are new
   in `vars.a`. `FKL` is the largest change of the inner loop: below depth 2 no position key is made, and the repetition
   test puts the missing moves' keys together where it needs them.
 
-LV 81 (CalcSim Chess C64 2026.9, the match form) is LEO VIII.1: LV 80's trees with five steps of speed more (`FGTS`, `FSQM`, `FAN6`, `FGPG`, `FNXL`), about 3.6 %
+LV 81 (CalcSim Chess C64 2026.9, the match form) is LEO VIII.1: LV 80's trees with twenty steps of speed more: the sixteen of the C128's 2026.3 (`core.a`) and `FSQM`, `FAN6`, `FGPG`, `FNXL`; about 3.6 %
 less time, and `FTSL`, which spends the time saved on the average level.
 
 The network's tables are placed for the C64's match form (`nnform.a`), so there is no test core of LV 80 here, and the

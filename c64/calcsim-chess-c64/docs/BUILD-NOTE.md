@@ -132,8 +132,8 @@ position keys, because `ZINIT` reads the side-to-move key back from `ZCE`, which
 version since 2026.1, LEO's search can overlook a draw by repetition, with Black, or with White after an odd
 number of promotions. The program's announcement of draws is not affected.
 
-**LV 81 (2026.9).** The block `!if LV >= 81` in `src/chess64-match.a` holds every switch LEO VIII.1 adds: `FGTS` 1, `FSQM` 1, `FAN6` 1, `FGPG` 2 and `FNXL` 1
-(speed, the same trees) and `FTSL` 1 (the clock); each is described where `engine.a` defines it. `RKIND`, the kind of the last search, from which the status
+**LV 81 (2026.9).** The block `!if LV >= 81` in `src/chess64-match.a` holds every switch LEO VIII.1 adds: the sixteen speed steps that CalcSim Chess C128 2026.3 has already
+(`FSCN`, `FXPL`, `FMKA`, `FEVD`, `FEGP`, `FKQ5`, `FHIC`, `FSWP`, `FLRI`, `FSLI`, `FMIL`, `FSTQ`, `FPQ7`, `FEGJ`, `FCMS`, `FGTS`, each 1), four more (`FSQM` 1, `FAN6` 1, `FGPG` 2, `FNXL` 1), all with the same trees, and `FTSL` 1 (the clock); each is described where `engine.a` defines it. `RKIND`, the kind of the last search, from which the status
 line takes "Book move", is cleared by `NEWGAME` (`src/program/disp.a`) and `REPLAY` (`src/program/inputc.a`). Both places save as many bytes as that needs, so
 no address of the engine depends on it.
 

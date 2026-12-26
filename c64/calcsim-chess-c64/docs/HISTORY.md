@@ -367,7 +367,7 @@ where the table knows no move gained nothing in 4,000. Neither is in the program
 
 ## 18. LEO VIII.1 NN8
 
-LEO VIII.1 thinks what LEO VIII thought, only sooner. The network and the search stayed as they were; five small changes to the inner loops took about
+LEO VIII.1 thinks what LEO VIII thought, only sooner. The network and the search stayed as they were; twenty small changes to the inner loops, sixteen of them first used on the C128, took about
 3.6 % of the time away, and the clock learned to spend what earlier moves had saved. Such steps are checked without a game: at the same depth the move, the
 score and the number of nodes have to be the same.
 
