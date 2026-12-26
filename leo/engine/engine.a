@@ -51,15 +51,39 @@
 ; LEO VI.3), kept buildable byte for byte so that those releases can be rebuilt from this one source. LV 70 leaves
 ; out exactly the three corrections of LEO VII.1 (MAKE's e.p. square, PPEV's side to move, THINK0's root frame
 ; cells); every other line is the same in both.
+; FTSL (24 Dec 2026): 1 = the time saved is spent, on the average level only (AVGT not 0; every other level as before).
+;   A: the soft limit's share comes from the slack, ASLK / 8, instead of BANK / 8. BANK balances the search's own time
+;      at AVGT; the slack counts the machine time against L n, so what AVGT + the time outside the search leaves of L
+;      is spent as well. The bound "machine time <= L n" is hard's (FAVGCAP) and does not change. No bytes.
+;   B: no new iteration once twice the elapsed time exceeds TLIMIT: the next one would mostly be cut off. 14 bytes.
+!ifndef FTSL { FTSL = 0 }
+!if FTSL & (1 - FAVGCAP) { !error "FTSL needs FAVGCAP (ASLK)" }
+!ifndef FSQM { FSQM = 0 }	; the passed-pawn test's rank masks by the pawn's square, not by its rank (made by CALCSC). They need no room:
+				; both lie in columns of the difference table that nobody uses (the pawns' and the kings' high bytes)
+!if FSQM {
+!ifndef RBIT { RBIT = VTAB2 + $08 }	; + sq: the bit of the square's rank
+!ifndef RBEH { RBEH = VTAB2 + $288 }	; + sq: the bits of the ranks below
+}
 !ifndef FSCN { FSCN = 0 }	; the scan for the best move reads the scores into Y: A stays $FF for SBX, no TXA an entry
 !ifndef FXPL { FXPL = 0 }	; SEARCH is entered with X = PLY and keeps it up to the leaf's head
 !ifndef FMKA { FMKA = 0 }	; registers that hold a cell already: MAKE's test of KQ, STM behind MAKE, the flag at the network's window
 !ifndef FGTS { FGTS = 0 }	; (tabgtr.a) GTR has an entry for each routine (15), not for each code (32): 51 bytes of its page free
+!ifndef FGPG { FGPG = 0 }	; the captures-only routines entered by GNC1's patched JSR itself, no JMP on the way: the entries of the pawns, the
+				; bishop and the queen and three JMPs (king, knight, rook) lie in one page of the code. 1: behind the
+				; knight's captures; 2: behind the king's; + 4: in a page of its own (the cores)
+!if FGPG { !if FGTS = 0 { !error "FGPG needs FGTS" } }
+!ifndef FNXL { FNXL = 0 }	; SRNEXT lies in front of the loop's head and runs into it (no JMP)
+!if FNXL { !if FSWP = 0 { !error "FNXL needs FSWP" } }
 !macro gt3 {			; (FGTS) the offset of each piece code's entry in GTR, + 16 for captures only
 	!byte 0, 3, 6, 9, 0, 12, 15, 18, 0, 21, 6, 9, 0, 12, 15, 18
+!if FGPG {
+	!byte 0, <GPWQ, <GKNJ, <GKGJ, 0, <GBIQ, <GROJ, <GQUQ, 0, <GPBQ, <GKNJ, <GKGJ, 0, <GBIQ, <GROJ, <GQUQ
+} else {
 	!byte 0, 24, 27, 30, 0, 33, 36, 39, 0, 42, 27, 30, 0, 33, 36, 39
 }
+}
 !ifndef FEVD { FEVD = 0 }	; (nnet.a) material and the network's value in one sum
+!ifndef FAN6 { FAN6 = 0 }	; "a pawn?" in MAKE and UNMAKE as AND #6: of the codes 1 to 7 and 9 to 15 only the pawns' give 0 (no CMP)
 !ifndef FEGP { FEGP = 0 }	; MAKE and UNMAKE look after the kept pawn term (PPOK, PPOKP) under an end-game root only: PPEV is asked nowhere else
 !ifndef FHIC { FHIC = 0 }	; scores are compared from the high byte: the stand pat with BETA and ALPHA, the delta test
 !macro pkswap {			; the entries at PKBEST and MVCUR exchanged, TB = PKBEST's score (see PK7)
@@ -124,7 +148,7 @@
 ; LV 75 (LEO VII.5, CalcSim Chess C64 2026.7, the match and bot forms) is LV 74 with other data: the piece tables (pst-t12.a, pst2-t12.a)
 ; and T's weights (RCSET 5), refitted together on LEO VII.4's own games. The same code, the same places, no cycle more.
 !ifndef LV { LV = 71 }
-!if (LV != 70) & (LV != 71) & (LV != 72) & (LV != 74) & (LV != 75) & (LV != 80) { !error "LV is 70 (LEO VII), 71 (LEO VII.1), 72 (LEO VII.2), 74 (LEO VII.4), 75 (LEO VII.5) or 80 (LEO VIII)" }
+!if (LV != 70) & (LV != 71) & (LV != 72) & (LV != 74) & (LV != 75) & (LV != 80) & (LV != 81) { !error "LV is 70 (LEO VII), 71 (LEO VII.1), 72 (LEO VII.2), 74 (LEO VII.4), 75 (LEO VII.5), 80 (LEO VIII) or 81 (LEO VIII.1)" }
 !ifndef MACH { MACH = 0 }
 ; LV 72 needs sixteen zero-page cells, $E0-$EF, and the unused ends of SNAP, GKEYS and the frames (PSLW, PCLW, PPFW below).
 ; The C128 keeps the C64's addresses in RAM bank 0, so the lists lie where they lie on the C64; $E0-$EF are the KERNAL screen
@@ -688,6 +712,25 @@ CALCSC
 	sta PPW+9
 	sta PPB
 	sta PPB+9
+!if FSQM {
+	ldx #$77
+-	txa
+	and #8
+	bne +
+	txa
+	lsr
+	lsr
+	lsr
+	lsr
+	tay
+	lda PPBIT,y
+	sta RBIT,x
+	sec
+	sbc #1
+	sta RBEH,x
++	dex
+	bpl -
+}
 } else {
 	sta SCOREE+1
 	sta TC
@@ -1773,6 +1816,13 @@ GEN	lda MVPUT+1		; (LEO III) AST's pages = MVPUT's page (ASCHK inline)
 	beq GNF0
 	sta GNCE+1
 }
+!macro gtj {
+!if FGPG {
+	jsr GPWQ
+} else {
+	jsr GTR
+}
+}
 !if FGU = 0 {
 GNC1	lax PLIST,y
 	bmi GNCX
@@ -1803,7 +1853,7 @@ GNCE	cpy #32
 	sty GCODE
 	lda GT3+16,y		; the captures-only half
 	sta .j+1
-.j	jsr GTR			; (patched low byte, as GJSR)
+.j	+gtj			; (patched low byte, as GJSR)
 	ldy GSLOT
 .x
 }
@@ -1995,6 +2045,95 @@ GENONE	jsr ASCHK		; (LEO III) AST's pages
 }
 .n
 }
+; (SLQ: above, with the blocks of the captures)
+; (SLQB: above, with the blocks of the captures)
+; (eff G21) one captures-only step read at a fixed offset from X = GFROM, without an on-board test first: an empty
+; cell (7 cycles) or one that looks like an own piece (16) is passed; anything else is confirmed by GSTC, which
+; tests the square (a cell off the board holds a slot number, 0 or any byte)
+; the generator's captures-only routines as blocks: their places are chosen by FGPG
+!macro PCAP2 .tl, .tr, .pr, .w {
+	ldy BRD + .tl, x	; (eff G25) the path of two empty targets and no e.p. square falls straight through
+	bne .lo
+	bit EPSQ
+	bpl .le
+	ldy BRD + .tr, x	; (no e.p. square: the right target without a second e.p. test)
+	bne .ro
+	rts
+.lo	cpy #8			; (leo3 s3-4) an own piece: pass
+!if .w { bcc .r } else { bcs .r }
+	txa
+!if FMIC {			; (C from CPY: set for White, clear for Black)
+	adc #(.tl - .w) & $ff
+} else {
+	clc
+	adc #.tl & $ff
+}
+	tax
+	and #$88
+	bne .lz
+	txa
+	and #$f0
+	cmp #.pr
+	beq .lp
+	jsr ADDCV
+.lz	ldx GFROM
+.r	ldy BRD + .tr, x
+	beq .re
+.ro	cpy #8
+!if .w { bcc .x } else { bcs .x }
+	txa
+!if FMIC {			; (C from CPY: set for White, clear for Black)
+	adc #(.tr - .w) & $ff
+} else {
+	clc
+	adc #.tr & $ff
+}
+	tax
+	and #$88
+	bne .x
+	txa
+	and #$f0
+	cmp #.pr
+	beq .rp
+	jmp ADDCV
+.rp	stx GTO
+	jmp GPPRO
+.re	bit EPSQ
+	bmi .x
+	txa
+	clc
+	adc #.tr & $ff
+	cmp EPSQ
+	bne .x
+	sta GTO
+	lda #$80
+	jmp ADDMV
+.x	rts
+.lp	stx GTO
+	jsr GPPRO
+	jmp .lz
+.le	txa
+	clc
+	adc #.tl & $ff
+	cmp EPSQ
+	bne .r
+	sta GTO
+	lda #$80
+	jsr ADDMV
+	jmp .lz
+}
+!macro PAWNQ7 .st, .c {
+	jsr .c
+	lda GFROM
+	clc
+	adc #.st
+	tax
+	lda BRD,x
+	bne .r
+	stx GTO
+	jmp GPPRO
+.r	rts
+}
 !macro SLQ .d {
 	ldx GFROM
 	+SLQB .d
@@ -2152,25 +2291,8 @@ GKF3	iny
 	bne GKF1
 	jmp GCAST
 }
-; (LEO I) one captures-only step read at a fixed offset from X = GFROM, without an on-board test first: an empty
-; cell (7 cycles) or one that looks like an own piece (16) is passed; anything else is confirmed by GSTC, which
-; tests the square (a cell off the board holds a slot number, 0 or any byte)
-!macro STQP .d {
-!if FSTQ {
-	lda BRD + .d, x
-	beq .n
-} else {
-	ldy BRD + .d, x
-	beq .n
-	tya
-}
-	eor GCODE
-	and #8
-	beq .n
-	lda #<(.d)
-	jsr GSTC
-.n
-}
+; the captures-only routines as blocks: their places are chosen by FGPG
+!macro gknq {
 GKNQ	+STQP $21
 	+STQP $1f
 	+STQP $12
@@ -2191,6 +2313,8 @@ GSTC	clc			; the capture GFROM -> GFROM + A when that square is on the board; X 
 	jsr ADDCV
 +	ldx GFROM
 	rts
+}
+!macro gkgq {
 GKGQ	+STQP $01		; (LEO I) the king's captures as the knight's (DIRS' order)
 	+STQP -$01
 	+STQP $10
@@ -2200,6 +2324,99 @@ GKGQ	+STQP $01		; (LEO I) the king's captures as the knight's (DIRS' order)
 	+STQP -$11
 	+STQP -$0f
 	rts
+}
+!macro gqbq {
+GQUQ	jsr GROQ		; (as GQUF: rook rays, then falls through into the bishop's)
+	ldx GFROM
+GBIQ	+SLQB $11		; (X = GFROM: GEN's captures-only dispatch, or GQUQ)
+	+SLQ $0f
+	+SLQ $ef
+	+SLQ $f1
+	rts
+}
+!macro gpaw {
+!if FPQ7 {
+GPWQ6	cpx #$70
+	bcs GPWC
+GPWQ7	+PAWNQ7 $10, GPWC	; rank 7: captures, then the queening step
+GPWQ	cpx #$60		; (X = GFROM) ranks 2-6: the captures only
+	bcs GPWQ6
+} else {
+GPWQ7	+PAWNQ7 $10, GPWC
+GPWQ	cpx #$60		; (X = GFROM) ranks 2-6: the captures only
+	bcc GPWC
+	cpx #$70
+	bcc GPWQ7		; rank 7: captures, then the queening step
+}
+GPWC	+PCAP2 $0f, $11, $70, 1	; white pawn captures (left, right)
+!if FPQ7 {
+GPBQ6	cpx #$10
+	bcc GPBC
+GPBQ7	+PAWNQ7 $f0, GPBC	; rank 2
+GPBQ	cpx #$20		; ranks 7-3
+	bcc GPBQ6
+} else {
+GPBQ7	+PAWNQ7 $f0, GPBC
+GPBQ	cpx #$20		; ranks 7-3
+	bcs GPBC
+	cpx #$10
+	bcs GPBQ7		; rank 2
+}
+GPBC	+PCAP2 -$11, -$0f, $00, 0
+}
+; (FGPG) the page of the entries: GPWQ first, GPBQ last, about 232 bytes from one to the other; what lies in front of the
+; first and behind the last needs no place in the page
+!macro gpage {
+!if FPQ7 = 0 { !error "FGPG: FPQ7" }
+!if FGPG & 4 { !align 255, 232 }		; GPWQ on the page's first byte
+GPWQ6	cpx #$70
+	bcs GPWC
+GPWQ7	+PAWNQ7 $10, GPWC	; rank 7: captures, then the queening step
+GPWQ	cpx #$60		; (X = GFROM) ranks 2-6: the captures only
+	bcs GPWQ6
+GPWC	+PCAP2 $0f, $11, $70, 1	; white pawn captures (left, right)
+	+gqbq
+GKNJ	jmp GKNQ
+GKGJ	jmp GKGQ
+GROJ	jmp GROQ
+GPBQ	cpx #$20		; ranks 7-3
+	bcc GPBQ6
+GPBC	+PCAP2 -$11, -$0f, $00, 0
+GPBQ6	cpx #$10
+	bcc GPBC
+GPBQ7	+PAWNQ7 $f0, GPBC	; rank 2
+!if >GPWQ != >GPBQ { !error "FGPG: the entries do not lie in one page: ", GPWQ, " ", GPBQ }
+}
+; (LEO I) one captures-only step read at a fixed offset from X = GFROM, without an on-board test first: an empty
+; cell (7 cycles) or one that looks like an own piece (16) is passed; anything else is confirmed by GSTC, which
+; tests the square (a cell off the board holds a slot number, 0 or any byte)
+!macro STQP .d {
+!if FSTQ {
+	lda BRD + .d, x
+	beq .n
+} else {
+	ldy BRD + .d, x
+	beq .n
+	tya
+}
+	eor GCODE
+	and #8
+	beq .n
+	lda #<(.d)
+	jsr GSTC
+.n
+}
+!if FGPG & 2 {
+	+gkgq
+	+gpage
+	+gknq
+} else {
+	+gknq
+!if FGPG {
+	+gpage
+}
+	+gkgq
+}
 GQUF	jsr GROF		; the queen: the rook's rays, then the bishop's (falls through into GBIF, whose RTS
 	ldx GFROM		; returns from GQUF); (LEO III) GBIF's first ray expects X = GFROM
 GBIF	+SLFB $11		; (X = GFROM: GEN's dispatch, or GQUF)
@@ -2212,13 +2429,9 @@ GROF	+SLFB $01		; (X = GFROM: GEN's dispatch)
 	+SLF $10
 	+SLF $f0
 	rts
-GQUQ	jsr GROQ		; (as GQUF: rook rays, then falls through into the bishop's)
-	ldx GFROM
-GBIQ	+SLQB $11		; (X = GFROM: GEN's captures-only dispatch, or GQUQ)
-	+SLQ $0f
-	+SLQ $ef
-	+SLQ $f1
-	rts
+!if FGPG = 0 {
+	+gqbq
+}
 GROQ	+SLQB $01		; (X = GFROM: GEN's captures-only dispatch)
 	+SLQ $ff
 	+SLQ $10
@@ -2343,122 +2556,13 @@ GCRB	rts
 ; code of 8 or more for White (9-14), below 8 for Black (1-6). CPY #8 and one branch (4 cycles) replace TYA, EOR
 ; GCODE, AND #8 and BEQ (9): 5 cycles and 3 bytes per target tested. On the board the answer is the same as the
 ; colour bit's (no piece code is 0, 7, 8 or 15); a cell off the board goes on to the 0x88 test as before.
-!macro PCAP2 .tl, .tr, .pr, .w {
-	ldy BRD + .tl, x	; (LEO I) the path of two empty targets and no e.p. square falls straight through
-	bne .lo
-	bit EPSQ
-	bpl .le
-	ldy BRD + .tr, x	; (no e.p. square: the right target without a second e.p. test)
-	bne .ro
-	rts
-.lo	cpy #8			; (LEO III) an own piece: pass
-!if .w { bcc .r } else { bcs .r }
-	txa
-!if FMIC {			; (C from CPY: set for White, clear for Black)
-	adc #(.tl - .w) & $ff
-} else {
-	clc
-	adc #.tl & $ff
-}
-	tax
-	and #$88
-	bne .lz
-	txa
-	and #$f0
-	cmp #.pr
-	beq .lp
-	jsr ADDCV
-.lz	ldx GFROM
-.r	ldy BRD + .tr, x
-	beq .re
-.ro	cpy #8
-!if .w { bcc .x } else { bcs .x }
-	txa
-!if FMIC {			; (C from CPY: set for White, clear for Black)
-	adc #(.tr - .w) & $ff
-} else {
-	clc
-	adc #.tr & $ff
-}
-	tax
-	and #$88
-	bne .x
-	txa
-	and #$f0
-	cmp #.pr
-	beq .rp
-	jmp ADDCV
-.rp	stx GTO
-	jmp GPPRO
-.re	bit EPSQ
-	bmi .x
-	txa
-	clc
-	adc #.tr & $ff
-	cmp EPSQ
-	bne .x
-	sta GTO
-	lda #$80
-	jmp ADDMV
-.x	rts
-.lp	stx GTO
-	jsr GPPRO
-	jmp .lz
-.le	txa
-	clc
-	adc #.tl & $ff
-	cmp EPSQ
-	bne .r
-	sta GTO
-	lda #$80
-	jsr ADDMV
-	jmp .lz
-}
-; (LEO I) the captures-only pawn entry tests the rank first and falls into the colour's captures, whose RTS
-; returns to GEN; only a pawn on the rank before the last takes the slow path (captures, then the queening step)
-!macro PAWNQ7 .st, .c {
-	jsr .c
-	lda GFROM
-	clc
-	adc #.st
-	tax
-	lda BRD,x
-	bne .r
-	stx GTO
-	jmp GPPRO
-.r	rts
-}
-!if FPQ7 {
-GPWQ6	cpx #$70
-	bcs GPWC
-GPWQ7	+PAWNQ7 $10, GPWC	; rank 7: captures, then the queening step
-GPWQ	cpx #$60		; (X = GFROM) ranks 2-6: the captures only
-	bcs GPWQ6
-} else {
-; (LEO II) The rank of the 7th-rank test by compares on X (= GFROM) itself: below $60 (White) or from $20 up
+; (PAWNQ7: above, with the blocks of the captures)
+; (leo2 s7) The rank of the 7th-rank test by compares on X (= GFROM) itself: below $60 (White) or from $20 up
 ; (Black), the common case, takes 5 cycles instead of 8 (TXA, AND, CMP, BEQ). The second compare keeps a pawn on
 ; its last rank (only in a set-up position) on the plain capture path, as the AND #$F0 test did.
-GPWQ7	+PAWNQ7 $10, GPWC
-GPWQ	cpx #$60		; (X = GFROM) ranks 2-6: the captures only
-	bcc GPWC
-	cpx #$70
-	bcc GPWQ7		; rank 7: captures, then the queening step
+!if FGPG = 0 {
+	+gpaw
 }
-GPWC	+PCAP2 $0f, $11, $70, 1	; white pawn captures (left, right)
-!if FPQ7 {
-GPBQ6	cpx #$10
-	bcc GPBC
-GPBQ7	+PAWNQ7 $f0, GPBC	; rank 2
-GPBQ	cpx #$20		; ranks 7-3
-	bcc GPBQ6
-} else {
-GPBQ7	+PAWNQ7 $f0, GPBC
-GPBQ	cpx #$20		; ranks 7-3
-	bcs GPBC
-	cpx #$10
-	bcs GPBQ7		; rank 2
-}
-GPBC	+PCAP2 -$11, -$0f, $00, 0
 GPWF	+PAWN $10, $10, $70, 0, GPWC
 GPBF	+PAWN $f0, $60, $00, 0, GPBC
 ; GPPRO: the promotions of a pawn's move to GTO: the queen always, rook, bishop and knight only in the full
@@ -3686,6 +3790,7 @@ PPKM	lda #0
 !if FROOM < 2 {
 	jmp PPNEW		; (FROOM 2: not reached, both branches above jump)
 }
+!if FSQM { !if FPPX = 0 { !error "FSQM: a form of FPPX's scan" } }
 PPADD	lda PPCV		; RV += the term
 	clc
 	adc RV
@@ -3725,6 +3830,33 @@ PPNEW
 ; the white pawns are scanned and tested in one pass after them (PPI1), since their test reads only the black masks.
 	lda EPCN+9
 	beq PPM3
+!if FSQM {
+; one place of the lists for each of the root's pawn slots: 29 cycles a pawn less than counting the pawns that are left
+	ldy PSNB
+	beq PPM3
+	sty PPNB
+PPS5	ldx PSLB-1,y
+	lda PLIST+16,x
+	sta PPLB-1,y		; ($CC: captured)
+	bmi PPS6
+	tax
+	lda BRD,x
+	cmp #9
+	bne PPS7
+	txa
+	and #7
+	sta PPFB-1,y
+	lda RBIT,x
+	ldx PPFB-1,y
+	ora PPB+1,x
+	sta PPB+1,x
+PPS6	dey
+	bne PPS5
+	beq PPM3		; (always)
+PPS7	lda #$cc		; promoted: no pawn
+	sta PPLB-1,y
+	bne PPS6		; (always)
+} else {
 	ldy PSNB
 	beq PPM3
 PPS5	ldx PSLB-1,y		; the slot
@@ -3754,6 +3886,7 @@ PPS5	ldx PSLB-1,y		; the slot
 	sta PPB+1,x
 PPS6	dey
 	bne PPS5
+}
 !macro ppm3h {			; PPM3's head, also PPM3C's: TE from ENDG, the pawn endings' part
 	lda ENDG		; $08 -> 0 (middle game), $80 -> 8 (end game)
 	lsr
@@ -3808,6 +3941,38 @@ PPM3H	+ppm3h
 ; (LEO after VIII, FPPX) the loop's count in PPNW, so that the rank (X) and the file (Y) stay in registers from the test to
 ; the mask: 18 cycles a pawn less. The square is made again for a passer only.
 	sty PPNW
+!if FSQM {
+; the square stays in X, the file in Y
+PPI1	ldx PPNW
+	ldy PSLW-1,x		; the slot
+	ldx PLIST,y		; its square
+	bmi PPI3		; ($CC: captured)
+	lda BRD,x
+	cmp #1
+	bne PPI3		; promoted
+	txa
+	and #7
+	tay
+	lda PPB,y		; no black pawn ahead on the files f-1, f, f+1: no bit from the next rank's on
+	ora PPB+1,y
+	ora PPB+2,y
+	cmp RBIT+16,x
+	bcc PPIP
+PPI2	lda RBIT,x
+	ora PPW+1,y
+	sta PPW+1,y
+PPI3	dec PPNW
+	bne PPI1
+	beq PPP2		; (always)
+PPIP	stx TA			; a passer: into PCLW, then its value and kings' term (PPWV keeps Y and TA)
+	txa
+	ldx PCNW
+	sta PCLW,x
+	inc PCNW
+	jsr PPWV
+	ldx TA
+	bpl PPI2		; (always)
+} else {
 PPI1	ldx PSLW-1,y		; the slot
 	ldy PLIST,x		; its square
 	bmi PPI3		; ($CC: captured)
@@ -3849,6 +4014,7 @@ PPIP	stx TA			; a passer: into PCLW, then its value and kings' term (PPWV keeps 
 	jsr PPWV
 	ldx TA
 	bpl PPI2		; (always)
+}
 } else {
 PPI1	ldx PSLW-1,y		; the slot
 	lda PLIST,x		; its square
@@ -3920,8 +4086,14 @@ PPP3	ldx PPFB-1,y		; the file and the rank from the scan
 	lda PPW,x
 	ora PPW+1,x
 	ora PPW+2,x
+!if FSQM {
+	ldx PPLB-1,y
+	bmi PPP3N		; no pawn
+	and RBEH,x
+} else {
 	ldx PPRB-1,y
 	and PPBEH,x
+}
 	bne PPP3N
 	lda PPLB-1,y		; a passer: into PCLB, then its value and kings' term (PPBV)
 	ldx PCNB
@@ -4338,8 +4510,10 @@ PPSQ	tax			; (LEO I: Y is kept by not using it)
 	rts
 }
 PPBIT	!byte 1, 2, 4, 8, 16, 32, 64, 128
+!if FSQM = 0 {
 PPAHD	!byte $fe, $fc, $f8, $f0, $e0, $c0, $80, $00	; the ranks above r
 PPBEH	!byte $00, $01, $03, $07, $0f, $1f, $3f, $7f	; the ranks below r
+}
 ; (tunable) the bonus by relative rank 0-7: the middle game, then the end game. (LEO VI.1) The end-game row's
 ; ranks 3-7 are symbols PPE3..PPE7 so a screen can scale it without editing the table; the defaults are the values of 9 Dec
 ; (9 Dec), byte-identical. Why: the rehearsal's g007 (12 Dec, 37...Kf8, -716 cp by Stockfish 19) lost to a passed
@@ -7257,6 +7431,15 @@ SRLPA	cmp MVHI		; (LEO V) SRNEXT enters here with A = MVCUR
 	cmp MVHI+1
 	bne +
 	jmp SRSTG
+!if FNXL {
+SRNEXT	lda MVCUR		; the next entry
+	clc
+	adc #4
+	sta MVCUR
+	bcc SRLPA		; (A = MVCUR's low byte)
+	inc MVCUR+1
+	bne SRLPA		; (always)
+}
 !if FSWP {
 PKFAR	jsr PKOLD		; (rare) 64 entries or more
 	jmp SPKX
@@ -7836,6 +8019,9 @@ SRRD2	sta DEPTH
 	jmp SR2
 +	jmp SRLM9
 SRSKIP	jsr UNMAKE
+!if FNXL {
+	jmp SRNEXT
+} else {
 SRNEXT	lda MVCUR		; (NEXTMV inline)
 	clc
 	adc #4
@@ -7843,6 +8029,7 @@ SRNEXT	lda MVCUR		; (NEXTMV inline)
 	bcc +
 	inc MVCUR+1
 +	jmp SRLPA		; (LEO V) A = MVCUR's low byte already: past the inline PICK's first LDA (3 cycles)
+}
 ; SRSTG: a stage is done. With FTT, after the TT stage: the capture stage, without the table move. Then the quiet
 ; stage, if owed: skipped when futility at DEPTH 1 would prune every quiet move (a legal move found already,
 ; ALPHA >= FUTV, and no own pawn on the 7th rank, so no under-promotion); else the quiet moves are generated above
@@ -8494,9 +8681,15 @@ THINK	lda AVGT
 	pha
 	lda MODE
 	pha
+!if FTSL {
+	lda ASLK		; (FTSL) ZPTR = ASLK / 8 (signed)
+	sta ZPTR
+	lda ASLK+1
+} else {
 	lda BANK		; ZPTR = BANK / 8 (signed)
 	sta ZPTR
 	lda BANK+1
+}
 	ldx #3
 -	cmp #$80
 	ror
@@ -8949,8 +9142,17 @@ THAV2	tax
 	cpx RV			; limit <= elapsed: stop
 	tya
 	sbc RV+1
+!if FTSL {
+	bcc THAV8
+	asl RV			; (FTSL) TLIMIT < 2 elapsed: no new iteration (RV <= MODE's cap, 32 s: no overflow)
+	rol RV+1
+	lda TLIMIT
+	cmp RV
+	lda TLIMIT+1
+	sbc RV+1
+}
 	bcs THAV9
-	rts
+THAV8	rts
 THAV9
 	lda CDEP		; the depth limit (30, or the level's: C64 shell)
 	cmp DLIM

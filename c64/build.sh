@@ -4,6 +4,7 @@
 #     when the C64 character ROM is supplied: messiah/roms/)
 #   calcsim-chess-c64 (Python 3, ACME 0.97, c1541 from VICE 3.7 or newer; Pillow optional): CalcSim Chess C64
 #     2026.8: the match form with LEO VIII, packed, as a file, a play disk and a tape
+#     2026.9: the match form with LEO VIII.1, packed, as a file, a play disk and a tape
 #     2026.7: 2026.5's play disk and PRG, and the program's bot and match forms with LEO VII.5
 #   sh c64/build.sh            (from anywhere)
 set -eu

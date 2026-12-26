@@ -95,6 +95,25 @@ ISR2	= $f4
 NEWGAME	inc GAMENR
 	jsr INITT
 	jsr NEWPOS
+!if LV >= 81 {
+	lda #8			; (LEO VIII.1) the same cells in fewer bytes, which pay for RKIND: without it the status line of the
+	sta COMPS		; new game said "Book move" when the last game's last search had been one. The program plays Black
+	lda #$14		; the cursor on e2
+	sta CURSQ
+	lda #1
+	sta BOOKOK
+	lsr			; A = 0
+	sta RKIND
+	sta GRES
+	sta NEWREQ
+	sta GMAX
+	sta GMAX+1
+	ldx #STEND - 1 - LOST	; LOST, PROMO, LOST0, PROMO0, MVOFS, CLKS, CLKSUB (one loop), the statistics
+-	sta LOST,x
+	dex
+	bpl -
+	stx PICKSQ		; X = $FF
+} else {
 	lda #1
 	sta BOOKOK
 	lda #8			; the program plays Black; the visitor White
@@ -112,6 +131,7 @@ NEWGAME	inc GAMENR
 -	sta LOST,x
 	dex
 	bpl -
+}
 	jsr DRWALL0
 !if FSPMV = 0 { jsr SHOWIN }
 
@@ -2577,7 +2597,11 @@ INLINE	!fill 24, $20
 TRORD	!byte 7, 6, 5, 2, 1		; tray order: queen, rooks, bishops, knights, pawns
 VALUE	!byte 0, 1, 3, 0, 0, 3, 5, 9
 SQCOLE	!byte (INK << 4) | DARKSQ, (INK << 4) | LIGHTSQ	; empty / black-piece cells: dark, light
+!if FGTS {
+MUL3	= $07d4		; (LEO VIII.1, FGTS) its own 21 bytes, between the exchange's cells and CR1
+} else {
 MUL3	= GT3		; (LEO V, TABGEN) 3 * i: GT3's first 21 entries; the address tables made by MAIN (program/start.a)
+}
 G24ADL	= $cc75		; $CC75-$CC98 (after FRAMECOL in CAPCMP's page)
 G24ADH	= $cc87
 G16ADL	= $03b6		; $03B6-$03CD (the cassette buffer after the statistics' cells; NAMEBUF from $03E0)

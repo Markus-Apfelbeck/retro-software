@@ -33,11 +33,13 @@
 #
 # Reproducibility: nothing in the build reads the clock or the path. ACME writes no dates, and c1541 writes none into
 # a D64 (a 1541 directory has no time stamps). SOURCE_DATE_EPOCH is set to the release date all the same, for any
-# tool that would look (25 Dec 2026, 00:00 UTC; set together with the date in the docs). The one value from outside
+# tool that would look (26 Dec 2026, 00:00 UTC; set together with the date in the docs). The one value from outside
 # the sources is the build id that the program carries in four bytes ("BID", src/chess64.a): the development commit
 # the release was cut from, given below as DEVCOMMIT. The builds' symbol lists record it as BUILDC. (2026.8) The match
 # form of 2026.8 still carries 2026.7's id, 4e4ed91: it was not renewed, and the released bytes are those that passed the
 # tests; its sources are at d762178 in the development tree, but for the correction of calcsim #5174 in src/program/start.a.
+# (2026.9) The match form with LEO VIII.1 carries 4e4ed91 too, not renewed; its sources are at daf391d in the development
+# tree, but for the status line's correction, which was made here.
 # (2026.8.1) The bot form
 # with LEO VIII carries b9be621, the commit of its development branch at which it was tested (BOT8COMMIT). (2026.7) The match
 # and bot forms and the core are cut from 4e4ed91 (DEVCOMMIT; 2026.6's from 9fae9e3); the exhibit and the loader keep
@@ -52,10 +54,11 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE"
-: "${SOURCE_DATE_EPOCH:=1798156800}"
+: "${SOURCE_DATE_EPOCH:=1798243200}"
 export SOURCE_DATE_EPOCH
 REL=calcsim-chess-c64-2026.5		# the exhibit's images (unchanged in 2026.7)
 REL7=calcsim-chess-c64-2026.7		# the bot form's image
+REL9=calcsim-chess-c64-2026.9		# the match form with LEO VIII.1 (LV 81): the packed program, its disk and its tape
 REL81=calcsim-chess-c64-2026.8.1		# the bot form with LEO VIII
 REL8=calcsim-chess-c64-2026.8		# the match form: the packed program, its disk and its tape
 DEVCOMMIT=4e4ed91			# the match form, the bot form, the core
@@ -85,8 +88,10 @@ asm() {
 # (1) the forms, the loader, the engine alone; the memory map of each program form
 for t in chess64-exhibit chess64-bot chess64-match chess64-boot chess64-core; do asm "$t" "$t"; done
 asm chess64-boot chess64-boot-viii -DLV=80
+asm chess64-boot chess64-boot-viii1 -DLV=81
+asm chess64-match chess64-match-viii1 -DLV=81
 asm chess64-bot chess64-bot-viii -DLV=80
-for t in chess64-exhibit chess64-bot chess64-bot-viii chess64-match; do
+for t in chess64-exhibit chess64-bot chess64-bot-viii chess64-match chess64-match-viii1; do
   python3 -B tools/memmap.py "build/$t" tools/memmap.txt > build/memmap-$t.txt ||
     { cat build/memmap-$t.txt >&2; echo "build.sh: $t fails the memory-map check" >&2; exit 1; }
 done
@@ -119,6 +124,14 @@ c1541 -format "leo viii nn8,c6" d64 "build/$REL8.d64" > /dev/null 2>&1
 c1541 "build/$REL8.d64" -write build/chess64-boot-viii.prg chess64 > /dev/null 2>&1
 c1541 "build/$REL8.d64" -write "build/$REL8.prg" chess64.main > /dev/null 2>&1
 python3 -B tools/cbmtap.py c64 CHESS "build/$REL8.prg" "build/$REL8.tap"
+
+# 2026.9: the same three files with LEO VIII.1
+sh tools/pack/pack.sh build/chess64-match-viii1.prg "build/$REL9.prg" >> build/pack.txt
+rm -f "build/$REL9.d64"
+c1541 -format "leo viii.1 nn8,c6" d64 "build/$REL9.d64" > /dev/null 2>&1
+c1541 "build/$REL9.d64" -write build/chess64-boot-viii1.prg chess64 > /dev/null 2>&1
+c1541 "build/$REL9.d64" -write "build/$REL9.prg" chess64.main > /dev/null 2>&1
+python3 -B tools/cbmtap.py c64 CHESS "build/$REL9.prg" "build/$REL9.tap"
 
 # (4) the generated sources from their generators
 mkdir -p build/gen
@@ -154,7 +167,8 @@ for sums, prefix in ((os.path.join(here, '..', 'images', 'SHA256SUMS'), ''), (os
         if line.strip() and not line.startswith('#'):
             h, name = line.split()
             want[name] = h
-names = ['calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-bot.prg',
+names = ['calcsim-chess-c64-2026.9.prg', 'calcsim-chess-c64-2026.9.d64', 'calcsim-chess-c64-2026.9.tap', 'chess64-match-viii1.prg', 'chess64-boot-viii1.prg',
+         'calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-bot.prg',
          'calcsim-chess-c64-2026.8.1-bot.prg', 'chess64-bot-viii.prg', 'calcsim-chess-c64-2026.8.prg', 'calcsim-chess-c64-2026.8.d64', 'calcsim-chess-c64-2026.8.tap', 'chess64-boot-viii.prg', 'chess64-bot.prg', 'chess64-match.prg',
          'chess64-boot.prg', 'chess64-sta.prg', 'chess64-sav.prg', 'chess64-core.prg']
 bad = 0
@@ -228,4 +242,4 @@ prev 2026.3 lv71 8f555b0 -DLV=71 -DFDSK=0
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.8 and 2026.8.1 (bot form): the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"
+echo "CalcSim Chess C64 2026.9, 2026.8 and 2026.8.1 (bot form): the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"

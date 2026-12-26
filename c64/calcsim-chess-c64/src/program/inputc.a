@@ -5,6 +5,7 @@
 REPLAY	jsr REPL0
 	lda #0
 	sta GRES
+!if LV >= 81 { sta RKIND }	; (LEO VIII.1) after a step through the record the status line says "Your move", not the last search's "Book move"; its three bytes come from the three places marked below
 	jmp DRAWALL
 ; REPL0: the same without the drawing: from the game's start (NEWPOS, or after a compaction the start
 ; snapshot and its trays) to ply RPT
@@ -28,9 +29,15 @@ REPL0	lda MVOFS
 	sta P0
 	lda #>GAME
 	sta P0+1
+!if LV >= 81 {
+	inx			; (1) X = $FF from the loop
+	stx RPI
+	stx RPI+1
+} else {
 	lda #0
 	sta RPI
 	sta RPI+1
+}
 .rl	lda RPI
 	cmp RPT
 	bne +
@@ -77,7 +84,11 @@ REPL0	lda MVOFS
 +	inc RPI
 	bne .rl
 	inc RPI+1
+!if LV >= 81 {
+	bne .rl			; (2) always: a record has fewer than 65,280 plies
+} else {
 	jmp .rl
+}
 .rend	rts
 ; CLAIM: a draw claim: the position for the third time (Art. 9.2) or 50 moves (Art. 9.3); C=1 valid
 CLAIM
@@ -94,7 +105,8 @@ CLAIM
 	jsr STATUS
 	clc
 	rts
-+	sec
++
+!if LV < 81 { sec }		; (3) both compares come here with C = 1
 	rts
 ; LVLSHOW: the level in the status row
 LVLSHOW	ldx LEVEL

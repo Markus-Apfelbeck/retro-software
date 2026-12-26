@@ -11,12 +11,20 @@ EGJU	jmp +			; (FEGJ: patched at SETEND: JMP in the middle game, BIT abs, that i
 	bne +			; left it: every deeper move and the null move restored it): a capture or a pawn move
 	sta PPOK
 	lda U_PC,x		; (LEO VII) and the pawns change back if the mover or the victim was a pawn
+!if FAN6 {
+	and #6
+} else {
 	and #7
 	cmp #1
+}
 	beq ++
 	lda U_CAP,x
+!if FAN6 {
+	and #6
+} else {
 	and #7
 	cmp #1
+}
 	bne +
 ++	lda #0
 	sta PPOKP

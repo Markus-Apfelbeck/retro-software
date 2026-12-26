@@ -79,7 +79,7 @@ The machine-conditional code, all of it:
 
 ## 4. The version: LV
 
-`LV` chooses the engine's version, as Xaver's `XV` does: 80 is LEO VIII NN8 (8 sums for each side), for the C64's match form only; 75 is LEO VII.5 and 74 LEO VII.4, for the C64 only; 72 is LEO VII.2, for the
+`LV` chooses the engine's version, as Xaver's `XV` does: 81 is LEO VIII.1 NN8, for the C64's match form only; 80 is LEO VIII NN8 (8 sums for each side), for the C64's match form only; 75 is LEO VII.5 and 74 LEO VII.4, for the C64 only; 72 is LEO VII.2, for the
 C64 and the C128; 71 is LEO VII.1, the
 default and the newest version on every machine; 70 is LEO VII. LV 70 leaves out exactly the three corrections of LEO VII.1 (MAKE's e.p. square only when an enemy pawn can
 take, PPEV's kept passed-pawn term recorded with its side to move, THINK0's zeroing of the root frame's cells
@@ -152,6 +152,9 @@ LV 80 (CalcSim Chess C64 2026.8, the match form) is LEO VIII. Two things are new
 - **Speed, the same trees.** Each step has its switch, on from LV 80, described at its definition in `engine.a`; `FZP3` is
   in `vars.a`. `FKL` is the largest change of the inner loop: below depth 2 no position key is made, and the repetition
   test puts the missing moves' keys together where it needs them.
+
+LV 81 (CalcSim Chess C64 2026.9, the match form) is LEO VIII.1: LV 80's trees with twenty steps of speed more: the sixteen of the C128's 2026.3 (`core.a`) and `FSQM`, `FAN6`, `FGPG`, `FNXL`; about 3.6 %
+less time, and `FTSL`, which spends the time saved on the average level.
 
 The network's tables are placed for the C64's match form (`nnform.a`), so there is no test core of LV 80 here, and the
 assembler refuses LV 80 without that form. The core of the self-play matches lies in the development tree.
@@ -281,7 +284,7 @@ exhibit of 2026.3 must fail at every castling (calcsim #4569).
 - Every change to `leo/engine` keeps every row of `SIGNATURES`, or adds a new LV with its own rows and the node
   counts of section 6, measured; an older LV stays buildable byte for byte.
 - A change that is meant to leave the search unchanged shows it node for node on both sets, on every machine.
-- LEO VII.2 landed here as LV 72 with CalcSim Chess C64 2026.4, LEO VII.4 as LV 74 with 2026.6, LEO VII.5 as LV 75 with 2026.7, LEO VIII as LV 80 with 2026.8; the next version
+- LEO VII.2 landed here as LV 72 with CalcSim Chess C64 2026.4, LEO VII.4 as LV 74 with 2026.6, LEO VII.5 as LV 75 with 2026.7, LEO VIII as LV 80 with 2026.8, LEO VIII.1 as LV 81 with 2026.9; the next version
   takes the next LV, here and not in a machine's folder.
 - The open pull request that adds FQTT to `c64/calcsim-chess-c64/src/engine` (retro-software #70) has to move to
   `leo/engine`.

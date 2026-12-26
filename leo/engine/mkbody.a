@@ -145,12 +145,20 @@ EGJM	jmp +			; (FEGJ: patched at SETEND: JMP in the middle game, BIT abs, that i
 } }
 	sta PPOK
 	lda MPC			; (LEO VII) the pawns change only if the mover or the victim is a pawn
+!if FAN6 {
+	and #6
+} else {
 	and #7
 	cmp #1
+}
 	beq ++
 	lda MCAP
+!if FAN6 {
+	and #6
+} else {
 	and #7
 	cmp #1
+}
 	bne +
 ++	lda #0
 	sta PPOKP
@@ -167,8 +175,12 @@ EGJM	jmp +			; (FEGJ: patched at SETEND: JMP in the middle game, BIT abs, that i
 	jmp MK4
 !if FMIL { !source "engine/mkep.a" }	; (nothing falls in here)
 MK3	lda MPC
+!if FAN6 {
+	and #6
+} else {
 	and #7
 	cmp #1
+}
 	beq MK3P
 	inc HMC
 	bne MK4			; (HMC < 256)

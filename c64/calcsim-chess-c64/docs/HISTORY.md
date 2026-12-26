@@ -365,7 +365,17 @@ known and before the second had a game.) The other one waits for the next versio
 Not every step helped. A network trained further on more games was no better in 2,000 games, and searching less deep
 where the table knows no move gained nothing in 4,000. Neither is in the program.
 
-## 18. What the method was
+## 18. LEO VIII.1 NN8
+
+LEO VIII.1 thinks what LEO VIII thought, only sooner. The network and the search stayed as they were; twenty small changes to the inner loops, sixteen of them first used on the C128, took about
+3.6 % of the time away, and the clock learned to spend what earlier moves had saved. Such steps are checked without a game: at the same depth the move, the
+score and the number of nodes have to be the same.
+
+A gain so small is hard to see on the board. The match against 2026.8 was therefore laid out for 10,000 games, and the rule was written down before
+the first: released at half the points or more, called stronger only if the whole 95 % interval lies above one half. It scored 51.79 % [50.95, 52.59],
++12.4 Elo [+6.6, +18.0]: a small step, and the whole interval lies above one half.
+
+## 19. What the method was
 
 - **Identity before strength.** A change meant to make the engine faster must leave the bench unchanged: the same
   move, score and node count on every position at a fixed depth. Such a change needs no games; its value is its
