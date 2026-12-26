@@ -723,6 +723,12 @@ PEQH    EQU 2
         DEFINE FPVS 0
         ENDIF
         ASSERT (FPVS = 0) || ((FPVS = 3) && FASP)
+; FRSTP: a stop inside the second search of a root move plays that move: the first search has proven it better than the iteration's best one
+; (nine bytes; needs FPVS 3)
+        IFNDEF FRSTP
+        DEFINE FRSTP 0
+        ENDIF
+        ASSERT !FRSTP || (FPVS = 3)
         IFNDEF FTTE
         DEFINE FTTE 0                   ; 1: TTFIND never finds a slot whose depth byte is 0 (tt.asm TTFIND, calcsim #4710)
         ENDIF

@@ -2313,6 +2313,13 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      (CDEP),a
         jp      ID1
 IDAB:   ld      hl,(RBI)                ; time out inside an iteration
+        IF FRSTP
+        ld      a,(RWIDE)               ; in the window of 1 no move is known to be better, with the whole one the move at RIDX is
+        or      a
+        jr      z,.old
+        ld      hl,(RIDX)
+.old:
+        ENDIF
         ex      de,hl
         ld      hl,(RMLO)
         or      a
