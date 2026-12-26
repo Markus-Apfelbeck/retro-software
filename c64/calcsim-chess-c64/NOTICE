@@ -1,4 +1,4 @@
-CalcSim Chess C64 2026.8: notice on its parts and their terms
+CalcSim Chess C64 2026.9: notice on its parts and their terms
 
 1. The program and the engine
 
@@ -29,7 +29,7 @@ CalcSim Chess C64 2026.8: notice on its parts and their terms
    "Simplified Evaluation Function" values as published on the Chess
    Programming Wiki.
 
-   The network of LEO VIII (../../leo/net/m8-1c.net, and nnw.a and nnwt.a
+   The network of LEO VIII and LEO VIII.1 (../../leo/net/m8-1c.net, and nnw.a and nnwt.a
    in ../../leo/engine, written from it) is the project's own work, MIT.
    It was trained on positions from games of the project's engines, against
    each other and against other programs, labelled by

@@ -4,7 +4,7 @@ A chess program for a stock Commodore 64, PAL or NTSC, written in 6510 assembly 
 the style of the diagrams in the FIDE Laws of Chess, its own figurines, captured pieces in trays beside the board, a
 move list in figurine notation, two clocks, moves typed in standard notation or made with the cursor or a joystick,
 and pondering on the visitor's time. No memory expansion, no cartridge, no fast loader: the machine as it left the
-shop, with one 1541. This folder holds the source of release **2026.9** of @DATE. Its match form
+shop, with one 1541. This folder holds the source of release **2026.9** of 26 Dec 2026. Its match form
 plays with the engine **LEO VIII.1 NN8**, in which a small neural network judges the position, computed by the 6510 itself
 (`../../leo/net/README.md` says where it comes from). It comes as one file, on a disk and on a tape. Release **2026.8.1** is the bot form with
 LEO VIII NN8; it is for online play through a relay, not for playing at the machine. The exhibit, its play disk and its PRG are 2026.5's, with

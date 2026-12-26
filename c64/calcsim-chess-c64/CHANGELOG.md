@@ -9,7 +9,7 @@ into the museum's exhibit. The Elo figures are self-play results of sequential p
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
 
-## 2026.9, @DATE: engine LEO VIII.1 NN8 in the match form
+## 2026.9, 26 Dec 2026: engine LEO VIII.1 NN8 in the match form
 
 A release of the match form only: `calcsim-chess-c64-2026.9.prg`, the same program on a play disk, `-2026.9.d64`, and on a tape,
 `-2026.9.tap`. The bot form stays 2026.8.1's, the exhibit 2026.5's.
@@ -22,7 +22,15 @@ A release of the match form only: `calcsim-chess-c64-2026.9.prg`, the same progr
 - **Repaired:** the status line could go on saying "Book move" after F7 (new game) and after `-` and `+` (one move back or forward) when the
   last move of the game before had come from the opening book and thinking on the opponent's time was switched off (key `p`). It now says "Your move".
   The fault was in 2026.8, too.
-- **Measured against 2026.8,** @RESULT
+- **Stronger than 2026.8.** In 10,000 games between the two released programs 2026.9 scored **51.79 % [50.95, 52.59]** (+4,019 =2,319 −3,662),
+  +12.4 Elo [+6.6, +18.0]; 95 % interval, the opening lines drawn again. Emulated PAL C64s in machine time, both at 15 s a move, books and pondering
+  off; 5,000 opening lines, each played with both colours. The conditions and the rule were written down before the first game: released at half the points
+  or more, called stronger only if the whole interval lies above 50 %. The score was read once, with all games there. 600 of the games were played again
+  because the computer that ran them had lost its network before it sent a record; without them the score is 51.84 %. How much of the gain comes from the
+  speed and how much from the use of the clock was not measured, nor were other time controls.
+- **Measured against Quirkafleeg C64 1.3.1:** a test version that differs from this release only in the status line's correction scored
+  54.49 % [53.06, 55.91] in 4,000 games (+1,910 =539 −1,551) under the same conditions. 2026.8 had scored 53.19 % [51.75, 54.65] on other opening lines; the
+  two intervals overlap, so this comparison alone does not show a gain.
 - `build.sh` builds 2026.9, and from the same sources 2026.8.1, 2026.8 and the older releases, every product byte for byte.
 
 ## 2026.8.1, 25 Dec 2026: the bot form with engine LEO VIII NN8
