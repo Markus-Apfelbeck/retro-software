@@ -34,7 +34,7 @@
 #ifndef RC_INVOKED
 void draw_piece(HDC dc, int piece, int x, int y, int square);
 
-extern const char board_class[];        /* the board's window class (boardwin.c) */
+extern const WCHAR board_class[];       /* the board's window class (boardwin.c) */
 void board_register(HINSTANCE instance);
 void board_flip(HWND board, int black_below);
 int board_flipped(void);

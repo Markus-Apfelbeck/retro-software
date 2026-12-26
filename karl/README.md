@@ -252,8 +252,8 @@ of nodes asked for, and looked for input less often.
 
 ## What it does not do yet
 
-Karl does not think on the opponent's time (`go ponder`). The window's Japanese texts have not been seen on a
-Japanese Windows yet.
+Karl does not think on the opponent's time (`go ponder`). The window's Japanese texts have been seen
+under an English Windows NT 4.0 in a trial with a Japanese font added, at the window's least size, but not on a Japanese Windows yet.
 
 No speed on a real Pentium Pro is claimed here; it has not been measured.
 

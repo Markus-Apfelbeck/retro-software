@@ -509,9 +509,10 @@ static void tick(void)
     seconds[1] = spent[1] / 1000;
 }
 
-static HWND child(const char *class, DWORD style, DWORD outside, int id)
+/* A wide window: an ANSI one would keep its text in the code page of Windows, and Japanese would be question marks in any but its own. */
+static HWND child(const WCHAR *class, DWORD style, DWORD outside, int id)
 {
-    HWND w = CreateWindowExA(outside, class, "", WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, window, (HMENU)(INT_PTR)id, instance, NULL);
+    HWND w = CreateWindowExW(outside, class, L"", WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, window, (HMENU)(INT_PTR)id, instance, NULL);
     SendMessage(w, WM_SETFONT, (WPARAM)font, 0);
     return w;
 }
@@ -526,12 +527,12 @@ static int create(HWND w)
     f.lfWeight = FW_BOLD;
     bold = CreateFontIndirectA(&f);
     board = child(board_class, 0, 0, ID_BOARD);
-    clocks[0] = child("STATIC", SS_OWNERDRAW, 0, ID_CLOCK_ABOVE);
-    clocks[1] = child("STATIC", SS_OWNERDRAW, 0, ID_CLOCK_BELOW);
-    list = child("LISTBOX", WS_VSCROLL | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT | LBS_NOSEL | LBS_NOTIFY, WS_EX_CLIENTEDGE, ID_LIST);
+    clocks[0] = child(L"STATIC", SS_OWNERDRAW, 0, ID_CLOCK_ABOVE);
+    clocks[1] = child(L"STATIC", SS_OWNERDRAW, 0, ID_CLOCK_BELOW);
+    list = child(L"LISTBOX", WS_VSCROLL | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT | LBS_NOSEL | LBS_NOTIFY, WS_EX_CLIENTEDGE, ID_LIST);
     SendMessage(list, LB_SETTABSTOPS, 2, (LPARAM)stops);
-    thinking_text = child("STATIC", SS_LEFT | SS_NOPREFIX, WS_EX_STATICEDGE, ID_THINKING);
-    status = child("STATIC", SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_CENTERIMAGE, WS_EX_STATICEDGE, ID_STATUS);
+    thinking_text = child(L"STATIC", SS_LEFT | SS_NOPREFIX, WS_EX_STATICEDGE, ID_THINKING);
+    status = child(L"STATIC", SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_CENTERIMAGE, WS_EX_STATICEDGE, ID_STATUS);
     flip_to_player();
     SetTimer(w, 1, 200, NULL);
     PostMessage(w, WM_COMMAND, CM_NEW, 0);      /* when the window stands; Karl may begin */

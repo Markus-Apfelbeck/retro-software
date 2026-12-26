@@ -13,7 +13,7 @@
 #include "window.h"
 #include "game.h"
 
-const char board_class[] = "CalcSimChessBoard";
+const WCHAR board_class[] = L"CalcSimChessBoard";
 
 /* Colours of the 20 that Windows keeps at 256 colours, so that every display shows them without dots. */
 #define LIGHT RGB(255, 251, 240)
@@ -330,18 +330,18 @@ static LRESULT CALLBACK board_proc(HWND w, UINT message, WPARAM a, LPARAM b)
         }
         return 0;
     }
-    return DefWindowProc(w, message, a, b);
+    return DefWindowProcW(w, message, a, b);
 }
 
 void board_register(HINSTANCE instance)
 {
-    WNDCLASSA c;
+    WNDCLASSW c;
     ZeroMemory(&c, sizeof c);
     c.lpfnWndProc = board_proc;
     c.hInstance = instance;
     c.hCursor = LoadCursor(NULL, IDC_ARROW);
     c.lpszClassName = board_class;
-    RegisterClassA(&c);
+    RegisterClassW(&c);
 }
 
 void board_flip(HWND w, int black_below)
