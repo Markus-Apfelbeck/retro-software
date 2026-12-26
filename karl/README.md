@@ -82,7 +82,9 @@ over two pipes; Karl thinks just below the window's priority, so the window answ
   The same sources and compiler give the same bytes.
 - **Ends:** mate, stalemate, the third repetition, fifty moves, too little material and time are recognised and named. The two kinds of draw
   that a player would have to claim are given at once.
-- **Kept:** the window's place, the side, the level and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim
+- **Weaker play, the opening book** (Level) and **the language** (View): eight weaker opponents (`uci/skill.c`); a book from Karl's own searches
+  (`uci/book.c`); English, German, French and Japanese (`window/texts.def`).
+- **Kept:** the window's place, the side, the level, the language and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim
   Chess`). Nothing else is written there.
 
 ## C and assembly
@@ -151,6 +153,40 @@ On a processor of today (Core i9-13900T, shared with other work) ten runs of `be
 start and 2.6 s after the fourth line of the table. The single runs of one program differed by almost a factor of two,
 so this shows the direction and no more.
 
+### Where a node's time goes, and what was tried last
+
+Counted on 25 Dec 2026 on `p6sim` for `bench 5` (38,990 nodes, one order of linking): 1,596 instructions and 1,398 clocks a node.
+
+| Part | Share of the clocks |
+|---|---|
+| move generation | 21.5 % |
+| search and quiescence | 21.3 % |
+| exchanges | 14.6 % |
+| network | 13.7 % |
+| make and unmake | 11.9 % |
+| checks and legality | 9.3 % |
+| move choice | 4.3 % |
+| hash table | 1.0 % |
+| evaluation by hand | 0.1 % |
+| other | 2.3 % |
+
+`bench 7`, with four times the nodes, moves no share by more than 1.2 points. The second model counts whole runs only: 1,490
+clocks a node with pages of 4 KB, the mean of four orders of linking.
+
+Three changes were looked at. None is in the program:
+
+| Change | `p6sim` | Second model |
+|---|---|---|
+| exchanges: all attackers found in one pass over the pieces | -2.3 % | -0.2 % |
+| the functions placed in an order found by trial | -1.7 % | -1.4 %, less than orders of linking differ by themselves (2.6 %) |
+| the network's step only when a value is asked for, and a memory of values | about -1 %, an estimate | not measured |
+
+**Open:** the two models disagree on the first change, and the reason is not known. A step is taken only if both models show it
+beyond the differences between orders of linking.
+
+Judging a position before its move is made was tried as well. Four nodes in ten end at once, so their boards need not be
+made. The tree stayed the same and a node took 40 instructions less, but slightly more clocks: 1,367 against 1,356 on `p6sim`.
+
 ## The network
 
 The network has 768 inputs, one for each kind of piece on each square, seen from both sides, one layer of 16 sums a side and
@@ -216,7 +252,8 @@ of nodes asked for, and looked for input less often.
 
 ## What it does not do yet
 
-Karl does not think on the opponent's time (`go ponder`), and it has no opening book and no weaker levels.
+Karl does not think on the opponent's time (`go ponder`). The window's Japanese texts have been seen
+under an English Windows NT 4.0 in a trial with a Japanese font added, at the window's least size, but not on a Japanese Windows yet.
 
 No speed on a real Pentium Pro is claimed here; it has not been measured.
 

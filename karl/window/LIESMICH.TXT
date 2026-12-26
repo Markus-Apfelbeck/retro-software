@@ -1,0 +1,47 @@
+@NAME@ @EDITION@ @VERSION@
+Engine: @ENGINE@
+
+Schach gegen den Computer, für Windows NT 4.0 auf einem Pentium Pro oder
+einem späteren Prozessor.
+
+STARTEN
+
+CSCHESS.EXE und KARL.EXE in einen gemeinsamen Ordner auf der Festplatte
+kopieren und CSCHESS.EXE öffnen. Das Programm läuft auch von der Diskette,
+nur lädt @PLAYER@ dort langsam.
+
+SPIELEN
+
+Am Anfang haben Sie Weiß. Ziehen Sie eine Figur auf ihr Feld, oder klicken
+Sie auf die Figur und dann auf das Feld; Punkte zeigen, wohin sie kann. Mit
+der Tastatur bewegen die Pfeile einen Rahmen, und die Eingabetaste wirkt wie
+ein Klick. Ein Bauer auf der letzten Reihe bietet vier Figuren an.
+
+Stufe       Sekunden oder Minuten je Zug, oder Minuten und Stunden für eine
+            ganze Partie; acht schwächere Gegner unter "Schwächer spielen";
+            das Eröffnungsbuch ein oder aus
+Zug         zurücknehmen, @PLAYER@ sofort ziehen lassen, die Seite wählen
+            oder zu zweit spielen
+Ansicht     das Brett drehen; zeigen, was @PLAYER@ denkt; die Sprache:
+            Englisch, Deutsch, Französisch, oder Japanisch auf einem
+            Windows, das es darstellen kann
+Partie      neue Partie, Partien öffnen und speichern (PGN)
+Bearbeiten  Partie oder Stellung (FEN) kopieren, beides einfügen
+
+ENTFERNEN
+
+Die beiden Dateien löschen. Der Platz des Fensters und Ihre Einstellungen
+stehen in einem einzigen Schlüssel der Registrierung,
+HKEY_CURRENT_USER\Software\CalcSim\@NAME@.
+
+KARL.EXE ist ein Konsolenprogramm, das UCI spricht und auch ohne das Fenster
+benutzt werden kann.
+
+Das Eröffnungsbuch stammt allein aus @PLAYER@s eigenen Suchen.
+
+Nur auf einem emulierten PC erprobt, nicht auf einem echten. Die Spielstärke
+dieser Version ist nicht gemessen.
+
+Freie Software unter der MIT-Lizenz (LICENSE.TXT); NOTICE.TXT enthält die
+Bedingungen der Teile, die vom Compiler stammen. Der Quelltext:
+https://github.com/Markus-Apfelbeck/retro-software (karl/)

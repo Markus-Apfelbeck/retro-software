@@ -7,9 +7,7 @@
 #define WINDOW_H
 
 #define ID_ICON 1
-#define ID_MENU 1
 #define ID_KEYS 1
-#define ID_PROMOTION 2
 
 #define CM_NEW 100
 #define CM_OPEN 101
@@ -26,13 +24,17 @@
 #define CM_LEVEL 130                    /* and the next numbers */
 #define CM_FLIP 140
 #define CM_THINKING 141
+#define CM_BOOK 142
+#define CM_LANGUAGE 144                 /* + the language (texts.h) */
 #define CM_ABOUT 150
 #define CM_PROMOTE 160                  /* + the kind */
+#define CM_SKILL 170                    /* + how much weaker Karl plays: 0 full strength, SKILLS the weakest */
+#define SKILLS 8                        /* as in uci/skill.h */
 
 #ifndef RC_INVOKED
 void draw_piece(HDC dc, int piece, int x, int y, int square);
 
-extern const char board_class[];        /* the board's window class (boardwin.c) */
+extern const WCHAR board_class[];       /* the board's window class (boardwin.c) */
 void board_register(HINSTANCE instance);
 void board_flip(HWND board, int black_below);
 int board_flipped(void);
@@ -57,7 +59,9 @@ int clipboard_get(HWND window, char *text, int size);
 typedef struct {
     int x, y, width, height, largest;   /* the window */
     int player;                         /* WHITE, BLACK, or 2: two players */
-    int level, thinking, set;
+    int level, thinking, skill, book;
+    int language;                       /* 1 + the language chosen, or 0: that of Windows */
+    int set;                            /* the place is known; not in the registry */
 } Settings;
 void settings_read(Settings *s);
 void settings_write(const Settings *s);

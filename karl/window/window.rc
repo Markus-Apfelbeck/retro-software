@@ -1,4 +1,4 @@
-/* window.rc -- the menu and the keys of CalcSim Chess for Windows NT 4.0. Our own work, MIT licence. */
+/* window.rc -- the icon, the version and the keys of CalcSim Chess for Windows NT 4.0. Our own work, MIT licence. */
 #include <windows.h>
 #include "window.h"
 #include "version.h"
@@ -29,65 +29,6 @@ BEGIN
     BLOCK "VarFileInfo"
     BEGIN
         VALUE "Translation", 0x409, 1252
-    END
-END
-
-ID_MENU MENU
-BEGIN
-    POPUP "&Game"
-    BEGIN
-        MENUITEM "&New Game\tCtrl+N", CM_NEW
-        MENUITEM "&Open...\tCtrl+O", CM_OPEN
-        MENUITEM "&Save As...\tCtrl+S", CM_SAVE
-        MENUITEM SEPARATOR
-        MENUITEM "E&xit", CM_EXIT
-    END
-    POPUP "&Edit"
-    BEGIN
-        MENUITEM "&Copy Game\tCtrl+C", CM_COPY_GAME
-        MENUITEM "Copy P&osition", CM_COPY_POSITION
-        MENUITEM "&Paste Game or Position\tCtrl+V", CM_PASTE
-    END
-    POPUP "&Move"
-    BEGIN
-        MENUITEM "&Take Back\tCtrl+Z", CM_BACK
-        MENUITEM "Move &Now\tCtrl+M", CM_NOW
-        MENUITEM SEPARATOR
-        MENUITEM "You Play &White", CM_SIDE_WHITE
-        MENUITEM "You Play &Black", CM_SIDE_BLACK
-        MENUITEM "Two &Players", CM_SIDE_BOTH
-    END
-    POPUP "&Level"
-    BEGIN
-        MENUITEM "&2 Seconds a Move", CM_LEVEL
-        MENUITEM "&5 Seconds a Move", CM_LEVEL + 1
-        MENUITEM "&15 Seconds a Move", CM_LEVEL + 2
-        MENUITEM "&1 Minute a Move", CM_LEVEL + 3
-        MENUITEM "&3 Minutes a Move", CM_LEVEL + 4
-        MENUITEM SEPARATOR
-        MENUITEM "5 Minutes a &Game", CM_LEVEL + 5
-        MENUITEM "30 Minutes a G&ame", CM_LEVEL + 6
-        MENUITEM "2 &Hours a Game", CM_LEVEL + 7
-    END
-    POPUP "&View"
-    BEGIN
-        MENUITEM "&Flip Board\tCtrl+F", CM_FLIP
-        MENUITEM PLAYER "'s &Thinking\tCtrl+T", CM_THINKING
-    END
-    POPUP "&Help"
-    BEGIN
-        MENUITEM "&About " NAME "...", CM_ABOUT
-    END
-END
-
-ID_PROMOTION MENU
-BEGIN
-    POPUP "x"
-    BEGIN
-        MENUITEM "&Queen", CM_PROMOTE + 5
-        MENUITEM "&Rook", CM_PROMOTE + 4
-        MENUITEM "&Bishop", CM_PROMOTE + 3
-        MENUITEM "K&night", CM_PROMOTE + 2
     END
 END
 

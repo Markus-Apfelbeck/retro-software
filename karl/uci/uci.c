@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/time.h>
 #include "board.h"
 #include "movegen.h"
 #include "search.h"
@@ -25,11 +26,18 @@
 #include "tt.h"
 #include "uci.h"
 #include "input.h"
+#include "book.h"
+#include "skill.h"
 #include "version.h"
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
+static int own_book;            /* play from the opening book: UCI's own name for it is OwnBook */
+static int skill;               /* 1 to SKILLS: play weaker (skill.c); 0: full strength */
+static u32 fixed_chance;        /* what the book and a weak Karl choose by; 0: the clock */
+
 static struct { const char *name; int *flag; } option_table[] = {
+    { "OwnBook", &own_book },
     { "TT", &search_options.tt },
     { "PVS", &search_options.pvs },
     { "Aspiration", &search_options.aspiration },
@@ -88,6 +96,14 @@ int uci_set_option(const char *name, const char *value)
 #endif
     if (strcmp(name, "Hash") == 0) {
         tt_init(atoi(value) > 0 ? atoi(value) : 1);
+        return 0;
+    }
+    if (strcmp(name, "Chance") == 0) {         /* the same number, the same moves: for tests */
+        fixed_chance = (u32)atol(value);
+        return 0;
+    }
+    if (strcmp(name, "Skill") == 0) {
+        skill = atoi(value) > 0 && atoi(value) <= SKILLS ? atoi(value) : 0;
         return 0;
     }
     if (strcmp(name, "HashKB") == 0) {         /* the table in kilobytes: a machine below 1 MB */
@@ -164,6 +180,16 @@ static int look(void)
     return asked;
 }
 
+/* The clock's hundredths, spread over the word by Knuth's multiplier (2^32 divided by the golden ratio). */
+static u32 chance(void)
+{
+    struct timeval t;
+    if (fixed_chance)
+        return fixed_chance;
+    gettimeofday(&t, NULL);
+    return (u32)((((u32)t.tv_sec * 100 + (u32)t.tv_usec / 10000) * 2654435769UL & 0xffffffffUL) >> 8);
+}
+
 static void go(Board *b, const char *line)
 {
     SearchLimits lim;
@@ -171,6 +197,20 @@ static void go(Board *b, const char *line)
     char mv[6], pm[6];
     long t, remaining, inc, mtg;
 
+    endless = strstr(line, "infinite") != 0;
+    if ((own_book || skill) && !endless) {
+        /* the weaker half plays without the book: good openings and then its own moves would be two players */
+        u32 x = chance(), m = own_book && (!skill || skill > SKILLS / 2) ? book_move(b, x) : 0, moves[MAX_MOVES];
+        const char *how = "book";
+        if (!m && skill && gen_legal(b, moves))
+            how = "skill", m = skill_move(b, skill, x);
+        if (m) {
+            move_to_uci(m, mv);
+            printf("info string %s\nbestmove %s\n", how, mv);
+            fflush(stdout);
+            return;
+        }
+    }
     memset(&lim, 0, sizeof lim);
     memset(&res, 0, sizeof res);    /* without a legal move think() leaves the reply unset */
     if ((t = arg_long(line, "depth")) > 0)
@@ -299,6 +339,8 @@ int uci_loop(void)
             printf("option name Profile type combo default %s var full var light var willi-I\n",
                    search_profile == KARL_PROFILE_FULL ? "full" : search_profile == KARL_PROFILE_LIGHT
                    ? "light" : "willi-I");
+            printf("option name Skill type spin default 0 min 0 max %d\n", SKILLS);
+            printf("option name Chance type spin default 0 min 0 max 2147483647\n");
             for (i = 0; option_table[i].name; i++)
                 printf("option name %s type check default %s\n", option_table[i].name,
                        *option_table[i].flag ? "true" : "false");
@@ -323,6 +365,8 @@ int uci_loop(void)
             go(&b, line);
         } else if (strcmp(line, "state") == 0) {
             print_state(&b);
+        } else if (strcmp(line, "key") == 0) {          /* our extension, for book/make.py */
+            printf("key %08lx\n", (unsigned long)book_key(&b));
         } else if (strcmp(line, "quit") == 0) {
             break;
         }

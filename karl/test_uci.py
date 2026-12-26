@@ -13,6 +13,7 @@ promotion, mate, stalemate and a long game behind them. PROGRAM must also
   - keep a time limit;
   - obey while it thinks: answer "isready", end at "stop", give the move of an endless search only when asked, and keep the
     order of lines that were sent ahead of time;
+  - play from its opening book and weaker than it can when asked to, and as before when not;
   - end a search at the signal to move now, more than once (SIGUSR1; under Windows Ctrl+Break, win32/signal.h);
   - end with status 0 on "quit" and when its input closes.
 
@@ -94,6 +95,45 @@ def move_now(program):
 # options that Willi has and Karl has not; all are off unless they are asked for
 WILLIS = ["option name %s type check default false" % o for o in ("TimeBank", "NetMargins", "Net")]
 
+# and those that Karl alone has
+KARLS = ("option name OwnBook ", "option name Skill ", "option name Chance ")
+SKILLS = 8
+
+
+def book_and_skill(program):
+    """The opening book and the weaker opponents: a list of faults."""
+    faults = []
+
+    def check(what, good):
+        if not good:
+            faults.append(what)
+
+    def moves(setting, position, go="go depth 4"):
+        """Forty answers with forty different chances, each as (how it came about, move)."""
+        lines = setting + [l for i in range(40) for l in ("setoption name Chance value %d" % (i + 1), position, go)]
+        out, how = [], "search"
+        for l in talk(program, lines + ["quit"]):
+            if l in ("info string book", "info string skill"):
+                how = l.split()[2]
+            elif l.startswith("bestmove "):
+                out.append((how, l.split()[1]))
+                how = "search"
+        return out
+
+    start, mate = "position startpos", "position fen 7k/5Q2/6K1/8/8/8/8/8 w - - 0 1"
+    book, weak = ["setoption name OwnBook value true"], "setoption name Skill value %d"
+    first = moves(book, start)
+    check("the book's first moves: %s" % sorted(set(first)), {h for h, _ in first} == {"book"} and 2 <= len(set(first)) <= 20)
+    check("the same chance, another move", first == moves(book, start))
+    check("a book for a position with six men", {h for h, _ in moves(book, mate)} == {"search"})
+    check("without the options a book or a skill", {h for h, _ in moves([], start)} == {"search"})
+    for s in range(1, SKILLS + 1):
+        check("skill %d misses mate in one" % s, all(h == "skill" and m in ("f7f8", "f7g7", "f7h7", "f7e8") for h, m in moves([weak % s], mate)))
+    check("the weaker half plays from the book", {h for h, _ in moves(book + [weak % (SKILLS // 2)], start)} == {"skill"})
+    check("the stronger half does not", {h for h, _ in moves(book + [weak % SKILLS], start)} == {"book"})
+    check("the weakest plays few different moves", len(set(moves([weak % 1], start))) >= 8)
+    return faults
+
 
 def orders(program):
     """What the program does with lines that come while it thinks: a list of faults."""
@@ -158,6 +198,8 @@ def main():
         with open(sys.argv[5], "w") as f:
             f.write("\n".join(want) + "\n")
     got = talk(program, DIALOGUE + ["quit"])
+    if reference_name != name:
+        got = [l for l in got if not l.startswith(KARLS)]
     names = (got.pop(0), want.pop(0))
     report(names == ("id name " + name, "id name " + reference_name), "the names: %s, %s" % names)
     for w, g in zip(want, got):
@@ -168,13 +210,18 @@ def main():
     moves = [l.split()[1] for l in got if l.startswith("bestmove")]
     report(len(moves) == sum(l.startswith("go") for l in DIALOGUE) and moves[3] == "a7a8q" and moves[5] == "0000",
            "a move for every search: %s" % " ".join(moves))
-    report(talk(program, DIALOGUE + ["quit"], "\r\n")[1:] == want, "lines that end in CR LF")
-    report(talk(program, DIALOGUE)[1:] == want, "the end of the input ends the program")
+    plain = [l for l in talk(program, DIALOGUE + ["quit"], "\r\n")[1:] if reference_name == name or not l.startswith(KARLS)]
+    report(plain == want, "lines that end in CR LF")
+    plain = [l for l in talk(program, DIALOGUE)[1:] if reference_name == name or not l.startswith(KARLS)]
+    report(plain == want, "the end of the input ends the program")
 
     began = time.monotonic()
     timed = talk(program, ["position startpos", "go movetime 1000", "quit"])
     took = time.monotonic() - began
     report(timed[-1].startswith("bestmove ") and 0.4 < took < 2.0, "one second for a move: %.2f s" % took)
+
+    faults = book_and_skill(program)
+    report(not faults, "the opening book and %d weaker opponents%s" % (SKILLS, "".join("\n  " + f for f in faults)))
 
     faults = orders(program)
     report(not faults, "orders while it thinks%s" % "".join("\n  " + f for f in faults))

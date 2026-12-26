@@ -1,0 +1,47 @@
+@NAME@ @EDITION@ @VERSION@
+Moteur : @ENGINE@
+
+Une partie d'échecs contre l'ordinateur, pour Windows NT 4.0 sur un Pentium
+Pro ou un processeur plus récent.
+
+DÉMARRER
+
+Copiez CSCHESS.EXE et KARL.EXE dans un même dossier du disque dur et ouvrez
+CSCHESS.EXE. Le programme fonctionne aussi depuis la disquette, mais @PLAYER@
+s'y charge lentement.
+
+JOUER
+
+Au début, vous avez les Blancs. Faites glisser une pièce vers sa case, ou
+cliquez sur la pièce puis sur la case ; des points montrent où elle peut
+aller. Au clavier, les flèches déplacent un cadre et la touche Entrée vaut
+un clic. Un pion arrivé sur la dernière rangée propose quatre pièces.
+
+Niveau      secondes ou minutes par coup, ou minutes et heures pour toute la
+            partie ; huit adversaires plus faibles sous "Jeu plus faible" ;
+            le livre d'ouvertures, avec ou sans
+Coup        reprendre un coup, faire jouer @PLAYER@ tout de suite, choisir
+            son camp, ou jouer à deux
+Affichage   retourner l'échiquier ; montrer la réflexion de @PLAYER@ ; la
+            langue : anglais, allemand, français, ou japonais sur un Windows
+            qui peut l'afficher
+Partie      nouvelle partie, ouvrir et enregistrer des parties (PGN)
+Edition     copier la partie ou la position (FEN), coller l'une ou l'autre
+
+SUPPRIMER
+
+Effacez les deux fichiers. La place de la fenêtre et vos réglages se
+trouvent dans une seule clé du registre,
+HKEY_CURRENT_USER\Software\CalcSim\@NAME@.
+
+KARL.EXE est un programme de console qui parle UCI et s'utilise aussi sans
+la fenêtre.
+
+Le livre d'ouvertures vient des seules recherches de @PLAYER@.
+
+Essayé sur un PC émulé seulement, pas sur un vrai. La force de jeu de cette
+version n'a pas été mesurée.
+
+Logiciel libre sous licence MIT (LICENSE.TXT) ; NOTICE.TXT donne les
+conditions des parties qui viennent du compilateur. Le code source :
+https://github.com/Markus-Apfelbeck/retro-software (karl/)
