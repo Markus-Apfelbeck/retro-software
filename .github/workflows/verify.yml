@@ -28,6 +28,8 @@ jobs:
         run: python3 -m unittest discover -s tools/rom-check -v
       - name: placeholders current, no ROM tracked
         run: python3 -I -B tools/rom-check/rom_check.py lint .
+      - name: the Z80 and the 6502 for tests (tools/processors)
+        run: cargo test --release --offline --manifest-path tools/processors/Cargo.toml
 
   build:
     name: ${{ matrix.machine }}
