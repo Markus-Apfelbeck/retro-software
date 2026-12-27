@@ -235,11 +235,13 @@ are Elo against the engine without the zero-window search at the root, in the mo
 | MSX2, 1 s | -45.5 [-50.4, -40.6] | +17.6 [+12.8, +22.5] | +53.6 [+46.7, +60.5] |
 | MSX2, 2 s | -36.2 [-40.9, -31.5] | +13.1 [+8.4, +17.8] | +50.3 [+43.6, +57.1] |
 | MSX2, 5 s | -12.8 [-19.4, -6.3] | +14.0 [+7.4, +20.6] | +21.8 [+15.4, +28.3] |
-| MSX2, 10 s | -9.0 [-15.5, -2.4] | stopped early, no result | +25.5 [+20.9, +30.0] |
+| MSX2, 10 s | -9.0 [-15.5, -2.4] | +6.9 [+0.4, +13.5] | +25.5 [+20.9, +30.0] |
 | turbo R, 1 s | -15.9 [-20.6, -11.3] | +15.2 [+8.6, +21.8] | +21.4 [+14.9, +27.9] |
 | turbo R, 2 s | not played | +10.5 [+3.8, +17.1] | +23.2 [+16.8, +29.7] |
 | turbo R, 5 s | not played | +9.8 [+3.2, +16.4] | +21.2 [+15.2, +27.3] |
-| turbo R, 10 s | not played | stopped early, no result | +14.4 [+10.3, +18.4] |
+| turbo R, 10 s | not played | +10.8 [+4.3, +17.2] | +14.4 [+10.3, +18.4] |
+
+Two series, the released build at 10 s against the engine without that search, had first been stopped early and were not read; the figures here are from new series, played whole with new start positions.
 
 On the turbo R the earlier build played two matches at 10 s. The first scored 73.3 % over 990 games and counts as not shown: its rule wanted both
 sides' mean time a move within 1.0 % of each other, and the new engine had used 1.62 % less. The second, on new opening lines, was
