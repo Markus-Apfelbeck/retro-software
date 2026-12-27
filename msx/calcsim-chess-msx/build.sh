@@ -23,8 +23,8 @@
 #                                                 read its data; a release folder keeps the versions apart (12 Dec
 #                                                 2026, renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download
 #                                                 can be copied to a disk as it is).
-#     2026.9 brings the engine Xaver V NN32 (xaver/build.sh profile msxn: 2026.8's search in fewer cycles, a zero-window search
-#     of the root's moves and a neural network in the evaluation's place) for machines with 128 KB of mapped RAM and more, in
+#     2026.9 brings the engine Xaver V NN32 (xaver/build.sh profile msxr: 2026.8's search in fewer cycles, a zero-window search
+#     of the root's moves with the root stop rule, and a neural network in the evaluation's place) for machines with 128 KB of mapped RAM and more, in
 #     four more files: NETENG.BIN, NETA.BIN, NETB.BIN and NETR.BIN. Other machines play Xaver IV in fewer cycles
 #     (profile msxivs, CHESSENG.BIN). The program changes in its data loader, its name strings and the help page's last
 #     line; the cartridge has 256 KB. XNET=0 builds 2026.8 instead, byte for byte.
@@ -73,7 +73,7 @@ if [ "$XAVERIV" != 0 ]; then                    # Xaver IV only with both: 2026.
     rel=calcsim-chess-msx-2026.8; day=1797811200        # 21 December 2026, 00:00 UTC
     if [ "$XNET" != 0 ]; then
         rel=calcsim-chess-msx-2026.9; day=1798243200    # 26 December 2026, 00:00 UTC
-        export XNETENG="${XNETENG:-$here/../../xaver/engine/build/msxn}"
+        export XNETENG="${XNETENG:-$here/../../xaver/engine/build/msxr}"
     fi
 else                                            # XAVERIV=0: 2026.7 revision 2, byte for byte
     rel=calcsim-chess-msx-2026.7-r2; day=1797724800     # 20 December 2026, 00:00 UTC

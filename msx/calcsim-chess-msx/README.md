@@ -395,7 +395,7 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 
 **One command:** `sh msx/calcsim-chess-msx/build.sh`. It:
 1. builds the engine with `sh xaver/build.sh` (the engine lives in `../../xaver/engine` since 19 Dec 2026, shared
-   with CalcSim Chess ZX Spectrum): `msxn.bin` (`NETENG.BIN` on the disk) with its network and routine (`NETA.BIN`, `NETB.BIN`, 16,384 bytes each,
+   with CalcSim Chess ZX Spectrum): `msxr.bin` (`NETENG.BIN` on the disk) with its network and routine (`NETA.BIN`, `NETB.BIN`, 16,384 bytes each,
    and `NETR.BIN`), Xaver V NN32; `msxivs.bin` (`CHESSENG.BIN`) and `msxivs.img` (`TABLES.BIN`, 8,960
    bytes, the table sets with the routine that fills them; engine and file only as a pair), Xaver IV with the speed steps, the option set
    `XV 5` with `FRTB`; `XNET=0` takes 2026.8's engine and program instead; `XAVERIV=0` takes `core.bin` instead, 16,128 bytes for 0100h-3FFFh, Xaver
