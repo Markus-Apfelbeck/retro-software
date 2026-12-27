@@ -38,7 +38,9 @@ Elo of the first network against the second, with the 95 % interval by pairs of 
 
 ## first
 
+Trained on 23 and 24 December from games of the project's own engines. `held`, `sq`, `wide`, `8bit`, `try`: own search and results; with `sf`: Stockfish 19's scores and results. In a name 16q32: 16 sums, a clip of 32 units; the number after it is the seed, for sf-wide the first step's; 0.8: the score's part of the target; the last letter: another set of rows.
 
+**Known fault: with several queens on the board a sum can leave its byte.** Each hidden sum of a side is one byte. With extra queens a sum can pass its end and wrap round, and the network's value is then wrong. Counted for `sf-wide-64q48s-2-0.8c.h`, the network of 2026.11, on 5,000 made-up boards of each kind: a sum leaves its byte with two queens on one side in 5.6 %, with three in 14.5 %, with two on each side in 2.4 %, with five on one side in 84.2 %. Boards on which one side leads by so much that the program does not ask the network are counted here too.
 
 | File | Kind | Shape | Teachers | Rows | Trainer | Seed | Epochs | Error | Sums in a byte | Released in |
 |---|---|---|---|---|---|---:|---:|---:|---|---|
