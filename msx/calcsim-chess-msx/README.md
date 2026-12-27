@@ -238,7 +238,7 @@ are Elo against the engine without the zero-window search at the root, in the mo
 | MSX2, 10 s | not played | not played | +25.5 [+20.9, +30.0] |
 | turbo R, 1 s | -15.9 [-20.6, -11.3] | +15.2 [+8.6, +21.8] | +21.4 [+14.9, +27.9] |
 | turbo R, 2 s | not played | +10.5 [+3.8, +17.1] | +23.2 [+16.8, +29.7] |
-| turbo R, 5 s | not played | +9.8 [+3.2, +16.4] | @T5@ |
+| turbo R, 5 s | not played | +9.8 [+3.2, +16.4] | +21.2 [+15.2, +27.3] |
 | turbo R, 10 s | not played | not played | +14.4 [+10.3, +18.4] |
 
 On the turbo R the earlier build played two matches at 10 s. The first scored 73.3 % over 990 games and counts as not shown: its rule wanted both
