@@ -244,7 +244,7 @@ are Elo against the engine without the zero-window search at the root, in the mo
 On the turbo R the earlier build played two matches at 10 s. The first scored 73.3 % over 990 games and counts as not shown: its rule wanted both
 sides' mean time a move within 1.0 % of each other, and the new engine had used 1.62 % less. The second, on new opening lines, was
 registered with a rule that forbids only more time; it alone decides. It passed: 72.6 % over 994 games, +169.6 Elo [+148.2,
-+192.2], with -1.52 % time a move. 3 line pairs with a game of 400 half-moves were left out. In the released build's matches against 2026.8, line pairs with a game of 400 half-moves were left out as well: 2 on the MSX2 at 2 s, 5 on the turbo R at 1 s and 1 on the turbo R at 2 s. Not matched: the released build against 2026.8 at 5 s and more a move,
++192.2], with -1.52 % time a move. 3 line pairs with a game of 400 half-moves were left out. In the released build's matches against 2026.8, line pairs with a game of 400 half-moves were left out as well: 2 on the MSX2 at 2 s, 5 on the turbo R at 1 s and 1 on the turbo R at 2 s. The turbo R's match at 2 s was broken off once by a time limit of the computer that played it, before any game had been read, and was played again from the beginning on the same lines. Not matched: the released build against 2026.8 at 5 s and more a move,
 64 KB machines, the turbo R's Z80, and other opponents.
 
 *Known weaknesses.* The network was trained on few positions in which one side is far ahead while most men stand on their first squares, and
