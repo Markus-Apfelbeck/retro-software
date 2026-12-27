@@ -18,11 +18,13 @@ Each is one file without other sources; `nettrain-wide.py` has its inner loop in
   the Z80). One network a recipe therefore says little about the recipe.
 - **The error on the rows is not strength.** It serves to stop a training and to drop a clearly worse recipe. Games decide.
 - **Comparing two trainers.** Give each side at least four seeds, on the same rows, and compare the means. Take the mark from the spread of the
-  reference's own seeds and fix it before the first run of the new trainer. An example (64 sums, 12 million rows, squared error on held-out rows after
-  7 passes): a mark of 0.0003 for every single seed had been set from two runs of the reference. Two seeds of the new trainer missed it, but so did two
-  of four further seeds of the reference, already after 3 passes. Those four ended at 0.01545, 0.01550, 0.01571 and 0.01576, mean 0.01561. Eight
-  seeds of the new trainer had the mean 0.01561 when they began from the reference's start numbers, and 0.01570 when they drew their own; single seeds
-  spread by 0.0001 to 0.00015 (standard deviation).
+  reference's own seeds and fix it before the first run of the new trainer. An example (64 sums, 12 million rows, constant rate, squared error on held-out
+  rows after 7 passes): a mark of 0.0003 for every single seed had been set from the reference's seeds 1 and 2. Two seeds of the new trainer missed it,
+  but so did the reference's seeds 3 and 4, already after 3 passes. The four seeds of the reference ended at 0.01545, 0.01550, 0.01571 and 0.01576, mean
+  0.01561. Eight seeds of the new trainer had the mean 0.01561 when they began from the reference's start numbers, and 0.01570 when they drew their own;
+  single seeds spread by 0.0001 to 0.00015 (standard deviation). The same program and seed,
+  built with another compiler, already moved the held-out error of a single seed by about 0.0001; the probable cause is the order of adding under
+  `-ffast-math`.
 - **The same file on every computer:** `-ffast-math` lets the compiler add in another order. Without it, with `-ffp-contract=off` and without the C library's
   `expf`, the same rows and seed give the same bytes everywhere; `nettrain.c` of the next Karl is written that way.
 
