@@ -53,3 +53,7 @@ fcaa03592c629d91d68a7fde824e232b59b37e3f6eee4a489d0a6922effd93bc  msxn.bin   Xav
 583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxn.neta  its network, sums 0-15 (tools/netfiles.py, data/zx128-net32.zn)
 cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxn.netb  sums 16-31
 9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxn.netr  the routine that computes the value (src/xnet.asm)
+3187f7d401f1b3b90db1847008045a7c3abebb2bf789eea523bac201233e9755  msxr.bin   Xaver V NN32, MSX with 128 KB and more (build.sh MSXSPEED, -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41 -DFRSTP=1)
+583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxr.neta  its network, sums 0-15 (tools/netfiles.py, data/zx128-net32.zn)
+cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxr.netb  sums 16-31
+9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxr.netr  the routine that computes the value (src/xnet.asm)
