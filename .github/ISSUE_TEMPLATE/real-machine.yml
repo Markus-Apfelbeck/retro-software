@@ -1,0 +1,43 @@
+name: Report from a real machine
+description: A program was tried on real hardware, with success or without.
+title: "Real machine: "
+body:
+  - type: markdown
+    attributes:
+      value: "Reports that everything works are as useful as reports of faults: many programs here have been checked in emulation only."
+  - type: input
+    id: program
+    attributes:
+      label: Program and version
+      placeholder: "CalcSim Chess PET 2026.1"
+    validations:
+      required: true
+  - type: textarea
+    id: machine
+    attributes:
+      label: The machine
+      description: "Model, PAL or NTSC, memory, drive or cartridge, changes and replacement parts."
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: File used, and how it got onto the machine
+      placeholder: "the .d64 on an SD card drive"
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      options:
+        - label: It loads and starts
+        - label: The picture is right
+        - label: The keys are right
+        - label: A whole game was played
+        - label: Saving and loading
+  - type: textarea
+    id: notes
+    attributes:
+      label: What was seen
+      description: "Anything unusual, and photos if possible."
