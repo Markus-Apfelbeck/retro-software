@@ -227,7 +227,7 @@ the other levels and other opponents were not matched.
 *Known weaknesses.* The network was trained on few positions in which one side is far ahead while most men stand on their first squares, and
 values such men too low there: with White to move in `rnbqkbnr/P1ppppp1/8/7p/8/8/1PPPPPPP/RNBQKBNR` the engine does not take the knight on
 b8, up to 40,000 nodes; 2026.8 does. King, bishop and knight against a king was mated in 1 of 40 positions; queen, rook, and
-two bishops in 40 of 40 each.
+two bishops in 40 of 40 each. With three or more queens on one side the evaluation can be off by about a pawn.
 
 The source files carry that history where it happened: each file and each routine says what it does, which
 registers it takes and changes, what it costs on the Z80 and the R800 where that was measured, where it came from,
