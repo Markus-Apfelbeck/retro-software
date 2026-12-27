@@ -61,6 +61,13 @@ with assembly for the Pentium Pro), [`simon/`](simon/README.md), Simon, a chess 
 devices, first the ESP32 in a robotic chess board (version 0.1, in development), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
 tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and `rom-check`).
 
+## Neural networks and method
+
+[`networks/`](networks/README.md) holds neural networks trained for the chess engines of this repository, among them
+those that failed, and [`training/`](training/README.md) the programs that trained and checked them.
+[`METHOD.md`](METHOD.md) describes how a change to an engine is tested. The programs in `training/` are MIT; the texts
+and the networks in `networks/` are CC BY 4.0, with credits in [`networks/CREDITS.md`](networks/CREDITS.md).
+
 ## Repository layout
 
 ```
@@ -84,6 +91,8 @@ willi/                              Willi, the 68k chess engine: one tree for ev
 franz/                              Franz, the MC6809 and HD6309 chess engine, and the source of the Tandy Color Computer 3's chess program
 karl/                               Karl, the 32-bit x86 chess engine, and CalcSim Chess for Windows NT 4.0
 simon/                              Simon, the chess engine for embedded devices, first the ESP32 (in development)
+networks/                           the chess engines' neural networks, one page per engine
+training/                           the programs that trained and checked them
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
 ```
@@ -193,7 +202,7 @@ The rules for code are unchanged.
 
 ## Licence
 
-Code is MIT (see `LICENSE`). Documentation and write-ups are CC BY 4.0. Recorded test vectors and traces are CC0.
+Code is MIT (see `LICENSE`). Documentation, write-ups and the neural networks in `networks/` are CC BY 4.0. Recorded test vectors and traces are CC0.
 Historic third-party code keeps its owner's copyright, as its folder's `NOTICE` says, and so do the HP-41CV ROM
 images in `next/images/HP41CV-1.0.2.tar`. Each program's README and `NOTICE` name anything it carries under
 another licence.
