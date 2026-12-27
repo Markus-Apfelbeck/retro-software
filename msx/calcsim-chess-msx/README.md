@@ -223,7 +223,7 @@ both colours, fixed in length and registered before the first game, except the t
 | **released build** | 2026.8 | MSX2 with 128 KB, Z80, 1 s | 1,000 (+546 =94 -360) | 59.3 % | +65.4 [+44.9, +86.4] |
 | **released build** | 2026.8 | MSX2 with 128 KB, Z80, 2 s | 996 (+578 =105 -313) | 63.3 % | +94.7 [+73.7, +116.4] |
 | **released build** | 2026.8 | turbo R, R800, 256 KB, 1 s | 990 (+627 =104 -259) | 68.6 % | +135.6 [+114.1, +158.2] |
-| **released build** | 2026.8 | turbo R, R800, 256 KB, 2 s | @D5@ |
+| **released build** | 2026.8 | turbo R, R800, 256 KB, 2 s | 998 (+646 =107 -245) | 70.1 % | +147.9 [+127.0, +170.0] |
 | **released build** | the earlier build | MSX2 with 128 KB, Z80, 10 s | 1,000 (+421 =198 -381) | 52.0 % | +13.9 [-3.7, +31.5] |
 
 *Why there was a second build.* The root's zero-window search had been tested at 10 s a move only. A C model of the engine, which walks the same
@@ -244,7 +244,7 @@ are Elo against the engine without the zero-window search at the root, in the mo
 On the turbo R the earlier build played two matches at 10 s. The first scored 73.3 % over 990 games and counts as not shown: its rule wanted both
 sides' mean time a move within 1.0 % of each other, and the new engine had used 1.62 % less. The second, on new opening lines, was
 registered with a rule that forbids only more time; it alone decides. It passed: 72.6 % over 994 games, +169.6 Elo [+148.2,
-+192.2], with -1.52 % time a move. 3 line pairs with a game of 400 half-moves were left out. In the released build's matches against 2026.8, line pairs with a game of 400 half-moves were left out as well: 2 on the MSX2 at 2 s and 5 on the turbo R at 1 s. Not matched: the released build against 2026.8 at 5 s and more a move,
++192.2], with -1.52 % time a move. 3 line pairs with a game of 400 half-moves were left out. In the released build's matches against 2026.8, line pairs with a game of 400 half-moves were left out as well: 2 on the MSX2 at 2 s, 5 on the turbo R at 1 s and 1 on the turbo R at 2 s. Not matched: the released build against 2026.8 at 5 s and more a move,
 64 KB machines, the turbo R's Z80, and other opponents.
 
 *Known weaknesses.* The network was trained on few positions in which one side is far ahead while most men stand on their first squares, and

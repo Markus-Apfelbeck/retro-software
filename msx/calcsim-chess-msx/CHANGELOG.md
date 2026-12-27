@@ -21,7 +21,7 @@ page (F8) names the engine that plays, and its last line says whether the networ
   - MSX2 with 128 KB, 1 s a move on average, against 2026.8's engine: 59.3 % of 1,000 games (+546 =94 -360), +65.4 Elo [+44.9, +86.4].
   - MSX2 with 128 KB, 2 s, against 2026.8's engine: 63.3 % of 996 games (+578 =105 -313), +94.7 Elo [+73.7, +116.4]. 2 line pairs with a game of 400 half-moves left out.
   - turbo R (R800, 256 KB), 1 s, against 2026.8's engine: 68.6 % of 990 games (+627 =104 -259), +135.6 Elo [+114.1, +158.2]. 5 line pairs with a game of 400 half-moves left out.
-  - turbo R, 2 s, against 2026.8's engine: @L5@
+  - turbo R, 2 s, against 2026.8's engine: 70.1 % of 998 games (+646 =107 -245), +147.9 Elo [+127.0, +170.0]. 1 line pair with a game of 400 half-moves left out.
   - MSX2 with 128 KB, 10 s, against the earlier build named next: 52.0 % of 1,000 games (+421 =198 -381), +13.9 Elo [-3.7, +31.5].
 - **An earlier build** without the root stop rule, never released, played the two matches at 10 s against 2026.8. In a C model of the engine it lost, on the MSX2 at 1, 2, 5 and 10 s a move and on the turbo R at 1 s, to the
   same engine without the zero-window search, which is why the rule was added; the README has the figures.
