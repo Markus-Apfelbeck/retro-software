@@ -21,6 +21,8 @@
  * ROWS: struct Row, 36 numbers of 16 bits. Rows with share 1 train; shares 8 and above only test.
  * OUT.net: int32 VIEWS, H; int8 weight[768][H]; int16 start[H]; int8 table[VIEWS * H][33]; int16 constant (2 centipawns).
  * The test figures at the end are those of this integer form.
+ * OUT.net.out: what each full sum is worth, then the constant, in centipawns before their rounding. scale-net.py needs it: a network that is to speak
+ * larger or smaller centipawns gets its tables from these numbers, not from the rounded ones, so that it is rounded once.
  *
  * Optimiser: Adam (D. P. Kingma and J. Ba, ICLR 2015), its rate falling along half a cosine.
  * SPDX-License-Identifier: MIT
@@ -227,6 +229,7 @@ static void test(int share, int end_game)
 
 int main(int argc, char **argv)
 {
+    char name[4096];
     FILE *f;
     long n = 0, *order, i, steps = 0, total, big = 0;
     int epochs, epoch, h, k;
@@ -350,5 +353,14 @@ int main(int argc, char **argv)
     for (h = 0; h < views * H; h++)
         fwrite(table[h], 1, 33, f);
     fwrite(&constant_i, 2, 1, f);
+    if (fclose(f))
+        return 1;
+    /* the outputs before their rounding, for scale-net.py */
+    snprintf(name, sizeof name, "%s.out", argv[6]);
+    if (!(f = fopen(name, "w")))
+        return 1;
+    for (h = 0; h < views * H; h++)
+        fprintf(f, "%.9g\n", out[h]);
+    fprintf(f, "%.9g\n", constant);
     return fclose(f) != 0;
 }
