@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How to contribute
+    url: https://github.com/Markus-Apfelbeck/retro-software/blob/main/CONTRIBUTING.md
+    about: The way from a fresh clone to a pull request.
+  - name: How an engine change is tested
+    url: https://github.com/Markus-Apfelbeck/retro-software/blob/main/METHOD.md
+    about: Please read this before proposing a change to a chess engine.

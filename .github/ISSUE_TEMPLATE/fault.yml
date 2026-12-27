@@ -1,0 +1,43 @@
+name: Fault
+description: A program, a build or a text does something wrong.
+labels: [bug]
+body:
+  - type: input
+    id: program
+    attributes:
+      label: Program and version
+      placeholder: "CalcSim Chess C64 2026.9, or a folder of this repository"
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Machine or emulator
+      description: "Model, memory, drive; for an emulator its name and version; for a build the operating system."
+      placeholder: "Commodore 64 PAL with a 1541"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      description: "From switching on, or from the first command. For chess: the moves so far, or the position as FEN."
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What happens, and what should happen
+      description: "A photo or a screenshot helps. Please attach no ROMs and no commercial software."
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - every time
+        - sometimes
+        - seen once
+    validations:
+      required: true
