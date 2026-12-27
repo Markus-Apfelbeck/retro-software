@@ -15,11 +15,20 @@ page (F8) names the engine that plays, and its last line says whether the networ
 - **Memory.** With 128 KB the network takes three of the four free 16 KB segments (the opening book shares one of them), the transposition table
   one. The K+P v K bitbase, which 2026.8 used there, now needs seven free segments (the FS-A1GT has 22, the FS-A1ST 6).
 - **The search** needs fewer cycles for the same tree, and looks at the root's later moves with a zero-window search, which passed its registered
-  self-play test on the turbo R.
-- **Strength, MSX2 with 128 KB (Z80):** 66.8 % of 1,000 games (+609 =118 -273) against 2026.8's engine, +121.5 Elo, 95 % interval +100.8 to
+  self-play test on the turbo R, at 10 s a move.
+- **The root stop rule.** The clock often ends a search while it looks at such a move for the second time. The first look has then already shown the move to be better than the best one so far; the released build plays it, the earlier build threw it away.
+- **Strength of the released build,** engine against engine, no book, 500 opening lines with both colours, registered before the first game, fixed in length:
+  - MSX2 with 128 KB, 1 s a move on average, against 2026.8's engine: @L1@
+  - MSX2 with 128 KB, 2 s, against 2026.8's engine: @L2@
+  - turbo R (R800, 256 KB), 1 s, against 2026.8's engine: @L4@
+  - turbo R, 2 s, against 2026.8's engine: @L5@
+  - MSX2 with 128 KB, 10 s, against the earlier build named next: @L3@
+- **An earlier build** without the root stop rule, never released, played the two matches at 10 s against 2026.8. In a C model of the engine it lost at 1 and 2 s a move to the
+  same engine without the zero-window search, which is why the rule was added; the README has the figures.
+- **Strength of the earlier build, MSX2 with 128 KB (Z80):** 66.8 % of 1,000 games (+609 =118 -273) against 2026.8's engine, +121.5 Elo, 95 % interval +100.8 to
   +143.0. Engine against engine, 10 seconds a move on average, no book, 500 opening lines with both colours, registered before the first game, fixed in
-  length. The figure belongs to the whole version. It is self-play, which says little about other opponents.
-- **Strength, turbo R (R800, 256 KB):** 72.6 % of 994 games, +169.6 Elo, 95 % interval +148.2 to +192.2, under the same conditions on other
+  length. The figure belongs to that whole build. It is self-play, which says little about other opponents.
+- **Strength of the earlier build, turbo R (R800, 256 KB):** 72.6 % of 994 games, +169.6 Elo, 95 % interval +148.2 to +192.2, under the same conditions on other
   opening lines. 3 line pairs with a game of 400 half-moves were left out. A first match had scored 73.3 % over 990 games and counts as not
   shown, because its rule wanted both sides' mean time within 1.0 % of each other and the new engine had used 1.62 % less; it is not added
   in.
@@ -36,7 +45,7 @@ page (F8) names the engine that plays, and its last line says whether the networ
 - The README has the section on the average levels in Japanese. It and the screen texts on the levels were reviewed by a second AI model, 26 Dec 2026.
   The four new Japanese texts on the network have had no review yet. No Japanese text was checked by a native speaker.
 - **Still open:** the transposition table is cleared only in part at the start (calcsim #4715); two disk faults (calcsim #4668, #4690).
-- **Not measured:** other levels, the turbo R's Z80, other opponents, a real machine. Every test ran in emulation.
+- **Not measured:** the released build against 2026.8 at 5 s and more a move, the turbo R's Z80, other opponents, a real machine. Every test ran in emulation.
 - **Gates on these bytes:** the program's 30 tests: 30 of 30 passed (games by the average rule on five models and all three media, every
   reply legal; menus; finished games; SHIFT; the key queue; forward; hold; the black-box start tests; SPACE at the start of a search).
 

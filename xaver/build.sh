@@ -43,8 +43,8 @@
 #   msxn     msxn.bin    MACH 0, XV 5, the speed steps, FPVS 3 (the zero-window search of the root's moves) and the network of 32
 #                        sums a side (FNET 2, data/zx128-net32.zn, the ZX Spectrum 128K's): from 128 KB on. Its files
 #                        msxn.neta, .netb (the network) and .netr (the routine, src/xnet.asm) go through ENG_DATA
-#   msxr     msxr.bin    msxn with FRSTP 1: a stop inside the second search of a root move plays that move (nine bytes; for the
-#                        version after 2026.9, on trial). Its network files are msxn's
+#   msxr     msxr.bin    msxn with FRSTP 1: a stop inside the second search of a root move plays that move (nine bytes): the engine
+#                        of CalcSim Chess MSX 2026.9. Its network files are msxn's
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call

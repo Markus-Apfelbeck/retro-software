@@ -8,9 +8,9 @@ switches between them during a game. This folder holds the source of release **2
 The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64; its
 source lives in `../../xaver/`. Release 2026.9 carries **Xaver V NN32** for machines with 128 KB of mapped RAM or
 more: a small neural network judges the positions in place of the hand-set evaluation, and the search needs less time.
-In self-play at level 4 (10 seconds a move on average) it scored 66.8 % against Xaver IV on a 128 KB MSX2's Z80,
-+121.5 Elo [+100.8, +143.0] over 1,000 games. On the turbo R's R800 it scored 72.6 %, +169.6 [+148.2, +192.2] over 994
-games. Machines with 64 KB play Xaver IV's moves in less time (see "2026.9, Xaver V NN32" below).
+In self-play at level 4 (10 seconds a move on average) an earlier build of this engine, without the root stop rule, scored 66.8 %
+against Xaver IV on a 128 KB MSX2's Z80, +121.5 Elo [+100.8, +143.0] over 1,000 games, and 72.6 % on the turbo R's R800, +169.6
+[+148.2, +192.2] over 994 games. The released build has not played Xaver IV at this level; what it played is listed below. Machines with 64 KB play Xaver IV's moves in less time (see "2026.9, Xaver V NN32" below).
 Release 2026.8 carries **Xaver IV**: Xaver III.1 with three corrections in the search,
 9 % fewer cycles a node on both processors, and nine sets of tables for the root's pawns and kings, chosen at the start
 of each search from a sixth data file, `TABLES.BIN`, on machines with 128 KB of mapped RAM or more. In self-play at
@@ -195,7 +195,7 @@ once (calcsim #4621), which no program of this folder ever asks for. Still open 
 transposition table's check bytes are not cleared at the start, which on the T100's build of the same engine changed the
 time of one move in one measured game; on the MSX it is not measured, and 2026.8 does not have the T100's cure (`FTTE`).
 
-**2026.9, Xaver V NN32.** Three things are new, and the matches below tested them together, not one by one.
+**2026.9, Xaver V NN32.** Four things are new.
 - *The network.* 32 sums for each side, kept up to date by the moves, stand for the position; one pass over them gives its
   value. It is the network of CalcSim Chess ZX Spectrum 128K 2026.6, the same file (`../../xaver/engine/data/zx128-net32.zn`), and stands in
   three mapper segments with its routine (`xaver/engine/src/xnet.asm`). The search asks for it only where the parent's value
@@ -204,25 +204,48 @@ time of one move in one measured game; on the MSX it is not measured, and 2026.8
   No code and no network of another program was read or is in this one.
 - *The speed steps.* The search walks 2026.8's trees, move for move and node for node, in fewer cycles. Machines with
   64 KB get these alone, with Xaver IV's evaluation.
-- *A zero-window search of the root's moves*: after the first move the others are searched only for being better. It passed
-  its registered self-play test on the turbo R.
+- *A zero-window search of the root's moves*: after the first move the others are first searched only for being better, and only one that is
+  gets a second, full search. It passed its registered self-play test on the turbo R, at 10 s a move.
+- *The root stop rule* (`FRSTP`, nine bytes). The clock often ends a search while it looks at such a move for the second time. The first look has then already shown the move to be better than the best one so far; the released build plays it, the earlier build threw it away.
 
 A node with the network costs 14,807 cycles on the Z80 and 5,403 on the R800 (149 positions, 3,000 nodes each), more than without
 it (12,039 and 4,371).
 
-The matches: engine against engine, the whole of Xaver V NN32 against 2026.8's Xaver IV, level 4 on both sides, no book, 500 lines
-of 12 half-moves with both colours, fixed in length and registered before the first game.
+*Which build played which match.* The matches at 10 s against 2026.8 were played on 25 and 26 Dec 2026 by an earlier build of this engine,
+without the root stop rule (`msxn.bin`, sha256 `fcaa0359…`; it was never released). The released build has the rule (`msxr.bin`, `3187f7d4…`, `NETENG.BIN`
+on the disk). The network files are the same bytes in both. All matches: engine against engine, no book, 500 lines of 12 half-moves with
+both colours, fixed in length and registered before the first game.
 
-| Machine | Games | Score | Elo, 95 % |
+| Build | Opponent | Machine, average time a move | Games | Score | Elo, 95 % |
+|---|---|---|---|---|---|
+| **earlier build** | 2026.8 | MSX2 with 128 KB, Z80, 10 s | 1,000 (+609 =118 -273) | 66.8 % | +121.5 [+100.8, +143.0] |
+| **earlier build** | 2026.8 | turbo R, R800, 256 KB, 10 s | 994 (+664 =116 -214) | 72.6 % | +169.6 [+148.2, +192.2] |
+| **released build** | 2026.8 | MSX2 with 128 KB, Z80, 1 s | @D1@ |
+| **released build** | 2026.8 | MSX2 with 128 KB, Z80, 2 s | @D2@ |
+| **released build** | 2026.8 | turbo R, R800, 256 KB, 1 s | @D4@ |
+| **released build** | 2026.8 | turbo R, R800, 256 KB, 2 s | @D5@ |
+| **released build** | the earlier build | MSX2 with 128 KB, Z80, 10 s | @D3@ |
+
+*Why there was a second build.* The root's zero-window search had been tested at 10 s a move only. A C model of the engine, which walks the same
+trees as the machine code, showed on 27 Dec 2026 that at 1 and 2 s a move the earlier build lost to the same engine without that search. The first two columns
+are Elo against the engine without the zero-window search at the root, in the model, on the program's own clock, with 95 % intervals (4,000 or 8,000 line pairs):
+
+| Machine, average time a move | the earlier build | the released build | the released build against the earlier one |
 |---|---|---|---|
-| MSX2 with 128 KB, Z80 | 1,000 (+609 =118 -273) | 66.8 % | +121.5 [+100.8, +143.0] |
-| turbo R, R800, 256 KB | 994 (+664 =116 -214) | 72.6 % | +169.6 [+148.2, +192.2] |
+| MSX2, 1 s | -45.5 [-50.4, -40.6] | +17.6 [+12.8, +22.5] | +53.6 [+46.7, +60.5] |
+| MSX2, 2 s | -36.2 [-40.9, -31.5] | +13.1 [+8.4, +17.8] | +50.3 [+43.6, +57.1] |
+| MSX2, 5 s | not played | +14.0 [+7.4, +20.6] | +21.8 [+15.4, +28.3] |
+| MSX2, 10 s | not played | not played | +25.5 [+20.9, +30.0] |
+| turbo R, 1 s | -15.9 [-20.6, -11.3] | +15.2 [+8.6, +21.8] | +21.4 [+14.9, +27.9] |
+| turbo R, 2 s | not played | +10.5 [+3.8, +17.1] | @T2@ |
+| turbo R, 5 s | not played | +9.8 [+3.2, +16.4] | @T5@ |
+| turbo R, 10 s | not played | not played | +14.4 [+10.3, +18.4] |
 
-On the turbo R two matches were played. The first scored 73.3 % over 990 games and counts as not shown: its rule wanted both
+On the turbo R the earlier build played two matches at 10 s. The first scored 73.3 % over 990 games and counts as not shown: its rule wanted both
 sides' mean time a move within 1.0 % of each other, and the new engine had used 1.62 % less. The second, on new opening lines, was
 registered with a rule that forbids only more time; it alone decides. It passed: 72.6 % over 994 games, +169.6 Elo [+148.2,
-+192.2], with -1.52 % time a move. 3 line pairs with a game of 400 half-moves were left out. 64 KB machines, the turbo R's Z80,
-the other levels and other opponents were not matched.
++192.2], with -1.52 % time a move. 3 line pairs with a game of 400 half-moves were left out. Not matched: the released build against 2026.8 at 5 s and more a move,
+64 KB machines, the turbo R's Z80, and other opponents.
 
 *Known weaknesses.* The network was trained on few positions in which one side is far ahead while most men stand on their first squares, and
 values such men too low there: with White to move in `rnbqkbnr/P1ppppp1/8/7p/8/8/1PPPPPPP/RNBQKBNR` the engine does not take the knight on
@@ -417,9 +440,9 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 5. checks each image against `../images/SHA256SUMS`.
 
 The build has no dates or paths in it, so it is byte-reproducible: it gives the images of 2026.9,
-sha256 `abb52e107f16d95b969a035a83b33f57ee93eaba7ccfc1aa69807c23263030fe` (disk),
-`e2f7437783460c7e61be11ee419b483275b76d1cf23a72ab962c85ca8c182bce` (cartridge) and
-`6dba79c30368df0e6f949cc1ce603632c5abc634d26cc9c19ee767cacc01f0c9` (CHESS.BIN). Before it writes the language tables
+sha256 `84e35dba85be44173cf503462449c53613351a996d11cdfbefc1a3c78c9726b4` (disk),
+`8cf0e4bd367dc461e7fdb59d30b7a519948494256d0518264fd8989294370ad3` (cartridge) and
+`745872be094d15eb8c8dff425e980591943cd25cbafbf679ee29fc3a7f8f621e` (CHESS.BIN). Before it writes the language tables
 it measures every status line on the program's font and stops on one wider than the status box, and it stops when
 the help page's heading leaves less than a space before the name line or a help line runs past the page. The images
 of 2026.8 (rebuilt with `XNET=0 sh build.sh`), of 2026.7 revision 2 (rebuilt with `XAVERIV=0 sh build.sh`), of 2026.7's first release (`XAVERIV=0 DKABCL=0`), of 2026.6 revision 2 (`XAVERIV=0 AVGLV=0`), 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made
