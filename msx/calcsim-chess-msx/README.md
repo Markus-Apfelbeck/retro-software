@@ -224,20 +224,20 @@ both colours, fixed in length and registered before the first game, except the t
 | **released build** | 2026.8 | MSX2 with 128 KB, Z80, 2 s | @D2@ |
 | **released build** | 2026.8 | turbo R, R800, 256 KB, 1 s | @D4@ |
 | **released build** | 2026.8 | turbo R, R800, 256 KB, 2 s | @D5@ |
-| **released build** | the earlier build | MSX2 with 128 KB, Z80, 10 s | @D3@ |
+| **released build** | the earlier build | MSX2 with 128 KB, Z80, 10 s | 1,000 (+421 =198 -381) | 52.0 % | +13.9 [-3.7, +31.5] |
 
 *Why there was a second build.* The root's zero-window search had been tested at 10 s a move only. A C model of the engine, which walks the same
-trees as the machine code, showed on 27 Dec 2026 that at 1 and 2 s a move the earlier build lost to the same engine without that search. The first two columns
+trees as the machine code, showed on 27 Dec 2026 that on the MSX2 at 1, 2 and 5 s a move and on the turbo R at 1 s the earlier build lost to the same engine without that search. The first two columns
 are Elo against the engine without the zero-window search at the root, in the model, on the program's own clock, with 95 % intervals (4,000 or 8,000 line pairs):
 
 | Machine, average time a move | the earlier build | the released build | the released build against the earlier one |
 |---|---|---|---|
 | MSX2, 1 s | -45.5 [-50.4, -40.6] | +17.6 [+12.8, +22.5] | +53.6 [+46.7, +60.5] |
 | MSX2, 2 s | -36.2 [-40.9, -31.5] | +13.1 [+8.4, +17.8] | +50.3 [+43.6, +57.1] |
-| MSX2, 5 s | not played | +14.0 [+7.4, +20.6] | +21.8 [+15.4, +28.3] |
+| MSX2, 5 s | -12.8 [-19.4, -6.3] | +14.0 [+7.4, +20.6] | +21.8 [+15.4, +28.3] |
 | MSX2, 10 s | not played | not played | +25.5 [+20.9, +30.0] |
 | turbo R, 1 s | -15.9 [-20.6, -11.3] | +15.2 [+8.6, +21.8] | +21.4 [+14.9, +27.9] |
-| turbo R, 2 s | not played | +10.5 [+3.8, +17.1] | @T2@ |
+| turbo R, 2 s | not played | +10.5 [+3.8, +17.1] | +23.2 [+16.8, +29.7] |
 | turbo R, 5 s | not played | +9.8 [+3.2, +16.4] | @T5@ |
 | turbo R, 10 s | not played | not played | +14.4 [+10.3, +18.4] |
 
