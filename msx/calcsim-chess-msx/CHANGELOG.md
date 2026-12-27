@@ -17,8 +17,8 @@ page (F8) names the engine that plays, and its last line says whether the networ
 - **The search** needs fewer cycles for the same tree, and looks at the root's later moves with a zero-window search, which passed its registered
   self-play test on the turbo R, at 10 s a move.
 - **The root stop rule.** The clock often ends a search while it looks at such a move for the second time. The first look has then already shown the move to be better than the best one so far; the released build plays it, the earlier build threw it away.
-- **Strength of the released build,** engine against engine, no book, 500 opening lines with both colours, registered before the first game, fixed in length:
-  - MSX2 with 128 KB, 1 s a move on average, against 2026.8's engine: @L1@
+- **Strength of the released build,** engine against engine, no book, 500 opening lines with both colours, fixed in length, registered before the first game, except the turbo R's match at 1 s: its registration was written when one of its 500 lines had been played and no score had been read:
+  - MSX2 with 128 KB, 1 s a move on average, against 2026.8's engine: 59.3 % of 1,000 games (+546 =94 -360), +65.4 Elo [+44.9, +86.4].
   - MSX2 with 128 KB, 2 s, against 2026.8's engine: @L2@
   - turbo R (R800, 256 KB), 1 s, against 2026.8's engine: @L4@
   - turbo R, 2 s, against 2026.8's engine: @L5@

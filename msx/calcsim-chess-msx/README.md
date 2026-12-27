@@ -214,13 +214,13 @@ it (12,039 and 4,371).
 *Which build played which match.* The matches at 10 s against 2026.8 were played on 25 and 26 Dec 2026 by an earlier build of this engine,
 without the root stop rule (`msxn.bin`, sha256 `fcaa0359…`; it was never released). The released build has the rule (`msxr.bin`, `3187f7d4…`, `NETENG.BIN`
 on the disk). The network files are the same bytes in both. All matches: engine against engine, no book, 500 lines of 12 half-moves with
-both colours, fixed in length and registered before the first game.
+both colours, fixed in length and registered before the first game, except the turbo R's match at 1 s: its registration was written when one of its 500 lines had been played and no score had been read.
 
 | Build | Opponent | Machine, average time a move | Games | Score | Elo, 95 % |
 |---|---|---|---|---|---|
 | **earlier build** | 2026.8 | MSX2 with 128 KB, Z80, 10 s | 1,000 (+609 =118 -273) | 66.8 % | +121.5 [+100.8, +143.0] |
 | **earlier build** | 2026.8 | turbo R, R800, 256 KB, 10 s | 994 (+664 =116 -214) | 72.6 % | +169.6 [+148.2, +192.2] |
-| **released build** | 2026.8 | MSX2 with 128 KB, Z80, 1 s | @D1@ |
+| **released build** | 2026.8 | MSX2 with 128 KB, Z80, 1 s | 1,000 (+546 =94 -360) | 59.3 % | +65.4 [+44.9, +86.4] |
 | **released build** | 2026.8 | MSX2 with 128 KB, Z80, 2 s | @D2@ |
 | **released build** | 2026.8 | turbo R, R800, 256 KB, 1 s | @D4@ |
 | **released build** | 2026.8 | turbo R, R800, 256 KB, 2 s | @D5@ |
