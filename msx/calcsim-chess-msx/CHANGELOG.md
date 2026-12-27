@@ -25,6 +25,8 @@ page (F8) names the engine that plays, and its last line says whether the networ
   in.
 - **Known weakness: men still at home.** With White to move in `rnbqkbnr/P1ppppp1/8/7p/8/8/1PPPPPPP/RNBQKBNR` the engine does not take the
   knight on b8, up to 40,000 nodes; 2026.8 does. The network was trained on few such positions.
+- **Known weakness: very much material.** With three or more queens, or a whole army against king and pawns, the evaluation can be off by
+  one to three pawns.
 - **End games.** King and queen, king and rook, and king and two bishops against a king were mated in 40 of 40 positions each; king,
   bishop and knight in 1 of 40: the program does not know this mate.
 - **Repetitions:** in both engines every key given to the repetition test was right and none was missed, with either side to move (26 searches a
