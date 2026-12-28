@@ -161,7 +161,11 @@ ZFULL:  exx
         or      a
         ret     z
         ld      a,32
+        IF FTUN
+        jr      ZCEX
+        ELSE
         jp      ZCEX
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; REPS - Z if the position repeats one 4, 6, ... plies back
@@ -239,6 +243,24 @@ REPS:   ld      hl,(UNDOP)              ; HL = the record of ply PLY - 3 (RI = 4
         or      a
         sbc     hl,de
         jr      c,.no                   ; before the game's start
+        IF FRING
+        add     hl,hl
+        ld      h,ZGK >> 8
+        ld      de,ZK
+        ld      b,2
+.rg1:   ld      a,(de)
+        cp      (hl)
+        jr      nz,.rg2
+        inc     l
+        inc     e
+        ld      a,(de)
+        cp      (hl)
+        jr      nz,.rg2
+        dec     l
+        inc     h
+        inc     e
+        djnz    .rg1
+        ELSE
         IF FUST
         add     hl,hl
         add     hl,hl
@@ -262,6 +284,7 @@ REPS:   ld      hl,(UNDOP)              ; HL = the record of ply PLY - 3 (RI = 4
         ENDIF
         inc     e
         djnz    .rg1
+        ENDIF
         xor     a
         ret
 .rg2:   ld      a,(HMC)                 ; next distance: RI + 2, if HMC reaches it

@@ -725,7 +725,7 @@ EVF:    ld      e,(hl)                  ; E = from
 ; ILLEGS: ILLEG for the search, where EVF has tested the king's moves and the evasions but for castling and e.p.
 ILLEGS: ld      a,(INCHK)
         rra
-        jr      nc,.nc
+        JOFT    nc,.nc
         ld      a,ixl                   ; an evasion: EVF has tested it, but for e.p.
         rla
         jr      c,ILKG
@@ -773,6 +773,9 @@ HLAST:  HLASTB
 MVREST: MVRESTB
         ENDIF
 RSORT:  RSORTB
+        ENDIF
+        IF FASK && MACH = 2
+        ASKBB                           ; (ask.asm)
         ENDIF
         IF FOVM && FAVD                 ; (avoid.asm's, once a THINK; the key generator, once a start; ENG_BOARD)
         AVOIDB
@@ -836,7 +839,11 @@ GCT:    DW      GCNEXT, GCPW, GCN, GCK, GCNEXT, GCB, GCR, GCQ
 ; a compare with the captured mark and a conditional CALL of GCDISP, which jumps to the type's handler; the
 ; handlers end with RET. A captured slot costs 40 Z80 T instead of 91, a live one 133 instead of 174 (the loop's
 ; IXL counter and its jumps are gone). The slots, the steps and the entries are those of the loop: the same list.
+        IF FCEL
+GENC:   ld      de,0
+        ELSE
 GENC:   ld      de,(MVPUT)
+        ENDIF
         ld      a,(STM)
         add     a,a
         ld      ixl,a                   ; IX = PLIST + the side's first slot (0, 16)

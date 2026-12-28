@@ -31,6 +31,8 @@
 #   zx128n   zx128n.bin  MACH 2, XV 5, FNET 2: Xaver V on the 128K, whose values are a network's (32 sums a side): CalcSim Chess ZX
 #                        Spectrum 2026.6's 128K tape; zx128n.net, the network for RAM banks 1 and 3; zx128n.b7, the code
 #                        of the value cache for bank 7 at C500h
+#   zx48n    zx48n.bin   MACH 1, XV 5, FNET 2: Xaver V on the 48K, whose values are a network's (16 mirrored sums a side); zx48n.net, the block for
+#                        C700h-F8FFh: weights, code in place and what runs once; zx48n.low and .top, weights below and behind the program: the 48K tape 2027 RC1
 #   zx48ivs  zx48ivs.bin zx48ivc and the speed options, FUN0 1 (calcsim #5127: the 40th undo record off the code beside it):
 #                        2026.5's 48K tape and cartridge
 #   t100r2   t100r2.bin  MACH 3, XV 4, FTTOB 1: the engine of CalcSim Chess T100 2026.1 and its revision 2, for its signature
@@ -72,8 +74,18 @@ profile() {
         rm -f build/core.bin "build/$f"
         echo "BUILD FAILED: core.asm $*"; exit 1
     fi
-    [ "$f" = core.bin ] || mv build/core.bin "build/$f"
-    case "$*" in *-DMACH=2*) ;; *-DFNET=2*)          # the MSX's network: its routine (xnet.asm), then the three files ENG_DATA takes
+    case "$*" in
+    *-DFKEY1=1*)                                    # the 48K's network: its weights into the engine and into a block of its own
+        python3 -B tools/net48.py join $ZN48 build/core.bin build/core.n48 "build/$b" || exit 1
+        rm -f build/core.bin build/core.n4?
+        for x in net low; do                        # low: the weights below the program, 6200h-67FFh
+            want=$(awk -v f="$b.$x" '$2 == f {print $1}' SIGNATURES); got=$(sha "build/$b.$x")
+            [ "$want" = "$got" ] || { echo "engine signature MISMATCH: $b.$x $got (want ${want:-none})"; exit 1; }
+            echo "engine signature OK: $b.$x $got"
+        done;;
+    *) [ "$f" = core.bin ] || mv build/core.bin "build/$f";;
+    esac
+    case "$*" in *-DMACH=1*|*-DMACH=2*) ;; *-DFNET=2*)          # the MSX's network: its routine (xnet.asm), then the three files ENG_DATA takes
         log=$(cd src && sjasmplus --nologo -DMSX=1 -DNBA=10 -DNBB=11 "-DOUTNAME=\"../build/$b.rt\"" xnet.asm 2>&1)
         echo "$log" | grep -q "^Errors: 0," || { echo "$log"; rm -f "build/$b.rt"; echo "BUILD FAILED: xnet.asm"; exit 1; }
         python3 -B tools/netfiles.py data/zx128-net32.zn "build/$b.rt" "build/$b" || exit 1
@@ -122,6 +134,14 @@ SPEED="-DFEVK=1 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -
 # the network's engine on the ZX Spectrum 128K (netev.asm, xnetzx.asm, ncache.asm; data/zx128-net32.zn, 32 sums a side)
 NET="-DFNET=2 -DNSUM=32 -DNSCAL=41 -DFBKR=1 -DFASTC=1 -DNCACH=1"
 
+# the network's engine on the ZX Spectrum 48K (netev.asm, xnet48.asm; data/zx48-net16h.zn, 16 mirrored sums a side (core.asm N48Z), its scale and the men's worth), with one key table
+# and a ring of keys for the repetitions, which make the room (core.asm FKEY1, FRING), and half the table of positions (FTTS); the root as on the 128K; the end games of
+# FKBN, FSTL and FKPR (netev.asm)
+NET48="-DFNET=2 -DFBKR=1 -DFKEY1=1 -DFRING=1 -DFPVS=3 -DFRSTP=1 -DFTTS=1 -DN48X=1 -DFASK=1 -DFNOD=1 -DN48M=1 -DN48Z=1 -DFKBN=1 -DFSTL=1 -DFKPR=1 -DFTUN=1 -DASPW=64 -DTEMPO=8 -DFMFAR=1 -DFCEL=1 -DFJMP=1"
+ZN48="data/zx48-net16h.zn:30:85,279,300,447,889"
+mkdir -p build/net48
+python3 -B tools/net48.py inc $ZN48 build/net48 || exit 1
+
 profile xaver1.bin -DXV=1
 profile xaver2.bin -DXV=2
 profile xaver3.bin -DXV=3
@@ -138,6 +158,7 @@ profile zx128ive.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 --lst=.
 profile zx48ivs.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1 $SPEED -DFUN0=1 --lst=../build/zx48ivs.lst
 profile zx128ivs.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 $SPEED -DFZKP=1 --lst=../build/zx128ivs.lst
 profile zx128n.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1 $SPEED -DFTHM=1 -DFZKP=0 -DFUN0=1 $NET --lst=../build/zx128n.lst
+profile zx48n.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFTTOB=1 $SPEED -DFUN0=1 $NET48 -I../build/net48 --lst=../build/zx48n.lst
 profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst

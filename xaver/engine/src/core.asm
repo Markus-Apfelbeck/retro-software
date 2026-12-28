@@ -282,7 +282,27 @@
         IFNDEF FUN0
         DEFINE FUN0 0
         ENDIF
-; FNET: the network's engine (ZX Spectrum 128K; MSX with 128 KB and more). The network gives every value but the dead draws, so the engine's own
+; MACH, the machine, is asked from here on (its values: below, at FPOLL)
+        IFNDEF MACH
+        DEFINE MACH 0
+        ENDIF
+; FRING: the game's keys in a ring of 128 positions, 512 bytes instead of 2,048 (ZGK, vars.asm). Both readers look back no
+; further than the last capture or pawn move, and a game is drawn 100 half-moves after it. 0: as released.
+        IFNDEF FRING
+        DEFINE FRING 0
+        ENDIF
+        IF FRING && (MACH != 1)
+        DISPLAY "FRING is written for the ZX Spectrum 48K"
+        ASSERT  0
+        ENDIF
+; FKEY1: one table of random bytes for the pieces' keys, 768 bytes, instead of four bytes a piece and square in 24 halves of a
+; page (3,072 bytes). A key is the four bytes from a square's place on; the keys of neighbours overlap, shifted by a byte, so each
+; byte of a sum of keys still adds up different places. The keys differ from the other builds', and with them the table's places.
+; 0: as released.
+        IFNDEF FKEY1
+        DEFINE FKEY1 0
+        ENDIF
+; FNET: the network's engine (ZX Spectrum 128K and 48K; MSX with 128 KB and more). The network gives every value but the dead draws, so the engine's own
 ; evaluation is not built, except the mop-up: no SCORE and SCORE2 in MAKE and in the undo record, no passed pawns, no
 ; table sets for the root, no quiet move settled from the scores (FPMK). The record holds MAKE's from, to, flag and mover in their place: the
 ; network reads there which men changed. EVAL has the network's value for White in DE at EVNET (netev.asm; the harness
@@ -296,6 +316,24 @@
         IFNDEF NCACH
         DEFINE NCACH 0                  ; 1: the network's values kept by position in RAM bank 7 (ncache.asm; MACH 2)
         ENDIF
+        IFNDEF FLATE
+        DEFINE FLATE 0                  ; 1: late quiet moves near the horizon are dropped (ask.asm LATEQ)
+        ENDIF
+        IFNDEF NZONES
+        DEFINE NZONES 1                 ; 2: mirrored views with two sets of rows each, in three RAM banks (xnetzz.asm; MACH 2)
+        ENDIF
+; N48: the network's engine on the ZX Spectrum 48K (xnet48.asm): 8 sums, the men's worth counted apart, the rows where the value tables and
+; their keys were. The code that builds the tables at the start travels in the place of the move stack (N48B, init1.asm).
+        IF (FNET = 2) && (MACH = 1)
+        DEFINE N48 1
+        INCLUDE "n48par.inc"            ; from the network: the scale, the products, the men's worth (netfile48.py)
+        ELSE
+        DEFINE N48 0
+        IF NZONES = 2
+        INCLUDE "znpar.inc"             ; from the network: the scale, the products, the men's worth (netzones.py)
+        ENDIF
+        ENDIF
+NMAT    EQU     N48 || (NZONES = 2)     ; the men's worth is counted apart from the network (MATV)
         IF FNET
         IF MACH = 2
         DEFINE FUST 0
@@ -716,6 +754,63 @@ PEQH    EQU 2
         IFNDEF FTTOB
         DEFINE FTTOB (XV > 4)           ; 1: GTAB's entries for no piece (types 0, 4) are a RET, not 0 (tables.asm GTAB)
         ENDIF
+; TEMPO: what the side to move is worth, in centipawns, added to every value (makemove.asm EVSGN). The network is asked by values without it.
+        IFNDEF TEMPO
+        DEFINE TEMPO 0
+        ENDIF
+; FJMP: the form of a jump by how it falls in the search's profile: JNEAR, a JP that is mostly not taken or costs a byte for nothing, becomes a JR;
+; JOFT, a JR that is mostly taken, becomes a JP. FCEL: a variable stands in the operand of its busiest reader. The same trees; clocks and bytes only.
+        IFNDEF FJMP
+        DEFINE FJMP 0
+        ENDIF
+        IFNDEF FCEL
+        DEFINE FCEL 0
+        ENDIF
+        IF FJMP
+        DEFINE JNEAR jr
+        DEFINE JOFT jp
+        ELSE
+        DEFINE JNEAR jp
+        DEFINE JOFT jr
+        ENDIF
+; RFPM, FUTM: the margins of the reverse futility (a ply) and of the futility at DEPTH 1, in centipawns; the network is asked by them (netev.asm).
+; FKLR: 1: a killer move is reduced like the other quiet moves. 0 in every released engine.
+; FTUN: the margins and the reductions as one fit over all of them by games of the model left them, a set for each machine; the reductions are in init1.asm
+; (LMRTT). RFM1-3: the margin of the reverse futility by DEPTH. FUTM, FUT2: of the futility at DEPTH 1 and 2. RAZ2, RAZ3: a node of a null window whose
+; value lies so far below ALPHA at DEPTH 2 or 3 is left to the quiescence, whose value stands if it does not reach BETA (search.asm RAZOR). NULE: how far the
+; value has to stand above BETA before a pass is tried. LMIN: the first move that may be reduced; a move the table does not reduce is not asked whether it
+; checks or threatens. The margins stand in one table, MARGT (netev.asm).
+        IFNDEF FTUN
+        DEFINE FTUN 0
+        ENDIF
+; FPHAS (128K): a second set of these numbers, X..., holds while the root is a full middle game: a queen on the board and nine units or more, a queen 4, a rook 2,
+; a bishop and a knight 1. The set is chosen once a move (ask.asm PHASES).
+        IFNDEF FPHAS
+        DEFINE FPHAS 0
+        ENDIF
+        IF FTUN
+        INCLUDE "fitted.asm"            ; the numbers of the fit, a set for each machine
+        ELSE
+        DEFINE NULE 0
+        DEFINE QDELTA 200
+        DEFINE LMIN 4
+        ENDIF
+        ASSERT !FPHAS || (FTUN && FLATE && MACH = 2)
+; JFIT: a jump that the 128K's fitted form has as a JR and every other build as JNEAR has it.
+        IF FJMP || (FTUN && MACH = 2)
+        DEFINE JFIT jr
+        ELSE
+        DEFINE JFIT jp
+        ENDIF
+        IFNDEF RFPM
+        DEFINE RFPM 100
+        ENDIF
+        IFNDEF FUTM
+        DEFINE FUTM 150
+        ENDIF
+        IFNDEF FKLR
+        DEFINE FKLR 0
+        ENDIF
 ; FPVS 3: from the second root move on a move is first searched in the window (RALPHA, RALPHA + 1) and only if it beats RALPHA
 ; again in the whole one. Marsland, "A review of game-tree pruning", ICCA Journal 9/1 (1986), 3-19. The numbers 1, 2 and 9
 ; were trials on the branch xaver-v/msx-pvs (the tree too; the tree and the root; a control) and are not built here.
@@ -729,14 +824,14 @@ PEQH    EQU 2
         DEFINE FRSTP 0
         ENDIF
         ASSERT !FRSTP || (FPVS = 3)
+        IFNDEF FMFAR
+        DEFINE FMFAR 0                  ; 1: mates count 20,000 less their distance, beyond any material (vars.asm MATEL, calcsim #5457)
+        ENDIF
         IFNDEF FTTE
         DEFINE FTTE 0                   ; 1: TTFIND never finds a slot whose depth byte is 0 (tt.asm TTFIND, calcsim #4710)
         ENDIF
         IFNDEF FRTF
         DEFINE FRTF 0                   ; 1: the rooks' and kings' file terms as tables filled at the root (rtab.asm)
-        ENDIF
-        IFNDEF MACH
-        DEFINE MACH 0
         ENDIF
         IFNDEF FPOLL
         IF (MACH = 0) && (XV > 4)
@@ -1024,6 +1119,82 @@ NDMASK  EQU 3Fh
         IFNDEF FZMV
         DEFINE FZMV 0
         ENDIF
+; FTT2T: a test build of the 48K, not for a release: the table at 4000h, over the program's screen and code, to measure at equal
+; nodes what twice the table is worth. 1: 512 entries as at 5B00h, the control (the same tree). 2: 1,024 entries, key byte 1's
+; bit 4 choosing between 4000h and 5000h.
+        IFNDEF FTT2T
+        DEFINE FTT2T 0
+        ENDIF
+; FTTS: 256 entries on the 48K: 128 buckets of two slots in the seven pages 5B00h-61FFh, slot 1 in the upper halves (tt.asm). 6200h-68FFh is
+; the network's then: with N48X it has 10 sums instead of 8 (xnet48.asm).
+        IFNDEF FTTS
+        DEFINE FTTS 0
+        ENDIF
+        IFNDEF N48X
+        DEFINE N48X 0
+        ENDIF
+        IF FTTS && !((MACH = 1) && ZXTT && !FTTE && !FZKP && TTBUMP)
+        DISPLAY "FTTS is written for the 48K with its table"
+        ASSERT  0
+        ENDIF
+; N48M: the ten sums see their view mirrored so that its own king stands on files a to d (xnet48.asm).
+        IFNDEF N48M
+        DEFINE N48M 0
+        ENDIF
+        IF N48M && !N48X
+        DISPLAY "N48M is written for ten sums"
+        ASSERT  0
+        ENDIF
+; N48Y: 12 sums. The rows of the eleventh have the table's last three pages, 5F00h-61FFh: the table keeps 128 entries in 5B00h-5E7Fh (tt.asm).
+; Those of the twelfth have the first three pages of the move stack, which keeps 448 entries: 0.4 % of the nodes in positions full of queens are
+; then judged without a list (MVROOM).
+        IFNDEF N48Y
+        DEFINE N48Y 0
+        ENDIF
+; N48Z: 16 sums and today's table. The rows of the six new ones lie in C7h-CCh, DDh-DFh, F0h-F5h and 7Eh-80h; what was there: the game's record
+; (GAMEAT), the first position in one page, SEE's and the API's cells in CF00h, the bytes by ply in FC00h, the men's key bytes in the machine's
+; ROM (2C00h-2EFFh), the start code's chunks in place. The engine's own stack is 512 bytes then (398 is the deepest use seen).
+        IFNDEF N48Z
+        DEFINE N48Z 0
+        ENDIF
+        IFNDEF GAMEAT
+        DEFINE GAMEAT 5020h             ; the program's: the hidden rows of the screen
+        ENDIF
+        IF N48Z
+        IF !N48M || N48Y || FBOOK || FPPL || FPPK || FPST || FRTF || FRTB || FPBB || FKPK
+        DISPLAY "N48Z is written for mirrored views, without N48Y and the terms whose cells lie in the pages it takes"
+        ASSERT  0
+        ENDIF
+        ENDIF
+        IF N48Y && !N48M
+        DISPLAY "N48Y is written for mirrored views"
+        ASSERT  0
+        ENDIF
+        IF N48X && !FTTS
+        DISPLAY "N48X needs the half of the table that FTTS leaves free"
+        ASSERT  0
+        ENDIF
+; FTT2: 1,024 entries on the 48K, the second half in the pieces that FRING and FKEY1 leave free (tt.asm TTFIND). The same tree as
+; FTT2T's 2.
+        IFNDEF FTT2
+        DEFINE FTT2 0
+        ENDIF
+        IF FTT2 && FTTS
+        DISPLAY "FTT2 and FTTS are two sizes of one table"
+        ASSERT  0
+        ENDIF
+        IF FTT2 && !((MACH = 1) && ZXTT && FKEY1 && !FTTE && !FTT2T && !FZKP && TTBUMP)
+        DISPLAY "FTT2 is written for the 48K with its table, FRING and FKEY1"
+        ASSERT  0
+        ENDIF
+        IF FTT2T && !((MACH = 1) && ZXTT)
+        DISPLAY "FTT2T is a test build of the 48K with its table"
+        ASSERT  0
+        ENDIF
+        IF FKEY1 && !(FRING && FZMV && (!FNET || N48))
+        DISPLAY "FKEY1 is written for the 48K's engine with FRING and FZMV"
+        ASSERT  0
+        ENDIF
         IF FZMV && FUST && !FZKP
         DISPLAY "FZMV on the 128K needs FZKP (FUST's MAKE stores the parent's key)"
         ASSERT  0
@@ -1132,6 +1303,20 @@ NDMASK  EQU 3Fh
         DISPLAY "FOVM is FOVS's counterpart without FUST and uses the overlay pages (FOVL)"
         ASSERT  0
         ENDIF
+; FNOD (27 Dec 2026): no data files (ENG_DATA answers CY) and no mapper probe: the program always hands over its segments, as the
+;   Spectrum 128K's does. 217 bytes of cold code free.
+        IFNDEF  FNOD
+        DEFINE  FNOD 0
+        ENDIF
+; FASK (27 Dec 2026): a quiet move whose child would end by its stand pat, without the network, is not made (ask.asm). Same tree.
+        IFNDEF  FASK
+        DEFINE  FASK 0
+        ENDIF
+        IF FASK
+        IFNDEF  NMARG
+        DEFINE  NMARG 50                ; (netev.asm)
+        ENDIF
+        ENDIF
 ; FGAP: HLAST, MVREST and RSORT in the unused bytes before GCT's page (genc.asm), SCSUBV left out: more room for a term.
         IFNDEF FGAP
         IF FGCX && (FOVS || FOVM)
@@ -1164,12 +1349,17 @@ WIN     EQU     8000h
         IF MACH = 1
 CB      EQU     8000h
 RB      EQU     0C000h
+        IF ZXTT && FTT2T
+WIN     EQU     4000h                   ; (the harness allows writes here only to a build with this symbol)
+TT2T    EQU     WIN
+        ELSE
         IF ZXTT
 WIN     EQU     5B00h                   ; ZXTT: the table, 14 pages in the program's RAM (5B00h-68FFh), CalcSim Chess
                                         ; C64's geometry (TTSM = TTJM = 0), switched on by ENG_INIT
         ELSE
 WIN     EQU     0000h                   ; no window: TTOFF; the table's symbols point at the ROM, so a stray
                                         ; table access cannot write RAM (and traps in the harness)
+        ENDIF
         ENDIF
         ELSE
         IF MACH = 2
@@ -1221,11 +1411,18 @@ API_TAB:
         jp      ENG_SETCB               ; 011Eh
         jp      ENG_TIMER               ; 0121h
         jp      ENG_BOARD               ; 0124h (appended 11 Dec 2026)
+        IF FNOD
+        scf                             ; (FNOD) no data file is held
+        ret
+        DB      0
+        ELSE
         jp      ENG_DATA                ; 0127h (appended 11 Dec 2026)
+        ENDIF
         ASSERT  $ = API_TAB + 2Ah
 
         INCLUDE "position.asm"
         INCLUDE "movegen.asm"
+        INCLUDE "ask.asm"
         INCLUDE "genc.asm"
         INCLUDE "makemove.asm"
         INCLUDE "search.asm"
@@ -1243,7 +1440,15 @@ API_TAB:
         INCLUDE "see2.asm"               ; FSEE's SEELVA and SEEBK (out of GCT's gap since GENQ took it)
         INCLUDE "tables.asm"
         IF FNET = 2 && MACH = 2
+        IF NZONES = 2
+        INCLUDE "xnetzz.asm"            ; the network's routine; its rows are in three RAM banks
+        ELSE
         INCLUDE "xnetzx.asm"            ; the network's routine; its rows are in one or two RAM banks
+        ENDIF
+        ENDIF
+        IF N48
+        INCLUDE "xnet48.asm"            ; (macros; ovl.asm and N48PAGE place them)
+        N48WIN
         ENDIF
 ; FRTP: the root's table code (rtab.asm, rtb.asm) in the K+P v K probe's page OVLA2 instead of the window, where a build has
 ; no probe: Xaver IV on the Spectrums, whose programs load no bitbase.
@@ -1262,6 +1467,9 @@ API_TAB:
         ENDIF
         IF FRTB && !FRTP
         INCLUDE "rtb.asm"               ; FRTB: the value pages for the root's pawns and kings
+        ENDIF
+        IF FLATE
+        LATEB                           ; (ask.asm)
         ENDIF
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"
@@ -1329,6 +1537,12 @@ SEEEND:
         IF FNOV
         INCLUDE "ovn.asm"               ; (over the tables, which only give names here)
         ENDIF
+        IF N48
+        N48PAGE                         ; (over KPST, which only gives names here)
+        IF N48M
+        N48FREE
+        ENDIF
+        ENDIF
 DATAEND:
         IF FOVL
 FILEEND EQU     ZB2 + 1000h             ; FOVL: ovl.asm's chunk U0 in code 15's page, 3F00h-3FFFh
@@ -1338,6 +1552,19 @@ FILEEND EQU     DATAEND
         ASSERT  FILEEND <= CB + 4000h, "the engine file reaches page 1 (the program loads at most 0100h-3FFFh)"
 
         SAVEBIN "../build/core.bin", CB + 0100h, FILEEND - (CB + 0100h)
+        IF N48
+        IF N48Y
+        SAVEBIN "../build/core.n4g", 5E80h, 80h  ; code between the table and the eleventh sum's rows
+        SAVEBIN "../build/core.n4j", 6800h, 100h ; and in the page of the levels' last sums
+        ELSEIF N48M
+        IF N48Z
+        SAVEBIN "../build/core.n4z", 0C700h, 3200h ; everything from the first new sum's rows to the game's keys, in place
+        ELSE
+        SAVEBIN "../build/core.n4d", N48ROOM, 300h ; code that runs where the tape puts it
+        ENDIF
+        ENDIF
+        SAVEBIN "../build/core.n48", N48B, 0A00h ; the start code; netfile48.py puts the rows behind it
+        ENDIF
         IF NCACH
         NCBANK
         SAVEBIN "../build/core.b7", NC7, NC7E - NC7

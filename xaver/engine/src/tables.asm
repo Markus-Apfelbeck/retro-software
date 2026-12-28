@@ -43,8 +43,11 @@ RFPMT:  DW 0, 100, 200, 300
 ; tables; the king and the empty types give the margin alone). QRK: a rank with the same order as those values
 ; (K < P < N < B < R < Q, no ties in any of the three sets) for the defended-victim test, as CalcSim Chess C64 compares
 ; its value words.
-        ALIGN 32                        ; (VQT and QRK in one page)
-VQT:    DW 200, VALP + 200, VALN + 200, 200, 200, VALB + 200, VALR + 200, VALQ + 200
+        IF (N48M && ($ >> 8) != (($ + 31) >> 8)) || (!N48M && (NZONES = 1 || ($ >> 8) != (($ + 23) >> 8)))
+        ALIGN 32                        ; VQT, QRK and SEEVAL in one page (on the 48K with mirrored sums, and with two zones, without the pad where it fits)
+        ENDIF
+        ASSERT  ($ >> 8) == (($ + 23) >> 8)
+VQT:    DW QDELTA, VALP + QDELTA, VALN + QDELTA, QDELTA, QDELTA, VALB + QDELTA, VALR + QDELTA, VALQ + QDELTA
 QRK:    DB 0, 2, 3, 1, 0, 4, 5, 6
         IF FSEE
 ; SEEVAL: SEE's exchange values by piece type (0 -, 1 P, 2 N, 3 K: 40, more than any material swing,
@@ -68,7 +71,9 @@ KPSTH   EQU PSTPG2 >> 8
 ; ---- generator entry per piece type 0-7 (types 0, 4: no piece), in one page. GEN adds the table's low byte.
 ; Until 11 Dec 2026 GEN indexed it as page-aligned, which it was only by accident; when LMRT left the program
 ; GTAB moved to 2DD0h and perft hung at depth 1. The ASSERT now states the real requirement. ----
+        IF (N48M && ($ & 0FFh) > 0F0h) || (!N48M && NZONES = 1)      ; on the 48K with mirrored sums only where the table would cross a page
         ALIGN 16
+        ENDIF
         IF FTTOB
 ; (FTTOB) Type 0 is reached after all. TTCLR clears the depth bytes only, so in RAM that was not zero a table slot never
 ; written can match by its leftover check bytes, and its leftover 'from' can be off the board. There BRD's sentinel 80h
@@ -95,6 +100,29 @@ ROOKD:  DB 01h, 0FFh, 10h, 0F0h, 0
 ; saves the pad. ----
         IF !(((($ + 31) >> 8) == ($ >> 8)) && ((($ + 40) >> 8) == (($ + 32) >> 8)))
         ALIGN   256                     ; (only where HCT or SQT would cross a page; no build of a release pads here)
+        ENDIF
+        IF FKEY1
+KRT:                                    ; FKEY1: a piece code's row in KT, as HCT's: bits of L, page
+        MACRO   KRW row, page
+        DB      row, HIGH KT + page
+        ENDM
+        DB      0, 0                    ; 0 (none)
+        KRW     00h, 0                  ; 1 P
+        KRW     08h, 0                  ; 2 N
+        KRW     80h, 0                  ; 3 K
+        DB      0, 0
+        KRW     88h, 0                  ; 5 B
+        KRW     00h, 1                  ; 6 R
+        KRW     08h, 1                  ; 7 Q
+        DB      0, 0
+        KRW     80h, 1                  ; 9 p
+        KRW     88h, 1                  ; 10 n
+        KRW     00h, 2                  ; 11 k
+        DB      0, 0
+        KRW     08h, 2                  ; 13 b
+        KRW     80h, 2                  ; 14 r
+        KRW     88h, 2                  ; 15 q
+        ASSERT  HIGH KRT == HIGH ($ - 1)
         ENDIF
 HCT:    DB 08h, HISTP0, 08h, HISTP0, 80h, HISTP0, 88h, HISTP0      ; 0 (none), 1 P, 2 N, 3 K
         DB 08h, HISTP0, 08h, HISTP1, 80h, HISTP1, 88h, HISTP1      ; 4 (none), 5 B, 6 R, 7 Q

@@ -142,6 +142,10 @@ ENG_INIT:
         IF MACH = 1 && ZXTT
         xor     a                       ; ZXTT: the flat table at WIN (TTSM = TTJM = 0, left so by SEGDIV)
         ld      (TTOFF),a
+        IF FTT2T = 2
+        ld      a,10h
+        ld      (TTJM),a
+        ENDIF
         ENDIF
         call    INITT                   ; (clears the table's segments)
         call    NEWPOS
@@ -155,7 +159,10 @@ ENG_INIT:
         ld      de,ESEGL
         ld      hl,ANAME
         ret
-        IF FNET = 2 && MACH = 2
+        IFDEF TESTN
+ANAME:  DB      "Xaver test ", '0' + TESTN, 0   ; an engine without a released name carries a number
+        ELSE
+        IF FNET = 2 && MACH != 0        ; (the MSX's engine with the network was released under the name below)
 ANAME:  DB      "Xaver V", 0                    ; the network's engine
         ELSE
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
@@ -199,6 +206,7 @@ ANAME:  DB      "CHESSMSX-2026 C5", 0           ; any other feature set
         ENDIF
         ENDIF
         ENDIF
+        ENDIF                           ; TESTN
 
 ; UIMAP0 - the program's segment back in page 2 (interrupts on). Clobbers A.
 UIMAP0: ld      a,(UISEG)
@@ -213,9 +221,12 @@ UIMAP0: ld      a,(UISEG)
 ; = the count), copied. Else the probe (MAPPRB): segments 4 .. n-1. No EXTBIO
 ; (see the header). Clobbers AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
-SEGALL: ld      a,(AFLAGS)
+SEGALL:
+        IF !FNOD
+        ld      a,(AFLAGS)
         and     4
         jr      z,.probe
+        ENDIF
         ld      a,(APTMP+2)             ; the caller's count, at most ESEGMX
         or      a
         ret     z
@@ -229,6 +240,7 @@ SEGALL: ld      a,(AFLAGS)
         ld      de,ESEGL
         ldir
         ret
+        IF !FNOD
 .probe: call    MAPPRB                  ; A = segments (4 .. 128; 0 = 256)
         sub     4                       ; 4 .. n-1 (n = 256: 252)
         ret     z                       ; 64 KB: none
@@ -244,6 +256,7 @@ SEGALL: ld      a,(AFLAGS)
         inc     a
         djnz    .p2
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; SEGDIV: the table's share of ESEGL. Kept for the others: 4 segments (KPK x
@@ -297,6 +310,9 @@ SEGDIV: xor     a
         ENDIF
 .v2:    or      a
         ret     z                       ; no segment: no table
+        IF NZONES = 2
+        ld      a,1                     ; the second bank is the network's
+        ENDIF
         ld      b,16                    ; the largest power of two <= A, <= 16
 .v3:    cp      b
         jr      nc,.v4
@@ -342,6 +358,7 @@ SEGDIV: xor     a
 ;   refused.
 ;   Clobbers: AF, C, DE, HL.
 ;------------------------------------------------------------------------------
+        IF !FNOD
 ENG_DATA:
         cp      3
         jr      z,BKDATA
@@ -490,6 +507,11 @@ MAPPRB: di
         ld      a,b
         ret
 
+        ENDIF                           ; FNOD
+        IF FASK && MACH = 1
+        ASKBB                           ; (ask.asm; on the 128K in genc.asm's gap)
+        ENDIF
+
 ;------------------------------------------------------------------------------
 ; ENG_NEW (0103h) - the start position, a new game record.
 ; ENG_SETFEN (0106h) - HL = a FEN (00h-terminated, at most 120 characters).
@@ -589,6 +611,11 @@ ENG_LEGAL:
         sbc     hl,de
         pop     hl
         ret     c
+        IF N48Z                         ; the record is the program's (RECMV)
+        call    MAKEC
+        ld      hl,UNDO0
+        ld      (UNDOP),hl
+        ELSE
         push    hl
         call    MAKEC
         ld      hl,UNDO0                ; a game move is final: undo records are only for the
@@ -605,6 +632,7 @@ ENG_LEGAL:
         ldi
         ldi
         ldi
+        ENDIF
         ld      hl,(NPLY)
         inc     hl
         ld      (NPLY),hl
@@ -636,6 +664,9 @@ ENG_TAKEBACK:
         or      c
         jr      z,.t2
         push    bc
+        IF N48Z
+        call    RECMV
+        ELSE
         push    hl
         call    MAKEC
         ld      hl,UNDO0
@@ -644,6 +675,7 @@ ENG_TAKEBACK:
         inc     hl
         inc     hl
         inc     hl
+        ENDIF
         pop     bc
         dec     bc
         jr      .t1
@@ -677,6 +709,9 @@ ENG_THINK:
         jr      nc,.t0
         ld      hl,7FFFh                ; infinite: the largest budget
 .t0:    ld      (MODE),hl
+        IF FLATE
+        call    LATES                   ; (ask.asm)
+        ENDIF
         ld      (NBUDG),de
         ld      (ETSP),sp
         ld      sp,STKTOP
@@ -702,12 +737,14 @@ TTMAP:
         IF MACH = 2
         ret                             ; MACH 2: the engine's RAM stays in; TTFIND pages each probe's bank
         ENDIF
+        IF !(MACH = 2 && FNOD)
         ld      a,(TTOFF)               ; (TTFIND maps the segment of each
         or      a                       ; probe; this only takes the program's
         ret     nz                      ; segment out of page 2)
         ld      a,(ESEGL)
         SEGOUT
         ret
+        ENDIF
 ; UIMAP: the program's segment (UISEG) back into page 2, unless the
 ; transposition table is off (TTOFF), in which case page 2 never left the
 ; program.
@@ -827,16 +864,19 @@ APIRES: ld      hl,RBEST
         jr      c,.wf
         RAMBACK
         TSTKOUT
+        IF FTUN && MACH = 2
+        jr      .back
+        ELSE
         jp      .back
+        ENDIF
 .wf:
         ENDIF
         jr      nc,.back
         ld      a,h
-        add     a,4
+        add     a,4 - 2 * (FTT2 | FTTS)
         ld      h,a
         ld      c,(hl)                  ; C = from
-        inc     h
-        inc     h
+        TTNEXT
         ld      b,(hl)                  ; B = to
         RAMBACK                         ; (MACH 2)
         TSTKOUT
@@ -924,7 +964,12 @@ NBCHK:  ld      a,(NODES+2)
         sbc     hl,de
         ret     c
         IF FNDI
-.over:  jp      ENG_ABORT
+.over:
+        IF FTUN
+        jr      ENG_ABORT
+        ELSE
+        jp      ENG_ABORT
+        ENDIF
         ELSE
 .over:  ld      a,1
         ld      (ABORT),a
@@ -972,6 +1017,48 @@ NBCHK:  ld      a,(NODES+2)
         jr      c,.s2
         ld      hl,APTMP
         set     3,(hl)
+        IF FRING
+.s2:    and     7Fh                     ; threefold, on the game's Zobrist keys (A = HMC still). The ring holds the last 128
+        ld      c,a                     ;   positions; 100 plies after a capture or pawn move the game is drawn, bit 3 above
+        ld      hl,(NPLY)               ; C = the plies to look back: min(HMC, NPLY)
+        ld      a,h
+        or      a
+        jr      nz,.r0
+        ld      a,l
+        cp      c
+        jr      nc,.r0
+        ld      c,a
+.r0:    add     hl,hl
+        ld      h,ZGK >> 8              ; HL = this position's key
+        ld      d,h
+        ld      e,l                     ; DE walks back two plies a step
+        srl     c
+        inc     c                       ; C - 1 = the steps left
+        ld      b,0                     ; B = earlier occurrences
+.r1:    dec     c
+        jr      z,.r3
+        dec     e
+        dec     e
+        dec     e
+        dec     e
+        push    de
+        push    hl
+.r2:    ld      a,(de)                  ; two bytes in each of the ring's pages
+        cp      (hl)
+        jr      nz,.r4
+        inc     e
+        inc     l
+        ld      a,(de)
+        cp      (hl)
+        jr      nz,.r4
+        dec     e
+        dec     l
+        inc     d
+        inc     h
+        bit     0,h
+        jr      z,.r2
+        ASSERT  (ZGK >> 8) & 1
+        ELSE
 .s2:    ld      a,(HMC)                 ; threefold, on the game's Zobrist keys
         ld      c,a                     ; C = the plies to look back: min(HMC, NPLY)
         ld      hl,(NPLY)
@@ -1029,6 +1116,7 @@ NBCHK:  ld      a,(NODES+2)
         dec     ixl
         ENDIF
         jr      nz,.r2
+        ENDIF
         inc     b
 .r4:    pop     hl
         pop     de

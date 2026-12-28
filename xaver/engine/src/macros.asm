@@ -677,6 +677,26 @@ ZINIT:  ld      hl,5AC3h
         ld      (ZK+2),a
         ld      a,0E7h
         ld      (ZK+3),a
+        IF FKEY1
+        ld      de,0                    ; as many draws as the four tables took, so that ZCE4 stays as it is; the first 768 are KT
+.byte:  call    ZRND
+        ld      l,a
+        IF !N48Z                        ; (N48Z: KT is the ROM's)
+        ld      a,d
+        cp      3
+        jr      nc,.next
+        add     a,HIGH KT
+        ld      h,a
+        ld      a,l
+        ld      l,e
+        ld      (hl),a
+        ENDIF
+.next:  inc     e
+        jr      nz,.byte
+        inc     d
+        bit     4,d
+        jr      z,.byte
+        ELSE
         ld      d,0                     ; D = q (the 6510 page), E = the index
 .page:  ld      e,0
 .byte:  call    ZRND
@@ -724,6 +744,7 @@ ZINIT:  ld      hl,5AC3h
         ld      a,d
         cp      16
         jr      nz,.page
+        ENDIF
 .zce:   call    ZRND                    ; ZCE: plane E >> 6, entry E AND 63
         ld      c,a
         ld      a,e
@@ -768,4 +789,21 @@ ENG_BOARD:
         pop     hl
         ld      bc,64 + POSLEN
         ret
+        ENDM
+
+; TTNEXT: H from a plane of a slot of the transposition table to the next one's (tt.asm)
+        MACRO   TTNEXT
+        inc     h
+        IF !FTTS
+        inc     h
+        ENDIF
+        ENDM
+; TTSCOR: the same from the move's second byte to the score
+        MACRO   TTSCOR
+        IF N48Y
+        ld      h,TTBH
+        set     7,l
+        ELSE
+        TTNEXT
+        ENDIF
         ENDM
