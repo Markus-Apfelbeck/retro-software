@@ -46,6 +46,8 @@
 #   msxn     msxn.bin    MACH 0, XV 5, the speed steps, FPVS 3 (the zero-window search of the root's moves) and the network of 32
 #                        sums a side (FNET 2, data/zx128-net32.zn, the ZX Spectrum 128K's): from 128 KB on. Its files
 #                        msxn.neta, .netb (the network) and .netr (the routine, src/xnet.asm) go through ENG_DATA
+#   msxw     msxw.bin    msxr with scale and margin in a form that the program can change with the level (FSWT 1): the engine from 2026.10 on
+#   msxwh    msxwh.bin   the same at the other setting, scale 28 and margin 75; no program loads it, tools/switch.py compares the two
 #   msxr     msxr.bin    msxn with FRSTP 1: a stop inside the second search of a root move plays that move (nine bytes): the engine
 #                        of CalcSim Chess MSX 2026.9. Its network files are msxn's
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
@@ -150,6 +152,8 @@ profile msxivs.bin -DXV=5 -DFRTB=1 $MSXSPEED --lst=../build/msxivs.lst
 profile msxivf.bin -DXV=5 -DFRTB=1 $MSXSPEED -DFMFAR=1 --lst=../build/msxivf.lst
 profile msxn.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41 --lst=../build/msxn.lst
 profile msxr.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41 -DFRSTP=1 --lst=../build/msxr.lst
+profile msxw.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DFBKR=1 -DFRSTP=1 -DFSWT=1 -DNSCAL=41 -DNMARG=50 --lst=../build/msxw.lst
+profile msxwh.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DFBKR=1 -DFRSTP=1 -DFSWT=1 -DNSCAL=28 -DNMARG=75 --lst=../build/msxwh.lst
 # core.bin last: every profile assembles to build/core.bin and is renamed
 profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1

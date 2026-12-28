@@ -73,7 +73,7 @@ if [ "$XAVERIV" != 0 ]; then                    # Xaver IV only with both: 2026.
     rel=calcsim-chess-msx-2026.8; day=1797811200        # 21 December 2026, 00:00 UTC
     if [ "$XNET" != 0 ]; then
         rel=calcsim-chess-msx-2026.9; day=1798243200    # 26 December 2026, 00:00 UTC
-        export XNETENG="${XNETENG:-$here/../../xaver/engine/build/msxr}"
+        export XNETENG="${XNETENG:-$here/../../xaver/engine/build/msxw}"
     fi
 else                                            # XAVERIV=0: 2026.7 revision 2, byte for byte
     rel=calcsim-chess-msx-2026.7-r2; day=1797724800     # 20 December 2026, 00:00 UTC
@@ -104,6 +104,7 @@ sh ../../xaver/build.sh || exit 1               # the engine's profiles and thei
 E=../../xaver/engine
 X=$E/build/core; [ "$XAVERIV" = 0 ] || X=${XIVENG:-$E/build/msxiv$([ $xnet = 0 ] || echo f)}      # (from 2026.10 on: the speed steps, and mates beyond any material)
 python3 program/tools/assets.py program "$E" "$X" || exit 1
+[ $xnet = 0 ] || python3 program/tools/switch.py "$XNETENG" "${XNETENG}h" program/src/gen/switch.inc || exit 1
 python3 program/tools/strings.py program/src/gen/strings.inc || exit 1
 p=program/build
 asm program/src main.asm ../build/ui.sym "$p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN"

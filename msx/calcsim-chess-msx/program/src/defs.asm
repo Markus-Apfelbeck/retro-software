@@ -288,6 +288,9 @@ AVT     DS 2           ; avg.asm: the level's average, ticks
 BANK    DS 2           ; ... the time saved against it
 ASLK    DS 2           ; ... the time left to the bound of L a move
 AVLV    DS 1           ; ... the level they belong to, 0: start empty
+        IF XNET
+AVST    DS 1           ; decide.asm: LOST (bits 0-1) and WON (bits 4-5)
+        ENDIF
         ENDIF
         IF XAVERIV
 RTST    DS 1           ; TABLES.BIN (datload.asm): 0 not loaded, 1 no mapper segment for it, 2 the engine plays with it;

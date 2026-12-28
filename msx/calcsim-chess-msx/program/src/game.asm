@@ -762,7 +762,11 @@ HINT:   ld      a,(OVER)
         xor     a                       ; no depth/move until the first iteration
         ld      (THDEP),a
         call    DRAWSTAT
+        IF XNET
+        call    LVTSET
+        ELSE
         call    LVTICKS
+        ENDIF
         srl     h                       ; a hint thinks half the level's time: the player
         rr      l                       ; asked for help, not for a full computer move
         call    ENG_THINK

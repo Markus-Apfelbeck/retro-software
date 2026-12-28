@@ -45,7 +45,13 @@ LVTICKS:
 
 ; AVGLIM: the limits of the computer's next move: HL = hard, BC = soft, D = 4 (ENG_THINK's flags: the soft stop)
 ;   Clobbers: AF, E.
-AVGLIM: call    LVTICKS
+AVGLIM:
+        IF XNET
+        call    LVTSET
+        call    DECLEV                  ; (decide.asm) a little more, for what decided games leave
+        ELSE
+        call    LVTICKS
+        ENDIF
         ld      (AVT),hl
         ld      a,(LEVEL)
         ld      hl,AVLV
@@ -55,6 +61,10 @@ AVGLIM: call    LVTICKS
         ld      hl,0
         ld      (BANK),hl
         ld      (ASLK),hl
+        IF XNET
+        ld      a,h
+        ld      (AVST),a
+        ENDIF
 .same:  ld      hl,(BANK)               ; soft = A + BANK / 8
         sra     h
         rr      l
@@ -82,6 +92,9 @@ AVGLIM: call    LVTICKS
         call    AVE
         pop     de
         call    UMIN
+        IF XNET
+        call    DECSOFT                 ; a quarter of the level in a decided game
+        ENDIF
         ld      b,h                     ; BC = soft
         ld      c,l
         add     hl,hl                   ; 9/4 of it
@@ -126,6 +139,9 @@ AVGAFT: ld      a,(RESB+R_KIND)
         ld      hl,(ASLK)
         call    .book
         ld      (ASLK),hl
+        IF XNET
+        call    DECAFT                  ; the value: is the game decided?
+        ENDIF
 .st:    jp      STACC
 .book:  add     hl,de                   ; HL + DE - used: no overflow, |HL| <= 16,384 and DE <= 3,825
         ld      de,(TICKSL)

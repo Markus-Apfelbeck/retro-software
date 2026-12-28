@@ -61,3 +61,11 @@ cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxn.netb  sum
 583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxr.neta  its network, sums 0-15 (tools/netfiles.py, data/zx128-net32.zn)
 cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxr.netb  sums 16-31
 9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxr.netr  the routine that computes the value (src/xnet.asm)
+477111bb0e25ff242c530c7f2610f400e9deb69a30fc8526da8f1fcbca62a2ba  msxw.bin  as msxr.bin, scale and margin changeable (-DFSWT=1), at 41 and 50
+583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxw.neta  msxr.neta's
+cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxw.netb  msxr.netb's
+9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxw.netr  msxr.netr's
+82f8d06b2e8b40dd66e510a2227d53ad505971982efaea34b37bc59655b6d388  msxwh.bin  the same at 28 and 75, for tools/switch.py only
+583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxwh.neta  msxr.neta's
+cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxwh.netb  msxr.netb's
+9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxwh.netr  msxr.netr's

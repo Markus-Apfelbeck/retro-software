@@ -29,6 +29,7 @@
         IFNDEF  NSCAL                   ; the network's scale: 16ths of Xaver's centipawns in one unit of its output tables; every
         DEFINE  NSCAL 76                ; network has its own, fitted on positions with known scores
         ENDIF
+NSCALE  EQU     NSCAL                   ; (for the program's tools)
 NSCI    EQU     NSCAL / 16
         IF NSCAL & 1                    ; the fraction NSCF / 2^NSCS in its lowest terms
 NSCS    EQU     4
@@ -40,6 +41,9 @@ NSCS    EQU     2
 NSCS    EQU     1
         ENDIF
 NSCF    EQU     (NSCAL & 15) >> (4 - NSCS)
+        IFNDEF  FSWT
+        DEFINE  FSWT 0                  ; 1: scale 41 or 28 in one form of code, so that the program can change scale and margin with the level: the bytes
+        ENDIF                           ; that differ between the two builds (tools/switch.py lists them) are written over, no clock but a NOP's is lost
         IFNDEF  FBKR
         DEFINE  FBKR 0                  ; 1: a king alone against mating material is not the network's (NBARE)
         ENDIF
@@ -255,6 +259,35 @@ NCALL:
         call    NETV
 .scale: ld      d,h                     ; x NSCAL / 16: Xaver's centipawns, the whole part and the fraction apart, rounded down
         ld      e,l
+        IF FSWT                         ; 41: x 2 + x 9 / 16; 28: x 1 + x 12 / 16
+        ASSERT  NSCAL = 41 || NSCAL = 28
+        add     hl,hl
+        IF NSCAL = 28
+        add     hl,de                   ; x 3
+        ELSE
+        nop
+        ENDIF
+        add     hl,hl
+        add     hl,hl
+        IF NSCAL = 28
+        nop                             ; x 12
+        ELSE
+        add     hl,de                   ; x 9
+        ENDIF
+        REPT    4
+        sra     h
+        rr      l
+        ENDR
+        ex      de,hl
+        IF NSCAL = 28
+        nop
+        ELSE
+        add     hl,hl
+        ENDIF
+        add     hl,de
+        ex      de,hl
+        ret
+        ELSE
         IF NSCF
         IF NSCF & 8
         add     hl,hl
@@ -291,6 +324,7 @@ NCALL:
         ENDIF
         ex      de,hl
         ret
+        ENDIF
 
 ; NFEW: few men (A = PHASE). Does not come back at a dead draw (FDEAD's rule, makemove.asm) and with a king alone (NBARE).
 NFEW:
