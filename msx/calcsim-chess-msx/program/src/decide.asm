@@ -65,12 +65,16 @@ DECLEV: call    NETON
         srl     h
         rr      l
         add     hl,de
-        ld      de,36
+        ld      a,(HZ)                  ; the Z80: 36 ticks at 50 Hz, 41 at 60
+        srl     a
+        add     a,11
+        ld      e,a
+        ld      d,0
         ld      a,(CPUM)
         dec     a
         cp      2
         jr      nc,.z80
-        ld      e,21
+        ld      e,21                    ; the R800 (always 60 Hz)
 .z80:   or      a
         sbc     hl,de
         ret

@@ -619,16 +619,14 @@ AFTERMV:
         jp      DRAWCLKS
 
 ; CTURN: Z: the game goes on and the computer is to move
-;   Clobbers: AF, B.
+;   Clobbers: AF, HL.
 CTURN:  ld      a,(OVER)
-        ld      b,a
-        ld      a,(PAUSE)
-        or      b
+        ld      hl,PAUSE
+        or      (hl)
         ret     nz
         ld      a,(COMPS)
-        ld      b,a
-        ld      a,(E_STM)
-        cp      b
+        ld      hl,E_STM
+        cp      (hl)
         ret
 
 ;------------------------------------------------------------------------------

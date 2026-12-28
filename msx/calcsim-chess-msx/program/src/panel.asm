@@ -358,8 +358,7 @@ DRAWMVU:
         jp      nz,DRAWSTS
         ld      hl,(GPLY)
         dec     hl
-        ld      de,(DMPLY)
-        or      a
+        ld      de,(DMPLY)              ; (CY 0 since the OR)
         sbc     hl,de
         jp      nz,DRAWMVS
         call    DMTOP
