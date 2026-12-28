@@ -7,7 +7,7 @@ R800 (MSX).
 
 | Program | Machine | Processor | Status |
 |---|---|---|---|
-| CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | engine Willi III.3 since 2026.3; the OPENSTEP program itself is not in this repository |
+| CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | engine Willi III.3 since 2026.3; the program is in [`next/calcsim-chess-next/`](../next/calcsim-chess-next/README.md) |
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | the light profile; `ds90/` |
 | CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi IV.1 NN64, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess X68000 | Sharp X68000 with 2 MB, Human68k | 68000, 10 and 16.67 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `x68000/` (section "CalcSim Chess X68000") |

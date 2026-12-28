@@ -41,14 +41,17 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [CalcSim Chess C128 2026.3](c128/calcsim-chess-c128/README.md) | [Commodore 128](c128/README.md) | chess on the 80-column screen with the 8502 at 2 MHz throughout, engine LEO VIII NN8 with a small neural network and a 4,096-entry table in the second 64 KB bank; a disk that boots itself (checked in emulation only) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh c128/build.sh` |
 | [CalcSim Chess VC 20 2026.1](vc20/calcsim-chess-vc20/README.md) | [Commodore VC 20 (VIC-20)](vc20/README.md) | the chess program of the C64, engine LEO VII, node for node, for the VC 20 with 32 KB of expansion, PAL or NTSC; a disk, a tape and the PRG (checked in emulation only) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh vc20/build.sh` |
 | [CalcSim Chess PET 2026.1](pet/calcsim-chess-pet/README.md) | [Commodore PET 4032, 8032](pet/README.md) | the chess program of the C64, engine LEO VII with a quarter of its table, for the PET with BASIC 4 and 32 KB, 40 or 80 columns; a disk, a tape and the PRG (checked in emulation only) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh pet/build.sh` |
+| [MicroChess for the PET 2026.1](pet/microchess-pet/README.md) | Commodore PET 2001, 4032, 8032 | Peter Jennings' MicroChess of 1976 for the KIM-1, byte for byte at its own addresses, with the PET's screen and keyboard in place of the KIM-1's display and keypad; compared with the original move for move (in emulation only) | 6502 machine code of 1976, 6502 assembly (ACME) | MIT (MicroChess © 1976 Peter Jennings, used with permission) | `sh pet/build.sh` |
 | [CalcSim Chess NES 2026.1](nes/calcsim-chess-nes/README.md) | [Nintendo Entertainment System](nes/README.md) | the chess program of the C64, release 2026.1 with the engine LEO VII (released as "the core of LEO VI.3"), for an MMC5 cartridge with 64 KB of work RAM, and the cartridge's self-test (both checked in emulation only; reports from real cartridges welcome) | 6502 assembly (ACME), Python | MIT (MicroChess notice) | `sh nes/build.sh` |
 | [CalcSim Chess CoCo 2026.2](coco3/calcsim-chess-coco/README.md) | [Tandy Color Computer 3](coco3/README.md) | a chess program with a board in 16 colours, engine Franz I, in a form for the 68B09E of the machine as sold and one for the HD6309, an upgrade chip; a disk for both, on which games are saved, and two cartridge files (checked in emulation only) | 6809 and HD6309 assembly (`tools/asm6309`), Python | MIT (MicroChess notice) | `sh coco3/build.sh` |
 | [CalcSim Chess PC-1500 2026.1](pc1500/calcsim-chess-pc1500/README.md) | [Sharp PC-1500A with the CE-161](pc1500/README.md) | the engine of CalcSim Chess C64 in its reduced form LEO pocket, node for node, on the pocket computer's line of 26 characters, the board printed on the CE-150 (checked in emulation only) | LH5801 assembly (the museum's assembler), BASIC | MIT (MicroChess notice) | `sh pc1500/build.sh` |
+| [MicroChess for the PC-1500 2026.1](pc1500/microchess-pc1500/README.md) | Sharp PC-1500 without a module | Peter Jennings' MicroChess of 1976, translated instruction by instruction from the 6502 to the LH5801; compared with the original byte for byte (in emulation only) | LH5801 assembly (the museum's assembler) | MIT (MicroChess © 1976 Peter Jennings, used with permission) | `sh pc1500/build.sh` |
 | [CalcSim Chess MZ-2500 – 2026.1](mz2500/calcsim-chess-mz2500/README.md) | [Sharp MZ-2500](mz2500/README.md) | a chess program for the MZ-2531 (the MZ-2521 in reduced form): the engine of CalcSim Chess MSX with a platform layer for the MZ-2500, derived from MicroChess; a bootable disk | Z80 assembly (sjasmplus), Python | MIT (MicroChess notice) | `sh mz2500/calcsim-chess-mz2500/build.sh` |
 | [CalcSim Chess Amiga 500 2026.11](willi/README.md#calcsim-chess-amiga-500) | Commodore Amiga 500 with 1 MB, Kickstart 1.3 | a chess program with a drawn board, mouse and menu, an opening book, gambits with a lesson, and sound; engine Willi IV.1 NN64 with a small neural network; a disk that boots itself (checked in emulation only) | C89, 68000 assembly | MIT | `sh willi/build.sh` |
 | [CalcSim Chess X68000 2026.1](willi/README.md#calcsim-chess-x68000) | Sharp X68000 with 2 MB, Human68k | a chess program with a board of 640 x 480 in fourteen colours, played by mouse or keys, engine Willi II.4 light; a floppy for the second drive beside a Human68k disk (checked in emulation only) | C89, 68000 assembly | MIT | `sh willi/build.sh` |
 | [CalcSim Chess Falcon 2026.1](willi/README.md#calcsim-chess-falcon) | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | the game of the X68000 with the 68030's routines, engine Willi II.4 light, on a VGA monitor, a colour monitor or a television; a floppy, opened from the desktop (checked in emulation only) | C89, 68030 assembly | MIT | `sh willi/build.sh` |
 | [CalcSim Chess Windows NT 2026.1](karl/README.md) | PC with a Pentium Pro, Windows NT 4.0 | a chess program with a window of its own, played by mouse or keys, engine Karl I NN16, a small neural network trained on the engine's own games; a floppy (checked in emulation only) | C89, Pentium Pro assembly | MIT; parts of the compiler's runtime (`NOTICE`) | `sh karl/build.sh` |
+| [CalcSim Chess NeXT 2026.3](next/calcsim-chess-next/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | a chess program with a flat board and one in perspective, two clocks and the move list, engine Willi III.3 (tested in emulation only) | Objective-C, C89, 68040 assembly | MIT | in OPENSTEP (`make`); on a host `sh next/calcsim-chess-next/check.sh` |
 | [Messiah.app](next/messiah/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | *Messiah* on the DSP56001 with light on the NeXTdimension; work in progress | Objective-C, DSP56001 assembly | MIT; score data CC BY-SA 4.0 (`NOTICE`) | in OPENSTEP; on a host `sh next/messiah/gen.sh` |
 | [HP41CV.app](next/hp41cv/README.md) | NeXT, OPENSTEP 4.2 | an HP-41CV with printer, card reader and modules, its processor modelled in portable C89 | Objective-C, C89 (m68k) | MIT; the prebuilt bundle's ROM images © Hewlett-Packard | in OPENSTEP (`make`); on a host `sh next/hp41cv/check.sh` |
 
@@ -60,6 +63,13 @@ X68000 and the Falcon), [`karl/`](karl/README.md), Karl, the 32-bit x86 chess en
 with assembly for the Pentium Pro), [`simon/`](simon/README.md), Simon, a chess engine in C for embedded
 devices, first the ESP32 in a robotic chess board (version 0.1, in development), and [`shared/`](shared/README.md) (the Messiah score's event lists, the Poly-88 tape writer). Host
 tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and `rom-check`).
+
+## Neural networks and method
+
+[`networks/`](networks/README.md) holds neural networks trained for the chess engines of this repository, among them
+those that failed, and [`training/`](training/README.md) the programs that trained and checked them.
+[`METHOD.md`](METHOD.md) describes how a change to an engine is tested. The programs in `training/` are MIT; the texts
+and the networks in `networks/` are CC BY 4.0, with credits in [`networks/CREDITS.md`](networks/CREDITS.md).
 
 ## Repository layout
 
@@ -84,6 +94,8 @@ willi/                              Willi, the 68k chess engine: one tree for ev
 franz/                              Franz, the MC6809 and HD6309 chess engine, and the source of the Tandy Color Computer 3's chess program
 karl/                               Karl, the 32-bit x86 chess engine, and CalcSim Chess for Windows NT 4.0
 simon/                              Simon, the chess engine for embedded devices, first the ESP32 (in development)
+networks/                           the chess engines' neural networks, one page per engine
+training/                           the programs that trained and checked them
 shared/                             code and data used by programs on several machines
 tools/                              the host tools the builds run, pinned
 ```
@@ -193,7 +205,7 @@ The rules for code are unchanged.
 
 ## Licence
 
-Code is MIT (see `LICENSE`). Documentation and write-ups are CC BY 4.0. Recorded test vectors and traces are CC0.
+Code is MIT (see `LICENSE`). Documentation, write-ups and the neural networks in `networks/` are CC BY 4.0. Recorded test vectors and traces are CC0.
 Historic third-party code keeps its owner's copyright, as its folder's `NOTICE` says, and so do the HP-41CV ROM
 images in `next/images/HP41CV-1.0.2.tar`. Each program's README and `NOTICE` name anything it carries under
 another licence.

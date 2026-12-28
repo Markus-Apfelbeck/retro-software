@@ -1,0 +1,4 @@
+# the engine that getwilli.sh fetches, and what make builds
+/willi/
+/app/build/
+/app/*.app/

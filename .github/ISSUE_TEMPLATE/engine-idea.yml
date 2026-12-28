@@ -1,0 +1,44 @@
+name: Engine idea
+description: A change that could make a chess engine stronger or faster.
+title: "Engine idea: "
+body:
+  - type: markdown
+    attributes:
+      value: "METHOD.md describes how an idea is tested. An idea without a test is welcome too; then the first two fields are enough."
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      options:
+        - LEO (6502)
+        - Xaver (Z80)
+        - Willi (68000 family)
+        - Franz (6809 and 6309)
+        - Karl (x86)
+        - Simon (C)
+        - another
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What changes, and why it should help
+      description: "Two sentences are enough. If the idea comes from a paper, a page or another person, please name the source."
+    validations:
+      required: true
+  - type: textarea
+    id: registration
+    attributes:
+      label: Registration, before the first game
+      description: "Only when the author of this issue wants to test the idea. It can be added later as a comment."
+      value: |
+        Question:
+        Base:
+        Change:
+        Clocks:
+        Level:
+        Start lines:
+        Games:
+        Passed when: the 95 % interval lies wholly above 0
+        Read: once, when all pairs have ended
+        Not covered:
