@@ -48,7 +48,7 @@ LVTICKS:
 AVGLIM:
         IF XNET
         call    LVTSET
-        call    DECLEV                  ; (decide.asm) a little more, for what decided games leave
+        call    DECLEV                  ; (decide.asm) the name's seconds are the watch's
         ELSE
         call    LVTICKS
         ENDIF
@@ -62,8 +62,7 @@ AVGLIM:
         ld      (BANK),hl
         ld      (ASLK),hl
         IF XNET
-        ld      a,h
-        ld      (AVST),a
+        ld      (AVST),hl
         ENDIF
 .same:  ld      hl,(BANK)               ; soft = A + BANK / 8
         sra     h

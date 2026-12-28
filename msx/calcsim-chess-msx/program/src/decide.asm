@@ -2,7 +2,7 @@
 ; decide.asm - time by the state of the game, and the network's scale and margin by the level (from 2026.10 on)
 ;
 ; 1. The clock. After two searched moves in a row whose value stood at -A or below, or at +B or above, a move gets a quarter of the level: the
-;    game is decided, and the time goes to the games that are not. The level and what a move adds to its bound (AVL) are 3.9 % larger for it, as far
+;    game is decided, and the time goes to the games that are not. The level and what a move adds to its bound (AVL) are larger for it (DECLEV), as far
 ;    as the longest games allow. The rule in the wording that all of CalcSim Chess shares: "Before a search: if LOST = 2 or WON = 2, and at least
 ;    one pawn of either colour stands on the board, the soft limit is a quarter of the level. Without a pawn on the board the limits are those of
 ;    any other move. The counters and the account go on counting in both cases." (Without the pawns' part bishop and knight mated less often.)
@@ -53,26 +53,35 @@ NETON:  ld      a,(RTST)
         cp      3
         ret
 
-; DECLEV: HL = the level's ticks, 3.9 % (10 / 256) more of them for the rule
+; DECLEV: HL = the level's ticks S -> the engine's: S + S / 16 for what decided games leave, less the ticks that a move takes beside its search, from
+; the player's last key to the answer in the record (drawing, the glide): measured over whole games .69 s on an MSX2, .63 s on a turbo R's Z80, .36 s on its
+; R800. So the seconds of a level's name are those of the player's watch.
 ;   Clobbers: AF, DE.
 DECLEV: call    NETON
         ret     nz
         ld      d,h
         ld      e,l
-        add     hl,hl
-        add     hl,hl
+        call    AVE
+        srl     h
+        rr      l
         add     hl,de
-        add     hl,hl                   ; 10 x 3,600 at most
-        ld      l,h
-        ld      h,0
-        add     hl,de
+        ld      de,36
+        ld      a,(CPUM)
+        dec     a
+        cp      2
+        jr      nc,.z80
+        ld      e,21
+.z80:   or      a
+        sbc     hl,de
         ret
 
 ; DECSOFT: HL = the soft limit; a quarter of the level instead when the game is decided and a pawn is there
 ;   Clobbers: AF, DE.
 DECSOFT:
-        ld      a,(AVST)
-        and     22h                     ; LOST or WON at 2
+        ld      de,(AVST)
+        ld      a,d
+        or      e
+        and     2                       ; LOST or WON at 2
         ret     z
         ld      de,UBRD
 .s:     bit     3,e                     ; (the right halves are not the board's)
@@ -87,44 +96,27 @@ DECSOFT:
 .q:     ld      hl,(AVT)
         jp      AVQ
 
-; DECAFT: after a searched move: its value into LOST (bits 0-1 of AVST) and WON (bits 4-5), each 0 to 2
-;   Clobbers: AF, BC, DE, HL.
+; DECAFT: after a searched move: its value into LOST (AVST) and WON (AVST + 1), each 0 to 2
+;   Clobbers: AF, DE, HL.
 DECAFT: call    NETON
         ret     nz
-        ld      hl,(RESB+R_SCORE)       ; the view of the side that moved, 8000h = level
-        ld      a,(AVST)
-        ld      c,a
-DLOST:  ld      de,8000h                ; (NSWTAB) 8000h - A + 1: CY below it
-        or      a
-        sbc     hl,de
-        add     hl,de                   ; (CY again as after the SBC)
-        call    DECNT
-        ld      b,a
-        ld      a,c
-        rrca
-        rrca
-        rrca
-        rrca
-        ld      c,a
-DWON:   ld      de,8000h                ; (NSWTAB) 8000h + B: NC from it on
+        ld      de,(RESB+R_SCORE)       ; the view of the side that moved, 8000h = level
+DLOST:  ld      hl,8000h                ; (NSWTAB) 8000h - A: NC down from it
         or      a
         sbc     hl,de
         ccf
+        ld      hl,AVST
         call    DECNT
-        rlca
-        rlca
-        rlca
-        rlca
-        or      b
-        ld      (AVST),a
+DWON:   ld      hl,8000h                ; (NSWTAB) 8000h + B - 1: CY above it
+        or      a
+        sbc     hl,de
+        ld      hl,AVST + 1
+DECNT:  jr      c,.one                  ; CY: one more at HL, at most 2; NC: none
+        ld      (hl),0
         ret
-DECNT:  ld      a,0
-        ret     nc
-        ld      a,c
-        and     0Fh
-        cp      2
-        ret     z
-        inc     a
+.one:   bit     1,(hl)
+        ret     nz
+        inc     (hl)
         ret
 
         INCLUDE "gen/switch.inc"

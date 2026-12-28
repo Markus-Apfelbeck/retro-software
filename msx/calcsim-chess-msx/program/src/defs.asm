@@ -289,7 +289,7 @@ BANK    DS 2           ; ... the time saved against it
 ASLK    DS 2           ; ... the time left to the bound of L a move
 AVLV    DS 1           ; ... the level they belong to, 0: start empty
         IF XNET
-AVST    DS 1           ; decide.asm: LOST (bits 0-1) and WON (bits 4-5)
+AVST    DS 2           ; decide.asm: LOST and WON, 0 to 2 each
         ENDIF
         ENDIF
         IF XAVERIV
