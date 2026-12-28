@@ -1,0 +1,32 @@
+MicroChess for the PC-1500: notice on its parts and their terms
+
+1. The program
+
+   src/microchess.lh is MicroChess as published for the KIM-1 in 1976,
+   translated instruction by instruction from the 6502 to the LH5801:
+   MicroChess © 1976 Peter Jennings, benlo.com, used with permission. Peter
+   Jennings has given the project his consent to use MicroChess and its
+   derivations; his page "History of Microchess" places derivations under
+   the MIT licence (LICENSE). Its data (the opening, the move table, the
+   piece values) are the 1976 bytes.
+
+   The reference of the port's tests is the 1976 program itself, its two
+   KIM-1 blocks in ../../pet/microchess-pet/kim1/. They are Peter Jennings'
+   work, included there under the same consent.
+
+   The credit line "MicroChess © 1976 Peter Jennings, benlo.com, used with
+   permission" goes wherever the program is shown.
+
+2. The port
+
+   The keyboard and display routines in src/microchess.lh, build.sh, tests/,
+   docs/ and README.md are the project's own work of 2026, MIT (LICENSE), as
+   a derivation of MicroChess. tools/lhpp.py, the LH5801 assembler and its
+   opcode table (../calcsim-chess-pc1500/tools/) and tests/lh5801.ts (the
+   LH5801 core) are the project's own work, MIT.
+
+3. What is not here
+
+   No ROM of any machine. The program calls the PC-1500's system ROM at run
+   time (E243, the wait for a key) and reads its font (FCA0); neither is
+   included.

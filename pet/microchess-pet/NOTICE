@@ -1,0 +1,30 @@
+MicroChess for the PET 2026.1: notice on its parts and their terms
+
+1. The program
+
+   kim1/microchess-kim1-0000-03ff.bin and kim1/microchess-kim1-1780-17e5.bin
+   are MicroChess as published for the KIM-1 in 1976: MicroChess © 1976
+   Peter Jennings, benlo.com, used with permission. Peter Jennings has
+   given the project his consent to use MicroChess and its derivations;
+   his page "History of Microchess" places derivations under the MIT
+   licence (LICENSE). The bytes were reconstructed from the listing
+   and the hex dump in the 1976 manual and from a re-assembly. The port
+   carries them unchanged.
+
+   The credit line "MicroChess © 1976 Peter Jennings, benlo.com, used
+   with permission" goes wherever the program is shown; the program's own
+   screen shows it.
+
+2. The port
+
+   src/microchess-pet.a (the PET's display, keyboard and loader), build.sh,
+   tests/, docs/ and README.md are the project's own work of 2026, MIT
+   (LICENSE), as a derivation of MicroChess. ../../tools/cbmtap/cbmtap.py,
+   the tape writer, is the project's own work, MIT.
+
+3. What is not here
+
+   No ROM of any machine, no code of the KIM-1 monitor (the port provides
+   its own routines at the two addresses MicroChess calls, 1F1F and 1F6A),
+   no code of the PET's operating system. ACME and VICE's c1541 are not
+   included.

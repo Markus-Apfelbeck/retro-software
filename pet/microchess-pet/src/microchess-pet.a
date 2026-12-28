@@ -1,0 +1,543 @@
+; MicroChess for the PET 2026.1
+;
+; MicroChess (c) 1976 Peter Jennings, benlo.com, used with permission. This file: the PET's input and output for
+; the program, and the loader that puts the program where the KIM-1 had it. MIT licence (LICENSE).
+;
+; The engine is not changed by a single byte. MicroChess on the KIM-1 occupies 0000-03F9 (zero page, the stack page
+; and pages 2 and 3) and 1780-17E5 (the RAM of the 6530-003), and it calls the KIM monitor twice: *OUT at 1F1F, the
+; routine that lights the six LED digits with the contents of 00FB, 00FA and 00F9, and *GETKEY at 1F6A, which
+; returns the key held down (0-F, 14 for [PC], 15 for none). Jennings' manual (1976, "Programmer's Manual",
+; pp. 7-8) names exactly these two calls as the points where another machine plugs in, and says that neither
+; routine need preserve A, X or Y.
+;
+; Every one of those addresses is RAM on a PET with 8 KB or more. So the port puts the program's bytes at the
+; addresses they had on the KIM-1, and two jumps at 1F1F and 1F6A lead to the PET's own OUT and GETKEY below.
+; The program then runs as it ran on the KIM-1: same code, same data, same addresses.
+;
+; Taking over the machine. MicroChess uses all of zero page and code in the stack page; the PET's operating system
+; (its interrupt routine above all, which scans the keyboard into a buffer in page 2) uses the same memory. The
+; port therefore runs with interrupts off, scans the keyboard matrix itself through the first 6520 PIA (rows
+; selected on PA0-PA3 through a 74145, columns read on PB0-PB7, a pressed key pulling its column low; Commodore,
+; PET schematics, keyboard matrix chart) and writes the screen memory at 8000 directly. Before it copies the
+; program into pages 0-3 it saves the PET's own pages 0-3 at SAVE; the STOP key puts them back and returns to BASIC.
+;
+; The machines. A PET 2001 with 8 KB (BASIC 1 or 2) or 32 KB, a 4032 or an 8032 (BASIC 4). The program tells them
+; apart before it takes over: a BASIC 4 editor ROM begins with a jump table (4C at E000), and BASIC 4 keeps the
+; screen line's last column in 00D5 (39 or 79). 80 columns means an 8032 with its business keyboard; anything else
+; is read with the graphics keyboard's matrix (the 2001's chiclet keyboard is wired the same). A 4032 with a
+; business keyboard (4032-B) is not recognised.
+;
+; Build: acme -f cbm (ACME 0.97), from build.sh. The KIM-1 images are in ../kim1: every byte from the 1976
+; manual's listing, its hex dump and a re-assembly, at least two of the three agreeing.
+
+	!cpu 6502
+
+SCREEN	= $8000
+PIA1PA	= $E810		; keyboard row select (PA0-PA3)
+PIA1PB	= $E812		; keyboard columns (PB0-PB7, low = pressed)
+CHROUT	= $FFD2		; the KERNAL's character output (used once, after the return to BASIC)
+
+KIMOUT	= $1F1F		; the KIM monitor's SCANDS, *OUT in Jennings' listing
+KIMKEY	= $1F6A		; the KIM monitor's GETKEY, *GETKEY
+SAVE	= $1000		; the PET's own pages 0-3 while MicroChess runs (1 KB)
+NOKEY	= $15		; what the KIM's GETKEY returns with no key down
+
+; MicroChess' own cells (the listing's symbol table), read for the display only
+BOARD	= $50		; .BOARD: 32 bytes, the square of each man; 00-0F the computer's, 10-1F the player's
+DIS1	= $FB		; .DIS1, .DIS2, .DIS3: the three bytes on the LEDs
+DIS2	= $FA
+DIS3	= $F9
+LVL1	= $02F2		; the two level bytes of the manual's table ("LEVEL OF PLAY")
+LVL2	= $018B
+
+; ---- the BASIC line 2026 SYS1037 -------------------------------------------------------------------------------
+	* = $0401
+	!word STUBE, 2026
+	!byte $9e
+	!text "1037"
+	!byte 0
+STUBE	!word 0
+	jmp START		; 1037 = $040D
+
+; ---- the start -------------------------------------------------------------------------------------------------
+START	lda #142		; upper case and graphics (the 8032 starts in lower case): the checker and the letters
+	jsr CHROUT		; as on the 40-column PETs
+	sei
+	cld
+	tsx
+	stx SAVSP		; BASIC's stack pointer, for the return
+	; which PET (before zero page is overwritten)
+	ldx #0			; 40 columns, graphics keyboard
+	lda $E000
+	cmp #$4C
+	bne +
+	lda $D5
+	cmp #79
+	bne +
+	ldx #1			; 80 columns, business keyboard
++	stx W80
+	jsr ROWS
+	jsr STATIC		; the screen's fixed parts, while the stack is still BASIC's
+	; save the PET's pages 0-3, then the program's own: no JSR from here on, the stack page is being replaced
+	ldx #0
+-	lda $0000,x
+	sta SAVE,x
+	lda $0100,x
+	sta SAVE+$100,x
+	lda $0200,x
+	sta SAVE+$200,x
+	lda $0300,x
+	sta SAVE+$300,x
+	lda IMG0,x
+	sta $0000,x
+	lda IMG0+$100,x
+	sta $0100,x
+	lda IMG0+$200,x
+	sta $0200,x
+	lda IMG0+$300,x
+	sta $0300,x
+	inx
+	bne -
+	ldx #IMG1E-IMG1-1
+-	lda IMG1,x
+	sta $1780,x
+	dex
+	bpl -
+	ldx #2			; the two monitor entry points
+-	lda JOUT,x
+	sta KIMOUT,x
+	lda JKEY,x
+	sta KIMKEY,x
+	dex
+	bpl -
+	jmp $0000		; CHESS: CLD, the two stacks, the display-and-key loop
+
+JOUT	jmp OUT
+JKEY	jmp GETKEY
+
+; ---- the return to BASIC (STOP) -----------------------------------------------------------------------------------
+EXIT	ldx #0
+-	lda SAVE,x
+	sta $0000,x
+	lda SAVE+$100,x
+	sta $0100,x
+	lda SAVE+$200,x
+	sta $0200,x
+	lda SAVE+$300,x
+	sta $0300,x
+	inx
+	bne -
+	ldx SAVSP
+	txs
+	cli
+	lda #$93		; clear the screen through the KERNAL, whose cells are back
+	jsr CHROUT
+	rts			; to BASIC, after the SYS
+
+; ---- screen rows ---------------------------------------------------------------------------------------------------
+; ROWS: the address of each of the 25 lines, 40 or 80 characters apart
+ROWS	lda #40
+	ldy W80
+	beq RW0
+	lda #80
+RW0	sta T2			; the line length
+	lda #<SCREEN
+	sta T0
+	lda #>SCREEN
+	sta T1
+	ldx #0
+RW1	lda T0
+	sta RLO,x
+	lda T1
+	sta RHI,x
+	lda T0
+	clc
+	adc T2
+	sta T0
+	bcc RW2
+	inc T1
+RW2	inx
+	cpx #25
+	bne RW1
+	rts
+
+; AT: line X, the stores at PUTA,Y write there (self-modified operand, so that no zero-page pointer is needed:
+; zero page belongs to MicroChess)
+AT	lda RLO,x
+	sta PUTA+1
+	lda RHI,x
+	sta PUTA+2
+	rts
+PUTA	sta SCREEN,y
+	rts
+
+; TEXT: the screen-code string at STRS + X (ends with 0) on line A, from column Y
+TEXT	stx T2
+	tax
+	jsr AT
+	ldx T2
+-	lda STRS,x
+	beq +
+	jsr PUTA
+	inx
+	iny
+	bne -
++	rts
+
+STATIC	ldx #0			; clear 25 lines of 80 (the 40-column screen just sees its own half twice: harmless)
+	lda #$20
+-	sta SCREEN,x
+	sta SCREEN+$100,x
+	sta SCREEN+$200,x
+	sta SCREEN+$300,x
+	sta SCREEN+$400,x
+	sta SCREEN+$500,x
+	sta SCREEN+$600,x
+	sta SCREEN+$700,x
+	inx
+	bne -
+	ldy #0
+-	sty T3			; the fixed texts: line, column, string
+	lda TXLIN,y
+	bmi +
+	pha
+	lda TXCOL,y
+	tay
+	ldx T3
+	lda TXSTR,x
+	tax
+	pla
+	jsr TEXT
+	ldy T3
+	iny
+	bne -
++	ldx #0			; the files 0-7 over the board, the ranks 0-7 at its left
+-	txa
+	ora #$30
+	pha
+	txa
+	sta T3
+	asl
+	adc T3
+	adc #3			; column 3 + 3 * file
+	tay
+	ldx #3
+	jsr AT
+	pla
+	jsr PUTA
+	pha
+	lda T3
+	asl
+	adc #4			; line 4 + 2 * rank
+	tax
+	jsr AT
+	ldy #0
+	pla
+	jsr PUTA
+	ldx T3
+	inx
+	cpx #8
+	bne -
+	jmp SHOWLV
+
+; ---- *OUT: the board and the six digits ----------------------------------------------------------------------------
+; Called from the program's key loop (JSR at 0008) and, as JMP, at the end of each analysed move (RETP, 039F), where
+; the KIM flashed the best move so far. The digits are drawn every time; the board only from the key loop (the
+; return address on the stack is 000A there), since during the analysis the internal board holds trial moves.
+OUT	tsx
+	lda $0101,x
+	cmp #$0A
+	bne DIGITS
+	lda $0102,x
+	bne DIGITS
+	jsr DRAWB
+DIGITS	lda DIS1
+	ldy #2
+	jsr BYTE
+	lda DIS2
+	ldy #12
+	jsr BYTE
+	lda DIS3
+	ldy #22
+	; BYTE: two big hex digits of A, from column Y on lines 20-24
+BYTE	pha
+	lsr
+	lsr
+	lsr
+	lsr
+	jsr DIGIT
+	pla
+	and #$0F
+	iny
+DIGIT	sty T4			; a 3 x 5 digit: reverse spaces (the LED segments) and spaces
+	sta T5
+	asl
+	asl
+	adc T5			; 5 bytes per digit in FONT
+	sta T5
+	ldx #20
+-	jsr AT
+	ldy T5
+	lda FONT,y
+	ldy T4
+	sta T6
+	lda #$20
+	lsr T6			; bit 0 is the rightmost cell
+	bcc +
+	lda #$A0
++	iny
+	iny
+	jsr PUTA
+	lda #$20
+	lsr T6
+	bcc +
+	lda #$A0
++	dey
+	jsr PUTA
+	lda #$20
+	lsr T6
+	bcc +
+	lda #$A0
++	dey
+	jsr PUTA
+	inc T5
+	inx
+	cpx #25
+	bne -
+	ldy T4
+	iny
+	iny
+	iny
+	rts
+
+; DRAWB: the 64 squares from .BOARD: MAP gets each square's man (index + 1, 0 empty), then every square is drawn,
+; 3 x 2 cells, the light ones in the checker character, the man's letter in the middle of the upper line (the
+; computer's men in reverse). A square value outside the board (CC for a captured man) is skipped.
+DRAWB	ldx #63
+	lda #0
+-	sta MAP,x
+	dex
+	bpl -
+	ldx #31
+-	lda BOARD,x
+	and #$88
+	bne +
+	lda BOARD,x		; rank * 16 + file -> rank * 8 + file
+	lsr
+	and #$38
+	sta T0
+	lda BOARD,x
+	and #7
+	ora T0
+	tay
+	txa
+	clc
+	adc #1
+	sta MAP,y
++	dex
+	bpl -
+	lda #0
+	sta SQ
+-	lda SQ			; rank (line 4 + 2 * rank) and file (column 2 + 3 * file)
+	lsr
+	lsr
+	lsr
+	sta T0
+	asl
+	adc #4
+	sta T1
+	lda SQ
+	and #7
+	sta T2
+	asl
+	adc T2
+	adc #2
+	sta T3
+	lda T0
+	eor T2
+	and #1
+	beq +
+	lda #$20		; dark
+	!byte $2C		; BIT abs: skips the next two bytes
++	lda #$66		; light: the checker graphic
+	sta T5
+	ldx T1
+	jsr AT
+	ldy T3
+	lda T5
+	jsr PUTA
+	iny
+	ldx SQ
+	lda MAP,x
+	beq DB1
+	tax
+	lda MANS-1,x
+	bne DB2			; (a man's screen code is never 0)
+DB1	lda T5
+DB2	jsr PUTA
+	iny
+	lda T5
+	jsr PUTA
+	ldx T1
+	inx
+	jsr AT
+	ldy T3
+	lda T5
+	jsr PUTA
+	iny
+	jsr PUTA
+	iny
+	jsr PUTA
+	inc SQ
+	lda SQ
+	cmp #64
+	bne -
+	rts
+
+; ---- *GETKEY ---------------------------------------------------------------------------------------------------------
+; The key held down as the KIM's GETKEY returns it: 0-F, 14 for RETURN (the KIM's [PC], "play chess"), 15 for none.
+; Two scans about 2 ms apart must agree (a bouncing contact reads as no key). STOP returns to BASIC; L steps the
+; level (the manual's table: NORMAL, BLITZ, SUPER BLITZ) on each new press and is not passed on.
+GETKEY	jsr SCAN
+	sta T0
+	ldx #0
+GK1	dex
+	bne GK1
+	jsr SCAN
+	cmp T0
+	beq GK2
+	lda #NOKEY
+GK2	cmp #$FF
+	bne GK3
+	jmp EXIT
+GK3	cmp #$FE
+	bne GK5
+	cmp LKEY		; L still held: nothing new
+	beq GK4
+	sta LKEY
+	jsr LEVEL
+GK4	lda #NOKEY
+	rts
+GK5	sta LKEY
+	rts
+
+; SCAN: the first key of the machine's table found down, as its value (FF STOP, FE L), else 15
+SCAN	ldx #0
+	lda W80
+	beq SC1
+	ldx #KEYB-KEYG
+SC1	lda KEYG,x		; row, column mask, value; a row FF ends the table
+	bmi SC3
+	sta T1
+	lda PIA1PA
+	and #$F0
+	ora T1
+	sta PIA1PA
+SC2	lda PIA1PB		; read until two reads agree, as the PET's own scan does
+	cmp PIA1PB
+	bne SC2
+	and KEYG+1,x
+	beq SC4
+	inx
+	inx
+	inx
+	bne SC1
+SC3	lda #NOKEY
+	rts
+SC4	lda KEYG+2,x
+	rts
+
+; LEVEL: the next level of the manual's table, written into the program's two level bytes
+LEVEL	ldx LVIX
+	inx
+	cpx #3
+	bne +
+	ldx #0
++	stx LVIX
+	lda LVA,x
+	sta LVL1
+	lda LVB,x
+	sta LVL2
+SHOWLV	ldx LVIX
+	lda LVSTR,x
+	tax
+	lda #12
+	ldy #28
+	jmp TEXT
+
+; ---- data --------------------------------------------------------------------------------------------------------
+LVA	!byte $08, $00, $00	; NORMAL (the program's own setting), BLITZ, SUPER BLITZ
+LVB	!byte $FB, $FB, $FF
+LVIX	!byte 0
+LKEY	!byte NOKEY
+
+MANS	!byte $8B, $91, $92, $92, $82, $82, $8E, $8E	; the men by index: the computer's (00-0F) in reverse,
+	!byte $90, $90, $90, $90, $90, $90, $90, $90	; K Q R R B B N N and eight pawns,
+	!scr "kqrrbbnnpppppppp"				; the player's (10-1F) plain
+
+; the keys: row, column bit, value. Graphics keyboard (2001, 4032): digits on the number pad.
+KEYG	!byte 8, $40, $00,  6, $40, $01,  7, $40, $02,  6, $80, $03
+	!byte 4, $40, $04,  5, $40, $05,  4, $80, $06,  2, $40, $07
+	!byte 3, $40, $08,  2, $80, $09,  4, $01, $0A,  6, $04, $0B
+	!byte 6, $02, $0C,  4, $02, $0D,  2, $02, $0E,  5, $02, $0F
+	!byte 6, $20, $14,  9, $10, $FF,  4, $10, $FE,  $FF
+; business keyboard (8032): the main row's digits and the number pad's
+KEYB	!byte 1, $08, $00,  1, $01, $01,  0, $01, $02,  9, $02, $03
+	!byte 1, $02, $04,  0, $02, $05,  9, $04, $06,  1, $04, $07
+	!byte 0, $04, $08,  9, $08, $09
+	!byte 7, $10, $00,  8, $80, $01,  7, $80, $02,  6, $80, $03
+	!byte 5, $80, $04,  2, $80, $05,  3, $80, $06,  1, $10, $07
+	!byte 0, $10, $08,  1, $80, $09
+	!byte 3, $01, $0A,  6, $04, $0B,  6, $02, $0C,  3, $02, $0D
+	!byte 5, $02, $0E,  2, $04, $0F,  3, $10, $14,  9, $10, $FF
+	!byte 3, $20, $FE,  $FF
+
+; 3 x 5 hex digits, a byte per line, bit 2 the left cell
+FONT	!byte 7,5,5,5,7, 2,6,2,2,7, 7,1,7,4,7, 7,1,7,1,7
+	!byte 5,5,7,1,1, 7,4,7,1,7, 7,4,7,5,7, 7,1,1,1,1
+	!byte 7,5,7,5,7, 7,5,7,1,7, 7,5,7,5,5, 6,5,6,5,6
+	!byte 7,4,4,4,7, 6,5,5,5,6, 7,4,7,4,7, 7,4,7,4,4
+
+; fixed texts: line, column, string
+TXLIN	!byte 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 14, 15, $FF
+TXCOL	!byte 0, 0, 2, 28, 28, 28, 28, 28, 28, 28, 28, 28
+TXSTR	!byte S0-STRS, S1-STRS, S2-STRS, S3-STRS, S4-STRS, S5-STRS, S6-STRS, S7-STRS, S8-STRS, S9-STRS, SA-STRS
+	!byte SB-STRS
+LVSTR	!byte LV0-STRS, LV1-STRS, LV2-STRS
+STRS
+S0	!scr "microchess (c) 1976 peter jennings", 0
+S1	!scr "benlo.com  -  pet port 2026", 0
+S2	!scr "computer: reverse", 0
+S3	!scr "c new game", 0
+S4	!scr "e exchange", 0
+S5	!scr "f move", 0
+S6	!scr "return play", 0
+S7	!scr "0-7 square", 0
+S8	!scr "l level", 0
+S9	!scr "stop basic", 0
+SA	!scr "digits:", 0
+SB	!scr "man from to", 0
+LV0	!scr "normal     ", 0
+LV1	!scr "blitz      ", 0
+LV2	!scr "super blitz", 0
+
+; ---- variables (absolute: zero page is MicroChess') -----------------------------------------------------------
+SAVSP	!byte 0
+W80	!byte 0
+T0	!byte 0
+T1	!byte 0
+T2	!byte 0
+T3	!byte 0
+T4	!byte 0
+T5	!byte 0
+T6	!byte 0
+SQ	!byte 0
+RLO	!fill 25
+RHI	!fill 25
+MAP	!fill 64
+
+; ---- MicroChess, as on the KIM-1 ---------------------------------------------------------------------------------
+IMG0	!binary "../kim1/microchess-kim1-0000-03ff.bin"
+IMG1	!binary "../kim1/microchess-kim1-1780-17e5.bin"
+IMG1E
+	!if * > SAVE { !error "the program reaches SAVE" }
