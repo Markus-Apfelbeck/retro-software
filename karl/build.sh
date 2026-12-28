@@ -131,6 +131,9 @@ python3 -I -B tests/endings.py build/karl > build/endings.txt || { cat build/end
 tail -1 build/endings.txt
 echo "karl: $NAME ($(wc -c < build/karl) bytes, 32 bits) uses no MMX or SSE; with its earlier evaluation it searches as $START"
 
+# every version of the floppy has a serial number of its own
+python3 -I -B tests/serials.py
+
 # the window's game: notation, the ends of a game, taking back; without a window, on this host
 mkdir -p build-game
 "$CC" $STRICT -Wno-overlength-strings -Ic -I. -Iwindow window/test_game.c window/game.c window/pgn.c c/board.c c/movegen.c -o build-game/test_game
@@ -166,6 +169,7 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
   no_mmx $W pe-i386 $MINGW-objdump
   python3 -I -B win32/imports.py $MINGW-objdump $W/cschess.exe win32/imports-window.txt
   python3 -I -B window/floppy.py $W/cschess.exe build-win/karl.exe $W/calcsim-chess-nt.img
+  python3 -I -B tests/serials.py $W/calcsim-chess-nt.img
   sha256sum $W/cschess.exe build-win/karl.exe $W/calcsim-chess-nt.img
 elif [ "${KARL_REQUIRE_MINGW:-0}" = 1 ]; then
   echo "karl: the Windows program needs $MINGW-gcc" >&2

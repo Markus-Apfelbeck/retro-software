@@ -79,7 +79,8 @@ over two pipes; Karl thinks just below the window's priority, so the window answ
 - **Games:** Open and Save As read and write PGN; a file with several games gives its first. Copy Game, Copy Position (FEN) and Paste
   use the clipboard. After a game is opened or pasted two players are set; choose a side and Karl plays the other.
 - **The release** is a 1.44 MB floppy, `karl/build-window/calcsim-chess-nt.img` (`window/floppy.py`): the two programs, `README.TXT`, the licence and the terms of the parts that come from the compiler (`NOTICE.TXT`).
-  The same sources and compiler give the same bytes.
+  The same sources and compiler give the same bytes. Each version's floppy has a serial number made from the version number, 2026-2001 for 2026.2,
+  and the build fails if a released version already has it (`tests/serials.py`).
 - **Ends:** mate, stalemate, the third repetition, fifty moves, too little material and time are recognised and named. The two kinds of draw
   that a player would have to claim are given at once.
 - **Weaker play, the opening book** (Level) and **the language** (View): eight weaker opponents (`uci/skill.c`); a book from Karl's own searches

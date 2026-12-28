@@ -3,9 +3,12 @@
 and NOTICE.TXT, the terms of the few parts of the compiler's runtime that the linker puts into both programs.
 
 A FAT12 volume as MS-DOS formats it (80 tracks, 2 sides, 18 sectors), written here byte by byte with fixed dates, so that the same
-programs always give the same image. The boot sector only says that the disk does not start a system. Our own code, MIT licence.
+programs always give the same image. The boot sector only says that the disk does not start a system. Every version has a serial
+number of its own, made from its version number (serial()), so that the disks of two versions are not one volume by name and number.
+Our own code, MIT licence.
 """
 import pathlib
+import re
 import struct
 import sys
 
@@ -17,6 +20,15 @@ SECTOR, SECTORS, FAT_SECTORS, ROOT_ENTRIES = 512, 2880, 9, 224
 DATE = (2026 - 1980) << 9 | 12 << 5 | 25        # 25 Dec 2026, 12:00: the day of the release
 TIME = 12 << 11
 DATA = 1 + 2 * FAT_SECTORS + ROOT_ENTRIES * 32 // SECTOR
+
+
+def serial(name):
+    """The volume's serial number for a version, "2026.1" or "2026.1.3": the year, the number and the correction plus 1, as
+    hexadecimal digits that read like it. 2026.1 gives 2026-1001, the number that its released floppy has."""
+    m = re.fullmatch(r"(20\d\d)\.(\d+)(?:\.(\d+))?", name)
+    if not m or not 1 <= int(m[2]) <= 15 or int(m[3] or 0) > 0xFFE:
+        raise SystemExit("floppy: no serial number for the version %s" % name)
+    return int(m[1], 16) << 16 | int(m[2]) << 12 | int(m[3] or 0) + 1
 
 
 def text(path, page="ascii"):
@@ -33,7 +45,7 @@ def boot():
     code = bytes.fromhex("31c0 8ed8 bc007c be607c ac 08c0 7409 b40e bb0700 cd10 ebf2 31c0 cd16 cd19")      # the message is at 7C60h
     assert len(code) <= 34
     head = b"\xeb\x3c\x90" + b"CALCSIM " + struct.pack("<HBHBHHBHHHII", SECTOR, 1, 1, 2, ROOT_ENTRIES, SECTORS, 0xF0, FAT_SECTORS, 18, 2, 0, 0)
-    head += struct.pack("<BBBI", 0, 0, 0x29, 0x20261001) + b"CSCHESS    " + b"FAT12   "
+    head += struct.pack("<BBBI", 0, 0, 0x29, serial(version.words()["VERSION"])) + b"CSCHESS    " + b"FAT12   "
     assert len(head) == 62
     return (head + code.ljust(34, b"\0") + message).ljust(510, b"\0") + b"\x55\xaa"
 

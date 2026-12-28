@@ -14,8 +14,8 @@
 
 #define NAME "CalcSim Chess"
 #define EDITION "Windows NT"
-#define VERSION "2026.1"
-#define VERSION_NUMBERS 2026,1,0,0
+#define VERSION "2026.2"
+#define VERSION_NUMBERS 2026,2,0,0
 #define PLAYER "Karl"                   /* what the window calls its engine */
 #define SEARCH "Karl I"                 /* the name without a network (make NET=) */
 #define AS_TEXT_(x) #x
