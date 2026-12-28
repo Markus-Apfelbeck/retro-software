@@ -116,6 +116,18 @@
 #ifndef WILLI_NET
 #define WILLI_NET 1
 #endif
+/*
+ * WILLI_LATE_SUMS 1: a program that always plays with the network. The hand-set evaluation is then asked only for kings
+ *                 and pawns or against a king alone, so its material and piece-square sums are counted when it is asked
+ *                 (hand_sums()) and not carried through every move. make_move() keeps the place of the next undo record
+ *                 instead of working it out from the ply (UNDO_AT, board.h).
+ */
+#ifndef WILLI_LATE_SUMS
+#define WILLI_LATE_SUMS 0
+#endif
+#if WILLI_LATE_SUMS && !WILLI_NET
+#error "WILLI_LATE_SUMS is for programs with the network"
+#endif
 #ifndef WILLI_POLL
 #if WILLI_SMALL
 #define WILLI_POLL 32

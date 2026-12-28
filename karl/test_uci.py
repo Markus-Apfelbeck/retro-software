@@ -92,7 +92,7 @@ def move_now(program):
 
 
 # options that Willi has and Karl has not; all are off unless they are asked for
-WILLIS = ["option name %s type check default false" % o for o in ("TimeBank", "NetMargins", "Net")]
+WILLIS = ["option name %s type check default false" % o for o in ("TimeBank", "NetMargins", "Net", "BarePawns")]
 
 
 def orders(program):

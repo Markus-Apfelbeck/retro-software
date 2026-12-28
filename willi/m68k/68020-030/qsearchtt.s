@@ -119,6 +119,8 @@ Lqs_stand:
 	movel d0,d4
 Lqs_al:
 	movel d0,sp@(1544)
+	cmpl _search_stack_low,sp
+	jcs Lqs_out
 	movel d0,d7
 	pea sp@(0)
 	movel a4,sp@-

@@ -15,6 +15,7 @@
  */
 #include <string.h>
 #include "amigaos.h"
+#include "bare.h"
 #include "sound.h"
 #include "sound_data.h"
 
@@ -67,6 +68,8 @@ static ULong exec(long offset, long d0, long d1, ULong a0, ULong a1)
 static int take_channels(void)
 {
     static const UByte all[1] = { 15 };
+    if (amiga_bare)
+        return 1;                       /* nobody else is there; and the AROS ROM has no audio.device to open */
     port_signal = (int)exec(AllocSignal, -1, 0, 0, 0);
     if (port_signal < 0)
         return 0;

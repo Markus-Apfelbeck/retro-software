@@ -1,17 +1,17 @@
 /*
  * a500.c -- CalcSim Chess Amiga 500: Willi at the AmigaDOS CLI of an Amiga 500 (Kickstart 1.3,
- * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi IV.1 NN64 (version.h).
+ * 68000 at 7.09 MHz, 512 KB chip and 512 KB slow RAM), engine Willi V (version.h).
  *
  * The engine is the tree's own (c/), built for the 68000 with its 68000 routines (m68k/68000),
  * in the light profile that c/config.h gives a 68000 build: the Willi III tree, whose full
  * profile needs a continuation-history table of 1,179,648 bytes, more than the machine's whole
- * megabyte. Willi IV.1 NN64 is that profile with seven machine defaults of this program: the
+ * megabyte. Willi V is that profile with eight machine defaults of this program: the
  * quiescence search probes and stores the transposition table (QSearchTT), a stored search bound
  * takes the static evaluation's place in the pruning rules (TTEval), a piece en prise spares
  * only the moves that answer the threat (GradedThreats), far below alpha next to the horizon the
  * quiescence decides (Razoring), the evaluation weights are the second fit's (SecondFit), and a small
  * network takes the place of that evaluation wherever a piece other than kings and pawns stands (Net, c/net.c), with
- * pruning constants fitted to it (NetMargins, c/tune.h).
+ * pruning constants fitted to it (NetMargins, c/tune.h); with pawns against a king alone the value is halved (BarePawns).
  * They were measured at this machine's table and its nodes a move (CHANGELOG.md); the shared
  * light profile, the DS90's included, keeps them off. The same file builds for the A500 (amiga/build.py: -DWILLI_AMIGA, the AmigaOS layer
  * of amigaos.c), for tools/m68k-run's 68000 model and for a host, so that the game logic is
@@ -55,9 +55,9 @@
  *                     the engine opens with a gambit of front/gambits.txt where the game lets it
  *   sound S, music S  on or off; the sounds of the drawn board, the tune while its menu is open
  *   colours C, flip   midnight or walnut; the board turned
- *   average on|off    the seconds a move are an average (on: clear moves save time, hard ones may take up to three
- *                     times S out of what was saved, never more than S times the moves played), or the most
- *                     for every move (off, the default); without a word: says which
+ *   average on|off    the seconds a move are an average (on, as delivered: clear moves save time, others may take up to 1.14
+ *                     times S out of what was saved, 17.1 s at 15 s, and all together never more than S times the moves
+ *                     searched), or the most for every move (off); without a word: says which
  *   position          the position as FEN
  *   board, quit
  *
@@ -82,6 +82,7 @@
  *      left by an earlier run of the program is older
  * 132  "WEND"
  * 136  ponder (u8): 0 off, 1 on, 2 on and a search for the expected reply begun and not yet used
+ * 137  faults (u8): searches whose move or board was not sound and that were made again (sound()); 0 in a program without a fault
  * 138  expected (6 bytes): that reply, UCI    144 hits, misses (u16 each): the replies expected or not
  * 148  stopped (u16): how long the last search that was given up took to stop, in ms
  * All numbers big-endian, as the 68000 stores them.
@@ -110,6 +111,8 @@
 #endif
 
 int asm68k_layout_ok(void);
+
+const char release_name[RELEASE_ROOM] = RELEASE, engine_name[ENGINE_ROOM] = ENGINE;
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 #define MAX_GAME (MAX_HIST - MAX_PLY - 8)  /* plies a game may have: the search's history must fit */
@@ -183,7 +186,7 @@ typedef struct {
     char fen[88];
     unsigned long stamp;
     char end[4];
-    unsigned char ponder, pad;
+    unsigned char ponder, faults;
     char expected[6];
     unsigned short hits, misses, stopped;
 } Mailbox;
@@ -331,10 +334,14 @@ static long move_ms = 15000;
  * between them included. The search looks at the clock every WILLI_POLL nodes, on the 68000 up to 0.14 s apart,
  * and the clock has steps of 0.02 s: so much and the entry of the answer are kept back. */
 #define ANSWER_MS 240
+/* With the average on, the time bank counts what a move leaves of its level, and nearly all of the reserve was left. From AVERAGE_FROM on so
+ * much is kept back; T_TBX (c/tune.h) leaves room for it: no move, with its drawing, passes 1.14 times the level. */
+#define AVERAGE_MS 100
+#define AVERAGE_FROM 15000
 static long asked;                     /* when the command came that the engine answers */
 
 static int fixed_depth = 0;
-static int average_time = 0;            /* "average on": the time bank (c/search.c) in the game's searches */
+static int average_time = 1;            /* "average on": the time bank (c/search.c) in the game's searches */
 static int over = 0;
 static int book_on = 1;                /* the opening book, where one was read (book.c) */
 static int from_start;                 /* the game began at the start position, and no one has made a move for the engine; else the
@@ -440,7 +447,7 @@ static int take_back(void)
 /* What the engine has left of its time for this move; never 0, which think() takes for no limit. */
 static long time_left(void)
 {
-    long left = asked + move_ms - ANSWER_MS - now_ms();
+    long left = asked + move_ms - (average_time && move_ms >= AVERAGE_FROM ? AVERAGE_MS : ANSWER_MS) - now_ms();
     return left > 100 ? left : 100;
 }
 
@@ -636,17 +643,58 @@ static void ponder_publish(void)
         move_to_uci(expected, mb.expected);
 }
 
+static int legal_here(u32 m)
+{
+    u32 moves[MAX_MOVES];
+    int i, n = gen_legal(&board, moves);
+    for (i = 0; i < n; i++)
+        if (moves[i] == m)
+            return 1;
+    return 0;
+}
+
 /* The reply to expect in the position on the board: the last search's, or the table's move; 0: none. */
 static u32 expected_reply(void)
 {
-    u32 moves[MAX_MOVES], m = reply;
     TTHit hit;
-    int i, n = gen_legal(&board, moves);
+    u32 m = reply;
     if (!m && tt_probe(&board, 0, &hit))
         m = hit.move;
-    for (i = 0; i < n; i++)
-        if (moves[i] == m)
-            return m;
+    return m && legal_here(m) ? m : 0;
+}
+
+/*
+ * No move of the engine's is played unseen. A search is to leave the board as it found it and to answer with a legal move; on
+ * 26 Dec 2026 one of the 68000's routines did neither, once in some sixty moves of an end game. So the position is kept while
+ * a search runs, where the search on the player's time has its board otherwise, and if the men have changed or the move is not
+ * legal, the position comes back, the tables are cleared and the search is made again. mb.faults counts it: the tests of whole
+ * games ask for 0.
+ */
+static int position_kept;
+
+static void keep_position(void)
+{
+    position_kept = board.ply + MAX_PLY + 8 <= PONDER_FIRST;    /* else the game's records and the path need the room */
+    if (position_kept)
+        memcpy(ponder_board(), &board, offsetof(Board, hist));
+}
+
+static int sound(const SearchResult *res)
+{
+#ifdef WILLI_TEST_FAULT             /* tests only: every so many searches go wrong */
+    static int asked_for;
+    if (++asked_for % WILLI_TEST_FAULT == 0)
+        SQUARES(&board)[board.king[board.side]] = MAKE_PIECE(WHITE, PAWN);
+#endif
+    if (position_kept && memcmp(ponder_board(), &board, sizeof board.squares) != 0)
+        memcpy(&board, ponder_board(), offsetof(Board, hist));
+    else if (!res->best || legal_here(res->best))
+        return 1;
+    if (mb.faults < 255)
+        mb.faults++;
+    if (!drawn)
+        printf("A search went wrong and is made again.\n");
+    search_clear();
     return 0;
 }
 
@@ -667,7 +715,7 @@ static void ponder_stop(void)
         long t = now_ms();
         do {
             search_stop_request = 1;    /* in every turn: think() clears it when it begins */
-            amiga_delay(1);
+            amiga_wait(1);
         } while (amiga_child_runs());
         mb.stopped = (unsigned short)(now_ms() - t);
     }
@@ -684,7 +732,11 @@ static void ponder_start(void)
         ponder_stop();                  /* one that was dropped may still be on its way out */
         memcpy(b, &board, offsetof(Board, hist));
         memcpy(b + offsetof(Board, hist), &board.hist[board.ply - n], (size_t)n * sizeof(Undo));
-        memcpy(b + offsetof(Board, ply), &n, sizeof n);
+        memcpy(b + offsetof(Board, ply), &n, sizeof n);     /* set_ply(), on a board that is shorter than its type */
+#if WILLI_LATE_SUMS
+        n = PLY_UNDO_AT(n);
+        memcpy(b + offsetof(Board, count), &n, sizeof n);
+#endif
         make_move((Board *)(void *)b, expected);
         memset(&ponder_result, 0, sizeof ponder_result);
         memset(&ponder_limits, 0, sizeof ponder_limits);
@@ -711,7 +763,7 @@ static void ponder_finish(SearchResult *res)
         if (!fixed_depth && left <= 0)
             search_stop_request = 1;
         /* a tenth of a second at most, for a search that ends by itself; the last wait ends in time */
-        amiga_delay(left >= 100 || fixed_depth ? 5 : left >= 40 ? left / 20 : 1);
+        amiga_wait(left >= 100 || fixed_depth ? 5 : left >= 40 ? left / 20 : 1);
     }
 #endif
     *res = ponder_result;
@@ -742,6 +794,7 @@ static void engine_move(int hit)
     char mv[6], num[24], line[100];
     long t;
     u32 m;
+    int tries;
 
     mb_publish(ST_THINKING);
     m = gambit_wanted ? front_gambit_move(&board, chance()) : 0;
@@ -777,12 +830,25 @@ static void engine_move(int hit)
         ponder_stop();
     if (fixed_depth <= 0)
         lim.movetime_ms = time_left();
+    position_kept = 0;                  /* a hit's search had a board of its own, and only its move is asked */
     if (hit)
         ponder_finish(&res);            /* at most the seconds a move; what is saved for hard moves stays */
     else {
+        keep_position();
         search_options.time_bank = average_time;    /* only here: the bench and nps commands have fixed limits */
         think(&board, &lim, &res);
         search_options.time_bank = 0;
+    }
+    for (tries = 0; tries < 3 && !sound(&res); tries++) {
+        if (fixed_depth <= 0)
+            lim.movetime_ms = move_ms / 8 + 100;
+        keep_position();
+        think(&board, &lim, &res);
+    }
+    if (tries == 3 && !sound(&res)) {   /* not seen yet: any legal move is better than none */
+        u32 moves[MAX_MOVES];
+        res.best = gen_legal(&board, moves) ? moves[0] : 0;
+        res.ponder = 0;
     }
     t = now_ms() - asked;
     if (drawn)
@@ -919,7 +985,7 @@ static int command(char *line)
     } else if (strcmp(line, "average on") == 0 || strcmp(line, "average off") == 0 || strcmp(line, "average") == 0) {
         if (n > 7)
             average_time = line[9] == 'n';
-        say(average_time ? "Time a move: on average." : "Time a move: at most.");
+        say(average_time ? "Time a move: on average, at most 1.14 times it for one move." : "Time a move: at most.");
     } else if (strncmp(line, "depth ", 6) == 0 && atoi(line + 6) > 0) {
         ponder_stop();
         fixed_depth = atoi(line + 6);
@@ -935,7 +1001,7 @@ static int command(char *line)
     } else if (strcmp(line, "book on") == 0 || strcmp(line, "book off") == 0) {
         book_on = from_start = line[6] == 'n';
         if (book_on && !book_moves())
-            say("There is no book on this disk.");
+            say("No opening book on this disk: Willi plays without.");        /* the start's words (front/text.h): the linker keeps them once */
         else
             say(book_on ? "The opening book is on." : "The opening book is off.");
     } else if (strncmp(line, "seed ", 5) == 0) {
@@ -1133,6 +1199,7 @@ static int menu_loop(void)
         MenuState m;
         int stays;
         m.seconds = fixed_depth ? 0 : move_ms / 1000;
+        m.average = average_time;
         m.sound = sound_on;
         m.music = music_on;
         m.gambits = gambit_level > 2 ? 2 : gambit_level;
@@ -1276,11 +1343,11 @@ static int cmd_play(int argc, char **argv)
     if (strcmp(book, "off") != 0)       /* the last to ask for memory: the program can do without it */
         no_book = book_open(book);
     if (!drawn)
-        printf("CalcSim Chess Amiga 500 " RELEASE ", engine " ENGINE "\n"
+        printf("CalcSim Chess Amiga 500 %s, engine %s\n"
                "White: capital letters. Black: small letters, marked.\n"
                "Moves: e2e4, e7e8q. Also: go, new, fen F, time S, depth D,\n"
                "engine white|black|none, book on|off, position, board, quit,\n"
-               "ponder on|off: thinks on your time as well, or not.\n");
+               "ponder on|off: thinks on your time as well, or not.\n", release_name, engine_name);
     new_game(START_FEN, engine);
     asked = now_ms();
     if (engine == WHITE)
@@ -1333,8 +1400,7 @@ static int dispatch(int argc, char **argv)
     if (argc >= 2 && (strcmp(argv[1], "play") == 0 || strcmp(argv[1], "board") == 0))
         return cmd_play(argc, argv);
     printf("usage: willi bench D [HashKB=N] | nps SECS [HashKB=N] [-b] | mem\n"
-           "       willi play|board [-t S] [-d D] [-c white|black|none] [-H KB] [-r 200|256] [-p]\n"
-           "                        [-b off|FILE]\n");
+           "willi play|board [-t S] [-d D] [-c white|black|none] [-H KB] [-r 200|256] [-p] [-b off|FILE]\n");
     return 5;
 }
 
@@ -1343,14 +1409,17 @@ static int dispatch(int argc, char **argv)
  * evaluation below the deepest search frame. The 68000 model's build sets the same floor, so that
  * the tests there meet it as the A500 does. */
 #define SEARCH_STACK (72L * 1024)
+/* ... and the quiescence's SEARCH_QUIET below that (search.h). Under it lie 5,715 bytes of the stack. By the code one frame more with the deepest call
+ * from it takes 2,150 of them, and where that call asks Kickstart 1.3 for the time some 3,250: DateStamp() alone uses about 1,600. */
 
 int main(int argc, char **argv)
 {
     char here;
     int r;
     search_stack_floor = (char *)((unsigned long)&here - SEARCH_STACK);
+    search_stack_low = search_stack_floor - SEARCH_QUIET;
     if (!asm68k_layout_ok() || !eval_asm_layout_ok()) {
-        fprintf(stderr, "willi: the assembly routines' structure offsets do not match this build\n");
+        fprintf(stderr, "willi: offsets\n");           /* the assembly routines' structure offsets are not this build's */
         return 20;
     }
     gettimeofday(&t0, NULL);
@@ -1366,7 +1435,7 @@ int main(int argc, char **argv)
     search_init();
     /* Willi II.2 light (21 Dec 2026): QSearchTT on, this machine's default and not the light
      * profile's. Its probes and stores have no 68000 routine and run in C, about 8 % more clocks
-     * a node, and it reaches a depth with fewer nodes; at the A500's 256 KB table and equal
+     * a node, and it reaches a depth with fewer nodes; at the 256 KB table of that time and equal
      * 68000 time it gains +18.6 Elo [+14.9, +22.4] (CHANGELOG.md, Willi II.2 light; the first
      * figure, +39.4, was measured at equal nodes). */
     search_options.qs_tt = 1;
@@ -1384,6 +1453,7 @@ int main(int argc, char **argv)
      * (tests/signatures.json). */
     eval_net = 1;
     search_options.net_margins = 1; /* and the pruning constants fitted with it (c/tune.h) */
+    eval_bare_pawns = 1;            /* pawns against a king alone: promote (c/net.c, bare_pawns()) */
     eval_use_tuned(1);              /* builds the tables of the second fit */
     r = dispatch(argc, argv);
     book_close();

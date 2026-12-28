@@ -684,7 +684,7 @@ long long __moddi3(long long n, long long d)
 /* The software floating point the 68000 build would need: never on the tested paths. */
 static void fp_unsupported(const char *what)
 {
-    fprintf(stderr, "m68k test build: floating point (%s) is not supported here\n", what);
+    fprintf(stderr, "no floating point (%s)\n", what);
     exit(99);
 }
 

@@ -48,7 +48,18 @@ int legal_not_in_check_68k(Board *b, u32 m);
 #define legal_not_in_check legal_not_in_check_c
 #endif
 int asm68k_layout_ok(void);   /* the 68040 routines' Board offsets hold (always 1 without ASM68K) */   /* legal() when the side to move is not in check */
+/* pseudo_legal(): the C (pseudo_legal_c) or, with ASM68K_PSEUDOLEG, m68k/<set>/pseudoleg.s; both with ASM68K_CHECK. */
+int pseudo_legal_c(const Board *b, const CheckInfo *ci, u32 m);
+#ifdef ASM68K_PSEUDOLEG
+int pseudo_legal_68k(const Board *b, const CheckInfo *ci, u32 m);
+#endif
+#if defined(ASM68K_PSEUDOLEG) && defined(ASM68K_CHECK)
 int pseudo_legal(const Board *b, const CheckInfo *ci, u32 m);
+#elif defined(ASM68K_PSEUDOLEG)
+#define pseudo_legal pseudo_legal_68k
+#else
+#define pseudo_legal pseudo_legal_c
+#endif
 int legal_by_make(Board *b, u32 m);     /* the slow reference, for self-tests */
 int gen_legal(Board *b, u32 *moves);
 int gen_tactical(Board *b, u32 *moves);

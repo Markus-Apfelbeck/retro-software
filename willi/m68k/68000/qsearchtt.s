@@ -52,6 +52,8 @@ Lqs_few:
 Lqs_sd:
 	movl d6,(a0)
 	jra Lqs_sx
+	.globl _qsearch_tt_68k_r
+_qsearch_tt_68k_r:
 Lqs:
 	moveml #<a6,d4,d5,d6,d7>,-(a7)
 	lea -1562(a7),a7
@@ -106,6 +108,8 @@ Lqs_stand:
 	cmpl d5,d0
 	jge Lqs_out
 	movl d0,1542(a7)
+	cmpl _search_stack_low,a7
+	jcs Lqs_out
 	movl d0,d7
 	moveq #0x7e,d2
 	movl d4,d1
@@ -434,6 +438,8 @@ Lqs_ttl:
 Lqs_ttf:
 	movw #-1,(a1)
 	jra Lqs_loop
+	.globl _qs_value
+_qs_value:
 Lqs_val:
 	.word 900,100
 	.word 900,320

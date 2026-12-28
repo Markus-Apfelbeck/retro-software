@@ -19,7 +19,8 @@ _evaluate_68k:
 | the register entry
 _evaluate_68k_r:
 	tstl _eval_net
-	jne _net_eval_68k_r
+	jgt _net_eval_68k_r
+	jmi _net_hand_68k_r
 	.globl _evaluate_hand_68k_r
 _evaluate_hand_68k_r:
 	tstl _eval_pawn_endings
@@ -549,6 +550,6 @@ Lev_ehit:
 	rts
 Lev_c:
 	movl a4,-(a7)
-	jbsr _evaluate_c
+	jbsr _evaluate_hand_c
 	addql #4,a7
 	rts
