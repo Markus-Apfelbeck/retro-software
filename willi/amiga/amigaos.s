@@ -25,6 +25,17 @@
 	.section .text.start,"ax"
 	.globl	start
 start:
+	bra.w	from_cli
+| Entered here by the intro on a machine without AmigaDOS: a0 the Bare record (bare.h). There is no way back but a restart.
+	move.l	a0,_amiga_bare
+	lea	bare_line(pc),a0
+	move.l	a0,_amiga_arg_line
+	moveq	#6,d0
+	move.l	d0,_amiga_arg_len
+	move.l	4.w,a6
+	move.l	a6,_amiga_sysbase
+	bra.s	own_stack
+from_cli:
 	movem.l	d2-d7/a2-a6,-(sp)
 	move.l	sp,cli_sp
 	move.l	a0,_amiga_arg_line
@@ -35,7 +46,8 @@ start:
 	moveq	#0,d0
 	jsr	-552(a6)			| OpenLibrary("dos.library", 0)
 	move.l	d0,_amiga_dosbase
-	beq.s	no_dos
+	beq.w	no_dos
+own_stack:
 	move.l	#STACK_BYTES,d0
 	moveq	#MEMF_PUBLIC,d1
 	jsr	-198(a6)			| AllocMem
@@ -53,13 +65,15 @@ start:
 	move.l	d1,sp
 	jsr	_amiga_main			| amigaos.c: the arguments, main(), the clean-up
 	move.l	d0,-(sp)			| main's result is amiga_return's argument
-	bsr.s	_amiga_return			| does not come back
+	bsr.w	_amiga_return			| does not come back
 
 no_stack:
 	move.l	#STACK_BYTES,-(sp)		| amigaos.c: what is missing, said on the CLI's own stack
 	jsr	_amiga_no_memory
 	addq.l	#4,sp
 	move.l	_amiga_sysbase,a6
+	tst.l	_amiga_bare
+	bne.s	restart
 	move.l	_amiga_dosbase,a1
 	jsr	-414(a6)			| CloseLibrary
 no_dos:
@@ -74,6 +88,8 @@ _amiga_return:
 	move.l	4(sp),d0
 	move.l	d0,exit_status
 	move.l	_amiga_sysbase,a6
+	tst.l	_amiga_bare
+	bne.s	restart
 	sub.l	a1,a1
 	jsr	-294(a6)			| FindTask(NULL)
 	move.l	d0,a0
@@ -89,8 +105,14 @@ _amiga_return:
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+restart:
+	jsr	-726(a6)			| ColdReboot(), in exec since version 36
+	bra.s	restart
+
 dosname:
 	.asciz	"dos.library"
+bare_line:
+	.ascii	"board\n"
 	.even
 
 | ---- dos.library ----
@@ -240,6 +262,23 @@ _amiga_tune_server:
 	moveq	#0,d0
 	rts
 
+| bare.c: input.device calls its handlers with the list of events in a0 and takes in d0 what is left of it: none. And the server of the
+| vertical blank, as the tune's.
+	.globl	_amiga_input_handler
+_amiga_input_handler:
+	move.l	a0,-(sp)
+	jsr	_amiga_input_events
+	addq.l	#4,sp
+	moveq	#0,d0
+	rts
+
+	.globl	_amiga_field_server
+_amiga_field_server:
+	jsr	_amiga_field_count
+	lea	0xdff000,a0
+	moveq	#0,d0
+	rts
+
 | unsigned long amiga_next_hunk(void): the BSS hunk's place in the segment list that LoadSeg made: the long before a hunk
 | holds a quarter of the next one's address
 	.globl	_amiga_next_hunk
@@ -259,11 +298,12 @@ _amiga_stack_base:
 | not relied on), and these are set before it.
 	.section .data
 	.even
-	.globl	_amiga_sysbase, _amiga_dosbase, _amiga_arg_line, _amiga_arg_len
+	.globl	_amiga_bare, _amiga_sysbase, _amiga_dosbase, _amiga_arg_line, _amiga_arg_len
 	.globl	_amiga_stack_bytes, _amiga_child_ended
 _amiga_stack_bytes:	.long	STACK_BYTES
 _amiga_child_ended:	.long	0
 _amiga_sysbase:	.long	0
+_amiga_bare:	.long	0
 _amiga_dosbase:	.long	0
 _amiga_arg_line:	.long	0
 _amiga_arg_len:	.long	0

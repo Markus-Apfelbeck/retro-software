@@ -34,6 +34,7 @@
     T(TAKE_BACK, "Take back a move") \
     T(CHANGE_SIDES, "Change sides: Willi moves") \
     T(LEVEL, "Seconds a move") \
+    T(ON_AVERAGE, "%ld on average") \
     T(PONDER, "Willi thinks on your time") \
     T(SOUND, "Sound") \
     T(MUSIC, "Music in the menu") \
@@ -59,14 +60,14 @@
     T(HELP_3, "Esc: clears the line, leaves a menu.") \
     T(HELP_4, "Typed commands, each with Return:") \
     T(HELP_5, "new   back   go   flip   quit") \
-    T(HELP_6, "time 15     seconds a move") \
+    T(HELP_6, "time 15     average on / off") \
     T(HELP_7, "depth 4     a fixed depth instead") \
     T(HELP_8, "engine white / black / none") \
     T(HELP_9, "gambits off / sometimes / often") \
     T(HELP_10, "sound on / off     music on / off") \
     T(HELP_11, "fen ...     a position") \
     T(ABOUT_1, "Release %s, engine %s.") \
-    T(ABOUT_2, "NN64: a neural network with 64 sums") \
+    T(ABOUT_2, "A neural network with 96 sums") \
     T(ABOUT_3, "for each side judges the positions.")
 
 /* The long ones. No program holds this list: makefront.py packs it with the gambits' texts (front_long()). */

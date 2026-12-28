@@ -14,6 +14,29 @@
 #define TT_LOWER 2
 #define TT_EXACT 3
 
+/* WILLI_TT12: entries of 12 bytes, for the A500's program with 96 sums a view (c/net.c): 192 KB hold as many as 256 KB with entries of 16.
+ * what: the depth, 63 at the most (bits 26 to 31), the bound (24, 25), the age (21 to 23), the move (0 to 20). The byte that a 68000 finds first is
+ * 0 in an empty entry alone. tt_age then goes in steps of 32. */
+#ifndef WILLI_TT12
+#define WILLI_TT12 0
+#endif
+#if WILLI_TT12
+typedef struct {
+    u32 check, what;
+    short score, eval;
+} TTEntry;
+#define E_MOVE(e) ((e)->what & 0x1ffffful)
+#define E_DEPTH(e) ((int)((e)->what >> 26))
+#define E_BOUND(e) ((int)((e)->what >> 24 & 3))
+#define E_AGE(e) ((int)((e)->what >> 16 & 0xe0))
+#define TT_DEEPEST 63
+#define TT_NEXT_AGE(a) (((a) + 32) & 0xe0)
+#else
+#define E_MOVE(e) ((e)->move)
+#define E_DEPTH(e) ((e)->depth)
+#define E_BOUND(e) ((e)->bound)
+#define E_AGE(e) ((e)->age)
+#define TT_NEXT_AGE(a) (((a) + 1) & 63)
 typedef struct {
     u32 check;                      /* high half of the key */
     u32 move;
@@ -22,6 +45,7 @@ typedef struct {
 } TTEntry;                          /* (until 18 Dec 2026 a fifth word made it 20 bytes, so that a
                                      * table took 1.25 times its size; the buckets, and so every
                                      * node, are the same without it) */
+#endif
 
 typedef struct {
     u32 move;

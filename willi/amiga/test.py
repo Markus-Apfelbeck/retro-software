@@ -241,11 +241,11 @@ def book_cases(cmd, report):
                 out = play(cmd, ["e2e4"], path if data is not None else path + "-none")
                 report(says in out and "Willi plays" in out and "(book)" not in out, "book: %s: said, and played without" % what)
             out = play(cmd, ["e2e4"], os.path.join(d, "none"), "-H", "64")
-            report("a table of 64 KB, no opening book." in out and "Willi plays" in out and "(book)" not in out, "book: none and a smaller table: both said")
+            report(re.search(r"a table of (64|48) KB, no opening book\.", out) is not None and "Willi plays" in out and "(book)" not in out, "book: none and a smaller table: both said")
     out = play(cmd, ["e2e4"], BOOK, "-H", "64")
-    report("a table of 64 KB, not 256." in out and "(book)" in out, "book: in use beside a smaller table, which is said")
+    report(re.search(r"a table of (64 KB, not (256|128)|48 KB, not 192)\.", out) is not None and "(book)" in out, "book: in use beside a smaller table, which is said")
     out = play(cmd, ["e2e4", "book on"], "off")
-    report("(book)" not in out and "There is no book on this disk." in out, "book: none")
+    report("(book)" not in out and "No opening book on this disk: Willi plays without." in out, "book: none")
 
 
 def play(cmd, lines, book="off", *more):
@@ -295,18 +295,96 @@ class Game:
         return self.p.wait()
 
 
+def longest_share():
+    """The most of the level that one move may take with the average on: T_TBX in c/tune.h, its value with the network."""
+    with open(os.path.join(HERE, "..", "c", "tune.h"), encoding="utf-8") as f:
+        return int(re.search(r"^TUNE2?\(T_TBX, (?:\d+, )?(\d+)\)", f.read(), re.M).group(1)) / 100
+
+
+STEPS = {"n": [(1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2)], "b": [(1, 1), (1, -1), (-1, 1), (-1, -1)],
+         "r": [(1, 0), (-1, 0), (0, 1), (0, -1)]}
+STEPS["q"] = STEPS["k"] = STEPS["b"] + STEPS["r"]
+
+
+def targets(board, at, captures):
+    """The squares that the man on `at` reaches; board {(file, rank): letter}; captures: a pawn's two, whatever stands there."""
+    man, (x, y) = board[at], at
+    kind, white, out = man.lower(), man.isupper(), []
+    if kind == "p":
+        up = 1 if white else -1
+        if captures:
+            return [(x - 1, y + up), (x + 1, y + up)]
+        if (x, y + up) not in board:
+            out.append((x, y + up))
+            if y == (1 if white else 6) and (x, y + 2 * up) not in board:
+                out.append((x, y + 2 * up))
+        return out
+    for dx, dy in STEPS[kind]:
+        to = (x + dx, y + dy)
+        while 0 <= to[0] < 8 and 0 <= to[1] < 8:
+            if to not in board or board[to].isupper() != white:
+                out.append(to)
+            if to in board or kind in "nk":
+                break
+            to = (to[0] + dx, to[1] + dy)
+    return out
+
+
+def can_move(fen):
+    """Has the side to move a legal move? The test's own rules, not the program's. (Castling is never the only one: the rook can step, too.)"""
+    rows, side, _, ep = fen.split()[:4]
+    board, white = {}, side == "w"
+    for y, row in enumerate(rows.split("/")):
+        x = 0
+        for c in row:
+            if c.isalpha():
+                board[x, 7 - y] = c
+            x += int(c) if c.isdigit() else 1
+    passed = (ord(ep[0]) - 97, int(ep[1]) - 1) if ep != "-" else None
+    for at in [a for a, m in board.items() if m.isupper() == white]:
+        to = targets(board, at, False)
+        if board[at] in "Pp":
+            to += [t for t in targets(board, at, True) if t == passed or t in board and board[t].isupper() != white]
+        for t in to:
+            after = dict(board)
+            if board[at] in "Pp" and t == passed:
+                after.pop((t[0], at[1]), None)
+            after[t] = after.pop(at)
+            king = [a for a, m in after.items() if m == ("K" if white else "k")][0]
+            if not any(king in targets(after, a, True) for a, m in after.items() if m.isupper() != white):
+                return True
+    return False
+
+
+def ended(cmd, moves):
+    """Is the game over after these moves, typed in for both sides: does the program say so, and is it true by the test's own rules?"""
+    out = play(cmd, ["engine none"] + [x for m in moves for x in (m, "position")])
+    fens = [l.split("position ", 1)[1] for l in out.split("\n") if "position " in l and "/" in l]
+    if "Game over" not in out or len(fens) != len(moves):
+        return False
+    men = sorted(c for c in fens[-1].split()[0].lower() if c.isalpha() and c != "k")
+    seen = [" ".join(f.split()[:4]) for f in [START] + fens]
+    return int(fens[-1].split()[4]) >= 100 or men in ([], ["b"], ["n"]) or seen.count(seen[-1]) >= 3 or not can_move(fens[-1])
+
+
 def ponder_game(cmd, first, replies, depth, unexpected):
     """A game with the option on: its moves, the engine's lines, the position; unexpected(n): reply n is another
-    move than the expected one (a king's or rook's pawn's or a knight's step, the first that is legal)."""
+    move than the expected one (a king's or rook's pawn's or a knight's step, the first that is legal). whole: it went on to the last
+    reply, or to its end by the rules, or no move of the list was legal; a game that stops otherwise is not whole."""
     g, moves, lines = Game(cmd, "-d", str(depth), "-p"), [], []
     others = ("a2a3 h2h3 b1c3 g1f3 a3a4 h3h4 a4a5 h4h5 c3b1 f3g1 e1e2 e1f1 e1d1 e2e1 e2e3 f1g1 g1h1 h1g1 g1f1 d1c1 c1d1 "
               "a1a2 a2a1 a1b1 b1a1 h1h2 h2h1 b2b3 g2g3 b3b4 g3g4 c2c3 d2d3").split()
+    whole = False
     out = g.say(first)
     moves.append(first)
     for n in range(replies + 1):
+        if "Willi plays " not in out:           # silent, or the player's move has ended the game
+            whole = ended(cmd, moves)
+            break
         lines.append(out.split("Willi plays ", 1)[1].split(" s)")[0].rsplit(",", 1)[0].replace("\n", " "))
         moves.append(lines[-1].split()[0])
         if n == replies or "Game over" in out:
+            whole = n == replies or ended(cmd, moves)
             break
         want = g.say("ponder").split("expects ", 1)[1].split()[0]
         for m in others if unexpected(n) or want == "no" else [want]:
@@ -316,11 +394,12 @@ def ponder_game(cmd, first, replies, depth, unexpected):
             if "not a legal" not in out:
                 break
         else:
+            whole = True
             break
         moves.append(m)
     fen = g.say("position").split("position ", 1)[1].split("\n")[0]
-    counts = g.say("ponder")
-    return moves, lines, fen, counts, g.close()
+    g.say("ponder")
+    return moves, lines, fen, whole, g.close()
 
 
 def main(argv):
@@ -403,20 +482,22 @@ def main(argv):
 
     # thinking on the player's time: every reply expected, then the same moves with the option off
     model = len(argv) == 3              # shorter games there: see Game
-    moves, lines, fen, counts, status = ponder_game(cmd, "e2e4", 6 if model else 20, 4, lambda n: False)
+    moves, lines, fen, whole, status = ponder_game(cmd, "e2e4", 6 if model else 20, 4, lambda n: False)
     g = Game(cmd, "-d", "4")
     off = [g.say(m) for m in moves[::2]]
     off = [t.split("Willi plays ", 1)[1].split(" s)")[0].rsplit(",", 1)[0].replace("\n", " ") for t in off if "Willi plays" in t]
     g.close()
-    report(status == 0 and len(lines) > (6 if model else 20) and lines == off[:len(lines)],
+    # How long a game lasts is the network's affair: it may be over before the last reply, if that is true by the rules (ended()). But
+    # so many answers are compared at the least that it is a test: 11 of 21 here and 5 of 7 on the model, and in the other games 50 of 360 and 5 of 8.
+    report(status == 0 and whole and len(lines) >= (5 if model else 11) and lines == off,
            "ponder: %d answers to expected moves, moves and nodes as with the option off" % len(lines))
     changes, ok = 0, True
     for first in ["d2d4"] if model else "e2e4 d2d4 c2c4 g1f3 b2b3 f2f4".split():
-        moves, lines, fen, counts, status = ponder_game(cmd, first, 8 if model else 60, 3, lambda n: n % 2 == 1)
+        moves, lines, fen, whole, status = ponder_game(cmd, first, 8 if model else 60, 3, lambda n: n % 2 == 1)
         out = play(cmd, ["engine none"] + moves + ["position"])
-        ok &= status == 0 and "position " + fen in out and "not a legal" not in out
+        ok &= status == 0 and whole and "position " + fen in out and "not a legal" not in out
         changes += len(lines) - 1
-    report(ok and changes >= (8 if model else 50), "ponder: %d replies, expected and unexpected in turn, answered" % changes)
+    report(ok and changes >= (5 if model else 50), "ponder: %d replies, expected and unexpected in turn, answered" % changes)
     out = board_script(cmd, ["type ponder on", click("e2"), click("e4"), "type ponder", "type ponder off", "keys !"], "black")
     said = [l[5:] for l in out if l.startswith("line Willi")]
     report(any("your time as well" in l for l in said) and any("expects" in l for l in said)
@@ -426,9 +507,14 @@ def main(argv):
 
     book_cases(cmd, report)
     # the level is a limit: no move of a game over it, from the command to the answer, and none ends far below it
-    out = play(cmd, ["book off", "engine none", "time 2"] + ["go"] * (8 if model else 4) + ["quit"])
+    out = play(cmd, ["book off", "engine none", "time 2", "average off"] + ["go"] * (8 if model else 4) + ["quit"])
     took = [float(t) for t in re.findall(r"(\d+\.\d\d) s\)", out)]
     report(len(took) >= 4 and max(took) <= 2.0 and min(took) > 1.6, "time: %d moves at 2 s, the longest %.2f s" % (len(took), max(took + [0])))
+    # with the average on, the rule from the start, one move may take up to T_TBX hundredths of the level, never over 1.14 times the level, and all together no more than the level
+    out = play(cmd, ["book off", "engine none", "time 2"] + ["go"] * (8 if model else 6) + ["quit"])
+    took = [float(t) for t in re.findall(r"(\d+\.\d\d) s\)", out)]
+    report(len(took) >= 6 and max(took) <= min(2.26, 2.0 * longest_share()) and sum(took) <= 2.0 * len(took), "average: %d moves at 2 s, %.2f s on average, the longest %.2f s"
+           % (len(took), sum(took) / max(len(took), 1), max(took + [0])))
 
     print("amiga/test.py: %s" % ("all cases pass" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0

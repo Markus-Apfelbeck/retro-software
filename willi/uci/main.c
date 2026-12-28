@@ -584,7 +584,7 @@ static void set_stack_floor(char *here)
 {
     struct rlimit rl;
     if (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY && (long)rl.rlim_cur > 2 * STACK_RESERVE)
-        search_stack_floor = here - ((long)rl.rlim_cur - STACK_RESERVE);
+        search_stack_floor = here - ((long)rl.rlim_cur - STACK_RESERVE), search_stack_low = search_stack_floor - STACK_RESERVE / 2;
 }
 #endif
 

@@ -4,20 +4,33 @@
 	.align 1
 	.globl _net_eval_68k_r
 _net_eval_68k_r:
+| was the position evaluated not long ago? (net_memo in c/net.c: 2,048 places of 8 bytes, the upper key and the value)
+	movw 1574(a4),d0
+	andw #0x3ff8,d0
+	lea _net_memo,a0
+	addw d0,a0
+	movl 1576(a4),d1
+	cmpl (a0)+,d1
+	jne Lnt_unknown
+	movw (a0),d0
+	extl d0
+	rts
+Lnt_unknown:
+	movl d1,-(a0)
 	tstw 1590(a4)
-	jeq _evaluate_hand_68k_r
+	jeq Lnt_left
 	moveq #1,d0
 	cmpb 1043(a4),d0
-	jeq _evaluate_hand_68k_r
+	jeq Lnt_left
 	cmpb 1047(a4),d0
-	jeq _evaluate_hand_68k_r
-	moveml #<d4,d5,d6,d7,a3,a5,a6>,-(a7)
+	jeq Lnt_left
+	moveml #<a0,d4,d5,d6,d7,a3,a5,a6>,-(a7)
 | the place of the board's own ply: does it hold already?
 	lea _net_ring,a3
 	moveq #0,d6
 	movw 1674(a4),d6
 	movl d6,d0
-	andw #127,d0
+	andw #63,d0
 	lslw #8,d0
 	lea 0(a3,d0),a0
 	movl 1572(a4),d1
@@ -42,7 +55,7 @@ Lnt_back:
 	jmi Lnt_count
 	addqw #1,d7
 	movl d6,d0
-	andw #127,d0
+	andw #63,d0
 	lslw #8,d0
 	lea 0(a3,d0),a6
 	movl 24(a5),d1
@@ -62,7 +75,7 @@ Lnt_count:
 	addql #4,a7
 	moveq #0,d0
 	movw 1674(a4),d0
-	andw #127,d0
+	andw #63,d0
 	lslw #8,d0
 	lea _net_ring+8,a0
 	addl d0,a0
@@ -98,18 +111,1632 @@ Lnt_rows:
 	addw d2,d2
 	lea _net_rows,a2
 	lea _net_square,a3
-	movl 0(a2,d2),a0
-	addl 0(a3,d5),a0
-	movl 0(a2,d1),a1
-	addl 0(a3,d4),a1
+	movw 2(a2,d2),d2
+	addw 2(a3,d5),d2
+	movw 2(a2,d1),d3
+	addw 2(a3,d4),d3
+	movw d2,a0
+	addl #_net_in+24576,a0
+	movw d3,a1
+	addl #_net_in+24576,a1
+	cmpw #1,d7
+	jne Lnt_walk
+	btst #3,1(a5)
+	jne Lnt_walk
 	movl 4(a5),d0
 	jne Lnt_take
 	addqw #1,d6
 	movl d6,d0
-	andw #127,d0
+	andw #63,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
+Lnt_plain:
+	lea _net_product+32896,a5
+	moveq #0,d7
+	tstb 899(a4)
+	jeq Lnt_white134
+	lea 128(a5),a5
+	movl #-8323328,d7
+Lnt_white134:
+	movw _net_out_bias,d1
+	clrw -(a7)
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4086 | addw -122(a5,d4.w),d1
+	.word 0xd275,0x0084 | addw -124(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4082 | addw -126(a5,d4.w),d1
+	.word 0xd275,0x0080 | addw -128(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x408e | addw -114(a5,d4.w),d1
+	.word 0xd275,0x008c | addw -116(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x408a | addw -118(a5,d4.w),d1
+	.word 0xd275,0x0088 | addw -120(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4096 | addw -106(a5,d4.w),d1
+	.word 0xd275,0x0094 | addw -108(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4092 | addw -110(a5,d4.w),d1
+	.word 0xd275,0x0090 | addw -112(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x409e | addw -98(a5,d4.w),d1
+	.word 0xd275,0x009c | addw -100(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x409a | addw -102(a5,d4.w),d1
+	.word 0xd275,0x0098 | addw -104(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40a6 | addw -90(a5,d4.w),d1
+	.word 0xd275,0x00a4 | addw -92(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40a2 | addw -94(a5,d4.w),d1
+	.word 0xd275,0x00a0 | addw -96(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ae | addw -82(a5,d4.w),d1
+	.word 0xd275,0x00ac | addw -84(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40aa | addw -86(a5,d4.w),d1
+	.word 0xd275,0x00a8 | addw -88(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40b6 | addw -74(a5,d4.w),d1
+	.word 0xd275,0x00b4 | addw -76(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40b2 | addw -78(a5,d4.w),d1
+	.word 0xd275,0x00b0 | addw -80(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40be | addw -66(a5,d4.w),d1
+	.word 0xd275,0x00bc | addw -68(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ba | addw -70(a5,d4.w),d1
+	.word 0xd275,0x00b8 | addw -72(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40c6 | addw -58(a5,d4.w),d1
+	.word 0xd275,0x00c4 | addw -60(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40c2 | addw -62(a5,d4.w),d1
+	.word 0xd275,0x00c0 | addw -64(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ce | addw -50(a5,d4.w),d1
+	.word 0xd275,0x00cc | addw -52(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ca | addw -54(a5,d4.w),d1
+	.word 0xd275,0x00c8 | addw -56(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40d6 | addw -42(a5,d4.w),d1
+	.word 0xd275,0x00d4 | addw -44(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40d2 | addw -46(a5,d4.w),d1
+	.word 0xd275,0x00d0 | addw -48(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40de | addw -34(a5,d4.w),d1
+	.word 0xd275,0x00dc | addw -36(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40da | addw -38(a5,d4.w),d1
+	.word 0xd275,0x00d8 | addw -40(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40e6 | addw -26(a5,d4.w),d1
+	.word 0xd275,0x00e4 | addw -28(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40e2 | addw -30(a5,d4.w),d1
+	.word 0xd275,0x00e0 | addw -32(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ee | addw -18(a5,d4.w),d1
+	.word 0xd275,0x00ec | addw -20(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ea | addw -22(a5,d4.w),d1
+	.word 0xd275,0x00e8 | addw -24(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40f6 | addw -10(a5,d4.w),d1
+	.word 0xd275,0x00f4 | addw -12(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40f2 | addw -14(a5,d4.w),d1
+	.word 0xd275,0x00f0 | addw -16(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40fe | addw -2(a5,d4.w),d1
+	.word 0xd275,0x00fc | addw -4(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40fa | addw -6(a5,d4.w),d1
+	.word 0xd275,0x00f8 | addw -8(a5,d0.w),d1
+	addw d7,a5
+	eorw #-512,d2
+	movw d2,a0
+	addl #_net_in+24576,a0
+	eorw #-512,d3
+	movw d3,a1
+	addl #_net_in+24576,a1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4006 | addw 6(a5,d4.w),d1
+	.word 0xd275,0x0004 | addw 4(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4002 | addw 2(a5,d4.w),d1
+	.word 0xd275,0x0000 | addw 0(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x400e | addw 14(a5,d4.w),d1
+	.word 0xd275,0x000c | addw 12(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x400a | addw 10(a5,d4.w),d1
+	.word 0xd275,0x0008 | addw 8(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4016 | addw 22(a5,d4.w),d1
+	.word 0xd275,0x0014 | addw 20(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4012 | addw 18(a5,d4.w),d1
+	.word 0xd275,0x0010 | addw 16(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x401e | addw 30(a5,d4.w),d1
+	.word 0xd275,0x001c | addw 28(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x401a | addw 26(a5,d4.w),d1
+	.word 0xd275,0x0018 | addw 24(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4026 | addw 38(a5,d4.w),d1
+	.word 0xd275,0x0024 | addw 36(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4022 | addw 34(a5,d4.w),d1
+	.word 0xd275,0x0020 | addw 32(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x402e | addw 46(a5,d4.w),d1
+	.word 0xd275,0x002c | addw 44(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x402a | addw 42(a5,d4.w),d1
+	.word 0xd275,0x0028 | addw 40(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4036 | addw 54(a5,d4.w),d1
+	.word 0xd275,0x0034 | addw 52(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4032 | addw 50(a5,d4.w),d1
+	.word 0xd275,0x0030 | addw 48(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x403e | addw 62(a5,d4.w),d1
+	.word 0xd275,0x003c | addw 60(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x403a | addw 58(a5,d4.w),d1
+	.word 0xd275,0x0038 | addw 56(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4046 | addw 70(a5,d4.w),d1
+	.word 0xd275,0x0044 | addw 68(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4042 | addw 66(a5,d4.w),d1
+	.word 0xd275,0x0040 | addw 64(a5,d0.w),d1
+	movw d1,d0
+	addw d0,d0
+	jvc Lnt_look527
+	jbsr Lnt_wide
+Lnt_look527:
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x404e | addw 78(a5,d4.w),d1
+	.word 0xd275,0x004c | addw 76(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x404a | addw 74(a5,d4.w),d1
+	.word 0xd275,0x0048 | addw 72(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4056 | addw 86(a5,d4.w),d1
+	.word 0xd275,0x0054 | addw 84(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4052 | addw 82(a5,d4.w),d1
+	.word 0xd275,0x0050 | addw 80(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x405e | addw 94(a5,d4.w),d1
+	.word 0xd275,0x005c | addw 92(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x405a | addw 90(a5,d4.w),d1
+	.word 0xd275,0x0058 | addw 88(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4066 | addw 102(a5,d4.w),d1
+	.word 0xd275,0x0064 | addw 100(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4062 | addw 98(a5,d4.w),d1
+	.word 0xd275,0x0060 | addw 96(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x406e | addw 110(a5,d4.w),d1
+	.word 0xd275,0x006c | addw 108(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x406a | addw 106(a5,d4.w),d1
+	.word 0xd275,0x0068 | addw 104(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4076 | addw 118(a5,d4.w),d1
+	.word 0xd275,0x0074 | addw 116(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4072 | addw 114(a5,d4.w),d1
+	.word 0xd275,0x0070 | addw 112(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x407e | addw 126(a5,d4.w),d1
+	.word 0xd275,0x007c | addw 124(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x407a | addw 122(a5,d4.w),d1
+	.word 0xd275,0x0078 | addw 120(a5,d0.w),d1
+	lea _net_more+32928,a5
+	swap d7
+	addw d7,a5
+	swap d7
+	movw d2,a0
+	addl #_net_more+32768,a0
+	movw d3,a1
+	addl #_net_more+32768,a1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4006 | addw 6(a5,d4.w),d1
+	.word 0xd275,0x0004 | addw 4(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4002 | addw 2(a5,d4.w),d1
+	.word 0xd275,0x0000 | addw 0(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x400e | addw 14(a5,d4.w),d1
+	.word 0xd275,0x000c | addw 12(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x400a | addw 10(a5,d4.w),d1
+	.word 0xd275,0x0008 | addw 8(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4016 | addw 22(a5,d4.w),d1
+	.word 0xd275,0x0014 | addw 20(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4012 | addw 18(a5,d4.w),d1
+	.word 0xd275,0x0010 | addw 16(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x401e | addw 30(a5,d4.w),d1
+	.word 0xd275,0x001c | addw 28(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x401a | addw 26(a5,d4.w),d1
+	.word 0xd275,0x0018 | addw 24(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4046 | addw 70(a5,d4.w),d1
+	.word 0xd275,0x0044 | addw 68(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4042 | addw 66(a5,d4.w),d1
+	.word 0xd275,0x0040 | addw 64(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x404e | addw 78(a5,d4.w),d1
+	.word 0xd275,0x004c | addw 76(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x404a | addw 74(a5,d4.w),d1
+	.word 0xd275,0x0048 | addw 72(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4056 | addw 86(a5,d4.w),d1
+	.word 0xd275,0x0054 | addw 84(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4052 | addw 82(a5,d4.w),d1
+	.word 0xd275,0x0050 | addw 80(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x405e | addw 94(a5,d4.w),d1
+	.word 0xd275,0x005c | addw 92(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x405a | addw 90(a5,d4.w),d1
+	.word 0xd275,0x0058 | addw 88(a5,d0.w),d1
+	subw d7,a5
+	eorw #-512,d2
+	movw d2,a0
+	addl #_net_more+32768,a0
+	eorw #-512,d3
+	movw d3,a1
+	addl #_net_more+32768,a1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4086 | addw -122(a5,d4.w),d1
+	.word 0xd275,0x0084 | addw -124(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4082 | addw -126(a5,d4.w),d1
+	.word 0xd275,0x0080 | addw -128(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x408e | addw -114(a5,d4.w),d1
+	.word 0xd275,0x008c | addw -116(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x408a | addw -118(a5,d4.w),d1
+	.word 0xd275,0x0088 | addw -120(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4096 | addw -106(a5,d4.w),d1
+	.word 0xd275,0x0094 | addw -108(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4092 | addw -110(a5,d4.w),d1
+	.word 0xd275,0x0090 | addw -112(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x409e | addw -98(a5,d4.w),d1
+	.word 0xd275,0x009c | addw -100(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x409a | addw -102(a5,d4.w),d1
+	.word 0xd275,0x0098 | addw -104(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40c6 | addw -58(a5,d4.w),d1
+	.word 0xd275,0x00c4 | addw -60(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40c2 | addw -62(a5,d4.w),d1
+	.word 0xd275,0x00c0 | addw -64(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ce | addw -50(a5,d4.w),d1
+	.word 0xd275,0x00cc | addw -52(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ca | addw -54(a5,d4.w),d1
+	.word 0xd275,0x00c8 | addw -56(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40d6 | addw -42(a5,d4.w),d1
+	.word 0xd275,0x00d4 | addw -44(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40d2 | addw -46(a5,d4.w),d1
+	.word 0xd275,0x00d0 | addw -48(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40de | addw -34(a5,d4.w),d1
+	.word 0xd275,0x00dc | addw -36(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40da | addw -38(a5,d4.w),d1
+	.word 0xd275,0x00d8 | addw -40(a5,d0.w),d1
+	jra Lnt_done
+Lnt_take:
+	addw d0,d0
+	addw d0,d0
+	movw 2(a2,d0),d0
+	btst #2,1(a5)
+	jeq Lnt_tsq896
+	andw #448,d4
+	andw #28,d5
+	addw d4,d5
+Lnt_tsq896:
+	addw 2(a3,d5),d0
+	movw d0,d5
+	movw d5,a2
+	addl #_net_in+24576,a2
+	addqw #1,d6
+	movl d6,d0
+	andw #63,d0
+	lslw #8,d0
+	lea _net_ring+8,a3
+	addl d0,a3
+Lnt_capture:
+	lea _net_product+32896,a5
+	moveq #0,d7
+	tstb 899(a4)
+	jeq Lnt_white912
+	lea 128(a5),a5
+	movl #-8323328,d7
+Lnt_white912:
+	movw _net_out_bias,d1
+	clrw -(a7)
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4086 | addw -122(a5,d4.w),d1
+	.word 0xd275,0x0084 | addw -124(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4082 | addw -126(a5,d4.w),d1
+	.word 0xd275,0x0080 | addw -128(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x408e | addw -114(a5,d4.w),d1
+	.word 0xd275,0x008c | addw -116(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x408a | addw -118(a5,d4.w),d1
+	.word 0xd275,0x0088 | addw -120(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4096 | addw -106(a5,d4.w),d1
+	.word 0xd275,0x0094 | addw -108(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4092 | addw -110(a5,d4.w),d1
+	.word 0xd275,0x0090 | addw -112(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x409e | addw -98(a5,d4.w),d1
+	.word 0xd275,0x009c | addw -100(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x409a | addw -102(a5,d4.w),d1
+	.word 0xd275,0x0098 | addw -104(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40a6 | addw -90(a5,d4.w),d1
+	.word 0xd275,0x00a4 | addw -92(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40a2 | addw -94(a5,d4.w),d1
+	.word 0xd275,0x00a0 | addw -96(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ae | addw -82(a5,d4.w),d1
+	.word 0xd275,0x00ac | addw -84(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40aa | addw -86(a5,d4.w),d1
+	.word 0xd275,0x00a8 | addw -88(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40b6 | addw -74(a5,d4.w),d1
+	.word 0xd275,0x00b4 | addw -76(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40b2 | addw -78(a5,d4.w),d1
+	.word 0xd275,0x00b0 | addw -80(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40be | addw -66(a5,d4.w),d1
+	.word 0xd275,0x00bc | addw -68(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ba | addw -70(a5,d4.w),d1
+	.word 0xd275,0x00b8 | addw -72(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40c6 | addw -58(a5,d4.w),d1
+	.word 0xd275,0x00c4 | addw -60(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40c2 | addw -62(a5,d4.w),d1
+	.word 0xd275,0x00c0 | addw -64(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ce | addw -50(a5,d4.w),d1
+	.word 0xd275,0x00cc | addw -52(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ca | addw -54(a5,d4.w),d1
+	.word 0xd275,0x00c8 | addw -56(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40d6 | addw -42(a5,d4.w),d1
+	.word 0xd275,0x00d4 | addw -44(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40d2 | addw -46(a5,d4.w),d1
+	.word 0xd275,0x00d0 | addw -48(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40de | addw -34(a5,d4.w),d1
+	.word 0xd275,0x00dc | addw -36(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40da | addw -38(a5,d4.w),d1
+	.word 0xd275,0x00d8 | addw -40(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40e6 | addw -26(a5,d4.w),d1
+	.word 0xd275,0x00e4 | addw -28(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40e2 | addw -30(a5,d4.w),d1
+	.word 0xd275,0x00e0 | addw -32(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ee | addw -18(a5,d4.w),d1
+	.word 0xd275,0x00ec | addw -20(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ea | addw -22(a5,d4.w),d1
+	.word 0xd275,0x00e8 | addw -24(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40f6 | addw -10(a5,d4.w),d1
+	.word 0xd275,0x00f4 | addw -12(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40f2 | addw -14(a5,d4.w),d1
+	.word 0xd275,0x00f0 | addw -16(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40fe | addw -2(a5,d4.w),d1
+	.word 0xd275,0x00fc | addw -4(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40fa | addw -6(a5,d4.w),d1
+	.word 0xd275,0x00f8 | addw -8(a5,d0.w),d1
+	addw d7,a5
+	eorw #-512,d2
+	movw d2,a0
+	addl #_net_in+24576,a0
+	eorw #-512,d3
+	movw d3,a1
+	addl #_net_in+24576,a1
+	eorw #-512,d5
+	movw d5,a2
+	addl #_net_in+24576,a2
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4006 | addw 6(a5,d4.w),d1
+	.word 0xd275,0x0004 | addw 4(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4002 | addw 2(a5,d4.w),d1
+	.word 0xd275,0x0000 | addw 0(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x400e | addw 14(a5,d4.w),d1
+	.word 0xd275,0x000c | addw 12(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x400a | addw 10(a5,d4.w),d1
+	.word 0xd275,0x0008 | addw 8(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4016 | addw 22(a5,d4.w),d1
+	.word 0xd275,0x0014 | addw 20(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4012 | addw 18(a5,d4.w),d1
+	.word 0xd275,0x0010 | addw 16(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x401e | addw 30(a5,d4.w),d1
+	.word 0xd275,0x001c | addw 28(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x401a | addw 26(a5,d4.w),d1
+	.word 0xd275,0x0018 | addw 24(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4026 | addw 38(a5,d4.w),d1
+	.word 0xd275,0x0024 | addw 36(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4022 | addw 34(a5,d4.w),d1
+	.word 0xd275,0x0020 | addw 32(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x402e | addw 46(a5,d4.w),d1
+	.word 0xd275,0x002c | addw 44(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x402a | addw 42(a5,d4.w),d1
+	.word 0xd275,0x0028 | addw 40(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4036 | addw 54(a5,d4.w),d1
+	.word 0xd275,0x0034 | addw 52(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4032 | addw 50(a5,d4.w),d1
+	.word 0xd275,0x0030 | addw 48(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x403e | addw 62(a5,d4.w),d1
+	.word 0xd275,0x003c | addw 60(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x403a | addw 58(a5,d4.w),d1
+	.word 0xd275,0x0038 | addw 56(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4046 | addw 70(a5,d4.w),d1
+	.word 0xd275,0x0044 | addw 68(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4042 | addw 66(a5,d4.w),d1
+	.word 0xd275,0x0040 | addw 64(a5,d0.w),d1
+	movw d1,d0
+	addw d0,d0
+	jvc Lnt_look1333
+	jbsr Lnt_wide
+Lnt_look1333:
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x404e | addw 78(a5,d4.w),d1
+	.word 0xd275,0x004c | addw 76(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x404a | addw 74(a5,d4.w),d1
+	.word 0xd275,0x0048 | addw 72(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4056 | addw 86(a5,d4.w),d1
+	.word 0xd275,0x0054 | addw 84(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4052 | addw 82(a5,d4.w),d1
+	.word 0xd275,0x0050 | addw 80(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x405e | addw 94(a5,d4.w),d1
+	.word 0xd275,0x005c | addw 92(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x405a | addw 90(a5,d4.w),d1
+	.word 0xd275,0x0058 | addw 88(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4066 | addw 102(a5,d4.w),d1
+	.word 0xd275,0x0064 | addw 100(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4062 | addw 98(a5,d4.w),d1
+	.word 0xd275,0x0060 | addw 96(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x406e | addw 110(a5,d4.w),d1
+	.word 0xd275,0x006c | addw 108(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x406a | addw 106(a5,d4.w),d1
+	.word 0xd275,0x0068 | addw 104(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4076 | addw 118(a5,d4.w),d1
+	.word 0xd275,0x0074 | addw 116(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4072 | addw 114(a5,d4.w),d1
+	.word 0xd275,0x0070 | addw 112(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x407e | addw 126(a5,d4.w),d1
+	.word 0xd275,0x007c | addw 124(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x407a | addw 122(a5,d4.w),d1
+	.word 0xd275,0x0078 | addw 120(a5,d0.w),d1
+	lea _net_more+32928,a5
+	swap d7
+	addw d7,a5
+	swap d7
+	movw d2,a0
+	addl #_net_more+32768,a0
+	movw d3,a1
+	addl #_net_more+32768,a1
+	movw d5,a2
+	addl #_net_more+32768,a2
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4006 | addw 6(a5,d4.w),d1
+	.word 0xd275,0x0004 | addw 4(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4002 | addw 2(a5,d4.w),d1
+	.word 0xd275,0x0000 | addw 0(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x400e | addw 14(a5,d4.w),d1
+	.word 0xd275,0x000c | addw 12(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x400a | addw 10(a5,d4.w),d1
+	.word 0xd275,0x0008 | addw 8(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4016 | addw 22(a5,d4.w),d1
+	.word 0xd275,0x0014 | addw 20(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4012 | addw 18(a5,d4.w),d1
+	.word 0xd275,0x0010 | addw 16(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x401e | addw 30(a5,d4.w),d1
+	.word 0xd275,0x001c | addw 28(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x401a | addw 26(a5,d4.w),d1
+	.word 0xd275,0x0018 | addw 24(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4046 | addw 70(a5,d4.w),d1
+	.word 0xd275,0x0044 | addw 68(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4042 | addw 66(a5,d4.w),d1
+	.word 0xd275,0x0040 | addw 64(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x404e | addw 78(a5,d4.w),d1
+	.word 0xd275,0x004c | addw 76(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x404a | addw 74(a5,d4.w),d1
+	.word 0xd275,0x0048 | addw 72(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4056 | addw 86(a5,d4.w),d1
+	.word 0xd275,0x0054 | addw 84(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4052 | addw 82(a5,d4.w),d1
+	.word 0xd275,0x0050 | addw 80(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x405e | addw 94(a5,d4.w),d1
+	.word 0xd275,0x005c | addw 92(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x405a | addw 90(a5,d4.w),d1
+	.word 0xd275,0x0058 | addw 88(a5,d0.w),d1
+	subw d7,a5
+	eorw #-512,d2
+	movw d2,a0
+	addl #_net_more+32768,a0
+	eorw #-512,d3
+	movw d3,a1
+	addl #_net_more+32768,a1
+	eorw #-512,d5
+	movw d5,a2
+	addl #_net_more+32768,a2
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4086 | addw -122(a5,d4.w),d1
+	.word 0xd275,0x0084 | addw -124(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4082 | addw -126(a5,d4.w),d1
+	.word 0xd275,0x0080 | addw -128(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x408e | addw -114(a5,d4.w),d1
+	.word 0xd275,0x008c | addw -116(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x408a | addw -118(a5,d4.w),d1
+	.word 0xd275,0x0088 | addw -120(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4096 | addw -106(a5,d4.w),d1
+	.word 0xd275,0x0094 | addw -108(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4092 | addw -110(a5,d4.w),d1
+	.word 0xd275,0x0090 | addw -112(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x409e | addw -98(a5,d4.w),d1
+	.word 0xd275,0x009c | addw -100(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x409a | addw -102(a5,d4.w),d1
+	.word 0xd275,0x0098 | addw -104(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40c6 | addw -58(a5,d4.w),d1
+	.word 0xd275,0x00c4 | addw -60(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40c2 | addw -62(a5,d4.w),d1
+	.word 0xd275,0x00c0 | addw -64(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ce | addw -50(a5,d4.w),d1
+	.word 0xd275,0x00cc | addw -52(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40ca | addw -54(a5,d4.w),d1
+	.word 0xd275,0x00c8 | addw -56(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40d6 | addw -42(a5,d4.w),d1
+	.word 0xd275,0x00d4 | addw -44(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40d2 | addw -46(a5,d4.w),d1
+	.word 0xd275,0x00d0 | addw -48(a5,d0.w),d1
+	movl (a6)+,d0
+	addl (a0)+,d0
+	subl (a1)+,d0
+	subl (a2)+,d0
+	movl d0,(a3)+
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40de | addw -34(a5,d4.w),d1
+	.word 0xd275,0x00dc | addw -36(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x40da | addw -38(a5,d4.w),d1
+	.word 0xd275,0x00d8 | addw -40(a5,d0.w),d1
+	jra Lnt_done
+| a step on the way (one of twelve in the middle game), or castling: the sums alone
+Lnt_walk:
+	movl 4(a5),d0
+	jne Lnt_wtake
+	addqw #1,d6
+	movl d6,d0
+	andw #63,d0
+	lslw #8,d0
+	lea _net_ring+8,a3
+	addl d0,a3
+	movw d3,-(a7)
+	movw d2,-(a7)
+	moveq #3,d4
+Lnt_w0:
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -121,6 +1748,17 @@ Lnt_rows:
 	subl (a1)+,d3
 	moveml #<d0,d1,d2,d3>,(a3)
 	lea 16(a3),a3
+	dbra d4,Lnt_w0
+	movw (a7),d2
+	movw 2(a7),d3
+	eorw #-512,d2
+	movw d2,a0
+	addl #_net_in+24576,a0
+	eorw #-512,d3
+	movw d3,a1
+	addl #_net_in+24576,a1
+	moveq #3,d4
+Lnt_b0:
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -132,6 +1770,17 @@ Lnt_rows:
 	subl (a1)+,d3
 	moveml #<d0,d1,d2,d3>,(a3)
 	lea 16(a3),a3
+	dbra d4,Lnt_b0
+	movw (a7),d2
+	movw 2(a7),d3
+	eorw #-512,d2
+	movw d2,a0
+	addl #_net_more+32768,a0
+	eorw #-512,d3
+	movw d3,a1
+	addl #_net_more+32768,a1
+	moveq #1,d4
+Lnt_x0:
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -143,6 +1792,15 @@ Lnt_rows:
 	subl (a1)+,d3
 	moveml #<d0,d1,d2,d3>,(a3)
 	lea 16(a3),a3
+	dbra d4,Lnt_x0
+	movw (a7)+,d2
+	movw (a7)+,d3
+	movw d2,a0
+	addl #_net_more+32768,a0
+	movw d3,a1
+	addl #_net_more+32768,a1
+	moveq #1,d4
+Lnt_y0:
 	moveml (a6)+,#<d0,d1,d2,d3>
 	addl (a0)+,d0
 	addl (a0)+,d1
@@ -154,928 +1812,250 @@ Lnt_rows:
 	subl (a1)+,d3
 	moveml #<d0,d1,d2,d3>,(a3)
 	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
+	dbra d4,Lnt_y0
 	btst #3,1(a5)
 	jne Lnt_castle
+	jra Lnt_next
+Lnt_wtake:
+	addw d0,d0
+	addw d0,d0
+	movw 2(a2,d0),d0
+	btst #2,1(a5)
+	jeq Lnt_tsq1823
+	andw #448,d4
+	andw #28,d5
+	addw d4,d5
+Lnt_tsq1823:
+	addw 2(a3,d5),d0
+	movw d0,d5
+	movw d5,a2
+	addl #_net_in+24576,a2
+	addqw #1,d6
+	movl d6,d0
+	andw #63,d0
+	lslw #8,d0
+	lea _net_ring+8,a3
+	addl d0,a3
+	movw d3,-(a7)
+	movw d2,-(a7)
+	moveq #3,d4
+Lnt_w1:
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	subl (a2)+,d0
+	subl (a2)+,d1
+	subl (a2)+,d2
+	subl (a2)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	dbra d4,Lnt_w1
+	movw (a7),d2
+	movw 2(a7),d3
+	eorw #-512,d2
+	movw d2,a0
+	addl #_net_in+24576,a0
+	eorw #-512,d3
+	movw d3,a1
+	addl #_net_in+24576,a1
+	eorw #-512,d5
+	movw d5,a2
+	addl #_net_in+24576,a2
+	moveq #3,d4
+Lnt_b1:
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	subl (a2)+,d0
+	subl (a2)+,d1
+	subl (a2)+,d2
+	subl (a2)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	dbra d4,Lnt_b1
+	movw (a7),d2
+	movw 2(a7),d3
+	eorw #-512,d2
+	movw d2,a0
+	addl #_net_more+32768,a0
+	eorw #-512,d3
+	movw d3,a1
+	addl #_net_more+32768,a1
+	movw d5,a2
+	addl #_net_more+32768,a2
+	moveq #1,d4
+Lnt_x1:
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	subl (a2)+,d0
+	subl (a2)+,d1
+	subl (a2)+,d2
+	subl (a2)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	dbra d4,Lnt_x1
+	movw (a7)+,d2
+	movw (a7)+,d3
+	movw d2,a0
+	addl #_net_more+32768,a0
+	movw d3,a1
+	addl #_net_more+32768,a1
+	eorw #-512,d5
+	movw d5,a2
+	addl #_net_more+32768,a2
+	moveq #1,d4
+Lnt_y1:
+	moveml (a6)+,#<d0,d1,d2,d3>
+	addl (a0)+,d0
+	addl (a0)+,d1
+	addl (a0)+,d2
+	addl (a0)+,d3
+	subl (a1)+,d0
+	subl (a1)+,d1
+	subl (a1)+,d2
+	subl (a1)+,d3
+	subl (a2)+,d0
+	subl (a2)+,d1
+	subl (a2)+,d2
+	subl (a2)+,d3
+	moveml #<d0,d1,d2,d3>,(a3)
+	lea 16(a3),a3
+	dbra d4,Lnt_y1
 Lnt_next:
 	subqw #1,d7
 	jeq Lnt_last
 | the place on the way holds now as well: the next record keeps its key; its sums are the next step's start
-Lnt_keep:
 	lea 60(a5),a5
-	lea -120(a3),a6
+	lea -200(a3),a6
 	movl 24(a5),(a6)+
 	movl 28(a5),(a6)+
 	jra Lnt_step
-| a capture: the taken piece d0 stood on the target, or behind it en passant
-Lnt_take:
-	addw d0,d0
-	addw d0,d0
-	movl 0(a2,d0),a2
-	btst #2,1(a5)
-	jeq Lnt_tsq
-	andw #448,d4
-	andw #28,d5
-	addw d4,d5
-Lnt_tsq:
-	addl 0(a3,d5),a2
-	addqw #1,d6
-	movl d6,d0
-	andw #127,d0
-	lslw #8,d0
-	lea _net_ring+8,a3
-	addl d0,a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	subl (a2)+,d0
-	subl (a2)+,d1
-	subl (a2)+,d2
-	subl (a2)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	subl (a2)+,d0
-	subl (a2)+,d1
-	subl (a2)+,d2
-	subl (a2)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	subl (a2)+,d0
-	subl (a2)+,d1
-	subl (a2)+,d2
-	subl (a2)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	subl (a2)+,d0
-	subl (a2)+,d1
-	subl (a2)+,d2
-	subl (a2)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	subl (a2)+,d0
-	subl (a2)+,d1
-	subl (a2)+,d2
-	subl (a2)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	subl (a2)+,d0
-	subl (a2)+,d1
-	subl (a2)+,d2
-	subl (a2)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	subl (a2)+,d0
-	subl (a2)+,d1
-	subl (a2)+,d2
-	subl (a2)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	lea 16(a3),a3
-	moveml (a6)+,#<d0,d1,d2,d3>
-	addl (a0)+,d0
-	addl (a0)+,d1
-	addl (a0)+,d2
-	addl (a0)+,d3
-	subl (a1)+,d0
-	subl (a1)+,d1
-	subl (a1)+,d2
-	subl (a1)+,d3
-	subl (a2)+,d0
-	subl (a2)+,d1
-	subl (a2)+,d2
-	subl (a2)+,d3
-	moveml #<d0,d1,d2,d3>,(a3)
-	subqw #1,d7
-	jne Lnt_keep
 Lnt_last:
-	lea -112(a3),a0
-| the output from the sums at a0: the side to move's view first
+	lea -192(a3),a0
+| the output alone, from the sums at a0: after castling, a null move or a count, or where the ply's place holds
 Lnt_out:
-	lea _net_product+32896,a1
-	movl #-16711936,d6
-	movw _net_out_bias,d1
+	lea _net_product+32896,a5
+	moveq #0,d7
 	tstb 899(a4)
-	jne Lnt_black
+	jeq Lnt_white1955
+	lea 128(a5),a5
+	movl #-8323328,d7
+Lnt_white1955:
+	movw _net_out_bias,d1
+	clrw -(a7)
+	moveq #1,d3
+Lnt_view:
+	moveq #15,d2
+Lnt_four:
 	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0084 | addw -124(a1,d0.w),d1
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4086 | addw -122(a5,d4.w),d1
+	.word 0xd275,0x0084 | addw -124(a5,d0.w),d1
 	swap d0
-	.word 0xd271,0x0080 | addw -128(a1,d0.w),d1
-	.word 0xd271,0x2086 | addw -122(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2082 | addw -126(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x008c | addw -116(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0088 | addw -120(a1,d0.w),d1
-	.word 0xd271,0x208e | addw -114(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x208a | addw -118(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0094 | addw -108(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0090 | addw -112(a1,d0.w),d1
-	.word 0xd271,0x2096 | addw -106(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2092 | addw -110(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x009c | addw -100(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0098 | addw -104(a1,d0.w),d1
-	.word 0xd271,0x209e | addw -98(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x209a | addw -102(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00a4 | addw -92(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00a0 | addw -96(a1,d0.w),d1
-	.word 0xd271,0x20a6 | addw -90(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20a2 | addw -94(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00ac | addw -84(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00a8 | addw -88(a1,d0.w),d1
-	.word 0xd271,0x20ae | addw -82(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20aa | addw -86(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00b4 | addw -76(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00b0 | addw -80(a1,d0.w),d1
-	.word 0xd271,0x20b6 | addw -74(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20b2 | addw -78(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00bc | addw -68(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00b8 | addw -72(a1,d0.w),d1
-	.word 0xd271,0x20be | addw -66(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20ba | addw -70(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00c4 | addw -60(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00c0 | addw -64(a1,d0.w),d1
-	.word 0xd271,0x20c6 | addw -58(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20c2 | addw -62(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00cc | addw -52(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00c8 | addw -56(a1,d0.w),d1
-	.word 0xd271,0x20ce | addw -50(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20ca | addw -54(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00d4 | addw -44(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00d0 | addw -48(a1,d0.w),d1
-	.word 0xd271,0x20d6 | addw -42(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20d2 | addw -46(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00dc | addw -36(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00d8 | addw -40(a1,d0.w),d1
-	.word 0xd271,0x20de | addw -34(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20da | addw -38(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00e4 | addw -28(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00e0 | addw -32(a1,d0.w),d1
-	.word 0xd271,0x20e6 | addw -26(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20e2 | addw -30(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00ec | addw -20(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00e8 | addw -24(a1,d0.w),d1
-	.word 0xd271,0x20ee | addw -18(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20ea | addw -22(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00f4 | addw -12(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00f0 | addw -16(a1,d0.w),d1
-	.word 0xd271,0x20f6 | addw -10(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20f2 | addw -14(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00fc | addw -4(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00f8 | addw -8(a1,d0.w),d1
-	.word 0xd271,0x20fe | addw -2(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20fa | addw -6(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0004 | addw 4(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0000 | addw 0(a1,d0.w),d1
-	.word 0xd271,0x2006 | addw 6(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2002 | addw 2(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x000c | addw 12(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0008 | addw 8(a1,d0.w),d1
-	.word 0xd271,0x200e | addw 14(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x200a | addw 10(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0014 | addw 20(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0010 | addw 16(a1,d0.w),d1
-	.word 0xd271,0x2016 | addw 22(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2012 | addw 18(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x001c | addw 28(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0018 | addw 24(a1,d0.w),d1
-	.word 0xd271,0x201e | addw 30(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x201a | addw 26(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0024 | addw 36(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0020 | addw 32(a1,d0.w),d1
-	.word 0xd271,0x2026 | addw 38(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2022 | addw 34(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x002c | addw 44(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0028 | addw 40(a1,d0.w),d1
-	.word 0xd271,0x202e | addw 46(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x202a | addw 42(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0034 | addw 52(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0030 | addw 48(a1,d0.w),d1
-	.word 0xd271,0x2036 | addw 54(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2032 | addw 50(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x003c | addw 60(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0038 | addw 56(a1,d0.w),d1
-	.word 0xd271,0x203e | addw 62(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x203a | addw 58(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0044 | addw 68(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0040 | addw 64(a1,d0.w),d1
-	.word 0xd271,0x2046 | addw 70(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2042 | addw 66(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x004c | addw 76(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0048 | addw 72(a1,d0.w),d1
-	.word 0xd271,0x204e | addw 78(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x204a | addw 74(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0054 | addw 84(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0050 | addw 80(a1,d0.w),d1
-	.word 0xd271,0x2056 | addw 86(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2052 | addw 82(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x005c | addw 92(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0058 | addw 88(a1,d0.w),d1
-	.word 0xd271,0x205e | addw 94(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x205a | addw 90(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0064 | addw 100(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0060 | addw 96(a1,d0.w),d1
-	.word 0xd271,0x2066 | addw 102(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2062 | addw 98(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x006c | addw 108(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0068 | addw 104(a1,d0.w),d1
-	.word 0xd271,0x206e | addw 110(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x206a | addw 106(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0074 | addw 116(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0070 | addw 112(a1,d0.w),d1
-	.word 0xd271,0x2076 | addw 118(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2072 | addw 114(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x007c | addw 124(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0078 | addw 120(a1,d0.w),d1
-	.word 0xd271,0x207e | addw 126(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x207a | addw 122(a1,d2.w),d1
-Lnt_done:
-	asrw #3,d1
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4082 | addw -126(a5,d4.w),d1
+	.word 0xd275,0x0080 | addw -128(a5,d0.w),d1
+	addqw #8,a5
+	dbra d2,Lnt_four
+	addw d7,a5
 	movw d1,d0
+	addw d0,d0
+	jvc Lnt_look1985
+	jbsr Lnt_wide
+Lnt_look1985:
+	dbra d3,Lnt_view
+	lea _net_more+33056,a5
+	swap d7
+	addw d7,a5
+	swap d7
+	moveq #1,d3
+Lnt_mview:
+	moveq #1,d2
+Lnt_mgroup:
+	moveq #3,d5
+Lnt_mfour:
+	movl (a0)+,d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4086 | addw -122(a5,d4.w),d1
+	.word 0xd275,0x0084 | addw -124(a5,d0.w),d1
+	swap d0
+	moveb d0,(a7)
+	movw (a7),d4
+	clrb d0
+	.word 0xd275,0x4082 | addw -126(a5,d4.w),d1
+	.word 0xd275,0x0080 | addw -128(a5,d0.w),d1
+	addqw #8,a5
+	dbra d5,Lnt_mfour
+	lea 32(a5),a5
+	dbra d2,Lnt_mgroup
+	lea -256(a5),a5
+	subw d7,a5
+	dbra d3,Lnt_mview
+Lnt_done:
+	movw d1,d0
+	addw d1,d1
+	jvs Lnt_large
+	asrw #2,d0
 	extl d0
-	moveml (a7)+,#<d4,d5,d6,d7,a3,a5,a6>
+	addqw #2,a7
+	moveml (a7)+,#<a0,d4,d5,d6,d7,a3,a5,a6>
+	movw d0,4(a0)
 	rts
-Lnt_black:
-	lea 64(a0),a0
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0084 | addw -124(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0080 | addw -128(a1,d0.w),d1
-	.word 0xd271,0x2086 | addw -122(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2082 | addw -126(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x008c | addw -116(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0088 | addw -120(a1,d0.w),d1
-	.word 0xd271,0x208e | addw -114(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x208a | addw -118(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0094 | addw -108(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0090 | addw -112(a1,d0.w),d1
-	.word 0xd271,0x2096 | addw -106(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2092 | addw -110(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x009c | addw -100(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0098 | addw -104(a1,d0.w),d1
-	.word 0xd271,0x209e | addw -98(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x209a | addw -102(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00a4 | addw -92(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00a0 | addw -96(a1,d0.w),d1
-	.word 0xd271,0x20a6 | addw -90(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20a2 | addw -94(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00ac | addw -84(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00a8 | addw -88(a1,d0.w),d1
-	.word 0xd271,0x20ae | addw -82(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20aa | addw -86(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00b4 | addw -76(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00b0 | addw -80(a1,d0.w),d1
-	.word 0xd271,0x20b6 | addw -74(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20b2 | addw -78(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00bc | addw -68(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00b8 | addw -72(a1,d0.w),d1
-	.word 0xd271,0x20be | addw -66(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20ba | addw -70(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00c4 | addw -60(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00c0 | addw -64(a1,d0.w),d1
-	.word 0xd271,0x20c6 | addw -58(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20c2 | addw -62(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00cc | addw -52(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00c8 | addw -56(a1,d0.w),d1
-	.word 0xd271,0x20ce | addw -50(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20ca | addw -54(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00d4 | addw -44(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00d0 | addw -48(a1,d0.w),d1
-	.word 0xd271,0x20d6 | addw -42(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20d2 | addw -46(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00dc | addw -36(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00d8 | addw -40(a1,d0.w),d1
-	.word 0xd271,0x20de | addw -34(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20da | addw -38(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00e4 | addw -28(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00e0 | addw -32(a1,d0.w),d1
-	.word 0xd271,0x20e6 | addw -26(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20e2 | addw -30(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00ec | addw -20(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00e8 | addw -24(a1,d0.w),d1
-	.word 0xd271,0x20ee | addw -18(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20ea | addw -22(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00f4 | addw -12(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00f0 | addw -16(a1,d0.w),d1
-	.word 0xd271,0x20f6 | addw -10(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20f2 | addw -14(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x00fc | addw -4(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x00f8 | addw -8(a1,d0.w),d1
-	.word 0xd271,0x20fe | addw -2(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x20fa | addw -6(a1,d2.w),d1
-	lea -128(a0),a0
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0004 | addw 4(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0000 | addw 0(a1,d0.w),d1
-	.word 0xd271,0x2006 | addw 6(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2002 | addw 2(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x000c | addw 12(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0008 | addw 8(a1,d0.w),d1
-	.word 0xd271,0x200e | addw 14(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x200a | addw 10(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0014 | addw 20(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0010 | addw 16(a1,d0.w),d1
-	.word 0xd271,0x2016 | addw 22(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2012 | addw 18(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x001c | addw 28(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0018 | addw 24(a1,d0.w),d1
-	.word 0xd271,0x201e | addw 30(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x201a | addw 26(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0024 | addw 36(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0020 | addw 32(a1,d0.w),d1
-	.word 0xd271,0x2026 | addw 38(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2022 | addw 34(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x002c | addw 44(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0028 | addw 40(a1,d0.w),d1
-	.word 0xd271,0x202e | addw 46(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x202a | addw 42(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0034 | addw 52(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0030 | addw 48(a1,d0.w),d1
-	.word 0xd271,0x2036 | addw 54(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2032 | addw 50(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x003c | addw 60(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0038 | addw 56(a1,d0.w),d1
-	.word 0xd271,0x203e | addw 62(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x203a | addw 58(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0044 | addw 68(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0040 | addw 64(a1,d0.w),d1
-	.word 0xd271,0x2046 | addw 70(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2042 | addw 66(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x004c | addw 76(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0048 | addw 72(a1,d0.w),d1
-	.word 0xd271,0x204e | addw 78(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x204a | addw 74(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0054 | addw 84(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0050 | addw 80(a1,d0.w),d1
-	.word 0xd271,0x2056 | addw 86(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2052 | addw 82(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x005c | addw 92(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0058 | addw 88(a1,d0.w),d1
-	.word 0xd271,0x205e | addw 94(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x205a | addw 90(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0064 | addw 100(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0060 | addw 96(a1,d0.w),d1
-	.word 0xd271,0x2066 | addw 102(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2062 | addw 98(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x006c | addw 108(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0068 | addw 104(a1,d0.w),d1
-	.word 0xd271,0x206e | addw 110(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x206a | addw 106(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x0074 | addw 116(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0070 | addw 112(a1,d0.w),d1
-	.word 0xd271,0x2076 | addw 118(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x2072 | addw 114(a1,d2.w),d1
-	movl (a0)+,d0
-	movl d0,d2
-	andl d6,d0
-	eorl d0,d2
-	lsll #8,d2
-	.word 0xd271,0x007c | addw 124(a1,d0.w),d1
-	swap d0
-	.word 0xd271,0x0078 | addw 120(a1,d0.w),d1
-	.word 0xd271,0x207e | addw 126(a1,d2.w),d1
-	swap d2
-	.word 0xd271,0x207a | addw 122(a1,d2.w),d1
-	jra Lnt_done
+| a large total may have left the word: c/net.c adds it once more in 32 bits. The key in the memo says whose value this is.
+Lnt_large:
+	addqw #2,a7
+	moveml (a7)+,#<a0,d4,d5,d6,d7,a3,a5,a6>
+Lnt_again:
+	movl a0,-(a7)
+	movl (a0),-(a7)
+	movl a4,-(a7)
+	jbsr _net_large
+	addql #8,a7
+	movl (a7)+,a0
+	movw d0,4(a0)
+	rts
+| Seen on the way: the pass goes on, for the sums' sake, and returns to Lnt_seen. 38(a7): behind the caller's place here, the
+| scratch word and the eight registers.
+Lnt_wide:
+	cmpl #Lnt_seen,38(a7)
+	jeq Lnt_wide_on
+	movl 38(a7),_net_back
+	movl #Lnt_seen,38(a7)
+Lnt_wide_on:
+	rts
+Lnt_seen:
+	movl _net_back,-(a7)
+	jra Lnt_again
 | a null move: the sums stay
 Lnt_pass:
 	addqw #1,d6
 	movl d6,d0
-	andw #127,d0
+	andw #63,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -1111,7 +2091,22 @@ Lnt_pass:
 	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+
 	movl (a6)+,(a3)+
-	lea -16(a3),a3
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
+	movl (a6)+,(a3)+
 	jra Lnt_next
 | the piece on the target square, several moves ago
 Lnt_then:
@@ -1133,3 +2128,72 @@ Lnt_castle:
 	jbsr _net_castle
 	addql #8,a7
 	jra Lnt_next
+| the hand-set evaluation, its material and piece-square sums counted first: make_move() may not have kept them
+| (WILLI_LATE_SUMS). d0 the square, then 16 * the square; d1 the piece << 11, then its record; d2 mg, d3 eg
+Lnt_left:
+	movl a0,-(a7)
+	jbsr Lnt_kind
+	movl (a7)+,a0
+	movw d0,4(a0)
+	rts
+	.globl _net_hand_68k_r
+_net_hand_68k_r:                        | from evaluate.s: a search without the network (net_prepare())
+Lnt_kind:
+	tstw 1590(a4)
+	jeq Lnt_pawns
+Lnt_hand:
+	movl d4,-(a7)
+	moveq #0,d2
+	moveq #0,d3
+	lea 194(a4),a1
+	lea _piece_sq+8,a2
+	lea 912(a4),a0
+	movw 1042(a4),d4
+	subqw #1,d4
+Lnt_man0:
+	movl (a0)+,d0
+	addw d0,d0
+	addw d0,d0
+	movw 0(a1,d0),d1
+	rorw #5,d1
+	addw d0,d0
+	addw d0,d0
+	addw d0,d1
+	addl 0(a2,d1.w),d2
+	addl 4(a2,d1.w),d3
+	dbra d4,Lnt_man0
+	lea 976(a4),a0
+	movw 1046(a4),d4
+	subqw #1,d4
+Lnt_man1:
+	movl (a0)+,d0
+	addw d0,d0
+	addw d0,d0
+	movw 0(a1,d0),d1
+	rorw #5,d1
+	addw d0,d0
+	addw d0,d0
+	addw d0,d1
+	addl 0(a2,d1.w),d2
+	addl 4(a2,d1.w),d3
+	dbra d4,Lnt_man1
+	movl d2,1580(a4)
+	movl d3,1584(a4)
+	movl (a7)+,d4
+	jra _evaluate_hand_68k_r
+Lnt_pawns:
+	moveq #1,d0
+	cmpb 1043(a4),d0
+	jeq Lnt_pawns_bare
+	cmpb 1047(a4),d0
+	jne Lnt_hand
+Lnt_pawns_bare:
+	tstl _eval_bare_pawns
+	jeq Lnt_hand
+	jbsr Lnt_hand
+	tstl d0
+	jpl Lnt_half
+	addql #1,d0
+Lnt_half:
+	asrl #1,d0
+	rts

@@ -9,16 +9,19 @@ R800 (MSX).
 |---|---|---|---|
 | CalcSim Chess NeXT | NeXTstation and NeXTcube Turbo, OPENSTEP 4.2 | 68040, 33 MHz | engine Willi III.3 since 2026.3; the program is in [`next/calcsim-chess-next/`](../next/calcsim-chess-next/README.md) |
 | CalcSim Chess DS90 | DIAB DS90-10, D-NIX 5.3, with a DEC VT340 | 68010, 10 MHz | the light profile; `ds90/` |
-| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi IV.1 NN64, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
+| CalcSim Chess Amiga 500 | Amiga 500, Kickstart 1.3, 1 MB (512 KB chip, 512 KB expansion) | 68000, 7.09 MHz (PAL) | engine Willi V NNUE 96, from the Willi III tree; `amiga/` (section "CalcSim Chess Amiga 500") |
 | CalcSim Chess X68000 | Sharp X68000 with 2 MB, Human68k | 68000, 10 and 16.67 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `x68000/` (section "CalcSim Chess X68000") |
 | CalcSim Chess Amiga | A1200 to A4000 | 68020 to 68060 | planned |
 | CalcSim Chess Falcon | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | 68030, 16 MHz | engine Willi II.4 light, as in the Amiga 500's 2026.9; `falcon/` (section "CalcSim Chess Falcon") |
 | `willi` | any host with a C compiler | — | the command-line program: UCI, bench, perft, the self-tests |
 
-The current version is **Willi III.3** (`CHANGELOG.md`): the full profile for the 68020 and later;
-the light profile for the 68000 and 68010 is Willi II.1 light (section "Profiles"), and CalcSim
-Chess Amiga 500 runs Willi IV.1 NN64 since 2026.11 (2026.10: Willi IV NN64), that profile with QSearchTT, TTEval, GradedThreats, Razoring
-and SecondFit on and a small neural network in the place of the hand-set evaluation.
+The engine has a current version for each kind of machine (section "Profiles", `CHANGELOG.md`):
+
+- **Willi III.3,** the full profile, for the 68020 and later.
+- **Willi II.1 light,** the light profile, for the 68000 and 68010.
+- **Willi V NNUE 96,** Willi V for short, for CalcSim Chess Amiga 500 since 2027 RC1 (2026.11: Willi IV.1 NN64, 2026.10: Willi IV NN64): the light
+  profile with QSearchTT, TTEval, GradedThreats, Razoring and SecondFit on, and with a small neural network
+  in the place of the hand-set evaluation.
 
 ## What is in it
 
@@ -29,7 +32,7 @@ c/                  the engine in C89: the reference that defines the search
 uci/                the command-line program (main.c) and its UCI dialogue (uci.c)
 m68k/
   68020-040/        the hand-scheduled routines for the 68020, 68030, 68040 and 68060
-  68020-030/        the same routines in the forms the 68020 and 68030 run faster (to68030.py)
+  68020-030/        the same routines in the forms the 68020 and 68030 run faster (to68030.py; net.s by net020.py)
   68000/            the same routines for the 68000 and 68010
   layout.h          the structure offsets the routines assume (checked at start-up)
   gen/              gen_asm68k.py, which writes both sets; to68000.py, the 68000 back end;
@@ -46,7 +49,7 @@ front/              what the drawn boards share, without a call of any machine: 
                     the lesson (front.c, openings.txt, gambits.txt), all texts in one table (text.h), the
                     pieces, letters, sounds, tune and title picture as recipes (pieces.py, sounds.py, title.py)
 amiga/              CalcSim Chess Amiga 500: the front end (a500.c), its drawn board (view.c, gfx.c, menu.c,
-                    screen.c, screen_script.c for the tests), sounds (sound.c), the intro (intro.c), the AmigaOS layer
+                    screen.c, screen_script.c for the tests), sounds (sound.c), the intro (intro.c), the boot block (boot.c), the machine without AmigaDOS (bare.c), the AmigaOS layer
                     (amigaos.s, amigaos.c), the linker script, build.py (program and disk) and test.py
 board68k/           the game with a drawn board of 640 x 480 for machines with a mouse: game.c, view.c, the pieces
                     (pieces.py, pieces.h), sys.c (the library's calls), screen_script.c and test.py for the tests;
@@ -147,20 +150,39 @@ Razoring, SecondFit): against Willi III.2 in self-play at equal 68040 time, abou
 
 ## CalcSim Chess Amiga 500
 
-`amiga/` builds **CalcSim Chess Amiga 500 2026.11, engine Willi IV.1 NN64**: an AmigaDOS program and a
+`amiga/` builds **CalcSim Chess Amiga 2027 RC1, engine Willi V NNUE 96**: an AmigaDOS program and a
 bootable 880 KB disk for an Amiga 500 with Kickstart 1.3 and 1 MB of memory (512 KB of chip memory
-and the 512 KB expansion). The engine is Willi IV.1 NN64. NN64
-stands for a small neural network with 64 sums for each side, which judges the positions; in endings of kings and
-pawns alone, and against a lone king, the hand-set evaluation stays. In the tree it is the light profile with seven
+and the 512 KB expansion). This is a release candidate, made and tested for the Amiga 500. The engine is Willi V NNUE 96, Willi V for short.
+A small neural network with 96 sums for each side judges the positions (NN64 in the names of earlier versions stands for 64 sums); in endings of kings and
+pawns alone, and against a lone king, the hand-set evaluation stays. In the tree it is the light profile with eight
 defaults of this program: QSearchTT (the quiescence search probes and stores the transposition table), TTEval
 (a stored search bound takes the static evaluation's place in the pruning rules), GradedThreats
 (a piece en prise spares only the moves that answer the threat from pruning), Razoring (far below
 alpha next to the horizon the quiescence decides), SecondFit (the evaluation weights of the second
-fit, `c/eval_fit2.h`), Net (a small network evaluates; the section below) and
-NetMargins (the pruning constants fitted with it, `c/tune.h`). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
-II.3 light, with Razoring and SecondFit Willi II.4 light, and with the network, Net and NetMargins, Willi IV NN64 (2026.10) and, with its second network, Willi IV.1 NN64. The light profile itself, Willi II.1 light,
+fit, `c/eval_fit2.h`), Net (a small network evaluates; the section below),
+NetMargins (the pruning constants fitted with it, `c/tune.h`) and BarePawns (pawns against a king alone; `CHANGELOG.md`). QSearchTT alone is Willi II.2 light, with TTEval and GradedThreats it is Willi
+II.3 light, with Razoring and SecondFit Willi II.4 light, and with the network, Net and NetMargins, Willi IV NN64 (2026.10) and, with its second network, Willi IV.1 NN64 (2026.11); BarePawns makes it Willi IV.2 NN64, and the root's lower bound after a fail low, the proven root move after a stop, reverse futility without the men in danger, full depth for moves that threaten a man and output weights fitted on games (T_RFL, T_PRN, T_RFPE, T_TMR, `CHANGELOG.md`) Willi IV.3 NN64, the build of the counted matches; a second round of the fit and T_NVU with more use of the time make it Willi IV.4 NN64, not released; the network with 96 sums and a table of 192 KB with shorter entries make it Willi V. The light profile itself, Willi II.1 light,
 is Willi II light with PartialRoot on, which plays the best move of an unfinished iteration where one
 was searched to its end (`CHANGELOG.md`).
+
+**What Willi V changes against Willi IV.4 NN64.** The network has 96 sums for each side instead of 64, with a tail at both ends of each output curve. It was trained from nothing, and the numbers of its output were then fitted on 202,500 pairs of games of the engine against itself. An entry of the transposition table takes 12 bytes instead of 16, so that 192 KB hold as many as 256 KB did, and the network's larger tables have room. A node takes about 15 % more 68000 clocks in middle games and 14 % more in end games (11,157 to 12,857 and 9,676 to 11,009, on 60 positions). The total of the network is watched: a very large one is added again in 32 bits and held to the word.
+
+**Willi V against Quirkafleeg A500 0.9.5.** **56.15 %** (+455 =213 -332) [53.4, 58.9] in 1,000 games, registered before the first game. Under these conditions Willi V was the stronger program: the whole 95 % interval, in brackets, is above 50 %. The games were played with the match disk (sha256 `56962bdf853795130f6be6d0c69da6c76afa65980a6e3f9532edd78a3305bb7e`). It is the same program byte for byte as the released disk (sha256 `747af3b2b9ff96cd0969cf7b85e4cbcad612baec1b7c46330141e4e0999ac504`), except for its name and the title picture that shows it, and the packing and the block checksums that follow from them. The match ran on the project's emulated Amiga 500 (Kickstart 1.3, 1 MB). Quirkafleeg played at its level of 15 seconds a move, CalcSim Chess at 15 seconds a move on average, one move at most 17.1 seconds by its own clock; by the match's clock CalcSim Chess took 14.23 seconds a move on average and 17.03 at most, Quirkafleeg 15.32 and 16.41. No opening books, no thinking on the opponent's time. The version was chosen after 800 practice games of two earlier builds against the same challenger, 400 each; they are not counted here. The result holds for this challenger and these conditions only.
+
+**Matches of the builds before, not released.** Willi IV.3 NN64 (disk `f97d3b07…`) scored 53.80 % [51.1, 56.5] in 1,000 games against Quirkafleeg A500 0.9.4 and 48.12 % [43.8, 52.4] (+146 =93 -161) in 400 games against version 0.9.5; in the second match the interval includes 50 %. Willi IV.4 NN64 scored 48.50 % [44.4, 52.6] in 400 games against version 0.9.5, a test that decided about its further use and is not counted; that interval includes 50 % too. An earlier build of Willi V with the same network scored 56.6 % [52.5, 60.8] (+177 =99 -124, 226.5 points) in 400 practice games against version 0.9.5, on other opening lines. It is not counted either: it decided that this version plays the 1,000 games.
+
+**What Willi IV.4 NN64 changes against Willi IV.3 NN64.** The network's 128 output weights come from a second round of fitting on games (2,152,000 pairs of the engine against itself), with a slope for each of the 128 output curves. And after a null move the check against zugzwang is made only when the side to move has few pieces left, or far from the horizon (`T_NVU`). Together the two brought +9.6 Elo [+6.5, +12.7] in 31,936 games of self-play against Willi IV.3 NN64. By themselves the weights missed a first final (+4.1 [-0.3, +8.5] in 16,000 games) and passed a second on new lines (+4.1 [+1.1, +7.2] in 31,958 games); both finals together give +4.1 [+1.6, +6.6]. The rule by itself had missed its final (+3.8 [-0.6, +8.2] in 16,000 games); it is proven only together with the weights. **It uses more of its time:** a move takes 2.6 % more thinking on average. The average of a game still never passes 15 seconds a move, but one move may take up to 17.1 seconds (Willi IV.3 NN64: 16.35). With this clock the whole of Willi IV.4 NN64 scored 52.77 % against Willi IV.3 NN64 with its own clock, +19.3 Elo [+16.2, +22.3], in 31,936 games. With the old clock it was the +9.6 above, so about half of the gain is more time. All of this is self-play in a model of the 68000's speed; it says nothing about other programs.
+
+**Willi IV.3 NN64 against Quirkafleeg A500 0.9.4.** 1,000 games in two parts, both registered before the first game. First part, 400 games: **51.50 %** (+161 =90 -149) [47.1, 55.9]. Second part, 600 games on other opening lines: **55.33 %** (+268 =128 -204) [51.9, 58.7]. All 1,000 games: **53.80 %** (+429 =218 -353) [51.1, 56.5]. In the first part that build was ahead of 0.9.4; the interval includes 50 %, so it is not shown to be the stronger program. In the second it was stronger than 0.9.4 under these conditions: the whole interval is above 50 %. The brackets give the 95 % interval. Willi IV.3 NN64 played, the build before the released one, on the project's emulated Amiga 500 (Kickstart 1.3, 1 MB). Quirkafleeg played at its level of 15 seconds a move, CalcSim Chess at 15 seconds a move on average, one move of that build at most 16.35 seconds by its own clock; measured by the match's clock, CalcSim Chess took 14.00 seconds a move on average and 16.21 at most, Quirkafleeg 15.33 and 16.41. No opening books, no thinking on the opponent's time. That build was chosen after 500 unregistered games of earlier builds against the same challenger; they are not counted here, and it had played none of them. The result holds for this challenger and these conditions only.
+
+**Willi IV.4 NN64 against 2026.11.** All of this is in 2027 RC1, too. Willi IV.4 NN64, not released, has the network of 2026.11 with output weights fitted on games of the engine against itself. A node of its
+search takes about 36 % fewer 68000 clocks in middle games and 37 % fewer in end games (17,362 to 11,157 and 15,317 to 9,670, on 60 positions at 4,590 nodes each). It promotes a safe pawn against
+a king alone at once, treats the seconds a move as an average, and has five new rules in its search, listed in `CHANGELOG.md`. The two versions have not played a counted match with each other. Measured
+by themselves in self-play, each against the program without it: the network in fewer clocks together with the pawns against a king alone +11.9 Elo [+5.7, +18.1] (8,000 games against
+2026.11); the average time with a clear move ending early +12.9 [+7.3, +18.4] (10,000 games) against a strict limit for every move; and in 16,000 games each the bound after a fail low at the root
++10.9 [+6.6, +15.2], the move already found better when the time runs out +25.8 [+21.7, +30.0], reverse futility without its question +12.7 [+8.3, +17.1], threatening moves at full depth +10.4 [+6.1, +14.8]
+and the fitted output weights +11.9 [+7.6, +16.3]. The last four together, with the speed gained since, scored +60.3 [+55.8, +64.8] in 16,000 games against the test version before them. These
+figures must not be added up, and they are not rating gains against other programs.
 
 **2026.11 against 2026.10.** 2026.11, engine Willi IV.1 NN64, has a second network of the same shape and pruning constants fitted once more. In self-play at 74 million
 modelled 68000 clocks a move for both it scored **+23.0 Elo [+14.7, +31.2]** against 2026.10, engine Willi IV NN64 (5,000 games, +1996 =1338 -1666, registered before the
@@ -168,22 +190,23 @@ first game). This is a gain over the version before in games between the two; it
 
 **2026.10 was tested as "Willi II.5 light, test version".** In its match of 800 games the same engine played under this working name; since
 then the name, the title picture and the page of keys have changed, and the opening book, which was off in those games, is loaded in
-smaller pieces. The search, the evaluation, the network, the tables and the clock are the same, byte for byte. The opponent was Quirkafleeg A500 0.9, on the project's
+smaller pieces. The search, the evaluation, the network, the tables and the clock are the same, byte for byte. The challenger was Quirkafleeg A500 0.9, on the project's
 emulated Amiga 500 with 1 MB and Kickstart 1.3, 15 s a move. The opening book and thinking on the opponent's time were off for both
 programs, and gambits and the average time were off for Willi. The match was registered before its first game.
 
-| Opponent Quirkafleeg A500 0.9 | Games | Score | 95 % interval |
+| Challenger Quirkafleeg A500 0.9 | Games | Score | 95 % interval |
 |---|---|---|---|
 | **2026.10** (as Willi II.5 light, test version), all games | 800 | 82.6 % (+603 =116 -81) | [80.4, 84.8] |
 | the same, the first 500 alone (the opening lines of 2026.7's match) | 500 | 82.2 % (+378 =66 -56) | [79.3, 85.1] |
 | 2026.7, engine Willi II.4 light | 500 | 35.5 % (+126 =103 -271) | [31.8, 39.2] |
 | 2026.9, the same engine with a drawn board | 400 | 36.8 % (+102 =90 -208) | [32.6, 40.9] |
 
-The engine of 2026.11 played 800 games against the same opponent under the same conditions, on other opening lines and on the test disk
-before the engine's name was changed: **81.2 % (+593 =113 -94) [78.9, 83.5]**. The two results show no difference between
-2026.10 and 2026.11 against this opponent.
+The engine of 2026.11 played 800 games against the same challenger under the same conditions, on other opening lines and on the test disk
+before the engine's name was changed: **81.2 % (+593 =113 -94) [78.9, 83.5]**. An earlier test build, engine Willi IV.2 NN64, never
+published, played 800 more, again on other lines: **84.6 % (+627 =99 -74) [82.3, 86.8]**. The lines differ from match to match, so the three results can be compared only roughly.
 
-These figures hold for this one opponent under these conditions, and for the releases named. In self-play at equal 68000 time the engine of 2026.10 scored **+439.6 Elo
+These figures hold for this one challenger, Quirkafleeg A500 0.9, under these conditions, and for the releases named. They say nothing about its version 0.9.4, published on
+26 December 2026; the match against that version stands above. In self-play at equal 68000 time the engine of 2026.10 scored **+439.6 Elo
 [+416.1, +466.1]** against Willi II.4 light, the engine of 2026.7 and 2026.9 (2,000 games).
 
 The step before: in self-play at equal 68000 time, 3,244 nodes a move for Willi II.2 light (about 15 s), Willi II.4
@@ -191,16 +214,22 @@ light scored **+96.8 Elo [+92.4, +101.3]** against Willi II.2 light (20,000 game
 the version before in games between the two; they are not rating gains against other programs, which
 only games against them can show.
 
-**The network.** Willi IV.1 NN64 evaluates with a small network (`c/net.c`; the weights in `c/net_weights.h`). Its
-inputs are the 768 pairs of a man and a square. For each side it keeps 64 sums, which change by one row of the table for
+**The network.** Willi V evaluates with a small network (`c/net.c`; the weights in `c/net_weights.h`). Its
+inputs are the 768 pairs of a man and a square. For each side it keeps 96 sums, which change by one row of the table for
 each man that moves; each sum is clipped, squared and weighted, and the total is the value. The sums are bytes, four in a long
-word, so a 68000 without a fast multiplication updates them with additions, and it takes the products from a table. With
-nothing but kings and pawns on the board, or a lone king, the hand-set evaluation stays. The project trained the weights
-on games of its own engines Simon and Willi. In the second step of the training the positions carried **scores computed by
-Stockfish 19**, which also selected the balanced openings of Willi's games. It was run as a separate program; no code, network or
-table of Stockfish is in Willi (`NOTICE`, section 6). Willi IV.1 NN64 has the second network of this shape, trained on more scored positions. In positions with several extra queens a
-single sum can leave its byte; the value was then wrong by up to 229 centipawns in the positions tried (504 with the network of 2026.10), and it did not happen
-in 4.28 million evaluations of searches from positions of real games.
+word, so a 68000 without a fast multiplication updates them with additions, and it takes the products from a table. Some units
+are silent in nearly every middle game position: `tools/net_order.py` puts these first in a weights file, the last step after
+every change of the weights, and the 68000 then asks four of them at once. With
+nothing but kings and pawns on the board, or a lone king, the hand-set evaluation stays. The project trained the network
+from nothing on 12,451,976 positions from games of its engines Simon and Willi against themselves, with **scores computed by
+Stockfish 19** and the games' results; 1,563,794 more were held back as a check. Stockfish 19 also selected the balanced openings of Willi's
+games. It was run as a separate program; no code, network or table of Stockfish is in Willi. The numbers of the output were then fitted on
+202,500 pairs of games of the engine against itself (`NOTICE`, section 6). Willi IV NN64 to Willi IV.4 NN64 have 64 sums for each side, Willi V has 96. The total of the products is added in 16 bits; a very large one is added again in 32 bits and held to the word (`c/net.c`, `net_total()`). Each hidden sum
+is one byte, and with extra queens one can leave it. With two or more queens on one side, in rare cases with one, the network's value can be wrong:
+in made-up positions with up to four queens on the board by up to 487 centipawns (4 of 75,850 values), with more queens by up to 2,244, and in searches from such positions by up to 487.
+In 967,820 values from positions of the program's own games with two or more queens on a side it did not happen. The C and the 68000 give the same value in every case.
+
+**Known weaknesses.** Willi V often fails to win a queen against a lone knight or bishop. From 100 won positions (50 of each), against a defender that always plays the best defence, it won 24 at 9,900 nodes a move; Willi IV.4 NN64 won 41 and 2026.11 won 33. With best play each of these positions leads to mate or to the loss of the last man in at most 18 moves. On an Amiga 500 Willi V searches about 7,500 nodes in 15 seconds, so it may win fewer there. With many queens on the board the network can be wrong, as described above.
 
 **Why the light profile.** The full profile differs from the light one by the table in the
 quiescence and the continuation history. The continuation history's table alone (1,179,648 bytes)
@@ -214,17 +243,18 @@ program for the same reason. The DS90's program keeps the light profile
 as it is until the options are measured at that machine's own table and budget. The light profile is also the one measured as the
 stronger at equal time on the 68000.
 
-**Memory.** The program is 254,136 bytes of code and constant data, the network included, and 236,964 bytes of uninitialised data (the
+**Memory.** The program is 222,750 bytes of code and constant data, 65,536 bytes for the last 32 of the 96 sums (their weights and products), and 239,480 bytes of uninitialised data (the
 board, the pawn table, the search's tables); it takes a stack of 96 KB from the system for itself
-and the transposition table from the heap. The table is 256 KB (`-DWILLI_TT_KB=256`): what the
-megabyte leaves room for beside Kickstart, the CLI, the program, the drawn board and the opening book; about 16 KB stay
-free on Kickstart 1.3 and 8 KB with KickSlopStart.
+and the transposition table from the heap. The table is 192 KB (`-DWILLI_TT_KB=192`) with entries of 12 bytes, as many entries as 256 KB hold at 16 bytes (`c/tt.h`): what the
+megabyte leaves room for beside Kickstart, the CLI, the program, the drawn board and the opening book. With
+one disk drive about 44 KB stay free on Kickstart 1.3, 30 KB with KickSlopStart and 4 KB on AROS (the table under "Free memory" below).
 
 **The stack's floor.** The A500 build limits how deep the search's frames may go: 72 KB below the
 program's start (`search_stack_floor`, set in `amiga/a500.c`), with the last 24 KB of the 96 KB
 stack left for the quiescence and the evaluation below the deepest search frame. A node of the
-search below that floor is scored like a node at the ply limit, by the evaluation alone. A frame of
-the search takes about 4.5 KB on the 68000, and iterative deepening inside a node (IID) can stack
+search below that floor is scored like a node at the ply limit, by the evaluation alone. Since 2027 RC1
+the quiescence search has a floor as well, 18 KB below the first (`SEARCH_QUIET`, `c/search.h`). A frame of
+the search took about 4.5 KB on the 68000 when this was measured (in 2027 RC1 a ply takes about 1.6 KB), and iterative deepening inside a node (IID) can stack
 about d/2 of them at one node of depth d. In lost endgames a 15 s search runs its iterations to
 depth 75-119 and, without the floor, needed 335-528 KB of stack on m68k-run's 68000. On the A500
 model, the first gate against The Chessmaster 2000 lost six of 20 games this way: the program
@@ -233,10 +263,10 @@ most 77,825 bytes of stack, in 4.6-15.0 s, and 26 positions sampled from the gat
 most 56,785 bytes. Above the floor the search is unchanged, node for node, so the bench signatures
 hold. Every other target has no floor.
 
-The light profile with 256 KB has its own signatures in `tests/signatures.json`
+The light profile with 256 KB, or 192 KB at 12 bytes an entry, has its own signatures in `tests/signatures.json`
 (bench d4 51,099 nodes 40a5932c, the same for Willi II light and Willi II.1 light; Willi II.2 light
 40,019 nodes 89c58a1c, Willi II.3 light 21,209 nodes 6c2177b2,
-Willi II.4 light 19,612 nodes ef66c9a5, Willi IV NN64 12,652 nodes 88469d2e, Willi IV.1 NN64 10,063 nodes f4e2ffbb). Against itself with a 64 KB table, 150 openings each with both
+Willi II.4 light 19,612 nodes ef66c9a5, Willi IV NN64 12,652 nodes 88469d2e, Willi IV.1 NN64 and Willi IV.2 NN64 10,063 nodes f4e2ffbb, Willi V 8,699 nodes 11afcdd6). Against itself with a 64 KB table, 150 openings each with both
 colours (300 games a point), the 256 KB table scored 0.522 at 4,096 nodes a move (+15 Elo
 [-18, +48]), 0.540 at 16,384 (+28 [-4, +61]), 0.543 at 65,536 (+30 [+1, +60])
 and at 262,144 +64 Elo [+36, +94].
@@ -272,12 +302,21 @@ its four pieces. The menu (the button, the right mouse button or Tab; cursor key
 taken back, the level, gambits, sound, the tune, colours, the board turned and the keys. `willi play` is the same game with a printed board. In both,
 moves are typed as `e2e4` or `e7e8q`; further commands are `go` (the engine moves now and takes that side), `new`,
 `new white|black|two`, `back`, `gambits off|sometimes|often`, `sound on|off`, `music on|off`,
-`colours midnight|walnut`, `flip`, `fen FEN`, `engine white|black|none`, `time S`, `depth D`, `ponder on|off`, `position`, `board` and `quit`. The
+`colours midnight|walnut`, `flip`, `fen FEN`, `engine white|black|none`, `time S`, `average on|off`, `depth D`, `ponder on|off`, `position`, `board` and `quit`. The
 program announces checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient
 material. The printed board shows White's pieces as capitals and Black's as small letters in inverse video.
 The disk runs on Kickstart 1.3 and on KickSlopStart, the free Kickstart. At the CLI, `willi bench D`, `willi benchnodes N`, `willi nps S [-b]` and `willi mem` measure. The program
 also keeps its state in a record in memory (the mailbox, described in `amiga/a500.c`), which a
 test harness reads without reading the screen.
+
+**The time a move.** From 2027 RC1 the seconds a move are an average, no longer the most for every move; `average off` brings the
+old rule back, and the menu names the rule beside the level. The rule: (1) the engine's searches in a game together never take
+more than the level times their number; the account starts empty and is never overdrawn. (2) No single move takes more than
+1.14 times the level, 17.1 s at 15 s a move, whatever has been saved. (3) Only searches on the engine's own time
+count. A move from the book is no move of this account, and neither is an answer that was searched on the player's time, which gets
+at most the level: both save nothing. Time is saved where only one move is legal and where the choice has been steady, and goes to the moves whose choice has
+just changed or whose score has fallen (`TimeBank`, `c/search.c`; checked by `tests/time_bank.c`). Up to 2026.11 the level was the
+most for every move, so results of the two rules are kept apart.
 
 **Thinking on the player's time.** With "Willi thinks on your time" in the menu, `ponder on` or `-p` after
 `willi board`, the engine searches the position after the reply that it expects while the player thinks. If that
@@ -305,8 +344,9 @@ a position set up it is not asked. `bench`, `benchnodes` and `nps` never use it.
 and scored every position (`tools/book/makebook.py` has the rules, `tools/book/scores.json.gz` and
 `checks.json.gz` the scores). The replies it prepares for are Stockfish's best ones and those that
 `tools/book/theory.txt` and `gambits.txt` name from general opening theory. It contains no other program's book.
-Against the same engine without a book it gained +25.1 Elo [+16.4, +34.0] in games from the initial position (4,000 games, 4,590 nodes a
-move); in games from 16 usual openings it showed no gain (4,096 games). These games say nothing about other opponents.
+With the engine of 2026.10 the book scored 53.6 % against the same engine without a book, from the initial position (4,000 games, 4,590 nodes
+a move, +25.1 Elo [+16.4, +34.0]). That engine without a book always opened 1.Nf3, so the games are not independent and the figure says little
+about other programs. From 16 usual openings no gain was shown (4,096 games). It was not measured again with this version.
 `tools/book/book.lines` is the book in readable form; `build.sh` packs it again and compares, and
 `tools/book/provebook.py` checks its properties.
 
@@ -324,32 +364,32 @@ sides.)
 **The start.** The disk runs `c/intro`, which shows the title and plays the tune while it reads `c/willi.pak`, the
 packed program, by whole tracks. A key or a click ends the tune. The player's turn comes 29 s after power-on on
 Kickstart 1.3 and 34 s with KickSlopStart, the opening book included. The intro gives its memory back, and its screen
-becomes the board's. With the board open on Kickstart 1.3, 16 KB stay free beside the table of 256 KB and the book; with
-KickSlopStart it is 8 KB, and 4 KB when a second disk drive is connected.
+becomes the board's.
 
 **Checked in emulation only.** Every check ran on the project's emulated Amiga 500. The disk has never been run on a real Amiga 500.
 
-**What it runs on.** The program needs 1 MB and starts on Kickstart 1.3 and on KickSlopStart, the free Kickstart. **It does not start on the AROS
-ROM**, which keeps more of the megabyte for itself: it takes the title away and says how much memory is missing. Where a table of 256 KB does not
+**What it runs on.** The program needs 1 MB and starts on Kickstart 1.3, on KickSlopStart, the free Kickstart, and on the Amiga 500's AROS ROM. On an Amiga 4000 it starts with Kickstart 3.1 and with the AROS ROM (tested in emulation). Kickstart 2.x and 3.1 on an Amiga 500 are not tested. Where a table of 192 KB does not
 fit, the program takes a smaller one and says so on the bottom line. Where the book finds no room, it stays on the disk, and the program says that too.
 
-**With a second disk drive** connected, even an empty one, less memory is free (measured on the emulated Amiga 500 with 1 MB):
+**On the AROS ROM** the game runs without AmigaDOS, which would leave too little memory. The boot block (`amiga/boot.c`) finds out which ROM it is
+on; on AROS it loads the title itself, and the program shows its picture by a copper list of its own, takes keys and mouse from input.device
+in front of the ROM's windows, and reads the book by blocks (`amiga/bare.c`). There is no prompt behind the game, so `quit` starts the machine again.
+
+**Free memory** with the board open, the table of 192 KB and the opening book, on the emulated Amiga 500 with 1 MB; a second disk drive
+takes some even when it is empty:
 
 | Start | One drive | Two drives |
 |---|---|---|
-| Kickstart 1.3 | table 256 KB, opening book | table 128 KB, opening book |
-| KickSlopStart | table 256 KB, opening book | table 256 KB, opening book |
-
-The table holds for the start from the disk. On Kickstart 1.3 with two drives, `willi board` typed after `quit` finds room for the table of
-256 KB but not for the book, and the program says that; a new start from the disk brings the book back.
-What the smaller table costs in strength is not measured. The matches of 2026.10 and 2026.11 against Quirkafleeg were played with one drive.
+| Kickstart 1.3 | 44 KB | 21 KB |
+| KickSlopStart | 30 KB | 26 KB |
+| AROS | 4 KB | 4 KB |
 
 `python3 willi/amiga/build.py` builds the program and the disk with GCC for the 68000
 (`gcc-m68k-linux-gnu`); `amiga/test.py` plays every kind of move for both colours and every end of
 a game, typed and by clicks, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
-**The disks.** `amiga/images/calcsim-chess-a500-2026.11.adf`, CalcSim Chess Amiga 500 2026.11, engine Willi IV.1 NN64, is the disk
-this tree builds, byte for byte. `amiga/images/calcsim-chess-a500-2026.10.adf` is 2026.10, engine Willi IV NN64, the first with the network. `amiga/images/calcsim-chess-a500-2026.9.adf` is 2026.9, the first with a drawn board. `amiga/images/calcsim-chess-a500-2026.7-r2.adf` is 2026.7
+**The disks.** `amiga/images/calcsim-chess-a500-2027-rc1.adf`, CalcSim Chess Amiga 2027 RC1, engine Willi V NNUE 96, is the disk
+this tree builds, byte for byte. `amiga/images/calcsim-chess-a500-2026.11.adf` is 2026.11, engine Willi IV.1 NN64. `amiga/images/calcsim-chess-a500-2026.10.adf` is 2026.10, engine Willi IV NN64, the first with the network. `amiga/images/calcsim-chess-a500-2026.9.adf` is 2026.9, the first with a drawn board. `amiga/images/calcsim-chess-a500-2026.7-r2.adf` is 2026.7
 revision 2. The engine of both is Willi II.4 light, the search of
 `amiga/images/calcsim-chess-a500-2026.7.adf`, 2026.7 (bench 4 ef66c9a5, benchnodes 5000 fc019942); the revision changes the program's text and its return
 code (`CHANGELOG.md`). `amiga/images/calcsim-chess-a500-2026.8.adf` was the build image of the tree of
@@ -425,7 +465,7 @@ the search and the game, and the released floppy against `falcon/images/SHA256SU
 ## Versions and signatures
 
 A Willi version names a search. `tests/signatures.json` lists, for each version (Willi I, Willi II,
-Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi IV.1 NN64, Willi III.1, Willi III.2, Willi III.3)
+Willi II light, Willi III, Willi II.1 light, Willi II.2 light, Willi II.3 light, Willi II.4 light, Willi V (its predecessors with a network have their lines in their releases' tags), Willi III.1, Willi III.2, Willi III.3)
 and table size,
 the bench signatures (ten positions searched to a fixed depth: nodes, best moves and scores folded
 into one number), the perft suite's sum, the tree self-test and the search's A/B test. A search

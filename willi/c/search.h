@@ -53,6 +53,10 @@ typedef struct {
 
 extern SearchOptions search_options;
 extern char *search_stack_floor;             /* the lowest address of a search frame, 0: none (search.c) */
+extern char *search_stack_low;               /* the same for the quiescence, below it */
+#ifndef SEARCH_QUIET                    /* how far below: here for every program with 96 KB of stack, in C and assembly; a test may name another */
+#define SEARCH_QUIET (18L * 1024)
+#endif
 extern int lazy_margin;                      /* LazyEval's margin in centipawns (UCI LazyMargin) */
 
 /* Every option of a profile at once (config.h: WILLI_PROFILE_I, _LIGHT, _FULL); -1 for an

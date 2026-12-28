@@ -121,6 +121,7 @@ void init_tables(void)
     for (i = 0; i < 8; i++)
         for (k = 1; k < 8; k++)
             dir_between[queen_dirs[i] * k + 119] = (signed char)queen_dirs[i];
+    init_king_reach();
 
     for (s = 0; s < 128; s++)
         castle_mask[s] = 15;
@@ -134,9 +135,17 @@ void init_tables(void)
 
 /* ---- piece-list primitives (keys are updated by the callers) ---- */
 
-/* The evaluation's running sums for piece p entering (+1) or leaving (-1) square s. */
+/* The evaluation's running sums for piece p entering (+1) or leaving (-1) square s; with WILLI_LATE_SUMS none are kept. */
+#if WILLI_LATE_SUMS
+#define EVAL_PUT(b, p, s) ((void)0)
+#define EVAL_TAKE(b, p, s) ((void)0)
+#define EVAL_MOVE(b, p, from, to) ((void)0)
+#else
 #define EVAL_PUT(b, p, s) ((b)->psq_mg += piece_sq[p][s].mg, (b)->psq_eg += piece_sq[p][s].eg)
 #define EVAL_TAKE(b, p, s) ((b)->psq_mg -= piece_sq[p][s].mg, (b)->psq_eg -= piece_sq[p][s].eg)
+#define EVAL_MOVE(b, p, from, to) \
+    ((b)->psq_mg += piece_sq[p][to].mg - piece_sq[p][from].mg, (b)->psq_eg += piece_sq[p][to].eg - piece_sq[p][from].eg)
+#endif
 #define PAWN_KEY(b, p, s) \
     ((b)->pkey_lo ^= piece_sq[p][s].lo, (b)->pkey_hi ^= piece_sq[p][s].hi)
 /* A rook of colour c entering (ROOK_IN) or leaving (ROOK_OUT) file FILE_OF(s). At most ten
@@ -217,8 +226,7 @@ static WILLI_INLINE void move_piece(Board *b, int from, int to)
 {
     int p = SQUARES(b)[from];
     int i = b->pidx[from];
-    b->psq_mg += piece_sq[p][to].mg - piece_sq[p][from].mg;
-    b->psq_eg += piece_sq[p][to].eg - piece_sq[p][from].eg;
+    EVAL_MOVE(b, p, from, to);
     if (KIND(p) == PAWN) {
         PAWN_KEY(b, p, from);
         PAWN_KEY(b, p, to);
@@ -245,6 +253,7 @@ int set_fen(Board *b, const char *fen)
     char c;
 
     memset(b, 0, sizeof *b);
+    set_ply(b, 0);
     for (s = -SQ_MARGIN; s < 128 + SQ_MARGIN; s++)
         if (s < 0 || s >= 128 || OFFBOARD(s))
             SQUARES(b)[s] = OFF;
@@ -405,11 +414,24 @@ void compute_key(const Board *b, u32 *lo, u32 *hi)
     *hi = h;
 }
 
+void hand_sums(const Board *b, int *mg, int *eg)
+{
+    int c, i;
+    *mg = *eg = 0;
+    for (c = 0; c < 2; c++)
+        for (i = 0; i < b->pcount[c]; i++) {
+            int s = b->plist[c][i];
+            const PieceSquare *r = &piece_sq[SQUARES(b)[s]][s];
+            *mg += r->mg;
+            *eg += r->eg;
+        }
+}
+
 /* ---- make / unmake ---- */
 
 void make_move_c(Board *b, u32 m)
 {
-    Undo *u = &b->hist[b->ply];
+    Undo *u = UNDO_HERE(b);
     int from = M_FROM(m), to = M_TO(m), flags = M_FLAGS(m);
     int us = b->side;
     int p = SQUARES(b)[from];
@@ -421,8 +443,10 @@ void make_move_c(Board *b, u32 m)
     u->fifty = b->fifty;
     u->key_lo = b->key_lo;
     u->key_hi = b->key_hi;
+#if !WILLI_LATE_SUMS
     u->psq_mg = b->psq_mg;
     u->psq_eg = b->psq_eg;
+#endif
     u->phase = b->phase;
     u->pkey_lo = b->pkey_lo;
     u->pkey_hi = b->pkey_hi;
@@ -504,12 +528,12 @@ void make_move_c(Board *b, u32 m)
     b->key_hi ^= z_side_hi;
     if (us == BLACK)
         b->fullmove++;
-    b->ply++;
+    NEXT_PLY(b);
 }
 
 void unmake_move_c(Board *b)
 {
-    Undo *u = &b->hist[--b->ply];
+    const Undo *u = (LAST_PLY(b), UNDO_HERE(b));
     u32 m = u->move;
     int from = M_FROM(m), to = M_TO(m), flags = M_FLAGS(m);
     int us;
@@ -539,8 +563,10 @@ void unmake_move_c(Board *b)
     else if (u->captured != EMPTY)
         put_back(b, to, u->captured, u->capslot);
 
+#if !WILLI_LATE_SUMS
     b->psq_mg = u->psq_mg;
     b->psq_eg = u->psq_eg;
+#endif
     b->phase = u->phase;
     b->pkey_lo = u->pkey_lo;
     b->pkey_hi = u->pkey_hi;
@@ -645,6 +671,9 @@ int check_board(const Board *b)
         lo = hi = 0;
         for (p = 0; p < 16; p++)
             count[p] = 0;
+#if WILLI_LATE_SUMS
+        count[0] = PLY_UNDO_AT(b->ply);     /* UNDO_AT */
+#endif
         for (s = 0; s < 128; s++)
             if (!OFFBOARD(s) && (p = SQUARES(b)[s]) != EMPTY) {
                 mg += piece_sq[p][s].mg;
@@ -658,7 +687,18 @@ int check_board(const Board *b)
                 if (KIND(p) == ROOK)
                     rf[COLOUR(p)] += (u32)1 << (4 * FILE_OF(s));
             }
-        if (mg != b->psq_mg || eg != b->psq_eg || phase != b->phase)
+#if WILLI_LATE_SUMS
+        {
+            int hand_mg, hand_eg;
+            hand_sums(b, &hand_mg, &hand_eg);
+            if (mg != hand_mg || eg != hand_eg)
+                return 5;
+        }
+#else
+        if (mg != b->psq_mg || eg != b->psq_eg)
+            return 5;
+#endif
+        if (phase != b->phase)
             return 5;
         for (p = 0; p < 16; p++)
             if (count[p] != b->count[p])
@@ -680,7 +720,7 @@ int check_board(const Board *b)
  */
 void make_null(Board *b)
 {
-    Undo *u = &b->hist[b->ply];
+    Undo *u = UNDO_HERE(b);
     u->move = 0;
     u->captured = EMPTY;
     u->castle = b->castle;
@@ -697,12 +737,12 @@ void make_null(Board *b)
     b->side ^= 1;
     b->key_lo ^= z_side_lo;
     b->key_hi ^= z_side_hi;
-    b->ply++;
+    NEXT_PLY(b);
 }
 
 void unmake_null(Board *b)
 {
-    Undo *u = &b->hist[--b->ply];
+    const Undo *u = (LAST_PLY(b), UNDO_HERE(b));
     b->side ^= 1;
     b->ep = u->ep;
     b->fifty = u->fifty;
@@ -724,9 +764,11 @@ int in_check(const Board *b)
 int is_repetition(const Board *b)
 {
     int i, stop = b->ply - b->fifty;
+    if (b->fifty < 4)               /* two plies ago the side to move had not made its last move: at the earliest four */
+        return 0;
     if (stop < 0)
         stop = 0;
-    for (i = b->ply - 2; i >= stop; i -= 2)
+    for (i = b->ply - 4; i >= stop; i -= 2)
         if (b->hist[i].key_lo == b->key_lo && b->hist[i].key_hi == b->key_hi)
             return 1;
     return 0;

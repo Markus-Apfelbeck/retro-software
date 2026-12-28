@@ -200,7 +200,7 @@ static void keys(void)
     p.title = text(TXT_KEYS);
     for (i = 0; i < 11; i++)
         p.label[i + (i > 2)] = text(TXT_HELP_1 + i);
-    sprintf(about, text(TXT_ABOUT_1), RELEASE, ENGINE);
+    sprintf(about, text(TXT_ABOUT_1), release_name, engine_name);
     p.label[13] = about;
     p.label[14] = text(TXT_ABOUT_2);
     p.label[15] = text(TXT_ABOUT_3);
@@ -223,7 +223,7 @@ int menu_choose(const MenuState *m, int *row, char line[40])
     static const char *const commands[ROWS] = { "new white", "new black", "new two", "back", "go", 0, 0, 0, 0, 0, 0, 0, 0, "flip", 0, "quit", 0 };
     static const unsigned char levels[] = { 5, 10, 15, 30, 60, 180 };
     static const char *const often[] = { "off", "sometimes", "often" };
-    static char seconds[8];
+    static char seconds[24];
     Panel p;
     View here;
     char words[2][2 * FRONT_LONGEST];
@@ -238,7 +238,7 @@ int menu_choose(const MenuState *m, int *row, char line[40])
         p.chosen = *row;
         for (i = 0; i < ROWS; i++)
             p.label[i] = text(labels[i]);
-        sprintf(seconds, "%ld", m->seconds);
+        sprintf(seconds, m->average ? text(TXT_ON_AVERAGE) : "%ld", m->seconds);
         p.value[LEVEL] = m->seconds ? seconds : "-";
         p.value[PONDER] = text(m->ponder ? TXT_ON : TXT_OFF);
         p.value[GAMBITS] = text(m->gambits == 0 ? TXT_OFF : m->gambits == 1 ? TXT_SOMETIMES : TXT_OFTEN);

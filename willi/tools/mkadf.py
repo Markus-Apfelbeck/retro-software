@@ -2,6 +2,8 @@
 """mkadf: a bootable 880 KB Amiga floppy image (ADF) with the original file system (OFS).
 
   python3 tools/mkadf.py OUT.adf VOLUME DISKPATH=HOSTFILE ...      e.g. c/willi=build/willi
+  python3 tools/mkadf.py --boot=FILE:DISKPATH,... OUT.adf ...      with a boot block of the caller's, 1,024 bytes; its last
+                                                                   longs become the numbers of the files' header blocks
 
 Each DISKPATH is a file's place on the disk ("s/startup-sequence"); its directories are made.
 The image is reproducible: every date on it is DATE (below), every free byte zero, so the same
@@ -180,7 +182,7 @@ class Disk:
             put_long(b, 126, tables[t + 1] if t + 1 < len(tables) else 0)
             put_long(b, 127, ST_FILE)
 
-    def finish(self):
+    def finish(self, boot_block=None, named=()):
         # the hash tables and chains of every directory, the root's last
         for dblk, entries in self.headers.items():
             chains = {}
@@ -216,10 +218,16 @@ class Disk:
                 v, = struct.unpack_from(">I", bm, i * 4)
                 put_long(bm, i, v | (1 << (bit % 32)))
         block_checksum(bm, 0)
-        boot = bytearray(1024)
+        boot = bytearray(boot_block or 1024)
         boot[0:4] = b"DOS\0"
+        put_long(boot, 1, 0)
         put_long(boot, 2, ROOT)
-        boot[12:12 + len(BOOT_CODE)] = BOOT_CODE
+        if boot_block:
+            for i, path in enumerate(named):
+                directory, name = os.path.split(path)
+                put_long(boot, 256 - len(named) + i, self.headers[self.dirs[directory]][name])
+        else:
+            boot[12:12 + len(BOOT_CODE)] = BOOT_CODE
         struct.pack_into(">I", boot, 4, boot_checksum(bytes(boot)))
         self.blocks[0], self.blocks[1] = boot[:512], boot[512:]
         return b"".join(bytes(b) for b in self.blocks)
@@ -269,6 +277,14 @@ def read_adf(image):
 
 
 def main(argv):
+    boot, named = None, []
+    if len(argv) > 1 and argv[1].startswith("--boot="):
+        file, _, paths = argv.pop(1)[7:].rpartition(":")
+        with open(file, "rb") as f:
+            boot = f.read()
+        named = paths.split(",")
+        if len(boot) != 1024 or any(boot[1024 - 4 * len(named):]):
+            raise SystemExit("mkadf: a boot block has 1,024 bytes, the last free for the files' numbers")
     if len(argv) < 4:
         raise SystemExit(__doc__.split("\n\n")[1])
     disk = Disk(argv[2])
@@ -279,7 +295,7 @@ def main(argv):
             data = f.read()
         disk.add_file(path, data)
         want[path] = data
-    image = disk.finish()
+    image = disk.finish(boot, named)
     if {p.lower(): d for p, d in read_adf(image).items()} != {p.lower(): d for p, d in want.items()}:
         raise SystemExit("mkadf: the image does not read back as written")
     with open(argv[1], "wb") as f:

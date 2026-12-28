@@ -37,6 +37,7 @@
 #include "book.h"
 #ifdef WILLI_AMIGA
 #include "amigaos.h"
+#include "bare.h"
 #elif !defined(WILLI_BOOK_LINKED)
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,15 +133,27 @@ void book_close(void)
 typedef long File;
 static File file_open(const char *path)
 {
+    if (amiga_bare)
+        return bare_file(amiga_bare->key[2]);   /* the disk has one book */
     return (long)amiga_call(amiga_dosbase, DOS_OPEN, 0, (long)path, MODE_OLDFILE, 0, 0, 0, 0, 0);
 }
-static void file_close(File f) { amiga_call(amiga_dosbase, DOS_CLOSE, 0, f, 0, 0, 0, 0, 0, 0); }
-static long file_read(File f, unsigned char *to, long n) { return amiga_read(f, to, n); }
+static void file_close(File f)
+{
+    if (amiga_bare)
+        bare_file_end();
+    else
+        amiga_call(amiga_dosbase, DOS_CLOSE, 0, f, 0, 0, 0, 0, 0, 0);
+}
+static long file_read(File f, unsigned char *to, long n) { return amiga_bare ? bare_read(to, n) : amiga_read(f, to, n); }
 static unsigned char *room_take(long n) { return (unsigned char *)amiga_allocmem((unsigned long)n, MEMF_PUBLIC); }
 static void room_give(unsigned char *p, long n) { amiga_freemem((unsigned long)p, (unsigned long)n); }
 static long questions(long window)
 {
-    long *at = (long *)(amiga_call(amiga_sysbase, FIND_TASK, 0, 0, 0, 0, 0, 0, 0, 0) + PROCESS_WINDOW), was = *at;
+    long *at, was;
+    if (amiga_bare)
+        return 0;
+    at = (long *)(amiga_call(amiga_sysbase, FIND_TASK, 0, 0, 0, 0, 0, 0, 0, 0) + PROCESS_WINDOW);
+    was = *at;
     *at = window;
     return was;
 }
