@@ -15,10 +15,13 @@
  * mended, and the read would then wait for a line that never comes; without the read the worst is a prompt that
  * answers old moves with "unknown command".
  *
+ * On a machine without AmigaDOS (bare.c) the picture is the block that the intro has made, and keys, clicks and ticks come from there.
+ *
  * Our own code, MIT licence.
  */
 #include <string.h>
 #include "amigaos.h"
+#include "bare.h"
 #include "view.h"
 #include "sound.h"
 
@@ -126,6 +129,15 @@ static void find_intro(void)
     }
 }
 
+static void bare_picture(void)
+{
+    int i;
+    for (i = 0; i < 4; i++)
+        picture.plane[i] = (UByte *)(amiga_bare->display + (ULong)i * BARE_PLANE);
+    picture.row_bytes = 40;
+    picture.height = bare_rows();
+}
+
 static void close_both(void)
 {
     if (window)
@@ -146,6 +158,15 @@ const Canvas *screen_open(int rows)
     ULong bitmap;
     int i;
 
+    if (amiga_bare) {
+        if (!bare_open(amiga_bare->display, 0))
+            return 0;
+        bare_letters(1);
+        bare_colours(dark, 20);
+        bare_picture();
+        sound_open();
+        return &picture;
+    }
     graphics = call(amiga_sysbase, OpenLibrary, 0, 0, (ULong)"graphics.library");
     intuition = call(amiga_sysbase, OpenLibrary, 0, 0, (ULong)"intuition.library");
     if (!graphics || !intuition) {
@@ -222,6 +243,10 @@ static void take_console_lines(void)
 void screen_close(void)
 {
     sound_close();
+    if (amiga_bare) {
+        bare_close();
+        return;
+    }
     if (intuition) {
         close_both();
         call(amiga_sysbase, CloseLibrary, 0, 0, intuition);
@@ -236,7 +261,7 @@ void screen_close(void)
 /* For every end of the program: the board, or a title picture that no board has taken over, goes. */
 void screen_leave(void)
 {
-    if (!screen) {
+    if (!screen && !amiga_bare) {
         intuition = call(amiga_sysbase, OpenLibrary, 0, 0, (ULong)"intuition.library");
         if (!intuition)
             return;
@@ -256,21 +281,29 @@ void screen_colours(const unsigned short rgb[16])
     all[17] = rgb[INK_RED];
     all[18] = rgb[INK_LINE];
     all[19] = rgb[INK_WHITE];
-    call(graphics, LoadRGB4, 20, screen + SCREEN_VIEWPORT, (ULong)all);
+    if (amiga_bare)
+        bare_colours(all, 20);
+    else
+        call(graphics, LoadRGB4, 20, screen + SCREEN_VIEWPORT, (ULong)all);
 }
 
 /* Kickstart 1.3 hands over characters or key numbers, not both: with VANILLAKEY the cursor keys say nothing. */
 void screen_raw_keys(int on)
 {
     static int raw;
-    if (raw != on)
+    if (amiga_bare)
+        bare_letters(!on);
+    else if (raw != on)
         call(intuition, ModifyIDCMP, EVENTS | (on ? RAWKEY : VANILLAKEY), window, 0);
     raw = on;
 }
 
 void screen_field(void)
 {
-    call(graphics, WaitTOF, 0, 0, 0);
+    if (amiga_bare)
+        bare_field();
+    else
+        call(graphics, WaitTOF, 0, 0, 0);
 }
 
 void screen_tune(int on)
@@ -296,16 +329,21 @@ void screen_drawn(const char *line)
 #define OTHER -99
 static int take_message(int *x, int *y)
 {
-    ULong port = *(ULong *)(window + WINDOW_USERPORT), m, class;
+    ULong m, class;
     UWord code;
-    m = call(amiga_sysbase, GetMsg, 0, port, 0);
-    if (!m)
-        return NOTHING;
-    class = *(ULong *)(m + MESSAGE_CLASS);
-    code = *(UWord *)(m + MESSAGE_CODE);
-    *x = *(short *)(m + MESSAGE_MOUSE_X);
-    *y = *(short *)(m + MESSAGE_MOUSE_Y);
-    call(amiga_sysbase, ReplyMsg, 0, 0, m);
+    if (amiga_bare) {
+        if (!bare_take(&class, &code, x, y))
+            return NOTHING;
+    } else {
+        m = call(amiga_sysbase, GetMsg, 0, *(ULong *)(window + WINDOW_USERPORT), 0);
+        if (!m)
+            return NOTHING;
+        class = *(ULong *)(m + MESSAGE_CLASS);
+        code = *(UWord *)(m + MESSAGE_CODE);
+        *x = *(short *)(m + MESSAGE_MOUSE_X);
+        *y = *(short *)(m + MESSAGE_MOUSE_Y);
+        call(amiga_sysbase, ReplyMsg, 0, 0, m);
+    }
     if (class == VANILLAKEY && code) {
         if (keys_typed < CONSOLE_KEEPS) {
             keys_typed++;
@@ -330,7 +368,10 @@ static int take_message(int *x, int *y)
 /* 1: a key has been typed that no one has read yet. The port's list of messages is only looked at. */
 int screen_key_waits(void)
 {
-    ULong m = *(ULong *)(*(ULong *)(window + WINDOW_USERPORT) + PORT_MESSAGES);
+    ULong m;
+    if (amiga_bare)
+        return bare_key_waits();
+    m = *(ULong *)(*(ULong *)(window + WINDOW_USERPORT) + PORT_MESSAGES);
     for (; *(ULong *)m; m = *(ULong *)m)
         if (*(ULong *)(m + MESSAGE_CLASS) & (VANILLAKEY | RAWKEY))
             return 1;
@@ -350,7 +391,9 @@ int screen_wait(int *x, int *y)
         int k = take_message(x, y);
         if (k > OTHER)
             return k;
-        if (k == NOTHING)
+        if (k == NOTHING && amiga_bare)
+            bare_sleep();
+        else if (k == NOTHING)
             call(amiga_sysbase, WaitPort, 0, *(ULong *)(window + WINDOW_USERPORT), 0);
     }
 }

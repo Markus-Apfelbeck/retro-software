@@ -95,6 +95,8 @@ Lqs_quiet:
 	movl d0,d4
 Lqs_al:
 	movl d0,1544(a7)
+	cmpl _search_stack_low,a7
+	jcs Lqs_out
 	movl d0,d7
 	lea (a7),a0
 	jbsr _gen_captures_68k_r

@@ -1,7 +1,7 @@
 /*
  * tt.c -- Willi: the transposition table.[^zob]
  *
- * Buckets of two 16-byte entries. The first slot keeps the deepest result (replaced only by
+ * Buckets of two entries of 16 bytes (12 with WILLI_TT12: tt.h). The first slot keeps the deepest result (replaced only by
  * an equal or deeper one, or by any result of a newer search); the second is always
  * replaced. This two-level scheme keeps expensive results while recent shallow ones still
  * find a place.[^repl] Index: the low half of the key; check: the high half, so a probe
@@ -36,8 +36,8 @@ int tt_init_kb(long kilobytes)
     u32 buckets = 1;
     if (tt_table)
         free(tt_table);
-    /* the largest power of two of 32-byte buckets that fits */
-    while ((u32)buckets * 2u * 32u <= (u32)kilobytes * 1024u)
+    /* the largest power of two of buckets that fits */
+    while ((u32)buckets * 2u * 2u * (u32)sizeof(TTEntry) <= (u32)kilobytes * 1024u)
         buckets *= 2;
     tt_table = (TTEntry *)malloc((size_t)buckets * 2 * sizeof(TTEntry));
     if (!tt_table)
@@ -55,7 +55,7 @@ void tt_clear(void)
 
 void tt_new_search(void)
 {
-    tt_age = (tt_age + 1) & 63;
+    tt_age = TT_NEXT_AGE(tt_age);
 }
 
 static int to_tt(int score, int ply)
@@ -77,12 +77,12 @@ int tt_probe(const Board *b, int ply, TTHit *hit)
     TTEntry *e = &tt_table[(b->key_lo & tt_mask) * 2];
     int i;
     for (i = 0; i < 2; i++, e++)
-        if (e->check == b->key_hi && e->bound) {
-            hit->move = e->move;
+        if (e->check == b->key_hi && E_BOUND(e)) {
+            hit->move = E_MOVE(e);
             hit->score = from_tt(e->score, ply);
             hit->eval = e->eval;
-            hit->depth = e->depth;
-            hit->bound = e->bound;
+            hit->depth = E_DEPTH(e);
+            hit->bound = E_BOUND(e);
             return 1;
         }
     return 0;
@@ -160,15 +160,21 @@ static void put_entry(TTEntry *slot, const Board *b, int ply, u32 move, int scor
     if (noting)
         note(slot);
 #endif
-    if (move == 0 && slot->check == b->key_hi && slot->bound)
-        move = slot->move;          /* keep a known best move when this result has none */
+    if (move == 0 && slot->check == b->key_hi && E_BOUND(slot))
+        move = E_MOVE(slot);          /* keep a known best move when this result has none */
     slot->check = b->key_hi;
+#if WILLI_TT12
+    slot->what = (u32)depth << 26 | (u32)bound << 24 | (u32)tt_age << 16 | move;
+    slot->score = (short)to_tt(score, ply);
+    slot->eval = (short)eval;
+#else
     slot->move = move;
     slot->score = (short)to_tt(score, ply);
     slot->eval = (short)eval;
     slot->depth = (unsigned char)depth;
     slot->bound = (unsigned char)bound;
     slot->age = (unsigned char)tt_age;
+#endif
 }
 
 void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth, int bound)
@@ -176,16 +182,20 @@ void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth,
     TTEntry *e = &tt_table[(b->key_lo & tt_mask) * 2];
     if (depth < 0)
         depth = 0;
-    if (e[0].check == b->key_hi && e[0].bound) {
+#if WILLI_TT12
+    if (depth > TT_DEEPEST)
+        depth = TT_DEEPEST;
+#endif
+    if (e[0].check == b->key_hi && E_BOUND(&e[0])) {
         /* Same position in the deep slot: replace unless a deeper result of this search
          * would give way to a shallow bound; that one goes to the always-replace slot. */
-        if (depth >= e[0].depth || e[0].age != tt_age || bound == TT_EXACT)
+        if (depth >= E_DEPTH(&e[0]) || E_AGE(&e[0]) != tt_age || bound == TT_EXACT)
             put_entry(&e[0], b, ply, move, score, eval, depth, bound);
         else
             put_entry(&e[1], b, ply, move, score, eval, depth, bound);
-    } else if (e[1].check == b->key_hi && e[1].bound) {
+    } else if (e[1].check == b->key_hi && E_BOUND(&e[1])) {
         put_entry(&e[1], b, ply, move, score, eval, depth, bound);
-    } else if (e[0].age != tt_age || depth >= e[0].depth) {
+    } else if (E_AGE(&e[0]) != tt_age || depth >= E_DEPTH(&e[0])) {
         e[1] = e[0];                /* the displaced deep entry keeps a second chance */
         put_entry(&e[0], b, ply, move, score, eval, depth, bound);
     } else {
@@ -202,13 +212,13 @@ void tt_store(const Board *b, int ply, u32 move, int score, int eval, int depth,
 void tt_store_q(const Board *b, int ply, u32 move, int score, int eval, int bound)
 {
     TTEntry *e = &tt_table[(b->key_lo & tt_mask) * 2];
-    if (e[0].check == b->key_hi && e[0].bound) {
-        if (e[0].depth == 0 || e[0].age != tt_age)
+    if (e[0].check == b->key_hi && E_BOUND(&e[0])) {
+        if (E_DEPTH(&e[0]) == 0 || E_AGE(&e[0]) != tt_age)
             put_entry(&e[0], b, ply, move, score, eval, 0, bound);
-    } else if (e[1].check == b->key_hi && e[1].bound) {
-        if (e[1].depth == 0 || e[1].age != tt_age)
+    } else if (e[1].check == b->key_hi && E_BOUND(&e[1])) {
+        if (E_DEPTH(&e[1]) == 0 || E_AGE(&e[1]) != tt_age)
             put_entry(&e[1], b, ply, move, score, eval, 0, bound);
-    } else if (!e[0].bound || e[0].age != tt_age) {
+    } else if (!E_BOUND(&e[0]) || E_AGE(&e[0]) != tt_age) {
         put_entry(&e[0], b, ply, move, score, eval, 0, bound);
     } else {
         put_entry(&e[1], b, ply, move, score, eval, 0, bound);
@@ -220,7 +230,7 @@ int tt_hashfull(void)
 {
     u32 i, n = 0, lim = tt_mask + 1 < 500 ? tt_mask + 1 : 500;
     for (i = 0; i < lim * 2; i++)
-        if (tt_table[i].bound && tt_table[i].age == tt_age)
+        if (E_BOUND(&tt_table[i]) && E_AGE(&tt_table[i]) == tt_age)
             n++;
     return (int)(n * 1000 / (lim * 2));
 }

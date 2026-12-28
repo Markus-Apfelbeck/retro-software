@@ -11,6 +11,163 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## Willi V NNUE 96, CalcSim Chess Amiga 2027 RC1, 28 Dec 2026
+
+A release candidate, made and tested for the Amiga 500. The engine is called Willi V for short; the disk of its match bore the name Willi V alone.
+
+- **A network with 96 sums for each side** instead of 64 (`c/net_weights.h`), with a tail at both ends of each output curve. It was trained from nothing on 12,451,976 positions from games of Simon and Willi against themselves, scored by Stockfish 19 (`NOTICE`, section 6); the numbers of its output were then fitted on 202,500 pairs of games of the engine against itself. In self-play the fitted output scored 2,103 of 4,000 points against the same network before the fit, 52.57 %; that match ended early at its upper bound, which flatters the size.
+- **A table of 192 KB with entries of 12 bytes** (`WILLI_TT12`, `c/tt.h`): as many entries as 256 KB hold at 16 bytes. The network's further tables take the room.
+- **A guard on the network's total.** The 68000 adds it in 16 bits. If it stands at 16,384 or more either way, halfway or at the end, it is added again in 32 bits and held to the word (`net_total()`, `m68k/gen/net000.py`). The generator works out for every network that no total can pass unseen, and refuses one that breaks this. It costs 0.15 % of the clocks in middle games and 0.13 % in end games; every tested position that stays within the word has the same value as before.
+- **The quiescence search asks for the stack's floor,** as the main search does. Without it a long row of captures below the deepest search node could have written beyond the stack. It was never seen to happen. Where the floor is not reached, every node and move is as before.
+- **A known weakness:** a queen against a lone knight or bishop is often not won. From 100 won positions, against the best defence and at 9,900 nodes a move, Willi V won 24, Willi IV.4 NN64 41 and 2026.11 33 (`README.md`, "Known weaknesses").
+- **Clocks a node:** 12,857 in middle games and 11,009 in end games (Willi IV.4 NN64: 11,157 and 9,676), on 60 positions.
+- **Matches:** **56.15 %** (+455 =213 -332) [53.4, 58.9] in 1,000 games, registered before the first game. Under these conditions Willi V was the stronger program: the whole 95 % interval, in brackets, is above 50 %. The games were played with the match disk (sha256 `56962bdf853795130f6be6d0c69da6c76afa65980a6e3f9532edd78a3305bb7e`). It is the same program byte for byte as the released disk (sha256 `747af3b2b9ff96cd0969cf7b85e4cbcad612baec1b7c46330141e4e0999ac504`), except for its name and the title picture that shows it, and the packing and the block checksums that follow from them. The match ran on the project's emulated Amiga 500 (Kickstart 1.3, 1 MB). Quirkafleeg played at its level of 15 seconds a move, CalcSim Chess at 15 seconds a move on average, one move at most 17.1 seconds by its own clock; by the match's clock CalcSim Chess took 14.23 seconds a move on average and 17.03 at most, Quirkafleeg 15.32 and 16.41. No opening books, no thinking on the opponent's time. The version was chosen after 800 practice games of two earlier builds against the same challenger, 400 each; they are not counted here. The result holds for this challenger and these conditions only.
+
+## Willi IV.4 NN64, 27 Dec 2026, not released
+
+All of this is in 2027 RC1, too.
+
+- **What Willi IV.4 NN64 changes against Willi IV.3 NN64.** The network's 128 output weights come from a second round of fitting on games (2,152,000 pairs of the engine against itself), with a slope for each of the 128 output curves. And after a null move the check against zugzwang is made only when the side to move has few pieces left, or far from the horizon (`T_NVU`). Together the two brought +9.6 Elo [+6.5, +12.7] in 31,936 games of self-play against Willi IV.3 NN64. By themselves the weights missed a first final (+4.1 [-0.3, +8.5] in 16,000 games) and passed a second on new lines (+4.1 [+1.1, +7.2] in 31,958 games); both finals together give +4.1 [+1.6, +6.6]. The rule by itself had missed its final (+3.8 [-0.6, +8.2] in 16,000 games); it is proven only together with the weights. **It uses more of its time** (`T_TBN` 79, `T_TBL` 61, `T_TBX` 113, `AVERAGE_MS` in `amiga/a500.c`)**:** a move takes 2.6 % more thinking on average. The average of a game still never passes 15 seconds a move, but one move may take up to 17.1 seconds (Willi IV.3 NN64: 16.35). With this clock the whole of Willi IV.4 NN64 scored 52.77 % against Willi IV.3 NN64 with its own clock, +19.3 Elo [+16.2, +22.3], in 31,936 games. With the old clock it was the +9.6 above, so about half of the gain is more time. At the levels of 1, 2, 5 and 10 seconds, 8,000 games each: +3.7 [-3.2, +10.6], +13.7 [+7.1, +20.4], +14.9 [+8.6, +21.3] and +17.3 [+11.1, +23.6]. All of this is self-play in a model of the 68000's speed; it says nothing about other programs.
+- **The counted matches were played by the build before this one.** The counted games against these two versions up to 27 December 2026 were played by Willi IV.3 NN64 (disk `f97d3b07…`), which was not released: 53.80 % [51.1, 56.5] in 1,000 games against Quirkafleeg A500 0.9.4 and 48.12 % [43.8, 52.4] (+146 =93 -161) in 400 games against version 0.9.5; in the second match the interval includes 50 %. Willi IV.4 NN64 scored 48.50 % [44.4, 52.6] in 400 games against version 0.9.5, a test that decided about its further use and is not counted; that interval includes 50 % too. An earlier build of Willi V with the same network scored 56.6 % [52.5, 60.8] (+177 =99 -124, 226.5 points) in 400 practice games against version 0.9.5, on other opening lines. It is not counted either: it decided that this version plays the 1,000 games.
+
+### Willi IV.3 NN64, the build of the counted matches, not released
+
+All of this is in 2027 RC1, too. Willi IV.3 NN64 is Willi IV.2 NN64 with new output weights in its network and five changes of play, three in the time and at the root and two in the pruning (`tests/signatures.json`). All of them hold with the network's
+constants alone (NetMargins): the other versions of the family search as before.
+
+- **A first root move that fails low is the bound for the others** (`T_RFL`, `c/tune.h`): when the move chosen so far comes out worse than expected, the
+  other moves are compared with its new value and not with the old expectation. A better one ends the iteration without another pass over all moves.
+  In self-play +10.9 Elo [+6.6, +15.2] in 16,000 games on lines made for this test, its length fixed before the first game.
+- **Time for a move** (`T_TBN`, `T_TBL`, `T_TBC`, `T_TBD`): a search ends earlier when its last iterations kept the same move, and goes on longer when the
+  last one changed it or its score fell. 2026.11 had this rule only behind the command `average on`; now it is on from the start, with new
+  values. In self-play these gain +6.7 Elo [+2.5, +11.0] over the old ones in 16,000 games, both sides with the average; they use 95.3 % of the level against
+  92.6 %, so a part of the gain is the time.
+- **A stopped iteration plays the move that it has already found better** (`T_PRN`): each later root move is first asked only whether it is better than the
+  best so far, and searched again for its value if it is. When the time ran out in that second search the older move was played. The answer to the first
+  question is known by then, at the iteration's full depth, so the new move is played now. The first iteration, which has no finished one before it, stays as it
+  was. In self-play +25.8 Elo [+21.7, +30.0] in 16,000 games.
+- **Reverse futility asks for no man in danger** (`T_RFPE` 0): a position far enough above beta is given up near the horizon by its evaluation. Until now the value of
+  the most valuable man under attack was taken from it first, which costs clocks at every such node. Without that question the search is faster and prunes more.
+  In self-play +12.7 Elo [+8.3, +17.1] in 16,000 games at equal time, the saved clocks counted.
+- **A move that threatens a man is searched at full depth** (`T_TMR`): late quiet moves are searched less deep. One whose man now attacks a dearer man, or one
+  that nobody defends, no longer is. The question is asked only of a move that would be reduced, and has its own routine on the 68000 (`m68k/68000-late/search.s`).
+  In self-play +10.4 Elo [+6.1, +14.8] in 16,000 games at equal time, the clocks of the question counted.
+- **The network's 128 output weights are fitted on games** (`c/net_weights.h`, `tools/net_fit.py`): in 847,000 pairs of games the engine played against itself
+  with all these weights shifted a little one way on one side and the other way on the other. Which shifts won more says how to move each weight. The
+  rest of the network is that of 2026.11. In self-play +11.9 Elo [+7.6, +16.3] in 16,000 games on new lines.
+  No scores of positions were used, and the opening lines are Willi's own: ten plies grown at random and kept when Willi's search calls them balanced.
+- **The network's units stand in a new order** (`tools/net_order.py`): those that are silent in nearly every middle game position come first, and the 68000 asks
+  four of them at once. No evaluation changes by it.
+- **Together:** against the test version before the last four changes of play and evaluation (`T_PRN`, `T_RFPE`, `T_TMR` and the output weights), at the real clocks of both and so
+  with the speed gained since, +60.3 Elo [+55.8, +64.8] in 16,000 games of self-play (58.59 %). `T_RFL` and the new time setting are on both sides. It is a gain
+  over an earlier state of this version, not over 2026.11, and says nothing about other programs.
+
+- **Limits of the sums:** each hidden sum of the network is one byte, and with extra queens one can leave it. With two or more queens on one side, in rare cases with one, the network's value can be wrong:
+  in made-up positions with up to four queens on the board by up to 315 centipawns, with more queens by up to 691, and in searches from such positions by up to 1,620.
+  In 967,820 values from positions of the program's own games with two or more queens on a side it did not happen.
+
+- **Tried without gain, not used**, each in self-play against the program without it:
+  - A second round of the fit, with 2,152,000 pairs of games and a slope for each of the 128 output curves: +4.1 Elo [-0.3, +8.5] in 16,000 games, not taken then; passed a second final and is in Willi IV.4 NN64 (above).
+  - Networks trained further on scores of positions, thirteen, by different selections and aims: none was better in games, although several foretold the scores better.
+  - Ten constants of the search fitted together on games: -6.2 Elo [-12.2, -0.2] in 8,000 games.
+  - Quiet checks dropped by the late-move count and by futility: -21.3 [-27.4, -15.2]. Reductions one ply earlier: -38.4 [-44.6, -32.2]. No extension for checks:
+    -10.6 [-16.8, -4.5]. Each in 8,000 games.
+  - Castling, forks and developing moves spared by the late-move count: +11.1 [+5.1, +17.1] in a first test of 8,000 games, -1.6 [-6.0, +2.8] in the final of
+    16,000 on new openings. First tests sort the candidates; only the final decides.
+  - A null move's cut-off verified only when the side to move has few men left (`T_NVU`): +3.8 [-0.6, +8.2] in 16,000 games; not taken for Willi IV.3 NN64, passed with the new weights (above).
+
+- **Speed of the programs with the network.** With the options of CalcSim Chess Amiga 500 a node takes 4.8 % fewer clocks in middle games and 4.9 %
+  fewer in end games on the 68000 model, 8 % and 11 % on the 68020 to 68040 models (`docs/MEASUREMENTS.md`, with the share of each step):
+  - `WILLI_LATE_SUMS` (`c/config.h`): the material and piece-square sums of the hand-set evaluation are counted when that evaluation is asked, for
+    kings and pawns only or a king alone, and not carried through every move; the board keeps the place of the next undo record.
+  - The pieces under attack are found in one pass outward from the enemy's men (`c/see.c`, `enprise.s`), not by a look along eight lines from each piece.
+  - The king's moves in a list are tested together when the enemy has at most eight men: a table tells for each of them which squares round
+    the king he could reach (`c/movegen.c`, `king_reach[]`, 1,673 bytes; `legalfilt.s`).
+  - `pseudo_legal()` in assembly (`pseudoleg.s`), no search for a repetition before the fourth reversible ply, and on the 68000 the memo of recent
+    evaluations also for the hand-set ones.
+- **Speed on the 68000, second part.** The same program takes another 14.0 % fewer clocks a node in middle games and 17.5 % fewer in end games on the
+  68000 model (15,702 to 13,497 and 13,798 to 11,389), for the same nodes. Measured for the 68000 only.
+  - `search()` below the root is written in assembly (`m68k/68000-late/search.s`), and the C function stays as its reference.
+  - A quiet move that futility pruning would drop leaves the list before it is tested, scored and sorted (`gen_undropped()`, in every build).
+  - The quiet moves are made, tested and scored in one pass (`genquiet.s`), the moves out of check from the squares that end the check (`evasions.s`).
+  - The network's evaluation goes straight through for a plain move after an evaluated position (`68000-late/net.s`).
+- **Speed on the 68000, third part.** Another 5.3 % fewer clocks a node in middle games and 3.7 % fewer in end games on the 68000 model (13,497 to 12,780
+  and 11,389 to 10,964), for the same nodes. The search takes the captures of a node one by one, with the exchange and the legality asked for a move when
+  its turn comes; the best move of a list is picked without moving the others; and one sort by one key puts the quiet moves in order.
+- **Speed on the 68000, fourth part.** Another 2.8 % fewer clocks a node in middle games and 7.8 % fewer in end games (12,780 to 12,421 and 10,964 to
+  10,106), for the same nodes: the evasions of both searches, the king's steps, killers, countermove and history in assembly, and a quiescence with the
+  search's state by name. Where one side is far ahead at the root, the search leaves the network out. The four parts together: from 16,500 to 12,421 in
+  middle games and from 14,503 to 10,106 in end games, about 25 % and 30 %.
+- **Speed on the 68000, fifth part.** The nodes of the quiescence look into the table, and ask the network, before the move that leads to them is made. Most of
+  them end there, and their move is then neither made nor taken back. Another 1.7 % fewer clocks a node in middle games and 0.8 % fewer in end games
+  (11,628 to 11,423 and 9,811 to 9,736), for the same nodes.
+- **Other machines.** On an Amiga 4000 with the AROS ROM the disk halted the machine at the start: that ROM leaves the address of the last byte of
+  chip memory at 0, and the title took its picture's place from it. It asks for any chip memory there now. The boot block and the title also
+  empty the processor's caches after the program has come from the disk, which a 68040 or an accelerator card may need
+  (`tests/m68k/loadtest.c`). Tested in emulation.
+- **The time a move is an average** in CalcSim Chess Amiga 500. What a search leaves of its level is kept for later moves; all searches of a game together
+  never take more than the level times their number, and no move takes more than 17.1 s (Willi IV.3 NN64: 16.35 s) at the level of 15 s (`T_TBX`, `c/tune.h`). `average off`
+  brings the strict limit for every move back.
+- **The menu:** the value "15 on average", new in this version, was copied into a place of 12 characters, so it ran into the place of the next row, and three rows were
+  drawn again and again and flickered. The place has 20 characters now, and a row is drawn when it changes. No released program has this error: the longest value there
+  is "sometimes".
+- **An error of this version's own assembly repaired:** a step of the king off the board was taken for a capture when the search came with a data register
+  whose upper half was not zero (`evasions.s`). The board was then damaged after the search. No released program has this error.
+- **After a stop** the 68000's quiescence only counts its node, as the C does. It had searched on for one to four nodes and now and then stored one more entry, a true
+  one, in the table; board and move were right. `tests/m68k/replay.py` compares every node, move, value and table through whole games, and `stop.py --late` late in games.
+- **A net under the search:** the program compares the board with a copy after every search and asks whether the move is legal. If not, it says so,
+  puts the position back and searches again. The tests set the error off on purpose, and no other game has needed it.
+- **Tests:** `tests/m68k/dirty.c` calls every 68000 routine that has a C entry with six patterns in the registers and asks for the same answer, the same lists,
+  the caller's registers and the same board. It was written after a fault of the new `evasions.s`, never released: half of a register was loaded, and with
+  one bit left in the other half a king in check could step off the board. The 60 positions and the signatures had not met it; a whole game did. Built as the
+  A500 program is, with its options as constants, and with positions whose search runs without the network.
+- `tests/en_prise.c` compares both passes with the plain question on random games and boards. `tests/m68k/evaltest.c` calls the evaluation
+  with dirty scratch registers: an index taken for a long word had passed every other test, because the C hands on clean registers most of the time.
+  `tests/m68k/integrity.py` asks a separate program what a search has left of the board, `garbage.py` runs the search with rubbish in every register that a
+  routine may not rely on, and `stop.py` (not in `build.sh`) breaks searches off at any point.
+  `tests/m68k/gametest.c` plays through a whole game with the routines alone and looks at the board and the move after each of its 155 searches.
+  `tests/m68k/rare.c` searches 162 positions that no game brings, each on empty and on used tables, in C and with the routines alone: thirty with one side far ahead, a king alone,
+  kings and pawns, promotions, en passant, castling, double checks and the last moves before the fifty-move rule.
+- **Long runs on the finished program of Willi IV.3 NN64**, not in `build.sh`: after each of 8,183,023 searches the board and the network's sums were as before the search. In 6,315 further
+  searches, and in 412 long ones, nodes, moves, scores and every table were those of the C reference. The same with Willi IV.4 NN64 in 412 long searches of 8,248,604 nodes. In 4,196 searches of it that were
+  stopped at the root, no move from an unfinished search was played.
+
+## Willi IV.2 NN64, an earlier test build, not released
+
+The build had the engine Willi IV.2 NN64: Willi IV.1 NN64 with BarePawns, a change
+of play in one kind of ending, and with less time spent on the network. Its disk was never published; 2027 RC1 contains all of it. The bench signatures are those of Willi IV.1 NN64.
+
+- **Against 2026.11 in self-play:** +11.9 Elo [+5.7, +18.1] in 8,000 games (+2859 =2556 -2585) at 74 million modelled 68000 clocks a move for both, on 4,000
+  opening lines with both colours, registered before the first game and read once. The match measures BarePawns and the faster network code together and cannot tell their shares
+  apart. 88 of the 4,000 lines, or the position a half-move before their end, also occur in the material the network of both sides was trained on, 71 of them without the
+  games of the first training; without the 88 it is +12.2 Elo [+5.9, +18.4]. The registration had named fewer sources for this check than there are. This is a gain over the
+  version before in games between the two; it is not a rating gain against other programs.
+- **Against Quirkafleeg A500 0.9:** 84.6 % (+627 =99 -74) [82.3, 86.8] in 800 games with the candidate's disk, 15 s a move, on the project's emulated Amiga 500 with Kickstart 1.3,
+  books, thinking on the opponent's time, gambits and the average time off. 2026.10 had 82.6 % and 2026.11 81.2 %, each in 800 games on other lines, so the three can be
+  compared only roughly. All three are against version 0.9 and say nothing about Quirkafleeg A500 0.9.4, published on 26 December 2026.
+
+- **Pawns against a king alone** (option BarePawns, on in CalcSim Chess Amiga 500): the hand-set evaluation, which judges positions without
+  pieces, valued a pawn about to promote above the queen it becomes, so the promotion waited. With kings and pawns only and one king alone
+  its value is now halved. In 1,438 endings with a safe pawn on the seventh, at 4,590 nodes a move, 2026.11 drew 6 by the fifty-move rule; with the
+  change none is drawn, and 1,434 pawns promote at once (2026.11: 362). In self-play it neither gains nor loses for certain: -0.5 Elo
+  [-1.8, +0.8] in 4,000 games, registered before the first game with the rule that the interval must stay above -3. The bench positions do not see
+  the change; `tests/endings.py` plays the six endings.
+- **Tried and left out:** a bonus for the winning king's nearness to a king alone when pieces are on the board. At 4,590 nodes a move 2026.11 draws 9 of 600
+  such endings with two bishops, 1 of 600 with a queen and none of 600 with a rook; with the bonus (and BarePawns) it was 6, 0 and 0. In self-play it brought
+  +0.2 Elo [-1.4, +1.7] in 4,000 games. So small an effect does not justify the code, and these few endings stay drawn.
+- **It starts on the AROS ROM of the Amiga 500**, with the drawn board, the sounds, the opening book and the table of 256 KB, 28 s after power-on. AmigaDOS takes so
+  much memory there that the game does not fit beside it. So the boot block (`amiga/boot.c`) knows this ROM and starts the title itself, and the
+  program shows its picture, takes keys and mouse and reads the book without AmigaDOS (`amiga/bare.c`). There is no prompt behind the game: `quit`
+  starts the machine again. The same search takes 4 % longer there than on Kickstart 1.3. The start on the two Kickstarts is as before. On an Amiga 4000 with the
+  AROS ROM the disk of Willi IV.2 NN64 did not start; that of 2027 RC1 does ("Other machines" above).
+- **Memory:** the network's rows stand in memory once. The table has its 256 KB with two disk drives as well, on all three ROMs.
+- **The network on the 68020, 68030 and 68040** (same nodes): its last step and its output are one assembly pass (`m68k/gen/net020.py`), each new sum giving its
+  products from the register it was made in. On the cost models of `tools/m68k-run` a node takes 30 to 34 % fewer clocks on the 68020, 31 to 35 % on the
+  68030 and 37 to 41 % on the 68040 (`docs/MEASUREMENTS.md`); no real machine has run it. No released program for these processors has the network yet.
+  The programs for the Amiga 500, the X68000 and the Falcon keep every byte.
+- `tools/uci_options.py` sets an engine's options from python-chess line by line and checks them against the lines sent. The library's own
+  configure() keeps back every option that equals the announced default, also when Profile has changed it since.
+
 ## Willi IV.1 NN64, CalcSim Chess Amiga 500 2026.11, 25 Dec 2026
 
 CalcSim Chess Amiga 500 2026.11 (`amiga/images/calcsim-chess-a500-2026.11.adf`) has the engine Willi IV.1 NN64: Willi IV NN64 with a new
@@ -165,7 +322,7 @@ light), the DS90's program and Willi I search as before, node for node.
 - **Against another program:** Stockfish 11, held to 12,000 nodes a move to bring the scores near one
   half. Over the same 1,000 openings with both colours Willi III.3 scored 867 of 2,000 and Willi III.2
   711 of 2,000 at the budgets above: a difference of **+56.9 Elo [+37.8, +76.4]**, less than half of the
-  self-play figure. Registered before the first game. It holds for this one opponent at these node odds;
+  self-play figure. Registered before the first game. It holds for this one challenger at these node odds;
   it is no rating and no comparison with Stockfish at equal time.
 - **Mate and tactics suites** at the same budgets: of 1,500 forced mates in 2 to 6 moves Willi III.3
   keeps 1,486 and Willi III.2 1,482 (p = 0.42). Of 1,731 tactical positions
