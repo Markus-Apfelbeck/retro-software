@@ -104,6 +104,24 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The Amiga's start files, in a Debian 13: its cross compiler is the one that built the published files, so they have to come
+  # out byte for byte.
+  amiga:
+    name: amiga
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: GNU binutils and gcc for m68k
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev gcc-m68k-linux-gnu binutils-m68k-linux-gnu > /dev/null
+          m68k-linux-gnu-as --version | head -1
+          m68k-linux-gnu-gcc --version | head -1
+      - name: build and compare
+        run: AMIGA_REQUIRE_SAME=1 sh amiga/build.sh
+
   # Karl's Windows program on a Windows of today, which still runs 32-bit programs: the signatures and the UCI dialogue.
   # Windows NT 4.0 itself is not tested here.
   karl-windows:
