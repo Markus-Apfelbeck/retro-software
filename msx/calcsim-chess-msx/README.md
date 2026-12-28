@@ -1,9 +1,17 @@
-# CalcSim Chess MSX – 2026.9
+# CalcSim Chess MSX – 2027 RC1
 
 A chess program for the MSX2, the MSX2+ and the MSX turbo R, written in Z80 assembly in December 2026. One program
 serves every machine, on a 720 KB disk, on a ROM cartridge or as a single file to BLOAD. On a turbo R the same
 engine code runs on the R800 at 7.16 MHz, chosen by the program at start, or on the Z80 at 3.58 MHz, and F10
-switches between them during a game. This folder holds the source of release **2026.9** of 28 Dec 2026.
+switches between them during a game. This folder holds the source of **2027 RC1**, a release candidate; the last full release is
+**2026.9** of 28 Dec 2026.
+
+**2027 RC1: one disk, two strengths.** With 128 KB of mapped RAM or more, the engine is **Xaver V NNUE 32**, with a small neural network, the
+one of 2026.9 (there named Xaver V NN32). With 64 KB it is **Xaver IV**, without a network, and weaker. The help page (F8) names the engine that
+plays. New are levels that take the time of their name, less time in decided games, the network's values in a smaller size at the longer
+levels, and an opening book without 23 wrong moves. **The levels of 1 to 5 s now take less time than before and play weaker for it; anyone who
+wants the old strength takes the next level up.** On a Z80 the shortest level is called 1.7 s, the time that it takes. With 64 KB the clock is that of 2026.9. The figures, and what they do not say, stand in the
+[changelog](CHANGELOG.md).
 
 The engine is **Xaver**, the Z80/R800 engine of CalcSim Chess MSX, derived from the LEO line of CalcSim Chess C64; its
 source lives in `../../xaver/`. Release 2026.9 carries **Xaver V NN32** for machines with 128 KB of mapped RAM or
@@ -295,11 +303,11 @@ are free (22 on the FS-A1GT; not on a 128 KB MSX2 with 4 nor on the FS-A1ST with
   release);
   <https://exhibit.nullo.de/exhibit/msx-rust?software=msx.software.calcsim-chess-msx-2026> opens the exhibit with it
   loaded (Philips NMS 8245, Toshiba HX-34, Panasonic FS-A1WSX, FS-A1ST, FS-A1GT); press Start.
-- **The disk** (`../images/calcsim-chess-msx-2026.9.dsk`, 720 KB): write it to a double-sided disk (or insert the
+- **The disk** (`../images/calcsim-chess-msx-2027-rc1.dsk`, 720 KB): write it to a double-sided disk (or insert the
   image), put it in drive A and switch on. Disk BASIC runs `AUTOEXEC.BAS`, which starts the program. The boot
   sector is deliberately not bootable, so that a turbo R starts its MSX-DOS 2 kernel rather than its DOS 1
   compatibility mode.
-- **The ROM cartridge** (`../images/calcsim-chess-msx-2026.9.rom`, 256 KB; 128 KB up to 2026.8): a MegaROM on the **ASCII 8 KB mapper
+- **The ROM cartridge** (`../images/calcsim-chess-msx-2027-rc1.rom`, 256 KB; 128 KB up to 2026.8): a MegaROM on the **ASCII 8 KB mapper
   (ASCII8)**. Choose that mapper by hand on a flash cartridge or in an emulator; a guess may pick another one.
   - **Starting it:** put it in a cartridge slot and switch on. The program starts at BASIC's first "Ok", so it needs
     no disk drive. On a BIOS without BASIC (C-BIOS) it starts during the BIOS's slot scan. A disk that starts
@@ -311,7 +319,7 @@ are free (22 on the FS-A1GT; not on a 128 KB MSX2 with 4 nor on the FS-A1ST with
     are not read then: the program plays Xaver IV with its book, and the help page says "Network: off, not loaded".
   - **Disk use:** with a drive, saving games and the PGN export work as on the disk; without one they answer
     "No disk drive".
-- **The one-file edition** (`../images/calcsim-chess-msx-2026.9/CHESS.BIN`, 133 KB): copy it to any disk (or
+- **The one-file edition** (`../images/calcsim-chess-msx-2027-rc1/CHESS.BIN`, 133 KB): copy it to any disk (or
   hard disk or SD card under Disk BASIC) **as `CHESS.BIN`**, the name the program reads itself by, and type
   `BLOAD"CHESS.BIN",R` at BASIC's prompt. BLOAD loads the program; the program then reads its engine and data from
   the rest of the same file. It needs Disk BASIC's usual memory (HIMEM at DE67h or above, one or two drives).
@@ -371,7 +379,7 @@ are free (22 on the FS-A1GT; not on a 128 KB MSX2 with 4 nor on the FS-A1ST with
   - F8's help page names the engine that plays, Xaver V NN32 or Xaver IV, and says in its last line at the right whether the network is
     in use ("Network: in use"), or why not ("Network: off, too little RAM" with 64 KB; "Network: off, not loaded"). When only the
     network's files are missing or damaged, Xaver IV plays with its table sets ("Tables: in use"). A saved game's PGN names the engine too.
-  - Saved games (GAME.SAV) keep their format: 2026.3 to 2026.9 load those of 2026.1 and 2026.2, and the older
+  - Saved games (GAME.SAV) keep their format: 2026.3 to 2027 RC1 load those of 2026.1 and 2026.2, and the older
     releases load a game of up to 300 plies from them and refuse a longer one with "Bad save file".
   - On a turbo R, F10 switches between the R800 and the Z80.
 
@@ -433,21 +441,21 @@ machine's measured cost. The row is a measurement in the emulator; real-hardware
 3. generates the program's font, pieces, layout and language tables (`program/tools/`) and assembles
    `program/src/main.asm` three times: the disk edition, the cartridge edition (`-DCART`, with the cartridge's own
    code in `program/src/cart.asm`) and the one-file edition (`-DBINARC`);
-4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2026.9.dsk` (its file times
+4. writes the three media into `build/`: the 720 KB disk image `calcsim-chess-msx-2027-rc1.dsk` (its file times
    fixed by `SOURCE_DATE_EPOCH`: 1798243200, 26 December 2026, 00:00 UTC, the script's
-   default), the cartridge `calcsim-chess-msx-2026.9.rom` (`program/tools/mkrom.py`) and
-   `calcsim-chess-msx-2026.9/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
+   default), the cartridge `calcsim-chess-msx-2027-rc1.rom` (`program/tools/mkrom.py`) and
+   `calcsim-chess-msx-2027-rc1/CHESS.BIN` (`program/tools/mkbin.py`). The cartridge's
    bank layout and CHESS.BIN's member offsets are fixed by the assembly as symbols; the two tools place the files
    from them and refuse any length the program would not read;
 5. checks each image against `../images/SHA256SUMS`.
 
-The build has no dates or paths in it, so it is byte-reproducible: it gives the images of 2026.9,
-sha256 `84e35dba85be44173cf503462449c53613351a996d11cdfbefc1a3c78c9726b4` (disk),
-`8cf0e4bd367dc461e7fdb59d30b7a519948494256d0518264fd8989294370ad3` (cartridge) and
-`745872be094d15eb8c8dff425e980591943cd25cbafbf679ee29fc3a7f8f621e` (CHESS.BIN). Before it writes the language tables
+The build has no dates or paths in it, so it is byte-reproducible: it gives the images of 2027 RC1,
+sha256 `ed134a74c71b721e5ffac959df260efec1211d0c1065be462ba5b243b3c186c6` (disk),
+`2cd1fc1552308f61276a821dbe712f77bc7c3985fdf795e28184dceee461fcde` (cartridge) and
+`9c96ced0b67cbd778233dfbf35d995f04664d536dcc1488816ec18ce237c1045` (CHESS.BIN). Before it writes the language tables
 it measures every status line on the program's font and stops on one wider than the status box, and it stops when
 the help page's heading leaves less than a space before the name line or a help line runs past the page. The images
-of 2026.8 (rebuilt with `XNET=0 sh build.sh`), of 2026.7 revision 2 (rebuilt with `XAVERIV=0 sh build.sh`), of 2026.7's first release (`XAVERIV=0 DKABCL=0`), of 2026.6 revision 2 (`XAVERIV=0 AVGLV=0`), 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made
+of 2026.9, 2026.8, 2026.7 and its revision 2, 2026.6 revision 2, 2026.6 and 2026.5 (rebuilt from the commits that made them, the git log of this folder), 2026.4 (the tag `msx-calcsim-chess-2026.4` rebuilds them) and its revision 2 (rebuilt from the commit that made
 it, the git log of this folder), 2026.1, 2026.2 and 2026.3, its revisions 3 and 5 (disk, cartridge and CHESS.BIN), the cartridge's revision 4
 (`calcsim-chess-msx-2026.3-r4.rom`), 2026.3's first cartridge (`calcsim-chess-msx-2026.3.rom`, which needs MSX-BASIC) and its revision 2
 (`calcsim-chess-msx-2026.3-r2.rom`, which a loader cannot start) stay in `../images/` beside them. Their source is

@@ -6,3 +6,4 @@ not here: no ROM of any machine and no MSX-DOS file; the cartridge holds only th
 imported: 2026.1 on 12 Dec 2026 (pull request #15); 2026.2 on 12 Dec 2026 (pull request #18); 2026.3 on 13 Dec 2026; the cartridge's revision 2 on 15 Dec 2026.
 moved: the engine (engine/) to ../../xaver/engine on 19 Dec 2026, unchanged; every image of this folder rebuilds byte for byte from there.
 2026.9: the network of Xaver V NN32, ../../xaver/engine/data/zx128-net32.zn, is the project's own (its training data and labels: ../../xaver/NOTICE); NETA.BIN and NETB.BIN hold its numbers in the order the engine reads them (../../xaver/engine/tools/netfiles.py), NETR.BIN the routine.
+2027 RC1: the same network, unchanged; ../../xaver/engine/data/book-sound.bin takes the place of book.bin (what was changed: NOTICE, ../../xaver/engine/data/book-wrong.txt).
