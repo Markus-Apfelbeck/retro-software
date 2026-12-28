@@ -9,7 +9,9 @@ games written by revision 3 can be loaded, also from its own disk (tested in bot
   the board (`FPVS`), and a search that ends inside the second search of such a move plays that move (`FRSTP`). 59 bytes more code.
 - **Strength:** 52.63 % of 3,998 games against the engine of the released revision 3 at 10 s a move on average, +18.3 Elo [+9.2, +27.4]: the project's own
   engine against its own engine, in its emulator, registered beforehand. Nothing is claimed about other programs (README, *Playing strength*).
-- **Checked** in the project's emulator, both models: every check of revision 3 was repeated on this disk; all passed but the disk check named next.
+- **Checked** in the project's emulator, both models: the checks of the program were repeated on this disk (whole games, texts, keys,
+  set-up and take-back, finished games, RAM at power-on, disk, planted faults), and those of the engine (26 move counts, 3,670,016 leftover table moves,
+  the search trees on 66 positions). All passed but the disk check named next. Not repeated: the 32 games on each model through the ranking's adapter.
 - **Still open, as in revision 3:** if the disk is out of the drive for less than 0.2 seconds while a game is being written and another disk is put
   in, one record can land on that disk, and the program says "Disk error". 790 disk cases on both models: three on each model fail, the same as
   in revision 3, none is worse. The real drive was not measured. **Never change the disk while the program writes** (calcsim #4670, #4682).
