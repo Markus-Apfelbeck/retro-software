@@ -282,7 +282,7 @@
         IFNDEF FUN0
         DEFINE FUN0 0
         ENDIF
-; FNET: the network's engine (ZX Spectrum 128K). The network gives every value but the dead draws, so the engine's own
+; FNET: the network's engine (ZX Spectrum 128K; MSX with 128 KB and more). The network gives every value but the dead draws, so the engine's own
 ; evaluation is not built, except the mop-up: no SCORE and SCORE2 in MAKE and in the undo record, no passed pawns, no
 ; table sets for the root, no quiet move settled from the scores (FPMK). The record holds MAKE's from, to, flag and mover in their place: the
 ; network reads there which men changed. EVAL has the network's value for White in DE at EVNET (netev.asm; the harness
@@ -716,6 +716,19 @@ PEQH    EQU 2
         IFNDEF FTTOB
         DEFINE FTTOB (XV > 4)           ; 1: GTAB's entries for no piece (types 0, 4) are a RET, not 0 (tables.asm GTAB)
         ENDIF
+; FPVS 3: from the second root move on a move is first searched in the window (RALPHA, RALPHA + 1) and only if it beats RALPHA
+; again in the whole one. Marsland, "A review of game-tree pruning", ICCA Journal 9/1 (1986), 3-19. The numbers 1, 2 and 9
+; were trials on the branch xaver-v/msx-pvs (the tree too; the tree and the root; a control) and are not built here.
+        IFNDEF FPVS
+        DEFINE FPVS 0
+        ENDIF
+        ASSERT (FPVS = 0) || ((FPVS = 3) && FASP)
+; FRSTP: a stop inside the second search of a root move plays that move: the first search has proven it better than the iteration's best one
+; (nine bytes; needs FPVS 3)
+        IFNDEF FRSTP
+        DEFINE FRSTP 0
+        ENDIF
+        ASSERT !FRSTP || (FPVS = 3)
         IFNDEF FTTE
         DEFINE FTTE 0                   ; 1: TTFIND never finds a slot whose depth byte is 0 (tt.asm TTFIND, calcsim #4710)
         ENDIF

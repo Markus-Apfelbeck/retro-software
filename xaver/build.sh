@@ -38,6 +38,13 @@
 #                        and Pasopia PA7010 (CalcSim Chess T100 2026.1 revision 3), 0100h-3FFFh
 #   msxiv    msxiv.bin   MACH 0, XV 5, FRTB 1: Xaver IV for the MSX (CalcSim Chess MSX 2026.8); its table sets (msxiv.img,
 #                        TABLES.BIN) go through ENG_DATA, from a 128 KB mapper up (FSEGB; with -DFSEGB=0 from 256 KB)
+#   msxivs   msxivs.bin  MACH 0, XV 5, FRTB 1 and the speed steps (MSXSPEED below): Xaver IV's moves, scores and nodes in fewer
+#                        cycles; the next CalcSim Chess MSX plays it on machines without 128 KB of mapped RAM
+#   msxn     msxn.bin    MACH 0, XV 5, the speed steps, FPVS 3 (the zero-window search of the root's moves) and the network of 32
+#                        sums a side (FNET 2, data/zx128-net32.zn, the ZX Spectrum 128K's): from 128 KB on. Its files
+#                        msxn.neta, .netb (the network) and .netr (the routine, src/xnet.asm) go through ENG_DATA
+#   msxr     msxr.bin    msxn with FRSTP 1: a stop inside the second search of a root move plays that move (nine bytes): the engine
+#                        of CalcSim Chess MSX 2026.9. Its network files are msxn's
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
 # and the K+P v K bitbase (engine/tools/kpkgen.py -> engine/build/kpk-a.bin, kpk-d.bin), which every machine with the
 # room for it loads. Products: engine/build/<file> and its .sym (not tracked). The machines' own build scripts call
@@ -65,6 +72,16 @@ profile() {
         echo "BUILD FAILED: core.asm $*"; exit 1
     fi
     [ "$f" = core.bin ] || mv build/core.bin "build/$f"
+    case "$*" in *-DMACH=2*) ;; *-DFNET=2*)          # the MSX's network: its routine (xnet.asm), then the three files ENG_DATA takes
+        log=$(cd src && sjasmplus --nologo -DMSX=1 -DNBA=10 -DNBB=11 "-DOUTNAME=\"../build/$b.rt\"" xnet.asm 2>&1)
+        echo "$log" | grep -q "^Errors: 0," || { echo "$log"; rm -f "build/$b.rt"; echo "BUILD FAILED: xnet.asm"; exit 1; }
+        python3 -B tools/netfiles.py data/zx128-net32.zn "build/$b.rt" "build/$b" || exit 1
+        for x in neta netb netr; do
+            want=$(awk -v f="$b.$x" '$2 == f {print $1}' SIGNATURES); got=$(sha "build/$b.$x")
+            [ "$want" = "$got" ] || { echo "engine signature MISMATCH: $b.$x $got (want ${want:-none})"; exit 1; }
+            echo "engine signature OK: $b.$x $got"
+        done;;
+    esac
     case "$*" in *-DNCACH=1*)                       # the network's banks and the value cache's code for bank 7
         mv build/core.b7 "build/$b.b7"
         python3 -B tools/netbanks.py data/zx128-net32.zn "build/$b.net" || exit 1
@@ -95,6 +112,9 @@ profile() {
     esac
 }
 
+# the speed steps of 24 Dec 2026 (core.asm describes each); without FZKP, which only the ZX Spectrum 128K has room for
+MSXSPEED="-DFEVK=1 -DFZKP=0 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -DFPKA=1 -DFRI1=1"
+MSXSPEED="$MSXSPEED -DFDP1=1 -DFABR=1 -DFCKR=1 -DFPK2=1 -DFSOD=1 -DFNXF=1 -DFRI2=1 -DFGNQ=1 -DFRIN=1 -DFSGJ=1 -DFTHM=1 -DFUN0=1"
 # the speed options of 2026.5, each a shorter way to the same tree (core.asm)
 SPEED="-DFEVK=1 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -DFPKA=1 -DFRI1=1 -DFDP1=1 -DFABR=1 -DFCKR=1 -DFPK2=1 -DFSOD=1 -DFNXF=1 -DFRI2=1 -DFGNQ=1 -DFRIN=1 -DFSGJ=1"
 
@@ -121,6 +141,9 @@ profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst
 profile msxiv.bin -DXV=5 -DFRTB=1 --lst=../build/msxiv.lst
+profile msxivs.bin -DXV=5 -DFRTB=1 $MSXSPEED --lst=../build/msxivs.lst
+profile msxn.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41 --lst=../build/msxn.lst
+profile msxr.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41 -DFRSTP=1 --lst=../build/msxr.lst
 # core.bin last: every profile assembles to build/core.bin and is renamed
 profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1

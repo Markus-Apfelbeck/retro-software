@@ -1,5 +1,54 @@
 # Changelog
 
+## 2026.9, 28 Dec 2026: the engine Xaver V NN32, with a neural network from 128 KB on
+
+What a player notices: on a machine with 128 KB of mapped RAM or more the computer plays with a new engine, Xaver V NN32. The help
+page (F8) names the engine that plays, and its last line says whether the network is in use. Keys, menus, levels and saved games are as in
+2026.8. The cartridge has 256 KB instead of 128 KB; its mapper is still ASCII8.
+
+- **The network** takes the place of the hand-set evaluation. NN32 stands for its 32 sums for each side. It is the network
+  of CalcSim Chess ZX Spectrum 128K 2026.6, the same file. It was trained on positions from games of the project's engines, against each other and
+  against other programs, labelled by **Stockfish 19** and **Rebel 17**, both run as programs. No code and no network of another
+  program was read or is in this one.
+- **The network needs 128 KB of mapped RAM.** With 64 KB the program plays Xaver IV, 2026.8's moves in fewer cycles, and the help page says
+  "Network: off, too little RAM". No match was played there: from empty memory the engine searches 2026.8's trees, move for move and node for node.
+- **Memory.** With 128 KB the network takes three of the four free 16 KB segments (the opening book shares one of them), the transposition table
+  one. The K+P v K bitbase, which 2026.8 used there, now needs seven free segments (the FS-A1GT has 22, the FS-A1ST 6).
+- **The search** needs fewer cycles for the same tree, and looks at the root's later moves with a zero-window search, which passed its registered
+  self-play test on the turbo R, at 10 s a move.
+- **The root stop rule.** The clock often ends a search while it looks at such a move for the second time. The first look has then already shown the move to be better than the best one so far; the released build plays it, the earlier build threw it away.
+- **Strength of the released build,** engine against engine, no book, 500 opening lines with both colours, fixed in length, registered before the first game, except the turbo R's match at 1 s: its registration was written when one of its 500 lines had been played and no score had been read:
+  - MSX2 with 128 KB, 1 s a move on average, against 2026.8's engine: 59.3 % of 1,000 games (+546 =94 -360), +65.4 Elo [+44.9, +86.4].
+  - MSX2 with 128 KB, 2 s, against 2026.8's engine: 63.3 % of 996 games (+578 =105 -313), +94.7 Elo [+73.7, +116.4]. 2 line pairs with a game of 400 half-moves left out.
+  - turbo R (R800, 256 KB), 1 s, against 2026.8's engine: 68.6 % of 990 games (+627 =104 -259), +135.6 Elo [+114.1, +158.2]. 5 line pairs with a game of 400 half-moves left out.
+  - turbo R, 2 s, against 2026.8's engine: 70.1 % of 998 games (+646 =107 -245), +147.9 Elo [+127.0, +170.0]. 1 line pair with a game of 400 half-moves left out.
+  - MSX2 with 128 KB, 10 s, against the earlier build named next: 52.0 % of 1,000 games (+421 =198 -381), +13.9 Elo [-3.7, +31.5].
+- **An earlier build** without the root stop rule, never released, played the two matches at 10 s against 2026.8. In a C model of the engine it lost, on the MSX2 at 1, 2, 5 and 10 s a move and on the turbo R at 1 s, to the
+  same engine without the zero-window search, which is why the rule was added; the README has the figures.
+- **Strength of the earlier build, MSX2 with 128 KB (Z80):** 66.8 % of 1,000 games (+609 =118 -273) against 2026.8's engine, +121.5 Elo, 95 % interval +100.8 to
+  +143.0. Engine against engine, 10 seconds a move on average, no book, 500 opening lines with both colours, registered before the first game, fixed in
+  length. The figure belongs to that whole build. It is self-play, which says little about other opponents.
+- **Strength of the earlier build, turbo R (R800, 256 KB):** 72.6 % of 994 games, +169.6 Elo, 95 % interval +148.2 to +192.2, under the same conditions on other
+  opening lines. 3 line pairs with a game of 400 half-moves were left out. A first match had scored 73.3 % over 990 games and counts as not
+  shown, because its rule wanted both sides' mean time within 1.0 % of each other and the new engine had used 1.62 % less; it is not added
+  in.
+- **Known weakness: men still at home.** With White to move in `rnbqkbnr/P1ppppp1/8/7p/8/8/1PPPPPPP/RNBQKBNR` the engine does not take the
+  knight on b8, up to 40,000 nodes; 2026.8 does. The network was trained on few such positions.
+- **Known weakness: very much material.** With three or more queens, or a whole army against king and pawns, the evaluation can be off by
+  one to three pawns.
+- **End games.** King and queen, king and rook, and king and two bishops against a king were mated in 40 of 40 positions each; king,
+  bishop and knight in 1 of 40: the program does not know this mate.
+- **Repetitions:** in both engines every key given to the repetition test was right and none was missed, with either side to move (26 searches a
+  machine; MSX2, both turbo Rs, 64 KB), and the program ends the game at the third occurrence.
+- **From a loader** such as SofaROM the cartridge plays Xaver IV with its book, without the network: its files are read into video memory first, and
+  the network does not fit there. Power the machine on with the cartridge in its slot for the network.
+- The README has the section on the average levels in Japanese. It and the screen texts on the levels were reviewed by a second AI model, 26 Dec 2026.
+  The four new Japanese texts on the network have had no review yet. No Japanese text was checked by a native speaker.
+- **Still open:** the transposition table is cleared only in part at the start (calcsim #4715); two disk faults (calcsim #4668, #4690).
+- **Not measured:** the released build against 2026.8 at 5 s and more a move, the turbo R's Z80, other opponents, a real machine. Every test ran in emulation.
+- **Gates on these bytes:** the program's 30 tests: 30 of 30 passed (games by the average rule on five models and all three media, every
+  reply legal; menus; finished games; SHIFT; the key queue; forward; hold; the black-box start tests; SPACE at the start of a search).
+
 ## 2026.8, 21 Dec 2026: the engine Xaver IV, with table sets from 128 KB on
 
 What a player notices: on a machine with 128 KB of mapped RAM or more, the computer plays with a new engine, Xaver IV.

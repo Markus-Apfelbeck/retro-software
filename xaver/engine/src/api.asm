@@ -255,6 +255,9 @@ SEGALL: ld      a,(AFLAGS)
 ; With FSEGB 3 are kept from 4 to 7 free segments, the third for FRTB's sets
 ; (ENG_DATA id 4): 4 free: table 1, 3 others; 6: table 2, not 4; 5 and 7 as
 ; before, where rounding the table down had left three already.
+; FNET: 3 are kept up to 6, the network's (rows of sums 0-15, of sums 16-31, the
+; routine with the book), and from 7 up 5, the bitbase behind them: 4 free: table
+; 1 and no bitbase; 12: table 4; 28: table 16.
 ;------------------------------------------------------------------------------
 SEGDIV: xor     a
         ld      (TTSM),a
@@ -263,6 +266,14 @@ SEGDIV: xor     a
         inc     a
         ld      (TTOFF),a
         ld      a,(ESEGN)
+        IF FNET && MACH = 0
+        cp      7
+        jr      c,.v1
+        sub     2
+.v1:    sub     3
+        jr      nc,.v2
+        xor     a
+        ELSE
         IF FSEGB
         cp      3
         jr      c,.v2
@@ -280,6 +291,7 @@ SEGDIV: xor     a
 .v1:    cp      3
         jr      c,.v2
         sub     2
+        ENDIF
         ENDIF
 .v2:    or      a
         ret     z                       ; no segment: no table
@@ -320,6 +332,12 @@ SEGDIV: xor     a
 ;   With keep page 2 (ENG_INIT B bit 1) there are none. The table sets take
 ;   the third one whole; a mapper of 128 KB has none left, and the engine
 ;   then plays the plain set.
+;   FNET: 5, 6 the network's rows (nets/, 16,384 bytes each), 7 its routine
+;   (xnet.asm), all three at 8000h, in the three segments after the table's;
+;   when 7 is reported, C = the segment of the engine's own RAM in page 1. The
+;   engine has no other evaluation: ENG_THINK only after all three. The book
+;   is in the routine's segment, the bitbase in the two after it; id 4 is
+;   refused.
 ;   Clobbers: AF, C, DE, HL.
 ;------------------------------------------------------------------------------
 ENG_DATA:
@@ -327,14 +345,27 @@ ENG_DATA:
         jr      z,BKDATA
         dec     a
         cp      2
+        IF FNET = 2 && MACH = 0
+        jp      nc,NDATA                ; ids 5 to 7 (netev.asm)
+        ELSE
         IF FRTB && MACH = 0
         jp      nc,RTDATA               ; id 4, the table sets (cold.asm)
         ELSE
         ccf
         ret     c                       ; not a file of this engine
         ENDIF
+        ENDIF
+        IF FNET = 2 && MACH = 0
+        add     a,3                     ; behind the network's
+        ld      c,a
+        call    SEGIX
+        dec     c
+        dec     c
+        dec     c
+        ELSE
         ld      c,a                     ; C = 0 / 1
         call    SEGIX                   ; CY: not held; A = the segment
+        ENDIF
         ret     c
         inc     b
         dec     b
@@ -363,7 +394,12 @@ ENG_DATA:
 ; the book out of use until B = 1 reports it loaded; B = 1 checks the header's
 ; "FBK2" (the segment mapped under DI, the program's put back) and sets BKLD.
 ;------------------------------------------------------------------------------
-BKDATA: ld      c,1
+BKDATA:
+        IF FNET = 2 && MACH = 0
+        ld      c,2
+        ELSE
+        ld      c,1
+        ENDIF
         call    SEGIX                   ; CY: not held
         ret     c
         ld      (BKSEG),a

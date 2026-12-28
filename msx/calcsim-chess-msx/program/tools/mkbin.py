@@ -8,7 +8,7 @@ again and reads each member at its offset. Those offsets are fixed by the progra
 A_END in program/src/main.asm); this tool packs the members, checks every offset and the total against them, and
 writes the file.
 
-usage: mkbin.py OUT.BIN UI.sym CHESSMSX.BIN CHESSSTR.BIN CHESSSTK.BIN CHESSENG.BIN KPKA.BIN KPKD.BIN BOOK.BIN [TABLES.BIN]
+usage: mkbin.py OUT.BIN UI.sym CHESSMSX.BIN CHESSSTR.BIN CHESSSTK.BIN CHESSENG.BIN KPKA.BIN KPKD.BIN BOOK.BIN [TABLES.BIN [NETENG.BIN NETA.BIN NETB.BIN NETR.BIN]]
 """
 import sys
 
@@ -22,6 +22,7 @@ def build(out, sym, prog, members):
     end = int.from_bytes(data[3:5], 'little')
     assert len(data) == 7 + end + 1 - s['PSTART'], 'CHESSMSX.BIN holds more or less than its BLOAD range'
     keys = ['STR', 'STK', 'ENG', 'KPKA', 'KPKD', 'BOOK'] + (['TAB'] if 'A_TAB' in s else [])   # (Xaver IV: TABLES.BIN)
+    keys += ['NENG', 'NETA', 'NETB', 'NETR'] if 'A_NENG' in s else []
     assert len(members) == len(keys), f'{len(members)} files, the program reads {len(keys)}'
     for key, path in zip(keys, members):
         assert len(data) == s['A_' + key], f'{key} would start at {len(data)}, the program reads it at {s["A_" + key]}'
@@ -33,6 +34,6 @@ def build(out, sym, prog, members):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) not in (10, 11):
+    if len(sys.argv) not in (10, 11, 15):
         sys.exit(__doc__)
     build(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:])

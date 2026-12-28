@@ -2033,7 +2033,12 @@ THINK:
         ENDIF
         ld      a,1
         ld      (CDEP),a
-ID1:    ld      hl,LOWB
+ID1:
+        IF FPVS = 3
+        ld      a,(CDEP)
+ID1F:   ld      b,a                     ; FPVS: entered with A = 0 after a fail low: this iteration without the aspiration window
+        ENDIF
+        ld      hl,LOWB
         ld      (RALPHA),hl
         IF FASP
 ;  FASP: from depth ASPD the iteration starts in the window RSC -+ ASPW (RSC:
@@ -2045,8 +2050,12 @@ ID1:    ld      hl,LOWB
         ld      (RBETA),hl
         xor     a
         ld      (RASPF),a
+        IF FPVS = 3
+        ld      a,b
+        ELSE
         ld      (RASPR),a
         ld      a,(CDEP)
+        ENDIF
         cp      ASPD
         jr      c,ID1A
         ld      hl,(RSC)
@@ -2061,6 +2070,10 @@ ID1:    ld      hl,LOWB
 ID1A:
         ENDIF
         ld      hl,(RMLO)
+        IF FPVS = 3
+        ld      a,1                     ; FPVS: the first move with the whole window, the others ask first whether they beat it
+        ld      (RWIDE),a
+        ENDIF
         ld      (RIDX),hl
         ld      (RBI),hl
 ID2:
@@ -2080,6 +2093,14 @@ ID2:
         ENDIF
         IF FASP
         ld      hl,(RBETA)              ; FASP: ALPHA = -RBETA
+        IF FPVS = 3
+        ld      a,(RWIDE)
+        or      a
+        jr      nz,.rn
+        ld      hl,(RALPHA)             ; FPVS: not yet known to beat RALPHA: -(RALPHA + 1)
+        inc     hl
+.rn:
+        ENDIF
         call    NEGHL
         ELSE
         ld      hl,LOWB
@@ -2123,6 +2144,19 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      a,h
         sbc     a,d
         jr      nc,.id3
+        IF FPVS = 3
+        ld      hl,RWIDE
+        ld      a,(hl)
+        ld      (hl),1
+        or      a
+        jp      z,ID2                   ; above RALPHA in the window of 1: again with the whole one
+        ld      hl,(RIDX)               ; a new best root move
+        ld      (RBI),hl
+        xor     a                       ; FASP: the lower edge passed: no fail low any more
+        ld      (RASPF),a
+        ex      de,hl
+        ld      (RALPHA),hl
+        ELSE
         ex      de,hl                   ; a new best root move
         ld      (RALPHA),hl
         ld      hl,(RIDX)
@@ -2130,8 +2164,11 @@ IDRET:                                  ; (FQSC: the root, see QS)
         IF FASP
         ld      a,1                     ; FASP: the lower edge passed
         ld      (RASPR),a
-        ld      hl,(RALPHA)             ; v >= RBETA: a fail high, the same move
-        ld      de,(RBETA)              ; again with the bound open
+        ld      hl,(RALPHA)
+        ENDIF
+        ENDIF
+        IF FASP
+        ld      de,(RBETA)              ; v >= RBETA: a fail high, the same move again with the bound open
         or      a
         sbc     hl,de
         jr      c,.id3
@@ -2139,7 +2176,12 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      (RBETA),hl
         jp      ID2
         ENDIF
-.id3:   ld      hl,(RIDX)
+.id3:
+        IF FPVS = 3
+        xor     a
+        ld      (RWIDE),a
+        ENDIF
+        ld      hl,(RIDX)
         ld      de,4
         add     hl,de
         ld      (RIDX),hl
@@ -2147,7 +2189,7 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      hl,(RMHI)
         or      a
         sbc     hl,de
-        IF FUST
+        IF FUST || FPVS
         jp      nz,ID2
         ELSE
         jr      nz,ID2
@@ -2156,6 +2198,10 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      a,(RASPF)               ; FASP: a fail low (no move above the lower
         or      a                       ; edge): the iteration again, full window
         jr      z,.id4
+        IF FPVS = 3
+        xor     a
+        jp      ID1F
+        ELSE
         ld      a,(RASPR)
         or      a
         jr      nz,.id4
@@ -2166,6 +2212,7 @@ IDRET:                                  ; (FQSC: the root, see QS)
         xor     a
         ld      (RASPF),a
         jp      ID1A
+        ENDIF
 .id4:
         ENDIF
         call    RFRONT                  ; the best first next time
@@ -2266,6 +2313,13 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      (CDEP),a
         jp      ID1
 IDAB:   ld      hl,(RBI)                ; time out inside an iteration
+        IF FRSTP
+        ld      a,(RWIDE)               ; in the window of 1 no move is known to be better, with the whole one the move at RIDX is
+        or      a
+        jr      z,.old
+        ld      hl,(RIDX)
+.old:
+        ENDIF
         ex      de,hl
         ld      hl,(RMLO)
         or      a

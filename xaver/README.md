@@ -30,6 +30,9 @@ the bitbase (`engine/tools/kpkgen.py`):
 | File | Options | Engine | Used by |
 |---|---|---|---|
 | `msxiv.bin`, `msxiv.img` | `-DXV=5 -DFRTB=1` | Xaver IV, MSX (FSEGB, FNLM and FTTOB on by default there); its table sets and their routine, `TABLES.BIN`, read through ENG_DATA id 4 | CalcSim Chess MSX 2026.8 |
+| `msxn.bin`, `msxn.neta`, `.netb`, `.netr` | `-DMACH=0 -DXV=5`, the speed options (`MSXSPEED` in `build.sh`), `-DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41` | Xaver V NN32, MSX with 128 KB and more: the ZX Spectrum 128K's network (`data/zx128-net32.zn`) in the evaluation's place; its rows and its routine (`src/xnet.asm`), read through ENG_DATA ids 5 to 7 | no release; it played 2026.9's matches at 10 s against 2026.8 |
+| `msxr.bin`, `msxr.neta`, `.netb`, `.netr` | as `msxn.bin`, with `-DFRSTP=1` | Xaver V NN32 with the root stop rule: a search stopped inside the second search of a root move plays that move, which has just been proven better. The network files are `msxn`'s | CalcSim Chess MSX 2026.9 |
+| `msxivs.bin`, `msxivs.img` | `-DXV=5 -DFRTB=1` and `MSXSPEED` | Xaver IV's trees in fewer cycles, MSX; the table sets as in `msxiv.img` | CalcSim Chess MSX 2026.9 where the network does not run |
 | `core.bin` | `-DXV=4 -DFTTOB=1` | Xaver III.1, MSX, no jump to 0000h on a leftover table move | CalcSim Chess MSX 2026.6 revision 2, 2026.7 and its revision 2 |
 | `xaver31.bin` | (default) | Xaver III.1, MSX | CalcSim Chess MSX 2026.6 |
 | `xaver3.bin` | `-DXV=3` | Xaver III, MSX | CalcSim Chess MSX 2026.5 |

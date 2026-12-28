@@ -226,8 +226,9 @@ TTJM    EQU VARS+143    ; FTT: the sub-table mask on key byte 1 (0 = the 6510's 
         IF MACH != 2
 TTHB    EQU VARS+144    ; FTT: TTFIND's sub-table plane-0 page B
         ENDIF
+RWIDE   EQU VARS+149    ; FPVS 3: 1 while a root move is searched with the whole window
 RBETA   EQU VARS+150    ; FASP: the root's upper bound, biased (2)
-RASPF   EQU VARS+152    ; FASP: 1 while this pass of the iteration runs in the aspiration window
+RASPF   EQU VARS+152    ; FASP: 1 while this pass of the iteration runs in the aspiration window (FPVS 3: and no move has passed its lower edge)
 RASPR   EQU VARS+153    ; FASP: 1 once a root move scored above the window's lower edge
 MUA     EQU VARS+154    ; FMU: MUEV's material of white, in pawn units (N, B 3, R 5, Q 9)
 MUB     EQU VARS+155    ; FMU: and of black
