@@ -1,0 +1,11 @@
+[Event "Every piece but the king and the pawn, each colour's on light squares"]
+[Site "CalcSim Chess NeXT"]
+[Date "????.??.??"]
+[Round "-"]
+[White "?"]
+[Black "?"]
+[Result "*"]
+[SetUp "1"]
+[FEN "Q1R1B1N1/8/8/8/5k1K/8/8/1q1r1b1n w - - 0 1"]
+
+*
