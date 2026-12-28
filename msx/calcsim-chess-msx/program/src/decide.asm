@@ -29,14 +29,11 @@ LVTSET: call    NETSET
 ;   Clobbers: AF, BC, DE, HL.
 NETSET: call    NETON
         ret     nz
-        ld      c,Z80SW
-        ld      a,(CPUM)
-        dec     a                       ; 1 and 2 are the R800, 0 the Z80, 0FFh an MSX2
-        cp      2
-        jr      nc,.z80
-        dec     c                       ; R800SW
-.z80:   ld      a,(LEVEL)
-        cp      c                       ; CY: below it, the first value of each entry
+        call    ISR800
+        ld      a,Z80SW - 1
+        sbc     a,0                     ; (R800SW - 1)
+        ld      hl,LEVEL
+        cp      (hl)                    ; CY: the level lies above it, the second value of each entry
         sbc     a,a
         ld      c,a
         ld      hl,NSWTAB
@@ -48,11 +45,17 @@ NETSET: call    NETON
         ld      a,(hl)
         inc     hl
         bit     0,c
-        jr      nz,.w
+        jr      z,.w
         ld      a,(hl)
 .w:     inc     hl
         ld      (de),a
         djnz    .p
+        ret
+
+; ISR800: CY: the R800 is in use (CPUM 1 or 2; 0 is a turbo R's Z80, 0FFh an MSX2). Clobbers: AF.
+ISR800: ld      a,(CPUM)
+        dec     a
+        cp      2
         ret
 
 ; NETON: Z: the engine plays with the network. Clobbers: AF.
@@ -79,9 +82,7 @@ DECLEV: call    NETON
         add     a,Z80REST
         ld      e,a
         ld      d,0
-        ld      a,(CPUM)
-        dec     a
-        cp      2
+        call    ISR800
         jr      nc,.z80
         ld      e,R8REST
 .z80:   or      a
@@ -90,9 +91,7 @@ DECLEV: call    NETON
 
 ; SLOW1: Z: the 1 s level on a Z80. Its search keeps the whole second, since .3 s would be left of it: the level's text names the measured time instead.
 ;   Clobbers: AF.
-SLOW1:  ld      a,(CPUM)
-        dec     a
-        cp      2
+SLOW1:  call    ISR800
         ret     c                       ; (NZ) the R800
         ld      a,(LEVEL)
         dec     a

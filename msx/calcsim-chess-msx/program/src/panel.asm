@@ -494,19 +494,24 @@ S2P:    DB      "  2P", 0
 ; PGN being Latin-1). "Xaver IV" names the engine of 2026.8, "Xaver III.1" that of 2026.6 and 2026.7 (xaver/engine, ENG_INIT's
 ; name string): change it with the engine. The test builds of Xaver IV before 2026.8 read "test Xaver IV". 2026.5 carried Xaver III, 2026.4 Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both;
 ; the 2026.1 disk named the engine line LEO IV+.
-; 2026.9 carries Xaver V NN32 and, for machines on which its network does not run, Xaver IV: there the loader writes "IV" and a 0 over
-; "V N" (datload.asm), so that the help page and a saved game name the engine that plays.
+; From 2026.9 on it carries Xaver V and, for machines on which its network does not run, Xaver IV: there the loader writes "IV" and a 0 over
+; the text behind "Xaver " (datload.asm), so that the help page and a saved game name the engine that plays. The texts are RELEASE's (build.sh).
         IF XNET
-NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.9 Xaver V NN32", 0
-NAMEIV  EQU $ - 7
+        INCLUDE "gen/release.inc"
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " ", RELNAME, " "
+NAMEH   EQU NAMEF + 14                  ; the help page's: from "MSX" on, the whole line would run into the page's title
+NAMEEN: DB      ENGNAME, 0
+NAMEIV  EQU NAMEEN + 6
         ELSEIF XAVERIV
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.8 Xaver IV", 0
+NAMEH   EQU NAMEF
         ELSE
         IF AVGLV
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.7 Xaver III.1", 0
         ELSE
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.6 Xaver III.1", 0
         ENDIF
+NAMEH   EQU NAMEF
         ENDIF
         IF AVGLV
 SMUTE:  DB      " ", 93h, 0             ; a down arrow: sound off
@@ -692,11 +697,11 @@ HELP:
         call    GETSTR
         ld      a,9 * 16                ; beside S_H9, the last line
         call    HRIGHT
-        ld      hl,NAMEF                ; the program's name, release and engine line, in the title line
+        ld      hl,NAMEH                ; the program's name, release and engine line, in the title line
         xor     a
         call    HRIGHT
         ELSE
-        ld      hl,NAMEF                ; the program's name, release and engine line
+        ld      hl,NAMEH                ; the program's name, release and engine line
         call    TWIDTH                  ; at the right end of the title line, in grey
         inc     de                      ; DE = the width, even
         res     0,e

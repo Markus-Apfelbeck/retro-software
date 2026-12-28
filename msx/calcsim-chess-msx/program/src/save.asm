@@ -133,7 +133,7 @@ GMLOAD: ld      hl,SVNAM
         ld      de,(SVBUF+5)
         or      a
         sbc     hl,de
-        jp      c,.bad
+        jr      c,.bad
         ld      hl,(SVBUF+7)            ; the length: header + 3 x GTOP
         call    MUL3
         ld      de,SVHL
