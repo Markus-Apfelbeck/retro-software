@@ -9,6 +9,7 @@ out=$(mktemp -d)
 trap 'rm -r "$out"' EXIT
 python3 -I -B hunk.py "$out/DataCache" datacache/datacache.c
 python3 -I -B hunk.py "$out/EnvInRam" envinram/envinram.c
+python3 -I -B hunk.py "$out/CopyDrawer" copydrawer/copydrawer.c
 python3 -I -B mathtrans/constants.py > "$out/constants.h"
 cmp "$out/constants.h" mathtrans/constants.h
 python3 -I -B hunk.py --cpu=-m68020 "$out/mathtrans.library" mathtrans/start.s mathtrans/mathtrans.c
@@ -18,8 +19,9 @@ as=$(m68k-linux-gnu-as --version | head -1)
 if [ "$gcc" = 'm68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0' ] && [ "$as" = 'GNU assembler (GNU Binutils for Debian) 2.44' ]; then
   cmp "$out/DataCache" datacache/DataCache
   cmp "$out/EnvInRam" envinram/EnvInRam
+  cmp "$out/CopyDrawer" copydrawer/CopyDrawer
   cmp "$out/mathtrans.library" mathtrans/mathtrans.library
-  echo "amiga: the three files are the published ones, byte for byte"
+  echo "amiga: the four files are the published ones, byte for byte"
 else
   echo "amiga: built with $gcc, $as; the published files are GCC 14.2.0-19 and binutils 2.44 of Debian 13: not compared" >&2
   [ -z "${AMIGA_REQUIRE_SAME:-}" ] || exit 1
