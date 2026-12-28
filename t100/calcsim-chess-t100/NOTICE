@@ -1,4 +1,4 @@
-CalcSim Chess T100 2026.2: notice on its parts and their terms
+CalcSim Chess T100 2027 RC1: notice on its parts and their terms
 
 1. The program and the engine
 
@@ -6,7 +6,8 @@ CalcSim Chess T100 2026.2: notice on its parts and their terms
    own work, MIT (LICENSE). Its game layer descends from CalcSim Chess ZX
    Spectrum (../../zx/calcsim-chess-zx, MIT), its average-time rule and its
    statistics from CalcSim Chess MSX (../../msx/calcsim-chess-msx, MIT). The
-   engine is the Xaver engine of CalcSim Chess MSX (../../xaver/engine, MIT),
+   engine, Xaver III.2, without a neural network, is that of the Xaver line
+   of CalcSim Chess MSX (../../xaver/engine, MIT),
    derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com. The
    pieces were drawn for this program (tools/pieces.py).
 
@@ -16,7 +17,24 @@ CalcSim Chess T100 2026.2: notice on its parts and their terms
    T100 Tour (../the-machine-and-its-story/asm, MIT), the disk images its
    src/fdc/disk.ts (MIT).
 
-3. What is not here
+3. The opening book
+
+   ../../xaver/engine/data/book-sound.bin: its lines were taken from
+   lichess-org/chess-openings (https://github.com/lichess-org/chess-openings,
+   commit 48a8c0e7), CC0-1.0. 23 wrong moves were taken out, each found by
+   Stockfish 19 (used as a separate program, as the judge) to lose more than
+   0.30 pawns. In 20 positions Stockfish 19's choice stands in their place;
+   three positions no longer arise (../../xaver/engine/data/book-wrong.txt).
+
+4. The piece-square tables
+
+   The engine's tables (../../xaver/engine/src/pst-t11ks.asm) are the project's
+   own work, MIT. They were fitted on positions from the project's own games
+   and from its matches, among them games against Quirkafleeg and Colossus
+   Chess 4, labelled by Stockfish 19, run as a separate program. No code of
+   these programs was read or used.
+
+5. What is not here
 
    No ROM and nothing of Toshiba's. The machine's own IPL loads the disk; the
    text uses the character set of the machine's own character generator.

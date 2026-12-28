@@ -1,5 +1,26 @@
 # Changelog
 
+## 2027 RC1, not released yet: long games keep their time, a corrected book
+
+The engine is **Xaver III.2, without a neural network**, as in 2026.2. The disk images are `calcsim-chess-t100-2027-rc1.d88.bin` and `.imd`.
+
+- **Fixed: the program could lose a long game on time** in the levels by the game (5, 10, 30 and 60 minutes). 2026.2 took at least a second for
+  every move, and in a game of 5 minutes it lost on time after 87 and after 89 moves. Now it keeps 3/4 s back for every move it may still have to
+  play, up to the 200 that its record holds. Measured in the emulator: a game of 5 minutes over 200 moves ended with 9 s left, and
+  none of nine further games was lost on time. For the two longest, the program's draws by repetition, fifty moves and too little material had been switched
+  off in the test machine. The first moves of a game of 5 minutes now take about 5 s instead of 10 s; what that means for the playing strength
+  was not measured. From about move 60 on the moves of such a game get little time, about a second and less, and are searched less deeply.
+- **The opening book** has 23 wrong moves less. In 20 positions a better move stands in their place, three positions no longer arise. In a model of the engine, from each of the 20 positions
+  200 different starts with the new and with the old move, the new book scored +5.3 points of 100 [+3.3, +7.2] at 10 s a move.
+  That holds for games that pass through one of these positions; over all games the effect is smaller. One of the 20 (1.e4 d5) the released program already avoided;
+  without it the figure is +5.3 [+3.3, +7.3].
+- **Fixed: a forced mate could be thrown away for a stalemate** when one side had very much more material. A mate now counts for more than any
+  material.
+- **What the evaluation learned from.** The engine's tables were fitted also on positions from games against Quirkafleeg and Colossus Chess 4. No code
+  of these programs was read or used. **Correction:** the notice of 2026.2 did not say so.
+- **Still open, as in 2026.2:** the two disk faults (calcsim #4670, #4680, #4682). **Never change the disk while the program writes.**
+- **Checked:** @@GATE@@
+
 ## 2026.2, 28 Dec 2026: the engine Xaver III.2
 
 The disk images `calcsim-chess-t100-2026.2.d88.bin` and `.imd`. The engine and the version number changed; the disk code is that of revision 3, and

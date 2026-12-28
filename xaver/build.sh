@@ -39,13 +39,17 @@
 #   t100     t100.bin    MACH 3, XV 4, FTTOB 1, FTTE 1: core.bin's engine with the cure of calcsim #4710, for the Toshiba T100
 #                        and Pasopia PA7010 (CalcSim Chess T100 2026.1 revision 3), 0100h-3FFFh
 #   t100p    t100p.bin   t100 with FPVS 3 and FRSTP 1: later root moves by a null window, a stop inside the second search plays that move
+#   t100f    t100f.bin   t100p with the mates beyond any material (FMFAR 1, calcsim #5457): CalcSim Chess T100 2027 RC1
 #   msxiv    msxiv.bin   MACH 0, XV 5, FRTB 1: Xaver IV for the MSX (CalcSim Chess MSX 2026.8); its table sets (msxiv.img,
 #                        TABLES.BIN) go through ENG_DATA, from a 128 KB mapper up (FSEGB; with -DFSEGB=0 from 256 KB)
 #   msxivs   msxivs.bin  MACH 0, XV 5, FRTB 1 and the speed steps (MSXSPEED below): Xaver IV's moves, scores and nodes in fewer
 #                        cycles; the next CalcSim Chess MSX plays it on machines without 128 KB of mapped RAM
+#   msxivf   msxivf.bin  msxivs with the mates beyond any material (FMFAR 1, calcsim #5457): CalcSim Chess MSX 2027 RC1 with 64 KB
 #   msxn     msxn.bin    MACH 0, XV 5, the speed steps, FPVS 3 (the zero-window search of the root's moves) and the network of 32
 #                        sums a side (FNET 2, data/zx128-net32.zn, the ZX Spectrum 128K's): from 128 KB on. Its files
 #                        msxn.neta, .netb (the network) and .netr (the routine, src/xnet.asm) go through ENG_DATA
+#   msxw     msxw.bin    msxr with scale and margin in a form that the program can change with the level (FSWT 1): the engine of CalcSim Chess MSX 2027 RC1
+#   msxwh    msxwh.bin   the same at the other setting, scale 28 and margin 75; no program loads it, tools/switch.py compares the two
 #   msxr     msxr.bin    msxn with FRSTP 1: a stop inside the second search of a root move plays that move (nine bytes): the engine
 #                        of CalcSim Chess MSX 2026.9. Its network files are msxn's
 # An engine with FVD8 (XV 5) is refused if a move could change a table value by more than 127 (engine/tools/stepbound.py).
@@ -163,10 +167,14 @@ profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst
 profile t100p.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 -DFPVS=3 -DFRSTP=1 --lst=../build/t100p.lst
+profile t100f.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 -DFPVS=3 -DFRSTP=1 -DFMFAR=1 --lst=../build/t100f.lst
 profile msxiv.bin -DXV=5 -DFRTB=1 --lst=../build/msxiv.lst
 profile msxivs.bin -DXV=5 -DFRTB=1 $MSXSPEED --lst=../build/msxivs.lst
+profile msxivf.bin -DXV=5 -DFRTB=1 $MSXSPEED -DFMFAR=1 --lst=../build/msxivf.lst
 profile msxn.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41 --lst=../build/msxn.lst
 profile msxr.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41 -DFRSTP=1 --lst=../build/msxr.lst
+profile msxw.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DFBKR=1 -DFRSTP=1 -DFSWT=1 -DNSCAL=41 -DNMARG=50 --lst=../build/msxw.lst
+profile msxwh.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DFBKR=1 -DFRSTP=1 -DFSWT=1 -DNSCAL=28 -DNMARG=75 --lst=../build/msxwh.lst
 # core.bin last: every profile assembles to build/core.bin and is renamed
 profile core.bin -DXV=4 -DFTTOB=1 --lst=../build/core.lst
 python3 tools/kpkgen.py build > /dev/null || exit 1

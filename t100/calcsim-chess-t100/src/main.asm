@@ -114,7 +114,7 @@ E_TIME    EQU 6
 E_LIMIT   EQU 7
 
         ORG     BOOK
-        INCBIN  "../../../xaver/engine/data/book.bin"
+        INCBIN  "../../../xaver/engine/data/book-sound.bin"
         ASSERT  $ <= 0C600h
         DS      0C600h - $, 0
 

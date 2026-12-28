@@ -20,7 +20,8 @@ import strings_kana as SK  # noqa: E402
 
 NAME = 'CalcSim Chess MSX – 2026.7 Xaver III.1'
 NAME_IV = 'CalcSim Chess MSX – 2026.8 Xaver IV'                    # 2026.8, the engine Xaver IV
-NAME_NET = 'CalcSim Chess MSX – 2026.9 Xaver V NN32'               # 2026.9, with the network
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'RELEASE'), encoding='ascii') as f:
+    NAME_NET = 'MSX – ' + ' '.join(f.read().split('\n')[:2])          # with the network: the page's line begins at "MSX" (panel.asm NAMEH)
 NAME_24 = 'CalcSim Chess MSX – 2026.4 Xaver II'                       # the name line of 2026.4 and its revision 2
 OLD_H0 = ('Keys and mouse', 'Tasten und Maus', 'キーとマウス', 'ｷｰﾄ ﾏｳｽ')   # the headings of 2026.4 (revision 1)
 
