@@ -1,0 +1,857 @@
+; MicroChess for the PC-1500: Peter Jennings' 1976 6502 program, translated by hand to the Sharp PC-1500's LH5801.
+; Copyright 1976 Peter Jennings benlo.com; the translation 2026 CalcSim project. MIT License (LICENSE in this folder).
+;
+; The 1976 program's algorithm and data are unchanged: its data page keeps the KIM-1 zero page's layout byte for byte
+; (D+50 BOARD ... D+FB DIS1), so the port is checked by comparing that page with the KIM-1's after every key. The
+; translation follows the listing of the 1976 manual instruction by instruction (6502 lines as comments, `;6502:`),
+; with these rules:
+;   - 6502 A is A; X and Y are XL and YL (their values, not addresses). An indexed access b,X goes through U:
+;     UH holds the data page's high byte at all times, UL = b + X (the %IX macro), then (U).
+;   - the 6502's N flag has no LH5801 counterpart: each BMI/BPL becomes a carry test where the value range allows
+;     it (commented), else a BII on bit 7.
+;   - the 6502's V flag, which MicroChess uses as "this move captures", is the cell VFL (D+F4, one of the bytes the
+;     1976 manual leaves free): 0 or 1.
+;   - the move stack (the 6502's second stack, .SP2) lives in the data page below the program's cells (D+4F down);
+;     MOVE and UMOVE push and pull through U, whose high byte is the data page's anyway.
+; Macros (tools/lhpp.py): %IX b  ->  U := D + b + XL (A destroyed, C cleared); %IY b likewise with YL.
+
+D       = 4100h                 ; the data page (the KIM-1's zero page)
+CODE    = 4200h
+LVLCHK  = 08h                   ; the 1976 levels (manual): NORMAL 08/FB, BLITZ 00/FB, SUPER BLITZ 00/FF
+LVLDEP  = 0FBh
+VFL     = D+0F4h                ; the V flag ("capture"), 0 or 1
+Z_SSP   = D+0F5h                ; the machine stack at the start (2 bytes, F5-F6: free in the 1976 map)
+MSTK    = 4Eh                   ; the move stack's top (D+4F takes MOVE's write for "no capture", as 004F on the KIM-1)
+;------------------------------------------------------------------- the cells (1976 names, KIM-1 offsets)
+BOARD   = 50h
+BK      = 60h
+SETW    = 70h
+MOVEX   = 8Fh
+POINTS  = 0A0h
+Z_PIECE = D+0B0h
+Z_SQUARE= D+0B1h
+Z_SP2   = D+0B2h
+Z_SP1   = D+0B3h
+Z_INCHEK= D+0B4h
+Z_STATE = D+0B5h
+Z_MOVEN = D+0B6h
+OPNING  = 0DCh
+Z_OPNING= D+0DCh
+Z_WCAP0 = D+0DDh
+COUNT   = 0DEh
+Z_COUNT = D+0DEh
+Z_WCAP2 = D+0DFh
+Z_BCAP1 = D+0E0h
+Z_WCAP1 = D+0E1h
+BCAP0   = 0E2h
+Z_BCAP0 = D+0E2h
+MOB     = 0E3h
+Z_MOB   = D+0E3h
+MAXC    = 0E4h
+Z_MAXC  = D+0E4h
+CC      = 0E5h
+Z_CC    = D+0E5h
+PCAP    = 0E6h
+Z_PCAP  = D+0E6h
+Z_XMAXC = D+0E8h
+Z_WMOB  = D+0EBh
+Z_WMAXC = D+0ECh
+Z_WCC   = D+0EDh
+Z_WMAXP = D+0EEh
+Z_PMOB  = D+0EFh
+Z_PMAXC = D+0F0h
+Z_PCC   = D+0F1h
+Z_OLDKY = D+0F3h
+Z_BESTM = D+0F9h
+Z_BESTV = D+0FAh
+Z_BESTP = D+0FBh
+Z_POINTS= D+0A0h
+Z_BK    = D+60h
+
+        .org CODE
+;=================================================================== CHESS: the command loop
+START:                          ; CALL &START from BASIC. The 6502's CLD / LDX #$FF / TXS reset the stack at every
+                                ; command; here the command loop's stack is balanced (MV2 drops GO's return, as the
+                                ; 6502's JMP CHESS abandoned it), so it holds BASIC's CALL return only, which QUIT uses
+CHESS:  LDI UH,>D
+        LDI A,MSTK              ;6502: LDX #$C8 / STX .SP2 (the move stack's top, in the data page)
+        STA (Z_SP2)
+OUT:    SJP SHOW                ;6502: JSR *OUT (the display: the shell's line, see SHOW)
+        SJP KGET                ;6502: JSR *GETKEY (blocks for a fresh key: no debounce needed)
+                                ;6502: CMP .OLDKY / BEQ OUT / STA .OLDKY (the debounce: KGET waits for a fresh press)
+        CPI A,0Ch               ;6502: CMP #$0C [C]
+        BZR NOSET
+        LDI XL,1Fh              ;6502: LDX #$1F
+WHSET:  %IX SETW                ;6502: LDA .SETW,X
+        LDA (U)
+        PSH A
+        %IX BOARD               ;6502: STA .BOARD,X
+        POP A
+        STA (U)
+        DEC XL                  ;6502: DEX / BPL WHSET (X from 1F: C set while X was >= 1)
+        BCS WHSET
+        LDI A,0FFh              ;6502: STX .OPNING (X = FF after the loop)
+        STA (Z_OPNING)
+        LDI A,0CCh              ;6502: LDA #$CC / BNE CLDSP
+        BCH CLDSP
+NOSET:  CPI A,0Eh               ;6502: CMP #$0E [E]
+        BZR NOREV
+        SJP REVERSE
+        LDI A,0EEh
+        BCH CLDSP
+NOREV:  CPI A,14h               ;6502: CMP #$14 [PC]
+        BZR NOGO
+        SJP GO
+CLDSP:  STA (Z_BESTP)           ;6502: STA .DIS1 / .DIS2 / .DIS3
+        STA (Z_BESTV)
+        STA (Z_BESTM)
+        BCH CHESS               ;6502: BNE CHESS (A is never 0 here: CC, EE, or GO's FF)
+NOGO:   CPI A,0Fh               ;6502: CMP #$0F [F]
+        BZR INPUT
+        SJP MOVE
+        BCH DISP
+;=================================================================== JANUS: what follows a generated move
+JANUS:  LDA (Z_STATE)           ;6502: LDX .STATE / BMI NOCOUNT
+        STA XL
+        BII A,80h
+        BZR NOCOUNT
+COUNTS: LDA (Z_PIECE)           ;6502: LDA .PIECE / BEQ OVER
+        BZS OVER
+        CPI XL,08h              ;6502: CPX #$08 / BNE OVER
+        BZR OVER
+        LDA (Z_PIECE)
+        CPA (Z_PCAP)            ;6502: CMP .BMAXP (E6) / BEQ XRT
+        BZS XRT
+OVER:   %IX MOB                 ;6502: INC .MOB,X
+        LDA (U)
+        INC A
+        STA (U)
+        LDA (Z_PIECE)           ;6502: CMP #$01 (A = .PIECE)
+        CPI A,01h
+        BZR NOQ
+        LDA (U)                 ;6502: INC .MOB,X (U still points there)
+        INC A
+        STA (U)
+NOQ:    LDA (VFL)               ;6502: BVC NOCAP
+        BZS NOCAP
+        LDI YL,0Fh              ;6502: LDY #$0F
+ELOOP:  %IY BK                  ;6502: LDA .SQUARE / CMP .BK,Y / BEQ FOUN
+        LDA (Z_SQUARE)
+        CPA (U)
+        BZS FOUN
+        DEC YL                  ;6502: DEY / BPL ELOOP (Y from 0F)
+        BCS ELOOP
+FOUN:   %IY POINTS              ;6502: LDA .POINTS,Y
+        LDA (U)
+        PSH A
+        %IX MAXC                ;6502: CMP .MAXC,X / BCC LESS
+        POP A
+        CPA (U)
+        BCR LESS
+        STA (U)                 ;6502: STA .MAXC,X (after STY: the order does not matter)
+        PSH A
+        %IX PCAP                ;6502: STY .PCAP,X
+        LDA YL
+        STA (U)
+        POP A
+LESS:   PSH A                   ;6502: CLC / PHP / ADC .CC,X / STA .CC,X / PLP (V is VFL: nothing to keep)
+        %IX CC
+        POP A
+        ADC (U)                 ;C is 0 after %IX
+        STA (U)
+NOCAP:  CPI XL,04h              ;6502: CPX #$04 / BEQ ON4 / BMI TREE (X in 0..0C here: X < 4 is C clear)
+        BZS ON4
+        BCR TREE
+XRT:    RTN
+ON4:    LDA (Z_XMAXC)           ;6502: LDA .XMAXC / STA .WCAP0
+        STA (Z_WCAP0)
+        LDI A,00h               ;6502: STATE = 0
+        STA (Z_STATE)
+        SJP MOVE
+        SJP REVERSE
+        SJP GNMZ
+        SJP REVERSE
+        LDI A,08h
+        STA (Z_STATE)
+        SJP GNM
+        SJP UMOVE
+        JMP STRATGY
+NOCOUNT: CPI XL,0F9h            ;6502: CPX #$F9 / BNE TREE
+        BZR TREE
+        LDA (Z_BK)              ;6502: LDA .BK / CMP .SQUARE / BNE RETJ
+        CPA (Z_SQUARE)
+        BZR RETJ
+        LDI A,00h
+        STA (Z_INCHEK)
+RETJ:   RTN
+TREE:   LDA (VFL)               ;6502: BVC RETJ
+        BZS RETJ
+        LDI YL,07h
+LOOPX:  %IY BK                  ;6502: LDA .SQUARE / CMP .BK,Y / BEQ FOUNX
+        LDA (Z_SQUARE)
+        CPA (U)
+        BZS FOUNX
+        DEC YL                  ;6502: DEY / BEQ RETJ / BPL LOOPX (Y from 07: never below 0 before Z)
+        BZS RETJ
+        BCH LOOPX
+FOUNX:  %IY POINTS              ;6502: LDA .POINTS,Y / CMP .BCAP0,X / BCC NOMAX / STA .BCAP0,X
+        LDA (U)
+        PSH A
+        %IX BCAP0
+        POP A
+        CPA (U)
+        BCR NOMAX
+        STA (U)
+NOMAX:  LDA (Z_STATE)           ;6502: DEC .STATE
+        DEC A
+        STA (Z_STATE)
+        CPI A,LVLDEP            ;6502: LDA #$FB / CMP .STATE / BEQ UPTREE (the level byte 018B: FB, SUPER BLITZ FF)
+        BZS UPTREE
+        SJP GENRM
+UPTREE: LDA (Z_STATE)           ;6502: INC .STATE
+        INC A
+        STA (Z_STATE)
+        RTN
+INPUT:  CPI A,08h               ;6502: CMP #$08 / BCS ERROR
+        BCS ERROR
+        SJP DISMV
+DISP:   LDI XL,1Fh
+SEARCH: %IX BOARD               ;6502: LDA .BOARD,X / CMP .DIS2 / BEQ HERE
+        LDA (U)
+        CPA (Z_BESTV)
+        BZS HERE
+        DEC XL                  ;6502: DEX / BPL SEARCH
+        BCS SEARCH
+HERE:   LDA XL                  ;6502: STX .DIS1 / STX .PIECE
+        STA (Z_BESTP)
+        STA (Z_PIECE)
+ERROR:  JMP CHESS
+;=================================================================== GNM: generate all moves of one side
+GNMZ:   LDI XL,10h
+GNMX:   LDI A,00h               ; GNMX: the counts cleared from XL down (GNMZ: all 16)
+CLEAR:  PSH A                   ;6502: STA .COUNT,X / DEX / BPL CLEAR
+        %IX COUNT
+        POP A
+        STA (U)
+        DEC XL
+        BCS CLEAR
+GNM:    LDI A,10h               ;6502: LDA #$10 / STA .PIECE
+        STA (Z_PIECE)
+NEWP:   LDA (Z_PIECE)           ;6502: DEC .PIECE / BPL NEX (from 10: DEC A sets C while it was >= 1)
+        DEC A
+        STA (Z_PIECE)
+        BCS NEX
+        RTN
+NEX:    SJP RESET
+        LDA (Z_PIECE)           ;6502: LDY .PIECE
+        STA YL
+        LDI A,08h               ;6502: LDX #$08 / STX .MOVEN
+        STA XL
+        STA (Z_MOVEN)
+        CPI YL,08h              ;6502: CPY #$08 / BPL PAWN (Y in 0..0F: Y >= 8 is C set)
+        BCS PAWN
+        CPI YL,06h
+        BCS KNIGHT
+        CPI YL,04h
+        BCS BISHOP
+        CPI YL,01h
+        BZS QUEEN
+        BCS ROOK
+KING:   SJP SNGMV               ;6502: JSR SNGMV / BNE KING / BEQ NEWP
+        BZR KING
+        BCH NEWP
+QUEEN:  SJP LINE
+        BZR QUEEN
+        BCH NEWP
+ROOK:   LDI A,04h
+        STA (Z_MOVEN)
+AGNR:   SJP LINE
+        BZR AGNR
+        BCH NEWP
+BISHOP: SJP LINE
+        LDA (Z_MOVEN)
+        CPI A,04h
+        BZR BISHOP
+        BCH NEWP
+KNIGHT: LDI A,10h
+        STA (Z_MOVEN)
+AGNN:   SJP SNGMV
+        LDA (Z_MOVEN)
+        CPI A,08h
+        BZR AGNN
+        BCH NEWP
+PAWN:   LDI A,06h
+        STA (Z_MOVEN)
+P1:     SJP CMOVE               ;6502: JSR CMOVE / BVC P2 / BMI P2 / JSR JANUS
+        BII (VFL),01h
+        BZS P2
+        BII A,80h
+        BZR P2
+        SJP JANUS
+P2:     SJP RESET
+        LDA (Z_MOVEN)           ;6502: DEC .MOVEN / LDA .MOVEN / CMP #$05 / BEQ P1
+        DEC A
+        STA (Z_MOVEN)
+        CPI A,05h
+        BZS P1
+P3:     SJP CMOVE               ;6502: JSR CMOVE / BVS NEWP / BMI NEWP / JSR JANUS
+        BII (VFL),01h
+        BZR NEWP
+        BII A,80h
+        BZR NEWP
+        SJP JANUS
+        LDA (Z_SQUARE)          ;6502: LDA .SQUARE / AND #$F0 / CMP #$20 / BEQ P3
+        ANI A,0F0h
+        CPI A,20h
+        BZS P3
+        BCH NEWP
+SNGMV:  SJP CMOVE               ;6502: JSR CMOVE / BMI ILL1 / JSR JANUS
+        BII A,80h
+        BZR ILL1
+        SJP JANUS
+ILL1:   SJP RESET
+        LDA (Z_MOVEN)           ;6502: DEC .MOVEN / RTS (Z of the result for KING's BNE)
+        DEC A
+        STA (Z_MOVEN)
+        RTN
+LINE:   SJP CMOVE               ;6502: JSR CMOVE / BCC OVL / BVC LINE
+        BCR OVL
+        BII (VFL),01h
+        BZS LINE
+OVL:    BII A,80h               ;6502: BMI ILL
+        BZR ILL
+        LDA (VFL)               ;6502: PHP / JSR JANUS / PLP / BVC LINE (VFL is what PHP kept)
+        PSH A
+        SJP JANUS
+        POP A
+        STA (VFL)
+        BZS LINE
+ILL:    SJP RESET
+        LDA (Z_MOVEN)           ;6502: DEC .MOVEN / RTS
+        DEC A
+        STA (Z_MOVEN)
+        RTN
+;=================================================================== REVERSE: turn the board for the other side
+REVERSE: LDI XL,0Fh             ;6502: LDX #$0F
+ETC:    %IX BOARD               ;6502: SEC / LDY .BK,X / LDA #$77 / SBC .BOARD,X / STA .BK,X / STY .BOARD,X
+        LDI A,77h               ;      SEC / LDA #$77 / SBC .BOARD,X / STA .BOARD,X
+        SEC                     ;   that is: BK := 77 - BOARD, BOARD := 77 - BK, each taken before
+        SBC (U)
+        PSH A                   ;   77 - BOARD, for BK
+        %IX BK
+        LDI A,77h
+        SEC
+        SBC (U)
+        PSH A                   ;   77 - BK, for BOARD
+        %IX BOARD
+        POP A
+        STA (U)
+        %IX BK
+        POP A
+        STA (U)
+        DEC XL                  ;6502: DEX / BPL ETC
+        BCS ETC
+        RTN
+;=================================================================== CMOVE: one step of a piece, with its checks
+CMOVE:  LDA (Z_MOVEN)           ;6502: LDA .SQUARE / LDX .MOVEN / CLC / ADC .MOVEX,X / STA .SQUARE
+        STA XL
+        %IX MOVEX               ;   (C is clear after %IX)
+        LDA (Z_SQUARE)
+        ADC (U)
+        STA (Z_SQUARE)
+        ANI A,88h               ;6502: AND #$88 / BNE ILLEGAL (off the 0x88 board)
+        BZR ILLEGAL
+        LDI XL,20h              ;6502: LDA .SQUARE / LDX #$20
+LOOP:   DEC XL                  ;6502: DEX / BMI NO (from 20: borrow when it was 0)
+        BCR NO
+        %IX BOARD               ;6502: CMP .BOARD,X / BNE LOOP
+        LDA (Z_SQUARE)
+        CPA (U)
+        BZR LOOP
+        CPI XL,10h              ;6502: CPX #$10 / BMI ILLEGAL (X < 10: one of its own men)
+        BCR ILLEGAL
+        LDI A,01h               ;6502: LDA #$7F / ADC #$01 / BVS SPX (V set: a capture)
+        STA (VFL)
+        BCH SPX
+NO:     LDI A,00h               ;6502: CLV
+        STA (VFL)
+SPX:    LDA (Z_STATE)           ;6502: LDA .STATE / BMI RETL / CMP #$08 / BPL RETL (STATE 0..0C here)
+        BII A,80h
+        BZR RETL
+        CPI A,LVLCHK            ;   (the level byte 02F2: 08 NORMAL, 00 BLITZ and SUPER BLITZ)
+        BCS RETL
+CHKCHK: PSH A                   ;6502: PHA / PHP (the V of this move is VFL)
+        LDA (VFL)
+        PSH A
+        LDI A,0F9h              ;6502: LDA #$F9 / STA .STATE / STA .INCHEK
+        STA (Z_STATE)
+        STA (Z_INCHEK)
+        SJP MOVE
+        SJP REVERSE
+        SJP GNM
+        SJP RUM
+        POP A                   ;6502: PLP / PLA / STA .STATE
+        STA (VFL)
+        POP A
+        STA (Z_STATE)
+        LDA (Z_INCHEK)          ;6502: LDA .INCHEK / BMI RETL
+        BII A,80h
+        BZR RETL
+        SEC                     ;6502: SEC / LDA #$FF / RTS (the move leaves the king in check)
+        LDI A,0FFh
+        RTN
+RETL:   REC                     ;6502: CLC / LDA #$00 / RTS (a legal move)
+        LDI A,00h
+        RTN
+ILLEGAL: LDI A,00h              ;6502: LDA #$FF / CLC / CLV / RTS
+        STA (VFL)
+        LDI A,0FFh
+        REC
+        RTN
+RESET:  LDA (Z_PIECE)           ;6502: LDX .PIECE / LDA .BOARD,X / STA .SQUARE
+        STA XL
+        %IX BOARD
+        LDA (U)
+        STA (Z_SQUARE)
+        RTN
+GENRM:  SJP MOVE                ; GENRM: make the move, then the reply's moves; GENR2 without the move
+GENR2:  SJP REVERSE
+        SJP GNM
+RUM:    SJP REVERSE             ; RUM: the board turned back; on into UMOVE, which takes the move back
+;=================================================================== UMOVE / MOVE: the move stack
+UMOVE:  LDI YH,>D               ;6502: TSX / STX .SP1 / LDX .SP2 / TXS (Y is the move stack's pointer here)
+        LDA (Z_SP2)
+        STA YL
+        INC Y                   ;6502: PLA / STA .MOVEN
+        LDA (Y)
+        STA (Z_MOVEN)
+        INC Y                   ;6502: PLA / STA .PIECE / TAX
+        LDA (Y)
+        STA (Z_PIECE)
+        STA XL
+        INC Y                   ;6502: PLA / STA .BOARD,X
+        %IX BOARD
+        LDA (Y)
+        STA (U)
+        INC Y                   ;6502: PLA / TAX
+        LDA (Y)
+        STA XL
+        INC Y                   ;6502: PLA / STA .SQUARE / STA .BOARD,X
+        %IX BOARD
+        LDA (Y)
+        STA (Z_SQUARE)
+        STA (U)
+        BCH STRV
+MOVE:   LDI YH,>D               ;6502: TSX / STX .SP1 / LDX .SP2 / TXS
+        LDA (Z_SP2)
+        STA YL
+        LDA (Z_SQUARE)          ;6502: LDA .SQUARE / PHA / TAY
+        SDE Y
+        LDI XL,1Fh              ;6502: LDX #$1F
+CHECK:  %IX BOARD               ;6502: CMP .BOARD,X / BEQ TAKE / DEX / BPL CHECK
+        LDA (Z_SQUARE)
+        CPA (U)
+        BZS TAKE
+        DEC XL
+        BCS CHECK
+        %IX BOARD               ;   (X = FF: U = D+4F, as 0050+FF wraps to 004F on the KIM-1)
+TAKE:   LDI A,0CCh              ;6502: LDA #$CC / STA .BOARD,X (CC: taken)
+        STA (U)
+        LDA XL                  ;6502: TXA / PHA
+        SDE Y
+        LDA (Z_PIECE)           ;6502: LDX .PIECE / LDA .BOARD,X / STY .BOARD,X / PHA
+        STA XL
+        %IX BOARD
+        LDA (U)
+        SDE Y
+        LDA (Z_SQUARE)
+        STA (U)
+        LDA XL                  ;6502: TXA / PHA
+        SDE Y
+        LDA (Z_MOVEN)           ;6502: LDA .MOVEN / PHA
+        SDE Y
+STRV:   LDA YL                  ;6502: TSX / STX .SP2 / LDX .SP1 / TXS / RTS
+        STA (Z_SP2)
+        RTN
+;=================================================================== CKMATE, PUSH: keep the best move
+CKMATE: PSH A                   ;6502: LDX .BMAXC / CPX .POINTS / BNE NOCHEK / LDA #$00 / BEQ RETV
+        LDA (Z_MAXC)
+        CPA (Z_POINTS)
+        BZR NOCHEK
+        POP A
+        LDI A,00h
+        BCH RETV
+NOCHEK: LDA (Z_MOB)             ;6502: LDX .BMOB / BNE RETV / LDX .WMAXP / BNE RETV / LDA #$FF
+        BZR NOCH1
+        LDA (Z_WMAXP)
+        BZR NOCH1
+        POP A
+        LDI A,0FFh
+        BCH RETV
+NOCH1:  POP A
+RETV:   PSH A                   ;6502: LDX #$04 / STX .STATE
+        LDI A,04h
+        STA (Z_STATE)
+        POP A
+PUSH:   CPA (Z_BESTV)           ;6502: CMP .BESTV / BCC RETP / BEQ RETP
+        BCR RETP
+        BZS RETP
+        STA (Z_BESTV)           ;6502: STA .BESTV / LDA .PIECE / STA .BESTP / LDA .SQUARE / STA .BESTM
+        LDA (Z_PIECE)
+        STA (Z_BESTP)
+        LDA (Z_SQUARE)
+        STA (Z_BESTM)
+RETP:   RTN                     ;6502: JMP *OUT (*OUT returns at once here)
+;=================================================================== GO: the program's move
+GO:     LDA (Z_OPNING)          ;6502: LDX .OPNING / BPL NOOPEN
+        STA XL
+        BII A,80h
+        BZS NOOPEN
+        %IX OPNING              ;6502: LDA .DIS3 / CMP .OPNING,X / BNE END
+        LDA (Z_BESTM)
+        CPA (U)
+        BZR END
+        DEC XL                  ;6502: DEX / LDA .OPNING,X / STA .DIS1
+        %IX OPNING
+        LDA (U)
+        STA (Z_BESTP)
+        DEC XL                  ;6502: DEX / LDA .OPNING,X / STA .DIS3
+        %IX OPNING
+        LDA (U)
+        STA (Z_BESTM)
+        DEC XL                  ;6502: DEX / STX .OPNING / BNE MV2 (A keeps .DIS3 for END)
+        LDA XL
+        STA (Z_OPNING)
+        LDA (Z_BESTM)
+        CPI XL,00h
+        BZR MV2
+END:    STA (Z_OPNING)          ;6502: STA .OPNING (out of the book)
+NOOPEN: LDI A,0Ch               ;6502: LDX #$0C / STX .STATE / STX .BESTV
+        STA (Z_STATE)
+        STA (Z_BESTV)
+        LDI XL,14h              ;6502: LDX #$14 / JSR GNMX
+        SJP GNMX
+        LDI A,04h               ;6502: LDX #$04 / STX .STATE / JSR GNMZ
+        STA (Z_STATE)
+        SJP GNMZ
+        LDA (Z_BESTV)           ;6502: LDX .BESTV / CPX #$0F / BCC MATE
+        CPI A,0Fh
+        BCR MATE
+MV2:    LDA (Z_BESTP)           ;6502: LDX .BESTP / LDA .BOARD,X / STA .BESTV / STX .PIECE
+        STA XL
+        STA (Z_PIECE)
+        %IX BOARD
+        LDA (U)
+        STA (Z_BESTV)
+        LDA (Z_BESTM)           ;6502: LDA .BESTM / STA .SQUARE / JSR MOVE / JMP CHESS
+        STA (Z_SQUARE)
+        SJP MOVE
+        POP U                   ;   (GO's return: the 6502 reset its stack at CHESS)
+        JMP CHESS
+MATE:   LDI A,0FFh              ;6502: LDA #$FF / RTS
+        RTN
+;=================================================================== DISMV: a typed digit into the move
+DISMV:  PSH A                   ;6502: LDX #$04
+        LDI XL,04h
+ROLL:   LDA (Z_BESTM)           ;6502: ASL .DIS3 / ROL .DIS2 / DEX / BNE ROL
+        SHL
+        STA (Z_BESTM)
+        LDA (Z_BESTV)
+        ROL
+        STA (Z_BESTV)
+        DEC XL
+        BZR ROLL
+        POP A                   ;6502: ORA .DIS3 / STA .DIS3 / STA .SQUARE / RTS
+        ORA (Z_BESTM)
+        STA (Z_BESTM)
+        STA (Z_SQUARE)
+        RTN
+;=================================================================== STRATGY: the evaluation of a position
+STRATGY: REC                    ;6502: CLC / LDA #$80 / ADC .WMOB / .WMAXC / .WCC / .WCAP1 / .WCAP2
+        LDI A,80h
+        ADC (Z_WMOB)
+        ADC (Z_WMAXC)
+        ADC (Z_WCC)
+        ADC (Z_WCAP1)
+        ADC (Z_WCAP2)
+        SEC                     ;6502: SEC / SBC .PMAXC / .PCC / .BCAP0 / .BCAP1 / .BCAP2 / .PMOB / .BMOB
+        SBC (Z_PMAXC)
+        SBC (Z_PCC)
+        SBC (Z_BCAP0)
+        SBC (Z_BCAP1)
+        SBC (Z_COUNT)
+        SBC (Z_PMOB)
+        SBC (Z_MOB)
+        BCS POS                 ;6502: BCS POS / LDA #$00 (underflow: zero)
+        LDI A,00h
+POS:    SHR                     ;6502: LSR A / CLC / ADC #$40 / ADC .WMAXC / ADC .WCC
+        REC
+        ADI A,40h
+        ADC (Z_WMAXC)
+        ADC (Z_WCC)
+        SEC                     ;6502: SEC / SBC .BMAXC / LSR A
+        SBC (Z_MAXC)
+        SHR
+        REC                     ;6502: CLC / ADC #$90 / ADC .WCAP0 x4 / ADC .WCAP1
+        ADI A,90h
+        ADC (Z_WCAP0)
+        ADC (Z_WCAP0)
+        ADC (Z_WCAP0)
+        ADC (Z_WCAP0)
+        ADC (Z_WCAP1)
+        SEC                     ;6502: SEC / SBC .BMAXC x2 / .BCC x2 / .BCAP1
+        SBC (Z_MAXC)
+        SBC (Z_MAXC)
+        SBC (Z_CC)
+        SBC (Z_CC)
+        SBC (Z_BCAP1)
+        PSH A                   ;6502: LDX .SQUARE / CPX #$33, #$34, #$22, #$25 / BEQ POSN (the centre)
+        LDA (Z_SQUARE)
+        CPI A,33h
+        BZS POSN
+        CPI A,34h
+        BZS POSN
+        CPI A,22h
+        BZS POSN
+        CPI A,25h
+        BZS POSN
+        LDA (Z_PIECE)           ;6502: LDX .PIECE / BEQ NOPOSN (the king: no bonus)
+        BZS NOPOS1
+        STA XL                  ;6502: LDY .BOARD,X / CPY #$10 / BPL NOPOSN (the sign of BOARD - 10)
+        %IX BOARD
+        LDA (U)
+        SEC
+        SBI A,10h
+        BII A,80h
+        BZS NOPOS1
+POSN:   POP A                   ;6502: CLC / ADC #$02
+        REC
+        ADI A,02h
+        JMP CKMATE
+NOPOS1: POP A
+        JMP CKMATE
+;=================================================================== the shell: the PC-1500's keys and display
+; The KIM-1's *OUT lit six LEDs at every call, also from PUSH during the search; the PC-1500's LCD is drawn only from the
+; command loop (SHOW), and *OUT returns at once. The line shows the three display bytes as the KIM-1 did (DIS1 DIS2
+; DIS3: the piece, the from-square and the to-square), and with the rank viewer (keys up and down) one rank of the
+; board as the program holds it: its own men in capitals, the other side's in small letters, '.' an empty square.
+; Keys (the codes E243 returns, measured on the museum's PC-1500: digits 30-37, C 43, E 45, F 46, ENTER 0D, up 0A,
+; down 0B, CL 18): 0-7 the digits, C set up, E reverse, F move, ENTER the program's move ([PC]), up/down the rank
+; viewer, CL back to BASIC.
+Z_CPOS  = D+0B7h                ; the text position 0-25 (B7-BF: free in the 1976 map)
+Z_RANK  = D+0B8h                ; the rank shown, 0 none, 1-8
+Z_SQ    = D+0B9h                ; the square the viewer looks at
+Z_TMP   = D+0BAh                ; a nibble for NIBW
+KWAIT   = 0E243h                ; the system ROM: wait for a key, its code in A (Technical Reference Manual,
+                                ; p.130). Measured on the museum's PC-1500: A = the key code ('A' 41, '7' 37,
+                                ; ENTER 0D); X and U are clobbered (X = FExx, U = 764E), Y is kept. KGET restores
+                                ; UH; X is free here.
+FONT    = 0FCA0h                ; the system ROM's font: 5 column bytes for each code 20h-7Fh, bit 0 the top dot
+KOUT:   RTN
+KGET:   SJP KWAIT               ; a key from the ROM
+        LDI UH,>D               ;   (the ROM clobbers U and X, keeps Y)
+        CPI A,18h               ; CL: back to BASIC (the stack holds KGET's return and BASIC's CALL)
+        BZR KGA
+        POP U
+        RTN
+KGA:    CPI A,0Ah               ; up (0A, the ROM's code, measured): the rank above (1-8, off)
+        BZS KGU
+        CPI A,0Bh               ; down (0B): the rank below (off, then 8-1)
+        BZR KG1
+        LDA (Z_RANK)
+        DEC A
+        BCS KG0
+        LDI A,08h
+        BCH KG0
+KGU:    LDA (Z_RANK)
+        INC A
+        CPI A,09h
+        BCR KG0
+        LDI A,00h
+KG0:    STA (Z_RANK)
+        SJP SHOW
+        BCH KGET
+KG1:    CPI A,0Dh               ; ENTER: [PC], the program's move
+        BZR KG2
+        LDI A,14h
+        RTN
+KG2:    CPI A,30h               ; 0-7: the digits
+        BCR KGX
+        CPI A,38h
+        BCS KG3
+        ANI A,0Fh
+        RTN
+KG3:    CPI A,43h               ; C, E, F: 0C, 0E, 0F
+        BZS KG4
+        CPI A,45h
+        BZS KG4
+        CPI A,46h
+        BZR KGX
+KG4:    SEC                     ;   (43h, 45h, 46h - 37h: 0C, 0E, 0F)
+        SBI A,37h
+        RTN
+KGX:    LDI A,15h               ; any other key: the KIM-1's "no key" (the command loop ignores it)
+        RTN
+;------------------------------------------------------------------- SHOW: the line
+SHOW:   LDI XH,76h              ; clear the dots: 7600-764D and 7700-774D
+        LDI XL,00h
+        LDI A,00h
+SH0:    SIN X                   ;   (7600-764F: the symbols at 764E/764F too, BUSY and the mode's)
+        CPI XL,50h
+        BZR SH0
+        LDI XL,00h
+        LDI XH,77h
+SH1:    SIN X
+        CPI XL,4Eh
+        BZR SH1
+        STA (Z_CPOS)            ; position 0
+        LDA (Z_BESTP)           ; the three display bytes, as the KIM-1's LEDs
+        SJP PUTH
+        LDA (Z_BESTV)
+        SJP PUTH
+        LDA (Z_BESTM)
+        SJP PUTH
+        LDA (Z_RANK)            ; the rank viewer
+        BZS SHX
+        LDI A,0Ah
+        STA (Z_CPOS)
+        LDA (Z_RANK)
+        ORI A,30h
+        SJP PUTC
+        LDI A,20h
+        SJP PUTC
+        LDI YL,07h              ; files a-h are the 1976 columns 7..0
+SH2:    LDA (Z_RANK)            ; square = (rank-1)*16 + column
+        DEC A
+        AEX
+        STA (Z_SQ)
+        LDA YL
+        ORA (Z_SQ)
+        STA (Z_SQ)
+        LDI XL,1Fh              ; the man on it: the index in BOARD (0-1F)
+SH3:    %IX BOARD
+        LDA (Z_SQ)
+        CPA (U)
+        BZS SH4
+        DEC XL
+        BCS SH3
+        LDI A,2Eh               ; '.' empty
+        BCH SH5
+SH4:    LDA XL                  ; KQRRBBNNPPPPPPPP by the index's low four bits
+        ANI A,0Fh
+        LDI UH,>PTYPE
+        LDI UL,<PTYPE
+        ADR U
+        LDA (U)
+        LDI UH,>D
+        CPI XL,10h              ; the other side's men (index 10-1F) in small letters
+        BCR SH5
+        ORI A,20h
+SH5:    SJP PUTC
+        DEC YL
+        BCS SH2
+SHX:    RTN
+;------------------------------------------------------------------- PUTH, PUTC: a hex byte, a character
+PUTH:   PSH A                   ; the high digit, the low digit, a space
+        AEX
+        SJP PUTN
+        POP A
+        SJP PUTN
+        LDI A,20h
+        BCH PUTC
+PUTN:   ANI A,0Fh               ; PUTN: the low nibble as a hex digit at the text position
+        CPI A,0Ah
+        BCR PN1
+        ADI A,06h               ;   (C is set here: +7)
+PN1:    ADI A,30h               ;   (C clear on both paths: digits +30h, A-F +37h)
+PUTC:   PSH Y                   ; A: 20h-7Fh, at the text position (6 columns each); the position moves on
+        SEC
+        SBI A,20h               ; X := FONT + 5 * (A - 20h)
+        LDI XH,>FONT
+        LDI XL,<FONT
+        ADR X
+        ADR X
+        ADR X
+        ADR X
+        ADR X
+        LDA (Z_CPOS)            ; YL := the first column, 6 * position
+        SHL
+        STA YL
+        SHL
+        ADC YL                  ;   (C is clear: 2p < 52)
+        STA YL
+        LDI YH,05h              ; five columns
+PC1:    LIN X                   ; the column's dots
+        SJP COLW
+        INC YL
+        DEC YH
+        BZR PC1
+        LDA (Z_CPOS)
+        INC A
+        STA (Z_CPOS)
+        POP Y
+        RTN
+;=================================================================== below the data page: 40C5-4115
+; The bare PC-1500 has 40C5-47FF free after NEW0; the data page must be 4100 (its cells at the KIM-1's low bytes), so
+; the shell's column writer and the piece letters sit below it, under the move stack (which grows down from D+4E and
+; reached D+36 in 12 NORMAL self-play plies).
+        .org 40C5h
+PTYPE:  .db "KQRRBBNNPPPPPPPP"     ; the men by their index's low four bits
+;------------------------------------------------------------------- COLW: one column's dots (Tech. Ref. Manual, pp.98-99)
+; Column c (YL, 0-155), dots A (bit 0 the top): the upper four in one byte, the lower three in the next. Columns
+; 0-38 and 78-116 are in 7600-764D, 39-77 and 117-155 in 7700-774D; the first 39 of each block in the low nibbles,
+; the next in the high nibbles.
+COLW:   PSH A
+        LDI UH,76h
+        LDA YL
+        CPI A,4Eh               ; 78 and above: the high nibbles
+        BCR CW1
+        SBI A,4Eh               ;   (C set: no borrow)
+CW1:    CPI A,27h               ; 39 and above: the second block, 7700
+        BCR CW2
+        SBI A,27h
+        LDI UH,77h
+CW2:    SHL                     ; 2k
+        STA UL
+        POP A
+        PSH A
+        ANI A,0Fh               ; the upper four dots
+        SJP NIBW
+        INC UL
+        POP A
+        SHR                     ; the lower three dots
+        SHR
+        SHR
+        SHR
+        ANI A,07h
+        SJP NIBW
+        LDI UH,>D
+        RTN
+NIBW:   STA (Z_TMP)             ; A (a nibble) into (U): the low nibble for columns < 78, else the high one
+        LDA YL
+        CPI A,4Eh               ;   C: the high nibble (LDA, ANI, ORA keep C)
+        LDA (U)
+        BCR NW0
+        AEX
+NW0:    ANI A,0F0h
+        ORA (Z_TMP)
+        BCR NW1
+        AEX
+NW1:    STA (U)
+        RTN
+;=================================================================== the data page: the 1976 cells and tables
+; D+50 to D+FF as the KIM-1's zero page holds them at the start (BOARD, SETW, MOVEX, POINTS, the opening, the cells):
+; the bytes of the KIM-1 image in ../../pet/microchess-pet/kim1/, reconstructed from the listing, the hex dump
+; and a re-assembly in the 1976 manual.
+        .org D+50h
+        .db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h   ; D+50
+        .db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h   ; D+60
+        .db 03h,04h,00h,07h,02h,05h,01h,06h,10h,17h,11h,16h,12h,15h,14h,13h   ; D+70
+        .db 73h,74h,70h,77h,72h,75h,71h,76h,60h,67h,61h,66h,62h,65h,64h,63h   ; D+80
+        .db 0F0h,0FFh,01h,10h,11h,0Fh,0EFh,0F1h,0DFh,0E1h,0EEh,0F2h,12h,0Eh,1Fh,21h   ; D+90
+        .db 0Bh,0Ah,06h,06h,04h,04h,04h,04h,02h,02h,02h,02h,02h,02h,02h,02h   ; D+A0
+        .db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h   ; D+B0
+        .db 99h,25h,0Bh,25h,01h,00h,33h,25h,07h,36h,34h,0Dh,34h,34h,0Eh,52h   ; D+C0
+        .db 25h,0Dh,45h,35h,04h,55h,22h,06h,43h,33h,0Fh,0CCh,00h,00h,00h,00h   ; D+D0
+        .db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h   ; D+E0
+        .db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h   ; D+F0

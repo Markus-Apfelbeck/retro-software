@@ -1,0 +1,14 @@
+MicroChess for the PC-1500: how it was made
+
+- The 1976 program: the two KIM-1 blocks in ../../pet/microchess-pet/kim1/ (reconstructed from the 1976 manual's
+  listing, its hex dump and a re-assembly). The manual's source listing, with those bytes, was disassembled
+  into one line per instruction with the manual's labels, and each instruction translated by hand to the LH5801
+  (src/microchess.lh keeps the 6502 line as a comment beside its translation).
+- The PC-1500's facts: Sharp's PC-1500 Technical Reference Manual (the LH5801's instructions and times, the display
+  RAM, the key codes), and the museum's PC-1500 emulation, on which were measured: the free RAM after NEW0 (40C5-47FF,
+  MEM 1850), NEW &47FF (MEM 0), the ROM's wait-for-key E243 (the key in A; X and U clobbered, Y kept) and its key
+  codes (digits 30-37, C 43, E 45, F 46, ENTER 0D, CL 18, up 0A, down 0B).
+- The test: tests/ (the differential run against the 1976 program) on the project's 6502 interpreter and LH5801 core.
+  The core was written from chapter 2 of the Technical Reference Manual.
+- The sources are those of the release of 16 Dec 2026; for this folder names and comments were changed, no instruction.
+  build.sh reproduces the released block byte for byte. The museum hands it out as microchess-1976-pc1500-2026.bin.

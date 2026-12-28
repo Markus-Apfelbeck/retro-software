@@ -1,7 +1,7 @@
 #!/bin/sh
 # Puts the engine that CalcSim Chess NeXT 2026.3 was built with into willi/ beside this script: Willi III.3, as this
-# repository's tag next-calcsim-chess-2026.3 has it. The engine in the repository's own willi/ has gone on since for the
-# Amiga 500; that state has not been built with NeXT's compiler.
+# repository's tag next-calcsim-chess-2026.3 has it. The engine in the repository's own willi/ has gone on since; the
+# program has not been built with that state.
 #   sh next/calcsim-chess-next/getwilli.sh        (needs git and a clone of the repository)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
