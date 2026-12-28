@@ -161,6 +161,12 @@ if AVGLV:
                                f'レベル{n}:平均{t}秒 最長約{2 * t}秒', f'ﾚﾍﾞﾙ{n}: ﾍｲｷﾝ {t}ﾋﾞｮｳ, ｻｲﾁｮｳ ﾔｸ {2 * t}ﾋﾞｮｳ',
                                f'Level menu: level {n}, {t} seconds per move on average, a single move at most about {2 * t} seconds')
                 for n, t in ((1, 1), (2, 2), (3, 5), (4, 10), (5, 30), (6, 60))})
+    if XNET:                                    # The 1 s level on a Z80: its search keeps the whole second (src/decide.asm SLOW1), and the text names what a move then
+        AVG['S_I_LV1'] = ('Level 1: 1 s average (Z80: 1.7 s)', 'Stufe 1: 1 s im Schnitt (Z80: 1,7 s)',         # takes, measured on the finished disk
+                          'レベル1:平均1秒 (Z80は1.7秒)', 'ﾚﾍﾞﾙ1: ﾍｲｷﾝ 1ﾋﾞｮｳ (Z80: 1.7ﾋﾞｮｳ)',
+                          'Level menu: level 1, 1 second per move on average; on a machine with the Z80 processor 1.7 seconds')
+        STRINGS.append(('S_SEC1', '.7 s avg.', ',7 s mittl.', '.7s ﾍｲｷﾝ', 'panel, after the "1" of level 1 on a Z80: "Lv 1  1.7 s avg."; as S_SEC'))
+        SK.KANA['S_SEC1'] = '.7s ﾍｲｷﾝ'
     STRINGS = [(s[0], *AVG[s[0]][:3], AVG[s[0]][4]) if s[0] in AVG else s for s in STRINGS]
     SK.KANA.update({k: v[3] for k, v in AVG.items()})
 

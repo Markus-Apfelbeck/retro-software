@@ -66,6 +66,8 @@ NETON:  ld      a,(RTST)
 ;   Clobbers: AF, DE.
 DECLEV: call    NETON
         ret     nz
+        call    SLOW1
+        ret     z                       ; the full second
         ld      d,h
         ld      e,l
         call    AVE
@@ -84,6 +86,16 @@ DECLEV: call    NETON
         ld      e,R8REST
 .z80:   or      a
         sbc     hl,de
+        ret
+
+; SLOW1: Z: the 1 s level on a Z80. Its search keeps the whole second, since .3 s would be left of it: the level's text names the measured time instead.
+;   Clobbers: AF.
+SLOW1:  ld      a,(CPUM)
+        dec     a
+        cp      2
+        ret     c                       ; (NZ) the R800
+        ld      a,(LEVEL)
+        dec     a
         ret
 
 ; DECSOFT: HL = the soft limit; a quarter of the level instead when the game is decided and a pawn is there

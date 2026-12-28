@@ -54,7 +54,7 @@ FULLDRW:
         call    DRAWMVS
         call    DRAWINFO
         call    DRAWSTAT
-        jp      KEYBLK
+        jr      KEYBLK
 
 ; NEXTLNG: the next language (Japanese in kana without a Kanji ROM), all redrawn
 ;   Clobbers: all registers (outside code is called).
@@ -65,7 +65,7 @@ NEXTLNG:
         jr      c,.n1
         xor     a
 .n1:    ld      (LANG),a
-        jp      FULLDRW                 ; every text changes width: the whole screen again
+        jr      FULLDRW                 ; every text changes width: the whole screen again
 
 ;------------------------------------------------------------------------------
 ; MENUBAR: the menu titles in one 512 x 16 box
@@ -434,8 +434,13 @@ DRAWINFO:
         inc     a                       ; (the hint's limit is fixed)
         ld      hl,S2P
         jr      z,.i0
+        IF XNET
+        call    SLOW1
+        ld      a,S_SEC1                ; ".7 s avg.": what the 1 s level takes on a Z80
+        jr      z,.s
+        ENDIF
         ld      a,S_SEC                 ; " s avg.", in the player's language
-        call    GETSTR
+.s:     call    GETSTR
 .i0:    call    STRCPY
         ELSE
         ld      hl,SSEC

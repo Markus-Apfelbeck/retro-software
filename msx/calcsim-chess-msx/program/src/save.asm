@@ -141,24 +141,24 @@ GMLOAD: ld      hl,SVNAM
         ld      de,(SVLEN)
         or      a
         sbc     hl,de
-        jp      nz,.bad
+        jr      nz,.bad
         ld      a,(SVBUF+9)             ; every header value is range-checked: a damaged or
         or      a                       ; foreign file must never reach the game's variables
         jr      z,.cm
         cp      8
         jr      z,.cm
         inc     a
-        jp      nz,.bad
+        jr      nz,.bad
 .cm:    ld      a,(SVBUF+12)            ; LEVEL 1-6
         dec     a
         cp      6
-        jp      nc,.bad
+        jr      nc,.bad
         ld      a,(SVBUF+13)            ; SOUND, FLIP: 0 or 1
         ld      b,a
         ld      a,(SVBUF+18)
         or      b
         cp      2
-        jp      nc,.bad
+        jr      nc,.bad
         xor     a                       ; the name ends in the field
         ld      (SVBUF + SVHL - 1),a
         ; the moves: each the engine's own entry in its position
@@ -277,7 +277,7 @@ SCSAVE: ld      a,1
         or      a
         sbc     hl,de
         ld      a,DK_FULL               ; SCORE999 is there: no number left
-        jp      nc,.end
+        jr      nc,.end
         ld      hl,(SCNUM)              ; the name: 1000 + n as text, its last three digits
         ld      de,1001                 ; 1001 + n: DEC16 gives four digits, the last three are
         add     hl,de                   ; the number with its leading zeros

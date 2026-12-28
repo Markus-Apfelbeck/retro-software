@@ -88,7 +88,7 @@ TITLEW: ld      a,0A5h                  ; TITLEW: the title already drawn (main.
         ret     z
         ld      a,b
         ld      (LANG),a
-        jp      TDRAW
+        jr      TDRAW
 TT0:    DW      0
 TGO:    DB      0
 TREADY: DB      0               ; A5h: the title waits for keys (the test scripts wait for this mark)
@@ -235,7 +235,7 @@ TNOTE:  push    af
         call    FILLH
         pop     af
         ld      de,194
-        jp      TLINEC
+                                        ; (on into TLINEC)
 
 ; TLINEC: string id A centred across the screen at y DE (11 or 16 rows), ink
 ; TINK on the frame colour

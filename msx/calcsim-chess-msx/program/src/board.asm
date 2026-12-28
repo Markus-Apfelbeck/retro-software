@@ -176,7 +176,7 @@ DRAWSQ: ld      (DSQ),a
         bit     5,a
         ret     z
         ld      a,C_RED
-        jp      FRAME
+        jr      FRAME
 .flags: push    hl
         ld      hl,WANTF
         jr      .get
