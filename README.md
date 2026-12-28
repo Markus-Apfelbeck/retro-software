@@ -51,6 +51,7 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [Files for a start floppy: CopyDrawer, DataCache, EnvInRam, mathtrans.library](amiga/README.md) | Commodore Amiga; DataCache for the 68040, mathtrans.library from the 68020 on | three start commands and a library of mathematical functions for a floppy that starts a program without Workbench (checked in emulation only) | C, 68020 assembly | MIT | `sh amiga/build.sh` |
 | [CalcSim Chess X68000 2026.1](willi/README.md#calcsim-chess-x68000) | Sharp X68000 with 2 MB, Human68k | a chess program with a board of 640 x 480 in fourteen colours, played by mouse or keys, engine Willi II.4 light; a floppy for the second drive beside a Human68k disk (checked in emulation only) | C89, 68000 assembly | MIT | `sh willi/build.sh` |
 | [CalcSim Chess Falcon 2026.1](willi/README.md#calcsim-chess-falcon) | Atari Falcon030 with 4 MB, TOS 4 or EmuTOS | the game of the X68000 with the 68030's routines, engine Willi II.4 light, on a VGA monitor, a colour monitor or a television; a floppy, opened from the desktop (checked in emulation only) | C89, 68030 assembly | MIT | `sh willi/build.sh` |
+| [BUSTIME 1](falcon/bustime/README.md) | [Atari Falcon030](falcon/README.md) with TOS 4 | measures how much time video and sound take from the processor; reports from real machines are wanted (checked in emulation only) | C, 68030 assembly | MIT | `sh falcon/build.sh` |
 | [CalcSim Chess Windows NT 2026.1](karl/README.md) | PC with a Pentium Pro, Windows NT 4.0 | a chess program with a window of its own, played by mouse or keys, engine Karl I NN16, a small neural network trained on the engine's own games; a floppy (checked in emulation only) | C89, Pentium Pro assembly | MIT; parts of the compiler's runtime (`NOTICE`) | `sh karl/build.sh` |
 | [CalcSim Chess NeXT 2026.3](next/calcsim-chess-next/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | a chess program with a flat board and one in perspective, two clocks and the move list, engine Willi III.3 (tested in emulation only) | Objective-C, C89, 68040 assembly | MIT | in OPENSTEP (`make`); on a host `sh next/calcsim-chess-next/check.sh` |
 | [Messiah.app](next/messiah/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | *Messiah* on the DSP56001 with light on the NeXTdimension; work in progress | Objective-C, DSP56001 assembly | MIT; score data CC BY-SA 4.0 (`NOTICE`) | in OPENSTEP; on a host `sh next/messiah/gen.sh` |
@@ -78,7 +79,7 @@ and the networks in `networks/` are CC BY 4.0, with credits in [`networks/CREDIT
 README.md, LICENSE, build.sh        this overview, the MIT licence, the build of everything
 <machine>/                          one folder per machine: altair, poly88, t100, ibm5100, micral-n,
                                     datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, mz2500, coco3,
-                                    amiga, next
+                                    amiga, falcon, next
   README.md                         the machine, its programs, how to run and build them
   build.sh                          builds every program of the machine and checks every image
   images/                           the ready-to-run images (tapes, disks, cartridges) and their SHA256SUMS
@@ -109,7 +110,7 @@ MSX and the MZ-2500; ACME 0.97 for LEO (`sh leo/build.sh`), the C128 and the NES
 and the PET; a C compiler for the NeXT host checks and for Willi (`sh willi/build.sh`; with GNU
 binutils and gcc for m68k and Rust it also runs the engine on the 68k models of `tools/m68k-run`); a C compiler with its
 32-bit C library for Karl (`sh karl/build.sh`); gcc and binutils for m68k and a C compiler with libquadmath for the Amiga's
-start files (`sh amiga/build.sh`). Continuous integration (`.github/workflows/verify.yml`)
+start files (`sh amiga/build.sh`); gcc and binutils for m68k for the Falcon (`sh falcon/build.sh`). Continuous integration (`.github/workflows/verify.yml`)
 runs the same builds, one machine (and Willi and Karl) per job.
 
 Where a program differs from the pattern, its README says so: the Datapoint 2200 tapes are in

@@ -122,6 +122,23 @@ jobs:
       - name: build and compare
         run: AMIGA_REQUIRE_SAME=1 sh amiga/build.sh
 
+  # The Falcon's BUSTIME, in the same Debian 13 for the same reason.
+  falcon:
+    name: falcon
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: GNU binutils and gcc for m68k
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 gcc-m68k-linux-gnu binutils-m68k-linux-gnu > /dev/null
+          m68k-linux-gnu-as --version | head -1
+          m68k-linux-gnu-gcc --version | head -1
+      - name: build and compare
+        run: FALCON_REQUIRE_SAME=1 sh falcon/build.sh
+
   # Karl's Windows program on a Windows of today, which still runs 32-bit programs: the signatures and the UCI dialogue.
   # Windows NT 4.0 itself is not tested here.
   karl-windows:
