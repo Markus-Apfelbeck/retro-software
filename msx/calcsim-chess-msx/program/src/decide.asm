@@ -12,6 +12,13 @@
 ; Both only with the network (RTST 3): Xaver IV, for 64 KB, was not matched with them and plays by its old clock.
 ;==============================================================================
 
+; The clock's numbers, a processor each. One rule serves both; the limits A and B stand in tools/switch.py, because they go with the scale.
+Z80SW   EQU     4                       ; the first level with the wider scale and margin, as LEVSEC's index: 10 s
+R800SW  EQU     3                       ; ... 5 s
+Z80REST EQU     11                      ; what a move takes beside its search, in ticks: half the picture rate and this (36 at 50 Hz, 41 at 60)
+R8REST  EQU     21                      ; ... the R800, always 60 Hz
+        ASSERT  R800SW = Z80SW - 1      ; (NETSET counts one down)
+
 ; LVTSET: LVTICKS for a search: before it, the bytes of the level that is played now.
 ;   Out: LVTICKS's. Clobbers: AF, BC, DE, HL.
 LVTSET: call    NETSET
@@ -22,12 +29,12 @@ LVTSET: call    NETSET
 ;   Clobbers: AF, BC, DE, HL.
 NETSET: call    NETON
         ret     nz
-        ld      c,4                     ; the 10 s level (LEVSEC)
+        ld      c,Z80SW
         ld      a,(CPUM)
         dec     a                       ; 1 and 2 are the R800, 0 the Z80, 0FFh an MSX2
         cp      2
         jr      nc,.z80
-        dec     c                       ; 5 s
+        dec     c                       ; R800SW
 .z80:   ld      a,(LEVEL)
         cp      c                       ; CY: below it, the first value of each entry
         sbc     a,a
@@ -65,16 +72,16 @@ DECLEV: call    NETON
         srl     h
         rr      l
         add     hl,de
-        ld      a,(HZ)                  ; the Z80: 36 ticks at 50 Hz, 41 at 60
+        ld      a,(HZ)
         srl     a
-        add     a,11
+        add     a,Z80REST
         ld      e,a
         ld      d,0
         ld      a,(CPUM)
         dec     a
         cp      2
         jr      nc,.z80
-        ld      e,21                    ; the R800 (always 60 Hz)
+        ld      e,R8REST
 .z80:   or      a
         sbc     hl,de
         ret
