@@ -42,6 +42,7 @@ extern int tt_age;
  */
 #define tt_touch(b) ((void)(*(volatile unsigned char *)&tt_table[((b)->key_lo & tt_mask) * 2].pad = 0))
 
+/* 0: as asked; 1: a smaller table, the largest that there was memory for; -1: none at all */
 int tt_init(int megabytes);
 int tt_init_kb(long kilobytes);              /* the same in kilobytes (a machine below 1 MB) */
 void tt_clear(void);

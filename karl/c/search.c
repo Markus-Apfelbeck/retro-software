@@ -1640,9 +1640,9 @@ void search_init(void)
         start += PV_N - i;
     }
 #ifdef KARL_TT_KB
-    if (tt_init_kb(KARL_TT_KB) != 0) {
+    if (tt_init_kb(KARL_TT_KB) < 0) {
 #else
-    if (tt_init(KARL_TT_MB) != 0) {
+    if (tt_init(KARL_TT_MB) < 0) {
 #endif
         fprintf(stderr, "search: no memory for the transposition table\n");
         abort();

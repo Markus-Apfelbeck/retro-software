@@ -15,6 +15,7 @@ promotion, mate, stalemate and a long game behind them. PROGRAM must also
     order of lines that were sent ahead of time;
   - play from its opening book and weaker than it can when asked to, and as before when not;
   - end a search at the signal to move now, more than once (SIGUSR1; under Windows Ctrl+Break, win32/signal.h);
+  - take a smaller hash table where there is no memory for the one asked for;
   - end with status 0 on "quit" and when its input closes.
 
 Our own code, MIT licence.
@@ -98,6 +99,17 @@ def without_new_switches(want, got):
     A new switch that is on, or a new option of another kind, stays a fault."""
     off = re.compile(r"option name .* type check default false$")
     return [l for l in want if l in got or not off.match(l)]
+
+def small_memory(program):
+    """A hash table larger than the memory: Karl has to take a smaller one, say so and play (it crashed up to 2026.1). None where memory cannot be limited."""
+    try:
+        import resource
+    except ImportError:
+        return None
+    r = subprocess.run([program], input="setoption name Hash value 256\nposition startpos\ngo depth 6\nquit\n", capture_output=True, text=True, timeout=60,
+                       preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_AS, (60 << 20, 60 << 20)))
+    return r.returncode == 0 and "info string not enough memory: the hash table has " in r.stdout and "bestmove " in r.stdout
+
 
 # and those that Karl alone has
 KARLS = ("option name OwnBook ", "option name Skill ", "option name Chance ")
@@ -223,6 +235,10 @@ def main():
     timed = talk(program, ["position startpos", "go movetime 1000", "quit"])
     took = time.monotonic() - began
     report(timed[-1].startswith("bestmove ") and 0.4 < took < 2.0, "one second for a move: %.2f s" % took)
+
+    small = small_memory(program)
+    if small is not None:
+        report(small, "a hash table larger than the memory")
 
     faults = book_and_skill(program)
     report(not faults, "the opening book and %d weaker opponents%s" % (SKILLS, "".join("\n  " + f for f in faults)))

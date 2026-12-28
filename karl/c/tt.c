@@ -34,19 +34,22 @@ int tt_init(int megabytes)
 
 int tt_init_kb(long kilobytes)
 {
-    u32 buckets = 1;
+    u32 buckets = 1, wanted;
     if (block)
         free(block);
     /* the largest power of two of 32-byte buckets that fits */
     while ((u32)buckets * 2u * 32u <= (u32)kilobytes * 1024u)
         buckets *= 2;
-    block = malloc((size_t)buckets * 2 * sizeof(TTEntry) + 31);
+    wanted = buckets;
+    /* The old table is gone already, so there has to be a new one: half the size as often as needed. */
+    while (!(block = malloc((size_t)buckets * 2 * sizeof(TTEntry) + 31)) && buckets > 1)
+        buckets /= 2;
     if (!block)
         return -1;
     tt_table = (TTEntry *)((char *)block + (32 - ((size_t)block & 31)) % 32);
     tt_mask = buckets - 1;
     tt_clear();
-    return 0;
+    return buckets == wanted ? 0 : 1;
 }
 
 void tt_clear(void)

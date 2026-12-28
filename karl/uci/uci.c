@@ -85,6 +85,18 @@ static struct { const char *name; int *flag; } option_table[] = {
 };
 
 /* One UCI option by name; also used by the command line (main.c: bench with options). */
+/* A table smaller than asked for is said; without any table there is no search. */
+static void table_made(int how)
+{
+    if (how < 0) {
+        printf("info string no memory for the hash table\n");
+        fflush(stdout);
+        exit(1);
+    }
+    if (how > 0)
+        printf("info string not enough memory: the hash table has %lu KB\n", ((unsigned long)tt_mask + 1) / 32);
+}
+
 int uci_set_option(const char *name, const char *value)
 {
     int i;
@@ -95,7 +107,7 @@ int uci_set_option(const char *name, const char *value)
     }
 #endif
     if (strcmp(name, "Hash") == 0) {
-        tt_init(atoi(value) > 0 ? atoi(value) : 1);
+        table_made(tt_init(atoi(value) > 0 ? atoi(value) : 1));
         return 0;
     }
     if (strcmp(name, "Chance") == 0) {         /* the same number, the same moves: for tests */
@@ -107,7 +119,7 @@ int uci_set_option(const char *name, const char *value)
         return 0;
     }
     if (strcmp(name, "HashKB") == 0) {         /* the table in kilobytes: a machine below 1 MB */
-        tt_init_kb(atol(value) >= 32 ? atol(value) : 32);
+        table_made(tt_init_kb(atol(value) >= 32 ? atol(value) : 32));
         return 0;
     }
     if (strcmp(name, "Profile") == 0) {        /* every option of a profile at once (config.h) */
