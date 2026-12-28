@@ -16,7 +16,15 @@ CalcSim Chess T100 2026.2: notice on its parts and their terms
    T100 Tour (../the-machine-and-its-story/asm, MIT), the disk images its
    src/fdc/disk.ts (MIT).
 
-3. What is not here
+3. The opening book
+
+   ../../xaver/engine/data/book-sound.bin: its lines were taken from
+   lichess-org/chess-openings (https://github.com/lichess-org/chess-openings,
+   commit 48a8c0e7), CC0-1.0; 23 moves that Stockfish 19 (used as a separate
+   program, as the judge) found to lose more than 0.30 pawns are not played
+   (../../xaver/engine/data/book-wrong.txt).
+
+4. What is not here
 
    No ROM and nothing of Toshiba's. The machine's own IPL loads the disk; the
    text uses the character set of the machine's own character generator.
