@@ -4,6 +4,7 @@
 
 typedef struct {
     long seconds;                       /* a move; 0: a fixed depth */
+    int average;                        /* ... as an average, not as the most */
     int sound, music, gambits, walnut, ponder;
 } MenuState;
 

@@ -25,6 +25,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "amigaos.h"
+#include "bare.h"
 #include <sys/time.h>
 
 #ifndef WILLI_M68K_HZ
@@ -46,7 +47,7 @@ int main(int argc, char **argv);
 /* amiga/link.ld: the BSS's hunks */
 extern char willi_bss_start[], willi_bss_end[];
 extern char willi_bss1_start[], willi_bss1_end[], willi_bss2_start[], willi_bss2_end[];
-extern char willi_bss3_start[], willi_bss3_end[];
+extern char willi_bss3_start[], willi_bss3_end[], willi_bss4_start[], willi_bss4_end[];
 
 static long out_fh, in_fh;
 static unsigned long start_ticks;
@@ -64,6 +65,8 @@ unsigned long amiga_heap_bytes;  /* bytes in blocks now (the front end reports i
 static unsigned long ticks_now(void)
 {
     long ds[3];
+    if (amiga_bare)
+        return bare_ticks();
     amiga_datestamp(ds);
     return ((unsigned long)ds[0] * 1440ul + (unsigned long)ds[1]) * 3000ul + (unsigned long)ds[2];
 }
@@ -142,6 +145,16 @@ int gettimeofday(struct timeval *tv, void *tz)
     return 0;
 }
 
+/* As dos Delay(), 1/50 s each. */
+void amiga_wait(long ticks)
+{
+    if (!amiga_bare)
+        amiga_delay(ticks);
+    else
+        while (ticks-- > 0)
+            bare_field();
+}
+
 void screen_leave(void);                /* screen.c */
 
 void amiga_no_memory(unsigned long piece)
@@ -162,6 +175,16 @@ void amiga_no_memory(unsigned long piece)
     do
         digits[--n] = (char)('0' + more % 10);
     while ((more /= 10) != 0);
+    if (amiga_bare) {
+        static char text[] = "CalcSim Chess needs at least\n00000000 KB more free memory.\nIt runs on an Amiga with 1 MB.\n\n"
+            "A click starts the machine again.";
+        char *number = strchr(text, '\n') + 1;
+        memset(number, ' ', sizeof digits);
+        memcpy(number, digits + n, sizeof digits - (size_t)n);
+        memmove(number + sizeof digits - n, number + sizeof digits, strlen(number + sizeof digits) + 1);
+        bare_say(text);
+        return;
+    }
     out = amiga_output();
     amiga_write(out, before, sizeof before - 1);
     amiga_write(out, digits + n, (long)(sizeof digits - n));
@@ -187,9 +210,9 @@ long willi_sys(long n, long a, long b, long c)
         amiga_return(a);
         return 0;                                   /* not reached */
     case SYS_WRITE:
-        return amiga_write(out_fh, (const void *)b, c);
+        return amiga_bare ? c : amiga_write(out_fh, (const void *)b, c);
     case SYS_READ:
-        return amiga_read(in_fh, (void *)b, c);
+        return amiga_bare ? 0 : amiga_read(in_fh, (void *)b, c);
     case SYS_CLOCK: {
         unsigned long *v = (unsigned long *)a;
         unsigned long long clocks = (unsigned long long)amiga_ticks() * (WILLI_M68K_HZ / 50ul);
@@ -275,9 +298,12 @@ long amiga_main(void)
     memset(willi_bss1_start, 0, (size_t)(willi_bss1_end - willi_bss1_start));
     memset(willi_bss2_start, 0, (size_t)(willi_bss2_end - willi_bss2_start));
     memset(willi_bss3_start, 0, (size_t)(willi_bss3_end - willi_bss3_start));
+    memset(willi_bss4_start, 0, (size_t)(willi_bss4_end - willi_bss4_start));
     memset(willi_bss_start, 0, (size_t)(willi_bss_end - willi_bss_start));
-    out_fh = amiga_output();
-    in_fh = amiga_input();
+    if (!amiga_bare) {
+        out_fh = amiga_output();
+        in_fh = amiga_input();
+    }
     start_ticks = ticks_now();
     argc = split_args();
     status = main(argc, arg_v);

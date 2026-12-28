@@ -80,7 +80,7 @@ CWIN    EQU 6000h               ; the data window (6000h-7FFFh)
 CREG4   EQU 6000h               ; the bank register of 4000h-5FFFh (bank 0: this code)
 CREG6   EQU 6800h               ; the bank register of the data window
 CBANK   EQU 2000h               ; 8 KB
-CNBANKS EQU 16                  ; 128 KB, the next power of two above what the files need
+CNBANKS EQU 16 * (1 + XNET)     ; 128 KB, the next power of two above what the files need
 
 ; the image: the program, then the files, each from a bank's start
 L_PROG  EQU PEND - PSTART
@@ -96,7 +96,15 @@ B_KPKD  EQU B_KPKA + (KPKLENA + CBANK - 1) / CBANK
 B_BOOK  EQU B_KPKD + (KPKLEND + CBANK - 1) / CBANK
         IF XAVERIV
 B_TAB   EQU B_BOOK + (BOOKLEN + CBANK - 1) / CBANK
+        IF XNET
+B_NENG  EQU B_TAB + (TABLEN + CBANK - 1) / CBANK
+B_NETA  EQU B_NENG + (NENGLEN + CBANK - 1) / CBANK
+B_NETB  EQU B_NETA + (NETALEN + CBANK - 1) / CBANK
+B_NETR  EQU B_NETB + (NETBLEN + CBANK - 1) / CBANK
+B_END   EQU B_NETR + (NETRLEN + CBANK - 1) / CBANK
+        ELSE
 B_END   EQU B_TAB + (TABLEN + CBANK - 1) / CBANK
+        ENDIF
         ELSE
 B_END   EQU B_BOOK + (BOOKLEN + CBANK - 1) / CBANK
         ENDIF
@@ -439,6 +447,16 @@ CDIRSZ  EQU $ - CDIR
         IF XAVERIV
         DB      "TABLES  BIN", B_TAB
         DW      TABLEN
+        ENDIF
+        IF XNET
+        DB      "NETENG  BIN", B_NENG
+        DW      NENGLEN
+        DB      "NETA    BIN", B_NETA
+        DW      NETALEN
+        DB      "NETB    BIN", B_NETB
+        DW      NETBLEN
+        DB      "NETR    BIN", B_NETR
+        DW      NETRLEN
         ENDIF
 CDIRN   EQU ($ - CDIR) / CDIRSZ
 CEND:

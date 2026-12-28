@@ -1,0 +1,29 @@
+CalcSim Chess NeXT: notice on its parts and their terms
+
+1. The program
+
+   Everything in this folder is the project's own work under the MIT
+   licence (LICENSE): the application, the notation and its test, the
+   positions, the scripts, and the pictures of the boards, the pieces
+   and the icon. The pictures are drawn by the programs in tools/ from
+   the project's own models; no picture of others was used.
+
+2. The engine
+
+   getwilli.sh fetches Willi, the project's 68k chess engine, from this
+   repository. Its own LICENSE (MIT) and NOTICE come with it.
+
+3. What it was written from
+
+   The programming interface of OPENSTEP as NeXT documented it, the
+   PGN standard (S. J. Edwards, 1994) for the notation, and the paper
+   of Floyd and Steinberg (1976) for spreading rounding errors in the
+   pictures for 12-bit screens. No source of another chess program was
+   read, NeXT's own Chess.app and GNU Chess included.
+
+4. OPENSTEP
+
+   OPENSTEP, its frameworks and its Developer tools are not part of
+   this repository. The program is built with them and runs on them.
+   No header, interface file, picture or other resource of the system
+   is included; the window and the menus are made in the program's code.

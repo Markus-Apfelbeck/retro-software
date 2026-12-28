@@ -1,0 +1,7 @@
+CalcSim Chess NeXT 2026.3 (NeXT, OPENSTEP 4.2), December 2026, by the calcsim project. Its first name was Chess040.
+new (MIT): app/, tools/, install/, getwilli.sh, check.sh and the documents. Written by the calcsim project, Markus Apfelbeck (C) 2026, from 9 December 2026.
+source: the project's development tree at the state of 22 December 2026, from which the program that the museum runs was built. In the sources and scripts taken from there only comments and texts were changed for this folder; app/Positions/README.txt too. New here: getwilli.sh, check.sh, GENERATED.sha256 and the documents.
+pictures: app/art/ and app/Chess040.tiff are the files that the museum's program was built with. GENERATED.sha256 has their checksums. tools/ draws them again, byte for byte (checked on 28 December 2026 with Python 3, numpy 2.5.5 and Pillow 13.0.0); other versions could round differently.
+engine: Willi III.3 at the tag next-calcsim-chess-2026.3, fetched by getwilli.sh. It equals the copy that the museum's program was built with, byte for byte.
+not rebuilt: the program itself. It needs OPENSTEP 4.2 with NeXT's compiler (cc 2.7.2.1), and it has not been built again from this folder. The released program is on the museum's OPENSTEP disk, which cannot be handed out, so there is no file here to compare with.
+not here: the project's match harness and match records, and the scripts that build the museum's disk.

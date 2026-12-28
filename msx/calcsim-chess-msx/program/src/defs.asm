@@ -290,7 +290,8 @@ ASLK    DS 2           ; ... the time left to the bound of L a move
 AVLV    DS 1           ; ... the level they belong to, 0: start empty
         ENDIF
         IF XAVERIV
-RTST    DS 1           ; TABLES.BIN (datload.asm): 0 not loaded, 1 no mapper segment for it, 2 the engine plays with it
+RTST    DS 1           ; TABLES.BIN (datload.asm): 0 not loaded, 1 no mapper segment for it, 2 the engine plays with it;
+                       ; 3 the engine plays with the network (XNET)
         ENDIF
 DOS2    DS 1           ; 1: the disk system is MSX-DOS 2 (SYSINIT asks BDOS 6Fh); DSKCALL then keeps off F1E6h
         IFDEF   CART

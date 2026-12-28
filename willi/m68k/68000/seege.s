@@ -92,6 +92,7 @@ Lsg_w_u_nn:
 	movb 1655(a4),d0
 	orb 1663(a4),d0
 	jeq Lsg_w_u_dx
+	movl #0x2800,d1
 	movw 60(a1),d0
 	jne Lsg_w_u_d0
 	movw 120(a1),d0
@@ -113,10 +114,11 @@ Lsg_w_u_d0q:
 	movw #60,a0
 	jra Lsg_w_u_d0n
 Lsg_w_u_d0:
-	subw #11,d0
-	jeq Lsg_w_u_d0f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_w_u_d0n
+	cmpw #13,d0
 	jeq Lsg_w_u_d0q
+	jra Lsg_w_u_d0f
 Lsg_w_u_d0n:
 	movw -60(a1),d0
 	jne Lsg_w_u_d1
@@ -139,10 +141,11 @@ Lsg_w_u_d1q:
 	movw #-60,a0
 	jra Lsg_w_u_d1n
 Lsg_w_u_d1:
-	subw #11,d0
-	jeq Lsg_w_u_d1f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_w_u_d1n
+	cmpw #13,d0
 	jeq Lsg_w_u_d1q
+	jra Lsg_w_u_d1f
 Lsg_w_u_d1n:
 	movw 68(a1),d0
 	jne Lsg_w_u_d2
@@ -165,10 +168,11 @@ Lsg_w_u_d2q:
 	movw #68,a0
 	jra Lsg_w_u_d2n
 Lsg_w_u_d2:
-	subw #11,d0
-	jeq Lsg_w_u_d2f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_w_u_d2n
+	cmpw #13,d0
 	jeq Lsg_w_u_d2q
+	jra Lsg_w_u_d2f
 Lsg_w_u_d2n:
 	movw -68(a1),d0
 	jne Lsg_w_u_d3
@@ -191,16 +195,18 @@ Lsg_w_u_d3q:
 	movw #-68,a0
 	jra Lsg_w_u_d3n
 Lsg_w_u_d3:
-	subw #11,d0
-	jeq Lsg_w_u_d3f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_w_u_d3n
+	cmpw #13,d0
 	jeq Lsg_w_u_d3q
+	jra Lsg_w_u_d3f
 Lsg_w_u_d3n:
 Lsg_w_u_dx:
 	movb 1659(a4),d0
 	orb 1663(a4),d0
 	jeq Lsg_w_u_ox
 	subl a2,a2
+	movl #0x3000,d1
 	movw 4(a1),d0
 	jne Lsg_w_u_o0
 	movw 8(a1),d0
@@ -222,10 +228,11 @@ Lsg_w_u_o0q:
 	movw #4,a2
 	jra Lsg_w_u_o0n
 Lsg_w_u_o0:
-	subw #12,d0
-	jeq Lsg_w_u_o0f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_w_u_o0n
+	cmpw #13,d0
 	jeq Lsg_w_u_o0q
+	jra Lsg_w_u_o0f
 Lsg_w_u_o0n:
 	movw -4(a1),d0
 	jne Lsg_w_u_o1
@@ -248,10 +255,11 @@ Lsg_w_u_o1q:
 	movw #-4,a2
 	jra Lsg_w_u_o1n
 Lsg_w_u_o1:
-	subw #12,d0
-	jeq Lsg_w_u_o1f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_w_u_o1n
+	cmpw #13,d0
 	jeq Lsg_w_u_o1q
+	jra Lsg_w_u_o1f
 Lsg_w_u_o1n:
 	movw 64(a1),d0
 	jne Lsg_w_u_o2
@@ -274,10 +282,11 @@ Lsg_w_u_o2q:
 	movw #64,a2
 	jra Lsg_w_u_o2n
 Lsg_w_u_o2:
-	subw #12,d0
-	jeq Lsg_w_u_o2f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_w_u_o2n
+	cmpw #13,d0
 	jeq Lsg_w_u_o2q
+	jra Lsg_w_u_o2f
 Lsg_w_u_o2n:
 	movw -64(a1),d0
 	jne Lsg_w_u_o3
@@ -300,10 +309,11 @@ Lsg_w_u_o3q:
 	movw #-64,a2
 	jra Lsg_w_u_o3n
 Lsg_w_u_o3:
-	subw #12,d0
-	jeq Lsg_w_u_o3f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_w_u_o3n
+	cmpw #13,d0
 	jeq Lsg_w_u_o3q
+	jra Lsg_w_u_o3f
 Lsg_w_u_o3n:
 	movl a2,d1
 	jne Lsg_w_u_q
@@ -460,6 +470,7 @@ Lsg_w_l_nn:
 	movb 1623(a4),d0
 	orb 1631(a4),d0
 	jeq Lsg_w_l_dx
+	moveq #0x28,d1
 	movw 60(a1),d0
 	jne Lsg_w_l_d0
 	movw 120(a1),d0
@@ -481,10 +492,11 @@ Lsg_w_l_d0q:
 	movw #60,a0
 	jra Lsg_w_l_d0n
 Lsg_w_l_d0:
-	subqw #3,d0
-	jeq Lsg_w_l_d0f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_w_l_d0n
+	cmpw #5,d0
 	jeq Lsg_w_l_d0q
+	jra Lsg_w_l_d0f
 Lsg_w_l_d0n:
 	movw -60(a1),d0
 	jne Lsg_w_l_d1
@@ -507,10 +519,11 @@ Lsg_w_l_d1q:
 	movw #-60,a0
 	jra Lsg_w_l_d1n
 Lsg_w_l_d1:
-	subqw #3,d0
-	jeq Lsg_w_l_d1f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_w_l_d1n
+	cmpw #5,d0
 	jeq Lsg_w_l_d1q
+	jra Lsg_w_l_d1f
 Lsg_w_l_d1n:
 	movw 68(a1),d0
 	jne Lsg_w_l_d2
@@ -533,10 +546,11 @@ Lsg_w_l_d2q:
 	movw #68,a0
 	jra Lsg_w_l_d2n
 Lsg_w_l_d2:
-	subqw #3,d0
-	jeq Lsg_w_l_d2f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_w_l_d2n
+	cmpw #5,d0
 	jeq Lsg_w_l_d2q
+	jra Lsg_w_l_d2f
 Lsg_w_l_d2n:
 	movw -68(a1),d0
 	jne Lsg_w_l_d3
@@ -559,16 +573,18 @@ Lsg_w_l_d3q:
 	movw #-68,a0
 	jra Lsg_w_l_d3n
 Lsg_w_l_d3:
-	subqw #3,d0
-	jeq Lsg_w_l_d3f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_w_l_d3n
+	cmpw #5,d0
 	jeq Lsg_w_l_d3q
+	jra Lsg_w_l_d3f
 Lsg_w_l_d3n:
 Lsg_w_l_dx:
 	movb 1627(a4),d0
 	orb 1631(a4),d0
 	jeq Lsg_w_l_ox
 	subl a2,a2
+	moveq #0x30,d1
 	movw 4(a1),d0
 	jne Lsg_w_l_o0
 	movw 8(a1),d0
@@ -590,10 +606,11 @@ Lsg_w_l_o0q:
 	movw #4,a2
 	jra Lsg_w_l_o0n
 Lsg_w_l_o0:
-	subqw #4,d0
-	jeq Lsg_w_l_o0f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_w_l_o0n
+	cmpw #5,d0
 	jeq Lsg_w_l_o0q
+	jra Lsg_w_l_o0f
 Lsg_w_l_o0n:
 	movw -4(a1),d0
 	jne Lsg_w_l_o1
@@ -616,10 +633,11 @@ Lsg_w_l_o1q:
 	movw #-4,a2
 	jra Lsg_w_l_o1n
 Lsg_w_l_o1:
-	subqw #4,d0
-	jeq Lsg_w_l_o1f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_w_l_o1n
+	cmpw #5,d0
 	jeq Lsg_w_l_o1q
+	jra Lsg_w_l_o1f
 Lsg_w_l_o1n:
 	movw 64(a1),d0
 	jne Lsg_w_l_o2
@@ -642,10 +660,11 @@ Lsg_w_l_o2q:
 	movw #64,a2
 	jra Lsg_w_l_o2n
 Lsg_w_l_o2:
-	subqw #4,d0
-	jeq Lsg_w_l_o2f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_w_l_o2n
+	cmpw #5,d0
 	jeq Lsg_w_l_o2q
+	jra Lsg_w_l_o2f
 Lsg_w_l_o2n:
 	movw -64(a1),d0
 	jne Lsg_w_l_o3
@@ -668,10 +687,11 @@ Lsg_w_l_o3q:
 	movw #-64,a2
 	jra Lsg_w_l_o3n
 Lsg_w_l_o3:
-	subqw #4,d0
-	jeq Lsg_w_l_o3f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_w_l_o3n
+	cmpw #5,d0
 	jeq Lsg_w_l_o3q
+	jra Lsg_w_l_o3f
 Lsg_w_l_o3n:
 	movl a2,d1
 	jne Lsg_w_l_q
@@ -829,6 +849,7 @@ Lsg_b_u_nn:
 	movb 1623(a4),d0
 	orb 1631(a4),d0
 	jeq Lsg_b_u_dx
+	moveq #0x28,d1
 	movw 60(a1),d0
 	jne Lsg_b_u_d0
 	movw 120(a1),d0
@@ -850,10 +871,11 @@ Lsg_b_u_d0q:
 	movw #60,a0
 	jra Lsg_b_u_d0n
 Lsg_b_u_d0:
-	subqw #3,d0
-	jeq Lsg_b_u_d0f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_b_u_d0n
+	cmpw #5,d0
 	jeq Lsg_b_u_d0q
+	jra Lsg_b_u_d0f
 Lsg_b_u_d0n:
 	movw -60(a1),d0
 	jne Lsg_b_u_d1
@@ -876,10 +898,11 @@ Lsg_b_u_d1q:
 	movw #-60,a0
 	jra Lsg_b_u_d1n
 Lsg_b_u_d1:
-	subqw #3,d0
-	jeq Lsg_b_u_d1f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_b_u_d1n
+	cmpw #5,d0
 	jeq Lsg_b_u_d1q
+	jra Lsg_b_u_d1f
 Lsg_b_u_d1n:
 	movw 68(a1),d0
 	jne Lsg_b_u_d2
@@ -902,10 +925,11 @@ Lsg_b_u_d2q:
 	movw #68,a0
 	jra Lsg_b_u_d2n
 Lsg_b_u_d2:
-	subqw #3,d0
-	jeq Lsg_b_u_d2f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_b_u_d2n
+	cmpw #5,d0
 	jeq Lsg_b_u_d2q
+	jra Lsg_b_u_d2f
 Lsg_b_u_d2n:
 	movw -68(a1),d0
 	jne Lsg_b_u_d3
@@ -928,16 +952,18 @@ Lsg_b_u_d3q:
 	movw #-68,a0
 	jra Lsg_b_u_d3n
 Lsg_b_u_d3:
-	subqw #3,d0
-	jeq Lsg_b_u_d3f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_b_u_d3n
+	cmpw #5,d0
 	jeq Lsg_b_u_d3q
+	jra Lsg_b_u_d3f
 Lsg_b_u_d3n:
 Lsg_b_u_dx:
 	movb 1627(a4),d0
 	orb 1631(a4),d0
 	jeq Lsg_b_u_ox
 	subl a2,a2
+	moveq #0x30,d1
 	movw 4(a1),d0
 	jne Lsg_b_u_o0
 	movw 8(a1),d0
@@ -959,10 +985,11 @@ Lsg_b_u_o0q:
 	movw #4,a2
 	jra Lsg_b_u_o0n
 Lsg_b_u_o0:
-	subqw #4,d0
-	jeq Lsg_b_u_o0f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_b_u_o0n
+	cmpw #5,d0
 	jeq Lsg_b_u_o0q
+	jra Lsg_b_u_o0f
 Lsg_b_u_o0n:
 	movw -4(a1),d0
 	jne Lsg_b_u_o1
@@ -985,10 +1012,11 @@ Lsg_b_u_o1q:
 	movw #-4,a2
 	jra Lsg_b_u_o1n
 Lsg_b_u_o1:
-	subqw #4,d0
-	jeq Lsg_b_u_o1f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_b_u_o1n
+	cmpw #5,d0
 	jeq Lsg_b_u_o1q
+	jra Lsg_b_u_o1f
 Lsg_b_u_o1n:
 	movw 64(a1),d0
 	jne Lsg_b_u_o2
@@ -1011,10 +1039,11 @@ Lsg_b_u_o2q:
 	movw #64,a2
 	jra Lsg_b_u_o2n
 Lsg_b_u_o2:
-	subqw #4,d0
-	jeq Lsg_b_u_o2f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_b_u_o2n
+	cmpw #5,d0
 	jeq Lsg_b_u_o2q
+	jra Lsg_b_u_o2f
 Lsg_b_u_o2n:
 	movw -64(a1),d0
 	jne Lsg_b_u_o3
@@ -1037,10 +1066,11 @@ Lsg_b_u_o3q:
 	movw #-64,a2
 	jra Lsg_b_u_o3n
 Lsg_b_u_o3:
-	subqw #4,d0
-	jeq Lsg_b_u_o3f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_b_u_o3n
+	cmpw #5,d0
 	jeq Lsg_b_u_o3q
+	jra Lsg_b_u_o3f
 Lsg_b_u_o3n:
 	movl a2,d1
 	jne Lsg_b_u_q
@@ -1197,6 +1227,7 @@ Lsg_b_l_nn:
 	movb 1655(a4),d0
 	orb 1663(a4),d0
 	jeq Lsg_b_l_dx
+	movl #0x2800,d1
 	movw 60(a1),d0
 	jne Lsg_b_l_d0
 	movw 120(a1),d0
@@ -1218,10 +1249,11 @@ Lsg_b_l_d0q:
 	movw #60,a0
 	jra Lsg_b_l_d0n
 Lsg_b_l_d0:
-	subw #11,d0
-	jeq Lsg_b_l_d0f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_b_l_d0n
+	cmpw #13,d0
 	jeq Lsg_b_l_d0q
+	jra Lsg_b_l_d0f
 Lsg_b_l_d0n:
 	movw -60(a1),d0
 	jne Lsg_b_l_d1
@@ -1244,10 +1276,11 @@ Lsg_b_l_d1q:
 	movw #-60,a0
 	jra Lsg_b_l_d1n
 Lsg_b_l_d1:
-	subw #11,d0
-	jeq Lsg_b_l_d1f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_b_l_d1n
+	cmpw #13,d0
 	jeq Lsg_b_l_d1q
+	jra Lsg_b_l_d1f
 Lsg_b_l_d1n:
 	movw 68(a1),d0
 	jne Lsg_b_l_d2
@@ -1270,10 +1303,11 @@ Lsg_b_l_d2q:
 	movw #68,a0
 	jra Lsg_b_l_d2n
 Lsg_b_l_d2:
-	subw #11,d0
-	jeq Lsg_b_l_d2f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_b_l_d2n
+	cmpw #13,d0
 	jeq Lsg_b_l_d2q
+	jra Lsg_b_l_d2f
 Lsg_b_l_d2n:
 	movw -68(a1),d0
 	jne Lsg_b_l_d3
@@ -1296,16 +1330,18 @@ Lsg_b_l_d3q:
 	movw #-68,a0
 	jra Lsg_b_l_d3n
 Lsg_b_l_d3:
-	subw #11,d0
-	jeq Lsg_b_l_d3f
-	subqw #2,d0
+	btst d0,d1
+	jeq Lsg_b_l_d3n
+	cmpw #13,d0
 	jeq Lsg_b_l_d3q
+	jra Lsg_b_l_d3f
 Lsg_b_l_d3n:
 Lsg_b_l_dx:
 	movb 1659(a4),d0
 	orb 1663(a4),d0
 	jeq Lsg_b_l_ox
 	subl a2,a2
+	movl #0x3000,d1
 	movw 4(a1),d0
 	jne Lsg_b_l_o0
 	movw 8(a1),d0
@@ -1327,10 +1363,11 @@ Lsg_b_l_o0q:
 	movw #4,a2
 	jra Lsg_b_l_o0n
 Lsg_b_l_o0:
-	subw #12,d0
-	jeq Lsg_b_l_o0f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_b_l_o0n
+	cmpw #13,d0
 	jeq Lsg_b_l_o0q
+	jra Lsg_b_l_o0f
 Lsg_b_l_o0n:
 	movw -4(a1),d0
 	jne Lsg_b_l_o1
@@ -1353,10 +1390,11 @@ Lsg_b_l_o1q:
 	movw #-4,a2
 	jra Lsg_b_l_o1n
 Lsg_b_l_o1:
-	subw #12,d0
-	jeq Lsg_b_l_o1f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_b_l_o1n
+	cmpw #13,d0
 	jeq Lsg_b_l_o1q
+	jra Lsg_b_l_o1f
 Lsg_b_l_o1n:
 	movw 64(a1),d0
 	jne Lsg_b_l_o2
@@ -1379,10 +1417,11 @@ Lsg_b_l_o2q:
 	movw #64,a2
 	jra Lsg_b_l_o2n
 Lsg_b_l_o2:
-	subw #12,d0
-	jeq Lsg_b_l_o2f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_b_l_o2n
+	cmpw #13,d0
 	jeq Lsg_b_l_o2q
+	jra Lsg_b_l_o2f
 Lsg_b_l_o2n:
 	movw -64(a1),d0
 	jne Lsg_b_l_o3
@@ -1405,10 +1444,11 @@ Lsg_b_l_o3q:
 	movw #-64,a2
 	jra Lsg_b_l_o3n
 Lsg_b_l_o3:
-	subw #12,d0
-	jeq Lsg_b_l_o3f
-	subqw #1,d0
+	btst d0,d1
+	jeq Lsg_b_l_o3n
+	cmpw #13,d0
 	jeq Lsg_b_l_o3q
+	jra Lsg_b_l_o3f
 Lsg_b_l_o3n:
 	movl a2,d1
 	jne Lsg_b_l_q

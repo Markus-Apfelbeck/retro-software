@@ -67,6 +67,7 @@ void eval_init(void);                    /* the board's evaluation tables, from 
  * built with ASM68K, the 68040 routine of m68k/evaluate.s for the common case; with
  * ASM68K_CHECK both on every call. */
 int evaluate_c(const Board *b);
+int evaluate_hand_c(const Board *b);
 /* Willi III: after an evaluation without mobility and the king attack of the same board, the
  * evaluation with them (the sums kept, the scan's terms added); otherwise evaluate(). */
 int evaluate_with_mobility(const Board *b);

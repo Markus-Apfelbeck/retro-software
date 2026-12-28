@@ -78,6 +78,7 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "SecondFit", &eval_second_fit },
 #if WILLI_NET
     { "Net", &eval_net },
+    { "BarePawns", &eval_bare_pawns },
 #endif
     { 0, 0 }
 };

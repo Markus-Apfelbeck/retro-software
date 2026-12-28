@@ -466,10 +466,10 @@ void view_panel(const Panel *p)
     }
     for (i = 0; i < p->rows; i++) {
         int y = row_y(i), here = i == p->chosen, ink = here ? INK_WHITE : INK_BONE2, top = (panel_h - 9) / 2;
-        static char stood[PANEL_ROWS][12];
-        if (!whole && !here && i != panel_chosen && strcmp(p->value[i] ? p->value[i] : "", stood[i]) == 0)
-            continue;
-        strcpy(stood[i], p->value[i] ? p->value[i] : "");     /* a value is short: "sometimes" */
+        static char stood[PANEL_ROWS][20];
+        if (!whole && here == (i == panel_chosen) && strcmp(p->value[i] ? p->value[i] : "", stood[i]) == 0)
+            continue;                   /* it stands there: drawn at every tick it would flicker */
+        strcpy(stood[i], p->value[i] ? p->value[i] : "");     /* the longest value: "15 on average" */
         gfx_fill(screen, here ? INK_EBONY2 : INK_PANEL, BOARD_X - 4, y, 8 * SQ_W - 1, panel_h);
         if (p->label[i])
             gfx_text(screen, ink, BOARD_X, y + top, p->label[i]);

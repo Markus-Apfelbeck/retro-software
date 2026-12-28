@@ -7,7 +7,7 @@ the engine's KPKLENA, KPKLEND, BOOKLEN); its bank 0 holds the directory built fr
 reads them from the build's symbol file, puts each part at the start of its bank and refuses any part whose
 length differs from what the program will read. Unused bytes are FFh, as in an erased EPROM.
 
-usage: mkrom.py OUT.rom UI.sym BANK0.BIN CHESSMSX.BIN CHESSSTR.BIN CHESSSTK.BIN CHESSENG.BIN KPKA.BIN KPKD.BIN BOOK.BIN [TABLES.BIN]
+usage: mkrom.py OUT.rom UI.sym BANK0.BIN CHESSMSX.BIN CHESSSTR.BIN CHESSSTK.BIN CHESSENG.BIN KPKA.BIN KPKD.BIN BOOK.BIN [TABLES.BIN [NETENG.BIN NETA.BIN NETB.BIN NETR.BIN]]
 """
 import sys
 
@@ -42,6 +42,10 @@ def build(out, sym, bank0, prog, parts):
     if 'B_TAB' in s:                            # a program for Xaver IV reads TABLES.BIN too
         keys.append('TAB')
         lens['TAB'] = s['TABLEN']
+    if 'B_NENG' in s:                           # and one for the network its engine and files
+        for k in ('NENG', 'NETA', 'NETB', 'NETR'):
+            keys.append(k)
+            lens[k] = s[k + 'LEN']
     assert len(parts) == len(keys), f'{len(parts)} files, the program reads {len(keys)}'
     for key, path in zip(keys, parts):
         entries.append((key, open(path, 'rb').read(), lens[key]))
@@ -55,6 +59,6 @@ def build(out, sym, bank0, prog, parts):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) not in (11, 12):
+    if len(sys.argv) not in (11, 12, 16):
         sys.exit(__doc__)
     build(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])

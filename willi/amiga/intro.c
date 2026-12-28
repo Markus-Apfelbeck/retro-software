@@ -12,11 +12,15 @@
  *
  * A key or a click ends the tune and the fading. The picture stays, and the program draws its board on the same screen
  * (screen.c): so there is no flash of the empty workbench between the two, and no hole in the memory where the picture was.
- * The table for the search wants 256 KB in one piece, and a machine of 1 MB has no more than one such piece.
+ * The table for the search wants 192 KB in one piece, and a machine of 1 MB has no more than one such piece.
+ *
+ * On the AROS ROM the boot block starts the intro without AmigaDOS (boot.c, bare.c): the picture stands on the program's own copper list,
+ * and the boot block names the file's header block.
  *
  * Our own code, MIT licence.
  */
 #include "amigaos.h"
+#include "bare.h"
 #include "sound.h"
 #include "intro_data.h"
 
@@ -47,6 +51,7 @@ typedef unsigned char UByte;
 #define WaitIO -474
 #define OpenLibrary -552
 #define CopyMem -624
+#define CacheClearU -636
 /* dos.library */
 #define Lock -84
 #define UnLock -90
@@ -96,8 +101,9 @@ static ULong dos(long offset, long d1, long d2)
 /* Chip memory for a while, at the upper end of it, so that no hole stays between what the program takes. */
 static ULong upper(ULong size)
 {
-    ULong at = (LONG_AT(amiga_sysbase, 62) - size) & ~7ul;      /* MaxLocMem */
-    at = exec(AllocAbs, (long)size, 0, 0, at);
+    ULong top = LONG_AT(amiga_sysbase, 62), at = 0;             /* MaxLocMem: 0 on the AROS ROM of an Amiga 4000 */
+    if (top > size)
+        at = exec(AllocAbs, (long)size, 0, 0, (top - size) & ~7ul);
     return at ? at : exec(AllocMem, (long)size, MEMF_CHIP, 0, 0);
 }
 
@@ -151,7 +157,10 @@ static void light(void)
             t = 0;
         now[i] = (UWord)(((c >> 8) * t / 32) << 8 | ((c >> 4 & 15) * t / 32) << 4 | (c & 15) * t / 32);
     }
-    call(graphics, LoadRGB4, 16, screen + 44, (ULong)now);
+    if (amiga_bare)
+        bare_colours(now, 16);
+    else
+        call(graphics, LoadRGB4, 16, screen + 44, (ULong)now);
 }
 
 static UByte *planes[4];
@@ -177,21 +186,28 @@ static void bar(int width)
 
 static void wait_field(void)
 {
-    call(graphics, WaitTOF, 0, 0, 0);
+    if (amiga_bare)
+        bare_field();
+    else
+        call(graphics, WaitTOF, 0, 0, 0);
 }
 
 /* One picture of the title: the light, and whether the player wants on. */
 static void field(void)
 {
-    ULong m;
+    ULong m, class;
+    UWord code;
+    int x, y;
     if (!screen)
         return;
     field_n++;
     light();
-    while ((m = call(amiga_sysbase, GetMsg, 0, LONG_AT(window, 86), 0)) != 0) {
-        ULong class = LONG_AT(m, 20);
-        UWord code = WORD_AT(m, 24);
-        call(amiga_sysbase, ReplyMsg, 0, 0, m);
+    while (amiga_bare ? bare_take(&class, &code, &x, &y) : (m = call(amiga_sysbase, GetMsg, 0, LONG_AT(window, 86), 0)) != 0) {
+        if (!amiga_bare) {
+            class = LONG_AT(m, 20);
+            code = WORD_AT(m, 24);
+            call(amiga_sysbase, ReplyMsg, 0, 0, m);
+        }
         if (class == 0x400 ? code < 0x60 : code == 0x68 || code == 0x69) {
             over = 1;
             tune_stop();
@@ -201,6 +217,27 @@ static void field(void)
 
 extern const char intro_name[];                 /* intro.s */
 
+/* The same without AmigaDOS: the planes are the block's own. `screen` then says only that there is a picture. */
+static void title_open_bare(ULong picture)
+{
+    int rows = bare_rows(), i;
+    ULong display = upper(BARE_DISPLAY);
+    if (!display)
+        return;
+    memset((void *)display, 0, BARE_DISPLAY);
+    if (!bare_open(display, 1)) {
+        bare_close();
+        return;
+    }
+    amiga_bare->display = screen = display;
+    bar_bytes = 40;
+    bar_y = BAR_Y - (256 - rows) / 2;
+    for (i = 0; i < 4; i++) {
+        planes[i] = (UByte *)(display + TIMES(i, BARE_PLANE));
+        unpack((UByte *)picture + picture_at[i], planes[i], 40, (256 - rows) / 2, rows);
+    }
+}
+
 static void title_open(ULong picture)
 {
     static struct { short left, top, width, height, depth; UByte pens[2]; UWord view, type; ULong font, title, gadgets, bitmap; } ns;
@@ -208,6 +245,10 @@ static void title_open(ULong picture)
                     short limits[4]; UWord type; } nw;
     ULong bitmap;
     int rows, i;
+    if (amiga_bare) {
+        title_open_bare(picture);
+        return;
+    }
     graphics = call(amiga_sysbase, OpenLibrary, 0, 0, (ULong)"graphics.library");
     intuition = call(amiga_sysbase, OpenLibrary, 0, 0, (ULong)"intuition.library");
     if (!graphics || !intuition)
@@ -465,12 +506,17 @@ static int track(int n, ULong to)
 /* The packed file by whole tracks; the program's first hunk as a BPTR, or 0. */
 static ULong load(const char *name)
 {
-    ULong lock = dos(Lock, (long)name, -2), header, buffer = 0, file = 0, size = 0, room = 0, got = 0, first = 0;
+    ULong lock = 0, header, buffer = 0, file = 0, size = 0, room = 0, got = 0, first = 0;
     int t, s;
-    if (!lock)
-        return 0;
-    header = LONG_AT(lock << 2, 4);             /* fl_Key */
-    dos(UnLock, (long)lock, 0);
+    if (amiga_bare)
+        header = amiga_bare->key[1];
+    else {
+        lock = dos(Lock, (long)name, -2);
+        if (!lock)
+            return 0;
+        header = LONG_AT(lock << 2, 4);         /* fl_Key */
+        dos(UnLock, (long)lock, 0);
+    }
     if (header < 2 || header >= TRACKS * 11 || !disk_open())
         return 0;
     buffer = upper(TRACK);
@@ -510,6 +556,8 @@ static ULong load(const char *name)
             field();
     if (unpacked) {
         relocate();
+        if (WORD_AT(amiga_sysbase, 20) >= 37)
+            exec(CacheClearU, 0, 0, 0, 0);      /* the program came as data, and a 68040 may hold it back */
         bar(BAR_W);
         first = (hunk[0] + 4) >> 2;
     } else
@@ -535,6 +583,10 @@ static void give_up(void)
 {
     static const char words[] = "CalcSim Chess: not enough free memory, or the disk cannot be read.\n"
         "It runs on an Amiga with 1 MB and Kickstart 1.3 or KickSlopStart.\n";
+    if (amiga_bare) {
+        bare_say("CalcSim Chess: not enough free\nmemory, or the disk cannot be read.\nIt runs on an Amiga with 1 MB.\n\nA click starts the machine again.");
+        return;
+    }
     if (window)
         call(intuition, -72, 0, window, 0);     /* CloseWindow */
     if (screen)
@@ -548,7 +600,7 @@ ULong intro_known;                              /* intro.s: the intro's own hunk
 ULong intro(void)
 {
     ULong bss = amiga_next_hunk(), data = LONG_AT(bss, 0) << 2, size = LONG_AT(data, -4), first, picture;
-    int old = WORD_AT(amiga_dosbase, 20) == 34;         /* lib_Version: Kickstart 1.3's, whose disk's blocks load() reads */
+    int old = amiga_bare || WORD_AT(amiga_dosbase, 20) == 34;         /* lib_Version: Kickstart 1.3's, whose disk's blocks load() reads */
     int known = is_hunk(data, RAW_BYTES);              /* then the intro can give its hunks back */
     intro_waves = exec(AllocMem, WAVES_BYTES, MEMF_CHIP, 0, 0);
     if (intro_waves)
@@ -571,7 +623,7 @@ ULong intro(void)
     sound_open();
     tune_play();
     first = old ? load("c/willi.pak") : 0;
-    if (!first) {                       /* nothing moves while AmigaDOS loads: the picture at once in its full light */
+    if (!first && !amiga_bare) {                       /* nothing moves while AmigaDOS loads: the picture at once in its full light */
         field_n = 160;
         if (screen)
             light();
@@ -582,7 +634,14 @@ ULong intro(void)
         field();
     }
     sound_close();
-    if (!first)
+    if (amiga_bare) {
+        if (!screen)
+            first = 0;                  /* no picture, no board */
+        if (!first)
+            give_up();
+        bare_close();
+    }
+    if (!first && !amiga_bare)
         give_up();
     intro_known = (ULong)known;
     if (intro_waves)

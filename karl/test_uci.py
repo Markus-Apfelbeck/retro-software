@@ -92,8 +92,12 @@ def move_now(program):
     return max(took) if len(took) == 2 and p.returncode == 0 else None
 
 
-# options that Willi has and Karl has not; all are off unless they are asked for
-WILLIS = ["option name %s type check default false" % o for o in ("TimeBank", "NetMargins", "Net")]
+def without_new_switches(want, got):
+    """The reference's lines without the switches that only it has and that are off unless they are asked for. Willi goes on
+    from where Karl started and gets new ones; off, they change no search, and the searches here are compared line by line.
+    A new switch that is on, or a new option of another kind, stays a fault."""
+    off = re.compile(r"option name .* type check default false$")
+    return [l for l in want if l in got or not off.match(l)]
 
 # and those that Karl alone has
 KARLS = ("option name OwnBook ", "option name Skill ", "option name Chance ")
@@ -192,12 +196,12 @@ def main():
             want = f.read().splitlines()
     else:
         want = talk(reference, DIALOGUE + ["quit"])
+    got = talk(program, DIALOGUE + ["quit"])
     if reference_name != name:
-        want = [l for l in want if l not in WILLIS]
+        want = without_new_switches(want, got)
     if len(sys.argv) == 6:
         with open(sys.argv[5], "w") as f:
             f.write("\n".join(want) + "\n")
-    got = talk(program, DIALOGUE + ["quit"])
     if reference_name != name:
         got = [l for l in got if not l.startswith(KARLS)]
     names = (got.pop(0), want.pop(0))

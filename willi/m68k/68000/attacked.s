@@ -51,6 +51,7 @@ Lat_w_nn:
 	movb 1623(a1),d0
 	orb 1631(a1),d0
 	jeq Lat_w_dx
+	moveq #0x28,d1
 	movw 60(a0),d0
 	jne Lat_w_d0
 	movw 120(a0),d0
@@ -67,10 +68,8 @@ Lat_w_nn:
 	jne Lat_w_d0
 	jra Lat_w_d0n
 Lat_w_d0:
-	subqw #3,d0
-	jeq Lat_w_yd
-	subqw #2,d0
-	jeq Lat_w_yd
+	btst d0,d1
+	jne Lat_w_yd
 Lat_w_d0n:
 	movw -60(a0),d0
 	jne Lat_w_d1
@@ -88,10 +87,8 @@ Lat_w_d0n:
 	jne Lat_w_d1
 	jra Lat_w_d1n
 Lat_w_d1:
-	subqw #3,d0
-	jeq Lat_w_yd
-	subqw #2,d0
-	jeq Lat_w_yd
+	btst d0,d1
+	jne Lat_w_yd
 Lat_w_d1n:
 	movw 68(a0),d0
 	jne Lat_w_d2
@@ -109,10 +106,8 @@ Lat_w_d1n:
 	jne Lat_w_d2
 	jra Lat_w_d2n
 Lat_w_d2:
-	subqw #3,d0
-	jeq Lat_w_yd
-	subqw #2,d0
-	jeq Lat_w_yd
+	btst d0,d1
+	jne Lat_w_yd
 Lat_w_d2n:
 	movw -68(a0),d0
 	jne Lat_w_d3
@@ -130,10 +125,8 @@ Lat_w_d2n:
 	jne Lat_w_d3
 	jra Lat_w_d3n
 Lat_w_d3:
-	subqw #3,d0
-	jeq Lat_w_yd
-	subqw #2,d0
-	jeq Lat_w_yd
+	btst d0,d1
+	jne Lat_w_yd
 Lat_w_d3n:
 	jra Lat_w_dx
 Lat_w_yd:
@@ -143,6 +136,7 @@ Lat_w_dx:
 	movb 1627(a1),d0
 	orb 1631(a1),d0
 	jeq Lat_w_ox
+	moveq #0x30,d1
 	movw 4(a0),d0
 	jne Lat_w_o0
 	movw 8(a0),d0
@@ -159,10 +153,8 @@ Lat_w_dx:
 	jne Lat_w_o0
 	jra Lat_w_o0n
 Lat_w_o0:
-	subqw #4,d0
-	jeq Lat_w_yo
-	subqw #1,d0
-	jeq Lat_w_yo
+	btst d0,d1
+	jne Lat_w_yo
 Lat_w_o0n:
 	movw -4(a0),d0
 	jne Lat_w_o1
@@ -180,10 +172,8 @@ Lat_w_o0n:
 	jne Lat_w_o1
 	jra Lat_w_o1n
 Lat_w_o1:
-	subqw #4,d0
-	jeq Lat_w_yo
-	subqw #1,d0
-	jeq Lat_w_yo
+	btst d0,d1
+	jne Lat_w_yo
 Lat_w_o1n:
 	movw 64(a0),d0
 	jne Lat_w_o2
@@ -201,10 +191,8 @@ Lat_w_o1n:
 	jne Lat_w_o2
 	jra Lat_w_o2n
 Lat_w_o2:
-	subqw #4,d0
-	jeq Lat_w_yo
-	subqw #1,d0
-	jeq Lat_w_yo
+	btst d0,d1
+	jne Lat_w_yo
 Lat_w_o2n:
 	movw -64(a0),d0
 	jne Lat_w_o3
@@ -222,10 +210,8 @@ Lat_w_o2n:
 	jne Lat_w_o3
 	jra Lat_w_o3n
 Lat_w_o3:
-	subqw #4,d0
-	jeq Lat_w_yo
-	subqw #1,d0
-	jeq Lat_w_yo
+	btst d0,d1
+	jne Lat_w_yo
 Lat_w_o3n:
 	jra Lat_w_ox
 Lat_w_yo:
@@ -292,6 +278,7 @@ Lat_b_nn:
 	movb 1655(a1),d0
 	orb 1663(a1),d0
 	jeq Lat_b_dx
+	movl #0x2800,d1
 	movw 60(a0),d0
 	jne Lat_b_d0
 	movw 120(a0),d0
@@ -308,10 +295,8 @@ Lat_b_nn:
 	jne Lat_b_d0
 	jra Lat_b_d0n
 Lat_b_d0:
-	subw #11,d0
-	jeq Lat_b_yd
-	subqw #2,d0
-	jeq Lat_b_yd
+	btst d0,d1
+	jne Lat_b_yd
 Lat_b_d0n:
 	movw -60(a0),d0
 	jne Lat_b_d1
@@ -329,10 +314,8 @@ Lat_b_d0n:
 	jne Lat_b_d1
 	jra Lat_b_d1n
 Lat_b_d1:
-	subw #11,d0
-	jeq Lat_b_yd
-	subqw #2,d0
-	jeq Lat_b_yd
+	btst d0,d1
+	jne Lat_b_yd
 Lat_b_d1n:
 	movw 68(a0),d0
 	jne Lat_b_d2
@@ -350,10 +333,8 @@ Lat_b_d1n:
 	jne Lat_b_d2
 	jra Lat_b_d2n
 Lat_b_d2:
-	subw #11,d0
-	jeq Lat_b_yd
-	subqw #2,d0
-	jeq Lat_b_yd
+	btst d0,d1
+	jne Lat_b_yd
 Lat_b_d2n:
 	movw -68(a0),d0
 	jne Lat_b_d3
@@ -371,10 +352,8 @@ Lat_b_d2n:
 	jne Lat_b_d3
 	jra Lat_b_d3n
 Lat_b_d3:
-	subw #11,d0
-	jeq Lat_b_yd
-	subqw #2,d0
-	jeq Lat_b_yd
+	btst d0,d1
+	jne Lat_b_yd
 Lat_b_d3n:
 	jra Lat_b_dx
 Lat_b_yd:
@@ -384,6 +363,7 @@ Lat_b_dx:
 	movb 1659(a1),d0
 	orb 1663(a1),d0
 	jeq Lat_b_ox
+	movl #0x3000,d1
 	movw 4(a0),d0
 	jne Lat_b_o0
 	movw 8(a0),d0
@@ -400,10 +380,8 @@ Lat_b_dx:
 	jne Lat_b_o0
 	jra Lat_b_o0n
 Lat_b_o0:
-	subw #12,d0
-	jeq Lat_b_yo
-	subqw #1,d0
-	jeq Lat_b_yo
+	btst d0,d1
+	jne Lat_b_yo
 Lat_b_o0n:
 	movw -4(a0),d0
 	jne Lat_b_o1
@@ -421,10 +399,8 @@ Lat_b_o0n:
 	jne Lat_b_o1
 	jra Lat_b_o1n
 Lat_b_o1:
-	subw #12,d0
-	jeq Lat_b_yo
-	subqw #1,d0
-	jeq Lat_b_yo
+	btst d0,d1
+	jne Lat_b_yo
 Lat_b_o1n:
 	movw 64(a0),d0
 	jne Lat_b_o2
@@ -442,10 +418,8 @@ Lat_b_o1n:
 	jne Lat_b_o2
 	jra Lat_b_o2n
 Lat_b_o2:
-	subw #12,d0
-	jeq Lat_b_yo
-	subqw #1,d0
-	jeq Lat_b_yo
+	btst d0,d1
+	jne Lat_b_yo
 Lat_b_o2n:
 	movw -64(a0),d0
 	jne Lat_b_o3
@@ -463,10 +437,8 @@ Lat_b_o2n:
 	jne Lat_b_o3
 	jra Lat_b_o3n
 Lat_b_o3:
-	subw #12,d0
-	jeq Lat_b_yo
-	subqw #1,d0
-	jeq Lat_b_yo
+	btst d0,d1
+	jne Lat_b_yo
 Lat_b_o3n:
 	jra Lat_b_ox
 Lat_b_yo:

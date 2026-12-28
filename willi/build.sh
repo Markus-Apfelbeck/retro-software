@@ -3,9 +3,9 @@
 #   - the public-text rules (tools/lint_public.py, with its self-test), here and in tools/m68k-run;
 #   - the generated files are the generators' output, byte for byte: the three 68k routine sets and
 #     m68k/layout.h (m68k/gen/gen_asm68k.py), the late-move-reduction table (tools/gen_lmr.py)
-#     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py);
+#     and the KPK bitbase (tools/kpkgen.py, tools/kpk_c.py); and a tuned constant is the same in all its places (tests/constants.py);
 #   - the C as strict C89, in the default configuration and in the DIAB DS90's (-DDNIX), and in
-#     each profile (c/config.h: Willi III.3 full, Willi II.1 light, Willi I; Willi IV.1 NN64 and Willi II.4 light, the A500 program's,
+#     each profile (c/config.h: Willi III.3 full, Willi II.1 light, Willi I; Willi V and Willi II.4 light, the A500 program's,
 #     and Willi II.3 and II.2 light, from the light builds by their options);
 #   - each build against its version in tests/signatures.json: bench positions to fixed depths,
 #     the perft suite, the tree self-test and the search's A/B test, node for node;
@@ -25,6 +25,7 @@
 #     but no comparison of the floppies: the released ones are the builds of the trees of their releases;
 #   - CalcSim Chess DS90 (ds90/) on the host, its tests (ds90/tests/run.sh);
 #     WILLI_REQUIRE_M68K=1 (as in CI) makes missing tools an error instead of a note.
+#     WILLI_JOBS=N runs at most N of the 68k model's programs at a time (default: one for each processor).
 # Needs Python 3, make and a C compiler. Products go to willi/build*/ (not tracked).
 #   sh willi/build.sh            (from anywhere)
 set -eu
@@ -40,12 +41,13 @@ python3 -I -B tools/lint_public.py ../tools/m68k-run > build/lint-m68k-run.txt |
 G=build/gen
 mkdir -p "$G/kpk"
 python3 -I -B m68k/gen/gen_asm68k.py --out "$G"
-for set in 68020-040 68020-030 68000; do
+for set in 68020-040 68020-030 68000 68020-040-late 68020-030-late 68000-late; do
   for f in m68k/$set/*.s; do cmp "$f" "$G/$set/$(basename "$f")"; done
   [ "$(ls m68k/$set | wc -l)" = "$(ls "$G/$set" | wc -l)" ] || { echo "willi: $set: file sets differ" >&2; exit 1; }
 done
 cmp m68k/layout.h "$G/layout.h"
 python3 -I -B tools/gen_lmr.py > "$G/lmr.h" && cmp c/lmr.h "$G/lmr.h"
+python3 -I -B tests/constants.py      # every tuned constant has one value in all its places
 python3 -I -B tools/kpkgen.py "$G/kpk" > /dev/null && python3 -I -B tools/kpk_c.py "$G/kpk" "$G/kpk_data.c"
 cmp c/kpk_data.c "$G/kpk_data.c"
 
@@ -93,13 +95,20 @@ for cfg in default dnix; do
     || { cat "$b/check-willi2light.txt"; exit 1; }
   tail -1 "$b/check-willi2light.txt"
 done
-# Willi IV.1 NN64 (CalcSim Chess Amiga 500's engine: Willi II.4 light with the network, options Net and NetMargins)
+# Willi V, CalcSim Chess Amiga 500's engine (Willi II.4 light with the network, options Net and NetMargins); the program adds
+# BarePawns, which these lines do not see
 for cfg in default dnix; do
   b=build-light; [ $cfg = dnix ] && b=build-dnix
-  python3 -I -B tests/check.py "$b/willi" $cfg "Willi IV.1 NN64" QSearchTT=true TTEval=true GradedThreats=true \
-    Razoring=true SecondFit=true Net=true NetMargins=true > "$b/check-willi4nn64.txt" || { cat "$b/check-willi4nn64.txt"; exit 1; }
-  tail -1 "$b/check-willi4nn64.txt"
+  python3 -I -B tests/check.py "$b/willi" $cfg "Willi V" QSearchTT=true TTEval=true GradedThreats=true \
+    Razoring=true SecondFit=true Net=true NetMargins=true > "$b/check-willi5.txt" || { cat "$b/check-willi5.txt"; exit 1; }
+  tail -1 "$b/check-willi5.txt"
 done
+# BarePawns, that program's default (pawns against a king alone): the bench positions do not see it, these endings do. The
+# node limit is seen at every node (WILLI_POLL=1), as in the games in which they were found; without BarePawns six of the twelve are drawn
+make -s CC="$CC" B=build-light1 CFLAGS="$STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_POLL=1"
+python3 -I -B tests/endings.py build-light1/willi Profile=light HashKB=256 QSearchTT=true TTEval=true GradedThreats=true \
+  Razoring=true SecondFit=true Net=true NetMargins=true BarePawns=true > build-light1/endings.txt || { cat build-light1/endings.txt; exit 1; }
+tail -1 build-light1/endings.txt
 # Willi II.4 light (that program's engine up to 2026.9: the light profile with QSearchTT, TTEval, GradedThreats, Razoring
 # and SecondFit on, defaults of that program only), Willi II.3 light (the first three) and Willi II.2 light (QSearchTT
 # alone) from the same builds, by their options; the DS90's program stays Willi II.1 light
@@ -126,10 +135,10 @@ check build-willi1-dnix dnix "Willi I" $STRICT -DDNIX -DWILLI_PROFILE=0
 # CalcSim Chess DS90 (dchess) on the host: its unit tests, its ReGIS streams, a game on a pseudo-terminal
 sh ds90/tests/run.sh build-ds90host > build/ds90.txt || { cat build/ds90.txt; exit 1; }
 echo "willi: CalcSim Chess DS90's host tests pass"
-# The A500 program's front end on the host (the light profile, its 256 KB table): every kind of
+# The A500 program's front end on the host (the light profile, its 192 KB table): every kind of
 # move for both colours and every end of a game, as amiga/test.py types them at "willi play"
 mkdir -p build-a500
-$CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -o build-a500/willi \
+$CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=192 -DWILLI_TT12=1 -Ic -I. -o build-a500/willi \
   amiga/a500.c amiga/book.c amiga/view.c amiga/gfx.c amiga/menu.c amiga/screen_script.c front/front.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
 # the names, gambits and notations of willi/front against the engine's own board; and what is written by scripts is up to date
 $CC $STRICT -Wno-long-long -Ic -I. -o build-a500/test_front front/test_front.c front/front.c \
@@ -156,6 +165,18 @@ build-a500/booktool pack build-a500/willi.book < tools/book/book.lines
 cmp build-a500/willi.book amiga/willi.book || { echo "willi: amiga/willi.book is not tools/book/book.lines" >&2; exit 1; }
 python3 -I -B amiga/test.py build-a500/willi > build-a500/test.txt || { cat build-a500/test.txt; exit 1; }
 tail -1 build-a500/test.txt
+# a search that damages the board, every third one here, must not be seen in the game: the position comes back and the search is made again
+$CC $STRICT -Wno-long-long -DWILLI_TEST_FAULT=3 -DWILLI_PROFILE=1 -DWILLI_TT_KB=192 -DWILLI_TT12=1 -Ic -I. -o build-a500/fault \
+  amiga/a500.c amiga/book.c amiga/view.c amiga/gfx.c amiga/menu.c amiga/screen_script.c front/front.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c c/net.c c/kpk_data.c c/tt.c c/search.c
+printf 'book off\ndepth 3\na2a3\nh2h3\nb2b3\ng2g3\nengine none\nposition\nquit\n' | build-a500/fault play > build-a500/fault.txt || true
+# the four moves are legal after any sensible answers (no check, no piece in the way). The answers depend on the network, so the position is compared with that of the program without the fault after the same moves, all typed in
+set -- $(sed -n 's/^Willi plays \([a-h][1-8][a-h][1-8][nbrq]*\) .*/\1/p' build-a500/fault.txt)
+if [ $# = 4 ]; then
+  printf 'book off\nengine none\na2a3\n%s\nh2h3\n%s\nb2b3\n%s\ng2g3\n%s\nposition\nquit\n' "$@" | build-a500/willi play > build-a500/fault-twin.txt || true
+fi
+position() { sed -n 's/.*\(position [1-8a-zA-Z]*\/.*\)$/\1/p' "$1" | tail -1; }
+[ "$(grep -c 'went wrong' build-a500/fault.txt)" -ge 1 ] && [ $# = 4 ] && [ -n "$(position build-a500/fault.txt)" ] && [ "$(position build-a500/fault.txt)" = "$(position build-a500/fault-twin.txt)" ] \
+  || { echo "willi: the program does not get over a search that damages the board" >&2; cat build-a500/fault.txt; exit 1; }
 # The game with a drawn board of 640 x 480 (board68k/), on the host in the same way
 mkdir -p build-board68k
 $CC $STRICT -Wno-long-long -DWILLI_PROFILE=1 -DWILLI_TT_KB=256 -Ic -I. -Iboard68k -Iboard68k/host -o build-board68k/chess \
@@ -169,7 +190,7 @@ tail -1 build-board68k/input.txt
 
 # The released A500 disks: every image in amiga/images is what its checksum list says, and the list
 # names nothing else. A500_DISK is the one this tree builds (checked below with the m68k tools).
-A500_DISK=calcsim-chess-a500-2026.11.adf
+A500_DISK=calcsim-chess-a500-2027-rc1.adf
 A500_GCC='m68k-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0'
 A500_AS='GNU assembler (GNU Binutils for Debian) 2.44'
 (cd amiga/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: amiga/images differs from its SHA256SUMS" >&2; exit 1; }
@@ -202,35 +223,91 @@ if command -v m68k-linux-gnu-as > /dev/null 2>&1; then
 else
   echo "willi: GNU as for m68k not installed; the routine sets were not assembled"
 fi
+# the pieces en prise and the squares round the king, each in one pass, beside the plain question (tests/en_prise.c)
+gcc -O2 -std=gnu89 -DEN_PRISE_CHECK -DNEAR_KING_CHECK -Ic -I. tests/en_prise.c c/board.c c/movegen.c c/see.c c/eval.c c/eval_tuned.c \
+  c/net.c c/kpk_data.c c/tt.c c/search.c c/perft.c -o build/en_prise -lm
+build/en_prise 2000 200000
+# the network's table, which c/net.c fills by differences, beside the formula of its curves
+gcc -O2 -std=gnu89 -DWILLI_PROFILE=1 -Ic -I. tests/net_table.c c/board.c c/movegen.c c/see.c c/eval.c c/eval_tuned.c \
+  c/kpk_data.c c/tt.c c/search.c c/perft.c -o build/net_table -lm
+build/net_table 20000
+# the time a move as an average, its limit for one move and for a game (tests/time_bank.c)
+gcc -O2 -std=gnu89 -DWILLI_PROFILE=1 -Ic -I. tests/time_bank.c c/board.c c/movegen.c c/see.c c/eval.c c/eval_tuned.c \
+  c/net.c c/kpk_data.c c/tt.c c/search.c c/perft.c -o build/time_bank -lm
+build/time_bank 9
+build/time_bank 20 627    # the same with the A500 program's network and constants, at 1 to 15 seconds of its nodes, long and short games
 if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/null 2>&1; then
   cargo build --release --offline --quiet --manifest-path ../tools/m68k-run/Cargo.toml
   python3 -I -B tests/m68k/run.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run \
-    --host build/willi > build/m68k.txt || { cat build/m68k.txt; exit 1; }
+    --jobs "${WILLI_JOBS:-$(nproc)}" --host build/willi > build/m68k.txt || { cat build/m68k.txt; exit 1; }
   tail -9 build/m68k.txt   # the clocks of the five models, the memory of the 512 KB run, the verdict
+  # a whole game with the routines alone, the A500 program's engine: the board and the move after every search
+  python3 -I -B tests/m68k/gametest.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run --out build > build/gametest.txt \
+    || { cat build/gametest.txt; exit 1; }
+  tail -1 build/gametest.txt
+  # searches from positions that no game brings (a side far ahead, a king alone, ...), in C and with the routines alone
+  python3 -I -B tests/m68k/rare.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run --out build --depth 3 > build/rare.txt \
+    || { cat build/rare.txt; exit 1; }
+  tail -1 build/rare.txt
+  # a whole game and histories at their bounds, each search stopped and the next one on what it left: every node, move, score and table as the C
+  python3 -I -B tests/m68k/replay.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run --out build \
+    tests/m68k/replay_game.txt tests/m68k/replay_history.txt > build/replay.txt || { cat build/replay.txt; exit 1; }
+  tail -1 build/replay.txt
+  # T_NVU, whether a null move's cut-off is verified: round the border of 5 and 6 units, both sides, every branch in the routine, as the C
+  python3 -I -B tests/m68k/units.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run --out build > build/units.txt \
+    || { cat build/units.txt; exit 1; }
+  tail -1 build/units.txt
+  # every test takes the options of the A500 program from amiga/a500.c; and pawns against a king alone, which games seldom reach: as the C
+  python3 -I -B tests/m68k/options.py
+  python3 -I -B tests/m68k/bare.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run --out build > build/bare.txt \
+    || { cat build/bare.txt; exit 1; }
+  tail -1 build/bare.txt
+  # the quiescence's floor on a small stack: whole searches that meet it, as the C; and a painted stack below it
+  python3 -I -B tests/m68k/qfloor.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run --out build > build/qfloor.txt \
+    || { cat build/qfloor.txt; exit 1; }
+  tail -1 build/qfloor.txt
+  # what a search leaves of the board, judged by a program of its own that is linked with the A500 program's objects; and the same
+  # tree with rubbish in every register that a routine may not rely on
+  rm -f build/integrity-results.txt
+  python3 -I -B tests/m68k/integrity.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run --out build/integrity \
+    --results build/integrity-results.txt --name short tests/m68k/integrity_short.txt > build/integrity.txt || { cat build/integrity.txt; exit 1; }
+  head -1 build/integrity.txt
+  python3 -I -B tests/m68k/garbage.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run --out build/garbage \
+    --tree . --main tests/m68k/identity.c --args "bench 4" > build/garbage.txt || { cat build/garbage.txt; exit 1; }
+  tail -1 build/garbage.txt
   # CalcSim Chess Amiga 500: the AmigaDOS program, its disk, and the same program on the 68000
   # model with 1 MB (amiga/build.py); its game there as on the host, and its bench signature
   python3 -I -B amiga/build.py --cc m68k-linux-gnu-gcc --out build-amiga > build/amiga.txt || { cat build/amiga.txt; exit 1; }
   python3 -I -B amiga/test.py build-amiga/willi-m68k.elf ../tools/m68k-run/target/release/m68k-run \
     > build-amiga/test.txt || { cat build-amiga/test.txt; exit 1; }
   tail -1 build-amiga/test.txt
+  # the program searches in its 68000 routines: the C behind them gives the same tree, only slower, and no other test sees which of the two ran
+  python3 -I -B tests/m68k/inroutines.py --runner ../tools/m68k-run/target/release/m68k-run build-amiga/willi-m68k.elf > build-amiga/inroutines.txt \
+    || { cat build-amiga/inroutines.txt; exit 1; }
+  head -1 build-amiga/inroutines.txt
+  # the boot block and the intro's loader with exec's calls answered by a test: the caches, and memory asked for by address
+  python3 -I -B tests/m68k/loadtest.py build-amiga/calcsim-chess-a500.adf --runner ../tools/m68k-run/target/release/m68k-run --out build
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
-  grep -q "nodes 10063 signature f4e2ffbb" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi IV.1 NN64 with 256 KB" >&2; cat build-amiga/bench.txt; exit 1; }
-  # The two lines are Willi IV.1 NN64's with the program's 256 KB table (tests/signatures.json), the search of the
+  grep -q "nodes 8699 signature 11afcdd6" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi V with 192 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  # The two lines are those of Willi V with the program's 192 KB table (tests/signatures.json), the search of the
   # disk A500_DISK: a later tree may change the program's bytes (a new image in amiga/images) but not its search
   # without a new version, and these lines prove it. (Bench 4 and benchnodes 5000 of the earlier released disks, each
-  # of which rebuilds from its tag: 2026.10, Willi IV NN64, 88469d2e and 9610764d; 2026.7 to 2026.9, Willi II.4 light, ef66c9a5 and fc019942; 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
+  # of which rebuilds from its tag: 2026.11, Willi IV.1 NN64, f4e2ffbb and 920b0aeb; 2026.10, Willi IV NN64, 88469d2e and 9610764d; 2026.7 to 2026.9, Willi II.4 light, ef66c9a5 and fc019942; 2026.4, Willi II.2 light, 89c58a1c and 6527025f; 2026.2, Willi II.1 light, 40a5932c
   # and 3b734fee.) A node limit is seen where the clock is
   # read, every WILLI_POLL nodes: 32 here as in the DS90's configuration, so the A500 program gives the dnix line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
-  grep -q "nodes 45243 signature 920b0aeb" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi IV.1 NN64 with 256 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi IV.1 NN64 with 256 KB on the 68000 model (bench 4 f4e2ffbb, benchnodes 5000 920b0aeb)"
+  grep -q "nodes 45241 signature cc18b93a" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi V with 192 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi V with 192 KB on the 68000 model (bench 4 11afcdd6, benchnodes 5000 cc18b93a)"
   # The disk this tree builds is the released one in amiga/images, byte for byte, under the
   # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
   # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built
   # is printed and not compared. A change to the program's bytes is a new image and a new row in
   # amiga/images/SHA256SUMS, and A500_DISK moves with it.
   built=$(sha256sum < build-amiga/calcsim-chess-a500.adf | cut -d' ' -f1)
-  if [ "$(m68k-linux-gnu-gcc --version | head -1)" = "$A500_GCC" ] && [ "$(m68k-linux-gnu-as --version | head -1)" = "$A500_AS" ]; then
+  release=$(sed -n 's/^#define RELEASE "\(.*\)"$/\1/p' amiga/version.h)
+  if [ "$A500_DISK" != "calcsim-chess-a500-$(printf %s "$release" | tr 'A-Z ' 'a-z-').adf" ]; then
+    echo "willi: the disk built is $built, release $release, which has no image in amiga/images yet"
+  elif [ "$(m68k-linux-gnu-gcc --version | head -1)" = "$A500_GCC" ] && [ "$(m68k-linux-gnu-as --version | head -1)" = "$A500_AS" ]; then
     cmp build-amiga/calcsim-chess-a500.adf "amiga/images/$A500_DISK" || { echo "willi: the disk built ($built) is not amiga/images/$A500_DISK" >&2; exit 1; }
     echo "willi: the disk built is amiga/images/$A500_DISK, byte for byte"
   else

@@ -27,6 +27,9 @@
 #include "search.h"
 #include "eval.h"
 #include "net.h"
+#ifdef WILLI_A500_OPTIONS
+#include "a500_options.h"
+#endif
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -158,18 +161,20 @@ int main(int argc, char **argv)
     init_tables();
 #ifdef WILLI_A500_OPTIONS
     /* the options of the A500 program (amiga/a500.c): Willi II.4 light, the quiescence with the table */
-    search_options.qs_tt = 1;
-    search_options.tt_eval = 1;
-    search_options.graded_threats = 1;
-    search_options.razoring = 1;
-    eval_second_fit = 1;
-    eval_net = 1;
-    search_options.net_margins = 1;
+    a500_options(1);                    /* those of amiga/a500.c (options.py) */
 #endif
     eval_init();
     search_init();
-    if (argc == 3 && strcmp(argv[1], "bench") == 0)
-        return bench(atoi(argv[2]));
+    if (argc == 3 && strcmp(argv[1], "bench") == 0) {
+        int r = bench(atoi(argv[2]));
+#ifdef WILLI_A500_OPTIONS
+        if (a500_options(0)) {
+            printf("? an option of amiga/a500.c is no longer on\n");
+            return 6;
+        }
+#endif
+        return r;
+    }
     if (argc == 4 && strcmp(argv[1], "bench") == 0 && strcmp(argv[3], "mem") == 0) {
         int r;
         paint();

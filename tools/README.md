@@ -19,6 +19,7 @@ keep their licences (`asm80`: see its `NOTICE`); the rest are the project's own 
 | [`p88tape/`](p88tape/README.md) | Poly-88 tape images: POLYFORMAT records to and from `.cas` | Python 3 | `poly88/calcsim-chess-poly88`, `shared/poly88-tape` |
 | [`palmasm/`](palmasm/PINNED.md) | the project's assembler and disassembler for IBM's PALM processor | Rust | `ibm5100/calcsim-chess-ibm5100/palm` |
 | `palmpp/` | a few macros (CALL, RET, PUSH, POP, LI) over the PALM assembler's source; documented in `palmpp.py` itself | Python 3 | `ibm5100/calcsim-chess-ibm5100/palm` |
+| [`processors/`](processors/README.md) | the Z80, and a large part of the 6502, instruction by instruction with their clocks; for testing machine code, not for the build | Rust | on its own |
 | [`rom-check/`](rom-check/README.md) | the ROM manifests and placeholders: verifies a user's ROM by SHA-256 before a build uses it | Python 3 | every folder with a `roms/` (see the top-level README) |
 
 Three programs carry their own copy of a tool, so that their folder stands alone:

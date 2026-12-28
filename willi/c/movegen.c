@@ -21,6 +21,9 @@
  * Our own code, MIT licence.
  */
 #include <string.h>
+#ifdef NEAR_KING_CHECK
+#include <stdlib.h>
+#endif
 #include "movegen.h"
 #include "call68k.h"
 
@@ -221,6 +224,17 @@ static int castling(const Board *b, const CheckInfo *ci, u32 *moves, int n)
     return n;
 }
 
+#if defined(ASM68K_ANY) && defined(ASM68K_SET68000) && WILLI_LATE_SUMS
+#define EVASIONS68K
+int gen_evasions_68k(Board *b, const CheckInfo *ci, u32 *moves);    /* m68k/68000-late/evasions.s */
+/* castling() alone, for m68k/68000-late/genquiet.s */
+int gen_castling(const Board *b, const CheckInfo *ci, u32 *moves);
+int gen_castling(const Board *b, const CheckInfo *ci, u32 *moves)
+{
+    return castling(b, ci, moves, 0);
+}
+#endif
+
 /*
  * On the NeXT built with ASM68K, the full generator's piece loop is the 68040 routine of
  * m68k/genfull.s; the tactical mode stays in C (the capture stages use
@@ -266,7 +280,7 @@ static int generate(const Board *b, const CheckInfo *ci, u32 *moves, int tactica
  * in sibling positions). It answers exactly as membership in gen_pseudo's list would, which
  * the tree self-test checks (perft.c); legal() still has to follow.
  */
-int pseudo_legal(const Board *b, const CheckInfo *ci, u32 m)
+int pseudo_legal_c(const Board *b, const CheckInfo *ci, u32 m)
 {
     const int *sq = SQUARES(b);
     int us = b->side, them = us ^ 1;
@@ -483,6 +497,79 @@ int gen_pseudo_tactical_reference(const Board *b, u32 *moves)
     return generate(b, (const CheckInfo *)0, moves, 1);
 }
 
+/*
+ * The eight squares round a king, all at once (25 Dec 2026).
+ *
+ * In an end game most calls of attacked() come from the king's own moves: three or four targets a list, each looked at along
+ * eight lines, while the enemy has only a few men. king_reach[] turns the question round: for a man of a kind it holds, by
+ * the man's place relative to the king, which of the eight squares the man would attack on an empty board, bit i for the
+ * square at near_steps[i]. Most entries are 0. A pawn, knight or king settles its squares with that one look; a line piece
+ * is followed from each such square, which is not yet known to be attacked, back to the piece. The king is lifted, so that a
+ * line reaches the square behind it.
+ */
+static const int near_steps[8] = { 1, -1, 16, -16, 15, -15, 17, -17 };
+unsigned char king_reach[7][239];                /* 0 Black's pawn, 1 White's, then by kind; [s - king + 119] */
+#define NEAR_ROW(p) (king_reach[KIND(p) == PAWN ? COLOUR(p) == WHITE : KIND(p)])
+
+void init_king_reach(void)
+{
+    int i, j, place;
+    memset(king_reach, 0, sizeof king_reach);
+    for (place = -119; place <= 119; place++)
+        for (i = 0; i < 8; i++) {
+            int d = near_steps[i] - place, bit = 1 << i, a = d < 0 ? -d : d, line;     /* from the man to the square */
+            if (a == 15 || a == 17)
+                king_reach[d > 0][place + 119] |= bit;
+            if (a == 14 || a == 18 || a == 31 || a == 33)
+                king_reach[KNIGHT][place + 119] |= bit;
+            for (j = 0; j < 8; j++)
+                if (d == near_steps[j])
+                    king_reach[KING][place + 119] |= bit;
+            line = a <= 119 ? dir_between[d + 119] : 0;
+            if (line) {
+                king_reach[line == 1 || line == -1 || line == 16 || line == -16 ? ROOK : BISHOP][place + 119] |= bit;
+                king_reach[QUEEN][place + 119] |= bit;
+            }
+        }
+}
+
+/* Bit i: the enemy attacks the square at near_steps[i] from the king of the side to move. */
+static int near_king_attacked(Board *b)
+{
+    int *sq = SQUARES(b);
+    int us = b->side, king = b->king[us], i, set = 0;
+    const int *list = b->plist[us ^ 1], *end = list + b->pcount[us ^ 1];
+    sq[king] = EMPTY;
+    for (; list < end; list++) {
+        int s = *list, p = sq[s], bits = NEAR_ROW(p)[s - king + 119];
+        if (KIND(p) < BISHOP || KIND(p) > QUEEN) {
+            set |= bits;
+            continue;
+        }
+        bits &= ~set;
+        for (i = 0; bits; i++, bits >>= 1)
+            if (bits & 1) {
+                int t = king + near_steps[i], d = dir_between[s - t + 119];
+                do
+                    t += d;
+                while (sq[t] == EMPTY);
+                if (t == s)
+                    set |= 1 << i;
+            }
+    }
+    sq[king] = MAKE_PIECE(us, KING);
+    return set;
+}
+
+/* The bit of a king's step d, or 0 for castling. */
+static int near_bit(int d)
+{
+    static const unsigned char bit[35] = {
+        128, 8, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 4, 64
+    };
+    return bit[d + 17];
+}
+
 int legal_by_make(Board *b, u32 m)
 {
     int us = b->side, ok;
@@ -574,6 +661,29 @@ int gen_legal(Board *b, u32 *moves)
 }
 
 /*
+ * legal() for the king's moves m[0], m[1], ... of one list. *near is NEAR_UNKNOWN before the first. The pass over the
+ * enemy's men is made where it pays: at most NEAR_MEN of them, and a second king move behind this one.
+ */
+#ifndef NEAR_MEN
+#define NEAR_MEN 8
+#endif
+#define NEAR_UNKNOWN (-1)
+static int king_move_legal(Board *b, const CheckInfo *ci, const u32 *m, int left, int *near)
+{
+    int us = b->side, king = b->king[us], bit = near_bit(M_TO(*m) - king), ok;
+    if (*near == NEAR_UNKNOWN && b->pcount[us ^ 1] <= NEAR_MEN && left > 1 && M_FROM(m[1]) == king)
+        *near = near_king_attacked(b);
+    if (*near == NEAR_UNKNOWN || !bit)
+        return legal(b, ci, *m);
+    ok = !(*near & bit);
+#ifdef NEAR_KING_CHECK
+    if (ok != legal(b, ci, *m))
+        abort();
+#endif
+    return ok;
+}
+
+/*
  * The legal moves among n pseudo-legal ones of a side in check (15 Dec 2026).
  * Profile A5 had legal() at 211 c/n, most of it in the single-check test of evasion lists, where
  * nearly every move fails and the call cost more than the test. In single check that test is
@@ -583,13 +693,13 @@ int gen_legal(Board *b, u32 *moves)
  */
 static int legal_in_check(Board *b, const CheckInfo *ci, const u32 *pseudo, int n, u32 *moves)
 {
-    int i, j, k = 0;
+    int i, j, k = 0, near = NEAR_UNKNOWN;
     int king = b->king[b->side], c = ci->checker, npins = ci->npins;
     int d = dir_between[c - king + 119];
 
     if (ci->checkers >= 2) {
         for (i = 0; i < n; i++)
-            if (M_FROM(pseudo[i]) == king && legal(b, ci, pseudo[i]))
+            if (M_FROM(pseudo[i]) == king && king_move_legal(b, ci, pseudo + i, n - i, &near))
                 moves[k++] = pseudo[i];
         return k;
     }
@@ -597,7 +707,7 @@ static int legal_in_check(Board *b, const CheckInfo *ci, const u32 *pseudo, int 
         u32 m = pseudo[i];
         int from = M_FROM(m), to = M_TO(m);
         if (from == king || (M_FLAGS(m) & F_EP)) {
-            if (legal(b, ci, m))
+            if (from == king ? king_move_legal(b, ci, pseudo + i, n - i, &near) : legal(b, ci, m))
                 moves[k++] = m;
             continue;
         }
@@ -619,7 +729,7 @@ static int legal_in_check(Board *b, const CheckInfo *ci, const u32 *pseudo, int 
  */
 int legal_filter_c(Board *b, const CheckInfo *ci, const u32 *pseudo, int n, u32 *moves)
 {
-    int i, k = 0;
+    int i, k = 0, near = NEAR_UNKNOWN;
 
     if (ci->checkers == 0) {
         /* The common case, decided here without a call: not in check, so only king moves,
@@ -632,7 +742,7 @@ int legal_filter_c(Board *b, const CheckInfo *ci, const u32 *pseudo, int n, u32 
             int from = M_FROM(m), test = from == king || (M_FLAGS(m) & F_EP), j;
             for (j = 0; j < npins && !test; j++)
                 test = pin_sq[j] == from;
-            if (!test || legal(b, ci, m))
+            if (!test || (from == king ? king_move_legal(b, ci, pseudo + i, n - i, &near) : legal(b, ci, m)))
                 moves[k++] = m;
         }
         return k;
@@ -648,7 +758,29 @@ int legal_filter_c(Board *b, const CheckInfo *ci, const u32 *pseudo, int n, u32 
 int gen_legal_ci(Board *b, const CheckInfo *ci, u32 *moves)
 {
     u32 pseudo[MAX_MOVES];
-    int n = gen_pseudo(b, ci, pseudo);
+    int n;
+#ifdef EVASIONS68K
+    if (ci->checkers) {             /* its list at once, but for the few positions that it leaves to the lines below */
+        n = gen_evasions_68k(b, ci, moves);
+#ifdef ASM68K_CHECK
+        if (n >= 0) {
+            u32 ref[MAX_MOVES];
+            int i, k = legal_filter(b, ci, pseudo, gen_pseudo(b, ci, pseudo), ref);
+            for (i = 0; i < n && i < k && ref[i] == moves[i]; i++) ;
+            if (i != n || n != k) {
+                char fen[100];
+                get_fen(b, fen);
+                fprintf(stderr, "gen_evasions: 68k %d moves, C %d, first difference at %d (%lx, C %lx), %s\n",
+                        n, k, i, (unsigned long)moves[i], (unsigned long)ref[i], fen);
+                abort();
+            }
+        }
+#endif
+        if (n >= 0)
+            return n;
+    }
+#endif
+    n = gen_pseudo(b, ci, pseudo);
     return legal_filter(b, ci, pseudo, n, moves);
 }
 
@@ -805,13 +937,26 @@ void check_info(const Board *b, CheckInfo *ci)
 int legal_filter(Board *b, const CheckInfo *ci, const u32 *pseudo, int n, u32 *moves)
 {
     u32 c[MAX_MOVES];
-    int i, ka = legal_filter_68k(b, ci, pseudo, n, moves), kc = legal_filter_c(b, ci, pseudo, n, c);
+    int i, king = b->king[b->side], ka, kc;
+    ka = legal_filter_68k(b, ci, pseudo, n, moves);
+    if (SQUARES(b)[king] != MAKE_PIECE(b->side, KING))      /* lifted, and put back: asked before the C, which does it too */
+        asm68k_differs("legal_filter (the king is not back)", b, 0, SQUARES(b)[king], MAKE_PIECE(b->side, KING));
+    kc = legal_filter_c(b, ci, pseudo, n, c);
     if (ka != kc)
         asm68k_differs("legal_filter (count)", b, 0, ka, kc);
     for (i = 0; i < kc; i++)
         if (moves[i] != c[i])
             asm68k_differs("legal_filter (move)", b, c[i], (int)moves[i], (int)c[i]);
     return ka;
+}
+#endif
+#if defined(ASM68K_CHECK) && defined(ASM68K_PSEUDOLEG)
+int pseudo_legal(const Board *b, const CheckInfo *ci, u32 m)
+{
+    int a = pseudo_legal_68k(b, ci, m), c = pseudo_legal_c(b, ci, m);
+    if (a != c)
+        asm68k_differs("pseudo_legal", b, m, a, c);
+    return a;
 }
 #endif
 #if defined(ASM68K_CHECK) && defined(ASM68K_LEGALNIC)

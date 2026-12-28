@@ -1,5 +1,6 @@
 ;==============================================================================
-; netev.asm - the network's value in the search (FNET 2; the routine that computes it is xnetzx.asm)
+; netev.asm - the network's value in the search (FNET 2; the routine that computes it is xnet.asm in a mapper segment on the MSX, xnetzx.asm on the
+; ZX Spectrum 128K)
 ;
 ; Lazy evaluation on the parent's value. A node seldom needs its evaluation itself, only whether it lies above or below a bound. The value of a
 ; position is close to its parent's with the man that the move took, so that value is handed on, and the network is asked only when it lies within
@@ -11,7 +12,7 @@
 ; The marks. Level L is the board after the L-th move made since the root (a null move makes no record and keeps the level); its record is at
 ; UNDO0 + 16 L (makemove.asm). The free bits of its two squares come out of MAKE clear, so a new position starts with no mark set and
 ; MAKE has nothing to do for it:
-;   from   bit 7: the level's sums stand in the network's table
+;   from   bit 7: the level's sums stand in the network's memory
 ;   to     bit 3: VAL is the network's
 ; Level 0 has both.
 ;
@@ -42,13 +43,21 @@ NSCF    EQU     (NSCAL & 15) >> (4 - NSCS)
         IFNDEF  FBKR
         DEFINE  FBKR 0                  ; 1: a king alone against mating material is not the network's (NBARE)
         ENDIF
+        IF MACH = 0
+NETV    EQU     8000h
+NETI    EQU     8003h
+NETR    EQU     8006h
+NETV1   EQU     8009h                   ; one ply waits, HL = its record
+NETBRD  EQU     9F80h
+        ELSE
 NETV    EQU     NX.NETV
 NETV1   EQU     NX.NETV1
+        ENDIF
 RFROM   EQU     MFROM - CASTL           ; in a record
 VBIAS   EQU     2000h
 VASK    EQU     6000h
         ASSERT  NSCI = 1 || NSCI = 2 || NSCI = 4
-        ASSERT  MACH = 2 && FUN0 && !FUST && UNDLEN = 12 && MCAP = CASTL + 7 && (UNDO & 0FFFh) = 0
+        ASSERT  (MACH = 0 || MACH = 2) && FUN0 && !FUST && UNDLEN = 12 && MCAP = CASTL + 7 && (UNDO & 0FFFh) = 0
 
 ; VALUE: DE = VAL, on to NASK when the network must be asked; few men are looked at first (NFEW, which may answer itself)
         MACRO   VALUE
@@ -208,6 +217,10 @@ NASK1:  dec     l
         call    NCALL
         jr      NPUT
 .one:
+        IF MACH = 0
+        ld      a,(NCALL + 1)
+        out     (0FEh),a
+        ENDIF
         call    NETV1
 .kept:  call    NCALL.scale
 NPUT:   ld      hl,VBIAS
@@ -234,6 +247,10 @@ EVDE:   ld      a,d                     ; DE = VAL
 
 ; NCALL: DE = the network's value, White's view, in centipawns; B plies wait, C = the level
 NCALL:
+        IF MACH = 0
+        ld      a,0                     ; (NDATA) the routine's segment
+        out     (0FEh),a
+        ENDIF
         ld      a,b
         call    NETV
 .scale: ld      d,h                     ; x NSCAL / 16: Xaver's centipawns, the whole part and the fraction apart, rounded down
@@ -437,11 +454,21 @@ NEAR:   or      a
         ENDIF
 ; NSTART: level 0, before the first iteration: its sums from the board, its value
 NSTART:
+        IF MACH = 0
+        ld      a,(NCALL + 1)
+        out     (0FEh),a
+        ld      hl,BRDH << 8
+        ld      de,NETBRD
+        ld      bc,80h
+        ldir
+        call    NETR
+        ELSE
         call    NX.NINIT
         xor     a
         call    NX.NREFR
         IF NCACH
         call    NCKEY0
+        ENDIF
         ENDIF
         ld      bc,0
         call    NCALL
@@ -450,6 +477,39 @@ NSTART:
         ld      (VAL),hl
         ret
 
+        IF MACH = 0
+; NDATA: ENG_DATA for the network's files (api.asm): A = the file - 1, 4 and 5 the rows, 6 the routine; B = 0 ask, 1 loaded
+NDATA:  sub     4
+        ret     c                       ; id 4: the table sets are not this engine's
+        cp      3
+        ccf
+        ret     c
+        ld      e,c                     ; E = page 1's segment
+        ld      c,a
+        call    SEGIX
+        ret     c
+        ld      hl,NETV
+        dec     b
+        ret     nz                      ; (NC)
+        bit     1,c
+        ret     z
+        ld      (NCALL + 1),a
+        ld      b,a
+        ld      c,0
+        call    SEGIX
+        push    af
+        inc     c
+        call    SEGIX
+        ld      d,a
+        ld      a,b
+        di
+        out     (0FEh),a
+        pop     af
+        call    NETI
+        call    UIMAP0
+        or      a
+        ret
+        ENDIF
 ; what a move gains for White that takes the man, by his code, centipawns
         IF LOW $ > 0E0h
         ALIGN   256
