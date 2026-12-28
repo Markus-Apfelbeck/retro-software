@@ -15,10 +15,11 @@ CalcSim Chess MSX 2026.3: notice on its parts and their terms
    format. Its lines were taken from lichess-org/chess-openings
    (https://github.com/lichess-org/chess-openings, commit 48a8c0e7),
    CC0-1.0.
-   ../../xaver/engine/data/book-sound.bin is the same book without 23
-   moves that Stockfish 19 (used as a separate program, as the judge)
-   found to lose more than 0.30 pawns; engine/data/book-wrong.txt lists
-   them.
+   ../../xaver/engine/data/book-sound.bin is the same book with 23
+   wrong moves taken out, each found by Stockfish 19 (used as a separate
+   program, as the judge) to lose more than 0.30 pawns. In 20 positions
+   Stockfish 19's choice stands in their place; three positions no longer
+   arise. engine/data/book-wrong.txt lists the moves.
 
 3. The piece-square tables
 

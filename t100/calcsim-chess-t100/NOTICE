@@ -20,9 +20,10 @@ CalcSim Chess T100 2026.2: notice on its parts and their terms
 
    ../../xaver/engine/data/book-sound.bin: its lines were taken from
    lichess-org/chess-openings (https://github.com/lichess-org/chess-openings,
-   commit 48a8c0e7), CC0-1.0; 23 moves that Stockfish 19 (used as a separate
-   program, as the judge) found to lose more than 0.30 pawns are not played
-   (../../xaver/engine/data/book-wrong.txt).
+   commit 48a8c0e7), CC0-1.0. 23 wrong moves were taken out, each found by
+   Stockfish 19 (used as a separate program, as the judge) to lose more than
+   0.30 pawns. In 20 positions Stockfish 19's choice stands in their place;
+   three positions no longer arise (../../xaver/engine/data/book-wrong.txt).
 
 4. What is not here
 
