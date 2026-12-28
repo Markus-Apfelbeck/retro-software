@@ -35,8 +35,7 @@ faults when the data cache is on. The same is true with `SetPatch`. The left mou
 
 ## Build
 
-`sh amiga/build.sh` (gcc and binutils for `m68k-linux-gnu`, Python 3). The result has to be the published file, byte for
-byte.
+`sh amiga/build.sh`, see [the folder above](../README.md#build).
 
 ## Sources
 

@@ -9,10 +9,10 @@
 # Z80 chess engine), zx and t100; ACME 0.97 for leo (the 6502 chess engine), c128 and nes; ACME 0.97 and VICE's c1541 for
 # c64, vc20 and pet; Node.js and Python only for pc1500; Python only for coco3; a C compiler for next, franz (the reference of the CoCo 3's engine) and willi (willi/: the 68k chess engine, checked like a
 # machine: sh build.sh willi); a C compiler with its 32-bit C library for karl (karl/: the x86 chess engine) and simon
-# (simon/: the chess engine for embedded devices).
+# (simon/: the chess engine for embedded devices); gcc and binutils for m68k and a C compiler with libquadmath for amiga.
 set -eu
 ROOT=$(cd "$(dirname "$0")" && pwd)
-MACHINES=${*:-willi karl simon xaver leo franz altair poly88 t100 ibm5100 micral-n datapoint2200 msx zx c64 c128 vc20 pet nes pc1500 mz2500 coco3 next}
+MACHINES=${*:-willi karl simon xaver leo franz altair poly88 t100 ibm5100 micral-n datapoint2200 msx zx c64 c128 vc20 pet nes pc1500 mz2500 coco3 amiga next}
 for m in $MACHINES; do
   [ -f "$ROOT/$m/build.sh" ] || { echo "build.sh: no machine folder $m with a build.sh" >&2; exit 2; }
   sh "$ROOT/$m/build.sh"

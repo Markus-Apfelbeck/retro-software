@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compile C or assembly sources to an AmigaDOS load file with one code hunk.
 
-    hunk.py [--cpu -m68000] [--define NAME=VALUE] OUT SOURCE...
+    hunk.py [--cpu=-m68000] OUT SOURCE...
 
 GNU tools have no output format for AmigaDOS, so the program is linked twice, at address 0 and at 0x100000. The long
 words that differ by exactly that much are the ones the loader has to relocate; nothing else may differ.
