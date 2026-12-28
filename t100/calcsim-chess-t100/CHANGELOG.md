@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026.2, @DATE@: the engine Xaver III.2
+
+The disk images `calcsim-chess-t100-2026.2.d88.bin` and `.imd`. The engine and the version number changed; the disk code is that of revision 3, and
+games written by revision 3 can be loaded, also from its own disk (tested in both directions, on both models).
+
+- **The engine is Xaver III.2** (`../../xaver/engine`, profile `t100p.bin`): Xaver III.1 with null windows for the later moves of the position on
+  the board (`FPVS`), and a search that ends inside the second search of such a move plays that move (`FRSTP`). 59 bytes more code.
+- **Strength:** 52.6 % of 3,998 games against the engine of revision 3 at 10 s a move on average, +18.3 Elo [+9.2, +27.4] (self-play in the project's
+  emulator, registered beforehand; the README has the details).
+- **Checked** in the project's emulator, both models: every check of revision 3 was repeated on this disk.
+- **Still open, as in revision 3:** if the disk is out of the drive for less than 0.2 seconds while a game is being written and another disk is put
+  in, one record can land on that disk, and the program says "Disk error". 790 disk cases on both models: three on each model fail, the same as
+  in revision 3, none is worse. The real drive was not measured. **Never change the disk while the program writes** (calcsim #4670, #4682).
+- **Still open, as in revision 3:** if a place can be read but a later record of it cannot be written, or the disk is taken out during the
+  writing, the old game is lost and the new one is not stored (calcsim #4680).
+
 ## 2026.1 revision 3, 20 Dec 2026: the engine no longer depends on what RAM held at power-on
 
 The disk images `calcsim-chess-t100-2026.1-r3.d88.bin` and `.imd`. Only the engine changed (`../../xaver/engine/src/tt.asm`, the flag

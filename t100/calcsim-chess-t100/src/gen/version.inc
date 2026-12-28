@@ -1,1 +1,1 @@
-        DEFINE  VERSION "2026.1"
+        DEFINE  VERSION "2026.2"

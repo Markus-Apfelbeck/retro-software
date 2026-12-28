@@ -164,6 +164,8 @@ ANAME:  DB      "Xaver V", 0                    ; the network's engine
         IF FSEEO
         IF FF50 && FDEAD && FMVG
 ANAME:  DB      "Xaver IV", 0                   ; XV 5: Xaver III.1 with the draw and material corrections (#4519 to #4521)
+        ELSEIF FPVS
+ANAME:  DB      "Xaver III.2", 0                ; Xaver III.1 with null windows for the later root moves (FPVS 3, FRSTP 1)
         ELSE
 ANAME:  DB      "Xaver III.1", 0                ; 2026.6: Xaver III with FSPD2, the losing captures late, the avoid list and FKPS (the ZX
                                                 ; Spectrum's builds without the avoid list: no room for it)
