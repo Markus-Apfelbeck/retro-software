@@ -141,6 +141,21 @@ int uci_set_option(const char *name, const char *value)
     return -1;
 }
 
+/*
+ * A game longer than the board's history: only what is_repetition() can still ask for stays, the moves since the last capture or
+ * pawn move. Of more than KEEP of them the last ones do: beyond the fifty moves every position of the search is a draw anyway.
+ */
+#define KEEP 200
+static void forget_old_moves(Board *b)
+{
+    int keep = b->fifty < KEEP ? b->fifty : KEEP;
+    memmove(b->hist, b->hist + b->ply - keep, (size_t)keep * sizeof b->hist[0]);
+    b->ply = keep;
+#ifdef KARL_NET
+    net_refresh(b);             /* its sums lie by the ply */
+#endif
+}
+
 static void set_position(Board *b, char *line)
 {
     char *p = strstr(line, "moves");
@@ -163,7 +178,7 @@ static void set_position(Board *b, char *line)
             if (!m)
                 break;              /* an illegal move: keep the position before it */
             if (b->ply >= MAX_HIST - MAX_PLY - 8)
-                break;
+                forget_old_moves(b);
             make_move(b, m);
             tok = strtok(NULL, " \t\r\n");
         }
@@ -326,7 +341,7 @@ static void on_usr1(int sig)
 int uci_loop(void)
 {
     static Board b;
-    char line[8192];
+    static char line[INPUT_MAX];
     int i;
 
     signal(SIGUSR1, on_usr1);

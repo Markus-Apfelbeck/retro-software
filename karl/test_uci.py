@@ -15,6 +15,7 @@ promotion, mate, stalemate and a long game behind them. PROGRAM must also
     order of lines that were sent ahead of time;
   - play from its opening book and weaker than it can when asked to, and as before when not;
   - end a search at the signal to move now, more than once (SIGUSR1; under Windows Ctrl+Break, win32/signal.h);
+  - read games of any length;
   - take a smaller hash table where there is no memory for the one asked for;
   - end with status 0 on "quit" and when its input closes.
 
@@ -99,6 +100,28 @@ def without_new_switches(want, got):
     A new switch that is on, or a new option of another kind, stays a fault."""
     off = re.compile(r"option name .* type check default false$")
     return [l for l in want if l in got or not off.match(l)]
+
+def long_games(program):
+    """Games longer than the board's history (1,024 half-moves) and than a line of 8 KB: Karl has to answer as after the pawn moves
+    alone and what followed the last of them.
+    Up to 2026.1 he stopped reading after 888 half-moves and thought about the position there. A list of faults."""
+    faults = []
+    rest = ["g1f3", "g8f6", "f3g1", "f6g8"]
+    for length in (880, 886, 889, 1201, 3003, 10007):
+        moves = []
+        for f in "abcdegh":                         # a pawn move of each side, then the king's knights go back and forth
+            moves += ["%s2%s3" % (f, f), "%s7%s6" % (f, f)] + rest * (length // 28 - 1)
+        moves += (rest * 20)[:length - len(moves)]
+        last = moves.index("h7h6") + 1
+        short = "position startpos moves " + " ".join([m for m in moves[:last] if m not in rest] + moves[last:])
+        ask = ["state", "go depth 7", "quit"]
+        long_way, short_way = talk(program, ["position startpos moves " + " ".join(moves)] + ask), talk(program, [short] + ask)
+        if length - last > 200:                     # of a longer row without a pawn move Karl may keep the end alone: repetitions are not all counted
+            long_way[0], short_way[0] = (re.sub(r" reps \d+", "", w[0]) for w in (long_way, short_way))
+        if len(moves) != length or long_way != short_way or " fifty %d " % (length - last) not in long_way[0] or not long_way[-1].startswith("bestmove "):
+            faults.append("%d half-moves: %s, not %s" % (len(moves), long_way[-1:], short_way[-1:]))
+    return faults
+
 
 def small_memory(program):
     """A hash table larger than the memory: Karl has to take a smaller one, say so and play (it crashed up to 2026.1). None where memory cannot be limited."""
@@ -235,6 +258,9 @@ def main():
     timed = talk(program, ["position startpos", "go movetime 1000", "quit"])
     took = time.monotonic() - began
     report(timed[-1].startswith("bestmove ") and 0.4 < took < 2.0, "one second for a move: %.2f s" % took)
+
+    faults = long_games(program)
+    report(not faults, "games of up to 10,000 half-moves%s" % "".join("\n  " + f for f in faults))
 
     small = small_memory(program)
     if small is not None:
