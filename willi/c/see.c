@@ -13,6 +13,9 @@
  *
  * Our own code, MIT licence.
  */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "see.h"
 
 const int piece_value[8] = { 0, 100, 320, 330, 500, 900, 20000, 0 };
@@ -531,6 +534,138 @@ int en_prise_c(Board *b, int s)
 }
 
 /*
+ * All knights, bishops, rooks and queens of side us that are en prise, in one pass outward from the enemy's men.
+ *
+ * en_prise() looks outward from one piece of ours along eight lines. The search asks about all our pieces, some five in
+ * a middle game, and in nine cases of ten no enemy attacks the piece at all. From the enemy's side the same is found with
+ * fewer steps: a queen has eight lines, a rook and a bishop four, and each is walked once, whatever number of our
+ * pieces there are. As in en_prise(), the first man on a line ends it, whoever it belongs to: neither an attacker
+ * behind another one nor a pin is seen.
+ *
+ * wanted has a bit for each piece code that is asked for; EMPTY and OFF have none. Where an enemy of kind k attacks such a
+ * piece, on square t, the statement HIT runs, which may take bits away. The three users differ in it alone.
+ */
+#define OUTWARD(HIT) \
+    for (; list < end; list++) { \
+        int s = *list, k = KIND(sq[s]), t, d; \
+        switch (k) { \
+        case PAWN: \
+            d = us == BLACK ? 16 : -16;         /* the way the enemy's pawns go */ \
+            t = s + d - 1; if (WANTED(t)) { HIT } \
+            t = s + d + 1; if (WANTED(t)) { HIT } \
+            break; \
+        case KNIGHT: \
+            for (d = 0; d < 8; d++) { t = s + knight_steps[d]; if (WANTED(t)) { HIT } } \
+            break; \
+        case KING: \
+            for (d = 0; d < 8; d++) { t = s + king_steps[d]; if (WANTED(t)) { HIT } } \
+            break; \
+        default:                                /* king_steps: the lines at 0-3, the diagonals at 4-7 */ \
+            for (d = k == BISHOP ? 4 : 0; d < (k == ROOK ? 4 : 8); d++) { \
+                for (t = s + king_steps[d]; sq[t] == EMPTY; t += king_steps[d]) \
+                    ; \
+                if (WANTED(t)) { HIT } \
+            } \
+            break; \
+        } \
+    }
+#define WANTED(t) (wanted >> (sq[t] & 31) & 1)
+#define WANTED_PIECES(us) ((u32)(1 << KNIGHT | 1 << BISHOP | 1 << ROOK | 1 << QUEEN) << 8 * (us))
+
+/* The squares, in the order of the piece list; the count returned. */
+int pieces_en_prise_c(Board *b, int us, int *squares)
+{
+    const int *sq = SQUARES(b), *list = b->plist[us ^ 1], *end = list + b->pcount[us ^ 1];
+    u32 wanted = WANTED_PIECES(us);
+    int found = 0, defended = 0, i, n = 0;      /* a bit for each slot of the list */
+    OUTWARD(
+        int bit = 1 << b->pidx[t];
+        if (!(found & bit)) {
+            if (k < KIND(sq[t]))
+                found |= bit;
+            else if (!(defended & bit)) {
+                if (attacked(b, t, us))
+                    defended |= bit;
+                else
+                    found |= bit;
+            }
+        }
+    )
+    for (i = 0; found; i++, found >>= 1)
+        if (found & 1)
+            squares[n++] = b->plist[us][i];
+    return n;
+}
+
+/* The value of the most valuable one, or 0. A piece found takes itself and everything worth less out of the question. */
+int best_en_prise_c(Board *b, int us)
+{
+    const int *sq = SQUARES(b), *list = b->plist[us ^ 1], *end = list + b->pcount[us ^ 1];
+    u32 wanted = WANTED_PIECES(us);
+    int best = 0;
+    OUTWARD(
+        if (k < KIND(sq[t]) || !attacked(b, t, us)) {
+            best = KIND(sq[t]);
+            wanted &= ~(u32)1 << sq[t];
+            if (!wanted)
+                goto out;
+        }
+    )
+out:
+    return best ? piece_value[best] : 0;
+}
+#undef OUTWARD
+#undef WANTED
+
+#if defined(EN_PRISE_CHECK) || (defined(ASM68K_CHECK) && defined(ASM68K_ENPRISE))
+/* Each answer beside en_prise() asked piece by piece, and the 68k routine's beside the C's: a difference ends the program. */
+static void differ(const Board *b, const char *what)
+{
+    char fen[100];
+    get_fen(b, fen);
+    fprintf(stderr, "%s: a difference, %s\n", what, fen);
+    abort();
+}
+
+int pieces_en_prise(Board *b, int us, int *squares)
+{
+    int n = pieces_en_prise_c(b, us, squares), i, s, k = 0;
+    for (i = 0; i < b->pcount[us]; i++) {
+        s = b->plist[us][i];
+        if (KIND(SQUARES(b)[s]) != PAWN && KIND(SQUARES(b)[s]) != KING && en_prise_c(b, s) && (k >= n || squares[k++] != s))
+            differ(b, "pieces_en_prise, C");
+    }
+    if (k != n)
+        differ(b, "pieces_en_prise, C");
+#if defined(ASM68K_CHECK) && defined(ASM68K_ENPRISE)
+    {
+        int mine[16];
+        if (pieces_en_prise_68k(b, us, mine) != n || memcmp(mine, squares, (size_t)n * sizeof(int)) != 0)
+            differ(b, "pieces_en_prise, 68k");
+    }
+#endif
+    return n;
+}
+
+int best_en_prise(Board *b, int us)
+{
+    int v = best_en_prise_c(b, us), i, s, k = 0;
+    for (i = 0; i < b->pcount[us]; i++) {
+        s = b->plist[us][i];
+        if (KIND(SQUARES(b)[s]) != PAWN && KIND(SQUARES(b)[s]) != KING && en_prise_c(b, s) && piece_value[KIND(SQUARES(b)[s])] > k)
+            k = piece_value[KIND(SQUARES(b)[s])];
+    }
+    if (k != v)
+        differ(b, "best_en_prise, C");
+#if defined(ASM68K_CHECK) && defined(ASM68K_ENPRISE)
+    if (best_en_prise_68k(b, us) != v)
+        differ(b, "best_en_prise, 68k");
+#endif
+    return v;
+}
+#endif
+
+/*
  * Does the piece on s (just moved there; the side to move is the other side) attack a piece of
  * the side to move that is worth more than itself, or a non-pawn piece with no defender? This
  * is LEO's threat test (THRT, the FTHR rule) in C: the victim is never the king and
@@ -584,22 +719,3 @@ int threatens(const Board *b, int s)
     return 0;
 #undef VICTIM
 }
-
-#if defined(ASM68K_CHECK) && defined(ASM68K_ENPRISE)
-#include <stdio.h>
-#include <stdlib.h>
-int en_prise_68k(Board *b, int s);
-
-/* The 68040 routine and the C side by side on every call (the equivalence test). */
-int en_prise(Board *b, int s)
-{
-    int a = en_prise_68k(b, s), c = en_prise_c(b, s);
-    if (a != c) {
-        char fen[100];
-        get_fen(b, fen);
-        fprintf(stderr, "en_prise: 68k %d, C %d, square %d, %s\n", a, c, s, fen);
-        abort();
-    }
-    return a;
-}
-#endif

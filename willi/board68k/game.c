@@ -829,6 +829,7 @@ int main(int argc, char **argv)
     char here;
     int r;
     search_stack_floor = (char *)((unsigned long)&here - SEARCH_STACK);
+    search_stack_low = search_stack_floor - SEARCH_QUIET;
     if (!asm68k_layout_ok() || !eval_asm_layout_ok()) {
         fprintf(stderr, "chess: the assembly routines' structure offsets do not match this build\n");
         return 20;

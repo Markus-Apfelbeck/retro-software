@@ -44,6 +44,10 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import options  # noqa: E402
+
 WILLI = os.path.dirname(os.path.dirname(HERE))
 CORE = ["board", "movegen", "see", "eval", "eval_tuned", "net", "kpk_data", "tt", "search", "perft"]
 VERIFY_FENS = [
@@ -57,8 +61,7 @@ VERIFY_FENS = [
 # address error; -fno-store-merging keeps the stores as written.
 # The options of the A500 program (amiga/a500.c), as identity.c sets them with -DWILLI_A500_OPTIONS. A target that names
 # them under "host" is compared with the host's bench under the same options.
-A500 = ["Profile=light", "HashKB=256", "QSearchTT=true", "TTEval=true", "GradedThreats=true", "SecondFit=true",
-        "Razoring=true", "Net=true", "NetMargins=true"]
+A500 = ["Profile=light", "HashKB=256"] + options.uci_options()
 TARGETS = {
     "68000": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX"], "set": "68000", "version": "Willi II.1 light"},
     "68020": {"flags": ["-m68020"], "set": "68020-030", "version": "Willi III.3"},
@@ -67,11 +70,22 @@ TARGETS = {
     "68000-512k": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=64", "-DWILLI_NET=0", "-ffunction-sections",
                              "-fdata-sections"], "set": "68000", "gc": True,
                    "version": "Willi II.1 light", "table": "HashKB=64", "variants": ["asm"]},
-    "68000-a500": {"flags": ["-m68000", "-fno-store-merging", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+    "68000-a500": {"flags": ["-m68000", "-fno-store-merging", *options.table(), "-DWILLI_A500_OPTIONS",
+                             "-DWILLI_LATE_SUMS=1"],
                    "set": "68000", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
-    "68030-a500": {"flags": ["-m68030", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+    # the same with its options as constants, as the program is built (amiga/build.py): m68k/68000-late/search.s runs only here
+    "68000-a500-fixed": {"flags": ["-m68000", "-fno-store-merging", *options.table(), "-DWILLI_A500_OPTIONS",
+                                   "-DWILLI_LATE_SUMS=1", "-DWILLI_FIXED_OPTIONS="
+                                   ".qs_tt=1,.tt_eval=1,.graded_threats=1,.razoring=1,.net_margins=1"], "set": "68000",
+                         "host": A500, "version": "the A500 program's engine, its options constants", "variants": ["asm"]},
+    "68020-a500": {"flags": ["-m68020", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS",
+                             "-DWILLI_LATE_SUMS=1"],
                    "set": "68020-030", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
-    "68040-a500": {"flags": ["-m68040", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS"],
+    "68030-a500": {"flags": ["-m68030", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS",
+                             "-DWILLI_LATE_SUMS=1"],
+                   "set": "68020-030", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
+    "68040-a500": {"flags": ["-m68040", "-DWILLI_PROFILE=1", "-DWILLI_TT_KB=256", "-DWILLI_A500_OPTIONS",
+                             "-DWILLI_LATE_SUMS=1"],
                    "set": "68020-040", "host": A500, "version": "the A500 program's engine", "variants": ["check"]},
     "68000-willi1": {"flags": ["-m68000", "-fno-store-merging", "-DDNIX", "-DWILLI_PROFILE=0"], "set": "68000",
                      "version": "Willi I", "variants": ["check"]},
@@ -83,12 +97,17 @@ TARGETS = {
 RUNS = [("68000", "68000"), ("68010", "68000"), ("68020", "68020"), ("68030", "68030"), ("68040", "68040")]
 EXTRA = [("68000", "68000-512k", "asm", ["bench", "4", "mem"], "512k"),
          ("68000", "68000-a500", "check", ["bench", "4"], None),
+         ("68000", "68000-a500-fixed", "asm", ["bench", "4"], None),
+         ("68020", "68020-a500", "check", ["bench", "4"], None),
          ("68030", "68030-a500", "check", ["bench", "4"], None),
          ("68040", "68040-a500", "check", ["bench", "4"], None),
          ("68000", "68000-willi1", "check", ["bench", "4"], None),
          ("68030", "68030-willi1", "check", ["bench", "4"], None),
          ("68040", "68040-willi1", "check", ["bench", "4"], None)]
-EVALTEST = ["68000", "68030", "68040"]     # evaltest.c: the evaluation routine beside its C on random boards
+EVALTEST = ["68000", "68030", "68040"]     # evaltest.c: the evaluation routine beside its C on random boards; en_prise.c
+DIRTY, DIRTY_GAMES = "68000-a500-fixed", ["3"]     # dirty.c: the routines of the 68000 called with every register dirty
+NET_EVALTEST = ["68000-a500"]              # and evaltest.c with the network, for the positions that it leaves to the hand-set one
+EN_PRISE = ["100", "8000"]                 # en_prise.c on the same three: random games, random boards
 EVAL_POSITIONS = "250"                     # a class (four) and fit (two), each under four option settings
 COMMON = ["-O2", "-ffreestanding", "-nostdinc", "-isystem", os.path.join(HERE, "inc"),
           "-fleading-underscore", "-fno-pic", "-fno-pie", "-Wall", "-Wno-unused-function"]
@@ -102,6 +121,15 @@ def sh(cmd, **kw):
     return r.stdout
 
 
+def routine_files(which, flags):
+    """The files of a routine set. A program with WILLI_LATE_SUMS (c/config.h) takes those of the directory
+    <set>-late in the place of the set's own, and those that only it has; one without the network leaves the network's out."""
+    d, late = os.path.join(WILLI, "m68k", which), os.path.join(WILLI, "m68k", which + "-late")
+    own = os.listdir(late) if "-DWILLI_LATE_SUMS=1" in flags else []
+    return [os.path.join(late if s in own else d, s) for s in sorted(set(os.listdir(d) + own))
+            if not (s == "net.s" and "-DWILLI_NET=0" in flags)]
+
+
 def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None, tt_mb=1):
     """One program: the target's core in this variant, its routine set, the test library, and
     identity.c (or the sources `mains`: build_uci.py's UCI program, with its `extra` flags)."""
@@ -109,8 +137,9 @@ def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None,
     flags = t["flags"] if flags is None else flags
     d = os.path.join(out, name or "%s-%s" % (target, variant))
     os.makedirs(d, exist_ok=True)
+    options.write(d)                    # a500_options.h, from amiga/a500.c
     cflags = [cc] + flags + COMMON + ["-std=gnu89", "-I" + os.path.join(WILLI, "c"), "-I" + WILLI,
-                                      "-I" + os.path.join(WILLI, "uci"), "-DWILLI_TT_MB=%d" % tt_mb] \
+                                      "-I" + os.path.join(WILLI, "uci"), "-I" + d, "-DWILLI_TT_MB=%d" % tt_mb] \
         + VARIANTS[variant] + list(extra)
     objs = [os.path.join(d, "crt0.o")]
     sh([cc] + flags[:1] + ["-c", "-Wa,--register-prefix-optional", os.path.join(HERE, "crt0.s"), "-o", objs[0]])
@@ -127,11 +156,8 @@ def build(cc, out, target, variant, mains=None, extra=(), name=None, flags=None,
         sh(cflags + ["-c", src, "-o", o])
         objs.append(o)
     if variant != "c":
-        sdir = os.path.join(WILLI, "m68k", t["set"])
-        for s in sorted(os.listdir(sdir)):
-            if s == "net.s" and "-DWILLI_NET=0" in flags:
-                continue                  # the network's routines, beside a c/net.c without the network
-            src = os.path.join(sdir, s)
+        for src in routine_files(t["set"], flags + list(extra)):
+            s = os.path.basename(src)
             if t["set"] == "68000":       # D-NIX syntax: the register lists rewritten for GNU as
                 text = sh([sys.executable, "-I", "-B", os.path.join(WILLI, "m68k", "gen", "dnix2gas.py"), src])
                 src = os.path.join(d, s)
@@ -184,7 +210,10 @@ def main():
         elfs = {(t, v): pool.submit(build, a.cc, a.out, t, v) for t in TARGETS
                 for v in TARGETS[t].get("variants", VARIANTS)}
         evals = {t: pool.submit(build, a.cc, a.out, t, "asm", mains=[os.path.join(HERE, "evaltest.c")],
-                                name=t + "-evaltest") for t in EVALTEST}
+                                name=t + "-evaltest") for t in EVALTEST + NET_EVALTEST}
+        prise = {t: pool.submit(build, a.cc, a.out, t, "check", mains=[os.path.join(WILLI, "tests", "en_prise.c")],
+                                name=t + "-en-prise") for t in EVALTEST}
+        dirty = pool.submit(build, a.cc, a.out, DIRTY, "asm", mains=[os.path.join(HERE, "dirty.c")], name=DIRTY + "-dirty")
         elfs = {k: f.result() for k, f in elfs.items()}
 
         jobs = []                        # (cpu, target, variant, args, ram)
@@ -196,9 +225,13 @@ def main():
             jobs.append((cpu, target, "asm", ["verify", "2"], None))
         jobs += EXTRA
         futures = [(j, pool.submit(run, a.runner, j[0], elfs[(j[1], j[2])], j[3], j[4])) for j in jobs]
-        evals = {t: pool.submit(run, a.runner, t, f.result(), [EVAL_POSITIONS]) for t, f in evals.items()}
+        evals = {t: pool.submit(run, a.runner, t.split("-")[0], f.result(), [EVAL_POSITIONS]) for t, f in evals.items()}
+        prise = {t: pool.submit(run, a.runner, t, f.result(), EN_PRISE) for t, f in prise.items()}
+        dirty = pool.submit(run, a.runner, "68000", dirty.result(), DIRTY_GAMES)
         results = [(j, f.result()) for j, f in futures]
+        prise = {t: f.result() for t, f in prise.items()}
         evals = {t: f.result() for t, f in evals.items()}
+        dirty = dirty.result()
 
     fails = 0
     clocks = {}
@@ -235,6 +268,16 @@ def main():
         print("%s %s evaluate on random boards, %s a class: %s"
               % ("PASS" if ok else "FAIL", t, EVAL_POSITIONS, "equal to the C" if ok else (out + err).strip()))
         fails += not ok
+
+    for t, (code, out, err, stats) in prise.items():
+        ok = code == 0 and out.startswith("en_prise: ") and "all equal" in out
+        print("%s %s pieces en prise beside the C: %s" % ("PASS" if ok else "FAIL", t, (out if ok else out + err).strip()))
+        fails += not ok
+
+    code, out, err, stats = dirty
+    ok = code == 0 and "all equal" in out
+    print("%s 68000 the routines with dirty registers: %s" % ("PASS" if ok else "FAIL", (out if ok else out + err).strip()))
+    fails += not ok
 
     print("clocks a node of the searches, bench d4 (reported, not checked):")
     for cpu, model in (("68000", "exact"), ("68010", "exact"), ("68020", "cost model, instruction cache"),

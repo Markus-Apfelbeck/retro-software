@@ -37,7 +37,9 @@
 #include "net.h"
 
 /* Tables from White's side, rank 8 first, as Michniewski prints them; index by
- * (7 - rank) * 8 + file for White and rank * 8 + file for Black. */
+ * (7 - rank) * 8 + file for White and rank * 8 + file for Black. A program with WILLI_LATE_SUMS has the second fit of the weights alone
+ * (eval_use_tuned()): these tables and the first fit's would lie in its memory unread. */
+#if !WILLI_LATE_SUMS
 static const short hand_pawn[64] = {
       0,  0,  0,  0,  0,  0,  0,  0,
      50, 50, 50, 50, 50, 50, 50, 50,
@@ -101,6 +103,7 @@ static const short hand_king_eg[64] = {
     -30,-10, 20, 30, 30, 20,-10,-30,
     -30,-30,  0,  0,  0,  0,-30,-30,
     -50,-30,-30,-30,-30,-30,-30,-50 };
+#endif
 
 /*
  * The tables in use: the hand tables above, or the Texel-tuned ones of eval_tuned.c when the
@@ -114,11 +117,15 @@ static const short hand_king_eg[64] = {
  * doubles the parameters a fit may move, and a fitted end game can value, say, a centralised
  * knight or an advanced pawn differently from the middle game, as the hand tables cannot.
  */
+#if WILLI_LATE_SUMS
+static const short *pst_mg[7], *pst_eg[7], *pst_king_mg, *pst_king_eg;      /* eval_use_tuned() sets them */
+#else
 static const short *pst_mg[7] = {
     0, hand_pawn, hand_knight, hand_bishop, hand_rook, hand_queen, 0 };
 static const short *pst_eg[7] = {
     0, hand_pawn, hand_knight, hand_bishop, hand_rook, hand_queen, 0 };
 static const short *pst_king_mg = hand_king_mg, *pst_king_eg = hand_king_eg;
+#endif
 
 EvalWeights W = {
     { 0, 100, 320, 330, 500, 900, 0 },              /* material */
@@ -858,8 +865,17 @@ static void add_mobility_terms(const Board *b, int *mg, int *eg)
 void eval_sums(const Board *b, int *mg_out, int *eg_out)
 {
     const PawnEntry *pe = pawn_entry(b);
+#if WILLI_LATE_SUMS
+    int mg, eg;
+#else
     int mg = b->psq_mg + pe->mg, eg = b->psq_eg + pe->eg;
+#endif
     int c, i;
+#if WILLI_LATE_SUMS
+    hand_sums(b, &mg, &eg);
+    mg += pe->mg;
+    eg += pe->eg;
+#endif
 
     /*
      * The side terms, summed per side and added or subtracted once: until 15 Dec 2026
@@ -1055,14 +1071,10 @@ static int eval_blend(const Board *b, int mg, int eg)
     return score + W.tempo;
 }
 
-int evaluate_c(const Board *b)
+/* The hand-set evaluation alone, which the 68000's routine also calls for the cases it leaves to C. */
+int evaluate_hand_c(const Board *b)
 {
     int mg, eg;
-
-#if WILLI_NET
-    if (eval_net && net_applies(b))
-        return evaluate_net(b);
-#endif
     eval_sums(b, &mg, &eg);
     if (!eval_mobility && !eval_king_attack) {
         eval_base_mg = mg;
@@ -1070,6 +1082,21 @@ int evaluate_c(const Board *b)
         eval_base_board = b;
     }
     return eval_blend(b, mg, eg);
+}
+
+int evaluate_c(const Board *b)
+{
+#if WILLI_NET
+    if (eval_net) {
+        int v;
+        if (eval_net > 0 && net_applies(b))
+            return evaluate_net(b);
+        v = bare_pawns(b, evaluate_hand_c(b));
+        eval_base_board = NULL;     /* no lazy second half: evaluate_with_mobility() starts anew */
+        return v;
+    }
+#endif
+    return evaluate_hand_c(b);
 }
 
 /* The evaluation with mobility and the king attack, right after one without them of the same
@@ -1137,6 +1164,21 @@ int evaluate(const Board *b)
         fprintf(stderr, "evaluate: 68k %d, C %d, %s\n", a, c, fen);
         abort();
     }
+#if WILLI_LATE_SUMS && WILLI_NET && defined(ASM68K_SET68000)
+    /* the sums net.s counted for the hand-set evaluation: wrong ones can hide, as evaluate.s leaves large ones to the C */
+    if (eval_net && (eval_net < 0 || !net_applies(b))) {
+        int mg, eg;
+        net_memo[b->key_lo >> 3 & (NET_MEMO - 1)].key = ~b->key_hi;     /* evaluated again, not remembered */
+        a = evaluate_68k(b);
+        hand_sums(b, &mg, &eg);
+        if (a != c || b->psq_mg != mg || b->psq_eg != eg) {
+            char fen[100];
+            get_fen(b, fen);
+            fprintf(stderr, "evaluate: 68k sums %d %d, C %d %d, %s\n", (int)b->psq_mg, (int)b->psq_eg, mg, eg, fen);
+            abort();
+        }
+    }
+#endif
     return a;
 }
 #endif
@@ -1443,9 +1485,15 @@ int eval_features(const Board *b, int *fmg, int *feg)
 #include "eval_fit2.h"
 void eval_use_tuned(int on)
 {
+#if WILLI_LATE_SUMS                     /* the second fit always, whatever eval_second_fit says */
+    const EvalWeights *fit = &eval_fit2_weights;
+    const short (*fit_pst)[5][64] = eval_fit2_pst;
+    const short (*fit_king)[64] = eval_fit2_king;
+#else
     const EvalWeights *fit = eval_second_fit ? &eval_fit2_weights : &eval_tuned_weights;
     const short (*fit_pst)[5][64] = eval_second_fit ? eval_fit2_pst : eval_tuned_pst;
     const short (*fit_king)[64] = eval_second_fit ? eval_fit2_king : eval_tuned_king;
+#endif
     static EvalWeights hand;
     static int saved = 0;
     int k;
@@ -1460,6 +1508,16 @@ void eval_use_tuned(int on)
     W = hand;
     if (on)
         memcpy(&W, fit, offsetof(EvalWeights, mob_mg));
+#if WILLI_LATE_SUMS
+    if (!on)
+        abort();                        /* such a program has no hand weights to go back to */
+    for (k = PAWN; k <= QUEEN; k++) {
+        pst_mg[k] = fit_pst[0][k - 1];
+        pst_eg[k] = fit_pst[1][k - 1];
+    }
+    pst_king_mg = fit_king[0];
+    pst_king_eg = fit_king[1];
+#else
     for (k = PAWN; k <= QUEEN; k++) {
         const short *hand_k = k == PAWN ? hand_pawn : k == KNIGHT ? hand_knight
                             : k == BISHOP ? hand_bishop : k == ROOK ? hand_rook : hand_queen;
@@ -1468,6 +1526,7 @@ void eval_use_tuned(int on)
     }
     pst_king_mg = on ? fit_king[0] : hand_king_mg;
     pst_king_eg = on ? fit_king[1] : hand_king_eg;
+#endif
     eval_tuned = on;
     eval_init();
     memset(pawn_table, 0, sizeof pawn_table);

@@ -125,15 +125,35 @@ typedef struct {
     u32 key_lo, key_hi;         /* 64-bit Zobrist key as two 32-bit halves */
     /* Kept current by the piece primitives for the evaluation (eval.c), so that it does not
      * walk the board for what changes a little each move: */
-    int psq_mg, psq_eg;         /* material + piece-square values, White minus Black */
+    int psq_mg, psq_eg;         /* material + piece-square values, White minus Black; with
+                                 * WILLI_LATE_SUMS only what hand_sums() counted last */
     int phase;                  /* game phase: the sum of phase_weight_of[] over the pieces */
     u32 pkey_lo, pkey_hi;       /* Zobrist key of the pawns alone (the pawn table's key) */
     u32 rook_files[2];          /* rooks per file, a 4-bit count per file (file f at bits 4f..4f+3),
                                  * for the rook-file terms without a piece-list scan */
-    int count[16];              /* pieces on the board by piece code */
+    int count[16];              /* pieces on the board by piece code; count[EMPTY]: UNDO_AT */
     int ply;                    /* number of moves made since set_fen */
     Undo hist[MAX_HIST];
 } Board;
+
+/*
+ * With WILLI_LATE_SUMS the board carries the place of hist[ply], in bytes from the board's start. An offset and no
+ * pointer, because boards are copied. It lies in the one place of count[] that counts nothing, so that every other
+ * offset the 68k routines know stays the same in both kinds of program. Whoever sets ply sets it too: set_ply().
+ */
+#if WILLI_LATE_SUMS
+#define UNDO_AT(b) ((b)->count[0])
+#define PLY_UNDO_AT(n) ((int)((const char *)&((const Board *)0)->hist[n] - (const char *)0))
+#define set_ply(b, n) ((b)->ply = (n), UNDO_AT(b) = PLY_UNDO_AT(n))
+#define NEXT_PLY(b) ((b)->ply++, UNDO_AT(b) += (int)sizeof(Undo))
+#define LAST_PLY(b) ((b)->ply--, UNDO_AT(b) -= (int)sizeof(Undo))
+#define UNDO_HERE(b) ((Undo *)(void *)((char *)(b) + UNDO_AT(b)))
+#else
+#define set_ply(b, n) ((b)->ply = (n))
+#define NEXT_PLY(b) ((b)->ply++)
+#define LAST_PLY(b) ((b)->ply--)
+#define UNDO_HERE(b) (&(b)->hist[(b)->ply])
+#endif
 
 /*
  * What a piece on a square adds: its Zobrist key (two 32-bit halves, filled deterministically
@@ -159,6 +179,7 @@ extern int phase_weight_of[16];
 /* Geometry tables, indexed by (to - from + 119). */
 extern signed char dir_between[239];    /* unit step from 'from' towards 'to', or 0 */
 
+void init_king_reach(void);                 /* movegen.c; init_tables() calls it when dir_between[] stands */
 void init_tables(void);
 int set_fen(Board *b, const char *fen);  /* 0 on success, -1 on a malformed FEN */
 void get_fen(const Board *b, char *out); /* out needs >= 100 bytes */
@@ -193,6 +214,7 @@ int attacked_68k(const Board *b, int s, int by);
 #define attacked attacked_c
 #endif
 void compute_key(const Board *b, u32 *lo, u32 *hi);
+void hand_sums(const Board *b, int *mg, int *eg);   /* material + piece-square values, counted from the lists */
 int check_board(const Board *b);         /* 0 if all redundant state is consistent */
 void move_to_uci(u32 m, char *out);      /* out needs >= 6 bytes */
 void make_null(Board *b);

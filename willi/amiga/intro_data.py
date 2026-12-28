@@ -3,7 +3,7 @@
 
 intro.raw becomes a hunk of chip memory (tools/elf2hunk.py --chip): the waves with a word of silence, then the packed picture, one
 plane after the other. A plane's row is taken against the row four above it (the picture's dots repeat after four rows); the bytes
-follow in runs: 1 to 127, that many bytes; 129 to 255, that many less 128 bytes of zero; 0 ends the plane. Our own code, MIT licence.
+follow in runs: 1 to 127, that many bytes; 129 to 255, that many less 128 bytes of zero; 0 ends the plane, zeros fill its room. Our own code, MIT licence.
 """
 import os
 import sys
@@ -33,12 +33,18 @@ def packed(rows):
     return bytes(out) + b"\0"
 
 
+ROOM = (5632, 4544, 2688, 2112)      # bytes for each packed plane, a little more than it takes: another name on the picture moves nothing
+
+
 def main():
     raw = bytes(sound_data.byte(v) & 255 for name in ("bass", "lead", "chord") for v in sounds.wave(name)) + b"\0\0"
     waves, at, p = len(raw), [], title.picture()
     for plane in range(4):
         at.append(len(raw))
-        raw += packed([bytes(sum((r[x + i] >> plane & 1) << (7 - i) for i in range(8)) for x in range(0, title.W, 8)) for r in p])
+        plane_bytes = packed([bytes(sum((r[x + i] >> plane & 1) << (7 - i) for i in range(8)) for x in range(0, title.W, 8)) for r in p])
+        if len(plane_bytes) > ROOM[plane]:
+            sys.exit("intro_data: plane %d takes %d bytes, more than its room (ROOM)" % (plane, len(plane_bytes)))
+        raw += plane_bytes.ljust(ROOM[plane], b"\0")
     with open(os.path.join(HERE, "intro.raw"), "wb") as f:
         f.write(raw)
     with open(os.path.join(HERE, "intro_data.h"), "w") as f:

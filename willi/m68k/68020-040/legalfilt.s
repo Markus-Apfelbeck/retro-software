@@ -44,6 +44,12 @@ Llf_nnext:
 	dbra d7,Llf_n
 	jra Llf_out
 Llf_ntest:
+	cmpl d6,d4
+	jne Llf_nold
+	jbsr Llf_king
+	jgt Llf_nnext
+	jeq Llf_nadd
+Llf_nold:
 	movel d5,sp@-
 	movel a5,sp@-
 	movel a4,sp@-
@@ -108,6 +114,12 @@ Llf_cpinned:
 	jne Llf_cnext
 	jra Llf_cadd
 Llf_ctest:
+	cmpl d6,d4
+	jne Llf_cold
+	jbsr Llf_king
+	jgt Llf_cnext
+	jeq Llf_cadd
+Llf_cold:
 	movel d5,sp@-
 	movel a5,sp@-
 	movel a4,sp@-
@@ -126,6 +138,9 @@ Llf_dnext:
 	dbra d7,Llf_double
 	jra Llf_out
 Llf_dtest:
+	jbsr Llf_king
+	jgt Llf_dnext
+	jeq Llf_dadd
 	movel d5,sp@-
 	movel a5,sp@-
 	movel a4,sp@-
@@ -143,3 +158,237 @@ Llf_out:
 	asrl #2,d0
 	moveml sp@+,#0x7cfc
 	rts
+| Llf_king: the king move d5, one of a list. d0 = 0 legal, 1 not, -1 not decided here (castling, a single king move,
+| many enemy men). a4 the board, d6 the square of the king, a2 the moves behind this one, d7 their number; the high
+| word of d7 keeps the squares found: 0 before the pass, then 0x100 and a bit for each attacked square; negative: too many
+| enemy men for a pass. d1, a0 changed.
+Llf_king:
+	tstl d7
+	jmi Llf_kold
+	moveq #0,d0
+	movew d5,d0
+	andw #0x3f80,d0
+	lsrw #7,d0
+	subw d6,d0
+	lea Llf_bits+17,a0
+	moveb a0@(0,d0:w),d0
+	jeq Llf_kold
+	swap d7
+	tstw d7
+	jne Llf_known
+	swap d7
+	lea a4@(1046),a0
+	tstb a4@(899)
+	jeq Llf_kc
+	subql #4,a0
+Llf_kc:
+	cmpw #8,a0@
+	jgt Llf_knever
+	tstw d7
+	jeq Llf_kold
+	movel a2@,d1
+	eorw d5,d1
+	andw #127,d1
+	jne Llf_kold
+| the pass: a0 the enemy list, a1 king_reach + 119 - the king, a2 cells on a line, a3 the low word of the first cell,
+| a4 dir_between + 119 - the king, a5 the rows, a6 the cell of the king; d0 the square of a man, d1 scratch, d2 the men
+| left, d3 four times his square, then his cell, d4 his squares, d5 those found
+	moveml #0xbcf6,sp@-
+	movel a4,sp@-
+	lea a4@(194),a3
+	movew a0@,d2
+	lea a4@(976),a0
+	tstb a4@(899)
+	jeq Llf_kd
+	lea a4@(912),a0
+Llf_kd:
+	movew d6,d0
+	addw d0,d0
+	addw d0,d0
+	lea a3@(0,d0:w),a6
+	movew a6@,sp@-
+	clrw a6@
+	lea _king_reach+119,a1
+	subl d6,a1
+	lea _dir_between+119,a4
+	subl d6,a4
+	lea Llf_rows,a5
+	moveq #0,d5
+	subqw #1,d2
+Llf_km:
+	movel a0@+,d0
+	movew d0,d3
+	addw d3,d3
+	addw d3,d3
+	movew a3@(0,d3:w),d1
+	addw d1,d1
+	movew a5@(0,d1:w),d1
+	jmi Llf_kline
+	addw d0,d1
+	orb a1@(0,d1:w),d5
+	dbra d2,Llf_km
+Llf_kend:
+	movew sp@+,a6@
+	movel sp@+,a4
+	movew d5,d1
+	moveml sp@+,#0x6f3d
+	swap d7
+	movew d1,d7
+	orw #0x100,d7
+Llf_known:
+	andb d7,d0
+	swap d7
+	tstb d0
+	jne Llf_kno
+	moveq #0,d0
+	rts
+Llf_kno:
+	moveq #1,d0
+	rts
+Llf_knever:
+	orl #0x80000000,d7
+Llf_kold:
+	moveq #-1,d0
+	rts
+| a line piece: from each of its squares not yet known to be attacked back to the piece
+Llf_kline:
+	andw #0x7fff,d1
+	addw d0,d1
+	moveb a1@(0,d1:w),d4
+	moveb d5,d1
+	notb d1
+	andb d1,d4
+	jeq Llf_kn
+	extl d3
+	addl a3,d3
+	lsrb #1,d4
+	jcc Llf_k0
+	moveb a4@(-1,d0:w),d1
+	extw d1
+	addw d1,d1
+	addw d1,d1
+	lea a6@(4),a2
+Llf_kw0:
+	addw d1,a2
+	tstw a2@
+	jeq Llf_kw0
+	cmpl d3,a2
+	jne Llf_k0
+	orb #1,d5
+Llf_k0:
+	lsrb #1,d4
+	jcc Llf_k1
+	moveb a4@(1,d0:w),d1
+	extw d1
+	addw d1,d1
+	addw d1,d1
+	lea a6@(-4),a2
+Llf_kw1:
+	addw d1,a2
+	tstw a2@
+	jeq Llf_kw1
+	cmpl d3,a2
+	jne Llf_k1
+	orb #2,d5
+Llf_k1:
+	lsrb #1,d4
+	jcc Llf_k2
+	moveb a4@(-16,d0:w),d1
+	extw d1
+	addw d1,d1
+	addw d1,d1
+	lea a6@(64),a2
+Llf_kw2:
+	addw d1,a2
+	tstw a2@
+	jeq Llf_kw2
+	cmpl d3,a2
+	jne Llf_k2
+	orb #4,d5
+Llf_k2:
+	lsrb #1,d4
+	jcc Llf_k3
+	moveb a4@(16,d0:w),d1
+	extw d1
+	addw d1,d1
+	addw d1,d1
+	lea a6@(-64),a2
+Llf_kw3:
+	addw d1,a2
+	tstw a2@
+	jeq Llf_kw3
+	cmpl d3,a2
+	jne Llf_k3
+	orb #8,d5
+Llf_k3:
+	lsrb #1,d4
+	jcc Llf_k4
+	moveb a4@(-15,d0:w),d1
+	extw d1
+	addw d1,d1
+	addw d1,d1
+	lea a6@(60),a2
+Llf_kw4:
+	addw d1,a2
+	tstw a2@
+	jeq Llf_kw4
+	cmpl d3,a2
+	jne Llf_k4
+	orb #16,d5
+Llf_k4:
+	lsrb #1,d4
+	jcc Llf_k5
+	moveb a4@(15,d0:w),d1
+	extw d1
+	addw d1,d1
+	addw d1,d1
+	lea a6@(-60),a2
+Llf_kw5:
+	addw d1,a2
+	tstw a2@
+	jeq Llf_kw5
+	cmpl d3,a2
+	jne Llf_k5
+	orb #32,d5
+Llf_k5:
+	lsrb #1,d4
+	jcc Llf_k6
+	moveb a4@(-17,d0:w),d1
+	extw d1
+	addw d1,d1
+	addw d1,d1
+	lea a6@(68),a2
+Llf_kw6:
+	addw d1,a2
+	tstw a2@
+	jeq Llf_kw6
+	cmpl d3,a2
+	jne Llf_k6
+	orb #64,d5
+Llf_k6:
+	lsrb #1,d4
+	jcc Llf_k7
+	moveb a4@(17,d0:w),d1
+	extw d1
+	addw d1,d1
+	addw d1,d1
+	lea a6@(-68),a2
+Llf_kw7:
+	addw d1,a2
+	tstw a2@
+	jeq Llf_kw7
+	cmpl d3,a2
+	jne Llf_k7
+	orb #128,d5
+Llf_k7:
+Llf_kn:
+	dbra d2,Llf_km
+	jra Llf_kend
+| by piece code: the row of king_reach[], bit 15 for a line piece
+Llf_rows:
+	.word 0,239,478,33485,33724,33963,1434,0
+	.word 0,0,478,33485,33724,33963,1434,0
+| by the step + 17: the bit of near_steps[], 0 for castling
+Llf_bits:
+	.byte 128,8,32,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0
+	.byte 1,0,0,0,0,0,0,0,0,0,0,0,0,0,16,4,64,0

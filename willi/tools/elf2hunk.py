@@ -16,6 +16,7 @@ each part of the BSS, the form AmigaDOS's LoadSeg() reads (The AmigaDOS Manual, 
   HUNK_END    (0x3F2)
   HUNK_BSS    (0x3EB)   hunk k: its size in longs
   HUNK_END              and so on for each part
+A part with contents and no relocations (the network's second table with 96 sums) is a HUNK_DATA instead of a HUNK_BSS.
 
 Every R_68K_32 relocation of the code becomes a RELOC32 entry. Its long holds the target's
 address as linked; an address in [0, code size] is hunk 0's and stays, one in [base of
@@ -26,7 +27,7 @@ relocations need no entry, but one that reaches from the code into the BSS canno
 --chip: one hunk more, the last, HUNK_DATA (0x3EA) with the chip-memory bit in its size, holds the bytes of FILE: what the
 custom chips have to reach comes from the disk straight to its place. No relocation points there; the
 program finds it by the segment list, which LoadSeg() links through the long before each hunk.
---chip-bss: the last part of the BSS has the chip-memory bit too: where the parts lie decides which free block is the largest.
+--chip-bss: the last part of the BSS without contents has the chip-memory bit too: where the parts lie decides which free block is the largest.
 
 --check: the same program linked once more with the code CODE_SHIFT bytes and part k of the
 BSS k * BSS_SHIFT bytes higher (amiga/build.py links both). Every long that differs between the two links must be
@@ -76,19 +77,21 @@ class Elf:
 
 
 def image(elf):
-    """The code image (from address 0) and the sizes of the BSS's parts, from the allocated sections."""
-    code, bss = bytearray(), {}
+    """The code image (from address 0), the sizes of the BSS's parts, and the contents of those that have any, from the allocated sections."""
+    code, bss, data = bytearray(), {}, {}
     for s in sorted((s for s in elf.sections if s["flags"] & SHF_ALLOC and s["size"]), key=lambda s: s["addr"]):
-        if s["type"] == SHT_NOBITS:
+        if s["type"] == SHT_NOBITS or s["addr"] >= BSS_BASE:
             if s["addr"] < BSS_BASE:
                 raise SystemExit("elf2hunk: %s (no bits) lies below the BSS base" % s["name"])
             k, off = divmod(s["addr"] - BSS_BASE, BSS_STEP)
             if off + s["size"] > BSS_STEP:
                 raise SystemExit("elf2hunk: %s does not fit its part of the BSS range" % s["name"])
+            if s["type"] != SHT_NOBITS and (off or k in bss) or k in data:
+                raise SystemExit("elf2hunk: %s: contents share a part of the BSS range" % s["name"])
             bss[k] = max(bss.get(k, 0), off + s["size"])
+            if s["type"] != SHT_NOBITS:
+                data[k] = bytes(elf.data[s["off"]:s["off"] + s["size"]]) + bytes(-s["size"] % 4)
             continue
-        if s["addr"] >= BSS_BASE:
-            raise SystemExit("elf2hunk: %s (with contents) lies in the BSS range" % s["name"])
         if s["addr"] < len(code):
             raise SystemExit("elf2hunk: %s overlaps the section before it" % s["name"])
         code += bytes(s["addr"] - len(code))
@@ -96,7 +99,7 @@ def image(elf):
     code += bytes(-len(code) % 4)
     if sorted(bss) != list(range(len(bss))):
         raise SystemExit("elf2hunk: a part of the BSS is missing")
-    return code, [bss[k] for k in range(len(bss))]
+    return code, [bss[k] for k in range(len(bss))], data
 
 
 def bss_base(hunk):
@@ -104,7 +107,7 @@ def bss_base(hunk):
     return BSS_BASE + (hunk - 1) * BSS_STEP
 
 
-def relocations(elf, code, bss):
+def relocations(elf, code, bss, data):
     """{offset in the code: target hunk}, with the code's longs rewritten to hunk offsets."""
     relocs = {}
     for rs in elf.sections:
@@ -119,6 +122,8 @@ def relocations(elf, code, bss):
             kind, sym = r_info & 0xFF, r_info >> 8
             if not target["addr"] <= r_offset < target["addr"] + target["size"]:
                 raise SystemExit("elf2hunk: relocation at %#x outside %s" % (r_offset, target["name"]))
+            if r_offset >= BSS_BASE:
+                raise SystemExit("elf2hunk: a relocation at %#x, in a part of the BSS range with contents" % r_offset)
             if kind == R_68K_NONE:
                 continue
             if kind in (R_68K_PC32, R_68K_PC16, R_68K_PC8):
@@ -144,11 +149,12 @@ def relocations(elf, code, bss):
     return relocs
 
 
-def hunk_file(code, bss, relocs, chip=b"", bss_flag=0):
+def hunk_file(code, bss, relocs, chip=b"", bss_flag=0, data={}):
     longs = lambda *v: struct.pack(">%dI" % len(v), *v)
+    last = max(i for i in range(len(bss)) if i not in data)
     more = [len(chip) // 4 | HUNKF_CHIP] if chip else []
     out = longs(HUNK_HEADER, 0, 1 + len(bss) + len(more), 0, len(bss) + len(more), len(code) // 4,
-                *((n + 3) // 4 | (bss_flag if i == len(bss) - 1 else 0) for i, n in enumerate(bss)), *more)
+                *((n + 3) // 4 | (bss_flag if i == last else 0) for i, n in enumerate(bss)), *more)
     out += longs(HUNK_CODE, len(code) // 4) + bytes(code)
     if relocs:
         out += longs(HUNK_RELOC32)
@@ -158,8 +164,8 @@ def hunk_file(code, bss, relocs, chip=b"", bss_flag=0):
                 out += longs(len(offs), hunk, *offs)
         out += longs(0)
     out += longs(HUNK_END)
-    for n in bss:
-        out += longs(HUNK_BSS, (n + 3) // 4, HUNK_END)
+    for i, n in enumerate(bss):
+        out += longs(HUNK_DATA, len(data[i]) // 4) + data[i] + longs(HUNK_END) if i in data else longs(HUNK_BSS, (n + 3) // 4, HUNK_END)
     if chip:
         out += longs(HUNK_DATA, len(chip) // 4) + chip + longs(HUNK_END)
     return out
@@ -205,12 +211,15 @@ def read_hunks(blob):
     return hunks, relocs
 
 
-def check(code, relocs, other_path, code_shift, bss_shift):
+def check(code, relocs, data, other_path, code_shift, bss_shift):
     """The second link against the first: see the module's description."""
     other = Elf(other_path)
+    there = [bytes(other.data[s["off"]:s["off"] + s["size"]]) for s in other.sections if s["flags"] & SHF_ALLOC and s["size"] and s["type"] != SHT_NOBITS and s["addr"] >= BSS_BASE]
+    if len(there) != len(data) or any(d[:len(t)] != t for d, t in zip(data.values(), there)):
+        raise SystemExit("elf2hunk --check: the parts with contents differ")
     o_code = bytearray()
     for s in sorted((s for s in other.sections if s["flags"] & SHF_ALLOC and s["size"]
-                     and s["type"] != SHT_NOBITS), key=lambda s: s["addr"]):
+                     and s["type"] != SHT_NOBITS and s["addr"] < BSS_BASE), key=lambda s: s["addr"]):
         o_code += bytes(s["addr"] - code_shift - len(o_code))
         o_code += other.data[s["off"]:s["off"] + s["size"]]
     o_code += bytes(-len(o_code) % 4)
@@ -237,18 +246,19 @@ def main(argv):
     if len(argv) not in (3, 7) or (len(argv) == 7 and argv[3] != "--check"):
         raise SystemExit(__doc__.split("\n\n")[1])
     elf = Elf(argv[1])
-    code, bss = image(elf)
-    relocs = relocations(elf, code, bss)
+    code, bss, data = image(elf)
+    relocs = relocations(elf, code, bss, data)
     if len(argv) == 7:
-        check(code, relocs, argv[4], int(argv[5], 0), int(argv[6], 0))
-    blob = hunk_file(code, bss, relocs, chip, bss_flag)
+        check(code, relocs, data, argv[4], int(argv[5], 0), int(argv[6], 0))
+    blob = hunk_file(code, bss, relocs, chip, bss_flag, data)
     hunks, back = read_hunks(blob)
-    if hunks[0] != bytes(code) or hunks[1 + len(bss):] != ([chip] if chip else []) or back != {(0, o): h for o, h in relocs.items()}:
+    if hunks[0] != bytes(code) or hunks[1 + len(bss):] != ([chip] if chip else []) or back != {(0, o): h for o, h in relocs.items()} \
+            or any(hunks[1 + i] != d for i, d in data.items()):
         raise SystemExit("elf2hunk: the file does not read back as written")
     with open(argv[2], "wb") as f:
         f.write(blob)
     print("elf2hunk: %s: code %d bytes, BSS %s bytes, chip %d bytes, %d relocations (%d to the code, %d to the BSS), file %d bytes"
-          % (argv[2], len(code), " + ".join(map(str, bss)), len(chip), len(relocs), sum(1 for h in relocs.values() if h == 0),
+          % (argv[2], len(code), " + ".join("%d%s" % (n, " (with contents)" * (i in data)) for i, n in enumerate(bss)), len(chip), len(relocs), sum(1 for h in relocs.values() if h == 0),
              sum(1 for h in relocs.values() if h), len(blob)))
     return 0
 

@@ -59,7 +59,8 @@ def compile_all(cc, out, target):
     jobs += [(c, os.path.join(BOARD, name + ".c")) for name in ("game", "view", "sys" if falcon else "screen_script")]
     if falcon:
         jobs += [(c, os.path.join(HERE, name + ".c")) for name in ("tos", "screen")]
-    jobs += [(asm, os.path.join(routines, name)) for name in sorted(os.listdir(routines))]
+    jobs += [(asm, os.path.join(routines, name)) for name in sorted(os.listdir(routines))
+             if name != "net.s"]        # the network's routine: see WILLI_NET above
     objs = []
     for cmd, source in jobs:
         obj = os.path.join(out, os.path.basename(source) + ".o")

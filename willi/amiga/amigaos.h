@@ -24,6 +24,7 @@ unsigned long amiga_call(unsigned long base, long offset, long d0, long d1, long
                          unsigned long a0, unsigned long a1);
 void amiga_return(long status);
 void amiga_delay(long ticks);           /* dos Delay(): 1/50 s each, at least 1 */
+void amiga_wait(long ticks);            /* the same, with or without AmigaDOS (amigaos.c) */
 void amiga_add_child(void *task);       /* exec AddTask() of a task that runs amiga_child_body() and ends */
 extern unsigned long amiga_stack_bytes; /* the program's stack */
 extern volatile long amiga_child_ended;

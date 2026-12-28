@@ -140,6 +140,15 @@ int search_profile = WILLI_PROFILE;
 #define T_LMP4 BY_EVAL(T_LMP4_HAND, T_LMP4_NET)
 #define T_LMRM BY_EVAL(T_LMRM_HAND, T_LMRM_NET)
 #define T_HLMR BY_EVAL(T_HLMR_HAND, T_HLMR_NET)
+#define T_RFL BY_EVAL(T_RFL_HAND, T_RFL_NET)
+#define T_RFPE BY_EVAL(T_RFPE_HAND, T_RFPE_NET)
+#define T_PRN BY_EVAL(T_PRN_HAND, T_PRN_NET)
+#define T_NULLE BY_EVAL(T_NULLE_HAND, T_NULLE_NET)
+#define T_TMR BY_EVAL(T_TMR_HAND, T_TMR_NET)
+#define T_NVU BY_EVAL(T_NVU_HAND, T_NVU_NET)
+#define T_TBN BY_EVAL(T_TBN_HAND, T_TBN_NET)
+#define T_TBL BY_EVAL(T_TBL_HAND, T_TBL_NET)
+#define T_TBX BY_EVAL(T_TBX_HAND, T_TBX_NET)
 #endif
 
 /* The model of the 68000's clocks (a -DWILLI_TUNE -DWILLI_CLOCKS build, on the host): each kind of work the search does is counted and
@@ -147,7 +156,7 @@ int search_profile = WILLI_PROFILE;
  * and not the same nodes: a rule that prunes moves costs clocks at the node that prunes them. With T_CLK a node limit N
  * stands for N * T_CLK clocks. No other build has any of it. */
 enum { W_MAIN, W_MEVAL, W_GENCAP, W_GENQUIET, W_QUIETS, W_MOVES, W_THREATS, W_ENPRISE, W_EVASIONS,
-       W_QS, W_QEVAL, W_QGEN, W_QCAPS, W_QCHECK, W_N };
+       W_QS, W_QEVAL, W_QGEN, W_QCAPS, W_QCHECK, W_THREATENS, W_N };
 #ifdef WILLI_CLOCKS
 unsigned long work_counts[W_N];
 long work_clocks[W_N];
@@ -196,10 +205,47 @@ typedef struct {
     u32 move;                   /* move made from this node towards the child */
 } PlyData;
 
+/*
+ * Below the root m68k/68000-late/search.s searches in a program for the 68000 that has its options as constants
+ * (WILLI_SEARCH68K); the C is then the root's search. In every program that carries the
+ * routine it reads these by name.
+ */
+#if defined(ASM68K) && defined(ASM68K_SET68000) && WILLI_LATE_SUMS && !WILLI_CONTHIST
+#define SHARED
+#define NODE_TICK
+#if defined(WILLI_CALL68K)
+#define WILLI_SEARCH68K
+int search_68k(int alpha, int beta, int depth, int ply, int verify, int check);
+#endif
+#else
+#define SHARED static
+#endif
 static Board *B;
-static u64 nodes, node_limit;
-static int stop, seldepth, root_depth;
+static u64 node_limit;
+SHARED u64 nodes;
+SHARED int stop, seldepth, root_depth;
+/* The count of the nodes. The routines of m68k/68000-late count in one byte by eights: its carry is the 32nd node, at which the
+ * search looks at the clock, and only then the long words are touched; `nodes` is a multiple of 32 there. They leave the
+ * selective depth out as well, which a small program does not show: it reports the iteration's depth. */
+#ifdef NODE_TICK
+#if WILLI_POLL != 32
+#error "node_tick counts to 32"
+#endif
+SHARED unsigned char node_tick;
+#define NODES() (nodes + (node_tick >> 3))
+#define SET_NODES(n) (nodes = (n) & ~(u64)31, node_tick = (unsigned char)((unsigned)((n) & 31) << 3))
+#define COUNT_NODE() do { if ((node_tick = (unsigned char)(node_tick + 8)) == 0) { nodes += 32; poll(); } } while (0)
+#define DEEPEST(ply) ((void)0)
+#else
+#define NODES() nodes
+#define SET_NODES(n) (nodes = (n))
+#define COUNT_NODE() do { if ((++nodes & (WILLI_POLL - 1)) == 0) poll(); } while (0)
+#define DEEPEST(ply) do { if ((ply) > seldepth) seldepth = (ply); } while (0)
+#endif
+static u32 root_proven;             /* T_PRN: the root move whose null-window search at the iteration's depth came back above alpha, while its
+                                     * full-window search runs; 0 when that search has ended */
 static u32 root_raised;             /* the root move last searched to the end above alpha at the iteration's depth */
+static int root_alpha;              /* the lower bound of the root's window, which T_RFL may take down */
 
 /* "Move now" from a GUI: the search does not read stdin while it thinks, so the app signals
  * the engine (SIGUSR1, uci.c) and the handler sets this; poll() turns it into a stop at its
@@ -207,9 +253,9 @@ static u32 root_raised;             /* the root move last searched to the end ab
 volatile int search_stop_request;
 static long soft_ms, hard_ms;
 static struct timeval t_start;
-static PlyData pd[MAX_PLY + 4];
-static int history[16][128];
-static u32 countermove[16][128];
+SHARED PlyData pd[MAX_PLY + 4];
+SHARED int history[16][128];
+SHARED u32 countermove[16][128];
 
 /*
  * Willi II's history (SearchOptions.history2; off in Willi I). Three changes to the history
@@ -344,7 +390,7 @@ static u32 pv_tri[PV_N * (PV_N + 1) / 2];
 #endif
 static unsigned short pv_row[PV_N];
 #define PV(ply, j) pv_tri[pv_row[ply] + (j)]
-static int pvlen[MAX_PLY + 2];
+SHARED int pvlen[MAX_PLY + 2];
 
 static long elapsed_ms(void)
 {
@@ -361,7 +407,7 @@ static void poll(void)
             stop = 1;
     } else
 #endif
-    if (node_limit && nodes >= node_limit)
+    if (node_limit && NODES() >= node_limit)
         stop = 1;
     if (hard_ms && elapsed_ms() >= hard_ms)
         stop = 1;
@@ -418,23 +464,6 @@ static void score_moves(Board *b, const u32 *moves, int *scores, int n, u32 ttmo
             scores[i] = quiet_history(b, m, ply);
         else
             scores[i] = history[SQUARES(b)[M_FROM(m)] & 15][M_TO(m)];
-    }
-}
-
-/* Selection: bring the best remaining move to position i. Stable for equal scores. */
-static WILLI_INLINE void pick(u32 *moves, int *scores, int n, int i)
-{
-    int j, b = i;
-    for (j = i + 1; j < n; j++)
-        if (scores[j] > scores[b])
-            b = j;
-    if (b != i) {
-        u32 tm = moves[i];
-        int ts = scores[i];
-        moves[i] = moves[b];
-        scores[i] = scores[b];
-        moves[b] = tm;
-        scores[b] = ts;
     }
 }
 
@@ -699,11 +728,12 @@ static void picker_init(Picker *pk, Board *b, u32 ttmove, int ply, int incheck)
  * 15 Dec 2026: before, picker_init() ran check_info() at every node not in check, and a node
  * cut off by its table move never used it; now the capture stage computes it.
  */
+SHARED const CheckInfo no_check = { 0 };    /* no checker, no pins needed */
+
 static int playable(Picker *pk, Board *b, u32 m)
 {
-    static const CheckInfo not_in_check;    /* all zero: no checker, no pins needed */
     (void)pk;
-    return m && pseudo_legal(b, &not_in_check, m) && legal_not_in_check(b, m);
+    return m && pseudo_legal(b, &no_check, m) && legal_not_in_check(b, m);
 }
 
 static int is_quiet_move(u32 m)
@@ -778,9 +808,51 @@ static int pick_quiets(Board *b, u32 *moves, int *scores, int n, const u32 *trie
 #define pick_quiets pick_quiets_c
 #endif
 
+#if defined(ASM68K_CHECK) && defined(ASM68K_SET68000) && WILLI_LATE_SUMS
+/* m68k/68000-late/genquiet.s makes the list of the quiet stage at once; here beside gen_legal_ci() and pick_quiets(). */
+#define QUIETS_CHECK
+int gen_quiets_68k(Board *b, const CheckInfo *ci, u32 *moves, const u32 *tried, const int *hist);
+static void check_gen_quiets(Board *b, const Picker *pk)
+{
+    struct { u32 moves[MAX_MOVES]; int scores[MAX_MOVES]; } a;
+    int n = gen_quiets_68k(b, &pk->ci, a.moves, &pk->tt, &history[0][0]), i;
+    if (n < 0)
+        return;                     /* a pawn before its promotion: left to the two */
+    for (i = 0; i < n && i < pk->n && a.moves[i] == pk->moves[i] && a.scores[i] == pk->scores[i]; i++) ;
+    if (i != n || n != pk->n || pk->nunder) {
+        char fen[100];
+        get_fen(b, fen);
+        fprintf(stderr, "gen_quiets: 68k %d moves, C %d, the first difference at %d (%lx %d, C %lx %d), %s\n", n, pk->n, i,
+                (unsigned long)a.moves[i], a.scores[i], (unsigned long)pk->moves[i], pk->scores[i], fen);
+        abort();
+    }
+}
+#endif
+
+typedef struct Threats Threats;
+SHARED int gen_undropped(Board *b, const CheckInfo *ci, u32 *moves, Threats *t);
+
+/* The best of n losing captures (n > 0; a list of a few), first in list order on a tie; it comes to the front. */
+SHARED u32 best_bad_capture(Board *b, u32 *aside, int n)
+{
+    int j, bj = 0, bs = capture_score(b, aside[0]);
+    u32 m;
+    for (j = 1; j < n; j++) {
+        int sj = capture_score(b, aside[j]);
+        if (sj > bs)
+            bj = j, bs = sj;
+    }
+    m = aside[bj];
+    for (j = bj; j > 0; j--)
+        aside[j] = aside[j - 1];
+    aside[0] = m;
+    return m;
+}
+
 /* The next move, or 0. pk->special: the move belongs to the bands the search does not prune
- * or reduce (table move, queen promotion, good capture, killers, countermove). */
-static u32 next_move(Picker *pk, Board *b)
+ * or reduce (table move, queen promotion, good capture, killers, countermove). drop: the node's threats if futility
+ * drops every quiet move from here on, or 0: then only those it may not touch are tested, scored and sorted. */
+static u32 next_move(Picker *pk, Board *b, Threats *drop)
 {
     u32 m;
     for (;;) {
@@ -847,11 +919,15 @@ static u32 next_move(Picker *pk, Board *b)
         case ST_GEN_QUIET:
             /* the rest of the full list: quiet moves (not yet tried) by history, and the
              * under-promotions kept aside in generation order */
-            pk->n = gen_legal_ci(b, &pk->ci, pk->moves);
+            pk->n = drop ? gen_undropped(b, &pk->ci, pk->moves, drop) : gen_legal_ci(b, &pk->ci, pk->moves);
             WORK(W_GENQUIET, 1);
             WORK(W_QUIETS, pk->n);
             pk->n = pick_quiets(b, pk->moves, pk->scores, pk->n, &pk->tt, pk->aside + MAX_MOVES - 1,
                                 &pk->nunder, &history[0][0]);
+#ifdef QUIETS_CHECK
+            if (!drop)
+                check_gen_quiets(b, pk);
+#endif
 #if WILLI_CONTHIST
             if (OPT.history2 && (cont_row1[pk->ply] || cont_row2[pk->ply])) {
                 /* Willi II: the same list, scored by the bounded and continuation history
@@ -882,16 +958,7 @@ static u32 next_move(Picker *pk, Board *b)
             break;
         case ST_BAD:
             if (pk->i < pk->nbad) {
-                /* the best of the rest, first in list order on a tie (a list of a few) */
-                int j, bj = pk->i, bs = capture_score(b, pk->aside[pk->i]);
-                for (j = pk->i + 1; j < pk->nbad; j++) {
-                    int sj = capture_score(b, pk->aside[j]);
-                    if (sj > bs)
-                        bj = j, bs = sj;
-                }
-                m = pk->aside[bj];
-                for (j = bj; j > pk->i; j--)
-                    pk->aside[j] = pk->aside[j - 1];
+                m = best_bad_capture(b, pk->aside + pk->i, pk->nbad - pk->i);
                 pk->i++;
                 pk->special = 0;
                 return m;
@@ -912,7 +979,7 @@ static u32 next_move(Picker *pk, Board *b)
     }
 }
 
-static void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const u32 *tried, int ntried)
+SHARED void update_quiet_stats(const Board *b, u32 m, int depth, int ply, const u32 *tried, int ntried)
 {
     int bonus = depth * depth, i, p, t;
     u32 prev = ply > 0 ? pd[ply - 1].move : 0;
@@ -989,11 +1056,27 @@ static int qsearch_move(u32 m, int alpha, int beta, int ply, QsFn qs)
  * In check every evasion is searched and there is no standing pat: a mate found at the end of
  * a capture sequence must be seen as a mate.
  */
+/*
+ * The quiescence's own floor. search_stack_floor holds back the search's frames; under it the quiescence went on without a question, each ply of it
+ * a frame more (1,586 bytes on the 68000), and a row of some fifteen captures and answers to checks would have left the A500's stack.
+ * A node of it whose frame lies below search_stack_low (0: no limit) searches no move:
+ *   - out of check it returns its stand pat, as if there were nothing to capture: a bound that holds, for no capture has to be made;
+ *   - in check it returns the static evaluation, as at the ply limit and as a node of search() below its floor. That is no mate score: the
+ *     evaluation stays far inside MATE_BOUND.
+ * Nothing goes into the transposition table from there. Above the floor nothing changes, node for node.
+ */
+char *search_stack_low = 0;
+#ifndef BELOW_LOW                       /* a test asks by the ply, so that C and assembly meet it at the same nodes */
+#define BELOW_LOW(ply, here) (search_stack_low && (char *)(here) < search_stack_low)
+#endif
+
 static int qsearch_evasions(int alpha, int beta, int ply, QsFn qs)
 {
     u32 moves[MAX_MOVES];
     int scores[MAX_MOVES];
     int n, i, best, v;
+    if (BELOW_LOW(ply, moves))
+        return evaluate(B);
     n = gen_legal(B, moves);
     WORK(W_QCHECK, 1);
     if (n == 0)
@@ -1073,6 +1156,12 @@ QsEnv qs_env = {
 };
 #include <stddef.h>
 #include "m68k/layout.h"
+#if WILLI_TT12 && !(defined(ASM_TT12) && WILLI_LATE_SUMS && defined(ASM68K_SET68000))
+#error "WILLI_TT12: only m68k/68000-late knows entries of 12 bytes, and only when written for 96 sums"
+#endif
+#if !WILLI_TT12 && defined(ASM_TT12) && WILLI_LATE_SUMS && defined(ASM68K_SET68000)
+#error "m68k/68000-late is written for entries of 12 bytes: -DWILLI_TT12=1"
+#endif
 static int qs_layout_ok(void)
 {
     return offsetof(QsEnv, nodes_lo) == ASM_QS_NODES_LO && offsetof(QsEnv, evaluate) == ASM_QS_EVALUATE
@@ -1085,48 +1174,57 @@ static int qs_layout_ok(void)
         && offsetof(QsEnv, stop) == ASM_QS_STOP && offsetof(QsEnv, seldepth) == ASM_QS_SELDEPTH
         && offsetof(QsEnv, nodes_hi) == ASM_QS_NODES_HI && offsetof(QsEnv, poll_mask) == ASM_QS_POLL_MASK
         && offsetof(QsEnv, evasions_tt) == ASM_QS_EVASIONS_TT
+#if WILLI_TT12
+        && offsetof(TTEntry, what) == 4 && offsetof(TTEntry, score) == 8 && offsetof(TTEntry, eval) == 10 && sizeof(TTEntry) == 12
+#else
         && offsetof(TTEntry, move) == ASM_TT_MOVE && offsetof(TTEntry, score) == ASM_TT_SCORE
         && offsetof(TTEntry, eval) == ASM_TT_EVAL && offsetof(TTEntry, depth) == ASM_TT_DEPTH
         && offsetof(TTEntry, bound) == ASM_TT_BOUND && offsetof(TTEntry, age) == ASM_TT_AGE
-        && sizeof(TTEntry) == ASM_TT_SIZE && MATE_BOUND == ASM_TT_MATE_BOUND
+        && sizeof(TTEntry) == ASM_TT_SIZE
+#endif
+        && MATE_BOUND == ASM_TT_MATE_BOUND
         && MAX_PLY == 128;
 }
 #ifdef ASM68K_CHECK
 /* The routine and the C from the same position, each with its whole tree: the score, the node
  * count, the selective depth and the stop flag must agree. With the table (qs_tt) both start
  * from the same table, what the C stored being taken back before the routine runs (tt.c
- * tt_check_begin()), and must leave the same table behind. */
+ * tt_check_begin()), and must leave the same table behind.
+ * The score is not compared when both have set the stop: the C then gives 0 at once, the routine, which looks at the stop only
+ * where it can have been set, may give the value of the node. Nobody uses it as a value: every caller asks for the stop before
+ * it stores or returns anything; before that search() looks only whether v > alpha asks for the same move once more, and
+ * the result of that search is thrown away as well. Nodes, depth and table are compared all the same. */
 static int qsearch(int alpha, int beta, int ply, int check)
 {
-    u64 n0 = nodes, na;
+    u64 n0 = NODES(), na;
     int sd0 = seldepth, st0 = stop, sda, sta, va, vc;
     if (OPT.qs_tt) {
         if (eval_mobility || eval_king_attack)
             return qsearch_c(alpha, beta, ply, check); /* the lazy evaluation is the C's */
         tt_check_begin();
         vc = qsearch_c(alpha, beta, ply, check);
-        na = nodes, sda = seldepth, sta = stop;
+        na = NODES(), sda = seldepth, sta = stop;
         tt_check_undo();
-        nodes = n0, seldepth = sd0, stop = st0;
+        SET_NODES(n0), seldepth = sd0, stop = st0;
         va = qsearch_tt_68k(alpha, beta, ply, check);
-        if (va != vc || na != nodes || sda != seldepth || sta != stop || !tt_check_same()) {
+        if ((va != vc && !(sta && stop)) || na != NODES() || sda != seldepth || sta != stop || !tt_check_same()) {
             char fen[100];
             get_fen(B, fen);
             fprintf(stderr, "qsearch with the table: 68k %d, C %d (nodes %lu, %lu; the table %s) at %s\n", va, vc,
-                    (unsigned long)nodes, (unsigned long)na, tt_check_same() ? "equal" : "differs", fen);
+                    (unsigned long)NODES(), (unsigned long)na, tt_check_same() ? "equal" : "differs", fen);
             abort();
         }
         return va;
     }
     va = qsearch_68k(alpha, beta, ply, check);
-    na = nodes, sda = seldepth, sta = stop;
-    nodes = n0, seldepth = sd0, stop = st0;
+    na = NODES(), sda = seldepth, sta = stop;
+    SET_NODES(n0), seldepth = sd0, stop = st0;
     vc = qsearch_c(alpha, beta, ply, check);
-    if (va != vc || na != nodes || sda != seldepth || sta != stop) {
+    if ((va != vc && !(sta && stop)) || na != NODES() || sda != seldepth || sta != stop) {
         char fen[100];
         get_fen(B, fen);
         fprintf(stderr, "qsearch: 68k %d, C %d (nodes %lu, %lu) at %s\n", va, vc,
-                (unsigned long)na, (unsigned long)nodes, fen);
+                (unsigned long)na, (unsigned long)NODES(), fen);
         abort();
     }
     return vc;
@@ -1141,6 +1239,9 @@ static WILLI_INLINE int qsearch(int alpha, int beta, int ply, int check)
         return qsearch_68k(alpha, beta, ply, check);
     if (eval_mobility || eval_king_attack)
         return qsearch_c(alpha, beta, ply, check);
+#endif
+#if defined(WILLI_SEARCH68K) && ASM_T_TMR       /* search.s has its own question for T_TMR; the root asks it, too */
+#define threatens(b, s) CALL68K("_threatens_68k_r", b, 4 * (s), 0)
 #endif
     return qsearch_tt_68k(alpha, beta, ply, check);
 }
@@ -1188,14 +1289,11 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
     u32 ttmove = 0, bestmove = 0;
     TTHit hit;
 
-    nodes++;
+    COUNT_NODE();
     WORK(W_QS, 1);
-    if ((nodes & (WILLI_POLL - 1)) == 0)
-        poll();
     if (stop)
         return 0;
-    if (ply > seldepth)
-        seldepth = ply;
+    DEEPEST(ply);
     if (INSUFFICIENT_MATERIAL(B))
         return 0;
     if (ply >= MAX_PLY - 2)
@@ -1235,6 +1333,8 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
         stand = sev = evaluate(B);
     }
     if (stand >= beta)
+        return stand;
+    if (BELOW_LOW(ply, &hit))
         return stand;
     if (stand > alpha)
         alpha = stand;
@@ -1312,67 +1412,20 @@ static int qsearch_c(int alpha, int beta, int ply, int check)
 
 /* ---- the threat policy's helpers ---- */
 
-typedef struct {
+struct Threats {
     int n;
     int sq[16];                 /* own pieces en prise */
     u32 nullthreat;             /* the opponent's reply that refuted our pass, or 0 */
-} Threats;
+    int known;                  /* n and sq[] are filled in */
+};
 
 /* The static part (the en-prise list); the null-move threat is filled in by the search. */
 static void static_threats(Board *b, Threats *t)
 {
-    int i, us = b->side;
-    t->n = 0;
-    for (i = 0; i < b->pcount[us]; i++) {
-        int s = b->plist[us][i], k = KIND(SQUARES(b)[s]);
-        if (k == PAWN || k == KING)
-            continue;
-        if (en_prise(b, s))
-            t->sq[t->n++] = s;
-    }
+    WORK(W_THREATS, 1);
+    t->n = pieces_en_prise(b, b->side, t->sq);
+    t->known = 1;
 }
-
-/* The value of the side to move's most valuable knight, bishop, rook or queen en prise, or 0: the
- * kinds from the queen down (piece_value[] orders them so), each found in the piece list by its
- * count (the walk stops at the last piece of the kind), the first one en prise answers (Willi III,
- * 19 Dec 2026). On the bench positions, 62 % of the nodes that ask have a piece en prise: the order
- * saves tests. */
-static int max_en_prise_value_c(Board *b)
-{
-    const int *sq = SQUARES(b);
-    int us = b->side, k, i;
-    for (k = QUEEN; k >= KNIGHT; k--) {
-        int p = MAKE_PIECE(us, k), left = b->count[p];
-        for (i = 0; left > 0; i++) {
-            int s = b->plist[us][i];
-            if (sq[s] == p) {
-                if (en_prise(b, s))
-                    return piece_value[k];
-                left--;
-            }
-        }
-    }
-    return 0;
-}
-
-#if defined(ASM68K_ENPRISE) && defined(ASM68K_SET68000)
-int max_en_prise_68k(Board *b);
-#ifdef ASM68K_CHECK
-static int max_en_prise_value(Board *b)
-{
-    int a = max_en_prise_68k(b), c = max_en_prise_value_c(b);
-    if (a != c) {
-        fprintf(stderr, "max_en_prise: 68k %d, C %d\n", a, c);
-        abort();
-    }
-    return a;
-}
-#else
-#define max_en_prise_value max_en_prise_68k
-#endif
-#else
-#define max_en_prise_value max_en_prise_value_c
-#endif
 
 /* Does m answer a threat: move a threatened piece, take the threatening piece, or block? */
 static WILLI_INLINE int answers_threat(const Threats *t, u32 m)
@@ -1405,7 +1458,7 @@ static int has_nonpawn(const Board *b, int c)
 }
 
 /* The non-pawn material of side c in pawn units (knight and bishop 3, rook 5, queen 9): the
- * measure GatedVerify uses for "at most a rook". */
+ * measure GatedVerify and T_NVU use for "at most a rook". */
 static int nonpawn_units(const Board *b, int c)
 {
     static const signed char units[7] = { 0, 0, 3, 3, 5, 9, 0 };
@@ -1478,7 +1531,7 @@ static int threatens_after(Board *b, u32 m)
  * ones no such rule may touch: checks, answers to a threat and, for late-move pruning (keep_pushes), pawn pushes to the
  * 6th and 7th rank. The tree is the same.
  */
-static int prune_quiets(Board *b, u32 *moves, int *scores, int n, const Threats *t, int keep_pushes)
+static int prune_quiets_c(Board *b, u32 *moves, int *scores, int n, const Threats *t, int keep_pushes)
 {
     int i, k = 0, threat = t->n > 0 || t->nullthreat != 0;
     for (i = 0; i < n; i++) {
@@ -1489,6 +1542,89 @@ static int prune_quiets(Board *b, u32 *moves, int *scores, int n, const Threats 
         }
     }
     return k;
+}
+
+/* prune_quiets(): the C above or, with ASM68K_PRUNEQUIET, the routine; with ASM68K_CHECK both, the C on a copy, and the
+ * kept moves and their scores must agree. */
+#ifdef ASM68K_PRUNEQUIET
+int prune_quiets_68k(Board *b, u32 *moves, int *scores, int n, const Threats *t, int keep_pushes);
+#ifdef ASM68K_CHECK
+static int prune_quiets(Board *b, u32 *moves, int *scores, int n, const Threats *t, int keep_pushes)
+{
+    u32 cm[MAX_MOVES];
+    int cs[MAX_MOVES], i, kc, ka;
+    for (i = 0; i < n; i++) {
+        cm[i] = moves[i];
+        cs[i] = scores[i];
+    }
+    kc = prune_quiets_c(b, cm, cs, n, t, keep_pushes);
+    ka = prune_quiets_68k(b, moves, scores, n, t, keep_pushes);
+    for (i = 0; i < kc && ka == kc; i++)
+        if (moves[i] != cm[i] || scores[i] != cs[i])
+            ka = -1 - i;
+    if (ka != kc) {
+        fprintf(stderr, "prune_quiets: 68k %d, C %d of %d moves kept\n", ka, kc, n);
+        abort();
+    }
+    return ka;
+}
+#else
+#define prune_quiets prune_quiets_68k
+#endif
+#else
+#define prune_quiets prune_quiets_c
+#endif
+
+/*
+ * The same before the quiet moves are even tested for legality and scored: with futility settled for the node, all of them
+ * but the checks and the answers to a threat would be dropped (26 Dec 2026). Of the n pseudo-legal moves of the whole list
+ * these stay, in their order, and the promotions, of which the picker sets the lesser ones aside; the captures it has had.
+ * What is kept is scored and sorted as before, so the moves come in the order in which they came among all others.
+ */
+static int keep_undropped_c(Board *b, u32 *moves, int n, const Threats *t)
+{
+    int i, k = 0, threat = t->n > 0 || t->nullthreat != 0;
+    for (i = 0; i < n; i++) {
+        u32 m = moves[i];
+        if (M_PROMO(m) || (!(M_FLAGS(m) & F_CAPTURE) && (gives_check(b, m) || (threat && answers_threat(t, m)))))
+            moves[k++] = m;
+    }
+    return k;
+}
+
+#ifdef ASM68K_PRUNEQUIET
+int keep_undropped_68k(Board *b, u32 *moves, int n, const Threats *t);
+#ifdef ASM68K_CHECK
+static int keep_undropped(Board *b, u32 *moves, int n, const Threats *t)
+{
+    u32 cm[MAX_MOVES];
+    int kc, ka;
+    memcpy(cm, moves, (size_t)n * sizeof *moves);
+    kc = keep_undropped_c(b, cm, n, t);
+    ka = keep_undropped_68k(b, moves, n, t);
+    if (ka != kc || memcmp(cm, moves, (size_t)kc * sizeof *moves) != 0) {
+        fprintf(stderr, "keep_undropped: 68k %d, C %d of %d moves kept, or others\n", ka, kc, n);
+        abort();
+    }
+    return ka;
+}
+#else
+#define keep_undropped keep_undropped_68k
+#endif
+#else
+#define keep_undropped keep_undropped_c
+#endif
+
+SHARED int gen_undropped(Board *b, const CheckInfo *ci, u32 *moves, Threats *t)
+{
+    u32 pseudo[MAX_MOVES];
+    int n;
+    if (!t->known)
+        static_threats(b, t);
+    if (t->n && !OPT.graded_threats)
+        return gen_legal_ci(b, ci, moves);
+    n = keep_undropped(b, pseudo, gen_pseudo(b, ci, pseudo), t);
+    return legal_filter(b, ci, pseudo, n, moves);
 }
 
 /* ---- the main search ---- */
@@ -1545,6 +1681,43 @@ static void lmr_make(void)
 #define LMR_R(d, m) (OPT.net_margins ? lmr_table_net[d][m] : OPT.stronger_reductions ? lmr_table[d][m] : lmr_table1[d][m])
 #endif
 
+#if defined(ASM68K_ANY) && WILLI_LATE_SUMS && !WILLI_CONTHIST && defined(ASM68K_SET68000)
+const unsigned char *search_lmr = &lmr_table_net[0][0];
+
+/* For m68k/68000-late/search.s: a draw by rule, asked before the node is searched; */
+int search_drawn(const Board *b);
+int search_drawn(const Board *b)
+{
+    return b->fifty >= 100 || is_repetition(b) || INSUFFICIENT_MATERIAL(b);
+}
+
+/* the line of a node whose move m has raised alpha: m and the line of the child; */
+static void raise_line(int ply, u32 m);
+void search_line(int ply, u32 m);
+void search_line(int ply, u32 m)
+{
+    raise_line(ply, m);
+}
+#endif
+
+#ifdef WILLI_SEARCH68K
+/* The routine has the options and the constants of tune.h written in; search_init() asks whether they are these. */
+static int search_layout_ok(void)
+{
+    return T_RFP == ASM_T_RFP && T_RFPD == ASM_T_RFPD && T_RFW == ASM_T_RFW && T_RFPE == ASM_T_RFPE && T_TMR == ASM_T_TMR && T_NVU == ASM_T_NVU && T_NVD == ASM_T_NVD && T_FUT1 == ASM_T_FUT1 && T_FUT2 == ASM_T_FUT2 && !T_FUT3
+        && T_LMP1 == ASM_T_LMP1 && T_LMP2 == ASM_T_LMP2 && T_LMP3 == ASM_T_LMP3 && T_LMP4 == ASM_T_LMP4 && T_LMPG <= 4
+        && LMP_DEPTH == 3 && QUIET_PICKS == 3 && T_RAZ == ASM_T_RAZ && T_RAZD == ASM_T_RAZD && !T_NULLM
+        && T_NULLR == ASM_T_NULLR && T_NULLE == ASM_T_NULLE && T_NULLD == ASM_T_NULLD && T_LMRD == ASM_T_LMRD
+        && T_LMRM == ASM_T_LMRM && T_LMRQ == 1 && T_HLMR == ASM_T_HLMR && !T_CORR && !T_ROOT && !T_IIR && !T_BADC
+        && WILLI_POLL == 32 && OPT.tt && OPT.qs_tt && OPT.tt_eval && OPT.graded_threats && OPT.razoring && OPT.net_margins && OPT.pvs
+        && OPT.nullmove && OPT.verify && OPT.rfp && OPT.deep_rfp && OPT.futility && OPT.lmr && OPT.lmp && OPT.check_ext
+        && OPT.threat_policy && OPT.history2 && OPT.stronger_reductions && !OPT.lazy_eval && !OPT.gated_verify
+        && !OPT.safe_checks && !OPT.threat_moves && !OPT.cont_hist
+        && offsetof(PlyData, best) == 8 && offsetof(PlyData, move) == 12 && sizeof(PlyData) == 16
+        && offsetof(Threats, nullthreat) == 68 && offsetof(Threats, known) == 72 && sizeof(CheckInfo) == ASM_CI_SIZE;
+}
+#endif
+
 /*
  * The lowest address the search's frames may reach, or 0 for no limit (every host, the DS90; the
  * NeXT's comes from the process's stack limit, uci/main.c). A frame of search() takes about 4.5 KB on the 68000 (its move lists), and the depth of
@@ -1559,9 +1732,27 @@ char *search_stack_floor = 0;
 
 static int search(int alpha, int beta, int depth, int ply, int verify, int do_null, int check);
 
+/* The line of a node whose move m has raised alpha: m and the line of the child. */
+static void raise_line(int ply, u32 m)
+{
+    int j, end = pvlen[ply + 1];
+    PV(ply, ply) = m;
+    if (end > ply + PV_ROW(ply))
+        end = ply + PV_ROW(ply);
+    for (j = ply + 1; j < end; j++)
+        PV(ply, j) = PV(ply + 1, j);
+    pvlen[ply] = end > ply + 1 ? end : ply + 1;
+}
+
 /* search() of a child: at the horizon the quiescence at once, without a frame of search() */
 static WILLI_INLINE int search_child(int alpha, int beta, int depth, int ply, int verify, int check)
 {
+#ifdef WILLI_SEARCH68K
+    if (depth > 0) {
+        pvlen[ply] = ply;           /* with a null window the routine keeps no line: its value is above alpha or there is none */
+        return search_68k(alpha, beta, depth, ply, verify, check);
+    }
+#endif
     if (depth > 0)
         return search(alpha, beta, depth, ply, verify, 1, check);
     pvlen[ply] = ply;
@@ -1574,27 +1765,28 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
     u32 tried[MAX_MOVES], mv;
     Picker pk;
     int n, v, best, legal, ntried = 0, incheck, eval, static_eval, is_pv = beta - alpha > 1;
-    int alpha0, fail_high = 0, extended = 0, threats_known, rest_pruned;
+    int alpha0, fail_high = 0, extended = 0, rest_pruned, futile;
     u32 ttmove = 0, bestmove = 0;
     TTHit hit;
     int tthit = 0;
     Threats th;
 
+#ifdef WILLI_SEARCH68K
+    if (ply != 0)                   /* the rest is the routine's: search_child() */
+        __builtin_unreachable();
+#endif
     pvlen[ply] = ply;               /* also for the quiescence, which keeps no PV */
     if (depth <= 0)
         return qsearch(alpha, beta, ply, check);
 
-    nodes++;
+    COUNT_NODE();
     WORK(W_MAIN, 1);
-    if ((nodes & (WILLI_POLL - 1)) == 0)
-        poll();
     if (stop)
         return 0;
     if (search_stack_floor && (char *)tried < search_stack_floor)
         return evaluate(b);         /* no room for another frame: scored like a node at the ply limit */
     pd[ply].best = 0;
-    if (ply > seldepth)
-        seldepth = ply;
+    DEEPEST(ply);
 
     if (ply > 0) {
         if (b->fifty >= 100 || is_repetition(b) || INSUFFICIENT_MATERIAL(b))
@@ -1664,8 +1856,8 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
      * (a cut-off comes first, or no rule that consults it applies): it is built on first use. */
     th.n = 0;
     th.nullthreat = 0;
-    threats_known = incheck || !OPT.threat_policy;
-#define NEED_THREATS() do { if (!threats_known) { WORK(W_THREATS, 1); static_threats(b, &th); threats_known = 1; } } while (0)
+    th.known = incheck || !OPT.threat_policy;
+#define NEED_THREATS() do { if (!th.known) static_threats(b, &th); } while (0)
 
     /*
      * Reverse futility (static null move):[^futil] far above beta near the leaves. Willi I
@@ -1684,17 +1876,19 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
         /* The rule needs only the most valuable piece en prise: without the list, the pieces are
          * asked queen first and the first one en prise answers (Willi III, 19 Dec 2026; the same
          * value as from the list, fewer en-prise tests). The list is built later if a rule below
-         * asks for it. */
+         * asks for it. T_RFW: so far above beta that few men could make up for it, the evaluation stands as it is. */
         int i, lost = 0;
-        if (threats_known) {
+        if (T_RFW && OPT.deep_rfp && eval - T_RFP * depth - beta >= T_RFW)
+            return eval;
+        if (th.known) {
             for (i = 0; i < th.n; i++) {
                 int value = piece_value[KIND(SQUARES(b)[th.sq[i]])];
                 if (value > lost)
                     lost = value;
             }
-        } else {
+        } else if (T_RFPE == 1 || (T_RFPE > 1 && depth >= T_RFPE)) {
             WORK(W_ENPRISE, 1);
-            lost = max_en_prise_value(b);
+            lost = best_en_prise(b, b->side);
         }
         if (OPT.deep_rfp) {
             if (eval - lost - T_RFP * depth >= beta)
@@ -1767,7 +1961,8 @@ static int search(int alpha, int beta, int depth, int ply, int verify, int do_nu
             return 0;
         if (v >= beta) {
             if (!(OPT.verify && verify)
-                || (OPT.gated_verify && depth < T_GVD && nonpawn_units(b, b->side) > T_GVU))
+                || (OPT.gated_verify && depth < T_GVD && nonpawn_units(b, b->side) > T_GVU)
+                || (T_NVU && depth < T_NVD && nonpawn_units(b, b->side) > T_NVU))   /* a zugzwang needs few pieces: with more the cut-off stands as it is */
                 return v >= MATE_BOUND ? beta : v;
             /* Verify instead of cutting: search this node one ply shallower with
              * verification off below it; a zugzwang shows up as a failure there. */
@@ -1803,9 +1998,12 @@ research:
     rest_pruned = 0;
     best = -INF;
     bestmove = 0;
+    futile = OPT.futility && !is_pv && !incheck && depth <= (T_FUT3 ? 3 : 2) && alpha > -MATE_BOUND
+        && eval + (depth == 1 ? T_FUT1 : depth == 2 ? T_FUT2 : T_FUT3) <= alpha;
     for (n = 0, legal = 0; (mv = T_ROOT && ply == 0 && root_depth > 2 ? (n < root_moves ? root_list[n].move : 0)
-                                               : next_move(&pk, b)) != 0; ) {
-        u64 nodes_before = nodes;
+                                               : next_move(&pk, b, futile && legal > 0 && OPT.threat_policy && !OPT.threat_moves
+                                                                       ? &th : 0)) != 0; ) {
+        u64 nodes_before = NODES();
         u32 m = mv;
         int is_cap, is_promo, checks, quiet, new_depth, r = 0, special, hist = 0;
         WORK(W_MOVES, 1);
@@ -1822,8 +2020,7 @@ research:
             /* Futility: a quiet move near the leaves cannot lift the score to alpha. Never for an
              * answer to a threat, never before one legal move is searched, and without
              * GradedThreats never under a static threat. */
-            int may_prune = OPT.futility && !is_pv && legal > 0 && depth <= (T_FUT3 ? 3 : 2)
-                && alpha > -MATE_BOUND && eval + (depth == 1 ? T_FUT1 : depth == 2 ? T_FUT2 : T_FUT3) <= alpha;
+            int may_prune = futile && legal > 0;
             int may_reduce = OPT.lmr && depth >= T_LMRD && legal >= T_LMRM - 1;
             /*
              * Late-move pruning (move-count pruning). Near the horizon, once the table move,
@@ -1854,10 +2051,10 @@ research:
                 NEED_THREATS();
                 if ((may_prune || may_lmp) && !rest_pruned && pk.stage == ST_QUIET && OPT.threat_policy && !OPT.threat_moves) {
                     /* do the rules below drop every quiet move from here on? */
-                    int futile = may_prune && (th.n == 0 || OPT.graded_threats);
-                    if (futile || (may_lmp && !th.nullthreat
+                    int drop_all = may_prune && (th.n == 0 || OPT.graded_threats);
+                    if (drop_all || (may_lmp && !th.nullthreat
                                    && (th.n == 0 || (OPT.graded_threats && n * 4 > T_LMPG * count)))) {
-                        pk.n = pk.i + prune_quiets(b, pk.moves + pk.i, pk.scores + pk.i, pk.n - pk.i, &th, !futile);
+                        pk.n = pk.i + prune_quiets(b, pk.moves + pk.i, pk.scores + pk.i, pk.n - pk.i, &th, !drop_all);
                         rest_pruned = 1;
                     }
                 }
@@ -1910,14 +2107,27 @@ research:
                         r = 0;
                     if (new_depth - r < T_LMRQ)
                         r = new_depth - T_LMRQ > 0 ? new_depth - T_LMRQ : 0;
+                    /* T_TMR: ThreatMoves without its part in the late-move count, and asked only of a move that would be reduced. */
+                    if (T_TMR && r > 0) {
+                        WORK(W_THREATENS, 1);
+                        if (threatens(b, M_TO(m)))
+                            r = 0;
+                    }
                 }
             }
             if (OPT.pvs) {
                 v = -search_child(-alpha - 1, -alpha, new_depth - r, ply + 1, verify, checks);
                 if (v > alpha && r)
                     v = -search_child(-alpha - 1, -alpha, new_depth, ply + 1, verify, checks);
-                if (v > alpha && v < beta)
+                if (v > alpha && v < beta) {
+                    /* T_PRN: the move is above alpha at full depth already; what follows only finds by how much. If the
+                     * stop comes inside it, think() plays the move. A value from a stopped search is not trusted. */
+                    if (T_PRN && ply == 0 && depth >= root_depth && !stop)
+                        root_proven = m;
                     v = -search_child(-beta, -alpha, new_depth, ply + 1, verify, checks);
+                    if (ply == 0 && !stop)
+                        root_proven = 0;
+                }
             } else {
                 v = -search_child(-beta, -alpha, new_depth - r, ply + 1, verify, checks);
                 if (v > alpha && r)
@@ -1929,10 +2139,15 @@ research:
             int k;
             for (k = 0; k < root_moves && root_list[k].move != m; k++) ;
             if (k < root_moves)
-                root_list[k].nodes += (u32)(nodes - nodes_before);
+                root_list[k].nodes += (u32)(NODES() - nodes_before);
         }
         if (stop)
             return 0;
+        /* T_RFL: the root's first move, the choice so far, has failed low, and its value v bounds it from above. The other
+         * moves are now compared with v and not with the window's lower bound: whatever is more than v is better than the
+         * first move, and ends the iteration without another pass over the moves. */
+        if (T_RFL && ply == 0 && legal == 1 && depth >= root_depth && v <= alpha)
+            root_alpha = alpha0 = alpha = v;
         if (quiet)
             tried[ntried++] = m;
 
@@ -1941,16 +2156,10 @@ research:
             bestmove = m;
             pd[ply].best = m;
             if (v > alpha) {
-                int j, end = pvlen[ply + 1];
                 alpha = v;
                 if (ply == 0 && depth >= root_depth)
                     root_raised = m;    /* not the root's IID, which searches at depth - 2 */
-                PV(ply, ply) = m;
-                if (end > ply + PV_ROW(ply))
-                    end = ply + PV_ROW(ply);
-                for (j = ply + 1; j < end; j++)
-                    PV(ply, j) = PV(ply + 1, j);
-                pvlen[ply] = end > ply + 1 ? end : ply + 1;
+                raise_line(ply, m);
                 if (v >= beta) {
                     if (quiet)
                         update_quiet_stats(b, m, depth, ply, tried, ntried);
@@ -2000,13 +2209,13 @@ static void print_info(int depth, int score, long ms)
         printf("info depth %d seldepth %d score cp %d", depth, seldepth, score);
     {
         char num[24];
-        u64_to_str(nodes, num);
+        u64_to_str(NODES(), num);
         printf(" nodes %s time %ld", num, ms);
         if (ms > 0) {
             /* In integers: the 68000 and 68010 builds have no floating point (the test library of
              * tests/m68k stops at the first double, and an Amiga 500 has no FPU to give one). The
              * remainder's term needs ms below 4,294,967 (71 minutes) where u64 has 32 bits (D-CC). */
-            u64 nps = nodes / (u64)ms * 1000u + nodes % (u64)ms * 1000u / (u64)ms;
+            u64 nps = NODES() / (u64)ms * 1000u + NODES() % (u64)ms * 1000u / (u64)ms;
             u64_to_str(nps, num);
             printf(" nps %s", num);
         }
@@ -2030,6 +2239,12 @@ void search_init(void)
         start += PV_ROW(i);
     }
 #ifdef ASM68K_QSEARCH
+#ifdef WILLI_SEARCH68K
+    if (!search_layout_ok()) {
+        fprintf(stderr, "willi: m68k/68000-late/search.s has other constants than search.c\n");
+        exit(1);
+    }
+#endif
     if (!qs_layout_ok()) {
         fprintf(stderr, "search: the quiescence routine's offsets do not match this build\n");
         abort();
@@ -2044,7 +2259,7 @@ void search_init(void)
 #else
     if (tt_init(WILLI_TT_MB) != 0) {
 #endif
-        fprintf(stderr, "search: no memory for the transposition table\n");
+        fprintf(stderr, "search: no table memory\n");
         abort();
     }
     search_clear();
@@ -2055,9 +2270,10 @@ void search_init(void)
  * move, and at a few thousand nodes a move about a third of it goes into an iteration that is not finished and seldom
  * changes the move. With the bank the level is an average, as chess computers have long offered it: a move that is
  * clear ends early and what it leaves is saved; a move whose choice has just changed, or whose score has fallen, may
- * take from the savings. What a side has used never exceeds the level times the moves it has played: the bank starts
- * empty and is never overdrawn. The idea of giving time by the difficulty of the position is R. M. Hyatt's, "Using Time
- * Wisely", ICCA Journal 7/1 (1984), 4-9. The unit is that of the limit, milliseconds or nodes.
+ * take from the savings, up to T_TBX hundredths of the level for one move. What a side has used never exceeds the level
+ * times the moves it has searched: the bank starts empty and is never overdrawn, and a move from the book saves nothing.
+ * The idea of giving time by the difficulty of the position is R. M. Hyatt's, "Using Time Wisely", ICCA Journal 7/1
+ * (1984), 4-9. The unit is that of the limit, milliseconds or nodes.
  */
 static long bank;
 
@@ -2067,13 +2283,16 @@ static long bank_spent(void)
     if (node_limit && T_CLK)
         return (long)(work / T_CLK);
 #endif
-    return node_limit ? (long)nodes : elapsed_ms();
+    return node_limit ? (long)NODES() : elapsed_ms();
 }
 
-/* The move may use so many hundredths of the level t, but no more than the level and the bank together. */
+/* The move may use so many hundredths of the level t, but no more than T_TBX of them, nor than the level and the bank together. */
 static void bank_limit(long t, int hundredths)
 {
-    long l = t / 100 * hundredths + t % 100 * hundredths / 100;
+    long l;
+    if (hundredths > T_TBX)
+        hundredths = T_TBX;
+    l = t / 100 * hundredths + t % 100 * hundredths / 100;
     if (l > t + bank)
         l = t + bank;
     if (l < 1)
@@ -2106,6 +2325,12 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     long level = 0;             /* the time bank's level: 0 when the bank does not apply */
 
     B = b;
+#if WILLI_LATE_SUMS && defined(ASM68K_EVALUATE)
+    if (!eval_net) {                /* evaluate.s would read sums that make_move() did not keep */
+        fprintf(stderr, "search: needs the network\n");
+        abort();
+    }
+#endif
 #ifdef WILLI_CLOCKS
     work = 0;
     memset(work_counts, 0, sizeof work_counts);
@@ -2119,12 +2344,12 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
         SearchOptions o = search_options;
         o.time_bank = 0;            /* the one that may change (see above) */
         if (memcmp(&o, &fixed_options, sizeof o) != 0 || eval_mobility || eval_king_attack) {
-            fprintf(stderr, "search: the options are not the ones this program was built with\n");
+            fprintf(stderr, "search: other options\n");       /* than the program was built with; short: the text is loaded on a 1 MB machine */
             abort();
         }
     }
 #endif
-    nodes = 0;
+    SET_NODES((u64)0);
     stop = 0;
     search_stop_request = 0;
     node_limit = lim->max_nodes;
@@ -2133,10 +2358,11 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     gettimeofday(&t_start, NULL);
     tt_new_search();
     if (OPT.history2) {
-        int p, t;
+        int p, t, k;
         for (p = 0; p < 16; p++)
-            for (t = 0; t < 128; t++)
-                history[p][t] /= 2;
+            for (t = 0; t < 128; t += 16)       /* a rank, and behind it eight places that are no squares: always 0 */
+                for (k = t; k < t + 8; k++)
+                    history[p][k] /= 2;
     }
     for (i = 0; i < MAX_PLY + 4; i++) {
         pd[i].best = 0;
@@ -2177,7 +2403,11 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
         if (T_ROOT && depth > 1)
             root_sort(best);
         root_raised = 0;
+#ifdef NODE_TICK
+        seldepth = depth;
+#else
         seldepth = 0;
+#endif
         if (OPT.aspiration && depth >= 4 && prev > -MATE_BOUND && prev < MATE_BOUND) {
             alpha = prev - delta;
             beta = prev + delta;
@@ -2185,9 +2415,14 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
         if (level)
             bank_limit(level, T_TBH);
         for (;;) {
+            root_alpha = alpha;
+            root_proven = 0;
             score = search(alpha, beta, depth, 0, 1, 1, -1);
             if (stop)
                 break;
+            alpha = root_alpha;
+            if (T_RFH && score >= beta && depth < maxd && score < MATE_BOUND && (T_RFH == 2 || pd[0].best == best))
+                break;              /* better than thought: how much better the next iteration finds */
             if (score <= alpha) {
                 if (level)
                     bank_limit(level, T_TBF);   /* the best move has failed low: time to find another */
@@ -2217,7 +2452,9 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
          * The value printed and returned stays the finished iteration's.
          */
         if (stop && depth > 1) {
-            if (OPT.partial_root && root_raised && root_raised != best)
+            if (OPT.partial_root && root_proven && root_proven != best)
+                best = root_proven, ponder = 0;     /* T_PRN: later than any move raised, and above it */
+            else if (OPT.partial_root && !root_proven && root_raised && root_raised != best)
                 best = root_raised, ponder = 0;     /* its reply is not known */
             break;
         }
@@ -2262,7 +2499,7 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     }
     res->best = best;
     res->ponder = ponder;
-    res->nodes = nodes;
+    res->nodes = NODES();
     res->ms = elapsed_ms();
 }
 
@@ -2280,9 +2517,9 @@ int alphabeta_reference(Board *b, int alpha, int beta, int depth, int ply, u64 *
     int i, cnt, v;
     B = b;
     if (depth <= 0) {
-        u64 before = nodes;
+        u64 before = NODES();
         v = qsearch(alpha, beta, ply, -1);
-        *n += nodes - before;
+        *n += NODES() - before;
         if (v <= alpha) return alpha;
         if (v >= beta) return beta;
         return v;
@@ -2317,14 +2554,14 @@ int search_fixed_nosel(Board *b, int depth, u64 *n, u32 *bestmove)
     search_options.see_qs = saved.see_qs;      /* the quiescence is shared with the reference */
     search_options.delta = saved.delta;   /* the gate switches it off for both (main.c) */
     B = b;
-    nodes = 0;
+    SET_NODES((u64)0);
     stop = 0;
     node_limit = 0;
     hard_ms = soft_ms = 0;
     root_depth = depth;
     gettimeofday(&t_start, NULL);
     v = search(-INF, INF, depth, 0, 1, 1, -1);
-    *n = nodes;
+    *n = NODES();
     *bestmove = pvlen[0] > 0 ? PV(0, 0) : 0;
     search_options = saved;
     return v;

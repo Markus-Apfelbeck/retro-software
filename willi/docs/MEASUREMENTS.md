@@ -754,6 +754,43 @@ strength is not known.
 In the check build (`-DASM68K_CHECK`) the quiescence with the table starts twice from the same table: what
 the C stored is put back before the routine runs, and both must leave the same entries.
 
+## CalcSim Chess Amiga 500 on the AROS ROM (25 Dec 2026)
+
+Emulated Amiga 500, 512 KB chip and 512 KB expansion memory, one drive; free bytes, from exec's lists.
+
+| | Kickstart 1.3 | AROS |
+|---|---|---|
+| in the boot block's program, before AmigaDOS | 998,232 | 898,864 |
+| the same with a screen of 320 x 256 in 16 colours and its window, by intuition.library | 954,768 | 796,152 |
+| at AmigaDOS's prompt | 947,808 | 694,000 |
+
+A screen of intuition.library takes 101,144 bytes on AROS: 42,968 of chip memory and 58,176 of the other. The second part is the same with one plane, with
+200 rows, with planes of the caller's and without a font, and CloseScreen() gives it back. The game needs about 840,000 bytes
+beside its picture. With a copper list of its own the picture takes 41,280 bytes, and that fits.
+
+Three searches to depth 6 (12,439 nodes) take 34.6 s on AROS and 33.3 s on Kickstart 1.3, node for node the same.
+
+## The network on the 68020, 68030 and 68040
+
+Until then these processors ran the network's C (`c/net.c`), the 68000 its assembly (`m68k/68000/net.s`). `m68k/gen/net020.py` writes the last step
+and the output as one pass: four sums of eight bits are made in a register, stored, and give their products from the same register. The way back
+over several moves, castling and the table of values stay in C. Clocks a node over the 60 bench positions, 4,590 nodes each, with the
+options of the Amiga 500 program; the trees before and after are the same:
+
+| Model | Positions | Before | After | Change |
+|---|---|---|---|---|
+| 68020 | middle game | 17,994 | 11,952 | -33.6 % |
+| | end game | 13,947 | 9,801 | -29.7 % |
+| 68030 | middle game | 16,309 | 10,601 | -35.0 % |
+| | end game | 12,588 | 8,668 | -31.1 % |
+| 68040 | middle game | 6,504 | 3,849 | -40.8 % |
+| | end game | 5,012 | 3,167 | -36.8 % |
+| 68000 | middle game | 16,500 | 16,500 | none |
+| | end game | 14,503 | 14,503 | none |
+
+The figures of the 68020 to 68040 are a cost model's, that of the 68040 without its caches; no real machine has been measured. Beside its
+C on every call the pass was run on all three; eight faults planted in it, one at a time, were each found on each of them.
+
 ## Identity
 
 Every figure above is for one search, Willi I's, except in the section on Willi II. The checks behind that statement, for every build:
@@ -764,3 +801,44 @@ main search with its selectivity off against plain alpha-beta). Each assembly ro
 on the emulated 68040 and on the DS90, with no difference; CI does the same on every change, on
 the 68000, 68010, 68020, 68030 and 68040 models of `tools/m68k-run` (bench d4 with the check, bench d4
 and d5 and the tree self-test with the routines alone).
+
+## The step after Willi IV.2 NN64: sums on demand and two passes (25 Dec 2026)
+
+Clocks a node of the searches of 60 positions, 30 middle games and 30 end games, 4,590 nodes each, with the options of CalcSim Chess Amiga 500. The
+68000's clocks are exact for a machine without wait states; the others are the cost models of `tools/m68k-run`, not compared with a real machine. Every
+column searches the same tree in every row.
+
+| Step | 68000 middle | 68000 end | 68020 middle | 68020 end | 68030 middle | 68030 end | 68040 middle | 68040 end |
+|---|---|---|---|---|---|---|---|---|
+| before | 16,500 | 14,503 | 11,952 | 9,801 | 10,601 | 8,668 | 3,849 | 3,167 |
+| hand-set sums on demand, the undo record's place kept | 16,267 | 14,337 | 11,824 | 9,730 | 10,504 | 8,621 | 3,814 | 3,151 |
+| pieces under attack in one pass | 15,762 | 14,391 | 11,041 | 9,612 | 9,822 | 8,514 | 3,563 | 3,111 |
+| squares round the king in one pass | 15,791 | 13,981 | 11,053 | 8,783 | 9,836 | 7,769 | 3,569 | 2,850 |
+| repetitions, `pseudo_legal`, the memo | 15,702 | 13,798 | 11,024 | 8,734 | 9,805 | 7,722 | 3,556 | 2,830 |
+| together | -4.8 % | -4.9 % | -7.8 % | -10.9 % | -7.5 % | -10.9 % | -7.6 % | -10.6 % |
+
+The first pass costs the 68000 0.4 % in end games, where the side to move has few pieces to ask about, and the second costs 0.1 to 0.2 % in middle games, where
+the enemy has too many men for it. The 68020 to 68040 gain more from the two passes because their sets asked the C for each king move and had
+the loop over the pieces in C. On an x86 processor of today neither pass changes the speed of the C.
+
+Looked at and not written: `tt_probe`, `tt_store` and the sort of the quiet moves. From the compiler's code and the profile each would gain 0.2 % at most;
+that is an estimate, not a measurement.
+
+## The step after that: the search by hand on the 68000 (26 Dec 2026)
+
+The same 60 positions, options and model; the 68000 alone. Every row searches the same tree, with the same moves and scores.
+
+| Step | middle | end | program, bytes |
+|---|---|---|---|
+| before | 15,702 | 13,798 | 179,086 |
+| `prune_quiets` | 15,538 | 13,654 | 179,118 |
+| hopeless quiet moves left out before the test and the scores; the null-window nodes in assembly | 14,438 | 12,037 | 183,578 |
+| the open nodes below the root too | 13,999 | 11,755 | 182,194 |
+| the network's usual case straight through | 13,891 | 11,701 | 182,426 |
+| quiet moves made, tested and scored in one pass | 13,660 | 11,551 | 183,938 |
+| evasions from the squares that end the check | 13,510 | 11,395 | 185,026 |
+| a shorter way to the pawns in the pass for attacked men | 13,497 | 11,389 | 185,026 |
+| together | -14.0 % | -17.5 % | +5,940 |
+
+The profile is flat after this. The network takes 32 % in middle games, three quarters of it the output, 128 products read from a table; the capture generator 10 %,
+make and unmake 12 %. The 68020 to 68040 sets have none of the new routines; there only the first half of the second row, in C, applies, and it was not measured.

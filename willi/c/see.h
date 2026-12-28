@@ -12,18 +12,28 @@ int least_attacker(const Board *b, int s, int by);
 int see(Board *b, u32 m);
 int see_ge(Board *b, u32 m, int t);    /* see(b, m) >= t, decided early */
 /*
- * en_prise(): the C (en_prise_c) or, on the NeXT built with ASM68K, the hand-written 68040
- * routine of m68k/enprise.s. With ASM68K_CHECK as well, en_prise() runs both
- * on every call and aborts on a difference: the equivalence test of the routine.
+ * A piece is en prise if an enemy worth less attacks it, or any enemy and no man of ours defends it: a screen, no exchange.
+ * pieces_en_prise(): the squares of the knights, bishops, rooks and queens of side us that are, in the order of the piece
+ * list, their count returned; best_en_prise(): the value of the most valuable one, or 0. The C or, with ASM68K, the
+ * routines of m68k/<set>/enprise.s; with EN_PRISE_CHECK or ASM68K_CHECK each answer is compared with en_prise_c(), which
+ * asks the same of one piece in the plain way.
  */
 int en_prise_c(Board *b, int s);
-#if defined(ASM68K_ENPRISE) && !defined(ASM68K_CHECK)
-int en_prise_68k(Board *b, int s);
-#define en_prise en_prise_68k
-#elif defined(ASM68K_ENPRISE) && defined(ASM68K_CHECK)
-int en_prise(Board *b, int s);
+int pieces_en_prise_c(Board *b, int us, int *squares);
+int best_en_prise_c(Board *b, int us);
+#ifdef ASM68K_ENPRISE
+int pieces_en_prise_68k(Board *b, int us, int *squares);
+int best_en_prise_68k(Board *b, int us);
+#endif
+#if defined(EN_PRISE_CHECK) || (defined(ASM68K_CHECK) && defined(ASM68K_ENPRISE))
+int pieces_en_prise(Board *b, int us, int *squares);
+int best_en_prise(Board *b, int us);
+#elif defined(ASM68K_ENPRISE)
+#define pieces_en_prise pieces_en_prise_68k
+#define best_en_prise best_en_prise_68k
 #else
-#define en_prise en_prise_c
+#define pieces_en_prise pieces_en_prise_c
+#define best_en_prise best_en_prise_c
 #endif
 int threatens(const Board *b, int s);
 #if defined(ASM68K_SEEGE) && !defined(ASM68K_CHECK)
