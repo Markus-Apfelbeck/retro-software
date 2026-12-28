@@ -36,6 +36,7 @@
 #   t100r2   t100r2.bin  MACH 3, XV 4, FTTOB 1: the engine of CalcSim Chess T100 2026.1 and its revision 2, for its signature
 #   t100     t100.bin    MACH 3, XV 4, FTTOB 1, FTTE 1: core.bin's engine with the cure of calcsim #4710, for the Toshiba T100
 #                        and Pasopia PA7010 (CalcSim Chess T100 2026.1 revision 3), 0100h-3FFFh
+#   t100p    t100p.bin   t100 with FPVS 3 and FRSTP 1: later root moves by a null window, a stop inside the second search plays that move
 #   msxiv    msxiv.bin   MACH 0, XV 5, FRTB 1: Xaver IV for the MSX (CalcSim Chess MSX 2026.8); its table sets (msxiv.img,
 #                        TABLES.BIN) go through ENG_DATA, from a 128 KB mapper up (FSEGB; with -DFSEGB=0 from 256 KB)
 #   msxivs   msxivs.bin  MACH 0, XV 5, FRTB 1 and the speed steps (MSXSPEED below): Xaver IV's moves, scores and nodes in fewer
@@ -140,6 +141,7 @@ profile zx128n.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1 $SPEED -DFTHM=1 -DFZKP=0 -D
 profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst
+profile t100p.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 -DFPVS=3 -DFRSTP=1 --lst=../build/t100p.lst
 profile msxiv.bin -DXV=5 -DFRTB=1 --lst=../build/msxiv.lst
 profile msxivs.bin -DXV=5 -DFRTB=1 $MSXSPEED --lst=../build/msxivs.lst
 profile msxn.bin -DMACH=0 -DXV=5 $MSXSPEED -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41 --lst=../build/msxn.lst

@@ -8,12 +8,12 @@ V=$(cat VERSION)
 E=../../xaver/engine/build
 mkdir -p build src/gen
 rm -f build/calcsim-chess-t100-*        # no image of an earlier build beside the symbols of a later one
-[ "${1:-}" = fast ] && [ -f "$E/t100.bin" ] || sh ../../xaver/build.sh
-cp "$E/t100.bin" build/engine.bin
+[ "${1:-}" = fast ] && [ -f "$E/t100p.bin" ] || sh ../../xaver/build.sh
+cp "$E/t100p.bin" build/engine.bin
 python3 tools/pieces.py src/gen/pieces.inc > /dev/null
 python3 tools/strings.py src/gen
 printf 'VERSION EQU "%s"\n' "$V" | sed 's/^VERSION EQU/        DEFINE  VERSION/' > src/gen/version.inc
-awk '/^(API_TAB|QSTG|TSTART): EQU/ { sub(/:/, "", $1); printf "%-9s EQU %s\n", $1, $3 }' "$E/t100.sym" > src/gen/engine.inc
+awk '/^(API_TAB|QSTG|TSTART): EQU/ { sub(/:/, "", $1); printf "%-9s EQU %s\n", $1, $3 }' "$E/t100p.sym" > src/gen/engine.inc
 # sjasmplus writes its output even when a later pass reports errors: nothing is kept unless the log ends in "Errors: 0"
 asm() {
     rm -f "build/$2"
@@ -24,5 +24,4 @@ asm() {
 asm boot boot.bin
 asm stage stage.bin
 asm main program.bin
-# revision 2 (20 Dec 2026), revision 3 (the engine's empty slots, calcsim #4710); the program still names itself 2026.1
-python3 tools/mkdisk.py build src/gen "$V" "build/calcsim-chess-t100-$V-r3"
+python3 tools/mkdisk.py build src/gen "$V" "build/calcsim-chess-t100-$V"

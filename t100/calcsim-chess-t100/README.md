@@ -1,13 +1,13 @@
-# CalcSim Chess T100 – 2026.1 revision 3
+# CalcSim Chess T100 – 2026.2
 
 A chess program for the **Toshiba T100** and the **Toshiba Pasopia PA7010**, on one self-starting 5.25-inch disk for both
-machines. The engine is **Xaver III.1**, the engine of CalcSim Chess MSX 2026.6
-revision 2, assembled for these machines from the same source (`../../xaver/engine`). What differs is where the opening book
-and the table lie. The program around it was written for this hardware: a board in eight colours from the video memory,
+machines. The engine is **Xaver III.2**: Xaver III.1, the engine of CalcSim Chess MSX 2026.6 revision 2, with two changes in the
+search of the first move (see *Playing strength*), assembled for these machines from the same source (`../../xaver/engine`). The opening
+book and the table lie elsewhere than on the MSX. The program around it was written for this hardware: a board in eight colours from the video memory,
 the keyboard read from its matrix, the clocks on the Z80 CTC, games on the program's own disk.
 
 - **Machine:** a Toshiba T100 or Pasopia PA7010 with 64 KB of RAM, a disk drive as drive 1 and a colour monitor of 80 columns.
-- **Images:** `../images/calcsim-chess-t100-2026.1-r3.d88.bin` (D88, the form emulators load) and `.imd` (ImageDisk, the form that tools
+- **Images:** `../images/calcsim-chess-t100-2026.2.d88.bin` (D88, the form emulators load) and `.imd` (ImageDisk, the form that tools
   for real disks write); `sh build.sh` makes the same files in `build/`.
 - **Licence:** MIT (`LICENSE`), with the MicroChess reference Copyright 1976 Peter Jennings; `NOTICE` lists the parts.
 
@@ -22,7 +22,7 @@ the keyboard read from its matrix, the clocks on the Z80 CTC, games on the progr
 **In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/t100-rust?software=t100.software.calcsim-chess-t100-2026&do=start) opens the
 T100 with the disk in drive 1 and switches it on.
 
-**On the machine:** write `calcsim-chess-t100-2026.1-r3.imd` to a double-sided double-density 5.25-inch disk, for example with a
+**On the machine:** write `calcsim-chess-t100-2026.2.imd` to a double-sided double-density 5.25-inch disk, for example with a
 Greaseweazle, put it into drive 1 and switch the machine on (or press RESET). The loading screen shows its progress; then choose the language
 and the board style. You play White against the computer at 10 seconds a move on average; **PF8** shows all keys.
 
@@ -78,7 +78,8 @@ length of the record. Resigning and draw offers are not in the program; PF7 star
 
 The program writes **only when you press W** and only to the track of the chosen place (cylinders 7 to 11) of its own disk. It reads the disk's
 label first, asks before it replaces a game, looks at the disk again before every record it writes, and reads the written game back.
-Settings are not stored. **Never change the disk while the program writes:** if the disk is out of the drive for less than 0.2 seconds while
+Settings are not stored. Games written by 2026.1 revision 3 can be loaded, also from its own disk.
+**Never change the disk while the program writes:** if the disk is out of the drive for less than 0.2 seconds while
 the drive waits for a sector, one record can land on the other disk (measured in the project's emulator; the real drive was not measured).
 If a place can be read but not written, its old game is lost; the program then says "Disk error" and the running game goes on.
 A **write-protected disk works**: everything but W is as usual, and W answers "Write-protected". Without the disk in the drive
@@ -94,15 +95,33 @@ was set by benchmark times of real T100s; the Pasopia's timing has not been meas
 
 | What | Result |
 |---|---|
-| positions a second, five test positions, clock and panel running | 271 |
+| positions a second, five test positions, clock and panel running | 264 |
 | the 65 interrupts a second (clock, keyboard) during a search | 1.1 % of the processor |
 | the same while the program waits for a key | 7.2 % (the whole keyboard is read) |
-| 1, 2, 5, 10 s average, 24 moves each from one opening | 1.06, 2.09, 5.17, 9.97 s a move; the longest 2.1, 4.2, 10.2, 20.1 s |
-| 5 and 10 s fixed, 6 moves each | 5.14 and 10.1 s |
+| 1, 2, 5, 10 s average, 24 moves each from one opening | 1.06, 2.05, 5.17, 9.85 s a move; the longest 1.3, 4.2, 8.2, 20.1 s |
+| 5 and 10 s fixed, 6 moves each | 5.08 and 10.2 s |
 | from the last key of a move to the finished screen | 0.17 s (160 x 200), 0.15 s (160 x 100) |
 | the whole board, after a turn or for a new game | 1.5 s (160 x 200), 0.9 s (160 x 100) |
 
-No playing strength is claimed: it has not been measured. At 10 s a move the program searches about 2,700 positions a move.
+## Playing strength
+
+The project's own engine against its own engine: this version's against that of the released 2026.1 revision 3, in the project's emulator at 10 s a
+move on average, without the opening book, 2,000 start lines with both colours, fixed length, registered before the first game:
+
+| Games | Score | Elo, 95 % |
+|---|---|---|
+| 3,998 (+1,735 =738 -1,525) | 52.63 % | +18.3 [+9.2, +27.4] |
+
+- **What changed:** after the first move, each move of the position on the board is first searched only for whether it is better than the best one so
+  far (a null window). If the time runs out while such a move is searched a second time, the program plays it; the first search has already
+  shown that it is better.
+- One pair of games was left out, by the registered rule, because one of its games reached 400 half-moves; it had ended 1 to 1. An independent rules
+  check replayed all games without a mismatch. The new engine used 0.26 % less time a move.
+- In a C model of the engine on the program's own clock the change also gained at shorter times: +25.1 [+18.6, +31.6] at 1 s, +14.6 [+8.1, +21.1] at 2 s
+  (4,000 pairs of games each).
+- Nothing is claimed about other programs. Not measured: other opponents, other levels on the assembled engine, a real machine.
+
+At 10 s a move the program searches about 2,640 positions a move.
 
 ## Differences from CalcSim Chess MSX 2026.6 revision 2
 
