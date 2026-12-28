@@ -64,6 +64,35 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         ld      de,ZK
         ENDIF
         ld      bc,(MFROM)              ; C = from, B = to
+        IF FKEY1
+        ld      a,ixh                   ; the mover's row in KT: H = its page, C and B = from and to in it
+        add     a,a
+        add     a,LOW KRT
+        ld      l,a
+        ld      h,HIGH KRT
+        ld      a,(hl)
+        inc     l
+        ld      h,(hl)
+        ld      l,a
+        or      c
+        ld      c,a
+        ld      a,l
+        or      b
+        ld      b,a
+        ZMV     0, ZSIDE0
+        inc     c
+        inc     b
+        inc     e
+        ZMV     1, ZSIDE1
+        inc     c
+        inc     b
+        inc     e
+        ZMV     2, ZSIDE2
+        inc     c
+        inc     b
+        inc     e
+        ZMV     3, ZSIDE3
+        ELSE
         ld      a,ixh
         add     a,VTH
         ld      h,a
@@ -84,6 +113,7 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         res     3,c
         res     3,b
         ZMV     2, ZSIDE2
+        ENDIF
         ld      a,iyh                   ; the victim leaves its square
         or      a
         jr      z,.zk1
@@ -93,7 +123,7 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         call    ZKX
 .zk1:   ld      a,ixl
         and     47h
-        jr      z,.zk2
+        JOFT    z,.zk2
         ld      a,(MTO)                 ; a promotion: not the pawn on 'to', the new piece (castling: the king, twice)
         ld      l,a
         push    hl
@@ -228,13 +258,13 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         ENDIF
         ld      a,0CCh                  ; the en passant square
         bit     5,l
-        jr      z,.mk8
+        JOFT    z,.mk8
         ld      a,c                     ; double step: the square passed
         add     a,b
         rra
 .mk8:   ld      hl,EPSQ
         cp      (hl)
-        jr      z,.mk8b
+        JOFT    z,.mk8b
         ld      d,(hl)                  ; B2: changed: the old and the new
         ld      (hl),a                  ; square's keys
         IF FMKV
@@ -300,20 +330,52 @@ MAKEQ:  call    MKCORE
 .q1:    ld      (EPSQ),a
         ld      a,(CASTL)               ; castling rights: the masks of the
         or      a                       ; squares left and entered
+        IF FTUN && MACH = 2
+        jr      z,MAKE.mk9
+        ELSE
         jp      z,MAKE.mk9
+        ENDIF
         ld      h,CRMH
         ld      l,c
         and     (hl)
         ld      l,b
         and     (hl)
         ld      (CASTL),a
+        IF FTUN && MACH = 2
+        jr      MAKE.mk9
+        ELSE
         jp      MAKE.mk9
+        ENDIF
 
         IF FZMV
 ;------------------------------------------------------------------------------
 ; ZKX (FZMV): ZK ^= the term of piece A on square L (what ZT adds up in registers, here in memory). Clobbers A, DE, HL.
 ; Captures, promotions and castling take it, and the key from scratch.
 ;------------------------------------------------------------------------------
+        IF FKEY1
+ZKX:    add     a,a
+        add     a,LOW KRT
+        ld      e,l
+        ld      l,a
+        ld      h,HIGH KRT
+        ld      a,(hl)
+        inc     l
+        ld      h,(hl)                  ; H = the page of the piece's row
+        or      e
+        ld      l,a
+        ld      de,ZK
+        DUP     3
+        ld      a,(de)
+        xor     (hl)
+        ld      (de),a
+        inc     e
+        inc     l
+        EDUP
+        ld      a,(de)
+        xor     (hl)
+        ld      (de),a
+        ret
+        ELSE
 ZKX:    add     a,VTH
         ld      h,a
         ld      de,ZK
@@ -340,6 +402,7 @@ ZKX:    add     a,VTH
         xor     (hl)
         ld      (de),a
         ret
+        ENDIF
         ENDIF
 
         IF FZKP
@@ -386,7 +449,11 @@ ZKCPY:  ldi
 MAKE1:  call    MKCORE
         ld      a,(HMC)
         cp      3
+        IF FTUN && MACH = 2
+        jr      c,MAKEQ + 3             ; (past MAKEQ's and MAKE's CALL MKCORE)
+        ELSE
         jp      c,MAKEQ + 3             ; (past MAKEQ's and MAKE's CALL MKCORE)
+        ENDIF
         jp      MAKE + 3
         ENDIF
 
@@ -450,7 +517,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         jp      .mk6
         ASSERT  FPST && !FPBB
         ELSE
-        jr      .mkb
+        JOFT    .mkb
         ENDIF
 .vc:    inc     h                       ; a capture: the mover's slot for the victim's, whose place is struck off
         ld      e,(hl)
@@ -614,6 +681,17 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         add     a,LOW NWORTH
         ld      l,a
         ld      h,HIGH NWORTH
+        IF NMAT
+        ld      e,(hl)                  ; both the value and the men's worth
+        inc     l
+        ld      d,(hl)
+        ld      hl,(VAL)
+        add     hl,de
+        ld      (VAL),hl
+        ld      hl,(MATV)
+        add     hl,de
+        ld      (MATV),hl
+        ELSE
         ld      a,(VAL)
         add     a,(hl)
         ld      (VAL),a
@@ -621,6 +699,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      a,(VAL + 1)
         adc     a,(hl)
         ld      (VAL + 1),a
+        ENDIF
         ENDIF
         ELSE
         IF FVD8
@@ -670,7 +749,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      hl,HMC
         jr      z,.mk5p
         inc     (hl)
-        jr      .mk6
+        JOFT    .mk6
 .mk5p:  ld      (hl),a
         IF FPP
         IF FPST
@@ -692,7 +771,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         IF FNET
         ld      a,ixl
         and     7
-        jr      z,.v17
+        JOFT    z,.v17
         or      PHWL                    ; a promotion: the phase gains the new piece's weight
         ld      l,a
         ld      h,PHWH
@@ -702,6 +781,17 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         IF FNET = 2
         ld      a,HIGH VASK             ; the network is asked next
         ld      (VAL + 1),a
+        IF NMAT
+        ld      a,ixh                   ; the pawn leaves, the new man comes
+        call    MATCHG
+        ld      a,ixl
+        and     7
+        ld      l,a
+        ld      a,ixh
+        and     8
+        or      l
+        call    MATCH2
+        ENDIF
         ENDIF
 .v17:   ld      a,ixl
         ld      l,a                     ; L = the flag
@@ -1086,7 +1176,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ENDIF
         ENDIF
 
-        IF FVD8
+        IF FVD8 && (!FNOD || MACH != 2)
 ; VTSUB, VTADD: DE less, plus the 16-bit table value at HL (low byte; the high one 8 further). Clobber A, L.
 VTSUB:  ld      a,e
         sub     (hl)
@@ -1222,7 +1312,12 @@ UNMAKE:
         ld      (CASTL),hl
         ELSE
         exx                             ; the copy in the alternate set
+        IF FCEL
+        ld      hl,0
+.undop:
+        ELSE
         ld      hl,(UNDOP)
+        ENDIF
         ld      de,CASTL                ; the state and the victim back
         REPT    UNDLEN
         ldi
@@ -1239,7 +1334,7 @@ UNMAKE:
         ld      (hl),0
         IF FFLG
         and     47h                     ; FFLG: neither a castling nor a promotion
-        jr      z,.um0
+        JOFT    z,.um0
         and     7
         jr      z,.uca
         ELSE
@@ -1252,6 +1347,17 @@ UNMAKE:
         ld      l,a                     ; comes back into them
         ld      h,EPCNH
         dec     (hl)
+        IF NMAT
+        ld      a,d                     ; the men's worth as before
+        call    MATCHG
+        ld      a,d
+        and     8
+        or      1
+        call    MATCH2
+        ld      a,d
+        or      EPCNL
+        ld      h,EPCNH
+        ENDIF
         and     0F8h
         or      1
         ld      l,a
@@ -1284,6 +1390,10 @@ UNMAKE:
         ld      l,a                     ; (H and L are set again at .um2)
         ld      h,EPCNH
         inc     (hl)
+        IF NMAT
+        ld      a,d
+        call    MATCH2
+        ENDIF
         ENDIF
         ld      a,b                     ; the victim returns: to 'to', or for
         bit     7,e                     ; e.p. to the target's file on the
@@ -1546,10 +1656,14 @@ EVAL:   ld      a,(PHASE)
         ENDIF
         ENDIF
         IF FNET
+        IF FCEL
+EVNET:  ld      a,0
+        ELSE
 EVNET:  ld      a,(ENDG)                ; DE = the network's value for White; the mop-up stays beside it: without it the
+        ENDIF
         cp      80h                     ; network's games of K + Q and K + R v K end in fifty-move draws
         call    z,MUEV
-        jr      EVHM
+        JOFT    EVHM
         ELSE
 EVAL:
         IF FKEV
@@ -1729,10 +1843,11 @@ EVSGN:  ld      a,(STM)
         or      a
         jp      nz,KPKEV
         ENDIF
-        ld      hl,8000h
+EVSGT:  ld      hl,8000h + TEMPO
         add     hl,de
         ret
 ; ADDSX - DE += A, sign-extended (H and L kept; clobbers AF, B)
+        IF !FNOD || MACH != 2
 ADDSX:  ld      b,a
         add     a,e
         ld      e,a
@@ -1744,6 +1859,7 @@ ADDSX:  ld      b,a
         ret     p
         dec     d
         ret
+        ENDIF
 ; NEGDE: DE = -DE (two's complement).
 NEGDE:  xor     a
         sub     e
@@ -2734,7 +2850,7 @@ MUBON:  ld      c,a                     ; C = the weak king
         jr      nc,.c1
         inc     h
 .c1:    ld      a,(hl)                  ; EPK1 x the centre distance
-        push    af
+MUBONN: push    af                      ; (KBNB comes in here: C = the weak king)
         ld      a,b                     ; the kings' file difference
         and     7
         ld      l,a

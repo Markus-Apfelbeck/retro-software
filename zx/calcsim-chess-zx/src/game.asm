@@ -204,9 +204,18 @@ DRAWSQ: ld      (DSQ),a
         ld      b,a
         and     7
         dec     a                       ; type - 1
+        IF STCLK
+        cp      4
+        jr      c,.p3
+        dec     a                       ; (no type 4: no gap)
+.p3:    bit     3,b
+        jr      z,.p1
+        add     a,6                     ; black: the second set
+        ELSE
         bit     3,b
         jr      z,.p1
         add     a,7                     ; black: the second set
+        ENDIF
 .p1:    ld      l,a                     ; x 32
         ld      h,0
         add     hl,hl
@@ -278,7 +287,7 @@ DRAWPAN:
 .w1:    ld      bc,6 * 256 + PANCOL
         ld      e,C_TEXT
         call    PRLINE
-        jp      DRAWLIST
+        JNEAR   DRAWLIST
 
 ; DRAWLIST: the last ten plies (one a line, "12. Nb1-c3", "12...Nb8-c6"). Clobbers all registers.
 DRAWLIST:
@@ -338,7 +347,7 @@ PLYLINE:
         ld      hl,T_DOTB
 .n2:    call    STRCPY
         pop     hl
-        jp      MVTXT
+        JNEAR   MVTXT
 
 ; NUM3: HL (0-999) as three characters, right-aligned, at DE. Clobbers AF, BC, HL.
 NUM3:   ld      bc,100
@@ -709,10 +718,22 @@ CLKSET: ld      a,(OVER)
 ; countdown is the time left over the moves to the control plus one (40/x), or
 ; over 30 (G/x), at least one second.
 ;------------------------------------------------------------------------------
+; CAPK: 0: off; else the ticks a move costs beside its search (AVL)
+        IFNDEF CAPK
+        DEFINE CAPK 0
+        ENDIF
+; GCLK 1: the levels by the game keep time for every move the record can still take (GBUDG); 0: as released
+        IFNDEF GCLK
+        DEFINE GCLK 0
+        ENDIF
+        IFNDEF GFLOOR
+        DEFINE GFLOOR 2                 ; ticks (1/50 s)
+        ENDIF
 L_SECS    EQU 0
 L_INF     EQU 1
 L_TOURN   EQU 2
 L_GAME    EQU 3
+        IF !NET48                       ; (NET48: textholes.asm)
 LEVTAB: DB      "AVG10", L_SECS : DW 10
         DB      "AVG30", L_SECS : DW 30
         DB      "AVG60", L_SECS : DW 60
@@ -724,9 +745,26 @@ LEVTAB: DB      "AVG10", L_SECS : DW 10
         DB      "G/10 ", L_GAME : DW 600
         DB      "G/5  ", L_GAME : DW 300
         DB      "AVG5S", L_SECS : DW 5
+        ENDIF
 NLEV    EQU     11
 
 ; LEVREC: HL = the level's record (name 5, type, seconds). Clobbers AF, DE.
+        IF NET48
+LEVREC: ld      a,(LEVEL)               ; the records lie two to a page of the weights, at 80h and F8h
+        srl     a
+        ld      e,a
+        ld      d,0
+        ld      hl,LEVPG
+        add     hl,de
+        ld      h,(hl)
+        ld      a,(LEVEL)               ; (the addition has taken the carry of the shift)
+        rra
+        ld      l,80h
+        ret     nc
+        ld      l,0F8h
+        ret
+LEVPG:  DB      0C9h, 0CCh, 0F2h, 0F5h, 64h, 67h
+        ELSE
 LEVREC: ld      a,(LEVEL)
         ld      l,a
         ld      h,0
@@ -736,6 +774,7 @@ LEVREC: ld      a,(LEVEL)
         ld      de,LEVTAB
         add     hl,de
         ret
+        ENDIF
 LEVNAME EQU     LEVREC
 ; LEVTYPE: A = the type, HL = the seconds. Clobbers DE.
 LEVTYPE:
@@ -756,6 +795,9 @@ RESETCLK:
         ld      hl,0
         ld      (BANK),hl
         ld      (ASLK),hl
+        IF STCLK
+        ld      (STATE),hl
+        ENDIF
         call    LEVTYPE
         cp      L_TOURN
         jr      nc,.r1
@@ -820,6 +862,43 @@ MOD8:   ld      d,0
         ld      a,l
         ret
 
+        IF GCLK
+; GBUDG: HL = the seconds left in a level by the game: HL = the engine's ticks, A = 0. A search ends some ticks after its
+; limit, and a floor of one second a move ran out of time in long games (calcsim #5487). A move of the least time costs
+; .47 s on the clock (.29 s of it the search), so 1/2 s is kept back for every move that the record (MAXPL half-moves) can
+; still take, and a move gets GFLOOR ticks and 1/31 of what is free:
+; ticks = 13/8 x (left - (MAXPL - NPL) / 4) + GFLOOR, at most 5,700. Clobbers BC, DE.
+GBUDG:  ex      de,hl
+        ld      hl,MAXPL
+        ld      bc,(NPL)
+        or      a
+        sbc     hl,bc
+        ld      b,2
+        call    SRHL                    ; the seconds kept back
+        ex      de,hl
+        or      a
+        sbc     hl,de
+        jr      nc,.g1
+        ld      hl,0                    ; nothing free: the floor alone
+.g1:    ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,de
+        add     hl,hl
+        add     hl,hl
+        add     hl,de                   ; x 13
+        ld      b,3
+        call    SRHL
+        ld      de,GFLOOR
+        add     hl,de
+        xor     a
+        ret
+; SRHL: HL shifted right B times
+SRHL:   srl     h
+        rr      l
+        djnz    SRHL
+        ret
+        ENDIF
 ; BUDGET: HL = the engine's ticks for this move, A = ENG_THINK's flags. Clobbers all registers.
 BUDGET: call    LEVTYPE
         cp      L_INF
@@ -828,8 +907,8 @@ BUDGET: call    LEVTYPE
         ret
 .b1:    or      a
         jr      nz,.b1t
-        call    SECS50                  ; an AVG level: its average in ticks, to the manager
-        jp      AVGLIM
+        call    AVGA                    ; an AVG level: its average in ticks, to the manager
+        JNEAR   AVGLIM
 .b1t:
         push    af
         ld      a,(ENGSIDE)             ; the time left on the engine's clock
@@ -838,9 +917,14 @@ BUDGET: call    LEVTYPE
         jr      z,.b2
         ld      hl,(CLKB)
 .b2:    pop     af
+        IF GCLK
+        cp      L_GAME
+        jr      z,GBUDG
+        ELSE
         ld      e,30                    ; G/x: a thirtieth
         cp      L_GAME
         jr      z,.b4
+        ENDIF
         push    hl                      ; 40/x: over the moves to the control + 1
         ld      hl,(NPL)
         srl     h
@@ -897,6 +981,61 @@ SECS50: add     hl,hl                   ; ticks = seconds x 50 = x 2 + x 16 + x 
 ; time a move may take beyond what earlier moves left. The checks: self-play on the 48K model (SPRT zxavg).
 ; AVGLIM: HL = A (ticks) -> HL = the hard limit, BC = the soft limit, A = ENG_THINK's flags (4: the soft stop).
 ; Clobbers DE.
+        IF STCLK
+AVGLIM: ld      (AVT),hl
+        ld      de,(BANK)
+        ld      b,3
+.a0:    sra     d
+        rr      e
+        djnz    .a0
+        add     hl,de                   ; S = A + BANK / 8 (signed)
+        push    hl
+        call    QUART                   ; 3/8 A = A/4 + A/8
+        ld      d,h
+        ld      e,l
+        srl     h
+        rr      l
+        add     hl,de
+        ex      de,hl                   ; DE = the low bound
+        pop     hl
+        call    SLT
+        jr      nc,.a1
+        ex      de,hl                   ; S below it: S = 3/8 A
+.a1:    push    hl
+        ld      hl,(AVT)                ; 13/8 A = A + A/2 + A/8
+        ld      d,h
+        ld      e,l
+        call    HALF
+        add     hl,de
+        call    HALF2
+        add     hl,de
+        ex      de,hl                   ; DE = the high bound
+        pop     hl
+        call    SLT
+        jr      c,.a2
+        ex      de,hl                   ; S above it: S = 13/8 A
+.a2:    ld      a,(STATE)               ; a decided game, two moves long: S = A/4
+        and     0Fh
+        cp      5
+        jr      z,.a5
+        cp      10
+        jr      nz,.a6
+.a5:    ld      a,(EPCN + 1)            ; and a pawn on the board: without one the lone king is not driven home in a quarter of the time
+        ld      d,a
+        ld      a,(EPCN + 9)
+        or      d
+        call    nz,QUART
+.a6:
+        ld      b,h
+        ld      c,l                     ; BC = S
+        add     hl,hl                   ; 9/4 S = 2 S + S/4
+        ld      d,b
+        ld      e,c
+        call    HALF2
+        add     hl,de
+        ex      de,hl
+        ld      hl,(AVT)                ; min(2 A, 9/4 S)
+        ELSE
 AVGLIM: ld      (AVT),hl
         ld      de,(BANK)
         sra     d
@@ -953,6 +1092,7 @@ AVGLIM: ld      (AVT),hl
         add     hl,de
         ex      de,hl
         ld      hl,(AVT)                ; min(2 A, 9/4 S)
+        ENDIF
         add     hl,hl
         call    UMIN
         push    hl
@@ -981,7 +1121,7 @@ AVGAFT: call    LEVTYPE
         ld      a,(RESB + R_KIND)
         or      a
         ret     nz                      ; a book or only move: no accounts
-        call    SECS50
+        call    AVGA
         ld      (AVT),hl
         ld      de,(RESB + R_TICKS)
         ld      hl,(BANK)
@@ -1005,12 +1145,65 @@ AVGAFT: call    LEVTYPE
         jr      c,.f2
         ex      de,hl
 .f2:    ld      (ASLK),hl
+        IF !STCLK
         ret
-; AVL: DE = L = A + A/16 (A in AVT). Clobbers AF.
+        ENDIF
+        IF STCLK
+; The state of the game. After two searched moves in a row whose own value is -500 centipawns or less, or 700 or more, the
+; soft limit is a quarter of the average (AVGLIM) while a pawn is on the board, until a value lies between; the average is 3.5 % larger for it (AVGA).
+; The rule is that of CalcSim Chess C64; the two numbers come from games of the engine's C model.
+; JUDGE (AVGAFT runs into it): STATE's low bits = the last two values, two bits each: 1 won, 2 lost, 0 between. Clobbers AF, DE, HL.
+JUDGE:  ld      hl,(RESB + R_SCORE)     ; the engine's view, biased by 8000h
+        ld      de,8000h + 700
+        xor     a
+        sbc     hl,de
+        jr      nc,.won
+        ld      de,700 + 499
+        add     hl,de                   ; CY: above -500
+        jr      c,.set
+        inc     a
+.won:   inc     a
+.set:   ld      hl,STATE
+        sla     (hl)
+        sla     (hl)
+        or      (hl)
+        ld      (hl),a
+        ret
+; QUART: HL = A/4 (A in AVT). Clobbers F.
+QUART:  ld      hl,(AVT)
+        srl     h
+        rr      l
+        srl     h
+        rr      l
+        ret
+; HALF2: DE = DE / 4; HALF: DE = DE / 2. Clobber F.
+HALF2:  call    HALF
+HALF:   srl     d
+        rr      e
+        ret
+; AVGA: HL = seconds -> HL = the average in ticks, seconds x 51 3/4; A = 0. Clobbers BC, DE.
+AVGA:   push    hl
+        call    SECS50
+        pop     de
+        add     hl,de
+        add     hl,de
+        srl     e                       ; (no AVG level is above 255 seconds)
+        srl     e
+        sbc     hl,de
+        ret
+        ELSE
+AVGA    EQU     SECS50
+        ENDIF
+; AVL: DE = L (A in AVT), the time a move adds to what the later ones may take: A + A/16; with CAPK, 35/32 A - CAPK. No game's mean may pass 17/15 of
+; the level on the match clock, and that clock also counts what lies outside the search, CAPK ticks a move as measured. Clobbers AF.
 AVL:    push    hl
         ld      hl,(AVT)
         ld      d,h
         ld      e,l
+        IF STCLK
+        call    HALF2
+        call    HALF2
+        ELSE
         srl     d
         rr      e
         srl     d
@@ -1019,7 +1212,15 @@ AVL:    push    hl
         rr      e
         srl     d
         rr      e
+        ENDIF
         add     hl,de
+        IF CAPK
+        srl     d
+        rr      e
+        add     hl,de                   ; A + A/16 + A/32: the cap, 17/15 of the level's seconds
+        ld      de,-CAPK
+        add     hl,de                   ; less what a move costs beside its search
+        ENDIF
         ex      de,hl
         pop     hl
         ret
@@ -1090,7 +1291,7 @@ COMPMV: call    KFLUSH
         IF MODEL128
         call    BEEP                    ; the engine has moved: a short tone
         ENDIF
-        jp      SHOWSTAT
+        JNEAR   SHOWSTAT
 
 ; CBTHINK - the engine's iteration callback (IX = the result block; interrupts on, the engine's
 ; stack): "Thinking  depth 5  e2e4". Keeps nothing it need not: APIIT saves the main registers
@@ -1118,7 +1319,7 @@ CBTHINK:
         xor     a
         ld      (de),a
         ld      hl,MSGBUF
-        jp      SETSTAT
+        JNEAR   SETSTAT
 
 ;------------------------------------------------------------------------------
 ; The status line (row 19, to column 30; 31 is the spinner's) and the input line (row 20)
@@ -1296,7 +1497,7 @@ NEWGAME:
         IF MODEL128
         call    STRIPCLR
         ENDIF
-        jp      REDRAW
+        JNEAR   REDRAW
 
 ; MARKSOFF: no last move, cursor, taken square or hint. Clobbers AF.
 MARKSOFF:
@@ -1351,7 +1552,7 @@ HANDLE: or      a
         call    CLKSET
         jp      SHOWSTAT
 .k0:    cp      K_ENTER
-        jp      z,ONENTER
+        JNEAR   z,ONENTER
         cp      K_DEL
         jr      z,.del
         cp      '0'                     ; 0 deletes too (Quirkafleeg's key)
@@ -1407,7 +1608,7 @@ ONENTER:
         jp      nz,EDITLINE
         ld      a,e
         cp      1
-        jp      z,COMMAND
+        JNEAR   z,COMMAND
         cp      4
         jr      c,.bad
         cp      6
@@ -1727,6 +1928,38 @@ CMD_I:  xor     a
         call    CLS
         ld      hl,HELPT
         ld      b,0
+        IF NET48
+; The key page lies in places of the weights nobody reads: the own king's on the files e to h (the views are mirrored), bytes C4h-C7h, CCh-CFh .. FCh-FEh
+; of a page; byte FFh is the next page (build.sh). FENBUF takes a line.
+.i1:    ld      de,FENBUF
+.k1:    ld      a,(hl)
+        cp      0FFh
+        jr      z,.i2
+        ld      (de),a
+        inc     de
+        ld      c,a
+        inc     l
+        set     2,l
+        ld      a,l
+        inc     a
+        jr      nz,.k2
+        ld      h,(hl)
+        ld      l,LOW HELPT
+.k2:    ld      a,c
+        or      a
+        jr      nz,.k1
+        push    hl
+        ld      hl,FENBUF
+        ld      c,a
+        ld      e,C_TITLE
+        cp      b
+        jr      z,.k3
+        ld      e,C_TEXT
+.k3:    call    PRATA
+        pop     hl
+        inc     b
+        jr      .i1
+        ELSE
 .i1:    ld      a,(hl)
         cp      0FFh
         jr      z,.i2
@@ -1749,6 +1982,7 @@ CMD_I:  xor     a
         call    ADDA
         inc     b
         jr      .i1
+        ENDIF
 .i2:    call    KFLUSH
         call    GETKEY
         jp      REDRAW

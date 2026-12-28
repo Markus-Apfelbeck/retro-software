@@ -20,10 +20,15 @@ Xaver, the Z80 chess engine: notice on its parts and their terms
    Michniewski's "Simplified Evaluation Function" values as published on the
    Chess Programming Wiki.
 
-4. The network of Xaver V NN32
+4. The networks of Xaver V
 
    engine/data/zx128-net32.zn is the project's own work, MIT. It was trained
    on positions from games of the project's engines, against each other and
    against other programs, labelled by Stockfish 19 (GPL-3.0) and Rebel 17,
    both run as black boxes over UCI. No code and no network of either is
    here, and neither was read.
+   engine/data/zx48-net16h.zn (ZX Spectrum 48K, 16 sums) comes from the
+   same work and the same two teachers; its output numbers were then fitted
+   in games of the engine's C model against itself. It was taught also on
+   positions and results of ranking games, among them games against
+   Quirkafleeg. No code, tape or network of Quirkafleeg was read or used.

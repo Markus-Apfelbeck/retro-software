@@ -23,6 +23,9 @@ OVN2S:
         IF FNET = 2
         MODULE  NX
         NXMEN
+        IF NZONES = 2
+        NXLISTR                         ; (xnetzz.asm, the parts below too)
+        ENDIF
         ENDMODULE
         ELSE
         DB      0
@@ -52,7 +55,11 @@ OVN5S:
         MUMATB
         IF FNET = 2
         MODULE  NX
+        IF NZONES = 2
+        NXKINGM
+        ELSE
         NXMOVE
+        ENDIF
         ENDMODULE
         ENDIF
 OVN5E:
@@ -71,6 +78,9 @@ OVN7E:
         OVN     ZB2 + 0B00h, VT + 900h
 OVN8S:
         NEVQ                            ; (netev.asm)
+        IF NZONES = 2
+        NEVAL
+        ENDIF
 OVN8E:
         ENT
         OVN     ZB2 + 800h, VT + 0A00h
@@ -81,7 +91,14 @@ OVN9E:
         OVN     ZB2 + 880h, VT + 0B00h
 OVN10S:
         NEVN
+        IF NZONES = 1
         NEVAL
+        ENDIF
+        IF NZONES = 2
+        MODULE  NX
+        NXMODES
+        ENDMODULE
+        ENDIF
 OVN10E:
         ENT
         IF NCACH
@@ -97,6 +114,23 @@ OVN12S:
 OVN12E:
         ENT
         ASSERT  $ <= ZB2 + 580h && OVN11E - OVN11S <= 128
+        IF NZONES = 2
+        IF FLATE                        ; (the rule's code is there; the part comes by way of bank 7, ncache.asm)
+        ORG     ZB2
+        ELSE
+        ORG     CODEEND                 ; (the file has room there alone)
+        DISP    VT + 0F00h
+OVN13S:
+        MODULE  NX
+        NXLIST
+        ENDMODULE
+OVN13E:
+        ENT
+        ENDIF
+OVNT:   OVNTAB                          ; (init1.asm; all this is read before ZINIT writes the castling's keys here)
+        DISPLAY "NZONES: ",/D,OVN13E - OVN13S," of 128 bytes, the file's free bytes end at ",/H,$
+        ASSERT  OVN13E - OVN13S <= 128 && $ <= ZCE4 + 4 * 33
+        ENDIF
         DISPLAY "NCACH: ",/D,OVN11E - OVN11S,", ",/D,OVN12E - OVN12S," bytes in bank 0"
         ENDIF
         DISPLAY "FNOV: ",/D,OVN8E - OVN8S,", ",/D,OVN9E - OVN9S,", ",/D,OVN10E - OVN10S," of 128 bytes"

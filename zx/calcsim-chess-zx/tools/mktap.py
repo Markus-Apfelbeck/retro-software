@@ -13,11 +13,12 @@ two parameters (program: the autostart line and the program's length; code: the 
 
 The 128K tape (build.sh's second tape) has the same four blocks: the program at 6000h (to the engine's cells at
 7AF0h), the engine (MACH 2) at 8100h and the cold text at FB00h, in RAM bank 0, which BASIC has at C000h while it
-loads; the options --name (the loader's name) and --uilimit (the program's end) say so. --image FILE adds a last block
+loads; the options --name (the loader's name) and --uilimit (the program's end) say so. --start is where the program begins when it is not
+its block's first byte (the 48K tape with a network, whose block has weights in front). --image FILE adds a last block
 at C000h, clear of the cold text, for a program that moves it to a bank of its own (2026.3 to 2026.5). --banks LIST adds the blocks which the program loads
 itself after its start (2026.6, main.asm NETLD): BANK:FILE[:OFFSET:LENGTH], separated by commas, without headers, each with its bank as flag byte.
 
-usage: mktap.py [--name NAME] [--uilimit ADDR] [--image FILE] [--banks LIST] OUT.tap UI.BIN UI_ADDR ENGINE.BIN ENGINE_ADDR [COLD.BIN COLD_ADDR]
+usage: mktap.py [--name NAME] [--uilimit ADDR] [--start ADDR] [--image FILE] [--banks LIST] OUT.tap UI.BIN UI_ADDR ENGINE.BIN ENGINE_ADDR [COLD.BIN COLD_ADDR]
 
 [1] Sinclair Research, ZX Spectrum BASIC Programming (Vickers, 1982), chapter 20 "Storage of data"; the .tap container
     as documented in the World of Spectrum format notes (a byte copy of the ROM's tape blocks with lengths).
@@ -50,14 +51,15 @@ def header(typ, name, length, p1, p2):
     return block(0x00, bytes([typ]) + n + bytes([length & 0xFF, length >> 8, p1 & 0xFF, p1 >> 8, p2 & 0xFF, p2 >> 8]))
 
 
-def main(out, ui, ui_addr, eng, eng_addr, cold=None, cold_addr=None, name='CalcSim ZX', uilimit=0x7F00, image=None, banks=None):
+def main(out, ui, ui_addr, eng, eng_addr, cold=None, cold_addr=None, name='CalcSim ZX', uilimit=0x7F00, image=None, banks=None, start=None):
     ui_addr, eng_addr = int(ui_addr, 0), int(eng_addr, 0)
+    start = ui_addr if start is None else start
     n = (3 if cold else 2) + bool(image)          # code blocks: the program, the engine, and (2026.2) the cold text
     load = b''.join(b':' + bytes([T_LOAD]) + b'""' + bytes([T_CODE]) for _ in range(n))
     prog = basic_line(10, bytes([T_CLEAR]) + number(ui_addr - 1) + load + b':' + bytes([T_RANDOMIZE, T_USR])
-                      + number(ui_addr))
+                      + number(start))
     u, e = open(ui, 'rb').read(), open(eng, 'rb').read()
-    assert ui_addr + len(u) <= uilimit and eng_addr + len(e) <= 0xC000
+    assert ui_addr + len(u) <= uilimit and eng_addr + len(e) <= (0xC000 if eng_addr < 0xC000 else 0xFF58)     # (BASIC's stack is below the program)
     tap = (header(0, name, len(prog), 10, len(prog)) + block(0xFF, prog)
            + header(3, 'CHESSZX', len(u), ui_addr, 32768) + block(0xFF, u)
            + header(3, 'XAVER', len(e), eng_addr, 32768) + block(0xFF, e))
@@ -87,6 +89,6 @@ if __name__ == '__main__':
     args, opts = sys.argv[1:], {}
     while args and args[0].startswith('--'):
         k, v = args[0][2:], args[1]
-        opts[k] = int(v, 0) if k == 'uilimit' else v
+        opts[k] = int(v, 0) if k in ('uilimit', 'start') else v
         args = args[2:]
     main(*args, **opts)
