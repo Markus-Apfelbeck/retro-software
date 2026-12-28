@@ -16,8 +16,12 @@ The engine is **Xaver III.2, without a neural network**, as in 2026.2. The disk 
   without it the figure is +5.3 [+3.3, +7.3].
 - **Fixed: a forced mate could be thrown away for a stalemate** when one side had very much more material. A mate now counts for more than any
   material.
+- **Fixed: with many queens on both sides, the engine could write past the end of its list of moves,** into its own working data. In a model of the
+  engine this happened on 14 of 400 made-up boards with 3 to 9 queens a side at 60 s a move, and on none of 245 ordinary boards. The engine now stops
+  such a line before the list is full. No wrong move or crash caused by it was seen (calcsim #4521).
 - **What the evaluation learned from.** The engine's tables were fitted also on positions from games against Quirkafleeg and Colossus Chess 4. No code
   of these programs was read or used. **Correction:** the notice of 2026.2 did not say so.
+- **Bishop and knight against a king is rarely won:** 9 of 100 won positions against an exact defender, in the model at 10 s a move.
 - **Still open, as in 2026.2:** the two disk faults (calcsim #4670, #4680, #4682). **Never change the disk while the program writes.**
 - **Checked:** @@GATE@@
 

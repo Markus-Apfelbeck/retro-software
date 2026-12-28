@@ -167,7 +167,7 @@ profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1
 profile t100.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 --lst=../build/t100.lst
 profile t100p.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 -DFPVS=3 -DFRSTP=1 --lst=../build/t100p.lst
-profile t100f.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 -DFPVS=3 -DFRSTP=1 -DFMFAR=1 --lst=../build/t100f.lst
+profile t100f.bin -DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1 -DFPVS=3 -DFRSTP=1 -DFMFAR=1 -DFMVG=1 --lst=../build/t100f.lst
 profile msxiv.bin -DXV=5 -DFRTB=1 --lst=../build/msxiv.lst
 profile msxivs.bin -DXV=5 -DFRTB=1 $MSXSPEED --lst=../build/msxivs.lst
 profile msxivf.bin -DXV=5 -DFRTB=1 $MSXSPEED -DFMFAR=1 --lst=../build/msxivf.lst
