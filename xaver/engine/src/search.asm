@@ -148,8 +148,8 @@ SEARCH: call    NODEC
         ret     c                       ; HL = the value; TTMF = the stored move
         ENDIF
         IF FRFP
-;  FRFP: reverse futility at 1 <= DEPTH <= 3, not in check, BETA inside
-;  -6000..+6000: static eval - 100 x DEPTH >= BETA returns BETA. Before the
+;  FRFP: reverse futility at 1 <= DEPTH <= 3, not in check, BETA no mate
+;  (MATLO..MATHI): static eval - 100 x DEPTH >= BETA returns BETA. Before the
 ;  futility set-up (FUTON is left alone on a cut, as in CalcSim Chess C64).
         ld      a,(DEPTH)
         cp      4
@@ -162,20 +162,20 @@ SEARCH: call    NODEC
         ld      (.evc),hl
         ENDIF
         IF FEV1
-        ld      hl,(BETA)               ; BETA below 6891h (-6000) or from 9770h (+6000) up: no
-        ld      de,10000h - 6891h
+        ld      hl,(BETA)               ; BETA in the range of the mates: no
+        ld      de,10000h - MATLO
         add     hl,de
         jr      nc,.rf9
-        ld      de,10000h - (9770h - 6891h)
+        ld      de,10000h - (MATHI - MATLO)
         add     hl,de
         jr      c,.rf9
         ELSE
-        ld      hl,(BETA)               ; BETA >= 9770h (+6000): no
-        ld      de,10000h - 9770h
+        ld      hl,(BETA)               ; BETA >= MATHI: no
+        ld      de,10000h - MATHI
         add     hl,de
         jr      c,.rf9
-        ld      hl,(BETA)               ; BETA < 6891h (-6000): no
-        ld      de,10000h - 6891h
+        ld      hl,(BETA)               ; BETA < MATLO: no
+        ld      de,10000h - MATLO
         add     hl,de
         jr      nc,.rf9
         ENDIF
@@ -2223,12 +2223,12 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      a,(CDEP)
         ld      (RDEP),a
         call    APIIT                   ; (the API: result block, PV, callback)
-        ld      de,9770h                ; a mate found (|score| >= 6000): stop
+        ld      de,MATHI                ; a mate found: stop
         or      a
         sbc     hl,de
         ret     nc
         ld      hl,(RSC)
-        ld      de,6891h
+        ld      de,MATLO
         or      a
         sbc     hl,de
         ret     c

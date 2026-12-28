@@ -81,7 +81,7 @@ def main(root, eng, files=None):
         data = open(os.path.join(eng, 'build', f'kpk-{f}.bin'), 'rb').read()
         en.append(f'KPKLEN{f.upper()}    EQU {len(data)}')
         en.append(f'KPKSUM{f.upper()}    EQU 0x{sum(data) & 0xFFFF:04X}')
-    data = open(os.path.join(eng, 'data', 'book.bin'), 'rb').read()
+    data = open(os.path.join(eng, 'data', 'book-sound.bin'), 'rb').read()
     en.append(f'BOOKLEN    EQU {len(data)}')
     en.append(f'BOOKSUM    EQU 0x{sum(data) & 0xFFFF:04X}')
     if iv:              # Xaver IV: its table sets and the routine that fills them (the engine's tools/rtimage.py)

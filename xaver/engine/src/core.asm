@@ -729,6 +729,9 @@ PEQH    EQU 2
         DEFINE FRSTP 0
         ENDIF
         ASSERT !FRSTP || (FPVS = 3)
+        IFNDEF FMFAR
+        DEFINE FMFAR 0                  ; 1: mates count 20,000 less their distance, beyond any material (vars.asm MATEL, calcsim #5457)
+        ENDIF
         IFNDEF FTTE
         DEFINE FTTE 0                   ; 1: TTFIND never finds a slot whose depth byte is 0 (tt.asm TTFIND, calcsim #4710)
         ENDIF

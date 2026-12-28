@@ -13,8 +13,8 @@
 ; steps to the next plane of the same slot and no address is ever multiplied.
 ; Depth byte: depth (bits 0-4, capped at 31) | bound << 5 (20h upper, 40h
 ; lower, 60h exact; 0 = empty) | age << 7 (TTGEN bit 0). The check is key
-; bytes 2 and 3. Scores are biased by 8000h; mate scores (below 6891h or from
-; 9770h) are stored relative to the node (score -/+ PLY) and turned back on a
+; bytes 2 and 3. Scores are biased by 8000h; mate scores (below MATLO or from
+; MATHI) are stored relative to the node (score -/+ PLY) and turned back on a
 ; probe.
 ;
 ; Widened into the mapper (10-11 Dec 2026). Key byte 1, unused by CalcSim Chess C64's
@@ -347,7 +347,7 @@ TTPRB:  ld      a,(PLY)
         cp      80h
         jp      z,.miss
 .nd:    ex      de,hl                   ; HL = the stored score; mate scores
-        ld      bc,6891h                ; back to the root's count
+        ld      bc,MATLO                ; back to the root's count
         or      a
         sbc     hl,bc
         add     hl,bc
@@ -358,7 +358,7 @@ TTPRB:  ld      a,(PLY)
         jr      nc,.m3
         inc     h
         jr      .m3
-.m1:    ld      bc,9770h
+.m1:    ld      bc,MATHI
         or      a
         sbc     hl,bc
         add     hl,bc
@@ -455,7 +455,7 @@ TTSTO:  ld      b,a
         ld      a,31
 .s0:    or      b
         ld      b,a                     ; B = the depth byte
-        ld      de,6891h                ; mate scores relative to this node
+        ld      de,MATLO                ; mate scores relative to this node
         or      a
         sbc     hl,de
         add     hl,de
@@ -466,7 +466,7 @@ TTSTO:  ld      b,a
         or      a
         sbc     hl,de
         jr      .s2
-.s1:    ld      de,9770h
+.s1:    ld      de,MATHI
         or      a
         sbc     hl,de
         add     hl,de

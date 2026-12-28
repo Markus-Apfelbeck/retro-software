@@ -445,4 +445,15 @@ STKLIM  EQU ZGK + 4 * (MAXNP + 1)
         ENDIF
 LOWB    EQU 0AD0h       ; -30000, biased
 HIGHB   EQU 0F530h      ; +30000, biased
+; Mates. A value of MATHI or more is a mate given, one below MATLO a mate received, and the search stops at either. The limits have to lie
+; beyond everything the evaluation can reach: nine queens, two rooks, two bishops and two knights make about 11,000 centipawns. FMFAR 0 has
+; them at 6,000, which seven queens pass: the search then stops early and stalemates (calcsim #5457). Constants only: no byte more, no clock more.
+        IF FMFAR
+MATEL   EQU 8000h - 20000       ; mated; + ply
+MATLO   EQU 8000h - 19000
+MATHI   EQU 8000h + 19000
+        ELSE
 MATEL   EQU 64A8h       ; mated (-7000, biased); + ply
+MATLO   EQU 6891h       ; -6000
+MATHI   EQU 9770h       ; +6000
+        ENDIF

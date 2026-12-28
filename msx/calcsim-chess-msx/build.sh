@@ -102,7 +102,7 @@ asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>
 
 sh ../../xaver/build.sh || exit 1               # the engine's profiles and their signatures, the bitbase
 E=../../xaver/engine
-X=$E/build/core; [ "$XAVERIV" = 0 ] || X=${XIVENG:-$E/build/msxiv$([ $xnet = 0 ] || echo s)}      # (2026.9: with the speed steps)
+X=$E/build/core; [ "$XAVERIV" = 0 ] || X=${XIVENG:-$E/build/msxiv$([ $xnet = 0 ] || echo f)}      # (from 2026.10 on: the speed steps, and mates beyond any material)
 python3 program/tools/assets.py program "$E" "$X" || exit 1
 python3 program/tools/strings.py program/src/gen/strings.inc || exit 1
 p=program/build
@@ -113,7 +113,7 @@ asm program/src main.asm ../build/bin/ui.sym "$p/bin/CHESSMSX.BIN $p/bin/CHESSST
 cp "$X.bin" build/CHESSENG.BIN
 cp "$E/build/kpk-a.bin" build/KPKA.BIN
 cp "$E/build/kpk-d.bin" build/KPKD.BIN
-cp "$E/data/book.bin" build/BOOK.BIN
+cp "$E/data/book-sound.bin" build/BOOK.BIN
 data="build/CHESSENG.BIN build/KPKA.BIN build/KPKD.BIN build/BOOK.BIN"
 [ "$XAVERIV" = 0 ] || { cp "$X.img" build/TABLES.BIN; data="$data build/TABLES.BIN"; }
 [ -z "${XNETENG:-}" ] || for f in ENG.bin A.neta B.netb R.netr; do
