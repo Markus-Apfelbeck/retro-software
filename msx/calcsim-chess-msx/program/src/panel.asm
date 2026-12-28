@@ -264,17 +264,10 @@ DRAWMVS:
         ld      a,(STATSV)
         or      a
         jp      nz,DRAWSTS
-        ld      hl,(GPLY)               ; the list scrolls so the last move is on the last of the
-        inc     hl
-        srl     h
-        rr      l
-        ld      de,L_P_MOVEN            ; seven lines (L_P_MOVEN)
-        or      a
-        sbc     hl,de
-        jr      nc,.s1
-        ld      hl,0
-.s1:    ld      (DMFIRST),hl            ; the first line's move index (0-based)
+        call    DMTOP
+        ld      (DMFIRST),hl            ; the first line's move index (0-based)
         xor     a
+        ld      (DMONE),a
         ld      (DMLINE),a
 .line:  ld      hl,L_PW
         ld      a,11
@@ -344,12 +337,70 @@ DRAWMVS:
         ex      de,hl
         ld      bc,L_PX
         call    TSHOW
+        ld      hl,(GPLY)               ; what the list shows now
+        ld      (DMPLY),hl
+        ld      a,(DMONE)
+        or      a
+        ret     nz
         ld      a,(DMLINE)
         inc     a
         ld      (DMLINE),a
         cp      L_P_MOVEN
         jp      nz,.line
         ret
+
+; DRAWMVU: the move list after one more ply: its line alone, the lines above moved up by the VDP when the list scrolls. The same picture as DRAWMVS
+; draws, in 0.04 s instead of 0.23 (Z80); any other change of the list is drawn by DRAWMVS.
+;   Clobbers: all registers (outside code is called).
+DRAWMVU:
+        ld      a,(STATSV)
+        or      a
+        jp      nz,DRAWSTS
+        ld      hl,(GPLY)
+        dec     hl
+        ld      de,(DMPLY)
+        or      a
+        sbc     hl,de
+        jp      nz,DRAWMVS
+        call    DMTOP
+        ld      de,(DMFIRST)
+        ld      (DMFIRST),hl
+        or      a
+        sbc     hl,de
+        jr      z,.same                 ; (else one line further)
+        ld      ix,L_PX
+        ld      iy,L_P_MOVEY + 12
+        ld      hl,L_PX
+        ld      de,L_P_MOVEY
+        ld      bc,L_PW
+        ld      a,12 * (L_P_MOVEN - 1) - 1
+        call    COPYH
+.same:  ld      hl,(DMPLY)              ; the new ply's index
+        srl     h
+        rr      l
+        ld      de,(DMFIRST)
+        or      a
+        sbc     hl,de
+        ld      a,l
+        ld      (DMLINE),a
+        ld      a,1
+        ld      (DMONE),a
+        jp      DRAWMVS.line
+
+; DMTOP: HL = the first move shown: the list scrolls so that the last move is on the last of the seven lines (L_P_MOVEN)
+;   Clobbers: AF, DE.
+DMTOP:  ld      hl,(GPLY)
+        inc     hl
+        srl     h
+        rr      l
+        ld      de,L_P_MOVEN
+        or      a
+        sbc     hl,de
+        ret     nc
+        ld      hl,0
+        ret
+DMPLY:  DW      0FFFFh                  ; the plies the list on the screen shows; DRAWMVU adds one to it
+DMONE:  DB      0                       ; 1: one line only
 DMFIRST:
         DW      0
 DMM:    DW      0

@@ -612,9 +612,24 @@ SETSTAT:
 ;   Clobbers: all registers (outside code is called).
 AFTERMV:
         call    REFRESH
-        call    DRAWMVS
+        call    DRAWMVU                 ; the move list: only the line that is new
+        call    CTURN
+        ret     z                       ; COMPMV is next and writes the status line itself; no clock has changed
         call    DRAWSTAT
         jp      DRAWCLKS
+
+; CTURN: Z: the game goes on and the computer is to move
+;   Clobbers: AF, B.
+CTURN:  ld      a,(OVER)
+        ld      b,a
+        ld      a,(PAUSE)
+        or      b
+        ret     nz
+        ld      a,(COMPS)
+        ld      b,a
+        ld      a,(E_STM)
+        cp      b
+        ret
 
 ;------------------------------------------------------------------------------
 ; COMPMV: the computer's move
