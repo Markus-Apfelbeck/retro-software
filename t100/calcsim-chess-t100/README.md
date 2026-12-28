@@ -105,21 +105,21 @@ was set by benchmark times of real T100s; the Pasopia's timing has not been meas
 
 ## Playing strength
 
-Self-play, this version's engine against the engine of 2026.1 revision 3, in the project's emulator at 10 s a move on average, without the
-opening book, 2,000 start lines with both colours, fixed length, registered before the first game:
+The project's own engine against its own engine: this version's against that of the released 2026.1 revision 3, in the project's emulator at 10 s a
+move on average, without the opening book, 2,000 start lines with both colours, fixed length, registered before the first game:
 
 | Games | Score | Elo, 95 % |
 |---|---|---|
-| 3,998 (+1,735 =738 -1,525) | 52.6 % | +18.3 [+9.2, +27.4] |
+| 3,998 (+1,735 =738 -1,525) | 52.63 % | +18.3 [+9.2, +27.4] |
 
 - **What changed:** after the first move, each move of the position on the board is first searched only for whether it is better than the best one so
   far (a null window). If the time runs out while such a move is searched a second time, the program plays it; the first search has already
   shown that it is better.
 - One pair of games was left out, by the registered rule, because one of its games reached 400 half-moves; it had ended 1 to 1. An independent rules
-  check replayed all games without a mismatch. Both sides used the same time (the new engine 0.26 % less a move).
+  check replayed all games without a mismatch. The new engine used 0.26 % less time a move.
 - In a C model of the engine on the program's own clock the change also gained at shorter times: +25.1 [+18.6, +31.6] at 1 s, +14.6 [+8.1, +21.1] at 2 s
   (4,000 pairs of games each).
-- Not measured: other opponents, other levels on the assembled engine, a real machine.
+- Nothing is claimed about other programs. Not measured: other opponents, other levels on the assembled engine, a real machine.
 
 At 10 s a move the program searches about 2,640 positions a move.
 
