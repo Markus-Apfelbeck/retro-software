@@ -64,7 +64,8 @@ it.
 
 - **The window.** `window/test_game.c` checks on any host its rules, the short notation, the ends of a game, and reading and
   writing games. The build compares its imports with `win32/imports-window.txt`, names found in NT 4.0's own DLLs with Service Pack
-  6a. How the window looks and answers was seen by hand and by script on the emulated PC; no automatic test covers it.
+  6a. How the window looks and answers was seen by hand and by script on the
+  emulated PC; the self-test (below) covers only that it opens, plays and keeps a game.
 
 ## On which Windows does it run?
 
@@ -75,8 +76,14 @@ names and no folders. A report from a Windows that is missing here is welcome as
 | Windows | Window | Engine |
 |---|---|---|
 | NT 4.0, Service Pack 6, emulated PC | runs (2026.1) | runs, expected search (2026.1) |
+| Server 2022 (build 20348) | runs, self-test | runs, expected search |
+| Server 2025 (build 26100) | runs, self-test | runs, expected search |
+| 11 on an ARM processor (build 26200) | runs, self-test | runs, expected search |
 | 95, 98, Me | not tried | not tried |
-| 2000, XP, Vista, 7, 8, 10 | not tried | not tried |
+| 2000, XP, Vista, 7, 8, 10, and 11 on an x86 processor | not tried | not tried |
+
+The three rows with "self-test" are from hosted machines, 29 December 2026: the window opened, three moves were played and answered, a game was written and read again. Nobody
+looked at the window there, and the machines have no sound output, so nothing was heard.
 
 Both programs need the CMOV instructions of the Pentium Pro and say so on an older processor; that message has not been seen on such a processor yet. Both use the narrow text functions,
 which Windows 95 and 98 have too; whether they run there is not known.
