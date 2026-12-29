@@ -271,9 +271,15 @@ following differs.
 - **A tone.** When the engine has moved, the AY's channel A sounds about 1 kHz (1.7734 MHz / 16 / 111) from volume 13
   down one step a frame, a quarter of a second.
 
-**Where the network comes from.** It was trained on positions from games of the project's engines, against each other and against
-other programs, labelled by Stockfish 19 and Rebel 17, both run as programs (`../../xaver/NOTICE`). No code and no network of another
-program is in it. Its inputs are the 768 pairs of a man and a square; each sum is clipped at 48 and squared, and a table holds
+**Where the network comes from.** It was trained on positions labelled by Stockfish 19 and Rebel 17, both run as separate
+programs (`../../xaver/NOTICE`). The network learned from 7,360,645 positions; 184,472 more only checked the training. They come
+from games of the project's engines against themselves and each other and from games in which another program played, most of
+them of the project's ranking. At least 473,361 of the positions it learned from (6.4 per cent) were taken from games in which
+another program played: at least 315,627 of these from games of Quirkafleeg, and at least 112,174 from games between two other
+programs, some of them with Quirkafleeg. A further 593,653 (8.1 per cent) lie one or two random moves beside a game position;
+from which game was not recorded. (Corrected on 29 December 2026: before, this text did not name the ranking games, the games
+between two other programs or the positions beside games.) No code and no network of another program is in it.
+Its inputs are the 768 pairs of a man and a square; each sum is clipped at 48 and squared, and a table holds
 the weighted square. The file is `../../xaver/engine/data/zx128-net32.zn`; `../../xaver/engine/tools/netbanks.py` makes the two banks from it.
 
 **Strength.** 2026.6 played 1,000 games, registered before the first one, against Quirkafleeg 128K 1.2 (both programs as

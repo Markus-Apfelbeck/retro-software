@@ -47,28 +47,30 @@ Elo of the first network against the second, with the 95 % interval by pairs of 
 
 ## 128k-first
 
-h16, h32: 16 and 32 sums, taught with a second term for pairs of related positions; p0: without this term; r1: the first recipe, without the odd output and the weights by material. a and b: without and with positions of the engine's own games. The number after the letter: sums; the last: seed. p0-32-b-1 is the released one.
+h16, h32: 16 and 32 sums, taught with a second term for pairs of related positions; p0: without this term; r1: the first recipe, without the odd output and the weights by material. a and b: without and with positions of the games of the engine, Xaver, against itself. The number after the letter: sums; the last: seed. p0-32-b-1 is the released one.
+
+**Rows of set b.** The network learned from 7,360,645 positions; 184,472 more only checked the training. They come from games of the project's engines against themselves and each other and from games in which another program played, most of them of the project's ranking. At least 473,361 of the positions it learned from (6.4 per cent) were taken from games in which another program played: at least 315,627 of these from games of Quirkafleeg, and at least 112,174 from games between two other programs, some of them with Quirkafleeg. A further 593,653 (8.1 per cent) lie one or two random moves beside a game position; from which game was not recorded. Set a is set b without the positions of Xaver's games against itself. (Corrected on 29 December 2026: before, the table called the rows of both sets "own positions".)
 
 | File | Kind | Shape | Teachers | Rows | Trainer | Seed | Epochs | Error | Sums in a byte | Released in |
 |---|---|---|---|---|---|---:|---:|---:|---|---|
-| h16-a-1.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | 15 | 0.020869 | yes, on the rows | - |
-| h16-a-2.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 2 | 15 | 0.020858 | yes, on the rows | - |
-| h16-b-1.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | 15 | 0.020393 | yes, on the rows | - |
-| h16-b-2.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 2 | 15 | 0.020324 | yes, on the rows | - |
-| h32-a-1.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | 15 | 0.020286 | yes, on the rows | - |
-| h32-a-2.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 2 | 15 | 0.020309 | yes, on the rows | - |
-| h32-b-1.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | 15 | 0.019723 | yes, on the rows | - |
-| h32-b-2.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 2 | 15 | 0.019883 | yes, on the rows | - |
-| p0-16-b-1.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | 15 | 0.016583 | yes, on the rows | - |
-| p0-16-b-2.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 2 | 15 | 0.016599 | yes, on the rows | - |
-| [p0-32-b-1.net](128k-first/p0-32-b-1.net) | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | 15 | 0.015043 | yes, on the rows | zx128 2026.6 |
-| p0-32-b-2.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 2 | 15 | 0.015227 | yes, on the rows | - |
-| r1-16-b-1.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | 15 | 0.013462 | yes, on the rows | - |
-| r1-16-b-2.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 2 | 15 | 0.013715 | yes, on the rows | - |
-| h16-b-2-other.net | form | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 2 | - | - | - | - |
-| h32-b-1-other.net | form | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | - | - | - | - |
-| p0-16-b-1-other.net | form | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | - | - | - | - |
-| [p0-32-b-1-other.net](128k-first/p0-32-b-1-other.net) | form | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own positions (training A) | nettrain-tables | 1 | - | - | - | zx128 2026.6 |
+| h16-a-1.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 6.1 M | nettrain-tables | 1 | 15 | 0.020869 | yes, on the rows | - |
+| h16-a-2.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 6.1 M | nettrain-tables | 2 | 15 | 0.020858 | yes, on the rows | - |
+| h16-b-1.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 1 | 15 | 0.020393 | yes, on the rows | - |
+| h16-b-2.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 2 | 15 | 0.020324 | yes, on the rows | - |
+| h32-a-1.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 6.1 M | nettrain-tables | 1 | 15 | 0.020286 | yes, on the rows | - |
+| h32-a-2.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 6.1 M | nettrain-tables | 2 | 15 | 0.020309 | yes, on the rows | - |
+| h32-b-1.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 1 | 15 | 0.019723 | yes, on the rows | - |
+| h32-b-2.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 2 | 15 | 0.019883 | yes, on the rows | - |
+| p0-16-b-1.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 1 | 15 | 0.016583 | yes, on the rows | - |
+| p0-16-b-2.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 2 | 15 | 0.016599 | yes, on the rows | - |
+| [p0-32-b-1.net](128k-first/p0-32-b-1.net) | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 1 | 15 | 0.015043 | yes, on the rows | zx128 2026.6 |
+| p0-32-b-2.net | training | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 2 | 15 | 0.015227 | yes, on the rows | - |
+| r1-16-b-1.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 1 | 15 | 0.013462 | yes, on the rows | - |
+| r1-16-b-2.net | training | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 2 | 15 | 0.013715 | yes, on the rows | - |
+| h16-b-2-other.net | form | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 2 | - | - | - | - |
+| h32-b-1-other.net | form | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 1 | - | - | - | - |
+| p0-16-b-1-other.net | form | 16 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 1 | - | - | - | - |
+| [p0-32-b-1-other.net](128k-first/p0-32-b-1-other.net) | form | 32 sums, 1 tables | Stockfish 19 + Rebel 17 | own and ranking games, 7.5 M | nettrain-tables | 1 | - | - | - | zx128 2026.6 |
 
 ## 128k-second
 

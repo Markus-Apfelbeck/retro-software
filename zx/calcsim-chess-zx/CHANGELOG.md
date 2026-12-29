@@ -37,9 +37,16 @@ Interface 2 cartridge stay 2026.5. Keys, levels, board and analysis strip are 20
   hand-set terms. NN32 stands for its 32 sums for each side. The network takes RAM banks 1
   and 3 (32 KB), and 2,048 values already computed are kept in bank 7. The search, the transposition table and the time
   manager are 2026.5's. A king alone against mating material is still judged by rule.
-- **Where the network comes from.** It was trained on positions from games of the project's engines, against each other
-  and against other programs, labelled by **Stockfish 19** and **Rebel 17**, both run as programs. No code and no network of
-  another program was read or is in this one. The network file is `../../xaver/engine/data/zx128-net32.zn`, under the MIT License.
+- **Where the network comes from.** It was trained on positions labelled by **Stockfish 19** and **Rebel 17**, both run
+  as separate programs. The network learned from 7,360,645 positions; 184,472 more only checked the training. They come
+  from games of the project's engines against themselves and each other and from games in which another program played,
+  most of them of the project's ranking. At least 473,361 of the positions it learned from (6.4 per cent) were taken
+  from games in which another program played: at least 315,627 of these from games of Quirkafleeg, and at least 112,174
+  from games between two other programs, some of them with Quirkafleeg. A further 593,653 (8.1 per cent) lie one or two
+  random moves beside a game position; from which game was not recorded. (Corrected on 29 December 2026: before, this
+  entry did not name the ranking games, the games between two other programs or the positions beside games.) No code and
+  no network of another program was read or is in this one.
+  The network file is `../../xaver/engine/data/zx128-net32.zn`, under the MIT License.
 - **Strength against Quirkafleeg 128K 1.2**, registered before the first game: **70.6 % of 977 scored games (+649 =82 -246)**, 95 %
   interval 67.7 to 73.1 %, over the 477 lines with both games scored. Both programs as shipped, Quirkafleeg with its own
   opening book, CalcSim Chess without one, pondering off, AVG10 on both, two emulated ZX Spectrum 128s, 500 opening lines of
