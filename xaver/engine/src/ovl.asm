@@ -60,7 +60,9 @@ SETEND: SETENDB                         ; (makemove.asm)
         ENDMODULE
         ENDIF
         IF FTUN && N48
+        IF !FNWH
         NALPHAB                         ; (netev.asm)
+        ENDIF
         ENDIF
 OVLA1E:
         DISPLAY "FOVL 3400h: ", /D, OVLA1E - OVLA1S, " of 256 bytes"
@@ -392,6 +394,15 @@ OVLCP:
         ENDIF
         ENDIF
         ENDIF
+        IF FNQM
+        ld      hl,N48B                 ; the network's cold code into the hidden rows of the screen
+        ld      de,HIDA
+        ld      bc,HIDAE - HIDA
+        ldir
+        ld      de,HIDB
+        ld      bc,HIDBE - HIDB
+        ldir
+        ENDIF
         IF FRTF
         ld      hl,RTD                  ; FRTF: the value pages VTINIT is about to write hold the plain set
         ld      b,32
@@ -406,3 +417,21 @@ OVLCP:
         ret
 OVLCPE:
         ASSERT  $ <= OVFC + 80h
+        IF FNQM
+HIDA    EQU     55C0h                   ; 64 bytes behind the beeper's frame work (FAST48), 34 behind the next record of the game
+HIDB    EQU     57DEh
+        ORG     N48B
+        DISP    HIDA
+        MODULE  NX
+        X48HID
+        ENDMODULE
+HIDAE:  ENT
+        ASSERT  HIDAE <= 5600h
+        DISP    HIDB
+        MODULE  NX
+        X48HID2
+        ENDMODULE
+HIDBE:  ENT
+        ASSERT  HIDBE <= 5800h && $ <= N48B + 80h
+        DISPLAY "N48 hidden rows: ", /D, HIDAE - HIDA, " of 64, ", /D, HIDBE - HIDB, " of 34 bytes"
+        ENDIF

@@ -245,7 +245,7 @@ XPROD:  XPRODS
         inc     de
         djnz    .far
         jr      .part
-.get:   ld      a,ZXRAM + 7
+.get:   ld      a,ZXRAM + NVBANK
         SEGOUT
         ld      c,(hl)
         inc     hl

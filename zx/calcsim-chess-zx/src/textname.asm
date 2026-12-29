@@ -24,7 +24,11 @@ TITLEN: ld      de,MSGBUF               ; the engine's name
         call    KFLUSH
         jp      GETKEY
         IF MODEL128
-T_NET:    DB " NN32", 0                 ; a network of 32 sums for each side
+          IF NET3
+T_NET:    DB " NNUE 32", 0              ; a network of 32 sums for each side
+          ELSE
+T_NET:    DB " NN32", 0                 ; the same, as 2026.6 writes it
+          ENDIF
         ELSEIF NET48
           DS 6                          ; (free: T_NET is behind the title's text, start48n.asm)
         ENDIF

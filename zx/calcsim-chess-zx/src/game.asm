@@ -82,6 +82,18 @@ DRAWBRD:
         inc     a
         cp      64
         jr      c,.d1
+        IF FAST
+        ld      hl,COORDS
+        bit     0,(hl)
+        ret     nz                      ; they stand since the last CLS or turn of the board
+        ld      (hl),1
+        ENDIF
+        IF FAST48
+        ld      hl,COORDS               ; (A = 64)
+        cp      (hl)
+        ret     z                       ; they stand since the last CLS or turn of the board
+        ld      (hl),a
+        ENDIF
         ld      c,0                     ; the coordinates: ranks at column 0, files on row 18
 .d2:    ld      a,(FLIP)                ; display row c shows rank 8 - c (flipped: rank 1 + c)
         or      a
@@ -131,6 +143,17 @@ DRAWBRD:
         jr      c,.d2
         ret
 
+        IF FAST48
+; TURN: the board turned as A says; UNSHOW: nothing is known of the board on the screen. Keep A, C, DE.
+TURN:   ld      (FLIP),a
+UNSHOW: ld      hl,COORDS               ; SHOWN behind it
+        ld      b,65
+.u1:    ld      (hl),0
+        inc     l
+        djnz    .u1
+        ret
+        ENDIF
+
 ; DRAWSQ: A = square 0-63, drawn with its piece and its colour. Clobbers all registers.
 DRAWSQ: ld      (DSQ),a
         ld      c,a                     ; C = the square
@@ -142,6 +165,22 @@ DRAWSQ: ld      (DSQ),a
         rrca
         and     7
         ld      d,a                     ; D = rank
+        IF FAST48
+        ld      a,(FLIP)
+        dec     a
+        and     7                       ; 7: White at the bottom, row 7 - rank, column file; 0: Black, row rank, column 7 - file
+        ld      c,a
+        xor     d
+        add     a,a
+        add     a,BRDROW
+        ld      b,a                     ; B, C: the square's top left cell
+        ld      a,c
+        xor     e
+        xor     7
+        add     a,a
+        add     a,BRDCOL
+        ld      c,a
+        ELSE
         ld      a,(FLIP)
         or      a
         jr      nz,.f1
@@ -162,13 +201,21 @@ DRAWSQ: ld      (DSQ),a
         add     a,a
         add     a,BRDCOL
         ld      c,a
+        ENDIF
         ld      (DCELL),bc
         ld      a,d                     ; the colour: a1 (rank + file even) is dark
         add     a,e
+        IF FAST48
+        rrca
+        sbc     a,a
+        and     C_LIGHT - C_DARK
+        add     a,C_DARK
+        ELSE
         and     1
         ld      a,C_DARK
         jr      z,.c0
         ld      a,C_LIGHT
+        ENDIF
 .c0:    ld      e,a
         ld      a,(DSQ)                 ; the marks, the strongest last
         ld      hl,LASTFR
@@ -182,15 +229,49 @@ DRAWSQ: ld      (DSQ),a
         cp      (hl)
         jr      nz,.c3
         ld      e,C_CHECK
-.c3:    ld      hl,SELSQ
+.c3:
+        IF FAST48
+        ASSERT  SELSQ = CHKSQ - 1
+        dec     hl
+        ELSE
+        ld      hl,SELSQ
+        ENDIF
         cp      (hl)
         jr      nz,.c4
         ld      e,C_SEL
-.c4:    ld      hl,CURSQ
+.c4:
+        IF FAST48
+        ASSERT  CURSQ = SELSQ - 1
+        dec     hl
+        ELSE
+        ld      hl,CURSQ
+        ENDIF
         cp      (hl)
         jr      nz,.c5
         ld      e,C_CURS
-.c5:    push    de                      ; E = the attribute
+.c5:
+        IF FAST
+        call    SAMESQ                  ; as it stands on the screen already?
+        ret     z
+        ENDIF
+        IF FAST48                       ; as it stands on the screen already? All colours of squares have ink 0, so colour x 2
+        ld      hl,UBRD                 ;   leaves four bits for the piece
+        add     a,l                     ; (A is the square still)
+        ld      l,a
+        ld      d,(hl)                  ; D = the piece
+        dec     h                       ; HL = the square's byte in SHOWN
+        add     a,LOW (SHOWN - UBRD)
+        ld      l,a
+        ld      a,e
+        add     a,a
+        or      d
+        cp      (hl)
+        ret     z
+        ld      (hl),a
+        push    de                      ; E = the attribute
+        ld      a,d                     ; the piece's bitmap, or the empty square
+        ELSE
+        push    de                      ; E = the attribute
         ld      hl,UBRD                 ; the piece's bitmap, or the empty square
         ld      a,(DSQ)
         add     a,l
@@ -198,6 +279,7 @@ DRAWSQ: ld      (DSQ),a
         jr      nc,.p0
         inc     h
 .p0:    ld      a,(hl)
+        ENDIF
         or      a
         ld      hl,EMPTY
         jr      z,.p2
@@ -722,9 +804,31 @@ CLKSET: ld      a,(OVER)
         IFNDEF CAPK
         DEFINE CAPK 0
         ENDIF
+; LEVQ: 0: an AVG level's average is seconds x 51 3/4 ticks; else seconds x (50 + LEVQ / 4), and the account of the cap keeps to the match's seconds (AVL)
+        IFNDEF STLO                     ; a decided game: two searched values in a row of -STLO or less, or of STHI or more (centipawns)
+        DEFINE STLO 500
+        ENDIF
+        IFNDEF STHI
+        DEFINE STHI 700
+        ENDIF
+        IFNDEF LEVQ
+        DEFINE LEVQ 0
+        ENDIF
+; LEVP: 0: as above; else 950 to 1030 in steps of 5: an AVG level's average is seconds x LEVP / 20 ticks; the cap's account goes with it (AVL)
+        IFNDEF LEVP
+        DEFINE LEVP 0
+        ENDIF
+; SLK0: so many ticks the slack ASLK starts below zero. The first searched move may take ASLK + L - 12 ticks and what passes before the last look at
+; the clock is seen; without a start below zero a game of one or two searched moves could stand above the cap. 0: as released.
+        IFNDEF SLK0
+        DEFINE SLK0 0
+        ENDIF
 ; GCLK 1: the levels by the game keep time for every move the record can still take (GBUDG); 0: as released
         IFNDEF GCLK
         DEFINE GCLK 0
+        ENDIF
+        IFNDEF GSPARE
+        DEFINE GSPARE 40                ; half-moves of 5/16 s
         ENDIF
         IFNDEF GFLOOR
         DEFINE GFLOOR 2                 ; ticks (1/50 s)
@@ -794,9 +898,15 @@ LEVTYPE:
 RESETCLK:
         ld      hl,0
         ld      (BANK),hl
+        IF !SLK0
         ld      (ASLK),hl
+        ENDIF
         IF STCLK
         ld      (STATE),hl
+        ENDIF
+        IF SLK0
+        ld      hl,-SLK0
+        ld      (ASLK),hl
         ENDIF
         call    LEVTYPE
         cp      L_TOURN
@@ -865,16 +975,23 @@ MOD8:   ld      d,0
         IF GCLK
 ; GBUDG: HL = the seconds left in a level by the game: HL = the engine's ticks, A = 0. A search ends some ticks after its
 ; limit, and a floor of one second a move ran out of time in long games (calcsim #5487). A move of the least time costs
-; .47 s on the clock (.29 s of it the search), so 1/2 s is kept back for every move that the record (MAXPL half-moves) can
-; still take, and a move gets GFLOOR ticks and 1/31 of what is free:
-; ticks = 13/8 x (left - (MAXPL - NPL) / 4) + GFLOOR, at most 5,700. Clobbers BC, DE.
+; .3 s on the clock beside its search, and the search ends its first iteration, so 5/8 s is kept back for every move that the
+; record (MAXPL half-moves) can still take, and 12.5 s more (GSPARE half-moves). The first ply is always finished, up to 256
+; ticks past the limit: such a move takes 5.6 s, and two of them fit in, beside the 1 to 2 s that short moves lose.
+; A move gets GFLOOR ticks and 1/31 of what is free:
+; ticks = 13/8 x (left - 5/16 (MAXPL + GSPARE - NPL)) + GFLOOR, at most 5,700. Clobbers BC, DE.
 GBUDG:  ex      de,hl
-        ld      hl,MAXPL
+        ld      hl,MAXPL + GSPARE
         ld      bc,(NPL)
         or      a
         sbc     hl,bc
-        ld      b,2
-        call    SRHL                    ; the seconds kept back
+        ld      b,h
+        ld      c,l
+        add     hl,hl
+        add     hl,hl
+        add     hl,bc
+        ld      b,4
+        call    SRHL                    ; the seconds kept back: 5/16 a half-move
         ex      de,hl
         or      a
         sbc     hl,de
@@ -1014,7 +1131,9 @@ AVGLIM: ld      (AVT),hl
         call    SLT
         jr      c,.a2
         ex      de,hl                   ; S above it: S = 13/8 A
-.a2:    ld      a,(STATE)               ; a decided game, two moves long: S = A/4
+.a2:    xor     a
+        ld      (STATE + 1),a           ; (not 0: this move is shortened, AVGAFT)
+        ld      a,(STATE)               ; a decided game, two moves long: S = A/4
         and     0Fh
         cp      5
         jr      z,.a5
@@ -1024,7 +1143,14 @@ AVGLIM: ld      (AVT),hl
         ld      d,a
         ld      a,(EPCN + 9)
         or      d
-        call    nz,QUART
+        IF STQ = 100
+        jr      z,.a6
+        ld      hl,(AVT)                ; (STQ 100: S = A, whatever was saved before)
+        ELSE
+        jr      z,.a6
+        ld      (STATE + 1),a
+        call    QUART
+        ENDIF
 .a6:
         ld      b,h
         ld      c,l                     ; BC = S
@@ -1113,6 +1239,18 @@ AVGLIM: ld      (AVT),hl
         inc     hl
 .a4:    ld      a,4
         ret
+        IF STCLK
+; ACCADD: HL = min(HL + DE - the move's ticks, 16383), signed (the low bound cannot be crossed: a hard limit is below A there). Clobbers AF, DE.
+ACCADD: add     hl,de
+        ld      de,(RESB + R_TICKS)
+        or      a
+        sbc     hl,de
+        ld      de,16383
+        call    SLT
+        ret     c
+        ex      de,hl
+        ret
+        ENDIF
 ; AVGAFT: after a searched move (RESB's kind 0) of an AVG level: BANK += A - used (held to -16384 .. 16383),
 ; ASLK = min(ASLK + L - used, 16383). Clobbers AF, DE, HL.
 AVGAFT: call    LEVTYPE
@@ -1121,6 +1259,23 @@ AVGAFT: call    LEVTYPE
         ld      a,(RESB + R_KIND)
         or      a
         ret     nz                      ; a book or only move: no accounts
+        IF STCLK && STQ != 100
+        ld      a,(STATE + 1)           ; a shortened move gives nothing to the accounts: its time came back as moves of twice the average
+        or      a
+        jr      nz,JUDGE
+        ENDIF
+        IF STCLK
+        call    AVGA
+        ld      (AVT),hl
+        ex      de,hl
+        ld      hl,(BANK)
+        call    ACCADD
+        ld      (BANK),hl
+        call    AVL
+        ld      hl,(ASLK)
+        call    ACCADD
+        ld      (ASLK),hl
+        ELSE                            ; (the released 128K tapes keep their bytes)
         call    AVGA
         ld      (AVT),hl
         ld      de,(RESB + R_TICKS)
@@ -1145,6 +1300,7 @@ AVGAFT: call    LEVTYPE
         jr      c,.f2
         ex      de,hl
 .f2:    ld      (ASLK),hl
+        ENDIF
         IF !STCLK
         ret
         ENDIF
@@ -1154,12 +1310,12 @@ AVGAFT: call    LEVTYPE
 ; The rule is that of CalcSim Chess C64; the two numbers come from games of the engine's C model.
 ; JUDGE (AVGAFT runs into it): STATE's low bits = the last two values, two bits each: 1 won, 2 lost, 0 between. Clobbers AF, DE, HL.
 JUDGE:  ld      hl,(RESB + R_SCORE)     ; the engine's view, biased by 8000h
-        ld      de,8000h + 700
+        ld      de,8000h + STHI
         xor     a
         sbc     hl,de
         jr      nc,.won
-        ld      de,700 + 499
-        add     hl,de                   ; CY: above -500
+        ld      de,STHI + STLO - 1
+        add     hl,de                   ; CY: above -STLO
         jr      c,.set
         inc     a
 .won:   inc     a
@@ -1182,6 +1338,62 @@ HALF:   srl     d
         rr      e
         ret
 ; AVGA: HL = seconds -> HL = the average in ticks, seconds x 51 3/4; A = 0. Clobbers BC, DE.
+        IF LEVP
+        ASSERT  !LEVQ && LEVP >= 950 && LEVP <= 1030 && LEVP % 5 = 0
+LEVU    EQU     LEVP > 1000             ; more than 50 ticks a second
+        IF LEVU
+LEVN    EQU     LEVP / 5 - 200          ; quarters of a tick a second beside the 50
+        ELSE
+LEVN    EQU     200 - LEVP / 5
+        ENDIF
+        MACRO   LEVADD                  ; HL more or less DE
+        IF LEVU
+        add     hl,de
+        ELSE
+        or      a
+        sbc     hl,de
+        ENDIF
+        ENDM
+        IF LEVN = 0
+AVGA    EQU     SECS50
+        ELSE
+AVGA:   push    hl
+        call    SECS50
+        pop     de                      ; (no AVG level is above 255 seconds)
+        REPT    LEVN / 4
+        LEVADD
+        ENDR
+        IF LEVN & 3
+        srl     e
+        IF LEVN & 2
+        LEVADD
+        ENDIF
+        IF LEVN & 1
+        srl     e
+        LEVADD
+        ENDIF
+        ENDIF
+        ret
+        ENDIF
+        ELSEIF LEVQ
+AVGA:   push    hl                      ; (LEVQ: seconds x (50 + LEVQ / 4))
+        call    SECS50
+        pop     de
+        REPT    LEVQ / 4
+        add     hl,de
+        ENDR
+        IF LEVQ & 3
+        srl     e                       ; (no AVG level is above 255 seconds)
+        IF LEVQ & 2
+        add     hl,de
+        ENDIF
+        IF LEVQ & 1
+        srl     e
+        add     hl,de
+        ENDIF
+        ENDIF
+        ret
+        ELSE
 AVGA:   push    hl
         call    SECS50
         pop     de
@@ -1191,6 +1403,7 @@ AVGA:   push    hl
         srl     e
         sbc     hl,de
         ret
+        ENDIF
         ELSE
 AVGA    EQU     SECS50
         ENDIF
@@ -1200,6 +1413,26 @@ AVL:    push    hl
         ld      hl,(AVT)
         ld      d,h
         ld      e,l
+        IF LEVQ                         ; A + LEVC / 128 A, the largest such share that stays within 17/15 of the level's seconds
+LEVC      EQU     (56600 * 128) / (50000 + 250 * LEVQ) - 128
+        ASSERT  STCLK && CAPK && LEVC > 0 && LEVC < 8
+        call    HALF2
+        call    HALF2
+        call    HALF
+        IF LEVC & 4
+        add     hl,de
+        ENDIF
+        IF LEVC & 3
+        call    HALF
+        IF LEVC & 2
+        add     hl,de
+        ENDIF
+        IF LEVC & 1
+        call    HALF
+        add     hl,de
+        ENDIF
+        ENDIF
+        ELSE
         IF STCLK
         call    HALF2
         call    HALF2
@@ -1218,6 +1451,9 @@ AVL:    push    hl
         srl     d
         rr      e
         add     hl,de                   ; A + A/16 + A/32: the cap, 17/15 of the level's seconds
+        ENDIF
+        ENDIF
+        IF CAPK
         ld      de,-CAPK
         add     hl,de                   ; less what a move costs beside its search
         ENDIF
@@ -1480,7 +1716,14 @@ NEWGAME:
         xor     a
         ld      (STARTST),a
         ld      (TWOPL),a
+        IF FAST48
+        call    TURN                    ; (keeps A)
+        ELSE
         ld      (FLIP),a
+        IF FAST
+        call    UNSHOW                  ; (keeps A)
+        ENDIF
+        ENDIF
         ld      (OVER),a
         ld      (EDITF),a
         ld      (INLEN),a
@@ -1832,7 +2075,15 @@ CMD_S:  ld      a,(USTM)
         ld      a,0
         jr      nz,.s1
         inc     a
-.s1:    ld      (FLIP),a
+.s1:
+        IF FAST48
+        call    TURN                    ; (keeps A)
+        ELSE
+        ld      (FLIP),a
+        IF FAST
+        call    UNSHOW                  ; (keeps A)
+        ENDIF
+        ENDIF
         call    SELOFF
         call    DRAWBRD
         call    DRAWPAN
@@ -1915,7 +2166,14 @@ CMD_C:  ld      a,(CLKON)
 ; F: the board turned round
 CMD_F:  ld      a,(FLIP)
         xor     1
+        IF FAST48
+        call    TURN                    ; (keeps A)
+        ELSE
         ld      (FLIP),a
+        IF FAST
+        call    UNSHOW                  ; (keeps A)
+        ENDIF
+        ENDIF
         jp      DRAWBRD
 
 ; P: Quirkafleeg's pondering switch; Xaver does not ponder

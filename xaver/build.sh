@@ -32,7 +32,7 @@
 #                        Spectrum 2026.6's 128K tape; zx128n.net, the network for RAM banks 1 and 3; zx128n.b7, the code
 #                        of the value cache for bank 7 at C500h
 #   zx48n    zx48n.bin   MACH 1, XV 5, FNET 2: Xaver V on the 48K, whose values are a network's (16 mirrored sums a side); zx48n.net, the block for
-#                        C700h-F8FFh: weights, code in place and what runs once; zx48n.low and .top, weights below and behind the program: the 48K tape 2027 RC1
+#                        C700h-F8FFh: weights, code in place and what runs once; zx48n.low and .top, weights below and behind the program: the 48K tape 2027 RC3
 #   zx48ivs  zx48ivs.bin zx48ivc and the speed options, FUN0 1 (calcsim #5127: the 40th undo record off the code beside it):
 #                        2026.5's 48K tape and cartridge
 #   t100r2   t100r2.bin  MACH 3, XV 4, FTTOB 1: the engine of CalcSim Chess T100 2026.1 and its revision 2, for its signature
@@ -138,11 +138,11 @@ SPEED="-DFEVK=1 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -
 # the network's engine on the ZX Spectrum 128K (netev.asm, xnetzx.asm, ncache.asm; data/zx128-net32.zn, 32 sums a side)
 NET="-DFNET=2 -DNSUM=32 -DNSCAL=41 -DFBKR=1 -DFASTC=1 -DNCACH=1"
 
-# the network's engine on the ZX Spectrum 48K (netev.asm, xnet48.asm; data/zx48-net16h.zn, 16 mirrored sums a side (core.asm N48Z), its scale and the men's worth), with one key table
+# the network's engine on the ZX Spectrum 48K (netev.asm, xnet48.asm; data/zx48-net16t.zn, 16 mirrored sums a side (core.asm N48Z), its scale and the men's worth), with one key table
 # and a ring of keys for the repetitions, which make the room (core.asm FKEY1, FRING), and half the table of positions (FTTS); the root as on the 128K; the end games of
 # FKBN, FSTL and FKPR (netev.asm)
-NET48="-DFNET=2 -DFBKR=1 -DFKEY1=1 -DFRING=1 -DFPVS=3 -DFRSTP=1 -DFTTS=1 -DN48X=1 -DFASK=1 -DFNOD=1 -DN48M=1 -DN48Z=1 -DFKBN=1 -DFSTL=1 -DFKPR=1 -DFTUN=1 -DASPW=64 -DTEMPO=8 -DFMFAR=1 -DFCEL=1 -DFJMP=1"
-ZN48="data/zx48-net16h.zn:30:85,279,300,447,889"
+NET48="-DFNET=2 -DFBKR=1 -DFKEY1=1 -DFRING=1 -DFPVS=3 -DFRSTP=1 -DFTTS=1 -DN48X=1 -DFASK=1 -DFNOD=1 -DN48M=1 -DN48Z=1 -DFKBN=1 -DFSTL=1 -DFKPR=1 -DFTUN=1 -DASPW=64 -DTEMPO=8 -DFMFAR=1 -DFCEL=1 -DFJMP=1 -DFFUT=1 -DFABT=1 -DFPKM=4 -DFCEL2=1 -DFNSA=1 -DFNQM=1 -DFINI=1 -DFNWH=1 -DFJPF=1 -DSPLIM=30 -DFPLY1=1 -DFQCK=2 ${NUM48:-}"
+ZN48="data/zx48-net16t.zn:32:85,279,300,447,889:4"
 mkdir -p build/net48
 python3 -B tools/net48.py inc $ZN48 build/net48 || exit 1
 

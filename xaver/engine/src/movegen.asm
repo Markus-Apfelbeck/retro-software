@@ -46,6 +46,13 @@
         jp      z,AKYES
         ENDIF
         ENDM
+        MACRO   ATBYA                   ; A = the attacker's colour, inside ATTKD
+        IF FABT
+        ld      a,d
+        ELSE
+        ld      a,(ATBY)
+        ENDIF
+        ENDM
         MACRO   AKT step
         ld      a,c
         add     a,step
@@ -188,6 +195,9 @@ ATTKD:  ld      c,a                     ; C = the square
         ELSE
         ld      a,(ATBY)
         ENDIF
+        IF FABT
+        ld      d,a                     ; D = the colour from here on
+        ENDIF
         or      1                       ; the attacking pawn's code: colour + type 1
         ld      b,a                     ; B = attacking pawn
         and     8
@@ -221,7 +231,7 @@ ATTKD:  ld      c,a                     ; C = the square
         jp      z,AKYES
 .knight:
         IF FATK
-        ld      a,(ATBY)                ; (FATK) no knight of that colour (EPCN): no knight steps
+        ATBYA                ; (FATK) no knight of that colour (EPCN): no knight steps
         or      EPCNL + 2
         ld      l,a
         ld      h,EPCNH
@@ -230,7 +240,7 @@ ATTKD:  ld      c,a                     ; C = the square
         or      a
         jr      z,.king
         ENDIF
-        ld      a,(ATBY)                ; knights: the eight steps, unrolled
+        ATBYA                ; knights: the eight steps, unrolled
         or      2
         ld      b,a
         AKT     21h
@@ -246,7 +256,7 @@ ATTKD:  ld      c,a                     ; C = the square
 ; (FAKK) The attacking king stands where its slot says (0 White's, 16 Black's; never taken): one look-up of the
 ; vector from the square to it in CHKQ's table ATK answers what the eight steps answered (a king step: bit 04h,
 ; PBITS). 101 T against 360 on the Z80.
-        ld      a,(ATBY)
+        ATBYA
         add     a,a
         ld      l,a
         ld      h,PLISTH
@@ -266,7 +276,7 @@ ATTKD:  ld      c,a                     ; C = the square
         jp      nz,AKYES
         ENDIF
         ELSE
-        ld      a,(ATBY)                ; the king
+        ATBYA                ; the king
         or      3
         ld      b,a
         AKT     01h
@@ -279,7 +289,7 @@ ATTKD:  ld      c,a                     ; C = the square
         AKT     0F1h
         ENDIF
         IF FATK
-        ld      a,(ATBY)                ; (FATK) no rook or queen of that colour: no orthogonal rays
+        ATBYA                ; (FATK) no rook or queen of that colour: no orthogonal rays
         or      EPCNL + 6
         ld      l,a
         ld      h,EPCNH
@@ -289,7 +299,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      h,BRDH
         jr      z,.diag
         ENDIF
-        ld      a,(ATBY)                ; rooks and queens: code AND 0Eh = colour + 6
+        ATBYA                ; rooks and queens: code AND 0Eh = colour + 6
         or      6
         ld      b,a
         IF FRIN
@@ -322,7 +332,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ENDIF
 .diag:
         IF FATK
-        ld      a,(ATBY)                ; (FATK) no bishop or queen of that colour: no diagonal rays
+        ATBYA                ; (FATK) no bishop or queen of that colour: no diagonal rays
         or      EPCNL + 5
         ld      l,a
         ld      h,EPCNH
@@ -333,7 +343,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      h,BRDH
         ret     z                       ; (A = 0, Z: not attacked)
         ENDIF
-        ld      a,(ATBY)                ; bishops and queens: code AND 0Dh = colour + 5
+        ATBYA                ; bishops and queens: code AND 0Dh = colour + 5
         or      5
         ld      b,a
         IF FRIN
@@ -981,7 +991,7 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         ld      l,a
         ld      a,(hl)
         or      a
-        jr      z,.walk
+        JRF      z,.walk
         ld      e,a                     ; the first piece on the line: a slider of its kind?
         IF FNXF
         ld      a,(STM)
@@ -1109,7 +1119,7 @@ GEN:    ld      a,(STM)
 .next:  inc     c
         ld      a,c
         and     0Fh
-        jr      nz,.slot
+        JRF      nz,.slot
 GNONE:  ret                             ; (FTTOB) GTAB's handler for no piece: no moves
 
         IF FTT
@@ -1173,7 +1183,7 @@ SLIDE:  ld      h,BRDH
         or      a
         jr      nz,.hit
         call    ADDQ                    ; an empty square: a quiet move
-        jr      .ray
+        JRF      .ray
         IF FGNQ
         ASSERT  F88
 .hit:   jp      m,.end                  ; (off the board)
@@ -1187,7 +1197,7 @@ SLIDE:  ld      h,BRDH
         call    nz,ADD0
 .end:   inc     de
         dec     c
-        jr      nz,.dir
+        JRF      nz,.dir
 .lend:  ret
         ASSERT  (SLIDE.dir >> 8) == ((SLIDE.lend - 1) >> 8), "SLIDE's ray loop crosses a DRAM row (NOCROSS)"
 
@@ -1236,7 +1246,7 @@ STEP:   ld      h,BRDH
 .st2:   call    ADDQ
 .st3:   inc     de
         dec     c
-        jr      nz,.st1
+        JRF      nz,.st1
         ret
 
 ; GCAST: castling: the right, empty squares, the rook at home, the king not in

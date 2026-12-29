@@ -52,11 +52,16 @@ NCKEY:  dec     l
         ld      l,a
         call    NCMOV
         pop     hl
+        IF FNCPL
+        ld      bc,-(7 + 10h - RFROM)
+        add     hl,bc
+        ELSE
         ld      a,l
         sub     7 + 10h - RFROM
         ld      l,a
         jr      nc,$ + 3
         dec     h
+        ENDIF
         bit     4,h
         jr      z,NCBASE                ; level 0
         bit     3,(hl)
@@ -64,7 +69,7 @@ NCKEY:  dec     l
 NCBASE: pop     de
         ld      (TSPS),sp
         ld      sp,TSTK
-        ld      a,ZXRAM + 7
+        ld      a,ZXRAM + NVBANK
         jp      NCGO
 NCKEY0: ld      hl,UNDO0 + RFROM
         push    hl
@@ -73,11 +78,27 @@ NCBRD:  exx
         ld      d,b
         ld      e,b
         exx
+        IF FNCPL
+        ld      de,PLIST
+        ld      b,32
+        ELSE
         ld      hl,BRD
 .sq:    ld      a,(hl)
+        ENDIF
         jp      NCSQ
         ENDM
         MACRO   NCKEYT                  ; bank 0, part 2
+        IF FNCPL
+NCSQ:   ld      a,(de)                  ; a slot of PLIST: the man's square, or 0CCh
+        ld      l,a
+        rla
+        jr      c,.none
+        ld      h,BRDH
+        ld      a,(hl)
+        call    NCTOG
+.none:  inc     e
+        djnz    NCSQ
+        ELSE
 NCSQ:   and     0Fh                     ; (the bytes off the board are 80h)
         jr      z,.none
         push    hl
@@ -86,6 +107,7 @@ NCSQ:   and     0Fh                     ; (the bytes off the board are 80h)
 .none:  inc     l
         ld      a,(hl)
         jp      p,NCSQ
+        ENDIF
         ld      hl,UNDO + 2C0h + RFROM  ; the key that is 0
         jp      NCBASE
 ; NCTOG: the key ^= the term of the man A on the square L. Clobbers A, HL.

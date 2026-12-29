@@ -314,7 +314,13 @@
         DEFINE NSUM 32                  ; the network's sums a side, 32 or 16 (MACH 2: xnetzx.asm)
         ENDIF
         IFNDEF NCACH
-        DEFINE NCACH 0                  ; 1: the network's values kept by position in RAM bank 7 (ncache.asm; MACH 2)
+        DEFINE NCACH 0                  ; 1: the network's values kept by position in RAM bank NVBANK (ncache.asm; MACH 2)
+        ENDIF
+        IFNDEF FNCPL
+        DEFINE FNCPL 0                  ; 1: a value's key that must be made from the board goes by the 32 men's slots, not by its squares
+        ENDIF
+        IFNDEF NVBANK
+        DEFINE NVBANK 7                 ; 4: a bank that never waits for the screen; the table, read far less, is in 7 then
         ENDIF
         IFNDEF FLATE
         DEFINE FLATE 0                  ; 1: late quiet moves near the horizon are dropped (ask.asm LATEQ)
@@ -766,6 +772,99 @@ PEQH    EQU 2
         IFNDEF FCEL
         DEFINE FCEL 0
         ENDIF
+        IFNDEF FCEL2
+        DEFINE FCEL2 0                  ; 1: MVCUR and, on the 128K with the network, TSPS too
+        ENDIF
+; FABT: the attack test keeps the attacker's colour in D. FFUT: when the futility has pruned one plain move, the plain moves left go with it unpicked.
+; FPKM: PICK's scan ends at a mark behind the list, not by a count, four entries a round. The same trees.
+        IFNDEF FABT
+        DEFINE FABT 0
+        ENDIF
+        IFNDEF FNUM
+        DEFINE FNUM 0                   ; (48K, FINI) 2: the value (network and men's worth) x 1.5 with BNLO to BNHI men. 1: two numbers by the count of men, kings included, in four bands: the size of the network's
+        ENDIF                           ; value with the men's worth, 1 + SZn / 16 (each asking), and the side to move, TMn centipawns (once a move)
+        IFNDEF FPLY1
+        DEFINE FPLY1 0                  ; 1: a search has 256 ticks beyond its limit to end the first iteration (SPACE stops it at once)
+        ENDIF
+        IFNDEF FSHR
+        DEFINE FSHR 0                   ; (code in RAM only) 1: the soft limit's share for a settled move by how long it has stood: SHB, then SHC 64ths; 0: half
+        ENDIF
+        IFNDEF SHB
+        DEFINE SHB 43
+        ENDIF
+        IFNDEF SHC
+        DEFINE SHC 28
+        ENDIF
+        IFNDEF FNHAND
+        DEFINE FNHAND 0                 ; (FNUM 2) 1: a man taken in that band is handed on to the child's value x 1.5 too
+        ENDIF
+        IFNDEF BNLO
+        DEFINE BNLO 6
+        ENDIF
+        IFNDEF BNHI
+        DEFINE BNHI 12
+        ENDIF
+        IF FNUM = 1
+        IFNDEF BND1
+        DEFINE BND1 5                   ; up to 5 men: SZ1, TM1; up to BND2: SZ2, TM2; up to BND3: SZ3, TM3; more: SZ4, TM4
+        ENDIF
+        IFNDEF BND2
+        DEFINE BND2 8
+        ENDIF
+        IFNDEF BND3
+        DEFINE BND3 12
+        ENDIF
+        IFNDEF SZ1
+        DEFINE SZ1 0                    ; -7 to 8 sixteenths
+        ENDIF
+        IFNDEF SZ2
+        DEFINE SZ2 0
+        ENDIF
+        IFNDEF SZ3
+        DEFINE SZ3 0
+        ENDIF
+        IFNDEF SZ4
+        DEFINE SZ4 0
+        ENDIF
+        IFNDEF TM1
+        DEFINE TM1 TEMPO                ; 0 to 30 centipawns, even
+        ENDIF
+        IFNDEF TM2
+        DEFINE TM2 TEMPO
+        ENDIF
+        IFNDEF TM3
+        DEFINE TM3 TEMPO
+        ENDIF
+        IFNDEF TM4
+        DEFINE TM4 TEMPO
+        ENDIF
+        ENDIF
+        IFNDEF FNWH
+        DEFINE FNWH 0                   ; (48K, FNQM) the rows of a plain move or capture found without IX, straight into LASTR; the taken man first in MOVED
+        ENDIF
+        IFNDEF FJPF
+        DEFINE FJPF 0                   ; 1: the jumps that are taken most by the 48K's profile are JP (10 T for 12, one byte more each)
+        ENDIF
+        IF FJPF
+        DEFINE JRF jp
+        ELSE
+        DEFINE JRF jr
+        ENDIF
+        IFNDEF FINI
+        DEFINE FINI 0                   ; (48K, FNQM) ENG_INIT and what only it calls run once, before the first search: they lie in the move stack
+        ENDIF
+        IFNDEF FNQM
+        DEFINE FNQM 0                   ; (48K, FNSA) a quiet move's rows go straight into the registers; castling's neighbours to the hidden rows
+        ENDIF
+        IFNDEF FNSA
+        DEFINE FNSA 0                   ; (48K, 16 sums) the products of a view added in fours that count one way: the sums 8 to 11 and 15 the other (net48.py)
+        ENDIF
+        IFNDEF FFUT
+        DEFINE FFUT 0
+        ENDIF
+        IFNDEF FPKM
+        DEFINE FPKM 0
+        ENDIF
         IF FJMP
         DEFINE JNEAR jr
         DEFINE JOFT jp
@@ -824,6 +923,9 @@ PEQH    EQU 2
         DEFINE FRSTP 0
         ENDIF
         ASSERT !FRSTP || (FPVS = 3)
+        IFNDEF FFSTK
+        DEFINE FFSTK 0                  ; 1: the 128K's small stack and its cells in fast memory, behind the code (vars.asm)
+        ENDIF
         IFNDEF FMFAR
         DEFINE FMFAR 0                  ; 1: mates count 20,000 less their distance, beyond any material (vars.asm MATEL, calcsim #5457)
         ENDIF
@@ -1257,12 +1359,13 @@ NDMASK  EQU 3Fh
         DEFINE FSFD 0
         ENDIF
 ; FQCK: 1: a futile quiet move at DEPTH 1 that gives a direct check is searched; 2: the quiet stage is also generated
-; where futility would leave it out, so that every direct check is seen (search.asm, pmk.asm PMCHK).
+; where futility would leave it out, so that every direct check is seen (search.asm; pmk.asm PMCHK, with FFUT ask.asm FCHK). With FFUT the moves
+; behind the picked one are asked in the LIST'S order, not by their scores: the first check is made, and PICK goes on behind it.
         IFNDEF FQCK
         DEFINE FQCK 0
         ENDIF
-        IF FQCK && !FPMK
-        DISPLAY "FQCK uses PMK's test for a check (FPMK)"
+        IF FQCK && !FPMK && !(FFUT && FQCK = 2)
+        DISPLAY "FQCK uses PMK's test for a check (FPMK), or FCHK (FFUT, value 2)"
         ASSERT  0
         ENDIF
 ; FTHS: THRT's walk over the enemy's slots by pointer, three a round (movegen.asm). FPKX: PICK's ends shortened (search.asm).
@@ -1449,6 +1552,9 @@ API_TAB:
         IF N48
         INCLUDE "xnet48.asm"            ; (macros; ovl.asm and N48PAGE place them)
         N48WIN
+        IF FNWH
+        NALPHAB                         ; (netev.asm; its place in ovl.asm is MOVED's then)
+        ENDIF
         ENDIF
 ; FRTP: the root's table code (rtab.asm, rtb.asm) in the K+P v K probe's page OVLA2 instead of the window, where a build has
 ; no probe: Xaver IV on the Spectrums, whose programs load no bitbase.
@@ -1552,6 +1658,14 @@ FILEEND EQU     DATAEND
         ASSERT  FILEEND <= CB + 4000h, "the engine file reaches page 1 (the program loads at most 0100h-3FFFh)"
 
         SAVEBIN "../build/core.bin", CB + 0100h, FILEEND - (CB + 0100h)
+        IF FQCK = 2 && FFUT
+; the records of the plies that the search on the 48K never reaches (SPLIM) hold the walk for quiet checks; the tape brings it with the block
+        ASSERT  N48Z
+        ORG     UNDO + 16 * SPLIM
+        FCHKB                           ; (ask.asm)
+FCHKE:  DISPLAY "FQCK: ",/D,FCHKE - FCHK," of ",/D,OVLU - (UNDO + 16 * SPLIM)," bytes at ",/H,FCHK
+        ASSERT  FCHKE <= OVLU
+        ENDIF
         IF N48
         IF N48Y
         SAVEBIN "../build/core.n4g", 5E80h, 80h  ; code between the table and the eleventh sum's rows
@@ -1568,4 +1682,10 @@ FILEEND EQU     DATAEND
         IF NCACH
         NCBANK
         SAVEBIN "../build/core.b7", NC7, NC7E - NC7
+        IF NZONES = 2
+        IF FVKP
+        INCLUDE "viewkeep.asm"
+        SAVEBIN "../build/core.b7k", NX.NC7K, NX.NC7KE - NX.NC7K
+        ENDIF
+        ENDIF
         ENDIF

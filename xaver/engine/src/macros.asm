@@ -30,6 +30,21 @@
 ;
 ; [1] Albert L. Zobrist, "A New Hashing Method with Application for Game
 ;     Playing", Technical Report 88, University of Wisconsin, 1970.
+; FINIBEG n, FINIEND n: with FINI the code between them lies in the 48K's move stack, behind the start code (INIT1), and is
+; gone after the first search. Three pieces: ENG_INIT, SEGDIV, INITT.
+        MACRO   FINIBEG n
+        IF FINI
+FINIB   =       $
+        ORG     N48B + 600h + 60h * n
+        ENDIF
+        ENDM
+        MACRO   FINIEND n
+        IF FINI
+        ASSERT  $ <= N48B + 660h + 60h * n
+        ORG     FINIB
+        ENDIF
+        ENDM
+
         MACRO   ZT
         add     a,VTH
         ld      h,a
@@ -315,6 +330,35 @@ PKSWL   DEFL    0
 .pk0:   ld      a,(INCHK)
         or      a
         jp      m,.in
+        IF FPKM
+        ASSERT  FPKA && FPK2
+        ld      de,(MVHI)               ; the mark: a score above every move's (0FEh at most) behind the last entry
+        inc     e
+        inc     e
+        inc     e
+        ld      a,0FFh
+        ld      (de),a
+        inc     l
+        inc     l
+        inc     l                       ; HL: the score byte of the first entry
+        ld      a,(hl)                  ; A = the best score so far
+        ld      c,a
+        ld      de,4
+.scan:
+        REPT    FPKM
+        add     hl,de
+        cp      (hl)
+        jr      c,.more                 ; strictly better (the first maximum wins), or the mark
+        ENDR
+        jp      .scan
+.first: ld      a,c                     ; the first is the best
+        or      a
+        jr      nz,.in
+        ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
+        or      80h
+        ld      (INCHK),a
+        jr      .in
+        ELSE
         ld      a,(MVHI)                ; B = entries left = (MVHI - MVCUR) / 4
         sub     l                       ; (a node has fewer than 256)
         ld      b,a
@@ -365,10 +409,24 @@ PKSWL   DEFL    0
         ELSE
         jr      .swap
         ENDIF
+        ENDIF
 .end:   ld      a,(MVHI+1)
         cp      h
         jr      nz,.pk0
         jp      gone
+        IF FPKM
+.more:  ld      a,(hl)
+        inc     a
+        jr      z,.first
+.new:   dec     a
+        ld      (PKBEST),hl
+.scan2: add     hl,de
+        cp      (hl)
+        JRF      nc,.scan2
+        ld      a,(hl)
+        inc     a
+        jr      nz,.new
+        ELSE
 .more:
         IF FPKA
         ld      a,(hl)
@@ -387,6 +445,7 @@ PKSWL   DEFL    0
         ELSE
         djnz    .scan
         jr      .done
+        ENDIF
         ENDIF
 .swap:  ld      de,(PKBEST)
         dec     e
@@ -482,7 +541,7 @@ EVFT:   and     7                       ; EVF's second half: HL = 'from' on the 
         or      a
         ret     nz
         ld      b,d
-        jr      .t
+        JRF      .t
 .n:     ld      a,(STM)                 ; another piece: on the king's square
         add     a,a
         ld      l,a
