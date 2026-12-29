@@ -157,16 +157,30 @@ XSTAT   EQU     TEMP + 8                ; end of what is used here
         ld      d,a
         ENDM
 
-; (N48Z) the last sum of a view: the callers add its four to the total, in the second set
-        MACRO   XLAST
-        exx
-        ld      l,a
-        ld      a,c
-        add     a,(hl)
-        ENDM
-
 ; the sum in A, number N of the view: its product into C', after four of them into the total DE'
         MACRO   XENT N
+        IF FNSA
+        exx                             ; B' = the table's page, D' = 0, E' = the four so far, HL' = the total. The sums 8 to 11 and 15 count the other
+        ld      c,a                     ; way: a view gains 255 + XTOP by that, and the two views' cancel
+        ld      a,(bc)
+        IF N = 15
+        sub     e
+        cpl
+        add     a,XTOP + 1
+        ELSEIF (N & 3) != 0
+        add     a,e
+        ENDIF
+        IF N = 11
+        cpl
+        ENDIF
+        ld      e,a
+        IF (N & 3) = 3
+        add     hl,de
+        ENDIF
+        IF N < 15
+        exx
+        ENDIF
+        ELSE
         exx
         ld      l,a
         ld      a,c
@@ -185,6 +199,19 @@ XSTAT   EQU     TEMP + 8                ; end of what is used here
         ENDIF
         ld      c,a
         exx
+        ENDIF
+        ENDM
+
+; (N48Z) the last sum of a view: the callers add its four to the total, in the second set
+        MACRO   XLAST
+        IF FNSA
+        XENT    15
+        ELSE
+        exx
+        ld      l,a
+        ld      a,c
+        add     a,(hl)
+        ENDIF
         ENDM
 
         MACRO   X48L
@@ -217,7 +244,11 @@ PLACE:  rlca
         ENDM
         MACRO   X48A                    ; the value
 NETV:   or      a
+        IF FNQM
+        jp      z,.stand
+        ELSE
         jr      z,.stand
+        ENDIF
         ld      b,a
 .next:  dec     b
         jr      z,.last
@@ -238,18 +269,123 @@ NETV:   or      a
         jr      .next
 .last:  ld      a,c
         call    RECORD
-NETV1:  call    ROWS                    ; DE = the parent's sums
+NETV1:
+        IF FNQM
+; A quiet move: his rows go straight into the registers, Black's view first, White's meanwhile in the code of QTAIL
+        ld      a,l
+        or      RF + 2
+        ld      l,a
+        ld      a,(hl)                  ; the flag
+        and     0C7h
+        jr      nz,.slow
+        inc     l
+        ld      e,(hl)                  ; E = the man
+        dec     l
+        dec     l
+        ld      b,(hl)                  ; B = to
+        dec     l
+        ld      c,(hl)                  ; C = from
+        ld      a,l
+        sub     RF - 7
+        ld      l,a
+        ld      a,(hl)                  ; a man taken?
+        or      a
+        JRF      z,.quiet
+        IF FNWH
+        ex      af,af'                  ; a capture: ROWS from where the record is read
+        ld      a,l
+        and     0F0h
+        ld      l,a
+        call    ROWSIN
+        JRF     .value
+        ENDIF
+.slow:  ld      a,l
+        and     0F0h
+        ld      l,a
+        JRF      .rows
+.quiet: ld      a,l
+        and     0F0h
+        ld      l,a
+        ld      a,h
+        add     a,HIGH SUMS - HIGH UNDO
+        ld      h,a
+        push    hl                      ; the parent's sums
+        ld      d,HIGH MANT
+        ld      h,HIGH SQL
+        ld      l,b
+        ld      a,(de)
+        add     a,(hl)
+QMCW:   xor     0
+        ld      (QROWS + 1),a
+        ld      l,c
+        ld      a,(de)
+        add     a,(hl)
+QMLW:   xor     0
+        ld      (QROWS + 2),a
+        set     4,e
+        ld      a,(de)
+        ld      (QPAGE + 1),a
+        set     5,e                     ; Black's view
+        ld      a,(de)
+        ex      af,af'
+        res     4,e
+        set     7,b
+        set     7,c
+        ld      l,b
+        ld      a,(de)
+        add     a,(hl)
+QMCB:   xor     0
+        ld      l,c
+        ld      c,a
+        ld      a,(de)
+        add     a,(hl)
+QMLB:   xor     0
+        ld      b,a
+        ex      af,af'
+        ld      h,a
+        ld      l,b
+        pop     de
+        push    de
+        set     3,e
+        exx
+        ld      b,HIGH XTAB
+        ld      d,0
+        ld      hl,0
+        exx
+        call    VIEW + 3                ; (past its CALL MOVED)
+        xor     a                       ; less Black's
+        sub     l
+        ld      l,a
+        jp      QTAIL
+.rows:
+        ENDIF
+        call    ROWS                    ; DE = the parent's sums
 .value: push    de
         exx
+        IF FNSA
+        ASSERT  N48TK && N48Z
+        ld      b,HIGH XTAB
+        ld      d,0
+        ld      hl,0
+        ELSE
         ld      h,HIGH XTAB
         ld      de,0
         IF N48Z
         ld      c,XTOP
         ENDIF
+        ENDIF
         exx
         set     3,e
         ld      hl,LASTR + 14h
         call    VIEW
+        IF FNSA
+        xor     a                       ; less Black's
+        sub     l
+        ld      l,a
+        sbc     a,a
+        sub     h
+        ld      h,a
+        ELSE
         IF N48Z
         XSUM
         ld      c,XTOP
@@ -262,16 +398,19 @@ NETV1:  call    ROWS                    ; DE = the parent's sums
         sbc     a,a
         sub     d
         ld      d,a
+        ENDIF
         exx
         pop     de
         ld      hl,LASTR + 4
         call    VIEW
+        IF !FNSA
         IF N48Z
         XSUM
         ELSE
         exx
         ENDIF
         ex      de,hl
+        ENDIF
         ret
 .stand: ld      a,c                     ; no move: one row comes and leaves
         call    PLACE
@@ -298,6 +437,112 @@ NETV1:  call    ROWS                    ; DE = the parent's sums
         X48L
         ENDIF
 ; ROWS: the rows of the move in the record HL, in LASTR; DE = the sums of the level before it
+        IF FNWH
+; ROWS: the rows of the move with the record HL in LASTR, DE = the parent's sums. Kinds and places: WHERE and ODD below. A plain move or
+; capture goes straight through: B and C = the squares, DE = MANT's row of the man (+ 10h: his page, + 20h: Black's view), HL = SQL.
+ROWS:   push    hl
+        ld      a,l
+        add     a,7
+        ld      l,a
+        ld      a,(hl)
+        ex      af,af'                  ; A' = the man taken
+        ld      a,l
+        add     a,RF - 7
+        ld      l,a
+        ld      c,(hl)
+        inc     l
+        ld      b,(hl)
+        inc     l
+        ld      a,(hl)
+        and     0C7h
+        jr      nz,.odd
+        res     7,c                     ; (NETV's mark: the sums of this level stand)
+        inc     l
+        ld      e,(hl)
+ROWSAT: ld      d,HIGH MANT
+        ld      h,HIGH SQL
+        ld      l,b
+        ld      a,(de)
+        add     a,(hl)
+NWCW:   xor     0
+        ld      (LASTR + 4),a
+        ld      l,c
+        ld      a,(de)
+        add     a,(hl)
+NWLW:   xor     0
+        ld      (LASTR + 5),a
+        set     4,e
+        ld      a,(de)
+        ld      (LASTR + 0Ch),a
+        set     5,e
+        ld      a,(de)
+        ld      (LASTR + 1Ch),a
+        res     4,e
+        set     7,b
+        set     7,c
+        ld      l,c
+        ld      a,(de)
+        add     a,(hl)
+NWLB:   xor     0
+        ld      (LASTR + 15h),a
+        ld      l,b
+        ld      a,(de)
+        add     a,(hl)
+NWCB:   xor     0
+        ld      (LASTR + 14h),a
+        ex      af,af'
+        or      a
+        jr      z,.q
+        ld      e,a                     ; the man taken stood on the same square
+        set     5,e
+        ld      a,(de)
+        add     a,(hl)
+NWVB:   xor     0
+        ld      (LASTR + 16h),a
+        set     4,e
+        ld      a,(de)
+        ld      (LASTR + 1Eh),a
+        res     5,e
+        ld      a,(de)
+        ld      (LASTR + 0Eh),a
+        res     4,e
+        res     7,l
+        ld      a,(de)
+        add     a,(hl)
+NWVW:   xor     0
+        ld      (LASTR + 6),a
+        ld      a,3
+        JRF      .k
+.q:     ld      a,2
+.k:     ld      (LASTR),a
+.end:   pop     de
+        ld      a,d
+        add     a,HIGH SUMS - HIGH UNDO
+        ld      d,a
+        ret
+.odd:   pop     ix
+        push    ix
+        ld      de,LASTR
+        ld      h,HIGH SQL
+        ld      b,HIGH MANT
+        call    ODD
+        jr      .end
+ROWSIN: push    hl                      ; (NETV1) B, C, E and A' stand
+        jp      ROWSAT
+; NMASK's masks for ROWS (A = both, C = White's), then the others
+NMSETW: push    af
+        rra
+        and     4
+        ld      (NWCB + 1),a
+        ld      (NWLB + 1),a
+        ld      (NWVB + 1),a
+        ld      a,c
+        ld      (NWCW + 1),a
+        ld      (NWLW + 1),a
+        ld      (NWVW + 1),a
+        pop     af
+        jp      NMSET
+        ELSE
 ROWS:   push    hl
         push    hl
         pop     ix
@@ -307,6 +552,7 @@ ROWS:   push    hl
         add     a,HIGH SUMS - HIGH UNDO
         ld      d,a
         ret
+        ENDIF
 ; KEEP: the sums of the level after the record HL, made and kept
 KEEP:   call    ROWS
         push    de
@@ -462,6 +708,10 @@ MASK:   xor     0
         MACRO   X48W
 ; WHERE: the rows of the move whose record is at IX, in LASTR. The kind: 2 quiet, 3 capture, 4 castling, 5 a pawn becomes a knight, a bishop
 ; or a rook, 6 the same with a capture (a queen's rows share the pawns' pages: 2 or 3). H = SQL's page all the way.
+        IF FNWH
+WLAST = $
+        ld      l,(ix + RF + 1)
+        ELSE
 WHERE:  ld      de,LASTR
         ld      h,HIGH SQL
         ld      b,HIGH MANT
@@ -470,15 +720,27 @@ WHERE:  ld      de,LASTR
         ld      a,(ix + RF + 2)
         jr      c,.taker
         and     0C7h
+        IF FNQM
+        jp      nz,ODD
+        ELSE
         JNEAR   nz,.odd
+        ENDIF
         ld      a,2
         jr      MOVER
 .taker: and     0C7h
+        IF FNQM
+        jp      nz,ODD
+        ELSE
         JNEAR   nz,.odd
+        ENDIF
         ld      a,3
         call    MOVER
         ld      c,(ix + 7)
+        IF FNQM
+WLAST = $
+        ENDIF
 .last:  ld      l,(ix + RF + 1)
+        ENDIF
 ; the man C comes to the square L: his rows, in both views; C += 20h, E goes on by one
 COMES:  XROWL   NMCW
         set     4,c
@@ -512,6 +774,7 @@ MOVER:  ld      (de),a
         res     4,e
         inc     e
         ret
+        IF !FNQM
 .odd:   add     a,a
         jr      c,.ep
         jp      m,.castle
@@ -553,6 +816,10 @@ MOVER:  ld      (de),a
         xor     10h
         ld      l,a
         jp      COMES
+        ENDIF
+        IF FNQM
+WCASTL = $
+        ENDIF
 .castle: ld     a,4
         call    MOVER
         ld      a,(ix + RF + 3)
@@ -665,6 +932,17 @@ XK = XK + 2
         XENT    11
         ENDIF
         ret
+        IF FNQM                         ; (NETV1) the rest of the change of sign, then White's view of the quiet move
+QTAIL:  sbc     a,a
+        sub     h
+        ld      h,a
+        exx
+        pop     de
+QROWS:  ld      bc,0
+QPAGE:  ld      h,0
+        ld      l,b
+        jp      VIEW + 3
+        ENDIF
         ENDM
 
         MACRO   X48O
@@ -688,7 +966,21 @@ TURNB:  ld      hl,TEMP                 ; TEMP = the sums at DE, every bit turne
 ; MOVED: from the rows at HL and the sums at DE: H the first page, C the row that comes, B the one that leaves, DE the sums they work on
 MOVED:  ld      a,(LASTR)
         cp      3
+        IF FNWH
+        jr      c,.quiet
+        jr      nz,.more
+        push    hl                      ; a capture: the man taken, then as a quiet move
+        inc     l
+        inc     l
+        ld      a,(hl)
+        set     3,l
+        ld      h,(hl)
+        ld      l,a
+        call    TAKE
+        pop     hl
+        ELSE
         jr      nc,.more
+        ENDIF
 .quiet: ld      c,(hl)
         inc     l
         ld      b,(hl)
@@ -708,8 +1000,10 @@ MOVED:  ld      a,(LASTR)
         ld      l,(ix + 2)              ; the man taken
         ld      h,(ix + 10)
         call    TAKE
+        IF !FNWH
         cp      3
         jr      z,.rest
+        ENDIF
 .queen: ld      l,(ix + 1)              ; a pawn becomes another man: two rows of different pages
         ld      h,(ix + 9)
         call    TAKE
@@ -943,7 +1237,7 @@ SIDE:   exx
         exx
 .next:  ld      a,l
         and     0Fh
-        jr      nz,.man
+        JRF      nz,.man
         res     5,l
         exx
         ret
@@ -1102,6 +1396,55 @@ XK = XK + 1
         ENDM
 
         IF N48M
+        MACRO   X48HID                  ; (FNQM) seldom run, in the hidden rows of the screen: the start copies it there (ovl.asm)
+ODD:    add     a,a
+        jp      c,EPROWS
+        jp      m,WCASTL
+        rrca                            ; a promotion
+        ld      c,a
+        xor     7
+        jr      z,.q
+        ld      a,3
+.q:     add     a,2
+        ld      l,a
+        ld      a,(ix + 7)
+        add     a,0FFh
+        ld      a,l
+        adc     a,0
+        ld      (de),a
+        set     2,e
+        ld      a,(ix + RF + 3)
+        and     8
+        or      c
+        ld      c,a
+        ld      l,(ix + RF + 1)
+        call    COMES
+        ld      c,(ix + RF + 3)
+        ld      l,(ix + RF)
+        res     7,l
+        call    COMES
+        ld      a,(ix + 7)
+        ld      c,a
+        or      a
+        jp      nz,WLAST
+        ret
+        ENDM
+        MACRO   X48HID2
+NMSET:  push    af                      ; the rest of NMASK: the masks into the code
+        ld      a,c
+        ld      (NMCW + 1),a
+        ld      (NMLW + 1),a
+        ld      (QMCW + 1),a
+        ld      (QMLW + 1),a
+        ld      a,(PLIST + 16)
+        and     4
+        ld      (NMCB + 1),a
+        ld      (NMLB + 1),a
+        ld      (QMCB + 1),a
+        ld      (QMLB + 1),a
+        pop     af
+        ret
+        ENDM
         MACRO   X48N
 ; NMASK: A = the masks the kings ask for, and they stand in the code. Clobbers C.
 NMASK:  ld      a,(PLIST)
@@ -1114,6 +1457,23 @@ NMASK:  ld      a,(PLIST)
 NMASKN: cp      0FFh
         ret     z
         ld      (NMASKN + 1),a
+        IF FNQM
+        IF FNWH
+        jp      NMSETW
+        ELSE
+        jp      NMSET
+        ENDIF
+EPROWS: ld      a,3
+        call    MOVER
+        ld      a,c                     ; (the mover's code + 20h) the pawn taken: behind the square
+        xor     28h
+        ld      c,a
+        ld      a,(ix + RF + 1)
+        res     3,a                     ; (the engine's mark)
+        xor     10h
+        ld      l,a
+        jp      COMES
+        ELSE
         push    af
         ld      a,c
         ld      (NMCW + 1),a
@@ -1124,6 +1484,7 @@ NMASKN: cp      0FFh
         ld      (NMLB + 1),a
         pop     af
         ret
+        ENDIF
         ENDM
         ENDIF
 

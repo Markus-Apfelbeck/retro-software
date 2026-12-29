@@ -30,9 +30,18 @@
 ;==============================================================================
         MODULE  NX
         ASSERT  NSUM = 32 && MACH = 2 && FSTK && !FPST && NCACH && FASTC
+        IFNDEF FBNK
+        DEFINE FBNK 0
+        ENDIF
+        IFNDEF FVKP
+        DEFINE FVKP 0                   ; 1: the last sums of every view are kept (viewkeep.asm)
+        ENDIF
+BUFSQ   EQU     7E80h                   ; FVKP: the men's squares by slot, and their codes, where the stack in bank 5 never reaches
+BUFCD   EQU     BUFSQ + 32
+PROMO   EQU     RUNS + 78h              ; FVKP: not 0: a pawn was promoted on the way here
 NB1     EQU     1
-NB2     EQU     3
-NB3     EQU     6
+NB2     EQU     3 + 3 * FBNK            ; FBNK 1: the second half of zone 0, asked for at nearly every value, in the fast bank 6
+NB3     EQU     6 - 3 * FBNK
 TEMP    EQU     OVLA2 + 0E0h            ; 16 sums on the way
 WIN     EQU     0C0h
 MOVES   EQU     UNDO
@@ -367,6 +376,75 @@ MODES:  ld      a,(ix + RF + 2)
         ret
         ENDM
         MACRO   NXLIST
+        IF FVKP
+; LIST0: BUFSQ = the men's squares on the board of the view: B's bit 0: as it is, else before the last move, a plain one. PROMO, and with it BUFCD. Keeps
+; BC, HL. Bank 0 is in.
+LIST0:  push    hl
+        push    bc
+        ld      hl,(UNDOP)
+        ld      a,l
+        or      RF + 2
+        ld      l,a
+.way:   bit     4,h                     ; (the records start at a multiple of 1000h)
+        ld      a,0
+        jr      z,.known
+        ld      a,(hl)
+        and     7
+        jr      nz,.known
+        ld      a,l
+        sub     10h
+        ld      l,a
+        jr      nc,.way
+        dec     h
+        jr      .way
+.known: ld      (PROMO),a
+        push    af
+        ld      hl,PLIST
+        ld      de,BUFSQ
+        ld      bc,32
+        ldir
+        pop     af
+        or      a
+        call    nz,CODES
+        pop     bc
+        push    bc
+        bit     0,b
+        jr      nz,.now
+        ld      hl,(UNDOP)
+        ld      a,7
+        add     a,l
+        ld      l,a
+        ld      b,(hl)                  ; the man taken
+        inc     l
+        ld      c,(hl)                  ; his slot
+        set     2,l                     ; RF
+        ld      e,(hl)
+        inc     l
+        ld      a,(hl)
+        and     77h
+        ld      l,a
+        ld      d,a
+        ld      h,SLTH
+        ld      a,(hl)                  ; the mover's
+        add     a,LOW BUFSQ
+        ld      l,a
+        ld      h,HIGH BUFSQ
+        ld      a,e
+        and     77h
+        ld      (hl),a
+        ld      a,b
+        or      a
+        jr      z,.now
+        ld      a,c
+        add     a,LOW BUFSQ
+        ld      l,a
+        ld      (hl),d
+        set     5,l
+        ld      (hl),b
+.now:   pop     bc
+        pop     hl
+        ret
+        ELSE
 ; LISTM: the men of a view as code: C = 0 White's or 10h Black's, B the mode, HL = the view's mask. White's men (slots 0-15) of the first group fill
 ; RUNS from the front, his queens and pawns and the empty board's sum from its end, Black's RUN2 the same; the ends are found by .w, .b and the
 ; jump between the two lists. Bank 0 is in. Clobbers all but DE', HL', IY.
@@ -431,8 +509,27 @@ LISTM:  ld      a,(hl)
         ld      (RUN2 - 2),a
         exx
         ret
+        ENDIF
         ENDM
         MACRO   NXLISTR
+        IF FVKP
+; CODES: BUFCD = the men by slot, 0: none
+CODES:  ld      de,BUFCD
+        ld      hl,PLIST
+        ld      b,32
+.c:     ld      a,(hl)
+        push    hl
+        ld      l,a
+        ld      h,BRDH
+        ld      a,(hl)                  ; (80h beside the board, where CCh is)
+        and     0Fh
+        ld      (de),a
+        pop     hl
+        inc     l
+        inc     e
+        djnz    .c
+        ret
+        ELSE
 ; LISTR: 16 slots from IX on; HL = where the list ended the last time, DE = its first number's place. Out: A = the low byte of its end
 LISTR:  ld      (hl),2Eh
 .man:   ld      a,(ix + 0)
@@ -460,8 +557,15 @@ LISTR:  ld      (hl),2Eh
 !LCODE: ld      b,0
 !LON:   ld      l,0
         jr      .put
+        ENDIF
         ENDM
         MACRO   NXLMAN
+        IF FVKP
+; LISTM: the changed rows of the view C, B the mode, HL = the view's mask, as code for ANEW. Bank 0 is in, bank 7 afterwards. Clobbers all but the other set.
+LISTM:  call    LIST0
+        NBANK   NVBANK
+        jp      DIFF
+        ELSE
 ; LMAN: the man B on the square L
 LMAN:   ld      a,l
 !LSIDE: or      0
@@ -492,6 +596,7 @@ LMAN:   ld      a,l
         dec     c
         exx
         ret
+        ENDIF
         ENDM
         MACRO   NXINIT
 ; NINIT: the squares' table, the products, the lists' frame. The kings count as not seen.
@@ -510,6 +615,16 @@ NINIT:  ld      hl,SQL
         ld      (hl),a
         inc     l
         jr      nz,.s
+        IF FVKP
+        ld      (TSPS),sp               ; whether the kept sums hold (interrupts are on: the small stack)
+        ld      sp,TSTK
+        call    CODES
+        NBANK   NVBANK
+        call    ROOTS
+        ROWSOUT
+        ld      sp,(TSPS)
+        ld      b,0
+        ELSE
         ld      hl,RUNS
         ld      b,18 + 1 + 17 + 1
 .f:     ld      (hl),2Eh                ; LD L,n
@@ -519,6 +634,7 @@ NINIT:  ld      hl,SQL
         ld      (hl),86h                ; ADD A,(HL)
         inc     l
         djnz    .f
+        ENDIF
         ld      hl,VIEWS
 .z:     ld      (hl),b
         inc     l
@@ -529,6 +645,7 @@ NINIT:  ld      hl,SQL
         ld      (hl),b
         ld      l,LOW NULROW + 8
         ld      (hl),WIN + 10h
+        IF !FVKP
         ld      a,0C3h                  ; JP to Black's queens and pawns
         ld      (RUN2 - 3),a
         ld      a,HIGH RUN2
@@ -539,6 +656,7 @@ NINIT:  ld      hl,SQL
         ld      (LISTW),a
         ld      a,LOW RUN2
         ld      (LISTB),a
+        ENDIF
         ld      a,0FFh
         ld      (KSEENW + 1),a
         ld      (KSEENB + 1),a
@@ -561,12 +679,15 @@ PRODS:
         jr      nz,.p2
         ret
         ENDM
-        MACRO   NXMEN
+        MACRO   NXMENT
 ; by Xaver's piece codes: 1 P, 2 N, 3 K, 5 B, 6 R, 7 Q, + 8 for Black
-MANT:   db      0,80h,0,0C0h,0,40h,80h,0, 0,0C0h,0,0C0h,0,40h,80h,40h
+        db      0,80h,0,0C0h,0,40h,80h,0, 0,0C0h,0,0C0h,0,40h,80h,40h
         db      0,WIN + 30h,WIN + 10h,WIN + 10h,0,WIN + 10h,WIN + 10h,WIN + 30h, 0,WIN + 30h,WIN + 20h,WIN + 20h,0,WIN + 20h,WIN + 20h,WIN + 30h
         db      0,0C0h,0,0C0h,0,40h,80h,40h, 0,80h,0,0C0h,0,40h,80h,0
         db      0,WIN + 30h,WIN + 20h,WIN + 20h,0,WIN + 20h,WIN + 20h,WIN + 30h, 0,WIN + 30h,WIN + 10h,WIN + 10h,0,WIN + 10h,WIN + 10h,WIN + 30h
+        ENDM
+        MACRO   NXMEN
+MANT:   NXMENT
         ENDM
         MACRO   NXPREP
 ; PREP: IX = a ply's rows + 4 (+ 14h: Black's), A its kind, DE = the parent's 16 sums. Out: TEMP with what is no quiet move already done, DE = TEMP (or as
@@ -664,6 +785,64 @@ USUAL:  ld      a,(LEVEL)
         ret
         ENDM
         MACRO   NXANEW
+        IF FVKP
+; ANEW: a view's 16 sums at DE, from the kept ones and the rows that have changed since; they are kept again
+ANEW:   ld      a,(SPLIT + 1)
+        or      a
+        jr      nz,.split
+        ld      b,10h
+        ld      h,WIN + 30h
+.sum:
+!ANEWS: ld      l,0
+        ld      a,(hl)
+!ANEWC: call    RUNS
+        set     4,h
+        set     5,h
+!ANEWH: ld      l,0
+        ld      (hl),a
+        ld      (de),a
+        inc     e
+        inc     h
+        djnz    .sum
+        ret
+.split:
+!KSD:   ld      a,0                     ; (this and the four below: DIFF)
+        ld      h,WIN + 10h
+        ld      c,0AFh                  ; XOR A: from nothing
+        call    .pass
+!KSE:   ld      a,0
+        ld      h,WIN + 20h
+        ld      c,1Ah                   ; LD A,(DE)
+        call    .pass
+        ld      h,WIN + 30h
+        call    SEL
+        ld      b,10h
+.last:  ld      a,(de)
+!KSS:   ld      l,0
+        add     a,(hl)
+!KSF:   call    RUNS
+!KSH:   ld      l,0
+        ld      (hl),a
+        ld      (de),a
+        inc     e
+        inc     h
+        djnz    .last
+        ret
+.pass:  ld      (.list + 1),a
+        ld      a,c
+        ld      (.first),a
+        push    de
+        call    SEL
+        ld      b,10h
+.first: ld      a,(de)
+.list:  call    RUNS
+        ld      (de),a
+        inc     e
+        inc     h
+        djnz    .first
+        pop     de
+        ret
+        ELSE
 ; ANEW: a view's 16 sums at DE from the lists: the queens, the pawns and the empty board, then the view's own first group, then the other side's;
 ; in zone 1's second half, where every group has its bank, one group after the other
 ANEW:   ld      a,(VOFF + 1)
@@ -722,6 +901,7 @@ ANEW:   ld      a,(VOFF + 1)
         ret
 LISTW:  dw      RUNS                    ; the lists' ends
 LISTB:  dw      RUN2
+        ENDIF
         ENDM
 
 ; NETV: the usual entry (see above)
@@ -800,11 +980,15 @@ NETV.value:
         ld      c,0
         ld      hl,VIEWS
         call    VIEW
-        NBANK   7
+        NBANK   NVBANK
         call    NCPUT
 NVOUT:  ROWSOUT
         exx
+        IF FCEL2
+NVSP:   ld      sp,0                    ; (TSPS)
+        ELSE
         ld      sp,(TSPS)
+        ENDIF
         ret
 ; NCGO: from the key's code in bank 0 (A = bank 7, the small stack is in) to the table there (ncache.asm NCLOOK); its HL' comes back in HL
 @NCGO:  SEGOUT

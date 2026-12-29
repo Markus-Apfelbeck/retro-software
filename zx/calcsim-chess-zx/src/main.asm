@@ -40,6 +40,9 @@
         IFNDEF  STCLK                   ; build.sh -DSTCLK=1: the average-time manager knows a decided game (game.asm JUDGE)
         DEFINE  STCLK 0
         ENDIF
+        IFNDEF STQ                      ; the part of the average, in percent, that a move of a decided game takes: 25 or 100
+        DEFINE STQ 25
+        ENDIF
         IF STCLK                        ; and the bytes for it: a jump in reach is a JR, the pictures have no gap (game.asm)
         DEFINE  JNEAR jr
         ELSE
@@ -145,6 +148,12 @@ HIDDEN    EQU 5000h                ; the bottom third's bitmap (rows 16-23); row
         IFNDEF KEYONE
         DEFINE KEYONE 0
         ENDIF
+        IFNDEF FAST                     ; build.sh -DFAST=1 (128K, KEYONE): less time beside the search (fast.asm), and the banks as
+        DEFINE FAST 0                   ; the engine's FFSTK, FVKP and FBNK want them
+        ENDIF
+        IFNDEF FAST48                   ; build.sh -DFAST48=1 (NET48): the same for the 48K, in few bytes: a frame of a search that has
+        DEFINE FAST48 0                 ;   nothing to do but count, one digit a second, only the squares that have changed
+        ENDIF
         IF MODEL128
         ORG     5B00h                   ; the 128K: 5B00h-5FFFh, BASIC's until START takes the machine over
         ELSE
@@ -161,7 +170,11 @@ KDOWN:    DS 1                  ; the last key taken: its bit in its half-row (0
 KHELD:    DS 1                  ;   the frames it has been held (auto-repeat), and
 KLAST:    DS 1                  ;   its code
 FRAMES:   DS 1                  ; frame count (the spinner)
+        IF FAST48
+FRP:      DS 2                  ; the running side's FRW or FRB, or FRDUM: what a short interrupt counts
+        ELSE
 TIMERP:   DS 2                  ; the engine's tick counter (ENG_TIMER)
+        ENDIF
 THINKF:   DS 1                  ; 1 while ENG_THINK runs (SPACE aborts it)
 CLKON:    DS 1                  ; 1 = the clocks run (C stops and starts them)
 RUNSIDE:  DS 1                  ; whose clock runs: 0 white, 8 black, 0FFh none
@@ -237,15 +250,27 @@ T32:      DS 4                  ; NUM32's dividend
 STBUF:    DS 34                 ; a strip line being composed
 STLAST:   DS 2                  ; the search's ticks at the strip's last drawing (STRIPCB)
         ENDIF
+        IF FAST
+FRP:      DS 2                  ; the running side's FRW or FRB, or FRDUM: what a short interrupt counts
+FRDUM:    DS 1
+SHOWN:    DS 64                 ; what stands on each square's place: the colour x 2 + the piece; 0: not known
+COORDS:   DS 1                  ; 1: the coordinates stand
+        ENDIF
 BSSEND:
         IF MODEL128
         ASSERT  BSSEND <= PROGORG, "the variables reach the program"
 PROGORG   EQU 6000h             ; the program, to the engine's cells in bank 5 (ZX2BLK = TIMER, 7AF0h)
 PROGLIM   EQU TIMER
 REC7      EQU 0C000h            ; the game record: 3 bytes a ply from C000h in bank 7 (RECAD, RECPUT)
-RECBANK   EQU ZXRAM + 7         ; 7FFDh's value with bank 7 at C000h
+RECBANK   EQU ZXRAM + 7 - 3 * FAST ; 7FFDh's value with the record's bank, 7 (FAST: 4), at C000h; the value cache is there too
         ELSE
         ASSERT  BSSEND <= 5800h, "the variables outgrow their second hidden piece"
+        IF FAST48
+SHOWN     EQU 5580h             ; what stands on each square's place: the colour x 2 + the piece; 0: not known. Behind the record, a page before
+COORDS    EQU SHOWN - 1         ;   UBRD's and 60h further (DRAWSQ); 40h: the coordinates stand
+        ASSERT  UBRD = SHOWN + 0A0h && LOW SHOWN = 80h && LOW COORDS + 65 < 256
+        ASSERT  5520h + 3 * (MAXPL - 5 * 74) <= COORDS, "the record reaches SHOWN"
+        ENDIF
 TTAREA    EQU 5B00h             ; 5B00h-68FFh: the engine's transposition table (ZXTT; the engine owns it)
 PROGORG   EQU 6900h
 PROGLIM   EQU STKTOP - 50h             ; the program's stack above: 80 bytes (2026.3; 256 before). Its deepest use over every
@@ -309,6 +334,12 @@ START:  di
         ld      bc,PROGORG - BSS - 1
         ld      (hl),a
         ldir
+        IF FAST
+        ld      hl,REC7                 ; fast.asm to its place: the last block loaded, its bank still in
+        ld      de,FASTORG
+        ld      bc,FASTEND - FASTORG
+        ldir
+        ENDIF
         ld      hl,HIDDEN               ; the bottom third's bitmap zeroed: row 16 and the strip
         ld      de,HIDDEN + 1
         ld      bc,800h - 1
@@ -360,7 +391,7 @@ START:  di
         call    A_SETCB
         jp      START2
         ASSERT  ZXIM2J - (ZXIM2 + 2) >= -128
-SEGL:   DB      ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3
+SEGL:   DB      ZXRAM + 4 + 3 * FAST, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3
 VBANKS: DB      ZXRAM + 0, ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3, ZXRAM + 7, 0
 
 ; NETLD: the network to banks 1 and 3 (NET3: 6 too) and the value cache's code to bank 7, whose other bytes are zeroed, by the ROM's LD-BYTES [1] straight
@@ -369,7 +400,7 @@ VBANKS: DB      ZXRAM + 0, ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3, ZXRAM + 7
 ; restores the border from BORDCR, ends with EI, and with SPACE held stops in BASIC as LOAD does.
 ; [1] Logan and O'Hara, The Complete Spectrum ROM Disassembly, Melbourne House, 1983, 0556h and 053Fh.
 LDBYTES EQU     0556h
-NETLD:  ld      a,ZXRAM + 7
+NETLD:  ld      a,RECBANK
         call    BANKA
         ld      hl,0C000h
         ld      de,0C001h
@@ -412,11 +443,19 @@ NETLD:  ld      a,ZXRAM + 7
         add     hl,de
         jr      .block
 NETBLK: DB      1, 00h, 40h, 0C0h       ; bank, length (2), the address's high byte
+        IF FAST
+        DB      6, 00h, 40h, 0C0h
+        DB      3, 00h, 40h, 0C0h
+        DB      4, LOW B7LEN, HIGH B7LEN, 0C5h
+        DB      4, LOW B7KLEN, HIGH B7KLEN, 0F8h
+        DB      4, LOW (FASTEND - FASTORG), HIGH (FASTEND - FASTORG), HIGH REC7
+        ELSE
         DB      3, 00h, 40h, 0C0h
         IF NET3
         DB      6, 00h, 40h, 0C0h
         ENDIF
         DB      7, LOW B7LEN, HIGH B7LEN, 0C5h
+        ENDIF
         DB      0
 
 ; BANKA: A = 7FFDh's value (ZXRAM + bank), BANKSH first (the IRQ's ABORTX restores the bank from it). Keeps all
@@ -505,6 +544,65 @@ START2:                                 ; QSTG, the generator's stage flag, is c
 ; keeps state in IX, IY and the alternate registers. Every drawing routine it
 ; calls works in registers alone, so it may interrupt the main loop's drawing.
 ;==============================================================================
+        IF FAST48
+; The 48K's short form (FAST48). THINKF is 0 with no search, 1 in a search and 0FFh in a search in which no key was down at the
+; last whole pass (bit 0 says "a search" to KPUT and CLKTICK in both). Then seven frames of eight count the engine's tick, the
+; frame and the running side's part of its second and are done; the eighth turns the spinner. A key, or the side's whole second,
+; takes the whole pass at once.
+FRDUM     EQU 2                 ; no clock runs: a byte of the ROM (11h, below FPS), which no count changes
+IRQ:    push    af
+        push    hl
+        ld      hl,TIMER                ; the engine's clock
+        inc     (hl)
+        jr      nz,.i1
+        inc     hl
+        inc     (hl)
+.i1:    ld      hl,FRAMES
+        inc     (hl)
+        ld      a,(THINKF)
+        inc     a
+        jr      nz,.long
+        ld      a,(hl)
+        and     7
+        jr      z,.long
+        xor     a                       ; all half-rows in one read: is any key down?
+        in      a,(0FEh)
+        or      0E0h
+        inc     a
+        jr      nz,.long
+        ld      hl,(FRP)
+        inc     (hl)
+        ld      a,(hl)
+        cp      FPS
+        jr      c,.out
+        dec     (hl)                    ; the second is whole: CLKTICK counts this frame itself
+.long:  push    bc
+        push    de
+        ld      hl,FRDUM                ; no clock runs, unless CLKTICK comes to one
+        ld      (FRP),hl
+        call    CLKTICK
+        call    KSCAN
+        ld      a,(THINKF)
+        or      a
+        jr      z,.end
+        call    SPIN
+        ld      hl,KROWS
+        ld      b,8
+        xor     a
+.keys:  or      (hl)
+        inc     hl
+        djnz    .keys
+        cp      1                       ; carry: no key is down
+        sbc     a,a
+        or      1
+        ld      (THINKF),a
+.end:   pop     de
+        pop     bc
+.out:   pop     hl
+        pop     af
+        ei
+        ret
+        ELSEIF !FAST
 IRQ:    push    af
         push    bc
         push    de
@@ -538,12 +636,20 @@ IRQ:    push    af
         pop     af
         ei
         ret
+        ENDIF
 
 ; SPIN: the thinking indicator, a bar that turns every eight frames
 SPIN:   ld      a,(FRAMES)
+        IF FAST48
+        ld      c,a
+        and     7
+        ret     nz
+        ld      a,c
+        ELSE
         and     7
         ret     nz
         ld      a,(FRAMES)
+        ENDIF
         rrca
         rrca
         rrca
@@ -551,8 +657,12 @@ SPIN:   ld      a,(FRAMES)
         ld      hl,SPINCH
         add     a,l
         ld      l,a
+        IF FAST48
+        ASSERT  HIGH SPINCH = HIGH (SPINCH + 3)
+        ELSE
         jr      nc,.s1
         inc     h
+        ENDIF
 .s1:    ld      a,(hl)
         ld      bc,STATROW * 256 + 31
         jp      PRCHAT
@@ -575,7 +685,11 @@ CLKTICK:
         jr      z,.t1
         ld      hl,FRB
         ld      de,CLKB
-.t1:    inc     (hl)
+.t1:
+        IF FAST || FAST48
+        ld      (FRP),hl
+        ENDIF
+        inc     (hl)
         ld      a,(hl)
         cp      FPS
         ret     c
@@ -617,6 +731,26 @@ CLKTICK:
 .draw:  ld      a,(CLKVIS)              ; drawn only on the game's screen
         or      a
         ret     z
+        IF FAST
+        jp      TICKDR
+        ENDIF
+        IF FAST48                       ; DE = the seconds. Only the last digit is drawn; both clocks when the next one may turn
+        ex      de,hl                   ;   (at 0, and at 9 for a clock that counts down)
+        ld      de,CLKBUF + 7
+        call    HMS                     ; C = the last digit
+        ld      a,(RUNSIDE)             ; 0 or 8
+        rrca
+        rrca
+        rrca
+        add     a,3
+        ld      b,a                     ; the side's row
+        ld      a,c
+        ld      c,PANCOL + 13
+        cp      '0'
+        jr      z,DRAWCLKS
+        cp      '9'
+        jp      nz,PRCHAT
+        ENDIF
         ; fall through
 
 ;------------------------------------------------------------------------------
@@ -1042,7 +1176,11 @@ STRLEN: push    bc
         ret
 
 ; CLS: the shown rows 0-16 cleared, white on black (rows 17-23 hold the variables). Clobbers AF, BC, DE, HL.
-CLS:    ld      hl,4000h                ; rows 0-15: the top two thirds
+CLS:
+        IF FAST || FAST48
+        call    UNSHOW
+        ENDIF
+        ld      hl,4000h                ; rows 0-15: the top two thirds
         ld      de,4001h
         ld      bc,1000h - 1
         ld      (hl),0
@@ -1103,6 +1241,15 @@ PROGEND:
         ASSERT  PROGEND <= PROGLIM, "the program reaches the engine's cells in bank 5"
         ASSERT  REC7 + 3 * MAXPL <= ZXIM2J, "the record reaches the IM 2 entry in bank 7"
         SAVEBIN "../build/CHESSZX128.BIN", PROGORG, PROGEND - PROGORG
+        IF FAST
+        ORG     BSSEND
+FASTORG:
+        INCLUDE "fast.asm"
+FASTEND:
+        DISPLAY "fast.asm ", /H, FASTORG, "-", /H, FASTEND - 1, " (", /D, PROGORG - FASTEND, " bytes spare)"
+        ASSERT  FASTEND <= PROGORG, "fast.asm reaches the program"
+        SAVEBIN "../build/CHESSZX128F.BIN", FASTORG, FASTEND - FASTORG
+        ENDIF
         ELSE
         DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, PROGLIM - PROGEND, " bytes to the stack)"
         ASSERT  PROGEND <= PROGLIM, "the program reaches its stack"

@@ -459,3 +459,98 @@ LATEO:  pop     hl
         inc     (hl)
         jp      SRNEXT
         ENDM
+
+; FCHK (FQCK, with FFUT): quiet checks at the last ply. FUTR comes here at DEPTH 1 with a plain move that the futility prunes, HL = its entry, DE = the
+; list's end. It and all behind it are asked, in the list's order: does the moved man himself attack the other king from 'to'? King moves, castling and
+; discovered checks count as none. A move without check is dropped, as FUTR does; the first with one is made, and the picking goes on behind it. A
+; promotion ends the walk: the picking goes on with it. The from-square cannot stand between 'to' and the king unless the slider checked already.
+; A quiet target square lies mostly on no line with the king at all, so the square is asked before the man. Some 180 T a move.
+        MACRO   FCHKB
+FCHK:   ld      a,e
+        ld      (.el + 1),a
+        ld      a,d
+        ld      (.eh + 1),a
+        ld      a,(STM)
+        xor     8
+        ld      e,a
+        or      3
+        ld      (.kc + 1),a             ; his king's code
+        sla     e
+        ld      d,PLISTH
+        ld      a,(de)
+        ld      e,a
+        ld      a,77h
+        sub     e
+        ld      (.kv + 1),a             ; 77h - his square
+        ld      d,ATKH
+.n:     ld      c,(hl)                  ; C = from
+        inc     l
+        ld      a,(hl)
+        inc     l
+.kv:    add     a,0                     ; (operands: this node's)
+        ld      e,a                     ; E = the vector from the king to 'to'
+        ld      a,(hl)
+        and     0C7h
+        jr      nz,.special
+        ld      a,(de)
+        or      a
+        jr      nz,.near
+.skip:  inc     l                       ; (an entry lies within a page)
+        inc     hl
+        ld      a,l
+.el:    cp      0
+        jr      nz,.n
+        ld      a,h
+.eh:    cp      0
+        jr      nz,.n
+        jp      SREND
+.special:
+        cp      40h
+        jr      z,.skip                 ; castling
+        dec     l
+        dec     l
+        ld      (MVCUR),hl
+        jp      SRLP1
+.near:  ld      b,a                     ; B = the men that attack along it
+        ld      a,e
+        ld      e,c
+        ld      c,a                     ; C = the vector
+        ld      d,BRDH
+        ld      a,(de)
+        or      0F0h
+        ld      e,a
+        ld      d,ATKH
+        ld      a,(de)                  ; the man's bit
+        and     b
+        jr      z,.skip
+        cp      10h
+        jr      nc,.slider
+        cp      4
+        jr      z,.skip                 ; the king
+.check: dec     l
+        dec     l
+        ld      (MVCUR),hl
+        jp      SRMK
+.slider:
+        ld      a,0EEh
+        sub     c
+        ld      e,a
+        ld      d,DIRTH
+        ld      a,(de)
+        ld      b,a                     ; B = the step from 'to' towards him
+        dec     l
+        ld      a,(hl)
+        inc     l
+        ld      d,BRDH
+.w:     add     a,b
+        ld      e,a
+        ld      a,(de)
+        or      a
+        ld      a,e
+        jr      z,.w
+        ld      a,(de)
+        ld      d,ATKH
+.kc:    cp      0
+        jr      nz,.skip
+        jr      .check
+        ENDM

@@ -77,6 +77,26 @@ GENLEG: GENLEGB
         IF FKPK
 KPKSET: KPKSETB
         ENDIF
+        IF FNUM = 1
+; NUMTAB + the count of men, 2 to 32: 7 + the sixteenths by which the value grows, + 10h x half the side to move
+NUMTAB  EQU     COLDRT + 0DFh
+        ASSERT  SZ1 + 7 < 16 && SZ2 + 7 < 16 && SZ3 + 7 < 16 && SZ4 + 7 < 16 && ((TM1 | TM2 | TM3 | TM4) & 0FFE1h) = 0
+        ASSERT  $ <= NUMTAB + 1 && LOW NUMTAB + 32 < 100h
+        DS      NUMTAB + 1 - $
+XK = 1
+        REPT    32
+        IF XK <= BND1
+        DB      SZ1 + 7 + TM1 / 2 * 16
+        ELSEIF XK <= BND2
+        DB      SZ2 + 7 + TM2 / 2 * 16
+        ELSEIF XK <= BND3
+        DB      SZ3 + 7 + TM3 / 2 * 16
+        ELSE
+        DB      SZ4 + 7 + TM4 / 2 * 16
+        ENDIF
+XK = XK + 1
+        ENDR
+        ENDIF
         COLDEND 1
 
         IF N48Z

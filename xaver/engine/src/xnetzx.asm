@@ -571,7 +571,7 @@ NETV.value:
         ENDIF
         VIEW    0                       ; White's (16-31 of 32)
         IF NCACH
-        NBANK   7
+        NBANK   NVBANK
         call    NCPUT
         ENDIF
 NVOUT:  ROWSOUT

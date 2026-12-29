@@ -385,6 +385,42 @@ NPUT:
         add     hl,de
         ex      de,hl
         ENDIF
+        IF FNUM = 2
+        ld      a,(EPCN)                ; x 1.5 with BNLO to BNHI men, the half rounded down
+        sub     BNLO
+        cp      BNHI - BNLO + 1
+        jp      nc,.size0
+        ld      h,d
+        ld      l,e
+        sra     h
+        rr      l
+        add     hl,de
+        ex      de,hl
+        ELSEIF FNUM
+        ld      hl,EPCN                 ; DE x (9 + S) / 16 for the count of men, S from the table, 7: as it is
+        ld      a,(hl)
+        add     a,LOW NUMTAB
+        ld      l,a
+        ld      h,HIGH NUMTAB
+        ld      a,(hl)
+        and     0Fh
+        cp      7
+        jp      z,.size0
+        ld      h,d                     ; HL = DE x (S + 1) / 16, bit by bit from the lowest: never larger than 2 DE; then half of DE
+        ld      l,e
+        ld      b,4
+.size1: rra
+        jr      nc,.size2
+        add     hl,de
+.size2: sra     h
+        rr      l
+        djnz    .size1
+        sra     d
+        rr      e
+        add     hl,de
+        ex      de,hl
+        ENDIF
+.size0:
         ld      hl,VBIAS
         add     hl,de
         ld      (VAL),hl
@@ -1114,6 +1150,10 @@ NSTART:
         ld      bc,0
         call    NCALL
         ENDIF
+        IF FNUM
+        call    MATCNT                  ; (keeps DE)
+        jp      NPUT                    ; the root's value is sized too (EVNET's answer goes unused)
+        ELSE
         IF NMAT
         call    MATCNT
         add     hl,de
@@ -1123,6 +1163,7 @@ NSTART:
         add     hl,de
         ld      (VAL),hl
         ret
+        ENDIF
 
         IF MACH = 0
 ; NDATA: ENG_DATA for the network's files (api.asm): A = the file - 1, 4 and 5 the rows, 6 the routine; B = 0 ask, 1 loaded

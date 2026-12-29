@@ -104,7 +104,7 @@ SEELVA: ld      a,(SEET)
         ld      l,a
         ld      a,(hl)
         cp      c
-        jr      nz,.p2                  ; no pawn of the side on the lower square
+        JRF      nz,.p2                  ; no pawn of the side on the lower square
         inc     l
         inc     l
         ld      a,(hl)
@@ -127,7 +127,7 @@ SEELVA: ld      a,(SEET)
         inc     l
         ld      a,(hl)
         cp      c
-        jr      nz,.kn
+        JRF      nz,.kn
 .pf:    ld      c,l                     ; a pawn: nothing is cheaper
         ld      a,1
         scf

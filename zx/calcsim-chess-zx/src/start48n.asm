@@ -73,8 +73,10 @@ ROMTAB  EQU     3900h
         ld      a,18h
         ld      (0FFFFh),a
         ASSERT  ZXIM2 = 0FFF4h
+        IF !FAST48
         call    A_TIMER
         ld      (TIMERP),hl
+        ENDIF
         ld      hl,CBTHINK
         call    A_SETCB
         ld      a,HIGH ROMTAB

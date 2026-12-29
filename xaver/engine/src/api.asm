@@ -105,6 +105,7 @@ XYBACK: pop     iy
 ;             3,499,281 (58.7) with 32 (a 16-segment table); 2,738,956 (45.9)
 ;             of that is the other tables, the rest the table clear.
 ;------------------------------------------------------------------------------
+        FINIBEG 0
 ENG_INIT:
         ld      (AFRATE),a
         ld      a,b
@@ -135,9 +136,11 @@ ENG_INIT:
         ld      (CBADR),hl
         ld      (NBUDG),hl
         ld      (TIMER),hl
+        IF !FINI                        ; (the 48K has no segments: its program sets bit 1)
         ld      a,(AFLAGS)              ; bit 1, keep page 2: no segment at all
         and     2
         call    z,SEGALL                ; ESEGL/ESEGN
+        ENDIF
         call    SEGDIV                  ; TTOFF, TTSM, TTJM, ETTN
         IF MACH = 1 && ZXTT
         xor     a                       ; ZXTT: the flat table at WIN (TTSM = TTJM = 0, left so by SEGDIV)
@@ -149,9 +152,11 @@ ENG_INIT:
         ENDIF
         call    INITT                   ; (clears the table's segments)
         call    NEWPOS
+        IF !FINI
         ld      a,(AFLAGS)
         and     2
         call    z,UIMAP0
+        ENDIF
         ld      a,(ESEGN)
         ld      b,a
         ld      a,(ESEGL)
@@ -159,6 +164,7 @@ ENG_INIT:
         ld      de,ESEGL
         ld      hl,ANAME
         ret
+        FINIEND 0
         IFDEF TESTN
 ANAME:  DB      "Xaver test ", '0' + TESTN, 0   ; an engine without a released name carries a number
         ELSE
@@ -209,11 +215,13 @@ ANAME:  DB      "CHESSMSX-2026 C5", 0           ; any other feature set
         ENDIF                           ; TESTN
 
 ; UIMAP0 - the program's segment back in page 2 (interrupts on). Clobbers A.
+        IF !FNUM
 UIMAP0: ld      a,(UISEG)
         di
         SEGOUT
         ei
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; SEGALL - the engine's segments into ESEGL, ESEGN = their count (at most
@@ -221,6 +229,7 @@ UIMAP0: ld      a,(UISEG)
 ; = the count), copied. Else the probe (MAPPRB): segments 4 .. n-1. No EXTBIO
 ; (see the header). Clobbers AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
+        IF !FINI
 SEGALL:
         IF !FNOD
         ld      a,(AFLAGS)
@@ -257,6 +266,7 @@ SEGALL:
         djnz    .p2
         ret
         ENDIF
+        ENDIF                           ; !FINI
 
 ;------------------------------------------------------------------------------
 ; SEGDIV: the table's share of ESEGL. Kept for the others: 4 segments (KPK x
@@ -274,6 +284,7 @@ SEGALL:
 ; routine with the book), and from 7 up 5, the bitbase behind them: 4 free: table
 ; 1 and no bitbase; 12: table 4; 28: table 16.
 ;------------------------------------------------------------------------------
+        FINIBEG 1
 SEGDIV: xor     a
         ld      (TTSM),a
         ld      (TTJM),a
@@ -327,6 +338,7 @@ SEGDIV: xor     a
         xor     a
         ld      (TTOFF),a
         ret
+        FINIEND 1
 
 ;------------------------------------------------------------------------------
 ; ENG_DATA (0127h) - the data files the program loads into the engine's
@@ -719,12 +731,16 @@ ENG_THINK:
         ld      (PVN),a
         inc     a
         ld      (APIF),a
+        IF !FINI
         call    TTMAP
+        ENDIF
         call    THINK
         ld      a,(RLAST)               ; a cut-short iteration chose another best move (IDAB):
         or      a                       ; walk its PV, so that the PV starts with the move returned
         call    nz,PVWALK               ; (found on 11 Dec 2026: best d2d4 was shown with a PV e2e4 ...)
+        IF !FINI
         call    UIMAP
+        ENDIF
         call    APIRES
         xor     a
         ld      (APIF),a
@@ -733,6 +749,7 @@ ENG_THINK:
         ret
 
 ; TTMAP / UIMAP - the table's segment, or the program's, in page 2. Clobbers AF.
+        IF !FINI                        ; (no segments: both only return)
 TTMAP:
         IF MACH = 2
         ret                             ; MACH 2: the engine's RAM stays in; TTFIND pages each probe's bank
@@ -755,6 +772,7 @@ UIMAP:  ld      a,(TTOFF)
         SEGOUT
         ret
 
+        ENDIF
 ;------------------------------------------------------------------------------
 ; APIIT - at the end of every completed iteration (THINK), only under
 ; ENG_THINK (APIF): the result block with the PV, then the callback (page 2 =
@@ -776,11 +794,15 @@ APIIT:  push    af
         ld      a,h
         or      l
         jr      z,.x1
+        IF !FINI
         call    UIMAP
+        ENDIF
         ld      ix,RESBLK
         ei
         call    .jhl
+        IF !FINI
         call    TTMAP
+        ENDIF
 .x1:    pop     iy
         pop     ix
         pop     hl

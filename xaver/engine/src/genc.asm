@@ -323,7 +323,7 @@ GCLEND: ld      (MVPUT),de
         jr      z,1B
         sub     c
         cp      7
-        jr      nc,2F
+        JRF      nc,2F
         STC     base
 2:
         ENDM
@@ -772,6 +772,8 @@ HLAST:  HLASTB
         IF !FRIN
 MVREST: MVRESTB
         ENDIF
+RSORT:  RSORTB
+        ELSEIF FFUT                     ; (FUTR took its place)
 RSORT:  RSORTB
         ENDIF
         IF FASK && MACH = 2

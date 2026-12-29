@@ -116,7 +116,7 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         ENDIF
         ld      a,iyh                   ; the victim leaves its square
         or      a
-        jr      z,.zk1
+        JRF      z,.zk1
         ld      a,iyl
         ld      l,a
         ld      a,iyh
@@ -284,7 +284,7 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
         ENDIF
 .mk8b:  ld      a,(CASTL)               ; castling rights: the masks of the
         or      a                       ; squares left and entered
-        jr      z,.mk9
+        JRF      z,.mk9
         ld      d,a
         ld      h,CRMH
         ld      l,c
@@ -323,7 +323,7 @@ MAKE:   call    MKCORE                  ; (A)-(C): board, record, scores
 MAKEQ:  call    MKCORE
         ld      a,0CCh                  ; the en passant square
         bit     5,l
-        jr      z,.q1
+        JRF      z,.q1
         ld      a,c                     ; double step: the square passed
         add     a,b
         rra
@@ -544,7 +544,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         exx
         ld      a,iyh                   ; (the record between: asked again)
         or      a
-        jr      z,.mk5
+        JRF      z,.mk5
         ELSE
 .vsc:   ld      a,iyh                   ; (B) the caller has pushed the state (UPUSH)
         ENDIF
@@ -629,6 +629,10 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         or      EPCNL                   ; (L = 0F0h OR its code)
         ld      l,a
         dec     (hl)
+        IF FNUM
+        ld      l,EPCNL                 ; all men
+        dec     (hl)
+        ENDIF
         and     0Fh                     ; A = the victim's code again
         ENDIF
         ld      hl,HMC                  ; a capture resets the clock
@@ -687,6 +691,18 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ld      d,(hl)
         ld      hl,(VAL)
         add     hl,de
+        IF FNUM = 2 && FNHAND
+        ld      a,(EPCN)
+        sub     BNLO
+        cp      BNHI - BNLO + 1
+        jp      nc,.nohalf
+        push    de
+        sra     d
+        rr      e
+        add     hl,de
+        pop     de
+.nohalf:
+        ENDIF
         ld      (VAL),hl
         ld      hl,(MATV)
         add     hl,de
@@ -742,7 +758,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
         ENDIF
         ENDIF
         IF !(FMKV && FUST)
-        jr      .mk6
+        JRF      .mk6
 .mk5:   ld      a,ixh                   ; a quiet move: pawn 0, else + 1
         and     7
         dec     a
@@ -1178,6 +1194,7 @@ MKCORE: ld      c,(hl)                  ; (A) C = from
 
         IF FVD8 && (!FNOD || MACH != 2)
 ; VTSUB, VTADD: DE less, plus the 16-bit table value at HL (low byte; the high one 8 further). Clobber A, L.
+        IF !FNUM                        ; (no caller there)
 VTSUB:  ld      a,e
         sub     (hl)
         ld      e,a
@@ -1194,6 +1211,7 @@ VTADD:  ld      a,e
         adc     a,(hl)
         ld      d,a
         ret
+        ENDIF
         ENDIF
 
 ;------------------------------------------------------------------------------
@@ -1390,6 +1408,10 @@ UNMAKE:
         ld      l,a                     ; (H and L are set again at .um2)
         ld      h,EPCNH
         inc     (hl)
+        IF FNUM
+        ld      l,EPCNL                 ; all men
+        inc     (hl)
+        ENDIF
         IF NMAT
         ld      a,d
         call    MATCH2
@@ -1397,7 +1419,7 @@ UNMAKE:
         ENDIF
         ld      a,b                     ; the victim returns: to 'to', or for
         bit     7,e                     ; e.p. to the target's file on the
-        jr      z,.um2                  ; mover's rank
+        JRF      z,.um2                  ; mover's rank
         xor     c
         and     0Fh
         xor     c
@@ -1847,7 +1869,21 @@ EVSGT:  ld      hl,8000h + TEMPO
         add     hl,de
         ret
 ; ADDSX - DE += A, sign-extended (H and L kept; clobbers AF, B)
-        IF !FNOD || MACH != 2
+        IF FNUM = 1
+; NUMTM: the side to move by the men at the root, into EVSGT (THINK, once a move)
+NUMTM:  ld      a,(EPCN)
+        add     a,LOW NUMTAB
+        ld      l,a
+        ld      h,HIGH NUMTAB
+        ld      a,(hl)
+        and     0F0h
+        rrca
+        rrca
+        rrca
+        ld      (EVSGT + 1),a
+        ret
+        ENDIF
+        IF (!FNOD || MACH != 2) && !FNUM
 ADDSX:  ld      b,a
         add     a,e
         ld      e,a
@@ -1861,6 +1897,7 @@ ADDSX:  ld      b,a
         ret
         ENDIF
 ; NEGDE: DE = -DE (two's complement).
+        IF !FNUM
 NEGDE:  xor     a
         sub     e
         ld      e,a
@@ -1868,6 +1905,7 @@ NEGDE:  xor     a
         sub     d
         ld      d,a
         ret
+        ENDIF
 ; NEGHL: HL = -HL.
 NEGHL:  xor     a
         sub     l
@@ -1894,9 +1932,12 @@ NEGHL:  xor     a
 ;------------------------------------------------------------------------------
 HMT     EQU     150                     ; (tunable) the threshold, centipawns
 HMS     EQU     1                       ; (tunable) the slope as a shift: 2^HMS cp a halfmove
-HMEV:   ld      a,(HMC)
+HMEV:
+        IF !FNUM
+        ld      a,(HMC)
         or      a
         ret     z                       ; no clock: nothing
+        ENDIF
 .hm:    ld      l,a
         ld      h,0
         REPT    HMS

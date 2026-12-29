@@ -42,6 +42,7 @@
 ;             most of it ZINIT drawing the 4,352 key bytes in the 6510's
 ;             order and VTINIT; later calls only clear the table and history.
 ;------------------------------------------------------------------------------
+        FINIBEG 2
 INITT:
         IF FTT2                         ; INIT1 lies in the pages of the second table: it runs before they are cleared
         ld      a,(I1DONE)
@@ -67,6 +68,7 @@ INITT:
         ld      (UNDOP),hl
         ret
 I1DONE: DB      0                       ; 1 after INIT1 (0 in the file)
+        FINIEND 2
 
         IF FHIST
 ;------------------------------------------------------------------------------
@@ -101,7 +103,7 @@ HCLR1:  ld      (hl),0
         ret
 HHALF1: srl     (hl)
         inc     l
-        jr      nz,HHALF1
+        JRF      nz,HHALF1
         ret
         ENDIF
 
@@ -176,7 +178,7 @@ CLRPOS: ld      hl,BRD
         ld      a,80h
 .cb1:   ld      (hl),a
         inc     l
-        jr      nz,.cb
+        JRF      nz,.cb
         ld      hl,PLIST
         ld      b,32
 .cp:    ld      (hl),0CCh
@@ -244,6 +246,10 @@ CALCSC:
         ld      l,a
         ld      h,EPCNH
         inc     (hl)
+        IF FNUM
+        ld      l,EPCNL                 ; code 0's place counts all men
+        inc     (hl)
+        ENDIF
         and     0Fh                     ; A = the piece, L = its square again (VTGET sets H)
         ld      l,e
         ENDIF
@@ -326,12 +332,14 @@ PHSUM:  ld      h,EPCNH
 ; B and C are kept; AF, DE, HL change. VTGET costs 50 T on the MSX's Z80 with
 ; its RET; MAKE does not call it, it inlines the same loads.
         IF !FNOD || MACH != 2           ; (nobody calls it with a network: left out on the 128K alone, from FNOD on; the 48K's file holds it)
+        IF !FNUM                        ; (the 48K's build has no caller)
 VTGET:  add     a,VTH
         ld      h,a
         ld      e,(hl)
         set     3,l
         ld      d,(hl)
         ret
+        ENDIF
         ENDIF
         IF !FNET
 ; SCADDV: SCORE += VT[piece A][square L] (see VTGET above).

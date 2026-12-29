@@ -202,7 +202,7 @@ TTFIND: ld      hl,(ZK)
         ld      de,(ZK+2)               ; E = key byte 2, D = key byte 3
         ld      a,e
         cp      (hl)
-        jr      nz,.f1
+        JRF      nz,.f1
         inc     h
         ld      a,d
         cp      (hl)
@@ -214,7 +214,7 @@ TTFIND: ld      hl,(ZK)
 .f1:    set     TTSL,l
         ld      a,e
         cp      (hl)
-        jr      nz,.miss
+        JRF      nz,.miss
         inc     h
         ld      a,d
         cp      (hl)
@@ -650,7 +650,7 @@ TTSTO:  ld      b,a
         ld      b,a
         ld      a,(DEPTH)
         cp      31
-        jr      c,.s0
+        JRF      c,.s0
         ld      a,31
 .s0:    or      b
         ld      b,a                     ; B = the depth byte
@@ -658,7 +658,7 @@ TTSTO:  ld      b,a
         or      a
         sbc     hl,de
         add     hl,de
-        jr      nc,.s1
+        JRF      nc,.s1
         ld      a,(PLY)
         ld      e,a
         ld      d,0
@@ -669,7 +669,7 @@ TTSTO:  ld      b,a
         or      a
         sbc     hl,de
         add     hl,de
-        jr      c,.s2
+        JRF      c,.s2
         ld      a,(PLY)
         add     a,l
         ld      l,a
@@ -841,7 +841,7 @@ TTSTO:  ld      b,a
         dec     h
         ld      a,h
         cp      TTBH
-        jr      nc,.bump
+        JRF      nc,.bump
         ENDIF
         ELSE
 .bump:  ld      a,(TTHB)
@@ -883,7 +883,7 @@ TTSTO:  ld      b,a
         TTNEXT
         ld      a,(TTMTR)
         ld      (hl),a
-        jr      .sc
+        JRF      .sc
 .keep:  TTNEXT
 .sc:    TTSCOR
         pop     de
@@ -952,7 +952,7 @@ TTSTAGE:
         inc     l
         ld      (hl),a
         inc     l
-        ld      (hl),0FFh
+        ld      (hl),0FFh - (FPKM != 0) ; (FPKM: 0FFh is PICKB's mark behind the last entry)
         inc     hl
         ld      (MVPUT),hl
         ld      (MVHI),hl
@@ -1045,7 +1045,7 @@ TTDROP: ld      a,(PLY)
 ;------------------------------------------------------------------------------
 FINDMV: ld      a,l
         cp      e
-        jr      nz,.f1
+        JRF      nz,.f1
         ld      a,h
         cp      d
         jr      z,.no

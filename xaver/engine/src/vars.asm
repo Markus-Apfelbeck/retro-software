@@ -92,7 +92,11 @@ DEPTH   EQU VARS+18     ; remaining depth
 LEGAL   EQU VARS+19     ; legal moves searched (word with DEPTH)
 INCHK   EQU VARS+20     ; bit 0 in check, bit 7: only 0-scored moves left
 PLY     EQU VARS+21     ; (word with INCHK)
+        IF FCEL2
+MVCUR   EQU SRNEXT + 1
+        ELSE
 MVCUR   EQU VARS+22     ; current move entry (2)
+        ENDIF
 MVHI    EQU VARS+24     ; end of this node's moves (2)
 NODES   EQU VARS+26     ; node count (4)
 TSTART  EQU VARS+30     ; clock at the start of THINK (2)
@@ -227,7 +231,11 @@ FUTON   EQU VARS+128    ; 1: futility pruning active at this node
 ; and write them while the engine's RAM is out (ZX2BLK 7AF0h-7AFFh; the engine's stack 7B00h-7EFFh, STKTOP below).
 ZX2BLK  EQU 7AF0h
 TIMER   EQU ZX2BLK+0    ; the frame tick count (2)
+        IF FFSTK
+BANKSH  EQU CODEEND + 2 ; the last value written to 7FFDh (SEGOUT), in fast memory
+        ELSE
 BANKSH  EQU ZX2BLK+2    ; the last value written to 7FFDh (SEGOUT)
+        ENDIF
 TTHB    EQU ZX2BLK+3    ; FTT: TTFIND's sub-table plane-0 page B
 ZKS     EQU ZX2BLK+4    ; FTT: ZK bytes 2, 3 (the check), TTFIND's copy (2)
 TTDS    EQU ZX2BLK+6    ; FTT: DEPTH, TTSTO's copy
@@ -489,8 +497,18 @@ LMRT    EQU RB + 3F00h  ; FLMR: the LMR table, one page, made by LMRINI at INITT
         IF MACH = 2
         IF FSTK
 STKTOP  EQU ZXIM2J          ; FSTK: FE80h down to FB00h, above the game's keys (ZGK), below the IM 2 jumps: bank 0 is
+        IF FFSTK
+TSTK    EQU ZXGAPE          ; FFSTK: the small stack in the engine's free bytes below ZB2: bank 5 waits for the screen
+        IF FCEL2
+TSPS    EQU NX.NVSP + 1
+        ELSE
+TSPS    EQU CODEEND
+        ENDIF
+        ASSERT  TSTK - CODEEND >= 4 + 40
+        ELSE
 TSTK    EQU 7F00h           ;   uncontended. The stack while a table bank is in: 7E80h-7EFFh (the interrupt's pushes);
 TSPS    EQU ZX2BLK+9        ;   TSPS holds SP meanwhile (2). The program has 7B00h-7E7Fh.
+        ENDIF
         ELSE
 STKTOP  EQU 7F00h       ; MACH 2: the engine's stack in bank 5 (7B00h-7EFFh), so an interrupt while a table bank is in
         ENDIF                   ; pushes nothing into the table
@@ -499,6 +517,10 @@ STKTOP  EQU RB + 3F00h  ; the engine stack top (ENG_THINK); 1 KB down to 7B00h (
         ENDIF
 
 MAXPLY  EQU 40
+        IFNDEF SPLIM
+        DEFINE SPLIM MAXPLY             ; the deepest ply a line may reach; with 16 sums a ply the 48K's stack holds 30 (calcsim #5527)
+        ENDIF
+        ASSERT  SPLIM <= MAXPLY
         ASSERT  (DEFC >> 8) == ((DEFC + MAXPLY - 1) >> 8)       ; FSEEO's DEFC: one page, above PWSL's 17 bytes
         ASSERT  N48Z || DEFC >= PWSL + 17
         ASSERT  (PBB & 0Fh) == 0 && (PBBIT >> 8) == (PBB >> 8) && (PBBIT & 7) == 0 && PBB >= DEFC + MAXPLY
