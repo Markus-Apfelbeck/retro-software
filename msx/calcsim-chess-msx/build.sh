@@ -1,5 +1,7 @@
 #!/bin/sh
-# build.sh - builds CalcSim Chess MSX 2026.9 from this folder in its three editions and checks the images.
+# build.sh - builds CalcSim Chess MSX from this folder in its three editions and checks the images.
+# RELEASE is the one place for its name, its engine line and its day (three lines): title, help page, saved games, file names and the disk's
+# file times come from there. Another text of the same length changes those bytes and no other (program/tools/reltest.py).
 #
 # Steps: (1) the engine, ../../xaver/build.sh (the engine's home since 19 Dec 2026, shared with the ZX Spectrum):
 #     ../../xaver/engine/src/core.asm -> ../../xaver/engine/build/msxiv.bin (CHESSENG.BIN) and msxiv.img
@@ -16,27 +18,29 @@
 #       -DCART, the cartridge  -> program/build/cart/ (the same files and BANK0.BIN, the cartridge's code)
 #       -DBINARC, CHESS.BIN    -> program/build/bin/
 # (5) the media:
-#       build/calcsim-chess-msx-2026.9.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
-#       build/calcsim-chess-msx-2026.9.rom        the 256 KB ASCII8 MegaROM (program/tools/mkrom.py)
-#       build/calcsim-chess-msx-2026.9/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
+#       build/calcsim-chess-msx-<name>.dsk        the 720 KB disk, its file times fixed by SOURCE_DATE_EPOCH
+#       build/calcsim-chess-msx-<name>.rom        the 256 KB ASCII8 MegaROM (program/tools/mkrom.py)
+#       build/calcsim-chess-msx-<name>/CHESS.BIN  the one-file edition (program/tools/mkbin.py). It carries
 #                                                 its own name because the program re-opens itself as CHESS.BIN to
 #                                                 read its data; a release folder keeps the versions apart (12 Dec
 #                                                 2026, renamed from calcsim-chess-msx-2026.2-CHESS.BIN so a download
 #                                                 can be copied to a disk as it is).
+#     2026.10 has 2026.9's network with a scale and margin by the level (program/src/decide.asm) and another clock. The program's source has moved on: the
+#     media of 2026.9 and of every release before it are rebuilt from the commits that made them, not by these switches.
 #     2026.9 brings the engine Xaver V NN32 (xaver/build.sh profile msxr: 2026.8's search in fewer cycles, a zero-window search
 #     of the root's moves with the root stop rule, and a neural network in the evaluation's place) for machines with 128 KB of mapped RAM and more, in
 #     four more files: NETENG.BIN, NETA.BIN, NETB.BIN and NETR.BIN. Other machines play Xaver IV in fewer cycles
 #     (profile msxivs, CHESSENG.BIN). The program changes in its data loader, its name strings and the help page's last
-#     line; the cartridge has 256 KB. XNET=0 builds 2026.8 instead, byte for byte.
+#     line; the cartridge has 256 KB.
 #     2026.8 (21 Dec 2026) changed the engine to Xaver IV (xaver/build.sh profile msxiv: the corrected and faster
 #     search, and the root's table sets, filled once a move from TABLES.BIN, a sixth data file read by ENG_DATA id 4
 #     on a mapper of 128 KB and more), and the program in its name strings, its data loader (which runs from the
 #     text line buffer to make room) and one line on the help page that says whether the tables are in use. The
-#     program is 2026.7 revision 2's otherwise; XAVERIV=0 builds 2026.7 revision 2 instead, byte for byte.
+#     program is 2026.7 revision 2's otherwise; XAVERIV=0 leaves Xaver IV out.
 #     2026.7 revision 2 (20 Dec 2026, calcsim #4657) sets the disk ROM's abort exit rightly and changes nothing
 #     else; DKABCL=0 builds 2026.7 instead.
 #     2026.7 (20 Dec 2026) makes the levels' seconds an average and cures three key faults; the engine and its data
-#     files are 2026.6 revision 2's byte for byte. AVGLV=0 builds 2026.6 revision 2 instead.
+#     files are 2026.6 revision 2's byte for byte. AVGLV=0 leaves them out.
 #     2026.6 (19 Dec 2026) changed the engine to Xaver III.1 (Xaver III with FSPD2, FSEEO, the root's avoid list
 #     FAVD and FKPS; the same file extent) and the program only in its name strings (the title, the help page and the
 #     PGN tag); the commit that made 2026.5 rebuilds the 2026.5 media, which stay in ../images.
@@ -72,13 +76,15 @@ if [ "$XAVERIV" != 0 ]; then                    # Xaver IV only with both: 2026.
     [ "$AVGLV" = 1 ] && [ "$DKABCL" = 1 ] || { echo "XAVERIV=1 is built with AVGLV=1 and DKABCL=1 only"; exit 2; }
     rel=calcsim-chess-msx-2026.8; day=1797811200        # 21 December 2026, 00:00 UTC
     if [ "$XNET" != 0 ]; then
-        rel=calcsim-chess-msx-2026.9; day=1798243200    # 26 December 2026, 00:00 UTC
-        export XNETENG="${XNETENG:-$here/../../xaver/engine/build/msxr}"
+        rel=calcsim-chess-msx-$(sed -n 1p RELEASE | tr 'A-Z ' 'a-z-'); day=$(date -u -d "$(sed -n 3p RELEASE)" +%s) || exit 2
+        mkdir -p program/src/gen
+        sed -n 1,2p RELEASE | { read -r a; read -r b; printf '; generated by build.sh from RELEASE (do not edit)\n        DEFINE  RELNAME "%s"\n        DEFINE  ENGNAME "%s"\n' "$a" "$b"; } > program/src/gen/release.inc
+        export XNETENG="${XNETENG:-$here/../../xaver/engine/build/msxw}"
     fi
-else                                            # XAVERIV=0: 2026.7 revision 2, byte for byte
+else                                            # XAVERIV=0: as 2026.7 revision 2, for comparison
     rel=calcsim-chess-msx-2026.7-r2; day=1797724800     # 20 December 2026, 00:00 UTC
-    [ "$DKABCL" = 1 ] || rel=calcsim-chess-msx-2026.7   # and DKABCL=0: 2026.7, byte for byte
-    if [ "$AVGLV" = 0 ]; then                   # AVGLV=0: 2026.6 revision 2, byte for byte
+    [ "$DKABCL" = 1 ] || rel=calcsim-chess-msx-2026.7   # and DKABCL=0: as 2026.7
+    if [ "$AVGLV" = 0 ]; then                   # AVGLV=0: as 2026.6 revision 2
         rel=calcsim-chess-msx-2026.6-r2; day=1797638400 # 19 December 2026, 00:00 UTC
     fi
 fi
@@ -102,8 +108,9 @@ asm() { # asm <dir> <source> <symbols> <outputs> [defines...]: assemble in <dir>
 
 sh ../../xaver/build.sh || exit 1               # the engine's profiles and their signatures, the bitbase
 E=../../xaver/engine
-X=$E/build/core; [ "$XAVERIV" = 0 ] || X=${XIVENG:-$E/build/msxiv$([ $xnet = 0 ] || echo s)}      # (2026.9: with the speed steps)
+X=$E/build/core; [ "$XAVERIV" = 0 ] || X=${XIVENG:-$E/build/msxiv$([ $xnet = 0 ] || echo f)}      # (the speed steps, and mates beyond any material)
 python3 program/tools/assets.py program "$E" "$X" || exit 1
+[ $xnet = 0 ] || python3 program/tools/switch.py "$XNETENG" "${XNETENG}h" program/src/gen/switch.inc || exit 1
 python3 program/tools/strings.py program/src/gen/strings.inc || exit 1
 p=program/build
 asm program/src main.asm ../build/ui.sym "$p/CHESSMSX.BIN $p/CHESSSTR.BIN $p/CHESSSTK.BIN"
@@ -113,7 +120,7 @@ asm program/src main.asm ../build/bin/ui.sym "$p/bin/CHESSMSX.BIN $p/bin/CHESSST
 cp "$X.bin" build/CHESSENG.BIN
 cp "$E/build/kpk-a.bin" build/KPKA.BIN
 cp "$E/build/kpk-d.bin" build/KPKD.BIN
-cp "$E/data/book.bin" build/BOOK.BIN
+cp "$E/data/book-sound.bin" build/BOOK.BIN
 data="build/CHESSENG.BIN build/KPKA.BIN build/KPKD.BIN build/BOOK.BIN"
 [ "$XAVERIV" = 0 ] || { cp "$X.img" build/TABLES.BIN; data="$data build/TABLES.BIN"; }
 [ -z "${XNETENG:-}" ] || for f in ENG.bin A.neta B.netb R.netr; do

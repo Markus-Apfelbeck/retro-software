@@ -1,13 +1,13 @@
-# CalcSim Chess T100 – 2026.2
+# CalcSim Chess T100 – 2026.3
 
 A chess program for the **Toshiba T100** and the **Toshiba Pasopia PA7010**, on one self-starting 5.25-inch disk for both
-machines. The engine is **Xaver III.2**: Xaver III.1, the engine of CalcSim Chess MSX 2026.6 revision 2, with two changes in the
+machines. The engine is **Xaver III.2**, without a neural network: Xaver III.1, the engine of CalcSim Chess MSX 2026.6 revision 2, with two changes in the
 search of the first move (see *Playing strength*), assembled for these machines from the same source (`../../xaver/engine`). The opening
 book and the table lie elsewhere than on the MSX. The program around it was written for this hardware: a board in eight colours from the video memory,
 the keyboard read from its matrix, the clocks on the Z80 CTC, games on the program's own disk.
 
 - **Machine:** a Toshiba T100 or Pasopia PA7010 with 64 KB of RAM, a disk drive as drive 1 and a colour monitor of 80 columns.
-- **Images:** `../images/calcsim-chess-t100-2026.2.d88.bin` (D88, the form emulators load) and `.imd` (ImageDisk, the form that tools
+- **Images:** `../images/calcsim-chess-t100-2026.3.d88.bin` (D88, the form emulators load) and `.imd` (ImageDisk, the form that tools
   for real disks write); `sh build.sh` makes the same files in `build/`.
 - **Licence:** MIT (`LICENSE`), with the MicroChess reference Copyright 1976 Peter Jennings; `NOTICE` lists the parts.
 
@@ -22,7 +22,7 @@ the keyboard read from its matrix, the clocks on the Z80 CTC, games on the progr
 **In the exhibit:** [Run online](https://exhibit.nullo.de/exhibit/t100-rust?software=t100.software.calcsim-chess-t100-2026&do=start) opens the
 T100 with the disk in drive 1 and switches it on.
 
-**On the machine:** write `calcsim-chess-t100-2026.2.imd` to a double-sided double-density 5.25-inch disk, for example with a
+**On the machine:** write `calcsim-chess-t100-2026.3.imd` to a double-sided double-density 5.25-inch disk, for example with a
 Greaseweazle, put it into drive 1 and switch the machine on (or press RESET). The loading screen shows its progress; then choose the language
 and the board style. You play White against the computer at 10 seconds a move on average; **PF8** shows all keys.
 
@@ -66,7 +66,7 @@ reader of Japanese has checked.** It appears only when it is chosen; the key T c
 | 1, 2, 5, 10, 30, 60 s average | an average over the game: a move may take up to about twice as long when earlier moves saved time |
 | 5, 10, 30, 60 s, 3 min fixed | that time; a book move or the only legal move comes at once |
 | 40 moves in 2 h or 1 h | the time left divided by the moves to the control plus one; every 40th move adds the period |
-| the game in 60, 30, 10 or 5 min | a thirtieth of the time left, at least a second |
+| the game in 60, 30, 10 or 5 min | 3/4 s is kept back for every move the program may still have to play, up to 200; a move gets a thirty-first of the rest |
 | infinite | until SPACE, or about 8 min 24 s: then the engine's largest time budget (32,767 ticks) is used up and it moves |
 
 Under the countdown controls a flag that falls ends the game. The other clocks count up and stop at 9:59:59.
