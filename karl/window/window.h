@@ -50,6 +50,8 @@ void engine_end(void);
 /* Games as files and on the clipboard (files.c). They return 0 if nothing came of it, and have then said why. */
 int file_open(HWND window, char *text, int size);
 int file_save(HWND window, const char *text, int size);
+int file_read(const char *path, char *text, int size);    /* without the dialogue and without a message */
+int file_write(const char *path, const char *text, int size);
 int clipboard_put(HWND window, const char *text);
 int clipboard_get(HWND window, char *text, int size);
 
@@ -59,6 +61,7 @@ typedef struct {
     int player;                         /* WHITE, BLACK, or 2: two players */
     int level, thinking, set;
 } Settings;
+void settings_default(Settings *s);
 void settings_read(Settings *s);
 void settings_write(const Settings *s);
 #endif

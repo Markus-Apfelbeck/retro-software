@@ -66,6 +66,21 @@ it.
   writing games. The build compares its imports with `win32/imports-window.txt`, names found in NT 4.0's own DLLs with Service Pack
   6a. How the window looks and answers was seen by hand and by script on the emulated PC; no automatic test covers it.
 
+## On which Windows does it run?
+
+`cschess.exe /selftest` opens the real window, plays three moves, writes and reads a game, and ends by itself. It writes `SELFTEST.TXT` and, for the engine, `KARLTEST.TXT` beside
+the program; `karl.exe selftest` does the engine's part alone. Each step is on the disk before it is taken, so the last line of a broken-off report shows where the program stopped. The reports hold no
+names and no folders. A report from a Windows that is missing here is welcome as an issue.
+
+| Windows | Window | Engine |
+|---|---|---|
+| NT 4.0, Service Pack 6, emulated PC | runs (2026.1) | runs, expected search (2026.1) |
+| 95, 98, Me | not tried | not tried |
+| 2000, XP, Vista, 7, 8, 10 | not tried | not tried |
+
+Both programs need the CMOV instructions of the Pentium Pro and say so on an older processor; that message has not been seen on such a processor yet. Both use the narrow text functions,
+which Windows 95 and 98 have too; whether they run there is not known.
+
 ## The window
 
 `cschess.exe` and `karl.exe` belong into the same folder. The window starts Karl as a process of its own and talks to it by UCI
