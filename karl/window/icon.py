@@ -10,10 +10,11 @@ SOURCE = open(__file__.replace("icon.py", "shapes.def")).read()
 BODY = re.search(r"knight_lines\[\] = \{\s*BODY, \d+,([\d,\s]*)", SOURCE).group(1)
 V = [(int(x) / 10000 - .5) * 1.17 + .5 for x in re.findall(r"\d+", BODY)]
 KNIGHT = list(zip(V[0::2], V[1::2]))
-# the first 16 colours of Windows, as red, green, blue
-COLOURS = [(0, 0, 0), (128, 0, 0), (0, 128, 0), (128, 128, 0), (0, 0, 128), (128, 0, 128), (0, 128, 128), (128, 128, 128),
+# the first 16 colours of Windows, as red, green, blue; in place of its teal the green of the board's last move, for which a screen of 16
+# colours takes the nearest it has
+COLOURS = [(0, 0, 0), (128, 0, 0), (0, 128, 0), (128, 128, 0), (0, 0, 128), (128, 0, 128), (110, 127, 58), (128, 128, 128),
            (192, 192, 192), (255, 0, 0), (0, 255, 0), (255, 255, 0), (0, 0, 255), (255, 0, 255), (0, 255, 255), (255, 255, 255)]
-BLACK, TEAL, SILVER, WHITE = 0, 6, 8, 15
+BLACK, GREEN, SILVER, WHITE = 0, 6, 8, 15
 
 
 def inside(polygon, x, y):
@@ -29,7 +30,7 @@ def picture(size):
         at = [((x + (i + .5) / 4) / size, (y + (j + .5) / 4) / size) for i in range(4) for j in range(4)]
         return sum(inside(KNIGHT, *p) for p in at) > 7
     full = [[0 <= x < size and body(x, y) for x in range(size)] for y in range(size)]
-    dots = [[TEAL if (2 * x // size + 2 * y // size) & 1 else SILVER for x in range(size)] for y in range(size)]
+    dots = [[GREEN if (2 * x // size + 2 * y // size) & 1 else SILVER for x in range(size)] for y in range(size)]
     for y in range(size):
         for x in range(size):
             near = [(x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))]
