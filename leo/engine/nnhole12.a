@@ -44,6 +44,16 @@ NNRCS
 	sta NNP,x
 }
 	rts
+!if FPTB {
+; PSCLR: no structure known: 0 is the key of the board without pawns, which never asks
+PSCLR	lda #0
+	tax
+-	sta FPTB,x
+	sta FPTB+$100,x
+	inx
+	bne -
+	rts
+}
 }
 !macro nnhole3 {		; 48 bytes: the own king, rank 1, files a to d
 NNCAS2
@@ -60,16 +70,63 @@ NNCAS2
 	lda #>NNTMP
 	sta NNN + 1
 	jmp NNV3
+!if FPTB {
+; PSKA (FPTB): CALCSC's man on X, slot TC: a pawn goes into the pawns' key; slot 0, White's king, empties it first. Keeps X.
+PSKA	ldy TC
+	bne +
+	sty PKY
+	sty PKY+1
+	sty PKY+2
++	ldy BRD,x
+	tya
+	and #7
+	cmp #1
+	bne +
+	txa
+	cpy #9
+	bne ++
+	ora #8
+++	jmp PSKX
++	rts
+}
 }
 !macro nnhole4 {		; 48 bytes: the own king, rank 2
 !if FNBC {
 EVBC2	+evbc2
 	jmp EVBC3
+!if FPTB {
+; PSKX: the pawn on square A (Black's: + 8) into the key or out of it. The numbers are the hash key's own (ZTAB's second page).
+PSKX	tay
+	lda ZTAB+$100,y
+	eor PKY
+	sta PKY
+	lda ZTAB+$100+ZKST,y
+	eor PKY+1
+	sta PKY+1
+	lda ZTAB+$100+2*ZKST,y
+	eor PKY+2
+	sta PKY+2
+	rts
+}
 }
 }
 !macro nnhole5 {		; 48 bytes: the own king, rank 3
 !if FNBC {
 EVBC3	+evbc3
+!if FPTB {
+; PSKM's end: a promotion (no pawn arrives), and a pawn that is taken
+PSKTP	tya
+	jsr PSKX
+PSKT1	lda MCAP
+	beq +
+	and #6
+	bne +
+	lda MCAP
+	and #8
+	ora MCSQ
+	jmp PSKX
++	rts
+}
 }
 }
 !macro nnhole6 {		; 48 bytes: the own king, rank 4
@@ -112,13 +169,64 @@ NNROOT	ldx UIX
 	sta NNCUR		; (no turn: NNTRN makes the views' masks)
 	jmp NNASK		; the root's own value (RV is free)
 
+!if FPTB {
+; PSTS1 (FPTB): the scan's passers into the table: the key's bytes and the counts, then (PSTS2) the squares
+PSTS1	lda PCNB
+	asl
+	asl
+	asl
+	ora PCNW
+	tax
+	jsr PSTAT
+	lda PKY+1
+	sta (TA),y
+	iny
+	lda PKY+2
+	sta (TA),y
+	iny
+	txa
+	eor PKY
+	sta (TA),y
+	jmp PSTS2
+}
 }
 !macro nnhole8 {		; rank 6
 !if FNBK { +evbkv }
+!if FPTB {
+; PSTAT: TA = the structure's place in the table, Y = 0. Bits 0 to 5 of the key's first byte choose it, 8 bytes each: two bytes
+; of the key, the counts with the key's bits 6 and 7, up to five passers, the black ones first
+PSTAT	lda PKY
+	asl
+	asl
+	asl
+	sta TA
+	lda #>(FPTB / 2)
+	rol
+	sta TB
+	ldy #0
+	rts
+}
 }
 !macro nnhole9 {		; rank 7
 !if FTUNE { +mulzp }
 }
 !macro nnhole10 {		; rank 7
 !if FTUNE { +mulso }
+!if FPTB {
+PSTS2	ldx PCNB
+	beq +
+-	iny
+	lda PCLB-1,x
+	sta (TA),y
+	dex
+	bne -
++	ldx PCNW
+	beq +
+-	iny
+	lda PCLW-1,x
+	sta (TA),y
+	dex
+	bne -
++	jmp PPP4
+}
 }

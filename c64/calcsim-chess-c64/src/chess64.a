@@ -51,6 +51,7 @@ NFIO = 0	; (LEO IV) NF under I/O (engine.a): TABREL stays on beside the null mov
 }
 !ifndef FN12 { FN12 = 0 }
 !ifndef FREL { FREL = 0 }
+!ifndef FPHC { FPHC = 0 }	; 1: a guessed reply also moves the turn marker at once (program/ponhit.a)
 !ifndef FPHD { FPHD = 0 }	; 1: no pondering while the book answers, and a guessed reply is drawn when it is typed (program/ponhit.a)
 !ifndef FFAST { FFAST = 0 }	; 1: less drawing between the visitor's RETURN and the search (program/disp.a, DRAWLN)
 !ifndef FCROM { FCROM = 0 }	; 1: no copy of the character ROM in RAM: its readers switch it in for each byte (program/disp.a, CRD)
@@ -140,6 +141,8 @@ FTTB = 0
 				; (helpt.a). The texts keep their lengths, so no address after them moves.
 !if NOCOPTXT & FCOP { !error "NOCOPTXT is for builds without the co-processor" }
 !ifndef FBLOW { FBLOW = 0 }	; 1: the last 255 s of a clock level in frames (program/blow.a)
+!ifndef FRES { FRES = 0 }	; game in 60 min: seconds kept back for the moves after about the 140th, 90 (program/blow.a, needs FBLOW 2; calcsim #5528)
+!ifndef FMTA { FMTA = 0 }	; frames taken from the shortest whole second of a clock level for the look for a mate in one, 4 (program/blow.a, needs FBLOW 2)
 !if FBLOW { !source "program/blow.a" }
 BUILDID	!text "BID"
 	!byte <BUILDC, >BUILDC, ^BUILDC, (BUILDC >> 24) & $ff

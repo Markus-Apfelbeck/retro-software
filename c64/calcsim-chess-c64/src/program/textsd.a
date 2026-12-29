@@ -34,7 +34,9 @@ R11	!scr "1/2 time", 0
 ; LEO VII.2 (2026.4, a point release again): the panel keeps "CHESS64 LEOVII"; the loader and SCHEAD read "CHESS64 LEO VII.2".
 !ifndef FREL { FREL = 0 }	; as in program/release.a
 !if LV >= 80 {
-!if FREL {
+!if FREL = 3 {
+MTITLE	!scr "LEO VIII.3    ", 0	; (LEO VIII.3) 14 columns, as LEO VIII.2
+} else if FREL {
 MTITLE	!scr "LEO VIII.2    ", 0	; (LEO VIII.2) 14 columns: the row is written over
 } else if LV >= 81 {
 MTITLE	!scr "LEO VIII.1 NN8", 0	; (LEO VIII.1) the engine and its network with 8 sums a side, the panel's 14 columns

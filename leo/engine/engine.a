@@ -127,6 +127,8 @@
 !ifndef FMIL { FMIL = 0 }	; MAKEC and UNMAKE stand in the move loop itself; every other caller comes through a small routine that ends them with RTS
 !ifndef FSTQ { FSTQ = 0 }	; the knight's and king's captures look at a target in A; GSTC reads it again for the few that are taken
 !ifndef FPQ7 { FPQ7 = 0 }	; the pawn's captures: ranks 2-6 fall through
+!ifndef FPTB { FPTB = 0 }	; the passers of 64 pawn structures kept (the address of 512 bytes): PPNEW asks there before it scans
+!if (FPTB > 0) & (FPTB < $200) { !error "FPTB is the address of a table, not 1" }
 !ifndef FEGJ { FEGJ = 0 }	; FEGP's two tests of ENDG as an opcode that SETEND sets once a search
 !if FEGJ & ((FEGP = 0) | (FMIL = 0)) { !error "FEGJ: FEGP and FMIL" }
 !ifndef FCMS { FCMS = 0 }	; a capture takes the victim's worth off SCORE in MAKE itself, from a table with signs; the key's part is one routine
@@ -522,6 +524,9 @@ INITT
 	lda #DLIM0
 	sta DLIM
 !if LV < 80 { +mmuset }
+!if FPTB {
+	jsr PSCLR
+}
 	lda #0			; the check filter off (RAM is not cleared on the C64)
 	sta QCHK
 	lda #0			; (LEO V) every MAKE updates the key until SRMV says otherwise (RAM is not cleared)
@@ -800,6 +805,7 @@ CS1	ldy TC
 ; a pawn can leave its slot (captured, or promoted: the slot then holds another piece) and come back on UNMAKE, but no
 ; pawn ever enters a slot that held none (a piece keeps its slot for life): the root's lists hold every slot a pawn can
 ; occupy anywhere in the tree, and PPNEW's scan over them visits the pawns in the old 15..1 order.
+!if FPTB { jsr PSKA }		; (FPTB) the pawns' key from scratch
 	lda BRD,x
 	cmp #1
 	bne +
@@ -3878,6 +3884,45 @@ PPNEW
 	bne +
 	rts
 +
+!if FPTB {
+	jsr PSTAT
+	lda (TA),y
+	cmp PKY+1
+	bne PSTNO
+	iny
+	lda (TA),y
+	cmp PKY+2
+	bne PSTNO
+	iny
+	lda (TA),y
+	eor PKY			; the counts, and bits 6 and 7 of the key's first byte
+	cmp #$40
+	bcs PSTNO
+	tax
+	and #7
+	sta PCNW
+	txa
+	lsr
+	lsr
+	lsr
+	sta PCNB
+	tax
+	beq +
+-	iny
+	lda (TA),y
+	sta PCLB-1,x
+	dex
+	bne -
++	ldx PCNW
+	beq +
+-	iny
+	lda (TA),y
+	sta PCLW-1,x
+	dex
+	bne -
++	jmp PPKM		; the passers are known: as when a king has moved
+PSTNO
+}
 	lda #0
 	sta PPCV
 	sta PPCV+1
@@ -4154,7 +4199,9 @@ PPI3	dey
 	bne PPI1
 }
 PPP2	ldy PPNB		; black pawns: no white pawn on a lower rank of the files f-1, f, f+1
+!if FPTB { beq PSTST } else {
 	beq PPP4
+}
 PPP3	ldx PPFB-1,y		; the file and the rank from the scan
 	lda PPW,x
 	ora PPW+1,x
@@ -4313,6 +4360,14 @@ PPP3	ldx PPLB-1,y
 PPP3N	dey
 	bne PPP3
 }
+!if FPTB {
+PSTST	lda PCNW		; more than five passers: not kept
+	clc
+	adc PCNB
+	cmp #6
+	bcs PPP4
+	jmp PSTS1
+}
 PPP4
 	lda #1
 	sta PPOK
@@ -4326,6 +4381,45 @@ PPP4
 	sta PKST
 }
 	jmp PPADD
+!if FPTB {
+; PSKM: MAKE's pawns into the key and out of it, the old key into the move's record (UNMAKE copies it back)
+PSKM	ldx UIX
+	dex
+	lda PKY
+	sta U_PKY,x
+	lda PKY+1
+	sta U_PKY+UPL,x
+	lda PKY+2
+	sta U_PKY+2*UPL,x
+	lda MPC
+	and #6
+	bne PSKJ
+	lda MPC
+	and #8
+	sta TL
+	ora MFROM
+	tay
+	lda MFLAG
+	and #7
+	bne PSKPJ
+	lda TL
+	ora MTO
+	tax			; from and to in one pass
+	lda ZTAB+$100,y
+	eor ZTAB+$100,x
+	eor PKY
+	sta PKY
+	lda ZTAB+$100+ZKST,y
+	eor ZTAB+$100+ZKST,x
+	eor PKY+1
+	sta PKY+1
+	lda ZTAB+$100+2*ZKST,y
+	eor ZTAB+$100+2*ZKST,x
+	eor PKY+2
+	sta PKY+2
+PSKJ	jmp PSKT1		; the man taken
+PSKPJ	jmp PSKTP
+}
 !if LV >= 72 {
 !if FPPC = 2 {
 PPM3S	+ppm3h			; PPM3's head for both entries

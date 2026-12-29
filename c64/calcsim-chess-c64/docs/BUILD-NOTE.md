@@ -1,6 +1,6 @@
-# CalcSim Chess C64 – 2026.9 and 2026.10: build note
+# CalcSim Chess C64 – 2026.9, 2026.10 and 2026.11: build note
 
-Sections 1 to 7 describe 2026.9 and the releases before it, section 8 release 2026.10.
+Sections 1 to 7 describe 2026.9 and the releases before it, section 8 release 2026.10, section 9 release 2026.11.
 
 The build note of release 2026.9 (engine LEO VIII.1 NN8 in the match form; the bot form is 2026.9.1's with the same engine; those of 2026.8.1 with LEO VIII NN8 and 2026.7 with LEO VII.5 are still built, as is the test core; the exhibit, its
 play disk and its PRG are 2026.5's: engine LEO VII.2, with the disk code of calcsim #4674). It is kept current with the code: a change to the build, a
@@ -294,3 +294,47 @@ single times at most .081 s apart, because the packed file starts about 10 ms la
 
 At game in 5 min the program keeps its time for about 150 moves. In an NTSC game of the build before FPHD it had .1 s left at move 150, so there is nothing
 to spare, and from move 151 on it can lose on time. Three won games of the 72 by the clock above ended in stalemate late in the game (`CHANGELOG.md`, "Known limits").
+
+## 9. 2026.11
+
+**What it is.** The match form with LEO VIII.3: LEO VIII.2 with the same network and the same numbers of the search, faster by a table of the passed pawns, and with repairs. The switches of section 8 and six more:
+
+    REL=3 DISK="leo viii.3,6b" sh build16.sh ../../leo/net/c16-1-fitted.turn OUT 17b0335 -DFNUMS=4 -DFHLD=1 -DSTQW=21 -DFBLOW=2 -DFMVG=1 -DFSTL=1 -DFPHD=1 -DFMT1=2 \
+      -DFPTB=\$bc00 -DFRES=90 -DFPHC=1 -DFMTV=1 -DFMTA=4
+
+| File | Where | SHA-256 |
+|---|---|---|
+| `calcsim-chess-c64-2026.11.prg` | `../images/`; `CHESS64.MAIN` on its disk | `a3e09d220f961fc13ad017bf1158a1435e889b6eb23a5601a253a6cbaaf7d34a` |
+| `calcsim-chess-c64-2026.11.d64` | `../images/` | `b1239ffc3f7282f976a631da9347a9f475b710d9473d4327ac1904c86e973098` |
+| `calcsim-chess-c64-2026.11.tap` | `../images/` | `faa2aa8c9c62f53af9af1ebae4d88b3dc8a5140bfcc99273fe4433f469f6cf60` |
+
+| Switch | Value | Meaning |
+|---|---|---|
+| FPTB | $bc00 | the passed pawns of 64 pawn structures are kept; the value is the ADDRESS of the table's 512 bytes. The same nodes, values and moves at equal depth on 2,322 boards, .7 to 3 % fewer clocks |
+| FRES | 90 | 90 s are kept back at game in 60 min for a long endgame; the time per move there falls by 2.5 % |
+| FPHC | 1 | after a guessed move the turn marker moves at once |
+| FMTV | 1 | the mate in one of FMT1 is looked for whatever the value is, not only in a won game. No bytes; it runs only when the time ends before depth 2 is complete |
+| FMTA | 4 | the look of FMTV is paid from the move's time: at a clock level the shortest whole second, given with under 60 s left, is four frames shorter (46 in place of 50 on PAL) until the last 20 s, which are shared out in frames already |
+| REL | 3 | the names of 2026.11 and LEO VIII.3; the board's characters from `tools/gen_board.py "LEO VIII.3" board-viii3.a` |
+
+**Played for harm.** The file with FPTB, FRES and FPHC, still under the names of 2026.10, played 3,000 games against 2026.10 on emulated C64s, books and pondering off: 50.20 % [49.27, 51.15] in
+2,000 games at 15 s a move, 50.90 % [49.30, 52.50] in 500 games in 5 min, 49.20 % [45.80, 52.80] in 500 games in 60 min. No harm was seen and no gain is claimed; a loss of 2 or 3 Elo would not show in so few games.
+At game in 5 min each side lost one game on time, both at move 149.
+
+**The mate in one (FMTV) came after those games:** the 3,000 were played without it. Its own check is a replay of the 500 games in 5 min with it. 476 of the 500 are unchanged move for move. Ten end otherwise:
+5 better, 3 worse, 2 with another kind of draw. No gain is claimed. At 15 s a move the moves and the clocks were the same on 3,100 boards. Not found: a mate by a line laid open can still be passed over.
+
+**The price of the look (FMTA).** The look comes after the limit of the move, so the clock's rule did not know its time. In 100 long games at game in 5 min, compared with 2026.10 while both stood on the same board, it took .041 s
+(+-.011, counted by games) in each of 685 moves, and nothing else took longer; 2026.11 without FMTA lost one of the 100 on time at move 148, before the bar of move 150. With FMTA no game was lost on time up to move 150: the same 100 games
+(two losses, at moves 155 and 157; 2026.10 in the same games at 151 and 157) and 100 on 25 other openings (three, at moves 154, 155 and 158).
+
+**The 500 games in 5 min once more, with the released file.** 50.90 % [49.10, 52.70]; no fault; 51 of 51 mates in one played with no depth beyond 1. The page written before the first game asked for no more losses on time than
+2026.10. This point was not met: one loss, at move 153, against none. Compared with the first 500 games, 30 end otherwise: ten better, ten worse, ten with another kind of draw. No gain is claimed.
+
+**The last second.** 80 boards with a mate in one, two or three were played with 20, 5, 2 and less than 1 s left, in three settings of the value, by 2026.11 and by 2026.10. With 2 s or more neither oversteps the time, and 2026.11
+plays 40 of 40 mates in one, 2026.10 39 or, in one setting, 32. The page asked that 2026.11 overstep the time no more often than 2026.10. This point was not met: with less than one second left, 2026.11 oversteps the time slightly more often than 2026.10 (41 against 33 to 39 of 80 moves).
+The look for the mate comes after the limit of the move and takes its time there too.
+
+**The packed file and the program that plays the matches.** The matches play the program unpacked. The RAM at the program's first instruction was compared with that file, $0801-$BDFF and $E000-$EFFF, 50,687 bytes: from the program file and
+from the disk on PAL and NTSC, from the tape on PAL, no byte differs; two bytes changed on purpose were found. The packer leaves $BE00-$DFFF out: the unpacked file has zeros there, after unpacking other bytes stand there. With such
+bytes (PAL) and with random ones (NTSC) in that place the unpacked program played the same moves in the same time as with zeros, 12 half-moves on each of the eight levels.

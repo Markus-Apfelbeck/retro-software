@@ -61,6 +61,7 @@ REL=calcsim-chess-c64-2026.5		# the exhibit's images (unchanged in 2026.7)
 REL7=calcsim-chess-c64-2026.7		# the bot form's image
 REL9=calcsim-chess-c64-2026.9		# the match form with LEO VIII.1 (LV 81): the packed program, its disk and its tape
 REL10=calcsim-chess-c64-2026.10	# the match form with LEO VIII.2: the same three files (build16.sh)
+REL11=calcsim-chess-c64-2026.11	# the match form with LEO VIII.3 (build16.sh)
 REL81=calcsim-chess-c64-2026.8.1		# the bot form with LEO VIII
 REL91=calcsim-chess-c64-2026.9.1		# the bot form with LEO VIII.1
 REL8=calcsim-chess-c64-2026.8		# the match form: the packed program, its disk and its tape
@@ -145,6 +146,12 @@ DISK="leo viii.2,6a" sh build16.sh "$LEO/net/c16-1-fitted.turn" build/viii2 4c9d
 cp build/viii2/chess.prg "build/$REL10.prg"; cp build/viii2/chess.d64 "build/$REL10.d64"; cp build/viii2/chess.tap "build/$REL10.tap"
 cp build/viii2/match.prg build/chess64-match-viii2.prg; cp build/viii2/boot.prg build/chess64-boot-viii2.prg
 
+# 2026.11: the same with LEO VIII.3 (docs/BUILD-NOTE.md, section 9)
+REL=3 DISK="leo viii.3,6b" sh build16.sh "$LEO/net/c16-1-fitted.turn" build/viii3 17b0335 -DFNUMS=4 -DFHLD=1 -DSTQW=21 -DFBLOW=2 -DFMVG=1 -DFSTL=1 -DFPHD=1 -DFMT1=2 \
+  -DFPTB=\$bc00 -DFRES=90 -DFPHC=1 -DFMTV=1 -DFMTA=4 > build/viii3.txt || { cat build/viii3.txt >&2; exit 1; }
+cp build/viii3/chess.prg "build/$REL11.prg"; cp build/viii3/chess.d64 "build/$REL11.d64"; cp build/viii3/chess.tap "build/$REL11.tap"
+cp build/viii3/match.prg build/chess64-match-viii3.prg; cp build/viii3/boot.prg build/chess64-boot-viii3.prg
+
 # (4) the generated sources from their generators
 mkdir -p build/gen
 python3 -B tools/book/emit.py src/book/white.lines src/book/black.lines build/gen/book2.a > /dev/null
@@ -181,7 +188,8 @@ for sums, prefix in ((os.path.join(here, '..', 'images', 'SHA256SUMS'), ''), (os
         if line.strip() and not line.startswith('#'):
             h, name = line.split()
             want[name] = h
-names = ['calcsim-chess-c64-2026.10.prg', 'calcsim-chess-c64-2026.10.d64', 'calcsim-chess-c64-2026.10.tap', 'chess64-match-viii2.prg', 'chess64-boot-viii2.prg',
+names = ['calcsim-chess-c64-2026.11.prg', 'calcsim-chess-c64-2026.11.d64', 'calcsim-chess-c64-2026.11.tap', 'chess64-match-viii3.prg', 'chess64-boot-viii3.prg',
+         'calcsim-chess-c64-2026.10.prg', 'calcsim-chess-c64-2026.10.d64', 'calcsim-chess-c64-2026.10.tap', 'chess64-match-viii2.prg', 'chess64-boot-viii2.prg',
          'calcsim-chess-c64-2026.9.1-bot.prg', 'chess64-bot-viii1.prg', 'calcsim-chess-c64-2026.9.prg', 'calcsim-chess-c64-2026.9.d64', 'calcsim-chess-c64-2026.9.tap', 'chess64-match-viii1.prg', 'chess64-boot-viii1.prg',
          'calcsim-chess-c64-2026.5.d64', 'calcsim-chess-c64-2026.5.prg', 'calcsim-chess-c64-2026.7-bot.prg',
          'calcsim-chess-c64-2026.8.1-bot.prg', 'chess64-bot-viii.prg', 'calcsim-chess-c64-2026.8.prg', 'calcsim-chess-c64-2026.8.d64', 'calcsim-chess-c64-2026.8.tap', 'chess64-boot-viii.prg', 'chess64-bot.prg', 'chess64-match.prg',
@@ -257,4 +265,4 @@ prev 2026.3 lv71 8f555b0 -DLV=71 -DFDSK=0
 # (6) the tests that need no emulator (tests/run.sh: the Python perft, the expected results' consistency)
 sh tests/run.sh > build/tests.txt || { cat build/tests.txt >&2; exit 1; }
 echo "tests: tests/run.sh passed (build/tests.txt)"
-echo "CalcSim Chess C64 2026.10, 2026.9 and 2026.9.1 (bot form), 2026.8 and 2026.8.1 (bot form): the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"
+echo "CalcSim Chess C64 2026.11, 2026.10, 2026.9 and 2026.9.1 (bot form), 2026.8 and 2026.8.1 (bot form): the build reproduces the published images and every form byte for byte, 2026.7, 2026.6, 2026.5, 2026.4 and 2026.3 as well, and the held first form of 2026.5"
