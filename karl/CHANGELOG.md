@@ -23,6 +23,9 @@ year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
 - **Two faults mended, both in `karl.exe` under another chess interface.** A hash table (`Hash`) larger than the memory that was free ended
   the program; Karl now takes a smaller one and says so. After 888 half-moves Karl thought about an earlier position of the game;
   games of any length are read now. The window sets no table and ends a game after 800 half-moves, so neither happened there.
+- **A won game is no longer given away by stalemate in the last moment.** With about .65 s or less left in a game by the clock, Karl
+  could end its search after the first depth, which does not see a stalemate. On a clock reckoned for a Pentium Pro that happened on 65
+  of 3,000 won positions, and now on none. The levels with a fixed time a move were not affected.
 - **A serial number of its own for every version's floppy** (`window/floppy.py`), made from the version number: 2026-2001 for 2026.2. The
   build fails if a released version has it (`tests/serials.py`). It is a precaution; in one trial on the project's emulated machine
   Windows NT 4.0 also told two versions with the same number apart.

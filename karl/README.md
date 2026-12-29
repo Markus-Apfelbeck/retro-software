@@ -54,6 +54,8 @@ it.
   `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 126 faults in
   the assembly and `tests/netfaults.py` 13 in the network's, one at a time, and each must be found.
 - **Endings.** `tests/endings.py` plays won positions against a bare king to the mate, before the fifty-move rule makes them draws.
+- **The last moment.** `tests/lastmoment.py` gives Karl 66 won positions with 1, 600 and 650 ms left for the game, on a clock that counts
+  nodes: it may not stalemate where another move does not. With the fault of 2026.1 planted it does.
 - **Dialogue.** `test_uci.py` gives Karl and a second program the same UCI lines: Karl's C built for the host, and Willi for
   the build with the evaluation before the network. The answers must be the same except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
   of line end, a time limit, orders that come while it thinks (`stop`, `isready`, `quit`), the signal to move now, and the

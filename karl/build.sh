@@ -19,6 +19,7 @@
 #   - the UCI dialogue (test_uci.py): the program against its own C alone, and the one with the earlier evaluation
 #     against Willi, the engine Karl started from: the same lines but for the name;
 #   - won endings against a bare king, played to the mate (tests/endings.py);
+#   - won positions with next to no time left, in which no win may be given away by stalemate (tests/lastmoment.py);
 #   - the window's game (window/test_game.c), its rules and its notation; its texts in four languages (tests/texts.py);
 #   - if the cross compiler is installed (gcc-mingw-w64-i686), karl.exe: the system's calls come from win32/, and the
 #     program may import only the functions named in win32/imports.txt, all of which NT 4.0 has. CI runs karl.exe on a
@@ -129,6 +130,9 @@ dialogue build "$NAME" build-64/karl "$NAME"
 dialogue build-own "$OLD" build-willi/willi "$START"
 python3 -I -B tests/endings.py build/karl > build/endings.txt || { cat build/endings.txt; exit 1; }
 tail -1 build/endings.txt
+# with next to no time left, no win given away by stalemate; one fault planted
+CC32=$CC32 python3 -I -B tests/lastmoment.py build > build/lastmoment.txt || { cat build/lastmoment.txt; exit 1; }
+tail -1 build/lastmoment.txt
 echo "karl: $NAME ($(wc -c < build/karl) bytes, 32 bits) uses no MMX or SSE; with its earlier evaluation it searches as $START"
 
 # every version of the floppy has a serial number of its own

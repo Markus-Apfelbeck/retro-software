@@ -1760,7 +1760,12 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
             print_info(depth, score, elapsed_ms());
         if (stop)
             break;
-        if (soft_ms && elapsed_ms() >= soft_ms)
+        /*
+         * The first depth never ends the search for the time: it values the position after our move without looking for a
+         * reply, so it takes a stalemate for a won game. With .65 s left for a game the first tick of NT's clock could end the
+         * search there, and on 65 of 3,000 won boards the win was given away (tests/lastmoment.py). The hard limit still holds.
+         */
+        if (depth > 1 && soft_ms && elapsed_ms() >= soft_ms)
             break;
         if (score >= MATE_BOUND && MATE - score <= depth)
             break;                  /* a mate found and proven within the full width */
