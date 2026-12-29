@@ -226,6 +226,9 @@ THTB:   DS      RESLEN
         INCLUDE "input.asm"
         INCLUDE "engapi.asm"
         INCLUDE "game.asm"
+        IF XNET
+        INCLUDE "decide.asm"
+        ENDIF
         INCLUDE "panel.asm"
         INCLUDE "title.asm"
         INCLUDE "menu.asm"
@@ -243,8 +246,7 @@ THTB:   DS      RESLEN
         ALIGN   16                      ; DBLN (the first table) is read by OR (text.asm TGLYPH)
         INCLUDE "gen/tables.inc"
         ASSERT  (DBLN & 0Fh) = 0
-; The limit: with the average levels the resident part ends at C000h exactly. 8 bytes are left in front of the ALIGN
-; above and none behind it; a longer addition needs space first. The build fails on the two ASSERTs.
+; The limit is C000h; the build fails on the two ASSERTs.
 RESEND:
         ASSERT  RESEND <= GAMEBUF, "the resident part reaches the game buffers"
         ASSERT  RESEND <= DKBUF, "the resident part reaches the disk buffer"

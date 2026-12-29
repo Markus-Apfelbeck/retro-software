@@ -1,5 +1,56 @@
 # Changelog
 
+## 2026.10, 29 Dec 2026: levels that take the time of their name, less time in decided games, a corrected book
+
+**One disk, two strengths.** With 128 KB of mapped RAM or more, on the MSX2 and the turbo R, the engine is **Xaver V NNUE 32**, with the
+neural network. On an MSX2 with 64 KB it is **Xaver IV**, without a network, and weaker. The help page (F8) and saved games name
+the engine that plays. The title says only "Xaver", because it is drawn before the program knows how much memory there is.
+
+- **The levels take the time of their name.** The time of a move is now counted from the player's last key to the computer's answer. Up to
+  2026.9 it covered the search alone; drawing and the sliding piece came on top. The levels are averages over a game, as before.
+- **The short levels therefore play weaker than before, at 1 to 5 s. Anyone who wants the old strength takes the next level up.** In a model of the
+  engine, engine against engine, 16,000 games each, new clock against the old one:
+
+  | Level | Time a move, new | Time a move, 2026.9 | Elo |
+  |---|---:|---:|---|
+  | MSX2, 2 s | 2.0 s | 3.1 s | -106.9 [-112.0, -101.8] |
+  | MSX2, 5 s | 5.0 s | 6.1 s | -30.3 [-34.9, -25.7] |
+  | turbo R, 1 s | 1.0 s | 1.5 s | -101.9 [-107.0, -96.9] |
+  | turbo R, 2 s | 2.0 s | 2.5 s | -32.5 [-37.2, -27.9] |
+  | turbo R, 5 s | 4.9 s | 5.5 s | -3.9 [-7.4, -0.4] |
+
+- **The shortest level on the MSX2 is called "1.7 s".** It still searches a full second, and that is what a move takes with everything beside it.
+- **Moves at full time can take a little longer than the level's name says,** in whole games by up to 9 % (turbo R on its Z80, 5 s: 5.4 s). At 60 s on the
+  MSX2 they took 64.7 s on average, 7.8 % more (five games); over all moves, with the quicker ones in decided games, the average was 49.4 s.
+- **Less time in decided games.** When two searched moves in a row show a game as won or lost, a move gets a quarter of the level's time, as long
+  as a pawn is on the board. The time goes to the games that are still open. At 10 s, in the model: -4.2 Elo [-6.4, -2.0] on the MSX2 against a
+  clock that uses 8 % more time, and +7.8 [+5.1, +10.5] on the turbo R. With the same mean time on both sides the rule is worth +19.8 [+16.8, +22.7] and
+  +17.1 [+14.2, +20.1].
+- **The network's values are read in a smaller size at the longer levels,** with a wider margin around them: from 10 s on the Z80 and from 5 s on the
+  R800. At 10 s, in the model, against 2026.9's values: +10.4 Elo [+5.7, +15.1] on the MSX2, +19.2 [+14.6, +23.8] on the turbo R.
+- All these figures are self-play in a model of the engine, no matches on the machine, and say little about other programs.
+- **The opening book** has 23 wrong moves less. In 20 positions a better move stands in their place, three positions no longer arise. The
+  64 KB machine plays without a book. In a model of the engine, from each of the 20 positions
+  200 different starts with the new and with the old move, the new book scored +2.8 points of 100 [+0.8, +4.7] on the MSX2 and
+  +5.6 [+3.7, +7.5] on the turbo R at 10 s a move.
+  That holds for games that pass through one of these positions; over all games the effect is smaller. One of the 20 (1.e4 d5) the released programs already avoided;
+  without it the figures are +2.4 [+0.4, +4.4] and +5.4 [+3.4, +7.3].
+- **Fixed: a forced mate could be thrown away for a stalemate** when one side had far more material than any ordinary game shows. A mate now counts for
+  more than any material. With 128 KB and the network the fault did not occur; it concerned the 64 KB machine.
+- **With 64 KB** the clock is that of 2026.9: neither the true times nor the shorter time in decided games.
+- **Known weakness: very much material,** as in 2026.9. With three or more queens, or a whole army against king and pawns, the evaluation can be
+  off by one to three pawns.
+- **What the evaluation learned from.** The network was taught also on positions and results of ranking games, among them games against
+  Quirkafleeg. The hand-set tables of Xaver IV, for 64 KB, were fitted also on positions from games against Quirkafleeg and Colossus Chess 4. No code
+  or network of these programs was read or used. **Correction:** the notes on 2026.9 spoke only of "other programs", and the program's own notice did not name the
+  network's teaching at all.
+- **Bishop and knight against a king is rarely won:** of 100 won positions against an exact defender, 11 were won on the MSX2 and 15 on the turbo R,
+  in the model at 10 s a move.
+- **Checked:** every level in whole games on an MSX2 and on a turbo R with either processor, 18 of 18 with the moves at full time within 10 % of the level's name and
+  every limit as the rule gives it (nine planted faults were all found); the engine against its model, 16 of 16 searches equal; the program's 30 tests;
+  saved games, damaged ones among them, on three machines; the start from disk and cartridge on four machines; repetitions of a position, in the search and as the end of a game.
+  With queen, rook or two bishops against a king, all 100 won positions were won against an exact defender on both machines.
+
 ## 2026.9, 28 Dec 2026: the engine Xaver V NN32, with a neural network from 128 KB on
 
 What a player notices: on a machine with 128 KB of mapped RAM or more the computer plays with a new engine, Xaver V NN32. The help

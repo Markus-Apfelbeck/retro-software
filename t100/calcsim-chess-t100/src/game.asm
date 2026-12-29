@@ -692,13 +692,13 @@ SCTXT:  ld      l,(ix + R_SCORE)        ; biased by 8000h, the view of the side 
         call    NEGHL
         ld      c,'-'
 .t1:    push    de
-        ld      de,6000                 ; a mate: 7,000 less the plies to it (the engine's MATEL)
+        ld      de,19000                ; a mate: 20,000 less the plies to it (the engine's MATEL with FMFAR 1)
         or      a
         sbc     hl,de
         add     hl,de
         jr      c,.t3
         ex      de,hl
-        ld      hl,7001
+        ld      hl,20001
         or      a
         sbc     hl,de
         srl     h                       ; plies, rounded up to moves
@@ -718,7 +718,7 @@ SCTXT:  ld      l,(ix + R_SCORE)        ; biased by 8000h, the view of the side 
         ld      (de),a
         inc     de
         ld      bc,100
-        call    DIVS                    ; (below 6,000: at most 59)
+        call    DIVS                    ; (below 19,000: at most 189)
         push    hl
         ld      l,a
         ld      h,0
@@ -1383,4 +1383,5 @@ OTHERPIC:
 T_DOTS: DB      "...", 0
 T_OO:   DB      "O-O", 0
 T_OOO:  DB      "O-O-O", 0
-T_PNAME: DB     "CalcSim Chess ", VERSION, 0
+T_PNAME: DB     PANELNAME, 0              ; "CalcSim Chess 2026.3" (build.sh)
+        ASSERT  $ - T_PNAME <= PANW + 1, "the program's name is wider than the panel"

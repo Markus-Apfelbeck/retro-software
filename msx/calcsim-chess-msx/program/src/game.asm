@@ -291,7 +291,7 @@ EVENT:  or      a                       ; EV_NONE: nothing to do (most frames)
         jp      REFRESH
 .cs:    ld      a,(CURSQ)
         ld      b,a
-        jp      SELECT
+        jr      SELECT
 .k9:    cp      K_ESC
         ret     nz
         ld      a,(SELSQ)               ; ESC: a selection or a hint goes away,
@@ -348,7 +348,7 @@ SELECT: ld      a,(OVER)
         jp      REFRESH
 .other: call    OWNPC                   ; another own piece: pick that one
         jr      z,.pick                 ; a capture of one's own piece is never a move, so a click
-        jp      TRYMV                   ; on another own piece re-selects; anything else is tried
+        jr      TRYMV                   ; on another own piece re-selects; anything else is tried
 .pick:  call    OWNPC
         ret     nz                      ; an empty square or an enemy piece: nothing to pick
         ld      a,b
@@ -366,7 +366,7 @@ DROP:   ld      a,(SELSQ)
         ret     nc
         cp      b                       ; dropped where it was picked up: a click, not a move
         ret     z
-        jp      TRYMV
+        jr      TRYMV
 
 ; OWNPC: Z if square B holds a piece of the side to move
 ;   Clobbers: AF, C, HL.
@@ -612,9 +612,22 @@ SETSTAT:
 ;   Clobbers: all registers (outside code is called).
 AFTERMV:
         call    REFRESH
-        call    DRAWMVS
+        call    DRAWMVU                 ; the move list: only the line that is new
+        call    CTURN
+        ret     z                       ; COMPMV is next and writes the status line itself; no clock has changed
         call    DRAWSTAT
         jp      DRAWCLKS
+
+; CTURN: Z: the game goes on and the computer is to move
+;   Clobbers: AF, HL.
+CTURN:  ld      a,(OVER)
+        ld      hl,PAUSE
+        or      (hl)
+        ret     nz
+        ld      a,(COMPS)
+        ld      hl,E_STM
+        cp      (hl)
+        ret
 
 ;------------------------------------------------------------------------------
 ; COMPMV: the computer's move
@@ -762,7 +775,11 @@ HINT:   ld      a,(OVER)
         xor     a                       ; no depth/move until the first iteration
         ld      (THDEP),a
         call    DRAWSTAT
+        IF XNET
+        call    LVTSET
+        ELSE
         call    LVTICKS
+        ENDIF
         srl     h                       ; a hint thinks half the level's time: the player
         rr      l                       ; asked for help, not for a full computer move
         call    ENG_THINK
@@ -825,7 +842,7 @@ BACK:   ld      hl,(GPLY)
 .b1:    call    REPLAY                  ; the game is rebuilt from the record: the engine needs
         xor     a                       ; no undo history, and engine and screen cannot drift
         ld      (PAUSE),a
-        jp      FULLUPD
+        jr      FULLUPD
 FORWARD:
         ld      hl,(GPLY)
         ld      de,(GTOP)
@@ -841,7 +858,7 @@ FORWARD:
         ENDIF
         ld      a,1
         ld      (PAUSE),a               ; the computer waits until a move or F1
-        jp      FULLUPD
+        jr      FULLUPD
 
 ; REPLAY: the game from the start to ply HL
 ;   Clobbers: all registers (outside code is called).
