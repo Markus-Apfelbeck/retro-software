@@ -37,9 +37,10 @@ them; the bot form stays 2026.9.1's, the exhibit 2026.5's.
 - **Stronger than 2026.9 in self-play.** In a match of whole emulated C64s it scored 1,493 of 2,000 points against 2026.9 (1,383 won, 220 drawn, 397 lost): 74.65 % [72.9, 76.4], +188 Elo
   [+172, +204]. 1,000 opening lines, each with both colours, 15 s a move, PAL, books and pondering off; number of games and rule were fixed beforehand, and no game had a fault. The match was played by the file before the cure of the mate in one (below). 200 of its games, played again with this one, have the same moves and results to the end. It used 14.33 s a move,
   2026.9 14.24 s. Both programs are of one family, and such figures flatter: against other programs a gain is smaller.
-- **Where the strength comes from, tested in self-play of the engine's C model.** The fitted network scored +33.9 Elo [+31.7, +36.1] over the same network before the fit, in 40,000 pairs of games of the
-  engine's C model; a second test with another match program gave +31.0 [+26.7, +35.4] in 10,000 pairs. The new margins of the search added +3.7 Elo [+1.5, +5.9] at
-  equal time, in 36,000 pairs on openings used before. 95 % intervals. The figures for network and margins come from different tests and may not be added.
+- **What the fit of the network brought, tested in self-play of the engine's C model.** The fitted network scored +33.9 Elo [+31.7, +36.1] over the same network before the fit, in 40,000 pairs of games of the
+  engine's C model; a second test with another match program gave +31.0 [+26.7, +35.4] in 10,000 pairs. 95 % intervals.
+  The margins of the search are set anew as well. In self-play on openings used before they measured +3.7 Elo [+1.5, +5.9] in 36,000 pairs. Games against other programs, read after the release, did
+  not show a gain, so none is claimed. (Corrected on 29 December 2026.)
 - **Where the network comes from.** It learned from the scores of Stockfish 19, run as a program, on positions from games of the project's own engines, and was then
   fitted by games of LEO against itself. No code and no network of another program was read or is in this one. `../../leo/net/CD00A680-ORIGIN.md` tells the steps.
   The network is published under CC BY 4.0, the program under the MIT License.
