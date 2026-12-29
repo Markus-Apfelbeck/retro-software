@@ -9,11 +9,18 @@ CalcSim Chess C128 2026.3: notice on its parts and their terms
    MicroChess and its derivations. The engine is LEO (../../leo, its
    notice ../../leo/NOTICE), the engine of CalcSim Chess C64, which
    descends from MicroChess through CalcSim Chess Poly-88. Its network
-   (../../leo/net) is the project's own: trained on positions from games
-   of the project's engines, against each other and against other
-   programs, labelled by Stockfish 19 and Rebel 17, both run as
-   programs. No code and no network of another program was read or is
-   in this one.
+   (../../leo/net) is the project's own: trained on positions labelled by
+   Stockfish 19 and Rebel 17, both run as programs. Of the 2,717,016
+   positions it learned from, 79.1 % come from games of the project's
+   own programs against themselves and each other. 6.5 % come from
+   games in which other programs played, most of them of the project's
+   ranking: 4.1 % from games with Quirkafleeg, 2.4 % from games with
+   others, among them The Final ChessCard, Colossus Chess, Cyrus and
+   the ChessMachine. Some of these games, with 1.7 % of all positions,
+   were between two other programs. The remaining 14.3 % lie one or two
+   random moves beside a game position; from which game was not
+   recorded (shares rounded). (Corrected on 29 December 2026.) No code
+   and no network of another program was read or is in this one.
 
 2. The opening table
 
