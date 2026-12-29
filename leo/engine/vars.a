@@ -412,13 +412,20 @@ SLEND	= SLBASE + $60	; per colour: the list's end, $FF not made yet (2; LEO VII.
 }
 CXMV	= SLBASE + $62	; (FCXS) CXSAFE's two-byte move entry for SEE: the taker's square, the checker's (2)
 ORCNT	= SLBASE + $64	; (FORX) ONEREP's count of legal moves (1)
-TTB	= $b000 + RP_B0		; transposition table: 512 entries in 8 planes of 512 bytes: key byte 2, key byte 3, from,
+!ifndef TTB { TTB = $b000 + RP_B0 }	; transposition table: 512 entries in 8 planes of 512 bytes: key byte 2, key byte 3, from,
 			; to, score (2), depth, generation << 2 | bound (1 upper, 2 lower, 3 exact)
 			; (that is v1; v2, FTT2, the shipped one: 256 buckets x 2 slots in 7 planes, see engine.a B3c)
 MAXPLY	= 40
 !ifndef MAXNP { MAXNP = 400 }	; game length limit (plies; the PET and the VC 20 keep 255)
 LOWB	= $0ad0		; -30000 biased (scores are value + $8000: $8000 = 0, the draw)
-MATEL	= $64a8		; mated (-7000 biased) + ply
+; Mate scores: mated = MATEL + ply; a score below MATED or from MATES on is a mate. MATEX pages further out than up to LEO VIII.1, where the limits were
+; -7000 and -5999 / +6000: material with promoted men comes to 10,790 and the network adds up to 3,552, so a board with many queens counted as a mate
+; found and the search stopped at once (stalemates). $34: mated = -20312, the limits -19311 / +19312. Whole pages: the low bytes, and with them all clocks, stay.
+!ifndef MATEX { MATEX = 0 }
+MATEL	= $64a8 - 256 * MATEX
+MATED	= $6891 - 256 * MATEX
+MATES	= $9770 + 256 * MATEX
+!if MATEL < LOWB + 256 { !error "MATEX: a mate lies outside the root's window" }
 ; RAM reserved for move ordering: FSTG stage byte per ply $BF68-$BF8F; FCM countermoves 2 x 128 at $6380
 ; (after CAND, which is bounded to 16 entries) and $6480 (after INBUF, 128). uses $BF68-$BF6A only
 ; (QSTG, CMCF, CMCT); $BF6B-$BF7F stays reserved for.

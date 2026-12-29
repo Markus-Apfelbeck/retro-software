@@ -98,7 +98,7 @@ FILLC:  ld      b,a                     ; (TSHOW: colour A, SETDST done)
         ld      (CMDB+12),a
         ld      a,0C0h                  ; HMMV: high-speed fill, two pixels a byte
         ld      (CMDB+14),a
-        jp      VCMD
+        jr      VCMD
 
 ; FILLL: LMMV fill, pixel exact (any x, width): colour FCOL.
 ;   Clobbers: AF, BC, HL.
@@ -107,7 +107,7 @@ FILLL:  call    SETDST
         ld      (CMDB+12),a
         ld      a,80h                   ; LMMV, IMP
         ld      (CMDB+14),a
-        jp      VCMD
+        jr      VCMD
 
 ; COPYT: LMMM with TIMP: from (SX, SY) = (IX, IY) to (HL, DE), BC x A pixels.
 ; Source colour 0 is transparent.
@@ -117,7 +117,7 @@ COPYT:  call    SETDST
         ld      (CMDB+2),iy
         ld      a,98h                   ; LMMM, TIMP
         ld      (CMDB+14),a
-        jp      VCMD
+        jr      VCMD
 
 ; COPYH: HMMM byte copy (even x, width): from (IX, IY) to (HL, DE), BC x A.
 ;   Clobbers: AF, BC, HL.
@@ -126,7 +126,7 @@ COPYH:  call    SETDST
         ld      (CMDB+2),iy
         ld      a,0D0h                  ; HMMM: high-speed byte copy (even x and width)
         ld      (CMDB+14),a
-        jp      VCMD
+        jr      VCMD
 
 ;------------------------------------------------------------------------------
 ; HMMCR: HMMC from RAM: (HL, DE) = destination, BC = width (even), A = height,
@@ -172,7 +172,7 @@ HMMCR:  push    bc
         ld      hl,HMROWS
         dec     (hl)
         jr      nz,.row
-.end:   jp      HMREL
+.end:   jr      HMREL
 
 ; HMSET: DI, R#15 = 2 (S#2 readable), R#17 = 44 without increment (R#44 by
 ; port 9Bh). HMREL: R#15 = 0, EI.

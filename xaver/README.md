@@ -32,7 +32,10 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `msxiv.bin`, `msxiv.img` | `-DXV=5 -DFRTB=1` | Xaver IV, MSX (FSEGB, FNLM and FTTOB on by default there); its table sets and their routine, `TABLES.BIN`, read through ENG_DATA id 4 | CalcSim Chess MSX 2026.8 |
 | `msxn.bin`, `msxn.neta`, `.netb`, `.netr` | `-DMACH=0 -DXV=5`, the speed options (`MSXSPEED` in `build.sh`), `-DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41` | Xaver V NN32, MSX with 128 KB and more: the ZX Spectrum 128K's network (`data/zx128-net32.zn`) in the evaluation's place; its rows and its routine (`src/xnet.asm`), read through ENG_DATA ids 5 to 7 | no release; it played 2026.9's matches at 10 s against 2026.8 |
 | `msxr.bin`, `msxr.neta`, `.netb`, `.netr` | as `msxn.bin`, with `-DFRSTP=1` | Xaver V NN32 with the root stop rule: a search stopped inside the second search of a root move plays that move, which has just been proven better. The network files are `msxn`'s | CalcSim Chess MSX 2026.9 |
+| `msxw.bin`, `msxw.neta`, `.netb`, `.netr` | as `msxr.bin`, with `-DFSWT=1` | Xaver V NNUE 32: scale and margin of the network's value stand where the program can change them with the level (41 and 50, or 28 and 75); the network is `msxr`'s | CalcSim Chess MSX 2026.10 from 128 KB on |
+| `msxwh.bin` | as `msxw.bin`, `-DNSCAL=28 -DNMARG=75` | the other setting; no program loads it, `program/tools/switch.py` reads the difference from the two | the build of CalcSim Chess MSX 2026.10 |
 | `msxivs.bin`, `msxivs.img` | `-DXV=5 -DFRTB=1` and `MSXSPEED` | Xaver IV's trees in fewer cycles, MSX; the table sets as in `msxiv.img` | CalcSim Chess MSX 2026.9 where the network does not run |
+| `msxivf.bin`, `msxivf.img` | as `msxivs.bin`, with `-DFMFAR=1` | the same, a mate counting for more than any material (calcsim #5457) | CalcSim Chess MSX 2026.10 with 64 KB |
 | `core.bin` | `-DXV=4 -DFTTOB=1` | Xaver III.1, MSX, no jump to 0000h on a leftover table move | CalcSim Chess MSX 2026.6 revision 2, 2026.7 and its revision 2 |
 | `xaver31.bin` | (default) | Xaver III.1, MSX | CalcSim Chess MSX 2026.6 |
 | `xaver3.bin` | `-DXV=3` | Xaver III, MSX | CalcSim Chess MSX 2026.5 |
@@ -46,6 +49,7 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `zx48iv.bin` | `-DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=0` | Xaver IV, ZX Spectrum 48K, with the table and the root's pawn-file tables | the bytes the match of 2026.4 against 2026.3 at AVG30 measured |
 | `zx48ivc.bin` | the same and `-DFTTOB=1` | the same with the cure of calcsim #4593, as Xaver IV has it on the 128K | CalcSim Chess ZX Spectrum 2026.4's 48K tape and cartridge |
 | `zx48ivs.bin` | the same, the speed options (`SPEED` in `build.sh`) and `-DFUN0=1` | the same tree in less time, with the cure of calcsim #5127 (the undo record of the 40th half-move below the root lies beside no code) | CalcSim Chess ZX Spectrum 2026.5's 48K tape and cartridge |
+| `zx48n.bin`, `.net`, `.low`, `.top` | `-DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFTTOB=1`, the speed options, `-DFUN0=1` and `NET48` in `build.sh` | Xaver V NNUE 16, ZX Spectrum 48K: 16 mirrored sums a side in the evaluation's place (`data/zx48-net16h.zn`), half the table, search numbers fitted by games (`src/fitted.asm`) | CalcSim Chess ZX Spectrum 48K 2027 RC1 |
 | `zx12831.bin` | `-DMACH=2 -DXV=4 -DFAVD=0` | Xaver III.1, ZX Spectrum 128K, the table in banks 4 and 6 | nothing released; the engine Xaver IV was measured against |
 | `zx128iv.bin`, `zx128iv.img` | `-DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1` | Xaver IV, ZX Spectrum 128K, the table in banks 4 and 6; its table sets and their routine for bank 3 | CalcSim Chess ZX Spectrum 128K 2026.3 |
 | `zx128ive.bin`, `zx128ive.img` | the same and `-DFTTE=1` | the same with the cure of calcsim #4710 (an empty table slot is never found) | CalcSim Chess ZX Spectrum 128K 2026.4 |
@@ -53,6 +57,7 @@ the bitbase (`engine/tools/kpkgen.py`):
 | `zx128n.bin`, `zx128n.net`, `zx128n.b7` | `-DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1`, the speed options and `NET` in `build.sh` | Xaver V NN32, ZX Spectrum 128K: a network of 32 sums for each side (`data/zx128-net32.zn`) in the evaluation's place; the network for banks 1 and 3; the code of the value store for bank 7 | CalcSim Chess ZX Spectrum 128K 2026.6 |
 | `t100.bin` | `-DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1` | Xaver III.1, Toshiba T100 and Pasopia PA7010, a table of 2,048 entries whose empty slots are never found (calcsim #4710) | CalcSim Chess T100 2026.1 revision 3 |
 | `t100p.bin` | as `t100.bin`, with `-DFPVS=3 -DFRSTP=1` | Xaver III.2: the same, and later root moves are first searched with a null window; a search stopped inside the second search of a root move plays that move | CalcSim Chess T100 2026.2 |
+| `t100f.bin` | as `t100p.bin`, with `-DFMFAR=1` | Xaver III.2, a mate counting for more than any material (calcsim #5457) | CalcSim Chess T100 2026.3 |
 | `t100r2.bin` | `-DMACH=3 -DXV=4 -DFTTOB=1` | Xaver III.1, Toshiba T100 and Pasopia PA7010, a table of 2,048 entries | CalcSim Chess T100 2026.1, 2026.1 revision 2 |
 
 The machines' builds call this script and take their engine from `engine/build/`. Until 19 Dec 2026 the engine

@@ -28,6 +28,15 @@ LEO, the 6502 chess engine: notice on its parts and their terms
    Stockfish 19 (GPL-3.0) and Rebel 17, both run as black boxes over UCI.
    No code and no network of either is here, and neither was read.
 
+   net/c16-1-fitted.turn, the network of LEO VIII.2 for the C64, and the
+   assembler sources written from it are the project's own work under
+   CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). It was
+   trained on positions from games of the project's engines against
+   themselves, labelled by Stockfish 19 (GPL-3.0), run as a black box
+   over UCI, and then fitted by games of LEO against itself. No code and
+   no network of Stockfish is here, and neither was read. net/README.md
+   tells the steps.
+
 4. What is not here
 
    No ROM of any machine and no code or data of any other chess program.

@@ -83,6 +83,9 @@ BOOKT
 !source "engine/tabpst.a"
 	!align 255, 0
 !source "engine/tabgtr.a"
+!if FSTL {
+!source "engine/nostal.a"	; (in the gap before the next page)
+}
 ; (t6) the end-game set of the tapered evaluation: its table pages PST2 / PSTK2 (PST's layout; the king's
 ; end-game table at PSTK2 + $80), its index PSTIX2 (VTINIT's second pass swaps it in). (LEO II:
 ; the phase table QTAB is gone: EVAL maps the phase to q by a compare tree.)

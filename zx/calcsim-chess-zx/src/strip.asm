@@ -30,6 +30,13 @@ SCCOL     EQU 23                ; the score: right-aligned in columns 23-30
 INFROW    EQU 20                ; depth, nodes, time
 PVROW     EQU 21                ; the PV: rows 21 and 22, five plies a row
 PVPERROW  EQU 5
+        IF NET48 || NET3                        ; the engine built with FMFAR 1
+MATE0     EQU 20000             ; a mate's score less its plies, and the least that is one (the engine's MATEL and MATING)
+MATEFR    EQU 18945
+        ELSE
+MATE0     EQU 7000
+MATEFR    EQU 6000
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; STRIPCLR - the strip empty: rows 17-23 white on blue, no bar (until a search's first drawing), no text.
@@ -263,8 +270,8 @@ SCTXT:  ld      c,'+'                   ; C = the sign
         jr      z,.t1
         call    NEGHL
         ld      c,'-'
-.t1:    push    de                      ; |s| >= 6000: a mate, 7000 - |s| plies away (the engine's MATEL)
-        ld      de,6000
+.t1:    push    de                      ; |s| >= MATEFR: a mate, MATE0 - |s| plies away
+        ld      de,MATEFR
         or      a
         sbc     hl,de
         push    af
@@ -321,9 +328,9 @@ SCTXT:  ld      c,'+'                   ; C = the sign
         jr      nz,.m1
         ld      (de),a
         inc     de
-.m1:    ex      de,hl                   ; moves = (7000 - |s| + 1) / 2
+.m1:    ex      de,hl                   ; moves = (MATE0 - |s| + 1) / 2
         push    hl
-        ld      hl,7001
+        ld      hl,MATE0 + 1
         or      a
         sbc     hl,de
         srl     h
@@ -335,21 +342,21 @@ SCTXT:  ld      c,'+'                   ; C = the sign
         ret
 
 ; BARW: HL = s (centipawns, White's view, signed) -> A = White's share of the bar in pixels,
-; 88 + 88 s / (|s| + 200), computed as 88 +- (88 - 17600 / (|s| + 200)); a mate (|s| >= 6000) fills it.
+; 88 + 88 s / (|s| + 200), computed as 88 +- (88 - 17600 / (|s| + 200)); a mate (|s| >= MATEFR) fills it.
 ; Clobbers AF, BC, DE, HL.
 BARW:   ld      a,h
         or      a
         push    af                      ; the sign (S)
         call    m,NEGHL
-        ld      de,-6000
+        ld      de,-MATEFR
         add     hl,de
         ld      a,BARHALF
         jr      c,.b3                   ; a mate: q = 88
-        ld      de,6000 + 200
+        ld      de,MATEFR + 200
         add     hl,de                   ; HL = |s| + 200
         ex      de,hl
         ld      hl,BARHALF * 200
-        ld      a,BARHALF               ; A = 88 - the quotient (which is 2 to 88: |s| + 200 is 200 to 6199)
+        ld      a,BARHALF               ; A = 88 - the quotient (which is 0 to 88: |s| + 200 is 200 to 19144)
 .b1:    or      a
         sbc     hl,de
         jr      c,.b3

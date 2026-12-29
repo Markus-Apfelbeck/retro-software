@@ -6,7 +6,10 @@
 ;    I/O chips stay, and so do the interrupts: they never see a changed vector. The screen is not touched: what stood there stays.
 ; 3. BASIC's ROM is back, and the program starts at $080D as after RUN.
 ;
-; Used: $0002, $F7-$FE (free for programs), $C000-$CFFF and the program's own memory. Nothing else is written.
+; PART2 (PARAMS.a): the program has a second piece there, up to $FFF0 at most. It is written with the ROMs and the I/O chips out, so
+; without interrupts; a RESTORE key in between finds an RTI. At the end the ROMs are back as after LOAD.
+;
+; Used: $0002, (PART2: $02A7-$02D5,) $F7-$FE (free for programs), $C000-$CFFF and the program's own memory. Nothing else is written.
 
 	!source "PARAMS.a"
 	* = $0801
@@ -29,6 +32,13 @@ START	= $080d
 	dex
 	cpx #$ff
 	bne -
+!ifdef PART2 {
+	ldx #PIECEE - PIECE - 1
+-	lda PLOAD, x
+	sta PIECE, x
+	dex
+	bpl -
+}
 	lda #<(STREAM + 256 * (PAGES - 1))
 	sta SRC
 	lda #>(STREAM + 256 * (PAGES - 1))
@@ -54,6 +64,34 @@ START	= $080d
 	stx SRC
 	jmp UNPACK		; (X = 0, Y = 0)
 
+!ifdef PART2 {
+PLOAD
+!pseudopc $02a7 {		; (free bytes of the KERNAL's page: the page at TOP is full)
+PIECE
+	lda DST+1		; which piece has ended
+	cmp #>PART2
+	lda #$37
+	bcs +
+	sty DST
+	lda #>PART2
+	sta DST+1
+	lda #<RTI1
+	sta $fffa
+	lda #>RTI1
+	sta $fffb
+	sei
+	lda #$34
++	sta $01
+	bcs +
+	jmp NEXT
++
+	cli
+	jmp START
+RTI1	rti
+!if <PART2 { !error "the second piece begins on a page" }
+PIECEE
+}
+}
 ULOAD
 !pseudopc TOP {
 UNPACK
@@ -93,10 +131,14 @@ COPY	ldx #1			; the length less one: from 1 upward, "1 b" appends b, "0" ends
 	+bit
 	rol LEN
 	bcc -
+!ifdef PART2 {
+	jmp PIECE		; above 255: the end of a piece
+} else {
 	lda $01			; above 255: the end
 	ora #1
 	sta $01
 	jmp START
+}
 +	ldx #0
 	stx REF
 	stx REF+1

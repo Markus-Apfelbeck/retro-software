@@ -33,8 +33,8 @@ region t0k              T0KRUN       T0KEND         res main when has('T0KLD')
 region stats.arith      $02a7        STHEND         res main when has('STHLD')
 region kernal.vectors   $0300        $033c          res
 region stats.cells      $033c        STNEND         res main when has('STNLD')
-region g16adl           G16ADL       G16ADL+12      res main when TABGEN
-region g16adh           G16ADH       G16ADH+12      res main when TABGEN
+region g16adl           G16ADL       G16ADL+12      res main when TABGEN and not FCHB
+region g16adh           G16ADH       G16ADH+12      res main when TABGEN and not FCHB
 region namebuf          $03e0        $03f0          res                     # the boot loader's marker, length, name
 region scstmp           $03f0        $03f1          res      when FSCORE
 region bootdrive        $03f1        $03f2          res                     # NAMEBUF + 17
@@ -46,7 +46,7 @@ region cxs              CXMV         CXMV+2         search   when FCXS   # CXSAF
 region orx              ORCNT        ORCNT+1        search   when FORX   # ONEREP's count of legal moves
 region code             $0801        CODEEND        res
 region vtab2            VTAB2        VTAB2+$300     res main when FTP and not FMAT
-region font             FONT         FONT+$400      res main
+region font             FONT         FONT+$400      res main when not FCROM
 region satk             SATK         SATK+$100      res main   # the attack geometry table, made by INITT (NEWGAME, after every copy out of the image)
 # ---------------- the engine's work area $6000-$7FFF
 region brd              BRD          BRD+$100       res
@@ -89,17 +89,19 @@ region cpcold           CPCOLD       CPCOLD+CPCOLD1-CPCOLD0 res when FCOP
 region hires            HIRUN        HIEND          res main when CODEHI   # the resident high block (its code)
 region hicopy           HIEND        HIRUN+$300     start main when CODEHI   # MAIN's copy writes all 3 pages; the rest is free after the start-up
 region avoid            AVRUN        AVEND          res main when has('AVLD')   # (LEO VII.2) RAVOID and the avoid list AVT in the high block's copy
+region hbuf             HBUF         HBUF+$20      res                     # the help page's and the texts' line buffer (program/inputc.a)
+region rbit             RBIT         RBIT+$80      res when RBIT           # RBIT, RBEH, behind the network's rows
 region engcells         $8fa0        $9000          res                     # FEP, FMU, FPP, VK*, KQ, FKZ cells
 region zob              ZOB          ZOB+$1000      res      when not ZROOM
-region zob1tab          ZTAB+$100    ZTAB+$3c3      res      when FZ1         # (LEO VIII) one key table: 768 + 3 x 65 bytes; the page's rest is written once by ZINIT
-region zob1tab.rest     ZTAB+$3c3    ZTAB+$500      res main when FZ1
+region zob1tab          ZTAB+$100    ZTAB+$4c3      res      when FZ1         # (LEO VIII) one key table: 768 + 3 x 65 bytes; the page's rest is written once by ZINIT
+region zob1tab.rest     ZTAB+$4c3    ZTAB+$500      res main when FZ1
 region zob0             ZOB+$100     ZOB+$400       res      when ZROOM and not FZ1       # (LV 74) the keys: pages 1-3 of each plane
 region zob1             ZOB+$500     ZOB+$800       res      when ZROOM and not FZ1
 region zob2             ZOB+$900     ZOB+$c00       res      when ZROOM and not FZ1
 region zob3             ZOB+$d00     ZOB+$1000      res      when ZROOM and not FZ1
 region zra              ZRA          ZRAEND         res main when ZROOM       # (LV 74) the program's pieces in the planes' first pages
 region zrb              ZRB          ZRBEND         res main when ZROOM
-region zgk              ZGK          ZGK+4*ZGKST    res                     # (LV 74) ZGKR: a ring of 256 positions, $400; else $800
+region zgk              ZGK          ZGK+(4-ZGK3)*ZGKST res                     # (LV 74) ZGKR: a ring of 256 positions, $400; else $800
 region zce              ZCE          ZCE+$100       res                     # (FRCT: RCBLD's tables lie in its entries 33-63)
 region rcbld1           RCP1         RCP1E          res main when FRCB    # (LV 74) RCBLD's pieces, Black's N, B, R, Q tables, VTAB2's pages
 region vtabb            VTABB+$80    VTABB+$280     res      when FRCB
@@ -112,7 +114,7 @@ region zks              ZKS          ZKS+ZKSPL*UPL  res
 region searchcells      $aa00        $ac00          res
 region hist             HIST         HIST+$400      res      when FHIST
 region pptab            PPHA         PPHA+$400      res      when FPP & PPTAB
-region ttb              TTB          TTB+$e00       res      when FTT
+region ttb              TTB          TTB+$e00       res      when FTT and not FN12
 region nf               NF           NF+9*40        res      when FNULL & (NFIO == 0) & (FNSTK == 0)
 region ktb              KTBRUN       KTBRUN+$100    res main when TABREL and not FMAT
 region gtr              GTRRUN       GTREND         res main when TABREL
@@ -129,24 +131,42 @@ region lbuf             LBUF         LBUF+80        res
 region ttsf             TTSF         TTSF+40        res
 region ttst             TTST         TTST+40        res
 region cap2             $cba0        CAP2END        res main when has('CAP2LD')
-region g24ad            G24ADL       G24ADH+18      res main when TABGEN
+region g24ad            G24ADL       G24ADH+18      res main when TABGEN and not FCHB
 region g8               $cca0        G8END          res main when has('G8LD')
 region gt3              GT3          GT3+32         res main when TABGEN
 region mvvb             MVVB         MVVB+16        res main when TABGEN
 region vtab             VTAB         VTAB+$300      res main when not FMAT
 # (LEO VIII) the network in the match form (../../leo/engine/nnform.a)
-region nn.w0            NNW0         NNW0+$c00      res main when NNFORM       # the weights of six kinds of men, copied by MAIN
-region nn.w3            NNW3         NNW3+$c00      res      when NNFORM       # the other six, at their own places in the load file
+region nn.w0            NNW0         NNW0+$c00      res main when NNFORM and not FN12   # the weights of six kinds of men, copied by MAIN
+region nn.w3            NNW3         NNW3+$c00      res      when NNFORM and not FN12   # the other six, at their own places in the load file
 region nn.rows          NNRL         NNRL+$80       res      when NNFORM       # the squares' rows
 region nn.ramp          NNRAMP       NNRAMP+$100    res      when NNFORM       # the ramp
-region nn.sums          NACC         NNE1+4         res      when NNFORM       # 16 sums for 42 records, and the output's cells
+region nn.sums          NACC         NNE1+4         res      when NNFORM and not FN12      # 16 sums for 42 records, and the output's cells
+region nn12.sums        NACC         NACC+$2fc      res      when FN12          # nine pairs of planes
+region ttb.half         TTB          TTB+$700       res      when FN12          # 256 entries, or the first half of 512
+region ttb.half2        TTB+TTHI+$700 TTB+TTHI+$e00 res     when FN12 and NNH == 16   # the second half
+region nn12.a           $8000        $8c00          res main when FN12          # (nnform12.a) the weights of the queens and bishops, copied by MAIN
+region nn12.b           NNW3         NNW3+$600      res      when FN12 and NNH == 12   # the rooks
+region nn16.b           $a200        $a600          res      when FN12 and NNH == 16   # (16 sums) Black's bishops
+region nn16.planes      NNP12        NNP12+252      res      when FN12 and NNH == 16   # three pairs of planes
+region nn16.planes2     NNP15        NNP15+84       res      when FN12 and NNH == 16   # and the last
+region nostalm          NSMT         NSMTE          res      when FMT1 == 2             # the mate in one when time ends before depth 2 (engine/nostalm.a)
+region nn16.c           $ac00        $bc00          res      when FN12 and NNH == 16   # pawns and kings, and between them code and a pair of planes
+region nn16.d           $e000        $f000          res      when FN12 and NNH == 16   # knights and rooks, in the bitmap's place (FCHB)
+region nn12.c           NNW0         $be00          res      when FN12 and NNH == 12   # pawns, knights, kings, and between them code and a pair of planes (nnhole12.a)
+region nn12.planes      NNP9         NNP9+168       res      when FN12          # two pairs of planes
+region nn12.turns       NNHL         NNHL+42        res      when FN12
+region nn12.row         NNTMP        NNTMP+NNH      search   when FN12
+region nn12.zp          $f0          $fc            search   when FN12          # nnet12.a's cells
 region nn.last          NNKL         NNKH+42        res      when NNFORM       # the network's last value by record
 region books            BOOKRUN      BOOKEND        res main when FBOOK2
 region spioa            SPIOA        SPIOA+SPOLEN   res main when SPIO
 region nfio             $da00        $da00+9*40     res      when NFIO
 region stoio            STOIO        STOIO+STOLEN   res main when FSTATS & (FSTDISK == 0)
 region stoio.kload      STOIO+(KLRUN&$ff) STOIO+(KLRUN&$ff)+STOLEN res main when FSTDISK
-region bmp              BMP          BMP+8000       res
+region charset          BDCHR        BDCHR+$740     res main when has('BDLD')     # the board in characters: 232 of them
+region charsave         CMF          CMF+$d8        res      when has('BDLD')     # the piece cells that help lends
+region bmp              BMP          BMP+8000       res      when not FCHB
 region uihi             UIHIRUN      UIHIEND        res main when UIHI
 region vectors          $fffa        $10000         res
 # ---------------- MAIN's start-up (run in place in the load image)
@@ -167,11 +187,20 @@ load t0k                T0KLD        T0KLD+T0KLEN   when has('T0KLD')
 load stats.arith        STHLD        STHLD+STHLEN   when has('STHLD')
 load stats.mul          STMLD        STMLD+STMLEN   when has('STMLD')
 load pst                PST          VTIEND         when TABREL and not FMAT
-load nn.w3              NNW3         NNW3+$c00      when NNFORM
+load nn.w3              NNW3         NNW3+$c00      when NNFORM and not FN12
+load nn12.a             NNLD         NNLD+$a00      when FN12
+load nn12.a2            NNLD2        NNLD2+$200     when FN12
+load nn12.b             NNW3         NNW3+$600      when FN12 and NNH == 12
+load nn12.c             NNW0         $be00          when FN12 and NNH == 12
+load nn16.b             $a200        $a800          when FN12 and NNH == 16
+load nn16.c             $ac00        $bc00          when FN12 and NNH == 16
+load nn16.gap           $bc00        $e000          when FN12 and NNH == 16   # not in the file: the packed program is unpacked in two pieces
+load nn16.d             $e000        $f000          when FN12 and NNH == 16
 load nn.rows            NNRL         NNRL+$80       when NNFORM
 load nn.ramp            NNRAMP       NNRAMP+$100    when NNFORM
-load nn.w0              NNLD         NNLDE          when NNFORM
+load nn.w0              NNLD         NNLDE          when NNFORM and not FN12
 load gtr                GTRLD        GTRLD+GTREND-GTRRUN when TABREL
+load chars              BDLD         BDLDE          when has('BDLD')
 load g16                G16LD        G16LD+G16END-CMF when has('G16LD')
 load g8                 G8LD         G8LD+G8END-$cca0 when has('G8LD')
 load startup            STARTLD      STARTEND       when STREL

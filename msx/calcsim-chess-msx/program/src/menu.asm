@@ -537,7 +537,7 @@ MNSTEP: ld      a,(MNCNT)
         jr      nz,.l
         ret
 .ok:    pop     af
-        jp      MNSETHI
+        jr      MNSETHI
 
 ; MNPT: A = the item under the pointer, 0FFh outside the menu
 ;   Clobbers: AF, BC, DE, HL.

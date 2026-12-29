@@ -30,6 +30,7 @@
 ; AKT - is piece B on square C + step? Jumps to AKYES if so; H = BRDH.
 ; Unrolled per step (immediate offset, no table pointer, no loop test): 10 Dec
 ; 2026, part of a pass that cut the depth-3 bench by 2.9 %.
+        DEFINE+ AKNEAR 0                ; 1: AKYES lies in reach of a JR (FJMP; from the second ray on)
 ; AKRAY step, mask (FRIN): the first piece from square C along step: B under the mask? Jumps to AKYES if so; H = BRDH.
         MACRO   AKRAY step, mask
         ld      l,c
@@ -39,7 +40,11 @@
         jr      z,1B
         and     mask
         cp      b
+        IF FTUN && MACH = 2 || AKNEAR
+        jr      z,AKYES
+        ELSE
         jp      z,AKYES
+        ENDIF
         ENDM
         MACRO   AKT step
         ld      a,c
@@ -177,14 +182,19 @@ ATTOPP: ld      c,a
         ld      a,c
 ATTKD:  ld      c,a                     ; C = the square
         ld      h,BRDH
+        IF FCEL
+        ld      a,0
+.atby:
+        ELSE
         ld      a,(ATBY)
+        ENDIF
         or      1                       ; the attacking pawn's code: colour + type 1
         ld      b,a                     ; B = attacking pawn
         and     8
         ld      a,c
         jr      z,.white
         add     a,0Fh                   ; black pawns attack downwards
-        jr      .pawn
+        JOFT    .pawn
 .white: sub     11h
 .pawn:  ld      l,a
         IF !F88
@@ -284,6 +294,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      b,a
         IF FRIN
         AKRAY   01h, 0Eh                ; AND 0Eh merges rook (6) and queen (7) of the colour
+        DEFINE+ AKNEAR FJMP
         AKRAY   0FFh, 0Eh
         AKRAY   10h, 0Eh
         AKRAY   0F0h, 0Eh
@@ -489,7 +500,7 @@ THRT:   ld      a,(MTO)
         ENDR
         ld      a,e
         and     0Fh
-        jr      nz,.t0
+        JOFT    nz,.t0
         ret                             ; A = 0, Z: no threat
 .hit:   ld      l,a                     ; the mover's kind reaches the square in slot E
         ld      a,(de)
@@ -825,7 +836,7 @@ CHKQ:
         ld      l,a
         ld      a,(hl)
         and     b
-        jr      z,.disc                 ; no attack from 'to' on any line
+        JOFT    z,.disc                 ; no attack from 'to' on any line
         IF FCKR
         ld      h,DIRTH                 ; (B for a slider, below)
         ld      b,(hl)
@@ -889,7 +900,7 @@ CHKQ:
         ld      b,a
         ld      a,e
         and     0Eh
-        jr      .cmp
+        JOFT    .cmp
 .diag:  or      5
         ld      b,a
         ld      a,e
@@ -977,7 +988,11 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         ELSE
         ld      a,(ATBY)
         ENDIF
+        IF FTUN && MACH = 2
+        jr      CHKQ.knd
+        ELSE
         jp      CHKQ.knd
+        ENDIF
         ELSE
         ld      a,(MFROM)
         sub     c
@@ -1357,12 +1372,12 @@ GPCAP:  ld      b,a
         ret     z
         call    PROMRK
         jr      z,GPPRO
-        jp      ADD0
+        JFIT    ADD0
 .ep:    ld      a,(EPSQ)
         cp      b
         ret     nz
         ld      a,80h                   ; flag 80h: en passant
-        jp      ADDMV
+        JFIT    ADDMV
 GPPRO:  ld      a,7                     ; queen first: a promotion's best guess searched first
         call    ADDMV
         ld      a,6
@@ -1370,7 +1385,7 @@ GPPRO:  ld      a,7                     ; queen first: a promotion's best guess 
         ld      a,5
         call    ADDMV
         ld      a,2
-        jp      ADDMV
+        JFIT    ADDMV
 ; PROMRK - Z if square B is on the side's promotion rank. Clobbers AF.
 PROMRK: ld      a,(STM)
         or      a
@@ -1398,14 +1413,24 @@ PROMRK: ld      a,(STM)
         IF FGNQ
         ASSERT  FHIST && (KIL1 >> 8) == (KIL2 >> 8)
 ADDQ:   jr      .kil                    ; (GEN: 18h, or 3Eh for a piece on no killer's square)
+        IF FCEL
+.hist:  ld      hl,0
+.hcur:
+        ELSE
 .hist:  ld      hl,(HCUR)               ; FHIST: not a killer: the history byte
+        ENDIF
         ld      a,l                     ; HIST[piece][to] (0-36h)
         or      b
         ld      l,a
         ld      a,(hl)
 .store: ld      hl,(MVPUT)
         ex      af,af'
+        IF FCEL
+        ld      a,0
+.gfrom:
+        ELSE
         ld      a,(GFROM)
+        ENDIF
         ld      (hl),a
         inc     l
         ld      (hl),b

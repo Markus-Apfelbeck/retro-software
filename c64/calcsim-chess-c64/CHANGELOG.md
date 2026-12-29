@@ -3,11 +3,80 @@
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
 2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
 match and bot forms, while the exhibit keeps LEO VII.2; 2026.7 brings LEO VII.5 to the same two forms; 2026.8 brings
-LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form; 2026.9 brings LEO VIII.1 to the match form, and 2026.9.1 to the bot form. The engine went
+LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form; 2026.9 brings LEO VIII.1 to the match form, and 2026.9.1 to the bot form; 2026.10 brings LEO VIII.2 to the match form. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.10, 29 Dec 2026: the match form with the engine LEO VIII.2
+
+The match form as one file, `calcsim-chess-c64-2026.10.prg`, on a play disk, `-2026.10.d64`, and on a tape, `-2026.10.tap`. The files of 2026.9 stay beside
+them; the bot form stays 2026.9.1's, the exhibit 2026.5's.
+
+- **What is new against 2026.9**
+  - **A larger neural network.** It has 16 sums for each side in place of 8, sees the board mirrored so that its own king always stands on the files e to h, and
+    puts every sum through one curve of 33 points.
+  - **Fitted by games.** After the training, the network was improved by 600,000 pairs of games of the engine against itself, and then the margins of the search were set the same way.
+  - **Time where it is needed.** While a pawn stands on the board, a clearly won game gets a third of the usual time a move and a clearly lost one a quarter. The time saved goes to the other moves.
+    So the mean of a whole game can lie below the level's name.
+  - **The board in characters** in place of the bitmap, in the same style. The king in check is marked, and the move list, the clocks and the message line are laid out anew.
+- **Levels and time.** The eight levels are those of 2026.9. Measured before the last two cures (the guessed move and the mate in one), which leave the levels as they are, PAL and NTSC, from RETURN to the reply on the screen:
+
+  | Level | Mean of the moves | Longest move | Games or moves |
+  |---|---|---|---|
+  | 5 s a move | 4.6 to 4.8 s | 4.99 s | 242 moves |
+  | 15 s a move | 14.95 s PAL, 14.80 s NTSC | 31.98 s | 200 games; highest mean of one game 16.72 s |
+  | 60 s a move | 59.6 s PAL, 60.0 s NTSC | 60.14 s | 80 moves |
+  | game in 5 min | keeps its time for about 150 moves | | 134 long games; none lost on time up to move 150, 12 after it, the earliest at move 151 |
+  | 15 min + 10 s | no loss on time | | 24 games; least time left 10.9 s |
+  | game in 60 min | no loss on time | | 5 games; least time left 23.6 s |
+  | 40 moves in 2 h | no loss on time | | 4 games, none as long as 80 moves; least time left 144.6 s |
+
+  The eighth level searches to depth 4 and has no clock.
+- **Stronger than 2026.9 in self-play.** In a match of whole emulated C64s it scored 1,493 of 2,000 points against 2026.9 (1,383 won, 220 drawn, 397 lost): 74.65 % [72.9, 76.4], +188 Elo
+  [+172, +204]. 1,000 opening lines, each with both colours, 15 s a move, PAL, books and pondering off; number of games and rule were fixed beforehand, and no game had a fault. The match was played by the file before the cure of the mate in one (below). 200 of its games, played again with this one, have the same moves and results to the end. It used 14.33 s a move,
+  2026.9 14.24 s. Both programs are of one family, and such figures flatter: against other programs a gain is smaller.
+- **Where the strength comes from, tested in self-play of the engine's C model.** The fitted network scored +33.9 Elo [+31.7, +36.1] over the same network before the fit, in 40,000 pairs of games of the
+  engine's C model; a second test with another match program gave +31.0 [+26.7, +35.4] in 10,000 pairs. The new margins of the search added +3.7 Elo [+1.5, +5.9] at
+  equal time, in 36,000 pairs on openings used before. 95 % intervals. The figures for network and margins come from different tests and may not be added.
+- **Where the network comes from.** It learned from the scores of Stockfish 19, run as a program, on positions from games of the project's own engines, and was then
+  fitted by games of LEO against itself. No code and no network of another program was read or is in this one. `../../leo/net/CD00A680-ORIGIN.md` tells the steps.
+  The network is published under CC BY 4.0, the program under the MIT License.
+- **Loading.** The title screen says "LOADING, ABOUT 90 SECONDS ON A 1541", and the player's name is no longer asked: this form has no use for it. In
+  emulation the board stands about 91 s after power-on (PAL; NTSC 90 s) from a disk that starts by itself, 2026.9 after 96.9 s, 17 of them the wait for a name.
+  The load itself takes about 11 s longer than 2026.9's. From tape the board stands after 10 minutes; the tape has no title screen.
+- **The disk** has a name and an ID of its own, LEO VIII.2 and 6A. All C64 disks before had the ID C6, and a drive tells disks apart by it.
+- **Keys without a function are silent.** F3, F4, `l` and `s` answered "not yet built" or "no coprocessor"; now nothing happens. Loading and saving a game is
+  planned for a later version.
+- **Cured**
+  - **Long games in 5 minutes.** The program no longer spends its last seconds one at a time. An earlier build with the old rule ran out of time at moves 127 to 147.
+  - **Stalemate in the last seconds of a won game.** At game in 5 min, with less than about half a second a move left, the program could end a won game by stalemate, even with
+    four queens on the board. It now looks whether its move leaves the other side a legal move, and takes the next best one if not. On 3,000 won
+    test boards with almost no time left it gave stalemate 706 times before and 4 times after.
+  - **A mate in one with little time.** When the time ends before the program has looked two half-moves ahead and it stands won, it now looks for a mate in one and plays it. On 40 test boards with 5 s or less left it plays the mate on 39 when it already stood won the move before, on 32 when it stood even; 2026.9 on 28.
+  - **Many queens.** With seven or more queens against the bare king the program could take a large lead for a mate found, stop thinking at once and give
+    stalemate. The limits for a mate now lie further out, and it mates.
+  - **Very many queens.** With several queens on each side the list of moves could run past its memory and overwrite a part of the network, which then
+    stayed wrong until the program was loaded again. In tests this happened on the C64 only when it was brought about on purpose; the list now stops at its end.
+  - **A move the program had guessed** came onto the board only with the reply. With pondering on, as delivered, the program thinks about the reply to the move it expects. If that
+    move was then typed, the board stayed as it was for ten seconds and more, and the opening book was not asked. Now the move is on the board at once and "Thinking" stands in the status row, and
+    while the book still answers there is no pondering.
+- **What is as before:** the keys that have a function, the levels, the opening book, hints, taking back, pondering and sound.
+- **Known limits**
+  - **Late in a long game a win can still slip away**. The program spends about a thirtieth of its remaining time on each move, so very late moves are searched for a second or less. In
+    72 long test games three won ones ended in stalemate because a queen offered for it was taken: two at game in 5 min, one at game in 60 min, at move 161. On the final file one more did, at game in 60 min, at move 83. With so little time a mate in one can still be missed now and then.
+  - **Game in 5 min beyond move 150.** One test game had .1 s left at move 150: from move 151 on the clock can run out.
+  - **A mate in two with 5 s or less left** is found less often than by 2026.9: on 7 of 20 test boards against 11. 2026.9 thinks longer there and runs out of time earlier.
+  - **King, bishop and knight against a king** is often not won: in one test 44 of 100 won positions, in another, against the best defence, 15 of 100. Queen, rook and two bishops mated in 100 of 100 each.
+  - **The move list:** a move of six characters other than castling has no gap in front of it (White's from move 100 on: none behind it); after White's castling long with check there is none behind it;
+    with six characters on both sides in one row from move 100 on, White's last character is covered; a move of seven characters is cut to six.
+  - **The switch of the colours between board and border** comes late now and then, by at most about one screen line, and not while a move is typed.
+  - **The material lead** beside the clock has two digits; from 100 on, which takes nine queens and all other pieces, its first one is wrong.
+  - **Many heavy pieces.** On made-up boards with many queens a sum of the network can leave its byte inside the search, and the evaluation is then wrong for that line of play. In positions from
+    games this was never seen.
+  - **Checked in emulation only,** never on a real C64. One of the checks, the engine's moves inside whole games against its moves on its own, ran on PAL only.
+- **Not claimed:** anything about other programs.
 
 ## 2026.9.1, 26 Dec 2026: the bot form with engine LEO VIII.1 NN8
 

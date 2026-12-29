@@ -276,7 +276,7 @@ STBODY: ld      a,(STPGN)
         xor     a
         ld      (de),a
 .l1:    ld      a,S_ST_LONG
-        jp      STLINE0
+        jr      STLINE0
 
 ; STNONE: STRB = "-" (no search yet)
 ;   Clobbers: HL.

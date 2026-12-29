@@ -1,0 +1,32 @@
+; nums-m29.a: the search's numbers of LEO VIII.2, fitted by games of LEO against itself. The last seven to move, on 29 December 2026 in 200,000 pairs
+; of games with the network cd00a680: TEMPO, NNM, FUTM, QSDM, RFM1 and the marks of the clock by the state of the game, STLO and STHI. Chosen by -DFNUMS=4 beside -DFTUNE=1.
+TEMPO	= 14
+RFM1	= 69
+RFM2	= 291
+RFM3	= 332
+RFM4	= 685
+FUTM	= 30
+NULE	= 25
+LR2	= 4
+LR3	= 5
+LR4	= 3
+L3B	= 17
+L4B	= 7
+L5B	= 5
+L6B	= 6
+L7B	= 5
+L5C	= 30
+L6C	= 27
+L7C	= 22
+THRN	= 40
+QSDM	= 51
+ASPW	= 84
+SOFTS	= 4
+SOFTU	= 7
+NEXTD	= 11
+HARDL	= 136
+NMR3D	= 8
+SOFT15	= 688 + 96 * FSTC	; (FSTC: 1.14 times as much, 784)
+NNM	= 125
+STLO	= 611
+STHI	= 800

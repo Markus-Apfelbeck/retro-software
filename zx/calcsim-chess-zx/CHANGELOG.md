@@ -1,5 +1,33 @@
 # Changelog
 
+## 2027 RC1, 28 Dec 2026: release candidate for the 48K, with the engine Xaver V NNUE 16 and its neural network
+
+The 48K tape `../images/calcsim-chess-zx-2027-rc1.tap` (sha256 b523708a0928...) is a release candidate. The 48K tape 2026.5, the
+Interface 2 cartridge and the 128K tape 2026.6 stay as they are.
+
+- **What is new against 2026.5**
+  - **A neural network in 48 KB.** It takes the place of the piece-square tables and the other hand-set terms of 2026.5. A king alone against mating material, and king and pawn against king, are still judged by rule.
+  - **Later moves are asked first.** Most later moves at the root are first only tested against the best one so far, and many quiet moves whose position ends the search at once are never made on the board.
+  - **Search numbers fitted by games.** The margins and reductions of the search were set together, by games of the engine's C model against itself.
+  - **Time where it is needed.** When the game has been clearly won or lost for two moves, a move gets a quarter of the usual time while a pawn is on the board. The other moves get 3.5 % more. So the mean of a whole game can lie below the level's name.
+  - **A firm limit for the mean of a game.** The time account now also counts what a move costs outside the search. It is meant to keep the mean of every game below 17/15 of the level, 11.33 seconds at AVG10. In the clock gate the highest mean of a game was 10.67 seconds, in the match 11.31.
+  - **Mates are told from material.** With several queens on the board, a large advantage could be shown as a mate. That is cured.
+- **Cured: long games lost on time.** At the levels G/60, G/10 and G/5 a move never got less than one second, however little time was left. In long test games at G/5 **the released 2026.5 lost 2 of 6 on time**, after 94 to 98 of its moves. The program now keeps half a second back for every move the game can still have and shares out the rest. In 78 test games of this version and of the match's tape none was lost on time: 52 at G/5 and 26 at G/10, 64 of them against itself with both clocks running. Most ended before move 100. Six went past it, and only one went past move 150: 168 moves a side at G/5, with 13 seconds left. In that game the search was only about one ply deep from move 100 on, so late play at G/5 is weak.
+- **Against Quirkafleeg ZX 48K 3.2:** ahead in this match: 56.0 % (+483 =154 -363; 95 % interval 53.2 to 58.8 %) in 1,000 games, registered before the first game: AVG10 on both, 500 played book lines of 12 half-moves with both colours, Quirkafleeg with its own opening book, CalcSim Chess without one, pondering off, two emulated Spectrums. A game that stopped at Quirkafleeg's own limit of 250 half-moves was judged at its last position by Stockfish 19, by a rule fixed before the match. There were 45 such games: 6 judged for CalcSim Chess, 33 level, 6 for Quirkafleeg. Without them the score is 56.3 % of 955. Mean time a move: CalcSim Chess 9.45 seconds, Quirkafleeg 10.58 without its book moves.
+- **Practice games before it, not counted.** The network's output was fitted by games, and two lengths of that step were built. An earlier test tape with the full step scored 57.5 % [51.5, 63.5] in 200 games against Quirkafleeg ZX 48K 3.2, on other lines. This version carries the half step: a rule written before those games had chosen it. In 10,000 pairs of games of the engine's model the two were level. No game against Quirkafleeg chose between them, and before the match this version played only three against it, which check that the hosts give equal games.
+- **Where the network comes from.** It was trained on 8,466,118 positions, most of them from games of the project's engines, against each other and against other programs, and on results of such games, among them ranking games against Quirkafleeg (5.6 % of the positions). Stockfish 19 and Rebel 17 scored them, both run as separate programs. The numbers of its output were then fitted in games of the engine's C model against itself. No code and no network of another program was read or is on the tape.
+- **What is as before:** keys, screen, board, the eleven levels, take-back, set-up and hints.
+- **Known limits**
+  - **King, bishop and knight against a king** is seldom won against the best defence: 4 of 40 won positions on this tape's engine at 3,000 nodes a move. Queen, rook and two bishops against a king were mated in 40 of 40 each.
+  - **No opening book,** as in 2026.5 on the 48K.
+  - **Longer loading:** 36,980 bytes instead of 22,414. At the ROM's speed that is about 3.9 minutes, reckoned from the tape's data.
+  - **Decided games:** a clearly lost or won position is thought over for less time, by design.
+  - **Two limits of the clock and of INFIN** (calcsim #4649), as in 2026.5: at INFIN the engine moves by itself after 655 seconds, and the clocks show the hours with one digit only.
+  - **Not measured in games against other programs:** every level but AVG10, and any challenger but Quirkafleeg ZX 48K 3.2.
+  - **Never run on a real Spectrum.** Every check ran on the project's emulated machine.
+- **Gates on these bytes:** The whole gate ran on the tape of the match, whose engine, network, tables and level records are the same bytes: the engine's searches equal to its C model's (2,744, 2,735 and 444 lines compared); no wrong move among the searches stopped by key or by the clock; eight checks of the finished tape; all eleven levels; the clock in whole games at five levels, mean of the moves at full time: 5 s 5.28, 10 s 10.44, 30 s 29.73, 60 s 57.41, 3 min 180.51. On this tape itself: the title and help pages looked at, all eleven levels, and a game of ten moves equal in moves, values, times and nodes.
+- **The tape of the match** differs only in the engine's name on the screen. Its title page says "Xaver V NN16", this one "Xaver V NNUE 16". Between the two files 16 bytes differ: the name's text (13), the address of that text in the title page's code (2) and the tape block's checksum (1). Engine, network, tables and level records are the same bytes.
+
 ## 2026.6, 25 Dec 2026: the 128K tape, with the engine Xaver V NN32 and its neural network
 
 The 128K tape `../images/calcsim-chess-zx128-2026.6.tap` (sha256 1917a066d12f...) replaces 2026.5. The 48K tape and the

@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026.3, 29 Dec 2026: long games keep their time, a corrected book
+
+The engine is **Xaver III.2, without a neural network**, as in 2026.2. The disk images are `calcsim-chess-t100-2026.3.d88.bin` and `.imd`.
+
+- **Fixed: the program could lose a long game on time** in the levels by the game (5, 10, 30 and 60 minutes). 2026.2 took at least a second for
+  every move, and in a game of 5 minutes it lost on time after 87 and after 89 moves. Now it keeps 3/4 s back for every move it may still have to
+  play, up to the 200 that its record holds. Measured in the emulator: a game of 5 minutes over 200 moves ended with 10 s left on the program's clock, and
+  none of nine further games was lost on time. For the two longest, the program's draws by repetition, fifty moves and too little material had been switched
+  off in the test machine. The first moves of a game of 5 minutes now take about 5 s instead of 10 s; what that means for the playing strength
+  was not measured. From about move 60 on the moves of such a game get little time, about a second and less, and are searched less deeply.
+- **The opening book** has 23 wrong moves less. In 20 positions a better move stands in their place, three positions no longer arise. In a model of the engine, from each of the 20 positions
+  200 different starts with the new and with the old move, the new book scored +5.3 points of 100 [+3.3, +7.2] at 10 s a move.
+  That holds for games that pass through one of these positions; over all games the effect is smaller. One of the 20 (1.e4 d5) the released program already avoided;
+  without it the figure is +5.3 [+3.3, +7.3].
+- **Fixed: a forced mate could be thrown away for a stalemate** when one side had very much more material. A mate now counts for more than any
+  material.
+- **Fixed: with many queens on both sides, the engine could write past the end of its list of moves,** into its own working data. In a model of the
+  engine this happened on 14 of 400 made-up boards with 3 to 9 queens a side at 60 s a move, and on none of 245 ordinary boards. The engine now stops
+  such a line before the list is full. No wrong move or crash caused by it was seen (calcsim #4521).
+- **What the evaluation learned from.** The engine's tables were fitted also on positions from games against Quirkafleeg and Colossus Chess 4. No code
+  of these programs was read or used. **Correction:** the notice of 2026.2 did not say so.
+- **Bishop and knight against a king is rarely won:** 9 of 100 won positions against an exact defender, in the model at 10 s a move.
+- **Still open, as in 2026.2:** the two disk faults (calcsim #4670, #4680, #4682). **Never change the disk while the program writes.**
+- **Checked:** on the T100 and the Pasopia: the engine against its model, equal on ordinary boards, on mates and on boards with many queens; no list of moves past
+  its end on 400 boards with many queens at up to 600 s a move; the texts of every page in the languages of each machine; games, navigation, keys and
+  shift; the start with 26 different contents of the memory; saved games on two pictures of the disk. The two open disk faults show in this version as in 2026.2.
+  A game of 5 minutes over the whole record and one of 10 minutes were not lost on time; 2026.2 lost the first of them.
+
 ## 2026.2, 28 Dec 2026: the engine Xaver III.2
 
 The disk images `calcsim-chess-t100-2026.2.d88.bin` and `.imd`. The engine and the version number changed; the disk code is that of revision 3, and

@@ -38,6 +38,12 @@ LEVTAB: LEV     L_AVG, 1, 1
         LEV     L_INF, 0, 0
 NLEV    EQU     ($ - LEVTAB) / 4
 LEVDEF  EQU     3                       ; 10 s average
+        IFNDEF GCOST
+        DEFINE GCOST 3                  ; quarters of a second kept back a move in a level by the game (GBUDG)
+        ENDIF
+        IFNDEF GFLOOR
+        DEFINE GFLOOR 2                 ; ticks
+        ENDIF
 
 ; LEVREC: A = a level -> B = its type, C = the number shown, HL = its seconds. Clobbers AF.
 LEVREC: add     a,a
@@ -197,8 +203,7 @@ BUDGET: call    LEVTYPE
         or      a
         jr      z,.b21
         ld      hl,(CLKB)
-.b21:   ld      bc,30                   ; a whole game: a thirtieth of it
-        jr      .b4
+.b21:   jr      GBUDG                   ; a whole game
 .b2:    or      a
         jr      z,.b22
         ld      hl,(CLKB)
@@ -227,6 +232,48 @@ BUDGET: call    LEVTYPE
 .b7:    ld      de,900                  ; at most 15 minutes (ticks fit 16 bits)
         call    UMIN
 .secs:  call    TICKS
+        xor     a
+        ret
+
+; GBUDG: HL = the seconds left in a level by the game: HL = the engine's ticks, A = 0. The rule of CalcSim Chess ZX (its game.asm GBUDG), with this
+; machine's costs. The floor of one second a move that stood here ran out of time in long games (calcsim #5491): a move also costs what lies beside its
+; search. So the time of a move of the least search is kept back for every move that the record can still take, GCOST quarters of a second each, and a move
+; gets GFLOOR ticks and 1/31 of what is free: ticks = 67/32 x (left - moves x GCOST / 4) + GFLOOR, 65 of them a second. Clobbers BC, DE.
+GBUDG:  ex      de,hl
+        ld      hl,MAXPL + 1
+        ld      bc,(NPL)
+        or      a
+        sbc     hl,bc
+        srl     h
+        rr      l                       ; the program's moves still to come, at most
+        ld      b,h
+        ld      c,l
+        DUP     GCOST - 1
+        add     hl,bc
+        EDUP
+        srl     h
+        rr      l
+        srl     h
+        rr      l                       ; the seconds kept back
+        ex      de,hl
+        or      a
+        sbc     hl,de
+        jr      nc,.g1
+        ld      hl,0                    ; nothing free: the floor alone
+.g1:    ld      d,h
+        ld      e,l
+        add     hl,hl
+        ld      a,4
+.g2:    srl     d
+        rr      e
+        dec     a
+        jr      nz,.g2
+        add     hl,de                   ; x 33/16
+        srl     d
+        rr      e
+        add     hl,de                   ; x 67/32
+        ld      de,GFLOOR
+        add     hl,de
         xor     a
         ret
 
