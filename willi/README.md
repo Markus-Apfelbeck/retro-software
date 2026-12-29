@@ -432,9 +432,10 @@ in the program or on the floppy.
 
     python3 x68000/build.py        # build-x68000/CHESS.X and calcsim-chess-x68000.xdf
 
-`x68000/images/calcsim-chess-x68000-2026.1.xdf` is the released floppy, CalcSim Chess X68000 2026.1, rebuilt byte for byte from the
-tree of its release. The engine's routines have changed since, so this tree builds other bytes of the same search; `build.sh` checks
-the search and the game, and the released floppy against `x68000/images/SHA256SUMS`.
+`x68000/images/calcsim-chess-x68000-2026.1.xdf` is the released floppy, CalcSim Chess X68000 2026.1. **Its tag,
+`x68000-calcsim-chess-2026.1`, builds it byte for byte** with the compiler of the release. This tree holds work towards the next
+version and builds other bytes: still Willi II.4 light and the same search, on an engine source that has moved on. A click that chooses nothing
+leaves a typed line alone. `build.sh` checks the search and the game, and the released floppy against `x68000/images/SHA256SUMS`.
 
 ## CalcSim Chess Falcon
 
@@ -458,9 +459,11 @@ system's own font while the game runs; none are in the program or on the floppy.
 
     python3 falcon/build.py        # build-falcon/CHESS.PRG and calcsim-chess-falcon.st
 
-`falcon/images/calcsim-chess-falcon-2026.1.st` is the released floppy, CalcSim Chess Falcon 2026.1, rebuilt byte for byte from the
-tree of its release. The engine's routines have changed since, so this tree builds other bytes of the same search; `build.sh` checks
-the search and the game, and the released floppy against `falcon/images/SHA256SUMS`.
+`falcon/images/calcsim-chess-falcon-2026.1.st` is the released floppy, CalcSim Chess Falcon 2026.1. **Its tag,
+`falcon030-calcsim-chess-2026.1`, builds it byte for byte** with the compiler of the release. This tree holds work towards the next
+version and builds other bytes: still Willi II.4 light and the same search, on an engine source that has moved on. Keys and clicks are
+taken in the order in which they were made, and a click that chooses nothing leaves a typed line alone. `build.sh` checks the search
+and the game, and the released floppy against `falcon/images/SHA256SUMS`.
 
 ## Versions and signatures
 
