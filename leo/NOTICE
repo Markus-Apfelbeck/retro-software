@@ -14,10 +14,11 @@ LEO, the 6502 chess engine: notice on its parts and their terms
 
    engine/pst-t11ks.a and pst2-t11.a were fitted by the project's Texel
    tuner (the project's own work, MIT) on positions from CalcSim Chess
-   C64's own games and its matches, labelled by Stockfish 19 run as a
-   black box. The tables the engine started from were Tomasz
-   Michniewski's "Simplified Evaluation Function" values as published on
-   the Chess Programming Wiki.
+   C64's own games and its matches, among them games against Quirkafleeg
+   and Colossus Chess 4, labelled by Stockfish 19 run as a black box.
+   (Corrected on 29 December 2026: the two programs were not named before.)
+   The tables the engine started from were Tomasz Michniewski's "Simplified
+   Evaluation Function" values as published on the Chess Programming Wiki.
 
 3. The network
 
