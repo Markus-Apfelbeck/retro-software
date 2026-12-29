@@ -1,4 +1,6 @@
-# CalcSim Chess C64 – 2026.9: build note
+# CalcSim Chess C64 – 2026.9 and 2026.10: build note
+
+Sections 1 to 7 describe 2026.9 and the releases before it, section 8 release 2026.10.
 
 The build note of release 2026.9 (engine LEO VIII.1 NN8 in the match form; the bot form is 2026.9.1's with the same engine; those of 2026.8.1 with LEO VIII NN8 and 2026.7 with LEO VII.5 are still built, as is the test core; the exhibit, its
 play disk and its PRG are 2026.5's: engine LEO VII.2, with the disk code of calcsim #4674). It is kept current with the code: a change to the build, a
@@ -235,3 +237,60 @@ more it assembles, with two it stops.
   entries in `../images/SHA256SUMS` and `tests/expected/builds.sha256`, and a section in `CHANGELOG.md`; the old images
   stay beside the new ones.
 - A new memory range is declared in `tools/memmap.txt` before it is used.
+
+## 8. 2026.10
+
+**What it is.** The match form with LEO VIII.2. In the source LEO VIII.2 is LV 81 with the switches below; `build.sh` calls `build16.sh` for it, which can be run alone:
+
+    DISK="leo viii.2,6a" sh build16.sh ../../leo/net/c16-1-fitted.turn OUT 4c9d918 -DFNUMS=4 -DFHLD=1 -DSTQW=21 -DFBLOW=2 -DFMVG=1 -DFSTL=1 -DFPHD=1 -DFMT1=2
+
+| Product | Where it goes | SHA-256 |
+|---|---|---|
+| `calcsim-chess-c64-2026.10.prg` | `../images/`; `CHESS64.MAIN` on its disk | `fdcff4f2ee7c10d5f375be26f04fc34fd9332618f608a9a9d0d51e5659e582ea` |
+| `calcsim-chess-c64-2026.10.d64` | `../images/` | `84e9b11c4ce902ac6b8d676a1e116b5f50a563887991d05e6a90be0481439326` |
+| `calcsim-chess-c64-2026.10.tap` | `../images/` | `b421e2241f4d54d94800a9229528c5862a018b44b592661cb021ba5107b6442a` |
+| `chess64-match-viii2.prg` | packed into the first one | `80ddfd1737770c214e557efec0412be85dd6864560b1531042bd9644737da55c` |
+| `chess64-boot-viii2.prg` | `CHESS64` on its disk | `1fc21f3becfaf35fe8c649c30dbe2ba9ca5c0297948e016ed03fbc0a208fd24a` |
+
+| Switch | Value | Meaning |
+|---|---|---|
+| NNH, FN12 | 16, 1 | the network with 16 sums a view, the views turned by their own kings; its sources are written from the file by `../../leo/net/netsrc12.py` |
+| FNBK, FNBC | 1, 1 | a bare king without pawns is judged by rule, not by the network; bishop and knight drive it to the corner of the bishop's colour |
+| FTUNE, FNUMS | 1, 4 | the numbers of the search, `src/nums-m29.a`: margins and limits set by games |
+| FSTC, STPWN, STQW | 1, 1, 21 | the time a move in decided games while a pawn stands on the board: 21/64 of the usual when won, 16/64 when lost; at the 15 s level the mean of a game is held at 17.0 s a move at most |
+| FHLD | 1 | reads from under the I/O area hold the interrupt for 17 or 18 cycles, not 26 |
+| FBLOW | 2 | the last 20 s of a level by game are shared out in 1/50 or 1/60 s |
+| FMVG | 1 | the move list stops at its end |
+| FSTL | 1 | a move that gives stalemate in the last seconds of a won game is replaced |
+| FMT1 | 2 | when the time ends before depth 2 is complete and LEO stands won, a mate in one is looked for and played (`../../leo/engine/nostalm.a`); 136 bytes at $A754, behind the last planes of the network, reached by one JMP, so that no other byte of the program and no address changes |
+| MATEX | 52 | the limits for a mate lie above the largest material |
+| FCHB | 1 | the board in characters (`src/program/gfx/board.a`, from `tools/gen_board.py`) |
+| FPHD | 1 | no pondering while the opening book answers, and a guessed move is on the board as soon as it is typed (`src/program/ponhit.a`) |
+| FFAST | 1 | the drawing between the visitor's RETURN and the search cut to what the move changes; set by `build16.sh` |
+| FREL | 1 | the names: `src/program/release.a`, `textsd.a`, and the title screen `loadscr-viii2.a` |
+
+**The build id** is `4c9d918`, the development commit it is built from.
+
+**What was measured on which file.** The table of the levels below was read on the program before its last two steps, FPHD and FMT1; the 100 games in 5 minutes and the replayed
+games of the match on the finished one. On every level, PAL and NTSC, the finished program plays 40 half-moves exactly as the one before FMT1. Its own reading at 15 s a move, in the 200 replayed
+games: 14.37 s on average, 16.68 s in the slowest game, 31.80 s for the longest move.
+
+**The match against 2026.9** (`CHANGELOG.md`) was played by a build of the same sources with another name in its title row, 31 bytes, and without FMT1. FMT1 changes 8 bytes of the program and fills 136 that were
+zero; a search that completes depth 2 runs the same instructions at the same addresses. 200 of the 2,000 games were played again with this file: the same moves and results in all of them,
+single times at most .081 s apart, because the packed file starts about 10 ms later.
+
+**Levels, measured** in emulation, PAL and NTSC, times by the machine's own clock, from RETURN to the reply on the screen.
+
+| Level | Games or moves | Mean of the moves | Losses on time |
+|---|---|---|---|
+| 5 s a move | 242 moves | 4.74 and 4.62 s PAL, 4.74 and 4.76 s NTSC (White, Black) | |
+| 15 s a move | 200 games, 23,625 moves | 14.952 s PAL, 14.796 s NTSC; highest mean of one game 16.72 s; longest move 31.98 s | |
+| 60 s a move | 80 moves | 59.64 s PAL, 60.02 s NTSC | |
+| game in 5 min | 34 games, before FMT1 | | 10, all after move 150: moves 162, 185, 205, 207 (NTSC), 169, 175, 191, 197, 201, 209 (PAL) |
+| game in 5 min | 100 games, stopped after move 160 | | 2: moves 151 and 157 |
+| 15 min + 10 s | 24 games | | none; least time left 10.9 s |
+| game in 60 min | 5 games | | none; least time left 23.6 s |
+| 40 moves in 2 h | 4 games | | none; least time left 144.6 s; no game reached the control at move 80 |
+
+At game in 5 min the program keeps its time for about 150 moves. In an NTSC game of the build before FPHD it had .1 s left at move 150, so there is nothing
+to spare, and from move 151 on it can lose on time. Three won games of the 72 by the clock above ended in stalemate late in the game (`CHANGELOG.md`, "Known limits").

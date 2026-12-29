@@ -4,6 +4,23 @@
 ; Called between moves only, never during a search.
 ; LMKOFF: before ANIM (TURN): the old marks go (cleared, both squares redrawn plainly), so the moving piece never
 ; leaves a bracketed square behind.
+!if FCHB {
+LMKOFF	ldx LMF
+	ldy LMT
+	lda #$ff
+	sta LMF
+	sta LMT
+	bit HNF			; a hint shown (the visitor played it with RETURN): its brackets go; the last move's are off already
+	bmi +
+	jmp HNCLR
++	cpx #$ff
+	beq +
+	sty HNX
+	jsr DRAWSQ
+	ldx HNX
+	jmp DRAWSQ
++	rts
+} else {
 LMKOFF	jsr HNCLR		; a hint shown (the visitor played it with RETURN): its brackets go too
 	ldx LMF
 	ldy LMT
@@ -17,6 +34,7 @@ LMKOFF	jsr HNCLR		; a hint shown (the visitor played it with RETURN): its bracke
 	ldx LMKR
 	jmp DRAWSQ
 +	rts
+}
 ; LMKON: after ANIM: if the program made the move, its from- and to-square are marked and drawn with the
 ; brackets. Program move: COMPS = the mover (STM ^ 8, the move is made); the demonstration marks every move.
 LMKON

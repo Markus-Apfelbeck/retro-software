@@ -1,0 +1,73 @@
+; nnform12.a (FN12): the tables of the 12-sum network in the C64's match form. In the load image eight kinds of men stand at their
+; own places; the four for $8000-$8BFF, where the image's tail lies first, are stored where the ring of the game's keys, the hash
+; table and the search's cells come to lie, and MAIN copies them once the image is used up. The file is loaded up to $BDFF.
+!source "nnwt12.a"
+!source "engine/nnhole12.a"
+; .n bytes from .a on hold a piece of code, the rest zeros
+!macro nnfill .a, .n { !if * > .a + .n { !error "FN12: a piece of code is too long for its place" }
+	!fill .a + .n - *, 0 }
+!if (ZTAB != $9300) | (ZGK != $9800) | (ZGK3 = 0) | (TTB != $9b00) | ((NNH = 12) & (TTPS != $80)) | (HIST != $5c00) { !error "FN12: the tables lie elsewhere" }
+!if * > $9100 { !error "FN12: the old load image runs into the network" }
+	* = $9100
+	+nnrows
+	* = $9200
+	+nnramp
+* = $9800		; (up to $97FF ZINIT has written before MAIN copies)
+NNLD	+nnfar1
+	* = $a200
+	+nnw8			; 16 sums: here one kind of bishops; the rooks and knights stand at $E000
+	!fill $200, 0		; four pairs of planes (NNP12, NNP15)
+!if * != $a800 { !error "FN12: the rooks" }
+* = $aa00
+NNLD2	+nnfar2
+	* = NNW0		; $AC00
+	+nnhole1
+	+nnfill NNW0, 8 * NNH
+	+nnw0
+!if * != NNCH { !error "FN12: the chain" }
+; the men's rows, one after the other (nnet12.a, NNRC), in the last rank of White's pawns
+!for .i, 1, 32 { adc $ffff,y }
+	adc #0
+	rts
+!if >(* - 4) != >NNCH { !error "FN12: the chain's entries lie in one page" }
+!if * > NNP11 { !error "FN12: the chain runs into the planes" }
+	!fill NNW6 + 8 * NNH - *, 0	; pair 11 of the planes, in the first rank of Black's pawns
+	+nnw6
+	+nnhole2
+	+nnfill NNW6 + 56 * NNH, 8 * NNH
+	+nnhole3
+	+nnfill NNW5, 4 * NNH
+	+nnk0
+	+nnhole4
+	+nnfill NNW5 + 8 * NNH, 4 * NNH
+	+nnk1
+	+nnhole5
+	+nnfill NNW5 + 16 * NNH, 4 * NNH
+	+nnk2
+	+nnhole6
+	+nnfill NNW5 + 24 * NNH, 4 * NNH
+	+nnk3
+	+nnhole7
+	+nnfill NNW5 + 32 * NNH, 4 * NNH
+	+nnk4
+	+nnhole8
+	+nnfill NNW5 + 40 * NNH, 4 * NNH
+	+nnk5
+	+nnhole9
+	+nnfill NNW5 + 48 * NNH, 4 * NNH
+	+nnk6
+	+nnhole10
+	+nnfill NNW5 + 56 * NNH, 4 * NNH
+	+nnk7
+	+nnw11
+!if NNH = 12 {
+!if * != $be00 { !error "FN12: the men's tables" }
+} else {
+!if * != $bc00 { !error "FN12: the men's tables" }
+	* = $e000		; (the bitmap's place)
+	+nnw1
+	+nnw7
+	+nnw3
+	+nnw9
+!if * != $f000 { !error "FN12: the men's tables" }
+}

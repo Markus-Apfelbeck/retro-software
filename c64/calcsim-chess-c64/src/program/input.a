@@ -1,3 +1,4 @@
+!ifndef FSTC { FSTC = 0 }
 ; CalcSim Chess C64 - 2026.2 (engine LEO VII). MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
 ; CalcSim Chess C64: the visitor's side: keyboard and joystick scan (interrupt), the key dispatcher with the
 ; Quirkafleeg-convention keys, the typed move line (SAN through SANPARSE, the shared validator) and the cursor.
@@ -503,14 +504,31 @@ SQTXT	pha
 ; ---------------------------------------------------------------- the commands (empty line)
 ; each ends with C=0 (leave VISITOR), C=1 Z=1 (go on), or C=1 Z=0 (MVE is a move); the dispatcher jumps to
 ; CMDRET with that.
-CMDK	!byte KF1, KF2, KF3, KF4, KF5, KF6, KF7, KF8, '?', '-', '+', 'l', 'm', 'p', 's', '='
+; (the board in characters) F3, F4, l and s, which have no function in this form, do nothing and say nothing: F3 and F4 are not in the
+; table (0 is no key), l and s go to CNONE (any letter not in the table would be typed into the line). CLATER, CF4 and their texts stay
+; where they are, so that nothing behind them moves.
+!if FCHB {
+KCF3	= 0
+KCF4	= 0
+CNOFUN	= CNONE
+} else {
+KCF3	= KF3
+KCF4	= KF4
+CNOFUN	= CLATER
+}
+CMDK	!byte KF1, KF2, KCF3, KCF4, KF5, KF6, KF7, KF8, '?', '-', '+', 'l', 'm', 'p', 's', '='
 	!byte KRIGHT, KLEFT, KDOWN, KUP, KFIRE, KRET, ' '
 NCMD	= * - CMDK
-CMDL	!byte <(CF1-1), <(CF2-1), <(CLATER-1), <(CF4-1), <(CF5-1), <(CNONE-1), <(CF7-1), <(CF8-1), <(CHINT-1), <(CBACK-1), <(CFWD-1), <(CLATER-1), <(CSOUND-1), <(CPOND-1), <(CLATER-1), <(CDRAW-1), <(CRIGHT-1), <(CLEFT-1), <(CDOWN-1), <(CUP-1), <(CFIRE-1), <(CFIRE-1), <(CNONE-1)
-CMDH	!byte >(CF1-1), >(CF2-1), >(CLATER-1), >(CF4-1), >(CF5-1), >(CNONE-1), >(CF7-1), >(CF8-1), >(CHINT-1), >(CBACK-1), >(CFWD-1), >(CLATER-1), >(CSOUND-1), >(CPOND-1), >(CLATER-1), >(CDRAW-1), >(CRIGHT-1), >(CLEFT-1), >(CDOWN-1), >(CUP-1), >(CFIRE-1), >(CFIRE-1), >(CNONE-1)
+CMDL	!byte <(CF1-1), <(CF2-1), <(CLATER-1), <(CF4-1), <(CF5-1), <(CNONE-1), <(CF7-1), <(CF8-1), <(CHINT-1), <(CBACK-1), <(CFWD-1), <(CNOFUN-1), <(CSOUND-1), <(CPOND-1), <(CNOFUN-1), <(CDRAW-1), <(CRIGHT-1), <(CLEFT-1), <(CDOWN-1), <(CUP-1), <(CFIRE-1), <(CFIRE-1), <(CNONE-1)
+CMDH	!byte >(CF1-1), >(CF2-1), >(CLATER-1), >(CF4-1), >(CF5-1), >(CNONE-1), >(CF7-1), >(CF8-1), >(CHINT-1), >(CBACK-1), >(CFWD-1), >(CNOFUN-1), >(CSOUND-1), >(CPOND-1), >(CNOFUN-1), >(CDRAW-1), >(CRIGHT-1), >(CLEFT-1), >(CDOWN-1), >(CUP-1), >(CFIRE-1), >(CFIRE-1), >(CNONE-1)
 
 ; the routines (each ends "jmp CMDRET" with the flags set)
-CF1	lda STM			; the program plays the side to move
+CF1
+!if FSTC {
+	lda #5			; (FSTC) the values kept may be the other side's
+	sta STATE
+}
+	lda STM			; the program plays the side to move
 	sta COMPS
 !if FINC {
 	lda NPLY+1		; (FINC, arbiter rule A) the side's own moves so far earn the increment, as the arbiter
@@ -707,7 +725,7 @@ STATUS	pha
 	lda #PR_STAT
 	sta DROW
 	jsr PRSTR
-	jmp FRAMER
+	+framer
 ; STATCLR: the status line drawn again in full (DRAWSTAT).
 STATCLR	jmp DRAWSTAT
 ; STATBLK: the status line blank (its row cleared over the panel's width).
@@ -716,7 +734,13 @@ STATBLK	lda #PCOL
 	lda #PR_STAT
 	sta DROW
 	lda #PWID
+!if FCHB {
+	ldx #0			; (the row's letters give their places back)
+	stx BDN
+	jmp CHKCLR
+} else {
 	jmp CLRTXT
+}
 ; CURSHOW / CUROFF: the cursor frame on CURSQ (sprite 0, Y-expanded, blue)
 CURSHOW	ldy CURSQ
 	jsr SQXY
@@ -791,6 +815,17 @@ PONDER	lda #0
 	lda KQH			; a key already waiting: the visitor is faster
 	cmp KQT
 	bne -
+!if FPHD {
+	lda BOOKUSE		; (FPHD) no pondering while the book answers: before the first move and after a book move of the program. A
+	beq +			; guessed reply would be answered from the search, after its full time, although the book knows it
+	lda NPLY
+	ora NPLY+1
+	beq -
+	lda RKIND
+	cmp #1
+	beq -
++
+}
 	lda DLIM
 	sta PONDL
 	lda #2			; 1. the expected reply
@@ -844,6 +879,7 @@ PONDER	lda #0
 	jsr MAKE
 	lda #0			; the search starts at record 0, as after GAMEMV
 	sta UIX
+!if FPHD { jsr PHNOTE }		; the men on the move's squares, for a hit (program/ponhit.a)
 	ldx #0			; its undo record (index 0): kept
 	jsr PONUX
 	jsr GENLEG		; the program must have a move after the expected reply (THINK needs one: after a
@@ -1101,7 +1137,9 @@ PONHOOK	lda PONING
 }
 	lda #$0f		; (w4-tcap2) the new limit: every 16 nodes again until its last TNEARF frames
 	sta NCMASK
+!if FPHD { jmp PHSHOW } else {	; the visitor's move on the board, "Thinking" in the status row
 	rts
+}
 
 ; PONUSE: C = 1 when the ponder result is for this position (by key) and may stand for THINK; it is copied back
 PONUSE	lda PONVAL
@@ -1227,9 +1265,37 @@ AVG15	lda LEVEL
 	cmp #1
 	rts
 ; AVGCR: MODE = the credit per searched move in frames: AVGS s (FAVGCAP: 14.0 s), else AVGS + 0.5 s (13.5 s)
+; SOFT15 (28 Dec 2026): another soft limit than AVGS s, in ticks of 1/60 s as the search's numbers name it (688 = 11.47 s): it belongs
+; to the numbers of a tuned set. In frames: SOFT15 on NTSC, 5/6 of it on PAL, as 14 x RATE is; both must share their high byte.
+!ifdef SOFT15 {
+!if FSTC {			; (FSTC) a higher level (784): the two standards differ in both bytes
+AVGCR	ldx #<((SOFT15 * 5 + 3) / 6)
+	ldy #>((SOFT15 * 5 + 3) / 6)
+	lda RATE
+	cmp #50
+	beq +
+	ldx #<SOFT15
+	ldy #>SOFT15
++	stx MODE
+	sty MODE+1
+	rts
+} else {
+!if >SOFT15 != >((SOFT15 * 5 + 3) / 6) { !error "SOFT15: the two standards' limits need a high byte each" }
+AVGCR	ldx #<((SOFT15 * 5 + 3) / 6)
+	lda RATE
+	cmp #50
+	beq +
+	ldx #<SOFT15
++	stx MODE
+	lda #>SOFT15
+	sta MODE+1
+	rts
+}
+} else {
 AVGCR	lda #AVGS
 	jsr MULRATE
 	rts
+}
 ; ---------------------------------------------------------------------------------------------------------------------
 ; LCSET (FAVGCAP): LCRED = L, the average level's bound of 14.8 s a move, in frames of this video standard.
 ;   The bound comes from the arbiter's running-mean rule: at most 14.9 s a move over the game, with about 0.1 s of
@@ -1242,13 +1308,16 @@ AVGCR	lda #AVGS
 ;   uses 885 frames = 14.79 s.
 ;   In RATE. Out LCRED (16 bits, frames). Clobbers A, X, Y. 20 cycles (PAL) or 23 (NTSC) + the rts.
 ; ---------------------------------------------------------------------------------------------------------------------
-LCSET	ldx #<740
-	ldy #>740
+; FSTC: 17.0 s a game in place of 15.0 s, with the same seconds kept back: PAL 840 frames = 16.76 s (0.24 s back, as 740 frames), NTSC 1004 = 16.78 s (0.21 s).
+!ifndef LCP { LCP = 740 + 100 * FSTC }
+!ifndef LCN { LCN = 885 + 119 * FSTC }
+LCSET	ldx #<LCP
+	ldy #>LCP
 	lda RATE
 	cmp #50
 	beq +
-	ldx #<885
-	ldy #>885
+	ldx #<LCN
+	ldy #>LCN
 +	stx LCRED
 	sty LCRED+1
 	rts

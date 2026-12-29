@@ -9,15 +9,17 @@ MAIN	sei
 	ldx #0			; G24 from the load image to the sprite blocks, first: nothing has written
 -	!for p, 0, 3 {		; over the load image yet
 	lda GLYLD + p * $100, x
-	sta G24 + p * $100, x
+	sta $c400 + p * $100, x
 	}
 	inx
 	bne -
 	ldx #$7f		; the last 2 blocks of the old 5-page copy ($C880-$C8FF) held G16's first bytes: kept
 -	lda GLYLD + $400, x
-	sta G24 + $400, x
+	sta $c400 + $400, x
+!if FCHB = 0 {
 	lda G16LD, x		; (LEO I: G16 is not at its run address yet)
-	sta G24 + $480, x
+	sta $c400 + $480, x
+}
 	dex
 	bpl -
 !ifndef FMAT { FMAT = 0 }
@@ -165,6 +167,76 @@ MAIN	sei
 !if FRCT {
 	jsr RCINIT		; (LV 74, FRCT) RCBLD, its tables and the plain piece tables, from the load image (after VTIN2, ZINIT and ZROOM's copies)
 }
+!if FCHB {
+	ldx #0			; the characters: seven pages and 64 bytes ($FF40 on is the marks' code)
+-	!for p, 0, 6 {
+	lda BDLD + p * $100, x
+	sta BDCHR + p * $100, x
+	}
+	inx
+	bne -
+	ldx #$3f
+-	lda BDLD + $700, x
+	sta BDCHR + $700, x
+	dex
+	bpl -
+	lda #$33		; the letters that are always there, from the character ROM's second set to their own codes
+	sta $01
+	ldx #95
+--	txa
+	and #7
+	tay
+	lda BITS,y
+	pha
+	txa
+	lsr
+	lsr
+	lsr
+	tay
+	pla
+	and BDRESB,y
+	beq +
+	txa
+	jsr BDADR
+	sta T0
+	ora #>BDCHR
+	sta P0+1
+	lda P1
+	sta P0
+	lda T0
+	ora #$d8
+	sta P1+1
+	ldy #7
+-	lda (P1),y
+	sta (P0),y
+	dey
+	bpl -
++	dex
+	bpl --
+	ldx #13			; ... and those on the clocks' bars, white on the bar's colour
+--	txa
+	clc
+	adc #BDRV
+	jsr BDADR
+	ora #>BDCHR
+	sta P0+1
+	lda P1
+	sta P0
+	lda BDREVC,x
+	jsr BDADR
+	ora #$d8
+	sta P1+1
+	ldy #7
+-	lda (P1),y
+	eor #$ff
+	sta (P0),y
+	dey
+	bpl -
+	dex
+	bpl --
+	lda #$35
+	sta $01
+} else {
 	ldx #0			; (LEO I) G16 and G8 to their RAM, last: G16's lies in the load image's range, and
 -	lda G16LD, x		; every other segment has been taken from the image by now (FONT is filled below, from the
 	sta G16, x		; character ROM)
@@ -182,12 +254,25 @@ MAIN	sei
 	bpl -
 	lda #$35
 	sta $01
+}
 !if NNFORM {
 	ldx #0			; the network's six pieces from the hash table's pages to $8000 (engine/nnform.a); BASIC's ROM is out now
+!if FN12 {
+!if (NNH > 12) & (FCHB = 0) { !error "16 sums need the bitmap's place: FCHB" }
+-	!for p, 0, 9 {
+	lda NNLD + p * $100, x
+	sta $8000 + p * $100, x
+	}
+	!for p, 0, 1 {
+	lda NNLD2 + p * $100, x
+	sta $8a00 + p * $100, x
+	}
+} else {
 -	!for p, 0, 11 {
 	lda NNLD + p * $100, x
 	sta NNW0 + p * $100, x
 	}
+}
 	inx
 	bne -
 }
@@ -217,6 +302,7 @@ MAIN	sei
 	sta RKIND		; (LEO VIII) nothing else sets it before the first search: the status line said "Book move" at the start where the load image had a 1 there
 }
 	jsr PALNTSC
+!if FCROM = 0 {
 	; the character ROM's second set to FONT
 	lda #$33
 	sta $01
@@ -229,6 +315,7 @@ MAIN	sei
 	bne -
 	lda #$35
 	sta $01
+}
 	ldx #0			; the input line's sprite blocks
 	lda #0
 -	sta $c900,x
@@ -240,7 +327,7 @@ MAIN	sei
 	sta CURBLK * 64 + $c000,x
 	dex
 	bpl -
-	jsr CLRBMP
+!if FCHB { jsr CLRSCR } else { jsr CLRBMP }
 	; VIC: bank 3, matrix $C000, bitmap $E000, hires
 	lda $dd02
 	ora #3
@@ -248,9 +335,21 @@ MAIN	sei
 	lda $dd00
 	and #$fc
 	sta $dd00
+!if FCHB {
+	lda #$0e		; ... the matrix there, the characters at $F800
+} else {
 	lda #$08
+}
 	sta $d018
+!if FCHB {
+	lda #DARKSQ
+	sta $d022
+	lda #BORDC
+	sta $d023
+	lda #$18		; many colours
+} else {
 	lda #$08
+}
 	sta $d016
 	lda #BORDC		; border and the opened borders' idle colour ($D021: hires cells carry their own paper)
 	sta $d020
@@ -265,7 +364,7 @@ MAIN	sei
 	; interrupt: raster 244 (the input line: 246, P13LINE)
 	lda #P13LINE
 	sta $d012
-	lda #$3b
+!if FCHB { lda #$1b } else { lda #$3b }
 	sta $d011
 	lda #1
 	sta $d01a
@@ -331,8 +430,10 @@ MAIN	sei
 	sta CR1,x
 	dex
 	bpl -
+!if FCHB = 0 {
 	+tabad G24ADL, G24ADH, G24, 64, 18
 	+tabad G16ADL, G16ADH, G16, 32, 12
+}
 	jmp NEWGAME
 !if FGTS {
 GT3D	+gt3

@@ -14,11 +14,12 @@ in 40 columns ((40 - length) // 2 spaces before it).
 Run-length code (decoded by RLDEC in chess64-boot.a): a byte below $FE is one value; $FE n v is the value v n times;
 $FF ends the stream. Screen codes and colours never reach $FE.
 
-usage: loadscreen.py OUT.a [NAME [SENTENCE]]
+usage: loadscreen.py OUT.a [NAME [SENTENCE [LOADING [plain]]]]
 (2026.4) NAME replaces the release name of row 2: "CHESS64 LEO VII.1" writes src/program/loadscr-vii1.a, the 2026.3
 screen that chess64-boot.a takes at LV 71, byte for byte.
 (2026.8) An empty NAME leaves row 2 free: the loader writes the name there from src/program/release.a. SENTENCE, its two
-lines separated by "|", replaces rows 5 and 6. SENTENCES below holds the one of each release that has its own."""
+lines separated by "|", replaces rows 5 and 6. SENTENCES below holds the one of each release that has its own.
+(2026.10) LOADING replaces row 23; "plain" leaves out BUT STILL UNDER CONSTRUCTION and the barrier."""
 import os, sys
 
 TEXT = [  # (row, text): the approved lines, top to bottom; blank lines are simply not listed
@@ -107,6 +108,7 @@ def emit(name, data):
 
 
 def main():
+    global SIGN_COLS
     out = sys.argv[1]
     if len(sys.argv) > 2:                      # (2026.4) another release name on row 2, the rest unchanged
         TEXT[:] = [(r, sys.argv[2] if r == 2 else t) for r, t in TEXT]
@@ -114,6 +116,12 @@ def main():
         new = dict(zip((5, 6), SENTENCES.get(sys.argv[3], sys.argv[3]).split("|")))
         assert all(len(t) <= 40 for t in new.values())
         TEXT[:] = [(r, new.get(r, t)) for r, t in TEXT]
+    if len(sys.argv) > 4:                      # (2026.10) another line on row 23, the time included
+        assert len(sys.argv[4]) <= 40
+        TEXT[:] = [(r, sys.argv[4] if r == 23 else t) for r, t in TEXT]
+    if sys.argv[5:] == ['plain']:              # (2026.10) without BUT STILL UNDER CONSTRUCTION and its barrier
+        TEXT[:] = [(r, t) for r, t in TEXT if r != SIGN_ROW]
+        SIGN_COLS = ()
     codes, cols = screen()
     a, b = rle(codes), rle(cols)
     with open(out, 'w') as f:

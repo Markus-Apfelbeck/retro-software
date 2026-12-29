@@ -1,4 +1,4 @@
-CalcSim Chess C64 2026.9: notice on its parts and their terms
+CalcSim Chess C64 2026.9 and 2026.10: notice on its parts and their terms
 
 1. The program and the engine
 
@@ -35,6 +35,12 @@ CalcSim Chess C64 2026.9: notice on its parts and their terms
    each other and against other programs, labelled by
    Stockfish 19 (GPL-3.0) and Rebel 17, both run as black boxes over UCI.
    No code and no network of either is here, and neither was read.
+
+   The network of LEO VIII.2 (2026.10; ../../leo/net/c16-1-fitted.turn, and the
+   assembler sources written from it) is the project's own work under
+   CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), labelled by
+   Stockfish 19 alone and fitted by games of LEO against itself; see
+   ../../leo/net/README.md and CD00A680-ORIGIN.md there.
 
 4. The key layout
 

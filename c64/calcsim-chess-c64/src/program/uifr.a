@@ -4,6 +4,7 @@
 ; FRAMECOL: the colour cells of column 0 (rank digits, rows 0-24) and of row 24 (file letters, columns 0-24) in the
 ; frame colours, so that the rank and file letters sit on the border colour. Called by DRAWALL after CLRBMP.
 ; Clobbers A, X, Y, P2.
+!if FCHB = 0 {
 FRAMECOL
 	ldx #24
 -	lda ROWSL,x		; P2 = row x's first colour cell
@@ -20,4 +21,38 @@ FRAMECOL
 	dey
 	bpl -
 	rts
-
+}
+!if FCHB {
+; The word "Check" and the colours for it (CHKST, program/board.a, marks the king): here because the board's block is full.
+; CHKWD: DRAWSTAT, the visitor to move: A = RKIND, or in check the word, and back to DRAWSTAT's caller
+CHKWD	lda LMKF
+	bne +
+	pla
+	pla
+	lda #RED
+	jsr CHKCOL
+	+print MSCHK, PCOL, PR_STAT
+	jmp PANTAG
++	lda RKIND
+	rts
+; CHKCLR: CLRTXT for the status row (A characters): its first cells blue again
+CHKCLR	pha
+	lda #BDBLUE
+	jsr CHKCOL
+	pla
+	jmp CLRTXT
+CHKCOL	ldx #4
+-	sta SCRM + BDCOL + 40 * PR_STAT + PCOL,x
+	dex
+	bpl -
+	rts
+RED	= 2
+; CHKON, CHKALL: LMKON and LMKALL (program/uimk.a), LMF's corners blue again
+CHKON	jsr CHKOFF
+	jmp LMKON
+CHKALL	jsr CHKOFF
+	jmp LMKALL
+CHKOFF	lda #BRKC
+	sta LMKF
+	rts
+}

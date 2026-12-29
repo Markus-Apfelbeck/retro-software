@@ -1,0 +1,3 @@
+; The board's characters for the release at hand: they hold the engine's name in the title row (tools/gen_board.py TITLE FILE).
+!ifndef FREL { FREL = 0 }	; as in program/release.a
+!source "program/gfx/board.a"
