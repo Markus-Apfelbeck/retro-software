@@ -20,6 +20,8 @@ the engine that plays. The title says only "Xaver", because it is drawn before t
   | turbo R, 5 s | 4.9 s | 5.5 s | -3.9 [-7.4, -0.4] |
 
 - **The shortest level on the MSX2 is called "1.7 s".** It still searches a full second, and that is what a move takes with everything beside it.
+- **At 60 s a move, the MSX2 takes a little longer than the name says.** In five games, the moves at full time took 64.7 s on average, 7.8 % more.
+  Over all moves, with the quicker ones in decided games, the average was 49.4 s.
 - **Less time in decided games.** When two searched moves in a row show a game as won or lost, a move gets a quarter of the level's time, as long
   as a pawn is on the board. The time goes to the games that are still open. At 10 s, in the model: -4.2 Elo [-6.4, -2.0] on the MSX2 against a
   clock that uses 8 % more time, and +7.8 [+5.1, +10.5] on the turbo R. With the same mean time on both sides the rule is worth +19.8 [+16.8, +22.7] and
@@ -42,6 +44,8 @@ the engine that plays. The title says only "Xaver", because it is drawn before t
   Quirkafleeg. The hand-set tables of Xaver IV, for 64 KB, were fitted also on positions from games against Quirkafleeg and Colossus Chess 4. No code
   or network of these programs was read or used. **Correction:** the notes on 2026.9 spoke only of "other programs", and the program's own notice did not name the
   network's teaching at all.
+- **Bishop and knight against a king is rarely won:** of 100 won positions against an exact defender, 11 were won on the MSX2 and 15 on the turbo R,
+  in the model at 10 s a move.
 - **Checked:** @@GATE@@
 
 ## 2026.9, 28 Dec 2026: the engine Xaver V NN32, with a neural network from 128 KB on

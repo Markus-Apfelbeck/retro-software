@@ -14,6 +14,9 @@ cp "$E/t100f.bin" build/engine.bin
 python3 tools/pieces.py src/gen/pieces.inc > /dev/null
 python3 tools/strings.py src/gen
 printf 'VERSION EQU "%s"\n' "$V" | sed 's/^VERSION EQU/        DEFINE  VERSION/' > src/gen/version.inc
+# the panel beside the board is 21 characters wide: a longer version stands there behind "CalcSim" alone
+P="CalcSim Chess $V"; [ ${#P} -le 21 ] || P="CalcSim $V"
+printf '        DEFINE  PANELNAME "%s"\n' "$P" >> src/gen/version.inc
 awk '/^(API_TAB|QSTG|TSTART): EQU/ { sub(/:/, "", $1); printf "%-9s EQU %s\n", $1, $3 }' "$E/t100f.sym" > src/gen/engine.inc
 # sjasmplus writes its output even when a later pass reports errors: nothing is kept unless the log ends in "Errors: 0"
 asm() {

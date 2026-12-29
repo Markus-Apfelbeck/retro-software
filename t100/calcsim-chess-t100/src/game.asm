@@ -1383,4 +1383,5 @@ OTHERPIC:
 T_DOTS: DB      "...", 0
 T_OO:   DB      "O-O", 0
 T_OOO:  DB      "O-O-O", 0
-T_PNAME: DB     "CalcSim Chess ", VERSION, 0
+T_PNAME: DB     PANELNAME, 0              ; "CalcSim Chess 2026.2" (build.sh)
+        ASSERT  $ - T_PNAME <= PANW + 1, "the program's name is wider than the panel"

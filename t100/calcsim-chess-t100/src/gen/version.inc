@@ -1,1 +1,2 @@
         DEFINE  VERSION "2027 RC1"
+        DEFINE  PANELNAME "CalcSim 2027 RC1"
