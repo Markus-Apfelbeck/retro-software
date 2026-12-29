@@ -22,15 +22,16 @@ The network learned from the judgement of two other programs, Stockfish 19 and R
 through their UCI interface only. Neither their source code nor their networks were read, and nothing of them is in this
 repository.
 
-- **Positions:** The positions come from games of the project's engines against themselves, against each other and
-  against other programs. At least 205,548 of 2,900,854 (7.1 per cent) stand on boards of games in which another
-  program played, most of them counted games of the public ranking, some between two other programs; at least 114,864
-  of them are from games of Quirkafleeg (versions beta 11, 1.0.3, 1.0.4, 1.2.0 and 1.3.0 for the C64, 2.9 and 2.94 for
-  the ZX Spectrum 48K, 1.0 and 1.2 for the 128K, and the one for the Amiga 500). With them went positions one or two
-  random moves beside those games. Many of the games of Willi, the project's 68000 engine, against itself began with
-  openings chosen with Stockfish 19. 2.7 million were used for training, the others to check it; the positions of the
-  project's test sets were left out. (Corrected on 29 December 2026: before, this page said that all positions came
-  from games played by the project's engines, and none from LEO's own games.)
+- **Positions:** Of the 2,717,016 positions it learned from, 79.1 % come from games of the project's own programs
+  against themselves and each other. 6.5 % come from games in which other programs played, most of them of the
+  project's ranking: 4.1 % from games with Quirkafleeg (versions beta 11, 1.0.3, 1.0.4, 1.2.0 and 1.3.0 for the C64,
+  2.9 and 2.94 for the ZX Spectrum 48K, 1.0 and 1.2 for the 128K, and the one for the Amiga 500), 2.4 % from games
+  with others, among them The Final ChessCard, Colossus Chess, Cyrus and the ChessMachine. Some of these games, with
+  1.7 % of all positions, were between two other programs. The remaining 14.3 % lie one or two random moves beside a
+  game position; from which game was not recorded (shares rounded). Many of the games of Willi, the project's 68000
+  engine, against itself began with openings chosen with Stockfish 19. Another 183,838 positions only checked the
+  training; the positions of the project's test sets were left out. (Corrected on 29 December 2026: before, this page
+  said that all positions came from games played by the project's engines, and none from LEO's own games.)
 - **Labels:** the mean of the two programs' scores at 5,000 nodes, Rebel's scale brought to Stockfish's by the results of
   games; positions that either scored beyond 10 pawns were left out.
 - **Training:** 24 passes with the Adam method; one ramp and fixed output signs from the start, and a penalty that keeps

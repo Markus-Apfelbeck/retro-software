@@ -25,14 +25,17 @@ LEO, the 6502 chess engine: notice on its parts and their terms
    net/m8-1c.net, and engine/nnw.a and engine/nnwt.a written from it by
    net/netsrc.py, are the project's own work, MIT (LICENSE).
    The network was trained on positions labelled by Stockfish 19 (GPL-3.0)
-   and Rebel 17, both run as black boxes over UCI. The positions come from
-   games of the project's engines against themselves, against each other
-   and against other programs. At least 205,548 of 2,900,854 (7.1 per cent)
-   stand on boards of games in which another program played, most of them
-   counted games of the public ranking, some between two other programs; at
-   least 114,864 of them are from games of Quirkafleeg. (Corrected on 29
-   December 2026.)
-   No code and no network of either is here, and neither was read.
+   and Rebel 17, both run as black boxes over UCI. Of the 2,717,016
+   positions it learned from, 79.1 % come from games of the project's own
+   programs against themselves and each other. 6.5 % come from games in
+   which other programs played, most of them of the project's ranking:
+   4.1 % from games with Quirkafleeg, 2.4 % from games with others, among
+   them The Final ChessCard, Colossus Chess, Cyrus and the ChessMachine.
+   Some of these games, with 1.7 % of all positions, were between two other
+   programs. The remaining 14.3 % lie one or two random moves beside a game
+   position; from which game was not recorded (shares rounded). (Corrected
+   on 29 December 2026.) No code and no network of either is here, and
+   neither was read.
 
    net/c16-1-fitted.turn, the network of LEO VIII.2 for the C64, and the
    assembler sources written from it are the project's own work under

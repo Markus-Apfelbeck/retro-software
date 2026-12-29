@@ -347,11 +347,12 @@ its new square (calcsim #4775). The exhibit keeps LEO VII.2.
 
 Until LEO VII.5 every term of the evaluation had been thought of by a person and only its weight fitted. LEO VIII turns
 that round: a small network sees nothing but which man stands where, and what the squares are worth to each other it
-learned from 2.7 million positions, as Stockfish 19 and Rebel 17 judged them. The positions come from games of the
-project's engines against themselves, against each other and against other programs. At least 205,548 of 2,900,854 (7.1
-per cent) stand on boards of games in which another program played, most of them counted games of the public ranking,
-some between two other programs; at least 114,864 of them are from games of Quirkafleeg. (Corrected on 29 December
-2026.)
+learned from 2.7 million positions, as Stockfish 19 and Rebel 17 judged them. Of the 2,717,016 positions it learned
+from, 79.1 % come from games of the project's own programs against themselves and each other. 6.5 % come from games in
+which other programs played, most of them of the project's ranking: 4.1 % from games with Quirkafleeg, 2.4 % from games
+with others, among them The Final ChessCard, Colossus Chess, Cyrus and the ChessMachine. Some of these games, with
+1.7 % of all positions, were between two other programs. The remaining 14.3 % lie one or two random moves beside a game
+position; from which game was not recorded (shares rounded). (Corrected on 29 December 2026.)
 
 The question was whether 1 MHz can pay for it. The first forms were computed by the computer that ran the test, at the
 same number of nodes for both sides. They showed how much there was to win, and that such a figure is not strength: on

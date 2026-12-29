@@ -144,11 +144,12 @@ A release of the match form with a new engine: `calcsim-chess-c64-2026.8.prg`, t
   computed by the 6510 itself (`leo/engine/nnet.a`). Passed pawns and the mop-up of LEO VII stay for end games.
   NN8 stands for the network's 8 sums for each side; the panel beside the board has 14 columns and says "CHESS LEO VIII". The
   network's tables take the room of the second table bank, so the transposition table has 512 entries again.
-- **Where the network comes from.** It was trained on positions labelled by **Stockfish 19** and **Rebel 17**, both run as programs. The positions come from games of the project's
-  engines against themselves, against each other and against other programs. At least 205,548 of 2,900,854 (7.1 per cent) stand on boards of games in
-  which another program played, most of them counted games of the public ranking, some between two other programs; at least 114,864 of them are from
-  games of Quirkafleeg. (Corrected on 29 December 2026.) No code and no network of another program was read or is in this one. The network
-  file, its description and the tool that turns it into source are in `leo/net/`, under the MIT License.
+- **Where the network comes from.** It was trained on positions labelled by **Stockfish 19** and **Rebel 17**, both run as programs. Of the 2,717,016 positions it learned from,
+  79.1 % come from games of the project's own programs against themselves and each other. 6.5 % come from games in which other programs played, most of them of the project's
+  ranking: 4.1 % from games with Quirkafleeg, 2.4 % from games with others, among them The Final ChessCard, Colossus Chess, Cyrus and the ChessMachine. Some of these games, with
+  1.7 % of all positions, were between two other programs. The remaining 14.3 % lie one or two random moves beside a game position; from which game was not recorded (shares
+  rounded). (Corrected on 29 December 2026.) No code and no network of another program was read or is in this one. The network file, its description and the tool that turns it
+  into source are in `leo/net/`, under the MIT License.
 - **Faster, the same moves at the same depth.** In this release: the key of a position is no longer kept in the last two
   plies (`FKL`); passed pawns, making and unmaking moves with less work (`FPPX`, `FSMK`); captures that surely lose are
   left out without working through the exchange (`FSURE`); four cells more in zero page (`FZP3`); the network's sums are
