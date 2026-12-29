@@ -41,7 +41,7 @@ void draw_sign(HDC dc, int kind, int x, int y, int size);
 int moves_width(HDC dc, const char *moves, int signs);
 void moves_draw(HDC dc, const char *moves, int signs, int x, int y);
 void moves_wrapped(HDC dc, const char *moves, int signs, const RECT *r);        /* as many lines as fit */
-#define MOVES_LINE 15                   /* the height of a line with signs, in dots */
+#define MOVES_LINE 16                   /* the height of a line with signs, in dots */
 
 extern const WCHAR board_class[];       /* the board's window class (boardwin.c) */
 void board_register(HINSTANCE instance);

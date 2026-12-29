@@ -22,7 +22,7 @@
 #define PANEL 188                       /* the right side */
 #define GAP 4
 #define CLOCK 26
-#define THINKING 74                     /* five lines of text */
+#define THINKING 78                     /* five lines of text */
 #define STATUS 20
 #define LEAST_WIDTH 420
 #define LEAST_HEIGHT 330

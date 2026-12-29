@@ -11,10 +11,11 @@
 #include "texts.h"
 #include "window.h"
 
-/* A sign is drawn in a square of 19 dots, whose piece is some 14 high, beside a text of 13; the square's empty margins overlap the text. */
-#define SQUARE 19
-#define MARGIN 3
-#define ADVANCE (SQUARE - 2 * MARGIN + 1)
+/* A sign is drawn in a square of 18 dots, whose piece is some 14 high, beside a text of 13. The pieces are of different width and do not
+ * stand in the middle of the square: before each lies this empty margin, less one dot, and it takes this much of the line, a dot free on
+ * both sides. In the order of board.h. */
+#define SQUARE 18
+static const char margin[] = { 0, 0, 2, 3, 3, 2, 2 }, advance[] = { 0, 0, 13, 12, 12, 14, 14 };
 
 static int kind_of(char c)
 {
@@ -39,8 +40,8 @@ static int go(HDC dc, const char *m, int n, int signs, int x, int y, int draw)
         int first = i;
         if (signs && (k = kind_of(t[i])) != 0) {
             if (draw)
-                draw_sign(dc, k, x - MARGIN, y - MARGIN, SQUARE);
-            x += ADVANCE;
+                draw_sign(dc, k, x - margin[k], y - 3, SQUARE);
+            x += advance[k];
             i++;
             continue;
         }
@@ -66,7 +67,7 @@ void moves_draw(HDC dc, const char *moves, int signs, int x, int y)
 
 void moves_wrapped(HDC dc, const char *m, int signs, const RECT *r)
 {
-    int x = r->left, y = r->top, line = signs ? MOVES_LINE : MOVES_LINE - 2, space = go(dc, " ", 1, 0, 0, 0, 0);
+    int x = r->left, y = r->top, line = signs ? MOVES_LINE : MOVES_LINE - 3, space = go(dc, " ", 1, 0, 0, 0, 0);
     while (*m) {
         int n = (int)strcspn(m, " "), width = go(dc, m, n, signs, 0, 0, 0);
         if (x > r->left && x + width > r->right) {
