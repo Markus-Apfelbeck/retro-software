@@ -103,13 +103,13 @@ Trained on 23 and 24 December from games of the project's own engines. `held`, `
 
 ## shapes-1
 
-Shapes on the rows of the released network: w64: 64 sums; m: mirrored by the own king's half; z: two king zones; s: two sets of output weights; s2: seed 2. f0, f10, f40: with 0, 10 and 40 per cent of rows from games against other programs.
+Shapes on the rows of the released network: w64: 64 sums; m: mirrored by the own king's half; z: two king zones; s: two sets of output weights; s2: seed 2. f0, f10, f40: `sf-wide-64q48s-1-0.8b` taught on, with 4,883,299 rows of own games (623,479 more only checked the training); f10 and f40 also with 41,621 rows from games against other programs, each of them 10 and 40 times (7.9 and 25.4 per cent of the rows they learned from). (Corrected on 29 December 2026: before, this text said 10 and 40 per cent, and the table gave "own games, 14.0 M" for all three.)
 
 | File | Kind | Shape | Teachers | Rows | Trainer | Seed | Epochs | Error | Sums in a byte | Released in |
 |---|---|---|---|---|---|---:|---:|---:|---|---|
-| f0.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 1 | 9 | 0.013446 | yes, on the rows | - |
-| f10.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 1 | 7 | 0.013419 | yes, on the rows | - |
-| f40.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 1 | 7 | 0.013582 | yes, on the rows | - |
+| f0.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 5.5 M | variant, not included | 1 | 9 | 0.013446 | yes, on the rows | - |
+| f10.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 5.5 M; games against other programs, 41,621 rows, 10 times each | variant, not included | 1 | 7 | 0.013419 | yes, on the rows | - |
+| f40.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 5.5 M; games against other programs, 41,621 rows, 40 times each | variant, not included | 1 | 7 | 0.013582 | yes, on the rows | - |
 | s2w48mz.net | training | 48 sums, 2 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 2 | 25 | 0.014257 | yes, on the rows | - |
 | s2w64.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 2 | 25 | 0.014300 | yes, on the rows | - |
 | w32mz.net | training | 32 sums, 2 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 1 | 25 | 0.014762 | yes, on the rows | - |
@@ -252,7 +252,7 @@ Two million old rows and 500,000 positions a search had asked about.
 
 ## played-26-december
 
-Networks of 26 December that played. `.start` is the same network as whole numbers in the trainer's order. N…mean: means of several trainings.
+Networks of 26 December that played. `.start` is the same network as whole numbers in the trainer's order. N…mean: means of several trainings. `base.h` is `sf-wide-64q48s-2-0.8c.h` of the group "first", packed again: trained on 24 December, on own games only. (Corrected on 29 December 2026: before, its entry gave the rows of 26 December.)
 
 | File | Kind | Shape | Teachers | Rows | Trainer | Seed | Epochs | Error | Sums in a byte | Released in |
 |---|---|---|---|---|---|---:|---:|---:|---|---|
@@ -262,7 +262,7 @@ Networks of 26 December that played. `.start` is the same network as whole numbe
 | NmeanAll.h | mean | 64 sums | Stockfish 19 | families, search and own rows of 26 December | - | - | - | - | - | - |
 | Q1-r2s.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | nettrain-families | 2 | 4 | 0.456779 | yes, on the rows | - |
 | Q3-r2s.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | nettrain-families | 2 | 4 | 0.454972 | yes, on the rows | - |
-| [base.h](played-26-december/base.h) | form | 64 sums | Stockfish 19 | families, search and own rows of 26 December | variant, not included | - | - | - | - | amiga500 2026.11 |
+| [base.h](played-26-december/base.h) | form | 64 sums | Stockfish 19 + results | own games | nettrain8 | - | - | - | - | amiga500 2026.11 |
 | j-4.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | nettrain-families | 2 | 20 | - | yes, on the rows | - |
 | k-a10.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | variant, not included | 1 | 15 | 0.017877 | yes, on the rows | - |
 | m-e5.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | variant, not included | 1 | 12 | 0.015471 | yes, on the rows | - |

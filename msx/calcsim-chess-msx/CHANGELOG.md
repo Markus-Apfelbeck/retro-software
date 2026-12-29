@@ -58,9 +58,15 @@ page (F8) names the engine that plays, and its last line says whether the networ
 2026.8. The cartridge has 256 KB instead of 128 KB; its mapper is still ASCII8.
 
 - **The network** takes the place of the hand-set evaluation. NN32 stands for its 32 sums for each side. It is the network
-  of CalcSim Chess ZX Spectrum 128K 2026.6, the same file. It was trained on positions from games of the project's engines, against each other and
-  against other programs, labelled by **Stockfish 19** and **Rebel 17**, both run as programs. No code and no network of another
-  program was read or is in this one.
+  of CalcSim Chess ZX Spectrum 128K 2026.6, the same file.
+  It was trained on positions labelled by **Stockfish 19** and **Rebel 17**, both run as separate programs. The network learned from
+  7,360,645 positions; 184,472 more only checked the training. They come from games of the project's engines against themselves and
+  each other and from games in which another program played, most of them of the project's ranking. At least 473,361 of the
+  positions it learned from (6.4 per cent) were taken from games in which another program played: at least 315,627 of these from
+  games of Quirkafleeg, and at least 112,174 from games between two other programs, some of them with Quirkafleeg. A further 593,653
+  (8.1 per cent) lie one or two random moves beside a game position; from which game was not recorded. (Corrected on 29 December
+  2026: before, this entry did not name the ranking games, the games between two other programs or the positions beside games.) No
+  code and no network of another program was read or is in this one.
 - **The network needs 128 KB of mapped RAM.** With 64 KB the program plays Xaver IV, 2026.8's moves in fewer cycles, and the help page says
   "Network: off, too little RAM". No match was played there: from empty memory the engine searches 2026.8's trees, move for move and node for node.
 - **Memory.** With 128 KB the network takes three of the four free 16 KB segments (the opening book shares one of them), the transposition table

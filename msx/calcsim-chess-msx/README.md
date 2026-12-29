@@ -207,9 +207,15 @@ time of one move in one measured game; on the MSX it is not measured, and 2026.8
 - *The network.* 32 sums for each side, kept up to date by the moves, stand for the position; one pass over them gives its
   value. It is the network of CalcSim Chess ZX Spectrum 128K 2026.6, the same file (`../../xaver/engine/data/zx128-net32.zn`), and stands in
   three mapper segments with its routine (`xaver/engine/src/xnet.asm`). The search asks for it only where the parent's value
-  leaves the answer open. A king alone against mating material is still judged by rule. It was trained on positions from games of the
-  project's engines, against each other and against other programs, labelled by **Stockfish 19** and **Rebel 17**, both run as programs.
-  No code and no network of another program was read or is in this one.
+  leaves the answer open. A king alone against mating material is still judged by rule.
+  It was trained on positions labelled by **Stockfish 19** and **Rebel 17**, both run as separate programs. The network learned from
+  7,360,645 positions; 184,472 more only checked the training. They come from games of the project's engines against themselves and
+  each other and from games in which another program played, most of them of the project's ranking. At least 473,361 of the
+  positions it learned from (6.4 per cent) were taken from games in which another program played: at least 315,627 of these from
+  games of Quirkafleeg, and at least 112,174 from games between two other programs, some of them with Quirkafleeg. A further 593,653
+  (8.1 per cent) lie one or two random moves beside a game position; from which game was not recorded. (Corrected on 29 December
+  2026: before, this text did not name the ranking games, the games between two other programs or the positions beside games.) No
+  code and no network of another program was read or is in this one.
 - *The speed steps.* The search walks 2026.8's trees, move for move and node for node, in fewer cycles. Machines with
   64 KB get these alone, with Xaver IV's evaluation.
 - *A zero-window search of the root's moves*: after the first move the others are first searched only for being better, and only one that is
