@@ -24,17 +24,27 @@ CalcSim Chess C64 2026.9 and 2026.10: notice on its parts and their terms
 
    ../../leo/engine/pst-t11ks.a and pst2-t11.a were fitted by the project's
    Texel tuner (the project's own work, MIT) on positions from the
-   program's own games and its matches, labelled by Stockfish 19 run as a
-   black box. The tables the engine started from were Tomasz Michniewski's
-   "Simplified Evaluation Function" values as published on the Chess
-   Programming Wiki.
+   program's own games and its matches, among them games against
+   Quirkafleeg and Colossus Chess 4, labelled by Stockfish 19 run as a
+   black box. (Corrected on 29 December 2026: the two programs were not
+   named before.) The tables the engine started from were Tomasz
+   Michniewski's "Simplified Evaluation Function" values as published on
+   the Chess Programming Wiki.
 
    The network of LEO VIII and LEO VIII.1 (../../leo/net/m8-1c.net, and nnw.a and nnwt.a
    in ../../leo/engine, written from it) is the project's own work, MIT.
-   It was trained on positions from games of the project's engines, against
-   each other and against other programs, labelled by
-   Stockfish 19 (GPL-3.0) and Rebel 17, both run as black boxes over UCI.
-   No code and no network of either is here, and neither was read.
+   It was trained on positions labelled by Stockfish 19 (GPL-3.0) and Rebel
+   17, both run as black boxes over UCI. Of the 2,717,016 positions it
+   learned from, 79.1 % come from games of the project's own programs
+   against themselves and each other. 6.5 % come from games in which other
+   programs played, most of them of the project's ranking: 4.1 % from games
+   with Quirkafleeg, 2.4 % from games with others, among them The Final
+   ChessCard, Colossus Chess, Cyrus and the ChessMachine. Some of these
+   games, with 1.7 % of all positions, were between two other programs. The
+   remaining 14.3 % lie one or two random moves beside a game position;
+   from which game was not recorded (shares rounded). (Corrected on 29
+   December 2026.) No code and no network of either is here, and neither
+   was read.
 
    The network of LEO VIII.2 (2026.10; ../../leo/net/c16-1-fitted.turn, and the
    assembler sources written from it) is the project's own work under
