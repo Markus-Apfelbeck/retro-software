@@ -20,8 +20,8 @@ the engine that plays. The title says only "Xaver", because it is drawn before t
   | turbo R, 5 s | 4.9 s | 5.5 s | -3.9 [-7.4, -0.4] |
 
 - **The shortest level on the MSX2 is called "1.7 s".** It still searches a full second, and that is what a move takes with everything beside it.
-- **At 60 s a move, the MSX2 takes a little longer than the name says.** In five games, the moves at full time took 64.7 s on average, 7.8 % more.
-  Over all moves, with the quicker ones in decided games, the average was 49.4 s.
+- **Moves at full time can take a little longer than the level's name says,** in whole games by up to 9 % (turbo R on its Z80, 5 s: 5.4 s). At 60 s on the
+  MSX2 they took 64.7 s on average, 7.8 % more (five games); over all moves, with the quicker ones in decided games, the average was 49.4 s.
 - **Less time in decided games.** When two searched moves in a row show a game as won or lost, a move gets a quarter of the level's time, as long
   as a pawn is on the board. The time goes to the games that are still open. At 10 s, in the model: -4.2 Elo [-6.4, -2.0] on the MSX2 against a
   clock that uses 8 % more time, and +7.8 [+5.1, +10.5] on the turbo R. With the same mean time on both sides the rule is worth +19.8 [+16.8, +22.7] and
@@ -46,7 +46,10 @@ the engine that plays. The title says only "Xaver", because it is drawn before t
   network's teaching at all.
 - **Bishop and knight against a king is rarely won:** of 100 won positions against an exact defender, 11 were won on the MSX2 and 15 on the turbo R,
   in the model at 10 s a move.
-- **Checked:** @@GATE@@
+- **Checked:** every level in whole games on an MSX2 and on a turbo R with either processor, 18 of 18 with the moves at full time within 10 % of the level's name and
+  every limit as the rule gives it (nine planted faults were all found); the engine against its model, 16 of 16 searches equal; the program's 30 tests;
+  saved games, damaged ones among them, on three machines; the start from disk and cartridge on four machines; repetitions of a position, in the search and as the end of a game.
+  With queen, rook or two bishops against a king, all 100 won positions were won against an exact defender on both machines.
 
 ## 2026.9, 28 Dec 2026: the engine Xaver V NN32, with a neural network from 128 KB on
 

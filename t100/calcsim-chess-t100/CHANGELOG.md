@@ -6,7 +6,7 @@ The engine is **Xaver III.2, without a neural network**, as in 2026.2. The disk 
 
 - **Fixed: the program could lose a long game on time** in the levels by the game (5, 10, 30 and 60 minutes). 2026.2 took at least a second for
   every move, and in a game of 5 minutes it lost on time after 87 and after 89 moves. Now it keeps 3/4 s back for every move it may still have to
-  play, up to the 200 that its record holds. Measured in the emulator: a game of 5 minutes over 200 moves ended with 9 s left, and
+  play, up to the 200 that its record holds. Measured in the emulator: a game of 5 minutes over 200 moves ended with 10 s left on the program's clock, and
   none of nine further games was lost on time. For the two longest, the program's draws by repetition, fifty moves and too little material had been switched
   off in the test machine. The first moves of a game of 5 minutes now take about 5 s instead of 10 s; what that means for the playing strength
   was not measured. From about move 60 on the moves of such a game get little time, about a second and less, and are searched less deeply.
@@ -23,7 +23,10 @@ The engine is **Xaver III.2, without a neural network**, as in 2026.2. The disk 
   of these programs was read or used. **Correction:** the notice of 2026.2 did not say so.
 - **Bishop and knight against a king is rarely won:** 9 of 100 won positions against an exact defender, in the model at 10 s a move.
 - **Still open, as in 2026.2:** the two disk faults (calcsim #4670, #4680, #4682). **Never change the disk while the program writes.**
-- **Checked:** @@GATE@@
+- **Checked:** on the T100 and the Pasopia: the engine against its model, equal on ordinary boards, on mates and on boards with many queens; no list of moves past
+  its end on 400 boards with many queens at up to 600 s a move; the texts of every page in the languages of each machine; games, navigation, keys and
+  shift; the start with 26 different contents of the memory; saved games on two pictures of the disk. The two open disk faults show in this version as in 2026.2.
+  A game of 5 minutes over the whole record and one of 10 minutes were not lost on time; 2026.2 lost the first of them.
 
 ## 2026.2, 28 Dec 2026: the engine Xaver III.2
 
