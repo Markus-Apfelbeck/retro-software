@@ -19,13 +19,20 @@ year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
   levels, not ratings. The menu counts the other way: 1 is a little weaker, 8 the weakest.
 - **German, French and Japanese** (`window/texts.def`; View, Language). The window starts in the language of Windows. Japanese needs a
   Windows that can show it. Moves have the language's own letters on the screen and English ones in files.
-  The Japanese texts were reviewed by a second AI model, 26 Dec 2026; no Japanese reader has checked them.
+  The Japanese texts were reviewed by a second AI model, 26 Dec 2026, all but the three later ones of the Notation menu; no Japanese
+  reader has checked any of them.
 - **Two faults mended, both in `karl.exe` under another chess interface.** A hash table (`Hash`) larger than the memory that was free ended
   the program; Karl now takes a smaller one and says so. After 888 half-moves Karl thought about an earlier position of the game;
   games of any length are read now. The window sets no table and ends a game after 800 half-moves, so neither happened there.
 - **A won game is no longer given away by stalemate in the last moment.** With about .65 s or less left in a game by the clock, Karl
   could end its search after the first depth, which does not see a stalemate. On a clock reckoned for a Pentium Pro that happened on 65
   of 3,000 won positions, and now on none. The levels with a fixed time a move were not affected.
+- **New pieces on the board** (`window/shapes.py`, `window/shapes.c`): clear shapes in the style of the project's analysis boards, with smooth edges
+  at every size. The program draws them itself, dot by dot; the old ones left the outline to Windows and lost part of it
+  on ReactOS 0.4.16. The last move has a warm green frame.
+- **Moves with figurines** (`window/moves.c`; View, Notation): small signs of the pieces in place of the letters, in the list and in Karl's
+  line, drawn from the same shapes as the board's pieces. Files and the clipboard keep the letters. White's and Black's moves
+  stand in columns of their own.
 - **A serial number of its own for every version's floppy** (`window/floppy.py`), made from the version number: 2026-2001 for 2026.2. The
   build fails if a released version has it (`tests/serials.py`). It is a precaution; in one trial on the project's emulated machine
   Windows NT 4.0 also told two versions with the same number apart.

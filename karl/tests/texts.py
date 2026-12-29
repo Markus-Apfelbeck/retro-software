@@ -78,7 +78,7 @@ for group, entries in menus.items():
 
 for w in wrong:
     print("texts:", w)
-if len(texts) < 60 or len(menus) != 10 or len(status) != 16:
+if len(texts) < 60 or len(menus) != 11 or len(status) != 16:
     sys.exit(f"texts: only {len(texts)} texts, {len(menus)} menus and {len(status)} texts for the line below the board found")
 print(f"texts: {len(texts)} in {len(LANGUAGES)} languages, {len(menus)} menus,", f"{len(wrong)} wrong" if wrong else "ok")
 sys.exit(bool(wrong))

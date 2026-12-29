@@ -1,5 +1,5 @@
 /*
- * main.c -- CalcSim Chess for Windows NT 4.0: the window, the clocks, the move list, and Karl as the opponent.
+ * main.c -- CalcSim Chess for Windows NT 4.0: the window, the clocks, the move list, and Karl as the other player.
  *
  * The game is in game.c, the board on the screen in boardwin.c, and Karl is a process of its own (engine.c). This file holds what
  * connects them: whose turn it is, who thinks, and how long.
@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 #include "window.h"
 #include "texts.h"
 #include "game.h"
@@ -106,8 +107,11 @@ static void say(HWND w, const WCHAR *s)
 {
     WCHAR now[1024];
     GetWindowTextW(w, now, sizeof now / sizeof *now);
-    if (lstrcmpW(now, s))
+    if (lstrcmpW(now, s)) {
         SetWindowTextW(w, s);
+        if (w == thinking_text)                 /* drawn by draw_thinking() */
+            InvalidateRect(w, NULL, FALSE);
+    }
 }
 
 static void show_status(void)
@@ -132,6 +136,54 @@ static void show_status(void)
     }
 }
 
+/* A row of the list: the number, White's move and Black's, each from a line of its own. */
+#define NUMBER 30                       /* dots for the number, set to the right */
+static void draw_row(const DRAWITEMSTRUCT *d)
+{
+    char row[48], *white, *black;
+    int half = (d->rcItem.right - d->rcItem.left - NUMBER - 6) / 2;
+    SIZE size;
+    if (d->itemID == (UINT)-1 || d->itemAction == ODA_FOCUS)
+        return;
+    FillRect(d->hDC, &d->rcItem, GetSysColorBrush(COLOR_WINDOW));
+    if (SendMessageA(list, LB_GETTEXTLEN, d->itemID, 0) >= (LRESULT)sizeof row || SendMessageA(list, LB_GETTEXT, d->itemID, (LPARAM)row) <= 0)
+        return;
+    white = strchr(row, '\t');
+    black = white ? strchr(white + 1, '\t') : NULL;
+    if (!black)
+        return;
+    *white++ = 0, *black++ = 0;
+    SetBkMode(d->hDC, TRANSPARENT);
+    SetTextColor(d->hDC, GetSysColor(COLOR_WINDOWTEXT));
+    GetTextExtentPoint32A(d->hDC, row, lstrlenA(row), &size);
+    TextOutA(d->hDC, d->rcItem.left + NUMBER - size.cx, d->rcItem.top + 1, row, lstrlenA(row));
+    moves_draw(d->hDC, white, options.signs, d->rcItem.left + NUMBER + 6, d->rcItem.top + 1);
+    moves_draw(d->hDC, black, options.signs, d->rcItem.left + NUMBER + 6 + half, d->rcItem.top + 1);
+}
+
+/* What Karl thinks: a line of text, and the moves he expects below it. */
+static void draw_thinking(const DRAWITEMSTRUCT *d)
+{
+    WCHAR all[400], *line;
+    RECT r = d->rcItem;
+    FillRect(d->hDC, &r, GetSysColorBrush(COLOR_BTNFACE));
+    GetWindowTextW(thinking_text, all, sizeof all / sizeof *all);
+    if ((line = wcschr(all, '\n')) != NULL)
+        *line++ = 0;
+    SelectObject(d->hDC, font);
+    SetBkMode(d->hDC, TRANSPARENT);
+    SetTextColor(d->hDC, GetSysColor(COLOR_BTNTEXT));
+    InflateRect(&r, -1, 0);
+    DrawTextW(d->hDC, all, -1, &r, DT_SINGLELINE | DT_NOPREFIX);
+    r.top += MOVES_LINE - 1;
+    if (line) {
+        char moves[300];
+        WideCharToMultiByte(CP_ACP, 0, line, -1, moves, sizeof moves, NULL, NULL);
+        moves[sizeof moves - 1] = 0;
+        moves_wrapped(d->hDC, moves, options.signs, &r);
+    }
+}
+
 static void show_moves(void)
 {
     int i = 0, n = game_first(), side = game_first_side(), rows;
@@ -143,7 +195,6 @@ static void show_moves(void)
         const char *white = side == WHITE ? game_text(i++) : "...", *black = i < game_count() ? game_text(i++) : "";
         side = WHITE;
         wsprintfA(row, "%d.\t%s\t%s", n++, white, black);
-        own_letters(row);
         SendMessageA(list, LB_ADDSTRING, 0, (LPARAM)row);
     }
     rows = (int)SendMessage(list, LB_GETCOUNT, 0, 0);
@@ -167,7 +218,6 @@ static void show_thinking(const char *line)
     if (!pv || !depth || (!cp && !mate))
         return;
     game_line(pv + 4, moves, sizeof moves);
-    own_letters(moves);
     if (mate) {
         v = atoi(mate + 12) * sign;
         say(thinking_text, words(v > 0 ? T_WHITE_MATES_IN : T_BLACK_MATES_IN, atoi(depth + 7), abs(v), moves));
@@ -384,6 +434,7 @@ static void menu_state(HMENU m)
     CheckMenuRadioItem(m, CM_SIDE_WHITE, CM_SIDE_BOTH, CM_SIDE_WHITE + options.player, MF_BYCOMMAND);
     CheckMenuRadioItem(m, CM_LEVEL, CM_LEVEL + LEVELS - 1, CM_LEVEL + options.level, MF_BYCOMMAND);
     CheckMenuRadioItem(m, CM_SKILL, CM_SKILL + SKILLS, CM_SKILL + options.skill, MF_BYCOMMAND);
+    CheckMenuRadioItem(m, CM_LETTERS, CM_SIGNS, options.signs ? CM_SIGNS : CM_LETTERS, MF_BYCOMMAND);
     CheckMenuItem(m, CM_BOOK, options.book ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(m, CM_THINKING, options.thinking ? MF_CHECKED : MF_UNCHECKED);
     EnableMenuItem(m, CM_NOW, thinking ? MF_ENABLED : MF_GRAYED);
@@ -468,6 +519,12 @@ static void command(int c)
         options.thinking = !options.thinking;
         arrange();
         break;
+    case CM_LETTERS:
+    case CM_SIGNS:
+        options.signs = c == CM_SIGNS;
+        InvalidateRect(list, NULL, FALSE);
+        InvalidateRect(thinking_text, NULL, FALSE);
+        break;
     case CM_ABOUT: about(); break;
     }
 }
@@ -519,7 +576,6 @@ static HWND child(const WCHAR *class, DWORD style, DWORD outside, int id)
 
 static int create(HWND w)
 {
-    static const int stops[] = { 18, 52 };
     LOGFONTA f;
     window = w;
     font = GetStockObject(DEFAULT_GUI_FONT);
@@ -529,9 +585,9 @@ static int create(HWND w)
     board = child(board_class, 0, 0, ID_BOARD);
     clocks[0] = child(L"STATIC", SS_OWNERDRAW, 0, ID_CLOCK_ABOVE);
     clocks[1] = child(L"STATIC", SS_OWNERDRAW, 0, ID_CLOCK_BELOW);
-    list = child(L"LISTBOX", WS_VSCROLL | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT | LBS_NOSEL | LBS_NOTIFY, WS_EX_CLIENTEDGE, ID_LIST);
-    SendMessage(list, LB_SETTABSTOPS, 2, (LPARAM)stops);
-    thinking_text = child(L"STATIC", SS_LEFT | SS_NOPREFIX, WS_EX_STATICEDGE, ID_THINKING);
+    list = child(L"LISTBOX", WS_VSCROLL | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_NOSEL | LBS_NOTIFY, WS_EX_CLIENTEDGE, ID_LIST);
+    SendMessage(list, LB_SETITEMHEIGHT, 0, MOVES_LINE);
+    thinking_text = child(L"STATIC", SS_OWNERDRAW, WS_EX_STATICEDGE, ID_THINKING);
     status = child(L"STATIC", SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_CENTERIMAGE, WS_EX_STATICEDGE, ID_STATUS);
     flip_to_player();
     SetTimer(w, 1, 200, NULL);
@@ -570,7 +626,12 @@ static LRESULT CALLBACK window_proc(HWND w, UINT message, WPARAM a, LPARAM b)
         SetFocus(board);
         return 0;
     case WM_DRAWITEM:
-        draw_clock((const DRAWITEMSTRUCT *)b);
+        if (a == ID_LIST)
+            draw_row((const DRAWITEMSTRUCT *)b);
+        else if (a == ID_THINKING)
+            draw_thinking((const DRAWITEMSTRUCT *)b);
+        else
+            draw_clock((const DRAWITEMSTRUCT *)b);
         return TRUE;
     case WM_INITMENU:
         menu_state((HMENU)a);

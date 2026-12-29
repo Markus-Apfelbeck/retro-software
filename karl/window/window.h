@@ -25,6 +25,8 @@
 #define CM_FLIP 140
 #define CM_THINKING 141
 #define CM_BOOK 142
+#define CM_LETTERS 148
+#define CM_SIGNS 149
 #define CM_LANGUAGE 144                 /* + the language (texts.h) */
 #define CM_ABOUT 150
 #define CM_PROMOTE 160                  /* + the kind */
@@ -33,6 +35,13 @@
 
 #ifndef RC_INVOKED
 void draw_piece(HDC dc, int piece, int x, int y, int square);
+void draw_sign(HDC dc, int kind, int x, int y, int size);
+
+/* Moves as text or with the pieces' signs in place of the letters (moves.c). They come with English letters. */
+int moves_width(HDC dc, const char *moves, int signs);
+void moves_draw(HDC dc, const char *moves, int signs, int x, int y);
+void moves_wrapped(HDC dc, const char *moves, int signs, const RECT *r);        /* as many lines as fit */
+#define MOVES_LINE 15                   /* the height of a line with signs, in dots */
 
 extern const WCHAR board_class[];       /* the board's window class (boardwin.c) */
 void board_register(HINSTANCE instance);
@@ -61,6 +70,7 @@ typedef struct {
     int player;                         /* WHITE, BLACK, or 2: two players */
     int level, thinking, skill, book;
     int language;                       /* 1 + the language chosen, or 0: that of Windows */
+    int signs;                          /* moves with the pieces' signs instead of letters */
     int set;                            /* the place is known; not in the registry */
 } Settings;
 void settings_read(Settings *s);

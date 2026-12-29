@@ -163,8 +163,10 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
   mkdir -p $W
   python3 -I -B window/icon.py $W/chess.ico
   cmp $W/chess.ico window/chess.ico
+  python3 -I -B window/shapes.py $W/shapes.def
+  cmp $W/shapes.def window/shapes.def
   FLAGS="$FLAGS -DWINVER=0x0400 -D_WIN32_WINNT=0x0400 -Ic -I. -Iwindow"
-  for f in window/main window/engine window/files window/settings window/texts window/menu window/boardwin window/pieces window/game window/pgn c/board c/movegen; do
+  for f in window/main window/engine window/files window/settings window/texts window/menu window/boardwin window/pieces window/moves window/shapes window/game window/pgn c/board c/movegen; do
     $MINGW-gcc $FLAGS -c $f.c -o $W/${f#*/}.o
   done
   $MINGW-windres -DWINVER=0x0400 -Iwindow -I. window/window.rc $W/window.o
