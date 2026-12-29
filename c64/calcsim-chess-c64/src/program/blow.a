@@ -13,6 +13,12 @@ BLOW	jsr BUDGET
 	ldy T4			; (MULRATE's cell)
 	lda R16+1
 	bmi .none
+!if FRES {
+	ldx LEVEL
+	cpx #5
+	beq .long
+.short	lda R16+1
+}
 	bne .sec
 	lda NPLY+1		; the side's moves made: NPLY / 2 + MVOFS, 255 at most
 	lsr
@@ -39,8 +45,23 @@ BLOW	jsr BUDGET
 	sbc T5
 	bcc .none
 	cmp #BLAST
+!if FMTA {
+	bcc +
+	lda R16			; under 60 s the old rule gives a second. The look for a mate in one after a search that did not end depth 2 (engine/nostalm.a)
+	cmp #60			; takes .04 s in the mean (.65 s at most on 1,500 boards), which the limit does not know: FMTA frames less
+	bcs .sec
+	lda RATE
+	sbc #FMTA - 1		; (C = 0)
+	sta MODE
+	lda #0
+	sta MODE+1
+	pla			; past the rest of SETMODE
+	pla
+	rts
+} else {
 	bcs .sec		; time enough for the old rule and its floor of a second
 	bcc +
+}
 } else {
 	lsr
 	lsr
@@ -74,3 +95,46 @@ BLOW	jsr BUDGET
 	pla			; past the rest of SETMODE
 	pla
 .sec	rts
+!if FRES {			; game in 60 min: FRES seconds are kept back, and no move gets less than a second and a quarter until BLAST seconds are left
+.long	lda R16+1
+	bne +
+	lda R16
+	cmp #BLAST + 32		; (32: what the side's clock has not counted by about move 170)
+!if FMTA {
+	bcs +
+	jmp .short
+} else {
+	bcc .short
+}
++	lda R16
+	sec
+	sbc #FRES
+	sta R16
+	bcs +
+	dec R16+1
+	bpl +
+	lda #0
+	sta R16
+	sta R16+1
++	jsr DIV16
+	lda R16+1		; 255 s a move at most
+	beq +
+	lda #$ff
+	sta R16
++	lda R16
+	cmp #2
+	bcs +
+	lda RATE		; 1.25 s in frames
+	lsr
+	lsr
+	clc
+	adc RATE
+	sta MODE
+	lda #0
+	sta MODE+1
+	beq ++
++	jsr MULRATE
+++	pla			; past the rest of SETMODE
+	pla
+	rts
+}

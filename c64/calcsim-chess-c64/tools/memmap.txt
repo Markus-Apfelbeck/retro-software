@@ -152,6 +152,8 @@ region nn16.planes      NNP12        NNP12+252      res      when FN12 and NNH =
 region nn16.planes2     NNP15        NNP15+84       res      when FN12 and NNH == 16   # and the last
 region nostalm          NSMT         NSMTE          res      when FMT1 == 2             # the mate in one when time ends before depth 2 (engine/nostalm.a)
 region nn16.c           $ac00        $bc00          res      when FN12 and NNH == 16   # pawns and kings, and between them code and a pair of planes
+region ptb              FPTB         FPTB+$200      res      when FPTB        # the passers of 64 pawn structures
+region ptb.key          U_PKY        U_PKY+3*UPL    res      when FPTB        # the pawns' key before each move
 region nn16.d           $e000        $f000          res      when FN12 and NNH == 16   # knights and rooks, in the bitmap's place (FCHB)
 region nn12.c           NNW0         $be00          res      when FN12 and NNH == 12   # pawns, knights, kings, and between them code and a pair of planes (nnhole12.a)
 region nn12.planes      NNP9         NNP9+168       res      when FN12          # two pairs of planes

@@ -162,6 +162,10 @@ EGJM	jmp +			; (FEGJ: patched at SETEND: JMP in the middle game, BIT abs, that i
 	bne +
 ++	lda #0
 	sta PPOKP
+!if FPTB {
+	jsr PSKM
+	ldx MCSQ
+}
 +
 !if FCMS {
 	bit KQ
@@ -188,6 +192,11 @@ MK3P	lda #0
 	sta HMC
 	sta PPOK
 	sta PPOKP		; a pawn moved (with FKQ only pawn moves come here)
+!if FPTB {
+	bit ENDG
+	bpl MK4
+	jsr PSKM
+}
 MK4	ldx MFROM
 	lda #0
 	sta BRD,x

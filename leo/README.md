@@ -34,6 +34,7 @@ runs on every machine; 70 is LEO VII. Every older release stays buildable byte f
 
 | Program | Engine |
 |---|---|
+| CalcSim Chess C64 2026.11 | LEO VIII.3 in the match form (LEO VIII.2 with five more switches, the same document, section 9) |
 | CalcSim Chess C64 2026.10 | LEO VIII.2 in the match form (LV 81 with the switches in `../c64/calcsim-chess-c64/docs/BUILD-NOTE.md`, section 8) |
 | CalcSim Chess C64 2026.9.1 | LEO VIII.1 NN8 in the bot form (LV 81); nothing else is new |
 | CalcSim Chess C64 2026.9 | LEO VIII.1 NN8 in the match form (LV 81); the exhibit is 2026.5's |

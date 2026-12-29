@@ -3,11 +3,52 @@
 Release 2026.1 was the first public release of the program; 2026.2 brought the engine LEO VII, 2026.3 LEO VII.1,
 2026.4 LEO VII.2; 2026.5 keeps LEO VII.2 and changes how the program uses the disk; 2026.6 brings LEO VII.4 to the
 match and bot forms, while the exhibit keeps LEO VII.2; 2026.7 brings LEO VII.5 to the same two forms; 2026.8 brings
-LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form; 2026.9 brings LEO VIII.1 to the match form, and 2026.9.1 to the bot form; 2026.10 brings LEO VIII.2 to the match form. The engine went
+LEO VIII, with a neural network, to the match form, and 2026.8.1 to the bot form; 2026.9 brings LEO VIII.1 to the match form, and 2026.9.1 to the bot form; 2026.10 brings LEO VIII.2 to the match form, and 2026.11 LEO VIII.3. The engine went
 through six named versions in five days up to 2026.1, LEO I to LEO VI.1; each was a cut of the development line that passed the full set of release tests and went
 into the museum's exhibit. The Elo figures are self-play results of sequential probability ratio tests (SPRT) with
 their 95 % intervals, each against the version or the reference before it; the time control is 15 s a move unless
 stated. `docs/HISTORY.md` tells the story behind them.
+
+## 2026.11, 29 Dec 2026: the match form with the engine LEO VIII.3
+
+The match form as one file, `calcsim-chess-c64-2026.11.prg`, on a play disk, `-2026.11.d64`, and on a tape, `-2026.11.tap`. The files of 2026.10 stay beside them; the bot form stays 2026.9.1's,
+the exhibit 2026.5's. A version of repairs: the network and the numbers of the search are those of 2026.10.
+
+- **What is new against 2026.10**
+  - **The turn marker after a guessed move.** With pondering on, as delivered, the program thinks about the reply to the move it expects. If that move was typed, the marker `>` stayed beside
+    the player's clock until the reply came. Now it moves at once. Checked on 166 guessed moves each on PAL and NTSC, both clock rows compared, without a fault.
+  - **A mate in one with little time.** 2026.10 looked for a mate in one with its last seconds only when it already stood clearly won. Now it always looks when the time ends before it has seen two
+    half-moves ahead. On 1,617 test boards with a mate in one, on which the other side had been given two queens and a rook more, it plays 1,606 of the mates with .1 to .3 s a move, 2026.10 1,343. A mate given by a line laid open can still be missed.
+    The look costs .04 s in the mean. The move pays for it: with under 60 s left on the clock the shortest moves get .08 s less.
+  - **Game in 60 min.** 90 seconds are kept back for a long endgame, and the time a move falls by 2.5 %. In 88 test games drawn out on purpose, played before the two last changes (the mate in one and its time), the clock never ran out; without the reserve it ran out in 12 of 88, all beyond move 200.
+  - **Passed pawns remembered.** The program keeps the passed pawns of 64 pawn structures instead of looking for them again. The moves at the same depth are the same, in .7 to 3 % less time.
+- **Played against 2026.10 to see that nothing is worse.** Games of emulated C64s on opening lines used before, each with both colours, books and pondering off:
+
+  | Level | Games | Score of the new version |
+  |---|---|---|
+  | game in 5 min, the released file | 500 | 50.90 % [49.10, 52.70] |
+  | 15 s a move, before the two last changes | 2,000 | 50.20 % [49.27, 51.15] |
+  | game in 5 min, before the two last changes | 500 | 50.90 % [49.30, 52.50] |
+  | game in 60 min, before the two last changes | 500 | 49.20 % [45.80, 52.80] |
+
+  95 % intervals. No harm was seen and no gain in strength is claimed; a small loss could hide in these figures. **Two points of the checks of the released file were not met.** It was to lose
+  no more games on time than 2026.10. In these 500 games in 5 min 2026.11 lost one on time, at move 153, 2026.10 none. The last two changes touch only moves made when the time is short.
+  And it was to overstep the time no more often than 2026.10 on boards with a mate in one to three. With less than one second left, 2026.11 oversteps the time slightly more often than 2026.10 (41 against 33 to 39 of 80 moves).
+  With 2, 5 or 20 s left neither version did.
+- **Levels and time.** The eight levels of 2026.10. At 15 s a move the mean was 14.71 s in these games, the highest mean of one game 16.73 s and the longest move 32.0 s.
+- **The network** is the one of 2026.10. The positions that taught it come only from games of CalcSim's own programs against themselves and each other; none comes from a game against another program.
+  In test games against other chess programs, on opening lines used before, it did better than the same network before its fit by games. For the margins of the search, set anew in 2026.10, neither a gain
+  nor a loss could be shown in these games, so no gain is claimed for them.
+- **The disk** has a name and an ID of its own, LEO VIII.3 and 6B.
+- **What is as before:** loading (from power-on the board stands after about 93 s from disk and 10 minutes from tape), the keys, the opening book, hints, taking back, pondering and sound.
+- **Known limits**
+  - **Very long games in 5 min can still run out of time.** In 500 games 2026.11 lost one on time at move 153, 2026.10 none. In 200 test games kept going on purpose the clock ran out in five, at moves 154 to 158.
+  - **Late in a long game a win can still slip away.** At game in 60 min, in test games drawn out beyond move 200, the program with the reserve no longer lost on time, but it kept 34 of 49 won positions, without the reserve 36 of 47,
+    and nine of its wins ended in stalemate against two. The numbers are too small to tell which is better.
+  - **As in 2026.10:** a mate in two with 5 s or less left is often missed; king, bishop and knight against a king is often not won; the small faults of the move list, the colours between board and border and
+    the material lead from 100 on; on made-up boards with many heavy pieces the evaluation can be wrong.
+  - **Checked in emulation only,** never on a real C64.
+- **Not claimed:** anything about other programs.
 
 ## 2026.10, 29 Dec 2026: the match form with the engine LEO VIII.2
 

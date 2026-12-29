@@ -76,7 +76,14 @@ PHSHOW	lda #$ff		; the brackets of the program's last move, and a "Check", are o
 	jsr DRAWSTAT
 	pla
 	sta STM
+!if FPHC {
+	ldx #1			; (calcsim #5565) both clocks, so that ">" leaves the visitor's at once. By the interrupt's routine: the
+	jsr ICLK		; clocks' own pointers lie on the network's cells, and ICLK puts them back
+	ldx #0
+	jmp ICLK
+} else {
 	rts
+}
 PHSQ	!fill PHN, $ff		; the squares
 PHMEN	!fill PHN, 0		; the men on them after the move
 PHI	!byte 0

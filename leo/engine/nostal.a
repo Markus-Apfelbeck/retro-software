@@ -8,18 +8,29 @@
 ; place of its own (engine/nostalm.a, sourced by the program): no other byte of the program moves, so that every search without this case
 ; is the one before, to the cycle. Not for the C128: it has no level where a move ends without a complete depth.
 !ifndef FMT1 { FMT1 = 0 }
+; (FMTV, 2026.11) 1 = the mate in one is looked for whatever the value is, before the test for a won game. Without it a mate that depth 1
+; does not see is passed over when LEO thinks it stands level: met once in play, at game in 5 min. No bytes.
+!ifndef FMTV { FMTV = 0 }
 NSOUT = NST9
 NOSTAL	lda RKIND		; (book, only move)
 	bne NSOUT
 	lda RDEP
 	cmp #2
 	bcs NSOUT
+!if FMTV {
+	jmp NSMT		; first a mate in one; that part ends with HLp = RBEST, as here
+	!fill 5, $ea		; (the room of four instructions, as without FMTV)
+NSBACK
+}
 	lda RSC+1		; won: 256 or more, 2.6 pawns (king and rook against king: 500 to 700)
 	cmp #$81
 	bcc NSOUT
+!if FMTV = 0 {
 	jmp NSMT		; first a mate in one; that part ends with HLp = RBEST, as here
 	!fill 5, $ea		; (the room of the four instructions below)
-NSBACK	jsr STALED
+NSBACK
+}
+	jsr STALED
 	bne NST9
 	+mvw RIDX, RMLO
 NST1	+mvw HLp, RIDX

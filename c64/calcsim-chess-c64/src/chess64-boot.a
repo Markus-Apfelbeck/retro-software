@@ -26,7 +26,7 @@ MAINGO	= $080d			; the main program's entry: "jmp MAIN" right behind its BASIC l
 PTR	= $fb			; a zero-page pointer free for programs (BASIC and the KERNAL leave $FB-$FE alone)
 DST	= $fd			; the decoder's target pointer ($FD-$FE, free for programs like $FB-$FC)
 
-!ifndef FREL { FREL = 0 }	; as in program/release.a: 1: 2026.10's names, the loading time on the screen, no name asked
+!ifndef FREL { FREL = 0 }	; as in program/release.a: 1: 2026.10's names (3: 2026.11's), the loading time on the screen, no name asked
 !ifndef LV { LV = 72 }		; the engine version of the program it loads: the title screen's name and sentence
 	* = $0801
 	!word +, 2026		; a BASIC line: 2026 SYS2061, so that RUN starts the code below

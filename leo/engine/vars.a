@@ -444,6 +444,8 @@ PPCV	= $bfeb + RP_BF		; the term (2)
 PPHA	= $ac00 + RP_AC		; the table: check PK+1, check PK+2 ^ ENDG, value lo, value hi (4 planes of 256)
 PK	= $bffa + RP_BF		; the pawn key (3)
 PPLW	= $abef + RP_AB		; the white pawns' squares (8)
+PKY	= PPLW			; (FPTB) the pawns' own key, 3 bytes (FPPX keeps no list of White's pawns)
+!ifndef U_PKY { U_PKY = $f700 }	; (FPTB) that key before each move, 3 planes of UPL
 PPLB	= $abf7 + RP_AB		; the black pawns' squares (8)
 !if LV >= 72 { PPNW = $eb : PPNB = $ec } else {
 PPNW	= $bfee + RP_BF		; their counts (LEO VII.2: zero page)
