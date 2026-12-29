@@ -5,6 +5,31 @@
 ; brackets with DRAWSQ), never per frame. In the code window (the cold areas are full; LEO II's
 ; code window still ends below LEO I's, see docs/DESIGN.md).
 ; HNSET: HINT found its move (SANMV left MFRM, DMTO): mark both squares and draw them
+!if FCHB {
+; There are places for one pair of brackets: the last move's go first, and HNCLR brings them back.
+HNSET	lda #$fe		; (a hint, but no square of it yet)
+	sta HNF
+	jsr LMRE
+	ldx MFRM
+	stx HNF
+	jsr DRAWSQ
+	ldx DMTO
+	stx HNT
+	jmp DRAWSQ
+HNCLR	ldx HNF
+	bmi +
+	ldy HNT
+	lda #$ff
+	sta HNF
+	sta HNT
+	sty HNX
+	jsr DRAWSQ
+	ldx HNX
+	jsr DRAWSQ
+	jsr LMRE
+	jmp STATCLR
++	rts
+} else {
 HNSET	ldx MFRM
 	stx HNF
 	jsr DRAWSQ
@@ -25,6 +50,7 @@ HNCLR	ldx HNF
 	jsr DRAWSQ
 	jmp STATCLR
 +	rts
+}
 ; HNGET: VISITOR's key read. A hint shown is discarded by any key but RETURN (brackets, line, status); then the
 ; key goes on as usual (a command key on the now empty line acts as a command). Out: A = KEY.
 HNGET	jsr GETKEY

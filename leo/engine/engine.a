@@ -16,7 +16,7 @@
 ;   5 B, 2 N; 0 none), $20 double pawn step, $40 castling, $80 en passant.
 ; - Scores are 16-bit and biased by $8000 (RV = $8000 + v), so that an unsigned compare (CMP/SBC on low then high
 ;   byte, carry = "greater or equal") orders signed values, and negation is 0 - RV. Mate scores lie outside
-;   $6891..$9770 (MATEL + PLY for the side that is mated).
+;   MATED..MATES (MATEL + PLY for the side that is mated).
 ; - Registers: routines say which of A, X, Y they keep; anything not named is lost. TA..TE, TL, TD are scratch
 ;   cells in zero page; their owner is the routine running.
 ; - Feature flags (FREP, FTT, ...) select code at assembly time with !if; every default build is byte-identical
@@ -58,6 +58,16 @@
 ;   B: no new iteration once twice the elapsed time exceeds TLIMIT: the next one would mostly be cut off. 14 bytes.
 !ifndef FTSL { FTSL = 0 }
 !if FTSL & (1 - FAVGCAP) { !error "FTSL needs FAVGCAP (ASLK)" }
+; FSTC (28 Dec 2026): time by the state of the game, on the average level only. After two searched moves in a row whose value was at or
+;   below -STLO, or at or above STHI, a move gets a quarter of the level as its soft limit, without the account's share; what it leaves stays
+;   in the account. The first value between the limits ends it. STATE holds the last two moves, two bits a move (won, not lost); its start
+;   value, 5, is also what the shell stores at a change of side and on the levels without the rule.
+!ifndef FSTC { FSTC = 0 }
+!ifndef STLO { STLO = 500 }
+!ifndef STHI { STHI = 700 }
+!ifndef STQW { STQW = 16 }	; the won side's share of the level in 1/64: 16, a quarter, as the lost side's; 21 brings more won games home
+!ifndef STPWN { STPWN = 0 }	; 1: only while a pawn of either colour stands on the board. A won ending without pawns still has to be won, and needs its time
+!if FSTC & (1 - FTSL) { !error "FSTC keeps the time saved in the slack (FTSL)" }
 !ifndef FSQM { FSQM = 0 }	; the passed-pawn test's rank masks by the pawn's square, not by its rank (made by CALCSC). They need no room:
 				; both lie in columns of the difference table that nobody uses (the pawns' and the kings' high bytes)
 !if FSQM {
@@ -150,6 +160,7 @@
 !ifndef LV { LV = 71 }
 !if (LV != 70) & (LV != 71) & (LV != 72) & (LV != 74) & (LV != 75) & (LV != 80) & (LV != 81) { !error "LV is 70 (LEO VII), 71 (LEO VII.1), 72 (LEO VII.2), 74 (LEO VII.4), 75 (LEO VII.5), 80 (LEO VIII) or 81 (LEO VIII.1)" }
 !ifndef MACH { MACH = 0 }
+!ifndef FHLD { FHLD = 0 }	; 1: the byte reads from under the I/O area hold the interrupt for 17 or 18 cycles, not 26 (BKRDIO; the C64 shell's CRD)
 ; LV 72 needs sixteen zero-page cells, $E0-$EF, and the unused ends of SNAP, GKEYS and the frames (PSLW, PCLW, PPFW below).
 ; The C128 keeps the C64's addresses in RAM bank 0, so the lists lie where they lie on the C64; $E0-$EF are the KERNAL screen
 ; editor's there, which is off once the program runs, and the 80-column shell's own cells are $90-$A2 and $C0-$C7. The other
@@ -199,6 +210,8 @@ VTPU	= $90e4			; VTAB2's page by piece code (16 bytes), behind the program's pie
 !source "engine/rcws.a"
 }
 FRCB	= FRCT > 0		; Black's pieces have tables of their own
+!ifndef ZGK3 { ZGK3 = 0 }	; 1: the ring keeps three bytes of a key, 0, 2 and 3: the check bytes of the hash table and its index
+!if ZGK3 & (ZGKR = 0) { !error "ZGK3 is written for the ring (ZGKR)" }
 ZGKST	= $200 - $100 * ZGKR	; from one key byte's plane to the next; also the number of positions kept (harness: c26long, c26rep)
 ; LV 80, LEO VIII (24 Dec 2026): the C64's map only. A small network (engine/nnet.a) judges the position in place of
 ; the piece-square tables and the other terms of the evaluation (FMAT); passed pawns and the mop-up of LEO VII stay
@@ -262,6 +275,10 @@ QSVQ = VALQ
 ; and $40 keep the two slots and the seven planes in 128 or 64 buckets (the bucket is then ZK & TTBM instead of ZK).
 ; This changes the search, by design and only where a machine sets it: the PET's 32 KB hold a quarter of the table.
 !ifndef TTPS { TTPS = $100 }
+; TTHI: how far the table's second half (its last seven pages with TTPS $100) lies from its place behind the first; 0: one piece.
+!ifndef TTHI { TTHI = 0 }
+; FN12 (1: the network with 12 or 16 sums a view, nnet12.a) is set by a program with the network; the bare engine has none.
+!ifndef FN12 { FN12 = 0 }
 TTBM	= (TTPS - 1) & $ff
 TTPAGES	= (14 * TTPS + $ff) >> 8
 !if (TTPS != $100) & (TTPS != $80) & (TTPS != $40) { !error "TTPS is $100, $80 or $40" }
@@ -281,7 +298,9 @@ TTPAGES	= (14 * TTPS + $ff) >> 8
 ; TTNB 8 and TT128 were written for CalcSim Chess C128 on 18 Dec 2026 and kept the C64 builds byte for byte.)
 !ifndef TTAX { TTAX = 1 }
 !ifndef TTNB { TTNB = 1 }
+!ifndef FTT0 { FTT0 = 0 }
 !ifndef TT128 { TT128 = 0 }
+!if TTHI & ((TTPS != $100) | (TTNB != 1) | (TTAX = 0) | (<TTHI)) { !error "TTHI is written for one bank of 14 pages with TTAX" }
 !if (TTNB != 1) & (TTNB != 2) & (TTNB != 4) & (TTNB != 8) { !error "TTNB is 1, 2, 4 or 8" }
 !if (TTNB > 2) & TTAX { !error "TTNB 4 and 8 are written for the TTP path (TTAX = 0)" }
 !if (TTNB = 2) & TTAX & ((LV < 74) | TT128 | (TTPS != $100)) { !error "TTNB 2 with TTAX is LEO VII.4's second bank on the C64 (TPB1, TSB1)" }
@@ -291,12 +310,12 @@ TTPAGES	= (14 * TTPS + $ff) >> 8
 !if TTNB < 2 { !error "TT128 needs TTNB > 1 (its banks are TTBK0..)" }
 }
 !macro ttopen {			; (TT128) a window into bank 1 (A, X, Y and the flags kept)
-!if TT128 {
+!if TT128 & (1 - FTT0) {
 	sta $ff02
 }
 }
 !macro ttclose {		; (TT128) back to bank 0 (A, X, Y and the flags kept)
-!if TT128 {
+!if TT128 & (1 - FTT0) {
 	sta $ff01
 }
 }
@@ -311,13 +330,31 @@ TTPAGES	= (14 * TTPS + $ff) >> 8
 }
 }
 DLIM0 = 30	; the depth limit of THINK's iterations (MAXPLY 40 bounds the search below it)
-QSDM = 200	; the quiescence's delta margin (centipawns)
+!ifndef QSDM { QSDM = 200 }	; the quiescence's delta margin (centipawns)
 HMT = 150	; FHM, the 50-move pressure: the score above which it starts (centipawns) ...
 HMS = 1		; ... and its slope, 2^HMS centipawns per half-move of the clock
 ASPD = 3	; FASP, the root's aspiration window: from iteration depth ASPD ...
-ASPW = 50 + 15 * FMAT	; ... ALPHA, BETA = the last score -+ ASPW
-FUTM = 150	; the futility margin one ply from the leaves (centipawns)
-RFPD = 3	; FRFP, reverse futility: at DEPTH 1 .. RFPD ...
+!ifndef ASPW { ASPW = 50 + 15 * FMAT }	; ... ALPHA, BETA = the last score -+ ASPW
+!ifndef FUTM { FUTM = 150 }	; the futility margin one ply from the leaves (centipawns)
+; FTUNE (28 Dec 2026): the forms of the search's numbers that a fit by games may set freely; the names are the model's (LR2: the first
+; move reduced at depth 2; THRN: the last legal move that the threat exception looks at; NULE: how far above BETA the value must be for
+; a null move; SOFTS, SOFTU: eighths of the soft limit; NEXTD: eighths of the time used; HARDL: sixty-fourths of the soft limit).
+!ifndef FTUNE { FTUNE = 0 }
+!ifndef RFM1 { RFM1 = 100 }
+!ifndef RFM2 { RFM2 = 200 }
+!ifndef RFM3 { RFM3 = 300 }
+!ifndef RFM4 { RFM4 = 5000 }
+!ifndef LR2 { LR2 = 4 }
+!ifndef LR3 { LR3 = 4 }
+!ifndef LR4 { LR4 = 4 }
+!ifndef NMR3D { NMR3D = 99 }
+!ifndef THRN { THRN = 254 }
+!ifndef NULE { NULE = 0 }
+!ifndef SOFTS { SOFTS = 4 }
+!ifndef SOFTU { SOFTU = 8 }
+!ifndef NEXTD { NEXTD = 16 }
+!ifndef HARDL { HARDL = 144 }
+RFPD = 3 + FTUNE	; FRFP, reverse futility: at DEPTH 1 .. RFPD ...
 RFPM = 100	; ... a node returns BETA when the static score - RFPM x DEPTH >= BETA
 ECAPK = 100	; FCAPE (the test core): a full game record drops its first ECAPK plies
 QSEVP = 0	; FQSC: the quiescence ply at which the check evasions are generated
@@ -407,7 +444,7 @@ FCWA = 0	; contempt when ahead
 FPH = 0		; the pawns' rank bits per file kept by MAKE and UNMAKE
 FKSH = 0	; killers kept from one search to the next
 !ifndef FCM { FCM = 0 }	; the countermove heuristic
-FNMR3 = 0	; null move R = 3 from a larger depth
+FNMR3 = FTUNE	; null move R = 3 from a larger depth
 FORX = 0	; the one-reply extension
 FCOP = 0	; the 1541 co-processor (the exhibit before LEO VI.1)
 ; the piece counts EPCN (kept by MAKE and UNMAKE for FMU's mop-up and the tapered evaluation's phase)
@@ -610,6 +647,10 @@ NEWPOS
 	sta BANK+1
 	sta ASLK		; (FAVGCAP) and the slack
 	sta ASLK+1
+!if FSTC {
+	lda #5			; (FSTC) no value yet
+	sta STATE
+}
 	jsr CLRPOS
 	ldy #0			; SETUP index
 	lda #0
@@ -883,10 +924,10 @@ KEYREC
 }
 !if ZGKR {
 	ldx NPLY		; (ZGKR) ZGK[NPLY mod 256] = ZK
-!for .b, 0, 3 {
+!for .b, 0, 3 { !if (.b != 1) | (ZGK3 = 0) {
 	lda ZK + .b
-	sta ZGK + ZGKST * .b,x
-}
+	sta ZGK + ZGKST * (.b - (ZGK3 & (.b > 1))),x
+} }
 } else {
 	lda NPLY		; ZGK[NPLY] = ZK
 	sta PT2
@@ -972,7 +1013,7 @@ REPCNT	ldx HMC
 	sta TA
 	dex
 	dex
-!for .b, 0, 3 {
+!for .b, 0, 3 - ZGK3 {
 	lda ZGK + ZGKST * .b,x
 	cmp ZGK + ZGKST * .b,y
 	bne .rcn
@@ -1080,7 +1121,7 @@ GCAP4	txa
 	bne GCAP1
 !if ZGKR {
 	; (ZGKR) position n + ECAPK becomes n: each plane turned by ECAPK, through a page of the search's move stack
-	ldx #3
+	ldx #3 - ZGK3
 --	stx TMPW
 	txa
 	clc
@@ -1160,15 +1201,32 @@ ISR	rts
 ; Note: while it runs, BRD holds one trial move at a time; a reader outside the program (a gate, the
 ; harness) must not sample the board then. Out: MVCUR = MVSTK, MVHI = MVPUT = the end of the legal list, INCHK.
 ; Clobbers A, X, Y, TMPW, killers (NOKILL), and every cell of MAKE/UNMAKE (the record at UIX is reused).
+; (FSTL) GENLG1: the same with the list at MVPUT.
+!ifndef FSTL { FSTL = 0 }	; (29 Dec 2026) 1 = a won game is not given away by stalemate when the time ends before depth 2 (THINK)
 GENLEG	+ldw MVPUT, MVSTK
+!if FSTL {
+GENLG1	lda MVPUT+1
+	pha
+	lda MVPUT
+	pha
+}
 	jsr CHKME
 	sta INCHK
 	lda #0
 	sta CAPONL
 	jsr NOKILL
 	jsr GEN
+!if FSTL {
+	pla
+	sta MVCUR
+	sta TMPW
+	pla
+	sta MVCUR+1
+	sta TMPW+1
+} else {
 	+ldw MVCUR, MVSTK
 	+ldw TMPW, MVSTK
+}
 	+mvw MVHI, MVPUT
 GL1	jsr ATEND
 	beq GL3
@@ -1799,6 +1857,8 @@ ILFULL	lda TC
 ; (LEO II) The loops end on an immediate (GNCE, GENE: the slot after this side's last, written by GEN, and by
 ; GENONE for GENE) instead of the zero-page cell GEND: one cycle less per slot visited (about 1.25 million visits
 ; on the bench), one more per GEN call.
+!ifndef GPAD { GPAD = 0 }	; bytes to bring FGPG's entries into one page
+!if GPAD { !fill GPAD, 0 }
 GEN	lda MVPUT+1		; (LEO III) AST's pages = MVPUT's page (ASCHK inline)
 	cmp ASH0+2
 	beq +
@@ -2647,7 +2707,20 @@ ASH0	sta $ff00,y
 	bcs ASPN		; (rare: the next entry starts on the next page)
 	rts
 ; ASPN: MVPUT crossed a page: its high byte up, then ASCHK patches the four stores' pages.
+!ifndef FMVG { FMVG = 0 }	; 1: the move stack has a floor. A node begins at entry MVNL - 1 at the latest and the stack goes on for 64 entries, but a side
+!if FMVG & (MVEND & $ff) { !error "FMVG tests whole pages" }	; with several queens has more moves than that: the rest was written over what lies behind MVEND.
+!if FMVG {			; Now the last entry takes them all, one over the other: that node loses moves, nothing else is touched.
 ASPN	inc MVPUT+1
+	lda MVPUT+1
+	cmp #>MVEND
+	bcc ASCHK
+	dec MVPUT+1
+	lda #$fc
+	sta MVPUT
+	rts			; (C = 1, as ASCHK leaves it)
+} else {
+ASPN	inc MVPUT+1
+}
 ASCHK	lda MVPUT+1		; ASCHK: the four pages = MVPUT+1 (patched only when they differ). Clobbers A.
 	cmp ASH0+2
 	beq ASPR
@@ -4583,7 +4656,7 @@ EPMU	sta TA			; weak king
 	tax
 	lda EPM1,x
 	sta TE
-	sty TC
+EPMUD	sty TC			; (EVBC comes in here: Y and TD the weak king's file and rank, TB the strong king, TE the first term)
 	lda TB			; the kings' distance: |file difference| + |rank difference|
 	and #7
 	sec
@@ -4644,7 +4717,7 @@ MUEV	lda EPCN+1		; (LEO I) both sides have pawns: nothing to do, before any mate
 	sta MUWK
 	ldx PLIST
 	jsr EPMU
-	clc
+MUEW	clc
 	adc RV
 	sta RV
 	bcc +
@@ -4665,7 +4738,7 @@ MUE2	lda EPCN+1		; black mops up?
 	sta MUWK
 	ldx PLIST+16
 	jsr EPMU
-	sta TL
+MUEB	sta TL
 	sec
 	lda RV
 	sbc TL
@@ -5001,14 +5074,14 @@ RPOFF	= * + 1			; (FPRT) the operand: 1 in a game search, 0 in a ponder search (
 	lda NPLY+1
 	sbc #0
 	bcc RPNO
-!for .b, 0, 3 {
-	lda ZGK + ZGKST * .b,x
+!for .b, 0, 3 { !if (.b != 1) | (ZGK3 = 0) {
+	lda ZGK + ZGKST * (.b - (ZGK3 & (.b > 1))),x
 	cmp ZK + .b
 	bne RPN
 !if FKL & (.b = 0) {
 	jsr RPH
 }
-}
+} }
 	beq RPYES
 } else {
 	sta PT2
@@ -5036,7 +5109,7 @@ RPOFF	= * + 1			; (FPRT) the operand: 1 in a game search, 0 in a ponder search (
 ; TTB: 512 entries in 8 planes of 512 bytes. Entry n's field f is at TTB + $200 f + n, so stepping to the next field
 ; is "inc TTP+1" twice (+2 pages) with Y = 0. Index n = ZK bits 0-8; fields: key byte 2, key byte 3 (the check),
 ; from, to, score (2, biased by $8000), depth, generation << 2 | bound (1 upper, 2 lower, 3 exact).
-; Scores outside -6000..+6000 (biased $6891..$976F) are mate scores, relative to the ply where they were found:
+; Scores below MATED and from MATES on are mate scores, relative to the ply where they were found:
 ; never used for a cut-off from the table.
 
 ;*** B4: quiescence pruning ***
@@ -5689,8 +5762,8 @@ SEEVAL	!byte 0, 1, 3, 40, 0, 3, 5, 9
 ; Shipped (FTT2). Addressing: plane f of slot s lies at page >TTB + 2 f + s, so TTP's high byte selects slot and
 ; plane, the low byte is the bucket (ZK), and Y stays 0: the next plane is "inc TTP+1" twice. The depth byte's
 ; bound field: $20 upper, $40 lower, $60 exact (0: empty slot). 14 pages ($B000-$BDFF) in all.
-; Scores are biased by $8000 (unsigned compares order them); $8000 is the draw score, and $6891/$9770 (biased
-; -5999 / +6000) bound the mate range, whose scores are stored relative to the node (see TTSTO).
+; Scores are biased by $8000 (unsigned compares order them); $8000 is the draw score, and MATED/MATES
+; (vars.a) bound the mate range, whose scores are stored relative to the node (see TTSTO).
 ; TTCLR: clears the 14 pages (a new game: INITT). Clobbers A, X, Y, ZPTR.
 !if TTNB = 1 {
 TTCLR	lda #0
@@ -5703,7 +5776,15 @@ TTCLR	lda #0
 	bne -
 	inc ZPTR+1
 	ldx ZPTR+1
+!if TTHI {
+	cpx #(>TTB) + 7		; the second half lies elsewhere
+	bne +
+	ldx #>(TTB + TTHI + $700)
+	stx ZPTR+1
++	cpx #>(TTB + TTHI + $e00)
+} else {
 	cpx #(>TTB) + TTPAGES
+}
 	bne -
 	rts
 } else {
@@ -5871,11 +5952,11 @@ TTPRB	ldx PLY
 	sta TTMF
 	lda TTB+TTPS*$6,x
 	sta TTMT
-	lda TTB+TTPS*$8,x
+	lda TTB+TTHI+TTPS*$8,x
 	sta TV
-	lda TTB+TTPS*$a,x
+	lda TTB+TTHI+TTPS*$a,x
 	sta TV+1
-	lda TTB+TTPS*$c,x
+	lda TTB+TTHI+TTPS*$c,x
 	jmp TPDEP
 TP1	lda TTB+TTPS*$1,x		; slot 1
 	cmp ZK+2
@@ -5889,13 +5970,13 @@ TP1	lda TTB+TTPS*$1,x		; slot 1
 +
 	lda TTB+TTPS*$5,x
 	sta TTMF
-	lda TTB+TTPS*$7,x
+	lda TTB+TTHI+TTPS*$7,x
 	sta TTMT
-	lda TTB+TTPS*$9,x
+	lda TTB+TTHI+TTPS*$9,x
 	sta TV
-	lda TTB+TTPS*$b,x
+	lda TTB+TTHI+TTPS*$b,x
 	sta TV+1
-	lda TTB+TTPS*$d,x
+	lda TTB+TTHI+TTPS*$d,x
 TPDEP	sta TD			; stored depth >= DEPTH?
 } else {
 ; (TTAX 0) The probe through TTP: TTFIND, then TTGET's five reads.
@@ -5938,9 +6019,9 @@ TTPRB	ldx PLY
 	jmp TPMISS
 +
 	lda TV			; mate scores: stored relative to this node, back to the root's count
-	cmp #<$6891
+	cmp #<MATED
 	lda TV+1
-	sbc #>$6891
+	sbc #>MATED
 	bcs +
 	lda TV
 	clc
@@ -5950,9 +6031,9 @@ TTPRB	ldx PLY
 	inc TV+1
 	bcs TPB0
 +	lda TV
-	cmp #<$9770
+	cmp #<MATES
 	lda TV+1
-	sbc #>$9770
+	sbc #>MATES
 	bcc TPB0
 	lda TV
 	sec
@@ -6139,9 +6220,9 @@ TTSTO	ldx ABORT		; a search cut short by the clock stores nothing (its scores ar
 	sta TB			; the depth byte
 	+mvw TV, RV		; mate scores relative to this node
 	lda TV
-	cmp #<$6891
+	cmp #<MATED
 	lda TV+1
-	sbc #>$6891
+	sbc #>MATED
 	bcs +
 	lda TV
 	sec
@@ -6151,9 +6232,9 @@ TTSTO	ldx ABORT		; a search cut short by the clock stores nothing (its scores ar
 	dec TV+1
 	bcc TS0
 +	lda TV
-	cmp #<$9770
+	cmp #<MATES
 	lda TV+1
-	sbc #>$9770
+	sbc #>MATES
 	bcc TS0
 	lda TV
 	clc
@@ -6194,10 +6275,10 @@ TS1	lda TTB+TTPS*$1,x
 	lda TTB+TTPS*$3,x
 	cmp ZK+3
 	beq TSS1
-TSN	lda TTB+TTPS*$c,x		; slot 0: another age?
+TSN	lda TTB+TTHI+TTPS*$c,x		; slot 0: another age?
 	eor TB
 	bmi TSW0
-	lda TTB+TTPS*$c,x		; not deeper?
+	lda TTB+TTHI+TTPS*$c,x		; not deeper?
 	and #$1f
 	sta TE
 	lda DEPTH
@@ -6210,13 +6291,13 @@ TSN	lda TTB+TTPS*$c,x		; slot 0: another age?
 TSM1	lda TTMF
 	sta TTB+TTPS*$5,x
 	lda TTMT
-	sta TTB+TTPS*$7,x
+	sta TTB+TTHI+TTPS*$7,x
 TSV1	lda TV
-	sta TTB+TTPS*$9,x
+	sta TTB+TTHI+TTPS*$9,x
 	lda TV+1
-	sta TTB+TTPS*$b,x
+	sta TTB+TTHI+TTPS*$b,x
 	lda TB
-	sta TTB+TTPS*$d,x
+	sta TTB+TTHI+TTPS*$d,x
 	rts
 TSS1
 	lda TTMF		; slot 1 holds the position: its move kept when there is none
@@ -6233,8 +6314,8 @@ TSS0
 ; does on the TTP path. X = ZK. Not taken for an entry of another age (that one is stale).
 TSBMPX
 !for P, 0, 6 {
-	lda TTB + TTPS*$2 * P, x
-	sta TTB + TTPS*$2 * P + TTPS*$1, x
+	lda TTB + TTHI * (P > 3) + TTPS*$2 * P, x
+	sta TTB + TTHI * (P > 2) + TTPS*$2 * P + TTPS*$1, x
 }
 TSW0	lda ZK+2		; slot 0, a new entry
 	sta TTB,x
@@ -6245,11 +6326,11 @@ TSM0	lda TTMF
 	lda TTMT
 	sta TTB+TTPS*$6,x
 TSV0	lda TV
-	sta TTB+TTPS*$8,x
+	sta TTB+TTHI+TTPS*$8,x
 	lda TV+1
-	sta TTB+TTPS*$a,x
+	sta TTB+TTHI+TTPS*$a,x
 	lda TB
-	sta TTB+TTPS*$c,x
+	sta TTB+TTHI+TTPS*$c,x
 	rts
 } else {
 ; (TTAX 0) The store through TTP, by the same rules: TTFIND finds a slot that holds this position (TA = 1: its move
@@ -6432,7 +6513,15 @@ MVREST	ldx UIX			; (the last record)
 ;   defender and does not see a defender behind the attacker (as every SEE here). The king never counts as a victim
 ;   (an attack on it is a check, exempt already), pawns never as an undefended victim (too common to be a threat).
 ; In: MTO, STM, BRD, PLIST. Out: C. Clobbers A, X, Y, TL, TA, TD, TB, TC and ATTKD's cells (ATBY, AKCNT).
-THRT	ldx MTO
+THRT
+!if FTUNE {
+	lda LEGAL
+	cmp #THRN + 1
+	bcc +
+	jmp THRNO		; too late a move: no exception
++
+}
+	ldx MTO
 	lda BRD,x
 	sta TD			; the mover's code
 	and #7
@@ -6626,6 +6715,9 @@ LMRRX
 	rts
 }
 !source "engine/lmrth-0.a"
+!if FTUNE {
+LMRF	!byte LR2, LR3, LR4
+}
 
 ;***: reverse futility pruning (static null move) ***
 ; RFPRN: at a null-window node with 1 <= DEPTH <= RFPD, not in check, BETA not a mate score: C set (RV = BETA)
@@ -6639,15 +6731,15 @@ RFPRN	lda DEPTH
 	lda INCHK
 	and #1
 	bne RFNO
-	lda BETA		; no mate bound (BETA outside -6000..+6000)
-	cmp #<$9770
+	lda BETA		; no mate bound (BETA below MATED or from MATES on)
+	cmp #<MATES
 	lda BETA+1
-	sbc #>$9770
+	sbc #>MATES
 	bcs RFNO
 	lda BETA
-	cmp #<$6891
+	cmp #<MATED
 	lda BETA+1
-	sbc #>$6891
+	sbc #>MATED
 	bcc RFNO
 	jsr EVAL
 	ldy DEPTH
@@ -6666,8 +6758,15 @@ RFPRN	lda DEPTH
 	rts
 RFNO	clc
 	rts
+!if FTUNE {
+RFPML	= * - 1
+	!byte <RFM1, <RFM2, <RFM3, <RFM4
+RFPMH	= * - 1
+	!byte >RFM1, >RFM2, >RFM3, >RFM4
+} else {
 RFPML	!for i, 0, RFPD { !byte <(RFPM * i) }
 RFPMH	!for i, 0, RFPD { !byte >(RFPM * i) }
+}
 
 ;***: contempt when ahead ***
 
@@ -6867,10 +6966,21 @@ NMNO	clc
 	rts
 NMMAT
 	jsr EVAL		; static score >= BETA
+!if FTUNE {
+	lda RV			; (FTUNE) static score - NULE >= BETA
+	sec
+	sbc #<NULE
+	tax
+	lda RV+1
+	sbc #>NULE
+	cpx BETA
+	sbc BETA+1
+} else {
 	lda RV
 	cmp BETA
 	lda RV+1
 	sbc BETA+1
+}
 	bcc NMNO
 !if FNSTK {
 	tsx			; (FNSTK) the guard: no null move this low on the stack (node-identical where it never fires)
@@ -7276,7 +7386,8 @@ SR1
 +
 ; SRBODY: the node's move loop from the futility set-up on. FVNULL's VNVER also calls it as a subroutine (its
 ; reduced verification search): every way out of the loop below is an RTS.
-SRBODY	lda #0			; futility: one ply from the leaves, quiet moves cannot lift a score far below alpha
+SRBODY
+	lda #0			; futility: one ply from the leaves, quiet moves cannot lift a score far below alpha
 	sta FUTON
 	lda DEPTH
 	cmp #1
@@ -7873,8 +7984,17 @@ SRCALL
 	beq SR2			; a quiescence child: no reduction (DEPTH 0 < LMRD), no DEPTH - 1
 	cmp #LMRD		; LMR: a quiet late move (4th legal on), DEPTH >= LMRD, not in check
 	bcc SRD1
+!if FTUNE {
+	tay			; (FTUNE) the first move reduced, by depth
+	cpy #4
+	bcc +
+	ldy #4
++	lda LEGAL
+	cmp LMRF-2,y
+} else {
 	lda LEGAL
 	cmp #4
+}
 	bcc SRD1
 	lda INCHK
 	and #1
@@ -8646,6 +8766,52 @@ ELAPS	sei
 	sta RV+1
 	rts
 
+!macro mulzp {
+MULZP	sta RV + 1		; the multiplier; the product's low byte comes in behind it
+	lda #0
+	sta RV
+	ldy #8
+	lsr RV + 1
+-	bcc +
+	clc
+	pha
+	lda RV
+	adc ZPTR
+	sta RV
+	pla
+	adc ZPTR + 1
++	ror
+	ror RV
+	ror RV + 1
+	dey
+	bne -
+-	asl RV + 1
+	rol RV
+	rol
+	dex
+	bne -
+	ldx RV
+	rts
+}
+; MULSO: A / X = the high and the low byte of ASOFT x A / 2^(8 - X); MULZP the same of ZPTR. Clobbers Y, ZPTR, RV
+; NXTD: RV x NEXTD / 8, the time that a new iteration is taken to need
+!macro mulso {
+MULSO	ldy ASOFT
+	sty ZPTR
+	ldy ASOFT+1
+	sty ZPTR+1
+	jmp MULZP
+NXTD	lda RV
+	sta ZPTR
+	lda RV+1
+	sta ZPTR+1
+	lda #NEXTD
+	ldx #5
+	jsr MULZP
+	stx RV
+	sta RV+1
+	rts
+}
 ;*** THINK: legal root moves, opening book, then iterative deepening: depth 1, 2, 3 ... until the time for
 ; the move runs out; each iteration starts with the best move of the one before.
 ;
@@ -8673,10 +8839,32 @@ BANK	= $ab95 + RP_AB		; 2 (signed)
 ASOFT	= $ab97 + RP_AB		; 2
 APREV	= $ab99 + RP_AB		; 2: the last iteration's best move (from, to)
 APSC	= $ab9b + RP_AB		; 2: its score
+STATE	= $ab9d + RP_AB		; (FSTC) the last two searched moves: bits 3, 1 won, bits 2, 0 not lost (the later move low)
+!if FSTC & (1 - FCAPT) {
+; STCNT: the value of a searched move into STATE. A shell that keeps the account itself calls it where it books the move, so that a move found
+; on the other side's time counts as well
+STCNT
+	lda RSC			; C: won
+	cmp #<($8000 + STHI)
+	lda RSC+1
+	sbc #>($8000 + STHI)
+	rol STATE
+	lda RSC			; C: not lost
+	cmp #<($8001 - STLO)
+	lda RSC+1
+	sbc #>($8001 - STLO)
+	rol STATE
+	rts
+}
 THINK	lda AVGT
 	ora AVGT+1
 	bne +
+!if FSTL {
+	jsr THINK0		; (a game in a given time: the level of the clock)
+	jmp NOSTAL
+} else {
 	jmp THINK0
+}
 +	lda MODE+1		; the cap, kept for after the search
 	pha
 	lda MODE
@@ -8754,7 +8942,57 @@ THAL	stx ASOFT
 	bcs +			; hi >= soft
 	stx ASOFT
 	sta ASOFT+1
-+	lda ASOFT+1		; hard = 2 soft + soft / 4, at most the cap (MODE)
++
+!if FSTC {
+!if STPWN {
+	lda EPCN + 1		; the pawns of the board before the program's own move
+	ora EPCN + 9
+	beq +
+}
+!if STQW = 16 {
+	lda STATE
+	and #5
+	beq .stq		; lost at both moves
+	lda STATE
+	and #10
+	eor #10
+	bne +			; not won at both
+.stq	lda AVGT+1		; ASOFT = AVGT / 4
+	lsr
+	sta ASOFT+1
+	lda AVGT
+	ror
+	lsr ASOFT+1
+	ror
+	sta ASOFT
+} else {
+	ldy #16
+	lda STATE
+	and #5
+	beq .stq		; lost at both moves
+	lda STATE
+	and #10
+	eor #10
+	bne +			; not won at both
+	ldy #STQW
+.stq	lda AVGT		; ASOFT = AVGT x Y / 64
+	sta ASOFT
+	lda AVGT+1
+	sta ASOFT+1
+	tya
+	ldx #2
+	jsr MULSO
+	stx ASOFT
+	sta ASOFT+1
+}
++
+}
+!if FTUNE {
+	lda #HARDL		; (FTUNE) hard = HARDL / 64 of soft, at most the cap (MODE)
+	ldx #2
+	jsr MULSO
+} else {
+	lda ASOFT+1		; hard = 2 soft + soft / 4, at most the cap (MODE)
 	lsr
 	sta RV+1
 	lda ASOFT
@@ -8774,6 +9012,7 @@ THAL	stx ASOFT
 	tax
 	tya
 	adc RV+1
+}
 	cpx MODE
 	pha
 	sbc MODE+1
@@ -8826,6 +9065,9 @@ THAL	stx ASOFT
 	sta MODE+1
 	lda RKIND
 	bne +
+!if FSTL {
+	jsr NOSTAL		; (engine/nostal.a)
+}
 	jsr ELAPS		; BANK += AVGT - used
 !if FAVGCAP & FCAPT {
 	lda ATMP		; (FAVGCAP) ASLK = ATMP - used (searched moves only: book and only moves leave it)
@@ -8868,6 +9110,9 @@ ACAP9	sta ASLK+1
 THAB	stx BANK
 	sta BANK+1
 +	rts
+!if FSTL & TABREL {
+!source "engine/nostal.a"	; (TABREL 0: in the gap between two tables, tables.a)
+}
 ; THINK0: a new search: no null move on the path, the table's generation counted on (TTGEN), and the
 ; history counters halved, so that old cut-offs fade (the history heuristic, J. Schaeffer, 1989).
 THINK0
@@ -9090,23 +9335,23 @@ ID3	lda RIDX
 !if FTHI {
 	jsr THIUPD		; (LEO II, the exhibit) the status row: the depth and the best move so far; once per
 }				; finished iteration, never per node (program/disp.a)
-	lda RSC			; a mate found: stop (RSC >= $9770 or RSC < $6891)
-	cmp #<$9770
+	lda RSC			; a mate found: stop (RSC >= MATES or RSC < MATED)
+	cmp #<MATES
 	lda RSC+1
-	sbc #>$9770
+	sbc #>MATES
 	bcc +
 	rts
 +	lda RSC
-	cmp #<$6891
+	cmp #<MATED
 	lda RSC+1
-	sbc #>$6891
+	sbc #>MATED
 	bcs +
 	rts
 +
 	lda AVGT		; (FAVG) the average level's stop between iterations (THINK above)
 	ora AVGT+1
 	beq THAV9
-	jsr ELAPS
+!if FTUNE = 0 { jsr ELAPS }
 	lda RSC			; unstable: another best move, or the score down by more than 30 (scores are biased:
 	clc			; unsigned compare)
 	adc #30
@@ -9122,6 +9367,18 @@ ID3	lda RIDX
 	lda RBEST+1
 	cmp APREV+1
 	bne THAV1
+!if FTUNE {
+	lda #SOFTS		; (FTUNE) stable: SOFTS / 8 of soft, else SOFTU / 8
+	!byte $2c
+THAV1	lda #SOFTU
+	ldx #5
+	jsr MULSO
+	sta TA
+	stx TL
+	jsr ELAPS
+	ldx TL
+	ldy TA
+} else {
 	lda ASOFT+1		; stable: soft / 2
 	lsr
 	tay
@@ -9131,6 +9388,7 @@ ID3	lda RIDX
 THAV1	lda ASOFT
 	ldy ASOFT+1
 THAV2	tax
+}
 	lda RBEST
 	sta APREV
 	lda RBEST+1
@@ -9144,8 +9402,12 @@ THAV2	tax
 	sbc RV+1
 !if FTSL {
 	bcc THAV8
+!if FTUNE {
+	jsr NXTD		; (FTUNE) TLIMIT < NEXTD / 8 elapsed: no new iteration
+} else {
 	asl RV			; (FTSL) TLIMIT < 2 elapsed: no new iteration (RV <= MODE's cap, 32 s: no overflow)
 	rol RV+1
+}
 	lda TLIMIT
 	cmp RV
 	lda TLIMIT+1
@@ -9160,7 +9422,8 @@ THAV9
 	rts
 +	inc CDEP
 	jmp ID1
-IDAB	lda RBI			; time out in an iteration
+IDAB
+	lda RBI			; time out in an iteration
 	cmp RMLO
 	bne IDAB1
 	lda RBI+1
@@ -9254,6 +9517,15 @@ BKRDIO	php
 	pla
 	plp
 } else {
+!if FHLD {
+; (FHLD) The hold is 17 cycles instead of 26: $35 to $34 and back are one step each, so A need not be saved. The caller
+; runs with interrupts on. The C64 shell switches a colour between two raster lines, and a longer hold made it late.
+BKRDIO	sei
+	dec $01
+	lda (PT),y
+	inc $01
+	cli
+} else {
 BKRDIO	php
 	sei
 	lda #$34
@@ -9264,6 +9536,7 @@ BKRDIO	php
 	sta $01
 	pla
 	plp
+}
 }
 	cmp #0			; (flags of the byte, as a plain lda gives)
 	rts

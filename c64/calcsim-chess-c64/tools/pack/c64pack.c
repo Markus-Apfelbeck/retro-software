@@ -1,6 +1,6 @@
 /* c64pack.c: packs a C64 program file for the unpacker in unpack.a.
  *
- *   c64pack IN.prg STREAM.bin PARAMS.a
+ *   c64pack IN.prg STREAM.bin PARAMS.a [FROM TO]
  *
  * A stock C64 loads about 400 bytes a second from a 1541, so every byte taken out of the file saves 2.5 ms of waiting.
  *
@@ -21,6 +21,10 @@
  * the nearest earlier place is enough, because a nearer one never costs more. The widths are then changed one at a time as long as the
  * file gets shorter.
  *
+ * With FROM and TO (hex) the program lies in two pieces, up to FROM and from TO on, and what the file has between them is left out: the
+ * RAM there is the unpacker's or lies under the I/O chips. The end's code stands behind each piece. A copy never reaches from one piece
+ * into the other, since their distance in memory is another one.
+ *
  * Where it is unpacked: the unpacker first moves the stream up so that it ends below TOP and then writes the program from below. The
  * tool unpacks the result itself and checks that no byte is written over a part of the stream that is still to be read. */
 #include <stdio.h>
@@ -29,7 +33,7 @@
 
 enum { MAXN = 65536, MAXLEN = 256, TOP = 0xcf00 };
 static unsigned char in[MAXN + 2], *d = in + 2, out[2 * MAXN], chk[MAXN];
-static int n, *near_[MAXN], longest[MAXN], cost[MAXN + 1], len[MAXN], width[8], base[8], pairs[8] = {4, 6, 8, 11, 5, 8, 11, 14};
+static int n, mid, to, *near_[MAXN], longest[MAXN], cost[MAXN + 1], len[MAXN], width[8], base[8], pairs[8] = {4, 6, 8, 11, 5, 8, 11, 14};
 static unsigned char bits_of[2][MAXN];
 
 static int gamma_bits(int v) { int b = 0; while (v >> (b + 1)) b++; return 2 * b + 1; }
@@ -44,12 +48,13 @@ static void matches(void)
     for (int i = 0; i < n; i++) {
         int best = 1;
         near_[i] = calloc(MAXLEN + 1, sizeof(int));
-        if (i + 1 < n) {
+        if (i == mid) memset(head, -1, sizeof head);
+        if (i + 1 < (i < mid ? mid : n)) {
             int k = d[i] | d[i + 1] << 8;
-            for (int j = head[k]; j >= 0 && best < MAXLEN && i + best < n; j = prev[j]) {
+            for (int j = head[k]; j >= 0 && best < MAXLEN && i + best < (i < mid ? mid : n); j = prev[j]) {
                 int l = 0;
                 if (d[j + best] != d[i + best]) continue;
-                while (l < MAXLEN && i + l < n && d[j + l] == d[i + l]) l++;
+                while (l < MAXLEN && i + l < (i < mid ? mid : n) && d[j + l] == d[i + l]) l++;
                 for (int x = best + 1; x <= l; x++) near_[i][x] = i - j;
                 if (l > best) best = l;
             }
@@ -95,26 +100,35 @@ static int unpack(int stream, int load)
         if (rbit()) chk[p++] = out[rp++];
         else {
             int v = 1, c, w, o = 0;
-            while (rbit()) if ((v = 2 * v + rbit()) > 255) { if (p != n || memcmp(chk, d, n)) die("the stream does not unpack to the input"); return gap; }
+            while (rbit()) if ((v = 2 * v + rbit()) > 255) break;
+            if (v > 255 && p == mid && mid < n) { load = to - mid; continue; }
+            if (v > 255) { if (p != n || memcmp(chk, d, n)) die("the stream does not unpack to the input"); return gap; }
             c = (v > 1 ? 4 : 0) + 2 * rbit(); c += rbit(); w = width[c];
             for (int k = w > 7 ? w - 8 : w; k; k--) o = 2 * o + rbit();
             if (w > 7) o = o << 8 | out[rp++];
             for (o += base[c], v++; v; v--, p++) chk[p] = chk[p - o];
         }
-        if (stream + rp - (load + p) < gap) gap = stream + rp - (load + p);
+        if (load + p < TOP && stream + rp - (load + p) < gap) gap = stream + rp - (load + p);
     }
 }
 
 int main(int argc, char **argv)
 {
     FILE *f;
-    int best, better = 1, load, pages, gap, copies = 0;
-    if (argc != 4 || !(f = fopen(argv[1], "rb"))) die("usage: c64pack IN.prg STREAM.bin PARAMS.a");
+    int best, better = 1, from, load, pages, gap, copies = 0;
+    if (argc < 4 || argc > 6 || !(f = fopen(argv[1], "rb"))) die("usage: c64pack IN.prg STREAM.bin PARAMS.a [TOP | FROM TO]");	/* TOP, hexadecimal: where the program must end, for an unpacker elsewhere (the C128's) */
     n = fread(in, 1, MAXN, f) - 2;
     fclose(f);
     if (n < 2) die("no program");
     load = in[0] | in[1] << 8;
-    if (load + n > TOP) die("the program reaches the unpacker");
+    mid = n;
+    if (argc == 6) {
+        from = strtol(argv[4], 0, 16) - load; to = strtol(argv[5], 0, 16);
+        if (from < 2 || to - load < from || to - load >= n) die("no such pieces");
+        memmove(d + from, d + to - load, n - (to - load));
+        n -= to - load - from; mid = from;
+    }
+    if (load + mid > (argc == 5 ? (int)strtol(argv[4], NULL, 16) : TOP)) die("the program reaches the unpacker");
     matches();
     memcpy(width, pairs, sizeof width);
     best = parse();
@@ -131,6 +145,7 @@ int main(int argc, char **argv)
     parse();
     for (int i = 0; i < n; i += len[i]) {
         int l = len[i];
+        if (i == mid) { bit(0); for (int k = 0; k < 8; k++) { bit(1); bit(1); } }
         if (l == 1) { bit(1); out[wp++] = d[i]; continue; }
         int o = near_[i][l], c = cls(l, o), w = width[c], r = o - base[c];
         copies++;
@@ -141,10 +156,12 @@ int main(int argc, char **argv)
     for (int k = 0; k < 8; k++) { bit(1); bit(1); }
     pages = (wp + 255) / 256;
     gap = unpack(TOP - 256 * pages, load);
-    if (gap < 0) die("the program would overwrite its own stream");
+    if (gap < 0 && argc != 5) die("the program would overwrite its own stream");
     f = fopen(argv[2], "wb"); fwrite(out, 1, wp, f); fclose(f);
+    char second[60] = "";
+    if (mid < n) sprintf(second, "PART2 = $%04x\n", to);
     f = fopen(argv[3], "w");
-    fprintf(f, "; written by c64pack from %d bytes at $%04x\nLOADAT = $%04x\nPAGES = %d\nTOP = $%04x\n!macro widths { !byte ", n, load, load, pages, TOP);
+    fprintf(f, "; written by c64pack from %d bytes at $%04x\n%sLOADAT = $%04x\nPAGES = %d\nTOP = $%04x\n!macro widths { !byte ", n, load, second, load, pages, TOP);
     for (int c = 0; c < 8; c++) fprintf(f, "%d%s", width[c], c < 7 ? ", " : " }\n!macro baselo { !byte ");
     for (int c = 0; c < 8; c++) fprintf(f, "%d%s", base[c] & 255, c < 7 ? ", " : " }\n!macro basehi { !byte ");
     for (int c = 0; c < 8; c++) fprintf(f, "%d%s", base[c] >> 8, c < 7 ? ", " : " }\n");

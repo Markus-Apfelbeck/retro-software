@@ -49,6 +49,11 @@ NFIO = 0	; (LEO IV) NF under I/O (engine.a): TABREL stays on beside the null mov
 !ifndef TTK1D { TTK1D = $9c00 }
 !if SAN1 = 0 { !error "TTNB 2: the second bank takes SANBUF's pages (SAN1 1)" }
 }
+!ifndef FN12 { FN12 = 0 }
+!ifndef FREL { FREL = 0 }
+!ifndef FPHD { FPHD = 0 }	; 1: no pondering while the book answers, and a guessed reply is drawn when it is typed (program/ponhit.a)
+!ifndef FFAST { FFAST = 0 }	; 1: less drawing between the visitor's RETURN and the search (program/disp.a, DRAWLN)
+!ifndef FCROM { FCROM = 0 }	; 1: no copy of the character ROM in RAM: its readers switch it in for each byte (program/disp.a, CRD)
 !ifndef NNFORM { NNFORM = 0 }	; (LEO VIII) 1: the match form carries a network (engine/nnform.a, engine/nnforms.a)
 SPIO = FBOOK2	; (LEO V space plan A) the SAN parser as an overlay: stored under I/O at SPIOA, copied to
 				; SPRUN for each call (engine/san.a); 0 = resident, as before (byte-identical)
@@ -117,6 +122,9 @@ FTHI = SCHEME = 2	; (LEO II item 4) THINK calls THIUPD after each iteration (the
 }
 }
 !source "program/input.a"
+!if FPHD {
+!source "program/ponhit.a"		; a guessed reply on the board at once
+}
 !if TMQ & (CODEG = 0) {
 !source "program/tmq.a"		; the late draw-down: R / 12.8 from move TMMV (FINCQ 3)
 }
@@ -131,6 +139,8 @@ FTTB = 0
 				; status row's "1541 off" field stays blank (textsd.a) and the help line names no co-processor
 				; (helpt.a). The texts keep their lengths, so no address after them moves.
 !if NOCOPTXT & FCOP { !error "NOCOPTXT is for builds without the co-processor" }
+!ifndef FBLOW { FBLOW = 0 }	; 1: the last 255 s of a clock level in frames (program/blow.a)
+!if FBLOW { !source "program/blow.a" }
 BUILDID	!text "BID"
 	!byte <BUILDC, >BUILDC, ^BUILDC, (BUILDC >> 24) & $ff
 	!byte FREP + 2 * FTT + 4 * FQS + 8 * FPVS + 16 * FTTB + 128 * BUILDDIRTY
@@ -138,7 +148,7 @@ BUILDID	!text "BID"
 	!byte TUNED		; 0 = hand tables, n = engine/pst-tn.a
 	!byte FSTG + 2 * FKSH + 4 * FCM + 8 * FLMRT + 16 * FCOP + 32 * FBOOK2 + 64 * FPON	; byte 4
 CODEEND
-!if CODEEND > FONT { !error "code runs into FONT" }
+!if (CODEEND > FONT) & (FCROM = 0) { !error "code runs into FONT" }
 !if CODEEND > VTAB2 { !error "FTP: the code runs into VTAB2" }
 !if (VTAB2 + $300 > FONT) & (FMAT = 0) { !error "FTP: VTAB2 runs into FONT" }
 !if CODEEND > SATK { !error "the code runs into SATK (the page below VTAB2)" }
@@ -160,13 +170,24 @@ BOOKLEN	= BOOKEND - BOOKRUN
 ; $C400 (SPRB = 16), and copied there by MAIN before anything else. DRAWSQ reads the forms there (G24ADL).
 GLYLD
 !pseudopc $c400 {
+!if FCHB {
+!zone board {
+!source "program/board.a"	; the board in characters, in the sprite forms' place
+}
+} else {
 BOLD = SCHEME = 2	; (LEO II) 1: the bold set (tools/gen_glyphs.py --bold: bold inner lines on
 				; SOLID, 1-pixel OUTLINE), the wood scheme's default (program/disp.a)
 !source "program/gfx/glyph24b.a"
+}
 GLYEND
 }
+!if FCHB {
+GLYLEN	= GLYEND - $c400
+!if GLYLEN > 18 * 64 { !error "the board's code runs into the cursor's sprite block" }
+} else {
 GLYLEN	= GLYEND - G24
 !if GLYLEN != 18 * 64 { !error "G24 is 18 sprite blocks" }
+}
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 ; the cold input routines (program/inputc.a): run at $0400-$07FF, the C64's default screen (free while the
 ; VIC shows bank 3); stored after the code, copied by MAIN after CPAUTO and the books (the KERNAL's interrupt may
@@ -340,6 +361,13 @@ GTREND
 	!fill KILLS - *, 0	; (a short image, e.g. without the books: the two segments below must lie from $6500 up)
 }
 !if FCM | FCONS { !error "GLYREL puts G16 into CMF/INBUF/CMT: not with FCM or the console" }
+!if FCHB {
+BDLD				; the characters: MAIN copies them to $F800-$FF3F and puts the ROM's letters between them
+!set BDPART = 2
+!source "program/gfx/boards.a"
+BDLDE
+!if BDLDE - BDLD != 1856 { !error "232 characters" }
+} else {
 G16LD
 !pseudopc CMF {
 !source "program/gfx/glyphs.a"
@@ -354,6 +382,7 @@ G8END
 }
 !if G8END > VTAB { !error "G8's run copy exceeds $CCA0-$CCFF" }
 !if (G16LD < G16END) | (G8LD < G16END) { !error "G16's run address overlaps its own or G8's load image" }
+}
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 ; (LEO I) MAIN's one-time start, the cursor form it copies and CPCOPY: assembled here, at the end
 ; of the load image, and run in place once (the BASIC stub's jmp MAIN). It ends with jmp NEWGAME, the only re-entry;
@@ -361,8 +390,8 @@ G8END
 ; writes FONT ($5C00-$5FFF), G16's RAM ($6380-$64FF) and addresses outside the load image, so it must lie from $6500 up.
 STARTLD
 !source "program/start.a"
-!if CAP2END > G24ADL { !error "TABGEN: CAPCMP's page runs into G24ADL" }
-!if G8END > GT3 { !error "TABGEN: G8 runs into GT3" }
+!if (CAP2END > G24ADL) & (FCHB = 0) { !error "TABGEN: CAPCMP's page runs into G24ADL" }
+!if FCHB = 0 { !if G8END > GT3 { !error "TABGEN: G8 runs into GT3" } }
 !if COLDEND > CR1 { !error "TABGEN: the cold block runs into CR1" }
 !if STNEND > G16ADL { !error "TABGEN: the statistics' cells run into G16ADL" }
 !if G16ADH + 12 > $03e0 { !error "TABGEN: G16ADH runs into NAMEBUF" }
@@ -492,5 +521,5 @@ SAVEND
 !if * > $8c00 { !error "the PRG runs past $8BFF" }
 }
 !if NNFORM {
-!source "engine/nnform.a"
+!if FN12 { !source "engine/nnform12.a" } else { !source "engine/nnform.a" }
 }

@@ -1,0 +1,56 @@
+; (FSTL) NOSTAL: a won game is not given away by stalemate when the time ends before depth 2, the first depth that sees one.
+; THINK calls it after a search. If no depth, or only depth 1, is complete, LEO stands won, and the move leaves the
+; other side neither check nor a legal move, the first of the root list (best first) that does not do so is played. A mate stays.
+; RSC is that of the move before when not even the first root move was finished: in the first search on a board set up by hand the
+; routine may then do nothing. Clobbers what GENLEG does, and RIDX. MIT, see LICENSE.
+; (FMT1 = 2, 29 Dec 2026) in the same case a mate in one on the board is played first. At "game in 5 min" the C64 won 97.3 % of the games in
+; which it stood won, without it 95.6 % (1,000 games against itself; difference 1.8 points, 95 %: .5 to 3.3). The search for it stands in a
+; place of its own (engine/nostalm.a, sourced by the program): no other byte of the program moves, so that every search without this case
+; is the one before, to the cycle. Not for the C128: it has no level where a move ends without a complete depth.
+!ifndef FMT1 { FMT1 = 0 }
+NSOUT = NST9
+NOSTAL	lda RKIND		; (book, only move)
+	bne NSOUT
+	lda RDEP
+	cmp #2
+	bcs NSOUT
+	lda RSC+1		; won: 256 or more, 2.6 pawns (king and rook against king: 500 to 700)
+	cmp #$81
+	bcc NSOUT
+	jmp NSMT		; first a mate in one; that part ends with HLp = RBEST, as here
+	!fill 5, $ea		; (the room of the four instructions below)
+NSBACK	jsr STALED
+	bne NST9
+	+mvw RIDX, RMLO
+NST1	+mvw HLp, RIDX
+	jsr STALED
+	bne NST2
+	lda RIDX
+	clc
+	adc #4
+	sta RIDX
+	bcc +
+	inc RIDX+1
++	cmp RMHI
+	bne NST1
+	lda RIDX+1
+	cmp RMHI+1
+	bne NST1
+NST9	rts			; (at the list's end: every move does it, and the move stays)
+NST2	+mvw HLp, RIDX
+	jmp SETBST
+; STALED: Z = the move at HLp leaves the other side in stalemate. The replies are written behind the root list, which stays.
+STALED	jsr MAKE
+	+mvw MVPUT, RMHI
+	jsr GENLG1
+	lda INCHK
+	bne +			; in check
+	lda MVHI
+	eor RMHI
+	bne +
+	lda MVHI+1
+	eor RMHI+1
++	php
+	jsr UNMAKE
+	plp
+	rts
