@@ -26,22 +26,22 @@ Xaver, the Z80 chess engine: notice on its parts and their terms
    Chess Programming Wiki. The tuned tables were fitted on positions from the
    project's own games and from its matches, among them games against
    Quirkafleeg and Colossus Chess 4, labelled by Stockfish 19, run as a
-   separate program. No code of these programs was read or used.
+   separate program. No code of these programs was used.
 
 4. The networks of Xaver V
 
    engine/data/zx128-net32.zn is the project's own work, MIT. It was trained
    on positions from games of the project's engines, against each other and
    against other programs, labelled by Stockfish 19 (GPL-3.0) and Rebel 17,
-   both run as black boxes over UCI. No code and no network of either is
-   here, and neither was read. It was taught also on positions and results
+   both run as black boxes over UCI. No code and no network of either was
+   used in it. It was taught also on positions and results
    of ranking games, among them games against Quirkafleeg. No code, tape or
-   network of Quirkafleeg was read or used.
+   network of Quirkafleeg was used.
    engine/data/zx48-net16h.zn (ZX Spectrum 48K, 16 sums) comes from the
    same work and the same two teachers; its output numbers were then fitted
    in games of the engine's C model against itself. It was taught also on
    positions and results of ranking games, among them games against
-   Quirkafleeg. No code, tape or network of Quirkafleeg was read or used.
+   Quirkafleeg. No code, tape or network of Quirkafleeg was used.
    engine/data/zx48-net16t.zn (the 48K tape 2027 RC3) is that network with
    two more lessons, on 1,647,176 and 1,588,697 positions from the
    program's own searches, scored by Stockfish 19 alone.
@@ -63,4 +63,4 @@ Xaver, the Z80 chess engine: notice on its parts and their terms
    first step, Stockfish 19 alone those of the two lessons; both were run
    as separate programs. In between, the numbers of the network's output
    were fitted in games of the engine's C model against itself. No code
-   and no network of another program was read or is on the tape.
+   and no network of another program was used, and none is on the tape.
