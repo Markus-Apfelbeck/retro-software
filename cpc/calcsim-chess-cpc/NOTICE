@@ -1,4 +1,4 @@
-CalcSim Chess CPC 2026.1 alpha 1: notice on its parts and their terms
+CalcSim Chess CPC 2026.1 alpha 1 and 2: notice on its parts and their terms
 
 1. The program and the engine
 
@@ -23,5 +23,6 @@ CalcSim Chess CPC 2026.1 alpha 1: notice on its parts and their terms
    Keys, text, colours and files go through the firmware's entries as
    published in SOFT968, The Amstrad 6128 Firmware Manual (Bruce Godden and
    Paul Overell, Locomotive Software, 1986). No ROM was disassembled for this
-   program, and none is here or on the disk. Amstrad and Schneider are names
+   program, and no ROM of the machine is here or on the disk. The four ROM images hold
+   this program's own code and data alone. Amstrad and Schneider are names
    of their owners.

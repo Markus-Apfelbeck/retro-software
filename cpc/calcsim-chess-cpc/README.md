@@ -3,20 +3,29 @@
 A chess program for the Amstrad and Schneider CPC 6128. Its engine is **Xaver V NN32**, the engine of CalcSim Chess MSX and ZX Spectrum, assembled from the same source
 (`../../xaver/engine`); the program around it was written for this machine.
 
-**2026.1 alpha 1** (30 Dec 2026) is a first test version. **It has not run on a real CPC yet:** every check so far ran on the project's emulated 6128. Reports from real
+**2026.1 alpha 2** (30 Dec 2026) is a test version: alpha 1 as four expansion ROMs beside the disk, and a key to leave the program. **It has not run on a real CPC yet:** every check so far ran on the project's emulated 6128. Reports from real
 machines are what it is for.
 
-![The machine plays against itself](docs/shots/calcsim-chess-cpc-2026.1-alpha.1-game.png)
+![The machine plays against itself](docs/shots/calcsim-chess-cpc-2026.1-alpha.2-game.png)
 
-More pictures: [German](docs/shots/calcsim-chess-cpc-2026.1-alpha.1-de.png), [a mate](docs/shots/calcsim-chess-cpc-2026.1-alpha.1-mate.png), [loading](docs/shots/calcsim-chess-cpc-2026.1-alpha.1-loading.png).
+More pictures: [German](docs/shots/calcsim-chess-cpc-2026.1-alpha.2-de.png), [a mate](docs/shots/calcsim-chess-cpc-2026.1-alpha.2-mate.png), [loading](docs/shots/calcsim-chess-cpc-2026.1-alpha.2-loading.png).
 
 ## Run it
 
-It needs 128 KB, so a CPC 6128. It does not run on a 464 or 664 with 64 KB. Put the disk image `../images/calcsim-chess-cpc-2026.1-alpha.1.dsk` (data format) in drive A and type
+It needs 128 KB, so a CPC 6128. It does not run on a 464 or 664 with 64 KB. Put the disk image `../images/calcsim-chess-cpc-2026.1-alpha.2.dsk` (data format) in drive A and type
 
     RUN"CHESS"
 
 `RUN"README"` shows a short text in English, `RUN"LIES"` one in German; both are in `texts/` too.
+
+**From expansion ROMs.** The same program as four plain images of 16 KB, `../images/calcsim-chess-cpc-2026.1-alpha.2-1.rom` to `-4.rom`, for boards that hold upper ROMs. They
+start with
+
+    |CHESS
+
+- Number 1 brings the command, so it needs a number that the firmware looks at when it starts: 1 to 15 on a 6128, except 7, which the disk system has.
+- Numbers 2 to 4 may have any free number from 1 to 251, in any order: the program finds them by a mark. If one is missing or of another version, it says which.
+- The ROMs take no memory until `|CHESS` comes and leave the disk system alone. Like `RUN"`, `|CHESS` clears the program in memory. The 128 KB are needed too.
 
 | Key | What it does |
 |---|---|
@@ -27,6 +36,7 @@ It needs 128 KB, so a CPC 6128. It does not run on a 464 or 664 with 64 KB. Put 
 | S | the player's side: White, Black, both, none (the machine against itself) |
 | L | the longest time for a move: 5, 10, 30 or 60 seconds |
 | O | German or English |
+| Q, then Q | leave: the machine starts anew |
 
 Keys typed while it thinks are kept. A pawn on the last rank asks for the piece. The program knows mate, stalemate, the threefold repetition, the 50-move rule and too little
 material. A game has at most 400 half-moves.
@@ -45,8 +55,7 @@ Answers are welcome in this repository's [issues](https://github.com/Markus-Apfe
 
 - No saving and loading of games, no set-up of positions, no hints, no opening book.
 - Nothing is known about its strength: it has played no match.
-- Not run with other disk systems or memory boards.
-- A version as expansion ROMs is being prepared.
+- Not run with other disk systems, or on any board with ROMs or memory; the ROMs too were tried in emulation only.
 
 ## The engine and its network
 
@@ -74,7 +83,7 @@ interrupt does no more than count and look at the keyboard (5 to 7 % of the time
 
 ## Build it
 
-`sh build.sh` builds the engine, the program and the disk and compares the disk with `../images/SHA256SUMS` (sjasmplus 1.21.0, Python 3). `sh ../build.sh` runs the tests too.
+`sh build.sh` builds the engine, the program, the disk and the ROMs and compares them with `../images/SHA256SUMS` (sjasmplus 1.21.0, Python 3). `sh ../build.sh` runs the tests too.
 
 ## Licence
 
