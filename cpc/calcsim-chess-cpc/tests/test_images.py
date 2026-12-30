@@ -7,7 +7,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DISK = os.path.join(ROOT, "build", "calcsim-chess-cpc-2026.1-alpha.2.dsk")
+DISK = os.path.join(ROOT, "build", "calcsim-chess-cpc-2026.1-alpha.3.dsk")
 BINARIES = {"CHESS.BIN": 0x8100, "ENGINE.BIN": 0x0100, "NET1.BIN": 0x4000, "NET2.BIN": 0x4000, "CACHE.BIN": 0x4000}
 
 
@@ -79,7 +79,7 @@ class Roms(unittest.TestCase):
         def read(name):
             with open(os.path.join(ROOT, "build", name), "rb") as f:
                 return f.read()
-        cls.rom = [read(f"calcsim-chess-cpc-2026.1-alpha.2-{n}.rom") for n in (1, 2, 3, 4)]
+        cls.rom = [read(f"calcsim-chess-cpc-2026.1-alpha.3-{n}.rom") for n in (1, 2, 3, 4)]
         cls.engine, cls.net = read("ENGINE.BIN"), [read("NET1.BIN"), read("NET2.BIN")]
 
     def test_first(self):

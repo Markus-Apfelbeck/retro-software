@@ -188,6 +188,12 @@ CLRPOS: ld      hl,BRD
         djnz    .cp
         ld      a,0CCh
         ld      (EPSQ),a
+        IF FNGC
+        call    HCLR                    ; nothing of the last game: its history alone changed 26 moves of 200 (BC, DE too are clobbered here)
+        call    TTCLR
+        xor     a
+        ld      (TTGEN),a
+        ENDIF
         ret
 
 ;------------------------------------------------------------------------------

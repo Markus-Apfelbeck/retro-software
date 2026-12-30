@@ -942,6 +942,12 @@ PEQH    EQU 2
         IFNDEF FFSTK
         DEFINE FFSTK 0                  ; 1: the 128K's small stack and its cells in fast memory, behind the code (vars.asm)
         ENDIF
+        IFNDEF FNGC
+        DEFINE FNGC 0                   ; 1: a new game and a set-up start as after loading: history, table and age cleared (position.asm CLRPOS, calcsim #5660)
+        ENDIF
+        IFNDEF FBCO
+        DEFINE FBCO 0                   ; 1: bishops alone, all on squares of one colour, are a draw, however many and whose (api.asm INSUFB, calcsim #5664)
+        ENDIF
         IFNDEF FMFAR
         DEFINE FMFAR 0                  ; 1: mates count 20,000 less their distance, beyond any material (vars.asm MATEL, calcsim #5457)
         ENDIF

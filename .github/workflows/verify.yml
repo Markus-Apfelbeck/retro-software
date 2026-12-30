@@ -48,27 +48,32 @@ jobs:
         with:
           python-version: '3.13'
       - name: Pillow (msx, c64, c128, mz2500)
+        timeout-minutes: 10
         if: matrix.machine == 'msx' || matrix.machine == 'c64' || matrix.machine == 'c128' || matrix.machine == 'mz2500'
         run: python3 -m pip install --disable-pip-version-check 'pillow==11.1.0'
       - name: sjasmplus 1.21.0 (msx, xaver, zx, ace, cpc, t100, mz2500)
+        timeout-minutes: 10
         if: matrix.machine == 'msx' || matrix.machine == 'xaver' || matrix.machine == 'zx' || matrix.machine == 'ace' || matrix.machine == 'cpc' || matrix.machine == 't100' || matrix.machine == 'mz2500'
         run: |
           git clone --quiet --depth 1 --recurse-submodules --shallow-submodules --branch v1.21.0 https://github.com/z00m128/sjasmplus.git "$RUNNER_TEMP/sjasmplus"
           make -C "$RUNNER_TEMP/sjasmplus" -j"$(nproc)" > /dev/null
           echo "$RUNNER_TEMP/sjasmplus" >> "$GITHUB_PATH"
       - name: ACME and c1541 (c64, vc20, pet)
+        timeout-minutes: 10
         if: matrix.machine == 'c64' || matrix.machine == 'vc20' || matrix.machine == 'pet'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme vice > /dev/null
           acme --version | head -1
       - name: ACME (leo, c128, nes)
+        timeout-minutes: 10
         if: matrix.machine == 'leo' || matrix.machine == 'c128' || matrix.machine == 'nes'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme > /dev/null
           acme --version | head -1
       - name: GNU binutils and gcc for m68k (willi)
+        timeout-minutes: 10
         if: matrix.machine == 'willi'
         run: |
           sudo apt-get update -qq
@@ -78,12 +83,14 @@ jobs:
           cargo --version
           echo WILLI_REQUIRE_M68K=1 >> "$GITHUB_ENV"
       - name: the 32-bit C library (karl, simon)
+        timeout-minutes: 10
         if: matrix.machine == 'karl' || matrix.machine == 'simon'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-multilib > /dev/null
           cc --version | head -1
       - name: the Windows cross compiler (karl)
+        timeout-minutes: 10
         if: matrix.machine == 'karl'
         run: |
           sudo apt-get install -y -qq gcc-mingw-w64-i686 > /dev/null
@@ -114,6 +121,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: GNU binutils and gcc for m68k
+        timeout-minutes: 10
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev gcc-m68k-linux-gnu binutils-m68k-linux-gnu > /dev/null
@@ -131,6 +139,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: GNU binutils and gcc for m68k
+        timeout-minutes: 10
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends python3 gcc-m68k-linux-gnu binutils-m68k-linux-gnu > /dev/null
@@ -148,6 +157,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: mingw-w64 for i686
+        timeout-minutes: 10
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev gcc-mingw-w64-i686-win32 > /dev/null
