@@ -139,6 +139,22 @@ jobs:
       - name: build and compare
         run: FALCON_REQUIRE_SAME=1 sh falcon/build.sh
 
+  # The drivers for ReactOS, in the same Debian 13 for the same reason.
+  reactos:
+    name: reactos
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: mingw-w64 for i686
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev gcc-mingw-w64-i686-win32 > /dev/null
+          i686-w64-mingw32-gcc-win32 --version | head -1
+      - name: build and compare
+        run: REACTOS_REQUIRE_SAME=1 sh reactos/build.sh
+
   # Karl's Windows program on a Windows of today, which still runs 32-bit programs: the signatures and the UCI dialogue.
   # Windows NT 4.0 itself is not tested here.
   karl-windows:

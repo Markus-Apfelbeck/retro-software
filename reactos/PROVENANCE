@@ -1,0 +1,5 @@
+Drivers for ReactOS (29 Dec 2026), by the CalcSim project.
+new (GPL-2.0-or-later): millennium-opengl/src without functions.h, millennium-opengl/compat, cs4232/src, build.sh, cd.py and the documents. The code was written with the help of AI (Claude, by Anthropic).
+taken, unchanged: millennium-opengl/mesa from ReactOS 0.4.16, 113 files (NOTICE, section 2). millennium-opengl/src/functions.h lists names and their order from a header of ReactOS (NOTICE, section 3).
+written from: for the card, Matrox, "MGA-2064W Specification", 10470-MS-0300, February 1996, the "Special Internet Edition" in the archive of Bitsavers (https://www.bitsavers.org/components/matrox/_dataSheets/MGA-2064w_199602.pdf); for the sound chip, Crystal Semiconductor, "CS4232", data sheet DS145PP5; for the way the system calls a driver, the public headers named in NOTICE and the source of ReactOS 0.4.16. millennium-opengl/src/cut.c follows the rule by which Mesa gives a pixel to a triangle.
+not used: the source of any other driver for these chips, in ReactOS or elsewhere; sample code of Microsoft; Windows source code, none of which was opened for this work.
