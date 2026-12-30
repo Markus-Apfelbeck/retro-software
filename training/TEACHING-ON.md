@@ -92,8 +92,9 @@ is not at rest. It has been rounded, resized, perhaps moved by games, and a few 
 be put down to the new positions. The old rows of the Spectrums hold 2.1 per cent of search positions themselves.
 
 **On fresh openings no twin has played yet (as of 30 December 2026, morning).** So how much of the gain in the table belongs to the new positions is not known. From now on every final has the twin as
-its third side. The winner against the network that stands decides whether it passes. The winner against its twin, on the same fresh openings, tells whether new
-and old rows together did better than the old rows alone. It doesn't give the share of the new positions, because the twin sees each old row twice as often. What may be said in each case is written down before the first game.
+its third side. The winner against the network that stands decides whether it passes. The winner against its twin, on the same fresh openings, tells whether new and
+old rows together did better than the old rows alone. It doesn't give the share of the new positions, because the twin sees each old row twice as often.
+What may be said in each case is written down before the first game.
 
 **The twin may help or harm, even the first time.** It can't be guessed. What was seen, all of it in self-play on openings used before:
 
