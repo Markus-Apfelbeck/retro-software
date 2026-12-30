@@ -435,7 +435,10 @@ PSTRD1  EQU PSTPG1      ; (VTINIT reads the pages where they are)
 PSTRD3  EQU PSTPG3
         ENDIF
         IF FRING
-        IF N48Z
+        IFDEF KTRAM
+KT      EQU KTRAM       ; the Jupiter Ace, which has no such ROM: 768 free bytes, filled by ZINIT's own generator (macros.asm)
+        ASSERT  LOW KT = 0
+        ELSEIF N48Z
 KT      EQU 2C00h       ; the ROM's own bytes: with these three pages two moves of a man never give the same key
         ELSE
 KT      EQU RB + 3300h

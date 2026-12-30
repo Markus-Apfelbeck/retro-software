@@ -757,7 +757,12 @@ ZINIT:  ld      hl,5AC3h
         ld      de,0                    ; as many draws as the four tables took, so that ZCE4 stays as it is; the first 768 are KT
 .byte:  call    ZRND
         ld      l,a
-        IF !N48Z                        ; (N48Z: KT is the ROM's)
+        IFDEF KTRAM
+        DEFINE KTFILL 1
+        ELSE
+        DEFINE KTFILL !N48Z             ; (N48Z: KT is the ROM's)
+        ENDIF
+        IF KTFILL
         ld      a,d
         cp      3
         jr      nc,.next

@@ -1,0 +1,1880 @@
+;==============================================================================
+; game.asm - the game record, the levels, the commands: the Spectrum program's file of the same name (2027 RC3) with the 48K tape's options, without what
+; draws the board and the panel (screen.asm) (main loop side only:
+; nothing here runs in the IRQ, so these routines may use the variables freely)
+;==============================================================================
+
+;------------------------------------------------------------------------------
+; Squares. The engine speaks 0x88 (rank x 16 + file); the program keeps the
+; board as ENG_BOARD gives it, 64 bytes, a1 = 0, h8 = 63.
+;------------------------------------------------------------------------------
+; SQ64: A = 0x88 square -> 0-63. Clobbers B.
+SQ64:   ld      b,a
+        and     70h
+        rrca
+        ld      c,a                     ; (C clobbered too)
+        ld      a,b
+        and     7
+        or      c
+        ret
+; SQ88: A = 0-63 -> 0x88. Clobbers B.
+SQ88:   ld      b,a
+        and     38h
+        add     a,a
+        ld      c,a
+        ld      a,b
+        and     7
+        or      c
+        ret
+; SQTXT: A = 0-63 -> "e4" at DE, DE + 2. Clobbers AF.
+SQTXT:  push    af
+        and     7
+        add     a,'a'
+        ld      (de),a
+        inc     de
+        pop     af
+        rrca
+        rrca
+        rrca
+        and     7
+        add     a,'1'
+        ld      (de),a
+        inc     de
+        ret
+
+;------------------------------------------------------------------------------
+; SYNC - the program's copy of the position (ENG_BOARD) and the check mark
+; (ENG_STATE). Out: A = ENG_STATE's bits. Clobbers all registers.
+;------------------------------------------------------------------------------
+SYNC:   ld      de,UBUF
+        call    A_BOARD
+        call    A_STATE
+        push    af
+        ld      a,0FFh
+        ld      (CHKSQ),a
+        pop     af
+        push    af
+        and     ST_CHECK
+        jr      z,.s2
+        ld      a,(USTM)                ; the side to move's king (code 3 or 11)
+        or      3
+        ld      hl,UBRD
+        ld      b,64
+.s1:    cp      (hl)
+        jr      z,.s3
+        inc     hl
+        djnz    .s1
+        jr      .s2
+.s3:    ld      a,64
+        sub     b
+        ld      (CHKSQ),a
+.s2:    pop     af
+        ret
+
+;------------------------------------------------------------------------------
+; The board on the screen
+;------------------------------------------------------------------------------
+; NUM3: HL (0-999) as three characters, right-aligned, at DE. Clobbers AF, BC, HL.
+NUM3:   ld      bc,100
+        call    .dig
+        ld      bc,10
+        call    .dig
+        ld      a,l
+        add     a,'0'
+        ld      (de),a
+        inc     de
+        xor     a                       ; (reset for the next number)
+        ld      (NUMLZ),a
+        ret
+.dig:   xor     a
+.d1:    or      a
+        sbc     hl,bc
+        jr      c,.d2
+        inc     a
+        jr      .d1
+.d2:    add     hl,bc
+        ld      c,a
+        ld      a,(NUMLZ)
+        or      c
+        ld      (NUMLZ),a
+        ld      a,c
+        jr      nz,.d3
+        ld      a,' ' - '0'             ; a leading zero is a space
+.d3:    add     a,'0'
+        ld      (de),a
+        inc     de
+        ret
+
+; STRCPY: HL -> DE up to the 0 (not copied). Clobbers AF; HL, DE after.
+STRCPY: ld      a,(hl)
+        or      a
+        ret     z
+        ld      (de),a
+        inc     hl
+        inc     de
+        jr      STRCPY
+
+;------------------------------------------------------------------------------
+; The record. A ply is 3 bytes at MREC + 3 x ply:
+;   from | 80h when it captures,  to | 80h check | 08h mate,
+;   bits 0-2 the promotion piece (0 none), 3-5 the piece moved, bit 6 castling.
+; The panel shows a move as its two squares (screen.asm MV4).
+;------------------------------------------------------------------------------
+; RECAD: HL = ply -> HL = its record: page 50h + ply / 74, byte 20h + 3 x (ply mod 74) (main.asm: the record
+; lives in the hidden screen rows, 224 bytes a pixel line). Clobbers AF, DE.
+RECAD:  ld      de,RECPP
+        ld      a,HIGH MREC
+.r1:    or      a
+        sbc     hl,de
+        jr      c,.r2
+        inc     a
+        jr      .r1
+.r2:    add     hl,de                   ; L = ply mod 74, A = the page
+        ld      d,a
+        ld      a,l
+        add     a,a
+        add     a,l                     ; x 3 (at most 219)
+        add     a,LOW MREC
+        ld      e,a
+        ex      de,hl
+        ret
+
+PLAYMV: ld      a,b
+        ld      (MVF),a
+        ld      a,c
+        ld      (MVT),a
+        ld      a,d
+        ld      (MVP),a
+        ld      a,b                     ; the piece and the victim from the program's copy
+        call    SQ64
+        ld      hl,UBRD
+        call    ADDA
+        ld      a,(hl)
+        and     7
+        ld      (MVPC),a                ; the piece's type
+        ld      a,(MVT)
+        call    SQ64
+        ld      hl,UBRD
+        call    ADDA
+        ld      a,(hl)
+        ld      (MVCAP),a               ; the victim (0: none, unless e.p.)
+        ld      a,(MVF)
+        ld      b,a
+        ld      a,(MVT)
+        ld      c,a
+        ld      a,(MVP)
+        ld      d,a
+        call    A_PLAY
+        ret     c                       ; refused: illegal
+        ld      a,0FFh                  ; the hint is spent
+        ld      (HINTMV),a
+        ld      a,(MVPC)                ; the record: captures (e.p.: a pawn changing file onto an empty
+        cp      1                       ; square), castling (a king moving two files), promotions (a
+        ld      a,(MVF)                 ; pawn reaching the last rank: the queen when none was asked)
+        ld      b,a
+        ld      a,(MVT)
+        ld      c,a
+        ld      e,0                     ; E = the info byte
+        jr      nz,.r2
+        ld      a,b                     ; pawn
+        xor     c
+        and     7
+        jr      z,.r1
+        ld      a,80h                   ; changed file: a capture
+        ld      (MVCAP),a
+.r1:    ld      a,c
+        and     70h
+        jr      z,.pr
+        cp      70h
+        jr      nz,.r3
+.pr:    ld      a,(MVP)
+        or      a
+        jr      nz,.pr1
+        ld      a,7
+.pr1:   ld      e,a
+        jr      .r3
+.r2:    ld      a,(MVPC)                ; king: castling
+        cp      3
+        jr      nz,.r3
+        ld      a,b
+        sub     c
+        jr      nc,.r21
+        neg
+.r21:   cp      2
+        jr      nz,.r3
+        set     6,e
+.r3:    ld      a,(MVPC)
+        add     a,a
+        add     a,a
+        add     a,a
+        or      e
+        ld      (MVI),a
+        ld      a,(MVCAP)
+        or      a
+        jr      z,.r4
+        set     7,b
+.r4:    ld      (MVREC),bc              ; from (| 80h), to
+        ld      hl,(NPL)
+        call    RECAD
+        ld      bc,(MVREC)
+        ld      (hl),b
+        inc     hl
+        ld      (hl),c
+        inc     hl
+        ld      a,(MVI)
+        ld      (hl),a
+        push    hl
+        ld      hl,(NPL)
+        inc     hl
+        ld      (NPL),hl
+        ld      a,(REPLAY)
+        or      a
+        jr      nz,.r5
+        ld      (NMAX),hl
+.r5:    call    SYNC                    ; the position and its state
+        ld      (MVSTATE),a
+        pop     hl
+        dec     hl                      ; the check and mate marks on 'to'
+        and     ST_CHECK
+        jr      z,.r6
+        set     7,(hl)
+.r6:    ld      a,(MVSTATE)
+        and     ST_MATE
+        jr      z,.r7
+        set     3,(hl)
+.r7:
+        ld      a,(MVF)                 ; the last move's squares
+        and     77h
+        call    SQ64
+        ld      (LASTFR),a
+        ld      a,(MVT)
+        call    SQ64
+        ld      (LASTTO),a
+        call    TCADD                   ; a tournament control's next period
+        call    ENDTEST                 ; OVER from MVSTATE, the record's length
+        call    CLKSET
+        call    DRAWBRD
+        call    DRAWPAN
+        or      a
+        ret
+
+; ADDA: HL += A. Clobbers AF.
+ADDA:   add     a,l
+        ld      l,a
+        ret     nc
+        inc     h
+        ret
+
+; ENDTEST: OVER from ENG_STATE's bits (MVSTATE), in python-chess's order (mate, stalemate,
+; insufficient material, threefold, fifty moves), then the record's length. Clobbers AF, HL.
+ENDTEST:
+        ld      a,(MVSTATE)
+        ld      l,E_MATE
+        bit     1,a
+        jr      nz,.e1
+        ld      l,E_STALE
+        bit     2,a
+        jr      nz,.e1
+        ld      l,E_INSUF
+        bit     5,a
+        jr      nz,.e1
+        ld      l,E_REP
+        bit     4,a
+        jr      nz,.e1
+        ld      l,E_FIFTY
+        bit     3,a
+        jr      nz,.e1
+        push    de
+        ld      hl,(NPL)
+        ld      de,MAXPL
+        or      a
+        sbc     hl,de
+        pop     de
+        ld      l,E_LIMIT
+        jr      nc,.e1
+        ld      l,0
+.e1:    ld      a,l
+        ld      (OVER),a
+        ret
+
+; CLKSET: the clock of the side to move runs (none once the game is over). Clobbers AF.
+CLKSET: ld      a,(OVER)
+        or      a
+        ld      a,0FFh
+        jr      nz,.c1
+        ld      a,(USTM)
+.c1:    ld      (RUNSIDE),a
+        ret
+
+;------------------------------------------------------------------------------
+; The levels: Quirkafleeg ZX's eleven time controls, in its order (T steps
+; through them). Xaver has no average-time manager: an "AVG" level is a limit
+; of that many seconds a move (its mean is a little below it); INFIN thinks
+; until SPACE; 40/2H and 40/1H give each side 2 or 1 hours for every 40 moves;
+; G/60, G/10, G/5 a whole game in 60, 10 or 5 minutes. A move's budget under a
+; countdown is the time left over the moves to the control plus one (40/x), or
+; over 30 (G/x), at least one second.
+;------------------------------------------------------------------------------
+; CAPK: 0: off; else the ticks a move costs beside its search (AVL)
+        IFNDEF CAPK
+        DEFINE CAPK 0
+        ENDIF
+; LEVQ: 0: an AVG level's average is seconds x 51 3/4 ticks; else seconds x (50 + LEVQ / 4), and the account of the cap keeps to the match's seconds (AVL)
+        IFNDEF STLO                     ; a decided game: two searched values in a row of -STLO or less, or of STHI or more (centipawns)
+        DEFINE STLO 500
+        ENDIF
+        IFNDEF STHI
+        DEFINE STHI 700
+        ENDIF
+; LEVP: 0: as above; else 950 to 1030 in steps of 5: an AVG level's average is seconds x LEVP / 20 ticks; the cap's account goes with it (AVL)
+; SLK0: so many ticks the slack ASLK starts below zero. The first searched move may take ASLK + L - 12 ticks and what passes before the last look at
+; the clock is seen; without a start below zero a game of one or two searched moves could stand above the cap. 0: as released.
+; GCLK 1: the levels by the game keep time for every move the record can still take (GBUDG); 0: as released
+        IFNDEF GSPARE
+        DEFINE GSPARE 40                ; half-moves of 5/16 s
+        ENDIF
+        IFNDEF GFLOOR
+        DEFINE GFLOOR 2                 ; ticks (1/50 s)
+        ENDIF
+L_SECS    EQU 0
+L_INF     EQU 1
+L_TOURN   EQU 2
+L_GAME    EQU 3
+LEVTAB: DB      "AVG10", L_SECS : DW 10
+        DB      "AVG30", L_SECS : DW 30
+        DB      "AVG60", L_SECS : DW 60
+        DB      "AVG3M", L_SECS : DW 180
+        DB      "INFIN", L_INF : DW 0
+        DB      "40/2H", L_TOURN : DW 7200
+        DB      "40/1H", L_TOURN : DW 3600
+        DB      "G/60 ", L_GAME : DW 3600
+        DB      "G/10 ", L_GAME : DW 600
+        DB      "G/5  ", L_GAME : DW 300
+        DB      "AVG5S", L_SECS : DW 5
+NLEV    EQU     11
+
+; LEVREC: HL = the level's record (name 5, type, seconds). Clobbers AF, DE.
+LEVREC: ld      a,(LEVEL)
+        ld      l,a
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      de,LEVTAB
+        add     hl,de
+        ret
+LEVNAME EQU     LEVREC
+; LEVTYPE: A = the type, HL = the seconds. Clobbers DE.
+LEVTYPE:
+        call    LEVREC
+        ld      de,5
+        add     hl,de
+        ld      a,(hl)
+        inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        ex      de,hl
+        ret
+
+; RESETCLK: both clocks to 0:00:00, or to a countdown's time; the average manager's accounts emptied.
+; Clobbers AF, DE, HL.
+RESETCLK:
+        ld      hl,0
+        ld      (BANK),hl
+        ld      (ASLK),hl
+        ld      (STATE),hl
+        call    LEVTYPE
+        cp      L_TOURN
+        jr      nc,.r1
+        ld      hl,0
+        xor     a
+        jr      .r2
+.r1:    ld      a,1
+.r2:    di
+        ld      (COUNTD),a
+        ld      (CLKW),hl
+        ld      (CLKB),hl
+        xor     a
+        ld      (FRW),a
+        ld      (FRB),a
+        dec     a
+        ld      (FLAGF),a
+        ei
+        ret
+
+; TCADD: after a move under 40/x, the mover's 40th, 80th ... move adds the period. Clobbers AF, DE, HL.
+TCADD:  call    LEVTYPE
+        cp      L_TOURN
+        ret     nz
+        push    hl
+        ld      hl,(NPL)                ; the mover's moves: (NPL + 1 - (Black began, mover White ...)) / 2,
+        ld      a,(STARTST)             ; i.e. (NPL + (mover is the starter ? 1 : 0)) / 2
+        ld      e,a
+        ld      a,(USTM)                ; (USTM is the side to move now: the mover is the other)
+        xor     8
+        cp      e
+        jr      nz,.t1
+        inc     hl
+.t1:    srl     h
+        rr      l
+        ld      e,40
+        call    MOD8                    ; A = HL mod 40
+        pop     hl
+        or      a
+        ret     nz
+        ld      a,(USTM)
+        xor     8
+        ld      de,CLKW
+        jr      z,.t2
+        ld      de,CLKB
+.t2:    di
+        ex      de,hl
+        ld      a,(hl)
+        add     a,e
+        ld      (hl),a
+        inc     hl
+        ld      a,(hl)
+        adc     a,d
+        ld      (hl),a
+        ei
+        ret
+; MOD8: A = HL mod E (E < 128). Clobbers HL, D.
+MOD8:   ld      d,0
+.m1:    or      a
+        sbc     hl,de
+        jr      nc,.m1
+        add     hl,de
+        ld      a,l
+        ret
+
+; GBUDG: HL = the seconds left in a level by the game: HL = the engine's ticks, A = 0. A search ends some ticks after its
+; limit, and a floor of one second a move ran out of time in long games. A move of the least time costs
+; .3 s on the clock beside its search, and the search ends its first iteration, so 5/8 s is kept back for every move that the
+; record (MAXPL half-moves) can still take, and 12.5 s more (GSPARE half-moves). The first ply is always finished, up to 256
+; ticks past the limit: such a move takes 5.6 s, and two of them fit in, beside the 1 to 2 s that short moves lose.
+; A move gets GFLOOR ticks and 1/31 of what is free:
+; ticks = 13/8 x (left - 5/16 (MAXPL + GSPARE - NPL)) + GFLOOR, at most 5,700. Clobbers BC, DE.
+GBUDG:  ex      de,hl
+        ld      hl,MAXPL + GSPARE
+        ld      bc,(NPL)
+        or      a
+        sbc     hl,bc
+        ld      b,h
+        ld      c,l
+        add     hl,hl
+        add     hl,hl
+        add     hl,bc
+        ld      b,4
+        call    SRHL                    ; the seconds kept back: 5/16 a half-move
+        ex      de,hl
+        or      a
+        sbc     hl,de
+        jr      nc,.g1
+        ld      hl,0                    ; nothing free: the floor alone
+.g1:    ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,de
+        add     hl,hl
+        add     hl,hl
+        add     hl,de                   ; x 13
+        ld      b,3
+        call    SRHL
+        ld      de,GFLOOR
+        add     hl,de
+        xor     a
+        ret
+; SRHL: HL shifted right B times
+SRHL:   srl     h
+        rr      l
+        djnz    SRHL
+        ret
+; BUDGET: HL = the engine's ticks for this move, A = ENG_THINK's flags. Clobbers all registers.
+BUDGET: call    LEVTYPE
+        cp      L_INF
+        jr      nz,.b1
+        ld      a,1                     ; infinite: until SPACE
+        ret
+.b1:    or      a
+        jr      nz,.b1t
+        call    AVGA                    ; an AVG level: its average in ticks, to the manager
+        jp      AVGLIM
+.b1t:
+        push    af
+        ld      a,(ENGSIDE)             ; the time left on the engine's clock
+        or      a
+        ld      hl,(CLKW)
+        jr      z,.b2
+        ld      hl,(CLKB)
+.b2:    pop     af
+        cp      L_GAME
+        jr      z,GBUDG
+        push    hl                      ; 40/x: over the moves to the control + 1
+        ld      hl,(NPL)
+        srl     h
+        rr      l                       ; the engine's moves made (it is to move: NPL / 2 whoever began)
+        ld      e,40
+        call    MOD8
+        ld      e,a
+        ld      a,41
+        sub     e
+        ld      e,a
+        pop     hl
+.b4:    ld      d,0                     ; HL = HL / E
+        ld      bc,0
+.b5:    or      a
+        sbc     hl,de
+        jr      c,.b6
+        inc     bc
+        jr      .b5
+.b6:    ld      h,b
+        ld      l,c
+        ld      a,h                     ; at least 1 s, at most 1,300 s (ticks fit 16 bits)
+        or      l
+        jr      nz,.b7
+        inc     hl
+.b7:    ld      de,1300
+        or      a
+        sbc     hl,de
+        add     hl,de
+        jr      c,.secs
+        ex      de,hl
+.secs:
+; SECS50: HL = seconds x 50 (ticks), A = 0. Clobbers BC, DE.
+SECS50: add     hl,hl                   ; ticks = seconds x 50 = x 2 + x 16 + x 32
+        ld      b,h
+        ld      c,l                     ; BC = x 2
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl                   ; x 16
+        push    hl
+        add     hl,hl                   ; x 32
+        pop     de
+        add     hl,de                   ; x 48
+        add     hl,bc                   ; x 50
+        xor     a
+        ret
+
+;------------------------------------------------------------------------------
+; The average-time manager of the AVG levels (2026.2): the rule of CalcSim Chess C64's average manager (LEO V's
+; FAVG), so that an AVG level is an average, as Quirkafleeg's are. A bank
+; (BANK) gathers the time the moves save against the average (A ticks, 50 a second) and lends it back an eighth at
+; a time: the soft limit S = A + BANK / 8, held to 3/8 A .. 13/8 A, is where the engine stops between iterations
+; (half of it when the iteration's move and score are stable: the engine's FSOFT); the hard limit, which aborts an
+; iteration, is min(2 A, 9/4 S, ASLK + L - 12) and at least 1, where the slack ASLK + L (L = A + A/16) bounds the
+; time a move may take beyond what earlier moves left. The checks: self-play on the 48K model.
+; AVGLIM: HL = A (ticks) -> HL = the hard limit, BC = the soft limit, A = ENG_THINK's flags (4: the soft stop).
+; Clobbers DE.
+AVGLIM: ld      (AVT),hl
+        ld      de,(BANK)
+        ld      b,3
+.a0:    sra     d
+        rr      e
+        djnz    .a0
+        add     hl,de                   ; S = A + BANK / 8 (signed)
+        push    hl
+        call    QUART                   ; 3/8 A = A/4 + A/8
+        ld      d,h
+        ld      e,l
+        srl     h
+        rr      l
+        add     hl,de
+        ex      de,hl                   ; DE = the low bound
+        pop     hl
+        call    SLT
+        jr      nc,.a1
+        ex      de,hl                   ; S below it: S = 3/8 A
+.a1:    push    hl
+        ld      hl,(AVT)                ; 13/8 A = A + A/2 + A/8
+        ld      d,h
+        ld      e,l
+        call    HALF
+        add     hl,de
+        call    HALF2
+        add     hl,de
+        ex      de,hl                   ; DE = the high bound
+        pop     hl
+        call    SLT
+        jr      c,.a2
+        ex      de,hl                   ; S above it: S = 13/8 A
+.a2:    xor     a
+        ld      (STATE + 1),a           ; (not 0: this move is shortened, AVGAFT)
+        ld      a,(STATE)               ; a decided game, two moves long: S = A/4
+        and     0Fh
+        cp      5
+        jr      z,.a5
+        cp      10
+        jr      nz,.a6
+.a5:    ld      a,(EPCN + 1)            ; and a pawn on the board: without one the lone king is not driven home in a quarter of the time
+        ld      d,a
+        ld      a,(EPCN + 9)
+        or      d
+        jr      z,.a6
+        ld      (STATE + 1),a
+        call    QUART
+.a6:
+        ld      b,h
+        ld      c,l                     ; BC = S
+        add     hl,hl                   ; 9/4 S = 2 S + S/4
+        ld      d,b
+        ld      e,c
+        call    HALF2
+        add     hl,de
+        ex      de,hl
+        ld      hl,(AVT)                ; min(2 A, 9/4 S)
+        add     hl,hl
+        call    UMIN
+        push    hl
+        call    AVL                     ; DE = L
+        ld      hl,(ASLK)
+        add     hl,de
+        ld      de,12
+        or      a
+        sbc     hl,de                   ; ASLK + L - 12
+        jp      p,.a3
+        ld      hl,36                   ; (as the rule: below zero, 36 ticks)
+.a3:    ex      de,hl
+        pop     hl
+        call    UMIN
+        ld      a,h
+        or      l
+        jr      nz,.a4
+        inc     hl
+.a4:    ld      a,4
+        ret
+; ACCADD: HL = min(HL + DE - the move's ticks, 16383), signed (the low bound cannot be crossed: a hard limit is below A there). Clobbers AF, DE.
+ACCADD: add     hl,de
+        ld      de,(RESB + R_TICKS)
+        or      a
+        sbc     hl,de
+        ld      de,16383
+        call    SLT
+        ret     c
+        ex      de,hl
+        ret
+; AVGAFT: after a searched move (RESB's kind 0) of an AVG level: BANK += A - used (held to -16384 .. 16383),
+; ASLK = min(ASLK + L - used, 16383). Clobbers AF, DE, HL.
+AVGAFT: call    LEVTYPE
+        or      a
+        ret     nz                      ; not an AVG level
+        ld      a,(RESB + R_KIND)
+        or      a
+        ret     nz                      ; a book or only move: no accounts
+        ld      a,(STATE + 1)           ; a shortened move gives nothing to the accounts: its time came back as moves of twice the average
+        or      a
+        jr      nz,JUDGE
+        call    AVGA
+        ld      (AVT),hl
+        ex      de,hl
+        ld      hl,(BANK)
+        call    ACCADD
+        ld      (BANK),hl
+        call    AVL
+        ld      hl,(ASLK)
+        call    ACCADD
+        ld      (ASLK),hl
+; The state of the game. After two searched moves in a row whose own value is -500 centipawns or less, or 700 or more, the
+; soft limit is a quarter of the average (AVGLIM) while a pawn is on the board, until a value lies between; the average is 3.5 % larger for it (AVGA).
+; The rule is that of CalcSim Chess C64; the two numbers come from games of the engine's C model.
+; JUDGE (AVGAFT runs into it): STATE's low bits = the last two values, two bits each: 1 won, 2 lost, 0 between. Clobbers AF, DE, HL.
+JUDGE:  ld      hl,(RESB + R_SCORE)     ; the engine's view, biased by 8000h
+        ld      de,8000h + STHI
+        xor     a
+        sbc     hl,de
+        jr      nc,.won
+        ld      de,STHI + STLO - 1
+        add     hl,de                   ; CY: above -STLO
+        jr      c,.set
+        inc     a
+.won:   inc     a
+.set:   ld      hl,STATE
+        sla     (hl)
+        sla     (hl)
+        or      (hl)
+        ld      (hl),a
+        ret
+; QUART: HL = A/4 (A in AVT). Clobbers F.
+QUART:  ld      hl,(AVT)
+        srl     h
+        rr      l
+        srl     h
+        rr      l
+        ret
+; HALF2: DE = DE / 4; HALF: DE = DE / 2. Clobber F.
+HALF2:  call    HALF
+HALF:   srl     d
+        rr      e
+        ret
+; AVGA: HL = seconds -> HL = the average in ticks, seconds x 51 3/4; A = 0. Clobbers BC, DE.
+AVGA:   push    hl
+        call    SECS50
+        pop     de
+        add     hl,de
+        add     hl,de
+        srl     e                       ; (no AVG level is above 255 seconds)
+        srl     e
+        sbc     hl,de
+        ret
+; AVL: DE = L (A in AVT), the time a move adds to what the later ones may take: A + A/16; with CAPK, 35/32 A - CAPK. No game's mean may pass 17/15 of
+; the level on the match clock, and that clock also counts what lies outside the search, CAPK ticks a move as measured. Clobbers AF.
+AVL:    push    hl
+        ld      hl,(AVT)
+        ld      d,h
+        ld      e,l
+        call    HALF2
+        call    HALF2
+        add     hl,de
+        IF CAPK
+        srl     d
+        rr      e
+        add     hl,de                   ; A + A/16 + A/32: the cap, 17/15 of the level's seconds
+        ENDIF
+        IF CAPK
+        ld      de,-CAPK
+        add     hl,de                   ; less what a move costs beside its search
+        ENDIF
+        ex      de,hl
+        pop     hl
+        ret
+; SLT: CY = HL < DE, signed. Clobbers AF.
+SLT:    ld      a,h
+        xor     d
+        jp      m,.s1                   ; signs differ: HL is the smaller when it is negative
+        push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret
+.s1:    ld      a,h
+        rla
+        ret
+; UMIN: HL = min(HL, DE), unsigned. Clobbers AF.
+UMIN:   push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret     c
+        ex      de,hl
+        ret
+
+;------------------------------------------------------------------------------
+; COMPMV - the engine's move
+;------------------------------------------------------------------------------
+COMPMV: call    KFLUSH
+        ld      hl,T_THINK
+        call    SETSTAT
+        call    BUDGET
+        ld      de,0                    ; no node budget
+        push    af
+        call    THON
+        pop     af
+        call    A_THINK                 ; HL = the result block
+        call    THOFF
+        jp      nc,BREAK                ; q or n: the move isn't played
+        ld      de,RESB
+        ld      bc,R_PV + 6
+        ldir
+        call    AVGAFT                  ; the average manager's accounts
+        ld      a,' '
+        ld      (SCREEN + (STATROW + 1) * 32 + 31),a ; the spinner off
+        ld      a,(FLAGF)               ; its flag fell during the search: lost on time
+        ld      hl,ENGSIDE
+        cp      (hl)
+        jr      nz,.c1
+        ld      a,E_TIME
+        ld      (OVER),a
+        call    CLKSET
+        jp      SHOWSTAT
+.c1:    ld      a,(RESB + R_BEST)
+        ld      b,a
+        ld      a,(RESB + R_BEST + 1)
+        ld      c,a
+        ld      a,(RESB + R_BEST + 2)
+        and     7
+        ld      d,a
+        xor     a
+        ld      (REPLAY),a
+        call    PLAYMV
+        jp      SHOWSTAT
+
+;------------------------------------------------------------------------------
+; Keys while the engine thinks. SPACE stops the search, and the move found so far is played. q or n with ENTER stop it as well, but nothing is played:
+; n begins a new game, q leaves the game as it stands with the engine to move, and it begins its move again after 16384 CALL. Every other key waits in the
+; queue until the move is made; it is shown behind MOVE: at once.
+;------------------------------------------------------------------------------
+; THON: a search begins. Clobbers AF
+THON:   xor     a
+        ld      (BRK),a
+        ld      (TLEN),a
+        inc     a
+        ld      (THINKF),a
+        ret
+; THOFF: it has ended. NC: by q or n. Keeps HL, clobbers AF
+THOFF:  xor     a
+        ld      (THINKF),a
+        ld      a,(BRK)
+        cp      ' ' + 1                 ; (0 nothing, 20h SPACE)
+        ret
+BREAK:  call    KFLUSH
+        ld      a,(BRK)
+        cp      'n'
+        jp      z,NEWGAME
+        jp      CMD_Q
+
+; The shifts. SHIFT makes 0 DELETE and 5-8 the arrows as the Ace has them, SYMBOL SHIFT makes C the question mark; nobody presses two keys in the same
+; instant. So these six keys wait up to two pictures for a shift; every other key is taken at once. All from the IRQ; they keep DE.
+; KEYNEW: A = the key whose contact has just closed, as it is without a shift
+KEYNEW: push    af
+        ld      hl,PEND                 ; one that still waits comes first
+        ld      a,(hl)
+        or      a
+        jr      z,.k1
+        ld      (hl),0
+        call    KTAKE
+.k1:    pop     af
+        call    SHIFTS
+        jr      c,KTAKE
+        cp      'c'
+        jr      z,.wait
+        cp      '0'
+        jr      z,.wait
+        cp      '5'
+        jr      c,KTAKE
+        cp      '9'
+        jr      nc,KTAKE
+.wait:  ld      (PEND),a
+        ld      a,2
+        ld      (PCNT),a
+        ret
+; KTAKE: A = a key as it counts (0: none)
+KTAKE:  or      a
+        ret     z
+        ld      (KLAST),a
+        jp      KPUT
+; KPTICK: once a picture, before the keys are read
+KPTICK: ld      a,(PEND)
+        or      a
+        ret     z
+        call    SHIFTS
+        jr      c,.now
+        ld      hl,PCNT
+        dec     (hl)
+        ret     nz
+.now:   ld      hl,PEND
+        ld      (hl),0
+        jr      KTAKE
+; SHIFTS: A = a key -> CY and A = what it is with the shift that is down (0: nothing), or NC, A as it was: no shift. Clobbers BC, HL
+SHIFTS: ld      c,a
+        ld      a,0FEh
+        in      a,(0FEh)
+        ld      b,a
+        bit     1,b
+        jr      nz,.shift
+        ld      a,c
+        cp      'c'
+        ld      a,'?'
+        scf
+        ret     z
+        xor     a
+        scf
+        ret
+.shift: bit     0,b
+        ld      a,c
+        jr      z,.down
+        or      a
+        ret
+.down:  sub     '0'
+        cp      9
+        jr      nc,.upper
+        ld      hl,SHIFTED
+        call    ADDA
+        ld      a,(hl)
+        scf
+        ret
+.upper: ld      a,c
+        cp      'a'
+        ccf
+        ret     nc
+        sub     20h
+        scf
+        ret
+SHIFTED: DB     K_DEL, "1234", K_LEFT, K_UP, K_DOWN, K_RIGHT
+
+; THTICK: from the IRQ, once a picture of a search. An engine that is only just beginning may clear its flag again: so it is told every time
+THTICK: ld      a,(BRK)
+        or      a
+        call    nz,A_ABORT
+        jp      SPIN
+
+; THKEY: from the IRQ, A = a key in a search. Keeps DE
+THKEY:  cp      ' '
+        jr      z,.stop
+        ld      c,a
+        ld      a,(KQT)                 ; a full queue: the key is lost, and not shown
+        inc     a
+        and     7
+        ld      hl,KQH
+        cp      (hl)
+        ret     z
+        ld      a,c
+        cp      K_ENTER
+        jr      nz,.char
+        ld      a,(TLEN)
+        dec     a
+        ld      (TLEN),a                ; (0, or below)
+        jr      nz,.line
+        ld      a,(TCH)
+        cp      'q'
+        jr      z,.stop
+        cp      'n'
+        jr      z,.stop
+.line:  xor     a
+        ld      (TLEN),a
+        ld      a,c
+        jp      KPUTQ
+.stop:  ld      (BRK),a
+        ret
+.char:  cp      'A'                     ; upper case as lower case
+        jr      c,.c1
+        cp      'Z' + 1
+        jr      nc,.c1
+        add     a,20h
+.c1:    ld      c,a
+        ld      hl,SCREEN + INROW * 32 + BRDCOL + 6 ; behind "MOVE: "
+        ld      a,(TLEN)
+        ld      b,a
+        ld      a,c
+        cp      K_DEL
+        jr      z,.del
+        cp      '0'
+        jr      z,.del
+        cp      ' '
+        jr      c,.queue                ; the arrows
+        ld      a,b
+        cp      6
+        jr      nc,.queue
+        or      a
+        jr      nz,.show
+        ld      a,c
+        ld      (TCH),a
+        push    hl                      ; the field cleared
+        ld      a,7
+.clear: ld      (hl),' '
+        inc     hl
+        dec     a
+        jr      nz,.clear
+        pop     hl
+        xor     a
+.show:  call    ADDA
+        ld      a,b
+        inc     a
+        ld      (TLEN),a
+        ld      a,c
+        call    PRCH
+        jr      .queue
+.del:   ld      a,b
+        or      a
+        jr      z,.queue
+        dec     a
+        ld      (TLEN),a
+        call    ADDA
+        ld      (hl),' '
+        ld      a,(KQT)                 ; the character it takes away leaves the queue again, unless an arrow came between
+        dec     a
+        and     7
+        ld      b,a
+        ld      hl,KQ
+        call    ADDA
+        ld      a,(hl)
+        cp      ' '
+        jr      c,.queue
+        ld      a,b
+        ld      (KQT),a
+        ret
+.queue: ld      a,c
+        jp      KPUTQ
+
+; SHOWSTAT: the state of the game in words. Clobbers all registers.
+SHOWSTAT:
+        ld      a,(EDITF)               ; (the set-up, also after the end of a game)
+        or      a
+        ld      hl,T_EDITST
+        jp      nz,SETSTAT
+        ld      a,(OVER)
+        or      a
+        jr      z,.s1
+        ld      hl,ENDTXT - 2           ; "Checkmate 1-0" etc.
+        add     a,a
+        call    ADDA
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        ex      de,hl
+        ld      de,MSGBUF
+        call    STRCPY
+        ld      a,"|"                   ; the score on line 2: mate and time decide, the rest draw
+        ld      (de),a
+        inc     de
+        ld      a,(OVER)
+        ld      hl,T_DRAW
+        cp      E_MATE
+        jr      z,.win
+        cp      E_TIME
+        jr      nz,.s0
+        ld      a,(FLAGF)               ; the flag's side lost
+        xor     8
+        jr      .w0
+.win:   ld      a,(USTM)                ; the side to move is mated
+        xor     8
+.w0:    ld      hl,T_10
+        or      a
+        jr      z,.s0
+        ld      hl,T_01
+.s0:    call    STRCPY
+        xor     a
+        ld      (de),a
+        ld      hl,MSGBUF
+        jp      SETSTAT
+.s1:    ld      a,(TWOPL)
+        or      a
+        jr      z,.s2
+        ld      hl,T_WMOVE
+        ld      a,(USTM)
+        or      a
+        jr      z,.s3
+        ld      hl,T_BMOVE
+        jr      .s3
+.s2:    ld      hl,T_YOURMV
+.s3:    ld      de,MSGBUF
+        push    hl
+        ld      a,(CHKSQ)
+        cp      64
+        ld      hl,T_CHECK              ; "CHECK!|" before it
+        call    c,STRCPY
+        pop     hl
+        call    STRCPY
+        xor     a
+        ld      (de),a
+        ld      hl,MSGBUF
+        jp      SETSTAT
+
+NEWGAME:
+        call    A_NEW
+        xor     a
+        ld      (STARTST),a             ; (two players stay two)
+        ld      (FLIP),a
+        ld      (OVER),a
+        ld      (EDITF),a
+        ld      (INLEN),a
+        ld      h,a
+        ld      l,a
+        ld      (NPL),hl
+        ld      (NMAX),hl
+        ld      (STFEN),a               ; from the first position
+        inc     a
+        ld      (CLKON),a               ; the clocks run, whatever C said in the last game
+        ld      a,8
+        ld      (ENGSIDE),a
+        call    MARKSOFF
+        ld      a,12                    ; the cursor on e2
+        ld      (CURSQ),a
+        call    RESETCLK
+        call    SYNC
+        call    CLKSET
+        jp      REDRAW
+
+; MARKSOFF: no last move, cursor, taken square or hint. Clobbers AF.
+MARKSOFF:
+        ld      a,0FFh
+        ld      (LASTFR),a
+        ld      (LASTTO),a
+        ld      (CURSQ),a
+        ld      (SELSQ),a
+        ld      (HINTMV),a
+        ret
+
+;------------------------------------------------------------------------------
+; MAINLP - the engine moves when it is its turn; otherwise a key is handled
+;------------------------------------------------------------------------------
+MAINLP: ld      a,(OVER)
+        ld      hl,EDITF
+        or      (hl)
+        ld      hl,TWOPL
+        or      (hl)
+        jr      nz,.h
+        ld      a,(USTM)
+        ld      hl,ENGSIDE
+        cp      (hl)
+        jr      nz,.h
+        call    COMPMV
+        jr      MAINLP
+.h:     call    WAITKEY
+        call    HANDLE
+        call    DRAWIN                  ; "MOVE:" follows cursor and square taken
+        jr      MAINLP
+
+; WAITKEY: A = a key, or 0 when a clock's flag has fallen in the game (handled once)
+WAITKEY:
+        ld      a,(OVER)
+        or      a
+        jr      nz,.w1
+        ld      a,(FLAGF)
+        cp      0FFh
+        ld      a,0
+        ret     nz
+.w1:    call    KEYQ
+        jp      nz,UNBLINK              ; (keeps A)
+        halt
+        call    BLINK
+        jr      WAITKEY
+
+;------------------------------------------------------------------------------
+; HANDLE - A = a key (0: a flag fell)
+;------------------------------------------------------------------------------
+HANDLE: or      a
+        jr      nz,.k0
+        ld      a,E_TIME                ; the flag: the game is lost on time
+        ld      (OVER),a
+        call    CLKSET
+        jp      SHOWSTAT
+.k0:    cp      K_ENTER
+        jp      z,ONENTER
+        cp      K_DEL
+        jr      z,.del
+        cp      '0'                     ; 0 deletes too (Quirkafleeg's key)
+        jr      z,.del
+        cp      K_LEFT
+        jr      c,.k1
+        cp      K_UP + 1
+        jp      c,CURSOR
+.k1:    cp      'A'
+        jr      c,.k2
+        cp      'Z' + 1
+        jr      nc,.k2
+        add     a,20h                   ; upper case read as lower case
+.k2:    cp      ' '
+        ret     z                       ; SPACE: only the search listens
+        ld      b,a
+        ld      a,(INLEN)
+        cp      6
+        ret     nc
+        ld      e,a
+        ld      d,0
+        ld      hl,INBUF
+        add     hl,de
+        ld      (hl),b
+        inc     a
+        ld      (INLEN),a
+        jp      DRAWIN
+.del:   ld      a,(INLEN)
+        or      a
+        ret     z
+        dec     a
+        ld      (INLEN),a
+        jp      DRAWIN
+
+; ENTER: the typed line, or the cursor's square
+ONENTER:
+        ld      a,(INLEN)
+        or      a
+        jp      z,CURENTER
+        ld      (LINELEN),a
+        ld      hl,INBUF                ; the line, 0-terminated
+        ld      e,a
+        ld      d,0
+        add     hl,de
+        ld      (hl),0
+        xor     a
+        ld      (INLEN),a
+        call    DRAWIN
+        ld      a,(LINELEN)
+        ld      e,a
+        ld      a,(EDITF)
+        or      a
+        jp      nz,EDITLINE
+        ld      a,e
+        cp      1
+        jp      z,COMMAND
+        cp      4
+        jr      c,.bad
+        cp      6
+        jr      nc,.bad
+        call    PARSEMV                 ; B, C, D or CY
+        jr      c,.bad
+        ld      a,(OVER)
+        or      a
+        ld      hl,T_OVERNO
+        jp      nz,SETSTAT
+        xor     a
+        ld      (REPLAY),a
+        call    PLAYMV
+        jr      c,.ill
+        call    SELOFF
+        jp      SHOWSTAT
+.ill:   ld      hl,T_ILLEG
+        jp      SETSTAT
+.bad:   ld      hl,T_WHAT
+        jp      SETSTAT
+
+; PARSEMV: INBUF = "e2e4" or "e7e8n" -> B, C (0x88), D (2 N, 5 B, 6 R, 7 Q; 0 none); CY = not a move.
+PARSEMV:
+        ld      hl,INBUF
+        call    PSQ
+        ret     c
+        ld      b,a
+        call    PSQ
+        ret     c
+        ld      c,a
+        ld      d,0
+        ld      a,(hl)
+        or      a
+        ret     z                       ; four characters: no promotion piece
+        inc     hl
+        ld      e,a
+        ld      a,(hl)                  ; nothing may follow the piece
+        or      a
+        scf
+        ret     nz
+        ld      a,e
+        ld      hl,T_PROMO              ; "nbrq" -> 2, 5, 6, 7
+        ld      e,0
+.p1:    cp      (hl)
+        jr      z,.p2
+        inc     hl
+        inc     e
+        bit     2,e
+        jr      z,.p1
+        scf
+        ret
+.p2:    ld      a,e
+        ld      hl,T_PTYPE
+        call    ADDA
+        ld      d,(hl)
+        or      a
+        ret
+; PSQ: (HL) = "e4" -> A = the 0x88 square, HL + 2; CY = not a square.
+PSQ:    ld      a,(hl)
+        sub     'a'
+        cp      8
+        ccf
+        ret     c
+        ld      e,a
+        inc     hl
+        ld      a,(hl)
+        sub     '1'
+        cp      8
+        ccf
+        ret     c
+        inc     hl
+        rlca
+        rlca
+        rlca
+        rlca
+        or      e
+        ret
+
+; COMMAND: one letter (Quirkafleeg ZX's commands; I is this program's key list)
+COMMAND:
+        ld      a,(INBUF)
+        ld      hl,CMDTAB
+.c1:    ld      b,a
+        ld      a,(hl)
+        or      a
+        jr      z,.c3
+        cp      b
+        jr      z,.c2
+        ld      a,b
+        inc     hl
+        inc     hl
+        inc     hl
+        jr      .c1
+.c2:    inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        ex      de,hl
+        jp      (hl)
+.c3:    ld      hl,T_WHAT
+        jp      SETSTAT
+CMDTAB: DB      'n' : DW CMD_N
+        DB      'b' : DW CMD_B
+        DB      'r' : DW CMD_R
+        DB      's' : DW CMD_S
+        DB      't' : DW CMD_T
+        DB      'e' : DW CMD_E
+        DB      'h' : DW CMD_H
+        DB      'm' : DW CMD_M
+        DB      'c' : DW CMD_C
+        DB      'f' : DW CMD_F
+        DB      'q' : DW CMD_Q
+        DB      'i' : DW CMD_I
+        DB      '?' : DW CMD_I
+        DB      0
+
+CMD_N:  jp      NEWGAME
+
+; B: one move back, to your turn (two plies when the engine played the last one)
+CMD_B:  ld      hl,(NPL)
+        ld      a,h
+        or      l
+        ld      hl,T_NOBACK
+        jp      z,SETSTAT
+        call    BACK1
+        ld      a,(TWOPL)
+        or      a
+        jr      nz,.b1
+        ld      a,(USTM)
+        ld      hl,ENGSIDE
+        cp      (hl)
+        jr      nz,.b1
+        ld      hl,(NPL)
+        ld      a,h
+        or      l
+        call    nz,BACK1
+.b1:    jr      AFTERNAV
+BACK1:  call    A_TAKEBK
+        ld      hl,(NPL)
+        dec     hl
+        ld      (NPL),hl
+        jp      SYNC
+
+; AFTERNAV: after B or R: the marks from the record, the game running again, the screen
+AFTERNAV:
+        call    MARKSOFF
+        ld      hl,(NPL)
+        ld      a,h
+        or      l
+        jr      z,.a1
+        dec     hl
+        call    RECAD
+        ld      a,(hl)
+        and     77h
+        call    SQ64
+        ld      (LASTFR),a
+        inc     hl
+        ld      a,(hl)
+        and     77h
+        call    SQ64
+        ld      (LASTTO),a
+.a1:    call    SYNC
+        ld      (MVSTATE),a
+        call    ENDTEST
+        call    CLKSET
+        call    DRAWBRD
+        call    DRAWPAN
+        jp      SHOWSTAT
+
+; R: one move forward (to your turn), from the record
+CMD_R:  ld      hl,(NPL)
+        ld      de,(NMAX)
+        or      a
+        sbc     hl,de
+        ld      hl,T_NOFWD
+        jp      nc,SETSTAT
+        call    FWD1
+        ld      a,(TWOPL)
+        or      a
+        jr      nz,AFTERNAV
+        ld      a,(USTM)
+        ld      hl,ENGSIDE
+        cp      (hl)
+        jr      nz,AFTERNAV
+        ld      hl,(NPL)
+        ld      de,(NMAX)
+        or      a
+        sbc     hl,de
+        call    c,FWD1
+        jr      AFTERNAV
+FWD1:   ld      hl,(NPL)
+        call    RECMOVE
+        ld      a,1
+        ld      (REPLAY),a
+        call    PLAYMV
+        xor     a
+        ld      (REPLAY),a
+        ret
+
+; RECMOVE: HL = a ply -> its move as A_PLAY wants it: B from, C to, D promotion. Clobbers AF, HL
+RECMOVE:
+        call    RECAD
+        ld      a,(hl)
+        and     77h
+        ld      b,a
+        inc     hl
+        ld      a,(hl)
+        and     77h
+        ld      c,a
+        inc     hl
+        ld      a,(hl)
+        and     7
+        ld      d,a
+        ret
+
+; S: the engine takes the side to move; you play the other, at the bottom
+CMD_S:  ld      a,(USTM)
+        ld      (ENGSIDE),a
+        xor     a
+        ld      (TWOPL),a
+        ld      a,(ENGSIDE)
+        or      a
+        ld      a,0
+        jr      nz,.s1
+        inc     a
+.s1:
+        ld      (FLIP),a
+        call    SELOFF
+        call    DRAWBRD
+        call    DRAWPAN
+        jp      SHOWSTAT
+
+; T: the next time control; the clocks restart
+CMD_T:  ld      a,(LEVEL)
+        inc     a
+        cp      NLEV
+        jr      c,.t1
+        xor     a
+.t1:    ld      (LEVEL),a
+        call    RESETCLK
+        call    DRAWPAN
+        ld      hl,(NPL)                ; in the middle of a game: say that the clocks have begun anew
+        ld      a,h
+        or      l
+        ld      hl,T_CLKNEW
+        jp      nz,SETSTAT
+        jp      SHOWSTAT
+
+; H: the hint, the move the engine would play for you: a search of 1,024 nodes (about 4 s on the 48K)
+; on the position as it stands; the board and the record are not changed
+CMD_H:  ld      a,(OVER)
+        or      a
+        ld      hl,T_NOHINT
+        jp      nz,SETSTAT
+        ld      hl,T_HINTING
+        call    SETSTAT
+        call    THON
+        ld      hl,7FFFh
+        ld      de,1024                 ; the node budget, no time limit (flag bit 0)
+        ld      a,1
+        call    A_THINK
+        call    THOFF
+        jp      nc,BREAK
+        push    hl
+        ld      a,' '
+        ld      (SCREEN + (STATROW + 1) * 32 + 31),a
+        pop     hl
+        ld      a,(hl)                  ; R_BEST: from, to
+        ld      (HINTMV),a
+        inc     hl
+        ld      a,(hl)
+        ld      (HINTMV + 1),a
+        ld      de,MSGBUF
+        ld      hl,T_HINT
+        call    STRCPY
+        ld      a,(HINTMV)
+        call    SQ64
+        call    SQTXT
+        ld      a,(HINTMV + 1)
+        call    SQ64
+        call    SQTXT
+        xor     a
+        ld      (de),a
+        ld      hl,MSGBUF
+        jp      SETSTAT
+
+; M: two players (the engine off), and back
+CMD_M:  ld      a,(TWOPL)
+        xor     1
+        ld      (TWOPL),a
+        jr      nz,.m1
+        ld      a,(USTM)                ; the engine back on: it plays the side not to move
+        xor     8
+        ld      (ENGSIDE),a
+.m1:    call    DRAWPAN
+        jp      SHOWSTAT
+
+; C: the clocks stop, or run again
+CMD_C:  ld      a,(CLKON)
+        xor     1
+        ld      (CLKON),a
+        ld      hl,T_CLKOFF
+        jp      z,SETSTAT
+        ld      hl,T_CLKON
+        jp      SETSTAT
+
+; F: the board turned round
+CMD_F:  ld      a,(FLIP)
+        xor     1
+        ld      (FLIP),a
+        call    DRAWBRD
+        jp      SHOWSTAT                ; (an old message goes)
+
+CURSOR: ld      b,a
+        ld      a,(CURSQ)
+        cp      0FFh
+        jr      nz,.c1
+        ld      a,12                    ; first shown on e2, or e7 with Black at the bottom
+        ld      hl,FLIP
+        bit     0,(hl)
+        jr      z,.c0
+        ld      a,52
+.c0:    ld      (CURSQ),a
+        jp      DRAWSQ
+.c1:    ld      c,a                     ; C = the old square
+        ld      a,(FLIP)                ; flipped: left/right and up/down swap
+        or      a
+        ld      a,b
+        jr      z,.c2
+        xor     1                       ; 08h <-> 09h, 0Ah <-> 0Bh
+.c2:    ld      b,c
+        cp      K_LEFT
+        jr      nz,.c3
+        ld      a,c
+        and     7
+        ret     z
+        dec     c
+        jr      .c7
+.c3:    cp      K_RIGHT
+        jr      nz,.c4
+        ld      a,c
+        and     7
+        cp      7
+        ret     z
+        inc     c
+        jr      .c7
+.c4:    cp      K_DOWN
+        jr      nz,.c5
+        ld      a,c
+        sub     8
+        ret     c
+        ld      c,a
+        jr      .c7
+.c5:    ld      a,c                     ; up
+        add     a,8
+        cp      64
+        ret     nc
+        ld      c,a
+.c7:    ld      a,c
+        ld      (CURSQ),a
+        push    bc                      ; the old square first: the cursor's characters are made anew for the new one
+        ld      a,b
+        call    DRAWSQ
+        pop     bc
+        ld      a,c
+        jp      DRAWSQ
+
+CURENTER:
+        ld      a,(CURSQ)
+        cp      0FFh
+        ret     z
+        ld      a,(EDITF)
+        or      a
+        ret     nz
+        ld      a,(SELSQ)
+        cp      0FFh
+        jr      nz,.e2
+        ld      a,(CURSQ)               ; take: a piece of the side to move
+        ld      hl,UBRD
+        call    ADDA
+        ld      a,(hl)
+        or      a
+        jr      z,.e1
+        and     8
+        ld      hl,USTM
+        cp      (hl)
+        jr      nz,.e1
+        ld      a,(CURSQ)
+        ld      (SELSQ),a
+        jp      DRAWSQ
+.e1:    ld      hl,T_TAKE
+        jp      SETSTAT
+.e2:    ld      hl,CURSQ                ; the same square again: put it back
+        cp      (hl)
+        jr      z,SELOFF
+        ld      a,(OVER)
+        or      a
+        ld      hl,T_OVERNO
+        jp      nz,SETSTAT
+        ld      a,(SELSQ)
+        call    SQ88
+        ld      d,a
+        ld      a,(CURSQ)
+        call    SQ88
+        ld      c,a
+        ld      b,d
+        ld      d,0
+        xor     a
+        ld      (REPLAY),a
+        call    PLAYMV
+        jr      c,.e3
+        call    SELOFF
+        jp      SHOWSTAT
+.e3:    call    SELOFF
+        ld      hl,T_ILLEG
+        jp      SETSTAT
+; SELOFF: no square taken
+SELOFF: ld      a,(SELSQ)
+        cp      0FFh
+        ret     z
+        ld      b,a
+        ld      a,0FFh
+        ld      (SELSQ),a
+        ld      a,b
+        jp      DRAWSQ
+
+;------------------------------------------------------------------------------
+; E: setting up a position, in Quirkafleeg ZX's words: "e4wn" puts a white
+; knight on e4 (pieces p n b r q k, colours w b), "e4" empties e4, "c" clears
+; the board, "i" sets the initial position; "w" or "b" ends with that side to
+; move. The position is checked: one king each, no pawn on the first or last
+; rank, the side not to move not in check. Castling rights follow from kings
+; and rooks on their home squares; no e.p. square; the record starts here.
+;------------------------------------------------------------------------------
+CMD_E:  ld      a,1
+        ld      (EDITF),a
+        call    MARKSOFF
+        ld      a,0FFh
+        ld      (CHKSQ),a
+        call    DRAWBRD
+        call    DRAWPAN                 ; (with the set-up's keys in the list's place)
+        jp      SHOWSTAT
+
+; E again: the game that was left for the set-up, played anew from its first position; the trials of EDITEND may have changed the engine's
+OLDGAME:
+        ld      hl,STFEN
+        ld      a,(hl)
+        or      a
+        jr      z,.first
+        call    A_SETFEN
+        jr      .play
+.first: call    A_NEW
+.play:  ld      hl,0
+.next:  ld      de,(NPL)
+        or      a
+        sbc     hl,de
+        add     hl,de
+        jr      nc,.done
+        push    hl
+        call    RECMOVE
+        call    A_PLAY
+        pop     hl
+        inc     hl
+        jr      .next
+.done:  xor     a
+        ld      (EDITF),a
+        jp      AFTERNAV
+
+EDITLINE:
+        ld      a,e                     ; E = the length
+        cp      1
+        jr      z,.one
+        cp      2
+        jr      z,.two
+        cp      4
+        jp      nz,.bad
+        ld      hl,INBUF                ; "e4wn"
+        call    PSQ
+        jp      c,.bad
+        call    SQ64
+        push    af
+        ld      a,(hl)
+        ld      c,0
+        cp      'w'
+        jr      z,.c1
+        ld      c,8
+        cp      'b'
+        jp      nz,.bad1
+.c1:    inc     hl
+        ld      a,(hl)                  ; the piece: "pnk-brq", type = index + 1
+        ld      hl,T_PCHARS
+        ld      b,1
+.c2:    cp      (hl)
+        jr      z,.c3
+        inc     hl
+        inc     b
+        bit     3,b
+        jr      z,.c2
+        jr      .bad1
+.c3:    cp      '-'
+        jr      z,.bad1
+        ld      a,b
+        or      c
+        ld      c,a
+        pop     af
+        jr      .put
+.two:   ld      hl,INBUF                ; "e4": empty
+        call    PSQ
+        jr      c,.bad
+        call    SQ64
+        ld      c,0
+.put:   ld      hl,UBRD
+        call    ADDA
+        ld      (hl),c
+.drawn: call    DRAWBRD
+        jp      SHOWSTAT                ; (an old message goes)
+.one:   ld      a,(INBUF)
+        cp      'q'
+        jp      z,CMD_Q
+        cp      'n'
+        jp      z,NEWGAME
+        cp      'e'
+        jp      z,OLDGAME
+        cp      'c'
+        jr      nz,.o1
+        call    .clear
+        jr      .drawn
+.o1:    cp      'i'
+        jr      nz,.o2
+        call    .clear                  ; the first position; the engine keeps its game
+        ld      ix,UBRD
+        ld      de,T_BACK
+        ld      b,8
+.file:  ld      a,(de)
+        inc     de
+        ld      (ix),a
+        ld      (ix + 8),1
+        ld      (ix + 48),9
+        or      8
+        ld      (ix + 56),a
+        inc     ix
+        djnz    .file
+        jr      .drawn
+.o2:    ld      c,0
+        cp      'w'
+        jr      z,EDITEND
+        ld      c,8
+        cp      'b'
+        jr      z,EDITEND
+.bad:   ld      hl,T_WHAT
+        jp      SETSTAT
+.bad1:  pop     af
+        jr      .bad
+.clear: ld      hl,UBRD
+        ld      de,UBRD + 1
+        ld      bc,63
+        ld      (hl),0
+        ldir
+        ret
+
+; EDITEND: C = the side to move. The checks, then the engine takes the position.
+EDITEND:
+        ld      a,c
+        ld      (EDSTM),a
+        ld      hl,UBRD                 ; kings and pawns
+        ld      bc,0                    ; B = white kings, C = black kings
+        ld      e,0                     ; E = the square
+.k1:    ld      a,(hl)
+        and     7
+        cp      3
+        jr      nz,.k3
+        bit     3,(hl)
+        jr      nz,.k2
+        inc     b
+        jr      .k4
+.k2:    inc     c
+        jr      .k4
+.k3:    cp      1                       ; a pawn on rank 1 or 8
+        jr      nz,.k4
+        ld      a,e
+        cp      8
+        jr      c,.ill
+        cp      56
+        jr      nc,.ill
+.k4:    inc     hl
+        inc     e
+        ld      a,e
+        cp      64
+        jr      c,.k1
+        ld      a,b
+        dec     a
+        jr      nz,.ill
+        ld      a,c
+        dec     a
+        jr      nz,.ill
+        ld      a,(EDSTM)               ; the side not to move may not be in check: the
+        xor     8                       ; position with it to move, asked for its check bit
+        call    MKFEN
+        ld      hl,FENBUF
+        call    A_SETFEN
+        jr      c,.ill
+        call    A_STATE
+        and     ST_CHECK
+        jr      nz,.ill
+        ld      a,(EDSTM)
+        call    MKFEN
+        ld      hl,FENBUF
+        call    A_SETFEN
+        jr      c,.ill
+        ld      hl,FENBUF               ; what the game begins from
+        ld      de,STFEN
+        ld      bc,90
+        ldir
+        xor     a
+        ld      (EDITF),a
+        ld      (OVER),a
+        ld      h,a
+        ld      l,a
+        ld      (NPL),hl
+        ld      (NMAX),hl
+        ld      a,(EDSTM)
+        ld      (STARTST),a
+        call    MARKSOFF
+        call    SYNC
+        ld      (MVSTATE),a
+        call    ENDTEST
+        call    CLKSET
+        call    DRAWBRD
+        call    DRAWPAN
+        jp      SHOWSTAT
+.ill:   ld      hl,T_BADPOS
+        jp      SETSTAT
+
+; the main loop's variables
+; (the variables DSQ .. EMPTY are main.asm's, in the BSS: 2026.3 moved them out of the program's image)
+
+;------------------------------------------------------------------------------
+; Back from Forth, by GO or by 16384 CALL
+;------------------------------------------------------------------------------
+; ENTRY: Forth's words grow upwards from 3C51h. When they or its data stack have come near 4000h, the program doesn't start; when something has been
+; written into 4000h-7DFAh since Q, it says so. Nothing has been changed by then
+ENTRY:  di
+        ld      hl,(SPARE)
+        ld      de,ROOM + 1
+        or      a
+        sbc     hl,de
+        ld      hl,T_ROOM
+        jr      nc,SAY
+        call    SUM
+        ld      hl,(SUMV)
+        or      a
+        sbc     hl,de
+        jp      z,START1
+        ld      hl,T_AGAIN
+; SAY: HL = a text for Forth's screen, by the ROM's RST 8 (IX, IY and SP as Forth had them), and back to it
+SAY:    ld      a,(hl)
+        inc     hl
+        or      a
+        jr      z,.back
+        push    hl
+        rst     8
+        pop     hl
+        jr      SAY
+.back:  ei
+        jp      (iy)
+
+; SUM: DE = the sum of 4000h-7DFAh; the order counts. Clobbers AF, HL. 1.1 million T
+SUM:    ld      hl,4000h
+        ld      de,0
+.byte:  ld      a,(hl)
+        add     a,e
+        ld      e,a
+        adc     a,d
+        ld      d,a
+        inc     hl
+        ld      a,l
+        cp      LOW SUMV
+        jr      nz,.byte
+        ld      a,h
+        cp      HIGH SUMV
+        jr      nz,.byte
+        ret
