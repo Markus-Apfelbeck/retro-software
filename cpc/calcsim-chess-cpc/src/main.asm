@@ -32,6 +32,8 @@ INITBK  EQU     0BCCEh                  ; KL INIT BACK
 FRAME   EQU     0BD19h                  ; MC WAIT FLYBACK
 ROMSEL  EQU     0B90Fh                  ; KL ROM SELECT: C = a ROM; back: C, B = the one before and its state
 ROMDES  EQU     0B918h                  ; KL ROM DESELECT: C, B from ROMSEL
+KEPT    EQU     5000h                   ; bank 7: 2,048 values and their keys (xaver/engine/src/ncache.asm, NCTAB)
+KEPTLEN EQU     5 * 800h
 KLTIME  EQU     0BD0Dh                  ; KL TIME PLEASE: DEHL = the firmware's clock, 300 a second
 KLSET   EQU     0BD10h                  ; KL TIME SET
 KMSCAN  EQU     0BDF4h                  ; KM SCAN KEYS
@@ -209,7 +211,18 @@ START:
         ld      bc,(TIMER)              ; (its memory began with anything)
         ld      (STARTED),bc
         ld      (ENAME),hl
-NEWGAME: API    1                       ; (the engine begins as after loading: FNGC)
+NEWGAME: API    1                       ; the engine begins as after loading (FNGC) ...
+        ld      bc,7FC7h                ; ... and the values it has kept by position go too: they are right, but a search that finds them is
+        out     (c),c                   ; faster, gets further in its time and may choose another move
+        ld      hl,KEPT
+        ld      de,KEPT + 1
+        ld      bc,KEPTLEN - 1
+        ld      (hl),0
+        ldir
+        ld      bc,7FC0h
+        out     (c),c
+        ld      hl,4 * 256 + 14h        ; the frame on e2 (CUR, FILE)
+        ld      (CUR),hl
         call    NEWACC
         ld      hl,DIGITS               ; the clock starts again
         ld      b,5
@@ -240,12 +253,23 @@ TURN:   call    IDLE
         ld      hl,SIDES
         and     (hl)
         jp      z,ENGINE
-        SAY     T_YOURS
+        call    WHOSE
         call    ASK                     ; HL = where to go on; for MOVED B, C = from, to
         jp      (hl)
 
-MOVED:  call    PROMO                   ; D = the piece a pawn becomes
-        push    bc
+MOVED:  call    LASTRANK
+        ld      d,0
+        jr      nz,.play
+        call    LEGAL                   ; a pawn's last step: the piece is asked for only if the step is legal
+        jr      z,.ask
+        SAY     T_NO
+        call    PAUSE
+        call    EMPTY                   ; (the piece's letter may have been typed with the move: N would begin a new game)
+        jp      TURN
+.ask:
+        call    PROMO                   ; D = the piece
+        jp      c,TURN                  ; given up
+.play:  push    bc
         push    de
         API     4
         pop     de
@@ -554,9 +578,8 @@ EMPTY:  call    KMREAD
         jr      c,EMPTY
         ret
 
-; PROMO: D = 7 5 6 2 (queen, bishop, rook, knight) for the move B, C if a pawn reaches the last rank, else 0. Keeps BC
-PROMO:  ld      d,0
-        ld      hl,BUF
+; LASTRANK: Z if the move B, C takes a pawn to the last rank. LEGAL: Z if the move B, C is legal. Both keep BC
+LASTRANK: ld    hl,BUF
         ld      a,b
         call    MANAT
         and     7
@@ -564,37 +587,70 @@ PROMO:  ld      d,0
         ret     nz
         ld      a,c
         and     70h
-        jr      z,.ask
+        ret     z
         cp      70h
-        ret     nz
-.ask:   push    bc
+        ret
+LEGAL:  push    bc
+        API     3                       ; HL = the legal moves, four bytes each: from, to, two more; BC = how many
+        pop     de
+.move:  ld      a,(hl)
+        inc     hl
+        cp      d
+        jr      nz,.next
+        ld      a,(hl)
+        cp      e
+        jr      z,.end
+.next:  inc     hl
+        inc     hl
+        inc     hl
+        dec     bc
+        ld      a,b
+        or      c
+        jr      nz,.move
+        dec     a                       ; NZ
+.end:   ld      b,d
+        ld      c,e
+        ret
+; PROMO: asks for the piece: D = 7 6 5 2 (queen, rook, bishop, knight) by its letter; ENTER, COPY, space and fire give the queen; ESC and DEL
+; give the move up (carry). Keeps BC
+PROMO:  push    bc
         SAY     T_PROMO
         pop     bc
 .key:   call    KEY
-        cp      0Dh
+        ld      hl,.queen
+        ld      e,3
+.q:     cp      (hl)
+        inc     hl
         ld      d,7
+        ret     z                       ; (carry clear)
+        dec     e
+        jr      nz,.q
+        cp      0FCh                    ; ESC
+        scf
+        ret     z
+        cp      7Fh                     ; DEL
+        scf
         ret     z
         push    af
         ld      hl,T_KINDS
         ld      de,(LANG)
         add     hl,de
         pop     af
-        cp      (hl)
-        ld      d,7
-        ret     z
+        ld      e,4
+.k:     cp      (hl)
         inc     hl
-        cp      (hl)
-        ld      d,6
-        ret     z
-        inc     hl
-        cp      (hl)
-        ld      d,5
-        ret     z
-        inc     hl
-        cp      (hl)
-        ld      d,2
-        ret     z
+        jr      z,.kind
+        dec     e
+        jr      nz,.k
         jr      .key
+.kind:  ld      hl,.kinds - 1           ; E = 4 for the first letter
+        ld      d,0
+        add     hl,de
+        ld      d,(hl)
+        or      a
+        ret
+.queen: DB      0Dh," ",0E0h
+.kinds: DB      2,5,6,7
 ; MANAT: A = the man on the 0x88 square A of the board at HL. Clobbers HL
 MANAT:  push    de
         ld      e,a
@@ -861,6 +917,30 @@ ORDER:  ld      hl,NEWGAME
         ld      hl,LEVEL
         cp      'L'
         ret
+; WHOSE: "Your move"; with two players whose it is
+WHOSE:  ld      hl,T_YOURS
+        ld      a,(SIDES)
+        cp      3
+        jr      nz,.say
+        ld      a,(BUF + 64 + 32)
+        or      a
+        ld      hl,T_WHITE
+        jr      z,.say
+        ld      hl,T_BLACK
+.say:   jp      PHRASE
+; OWN: Z if a man of the side to move stands on the square CUR. Clobbers AF, BC, HL
+OWN:    ld      hl,BUF
+        ld      a,(CUR)
+        call    MANAT
+        dec     a                       ; 1 to 7 White, 9 to 15 Black, 0 nobody: less one, bit 3 is the side and an empty square 0FFh
+        cp      0FFh
+        jr      z,.none
+        ld      hl,BUF + 64 + 32
+        xor     (hl)
+        and     8
+        ret
+.none:  or      a                       ; NZ
+        ret
 ; ASK: the visitor's move by the cursor keys with ENTER, COPY or space, or typed (E2E4). HL = where to go on, B, C = from, to
 ASK:    xor     a
         ld      (HALF),a
@@ -903,8 +983,12 @@ ASK:    xor     a
         jr      z,.take
         cp      0E0h                    ; COPY
         jr      z,.take
+        cp      0FCh                    ; ESC, DEL: what is taken is let go
+        jr      z,.free
+        cp      7Fh
+        jr      z,.free
         call    ORDER
-        jr      z,.order
+        jp      z,.order
         ld      c,a
         sub     'A'
         cp      8
@@ -926,26 +1010,46 @@ ASK:    xor     a
         pop     af
         ld      (CUR),a
         call    CURSOR
-.take:  ld      a,(HALF)
-        or      a
-        jr      nz,.to
-        inc     a
+.take:  call    OWN
+        ld      a,(HALF)
+        jr      nz,.other
+        or      a                       ; an own man: taken, or taken instead of the first one
+        jr      z,.first
+        ld      a,(FROM)
+        ld      b,a
+        call    CHOSEN
+        ld      a,(CUR)
+        cp      b
+        jr      z,.free2                ; the same square again: let go
+.first: ld      a,1
         ld      (HALF),a
         ld      a,(CUR)
         ld      (FROM),a
         ld      b,a
         call    CHOSEN
+.ready: call    WHOSE
         jp      .key
-.to:    ld      a,(CUR)
-        ld      c,a
+.free:  ld      a,(HALF)
+        or      a
+        jr      z,.ready
         ld      a,(FROM)
+        ld      b,a
+        call    CHOSEN
+.free2: xor     a
+        ld      (HALF),a
+        jr      .ready
+.other: or      a
+        jr      nz,.to
+        SAY     T_WRONG                 ; no man of the side to move: nothing is taken
+        jp      .key
+.to:    ld      a,(FROM)
         ld      b,a
         call    CHOSEN
         call    CURSOR
         ld      a,(FROM)
         ld      b,a
-        cp      c
-        jp      z,ASK                   ; the same square again: chosen by mistake
+        ld      a,(CUR)
+        ld      c,a
         ld      hl,MOVED
         ret
 .order: push    hl                      ; the frames away first: BOARD draws only what has changed
@@ -1872,9 +1976,21 @@ T_YOURS:
         AT      27,20
         DB      "Your move   "
         DB      0FFh
+T_WHITE:
+        AT      27,20
+        DB      "White moves "
+        DB      0FFh
+T_BLACK:
+        AT      27,20
+        DB      "Black moves "
+        DB      0FFh
 T_THINK:
         AT      27,20
         DB      "Thinking    "
+        DB      0FFh
+T_WRONG:
+        AT      27,20
+        DB      "Wrong square"
         DB      0FFh
 T_NO:
         AT      27,20
@@ -1992,9 +2108,21 @@ G_YOURS:
         AT      27,20
         DB      "Ihr Zug     "
         DB      0FFh
+G_WHITE:
+        AT      27,20
+        DB      "Zug: Wei",252,"   "
+        DB      0FFh
+G_BLACK:
+        AT      27,20
+        DB      "Zug: Schwarz"
+        DB      0FFh
 G_THINK:
         AT      27,20
         DB      "Rechnet     "
+        DB      0FFh
+G_WRONG:
+        AT      27,20
+        DB      "Feld falsch "
         DB      0FFh
 G_NO:
         AT      27,20
@@ -2104,7 +2232,7 @@ SHOWN   EQU     BUF2 + 102
 TICKSP  EQU     SHOWN + 64 + 256        ; the interrupt's stack: the firmware asks for 256 bytes (manual, section 8)
 MOVES   EQU     TICKSP
 VAREND  EQU     MOVES + 3 * MAXNP
-        ASSERT  MOVES <= BUFFER && VAREND <= 0A600h ; (the list of moves may lie over the buffer: no file is open during a game)
+        ASSERT  (FROMROM || MOVES <= BUFFER) && VAREND <= 0A600h ; (the list of moves may lie over the buffer: no file is open during a game; ROMs need no buffer)
         DISPLAY "program 8100h-",/H,PROGEND,", its cells to ",/H,VAREND
         IF FROMROM
         SAVEBIN "../build/PROGRAM.BIN",8100h,PROGEND - 8100h

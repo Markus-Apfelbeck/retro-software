@@ -31,14 +31,21 @@ start with
 |---|---|
 | arrows or joystick 1, then ENTER, COPY, space or fire | find a square, take it; a second square ends the move |
 | `E2E4` | a move can also be typed |
+| ESC or DEL | let go of the man taken |
 | N | new game |
 | T | take back |
-| S | the player's side: White, Black, both, none (the machine against itself) |
+| S | the player's side: White, Black, both (two players), none (the program plays against itself) |
 | L | the level: AVG5S, AVG10, AVG30 or AVG60, an average of 5, 10, 30 or 60 seconds a move; AVG10 at the start |
 | O | German or English |
 | Q, then Q | leave: the machine starts anew |
 
-Keys typed while it thinks are not obeyed: nothing on the screen would show them. (When the machine plays against itself, N, T, S, L, O and Q work between two moves.) A pawn on the last rank asks for the piece. The program knows mate, stalemate, the threefold repetition, the 50-move rule and too little
+Keys typed while it thinks are not obeyed: nothing on the screen would show them. (With S on "none" one key is kept until the move is made: N, T, S, L, O and
+Q work there between two moves.)
+
+**A pawn on the last rank** asks for its new piece: Q, R, B or N. ENTER, COPY, space or fire give the queen, ESC or DEL give the move up. An illegal move is refused
+without the question.
+
+The program knows mate, stalemate, the threefold repetition, the 50-move rule and too little
 material. A game has at most 400 half-moves.
 
 ## What would help
@@ -60,7 +67,8 @@ Answers are welcome in this repository's [issues](https://github.com/Markus-Apfe
 ## The engine and its network
 
 The engine is that of CalcSim Chess ZX Spectrum 128K 2026.6: its addresses lie 8000h lower and its banks are 4 to 7. `tests/searches` runs both builds on a bare Z80; the same
-searches give the same moves, values, counts of positions and lines. Two cures lie outside the search: a new game clears the engine's history and table (`FNGC`), and bishops all on squares of one
+searches give the same moves, values, counts of positions and lines. Two cures lie outside the search: a new game clears the engine's history and table (`FNGC`; the values kept by position are cleared by the program), and
+bishops all on squares of one
 colour are a draw (`FBCO`).
 
 The network is the same file as in ZX Spectrum 128K 2026.6 and MSX 2026.9 and 2026.10, `../../xaver/engine/data/zx128-net32.zn`. It was trained on positions labelled by **Stockfish 19** and **Rebel 17**, both run as separate programs. The network learned from

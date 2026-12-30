@@ -12,9 +12,12 @@ TASTEN Pfeile oder Joystick 1: Feld
        oder Feuer: Feld nehmen.
        Oder tippen: E2E4
        N neues Spiel T Zug zurück
-       S wer spielt Weiß und Schwarz
+       S Ihre Seite: Weiß, Schwarz,
+         beide, keine (spielt allein)
        L Stufe: Sekunden im Schnitt
        Q beenden
+       Bauer am Ziel: D T L S, Feuer
+       oder ENTER: Dame; ESC: kein Zug
 
 BITTE MELDEN
 1 Welcher Rechner? Farbe oder Grün?

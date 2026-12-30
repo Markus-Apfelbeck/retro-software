@@ -10,9 +10,12 @@ KEYS   Arrows or joystick 1: find a
        square. ENTER, COPY, space or
        fire: take it. Or type E2E4
        N new game    T take back
-       S who plays White and Black
+       S your side: White, Black, both,
+         none (it plays itself)
        L level: average seconds a move
        O German or English  Q quit
+       Pawn on the last rank: Q R B N,
+       fire, ENTER: queen; ESC: no move
 
 PLEASE REPORT
 1 Which computer? Colour or green?
