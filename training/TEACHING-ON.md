@@ -20,7 +20,7 @@ PC.
 **What two files made in this way scored.** Two finals between versions of the project's own programs, each on openings that no program had played, as far as
 the records showed,[^records] each read once.
 They were played against the version before, which had already been taught on once, without the old rows' part (see step 3). The 48K's network plays in release
-candidate 3; the 128K's is not released yet.
+candidate 3, the 128K's in its 2027 RC1.
 
 | Program | Sums | This file against the version before, self-play, 95 % | Games |
 |---|---:|---:|---:|
@@ -216,4 +216,4 @@ four functions in `trainers/net-form.h` have to follow the engine. `finish-net.c
 for 32. Training on a graphics card, as used for the larger networks, is not included. The programs are written anew to the same recipe. They are not the files that
 made the networks above, and those networks can't be made again with them alone.
 
-[^records]: Some older records of games were written in forms that the program searching them did not read until 30 December 2026. The finals quoted here are being checked again.
+[^records]: Some older records of games were written in forms that the program searching them did not read until 30 December 2026. The finals quoted here have been checked again since: none of their openings had been played before in the project's records; about 4 in 1,000 at most led to a position that an earlier game had also reached.

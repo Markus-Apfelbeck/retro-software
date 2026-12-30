@@ -295,7 +295,7 @@ def teach():
 
 def balance():
     f = lambda v: 442 + v * 7.9; o = head("Seven of these nine won, two did not", "Self-play, Elo; bars: what chance leaves open. * not released")
-    R = [("second lesson, 48K", 31.0, 29.5, 32.5), ("second lesson, 128K *", 21.9, 20.4, 23.4), ("96 for 64 sums, Willi", 21.8, 14.9, 28.8), ("board turned, 48K *", 19.6, 14.8, 24.5), ("first lesson, 128K *", 14.2, 12.7, 15.7), ("first lesson, 48K *", 11.7, 10.2, 13.2),
+    R = [("second lesson, 48K", 31.0, 29.5, 32.5), ("second lesson, 128K", 21.9, 20.4, 23.4), ("96 for 64 sums, Willi", 21.8, 14.9, 28.8), ("board turned, 48K *", 19.6, 14.8, 24.5), ("first lesson, 128K *", 14.2, 12.7, 15.7), ("first lesson, 48K *", 11.7, 10.2, 13.2),
          ("fitted again, Willi IV.4 *", 4.1, 1.1, 7.2), ("fitted again, C64 *", -2.8, -5.0, -.7), ("48 for 32 sums, 128K *", -5.1, -14.9, 4.7)]; end = 112 + 58 * len(R)
     for t in (-10, 0, 10, 20, 30): o += [line(f(t), 112, f(t), end, INK if t == 0 else LINE, 3 if t == 0 else 2), text(f(t), end + 32, sg(t) if t else "0", 24, MUTE, 400, "middle")]
     for k, (n, m, a, b) in enumerate(R): y = 142 + 58 * k; o += [rect(16, y - 20, 298, 40, CREAM), text(24, y + 9, n, 24, INK, 600)] + margin(f, y, m, a, b, INK, a <= 0)
