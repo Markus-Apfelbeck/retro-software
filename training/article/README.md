@@ -383,7 +383,46 @@ There is also a hint the other way. The makers of ELF OpenGo doubled the search 
 
 *Fig. 19 — The project's games can take out the first explanation. They cannot yet separate the second from the third. The drawing shows how networks and time could be compared. No such match has been played, and one alone would most likely leave the question open.*
 
-So a new version first plays before [judges](#w-judge), as a rule programs from other hands. One program that is asked was also the teacher. That is a weakness: it may like best what it has taught, so its word alone is not enough, and it is not among those named in [part 8](#8-teaching-a-finished-network-on). A judge is itself tested first: it must see a step of known size, and it must see nothing between two different versions that are taken to be equally strong. This last question has a weakness of its own, which [chapter 17](https://chess.calcsim.de/book/ch17-testing/) tells. Not every program that was asked passed. One of those that did comes from the project itself, and that is said wherever its word is used.
+So a new version first plays before [judges](#w-judge), as a rule programs from other hands. One program that is asked was also the teacher. That is a weakness: it may like best what it has taught, so its word alone is not enough, and it is not among those named in [part 8](#8-teaching-a-finished-network-on). A judge is itself tested first: it must see a step of known size, and it must see nothing between two different versions that are taken to be equally strong. This last question has a weakness of its own, which [chapter 17](https://chess.calcsim.de/book/ch17-testing/) tells. Not every program that was asked passed. One of those that did, Karl, comes from the project itself, and that is said wherever its word is used.
+
+**The programs that were asked.** All of them stand here, not only those that passed. A judge plays two versions of one program under the same conditions; the figure is how much better it finds the newer one, on its own scale, in Elo with a margin. Such scales differ, so the figures of two judges are not compared and never added up.
+
+The columns are three questions. *Known step*: is a known improvement seen? *More time*: what is about 1.4 times the time worth? *No known step*: is a difference seen between two versions without a known one?
+
+| Program | A move | Known step | More time | No known step | Outcome |
+|---|---|---:|---:|---:|---|
+| [Karl I NN16](https://github.com/Markus-Apfelbeck/retro-software/releases/tag/windowsnt-calcsim-chess-2026.1), **of the project itself** | 11,000 positions | +34.3 [26.7, 41.8] | +72.3 [62.9, 81.7] | −4.0 [−11.3, 3.4] | judge |
+| Texel 1.08 | 4,800 positions | +30.5 [22.4, 38.6] | +75.8 [66.0, 85.7] | −0.4 [−8.4, 7.5] | judge |
+| Ethereal 12.50 | depth 9 | +26.0 [18.5, 33.6] | +66.3 [57.1, 75.5] | **+13.5 [6.1, 21.0]** | no judge: it saw a difference in the last test, where none was known |
+| Fruit 2.1 | depth 5 | seen, but too large; not printed | not played | not played | no judge: it saw the improvement at slightly more than twice the size that two others had measured |
+| Stockfish 19 | 580 positions | part of the measure | +42.8 [34.0, 51.7] | −4.0 [−11.2, 3.1] | no judge: it gave the measure for the others and had taught the networks |
+| Rebel 17 | – | – | – | – | asked as well; its figures are not printed |
+
+*Table 2 — The tests of the judges, all with test versions of CalcSim Chess for the Commodore 128 (not released). Margins of 95 per cent. Known improvement and last pair: 23,754 games a version; more time: 7,918. A mark was fixed for each test before its first game: the improvement and the extra time have to be seen with the whole margin above zero and at half to twice the size measured before; in the last pair the margin has to hold zero, and the middle to lie within 8 Elo of it.*
+
+**What has to be known with it.** Karl comes from the project itself. It is asked with the search of CalcSim Chess Windows NT 2026.1. Texel was tuned by its author on games of its own versions. Stockfish has scored the positions that taught the networks. The figures of Ethereal and Fruit are results of programs that did not become judges. Fruit's figure for the known step is not printed, because Rebel's could be reckoned from it. The two versions of the last pair hold the same network, with all values 18 per cent higher in one of them; that no difference was *known* does not mean that there is none.
+
+**The same question at the levels of the Spectrums.** A judge tested at one level need not see the same at another. So the last question was put again, with a better pair: two test versions of which one is a little stronger in self-play and the other weaker by as much, both held against the same third one. On the mean of the two nothing should be seen. The mark is narrower here: the whole margin of 90 per cent has to lie within 4 Elo of zero.
+
+| Judge | Machine, setting | Seen where nothing is known | Word by the rule |
+|---|---|---:|---|
+| Karl, of the project itself | Spectrum 48K, 3,400 positions a move | +0.6 [−1.4, 2.6] | equal |
+| Texel 1.08 | Spectrum 48K, 2,400 positions a move | −2.3 [−4.3, −0.3] | open: the margin reaches beyond 4 |
+| Karl, of the project itself | Spectrum 128K, 4,800 positions a move | −0.9 [−2.7, 1.0] | equal |
+| Texel 1.08 | Spectrum 128K, 2,400 positions a move | −1.5 [−3.4, 0.4] | equal |
+
+*Table 3 — The zero at the levels of the Spectrums. Margins of 90 per cent; 360,000 games a judge on each machine, 30 December 2026. The versions are not released. On the 48K both judges also saw a version that is known to be weaker as weaker. A judge's yes counts only for steps larger than the far end of its margin here, on its own scale: 2.6 Elo for Karl and 4.3 for Texel on the 48K, 2.7 and 3.4 on the 128K. On the 128K the openings had been used before, on purpose: sizes from used openings flatter a version that was chosen on them, and here no version is chosen. The test is of the judge.*
+
+**What the two judges said of release candidate 3.** Its network with the new checks played against the network of release candidate 2, which was never released.
+
+| Judge | Setting | RC3's network and checks over RC2's network |
+|---|---|---:|
+| Karl, of the project itself | 3,400 positions a move | +36.8 [33.2, 40.3] |
+| Texel 1.08 | 2,400 positions a move | +30.1 [26.5, 33.7] |
+
+*Table 4 — Two judges on one step of the Spectrum 48K, in Elo, each on its own scale; not a gain against a challenger. Margins of 95 per cent; 59,976 games a version before each judge. Both lie far above what the same judges see where nothing is known (Table 3).*
+
+**And of the Spectrum 128K.** The network that plays in 2027 RC1 for the 128K was put before the same two judges, against the network before it. Both say yes.
 
 **The challenger** comes last. A counted match has a number of games and rules fixed beforehand, and its result is told whatever it is.
 
@@ -438,7 +477,7 @@ Games are tidy. A search is not. It asks for a value where a knight hangs, where
 | Spectrum 128K, first time (*not released*) | +14.2 [12.7, 15.7] | 160,000 |
 | Spectrum 128K, second time, in the same way (the network of 2027 RC1 for the 128K) | +21.9 [20.4, 23.4] | 160,000 |
 
-*Table 2 — Teaching on. Each line is one file, from one training, against one other file.*
+*Table 5 — Teaching on. Each line is one file, from one training, against one other file.*
 
 **What this table shows, and what it does not.** In self-play these files are stronger than the ones before them. It does not show:
 
@@ -467,7 +506,7 @@ Positions can be borrowed too. A file for the C128 that was taught with position
 
 ![Nine matches in self-play with their margins, in Elo. Ahead: second lesson, 48K +31.0; second lesson, 128K +21.9; 96 for 64 sums, Willi +21.8; the board turned, 48K +19.6; first lesson, 128K +14.2; first lesson, 48K +11.7; fitted again, Willi IV.4 +4.1. Not ahead: fitted again, C64 −2.8; 48 for 32 sums, 128K −5.1. By the sign only: 128 for 96 sums and a newer recipe showed nothing; fewer positions, the old positions once more, and a first trial of the C64's positions on the C128 were behind.](figures/23-balance.svg)
 
-*Fig. 23 — Nine matches of finished networks with their sizes, and five of which only the sign is told. The lessons are those of part 8. "Fitted again": the last few numbers of the network were set once more by trying small changes in games. Willi IV.4, with 64 sums, was the step before Willi V and was not released; the released Willi V has a fit of its own.*
+*Fig. 23 — Nine matches of finished networks with their sizes, and five of which only the sign is told. The lessons are those of part 8. "Fitted again": the last few numbers of the network were set once more by trying small changes in games. Willi IV.4, with 64 sums, was the step before Willi V and was not released; the released Willi V has a fit of its own. The C64's match was played in the model, with a search rule on both sides that the released versions lacked.*
 
 | What was tried | What the picture cannot say |
 |---|---|
@@ -479,7 +518,7 @@ Positions can be borrowed too. A file for the C128 that was taught with position
 | More positions, four fifths from games and one fifth from searches | nothing shown: 921,001 beside 7.4 million, 128K |
 | Rare endings | the network is worse than old rules; not measured in Elo, the rules were kept |
 
-*Table 3 — What stands behind Fig. 23. Two attempts, as with Willi IV.4's output weights, give chance two attempts as well; the page shown in [chapter 17](https://chess.calcsim.de/book/ch17-testing/) would not have allowed the second. Both finals of Willi IV.4 together give +4.1 [1.6, 6.6]. All Elo figures are self-play at equal time between versions of one program and must not be added up or compared between machines.*
+*Table 6 — What stands behind Fig. 23. Two attempts, as with Willi IV.4's output weights, give chance two attempts as well; the page shown in [chapter 17](https://chess.calcsim.de/book/ch17-testing/) would not have allowed the second. Both finals of Willi IV.4 together give +4.1 [1.6, 6.6]. All Elo figures are self-play at equal time between versions of one program and must not be added up or compared between machines.*
 
 Most ideas do not work, and that is normal. Of 412 networks taught up to 27 December 2026, six play in released programs; the two of this article are younger and not in this count.[^collection]
 
@@ -500,7 +539,7 @@ Less computing than is often thought for the teaching, and more than is often th
 | The same in the last 32 passes | | 0.0006 to nearly 0 | 0.00009 to nearly 0 |
 | Time of the training | part of 7 to 9 minutes, one core | 16 minutes, one core | 19 minutes, a graphics processor |
 
-*Table 4 — The first training of three networks. The size of a step falls along a cosine for the two large ones, slowly at first and at the end. From the logs of the trainings.[^effort]*
+*Table 7 — The first training of three networks. The size of a step falls along a cosine for the two large ones, slowly at first and at the end. From the logs of the trainings.[^effort]*
 
 **The positions cost more than the teaching.** Each of Willi's 14,015,770 positions was scored by Stockfish 19, which searched 5,000 positions for it. That makes about 70 billion positions searched for 72 KB of weights. (With its tables of products Willi V takes 168 KB.) At the pace measured, about a million scores an hour on one core, it is 14 hours of one core. The teaching took 19 minutes.
 
