@@ -158,7 +158,7 @@ static u32 sum_table(void)
 static void compare(int id, int kind, int n)
 {
     u32 moves[MAX_MOVES], dirty[MAX_MOVES], list = 0;
-    u32 *place = net_ring + (long)(board.ply & 63) * (STOP_PLACE / 4), sums[STOP_PLACE / 4];
+    u32 *place = net_ring + (long)(board.ply & 31) * (STOP_PLACE / 4), sums[STOP_PLACE / 4];
     const unsigned char *x = (const unsigned char *)&board, *y = (const unsigned char *)&before;
     int i, k, v, w;
 
@@ -191,7 +191,7 @@ static void compare(int id, int kind, int n)
             fault("the network's sums", id, kind, n, 0, 0);
     }
     v = evaluate(&board);
-    memset(net_ring, 0, 64l * STOP_PLACE);
+    memset(net_ring, 0, 32l * STOP_PLACE);
     memset(net_memo, 0, NET_MEMO * sizeof *net_memo);
     w = evaluate(&board);
     if (v != w)

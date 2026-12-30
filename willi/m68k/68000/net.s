@@ -4,10 +4,18 @@
 	.align 1
 	.globl _net_eval_68k_r
 _net_eval_68k_r:
-| was the position evaluated not long ago? (net_memo in c/net.c: 2,048 places of 8 bytes, the upper key and the value)
+| was the position evaluated not long ago? (net_memo in c/net.c: 6,144 places of 6 bytes, the upper key and the value)
 	movw 1574(a4),d0
-	andw #0x3ff8,d0
+	movw d0,d1
+	andw #0x1ffe,d0
+	andw #0x6000,d1
+	jne Lnt_mp
+	andw #0x0ffe,d0
+	addw #0x2000,d0
+Lnt_mp:
 	lea _net_memo,a0
+	addw d0,a0
+	addw d0,d0
 	addw d0,a0
 	movl 1576(a4),d1
 	cmpl (a0)+,d1
@@ -30,7 +38,7 @@ Lnt_unknown:
 	moveq #0,d6
 	movw 1674(a4),d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea 0(a3,d0),a0
 	movl 1572(a4),d1
@@ -55,7 +63,7 @@ Lnt_back:
 	jmi Lnt_count
 	addqw #1,d7
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea 0(a3,d0),a6
 	movl 24(a5),d1
@@ -75,7 +83,7 @@ Lnt_count:
 	addql #4,a7
 	moveq #0,d0
 	movw 1674(a4),d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a0
 	addl d0,a0
@@ -127,7 +135,7 @@ Lnt_rows:
 	jne Lnt_take
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -135,10 +143,10 @@ Lnt_plain:
 	lea _net_product+32896,a5
 	moveq #0,d7
 	tstb 899(a4)
-	jeq Lnt_white134
+	jeq Lnt_white142
 	lea 128(a5),a5
 	movl #-8323328,d7
-Lnt_white134:
+Lnt_white142:
 	movw _net_out_bias,d1
 	clrw -(a7)
 	movl (a6)+,d0
@@ -525,9 +533,9 @@ Lnt_white134:
 	.word 0xd275,0x0040 | addw 64(a5,d0.w),d1
 	movw d1,d0
 	addw d0,d0
-	jvc Lnt_look527
+	jvc Lnt_look535
 	jbsr Lnt_wide
-Lnt_look527:
+Lnt_look535:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -894,18 +902,18 @@ Lnt_take:
 	addw d0,d0
 	movw 2(a2,d0),d0
 	btst #2,1(a5)
-	jeq Lnt_tsq896
+	jeq Lnt_tsq904
 	andw #448,d4
 	andw #28,d5
 	addw d4,d5
-Lnt_tsq896:
+Lnt_tsq904:
 	addw 2(a3,d5),d0
 	movw d0,d5
 	movw d5,a2
 	addl #_net_in+24576,a2
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -913,10 +921,10 @@ Lnt_capture:
 	lea _net_product+32896,a5
 	moveq #0,d7
 	tstb 899(a4)
-	jeq Lnt_white912
+	jeq Lnt_white920
 	lea 128(a5),a5
 	movl #-8323328,d7
-Lnt_white912:
+Lnt_white920:
 	movw _net_out_bias,d1
 	clrw -(a7)
 	movl (a6)+,d0
@@ -1331,9 +1339,9 @@ Lnt_white912:
 	.word 0xd275,0x0040 | addw 64(a5,d0.w),d1
 	movw d1,d0
 	addw d0,d0
-	jvc Lnt_look1333
+	jvc Lnt_look1341
 	jbsr Lnt_wide
-Lnt_look1333:
+Lnt_look1341:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1729,7 +1737,7 @@ Lnt_walk:
 	jne Lnt_wtake
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -1821,18 +1829,18 @@ Lnt_wtake:
 	addw d0,d0
 	movw 2(a2,d0),d0
 	btst #2,1(a5)
-	jeq Lnt_tsq1823
+	jeq Lnt_tsq1831
 	andw #448,d4
 	andw #28,d5
 	addw d4,d5
-Lnt_tsq1823:
+Lnt_tsq1831:
 	addw 2(a3,d5),d0
 	movw d0,d5
 	movw d5,a2
 	addl #_net_in+24576,a2
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -1956,10 +1964,10 @@ Lnt_out:
 	lea _net_product+32896,a5
 	moveq #0,d7
 	tstb 899(a4)
-	jeq Lnt_white1955
+	jeq Lnt_white1963
 	lea 128(a5),a5
 	movl #-8323328,d7
-Lnt_white1955:
+Lnt_white1963:
 	movw _net_out_bias,d1
 	clrw -(a7)
 	moveq #1,d3
@@ -1983,9 +1991,9 @@ Lnt_four:
 	addw d7,a5
 	movw d1,d0
 	addw d0,d0
-	jvc Lnt_look1985
+	jvc Lnt_look1993
 	jbsr Lnt_wide
-Lnt_look1985:
+Lnt_look1993:
 	dbra d3,Lnt_view
 	lea _net_more+33056,a5
 	swap d7
@@ -2055,7 +2063,7 @@ Lnt_seen:
 Lnt_pass:
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3

@@ -48,7 +48,8 @@ ENGINE_FLAGS = ["-m68000", "-fno-store-merging", "-DASM68K"] + run.options.table
                 # the network leaves the hand-set evaluation, and with it the pawn table, only the endings
                 # of kings and pawns: 128 entries (4,864 bytes) instead of 1,024
                 "-DWILLI_PAWN_ENTRIES=128",
-                "-DWILLI_LATE_SUMS=1"]            # and nothing of its sums in make_move()
+                "-DWILLI_LATE_SUMS=1",            # and nothing of its sums in make_move()
+                "-DWILLI_GAME_CLOCK=1"]           # a decided game gets a quarter of the level, every other one more than the level
 # Each function in a section of its own, and the link leaves out what nothing calls (the C behind the assembly routines, the
 # routines of the other configurations): memory for the rest of the machine.
 SECTIONS = ["-ffunction-sections", "-fdata-sections"]
@@ -154,7 +155,7 @@ def main():
     with open(startup, "wb") as f:
         f.write(STARTUP)
     adf = os.path.join(out, "calcsim-chess-a500.adf")
-    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkadf.py"), "--boot=" + boot + ":c/intro,c/willi.pak,s/willi.book", adf, "CalcSim Chess",
+    print(sh([sys.executable, "-I", "-B", os.path.join(WILLI, "tools", "mkadf.py"), "--boot=" + boot + ":c/intro,c/willi.pak,s/willi.book", adf, "CalcSim next test",
               "c/intro=" + intro, "c/willi.pak=" + hunk + ".pak", "c/willi=" + hunk, "s/startup-sequence=" + startup,
               "s/willi.book=" + BOOK]).strip())
 

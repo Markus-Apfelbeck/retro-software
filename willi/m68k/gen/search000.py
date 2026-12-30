@@ -10,7 +10,7 @@ routine is only for a program that has them, with WILLI_LATE_SUMS; search.c chec
 
 Our own code, MIT licence.
 """
-from native000 import B_COUNT, B_KING, B_SIDE, B_SQ, DIAG, HEAD, KNIGHT, LINE
+from native000 import memo_place, B_PHASE, B_COUNT, B_KING, B_SIDE, B_SQ, DIAG, HEAD, KNIGHT, LINE
 
 B_CASTLE, B_EP, B_FIFTY, B_KEY_LO, B_KEY_HI, B_PCOUNT, B_PLY = 1560, 1564, 1568, 1572, 1576, 1040, 1672
 UNDO = 60
@@ -22,14 +22,86 @@ TUNED = {"RFP": 46, "RFPD": 6, "RFW": 0, "RFPE": 0, "TMR": 1, "NVU": 5, "NVD": 8
          "NULLR": 3, "NULLE": 200, "NULLD": 2, "LMRD": 3, "LMRM": 3, "HLMR": 2200}
 
 # the frame
-LEGAL, FLAGS, CHILD, EXT, FAILH, EVAL, STATIC, LMPC, REDM, LEFT, SORTED, RED, CHECKS, PRUNED, INCHECK, OPEN, BETA, ALPHA0, LAST, SCAN = range(0, 40, 2)
-TT0, TTM, K1, K2, CM, SLOT, BESTM, TRIEDP, CONT, NBAD, NUND, ROW = range(40, 88, 4)
-TH = 88                                             # Threats: n, sq[16], nullthreat, known
+LEGAL, FLAGS, CHILD, EXT, FAILH, EVAL, STATIC, LMPC, REDM, LEFT, SORTED, RED, CHECKS, PRUNED, INCHECK, OPEN, BETA, ALPHA0, LAST, SCAN, ASKS, _ = range(0, 44, 2)
+TT0, TTM, K1, K2, CM, SLOT, BESTM, TRIEDP, CONT, NBAD, NUND, ROW = range(44, 92, 4)
+TH = 92                                             # Threats: n, sq[16], nullthreat, known
 TH_NULL, TH_KNOWN = TH + 68, TH + 72
 CI = TH + 76
 MOVES = CI + 76
 SCORES, ASIDE, TRIED = MOVES + 1024, MOVES + 2048, MOVES + 3072
 FRAME = TRIED + 1024
+
+
+BEFORE = True                                       # the table and the network are asked before a move is made (Lse_before)
+
+
+def before(a):
+    """Does the node after a move end at the table or at reverse futility? Then the move need not be made. What Lse asks at its head, in the same
+    order, for a node with a null window; whatever is not plain goes the old way, which starts from nothing, so an answer here only saves time."""
+    NEXT, BOUND = (12, 4) if TT12 else (16, 13)
+    KHI, DEPTH, HERE = 4, 8, 10
+    a("| Lse_before: the node after the plain move d0, which gives no check and has NOT been made: d1 its depth, 1 to %d. It comes back" % TUNED["RFPD"])
+    a("| one word further with the value in d0, the node counted, or else with nothing done but the")
+    a("| memo and the next place of the ring filled. Changes d0-d3 and a0-a2.")
+    a("Lse_before:", "movw d1,-(a7)", "subql #8,a7")
+    a("movl d0,d1", "andl #0x%x,d1" % (0x3fc000 & ~(1 << 17)), "jne Lsb_no")
+    a("moveq #127,d1", "andw d0,d1", "addw d1,d1", "addw d1,d1", "moveq #0,d2", "movw d0,d2", "lsrw #5,d2", "andw #0x1fc,d2")
+    a("moveq #0,d3", "movw 2(a3,d1),d3", "moveq #0,d0", "movw 2(a3,d2),d0")     # the man, his victim or 0
+    a("tstw %d(a4)" % (B_CASTLE + 2), "jne Lsb_rights")
+    # the key after the move, as in qsearch_child_68k_r: d1 its lower word, d3 the upper one
+    a("Lsb_key:", "rorw #5,d3", "lea _piece_sq,a1", "addw d2,d2", "addw d2,d2", "addw d1,d1", "addw d1,d1")
+    a("movl a1,a0", "addl d3,a1", "lea 0(a1,d2),a2", "addl d1,a1", "movl %d(a4),d1" % B_KEY_LO, "tstw d0", "jeq Lsb_quiet")
+    a("rorw #5,d0", "addl d0,a0", "addl d2,a0", "movl (a0)+,d3", "eorl d3,d1", "movl (a0),d0", "Lsb_quiet:")
+    for x in ("(a1)+", "(a2)+", "_z_side_lo"):
+        a("movl %s,d3" % x, "eorl d3,d1")
+    a("movl %d(a4),d3" % B_KEY_HI, "eorl d0,d3")
+    for x in ("(a1)+", "(a2)+", "_z_side_hi"):
+        a("movl %s,d2" % x, "eorl d2,d3")
+    a("cmpw #127,%d(a4)" % (B_EP + 2), "jne Lsb_ep")
+    a("Lsb_known:", "movl d1,(a7)", "movl d3,%d(a7)" % KHI)
+    a("andl _tt_mask,d1", "lsll #%d,d1" % (3 if TT12 else 5), "movl _tt_table,a0", "addl d1,a0", *["addl d1,d1", "addl d1,a0"] * TT12)
+    a("cmpl (a0),d3", "jeq Lsb_p0", "Lsb_p1:", "lea %d(a0),a0" % NEXT, "cmpl (a0),d3", "jne Lsb_miss", "tstb %d(a0)" % BOUND, "jne Lsb_hit")
+    a("Lsb_miss:", "movw 2(a7),d1")
+    memo_place(lambda x: a(x.strip()), "d1", "d0", "Lsb_mp")
+    a("lea _net_memo,a0", "addw d1,a0", "addw d1,d1", "addw d1,a0", "cmpl (a0)+,d3", "jne Lsb_net", "movw (a0),d0")
+    # reverse futility: the evaluation d0 less the margin above the child's alpha, -1 - d4
+    a("Lsb_val:", "movw %d(a7),d1" % DEPTH, "addw d1,d1", "lea Lse_rfp,a0", "movw d0,d2", "subw 0(a0,d1.w),d2", "movw d4,d1", "notw d1", "cmpw d1,d2", "jle Lsb_no")
+    # what is rare is asked last: the clock, the end of the stack or of the plies, a mate in sight, fifty moves
+    a("Lsb_yes:", "movw d0,d3", "extl d3")
+    a("cmpb #0xf7,_node_tick", "jhi Lsb_no")        # the clock is due
+    a("cmpw #%d,d7" % (MAX_PLY - 6), "jge Lsb_no")
+    a("lea %d(a7),a0" % -(FRAME + 32), "cmpl _search_stack_floor,a0", "jcs Lsb_no")
+    a("movw d4,d1", "addw #%d,d1" % (MB - 2), "cmpw #%d,d1" % (2 * (MB - 2)), "jhi Lsb_no")
+    a("cmpw #98,%d(a4)" % (B_FIFTY + 2), "jcc Lsb_no")
+    # is it a repetition? As at Lse_still, one ply further on
+    a("movl PD(a6),d0".replace("PD", str(PD_MOVE)), "btst #17,d0", "jne Lsb_new", "movw %d(a4),d0" % (B_FIFTY + 2), "cmpw #3,d0", "jcs Lsb_new")
+    a("movw %d(a4),d1" % (B_PLY + 2), "cmpw d1,d0", "jls Lsb_y1", "movw d1,d0", "Lsb_y1:", "subqw #3,d0", "jcs Lsb_new", "lsrw #1,d0")
+    a("movl a4,a0", "addl %d(a4),a0" % B_COUNT, "lea %d(a0),a0" % (24 - 3 * UNDO), "movl (a7),d1", "movl %d(a7),d2" % KHI)
+    a("Lsb_y2:", "cmpl (a0),d1", "jeq Lsb_y4", "Lsb_y3:", "lea %d(a0),a0" % (-2 * UNDO), "dbra d0,Lsb_y2", "jra Lsb_new")
+    a("Lsb_y4:", "cmpl 4(a0),d2", "jne Lsb_y3")
+    a("Lsb_no:", "lea %d(a7),a7" % HERE, "rts")
+    a("Lsb_new:", "movl d3,d0", "addqb #8,_node_tick", "lea %d(a7),a7" % HERE, "addql #2,(a7)", "rts")
+    a("Lsb_p0:", "tstb %d(a0)" % BOUND, "jeq Lsb_p1")
+    a("Lsb_hit:", "movw 8(a0),d0", "movw d0,d1", "addw #%d,d1" % (MB - 1), "cmpw #%d,d1" % (2 * (MB - 1)), "jhi Lsb_no")
+    a(*(("moveq #0,d2", "movb 4(a0),d2", "moveq #3,d1", "andb d2,d1", "lsrw #2,d2") if TT12 else ("movb 13(a0),d1", "moveq #0,d2", "movb 12(a0),d2")))
+    a("movw d4,d3", "notw d3", "cmpw %d(a7),d2" % DEPTH, "jlt Lsb_shal")
+    a("cmpb #2,d1", "jgt Lsb_cut", "jeq Lsb_low", "cmpw d3,d0", "jgt Lsb_shal")
+    a("Lsb_cut:", "movl 4(a0),d1", *(["andl #0x1fffff,d1"] if TT12 else []))
+    a("movl d1,%d(a6)" % (16 + PD_BEST), "jra Lsb_yes", "Lsb_low:", "cmpw d3,d0", "jgt Lsb_cut")
+    a("Lsb_shal:", "movw 10(a0),d2", "subqb #2,d1", "jgt Lsb_stat", "jeq Lsb_elow", "cmpw d2,d0", "jlt Lsb_val", "Lsb_stat:", "movw d2,d0", "jra Lsb_val")
+    a("Lsb_elow:", "cmpw d2,d0", "jgt Lsb_val", "movw d2,d0", "jra Lsb_val")
+    # the network's value, one step from the place of the board's own ply (qsearch_child_68k_r says what must hold)
+    a("Lsb_net:", "movb %d(a4),-(a7)" % (B_PLY + 3), "movw (a7)+,d1", "andw #0x1f00,d1", "cmpw #0x1f00,d1", "jeq Lsb_no", "lea _net_ring,a1", "addw d1,a1")
+    a("movl %d(a4),d2" % B_KEY_HI, "cmpl 4(a1),d2", "jne Lsb_no", "movl %d(a6),d0" % PD_MOVE, "btst #17,d0", "jeq Lsb_ask")
+    a("cmpw #4,%d(a4)" % (B_PHASE + 2), "jls Lsb_no", "movw %d(a4),d1" % (B_PCOUNT + 6), "tstb %d(a4)" % (B_SIDE + 3), "jeq Lsb_w", "movw %d(a4),d1" % (B_PCOUNT + 2))
+    a("Lsb_w:", "cmpw #2,d1", "jls Lsb_no", "Lsb_ask:", "movl d3,-(a0)", "movl a7,a2", "jbsr _net_peek_68k_r", "jra Lsb_val")
+    a("Lsb_ep:", "moveq #7,d0", "andw %d(a4),d0" % (B_EP + 2), "addw d0,d0", "addw d0,d0")
+    for x, k in (("lo", "d1"), ("hi", "d3")):
+        a("lea _z_ep_%s,a0" % x, "movl 0(a0,d0),d2", "eorl d2,%s" % k)
+    a("jra Lsb_known")
+    a("Lsb_rights:", "btst #2,d3", "jeq Lsb_r1", "btst #0,d3", "jeq Lsb_r2", "Lsb_r1:", "btst #2,d0", "jeq Lsb_key", "btst #0,d0", "jne Lsb_key")
+    a("Lsb_r2:", "lea _castle_mask,a0", "exg d3,a1", "movw %d(a4),d3" % (B_CASTLE + 2), "andw 2(a0,d1),d3", "andw 2(a0,d2),d3", "cmpw %d(a4),d3" % (B_CASTLE + 2))
+    a("exg d3,a1", "jeq Lsb_key", "jra Lsb_no")
 
 
 def genquiets():
@@ -563,6 +635,8 @@ def searchnode():
 
     # ---- the moves
     a("Lse_picker:", "movw %d(a7),%d(a7)" % (OPEN, LEGAL), "movl #-32000,d5", "movl %d(a7),d0" % TT0, "movl d0,%d(a7)" % TTM)
+    if BEFORE:                                      # ASKS: is Lse_before asked? Not with few men or with kings and pawns alone, which the network does not judge
+        a("moveq #-5,d1", "addw %d(a4),d1" % (B_PCOUNT + 2), "addw %d(a4),d1" % (B_PCOUNT + 6), "tstw %d(a4)" % (B_PHASE + 2), "jne Lse_pi1", "moveq #0,d1", "Lse_pi1:", "movw d1,%d(a7)" % ASKS)
     a("movl %d(a6),d1" % (PD_MOVE - 16), "jeq Lse_nocm")   # the countermove, as it stands before the node's moves are searched
     a("andw #0x3f80,d1", "lsrw #5,d1", "movw 2(a3,d1.w),d2", "lsrw #2,d1", "andw #15,d2", "lslw #7,d2", "addw d1,d2", "addw d2,d2", "addw d2,d2")
     a("lea _countermove,a0", "movl 0(a0,d2.w),d1")
@@ -731,10 +805,25 @@ def searchnode():
     a("Lse_r4:", "tstw d1", "jge Lse_r5", "moveq #0,d1", "Lse_r5:", "movw d6,d2", "subqw #2,d2", "cmpw d2,d1", "jle Lse_r6", "movw d2,d1")
     a("Lse_r6:", "movw d1,%d(a7)" % RED, "movl %d(a6),d0" % PD_MOVE)
     tried()
+    tmr = ["tstw %d(a7)" % RED, "jeq Lse_tm1", "moveq #0,d0", "movw %d(a6),d0" % (PD_MOVE + 2), "andw #0x3f80,d0", "lsrw #5,d0"]
+    if BEFORE:
+        # T_TMR settles the depth, and it is asked of the board after the move. For a plain move that is this one with the man in his new cell and
+        # the other side to move (threatens_68k_r and attacked_68k_r read the cells and the other side's men).
+        a("tstw %d(a7)" % ASKS, "jle Lse_rd1", "movl d0,d1", "andl #0x%x,d1" % (0x3fc000 & ~(1 << 17)), "jne Lse_rd1")
+        if TUNED["TMR"]:
+            a("tstw %d(a7)" % RED, "jeq Lse_rd2", "moveq #127,d1", "andw d0,d1", "addw d1,d1", "addw d1,d1", "lea 2(a3,d1.w),a2")
+            a("moveq #0,d1", "movw d0,d1", "andw #0x3f80,d1", "lsrw #5,d1", "movl d1,d0", "movw (a2),d2", "movw d2,2(a3,d0.w)", "clrw (a2)")
+            a("moveml #<d0,d2,a2>,-(a7)", "bchg #0,%d(a4)" % (B_SIDE + 3), "jbsr _threatens_68k_r", "movw d0,d1", "bchg #0,%d(a4)" % (B_SIDE + 3), "moveml (a7)+,#<d0,d2,a2>")
+            a("clrw 2(a3,d0.w)", "movw d2,(a2)", "tstw d1", "jeq Lse_rd3", "clrw %d(a7)" % RED, "Lse_rd3:", "movl %d(a6),d0" % PD_MOVE, "Lse_rd2:")
+        a("movw d6,d1", "subqw #1,d1", "subw %d(a7),d1" % RED, "cmpw #%d,d1" % TUNED["RFPD"], "jgt Lse_rd4", "jbsr Lse_before", "bras Lse_rd0")
+        a("negl d0", "cmpw d4,d0", "jgt Lse_rdx", "Lse_rdy:", "addqw #1,%d(a7)" % LEGAL, "jra Lse_undone")
+        a("Lse_rdx:", "tstw %d(a7)" % RED, "jeq Lse_rdy", "subqb #8,_node_tick")     # above alpha at a reduced depth: searched once more, so made
+        a("Lse_rd0:", "movl %d(a6),d0" % PD_MOVE, "Lse_rd4:", "jbsr _make_move_68k_r", "addqw #1,%d(a7)" % LEGAL, "jra Lse_tm1", "Lse_rd1:")
     a("jbsr _make_move_68k_r", "addqw #1,%d(a7)" % LEGAL)
     if TUNED["TMR"]:                                # a move that would be reduced: does its man now threaten one?
-        a("tstw %d(a7)" % RED, "jeq Lse_tm1", "moveq #0,d0", "movw %d(a6),d0" % (PD_MOVE + 2), "andw #0x3f80,d0", "lsrw #5,d0")
-        a("jbsr _threatens_68k_r", "jeq Lse_tm1", "clrw %d(a7)" % RED, "Lse_tm1:")
+        a(*tmr)
+        a("jbsr _threatens_68k_r", "jeq Lse_tm1", "clrw %d(a7)" % RED)
+    a("Lse_tm1:")
     a("movl d6,d1", "subql #1,d1", "subw %d(a7),d1" % RED, "movl d4,d0", "notl d0", "moveq #0,d2", "movw %d(a7),d3" % CHILD, "jbsr Lse")
     a("negl d0", "cmpw d4,d0", "jle Lse_undo", "tstw %d(a7)" % RED, "jeq Lse_undo")
     a("movl d6,d1", "subql #1,d1", "movl d4,d0", "notl d0", "moveq #0,d2", "movw %d(a7),d3" % CHILD, "jbsr Lse_ask")
@@ -742,7 +831,11 @@ def searchnode():
 
     # ---- one move, searched to depth - 1
     a("Lse_move:", "movl d0,%d(a6)" % PD_MOVE, "jbsr _gives_check_68k_r", "movw d0,%d(a7)" % CHECKS, "movl %d(a6),d0" % PD_MOVE)
-    a("Lse_known:", "cmpw #1,d6", "jeq Lse_horizon", "jbsr _make_move_68k_r", "addqw #1,%d(a7)" % LEGAL, "jeq Lse_first")
+    a("Lse_known:", "cmpw #1,d6", "jeq Lse_horizon")
+    if BEFORE:
+        a("tstw %d(a7)" % ASKS, "jle Lse_kn1", "tstw %d(a7)" % LEGAL, "jmi Lse_kn1", "tstw %d(a7)" % CHECKS, "jne Lse_kn1", "movw d6,d1", "subqw #1,d1", "cmpw #%d,d1" % TUNED["RFPD"], "jgt Lse_kn1", "jbsr Lse_before")
+        a("bras Lse_kn0", "addqw #1,%d(a7)" % LEGAL, "negl d0", "jra Lse_undone", "Lse_kn0:", "movl %d(a6),d0" % PD_MOVE, "Lse_kn1:")
+    a("jbsr _make_move_68k_r", "addqw #1,%d(a7)" % LEGAL, "jeq Lse_first")
     a("movl d4,d0", "notl d0", "moveq #0,d2", "movw %d(a7),d2" % CHECKS, "movl d6,d1", "subql #1,d1")
     a("movw %d(a7),d3" % CHILD, "jbsr Lse")
     a("Lse_back:", "negl d0")
@@ -928,6 +1021,8 @@ def searchnode():
     a("moveb #0x80,-4(a1)", "movl (a0),d0", "clrl (a0)", "rts")
     a("Lse_pk0:", "subqw #1,%d(a7)" % (SCAN + 4), "movl (a5)+,d0", "rts")
 
+    if BEFORE:
+        before(a)
     a("Lse_rfp:", ".word " + ",".join(str(TUNED["RFP"] * d) for d in range(TUNED["RFPD"] + 1)))
     a("Lse_raz:", ".word " + ",".join(str(TUNED["RAZ"] * d) for d in range(TUNED["RAZD"] + 1)))
     a("Lse_bonus:", ".word " + ",".join(str(32 * d * d) for d in range(12)))

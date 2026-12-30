@@ -115,7 +115,7 @@ static const short net_top[2][NET_H] = { NET_TOPS };
 #pragma GCC diagnostic pop
 #endif
 
-#define RING 64                     /* a power of two. A place names its position, so a path longer than the ring costs counts, not errors */
+#define RING 32                     /* a power of two. A place names its position, so a path longer than the ring costs counts, not errors */
 #define NET_LONGS (NET_H / 2)       /* the long words of both views */
 #define FAR_BACK 12                 /* the longest way back; a step that is made serves every later position below it */
 
@@ -182,8 +182,8 @@ short net_out_bias = NET_OUT_BIAS >> (5 - PARTS_SHIFT);   /* the file has it in 
 
 /* The values of positions evaluated not long ago. One evaluation in six in the middle game and one in four in the end game is of
  * a position the program has evaluated before: a node that ends on its static evaluation leaves nothing in the transposition
- * table. A value depends on the position alone, so the search is the same with it. Index: bits 3 to 13 of the lower key, which
- * are the offset of a place; the check: the upper key. It is kept from move to move. m68k/68000/net.s reads and writes it, and
+ * table. A value depends on the position alone, so the search is the same with it. Index: bits 1 to 12 of the lower key
+ * (NET_MEMO_AT(), c/net.h); the check: the upper key. It is kept from move to move. m68k/68000/net.s reads and writes it, and
  * there it also holds the hand-set values of the positions that net_applies() leaves out. */
 NetMemo net_memo[NET_MEMO];
 
@@ -618,7 +618,7 @@ int evaluate_net(const Board *b)
 #endif
     int sum;
 #ifndef ASM68K_CHECK                /* the check wants the C's own value */
-    NetMemo *m = &net_memo[b->key_lo >> 3 & (NET_MEMO - 1)];
+    NetMemo *m = &net_memo[NET_MEMO_AT(b->key_lo)];
     if (m->key == b->key_hi)
         return m->value;
 #endif

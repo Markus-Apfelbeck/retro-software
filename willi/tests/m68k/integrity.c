@@ -310,7 +310,7 @@ static void from_scratch(void)
         if (men[c] != board.pcount[c])
             differ("men, from scratch", men[c], board.pcount[c]);
     {
-        const u32 *place = net_ring + (long)(board.ply & 63) * PLACE_WORDS;
+        const u32 *place = net_ring + (long)(board.ply & 31) * PLACE_WORDS;
         u32 sum[NET_H / 2];
         int v;
         if (place[0] != board.key_lo || place[1] != board.key_hi)

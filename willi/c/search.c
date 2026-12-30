@@ -2286,6 +2286,19 @@ static long bank_spent(void)
     return node_limit ? (long)NODES() : elapsed_ms();
 }
 
+/*
+ * The clock by the state of the game (WILLI_GAME_CLOCK, T_GC). Time spent on a game that is won or lost changes no result.
+ * After T_GCN searches in a row whose value is T_GCL behind or T_GCW ahead a move gets T_GCD hundredths of the level, until
+ * a value lies between the two again; every other move gets T_GCU. The average then holds over a match and no more over each
+ * game, whose own average may reach T_GCU hundredths. The longest single move stays what it is without this clock: T_TBX
+ * hundredths of the level itself, not of the larger share. The rule is that of this project's 6502 engine LEO on the C128.
+ */
+#if WILLI_GAME_CLOCK || defined(WILLI_TUNE)     /* no program without it changes by a byte */
+#define GAME_CLOCK (WILLI_GAME_CLOCK || T_GC)
+static int decided;             /* searches in a row that found the game decided */
+static long longest;            /* what one move may use at most */
+#endif
+
 /* The move may use so many hundredths of the level t, but no more than T_TBX of them, nor than the level and the bank together. */
 static void bank_limit(long t, int hundredths)
 {
@@ -2295,6 +2308,10 @@ static void bank_limit(long t, int hundredths)
     l = t / 100 * hundredths + t % 100 * hundredths / 100;
     if (l > t + bank)
         l = t + bank;
+#ifdef GAME_CLOCK
+    if (GAME_CLOCK && l > longest)
+        l = longest;
+#endif
     if (l < 1)
         l = 1;
     if (node_limit)
@@ -2306,6 +2323,9 @@ static void bank_limit(long t, int hundredths)
 void search_clear(void)
 {
     bank = 0;
+#ifdef GAME_CLOCK
+    decided = 0;
+#endif
     memset(history, 0, sizeof history);
 #if WILLI_CONTHIST
     memset(conthist, 0, sizeof conthist);
@@ -2394,6 +2414,13 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     }
     if (search_options.time_bank && (lim->movetime_ms || lim->max_nodes)) {
         level = lim->max_nodes ? (long)lim->max_nodes : lim->movetime_ms;
+#ifdef GAME_CLOCK
+        if (GAME_CLOCK) {
+            int share = decided >= T_GCN ? T_GCD : T_GCU;
+            longest = level / 100 * T_TBX + level % 100 * T_TBX / 100;
+            level = level / 100 * share + level % 100 * share / 100;
+        }
+#endif
         soft_ms = 0;
     }
 
@@ -2496,6 +2523,10 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
         bank += level - bank_spent();
         if (bank > level * T_TBM)
             bank = level * T_TBM;
+#ifdef GAME_CLOCK
+        if (GAME_CLOCK)
+            decided = res->score <= -T_GCL || res->score >= T_GCW ? decided + (decided < T_GCN) : 0;
+#endif
     }
     res->best = best;
     res->ponder = ponder;

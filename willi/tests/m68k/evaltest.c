@@ -129,7 +129,7 @@ static int net_left_out(int n)
             }
             far++;
         }
-        net_memo[board.key_lo >> 3 & (NET_MEMO - 1)].key = ~board.key_hi;
+        net_memo[NET_MEMO_AT(board.key_lo)].key = ~board.key_hi;
         a = evaluate_68k_dirty(&board);
         c = evaluate_c(&board);
         if (evaluate_68k_dirty(&board) != c) {       /* from net_memo[] */

@@ -30,9 +30,9 @@ FAULTS = {
     "null": ("search.s", "Lse_n3:\n", "Lse_n3:\n\ttstl _stop\n\tjne Lse_ret0\n"),
     "quiescence": ("qsearchtt.s", "\tnegl d0\n\tmovl d0,-(a7)\n\tjbsr _unmake_move_68k_r\n",
                    "\ttstl _stop\n\tjne Lqs_ret0\n\tnegl d0\n\tmovl d0,-(a7)\n\tjbsr _unmake_move_68k_r\n"),
-    "ring-end": ("net.s", "\tjne Lnt_take\n\taddqw #1,d6\n\tmovl d6,d0\n\tandw #63,d0\n\tlslw #8,d0\n\tlea _net_ring+8,a3\n\taddl d0,a3\n",
-                 "\tjne Lnt_take\n\taddqw #1,d6\n\tmovl d6,d0\n\tandw #63,d0\n\tlslw #8,d0\n\tlea _net_ring+8,a3\n\taddl d0,a3\n"
-                 "\tcmpl #_net_ring+8+63*256,a3\n\tjne Lnt_test\n\taddqw #1,(a6)\nLnt_test:\n"),     # the sums below the ring's last place: part 7
+    "ring-end": ("net.s", "\tjne Lnt_take\n\taddqw #1,d6\n\tmovl d6,d0\n\tandw #31,d0\n\tlslw #8,d0\n\tlea _net_ring+8,a3\n\taddl d0,a3\n",
+                 "\tjne Lnt_take\n\taddqw #1,d6\n\tmovl d6,d0\n\tandw #31,d0\n\tlslw #8,d0\n\tlea _net_ring+8,a3\n\taddl d0,a3\n"
+                 "\tcmpl #_net_ring+8+31*256,a3\n\tjne Lnt_test\n\taddqw #1,(a6)\nLnt_test:\n"),     # the sums below the ring's last place: part 7
     "goes-on": ("search.s", "\ttstl _stop\n\tjne Lse_halt\n", ""),       # the stop is not seen after a move: values of 0 are kept
 }
 

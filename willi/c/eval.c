@@ -169,7 +169,10 @@ int eval_king_attack = 0;
 int eval_pawn_structure = 0;
 int eval_piece_terms = 0;
 
-extern const unsigned char kpk_attacker_to_move[12288], kpk_defender_to_move[12288];
+extern const unsigned char kpk_index[1792], kpk_strips[][8];
+
+/* The wins of block n (kpk_data.c) with the defender's king on rank br and the other on rank wr: a byte for each file of that one. */
+#define KPK_STRIP(n, br, wr) (kpk_strips[kpk_index[((n) * 8 + (br)) * 8 + (wr)]])
 
 /*
  * The KPK bitbase (kpk_data.c; generator tools/kpkgen.py, the project's
@@ -180,7 +183,7 @@ extern const unsigned char kpk_attacker_to_move[12288], kpk_defender_to_move[122
  */
 int kpk_probe(const Board *b)
 {
-    int c, s, pawn = -1, wk, bk, pf, pr, idx;
+    int c, s, pawn = -1, wk, bk, pf, pr, n, bit, f, k, r;
     const unsigned char *t;
     if (b->pcount[WHITE] + b->pcount[BLACK] != 3)
         return -1;
@@ -207,9 +210,27 @@ int kpk_probe(const Board *b)
     }
     pf = pawn & 7;
     pr = pawn >> 3;
-    idx = (pf * 6 + pr - 1) * 4096 + wk * 64 + bk;
-    t = b->side == c ? kpk_attacker_to_move : kpk_defender_to_move;
-    return (t[idx >> 3] >> (idx & 7)) & 1;
+    n = pf * 6 + pr - 1;
+    s = bk >> 3;
+    f = wk & 7;
+    k = wk >> 3;
+    bit = 1 << (bk & 7);
+    if (b->side != c)
+        return (KPK_STRIP(n, s, k)[f] & bit) != 0;
+    if (pr == 6)                    /* the pawn on the seventh rank */
+        return (KPK_STRIP(24 + pf, s, k)[f] & bit) != 0;
+    /* The pawn side to move wins if a step of its king or its pawn wins. The strips have no won position that is not legal, so nothing
+     * else is asked, but whether the pawn's way over two squares is free. */
+    if (KPK_STRIP(n + 1, s, k)[f] & bit)
+        return 1;
+    if (pr == 1 && pawn + 8 != wk && pawn + 8 != bk && (KPK_STRIP(n + 2, s, k)[f] & bit))
+        return 1;
+    for (r = k ? k - 1 : 0; r <= k + 1 && r < 8; r++) {
+        t = KPK_STRIP(n, s, r);
+        if (((r != k ? t[f] : 0) | (f > 0 ? t[f - 1] : 0) | (f < 7 ? t[f + 1] : 0)) & bit)
+            return 1;
+    }
+    return 0;
 }
 
 static const int phase_weight[7] = { 0, 0, 1, 1, 2, 4, 0 };
@@ -1168,7 +1189,7 @@ int evaluate(const Board *b)
     /* the sums net.s counted for the hand-set evaluation: wrong ones can hide, as evaluate.s leaves large ones to the C */
     if (eval_net && (eval_net < 0 || !net_applies(b))) {
         int mg, eg;
-        net_memo[b->key_lo >> 3 & (NET_MEMO - 1)].key = ~b->key_hi;     /* evaluated again, not remembered */
+        net_memo[NET_MEMO_AT(b->key_lo)].key = ~b->key_hi;     /* evaluated again, not remembered */
         a = evaluate_68k(b);
         hand_sums(b, &mg, &eg);
         if (a != c || b->psq_mg != mg || b->psq_eg != eg) {

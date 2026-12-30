@@ -58,3 +58,10 @@ TUNE(T_TBH, 200)        /* inside an iteration the search stops here, */
 TUNE(T_TBF, 300)        /* or here after a fail low at the root; */
 TUNE2(T_TBX, 109, 113)  /* no move takes more than this, whatever is saved; */
 TUNE(T_TBM, 10)         /* the bank holds at most so many levels */
+/* The clock by the state of the game, in hundredths of the level: */
+TUNE(T_GC, 0)           /* 1: on, as with WILLI_GAME_CLOCK */
+TUNE(T_GCD, 25)         /* a move in a decided game, */
+TUNE(T_GCU, 112)        /* and in every other; */
+TUNE(T_GCN, 2)          /* decided: so many searches of the side after each other */
+TUNE(T_GCL, 500)        /* found it so much behind */
+TUNE(T_GCW, 700)        /* or so much ahead */

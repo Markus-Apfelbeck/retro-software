@@ -50,6 +50,8 @@ python3 -I -B tools/gen_lmr.py > "$G/lmr.h" && cmp c/lmr.h "$G/lmr.h"
 python3 -I -B tests/constants.py      # every tuned constant has one value in all its places
 python3 -I -B tools/kpkgen.py "$G/kpk" > /dev/null && python3 -I -B tools/kpk_c.py "$G/kpk" "$G/kpk_data.c"
 cmp c/kpk_data.c "$G/kpk_data.c"
+mkdir -p build/kpk && ${CC:-cc} -O2 -std=gnu89 -w -Ic -I. -o build/kpk/kpk_test tests/kpk_test.c c/board.c c/movegen.c c/perft.c c/see.c c/eval.c c/eval_tuned.c \
+  c/kpk_data.c c/net.c c/tt.c c/search.c -lm && build/kpk/kpk_test "$G/kpk"      # the small tables beside the generator's, every position
 
 STRICT="-O2 -std=c89 -pedantic -Wall -Wextra -Werror"
 # Five builds, each against its version (c/config.h, "the profile"): the host's default (Willi III.3,
@@ -236,6 +238,9 @@ gcc -O2 -std=gnu89 -DWILLI_PROFILE=1 -Ic -I. tests/time_bank.c c/board.c c/moveg
   c/net.c c/kpk_data.c c/tt.c c/search.c c/perft.c -o build/time_bank -lm
 build/time_bank 9
 build/time_bank 20 627    # the same with the A500 program's network and constants, at 1 to 15 seconds of its nodes, long and short games
+gcc -O2 -std=gnu89 -DWILLI_PROFILE=1 -DWILLI_GAME_CLOCK=1 -DWILLI_POLL=32 -Ic -I. tests/time_bank.c c/board.c c/movegen.c c/see.c c/eval.c c/eval_tuned.c \
+  c/net.c c/kpk_data.c c/tt.c c/search.c c/perft.c -o build/game_clock -lm
+build/game_clock 40 627   # with the clock by the state of the game, as the A500's program has it
 if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/null 2>&1; then
   cargo build --release --offline --quiet --manifest-path ../tools/m68k-run/Cargo.toml
   python3 -I -B tests/m68k/run.py --cc m68k-linux-gnu-gcc --runner ../tools/m68k-run/target/release/m68k-run \
@@ -288,7 +293,7 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   # the boot block and the intro's loader with exec's calls answered by a test: the caches, and memory asked for by address
   python3 -I -B tests/m68k/loadtest.py build-amiga/calcsim-chess-a500.adf --runner ../tools/m68k-run/target/release/m68k-run --out build
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf bench 4 > build-amiga/bench.txt
-  grep -q "nodes 8699 signature 11afcdd6" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi V with 192 KB" >&2; cat build-amiga/bench.txt; exit 1; }
+  grep -q "nodes 8883 signature f2ae03cc" build-amiga/bench.txt || { echo "willi: the A500 program's bench 4 is not Willi V with 192 KB" >&2; cat build-amiga/bench.txt; exit 1; }
   # The two lines are those of Willi V with the program's 192 KB table (tests/signatures.json), the search of the
   # disk A500_DISK: a later tree may change the program's bytes (a new image in amiga/images) but not its search
   # without a new version, and these lines prove it. (Bench 4 and benchnodes 5000 of the earlier released disks, each
@@ -296,8 +301,8 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   # and 3b734fee.) A node limit is seen where the clock is
   # read, every WILLI_POLL nodes: 32 here as in the DS90's configuration, so the A500 program gives the dnix line
   ../tools/m68k-run/target/release/m68k-run --cpu 68000 --ram 1 build-amiga/willi-m68k.elf benchnodes 5000 > build-amiga/benchnodes.txt
-  grep -q "nodes 45241 signature cc18b93a" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi V with 192 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
-  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi V with 192 KB on the 68000 model (bench 4 11afcdd6, benchnodes 5000 cc18b93a)"
+  grep -q "nodes 45241 signature 6e4cb505" build-amiga/benchnodes.txt || { echo "willi: the A500 program's benchnodes 5000 is not Willi V with 192 KB" >&2; cat build-amiga/benchnodes.txt; exit 1; }
+  echo "willi: CalcSim Chess Amiga 500 builds, plays and searches Willi V with 192 KB on the 68000 model (bench 4 f2ae03cc, benchnodes 5000 6e4cb505)"
   # The disk this tree builds is the released one in amiga/images, byte for byte, under the
   # toolchain the image was built with (A500_GCC, A500_AS): another GCC lays out other code (CI's
   # Ubuntu GCC 13.3.0 does), so under any other toolchain the sum of the disk built

@@ -43,7 +43,7 @@ HT = 72
 T_HEADER, T_DATA, T_LIST = 2, 8, 16
 ST_ROOT, ST_USERDIR, ST_FILE = 1, 2, -3
 OFS_DATA = BSIZE - 24
-DATE = (17885, 0, 0)        # 20 Dec 2026, 00:00: days since 1 Jan 1978, minutes, ticks
+DATE = (17895, 0, 0)        # 30 Dec 2026, 00:00: days since 1 Jan 1978, minutes, ticks
 
 # The boot code (GNU as, -m68000):
 #       lea     dosname(pc),a1

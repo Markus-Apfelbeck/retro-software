@@ -847,8 +847,10 @@ def qsearchtt(late=False):
         a("Lqc_miss:")
         a("\tclrl %d(a7)" % MOVE)
         a("\tmovw 2(a7),d1")                         # net_memo[], as in net.s
-        a("\tandw #0x3ff8,d1")
+        memo_place(a, "d1", "d0", "Lqc_mp")
         a("\tlea _net_memo,a0")
+        a("\taddw d1,a0")
+        a("\taddw d1,d1")
         a("\taddw d1,a0")
         a("\tcmpl (a0)+,d3")
         a("\tjne Lqc_net")
@@ -870,8 +872,8 @@ def qsearchtt(late=False):
         a("Lqc_net:")
         a("\tmovb %d(a4),-(a7)" % (B_PLY + 3))
         a("\tmovw (a7)+,d1")
-        a("\tandw #0x3f00,d1")
-        a("\tcmpw #0x3f00,d1")
+        a("\tandw #0x1f00,d1")
+        a("\tcmpw #0x1f00,d1")
         a("\tjeq Lqc_full")
         a("\tlea _net_ring,a1")
         a("\taddw d1,a1")
@@ -2253,6 +2255,17 @@ B_FULL, B_PLIST, B_PCOUNT, B_PIDX = 900, 912, 1040, 1048
 B_CASTLE, B_EP, B_FIFTY, B_KEY, B_PHASE, B_PKEY, B_ROOKF = 1560, 1564, 1568, 1572, 1588, 1592, 1600
 B_PLY, B_HIST = 1672, 1676
 B_UNDO = 1608                   # count[EMPTY]: the place of the next undo record (c/board.h, UNDO_AT)
+
+
+def memo_place(a, r, t, tag):
+    """r the lower word of a key's lower half; then twice the place in net_memo[] (c/net.h, NET_MEMO_AT()); changes t"""
+    a("\tmovw %s,%s" % (r, t))
+    a("\tandw #0x1ffe,%s" % r)
+    a("\tandw #0x6000,%s" % t)
+    a("\tjne %s" % tag)
+    a("\tandw #0x0ffe,%s" % r)
+    a("\taddw #0x2000,%s" % r)
+    a("%s:" % tag)
 
 
 def shl2(a, reg):

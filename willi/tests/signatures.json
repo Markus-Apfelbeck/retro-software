@@ -220,13 +220,13 @@
     },
     "Willi V": {
       "bench": [
-        {"config": ["default", "dnix"], "depth": 6, "options": ["Hash=8"], "nodes": 33270, "signature": "d58e8fb0"},
-        {"config": ["default", "dnix"], "depth": 8, "options": ["HashKB=256"], "nodes": 169872, "signature": "2c598331"},
-        {"config": ["default", "dnix"], "depth": 6, "options": ["HashKB=256"], "nodes": 33282, "signature": "855b58bc"},
-        {"config": ["default", "dnix"], "depth": 5, "options": ["HashKB=256"], "nodes": 19677, "signature": "ce263261"},
-        {"config": ["default", "dnix"], "depth": 4, "options": ["HashKB=256"], "nodes": 8699, "signature": "11afcdd6"},
-        {"config": ["default"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 46105, "signature": "122bbb5a"},
-        {"config": ["dnix"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 45241, "signature": "cc18b93a"}
+        {"config": ["default", "dnix"], "depth": 6, "options": ["Hash=8"], "nodes": 31154, "signature": "c62e777c"},
+        {"config": ["default", "dnix"], "depth": 8, "options": ["HashKB=256"], "nodes": 142773, "signature": "d7edbfbe"},
+        {"config": ["default", "dnix"], "depth": 6, "options": ["HashKB=256"], "nodes": 31154, "signature": "3e7c3b80"},
+        {"config": ["default", "dnix"], "depth": 5, "options": ["HashKB=256"], "nodes": 16559, "signature": "0c38996b"},
+        {"config": ["default", "dnix"], "depth": 4, "options": ["HashKB=256"], "nodes": 8883, "signature": "f2ae03cc"},
+        {"config": ["default"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 46105, "signature": "a3380be5"},
+        {"config": ["dnix"], "max_nodes": 5000, "options": ["HashKB=256"], "nodes": 45241, "signature": "6e4cb505"}
       ],
       "perft_suite": {"config": ["default", "dnix"], "file": "perftsuite.epd", "depth": 5, "checks": 30, "sum": "7b4f5cdc"},
       "verify": {"config": ["default", "dnix"], "depth": 4, "fen": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "leaves": 4085603, "sum": "00000000"},

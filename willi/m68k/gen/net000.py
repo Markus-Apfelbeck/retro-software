@@ -25,6 +25,7 @@ net_piece_then()).
 
 Our own code, MIT licence.
 """
+from native000 import memo_place
 
 
 def piece_taken(a, o, at):
@@ -136,7 +137,7 @@ def split(weights):
     return good[len(good) // 2]
 
 
-def text(L, sums=16, ring=64, far=12, late=False, quiet=0, shift=3, look=0):
+def text(L, sums=16, ring=32, far=12, late=False, quiet=0, shift=3, look=0):
     assert sums in (16, 32, 64, 96)                     # a row's length is a power of two, for the other view's EOR
     first, more = min(sums, 64), max(sums - 64, 0)      # of a view, in net_in and net_product, and in net_more
     o = []
@@ -183,10 +184,12 @@ def text(L, sums=16, ring=64, far=12, late=False, quiet=0, shift=3, look=0):
     a("\t.align 1")
     a("\t.globl _net_eval_68k_r")
     a("_net_eval_68k_r:")
-    a("| was the position evaluated not long ago? (net_memo in c/net.c: 2,048 places of 8 bytes, the upper key and the value)")
+    a("| was the position evaluated not long ago? (net_memo in c/net.c: 6,144 places of 6 bytes, the upper key and the value)")
     a("\tmovw %d(a4),d0" % (key + 2))
-    a("\tandw #0x3ff8,d0")
+    memo_place(a, "d0", "d1", "Lnt_mp")                # then six times the place
     a("\tlea _net_memo,a0")
+    a("\taddw d0,a0")
+    a("\taddw d0,d0")
     a("\taddw d0,a0")
     a("\tmovl %d(a4),d1" % (key + 4))
     a("\tcmpl (a0)+,d1")
@@ -279,8 +282,8 @@ def text(L, sums=16, ring=64, far=12, late=False, quiet=0, shift=3, look=0):
         # carries the place of its undo record, and nothing is asked twice; anything else starts anew at Lnt_slow.
         a("| the usual case: one plain move after a place that holds. a5 its undo record, a6 the place before, d6 our own. A place holds")
         a("| only a position that the network judges, in a search with it (Lnt_new, Lnt_nameless, net_prepare()); only a capture can end")
-        a("| that. The upper key alone is compared, as in the memo. Every 64th ply, whose place before is the last one, goes the slow way.")
-        assert ring == 64 and place == 8
+        a("| that. The upper key alone is compared, as in the memo. Every 32nd ply, whose place before is the last one, goes the slow way.")
+        assert ring == 32 and place == 8
         a("\tmovb %d(a4),-(a7)" % (L["B_PLY"] + 3))      # the ply's byte as the upper one of a word: 256 times the ply
         a("\tmovw (a7)+,d0")
         a("\tandw #%d,d0" % ((ring - 1) << place))
