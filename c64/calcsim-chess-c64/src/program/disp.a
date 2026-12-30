@@ -4,11 +4,19 @@
 ; notation, clocks, and the input line in the opened lower border. docs/DESIGN.md.
 ; Display zero page: $90-$EF (main), $F0-$F7 (interrupt), $FC-$FE (jmp IRQ). The engine keeps $02-$8F.
 
+!ifndef FCHB { FCHB = 0 }		; 1: the board in characters: $D021 is the page's white inside the picture and the borders' brown outside it
+!if FCHB {
+!set BDPART = 0
+!source "program/gfx/boards.a"		; the characters' codes
+}
+!ifndef STRPL { STRPL = 0 }		; 1: a planted fault, the switch at line 250 left out
 SCRM	= $c000			; screen matrix: the cells' two colours
 SPRIN	= 36			; sprite blocks of the input line ($C900)
 BMP	= $e000			; bitmap
+!if FCROM { FONT = $d800 } else {
 FONT	= $5c00			; the character ROM's second set, screen codes 0-127 only (1 KB; codes >= $80 are
 				; figurines), copied at start (frees $5800-$5BFF for code)
+}
 SANBUF	= $8000			; 8 bytes per ply: the move in figurine notation (400 plies: to $8C80)
 IDLEB	= $f9ff			; the ECM idle fetch in bank 3: kept 0 (white below the board)
 
@@ -28,9 +36,13 @@ FRAMEC = (1 << 4) | 9
 INLC = 1
 FLMK = SCHEME = 2	; (LEO II item 1) the program's last move marked with corner brackets
 HBRKC = 5	; the hint's brackets (LEO II, "?"): green
-BRKC = 14	; their colour: light blue (red, purple, green and blue were compared on screen shots)
+!if FCHB { BRKC = 6 } else {	; (the characters' colours are 0 to 7: blue)
+BRKC = 14
+}	; their colour: light blue (red, purple, green and blue were compared on screen shots)
 !ifndef FQBOT { FQBOT = 0 }	; (LEO VIII, with FQIRQ) 1: the input line's sprites set in time for line 250
-DRWALL0	= LMKALL		; the whole screen without marks (new game, moves back or forward)
+!if FCHB { DRWALL0 = CHKALL } else {
+DRWALL0	= LMKALL
+}				; the whole screen without marks (new game, moves back or forward)
 !ifndef FSPQ { FSPQ = 0 }	; (LEO VIII, #5126) SPACE counts from the start of the program's turn, not only once the search runs (KPUT, c64/input.a)
 !ifndef FSPMV { FSPMV = 0 }	; (LEO VIII, speed) while the program thinks, "SPACE moves" stands in the key block and the input line's seven
 				; sprites are off: their data fetches took 1.9 % of the search's time
@@ -138,7 +150,7 @@ NEWGAME	inc GAMENR
 ; ---------------------------------------------------------------- one move
 TURN	jsr GENLEG
 	jsr LEGCNT
-	lda LEGN
+TURN1	lda LEGN
 	ora LEGN+1
 	bne +
 	lda INCHK		; no legal move: mate or stalemate
@@ -200,7 +212,11 @@ FLAGNO
 	lda COMPS		; the visitor's move?
 	cmp STM
 	beq .prog
+!if FCHB {
+	jsr CHKST		; "Your move", "Book move" or, with the king marked, "Check"
+} else {
 	jsr DRAWSTAT		; (LEO II) "Your move" (or "Book, your move")
+}
 !if FSPQ {
 	lda #0			; the visitor types: SPACE is a key again
 	sta THINKC
@@ -256,6 +272,7 @@ FLAGNO
 	lda RKIND
 	bne +
 	inc SRCHD
+!if FSTC { jsr STCNT }	; (FSTC) its value, a hit's as well
 +
 	lda RDEP		; (the depth of the program's own decision, for the gates: RDEP is the ponder's later)
 	sta PRGDEP
@@ -275,7 +292,9 @@ FLAGNO
 .made	jsr SANMV		; the move in figurine notation (before it is made)
 	jsr LMKOFF		; (LEO II) the previous move's marks off, before anything moves
 	jsr ANIM		; glide, make, redraw, captured piece to the tray
+!if FCHB { jsr CHKON } else {
 	jsr LMKON		; (LEO II) the program's move marked
+}
 	jsr GENLEG		; check or mate sign
 	jsr LEGCNT
 	lda INCHK
@@ -301,10 +320,17 @@ FLAGNO
 	sta GMAX
 	lda NPLY+1
 	sta GMAX+1
+!if FFAST {		; (FFAST) one line of the list; the legal moves are counted already
+	jsr DRAWLN
+	jsr DRAWMAT
+	jsr DRAWCLK
+	jmp TURN1
+} else {
 	jsr DRAWLIST
 	jsr DRAWMAT
 	jsr DRAWCLK
 	jmp TURN
+}
 
 ENDG1	sta GRES
 !if FSPQ {
@@ -504,12 +530,18 @@ SANSTORE			; SANBUF + 8 * (NPLY - 1)
 ANIM	; from: the piece leaves its square in the bitmap and flies as sprites
 	lda #1			; (FNOGLIDE) GLIDING 1 for two frames before the move is made: the e2e drivers and the tray
 	sta GLIDING		; gate wait on it and sample the board and trays as before the move
+!if FFAST {
+	lda STM			; (FFAST) only before a move of the program: the visitor's own is made at once, its RETURN has started
+	cmp COMPS		; the program's time
+	bne .now
+}
 	ldx #2
 --	lda VFRAMES
 -	cmp VFRAMES
 	beq -
 	dex
 	bne --
+.now
 	; arrival: the move is made, the squares redrawn
 	lda #0			; (FNOGLIDE) the window before the move ends: board and trays as before it
 	sta GLIDING
@@ -662,6 +694,7 @@ HIDE2	!byte $ff
 CLKSIDE	!byte 0
 
 ; ---------------------------------------------------------------- drawing
+!if FCHB = 0 {
 CLRBMP	lda #<BMP
 	sta P0
 	lda #>BMP
@@ -799,6 +832,7 @@ FRAMER	ldx #0
 	sta (P0),y
 	rts
 
+}
 ; DRAWEMP: square X empty (the moving piece has left)
 DRAWEMP	lda BRD,x
 	pha
@@ -811,6 +845,7 @@ DRAWEMP	lda BRD,x
 	sta BRD,x
 	rts
 
+!if FCHB = 0 {
 ; DRAWSQ: square X (0x88) from BRD; keeps X
 DRAWSQ	stx DSQ
 	txa
@@ -1002,12 +1037,42 @@ PUTCH	tax
 	sta P1+1
 +	jsr TXTADR
 	ldy #7
--	lda (P1),y
+-
+!if FCROM { jsr CRD } else { lda (P1),y }
 	sta (P0),y
 	dey
 	bpl -
 	inc DCOL
 	rts
+}
+!if FCROM {
+; CRD: A = (P1),Y with the character ROM in at $D000-$DFFF and all else RAM
+!if FHLD {			; (18 cycles held instead of 26; the caller runs with interrupts on)
+CRD	lda #$31
+	sei
+	sta $01
+	lda (P1),y
+	pha
+	lda #$35
+	sta $01
+	cli
+	pla
+	rts
+} else {
+CRD	php
+	sei
+	lda #$31
+	sta $01
+	lda (P1),y
+	pha
+	lda #$35
+	sta $01
+	pla
+	plp
+	rts
+}
+}
+!if FCHB = 0 {
 ; TXTADR: P0 = bitmap address of column DCOL, row DROW
 TXTADR	ldx DROW
 	lda DCOL
@@ -1026,6 +1091,7 @@ TXTADR	ldx DROW
 	adc ROWBH,x
 	sta P0+1
 	rts
+}
 ; PRSTR: the string at P1 (0 ends) from DCOL, DROW. A string under I/O (with HELPIO: P1 >= $D000) is
 ; first copied into HBUF through HRD; the printing then runs with I/O in, as always.
 PRSTR
@@ -1074,17 +1140,80 @@ PRS1	ldy #0
 	sta DROW
 	jsr PRSTR
 }
+!if FCHB = 0 {
 ; CLRTXT: row DROW from DCOL, A characters, blank
+!if FFAST {
+CLRTXT	asl			; (FFAST) the bytes at once: the blank's glyph is eight noughts. DCOL stays
+	asl
+	asl
+	tay
+	jsr TXTADR
+	lda #0
+-	dey
+	sta (P0),y
+	bne -
+	rts
+} else {
 CLRTXT	sta T5
 -	lda #$20
 	jsr PUTCH
 	dec T5
 	bne -
 	rts
+}
 
+}
 ; ---------------------------------------------------------------- panel
+; FFAST (28 Dec 2026): the work between the visitor's RETURN and the search, which the program charges to its own time, without what
+; nobody sees. The panel's text begins at column 26, so it never touches the frame's columns 0 and 25: no FRAMER behind it. After
+; a move the list gets its one new line; from White's 12th move on the lines above it are moved up first.
+!macro framer { !if FFAST { rts } else { jmp FRAMER } }
 ; DRAWLIST: the last 16 full moves
+!if FFAST {
+!if FCHB {
+LROWB	= 40			; one row of cells
+LROWN	= PWID - 1
+} else {
+LROWB	= 320			; one row of the bitmap
+LROWN	= 8 * PWID - 1
+}
+DRAWLN	lda NPLY
+	lsr
+	bcc .one		; Black's move: its line is there
+	lda NPLY+1
+	bne .up
+	lda NPLY
+	cmp #2 * PR_LISTN
+	bcc .one
+.up	; the list's lines 2 to PR_LISTN one row up, the bitmap's bytes of columns 26 to 39
+	lda #PR_LIST
+	sta DROW
+	lda #PCOL
+	sta DCOL
+-	jsr TXTADR
+	clc			; the row below
+	lda P0
+	adc #<LROWB
+	sta P1
+	lda P0+1
+	adc #>LROWB
+	sta P1+1
+	ldy #LROWN
+--	lda (P1),y
+	sta (P0),y
+	dey
+	bpl --
+	inc DROW
+	lda DROW
+	cmp #PR_LIST + PR_LISTN - 1
+	bne -
+.one	lda #1
+	!byte $2c
+DRAWLIST lda #0
+	sta LONE
+} else {
 DRAWLIST
+}
 	lda NPLY		; full moves made or begun: (NPLY + 1) / 2
 	clc
 	adc #1
@@ -1110,6 +1239,20 @@ DRAWLIST
 	lda #0
 	sta LISTF+1
 ++	lda #PR_LIST
+!if FFAST {
+	ldx LONE
+	beq +
+	lda T0			; the last move's line
+	sec
+	sbc LISTF
+	clc
+	adc #PR_LIST
+	ldx T0
+	stx LISTF
+	ldx T1
+	stx LISTF+1
++
+}
 	sta LROW
 .lline	lda LROW		; blank the line
 	sta DROW
@@ -1136,11 +1279,11 @@ DRAWLIST
 	bcs .lpast
 +	lda #PCOL
 	sta DCOL
-	jsr LSTNUM		; move number (1-999), right-aligned in 2 or 3 places (PANEL2: its "." falls under
+!if FCHB { jsr LSTNO } else { jsr LSTNUM }	; move number (1-999), right-aligned in 2 or 3 places (PANEL2: its "." falls under
 				; White's move, which starts at column 28)
-	lda #$2e
+!if FCHB { lda #$20 } else { lda #$2e }	; (the board in characters: number, gap, White, gap, Black: 2 + 1 + 5 + 1 + 5 columns; LSTSAN)
 	jsr PUTCH
-	lda #28
+	lda #28 + FCHB
 	sta DCOL
 	jsr PLYOUT		; White
 	inc T2
@@ -1153,17 +1296,24 @@ DRAWLIST
 	lda T2
 	cmp NPLY
 	bcs .lnext
-+	lda #34
++	lda #34 + FCHB
 	sta DCOL
 	jsr PLYOUT		; Black
 .lnext	inc LISTF
 	bne +
 	inc LISTF+1
 +	inc LROW
+!if FFAST {
+	lda LONE
+	bne .lend
+}
 	lda LROW
 	cmp #PR_LIST + PR_LISTN
 	bne .lline
-.lend	jmp FRAMER
+.lend	+framer
+!if FFAST {
+LONE	!byte 0			; 1: only the last move's line
+}
 !if LV >= 80 { .lpast = .lnext } else { .lpast = .lend }	; past the last move (LV 80, calcsim #5141): the rows below are written
 				; blank too, for the statistics may have stood there
 LSTNUM	lda LISTF		; the number LISTF + MVOFS
@@ -1201,7 +1351,7 @@ PLYOUT	lda T2			; the ply's byte, then its entry in GAME (3 bytes a ply)
 	dey
 	bpl -
 !if (DMTO != MFRM + 1) | (MFLG != MFRM + 2) { !error "PLYOUT writes MFRM, DMTO and MFLG as three cells in a row" }
-	jsr SANTXT
+!if FCHB { jsr LSTSAN } else { jsr SANTXT }
 	ldx #0
 -	cpx SANP
 	beq +
@@ -1295,6 +1445,7 @@ DIG2	ldy #0			; A (< 100) as two digits
 	ora #$30
 	jmp PUTCH
 
+!if FCHB = 0 {
 ; DRAWTRAYS: both trays from LOST (Black's at the top, White's at the bottom)
 DRAWTRAYS
 	lda #1
@@ -1537,6 +1688,7 @@ PLOT16	and #7
 	bne .pr
 	rts
 
+}
 ; DRAWMAT: material balance (P 1, N 3, B 3, R 5, Q 9 on the board) beside the leading side's clock
 DRAWMAT	lda #0
 	sta T0			; White - Black (signed)
@@ -1594,7 +1746,7 @@ DRAWMAT	lda #0
 	lda T1
 	ldx #0
 	jsr NUMOUT2
-.mx	jmp FRAMER
+.mx	+framer
 NUMOUT2	ldy #0			; A (< 100) without leading blank
 -	cmp #10
 	bcc +
@@ -1625,13 +1777,18 @@ DRAWCLK	lda STM			; (outside the search: STM is the side to move)
 ; searches for its side (THIUPD then shows the depth and the best move so far); "Your move", or "Book move" after a
 ; book move of the program, with the compute mode and pondering at the row's end (PANTAG). Main program only.
 DRAWSTAT
-!if FSPMV { jsr DRAWKEYS }
+!if FSPMV & (FCHB = 0) { jsr DRAWKEYS }
 	lda #PCOL
 	sta DCOL
 	lda #PR_STAT
 	sta DROW
 	lda #PWID
-	jsr CLRTXT
+!if FCHB { jsr CHKCLR } else { jsr CLRTXT }
+!if FCHB {
+	lda #0			; the row is blank: its letters' places are free; "SPACE moves" takes the first
+	sta BDN
+	jsr DRAWKEYS
+}
 	lda #$ff		; the next THIUPD shows the move again
 	sta THIF
 	lda GRES
@@ -1640,8 +1797,9 @@ DRAWSTAT
 	cmp COMPS
 	bne .syou
 	+print MSTHINK, PCOL, PR_STAT
-	jmp FRAMER
-.syou	lda RKIND		; the visitor to move: after a book move of the program, say so
+	+framer
+.syou
+!if FCHB { jsr CHKWD } else { lda RKIND }	; the visitor to move: after a book move of the program, say so (CHKWD: in check, "Check")
 	cmp #1
 	bne +
 	+print MSBOOK, PCOL, PR_STAT
@@ -1659,7 +1817,7 @@ DRAWSTAT
 	lda #PR_STAT
 	sta DROW
 	jsr PRSTR
-	jmp FRAMER
+	+framer
 !if FSPMV {
 ; DRAWKEYS: the key block's second row: SPACE while the program thinks for its side (no other key works then), else the usual two keys
 DRAWKEYS
@@ -1688,10 +1846,11 @@ PANTAG
 	beq +
 	+print SPON, 37, PR_STAT
 +
-	jmp FRAMER
+	+framer
 
 ; PANELBG: the panel's blocks (DRAWALL, after CLRBMP): each row's paper and ink (PANCOL), the title, the level
 ; and the key help in the box. Colour cells only for the blocks: drawn once per full redraw.
+!if FCHB = 0 {
 PANELBG	ldx #24
 -	lda ROWSL,x		; P2 = row x, column 25
 	clc
@@ -1710,6 +1869,9 @@ PANELBG	ldx #24
 	dex
 	bpl -
 	+print MTITLE, PCOL, PR_TITLE
+} else {
+PANKEYS
+}
 	lda #<MKEYS		; the key block: four rows of two keys each (MKEYS: four strings under I/O)
 	sta P1
 	lda #>MKEYS
@@ -1737,6 +1899,7 @@ PANELBG	ldx #24
 	sta PKEYP
 	rts
 PKEYP	!byte 0			; the key block's string offset (16 bytes a row)
+!if FCHB = 0 {
 ; the panel's blocks: ink << 4 | paper per row (0 title, 1 Black's clock, 2-5 tray, 6-16 list, 17 status, 18 White's
 ; clock, 19-22 tray, 23-24 the key block: black on yellow, one solid block)
 PANCOL	!byte $19
@@ -1748,6 +1911,7 @@ PANCOL	!byte $19
 	!fill 4, $01
 	!fill 2, $07
 
+}
 ; THIUPD (from THINK, after each finished iteration): while the program thinks for its side (THINKC), the status
 ; row "Thinking" (DRAWSTAT, before the search) gets the depth and the best move so far: "Thinking nn Nf3" (the
 ; piece's figurine, none for a pawn, and the target square). The depth is two characters per iteration, the move
@@ -1879,7 +2043,7 @@ RENDIN	lda #0
 +	ldx #0
 -	txa
 	tay
-	lda (P1),y
+!if FCROM { jsr CRD } else { lda (P1),y }
 	pha
 	txa			; sprite byte = 3 * row + T4
 	sta T5
@@ -2007,6 +2171,10 @@ IRQ	pha
 !if FQBOT {
 	; (LEO VIII) from here to line 250 there are 7 lines, 441 cycles, 40 of them the bad line's; one loop for everything needs about 460. The constants without the loop: about 410.
 	; (A switch that comes after line 250 closes the bottom border; the next picture can then begin with a line in the footer's colour.)
+!if FCHB {
+	lda #0			; first the expansion off: the cursor on the first rank then ends in line 251, and its sprite can begin again in line 252
+	sta $d017		; (cleared behind the stores it ran on to line 260, and the input line lost its first three letters)
+}
 	lda #252
 	!for s, 0, 7 { sta $d001 + 2 * s }
 	lda #INLC
@@ -2042,7 +2210,7 @@ IRQ	pha
 	sta $d010
 	sta IDLEB
 	sta $d01b
-	sta $d017		; (the cursor's Y expansion: not for the input line)
+!if FCHB = 0 { sta $d017 }	; (the cursor's Y expansion: not for the input line)
 !if FQBOT {
 	lda #250		; line 250's interrupt comes in a loop of 3 cycles, as line 50's does in stage 3: the write below has to land behind the last pixel of line 250 and
 	sta $d012		; before line 251 begins (cycles 56 to 62), and a loop that asks $D012 comes in anywhere within 9
@@ -2065,6 +2233,19 @@ IRQ	pha
 	pla
 }
 	; --- stage $80: line 250, the write 30 cycles from here
+!if FCHB {
+	; The character board: the picture's kind stays, so $D011 only clears RSEL, any time in lines 248 to 250, and the tight write is $D021's (30 cycles from here, as $D011's was).
+IRQBOT	lda #$13
+	sta $d011
+	lda INMASK
+	sta $d015
+	lda #50			; next: line 50
+	sta $d012
+	lda #$40
+	sta ISTAGE
+	lda #BORDC
+sta $d021
+} else {
 IRQBOT	lda INMASK		; (w4-disp135) only the input line's sprites with ink (the others show nothing)
 	sta $d015
 	lda #50			; next: line 50
@@ -2075,6 +2256,7 @@ IRQBOT	lda INMASK		; (w4-disp135) only the input line's sprites with ink (the ot
 	nop
 	lda #$53
 	sta $d011
+}
 !if FQBOT {
 	lda IRQWT
 	beq +
@@ -2129,8 +2311,15 @@ IRQTOP	lda #$80		; next: line 250
 	sta $d012
 	pha			; (7 cycles)
 	pla
+!if FCHB = 0 {
 	lda #$3b
 	sta $d011
+} else {
+	lda #PAPER
+	sta $d021
+	lda #$1b		; (RSEL again, before line 247)
+	sta $d011
+}
 	lda IRQWT
 	bne IRQSPB		; it came in stage 3's loop
 	sta $dc00		; any key down at all? (all columns at once)
@@ -2596,7 +2785,9 @@ LROW	!byte 0
 INLINE	!fill 24, $20
 TRORD	!byte 7, 6, 5, 2, 1		; tray order: queen, rooks, bishops, knights, pawns
 VALUE	!byte 0, 1, 3, 0, 0, 3, 5, 9
+!if FCHB = 0 {
 SQCOLE	!byte (INK << 4) | DARKSQ, (INK << 4) | LIGHTSQ	; empty / black-piece cells: dark, light
+}
 !if FGTS {
 MUL3	= $07d4		; (LEO VIII.1, FGTS) its own 21 bytes, between the exchange's cells and CR1
 } else {

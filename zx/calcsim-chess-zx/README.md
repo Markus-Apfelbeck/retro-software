@@ -7,7 +7,10 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 
 | Image | Release | Engine | State |
 |---|---|---|---|
+| 48K tape, `../images/calcsim-chess-zx-2027-rc3.tap` | 2027 RC3 | Xaver V NNUE 16, with a neural network | release candidate, 29 Dec 2026; this source builds it |
+| 48K tape, `../images/calcsim-chess-zx-2027-rc1.tap` | 2027 RC1 | Xaver V NNUE 16, with a neural network | release candidate, 28 Dec 2026, replaced by 2027 RC3; the build of retro-software ab01737 |
 | 48K tape, `../images/calcsim-chess-zx-2026.5.tap` | 2026.5 | Xaver IV, faster, with the cure of calcsim #5127 | released 25 Dec 2026; this source builds it |
+| 128K tape, `../images/calcsim-chess-zx128-2027-rc1.tap` | 2027 RC1 | Xaver V NNUE 32, with a larger neural network | release candidate, 30 Dec 2026; this source builds it |
 | 128K tape, `../images/calcsim-chess-zx128-2026.6.tap` | 2026.6 | Xaver V NN32, with a neural network | released 25 Dec 2026; this source builds it |
 | 128K tape, `../images/calcsim-chess-zx128-2026.5.tap` | 2026.5 | Xaver IV, faster | released 25 Dec 2026, replaced by 2026.6; the build of retro-software 646e28d |
 | Interface 2 cartridge, `../images/calcsim-chess-zx-2026.5.rom` | 2026.5 | the 48K tape's | released 25 Dec 2026; this source builds it |
@@ -17,8 +20,12 @@ written for this machine: the board in the Spectrum's attributes, the keyboard r
 | 48K tape, `../images/calcsim-chess-zx-2026.2-r2.tap` | 2026.2 revision 2 | Xaver III | released 20 Dec 2026; the build of retro-software c39312c |
 | Interface 2 cartridge, `../images/calcsim-chess-zx-2026.4.rom` | 2026.4 | Xaver IV | released 20 Dec 2026, replaced by 2026.5; the build of retro-software 781452c |
 
+**2027 RC3** (29 Dec 2026) is a release candidate for the 48K alone: RC1's engine with two more lessons for the network, quiet checks at the end of a line,
+and a clock that lends no time from a shortened move (*The 48K tape 2027 RC3* below).
+**2027 RC1** (28 Dec 2026) was the first with a network on the 48K: its engine, **Xaver V NNUE 16**, judges positions with a small neural network,
+16 sums for each side, inside the 48K. It scored 56.0 % of 1,000 games against Quirkafleeg ZX 48K 3.2 (*Strength* below).
 **2026.6** (25 Dec 2026) is a release for the 128K alone: its engine, **Xaver V NN32**, judges positions with a small neural network, 32 sums
-for each side, kept in two more RAM banks (*The 128K tape* below). Against Quirkafleeg 128K 1.2 it scored 70.6 % of 977 games (*Strength*).
+for each side, kept in two more RAM banks (*The 128K tape 2026.6* below). Against Quirkafleeg 128K 1.2 it scored 70.6 % of 977 games (*Strength*).
 The 48K tape and the cartridge stay 2026.5.
 **2026.5** plays 2026.4's chess in less time: the same trees with 9.7 % fewer T-states a node on the 128K and 9.1 % fewer on
 the 48K (`CHANGELOG.md`).
@@ -27,7 +34,7 @@ for the same tree, and rook and king tables that know the position's pawn files 
 tape 2026.4 (23 Dec 2026) takes every key once too, and bytes left in the table's banks no longer steer its search. **2026.3** is the
 first release for the 128K: Xaver IV with a transposition table of 32 KB in two RAM banks, piece-square
 tables chosen for the position's pawns and kings from a third, and the engine's analysis in the rows the 48K keeps for its
-variables (*The 128K tape* below; `CHANGELOG.md`). **2026.2** gave the 48K CalcSim Chess C64's 3.5 KB transposition table in
+variables (*The 128K tape 2026.6* below; `CHANGELOG.md`). **2026.2** gave the 48K CalcSim Chess C64's 3.5 KB transposition table in
 the program's RAM and the AVG levels an average-time manager, and draws the program in the screen's upper 17 rows, framed
 in blue, so that the rows below hold its variables; its revision 2 corrects captures missing before the first search.
 **2026.1** (`../images/calcsim-chess-zx-2026.1.tap`, commit 01e9226) had no table, used the whole screen and took an AVG
@@ -36,12 +43,12 @@ level as a limit.
 ![The 128K tape while the engine thinks: the analysis strip below the board](docs/shots/calcsim-chess-zx128-2026.6-thinking.png)
 
 - **Machine:** the 48K tape: a ZX Spectrum 48K, or a 128K or +2 in its 48K memory map (the tape loads from 128
-  BASIC's Tape Loader as well as from 48 BASIC; the 128K's extra RAM banks are not used). The 128K tape: a 128K, +2,
-  +2A or +3 in 128K mode (Tape Loader); on a 48K it says so and stops.
-- **Images:** the 48K tape (22.4 KB: a BASIC loader, the program, the engine, the title and key pages) and the 128K tape
+  BASIC's Tape Loader as well as from 48 BASIC; the 128K's extra RAM banks are not used). The 128K tapes: a 128K or
+  +2 in 128K mode (Tape Loader); on a 48K they say so and stop. They have not been run on a +2A or +3.
+- **Images:** the 48K tape 2027 RC3 (37.0 KB: a BASIC loader and two blocks), the 48K tape 2026.5 (22.4 KB: a BASIC loader, the program, the engine, the title and key pages) and the 128K tape
   (56.9 KB: the same four blocks and three more, the engine's network and the code of its value store). Each loads with `LOAD ""` (Tape Loader) and
-  starts by itself; through the ROM's loader at normal speed the 48K tape takes about two and a half minutes, the 128K
-  tape about six (2026.5: three and three quarters). The cartridge: 16 KB for a ZX Interface 2, a file of 2026.5.
+  starts by itself; through the ROM's loader at normal speed the 48K tape 2026.5 takes about two and a half minutes, 2027 RC3 about four, the 128K
+  tape 2026.6 about six (2026.5: three and three quarters), 2027 RC1 of the 128K (75.2 KB) about eight and a half. The cartridge: 16 KB for a ZX Interface 2, a file of 2026.5.
 - **Licence:** MIT (`LICENSE`), with the MicroChess reference Copyright 1976 Peter Jennings; `NOTICE` lists the parts.
 
 ## Run it
@@ -121,7 +128,7 @@ Each of Quirkafleeg's controls is kept by name and order, and played as follows 
 | AVG10, AVG30, AVG60, AVG3M, AVG5S | an average of 10, 30, 60, 180 and 5 seconds a move, kept by an average-time manager: CalcSim Chess C64's rule (below) |
 | INFIN | until SPACE, or 655 s: the engine's time budget ends there (32,767 ticks of 1/50 s) and it moves by itself |
 | 40/2H, 40/1H | the time left on its clock divided by the moves to the control plus one; every 40th move adds 2 or 1 hours |
-| G/60, G/10, G/5 | a thirtieth of the time left on its clock (60, 10 or 5 minutes for the game) |
+| G/60, G/10, G/5 | a thirtieth of the time left on its clock (60, 10 or 5 minutes for the game); 2027 RC3 first keeps 12.5 seconds and half a second for every move the game can still have (calcsim #5487; RC1: 5 seconds and the half seconds) |
 
 The average-time manager (`game.asm` AVGLIM): with A the average in ticks (50 a second), a bank of the time earlier
 moves saved lends an eighth of itself: the soft limit S = A + bank/8, held to 3/8 A .. 13/8 A, is where the engine stops
@@ -215,9 +222,58 @@ pieces were drawn for this program (`tools/pieces.py`); the letters are the Spec
 What the 48K lacks next to an MSX2 with 128 KB: the transposition table, the bitbase and the opening book. At the
 same number of nodes the Spectrum therefore searches other trees than CalcSim Chess MSX on such a machine.
 
-## The 128K tape
+## The 48K tape 2027 RC3
 
-The 128K tape (`../images/calcsim-chess-zx128-2026.6.tap`) is this program for the ZX Spectrum 128K, +2, +2A and +3 in 128K mode: the same
+![The title page of 2027 RC3](docs/shots/calcsim-chess-zx-2027-rc3-title.png)
+
+A release candidate. Keys, screen and levels are 2026.5's; the engine is Xaver V with a network of 16 sums for each side.
+
+- **The network** (`../../xaver/engine/data/zx48-net16t.zn`): 768 pairs of a man and a square, seen from each side's king with the board mirrored so that the king
+  stands on files a to d. The sums are updated move by move and go through a table of products. Where it comes from:
+  `../../xaver/NOTICE`, section 4.
+- **Where it lies.** The tape has two blocks: 6200h-BFFFh, with weights, the program and the engine, and C700h-F8FFh, with weights, code in place and what runs once.
+  The transposition table keeps 5B00h-61FFh, half of 2026.5's. The program's words lie in places of the weights that no search reads
+  (`src/textholes.asm`), and `tools/lay48n.py` stops when a byte there is taken.
+- **Quiet checks** (`../../xaver/engine/src/xnet48.asm`, FQCK): the walk that finds them is 137 bytes long and lies at D1E0h, in undo records that no search reaches.
+- **The clock.** A clearly won or lost game gets a quarter of the time while a pawn is on the board; a move shortened that way books no saving. The account of the average levels also counts what a move
+  costs outside the search (`src/game.asm`, JUDGE and AVL).
+- **Strength of 2027 RC3.** Against Quirkafleeg ZX 48K 3.3: ahead in this match: 56.80 % without and 56.83 % with the 59 openings explained below; 95 % intervals 55.18 to 58.42 % in 2,882 games and 55.24 to 58.42 % in 3,000 games. The match was registered before the first game with 3,000 games: AVG10 on both, 1,500 played book lines of 12 half-moves with both colours, Quirkafleeg with its own opening book, CalcSim Chess without one, pondering off, on emulated Spectrums. By a rule written down before the match, 59 openings that had already been seen in older games of the project's programs for other machines (the Amiga, the PC and the Commodore 64) were left out; CalcSim Chess ZX Spectrum 48K had played in none of those games. The figures without them: +1,417 =440 -1,025, Elo +48 [+36, +59]; with them: +1,474 =462 -1,064, Elo +48 [+37, +59]. That these openings fall under the rule was seen only after the last game: it is a decision of the project's own, taken when the interim totals were known, but before anybody had seen a figure for these openings. Where the two scores would give different words, the weaker one is used. A game that stopped at Quirkafleeg's own limit of 250 half-moves was judged at its last position by Stockfish 19, by a rule fixed before the match. Without the 59 openings there were 102 such games: 5 judged for CalcSim Chess, 79 level, 18 for Quirkafleeg; with them 108: 5, 82 and 21. Leaving the judged games out as well, the score would be 57.28 % of 2,780 games. In the 2,882 games the mean time a move was: CalcSim Chess 9.37 seconds, Quirkafleeg 10.38 without its book moves. No game was lost on time.
+- **Strength of 2027 RC1** against Quirkafleeg ZX 48K 3.2. Ahead in that match: 56.0 % (+483 =154 -363; 95 % interval 53.2 to 58.8 %) in 1,000 games, registered before the first game: AVG10 on both, 500 played book lines of 12 half-moves with both colours, Quirkafleeg with its own opening book, CalcSim Chess without one, pondering off, two emulated Spectrums. A game that stopped at Quirkafleeg's own limit of 250 half-moves was judged at its last position by Stockfish 19, by a rule fixed before the match. There were 45 such games: 6 judged for CalcSim Chess, 33 level, 6 for Quirkafleeg. Without them the score is 56.3 % of 955. Mean time a move: CalcSim Chess 9.45 seconds, Quirkafleeg 10.58 without its book moves.
+- **Known limits, gates and the practice games before the match:** `CHANGELOG.md`.
+
+![A game after some moves](docs/shots/calcsim-chess-zx-2027-rc3-game.png)
+
+## The 128K tape 2027 RC1
+
+![The 128K tape 2027 RC1 while the engine thinks](docs/shots/calcsim-chess-zx128-2027-rc1-thinking.png)
+
+A release candidate beside 2026.6. Keys, screen and levels are 2026.6's; the engine is Xaver V NNUE 32, `zx128z.bin` (`xaver/build.sh`, profile `zx128z`).
+
+- **The network** (`../../xaver/engine/data/zx128-net32t.zn`): 768 pairs of a man and a square, seen from each side's king with the board mirrored so that the king
+  stands on files a to d, in two sets: one for a king on his first two ranks, one beyond. Each side has 32 sums. They are updated move by move and go through one table of
+  products (`../../xaver/engine/src/xnetzz.asm`). Where it comes from: `../../xaver/NOTICE`, section 4.
+- **Where it lies.** Banks 1, 6 and 3 hold the network, bank 7 the transposition table (2026.6: banks 4 and 6), bank 4 the game record, 2,048 values kept by position and the
+  code that keeps the sums of a view (`viewkeep.asm`). Bank 2 holds the engine, bank 0 its RAM. The tape has six blocks without headers after the program's own, and the program loads
+  them itself; each block's flag byte is its bank.
+- **Beside the search** (`src/fast.asm`): a short frame interrupt while the engine thinks, and squares drawn only when they changed.
+- **Strength.** Against Quirkafleeg 128K 2.1: behind in this match: 47.34 % without and 47.45 % with the 307 openings explained below; 95 % intervals 45.54 to 49.14 % in 2,386 games and 45.87 to 49.03 % in 3,000 games. The match was registered before the first game with 3,000 games: AVG10 on both, 1,500 lines of 12 half-moves with both colours (330 played openings and 1,170 made ones), Quirkafleeg with its own opening book, CalcSim Chess without one, pondering off, on emulated Spectrum 128s. By a rule written down before the match, openings that older games of the project's programs had already met are left out. The figures without them: +915 =429 -1,042; with them: +1,155 =537 -1,308. A game that stopped at Quirkafleeg's own limit of 250 half-moves was judged at its last position by Stockfish 19, by a rule fixed before the match; there were 168 such games. No game was lost on time. Mean time a move: CalcSim Chess 9.54 seconds, Quirkafleeg 10.25; the longest move of CalcSim Chess took 21.66 seconds, its highest mean of a game was 11.19. All games: https://challenge.calcsim.de/?match=1225956140
+
+**Known limits**
+
+- **Behind Quirkafleeg 128K 2.1** in the match above.
+- **Single moves can take about 22 seconds at AVG10.** 10 seconds is an average: a move that ends early leaves its time to a later one. The bar for a test that drives every move to its limit was 12.2 seconds. It was missed: one move of four sets of eight games took 20.6 seconds. It kept to its limit; two moves before it a search had seen a mate and ended early.
+- **Rare boards with several promoted pieces can be judged wrongly.** A sum of the network can leave its byte there. The bar was "at no position"; it was missed with three promoted men (3 of 272,020 positions of the search), two queens on each side (2 of 392,109), five queens (3 of 180,748) and a whole army of queens and rooks (60 of 210,695). On boards from games it happened in none of 476,956 positions.
+- **With hardly any time left the program can miss a mate in one** (calcsim #5589).
+- **King, bishop and knight against a king** is seldom won: 3 of 40 won positions at 3,000 positions a move; the others were drawn. Queen, rook and two bishops against a king were mated in 40 of 40 each.
+- **More limits and all gates:** `CHANGELOG.md`.
+
+![The title page of 2027 RC1 for the 128K](docs/shots/calcsim-chess-zx128-2027-rc1-title.png)
+
+![The 128K tape 2027 RC1 after the engine's reply](docs/shots/calcsim-chess-zx128-2027-rc1-game.png)
+
+## The 128K tape 2026.6
+
+The 128K tape (`../images/calcsim-chess-zx128-2026.6.tap`) is this program for the ZX Spectrum 128K and +2 in 128K mode: the same
 source assembled with `-DMODEL128=1` (`src/main.asm`, `src/strip.asm`) around Xaver V NN32, the engine's 128K build `zx128n.bin`, its
 network `zx128n.net` and the value store's code `zx128n.b7` (`xaver/build.sh`, profile `zx128n`). Earlier tapes have Xaver IV: 2026.5
 `zx128ivs.bin`, 2026.4 `zx128ive.bin`, the same trees in more time, and 2026.3 `zx128iv.bin`, that without `FTTE` (calcsim #4710). The keys, levels, board and panel are those above; the
@@ -249,9 +305,15 @@ following differs.
 - **A tone.** When the engine has moved, the AY's channel A sounds about 1 kHz (1.7734 MHz / 16 / 111) from volume 13
   down one step a frame, a quarter of a second.
 
-**Where the network comes from.** It was trained on positions from games of the project's engines, against each other and against
-other programs, labelled by Stockfish 19 and Rebel 17, both run as programs (`../../xaver/NOTICE`). No code and no network of another
-program is in it. Its inputs are the 768 pairs of a man and a square; each sum is clipped at 48 and squared, and a table holds
+**Where the network comes from.** It was trained on positions labelled by Stockfish 19 and Rebel 17, both run as separate
+programs (`../../xaver/NOTICE`). The network learned from 7,360,645 positions; 184,472 more only checked the training. They come
+from games of the project's engines against themselves and each other and from games in which another program played, most of
+them of the project's ranking. At least 473,361 of the positions it learned from (6.4 per cent) were taken from games in which
+another program played: at least 315,627 of these from games of Quirkafleeg, and at least 112,174 from games between two other
+programs, some of them with Quirkafleeg. A further 593,653 (8.1 per cent) lie one or two random moves beside a game position;
+from which game was not recorded. (Corrected on 29 December 2026: before, this text did not name the ranking games, the games
+between two other programs or the positions beside games.) No code and no network of another program is in it.
+Its inputs are the 768 pairs of a man and a square; each sum is clipped at 48 and squared, and a table holds
 the weighted square. The file is `../../xaver/engine/data/zx128-net32.zn`; `../../xaver/engine/tools/netbanks.py` makes the two banks from it.
 
 **Strength.** 2026.6 played 1,000 games, registered before the first one, against Quirkafleeg 128K 1.2 (both programs as
@@ -393,20 +455,22 @@ Python 3 and a C compiler (for ZX0's compressor).
    (at the engine's `ZXGAP`) and `build/CHESSZX3.BIN` (B400h, put into the engine's file: `build/engine48.bin`);
 4. writes the tape `build/calcsim-chess-zx-2026.5.tap` (`tools/mktap.py`: the BASIC loader `10 CLEAR 26879: LOAD
    ""CODE: LOAD ""CODE: LOAD ""CODE: RANDOMIZE USR 26880`, the program, the engine, the cold block);
-5. assembles the same source with `-DMODEL128=1` around the engine's `zx128n.bin` (`src/gen/engine128.inc`) to
+5. assembles the same source with `-DNET48=1` around the engine's `zx48n.bin` and its weights, lays the words into their places (`tools/lay48n.py`) and
+   writes the 48K tape `build/calcsim-chess-zx-2027-rc3.tap`;
+6. assembles the same source with `-DMODEL128=1` around the engine's `zx128n.bin` (`src/gen/engine128.inc`) to
    `build/CHESSZX128.BIN` (6000h) and `build/CHESSZX128C.BIN` (7B00h) and writes the 128K tape
    `build/calcsim-chess-zx128-2026.6.tap` (`10 CLEAR 24575`, three times `LOAD ""CODE`, `RANDOMIZE USR 24576`); its last three blocks
    have no headers and are loaded by the program: `zx128n.net`, the network for banks 1 and 3 (`xaver/engine/tools/netbanks.py`), and `zx128n.b7`
    for bank 7. A block's flag byte is its bank;
-6. builds ZX0's compressor (`third_party/zx0/src`, the C compiler), writes `src/gen/font.inc` (`tools/font.py`), the
+7. builds ZX0's compressor (`third_party/zx0/src`, the C compiler), writes `src/gen/font.inc` (`tools/font.py`), the
    image 6900h-BFFFh (`build/cart-payload.bin`) and its compressed form, and assembles `src/cart.asm` to the
    cartridge `build/calcsim-chess-zx-2026.5.rom`;
-7. checks the tapes and the cartridge against `../images/SHA256SUMS` when it names them.
+8. checks the tapes and the cartridge against `../images/SHA256SUMS` when it names them.
 
 The build has no dates or paths in it: it reproduces a tape byte for byte. The released 48K tapes are
 rebuilt from this folder's history: 2026.1 from commit 01e9226, 2026.2 from 9b36064, its revision 2 from c39312c; the
 128K tape 2026.3 from 8425b39; the three images of 2026.4 from 781452c; the
-128K tape 2026.5 from 646e28d. `tests/test_text.py` checks that
+128K tape 2026.5 from 646e28d; the 48K tape 2027 RC1 from ab01737. `tests/test_text.py` checks that
 every line the program shows fits its place on the screen.
 
 ## Layout
@@ -419,12 +483,15 @@ every line the program shows fits its place on the screen.
 | `src/textcold.asm` | the key page's first lines, the title page's code and two messages, in the engine's file at B400h (128K: in bank 0 at FB00h, the key page whole) |
 | `src/textkeys.asm` | the key page from its fourth line on, in the engine's free bytes (`ZXGAP`) |
 | `src/textwarm.asm` | the title page's text and the set-up's FEN writer: in the program on the 48K, with the cold text on the 128K |
+| `src/start48n.asm`, `src/texttitle.asm`, `src/textname.asm`, `src/titletext.asm` | the start of 2027 RC3 and the title page, which run once in the engine's move stack |
+| `src/textholes.asm` | 2027 RC3's short words, in the weights' unused places |
 | `src/strip.asm` | the 128K's analysis strip and its tone |
 | `src/cart.asm` | the Interface 2 cartridge: boot, decoder, the compressed image, the character set |
 | `tools/font.py` | the cartridge's character set |
 | `third_party/zx0/` | ZX0's compressor and Z80 decoder (BSD 3-clause, unchanged; its README says from where) |
 | `tools/pieces.py` | the pieces' silhouettes and the generator of their bitmaps |
 | `tools/mktap.py` | the tape writer |
+| `tools/lay48n.py` | 2027 RC3's two blocks: the program and its words laid into the engine's files |
 | `tests/test_text.py` | the text fits the screen (unittest, run by `../build.sh`) |
 | `docs/shots/` | the pictures in this file, from the project's 48K emulator |
 | `build.sh` | the whole build |

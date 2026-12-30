@@ -1,0 +1,77 @@
+; csc4232: wave playback on the CS4232 of an ISA plug and play board (GPL-2.0-or-later)
+[Version]
+Signature = "$Windows NT$"
+Class = MEDIA
+ClassGUID = {4d36e96c-e325-11ce-bfc1-08002be10318}
+Provider = %Maker%
+DriverVer = 12/29/2026,0.3.0.0
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[SourceDisksNames]
+1 = "csc4232"
+
+[SourceDisksFiles]
+csc4232.sys = 1
+
+[Manufacturer]
+%Maker% = Cards
+
+[Cards]
+%Name% = Card, ISAPNP\CSC4232_DEV0000
+
+[Card]
+Include = ks.inf, wdmaudio.inf
+Needs = KS.Registration, WDMAUDIO.Registration
+CopyFiles = Files
+AddReg = Settings
+
+[Card.NT]
+Include = ks.inf, wdmaudio.inf
+Needs = KS.Registration, WDMAUDIO.Registration
+CopyFiles = Files
+AddReg = Settings
+
+[Files]
+csc4232.sys
+
+[Settings]
+HKR,,AssociatedFilters,,"wdmaud"
+HKR,,Driver,,csc4232.sys
+
+[Card.Interfaces]
+AddInterface = {6994AD04-93EF-11D0-A3CC-00A0C9223196}, "Wave", Wave
+AddInterface = {65E8773E-8F56-11D0-A3B9-00A0C9223196}, "Wave", Wave
+AddInterface = {6994AD04-93EF-11D0-A3CC-00A0C9223196}, "Topology", Wave
+AddInterface = {DDA54A40-1E4C-11D1-A050-405705C10000}, "Topology", Wave
+
+[Card.NT.Interfaces]
+AddInterface = {6994AD04-93EF-11D0-A3CC-00A0C9223196}, "Wave", Wave
+AddInterface = {65E8773E-8F56-11D0-A3B9-00A0C9223196}, "Wave", Wave
+AddInterface = {6994AD04-93EF-11D0-A3CC-00A0C9223196}, "Topology", Wave
+AddInterface = {DDA54A40-1E4C-11D1-A050-405705C10000}, "Topology", Wave
+
+[Wave]
+AddReg = Wave.Names
+
+[Wave.Names]
+HKR,,CLSID,,{17CCA71B-ECD7-11D0-B908-00A0C9223196}
+HKR,,FriendlyName,,%Name%
+
+[Card.Services]
+AddService = csc4232, 2, Service
+
+[Card.NT.Services]
+AddService = csc4232, 2, Service
+
+[Service]
+DisplayName = %Name%
+ServiceType = 1
+StartType = 3
+ErrorControl = 1
+ServiceBinary = %12%\csc4232.sys
+
+[Strings]
+Maker = "CalcSim"
+Name = "CS4232 wave playback"

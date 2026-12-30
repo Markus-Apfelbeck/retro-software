@@ -8,12 +8,29 @@ Networks with a link are here. All others are in the archive `networks-willi.tar
 
 Elo of the first network against the second, with the 95 % interval by pairs of games. *Too short*: the interval holds 0 and is wider than 20 Elo, so the match says nothing.
 
+**How to read this table.** Most rows are screens of 2,000 games in which the engine plays itself. They were run to choose what goes on, so a single figure here is not a measured gain in strength, and the networks that were kept tend to look better than they are. (Corrected on 29 December 2026: 19 of these matches, won and lost, were missing before, and one row had no number of games.)
+
 | Network | Against | Games | Elo | Played at | |
 |---|---|---:|---|---|---|
 | held-32q32-1 (32 sums) | held-16q32-3 (16 sums) | 2,000 | +88.2 [+74.2, +102.5] | equal 68000 time |  |
+| 8bit-16-3 (16 sums) | the evaluation set by hand | 2,000 | +120.9 [+106.7, +135.4] | equal 68000 time |  |
+| Karl's 16 sums, seed 1 (sums of 16 bits) | the evaluation set by hand | 2,500 | +116.5 [+103.8, +129.4] | charged 10 % more clocks a node, before the 68000 routine was written |  |
+| held-16q32-3, output 15 % larger | itself | 2,000 | -0.3 [-13.8, +13.1] | equal nodes | too short |
+| sf-32q32-1-0.7 | held-32q32-1 | 2,000 | +10.6 [-2.6, +23.9] | equal nodes | too short |
+| sf-32q32-1-0.9 | held-32q32-1 | 2,000 | -1.6 [-15.0, +11.9] | equal nodes | too short |
+| sq-32q48-2 (squared sums) | held-32q32-1 | 2,000 | +20.5 [+7.4, +33.7] | equal 68000 time |  |
 | sf-16q32-3-0.9 | its own start | 2,000 | +20.2 [+6.4, +34.0] | equal 68000 time |  |
-| sf-sq-32q48-2-0.9 | held-32q32-1 | - | +40 [+26, +54] | self-play |  |
+| sf-sq-32q48-2-0.9 | held-32q32-1 | 2,000 | +40.0 [+26.4, +53.7] | equal 68000 time; squared sums and scores by Stockfish 19 together |  |
+| sf-sq-32q48-2-0.5 | sf-sq-32q48-2-0.9 | 2,000 | +13.7 [+0.5, +27.0] | equal nodes |  |
+| sf-sq-32q48-2-0.7 | sf-sq-32q48-2-0.9 | 2,000 | -0.2 [-13.6, +13.3] | equal nodes | too short |
+| wide-64q48s-1 (64 sums) | sq-32q48-2 (32 sums) | 2,000 | +24.4 [+11.0, +37.8] | equal 68000 time |  |
+| sf-wide-64q48s-1-0.7 (64 sums) | sf-sq-32q48-2-0.9 (32 sums) | 2,000 | +50.4 [+37.5, +63.4] | equal 68000 time |  |
+| sf-wide-64q48s-1-0.3 | 1-0.7 | 2,000 | -24.9 [-37.9, -11.9] | equal 68000 time |  |
+| sf-wide-64q48s-1-0.5 | 1-0.7 | 2,000 | -10.9 [-23.9, +2.0] | equal 68000 time | too short |
+| sf-wide-64q48s-1-0.7b | 1-0.7 | 2,000 | +17.0 [+3.8, +30.4] | equal 68000 time |  |
+| sf-wide-64q48s-2-0.7b | 1-0.7 | 2,000 | +7.8 [-5.0, +20.7] | equal 68000 time | too short |
 | sf-wide-64q48s-1-0.8b (release 2026.10) | 1-0.7b | 2,000 | +17.0 [+4.1, +30.1] | equal 68000 time |  |
+| sf-wide-64q48s-2-0.8b | 1-0.8b | 2,000 | -10.4 [-23.4, +2.5] | equal 68000 time | too short |
 | sf-wide-64q48s-1-0.9b | 1-0.8b | 2,000 | -9.0 [-21.9, +3.8] | equal 68000 time | too short |
 | sf-wide-64q48s-1-0.8c | 1-0.8b | 2,000 | +8.7 [-3.8, +21.2] | equal 68000 time | too short |
 | sf-wide-64q48s-2-0.8c (release 2026.11) | 1-0.8b | 2,000; 2,000; 8,000 | +20.7 [+7.7, +33.8]; +11.5 [-1.6, +24.6]; +13.9 [+7.5, +20.4] | first, confirmation, equal nodes |  |
@@ -22,6 +39,10 @@ Elo of the first network against the second, with the 95 % interval by pairs of 
 | sf-wide-64q48s-2-0.8d | 1-0.8b | 2,000 | -5.9 [-18.9, +7.1] | equal 68000 time | too short |
 | sf-wide-64q48s-1-0.8e | 1-0.8b | 2,000 | +1.4 [-11.3, +14.1] | equal 68000 time | too short |
 | sf-wide-64q48s-2-0.8e | 1-0.8b | 2,000; 2,000 | +20.2 [+7.0, +33.4]; +1.9 [-10.9, +14.8] | first, confirmation |  |
+| m-k48-sf-1 (48 sums, mirrored, two king zones) | 1-0.8b | 4,000 | +2.6 [-6.8, +12.0] | equal nodes; a node of it takes about 3 % fewer clocks, not in the figure |  |
+| d64-mix-2 of two-teachers-2, its finished file | 1-0.8b | 4,000 | +1.6 [-7.2, +10.4] | equal nodes |  |
+| m64-s1 (64 sums, mirrored) | 2-0.8c | 8,000 | -8.4 [-15.0, -1.9] | equal 68000 time; see the note |  |
+| z48-s1 (48 sums, mirrored, two king zones) | 2-0.8c | 8,000 | -26.2 [-32.8, -19.6] | equal 68000 time; see the note |  |
 | k-a10 | network of 26 December | 8,000 | -32.1 [-38.4, -25.9] | modelled clocks |  |
 | m-e5 | the same | 8,000 | -4.2 [-10.4, +2.1] | modelled clocks |  |
 | c-3z | the same | 8,000 | -2.4 [-8.8, +3.9] | modelled clocks |  |
@@ -35,6 +56,8 @@ Elo of the first network against the second, with the 95 % interval by pairs of 
 | Nmean7 | the same | 8,000 | -0.3 [-6.5, +5.9] | modelled clocks |  |
 | NmeanAll | the same | 8,000 | 0.0 [-6.2, +6.2] | modelled clocks |  |
 | tb-8 (constant 8 lower) | the same | 16,000 | +3.8 [-0.6, +8.2] | final |  |
+
+**Note on m64-s1 and z48-s1.** These two matches do not measure the shape alone. Both networks were trained by another recipe than 2-0.8c, one seed each, and the plain network of their own recipe, p64-s1, did not play them. m64-s1 was charged 5.1 % fewer clocks for the whole game, the price of its end game; in the middle game a node cost it 2.4 % more. z48-s1 was charged 5.0 % fewer in the same way, though its middle game was 4.4 % cheaper. Both had a smaller error than p64-s1 (0.013889 and 0.013901 against 0.014285).
 
 ## first
 
@@ -103,13 +126,13 @@ Trained on 23 and 24 December from games of the project's own engines. `held`, `
 
 ## shapes-1
 
-Shapes on the rows of the released network: w64: 64 sums; m: mirrored by the own king's half; z: two king zones; s: two sets of output weights; s2: seed 2. f0, f10, f40: with 0, 10 and 40 per cent of rows from games against other programs.
+Shapes on the rows of the released network: w64: 64 sums; m: mirrored by the own king's half; z: two king zones; s: two sets of output weights; s2: seed 2. f0, f10, f40: `sf-wide-64q48s-1-0.8b` taught on, with 4,883,299 rows of own games (623,479 more only checked the training); f10 and f40 also with 41,621 rows from games against other programs, each of them 10 and 40 times (7.9 and 25.4 per cent of the rows they learned from). (Corrected on 29 December 2026: before, this text said 10 and 40 per cent, and the table gave "own games, 14.0 M" for all three.)
 
 | File | Kind | Shape | Teachers | Rows | Trainer | Seed | Epochs | Error | Sums in a byte | Released in |
 |---|---|---|---|---|---|---:|---:|---:|---|---|
-| f0.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 1 | 9 | 0.013446 | yes, on the rows | - |
-| f10.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 1 | 7 | 0.013419 | yes, on the rows | - |
-| f40.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 1 | 7 | 0.013582 | yes, on the rows | - |
+| f0.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 5.5 M | variant, not included | 1 | 9 | 0.013446 | yes, on the rows | - |
+| f10.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 5.5 M; games against other programs, 41,621 rows, 10 times each | variant, not included | 1 | 7 | 0.013419 | yes, on the rows | - |
+| f40.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 5.5 M; games against other programs, 41,621 rows, 40 times each | variant, not included | 1 | 7 | 0.013582 | yes, on the rows | - |
 | s2w48mz.net | training | 48 sums, 2 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 2 | 25 | 0.014257 | yes, on the rows | - |
 | s2w64.net | training | 64 sums, 1 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 2 | 25 | 0.014300 | yes, on the rows | - |
 | w32mz.net | training | 32 sums, 2 tables | Stockfish 19 + results | own games, 14.0 M | variant, not included | 1 | 25 | 0.014762 | yes, on the rows | - |
@@ -252,7 +275,7 @@ Two million old rows and 500,000 positions a search had asked about.
 
 ## played-26-december
 
-Networks of 26 December that played. `.start` is the same network as whole numbers in the trainer's order. N…mean: means of several trainings.
+Networks of 26 December that played. `.start` is the same network as whole numbers in the trainer's order. N…mean: means of several trainings. `base.h` is `sf-wide-64q48s-2-0.8c.h` of the group "first", packed again: trained on 24 December, on own games only. (Corrected on 29 December 2026: before, its entry gave the rows of 26 December.)
 
 | File | Kind | Shape | Teachers | Rows | Trainer | Seed | Epochs | Error | Sums in a byte | Released in |
 |---|---|---|---|---|---|---:|---:|---:|---|---|
@@ -262,7 +285,7 @@ Networks of 26 December that played. `.start` is the same network as whole numbe
 | NmeanAll.h | mean | 64 sums | Stockfish 19 | families, search and own rows of 26 December | - | - | - | - | - | - |
 | Q1-r2s.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | nettrain-families | 2 | 4 | 0.456779 | yes, on the rows | - |
 | Q3-r2s.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | nettrain-families | 2 | 4 | 0.454972 | yes, on the rows | - |
-| [base.h](played-26-december/base.h) | form | 64 sums | Stockfish 19 | families, search and own rows of 26 December | variant, not included | - | - | - | - | amiga500 2026.11 |
+| [base.h](played-26-december/base.h) | form | 64 sums | Stockfish 19 + results | own games | nettrain8 | - | - | - | - | amiga500 2026.11 |
 | j-4.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | nettrain-families | 2 | 20 | - | yes, on the rows | - |
 | k-a10.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | variant, not included | 1 | 15 | 0.017877 | yes, on the rows | - |
 | m-e5.h | training | 64 sums | Stockfish 19 | families, search and own rows of 26 December | variant, not included | 1 | 12 | 0.015471 | yes, on the rows | - |

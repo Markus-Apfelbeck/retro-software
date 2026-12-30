@@ -1,0 +1,120 @@
+; fen.asm - the set-up's FEN writer (the Spectrum program's textwarm.asm)
+; MKFEN: the program's board and A = the side to move -> FENBUF (castling rights from the home
+; squares, no e.p., clocks 0 1). Clobbers all registers.
+MKFEN:  ld      (EDTMP),a
+        ld      de,FENBUF
+        ld      c,56                    ; rank 8 first: squares 56-63, then 48-55 ...
+.r1:    ld      b,8
+        ld      l,0                     ; L = empty squares in a row
+.f1:    push    hl
+        ld      a,c
+        ld      hl,UBRD
+        call    ADDA
+        ld      a,(hl)
+        pop     hl
+        or      a
+        jr      nz,.f2
+        inc     l
+        jr      .f4
+.f2:    push    af
+        ld      a,l
+        or      a
+        jr      z,.f3
+        add     a,'0'
+        ld      (de),a
+        inc     de
+        ld      l,0
+.f3:    pop     af
+        push    hl
+        ld      hl,T_FENW               ; " PNK-BRQ" and " pnk-brq"
+        bit     3,a
+        jr      z,.f31
+        ld      hl,T_FENB
+.f31:   and     7
+        call    ADDA
+        ld      a,(hl)
+        pop     hl
+        ld      (de),a
+        inc     de
+.f4:    inc     c
+        djnz    .f1
+        ld      a,l
+        or      a
+        jr      z,.f5
+        add     a,'0'
+        ld      (de),a
+        inc     de
+.f5:    ld      a,c
+        sub     16                      ; the next rank down
+        ld      c,a
+        jr      c,.r2
+        ld      a,'/'
+        ld      (de),a
+        inc     de
+        jr      .r1
+.r2:    dec     de                      ; (no '/' after rank 1: none was written)
+        inc     de
+        ld      a,' '
+        ld      (de),a
+        inc     de
+        ld      a,(EDTMP)
+        or      a
+        ld      a,'w'
+        jr      z,.s1
+        ld      a,'b'
+.s1:    ld      (de),a
+        inc     de
+        ld      a,' '
+        ld      (de),a
+        inc     de
+        push    de                      ; castling: K on e1 with R on h1 / a1; k on e8 with r on h8 / a8
+        ld      b,0
+        ld      hl,UBRD + 4
+        ld      a,(hl)
+        cp      3
+        jr      nz,.c2
+        ld      a,(UBRD + 7)
+        cp      6
+        jr      nz,.c1
+        ld      a,'K'
+        ld      (de),a
+        inc     de
+        inc     b
+.c1:    ld      a,(UBRD + 0)
+        cp      6
+        jr      nz,.c2
+        ld      a,'Q'
+        ld      (de),a
+        inc     de
+        inc     b
+.c2:    ld      a,(UBRD + 60)
+        cp      11
+        jr      nz,.c4
+        ld      a,(UBRD + 63)
+        cp      14
+        jr      nz,.c3
+        ld      a,'k'
+        ld      (de),a
+        inc     de
+        inc     b
+.c3:    ld      a,(UBRD + 56)
+        cp      14
+        jr      nz,.c4
+        ld      a,'q'
+        ld      (de),a
+        inc     de
+        inc     b
+.c4:    pop     hl
+        ld      a,b
+        or      a
+        jr      nz,.c5
+        ld      a,'-'
+        ld      (de),a
+        inc     de
+.c5:    ld      hl,T_FENEND             ; " - 0 1"
+        call    STRCPY
+        xor     a
+        ld      (de),a
+        ret
+
+

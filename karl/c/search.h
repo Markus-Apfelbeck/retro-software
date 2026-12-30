@@ -34,6 +34,18 @@ typedef struct {
     int razoring;               /* the quiescence decides far below alpha within two plies of the horizon (Willi II.4 light, III.3) */
 } SearchOptions;
 
+/* With PartialRoot, also the root move whose second, full search the stop cut off. No version has it on. It changes no node, so it is
+ * kept apart from the options that send the search through its general form (is_standard()). */
+extern int search_proven_root;
+
+/* Reverse futility takes a piece en prise off the evaluation from this depth on; nearer the leaves it does not ask. 1, as in every
+ * version: always; above 6, the rule's reach: never. */
+extern int search_rfp_threat_from;
+
+/* The half of ThreatMoves that concerns the reductions, without its exemption from late-move pruning: a quiet move that would be
+ * reduced is not if its piece now attacks a dearer or an undefended one. No version has it on. */
+extern int search_threats_unreduced;
+
 typedef struct {
     int max_depth;              /* 0: unlimited (until time) */
     long movetime_ms;           /* fixed time per move, or 0 */

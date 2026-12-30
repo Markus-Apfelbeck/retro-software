@@ -6,7 +6,7 @@
  * difference of two equal chances, so that small errors are the most frequent). It plays the move that then looks best. A piece
  * left standing is thus overlooked now and then, the more often the smaller it is; a mate that it sees it gives.
  *
- * The table was found by games: neighbouring skills are 280 to 420 Elo apart, and the last is as far from Karl at 20,000 nodes a
+ * The table was found by games: neighbouring skills are 220 to 410 Elo apart, and the last is 440 from Karl at 20,000 nodes a
  * move (CHANGELOG.md).
  *
  * Our own code, MIT licence.

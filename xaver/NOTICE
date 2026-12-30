@@ -12,18 +12,55 @@ Xaver, the Z80 chess engine: notice on its parts and their terms
    format. Its lines were taken from lichess-org/chess-openings
    (https://github.com/lichess-org/chess-openings, commit 48a8c0e7),
    CC0-1.0.
+   engine/data/book-sound.bin is the same book with 23
+   wrong moves taken out, each found by Stockfish 19 (used as a separate
+   program, as the judge) to lose more than 0.30 pawns. In 20 positions
+   Stockfish 19's choice stands in their place; three positions no longer
+   arise. engine/data/book-wrong.txt lists the moves.
 
 3. The piece-square tables
 
    engine/src/pst-t4.asm, pst-t11.asm and pst-t11ks.asm are CalcSim Chess
    C64's tuned tables (the project's own work, MIT); pst-t0.asm holds Tomasz
    Michniewski's "Simplified Evaluation Function" values as published on the
-   Chess Programming Wiki.
+   Chess Programming Wiki. The tuned tables were fitted on positions from the
+   project's own games and from its matches, among them games against
+   Quirkafleeg and Colossus Chess 4, labelled by Stockfish 19, run as a
+   separate program. No code of these programs was used.
 
-4. The network of Xaver V NN32
+4. The networks of Xaver V
 
    engine/data/zx128-net32.zn is the project's own work, MIT. It was trained
    on positions from games of the project's engines, against each other and
    against other programs, labelled by Stockfish 19 (GPL-3.0) and Rebel 17,
-   both run as black boxes over UCI. No code and no network of either is
-   here, and neither was read.
+   both run as black boxes over UCI. No code and no network of either was
+   used in it. It was taught also on positions and results
+   of ranking games, among them games against Quirkafleeg. No code, tape or
+   network of Quirkafleeg was used.
+   engine/data/zx48-net16h.zn (ZX Spectrum 48K, 16 sums) comes from the
+   same work and the same two teachers; its output numbers were then fitted
+   in games of the engine's C model against itself. It was taught also on
+   positions and results of ranking games, among them games against
+   Quirkafleeg. No code, tape or network of Quirkafleeg was used.
+   engine/data/zx48-net16t.zn (the 48K tape 2027 RC3) is that network with
+   two more lessons, on 1,647,176 and 1,588,697 positions from the
+   program's own searches, scored by Stockfish 19 alone.
+   engine/data/zx128-net32t.zn (the 128K tape 2027 RC1, 32 sums in two
+   king zones) is the project's own work, MIT. It learnt from 10,963,758
+   positions, in three steps. The first step, on 8,281,646 positions, is
+   the one that also taught the first network of the 48K's 2027 RC1: 83.2
+   % of them come from games of the project's own programs against
+   themselves and each other, and 2.1 % from this program's own searches.
+   7.6 % come from games in which other programs played, most of them of
+   the project's ranking: 5.3 % from games with Quirkafleeg, 2.3 % from
+   games with others, among them The Final ChessCard, Colossus Chess,
+   Cyrus and the ChessMachine. Some of these games, 1.4 % of the
+   positions, were between two other programs. The remaining 7.2 % lie one
+   or two random moves beside a game position; from which game was not
+   recorded (shares rounded). Two lessons followed, on 990,480 and
+   1,691,632 positions from the program's own searches; they are not in
+   these shares. Stockfish 19 and Rebel 17 scored the positions of the
+   first step, Stockfish 19 alone those of the two lessons; both were run
+   as separate programs. In between, the numbers of the network's output
+   were fitted in games of the engine's C model against itself. No code
+   and no network of another program was used, and none is on the tape.

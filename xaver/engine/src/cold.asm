@@ -29,10 +29,16 @@
 ; The search trees are the default layout's node for node.
 ;==============================================================================
 
-COLDRT  EQU     RB + 0C00h                 ; the run address of chunk 0
+COLDRT  EQU     RB + 0C00h + 100h * N48Z               ; the run address of chunk 0
 
         MACRO   COLDCHUNK n, page       ; chunk n travels in the upper half of ZB2's page 'page'
+        IF N48Z
+        ORG     COLDRT + (n << 7)
+        ELSEIF N48
+        ORG     N48B + (page << 7)
+        ELSE
         ORG     ZB2 + (page << 8) + 80h
+        ENDIF
         DISP    COLDRT + (n << 7)
         ENDM
         MACRO   COLDEND n
@@ -71,11 +77,44 @@ GENLEG: GENLEGB
         IF FKPK
 KPKSET: KPKSETB
         ENDIF
+        IF FNUM = 1
+; NUMTAB + the count of men, 2 to 32: 7 + the sixteenths by which the value grows, + 10h x half the side to move
+NUMTAB  EQU     COLDRT + 0DFh
+        ASSERT  SZ1 + 7 < 16 && SZ2 + 7 < 16 && SZ3 + 7 < 16 && SZ4 + 7 < 16 && ((TM1 | TM2 | TM3 | TM4) & 0FFE1h) = 0
+        ASSERT  $ <= NUMTAB + 1 && LOW NUMTAB + 32 < 100h
+        DS      NUMTAB + 1 - $
+XK = 1
+        REPT    32
+        IF XK <= BND1
+        DB      SZ1 + 7 + TM1 / 2 * 16
+        ELSEIF XK <= BND2
+        DB      SZ2 + 7 + TM2 / 2 * 16
+        ELSEIF XK <= BND3
+        DB      SZ3 + 7 + TM3 / 2 * 16
+        ELSE
+        DB      SZ4 + 7 + TM4 / 2 * 16
+        ENDIF
+XK = XK + 1
+        ENDR
+        ENDIF
         COLDEND 1
 
+        IF N48Z
+        ORG     SNAPP + POSLEN          ; code of the network's in the third chunk, behind the first position's cells
+        N48COLD
+        IF FTUN && FKPR
+        KDIST1
+        KDIST2
+        KDIST3
+        NULLWB
+        ENDIF
+COLDTAB: ASSERT $ <= COLDRT + 180h               ; (behind it the program's words)
+        DISPLAY "N48 third cold chunk: ", /D, $ - COLDRT - 100h, " of 128 bytes"
+        ELSE
         COLDCHUNK 2, 10
 PERFT:  PERFTB
         COLDEND 2
+        ENDIF
 
         COLDCHUNK 3, 11
 ENG_PLAY:

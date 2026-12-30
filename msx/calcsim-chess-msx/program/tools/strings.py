@@ -25,7 +25,9 @@ LANGS = ('EN', 'DE', 'JA')
 AVGLV = os.environ.get('AVGLV', '1') != '0'     # the levels' seconds are an average (src/avg.asm); build.sh sets both
 XAVERIV = os.environ.get('XAVERIV', '1') != '0' # the engine is Xaver IV, with TABLES.BIN (src/datload.asm); likewise
 XNET = os.environ.get('XNET', '1' if XAVERIV else '0') != '0'     # the network's engine and files are on the media (src/datload.asm): from 2026.9; likewise
-RELNAME = '2026.9' if XNET else '2026.8' if XAVERIV else '2026.7' if AVGLV else '2026.6'   # the release in the title; NAMEF (src/panel.asm) too
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'RELEASE'), encoding='ascii') as f:      # build.sh: the one place for both
+    NETREL, NETENGINE = f.read().split('\n')[:2]
+RELNAME = NETREL if XNET else '2026.8' if XAVERIV else '2026.7' if AVGLV else '2026.6'   # the release in the title; NAMEF (src/panel.asm) too
 
 # id, English, German, Japanese, context for the reviewer
 STRINGS = [
@@ -144,7 +146,8 @@ if XAVERIV:
     SK.KANA.update({'S_EDITION': SK.KANA['S_EDITION'].replace('Xaver III.1', 'Xaver IV'), 'S_HT0': 'ﾃｰﾌﾞﾙ: ﾅｼ (ﾐﾖﾐｺﾐ)',
                     'S_HT1': 'ﾃｰﾌﾞﾙ: ﾅｼ (ﾒﾓﾘ ﾌﾞｿｸ)', 'S_HT2': 'ﾃｰﾌﾞﾙ: ｼﾖｳﾁｭｳ'})
 if XNET:                                        # Xaver V NN32 from 128 KB on. Without its network the program plays Xaver IV; the line says why
-    NET = {'S_EDITION': ('Xaver V NN32 for the MSX2 and the turbo R', 'Xaver V NN32 für MSX2 und turbo R', 'MSX2・turbo R版 Xaver V NN32', 'MSX2･turbo R ﾊﾞﾝ Xaver V NN32'),
+    # The title is drawn before the program knows its memory, so it names no generation: the help page does (panel.asm NAMEF, datload.asm).
+    NET = {'S_EDITION': ('Xaver for the MSX2 and the turbo R', 'Xaver für MSX2 und turbo R', 'MSX2・turbo R版 Xaver', 'MSX2･turbo R ﾊﾞﾝ Xaver'),
            'S_HT0': ('Network: off, not loaded', 'Netz: aus, nicht geladen', 'NN評価:未読込', 'NN ﾋｮｳｶ: ﾅｼ (ﾐﾖﾐｺﾐ)'),
            'S_HT1': ('Network: off, too little RAM', 'Netz: aus, zu wenig RAM', 'NN評価:RAM不足', 'NN ﾋｮｳｶ: ﾅｼ (ﾒﾓﾘ ﾌﾞｿｸ)')}
     STRINGS = [(s[0], *NET[s[0]][:3], s[4]) if s[0] in NET else s for s in STRINGS] + [
@@ -161,6 +164,12 @@ if AVGLV:
                                f'レベル{n}:平均{t}秒 最長約{2 * t}秒', f'ﾚﾍﾞﾙ{n}: ﾍｲｷﾝ {t}ﾋﾞｮｳ, ｻｲﾁｮｳ ﾔｸ {2 * t}ﾋﾞｮｳ',
                                f'Level menu: level {n}, {t} seconds per move on average, a single move at most about {2 * t} seconds')
                 for n, t in ((1, 1), (2, 2), (3, 5), (4, 10), (5, 30), (6, 60))})
+    if XNET:                                    # The 1 s level on a Z80: its search keeps the whole second (src/decide.asm SLOW1), and the text names what a move then
+        AVG['S_I_LV1'] = ('Level 1: 1 s average (Z80: 1.7 s)', 'Stufe 1: 1 s im Schnitt (Z80: 1,7 s)',         # takes, measured on the finished disk
+                          'レベル1:平均1秒 (Z80は1.7秒)', 'ﾚﾍﾞﾙ1: ﾍｲｷﾝ 1ﾋﾞｮｳ (Z80: 1.7ﾋﾞｮｳ)',
+                          'Level menu: level 1, 1 second per move on average; on a machine with the Z80 processor 1.7 seconds')
+        STRINGS.append(('S_SEC1', '.7 s avg.', ',7 s mittl.', '.7s ﾍｲｷﾝ', 'panel, after the "1" of level 1 on a Z80: "Lv 1  1.7 s avg."; as S_SEC'))
+        SK.KANA['S_SEC1'] = '.7s ﾍｲｷﾝ'
     STRINGS = [(s[0], *AVG[s[0]][:3], AVG[s[0]][4]) if s[0] in AVG else s for s in STRINGS]
     SK.KANA.update({k: v[3] for k, v in AVG.items()})
 
@@ -358,12 +367,14 @@ HELP_IDS = tuple(f'S_H{i}' for i in range(10))
 
 
 def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'panel.asm'), iv=XAVERIV, net=XNET):
-    """NAMEF's text as the program draws it (94h, the en dash, as '–'); panel.asm has four: the network's (net), Xaver
-    IV's (iv), AVGLV 1's, AVGLV 0's"""
+    """NAMEF's text as the program draws it (94h, the en dash, as '–'): the network's (net) from RELEASE; panel.asm has the
+    others, Xaver IV's (iv), AVGLV 1's, AVGLV 0's"""
     import re
     with open(path, encoding='utf-8') as f:
         lines = f.read().splitlines()
     found = []
+    if net:
+        return f'MSX – {NETREL} {NETENGINE}'            # (NAMEH: the help page's part of it)
     for line in lines:
         m = re.match(r'NAMEF:\s+DB\s+(.*?),\s*0\s*(;.*)?$', line)
         if m:
@@ -371,9 +382,9 @@ def namef(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 's
             for part in re.findall(r'"[^"]*"|[0-9A-Fa-f]+h', m.group(1)):
                 out += part[1:-1] if part.startswith('"') else chr(int(part[:-1], 16)).replace('\x94', '–')
             found.append(out)
-    if len(found) != 4:
-        raise ValueError(f'{len(found)} NAMEF in {path}, 4 expected')
-    return found[0 if net else 1 if iv else 2 if AVGLV else 3]
+    if len(found) != 3:
+        raise ValueError(f'{len(found)} NAMEF in {path}, 3 expected')
+    return found[0 if iv else 1 if AVGLV else 2]
 
 
 def check_help_title(name=None):

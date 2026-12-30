@@ -22,6 +22,91 @@ LMKC	!byte 0			; the brackets' ink << 4 for the square being drawn (scratch)
 LMKI	!byte 0			; corner index 3..0 (scratch)
 LMKR	!byte 0			; the corner's cell row (scratch)
 
+!if FCHB {
+LMKF	!byte BRKC		; the colour of LMF's corners: black while LMF is the square of a king in check (CHKST, program/board.a)
+; LMKSQ: DRAWSQ's tail (the board in characters). X = DSQ = the square just drawn (P0 its first cell, P2 its colour, T0 its nine cells in BDSQ, T4 1 on
+; a white square). There are eight places for corners, so two squares can be marked: the last move's, or the hint's while one is shown (HNF
+; not $ff). A corner is the piece's cell with the bracket over it, made here and shown afterwards. Keeps X.
+LMKSQ	ldy #HBRKC
+	lda HNF
+	cmp #$ff
+	beq +
+	cpx HNF
+	beq .from
+	cpx HNT
+	beq .to
+	rts
++	ldy LMKF
+	cpx LMF
+	beq .from
+	ldy #BRKC
+	cpx LMT
+	bne .no
+.to	lda #BDMK + 4
+	!byte $2c		; (bit abs: skips the next lda)
+.from	lda #BDMK
+	sta LMKI		; the four places
+	tya
+	ldy T4
+	bne +
+	ora #8
++	sta LMKC		; the brackets' colour
+	ldx #0
+.corner	stx LMKR
+	txa			; the place
+	clc
+	adc LMKI
+	pha
+	jsr BDADR
+	ora #>BDCHR
+	sta GB1
+	lda P1
+	sta GB0
+	lda LMKCO,x		; the piece's cell
+	clc
+	adc T0
+	tay
+	lda BDSQ,y
+	jsr BDADR
+	ora #>BDCHR
+	sta P1+1
+	txa
+	asl
+	asl
+	asl
+	tax
+	ldy #0
+-	lda (P1),y
+	ora LMKPAT,x
+	sta (GB0),y
+	inx
+	iny
+	cpy #8
+	bne -
+	ldx LMKR
+	ldy LMKCE,x
+	pla
+	sta (P0),y
+	lda LMKC
+	sta (P2),y
+	inx
+	cpx #4
+	bne .corner
+	ldx DSQ
+.no	rts
+!if GB1 != GB0 + 1 { !error "LMKSQ uses GB0 and GB1 as a pointer" }
+LMKCO	!byte 0, 2, 6, 8	; the corners TL, TR, BL, BR among the nine cells
+LMKCE	!byte 0, 2, 80, 82	; ... and on the screen
+; LMRE: the last move's two squares drawn again
+LMRE	ldx LMF
+	cpx #$ff
+	beq +
+	jsr DRAWSQ
+	ldx LMT
+	jmp DRAWSQ
++	rts
+HNX	!byte 0
+} else {
 ; LMKSQ: DRAWSQ's tail. X = DSQ = the square just drawn (T1 its first cell column, T3 its first cell row, T5 its
 ; cell colours); if it is marked, the brackets go on. Keeps X (DRAWSQ's contract).
 LMKSQ	cpx HNF			; the hint's squares first (a square can be both: the hint's colour wins)
@@ -93,4 +178,5 @@ LMKPAT	!byte $fc, $fc, $c0, $c0, $c0, $c0, $00, $00	; top left
 	!byte $3f, $3f, $03, $03, $03, $03, $00, $00	; top right
 	!byte $00, $00, $c0, $c0, $c0, $c0, $fc, $fc	; bottom left
 	!byte $00, $00, $03, $03, $03, $03, $3f, $3f	; bottom right
+}
 UIHIEND

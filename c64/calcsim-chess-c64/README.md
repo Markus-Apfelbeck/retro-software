@@ -1,4 +1,4 @@
-# CalcSim Chess C64 2026.9
+# CalcSim Chess C64 2026.9, 2026.10 and 2026.11
 
 A chess program for a stock Commodore 64, PAL or NTSC, written in 6510 assembly in December 2026: a hires board in
 the style of the diagrams in the FIDE Laws of Chess, its own figurines, captured pieces in trays beside the board, a
@@ -10,17 +10,31 @@ plays with the engine **LEO VIII.1 NN8**, in which a small neural network judges
 the same engine; it is for online play through a relay, not for playing at the machine. The exhibit, its play disk and its PRG are 2026.5's, with
 **LEO VII.2**, all byte for byte. The later engines do not yet fit the exhibit's memory (calcsim #4757).
 
+**2026.11** (29 Dec 2026) is the newest release of the match form. Its engine, **LEO VIII.3**, has the network and the search of LEO VIII.2 and is a little faster; the version repairs what 2026.10 left open: the turn marker
+after a guessed move, a mate in one with little time, and the clock in very long games at 60 minutes. It is not claimed to be stronger. `CHANGELOG.md` has the checks and the limits.
+
+**2026.10** (29 Dec 2026) brought the engine **LEO VIII.2**, which judges positions with a larger neural network, 16 sums for each
+side, fitted by games of the engine against itself (`../../leo/net/CD00A680-ORIGIN.md`). `CHANGELOG.md` says what is new, how the levels keep their time and what its
+limits are; against 2026.9 it scored 74.65 % in a match of 2,000 games. That is self-play of one
+family; it says little about other programs.
+
 Inspired by and derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com (MIT), used with his permission.
 The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so that its players feel at home.
 
 ![The board at the start, the visitor to move (PAL)](docs/images/board-start-pal.png)
 ![The help screen with the keys and the credit for the key convention](docs/images/help-pal.png)
+![2026.11: the title screen while it loads (PAL)](docs/images/title-2026.11-pal.png)
+![2026.11: the program thinks (PAL)](docs/images/game-2026.11-pal.png)
 
 ## Run it
 
 - **In the museum:** <https://exhibit.nullo.de/exhibit/c64-rust?software=c64.software.chess64-2026> opens the public
   C64 exhibit and loads the match form from its play disk; the title screen appears, then the board. The museum's library entry
   "CalcSim Chess C64" names the version it starts and offers its disk. It may be the version before this one for a short time after a release.
+- **2026.11, LEO VIII.3:** write `../images/calcsim-chess-c64-2026.11.d64` to a disk, put it in the 1541 and type `LOAD"CHESS64",8` and `RUN`. The title screen
+  appears at once and the board stands about 90 seconds later. From tape (`../images/calcsim-chess-c64-2026.11.tap`): `LOAD` and `RUN`, about 10 minutes. The file
+  `../images/calcsim-chess-c64-2026.11.prg` starts alone from any medium. This form writes nothing to the disk. Checked in emulation only. The same three files of
+  2026.10, with LEO VIII.2, stay beside them.
 - **LEO VIII.1 NN8 on a real C64:** write `../images/calcsim-chess-c64-2026.9.d64` to a disk, put it in the 1541 and type
   `LOAD"CHESS64",8` and `RUN`; the board stands after about 74 seconds (PAL). From tape
   (`../images/calcsim-chess-c64-2026.9.tap`): `LOAD` and `RUN`, about 8 minutes. The file
@@ -47,7 +61,7 @@ The key layout follows the convention of Quirkafleeg (Anders Strange, 2026), so 
 - **Levels (F5):** 5, 15 (the default) and 60 seconds a move, where 15 s is an average (14.0 s of credit a move, at
   most 32 s for one move, at most 14.8 s a move of machine time on average); and the clock levels 5 minutes, 15
   minutes + 10 seconds, 60 minutes, and 40 moves in 2 hours then 20 an hour. The time is the machine's own, PAL or
-  NTSC.
+  NTSC. 2026.10 and 2026.11 have the same levels: at 15 s a move the mean of 2026.10 is 14.95 s (PAL) and 14.80 s (NTSC), with 32 s at most for one move, and at game in 5 min both keep their time for about 150 moves.
 
 ## Take it home
 
@@ -182,6 +196,12 @@ SHA-256:
 
 | Product | SHA-256 |
 |---|---|
+| `calcsim-chess-c64-2026.11.prg` (match form with LEO VIII.3, packed) | `a3e09d220f961fc13ad017bf1158a1435e889b6eb23a5601a253a6cbaaf7d34a` |
+| `calcsim-chess-c64-2026.11.d64` (its play disk) | `b1239ffc3f7282f976a631da9347a9f475b710d9473d4327ac1904c86e973098` |
+| `calcsim-chess-c64-2026.11.tap` (its tape) | `faa2aa8c9c62f53af9af1ebae4d88b3dc8a5140bfcc99273fe4433f469f6cf60` |
+| `calcsim-chess-c64-2026.10.prg` (match form with LEO VIII.2, packed) | `fdcff4f2ee7c10d5f375be26f04fc34fd9332618f608a9a9d0d51e5659e582ea` |
+| `calcsim-chess-c64-2026.10.d64` (its play disk) | `84e9b11c4ce902ac6b8d676a1e116b5f50a563887991d05e6a90be0481439326` |
+| `calcsim-chess-c64-2026.10.tap` (its tape) | `b421e2241f4d54d94800a9229528c5862a018b44b592661cb021ba5107b6442a` |
 | `calcsim-chess-c64-2026.9.prg` (match form with LEO VIII.1, packed) | `3c124f51cf1573cbaf7d160dc1abf7c180f81e11c08a9d4807281bc28db04ed3` |
 | `calcsim-chess-c64-2026.9.d64` (its play disk) | `d58267f09072006a403a527c12c07e1e8cc292dff946c0713db1eee438073559` |
 | `calcsim-chess-c64-2026.9.tap` (its tape) | `37a7b563547b5bce54b216171c3c559f0e7f6cb236b871bf4b6d806b203101c6` |
@@ -228,6 +248,6 @@ forms' engines of 2026.8 (LV 80) and 2026.9 (LV 81) and the same 17 positions.
 
 ## Licence and provenance
 
-MIT License with the reference Copyright 1976 Peter Jennings benlo.com: `LICENSE`. The opening books' lines come from
+MIT License with the reference Copyright 1976 Peter Jennings benlo.com: `LICENSE`. The network of LEO VIII.2 and LEO VIII.3 is under CC BY 4.0 (`NOTICE`). The opening books' lines come from
 lichess-org/chess-openings (CC0-1.0); `NOTICE` lists the parts and the credits. `PROVENANCE` says who wrote what,
 when, and from which sources.

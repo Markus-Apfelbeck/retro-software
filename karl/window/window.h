@@ -43,7 +43,7 @@ void moves_draw(HDC dc, const char *moves, int signs, int x, int y);
 void moves_wrapped(HDC dc, const char *moves, int signs, const RECT *r);        /* as many lines as fit */
 #define MOVES_LINE 16                   /* the height of a line with signs, in dots */
 
-extern const WCHAR board_class[];       /* the board's window class (boardwin.c) */
+extern const char board_class[];       /* the board's window class (boardwin.c) */
 void board_register(HINSTANCE instance);
 void board_flip(HWND board, int black_below);
 int board_flipped(void);
@@ -61,6 +61,8 @@ void engine_end(void);
 /* Games as files and on the clipboard (files.c). They return 0 if nothing came of it, and have then said why. */
 int file_open(HWND window, char *text, int size);
 int file_save(HWND window, const char *text, int size);
+int file_read(const WCHAR *path, char *text, int size);   /* without the dialogue and without a message */
+int file_write(const WCHAR *path, const char *text, int size);
 int clipboard_put(HWND window, const char *text);
 int clipboard_get(HWND window, char *text, int size);
 
@@ -73,6 +75,7 @@ typedef struct {
     int signs;                          /* moves with the pieces' signs instead of letters */
     int set;                            /* the place is known; not in the registry */
 } Settings;
+void settings_default(Settings *s);
 void settings_read(Settings *s);
 void settings_write(const Settings *s);
 #endif

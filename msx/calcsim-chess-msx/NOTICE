@@ -1,4 +1,8 @@
-CalcSim Chess MSX 2026.3: notice on its parts and their terms
+CalcSim Chess MSX 2026.10: notice on its parts and their terms
+
+   One disk, two engines: Xaver V NNUE 32, with a neural network, on an MSX2
+   or a turbo R with 128 KB of mapped RAM or more; Xaver IV, without a
+   network and weaker, on an MSX2 with 64 KB.
 
 1. The program and the engine
 
@@ -15,15 +19,31 @@ CalcSim Chess MSX 2026.3: notice on its parts and their terms
    format. Its lines were taken from lichess-org/chess-openings
    (https://github.com/lichess-org/chess-openings, commit 48a8c0e7),
    CC0-1.0.
+   ../../xaver/engine/data/book-sound.bin is the same book with 23
+   wrong moves taken out, each found by Stockfish 19 (used as a separate
+   program, as the judge) to lose more than 0.30 pawns. In 20 positions
+   Stockfish 19's choice stands in their place; three positions no longer
+   arise. engine/data/book-wrong.txt lists the moves.
 
 3. The piece-square tables
 
    ../../xaver/engine/src/pst-t4.asm and pst-t11.asm are CalcSim Chess C64's tuned tables
    (the project's own work, MIT); pst-t0.asm holds Tomasz Michniewski's
    "Simplified Evaluation Function" values as published on the Chess
-   Programming Wiki.
+   Programming Wiki. The tuned tables were fitted on positions from the
+   project's own games and from its matches, among them games against
+   Quirkafleeg and Colossus Chess 4, labelled by Stockfish 19, run as a
+   separate program. No code of these programs was read or used.
 
-4. What is not here
+4. The network of Xaver V NNUE 32
+
+   ../../xaver/engine/data/zx128-net32.zn is the project's own work, MIT, taught
+   with the values of Stockfish 19 (GPL-3.0) and Rebel 17, both run as separate
+   programs. It was taught also on positions and results of ranking games,
+   among them games against Quirkafleeg. No code, tape or network of these
+   programs was read or used.
+
+5. What is not here
 
    No ROM of any machine and no MSX-DOS files. The ROM cartridge image
    holds only this program's own code and data. The kanji are read from the

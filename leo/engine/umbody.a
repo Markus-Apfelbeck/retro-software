@@ -28,6 +28,14 @@ EGJU	jmp +			; (FEGJ: patched at SETEND: JMP in the middle game, BIT abs, that i
 	bne +
 ++	lda #0
 	sta PPOKP
+!if FPTB {
+	lda U_PKY,x
+	sta PKY
+	lda U_PKY+UPL,x
+	sta PKY+1
+	lda U_PKY+2*UPL,x
+	sta PKY+2
+}
 +
 !if FKL {
 	lda U_CASTL,x		; (FKL) no key was saved: ZK stands

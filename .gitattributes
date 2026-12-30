@@ -11,3 +11,9 @@
 *.png binary
 *.tar binary
 *.tiff binary
+*.iso binary
+*.sys binary
+*.dll binary
+*.exe binary
+*.EXE binary
+reactos/millennium-opengl/mesa/* -text

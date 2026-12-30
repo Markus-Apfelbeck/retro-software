@@ -1,0 +1,81 @@
+Drivers for ReactOS: notice on their parts and their terms
+
+1. Both drivers, as a whole
+
+   GNU General Public License, version 2 or (at your option) any later version; the text is in COPYING.
+   Copyright (C) 2026 the CalcSim authors, except for the parts below. This folder is not under the MIT licence of
+   the rest of the repository.
+
+2. millennium-opengl/mesa: Mesa 2.6
+
+   113 files, unchanged, from ReactOS 0.4.16 (dll/opengl/mesa at commit
+   822e8647792a2c43f033e3e00ed273d59f163c7b of https://github.com/reactos/reactos).
+   Copyright (C) 1995-1997 Brian Paul, with later changes by the ReactOS project, whose history is in its
+   repository. GNU Library General Public License, version 2 or any later version; the text is in
+   millennium-opengl/COPYING.LIB. The files are built into mgagl.dll.
+
+3. millennium-opengl/src/functions.h
+
+   The names of the 336 functions of OpenGL 1.1 in the order in which ReactOS's opengl32.dll calls a client
+   driver, taken from its file dll/opengl/opengl32/icd.h (the ReactOS project, GNU General Public License).
+
+4. Headers and libraries of the compiler
+
+   The kernel drivers are compiled with ntddk.h of "the ReactOS DDK package" and portcls.h of "ReactOS Kernel
+   Streaming", as mingw-w64 carries them; both say that they are in the public domain.
+
+   The linker adds small parts of the compiler's runtime to the programs, to mgagl.dll and to the kernel drivers:
+   - mingw-w64 (https://www.mingw-w64.org): start-up code and libraries, public domain and Zope Public License 2.1:
+
+     Copyright (c) 2009-2016 the mingw-w64 project
+
+     Redistribution and use in source and binary forms, with or without
+     modification, are permitted provided that the following conditions
+     are met:
+
+        1. Redistributions in source code must retain the accompanying
+           copyright notice, this list of conditions, and the following
+           disclaimer.
+        2. Redistributions in binary form must reproduce the accompanying
+           copyright notice, this list of conditions, and the following
+           disclaimer in the documentation and/or other materials provided
+           with the distribution.
+        3. Names of the copyright holders must not be used to endorse or
+           promote products derived from this software without prior
+           written permission from the copyright holders.
+        4. The right to distribute this software or to use it for any
+           purpose does not give you the right to use Servicemarks (sm) or
+           Trademarks (tm) of the copyright holders.  Use of them is
+           covered by separate agreement with the copyright holders.
+        5. If any files are modified, you must cause the modified files to
+           carry prominent notices stating that you changed the files and
+           the date of any change.
+
+     Disclaimer
+
+     THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS "AS IS" AND ANY
+     EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+     IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+     PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE
+     LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+     CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+     SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+     BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+     WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+     OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+     EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+   - GCC's libgcc (https://gcc.gnu.org): GNU General Public License, version 3 or later, with the GCC Runtime Library
+     Exception, version 3.1, which permits its use in programs under any licence.
+
+5. Where the source is
+
+   https://github.com/Markus-Apfelbeck/retro-software, folder reactos. It is the complete source of every built
+   file in this folder and on the CD image, with the script that builds them.
+
+6. No warranty
+
+   The drivers come without any warranty; see sections 11 and 12 of COPYING.
+
+Names: Matrox and Millennium are names of Matrox; Crystal and CS4232 of Cirrus Logic; ReactOS of the ReactOS project;
+OpenGL of Hewlett Packard Enterprise. They only say what the drivers are for. None of these owners has a part in them.

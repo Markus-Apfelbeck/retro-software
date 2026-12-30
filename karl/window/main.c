@@ -13,6 +13,8 @@
 #include <wchar.h>
 #include "window.h"
 #include "texts.h"
+#include "wide.h"
+#include "selftest.h"
 #include "game.h"
 #include "pgn.h"
 
@@ -90,7 +92,7 @@ static void draw_clock(const DRAWITEMSTRUCT *d)
     SetTextColor(d->hDC, GetSysColor(turn ? COLOR_WINDOWTEXT : COLOR_BTNTEXT));
     SelectObject(d->hDC, turn ? bold : font);
     who = options.player == TWO_PLAYERS ? T_WHITE : side == options.player ? T_WHITE_YOU : T_WHITE_KARL;
-    DrawTextW(d->hDC, words(for_side(who, side)), -1, &r, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    wide_draw(d->hDC, words(for_side(who, side)), &r, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
     wsprintfA(s, "%d:%02d:%02d", (int)(t / 3600), (int)(t / 60 % 60), (int)(t % 60));
     DrawTextA(d->hDC, s, -1, &r, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
 }
@@ -106,9 +108,9 @@ static void show_clocks(void)
 static void say(HWND w, const WCHAR *s)
 {
     WCHAR now[1024];
-    GetWindowTextW(w, now, sizeof now / sizeof *now);
-    if (lstrcmpW(now, s)) {
-        SetWindowTextW(w, s);
+    wide_get_text(w, now, sizeof now / sizeof *now);
+    if (wide_differ(now, s)) {
+        wide_set_text(w, s);
         if (w == thinking_text)                 /* drawn by draw_thinking() */
             InvalidateRect(w, NULL, FALSE);
     }
@@ -122,8 +124,8 @@ static void show_status(void)
     case GAME_ON:
         *t = 0;
         if (game_check())
-            lstrcpyW(t, words(T_CHECK));
-        lstrcatW(t, words(thinking ? T_THINKS : for_side(T_WHITE_MOVES, side)));
+            wide_copy(t, words(T_CHECK));
+        wide_append(t, words(thinking ? T_THINKS : for_side(T_WHITE_MOVES, side)));
         say(status, t);
         break;
     case GAME_MATE: say(status, words(for_side(T_WHITE_WINS, !side))); break;
@@ -167,14 +169,14 @@ static void draw_thinking(const DRAWITEMSTRUCT *d)
     WCHAR all[400], *line;
     RECT r = d->rcItem;
     FillRect(d->hDC, &r, GetSysColorBrush(COLOR_BTNFACE));
-    GetWindowTextW(thinking_text, all, sizeof all / sizeof *all);
+    wide_get_text(thinking_text, all, sizeof all / sizeof *all);
     if ((line = wcschr(all, '\n')) != NULL)
         *line++ = 0;
     SelectObject(d->hDC, font);
     SetBkMode(d->hDC, TRANSPARENT);
     SetTextColor(d->hDC, GetSysColor(COLOR_BTNTEXT));
     InflateRect(&r, -1, 0);
-    DrawTextW(d->hDC, all, -1, &r, DT_SINGLELINE | DT_NOPREFIX);
+    wide_draw(d->hDC, all, &r, DT_SINGLELINE | DT_NOPREFIX);
     r.top += MOVES_LINE - 1;
     if (line) {
         char moves[300];
@@ -292,7 +294,7 @@ static void turn(void)
     show_clocks();
     /* last: while the message stands, the window behind it already tells how things are */
     if (missing)
-        MessageBoxW(window, words(T_NO_KARL), words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
+        wide_message(window, words(T_NO_KARL), words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
 }
 
 static void game_changed(void)
@@ -375,7 +377,7 @@ static void take_text(int position_too)
     if (!position_too || !game_set(position))
         bad = pgn_read(text, &names);
     if (bad < 0) {
-        MessageBoxW(window, words(position_too ? T_NOT_ON_CLIPBOARD : T_NOT_IN_FILE), words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
+        wide_message(window, words(position_too ? T_NOT_ON_CLIPBOARD : T_NOT_IN_FILE), words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
         turn();
         return;
     }
@@ -386,7 +388,7 @@ static void take_text(int position_too)
     game_changed();
     if (bad > 0) {
         n = game_first_side() == WHITE ? bad - 1 : bad;
-        MessageBoxW(window, words(n & 1 ? T_BLACK_ILLEGAL : T_WHITE_ILLEGAL, game_first() + n / 2), words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
+        wide_message(window, words(n & 1 ? T_BLACK_ILLEGAL : T_WHITE_ILLEGAL, game_first() + n / 2), words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
     }
 }
 
@@ -394,16 +396,7 @@ static void take_text(int position_too)
 
 static void about(void)
 {
-    MSGBOXPARAMSW m;
-    ZeroMemory(&m, sizeof m);
-    m.cbSize = sizeof m;
-    m.hwndOwner = window;
-    m.hInstance = instance;
-    m.lpszText = words(T_ABOUT_TEXT);
-    m.lpszCaption = words(T_ABOUT_TITLE);
-    m.dwStyle = MB_OK | MB_USERICON;
-    m.lpszIcon = MAKEINTRESOURCEW(ID_ICON);
-    MessageBoxIndirectW(&m);
+    wide_about(window, instance, ID_ICON, words(T_ABOUT_TEXT), words(T_ABOUT_TITLE));
 }
 
 static void arrange(void)
@@ -555,6 +548,10 @@ static void from_karl(char *line)
 static void tick(void)
 {
     static long seconds[2];
+    if (selftest_on() && !selftest_tick(window, play, game_as_text)) {
+        SendMessage(window, WM_CLOSE, 0, 0);
+        return;
+    }
     settle();
     if (levels[options.level].game && game_state() == GAME_ON && spent[game_board()->side] >= levels[options.level].game) {
         game_time_over();
@@ -566,10 +563,10 @@ static void tick(void)
     seconds[1] = spent[1] / 1000;
 }
 
-/* A wide window: an ANSI one would keep its text in the code page of Windows, and Japanese would be question marks in any but its own. */
-static HWND child(const WCHAR *class, DWORD style, DWORD outside, int id)
+/* A wide window where Windows has them: an ANSI one keeps its text in the code page, and Japanese would be question marks in any but its own. */
+static HWND child(const char *class, DWORD style, DWORD outside, int id)
 {
-    HWND w = CreateWindowExW(outside, class, L"", WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, window, (HMENU)(INT_PTR)id, instance, NULL);
+    HWND w = wide_child(class, WS_CHILD | WS_VISIBLE | style, outside, window, id, instance);
     SendMessage(w, WM_SETFONT, (WPARAM)font, 0);
     return w;
 }
@@ -583,12 +580,12 @@ static int create(HWND w)
     f.lfWeight = FW_BOLD;
     bold = CreateFontIndirectA(&f);
     board = child(board_class, 0, 0, ID_BOARD);
-    clocks[0] = child(L"STATIC", SS_OWNERDRAW, 0, ID_CLOCK_ABOVE);
-    clocks[1] = child(L"STATIC", SS_OWNERDRAW, 0, ID_CLOCK_BELOW);
-    list = child(L"LISTBOX", WS_VSCROLL | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_NOSEL | LBS_NOTIFY, WS_EX_CLIENTEDGE, ID_LIST);
+    clocks[0] = child("STATIC", SS_OWNERDRAW, 0, ID_CLOCK_ABOVE);
+    clocks[1] = child("STATIC", SS_OWNERDRAW, 0, ID_CLOCK_BELOW);
+    list = child("LISTBOX", WS_VSCROLL | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_NOSEL | LBS_NOTIFY, WS_EX_CLIENTEDGE, ID_LIST);
     SendMessage(list, LB_SETITEMHEIGHT, 0, MOVES_LINE);
-    thinking_text = child(L"STATIC", SS_OWNERDRAW, WS_EX_STATICEDGE, ID_THINKING);
-    status = child(L"STATIC", SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_CENTERIMAGE, WS_EX_STATICEDGE, ID_STATUS);
+    thinking_text = child("STATIC", SS_OWNERDRAW, WS_EX_STATICEDGE, ID_THINKING);
+    status = child("STATIC", SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_CENTERIMAGE, WS_EX_STATICEDGE, ID_STATUS);
     flip_to_player();
     SetTimer(w, 1, 200, NULL);
     PostMessage(w, WM_COMMAND, CM_NEW, 0);      /* when the window stands; Karl may begin */
@@ -606,7 +603,8 @@ static void keep_options(void)
         options.height = p.rcNormalPosition.bottom - p.rcNormalPosition.top;
         options.largest = p.showCmd == SW_SHOWMAXIMIZED || (p.flags & WPF_RESTORETOMAXIMIZED);
     }
-    settings_write(&options);
+    if (!selftest_on())
+        settings_write(&options);
 }
 
 static LRESULT CALLBACK window_proc(HWND w, UINT message, WPARAM a, LPARAM b)
@@ -696,9 +694,16 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
     MSG m;
     RECT r;
 
-    (void)before, (void)line;
+    (void)before;
     instance = self;
-    settings_read(&options);
+    wide_start(strstr(line, "/narrow") != NULL);
+    if (selftest_asked(line)) {
+        settings_default(&options);             /* White for the player, the quickest level, and Karl thinks instead of looking into its book */
+        options.level = options.book = 0;
+        show = SW_SHOWNORMAL;
+        selftest_start();
+    } else
+        settings_read(&options);
     if (options.player < 0 || options.player > TWO_PLAYERS)
         options.player = WHITE;
     if (options.level < 0 || options.level >= LEVELS)
@@ -720,6 +725,8 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
     place(&r);
     w = CreateWindowA("CalcSimChess", NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, r.left, r.top, r.right - r.left, r.bottom - r.top,
                       NULL, menu_main(), self, NULL);
+    if (selftest_on())
+        selftest_window(w);
     if (!w)
         return 1;
     ShowWindow(w, options.largest && (show == SW_SHOWNORMAL || show == SW_SHOWDEFAULT) ? SW_SHOWMAXIMIZED : show);
@@ -730,5 +737,5 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
             TranslateMessage(&m);
             DispatchMessage(&m);
         }
-    return (int)m.wParam;
+    return selftest_on() ? selftest_code() : (int)m.wParam;
 }

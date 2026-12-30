@@ -1,8 +1,13 @@
 ; The release's name, in one place: the loader's title (chess64-boot-viii.a) and the score file's head (program/scsave.a)
 ; take it from here. In small letters: !convtab turns them into screen codes or PETSCII. At most 40 characters; the
 ; loader centres it.
+!ifndef FREL { FREL = 0 }	; (2026.10) 1: the names of 2026.10 and LEO VIII.2; (2026.11) 3: 2026.11 and LEO VIII.3
 !macro relname {
-!if LV >= 81 {
+!if FREL = 3 {
+	!text "calcsim chess c64 2026.11 leo viii.3"
+} else if FREL {
+	!text "calcsim chess c64 2026.10 leo viii.2"
+} else if LV >= 81 {
 	!text "calcsim chess c64 2026.9 leo viii.1 nn8"
 } else {
 	!text "calcsim chess c64 2026.8 leo viii nn8"

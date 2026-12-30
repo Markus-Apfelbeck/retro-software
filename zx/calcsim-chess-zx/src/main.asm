@@ -14,7 +14,7 @@
 ;   4000h-4FFFh  the screen's rows 0-15; row 16 is the bytes 00h-1Fh of the pages 50h-57h
 ;   5020h-55FFh  the game record (rows 17-23, never shown: their colours are blue on blue), 74 plies a page
 ;   5620h-57FFh  the program's variables (rows 17-23 too, the bytes 20h-FFh of the pages 56h and 57h)
-;   5B00h-68FFh  the engine's transposition table (ZXTT)
+;   5B00h-68FFh  the engine's transposition table (ZXTT); with the network (NET48) the table ends at 61FFh, and weights follow
 ;   6900h-7FAFh  the program: code, text, the piece bitmaps (to 7EFFh in 2026.2)
 ;   7FB0h-7FFFh  the program's stack (ENG_THINK moves to the engine's own)
 ;   8000h-80FFh  the IM 2 vector table: 256 bytes of C3h; 8100h is the jump
@@ -37,8 +37,27 @@
         IFNDEF  MODEL128                ; build.sh -DMODEL128=1: the 128K tape (its own memory map, below)
         DEFINE  MODEL128 0
         ENDIF
+        IFNDEF  STCLK                   ; build.sh -DSTCLK=1: the average-time manager knows a decided game (game.asm JUDGE)
+        DEFINE  STCLK 0
+        ENDIF
+        IFNDEF STQ                      ; the part of the average, in percent, that a move of a decided game takes: 25 or 100
+        DEFINE STQ 25
+        ENDIF
+        IF STCLK                        ; and the bytes for it: a jump in reach is a JR, the pictures have no gap (game.asm)
+        DEFINE  JNEAR jr
+        ELSE
+        DEFINE  JNEAR jp
+        ENDIF
+        IFNDEF  NET3                    ; -DNET3=1 (with MODEL128): an engine whose network fills three RAM banks and whose mates count 20,000; 0: 2026.6
+        DEFINE  NET3 0
+        ENDIF
+        IFNDEF  NET48                   ; build.sh -DNET48=1: the 48K tape on the engine with a network (zx48n; below, at COLDORG)
+        DEFINE  NET48 0
+        ENDIF
         IF MODEL128
         INCLUDE "gen/engine128.inc"     ; API_TAB, ZXIM2, ZXIM2J, ZXRAM, BANKSH, ENGSTK, ENGEND (from the engine's zx128ive.sym)
+        ELSEIF NET48
+        INCLUDE "gen/engine48n.inc"     ; the same names from zx48n.sym, and OVLFREE, OVLLIM, TEXTTO, TEXTLIM (the rooms for the cold text)
         ELSE
         INCLUDE "gen/engine.inc"        ; API_TAB, ZXIM2, ENGEND (from the engine's zx48iv.sym)
         ENDIF
@@ -83,7 +102,11 @@ ST_INSUF  EQU 20h
 
 FPS       EQU 50                ; frames a second (PAL)
 MAXPL     EQU 400               ; plies in the record (the engine's MAXNP)
+        IF NET48
+STKTOP    EQU 7E00h                ; (weights in 7E00h-80FFh)
+        ELSE
 STKTOP    EQU 8000h
+        ENDIF
 IM2TAB    EQU 8000h
 ROMFONT   EQU 3C00h             ; the ROM's character set, char 32 at 3D00h
 
@@ -125,6 +148,12 @@ HIDDEN    EQU 5000h                ; the bottom third's bitmap (rows 16-23); row
         IFNDEF KEYONE
         DEFINE KEYONE 0
         ENDIF
+        IFNDEF FAST                     ; build.sh -DFAST=1 (128K, KEYONE): less time beside the search (fast.asm), and the banks as
+        DEFINE FAST 0                   ; the engine's FFSTK, FVKP and FBNK want them
+        ENDIF
+        IFNDEF FAST48                   ; build.sh -DFAST48=1 (NET48): the same for the 48K, in few bytes: a frame of a search that has
+        DEFINE FAST48 0                 ;   nothing to do but count, one digit a second, only the squares that have changed
+        ENDIF
         IF MODEL128
         ORG     5B00h                   ; the 128K: 5B00h-5FFFh, BASIC's until START takes the machine over
         ELSE
@@ -141,7 +170,11 @@ KDOWN:    DS 1                  ; the last key taken: its bit in its half-row (0
 KHELD:    DS 1                  ;   the frames it has been held (auto-repeat), and
 KLAST:    DS 1                  ;   its code
 FRAMES:   DS 1                  ; frame count (the spinner)
+        IF FAST48
+FRP:      DS 2                  ; the running side's FRW or FRB, or FRDUM: what a short interrupt counts
+        ELSE
 TIMERP:   DS 2                  ; the engine's tick counter (ENG_TIMER)
+        ENDIF
 THINKF:   DS 1                  ; 1 while ENG_THINK runs (SPACE aborts it)
 CLKON:    DS 1                  ; 1 = the clocks run (C stops and starts them)
 RUNSIDE:  DS 1                  ; whose clock runs: 0 white, 8 black, 0FFh none
@@ -192,6 +225,9 @@ BSS1END:
 BSS2:
 BANK:     DS 2                  ; the average manager: the time saved (ticks, signed)
 ASLK:     DS 2                  ;   and the slack (signed)
+        IF STCLK
+STATE:    DS 2                  ;   and the state of the game (JUDGE; one byte)
+        ENDIF
 INLEN:    DS 1
 INBUF:    DS 12                 ; the typed line
 EDITF:    DS 1                  ; 1 in the set-up mode (E)
@@ -214,18 +250,30 @@ T32:      DS 4                  ; NUM32's dividend
 STBUF:    DS 34                 ; a strip line being composed
 STLAST:   DS 2                  ; the search's ticks at the strip's last drawing (STRIPCB)
         ENDIF
+        IF FAST
+FRP:      DS 2                  ; the running side's FRW or FRB, or FRDUM: what a short interrupt counts
+FRDUM:    DS 1
+SHOWN:    DS 64                 ; what stands on each square's place: the colour x 2 + the piece; 0: not known
+COORDS:   DS 1                  ; 1: the coordinates stand
+        ENDIF
 BSSEND:
         IF MODEL128
         ASSERT  BSSEND <= PROGORG, "the variables reach the program"
 PROGORG   EQU 6000h             ; the program, to the engine's cells in bank 5 (ZX2BLK = TIMER, 7AF0h)
 PROGLIM   EQU TIMER
 REC7      EQU 0C000h            ; the game record: 3 bytes a ply from C000h in bank 7 (RECAD, RECPUT)
-RECBANK   EQU ZXRAM + 7         ; 7FFDh's value with bank 7 at C000h
+RECBANK   EQU ZXRAM + 7 - 3 * FAST ; 7FFDh's value with the record's bank, 7 (FAST: 4), at C000h; the value cache is there too
         ELSE
         ASSERT  BSSEND <= 5800h, "the variables outgrow their second hidden piece"
+        IF FAST48
+SHOWN     EQU 5580h             ; what stands on each square's place: the colour x 2 + the piece; 0: not known. Behind the record, a page before
+COORDS    EQU SHOWN - 1         ;   UBRD's and 60h further (DRAWSQ); 40h: the coordinates stand
+        ASSERT  UBRD = SHOWN + 0A0h && LOW SHOWN = 80h && LOW COORDS + 65 < 256
+        ASSERT  5520h + 3 * (MAXPL - 5 * 74) <= COORDS, "the record reaches SHOWN"
+        ENDIF
 TTAREA    EQU 5B00h             ; 5B00h-68FFh: the engine's transposition table (ZXTT; the engine owns it)
 PROGORG   EQU 6900h
-PROGLIM   EQU 7FB0h             ; the program's stack above: 80 bytes (2026.3; 256 before). Its deepest use over every
+PROGLIM   EQU STKTOP - 50h             ; the program's stack above: 80 bytes (2026.3; 256 before). Its deepest use over every
                                 ;   gate run of 2026.4 is 58 bytes (SP 7FC6h, in PRCH; 20 Dec 2026); the bound from the code,
                                 ;   the IRQ on top of the deepest call chain, is 62 (SP 7FC2h), 18 bytes above the program
         ENDIF
@@ -246,7 +294,7 @@ E_LIMIT   EQU 7
 ;------------------------------------------------------------------------------
 ; START (the 128K): the paging tested, the network loaded, the variables and the strip cleared, the
 ; IM 2 entry written into every bank that can be at C000h, then the engine
-; with banks 4 and 6 for its table (1 and 3 listed as spares: ENG_INIT's list).
+; with banks 4 and 6 for its table (1 and 3 hold the network; NET3: 6 too).
 ;------------------------------------------------------------------------------
 START:  di
         ld      sp,STKTOP
@@ -267,7 +315,7 @@ START:  di
         ld      a,(hl)
         cp      55h
         jr      z,.paged
-        call    CLS                     ; no paging: say so and stop
+        call    CLSRAW                  ; no paging: say so and stop
         ld      bc,0700h
         ld      hl,T_NO128A
         ld      e,C_TEXT
@@ -279,13 +327,19 @@ START:  di
         ld      hl,T_NO128C
         call    PRATA
         halt                            ; (interrupts off: for good)
-.paged: call    NETLD                   ; the tape's last three blocks
+.paged: call    NETLD                   ; the tape's last three blocks (NET3: four)
         xor     a
         ld      hl,BSS                  ; the variables zeroed (5B00h-5FFFh)
         ld      de,BSS + 1
         ld      bc,PROGORG - BSS - 1
         ld      (hl),a
         ldir
+        IF FAST
+        ld      hl,REC7                 ; fast.asm to its place: the last block loaded, its bank still in
+        ld      de,FASTORG
+        ld      bc,FASTEND - FASTORG
+        ldir
+        ENDIF
         ld      hl,HIDDEN               ; the bottom third's bitmap zeroed: row 16 and the strip
         ld      de,HIDDEN + 1
         ld      bc,800h - 1
@@ -298,7 +352,7 @@ START:  di
         ldir
         ld      hl,VBANKS               ; at FEFEh a JR to FE80h, there a JP IRQ, in every bank that is ever at
 .v1:    ld      a,(hl)                  ; C000h with interrupts on: 0 (the engine's RAM), 4, 6 (the table), 1, 3
-        or      a                       ; (ENG_INIT's spares), 7 (the game record)
+        or      a                       ; (the network; NET3: 6 too), 7 (the game record)
         jr      z,.v2
         call    BANKA
         ld      a,18h                   ; JR
@@ -337,23 +391,23 @@ START:  di
         call    A_SETCB
         jp      START2
         ASSERT  ZXIM2J - (ZXIM2 + 2) >= -128
-SEGL:   DB      ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3
+SEGL:   DB      ZXRAM + 4 + 3 * FAST, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3
 VBANKS: DB      ZXRAM + 0, ZXRAM + 4, ZXRAM + 6, ZXRAM + 1, ZXRAM + 3, ZXRAM + 7, 0
 
-; NETLD: the network to banks 1 and 3 and the value cache's code to bank 7, whose other bytes are zeroed, by the ROM's LD-BYTES [1] straight
+; NETLD: the network to banks 1 and 3 (NET3: 6 too) and the value cache's code to bank 7, whose other bytes are zeroed, by the ROM's LD-BYTES [1] straight
 ; from the tape. The blocks have no headers; a block's flag byte is its bank, so after a tape error, or with the tape at the wrong place, the
 ; ROM passes over every other block, and winding back is enough. BASIC's variables must still stand: LD-BYTES returns through SA/LD-RET, which
 ; restores the border from BORDCR, ends with EI, and with SPACE held stops in BASIC as LOAD does.
 ; [1] Logan and O'Hara, The Complete Spectrum ROM Disassembly, Melbourne House, 1983, 0556h and 053Fh.
 LDBYTES EQU     0556h
-NETLD:  ld      a,ZXRAM + 7
+NETLD:  ld      a,RECBANK
         call    BANKA
         ld      hl,0C000h
         ld      de,0C001h
         ld      bc,3FFFh
         ld      (hl),l
         ldir
-        call    CLS
+        call    CLSRAW                  ; (CLS calls UNSHOW, which FAST has in the tape's last block: not loaded yet)
         ld      bc,0800h
         ld      hl,T_LOADN
         ld      e,C_TEXT
@@ -389,8 +443,19 @@ NETLD:  ld      a,ZXRAM + 7
         add     hl,de
         jr      .block
 NETBLK: DB      1, 00h, 40h, 0C0h       ; bank, length (2), the address's high byte
+        IF FAST
+        DB      6, 00h, 40h, 0C0h
         DB      3, 00h, 40h, 0C0h
+        DB      4, LOW B7LEN, HIGH B7LEN, 0C5h
+        DB      4, LOW B7KLEN, HIGH B7KLEN, 0F8h
+        DB      4, LOW (FASTEND - FASTORG), HIGH (FASTEND - FASTORG), HIGH REC7
+        ELSE
+        DB      3, 00h, 40h, 0C0h
+        IF NET3
+        DB      6, 00h, 40h, 0C0h
+        ENDIF
         DB      7, LOW B7LEN, HIGH B7LEN, 0C5h
+        ENDIF
         DB      0
 
 ; BANKA: A = 7FFDh's value (ZXRAM + bank), BANKSH first (the IRQ's ABORTX restores the bank from it). Keeps all
@@ -416,7 +481,7 @@ ABORTX: ld      a,ZXRAM
         out     (0FDh),a
         ret
 
-        ELSE
+        ELSEIF !NET48                   ; (NET48: start48n.asm)
 START:  di
         ld      sp,STKTOP
         ld      bc,7FFDh                ; a 128K: the 48 BASIC ROM (its character set), RAM bank 0 at C000h,
@@ -457,6 +522,7 @@ START:  di
         ld      i,a
         im      2
         ENDIF
+        IF !NET48
 START2:                                 ; QSTG, the generator's stage flag, is cleared by ENG_INIT on both machines (Xaver
         ld      a,0FFh                  ; IV, xaver core.asm FQS0); 2026.2 revision 2 cleared it here, for Xaver III (#4557)
         ld      (RUNSIDE),a
@@ -467,6 +533,7 @@ START2:                                 ; QSTG, the generator's stage flag, is c
         call    TITLEN                  ; the engine's name on it, then a key
         call    NEWGAME
         jp      MAINLP
+        ENDIF
 
 ;==============================================================================
 ; IRQ - the frame interrupt (50 Hz, IM 2 through ZXIM2)
@@ -477,6 +544,65 @@ START2:                                 ; QSTG, the generator's stage flag, is c
 ; keeps state in IX, IY and the alternate registers. Every drawing routine it
 ; calls works in registers alone, so it may interrupt the main loop's drawing.
 ;==============================================================================
+        IF FAST48
+; The 48K's short form (FAST48). THINKF is 0 with no search, 1 in a search and 0FFh in a search in which no key was down at the
+; last whole pass (bit 0 says "a search" to KPUT and CLKTICK in both). Then seven frames of eight count the engine's tick, the
+; frame and the running side's part of its second and are done; the eighth turns the spinner. A key, or the side's whole second,
+; takes the whole pass at once.
+FRDUM     EQU 2                 ; no clock runs: a byte of the ROM (11h, below FPS), which no count changes
+IRQ:    push    af
+        push    hl
+        ld      hl,TIMER                ; the engine's clock
+        inc     (hl)
+        jr      nz,.i1
+        inc     hl
+        inc     (hl)
+.i1:    ld      hl,FRAMES
+        inc     (hl)
+        ld      a,(THINKF)
+        inc     a
+        jr      nz,.long
+        ld      a,(hl)
+        and     7
+        jr      z,.long
+        xor     a                       ; all half-rows in one read: is any key down?
+        in      a,(0FEh)
+        or      0E0h
+        inc     a
+        jr      nz,.long
+        ld      hl,(FRP)
+        inc     (hl)
+        ld      a,(hl)
+        cp      FPS
+        jr      c,.out
+        dec     (hl)                    ; the second is whole: CLKTICK counts this frame itself
+.long:  push    bc
+        push    de
+        ld      hl,FRDUM                ; no clock runs, unless CLKTICK comes to one
+        ld      (FRP),hl
+        call    CLKTICK
+        call    KSCAN
+        ld      a,(THINKF)
+        or      a
+        jr      z,.end
+        call    SPIN
+        ld      hl,KROWS
+        ld      b,8
+        xor     a
+.keys:  or      (hl)
+        inc     hl
+        djnz    .keys
+        cp      1                       ; carry: no key is down
+        sbc     a,a
+        or      1
+        ld      (THINKF),a
+.end:   pop     de
+        pop     bc
+.out:   pop     hl
+        pop     af
+        ei
+        ret
+        ELSEIF !FAST
 IRQ:    push    af
         push    bc
         push    de
@@ -510,12 +636,20 @@ IRQ:    push    af
         pop     af
         ei
         ret
+        ENDIF
 
 ; SPIN: the thinking indicator, a bar that turns every eight frames
 SPIN:   ld      a,(FRAMES)
+        IF FAST48
+        ld      c,a
+        and     7
+        ret     nz
+        ld      a,c
+        ELSE
         and     7
         ret     nz
         ld      a,(FRAMES)
+        ENDIF
         rrca
         rrca
         rrca
@@ -523,8 +657,12 @@ SPIN:   ld      a,(FRAMES)
         ld      hl,SPINCH
         add     a,l
         ld      l,a
+        IF FAST48
+        ASSERT  HIGH SPINCH = HIGH (SPINCH + 3)
+        ELSE
         jr      nc,.s1
         inc     h
+        ENDIF
 .s1:    ld      a,(hl)
         ld      bc,STATROW * 256 + 31
         jp      PRCHAT
@@ -547,7 +685,11 @@ CLKTICK:
         jr      z,.t1
         ld      hl,FRB
         ld      de,CLKB
-.t1:    inc     (hl)
+.t1:
+        IF FAST || FAST48
+        ld      (FRP),hl
+        ENDIF
+        inc     (hl)
         ld      a,(hl)
         cp      FPS
         ret     c
@@ -589,6 +731,26 @@ CLKTICK:
 .draw:  ld      a,(CLKVIS)              ; drawn only on the game's screen
         or      a
         ret     z
+        IF FAST
+        jp      TICKDR
+        ENDIF
+        IF FAST48                       ; DE = the seconds. Only the last digit is drawn; both clocks when the next one may turn
+        ex      de,hl                   ;   (at 0, and at 9 for a clock that counts down)
+        ld      de,CLKBUF + 7
+        call    HMS                     ; C = the last digit
+        ld      a,(RUNSIDE)             ; 0 or 8
+        rrca
+        rrca
+        rrca
+        add     a,3
+        ld      b,a                     ; the side's row
+        ld      a,c
+        ld      c,PANCOL + 13
+        cp      '0'
+        jr      z,DRAWCLKS
+        cp      '9'
+        jp      nz,PRCHAT
+        ENDIF
         ; fall through
 
 ;------------------------------------------------------------------------------
@@ -970,7 +1132,7 @@ PRATA:  push    hl
         or      a
         ret     z
         ld      d,a
-        jp      ATTR
+        JNEAR   ATTR
 
 ; PRLINE: PRATA padded with spaces to column 31 (the rest of the row cleared, coloured E too).
 ; Clobbers AF, D, HL.
@@ -996,7 +1158,7 @@ PRLINE: push    hl
         ld      a,32
         sub     c
         ld      d,a
-        jp      ATTR
+        JNEAR   ATTR
 
 ; STRLEN: HL = a 0-terminated string -> A = its length. Clobbers F.
 STRLEN: push    bc
@@ -1014,7 +1176,11 @@ STRLEN: push    bc
         ret
 
 ; CLS: the shown rows 0-16 cleared, white on black (rows 17-23 hold the variables). Clobbers AF, BC, DE, HL.
-CLS:    ld      hl,4000h                ; rows 0-15: the top two thirds
+CLS:
+        IF FAST || FAST48
+        call    UNSHOW
+        ENDIF
+CLSRAW: ld      hl,4000h                ; rows 0-15: the top two thirds
         ld      de,4001h
         ld      bc,1000h - 1
         ld      (hl),0
@@ -1063,6 +1229,11 @@ CLRPAN: ld      c,PANCOL
         INCLUDE "textwarm.asm"          ; the title's text and the FEN writer (the 128K keeps them in its cold block)
         ENDIF
         INCLUDE "gen/pieces.inc"
+        IF NET48
+T_OVERNO: DB "Game over|N: new game", 0
+T_NOPOND: DB "No pondering|in Xaver", 0
+T_EDITST: DB "Set up: e4wn|e4 c i, w/b", 0
+        ENDIF
 
 PROGEND:
         IF MODEL128
@@ -1070,6 +1241,15 @@ PROGEND:
         ASSERT  PROGEND <= PROGLIM, "the program reaches the engine's cells in bank 5"
         ASSERT  REC7 + 3 * MAXPL <= ZXIM2J, "the record reaches the IM 2 entry in bank 7"
         SAVEBIN "../build/CHESSZX128.BIN", PROGORG, PROGEND - PROGORG
+        IF FAST
+        ORG     BSSEND
+FASTORG:
+        INCLUDE "fast.asm"
+FASTEND:
+        DISPLAY "fast.asm ", /H, FASTORG, "-", /H, FASTEND - 1, " (", /D, PROGORG - FASTEND, " bytes spare)"
+        ASSERT  FASTEND <= PROGORG, "fast.asm reaches the program"
+        SAVEBIN "../build/CHESSZX128F.BIN", FASTORG, FASTEND - FASTORG
+        ENDIF
         ELSE
         DISPLAY "program ", /H, PROGORG, "-", /H, PROGEND - 1, " (", /D, PROGLIM - PROGEND, " bytes to the stack)"
         ASSERT  PROGEND <= PROGLIM, "the program reaches its stack"
@@ -1077,7 +1257,11 @@ MREC    EQU     HIDDEN + 20h            ; the game record: 74 plies of 3 bytes i
 RECPP   EQU     74
         ASSERT  6 * RECPP >= MAXPL
 
+        IF NET48
+        SAVEBIN "../build/CHESSZXN.BIN", PROGORG, PROGEND - PROGORG
+        ELSE
         SAVEBIN "../build/CHESSZX.BIN", PROGORG, PROGEND - PROGORG
+        ENDIF
         ENDIF
 
         IF MODEL128
@@ -1097,6 +1281,26 @@ COLDLIM   EQU ZXIM2J
 COLDORG   EQU ZXGAP
 COLDLIM   EQU ZXGAPE
         ENDIF
+        IF NET48
+; The engine with a network of 16 sums fills the 48K. The words lie in what is left, and build.sh lays them into the engine's blocks:
+;   KEYPAGE  the key page, whole here; build.sh spreads it over the own king's unread places (game.asm CMD_I), from HELPT on
+;   the short words in the pawns' unread places (textholes.asm)
+;   three longer ones at the program's own end (the fitted search numbers took their places behind the engine's code)
+;   the start and the title page in the move stack (ONCE), until the first move is made (start48n.asm)
+        ORG     ONCE
+        INCLUDE "start48n.asm"
+        DISPLAY "start and title: ", /D, ONCEE - $, " bytes spare"
+        ASSERT  $ <= ONCEE, "the start outgrows the move stack"
+        INCLUDE "textholes.asm"
+        SAVEBIN "../build/WORDS48N.BIN", 6200h, 9700h   ; 6200h-F8FFh, but for the program: zeros where nothing of the above lies
+        ORG     0
+        DISP    0
+KEYPAGE:
+        INCLUDE "textcold.asm"
+KEYEND:
+        ENT
+        SAVEBIN "../build/KEYS48N.BIN", 0, KEYEND
+        ELSE
         ORG     COLDORG
 COLD:
         IF MODEL128
@@ -1120,4 +1324,5 @@ PAGEEND:
         DISPLAY "page text ", /H, ZXPAGE, "-", /H, PAGEEND - 1, " (", /D, ZXPAGE + 100h - PAGEEND, " bytes spare)"
         ASSERT  PAGEEND <= ZXPAGE + 100h, "the cold text outgrows the book walker's page"
         SAVEBIN "../build/CHESSZX3.BIN", ZXPAGE, PAGEEND - ZXPAGE
+        ENDIF
         ENDIF

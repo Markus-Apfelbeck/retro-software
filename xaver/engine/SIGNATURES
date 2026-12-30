@@ -40,16 +40,20 @@ a77c5d83e67942d3fe2e6850c1fea42bfeab81fd5fa5739e939e38bc62abac29  zx128ive.bin t
 57e515e3cff9c56e2cf2bb8a41965126e51f2bfbd2e41c9cff7dea45f4a9bf7d  zx128ivs.bin zx128ive with the speed options, the same tree (xaver/build.sh SPEED, -DFZKP=1; CalcSim Chess ZX Spectrum 128K 2026.5)  (note)
 60eb8d4151a7b10ad57e81ff80b50fce9a94d1528dfe71e4ddff14a0de205118  zx128ivs.img its tables, the same bytes as zx128iv.img
 7a3a80f8a1b677366f785210e34ffb0afb3087302588f4028cd749f96292bc4d  zx48ivs.bin  zx48ivc with the speed options, the same tree, and -DFUN0=1 (calcsim #5127; CalcSim Chess ZX Spectrum 48K 2026.5)
+2f407512700b02b80e1b26a607e2987e39c67fb810545dcba0fc9889177fda26  zx48n.bin   Xaver V, ZX Spectrum 48K, the network's engine (xaver/build.sh SPEED and NET48, -DFTTOB=1 -DFUN0=1)
+526639547f652d69347eb6cedb38ee375a9419a2b0f7c747209439e07e876d49  zx48n.net   its block for C700h-F8FFh: weights and code in place (tools/net48.py join16, data/zx48-net16t.zn)
+577656e7f95c11d55370da0ac5b1d76f4a74eebb164ad21d73431912571dd722  zx48n.low   its block for 6200h-67FFh: the weights of two sums
+5add1beb011c6e7e91a1fc8fc9be8bea3e4b47d321ffcb721f2cdb93e791c987  zx48n.top   its block for 7E00h-80FFh: the weights of one sum
 c6a229b446f68950a7b3bdb42563420214b0285f7816f67ab2b8fe6a9b5ed08b  t100r2.bin  Xaver III.1 with the cure, Toshiba T100 and Pasopia (-DMACH=3 -DXV=4 -DFTTOB=1; 2026.1, 2026.1 r2)  87,042
 f1517a6273fd69b6f1d12b228e615ef4b717edb8602f3f22d5dc4776c3a345f3  t100.bin    Xaver III.1, T100 and Pasopia, empty slots never found (-DMACH=3 -DXV=4 -DFTTOB=1 -DFTTE=1; #4710)  87,042
 050294911a9472056aac791e3465f1eecbc930abea92354c8c1a063467b7046b  t100p.bin   Xaver III.2: III.1 with null windows and the root stop rule, T100 and Pasopia (as t100.bin, and -DFPVS=3 -DFRSTP=1; 2026.2)
+77056caaa261ece2d4077630a992a70e84072979c1ba87f4635545aef42a7234  t100f.bin  Xaver III.2 with the mates beyond any material and the move stack's guard, T100 and Pasopia (as t100p.bin, and -DFMFAR=1 -DFMVG=1; calcsim #5457, #4521)
 2370b14655495e5c5f7209048e50101451015989eb0318459435c26efe5b165b  msxiv.bin   Xaver IV, MSX (-DXV=5 -DFRTB=1; CalcSim Chess MSX 2026.8)
 7d945041a22c453566b182dd1230761336a939f0301a9938ad0e888ac7f0e426  msxiv.img   its tables and the routine that fills them (tools/rtimage.py, data/rtlean2.txt)
 7113a70e35d49310e6994ef21fa19213252297a0dd05f74e598d01234f1b0ed4  msxivs.bin  Xaver IV with the speed steps, MSX (build.sh MSXSPEED; the trees of msxiv.bin; machines without 128 KB)
 7d945041a22c453566b182dd1230761336a939f0301a9938ad0e888ac7f0e426  msxivs.img  its tables, msxiv.img's
-0ffb3cb634dfb04fa51ef09099b284deed1b937887b8b2724b3c89ba2b57abc1  zx128n.bin  Xaver V, ZX Spectrum 128K, the network's engine (xaver/build.sh SPEED and NET, -DFTTE=1 -DFTHM=1 -DFUN0=1; the 128K tape 2026.6)
-5377a05e4ba2372ab741574ad8af6946b46a761eae09cef603b2ecde3c38b4f5  zx128n.net  its network for RAM banks 1 and 3 (tools/netbanks.py, data/zx128-net32.zn)
-1e312ef272e4a2ceb83354d639919090032889207159cdb53dcf51d2d0515ff4  zx128n.b7   the value cache's code for RAM bank 7 at C500h (src/ncache.asm)
+ea5917d9757fed4bba2097b88991f9951677373c578898fa12d6eedb7ccb1f26  msxivf.bin  Xaver IV with the mates beyond any material, MSX without 128 KB (as msxivs.bin, and -DFMFAR=1; calcsim #5457)
+7d945041a22c453566b182dd1230761336a939f0301a9938ad0e888ac7f0e426  msxivf.img  its tables, msxiv.img's
 fcaa03592c629d91d68a7fde824e232b59b37e3f6eee4a489d0a6922effd93bc  msxn.bin   Xaver V NN32, MSX with 128 KB and more (build.sh MSXSPEED, -DFPVS=3 -DFNET=2 -DNMARG=50 -DFBKR=1 -DNSCAL=41)
 583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxn.neta  its network, sums 0-15 (tools/netfiles.py, data/zx128-net32.zn)
 cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxn.netb  sums 16-31
@@ -58,3 +62,21 @@ cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxn.netb  sum
 583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxr.neta  its network, sums 0-15 (tools/netfiles.py, data/zx128-net32.zn)
 cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxr.netb  sums 16-31
 9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxr.netr  the routine that computes the value (src/xnet.asm)
+0ffb3cb634dfb04fa51ef09099b284deed1b937887b8b2724b3c89ba2b57abc1  zx128n.bin  Xaver V, ZX Spectrum 128K, the network's engine (xaver/build.sh SPEED and NET, -DFTTE=1 -DFTHM=1 -DFUN0=1; the 128K tape 2026.6)
+5377a05e4ba2372ab741574ad8af6946b46a761eae09cef603b2ecde3c38b4f5  zx128n.net  its network for RAM banks 1 and 3 (tools/netbanks.py, data/zx128-net32.zn)
+1e312ef272e4a2ceb83354d639919090032889207159cdb53dcf51d2d0515ff4  zx128n.b7   the value cache's code for RAM bank 7 at C500h (src/ncache.asm)
+059e13cf3604b8062bec6dfd375ba092f81f1c5dbb3b49a43f980a076e11d426  cpcn.bin  Xaver V, Amstrad and Schneider CPC 6128 (as zx128n, -DCPC=1, and since CalcSim Chess CPC 2026.1 alpha 3 -DFBCO=1 -DFNGC=1)
+5377a05e4ba2372ab741574ad8af6946b46a761eae09cef603b2ecde3c38b4f5  cpcn.net  its network for RAM banks 4 and 5: zx128n.net
+0937493cb4be42471847a8bcbd2481f4190350f3505470c7fff5d3a6a4d0196b  cpcn.b7   the value cache's code for RAM bank 7 at 4500h (src/ncache.asm)
+477111bb0e25ff242c530c7f2610f400e9deb69a30fc8526da8f1fcbca62a2ba  msxw.bin  as msxr.bin, scale and margin changeable (-DFSWT=1), at 41 and 50
+583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxw.neta  msxr.neta's
+cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxw.netb  msxr.netb's
+9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxw.netr  msxr.netr's
+82f8d06b2e8b40dd66e510a2227d53ad505971982efaea34b37bc59655b6d388  msxwh.bin  the same at 28 and 75, for tools/switch.py only
+583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxwh.neta  msxr.neta's
+cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxwh.netb  msxr.netb's
+9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxwh.netr  msxr.netr's
+6d92d6eb2c64b41c108f60bbf1cf8b150b55cad969e8ec9ce928bbb42f5cc38b  zx128z.bin  Xaver V, ZX Spectrum 128K, the network's engine (xaver/build.sh SPEED and NET, -DFTTE=1 -DFTHM=1 -DFUN0=1; mirrored views with two king zones, the table in bank 4): the 128K tape 2027 RC1
+d22b431419ab67e5a0e278aca2aeaa944659b3356875bdb260c4e8308f995bd3  zx128z.net  its network for RAM banks 1, 3 and 6 (tools/netzones.py, data/zx128-net32t.zn)
+178987201bb02cec7a61bea67d6dc8ee122f46245f19efcc68ca9607361fcfc4  zx128z.b7   the value cache's code for RAM bank 7 at C500h (src/ncache.asm)
+a6b0cf1d6de0249afb42b01b94749331f3f3660ce7ea2891eff906f214b4ce36  zx128z.b7k  the code of the kept sums for the value cache's bank at F800h (src/viewkeep.asm)

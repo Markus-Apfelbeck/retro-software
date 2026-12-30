@@ -1,16 +1,19 @@
 # Training small networks for old processors
 
 These programs made the neural networks of CalcSim Chess, from 8 sums for the 6502 of the Commodore 64 to 64 sums for the 68000 of the Amiga 500. All of
-them are our own work under the MIT licence.
+them are the project's own work under the MIT licence.
 
 ## Try it
 
     sh training/example/first-network.sh
 
 needs a C compiler, `make` and a Unix shell. It plays 8,000 short games of Karl against itself, turns them into rows, trains a network and lets it play
-its teacher: nine minutes on one core of a modern computer, and 47.0 % in 200 games against the teacher, too few to call either of them stronger. It shows the way, not a strong network.
+its teacher: three to nine minutes on one core of a modern computer. It scored 47.0 % on one computer and 42.8 % on another, 200 games each; the compiler already changes the last digits of a training. By the first
+figure neither is shown to be stronger, by the second the teacher is. It shows the way, not a strong network.
 
 ## The way of a network
+
+How such a network works, how it is taught and how it is tested, from the first addition on: [a small neural network for an old computer](article/README.md).
 
 | Step | Folder | Question |
 |---|---|---|
@@ -20,6 +23,8 @@ its teacher: nine minutes on one core of a modern computer, and 47.0 % in 200 ga
 | 4. Gate | `gate/` | Does the network know what a man won early is worth? |
 | 5. Match, as in [`METHOD.md`](../METHOD.md) | the match program of the engines' C models; follows with the first of them | Is it stronger at equal processor time? |
 | 6. Forecast | `forecast/` | Could that have been known before? Not published yet. |
+
+A network that is finished can be taught on: [`TEACHING-ON.md`](TEACHING-ON.md).
 
 Equal processor time for the match comes from `clock/`, a model of the 68000's clocks.
 

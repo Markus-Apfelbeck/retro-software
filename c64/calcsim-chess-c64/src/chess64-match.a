@@ -55,7 +55,26 @@ SAN1	= 1	; ... and the move texts' pages
 NNFORM	= 1	; the network's tables (engine/nnform.a): each kind of man on pages of its own, $8000-$8BFF and $9C00-$A7FF
 ZTAB	= $9300	; the one key table: keys at $9400-$97C2
 ZRB	= $9300	; the program's second piece in the page before them
+!ifndef FN12 { FN12 = 0 }	; 1: the network with 12 sums a view, turned by the own king (engine/nnet12.a)
+!if FN12 {
+ZGK	= $9800	; the ring of the game's keys, with three bytes a key
+ZGK3	= 1
+GPAD	= 5
+TTB	= $9b00	; with 12 sums 256 entries: the weights take the other half's room ...
+HIST	= $5c00	; ... and the history the font's: PUTCH reads the character ROM (FCROM)
+FCROM	= 1
+NNHL	= $bf18	; the sums' turns by record
+NNTMP	= $bf42	; a row
+NNP9	= $be54	; the planes that NACC has no room for
+!ifndef NNH { NNH = 12 }	; the sums a view
+TTHI	= $f000 - (TTB + $700)	; 512 entries: the second half in the bitmap's place, behind the weights
+NNCH	= $af80
+NNP11	= $b000
+NNP12	= $a600	; three pairs of planes
+NNP15	= $a700	; and the sixteenth
+} else {
 ZGK	= $9800	; the ring of the game's keys
+}
 VTAB2	= $5c00	; (no such table: only SATK, the page before it, is made)
 NACC	= $cd00	; the network's sums, in VTAB's room
 NNKL	= $be00	; the network's last value by record, in the king tables' room
@@ -107,4 +126,12 @@ CODEG	= 1	; (LEO VII.2) the move notation, TMQ's draw-down and KDT in GKEYS' RAM
 } else {
 FAKU	= 1	; (2026.3) ATTKD's rook rays unrolled, the others as loops: the same search
 }
+!ifndef FNUMS { FNUMS = 0 }	; 4: the search's numbers of nums-m29.a (with FTUNE)
+!ifndef FSTC { FSTC = 0 }	; 1: time by the state of the game (engine/engine.a), 17.0 s a game at most in place of 15.0 s
+!if FNUMS = 4 { !source "nums-m29.a" }
 !source "chess64.a"
+!ifdef FMT1 { !if FMT1 = 2 {	; the mate in one, behind the network's last pair of planes: nothing else moves
+	* = NNP15 + 84
+!source "engine/nostalm.a"
+!if NSMTE > NNP15 + $100 { !error "NOSTALM: past the page" }
+} }

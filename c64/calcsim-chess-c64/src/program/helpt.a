@@ -13,7 +13,9 @@ HELPT	+helphead
 !if NOCOPTXT {
 	!scr "F4 drive: none ", 0	; the exhibit without the co-processor (same length as the line below)
 } else {
-	!scr "F4 co-processor", 0
+!if FCHB = 0 {
+	!scr "F4 co-processor", 0	; (the board in characters has no build with one: no line)
+}
 }
 	!scr "F5 level, before move 1", 0
 	!scr "F6 statistics at end", 0
@@ -29,8 +31,13 @@ HELPT	+helphead
 	!scr "square + RETURN twice;", 0
 	!scr "cursor keys, joystick.", 0
 	!scr 0
+!if FCHB {
+	!scr "Corners: blue my move,", 0
+	!scr "green hint, black check.", 0
+} else {
 	!scr "Corners: blue = my move,", 0
 	!scr "green = the hint.", 0
+}
 	!scr 0
 	!scr "Keys as in Quirkafleeg", 0
 	!scr "(Anders Strange, 2026).", 0

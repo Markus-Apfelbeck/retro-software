@@ -54,7 +54,7 @@ FULLDRW:
         call    DRAWMVS
         call    DRAWINFO
         call    DRAWSTAT
-        jp      KEYBLK
+        jr      KEYBLK
 
 ; NEXTLNG: the next language (Japanese in kana without a Kanji ROM), all redrawn
 ;   Clobbers: all registers (outside code is called).
@@ -65,7 +65,7 @@ NEXTLNG:
         jr      c,.n1
         xor     a
 .n1:    ld      (LANG),a
-        jp      FULLDRW                 ; every text changes width: the whole screen again
+        jr      FULLDRW                 ; every text changes width: the whole screen again
 
 ;------------------------------------------------------------------------------
 ; MENUBAR: the menu titles in one 512 x 16 box
@@ -264,17 +264,10 @@ DRAWMVS:
         ld      a,(STATSV)
         or      a
         jp      nz,DRAWSTS
-        ld      hl,(GPLY)               ; the list scrolls so the last move is on the last of the
-        inc     hl
-        srl     h
-        rr      l
-        ld      de,L_P_MOVEN            ; seven lines (L_P_MOVEN)
-        or      a
-        sbc     hl,de
-        jr      nc,.s1
-        ld      hl,0
-.s1:    ld      (DMFIRST),hl            ; the first line's move index (0-based)
+        call    DMTOP
+        ld      (DMFIRST),hl            ; the first line's move index (0-based)
         xor     a
+        ld      (DMONE),a
         ld      (DMLINE),a
 .line:  ld      hl,L_PW
         ld      a,11
@@ -344,12 +337,69 @@ DRAWMVS:
         ex      de,hl
         ld      bc,L_PX
         call    TSHOW
+        ld      hl,(GPLY)               ; what the list shows now
+        ld      (DMPLY),hl
+        ld      a,(DMONE)
+        or      a
+        ret     nz
         ld      a,(DMLINE)
         inc     a
         ld      (DMLINE),a
         cp      L_P_MOVEN
         jp      nz,.line
         ret
+
+; DRAWMVU: the move list after one more ply: its line alone, the lines above moved up by the VDP when the list scrolls. The same picture as DRAWMVS
+; draws, in 0.04 s instead of 0.23 (Z80); any other change of the list is drawn by DRAWMVS.
+;   Clobbers: all registers (outside code is called).
+DRAWMVU:
+        ld      a,(STATSV)
+        or      a
+        jp      nz,DRAWSTS
+        ld      hl,(GPLY)
+        dec     hl
+        ld      de,(DMPLY)              ; (CY 0 since the OR)
+        sbc     hl,de
+        jp      nz,DRAWMVS
+        call    DMTOP
+        ld      de,(DMFIRST)
+        ld      (DMFIRST),hl
+        or      a
+        sbc     hl,de
+        jr      z,.same                 ; (else one line further)
+        ld      ix,L_PX
+        ld      iy,L_P_MOVEY + 12
+        ld      hl,L_PX
+        ld      de,L_P_MOVEY
+        ld      bc,L_PW
+        ld      a,12 * (L_P_MOVEN - 1) - 1
+        call    COPYH
+.same:  ld      hl,(DMPLY)              ; the new ply's index
+        srl     h
+        rr      l
+        ld      de,(DMFIRST)
+        or      a
+        sbc     hl,de
+        ld      a,l
+        ld      (DMLINE),a
+        ld      a,1
+        ld      (DMONE),a
+        jp      DRAWMVS.line
+
+; DMTOP: HL = the first move shown: the list scrolls so that the last move is on the last of the seven lines (L_P_MOVEN)
+;   Clobbers: AF, DE.
+DMTOP:  ld      hl,(GPLY)
+        inc     hl
+        srl     h
+        rr      l
+        ld      de,L_P_MOVEN
+        or      a
+        sbc     hl,de
+        ret     nc
+        ld      hl,0
+        ret
+DMPLY:  DW      0FFFFh                  ; the plies the list on the screen shows; DRAWMVU adds one to it
+DMONE:  DB      0                       ; 1: one line only
 DMFIRST:
         DW      0
 DMM:    DW      0
@@ -384,8 +434,13 @@ DRAWINFO:
         inc     a                       ; (the hint's limit is fixed)
         ld      hl,S2P
         jr      z,.i0
+        IF XNET
+        call    SLOW1
+        ld      a,S_SEC1                ; ".7 s avg.": what the 1 s level takes on a Z80
+        jr      z,.s
+        ENDIF
         ld      a,S_SEC                 ; " s avg.", in the player's language
-        call    GETSTR
+.s:     call    GETSTR
 .i0:    call    STRCPY
         ELSE
         ld      hl,SSEC
@@ -439,19 +494,24 @@ S2P:    DB      "  2P", 0
 ; PGN being Latin-1). "Xaver IV" names the engine of 2026.8, "Xaver III.1" that of 2026.6 and 2026.7 (xaver/engine, ENG_INIT's
 ; name string): change it with the engine. The test builds of Xaver IV before 2026.8 read "test Xaver IV". 2026.5 carried Xaver III, 2026.4 Xaver II; 2026.2 and 2026.3 carried Xaver 1, the same bytes in both;
 ; the 2026.1 disk named the engine line LEO IV+.
-; 2026.9 carries Xaver V NN32 and, for machines on which its network does not run, Xaver IV: there the loader writes "IV" and a 0 over
-; "V N" (datload.asm), so that the help page and a saved game name the engine that plays.
+; From 2026.9 on it carries Xaver V and, for machines on which its network does not run, Xaver IV: there the loader writes "IV" and a 0 over
+; the text behind "Xaver " (datload.asm), so that the help page and a saved game name the engine that plays. The texts are RELEASE's (build.sh).
         IF XNET
-NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.9 Xaver V NN32", 0
-NAMEIV  EQU $ - 7
+        INCLUDE "gen/release.inc"
+NAMEF:  DB      "CalcSim Chess MSX ", 94h, " ", RELNAME, " "
+NAMEH   EQU NAMEF + 14                  ; the help page's: from "MSX" on, the whole line would run into the page's title
+NAMEEN: DB      ENGNAME, 0
+NAMEIV  EQU NAMEEN + 6
         ELSEIF XAVERIV
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.8 Xaver IV", 0
+NAMEH   EQU NAMEF
         ELSE
         IF AVGLV
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.7 Xaver III.1", 0
         ELSE
 NAMEF:  DB      "CalcSim Chess MSX ", 94h, " 2026.6 Xaver III.1", 0
         ENDIF
+NAMEH   EQU NAMEF
         ENDIF
         IF AVGLV
 SMUTE:  DB      " ", 93h, 0             ; a down arrow: sound off
@@ -637,11 +697,11 @@ HELP:
         call    GETSTR
         ld      a,9 * 16                ; beside S_H9, the last line
         call    HRIGHT
-        ld      hl,NAMEF                ; the program's name, release and engine line, in the title line
+        ld      hl,NAMEH                ; the program's name, release and engine line, in the title line
         xor     a
         call    HRIGHT
         ELSE
-        ld      hl,NAMEF                ; the program's name, release and engine line
+        ld      hl,NAMEH                ; the program's name, release and engine line
         call    TWIDTH                  ; at the right end of the title line, in grey
         inc     de                      ; DE = the width, even
         res     0,e

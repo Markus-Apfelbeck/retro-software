@@ -42,15 +42,24 @@
 ;             most of it ZINIT drawing the 4,352 key bytes in the 6510's
 ;             order and VTINIT; later calls only clear the table and history.
 ;------------------------------------------------------------------------------
+        FINIBEG 2
+        RUNONCE ENGINE
 INITT:
+        IF FTT2                         ; INIT1 lies in the pages of the second table: it runs before they are cleared
+        ld      a,(I1DONE)
+        or      a
+        call    z,INIT1
+        ENDIF
         IF FTT
         ld      a,(TTOFF)               ; FTT: an empty table (not without one:
         or      a                       ; page 2 is then the program's)
         call    z,TTCLR
         ENDIF
+        IF !FTT2
         ld      a,(I1DONE)
         or      a
         call    z,INIT1                 ; the build-time tables, once per load
+        ENDIF
         IF FHIST
         call    HCLR                    ; FHIST: after CRM's page fill (rows share its page)
         ld      hl,(HISTP0 << 8) + 08h  ; HCUR: code 1's row (HCT's entry for no code)
@@ -60,6 +69,8 @@ INITT:
         ld      (UNDOP),hl
         ret
 I1DONE: DB      0                       ; 1 after INIT1 (0 in the file)
+        FINIEND 2
+        RUNSEND 0B780h
 
         IF FHIST
 ;------------------------------------------------------------------------------
@@ -94,7 +105,7 @@ HCLR1:  ld      (hl),0
         ret
 HHALF1: srl     (hl)
         inc     l
-        jr      nz,HHALF1
+        JRF      nz,HHALF1
         ret
         ENDIF
 
@@ -169,7 +180,7 @@ CLRPOS: ld      hl,BRD
         ld      a,80h
 .cb1:   ld      (hl),a
         inc     l
-        jr      nz,.cb
+        JRF      nz,.cb
         ld      hl,PLIST
         ld      b,32
 .cp:    ld      (hl),0CCh
@@ -177,6 +188,12 @@ CLRPOS: ld      hl,BRD
         djnz    .cp
         ld      a,0CCh
         ld      (EPSQ),a
+        IF FNGC
+        call    HCLR                    ; nothing of the last game: its history alone changed 26 moves of 200 (BC, DE too are clobbered here)
+        call    TTCLR
+        xor     a
+        ld      (TTGEN),a
+        ENDIF
         ret
 
 ;------------------------------------------------------------------------------
@@ -237,6 +254,10 @@ CALCSC:
         ld      l,a
         ld      h,EPCNH
         inc     (hl)
+        IF FNUM
+        ld      l,EPCNL                 ; code 0's place counts all men
+        inc     (hl)
+        ENDIF
         and     0Fh                     ; A = the piece, L = its square again (VTGET sets H)
         ld      l,e
         ENDIF
@@ -318,21 +339,25 @@ PHSUM:  ld      h,EPCNH
 ; VTGET - DE = VT[piece A][square L]. SCADDV / SCSUBV: SCORE +/-= that value.
 ; B and C are kept; AF, DE, HL change. VTGET costs 50 T on the MSX's Z80 with
 ; its RET; MAKE does not call it, it inlines the same loads.
+        IF !FNOD || MACH != 2           ; (nobody calls it with a network: left out on the 128K alone, from FNOD on; the 48K's file holds it)
+        IF !FNUM                        ; (the 48K's build has no caller)
 VTGET:  add     a,VTH
         ld      h,a
         ld      e,(hl)
         set     3,l
         ld      d,(hl)
         ret
-; SCADDV: SCORE += VT[piece A][square L] (see VTGET above).
+        ENDIF
+        ENDIF
         IF !FNET
+; SCADDV: SCORE += VT[piece A][square L] (see VTGET above).
 SCADDV: call    VTGET
         ld      hl,(SCORE)
         add     hl,de
         ld      (SCORE),hl
         ret
         ENDIF
-        IF !FGAP                        ; (nothing calls it)
+        IF !FGAP && !FNET               ; (nothing calls it)
 SCSUBV: call    VTGET
         ld      hl,(SCORE)
         or      a
@@ -348,6 +373,43 @@ SCSUBV: call    VTGET
 ; Clobbers F, BC, DE, HL. About 12,700 T each (LDIR, 23 T a byte with the M1
 ; waits, 550 bytes).
 ;------------------------------------------------------------------------------
+        IF N48Z
+; (N48Z) SNAP is one page: the board, and the slots in its right halves.
+SNAPSV: ld      hl,BRD
+        ld      de,SNAP
+        call    HALVES
+        ld      hl,SLT
+        ld      de,SNAP + 8
+        call    HALVES
+        ld      hl,PLIST
+        ld      de,SNAPP
+        ld      bc,POSLEN
+        ldir
+        ret
+SNAPLD: ld      hl,SNAP
+        ld      de,BRD
+        call    HALVES
+        ld      hl,SNAP + 8
+        ld      de,SLT
+        call    HALVES
+        ld      hl,SNAPP
+        ld      de,PLIST
+        ld      bc,POSLEN
+        ldir
+        ret
+; HALVES: eight bytes of every sixteen from HL on to DE on, a page's sixteen rows
+HALVES: ld      a,16
+.row:   ld      bc,8
+        ldir
+        ld      c,8
+        add     hl,bc
+        ex      de,hl
+        add     hl,bc
+        ex      de,hl
+        dec     a
+        jr      nz,.row
+        ret
+        ELSE
 SNAPSV: ld      hl,BRD
         ld      de,SNAP
         ld      bc,256
@@ -376,6 +438,7 @@ SNAPLD: ld      hl,SNAP
         ld      bc,POSLEN
         ldir
         ret
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; KEYREC: ZGK[NPLY] = ZK, the game's key of the position at ply NPLY (read by
@@ -384,6 +447,21 @@ SNAPLD: ld      hl,SNAP
 ; reader, ENG_STATE, tells positions apart by these keys now.
 ;------------------------------------------------------------------------------
 KEYREC: ld      hl,(NPLY)               ; B2: ZK into ZGK (4 planes of 512)
+        IF FRING
+        add     hl,hl
+        ld      h,ZGK >> 8
+        ld      de,(ZK)
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        dec     l
+        inc     h
+        ld      de,(ZK+2)
+        ld      (hl),e
+        inc     l
+        ld      (hl),d
+        ret
+        ELSE
         IF FUST
         add     hl,hl                   ; (FUST: 4 bytes a position)
         add     hl,hl
@@ -406,6 +484,7 @@ KEYREC: ld      hl,(NPLY)               ; B2: ZK into ZGK (4 planes of 512)
         inc     e
         djnz    .kr1
         ret
+        ENDIF
         ENDIF
 
 ;------------------------------------------------------------------------------
@@ -592,10 +671,18 @@ FENCMD: ld      hl,INBUF+1
         ENDIF
         ld      (HMC),a
         call    NEWGM
+        IF FTUN
+        jr      H0072
+        ELSE
         jp      H0072
+        ENDIF
 .badp:  pop     hl
 .bad:   call    NEWPOS
+        IF FTUN
+        jr      H012C
+        ELSE
         jp      H012C
+        ENDIF
 
 ; the set-up's two exits. The names are CalcSim Chess Poly-88's command-loop addresses; the harness stops on them.
 H0072:  or      a                       ; (ENG_SETFEN: NC accepted)

@@ -13,8 +13,8 @@
 ; steps to the next plane of the same slot and no address is ever multiplied.
 ; Depth byte: depth (bits 0-4, capped at 31) | bound << 5 (20h upper, 40h
 ; lower, 60h exact; 0 = empty) | age << 7 (TTGEN bit 0). The check is key
-; bytes 2 and 3. Scores are biased by 8000h; mate scores (below 6891h or from
-; 9770h) are stored relative to the node (score -/+ PLY) and turned back on a
+; bytes 2 and 3. Scores are biased by 8000h; mate scores (below MATED or from
+; MATING) are stored relative to the node (score -/+ PLY) and turned back on a
 ; probe.
 ;
 ; Widened into the mapper (10-11 Dec 2026). Key byte 1, unused by CalcSim Chess C64's
@@ -90,6 +90,52 @@ TTCLR:  ld      a,(TTSM)                ; MACH 2 (TTJM 30h always): segment by s
         jr      nc,.c1
         ret
         ELSE
+        IF FTTS
+TTCLR:  ld      hl,TTB                  ; the seven pages (N48Y: planes)
+        ld      de,TTB+1
+        ld      bc,(7 << (8 - N48Y)) - 1
+        ld      (hl),0
+        ldir
+        ret
+        ELSE
+        IF FTT2
+TTCLR:  ld      hl,TTB                  ; both tables empty: 5B00h-68FFh, the depth pages of the second, its 24 halves of a page
+        ld      de,TTB+1
+        ld      bc,14 * 256 - 1
+        ld      (hl),0
+        ldir
+        ld      hl,TT2D
+        ld      de,TT2D+1
+        ld      b,2                     ; (BC = 512: one byte more than needed, F800h, is free too)
+        ld      (hl),0
+        ldir
+        ld      h,VTH
+.c1:    ld      a,h
+        and     3
+        jr      z,.c3                   ; codes 0, 4, 8, 12: no piece, nothing freed
+        ld      l,80h
+.c2:    ld      (hl),0
+        inc     l
+        jr      nz,.c2
+.c3:    ld      a,h                     ; page E0h + code, then B0h + code
+        xor     VTH ^ ZB2H
+        ld      h,a
+        cp      VTH
+        jr      c,.c1
+        inc     a
+        ld      h,a
+        cp      VTH + 16
+        jr      nz,.c1
+        ret
+        ELSE
+        IF FTT2T
+TTCLR:  ld      hl,TTB                  ; the test build: all planes of both halves, as the 48K clears its own
+        ld      de,TTB+1
+        ld      bc,1E00h - 1
+        ld      (hl),0
+        ldir
+        ret
+        ELSE
 TTCLR:  ld      a,(TTSM)
 .c1:    push    af
         add     a,ESEGL & 0FFh          ; ESEGL[i], i = TTSM .. 0
@@ -122,6 +168,9 @@ TTCLR:  ld      a,(TTSM)
         jr      nc,.c1
         ret
         ENDIF
+        ENDIF
+        ENDIF
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; TTFIND - map ZK's table segment and find ZK's slot
@@ -134,6 +183,116 @@ TTCLR:  ld      a,(TTSM)
 ;   Keeps:    B, C (TTSTO holds the depth byte and a flag there).
 ;   Clobbers: AF, DE, HL.
 ;------------------------------------------------------------------------------
+        IF FTTS
+; FTTS: plane f at page TTBH + f, L = the lower 7 bits of key byte 0, bit 7 the slot. Out as below, with H = TTBH and L the slot's; no TTHB.
+; N48Y: L = the lower 6 bits, bit 6 (TTSL) the slot; the planes 0 to 3 as before, 4 to 6 (the score, the depth) in the upper halves from TTBH on.
+        IF N48Y
+TTSL    EQU     6
+TTDPG   EQU     TTBH + 2                ; the depths' page
+        ELSE
+TTSL    EQU     7
+TTDPG   EQU     TTBH + 6
+        ENDIF
+TTFIND: ld      hl,(ZK)
+        res     TTSL,l
+        IF N48Y
+        res     7,l
+        ENDIF
+        ld      h,TTBH
+        ld      de,(ZK+2)               ; E = key byte 2, D = key byte 3
+        ld      a,e
+        cp      (hl)
+        JRF      nz,.f1
+        inc     h
+        ld      a,d
+        cp      (hl)
+        jr      nz,.f0
+        dec     h
+        scf                             ; slot 0
+        ret
+.f0:    dec     h
+.f1:    set     TTSL,l
+        ld      a,e
+        cp      (hl)
+        JRF      nz,.miss
+        inc     h
+        ld      a,d
+        cp      (hl)
+        jr      nz,.miss
+        dec     h
+        scf                             ; slot 1
+        ret
+.miss:  or      a
+        ret
+        ELSE
+        IF FTT2
+; FTT2: 1,024 entries on the 48K, key byte 1's bit 4 the table. Six planes of a slot lie at pages P, P + 1, P + 2, P + 4, P + 5,
+; P + 6 in both tables, the depth apart (TTDP):
+;   table 1 (5B00h-68FFh): slot 0 at P = 5Bh, slot 1 at 62h, L = key byte 0, the depth in the gap, P + 3.
+;   table 2: the upper halves that FKEY1 left free. Slot 0 at P = E1h (buckets 0-7Fh) or E9h (80h-FFh), slot 1 at B1h or B9h,
+;            L = the bucket OR 80h; the depths at TT2D (slot 0) and TT2D + 100h, L = the bucket.
+; Out as TTFIND's: carry and H = the slot's first page, or no carry. TTHB = slot 0's.
+TTFIND: ld      hl,(ZK)
+        bit     4,h
+        ld      h,TTBH
+        jr      z,.t
+        ld      h,VTH + 1
+        bit     7,l
+        jr      z,.t0
+        ld      h,VTH + 9
+.t0:    set     7,l
+.t:     ld      a,h
+        ld      (TTHB),a
+        ld      de,(ZK+2)
+        ld      a,e
+        cp      (hl)
+        jr      nz,.f1
+        inc     h
+        ld      a,d
+        cp      (hl)
+        jr      nz,.f0
+        dec     h
+        scf
+        ret
+.f0:    dec     h
+.f1:    call    TTS1
+        ld      a,e
+        cp      (hl)
+        jr      nz,.miss
+        inc     h
+        ld      a,d
+        cp      (hl)
+        jr      nz,.miss
+        dec     h
+        scf
+        ret
+.miss:  or      a
+        ret
+; TTS1: H from slot 0's page to slot 1's. Clobbers AF.
+TTS1:   ld      a,7
+        bit     7,h
+        jr      z,.a
+        ld      a,LOW (ZB2H - VTH)
+.a:     add     a,h
+        ld      h,a
+        ret
+; TTDP: from a slot's last plane (P + 6), HL = its depth byte. Clobbers F (table 1: AF).
+TTDP:   bit     7,h
+        jr      nz,.d2
+        dec     h
+        dec     h
+        dec     h
+        ret
+.d2:    bit     3,h                     ; E9h-EFh, B9h-BFh: the buckets from 80h on
+        jr      nz,.d3
+        res     7,l
+.d3:    bit     6,h                     ; E1h ..: slot 0
+        ld      h,HIGH TT2D
+        ret     nz
+        inc     h
+        ret
+        ASSERT  (VTH & 4Fh) == 40h && (ZB2H & 4Fh) == 0 && (TT2D & 0FFh) == 0
+        ELSE
 TTFIND: ld      hl,(ZK)                 ; L = key byte 0 (the bucket), H = key byte 1
         IF MACH = 2
         ld      de,(ZK+2)               ; MACH 2: everything from the engine's RAM first (B, the check bytes, their
@@ -251,6 +410,8 @@ TTFIND: ld      hl,(ZK)                 ; L = key byte 0 (the bucket), H = key b
         ENDIF
 .miss:  or      a
         ret
+        ENDIF
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; TTPRB - probe at a full-width node (after the check extension)
@@ -306,9 +467,9 @@ TTPRB:  ld      a,(PLY)
         ld      a,(TTD)
         ELSE
         ret     nc
-        ld      a,h                     ; the slot's move, score and depth byte
-        add     a,4
-        ld      h,a
+        IF FTT2
+        inc     h
+        inc     h
         ld      a,(hl)
         ld      (TTMF),a
         inc     h
@@ -316,15 +477,29 @@ TTPRB:  ld      a,(PLY)
         ld      a,(hl)
         ld      (TTMT),a
         inc     h
-        inc     h
         ld      e,(hl)
         inc     h
-        inc     h
-        ld      d,(hl)                  ; DE = the stored score
-        inc     h
-        inc     h
+        ld      d,(hl)
+        call    TTDP
         ld      a,(hl)
         ld      (TTD),a
+        ELSE
+        ld      a,h                     ; the slot's move, score and depth byte
+        add     a,4 - 2 * FTTS
+        ld      h,a
+        ld      a,(hl)
+        ld      (TTMF),a
+        TTNEXT
+        ld      a,(hl)
+        ld      (TTMT),a
+        TTSCOR
+        ld      e,(hl)
+        TTNEXT
+        ld      d,(hl)                  ; DE = the stored score
+        TTNEXT
+        ld      a,(hl)
+        ld      (TTD),a
+        ENDIF
         ENDIF
         and     1Fh                     ; stored depth >= DEPTH?
         ld      hl,DEPTH
@@ -345,9 +520,13 @@ TTPRB:  ld      a,(PLY)
         jr      nz,.nd
         ld      a,d
         cp      80h
+        IF FTUN
+        jr      z,.miss
+        ELSE
         jp      z,.miss
+        ENDIF
 .nd:    ex      de,hl                   ; HL = the stored score; mate scores
-        ld      bc,6891h                ; back to the root's count
+        ld      bc,MATED                ; back to the root's count
         or      a
         sbc     hl,bc
         add     hl,bc
@@ -358,7 +537,7 @@ TTPRB:  ld      a,(PLY)
         jr      nc,.m3
         inc     h
         jr      .m3
-.m1:    ld      bc,9770h
+.m1:    ld      bc,MATING
         or      a
         sbc     hl,bc
         add     hl,bc
@@ -370,7 +549,11 @@ TTPRB:  ld      a,(PLY)
         sbc     hl,bc
 .m3:    ld      a,(TTD)                 ; the bound
         and     60h
+        IF FTUN
+        jr      z,.miss
+        ELSE
         jp      z,.miss
+        ENDIF
         cp      40h
         jr      z,.low
         jr      c,.up
@@ -379,10 +562,18 @@ TTPRB:  ld      a,(PLY)
         inc     de                      ; null window (BETA = ALPHA + 1); CalcSim Chess C64 tests the window
         ld      a,(BETA)                ; before the draw and mate steps, which have no side
         cp      e                       ; effect: the same misses
+        IF FTUN
+        jr      nz,.miss
+        ELSE
         jp      nz,.miss
+        ENDIF
         ld      a,(BETA+1)
         cp      d
+        IF FTUN
+        jr      nz,.miss
+        ELSE
         jp      nz,.miss
+        ENDIF
         ENDIF
         ld      de,(ALPHA)              ; exact: clamped to the window
         ld      a,e
@@ -403,7 +594,11 @@ TTPRB:  ld      a,(PLY)
         sub     e
         ld      a,h
         sbc     a,d
+        IF FTUN
+        jr      c,.miss
+        ELSE
         jp      c,.miss
+        ENDIF
 .rb:    ld      hl,(BETA)
         scf
         ret
@@ -412,7 +607,11 @@ TTPRB:  ld      a,(PLY)
         sub     l
         ld      a,d
         sbc     a,h
+        IF FTUN
+        jr      c,.miss
+        ELSE
         jp      c,.miss
+        ENDIF
 .ra:    ld      hl,(ALPHA)
         scf
         ret
@@ -451,26 +650,26 @@ TTSTO:  ld      b,a
         ld      b,a
         ld      a,(DEPTH)
         cp      31
-        jr      c,.s0
+        JRF      c,.s0
         ld      a,31
 .s0:    or      b
         ld      b,a                     ; B = the depth byte
-        ld      de,6891h                ; mate scores relative to this node
+        ld      de,MATED                ; mate scores relative to this node
         or      a
         sbc     hl,de
         add     hl,de
-        jr      nc,.s1
+        JRF      nc,.s1
         ld      a,(PLY)
         ld      e,a
         ld      d,0
         or      a
         sbc     hl,de
         jr      .s2
-.s1:    ld      de,9770h
+.s1:    ld      de,MATING
         or      a
         sbc     hl,de
         add     hl,de
-        jr      c,.s2
+        JRF      c,.s2
         ld      a,(PLY)
         add     a,l
         ld      l,a
@@ -492,10 +691,107 @@ TTSTO:  ld      b,a
         ld      c,0                     ; C = 1: the same position
         call    TTFIND
         jr      c,.same
+        IF FTT2
+        ld      a,(TTHB)
+        ld      d,a                     ; D = slot 0's first page, E = L there
+        ld      e,l
+        add     a,6
+        ld      h,a
+        call    TTDP
+        ld      a,(hl)
+        ex      de,hl
+        ELSE
+        IF FTTS
+        res     TTSL,l                  ; slot 0's depth byte
+        IF N48Y
+        set     7,l
+        ENDIF
+        ld      h,TTDPG
+        ELSE
         ld      a,(TTHB)                ; slot 0's depth byte (page B + 12)
         add     a,12
         ld      h,a
+        ENDIF
         ld      a,(hl)
+        ENDIF
+        IF FTT2
+        ld      e,a
+        xor     b
+        jp      m,.w                    ; the other age: slot 0
+        ld      a,e
+        and     1Fh
+        ld      e,a
+        ld      a,(DEPTH)
+        cp      e
+        jr      nc,.bump                ; not deeper there: slot 0, its entry to slot 1 first
+        call    TTS1
+        jr      .w
+        ASSERT  TTBUMP
+.bump:  ld      d,h                     ; plane by plane from slot 0 to slot 1 (D), the depth last
+        call    TTS1
+        ld      e,h                     ; E = slot 1's page, D = slot 0's
+        ld      a,6                     ; planes left
+.b1:    ex      af,af'
+        ld      h,d
+        ld      a,(hl)
+        ld      h,e
+        ld      (hl),a
+        inc     d
+        inc     e
+        ex      af,af'
+        cp      4                       ; the gap after the third plane
+        jr      nz,.b2
+        inc     d
+        inc     e
+.b2:    dec     a
+        jr      nz,.b1
+        dec     d                       ; the last planes, P + 6
+        dec     e
+        push    hl
+        ld      h,d
+        call    TTDP
+        ld      a,(hl)
+        ex      af,af'
+        pop     hl
+        push    hl
+        ld      h,e
+        call    TTDP
+        ex      af,af'
+        ld      (hl),a
+        pop     hl
+        ld      a,(TTHB)
+        ld      h,a
+        jr      .w
+.same:  inc     c
+.w:     ld      de,(ZK+2)
+        ld      (hl),e
+        inc     h
+        ld      (hl),d
+        inc     h
+        ld      a,c
+        or      a
+        ld      a,(TTMF)
+        jr      z,.mv
+        inc     a
+        jr      z,.keep                 ; the same position, no move: keep its move
+        dec     a
+.mv:    ld      (hl),a
+        inc     h
+        inc     h
+        ld      a,(TTMT)
+        ld      (hl),a
+        jr      .sc
+.keep:  inc     h
+        inc     h
+.sc:    inc     h
+        pop     de
+        ld      (hl),e
+        inc     h
+        ld      (hl),d
+        call    TTDP
+        ld      (hl),b
+        ret
+        ELSE
         xor     b
         jp      m,.w0                   ; the other age: slot 0
         ld      a,(hl)
@@ -508,14 +804,46 @@ TTSTO:  ld      b,a
         ELSE
         jr      nc,.w0                  ; not deeper there: slot 0
         ENDIF
+        IF FTTS
+        set     TTSL,l                  ; slot 1
+        jr      .w1
+        ELSE
         ld      a,(TTHB)                ; slot 1
         inc     a
         ld      h,a
         jr      .w
+        ENDIF
         IF TTBUMP
 ; (TTBUMP, LEO IV; CalcSim Chess C64's TSBMP) slot 0 (same age, not deeper) is replaced by another position: its
 ; seven planes move to slot 1 first (plane f of slot 1 is one page above slot 0's). An empty slot 0 of the same
 ; age is copied too, as CalcSim Chess C64 does. L = the bucket.
+        IF FTTS
+        IF N48Y
+.bump:  ld      h,TTBH + 3              ; both halves of a page, from the fourth page's lower one down
+        res     7,l
+.b1:    ld      a,(hl)
+        set     TTSL,l
+        ld      (hl),a
+        res     TTSL,l
+        ld      a,l
+        xor     80h
+        ld      l,a
+        jp      p,.b1
+        dec     h
+        ld      a,h
+        cp      TTBH
+        jr      nc,.b1
+        ELSE
+.bump:  ld      a,(hl)                  ; from the depth's plane down
+        set     TTSL,l
+        ld      (hl),a
+        res     TTSL,l
+        dec     h
+        ld      a,h
+        cp      TTBH
+        JRF      nc,.bump
+        ENDIF
+        ELSE
 .bump:  ld      a,(TTHB)
         ld      h,a
         ld      e,7
@@ -526,17 +854,24 @@ TTSTO:  ld      b,a
         dec     e
         jr      nz,.b1
         ENDIF
+        ENDIF
+        IF FTTS
+.w0:
+.w1:    ld      h,TTBH
+        IF N48Y
+        res     7,l
+        ENDIF
+        ELSE
 .w0:    ld      a,(TTHB)                ; slot 0
         ld      h,a
+        ENDIF
         jr      .w
 .same:  inc     c
 .w:     ld      de,(ZKR)                ; (ZK+2; MACH 2 TTFIND's copy)
         ld      (hl),e
-        inc     h
-        inc     h
+        TTNEXT
         ld      (hl),d
-        inc     h
-        inc     h
+        TTNEXT
         ld      a,c
         or      a
         jr      z,.mv
@@ -545,23 +880,19 @@ TTSTO:  ld      b,a
         jr      z,.keep                 ; the same position, no move: keep its move
 .mv:    ld      a,(TTMFR)
         ld      (hl),a
-        inc     h
-        inc     h
+        TTNEXT
         ld      a,(TTMTR)
         ld      (hl),a
-        jr      .sc
-.keep:  inc     h
-        inc     h
-.sc:    inc     h
-        inc     h
+        JRF      .sc
+.keep:  TTNEXT
+.sc:    TTSCOR
         pop     de
         ld      (hl),e
-        inc     h
-        inc     h
+        TTNEXT
         ld      (hl),d
-        inc     h
-        inc     h
+        TTNEXT
         ld      (hl),b
+        ENDIF
         RAMBACK                         ; (MACH 2: the engine's RAM back; H, L kept for the harness's check)
         TSTKOUT
 TTSTOX: ret                             ; (the test harness's table check stops here: H = the depth page)
@@ -621,7 +952,7 @@ TTSTAGE:
         inc     l
         ld      (hl),a
         inc     l
-        ld      (hl),0FFh
+        ld      (hl),0FFh - (FPKM != 0) ; (FPKM: 0FFh is PICKB's mark behind the last entry)
         inc     hl
         ld      (MVPUT),hl
         ld      (MVHI),hl
@@ -714,7 +1045,7 @@ TTDROP: ld      a,(PLY)
 ;------------------------------------------------------------------------------
 FINDMV: ld      a,l
         cp      e
-        jr      nz,.f1
+        JRF      nz,.f1
         ld      a,h
         cp      d
         jr      z,.no

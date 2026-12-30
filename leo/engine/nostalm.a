@@ -1,0 +1,61 @@
+; (FMT1 = 2) NSMT: NOSTAL's search for a mate in one (engine/nostal.a), in a place of its own. NOSTAL comes here when the
+; time ended before depth 2 was complete and LEO stands won. The root's moves are tried in the order of their list; the first that mates is
+; played. Without one it goes back to NOSTAL's own work. Clobbers what NOSTAL does, and TMPW. MIT, see LICENSE.
+NSMT	+mvw RIDX, RMLO
+NSM1	+mvw HLp, RIDX
+	ldy #2			; a move whose man cannot reach the other king from its square is passed over (so is a mate by a line laid open)
+	lda (HLp),y
+	and #7
+	bne NSM2		; (a promotion: tried)
+	tay
+	lda (HLp),y
+	tax
+	ldy BRD,x
+	lda KMSK,y
+	sta TMPW
+	lda STM
+	eor #8
+	asl
+	tax
+	ldy #1
+	lda (HLp),y
+	sec
+	sbc PLIST,x
+	eor #$80
+	tax
+	lda SATK,x
+	and TMPW
+	beq NSM3
+NSM2	jsr MAKE
+	jsr CHKME
+	cmp #1			; C: the other side is in check
+	bcc +
+	+mvw MVPUT, RMHI	; its replies are written behind the root list, which stays
+	jsr GENLG1
+	clc
+	lda MVHI
+	eor RMHI
+	bne +
+	lda MVHI+1
+	eor RMHI+1
+	bne +
+	sec			; no reply: mate
++	php
+	jsr UNMAKE
+	plp
+	bcc NSM3
+	jmp NST2
+NSM3	lda RIDX
+	clc
+	adc #4
+	sta RIDX
+	bcc +
+	inc RIDX+1
++	cmp RMHI
+	bne NSM1
+	lda RIDX+1
+	cmp RMHI+1
+	bne NSM1
+	+ldw HLp, RBEST
+	jmp NSBACK
+NSMTE

@@ -15,10 +15,12 @@
 ;     value added first: from Xaver, the project's Z80 engine.)
 ; A null move keeps UIX and so the sums. Records: UNDO's planes (vars.a). The pointers PT, PT2 and VD are free at every
 ; EVAL.
-NNH	= 8
 !ifndef NNM { NNM = 100 }	; the window's margin (2 .. 255)
 !ifndef NACC { !error "NACC: the page of the network's sums (the form sets it)" }
 !if NACC & $ff { !error "NACC must be a page" }
+!ifndef FN12 { FN12 = 0 }	; 1: 12 or 16 sums a view on the C64, the views turned by their own kings (nnet12.a), from NNASK on
+!if FN12 = 0 {
+!ifndef NNH { NNH = 8 }	; (the C128's map, mach/c128.a, has it already)
 ; the planes: sum k (0 to 7 White's view, 8 to 15 Black's) of record u at NACC + 256 (k / 6) + NNST (k mod 6) + u: six to
 ; a page, so that no load crosses one. Records 0 to NNTZ (zero page) stand, all in the planes but NNOW, whose sums are the
 ; operands. A record behind NNTZ has NNTZ's value; a record on the way gets its place in the planes and that value.
@@ -41,10 +43,17 @@ NNST	= 42			; records 0 .. MAXPLY + 1
 ; NNKL, NNKH: the network's last value by record, White's view
 !ifndef NNKL { NNKL = NNE4 + 1 }
 !ifndef NNKH { NNKH = NNKL + NNST }
+}
 !ifndef FEVD { FEVD = 0 }
+!ifndef FNBK { FNBK = 0 }	; 1: the network is not asked against a bare king without pawns
+!ifndef FNBC { FNBC = 0 }	; 1: with bishop and knight to the corner of the bishop's colour
+!if FNBK & (FEVD = 0) { !error "FNBK is written for FEVD's EVAL" }
 !if FEVD {
 ; FEVD (LEO after VIII, 24 Dec 2026): material and the network's last value in one sum for each side to move, from the cells of the score: one test of
 ; STM instead of two, and the biased high byte is stored once. White: score + value; Black: 0 - score - value; both + $8000. Leaves A = RV+1.
+; TEMPO (28 Dec 2026): a constant for the side to move, in centipawns (0 .. 255; 0: none, no bytes). It goes in before the window decides whether the
+; network is asked, on every path but the bare king's and the dead draw's. Adding it costs nothing for Black, whose value is subtracted from it.
+!ifndef TEMPO { TEMPO = 0 }
 !macro nnval .s {
 	ldx NNTZ		; the last record that stands
 	cpx UIX
@@ -54,15 +63,30 @@ NNST	= 42			; records 0 .. MAXPLY + 1
 +	lda STM
 	bne +
 	clc
+!if TEMPO {
+	lda .s
+	adc #TEMPO
+	sta RV
+	lda .s + 1
+	adc #0
+	tay
+	clc
+	lda RV
+	adc NNKL,x
+	sta RV
+	tya
+	adc NNKH,x
+} else {
 	lda .s
 	adc NNKL,x
 	sta RV
 	lda .s + 1
 	adc NNKH,x
+}
 	eor #$80
 	jmp ++
 +	sec
-	lda #0
+	lda #TEMPO
 	sbc .s
 	sta RV
 	lda #$80
@@ -76,6 +100,115 @@ NNST	= 42			; records 0 .. MAXPLY + 1
 	sbc NNKH,x
 ++	sta RV + 1
 }
+!if FNBK {
+; FNBK: against a bare king with no pawn on the board the value is material and the mop-up alone, whatever ENDG says: the network's
+; value, up to a few pawns, hid the mop-up's drive of the king to the edge (bishop and knight: 9 wins in 100 with it, 56 without).
+; NNTZ is left as it is: the sums of a later position are made from the last record that stands, as ever.
+!macro evbkv {
+EVBKV	lda SCORE
+	sta RV
+	lda SCORE + 1
+	sta RV + 1
+!if FNBC {
+	jsr EVBC
+} else {
+	jsr MUEV
+}
+	lda STM
+	bne +
+	lda RV + 1
+	eor #$80
+	sta RV + 1
+	rts
++	sec
+	lda #0
+	sbc RV
+	sta RV
+	lda #$80
+	sbc RV + 1
+	sta RV + 1
+	rts
+}
+!if FN12 = 0 { +evbkv }	; (FN12: nnhole12.a)
+}
+!if FNBC {
+!macro evbc2 {
+	lda TA
+	lsr
+	lsr
+	lsr
+	lsr
+	sta TD			; the weak king's rank
+	tya
+	lsr
+	lsr
+	lsr
+	lsr
+	sta TE
+	tya
+	eor TE
+	lsr			; C: the bishop stands on a light square (file + rank odd)
+	lda TD
+	bcs +
+	eor #7			; a dark one: the board mirrored
++	sta TE
+}
+!macro evbc3 {
+	lda TA
+	and #7
+	tay			; the weak king's file
+	sec
+	sbc TE
+	bcs +
+	eor #$ff
+	adc #1
++	asl
+	asl
+	asl
+	asl
+	sta TE
+	lda TL
+	bne +
+	jsr EPMUD
+	jmp MUEW
++	jsr EPMUD
+	jmp MUEB
+}
+; EVBC: the mop-up against a bare king; X = the strong side, 8 or 0. With one bishop and knights alone the first term is not the
+; weak king's distance from the centre but 16 for each step from the long diagonal of the other colour (7 in the bishop's corners):
+; at the edge alone there is no mate. The kings' distance counts as ever.
+EVBCM	jmp MUEV
+EVBC	lda EPCN + 6,x
+	ora EPCN + 7,x
+	bne EVBCM
+	lda EPCN + 2,x
+	beq EVBCM
+	ldy EPCN + 5,x
+	dey
+	bne EVBCM
+	txa
+	asl
+	tax			; its first slot, 16 or 0
+	stx TL
+	lda PLIST,x
+	sta TB			; its king
+	txa
+	eor #16
+	tay
+	lda PLIST,y
+	sta TA			; the weak king
+-	inx			; the bishop: there is one
+	ldy PLIST,x
+	bmi -
+	lda BRD,y
+	and #7
+	cmp #5
+	bne -
+!if FN12 { jmp EVBC2 } else {		; (FN12: in ranks and files no weight stands for, nnhole12.a)
+	+evbc2
+	+evbc3
+}
+}
 EVAL	ldx PHASE
 	cpx #3
 	bcs EVM
@@ -88,8 +221,36 @@ EVMU	lda SCORE		; an end-game root: the mop-up and the passed pawns as well
 	jsr PPEV1
 	+nnval RV
 	jmp EVMW
+!if FNBK {
+EVBK
+!if FNBC { ldx #8 }
+	lda EPCN + 2
+	ora EPCN + 5
+	ora EPCN + 6
+	ora EPCN + 7
+	beq +
+!if FNBC { ldx #0 }
+	lda EPCN + 10
+	ora EPCN + 13
+	ora EPCN + 14
+	ora EPCN + 15
+	bne EVMN
++	jmp EVBKV
+!if TEMPO {
+EVMUJ	jmp EVMU		; (too far for the branch below)
+}
+EVM	lda EPCN + 1
+	ora EPCN + 9
+	beq EVBK
+EVMN	bit ENDG
+} else {
 EVM	bit ENDG
+}
+!if TEMPO {
+	bmi EVMUJ
+} else {
 	bmi EVMU
+}
 	+nnval SCORE
 EVMW
 } else {
@@ -186,6 +347,7 @@ NNX
 	and #7
 	bne NNASK
 	rts
+!if FN12 { !source "engine/nnet12.a" } else {
 NNASK
 	ldx NNTZ		; (<= UIX)
 	cpx NNOW
@@ -578,7 +740,7 @@ NNKE	inx
 +
 NNSET	stx NNOW
 
-; the output: P = White's even sums and Black's odd ones, N = the others; five ramps of at most 50 pass no 255,
+; the output: P = White's even sums and Black's odd ones, N = the others; five ramps of at most 51 pass no 255,
 ; so each is five terms, three terms and one carry
 NO1	lda NNRAMP
 	clc
@@ -806,4 +968,5 @@ NNROOT	ldx UIX
 	+nnramp
 } else {
 !source "engine/nnw.a"		; the bias and the pages of the kinds' weights (engine/nnform.a places the rest)
+}
 }

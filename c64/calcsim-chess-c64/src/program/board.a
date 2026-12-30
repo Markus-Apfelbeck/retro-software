@@ -1,0 +1,438 @@
+; CalcSim Chess C64: the board in characters (FCHB). This block runs at $C400, where the sprite forms of the gliding pieces stood;
+; the marks' part is in program/uihi.a. Copyright 1976 Peter Jennings benlo.com (MicroChess); this program: MIT.
+;
+; The screen is the many-coloured character mode with the matrix at SCRM and the characters at $F800: $D021 white, $D022 orange, $D023
+; brown. The bitmap's 8,000 bytes are given back but for the 1,856 of the characters ($F800-$FF3F, 232 of them).
+; tools/gen_board.py draws and counts the characters. Their codes: a letter that is always there stands on its own screen code; the
+; letters needed at times (BDRESB has no bit for them) take the next of BDPLN places when PUTCH meets them, and DRAWSTAT and STATUS,
+; which blank the status row, give the places back. During a search nothing is loaded: depth, move and clocks use letters always there.
+; The interrupt draws the running clock (ICLK) through PUTCH: it takes the bars' branch only, which changes nothing but P0 and DCOL.
+!if FCROM = 0 { !error "FCHB reads the letters from the character ROM" }
+BDCHR	= $f800
+BDCOL	= $d800 - SCRM		; from a cell to its colour
+BDSAVE	= CMF			; the lent piece cells while the help is shown (216 bytes, where the trays' figurines were)
+!if BDHPN * 8 > $180 { !error "the lent characters exceed $6380-$64FF" }
+!set BDPART = 1
+!source "program/gfx/boards.a"
+
+; TXTADR: P0 = the cell of column DCOL, row DROW. Clobbers A, X.
+TXTADR	ldx DROW
+	lda ROWSL,x
+	clc
+	adc DCOL
+	sta P0
+	lda ROWSH,x
+	adc #0
+	sta P0+1
+	rts
+; ONBAR: C = 1 on the clocks' bars (rows 1 and 18, from the panel's first column on). Clobbers A.
+ONBAR	lda DCOL
+	cmp #PCOL
+	bcc +
+	lda DROW
+	cmp #PR_BCLK
+	beq +			; (C = 1)
+	cmp #PR_WCLK
+	beq +
+	clc
++	rts
+; BDADR: P1 = 8 * A, and A = its high byte (0-7) for an ORA with the characters' page
+BDADR	sta P1
+	lda #0
+	asl P1
+	rol
+	asl P1
+	rol
+	asl P1
+	rol
+	rts
+
+; PUTCH: screen code A (>= $80: figurine A & 7) at column DCOL, row DROW; DCOL one on
+PUTCH	tax
+	jsr ONBAR
+	bcs .bar
+	txa
+	bmi .fig
+	and #7			; always there?
+	tay
+	lda BITS,y
+	pha
+	txa
+	lsr
+	lsr
+	lsr
+	tay
+	pla
+	and BDRESB,y
+	bne .own
+	txa			; no: at one of the places already?
+	ldy BDN
+-	dey
+	bmi .new
+	cmp BDPC,y
+	bne -
+.place	tya
+	clc
+	adc BDBASE
+	bne .out		; (always)
+.new	ldy BDN			; the next place: its eight bytes from the ROM
+	cpy BDMAX
+	bcs .full
+	sta BDPC,y
+	inc BDN
+	tya
+	pha
+	clc
+	adc BDBASE
+	jsr BDADR
+	ora #>BDCHR
+	sta P0+1
+	lda P1
+	sta P0
+	txa
+	jsr BDADR
+	ora #>FONT
+	sta P1+1
+	ldy #7
+-	jsr CRD
+	sta (P0),y
+	dey
+	bpl -
+	pla
+	tay
+	bpl .place		; (always)
+.full	lda #$20		; (never: tools/gen_board.py counts every text)
+	bne .out
+.fig	and #7
+	clc
+	adc #BDFG
+	bne .out
+.bar	txa			; white on the bar
+	bmi +
+	ldy #13
+-	cmp BDREVC,y
+	beq ++
+	dey
+	bne -
+++	tya
+	clc
+	adc #BDRV
+	bne .out
++	lda #BDRV + 14		; (the king: no other man stands on the bar)
+	bne .out
+.own	txa
+.out	pha
+	jsr TXTADR
+	pla
+	ldy #0
+	sta (P0),y
+	inc DCOL
+	rts
+; CLRTXT: row DROW from DCOL, A characters, blank. DCOL stays.
+CLRTXT	tay
+	jsr ONBAR
+	lda #$20
+	bcc +
+	lda #BDRV + 12
++	pha
+	jsr TXTADR
+	pla
+-	dey
+	sta (P0),y
+	bne -
+FRAMER	rts			; (the frame's lines are part of its characters)
+
+; DRAWSQ: square X (0x88) from BRD; keeps X
+DRAWSQ	stx DSQ
+	txa
+	and #7
+	sta T0
+	asl
+	adc T0
+	adc #1
+	sta T1			; cell column
+	txa
+	lsr
+	lsr
+	lsr
+	lsr
+	sta T2			; rank
+	eor #7
+	sta T3
+	asl
+	adc T3
+	sta T3			; cell row
+	lda T0			; light square: (file + rank) odd
+	clc
+	adc T2
+	and #1
+	sta T4			; 1 light
+	lda BRD,x
+	beq +
+	and #7
+	tay
+	lda BRD,x
+	asl			; bit 3, black, to C
+	asl
+	asl
+	asl
+	asl
+	lda TYPEOF,y
+	rol			; 2 * type + black
+	adc #1			; (C = 0)
++	asl
+	ora T4
+	sta T0
+	asl
+	asl
+	asl
+	adc T0
+	sta T0			; 9 * (2 * man + light): the square's nine cells in BDSQ
+	lda #0			; the colour: black on white; on orange (8 more: four colours) white or black
+	ldy T4
+	bne ++
+	lda #8
+	ldy BRD,x
+	beq ++
+	cpy #8
+	bcs ++
+	lda #8 + PAPER
+++	sta T5
+	ldx T3
+	lda ROWSL,x
+	clc
+	adc T1
+	sta P0
+	sta P2
+	lda ROWSH,x
+	adc #0
+	sta P0+1
+	adc #>BDCOL
+	sta P2+1
+	ldx T0
+	ldy #0
+-	lda BDSQ,x
+	sta (P0),y
+	lda T5
+	sta (P2),y
+	inx
+	iny
+	cpy #3
+	bne +
+	ldy #40
++	cpy #43
+	bne +
+	ldy #80
++	cpy #83
+	bne -
+	ldx DSQ
+	jmp LMKSQ		; the brackets, if this square is marked (program/uihi.a)
+
+; CLRSCR: every cell blank, in black on white
+CLRSCR	ldx #0
+-	lda #$20
+	!for p, 0, 2 { sta SCRM + p * $100,x }
+	sta SCRM + $2e8,x
+	lda #INK
+	!for p, 0, 2 { sta SCRM + BDCOL + p * $100,x }
+	sta SCRM + BDCOL + $2e8,x
+	inx
+	bne -
+	rts
+
+; DRAWALL: the whole screen: the squares, the frame with its figures and letters, the panel
+DRAWALL	jsr CLRSCR
+	ldx #0
+-	txa
+	and #$88
+	bne +
+	jsr DRAWSQ
++	inx
+	cpx #$78
+	bne -
+	ldx #24			; columns 0 and 25
+-	lda ROWSL,x
+	sta P0
+	sta P2
+	lda ROWSH,x
+	sta P0+1
+	clc
+	adc #>BDCOL
+	sta P2+1
+	ldy #0
+	lda BDLEFT,x
+	sta (P0),y
+	lda #8 + PAPER
+	sta (P2),y
+	ldy #25
+	sta (P2),y
+	lda #BDRIGHT
+	cpx #24
+	bne +
+	lda #BDCORN
++	sta (P0),y
+	dex
+	bpl -
+	ldx #23			; row 24
+-	lda BDBOT,x
+	sta SCRM + 24 * 40 + 1,x
+	lda #8 + PAPER
+	sta SCRM + BDCOL + 24 * 40 + 1,x
+	dex
+	bpl -
+	ldx #PWID - 1		; the title; the status row's colour
+-	lda BDTITLE,x
+	sta SCRM + 40 * PR_TITLE + PCOL,x
+	lda #8 + PAPER
+	sta SCRM + BDCOL + 40 * PR_TITLE + PCOL,x
+	lda #BDBLUE
+	sta SCRM + BDCOL + 40 * PR_STAT + PCOL,x
+	lda #BDRV + 12		; the clocks' bars
+	sta SCRM + 40 * PR_BCLK + PCOL,x
+	sta SCRM + 40 * PR_WCLK + PCOL,x
+	dex
+	bpl -
+	jsr PANKEYS
+	jsr DRAWTRAYS
+	jsr DRAWLIST
+	jsr DRAWCLK
+	jsr DRAWMAT
+	jmp DRAWSTAT
+BDBLUE	= 6
+
+; DRAWTRAYS: the men each side has lost, as figurines: pieces in one row, pawns in the next. White's stand in outline.
+DRAWTRAYS
+	lda #1
+	jsr +
+	lda #0
++	sta TRSIDE
+	asl
+	asl
+	asl
+	sta TRS8
+	ldx #PR_BTRAY
+	lda #BDFG
+	ldy TRSIDE
+	bne +
+	ldx #PR_WTRAY
+	lda #BDTW
++	stx DROW
+	sta GB0
+	lda #PCOL
+	sta DCOL
+	lda #0
+	sta T2
+.trow	jsr TXTADR
+	ldy #PWID - 1
+	lda #$20
+-	sta (P0),y
+	dey
+	bpl -
+	ldy #1
+.type	ldx T2
+	lda TRORD,x
+	pha
+	tax
+	lda TYPEOF,x
+	clc
+	adc GB0
+	sta T0
+	pla
+	ora TRS8
+	tax
+	lda LOST,x
+	beq .next
+	tax
+	lda T0
+-	cpy #PWID		; (thirteen fit; more needs captured promoted pieces)
+	bcs .next
+	sta (P0),y
+	iny
+	dex
+	bne -
+.next	inc T2
+	ldx T2
+	cpx #4
+	bcc .type
+	bne +
+	inc DROW
+	bne .trow		; (always)
++	rts
+
+; HELPBG: columns 0 to 24 blank, black on white
+HELPBG	lda #0
+	sta DCOL
+	ldx #24
+-	stx DROW
+	jsr TXTADR
+	lda P0
+	sta P2
+	lda P0+1
+	clc
+	adc #>BDCOL
+	sta P2+1
+	ldy #24
+--	lda #$20
+	sta (P0),y
+	lda #INK
+	sta (P2),y
+	dey
+	bpl --
+	ldx DROW
+	dex
+	bpl -
+	rts
+BDBASE	!byte BDPL		; the first place, how many there are, how many are taken, and by which letters
+BDMAX	!byte BDPLN
+BDN	!byte 0
+BDPC	!fill BDHPN, 0
+
+; The visitor in check: the word "Check" in red in the status row, and the king's square in black corners. There are places for two
+; squares, so the king's square takes the place of the one the move came from; the one it arrived on keeps its blue corners.
+; Between moves only, never during a search. The word and the colours are in
+; program/uifr.a. LMKF (program/uihi.a) is the colour of LMF's corners: black (0) says "check".
+; CHKST: TURN's DRAWSTAT before the visitor's move (GENLEG's INCHK still stands). After moves taken back there is no last move:
+; the king's square is then both LMF and LMT.
+CHKST	jsr CHKOFF
+	lda INCHK
+	beq .cst
+	lda #INK
+	sta LMKF
+	lda STM			; the king stands first in its side's half of PLIST
+	asl
+	tay
+	ldx LMF
+	lda PLIST,y
+	sta LMF
+	ldy LMT
+	iny
+	bne +
+	sta LMT
+	tax			; (no last move: the king's square only)
++	jsr DRAWSQ
+	ldx LMF
+	jsr DRAWSQ
+.cst	jmp DRAWSTAT
+; The move list's columns: number 26-27 (from move 100 on 26-28), White 29-33, Black 35-39, the gaps blank.
+; LSTNO: LSTNUM, and the column behind the number is kept for a long move of White
+LSTNO	jsr LSTNUM
+	lda DCOL
+	sta LSTL
+	rts
+; LSTSAN: PLYOUT's SANTXT. A move of six characters starts one column earlier, in the gap before it. White's castling with check starts
+; where it always does and fills the gap behind it; from move 100 on every six of White does, and a six of Black then covers its sign
+LSTSAN	jsr SANTXT
+	lda SANP
+	cmp #6
+	bcc ++
+	lda DCOL
+	cmp #35
+	lda #34			; Black
+	bcs +
+	lda SANTMP
+	cmp #$30		; "0-0-0+"
+	beq ++
+LSTL	= * + 1
+	lda #0			; White: 28 or 29
++	sta DCOL
+++	rts

@@ -24,16 +24,16 @@
         ASSERT  NSUM = 32 || NSUM = 16
         ASSERT  MACH = 2 && FSTK && !FPST
         IFNDEF  NBA
-        DEFINE  NBA 1
+        DEFINE  NBA 1 + 3 * CPC
         ENDIF
         IFNDEF  NBB
-        DEFINE  NBB 3
+        DEFINE  NBB 3 + 2 * CPC
         ENDIF
         IFNDEF  FASTC
         DEFINE  FASTC 0                 ; 1: captures have a loop of their own (312 bytes)
         ENDIF
 TEMP    EQU     OVLA2 + 0E0h            ; 16 sums on the way
-WIN     EQU     0C0h
+WIN     EQU     HIGH @WIN
 MOVES   EQU     UNDO
 RF      EQU     MFROM - CASTL
 SLOT    EQU     2 * NSUM
@@ -41,7 +41,7 @@ NSLOTS  EQU     12 * (128 / SLOT)
 ROWS    EQU     ZB2 + 800h              ; 8 plies of 32 bytes, the value's ply always the last: +0 the kind (WHERE), then a byte for each man:
 LASTR   EQU     ROWS + 0E0h             ;   +4 L in White's view, +0Ch H, +14h L in Black's, +1Ch H
 SQL     EQU     INBUF                   ; by 0x88 square: 8 x rank + file; SQL + 80h: the same with the board upside down
-NSTRT   EQU     0F084h                  ; the sums of the empty board, a page apart
+NSTRT   EQU     @WIN + 3084h                  ; the sums of the empty board, a page apart
         IF NCACH                        ; (three bytes more for the code)
 STFROM  EQU     TEMP - 3                ; the low byte of the first ply's rows (WHERE)
 PARENT  EQU     TEMP - 2
@@ -378,7 +378,11 @@ NREFR:  ld      (TSPS),sp
         res     4,e
         inc     e
         inc     h
+        IF CPC
+        jp      p,.e                    ; (to 7FFFh)
+        ELSE
         jr      nz,.e
+        ENDIF
         ROWSOUT
         ld      de,BRD
 .sq:    ld      a,(de)
@@ -571,7 +575,7 @@ NETV.value:
         ENDIF
         VIEW    0                       ; White's (16-31 of 32)
         IF NCACH
-        NBANK   7
+        NBANK   NVBANK
         call    NCPUT
         ENDIF
 NVOUT:  ROWSOUT
@@ -759,6 +763,14 @@ CAPT:   ld      c,(hl)
         IF !NCACH
 STFROM: db      0                       ; the low byte of the first ply's rows (WHERE)
 PARENT: dw      0
+        ENDIF
+        IF CPC
+; SEGSW: the RAM configuration A (C0h: the first 64 KB; C4h-C7h: that bank at 4000h) to the gate array, whose port 7Fxxh needs B. Keeps all.
+@SEGSW: push    bc
+        ld      b,7Fh
+        out     (c),a
+        pop     bc
+        ret
         ENDIF
         IF LOW $ > 100h - 12
         ALIGN   256

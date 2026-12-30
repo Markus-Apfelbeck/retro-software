@@ -2,7 +2,7 @@
 """mkdisk.py: the program's disk as images: a raw 2D image, D88 (the emulator's form) and ImageDisk (for writing a real
 disk). The layouts are those of the T100 Tour's src/fdc/disk.ts in this repository (MIT): 40 x 2 tracks of 4,096 bytes in
 the raw file, 35 formatted cylinders, 16 records of 256 bytes MFM a track, cylinder 0 side 0 16 x 128 bytes FM.
-    mkdisk.py BUILDDIR LANGDIR VERSION OUTSTEM
+    mkdisk.py BUILDDIR LANGDIR VERSION OUTSTEM DAY     (DAY, YYYY-MM-DD: the ImageDisk file's date)
 """
 import os
 import struct
@@ -53,8 +53,8 @@ def d88(raw, name):
     return bytes(head + out)
 
 
-def imd(raw, comment):
-    out = bytearray(f'IMD 1.18: 20/12/2026 00:00:00\r\n{comment}\r\n'.encode('ascii') + b'\x1a')   # a fixed date
+def imd(raw, comment, day):
+    out = bytearray(f'IMD 1.18: {day[8:]}/{day[5:7]}/{day[:4]} 00:00:00\r\n{comment}\r\n'.encode('ascii') + b'\x1a')
     for c, h, size, secs in tracks(raw):
         out += bytes([2 if size == 128 else 5, c, h, 16, size >> 8]) + bytes(range(1, 17))
         for s in secs:
@@ -63,7 +63,7 @@ def imd(raw, comment):
 
 
 if __name__ == '__main__':
-    build, lang, version, stem = sys.argv[1:]
+    build, lang, version, stem, day = sys.argv[1:]
     rd = lambda *p: open(os.path.join(*p), 'rb').read()
     engine = bytes(0x100) + rd(build, 'engine.bin')
     assert len(engine) <= 4 * TRACK
@@ -73,7 +73,7 @@ if __name__ == '__main__':
     raw = raw_image(rd(build, 'boot.bin'), rd(build, 'stage.bin'), engine, rd(build, 'program.bin'),
                     [rd(lang, f'lang-{l}.bin') for l in ('en', 'de', 'ja')], label)
     for ext, data in (('raw', raw), ('d88.bin', d88(raw, 'CALCSIM CHESS')),
-                      ('imd', imd(raw, f'CalcSim Chess T100 {version}, Toshiba T100 and Pasopia PA7010'))):
+                      ('imd', imd(raw, f'CalcSim Chess T100 {version}, Toshiba T100 and Pasopia PA7010', day))):
         with open(f'{stem}.{ext}', 'wb') as f:
             f.write(data)
     print(f'{stem}: raw, d88.bin, imd')

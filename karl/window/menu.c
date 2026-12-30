@@ -4,6 +4,7 @@
  * Our own code, MIT licence.
  */
 #include "texts.h"
+#include "wide.h"
 #include "window.h"
 
 /* A row with depth 0 is an entry of the bar, one with depth 1 stands under it, and so on; a row without a command holds those that
@@ -83,13 +84,13 @@ static const Entry *fill(HMENU m, const Entry *e, const Entry *end)
     while (e < end && e->depth == depth) {
         const Entry *this = e++;
         if (this->text == LINE) {
-            AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+            wide_menu(m, MF_SEPARATOR, 0, NULL);
         } else if (this->command) {             /* only the numbered levels have a placeholder, for their number */
-            AppendMenuW(m, MF_STRING, (UINT)this->command, words(this->text, this->command - CM_SKILL));
+            wide_menu(m, MF_STRING, (UINT)this->command, words(this->text, this->command - CM_SKILL));
         } else {
             HMENU below = CreatePopupMenu();
             e = fill(below, e, end);
-            AppendMenuW(m, MF_POPUP, (UINT_PTR)below, words(this->text));
+            wide_menu(m, MF_POPUP, (UINT_PTR)below, words(this->text));
         }
     }
     return e;

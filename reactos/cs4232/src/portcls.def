@@ -1,0 +1,12 @@
+LIBRARY portcls.sys
+EXPORTS
+PcAddAdapterDevice@20
+PcDispatchIrp@8
+PcForwardIrpSynchronous@8
+PcInitializeAdapterDriver@12
+PcNewInterruptSync@20
+PcNewPort@8
+PcNewServiceGroup@8
+PcRegisterSubdevice@12
+PcNewDmaChannel@20
+PcRegisterPhysicalConnection@20

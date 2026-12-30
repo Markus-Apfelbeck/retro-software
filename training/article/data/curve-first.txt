@@ -1,0 +1,52 @@
+epoch 1 rate 0.001 training 0.082672 validation 0.071860 *
+epoch 2 rate 0.001 training 0.065589 validation 0.060316 *
+epoch 3 rate 0.001 training 0.056060 validation 0.052960 *
+epoch 4 rate 0.001 training 0.049562 validation 0.047666 *
+epoch 5 rate 0.001 training 0.044687 validation 0.043432 *
+epoch 6 rate 0.001 training 0.040614 validation 0.039667 *
+epoch 7 rate 0.001 training 0.037022 validation 0.036214 *
+epoch 8 rate 0.001 training 0.033755 validation 0.032974 *
+epoch 9 rate 0.001 training 0.030797 validation 0.030180 *
+epoch 10 rate 0.001 training 0.028221 validation 0.027687 *
+epoch 11 rate 0.001 training 0.026013 validation 0.025612 *
+epoch 12 rate 0.001 training 0.024196 validation 0.024031 *
+epoch 13 rate 0.001 training 0.022746 validation 0.022737 *
+epoch 14 rate 0.001 training 0.021535 validation 0.021629 *
+epoch 15 rate 0.001 training 0.020572 validation 0.020825 *
+epoch 16 rate 0.001 training 0.019772 validation 0.020138 *
+epoch 17 rate 0.001 training 0.019154 validation 0.019583 *
+epoch 18 rate 0.001 training 0.018638 validation 0.019132 *
+epoch 19 rate 0.001 training 0.018192 validation 0.018785 *
+epoch 20 rate 0.001 training 0.017834 validation 0.018469 *
+epoch 21 rate 0.001 training 0.017529 validation 0.018213 *
+epoch 22 rate 0.001 training 0.017266 validation 0.018085 *
+epoch 23 rate 0.001 training 0.017069 validation 0.017884 *
+epoch 24 rate 0.001 training 0.016862 validation 0.017771 *
+epoch 25 rate 0.001 training 0.016717 validation 0.017603 *
+epoch 26 rate 0.001 training 0.016560 validation 0.017515 *
+epoch 27 rate 0.001 training 0.016422 validation 0.017426 *
+epoch 28 rate 0.001 training 0.016298 validation 0.017372 *
+epoch 29 rate 0.001 training 0.016212 validation 0.017284 *
+epoch 30 rate 0.001 training 0.016106 validation 0.017328
+epoch 31 rate 0.001 training 0.016018 validation 0.017231 *
+epoch 32 rate 0.001 training 0.015941 validation 0.017205 *
+epoch 33 rate 0.001 training 0.015867 validation 0.017185 *
+epoch 34 rate 0.001 training 0.015812 validation 0.017188
+epoch 35 rate 0.001 training 0.015716 validation 0.017142 *
+epoch 36 rate 0.001 training 0.015681 validation 0.017179
+epoch 37 rate 0.001 training 0.015616 validation 0.017213
+epoch 38 rate 0.0003 training 0.015522 validation 0.017119 *
+epoch 39 rate 0.0003 training 0.015490 validation 0.017140
+epoch 40 rate 0.0003 training 0.015483 validation 0.017132
+epoch 41 rate 9e-05 training 0.015461 validation 0.017118 *
+epoch 42 rate 9e-05 training 0.015441 validation 0.017121
+epoch 43 rate 9e-05 training 0.015430 validation 0.017118
+epoch 44 rate 2.7e-05 training 0.015443 validation 0.017115 *
+epoch 45 rate 2.7e-05 training 0.015421 validation 0.017115
+epoch 46 rate 2.7e-05 training 0.015426 validation 0.017113 *
+epoch 47 rate 2.7e-05 training 0.015422 validation 0.017117
+epoch 48 rate 2.7e-05 training 0.015431 validation 0.017115
+epoch 49 rate 8.1e-06 training 0.015420 validation 0.017116
+epoch 50 rate 8.1e-06 training 0.015410 validation 0.017115
+epoch 51 rate 2.4e-06 training 0.015428 validation 0.017115
+epoch 52 rate 2.4e-06 training 0.015415 validation 0.017115

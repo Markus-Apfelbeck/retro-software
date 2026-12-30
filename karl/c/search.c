@@ -166,6 +166,14 @@ int stop, seldepth;
 static u64 node_limit;
 static int root_depth;
 static u32 root_raised;             /* the root move last searched to the end above alpha at the iteration's depth */
+#ifdef KARL_NET                     /* a switch of Karl's own; the build before the network keeps the tree of the search it started from */
+int search_proven_root = 1;
+#else
+int search_proven_root;
+#endif
+int search_rfp_threat_from = 1;
+int search_threats_unreduced;
+static u32 root_proven;             /* the one that beat alpha in its narrow search and is being searched again for its value */
 
 /* "Move now" from a GUI: the search does not read stdin while it thinks, so the app signals
  * the engine (SIGUSR1, uci.c) and the handler sets this; poll() turns it into a stop at its
@@ -1338,7 +1346,9 @@ static KARL_ALWAYS_INLINE int search_node(int alpha, int beta, int depth, int pl
          * value as from the list, fewer en-prise tests). The list is built later if a rule below
          * asks for it. */
         int i, lost = 0;
-        if (threats_known) {
+        if (depth < search_rfp_threat_from) {
+            /* cut on the evaluation alone */
+        } else if (threats_known) {
             for (i = 0; i < th.n; i++) {
                 int value = piece_value[KIND(SQUARES(B)[th.sq[i]])];
                 if (value > lost)
@@ -1527,14 +1537,22 @@ research:
                         r = 0;
                     if (new_depth - r < 1)
                         r = new_depth - 1 > 0 ? new_depth - 1 : 0;
+                    if (r && search_threats_unreduced && threatens(B, M_TO(m)))
+                        r = 0;
                 }
             }
             if (NODE_OPT.pvs) {
                 v = -search(-alpha - 1, -alpha, new_depth - r, ply + 1, verify, 1, checks);
                 if (v > alpha && r)
                     v = -search(-alpha - 1, -alpha, new_depth, ply + 1, verify, 1, checks);
-                if (v > alpha && v < beta)
+                if (v > alpha && v < beta) {
+                    int root = ply == 0 && depth >= root_depth && !stop;    /* a search that was cut off returns 0 and proves nothing */
+                    if (root)
+                        root_proven = m;
                     v = -search(-beta, -alpha, new_depth, ply + 1, verify, 1, checks);
+                    if (root && !stop)
+                        root_proven = 0;
+                }
             } else {
                 v = -search(-beta, -alpha, new_depth - r, ply + 1, verify, 1, checks);
                 if (v > alpha && r)
@@ -1707,7 +1725,7 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
     for (depth = 1; depth <= maxd; depth++) {
         int alpha = -INF, beta = INF, delta = 50;
         root_depth = depth;
-        root_raised = 0;
+        root_raised = root_proven = 0;
         seldepth = 0;
         if (OPT.aspiration && depth >= 4 && prev > -MATE_BOUND && prev < MATE_BOUND) {
             alpha = prev - delta;
@@ -1744,6 +1762,10 @@ void think(Board *b, const SearchLimits *lim, SearchResult *res)
          * The value printed and returned stays the finished iteration's.
          */
         if (stop && depth > 1) {
+            /* ProvenRoot: the narrow search of a later move, at the full depth, has already shown it to be better than every
+             * move before it; the stop only cut off the search for how much better. */
+            if (search_proven_root && root_proven)
+                root_raised = root_proven;
             if (OPT.partial_root && root_raised && root_raised != best)
                 best = root_raised, ponder = 0;     /* its reply is not known */
             break;

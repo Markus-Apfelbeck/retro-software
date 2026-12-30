@@ -30,6 +30,7 @@
 ; AKT - is piece B on square C + step? Jumps to AKYES if so; H = BRDH.
 ; Unrolled per step (immediate offset, no table pointer, no loop test): 10 Dec
 ; 2026, part of a pass that cut the depth-3 bench by 2.9 %.
+        DEFINE+ AKNEAR 0                ; 1: AKYES lies in reach of a JR (FJMP; from the second ray on)
 ; AKRAY step, mask (FRIN): the first piece from square C along step: B under the mask? Jumps to AKYES if so; H = BRDH.
         MACRO   AKRAY step, mask
         ld      l,c
@@ -39,7 +40,18 @@
         jr      z,1B
         and     mask
         cp      b
+        IF FTUN && MACH = 2 || AKNEAR
+        jr      z,AKYES
+        ELSE
         jp      z,AKYES
+        ENDIF
+        ENDM
+        MACRO   ATBYA                   ; A = the attacker's colour, inside ATTKD
+        IF FABT
+        ld      a,d
+        ELSE
+        ld      a,(ATBY)
+        ENDIF
         ENDM
         MACRO   AKT step
         ld      a,c
@@ -177,14 +189,22 @@ ATTOPP: ld      c,a
         ld      a,c
 ATTKD:  ld      c,a                     ; C = the square
         ld      h,BRDH
+        IF FCEL
+        ld      a,0
+.atby:
+        ELSE
         ld      a,(ATBY)
+        ENDIF
+        IF FABT
+        ld      d,a                     ; D = the colour from here on
+        ENDIF
         or      1                       ; the attacking pawn's code: colour + type 1
         ld      b,a                     ; B = attacking pawn
         and     8
         ld      a,c
         jr      z,.white
         add     a,0Fh                   ; black pawns attack downwards
-        jr      .pawn
+        JOFT    .pawn
 .white: sub     11h
 .pawn:  ld      l,a
         IF !F88
@@ -211,7 +231,7 @@ ATTKD:  ld      c,a                     ; C = the square
         jp      z,AKYES
 .knight:
         IF FATK
-        ld      a,(ATBY)                ; (FATK) no knight of that colour (EPCN): no knight steps
+        ATBYA                ; (FATK) no knight of that colour (EPCN): no knight steps
         or      EPCNL + 2
         ld      l,a
         ld      h,EPCNH
@@ -220,7 +240,7 @@ ATTKD:  ld      c,a                     ; C = the square
         or      a
         jr      z,.king
         ENDIF
-        ld      a,(ATBY)                ; knights: the eight steps, unrolled
+        ATBYA                ; knights: the eight steps, unrolled
         or      2
         ld      b,a
         AKT     21h
@@ -236,7 +256,7 @@ ATTKD:  ld      c,a                     ; C = the square
 ; (FAKK) The attacking king stands where its slot says (0 White's, 16 Black's; never taken): one look-up of the
 ; vector from the square to it in CHKQ's table ATK answers what the eight steps answered (a king step: bit 04h,
 ; PBITS). 101 T against 360 on the Z80.
-        ld      a,(ATBY)
+        ATBYA
         add     a,a
         ld      l,a
         ld      h,PLISTH
@@ -256,7 +276,7 @@ ATTKD:  ld      c,a                     ; C = the square
         jp      nz,AKYES
         ENDIF
         ELSE
-        ld      a,(ATBY)                ; the king
+        ATBYA                ; the king
         or      3
         ld      b,a
         AKT     01h
@@ -269,7 +289,7 @@ ATTKD:  ld      c,a                     ; C = the square
         AKT     0F1h
         ENDIF
         IF FATK
-        ld      a,(ATBY)                ; (FATK) no rook or queen of that colour: no orthogonal rays
+        ATBYA                ; (FATK) no rook or queen of that colour: no orthogonal rays
         or      EPCNL + 6
         ld      l,a
         ld      h,EPCNH
@@ -279,11 +299,12 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      h,BRDH
         jr      z,.diag
         ENDIF
-        ld      a,(ATBY)                ; rooks and queens: code AND 0Eh = colour + 6
+        ATBYA                ; rooks and queens: code AND 0Eh = colour + 6
         or      6
         ld      b,a
         IF FRIN
         AKRAY   01h, 0Eh                ; AND 0Eh merges rook (6) and queen (7) of the colour
+        DEFINE+ AKNEAR FJMP
         AKRAY   0FFh, 0Eh
         AKRAY   10h, 0Eh
         AKRAY   0F0h, 0Eh
@@ -311,7 +332,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ENDIF
 .diag:
         IF FATK
-        ld      a,(ATBY)                ; (FATK) no bishop or queen of that colour: no diagonal rays
+        ATBYA                ; (FATK) no bishop or queen of that colour: no diagonal rays
         or      EPCNL + 5
         ld      l,a
         ld      h,EPCNH
@@ -322,7 +343,7 @@ ATTKD:  ld      c,a                     ; C = the square
         ld      h,BRDH
         ret     z                       ; (A = 0, Z: not attacked)
         ENDIF
-        ld      a,(ATBY)                ; bishops and queens: code AND 0Dh = colour + 5
+        ATBYA                ; bishops and queens: code AND 0Dh = colour + 5
         or      5
         ld      b,a
         IF FRIN
@@ -489,7 +510,7 @@ THRT:   ld      a,(MTO)
         ENDR
         ld      a,e
         and     0Fh
-        jr      nz,.t0
+        JOFT    nz,.t0
         ret                             ; A = 0, Z: no threat
 .hit:   ld      l,a                     ; the mover's kind reaches the square in slot E
         ld      a,(de)
@@ -825,7 +846,7 @@ CHKQ:
         ld      l,a
         ld      a,(hl)
         and     b
-        jr      z,.disc                 ; no attack from 'to' on any line
+        JOFT    z,.disc                 ; no attack from 'to' on any line
         IF FCKR
         ld      h,DIRTH                 ; (B for a slider, below)
         ld      b,(hl)
@@ -889,7 +910,7 @@ CHKQ:
         ld      b,a
         ld      a,e
         and     0Eh
-        jr      .cmp
+        JOFT    .cmp
 .diag:  or      5
         ld      b,a
         ld      a,e
@@ -970,14 +991,18 @@ ILLEG:  ld      a,(STM)                 ; after MAKE: the opponent
         ld      l,a
         ld      a,(hl)
         or      a
-        jr      z,.walk
+        JRF      z,.walk
         ld      e,a                     ; the first piece on the line: a slider of its kind?
         IF FNXF
         ld      a,(STM)
         ELSE
         ld      a,(ATBY)
         ENDIF
+        IF FTUN && MACH = 2
+        jr      CHKQ.knd
+        ELSE
         jp      CHKQ.knd
+        ENDIF
         ELSE
         ld      a,(MFROM)
         sub     c
@@ -1094,7 +1119,7 @@ GEN:    ld      a,(STM)
 .next:  inc     c
         ld      a,c
         and     0Fh
-        jr      nz,.slot
+        JRF      nz,.slot
 GNONE:  ret                             ; (FTTOB) GTAB's handler for no piece: no moves
 
         IF FTT
@@ -1158,7 +1183,7 @@ SLIDE:  ld      h,BRDH
         or      a
         jr      nz,.hit
         call    ADDQ                    ; an empty square: a quiet move
-        jr      .ray
+        JRF      .ray
         IF FGNQ
         ASSERT  F88
 .hit:   jp      m,.end                  ; (off the board)
@@ -1172,7 +1197,7 @@ SLIDE:  ld      h,BRDH
         call    nz,ADD0
 .end:   inc     de
         dec     c
-        jr      nz,.dir
+        JRF      nz,.dir
 .lend:  ret
         ASSERT  (SLIDE.dir >> 8) == ((SLIDE.lend - 1) >> 8), "SLIDE's ray loop crosses a DRAM row (NOCROSS)"
 
@@ -1221,7 +1246,7 @@ STEP:   ld      h,BRDH
 .st2:   call    ADDQ
 .st3:   inc     de
         dec     c
-        jr      nz,.st1
+        JRF      nz,.st1
         ret
 
 ; GCAST: castling: the right, empty squares, the rook at home, the king not in
@@ -1357,12 +1382,12 @@ GPCAP:  ld      b,a
         ret     z
         call    PROMRK
         jr      z,GPPRO
-        jp      ADD0
+        JFIT    ADD0
 .ep:    ld      a,(EPSQ)
         cp      b
         ret     nz
         ld      a,80h                   ; flag 80h: en passant
-        jp      ADDMV
+        JFIT    ADDMV
 GPPRO:  ld      a,7                     ; queen first: a promotion's best guess searched first
         call    ADDMV
         ld      a,6
@@ -1370,7 +1395,7 @@ GPPRO:  ld      a,7                     ; queen first: a promotion's best guess 
         ld      a,5
         call    ADDMV
         ld      a,2
-        jp      ADDMV
+        JFIT    ADDMV
 ; PROMRK - Z if square B is on the side's promotion rank. Clobbers AF.
 PROMRK: ld      a,(STM)
         or      a
@@ -1398,14 +1423,24 @@ PROMRK: ld      a,(STM)
         IF FGNQ
         ASSERT  FHIST && (KIL1 >> 8) == (KIL2 >> 8)
 ADDQ:   jr      .kil                    ; (GEN: 18h, or 3Eh for a piece on no killer's square)
+        IF FCEL
+.hist:  ld      hl,0
+.hcur:
+        ELSE
 .hist:  ld      hl,(HCUR)               ; FHIST: not a killer: the history byte
+        ENDIF
         ld      a,l                     ; HIST[piece][to] (0-36h)
         or      b
         ld      l,a
         ld      a,(hl)
 .store: ld      hl,(MVPUT)
         ex      af,af'
+        IF FCEL
+        ld      a,0
+.gfrom:
+        ELSE
         ld      a,(GFROM)
+        ENDIF
         ld      (hl),a
         inc     l
         ld      (hl),b

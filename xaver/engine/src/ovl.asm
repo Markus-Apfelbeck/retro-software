@@ -44,8 +44,28 @@ SETEND: SETENDB                         ; (makemove.asm)
         ENDIF
         IF FNOV && FNET = 2
         MODULE  NX
-        NXPREP                          ; (xnetzx.asm)
+        NXPREP                          ; (xnetzx.asm, xnetzz.asm)
+        IF NZONES = 2
+        NXLMAN
+        NXUSUAL
+        IF FROW
+        NXWEP
+        ENDIF
+        ENDIF
         ENDMODULE
+        ENDIF
+        IF N48
+        MODULE  NX
+        X48P
+        IF N48M && !N48Z
+        X48T
+        ENDIF
+        ENDMODULE
+        ENDIF
+        IF FTUN && N48
+        IF !FNWH
+        NALPHAB                         ; (netev.asm)
+        ENDIF
         ENDIF
 OVLA1E:
         DISPLAY "FOVL 3400h: ", /D, OVLA1E - OVLA1S, " of 256 bytes"
@@ -67,8 +87,27 @@ OVLA2S:
         ENDIF
         IF FNOV && FNET = 2
         MODULE  NX
+        IF NZONES = 2
+        NXANEW                          ; (xnetzz.asm)
+        NXPRODT
+        ELSE
         NXREFR                          ; (xnetzx.asm)
+        ENDIF
         ENDMODULE
+        ENDIF
+        IF N48
+        MODULE  NX
+        X48V
+        IF N48Y
+        X48Q
+        ENDIF
+        ENDMODULE
+        ENDIF
+        IF N48M && !N48Z
+        NSAMEB                          ; (netev.asm)
+        ENDIF
+        IF FTUN && N48
+        NBETAB                          ; (netev.asm)
         ENDIF
 OVLA2E:
         DISPLAY "FOVL 3C00h: ", /D, OVLA2E - OVLA2S, " of 256 bytes"
@@ -81,12 +120,30 @@ OVLA2E:
 ; assembled with DISP at its run address, end to end from OVLU, and holds whole routines,
 ; so no instruction and no fall-through crosses a chunk.
 
+; (N48: ZB2's pages are the network's; the chunks travel behind INIT1's in the move stack.)
+        IF N48Z                         ; (in place from the tape on)
+OVF     EQU     OVLU
+OVFL    EQU     OVLU0E
+OVFC    EQU     N48B + 200h
+        ELSEIF N48
+OVF     EQU     N48B + 600h
+OVFL    EQU     N48B + 700h
+        IF N48M
+OVFC    EQU     N48B + 200h             ; (the API's cells lie at + 800h then)
+        ELSE
+OVFC    EQU     N48B + 800h
+        ENDIF
+        ELSE
+OVF     EQU     ZB2 + 0F00h
+OVFL    EQU     ZB2 + 600h
+OVFC    EQU     ZB2 + 500h
+        ENDIF
         MACRO   OVLCHUNK at, run        ; a chunk in the file at 'at', run from 'run'
         ORG     at
         DISP    run
         ENDM
 
-        OVLCHUNK ZB2 + 0F00h, OVLU      ; chunk U0, 256 bytes in the file
+        OVLCHUNK OVF, OVLU      ; chunk U0, 256 bytes in the file
 OVLU0S:
         IF MACH != 2
 PVWALK: PVWALKB
@@ -167,7 +224,7 @@ OVLU0E:
 OVL0FREE:                               ; (NCACH: ovn.asm)
         ASSERT  OVLU0E - OVLU0S <= 256, "ovl.asm: chunk U0 overflows its 256 bytes"
 
-        OVLCHUNK ZB2 + 600h, OVLU0E     ; chunk U1, the lower half of code 6's page
+        OVLCHUNK OVFL, OVLU0E     ; chunk U1, the lower half of code 6's page
 OVLU1S:
 ENG_STATE:
         ENGSTATEB
@@ -178,7 +235,13 @@ OVLU1E:
         ASSERT  OVLU1E <= OVLUE, "ovl.asm: the code overflows OVLU-OVLUE"
         IF FCKR && MACH != 2
 
+        IF N48Z
+        OVLCHUNK OVLU1E, OVLU1E
+        ELSEIF N48
+        OVLCHUNK OVFL + 80h, OVLU1E
+        ELSE
         OVLCHUNK ZB2 + 700h, OVLU1E     ; the lower half of code 7's page
+        ENDIF
 OVLU2S:
         CKSTB
 OVLU2E:
@@ -269,25 +332,30 @@ OVLU5E:
 ; VTINIT overwrites afterwards (it is called once, by INIT1).
 ;   Clobbers: BC, DE, HL.
 ;------------------------------------------------------------------------------
-        ORG     ZB2 + 500h
+        ORG     OVFC
 OVLCP:
-        IF !FNOV
+        IF !FNOV && !N48
         ld      hl,PSTPG1
         ld      de,PSTRD1
         ld      bc,512
         ldir
         ENDIF
-        ld      hl,ZB2 + 0F00h          ; U0
+        IF !N48Z
+        ld      hl,OVF                  ; U0
         ld      de,OVLU
         ld      bc,OVLU0E - OVLU0S
         ldir
         IF OVLU1E > OVLU1S
-        ld      hl,ZB2 + 600h           ; U1, after U0 (DE)
+        ld      hl,OVFL                 ; U1, after U0 (DE)
         ld      bc,OVLU1E - OVLU1S
         ldir
         ENDIF
         IF FCKR && MACH != 2
+        IF N48
+        ld      hl,OVFL + 80h
+        ELSE
         ld      hl,ZB2 + 700h
+        ENDIF
         ld      bc,OVLU2E - OVLU2S
         ldir
         ENDIF
@@ -311,6 +379,33 @@ OVLCP:
         ENDIF
         ENDIF
         ENDIF
+        ENDIF
+        IF N48 && N48M && !N48Z
+        ld      hl,N48FAT               ; more of the network's code
+        ld      de,N48F
+        ld      bc,N48FE - N48F
+        ldir
+        IF N48Y
+        IF FKBN
+        ld      hl,N48F2AT              ; (DE = N48FE)
+        ld      bc,N48F2E - N48FE
+        ldir
+        ld      hl,N48IAT
+        ld      de,N48I
+        ld      bc,N48IE - N48I
+        ldir
+        ENDIF
+        ENDIF
+        ENDIF
+        IF FNQM
+        ld      hl,N48B                 ; the network's cold code into the hidden rows of the screen
+        ld      de,HIDA
+        ld      bc,HIDAE - HIDA
+        ldir
+        ld      de,HIDB
+        ld      bc,HIDBE - HIDB
+        ldir
+        ENDIF
         IF FRTF
         ld      hl,RTD                  ; FRTF: the value pages VTINIT is about to write hold the plain set
         ld      b,32
@@ -324,4 +419,22 @@ OVLCP:
         ENDIF
         ret
 OVLCPE:
-        ASSERT  $ <= ZB2 + 580h
+        ASSERT  $ <= OVFC + 80h
+        IF FNQM
+HIDA    EQU     55C0h                   ; 64 bytes behind the beeper's frame work (FAST48), 34 behind the next record of the game
+HIDB    EQU     57DEh
+        ORG     N48B
+        DISP    HIDA
+        MODULE  NX
+        X48HID
+        ENDMODULE
+HIDAE:  ENT
+        ASSERT  HIDAE <= 5600h
+        DISP    HIDB
+        MODULE  NX
+        X48HID2
+        ENDMODULE
+HIDBE:  ENT
+        ASSERT  HIDBE <= 5800h && $ <= N48B + 80h
+        DISPLAY "N48 hidden rows: ", /D, HIDAE - HIDA, " of 64, ", /D, HIDBE - HIDB, " of 34 bytes"
+        ENDIF

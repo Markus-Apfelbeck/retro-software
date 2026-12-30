@@ -1,0 +1,89 @@
+; CalcSim Chess C64 - 2026.10. MicroChess: Copyright 1976 Peter Jennings benlo.com; this program: MIT.
+; The visitor plays the very move the program was already thinking about (FPHD; PONDER and PONHOOK, program/input.a). That
+; search goes on as the program's own and must not be disturbed, so up to 2026.9 the screen stayed as it was until the
+; reply: the visitor's man did not move for ten seconds and more. Now the move is on the board at once.
+;
+; The board array cannot be drawn at that moment: the search has its own moves on it. So the men that the move leaves on
+; its squares are noted while the board still stands at the search's root (PHNOTE), and are lent to DRAWSQ one by one (PHSHOW).
+; Every move is covered by the same eight squares, without asking its kind: from, to, the square beside "from" on the
+; file of "to" (a pawn taken en passant stood there), the two squares left and the one right of "to" (castling), and the last move's
+; two squares, whose brackets go. A square that did not change is drawn as it was.
+; Tray, move list and sound come with the reply, when the move is made in the game.
+PHN	= 8
+; PHNOTE: after MAKE of the expected reply PONMV, before the search. Clobbers A, X, Y.
+PHNOTE	lda PONMV
+	sta PHSQ
+	and #$70
+	sta PHSQ+2
+	lda PONMV+1
+	sta PHSQ+1
+	and #7
+	ora PHSQ+2
+	sta PHSQ+2
+	ldx PONMV+1
+	inx
+	stx PHSQ+3
+	dex
+	dex
+	stx PHSQ+4
+	dex
+	stx PHSQ+5
+	lda LMF
+	sta PHSQ+6
+	lda LMT
+	sta PHSQ+7
+	ldx #PHN - 1
+-	ldy PHSQ,x
+	tya
+	and #$88		; off the board, or no square ($FF)
+	bne +
+	lda BRD,y
+	sta PHMEN,x
++	dex
+	bpl -
+	rts
+; PHSHOW: from PONHOOK, at the RETURN of the expected reply, inside the search: the move on the board, the status row as in the
+; program's own think. BRD and STM are as before on return. Clobbers A, X, Y and the display's cells.
+PHSHOW	lda #$ff		; the brackets of the program's last move, and a "Check", are over
+	sta LMF
+	sta LMT
+	jsr CHKOFF
+	ldx #PHN - 1
+-	stx PHI
+	ldy PHSQ,x
+	tya
+	and #$88
+	bne +
+	lda BRD,y		; the search's man on that square is kept on the stack
+	pha
+	lda PHMEN,x
+	sta BRD,y
+	tya
+	tax
+	jsr DRAWSQ		; (keeps X)
+	pla
+	sta BRD,x
++	ldx PHI
+	dex
+	bpl -
+	inx			; (X = 0) the input line is off while the program thinks, as in TURN
+	stx INMASK
+	jsr CUROFF
+	lda STM			; "Thinking" and its keys: DRAWSTAT asks whose move it is
+	pha
+	lda COMPS
+	sta STM
+	jsr DRAWSTAT
+	pla
+	sta STM
+!if FPHC {
+	ldx #1			; (calcsim #5565) both clocks, so that ">" leaves the visitor's at once. By the interrupt's routine: the
+	jsr ICLK		; clocks' own pointers lie on the network's cells, and ICLK puts them back
+	ldx #0
+	jmp ICLK
+} else {
+	rts
+}
+PHSQ	!fill PHN, $ff		; the squares
+PHMEN	!fill PHN, 0		; the men on them after the move
+PHI	!byte 0

@@ -5,6 +5,15 @@ year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
 
 ## After 2026.1 (not released)
 
+- **A larger network, Karl I NN32** (`net/`): 32 sums a side in place of 16, trained on 600,000 games of Karl and its own earlier programs with Karl's own scores. It
+  costs about 8 % more clocks a node on the project's models of the Pentium Pro, and in every match it had that many nodes fewer. Against Stockfish 19 set to
+  2800, over 1,400 games on a modern computer, it scored 28.3 % where 2026.1 had 21.9 %: 6.4 points in a hundred more, 95 % interval 3.8 to 9.0. Against
+  2026.1 itself it scored 71.8 % of 8,000 games at 200,000 nodes a move for the older version; a match against its own earlier version overstates a gain. The opening lines had been chosen
+  as balanced, those of the first match with Stockfish 19 as the judge and those of the second by Karl itself. No figure is a rating. README, "The network", has all matches. `bench 9` has the signature e175aae1.
+- **A better move is kept when time runs out** (UCI option `ProvenRoot`, on). If the search has shown a move to be better than all before it and is stopped while it works out by how much,
+  that move is played. At 1,852,680 nodes a move the version with it scored 53.8 % of 2,000 games against the same version without it, 95 % interval 52.5 to 55.2 %.
+- **Bishop and knight against the bare king.** Karl drove the king to any edge, but the mate is possible only in the two corners of the bishop's colour. Against a perfect
+  defender it now mates from 398 of 400 won positions at 185,268 nodes a move, before from 29. One of the other two ended by the fifty-move rule, one in stalemate.
 - **An opening book from Karl's own searches** (`book/`, UCI option `OwnBook`). `book/grow.py` grows a tree from the starting position,
   each position searched by Karl itself; no other program's book, games or scores are used. The window has it on, the UCI program
   off. The book has 40,052 moves in 9,053 positions, none later than the eighth half-move.
@@ -12,10 +21,10 @@ year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
   began from the book's own positions after 4 and 5 half-moves, each played with both colours. By its rule, written down before the
   first game, it ended after 3,400 games: 50.2 % for the book, 95 % interval 49.0 to 51.4 %. No harm of 10 Elo or more was found, so the
   window starts with the book on. The score was looked at after every 200 games, which makes such a figure a little too high; it shows
-  no gain in strength.
+  no gain in strength. The book was grown and tested with the network of 2026.1, not yet with the larger one.
 - **Eight weaker opponents** (`uci/skill.c`, UCI option `Skill`; Level, Weaker Play). A weak Karl looks at each move only a few plies
-  deep and misjudges it by chance. In Karl's own games, 200 for each pair of neighbours, `Skill` 2 to 8 scored 83 to 90 % against the
-  one below (+279 to +392 Elo), and Karl at 20,000 nodes a move scored 92 % against `Skill` 8 (+424). These are differences among Karl's own
+  deep and misjudges it by chance. In Karl's own games, 200 for each pair of neighbours, `Skill` 2 to 8 scored 78 to 91 % against the
+  one below (+222 to +407 Elo), and Karl at 20,000 nodes a move scored 93 % against `Skill` 8 (+443). These are differences among Karl's own
   levels, not ratings. The menu counts the other way: 1 is a little weaker, 8 the weakest.
 - **German, French and Japanese** (`window/texts.def`; View, Language). The window starts in the language of Windows. Japanese needs a
   Windows that can show it. Moves have the language's own letters on the screen and English ones in files.

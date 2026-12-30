@@ -1,0 +1,232 @@
+; nnhole12.a (FN12): code of the 12-sum network (nnet12.a) that runs in ranks and files no weight stands for: a pawn has no first and no
+; last rank, and a view's own king is always on files e to h. nnform12.a places the pieces among the weights.
+!macro nnhole1 {		; 96 bytes: White's pawns, rank 1
+; castling: the king's row of arrival, the rook's added and the rook's old one taken off, is one row more, NNTMP
+NNCAS	lda U_TO,x
+	eor NNMK
+	+nnrow NNN
+	lda U_PC,x
+	eor #3 XOR 6		; the rook of the mover's colour
+	eor NNCX
+	tay
+	lda NNBH,y
+	sta NNPG
+	ldy U_TO,x		; from h to f or from a to d
+	iny
+	tya
+	and #4
+	bne +
+	dey
+	dey
+	dey
++	tya
+	eor NNMK
+	+nnrow NNC
+	lda U_FROM,x
+	adc #1
+	tay
+	lda U_TO,x
+	and #4
+	bne +
+	dey
+	dey
++	tya
+	eor NNMK
+	+nnrow NNT
+	jmp NNCAS2
+}
+!macro nnhole2 {		; 96 bytes: Black's pawns, rank 8
+NNRCS
+!for .i, 0, NNH - 1 {
+	+nnpair .i
+!if .i { iny } else { ldy #0 }
+	jsr NNCHN
+	sta NNP,x
+}
+	rts
+!if FPTB {
+; PSCLR: no structure known: 0 is the key of the board without pawns, which never asks
+PSCLR	lda #0
+	tax
+-	sta FPTB,x
+	sta FPTB+$100,x
+	inx
+	bne -
+	rts
+}
+}
+!macro nnhole3 {		; 48 bytes: the own king, rank 1, files a to d
+NNCAS2
+	ldy #NNH - 1
+-	lda (NNN),y
+	adc (NNT),y
+	sbc (NNC),y
+	adc #0
+	sta NNTMP,y
+	dey
+	bpl -
+	lda #<NNTMP
+	sta NNN
+	lda #>NNTMP
+	sta NNN + 1
+	jmp NNV3
+!if FPTB {
+; PSKA (FPTB): CALCSC's man on X, slot TC: a pawn goes into the pawns' key; slot 0, White's king, empties it first. Keeps X.
+PSKA	ldy TC
+	bne +
+	sty PKY
+	sty PKY+1
+	sty PKY+2
++	ldy BRD,x
+	tya
+	and #7
+	cmp #1
+	bne +
+	txa
+	cpy #9
+	bne ++
+	ora #8
+++	jmp PSKX
++	rts
+}
+}
+!macro nnhole4 {		; 48 bytes: the own king, rank 2
+!if FNBC {
+EVBC2	+evbc2
+	jmp EVBC3
+!if FPTB {
+; PSKX: the pawn on square A (Black's: + 8) into the key or out of it. The numbers are the hash key's own (ZTAB's second page).
+PSKX	tay
+	lda ZTAB+$100,y
+	eor PKY
+	sta PKY
+	lda ZTAB+$100+ZKST,y
+	eor PKY+1
+	sta PKY+1
+	lda ZTAB+$100+2*ZKST,y
+	eor PKY+2
+	sta PKY+2
+	rts
+}
+}
+}
+!macro nnhole5 {		; 48 bytes: the own king, rank 3
+!if FNBC {
+EVBC3	+evbc3
+!if FPTB {
+; PSKM's end: a promotion (no pawn arrives), and a pawn that is taken
+PSKTP	tya
+	jsr PSKX
+PSKT1	lda MCAP
+	beq +
+	and #6
+	bne +
+	lda MCAP
+	and #8
+	ora MCSQ
+	jmp PSKX
++	rts
+}
+}
+}
+!macro nnhole6 {		; 48 bytes: the own king, rank 4
+; NNTRN: A = the new NNCUR: the views' NNMK. Keeps X
+NNTRN	sta NNCUR
+	ldy #7
+	and #4
+	beq +
+	ldy #0
++	sty NNM0
+	ldy #$77
+	lda NNCUR
+	and #2
+	beq +
+	ldy #$70
++	sty NNM1
+	rts
+; NNOLD: A = a record's turns against NNCUR: A = the views that do not stand
+NNOLD	lsr			; bit 1 of A was the turn of Black's view, bit 2 White's; bits 0 and 3 stay as they are
+	sta NNT
+	rol
+	and #9
+	lsr NNT			; Black's view
+	bcc +
+	ora #8
++	lsr NNT			; White's
+	bcc +
+	ora #1
++	rts
+}
+!macro nnhole7 {		; rank 5
+; NNROOT: the root's sums from the board, record UIX (0). Once a search, after SETEND.
+NNROOT	ldx UIX
+	stx NNTZ
+	lda #0			; the change is taken against record NNTZ's value: at the root there is none yet
+	sta NNKL,x
+	sta NNKH,x
+	lda #9
+	sta NNHL,x
+	sta NNCUR		; (no turn: NNTRN makes the views' masks)
+	jmp NNASK		; the root's own value (RV is free)
+
+!if FPTB {
+; PSTS1 (FPTB): the scan's passers into the table: the key's bytes and the counts, then (PSTS2) the squares
+PSTS1	lda PCNB
+	asl
+	asl
+	asl
+	ora PCNW
+	tax
+	jsr PSTAT
+	lda PKY+1
+	sta (TA),y
+	iny
+	lda PKY+2
+	sta (TA),y
+	iny
+	txa
+	eor PKY
+	sta (TA),y
+	jmp PSTS2
+}
+}
+!macro nnhole8 {		; rank 6
+!if FNBK { +evbkv }
+!if FPTB {
+; PSTAT: TA = the structure's place in the table, Y = 0. Bits 0 to 5 of the key's first byte choose it, 8 bytes each: two bytes
+; of the key, the counts with the key's bits 6 and 7, up to five passers, the black ones first
+PSTAT	lda PKY
+	asl
+	asl
+	asl
+	sta TA
+	lda #>(FPTB / 2)
+	rol
+	sta TB
+	ldy #0
+	rts
+}
+}
+!macro nnhole9 {		; rank 7
+!if FTUNE { +mulzp }
+}
+!macro nnhole10 {		; rank 7
+!if FTUNE { +mulso }
+!if FPTB {
+PSTS2	ldx PCNB
+	beq +
+-	iny
+	lda PCLB-1,x
+	sta (TA),y
+	dex
+	bne -
++	ldx PCNW
+	beq +
+-	iny
+	lda PCLW-1,x
+	sta (TA),y
+	dex
+	bne -
++	jmp PPP4
+}
+}

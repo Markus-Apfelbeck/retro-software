@@ -1,0 +1,140 @@
+; blow.a (FBLOW, 28 Dec 2026): a move's time from the last 255 s of a clock level, in frames. SETMODE (program/inputc.a) shares the rest of the clock
+; over the moves to go in whole seconds and never gave a move less than one, so a long game in 5 min was lost on time. Here BKEEP seconds and a quarter of
+; a second for every move made are kept back, and the rest is shared out in frames, with no floor but two of them. The quarter: the side's clock (CLKS)
+; stands still while a move is made and drawn, .18 s a move against the clock of the match; the shares to come want a little more than their limit.
+; It stands beside the main code: SETMODE's own block at $0400 is full.
+;   In   LEVEL. Out: as BUDGET (R16, T4) from 256 s on; below that MODE is set and SETMODE's caller returned to. Clobbers A, X, Y.
+BKEEP	= 16
+; FBLOW 2: the old rule, floor and all, as long as more than BLAST seconds are left on the clock of the match; only then the frames. The reserve of FBLOW 1
+; left a search of one ply from about the hundredth move on, with 40 s still on the clock.
+BLAST	= 20
+!zone blow
+BLOW	jsr BUDGET
+	ldy T4			; (MULRATE's cell)
+	lda R16+1
+	bmi .none
+!if FRES {
+	ldx LEVEL
+	cpx #5
+	beq .long
+.short	lda R16+1
+}
+	bne .sec
+	lda NPLY+1		; the side's moves made: NPLY / 2 + MVOFS, 255 at most
+	lsr
+	lda NPLY
+	ror
+	clc
+	adc MVOFS
+	tax
+	lda MVOFS+1
+	adc #0
+	beq +
+	ldx #$ff
++	txa
+!if FBLOW = 2 {
+	lsr			; 3/16 s a move: what the side's clock has not counted
+	lsr
+	lsr
+	sta T5
+	lsr
+	adc T5
+	sta T5
+	lda R16
+	sec
+	sbc T5
+	bcc .none
+	cmp #BLAST
+!if FMTA {
+	bcc +
+	lda R16			; under 60 s the old rule gives a second. The look for a mate in one after a search that did not end depth 2 (engine/nostalm.a)
+	cmp #60			; takes .04 s in the mean (.65 s at most on 1,500 boards), which the limit does not know: FMTA frames less
+	bcs .sec
+	lda RATE
+	sbc #FMTA - 1		; (C = 0)
+	sta MODE
+	lda #0
+	sta MODE+1
+	pla			; past the rest of SETMODE
+	pla
+	rts
+} else {
+	bcs .sec		; time enough for the old rule and its floor of a second
+	bcc +
+}
+} else {
+	lsr
+	lsr
+	adc #BKEEP		; (the carry: one more at most)
+	sta T5
+	lda R16
+	sec
+	sbc T5
+	bcs +
+}
+.none	lda #0
++	jsr MULRATE
+	sty T4
+	lda MODE
+	sta R16
+	lda MODE+1
+	sta R16+1
+	jsr DIV16
+	lda R16+1
+	bne +
+	lda R16
+	cmp #2 * TMARG		; (THINK keeps no reserve for the stop back from a limit as short as that: half of it)
+	bcs +
+	lsr
+	ora #2
+	sta R16
++	lda R16
+	sta MODE
+	lda R16+1
+	sta MODE+1
+	pla			; past the rest of SETMODE
+	pla
+.sec	rts
+!if FRES {			; game in 60 min: FRES seconds are kept back, and no move gets less than a second and a quarter until BLAST seconds are left
+.long	lda R16+1
+	bne +
+	lda R16
+	cmp #BLAST + 32		; (32: what the side's clock has not counted by about move 170)
+!if FMTA {
+	bcs +
+	jmp .short
+} else {
+	bcc .short
+}
++	lda R16
+	sec
+	sbc #FRES
+	sta R16
+	bcs +
+	dec R16+1
+	bpl +
+	lda #0
+	sta R16
+	sta R16+1
++	jsr DIV16
+	lda R16+1		; 255 s a move at most
+	beq +
+	lda #$ff
+	sta R16
++	lda R16
+	cmp #2
+	bcs +
+	lda RATE		; 1.25 s in frames
+	lsr
+	lsr
+	clc
+	adc RATE
+	sta MODE
+	lda #0
+	sta MODE+1
+	beq ++
++	jsr MULRATE
+++	pla			; past the rest of SETMODE
+	pla
+	rts
+}

@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [willi, karl, simon, xaver, leo, franz, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, mz2500, coco3, next]
+        machine: [willi, karl, simon, xaver, leo, franz, altair, poly88, t100, ibm5100, micral-n, datapoint2200, msx, zx, ace, cpc, c64, c128, vc20, pet, nes, pc1500, mz2500, coco3, next]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,27 +48,32 @@ jobs:
         with:
           python-version: '3.13'
       - name: Pillow (msx, c64, c128, mz2500)
+        timeout-minutes: 10
         if: matrix.machine == 'msx' || matrix.machine == 'c64' || matrix.machine == 'c128' || matrix.machine == 'mz2500'
         run: python3 -m pip install --disable-pip-version-check 'pillow==11.1.0'
-      - name: sjasmplus 1.21.0 (msx, xaver, zx, t100, mz2500)
-        if: matrix.machine == 'msx' || matrix.machine == 'xaver' || matrix.machine == 'zx' || matrix.machine == 't100' || matrix.machine == 'mz2500'
+      - name: sjasmplus 1.21.0 (msx, xaver, zx, ace, cpc, t100, mz2500)
+        timeout-minutes: 10
+        if: matrix.machine == 'msx' || matrix.machine == 'xaver' || matrix.machine == 'zx' || matrix.machine == 'ace' || matrix.machine == 'cpc' || matrix.machine == 't100' || matrix.machine == 'mz2500'
         run: |
           git clone --quiet --depth 1 --recurse-submodules --shallow-submodules --branch v1.21.0 https://github.com/z00m128/sjasmplus.git "$RUNNER_TEMP/sjasmplus"
           make -C "$RUNNER_TEMP/sjasmplus" -j"$(nproc)" > /dev/null
           echo "$RUNNER_TEMP/sjasmplus" >> "$GITHUB_PATH"
       - name: ACME and c1541 (c64, vc20, pet)
+        timeout-minutes: 10
         if: matrix.machine == 'c64' || matrix.machine == 'vc20' || matrix.machine == 'pet'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme vice > /dev/null
           acme --version | head -1
       - name: ACME (leo, c128, nes)
+        timeout-minutes: 10
         if: matrix.machine == 'leo' || matrix.machine == 'c128' || matrix.machine == 'nes'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq acme > /dev/null
           acme --version | head -1
       - name: GNU binutils and gcc for m68k (willi)
+        timeout-minutes: 10
         if: matrix.machine == 'willi'
         run: |
           sudo apt-get update -qq
@@ -78,12 +83,14 @@ jobs:
           cargo --version
           echo WILLI_REQUIRE_M68K=1 >> "$GITHUB_ENV"
       - name: the 32-bit C library (karl, simon)
+        timeout-minutes: 10
         if: matrix.machine == 'karl' || matrix.machine == 'simon'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-multilib > /dev/null
           cc --version | head -1
       - name: the Windows cross compiler (karl)
+        timeout-minutes: 10
         if: matrix.machine == 'karl'
         run: |
           sudo apt-get install -y -qq gcc-mingw-w64-i686 > /dev/null
@@ -114,6 +121,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: GNU binutils and gcc for m68k
+        timeout-minutes: 10
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev gcc-m68k-linux-gnu binutils-m68k-linux-gnu > /dev/null
@@ -121,6 +129,41 @@ jobs:
           m68k-linux-gnu-gcc --version | head -1
       - name: build and compare
         run: AMIGA_REQUIRE_SAME=1 sh amiga/build.sh
+
+  # The Falcon's BUSTIME, in the same Debian 13 for the same reason.
+  falcon:
+    name: falcon
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: GNU binutils and gcc for m68k
+        timeout-minutes: 10
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 gcc-m68k-linux-gnu binutils-m68k-linux-gnu > /dev/null
+          m68k-linux-gnu-as --version | head -1
+          m68k-linux-gnu-gcc --version | head -1
+      - name: build and compare
+        run: FALCON_REQUIRE_SAME=1 sh falcon/build.sh
+
+  # The drivers for ReactOS, in the same Debian 13 for the same reason.
+  reactos:
+    name: reactos
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: mingw-w64 for i686
+        timeout-minutes: 10
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev gcc-mingw-w64-i686-win32 > /dev/null
+          i686-w64-mingw32-gcc-win32 --version | head -1
+      - name: build and compare
+        run: REACTOS_REQUIRE_SAME=1 sh reactos/build.sh
 
   # Karl's Windows program on a Windows of today, which still runs 32-bit programs: the signatures and the UCI dialogue.
   # Windows NT 4.0 itself is not tested here.
@@ -143,3 +186,46 @@ jobs:
         run: python -I -B karl/tests/check.py karl/build-win/karl.exe
       - name: UCI dialogue
         run: python -I -B karl/test_uci.py karl/build-win/karl.exe - karl/build/dialogue.txt -
+
+  # On which Windows does it run? Both programs try themselves and write a report (win32/report.h). The window is run twice: with the
+  # wide functions of the NT line, and as on Windows 95 and 98 with the narrow ones. A report is kept also when a step fails: its last line shows where.
+  karl-selftest:
+    name: self-test on ${{ matrix.windows }}
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.windows }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [windows-2022, windows-2025, windows-11-arm]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: karl
+          path: karl
+      - name: both programs
+        shell: pwsh
+        run: |
+          $bad = 0
+          mkdir reports | Out-Null
+          foreach ($way in 'wide', 'narrow') {
+            mkdir $way | Out-Null
+            Copy-Item karl/build-win/karl.exe, karl/build-window/cschess.exe $way
+            $arguments = if ($way -eq 'narrow') { '/selftest /narrow' } else { '/selftest' }
+            $p = Start-Process "$way/cschess.exe" $arguments -PassThru
+            if (-not $p.WaitForExit(300000)) { $p.Kill(); "${way}: not at its end after five minutes"; $bad = 1 }
+            elseif ($p.ExitCode -ne 0) { "${way}: exit code $($p.ExitCode)"; $bad = 1 }
+            Get-Process karl -ErrorAction SilentlyContinue | Stop-Process
+            foreach ($report in 'SELFTEST', 'KARLTEST') {
+              if (Test-Path "$way/$report.TXT") { Copy-Item "$way/$report.TXT" "reports/$way-$report.TXT"; "== $way $report"; Get-Content "$way/$report.TXT" }
+              else { "${way}: no $report.TXT"; $bad = 1 }
+            }
+          }
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-${{ matrix.windows }}
+          path: reports/
+          retention-days: 14

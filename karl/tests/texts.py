@@ -53,7 +53,7 @@ for language, text in zip(LANGUAGES, texts["M_LANGUAGE"]):
 
 # The font of a Japanese Windows NT 4.0 for windows is 12 dots high; its widest letters are 12 dots wide, and 6 is enough for the others.
 main = (here / "main.c").read_text()
-shown = "".join(a + b for a, b in re.findall(r"say\(status, (.*)\);|lstrc\w+W\(t, (.*)\);", main))
+shown = "".join(a + b for a, b in re.findall(r"say\(status, (.*)\);|wide_(?:copy|append)\(t, (.*)\);", main))
 status = {n for n in texts if n.replace("BLACK", "WHITE") in re.findall(r"\bT_(\w+)", shown)}
 for name in sorted(status):
     width = sum(12 if unicodedata.east_asian_width(c) in "WF" else 6 for c in texts[name][3].replace("<PLAYER>", "Karl"))

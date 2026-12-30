@@ -3,17 +3,23 @@
 # The names for the input's thread were found in the same DLLs as Service Pack 6a has them.
 kernel32.dll CloseHandle
 kernel32.dll CreateEventA
+kernel32.dll CreateFileA
 kernel32.dll CreateThread
 kernel32.dll DeleteCriticalSection
 kernel32.dll EnterCriticalSection
+kernel32.dll ExitProcess
+kernel32.dll FlushFileBuffers
 kernel32.dll FreeLibrary
+kernel32.dll GetACP
 kernel32.dll GetCurrentProcess
 kernel32.dll GetLastError
+kernel32.dll GetModuleFileNameA
 kernel32.dll GetModuleHandleA
 kernel32.dll GetProcAddress
 kernel32.dll GetProcessTimes
 kernel32.dll GetStdHandle
 kernel32.dll GetTickCount
+kernel32.dll GetVersion
 kernel32.dll InitializeCriticalSection
 kernel32.dll LeaveCriticalSection
 kernel32.dll LoadLibraryA
@@ -26,6 +32,7 @@ kernel32.dll TlsGetValue
 kernel32.dll VirtualProtect
 kernel32.dll VirtualQuery
 kernel32.dll WaitForSingleObject
+kernel32.dll WriteFile
 msvcrt.dll __getmainargs
 msvcrt.dll __initenv
 msvcrt.dll __p__commode
@@ -67,6 +74,7 @@ msvcrt.dll setvbuf
 msvcrt.dll signal
 msvcrt.dll sprintf
 msvcrt.dll sscanf
+msvcrt.dll strcat
 msvcrt.dll strchr
 msvcrt.dll strcmp
 msvcrt.dll strcpy
@@ -76,3 +84,4 @@ msvcrt.dll strncmp
 msvcrt.dll strstr
 msvcrt.dll strtok
 msvcrt.dll vfprintf
+msvcrt.dll vsprintf

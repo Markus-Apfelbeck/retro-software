@@ -1,5 +1,5 @@
 /*
- * net.h -- Karl's evaluation, a network of 16 sums (KARL_NET, on unless the build says NET=). Our own code, MIT licence.
+ * net.h -- Karl's evaluation, a network of 16, 24 or 32 sums (KARL_NET, on unless the build says NET=). Our own code, MIT licence.
  */
 #ifndef KARL_NET_H
 #define KARL_NET_H

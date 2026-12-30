@@ -20,12 +20,38 @@
 ;   - only the pages inside the program file (up to 3CFFh) can carry code.
 ;==============================================================================
 
+        MACRO   OVNTAB                  ; (VTINIT's list for FNOV)
+        DW      OVN1E - OVN1S, OVN1S, ZB2 + 0D00h, OVN2E - OVN2S, OVN2S, ZB2 + 0E80h, OVN3E - OVN3S, OVN3S, ZB2 + 100h
+        DW      OVN4E - OVN4S, OVN4S, ZB2 + 200h, OVN5E - OVN5S, OVN5S, ZB2 + 300h, OVN6E - OVN6S, OVN6S, ZB2 + 900h
+        DW      OVN7E - OVN7S, OVN7S, ZB2 + 0A00h
+        IF FNET = 2
+        DW      OVN8E - OVN8S, OVN8S, ZB2 + 0B00h, OVN9E - OVN9S, OVN9S, ZB2 + 800h, OVN10E - OVN10S, OVN10S, ZB2 + 880h
+        IF NCACH
+        DW      OVN11E - OVN11S, OVN11S, OVL0FREE, OVN12E - OVN12S, OVN12S, OVLCPE
+        IF NZONES = 2 && !FLATE
+        DW      OVN13E - OVN13S, OVN13S, CODEEND
+        ENDIF
+        ENDIF
+        ENDIF
+        ENDM
+        IF N48
+; The 48K's network has its rows in those pages, so there the chunks lie end to end in the move stack, which nothing uses before the first
+; search; the program loads them there.
+N48B    EQU     MVSTK
+        MACRO   I1CHUNK page
+        ORG     N48B + (page << 7)
+        ENDM
+        MACRO   I1END page
+        ASSERT  $ <= N48B + (page << 7) + 80h, "INIT1 chunk overflows its 128 bytes"
+        ENDM
+        ELSE
         MACRO   I1CHUNK page
         ORG     ZB2 + (page << 8) + 80h
         ENDM
         MACRO   I1END page
         ASSERT  $ <= ZB2 + (page << 8) + 100h, "INIT1 chunk overflows its upper half"
         ENDM
+        ENDIF
 
 ; ---- piece page 1: the order of the work ----
         I1CHUNK 1
@@ -59,7 +85,7 @@ INIT1:  call    DIRINI
         ld      bc,8
         ldir
         ENDIF
-        IF FCOLD
+        IF FCOLD && !N48Z               ; (N48Z: the tape puts it there)
         call    COLDCP                  ; the cold code to 4C00h, before ZINIT overwrites it
         ENDIF
         ld      a,1
@@ -138,7 +164,42 @@ CRTAB:  DB 00h, 0FDh, 04h, 0FCh, 07h, 0FEh      ; a1, e1, h1
 ; pages VT2H+code (ZB2's; ZINIT, which runs after, writes only their upper
 ; halves), kings 0 there too, and PHW gets the phase weights.
 ;------------------------------------------------------------------------------
-VTINIT: ld      hl,VT
+VTINIT:
+        IF N48
+        ld      hl,PHWT                 ; the phase weights, then XTAB from the 48 products between a clipped sum's ends (netfile48.py)
+        ld      de,PHW
+        ld      bc,8
+        ldir
+        IF N48M
+        ld      a,0C3h                  ; what never changes in the men's code (xnet48.asm REFV)
+        ld      (NX.RUNE1),a
+        ld      a,HIGH NX.RUNS
+        ld      (NX.RUNE1 + 2),a
+        ld      a,0C9h
+        ld      (NX.RUNE2),a
+        ENDIF
+        ld      hl,NX.XTAB
+        ld      b,NX.OFFSET + 1
+        xor     a
+.x1:    ld      (hl),a
+        inc     l
+        djnz    .x1
+        ld      de,XPROD
+        ld      b,47
+.x2:    ld      a,(de)
+        ld      (hl),a
+        inc     de
+        inc     l
+        djnz    .x2
+        ld      a,XTOP
+.x3:    ld      (hl),a
+        inc     l
+        jr      nz,.x3
+        ret
+XPROD:  XPRODS
+        ASSERT  $ - XPROD = 47
+        ELSE
+        ld      hl,VT
         ld      de,VT+1
         ld      bc,1000h-1
         ld      (hl),0
@@ -170,18 +231,37 @@ VTINIT: ld      hl,VT
         ex      af,af'
         dec     a
         jr      nz,.nv
+        IF FKBN && FSTL && NCACH
+        ld      hl,NC7X                 ; bank 7's parts (ncache.asm), a byte at a time: both banks lie at C000h
+.part:  call    .get
+        ret     z
+        ld      b,a
+        call    .get
+        ld      e,a
+        call    .get
+        ld      d,a
+.far:   call    .get
+        ld      (de),a
+        inc     de
+        djnz    .far
+        jr      .part
+.get:   ld      a,ZXRAM + NVBANK
+        SEGOUT
+        ld      c,(hl)
+        inc     hl
+        ld      a,ZXRAM
+        SEGOUT
+        ld      a,c
+        or      a
+        ENDIF
         ret
 ; how long, to where, from where
-OVNT:   DW      OVN1E - OVN1S, OVN1S, ZB2 + 0D00h, OVN2E - OVN2S, OVN2S, ZB2 + 0E80h, OVN3E - OVN3S, OVN3S, ZB2 + 100h
-        DW      OVN4E - OVN4S, OVN4S, ZB2 + 200h, OVN5E - OVN5S, OVN5S, ZB2 + 300h, OVN6E - OVN6S, OVN6S, ZB2 + 900h
-        DW      OVN7E - OVN7S, OVN7S, ZB2 + 0A00h
-        IF FNET = 2
-        DW      OVN8E - OVN8S, OVN8S, ZB2 + 0B00h, OVN9E - OVN9S, OVN9S, ZB2 + 800h, OVN10E - OVN10S, OVN10S, ZB2 + 880h
-        IF NCACH
-        DW      OVN11E - OVN11S, OVN11S, OVL0FREE, OVN12E - OVN12S, OVN12S, OVLCPE
-        ENDIF
-        ENDIF
+        IF NZONES = 1
+OVNT:   OVNTAB
 OVNN    EQU     ($ - OVNT) / 6
+        ELSE
+OVNN    EQU     13 - FLATE                    ; (the list is in ovn.asm)
+        ENDIF
         ELSE
         ld      a,VTH                   ; the middle-game set (or the only one)
         ld      hl,PSTIX
@@ -236,6 +316,7 @@ VTSET:  ld      (VTPB),a
         jr      nz,.code
         ret
         ENDIF
+        ENDIF
 
         I1END 2
 
@@ -245,6 +326,7 @@ VTSET:  ld      (VTPB),a
 ; PSQV: DE = material + PST value of piece A on square B, the owner's view.
 ; Kings give 0 (with FKEV their KPST value). (Used only to build the value tables.)
 ;------------------------------------------------------------------------------
+        IF !N48
 PSQV:   ld      d,a
         and     7
         IF !FKEV                        ; (FKEV: a king takes its KPST value through PSTIX's entry 3)
@@ -288,6 +370,7 @@ PSQV:   ld      d,a
 .king:  ld      de,0
         ret
         ENDIF
+        ENDIF
 
 ;------------------------------------------------------------------------------
 ; LMRINI: the late-move-reduction table (FLMR).
@@ -297,7 +380,13 @@ PSQV:   ld      d,a
 ; function of m with values 0-3; LMRTT holds, per row, the first m with a value of at least 1, 2 and 3 (32:
 ; never). Checked against the former 256-byte table (every entry equal).
 ;------------------------------------------------------------------------------
+        IF FTUN
+LMRTT:  FITLMR                          ; (fitted.asm; with N48Z row 7's place is row 0's, which nothing else reads: the page's last 32 bytes are the program's)
+        ELSEIF N48Z
+LMRTT:  DB 2, 5, 19,  32, 32, 32,  3, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 32,  2, 6, 24
+        ELSE
 LMRTT:  DB 32, 32, 32,  32, 32, 32,  3, 32, 32,  2, 18, 32,  2, 10, 32,  2, 7, 32,  2, 6, 24,  2, 5, 19
+        ENDIF
 ; LMRINI: build the late-move-reduction table LMRT from the thresholds LMRTT
 ; (the counts above).
 LMRINI: ld      hl,LMRT
@@ -330,7 +419,11 @@ LMRINI: ld      hl,LMRT
         inc     de
         inc     de
         ld      a,l
+        IF N48Z
+        cp      7 * 32
+        ELSE
         or      a
+        ENDIF
         jr      nz,.row                 ; 8 rows of 32: L wraps to 0 after the last
         ret
         I1END 3
@@ -407,6 +500,7 @@ PBITS:  DB 0, 01h, 02h, 04h, 0, 10h, 20h, 40h           ; -, P, N, K, -, B, R, Q
 ; ---- piece page 6: the PST index tables (32-byte blocks: L stays in one) ----
         I1CHUNK 6
         ALIGN 32
+        IF !N48
 PSTIX:  DB 0, 0, 0, 0                           ; -
         DB 00h, PSTH, LOW VALP, HIGH VALP       ; 1 pawn
         DB 08h, PSTH, LOW VALN, HIGH VALN       ; 2 knight
@@ -415,7 +509,9 @@ PSTIX:  DB 0, 0, 0, 0                           ; -
         DB 80h, PSTH, LOW VALB, HIGH VALB       ; 5 bishop
         DB 88h, PSTH, LOW VALR, HIGH VALR       ; 6 rook
         DB 00h, KPSTH, LOW VALQ, HIGH VALQ      ; 7 queen
+        ENDIF
         IF FTP
+        IF !N48
 ; FTP: the end-game set's index, as the 6510's PSTIX2: the pages of PST2 and KPST's upper half (tools/
 ; pstgen.py repacks it: king end game at 80h + sq, queen end game at 88h + sq), the values VALxE (the pawn's
 ; VALP shared); the king 0 (EVAL adds its end-game table)
@@ -428,6 +524,7 @@ PSTIX2: DB 0, 0, 0, 0                           ; -
         DB 80h, PST2H, LOW VALBE, HIGH VALBE    ; 5 bishop
         DB 88h, PST2H, LOW VALRE, HIGH VALRE    ; 6 rook
         DB 88h, KPSTH, LOW VALQE, HIGH VALQE    ; 7 queen
+        ENDIF
 ; PHWT: the phase weight by type (N, B 1, R 2, Q 4; pawn, king 0), the 6510's PHW; VTINIT copies it to PHW
 PHWT:   DB 0, 0, 1, 0, 0, 1, 2, 4
         ENDIF
@@ -440,6 +537,7 @@ PHWT:   DB 0, 0, 1, 0, 0, 1, 2, 4
 ;   runs; INIT1 copies them end to end before it jumps to ZINIT.
 ;   Clobbers: A, BC, DE, HL, flags.
 ;------------------------------------------------------------------------------
+        IF !N48Z
 COLDCP: ld      de,COLDRT
         ld      hl,COLDPG
 .c:     ld      a,(hl)
@@ -448,12 +546,24 @@ COLDCP: ld      de,COLDRT
         inc     hl
         push    hl
         ld      h,a
+        IF N48
+        ld      l,0                     ; (HL = the chunk: A x 80h, half pages)
+        srl     h
+        rr      l
+        set     7,h
+        ELSE
         ld      l,80h
+        ENDIF
         ld      bc,128
         ldir
         pop     hl
         jr      .c
+        IF N48
+COLDPG: DB      (HIGH N48B - 80h) * 2 + 7, (HIGH N48B - 80h) * 2 + 9, (HIGH N48B - 80h) * 2 + 10, (HIGH N48B - 80h) * 2 + 11, 0
+        ELSE
 COLDPG: DB      ZB2H + 7, ZB2H + 9, ZB2H + 10, ZB2H + 11, 0     ; (cold.asm's chunk pages, in chunk order)
+        ENDIF
+        ENDIF
         ENDIF
 
         IF FPPK

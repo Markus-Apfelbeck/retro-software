@@ -30,6 +30,36 @@
 ;
 ; [1] Albert L. Zobrist, "A New Hashing Method with Application for Game
 ;     Playing", Technical Report 88, University of Wisconsin, 1970.
+; FINIBEG n, FINIEND n: with FINI the code between them lies in the 48K's move stack, behind the start code (INIT1), and is
+; gone after the first search. Three pieces: ENG_INIT, SEGDIV, INITT.
+        MACRO   FINIBEG n
+        IF FINI
+FINIB   =       $
+        ORG     N48B + 600h + 60h * n
+        ENDIF
+        ENDM
+        MACRO   FINIEND n
+        IF FINI
+        ASSERT  $ <= N48B + 660h + 60h * n
+        ORG     FINIB
+        ENDIF
+        ENDM
+
+; RUNONCE at, RUNSEND end: with FONCE the code between them lies at `at`, below `end`: gaps of the pages that INIT1 turns into tables.
+; Only for code that runs once per load. What INIT1 returns to lies in a lower half (00h-7Fh): the upper ones become keys.
+        MACRO   RUNONCE at
+        IF FONCE
+ONCEB   =       $
+        ORG     at
+        ENDIF
+        ENDM
+        MACRO   RUNSEND end
+        IF FONCE
+        ASSERT  $ <= end, "start code: the gap is too small"
+        ORG     ONCEB
+        ENDIF
+        ENDM
+
         MACRO   ZT
         add     a,VTH
         ld      h,a
@@ -178,7 +208,9 @@ ZSIDE3  EQU     04Bh
 ; release, and never reaches it (TTOFF, keep page 2: gated); with ZXTT the table is on, the table's code runs, and
 ; the macro is empty. On the T100 (MACH 3) it is empty too: there are no segments.
         MACRO   SEGOUT
-        IF MACH = 2
+        IF CPC
+        call    SEGSW                   ; the CPC (xnetzx.asm). At every place the stack is one that no bank covers: the small one, or the program's
+        ELSEIF MACH = 2
         ld      (BANKSH),a              ; the 128K: port 7FFDh (A15, A1 low) with A = 50h + bank (A14 high for the
         out     (0FDh),a                ; +2A/+3, ROM 1, the normal screen); the shadow first, for the interrupt
         ELSE
@@ -315,6 +347,35 @@ PKSWL   DEFL    0
 .pk0:   ld      a,(INCHK)
         or      a
         jp      m,.in
+        IF FPKM
+        ASSERT  FPKA && FPK2
+        ld      de,(MVHI)               ; the mark: a score above every move's (0FEh at most) behind the last entry
+        inc     e
+        inc     e
+        inc     e
+        ld      a,0FFh
+        ld      (de),a
+        inc     l
+        inc     l
+        inc     l                       ; HL: the score byte of the first entry
+        ld      a,(hl)                  ; A = the best score so far
+        ld      c,a
+        ld      de,4
+.scan:
+        REPT    FPKM
+        add     hl,de
+        cp      (hl)
+        jr      c,.more                 ; strictly better (the first maximum wins), or the mark
+        ENDR
+        jp      .scan
+.first: ld      a,c                     ; the first is the best
+        or      a
+        jr      nz,.in
+        ld      a,(INCHK)               ; only 0-scored moves left: stop scanning
+        or      80h
+        ld      (INCHK),a
+        jr      .in
+        ELSE
         ld      a,(MVHI)                ; B = entries left = (MVHI - MVCUR) / 4
         sub     l                       ; (a node has fewer than 256)
         ld      b,a
@@ -365,10 +426,24 @@ PKSWL   DEFL    0
         ELSE
         jr      .swap
         ENDIF
+        ENDIF
 .end:   ld      a,(MVHI+1)
         cp      h
         jr      nz,.pk0
         jp      gone
+        IF FPKM
+.more:  ld      a,(hl)
+        inc     a
+        jr      z,.first
+.new:   dec     a
+        ld      (PKBEST),hl
+.scan2: add     hl,de
+        cp      (hl)
+        JRF      nc,.scan2
+        ld      a,(hl)
+        inc     a
+        jr      nz,.new
+        ELSE
 .more:
         IF FPKA
         ld      a,(hl)
@@ -387,6 +462,7 @@ PKSWL   DEFL    0
         ELSE
         djnz    .scan
         jr      .done
+        ENDIF
         ENDIF
 .swap:  ld      de,(PKBEST)
         dec     e
@@ -482,7 +558,7 @@ EVFT:   and     7                       ; EVF's second half: HL = 'from' on the 
         or      a
         ret     nz
         ld      b,d
-        jr      .t
+        JRF      .t
 .n:     ld      a,(STM)                 ; another piece: on the king's square
         add     a,a
         ld      l,a
@@ -677,6 +753,31 @@ ZINIT:  ld      hl,5AC3h
         ld      (ZK+2),a
         ld      a,0E7h
         ld      (ZK+3),a
+        IF FKEY1
+        ld      de,0                    ; as many draws as the four tables took, so that ZCE4 stays as it is; the first 768 are KT
+.byte:  call    ZRND
+        ld      l,a
+        IFDEF KTRAM
+        DEFINE KTFILL 1
+        ELSE
+        DEFINE KTFILL !N48Z             ; (N48Z: KT is the ROM's)
+        ENDIF
+        IF KTFILL
+        ld      a,d
+        cp      3
+        jr      nc,.next
+        add     a,HIGH KT
+        ld      h,a
+        ld      a,l
+        ld      l,e
+        ld      (hl),a
+        ENDIF
+.next:  inc     e
+        jr      nz,.byte
+        inc     d
+        bit     4,d
+        jr      z,.byte
+        ELSE
         ld      d,0                     ; D = q (the 6510 page), E = the index
 .page:  ld      e,0
 .byte:  call    ZRND
@@ -724,6 +825,7 @@ ZINIT:  ld      hl,5AC3h
         ld      a,d
         cp      16
         jr      nz,.page
+        ENDIF
 .zce:   call    ZRND                    ; ZCE: plane E >> 6, entry E AND 63
         ld      c,a
         ld      a,e
@@ -768,4 +870,21 @@ ENG_BOARD:
         pop     hl
         ld      bc,64 + POSLEN
         ret
+        ENDM
+
+; TTNEXT: H from a plane of a slot of the transposition table to the next one's (tt.asm)
+        MACRO   TTNEXT
+        inc     h
+        IF !FTTS
+        inc     h
+        ENDIF
+        ENDM
+; TTSCOR: the same from the move's second byte to the score
+        MACRO   TTSCOR
+        IF N48Y
+        ld      h,TTBH
+        set     7,l
+        ELSE
+        TTNEXT
+        ENDIF
         ENDM

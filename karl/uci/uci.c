@@ -64,6 +64,10 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "LazyEval", &search_options.lazy_eval },
 #endif
     { "PartialRoot", &search_options.partial_root },
+#ifdef KARL_NET         /* switches of Karl's own; the build before the network has the options of the engine it started from */
+    { "ProvenRoot", &search_proven_root },
+    { "ThreatsUnreduced", &search_threats_unreduced },
+#endif
     { "GatedVerify", &search_options.gated_verify },
     { "GradedThreats", &search_options.graded_threats },
     { "Razoring", &search_options.razoring },
@@ -118,6 +122,12 @@ int uci_set_option(const char *name, const char *value)
         skill = atoi(value) > 0 && atoi(value) <= SKILLS ? atoi(value) : 0;
         return 0;
     }
+#ifdef KARL_NET
+    if (strcmp(name, "RFPThreatFrom") == 0) {
+        search_rfp_threat_from = atoi(value) > 0 ? atoi(value) : 1;
+        return 0;
+    }
+#endif
     if (strcmp(name, "HashKB") == 0) {         /* the table in kilobytes: a machine below 1 MB */
         table_made(tt_init_kb(atol(value) >= 32 ? atol(value) : 32));
         return 0;
@@ -367,6 +377,9 @@ int uci_loop(void)
                    search_profile == KARL_PROFILE_FULL ? "full" : search_profile == KARL_PROFILE_LIGHT
                    ? "light" : "willi-I");
             printf("option name Skill type spin default 0 min 0 max %d\n", SKILLS);
+#ifdef KARL_NET
+            printf("option name RFPThreatFrom type spin default 1 min 1 max 7\n");
+#endif
             printf("option name Chance type spin default 0 min 0 max 2147483647\n");
             for (i = 0; option_table[i].name; i++)
                 printf("option name %s type check default %s\n", option_table[i].name,

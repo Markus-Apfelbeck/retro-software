@@ -1,0 +1,309 @@
+; nnet12.a (LEO on the C64, FN12): the small network with 12 sums a view (NNH 16: with 16), each view turned by its own king. It takes the place
+; of nnet.a from NNASK on; EVAL above it (material, the window, when the network is asked) stays nnet.a's.
+;
+; The turn: a view exchanges files a-d and e-h while its own king stands on files a to d. A record's sums stand for the turn
+; they were made with (NNHL); a view whose king has crossed since is made new from the board (NNRC).
+;
+; The arithmetic is modulo 255: ADC and SBC in a row, without SEC or CLC, add their carries at the low end, which is just that. A last
+; ADC #0 takes in the last carry and leaves C = 0. A weight w < 0 is stored as w + 255. A sum is exact as long as it stays
+; inside a range of 255 values around its middle, which the training holds it to.
+;
+; The sums lie in planes by record. Pair i, White's sum i and Black's 42 bytes behind it, begins at NNP(i): so one kernel makes
+; both views, X = the record or the record + 42. Its sums go straight into the planes of the next record.
+!source "nnw12.a"		; the network: ../net/netsrc12.py
+!if NNFORM = 0 { !error "FN12's tables are placed for the C64's match form (nnform.a)" }
+!if FZP3 = 0 { !error "NNTZ lies in zero page (FZP3)" }
+!ifndef NNH { NNH = 12 }	; 16: only with the board in characters, whose bitmap leaves room for the weights
+!ifndef NNG { NNG = 5 + (NNH > 12) }	; so many ramps in a row pass no 255 (netsrc12.py looks after it): 5 up to a top of 51, 6 up to 42
+NNST	= 42			; records 0 .. MAXPLY + 1
+NNO	= PT			; rows of the man leaving, arriving, taken (free at every EVAL)
+NNN	= PT2
+NNC	= VD
+; zero page $F0-$FB: free on the C64
+NNMK	= $f0			; the view in work: what its squares are EORed with ...
+NNCX	= $f1			; ... and its men: 0 or 8
+NNPL	= $f2			; 0 or 42
+NNPG	= $f3			; a man's first page
+NNRX	= $f4			; the record in work
+NNNEED	= $f5			; views to be made new: bit 0 White's, bit 3 Black's
+NNCUR	= $f6			; how the views are turned now: bit 2 White's, bit 1 Black's; set: as they are, clear: files exchanged
+NNM0	= $f7			; NNMK for White's view and Black's
+NNM1	= $f8
+NNSPF	= $f9			; the move's flags, if it is castling or a promotion
+NNT	= $fa			; (2) a rook's row; a count
+NNDL	= NNC
+NNDH	= NNC + 1
+; (nnform.a) NNHL by record: bits 1 and 2 the turns the sums were made with (NNCUR), bits 0 and 3 the views that do not stand (NNNEED), bit 7 NNKL is
+; the record's own value. NNTMP: 12 bytes. NNCH: the chain of the men's rows. NNP9, NNP11: pairs 9 and 10, pair 11
+!macro nnpair .i {
+!if .i < 9 { !set NNP = NACC + 256 * (.i DIV 3) + 84 * (.i % 3) } else { !if .i < 11 { !set NNP = NNP9 + 84 * (.i - 9) } else { !if .i = 11 { !set NNP = NNP11 } else { !if .i < 15 { !set NNP = NNP12 + 84 * (.i - 12) } else { !set NNP = NNP15 } } } }
+}
+; a row of NNRL: the man's first page in NNPG, his square in A as the view has it. C = 0 before and after
+!macro nnrow .p {
+	tay
+	lda NNRL,y
+	sta .p
+	lda NNRL + 8,y
+	adc NNPG
+	sta .p + 1
+}
+
+NNASK	ldx NNTZ		; (<= UIX)
+	cpx UIX
+	bne +
+	lda NNHL,x
+	bpl +
+	rts			; asked again: RV holds the value already
++	stx NNRX
+	lda PLIST + 16		; which way the views are turned now: bit 2 of White's king, bit 1 (from bit 2) of Black's; set: not turned
+	lsr
+	eor PLIST
+	and #2
+	eor PLIST
+	and #6
+	cmp NNCUR
+	beq +
+	jsr NNTRN		; (other than at the last question: the views' NNMK)
++	lda NNHL,x
+	and #$7f
+	eor NNCUR
+	beq +
+	jsr NNOLD
++	sta NNNEED
+	cpx UIX
+	beq +
+	jmp NNGO
++	jmp NNLAST
+NNSP	and #7
+	bne +
+	jmp NNCAS
++	sta NNT			; promotion: the new man arrives
+	lda U_PC,x
+	and #8
+	eor NNCX
+	ora NNT
+	tay
+	lda NNBH,y
+	sta NNPG
+	jmp NNV1
+; the sums of record X + 1 from those of record X and its move
+NNGO	lda U_FLAG,x
+	and #$47
+	sta NNSPF
+	lda NNM0
+	sta NNMK
+	lda #0
+	sta NNCX
+	sta NNPL
+	clc
+NNV	lda U_PC,x
+	eor NNCX
+	tay
+	lda NNBH,y
+	sta NNPG
+	lda U_FROM,x
+	eor NNMK
+	+nnrow NNO
+	lda NNSPF
+	beq NNV1
+	jmp NNSP
+NNV1	lda U_TO,x
+	eor NNMK
+	+nnrow NNN
+	lda U_CAP,x
+	beq NNV3
+	eor NNCX
+	tay
+	lda NNBH,y
+	sta NNPG
+	lda U_CSQ,x		; (en passant: not the square of arrival)
+	eor NNMK
+	+nnrow NNC
+	txa
+	adc NNPL
+	tax
+	jmp NNKC
+NNV3	txa
+	adc NNPL
+	tax
+NNKQ
+!for .i, 0, NNH - 1 {
+	+nnpair .i
+!if .i { iny } else { ldy #0 }
+	lda NNP,x
+	sbc (NNO),y
+	adc (NNN),y
+	adc #0
+	sta NNP + 1,x
+}
+NNVE	lda NNPL
+	bne NNVN
+	lda NNM1		; Black's view
+	sta NNMK
+	lda #8
+	sta NNCX
+	lda #42
+	sta NNPL
+	ldx NNRX
+	jmp NNV
+NNVN	inc NNRX
+	ldx NNRX
+	cpx UIX
+	bne +
+	jmp NNLAST
++
+	lda NNKL - 1,x		; a record on the way: its value is its parent's
+	sta NNKL,x
+	lda NNKH - 1,x
+	sta NNKH,x
+	lda NNNEED
+	ora NNCUR
+	sta NNHL,x
+	jmp NNGO
+NNKC
+!for .i, 0, NNH - 1 {
+	+nnpair .i
+!if .i { iny } else { ldy #0 }
+	lda NNP,x
+	sbc (NNO),y
+	sbc (NNC),y
+	adc (NNN),y
+	adc #0
+	sta NNP + 1,x
+}
+	jmp NNVE
+; the views in NNNEED from the board, record UIX
+NNLAST	lda NNNEED
+	beq NNOUT
+	lsr			; bit 0: White's view
+	bcc +
+	lda NNM0
+	ldx #0
+	ldy #0
+	jsr NNRC
++	lda NNNEED
+	and #8			; bit 3: Black's
+	beq NNOUT
+	lda NNM1
+	ldx #8
+	ldy #42
+	jsr NNRC
+; the output: P = White's even sums and Black's odd ones, N = the others; 12 ramps, NNG of them in a row pass no 255 (five up to a top of 51). In units of 2 cp.
+!macro nnsum .s {		; .s 0: the pairs' terms for White, 1: against. A, NNT = the total
+!for .j, 0, NNH - 1 {
+	+nnpair .j
+	ldy NNP + ((.j + .s) & 1) * 42,x
+!if (.j % NNG) = 0 { lda NNRAMP,y } else { adc NNRAMP,y }
+!if .j = NNG - 1 { sta NNC }
+!if (.j % NNG = NNG - 1) & (.j > NNG) & (.j < NNH - 1) {	; every further group but the last
+	adc NNC
+	sta NNC
+	bcc +
+	inc NNT
+	clc
++
+}
+}
+	adc NNC
+	bcc +
+	inc NNT
++
+}
+NNOUT	ldx UIX
+	lda #0
+	sta NNT
+	sta NNT + 1
+	clc
+	+nnsum 1
+	sta NNN
+	lda NNT
+	sta NNN + 1
+	lda #0
+	sta NNT
+	clc
+	+nnsum 0
+	sec
+	sbc NNN
+	tay
+	lda NNT
+	sbc NNN + 1
+	cpy #$80		; 2 cp a unit
+	rol
+	sta NNN + 1
+	tya
+	asl
+	sta NNN
+	ldy NNTZ		; RV holds the value of record NNTZ already: only the change is added
+	sec
+	sbc NNKL,y
+	sta NNDL
+	lda NNN + 1
+	sbc NNKH,y
+	sta NNDH
+	lda NNN
+	sta NNKL,x
+	lda NNN + 1
+	sta NNKH,x
+	stx NNTZ
+	lda NNCUR
+	ora #$80
+	sta NNHL,x
+	ldy STM
+	bne +
+	clc			; White to move: RV + correction
+	lda RV
+	adc NNDL
+	sta RV
+	lda RV+1
+	adc NNDH
+	sta RV+1
+	rts
++	sec
+	lda RV
+	sbc NNDL
+	sta RV
+	lda RV+1
+	sbc NNDH
+	sta RV+1
+	rts
+
+; one view of record UIX from the board: A, X, Y = its NNMK, NNCX, NNPL
+NNRC	sta NNMK
+	stx NNCX
+	sty NNPL
+	lda #31
+	sta NNT
+	ldx #31 * 3		; the men's rows into the chain's operands, the last ones of the 32 used
+-	ldy NNT
+	lda PLIST,y
+	bmi +
+	tay
+	lda BRD,y
+	eor NNCX
+	sta NNPG
+	tya
+	eor NNMK
+	tay
+	lda NNRL,y
+	sta NNCH + 1,x
+	lda NNRL + 8,y
+	ldy NNPG
+	clc
+	adc NNBH,y
+	sta NNCH + 2,x
+	dex
+	dex
+	dex
++	dec NNT
+	bpl -
+	txa			; X = 3 (free places) - 3
+	clc
+	adc #<NNCH + 3
+	sta NNCHJ + 1
+	lda UIX
+	clc
+	adc NNPL
+	tax
+	jmp NNRCS		; the twelve sums (in a free rank)
+NNCHN	lda NNBIAS,y		; C = 0 before and after
+NNCHJ	jmp NNCH

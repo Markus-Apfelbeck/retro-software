@@ -21,6 +21,8 @@ The networks that released programs play with are in this folder. All networks, 
 
 ## How to read the tables
 
+What the words mean, and what the figures can and cannot say, is told in [the article on small networks](../training/article/README.md).
+
 - **A lower error is not strength.** Eight networks of the Z80 with a lower error than the released one were not shown to be stronger in 8,000 games.
 - **Most networks never played.** 68 matches are listed on the pages. **17 of them are too short to say anything:** the 95 % interval holds 0 and is wider than 20 Elo. They are marked.
 - **The best of many looks better than it is.** One network of the eight had +23.7 Elo in the match that chose it, and +3.8 [-5.7, +13.4] on new lines.

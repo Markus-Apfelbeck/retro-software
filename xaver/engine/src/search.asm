@@ -67,7 +67,7 @@ SEARCH: call    NODEC
         ENDIF
         ld      a,(HMC)                 ; a repetition is a draw (HMC >= 4)
         cp      4
-        jr      c,.sr0
+        JRF      c,.sr0
         IF FF50
 ;  FF50: from the hundredth half-move without a capture or a pawn move the game is drawn, unless that move mated. Not
 ;  in check: a draw. In check: the node is searched; no legal move is a mate and scores as one, and every evasion but
@@ -101,7 +101,7 @@ SEARCH: call    NODEC
         ENDIF
 .sr0:
         ld      a,(PLY)
-        cp      MAXPLY
+        cp      SPLIM
         IF FZKP
         jr      nc,.evk
         ELSE
@@ -110,7 +110,7 @@ SEARCH: call    NODEC
         IF FMVG
         ld      a,(MVPUT+1)             ; FMVG: below MVSAFE the longest list fits (one page compare a node)
         cp      HIGH MVSAFE
-        jr      c,.mvok
+        JOFT    c,.mvok
         call    MVROOM
         IF FZKP
         jr      c,.evk
@@ -129,7 +129,7 @@ SEARCH: call    NODEC
         call    CHKQ
         ld      (INCHK),a
         or      a
-        jr      z,.sr1
+        JRF      z,.sr1
         IF FCXS
         call    CXSAFE                  ; FCXS: a check that loses the checker by exchange earns no ply
         jr      z,.sr1
@@ -149,7 +149,7 @@ SEARCH: call    NODEC
         ENDIF
         IF FRFP
 ;  FRFP: reverse futility at 1 <= DEPTH <= 3, not in check, BETA inside
-;  -6000..+6000: static eval - 100 x DEPTH >= BETA returns BETA. Before the
+;  between the mates' values: static eval - 100 x DEPTH >= BETA returns BETA. Before the
 ;  futility set-up (FUTON is left alone on a cut, as in CalcSim Chess C64).
         ld      a,(DEPTH)
         cp      4
@@ -162,31 +162,45 @@ SEARCH: call    NODEC
         ld      (.evc),hl
         ENDIF
         IF FEV1
-        ld      hl,(BETA)               ; BETA below 6891h (-6000) or from 9770h (+6000) up: no
-        ld      de,10000h - 6891h
+        ld      hl,(BETA)               ; BETA below MATED or from MATING up: no
+        ld      de,10000h - MATED
         add     hl,de
         jr      nc,.rf9
-        ld      de,10000h - (9770h - 6891h)
+        ld      de,10000h - (MATING - MATED)
         add     hl,de
         jr      c,.rf9
         ELSE
-        ld      hl,(BETA)               ; BETA >= 9770h (+6000): no
-        ld      de,10000h - 9770h
+        ld      hl,(BETA)               ; BETA >= MATING: no
+        ld      de,10000h - MATING
         add     hl,de
         jr      c,.rf9
-        ld      hl,(BETA)               ; BETA < 6891h (-6000): no
-        ld      de,10000h - 6891h
+        ld      hl,(BETA)               ; BETA < MATED: no
+        ld      de,10000h - MATED
         add     hl,de
         jr      nc,.rf9
         ENDIF
         IF FEV1
+        IF FTUN
+.evc    EQU     $ + 1
+        ld      hl,0                    ; HL = static eval (the operand is the cell)
+        ld      a,MARGR
+        call    MARGIN
+        ld      de,(BETA)
+        or      a
+        sbc     hl,de
+        ex      de,hl
+        ret     nc                      ; >= BETA: cut off
+        call    RAZOR                   ; (BETA between the mates' values stands for ALPHA's test: the two differ by one there)
+        ret     c
+        ELSE
         ld      a,(DEPTH)
         ld      b,a
-        ld      de,-100                 ; the margin, 100 a ply (the biased score cannot come near 0)
+        ld      de,-RFPM                ; the margin a ply (the biased score cannot come near 0)
 .evc    EQU     $ + 1
         ld      hl,0                    ; HL = static eval (the operand is the cell)
 .rf1:   add     hl,de
         djnz    .rf1
+        ENDIF
         ELSE
         call    EVALD                    ; HL = static eval
         ld      a,(DEPTH)
@@ -206,12 +220,14 @@ SEARCH: call    NODEC
         sbc     hl,de                   ; static - margin (below 0 biased: no)
         jr      c,.rf9
         ENDIF
+        IF !FTUN
         ld      de,(BETA)
         or      a
         sbc     hl,de
         jr      c,.rf9
         ld      hl,(BETA)               ; >= BETA: cut off
         ret
+        ENDIF
 .rf9:
         ENDIF
         IF FNULL
@@ -270,7 +286,11 @@ SEARCH: call    NODEC
         ENDIF
         ld      a,(INCHK)
         or      a
+        IF FTUN
+        jp      nz,.nm9
+        ELSE
         jr      nz,.nm9
+        ENDIF
         ld      a,(MFLAG)
         cp      0C0h
         jr      z,.nm9
@@ -295,6 +315,10 @@ SEARCH: call    NODEC
         call    nc,EVALN
         ELSE
         call    EVALN
+        ENDIF
+        IF NULE
+.swu2:  ld      de,-NULE
+        add     hl,de
         ENDIF
         ld      de,(BETA)
         or      a
@@ -346,10 +370,31 @@ SEARCH: call    NODEC
         ret     nc                      ; v >= BETA: cut off
 .nm9:
         ENDIF
+        IF FTUN
+        ld      a,(DEPTH)               ; futility at DEPTH 1 and 2, as below
+        cp      3
+        jr      nc,.sr1b
+        ld      a,(INCHK)
+        or      a
+        jr      nz,.sr1b
+        ld      hl,(.evc)               ; (at DEPTH 2 a null move's child was a quiescence node)
+        ld      a,MARGF
+        call    MARGIN
+        ld      a,(DEPTH)
+        rra
+        jr      c,.fv1
+        ld      (FUTXV2),hl
+        jr      .sr1b
+.fv1:   ld      (FUTXV1),hl
+        ELSE
         xor     a                       ; futility: one ply from the leaves,
         ld      (FUTON),a               ; quiet moves cannot lift a score
         ld      a,(DEPTH)               ; far below alpha
+        IF FTUN
+        dec     a
+        ELSE
         cp      1
+        ENDIF
         jr      nz,.sr1b
         ld      a,(INCHK)
         or      a
@@ -359,11 +404,12 @@ SEARCH: call    NODEC
         ELSE
         call    EVALD
         ENDIF
-        ld      de,150                  ; margin: 1.5 pawns
+.swf2:  ld      de,FUTM                 ; margin: 1.5 pawns
         add     hl,de
         ld      (FUTV),hl
         ld      a,1
         ld      (FUTON),a
+        ENDIF
 .sr1b:  call    SETKIL
         IF FSEEO
         ld      a,(PLY)                 ; FSEEO: no capture deferred yet
@@ -382,7 +428,7 @@ SEARCH: call    NODEC
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
         call    GENC
-        jr      SRGEN2
+        JRF      SRGEN2
         ELSE
         jr      SRGEN
         ENDIF
@@ -439,7 +485,7 @@ QS:
         call    ZKPUT
         ENDIF
         call    NOKILL
-        jp      SRGEN                   ; (QSTG is 0: every move)
+        JFIT    SRGEN                   ; (QSTG is 0: every move)
 QSN:
         ENDIF
         call    EVALQ                    ; stand pat
@@ -467,7 +513,7 @@ QSN:
         sub     e
         ld      a,h
         sbc     a,d
-        jr      nc,.qs2
+        JRF      nc,.qs2
         ex      de,hl
         ld      (ALPHA),hl              ; alpha = eval
 .qs2:
@@ -488,7 +534,7 @@ QSN:
         ld      hl,(MVPUT)
         ld      (MVCUR),hl
         call    GENC                    ; GEN's captures-only list, faster
-        jr      SRGEN2
+        JRF      SRGEN2
 SRGEN:  ld      hl,(MVPUT)
         ld      (MVCUR),hl
         call    GEN
@@ -500,8 +546,12 @@ SRLOOP:
         IF FPKX
         ld      hl,(MVCUR)
         IF FNXF
-        jr      SRLP1
+        JOFT    SRLP1
+        IF FCEL2
+SRNEXT: ld      hl,0                    ; (MVCUR stands here) NEXTMV inline
+        ELSE
 SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
+        ENDIF
         inc     l                       ; (an entry lies within a page)
         inc     l
         inc     l
@@ -523,11 +573,11 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         ASSERT  FTT && !FLMP
         ld      a,(INCHK)
         bit     6,a                     ; (FSOD)
-        jr      z,.sod
+        JOFT    z,.sod
         and     21h
         call    z,SEEOD                 ; FSEEO: a losing capture of the capture stage waits
         jp      z,SRNEXT
-        jr      SRMK
+        JRF      SRMK
 .sod:
         ELSE
         call    SEEOD                   ; FSEEO: a losing capture of the capture stage waits
@@ -603,11 +653,19 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         jp      z,SRNEXT                ; no direct check: pruned
 .lp9:   ld      a,(DEPTH)
         ENDIF
+        IF FTUN
+        cp      3
+        jr      nc,SRMK
+        ld      a,(INCHK)
+        rra
+        jr      c,SRMK
+        ELSE
         cp      1
         jr      nz,SRMK
         ld      a,(FUTON)
         or      a
         jr      z,SRMK
+        ENDIF
         ld      a,(LEGAL)
         or      a
         jr      z,SRMK
@@ -622,6 +680,9 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         ld      a,b
         cp      40h
         jr      nc,SRMK
+        IF FTUN
+        call    FUTX                    ; ... is pruned when ALPHA is not below the bound
+        ELSE
         ld      hl,(ALPHA)              ; ... is pruned when alpha >= FUTV
         ex      de,hl
         ld      hl,(FUTV)
@@ -629,14 +690,21 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         sub     l
         ld      a,d
         sbc     a,h
-        IF FQCK
+        ENDIF
+        IF FQCK && !FFUT
         jr      c,.fq9
         call    PMCHK                   ; FQCK: a futile quiet move that gives a direct check is made all the same
         jp      nc,SRNEXT
         jr      SRMK
 .fq9:
+        ELSEIF FFUT
+        jp      nc,FUTR                 ; ... and the plain moves behind it with it
+        ELSE
+        IF FFSK
+        jp      nc,FUTSK                ; the moves behind it are plain too, as a rule: all at once
         ELSE
         jp      nc,SRNEXT
+        ENDIF
         ENDIF
         IF FPMK
         inc     a                       ; FPMK: alpha at most 256 below the bound: the move may well not raise it
@@ -656,12 +724,15 @@ SRMK:
         ENDIF
         ld      a,(INCHK)               ; FEVF: in check, a move that cannot be legal is skipped unmade
         rra
-        jr      nc,.ev9
+        JRF      nc,.ev9
 .ev:
         ld      hl,(MVCUR)
         call    EVF
         jp      z,SRNEXT
 .ev9:
+        IF FASK
+        call    ASKB                    ; a quiet move whose child ends at once is not made
+        ENDIF
         ENDIF
         IF FUST
         UPUSH
@@ -672,7 +743,7 @@ SRMK:
         dec     a
         jr      nz,.mk0
         call    MAKE1
-        jr      .mk1
+        JRF      .mk1
 .mk0:   call    MAKE
 .mk1:
         ELSE
@@ -718,7 +789,7 @@ SRCALL:
         jr      c,.lm9
         ENDIF
         ld      a,(LEGAL)
-        cp      4
+.swl2:  cp      LMIN
         jr      c,.lm9
         ld      a,(INCHK)
         rra
@@ -734,8 +805,42 @@ SRCALL:
         inc     l
         inc     l
         ld      a,(hl)
-        cp      37h
+        cp      37h + 2 * FKLR          ; (FKLR: the killers, 37h and 38h, too)
         jr      nc,.lm9
+        IF FTUN
+        ld      a,(DEPTH)               ; R from the table
+        IF N48Z
+        cp      7                       ; (row 0: DEPTH 7 up)
+        JRF      c,.lm1
+        xor     a
+        ELSE
+        cp      8
+        jr      c,.lm1
+        ld      a,7
+        ENDIF
+.lm1:   rrca
+        rrca
+        rrca                            ; (d x 32: the row, mod 256)
+        ld      c,a
+        ld      a,(LEGAL)
+        cp      32
+        JRF      c,.lm2
+        ld      a,31
+.lm2:   or      c
+        ld      l,a
+        ld      h,LMRT >> 8
+        ld      a,(hl)
+        or      a
+        jr      z,.lm9
+        push    af
+        call    CHKQ                    ; the move gives check: no reduction
+        or      a
+        jr      nz,.lmn
+        call    THRT                    ; a threat of a winning capture: no reduction
+.lmn:   pop     hl                      ; H = R
+        jr      nz,.lm9
+        ld      a,h
+        ELSE
         call    CHKQ                    ; the move gives check: no reduction
         or      a
         jr      nz,.lm9
@@ -744,9 +849,15 @@ SRCALL:
         jr      nz,.lm9
         ENDIF
         ld      a,(DEPTH)               ; R from the table
+        IF N48Z
+        cp      7                       ; (row 0: DEPTH 7 up)
+        jr      c,.lm1
+        xor     a
+        ELSE
         cp      8
         jr      c,.lm1
         ld      a,7
+        ENDIF
 .lm1:   rrca
         rrca
         rrca                            ; (d x 32: the row, mod 256)
@@ -761,6 +872,7 @@ SRCALL:
         ld      a,(hl)
         or      a
         jr      z,.lm9
+        ENDIF
         ld      c,a                     ; at most DEPTH - 1
         ld      a,(DEPTH)
         dec     a
@@ -773,7 +885,7 @@ SRCALL:
         ld      l,a
         ld      h,LMRP >> 8
         ld      (hl),c
-        jr      .lm9
+        JRF      .lm9
 .lm0:   xor     a
         ld      (LMRNO),a
 .lm9:
@@ -799,7 +911,7 @@ SRCALL:
         ld      hl,(ALPHA)
         or      a
         sbc     hl,de
-        jr      nc,SRAFT                ; ALPHA >= the score: kept
+        JRF      nc,SRAFT                ; ALPHA >= the score: kept
         IF FABR
         ld      a,(ABORT)
         or      a
@@ -929,7 +1041,7 @@ PMHT2:  call    NODEC
         ret
 CH0NO:  xor     a
 CH0GO:    ld      (CH0F),a
-        jr      CHILD
+        JRF      CHILD
 CH0F:   DB      0                       ; the next DEPTH 0 child: not in check, its evaluation in CH0E, below its beta
 CH0E:   DW      0
         ENDIF
@@ -1201,7 +1313,11 @@ QSPRN:  ld      a,(INCHK)
         ld      d,1                     ; e.p.: the victim is a pawn
         jp      m,.qp1
         and     7
+        IF FTUN
+        jr      nz,SRQMK                 ; a promotion: searched
+        ELSE
         jp      nz,SRQMK                 ; a promotion: searched
+        ENDIF
         ld      h,BRDH
         ld      l,b
         ld      a,(hl)
@@ -1234,7 +1350,7 @@ QSPRN:  ld      a,(INCHK)
         ld      a,b
         sbc     a,h
         IF FQDC
-        jr      c,.qp2
+        JRF      c,.qp2
         ld      a,d                     ; FQDC: pruned, and so is the rest of the list when the victim is a pawn or a
         cp      3                       ; knight: the list is picked by falling victims, ALPHA only rises, and
         jp      c,SREND                 ; every promotion (60h and more) came before (a knight's captures: 4Fh at most)
@@ -1267,13 +1383,19 @@ QSPRN:  ld      a,(INCHK)
         ld      a,(hl)                  ; A = to
         call    ATTOPP
         IF FSEE
+        IF FTUN
+        jr      z,SRQMK                 ; (FSEE) not defended: searched
+        ELSE
         jp      z,SRQMK                 ; (FSEE) not defended: searched
+        ENDIF
         call    SEEX                    ; the exchange loses material: pruned
         jp      m,SRNEXT
         ELSE
         jp      nz,SRNEXT               ; defended: pruned
         ENDIF
+        IF !FTUN                        ; (it follows at once)
         jp      SRQMK
+        ENDIF
         ENDIF
         IF FQS
         IF FLMR
@@ -1298,7 +1420,7 @@ SRQMK:
         ld      hl,(MVCUR)
         jr      nz,.qm1
         call    MAKEQ
-        jr      .qm2
+        JRF      .qm2
         IF FEVK
 .qm1:   call    MAKE1
         ELSE
@@ -1426,7 +1548,11 @@ SRSKIP: ld      hl,(MVCUR)
         IF FNXF
         jp      SRNEXT
         ELSE
+        IF FCEL2
+SRNEXT: ld      hl,0                    ; (MVCUR stands here) NEXTMV inline
+        ELSE
 SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
+        ENDIF
         IF FPKX
         inc     l                       ; (an entry lies within a page)
         inc     l
@@ -1441,6 +1567,30 @@ SRNEXT: ld      hl,(MVCUR)              ; NEXTMV inline
         jp      SRLOOP
         ENDIF
         ENDIF
+        IF FFUT
+; FUTR: MVCUR is a plain move that the futility prunes. PICK took the best score, so all behind it score below a capture, and the test asks the node, not the
+; move: nothing but a promotion is searched any more (an en passant capture never stands here). Without one the list has ended; else on as before, move by move.
+FUTR:   ld      hl,(MVCUR)
+        ld      de,(MVHI)
+        IF FQCK
+        ld      a,(DEPTH)
+        dec     a
+        jp      z,FCHK                  ; the last ply: is one of them a check?
+        ENDIF
+.next:  inc     l                       ; (an entry lies within a page)
+        inc     l
+        ld      a,(hl)
+        and     87h
+        jp      nz,SRNEXT
+        inc     l
+        inc     hl
+        ld      a,l
+        cp      e
+        JRF      nz,.next
+        ld      a,h
+        cp      d
+        jr      nz,.next                ; (on into SREND)
+        ENDIF
 SREND:
         IF FSTG
 ;  FSTG: the capture stage is used up. The quiet stage, if owed, unless
@@ -1452,7 +1602,7 @@ SREND:
         IF FTT
         ld      a,(INCHK)               ; FTT: after the TT stage, the capture stage
         bit     5,a                     ; (without the table move)
-        jr      z,.c5
+        JRF      z,.c5
         and     41h
         ld      (INCHK),a
         ld      hl,(MVPUT)
@@ -1466,23 +1616,44 @@ SREND:
         ENDIF
         ld      a,(INCHK)
         bit     6,a
-        jr      z,.se0
+        JRF      z,.se0
         and     1
         ld      (INCHK),a               ; (PICK's bit 7 cleared: a fresh list)
-        IF FQCK < 2
+        IF FQCK < 2 || FFUT
+        IF FTUN
+        rra
+        jr      c,.sq                   ; in check
         ld      a,(DEPTH)
+        IF FQCK = 2
+        cp      2                       ; (FQCK: at DEPTH 1 they are generated, to be asked for a check)
+        jr      nz,.sq
+        ELSE
+        cp      3
+        jr      nc,.sq
+        ENDIF
+        ELSE
+        ld      a,(DEPTH)
+        IF FTUN
+        dec     a
+        ELSE
         cp      1
+        ENDIF
         jr      nz,.sq
         ld      a,(FUTON)
         or      a
         jr      z,.sq
+        ENDIF
         ld      a,(LEGAL)
         or      a
         jr      z,.sq
+        IF FTUN
+        call    FUTX
+        ELSE
         ld      hl,(ALPHA)
         ld      de,(FUTV)
         or      a
         sbc     hl,de
+        ENDIF
         jr      c,.sq                   ; ALPHA < FUTV: the quiet moves can matter
         ld      a,(STM)                 ; an own pawn on the 7th rank?
         ld      l,60h
@@ -1540,7 +1711,7 @@ SREND:
         jr      nz,.se4                 ; FQSC: a quiescence node returns ALPHA, but
         ld      a,(INCHK)               ; the evasion node (bit 4) without a legal
         and     10h                     ; move is mated (the 6510's SREND: QSPL =
-        jr      z,SRRET                 ; QSEVP, in check, LEGAL 0)
+        JRF      z,SRRET                 ; QSEVP, in check, LEGAL 0)
         ld      a,(LEGAL)
         or      a
         jr      nz,SRRET
@@ -1922,6 +2093,9 @@ ELAPS:  di
 ; THKSETB: THINK's set-up up to the one-move test, as a macro, so that FCOLD
 ; can assemble it in cold.asm (THKS) instead of here.
         MACRO   THKSETB
+        IF FNUM = 1
+        call    NUMTM
+        ENDIF
         IF FTT
         ld      hl,TTGEN                ; FTT: a new search generation (the age)
         inc     (hl)
@@ -1953,6 +2127,9 @@ ELAPS:  di
         ei
         ld      (TSTART),hl
         ld      hl,(MODE)
+        IF FPLY1
+        inc     h                       ; 256 ticks more until the first iteration has ended: a search cut shorter gives stalemates away.
+        ENDIF                           ; (Not without end: with many queens the first iteration alone can take minutes.)
         ld      (TLIMIT),hl
         IF FRTF
         call    RTSET                   ; FRTF: SETEND, then the tables for the root's pawn files
@@ -2035,7 +2212,9 @@ THINK:
         ld      (CDEP),a
 ID1:
         IF FPVS = 3
+        IF !FTUN || MACH != 2           ; (A = CDEP on both ways here; the 48K's tested files load it again)
         ld      a,(CDEP)
+        ENDIF
 ID1F:   ld      b,a                     ; FPVS: entered with A = 0 after a fail low: this iteration without the aspiration window
         ENDIF
         ld      hl,LOWB
@@ -2059,10 +2238,10 @@ ID1F:   ld      b,a                     ; FPVS: entered with A = 0 after a fail 
         cp      ASPD
         jr      c,ID1A
         ld      hl,(RSC)
-        ld      de,-ASPW
+.swa1:  ld      de,-ASPW
         add     hl,de
         ld      (RALPHA),hl             ; RSC - ASPW
-        ld      de,2 * ASPW
+.swa2:  ld      de,2 * ASPW
         add     hl,de
         ld      (RBETA),hl              ; RSC + ASPW
         ld      a,1
@@ -2116,6 +2295,9 @@ ID2:
         ld      (PLY),a
         ld      hl,(RMHI)
         ld      (MVPUT),hl
+        IF FPVS = 3 && (MACH = 1 || MACH = 2)      ; (the MSX's and the T100's tested files have the two apart without it)
+        nop                             ; (keeps IDRET's low byte apart from SRCRET's and SRQRET's: QS tells the callers by it)
+        ENDIF
         call    SEARCH
 IDRET:                                  ; (FQSC: the root, see QS)
         call    NEGHL
@@ -2149,7 +2331,11 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      a,(hl)
         ld      (hl),1
         or      a
+        IF FTUN
+        jr      z,ID2                   ; above RALPHA in the window of 1: again with the whole one
+        ELSE
         jp      z,ID2                   ; above RALPHA in the window of 1: again with the whole one
+        ENDIF
         ld      hl,(RIDX)               ; a new best root move
         ld      (RBI),hl
         xor     a                       ; FASP: the lower edge passed: no fail low any more
@@ -2174,7 +2360,11 @@ IDRET:                                  ; (FQSC: the root, see QS)
         jr      c,.id3
         ld      hl,HIGHB
         ld      (RBETA),hl
+        IF FTUN
+        jr      ID2
+        ELSE
         jp      ID2
+        ENDIF
         ENDIF
 .id3:
         IF FPVS = 3
@@ -2218,17 +2408,21 @@ IDRET:                                  ; (FQSC: the root, see QS)
         call    RFRONT                  ; the best first next time
         ld      hl,(RMLO)
         call    SETBST
+        IF FPLY1
+        ld      hl,(MODE)               ; from here on the move's own limit
+        ld      (TLIMIT),hl
+        ENDIF
         ld      hl,(RALPHA)
         ld      (RSC),hl
         ld      a,(CDEP)
         ld      (RDEP),a
         call    APIIT                   ; (the API: result block, PV, callback)
-        ld      de,9770h                ; a mate found (|score| >= 6000): stop
+        ld      de,MATING               ; a mate found: stop
         or      a
         sbc     hl,de
         ret     nc
         ld      hl,(RSC)
-        ld      de,6891h
+        ld      de,MATED
         or      a
         sbc     hl,de
         ret     c
@@ -2249,6 +2443,37 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ld      a,(ATHFL)
         and     4
         jr      z,.sf9
+        IF FSHR
+        ld      hl,(APREV)              ; FSHR: the share goes by how long the best move has stood: once SHB, longer SHC 64ths of the limit
+        ld      de,(RBEST)
+        or      a
+        sbc     hl,de
+        jr      nz,.new
+.shn:   ld      a,SHB
+        ld      hl,.shn + 1
+        ld      (hl),SHC                ; for the next depth
+        ld      hl,(RSC)
+        ld      de,30
+        add     hl,de
+        ld      de,(APSC)
+        or      a
+        sbc     hl,de                   ; CY: the value fell by more than 30: the whole limit
+        ld      de,(ASOFT)
+        jr      c,.new                  ; ... and the count starts again
+        ld      hl,0                    ; HL = DE x A / 64, bit by bit from the lowest
+        ld      b,6
+.sh1:   rra
+        jr      nc,.sh2
+        add     hl,de
+.sh2:   srl     h
+        rr      l
+        djnz    .sh1
+        jr      .shr
+.new:   ld      a,SHB
+        ld      (.shn + 1),a
+        ld      hl,(ASOFT)
+.shr:
+        ELSE
         ld      hl,(RSC)                ; stable score: RSC + 30 >= APSC
         ld      de,30                   ; (unsigned on the biased scores,
         add     hl,de                   ; the carry dropped, as the 6510)
@@ -2282,7 +2507,9 @@ IDRET:                                  ; (FQSC: the root, see QS)
         ENDIF
         srl     h                       ; stable: half of it
         rr      l
-.sf1:   push    hl                      ; HL = this iteration's limit
+.sf1:
+        ENDIF
+        push    hl                      ; HL = this iteration's limit
         ld      hl,(RBEST)
         ld      (APREV),hl
         ld      hl,(RSC)
@@ -2343,7 +2570,7 @@ SETBST: ld      de,RBEST
 ; iteration: the root list becomes the current list and the search's own
 ; selection (PICK, the best remaining entry to the front; NEXTMV) runs through
 ; it to the end.
-        IF !FGAP
+        IF !FGAP && !FFUT
 RSORT:  RSORTB
         ENDIF
 ; RFRONT - the move entry at RBI to RMLO, the ones before it one place down (the best move first)
@@ -2573,3 +2800,62 @@ THV:    ld      b,a
 .no:    xor     a
         ret
         ENDIF
+
+        IF FTUN && MACH = 2
+        NCALLM                          ; (netev.asm)
+        ENDIF
+
+        MACRO   RAZORB
+; RAZOR: in a null window at DEPTH 2 and 3, the value with its margin still below BETA: the node's quiescence. CY: its value, HL = ALPHA, lies below BETA and
+; is the node's. The stand pat is the value EVALD gave; the quiescence counts as a node of its own. An abort inside comes back as ALPHA (SRABT).
+RAZOR:  ld      a,(DEPTH)
+        cp      2
+        ccf
+        ret     nc                      ; DEPTH 1
+        push    af
+        call    NULLW
+        jr      nz,.not
+        ld      hl,(SRMSK.evc)
+        ld      a,MARGZ
+        call    MARGIN                  ; (NC: a margin above 0)
+        ld      bc,(BETA)
+        sbc     hl,bc
+        jr      nc,.not
+        ld      hl,(MVPUT)
+        push    hl
+        xor     a
+        ld      (DEPTH),a
+RAZORN: call    NODEC                   ; (the proof's harness sees the node here)
+        ld      de,(SRMSK.evc)
+        call    QSN.qs1
+        pop     de
+        ld      (MVPUT),de
+        xor     a
+        ld      (INCHK),a               ; (PICK's bit)
+        pop     af
+        ld      (DEPTH),a
+        ld      de,(BETA)
+        or      a
+        sbc     hl,de
+        add     hl,de                   ; (CY as before: the value is ALPHA or BETA)
+        ret     c
+        jp      TTPRB                   ; the node goes on: its table move again, and no move that raised ALPHA (the quiescence left its own there)
+.not:   pop     af
+        or      a
+        ret
+        ENDM
+        MACRO   FUTXB
+; FUTX: CY: ALPHA lies below the futility's bound of the node's DEPTH, 1 or 2: a quiet move can matter. The bounds are the operands: below a node of DEPTH 2
+; that is not in check no other one of DEPTH 2 sets one, for only a check makes a child as deep. Clobbers A, DE, HL.
+FUTX:   ld      a,(DEPTH)
+        rra
+FUTXV1  EQU     $ + 1
+        ld      de,0
+        jr      c,.at1
+FUTXV2  EQU     $ + 1
+        ld      de,0
+.at1:   ld      hl,(ALPHA)
+        or      a
+        sbc     hl,de
+        ret
+        ENDM

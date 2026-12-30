@@ -4,75 +4,71 @@
  * Our own code, MIT licence.
  */
 #include <windows.h>
-#include <commdlg.h>
 #include "window.h"
 #include "texts.h"
+#include "wide.h"
 
 /* One pair of the dialogue's filter, a text and a pattern, each with its zero; returns the place behind it. */
 static WCHAR *pair(WCHAR *to, const WCHAR *what, const WCHAR *pattern)
 {
-    lstrcpyW(to, what);
+    wide_copy(to, what);
     to += lstrlenW(to) + 1;
-    lstrcpyW(to, pattern);
+    wide_copy(to, pattern);
     return to + lstrlenW(to) + 1;
 }
 
 static int choose(HWND w, WCHAR *path, int save)
 {
-    OPENFILENAMEW o;
-    WCHAR filter[160];
-    *pair(pair(filter, words(T_CHESS_GAMES), L"*.pgn"), words(T_ALL_FILES), L"*.*") = 0;
-    ZeroMemory(&o, sizeof o);
-    o.lStructSize = OPENFILENAME_SIZE_VERSION_400W;     /* later Windows versions made it larger, and NT 4.0 refuses that */
-    o.hwndOwner = w;
-    o.lpstrFilter = filter;
-    o.lpstrFile = path;
-    o.nMaxFile = MAX_PATH;
-    o.lpstrDefExt = L"pgn";
-    o.Flags = OFN_HIDEREADONLY | OFN_PATHMUSTEXIST | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
-    *path = 0;
-    return save ? GetSaveFileNameW(&o) : GetOpenFileNameW(&o);
+    WCHAR filter[160], *end = pair(pair(filter, words(T_CHESS_GAMES), L"*.pgn"), words(T_ALL_FILES), L"*.*");
+    *end = 0;
+    return wide_choose_file(w, path, filter, (int)(end + 1 - filter), save);
 }
 
 static int failed(HWND w, int what, const WCHAR *path)
 {
     WCHAR t[MAX_PATH + 100];
-    lstrcpyW(t, words(what));
-    lstrcatW(t, L"\n");
-    lstrcatW(t, path);
-    MessageBoxW(w, t, words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
+    wide_copy(t, words(what));
+    wide_append(t, L"\n");
+    wide_append(t, path);
+    wide_message(w, t, words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
     return 0;
+}
+
+int file_read(const WCHAR *path, char *text, int size)
+{
+    HANDLE f;
+    DWORD n = 0;
+    int good;
+    f = wide_create_file(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING);
+    good = f != INVALID_HANDLE_VALUE && ReadFile(f, text, (DWORD)size - 1, &n, NULL);
+    if (f != INVALID_HANDLE_VALUE)
+        CloseHandle(f);
+    text[n] = 0;
+    return good;
+}
+
+int file_write(const WCHAR *path, const char *text, int size)
+{
+    HANDLE f;
+    DWORD n = 0;
+    int good;
+    f = wide_create_file(path, GENERIC_WRITE, 0, CREATE_ALWAYS);
+    good = f != INVALID_HANDLE_VALUE && WriteFile(f, text, (DWORD)size, &n, NULL) && n == (DWORD)size;
+    if (f != INVALID_HANDLE_VALUE)
+        CloseHandle(f);
+    return good;
 }
 
 int file_open(HWND w, char *text, int size)
 {
     WCHAR path[MAX_PATH];
-    HANDLE f;
-    DWORD n = 0;
-    int good;
-    if (!choose(w, path, 0))
-        return 0;
-    f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    good = f != INVALID_HANDLE_VALUE && ReadFile(f, text, (DWORD)size - 1, &n, NULL);
-    if (f != INVALID_HANDLE_VALUE)
-        CloseHandle(f);
-    text[n] = 0;
-    return good ? 1 : failed(w, T_CANNOT_READ, path);
+    return choose(w, path, 0) && (file_read(path, text, size) || failed(w, T_CANNOT_READ, path));
 }
 
 int file_save(HWND w, const char *text, int size)
 {
     WCHAR path[MAX_PATH];
-    HANDLE f;
-    DWORD n = 0;
-    int good;
-    if (!choose(w, path, 1))
-        return 0;
-    f = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    good = f != INVALID_HANDLE_VALUE && WriteFile(f, text, (DWORD)size, &n, NULL) && n == (DWORD)size;
-    if (f != INVALID_HANDLE_VALUE)
-        CloseHandle(f);
-    return good ? 1 : failed(w, T_CANNOT_WRITE, path);
+    return choose(w, path, 1) && (file_write(path, text, size) || failed(w, T_CANNOT_WRITE, path));
 }
 
 int clipboard_put(HWND w, const char *text)
